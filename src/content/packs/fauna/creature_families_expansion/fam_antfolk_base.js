@@ -210,7 +210,7 @@ const ORAL_META = Object.freeze({
 });
 
 const ANTFOLK_JOINT_LIMITS = Object.freeze({
-  pelvis: jointLimits('pelvis', true, { rx: [-0.22, 0.24], ry: [-0.26, 0.26], rz: [-0.18, 0.18] }),
+  pelvis: jointLimits('pelvis', true),
   torso: jointLimits('torso', true, { rx: [-0.24, 0.28], ry: [-0.30, 0.30], rz: [-0.20, 0.20] }),
   neck_0: jointLimits('neck', true, { rx: [-0.38, 0.44], ry: [-0.46, 0.46], rz: [-0.24, 0.24] }),
   head: jointLimits('head', true, { rx: [-0.36, 0.42], ry: [-0.48, 0.48], rz: [-0.26, 0.26] }),

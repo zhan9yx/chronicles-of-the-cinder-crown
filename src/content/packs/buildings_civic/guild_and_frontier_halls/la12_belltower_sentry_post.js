@@ -26,7 +26,9 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, plaster, timber, tile, iron, brass (1-voxel paint())
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c6_guild_belltower_sentry_post';
 
@@ -65,6 +67,7 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   name: '钟楼岗亭',
   nameEn: 'Belltower Sentry Post',
@@ -312,20 +315,45 @@ function buildGroundGuardhouse(g, glassPanes, clothParts) {
   fillBox(g, x0 + 4, FLOOR1_Y, z0 + 4, x1 - 4, FLOOR1_Y, z1 - 4, (x, y, z) =>
     ((Math.floor(x / 6) + Math.floor(z / 6)) % 2 === 0 ? PAL.floorA : PAL.floorB));
 
-  // Stone perimeter walls y = 18..62 (4 voxels thick)
+  const pStoneLight = paint('ashlar', PAL.stoneLight);
+  const pQuoinStone = paint('ashlar', PAL.quoinStone);
+  const pFoundMain = paint('ashlar', PAL.foundMain);
+  const pWallWarm = paint('plaster', PAL.wallWarm);
+  const pTimberDark = paint('timber', PAL.timberDark);
+
+  // Stone perimeter walls y = 18..62 (4 voxels thick, 1-voxel paint() sampling)
   for (let y = 18; y <= 62; y++) {
     const isBelt = y === 24 || y === 58 || y === 59;
     const wallFn = (x, yy, z) => {
       const isQuoin = (x <= x0 + 6 || x >= x1 - 6) && (z <= z0 + 6 || z >= z1 - 6);
-      if (isBelt) return blockTone(PAL.stoneLight, x, yy, z, 0.04);
-      if (isQuoin && Math.floor(yy / 5) % 2 === 0) return blockTone(PAL.quoinStone, x, yy, z, 0.05);
-      return blockTone(yy < 26 ? PAL.foundMain : PAL.wallWarm, x, yy, z, 0.06);
+      if (isBelt) return pStoneLight(x, yy, z);
+      if (isQuoin && Math.floor(yy / 5) % 2 === 0) return pQuoinStone(x, yy, z);
+      return yy < 26 ? pFoundMain(x, yy, z) : pWallWarm(x, yy, z);
     };
     fillBox(g, x0, y, z0, x1, y, z0 + 3, wallFn);
     fillBox(g, x0, y, z1 - 3, x1, y, z1, wallFn);
     fillBox(g, x0, y, z0, x0 + 3, y, z1, wallFn);
     fillBox(g, x1 - 3, y, z0, x1, y, z1, wallFn);
   }
+
+  // ArchitecturalRelief stepped piers & arched portal surround on ground guardhouse facades
+  const frontStamp = wallFrame(g, 'front', z1);
+  const rearStamp = wallFrame(g, 'rear', z0);
+  const leftStamp = wallFrame(g, 'left', x0);
+  const rightStamp = wallFrame(g, 'right', x1);
+  steppedPier(rearStamp, { center: CX, base: FLOOR1_Y, spring: 56, half: 2, stone: pQuoinStone, trim: pTimberDark });
+  steppedPier(leftStamp, { center: CZ, base: FLOOR1_Y, spring: 56, half: 2, stone: pQuoinStone, trim: pTimberDark });
+  steppedPier(rightStamp, { center: CZ, base: FLOOR1_Y, spring: 56, half: 2, stone: pQuoinStone, trim: pTimberDark });
+  archRing(frontStamp, {
+    center: CX,
+    spring: 46,
+    radius: 10,
+    thickness: 3,
+    depth: 2,
+    stone: pStoneLight,
+    joint: pQuoinStone,
+    key: PAL.bronzeBright,
+  });
 
   // Projecting horizontal stone drip belt at y = 58..59
   fillBox(g, x0 - 1, 58, z0 - 1, x1 + 1, 59, z0, PAL.stoneLight);

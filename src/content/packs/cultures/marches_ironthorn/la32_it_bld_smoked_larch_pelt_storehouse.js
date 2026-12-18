@@ -20,7 +20,9 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+// Semantic material surface alignment: docs/architecture_research/semantic_material_table.json
 
 export const entryId = 'c3_it_bld_smoked_larch_pelt_storehouse';
 
@@ -301,17 +303,12 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
   }
 }
 
-function stoneFn(base, sx = 10, sy = 6, sz = 10) {
-  return (x, y, z) => blockTone(base, x, y, z, 0.05, sx, sy, sz);
+function stoneFn(base) {
+  return paint('ashlar', base);
 }
 
 function logCourseFn(base) {
-  return (x, y, z) => {
-    const course = Math.floor(y / 5);
-    const seam = y % 5 === 0 ? 0.88 : 1.0;
-    const tone = blockTone(base, x, course * 5, z, 0.045, 14, 5, 14);
-    return seam < 1 ? shadeColorHex(tone, seam) : tone;
-  };
+  return paint('timber', base);
 }
 
 const sGranite = stoneFn(PAL.granitePlinth, 12, 6, 12);
@@ -746,6 +743,32 @@ export function build(id = entryId, ctx = {}) {
   buildSmokedLarchWallsPorchAndLeanTo(g, glassList, clothList);
   buildSteepIronSlateRoofAndHoist(g);
   buildQuartermasterInterior(g);
+
+  // ArchitecturalRelief facade articulation on existing storehouse wall planes (zero footprint expansion)
+  const frontF = wallFrame(g, 'front', D);
+  const rearF = wallFrame(g, 'rear', C);
+  const leftF = wallFrame(g, 'left', A);
+  const rightF = wallFrame(g, 'right', B);
+  const pierWood = paint('timber', PAL.darkLarch);
+  const pierStone = paint('ashlar', PAL.graniteCoping);
+  for (const px of [A + 6, B - 6]) {
+    steppedPier(frontF, { center: px, base: GRADE, spring: PLATE_Y - 2, half: 2, stone: pierWood, trim: pierStone });
+    steppedPier(rearF, { center: px, base: GRADE, spring: PLATE_Y - 2, half: 2, stone: pierWood, trim: pierStone });
+  }
+  for (const pz of [C + 6, D - 6]) {
+    steppedPier(leftF, { center: pz, base: GRADE, spring: PLATE_Y - 2, half: 2, stone: pierWood, trim: pierStone });
+    steppedPier(rightF, { center: pz, base: GRADE, spring: PLATE_Y - 2, half: 2, stone: pierWood, trim: pierStone });
+  }
+  archRing(frontF, {
+    center: Math.round((DOOR_X0 + DOOR_X1) * 0.5),
+    spring: DOOR_Y1 - 4,
+    radius: 13,
+    thickness: 2,
+    depth: 2,
+    stone: pierStone,
+    joint: PAL.blackIron,
+    key: PAL.brass,
+  });
 
   ctx.inspectGrid?.(g, 'root');
 

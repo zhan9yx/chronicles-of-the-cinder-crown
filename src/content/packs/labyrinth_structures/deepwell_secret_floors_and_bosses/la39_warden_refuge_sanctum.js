@@ -1,5 +1,10 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+const qPaint = (kind, hex, step = 8) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+};
 
 export const entryId = 'c9_dws_enc_warden_refuge_sanctum';
 
@@ -23,21 +28,21 @@ const MID_Y = 74;
 const PLATE = 126;
 
 const PALETTE = Object.freeze({
-  basaltDark: 0x2d3238,
-  basaltMid: 0x414852,
-  limestoneDark: 0x7a8085,
-  limestoneMid: 0xa4abb0,
-  limestoneLight: 0xcbd1d6,
-  limestoneIvory: 0xe3e7ea,
-  slateBlueDark: 0x22334a,
-  slateBlueMid: 0x314a6b,
-  slateBlueLight: 0x46668f,
-  ironDark: 0x24282e,
-  gildedGold: 0xd4a843,
-  bronzeDark: 0x6b5228,
-  timberDark: 0x4f3824,
-  timberWarm: 0x7a5738,
-  linenCot: 0xdad5c5,
+  basaltDark: qPaint('ashlar', 0x2d3238, 8),
+  basaltMid: qPaint('ashlar', 0x414852, 8),
+  limestoneDark: qPaint('ashlar', 0x7a8085, 8),
+  limestoneMid: qPaint('ashlar', 0xa4abb0, 8),
+  limestoneLight: qPaint('ashlar', 0xcbd1d6, 8),
+  limestoneIvory: qPaint('ashlar', 0xe3e7ea, 8),
+  slateBlueDark: qPaint('tile', 0x22334a, 8),
+  slateBlueMid: qPaint('tile', 0x314a6b, 8),
+  slateBlueLight: qPaint('tile', 0x46668f, 8),
+  ironDark: qPaint('metal', 0x24282e, 8),
+  gildedGold: qPaint('metal', 0xd4a843, 8),
+  bronzeDark: qPaint('metal', 0x6b5228, 8),
+  timberDark: qPaint('timber', 0x4f3824, 8),
+  timberWarm: qPaint('timber', 0x7a5738, 8),
+  linenCot: qPaint('silk', 0xdad5c5, 8),
   bannerBlue: 0x24477a,
   bannerGold: 0xd9ae48,
   tapestryCream: 0xd4cbb4,

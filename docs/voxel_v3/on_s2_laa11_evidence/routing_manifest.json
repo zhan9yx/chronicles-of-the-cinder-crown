@@ -1,0 +1,31 @@
+{
+  "wave": "LAA11",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c1_civic_morningstar_stepped_vault_auction_hall",
+      "relPath": "src/content/packs/buildings_civic/la02_morningstar_auction_hall.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c1_civic_three_story_banquet_grand_tavern",
+      "relPath": "src/content/packs/buildings_civic/la02_three_story_banquet_tavern.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c5_civ_carillon_astronomic_clocktower",
+      "relPath": "src/content/packs/buildings_civic/la04_carillon_astronomic_clocktower.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c5_civ_masonry_sewer_sluice_gate_vault",
+      "relPath": "src/content/packs/buildings_civic/la04_masonry_sewer_sluice_gate_vault.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

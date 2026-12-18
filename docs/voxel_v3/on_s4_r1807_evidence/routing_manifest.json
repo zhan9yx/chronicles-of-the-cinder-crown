@@ -1,0 +1,30 @@
+{
+  "wave": "R1807",
+  "section": "B_R18",
+  "entries": [
+    {
+      "id": "c4_it_bld_timber_hotspring_bath_barracks",
+      "relPath": "src/content/packs/cultures/ironthorn_frostpass_garrison/r18_c4_it_bld_timber_hotspring_bath_barracks.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c1_lab_enclave_sporelight_myconid_wharf",
+      "relPath": "src/content/packs/labyrinth_structures/r18_c1_lab_enclave_sporelight_myconid_wharf.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c1_prem_astral_vellum_scriptorium_shop",
+      "relPath": "src/content/packs/premises/r18_c1_prem_astral_vellum_scriptorium_shop.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c1_prem_mistfen_skylight_apothecary_lab",
+      "relPath": "src/content/packs/premises/r18_c1_prem_mistfen_skylight_apothecary_lab.js",
+      "packId": null,
+      "category": null
+    }
+  ]
+}

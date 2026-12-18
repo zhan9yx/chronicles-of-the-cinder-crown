@@ -60,6 +60,16 @@ import * as _p45Mod11 from './p5r_silvercrest_galehawk.js';
 import * as _p45Mod12 from './p5r_starfall_prismdrake.js';
 import * as _p45Mod13 from './p5r_storm_azurewyvern.js';
 import * as _p45Mod14 from './p5r_thunderhoof_violetstag.js';
+import * as _p4wMod0 from './p4w_gear_blackmire_polyboa.js';
+import * as _p4wMod1 from './p4w_gear_frostbone_archmammoth.js';
+import * as _p4wMod2 from './p4w_gear_jadeplate_pangolord.js';
+import * as _p4wMod3 from './p4w_gear_prismhorn_monocular.js';
+import * as _p4wMod4 from './p4w_gear_quicksand_goldmantis.js';
+import * as _p4wMod5 from './p4w_gear_rediron_moltencrab.js';
+import * as _p4wMod6 from './p4w_gear_silvercrest_galehawk.js';
+import * as _p4wMod7 from './p4w_gear_storm_azurewyvern.js';
+import * as _p4wMod8 from './p4w_gear_thunderhoof_violetstag.js';
+import * as _p4wMod9 from './p4w_gear_venomfog_plumeserpent.js';
 
 export { ENDGAME_MONSTER_SPECS, ENDGAME_PART_SPECS, ENDGAME_GEAR_SPECS };
 
@@ -634,6 +644,16 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c8_end_part_starfall_prismdrake: Object.freeze({ mod: _p45Mod12, vs: 0.008, span: Object.freeze([68, 60, 62]), bounds: Object.freeze({ min: Object.freeze({ x: -0.212, y: 0.0, z: -0.156 }), max: Object.freeze({ x: 0.212, y: 0.432, z: 0.156 }) }) }),
   c8_end_part_storm_azurewyvern: Object.freeze({ mod: _p45Mod13, vs: 0.008, span: Object.freeze([88, 66, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.308, y: 0.0, z: -0.124 }), max: Object.freeze({ x: 0.308, y: 0.496, z: 0.124 }) }) }),
   c8_end_part_thunderhoof_violetstag: Object.freeze({ mod: _p45Mod14, vs: 0.008, span: Object.freeze([72, 60, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.284, y: 0.0, z: -0.116 }), max: Object.freeze({ x: 0.284, y: 0.456, z: 0.116 }) }) }),
+  c8_end_gear_blackmire_polyboa: Object.freeze({ mod: _p4wMod0, vs: 0.015625, span: Object.freeze([54, 30, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3906, y: 0, z: -0.4375 }), max: Object.freeze({ x: 0.3906, y: 0.3594, z: 0.4375 }) }) }),
+  c8_end_gear_frostbone_archmammoth: Object.freeze({ mod: _p4wMod1, vs: 0.015625, span: Object.freeze([52, 98, 36]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3047, y: 0, z: -0.1797 }), max: Object.freeze({ x: 0.3047, y: 1.4688, z: 0.1797 }) }) }),
+  c8_end_gear_jadeplate_pangolord: Object.freeze({ mod: _p4wMod2, vs: 0.0125, span: Object.freeze([34, 156, 34]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1437, y: 0, z: -0.1437 }), max: Object.freeze({ x: 0.1438, y: 1.9, z: 0.1438 }) }) }),
+  c8_end_gear_prismhorn_monocular: Object.freeze({ mod: _p4wMod3, vs: 0.015625, span: Object.freeze([30, 106, 28]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1797, y: 0, z: -0.1172 }), max: Object.freeze({ x: 0.1797, y: 1.625, z: 0.1172 }) }) }),
+  c8_end_gear_quicksand_goldmantis: Object.freeze({ mod: _p4wMod4, vs: 0.0125, span: Object.freeze([60, 76, 22]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2938, y: 0, z: -0.0563 }), max: Object.freeze({ x: 0.2938, y: 0.8875, z: 0.0562 }) }) }),
+  c8_end_gear_rediron_moltencrab: Object.freeze({ mod: _p4wMod5, vs: 0.015625, span: Object.freeze([56, 78, 24]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3984, y: 0, z: -0.0938 }), max: Object.freeze({ x: 0.3984, y: 1.1563, z: 0.0938 }) }) }),
+  c8_end_gear_silvercrest_galehawk: Object.freeze({ mod: _p4wMod6, vs: 0.0125, span: Object.freeze([24, 110, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.0437, y: 0, z: -0.1688 }), max: Object.freeze({ x: 0.0438, y: 1.3125, z: 0.1688 }) }) }),
+  c8_end_gear_storm_azurewyvern: Object.freeze({ mod: _p4wMod7, vs: 0.0125, span: Object.freeze([44, 128, 22]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2437, y: 0, z: -0.0688 }), max: Object.freeze({ x: 0.2438, y: 1.575, z: 0.0688 }) }) }),
+  c8_end_gear_thunderhoof_violetstag: Object.freeze({ mod: _p4wMod8, vs: 0.0125, span: Object.freeze([28, 132, 40]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1438, y: 0, z: -0.1688 }), max: Object.freeze({ x: 0.1437, y: 1.5625, z: 0.1688 }) }) }),
+  c8_end_gear_venomfog_plumeserpent: Object.freeze({ mod: _p4wMod9, vs: 0.0125, span: Object.freeze([48, 84, 20]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2188, y: 0, z: -0.0437 }), max: Object.freeze({ x: 0.2188, y: 0.9875, z: 0.0438 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

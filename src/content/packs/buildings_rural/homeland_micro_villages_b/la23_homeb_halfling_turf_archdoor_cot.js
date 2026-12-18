@@ -25,7 +25,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, plaster, timber, thatch, forged_metal via 1-voxel paint()
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_homeb_halfling_turf_archdoor_cot';
@@ -105,6 +106,7 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   ownerNum: 754,
   name: '坡顶圆门屋',
@@ -204,19 +206,19 @@ function clearBox(g, x0, x1, y0, y1, z0, z1) {
   }
 }
 
+const PAINT_COBBLE = paint('ashlar', PAL.plinthA);
+const PAINT_PLASTER = paint('plaster', PAL.wallPrimary);
+
 function cobbleTone(x, y, z) {
   const course = Math.floor(y / 5);
   const block = Math.floor((x + z + (course % 2) * 4) / 8);
   const h = (course * 23 + block * 17) & 7;
   if (h === 0) return PAL.mossPlinth;
-  if (h < 4) return PAL.plinthA;
-  return PAL.plinthB;
+  return PAINT_COBBLE(x, y, z);
 }
 
 function plasterTone(x, y, z) {
-  const band = Math.floor(y / 9);
-  const seg = Math.floor((x + z) / 14);
-  return ((band + seg) & 3) === 0 ? PAL.wallSecondary : PAL.wallPrimary;
+  return PAINT_PLASTER(x, y, z);
 }
 
 function measureOccupied(g) {

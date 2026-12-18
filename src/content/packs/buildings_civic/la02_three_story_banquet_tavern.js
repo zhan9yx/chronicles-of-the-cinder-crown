@@ -8,12 +8,51 @@
  */
 
 import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish, grid, lockRoof } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, lockRoof, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_civic_three_story_banquet_grand_tavern';
 
-const VS = 5 / 64; // 0.078125m (complex ceiling <= 0.08m)
+const OLD_VS = 5 / 64;
+const VS = 0.0625; // 16 voxels/m (6.25cm)
+const SCALE = OLD_VS / VS; // 1.25
+const OX = -10;
+const OZ = -10;
+function createScaledGrid(fg, s, dimX, dimY, dimZ, ox, oz) {
+  const sx0 = (v) => Math.round(v * s) + ox;
+  const sx1 = (v, p0) => Math.max(p0, Math.round((v + 1) * s) - 1 + ox);
+  const sy0 = (v) => Math.round(v * s);
+  const sy1 = (v, p0) => Math.max(p0, Math.round((v + 1) * s) - 1);
+  const sz0 = (v) => Math.round(v * s) + oz;
+  const sz1 = (v, p0) => Math.max(p0, Math.round((v + 1) * s) - 1 + oz);
+  return {
+    dimX, dimY, dimZ, w: dimX, h: dimY, d: dimZ, width: dimX, height: dimY, depth: dimZ,
+    voxelSizeMeters: fg.voxelSizeMeters,
+    box(x0, y0, z0, x1, y1, z1, col, mat) {
+      const fx0 = sx0(x0), fy0 = sy0(y0), fz0 = sz0(z0);
+      const fx1 = sx1(x1, fx0), fy1 = sy1(y1, fy0), fz1 = sz1(z1, fz0);
+      if (mat !== undefined) fg.box(fx0, fy0, fz0, fx1, fy1, fz1, col, mat);
+      else fg.box(fx0, fy0, fz0, fx1, fy1, fz1, col);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const fx0 = sx0(x0), fy0 = sy0(y0), fz0 = sz0(z0);
+      fg.clearBox(fx0, fy0, fz0, sx1(x1, fx0), sy1(y1, fy0), sz1(z1, fz0));
+    },
+    set(x, y, z, col, mat) {
+      const fx0 = sx0(x), fy0 = sy0(y), fz0 = sz0(z);
+      const fx1 = sx1(x, fx0), fy1 = sy1(y, fy0), fz1 = sz1(z, fz0);
+      if (mat !== undefined) fg.box(fx0, fy0, fz0, fx1, fy1, fz1, col, mat);
+      else fg.box(fx0, fy0, fz0, fx1, fy1, fz1, col);
+    },
+    clear(x, y, z) {
+      const fx0 = sx0(x), fy0 = sy0(y), fz0 = sz0(z);
+      fg.clearBox(fx0, fy0, fz0, sx1(x, fx0), sy1(y, fy0), sz1(z, fz0));
+    },
+    get(x, y, z) {
+      return fg.get(sx0(x), sy0(y), sz0(z));
+    },
+  };
+}
 const W = 216;
 const H = 192;
 const D = 180;
@@ -51,47 +90,39 @@ export const spec = Object.freeze({
   minY: -(GRADE * VS),
 });
 
-// Calm coursed architectural shaders for crisp greedy-mesh vertex budgets.
+// Semantic material surface craft (VoxelV3SurfaceCraft.paint):
+// stone_masonry: coursedStone, flagstone, solidTone; lime_plaster: plasterWall; timber_frame: timberWork, plankFloor; roof_tile: roofGlaze
+const coursePaint = (kind, hex) => {
+  const fn = paint(kind, hex);
+  return (_x, y, _z) => fn(0, (y >> 4) << 4, 0);
+};
 function coursedStone(lowHex, highHex) {
-  const midHex = shadeColorHex(highHex, 0.94);
-  return (x, y, z) => {
-    const row = y >> 2;
-    const col = (x + z + (row & 1 ? 6 : 0)) >> 3;
-    const idx = (row + col) & 3;
-    return idx === 0 ? lowHex : idx === 2 ? highHex : midHex;
-  };
+  return coursePaint('ashlar', highHex);
 }
 
 function flagstone(baseHex) {
-  const hi = shadeColorHex(baseHex, 1.05);
-  const lo = shadeColorHex(baseHex, 0.92);
-  return (x, y, z) => (((x >> 3) + (y >> 3) + (z >> 3)) & 1 ? hi : lo);
+  const fn = paint('ashlar', baseHex);
+  return (x, _y, z) => fn((x >> 4) << 4, 0, (z >> 4) << 4);
 }
 
 function plasterWall(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.95);
-  return (x, y, z) => (((x >> 4) + (y >> 3) + (z >> 4)) & 1 ? baseHex : lo);
+  return coursePaint('plaster', baseHex);
 }
 
 function timberWork(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.91);
-  return (x, y, z) => (((x >> 3) + (y >> 4) + (z >> 3)) & 1 ? baseHex : lo);
+  return paint('timber', baseHex);
 }
 
 function plankFloor(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.9);
-  return (x) => ((x >> 2) & 1 ? baseHex : lo);
+  return paint('timber', baseHex);
 }
 
 function roofGlaze(baseHex) {
-  const ridge = shadeColorHex(baseHex, 1.12);
-  const trough = shadeColorHex(baseHex, 0.86);
-  return (x, y, z) => (((z >> 2) & 1) ? baseHex : ((x >> 3) & 1 ? ridge : trough));
+  return coursePaint('tile', baseHex);
 }
 
 function solidTone(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.94);
-  return (x, y, z) => (((y >> 2) + (x >> 4) + (z >> 4)) & 1 ? baseHex : lo);
+  return coursePaint('ashlar', baseHex);
 }
 
 function measureOccupied(g) {
@@ -293,7 +324,8 @@ const NOMINAL_MAPPER = {
 export const interiorMeta = buildInteriorMeta(NOMINAL_MAPPER);
 
 export function build(id = entryId, ctx = {}) {
-  const g = grid(W, H, D, VS);
+  const fg = grid(256, 256, 256, VS);
+  const g = createScaledGrid(fg, SCALE, W, H, D, OX, OZ);
   const glassSpecs = [];
 
   // Rich tavern material palette (strictly 2 voxel drawCalls: standard matte + emissive_lamp).
@@ -635,7 +667,7 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // 10. Materialize exact coordinates for glassPanes, clothParts, interiorMeta, shellSpec & foundationMeta
-  const mapper = makeMapper(g, GRADE);
+  const mapper = makeMapper(fg, Math.round(GRADE * SCALE));
 
   const glassPanes = Object.freeze(
     glassSpecs.map((s) =>
@@ -682,8 +714,8 @@ export function build(id = entryId, ctx = {}) {
     rooms: resolvedInteriorMeta.rooms,
   });
 
-  const yShift = -(GRADE * VS);
-  const h = finish(id, g, ctx, {
+  const yShift = -(Math.round(GRADE * SCALE) * VS);
+  const h = finish(id, fg, ctx, {
     interiorMode: 'procedural',
     interiorMeta: resolvedInteriorMeta,
     facadePlan,

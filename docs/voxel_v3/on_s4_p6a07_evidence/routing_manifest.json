@@ -1,0 +1,30 @@
+{
+  "wave": "P6A07",
+  "section": "A_P6A",
+  "entries": [
+    {
+      "id": "c8_fest_winter_ice_glazed_pillar",
+      "relPath": "src/content/packs/cultures/seasonal_festivals_and_fairs/p6a_c8_fest_winter_ice_glazed_pillar.js",
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "category": "prop"
+    },
+    {
+      "id": "c8_fest_winter_sleigh_gift_mound",
+      "relPath": "src/content/packs/cultures/seasonal_festivals_and_fairs/p6a_c8_fest_winter_sleigh_gift_mound.js",
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "category": "prop"
+    },
+    {
+      "id": "c8_fest_spring_outing_swing",
+      "relPath": "src/content/packs/cultures/seasonal_festivals_and_fairs/p6a_c8_fest_spring_outing_swing.js",
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "category": "furnishing"
+    },
+    {
+      "id": "c6_home_mooring_wood_post",
+      "relPath": "src/content/packs/furnishings/isekai_slow_life_homestead/p6a_c6_home_mooring_wood_post.js",
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "category": "furnishing"
+    }
+  ]
+}

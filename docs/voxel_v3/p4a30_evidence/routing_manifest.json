@@ -1,0 +1,30 @@
+{
+  "wave": "P4A30",
+  "session": "S4N_PHASE4",
+  "entries": [
+    {
+      "id": "c9_wpn_emeraldbough_recurve_longbow",
+      "packId": "pack_c9_signature_provenance_weapons",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_emeraldbough_recurve_longbow.js"
+    },
+    {
+      "id": "c9_wpn_frostbone_siege_arbalest",
+      "packId": "pack_c9_signature_provenance_weapons",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_frostbone_siege_arbalest.js"
+    },
+    {
+      "id": "c9_wpn_frostpass_armorbreak_pike",
+      "packId": "pack_c9_signature_provenance_weapons",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_frostpass_armorbreak_pike.js"
+    },
+    {
+      "id": "c9_wpn_frostpass_bonewall_shield",
+      "packId": "pack_c9_signature_provenance_weapons",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_frostpass_bonewall_shield.js"
+    }
+  ]
+}

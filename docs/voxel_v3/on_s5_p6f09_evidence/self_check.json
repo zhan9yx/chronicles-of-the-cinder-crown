@@ -1,0 +1,54 @@
+{
+  "wave": "P6F09",
+  "track": "C",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c11_sty_alchemy_hazard_plaque",
+      "relPath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p6f_c11_sty_alchemy_hazard_plaque.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 10956,
+      "lod1Verts": 4188,
+      "colors": 1700,
+      "minY": 0
+    },
+    {
+      "id": "c11_sty_child_crayon_treasure_map",
+      "relPath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p6f_c11_sty_child_crayon_treasure_map.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 5944,
+      "lod1Verts": 2116,
+      "colors": 1369,
+      "minY": 0
+    },
+    {
+      "id": "c11_sty_century_shop_heirloom_sign",
+      "relPath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p6f_c11_sty_century_shop_heirloom_sign.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 14368,
+      "lod1Verts": 5172,
+      "colors": 1457,
+      "minY": 0
+    },
+    {
+      "id": "c11_sty_neighbor_truce_wine_flagon",
+      "relPath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p6f_c11_sty_neighbor_truce_wine_flagon.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 18964,
+      "lod1Verts": 5196,
+      "colors": 2263,
+      "minY": 0
+    }
+  ]
+}

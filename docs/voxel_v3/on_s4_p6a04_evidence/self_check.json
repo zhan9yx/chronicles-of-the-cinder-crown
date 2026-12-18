@@ -1,0 +1,83 @@
+{
+  "wave": "P6A04",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c11_veh_single_axle_mail_gig",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/maritime/carriages_ships_and_airships/p6a_c11_veh_single_axle_mail_gig.js",
+      "packId": "pack_c11_carriages_ships_and_airships",
+      "category": "prop",
+      "voxelSizeMeters": 0.03125,
+      "vertsLod0": 26656,
+      "vertsLod1": 12592,
+      "uniqueColors": 2355,
+      "sizeM": [
+        1.969,
+        1.688,
+        2.688
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c11_trp_expedition_two_wheel_cart",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/furnishings/p6a_c11_trp_expedition_two_wheel_cart.js",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "category": "prop",
+      "voxelSizeMeters": 0.03125,
+      "vertsLod0": 28088,
+      "vertsLod1": 12672,
+      "uniqueColors": 2186,
+      "sizeM": [
+        1.844,
+        1.563,
+        2.625
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c11_trp_campfire_trivet_march_pot",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6a_c11_trp_campfire_trivet_march_pot.js",
+      "packId": "pack_c11_deepwell_traps_puzzles_and_camps",
+      "category": "prop",
+      "voxelSizeMeters": 0.03125,
+      "vertsLod0": 25232,
+      "vertsLod1": 8708,
+      "uniqueColors": 1584,
+      "sizeM": [
+        1.438,
+        1.938,
+        1.313
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c11_mch_veinsilver_assay_crucible",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/premises/artisan_workshops_and_machines/p6a_c11_mch_veinsilver_assay_crucible.js",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "category": "prop",
+      "voxelSizeMeters": 0.03125,
+      "vertsLod0": 23972,
+      "vertsLod1": 7732,
+      "uniqueColors": 1896,
+      "sizeM": [
+        1.531,
+        2.094,
+        1.031
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    }
+  ]
+}

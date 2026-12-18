@@ -29,7 +29,7 @@
  * smooth Three.js primitives, zero fake `emissive_glass` voxels, zero baked water voxels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_market_arcade_t3';
@@ -241,22 +241,22 @@ const PAL = Object.freeze({
   stoneTrim: 0xa69b86,
   paverA: 0xc7bfb0,
   paverB: 0x8d949e,
-  timberDark: 0x4a3524,
-  timberOak: 0x6b4d34,
-  timberLight: 0x8a6546,
+  timberDark: paint('timber', 0x4a3524),
+  timberOak: paint('timber', 0x6b4d34),
+  timberLight: paint('timber', 0x8a6546),
   copperVerdigris: 0x437a6f,
-  copperDark: 0x2f5951,
-  bronzeGold: 0xb08444,
+  copperDark: paint('metal', 0x2f5951),
+  bronzeGold: paint('metal', 0xb08444),
   roofSlateA: 0x3f4c59,
   roofSlateB: 0x506070,
   ironDark: 0x282c33,
   windowWarm: 0xf2c97d,
   lanternGlow: 0xffb84d,
   hearthEmber: 0xff7b24,
-  awningCrimson: 0x9c332b,
+  awningCrimson: paint('silk', 0x9c332b),
   awningCream: 0xebe2cc,
-  awningNavy: 0x2f4b6e,
-  awningGold: 0xc9963b,
+  awningNavy: paint('silk', 0x2f4b6e),
+  awningGold: paint('silk', 0xc9963b),
 });
 
 function limestoneCourse(x, y, z) {

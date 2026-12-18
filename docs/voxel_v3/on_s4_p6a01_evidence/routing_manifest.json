@@ -1,0 +1,30 @@
+{
+  "wave": "P6A01",
+  "section": "A_P6A",
+  "entries": [
+    {
+      "id": "c6_enc_abandoned_watchtower",
+      "relPath": "src/content/packs/quests_factions/random_encounters_and_copy_audit/p6a_c6_enc_abandoned_watchtower.js",
+      "packId": "pack_c6_random_encounters_and_copy_audit",
+      "category": "prop"
+    },
+    {
+      "id": "c6_enc_spilled_ale_barrels",
+      "relPath": "src/content/packs/quests_factions/random_encounters_and_copy_audit/p6a_c6_enc_spilled_ale_barrels.js",
+      "packId": "pack_c6_random_encounters_and_copy_audit",
+      "category": "prop"
+    },
+    {
+      "id": "c9_clu_twin_shadow_sundial",
+      "relPath": "src/content/packs/biomes/rare_encounter_clue_sites/p6a_c9_clu_twin_shadow_sundial.js",
+      "packId": "pack_c9_rare_encounter_clue_sites",
+      "category": "prop"
+    },
+    {
+      "id": "c9_clu_violet_fume_rock_seam",
+      "relPath": "src/content/packs/biomes/rare_encounter_clue_sites/p6a_c9_clu_violet_fume_rock_seam.js",
+      "packId": "pack_c9_rare_encounter_clue_sites",
+      "category": "prop"
+    }
+  ]
+}

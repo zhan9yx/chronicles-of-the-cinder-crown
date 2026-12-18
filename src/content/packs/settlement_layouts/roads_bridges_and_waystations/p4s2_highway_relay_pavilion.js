@@ -1,38 +1,32 @@
 /**
  * @file src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_highway_relay_pavilion.js
- * Phase 4 S2 Mastercraft upgrade module for `pack_c10_roads_bridges_and_waystations`:
+ * Unified Variant B Architectural Refinement (U1A02 Seat 1) for `pack_c10_roads_bridges_and_waystations`:
  * `c10_rdw_highway_relay_pavilion` (换马小驿亭 / Highway Courier Relay Pavilion).
  *
- * Architectural highlights:
- * - Solid grounded cobble forecourt and stepped bluestone plinth from y = 0 (`groundOffsetY = 0`).
- * - West stone-plinth courier dispatch kiosk with walkable interior, south arched portal,
- *   crimson-draped oak dispatch counter, mail-pouch cubbies, louvered watch windows (`glassPanes`),
- *   and hanging cast-bronze relay bell (`kineticParts`).
- * - East timber-framed covered horse-hitching shelter with walkable stall aisle, south horse
- *   archway, slatted oak hay feed racks, forged-iron hitching rails, and ventilated louvers.
- * - Forecourt dry-carved bluestone horse watering trough with bronze filler spout driven by
- *   strict v2 `waterLayout` (1 pool + 1 pour flow, zero static baked water voxels).
- * - Upturned blue-grey clay-tile hip-and-gable roof with carved dougong eave brackets, four
- *   physically anchored nighttime `emissive_glow` eave lanterns, fluttering dispatch pennants
- *   (`clothParts`), projecting iron post-horn signboard, and ridge wind-vane.
+ * Upgraded in-place to 1/16m (0.0625m) micro-voxel resolution with enriched `paint()` surface
+ * variation and `ArchitecturalRelief` (`wallFrame`, `archRing`, `steppedPier`) pilasters,
+ * stone plinth moldings, arched portal voussoirs, ribbed clay-tile roof courses, carved eave
+ * rafters and dougong brackets, forged-iron tie-straps, and scaled kinetic sub-meshes while
+ * preserving original silhouette, walkable passages, `waterLayout`, `glassPanes`, `clothParts`,
+ * `kineticParts`, `atomicSpec`, `furnishingMeta`, `interiorMeta`, and `facadePlan`.
  */
 
-import { archRing, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c10_rdw_highway_relay_pavilion';
 
-const VS = 0.08; // 12.5 voxels/m
-const W = 144; // 11.52m
-const H = 96;  // 7.68m
-const D = 104; // 8.32m
+const VS = 0.0625; // 1/16m micro-voxel resolution (S = 1.28 vs 0.08m baseline)
+const W = 184; // 11.50m
+const H = 124; // 7.75m
+const D = 134; // 8.375m
 
-const CX = 72;
-const CZ = 52;
-const FLOOR_Y = 6;
-const PLATE_Y = 50;
-const SPLIT_X = 82;
+const CX = 92;
+const CZ = 67;
+const FLOOR_Y = 8;
+const PLATE_Y = 64;
+const SPLIT_X = 105;
 
 const BELL_NODE = 'relay_dispatch_bell';
 const SIGN_NODE = 'relay_posthorn_sign';
@@ -56,10 +50,10 @@ const staticVec3 = (vx, vy, vz) =>
   ]);
 
 export const facadePlan = Object.freeze({
-  a: 12,
-  b: 132,
-  c: 14,
-  d: 78,
+  a: 15,
+  b: 169,
+  c: 18,
+  d: 100,
   grade: FLOOR_Y,
   plate: PLATE_Y,
 });
@@ -73,7 +67,7 @@ export const interiorMeta = Object.freeze({
       name: '驿亭急递签收厅',
       floor: 1,
       floorYMeters: r3(FLOOR_Y * VS),
-      boundsVoxels: Object.freeze({ x0: 16, x1: 79, y0: FLOOR_Y + 1, y1: PLATE_Y - 2, z0: 18, z1: 74 }),
+      boundsVoxels: Object.freeze({ x0: 20, x1: 101, y0: FLOOR_Y + 1, y1: PLATE_Y - 3, z0: 23, z1: 95 }),
       walkable: true,
     }),
     Object.freeze({
@@ -81,7 +75,7 @@ export const interiorMeta = Object.freeze({
       name: '备马拴栏与草料棚',
       floor: 1,
       floorYMeters: r3(FLOOR_Y * VS),
-      boundsVoxels: Object.freeze({ x0: 85, x1: 128, y0: FLOOR_Y + 1, y1: PLATE_Y - 2, z0: 18, z1: 74 }),
+      boundsVoxels: Object.freeze({ x0: 109, x1: 164, y0: FLOOR_Y + 1, y1: PLATE_Y - 3, z0: 23, z1: 95 }),
       walkable: true,
     }),
   ]),
@@ -90,7 +84,7 @@ export const interiorMeta = Object.freeze({
       id: 'south_kiosk_entry_steps',
       fromFloor: 0,
       toFloor: 1,
-      boundsVoxels: Object.freeze({ x0: 32, x1: 62, y0: 0, y1: FLOOR_Y, z0: 78, z1: 90 }),
+      boundsVoxels: Object.freeze({ x0: 41, x1: 79, y0: 0, y1: FLOOR_Y, z0: 100, z1: 115 }),
       direction: 'north',
     }),
   ]),
@@ -99,27 +93,27 @@ export const interiorMeta = Object.freeze({
       id: 'south_dispatch_portal',
       face: 'front',
       floor: 1,
-      clearWidthMeters: r3(26 * VS),
-      clearHeightMeters: r3(30 * VS),
-      boundsVoxels: Object.freeze({ x0: 34, x1: 59, y0: FLOOR_Y + 1, y1: 37, z0: 74, z1: 80 }),
+      clearWidthMeters: r3(33 * VS),
+      clearHeightMeters: r3(38 * VS),
+      boundsVoxels: Object.freeze({ x0: 44, x1: 76, y0: FLOOR_Y + 1, y1: 47, z0: 95, z1: 103 }),
     }),
     Object.freeze({
       id: 'south_hitching_archway',
       face: 'front',
       floor: 1,
-      clearWidthMeters: r3(28 * VS),
-      clearHeightMeters: r3(32 * VS),
-      boundsVoxels: Object.freeze({ x0: 93, x1: 120, y0: FLOOR_Y + 1, y1: 39, z0: 74, z1: 80 }),
+      clearWidthMeters: r3(36 * VS),
+      clearHeightMeters: r3(41 * VS),
+      boundsVoxels: Object.freeze({ x0: 119, x1: 154, y0: FLOOR_Y + 1, y1: 50, z0: 95, z1: 103 }),
     }),
   ]),
   waterCavities: Object.freeze([
     Object.freeze({
       id: 'forecourt_horse_watering_trough',
       kind: 'horse_watering_trough',
-      bedYMeters: r4(7 * VS),
-      rimYMeters: r4(14 * VS),
-      surfaceYMeters: r4(12.6 * VS),
-      boundsVoxels: Object.freeze({ x0: 103, y0: 7, z0: 85, x1: 125, y1: 14, z1: 91 }),
+      bedYMeters: r4(9 * VS),
+      rimYMeters: r4(18 * VS),
+      surfaceYMeters: r4(16.1 * VS),
+      boundsVoxels: Object.freeze({ x0: 132, y0: 9, z0: 109, x1: 160, y1: 18, z1: 117 }),
     }),
   ]),
 });
@@ -129,57 +123,57 @@ const INTERACTION_SOCKETS = Object.freeze([
     id: 'sock_relay_bell_pull',
     role: 'control',
     label: '敲响急递铜驿钟',
-    approachLocal: Object.freeze({ position: staticPos(74, FLOOR_Y, 88) }),
-    contactLocal: Object.freeze({ position: staticPos(74, FLOOR_Y + 16, 80) }),
-    exitLocal: Object.freeze({ position: staticPos(74, FLOOR_Y, 91) }),
+    approachLocal: Object.freeze({ position: staticPos(95, FLOOR_Y, 113) }),
+    contactLocal: Object.freeze({ position: staticPos(95, FLOOR_Y + 20, 102) }),
+    exitLocal: Object.freeze({ position: staticPos(95, FLOOR_Y, 116) }),
   }),
   Object.freeze({
     id: 'sock_mail_pouch_cubby',
     role: 'storage',
     label: '开启邮袋签收格柜',
-    approachLocal: Object.freeze({ position: staticPos(48, FLOOR_Y, 34) }),
-    contactLocal: Object.freeze({ position: staticPos(48, FLOOR_Y + 12, 24) }),
-    exitLocal: Object.freeze({ position: staticPos(48, FLOOR_Y, 40) }),
+    approachLocal: Object.freeze({ position: staticPos(61, FLOOR_Y, 44) }),
+    contactLocal: Object.freeze({ position: staticPos(61, FLOOR_Y + 15, 31) }),
+    exitLocal: Object.freeze({ position: staticPos(61, FLOOR_Y, 51) }),
   }),
   Object.freeze({
     id: 'sock_route_schedule_board',
     role: 'text',
     label: '查阅官道换马里程牌',
-    approachLocal: Object.freeze({ position: staticPos(26, FLOOR_Y, 88) }),
-    contactLocal: Object.freeze({ position: staticPos(26, FLOOR_Y + 14, 80) }),
-    exitLocal: Object.freeze({ position: staticPos(26, FLOOR_Y, 91) }),
+    approachLocal: Object.freeze({ position: staticPos(33, FLOOR_Y, 113) }),
+    contactLocal: Object.freeze({ position: staticPos(33, FLOOR_Y + 18, 102) }),
+    exitLocal: Object.freeze({ position: staticPos(33, FLOOR_Y, 116) }),
   }),
   Object.freeze({
     id: 'sock_horse_watering_trough',
     role: 'water',
     label: '饮马石槽取水喂马',
-    approachLocal: Object.freeze({ position: staticPos(114, 2, 97) }),
-    contactLocal: Object.freeze({ position: staticPos(114, 12, 91) }),
-    exitLocal: Object.freeze({ position: staticPos(114, 2, 99) }),
+    approachLocal: Object.freeze({ position: staticPos(146, 3, 124) }),
+    contactLocal: Object.freeze({ position: staticPos(146, 15, 117) }),
+    exitLocal: Object.freeze({ position: staticPos(146, 3, 127) }),
   }),
   Object.freeze({
     id: 'sock_eave_lantern_switch',
     role: 'light',
     label: '拨亮驿亭檐下夜灯',
-    approachLocal: Object.freeze({ position: staticPos(18, FLOOR_Y, 86) }),
-    contactLocal: Object.freeze({ position: staticPos(14, FLOOR_Y + 14, 80) }),
-    exitLocal: Object.freeze({ position: staticPos(18, FLOOR_Y, 90) }),
+    approachLocal: Object.freeze({ position: staticPos(23, FLOOR_Y, 110) }),
+    contactLocal: Object.freeze({ position: staticPos(18, FLOOR_Y + 18, 102) }),
+    exitLocal: Object.freeze({ position: staticPos(23, FLOOR_Y, 115) }),
   }),
   Object.freeze({
     id: 'sock_courier_wax_seal_clue',
     role: 'clue',
     label: '查验加急火漆印鉴',
-    approachLocal: Object.freeze({ position: staticPos(36, FLOOR_Y, 54) }),
-    contactLocal: Object.freeze({ position: staticPos(28, FLOOR_Y + 11, 50) }),
-    exitLocal: Object.freeze({ position: staticPos(40, FLOOR_Y, 56) }),
+    approachLocal: Object.freeze({ position: staticPos(46, FLOOR_Y, 69) }),
+    contactLocal: Object.freeze({ position: staticPos(36, FLOOR_Y + 14, 64) }),
+    exitLocal: Object.freeze({ position: staticPos(51, FLOOR_Y, 72) }),
   }),
   Object.freeze({
     id: 'sock_posthorn_sign_check',
     role: 'control',
     label: '拨动铁艺号角驿牌',
-    approachLocal: Object.freeze({ position: staticPos(10, 2, 86) }),
-    contactLocal: Object.freeze({ position: staticPos(10, 26, 80) }),
-    exitLocal: Object.freeze({ position: staticPos(10, 2, 90) }),
+    approachLocal: Object.freeze({ position: staticPos(13, 3, 110) }),
+    contactLocal: Object.freeze({ position: staticPos(13, 33, 102) }),
+    exitLocal: Object.freeze({ position: staticPos(13, 3, 115) }),
   }),
 ]);
 
@@ -199,7 +193,7 @@ export const kineticParts = Object.freeze([
     amplitude: 0.24,
     speed: 2.2,
     phase: 0.0,
-    pivot: staticVec3(74, 37, 80),
+    pivot: staticVec3(95, 47, 102),
   }),
   Object.freeze({
     id: SIGN_NODE,
@@ -210,7 +204,7 @@ export const kineticParts = Object.freeze([
     amplitude: 0.14,
     speed: 1.5,
     phase: 0.4,
-    pivot: staticVec3(9, 29, 79.5),
+    pivot: staticVec3(12, 37, 102),
   }),
   Object.freeze({
     id: VANE_NODE,
@@ -221,7 +215,7 @@ export const kineticParts = Object.freeze([
     amplitude: 0.42,
     speed: 1.15,
     phase: 0.8,
-    pivot: staticVec3(119.5, 84, 46),
+    pivot: staticVec3(153, 108, 59),
   }),
 ]);
 
@@ -233,13 +227,13 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       socket: 'sock_relay_bell_pull',
       node: BELL_NODE,
-      at: staticVec3(74, 44, 80),
+      at: staticVec3(95, 56, 102),
     }),
     Object.freeze({
       id: 'port_mail_pouch_cubby',
       kind: 'storage',
       socket: 'sock_mail_pouch_cubby',
-      at: staticVec3(48, FLOOR_Y + 12, 24),
+      at: staticVec3(61, FLOOR_Y + 15, 31),
       slots: 24,
       accepts: Object.freeze(['mail_pouches', 'wax_seals', 'dispatch_ledgers', 'horse_tack']),
     }),
@@ -247,32 +241,32 @@ export const atomicSpec = Object.freeze({
       id: 'port_route_schedule_board',
       kind: 'text',
       socket: 'sock_route_schedule_board',
-      at: staticVec3(26, FLOOR_Y + 14, 80),
+      at: staticVec3(33, FLOOR_Y + 18, 102),
     }),
     Object.freeze({
       id: 'port_horse_watering_trough',
       kind: 'water',
       socket: 'sock_horse_watering_trough',
-      at: staticVec3(114, 12, 88),
+      at: staticVec3(146, 15, 113),
     }),
     Object.freeze({
       id: 'port_eave_lantern_switch',
       kind: 'light',
       socket: 'sock_eave_lantern_switch',
-      at: staticVec3(14, FLOOR_Y + 14, 80),
+      at: staticVec3(18, FLOOR_Y + 18, 102),
     }),
     Object.freeze({
       id: 'port_courier_wax_seal_clue',
       kind: 'clue',
       socket: 'sock_courier_wax_seal_clue',
-      at: staticVec3(28, FLOOR_Y + 11, 50),
+      at: staticVec3(36, FLOOR_Y + 14, 64),
     }),
     Object.freeze({
       id: 'port_posthorn_sign_check',
       kind: 'control',
       socket: 'sock_posthorn_sign_check',
       node: SIGN_NODE,
-      at: staticVec3(9, 34, 80),
+      at: staticVec3(12, 44, 102),
     }),
   ]),
 });
@@ -287,7 +281,7 @@ export const spec = Object.freeze({
   variantId: 'p4s2_highway_relay_pavilion',
   voxelSize: VS,
   dimensions: Object.freeze([W, H, D]),
-  doorClearWidthM: r3(26 * VS),
+  doorClearWidthM: r3(33 * VS),
   facadePlan,
   interiorMeta,
   furnishingMeta,
@@ -368,217 +362,315 @@ export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
-  // VoxelV3SurfaceCraft procedural material palette (16 distinct surfaces)
+  // VoxelV3SurfaceCraft procedural material palette (20 rich architectural surfaces)
   const cobbleBase = paint('ashlar', 0x4d565e);
-  const bluestoneDark = paint('ashlar', 0x52606c);
+  const cobbleWarm = paint('ashlar', 0x5c6066);
+  const bluestoneDark = paint('ashlar', 0x505f6b);
   const bluestoneMid = paint('ashlar', 0x6f7f8c);
   const bluestoneTrim = paint('ashlar', 0x9aa6b0);
+  const bluestoneJoint = paint('ashlar', 0x3b464f);
   const limePlaster = paint('plaster', 0xdcd3c2);
   const plasterShadow = paint('plaster', 0xbab09e);
   const oakDark = paint('timber', 0x462d1b);
   const oakMid = paint('timber', 0x6c482c);
   const oakWarm = paint('timber', 0x8d623c);
+  const oakEnd = paint('endgrain', 0xa67c52);
   const hayGold = paint('thatch', 0xb89648);
   const tileSlate = paint('tile', 0x35485a);
   const tileRidge = paint('tile', 0x4b6073);
+  const tileCap = paint('tile', 0x5f7588);
   const ironDark = paint('metal', 0x2a2f36);
   const bronzeGold = paint('metal', 0xbf913e);
   const crimsonSilk = paint('silk', 0x9e2d29);
   const cobaltSilk = paint('silk', 0x2a4f78);
 
-  // 1. Grounded Cobble Forecourt & Stepped Bluestone Plinth (`y = 0..6`, solid to y = 0)
-  g.box(4, 0, 4, W - 5, 1, D - 5, cobbleBase);
-  g.box(8, 2, 10, W - 9, 3, 82, bluestoneDark);
-  g.box(10, 4, 12, W - 11, FLOOR_Y, 80, bluestoneMid);
-  g.box(10, FLOOR_Y, 12, W - 11, FLOOR_Y, 13, bluestoneTrim);
-  g.box(10, FLOOR_Y, 79, W - 11, FLOOR_Y, 80, bluestoneTrim);
-  g.box(10, FLOOR_Y, 12, 11, FLOOR_Y, 80, bluestoneTrim);
-  g.box(W - 12, FLOOR_Y, 12, W - 11, FLOOR_Y, 80, bluestoneTrim);
+  // 1. Grounded Cobble Forecourt & Stepped Bluestone Plinth (`y = 0..8`, solid to y = 0)
+  g.box(5, 0, 5, W - 6, 1, D - 7, cobbleBase);
+  g.box(10, 2, 13, W - 11, 4, 105, bluestoneDark);
+  g.box(13, 5, 15, W - 14, FLOOR_Y, 103, bluestoneMid);
+  // Dressed bluestone plinth edge coping
+  g.box(13, FLOOR_Y, 15, W - 14, FLOOR_Y, 17, bluestoneTrim);
+  g.box(13, FLOOR_Y, 101, W - 14, FLOOR_Y, 103, bluestoneTrim);
+  g.box(13, FLOOR_Y, 15, 15, FLOOR_Y, 103, bluestoneTrim);
+  g.box(W - 16, FLOOR_Y, 15, W - 14, FLOOR_Y, 103, bluestoneTrim);
+  // Subtle forecourt wheel-path cobble band
+  g.box(22, 1, 108, 162, 1, 122, cobbleWarm);
 
-  // South approach stone steps for West Dispatch Kiosk (`x = 32..62, z = 80..90`)
-  for (let s = 0; s < 3; s += 1) {
+  // South approach stone steps for West Dispatch Kiosk (`x = 41..79, z = 103..115`)
+  for (let s = 0; s < 4; s += 1) {
     const sy = FLOOR_Y - s * 2;
-    g.box(32 - s, 2, 81 + s * 3, 62 + s, sy, 83 + s * 3, s === 0 ? bluestoneTrim : bluestoneMid);
+    g.box(41 - s, 2, 104 + s * 3, 79 + s, sy, 106 + s * 3, s === 0 ? bluestoneTrim : bluestoneMid);
   }
-  // Gently sloped cobblestone horse mount ramp leading to East Hitching Shelter (`x = 92..122, z = 80..88`)
-  for (let s = 0; s < 3; s += 1) {
+  // Gently sloped cobblestone horse mount ramp leading to East Hitching Shelter (`x = 118..156, z = 103..112`)
+  for (let s = 0; s < 4; s += 1) {
     const sy = FLOOR_Y - s * 2;
-    g.box(92, 2, 81 + s * 2, 122, sy, 82 + s * 2, cobbleBase);
+    g.box(118, 2, 104 + s * 2, 156, sy, 105 + s * 2, s % 2 === 0 ? cobbleBase : cobbleWarm);
   }
 
-  // 2. Forecourt Dry-Carved Bluestone Horse Watering Trough (`x = 100..128, z = 83..94, y = 2..14`)
-  g.box(100, 2, 83, 128, 14, 94, bluestoneMid);
-  g.box(99, 13, 82, 129, 14, 95, bluestoneTrim);
+  // 2. Forecourt Dry-Carved Bluestone Horse Watering Trough (`x = 128..164, z = 106..120, y = 2..18`)
+  g.box(128, 2, 106, 164, 18, 120, bluestoneMid);
+  g.box(127, 16, 105, 165, 18, 121, bluestoneTrim);
+  g.box(129, 2, 106, 163, 4, 120, bluestoneDark);
   // Genuine hollow dry-stone water cavity (zero static water voxels; waterLayout v2 fills this)
-  g.clearBox(103, 7, 85, 125, 14, 91);
+  g.clearBox(132, 9, 109, 160, 18, 117);
   // Carved stone back pier and bronze filler spout feeding trough water pool
-  g.box(111, 2, 80, 117, 20, 83, bluestoneDark);
-  g.box(110, 20, 79, 118, 21, 84, bluestoneTrim);
-  g.box(113, 14, 83, 115, 16, 86, bronzeGold);
+  g.box(142, 2, 102, 150, 26, 106, bluestoneDark);
+  g.box(141, 25, 101, 151, 27, 107, bluestoneTrim);
+  g.box(145, 18, 106, 147, 20, 110, bronzeGold);
 
-  // 3. West Stone-Plinth Courier Dispatch Kiosk (`x = 12..82, z = 14..78, y = 7..50`)
-  g.box(12, FLOOR_Y + 1, 14, SPLIT_X, 18, 17, bluestoneDark);
-  g.box(12, 19, 14, SPLIT_X, PLATE_Y - 2, 17, limePlaster);
-  g.box(12, FLOOR_Y + 1, 14, 15, 18, 78, bluestoneDark);
-  g.box(12, 19, 14, 15, PLATE_Y - 2, 78, limePlaster);
-  g.box(12, FLOOR_Y + 1, 75, SPLIT_X, 18, 78, bluestoneDark);
-  g.box(12, 19, 75, SPLIT_X, PLATE_Y - 2, 78, limePlaster);
-  g.box(80, FLOOR_Y + 1, 14, 83, 18, 78, bluestoneDark);
-  g.box(80, 19, 14, 83, PLATE_Y - 2, 78, plasterShadow);
+  // 3. West Stone-Plinth Courier Dispatch Kiosk (`x = 15..105, z = 18..100, y = 9..64`)
+  g.box(15, FLOOR_Y + 1, 18, SPLIT_X, 23, 22, bluestoneDark);
+  g.box(15, 24, 18, SPLIT_X, PLATE_Y - 3, 22, limePlaster);
+  g.box(15, FLOOR_Y + 1, 18, 19, 23, 100, bluestoneDark);
+  g.box(15, 24, 18, 19, PLATE_Y - 3, 100, limePlaster);
+  g.box(15, FLOOR_Y + 1, 96, SPLIT_X, 23, 100, bluestoneDark);
+  g.box(15, 24, 96, SPLIT_X, PLATE_Y - 3, 100, limePlaster);
+  g.box(102, FLOOR_Y + 1, 18, 106, 23, 100, bluestoneDark);
+  g.box(102, 24, 18, 106, PLATE_Y - 3, 100, plasterShadow);
+
+  // ArchitecturalRelief wallFrames on South, North, West, and East facades
+  const frontStamp = wallFrame(g, 'front', 100);
+  const rearStamp = wallFrame(g, 'rear', 18);
+  const westStamp = wallFrame(g, 'left', 15);
+  const eastStamp = wallFrame(g, 'right', 169);
+
+  // Dressed stone dado stringcourse moldings along Kiosk exterior
+  frontStamp(15, 23, 1, SPLIT_X, 24, 2, bluestoneTrim);
+  rearStamp(15, 23, 1, SPLIT_X, 24, 2, bluestoneTrim);
+  westStamp(18, 23, 1, 100, 24, 2, bluestoneTrim);
 
   // Timber frame corner columns, belt rails & wall plates on Kiosk
-  for (const px of [12, 33, 60, 80]) {
-    g.box(px, FLOOR_Y + 1, 75, px + 3, PLATE_Y, 78, oakDark);
-    g.box(px, FLOOR_Y + 1, 14, px + 3, PLATE_Y, 17, oakDark);
+  for (const px of [15, 42, 77, 102]) {
+    g.box(px, FLOOR_Y + 1, 96, px + 4, PLATE_Y, 100, oakDark);
+    g.box(px, FLOOR_Y + 1, 18, px + 4, PLATE_Y, 22, oakDark);
   }
-  for (const pz of [14, 36, 56, 75]) {
-    g.box(12, FLOOR_Y + 1, pz, 15, PLATE_Y, pz + 3, oakDark);
+  for (const pz of [18, 46, 72, 96]) {
+    g.box(15, FLOOR_Y + 1, pz, 19, PLATE_Y, pz + 4, oakDark);
   }
-  g.box(12, PLATE_Y - 2, 14, SPLIT_X, PLATE_Y, 17, oakDark);
-  g.box(12, PLATE_Y - 2, 75, SPLIT_X, PLATE_Y, 78, oakDark);
-  g.box(12, PLATE_Y - 2, 14, 15, PLATE_Y, 78, oakDark);
-  g.box(80, PLATE_Y - 2, 14, 83, PLATE_Y, 78, oakDark);
+  g.box(15, PLATE_Y - 3, 18, SPLIT_X, PLATE_Y, 22, oakDark);
+  g.box(15, PLATE_Y - 3, 96, SPLIT_X, PLATE_Y, 100, oakDark);
+  g.box(15, PLATE_Y - 3, 18, 19, PLATE_Y, 100, oakDark);
+  g.box(102, PLATE_Y - 3, 18, 106, PLATE_Y, 100, oakDark);
 
-  // Carve South Dispatch Portal (`x = 36..57, y = 7..36`) + projecting stone archRing
-  g.clearBox(36, FLOOR_Y + 1, 74, 57, 36, 79);
-  const frontStamp = wallFrame(g, 'front', 78);
+  // Stepped classical piers flanking the South Dispatch Portal & West facade corners
+  steppedPier(frontStamp, {
+    center: 43,
+    base: FLOOR_Y + 1,
+    spring: 36,
+    half: 2,
+    stone: bluestoneMid,
+    trim: bluestoneTrim,
+  });
+  steppedPier(frontStamp, {
+    center: 77,
+    base: FLOOR_Y + 1,
+    spring: 36,
+    half: 2,
+    stone: bluestoneMid,
+    trim: bluestoneTrim,
+  });
+  steppedPier(westStamp, {
+    center: 48,
+    base: FLOOR_Y + 1,
+    spring: 44,
+    half: 2,
+    stone: bluestoneDark,
+    trim: bluestoneTrim,
+  });
+  steppedPier(westStamp, {
+    center: 74,
+    base: FLOOR_Y + 1,
+    spring: 44,
+    half: 2,
+    stone: bluestoneDark,
+    trim: bluestoneTrim,
+  });
+
+  // Carve South Dispatch Portal (`x = 46..74, y = 9..46`) + projecting stone archRing
+  g.clearBox(46, FLOOR_Y + 1, 95, 74, 46, 102);
   archRing(frontStamp, {
-    center: 47,
-    spring: 26,
-    radius: 11,
-    thickness: 2,
-    depth: 2,
+    center: 60,
+    spring: 33,
+    radius: 14,
+    thickness: 3,
+    depth: 3,
     stone: bluestoneTrim,
-    joint: bluestoneDark,
+    joint: bluestoneJoint,
     key: bronzeGold,
   });
-  g.box(34, 39, 77, 60, 44, 79, oakDark);
-  g.box(36, 40, 78, 58, 43, 79, crimsonSilk);
-  g.box(44, 41, 79, 50, 42, 79, bronzeGold);
+  // Crimson-and-bronze calligraphy fascia plaque above Dispatch Portal
+  g.box(44, 50, 99, 76, 56, 102, oakDark);
+  g.box(46, 51, 100, 74, 55, 102, crimsonSilk);
+  g.box(56, 52, 101, 64, 54, 102, bronzeGold);
 
   // Carve internal passage doorway between Dispatch Kiosk and Hitching Shelter
-  g.clearBox(79, FLOOR_Y + 1, 38, 84, 34, 54);
-  g.box(80, 35, 37, 83, 37, 55, oakDark);
+  g.clearBox(101, FLOOR_Y + 1, 49, 107, 44, 69);
+  g.box(102, 45, 48, 106, 48, 70, oakDark);
 
   // Carve Recessed Louvered Watch Windows (`glassPanes`) on South, West, and North kiosk walls
   const glassRecords = [];
-  for (const [wx0, wx1] of [[18, 29], [64, 75]]) {
-    g.clearBox(wx0, 22, 74, wx1, 35, 79);
-    g.box(wx0 - 1, 20, 75, wx1 + 1, 21, 79, bluestoneTrim);
-    g.box(wx0 - 1, 36, 75, wx1 + 1, 37, 79, oakDark);
-    g.box(Math.floor((wx0 + wx1) / 2), 22, 76, Math.floor((wx0 + wx1) / 2), 35, 77, oakMid);
-    glassRecords.push({ axis: 'z', x: (wx0 + wx1 + 1) * 0.5, y: 29, z: 77, w: (wx1 - wx0 + 1) * VS, h: 14 * VS });
+  for (const [wx0, wx1] of [[23, 37], [82, 96]]) {
+    g.clearBox(wx0, 28, 95, wx1, 45, 102);
+    frontStamp(wx0 - 2, 26, 0, wx1 + 2, 27, 2, bluestoneTrim);
+    frontStamp(wx0 - 2, 46, 0, wx1 + 2, 47, 2, oakDark);
+    g.box(Math.floor((wx0 + wx1) / 2), 28, 97, Math.floor((wx0 + wx1) / 2) + 1, 45, 99, oakMid);
+    g.box(wx0, 36, 97, wx1, 37, 98, oakMid);
+    glassRecords.push({ axis: 'z', x: (wx0 + wx1 + 1) * 0.5, y: 37, z: 98.5, w: (wx1 - wx0 + 1) * VS, h: 18 * VS });
   }
-  for (const [wz0, wz1] of [[22, 33], [60, 71]]) {
-    g.clearBox(11, 22, wz0, 16, 35, wz1);
-    g.box(12, 20, wz0 - 1, 16, 21, wz1 + 1, bluestoneTrim);
-    g.box(12, 36, wz0 - 1, 16, 37, wz1 + 1, oakDark);
-    g.box(13, 22, Math.floor((wz0 + wz1) / 2), 14, 35, Math.floor((wz0 + wz1) / 2), oakMid);
-    glassRecords.push({ axis: 'x', x: 13.5, y: 29, z: (wz0 + wz1 + 1) * 0.5, w: (wz1 - wz0 + 1) * VS, h: 14 * VS });
+  for (const [wz0, wz1] of [[28, 42], [77, 91]]) {
+    g.clearBox(14, 28, wz0, 20, 45, wz1);
+    westStamp(wz0 - 2, 26, 0, wz1 + 2, 27, 2, bluestoneTrim);
+    westStamp(wz0 - 2, 46, 0, wz1 + 2, 47, 2, oakDark);
+    g.box(16, 28, Math.floor((wz0 + wz1) / 2), 18, 45, Math.floor((wz0 + wz1) / 2) + 1, oakMid);
+    g.box(16, 36, wz0, 17, 37, wz1, oakMid);
+    glassRecords.push({ axis: 'x', x: 17.5, y: 37, z: (wz0 + wz1 + 1) * 0.5, w: (wz1 - wz0 + 1) * VS, h: 18 * VS });
   }
-  for (const [wx0, wx1] of [[22, 33], [56, 67]]) {
-    g.clearBox(wx0, 22, 13, wx1, 35, 18);
-    g.box(wx0 - 1, 20, 13, wx1 + 1, 21, 17, bluestoneTrim);
-    g.box(wx0 - 1, 36, 13, wx1 + 1, 37, 17, oakDark);
-    g.box(Math.floor((wx0 + wx1) / 2), 22, 15, Math.floor((wx0 + wx1) / 2), 35, 16, oakMid);
-    glassRecords.push({ axis: 'z', x: (wx0 + wx1 + 1) * 0.5, y: 29, z: 15.5, w: (wx1 - wx0 + 1) * VS, h: 14 * VS });
+  for (const [wx0, wx1] of [[28, 42], [72, 86]]) {
+    g.clearBox(wx0, 28, 17, wx1, 45, 23);
+    rearStamp(wx0 - 2, 26, 0, wx1 + 2, 27, 2, bluestoneTrim);
+    rearStamp(wx0 - 2, 46, 0, wx1 + 2, 47, 2, oakDark);
+    g.box(Math.floor((wx0 + wx1) / 2), 28, 19, Math.floor((wx0 + wx1) / 2) + 1, 45, 21, oakMid);
+    g.box(wx0, 36, 19, wx1, 37, 20, oakMid);
+    glassRecords.push({ axis: 'z', x: (wx0 + wx1 + 1) * 0.5, y: 37, z: 20, w: (wx1 - wx0 + 1) * VS, h: 18 * VS });
   }
 
   // Kiosk Interior Furnishing
-  g.box(20, FLOOR_Y + 1, 42, 30, FLOOR_Y + 10, 62, oakMid);
-  g.box(19, FLOOR_Y + 11, 41, 31, FLOOR_Y + 12, 63, oakWarm);
-  g.box(22, FLOOR_Y + 12, 46, 29, FLOOR_Y + 13, 58, crimsonSilk);
-  g.box(25, FLOOR_Y + 13, 49, 28, FLOOR_Y + 15, 52, bronzeGold);
-  g.box(34, FLOOR_Y + 1, 18, 64, FLOOR_Y + 24, 24, oakDark);
-  for (let px = 36; px <= 58; px += 6) {
-    for (let py = FLOOR_Y + 4; py <= FLOOR_Y + 18; py += 7) {
-      g.clearBox(px, py, 20, px + 4, py + 4, 24);
+  g.box(26, FLOOR_Y + 1, 54, 38, FLOOR_Y + 13, 79, oakMid);
+  g.box(24, FLOOR_Y + 14, 52, 40, FLOOR_Y + 15, 81, oakWarm);
+  g.box(28, FLOOR_Y + 15, 59, 37, FLOOR_Y + 16, 74, crimsonSilk);
+  g.box(32, FLOOR_Y + 16, 63, 36, FLOOR_Y + 19, 67, bronzeGold);
+  g.box(44, FLOOR_Y + 1, 23, 82, FLOOR_Y + 31, 31, oakDark);
+  for (let px = 46; px <= 74; px += 8) {
+    for (let py = FLOOR_Y + 5; py <= FLOOR_Y + 23; py += 9) {
+      g.clearBox(px, py, 26, px + 5, py + 5, 31);
       if ((px + py) % 2 === 0) {
-        g.box(px + 1, py, 21, px + 3, py + 2, 23, cobaltSilk);
+        g.box(px + 1, py, 27, px + 4, py + 3, 29, cobaltSilk);
       }
     }
   }
-  g.box(21, FLOOR_Y + 4, 78, 31, FLOOR_Y + 13, 79, oakDark);
-  g.box(22, FLOOR_Y + 5, 79, 30, FLOOR_Y + 12, 79, oakWarm);
+  // South exterior route schedule notice board
+  g.box(27, FLOOR_Y + 5, 100, 40, FLOOR_Y + 17, 102, oakDark);
+  g.box(28, FLOOR_Y + 6, 101, 39, FLOOR_Y + 16, 102, oakWarm);
 
-  // 4. East Timber-Framed Covered Horse-Hitching Shelter (`x = 82..132, z = 14..78, y = 7..50`)
-  g.box(82, FLOOR_Y + 1, 14, 132, 24, 17, bluestoneMid);
-  g.box(82, 25, 14, 132, PLATE_Y - 2, 17, oakMid);
-  g.box(129, FLOOR_Y + 1, 14, 132, PLATE_Y, 34, oakMid);
-  g.box(129, FLOOR_Y + 1, 58, 132, PLATE_Y, 78, oakMid);
-  g.box(129, 38, 34, 132, PLATE_Y, 58, oakDark);
-  for (const px of [84, 106, 128]) {
-    g.box(px, FLOOR_Y + 1, 75, px + 3, PLATE_Y, 78, oakDark);
-    g.box(px, FLOOR_Y + 1, 14, px + 3, PLATE_Y, 17, oakDark);
+  // 4. East Timber-Framed Covered Horse-Hitching Shelter (`x = 105..169, z = 18..100, y = 9..64`)
+  g.box(105, FLOOR_Y + 1, 18, 169, 31, 22, bluestoneMid);
+  g.box(105, 32, 18, 169, PLATE_Y - 3, 22, oakMid);
+  g.box(165, FLOOR_Y + 1, 18, 169, PLATE_Y, 44, oakMid);
+  g.box(165, FLOOR_Y + 1, 74, 169, PLATE_Y, 100, oakMid);
+  g.box(165, 49, 44, 169, PLATE_Y, 74, oakDark);
+  // East shelter timber posts with stepped stone column bases
+  for (const px of [108, 136, 164]) {
+    g.box(px - 1, FLOOR_Y + 1, 95, px + 5, FLOOR_Y + 4, 101, bluestoneTrim);
+    g.box(px, FLOOR_Y + 1, 96, px + 4, PLATE_Y, 100, oakDark);
+    g.box(px, FLOOR_Y + 1, 18, px + 4, PLATE_Y, 22, oakDark);
   }
-  g.box(82, PLATE_Y - 3, 75, 132, PLATE_Y, 78, oakDark);
-  g.box(82, PLATE_Y - 3, 14, 132, PLATE_Y, 17, oakDark);
-  g.box(129, PLATE_Y - 3, 14, 132, PLATE_Y, 78, oakDark);
-  for (let b = 0; b < 6; b += 1) {
-    g.box(88 + b, PLATE_Y - 9 + b, 75, 89 + b, PLATE_Y - 8 + b, 78, oakWarm);
-    g.box(127 - b, PLATE_Y - 9 + b, 75, 128 - b, PLATE_Y - 8 + b, 78, oakWarm);
+  // Stepped piers flanking the East facade open side bay
+  steppedPier(eastStamp, {
+    center: 43,
+    base: FLOOR_Y + 1,
+    spring: 48,
+    half: 2,
+    stone: bluestoneMid,
+    trim: bluestoneTrim,
+  });
+  steppedPier(eastStamp, {
+    center: 75,
+    base: FLOOR_Y + 1,
+    spring: 48,
+    half: 2,
+    stone: bluestoneMid,
+    trim: bluestoneTrim,
+  });
+
+  // Heavy tie-beams & forged-iron strap brackets on Horse-Hitching Shelter
+  g.box(105, PLATE_Y - 4, 96, 169, PLATE_Y, 100, oakDark);
+  g.box(105, PLATE_Y - 4, 18, 169, PLATE_Y, 22, oakDark);
+  g.box(165, PLATE_Y - 4, 18, 169, PLATE_Y, 100, oakDark);
+  for (const px of [108, 136, 164]) {
+    g.box(px - 1, PLATE_Y - 5, 95, px + 5, PLATE_Y - 3, 101, ironDark);
+  }
+  // Curved diagonal timber knee braces under shelter beam
+  for (let b = 0; b < 8; b += 1) {
+    g.box(113 + b, PLATE_Y - 12 + b, 96, 114 + b, PLATE_Y - 10 + b, 100, oakWarm);
+    g.box(162 - b, PLATE_Y - 12 + b, 96, 163 - b, PLATE_Y - 10 + b, 100, oakWarm);
   }
   // Slatted oak hay feed racks along North stall wall
-  g.box(88, FLOOR_Y + 1, 18, 124, FLOOR_Y + 8, 25, oakMid);
-  g.box(90, FLOOR_Y + 7, 19, 122, FLOOR_Y + 11, 24, hayGold);
-  for (let hx = 90; hx <= 122; hx += 4) {
-    g.box(hx, FLOOR_Y + 8, 25, hx + 1, FLOOR_Y + 16, 25, oakDark);
+  g.box(113, FLOOR_Y + 1, 23, 159, FLOOR_Y + 10, 32, oakMid);
+  g.box(115, FLOOR_Y + 9, 24, 157, FLOOR_Y + 14, 31, hayGold);
+  for (let hx = 115; hx <= 157; hx += 5) {
+    g.box(hx, FLOOR_Y + 10, 31, hx + 1, FLOOR_Y + 21, 32, oakDark);
   }
-  g.box(88, FLOOR_Y + 16, 24, 124, FLOOR_Y + 17, 25, oakDark);
+  g.box(113, FLOOR_Y + 20, 30, 159, FLOOR_Y + 22, 32, oakDark);
   // Forged-iron hitching rail along South apron
-  g.box(87, FLOOR_Y + 1, 79, 88, FLOOR_Y + 11, 80, oakDark);
-  g.box(101, FLOOR_Y + 1, 79, 102, FLOOR_Y + 11, 80, oakDark);
-  g.box(86, FLOOR_Y + 10, 79, 103, FLOOR_Y + 11, 80, ironDark);
+  g.box(111, FLOOR_Y + 1, 101, 113, FLOOR_Y + 14, 103, oakDark);
+  g.box(129, FLOOR_Y + 1, 101, 131, FLOOR_Y + 14, 103, oakDark);
+  g.box(110, FLOOR_Y + 13, 101, 132, FLOOR_Y + 14, 103, ironDark);
 
-  // 5. Upturned Blue-Grey Clay-Tile Hip-and-Gable Roof & Dougong Eave Brackets (`y = 48..84`)
-  for (let bx = 14; bx <= 130; bx += 12) {
-    g.box(bx, PLATE_Y - 2, 10, bx + 2, PLATE_Y + 1, 16, oakWarm);
-    g.box(bx, PLATE_Y - 2, 76, bx + 2, PLATE_Y + 1, 82, oakWarm);
+  // 5. Upturned Blue-Grey Clay-Tile Hip-and-Gable Roof, Rafters, Tile Ribs & Dougong Eave Brackets (`y = 61..108`)
+  // Carved multi-tier dougong brackets & projecting eave rafters along North and South eaves
+  for (let bx = 18; bx <= 166; bx += 14) {
+    g.box(bx, PLATE_Y - 3, 13, bx + 3, PLATE_Y + 1, 20, oakWarm);
+    g.box(bx - 1, PLATE_Y - 1, 12, bx + 4, PLATE_Y + 1, 16, oakEnd);
+    g.box(bx, PLATE_Y - 3, 98, bx + 3, PLATE_Y + 1, 105, oakWarm);
+    g.box(bx - 1, PLATE_Y - 1, 102, bx + 4, PLATE_Y + 1, 106, oakEnd);
   }
-  g.box(12, PLATE_Y, 14, 132, PLATE_Y + 1, 78, oakDark);
-  const roofTiers = 14;
+  for (let rx = 12; rx <= 172; rx += 6) {
+    g.box(rx, PLATE_Y, 10, rx + 1, PLATE_Y + 1, 18, oakMid);
+    g.box(rx, PLATE_Y, 100, rx + 1, PLATE_Y + 1, 108, oakMid);
+  }
+  g.box(15, PLATE_Y, 18, 169, PLATE_Y + 1, 100, oakDark);
+
+  // Tiered clay-tile roof deck with raised vertical tile ribs (瓦垄) every 4 voxels
+  const roofTiers = 18;
   for (let t = 0; t < roofTiers; t += 1) {
-    const ry = PLATE_Y + 1 + t * 2;
-    const insetZ = Math.min(28, t * 2);
-    const insetX = Math.min(20, Math.floor(t * 1.4));
-    const x0 = 6 + insetX;
-    const x1 = 138 - insetX;
-    const z0 = 8 + insetZ;
-    const z1 = 84 - insetZ;
+    const ry = PLATE_Y + 2 + t * 2;
+    const insetZ = Math.min(36, t * 2);
+    const insetX = Math.min(26, Math.floor(t * 1.45));
+    const x0 = 8 + insetX;
+    const x1 = 176 - insetX;
+    const z0 = 10 + insetZ;
+    const z1 = 108 - insetZ;
     if (x0 <= x1 && z0 <= z1) {
       g.box(x0, ry, z0, x1, ry + 1, z1, t % 2 === 0 ? tileSlate : tileRidge);
+      // Raised clay tile flute ribs along North/South slopes for crisp 6.25cm shadow relief
+      for (let rx = x0 + 2; rx <= x1 - 2; rx += 4) {
+        g.box(rx, ry + 1, z0, rx + 1, ry + 2, z0 + 2, tileCap);
+        g.box(rx, ry + 1, z1 - 2, rx + 1, ry + 2, z1, tileCap);
+      }
     }
   }
   // Main roof ridge beam & ornamental bronze dragon-tail ridge finials
-  g.box(24, 78, 44, 120, 81, 48, tileRidge);
-  g.box(22, 79, 44, 27, 84, 48, bronzeGold);
-  g.box(117, 79, 44, 122, 84, 48, bronzeGold);
+  g.box(31, 99, 56, 153, 104, 62, tileRidge);
+  g.box(31, 104, 57, 153, 105, 61, tileCap);
+  g.box(28, 101, 56, 35, 108, 62, bronzeGold);
+  g.box(149, 101, 56, 156, 108, 62, bronzeGold);
   // Upturned wing-tip corner eaves at all 4 roof corners
-  for (const [cx0, cx1] of [[4, 8], [136, 140]]) {
-    for (const [cz0, cz1] of [[6, 10], [82, 86]]) {
-      g.box(cx0, PLATE_Y + 2, cz0, cx1, PLATE_Y + 4, cz1, tileRidge);
+  for (const [cx0, cx1] of [[5, 11], [173, 179]]) {
+    for (const [cz0, cz1] of [[8, 13], [105, 110]]) {
+      g.box(cx0, PLATE_Y + 3, cz0, cx1, PLATE_Y + 6, cz1, tileRidge);
+      g.box(cx0, PLATE_Y + 6, cz0, cx1, PLATE_Y + 7, cz1, tileCap);
     }
   }
 
-  // 6. Four Physically Anchored Nighttime Eave Lanterns (`emissive_glow` 3x4x3, zero detached cells)
+  // 6. Four Physically Anchored Nighttime Eave Lanterns (`emissive_glow`, zero detached cells)
   const lanternCoords = [
-    [12, 81],
-    [132, 81],
-    [12, 11],
-    [132, 11],
+    [15, 104],
+    [169, 104],
+    [15, 14],
+    [169, 14],
   ];
   for (const [lx, lz] of lanternCoords) {
-    g.box(lx, 48, lz, lx + 1, 51, lz + 1, ironDark);
-    g.box(lx - 1, 46, lz - 1, lx + 2, 47, lz + 2, bronzeGold);
-    g.box(lx - 1, 42, lz - 1, lx + 1, 45, lz + 1, 0xffcc66, 'emissive_glow');
-    g.box(lx - 1, 40, lz - 1, lx + 2, 41, lz + 2, bronzeGold);
+    g.box(lx, 61, lz, lx + 1, 66, lz + 1, ironDark);
+    g.box(lx - 2, 59, lz - 2, lx + 3, 60, lz + 3, bronzeGold);
+    g.box(lx - 1, 54, lz - 1, lx + 2, 58, lz + 2, 0xffcc66, 'emissive_glow');
+    g.box(lx - 2, 52, lz - 2, lx + 3, 53, lz + 3, bronzeGold);
   }
 
   // 7. Fixed Support Brackets for Kinetic Nodes & Eave Pennant Poles
-  g.box(73, 48, 78, 75, 51, 81, ironDark);
-  g.box(7, 39, 79, 12, 41, 80, ironDark);
-  for (const [bx, bz] of [[24, 83], [68, 83], [96, 83], [124, 83]]) {
-    g.box(bx, 47, bz - 2, bx + 1, 51, bz, ironDark);
+  g.box(93, 61, 100, 96, 65, 104, ironDark);
+  g.box(9, 50, 101, 15, 52, 103, ironDark);
+  for (const [bx, bz] of [[31, 106], [87, 106], [123, 106], [159, 106]]) {
+    g.box(bx, 60, bz - 3, bx + 1, 65, bz, ironDark);
   }
 
   // Align all overlays, waterLayout v2, and kinetic pivots to exact occupied bounds midpoint
@@ -601,10 +693,10 @@ export function build(id = entryId, ctx = {}) {
   );
 
   const clothSpecs = [
-    { id: 'relay_pennant_west_1', x: 24.5, y: 47, z: 83.2, w: 0.42, h: 0.96, tint: 0x9e2d29, phase: 0.0 },
-    { id: 'relay_pennant_west_2', x: 68.5, y: 47, z: 83.2, w: 0.42, h: 0.96, tint: 0x2a4f78, phase: 0.7 },
-    { id: 'relay_pennant_east_1', x: 96.5, y: 47, z: 83.2, w: 0.42, h: 0.96, tint: 0x9e2d29, phase: 1.4 },
-    { id: 'relay_pennant_east_2', x: 124.5, y: 47, z: 83.2, w: 0.42, h: 0.96, tint: 0x2a4f78, phase: 2.1 },
+    { id: 'relay_pennant_west_1', x: 31.5, y: 60, z: 106.5, w: 0.42, h: 0.96, tint: 0x9e2d29, phase: 0.0 },
+    { id: 'relay_pennant_west_2', x: 87.5, y: 60, z: 106.5, w: 0.42, h: 0.96, tint: 0x2a4f78, phase: 0.7 },
+    { id: 'relay_pennant_east_1', x: 123.5, y: 60, z: 106.5, w: 0.42, h: 0.96, tint: 0x9e2d29, phase: 1.4 },
+    { id: 'relay_pennant_east_2', x: 159.5, y: 60, z: 106.5, w: 0.42, h: 0.96, tint: 0x2a4f78, phase: 2.1 },
   ];
   const clothParts = Object.freeze(
     clothSpecs.map((b) =>
@@ -628,14 +720,14 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'forecourt_horse_watering_pool',
         outlineXZ: Object.freeze([
-          Object.freeze([toX(103.5), toZ(85.5)]),
-          Object.freeze([toX(125.5), toZ(85.5)]),
-          Object.freeze([toX(125.5), toZ(91.5)]),
-          Object.freeze([toX(103.5), toZ(91.5)]),
+          Object.freeze([toX(132.5), toZ(109.5)]),
+          Object.freeze([toX(160.5), toZ(109.5)]),
+          Object.freeze([toX(160.5), toZ(117.5)]),
+          Object.freeze([toX(132.5), toZ(117.5)]),
         ]),
-        bottomY: toY(7),
-        levelY: toY(12.6),
-        rimY: toY(14),
+        bottomY: toY(9),
+        levelY: toY(16.1),
+        rimY: toY(18),
         waveM: 0.025,
       }),
     ]),
@@ -643,35 +735,35 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'trough_bronze_spout_pour',
         kind: 'pour',
-        source: Object.freeze([toX(114.5), toY(15), toZ(86)]),
+        source: Object.freeze([toX(146.5), toY(19), toZ(110)]),
         receiver: 'forecourt_horse_watering_pool',
-        landingXZ: Object.freeze([toX(114.5), toZ(87.5)]),
+        landingXZ: Object.freeze([toX(146.5), toZ(112)]),
         widthM: 0.14,
       }),
     ]),
   });
 
   // 8. Build 3 Real Separable Kinetic Sub-Meshes (localMinY === 0, zero double-offset)
-  const bellGrid = new VoxelCraftGrid(8, 11, 8, { voxelSizeMeters: VS });
-  bellGrid.box(1, 0, 1, 6, 1, 6, bronzeGold);
-  bellGrid.box(2, 2, 2, 5, 7, 5, bronzeGold);
-  bellGrid.box(3, 8, 3, 4, 10, 4, ironDark);
-  bellGrid.box(3, 0, 3, 4, 1, 4, ironDark);
-  const bellPivot = Object.freeze([toX(74.5), toY(37), toZ(80)]);
+  const bellGrid = new VoxelCraftGrid(10, 14, 10, { voxelSizeMeters: VS });
+  bellGrid.box(1, 0, 1, 8, 2, 8, bronzeGold);
+  bellGrid.box(2, 3, 2, 7, 9, 7, bronzeGold);
+  bellGrid.box(4, 10, 4, 5, 13, 5, ironDark);
+  bellGrid.box(4, 0, 4, 5, 1, 5, ironDark);
+  const bellPivot = Object.freeze([toX(95), toY(47), toZ(102)]);
 
-  const signGrid = new VoxelCraftGrid(10, 10, 4, { voxelSizeMeters: VS });
-  signGrid.box(1, 0, 1, 8, 7, 2, oakDark);
-  signGrid.box(2, 1, 1, 7, 6, 2, crimsonSilk);
-  signGrid.box(3, 2, 0, 6, 5, 3, bronzeGold);
-  signGrid.box(4, 8, 1, 5, 9, 2, ironDark);
-  const signPivot = Object.freeze([toX(9), toY(29), toZ(79.5)]);
+  const signGrid = new VoxelCraftGrid(12, 12, 4, { voxelSizeMeters: VS });
+  signGrid.box(1, 0, 1, 10, 9, 2, oakDark);
+  signGrid.box(2, 1, 1, 9, 8, 2, crimsonSilk);
+  signGrid.box(4, 3, 0, 7, 6, 3, bronzeGold);
+  signGrid.box(5, 10, 1, 6, 11, 2, ironDark);
+  const signPivot = Object.freeze([toX(12), toY(37), toZ(102)]);
 
-  const vaneGrid = new VoxelCraftGrid(12, 11, 4, { voxelSizeMeters: VS });
-  vaneGrid.box(5, 0, 1, 6, 9, 2, ironDark);
-  vaneGrid.box(1, 6, 1, 10, 7, 2, bronzeGold);
-  vaneGrid.box(1, 5, 1, 3, 8, 2, bronzeGold);
-  vaneGrid.box(9, 6, 1, 11, 7, 2, bronzeGold);
-  const vanePivot = Object.freeze([toX(119.5), toY(84), toZ(46)]);
+  const vaneGrid = new VoxelCraftGrid(16, 14, 4, { voxelSizeMeters: VS });
+  vaneGrid.box(7, 0, 1, 8, 12, 2, ironDark);
+  vaneGrid.box(1, 8, 1, 14, 9, 2, bronzeGold);
+  vaneGrid.box(1, 7, 1, 4, 10, 2, bronzeGold);
+  vaneGrid.box(12, 8, 1, 15, 9, 2, bronzeGold);
+  const vanePivot = Object.freeze([toX(153), toY(108), toZ(59)]);
 
   const resolvedKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: bellPivot }),

@@ -28,7 +28,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_guild_t2';
 
@@ -303,6 +304,9 @@ function buildGroundCommissionHallAndPortico(g, glassPanes, clothParts) {
   const z0 = 34;
   const z1 = 110;
 
+  const ashlarAPaint = paint('ashlar', PAL.ashlarA);
+  const ashlarBPaint = paint('ashlar', PAL.ashlarB);
+
   // Ground hall dressed-ashlar walls y = 21..71 (4 voxels thick)
   for (let y = 21; y <= 71; y++) {
     const isBelt = y === 30 || y === 69 || y === 70;
@@ -310,7 +314,7 @@ function buildGroundCommissionHallAndPortico(g, glassPanes, clothParts) {
       const isQuoin = (x <= x0 + 6 || x >= x1 - 6) && (z <= z0 + 6 || z >= z1 - 6);
       if (isBelt) return PAL.stoneTrim;
       if (isQuoin && Math.floor(yy / 5) % 2 === 0) return PAL.stoneTrim;
-      return blockTone(PAL.ashlarA, x, yy, z, 0.06, 6, 4, 6);
+      return ashlarAPaint(x, yy, z);
     };
     fillBox(g, x0, y, z0, x1, y, z0 + 3, wallFn);
     fillBox(g, x0, y, z1 - 3, x1, y, z1, wallFn);
@@ -319,7 +323,11 @@ function buildGroundCommissionHallAndPortico(g, glassPanes, clothParts) {
   }
 
   // Stepped stone buttresses on North facade (z = 34) for deep rear relief
+  const rearStamp = wallFrame(g, 'rear', z0);
+  const frontStamp = wallFrame(g, 'front', z1);
+  archRing(frontStamp, { center: CX, spring: 50, radius: 14, thickness: 3, depth: 3, stone: ashlarBPaint, joint: PAL.foundMid, key: PAL.stoneTrim });
   for (const bx of [36, 62, 130, 156]) {
+    steppedPier(rearStamp, { center: bx, base: 21, spring: 71, half: 2, stone: ashlarBPaint, trim: PAL.stoneTrim });
     for (let y = 16; y <= 71; y++) {
       const reach = y < 40 ? 5 : 3;
       const isCap = y === 39 || y === 71;

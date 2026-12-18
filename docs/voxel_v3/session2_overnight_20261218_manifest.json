@@ -1,0 +1,557 @@
+{
+  "generatedAt": "2026-12-17T17:55:36.706Z",
+  "baseCommit": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "totalWaves": 50,
+  "totalItems": 195,
+  "completedWavesCount": 50,
+  "completedItemsCount": 195,
+  "pendingWavesCount": 0,
+  "completedWaves": [
+    {
+      "wave": "P6B01",
+      "track": "A",
+      "count": 4,
+      "ids": [
+        "c6_lab_rockfall_pressure_plate",
+        "c6_lab_firejet_beast_wall",
+        "c6_lab_poison_dart_wall",
+        "c6_lab_flip_spike_grate"
+      ]
+    },
+    {
+      "wave": "P6B02",
+      "track": "A",
+      "count": 4,
+      "ids": [
+        "c8_dwb_mech_cog_lift_platform",
+        "c8_dwb_mech_frost_jet_valve",
+        "c8_dwb_mech_pendulum_battering_ram",
+        "c8_dwb_mech_bonespike_corral_palisade"
+      ]
+    },
+    {
+      "wave": "P6B03",
+      "track": "A",
+      "count": 4,
+      "ids": [
+        "c8_dwb_mech_umbral_shutter_screen",
+        "c11_trp_counterweight_drop_plate",
+        "c11_trp_alcove_spike_wall",
+        "c11_trp_pendulum_greataxe_rig"
+      ]
+    },
+    {
+      "wave": "P6B04",
+      "track": "A",
+      "count": 4,
+      "ids": [
+        "c11_trp_flame_jet_beast_plinth",
+        "c11_trp_dart_bore_bluestone_pillar",
+        "c11_trp_flip_abyss_trapbridge",
+        "c11_trp_boulder_chute_ramp"
+      ]
+    },
+    {
+      "wave": "P6B05",
+      "track": "A",
+      "count": 4,
+      "ids": [
+        "c11_trp_arc_sense_copper_floor",
+        "c11_trp_quicksand_vortex_hopper",
+        "c11_trp_chain_winch_drop_gate",
+        "c11_trp_weight_balance_scale_bench"
+      ]
+    },
+    {
+      "wave": "P6B06",
+      "track": "A",
+      "count": 4,
+      "ids": [
+        "c11_trp_gear_mesh_unlock_portal",
+        "c11_trp_pivoting_statue_facing_base",
+        "c11_trp_hidden_latch_bookcase_door",
+        "c8_war_counterweight_trebuchet"
+      ]
+    },
+    {
+      "wave": "P6B07",
+      "track": "A",
+      "count": 4,
+      "ids": [
+        "c8_war_iron_spike_chevaux",
+        "c8_war_ordnance_crate_stack",
+        "c8_war_purifying_brazier_array",
+        "c8_war_ash_quarantine_barrier"
+      ]
+    },
+    {
+      "wave": "P6B08",
+      "track": "A",
+      "count": 4,
+      "ids": [
+        "c8_war_wall_repair_hoist_frame",
+        "c8_war_fallen_heroes_memorial",
+        "c8_war_homecoming_waypost",
+        "c6_homeland_human_bluestone_stele"
+      ]
+    },
+    {
+      "wave": "P6B09",
+      "track": "A",
+      "count": 4,
+      "ids": [
+        "c6_homeland_dwarf_anvil_marker",
+        "c6_homeland_orc_horn_totem_post",
+        "c6_homeland_dragon_scale_pillar",
+        "c6_homeland_demon_twinhorn_stele"
+      ]
+    },
+    {
+      "wave": "P6B10",
+      "track": "A",
+      "count": 4,
+      "ids": [
+        "c6_homeland_harbor_bronze_anchor_stele",
+        "c8_lnd_battlefield_stele_grove",
+        "c8_lnd_rotted_siege_frame",
+        "c8_lnd_half_buried_bronze_bell"
+      ]
+    },
+    {
+      "wave": "P6B11",
+      "track": "A",
+      "count": 4,
+      "ids": [
+        "c8_lnd_cliff_wild_beehive",
+        "c8_lnd_snowridge_wayfinder_cairn",
+        "c8_lnd_alpine_shepherd_fold",
+        "c8_str_sundial_shadow_altar"
+      ]
+    },
+    {
+      "wave": "P6B12",
+      "track": "A",
+      "count": 4,
+      "ids": [
+        "c8_str_guild_crest_pillar",
+        "c9_exh_deepwell_record_stele",
+        "c9_exh_rare_companion_paddock",
+        "c9_exh_quay_bronze_bollard"
+      ]
+    },
+    {
+      "wave": "P6B13",
+      "track": "A",
+      "count": 4,
+      "ids": [
+        "c10_frm_grain_sunning_stone_yard",
+        "c10_urb_irongrate_storm_drain",
+        "c6_enc_bridge_toll_post",
+        "c6_enc_collapsed_mine"
+      ]
+    },
+    {
+      "wave": "CX01",
+      "track": "B",
+      "count": 4,
+      "ids": [
+        "cx_courtyard_hotel_accessible",
+        "cx_courtyard_hotel_crown",
+        "cx_courtyard_hotel_gallery",
+        "cx_courtyard_hotel_landing"
+      ]
+    },
+    {
+      "wave": "CX02",
+      "track": "B",
+      "count": 4,
+      "ids": [
+        "cx_courtyard_hotel_lobby",
+        "cx_courtyard_hotel_service",
+        "cx_courtyard_hotel_shop",
+        "cx_courtyard_hotel_stair"
+      ]
+    },
+    {
+      "wave": "CX03",
+      "track": "B",
+      "count": 4,
+      "ids": [
+        "cx_courtyard_hotel_suite",
+        "cx_courtyard_hotel_turn",
+        "cx_courtyard_hotel_twin",
+        "cx_palace_precinct_arcade"
+      ]
+    },
+    {
+      "wave": "CX04",
+      "track": "B",
+      "count": 4,
+      "ids": [
+        "cx_palace_precinct_corner",
+        "cx_palace_precinct_court",
+        "cx_palace_precinct_gate",
+        "cx_palace_precinct_gatehouse"
+      ]
+    },
+    {
+      "wave": "CX05",
+      "track": "B",
+      "count": 4,
+      "ids": [
+        "cx_palace_precinct_hall",
+        "cx_palace_precinct_roof",
+        "cx_palace_precinct_sanctum",
+        "cx_palace_precinct_spire"
+      ]
+    },
+    {
+      "wave": "CX06",
+      "track": "B",
+      "count": 2,
+      "ids": [
+        "cx_palace_precinct_stair",
+        "cx_palace_precinct_wall"
+      ]
+    },
+    {
+      "wave": "FIX01",
+      "track": "C",
+      "count": 1,
+      "ids": [
+        "c6_lab_boss_bronze_gate"
+      ]
+    },
+    {
+      "wave": "LAA01",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c10_run_castle_turret_ruin",
+        "c10_run_dwarven_furnace_ruin",
+        "c10_run_half_collapsed_cloister",
+        "c10_run_rusted_winch_gatehouse"
+      ]
+    },
+    {
+      "wave": "LAA02",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c10_run_summit_brass_observatory",
+        "c10_run_sunken_stairwell_mouth",
+        "c9_cap_dc_knights_concord_keep",
+        "c9_cap_wb_rootwoven_council_spire"
+      ]
+    },
+    {
+      "wave": "LAA03",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c9_cap_dc_sundial_obelisk_fountain",
+        "c9_cap_dc_twin_arch_rivergate",
+        "c9_cap_fg_basalt_muster_platform",
+        "c9_cap_fg_beast_hunt_monument"
+      ]
+    },
+    {
+      "wave": "LAA04",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c9_cap_iv_brass_gear_clocktower",
+        "c9_cap_iv_granite_twin_causeway",
+        "c9_cap_fg_heated_stone_stables",
+        "c9_cap_fg_heavy_timber_hunters_hall"
+      ]
+    },
+    {
+      "wave": "LAA05",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c9_cap_iv_redanvil_prime_forge",
+        "c9_cap_iv_stone_vault_alehall",
+        "c9_cap_fg_thickwall_supply_armory",
+        "c9_cap_fg_three_tier_beacon_keep"
+      ]
+    },
+    {
+      "wave": "LAA06",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c9_cap_wb_living_bough_gatehouse",
+        "c9_cap_wb_spring_lyric_stage",
+        "c9_cap_iv_veinsilver_assay_vault",
+        "c9_cap_iv_waterwheel_furnace_arch"
+      ]
+    },
+    {
+      "wave": "LAA07",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c9_fpt_blueprint_model_wharf",
+        "c9_fpt_glass_alchemy_orangery",
+        "c9_fpt_tiered_bard_theater",
+        "c9_fpt_breakwater_angling_pier"
+      ]
+    },
+    {
+      "wave": "LAA08",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c9_fpt_cypress_sea_belvedere",
+        "c9_fpt_provenance_vault_hall",
+        "c9_fpt_realms_compass_fountain",
+        "c6_guild_adventurer_mess_hall"
+      ]
+    },
+    {
+      "wave": "LAA09",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c6_guild_beast_tamer_paddock",
+        "c6_guild_belltower_sentry_post",
+        "c6_guild_caravan_customs_hall",
+        "c6_guild_frontier_camp_cabin"
+      ]
+    },
+    {
+      "wave": "LAA10",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c6_guild_herb_kiln_drying_house",
+        "c6_guild_loom_indigo_dyeworks",
+        "c6_guild_stonemason_ashlar_yard",
+        "c1_civic_emeraldbough_conservatory_herbarium"
+      ]
+    },
+    {
+      "wave": "LAA11",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c1_civic_morningstar_stepped_vault_auction_hall",
+        "c1_civic_three_story_banquet_grand_tavern",
+        "c5_civ_carillon_astronomic_clocktower",
+        "c5_civ_masonry_sewer_sluice_gate_vault"
+      ]
+    },
+    {
+      "wave": "LAA12",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c1_civic_royal_coaching_exchange_stables",
+        "c8_war_field_triage_pavilion",
+        "c8_war_patrol_watch_post",
+        "c8_war_porridge_cauldron_shed"
+      ]
+    },
+    {
+      "wave": "LAA13",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c8_war_postwar_repair_scaffolding",
+        "c10_frm_timber_water_windmill",
+        "c10_frm_tool_thatch_shed",
+        "c7_homeb_drow_fungal_stonehouse"
+      ]
+    },
+    {
+      "wave": "LAA14",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c7_homeb_drow_glowcap_waypavilion",
+        "c7_homeb_drow_silk_weaving_shed",
+        "c7_homeb_duergar_blackstone_kiln",
+        "c7_homeb_duergar_rail_ore_depot"
+      ]
+    },
+    {
+      "wave": "LAA15",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c7_homeb_gnome_brass_pipe_organ_house",
+        "c7_homeb_gnome_clockdrive_test_shed",
+        "c7_homeb_halfling_creek_grist_cot",
+        "c7_homeb_halfling_turf_archdoor_cot"
+      ]
+    },
+    {
+      "wave": "LAA16",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c7_homeb_lizardfolk_stilted_reed_lodge",
+        "c7_homeb_tiefling_crimson_elixir_lab",
+        "c7_homeb_tiefling_darkiron_spire_house",
+        "c7_homeb_catfolk_rattan_fish_terrace"
+      ]
+    },
+    {
+      "wave": "LAA17",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c7_homeb_catfolk_treetop_lookout_lodge",
+        "c7_homeb_giantkin_cedar_longhall",
+        "c7_homeb_lizardfolk_fen_dugout_landing",
+        "c6_homeland_human_birch_farmhouse"
+      ]
+    },
+    {
+      "wave": "LAA18",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c6_homeland_dwarf_copperfurnace_smithy",
+        "c6_homeland_dwarf_greystone_house",
+        "c6_homeland_dwarf_ore_market_stall",
+        "c6_homeland_elf_root_teapost"
+      ]
+    },
+    {
+      "wave": "LAA19",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c6_homeland_orc_hide_yurt_lodge",
+        "c6_homeland_orc_rib_butcher_shed",
+        "c6_homeland_demon_crystal_sundry_stall",
+        "c6_homeland_demon_slate_cottage"
+      ]
+    },
+    {
+      "wave": "LAA20",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c6_homeland_dragon_magma_forge_shed",
+        "c6_homeland_dragon_obsidian_ware_stall",
+        "c6_homeland_harbor_canvas_seafood_stall",
+        "c6_homeland_harbor_shipwood_cot"
+      ]
+    },
+    {
+      "wave": "LAA21",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c1_rural_shanty_thatch_lean_to_hovel",
+        "c5_rur_beekeeper_lavender_apiary_cottage",
+        "c5_rur_forester_antler_trophy_cabin",
+        "c1_rural_mistfen_reed_herb_drying_yard"
+      ]
+    },
+    {
+      "wave": "LAA22",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c5_rur_hillside_shepherd_stonecroft",
+        "c5_rur_lakeside_angler_net_boathouse",
+        "c5_rur_orchard_cider_press_barn",
+        "c5_rur_waterwheel_grain_mill"
+      ]
+    },
+    {
+      "wave": "LAA23",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c4_as_bld_celestial_sundial_scriptorium",
+        "c4_as_lab_starfall_resonator_vault",
+        "c4_cw_prem_chronometer_lens_tinker_shop",
+        "c3_ca_bld_geothermal_malt_brewhouse"
+      ]
+    },
+    {
+      "wave": "LAA24",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c3_ca_bld_stepped_gable_assay_guildhall",
+        "c3_eb_bld_heartwood_moonwell_pavilion",
+        "c4_ca_bld_blast_furnace_trip_hammer_foundry",
+        "c4_ca_lab_minecart_turntable_switchhouse"
+      ]
+    },
+    {
+      "wave": "LAA25",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c4_eb_bld_silverloom_brocade_atelier",
+        "c4_gh_bld_drydock_gantry_ropewalk_shed",
+        "c4_gh_bld_maritime_prize_auction_rotunda",
+        "c4_it_bld_frostpass_portcullis_tollgate"
+      ]
+    },
+    {
+      "wave": "LAA26",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c3_gh_bld_coral_arcade_customs_house",
+        "c3_gh_bld_shiprib_cantilever_sailor_inn",
+        "c3_ms_bld_abbey_meadery_cloister",
+        "c3_it_bld_crenellated_signal_watchhouse"
+      ]
+    },
+    {
+      "wave": "LAA27",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c3_it_bld_smoked_larch_pelt_storehouse",
+        "c4_mf_bld_floating_bamboo_herb_bazaar",
+        "c4_ms_bld_royal_jousting_grandstand_pavilion",
+        "c4_ms_prem_sunwheat_bakery_teahouse"
+      ]
+    },
+    {
+      "wave": "LAA28",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c3_as_bld_alabaster_zenith_observatory",
+        "c3_as_bld_starfall_vellum_cloister_library",
+        "c3_cw_bld_pendulum_chronometer_bellhouse",
+        "c3_mf_bld_indigo_dyeworks_drying_pavilion"
+      ]
+    },
+    {
+      "wave": "LAA29",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c3_mf_bld_stilted_bamboo_apothecary_hall",
+        "c3_sk_bld_falconer_relay_horse_station",
+        "c3_sk_bld_golden_horn_council_pavilion",
+        "c4_pi_bld_canoehouse_outrigger_boathall"
+      ]
+    },
+    {
+      "wave": "LAA30",
+      "track": "D",
+      "count": 4,
+      "ids": [
+        "c3_pi_bld_palm_thatch_pearl_diver_lodge",
+        "c8_fest_autumn_pumpkin_arcade",
+        "c8_fest_spring_bunting_gate",
+        "c8_fest_winter_solstice_pavilion"
+      ]
+    }
+  ],
+  "pendingWaves": []
+}

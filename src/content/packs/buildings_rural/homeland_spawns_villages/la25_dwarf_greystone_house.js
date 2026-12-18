@@ -11,7 +11,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, lockRoof } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c6_homeland_dwarf_greystone_house';
@@ -286,19 +287,19 @@ export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
 
   // Palette: deep dwarf granite + greystone ashlar + beveled light trim + patinated bronze/copper + heavy slate + dark oak
-  const plinthGranite = dwarfAshlar(0x3f4348, 0x52575e);
-  const wallGreystone = dwarfAshlar(0x5c6168, 0x737982);
-  const upperStone = dwarfAshlar(0x696f77, 0x7f8690);
-  const trimStone = solidTone(0x90969e);
-  const jointStone = solidTone(0x34383d);
-  const chimneyStone = dwarfAshlar(0x4b5057, 0x626870);
+  const plinthGranite = paint('ashlar', 0x3f4348); // granite_plinth
+  const wallGreystone = paint('ashlar', 0x5c6168); // greystone_ashlar_wall
+  const upperStone = paint('ashlar', 0x696f77); // upper_greystone_wall
+  const trimStone = solidTone(0x90969e); // beveled_stone_trim
+  const jointStone = solidTone(0x34383d); // recessed_mortar_joint
+  const chimneyStone = paint('ashlar', 0x4b5057); // chimney_granite_stone
 
-  const bronzeTrim = solidTone(0xa07843);
-  const copperCap = solidTone(0x588274);
-  const forgedIron = solidTone(0x2a2d32);
-  const slateSlab = slateRoof(0x3a4048);
-  const darkOak = solidTone(0x543825);
-  const oakPlank = plankFloor(0x6e4d34);
+  const bronzeTrim = paint('metal', 0xa07843); // patinated_bronze_trim
+  const copperCap = paint('tile', 0x588274); // verdigris_copper_cap
+  const forgedIron = solidTone(0x2a2d32); // forged_iron
+  const slateSlab = paint('tile', 0x3a4048); // heavy_slate_roof
+  const darkOak = paint('timber', 0x543825); // structural_dark_oak
+  const oakPlank = paint('timber', 0x6e4d34); // oak_plank_floor
   const oreGold = solidTone(0xc69d46);
   const oreIron = solidTone(0x7c8691);
 

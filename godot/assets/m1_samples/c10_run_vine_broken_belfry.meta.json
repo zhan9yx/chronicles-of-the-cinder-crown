@@ -1,0 +1,290 @@
+{
+  "schemaVersion": 1,
+  "entryId": "c10_run_vine_broken_belfry",
+  "packId": "pack_c10_ancient_ruins_and_shrines",
+  "nameZh": "藤蔓残钟楼",
+  "category": "building",
+  "meshMode": "atlas",
+  "voxelSizeMeters": 0.0625,
+  "exportedLod": 0,
+  "vertexCountVertexMode": 184052,
+  "vertexCountAtlasMode": 15128,
+  "vertexReductionRatio": 0.9178,
+  "atlasStats": {
+    "pageCount": 2,
+    "pages": [
+      {
+        "key": "lod0_atlas_opaque_0",
+        "bucket": "opaque",
+        "width": 512,
+        "height": 1024,
+        "quadCount": 3757,
+        "texelCount": 280493,
+        "fillRatio": 0.535,
+        "albedoAoBytes": 76889,
+        "matIdBytes": 6069
+      },
+      {
+        "key": "lod0_atlas_emissive_0",
+        "bucket": "emissive",
+        "width": 16,
+        "height": 32,
+        "quadCount": 25,
+        "texelCount": 341,
+        "fillRatio": 0.666,
+        "albedoAoBytes": 174,
+        "matIdBytes": 132
+      }
+    ],
+    "rawExposedFaceCount": 280834,
+    "mergedQuadCount": 3782,
+    "quadCompressionRatio": 0.0135
+  },
+  "lods": [
+    {
+      "name": "LOD0",
+      "lodStep": 1,
+      "vertexCount": 15128,
+      "triangleCount": 7564,
+      "quadCount": 3782,
+      "atlasPageCount": 2
+    },
+    {
+      "name": "LOD1",
+      "lodStep": 2,
+      "vertexCount": 11032,
+      "triangleCount": 5516,
+      "quadCount": 2758,
+      "atlasPageCount": 2
+    },
+    {
+      "name": "LOD2",
+      "lodStep": 4,
+      "vertexCount": 5756,
+      "triangleCount": 2878,
+      "quadCount": 1439,
+      "atlasPageCount": 2
+    }
+  ],
+  "bounds": {
+    "min": {
+      "x": -5,
+      "y": 0,
+      "z": -5
+    },
+    "max": {
+      "x": 5,
+      "y": 11.25,
+      "z": 5
+    }
+  },
+  "gridDimensions": [
+    160,
+    180,
+    160
+  ],
+  "stats": {
+    "solidVoxels": 740255,
+    "lod0VertexCount": 15128,
+    "lod0TriangleCount": 7564,
+    "exportedVertexCount": 15128,
+    "exportedTriangleCount": 7564,
+    "drawCalls": 2,
+    "cvoxBytes": 1623158,
+    "cvoxWritten": false,
+    "cvoxOmittedReason": "cvox_bytes_1623158_exceeded_limit_153600",
+    "glbBytes": 1267264
+  },
+  "semanticMaterials": [
+    {
+      "rawMaterialKey": "matte_voxel",
+      "semanticId": 29,
+      "semanticKey": "matte_voxel",
+      "unknown": false,
+      "matchedVia": "exact",
+      "voxelCount": 732426
+    },
+    {
+      "rawMaterialKey": "belfry_verdigris_great_bell",
+      "semanticId": 1,
+      "semanticKey": "unknown_solid",
+      "unknown": true,
+      "matchedVia": "unknown_fallback",
+      "voxelCount": 5123
+    },
+    {
+      "rawMaterialKey": "forged_metal",
+      "semanticId": 9,
+      "semanticKey": "forged_metal",
+      "unknown": false,
+      "matchedVia": "exact",
+      "voxelCount": 2240
+    },
+    {
+      "rawMaterialKey": "emissive_lamp",
+      "semanticId": 18,
+      "semanticKey": "emissive_rune",
+      "unknown": false,
+      "matchedVia": "alias",
+      "voxelCount": 330
+    },
+    {
+      "rawMaterialKey": "belfry_keeper_lantern",
+      "semanticId": 1,
+      "semanticKey": "unknown_solid",
+      "unknown": true,
+      "matchedVia": "unknown_fallback",
+      "voxelCount": 136
+    }
+  ],
+  "sockets": [],
+  "atomicSpec": {
+    "version": 1,
+    "ports": [
+      {
+        "id": "belfry_south_portal",
+        "kind": "door",
+        "socket": "sock_belfry_south_portal",
+        "at": [
+          0.0313,
+          0.1875,
+          3.7188
+        ]
+      },
+      {
+        "id": "belfry_north_portal",
+        "kind": "door",
+        "socket": "sock_belfry_north_portal",
+        "at": [
+          0.0313,
+          0.1875,
+          -3.6563
+        ]
+      },
+      {
+        "id": "belfry_great_bell_ring",
+        "kind": "control",
+        "node": "belfry_verdigris_great_bell",
+        "socket": "sock_belfry_great_bell",
+        "at": [
+          0.0313,
+          8.5625,
+          0.0313
+        ]
+      },
+      {
+        "id": "belfry_keeper_lantern_light",
+        "kind": "light",
+        "node": "belfry_keeper_lantern",
+        "socket": "sock_belfry_keeper_lantern",
+        "at": [
+          0.0313,
+          2.5,
+          4.0625
+        ]
+      },
+      {
+        "id": "belfry_rainwater_trough",
+        "kind": "water",
+        "socket": "sock_belfry_rainwater_trough",
+        "at": [
+          4.3125,
+          0.6875,
+          0.0313
+        ]
+      },
+      {
+        "id": "belfry_fallen_bell_inscription",
+        "kind": "text",
+        "socket": "sock_belfry_fallen_bell_inscription",
+        "at": [
+          -4,
+          0.5,
+          4.25
+        ]
+      }
+    ]
+  },
+  "kineticParts": [
+    {
+      "node": "belfry_verdigris_great_bell",
+      "mode": "actuator",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "pivot": [
+        0.0313,
+        8.5625,
+        0.0313
+      ],
+      "amplitude": 0.14,
+      "speed": 0.55,
+      "travel": "rotate"
+    },
+    {
+      "node": "belfry_keeper_lantern",
+      "mode": "actuator",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "pivot": [
+        0.0313,
+        2.8125,
+        4.0625
+      ],
+      "amplitude": 0.1,
+      "speed": 0.85,
+      "travel": "rotate"
+    }
+  ],
+  "skeleton": null,
+  "fluidContainers": [
+    {
+      "id": "belfry_base_rainwater_trough",
+      "fluidKind": "water",
+      "initialVolumeLiters": 0,
+      "legacySuggestedLevelY": 0.6875,
+      "bottomY": 0.3125,
+      "rimY": 0.8125,
+      "outlineXZ": [
+        [
+          4,
+          -0.75
+        ],
+        [
+          4.625,
+          -0.75
+        ],
+        [
+          4.625,
+          0.6875
+        ],
+        [
+          4,
+          0.6875
+        ]
+      ],
+      "waveM": 0.015,
+      "sourceSchema": "waterLayout_v2",
+      "watertight": true,
+      "firstLeakVoxel": null,
+      "watertightAudit": {
+        "seedVoxel": [
+          149,
+          11,
+          80
+        ],
+        "cavityEmptyVoxels": 2112,
+        "maxCheckY": 12
+      }
+    }
+  ],
+  "fluidSources": [],
+  "hydroRotors": [],
+  "strippedStaticWaterVoxels": 0,
+  "sourceDigest": "b2b5926b22f1f63d7176c6ca52b7eafb8011804e6cd1e97d21c2234feffbdff8"
+}

@@ -1,0 +1,83 @@
+{
+  "wave": "LAC02",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c7_dw_camp_dark_river_boatyard",
+      "section": "D_LAC",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/la37_dark_river_boatyard.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 261404,
+      "vertsLod1": 113812,
+      "uniqueColors": 3481,
+      "sizeM": [
+        10.438,
+        9.125,
+        9.938
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c7_dw_camp_glowmoss_apothecary",
+      "section": "D_LAC",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/la37_glowmoss_apothecary.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 165544,
+      "vertsLod1": 67948,
+      "uniqueColors": 3029,
+      "sizeM": [
+        11.375,
+        9.25,
+        8.5
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c7_dw_camp_outpost_pavilion",
+      "section": "D_LAC",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/la37_outpost_pavilion.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 188644,
+      "vertsLod1": 88260,
+      "uniqueColors": 4118,
+      "sizeM": [
+        9.938,
+        11.563,
+        9.938
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c7_dw_camp_winch_cage_station",
+      "section": "D_LAC",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/la37_winch_cage_station.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 267172,
+      "vertsLod1": 122516,
+      "uniqueColors": 3233,
+      "sizeM": [
+        10.938,
+        10.5,
+        10.125
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "wave": "LAB01",
+  "track": "D",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c9_dws_enc_darkriver_skiff_wharfhouse",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_darkriver_skiff_wharfhouse.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "usesCoarsePaint": true,
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_darkriver_skiff_wharfhouse.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c9_dws_enc_expedition_memorial_camp",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_expedition_memorial_camp.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_expedition_memorial_camp.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c9_dws_enc_geode_scriptorium_vault",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_geode_scriptorium_vault.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "usesCoarsePaint": true,
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_geode_scriptorium_vault.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c9_dws_enc_glowspring_rest_pavilion",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_glowspring_rest_pavilion.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_glowspring_rest_pavilion.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    }
+  ]
+}

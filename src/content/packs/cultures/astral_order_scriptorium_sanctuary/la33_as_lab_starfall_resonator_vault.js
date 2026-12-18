@@ -20,7 +20,8 @@
  *   crucible hearth with a true continuous hollow vertical alabaster chimney flue
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 const VS = 1 / 16;
@@ -362,15 +363,11 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
   }
 }
 
+const P_ALABASTER = paint('ashlar', 0xe8e5dd); // starfall_alabaster_masonry
+
 function pickAlabaster(y, x, z, coarse) {
   if (coarse) return (y >> 3) & 1 ? 0xe8e5dd : 0xcfcbbd;
-  const course = Math.floor(y / 6);
-  const block = Math.floor((x + z + (course & 1) * 5) / 10);
-  const h = (course * 29 + block * 17) % 11;
-  if (y % 6 === 0) return 0xb8b3a4;
-  if (h === 0 || h === 5) return 0xcfcbbd;
-  if (h === 2) return 0xdad5c8;
-  return 0xe8e5dd;
+  return P_ALABASTER(x, y, z);
 }
 
 function setBandedAlabaster(g, x0, y0, z0, x1, y1, z1, coarse) {

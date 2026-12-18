@@ -1,0 +1,114 @@
+{
+  "wave": "LAA03",
+  "track": "D",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c9_cap_dc_sundial_obelisk_fountain",
+      "wave": "LAA03",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la05_sundial_obelisk_fountain.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 178020,
+        "lod1Verts": 70220,
+        "colors": 5028,
+        "sizeM": [
+          10.9375,
+          12.4375,
+          10.9375
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_cap_dc_twin_arch_rivergate",
+      "wave": "LAA03",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la05_twin_arch_rivergate.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          1.87,
+          6.48,
+          0.14
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 269780,
+        "lod1Verts": 123672,
+        "colors": 3780,
+        "sizeM": [
+          17.25,
+          16,
+          11.3125
+        ],
+        "minY": -1.125
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_cap_fg_basalt_muster_platform",
+      "wave": "LAA03",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la10_basalt_muster_platform.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 190072,
+        "lod1Verts": 92400,
+        "colors": 2968,
+        "sizeM": [
+          10.8125,
+          11,
+          9.8125
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_cap_fg_beast_hunt_monument",
+      "wave": "LAA03",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la10_beast_hunt_monument.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 271240,
+        "lod1Verts": 99048,
+        "colors": 6311,
+        "sizeM": [
+          9.0625,
+          10.875,
+          9.0625
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "wave": "P6B04",
+  "track": "A",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c11_trp_flame_jet_beast_plinth",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6b_c11_trp_flame_jet_beast_plinth.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c11_trp_dart_bore_bluestone_pillar",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6b_c11_trp_dart_bore_bluestone_pillar.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c11_trp_flip_abyss_trapbridge",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6b_c11_trp_flip_abyss_trapbridge.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c11_trp_boulder_chute_ramp",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6b_c11_trp_boulder_chute_ramp.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    }
+  ]
+}

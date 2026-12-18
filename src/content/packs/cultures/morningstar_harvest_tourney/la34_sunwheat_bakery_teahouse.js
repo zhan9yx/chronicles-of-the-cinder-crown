@@ -21,7 +21,9 @@ import {
 } from '../../../../core/VoxelCraftKernel.js';
 import {
   finish,
+  paint,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic material surface alignment: docs/architecture_research/semantic_material_table.json
 import {
   wallFrame,
   archRing,
@@ -127,41 +129,16 @@ function makeMicroVariants(baseHex) {
   ];
 }
 
-function makeBandStone(baseHex, accentHex) {
-  const v = makeMicroVariants(baseHex);
-  const a = accentHex & 0xf8f8f8;
-  return (x, y, z) => {
-    const cy = Math.floor(y / 6);
-    const bx = Math.floor((x + (cy & 1) * 4) / 8);
-    const bz = Math.floor((z + (cy & 1) * 4) / 8);
-    const h = (((bx * 374761393) ^ (cy * 668265263) ^ (bz * 2147483647)) >>> 0);
-    if ((h & 7) === 0) return a;
-    return v[h & 3];
-  };
+function makeBandStone(baseHex) {
+  return paint('ashlar', baseHex);
 }
 
 function makeBandTimber(baseHex) {
-  const v = makeMicroVariants(baseHex);
-  return (x, y, z) => {
-    const py = Math.floor(y / 6);
-    const px = Math.floor(x / 10);
-    const pz = Math.floor(z / 10);
-    const h = (((px * 1664525) ^ (py * 22695477) ^ (pz * 1103515245)) >>> 0);
-    return v[(h >> 3) & 3];
-  };
+  return paint('timber', baseHex);
 }
 
-function makeBandTileRoof(baseHex, warmHex) {
-  const v = makeMicroVariants(baseHex);
-  const w = warmHex & 0xf8f8f8;
-  return (x, y, z) => {
-    const row = Math.floor(y / 4);
-    const sx = Math.floor((x + (row & 1) * 3) / 6);
-    const sz = Math.floor((z + (row & 1) * 3) / 6);
-    const h = (((sx * 73856093) ^ (row * 19349663) ^ (sz * 83492791)) >>> 0);
-    if ((h & 7) === 0) return w;
-    return v[h & 3];
-  };
+function makeBandTileRoof(baseHex) {
+  return paint('tile', baseHex);
 }
 
 function fillRegion(g, x0, y0, z0, x1, y1, z1, colorFn, mat = null) {

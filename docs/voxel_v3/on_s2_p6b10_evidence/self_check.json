@@ -1,0 +1,94 @@
+{
+  "wave": "P6B10",
+  "track": "A",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c6_homeland_harbor_bronze_anchor_stele",
+      "wave": "P6B10",
+      "track": "A",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p6b_c6_homeland_harbor_bronze_anchor_stele.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.024,
+        "lod0Verts": 30648,
+        "lod1Verts": 10096,
+        "colors": 2829,
+        "sizeM": [
+          1.416,
+          2.76,
+          1.416
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_lnd_battlefield_stele_grove",
+      "wave": "P6B10",
+      "track": "A",
+      "relPath": "src/content/packs/biomes/random_biome_landmarks/p6b_c8_lnd_battlefield_stele_grove.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.028,
+        "lod0Verts": 39148,
+        "lod1Verts": 13772,
+        "colors": 2671,
+        "sizeM": [
+          2.38,
+          2.1,
+          2.38
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_lnd_rotted_siege_frame",
+      "wave": "P6B10",
+      "track": "A",
+      "relPath": "src/content/packs/biomes/random_biome_landmarks/p6b_c8_lnd_rotted_siege_frame.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.03,
+        "lod0Verts": 102928,
+        "lod1Verts": 34496,
+        "colors": 3142,
+        "sizeM": [
+          2.67,
+          2.37,
+          3.15
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_lnd_half_buried_bronze_bell",
+      "wave": "P6B10",
+      "track": "A",
+      "relPath": "src/content/packs/biomes/random_biome_landmarks/p6b_c8_lnd_half_buried_bronze_bell.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.026,
+        "lod0Verts": 87980,
+        "lod1Verts": 22384,
+        "colors": 5527,
+        "sizeM": [
+          2.106,
+          1.742,
+          2.106
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

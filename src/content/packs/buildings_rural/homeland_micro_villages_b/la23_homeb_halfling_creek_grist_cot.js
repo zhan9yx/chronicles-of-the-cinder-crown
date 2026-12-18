@@ -26,7 +26,8 @@
  * smooth Three.js primitives, zero fake `emissive_glass` voxels, zero baked water voxels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, plaster, timber, tile, forged_metal via 1-voxel paint()
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_homeb_halfling_creek_grist_cot';
@@ -111,6 +112,7 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   name: '河畔磨麦屋',
   nameEn: 'Halfling Creekside Waterwheel Mill',
@@ -240,23 +242,24 @@ const PAL = Object.freeze({
   hearthEmber: 0xff8c2e,
 });
 
+const PAINT_COBBLE = paint('ashlar', PAL.cobbleMid);
+const PAINT_PLASTER = paint('plaster', PAL.plasterCream);
+const PAINT_SHINGLE = paint('tile', PAL.roofMain);
+
 function mossyCobble(x, y, z) {
   const m = (x * 7 + y * 13 + z * 11) % 11;
   if (m === 0 && y <= 34) return PAL.mossGreen;
-  const h = ((x >> 2) + (y >> 1) + (z >> 2)) % 3;
-  if (h === 0) return PAL.cobbleDark;
-  if (h === 1) return PAL.cobbleMid;
-  return PAL.cobbleLight;
+  return PAINT_COBBLE(x, y, z);
 }
 
 function creamPlaster(x, y, z) {
-  return (((x >> 3) + (y >> 2) + (z >> 3)) & 1) === 0 ? PAL.plasterCream : PAL.plasterWarm;
+  return PAINT_PLASTER(x, y, z);
 }
 
 function shingleRoof(x, y, z) {
   const m = (x * 5 + y * 11 + z * 7) % 17;
   if (m === 0) return PAL.mossGreen;
-  return (((x >> 2) + (y >> 1) + (z >> 2)) & 1) === 0 ? PAL.roofMain : PAL.roofAlt;
+  return PAINT_SHINGLE(x, y, z);
 }
 
 /**

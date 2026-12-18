@@ -1,0 +1,67 @@
+{
+  "wave": "P4A24",
+  "session": "S4N_PHASE4",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c8_art_purple_bamboo_long_flute",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p4w_purple_bamboo_long_flute.js",
+      "ok": true,
+      "lod0Vertices": 14032,
+      "lod1Vertices": 3184,
+      "groundOffsetY": 0,
+      "distinctColorCount": 21,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_art_six_chord_classical_guitar",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p4w_six_chord_classical_guitar.js",
+      "ok": true,
+      "lod0Vertices": 8164,
+      "lod1Vertices": 3060,
+      "groundOffsetY": 0,
+      "distinctColorCount": 19,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_end_gear_blackmire_polyboa",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p4w_gear_blackmire_polyboa.js",
+      "ok": true,
+      "lod0Vertices": 9860,
+      "lod1Vertices": 3696,
+      "groundOffsetY": 0,
+      "distinctColorCount": 21,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_end_gear_frostbone_archmammoth",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p4w_gear_frostbone_archmammoth.js",
+      "ok": true,
+      "lod0Vertices": 16032,
+      "lod1Vertices": 4348,
+      "groundOffsetY": 0,
+      "distinctColorCount": 18,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

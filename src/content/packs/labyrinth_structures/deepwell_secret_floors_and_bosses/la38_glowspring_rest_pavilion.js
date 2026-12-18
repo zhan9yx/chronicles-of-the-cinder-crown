@@ -1,5 +1,5 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_dws_enc_glowspring_rest_pavilion';
 
@@ -23,16 +23,16 @@ const MID_Y = 54;
 const PLATE = 88;
 
 const PALETTE = Object.freeze({
-  paleStoneDark: 0x737b80,
-  paleStoneMid: 0x9aa3a8,
-  paleStoneLight: 0xc2cbd0,
-  paleStoneIvory: 0xdce3e6,
-  slateTealDark: 0x2c484f,
-  slateTealMid: 0x3e666e,
-  slateTealLight: 0x568791,
-  bronzeDark: 0x634d2a,
-  bronzeBright: 0xc49c4b,
-  jadeAccent: 0x3f8f7c,
+  paleStoneDark: paint('ashlar', 0x737b80),
+  paleStoneMid: paint('ashlar', 0x9aa3a8),
+  paleStoneLight: paint('ashlar', 0xc2cbd0),
+  paleStoneIvory: paint('plaster', 0xdce3e6),
+  slateTealDark: paint('tile', 0x2c484f),
+  slateTealMid: paint('tile', 0x3e666e),
+  slateTealLight: paint('tile', 0x568791),
+  bronzeDark: paint('metal', 0x634d2a),
+  bronzeBright: paint('metal', 0xc49c4b),
+  jadeAccent: paint('glaze', 0x3f8f7c),
   gauzeMist: 0xc7e6e0,
   bannerJade: 0x317a6d,
   bannerGold: 0xd9b359,

@@ -1,0 +1,94 @@
+{
+  "wave": "P6B06",
+  "track": "A",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c11_trp_gear_mesh_unlock_portal",
+      "wave": "P6B06",
+      "track": "A",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6b_c11_trp_gear_mesh_unlock_portal.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.032,
+        "lod0Verts": 52508,
+        "lod1Verts": 21516,
+        "colors": 3345,
+        "sizeM": [
+          2.688,
+          3.008,
+          2.368
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c11_trp_pivoting_statue_facing_base",
+      "wave": "P6B06",
+      "track": "A",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6b_c11_trp_pivoting_statue_facing_base.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.0075,
+        "lod0Verts": 55684,
+        "lod1Verts": 23404,
+        "colors": 2688,
+        "sizeM": [
+          0.7425,
+          1.065,
+          0.7275
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c11_trp_hidden_latch_bookcase_door",
+      "wave": "P6B06",
+      "track": "A",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6b_c11_trp_hidden_latch_bookcase_door.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.014,
+        "lod0Verts": 40352,
+        "lod1Verts": 19328,
+        "colors": 3629,
+        "sizeM": [
+          1.61,
+          2.072,
+          0.826
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_war_counterweight_trebuchet",
+      "wave": "P6B06",
+      "track": "A",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p6b_c8_war_counterweight_trebuchet.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.032,
+        "lod0Verts": 81668,
+        "lod1Verts": 31860,
+        "colors": 3977,
+        "sizeM": [
+          2.528,
+          3.584,
+          3.68
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

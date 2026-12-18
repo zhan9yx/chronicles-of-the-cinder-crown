@@ -1,6 +1,31 @@
 //! Hydro-mechanical primitives: waterwheel rotor (`HydroRotor`) and sluice gate (`HydroGate`).
+//!
+//! M2 (`205A`) preserves the semi-implicit linearized drag damping, adds signed net
+//! mechanical work accumulation (`signed_work_j`), and enforces long-duration finiteness
+//! guardrails so full-open gates never produce `NaN` or `inf`.
 
 use serde::{Deserialize, Serialize};
+
+const MAX_FINITE_REL_SPEED_MPS: f32 = 1.0e4;
+const MAX_FINITE_OMEGA_RAD_S: f32 = 1.0e4;
+const MAX_FINITE_TORQUE_NM: f32 = 1.0e12;
+const MAX_FINITE_DT_S: f32 = 10.0;
+
+fn finite_or_zero(value: f32) -> f32 {
+    if value.is_finite() {
+        value
+    } else {
+        0.0
+    }
+}
+
+fn clamp_finite(value: f32, limit: f32) -> f32 {
+    if value.is_finite() {
+        value.clamp(-limit, limit)
+    } else {
+        0.0
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct Vec3 {
@@ -16,6 +41,18 @@ impl Vec3 {
         Self { x, y, z }
     }
 
+    pub fn is_finite(self) -> bool {
+        self.x.is_finite() && self.y.is_finite() && self.z.is_finite()
+    }
+
+    pub fn sanitized(self) -> Self {
+        Self::new(
+            finite_or_zero(self.x),
+            finite_or_zero(self.y),
+            finite_or_zero(self.z),
+        )
+    }
+
     pub fn add(self, other: Self) -> Self {
         Self::new(self.x + other.x, self.y + other.y, self.z + other.z)
     }
@@ -25,7 +62,8 @@ impl Vec3 {
     }
 
     pub fn scale(self, s: f32) -> Self {
-        Self::new(self.x * s, self.y * s, self.z * s)
+        let s_safe = finite_or_zero(s);
+        Self::new(self.x * s_safe, self.y * s_safe, self.z * s_safe)
     }
 
     pub fn dot(self, other: Self) -> f32 {
@@ -41,13 +79,19 @@ impl Vec3 {
     }
 
     pub fn length(self) -> f32 {
-        self.dot(self).sqrt()
+        let sq = self.dot(self);
+        if sq.is_finite() && sq >= 0.0 {
+            sq.sqrt()
+        } else {
+            0.0
+        }
     }
 
     pub fn normalized(self) -> Self {
-        let len = self.length();
-        if len > 1e-6 {
-            self.scale(1.0 / len)
+        let clean = self.sanitized();
+        let len = clean.length();
+        if len.is_finite() && len > 1e-6 {
+            clean.scale(1.0 / len)
         } else {
             Self::new(0.0, 0.0, 1.0)
         }
@@ -69,6 +113,8 @@ pub struct HydroStepOutput {
     pub angular_velocity_rad_s: f32,
     pub accumulated_angle_rad: f32,
     pub mechanical_power_watts: f32,
+    pub signed_work_delta_j: f64,
+    pub signed_work_j: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -84,6 +130,8 @@ pub struct HydroRotor {
     pub accumulated_angle_rad: f32,
     pub last_torque_nm: f32,
     pub last_power_watts: f32,
+    #[serde(default)]
+    pub signed_work_j: f64,
 }
 
 impl HydroRotor {
@@ -96,103 +144,185 @@ impl HydroRotor {
         moment_of_inertia: f32,
         gear_damping: f32,
     ) -> Self {
-        let r = radius_m.max(0.1);
+        let r = finite_or_zero(radius_m).max(0.1);
         let blade = HydroBlade {
             local_position: Vec3::new(0.0, -r, 0.0),
             normal: Vec3::new(1.0, 0.0, 0.0),
             radius_m: r,
-            area_m2: blade_area_m2.max(0.01),
+            area_m2: finite_or_zero(blade_area_m2).max(0.01),
             drag_coeff: 1.4,
         };
         Self {
             id: id.into(),
             axis: Vec3::new(0.0, 0.0, 1.0),
             blades: vec![blade],
-            moment_of_inertia: moment_of_inertia.max(0.05),
-            gear_damping: gear_damping.max(0.0),
+            moment_of_inertia: finite_or_zero(moment_of_inertia).max(0.05),
+            gear_damping: finite_or_zero(gear_damping).max(0.0),
             load_torque_nm: 0.0,
             fluid_density_kg_m3: 1000.0,
             angular_velocity_rad_s: 0.0,
             accumulated_angle_rad: 0.0,
             last_torque_nm: 0.0,
             last_power_watts: 0.0,
+            signed_work_j: 0.0,
         }
+    }
+
+    /// Cumulative signed mechanical work (`sum(tau * omega * dt)`) in Joules.
+    pub fn signed_work_j(&self) -> f64 {
+        if self.signed_work_j.is_finite() {
+            self.signed_work_j
+        } else {
+            0.0
+        }
+    }
+
+    /// Instantaneous rotational kinetic energy (`0.5 * I * omega^2`) in Joules.
+    pub fn rotational_energy_j(&self) -> f64 {
+        let i = finite_or_zero(self.moment_of_inertia).max(1e-4) as f64;
+        let w = finite_or_zero(self.angular_velocity_rad_s) as f64;
+        0.5 * i * w * w
+    }
+
+    /// Net usable work after deducting stored rotational kinetic energy.
+    pub fn net_usable_work_j(&self) -> f64 {
+        self.signed_work_j() - self.rotational_energy_j()
+    }
+
+    pub fn reset_signed_work(&mut self) {
+        self.signed_work_j = 0.0;
     }
 
     /// Apply an instantaneous fluid impulse `J` (N*s) at offset `r` (m) from the hub.
     pub fn apply_fluid_impulse(&mut self, contact_offset: Vec3, impulse_ns: Vec3) {
+        if !contact_offset.is_finite() || !impulse_ns.is_finite() {
+            return;
+        }
         let axis = self.axis.normalized();
         let angular_impulse = contact_offset.cross(impulse_ns).dot(axis);
-        let inertia = self.moment_of_inertia.max(1e-4);
-        self.angular_velocity_rad_s += angular_impulse / inertia;
+        if !angular_impulse.is_finite() {
+            return;
+        }
+        let inertia = finite_or_zero(self.moment_of_inertia).max(1e-4);
+        let prev = clamp_finite(self.angular_velocity_rad_s, MAX_FINITE_OMEGA_RAD_S);
+        self.angular_velocity_rad_s =
+            clamp_finite(prev + angular_impulse / inertia, MAX_FINITE_OMEGA_RAD_S);
     }
 
     /// Advance the rotor by `dt_seconds` under a local stream velocity `flow_velocity` (m/s).
     ///
     /// Computes `torque = r x F` per blade using quadratic drag against relative
-    /// fluid velocity, applies viscous gear damping and constant load torque,
-    /// integrates angular velocity and angle, and reports mechanical power in watts.
+    /// fluid velocity with semi-implicit linearized drag damping, applies viscous gear
+    /// damping and constant load torque, integrates angular velocity and angle,
+    /// accumulates signed net mechanical work (`signed_work_j`), and enforces finiteness.
     pub fn step_from_flow(&mut self, flow_velocity: Vec3, dt_seconds: f32) -> HydroStepOutput {
         if !dt_seconds.is_finite() || dt_seconds <= 0.0 {
             return HydroStepOutput {
-                torque_nm: self.last_torque_nm,
-                angular_velocity_rad_s: self.angular_velocity_rad_s,
-                accumulated_angle_rad: self.accumulated_angle_rad,
-                mechanical_power_watts: self.last_power_watts,
+                torque_nm: finite_or_zero(self.last_torque_nm),
+                angular_velocity_rad_s: finite_or_zero(self.angular_velocity_rad_s),
+                accumulated_angle_rad: finite_or_zero(self.accumulated_angle_rad),
+                mechanical_power_watts: finite_or_zero(self.last_power_watts),
+                signed_work_delta_j: 0.0,
+                signed_work_j: self.signed_work_j(),
             };
         }
 
+        let dt = dt_seconds.min(MAX_FINITE_DT_S);
+        let safe_flow = Vec3::new(
+            clamp_finite(flow_velocity.x, MAX_FINITE_REL_SPEED_MPS),
+            clamp_finite(flow_velocity.y, MAX_FINITE_REL_SPEED_MPS),
+            clamp_finite(flow_velocity.z, MAX_FINITE_REL_SPEED_MPS),
+        );
+
         let axis = self.axis.normalized();
+        let prev_omega = clamp_finite(self.angular_velocity_rad_s, MAX_FINITE_OMEGA_RAD_S);
+        let density = finite_or_zero(self.fluid_density_kg_m3).max(0.0);
+        let gear_damping = finite_or_zero(self.gear_damping).max(0.0);
+        let load_torque = finite_or_zero(self.load_torque_nm).max(0.0);
+
         let mut drive_torque = 0.0f32;
         let mut drag_jac = 0.0f32;
 
         for blade in &self.blades {
-            let r = blade.local_position;
+            let r = blade.local_position.sanitized();
             let n = blade.normal.normalized();
-            let v_blade = axis.cross(r).scale(self.angular_velocity_rad_s);
-            let v_rel = flow_velocity.sub(v_blade);
-            let v_n = v_rel.dot(n);
-            let k = 0.5 * self.fluid_density_kg_m3 * blade.drag_coeff * blade.area_m2;
-            let force_mag = k * v_n * v_n.abs();
+            let v_blade = axis.cross(r).scale(prev_omega);
+            let v_rel = safe_flow.sub(v_blade);
+            let v_n = clamp_finite(v_rel.dot(n), MAX_FINITE_REL_SPEED_MPS);
+            let area = finite_or_zero(blade.area_m2).max(0.0);
+            let cd = finite_or_zero(blade.drag_coeff).max(0.0);
+            let k = 0.5 * density * cd * area;
+            let force_mag = clamp_finite(k * v_n * v_n.abs(), MAX_FINITE_TORQUE_NM);
             let force = n.scale(force_mag);
-            let tau = r.cross(force).dot(axis);
-            drive_torque += tau;
+            let tau = clamp_finite(r.cross(force).dot(axis), MAX_FINITE_TORQUE_NM);
+            drive_torque = clamp_finite(drive_torque + tau, MAX_FINITE_TORQUE_NM);
             // Semi-implicit drag tangent -d(tau)/d(omega) = 2 * k * |v_n| * (axis x r . n)^2
-            let lever = axis.cross(r).dot(n);
-            drag_jac += 2.0 * k * v_n.abs() * lever * lever;
+            let lever = finite_or_zero(axis.cross(r).dot(n));
+            let jac_term = finite_or_zero(2.0 * k * v_n.abs() * lever * lever).max(0.0);
+            drag_jac = clamp_finite(drag_jac + jac_term, MAX_FINITE_TORQUE_NM).max(0.0);
         }
 
-        let damping_torque = -self.gear_damping * self.angular_velocity_rad_s;
-        let load_sign = if self.angular_velocity_rad_s.abs() > 1e-5 {
-            self.angular_velocity_rad_s.signum()
-        } else if drive_torque.abs() > self.load_torque_nm {
+        let damping_torque = -gear_damping * prev_omega;
+        let load_sign = if prev_omega.abs() > 1e-5 {
+            prev_omega.signum()
+        } else if drive_torque.abs() > load_torque {
             drive_torque.signum()
         } else {
             0.0
         };
-        let load_resistance = -load_sign * self.load_torque_nm;
+        let load_resistance = -load_sign * load_torque;
 
-        let net_torque = drive_torque + damping_torque + load_resistance;
-        let inertia = self.moment_of_inertia.max(1e-4);
-        let prev_omega = self.angular_velocity_rad_s;
-        let denom = inertia + (self.gear_damping + drag_jac) * dt_seconds;
-        let mut next_omega = prev_omega + (net_torque * dt_seconds) / denom;
+        let net_torque = clamp_finite(
+            drive_torque + damping_torque + load_resistance,
+            MAX_FINITE_TORQUE_NM,
+        );
+        let inertia = finite_or_zero(self.moment_of_inertia).max(1e-4);
+        let denom = finite_or_zero(inertia + (gear_damping + drag_jac) * dt).max(1e-4);
+        let mut next_omega = clamp_finite(
+            prev_omega + (net_torque * dt) / denom,
+            MAX_FINITE_OMEGA_RAD_S,
+        );
 
         // Prevent Coulomb load torque from reversing a decelerating rotor across zero.
-        if prev_omega != 0.0 && next_omega.signum() != prev_omega.signum() && drive_torque.abs() <= self.load_torque_nm {
+        if prev_omega != 0.0
+            && next_omega.signum() != prev_omega.signum()
+            && drive_torque.abs() <= load_torque
+        {
             next_omega = 0.0;
         }
 
+        let angle_delta = finite_or_zero(next_omega * dt);
+        let next_angle = finite_or_zero(self.accumulated_angle_rad) + angle_delta;
+        let avg_omega = 0.5 * ((prev_omega as f64) + (next_omega as f64));
+        let signed_power = (drive_torque as f64) * avg_omega;
+        let signed_work_delta_j = if signed_power.is_finite() {
+            signed_power * (dt as f64)
+        } else {
+            0.0
+        };
+
         self.angular_velocity_rad_s = next_omega;
-        self.accumulated_angle_rad += next_omega * dt_seconds;
+        self.accumulated_angle_rad = if next_angle.is_finite() {
+            next_angle
+        } else {
+            0.0
+        };
         self.last_torque_nm = drive_torque;
-        self.last_power_watts = (drive_torque * next_omega).max(0.0);
+        self.last_power_watts = finite_or_zero((drive_torque * next_omega).max(0.0));
+        let next_work = self.signed_work_j() + signed_work_delta_j;
+        self.signed_work_j = if next_work.is_finite() {
+            next_work
+        } else {
+            self.signed_work_j()
+        };
 
         HydroStepOutput {
             torque_nm: self.last_torque_nm,
             angular_velocity_rad_s: self.angular_velocity_rad_s,
             accumulated_angle_rad: self.accumulated_angle_rad,
             mechanical_power_watts: self.last_power_watts,
+            signed_work_delta_j,
+            signed_work_j: self.signed_work_j,
         }
     }
 }
@@ -210,14 +340,14 @@ impl HydroGate {
     pub fn new(id: impl Into<String>, max_flow_rate_lps: f32, opening01: f32) -> Self {
         Self {
             id: id.into(),
-            opening01: opening01.clamp(0.0, 1.0),
-            max_flow_rate_lps: max_flow_rate_lps.max(0.0),
+            opening01: finite_or_zero(opening01).clamp(0.0, 1.0),
+            max_flow_rate_lps: finite_or_zero(max_flow_rate_lps).max(0.0),
             weir_exponent: 1.5,
         }
     }
 
     pub fn set_opening(&mut self, opening01: f32) {
-        self.opening01 = opening01.clamp(0.0, 1.0);
+        self.opening01 = finite_or_zero(opening01).clamp(0.0, 1.0);
     }
 
     pub fn flow_factor(&self) -> f32 {
@@ -226,14 +356,15 @@ impl HydroGate {
         } else {
             1.0
         };
-        self.opening01.clamp(0.0, 1.0).powf(exp)
+        let opening = finite_or_zero(self.opening01).clamp(0.0, 1.0);
+        finite_or_zero(opening.powf(exp)).clamp(0.0, 1.0)
     }
 
     pub fn effective_flow_rate_lps(&self) -> f32 {
-        self.max_flow_rate_lps * self.flow_factor()
+        finite_or_zero(self.max_flow_rate_lps).max(0.0) * self.flow_factor()
     }
 
     pub fn effective_flow_velocity(&self, max_velocity: Vec3) -> Vec3 {
-        max_velocity.scale(self.flow_factor())
+        max_velocity.sanitized().scale(self.flow_factor())
     }
 }

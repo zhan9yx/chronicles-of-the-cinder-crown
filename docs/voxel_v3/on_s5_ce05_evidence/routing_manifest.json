@@ -1,0 +1,31 @@
+{
+  "wave": "CE05",
+  "track": "B",
+  "baselineRef": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "entries": [
+    {
+      "id": "fam_giant_rat_base",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_giant_rat_base.js",
+      "packDir": "src/content/packs/fauna/creature_families_expansion",
+      "note": "Skill11+独立骨架修复"
+    },
+    {
+      "id": "fam_giant_rat_elite",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_giant_rat_elite.js",
+      "packDir": "src/content/packs/fauna/creature_families_expansion",
+      "note": "Skill11+独立骨架修复"
+    },
+    {
+      "id": "fam_goatman_base",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_goatman_base.js",
+      "packDir": "src/content/packs/fauna/creature_families_expansion",
+      "note": "Skill11+独立骨架修复"
+    },
+    {
+      "id": "fam_goatman_elite",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_goatman_elite.js",
+      "packDir": "src/content/packs/fauna/creature_families_expansion",
+      "note": "Skill11+独立骨架修复"
+    }
+  ]
+}

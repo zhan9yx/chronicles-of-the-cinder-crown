@@ -1,0 +1,67 @@
+{
+  "wave": "P4A28",
+  "session": "S4N_PHASE4",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c9_wpn_brasswheel_repeating_crossbow",
+      "packId": "pack_c9_signature_provenance_weapons",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_brasswheel_repeating_crossbow.js",
+      "ok": true,
+      "lod0Vertices": 14532,
+      "lod1Vertices": 4792,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_wpn_captain_whalebone_dirk",
+      "packId": "pack_c9_signature_provenance_weapons",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_captain_whalebone_dirk.js",
+      "ok": true,
+      "lod0Vertices": 8072,
+      "lod1Vertices": 2580,
+      "groundOffsetY": 0,
+      "distinctColorCount": 18,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_wpn_cindervein_black_executionaxe",
+      "packId": "pack_c9_signature_provenance_weapons",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_cindervein_black_executionaxe.js",
+      "ok": true,
+      "lod0Vertices": 9148,
+      "lod1Vertices": 2624,
+      "groundOffsetY": 0,
+      "distinctColorCount": 18,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_wpn_copperanvil_runic_blockhammer",
+      "packId": "pack_c9_signature_provenance_weapons",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_copperanvil_runic_blockhammer.js",
+      "ok": true,
+      "lod0Vertices": 8536,
+      "lod1Vertices": 2756,
+      "groundOffsetY": 0,
+      "distinctColorCount": 18,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

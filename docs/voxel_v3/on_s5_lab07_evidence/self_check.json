@@ -1,0 +1,42 @@
+{
+  "wave": "LAB07",
+  "track": "D",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c1_lab_enclave_deep_forge_rail_outpost",
+      "relPath": "src/content/packs/labyrinth_structures/la35_enclave_deep_forge_rail_outpost.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/la35_enclave_deep_forge_rail_outpost.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c1_lab_enclave_shadow_caravan_delver_camp",
+      "relPath": "src/content/packs/labyrinth_structures/la35_enclave_shadow_caravan_delver_camp.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/la35_enclave_shadow_caravan_delver_camp.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c1_lab_enclave_sunken_crown_cistern_ward",
+      "relPath": "src/content/packs/labyrinth_structures/la35_enclave_sunken_crown_cistern_ward.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/la35_enclave_sunken_crown_cistern_ward.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c1_lab_golden_country_hearth_farmhouse",
+      "relPath": "src/content/packs/labyrinth_structures/la35_golden_country_hearth_farmhouse.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/la35_golden_country_hearth_farmhouse.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    }
+  ]
+}

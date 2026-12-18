@@ -12,7 +12,8 @@
  * - East watchman's stone stove hearth with true continuous hollow-flue chimney through the stone cap
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 const VS = 1 / 16;
@@ -327,6 +328,12 @@ function pickShingle(y, coarse) {
   return Math.floor(y / 3) % 2 === 0 ? 0xb68238 : 0x9c6e2c;
 }
 
+const P_STONE = paint('ashlar', 0x757067); // dry_fieldstone_plinth
+const P_PLASTER = paint('plaster', 0xded2ba); // lime_plaster_tower
+const P_SHINGLE = paint('tile', 0xb68238); // golden_oak_shingle
+const P_TIMBER = paint('timber', 0x734b2c); // half_timber_frame
+const P_METAL = paint('metal', 0x2b2f36); // forged_iron
+
 function setBox(g, x0, y0, z0, x1, y1, z1, color, key) {
   const ix0 = Math.max(0, Math.floor(Math.min(x0, x1)));
   const ix1 = Math.min(W - 1, Math.floor(Math.max(x0, x1)));
@@ -334,10 +341,11 @@ function setBox(g, x0, y0, z0, x1, y1, z1, color, key) {
   const iy1 = Math.min(H - 1, Math.floor(Math.max(y0, y1)));
   const iz0 = Math.max(0, Math.floor(Math.min(z0, z1)));
   const iz1 = Math.min(D - 1, Math.floor(Math.max(z0, z1)));
+  const isFn = typeof color === 'function';
   for (let y = iy0; y <= iy1; y++) {
     for (let z = iz0; z <= iz1; z++) {
       for (let x = ix0; x <= ix1; x++) {
-        g.set(x, y, z, color, key);
+        g.set(x, y, z, isFn ? color(x, y, z) : color, key);
       }
     }
   }
@@ -367,10 +375,9 @@ function setStoneBox(g, x0, y0, z0, x1, y1, z1, coarse) {
   const iz0 = Math.max(0, Math.floor(Math.min(z0, z1)));
   const iz1 = Math.min(D - 1, Math.floor(Math.max(z0, z1)));
   for (let y = iy0; y <= iy1; y++) {
-    const col = pickStone(y, coarse);
     for (let z = iz0; z <= iz1; z++) {
       for (let x = ix0; x <= ix1; x++) {
-        g.set(x, y, z, col, undefined);
+        g.set(x, y, z, coarse ? pickStone(y, true) : P_STONE(x, y, z), undefined);
       }
     }
   }

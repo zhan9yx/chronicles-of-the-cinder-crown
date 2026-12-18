@@ -1,0 +1,31 @@
+{
+  "wave": "P6F04",
+  "track": "C",
+  "baselineRef": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "entries": [
+    {
+      "id": "c11_col_porcelain_gaiwan_teaset",
+      "relPath": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p6f_c11_col_porcelain_gaiwan_teaset.js",
+      "packDir": "src/content/packs/relics_artifacts/music_arts_and_collectibles",
+      "note": "prop"
+    },
+    {
+      "id": "c11_col_walnut_crank_grinder",
+      "relPath": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p6f_c11_col_walnut_crank_grinder.js",
+      "packDir": "src/content/packs/relics_artifacts/music_arts_and_collectibles",
+      "note": "prop"
+    },
+    {
+      "id": "c3_cw_relic_perpetual_escapement_core",
+      "relPath": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p6f_c3_cw_relic_perpetual_escapement_core.js",
+      "packDir": "src/content/packs/cultures/neutral_clockwork_relic_expedition",
+      "note": "relic"
+    },
+    {
+      "id": "c8_chr_tidal_fishery_chime",
+      "relPath": "src/content/packs/quests_factions/guild_commissions_and_chronicles/p6f_c8_chr_tidal_fishery_chime.js",
+      "packDir": "src/content/packs/quests_factions/guild_commissions_and_chronicles",
+      "note": "relic"
+    }
+  ]
+}

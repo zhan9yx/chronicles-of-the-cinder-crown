@@ -32,7 +32,7 @@
  * smooth Three.js primitives, zero fake `emissive_glass` voxels, zero baked water voxels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c10_run_castle_turret_ruin';
@@ -232,33 +232,55 @@ const PAL = Object.freeze({
   hearthEmber: 0xff7b24,
 });
 
+// Semantic material surface craft (1-voxel native sampling):
+// stone_masonry: granite*, flagstone*; foliage_moss: moss*, lichen*, creeper*; forged_metal: iron*; timber_frame: timber*
+const SURF = Object.freeze({
+  graniteDeep: paint('ashlar', PAL.graniteDeep),
+  graniteMid: paint('ashlar', PAL.graniteMid),
+  graniteAshlar: paint('ashlar', PAL.graniteAshlar),
+  graniteLight: paint('ashlar', PAL.graniteLight),
+  flagstoneA: paint('ashlar', PAL.flagstoneA),
+  flagstoneB: paint('ashlar', PAL.flagstoneB),
+  mossDark: paint('fur', PAL.mossDark),
+  mossMid: paint('fur', PAL.mossMid),
+  lichenLight: paint('fur', PAL.lichenLight),
+  creeperDeep: paint('fur', PAL.creeperDeep),
+  creeperRed: paint('fur', PAL.creeperRed),
+  creeperBright: paint('fur', PAL.creeperBright),
+  creeperAmber: paint('fur', PAL.creeperAmber),
+  ironRusted: paint('metal', PAL.ironRusted),
+  ironDark: paint('metal', PAL.ironDark),
+  timberOld: paint('timber', PAL.timberOld),
+  timberLight: paint('timber', PAL.timberLight),
+});
+
 function weatheredGranite(x, y, z) {
   const m = (x * 7 + y * 13 + z * 11) % 15;
-  if (m === 0 && y <= 46) return PAL.mossMid;
-  if (m === 1 && y >= 50) return PAL.lichenLight;
+  if (m === 0 && y <= 46) return SURF.mossMid(x, y, z);
+  if (m === 1 && y >= 50) return SURF.lichenLight(x, y, z);
   const h = ((x >> 2) + (y >> 1) + (z >> 2)) % 3;
-  if (h === 0) return PAL.graniteMid;
-  if (h === 1) return PAL.graniteAshlar;
-  return PAL.graniteLight;
+  if (h === 0) return SURF.graniteMid(x, y, z);
+  if (h === 1) return SURF.graniteAshlar(x, y, z);
+  return SURF.graniteLight(x, y, z);
 }
 
 function crimsonCreeper(x, y, z) {
   const h = (x * 5 + y * 11 + z * 7) % 4;
-  if (h === 0) return PAL.creeperDeep;
-  if (h === 1) return PAL.creeperRed;
-  if (h === 2) return PAL.creeperBright;
-  return PAL.creeperAmber;
+  if (h === 0) return SURF.creeperDeep(x, y, z);
+  if (h === 1) return SURF.creeperRed(x, y, z);
+  if (h === 2) return SURF.creeperBright(x, y, z);
+  return SURF.creeperAmber(x, y, z);
 }
 
 /**
  * 1. Deep Solid Granite Bedrock Foundation (`minY = -1.0m`) & Cracked Flagstone Floor.
  */
 function buildFoundation(g) {
-  g.box(8, 0, 10, DIM_X - 8, 11, DIM_Z - 8, PAL.graniteDeep);
+  g.box(8, 0, 10, DIM_X - 8, 11, DIM_Z - 8, SURF.graniteDeep);
   g.box(8, 12, 10, DIM_X - 8, 15, DIM_Z - 8, weatheredGranite);
-  g.box(10, 16, 12, DIM_X - 10, 17, DIM_Z - 10, PAL.graniteLight);
+  g.box(10, 16, 12, DIM_X - 10, 17, DIM_Z - 10, SURF.graniteLight);
   g.box(12, 18, 14, DIM_X - 10, 18, DIM_Z - 12, (x, y, z) =>
-    (((x >> 2) + (z >> 2)) & 1) === 0 ? PAL.flagstoneA : PAL.flagstoneB
+    (((x >> 2) + (z >> 2)) & 1) === 0 ? SURF.flagstoneA(x, y, z) : SURF.flagstoneB(x, y, z)
   );
 }
 
@@ -274,67 +296,67 @@ function buildBastionBodyAndInterior(g, frames, isLod1, panesRaw, clothRaw) {
   g.box(PLAN_B - 5, 18, PLAN_C, PLAN_B, PLATE, PLAN_D, weatheredGranite);
 
   // Heavy battered plinth skirt (`y = 18..30`), mid stringcourse (`y = 62..66`) & parapet collar (`y = 98..104`)
-  g.box(PLAN_A - 3, 18, PLAN_C - 3, PLAN_B + 3, 28, PLAN_D + 3, PAL.graniteMid);
-  g.box(PLAN_A - 2, 62, PLAN_C - 2, PLAN_B + 2, 66, PLAN_D + 2, PAL.graniteLight);
-  g.box(PLAN_A - 3, 98, PLAN_C - 3, PLAN_B + 3, 104, PLAN_D + 3, PAL.graniteLight);
+  g.box(PLAN_A - 3, 18, PLAN_C - 3, PLAN_B + 3, 28, PLAN_D + 3, SURF.graniteMid);
+  g.box(PLAN_A - 2, 62, PLAN_C - 2, PLAN_B + 2, 66, PLAN_D + 2, SURF.graniteLight);
+  g.box(PLAN_A - 3, 98, PLAN_C - 3, PLAN_B + 3, 104, PLAN_D + 3, SURF.graniteLight);
 
   // Hollow out walkable guardroom & upper lookout
   g.clear(PLAN_A + 6, 19, PLAN_C + 6, PLAN_B - 6, PLATE - 1, PLAN_D - 6);
 
   // Four-sided `steppedPier` heavy fortress buttresses
   for (const cx of [26, 52, 108, 134]) {
-    steppedPier(frames.front, { center: cx, base: 18, spring: 98, half: 4, stone: PAL.graniteAshlar, trim: PAL.graniteDeep });
-    steppedPier(frames.rear, { center: cx, base: 18, spring: 98, half: 4, stone: PAL.graniteAshlar, trim: PAL.graniteDeep });
+    steppedPier(frames.front, { center: cx, base: 18, spring: 98, half: 4, stone: SURF.graniteAshlar, trim: SURF.graniteDeep });
+    steppedPier(frames.rear, { center: cx, base: 18, spring: 98, half: 4, stone: SURF.graniteAshlar, trim: SURF.graniteDeep });
   }
   for (const cz of [28, 72, 116]) {
-    steppedPier(frames.left, { center: cz, base: 18, spring: 98, half: 4, stone: PAL.graniteAshlar, trim: PAL.graniteDeep });
-    steppedPier(frames.right, { center: cz, base: 18, spring: 98, half: 4, stone: PAL.graniteAshlar, trim: PAL.graniteDeep });
+    steppedPier(frames.left, { center: cz, base: 18, spring: 98, half: 4, stone: SURF.graniteAshlar, trim: SURF.graniteDeep });
+    steppedPier(frames.right, { center: cz, base: 18, spring: 98, half: 4, stone: SURF.graniteAshlar, trim: SURF.graniteDeep });
   }
 
   // --- FRONT BARBICAN GATEHOUSE PIERS, MACHICOLATED PORTCULLIS BROW & 2F GUARD BAY ---
   for (const [px0, px1] of [[58, 65], [95, 102]]) {
-    g.box(px0 - 1, 18, PLAN_D, px1 + 1, 30, PLAN_D + 8, PAL.graniteMid);
+    g.box(px0 - 1, 18, PLAN_D, px1 + 1, 30, PLAN_D + 8, SURF.graniteMid);
     g.box(px0, 31, PLAN_D, px1, 92, PLAN_D + 6, weatheredGranite);
-    g.box(px0 - 1, 61, PLAN_D, px1 + 1, 66, PLAN_D + 7, PAL.graniteLight);
-    g.box(px0 - 1, 93, PLAN_D, px1 + 1, 104, PLAN_D + 7, PAL.graniteLight);
+    g.box(px0 - 1, 61, PLAN_D, px1 + 1, 66, PLAN_D + 7, SURF.graniteLight);
+    g.box(px0 - 1, 93, PLAN_D, px1 + 1, 104, PLAN_D + 7, SURF.graniteLight);
   }
   // Machicolated murder-hole stone brow bridging the gatehouse piers above the portcullis (`y = 60..67`)
-  g.box(57, 60, PLAN_D + 1, 103, 67, PLAN_D + 7, PAL.graniteLight);
+  g.box(57, 60, PLAN_D + 1, 103, 67, PLAN_D + 7, SURF.graniteLight);
   for (let bx = 60; bx <= 100; bx += 6) {
-    g.box(bx, 55, PLAN_D + 1, bx + 2, 59, PLAN_D + 6, PAL.graniteMid);
+    g.box(bx, 55, PLAN_D + 1, bx + 2, 59, PLAN_D + 6, SURF.graniteMid);
   }
   // Upper 2F bastion cantilevered balcony sill, recessed blind arrow-bay & heavy stone lintel (`y = 68..96`)
-  g.box(64, 68, PLAN_D + 1, 96, 72, PLAN_D + 5, PAL.graniteAshlar);
-  g.box(68, 73, PLAN_D + 1, 72, 92, PLAN_D + 4, PAL.graniteLight);
-  g.box(88, 73, PLAN_D + 1, 92, 92, PLAN_D + 4, PAL.graniteLight);
-  g.box(66, 91, PLAN_D + 1, 94, 96, PLAN_D + 5, PAL.graniteLight);
-  g.box(78, 74, PLAN_D + 1, 82, 90, PLAN_D + 3, PAL.graniteMid);
+  g.box(64, 68, PLAN_D + 1, 96, 72, PLAN_D + 5, SURF.graniteAshlar);
+  g.box(68, 73, PLAN_D + 1, 72, 92, PLAN_D + 4, SURF.graniteLight);
+  g.box(88, 73, PLAN_D + 1, 92, 92, PLAN_D + 4, SURF.graniteLight);
+  g.box(66, 91, PLAN_D + 1, 94, 96, PLAN_D + 5, SURF.graniteLight);
+  g.box(78, 74, PLAN_D + 1, 82, 90, PLAN_D + 3, SURF.graniteMid);
 
   // --- REAR STEPPED CHIMNEY BREAST, NW STAIR-TURRET PROJECTION & CENTRAL BUTTRESSES ---
   // Projecting NE chimney breast outside PLAN_C (flue stays cleanly inside at x=114..118, z=26..30)
-  g.box(107, 18, PLAN_C - 7, 125, 32, PLAN_C + 1, PAL.graniteMid);
+  g.box(107, 18, PLAN_C - 7, 125, 32, PLAN_C + 1, SURF.graniteMid);
   g.box(109, 33, PLAN_C - 5, 123, 64, PLAN_C + 1, weatheredGranite);
-  g.box(108, 62, PLAN_C - 6, 124, 67, PLAN_C + 1, PAL.graniteLight);
+  g.box(108, 62, PLAN_C - 6, 124, 67, PLAN_C + 1, SURF.graniteLight);
   g.box(110, 68, PLAN_C - 4, 122, 104, PLAN_C + 1, weatheredGranite);
   // Rear NW semi-projecting stair-turret masonry rib (`x = 26..48`)
-  g.box(25, 18, PLAN_C - 6, 49, 30, PLAN_C, PAL.graniteMid);
+  g.box(25, 18, PLAN_C - 6, 49, 30, PLAN_C, SURF.graniteMid);
   g.box(27, 31, PLAN_C - 4, 47, 98, PLAN_C, weatheredGranite);
-  g.box(26, 62, PLAN_C - 5, 48, 66, PLAN_C, PAL.graniteLight);
+  g.box(26, 62, PLAN_C - 5, 48, 66, PLAN_C, SURF.graniteLight);
   // Mid-rear twin battered fortress ribs framing the central lancets (`x = 64..69` & `x = 91..96`)
   for (const [rx0, rx1] of [[64, 69], [91, 96]]) {
-    g.box(rx0 - 1, 18, PLAN_C - 6, rx1 + 1, 30, PLAN_C, PAL.graniteMid);
-    g.box(rx0, 31, PLAN_C - 4, rx1, 98, PLAN_C, PAL.graniteAshlar);
-    g.box(rx0 - 1, 61, PLAN_C - 5, rx1 + 1, 66, PLAN_C, PAL.graniteLight);
+    g.box(rx0 - 1, 18, PLAN_C - 6, rx1 + 1, 30, PLAN_C, SURF.graniteMid);
+    g.box(rx0, 31, PLAN_C - 4, rx1, 98, PLAN_C, SURF.graniteAshlar);
+    g.box(rx0 - 1, 61, PLAN_C - 5, rx1 + 1, 66, PLAN_C, SURF.graniteLight);
   }
 
   // Dense projecting stone machicolation corbel brackets beneath the parapet collar on all 4 facades (`y = 88..98`)
   for (let cx = 30; cx <= 130; cx += 10) {
-    g.box(cx - 2, 88, PLAN_D + 1, cx + 2, 98, PLAN_D + 5, PAL.graniteLight);
-    g.box(cx - 2, 88, PLAN_C - 5, cx + 2, 98, PLAN_C - 1, PAL.graniteLight);
+    g.box(cx - 2, 88, PLAN_D + 1, cx + 2, 98, PLAN_D + 5, SURF.graniteLight);
+    g.box(cx - 2, 88, PLAN_C - 5, cx + 2, 98, PLAN_C - 1, SURF.graniteLight);
   }
   for (const cz of [44, 58, 86, 102]) {
-    g.box(PLAN_A - 5, 88, cz - 2, PLAN_A - 1, 98, cz + 2, PAL.graniteLight);
-    g.box(PLAN_B + 1, 88, cz - 2, PLAN_B + 5, 98, cz + 2, PAL.graniteLight);
+    g.box(PLAN_A - 5, 88, cz - 2, PLAN_A - 1, 98, cz + 2, SURF.graniteLight);
+    g.box(PLAN_B + 1, 88, cz - 2, PLAN_B + 5, 98, cz + 2, SURF.graniteLight);
   }
 
   // --- SOUTH PORTCULLIS ARCHWAY WITH RUSTED IRON TEETH (`MID_X = 80`) ---
@@ -345,14 +367,14 @@ function buildBastionBodyAndInterior(g, frames, isLod1, panesRaw, clothRaw) {
     radius: 13,
     thickness: 4,
     depth: 6,
-    stone: PAL.graniteLight,
-    joint: PAL.graniteDeep,
-    key: PAL.ironRusted,
+    stone: SURF.graniteLight,
+    joint: SURF.graniteDeep,
+    key: SURF.ironRusted,
   });
   // Rusted iron portcullis gate teeth descending cleanly from the arch header (`100% 6-connected`)
-  g.box(MID_X - 13, 51, PLAN_D - 2, MID_X + 13, 54, PLAN_D, PAL.ironRusted, MAT_METAL);
+  g.box(MID_X - 13, 51, PLAN_D - 2, MID_X + 13, 54, PLAN_D, SURF.ironRusted, MAT_METAL);
   for (let gx = MID_X - 10; gx <= MID_X + 10; gx += 5) {
-    g.box(gx, 44, PLAN_D - 1, gx + 1, 53, PLAN_D, PAL.ironRusted, MAT_METAL);
+    g.box(gx, 44, PLAN_D - 1, gx + 1, 53, PLAN_D, SURF.ironRusted, MAT_METAL);
   }
 
   // East ruined curtain-wall archway breach (`z = 77..99, y = 19..54`)
@@ -363,9 +385,9 @@ function buildBastionBodyAndInterior(g, frames, isLod1, panesRaw, clothRaw) {
     radius: 11,
     thickness: 4,
     depth: 5,
-    stone: PAL.graniteLight,
-    joint: PAL.graniteDeep,
-    key: PAL.graniteMid,
+    stone: SURF.graniteLight,
+    joint: SURF.graniteDeep,
+    key: SURF.graniteMid,
   });
 
   // --- DRY-CARVED RAINWATER STONE CISTERN ON SOUTHWEST APRON (ZERO STATIC WATER VOXELS) ---
@@ -374,33 +396,33 @@ function buildBastionBodyAndInterior(g, frames, isLod1, panesRaw, clothRaw) {
 
   // --- NORTHEAST RUINED GARRISON HEARTH & TRUE UNOBSTRUCTED CHIMNEY ---
   g.box(110, 18, 22, 122, RUIN_FLUE.topY, 34, weatheredGranite);
-  g.box(109, RUIN_FLUE.topY - 2, 21, 123, RUIN_FLUE.topY, 35, PAL.graniteLight);
+  g.box(109, RUIN_FLUE.topY - 2, 21, 123, RUIN_FLUE.topY, 35, SURF.graniteLight);
   g.clear(113, 20, 28, 119, 32, 36); // open fireplace facing south into guardroom
   g.box(114, 20, 26, 118, 22, 30, PAL.hearthEmber, MAT_LAMP);
 
   // --- WALKABLE GUARDROOM, CAMP BRAZIER, 2F LOOKOUT DECK & SOLID WINDING STONE STAIR ---
-  g.box(76, 19, 68, 84, 25, 76, PAL.ironRusted, MAT_METAL); // central iron camp brazier
+  g.box(76, 19, 68, 84, 25, 76, SURF.ironRusted, MAT_METAL); // central iron camp brazier
   g.box(78, 26, 70, 82, 28, 74, PAL.brazierGlow, MAT_LAMP);
   // 2F lookout floor (`FLOOR_2_Y = 66`) with dramatic broken southeast timber-and-stone edge
   g.box(28, FLOOR_2_Y, 28, 132, FLOOR_2_Y + 2, 116, weatheredGranite);
   g.clear(96, FLOOR_2_Y - 1, 78, 131, FLOOR_2_Y + 4, 115); // jagged open floor collapse in SE corner
   // Exposed weathered oak floor joists protruding into the collapsed opening
   for (let jz = 82; jz <= 110; jz += 7) {
-    g.box(92, FLOOR_2_Y, jz, 104, FLOOR_2_Y + 2, jz + 2, PAL.timberOld);
+    g.box(92, FLOOR_2_Y, jz, 104, FLOOR_2_Y + 2, jz + 2, SURF.timberOld);
   }
   // Solid stepped granite staircase along west interior wall (`x = 28..40, z = 104..66`)
   for (let step = 0; step < 16; step++) {
     const sy = 19 + step * 3;
     const sz = 104 - step * 2;
-    g.box(28, 19, sz - 1, 40, sy + 2, sz + 1, PAL.graniteMid);
-    g.box(28, sy + 2, sz - 1, 40, sy + 2, sz + 1, PAL.graniteLight);
+    g.box(28, 19, sz - 1, 40, sy + 2, sz + 1, SURF.graniteMid);
+    g.box(28, sy + 2, sz - 1, 40, sy + 2, sz + 1, SURF.graniteLight);
   }
   g.clear(28, FLOOR_2_Y, 58, 41, FLOOR_2_Y + 22, 72);
 
   // Grounded fallen masonry rubble mounds on SE exterior & interior corners (`100% 6-connected`)
   g.box(122, 19, 108, 134, 26, 118, weatheredGranite);
   g.box(138, 19, 104, 148, 25, 118, weatheredGranite);
-  g.box(140, 26, 108, 146, 30, 114, PAL.mossMid);
+  g.box(140, 26, 108, 146, 30, 114, SURF.mossMid);
 
   // --- RECESSED ARROW-SLIT & LANCET WINDOW EMBRASURES WITH PROJECTING HOODS & SILLS (`16 glassPanes`) ---
   const addFortressWindow = (face, u0, u1, y0, y1, wallPos, outwardSign) => {
@@ -409,13 +431,13 @@ function buildBastionBodyAndInterior(g, frames, isLod1, panesRaw, clothRaw) {
       const zMax = outwardSign > 0 ? wallPos : wallPos + 4;
       const zOut0 = outwardSign > 0 ? wallPos + 1 : wallPos - 4;
       const zOut1 = outwardSign > 0 ? wallPos + 4 : wallPos - 1;
-      g.box(u0 - 2, y0 - 2, zMin - 1, u1 + 2, y1 + 2, zMax + 1, PAL.graniteLight);
+      g.box(u0 - 2, y0 - 2, zMin - 1, u1 + 2, y1 + 2, zMax + 1, SURF.graniteLight);
       // Deep projecting stone window hood & corbelled sill for crisp 3D facade relief
-      g.box(u0 - 3, y1 + 1, zOut0, u1 + 3, y1 + 3, zOut1, PAL.graniteLight);
-      g.box(u0 - 3, y0 - 3, zOut0, u1 + 3, y0 - 1, zOut1, PAL.graniteAshlar);
+      g.box(u0 - 3, y1 + 1, zOut0, u1 + 3, y1 + 3, zOut1, SURF.graniteLight);
+      g.box(u0 - 3, y0 - 3, zOut0, u1 + 3, y0 - 1, zOut1, SURF.graniteAshlar);
       g.clear(u0, y0, zMin - 2, u1, y1, zMax + 2);
       const um = (u0 + u1) >> 1;
-      g.box(um, y0, wallPos, um, y1, wallPos, PAL.ironRusted, MAT_METAL);
+      g.box(um, y0, wallPos, um, y1, wallPos, SURF.ironRusted, MAT_METAL);
       panesRaw.push({
         cx: toX((u0 + u1) * 0.5),
         cy: toY((y0 + y1) * 0.5),
@@ -428,10 +450,10 @@ function buildBastionBodyAndInterior(g, frames, isLod1, panesRaw, clothRaw) {
     } else {
       const xMin = outwardSign > 0 ? wallPos - 4 : wallPos;
       const xMax = outwardSign > 0 ? wallPos : wallPos + 4;
-      g.box(xMin - 1, y0 - 2, u0 - 2, xMax + 1, y1 + 2, u1 + 2, PAL.graniteLight);
+      g.box(xMin - 1, y0 - 2, u0 - 2, xMax + 1, y1 + 2, u1 + 2, SURF.graniteLight);
       g.clear(xMin - 1, y0, u0, xMax + 1, y1, u1);
       const um = (u0 + u1) >> 1;
-      g.box(wallPos, y0, um, wallPos, y1, um, PAL.ironRusted, MAT_METAL);
+      g.box(wallPos, y0, um, wallPos, y1, um, SURF.ironRusted, MAT_METAL);
       panesRaw.push({
         cx: toX(wallPos + (outwardSign > 0 ? -1.5 : 1.5)),
         cy: toY((y0 + y1) * 0.5),
@@ -482,7 +504,7 @@ function buildBastionBodyAndInterior(g, frames, isLod1, panesRaw, clothRaw) {
   for (const [vx, vz, y0, y1] of vineColumns) {
     g.box(vx - 2, y0, vz - 1, vx + 2, y1, vz + 2, crimsonCreeper);
     if (!isLod1) {
-      g.box(vx - 3, y0 + 14, vz - 1, vx + 3, y0 + 26, vz + 2, PAL.mossMid);
+      g.box(vx - 3, y0 + 14, vz - 1, vx + 3, y0 + 26, vz + 2, SURF.mossMid);
     }
   }
 
@@ -539,7 +561,7 @@ function buildRuinedCrownAndCarveFlue(g) {
   ]) {
     const h = cx + cz < 90 ? 138 : 134;
     g.box(cx, 131, cz, cx + 8, h, cz + 8, weatheredGranite);
-    g.box(cx, h, cz, cx + 8, h + 1, cz + 8, PAL.mossMid);
+    g.box(cx, h, cz, cx + 8, h + 1, cz + 8, SURF.mossMid);
   }
   // Crimson creeper cascading over NW turret crown
   g.box(19, 108, 30, 22, 134, 46, crimsonCreeper);
@@ -547,7 +569,7 @@ function buildRuinedCrownAndCarveFlue(g) {
 
   // Re-assert NE ruined garrison chimney stack cleanly above parapet
   g.box(110, 100, 22, 122, RUIN_FLUE.topY, 34, weatheredGranite);
-  g.box(109, RUIN_FLUE.topY - 2, 21, 123, RUIN_FLUE.topY, 35, PAL.graniteLight);
+  g.box(109, RUIN_FLUE.topY - 2, 21, 123, RUIN_FLUE.topY, 35, SURF.graniteLight);
 
   // FINAL PASS: Carve the Ruined Garrison Hearth Flue 100% unobstructed from hearth to open sky!
   g.clear(RUIN_FLUE.x0, 23, RUIN_FLUE.z0, RUIN_FLUE.x1, RUIN_FLUE.topY + 4, RUIN_FLUE.z1);

@@ -1,5 +1,5 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_dws_enc_alchemist_hermetic_cellar';
 
@@ -45,6 +45,27 @@ const PALETTE = Object.freeze({
   potionRuby: 0xa6334a,
   lampAmber: 0xffc057,
   lampBlue: 0x6ed4ff,
+});
+
+// Semantic surface material shaders (1-voxel paint, mapped to docs/architecture_research/semantic_material_table.json):
+// ashlar: cut-stone cellar plinth/walls/buttresses/chimney/table | tile: barrel-dome slate roof
+// metal (iron/forged_metal/brass): iron hoops/mullions/grate, copper condenser/alembic/patina ridge, brass valves
+// timber: receiver stand & potion shelves | glaze: emerald/ruby alchemical flasks
+const MAT = Object.freeze({
+  cellarStoneDark: paint('ashlar', PALETTE.cellarStoneDark),
+  cellarStoneMid: paint('ashlar', PALETTE.cellarStoneMid),
+  cellarStoneLight: paint('ashlar', PALETTE.cellarStoneLight),
+  cellarTrim: paint('ashlar', PALETTE.cellarTrim),
+  domeSlate: paint('tile', PALETTE.domeSlate),
+  ironDark: paint('metal', PALETTE.ironDark),
+  ironMid: paint('metal', PALETTE.ironMid),
+  copperBright: paint('metal', PALETTE.copperBright),
+  copperPatina: paint('metal', PALETTE.copperPatina),
+  brassGold: paint('metal', PALETTE.brassGold),
+  timberDark: paint('timber', PALETTE.timberDark),
+  timberMid: paint('timber', PALETTE.timberMid),
+  potionEmerald: paint('glaze', PALETTE.potionEmerald),
+  potionRuby: paint('glaze', PALETTE.potionRuby),
 });
 
 export const facadePlan = Object.freeze({
@@ -194,12 +215,12 @@ function shiftHandleY(handle, shiftY) {
 }
 
 function buildFlaskLamp(g, cx, cy, cz, lampColor) {
-  g.box(cx, cy + 5, cz, cx, cy + 8, cz, PALETTE.ironDark, 'metal');
-  g.box(cx - 2, cy + 4, cz - 2, cx + 2, cy + 4, cz + 2, PALETTE.brassGold, 'metal');
-  g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 2, cz + 2, PALETTE.copperBright, 'metal');
+  g.box(cx, cy + 5, cz, cx, cy + 8, cz, MAT.ironDark, 'metal');
+  g.box(cx - 2, cy + 4, cz - 2, cx + 2, cy + 4, cz + 2, MAT.brassGold, 'metal');
+  g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 2, cz + 2, MAT.copperBright, 'metal');
   for (const dx of [-2, 2]) {
     for (const dz of [-2, 2]) {
-      g.box(cx + dx, cy - 1, cz + dz, cx + dx, cy + 3, cz + dz, PALETTE.ironDark, 'metal');
+      g.box(cx + dx, cy - 1, cz + dz, cx + dx, cy + 3, cz + dz, MAT.ironDark, 'metal');
     }
   }
   g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 3, cz + 1, lampColor, 'emissive_lamp');
@@ -207,14 +228,14 @@ function buildFlaskLamp(g, cx, cy, cz, lampColor) {
 
 function carveArchedHighWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
   g.clear(wx - halfW, wy - halfH, wz - 5, wx + halfW, wy + halfH, wz + 5);
-  g.box(wx - halfW - 2, wy - halfH - 2, wz - 3, wx + halfW + 2, wy - halfH - 1, wz + 3, PALETTE.cellarTrim);
-  g.box(wx - halfW - 3, wy - halfH - 3, wz + outDir * 2, wx + halfW + 3, wy - halfH - 2, wz + outDir * 5, PALETTE.cellarStoneLight);
-  g.box(wx - halfW - 2, wy + halfH + 1, wz - 3, wx + halfW + 2, wy + halfH + 3, wz + 3, PALETTE.cellarTrim);
-  g.box(wx - halfW, wy + halfH + 3, wz + outDir * 2, wx + halfW, wy + halfH + 5, wz + outDir * 5, PALETTE.copperPatina, 'metal');
-  g.box(wx - halfW - 2, wy - halfH, wz - 3, wx - halfW - 1, wy + halfH, wz + 3, PALETTE.ironDark, 'metal');
-  g.box(wx + halfW + 1, wy - halfH, wz - 3, wx + halfW + 2, wy + halfH, wz + 3, PALETTE.ironDark, 'metal');
-  g.box(wx, wy - halfH, wz - 1, wx, wy + halfH, wz + 1, PALETTE.ironMid, 'metal');
-  g.box(wx - halfW, wy, wz - 1, wx + halfW, wy, wz + 1, PALETTE.ironMid, 'metal');
+  g.box(wx - halfW - 2, wy - halfH - 2, wz - 3, wx + halfW + 2, wy - halfH - 1, wz + 3, MAT.cellarTrim);
+  g.box(wx - halfW - 3, wy - halfH - 3, wz + outDir * 2, wx + halfW + 3, wy - halfH - 2, wz + outDir * 5, MAT.cellarStoneLight);
+  g.box(wx - halfW - 2, wy + halfH + 1, wz - 3, wx + halfW + 2, wy + halfH + 3, wz + 3, MAT.cellarTrim);
+  g.box(wx - halfW, wy + halfH + 3, wz + outDir * 2, wx + halfW, wy + halfH + 5, wz + outDir * 5, MAT.copperPatina, 'metal');
+  g.box(wx - halfW - 2, wy - halfH, wz - 3, wx - halfW - 1, wy + halfH, wz + 3, MAT.ironDark, 'metal');
+  g.box(wx + halfW + 1, wy - halfH, wz - 3, wx + halfW + 2, wy + halfH, wz + 3, MAT.ironDark, 'metal');
+  g.box(wx, wy - halfH, wz - 1, wx, wy + halfH, wz + 1, MAT.ironMid, 'metal');
+  g.box(wx - halfW, wy, wz - 1, wx + halfW, wy, wz + 1, MAT.ironMid, 'metal');
 
   paneRecords.push({
     x: wx,
@@ -229,14 +250,14 @@ function carveArchedHighWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecords
 
 function carveArchedHighWindowX(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
   g.clear(wx - 5, wy - halfH, wz - halfW, wx + 5, wy + halfH, wz + halfW);
-  g.box(wx - 3, wy - halfH - 2, wz - halfW - 2, wx + 3, wy - halfH - 1, wz + halfW + 2, PALETTE.cellarTrim);
-  g.box(wx + outDir * 2, wy - halfH - 3, wz - halfW - 3, wx + outDir * 5, wy - halfH - 2, wz + halfW + 3, PALETTE.cellarStoneLight);
-  g.box(wx - 3, wy + halfH + 1, wz - halfW - 2, wx + 3, wy + halfH + 3, wz + halfW + 2, PALETTE.cellarTrim);
-  g.box(wx + outDir * 2, wy + halfH + 3, wz - halfW, wx + outDir * 5, wy + halfH + 5, wz + halfW, PALETTE.copperPatina, 'metal');
-  g.box(wx - 3, wy - halfH, wz - halfW - 2, wx + 3, wy + halfH, wz - halfW - 1, PALETTE.ironDark, 'metal');
-  g.box(wx - 3, wy - halfH, wz + halfW + 1, wx + 3, wy + halfH, wz + halfW + 2, PALETTE.ironDark, 'metal');
-  g.box(wx - 1, wy - halfH, wz, wx + 1, wy + halfH, wz, PALETTE.ironMid, 'metal');
-  g.box(wx - 1, wy, wz - halfW, wx + 1, wy, wz + halfW, PALETTE.ironMid, 'metal');
+  g.box(wx - 3, wy - halfH - 2, wz - halfW - 2, wx + 3, wy - halfH - 1, wz + halfW + 2, MAT.cellarTrim);
+  g.box(wx + outDir * 2, wy - halfH - 3, wz - halfW - 3, wx + outDir * 5, wy - halfH - 2, wz + halfW + 3, MAT.cellarStoneLight);
+  g.box(wx - 3, wy + halfH + 1, wz - halfW - 2, wx + 3, wy + halfH + 3, wz + halfW + 2, MAT.cellarTrim);
+  g.box(wx + outDir * 2, wy + halfH + 3, wz - halfW, wx + outDir * 5, wy + halfH + 5, wz + halfW, MAT.copperPatina, 'metal');
+  g.box(wx - 3, wy - halfH, wz - halfW - 2, wx + 3, wy + halfH, wz - halfW - 1, MAT.ironDark, 'metal');
+  g.box(wx - 3, wy - halfH, wz + halfW + 1, wx + 3, wy + halfH, wz + halfW + 2, MAT.ironDark, 'metal');
+  g.box(wx - 1, wy - halfH, wz, wx + 1, wy + halfH, wz, MAT.ironMid, 'metal');
+  g.box(wx - 1, wy, wz - halfW, wx + 1, wy, wz + halfW, MAT.ironMid, 'metal');
 
   paneRecords.push({
     x: wx,
@@ -256,45 +277,45 @@ export function build(id = entryId, ctx = {}) {
   const clothRecords = [];
 
   // 1. Thick Cut-Stone Cellar Plinth & Semi-Sunken Entry Stairwell (100% grounded to gy = 0)
-  g.box(A - 4, 0, C - 4, B + 4, GRADE, D_WALL + 4, PALETTE.cellarStoneDark);
-  g.box(A - 3, GRADE + 1, C - 3, B + 3, FLOOR_Y - 1, D_WALL + 3, PALETTE.cellarStoneMid);
-  g.box(A - 5, FLOOR_Y - 2, C - 5, B + 5, FLOOR_Y, D_WALL + 5, PALETTE.cellarStoneLight);
+  g.box(A - 4, 0, C - 4, B + 4, GRADE, D_WALL + 4, MAT.cellarStoneDark);
+  g.box(A - 3, GRADE + 1, C - 3, B + 3, FLOOR_Y - 1, D_WALL + 3, MAT.cellarStoneMid);
+  g.box(A - 5, FLOOR_Y - 2, C - 5, B + 5, FLOOR_Y, D_WALL + 5, MAT.cellarStoneLight);
 
   // Front Semi-Sunken Stone Stairwell Vestibule grounded to gy = 0
   const STAIR_Z0 = D_WALL + 2;
   const STAIR_Z1 = D_WALL + 22;
-  g.box(MID_X - 20, 0, STAIR_Z0, MID_X + 20, FLOOR_Y, STAIR_Z1, PALETTE.cellarStoneDark);
+  g.box(MID_X - 20, 0, STAIR_Z0, MID_X + 20, FLOOR_Y, STAIR_Z1, MAT.cellarStoneDark);
   // Retaining stone side parapets flanking stairwell
-  g.box(MID_X - 22, 0, STAIR_Z0, MID_X - 16, FLOOR_Y + 14, STAIR_Z1, PALETTE.cellarStoneMid);
-  g.box(MID_X + 16, 0, STAIR_Z0, MID_X + 22, FLOOR_Y + 14, STAIR_Z1, PALETTE.cellarStoneMid);
-  g.box(MID_X - 23, FLOOR_Y + 14, STAIR_Z0, MID_X - 15, FLOOR_Y + 16, STAIR_Z1 + 1, PALETTE.cellarTrim);
-  g.box(MID_X + 15, FLOOR_Y + 14, STAIR_Z0, MID_X + 23, FLOOR_Y + 16, STAIR_Z1 + 1, PALETTE.cellarTrim);
+  g.box(MID_X - 22, 0, STAIR_Z0, MID_X - 16, FLOOR_Y + 14, STAIR_Z1, MAT.cellarStoneMid);
+  g.box(MID_X + 16, 0, STAIR_Z0, MID_X + 22, FLOOR_Y + 14, STAIR_Z1, MAT.cellarStoneMid);
+  g.box(MID_X - 23, FLOOR_Y + 14, STAIR_Z0, MID_X - 15, FLOOR_Y + 16, STAIR_Z1 + 1, MAT.cellarTrim);
+  g.box(MID_X + 15, FLOOR_Y + 14, STAIR_Z0, MID_X + 23, FLOOR_Y + 16, STAIR_Z1 + 1, MAT.cellarTrim);
   // Stepped entry treads descending toward cellar threshold (grounded to gy = 0)
   for (let s = 0; s < 5; s++) {
     const syTop = FLOOR_Y - s * 3;
     const sz = STAIR_Z0 + 8 + s * 3;
-    g.box(MID_X - 15, 0, sz, MID_X + 15, Math.max(2, syTop), sz + 2, s % 2 === 0 ? PALETTE.cellarStoneLight : PALETTE.cellarStoneMid);
+    g.box(MID_X - 15, 0, sz, MID_X + 15, Math.max(2, syTop), sz + 2, s % 2 === 0 ? MAT.cellarStoneLight : MAT.cellarStoneMid);
   }
 
   // Right Exterior Dry-Masonry Condenser Cooling Stone Trough (grounded to gy = 0, EMPTY cavity, ZERO water voxels!)
-  g.box(B + 5, 0, C + 24, B + 15, FLOOR_Y, D_WALL - 24, PALETTE.cellarStoneDark);
-  g.box(B + 5, FLOOR_Y - 1, C + 24, B + 15, FLOOR_Y, D_WALL - 24, PALETTE.cellarTrim);
+  g.box(B + 5, 0, C + 24, B + 15, FLOOR_Y, D_WALL - 24, MAT.cellarStoneDark);
+  g.box(B + 5, FLOOR_Y - 1, C + 24, B + 15, FLOOR_Y, D_WALL - 24, MAT.cellarTrim);
   g.clear(B + 7, 10, C + 26, B + 13, FLOOR_Y + 1, D_WALL - 26);
 
   // Interior stone-flagged cellar floor
-  g.box(A + 2, FLOOR_Y - 1, C + 2, B - 2, FLOOR_Y, D_WALL - 2, PALETTE.cellarStoneDark);
+  g.box(A + 2, FLOOR_Y - 1, C + 2, B - 2, FLOOR_Y, D_WALL - 2, MAT.cellarStoneDark);
 
   // 2. Heavy Cut-Stone Cellar Walls (FLOOR_Y..PLATE, 4-voxel thick shell)
-  g.box(A, FLOOR_Y, C, B, PLATE, C + 3, PALETTE.cellarStoneMid);
-  g.box(A, FLOOR_Y, D_WALL - 3, B, PLATE, D_WALL, PALETTE.cellarStoneMid);
-  g.box(A, FLOOR_Y, C, A + 3, PLATE, D_WALL, PALETTE.cellarStoneMid);
-  g.box(B - 3, FLOOR_Y, C, B, PLATE, D_WALL, PALETTE.cellarStoneMid);
+  g.box(A, FLOOR_Y, C, B, PLATE, C + 3, MAT.cellarStoneMid);
+  g.box(A, FLOOR_Y, D_WALL - 3, B, PLATE, D_WALL, MAT.cellarStoneMid);
+  g.box(A, FLOOR_Y, C, A + 3, PLATE, D_WALL, MAT.cellarStoneMid);
+  g.box(B - 3, FLOOR_Y, C, B, PLATE, D_WALL, MAT.cellarStoneMid);
 
   // Horizontal dressed stone belt courses & iron banding
   for (const [bandY, bandCol] of [
-    [FLOOR_Y + 1, PALETTE.cellarStoneLight],
-    [MID_Y - 1, PALETTE.cellarTrim],
-    [PLATE - 3, PALETTE.cellarTrim],
+    [FLOOR_Y + 1, MAT.cellarStoneLight],
+    [MID_Y - 1, MAT.cellarTrim],
+    [PLATE - 3, MAT.cellarTrim],
   ]) {
     g.box(A - 3, bandY, C - 3, B + 3, bandY + 2, C + 1, bandCol);
     g.box(A - 3, bandY, D_WALL - 1, B + 3, bandY + 2, D_WALL + 3, bandCol);
@@ -304,29 +325,29 @@ export function build(id = entryId, ctx = {}) {
 
   // Stepped Arch-Buttresses grounded to gy = 0 on all 4 facades
   for (const bx of [A + 6, A + 36, MID_X - 24, MID_X + 24, B - 36, B - 6]) {
-    g.box(bx - 3, 0, C - 7, bx + 3, FLOOR_Y + 16, C - 1, PALETTE.cellarStoneDark);
-    g.box(bx - 2, FLOOR_Y + 16, C - 5, bx + 2, PLATE, C - 1, PALETTE.cellarStoneLight);
-    g.box(bx - 3, 0, D_WALL + 1, bx + 3, FLOOR_Y + 16, D_WALL + 7, PALETTE.cellarStoneDark);
-    g.box(bx - 2, FLOOR_Y + 16, D_WALL + 1, bx + 2, PLATE, D_WALL + 5, PALETTE.cellarStoneLight);
+    g.box(bx - 3, 0, C - 7, bx + 3, FLOOR_Y + 16, C - 1, MAT.cellarStoneDark);
+    g.box(bx - 2, FLOOR_Y + 16, C - 5, bx + 2, PLATE, C - 1, MAT.cellarStoneLight);
+    g.box(bx - 3, 0, D_WALL + 1, bx + 3, FLOOR_Y + 16, D_WALL + 7, MAT.cellarStoneDark);
+    g.box(bx - 2, FLOOR_Y + 16, D_WALL + 1, bx + 2, PLATE, D_WALL + 5, MAT.cellarStoneLight);
   }
   for (const bz of [C + 6, C + 36, MID_Z, D_WALL - 36, D_WALL - 6]) {
-    g.box(A - 7, 0, bz - 3, A - 1, FLOOR_Y + 16, bz + 3, PALETTE.cellarStoneDark);
-    g.box(A - 5, FLOOR_Y + 16, bz - 2, A - 1, PLATE, bz + 2, PALETTE.cellarStoneLight);
-    g.box(B + 1, 0, bz - 3, B + 7, FLOOR_Y + 16, bz + 3, PALETTE.cellarStoneDark);
-    g.box(B + 1, FLOOR_Y + 16, bz - 2, B + 5, PLATE, bz + 2, PALETTE.cellarStoneLight);
+    g.box(A - 7, 0, bz - 3, A - 1, FLOOR_Y + 16, bz + 3, MAT.cellarStoneDark);
+    g.box(A - 5, FLOOR_Y + 16, bz - 2, A - 1, PLATE, bz + 2, MAT.cellarStoneLight);
+    g.box(B + 1, 0, bz - 3, B + 7, FLOOR_Y + 16, bz + 3, MAT.cellarStoneDark);
+    g.box(B + 1, FLOOR_Y + 16, bz - 2, B + 5, PLATE, bz + 2, MAT.cellarStoneLight);
   }
 
   // Exterior Copper Condenser Pipe Loops & Brass Valves along Left, Rear & Right Walls
   for (const py of [FLOOR_Y + 12, MID_Y + 6]) {
-    g.box(A - 4, py, C + 10, A - 3, py + 1, D_WALL - 10, PALETTE.copperBright, 'metal');
-    g.box(B + 3, py, C + 10, B + 4, py + 1, D_WALL - 10, PALETTE.copperBright, 'metal');
-    g.box(A + 10, py, C - 4, B - 10, py + 1, C - 3, PALETTE.copperBright, 'metal');
+    g.box(A - 4, py, C + 10, A - 3, py + 1, D_WALL - 10, MAT.copperBright, 'metal');
+    g.box(B + 3, py, C + 10, B + 4, py + 1, D_WALL - 10, MAT.copperBright, 'metal');
+    g.box(A + 10, py, C - 4, B - 10, py + 1, C - 3, MAT.copperBright, 'metal');
   }
   // Vertical condenser risers feeding down into right exterior cooling stone trough
   for (const vz of [C + 36, MID_Z, D_WALL - 36]) {
-    g.box(B + 3, FLOOR_Y - 2, vz - 1, B + 8, FLOOR_Y, vz + 1, PALETTE.copperPatina, 'metal');
-    g.box(B + 3, FLOOR_Y, vz - 1, B + 5, MID_Y + 8, vz + 1, PALETTE.copperBright, 'metal');
-    g.box(B + 4, MID_Y - 6, vz - 2, B + 6, MID_Y - 2, vz + 2, PALETTE.brassGold, 'metal');
+    g.box(B + 3, FLOOR_Y - 2, vz - 1, B + 8, FLOOR_Y, vz + 1, MAT.copperPatina, 'metal');
+    g.box(B + 3, FLOOR_Y, vz - 1, B + 5, MID_Y + 8, vz + 1, MAT.copperBright, 'metal');
+    g.box(B + 4, MID_Y - 6, vz - 2, B + 6, MID_Y - 2, vz + 2, MAT.brassGold, 'metal');
   }
 
   // 3. Iron-Hooped Hermetic Arched Entrance using wallFrame + steppedPier + archRing
@@ -400,26 +421,26 @@ export function build(id = entryId, ctx = {}) {
     const halfW = Math.max(2, Math.round(HALF_SPAN * Math.sqrt(Math.max(0, 1 - t * t))));
     const xL = MID_X - halfW;
     const xR = MID_X + halfW;
-    const shellCol = step % 4 === 0 ? PALETTE.cellarStoneLight : PALETTE.domeSlate;
+    const shellCol = step % 4 === 0 ? MAT.cellarStoneLight : MAT.domeSlate;
     g.box(xL, ry, ROOF_Z0, Math.min(xL + 4, MID_X), ry + 1, ROOF_Z1, shellCol);
     g.box(Math.max(xR - 4, MID_X), ry, ROOF_Z0, xR, ry + 1, ROOF_Z1, shellCol);
     // Raised stone vault ribs along Z
     for (const rz of [C + 4, C + 36, MID_Z, D_WALL - 36, D_WALL - 4]) {
-      g.box(xL - 1, ry, rz - 1, Math.min(xL + 3, MID_X), ry + 2, rz + 1, PALETTE.cellarTrim);
-      g.box(Math.max(xR - 3, MID_X), ry, rz - 1, xR + 1, ry + 2, rz + 1, PALETTE.cellarTrim);
+      g.box(xL - 1, ry, rz - 1, Math.min(xL + 3, MID_X), ry + 2, rz + 1, MAT.cellarTrim);
+      g.box(Math.max(xR - 3, MID_X), ry, rz - 1, xR + 1, ry + 2, rz + 1, MAT.cellarTrim);
     }
     // Fill front & rear arched gable tympanums
     if (xL + 3 < xR - 3) {
-      g.box(xL + 3, ry, C, xR - 3, ry, C + 3, PALETTE.cellarStoneMid);
-      g.box(xL + 3, ry, D_WALL - 3, xR - 3, ry, D_WALL, PALETTE.cellarStoneMid);
+      g.box(xL + 3, ry, C, xR - 3, ry, C + 3, MAT.cellarStoneMid);
+      g.box(xL + 3, ry, D_WALL - 3, xR - 3, ry, D_WALL, MAT.cellarStoneMid);
     }
   }
   // Patinated copper ridge spine & brass finial orbs
   const RIDGE_Y = PLATE + DOME_H;
-  g.box(MID_X - 4, RIDGE_Y - 1, ROOF_Z0 - 2, MID_X + 4, RIDGE_Y + 3, ROOF_Z1 + 2, PALETTE.copperPatina, 'metal');
+  g.box(MID_X - 4, RIDGE_Y - 1, ROOF_Z0 - 2, MID_X + 4, RIDGE_Y + 3, ROOF_Z1 + 2, MAT.copperPatina, 'metal');
   for (const fz of [ROOF_Z0 + 2, MID_Z, ROOF_Z1 - 2]) {
-    g.box(MID_X - 1, RIDGE_Y + 3, fz - 1, MID_X + 1, RIDGE_Y + 9, fz + 1, PALETTE.brassGold, 'metal');
-    g.box(MID_X - 2, RIDGE_Y + 9, fz - 2, MID_X + 2, RIDGE_Y + 13, fz + 2, PALETTE.copperBright, 'metal');
+    g.box(MID_X - 1, RIDGE_Y + 3, fz - 1, MID_X + 1, RIDGE_Y + 9, fz + 1, MAT.brassGold, 'metal');
+    g.box(MID_X - 2, RIDGE_Y + 9, fz - 2, MID_X + 2, RIDGE_Y + 13, fz + 2, MAT.copperBright, 'metal');
   }
 
   // 6. True Through-Flue Alchemical Furnace & Tall Slender-Necked Stone Chimney (Empty Firebox, ZERO fire/smoke voxels)
@@ -427,40 +448,40 @@ export function build(id = entryId, ctx = {}) {
   const HX1 = HEARTH_CX + 9;
   const HZ0 = HEARTH_CZ - 7;
   const HZ1 = HEARTH_CZ + 7;
-  g.box(HX0, 0, HZ0, HX1, FLOOR_Y, HZ1, PALETTE.cellarStoneDark);
-  g.box(HX0 - 2, FLOOR_Y, HZ1, HX1 + 2, FLOOR_Y + 1, HZ1 + 5, PALETTE.cellarTrim);
-  g.box(HX0, FLOOR_Y + 1, HZ0, HX1, FLOOR_Y + 24, HZ1, PALETTE.cellarStoneMid);
-  g.box(HX0 - 1, FLOOR_Y + 24, HZ0 - 1, HX1 + 1, FLOOR_Y + 26, HZ1 + 2, PALETTE.ironDark, 'metal');
+  g.box(HX0, 0, HZ0, HX1, FLOOR_Y, HZ1, MAT.cellarStoneDark);
+  g.box(HX0 - 2, FLOOR_Y, HZ1, HX1 + 2, FLOOR_Y + 1, HZ1 + 5, MAT.cellarTrim);
+  g.box(HX0, FLOOR_Y + 1, HZ0, HX1, FLOOR_Y + 24, HZ1, MAT.cellarStoneMid);
+  g.box(HX0 - 1, FLOOR_Y + 24, HZ0 - 1, HX1 + 1, FLOOR_Y + 26, HZ1 + 2, MAT.ironDark, 'metal');
   // Tall slender-necked stone chimney rising cleanly through vault roof to gy = 156
-  g.box(HEARTH_CX - 6, FLOOR_Y + 26, HEARTH_CZ - 5, HEARTH_CX + 6, 118, HEARTH_CZ + 5, PALETTE.cellarStoneMid);
-  g.box(HEARTH_CX - 5, 118, HEARTH_CZ - 4, HEARTH_CX + 5, 152, HEARTH_CZ + 4, PALETTE.cellarStoneLight);
-  g.box(HEARTH_CX - 6, 149, HEARTH_CZ - 5, HEARTH_CX + 6, 151, HEARTH_CZ + 5, PALETTE.copperPatina, 'metal');
+  g.box(HEARTH_CX - 6, FLOOR_Y + 26, HEARTH_CZ - 5, HEARTH_CX + 6, 118, HEARTH_CZ + 5, MAT.cellarStoneMid);
+  g.box(HEARTH_CX - 5, 118, HEARTH_CZ - 4, HEARTH_CX + 5, 152, HEARTH_CZ + 4, MAT.cellarStoneLight);
+  g.box(HEARTH_CX - 6, 149, HEARTH_CZ - 5, HEARTH_CX + 6, 151, HEARTH_CZ + 5, MAT.copperPatina, 'metal');
   for (const dx of [-4, 4]) {
     for (const dz of [-3, 3]) {
-      g.box(HEARTH_CX + dx - 1, 152, HEARTH_CZ + dz - 1, HEARTH_CX + dx + 1, 155, HEARTH_CZ + dz + 1, PALETTE.cellarStoneDark);
+      g.box(HEARTH_CX + dx - 1, 152, HEARTH_CZ + dz - 1, HEARTH_CX + dx + 1, 155, HEARTH_CZ + dz + 1, MAT.cellarStoneDark);
     }
   }
-  g.box(HEARTH_CX - 6, 156, HEARTH_CZ - 5, HEARTH_CX + 6, 157, HEARTH_CZ + 5, PALETTE.cellarStoneDark);
+  g.box(HEARTH_CX - 6, 156, HEARTH_CZ - 5, HEARTH_CX + 6, 157, HEARTH_CZ + 5, MAT.cellarStoneDark);
   // Carve empty furnace firebox facing +Z and TRUE vertical through-flue all the way to chimney top
   g.clear(HEARTH_CX - 5, FLOOR_Y + 2, HEARTH_CZ - 3, HEARTH_CX + 5, FLOOR_Y + 17, HZ1 + 1);
   g.clear(HEARTH_CX - 2, FLOOR_Y + 17, HEARTH_CZ - 2, HEARTH_CX + 2, 155, HEARTH_CZ + 2);
   // Iron grate bars inside empty furnace firebox (no fire or smoke)
   for (let gx = HEARTH_CX - 4; gx <= HEARTH_CX + 4; gx += 2) {
-    g.box(gx, FLOOR_Y + 2, HEARTH_CZ - 1, gx, FLOOR_Y + 3, HZ1 - 1, PALETTE.ironDark, 'metal');
+    g.box(gx, FLOOR_Y + 2, HEARTH_CZ - 1, gx, FLOOR_Y + 3, HZ1 - 1, MAT.ironDark, 'metal');
   }
 
   // 7. Interior Alchemical Workshop: Retort Copper Alembic, Potion Shelves & Stone Experiment Table
   // Curved-neck copper distillation alembic standing beside the furnace
   const AX = HX1 + 10;
   const AZ = C + 14;
-  g.box(AX - 6, FLOOR_Y + 1, AZ - 6, AX + 6, FLOOR_Y + 9, AZ + 6, PALETTE.cellarStoneMid);
-  g.box(AX - 5, FLOOR_Y + 9, AZ - 5, AX + 5, FLOOR_Y + 19, AZ + 5, PALETTE.copperBright, 'metal');
-  g.box(AX - 3, FLOOR_Y + 19, AZ - 3, AX + 3, FLOOR_Y + 25, AZ + 3, PALETTE.copperPatina, 'metal');
+  g.box(AX - 6, FLOOR_Y + 1, AZ - 6, AX + 6, FLOOR_Y + 9, AZ + 6, MAT.cellarStoneMid);
+  g.box(AX - 5, FLOOR_Y + 9, AZ - 5, AX + 5, FLOOR_Y + 19, AZ + 5, MAT.copperBright, 'metal');
+  g.box(AX - 3, FLOOR_Y + 19, AZ - 3, AX + 3, FLOOR_Y + 25, AZ + 3, MAT.copperPatina, 'metal');
   // Swan-neck copper distillation coil arcing to receiver stand
-  g.box(AX - 1, FLOOR_Y + 25, AZ - 1, AX + 1, FLOOR_Y + 30, AZ + 1, PALETTE.copperBright, 'metal');
-  g.box(AX + 1, FLOOR_Y + 29, AZ - 1, AX + 14, FLOOR_Y + 30, AZ + 1, PALETTE.copperBright, 'metal');
-  g.box(AX + 13, FLOOR_Y + 14, AZ - 1, AX + 14, FLOOR_Y + 29, AZ + 1, PALETTE.copperBright, 'metal');
-  g.box(AX + 10, FLOOR_Y + 1, AZ - 4, AX + 17, FLOOR_Y + 13, AZ + 4, PALETTE.timberDark);
+  g.box(AX - 1, FLOOR_Y + 25, AZ - 1, AX + 1, FLOOR_Y + 30, AZ + 1, MAT.copperBright, 'metal');
+  g.box(AX + 1, FLOOR_Y + 29, AZ - 1, AX + 14, FLOOR_Y + 30, AZ + 1, MAT.copperBright, 'metal');
+  g.box(AX + 13, FLOOR_Y + 14, AZ - 1, AX + 14, FLOOR_Y + 29, AZ + 1, MAT.copperBright, 'metal');
+  g.box(AX + 10, FLOOR_Y + 1, AZ - 4, AX + 17, FLOOR_Y + 13, AZ + 4, MAT.timberDark);
 
   // Multi-tier potion-bottle wall shelves along left interior wall
   const SX0 = A + 6;
@@ -468,13 +489,13 @@ export function build(id = entryId, ctx = {}) {
   const SZ0 = MID_Z - 18;
   const SZ1 = MID_Z + 22;
   for (const sz of [SZ0, MID_Z, SZ1]) {
-    g.box(SX0, FLOOR_Y + 1, sz - 1, SX1, FLOOR_Y + 34, sz + 1, PALETTE.timberDark);
+    g.box(SX0, FLOOR_Y + 1, sz - 1, SX1, FLOOR_Y + 34, sz + 1, MAT.timberDark);
   }
   for (const sy of [FLOOR_Y + 10, FLOOR_Y + 20, FLOOR_Y + 30]) {
-    g.box(SX0, sy, SZ0, SX1, sy + 1, SZ1, PALETTE.timberMid);
+    g.box(SX0, sy, SZ0, SX1, sy + 1, SZ1, MAT.timberMid);
     // Potion flasks arrayed on each shelf
     for (let pz = SZ0 + 4; pz <= SZ1 - 4; pz += 6) {
-      const pCol = pz % 12 === 0 ? PALETTE.potionEmerald : PALETTE.potionRuby;
+      const pCol = pz % 12 === 0 ? MAT.potionEmerald : MAT.potionRuby;
       g.box(SX0 + 3, sy + 2, pz - 1, SX0 + 6, sy + 6, pz + 1, pCol);
     }
   }
@@ -482,12 +503,12 @@ export function build(id = entryId, ctx = {}) {
   // Heavy Stone Experiment Table on center-right with brass balance & glowing flasks
   const TX = MID_X + 20;
   const TZ = MID_Z + 4;
-  g.box(TX - 14, FLOOR_Y + 1, TZ - 8, TX - 10, FLOOR_Y + 13, TZ + 8, PALETTE.cellarStoneDark);
-  g.box(TX + 10, FLOOR_Y + 1, TZ - 8, TX + 14, FLOOR_Y + 13, TZ + 8, PALETTE.cellarStoneDark);
-  g.box(TX - 16, FLOOR_Y + 13, TZ - 10, TX + 16, FLOOR_Y + 15, TZ + 10, PALETTE.cellarTrim);
+  g.box(TX - 14, FLOOR_Y + 1, TZ - 8, TX - 10, FLOOR_Y + 13, TZ + 8, MAT.cellarStoneDark);
+  g.box(TX + 10, FLOOR_Y + 1, TZ - 8, TX + 14, FLOOR_Y + 13, TZ + 8, MAT.cellarStoneDark);
+  g.box(TX - 16, FLOOR_Y + 13, TZ - 10, TX + 16, FLOOR_Y + 15, TZ + 10, MAT.cellarTrim);
   // Brass balance scale & glowing flask on experiment table
-  g.box(TX - 2, FLOOR_Y + 16, TZ - 1, TX, FLOOR_Y + 24, TZ + 1, PALETTE.brassGold, 'metal');
-  g.box(TX - 8, FLOOR_Y + 23, TZ, TX + 6, FLOOR_Y + 24, TZ, PALETTE.brassGold, 'metal');
+  g.box(TX - 2, FLOOR_Y + 16, TZ - 1, TX, FLOOR_Y + 24, TZ + 1, MAT.brassGold, 'metal');
+  g.box(TX - 8, FLOOR_Y + 23, TZ, TX + 6, FLOOR_Y + 24, TZ, MAT.brassGold, 'metal');
   g.box(TX + 9, FLOOR_Y + 16, TZ - 3, TX + 12, FLOOR_Y + 21, TZ, PALETTE.lampBlue, 'emissive_lamp');
 
   // 8. Amber & Ethereal-Blue Alchemical Flask Lamps (emissive_lamp)
@@ -510,7 +531,7 @@ export function build(id = entryId, ctx = {}) {
     [MID_X - 28, C - 5],
     [MID_X + 28, C - 5],
   ]) {
-    g.box(bx - 4, PLATE - 6, bz - 1, bx + 4, PLATE - 5, bz + 1, PALETTE.brassGold, 'metal');
+    g.box(bx - 4, PLATE - 6, bz - 1, bx + 4, PLATE - 5, bz + 1, MAT.brassGold, 'metal');
     clothRecords.push({
       x: bx,
       y: PLATE - 22,

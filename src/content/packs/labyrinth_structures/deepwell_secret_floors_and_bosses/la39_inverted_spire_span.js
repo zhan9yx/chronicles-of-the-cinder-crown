@@ -7,7 +7,12 @@
 // blue gold-trim bridge banners & wind curtains, and inverted star & bronze balustrade lamps.
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+const qPaint = (kind, hex, step = 8) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+};
 
 export const entryId = 'c9_dws_str_inverted_spire_span';
 
@@ -34,19 +39,19 @@ const VAULT_TOP = 148; // +8.375m central Gothic lantern cupola base
 const SPIRE_PEAK = 186; // +10.75m central Gothic spire finial
 
 const PALETTE = Object.freeze({
-  stoneDark: 0x2f333b,
-  stoneMid: 0x484e59,
-  stoneLight: 0x6b7382,
-  stoneTrim: 0x8992a3,
-  slateRoof: 0x2b3342,
-  slateLight: 0x3d485c,
-  bronzeDark: 0x5c4632,
-  bronzeMid: 0x8c6b43,
-  bronzeBright: 0xc29954,
-  bronzePatina: 0x49786e,
-  starStone: 0xd4d0c5,
-  indigoTrim: 0x253b63,
-  ironDark: 0x252830,
+  stoneDark: qPaint('ashlar', 0x2f333b, 8),
+  stoneMid: qPaint('ashlar', 0x484e59, 8),
+  stoneLight: qPaint('ashlar', 0x6b7382, 8),
+  stoneTrim: qPaint('ashlar', 0x8992a3, 8),
+  slateRoof: qPaint('tile', 0x2b3342, 8),
+  slateLight: qPaint('tile', 0x3d485c, 8),
+  bronzeDark: qPaint('metal', 0x5c4632, 8),
+  bronzeMid: qPaint('metal', 0x8c6b43, 8),
+  bronzeBright: qPaint('metal', 0xc29954, 8),
+  bronzePatina: qPaint('metal', 0x49786e, 8),
+  starStone: qPaint('ashlar', 0xd4d0c5, 8),
+  indigoTrim: qPaint('glaze', 0x253b63, 8),
+  ironDark: qPaint('metal', 0x252830, 8),
   starGlow: 0x9ce3ff,
   amberLamp: 0xffc05c,
 });

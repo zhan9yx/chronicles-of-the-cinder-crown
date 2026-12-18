@@ -1,0 +1,10 @@
+{
+  "ticket": "205A",
+  "wave": 205,
+  "seat": "A",
+  "acceptance": "C+H",
+  "rust_test_cmd": "cargo test --locked --manifest-path rust/Cargo.toml -p seed_core --test wp_205a",
+  "godot_cmds": [
+    "godot --headless --path godot --script res://tests/wp_205a.gd"
+  ]
+}

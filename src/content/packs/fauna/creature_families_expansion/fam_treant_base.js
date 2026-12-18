@@ -228,6 +228,8 @@ function makeMotionFit() {
   };
 }
 
+export const MOTION_FIT = Object.freeze(makeMotionFit());
+
 function applyTreantMotion(n, t, clip) {
   const a = String(clip || 'idle').toLowerCase();
 
@@ -658,6 +660,7 @@ export const ASSET_ENTRY = Object.freeze({
   }),
   creatureFamily: CREATURE_FAMILY,
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   specialMaterialChannels: SPECIAL_MATERIAL_CHANNELS,
   creatureMeta: Object.freeze({

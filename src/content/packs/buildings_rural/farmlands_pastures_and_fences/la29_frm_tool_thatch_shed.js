@@ -19,7 +19,9 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c10_frm_tool_thatch_shed';
 
@@ -302,16 +304,16 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
   }
 }
 
-function stoneFn(base, sx = 10, sy = 6, sz = 10) {
-  return (x, y, z) => blockTone(base, x, y, z, 0.06, sx, sy, sz);
+function stoneFn(base) {
+  return paint('ashlar', base); // bluestone_farm_masonry
 }
 
 function plasterFn(base) {
-  return (x, y, z) => blockTone(base, x, y, z, 0.03, 10, 8, 10);
+  return paint('plaster', base); // mud_plaster_barn_wall
 }
 
 function timberFn(base) {
-  return (x, y, z) => blockTone(base, x, y, z, 0.045, 8, 8, 8);
+  return paint('timber', base); // heavy_cedar_timber
 }
 
 function thatchFn(x, y, z) {
@@ -498,6 +500,29 @@ function buildMainTimberBarnWalls(g, glassList) {
       fillBox(g, x0, y, z0, x1, Math.min(FL1_Y, y + 4), z1, sQuoin);
     }
   }
+
+  // Four-sided ArchitecturalRelief bluestone stepped pilasters & south cart-bay relieving arch
+  const frontStamp = wallFrame(g, 'front', D);
+  const rearStamp = wallFrame(g, 'rear', C);
+  const leftStamp = wallFrame(g, 'left', A);
+  const rightStamp = wallFrame(g, 'right', B);
+  for (const px of [DOOR_X0 - 4, DOOR_X1 + 4]) {
+    steppedPier(frontStamp, { center: px, base: GRADE, spring: FL1_Y - 2, half: 2, stone: sQuoin, trim: sWainscot });
+  }
+  for (const px of [A + 34, B - 34]) {
+    steppedPier(rearStamp, { center: px, base: GRADE, spring: FL1_Y - 2, half: 2, stone: sQuoin, trim: sWainscot });
+  }
+  steppedPier(leftStamp, { center: 75, base: GRADE, spring: FL1_Y - 2, half: 2, stone: sQuoin, trim: sWainscot });
+  steppedPier(rightStamp, { center: 56, base: GRADE, spring: FL1_Y - 2, half: 2, stone: sQuoin, trim: sWainscot });
+  archRing(frontStamp, {
+    center: Math.floor((DOOR_X0 + DOOR_X1) * 0.5),
+    spring: DOOR_Y1 + 2,
+    radius: 14,
+    thickness: 2,
+    depth: 2,
+    stone: sQuoin,
+    joint: sTimberDark,
+  });
 
   // Projecting horizontal belt courses (stone drip ledge + heavy cedar floor/eave beams)
   for (const by of [wainscotTop, FL1_Y, PLATE_Y - 2]) {

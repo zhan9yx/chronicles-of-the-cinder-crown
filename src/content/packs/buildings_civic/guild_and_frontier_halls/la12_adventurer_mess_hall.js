@@ -28,7 +28,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c6_guild_adventurer_mess_hall';
@@ -66,6 +67,7 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   name: '公会食堂',
   nameEn: 'Adventurer Guild Mess Hall',
@@ -119,22 +121,22 @@ function roofBand(baseHex, altHex = null) {
 
 function makeMaterials() {
   return {
-    stoneDeep: stoneBand(0x45423f, 0x393634),
-    stoneMid: stoneBand(0x595552, 0x4d4946),
-    stoneLight: stoneBand(0x8c847d, 0x7a736c),
-    mossStone: stoneBand(0x546649, 0x46563c),
-    plasterWarm: stoneBand(0xe6dac7, 0xd8cab5),
-    plasterShade: stoneBand(0xcbbba3, 0xbcac94),
-    oakDark: timberBand(0x4b311f),
-    oakWarm: timberBand(0x614029),
-    oakPlank: timberBand(0x96744f),
-    oakLight: timberBand(0xbd976e),
-    shutterRed: timberBand(0x7a372b),
-    roofTile: roofBand(0x73493d, 0x8a584a),
-    roofRidge: roofBand(0x59382f, 0x472c25),
-    ironDark: timberBand(0x332c29),
-    brassGold: timberBand(0xe09b3e),
-    hearthGlow: () => 0xffb845,
+    stoneDeep: paint('ashlar', 0x45423f), // rough_stone_foundation
+    stoneMid: paint('ashlar', 0x595552), // dressed_masonry_base
+    stoneLight: paint('ashlar', 0x8c847d), // carved_stone_trim
+    mossStone: paint('ashlar', 0x546649), // mossy_foundation_stone
+    plasterWarm: paint('plaster', 0xe6dac7), // warm_lime_plaster
+    plasterShade: paint('plaster', 0xcbbba3), // shaded_lime_plaster
+    oakDark: paint('timber', 0x4b311f), // heavy_oak_frame
+    oakWarm: paint('timber', 0x614029), // structural_oak_beam
+    oakPlank: paint('timber', 0x96744f), // mess_hall_oak_plank
+    oakLight: paint('timber', 0xbd976e), // light_oak_furniture
+    shutterRed: paint('timber', 0x7a372b), // painted_timber_shutter
+    roofTile: paint('tile', 0x73493d), // terracotta_clay_tile
+    roofRidge: paint('tile', 0x59382f), // dark_ridge_tile
+    ironDark: paint('metal', 0x332c29), // forged_iron_hardware
+    brassGold: paint('metal', 0xe09b3e), // cast_brass_fixture
+    hearthGlow: () => 0xffb845, // emissive_hearth_glow
   };
 }
 

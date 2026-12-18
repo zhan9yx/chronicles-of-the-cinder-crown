@@ -1,0 +1,444 @@
+{
+  "session": "session5-overnight-20261218",
+  "baselineCommit": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "branch": "s5-overnight",
+  "generatedAt": "2026-12-18T01:27:25.224305+00:00",
+  "totalWaves": 53,
+  "completedWaves": 53,
+  "totalItems": 206,
+  "completedItems": 206,
+  "tracks": {
+    "A": {
+      "waves": 5,
+      "items": 18,
+      "range": "CR01-CR05",
+      "status": "PASS"
+    },
+    "B": {
+      "waves": 10,
+      "items": 38,
+      "range": "CE01-CE10",
+      "status": "PASS"
+    },
+    "C": {
+      "waves": 12,
+      "items": 48,
+      "range": "P6F01-P6F12",
+      "status": "PASS"
+    },
+    "D": {
+      "waves": 26,
+      "items": 102,
+      "range": "LAB01-LAB26",
+      "status": "PASS"
+    }
+  },
+  "globalGates": {
+    "checkNoNewPackThree": "PASS (scanned=2677, allowlisted=143/143, stale=0, violations=0)",
+    "checkCreatureActionsInventory": "PASS (337/337 passed, 0 failed)",
+    "checkCreatureActionsExpansion": "PASS (38/38 passed, 0 errors, 0 warnings)"
+  },
+  "offlineVisualInspection": {
+    "totalAssetsInspected": 206,
+    "propsAndBuildings": {
+      "contactSheetsInspected": 32,
+      "recheckSheetsInspected": 3,
+      "assetsInspected": 150,
+      "independentReviewers": 5
+    },
+    "creaturesAllActions": {
+      "contactSheetsInspected": 56,
+      "recheckSheetsInspected": 5,
+      "assetsInspected": 56,
+      "independentReviewers": 5,
+      "viewsPerCreature": "ISO/FRONT/SIDE/BACK/LOD1 + ALL availableActions keyframes"
+    },
+    "defectsFoundAndFixed": [
+      {
+        "wave": "P6F11",
+        "id": "c6_mhe_track_shadow_strigibear",
+        "fix": "Replaced g.set(..., 0) black slab with g.clear() claw-mark carving"
+      },
+      {
+        "wave": "P6F11",
+        "id": "c6_mhe_track_obsidian_boar",
+        "fix": "Replaced g.set(..., 0) black strips with g.clear() tusk-scrape carving"
+      },
+      {
+        "wave": "LAB12",
+        "id": "c5_prem_brass_pendulum_clockmaker_shop",
+        "fix": "Fixed lockRoof({a,b,c,d}) -> {x0,x1,z0,z1} to restore pitched bronze-tile roof"
+      },
+      {
+        "wave": "LAB13",
+        "id": "c1_prem_vineyard_cellar_suburban_manor",
+        "fix": "Fixed lockRoof({a,b,c,d}) -> {x0,x1,z0,z1} to restore terracotta pitched roof"
+      },
+      {
+        "wave": "CR04",
+        "id": "c9_pet_goldstripe_dune_camel",
+        "fix": "Widened clamped pelvis limits to jointLimits(\"pelvis\", true) so DEATH pose falls naturally"
+      },
+      {
+        "wave": "CR04",
+        "id": "c9_pet_mapleleaf_tail_squirrel",
+        "fix": "Widened clamped pelvis limits to jointLimits(\"pelvis\", true) so DEATH pose falls naturally"
+      },
+      {
+        "wave": "CR04",
+        "id": "c9_pet_snowfluff_lop_rabbit",
+        "fix": "Widened clamped pelvis limits to jointLimits(\"pelvis\", true) so DEATH pose falls naturally"
+      },
+      {
+        "wave": "CE01",
+        "id": "fam_antfolk_base",
+        "fix": "Widened clamped pelvis limits to jointLimits(\"pelvis\", true) so DEATH pose falls naturally"
+      },
+      {
+        "wave": "CE01",
+        "id": "fam_bandit_base",
+        "fix": "Widened clamped pelvis limits to jointLimits(\"pelvis\", true) so DEATH pose falls naturally"
+      }
+    ]
+  },
+  "waves": {
+    "CR01": {
+      "track": "A",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "CR02": {
+      "track": "A",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "CR03": {
+      "track": "A",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "CR04": {
+      "track": "A",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "CR05": {
+      "track": "A",
+      "itemCount": 2,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "CE01": {
+      "track": "B",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "CE02": {
+      "track": "B",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "CE03": {
+      "track": "B",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "CE04": {
+      "track": "B",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "CE05": {
+      "track": "B",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "CE06": {
+      "track": "B",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "CE07": {
+      "track": "B",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "CE08": {
+      "track": "B",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "CE09": {
+      "track": "B",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "CE10": {
+      "track": "B",
+      "itemCount": 2,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "P6F01": {
+      "track": "C",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "P6F02": {
+      "track": "C",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "P6F03": {
+      "track": "C",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "P6F04": {
+      "track": "C",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "P6F05": {
+      "track": "C",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "P6F06": {
+      "track": "C",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "P6F07": {
+      "track": "C",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "P6F08": {
+      "track": "C",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "P6F09": {
+      "track": "C",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "P6F10": {
+      "track": "C",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "P6F11": {
+      "track": "C",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "P6F12": {
+      "track": "C",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "LAB01": {
+      "track": "D",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "LAB02": {
+      "track": "D",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "LAB03": {
+      "track": "D",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "LAB04": {
+      "track": "D",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": [
+        "c9_dws_enc_sanctum_bronze_vaulthouse"
+      ]
+    },
+    "LAB05": {
+      "track": "D",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "LAB06": {
+      "track": "D",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "LAB07": {
+      "track": "D",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "LAB08": {
+      "track": "D",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "LAB09": {
+      "track": "D",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "LAB10": {
+      "track": "D",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "LAB11": {
+      "track": "D",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": [
+        "c8_shop_tiered_archive_bookhall"
+      ]
+    },
+    "LAB12": {
+      "track": "D",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": [
+        "c8_shop_hunter_taxidermy_lodge"
+      ]
+    },
+    "LAB13": {
+      "track": "D",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": [
+        "c1_settle_landmark_octagonal_coastal_lighthouse"
+      ]
+    },
+    "LAB14": {
+      "track": "D",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": [
+        "c1_settle_landmark_twin_tower_barbican_gatehouse"
+      ]
+    },
+    "LAB15": {
+      "track": "D",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "LAB16": {
+      "track": "D",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": [
+        "c10_rdw_caravan_campfire_laager",
+        "c10_rdw_fork_twinpost_wood_arch"
+      ]
+    },
+    "LAB17": {
+      "track": "D",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": [
+        "c7_town_granary_t3"
+      ]
+    },
+    "LAB18": {
+      "track": "D",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": [
+        "c7_town_lumber_t3"
+      ]
+    },
+    "LAB19": {
+      "track": "D",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "LAB20": {
+      "track": "D",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "LAB21": {
+      "track": "D",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": [
+        "c7_town_guild_t3"
+      ]
+    },
+    "LAB22": {
+      "track": "D",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "LAB23": {
+      "track": "D",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "LAB24": {
+      "track": "D",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "LAB25": {
+      "track": "D",
+      "itemCount": 4,
+      "ok": true,
+      "hardCapRemediated": []
+    },
+    "LAB26": {
+      "track": "D",
+      "itemCount": 2,
+      "ok": true,
+      "hardCapRemediated": []
+    }
+  },
+  "revision": "v2-full-206-visual-verified"
+}

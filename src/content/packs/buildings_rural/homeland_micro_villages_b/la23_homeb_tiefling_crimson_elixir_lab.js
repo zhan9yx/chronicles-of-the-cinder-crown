@@ -27,7 +27,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, plaster, tile, iron, brass (1-voxel paint())
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_homeb_tiefling_crimson_elixir_lab';
@@ -68,12 +69,12 @@ const CONDENSER_BASIN = Object.freeze({
 
 // Tiefling Cinder-Vein crimson brick, dark basalt & forged iron palette (homelandVillagesBSpecs.js)
 const PAL = Object.freeze({
-  plinthA: 0x3b2f32,
-  plinthB: 0x292023,
+  plinthA: paint('ashlar', 0x3b2f32),
+  plinthB: paint('ashlar', 0x292023),
   mossPlinth: 0x523636,
   quoin: 0x694c4f,
-  wallPrimary: 0xad5247,
-  wallSecondary: 0x8c3f37,
+  wallPrimary: paint('plaster', 0xad5247),
+  wallSecondary: paint('plaster', 0x8c3f37),
   timberIron: 0x332c30,
   iron: 0x222026,
   shutter: 0x3d2e33,
@@ -86,8 +87,8 @@ const PAL = Object.freeze({
   parchmentGold: 0xe6ca9c,
   copper: 0xe0a643,
   elixirRed: 0xd9483b,
-  roofMain: 0x2e2c33,
-  roofAlt: 0x3f3c47,
+  roofMain: paint('tile', 0x2e2c33),
+  roofAlt: paint('tile', 0x3f3c47),
   roofRidge: 0xa8383d,
   herbGreen: 0x616e44,
   herbDark: 0x424c2e,
@@ -136,6 +137,7 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   ownerNum: 758,
   name: '红砖炼药舍',
@@ -215,7 +217,7 @@ function box(g, x0, x1, y0, y1, z0, z1, col, mat) {
   for (let y = ya; y <= yb; y += 1) {
     for (let z = za; z <= zb; z += 1) {
       for (let x = xa; x <= xb; x += 1) {
-        g.set(x, y, z, col, mat);
+        g.set(x, y, z, typeof col === 'function' ? col(x, y, z) : col, mat);
       }
     }
   }

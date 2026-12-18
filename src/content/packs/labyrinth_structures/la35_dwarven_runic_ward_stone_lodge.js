@@ -12,7 +12,7 @@
  */
 
 import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish, grid, lockRoof } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, lockRoof, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_lab_dwarven_runic_ward_stone_lodge';
@@ -84,28 +84,28 @@ export const spec = Object.freeze({
 function dwarvenAshlar(lowHex, highHex) {
   const midHex = shadeColorHex(highHex, 0.93);
   return (x, y, z) => {
-    const row = y >> 3;
-    const col = ((x >> 4) + (z >> 4) + (row & 1)) & 1;
+    const row = y >> 4;
+    const col = ((x >> 5) + (z >> 5) + (row & 1)) & 1;
     return (row & 1) ? (col ? highHex : midHex) : (col ? midHex : lowHex);
   };
 }
 
 function slateRibRoof(baseHex, ribHex) {
-  const lo = shadeColorHex(baseHex, 0.89);
-  return (x, y) => {
+  const loHex = shadeColorHex(baseHex, 0.89);
+  return (x, y, z = 0) => {
     if ((x & 15) === 0 || (x & 15) === 1) return ribHex;
-    return ((y >> 2) & 1) ? baseHex : lo;
+    return ((y >> 3) & 1) ? baseHex : loHex;
   };
 }
 
 function oakPlankTone(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.91);
-  return (x, y, z) => (((x >> 2) + (z >> 3)) & 1 ? baseHex : lo);
+  const loHex = shadeColorHex(baseHex, 0.91);
+  return (x, y, z) => (((x >> 3) + (z >> 3)) & 1 ? baseHex : loHex);
 }
 
 function solidBand(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.93);
-  return (x, y) => ((y >> 3) & 1 ? baseHex : lo);
+  const loHex = shadeColorHex(baseHex, 0.93);
+  return (x, y, z = 0) => ((y >> 4) & 1 ? baseHex : loHex);
 }
 
 function measureOccupied(g) {
@@ -407,10 +407,10 @@ export function build(id = entryId, ctx = {}) {
   const GRANITE_HI = 0x676d77;
   const TRIM_STONE = 0x7c828c;
   const BRONZE = 0x8f6b3e;
-  const BRONZE_DARK = 0x6b4f2d;
+  const BRONZE_DARK = paint('metal', 0x6b4f2d);
   const SLATE_ROOF = 0x343a44;
   const SLATE_RIB = 0x7b5c36;
-  const OAK_DARK = 0x5b422d;
+  const OAK_DARK = paint('timber', 0x5b422d);
   const OAK_FLOOR = 0x6c4f35;
   const RUNE_GLOW = 0xffb84d;
   const WARD_CORE = 0x5ce0d8;

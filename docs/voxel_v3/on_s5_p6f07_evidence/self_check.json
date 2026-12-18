@@ -1,0 +1,54 @@
+{
+  "wave": "P6F07",
+  "track": "C",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c11_sty_snapped_bolt_lockpick_set",
+      "relPath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p6f_c11_sty_snapped_bolt_lockpick_set.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 7820,
+      "lod1Verts": 2932,
+      "colors": 1272,
+      "minY": 0
+    },
+    {
+      "id": "c11_sty_pawnshop_redeem_tally",
+      "relPath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p6f_c11_sty_pawnshop_redeem_tally.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 10736,
+      "lod1Verts": 3000,
+      "colors": 1347,
+      "minY": 0
+    },
+    {
+      "id": "c11_sty_nightwatch_lost_whistle",
+      "relPath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p6f_c11_sty_nightwatch_lost_whistle.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 5604,
+      "lod1Verts": 2632,
+      "colors": 1020,
+      "minY": 0
+    },
+    {
+      "id": "c11_sty_torn_dual_dye_formula",
+      "relPath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p6f_c11_sty_torn_dual_dye_formula.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 8732,
+      "lod1Verts": 2788,
+      "colors": 786,
+      "minY": 0
+    }
+  ]
+}

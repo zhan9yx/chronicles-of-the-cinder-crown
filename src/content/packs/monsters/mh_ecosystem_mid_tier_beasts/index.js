@@ -75,6 +75,8 @@ import * as _p45Mod4 from './p5r_mhb_prt_maul_bear_padhide.js';
 import * as _p45Mod5 from './p5r_mhb_prt_mimic_mantis_jadeblade.js';
 import * as _p45Mod6 from './p5r_mhb_prt_ramhorn_drake_redhorn.js';
 import * as _p45Mod7 from './p5r_mhb_prt_sawclaw_crab_pincerplate.js';
+import * as _p6fMod0 from './p6f_c11_mhb_trk_crest_lizard_molthusk.js';
+import * as _p6fMod1 from './p6f_c11_mhb_trk_splitwood_boar_mudtracks.js';
 
 export {
   EIGHT_ECOSYSTEM_BIOMES,
@@ -912,6 +914,8 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c11_mhb_prt_mimic_mantis_jadeblade: Object.freeze({ mod: _p45Mod5, vs: 0.015, span: Object.freeze([54, 34, 24]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3225, y: 0.0, z: -0.0975 }), max: Object.freeze({ x: 0.3225, y: 0.45, z: 0.0975 }) }) }),
   c11_mhb_prt_ramhorn_drake_redhorn: Object.freeze({ mod: _p45Mod6, vs: 0.005, span: Object.freeze([64, 44, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.12, y: 0.0, z: -0.0625 }), max: Object.freeze({ x: 0.12, y: 0.19, z: 0.0625 }) }) }),
   c11_mhb_prt_sawclaw_crab_pincerplate: Object.freeze({ mod: _p45Mod7, vs: 0.008, span: Object.freeze([66, 44, 36]), bounds: Object.freeze({ min: Object.freeze({ x: -0.212, y: 0.0, z: -0.092 }), max: Object.freeze({ x: 0.212, y: 0.328, z: 0.092 }) }) }),
+  c11_mhb_trk_crest_lizard_molthusk: Object.freeze({ mod: _p6fMod0, vs: 0.014, span: Object.freeze([56, 34, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.308, y: 0, z: -0.252 }), max: Object.freeze({ x: 0.308, y: 0.364, z: 0.252 }) }) }),
+  c11_mhb_trk_splitwood_boar_mudtracks: Object.freeze({ mod: _p6fMod1, vs: 0.015, span: Object.freeze([58, 34, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.36, y: 0, z: -0.3 }), max: Object.freeze({ x: 0.36, y: 0.39, z: 0.3 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

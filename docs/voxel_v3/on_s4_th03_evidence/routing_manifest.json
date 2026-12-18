@@ -1,0 +1,30 @@
+{
+  "wave": "TH03",
+  "section": "C_TH",
+  "entries": [
+    {
+      "id": "c4_pi_wep_coral_pronged_reef_trident",
+      "relPath": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/p3w_wep_coral_pronged_reef_trident.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c3_pi_wep_obsidian_tooth_shark_paddle_club",
+      "relPath": "src/content/packs/cultures/pelagic_eight_isles/p3w_wep_obsidian_tooth_shark_paddle_club.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c1_furn_clockwork_alchemical_workbench",
+      "relPath": "src/content/packs/furnishings/at4_04_clockwork_alchemical_workbench.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c4_pi_furn_mother_of_pearl_inlay_bench",
+      "relPath": "src/content/packs/furnishings/at4_05_furn_mother_of_pearl_inlay_bench.js",
+      "packId": null,
+      "category": null
+    }
+  ]
+}

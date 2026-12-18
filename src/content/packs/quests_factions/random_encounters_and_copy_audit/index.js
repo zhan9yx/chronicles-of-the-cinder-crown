@@ -19,6 +19,10 @@ import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p2Mod0 from './cul_p2_stolen_tax_chest.js';
 import * as _p3Mod0 from './p3a_old_well_rumble.js';
 import * as _p45Mod0 from './p5p_fog_guide_lantern.js';
+import * as _p6aMod0 from './p6a_c6_enc_abandoned_watchtower.js';
+import * as _p6bMod0 from './p6b_c6_enc_bridge_toll_post.js';
+import * as _p6bMod1 from './p6b_c6_enc_collapsed_mine.js';
+import * as _p6aMod1 from './p6a_c6_enc_spilled_ale_barrels.js';
 
 export const PACK_ID = 'pack_c6_random_encounters_and_copy_audit';
 
@@ -244,6 +248,10 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c6_enc_stolen_tax_chest: Object.freeze({ mod: _p2Mod0, vs: 0.012, span: Object.freeze([70, 46, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.408, y: 0.0, z: -0.24 }), max: Object.freeze({ x: 0.408, y: 0.516, z: 0.24 }) }) }),
   c6_enc_old_well_rumble: Object.freeze({ mod: _p3Mod0, vs: 0.008, span: Object.freeze([108, 122, 108]), bounds: Object.freeze({ min: Object.freeze({ x: -0.412, y: 0.0, z: -0.408 }), max: Object.freeze({ x: 0.412, y: 0.944, z: 0.408 }) }), kineticParts: [] }),
   c6_enc_fog_guide_lantern: Object.freeze({ mod: _p45Mod0, vs: 0.02, span: Object.freeze([48, 108, 40]), bounds: Object.freeze({ min: Object.freeze({ x: -0.36, y: 0.0, z: -0.29 }), max: Object.freeze({ x: 0.36, y: 2.1, z: 0.29 }) }) }),
+  c6_enc_abandoned_watchtower: Object.freeze({ mod: _p6aMod0, vs: 0.04, span: Object.freeze([96, 136, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -1.68, y: 0, z: -1.66 }), max: Object.freeze({ x: 1.68, y: 5.4, z: 1.66 }) }) }),
+  c6_enc_bridge_toll_post: Object.freeze({ mod: _p6bMod0, vs: 0.024, span: Object.freeze([132, 92, 76]), bounds: Object.freeze({ min: Object.freeze({ x: -1.476, y: 0, z: -0.684 }), max: Object.freeze({ x: 1.476, y: 2.16, z: 0.684 }) }) }),
+  c6_enc_collapsed_mine: Object.freeze({ mod: _p6bMod1, vs: 0.024, span: Object.freeze([124, 88, 84]), bounds: Object.freeze({ min: Object.freeze({ x: -1.404, y: 0, z: -0.888 }), max: Object.freeze({ x: 1.404, y: 2.04, z: 0.888 }) }) }),
+  c6_enc_spilled_ale_barrels: Object.freeze({ mod: _p6aMod1, vs: 0.02, span: Object.freeze([112, 72, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -0.96, y: 0, z: -0.73 }), max: Object.freeze({ x: 0.96, y: 1.12, z: 0.73 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

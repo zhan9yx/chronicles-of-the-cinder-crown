@@ -1,0 +1,30 @@
+{
+  "wave": "U1A09",
+  "entries": [
+    {
+      "id": "c6_guild_cellar_brewhouse_hall",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_cellar_brewhouse_hall.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c6_guild_frontier_camp_cabin",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_frontier_camp_cabin.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c6_guild_loom_indigo_dyeworks",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_loom_indigo_dyeworks.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c6_guild_ranger_timber_watchpost",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_ranger_timber_watchpost.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c6_guild_stonemason_ashlar_yard",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_stonemason_ashlar_yard.js",
+      "voxelSizeMeters": 0.0625
+    }
+  ]
+}

@@ -60,6 +60,8 @@ import * as _p45Mod6 from './p5p_split_firewood_stack.js';
 import * as _p45Mod7 from './p5p_stone_mill_grinding_deck.js';
 import * as _p45Mod8 from './p5p_stone_roller_thresh_yard.js';
 import * as _p45Mod9 from './p5p_stonepost_hitching_rail.js';
+import * as _p6aMod0 from './p6a_c10_frm_fieldside_waterjar_stand.js';
+import * as _p6bMod0 from './p6b_c10_frm_grain_sunning_stone_yard.js';
 
 export { FARMLAND_PLOTS_AND_FENCES_SPECS, RURAL_LABOR_AND_BUILDINGS_SPECS };
 
@@ -736,6 +738,8 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c10_frm_stone_mill_grinding_deck: Object.freeze({ mod: _p45Mod7, vs: 0.03125, span: Object.freeze([68, 42, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.9844, y: 0.0, z: -0.6406 }), max: Object.freeze({ x: 0.9844, y: 1.1563, z: 0.6406 }) }) }),
   c10_frm_stone_roller_thresh_yard: Object.freeze({ mod: _p45Mod8, vs: 0.03, span: Object.freeze([96, 44, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -1.335, y: 0.0, z: -1.335 }), max: Object.freeze({ x: 1.335, y: 1.11, z: 1.335 }) }) }),
   c10_frm_stonepost_hitching_rail: Object.freeze({ mod: _p45Mod9, vs: 0.03, span: Object.freeze([96, 56, 38]), bounds: Object.freeze({ min: Object.freeze({ x: -1.29, y: 0.0, z: -0.345 }), max: Object.freeze({ x: 1.29, y: 1.53, z: 0.345 }) }) }),
+  c10_frm_fieldside_waterjar_stand: Object.freeze({ mod: _p6aMod0, vs: 0.03125, span: Object.freeze([56, 60, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.7969, y: 0, z: -0.5156 }), max: Object.freeze({ x: 0.7969, y: 1.875, z: 0.5156 }) }) }),
+  c10_frm_grain_sunning_stone_yard: Object.freeze({ mod: _p6bMod0, vs: 0.018, span: Object.freeze([124, 58, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -1.044, y: 0, z: -0.792 }), max: Object.freeze({ x: 1.044, y: 0.954, z: 0.792 }) }) }),
 });
 const _phase2Wrapped = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 const FINAL_FARMLAND_ENTRIES = _phase2Wrapped.entries;

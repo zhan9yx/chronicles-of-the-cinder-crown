@@ -1,0 +1,67 @@
+{
+  "wave": "P4A14",
+  "session": "S4N_PHASE4",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c6_mhg_shd_ironscale_pangolin_greatshield",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_shd_ironscale_pangolin_greatshield.js",
+      "ok": true,
+      "lod0Vertices": 29944,
+      "lod1Vertices": 8228,
+      "groundOffsetY": 0,
+      "distinctColorCount": 23,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_mhg_shd_mire_crab_greatshield",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_shd_mire_crab_greatshield.js",
+      "ok": true,
+      "lod0Vertices": 30236,
+      "lod1Vertices": 8228,
+      "groundOffsetY": 0,
+      "distinctColorCount": 18,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_mhg_shd_mossback_bear_greatshield",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_shd_mossback_bear_greatshield.js",
+      "ok": true,
+      "lod0Vertices": 25432,
+      "lod1Vertices": 7248,
+      "groundOffsetY": 0,
+      "distinctColorCount": 23,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_mhg_wep_cragback_warhammer",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_cragback_warhammer.js",
+      "ok": true,
+      "lod0Vertices": 14616,
+      "lod1Vertices": 3628,
+      "groundOffsetY": 0,
+      "distinctColorCount": 21,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

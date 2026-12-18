@@ -36,6 +36,7 @@ import * as _p3s2Mod1 from './p3b_c3_cw_bld_skylight_truss_drafting_hall.js';
 import * as _p45Mod0 from './p5d_expedition_tin_braised_beef_pie.js';
 import * as _p45Mod1 from './p5d_siphon_copper_spiced_coffee_set.js';
 import * as _p45Mod2 from './p5f_pulley_tilt_drafting_workbench.js';
+import * as _p6fMod0 from './p6f_c3_cw_relic_perpetual_escapement_core.js';
 
 export {
   ARCHITECTURE_ENTRIES,
@@ -127,6 +128,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c3_cw_dish_expedition_tin_braised_beef_pie: Object.freeze({ mod: _p45Mod0, vs: 0.006, span: Object.freeze([64, 26, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.147, y: 0.0, z: -0.114 }), max: Object.freeze({ x: 0.147, y: 0.132, z: 0.114 }) }) }),
   c3_cw_dish_siphon_copper_spiced_coffee_set: Object.freeze({ mod: _p45Mod1, vs: 0.006, span: Object.freeze([58, 44, 38]), bounds: Object.freeze({ min: Object.freeze({ x: -0.159, y: 0.0, z: -0.099 }), max: Object.freeze({ x: 0.159, y: 0.246, z: 0.099 }) }) }),
   c3_cw_furn_pulley_tilt_drafting_workbench: Object.freeze({ mod: _p45Mod2, vs: 0.02, span: Object.freeze([88, 96, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.8, y: 0.0, z: -0.48 }), max: Object.freeze({ x: 0.8, y: 1.82, z: 0.48 }) }) }),
+  c3_cw_relic_perpetual_escapement_core: Object.freeze({ mod: _p6fMod0, vs: 0.012, span: Object.freeze([53, 66, 53]), bounds: Object.freeze({ min: Object.freeze({ x: -0.234, y: 0, z: -0.234 }), max: Object.freeze({ x: 0.234, y: 0.792, z: 0.234 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

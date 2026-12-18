@@ -1,0 +1,44 @@
+{
+  "wave": "LAB13",
+  "track": "D",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c5_prem_sunlit_bay_florist_conservatory",
+      "relPath": "src/content/packs/premises/la15_sunlit_bay_florist_conservatory.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/premises/la15_sunlit_bay_florist_conservatory.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c1_prem_vineyard_cellar_suburban_manor",
+      "relPath": "src/content/packs/premises/la15_vineyard_cellar_suburban_manor.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/premises/la15_vineyard_cellar_suburban_manor.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c1_settle_landmark_deepwater_timber_jetty",
+      "relPath": "src/content/packs/settlement_layouts/la11_deepwater_timber_jetty.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/la11_deepwater_timber_jetty.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c1_settle_landmark_octagonal_coastal_lighthouse",
+      "relPath": "src/content/packs/settlement_layouts/la11_octagonal_coastal_lighthouse.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "usesCoarsePaint": true,
+      "hardCapRemediation": true,
+      "regressionOut": "HARD_CAP_REMEDIATED baseline=432024 -> candidate=299856 (<=340000)"
+    }
+  ]
+}

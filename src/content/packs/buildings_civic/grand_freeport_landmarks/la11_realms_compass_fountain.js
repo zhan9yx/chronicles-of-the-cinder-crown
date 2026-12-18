@@ -25,7 +25,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_fpt_realms_compass_fountain';
@@ -64,6 +65,7 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   name: '罗盘喷泉花廊',
   nameEn: 'Four-Realms Compass Fountain Pergola',
@@ -289,17 +291,25 @@ const PAL = Object.freeze({
   lampGlow: 0xfff0c2,
 });
 
-function ashlarMarble(_x, y, _z) {
+const MARBLE_A_PAINT = paint('ashlar', PAL.marbleA); // garden_marble_ashlar
+const MARBLE_B_PAINT = paint('ashlar', PAL.marbleB); // shaded_marble_ashlar
+const MARBLE_C_PAINT = paint('ashlar', PAL.marbleC); // deep_marble_ashlar
+const VERDIGRIS_A_PAINT = paint('tile', PAL.verdigrisA); // verdigris_copper_roof
+const VERDIGRIS_B_PAINT = paint('tile', PAL.verdigrisB); // shaded_verdigris_roof
+const FOUND_A_PAINT = paint('ashlar', PAL.foundA); // coastal_foundation_stone
+const FOUND_B_PAINT = paint('ashlar', PAL.foundB); // dressed_foundation_course
+
+function ashlarMarble(x, y, z) {
   const rel = Math.max(0, y - DECK_Y);
   const band = Math.floor(rel / 8) % 3;
-  if (band === 0) return PAL.marbleA;
-  if (band === 1) return PAL.marbleB;
-  return PAL.marbleC;
+  if (band === 0) return MARBLE_A_PAINT(x, y, z);
+  if (band === 1) return MARBLE_B_PAINT(x, y, z);
+  return MARBLE_C_PAINT(x, y, z);
 }
 
-function verdigrisRoof(_x, y, _z) {
+function verdigrisRoof(x, y, z) {
   const band = (y >> 1) & 1;
-  return band === 0 ? PAL.verdigrisA : PAL.verdigrisB;
+  return band === 0 ? VERDIGRIS_A_PAINT(x, y, z) : VERDIGRIS_B_PAINT(x, y, z);
 }
 
 function octMetric(dx, dz, cut) {
@@ -311,8 +321,8 @@ function octMetric(dx, dz, cut) {
  *    and inlaid Four-Realms bronze compass rays on the court floor.
  */
 function buildFoundationAndPromenade(g) {
-  g.box(10, 0, 10, 166, 9, 166, PAL.foundA);
-  g.box(10, 10, 10, 166, 13, 166, PAL.foundB);
+  g.box(10, 0, 10, 166, 9, 166, FOUND_A_PAINT);
+  g.box(10, 10, 10, 166, 13, 166, FOUND_B_PAINT);
   g.box(10, 14, 10, 166, 14, 166, PAL.tideMossA);
   g.box(10, 15, 10, 166, 16, 166, PAL.foundTrim);
 

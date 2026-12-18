@@ -17,7 +17,8 @@
  *   and ochre brocade banners (clothParts pin: 'top'); sulde/bell/lantern sway in kineticMetadata
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 const VS = 1 / 16;
@@ -260,9 +261,11 @@ export const interiorMeta = Object.freeze({
   }),
 });
 
-function pickFelt(y, coarse) {
+const P_FELT = paint('silk', 0xe0d8c8); // council_ger_wool_felt
+
+function pickFelt(y, coarse, x = 0, z = 0) {
   if (coarse) return 0xe0d8c8;
-  return 0xe0d8c8;
+  return P_FELT(x, y, z);
 }
 
 function setBox(g, x0, y0, z0, x1, y1, z1, color, key) {

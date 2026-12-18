@@ -25,7 +25,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_str_spice_driedfruit_arcade';
@@ -228,28 +228,38 @@ function clearBox(g, x0, x1, y0, y1, z0, z1) {
   }
 }
 
+const SANDSTONE_TRIM_P = paint('ashlar', PAL.sandstoneTrim);
+const SANDSTONE_A_P = paint('ashlar', PAL.sandstoneA);
+const SANDSTONE_B_P = paint('ashlar', PAL.sandstoneB);
+const PLINTH_TRIM_P = paint('ashlar', PAL.plinthTrim);
+const PLINTH_A_P = paint('ashlar', PAL.plinthA);
+const PLINTH_B_P = paint('ashlar', PAL.plinthB);
+const ROOF_ALT_P = paint('tile', PAL.roofAlt);
+const ROOF_COPPER_P = paint('metal', PAL.roofCopper);
+const ROOF_TERRA_P = paint('tile', PAL.terracotta);
+
 function sandstoneTone(x, y, z) {
   const course = Math.floor(y / 5);
   const block = Math.floor((x + z + (course % 2) * 4) / 8);
   const h = (course * 29 + block * 17) & 7;
-  if (h === 0) return PAL.sandstoneTrim;
-  if (h < 4) return PAL.sandstoneA;
-  return PAL.sandstoneB;
+  if (h === 0) return SANDSTONE_TRIM_P(x, y, z);
+  if (h < 4) return SANDSTONE_A_P(x, y, z);
+  return SANDSTONE_B_P(x, y, z);
 }
 
 function plinthTone(x, y, z) {
   const course = Math.floor(y / 5);
   const block = Math.floor((x + z + (course % 2) * 4) / 8);
   const h = (course * 23 + block * 13) & 7;
-  if (h === 0) return PAL.plinthTrim;
-  if (h < 4) return PAL.plinthA;
-  return PAL.plinthB;
+  if (h === 0) return PLINTH_TRIM_P(x, y, z);
+  if (h < 4) return PLINTH_A_P(x, y, z);
+  return PLINTH_B_P(x, y, z);
 }
 
 function roofTileTone(x, y, z) {
-  if (y % 4 === 0) return PAL.roofAlt;
-  if ((x + z) % 8 === 0) return PAL.roofCopper;
-  return PAL.terracotta;
+  if (y % 4 === 0) return ROOF_ALT_P(x, y, z);
+  if ((x + z) % 8 === 0) return ROOF_COPPER_P(x, y, z);
+  return ROOF_TERRA_P(x, y, z);
 }
 
 function measureOccupied(g) {

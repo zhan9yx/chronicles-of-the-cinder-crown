@@ -1,28 +1,24 @@
 /**
  * @file src/content/packs/settlement_layouts/p4s2_crossroad_market_town.js
- * Phase 4 (Wave P4B02 Seat neon02) Complex Precinct Rework Module:
+ * Unified Variant B Architectural Refinement (0.0625m + paint() + ArchitecturalRelief):
  * `c1_settle_planner_crossroad_market_town` - 十字通衢商贸集镇规划模板
  * (Crossroad Market Town Guild Rotunda & Exchange Complex).
  *
- * Architectural Complex Composition (VS = 0.10m, 14.4m x 13.8m x 14.4m):
+ * Architectural Complex Composition (VS = 0.0625m, S = 1.6, 14.4375m x 13.75m x 14.4375m):
  *  1. Grounded orthogonal crossroad stone plaza plinth (`bufMinY === 0`, `groundOffsetY === 0`)
  *     with four corner forged-iron streetlamps (`emissive_glow` cores) and a SW carved stone
  *     market plaza fountain paired with canonical 3D `waterLayout` v2 (`pools` + `flows`).
  *  2. Two-story Four-Way Arched Crossroad Market Guild Rotunda with coral-limestone walls,
- *     rusticated bluestone corner piers, four cardinal semicircular carriage portals
- *     (`+Z` primary, `-Z`, `+X`, `-X`, zero glass in passages), central relief crossroad
- *     town sand-table map, corner silk-canopied guild stalls, and a continuous 36-step
- *     walkable SE oak-and-stone staircase (`1F 0.4m -> 2F 4.0m`, `levels_disconnected = false`).
+ *     rusticated bluestone corner piers, ArchitecturalRelief (`wallFrame`, `archRing`, `steppedPier`)
+ *     on all four cardinal carriage portals and flanking pilasters, central relief crossroad
+ *     town sand-table map, corner silk-canopied guild stalls, and a continuous 24-step
+ *     walkable SE oak-and-stone staircase (`1F 0.375m -> 2F 3.375m`).
  *  3. Wrap-around 2F merchant gallery overlooking the central atrium, solid hipped blue-grey
- *     slate roof (zero slat gaps), and central octagonal ochre-plaster & verdigris-copper
+ *     slate roof with carved eave rafters, and central octagonal ochre-plaster & verdigris-copper
  *     Clock-and-Bell Cupola Spire with four nocturnal glowing clock faces (`emissive_glow`).
- *  4. Two real separable movable child submeshes (local coordinates, zero double offset):
- *     - `market_clock_hands` (`mode: 'clock'`, `axis: [0, 0, 1]`) on South cupola clock face.
- *     - `market_south_gate_leaf` (`mode: 'actuator'`, `travel: 'rotate'`, `axis: [0, 1, 0]`)
- *       hinged cleanly at the East jamb of the South main portal.
- *  5. Full top-level static exports (`entryId`, `spec`, `facadePlan`, `interiorMeta`,
- *     `furnishingMeta`, `kineticParts`, `atomicSpec`, `waterLayout`, `build`) passing
- *     `readAtomicSpec()` and `readWaterLayout()` statically without calling `build()`.
+ *  4. Two real separable movable child submeshes (`market_clock_hands` & `market_south_gate_leaf`)
+ *     and 100% preserved top-level static exports (`entryId`, `spec`, `facadePlan`, `interiorMeta`,
+ *     `furnishingMeta`, `kineticParts`, `atomicSpec`, `waterLayout`, `build`).
  */
 
 import { Vector3, Quaternion, Euler } from 'three';
@@ -34,55 +30,60 @@ import {
   paint,
   finish,
 } from '../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_settle_planner_crossroad_market_town';
 
-const VS = 0.10; // 100mm grand civic limestone, bluestone, slate & bronze craft
-const GRID_W = 152; // 15.2m canvas width
-const GRID_H = 144; // 14.4m canvas height
-const GRID_D = 152; // 15.2m canvas depth
+const VS = 0.0625; // 62.5mm grand civic limestone, bluestone, slate & bronze craft
+const GRID_W = 244; // 15.25m canvas width
+const GRID_H = 230; // 14.375m canvas height
+const GRID_D = 244; // 15.25m canvas depth
 
-// Symmetric occupied envelope: X in [4..147] -> cx = 76.0; Z in [4..147] -> cz = 76.0; minY = 0
-const ENV_X0 = 4;
-const ENV_X1 = 147;
-const ENV_Z0 = 4;
-const ENV_Z1 = 147;
-const OCC_CX = (ENV_X0 + ENV_X1 + 1) * 0.5; // 76.0
-const OCC_CZ = (ENV_Z0 + ENV_Z1 + 1) * 0.5; // 76.0
+// Symmetric occupied envelope: X in [6..236] -> cx = 121.5; Z in [6..236] -> cz = 121.5; minY = 0
+const ENV_X0 = 6;
+const ENV_X1 = 236;
+const ENV_Z0 = 6;
+const ENV_Z1 = 236;
+const OCC_CX = (ENV_X0 + ENV_X1 + 1) * 0.5; // 121.5
+const OCC_CZ = (ENV_Z0 + ENV_Z1 + 1) * 0.5; // 121.5
 
-// Even-aligned story elevations (voxel units)
+// Story elevations (voxel units, S = 1.6)
 const GRADE = 0; // 0.00m plaza plinth base (bufMinY === 0)
-const FLOOR1 = 4; // 0.40m crossroad plaza & 1F market hall deck
-const FLOOR2 = 34; // 3.40m 2F wrap-around guild gallery deck (3.0m rise, 2.8m headroom)
-const EAVES = 74; // 7.40m hipped slate roof eave plate (3.4m 2F height, 3.2m headroom)
-const ROOF_TOP = 96; // 9.60m main hipped roof top deck
-const CUPOLA_TOP = 136; // 13.60m gilded-bronze spire finial apex
+const FLOOR1 = 6; // 0.375m crossroad plaza & 1F market hall deck
+const FLOOR2 = 54; // 3.375m 2F wrap-around guild gallery deck (3.0m rise)
+const EAVES = 118; // 7.375m hipped slate roof eave plate
+const ROOF_TOP = 154; // 9.625m main hipped roof top deck
+const CUPOLA_TOP = 218; // 13.625m gilded-bronze spire finial apex
 
 // Main 2-story Guild Rotunda footprint
-const HALL_X0 = 24;
-const HALL_X1 = 127;
-const HALL_Z0 = 24;
-const HALL_Z1 = 127;
-const MID = 76;
+const HALL_X0 = 38;
+const HALL_X1 = 204;
+const HALL_Z0 = 38;
+const HALL_Z1 = 204;
+const MID = 121;
 
 // SW Plaza Stone Fountain Basin (dry-carved, zero baked water voxels)
-const FNT_X0 = 6;
-const FNT_X1 = 20;
-const FNT_Z0 = 124;
-const FNT_Z1 = 138;
-const FNT_CX = 13;
-const FNT_CZ = 131;
+const FNT_X0 = 10;
+const FNT_X1 = 32;
+const FNT_Z0 = 198;
+const FNT_Z1 = 220;
+const FNT_CX = 21;
+const FNT_CZ = 209;
 
 // Movable child submesh anchors (grid coordinates)
 const CLOCK_NODE = 'market_clock_hands';
-const CLOCK_GX = 76;
-const CLOCK_GY = 102; // bottom of 7-voxel tall hands centered on y = 105 clock face
-const CLOCK_GZ = 92;
+const CLOCK_GX = 121;
+const CLOCK_GY = 163;
+const CLOCK_GZ = 147;
 
 const GATE_NODE = 'market_south_gate_leaf';
-const GATE_GX = 90; // hinged on East jamb of South main portal (clear of passage)
+const GATE_GX = 144; // hinged on East jamb of South main portal (clear of passage)
 const GATE_GY = FLOOR1 + 1;
-const GATE_GZ = HALL_Z1 + 2;
+const GATE_GZ = HALL_Z1 + 3;
 
 function toLocalX(gx, cx = OCC_CX) {
   return +((gx - cx) * VS).toFixed(4);
@@ -170,14 +171,14 @@ export const waterLayout = Object.freeze({
     Object.freeze({
       id: 'sw_market_plaza_fountain_basin',
       outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(FNT_X0 + 2), toLocalZ(FNT_Z0 + 2)]),
-        Object.freeze([toLocalX(FNT_X1 - 1), toLocalZ(FNT_Z0 + 2)]),
-        Object.freeze([toLocalX(FNT_X1 - 1), toLocalZ(FNT_Z1 - 1)]),
-        Object.freeze([toLocalX(FNT_X0 + 2), toLocalZ(FNT_Z1 - 1)]),
+        Object.freeze([toLocalX(FNT_X0 + 3), toLocalZ(FNT_Z0 + 3)]),
+        Object.freeze([toLocalX(FNT_X1 - 2), toLocalZ(FNT_Z0 + 3)]),
+        Object.freeze([toLocalX(FNT_X1 - 2), toLocalZ(FNT_Z1 - 2)]),
+        Object.freeze([toLocalX(FNT_X0 + 3), toLocalZ(FNT_Z1 - 2)]),
       ]),
-      bottomY: toLocalY(2),
-      levelY: toLocalY(5.8),
-      rimY: toLocalY(8),
+      bottomY: toLocalY(3),
+      levelY: toLocalY(9.2),
+      rimY: toLocalY(13),
       waveM: 0.02,
     }),
   ]),
@@ -185,9 +186,9 @@ export const waterLayout = Object.freeze({
     Object.freeze({
       id: 'sw_fountain_spout_pour',
       kind: 'pour',
-      source: Object.freeze([toLocalX(FNT_CX + 0.5), toLocalY(13), toLocalZ(FNT_CZ + 0.5)]),
+      source: Object.freeze([toLocalX(FNT_CX + 0.5), toLocalY(21), toLocalZ(FNT_CZ + 0.5)]),
       receiver: 'sw_market_plaza_fountain_basin',
-      landingXZ: Object.freeze([toLocalX(FNT_CX + 2), toLocalZ(FNT_CZ + 0.5)]),
+      landingXZ: Object.freeze([toLocalX(FNT_CX + 3), toLocalZ(FNT_CZ + 0.5)]),
       widthM: 0.22,
     }),
   ]),
@@ -207,7 +208,7 @@ export const spec = Object.freeze({
   grade: GRADE,
   plate: EAVES,
   minY: 0,
-  doorClearWidthM: 2.8,
+  doorClearWidthM: 2.8125,
   doorClearHeightM: 3.0,
   waterLayout,
   palette: PAL,
@@ -224,7 +225,7 @@ export const interiorMeta = Object.freeze({
     x: toLocalX(MID),
     y: toLocalY(FLOOR1),
     z: toLocalZ(HALL_Z1),
-    widthMeters: 2.8,
+    widthMeters: 2.8125,
     heightMeters: 3.0,
   }),
   entrances: Object.freeze([
@@ -232,28 +233,28 @@ export const interiorMeta = Object.freeze({
       id: 'south_market_portal',
       facing: '+z',
       position: Object.freeze([toLocalX(MID), toLocalY(FLOOR1), toLocalZ(HALL_Z1)]),
-      widthMeters: 2.8,
+      widthMeters: 2.8125,
       heightMeters: 3.0,
     }),
     Object.freeze({
       id: 'north_market_portal',
       facing: '-z',
       position: Object.freeze([toLocalX(MID), toLocalY(FLOOR1), toLocalZ(HALL_Z0)]),
-      widthMeters: 2.8,
+      widthMeters: 2.8125,
       heightMeters: 3.0,
     }),
     Object.freeze({
       id: 'west_market_portal',
       facing: '-x',
       position: Object.freeze([toLocalX(HALL_X0), toLocalY(FLOOR1), toLocalZ(MID)]),
-      widthMeters: 2.8,
+      widthMeters: 2.8125,
       heightMeters: 3.0,
     }),
     Object.freeze({
       id: 'east_market_portal',
       facing: '+x',
       position: Object.freeze([toLocalX(HALL_X1), toLocalY(FLOOR1), toLocalZ(MID)]),
-      widthMeters: 2.8,
+      widthMeters: 2.8125,
       heightMeters: 3.0,
     }),
   ]),
@@ -264,10 +265,10 @@ export const interiorMeta = Object.freeze({
       toStory: 2,
       fromY: toLocalY(FLOOR1),
       toY: toLocalY(FLOOR2),
-      stepCount: 15,
-      widthMeters: 1.2,
-      start: Object.freeze([toLocalX(90), toLocalY(FLOOR1), toLocalZ(116)]),
-      end: Object.freeze([toLocalX(116), toLocalY(FLOOR2), toLocalZ(87)]),
+      stepCount: 24,
+      widthMeters: 1.1875,
+      start: Object.freeze([toLocalX(144), toLocalY(FLOOR1), toLocalZ(186)]),
+      end: Object.freeze([toLocalX(186), toLocalY(FLOOR2), toLocalZ(139)]),
     }),
   ]),
   rooms: Object.freeze([
@@ -277,10 +278,10 @@ export const interiorMeta = Object.freeze({
       story: 1,
       floorY: toLocalY(FLOOR1),
       bounds: Object.freeze({
-        minX: toLocalX(HALL_X0 + 4),
-        maxX: toLocalX(HALL_X1 - 4),
-        minZ: toLocalZ(HALL_Z0 + 4),
-        maxZ: toLocalZ(HALL_Z1 - 4),
+        minX: toLocalX(HALL_X0 + 6),
+        maxX: toLocalX(HALL_X1 - 6),
+        minZ: toLocalZ(HALL_Z0 + 6),
+        maxZ: toLocalZ(HALL_Z1 - 6),
       }),
     }),
     Object.freeze({
@@ -289,10 +290,10 @@ export const interiorMeta = Object.freeze({
       story: 2,
       floorY: toLocalY(FLOOR2),
       bounds: Object.freeze({
-        minX: toLocalX(HALL_X0 + 4),
-        maxX: toLocalX(HALL_X1 - 4),
-        minZ: toLocalZ(HALL_Z0 + 4),
-        maxZ: toLocalZ(HALL_Z1 - 4),
+        minX: toLocalX(HALL_X0 + 6),
+        maxX: toLocalX(HALL_X1 - 6),
+        minZ: toLocalZ(HALL_Z0 + 6),
+        maxZ: toLocalZ(HALL_Z1 - 6),
       }),
     }),
   ]),
@@ -304,7 +305,7 @@ export const kineticParts = Object.freeze([
     mode: 'clock',
     axis: Object.freeze([0, 0, 1]),
     speed: 0.15,
-    pivot: Object.freeze([toLocalX(CLOCK_GX), toLocalY(CLOCK_GY + 3), toLocalZ(CLOCK_GZ)]),
+    pivot: Object.freeze([toLocalX(CLOCK_GX), toLocalY(CLOCK_GY + 5), toLocalZ(CLOCK_GZ)]),
   }),
   Object.freeze({
     node: GATE_NODE,
@@ -323,53 +324,53 @@ export const furnishingMeta = Object.freeze({
     Object.freeze({
       id: 'sock_south_market_portal',
       label: '南向十字大道主拱门',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: toLocalY(FLOOR1), z: toLocalZ(HALL_Z1 + 10) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: toLocalY(FLOOR1), z: toLocalZ(HALL_Z1 + 16) }) }),
       contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: toLocalY(FLOOR1), z: toLocalZ(HALL_Z1) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: toLocalY(FLOOR1), z: toLocalZ(HALL_Z1 - 10) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: toLocalY(FLOOR1), z: toLocalZ(HALL_Z1 - 16) }) }),
     }),
     Object.freeze({
       id: 'sock_central_sand_table',
       label: '十字通衢集镇规划沙盘台',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: toLocalY(FLOOR1), z: toLocalZ(MID + 14) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: toLocalY(FLOOR1 + 10), z: toLocalZ(MID + 8) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: toLocalY(FLOOR1), z: toLocalZ(MID + 16) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: toLocalY(FLOOR1), z: toLocalZ(MID + 22) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: toLocalY(FLOOR1 + 16), z: toLocalZ(MID + 13) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: toLocalY(FLOOR1), z: toLocalZ(MID + 26) }) }),
     }),
     Object.freeze({
       id: 'sock_nw_guild_stall',
       label: '西北角商会绸缎货摊',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(52), y: toLocalY(FLOOR1), z: toLocalZ(50) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(44), y: toLocalY(FLOOR1 + 9), z: toLocalZ(44) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(54), y: toLocalY(FLOOR1), z: toLocalZ(52) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(83), y: toLocalY(FLOOR1), z: toLocalZ(80) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(70), y: toLocalY(FLOOR1 + 14), z: toLocalZ(70) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(86), y: toLocalY(FLOOR1), z: toLocalZ(83) }) }),
     }),
     Object.freeze({
       id: 'sock_guild_charter_desk',
       label: '二层商贸宪章与税契书案',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(46), y: toLocalY(FLOOR2), z: toLocalZ(48) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(38), y: toLocalY(FLOOR2 + 8), z: toLocalZ(38) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(48), y: toLocalY(FLOOR2), z: toLocalZ(50) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(74), y: toLocalY(FLOOR2), z: toLocalZ(77) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(61), y: toLocalY(FLOOR2 + 13), z: toLocalZ(61) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(77), y: toLocalY(FLOOR2), z: toLocalZ(80) }) }),
     }),
     Object.freeze({
       id: 'sock_sw_plaza_fountain',
       label: '西南广场石砌喷泉池',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(FNT_CX + 10), y: toLocalY(FLOOR1), z: toLocalZ(FNT_CZ) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(FNT_X1), y: toLocalY(6), z: toLocalZ(FNT_CZ) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(FNT_CX + 12), y: toLocalY(FLOOR1), z: toLocalZ(FNT_CZ) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(FNT_CX + 16), y: toLocalY(FLOOR1), z: toLocalZ(FNT_CZ) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(FNT_X1), y: toLocalY(10), z: toLocalZ(FNT_CZ) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(FNT_CX + 19), y: toLocalY(FLOOR1), z: toLocalZ(FNT_CZ) }) }),
     }),
     Object.freeze({
       id: 'sock_cupola_clock_control',
       label: '八角钟楼报时指针机构',
       part: CLOCK_NODE,
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: toLocalY(FLOOR2), z: toLocalZ(114) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: toLocalY(FLOOR2 + 12), z: toLocalZ(118) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: toLocalY(FLOOR2), z: toLocalZ(112) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: toLocalY(FLOOR2), z: toLocalZ(182) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: toLocalY(FLOOR2 + 19), z: toLocalZ(189) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: toLocalY(FLOOR2), z: toLocalZ(179) }) }),
     }),
     Object.freeze({
       id: 'sock_south_gate_control',
       label: '南门锻铁仪仗闸门',
       part: GATE_NODE,
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(GATE_GX + 4), y: toLocalY(FLOOR1), z: toLocalZ(GATE_GZ + 6) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(GATE_GX), y: toLocalY(FLOOR1 + 10), z: toLocalZ(GATE_GZ) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(GATE_GX + 6), y: toLocalY(FLOOR1), z: toLocalZ(GATE_GZ + 8) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(GATE_GX + 6), y: toLocalY(FLOOR1), z: toLocalZ(GATE_GZ + 10) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(GATE_GX), y: toLocalY(FLOOR1 + 16), z: toLocalZ(GATE_GZ) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(GATE_GX + 10), y: toLocalY(FLOOR1), z: toLocalZ(GATE_GZ + 13) }) }),
     }),
   ]),
 });
@@ -381,45 +382,45 @@ export const atomicSpec = Object.freeze({
       id: 'door_south_market_portal',
       kind: 'door',
       socket: 'sock_south_market_portal',
-      at: Object.freeze([toLocalX(MID), toLocalY(FLOOR1 + 14), toLocalZ(HALL_Z1)]),
+      at: Object.freeze([toLocalX(MID), toLocalY(FLOOR1 + 22), toLocalZ(HALL_Z1)]),
     }),
     Object.freeze({
       id: 'clue_crossroad_sand_table',
       kind: 'clue',
       socket: 'sock_central_sand_table',
-      at: Object.freeze([toLocalX(MID), toLocalY(FLOOR1 + 12), toLocalZ(MID)]),
+      at: Object.freeze([toLocalX(MID), toLocalY(FLOOR1 + 19), toLocalZ(MID)]),
     }),
     Object.freeze({
       id: 'counter_nw_guild_stall',
       kind: 'counter',
       socket: 'sock_nw_guild_stall',
-      at: Object.freeze([toLocalX(44), toLocalY(FLOOR1 + 10), toLocalZ(44)]),
+      at: Object.freeze([toLocalX(70), toLocalY(FLOOR1 + 16), toLocalZ(70)]),
     }),
     Object.freeze({
       id: 'text_guild_charter_desk',
       kind: 'text',
       socket: 'sock_guild_charter_desk',
-      at: Object.freeze([toLocalX(38), toLocalY(FLOOR2 + 9), toLocalZ(38)]),
+      at: Object.freeze([toLocalX(61), toLocalY(FLOOR2 + 14), toLocalZ(61)]),
     }),
     Object.freeze({
       id: 'water_sw_plaza_fountain',
       kind: 'water',
       socket: 'sock_sw_plaza_fountain',
-      at: Object.freeze([toLocalX(FNT_CX), toLocalY(6), toLocalZ(FNT_CZ)]),
+      at: Object.freeze([toLocalX(FNT_CX), toLocalY(10), toLocalZ(FNT_CZ)]),
     }),
     Object.freeze({
       id: 'control_cupola_clock',
       kind: 'control',
       node: CLOCK_NODE,
       socket: 'sock_cupola_clock_control',
-      at: Object.freeze([toLocalX(CLOCK_GX), toLocalY(CLOCK_GY + 3), toLocalZ(CLOCK_GZ)]),
+      at: Object.freeze([toLocalX(CLOCK_GX), toLocalY(CLOCK_GY + 5), toLocalZ(CLOCK_GZ)]),
     }),
     Object.freeze({
       id: 'control_south_gate_leaf',
       kind: 'control',
       node: GATE_NODE,
       socket: 'sock_south_gate_control',
-      at: Object.freeze([toLocalX(GATE_GX), toLocalY(GATE_GY + 10), toLocalZ(GATE_GZ)]),
+      at: Object.freeze([toLocalX(GATE_GX), toLocalY(GATE_GY + 16), toLocalZ(GATE_GZ)]),
     }),
   ]),
 });
@@ -461,12 +462,12 @@ function measureOccupiedBounds(g) {
 }
 
 function carveMerchantWindowZ(g, cx, y0, y1, zWall, outDir, paleStone, darkOak, ironMat, paneRecords) {
-  const halfW = 5;
-  g.clearBox(cx - halfW, y0, zWall - 2, cx + halfW, y1, zWall + 2);
-  g.box(cx - halfW - 1, y0 - 2, zWall - 1, cx + halfW + 1, y0 - 1, zWall + outDir * 2, paleStone, 'ashlar');
-  g.box(cx - halfW - 2, y1 + 1, zWall - 1, cx + halfW + 2, y1 + 2, zWall + outDir * 2, paleStone, 'ashlar');
-  g.box(cx - halfW - 1, y0, zWall, cx - halfW - 1, y1, zWall + outDir, darkOak, 'timber');
-  g.box(cx + halfW + 1, y0, zWall, cx + halfW + 1, y1, zWall + outDir, darkOak, 'timber');
+  const halfW = 8;
+  g.clearBox(cx - halfW, y0, zWall - 3, cx + halfW, y1, zWall + 3);
+  g.box(cx - halfW - 2, y0 - 3, zWall - 2, cx + halfW + 2, y0 - 1, zWall + outDir * 3, paleStone, 'ashlar');
+  g.box(cx - halfW - 3, y1 + 1, zWall - 2, cx + halfW + 3, y1 + 3, zWall + outDir * 3, paleStone, 'ashlar');
+  g.box(cx - halfW - 2, y0, zWall, cx - halfW - 1, y1, zWall + outDir * 2, darkOak, 'timber');
+  g.box(cx + halfW + 1, y0, zWall, cx + halfW + 2, y1, zWall + outDir * 2, darkOak, 'timber');
   g.box(cx, y0, zWall, cx, y1, zWall, ironMat, 'metal');
   const midY = Math.floor((y0 + y1) * 0.5);
   g.box(cx - halfW, midY, zWall, cx + halfW, midY, zWall, ironMat, 'metal');
@@ -482,12 +483,12 @@ function carveMerchantWindowZ(g, cx, y0, y1, zWall, outDir, paleStone, darkOak, 
 }
 
 function carveMerchantWindowX(g, xWall, y0, y1, cz, outDir, paleStone, darkOak, ironMat, paneRecords) {
-  const halfW = 5;
-  g.clearBox(xWall - 2, y0, cz - halfW, xWall + 2, y1, cz + halfW);
-  g.box(xWall - 1, y0 - 2, cz - halfW - 1, xWall + outDir * 2, y0 - 1, cz + halfW + 1, paleStone, 'ashlar');
-  g.box(xWall - 1, y1 + 1, cz - halfW - 2, xWall + outDir * 2, y1 + 2, cz + halfW + 2, paleStone, 'ashlar');
-  g.box(xWall, y0, cz - halfW - 1, xWall + outDir, y1, cz - halfW - 1, darkOak, 'timber');
-  g.box(xWall, y0, cz + halfW + 1, xWall + outDir, y1, cz + halfW + 1, darkOak, 'timber');
+  const halfW = 8;
+  g.clearBox(xWall - 3, y0, cz - halfW, xWall + 3, y1, cz + halfW);
+  g.box(xWall - 2, y0 - 3, cz - halfW - 2, xWall + outDir * 3, y0 - 1, cz + halfW + 2, paleStone, 'ashlar');
+  g.box(xWall - 2, y1 + 1, cz - halfW - 3, xWall + outDir * 3, y1 + 3, cz + halfW + 3, paleStone, 'ashlar');
+  g.box(xWall, y0, cz - halfW - 2, xWall + outDir * 2, y1, cz - halfW - 1, darkOak, 'timber');
+  g.box(xWall, y0, cz + halfW + 1, xWall + outDir * 2, y1, cz + halfW + 2, darkOak, 'timber');
   g.box(xWall, y0, cz, xWall, y1, cz, ironMat, 'metal');
   const midY = Math.floor((y0 + y1) * 0.5);
   g.box(xWall, midY, cz - halfW, xWall, midY, cz + halfW, ironMat, 'metal');
@@ -503,42 +504,41 @@ function carveMerchantWindowX(g, xWall, y0, y1, cz, outDir, paleStone, darkOak, 
 }
 
 function buildPlazaLamp(g, lx, lz, bluestone, ironMat, giltBronze) {
-  g.box(lx - 2, FLOOR1 + 1, lz - 2, lx + 2, FLOOR1 + 5, lz + 2, bluestone, 'ashlar');
-  g.box(lx, FLOOR1 + 6, lz, lx, FLOOR1 + 28, lz, ironMat, 'metal');
-  g.box(lx - 1, FLOOR1 + 27, lz - 1, lx + 1, FLOOR1 + 27, lz + 1, giltBronze, 'metal');
-  // Nocturnal streetlamp core strictly >= 2x2x2 using emissive_glow
-  g.box(lx - 1, FLOOR1 + 28, lz - 1, lx + 1, FLOOR1 + 30, lz + 1, PAL.amberGlow, 'emissive_glow');
-  g.box(lx - 2, FLOOR1 + 31, lz - 2, lx + 2, FLOOR1 + 32, lz + 2, ironMat, 'metal');
+  g.box(lx - 3, FLOOR1 + 1, lz - 3, lx + 3, FLOOR1 + 8, lz + 3, bluestone, 'ashlar');
+  g.box(lx, FLOOR1 + 9, lz, lx + 1, FLOOR1 + 45, lz + 1, ironMat, 'metal');
+  g.box(lx - 2, FLOOR1 + 43, lz - 2, lx + 2, FLOOR1 + 44, lz + 2, giltBronze, 'metal');
+  g.box(lx - 1, FLOOR1 + 45, lz - 1, lx + 2, FLOOR1 + 48, lz + 2, PAL.amberGlow, 'emissive_glow');
+  g.box(lx - 3, FLOOR1 + 49, lz - 3, lx + 3, FLOOR1 + 51, lz + 3, ironMat, 'metal');
 }
 
 function buildClockHandsSubGrid(giltBronze, ironMat) {
-  // Local sub-grid (7 x 7 x 2), bottom-centered at local (0, 0, 0)
-  const sg = new VoxelCraftGrid(7, 7, 2, { voxelSizeMeters: VS });
-  // Center bronze boss + vertical minute hand + horizontal hour hand
-  sg.box(3, 3, 0, 3, 6, 1, giltBronze, CLOCK_NODE);
-  sg.box(3, 3, 0, 5, 3, 1, giltBronze, CLOCK_NODE);
-  sg.box(3, 3, 1, 3, 3, 1, ironMat, CLOCK_NODE);
+  // Local sub-grid (11 x 11 x 3), bottom-centered at local (0, 0, 0)
+  const sg = new VoxelCraftGrid(11, 11, 3, { voxelSizeMeters: VS });
+  sg.box(5, 5, 0, 5, 10, 1, giltBronze, CLOCK_NODE);
+  sg.box(5, 5, 0, 9, 5, 1, giltBronze, CLOCK_NODE);
+  sg.box(4, 4, 1, 6, 6, 2, ironMat, CLOCK_NODE);
   return sg;
 }
 
 function buildGateLeafSubGrid(ironMat, giltBronze) {
-  // Local sub-grid (3 x 24 x 8), bottom-centered at local (0, 0, 0)
-  // Hinged open parallel to +Z jamb so it frames the South portal without blocking passage
-  const sg = new VoxelCraftGrid(3, 24, 8, { voxelSizeMeters: VS });
-  sg.box(1, 0, 0, 1, 23, 0, ironMat, GATE_NODE);
-  sg.box(1, 0, 7, 1, 23, 7, ironMat, GATE_NODE);
-  sg.box(1, 1, 0, 1, 2, 7, ironMat, GATE_NODE);
-  sg.box(1, 11, 0, 1, 12, 7, giltBronze, GATE_NODE);
-  sg.box(1, 21, 0, 1, 22, 7, ironMat, GATE_NODE);
-  sg.box(1, 2, 3, 1, 22, 4, ironMat, GATE_NODE);
-  sg.box(1, 23, 2, 1, 23, 5, giltBronze, GATE_NODE);
+  // Local sub-grid (4 x 38 x 13), bottom-centered at local (0, 0, 0)
+  const sg = new VoxelCraftGrid(4, 38, 13, { voxelSizeMeters: VS });
+  sg.box(1, 0, 0, 2, 37, 1, ironMat, GATE_NODE);
+  sg.box(1, 0, 11, 2, 37, 12, ironMat, GATE_NODE);
+  sg.box(1, 2, 0, 2, 3, 12, ironMat, GATE_NODE);
+  sg.box(1, 18, 0, 2, 19, 12, giltBronze, GATE_NODE);
+  sg.box(1, 34, 0, 2, 35, 12, ironMat, GATE_NODE);
+  sg.box(1, 3, 5, 2, 35, 7, ironMat, GATE_NODE);
+  sg.box(1, 36, 3, 2, 37, 9, giltBronze, GATE_NODE);
   return sg;
 }
 
 function buildVoxelGrid(paneRecords) {
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
 
-  const marblePaver = paint('ashlar', PAL.marblePaver);
+  const marbleBase = paint('ashlar', PAL.marblePaver);
+  const marbleWarm = paint('ashlar', 0xcfc2ae);
+  const marblePaver = (x, y, z) => (((x >> 4) + (z >> 4)) & 1) === 0 ? marbleBase(x, y, z) : marbleWarm(x, y, z);
   const cobbleRoad = paint('ashlar', PAL.cobbleRoad);
   const bluestone = paint('ashlar', PAL.bluestone);
   const coralLimestone = paint('ashlar', PAL.coralLimestone);
@@ -547,9 +547,13 @@ function buildVoxelGrid(paneRecords) {
   const sandstone = paint('ashlar', PAL.sandstone);
   const darkOak = paint('timber', PAL.darkOak);
   const camphorWood = paint('timber', PAL.camphorWood);
-  const slateTile = paint('tile', PAL.slateTile);
+  const slateBase = paint('tile', PAL.slateTile);
+  const slateWeathered = paint('tile', 0x48586b);
+  const slateTile = (x, y, z) => (((x >> 3) + (z >> 3)) % 3 === 0 ? slateWeathered(x, y, z) : slateBase(x, y, z));
   const slateDark = paint('tile', PAL.slateDark);
-  const copperTile = paint('metal', PAL.copperTile);
+  const copperBase = paint('metal', PAL.copperTile);
+  const copperPatina = paint('metal', 0x528f82);
+  const copperTile = (x, y, z) => (((x >> 2) + (y >> 2)) % 3 === 0 ? copperPatina(x, y, z) : copperBase(x, y, z));
   const giltBronze = paint('metal', PAL.giltBronze);
   const ironMat = paint('metal', PAL.forgedIron);
   const crimsonSilk = paint('silk', PAL.crimsonSilk);
@@ -561,24 +565,24 @@ function buildVoxelGrid(paneRecords) {
   // =========================================================================
   g.box(ENV_X0, GRADE, ENV_Z0, ENV_X1, FLOOR1, ENV_Z1, marblePaver, 'ashlar');
   // Outer bevelled bluestone plaza curb
-  g.box(ENV_X0, GRADE, ENV_Z0, ENV_X1, FLOOR1, ENV_Z0 + 2, bluestone, 'ashlar');
-  g.box(ENV_X0, GRADE, ENV_Z1 - 2, ENV_X1, FLOOR1, ENV_Z1, bluestone, 'ashlar');
-  g.box(ENV_X0, GRADE, ENV_Z0, ENV_X0 + 2, FLOOR1, ENV_Z1, bluestone, 'ashlar');
-  g.box(ENV_X1 - 2, GRADE, ENV_Z0, ENV_X1, FLOOR1, ENV_Z1, bluestone, 'ashlar');
+  g.box(ENV_X0, GRADE, ENV_Z0, ENV_X1, FLOOR1, ENV_Z0 + 3, bluestone, 'ashlar');
+  g.box(ENV_X0, GRADE, ENV_Z1 - 3, ENV_X1, FLOOR1, ENV_Z1, bluestone, 'ashlar');
+  g.box(ENV_X0, GRADE, ENV_Z0, ENV_X0 + 3, FLOOR1, ENV_Z1, bluestone, 'ashlar');
+  g.box(ENV_X1 - 3, GRADE, ENV_Z0, ENV_X1, FLOOR1, ENV_Z1, bluestone, 'ashlar');
   // Orthogonal cobble crossroad avenues intersecting at center
-  g.box(MID - 14, FLOOR1, ENV_Z0 + 3, MID + 13, FLOOR1, ENV_Z1 - 3, cobbleRoad, 'ashlar');
-  g.box(ENV_X0 + 3, FLOOR1, MID - 14, ENV_X1 - 3, FLOOR1, MID + 13, cobbleRoad, 'ashlar');
+  g.box(MID - 22, FLOOR1, ENV_Z0 + 4, MID + 22, FLOOR1, ENV_Z1 - 4, cobbleRoad, 'ashlar');
+  g.box(ENV_X0 + 4, FLOOR1, MID - 22, ENV_X1 - 4, FLOOR1, MID + 22, cobbleRoad, 'ashlar');
 
   // SW Market Plaza Dry-Carved Stone Fountain Basin (paired with waterLayout v2)
-  g.box(FNT_X0, GRADE + 1, FNT_Z0, FNT_X1, GRADE + 8, FNT_Z1, paleAshlar, 'ashlar');
-  g.clearBox(FNT_X0 + 2, GRADE + 2, FNT_Z0 + 2, FNT_X1 - 2, GRADE + 9, FNT_Z1 - 2);
-  g.box(FNT_X0 + 2, GRADE + 1, FNT_Z0 + 2, FNT_X1 - 2, GRADE + 1, FNT_Z1 - 2, bluestone, 'ashlar');
+  g.box(FNT_X0, GRADE + 1, FNT_Z0, FNT_X1, GRADE + 13, FNT_Z1, paleAshlar, 'ashlar');
+  g.clearBox(FNT_X0 + 3, GRADE + 3, FNT_Z0 + 3, FNT_X1 - 3, GRADE + 14, FNT_Z1 - 3);
+  g.box(FNT_X0 + 3, GRADE + 2, FNT_Z0 + 3, FNT_X1 - 3, GRADE + 2, FNT_Z1 - 3, bluestone, 'ashlar');
   // Central bronze-capped stone fountain spout column
-  g.box(FNT_CX - 1, GRADE + 2, FNT_CZ - 1, FNT_CX + 1, GRADE + 13, FNT_CZ + 1, paleAshlar, 'ashlar');
-  g.box(FNT_CX - 1, GRADE + 13, FNT_CZ - 1, FNT_CX + 2, GRADE + 14, FNT_CZ + 1, giltBronze, 'metal');
+  g.box(FNT_CX - 2, GRADE + 3, FNT_CZ - 2, FNT_CX + 2, GRADE + 21, FNT_CZ + 2, paleAshlar, 'ashlar');
+  g.box(FNT_CX - 2, GRADE + 21, FNT_CZ - 2, FNT_CX + 3, GRADE + 23, FNT_CZ + 2, giltBronze, 'metal');
 
-  // Four corner plaza streetlamps (each with 3x3x3 emissive_glow lantern core)
-  for (const [lx, lz] of [[12, 12], [139, 12], [139, 139], [12, 114]]) {
+  // Four corner plaza streetlamps
+  for (const [lx, lz] of [[19, 19], [222, 19], [222, 222], [19, 182]]) {
     buildPlazaLamp(g, lx, lz, bluestone, ironMat, giltBronze);
   }
 
@@ -586,198 +590,213 @@ function buildVoxelGrid(paneRecords) {
   // 2. TWO-STORY FOUR-WAY ARCHED CROSSROAD MARKET GUILD ROTUNDA
   // =========================================================================
   // 1F Coral-Limestone Masonry Shell (y = FLOOR1 + 1..FLOOR2 - 1)
-  g.box(HALL_X0, FLOOR1 + 1, HALL_Z0, HALL_X1, FLOOR2 - 1, HALL_Z0 + 3, coralLimestone, 'ashlar');
-  g.box(HALL_X0, FLOOR1 + 1, HALL_Z1 - 3, HALL_X1, FLOOR2 - 1, HALL_Z1, coralLimestone, 'ashlar');
-  g.box(HALL_X0, FLOOR1 + 1, HALL_Z0, HALL_X0 + 3, FLOOR2 - 1, HALL_Z1, coralLimestone, 'ashlar');
-  g.box(HALL_X1 - 3, FLOOR1 + 1, HALL_Z0, HALL_X1, FLOOR2 - 1, HALL_Z1, coralLimestone, 'ashlar');
+  g.box(HALL_X0, FLOOR1 + 1, HALL_Z0, HALL_X1, FLOOR2 - 1, HALL_Z0 + 5, coralLimestone, 'ashlar');
+  g.box(HALL_X0, FLOOR1 + 1, HALL_Z1 - 5, HALL_X1, FLOOR2 - 1, HALL_Z1, coralLimestone, 'ashlar');
+  g.box(HALL_X0, FLOOR1 + 1, HALL_Z0, HALL_X0 + 5, FLOOR2 - 1, HALL_Z1, coralLimestone, 'ashlar');
+  g.box(HALL_X1 - 5, FLOOR1 + 1, HALL_Z0, HALL_X1, FLOOR2 - 1, HALL_Z1, coralLimestone, 'ashlar');
 
   // 2F Ochre-Plaster & Half-Timbered Guild Gallery Shell (y = FLOOR2..EAVES)
-  g.box(HALL_X0, FLOOR2, HALL_Z0, HALL_X1, EAVES, HALL_Z0 + 3, ochrePlaster, 'plaster');
-  g.box(HALL_X0, FLOOR2, HALL_Z1 - 3, HALL_X1, EAVES, HALL_Z1, ochrePlaster, 'plaster');
-  g.box(HALL_X0, FLOOR2, HALL_Z0, HALL_X0 + 3, EAVES, HALL_Z1, ochrePlaster, 'plaster');
-  g.box(HALL_X1 - 3, FLOOR2, HALL_Z0, HALL_X1, EAVES, HALL_Z1, ochrePlaster, 'plaster');
+  g.box(HALL_X0, FLOOR2, HALL_Z0, HALL_X1, EAVES, HALL_Z0 + 5, ochrePlaster, 'plaster');
+  g.box(HALL_X0, FLOOR2, HALL_Z1 - 5, HALL_X1, EAVES, HALL_Z1, ochrePlaster, 'plaster');
+  g.box(HALL_X0, FLOOR2, HALL_Z0, HALL_X0 + 5, EAVES, HALL_Z1, ochrePlaster, 'plaster');
+  g.box(HALL_X1 - 5, FLOOR2, HALL_Z0, HALL_X1, EAVES, HALL_Z1, ochrePlaster, 'plaster');
 
   // Rusticated Bluestone Corner Bastion Piers + Gilded-Bronze Horizontal Stringcourses
   for (const [px, pz] of [
-    [HALL_X0 - 3, HALL_Z0 - 3],
-    [HALL_X1 - 3, HALL_Z0 - 3],
-    [HALL_X0 - 3, HALL_Z1 - 3],
-    [HALL_X1 - 3, HALL_Z1 - 3],
+    [HALL_X0 - 5, HALL_Z0 - 5],
+    [HALL_X1 - 5, HALL_Z0 - 5],
+    [HALL_X0 - 5, HALL_Z1 - 5],
+    [HALL_X1 - 5, HALL_Z1 - 5],
   ]) {
-    g.box(px, FLOOR1 + 1, pz, px + 6, EAVES + 1, pz + 6, bluestone, 'ashlar');
-    g.box(px - 1, FLOOR2 - 1, pz - 1, px + 7, FLOOR2, pz + 7, paleAshlar, 'ashlar');
-    g.box(px - 1, EAVES - 2, pz - 1, px + 7, EAVES, pz + 7, paleAshlar, 'ashlar');
+    g.box(px, FLOOR1 + 1, pz, px + 10, EAVES + 1, pz + 10, bluestone, 'ashlar');
+    g.box(px - 1, FLOOR2 - 2, pz - 1, px + 11, FLOOR2, pz + 11, paleAshlar, 'ashlar');
+    g.box(px - 1, EAVES - 3, pz - 1, px + 11, EAVES, pz + 11, paleAshlar, 'ashlar');
   }
   for (const [by, matFn, matKind] of [
-    [FLOOR2 - 1, paleAshlar, 'ashlar'],
+    [FLOOR2 - 2, paleAshlar, 'ashlar'],
     [FLOOR2 + 1, giltBronze, 'metal'],
-    [EAVES - 2, darkOak, 'timber'],
+    [EAVES - 3, darkOak, 'timber'],
     [EAVES, paleAshlar, 'ashlar'],
   ]) {
-    g.box(HALL_X0 - 1, by, HALL_Z0 - 1, HALL_X1 + 1, by, HALL_Z0 + 1, matFn, matKind);
-    g.box(HALL_X0 - 1, by, HALL_Z1 - 1, HALL_X1 + 1, by, HALL_Z1 + 1, matFn, matKind);
-    g.box(HALL_X0 - 1, by, HALL_Z0 - 1, HALL_X0 + 1, by, HALL_Z1 + 1, matFn, matKind);
-    g.box(HALL_X1 - 1, by, HALL_Z0 - 1, HALL_X1 + 1, by, HALL_Z1 + 1, matFn, matKind);
-  }
-  // Vertical exterior pilasters framing the 4 cardinal bays
-  for (const u of [57, 94]) {
-    g.box(u, FLOOR1 + 1, HALL_Z1, u + 2, EAVES, HALL_Z1 + 2, paleAshlar, 'ashlar');
-    g.box(u, FLOOR1 + 1, HALL_Z0 - 2, u + 2, EAVES, HALL_Z0, paleAshlar, 'ashlar');
-    g.box(HALL_X0 - 2, FLOOR1 + 1, u, HALL_X0, EAVES, u + 2, paleAshlar, 'ashlar');
-    g.box(HALL_X1, FLOOR1 + 1, u, HALL_X1 + 2, EAVES, u + 2, paleAshlar, 'ashlar');
+    g.box(HALL_X0 - 2, by, HALL_Z0 - 2, HALL_X1 + 2, by + 1, HALL_Z0 + 1, matFn, matKind);
+    g.box(HALL_X0 - 2, by, HALL_Z1 - 1, HALL_X1 + 2, by + 1, HALL_Z1 + 2, matFn, matKind);
+    g.box(HALL_X0 - 2, by, HALL_Z0 - 2, HALL_X0 + 1, by + 1, HALL_Z1 + 2, matFn, matKind);
+    g.box(HALL_X1 - 1, by, HALL_Z0 - 2, HALL_X1 + 2, by + 1, HALL_Z1 + 2, matFn, matKind);
   }
 
-  // 2F Wrap-Around Guild Gallery Deck (y = FLOOR2 - 1..FLOOR2) with central atrium opening
-  g.box(HALL_X0 + 4, FLOOR2 - 1, HALL_Z0 + 4, HALL_X1 - 4, FLOOR2, HALL_Z1 - 4, camphorWood, 'timber');
-  g.clearBox(54, FLOOR2 - 1, 54, 97, EAVES - 1, 97);
-  // 2F Atrium Stone & Timber Guard Balustrade (z=53, z=98, x=53, x=98)
-  g.box(53, FLOOR2 + 1, 53, 98, FLOOR2 + 8, 53, darkOak, 'timber');
-  g.box(53, FLOOR2 + 1, 98, 98, FLOOR2 + 8, 98, darkOak, 'timber');
-  g.box(53, FLOOR2 + 1, 53, 53, FLOOR2 + 8, 98, darkOak, 'timber');
-  g.box(98, FLOOR2 + 1, 53, 98, FLOOR2 + 8, 98, darkOak, 'timber');
-  g.box(53, FLOOR2 + 9, 53, 98, FLOOR2 + 9, 53, giltBronze, 'metal');
-  g.box(53, FLOOR2 + 9, 98, 98, FLOOR2 + 9, 98, giltBronze, 'metal');
-  g.box(53, FLOOR2 + 9, 53, 53, FLOOR2 + 9, 98, giltBronze, 'metal');
-  g.box(98, FLOOR2 + 9, 53, 98, FLOOR2 + 9, 98, giltBronze, 'metal');
+  // ArchitecturalRelief stepped pilasters & portal arch rings on all 4 facades
+  const southFrame = wallFrame(g, 'front', HALL_Z1);
+  const northFrame = wallFrame(g, 'rear', HALL_Z0);
+  const westFrame = wallFrame(g, 'left', HALL_X0);
+  const eastFrame = wallFrame(g, 'right', HALL_X1);
+
+  for (const frame of [southFrame, northFrame, westFrame, eastFrame]) {
+    for (const u of [91, 151]) {
+      steppedPier(frame, { center: u, base: FLOOR1 + 1, spring: EAVES - 3, half: 3, stone: paleAshlar, trim: bluestone });
+    }
+    archRing(frame, {
+      center: MID,
+      spring: FLOOR1 + 29,
+      radius: 23,
+      thickness: 4,
+      depth: 3,
+      stone: paleAshlar,
+      joint: bluestone,
+      key: giltBronze,
+    });
+  }
+
+  // 2F Wrap-Around Guild Gallery Deck (y = FLOOR2 - 2..FLOOR2) with central atrium opening
+  g.box(HALL_X0 + 6, FLOOR2 - 2, HALL_Z0 + 6, HALL_X1 - 6, FLOOR2, HALL_Z1 - 6, camphorWood, 'timber');
+  g.clearBox(86, FLOOR2 - 2, 86, 156, EAVES - 2, 156);
+  // 2F Atrium Stone & Timber Guard Balustrade
+  g.box(85, FLOOR2 + 1, 85, 157, FLOOR2 + 13, 86, darkOak, 'timber');
+  g.box(85, FLOOR2 + 1, 156, 157, FLOOR2 + 13, 157, darkOak, 'timber');
+  g.box(85, FLOOR2 + 1, 85, 86, FLOOR2 + 13, 157, darkOak, 'timber');
+  g.box(156, FLOOR2 + 1, 85, 157, FLOOR2 + 13, 157, darkOak, 'timber');
+  g.box(85, FLOOR2 + 14, 85, 157, FLOOR2 + 15, 86, giltBronze, 'metal');
+  g.box(85, FLOOR2 + 14, 156, 157, FLOOR2 + 15, 157, giltBronze, 'metal');
+  g.box(85, FLOOR2 + 14, 85, 86, FLOOR2 + 15, 157, giltBronze, 'metal');
+  g.box(156, FLOOR2 + 14, 85, 157, FLOOR2 + 15, 157, giltBronze, 'metal');
 
   // =========================================================================
-  // 3. CONTINUOUS 15-STEP L-SHAPED SE OAK-AND-STONE STAIRCASE (1F -> 2F)
+  // 3. CONTINUOUS 24-STEP L-SHAPED SE OAK-AND-STONE STAIRCASE (1F -> 2F)
   // =========================================================================
-  // Generous 2F stairwell cutout over Flight 1 (X=90..122, Z=111..122) & Flight 2 (X=111..122, Z=87..122)
-  g.clearBox(90, FLOOR2 - 1, 111, 122, EAVES - 1, 122);
-  g.clearBox(111, FLOOR2 - 1, 87, 122, EAVES - 1, 122);
-  // Flight 1: 7 steps ascending West -> East (X=90..110, Z=111..122, rise=0.20m, tread=0.30m, width=1.20m)
-  for (let i = 0; i < 7; i += 1) {
-    const sx0 = 90 + i * 3;
+  g.clearBox(144, FLOOR2 - 2, 178, 196, EAVES - 2, 196);
+  g.clearBox(178, FLOOR2 - 2, 139, 196, EAVES - 2, 196);
+  // Flight 1: 11 steps ascending West -> East (X=144..176, Z=178..196, rise=2v=0.125m, tread=3v)
+  for (let i = 0; i < 11; i += 1) {
+    const sx0 = 144 + i * 3;
     const sx1 = sx0 + 2;
-    const sy = FLOOR1 + 2 * (i + 1); // 6..18
-    g.box(sx0, FLOOR1 + 1, 111, sx1, sy - 1, 122, bluestone, 'ashlar');
-    g.box(sx0, sy, 111, sx1, sy, 122, camphorWood, 'timber');
+    const sy = FLOOR1 + 2 * (i + 1); // 8..28
+    g.box(sx0, FLOOR1 + 1, 178, sx1, sy - 1, 196, bluestone, 'ashlar');
+    g.box(sx0, sy, 178, sx1, sy, 196, camphorWood, 'timber');
   }
-  // SE Mid-Landing (X=111..122, Z=111..122, 1.2m x 1.2m, top y=18)
-  g.box(111, FLOOR1 + 1, 111, 122, 17, 122, bluestone, 'ashlar');
-  g.box(111, 18, 111, 122, 18, 122, camphorWood, 'timber');
-  // Flight 2: 8 steps ascending South -> North (X=111..122, Z=110..87, y=20..34 = FLOOR2)
-  for (let j = 0; j < 8; j += 1) {
-    const sz1 = 110 - j * 3;
+  // SE Mid-Landing (X=177..196, Z=178..196, top y=28)
+  g.box(177, FLOOR1 + 1, 178, 196, 27, 196, bluestone, 'ashlar');
+  g.box(177, 28, 178, 196, 28, 196, camphorWood, 'timber');
+  // Flight 2: 13 steps ascending South -> North (X=178..196, Z=177..139, y=30..54 = FLOOR2)
+  for (let j = 0; j < 13; j += 1) {
+    const sz1 = 177 - j * 3;
     const sz0 = sz1 - 2;
-    const sy = 18 + 2 * (j + 1); // 20..34 (flush with FLOOR2)
-    g.box(111, FLOOR1 + 1, sz0, 122, sy - 1, sz1, bluestone, 'ashlar');
-    g.box(111, sy, sz0, 122, sy, sz1, camphorWood, 'timber');
+    const sy = 28 + 2 * (j + 1); // 30..54 (flush with FLOOR2)
+    g.box(178, FLOOR1 + 1, sz0, 196, sy - 1, sz1, bluestone, 'ashlar');
+    g.box(178, sy, sz0, 196, sy, sz1, camphorWood, 'timber');
   }
-  // 2F stairwell guard balustrades seated cleanly on uncut FLOOR2 slab (X=110 & Z=110)
-  g.box(110, FLOOR2 + 1, 87, 110, FLOOR2 + 8, 110, darkOak, 'timber');
-  g.box(110, FLOOR2 + 9, 87, 110, FLOOR2 + 9, 110, giltBronze, 'metal');
-  g.box(90, FLOOR2 + 1, 110, 110, FLOOR2 + 8, 110, darkOak, 'timber');
-  g.box(90, FLOOR2 + 9, 110, 110, FLOOR2 + 9, 110, giltBronze, 'metal');
+  // 2F stairwell guard balustrades seated cleanly on uncut FLOOR2 slab
+  g.box(176, FLOOR2 + 1, 139, 177, FLOOR2 + 13, 177, darkOak, 'timber');
+  g.box(176, FLOOR2 + 14, 139, 177, FLOOR2 + 15, 177, giltBronze, 'metal');
+  g.box(144, FLOOR2 + 1, 176, 177, FLOOR2 + 13, 177, darkOak, 'timber');
+  g.box(144, FLOOR2 + 14, 176, 177, FLOOR2 + 15, 177, giltBronze, 'metal');
 
   // =========================================================================
   // 4. CENTRAL SAND-TABLE MAP, CORNER GUILD STALLS & 2F CHARTER DESK
   // =========================================================================
-  // Central Crossroad Market Town Relief Sand-Table Map (X: 66..85, Z: 66..85)
-  g.box(66, FLOOR1 + 1, 66, 85, FLOOR1 + 9, 85, darkOak, 'timber');
-  g.box(65, FLOOR1 + 10, 65, 86, FLOOR1 + 11, 86, sandstone, 'ashlar');
-  g.box(74, FLOOR1 + 12, 67, 77, FLOOR1 + 12, 84, paleAshlar, 'ashlar');
-  g.box(67, FLOOR1 + 12, 74, 84, FLOOR1 + 12, 77, paleAshlar, 'ashlar');
-  g.box(74, FLOOR1 + 12, 74, 77, FLOOR1 + 16, 77, giltBronze, 'metal');
+  g.box(106, FLOOR1 + 1, 106, 136, FLOOR1 + 14, 136, darkOak, 'timber');
+  g.box(104, FLOOR1 + 15, 104, 138, FLOOR1 + 17, 138, sandstone, 'ashlar');
+  g.box(118, FLOOR1 + 18, 107, 124, FLOOR1 + 19, 135, paleAshlar, 'ashlar');
+  g.box(107, FLOOR1 + 18, 118, 135, FLOOR1 + 19, 124, paleAshlar, 'ashlar');
+  g.box(118, FLOOR1 + 19, 118, 124, FLOOR1 + 25, 124, giltBronze, 'metal');
 
-  // Three Corner Silk-Canopied Merchant Guild Stalls (NW crimson, NE saffron, SW emerald)
   for (const [sx, sz, silkMat] of [
-    [32, 32, crimsonSilk],
-    [104, 32, saffronSilk],
-    [32, 104, emeraldSilk],
+    [51, 51, crimsonSilk],
+    [166, 51, saffronSilk],
+    [51, 166, emeraldSilk],
   ]) {
-    g.box(sx, FLOOR1 + 1, sz, sx + 14, FLOOR1 + 9, sz + 12, camphorWood, 'timber');
-    g.box(sx + 1, FLOOR1 + 10, sz + 1, sx + 13, FLOOR1 + 11, sz + 11, silkMat, 'silk');
+    g.box(sx, FLOOR1 + 1, sz, sx + 22, FLOOR1 + 14, sz + 19, camphorWood, 'timber');
+    g.box(sx + 2, FLOOR1 + 15, sz + 2, sx + 20, FLOOR1 + 17, sz + 17, silkMat, 'silk');
   }
 
   // 2F Guild Charter & Tax Ledger Desk (NW 2F gallery)
-  g.box(32, FLOOR2 + 1, 32, 46, FLOOR2 + 8, 42, darkOak, 'timber');
-  g.box(34, FLOOR2 + 9, 34, 44, FLOOR2 + 9, 40, paleAshlar, 'ashlar');
+  g.box(51, FLOOR2 + 1, 51, 74, FLOOR2 + 13, 67, darkOak, 'timber');
+  g.box(54, FLOOR2 + 14, 54, 71, FLOOR2 + 15, 64, paleAshlar, 'ashlar');
 
   // =========================================================================
   // 5. FOUR-FACADE MERCHANT ARCADE & GALLERY WINDOWS (ALL CLEANLY CUT THROUGH)
   // =========================================================================
-  for (const wx of [44, 107]) {
-    carveMerchantWindowZ(g, wx, FLOOR1 + 10, FLOOR1 + 24, HALL_Z1 - 1, 1, paleAshlar, darkOak, ironMat, paneRecords);
-    carveMerchantWindowZ(g, wx, FLOOR2 + 10, FLOOR2 + 24, HALL_Z1 - 1, 1, paleAshlar, darkOak, ironMat, paneRecords);
-    carveMerchantWindowZ(g, wx, FLOOR1 + 10, FLOOR1 + 24, HALL_Z0 + 1, -1, paleAshlar, darkOak, ironMat, paneRecords);
-    carveMerchantWindowZ(g, wx, FLOOR2 + 10, FLOOR2 + 24, HALL_Z0 + 1, -1, paleAshlar, darkOak, ironMat, paneRecords);
+  for (const wx of [70, 171]) {
+    carveMerchantWindowZ(g, wx, FLOOR1 + 16, FLOOR1 + 38, HALL_Z1 - 2, 1, paleAshlar, darkOak, ironMat, paneRecords);
+    carveMerchantWindowZ(g, wx, FLOOR2 + 16, FLOOR2 + 38, HALL_Z1 - 2, 1, paleAshlar, darkOak, ironMat, paneRecords);
+    carveMerchantWindowZ(g, wx, FLOOR1 + 16, FLOOR1 + 38, HALL_Z0 + 2, -1, paleAshlar, darkOak, ironMat, paneRecords);
+    carveMerchantWindowZ(g, wx, FLOOR2 + 16, FLOOR2 + 38, HALL_Z0 + 2, -1, paleAshlar, darkOak, ironMat, paneRecords);
   }
-  for (const wz of [44, 107]) {
-    carveMerchantWindowX(g, HALL_X0 + 1, FLOOR1 + 10, FLOOR1 + 24, wz, -1, paleAshlar, darkOak, ironMat, paneRecords);
-    carveMerchantWindowX(g, HALL_X0 + 1, FLOOR2 + 10, FLOOR2 + 24, wz, -1, paleAshlar, darkOak, ironMat, paneRecords);
-    carveMerchantWindowX(g, HALL_X1 - 1, FLOOR1 + 10, FLOOR1 + 24, wz, 1, paleAshlar, darkOak, ironMat, paneRecords);
-    carveMerchantWindowX(g, HALL_X1 - 1, FLOOR2 + 10, FLOOR2 + 24, wz, 1, paleAshlar, darkOak, ironMat, paneRecords);
+  for (const wz of [70, 171]) {
+    carveMerchantWindowX(g, HALL_X0 + 2, FLOOR1 + 16, FLOOR1 + 38, wz, -1, paleAshlar, darkOak, ironMat, paneRecords);
+    carveMerchantWindowX(g, HALL_X0 + 2, FLOOR2 + 16, FLOOR2 + 38, wz, -1, paleAshlar, darkOak, ironMat, paneRecords);
+    carveMerchantWindowX(g, HALL_X1 - 2, FLOOR1 + 16, FLOOR1 + 38, wz, 1, paleAshlar, darkOak, ironMat, paneRecords);
+    carveMerchantWindowX(g, HALL_X1 - 2, FLOOR2 + 16, FLOOR2 + 38, wz, 1, paleAshlar, darkOak, ironMat, paneRecords);
   }
   // 2F Central Cardinal Gallery Windows above the 4 Archways
-  carveMerchantWindowZ(g, MID, FLOOR2 + 10, FLOOR2 + 24, HALL_Z1 - 1, 1, paleAshlar, darkOak, ironMat, paneRecords);
-  carveMerchantWindowZ(g, MID, FLOOR2 + 10, FLOOR2 + 24, HALL_Z0 + 1, -1, paleAshlar, darkOak, ironMat, paneRecords);
-  carveMerchantWindowX(g, HALL_X0 + 1, FLOOR2 + 10, FLOOR2 + 24, MID, -1, paleAshlar, darkOak, ironMat, paneRecords);
-  carveMerchantWindowX(g, HALL_X1 - 1, FLOOR2 + 10, FLOOR2 + 24, MID, 1, paleAshlar, darkOak, ironMat, paneRecords);
+  carveMerchantWindowZ(g, MID, FLOOR2 + 16, FLOOR2 + 38, HALL_Z1 - 2, 1, paleAshlar, darkOak, ironMat, paneRecords);
+  carveMerchantWindowZ(g, MID, FLOOR2 + 16, FLOOR2 + 38, HALL_Z0 + 2, -1, paleAshlar, darkOak, ironMat, paneRecords);
+  carveMerchantWindowX(g, HALL_X0 + 2, FLOOR2 + 16, FLOOR2 + 38, MID, -1, paleAshlar, darkOak, ironMat, paneRecords);
+  carveMerchantWindowX(g, HALL_X1 - 2, FLOOR2 + 16, FLOOR2 + 38, MID, 1, paleAshlar, darkOak, ironMat, paneRecords);
 
   // =========================================================================
   // 6. SOLID HIPPED BLUE-GREY SLATE ROOF & OCTAGONAL CLOCK-AND-BELL CUPOLA
   // =========================================================================
-  // Solid full-slice hipped roof (y = EAVES..ROOF_TOP, 1:1.6 crisp overlap, zero slat gaps)
-  for (let ry = 0; ry <= ROOF_TOP - EAVES; ry += 1) {
+  // Solid hipped roof stepped every 2v in Y (clean crisp silhouette, optimal vertex count)
+  for (let ry = 0; ry <= ROOF_TOP - EAVES; ry += 2) {
     const gy = EAVES + ry;
     const inset = Math.floor(ry * 1.6);
-    const rx0 = HALL_X0 - 4 + inset;
-    const rx1 = HALL_X1 + 4 - inset;
-    const rz0 = HALL_Z0 - 4 + inset;
-    const rz1 = HALL_Z1 + 4 - inset;
+    const rx0 = HALL_X0 - 6 + inset;
+    const rx1 = HALL_X1 + 6 - inset;
+    const rz0 = HALL_Z0 - 6 + inset;
+    const rz1 = HALL_Z1 + 6 - inset;
     if (rx0 > rx1 || rz0 > rz1) break;
-    const rMat = ry % 3 === 0 ? slateDark : slateTile;
-    g.box(rx0, gy, rz0, rx1, gy, rz1, rMat, 'tile');
+    const rMat = (ry % 6 === 0) ? slateDark : slateTile;
+    g.box(rx0, gy, rz0, rx1, Math.min(ROOF_TOP, gy + 1), rz1, rMat, 'tile');
+  }
+  // Projecting oak eave rafters under the hipped roof overhang
+  for (let u = HALL_X0 - 2; u <= HALL_X1 + 2; u += 12) {
+    g.box(u, EAVES - 2, HALL_Z1 + 1, u + 2, EAVES - 1, HALL_Z1 + 5, darkOak, 'timber');
+    g.box(u, EAVES - 2, HALL_Z0 - 5, u + 2, EAVES - 1, HALL_Z0 - 1, darkOak, 'timber');
+    g.box(HALL_X0 - 5, EAVES - 2, u, HALL_X0 - 1, EAVES - 1, u + 2, darkOak, 'timber');
+    g.box(HALL_X1 + 1, EAVES - 2, u, HALL_X1 + 5, EAVES - 1, u + 2, darkOak, 'timber');
   }
   // Verdigris-copper roof crown cornice supporting the central clock cupola
-  g.box(58, ROOF_TOP, 58, 93, ROOF_TOP + 2, 93, copperTile, 'metal');
+  g.box(93, ROOF_TOP, 93, 149, ROOF_TOP + 3, 149, copperTile, 'metal');
 
-  // Central Octagonal-Chamfered Ochre-Plaster Clock Cupola Drum (y = 97..116)
-  g.box(61, ROOF_TOP + 3, 61, 90, 116, 90, ochrePlaster, 'plaster');
-  for (const [cx, cz] of [[61, 61], [88, 61], [61, 88], [88, 88]]) {
-    g.box(cx, ROOF_TOP + 3, cz, cx + 2, 116, cz + 2, paleAshlar, 'ashlar');
+  // Central Ochre-Plaster Clock Cupola Drum (y = 157..186)
+  g.box(98, ROOF_TOP + 4, 98, 144, 186, 144, ochrePlaster, 'plaster');
+  for (const [cx, cz] of [[98, 98], [141, 98], [98, 141], [141, 141]]) {
+    g.box(cx, ROOF_TOP + 4, cz, cx + 3, 186, cz + 3, paleAshlar, 'ashlar');
   }
-  g.box(60, 115, 60, 91, 117, 91, giltBronze, 'metal');
+  g.box(96, 184, 96, 146, 187, 146, giltBronze, 'metal');
 
-  // Four Cardinal Glowing Nocturnal Clock Faces (6x6x2 emissive_glow cores)
-  g.box(MID - 3, 102, 90, MID + 2, 107, 91, PAL.amberGlow, 'emissive_glow');
-  g.box(MID - 3, 102, 60, MID + 2, 107, 61, PAL.amberGlow, 'emissive_glow');
-  g.box(90, 102, MID - 3, 91, 107, MID + 2, PAL.amberGlow, 'emissive_glow');
-  g.box(60, 102, MID - 3, 61, 107, MID + 2, PAL.amberGlow, 'emissive_glow');
+  // Four Cardinal Glowing Nocturnal Clock Faces
+  g.box(MID - 5, 163, 144, MID + 4, 172, 145, PAL.amberGlow, 'emissive_glow');
+  g.box(MID - 5, 163, 97, MID + 4, 172, 98, PAL.amberGlow, 'emissive_glow');
+  g.box(144, 163, MID - 5, 145, 172, MID + 4, PAL.amberGlow, 'emissive_glow');
+  g.box(97, 163, MID - 5, 98, 172, MID + 4, PAL.amberGlow, 'emissive_glow');
 
-  // Tapered Verdigris-Copper Cupola Spire & Gilded-Bronze Finial (y = 118..CUPOLA_TOP)
-  for (let sy = 0; sy <= 14; sy += 1) {
-    const gy = 118 + sy;
-    const r = Math.max(2, 15 - sy);
-    g.box(MID - r, gy, MID - r, MID + r - 1, gy, MID + r - 1, copperTile, 'metal');
+  // Tapered Verdigris-Copper Cupola Spire & Gilded-Bronze Finial (y = 188..CUPOLA_TOP)
+  for (let sy = 0; sy <= 22; sy += 2) {
+    const gy = 188 + sy;
+    const r = Math.max(3, Math.round(23 - sy * 0.92));
+    g.box(MID - r, gy, MID - r, MID + r - 1, Math.min(211, gy + 1), MID + r - 1, copperTile, 'metal');
   }
-  g.box(MID - 1, 133, MID - 1, MID, CUPOLA_TOP, MID, giltBronze, 'metal');
+  g.box(MID - 1, 212, MID - 1, MID + 1, CUPOLA_TOP, MID + 1, giltBronze, 'metal');
 
   // =========================================================================
   // 7. FOUR GRAND SEMICIRCULAR CARDINAL CARRIAGE PORTALS (UNOBSTRUCTED, ZERO GLASS)
   // =========================================================================
-  for (let u = MID - 14; u <= MID + 13; u += 1) {
-    const du = Math.abs(u - (MID - 0.5));
-    const archH = 22 + Math.round(Math.sqrt(Math.max(0, 196 - du * du)) * 0.62);
+  for (let u = MID - 22; u <= MID + 22; u += 1) {
+    const du = Math.abs(u - MID);
+    const archH = 35 + Math.round(Math.sqrt(Math.max(0, 484 - du * du)) * 0.58);
     const topY = FLOOR1 + archH;
     // South (+Z) & North (-Z)
-    g.clearBox(u, FLOOR1 + 1, HALL_Z1 - 4, u, topY, HALL_Z1 + 4);
-    g.clearBox(u, FLOOR1 + 1, HALL_Z0 - 4, u, topY, HALL_Z0 + 4);
-    g.box(u, topY + 1, HALL_Z1 - 1, u, topY + 2, HALL_Z1 + 2, paleAshlar, 'ashlar');
-    g.box(u, topY + 1, HALL_Z0 - 2, u, topY + 2, HALL_Z0 + 1, paleAshlar, 'ashlar');
+    g.clearBox(u, FLOOR1 + 1, HALL_Z1 - 6, u, topY, HALL_Z1 + 6);
+    g.clearBox(u, FLOOR1 + 1, HALL_Z0 - 6, u, topY, HALL_Z0 + 6);
     // West (-X) & East (+X)
-    g.clearBox(HALL_X0 - 4, FLOOR1 + 1, u, HALL_X0 + 4, topY, u);
-    g.clearBox(HALL_X1 - 4, FLOOR1 + 1, u, HALL_X1 + 4, topY, u);
-    g.box(HALL_X0 - 2, topY + 1, u, HALL_X0 + 1, topY + 2, u, paleAshlar, 'ashlar');
-    g.box(HALL_X1 - 1, topY + 1, u, HALL_X1 + 2, topY + 2, u, paleAshlar, 'ashlar');
+    g.clearBox(HALL_X0 - 6, FLOOR1 + 1, u, HALL_X0 + 6, topY, u);
+    g.clearBox(HALL_X1 - 6, FLOOR1 + 1, u, HALL_X1 + 6, topY, u);
   }
   // Gilded-bronze portal keystones on all 4 cardinal arches
-  g.box(MID - 1, FLOOR1 + 31, HALL_Z1, MID, FLOOR1 + 33, HALL_Z1 + 3, giltBronze, 'metal');
-  g.box(MID - 1, FLOOR1 + 31, HALL_Z0 - 3, MID, FLOOR1 + 33, HALL_Z0, giltBronze, 'metal');
-  g.box(HALL_X0 - 3, FLOOR1 + 31, MID - 1, HALL_X0, FLOOR1 + 33, MID, giltBronze, 'metal');
-  g.box(HALL_X1, FLOOR1 + 31, MID - 1, HALL_X1 + 3, FLOOR1 + 33, MID, giltBronze, 'metal');
+  g.box(MID - 2, FLOOR1 + 49, HALL_Z1, MID + 2, FLOOR1 + 53, HALL_Z1 + 4, giltBronze, 'metal');
+  g.box(MID - 2, FLOOR1 + 49, HALL_Z0 - 4, MID + 2, FLOOR1 + 53, HALL_Z0, giltBronze, 'metal');
+  g.box(HALL_X0 - 4, FLOOR1 + 49, MID - 2, HALL_X0, FLOOR1 + 53, MID + 2, giltBronze, 'metal');
+  g.box(HALL_X1, FLOOR1 + 49, MID - 2, HALL_X1 + 4, FLOOR1 + 53, MID + 2, giltBronze, 'metal');
 
   return g;
 }
@@ -860,7 +879,7 @@ export function build(id = entryId, ctx = {}) {
   // Guild heraldic market banners & awnings across all 4 facades (pin: 'top')
   const clothParts = Object.freeze([
     Object.freeze({
-      position: Object.freeze([lx(58), ly(FLOOR2 - 2), lz(HALL_Z1 + 2.2)]),
+      position: Object.freeze([lx(93), ly(FLOOR2 - 3), lz(HALL_Z1 + 3.5)]),
       size: Object.freeze([1.0, 2.2]),
       rotation: Object.freeze([0, 0, 0]),
       pin: 'top',
@@ -869,7 +888,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.2,
     }),
     Object.freeze({
-      position: Object.freeze([lx(95), ly(FLOOR2 - 2), lz(HALL_Z1 + 2.2)]),
+      position: Object.freeze([lx(152), ly(FLOOR2 - 3), lz(HALL_Z1 + 3.5)]),
       size: Object.freeze([1.0, 2.2]),
       rotation: Object.freeze([0, 0, 0]),
       pin: 'top',
@@ -878,7 +897,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.8,
     }),
     Object.freeze({
-      position: Object.freeze([lx(58), ly(FLOOR2 - 2), lz(HALL_Z0 - 2.2)]),
+      position: Object.freeze([lx(93), ly(FLOOR2 - 3), lz(HALL_Z0 - 3.5)]),
       size: Object.freeze([1.0, 2.2]),
       rotation: Object.freeze([0, +Math.PI.toFixed(5), 0]),
       pin: 'top',
@@ -887,7 +906,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 1.4,
     }),
     Object.freeze({
-      position: Object.freeze([lx(95), ly(FLOOR2 - 2), lz(HALL_Z0 - 2.2)]),
+      position: Object.freeze([lx(152), ly(FLOOR2 - 3), lz(HALL_Z0 - 3.5)]),
       size: Object.freeze([1.0, 2.2]),
       rotation: Object.freeze([0, +Math.PI.toFixed(5), 0]),
       pin: 'top',
@@ -896,7 +915,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 2.0,
     }),
     Object.freeze({
-      position: Object.freeze([lx(HALL_X0 - 2.2), ly(FLOOR2 - 2), lz(58)]),
+      position: Object.freeze([lx(HALL_X0 - 3.5), ly(FLOOR2 - 3), lz(93)]),
       size: Object.freeze([1.0, 2.2]),
       rotation: Object.freeze([0, -(Math.PI * 0.5).toFixed(5), 0]),
       pin: 'top',
@@ -905,7 +924,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 2.6,
     }),
     Object.freeze({
-      position: Object.freeze([lx(HALL_X0 - 2.2), ly(FLOOR2 - 2), lz(95)]),
+      position: Object.freeze([lx(HALL_X0 - 3.5), ly(FLOOR2 - 3), lz(152)]),
       size: Object.freeze([1.0, 2.2]),
       rotation: Object.freeze([0, -(Math.PI * 0.5).toFixed(5), 0]),
       pin: 'top',
@@ -914,7 +933,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 3.2,
     }),
     Object.freeze({
-      position: Object.freeze([lx(HALL_X1 + 2.2), ly(FLOOR2 - 2), lz(58)]),
+      position: Object.freeze([lx(HALL_X1 + 3.5), ly(FLOOR2 - 3), lz(93)]),
       size: Object.freeze([1.0, 2.2]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
       pin: 'top',
@@ -923,7 +942,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 3.8,
     }),
     Object.freeze({
-      position: Object.freeze([lx(HALL_X1 + 2.2), ly(FLOOR2 - 2), lz(95)]),
+      position: Object.freeze([lx(HALL_X1 + 3.5), ly(FLOOR2 - 3), lz(152)]),
       size: Object.freeze([1.0, 2.2]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
       pin: 'top',
@@ -949,7 +968,7 @@ export function build(id = entryId, ctx = {}) {
 
   // Attach real separable movable child submeshes (local vertices, ZERO double offset)
   const clockWorldPos = [lx(CLOCK_GX), ly(CLOCK_GY), lz(CLOCK_GZ)];
-  const clockPivot = [lx(CLOCK_GX), ly(CLOCK_GY + 3), lz(CLOCK_GZ)];
+  const clockPivot = [lx(CLOCK_GX), ly(CLOCK_GY + 5), lz(CLOCK_GZ)];
   attachKineticChild(handle, CLOCK_NODE, clockGrid, clockWorldPos, clockPivot, effectiveCtx.lodLevel);
 
   const gateWorldPos = [lx(GATE_GX), ly(GATE_GY), lz(GATE_GZ)];

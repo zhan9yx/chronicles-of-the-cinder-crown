@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "entryId": "c9_wpn_dawn_giltridge_longsword",
+  "packId": "pack_c9_signature_provenance_weapons",
+  "nameZh": "晨辉金脊剑",
+  "category": "weapon_tool",
+  "meshMode": "atlas",
+  "voxelSizeMeters": 0.0064,
+  "exportedLod": 0,
+  "vertexCountVertexMode": 24548,
+  "vertexCountAtlasMode": 7072,
+  "vertexReductionRatio": 0.7119,
+  "atlasStats": {
+    "pageCount": 2,
+    "pages": [
+      {
+        "key": "lod0_atlas_opaque_0",
+        "bucket": "opaque",
+        "width": 64,
+        "height": 256,
+        "quadCount": 1756,
+        "texelCount": 11026,
+        "fillRatio": 0.673,
+        "albedoAoBytes": 8426,
+        "matIdBytes": 753
+      },
+      {
+        "key": "lod0_atlas_emissive_0",
+        "bucket": "emissive",
+        "width": 16,
+        "height": 16,
+        "quadCount": 12,
+        "texelCount": 102,
+        "fillRatio": 0.3984,
+        "albedoAoBytes": 100,
+        "matIdBytes": 93
+      }
+    ],
+    "rawExposedFaceCount": 11128,
+    "mergedQuadCount": 1768,
+    "quadCompressionRatio": 0.1589
+  },
+  "lods": [
+    {
+      "name": "LOD0",
+      "lodStep": 1,
+      "vertexCount": 7072,
+      "triangleCount": 3536,
+      "quadCount": 1768,
+      "atlasPageCount": 2
+    },
+    {
+      "name": "LOD1",
+      "lodStep": 2,
+      "vertexCount": 1960,
+      "triangleCount": 980,
+      "quadCount": 490,
+      "atlasPageCount": 2
+    },
+    {
+      "name": "LOD2",
+      "lodStep": 4,
+      "vertexCount": 552,
+      "triangleCount": 276,
+      "quadCount": 138,
+      "atlasPageCount": 2
+    }
+  ],
+  "bounds": {
+    "min": {
+      "x": -0.176,
+      "y": 0,
+      "z": -0.048
+    },
+    "max": {
+      "x": 0.176,
+      "y": 1.2288,
+      "z": 0.048
+    }
+  },
+  "gridDimensions": [
+    58,
+    194,
+    18
+  ],
+  "stats": {
+    "solidVoxels": 15084,
+    "lod0VertexCount": 7072,
+    "lod0TriangleCount": 3536,
+    "exportedVertexCount": 7072,
+    "exportedTriangleCount": 3536,
+    "drawCalls": 2,
+    "cvoxBytes": 80266,
+    "cvoxWritten": true,
+    "glbBytes": 359316
+  },
+  "semanticMaterials": [
+    {
+      "rawMaterialKey": "metal_voxel",
+      "semanticId": 1,
+      "semanticKey": "unknown_solid",
+      "unknown": true,
+      "matchedVia": "unknown_fallback",
+      "voxelCount": 13870
+    },
+    {
+      "rawMaterialKey": "matte_voxel",
+      "semanticId": 29,
+      "semanticKey": "matte_voxel",
+      "unknown": false,
+      "matchedVia": "exact",
+      "voxelCount": 868
+    },
+    {
+      "rawMaterialKey": "emissive_glass",
+      "semanticId": 18,
+      "semanticKey": "emissive_rune",
+      "unknown": false,
+      "matchedVia": "alias",
+      "voxelCount": 346
+    }
+  ],
+  "sockets": [],
+  "atomicSpec": null,
+  "kineticParts": [],
+  "skeleton": null,
+  "fluidContainers": [],
+  "fluidSources": [],
+  "hydroRotors": [],
+  "strippedStaticWaterVoxels": 0,
+  "sourceDigest": "93350a8a37a1ae1fc297754101edfeceef558150862cc8927f01f78de052e5ba"
+}

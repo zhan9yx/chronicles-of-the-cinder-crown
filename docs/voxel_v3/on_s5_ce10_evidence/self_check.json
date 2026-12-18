@@ -1,0 +1,28 @@
+{
+  "wave": "CE10",
+  "track": "B",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "fam_werewolf_base",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_werewolf_base.js",
+      "track": "B",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    },
+    {
+      "id": "fam_werewolf_elite",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_werewolf_elite.js",
+      "track": "B",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    }
+  ]
+}

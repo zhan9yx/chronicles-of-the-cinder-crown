@@ -28,7 +28,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_quarry_t3';
 
@@ -671,6 +672,27 @@ export function build(id = entryId, ctx = {}) {
   buildWestSawAndCoolingBay(g, glassPanes);
   buildEastForgeAndChimney(g, glassPanes);
   buildRoofAndClerestoryGallery(g, glassPanes);
+
+  // ArchitecturalRelief portal arch & corner masonry buttresses on quarry compound
+  const frontStamp = wallFrame(g, 'front', PLAN_D);
+  const rearStamp = wallFrame(g, 'rear', PLAN_C);
+  const reliefStone = paint('ashlar', PAL.graniteA);
+  const reliefTrim = paint('ashlar', PAL.marbleTrim);
+  const reliefKey = paint('metal', PAL.bronzeGold);
+  for (const px of [PLAN_A + 6, PLAN_B - 6]) {
+    steppedPier(frontStamp, { center: px, base: GRADE, spring: PLATE - 4, half: 3, stone: reliefStone, trim: reliefTrim });
+    steppedPier(rearStamp, { center: px, base: GRADE, spring: PLATE - 4, half: 3, stone: reliefStone, trim: reliefTrim });
+  }
+  archRing(frontStamp, {
+    center: CX,
+    spring: GRADE + 28,
+    radius: 13,
+    thickness: 3,
+    depth: 3,
+    stone: reliefTrim,
+    joint: paint('ashlar', PAL.foundDark),
+    key: reliefKey,
+  });
 
   ctx.inspectGrid?.(g, 'root');
 

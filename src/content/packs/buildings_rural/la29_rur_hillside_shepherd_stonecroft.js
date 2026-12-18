@@ -29,7 +29,8 @@
  * smooth Three.js primitives, zero fake `emissive_glass` voxels, zero baked water voxels.
  */
 
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c5_rur_hillside_shepherd_stonecroft';
@@ -235,19 +236,19 @@ const PAL = Object.freeze({
   ironDark: 0x2d3033,
 });
 
+const P_HIGHLAND_ASHLAR = paint('ashlar', PAL.wallStoneA); // highland_dry_stone_wall
+const P_MOSSY_SLATE = paint('tile', PAL.roofSlateA); // mossy_highland_slate_roof
+
 function highlandAshlar(x, y, z) {
   const m = (x * 7 + y * 13 + z * 11) % 13;
   if (m === 0 && y <= 34) return PAL.mossGreen;
-  const h = ((x >> 2) + (y >> 1) + (z >> 2)) % 3;
-  if (h === 0) return PAL.wainscot;
-  if (h === 1) return PAL.wallStoneA;
-  return PAL.wallStoneB;
+  return P_HIGHLAND_ASHLAR(x, y, z);
 }
 
 function mossySlateRoof(x, y, z) {
   const m = (x * 5 + y * 11 + z * 7) % 14;
   if (m === 0) return PAL.mossGreen;
-  return (((x >> 2) + (y >> 1) + (z >> 2)) & 1) === 0 ? PAL.roofSlateA : PAL.roofSlateB;
+  return P_MOSSY_SLATE(x, y, z);
 }
 
 /**

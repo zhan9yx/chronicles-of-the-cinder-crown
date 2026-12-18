@@ -33,6 +33,25 @@ import * as _p2Mod3 from './r18_c9_blp_silk_dyehouse_branch.js';
 import * as _p45Mod0 from './p5b_highland_hearth_manor.js';
 import * as _p45Mod1 from './p4s2_steppe_felt_trade_camp.js';
 import * as _p45Mod2 from './p4s2_twin_wagon_caravan_camp.js';
+import * as _p4bMod0 from './p4b_antiquarian_tome_branch.js';
+import * as _p4bMod1 from './p4b_brickoven_bakery_branch.js';
+import * as _p4bMod2 from './p4b_corner_horology_branch.js';
+import * as _p4bMod3 from './p4b_deepwell_outpost_stockade.js';
+import * as _p4bMod4 from './p4b_fountain_atrium_courtyard.js';
+import * as _p4bMod5 from './p4b_glasshouse_tea_parlor.js';
+import * as _p4bMod6 from './p4b_huntgear_tannery_branch.js';
+import * as _p4bMod7 from './p4b_lantern_gala_tavern.js';
+import * as _p4bMod8 from './p4b_pennant_guild_exchange.js';
+import * as _p4bMod9 from './p4b_pinebough_lantern_waystation.js';
+import * as _p4bMod10 from './p4b_redredged_canal_watermill.js';
+import * as _p4bMod11 from './p4b_renewed_stone_watchtower.js';
+import * as _p4bMod12 from './p4b_riverbank_amphibious_depot.js';
+import * as _p4bMod13 from './p4b_seaview_tavern_branch.js';
+import * as _p4bMod14 from './p4b_vineyard_estate_manor.js';
+import * as _p4bMod15 from './p4b_waterwheel_smithy_branch.js';
+import * as _p4bMod16 from './p4b_wheatsheaf_festive_hall.js';
+import * as _p4bMod17 from './p4b_whitebirch_spring_villa.js';
+import * as _p4bMod18 from './p4b_windmill_granary_estate.js';
 
 export const PACK_ID = 'pack_c9_world_event_and_estate_blueprints';
 export const PACK_VERSION = '1.0.0';
@@ -192,6 +211,25 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c9_blp_highland_hearth_manor: Object.freeze({ mod: _p45Mod0, vs: 0.1, span: Object.freeze([132, 110, 112]), bounds: Object.freeze({ min: Object.freeze({ x: -6.2, y: 0.0, z: -5.2 }), max: Object.freeze({ x: 6.2, y: 10.8, z: 5.2 }) }) }),
   c9_blp_steppe_felt_trade_camp: Object.freeze({ mod: _p45Mod1, vs: 0.08, span: Object.freeze([180, 128, 148]), bounds: Object.freeze({ min: Object.freeze({ x: -6.76, y: 0.0, z: -5.48 }), max: Object.freeze({ x: 6.76, y: 8.56, z: 5.48 }) }) }),
   c9_blp_twin_wagon_caravan_camp: Object.freeze({ mod: _p45Mod2, vs: 0.1, span: Object.freeze([160, 104, 148]), bounds: Object.freeze({ min: Object.freeze({ x: -7.6, y: 0.0, z: -7.0 }), max: Object.freeze({ x: 7.6, y: 9.3, z: 7.0 }) }) }),
+  c9_blp_antiquarian_tome_branch: Object.freeze({ mod: _p4bMod0, vs: 0.0625, span: Object.freeze([220, 184, 180]), bounds: Object.freeze({ min: Object.freeze({ x: -6.3125, y: -0.875, z: -4.625 }), max: Object.freeze({ x: 6.3125, y: 9.375, z: 4.625 }) }) }),
+  c9_blp_brickoven_bakery_branch: Object.freeze({ mod: _p4bMod1, vs: 0.0625, span: Object.freeze([180, 180, 144]), bounds: Object.freeze({ min: Object.freeze({ x: -5.5625, y: 0, z: -4.375 }), max: Object.freeze({ x: 5.5625, y: 11, z: 4.375 }) }) }),
+  c9_blp_corner_horology_branch: Object.freeze({ mod: _p4bMod2, vs: 0.0625, span: Object.freeze([208, 206, 152]), bounds: Object.freeze({ min: Object.freeze({ x: -6.3438, y: 0, z: -4.5625 }), max: Object.freeze({ x: 6.3438, y: 12.625, z: 4.5625 }) }) }),
+  c9_blp_deepwell_outpost_stockade: Object.freeze({ mod: _p4bMod3, vs: 0.0625, span: Object.freeze([216, 188, 204]), bounds: Object.freeze({ min: Object.freeze({ x: -6.0938, y: 0, z: -5.9375 }), max: Object.freeze({ x: 6.0938, y: 11.25, z: 5.9375 }) }) }),
+  c9_blp_fountain_atrium_courtyard: Object.freeze({ mod: _p4bMod4, vs: 0.0625, span: Object.freeze([224, 192, 254]), bounds: Object.freeze({ min: Object.freeze({ x: -5.9688, y: -0.875, z: -7.5938 }), max: Object.freeze({ x: 5.9688, y: 8.875, z: 7.5938 }) }) }),
+  c9_blp_glasshouse_tea_parlor: Object.freeze({ mod: _p4bMod5, vs: 0.0625, span: Object.freeze([244, 176, 172]), bounds: Object.freeze({ min: Object.freeze({ x: -6.9375, y: 0, z: -4.8438 }), max: Object.freeze({ x: 6.9375, y: 10, z: 4.8438 }) }) }),
+  c9_blp_huntgear_tannery_branch: Object.freeze({ mod: _p4bMod6, vs: 0.0625, span: Object.freeze([210, 152, 148]), bounds: Object.freeze({ min: Object.freeze({ x: -6.3125, y: 0, z: -4.4688 }), max: Object.freeze({ x: 6.3125, y: 9.5, z: 4.4688 }) }) }),
+  c9_blp_lantern_gala_tavern: Object.freeze({ mod: _p4bMod7, vs: 0.0625, span: Object.freeze([224, 214, 206]), bounds: Object.freeze({ min: Object.freeze({ x: -6.3125, y: 0, z: -5.875 }), max: Object.freeze({ x: 6.3125, y: 12.8125, z: 5.875 }) }) }),
+  c9_blp_pennant_guild_exchange: Object.freeze({ mod: _p4bMod8, vs: 0.0625, span: Object.freeze([248, 232, 184]), bounds: Object.freeze({ min: Object.freeze({ x: -7.0625, y: -0.875, z: -4.9375 }), max: Object.freeze({ x: 7.0625, y: 13.0625, z: 4.9375 }) }) }),
+  c9_blp_pinebough_lantern_waystation: Object.freeze({ mod: _p4bMod9, vs: 0.0625, span: Object.freeze([188, 172, 140]), bounds: Object.freeze({ min: Object.freeze({ x: -4.7813, y: 0, z: -3.2813 }), max: Object.freeze({ x: 4.7813, y: 10.25, z: 3.2813 }) }) }),
+  c9_blp_redredged_canal_watermill: Object.freeze({ mod: _p4bMod10, vs: 0.0625, span: Object.freeze([248, 196, 180]), bounds: Object.freeze({ min: Object.freeze({ x: -7.2813, y: -0.875, z: -4.6875 }), max: Object.freeze({ x: 7.2813, y: 9.4375, z: 4.6875 }) }) }),
+  c9_blp_renewed_stone_watchtower: Object.freeze({ mod: _p4bMod11, vs: 0.0625, span: Object.freeze([144, 228, 146]), bounds: Object.freeze({ min: Object.freeze({ x: -4.4375, y: 0, z: -4.4063 }), max: Object.freeze({ x: 4.4375, y: 11.6875, z: 4.4063 }) }) }),
+  c9_blp_riverbank_amphibious_depot: Object.freeze({ mod: _p4bMod12, vs: 0.0625, span: Object.freeze([188, 176, 148]), bounds: Object.freeze({ min: Object.freeze({ x: -5.4688, y: -1, z: -3.8438 }), max: Object.freeze({ x: 5.4688, y: 10, z: 3.8438 }) }) }),
+  c9_blp_seaview_tavern_branch: Object.freeze({ mod: _p4bMod13, vs: 0.0625, span: Object.freeze([252, 184, 192]), bounds: Object.freeze({ min: Object.freeze({ x: -7.5313, y: 0, z: -5.7188 }), max: Object.freeze({ x: 7.5313, y: 10.0625, z: 5.7188 }) }) }),
+  c9_blp_vineyard_estate_manor: Object.freeze({ mod: _p4bMod14, vs: 0.0625, span: Object.freeze([254, 198, 200]), bounds: Object.freeze({ min: Object.freeze({ x: -7.2813, y: -0.875, z: -5.5313 }), max: Object.freeze({ x: 7.2813, y: 9.4375, z: 5.5313 }) }) }),
+  c9_blp_waterwheel_smithy_branch: Object.freeze({ mod: _p4bMod15, vs: 0.0625, span: Object.freeze([236, 188, 178]), bounds: Object.freeze({ min: Object.freeze({ x: -6.4063, y: 0, z: -4.7188 }), max: Object.freeze({ x: 6.4063, y: 10.5, z: 4.7188 }) }) }),
+  c9_blp_wheatsheaf_festive_hall: Object.freeze({ mod: _p4bMod16, vs: 0.0625, span: Object.freeze([216, 186, 186]), bounds: Object.freeze({ min: Object.freeze({ x: -5.6563, y: -1, z: -5.1875 }), max: Object.freeze({ x: 5.6563, y: 10.0625, z: 5.1875 }) }) }),
+  c9_blp_whitebirch_spring_villa: Object.freeze({ mod: _p4bMod17, vs: 0.0625, span: Object.freeze([200, 156, 172]), bounds: Object.freeze({ min: Object.freeze({ x: -5.9688, y: 0, z: -5.2188 }), max: Object.freeze({ x: 5.9688, y: 9.1875, z: 5.2188 }) }) }),
+  c9_blp_windmill_granary_estate: Object.freeze({ mod: _p4bMod18, vs: 0.0625, span: Object.freeze([252, 224, 184]), bounds: Object.freeze({ min: Object.freeze({ x: -7.3125, y: -0.875, z: -4.7188 }), max: Object.freeze({ x: 7.3125, y: 11.3125, z: 4.7188 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

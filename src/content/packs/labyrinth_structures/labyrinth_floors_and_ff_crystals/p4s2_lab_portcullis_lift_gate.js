@@ -1,15 +1,17 @@
 /**
  * @file src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_portcullis_lift_gate.js
- * Phase 4 (Wave P4B25) Building Upgrade:
+ * Unified Variant B (VS = 0.0625m) Building Upgrade:
  * `c6_lab_portcullis_lift_gate` (铁栅升降闸 / Counterweight Iron Portcullis Gate).
  * Pack: `pack_c6_labyrinth_floors_and_ff_crystals`.
  *
- * Independent upgrade module. Zero side effects at module top-level.
+ * Independent upgrade module (in-place S = 1.6 micro-voxel refinement with `paint()` and
+ * `ArchitecturalRelief`: `wallFrame`, `steppedPier`, `archRing`). Zero side effects at module top-level.
  */
 
 import { Vector3, Quaternion, Euler } from 'three';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c6_lab_portcullis_lift_gate';
 export const ASSET_ID = entryId;
@@ -25,25 +27,25 @@ export const ASSET_META = Object.freeze({
     tags: Object.freeze(['labyrinth', 'portcullis', 'lift_gate', 'ratchet_winch']),
 });
 
-const VS = 0.1;
-const GRID_W = 122;
-const GRID_H = 88;
-const GRID_D = 92;
+const VS = 0.0625;
+const GRID_W = 196;
+const GRID_H = 142;
+const GRID_D = 148;
 
-// Exact occupied footprint envelope: X = 8..113 (10.6m), Z = 6..85 (8.0m)
-const ENV_X0 = 8;
-const ENV_X1 = 113;
-const ENV_Z0 = 6;
-const ENV_Z1 = 85;
-const BODY_X0 = 12;
-const BODY_X1 = 109;
-const BODY_Z0 = 18;
-const BODY_Z1 = 74;
+// Exact occupied footprint envelope: X = 13..181 (169 vox = 10.5625m), Z = 10..136 (127 vox = 7.9375m)
+const ENV_X0 = 13;
+const ENV_X1 = 181;
+const ENV_Z0 = 10;
+const ENV_Z1 = 136;
+const BODY_X0 = 19;
+const BODY_X1 = 174;
+const BODY_Z0 = 29;
+const BODY_Z1 = 118;
 const GRADE = 0;
-const FLOOR1 = 5;
-const PLATE = 54;
-const OCC_MID_X = (ENV_X0 + ENV_X1 + 1) * 0.5; // 61.0
-const OCC_MID_Z = (ENV_Z0 + ENV_Z1 + 1) * 0.5; // 46.0
+const FLOOR1 = 8;
+const PLATE = 86;
+const OCC_MID_X = (ENV_X0 + ENV_X1 + 1) * 0.5; // 97.5
+const OCC_MID_Z = (ENV_Z0 + ENV_Z1 + 1) * 0.5; // 73.5
 
 const wx = (vx) => Number(((vx + 0.5 - OCC_MID_X) * VS).toFixed(4));
 const wy = (vy) => Number(((vy - GRADE) * VS).toFixed(4));
@@ -119,11 +121,11 @@ export const interiorMeta = Object.freeze({
     plan: facadePlan,
     storyHeightsMeters: Object.freeze([Number(((PLATE - FLOOR1) * VS).toFixed(4))]),
     door: Object.freeze({
-        x: wx(60.5),
+        x: wx(97),
         y: wy(FLOOR1),
         z: wz(BODY_Z1),
-        widthMeters: Number((24 * VS).toFixed(4)),
-        heightMeters: Number((26 * VS).toFixed(4)),
+        widthMeters: Number((38 * VS).toFixed(4)),
+        heightMeters: Number((42 * VS).toFixed(4)),
     }),
     rooms: Object.freeze([
         Object.freeze({
@@ -132,8 +134,8 @@ export const interiorMeta = Object.freeze({
             story: 1,
             floorY: wy(FLOOR1),
             bounds: Object.freeze({
-                minX: wx(46),
-                maxX: wx(75),
+                minX: wx(74),
+                maxX: wx(120),
                 minZ: wz(BODY_Z0),
                 maxZ: wz(BODY_Z1),
             }),
@@ -144,10 +146,10 @@ export const interiorMeta = Object.freeze({
             story: 1,
             floorY: wy(FLOOR1),
             bounds: Object.freeze({
-                minX: wx(18),
-                maxX: wx(39),
-                minZ: wz(24),
-                maxZ: wz(68),
+                minX: wx(29),
+                maxX: wx(62),
+                minZ: wz(38),
+                maxZ: wz(109),
             }),
         }),
         Object.freeze({
@@ -156,10 +158,10 @@ export const interiorMeta = Object.freeze({
             story: 1,
             floorY: wy(FLOOR1),
             bounds: Object.freeze({
-                minX: wx(82),
-                maxX: wx(103),
-                minZ: wz(24),
-                maxZ: wz(68),
+                minX: wx(131),
+                maxX: wx(165),
+                minZ: wz(38),
+                maxZ: wz(109),
             }),
         }),
     ]),
@@ -173,14 +175,14 @@ export const furnishingMeta = Object.freeze({
         slots: 16,
     }),
     interactionSockets: Object.freeze([
-        makeSocket('sock_gate_south', '南侧券洞主闸门通道', [wx(60.5), wy(FLOOR1), wz(80)], [wx(60.5), wy(FLOOR1), wz(74)], [wx(60.5), wy(FLOOR1), wz(62)]),
-        makeSocket('sock_gate_north', '北侧券洞后闸门通道', [wx(60.5), wy(FLOOR1), wz(10)], [wx(60.5), wy(FLOOR1), wz(18)], [wx(60.5), wy(FLOOR1), wz(30)]),
-        makeSocket('sock_portcullis_grate', '黑铁尖齿升降闸扇', [wx(60.5), wy(FLOOR1), wz(54)], [wx(60.5), wy(18), wz(46)], [wx(60.5), wy(FLOOR1), wz(58)], GRATE_NODE),
-        makeSocket('sock_winch_lever', '西哨所绞盘止逆铁柄', [wx(28), wy(FLOOR1), wz(52)], [wx(24), wy(14), wz(46)], [wx(29), wy(FLOOR1), wz(56)], RATCHET_NODE),
-        makeSocket('sock_guard_bench', '西哨所值班木凳', [wx(28), wy(FLOOR1), wz(34)], [wx(23), wy(9), wz(30)], [wx(29), wy(FLOOR1), wz(36)]),
-        makeSocket('sock_garrison_chest', '东哨所守备军械箱', [wx(91), wy(FLOOR1), wz(52)], [wx(96), wy(11), wz(46)], [wx(90), wy(FLOOR1), wz(56)]),
-        makeSocket('sock_alarm_bell', '前檐青铜警钟', [wx(60.5), wy(FLOOR1), wz(76)], [wx(60.5), wy(56), wz(71)], [wx(60.5), wy(FLOOR1), wz(79)], BELL_NODE),
-        makeSocket('sock_culvert_sump', '东侧暗渠石槽蓄水池', [wx(99), wy(FLOOR1), wz(84)], [wx(99), wy(6), wz(81)], [wx(99), wy(FLOOR1), wz(85)]),
+        makeSocket('sock_gate_south', '南侧券洞主闸门通道', [wx(97), wy(FLOOR1), wz(128)], [wx(97), wy(FLOOR1), wz(118)], [wx(97), wy(FLOOR1), wz(99)]),
+        makeSocket('sock_gate_north', '北侧券洞后闸门通道', [wx(97), wy(FLOOR1), wz(16)], [wx(97), wy(FLOOR1), wz(29)], [wx(97), wy(FLOOR1), wz(48)]),
+        makeSocket('sock_portcullis_grate', '黑铁尖齿升降闸扇', [wx(97), wy(FLOOR1), wz(86)], [wx(97), wy(29), wz(74)], [wx(97), wy(FLOOR1), wz(93)], GRATE_NODE),
+        makeSocket('sock_winch_lever', '西哨所绞盘止逆铁柄', [wx(45), wy(FLOOR1), wz(83)], [wx(38), wy(22), wz(74)], [wx(46), wy(FLOOR1), wz(90)], RATCHET_NODE),
+        makeSocket('sock_guard_bench', '西哨所值班木凳', [wx(45), wy(FLOOR1), wz(54)], [wx(37), wy(14), wz(48)], [wx(46), wy(FLOOR1), wz(58)]),
+        makeSocket('sock_garrison_chest', '东哨所守备军械箱', [wx(146), wy(FLOOR1), wz(83)], [wx(154), wy(18), wz(74)], [wx(144), wy(FLOOR1), wz(90)]),
+        makeSocket('sock_alarm_bell', '前檐青铜警钟', [wx(97), wy(FLOOR1), wz(122)], [wx(97), wy(90), wz(114)], [wx(97), wy(FLOOR1), wz(126)], BELL_NODE),
+        makeSocket('sock_culvert_sump', '东侧暗渠石槽蓄水池', [wx(158), wy(FLOOR1), wz(134)], [wx(158), wy(10), wz(130)], [wx(158), wy(FLOOR1), wz(136)]),
     ]),
 });
 
@@ -192,14 +194,14 @@ export const kineticParts = Object.freeze([
         axis: Object.freeze([0, 1, 0]),
         amplitude: 2.1,
         speed: 0.65,
-        pivot: Object.freeze([wx(60.5), wy(4), wz(46)]),
+        pivot: Object.freeze([wx(97), wy(6), wz(74)]),
     }),
     Object.freeze({
         node: RATCHET_NODE,
         mode: 'rotate',
         axis: Object.freeze([1, 0, 0]),
         speed: 0.55,
-        pivot: Object.freeze([wx(60.5), wy(62), wz(46)]),
+        pivot: Object.freeze([wx(97), wy(99), wz(74)]),
     }),
     Object.freeze({
         node: BELL_NODE,
@@ -207,7 +209,7 @@ export const kineticParts = Object.freeze([
         axis: Object.freeze([0, 0, 1]),
         amplitude: 0.18,
         speed: 1.35,
-        pivot: Object.freeze([wx(60.5), wy(65), wz(71)]),
+        pivot: Object.freeze([wx(97), wy(104), wz(114)]),
     }),
 ]);
 
@@ -218,33 +220,33 @@ export const atomicSpec = Object.freeze({
             id: 'door_gate_south',
             kind: 'door',
             socket: 'sock_gate_south',
-            at: Object.freeze([wx(60.5), wy(20), wz(74)]),
+            at: Object.freeze([wx(97), wy(32), wz(118)]),
         }),
         Object.freeze({
             id: 'door_gate_north',
             kind: 'door',
             socket: 'sock_gate_north',
-            at: Object.freeze([wx(60.5), wy(20), wz(18)]),
+            at: Object.freeze([wx(97), wy(32), wz(29)]),
         }),
         Object.freeze({
             id: 'control_portcullis_grate',
             kind: 'control',
             socket: 'sock_portcullis_grate',
             node: GRATE_NODE,
-            at: Object.freeze([wx(60.5), wy(18), wz(46)]),
+            at: Object.freeze([wx(97), wy(29), wz(74)]),
         }),
         Object.freeze({
             id: 'control_winch_ratchet',
             kind: 'control',
             socket: 'sock_winch_lever',
             node: RATCHET_NODE,
-            at: Object.freeze([wx(24), wy(14), wz(46)]),
+            at: Object.freeze([wx(38), wy(22), wz(74)]),
         }),
         Object.freeze({
             id: 'seat_west_guard_bench',
             kind: 'seat',
             socket: 'sock_guard_bench',
-            at: Object.freeze([wx(23), wy(9), wz(30)]),
+            at: Object.freeze([wx(37), wy(14), wz(48)]),
         }),
         Object.freeze({
             id: 'storage_garrison_armory',
@@ -252,42 +254,42 @@ export const atomicSpec = Object.freeze({
             slots: 16,
             accepts: Object.freeze(['weapon', 'armor', 'key', 'supply']),
             socket: 'sock_garrison_chest',
-            at: Object.freeze([wx(96), wy(11), wz(46)]),
+            at: Object.freeze([wx(154), wy(18), wz(74)]),
         }),
         Object.freeze({
             id: 'control_alarm_bell',
             kind: 'control',
             socket: 'sock_alarm_bell',
             node: BELL_NODE,
-            at: Object.freeze([wx(60.5), wy(56), wz(71)]),
+            at: Object.freeze([wx(97), wy(90), wz(114)]),
         }),
         Object.freeze({
             id: 'water_culvert_sump',
             kind: 'water',
             socket: 'sock_culvert_sump',
-            at: Object.freeze([wx(99), wy(5), wz(80)]),
+            at: Object.freeze([wx(158), wy(8), wz(128)]),
         }),
     ]),
 });
 
 export const glassPanes = Object.freeze([
-    Object.freeze({ position: Object.freeze([wx(28.5), wy(20), wz(73)]), size: Object.freeze([0.7, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0x9ec0d4, opacity: 0.42 }),
-    Object.freeze({ position: Object.freeze([wx(92.5), wy(20), wz(73)]), size: Object.freeze([0.7, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0x9ec0d4, opacity: 0.42 }),
-    Object.freeze({ position: Object.freeze([wx(28.5), wy(40), wz(73)]), size: Object.freeze([0.6, 0.95]), rotation: Object.freeze([0, 0, 0]), tint: 0x9ec0d4, opacity: 0.42 }),
-    Object.freeze({ position: Object.freeze([wx(92.5), wy(40), wz(73)]), size: Object.freeze([0.6, 0.95]), rotation: Object.freeze([0, 0, 0]), tint: 0x9ec0d4, opacity: 0.42 }),
-    Object.freeze({ position: Object.freeze([wx(28.5), wy(40), wz(19)]), size: Object.freeze([0.6, 0.95]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0x9ec0d4, opacity: 0.42 }),
-    Object.freeze({ position: Object.freeze([wx(92.5), wy(40), wz(19)]), size: Object.freeze([0.6, 0.95]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0x9ec0d4, opacity: 0.42 }),
-    Object.freeze({ position: Object.freeze([wx(13), wy(20), wz(46)]), size: Object.freeze([0.75, 1.1]), rotation: Object.freeze([0, -Math.PI / 2, 0]), tint: 0x9ec0d4, opacity: 0.42 }),
-    Object.freeze({ position: Object.freeze([wx(108), wy(20), wz(46)]), size: Object.freeze([0.75, 1.1]), rotation: Object.freeze([0, Math.PI / 2, 0]), tint: 0x9ec0d4, opacity: 0.42 }),
-    Object.freeze({ position: Object.freeze([wx(48), wy(64), wz(63)]), size: Object.freeze([0.9, 0.7]), rotation: Object.freeze([0, 0, 0]), tint: 0xf4c87a, opacity: 0.48 }),
-    Object.freeze({ position: Object.freeze([wx(73), wy(64), wz(63)]), size: Object.freeze([0.9, 0.7]), rotation: Object.freeze([0, 0, 0]), tint: 0xf4c87a, opacity: 0.48 }),
+    Object.freeze({ position: Object.freeze([wx(45.5), wy(32), wz(117)]), size: Object.freeze([0.7, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0x9ec0d4, opacity: 0.42 }),
+    Object.freeze({ position: Object.freeze([wx(148), wy(32), wz(117)]), size: Object.freeze([0.7, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0x9ec0d4, opacity: 0.42 }),
+    Object.freeze({ position: Object.freeze([wx(45.5), wy(64), wz(117)]), size: Object.freeze([0.6, 0.95]), rotation: Object.freeze([0, 0, 0]), tint: 0x9ec0d4, opacity: 0.42 }),
+    Object.freeze({ position: Object.freeze([wx(148), wy(64), wz(117)]), size: Object.freeze([0.6, 0.95]), rotation: Object.freeze([0, 0, 0]), tint: 0x9ec0d4, opacity: 0.42 }),
+    Object.freeze({ position: Object.freeze([wx(45.5), wy(64), wz(30)]), size: Object.freeze([0.6, 0.95]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0x9ec0d4, opacity: 0.42 }),
+    Object.freeze({ position: Object.freeze([wx(148), wy(64), wz(30)]), size: Object.freeze([0.6, 0.95]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0x9ec0d4, opacity: 0.42 }),
+    Object.freeze({ position: Object.freeze([wx(21), wy(32), wz(74)]), size: Object.freeze([0.75, 1.1]), rotation: Object.freeze([0, -Math.PI / 2, 0]), tint: 0x9ec0d4, opacity: 0.42 }),
+    Object.freeze({ position: Object.freeze([wx(173), wy(32), wz(74)]), size: Object.freeze([0.75, 1.1]), rotation: Object.freeze([0, Math.PI / 2, 0]), tint: 0x9ec0d4, opacity: 0.42 }),
+    Object.freeze({ position: Object.freeze([wx(77), wy(102), wz(101)]), size: Object.freeze([0.9, 0.7]), rotation: Object.freeze([0, 0, 0]), tint: 0xf4c87a, opacity: 0.48 }),
+    Object.freeze({ position: Object.freeze([wx(117), wy(102), wz(101)]), size: Object.freeze([0.9, 0.7]), rotation: Object.freeze([0, 0, 0]), tint: 0xf4c87a, opacity: 0.48 }),
 ]);
 
 export const clothParts = Object.freeze([
-    Object.freeze({ position: Object.freeze([wx(37), wy(43), wz(75.2)]), size: Object.freeze([0.95, 2.1]), rotation: Object.freeze([0, 0, 0]), tint: PALETTE.bannerCrimson, pin: 'top', amplitude: 0.08, phase: 0.0 }),
-    Object.freeze({ position: Object.freeze([wx(84), wy(43), wz(75.2)]), size: Object.freeze([0.95, 2.1]), rotation: Object.freeze([0, 0, 0]), tint: PALETTE.bannerCrimson, pin: 'top', amplitude: 0.08, phase: 1.4 }),
-    Object.freeze({ position: Object.freeze([wx(37), wy(43), wz(16.8)]), size: Object.freeze([0.95, 2.1]), rotation: Object.freeze([0, Math.PI, 0]), tint: PALETTE.bannerCrimson, pin: 'top', amplitude: 0.08, phase: 2.3 }),
-    Object.freeze({ position: Object.freeze([wx(84), wy(43), wz(16.8)]), size: Object.freeze([0.95, 2.1]), rotation: Object.freeze([0, Math.PI, 0]), tint: PALETTE.bannerCrimson, pin: 'top', amplitude: 0.08, phase: 3.1 }),
+    Object.freeze({ position: Object.freeze([wx(59), wy(69), wz(120)]), size: Object.freeze([0.95, 2.1]), rotation: Object.freeze([0, 0, 0]), tint: PALETTE.bannerCrimson, pin: 'top', amplitude: 0.08, phase: 0.0 }),
+    Object.freeze({ position: Object.freeze([wx(134), wy(69), wz(120)]), size: Object.freeze([0.95, 2.1]), rotation: Object.freeze([0, 0, 0]), tint: PALETTE.bannerCrimson, pin: 'top', amplitude: 0.08, phase: 1.4 }),
+    Object.freeze({ position: Object.freeze([wx(59), wy(69), wz(27)]), size: Object.freeze([0.95, 2.1]), rotation: Object.freeze([0, Math.PI, 0]), tint: PALETTE.bannerCrimson, pin: 'top', amplitude: 0.08, phase: 2.3 }),
+    Object.freeze({ position: Object.freeze([wx(134), wy(69), wz(27)]), size: Object.freeze([0.95, 2.1]), rotation: Object.freeze([0, Math.PI, 0]), tint: PALETTE.bannerCrimson, pin: 'top', amplitude: 0.08, phase: 3.1 }),
 ]);
 
 export const waterLayout = Object.freeze({
@@ -296,10 +298,10 @@ export const waterLayout = Object.freeze({
         Object.freeze({
             id: 'culvert_drain_pool',
             outlineXZ: Object.freeze([
-                Object.freeze([Number((wx(91) - 0.05).toFixed(4)), Number((wz(77) - 0.05).toFixed(4))]),
-                Object.freeze([Number((wx(109) + 0.05).toFixed(4)), Number((wz(77) - 0.05).toFixed(4))]),
-                Object.freeze([Number((wx(109) + 0.05).toFixed(4)), Number((wz(83) + 0.05).toFixed(4))]),
-                Object.freeze([Number((wx(91) - 0.05).toFixed(4)), Number((wz(83) + 0.05).toFixed(4))]),
+                Object.freeze([Number((wx(146) - 0.05).toFixed(4)), Number((wz(123) - 0.05).toFixed(4))]),
+                Object.freeze([Number((wx(174) + 0.05).toFixed(4)), Number((wz(123) - 0.05).toFixed(4))]),
+                Object.freeze([Number((wx(174) + 0.05).toFixed(4)), Number((wz(133) + 0.05).toFixed(4))]),
+                Object.freeze([Number((wx(146) - 0.05).toFixed(4)), Number((wz(133) + 0.05).toFixed(4))]),
             ]),
             bottomY: 0.2,
             levelY: 0.48,
@@ -311,9 +313,9 @@ export const waterLayout = Object.freeze({
         Object.freeze({
             id: 'gargoyle_culvert_seep',
             kind: 'pour',
-            source: Object.freeze([wx(100), 1.65, wz(75)]),
+            source: Object.freeze([wx(160), 1.65, wz(120)]),
             receiver: 'culvert_drain_pool',
-            landingXZ: Object.freeze([wx(100), wz(80)]),
+            landingXZ: Object.freeze([wx(160), wz(128)]),
             widthM: 0.16,
         }),
     ]),
@@ -325,19 +327,22 @@ function hash3(x, y, z) {
     return ((n ^ (n >> 16)) >>> 0) & 255;
 }
 
+// Course-scaled ashlar tone (clean greedy meshing at 6.25cm with paint() micro-texture)
 function stoneTone(x, y, z, allowMoss = false) {
-    const course = Math.floor(y / 3);
-    const isMortarRow = y % 3 === 0;
-    const brickX = Math.floor((x + (course & 1) * 3) / 6);
-    const brickZ = Math.floor((z + (course & 1) * 3) / 6);
+    const course = Math.floor(y / 5);
+    const brickX = Math.floor((x + (course & 1) * 5) / 10);
+    const brickZ = Math.floor((z + (course & 1) * 5) / 10);
     const h = hash3(brickX, course, brickZ);
-    const micro = hash3(x, y, z);
-    if (allowMoss && y <= 15 && h < 48) return PALETTE.stoneMoss;
-    if (isMortarRow && micro < 120) return PALETTE.basaltDeep;
-    if (h < 54) return PALETTE.basaltDeep;
-    if (h < 124) return PALETTE.stoneDark;
-    if (h < 184) return PALETTE.stoneMid;
-    if (h < 224) return PALETTE.stoneWarm;
+    if (allowMoss && y <= 24 && h < 42) return PALETTE.stoneMoss;
+    if (allowMoss && y <= 24 && h < 66) return 0x465942;
+    if (h < 36) return PALETTE.basaltDeep;
+    if (h < 68) return 0x2d3038;
+    if (h < 102) return PALETTE.stoneDark;
+    if (h < 134) return 0x404550;
+    if (h < 166) return PALETTE.stoneMid;
+    if (h < 194) return 0x565553;
+    if (h < 218) return PALETTE.stoneWarm;
+    if (h < 238) return 0x696d75;
     return PALETTE.stoneLight;
 }
 
@@ -378,73 +383,73 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
 }
 
 function buildPortcullisGrateGrid() {
-    const sx = 28;
-    const sy = 30;
-    const sz = 4;
+    const sx = 45;
+    const sy = 48;
+    const sz = 6;
     const sub = new VoxelCraftGrid(sx, sy, sz, { voxelSizeMeters: VS });
     for (let i = 0; i < 6; i++) {
-        const bx = 1 + i * 5;
-        paintBox(sub, bx, 3, 1, bx + 1, sy - 1, 2, 'metal', PALETTE.ironDark, 'metal');
-        paintBox(sub, bx, 0, 1, bx + 1, 2, 2, 'metal', PALETTE.ironRivet, 'metal');
+        const bx = 2 + i * 8;
+        paintBox(sub, bx, 5, 2, bx + 2, sy - 1, 3, 'metal', PALETTE.ironDark, 'metal');
+        paintBox(sub, bx, 0, 2, bx + 2, 4, 3, 'metal', PALETTE.ironRivet, 'metal');
     }
-    for (const by of [4, 11, 18, 25, 28]) {
-        paintBox(sub, 0, by, 0, sx - 1, by + 1, 3, 'metal', PALETTE.ironMid, 'metal');
+    for (const by of [6, 18, 29, 40, 45]) {
+        paintBox(sub, 0, by, 0, sx - 1, by + 2, sz - 1, 'metal', PALETTE.ironMid, 'metal');
     }
-    for (let x = 2; x <= sx - 3; x += 5) {
-        for (const by of [4, 11, 18, 25]) {
+    for (let x = 3; x <= sx - 4; x += 8) {
+        for (const by of [6, 18, 29, 40]) {
             sub.set(x, by, 0, samplePaint('metal', PALETTE.ironRivet, x, by, 0), 'metal');
-            sub.set(x, by, 3, samplePaint('metal', PALETTE.ironRivet, x, by, 3), 'metal');
+            sub.set(x, by, sz - 1, samplePaint('metal', PALETTE.ironRivet, x, by, sz - 1), 'metal');
         }
     }
-    paintBox(sub, 11, 14, 0, 16, 19, 3, 'metal', PALETTE.bronzeGear, 'metal');
-    paintBox(sub, 12, 15, 0, 15, 18, 3, 'metal', PALETTE.bronzeDark, 'metal');
+    paintBox(sub, 18, 22, 0, 26, 30, sz - 1, 'metal', PALETTE.bronzeGear, 'metal');
+    paintBox(sub, 19, 24, 0, 25, 29, sz - 1, 'metal', PALETTE.bronzeDark, 'metal');
     return sub;
 }
 
 function buildRatchetWheelGrid() {
-    const sx = 8;
-    const sy = 14;
-    const sz = 14;
+    const sx = 13;
+    const sy = 22;
+    const sz = 22;
     const sub = new VoxelCraftGrid(sx, sy, sz, { voxelSizeMeters: VS });
-    paintBox(sub, 0, 6, 6, sx - 1, 7, 7, 'metal', PALETTE.ironDark, 'metal');
-    const cy = 6.5;
-    const cz = 6.5;
+    paintBox(sub, 0, 10, 10, sx - 1, 12, 12, 'metal', PALETTE.ironDark, 'metal');
+    const cy = 10.5;
+    const cz = 10.5;
     for (let y = 0; y < sy; y++) {
         for (let z = 0; z < sz; z++) {
             const dy = y - cy;
             const dz = z - cz;
             const r = Math.hypot(dy, dz);
-            if (r <= 6.2 && r >= 3.8) {
-                paintBox(sub, 1, y, z, 2, y, z, 'metal', PALETTE.bronzeGear, 'metal');
-                paintBox(sub, 5, y, z, 6, y, z, 'metal', PALETTE.bronzeGear, 'metal');
+            if (r <= 9.8 && r >= 6.0) {
+                paintBox(sub, 1, y, z, 3, y, z, 'metal', PALETTE.bronzeGear, 'metal');
+                paintBox(sub, 9, y, z, 11, y, z, 'metal', PALETTE.bronzeGear, 'metal');
             }
-            if (r <= 4.0) {
-                paintBox(sub, 2, y, z, 5, y, z, 'timber', PALETTE.timberMid, 'timber');
+            if (r <= 6.2) {
+                paintBox(sub, 3, y, z, 9, y, z, 'timber', PALETTE.timberMid, 'timber');
             }
         }
     }
     for (let k = 0; k < 8; k++) {
         const ang = (k * Math.PI) / 4;
-        const ty = Math.round(cy + Math.sin(ang) * 6.2);
-        const tz = Math.round(cz + Math.cos(ang) * 6.2);
+        const ty = Math.round(cy + Math.sin(ang) * 9.8);
+        const tz = Math.round(cz + Math.cos(ang) * 9.8);
         if (ty >= 0 && ty < sy && tz >= 0 && tz < sz) {
-            sub.set(1, ty, tz, samplePaint('metal', PALETTE.bronzeDark, 1, ty, tz), 'metal');
-            sub.set(6, ty, tz, samplePaint('metal', PALETTE.bronzeDark, 6, ty, tz), 'metal');
+            sub.set(2, ty, tz, samplePaint('metal', PALETTE.bronzeDark, 2, ty, tz), 'metal');
+            sub.set(10, ty, tz, samplePaint('metal', PALETTE.bronzeDark, 10, ty, tz), 'metal');
         }
     }
     return sub;
 }
 
 function buildAlarmBellGrid() {
-    const sx = 8;
-    const sy = 10;
-    const sz = 8;
+    const sx = 13;
+    const sy = 16;
+    const sz = 13;
     const sub = new VoxelCraftGrid(sx, sy, sz, { voxelSizeMeters: VS });
-    paintBox(sub, 3, 7, 3, 4, 9, 4, 'metal', PALETTE.ironDark, 'metal');
-    paintBox(sub, 2, 4, 2, 5, 7, 5, 'metal', PALETTE.bronzeGear, 'metal');
-    paintBox(sub, 1, 1, 1, 6, 3, 6, 'metal', PALETTE.bronzeGear, 'metal');
-    paintBox(sub, 0, 0, 0, 7, 1, 7, 'metal', PALETTE.bronzeDark, 'metal');
-    paintBox(sub, 3, 0, 3, 4, 2, 4, 'metal', PALETTE.ironRivet, 'metal');
+    paintBox(sub, 5, 11, 5, 7, 15, 7, 'metal', PALETTE.ironDark, 'metal');
+    paintBox(sub, 3, 6, 3, 9, 11, 9, 'metal', PALETTE.bronzeGear, 'metal');
+    paintBox(sub, 2, 2, 2, 10, 5, 10, 'metal', PALETTE.bronzeGear, 'metal');
+    paintBox(sub, 0, 0, 0, 12, 2, 12, 'metal', PALETTE.bronzeDark, 'metal');
+    paintBox(sub, 5, 0, 5, 7, 3, 7, 'metal', PALETTE.ironRivet, 'metal');
     return sub;
 }
 
@@ -492,85 +497,86 @@ function attachKineticChild(handle, nodeName, subGrid, worldPos, pivotLocal, lod
 function buildBaseGrid() {
     const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
 
-    // 1. Grounded foundation plinth (y = 0..4, X = 8..113, Z = 12..78) with basalt curb & mossed ashlar
-    paintBox(g, 8, 0, 12, 113, 4, 78, 'ashlar', (x, y, z) => {
-        if (y === 0 || y === 1) return PALETTE.basaltDeep;
-        if (y === 4 && (x === 8 || x === 113 || z === 12 || z === 78)) return PALETTE.stoneTrim;
+    const stoneDarkFn = paint('ashlar', PALETTE.stoneDark);
+    const stoneTrimFn = paint('ashlar', PALETTE.stoneTrim);
+    const stoneWarmFn = paint('ashlar', PALETTE.stoneWarm);
+    const basaltFn = paint('ashlar', PALETTE.basaltDeep);
+    const ironMidFn = paint('metal', PALETTE.ironMid);
+
+    // 1. Grounded foundation plinth (y = 0..7, X = 13..181, Z = 19..125) with basalt curb & mossed ashlar
+    paintBox(g, ENV_X0, 0, 19, ENV_X1, 7, 125, 'ashlar', (x, y, z) => {
+        if (y <= 2) return PALETTE.basaltDeep;
+        if (y === 7 && (x === ENV_X0 || x === ENV_X1 || z === 19 || z === 125)) return PALETTE.stoneTrim;
         return stoneTone(x, y, z, true);
     }, 'ashlar');
-    // North (-Z, z = 6..12) & South (+Z, z = 78..82) approach stone slabs
-    paintBox(g, 42, 0, 6, 79, 3, 12, 'ashlar', (x, y, z) => stoneTone(x, y, z, true), 'ashlar');
-    paintBox(g, 42, 0, 78, 79, 3, 82, 'ashlar', (x, y, z) => stoneTone(x, y, z, true), 'ashlar');
+    // North (-Z, z = 10..19) & South (+Z, z = 125..131) approach stone slabs
+    paintBox(g, 67, 0, ENV_Z0, 126, 5, 19, 'ashlar', (x, y, z) => stoneTone(x, y, z, true), 'ashlar');
+    paintBox(g, 67, 0, 125, 126, 5, 131, 'ashlar', (x, y, z) => stoneTone(x, y, z, true), 'ashlar');
     // Central cobblestone carriageway paving with wheel ruts & portcullis drop-slot
-    paintBox(g, 46, 4, 12, 75, 4, 78, 'ashlar', (x, y, z) =>
-        (x === 52 || x === 53 || x === 68 || x === 69) ? PALETTE.basaltDeep : stoneTone(x, y, z, false),
+    paintBox(g, 74, 7, 19, 120, 7, 125, 'ashlar', (x, y, z) =>
+        (x === 83 || x === 84 || x === 85 || x === 109 || x === 110 || x === 111) ? PALETTE.basaltDeep : stoneTone(x, y, z, false),
         'ashlar',
     );
-    clearBox(g, 47, 4, 45, 74, 4, 47);
-    paintBox(g, 47, 3, 45, 74, 3, 47, 'metal', PALETTE.ironDark, 'metal');
+    clearBox(g, 75, 6, 72, 118, 7, 75);
+    paintBox(g, 75, 5, 72, 118, 5, 75, 'metal', PALETTE.ironDark, 'metal');
 
-    // 2. Twin Guardhouse Bastions + Central Vaulted Arch Block (y = 5..54) with deep weathered ashlar courses
-    paintBox(g, 12, 5, 18, 109, 54, 74, 'ashlar', (x, y, z) => {
-        if (y === 5 || y === 6) return PALETTE.basaltDeep;
-        if (y === 12 || y === 30 || y === 49) return PALETTE.stoneTrim;
-        if (y === 53 || y === 54) return PALETTE.stoneDark;
-        return stoneTone(x, y, z, y < 18);
+    // 2. Twin Guardhouse Bastions + Central Vaulted Arch Block (y = 8..86)
+    paintBox(g, BODY_X0, FLOOR1, BODY_Z0, BODY_X1, PLATE, BODY_Z1, 'ashlar', (x, y, z) => {
+        if (y === FLOOR1 || y === FLOOR1 + 1) return PALETTE.basaltDeep;
+        if (y === 19 || y === 48 || y === 78) return PALETTE.stoneTrim;
+        if (y >= PLATE - 1) return PALETTE.stoneDark;
+        return stoneTone(x, y, z, y < 29);
     }, 'ashlar');
 
-    // Rusticated basalt base dado stepping 1 voxel proud on all 4 facades (y = 5..11)
-    paintBox(g, 11, 5, 19, 11, 11, 73, 'ashlar', (x, y, z) => y === 11 ? PALETTE.stoneTrim : stoneTone(x, y, z, true), 'ashlar');
-    paintBox(g, 110, 5, 19, 110, 11, 73, 'ashlar', (x, y, z) => y === 11 ? PALETTE.stoneTrim : stoneTone(x, y, z, true), 'ashlar');
-    paintBox(g, 13, 5, 75, 44, 11, 75, 'ashlar', (x, y, z) => y === 11 ? PALETTE.stoneTrim : stoneTone(x, y, z, true), 'ashlar');
-    paintBox(g, 77, 5, 75, 108, 11, 75, 'ashlar', (x, y, z) => y === 11 ? PALETTE.stoneTrim : stoneTone(x, y, z, true), 'ashlar');
-    paintBox(g, 13, 5, 17, 44, 11, 17, 'ashlar', (x, y, z) => y === 11 ? PALETTE.stoneTrim : stoneTone(x, y, z, true), 'ashlar');
-    paintBox(g, 77, 5, 17, 108, 11, 17, 'ashlar', (x, y, z) => y === 11 ? PALETTE.stoneTrim : stoneTone(x, y, z, true), 'ashlar');
+    // ArchitecturalRelief (`wallFrame`, `steppedPier`, `archRing`) across all 4 bastion facades
+    const frontStamp = wallFrame(g, 'front', BODY_Z1);
+    const rearStamp = wallFrame(g, 'rear', BODY_Z0);
+    const leftStamp = wallFrame(g, 'left', BODY_X0);
+    const rightStamp = wallFrame(g, 'right', BODY_X1);
 
-    // Horizontal stone stringcourses & riveted forged-iron / bronze tie-bands wrapping all 4 walls
-    for (const bandY of [13, 31, 48]) {
-        const col = bandY === 31 ? PALETTE.bronzeDark : PALETTE.ironDark;
-        paintBox(g, 11, bandY, 17, 11, bandY, 75, 'metal', col, 'metal');
-        paintBox(g, 110, bandY, 17, 110, bandY, 75, 'metal', col, 'metal');
-        paintBox(g, 11, bandY, 75, 44, bandY, 75, 'metal', col, 'metal');
-        paintBox(g, 77, bandY, 75, 110, bandY, 75, 'metal', col, 'metal');
-        paintBox(g, 11, bandY, 17, 44, bandY, 17, 'metal', col, 'metal');
-        paintBox(g, 77, bandY, 17, 110, bandY, 17, 'metal', col, 'metal');
+    for (const stamp of [leftStamp, rightStamp]) {
+        stamp(BODY_Z0 + 2, FLOOR1, 0, BODY_Z1 - 2, 18, 2, stoneDarkFn);
+        stamp(BODY_Z0 + 2, 18, 0, BODY_Z1 - 2, 19, 2, stoneTrimFn);
+        for (const pz of [40, 58, 86, 104]) {
+            steppedPier(stamp, { center: pz, base: FLOOR1, spring: 80, half: 2, stone: stoneDarkFn, trim: stoneTrimFn });
+        }
     }
-
-    // Side-wall vertical stone pilasters & iron rivet bosses (West x=10..11, East x=110..111)
-    for (const pz of [25, 36, 54, 65]) {
-        paintBox(g, 10, 5, pz, 11, 50, pz + 2, 'ashlar', (x, y, z) =>
-            (y === 12 || y === 30 || y === 50) ? PALETTE.stoneTrim : stoneTone(x, y, z, y < 16), 'ashlar');
-        paintBox(g, 110, 5, pz, 111, 50, pz + 2, 'ashlar', (x, y, z) =>
-            (y === 12 || y === 30 || y === 50) ? PALETTE.stoneTrim : stoneTone(x, y, z, y < 16), 'ashlar');
-        // Bronze/iron pilaster clamping rings
-        for (const ry of [18, 36, 46]) {
-            paintBox(g, 10, ry, pz, 10, ry + 1, pz + 2, 'metal', PALETTE.ironMid, 'metal');
-            paintBox(g, 111, ry, pz, 111, ry + 1, pz + 2, 'metal', PALETTE.ironMid, 'metal');
+    for (const stamp of [frontStamp, rearStamp]) {
+        stamp(BODY_X0 + 2, FLOOR1, 0, 70, 18, 2, stoneDarkFn);
+        stamp(123, FLOOR1, 0, BODY_X1 - 2, 18, 2, stoneDarkFn);
+        for (const px of [30, 58, 134, 162]) {
+            steppedPier(stamp, { center: px, base: 19, spring: 80, half: 2, stone: stoneWarmFn, trim: stoneTrimFn });
         }
     }
 
-    // Front & rear mid-bastion vertical pilasters & recessed decorative relief panels
-    for (const px of [19, 36, 84, 101]) {
-        paintBox(g, px, 12, 75, px + 1, 50, 75, 'ashlar', (x, y, z) => stoneTone(x, y, z, false), 'ashlar');
-        paintBox(g, px, 12, 17, px + 1, 50, 17, 'ashlar', (x, y, z) => stoneTone(x, y, z, false), 'ashlar');
-    }
-    // Bronze heraldic shield bosses flanking upper front & rear arch spandrels
-    for (const sx of [41, 78]) {
-        paintBox(g, sx, 38, 75, sx + 2, 42, 76, 'metal', PALETTE.bronzeDark, 'metal');
-        paintBox(g, sx + 1, 39, 76, sx + 1, 41, 76, 'metal', PALETTE.bronzeGear, 'metal');
-        paintBox(g, sx, 38, 16, sx + 2, 42, 17, 'metal', PALETTE.bronzeDark, 'metal');
-        paintBox(g, sx + 1, 39, 16, sx + 1, 41, 16, 'metal', PALETTE.bronzeGear, 'metal');
+    // Horizontal forged-iron / bronze tie-bands wrapping all 4 walls
+    for (const bandY of [21, 50, 77]) {
+        const col = bandY === 50 ? PALETTE.bronzeDark : PALETTE.ironDark;
+        paintBox(g, BODY_X0 - 1, bandY, BODY_Z0 - 1, BODY_X0 - 1, bandY + 1, BODY_Z1 + 1, 'metal', col, 'metal');
+        paintBox(g, BODY_X1 + 1, bandY, BODY_Z0 - 1, BODY_X1 + 1, bandY + 1, BODY_Z1 + 1, 'metal', col, 'metal');
+        paintBox(g, BODY_X0 - 1, bandY, BODY_Z1 + 1, 70, bandY + 1, BODY_Z1 + 1, 'metal', col, 'metal');
+        paintBox(g, 123, bandY, BODY_Z1 + 1, BODY_X1 + 1, bandY + 1, BODY_Z1 + 1, 'metal', col, 'metal');
+        paintBox(g, BODY_X0 - 1, bandY, BODY_Z0 - 1, 70, bandY + 1, BODY_Z0 - 1, 'metal', col, 'metal');
+        paintBox(g, 123, bandY, BODY_Z0 - 1, BODY_X1 + 1, bandY + 1, BODY_Z0 - 1, 'metal', col, 'metal');
     }
 
-    // 3. Carve central vaulted carriageway (x = 46..75, z = 18..74, y = 5..44)
-    const archCx = 60.5;
-    const archCy = 29.0;
-    const archR = 15.0;
-    for (let x = 46; x <= 75; x++) {
-        for (let y = 5; y <= 45; y++) {
+    // Bronze heraldic shield bosses flanking upper front & rear arch spandrels
+    for (const sx of [66, 125]) {
+        paintBox(g, sx, 61, BODY_Z1 + 1, sx + 3, 67, BODY_Z1 + 2, 'metal', PALETTE.bronzeDark, 'metal');
+        paintBox(g, sx + 1, 62, BODY_Z1 + 2, sx + 2, 66, BODY_Z1 + 2, 'metal', PALETTE.bronzeGear, 'metal');
+        paintBox(g, sx, 61, BODY_Z0 - 2, sx + 3, 67, BODY_Z0 - 1, 'metal', PALETTE.bronzeDark, 'metal');
+        paintBox(g, sx + 1, 62, BODY_Z0 - 2, sx + 2, 66, BODY_Z0 - 2, 'metal', PALETTE.bronzeGear, 'metal');
+    }
+
+    // 3. Carve central vaulted carriageway (x = 74..120, z = BODY_Z0..BODY_Z1, y = 8..70)
+    const archCx = 97.0;
+    const archCy = 46.0;
+    const archR = 24.0;
+    for (let x = 74; x <= 120; x++) {
+        for (let y = FLOOR1; y <= 72; y++) {
             const inside = y <= archCy || Math.hypot(x - archCx, y - archCy) <= archR;
             if (inside) {
-                for (let z = 17; z <= 75; z++) {
+                for (let z = BODY_Z0 - 2; z <= BODY_Z1 + 2; z++) {
                     g.clear(x, y, z);
                 }
             }
@@ -578,258 +584,264 @@ function buildBaseGrid() {
     }
 
     // Recessed portcullis vertical guide channels in carriageway walls & vault slot
-    paintBox(g, 45, 5, 44, 45, 44, 48, 'metal', PALETTE.ironDark, 'metal');
-    paintBox(g, 76, 5, 44, 76, 44, 48, 'metal', PALETTE.ironDark, 'metal');
-    clearBox(g, 46, 30, 45, 75, 54, 47);
-    // Arch voussoir rings on front (+Z) and rear (-Z) facades with alternating dark/warm/trim stones
-    for (let x = 43; x <= 78; x++) {
-        for (let y = 28; y <= 47; y++) {
-            const d = Math.hypot(x - archCx, y - archCy);
-            if (d >= archR - 0.2 && d <= archR + 2.8) {
-                const seg = Math.floor((Math.atan2(y - archCy, x - archCx) + Math.PI) * 5);
-                const col = seg % 3 === 0 ? PALETTE.stoneTrim : seg % 3 === 1 ? PALETTE.stoneDark : PALETTE.stoneWarm;
-                g.set(x, y, 75, samplePaint('ashlar', col, x, y, 75), 'ashlar');
-                g.set(x, y, 17, samplePaint('ashlar', col, x, y, 17), 'ashlar');
-                if (d >= archR + 1.8) {
-                    g.set(x, y, 76, samplePaint('metal', PALETTE.ironMid, x, y, 76), 'metal');
-                    g.set(x, y, 16, samplePaint('metal', PALETTE.ironMid, x, y, 16), 'metal');
-                }
-            }
-        }
-    }
-    // Front & rear arch keystone rune locks (emissive_rune 4x3x2, anchored into bronze-trimmed header)
-    paintBox(g, 58, 45, 74, 63, 50, 76, 'metal', PALETTE.bronzeDark, 'metal');
-    paintBox(g, 59, 46, 75, 62, 48, 76, 'emissive_rune', PALETTE.runeCyan, 'emissive_rune');
-    paintBox(g, 58, 45, 16, 63, 50, 18, 'metal', PALETTE.bronzeDark, 'metal');
-    paintBox(g, 59, 46, 16, 62, 48, 17, 'emissive_rune', PALETTE.runeCyan, 'emissive_rune');
+    paintBox(g, 72, FLOOR1, 70, 73, 70, 77, 'metal', PALETTE.ironDark, 'metal');
+    paintBox(g, 121, FLOOR1, 70, 122, 70, 77, 'metal', PALETTE.ironDark, 'metal');
+    clearBox(g, 74, 48, 72, 120, PLATE, 75);
 
-    // Interior vaulted carriageway twin wall sconces (glowing through arch from front/rear)
-    for (const cz of [28, 64]) {
-        paintBox(g, 46, 19, cz, 47, 20, cz + 2, 'metal', PALETTE.ironDark, 'metal');
-        paintBox(g, 46, 21, cz, 47, 23, cz + 1, 'emissive_glow', PALETTE.lampAlarm, 'emissive_glow');
-        paintBox(g, 74, 19, cz, 75, 20, cz + 2, 'metal', PALETTE.ironDark, 'metal');
-        paintBox(g, 74, 21, cz, 75, 23, cz + 1, 'emissive_glow', PALETTE.lampAlarm, 'emissive_glow');
+    // Monumental arch voussoir rings via ArchitecturalRelief `archRing` on Front (+Z) & Rear (-Z)
+    archRing(frontStamp, {
+        center: 97,
+        spring: 46,
+        radius: 24,
+        thickness: 5,
+        depth: 3,
+        stone: stoneTrimFn,
+        joint: basaltFn,
+        key: ironMidFn,
+    });
+    archRing(rearStamp, {
+        center: 97,
+        spring: 46,
+        radius: 24,
+        thickness: 5,
+        depth: 3,
+        stone: stoneTrimFn,
+        joint: basaltFn,
+        key: ironMidFn,
+    });
+
+    // Front & rear arch keystone rune locks (emissive_rune, anchored into bronze-trimmed header)
+    paintBox(g, 93, 72, BODY_Z1, 101, 80, BODY_Z1 + 3, 'metal', PALETTE.bronzeDark, 'metal');
+    paintBox(g, 94, 74, BODY_Z1 + 2, 100, 77, BODY_Z1 + 3, 'emissive_rune', PALETTE.runeCyan, 'emissive_rune');
+    paintBox(g, 93, 72, BODY_Z0 - 3, 101, 80, BODY_Z0, 'metal', PALETTE.bronzeDark, 'metal');
+    paintBox(g, 94, 74, BODY_Z0 - 3, 100, 77, BODY_Z0 - 2, 'emissive_rune', PALETTE.runeCyan, 'emissive_rune');
+
+    // Interior vaulted carriageway twin wall sconces
+    for (const cz of [45, 102]) {
+        paintBox(g, 74, 30, cz, 75, 32, cz + 3, 'metal', PALETTE.ironDark, 'metal');
+        paintBox(g, 74, 33, cz, 75, 37, cz + 2, 'emissive_glow', PALETTE.lampAlarm, 'emissive_glow');
+        paintBox(g, 118, 30, cz, 120, 32, cz + 3, 'metal', PALETTE.ironDark, 'metal');
+        paintBox(g, 118, 33, cz, 120, 37, cz + 2, 'emissive_glow', PALETTE.lampAlarm, 'emissive_glow');
     }
 
     // 4. Hollow walkable bastion guardrooms (West: winch room; East: counterweight armory)
-    clearBox(g, 18, 5, 24, 39, 27, 68);
-    clearBox(g, 82, 5, 24, 103, 27, 68);
-    clearBox(g, 40, 5, 39, 45, 23, 53);
-    clearBox(g, 76, 5, 39, 81, 23, 53);
-    clearBox(g, 24, 5, 17, 34, 23, 23);
-    paintBox(g, 40, 24, 38, 45, 25, 54, 'timber', PALETTE.timberDark, 'timber');
-    paintBox(g, 76, 24, 38, 81, 25, 54, 'timber', PALETTE.timberDark, 'timber');
-    paintBox(g, 23, 24, 17, 35, 25, 23, 'timber', PALETTE.timberDark, 'timber');
+    clearBox(g, 29, FLOOR1, 38, 62, 43, 109);
+    clearBox(g, 131, FLOOR1, 38, 165, 43, 109);
+    clearBox(g, 64, FLOOR1, 62, 72, 37, 85);
+    clearBox(g, 122, FLOOR1, 62, 130, 37, 85);
+    clearBox(g, 38, FLOOR1, 27, 54, 37, 37);
+    paintBox(g, 64, 38, 61, 72, 40, 86, 'timber', PALETTE.timberDark, 'timber');
+    paintBox(g, 122, 38, 61, 130, 40, 86, 'timber', PALETTE.timberDark, 'timber');
+    paintBox(g, 37, 38, 27, 56, 40, 37, 'timber', PALETTE.timberDark, 'timber');
 
     // Interior furnishings (West: winch lever console + guard bench; East: counterweight stone box + armory chest)
-    paintBox(g, 20, 5, 42, 26, 11, 50, 'metal', PALETTE.ironMid, 'metal');
-    paintBox(g, 21, 12, 44, 24, 18, 48, 'metal', PALETTE.bronzeGear, 'metal');
-    paintBox(g, 25, 11, 45, 26, 19, 46, 'metal', PALETTE.ironRivet, 'metal');
-    paintBox(g, 20, 5, 27, 25, 9, 34, 'timber', PALETTE.timberMid, 'timber');
-    paintBox(g, 94, 5, 41, 101, 12, 51, 'timber', PALETTE.timberDark, 'timber');
-    paintBox(g, 94, 12, 41, 101, 13, 51, 'metal', PALETTE.ironRivet, 'metal');
-    paintBox(g, 96, 10, 44, 99, 11, 48, 'metal', PALETTE.bronzeGear, 'metal');
-    paintBox(g, 88, 5, 26, 98, 22, 34, 'ashlar', PALETTE.stoneDark, 'ashlar');
-    paintBox(g, 88, 12, 26, 98, 14, 34, 'metal', PALETTE.ironMid, 'metal');
+    paintBox(g, 32, FLOOR1, 67, 42, 18, 80, 'metal', PALETTE.ironMid, 'metal');
+    paintBox(g, 34, 19, 70, 38, 29, 77, 'metal', PALETTE.bronzeGear, 'metal');
+    paintBox(g, 40, 18, 72, 42, 30, 74, 'metal', PALETTE.ironRivet, 'metal');
+    paintBox(g, 32, FLOOR1, 43, 40, 14, 54, 'timber', PALETTE.timberMid, 'timber');
+    paintBox(g, 150, FLOOR1, 66, 162, 19, 82, 'timber', PALETTE.timberDark, 'timber');
+    paintBox(g, 150, 19, 66, 162, 21, 82, 'metal', PALETTE.ironRivet, 'metal');
+    paintBox(g, 154, 16, 70, 158, 18, 77, 'metal', PALETTE.bronzeGear, 'metal');
+    paintBox(g, 141, FLOOR1, 42, 157, 35, 54, 'ashlar', PALETTE.stoneDark, 'ashlar');
+    paintBox(g, 141, 19, 42, 157, 22, 54, 'metal', PALETTE.ironMid, 'metal');
 
     // 5. Window embrasures (matching 8 bastion glassPanes) with framed sills, headers & iron mullions
-    for (const cx of [28, 92]) {
-        clearBox(g, cx - 2, 15, 70, cx + 3, 25, 75);
-        paintBox(g, cx - 3, 14, 73, cx + 4, 14, 76, 'ashlar', PALETTE.stoneTrim, 'ashlar');
-        paintBox(g, cx - 3, 26, 73, cx + 4, 26, 76, 'ashlar', PALETTE.stoneTrim, 'ashlar');
-        paintBox(g, cx - 3, 15, 74, cx - 3, 25, 75, 'ashlar', PALETTE.basaltDeep, 'ashlar');
-        paintBox(g, cx + 4, 15, 74, cx + 4, 25, 75, 'ashlar', PALETTE.basaltDeep, 'ashlar');
-        paintBox(g, cx, 15, 74, cx + 1, 25, 74, 'metal', PALETTE.ironDark, 'metal');
+    for (const cx of [45, 147]) {
+        clearBox(g, cx - 4, 24, 112, cx + 5, 40, 120);
+        paintBox(g, cx - 5, 22, 116, cx + 6, 23, 121, 'ashlar', PALETTE.stoneTrim, 'ashlar');
+        paintBox(g, cx - 5, 41, 116, cx + 6, 42, 121, 'ashlar', PALETTE.stoneTrim, 'ashlar');
+        paintBox(g, cx - 5, 24, 117, cx - 5, 40, 120, 'ashlar', PALETTE.basaltDeep, 'ashlar');
+        paintBox(g, cx + 6, 24, 117, cx + 6, 40, 120, 'ashlar', PALETTE.basaltDeep, 'ashlar');
+        paintBox(g, cx, 24, 118, cx + 1, 40, 118, 'metal', PALETTE.ironDark, 'metal');
 
-        clearBox(g, cx - 2, 36, 70, cx + 3, 44, 75);
-        paintBox(g, cx - 3, 35, 73, cx + 4, 35, 76, 'ashlar', PALETTE.stoneTrim, 'ashlar');
-        paintBox(g, cx - 3, 45, 73, cx + 4, 45, 76, 'ashlar', PALETTE.stoneTrim, 'ashlar');
-        clearBox(g, cx - 2, 36, 17, cx + 3, 44, 22);
-        paintBox(g, cx - 3, 35, 16, cx + 4, 35, 19, 'ashlar', PALETTE.stoneTrim, 'ashlar');
-        paintBox(g, cx - 3, 45, 16, cx + 4, 45, 19, 'ashlar', PALETTE.stoneTrim, 'ashlar');
+        clearBox(g, cx - 4, 58, 112, cx + 5, 70, 120);
+        paintBox(g, cx - 5, 56, 116, cx + 6, 57, 121, 'ashlar', PALETTE.stoneTrim, 'ashlar');
+        paintBox(g, cx - 5, 71, 116, cx + 6, 72, 121, 'ashlar', PALETTE.stoneTrim, 'ashlar');
+        clearBox(g, cx - 4, 58, 27, cx + 5, 70, 35);
+        paintBox(g, cx - 5, 56, 26, cx + 6, 57, 31, 'ashlar', PALETTE.stoneTrim, 'ashlar');
+        paintBox(g, cx - 5, 71, 26, cx + 6, 72, 31, 'ashlar', PALETTE.stoneTrim, 'ashlar');
     }
     // West & East bastion side windows with carved stone surrounds & iron grilles
-    clearBox(g, 10, 15, 43, 16, 25, 49);
-    paintBox(g, 10, 14, 42, 12, 14, 50, 'ashlar', PALETTE.stoneTrim, 'ashlar');
-    paintBox(g, 10, 26, 42, 12, 26, 50, 'ashlar', PALETTE.stoneTrim, 'ashlar');
-    paintBox(g, 11, 15, 46, 11, 25, 46, 'metal', PALETTE.ironDark, 'metal');
+    clearBox(g, 16, 24, 69, 26, 40, 78);
+    paintBox(g, 16, 22, 67, 20, 23, 80, 'ashlar', PALETTE.stoneTrim, 'ashlar');
+    paintBox(g, 16, 41, 67, 20, 42, 80, 'ashlar', PALETTE.stoneTrim, 'ashlar');
+    paintBox(g, 18, 24, 73, 18, 40, 74, 'metal', PALETTE.ironDark, 'metal');
 
-    clearBox(g, 105, 15, 43, 111, 25, 49);
-    paintBox(g, 109, 14, 42, 111, 14, 50, 'ashlar', PALETTE.stoneTrim, 'ashlar');
-    paintBox(g, 109, 26, 42, 111, 26, 50, 'ashlar', PALETTE.stoneTrim, 'ashlar');
-    paintBox(g, 110, 15, 46, 110, 25, 46, 'metal', PALETTE.ironDark, 'metal');
+    clearBox(g, 168, 24, 69, 178, 40, 78);
+    paintBox(g, 174, 22, 67, 178, 23, 80, 'ashlar', PALETTE.stoneTrim, 'ashlar');
+    paintBox(g, 174, 41, 67, 178, 42, 80, 'ashlar', PALETTE.stoneTrim, 'ashlar');
+    paintBox(g, 176, 24, 73, 176, 40, 74, 'metal', PALETTE.ironDark, 'metal');
 
-    // Upper side-wall glowing rune ward slits (East x=109..110 & West x=11..12, y=37..43, z=44..48)
-    paintBox(g, 10, 36, 43, 12, 44, 49, 'ashlar', PALETTE.basaltDeep, 'ashlar');
-    paintBox(g, 10, 37, 44, 11, 43, 48, 'metal', PALETTE.bronzeDark, 'metal');
-    paintBox(g, 10, 38, 45, 11, 42, 47, 'emissive_rune', PALETTE.runeCyan, 'emissive_rune'); // 2x5x3
+    // Upper side-wall glowing rune ward slits
+    paintBox(g, 16, 58, 69, 20, 70, 78, 'ashlar', PALETTE.basaltDeep, 'ashlar');
+    paintBox(g, 16, 59, 70, 18, 69, 77, 'metal', PALETTE.bronzeDark, 'metal');
+    paintBox(g, 16, 61, 72, 18, 67, 75, 'emissive_rune', PALETTE.runeCyan, 'emissive_rune');
 
-    paintBox(g, 109, 36, 43, 111, 44, 49, 'ashlar', PALETTE.basaltDeep, 'ashlar');
-    paintBox(g, 110, 37, 44, 111, 43, 48, 'metal', PALETTE.bronzeDark, 'metal');
-    paintBox(g, 110, 38, 45, 111, 42, 47, 'emissive_rune', PALETTE.runeCyan, 'emissive_rune'); // 2x5x3
+    paintBox(g, 174, 58, 69, 178, 70, 78, 'ashlar', PALETTE.basaltDeep, 'ashlar');
+    paintBox(g, 176, 59, 70, 178, 69, 77, 'metal', PALETTE.bronzeDark, 'metal');
+    paintBox(g, 176, 61, 72, 178, 67, 75, 'emissive_rune', PALETTE.runeCyan, 'emissive_rune');
 
     // 6. Corner Stepped Buttresses (all 4 corners + flanking arch piers, grounded to plinth)
     const buttressBoxes = [
-        [8, 13, 73, 77],
-        [108, 113, 73, 77],
-        [8, 13, 15, 19],
-        [108, 113, 15, 19],
-        [40, 44, 74, 77],
-        [77, 81, 74, 77],
-        [40, 44, 15, 18],
-        [77, 81, 15, 18],
+        [ENV_X0, 21, 117, 123],
+        [173, ENV_X1, 117, 123],
+        [ENV_X0, 21, 24, 30],
+        [173, ENV_X1, 24, 30],
+        [64, 70, 118, 123],
+        [123, 130, 118, 123],
+        [64, 70, 24, 29],
+        [123, 130, 24, 29],
     ];
     for (const [bx0, bx1, bz0, bz1] of buttressBoxes) {
-        paintBox(g, bx0, 5, bz0, bx1, 28, bz1, 'ashlar', (x, y, z) =>
-            (y === 12 || y === 20) ? PALETTE.basaltDeep : stoneTone(x, y, z, y < 16), 'ashlar');
-        paintBox(g, bx0, 29, bz0, bx1, 30, bz1, 'ashlar', PALETTE.stoneTrim, 'ashlar');
-        paintBox(g, bx0 + 1, 31, bz0, bx1 - 1, 48, bz1, 'ashlar', (x, y, z) => stoneTone(x, y, z, false), 'ashlar');
-        paintBox(g, bx0 + 1, 49, bz0, bx1 - 1, 50, bz1, 'metal', PALETTE.ironMid, 'metal');
+        paintBox(g, bx0, FLOOR1, bz0, bx1, 45, bz1, 'ashlar', (x, y, z) =>
+            (y === 19 || y === 32) ? PALETTE.basaltDeep : stoneTone(x, y, z, y < 26), 'ashlar');
+        paintBox(g, bx0, 46, bz0, bx1, 48, bz1, 'ashlar', PALETTE.stoneTrim, 'ashlar');
+        paintBox(g, bx0 + 2, 49, bz0, bx1 - 2, 77, bz1, 'ashlar', (x, y, z) => stoneTone(x, y, z, false), 'ashlar');
+        paintBox(g, bx0 + 2, 78, bz0, bx1 - 2, 80, bz1, 'metal', PALETTE.ironMid, 'metal');
     }
 
-    // 7. Corbelled Machicolations (y = 51..54) & Parapet Battlements / Crenellations (y = 55..62)
-    for (let x = 14; x <= 107; x += 4) {
-        paintBox(g, x, 51, 75, x + 1, 53, 76, 'ashlar', PALETTE.basaltDeep, 'ashlar');
-        paintBox(g, x, 51, 16, x + 1, 53, 17, 'ashlar', PALETTE.basaltDeep, 'ashlar');
+    // 7. Corbelled Machicolations (y = 81..86) & Parapet Battlements / Crenellations (y = 88..99)
+    for (let x = 22; x <= 171; x += 6) {
+        paintBox(g, x, 81, 120, x + 2, 85, 122, 'ashlar', PALETTE.basaltDeep, 'ashlar');
+        paintBox(g, x, 81, 25, x + 2, 85, 27, 'ashlar', PALETTE.basaltDeep, 'ashlar');
     }
-    for (let z = 20; z <= 71; z += 4) {
-        paintBox(g, 10, 51, z, 11, 53, z + 1, 'ashlar', PALETTE.basaltDeep, 'ashlar');
-        paintBox(g, 110, 51, z, 111, 53, z + 1, 'ashlar', PALETTE.basaltDeep, 'ashlar');
+    for (let z = 32; z <= 114; z += 6) {
+        paintBox(g, 16, 81, z, 18, 85, z + 2, 'ashlar', PALETTE.basaltDeep, 'ashlar');
+        paintBox(g, 176, 81, z, 178, 85, z + 2, 'ashlar', PALETTE.basaltDeep, 'ashlar');
     }
-    paintBox(g, 10, 54, 16, 111, 55, 76, 'ashlar', (x, y, z) =>
-        y === 55 ? PALETTE.stoneTrim : PALETTE.basaltDeep, 'ashlar');
-    for (let x = 12; x <= 109; x++) {
-        const isMerlon = ((x - 12) % 8) < 5;
-        const topY = isMerlon ? 62 : 58;
-        paintBox(g, x, 56, 73, x, topY, 75, 'ashlar', (px, py, pz) =>
+    paintBox(g, 16, 86, 25, 178, 88, 122, 'ashlar', (x, y, z) =>
+        y === 88 ? PALETTE.stoneTrim : PALETTE.basaltDeep, 'ashlar');
+    for (let x = 19; x <= 174; x++) {
+        const isMerlon = ((x - 19) % 13) < 8;
+        const topY = isMerlon ? 99 : 93;
+        paintBox(g, x, 89, 117, x, topY, 120, 'ashlar', (px, py, pz) =>
             py === topY ? PALETTE.basaltDeep : py === topY - 1 ? PALETTE.stoneTrim : stoneTone(px, py, pz, false), 'ashlar');
-        paintBox(g, x, 56, 17, x, topY, 19, 'ashlar', (px, py, pz) =>
+        paintBox(g, x, 89, 27, x, topY, 30, 'ashlar', (px, py, pz) =>
             py === topY ? PALETTE.basaltDeep : py === topY - 1 ? PALETTE.stoneTrim : stoneTone(px, py, pz, false), 'ashlar');
     }
-    for (let z = 19; z <= 73; z++) {
-        const isMerlon = ((z - 19) % 8) < 5;
-        const topY = isMerlon ? 62 : 58;
-        paintBox(g, 11, 56, z, 13, topY, z, 'ashlar', (px, py, pz) =>
+    for (let z = 30; z <= 117; z++) {
+        const isMerlon = ((z - 30) % 13) < 8;
+        const topY = isMerlon ? 99 : 93;
+        paintBox(g, 18, 89, z, 21, topY, z, 'ashlar', (px, py, pz) =>
             py === topY ? PALETTE.basaltDeep : py === topY - 1 ? PALETTE.stoneTrim : stoneTone(px, py, pz, false), 'ashlar');
-        paintBox(g, 108, 56, z, 110, topY, z, 'ashlar', (px, py, pz) =>
+        paintBox(g, 173, 89, z, 176, topY, z, 'ashlar', (px, py, pz) =>
             py === topY ? PALETTE.basaltDeep : py === topY - 1 ? PALETTE.stoneTrim : stoneTone(px, py, pz, false), 'ashlar');
     }
 
-    // Four Corner Battlement Fire Braziers (visible from Front, Rear, AND East/West Side Night views!)
+    // Four Corner Battlement Fire Braziers
     const cornerBraziers = [
-        [11, 62, 72],
-        [107, 62, 72],
-        [11, 62, 17],
-        [107, 62, 17],
+        [18, 99, 115],
+        [171, 99, 115],
+        [18, 99, 27],
+        [171, 99, 27],
     ];
     for (const [bx, by, bz] of cornerBraziers) {
-        paintBox(g, bx, by, bz, bx + 3, by + 1, bz + 3, 'metal', PALETTE.ironDark, 'metal');
-        paintBox(g, bx, by + 2, bz, bx + 3, by + 2, bz + 3, 'metal', PALETTE.bronzeDark, 'metal');
-        paintBox(g, bx + 1, by + 2, bz + 1, bx + 2, by + 4, bz + 2, 'emissive_glow', PALETTE.brazierFire, 'emissive_glow'); // 2x3x2 core
-        // Corner iron cage posts
-        g.set(bx, by + 3, bz, samplePaint('metal', PALETTE.ironMid, bx, by + 3, bz), 'metal');
-        g.set(bx + 3, by + 3, bz, samplePaint('metal', PALETTE.ironMid, bx + 3, by + 3, bz), 'metal');
-        g.set(bx, by + 3, bz + 3, samplePaint('metal', PALETTE.ironMid, bx, by + 3, bz + 3), 'metal');
-        g.set(bx + 3, by + 3, bz + 3, samplePaint('metal', PALETTE.ironMid, bx + 3, by + 3, bz + 3), 'metal');
+        paintBox(g, bx, by, bz, bx + 5, by + 2, bz + 5, 'metal', PALETTE.ironDark, 'metal');
+        paintBox(g, bx, by + 3, bz, bx + 5, by + 3, bz + 5, 'metal', PALETTE.bronzeDark, 'metal');
+        paintBox(g, bx + 1, by + 3, bz + 1, bx + 4, by + 6, bz + 4, 'emissive_glow', PALETTE.brazierFire, 'emissive_glow');
+        paintBox(g, bx, by + 4, bz, bx, by + 5, bz, 'metal', PALETTE.ironMid, 'metal');
+        paintBox(g, bx + 5, by + 4, bz, bx + 5, by + 5, bz, 'metal', PALETTE.ironMid, 'metal');
+        paintBox(g, bx, by + 4, bz + 5, bx, by + 5, bz + 5, 'metal', PALETTE.ironMid, 'metal');
+        paintBox(g, bx + 5, by + 4, bz + 5, bx + 5, by + 5, bz + 5, 'metal', PALETTE.ironMid, 'metal');
     }
 
-    // 8. Overhead Counterweight Winch Gantry House (x = 34..87, z = 28..64, y = 55..72)
-    paintBox(g, 34, 55, 28, 87, 72, 64, 'ashlar', (x, y, z) => {
-        if (x === 34 || x === 35 || x === 86 || x === 87 || z === 28 || z === 64) {
+    // 8. Overhead Counterweight Winch Gantry House (x = 54..139, z = 45..102, y = 88..115)
+    paintBox(g, 54, 88, 45, 139, 115, 102, 'ashlar', (x, y, z) => {
+        if (x <= 56 || x >= 137 || z === 45 || z === 102) {
             return stoneTone(x, y, z, false);
         }
         return PALETTE.stoneDark;
     }, 'ashlar');
-    clearBox(g, 38, 56, 32, 83, 70, 60);
-    for (const bx of [34, 46, 60, 74, 87]) {
-        paintBox(g, bx, 55, 64, bx, 72, 65, 'timber', PALETTE.timberDark, 'timber');
-        paintBox(g, bx, 55, 27, bx, 72, 28, 'timber', PALETTE.timberDark, 'timber');
+    clearBox(g, 61, 90, 51, 133, 112, 96);
+    for (const bx of [54, 74, 96, 118, 139]) {
+        paintBox(g, bx, 88, 102, bx + 1, 115, 104, 'timber', PALETTE.timberDark, 'timber');
+        paintBox(g, bx, 88, 43, bx + 1, 115, 45, 'timber', PALETTE.timberDark, 'timber');
     }
-    for (const bz of [28, 40, 52, 64]) {
-        paintBox(g, 33, 55, bz, 34, 72, bz, 'timber', PALETTE.timberDark, 'timber');
-        paintBox(g, 87, 55, bz, 88, 72, bz, 'timber', PALETTE.timberDark, 'timber');
+    for (const bz of [45, 64, 83, 102]) {
+        paintBox(g, 52, 88, bz, 54, 115, bz + 1, 'timber', PALETTE.timberDark, 'timber');
+        paintBox(g, 139, 88, bz, 141, 115, bz + 1, 'timber', PALETTE.timberDark, 'timber');
     }
-    paintBox(g, 34, 62, 65, 87, 63, 65, 'timber', PALETTE.timberMid, 'timber');
-    paintBox(g, 34, 62, 27, 87, 63, 27, 'timber', PALETTE.timberMid, 'timber');
-    paintBox(g, 33, 62, 28, 33, 63, 64, 'timber', PALETTE.timberMid, 'timber');
-    paintBox(g, 88, 62, 28, 88, 63, 64, 'timber', PALETTE.timberMid, 'timber');
-    clearBox(g, 44, 61, 61, 52, 67, 65);
-    clearBox(g, 69, 61, 61, 77, 67, 65);
-    // Winch gantry East & West side watch lanterns (emissive_glow 2x3x3, visible from side night view)
-    paintBox(g, 31, 61, 44, 33, 62, 48, 'metal', PALETTE.ironDark, 'metal');
-    paintBox(g, 31, 63, 45, 32, 65, 47, 'emissive_glow', PALETTE.lampAlarm, 'emissive_glow');
-    paintBox(g, 31, 66, 45, 33, 66, 47, 'metal', PALETTE.ironRivet, 'metal');
+    paintBox(g, 54, 99, 104, 139, 101, 104, 'timber', PALETTE.timberMid, 'timber');
+    paintBox(g, 54, 99, 43, 139, 101, 43, 'timber', PALETTE.timberMid, 'timber');
+    paintBox(g, 52, 99, 45, 52, 101, 102, 'timber', PALETTE.timberMid, 'timber');
+    paintBox(g, 141, 99, 45, 141, 101, 102, 'timber', PALETTE.timberMid, 'timber');
+    clearBox(g, 70, 98, 97, 83, 107, 104);
+    clearBox(g, 110, 98, 97, 123, 107, 104);
 
-    paintBox(g, 88, 61, 44, 90, 62, 48, 'metal', PALETTE.ironDark, 'metal');
-    paintBox(g, 89, 63, 45, 90, 65, 47, 'emissive_glow', PALETTE.lampAlarm, 'emissive_glow');
-    paintBox(g, 88, 66, 45, 90, 66, 47, 'metal', PALETTE.ironRivet, 'metal');
+    // Winch gantry East & West side watch lanterns
+    paintBox(g, 49, 98, 70, 53, 100, 77, 'metal', PALETTE.ironDark, 'metal');
+    paintBox(g, 49, 101, 72, 51, 104, 75, 'emissive_glow', PALETTE.lampAlarm, 'emissive_glow');
+    paintBox(g, 49, 105, 72, 53, 106, 75, 'metal', PALETTE.ironRivet, 'metal');
 
-    // Front alarm-bell timber projection bracket (z = 64..73, y = 66..68)
-    paintBox(g, 58, 66, 64, 63, 68, 73, 'timber', PALETTE.timberDark, 'timber');
-    paintBox(g, 59, 64, 65, 62, 65, 69, 'timber', PALETTE.timberMid, 'timber');
+    paintBox(g, 141, 98, 70, 144, 100, 77, 'metal', PALETTE.ironDark, 'metal');
+    paintBox(g, 142, 101, 72, 144, 104, 75, 'emissive_glow', PALETTE.lampAlarm, 'emissive_glow');
+    paintBox(g, 141, 105, 72, 144, 106, 75, 'metal', PALETTE.ironRivet, 'metal');
 
-    // 9. Pitched Dark Slate Gable Roof over Winch Gantry (y = 73..84, stepped 1 voxel per layer)
-    for (let step = 0; step <= 11; step++) {
-        const y = 73 + step;
-        const z0 = 26 + step;
-        const z1 = 66 - step;
+    // Front alarm-bell timber projection bracket
+    paintBox(g, 93, 106, 102, 101, 109, 117, 'timber', PALETTE.timberDark, 'timber');
+    paintBox(g, 94, 102, 104, 100, 105, 110, 'timber', PALETTE.timberMid, 'timber');
+
+    // 9. Pitched Dark Slate Gable Roof over Winch Gantry (y = 116..135)
+    for (let step = 0; step <= 19; step++) {
+        const y = 116 + step;
+        const z0 = 42 + Math.round(step * 1.6);
+        const z1 = 105 - Math.round(step * 1.6);
         if (z0 > z1) break;
-        const x0 = 32;
-        const x1 = 89;
+        const x0 = 51;
+        const x1 = 142;
         paintBox(g, x0, y, z0, x1, y, z1, 'tile', (px, py, pz) =>
-            (pz === z0 || pz === z1 || px === x0 || px === x1) ? PALETTE.slateEdge : ((px + step) % 4 === 0 ? PALETTE.basaltDeep : PALETTE.slateDark),
+            (pz === z0 || pz === z1 || px === x0 || px === x1) ? PALETTE.slateEdge : ((px + step) % 6 === 0 ? PALETTE.basaltDeep : PALETTE.slateDark),
             'tile',
         );
-        if (step < 10) {
-            paintBox(g, 34, y, z0 + 1, 35, y, z1 - 1, 'timber', PALETTE.timberMid, 'timber');
-            paintBox(g, 86, y, z0 + 1, 87, y, z1 - 1, 'timber', PALETTE.timberMid, 'timber');
+        if (step < 17) {
+            paintBox(g, 54, y, z0 + 1, 56, y, z1 - 1, 'timber', PALETTE.timberMid, 'timber');
+            paintBox(g, 137, y, z0 + 1, 139, y, z1 - 1, 'timber', PALETTE.timberMid, 'timber');
         }
     }
-    paintBox(g, 32, 85, 45, 89, 85, 47, 'metal', PALETTE.ironDark, 'metal');
-    for (const fx of [35, 60, 86]) {
-        paintBox(g, fx, 86, 46, fx + 1, 87, 46, 'metal', PALETTE.bronzeGear, 'metal');
+    paintBox(g, 51, 136, 72, 142, 137, 75, 'metal', PALETTE.ironDark, 'metal');
+    for (const fx of [56, 96, 137]) {
+        paintBox(g, fx, 138, 73, fx + 2, 140, 74, 'metal', PALETTE.bronzeGear, 'metal');
     }
 
-    // 10. Banner mounting crossbars (anchored to stone facades at z = 74..76 and z = 16..18)
-    for (const bx of [37, 84]) {
-        paintBox(g, bx - 5, 53, 74, bx + 5, 54, 76, 'metal', PALETTE.ironMid, 'metal');
-        paintBox(g, bx - 5, 53, 16, bx + 5, 54, 18, 'metal', PALETTE.ironMid, 'metal');
+    // 10. Banner mounting crossbars
+    for (const bx of [59, 134]) {
+        paintBox(g, bx - 8, 85, 118, bx + 8, 86, 121, 'metal', PALETTE.ironMid, 'metal');
+        paintBox(g, bx - 8, 85, 26, bx + 8, 86, 29, 'metal', PALETTE.ironMid, 'metal');
     }
 
-    // 11. Eight Iron-Caged Dungeon Wall Sconces (4 Front/Rear + 4 East/West Side, emissive_glow 3x3x3)
+    // 11. Eight Iron-Caged Dungeon Wall Sconces
     const frontRearTorches = [
-        [40, 26, 76, 74, 77],
-        [81, 26, 76, 74, 77],
-        [40, 26, 15, 15, 18],
-        [81, 26, 15, 15, 18],
+        [64, 42, 121, 118, 123],
+        [130, 42, 121, 118, 123],
+        [64, 42, 24, 24, 29],
+        [130, 42, 24, 24, 29],
     ];
     for (const [tx, ty, tz, bz0, bz1] of frontRearTorches) {
-        paintBox(g, tx, ty - 2, bz0, tx + 2, ty - 1, bz1, 'metal', PALETTE.ironDark, 'metal');
-        paintBox(g, tx, ty, tz, tx + 2, ty + 2, tz + 2, 'emissive_glow', PALETTE.lampAlarm, 'emissive_glow');
-        paintBox(g, tx, ty + 3, tz, tx + 2, ty + 3, tz + 2, 'metal', PALETTE.ironRivet, 'metal');
+        paintBox(g, tx, ty - 3, bz0, tx + 3, ty - 1, bz1, 'metal', PALETTE.ironDark, 'metal');
+        paintBox(g, tx, ty, tz, tx + 3, ty + 3, tz + 3, 'emissive_glow', PALETTE.lampAlarm, 'emissive_glow');
+        paintBox(g, tx, ty + 4, tz, tx + 3, ty + 5, tz + 3, 'metal', PALETTE.ironRivet, 'metal');
     }
-    // Four East & West exterior stone-bracketed lanterns (strictly within ENV_X0=8..ENV_X1=113)
     const sideWallLanterns = [
-        [9, 25, 31, 9, 12],
-        [9, 25, 59, 9, 12],
-        [110, 25, 31, 109, 112],
-        [110, 25, 59, 109, 112],
+        [14, 40, 50, 14, 19],
+        [14, 40, 94, 14, 19],
+        [176, 40, 50, 174, 179],
+        [176, 40, 94, 174, 179],
     ];
     for (const [lx, ly, lz, bx0, bx1] of sideWallLanterns) {
-        paintBox(g, bx0, ly - 2, lz, bx1, ly - 1, lz + 2, 'metal', PALETTE.ironDark, 'metal');
-        paintBox(g, lx, ly, lz, lx + 2, ly + 2, lz + 2, 'emissive_glow', PALETTE.lampAlarm, 'emissive_glow');
-        paintBox(g, lx, ly + 3, lz, lx + 2, ly + 3, lz + 2, 'metal', PALETTE.ironRivet, 'metal');
+        paintBox(g, bx0, ly - 3, lz, bx1, ly - 1, lz + 3, 'metal', PALETTE.ironDark, 'metal');
+        paintBox(g, lx, ly, lz, lx + 3, ly + 3, lz + 3, 'emissive_glow', PALETTE.lampAlarm, 'emissive_glow');
+        paintBox(g, lx, ly + 4, lz, lx + 3, ly + 5, lz + 3, 'metal', PALETTE.ironRivet, 'metal');
     }
 
-    // 12. Front-East Dry-Masonry Subterranean Drainage Culvert (z = 75..85, zero baked water voxels)
-    paintBox(g, 89, 0, 75, 111, 1, 85, 'ashlar', (x, y, z) => stoneTone(x, y, z, true), 'ashlar');
-    paintBox(g, 89, 2, 75, 90, 6, 85, 'ashlar', (x, y, z) => y === 6 ? PALETTE.stoneTrim : stoneTone(x, y, z, true), 'ashlar');
-    paintBox(g, 110, 2, 75, 111, 6, 85, 'ashlar', (x, y, z) => y === 6 ? PALETTE.stoneTrim : stoneTone(x, y, z, true), 'ashlar');
-    paintBox(g, 89, 2, 84, 111, 6, 85, 'ashlar', (x, y, z) => y === 6 ? PALETTE.stoneTrim : stoneTone(x, y, z, true), 'ashlar');
-    paintBox(g, 89, 2, 75, 111, 6, 76, 'ashlar', (x, y, z) => y === 6 ? PALETTE.stoneTrim : stoneTone(x, y, z, true), 'ashlar');
-    // Iron-mouthed gargoyle drain spout on east bastion wall (z = 74..77, y = 15..18)
-    paintBox(g, 98, 15, 74, 102, 18, 76, 'ashlar', PALETTE.basaltDeep, 'ashlar');
-    paintBox(g, 99, 16, 75, 101, 17, 77, 'metal', PALETTE.ironMid, 'metal');
+    // 12. Front-East Dry-Masonry Subterranean Drainage Culvert (z = 120..136, zero baked water voxels)
+    paintBox(g, 142, 0, 120, 178, 2, ENV_Z1, 'ashlar', (x, y, z) => stoneTone(x, y, z, true), 'ashlar');
+    paintBox(g, 142, 3, 120, 144, 10, ENV_Z1, 'ashlar', (x, y, z) => y === 10 ? PALETTE.stoneTrim : stoneTone(x, y, z, true), 'ashlar');
+    paintBox(g, 176, 3, 120, 178, 10, ENV_Z1, 'ashlar', (x, y, z) => y === 10 ? PALETTE.stoneTrim : stoneTone(x, y, z, true), 'ashlar');
+    paintBox(g, 142, 3, 134, 178, 10, ENV_Z1, 'ashlar', (x, y, z) => y === 10 ? PALETTE.stoneTrim : stoneTone(x, y, z, true), 'ashlar');
+    paintBox(g, 142, 3, 120, 178, 10, 122, 'ashlar', (x, y, z) => y === 10 ? PALETTE.stoneTrim : stoneTone(x, y, z, true), 'ashlar');
+    // Iron-mouthed gargoyle drain spout on east bastion wall
+    paintBox(g, 157, 24, 118, 163, 29, 122, 'ashlar', PALETTE.basaltDeep, 'ashlar');
+    paintBox(g, 158, 26, 120, 162, 28, 123, 'metal', PALETTE.ironMid, 'metal');
 
     return g;
 }
@@ -864,9 +876,9 @@ export function build(id = entryId, ctx = {}) {
         kineticParts,
     });
 
-    attachKineticChild(handle, GRATE_NODE, grateGrid, [wx(60.5), wy(4), wz(46)], [wx(60.5), wy(4), wz(46)], lodLevel);
-    attachKineticChild(handle, RATCHET_NODE, ratchetGrid, [wx(60.5), wy(55), wz(46)], [wx(60.5), wy(62), wz(46)], lodLevel);
-    attachKineticChild(handle, BELL_NODE, bellGrid, [wx(60.5), wy(56), wz(71)], [wx(60.5), wy(65), wz(71)], lodLevel);
+    attachKineticChild(handle, GRATE_NODE, grateGrid, [wx(97), wy(6), wz(74)], [wx(97), wy(6), wz(74)], lodLevel);
+    attachKineticChild(handle, RATCHET_NODE, ratchetGrid, [wx(97), wy(88), wz(74)], [wx(97), wy(99), wz(74)], lodLevel);
+    attachKineticChild(handle, BELL_NODE, bellGrid, [wx(97), wy(90), wz(114)], [wx(97), wy(104), wz(114)], lodLevel);
 
     return handle;
 }

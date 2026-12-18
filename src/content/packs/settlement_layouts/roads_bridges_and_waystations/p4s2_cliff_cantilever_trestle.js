@@ -1,29 +1,35 @@
 /**
  * @file src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_cliff_cantilever_trestle.js
- * Phase 4 Wave P4B15 (Seat neon02) Building Asset Upgrade:
+ * Unified Variant B Architectural Mastercraft Upgrade (U1A01):
  * `c10_rdw_cliff_cantilever_trestle` - 山崖挑栈桥 (Cliffside Cantilever Timber Trestle).
  *
- * Mountain Civil Engineering & Interactive Upgrades:
- *  - Massive stratified granite cliff-retaining wall grounded continuously at `y = 0`
- *    (`13.8m x 7.7m x 6.4m`, VS = 0.1m, front +Z chasm view), reinforced by battered
- *    masonry buttresses, stepped rock strata, mossy seepage ledges, and twin trailhead
- *    stone portal abutments.
+ * 0.0625m (1/16m) Micro-Voxel Civil Engineering & Interactive Architecture:
+ *  - Stratified granite cliff-retaining wall grounded continuously at `y = 0`
+ *    (`13.6m x 7.7m x 6.3m`, VS = 0.0625m, front +Z chasm view), reinforced by
+ *    `ArchitecturalRelief` stepped retaining piers, carved west/east trailhead stone
+ *    portal arches (`archRing` + `steppedPier`), a recessed spring-trough arch niche,
+ *    stepped rock strata, and mossy seepage ledges.
  *  - Seven deep-socketed horizontal pine cantilever girders braced by continuous
- *    6-connected diagonal knee-brace struts and forged-iron bolt straps carrying a
- *    walkable planked mountain roadway (`3.0m` above cliff base) with pierced outer
- *    safety balustrades and an overhanging mono-pitch rockfall-shelter slate gallery roof.
+ *    6-connected diagonal knee-brace struts with forged-iron collar hoops and bolt
+ *    straps carrying a walkable planked mountain roadway (`3.0m` above cliff base)
+ *    with pierced outer balustrades, stepped post capitals, and an overhanging
+ *    mono-pitch rockfall-shelter slate gallery roof with dense exposed rafter tails.
  *  - Central cliffside dry-masonry spring drinking trough (`waterLayout` v2 pool +
  *    cliff-seep bronze spout `pour` flow, zero static water voxels), 4 fixed trailhead
- *    iron lanterns (`emissive_glow` 3x3x3 + 8 `glassPanes`), 4 mountain-pass wind
- *    pennants (`clothParts`, `pin: 'top'`), and 3 separable kinetic sub-meshes:
- *    operable `trestle_pass_barrier` (`actuator`+`rotate`) and twin oscillating
- *    gale lanterns (`trestle_west_gale_lantern`, `trestle_east_gale_lantern`).
+ *    iron lanterns (`emissive_glow` + 8 `glassPanes`), 4 mountain-pass wind pennants
+ *    (`clothParts`, `pin: 'top'`), and 3 separable kinetic sub-meshes:
+ *    `trestle_pass_barrier`, `trestle_west_gale_lantern`, `trestle_east_gale_lantern`.
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
 } from '../../../../core/VoxelCraftKernel.js';
+import {
+  archRing,
+  steppedPier,
+  wallFrame,
+} from '../../../../core/ArchitecturalRelief.js';
 import {
   finish,
   grid,
@@ -32,22 +38,22 @@ import {
 
 export const entryId = 'c10_rdw_cliff_cantilever_trestle';
 
-const VS = 0.1; // 0.10m per voxel
-const W = 148;
-const H = 86;
-const D = 76;
+const VS = 0.0625; // 1/16m per voxel (scaled 1.6x from 0.10m baseline)
+const W = 237;
+const H = 138;
+const D = 122;
 
-const DECK_Y = 30; // 3.0m walkable cantilever plank roadway
-const PLATE_Y = 58; // 5.8m gallery outer eaves plate
+const DECK_Y = 48; // 3.0m walkable cantilever plank roadway
+const PLATE_Y = 93; // 5.8125m gallery outer eaves plate
 
 // Cliffside spring dry-masonry drinking trough (zero static water voxels)
-const POOL_X0 = 66;
-const POOL_X1 = 80;
-const POOL_Z0 = 28;
-const POOL_Z1 = 35;
-const POOL_FLOOR_Y = 31;
-const POOL_LEVEL_Y = 34;
-const POOL_RIM_Y = 36;
+const POOL_X0 = 106;
+const POOL_X1 = 128;
+const POOL_Z0 = 45;
+const POOL_Z1 = 56;
+const POOL_FLOOR_Y = 50;
+const POOL_LEVEL_Y = 54;
+const POOL_RIM_Y = 58;
 
 const GATE_NODE = 'trestle_pass_barrier';
 const WEST_LANTERN_NODE = 'trestle_west_gale_lantern';
@@ -270,169 +276,314 @@ function buildKineticSubNode(name, subGrid, pivot, lodLevel) {
 export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
 
-  // Immediately evaluated mountain cliff, pine timber & slate palette (16 distinct colors)
+  // Rich mountain cliff, pine timber, slate & forged metal paint() palette
   const cliffBasalt = paint('ashlar', 0x3b424a);
   const cliffGranite = paint('ashlar', 0x57606a);
   const cliffStrata = paint('ashlar', 0x767f88);
   const cliffAshlar = paint('ashlar', 0xa8a59c);
+  const sandstoneKey = paint('ashlar', 0xc2b8a3);
   const cliffMoss = paint('plaster', 0x3f5e42);
+  const cliffLichen = paint('plaster', 0x6c7a56);
   const pineDark = paint('timber', 0x3c291b);
   const pineBeam = paint('timber', 0x583e28);
   const pinePlank = paint('timber', 0x7e5c3e);
   const pineLight = paint('timber', 0xa47f58);
+  const pineWeathered = paint('timber', 0x6b5039);
   const pineEnd = paint('endgrain', 0xd1af7d);
   const slateRoof = paint('tile', 0x344452);
   const slateLight = paint('tile', 0x4d6274);
+  const slateRidge = paint('tile', 0x2a3743);
   const copperFlash = paint('tile', 0x3a776a);
+  const copperPatina = paint('plaster', 0x4e8f7e);
   const ironDark = paint('metal', 0x242931);
   const ironSteel = paint('metal', 0x62707e);
   const bronzeTrim = paint('metal', 0xb68d3c);
+  const bronzeAged = paint('metal', 0x8d6e30);
 
-  // 1. Massive Stratified Mountain Cliff Wall & Battered Retaining Buttresses (grounded y = 0..76)
-  // Base talus footing extending forward slightly for stability (`y = 0..10`)
-  g.box(6, 0, 6, 141, 10, 31, cliffBasalt);
-  g.box(6, 11, 6, 141, 34, 28, cliffGranite);
-  g.box(6, 35, 6, 141, 58, 26, cliffStrata);
-  g.box(6, 59, 6, 141, 76, 24, cliffGranite);
-  // Stratified geological horizontal bands & moss seepage patches on cliff face
-  g.box(6, 18, 26, 141, 21, 29, cliffStrata);
-  g.box(6, 44, 25, 141, 47, 27, cliffAshlar);
-  for (let mx = 16; mx <= 130; mx += 18) {
-    g.box(mx, 6, 29, mx + 7, 13, 31, cliffMoss);
-    g.box(mx + 4, 34, 26, mx + 9, 39, 28, cliffMoss);
+  // 1. Massive Stratified Mountain Cliff Wall & Battered Retaining Buttresses (grounded y = 0..122)
+  g.box(10, 0, 10, 226, 16, 49, cliffBasalt);
+  g.box(10, 17, 10, 226, 54, 45, cliffGranite);
+  g.box(10, 55, 10, 226, 93, 42, cliffStrata);
+  g.box(10, 94, 10, 226, 122, 38, cliffGranite);
+
+  // Stratified geological horizontal ledges, talus ribs & moss seepage patches on cliff face
+  g.box(10, 28, 42, 226, 33, 47, cliffStrata);
+  g.box(10, 70, 40, 226, 75, 44, cliffAshlar);
+  g.box(10, 104, 36, 226, 108, 40, cliffStrata);
+  for (let mx = 26; mx <= 208; mx += 28) {
+    g.box(mx, 10, 46, mx + 11, 21, 50, cliffMoss);
+    g.box(mx + 4, 18, 47, mx + 9, 23, 50, cliffLichen);
+    g.box(mx + 6, 54, 41, mx + 15, 62, 44, cliffMoss);
+    g.box(mx + 10, 95, 37, mx + 18, 101, 40, cliffLichen);
   }
-  // Battered masonry retaining piers along the lower cliff face (`z = 26..32, y = 0..29`)
-  const bayXs = [14, 34, 54, 74, 94, 114, 134];
+
+  // ArchitecturalRelief stepped retaining buttress piers along lower cliff face & rear cliff ribs
+  const bayXs = [22, 54, 86, 118, 150, 182, 214];
+  const cliffLowerFront = wallFrame(g, 'front', 46);
+  const cliffUpperFront = wallFrame(g, 'front', 41);
+  const cliffRear = wallFrame(g, 'rear', 14);
   for (const bx of bayXs) {
-    g.box(bx - 3, 0, 26, bx + 3, 14, 33, cliffAshlar);
-    g.box(bx - 2, 15, 26, bx + 2, 29, 31, cliffGranite);
-    // Socket collar stone at beam anchor
-    g.box(bx - 3, 26, 25, bx + 3, 30, 30, cliffAshlar);
+    steppedPier(cliffLowerFront, {
+      center: bx,
+      base: 0,
+      spring: DECK_Y - 2,
+      half: 4,
+      stone: cliffGranite,
+      trim: cliffAshlar,
+    });
+    // Heavy carved stone socket collar around cantilever girder anchor
+    g.box(bx - 5, DECK_Y - 7, 40, bx + 5, DECK_Y, 49, cliffAshlar);
+    g.box(bx - 6, DECK_Y - 8, 41, bx + 6, DECK_Y - 7, 48, sandstoneKey);
+    // Rear cliff battered rib for multi-face masonry depth
+    steppedPier(cliffRear, {
+      center: bx,
+      base: 0,
+      spring: 68,
+      half: 2,
+      stone: cliffBasalt,
+      trim: cliffGranite,
+    });
   }
-  // Twin West & East Stone Trailhead Portal Abutments (grounded solidly to y = 0!)
-  for (const ax of [6, 134]) {
-    g.box(ax, 0, 28, ax + 7, DECK_Y, 63, cliffGranite);
-    g.box(ax, DECK_Y - 1, 28, ax + 7, DECK_Y, 63, cliffAshlar);
-    // Outer stone portal pier flanking roadway entrance
-    g.box(ax + 1, DECK_Y + 1, 57, ax + 6, PLATE_Y, 63, cliffAshlar);
-    g.box(ax + 1, DECK_Y + 1, 28, ax + 6, PLATE_Y + 6, 33, cliffAshlar);
+  // Upper cliff pilasters framing gallery bays (recessed flush with cliff, clear of roadway)
+  for (const bx of [54, 86, 150, 182]) {
+    steppedPier(cliffUpperFront, {
+      center: bx,
+      base: DECK_Y + 2,
+      spring: PLATE_Y - 2,
+      half: 2,
+      stone: cliffGranite,
+      trim: cliffAshlar,
+    });
   }
+
+  // Twin West & East Stone Trailhead Portal Abutments + ArchitecturalRelief Arches & Stepped Piers
+  for (const ax of [10, 214]) {
+    g.box(ax, 0, 45, ax + 11, DECK_Y, 101, cliffGranite);
+    g.box(ax, DECK_Y - 2, 45, ax + 11, DECK_Y, 101, cliffAshlar);
+    // Inner and outer stone portal piers flanking clear mountain roadway (z = 54..90 unobstructed)
+    g.box(ax + 1, DECK_Y + 1, 91, ax + 10, PLATE_Y, 101, cliffAshlar);
+    g.box(ax + 1, DECK_Y + 1, 45, ax + 10, PLATE_Y + 9, 53, cliffAshlar);
+    // Stone plinth molding at pier bases
+    g.box(ax, DECK_Y + 1, 90, ax + 11, DECK_Y + 3, 101, sandstoneKey);
+    g.box(ax, DECK_Y + 1, 44, ax + 11, DECK_Y + 3, 54, sandstoneKey);
+  }
+
+  // Carved stone portal arches spanning West (-X) and East (+X) trailheads (open underneath!)
+  const westPortal = wallFrame(g, 'left', 14);
+  const eastPortal = wallFrame(g, 'right', 221);
+  for (const portal of [westPortal, eastPortal]) {
+    steppedPier(portal, {
+      center: 96,
+      base: DECK_Y,
+      spring: 74,
+      half: 3,
+      stone: cliffAshlar,
+      trim: sandstoneKey,
+    });
+    steppedPier(portal, {
+      center: 48,
+      base: DECK_Y,
+      spring: 74,
+      half: 3,
+      stone: cliffAshlar,
+      trim: sandstoneKey,
+    });
+    archRing(portal, {
+      center: 72,
+      spring: 74,
+      radius: 16,
+      thickness: 4,
+      depth: 6,
+      stone: cliffAshlar,
+      joint: cliffBasalt,
+      key: sandstoneKey,
+    });
+  }
+
+  // Recessed stone arch niche above central cliffside spring drinking trough
+  const springFront = wallFrame(g, 'front', 43);
+  archRing(springFront, {
+    center: 117,
+    spring: 68,
+    radius: 9,
+    thickness: 3,
+    depth: 3,
+    stone: cliffAshlar,
+    joint: cliffBasalt,
+    key: sandstoneKey,
+  });
 
   // 2. Seven Deep-Socketed Cantilever Pine Girders & Continuous 6-Connected Diagonal Knee-Braces
   for (const bx of bayXs) {
-    // Main horizontal cantilever girder (`z = 24..64`, `y = 27..29`) with iron bolt straps & endgrain
-    g.box(bx - 1, DECK_Y - 3, 24, bx + 1, DECK_Y - 1, 64, pineDark);
-    g.box(bx - 1, DECK_Y - 2, 64, bx + 1, DECK_Y - 2, 64, pineEnd);
-    g.box(bx - 2, DECK_Y - 3, 30, bx + 2, DECK_Y - 1, 32, ironDark);
-    g.box(bx - 2, DECK_Y - 3, 58, bx + 2, DECK_Y - 1, 60, ironDark);
-
-    // Continuous 6-connected diagonal knee-brace strut from lower cliff socket (z=28, y=10) to girder (z=59, y=27)
-    for (let s = 0; s <= 31; s += 1) {
-      const z = 28 + s;
-      const y = 10 + Math.round((s / 31) * 17);
-      g.box(bx - 1, y, z, bx + 1, y + 2, z + 1, pineBeam);
+    // Main horizontal cantilever girder (`z = 38..103`, `y = 43..47`) with endgrain & iron bolt straps
+    g.box(bx - 2, DECK_Y - 5, 38, bx + 2, DECK_Y - 1, 103, pineDark);
+    g.box(bx - 1, DECK_Y - 4, 103, bx + 1, DECK_Y - 2, 103, pineEnd);
+    // Forged-iron collar straps & bolt studs along girder
+    for (const sz of [49, 74, 94]) {
+      g.box(bx - 3, DECK_Y - 5, sz, bx + 3, DECK_Y - 1, sz + 2, ironDark);
+      g.box(bx - 3, DECK_Y - 3, sz + 1, bx + 3, DECK_Y - 3, sz + 1, ironSteel);
     }
-    // Secondary short corbel brace (`z = 29..42, y = 20..27`)
-    for (let s = 0; s <= 13; s += 1) {
-      const z = 29 + s;
-      const y = 20 + Math.round((s / 13) * 7);
-      g.box(bx - 1, y, z, bx + 1, y + 1, z + 1, pineDark);
+
+    // Continuous 6-connected diagonal knee-brace strut from cliff socket (z=45, y=16) to girder (z=95, y=43)
+    const braceSteps = 50;
+    for (let s = 0; s <= braceSteps; s += 1) {
+      const z = 45 + s;
+      const y = 16 + Math.round((s / braceSteps) * 27);
+      g.box(bx - 2, y, z, bx + 2, y + 3, z + 1, pineBeam);
+      // Forged-iron hoop collars binding the diagonal knee-brace at lower, mid, and upper thirds
+      if (s === 12 || s === 26 || s === 40) {
+        g.box(bx - 3, y - 1, z, bx + 3, y + 4, z + 2, ironDark);
+        g.box(bx - 3, y + 1, z + 1, bx + 3, y + 2, z + 1, bronzeAged);
+      }
+    }
+    // Secondary short corbel brace (`z = 46..67, y = 32..43`) with iron clamp
+    for (let s = 0; s <= 21; s += 1) {
+      const z = 46 + s;
+      const y = 32 + Math.round((s / 21) * 11);
+      g.box(bx - 2, y, z, bx + 2, y + 2, z + 1, pineDark);
+      if (s === 10) {
+        g.box(bx - 3, y, z, bx + 3, y + 2, z + 1, ironDark);
+      }
     }
   }
-  // Longitudinal sway-bracing ledger beam connecting all 7 diagonal struts (`z = 46, y = 19..21`)
-  g.box(14, 19, 45, 134, 21, 47, pineDark);
-
-  // 3. Walkable Transverse Timber Plank Roadway, Wheel Curbs & Outer Safety Balustrade
-  for (let px = 14; px <= 133; px += 2) {
-    g.box(px, DECK_Y, 28, px + 1, DECK_Y, 62, (px % 4 === 0) ? pinePlank : pineLight);
-  }
-  // Inner & outer wheel-guard curbs (`y = DECK_Y+1`)
-  g.box(14, DECK_Y + 1, 28, 133, DECK_Y + 1, 29, pineDark);
-  g.box(14, DECK_Y + 1, 61, 133, DECK_Y + 1, 62, pineDark);
-
-  // Outer Gallery Roof Posts & Pierced Timber Safety Balustrade (`z = 61..62`)
+  // Longitudinal sway-bracing ledger beam connecting all 7 diagonal struts (`z = 72..76, y = 30..34`)
+  g.box(22, 30, 72, 214, 34, 76, pineDark);
   for (const bx of bayXs) {
-    g.box(bx - 1, DECK_Y + 1, 60, bx + 1, PLATE_Y, 62, pineDark);
-    // Upper knee-brace corbel supporting eaves purlin
-    g.box(bx - 1, PLATE_Y - 5, 56, bx + 1, PLATE_Y - 2, 60, pineBeam);
-    // Horizontal tie beam back into cliff wall (`z = 25..62, y = PLATE_Y..PLATE_Y+2`)
-    g.box(bx - 1, PLATE_Y - 1, 25, bx + 1, PLATE_Y + 1, 62, pineBeam);
+    g.box(bx - 3, 29, 71, bx + 3, 35, 77, ironDark);
+    g.box(bx - 1, 31, 77, bx + 1, 33, 77, bronzeTrim);
   }
-  // Continuous outer top handrail (`y = DECK_Y+10`) & mid rail (`y = DECK_Y+6`) + pierced balusters
-  g.box(14, DECK_Y + 10, 60, 133, DECK_Y + 11, 63, pineBeam);
-  g.box(14, DECK_Y + 5, 61, 133, DECK_Y + 6, 62, pinePlank);
-  for (let ux = 18; ux <= 130; ux += 4) {
-    g.box(ux, DECK_Y + 2, 61, ux + 1, DECK_Y + 9, 62, pineLight);
-  }
-  // Outer eaves longitudinal purlin beam (`y = PLATE_Y-1..PLATE_Y+1`)
-  g.box(8, PLATE_Y - 1, 60, 139, PLATE_Y + 1, 63, pineDark);
 
-  // 4. Overhanging Mono-Pitch Rockfall-Shelter Slate Gallery Roof (`z = 22..68, y = 56..68`)
-  for (let dz = 0; dz <= 46; dz += 1) {
-    const z = 22 + dz;
-    const y = Math.round(68 - (dz / 46) * 12);
-    const col = (dz % 4 === 0) ? slateLight : slateRoof;
-    g.box(6, y, z, 141, y + 2, z, col);
+  // 3. Walkable Transverse Timber Plank Roadway, Wheel Curbs & Pierced Outer Safety Balustrade
+  for (let px = 22; px <= 213; px += 3) {
+    const pMat = (px % 9 === 0) ? pineWeathered : (px % 6 === 0) ? pinePlank : pineLight;
+    g.box(px, DECK_Y, 45, Math.min(213, px + 2), DECK_Y, 100, pMat);
   }
-  // Copper cliff-flashing hood along top roof-to-cliff junction (`z = 21..24, y = 69..71`)
-  g.box(6, 69, 21, 141, 71, 24, copperFlash);
-  // Exposed dark-pine rafter tails under outer eaves (`z = 63..67`)
-  for (let rx = 14; rx <= 134; rx += 10) {
-    g.box(rx, PLATE_Y - 3, 63, rx + 1, PLATE_Y - 1, 67, pineDark);
+  // Inner & outer wheel-guard curbs with iron tie cleats (`y = DECK_Y+1..DECK_Y+2`)
+  g.box(22, DECK_Y + 1, 45, 213, DECK_Y + 2, 47, pineDark);
+  g.box(22, DECK_Y + 1, 98, 213, DECK_Y + 2, 100, pineDark);
+  for (let cx = 30; cx <= 206; cx += 16) {
+    g.box(cx, DECK_Y + 1, 98, cx + 1, DECK_Y + 2, 100, ironDark);
+  }
+
+  // Outer Gallery Roof Posts, Stepped Post Capitals, Corbels & Pierced Timber Safety Balustrade
+  for (const bx of bayXs) {
+    g.box(bx - 2, DECK_Y + 1, 96, bx + 2, PLATE_Y, 100, pineDark);
+    // Iron post-shoe bracket at deck base
+    g.box(bx - 3, DECK_Y + 1, 95, bx + 3, DECK_Y + 4, 101, ironDark);
+    // Stepped decorative timber capital collar at handrail height & under eaves plate
+    g.box(bx - 3, DECK_Y + 16, 95, bx + 3, DECK_Y + 18, 101, pineBeam);
+    g.box(bx - 2, DECK_Y + 19, 96, bx + 2, DECK_Y + 19, 100, bronzeTrim);
+    g.box(bx - 3, PLATE_Y - 4, 95, bx + 3, PLATE_Y - 2, 101, pineBeam);
+    // Upper knee-brace corbels supporting eaves purlin (both along Z and X)
+    g.box(bx - 2, PLATE_Y - 8, 90, bx + 2, PLATE_Y - 3, 96, pineBeam);
+    g.box(bx - 6, PLATE_Y - 6, 97, bx + 6, PLATE_Y - 2, 99, pineBeam);
+    // Horizontal tie beam back into cliff wall (`z = 40..100, y = PLATE_Y-2..PLATE_Y+1`)
+    g.box(bx - 2, PLATE_Y - 2, 40, bx + 2, PLATE_Y + 1, 100, pineBeam);
+    g.box(bx - 1, PLATE_Y - 1, 100, bx + 1, PLATE_Y, 100, pineEnd);
+  }
+
+  // Continuous molded outer top handrail (`y = DECK_Y+16..18`), mid rail (`y = DECK_Y+8..10`) & pierced balusters
+  g.box(22, DECK_Y + 16, 96, 213, DECK_Y + 17, 101, pineBeam);
+  g.box(22, DECK_Y + 18, 97, 213, DECK_Y + 18, 100, pineLight);
+  g.box(22, DECK_Y + 8, 97, 213, DECK_Y + 10, 99, pinePlank);
+  for (let ux = 28; ux <= 208; ux += 6) {
+    g.box(ux, DECK_Y + 3, 97, ux + 1, DECK_Y + 15, 99, pineLight);
+    // Intermediate newel finial stud every 18 voxels
+    if ((ux - 28) % 18 === 0) {
+      g.box(ux - 1, DECK_Y + 18, 97, ux + 2, DECK_Y + 19, 100, pineBeam);
+      g.box(ux, DECK_Y + 20, 98, ux + 1, DECK_Y + 20, 99, bronzeTrim);
+    }
+  }
+  // Outer eaves longitudinal purlin beam (`y = PLATE_Y-2..PLATE_Y+2`)
+  g.box(13, PLATE_Y - 2, 96, 223, PLATE_Y + 2, 101, pineDark);
+
+  // 4. Overhanging Mono-Pitch Rockfall-Shelter Slate Gallery Roof (`z = 35..110, y = 90..109`)
+  for (let dz = 0; dz <= 75; dz += 1) {
+    const z = 35 + dz;
+    const y = Math.round(109 - (dz / 75) * 19);
+    const col = (dz % 6 === 0) ? slateLight : (dz % 6 === 5) ? slateRidge : slateRoof;
+    g.box(10, y, z, 226, y + 3, z, col);
+  }
+  // Standing-seam slate roof ribs & copper cliff-flashing hood along top roof-to-cliff junction
+  for (let sx = 14; sx <= 222; sx += 16) {
+    for (let dz = 2; dz <= 72; dz += 2) {
+      const z = 35 + dz;
+      const y = Math.round(109 - (dz / 75) * 19);
+      g.box(sx, y + 4, z, sx + 1, y + 4, z + 1, slateRidge);
+    }
+  }
+  g.box(10, 110, 34, 226, 114, 39, copperFlash);
+  g.box(10, 114, 35, 226, 115, 38, copperPatina);
+  // Dense exposed chamfered dark-pine eaves rafter tails & fascia board (`z = 101..109`)
+  g.box(10, PLATE_Y - 2, 107, 226, PLATE_Y, 108, pineDark);
+  for (let rx = 18; rx <= 218; rx += 8) {
+    g.box(rx, PLATE_Y - 4, 101, rx + 2, PLATE_Y - 1, 108, pineDark);
+    g.box(rx, PLATE_Y - 3, 109, rx + 2, PLATE_Y - 2, 109, pineEnd);
   }
 
   // 5. Cliffside Spring Drinking Trough (ZERO static water voxels!), Wayfarer Benches, Cache & Lanterns
-  // Dry-masonry granite spring trough (`x = 66..80, z = 28..35`)
   g.box(POOL_X0, DECK_Y + 1, POOL_Z0, POOL_X1, POOL_RIM_Y, POOL_Z1, cliffGranite);
-  g.clearBox(POOL_X0 + 2, POOL_FLOOR_Y + 1, POOL_Z0 + 2, POOL_X1 - 2, POOL_RIM_Y + 2, POOL_Z1 - 2);
-  g.box(POOL_X0, POOL_RIM_Y, POOL_Z0, POOL_X1, POOL_RIM_Y, POOL_Z0 + 1, cliffAshlar);
-  g.box(POOL_X0, POOL_RIM_Y, POOL_Z1 - 1, POOL_X1, POOL_RIM_Y, POOL_Z1, cliffAshlar);
+  g.clearBox(POOL_X0 + 3, POOL_FLOOR_Y + 1, POOL_Z0 + 3, POOL_X1 - 3, POOL_RIM_Y + 3, POOL_Z1 - 3);
+  g.box(POOL_X0, POOL_RIM_Y, POOL_Z0, POOL_X1, POOL_RIM_Y, POOL_Z0 + 2, cliffAshlar);
+  g.box(POOL_X0, POOL_RIM_Y, POOL_Z1 - 2, POOL_X1, POOL_RIM_Y, POOL_Z1, cliffAshlar);
+  g.box(POOL_X0, POOL_RIM_Y, POOL_Z0, POOL_X0 + 2, POOL_RIM_Y, POOL_Z1, sandstoneKey);
+  g.box(POOL_X1 - 2, POOL_RIM_Y, POOL_Z0, POOL_X1, POOL_RIM_Y, POOL_Z1, sandstoneKey);
   // Bronze cliff-seep water spout projecting from cliff above trough
-  g.box(72, POOL_RIM_Y + 3, 25, 74, POOL_RIM_Y + 5, 31, bronzeTrim);
+  g.box(115, POOL_RIM_Y + 4, 40, 119, POOL_RIM_Y + 8, 49, bronzeTrim);
+  g.box(116, POOL_RIM_Y + 5, 49, 118, POOL_RIM_Y + 7, 50, bronzeAged);
 
-  // Two oak wayfarer rest benches, iron-bound emergency rescue chest & stone mileage marker
-  g.box(48, DECK_Y + 1, 28, 60, DECK_Y + 4, 33, pinePlank);
-  g.box(88, DECK_Y + 1, 28, 100, DECK_Y + 4, 33, pinePlank);
-  g.box(36, DECK_Y + 1, 28, 44, DECK_Y + 6, 33, ironDark);
-  g.box(36, DECK_Y + 3, 28, 44, DECK_Y + 4, 34, bronzeTrim);
-  g.box(118, DECK_Y + 1, 28, 124, DECK_Y + 11, 32, cliffAshlar);
-  g.box(119, DECK_Y + 5, 32, 123, DECK_Y + 8, 33, bronzeTrim);
+  // Two oak wayfarer rest benches (slatted seat + legs), iron-bound rescue chest & carved stone mileage marker
+  for (const bx0 of [77, 141]) {
+    g.box(bx0, DECK_Y + 1, 46, bx0 + 2, DECK_Y + 5, 52, pineDark);
+    g.box(bx0 + 17, DECK_Y + 1, 46, bx0 + 19, DECK_Y + 5, 52, pineDark);
+    g.box(bx0 - 1, DECK_Y + 6, 45, bx0 + 20, DECK_Y + 7, 53, pinePlank);
+    g.box(bx0, DECK_Y + 7, 46, bx0 + 19, DECK_Y + 7, 52, pineLight);
+  }
+  g.box(58, DECK_Y + 1, 45, 70, DECK_Y + 9, 53, ironDark);
+  g.box(58, DECK_Y + 5, 45, 70, DECK_Y + 6, 54, bronzeTrim);
+  g.box(63, DECK_Y + 4, 53, 65, DECK_Y + 7, 54, ironSteel);
+  g.box(189, DECK_Y + 1, 45, 198, DECK_Y + 17, 51, cliffAshlar);
+  g.box(188, DECK_Y + 17, 44, 199, DECK_Y + 18, 52, sandstoneKey);
+  g.box(191, DECK_Y + 8, 51, 196, DECK_Y + 13, 52, bronzeTrim);
 
-  // 4 Fixed Wrought-Iron Trailhead & Cliff-Alcove Lanterns (`emissive_glow` 3x3x3 + 8 `glassPanes`)
+  // 4 Fixed Wrought-Iron Trailhead & Cliff-Alcove Lanterns (`emissive_glow` + 8 `glassPanes`)
   const glassRecords = [];
   const fixedLanterns = [
-    { x: 10, y: DECK_Y + 18, z: 60 },
-    { x: 137, y: DECK_Y + 18, z: 60 },
-    { x: 64, y: DECK_Y + 16, z: 29 },
-    { x: 82, y: DECK_Y + 16, z: 29 },
+    { x: 16, y: DECK_Y + 29, z: 96 },
+    { x: 219, y: DECK_Y + 29, z: 96 },
+    { x: 102, y: DECK_Y + 26, z: 46 },
+    { x: 132, y: DECK_Y + 26, z: 46 },
   ];
   for (const fl of fixedLanterns) {
-    // Solid iron wall bracket welded to pier/cliff
-    g.box(fl.x - 2, fl.y - 1, fl.z - 2, fl.x + 2, fl.y, fl.z + 2, ironDark);
-    for (const dx of [-2, 2]) {
-      for (const dz of [-2, 2]) {
-        g.box(fl.x + dx, fl.y + 1, fl.z + dz, fl.x + dx, fl.y + 4, fl.z + dz, ironDark);
+    g.box(fl.x - 3, fl.y - 2, fl.z - 3, fl.x + 3, fl.y, fl.z + 3, ironDark);
+    for (const dx of [-3, 3]) {
+      for (const dz of [-3, 3]) {
+        g.box(fl.x + dx, fl.y + 1, fl.z + dz, fl.x + dx, fl.y + 6, fl.z + dz, ironDark);
       }
     }
-    g.box(fl.x - 1, fl.y + 1, fl.z - 1, fl.x + 1, fl.y + 3, fl.z + 1, 0xffd066, 'emissive_glow');
-    g.box(fl.x - 2, fl.y + 4, fl.z - 2, fl.x + 2, fl.y + 5, fl.z + 2, bronzeTrim);
-    glassRecords.push({ axis: 'z', x: fl.x + 0.5, y: fl.y + 2.5, z: fl.z + 2.5, w: 0.42, h: 0.42 });
-    glassRecords.push({ axis: 'x', x: fl.x + 2.5, y: fl.y + 2.5, z: fl.z + 0.5, w: 0.42, h: 0.42 });
+    g.box(fl.x - 2, fl.y + 1, fl.z - 2, fl.x + 2, fl.y + 5, fl.z + 2, 0xffd066, 'emissive_glow');
+    g.box(fl.x - 3, fl.y + 6, fl.z - 3, fl.x + 3, fl.y + 8, fl.z + 3, bronzeTrim);
+    g.box(fl.x - 1, fl.y + 9, fl.z - 1, fl.x + 1, fl.y + 10, fl.z + 1, ironSteel);
+    glassRecords.push({ axis: 'z', x: fl.x + 0.5, y: fl.y + 3.5, z: fl.z + 3.5, w: 0.42, h: 0.42 });
+    glassRecords.push({ axis: 'x', x: fl.x + 3.5, y: fl.y + 3.5, z: fl.z + 0.5, w: 0.42, h: 0.42 });
   }
 
-  // Projecting iron brackets on West & East outer gallery posts (`x = 34, 114`) for oscillating gale lanterns
-  g.box(33, PLATE_Y - 3, 62, 35, PLATE_Y - 2, 66, ironDark);
-  g.box(113, PLATE_Y - 3, 62, 115, PLATE_Y - 2, 66, ironDark);
+  // Projecting wrought-iron scroll brackets on West & East outer gallery posts (`x = 54, 182`) for gale lanterns
+  for (const lx of [54, 182]) {
+    g.box(lx - 1, PLATE_Y - 5, 100, lx + 1, PLATE_Y - 3, 106, ironDark);
+    g.box(lx - 1, PLATE_Y - 8, 100, lx + 1, PLATE_Y - 5, 103, ironSteel);
+  }
 
   // 6. Four Mountain-Pass Wind Pennants (`clothParts`, pin: 'top')
   const clothAnchors = [
-    { x: 34, y: PLATE_Y - 2, z: 64, w: 0.54, h: 1.25, tint: 0x9b2d24, phase: 0.2 },
-    { x: 54, y: PLATE_Y - 2, z: 64, w: 0.54, h: 1.25, tint: 0xc28f34, phase: 0.9 },
-    { x: 94, y: PLATE_Y - 2, z: 64, w: 0.54, h: 1.25, tint: 0xc28f34, phase: 1.6 },
-    { x: 114, y: PLATE_Y - 2, z: 64, w: 0.54, h: 1.25, tint: 0x9b2d24, phase: 2.3 },
+    { x: 54, y: PLATE_Y - 3, z: 103, w: 0.54, h: 1.25, tint: 0x9b2d24, phase: 0.2 },
+    { x: 86, y: PLATE_Y - 3, z: 103, w: 0.54, h: 1.25, tint: 0xc28f34, phase: 0.9 },
+    { x: 150, y: PLATE_Y - 3, z: 103, w: 0.54, h: 1.25, tint: 0xc28f34, phase: 1.6 },
+    { x: 182, y: PLATE_Y - 3, z: 103, w: 0.54, h: 1.25, tint: 0x9b2d24, phase: 2.3 },
   ];
   for (const b of clothAnchors) {
-    g.box(b.x - 2, b.y, b.z - 2, b.x + 2, b.y + 1, b.z, pineDark);
+    g.box(b.x - 3, b.y, b.z - 3, b.x + 3, b.y + 1, b.z, pineDark);
+    g.box(b.x - 1, b.y + 1, b.z - 1, b.x + 1, b.y + 2, b.z, bronzeTrim);
   }
 
   // Exact tight occupied bounds alignment matching meshWithBakedAO()
@@ -480,10 +631,10 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'cliff_spring_trough',
         outlineXZ: Object.freeze([
-          Object.freeze([toX(POOL_X0 + 1.5), toZ(POOL_Z0 + 1.5)]),
-          Object.freeze([toX(POOL_X1 - 1.5), toZ(POOL_Z0 + 1.5)]),
-          Object.freeze([toX(POOL_X1 - 1.5), toZ(POOL_Z1 - 1.5)]),
-          Object.freeze([toX(POOL_X0 + 1.5), toZ(POOL_Z1 - 1.5)]),
+          Object.freeze([toX(POOL_X0 + 2.5), toZ(POOL_Z0 + 2.5)]),
+          Object.freeze([toX(POOL_X1 - 2.5), toZ(POOL_Z0 + 2.5)]),
+          Object.freeze([toX(POOL_X1 - 2.5), toZ(POOL_Z1 - 2.5)]),
+          Object.freeze([toX(POOL_X0 + 2.5), toZ(POOL_Z1 - 2.5)]),
         ]),
         bottomY: toY(POOL_FLOOR_Y),
         levelY: toY(POOL_LEVEL_Y),
@@ -495,9 +646,9 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'cliff_spring_pour',
         kind: 'pour',
-        source: Object.freeze([toX(73), toY(POOL_RIM_Y + 4), toZ(30)]),
+        source: Object.freeze([toX(117), toY(POOL_RIM_Y + 6), toZ(48)]),
         receiver: 'cliff_spring_trough',
-        landingXZ: Object.freeze([toX(73), toZ(32)]),
+        landingXZ: Object.freeze([toX(117), toZ(51)]),
         widthM: 0.14,
       }),
     ]),
@@ -506,29 +657,36 @@ export function build(id = entryId, ctx = {}) {
   // 7. Build 3 Real Separable Kinetic Sub-Meshes (local coords relative to pivot, localMinY === 0!)
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
-  // Sub-mesh A: Operable Iron-and-Pine Mountain Pass Barrier Gate at West Portal (2x18x22)
-  const gateGrid = new VoxelCraftGrid(2, 18, 22, { voxelSizeMeters: VS });
-  gateGrid.box(0, 0, 0, 1, 17, 1, ironDark);
-  gateGrid.box(0, 0, 20, 1, 17, 21, ironDark);
-  gateGrid.box(0, 2, 0, 1, 4, 21, pineBeam);
-  gateGrid.box(0, 13, 0, 1, 15, 21, pineBeam);
-  gateGrid.box(0, 8, 0, 1, 9, 21, bronzeTrim);
-  for (const gz of [6, 11, 16]) {
-    gateGrid.box(0, 4, gz, 1, 13, gz + 1, ironSteel);
+  // Sub-mesh A: Operable Iron-and-Pine Mountain Pass Barrier Gate at West Portal (3x29x35 at 0.0625m)
+  const gateGrid = new VoxelCraftGrid(3, 29, 35, { voxelSizeMeters: VS });
+  gateGrid.box(0, 0, 0, 2, 28, 2, ironDark);
+  gateGrid.box(0, 0, 32, 2, 28, 34, ironDark);
+  gateGrid.box(0, 3, 0, 2, 6, 34, pineBeam);
+  gateGrid.box(0, 21, 0, 2, 24, 34, pineBeam);
+  gateGrid.box(0, 12, 0, 2, 14, 34, bronzeTrim);
+  for (const gz of [8, 14, 20, 26]) {
+    gateGrid.box(0, 6, gz, 2, 22, gz + 1, ironSteel);
+    gateGrid.box(1, 23, gz, 1, 27, gz + 1, ironSteel);
   }
-  const gatePivot = Object.freeze([toX(14), toY(DECK_Y + 1), toZ(36)]);
+  const gatePivot = Object.freeze([toX(22), toY(DECK_Y + 1), toZ(58)]);
 
-  // Sub-mesh B & C: Twin Oscillating Wrought-Iron Mountain Gale Lanterns (6x9x6)
+  // Sub-mesh B & C: Twin Oscillating Wrought-Iron Mountain Gale Lanterns (10x14x10 at 0.0625m)
   function makeGaleLanternGrid() {
-    const lg = new VoxelCraftGrid(6, 9, 6, { voxelSizeMeters: VS });
-    lg.box(2, 6, 2, 3, 8, 3, ironDark);
-    lg.box(1, 5, 1, 4, 5, 4, bronzeTrim);
-    lg.box(2, 2, 2, 3, 4, 3, 0xffd066, 'emissive_glow');
-    lg.box(1, 0, 1, 4, 1, 4, ironDark);
+    const lg = new VoxelCraftGrid(10, 14, 10, { voxelSizeMeters: VS });
+    lg.box(4, 10, 4, 5, 13, 5, ironDark);
+    lg.box(2, 8, 2, 7, 9, 7, bronzeTrim);
+    for (const lx of [2, 7]) {
+      for (const lz of [2, 7]) {
+        lg.box(lx, 2, lz, lx, 8, lz, ironDark);
+      }
+    }
+    lg.box(3, 3, 3, 6, 7, 6, 0xffd066, 'emissive_glow');
+    lg.box(2, 0, 2, 7, 2, 7, ironDark);
+    lg.box(4, 0, 4, 5, 0, 5, bronzeAged);
     return lg;
   }
-  const westLanternPivot = Object.freeze([toX(34), toY(PLATE_Y - 12), toZ(65)]);
-  const eastLanternPivot = Object.freeze([toX(114), toY(PLATE_Y - 12), toZ(65)]);
+  const westLanternPivot = Object.freeze([toX(54), toY(PLATE_Y - 19), toZ(104)]);
+  const eastLanternPivot = Object.freeze([toX(182), toY(PLATE_Y - 19), toZ(104)]);
 
   const resolvedKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: gatePivot }),

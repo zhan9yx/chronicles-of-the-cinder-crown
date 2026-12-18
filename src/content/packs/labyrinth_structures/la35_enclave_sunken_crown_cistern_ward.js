@@ -19,6 +19,7 @@ import {
 } from '../../../core/VoxelCraftKernel.js';
 import {
   finish,
+  paint,
 } from '../../../core/VoxelV3SurfaceCraft.js';
 import {
   wallFrame,
@@ -142,27 +143,21 @@ function makeMicroVariants(baseHex) {
 }
 
 function makeBandStone(baseHex, accentHex) {
-  const v = makeMicroVariants(baseHex);
-  const a = accentHex & 0xf8f8f8;
+  const basePaint = paint('ashlar', baseHex);
+  const accentPaint = paint('ashlar', accentHex);
   return (x, y, z) => {
     const cy = Math.floor(y / 6);
     const bx = Math.floor((x + (cy & 1) * 4) / 8);
     const bz = Math.floor((z + (cy & 1) * 4) / 8);
     const h = (((bx * 374761393) ^ (cy * 668265263) ^ (bz * 2147483647)) >>> 0);
-    if ((h & 7) === 0) return a;
-    return v[h & 3];
+    const qx = x & ~1, qy = y & ~1, qz = z & ~1;
+    if ((h & 7) === 0) return accentPaint(qx, qy, qz);
+    return basePaint(qx, qy, qz);
   };
 }
 
 function makeBandTimber(baseHex) {
-  const v = makeMicroVariants(baseHex);
-  return (x, y, z) => {
-    const py = Math.floor(y / 6);
-    const px = Math.floor(x / 10);
-    const pz = Math.floor(z / 10);
-    const h = (((px * 1664525) ^ (py * 22695477) ^ (pz * 1103515245)) >>> 0);
-    return v[(h >> 3) & 3];
-  };
+  return paint('timber', baseHex);
 }
 
 function fillRegion(g, x0, y0, z0, x1, y1, z1, colorFn, mat = null) {

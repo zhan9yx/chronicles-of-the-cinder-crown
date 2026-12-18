@@ -41,6 +41,17 @@ import * as _p2Mod0 from './cul_p2_triple_locked_iron_chest.js';
 import * as _p3Mod0 from './p3a_red_cord_sealed_well.js';
 import * as _p3Mod1 from './p3a_submerged_bronze_sluice.js';
 import * as _p3Mod2 from './p3a_warm_unattended_hearth.js';
+import * as _p6aMod0 from './p6a_c9_clu_arrow_riddled_signpost.js';
+import * as _p6aMod1 from './p6a_c9_clu_crystallized_cliff_hive.js';
+import * as _p6aMod2 from './p6a_c9_clu_dry_riverbed_trapdoor.js';
+import * as _p6aMod3 from './p6a_c9_clu_letter_tube_old_post.js';
+import * as _p6aMod4 from './p6a_c9_clu_salt_crusted_totem_pile.js';
+import * as _p6aMod5 from './p6a_c9_clu_star_engraved_stone_dial.js';
+import * as _p6aMod6 from './p6a_c9_clu_steaming_unhatched_egg.js';
+import * as _p6aMod7 from './p6a_c9_clu_twin_shadow_sundial.js';
+import * as _p6aMod8 from './p6a_c9_clu_unrusted_stone_blade.js';
+import * as _p6aMod9 from './p6a_c9_clu_violet_fume_rock_seam.js';
+import * as _p6fMod0 from './p6f_c9_clu_wind_self_playing_harp.js';
 
 const PACK_ID = 'pack_c9_rare_encounter_clue_sites';
 const EXPECTED_DECLARED_DRAW_CALLS = 1;
@@ -645,6 +656,17 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c9_clu_red_cord_sealed_well: Object.freeze({ mod: _p3Mod0, vs: 0.008, span: Object.freeze([112, 120, 112]), bounds: Object.freeze({ min: Object.freeze({ x: -0.432, y: 0.0, z: -0.432 }), max: Object.freeze({ x: 0.432, y: 0.912, z: 0.432 }) }) }),
   c9_clu_submerged_bronze_sluice: Object.freeze({ mod: _p3Mod1, vs: 0.035, span: Object.freeze([132, 82, 116]), bounds: Object.freeze({ min: Object.freeze({ x: -2.24, y: 0.0, z: -1.96 }), max: Object.freeze({ x: 2.24, y: 2.73, z: 1.96 }) }) }),
   c9_clu_warm_unattended_hearth: Object.freeze({ mod: _p3Mod2, vs: 0.008, span: Object.freeze([120, 80, 106]), bounds: Object.freeze({ min: Object.freeze({ x: -0.444, y: 0.0, z: -0.388 }), max: Object.freeze({ x: 0.444, y: 0.6, z: 0.388 }) }), kineticParts: [] }),
+  c9_clu_arrow_riddled_signpost: Object.freeze({ mod: _p6aMod0, vs: 0.03125, span: Object.freeze([56, 84, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.75, y: 0, z: -0.5938 }), max: Object.freeze({ x: 0.75, y: 2.5313, z: 0.5938 }) }) }),
+  c9_clu_crystallized_cliff_hive: Object.freeze({ mod: _p6aMod1, vs: 0.03125, span: Object.freeze([64, 84, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.7344, y: 0, z: -0.5469 }), max: Object.freeze({ x: 0.7344, y: 2.5625, z: 0.5469 }) }) }),
+  c9_clu_dry_riverbed_trapdoor: Object.freeze({ mod: _p6aMod2, vs: 0.025, span: Object.freeze([64, 30, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.7375, y: 0, z: -0.7375 }), max: Object.freeze({ x: 0.7375, y: 0.55, z: 0.7375 }) }) }),
+  c9_clu_letter_tube_old_post: Object.freeze({ mod: _p6aMod3, vs: 0.02, span: Object.freeze([54, 88, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.42, y: 0, z: -0.3 }), max: Object.freeze({ x: 0.42, y: 1.76, z: 0.3 }) }) }),
+  c9_clu_salt_crusted_totem_pile: Object.freeze({ mod: _p6aMod4, vs: 0.03125, span: Object.freeze([56, 74, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.625, y: 0, z: -0.5156 }), max: Object.freeze({ x: 0.625, y: 2.2188, z: 0.5156 }) }) }),
+  c9_clu_star_engraved_stone_dial: Object.freeze({ mod: _p6aMod5, vs: 0.025, span: Object.freeze([56, 54, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.6125, y: 0, z: -0.6125 }), max: Object.freeze({ x: 0.6125, y: 1.325, z: 0.6125 }) }) }),
+  c9_clu_steaming_unhatched_egg: Object.freeze({ mod: _p6aMod6, vs: 0.03125, span: Object.freeze([60, 56, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.7344, y: 0, z: -0.7344 }), max: Object.freeze({ x: 0.7344, y: 1.5313, z: 0.7344 }) }) }),
+  c9_clu_twin_shadow_sundial: Object.freeze({ mod: _p6aMod7, vs: 0.025, span: Object.freeze([104, 116, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -1.1125, y: 0, z: -1.1125 }), max: Object.freeze({ x: 1.1125, y: 2.875, z: 1.1125 }) }) }),
+  c9_clu_unrusted_stone_blade: Object.freeze({ mod: _p6aMod8, vs: 0.02, span: Object.freeze([56, 76, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.45, y: 0, z: -0.43 }), max: Object.freeze({ x: 0.45, y: 1.5, z: 0.43 }) }) }),
+  c9_clu_violet_fume_rock_seam: Object.freeze({ mod: _p6aMod9, vs: 0.025, span: Object.freeze([112, 96, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -1.2, y: 0, z: -1.0625 }), max: Object.freeze({ x: 1.2, y: 2.125, z: 1.0625 }) }) }),
+  c9_clu_wind_self_playing_harp: Object.freeze({ mod: _p6fMod0, vs: 0.015, span: Object.freeze([65, 124, 35]), bounds: Object.freeze({ min: Object.freeze({ x: -0.4275, y: 0, z: -0.2025 }), max: Object.freeze({ x: 0.4275, y: 1.86, z: 0.2025 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

@@ -1,0 +1,30 @@
+{
+  "wave": "U1A17",
+  "entries": [
+    {
+      "id": "c8_fest_winter_solstice_pavilion",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/p5b_winter_solstice_pavilion.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c8_war_alarm_bronze_belfry",
+      "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p3b_c8_war_alarm_bronze_belfry.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c9_dws_enc_blind_smith_forgehut",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_blind_smith_forgehut.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c9_dws_enc_glowspring_rest_pavilion",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_glowspring_rest_pavilion.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c9_dws_enc_sanctum_bronze_vaulthouse",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_sanctum_bronze_vaulthouse.js",
+      "voxelSizeMeters": 0.0625
+    }
+  ]
+}

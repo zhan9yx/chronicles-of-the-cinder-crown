@@ -28,7 +28,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_cap_iv_waterwheel_furnace_arch';
@@ -109,6 +110,7 @@ const waterRacewayMeta = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   name: '水力熔炉门',
   nameEn: 'Waterwheel Bellows Furnace Arch',
@@ -166,23 +168,23 @@ function roofBand(baseHex, altHex = null) {
 
 function makeMaterials() {
   return {
-    graniteDeep: stoneBand(0x282626, 0x201e1f),
-    graniteMid: stoneBand(0x474341, 0x3b3836),
-    graniteWarm: stoneBand(0x5c5652, 0x4f4a46),
-    graniteTrim: stoneBand(0x766f68, 0x67605a),
-    graniteLight: stoneBand(0x8e857b, 0x7e766d),
-    graniteFloor: stoneBand(0x423e3c, 0x383432),
-    troughStone: stoneBand(0x363434, 0x2c2a2b),
-    sootBrick: stoneBand(0x2d2929, 0x242020),
-    copperRoof: roofBand(0x8c4b32, 0x733c27),
-    copperTrim: timberBand(0xa8613d),
-    brassMetal: timberBand(0xb88f46),
-    ironDark: timberBand(0x363a42),
-    ironLight: timberBand(0x525864),
-    timberDark: timberBand(0x463020),
-    timberMid: timberBand(0x63452e),
-    emberCore: () => 0xff9a38,
-    emberBright: () => 0xffc664,
+    graniteDeep: paint('ashlar', 0x282626), // deep_granite_plinth
+    graniteMid: paint('ashlar', 0x474341), // structural_granite
+    graniteWarm: paint('ashlar', 0x5c5652), // warm_dressed_granite
+    graniteTrim: paint('ashlar', 0x766f68), // carved_granite_trim
+    graniteLight: paint('ashlar', 0x8e857b), // light_granite_voussoir
+    graniteFloor: paint('ashlar', 0x423e3c), // paved_granite_roadbed
+    troughStone: paint('ashlar', 0x363434), // dry_raceway_masonry
+    sootBrick: paint('ashlar', 0x2d2929), // blast_furnace_soot_brick
+    copperRoof: paint('tile', 0x8c4b32), // riveted_copper_roof_tile
+    copperTrim: paint('metal', 0xa8613d), // copper_flashing_trim
+    brassMetal: paint('metal', 0xb88f46), // cast_brass_gearwork
+    ironDark: paint('metal', 0x363a42), // forged_iron
+    ironLight: paint('metal', 0x525864), // brushed_iron
+    timberDark: paint('timber', 0x463020), // waterwheel_oak_timber
+    timberMid: paint('timber', 0x63452e), // paddle_larch_timber
+    emberCore: paint('glaze', 0xff9a38), // furnace_ember_core
+    emberBright: paint('glaze', 0xffc664), // furnace_ember_bright
     bannerRed: 0x9b2d22,
     bannerCopper: 0xb64a2a,
   };
@@ -273,7 +275,9 @@ function buildFoundationAndRaceways(g, m) {
     const innerWallX1 = side === 'west' ? tr.x1 + 6 : tr.x0 - 1;
 
     // Solid grounded stone bed from y=0 up to trough floorY (100% solid below floor)
-    fillBox(g, outerWallX0, 0, tr.z0 - 4, innerWallX1, tr.floorY, tr.z1 + 4, m.graniteDeep);
+    // Buried subterranean trough bed skirt merges cleanly; exposed top keeps 1-voxel paint()
+    fillBox(g, outerWallX0, 0, tr.z0 - 4, innerWallX1, tr.floorY - 2, tr.z1 + 4, 0x282626);
+    fillBox(g, outerWallX0, tr.floorY - 1, tr.z0 - 4, innerWallX1, tr.floorY, tr.z1 + 4, m.graniteDeep);
     // Clean dressed stone floor pavers at trough floorY
     fillBox(g, tr.x0, tr.floorY - 1, tr.z0, tr.x1, tr.floorY, tr.z1, m.troughStone);
     // Stepped stone chute ribs along trough floor (dry masonry baffles, no water voxels)
@@ -329,7 +333,9 @@ function buildMainGatehouseShell(g, m) {
   fillBox(g, 159, GRADE - 1, PLAN_C + wallT, PLAN_B - wallT, GRADE, PLAN_D - wallT, m.graniteFloor);
 
   // Full-span 2F stone floor slab over both chambers and the vaulted archway (y = FLOOR2_Y..FLOOR2_Y+3)
-  fillBox(g, PLAN_A + 2, FLOOR2_Y, PLAN_C + 2, PLAN_B - 2, FLOOR2_Y + 3, PLAN_D - 2, m.graniteFloor);
+  // Uniform ceiling underside merges cleanly while walkable 2F top uses 1-voxel paint()
+  fillBox(g, PLAN_A + 2, FLOOR2_Y, PLAN_C + 2, PLAN_B - 2, FLOOR2_Y, PLAN_D - 2, 0x423e3c);
+  fillBox(g, PLAN_A + 2, FLOOR2_Y + 1, PLAN_C + 2, PLAN_B - 2, FLOOR2_Y + 3, PLAN_D - 2, m.graniteFloor);
 
   // Carve central vaulted triumphal through-passage (x = 96..152, clear width 56 = 3.50m, crown y = 78 = 3.875m)
   const archHalf = 28;
@@ -456,7 +462,9 @@ function buildTwinFurnaceChimneys(g, m) {
     fillBox(g, x0 + 3, CHIMNEY_TOP_Y - 1, z0 + 3, x1 - 3, CHIMNEY_TOP_Y, z1 - 3, m.copperTrim, MAT_METAL);
 
     // Soot-darkened inner chimney flue liner
-    fillBox(g, ch.cx - 7, 38, ch.cz - 7, ch.cx + 7, CHIMNEY_TOP_Y, ch.cz + 7, m.sootBrick);
+    // Hidden inner soot shaft merges cleanly; exposed top rim keeps 1-voxel paint()
+    fillBox(g, ch.cx - 7, 38, ch.cz - 7, ch.cx + 7, CHIMNEY_TOP_Y - 2, ch.cz + 7, 0x2d2929);
+    fillBox(g, ch.cx - 7, CHIMNEY_TOP_Y - 1, ch.cz - 7, ch.cx + 7, CHIMNEY_TOP_Y, ch.cz + 7, m.sootBrick);
 
     // TRUE CONTINUOUS HOLLOW SMOKE FLUE: 12x12 inner bore unobstructed from 1F hearth (y=36) to open top
     clearBox(g, ch.cx - 5, 36, ch.cz - 5, ch.cx + 5, CHIMNEY_TOP_Y + 2, ch.cz + 5);

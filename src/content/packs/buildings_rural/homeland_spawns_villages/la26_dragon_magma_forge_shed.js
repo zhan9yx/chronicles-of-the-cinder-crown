@@ -1,5 +1,6 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c6_homeland_dragon_magma_forge_shed';
 
@@ -22,19 +23,20 @@ const FLOOR_Y = GRADE; // 14
 const MID_Y = 54;
 const PLATE = 94;
 
+// Semantic materials: ashlar, stone, forged_metal, brass, timber, emissive_lamp
 const PALETTE = Object.freeze({
-  basaltDeep: 0x35373d,
-  basaltMid: 0x4b4e57,
-  basaltLight: 0x676b75,
-  obsidian: 0x201d26,
-  obsidianEdge: 0x3a3247,
+  basaltDeep: paint('ashlar', 0x35373d),
+  basaltMid: paint('ashlar', 0x4b4e57),
+  basaltLight: paint('ashlar', 0x676b75),
+  obsidian: paint('ashlar', 0x201d26),
+  obsidianEdge: paint('ashlar', 0x3a3247),
   ironDark: 0x2b2e33,
-  ironSteel: 0x5d646e,
-  dragonGold: 0xc9963e,
-  crimsonMetal: 0x8f2d24,
+  ironSteel: paint('metal', 0x5d646e),
+  dragonGold: paint('metal', 0xc9963e),
+  crimsonMetal: paint('metal', 0x8f2d24),
   crimsonDark: 0x631e18,
-  oakCharred: 0x4a3425,
-  leatherDark: 0x634029,
+  oakCharred: paint('timber', 0x4a3425),
+  leatherDark: paint('timber', 0x634029),
   emberLamp: 0xffb347,
 });
 

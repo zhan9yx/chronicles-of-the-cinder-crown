@@ -1,0 +1,30 @@
+{
+  "wave": "R1805",
+  "section": "B_R18",
+  "entries": [
+    {
+      "id": "c8_war_refugee_relief_shelter",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/r18_c8_war_refugee_relief_shelter.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c7_homeb_lizardfolk_smokefish_bamboo_hut",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/r18_c7_homeb_lizardfolk_smokefish_bamboo_hut.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c6_homeland_dragon_basalt_dwelling",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/r18_c6_homeland_dragon_basalt_dwelling.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c1_rural_copperanvil_kiln_t_stonehouse",
+      "relPath": "src/content/packs/buildings_rural/r18_c1_rural_copperanvil_kiln_t_stonehouse.js",
+      "packId": null,
+      "category": null
+    }
+  ]
+}

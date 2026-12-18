@@ -17,7 +17,12 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+const qPaint = (kind, hex, step = 12) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+};
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_tavern_t1';
@@ -117,21 +122,21 @@ function createPalette(lodLevel) {
   return {
     // Grounded fieldstone & hearth chimney masonry
     plinthDark: 0x57524b,
-    plinthMid: coarse ? 0x6f685f : stoneBand(0x6f685f, 0x645d55, 8, 22),
-    stoneMain: coarse ? 0x867e72 : stoneBand(0x867e72, 0x7b7367, 9, 20),
+    plinthMid: coarse ? 0x6f685f : qPaint('ashlar', 0x6f685f, 12),
+    stoneMain: coarse ? 0x867e72 : qPaint('ashlar', 0x867e72, 12),
     stoneLight: 0x9e9587,
     stoneTrim: 0xb1a898,
     chimneySoot: 0x3b3733,
 
     // Warm cream plaster & aged half-timber oak
-    plasterBase: coarse ? 0xe3d6bd : stoneBand(0xe3d6bd, 0xdccfB5, 16, 28),
+    plasterBase: coarse ? 0xe3d6bd : qPaint('plaster', 0xe3d6bd, 12),
     timberDark: 0x452d1d,
     timberMid: 0x66442a,
     timberLight: 0x875d3b,
-    plankFloor: coarse ? 0x7c5737 : stoneBand(0x7c5737, 0x714e30, 12, 24),
+    plankFloor: coarse ? 0x7c5737 : qPaint('timber', 0x7c5737, 12),
 
     // Clay shingle roof & shutters
-    shingleBase: coarse ? 0x7d3b2b : stoneBand(0x7d3b2b, 0x6e3223, 8, 18),
+    shingleBase: coarse ? 0x7d3b2b : qPaint('tile', 0x7d3b2b, 12),
     shingleDark: 0x5c281b,
     shingleLight: 0x944936,
     shutterGreen: 0x3b5941,

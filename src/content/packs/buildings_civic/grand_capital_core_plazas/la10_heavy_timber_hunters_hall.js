@@ -15,7 +15,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_cap_fg_heavy_timber_hunters_hall';
@@ -53,6 +54,7 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   name: '巨兽猎人厅',
   nameEn: 'Heavy-Timber Apex Hunters Lodge',
@@ -130,28 +132,28 @@ function roofBand(baseHex, altHex = null) {
 
 function makeMaterials() {
   return {
-    plinth: stoneBand(0x3a4049, 0x2f343c),
-    socle: stoneBand(0x4d5460, 0x404650),
-    quoin: stoneBand(0x69727e, 0x59626e),
-    trim: stoneBand(0x8c95a0, 0x7b838e),
-    wall: stoneBand(0xc9c0b0, 0xbab09f),
-    wallDark: timberBand(0x5b3d28),
-    larch: timberBand(0x3a2517),
-    larchMid: timberBand(0x4f3320),
-    plank: timberBand(0x744e32),
-    floor1: timberBand(0x5d3d26),
-    floor2: timberBand(0x6b472d),
-    roof: roofBand(0x2d3a46, 0x222d37),
-    roofAlt: roofBand(0x212c36, 0x19222a),
-    snow: stoneBand(0xdce6f0, 0xcad7e5),
-    ivory: stoneBand(0xeae1cc, 0xd8ceb7),
-    hide: timberBand(0x8a5430),
-    iron: timberBand(0x31373f),
-    brass: timberBand(0xc49742),
-    ember: timberBand(0xff8424),
-    flame: timberBand(0xffd25a),
-    cobble: stoneBand(0x5c616a, 0x4d525a),
-    soot: stoneBand(0x222428, 0x1a1c20),
+    plinth: paint('ashlar', 0x3a4049), // rough_stone_plinth
+    socle: paint('ashlar', 0x4d5460), // dressed_socle
+    quoin: paint('ashlar', 0x69727e), // granite_quoin
+    trim: paint('ashlar', 0x8c95a0), // stone_trim
+    wall: paint('plaster', 0xc9c0b0), // lime_plaster_wall
+    wallDark: paint('timber', 0x5b3d28), // dark_timber_wainscot
+    larch: paint('timber', 0x3a2517), // heavy_larch_truss
+    larchMid: paint('timber', 0x4f3320), // seasoned_larch
+    plank: paint('timber', 0x744e32), // timber_boarding
+    floor1: paint('timber', 0x5d3d26), // hall_plank_floor
+    floor2: paint('timber', 0x6b472d), // loft_plank_floor
+    roof: paint('tile', 0x2d3a46), // northern_slate_tile
+    roofAlt: paint('tile', 0x212c36), // dark_slate_tile
+    snow: paint('plaster', 0xdce6f0), // packed_snow_crust
+    ivory: paint('plaster', 0xeae1cc), // carved_antler_ivory
+    hide: paint('fur', 0x8a5430), // cured_beast_hide
+    iron: paint('metal', 0x31373f), // forged_iron
+    brass: paint('metal', 0xc49742), // cast_brass
+    ember: paint('glaze', 0xff8424), // hearth_ember
+    flame: paint('glaze', 0xffd25a), // hearth_flame
+    cobble: paint('ashlar', 0x5c616a), // stone_cobble
+    soot: paint('ashlar', 0x222428), // chimney_soot_stone
   };
 }
 

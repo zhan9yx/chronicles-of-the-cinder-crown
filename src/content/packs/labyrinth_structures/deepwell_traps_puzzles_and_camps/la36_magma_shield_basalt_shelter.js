@@ -13,7 +13,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, lockRoof } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c11_trp_magma_shield_basalt_shelter';
@@ -93,17 +93,17 @@ export const spec = Object.freeze({
 function basaltAshlar(lowHex, highHex) {
   const midHex = shadeColorHex(highHex, 0.92);
   return (x, y, z) => {
-    const row = y >> 3;
-    const col = ((x >> 4) + (z >> 4) + (row & 1)) & 1;
+    const row = y >> 4;
+    const col = ((x >> 5) + (z >> 5) + (row & 1)) & 1;
     return (row & 1) ? (col ? highHex : midHex) : (col ? midHex : lowHex);
   };
 }
 
 function vaultBasaltRoof(baseHex, ribHex) {
-  const lo = shadeColorHex(baseHex, 0.88);
-  return (x, y) => {
+  const loHex = shadeColorHex(baseHex, 0.88);
+  return (x, y, z = 0) => {
     if ((x % 16) === 0 || (x % 16) === 1) return ribHex;
-    return ((y >> 2) & 1) ? baseHex : lo;
+    return ((y >> 3) & 1) ? baseHex : loHex;
   };
 }
 
@@ -344,7 +344,7 @@ export function build(id = entryId, ctx = {}) {
   const BRONZE_FIN = 0x9c6d3b;
   const BRONZE_DARK = 0x6f4c28;
   const IRON_FRAME = 0x3a3f47;
-  const BEDROLL_CLOTH = 0x7a6c58;
+  const BEDROLL_CLOTH = paint('silk', 0x7a6c58);
   const AMBER_GLOW = 0xffa638;
 
   const plinthShader = basaltAshlar(BASALT_DEEP, BASALT_DARK);

@@ -1,0 +1,46 @@
+{
+  "wave": "CE09",
+  "track": "B",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "fam_troll_base",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_troll_base.js",
+      "track": "B",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    },
+    {
+      "id": "fam_troll_elite",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_troll_elite.js",
+      "track": "B",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    },
+    {
+      "id": "fam_vampire_base",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_vampire_base.js",
+      "track": "B",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    },
+    {
+      "id": "fam_vampire_elite",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_vampire_elite.js",
+      "track": "B",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    }
+  ]
+}

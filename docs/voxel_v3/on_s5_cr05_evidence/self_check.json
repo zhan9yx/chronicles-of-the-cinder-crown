@@ -1,0 +1,28 @@
+{
+  "wave": "CR05",
+  "track": "A",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "cfam_skeleton_crypt_warden",
+      "relPath": "src/content/packs/fauna/creature_families_core/b6_p2_skeleton_crypt_warden.js",
+      "track": "A",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    },
+    {
+      "id": "cfam_slime_mire_gel",
+      "relPath": "src/content/packs/fauna/creature_families_core/b6_p2_slime_mire_gel.js",
+      "track": "A",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    }
+  ]
+}

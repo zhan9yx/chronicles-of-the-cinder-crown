@@ -1,0 +1,114 @@
+{
+  "wave": "LAA18",
+  "track": "D",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c6_homeland_dwarf_copperfurnace_smithy",
+      "wave": "LAA18",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/la25_dwarf_copperfurnace_smithy.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 187060,
+        "lod1Verts": 76684,
+        "colors": 5866,
+        "sizeM": [
+          9.9375,
+          9.875,
+          8.875
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_homeland_dwarf_greystone_house",
+      "wave": "LAA18",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/la25_dwarf_greystone_house.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 206580,
+        "lod1Verts": 106556,
+        "colors": 3797,
+        "sizeM": [
+          10.9375,
+          11.375,
+          8.625
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_homeland_dwarf_ore_market_stall",
+      "wave": "LAA18",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/la25_dwarf_ore_market_stall.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 114892,
+        "lod1Verts": 52316,
+        "colors": 4230,
+        "sizeM": [
+          9.3125,
+          8.3125,
+          7.625
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_homeland_elf_root_teapost",
+      "wave": "LAA18",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/la25_elf_root_teapost.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 161444,
+        "lod1Verts": 79964,
+        "colors": 4452,
+        "sizeM": [
+          12.4375,
+          8.625,
+          9
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

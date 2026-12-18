@@ -16,7 +16,9 @@ import { wallFrame, archRing, steppedPier } from '../../../core/ArchitecturalRel
 
 export const entryId = 'c1_civic_morningstar_stepped_vault_auction_hall';
 
-const VS = 1 / 8; // 0.125m
+const VS = 0.0625; // Track B 0.0625m high-resolution voxel pitch (S = 2x from 0.125m)
+const OLD_VS = 1 / 8;
+const SCALE = OLD_VS / VS;
 const DIM_X = 128;
 const DIM_Y = 128;
 const DIM_Z = 120;
@@ -33,17 +35,17 @@ const FLOOR_1 = 5; // 0.625m grand stepped limestone plinth top
 const FLOOR_2 = 39; // 4.875m 2F VIP mezzanine gallery floor top
 const PLATE = 71; // 8.875m main entablature & vault spring plate
 
-const STORY_1_CLEAR_M = +((FLOOR_2 - 2 - FLOOR_1) * VS).toFixed(4); // 4.00m
-const STORY_2_CLEAR_M = +((PLATE - 2 - FLOOR_2) * VS).toFixed(4); // 3.75m
+const STORY_1_CLEAR_M = +((FLOOR_2 - 2 - FLOOR_1) * OLD_VS).toFixed(4); // 4.00m
+const STORY_2_CLEAR_M = +((PLATE - 2 - FLOOR_2) * OLD_VS).toFixed(4); // 3.75m
 
 export const facadePlan = Object.freeze({
-  a: PLAN_A,
-  b: PLAN_B,
-  c: PLAN_C,
-  d: PLAN_D,
-  mid: MID,
-  grade: GRADE,
-  plate: PLATE,
+  a: Math.round(PLAN_A * SCALE),
+  b: Math.round(PLAN_B * SCALE),
+  c: Math.round(PLAN_C * SCALE),
+  d: Math.round(PLAN_D * SCALE),
+  mid: Math.round(MID * SCALE),
+  grade: Math.round(GRADE * SCALE),
+  plate: Math.round(PLATE * SCALE),
   stories: 2,
   floors: 2,
 });
@@ -64,20 +66,20 @@ export const spec = Object.freeze({
   groundOffsetY: 0,
   footprintW: 13,
   footprintD: 13,
-  heightM: +(122 * VS).toFixed(3),
+  heightM: +(122 * OLD_VS).toFixed(3),
   tags: Object.freeze(['civic', 'commercial', 'auction_hall', 'stepped_vault', 'royal_capital', 'r18_rework']),
 });
 
 function nominalLocal(gx, gy, gz) {
   return [
-    +((gx - MID) * VS).toFixed(4),
-    +(gy * VS).toFixed(4),
-    +((gz - MID_Z) * VS).toFixed(4),
+    +((gx - MID) * OLD_VS).toFixed(4),
+    +(gy * OLD_VS).toFixed(4),
+    +((gz - MID_Z) * OLD_VS).toFixed(4),
   ];
 }
 
 function buildInteractionSockets(localFn) {
-  const floor1Y = +(FLOOR_1 * VS).toFixed(4);
+  const floor1Y = +(FLOOR_1 * OLD_VS).toFixed(4);
 
   const mainApproach = localFn(MID, 0, PLAN_D + 22);
   const mainContact = localFn(MID, FLOOR_1, PLAN_D + 4);
@@ -206,10 +208,10 @@ function buildAtomicSpec(localFn) {
 function buildInteriorMeta(localFn) {
   const center = localFn(MID, 0, MID_Z);
   const doorPos = localFn(MID, FLOOR_1, PLAN_D);
-  const floor1Y = +(FLOOR_1 * VS).toFixed(4);
-  const floor2Y = +(FLOOR_2 * VS).toFixed(4);
-  const hx = +((PLAN_B - PLAN_A - 8) * VS * 0.5).toFixed(4);
-  const hz = +((PLAN_D - PLAN_C - 8) * VS * 0.5).toFixed(4);
+  const floor1Y = +(FLOOR_1 * OLD_VS).toFixed(4);
+  const floor2Y = +(FLOOR_2 * OLD_VS).toFixed(4);
+  const hx = +((PLAN_B - PLAN_A - 8) * OLD_VS * 0.5).toFixed(4);
+  const hz = +((PLAN_D - PLAN_C - 8) * OLD_VS * 0.5).toFixed(4);
 
   return Object.freeze({
     plan: facadePlan,
@@ -221,8 +223,8 @@ function buildInteriorMeta(localFn) {
       x: doorPos[0],
       y: floor1Y,
       z: doorPos[2],
-      widthMeters: +(21 * VS).toFixed(4), // 2.625m >= 1.80m
-      heightMeters: +(24 * VS).toFixed(4), // 3.000m >= 2.60m
+      widthMeters: +(21 * OLD_VS).toFixed(4), // 2.625m >= 1.80m
+      heightMeters: +(24 * OLD_VS).toFixed(4), // 3.000m >= 2.60m
     }),
     rooms: Object.freeze([
       Object.freeze({
@@ -263,24 +265,26 @@ export const furnishingMeta = Object.freeze({
   interactionSockets: buildInteractionSockets(nominalLocal),
 });
 
-function buildPalette() {
+// Semantic material palette aligned with docs/architecture_research/semantic_material_table.json
+// 1-voxel (0.0625m) paint() sampling on royal limestone, stepped vault masonry, slate dome, timber, and gilded bronze
+function buildPalette(isHighDetail = true) {
   return {
-    plinthDark: shadeColorHex(0x6d675e, 1.0),
-    plinthLight: shadeColorHex(0x888176, 1.0),
-    stoneWall: shadeColorHex(0xcbc2b0, 1.0),
-    stoneAshlar: paint('ashlar', 0xcbc2b0),
-    stoneTrim: shadeColorHex(0xe4dccb, 1.0),
-    stoneVault: shadeColorHex(0xb4aa97, 1.0),
-    floorMarble: shadeColorHex(0xd4ccb9, 1.0),
-    floorWood: shadeColorHex(0x6d4b31, 1.0),
-    timberDark: shadeColorHex(0x462f1e, 1.0),
-    roofSlate: shadeColorHex(0x32485a, 1.0),
-    roofSlateHi: shadeColorHex(0x405b70, 1.0),
-    gold: shadeColorHex(0xdba93c, 1.0),
-    bronze: shadeColorHex(0x9a733b, 1.0),
-    crimson: shadeColorHex(0x8c242e, 1.0),
-    iron: shadeColorHex(0x2d3238, 1.0),
-    lamp: 0xffd77e,
+    plinthDark: isHighDetail ? paint('ashlar', 0x6d675e) : shadeColorHex(0x6d675e, 1.0), // stone_plinth_dark
+    plinthLight: isHighDetail ? paint('ashlar', 0x888176) : shadeColorHex(0x888176, 1.0), // stone_plinth_limestone
+    stoneWall: shadeColorHex(0xcbc2b0, 1.0), // stone_ashlar_warm (LOD1 fallback)
+    stoneAshlar: isHighDetail ? paint('ashlar', 0xcbc2b0) : shadeColorHex(0xcbc2b0, 1.0), // stone_ashlar_royal
+    stoneTrim: isHighDetail ? paint('ashlar', 0xe4dccb) : shadeColorHex(0xe4dccb, 1.0), // stone_cornice_marble
+    stoneVault: isHighDetail ? paint('ashlar', 0xb4aa97) : shadeColorHex(0xb4aa97, 1.0), // stone_stepped_vault
+    floorMarble: shadeColorHex(0xd4ccb9, 1.0), // stone_marble_floor
+    floorWood: isHighDetail ? paint('timber', 0x6d4b31) : shadeColorHex(0x6d4b31, 1.0), // timber_gallery_oak
+    timberDark: isHighDetail ? paint('timber', 0x462f1e) : shadeColorHex(0x462f1e, 1.0), // timber_beam_walnut
+    roofSlate: isHighDetail ? paint('tile', 0x32485a) : shadeColorHex(0x32485a, 1.0), // roof_slate_royal
+    roofSlateHi: isHighDetail ? paint('tile', 0x405b70) : shadeColorHex(0x405b70, 1.0), // roof_slate_highlight
+    gold: isHighDetail ? paint('metal', 0xdba93c) : shadeColorHex(0xdba93c, 1.0), // metal_gilded_morningstar
+    bronze: isHighDetail ? paint('metal', 0x9a733b) : shadeColorHex(0x9a733b, 1.0), // metal_cast_bronze
+    crimson: isHighDetail ? paint('silk', 0x8c242e) : shadeColorHex(0x8c242e, 1.0), // fabric_royal_crimson
+    iron: isHighDetail ? paint('metal', 0x2d3238) : shadeColorHex(0x2d3238, 1.0), // metal_forged_iron
+    lamp: 0xffd77e, // emissive_lantern_warm
   };
 }
 
@@ -475,11 +479,48 @@ function buildVaultGrilleMesh(name, pivot) {
   return buildNamedBoxSubmesh(name, boxes);
 }
 
+
+function makeScaledGrid(realGrid, scale, oldW, oldH, oldD) {
+  const s0 = (v) => Math.round(v * scale);
+  const s1 = (v) => Math.round((v + 1) * scale) - 1;
+  return {
+    dimX: oldW,
+    dimY: oldH,
+    dimZ: oldD,
+    voxelSizeMeters: realGrid.voxelSizeMeters,
+    box(x0, y0, z0, x1, y1, z1, color, materialKey) {
+      const lx0 = Math.min(x0, x1);
+      const lx1 = Math.max(x0, x1);
+      const ly0 = Math.min(y0, y1);
+      const ly1 = Math.max(y0, y1);
+      const lz0 = Math.min(z0, z1);
+      const lz1 = Math.max(z0, z1);
+      return realGrid.box(s0(lx0), s0(ly0), s0(lz0), s1(lx1), s1(ly1), s1(lz1), color, materialKey);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const lx0 = Math.min(x0, x1);
+      const lx1 = Math.max(x0, x1);
+      const ly0 = Math.min(y0, y1);
+      const ly1 = Math.max(y0, y1);
+      const lz0 = Math.min(z0, z1);
+      const lz1 = Math.max(z0, z1);
+      return realGrid.clearBox(s0(lx0), s0(ly0), s0(lz0), s1(lx1), s1(ly1), s1(lz1));
+    },
+    set(x, y, z, color, materialKey) {
+      return realGrid.box(s0(x), s0(y), s0(z), s1(x), s1(y), s1(z), color, materialKey);
+    },
+    clear(x, y, z) {
+      return realGrid.clearBox(s0(x), s0(y), s0(z), s1(x), s1(y), s1(z));
+    },
+  };
+}
+
 export function build(id = entryId, ctx = {}) {
   const lodLevel = ctx?.lodLevel ?? ctx?.lod ?? 0;
   const isHighDetail = lodLevel === 0;
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
-  const mat = buildPalette();
+  const gReal = grid(Math.round(DIM_X * SCALE), Math.round(DIM_Y * SCALE), Math.round(DIM_Z * SCALE), VS);
+  const g = makeScaledGrid(gReal, SCALE, DIM_X, DIM_Y, DIM_Z);
+  const mat = buildPalette(isHighDetail);
   const glassSpecs = [];
 
   const WT = 4;
@@ -750,20 +791,22 @@ export function build(id = entryId, ctx = {}) {
   ];
 
   // 7. Compute occupied center, invoke mandatory inspectGrid hook, and assemble channels
-  const occ = measureOccupied(g);
+  const occ = measureOccupied(gReal);
+  const cxOld = occ.cx / SCALE;
+  const czOld = occ.cz / SCALE;
   const local = (gx, gy, gz) => [
-    +((gx - occ.cx) * VS).toFixed(4),
-    +(gy * VS).toFixed(4),
-    +((gz - occ.cz) * VS).toFixed(4),
+    +((gx - cxOld) * OLD_VS).toFixed(4),
+    +(gy * OLD_VS).toFixed(4),
+    +((gz - czOld) * OLD_VS).toFixed(4),
   ];
 
-  ctx?.inspectGrid?.(g, 'root');
+  ctx?.inspectGrid?.(gReal, 'root');
 
   const glassPanes = Object.freeze(
     glassSpecs.map((s) =>
       Object.freeze({
         position: Object.freeze(local(s.cellX, s.cellY, s.cellZ)),
-        size: Object.freeze([+(s.wCells * VS).toFixed(4), +(s.hCells * VS).toFixed(4)]),
+        size: Object.freeze([+(s.wCells * OLD_VS).toFixed(4), +(s.hCells * OLD_VS).toFixed(4)]),
         rotation: Object.freeze(s.axis === 'x' ? [0, +(Math.PI * 0.5).toFixed(6), 0] : [0, 0, 0]),
         tint: s.tint,
       })
@@ -824,7 +867,7 @@ export function build(id = entryId, ctx = {}) {
     rooms: resolvedInteriorMeta.rooms,
   });
 
-  const handle = finish(id, g, ctx, {
+  const handle = finish(id, gReal, ctx, {
     interiorMode: 'procedural',
     interiorMeta: resolvedInteriorMeta,
     facadePlan,

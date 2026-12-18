@@ -1,60 +1,47 @@
 /**
  * @file src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p3b_c8_war_alarm_bronze_belfry.js
- * Phase 3 (Wave P3B35 Seat 4) Standalone Warfront Landmark Module:
+ * Unified Variant B (VS = 0.0625m) Precision-Sculpted Warfront Landmark Module:
  * `c8_war_alarm_bronze_belfry` - 战线警报青铜钟楼
  * (Fortified Warfront Bronze Alarm Belfry).
  *
- * Phase 3 P3B35 Engineering & Warfront Belfry Guarantees:
- *  1. Resolves `levels_disconnected`: connects all 3 walkable tower levels — 1F Fortified
- *     Duty & Winch Hall (`0.10m`), 2F Courier & Signal Chamber (`3.30m`), and 3F Four-Way
- *     Open-Arch Bronze Alarm Bell Deck (`6.50m`) — via two continuous 16-step solid stone &
- *     iron-wood interior staircases (West wall 1F->2F & East wall 2F->3F, `1.20m` wide each,
- *     rise `0.20m`, tread `0.30m`, unobstructed headroom `>= 2.90m`, slab-seated stairwell
- *     balustrades, `detached_cells = 0`), plus wide clear openings carved via `g.clearBox`
- *     (South Fortified Arch Portal `2.10m x 2.50m` and 4 top-level open bell arches, zero
- *     glass in passages).
- *  2. Heritage Warfront Bronze Belfry Silhouette: flush-grounded battered ashlar plinth &
- *     stepped corner buttresses (`bufMinY === 0`, `groundOffsetY === 0`), forged-iron hoop
- *     bands wrapping the cold-stone tower shaft, crenellated battlements, four-way open-arch
- *     bell chamber housing a colossal suspended cast-bronze alarm bell with iron-capped
- *     striking ram, and steep patinated-copper pyramid spire with gilded hip ribs and
- *     lightning-rod finial.
- *  3. Nocturnal Warning Beacon & Embrasure Glow: 4 corner rooftop alarm fire braziers
- *     (`0xff7a24`), portico & duty-room forged-iron wall lanterns (`0xffd26e`, all
- *     `emissive_lamp`), 12 warm-amber arrow-slit & duty-room `glassPanes`, 6 top-pinned
- *     crimson warfront alarm banners (`clothParts`, `pin: 'top'`), matched `storageProfile`
- *     (`slots: 20`), and static top-level exports (`entryId`, `spec`, `facadePlan`,
- *     `interiorMeta`, `furnishingMeta`, `kineticParts`, `atomicSpec`, `build`) passing
- *     `readAtomicSpec()` without calling `build()`.
+ * In-place 6.25cm upgrade preserving 100% of original 3-story fortified stone tower
+ * silhouette, West/East continuous staircases connecting all 3 levels, South fortified
+ * arch portal, 4-way open-arch bronze alarm bell deck, colossal cast-bronze bell & ram,
+ * patinated-copper pyramid spire, 4 rooftop warning fire braziers, 12 `glassPanes`,
+ * 6 `clothParts`, and all top-level static exports.
  */
 
-import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+import { VoxelCraftGrid, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_war_alarm_bronze_belfry';
 
-const VS = 0.10; // 100mm fortified ashlar, dark iron & cast-bronze grain
-const GRID_W = 104; // 10.40m width
-const GRID_H = 148; // 14.80m height (to patinated-copper spire lightning-rod finial)
-const GRID_D = 104; // 10.40m depth
+const VS = 0.0625; // 62.5mm unified Variant B precision craft
+const S = 1.6;
+const sc = (n) => Math.round(n * S);
 
-const GRADE = 0; // Flush ground seating at Y = 0 (bufMinY === 0, groundOffsetY === 0)
-const FLOOR1 = 1; // 1F Fortified Duty & Winch Hall = 0.10m
-const FLOOR2 = 33; // 2F Courier & Signal Chamber = 3.30m (1F clear = 3.00m)
-const FLOOR3 = 65; // 3F Four-Way Open-Arch Bronze Alarm Bell Deck = 6.50m (2F clear = 3.00m)
-const PLATE = 101; // Bell-chamber corbelled eave plate = 10.10m (3F clear = 3.40m)
+const GRID_W = sc(104); // 166 (10.375m)
+const GRID_H = sc(148); // 237 (14.8125m)
+const GRID_D = sc(104); // 166 (10.375m)
+
+const GRADE = 0; // Flush ground seating at Y = 0
+const FLOOR1 = 2; // 1F Fortified Duty & Winch Hall = 0.125m
+const FLOOR2 = sc(33); // 53 (3.3125m)
+const FLOOR3 = sc(65); // 104 (6.5000m)
+const PLATE = sc(101); // 162 (10.1250m)
 
 // Fortified square stone tower footprint
-const A = 16; // West wall (interior x = 20..84)
-const B = 88; // East wall
-const C = 16; // North wall (interior z = 20..84)
-const D = 88; // South front wall
-const MID = Math.floor((A + B) / 2); // 52
+const A = sc(16); // 26 West wall
+const B = sc(88); // 141 East wall
+const C = sc(16); // 26 North wall
+const D = sc(88); // 141 South front wall
+const MID = Math.floor((A + B) / 2); // 83
 
-// Primary South Fortified Arch Portal (2.10m wide x 2.50m tall clear opening)
-const DOOR_HALF_W = 10;
-const DOOR_W = DOOR_HALF_W * 2 + 1; // 21 cells = 2.10m
-const DOOR_H = 25; // 25 cells = 2.50m
+// Primary South Fortified Arch Portal (~2.1m wide x ~2.5m tall clear opening)
+const DOOR_HALF_W = sc(10); // 16
+const DOOR_W = DOOR_HALF_W * 2 + 1; // 33 cells = 2.0625m
+const DOOR_H = sc(25); // 40 cells = 2.50m
 
 function toLocalX(gx) {
   return +((gx - GRID_W * 0.5) * VS).toFixed(4);
@@ -110,7 +97,7 @@ export const spec = Object.freeze({
   buildingRole: 'warfront_alarm_belfry',
   massingTopology: 'three_story_fortified_stone_belfry_tower',
   roofStyle: 'patinated_copper_pyramid_spire',
-  lore: '战线前沿铁箍加固的三层灰岩警报钟楼：收分石基配四角阶梯扶壁与箭垛雉堞，底层设司钟值守厅与拉索绞盘，中层为传令讯号室，东西两段十六级石木阶梯直抵顶层四面敞开青铜巨钟敲击台，夜燃四角警世火盆。',
+  lore: '战线前沿铁箍加固的三层灰岩警报钟楼：收分石基配四角阶梯扶壁与箭垛雉堞，底层设司钟值守厅与拉索绞盘，中层为传令讯号室，东西两段石木阶梯直抵顶层四面敞开青铜巨钟敲击台，夜燃四角警世火盆。',
   stories: 3,
   voxelSize: VS,
   voxelSizeMeters: VS,
@@ -159,21 +146,21 @@ export const interiorMeta = Object.freeze({
       id: 'west_wall_duty_to_courier_stair',
       fromFloor: 1,
       toFloor: 2,
-      stepCount: 16,
-      riseMeters: 0.20,
-      treadMeters: 0.30,
-      start: Object.freeze({ x: toLocalX(26), y: toLocalY(FLOOR1), z: toLocalZ(76) }),
-      end: Object.freeze({ x: toLocalX(26), y: toLocalY(FLOOR2), z: toLocalZ(28) }),
+      stepCount: 17,
+      riseMeters: 0.1875,
+      treadMeters: 0.25,
+      start: Object.freeze({ x: toLocalX(sc(26)), y: toLocalY(FLOOR1), z: toLocalZ(sc(76)) }),
+      end: Object.freeze({ x: toLocalX(sc(26)), y: toLocalY(FLOOR2), z: toLocalZ(sc(28)) }),
     }),
     Object.freeze({
       id: 'east_wall_courier_to_belfry_stair',
       fromFloor: 2,
       toFloor: 3,
-      stepCount: 16,
-      riseMeters: 0.20,
-      treadMeters: 0.30,
-      start: Object.freeze({ x: toLocalX(77), y: toLocalY(FLOOR2), z: toLocalZ(28) }),
-      end: Object.freeze({ x: toLocalX(77), y: toLocalY(FLOOR3), z: toLocalZ(76) }),
+      stepCount: 17,
+      riseMeters: 0.1875,
+      treadMeters: 0.25,
+      start: Object.freeze({ x: toLocalX(sc(77)), y: toLocalY(FLOOR2), z: toLocalZ(sc(28)) }),
+      end: Object.freeze({ x: toLocalX(sc(77)), y: toLocalY(FLOOR3), z: toLocalZ(sc(76)) }),
     }),
   ]),
   rooms: Object.freeze([
@@ -182,21 +169,21 @@ export const interiorMeta = Object.freeze({
       name: '一层司钟值守厅与绞盘室',
       floor: 1,
       floorY: toLocalY(FLOOR1),
-      ceilingY: toLocalY(FLOOR2 - 2),
+      ceilingY: toLocalY(FLOOR2 - 3),
     }),
     Object.freeze({
       id: 'mid_courier_signal_chamber',
       name: '二层战线传令与军械讯号室',
       floor: 2,
       floorY: toLocalY(FLOOR2),
-      ceilingY: toLocalY(FLOOR3 - 2),
+      ceilingY: toLocalY(FLOOR3 - 3),
     }),
     Object.freeze({
       id: 'top_bronze_alarm_bell_deck',
       name: '三层四面敞开青铜巨钟敲击台',
       floor: 3,
       floorY: toLocalY(FLOOR3),
-      ceilingY: toLocalY(PLATE - 1),
+      ceilingY: toLocalY(PLATE - 2),
     }),
   ]),
 });
@@ -206,49 +193,49 @@ const INTERACTION_SOCKETS = Object.freeze([
     id: 'door_south_belfry_arch',
     kind: 'door',
     label: '钟楼底层加固拱门',
-    approachLocal: makePose(MID, FLOOR1 + 1, D + 6, Math.PI),
-    contactLocal: makePose(MID, FLOOR1 + 1, D, Math.PI),
-    exitLocal: makePose(MID, FLOOR1 + 1, D - 6, 0),
+    approachLocal: makePose(MID, FLOOR1 + 2, D + sc(6), Math.PI),
+    contactLocal: makePose(MID, FLOOR1 + 2, D, Math.PI),
+    exitLocal: makePose(MID, FLOOR1 + 2, D - sc(6), 0),
   }),
   Object.freeze({
     id: 'storage_signal_arsenal_chest',
     kind: 'storage',
     label: '二层传令讯号与火油补给箱',
-    approachLocal: makePose(54, FLOOR2 + 1, 64, -Math.PI * 0.5),
-    contactLocal: makePose(46, FLOOR2 + 6, 64, -Math.PI * 0.5),
-    exitLocal: makePose(58, FLOOR2 + 1, 64, Math.PI * 0.5),
+    approachLocal: makePose(sc(54), FLOOR2 + 2, sc(64), -Math.PI * 0.5),
+    contactLocal: makePose(sc(46), FLOOR2 + sc(6), sc(64), -Math.PI * 0.5),
+    exitLocal: makePose(sc(58), FLOOR2 + 2, sc(64), Math.PI * 0.5),
   }),
   Object.freeze({
     id: 'station_bronze_alarm_bell',
     kind: 'station',
     label: '顶层青铜警报巨钟撞木',
-    approachLocal: makePose(MID, FLOOR3 + 1, 70, Math.PI),
-    contactLocal: makePose(MID, FLOOR3 + 16, 62, Math.PI),
-    exitLocal: makePose(MID, FLOOR3 + 1, 74, 0),
+    approachLocal: makePose(MID, FLOOR3 + 2, sc(70), Math.PI),
+    contactLocal: makePose(MID, FLOOR3 + sc(16), sc(62), Math.PI),
+    exitLocal: makePose(MID, FLOOR3 + 2, sc(74), 0),
   }),
   Object.freeze({
     id: 'station_winch_capstan',
     kind: 'station',
     label: '一层司钟拉索绞盘架',
-    approachLocal: makePose(MID, FLOOR1 + 1, 62, Math.PI),
-    contactLocal: makePose(MID, FLOOR1 + 9, 52, Math.PI),
-    exitLocal: makePose(MID, FLOOR1 + 1, 66, 0),
+    approachLocal: makePose(MID, FLOOR1 + 2, sc(62), Math.PI),
+    contactLocal: makePose(MID, FLOOR1 + sc(9), MID, Math.PI),
+    exitLocal: makePose(MID, FLOOR1 + 2, sc(66), 0),
   }),
   Object.freeze({
     id: 'text_warfront_alarm_code',
     kind: 'text',
     label: '战线鸣钟警讯号令铜牌',
-    approachLocal: makePose(62, FLOOR1 + 1, 64, Math.PI * 0.5),
-    contactLocal: makePose(72, FLOOR1 + 10, 64, Math.PI * 0.5),
-    exitLocal: makePose(58, FLOOR1 + 1, 64, -Math.PI * 0.5),
+    approachLocal: makePose(sc(62), FLOOR1 + 2, sc(64), Math.PI * 0.5),
+    contactLocal: makePose(sc(72), FLOOR1 + sc(10), sc(64), Math.PI * 0.5),
+    exitLocal: makePose(sc(58), FLOOR1 + 2, sc(64), -Math.PI * 0.5),
   }),
   Object.freeze({
     id: 'light_belfry_warning_braziers',
     kind: 'light',
     label: '塔顶四角警世烽火盆',
-    approachLocal: makePose(32, FLOOR3 + 1, 72, Math.PI),
-    contactLocal: makePose(20, FLOOR3 + 12, 84, Math.PI),
-    exitLocal: makePose(36, FLOOR3 + 1, 68, 0),
+    approachLocal: makePose(sc(32), FLOOR3 + 2, sc(72), Math.PI),
+    contactLocal: makePose(sc(20), FLOOR3 + sc(12), sc(84), Math.PI),
+    exitLocal: makePose(sc(36), FLOOR3 + 2, sc(68), 0),
   }),
 ]);
 
@@ -280,7 +267,7 @@ export const atomicSpec = Object.freeze({
       id: 'door_south_belfry_arch',
       kind: 'door',
       socket: 'door_south_belfry_arch',
-      at: Object.freeze([toLocalX(MID), toLocalY(FLOOR1 + 1), toLocalZ(D)]),
+      at: Object.freeze([toLocalX(MID), toLocalY(FLOOR1 + 2), toLocalZ(D)]),
     }),
     Object.freeze({
       id: 'storage_signal_arsenal_chest',
@@ -288,33 +275,33 @@ export const atomicSpec = Object.freeze({
       socket: 'storage_signal_arsenal_chest',
       slots: 20,
       accepts: Object.freeze(['oil', 'flare', 'scroll', 'supply']),
-      at: Object.freeze([toLocalX(46), toLocalY(FLOOR2 + 6), toLocalZ(64)]),
+      at: Object.freeze([toLocalX(sc(46)), toLocalY(FLOOR2 + sc(6)), toLocalZ(sc(64))]),
     }),
     Object.freeze({
       id: 'station_bronze_alarm_bell',
       kind: 'station',
       domain: 'civic',
       socket: 'station_bronze_alarm_bell',
-      at: Object.freeze([toLocalX(MID), toLocalY(FLOOR3 + 16), toLocalZ(62)]),
+      at: Object.freeze([toLocalX(MID), toLocalY(FLOOR3 + sc(16)), toLocalZ(sc(62))]),
     }),
     Object.freeze({
       id: 'station_winch_capstan',
       kind: 'station',
       domain: 'civic',
       socket: 'station_winch_capstan',
-      at: Object.freeze([toLocalX(MID), toLocalY(FLOOR1 + 9), toLocalZ(52)]),
+      at: Object.freeze([toLocalX(MID), toLocalY(FLOOR1 + sc(9)), toLocalZ(MID)]),
     }),
     Object.freeze({
       id: 'text_warfront_alarm_code',
       kind: 'text',
       socket: 'text_warfront_alarm_code',
-      at: Object.freeze([toLocalX(72), toLocalY(FLOOR1 + 10), toLocalZ(64)]),
+      at: Object.freeze([toLocalX(sc(72)), toLocalY(FLOOR1 + sc(10)), toLocalZ(sc(64))]),
     }),
     Object.freeze({
       id: 'light_belfry_warning_braziers',
       kind: 'light',
       socket: 'light_belfry_warning_braziers',
-      at: Object.freeze([toLocalX(20), toLocalY(FLOOR3 + 12), toLocalZ(84)]),
+      at: Object.freeze([toLocalX(sc(20)), toLocalY(FLOOR3 + sc(12)), toLocalZ(sc(84))]),
     }),
   ]),
 });
@@ -342,29 +329,43 @@ const PAL = Object.freeze({
   slitGlow: 0xffe096,
 });
 
+function q2Weather(baseFn, dampH = 26) {
+  return (x, y, z) => {
+    const hex = typeof baseFn === 'function' ? baseFn(x, y, z) : baseFn;
+    const by = y >> 2;
+    const damp = y < dampH ? -0.07 * (1 - (by * 4) / dampH) : 0;
+    const drift = (((((x >> 3) * 3 + by * 5 + (z >> 3) * 7) % 5) - 2) * 0.012);
+    return shadeColorHex(hex, 1 + damp + drift);
+  };
+}
+
 function buildEmbrasureWindow(g, paneRecords, opts, isLod1) {
   const { face, plane, centerU, y0, halfW, height, trimMat, ironMat } = opts;
   const isSide = face === 'west' || face === 'east';
   const outDir = face === 'west' || face === 'north' ? -1 : 1;
 
   if (isSide) {
-    g.clearBox(plane - 2, y0, centerU - halfW, plane + 2, y0 + height, centerU + halfW);
+    g.clearBox(plane - 3, y0, centerU - halfW, plane + 3, y0 + height, centerU + halfW);
     if (!isLod1) {
-      g.box(plane - 2, y0 - 1, centerU - halfW - 1, plane + 2, y0 - 1, centerU + halfW + 1, trimMat);
+      g.box(plane - 3, y0 - 2, centerU - halfW - 2, plane + 3, y0 - 1, centerU + halfW + 2, trimMat);
+      g.box(plane - 3, y0 + height + 1, centerU - halfW - 2, plane + 3, y0 + height + 2, centerU + halfW + 2, trimMat);
       g.box(plane, y0, centerU, plane, y0 + height, centerU, ironMat);
+      g.box(plane, y0 + Math.floor(height * 0.5), centerU - halfW, plane, y0 + Math.floor(height * 0.5), centerU + halfW, ironMat);
     }
   } else {
-    g.clearBox(centerU - halfW, y0, plane - 2, centerU + halfW, y0 + height, plane + 2);
+    g.clearBox(centerU - halfW, y0, plane - 3, centerU + halfW, y0 + height, plane + 3);
     if (!isLod1) {
-      g.box(centerU - halfW - 1, y0 - 1, plane - 2, centerU + halfW + 1, y0 - 1, plane + 2, trimMat);
+      g.box(centerU - halfW - 2, y0 - 2, plane - 3, centerU + halfW + 2, y0 - 1, plane + 3, trimMat);
+      g.box(centerU - halfW - 2, y0 + height + 1, plane - 3, centerU + halfW + 2, y0 + height + 2, plane + 3, trimMat);
       g.box(centerU, y0, plane, centerU, y0 + height, plane, ironMat);
+      g.box(centerU - halfW, y0 + Math.floor(height * 0.5), plane, centerU + halfW, y0 + Math.floor(height * 0.5), plane, ironMat);
     }
   }
 
   paneRecords.push({
-    x: isSide ? plane + outDir * 0.2 : centerU,
+    x: isSide ? plane + outDir * 0.3 : centerU,
     y: y0 + height * 0.5,
-    z: isSide ? centerU : plane + outDir * 0.2,
+    z: isSide ? centerU : plane + outDir * 0.3,
     w: +((halfW * 2) * VS).toFixed(4),
     h: +(height * VS).toFixed(4),
     rotation: [0, isSide ? Math.PI * 0.5 : 0, 0],
@@ -380,179 +381,228 @@ export function build(id = entryId, ctx = {}) {
   const isLod1 = effectiveCtx.lodLevel >= 1;
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
 
-  const plinthDark = paint('ashlar', PAL.plinthDark);
-  const plinthMid = paint('ashlar', PAL.plinthMid);
-  const stoneMain = paint('ashlar', PAL.stoneMain);
-  const stoneDark = paint('ashlar', PAL.stoneDark);
-  const stoneTrim = paint('ashlar', PAL.stoneTrim);
-  const floorStone = paint('ashlar', PAL.floorStone);
-  const timberDark = paint('timber', PAL.timberDark);
-  const timberMid = paint('timber', PAL.timberMid);
-  const ropeTan = paint('silk', PAL.ropeTan);
-  const copperPatina = paint('tile', PAL.copperPatina);
-  const copperLight = paint('tile', PAL.copperLight);
-  const bronzeBody = paint('metal', PAL.bronzeBody);
-  const bronzeDark = paint('metal', PAL.bronzeDark);
-  const goldTrim = paint('metal', PAL.goldTrim);
-  const ironDark = paint('metal', PAL.ironDark);
+  const plinthDark = q2Weather(paint('ashlar', PAL.plinthDark), 26);
+  const plinthMid = q2Weather(paint('ashlar', PAL.plinthMid), 24);
+  const stoneMain = q2Weather(paint('ashlar', PAL.stoneMain), 26);
+  const stoneDark = q2Weather(paint('ashlar', PAL.stoneDark), 26);
+  const stoneTrim = q2Weather(paint('ashlar', PAL.stoneTrim), 20);
+  const floorStone = q2Weather(paint('ashlar', PAL.floorStone), 18);
+  const timberDark = q2Weather(paint('timber', PAL.timberDark), 16);
+  const timberMid = q2Weather(paint('timber', PAL.timberMid), 16);
+  const ropeTan = q2Weather(paint('silk', PAL.ropeTan), 12);
+  const copperPatina = q2Weather(paint('tile', PAL.copperPatina), 12);
+  const copperLight = q2Weather(paint('tile', PAL.copperLight), 12);
+  const bronzeBody = q2Weather(paint('metal', PAL.bronzeBody), 12);
+  const bronzeDark = q2Weather(paint('metal', PAL.bronzeDark), 12);
+  const goldTrim = q2Weather(paint('metal', PAL.goldTrim), 12);
+  const ironDark = q2Weather(paint('metal', PAL.ironDark), 14);
+  const bannerSilk = q2Weather(paint('silk', PAL.bannerCrimson), 10);
 
   const paneRecords = [];
   const clothRecords = [];
 
-  // 1. Flush Ground Stone Apron & 1F Duty Hall Floor (y = 0..1, bufMinY === 0)
-  g.box(A - 10, 0, C - 10, B + 10, 1, D + 10, plinthMid);
-  g.box(A - 10, 0, C - 10, B + 10, 0, D + 10, plinthDark);
-  g.box(A + 4, FLOOR1, C + 4, B - 4, FLOOR1, D - 4, floorStone);
+  // 1. Flush Ground Stone Apron & 1F Duty Hall Floor (y = 0..FLOOR1, bufMinY === 0)
+  g.box(A - sc(10), 0, C - sc(10), B + sc(10), FLOOR1, D + sc(10), plinthMid);
+  g.box(A - sc(10), 0, C - sc(10), B + sc(10), 0, D + sc(10), plinthDark);
+  g.box(A + 6, FLOOR1, C + 6, B - 6, FLOOR1, D - 6, floorStone);
 
-  // 2. Fortified Stone Tower Shaft (1F & 2F: y = 2..FLOOR3 - 1, wall thickness = 4 cells)
-  const wallT = 4;
+  // 2. Fortified Stone Tower Shaft (1F & 2F: y = FLOOR1+1..FLOOR3-1, wallT = 6)
+  const wallT = 6;
   g.box(A, FLOOR1 + 1, C, B, FLOOR3 - 1, D, stoneMain);
   g.clearBox(A + wallT, FLOOR1 + 1, C + wallT, B - wallT, FLOOR3 - 1, D - wallT);
 
-  // Battered Sloped Plinth Skirt (y = 1..14) & 4 Corner Stepped Buttresses (grounded to y = 1)
-  g.box(A - 2, 1, C - 2, B + 2, 10, D + 2, plinthDark);
-  g.clearBox(A, 2, C, B, 10, D);
-  g.box(A - 1, 11, C - 1, B + 1, 15, D + 1, plinthMid);
-  g.clearBox(A, 11, C, B, 15, D);
+  // Battered Sloped Plinth Skirt & 4 Corner Stepped Buttresses (grounded to y = 1)
+  g.box(A - 3, 1, C - 3, B + 3, sc(10), D + 3, plinthDark);
+  g.clearBox(A, 3, C, B, sc(10), D);
+  g.box(A - 2, sc(10) + 1, C - 2, B + 2, sc(15), D + 2, plinthMid);
+  g.clearBox(A, sc(10) + 1, C, B, sc(15), D);
 
-  for (const [bx, bz] of [[A - 4, C - 4], [B - 2, C - 4], [A - 4, D - 2], [B - 2, D - 2]]) {
-    g.box(bx, 1, bz, bx + 6, 18, bz + 6, plinthDark);
-    g.box(bx + 1, 19, bz + 1, bx + 5, FLOOR2, bz + 5, stoneDark);
-    g.box(bx + 1, FLOOR2 + 1, bz + 1, bx + 5, FLOOR3 - 1, bz + 5, stoneTrim);
+  const bSpan = sc(6); // 10
+  for (const [bx, bz] of [[A - 6, C - 6], [B - 4, C - 6], [A - 6, D - 4], [B - 4, D - 4]]) {
+    g.box(bx, 1, bz, bx + bSpan, sc(18), bz + bSpan, plinthDark);
+    g.box(bx + 1, sc(18) + 1, bz + 1, bx + bSpan - 1, FLOOR2, bz + bSpan - 1, stoneDark);
+    g.box(bx + 2, FLOOR2 + 1, bz + 2, bx + bSpan - 2, FLOOR3 - 1, bz + bSpan - 2, stoneTrim);
   }
 
   // Heavy Forged-Iron Reinforcement Hoop Bands wrapping the stone shaft
-  for (const hy of [19, 32, 48, 63]) {
-    g.box(A - 1, hy, C - 1, B + 1, hy + 1, C, ironDark);
-    g.box(A - 1, hy, D, B + 1, hy + 1, D + 1, ironDark);
-    g.box(A - 1, hy, C - 1, A, hy + 1, D + 1, ironDark);
-    g.box(B, hy, C - 1, B + 1, hy + 1, D + 1, ironDark);
+  for (const hy of [sc(19), sc(32), sc(48), sc(63)]) {
+    g.box(A - 2, hy, C - 2, B + 2, hy + 2, C, ironDark);
+    g.box(A - 2, hy, D, B + 2, hy + 2, D + 2, ironDark);
+    g.box(A - 2, hy, C - 2, A, hy + 2, D + 2, ironDark);
+    g.box(B, hy, C - 2, B + 2, hy + 2, D + 2, ironDark);
   }
 
-  // 3. 2F Slab + Continuous 16-Step West-Wall Stone & Iron-Wood Staircase (1F -> 2F)
-  // Pour complete 2F floor slab FIRST (y = FLOOR2 - 1 .. FLOOR2)
-  g.box(A + wallT, FLOOR2 - 1, C + wallT, B - wallT, FLOOR2 - 1, D - wallT, timberDark);
+  // ArchitecturalRelief steppedPiers & South fortified arch portal
+  const southFrame = wallFrame(g, 'front', D);
+  const northFrame = wallFrame(g, 'rear', C);
+  const westFrame = wallFrame(g, 'left', A);
+  const eastFrame = wallFrame(g, 'right', B);
+
+  // South fortified portal flanking piers & relieving archRing
+  steppedPier(southFrame, { center: MID - DOOR_HALF_W - 4, base: FLOOR1 + 1, spring: FLOOR1 + DOOR_H - 4, half: 4, stone: stoneDark, trim: stoneTrim });
+  steppedPier(southFrame, { center: MID + DOOR_HALF_W + 4, base: FLOOR1 + 1, spring: FLOOR1 + DOOR_H - 4, half: 4, stone: stoneDark, trim: stoneTrim });
+  archRing(southFrame, {
+    center: MID,
+    spring: FLOOR1 + DOOR_H - 12,
+    radius: DOOR_HALF_W + 1,
+    thickness: 4,
+    depth: 4,
+    stone: stoneDark,
+    joint: stoneTrim,
+    key: ironDark,
+  });
+
+  // Mid-bay vertical stone pilasters on North, West, East shafts
+  steppedPier(northFrame, { center: sc(36), base: FLOOR1 + 1, spring: FLOOR3 - 2, half: 3, stone: stoneDark, trim: stoneTrim });
+  steppedPier(northFrame, { center: sc(68), base: FLOOR1 + 1, spring: FLOOR3 - 2, half: 3, stone: stoneDark, trim: stoneTrim });
+  steppedPier(westFrame, { center: MID, base: FLOOR1 + 1, spring: FLOOR3 - 2, half: 3, stone: stoneDark, trim: stoneTrim });
+  steppedPier(eastFrame, { center: MID, base: FLOOR1 + 1, spring: FLOOR3 - 2, half: 3, stone: stoneDark, trim: stoneTrim });
+
+  // 3. 2F Slab + Continuous 17-Step West-Wall Stone & Iron-Wood Staircase (1F -> 2F)
+  g.box(A + wallT, FLOOR2 - 2, C + wallT, B - wallT, FLOOR2 - 1, D - wallT, timberDark);
   g.box(A + wallT, FLOOR2, C + wallT, B - wallT, FLOOR2, D - wallT, floorStone);
 
-  // Carve West-wall stairwell cutout (x = 21..32, z = 29..76)
-  g.clearBox(21, FLOOR2 - 1, 29, 32, FLOOR3 - 2, 76);
+  // Carve West-wall stairwell cutout (x = 34..51, z = 54..122)
+  const st1X0 = sc(21); // 34
+  const st1X1 = sc(32); // 51
+  const st1ZStart = sc(76); // 122
+  const st1ZEnd = st1ZStart - 17 * 4 + 1; // 55
+  g.clearBox(st1X0, FLOOR2 - 2, st1ZEnd, st1X1, FLOOR3 - 3, st1ZStart);
 
-  // Build 16-step solid West-wall staircase ascending South -> North (z = 76 -> 29)
-  // Step i = 0..15: rise = 2 cells (0.20m), tread = 3 cells (0.30m), width = 12 cells (1.20m)
-  // Step 15 top at z = 29..31, y = 33 = FLOOR2 -> meets uncut 2F slab at z = 20..28!
-  for (let i = 0; i < 16; i += 1) {
-    const sz1 = 76 - i * 3;
-    const sz0 = sz1 - 2;
-    const sy = FLOOR1 + (i + 1) * 2;
-    g.box(21, FLOOR1 + 1, sz0, 32, sy - 1, sz1, stoneDark);
-    g.box(21, sy, sz0, 32, sy, sz1, timberMid);
-    g.box(32, sy + 1, sz0, 32, sy + 5, sz1, ironDark);
-    g.box(32, sy + 6, sz0, 32, sy + 6, sz1, timberDark);
+  // Build 17-step solid West-wall staircase ascending South -> North (rise = 3, tread = 4 -> 51 = FLOOR2 - FLOOR1)
+  for (let i = 0; i < 17; i += 1) {
+    const sz1 = st1ZStart - i * 4;
+    const sz0 = sz1 - 3;
+    const sy = FLOOR1 + (i + 1) * 3;
+    g.box(st1X0, FLOOR1 + 1, sz0, st1X1, sy - 1, sz1, stoneDark);
+    g.box(st1X0, sy, sz0, st1X1, sy, sz1, timberMid);
+    g.box(st1X1, sy + 1, sz0, st1X1, sy + 8, sz1, ironDark);
+    g.box(st1X1, sy + 9, sz0, st1X1, sy + 10, sz1, timberDark);
   }
-  // 2F Stairwell Protective Balustrade — seated 1 cell OUTSIDE cutout on UNCUT 2F slab!
-  g.box(33, FLOOR2 + 1, 29, 33, FLOOR2 + 2, 77, ironDark);
-  g.box(33, FLOOR2 + 8, 29, 33, FLOOR2 + 9, 77, timberDark);
-  for (let z = 29; z <= 77; z += 4) {
-    g.box(33, FLOOR2 + 2, z, 33, FLOOR2 + 8, z + 1, ironDark);
+  // 2F Stairwell Protective Balustrade seated outside cutout on uncut 2F slab
+  g.box(st1X1 + 2, FLOOR2 + 1, st1ZEnd, st1X1 + 2, FLOOR2 + 3, st1ZStart + 2, ironDark);
+  g.box(st1X1 + 2, FLOOR2 + 12, st1ZEnd, st1X1 + 2, FLOOR2 + 14, st1ZStart + 2, timberDark);
+  for (let z = st1ZEnd; z <= st1ZStart + 2; z += 6) {
+    g.box(st1X1 + 2, FLOOR2 + 3, z, st1X1 + 2, FLOOR2 + 12, z + 1, ironDark);
   }
-  g.box(21, FLOOR2 + 1, 77, 33, FLOOR2 + 2, 77, ironDark);
-  g.box(21, FLOOR2 + 8, 77, 33, FLOOR2 + 9, 77, timberDark);
+  g.box(st1X0, FLOOR2 + 1, st1ZStart + 2, st1X1 + 2, FLOOR2 + 3, st1ZStart + 2, ironDark);
+  g.box(st1X0, FLOOR2 + 12, st1ZStart + 2, st1X1 + 2, FLOOR2 + 14, st1ZStart + 2, timberDark);
 
-  // 4. 3F Belfry Deck Slab + Continuous 16-Step East-Wall Stone & Iron-Wood Staircase (2F -> 3F)
-  // Pour complete 3F Belfry Deck Slab FIRST (y = FLOOR3 - 1 .. FLOOR3)
-  g.box(A - 2, FLOOR3 - 1, C - 2, B + 2, FLOOR3, D + 2, stoneTrim);
-  g.box(A + 2, FLOOR3, C + 2, B - 2, FLOOR3, D - 2, floorStone);
+  // 4. 3F Belfry Deck Slab + Continuous 17-Step East-Wall Stone & Iron-Wood Staircase (2F -> 3F)
+  g.box(A - 3, FLOOR3 - 2, C - 3, B + 3, FLOOR3, D + 3, stoneTrim);
+  g.box(A + 3, FLOOR3, C + 3, B - 3, FLOOR3, D - 3, floorStone);
 
-  // Carve East-wall stairwell cutout (x = 72..83, z = 28..75)
-  g.clearBox(72, FLOOR3 - 1, 28, 83, PLATE - 2, 75);
+  const st2X0 = sc(72); // 115
+  const st2X1 = sc(83); // 133
+  const st2ZStart = sc(28); // 45
+  const st2ZEnd = st2ZStart + 17 * 4 - 1; // 112
+  g.clearBox(st2X0, FLOOR3 - 2, st2ZStart, st2X1, PLATE - 3, st2ZEnd);
 
-  // Build 16-step solid East-wall staircase ascending North -> South (z = 28 -> 75)
-  // Step 15 top at z = 73..75, y = 65 = FLOOR3 -> meets uncut 3F Belfry Deck at z = 76..84!
-  for (let i = 0; i < 16; i += 1) {
-    const sz0 = 28 + i * 3;
-    const sz1 = sz0 + 2;
-    const sy = FLOOR2 + (i + 1) * 2;
-    g.box(72, FLOOR2 + 1, sz0, 83, sy - 1, sz1, stoneDark);
-    g.box(72, sy, sz0, 83, sy, sz1, timberMid);
-    g.box(72, sy + 1, sz0, 72, sy + 5, sz1, ironDark);
-    g.box(72, sy + 6, sz0, 72, sy + 6, sz1, timberDark);
+  // Build 17-step solid East-wall staircase ascending North -> South (rise = 3, tread = 4 -> 51 = FLOOR3 - FLOOR2)
+  for (let i = 0; i < 17; i += 1) {
+    const sz0 = st2ZStart + i * 4;
+    const sz1 = sz0 + 3;
+    const sy = FLOOR2 + (i + 1) * 3;
+    g.box(st2X0, FLOOR2 + 1, sz0, st2X1, sy - 1, sz1, stoneDark);
+    g.box(st2X0, sy, sz0, st2X1, sy, sz1, timberMid);
+    g.box(st2X0, sy + 1, sz0, st2X0, sy + 8, sz1, ironDark);
+    g.box(st2X0, sy + 9, sz0, st2X0, sy + 10, sz1, timberDark);
   }
-  // 3F Stairwell Protective Balustrade — seated 1 cell OUTSIDE cutout on UNCUT 3F slab!
-  g.box(71, FLOOR3 + 1, 27, 71, FLOOR3 + 2, 75, ironDark);
-  g.box(71, FLOOR3 + 8, 27, 71, FLOOR3 + 9, 75, timberDark);
-  for (let z = 27; z <= 75; z += 4) {
-    g.box(71, FLOOR3 + 2, z, 71, FLOOR3 + 8, z + 1, ironDark);
+  // 3F Stairwell Protective Balustrade seated outside cutout on uncut 3F slab
+  g.box(st2X0 - 2, FLOOR3 + 1, st2ZStart - 2, st2X0 - 2, FLOOR3 + 3, st2ZEnd, ironDark);
+  g.box(st2X0 - 2, FLOOR3 + 12, st2ZStart - 2, st2X0 - 2, FLOOR3 + 14, st2ZEnd, timberDark);
+  for (let z = st2ZStart - 2; z <= st2ZEnd; z += 6) {
+    g.box(st2X0 - 2, FLOOR3 + 3, z, st2X0 - 2, FLOOR3 + 12, z + 1, ironDark);
   }
-  g.box(71, FLOOR3 + 1, 27, 83, FLOOR3 + 2, 27, ironDark);
-  g.box(71, FLOOR3 + 8, 27, 83, FLOOR3 + 9, 27, timberDark);
+  g.box(st2X0 - 2, FLOOR3 + 1, st2ZStart - 2, st2X1, FLOOR3 + 3, st2ZStart - 2, ironDark);
+  g.box(st2X0 - 2, FLOOR3 + 12, st2ZStart - 2, st2X1, FLOOR3 + 14, st2ZStart - 2, timberDark);
 
-  // 5. 3F Four-Way Open-Arch Belfry Piers, Crenellated Battlements & Corner Warning Braziers
-  // 4 Heavy Corner Masonry Piers rising solidly from FLOOR3 to PLATE
+  // 5. 3F Four-Way Open-Arch Belfry Piers, Arch Rings, Crenellated Battlements & Warning Braziers
+  const pierW = sc(10); // 16
   const cornerPiers = [
     [A, C],
-    [B - 10, C],
-    [A, D - 10],
-    [B - 10, D - 10],
+    [B - pierW, C],
+    [A, D - pierW],
+    [B - pierW, D - pierW],
   ];
   for (const [px, pz] of cornerPiers) {
-    g.box(px, FLOOR3 + 1, pz, px + 10, PLATE, pz + 10, stoneMain);
-    g.box(px, PLATE - 3, pz, px + 10, PLATE, pz + 10, stoneTrim);
+    g.box(px, FLOOR3 + 1, pz, px + pierW, PLATE, pz + pierW, stoneMain);
+    g.box(px, PLATE - 5, pz, px + pierW, PLATE, pz + pierW, stoneTrim);
   }
-  // Upper Arch Lintels connecting the 4 corner piers (y = PLATE - 6 .. PLATE)
-  g.box(A, PLATE - 6, C, B, PLATE, C + 5, stoneMain);
-  g.box(A, PLATE - 6, D - 5, B, PLATE, D, stoneMain);
-  g.box(A, PLATE - 6, C, A + 5, PLATE, D, stoneMain);
-  g.box(B - 5, PLATE - 6, C, B, PLATE, D, stoneMain);
+  // Upper Arch Lintels connecting the 4 corner piers
+  g.box(A, PLATE - 10, C, B, PLATE, C + 8, stoneMain);
+  g.box(A, PLATE - 10, D - 8, B, PLATE, D, stoneMain);
+  g.box(A, PLATE - 10, C, A + 8, PLATE, D, stoneMain);
+  g.box(B - 8, PLATE - 10, C, B, PLATE, D, stoneMain);
+
+  // Four-way open-arch bronze bell chamber archRings (ArchitecturalRelief)
+  for (const fr of [southFrame, northFrame, westFrame, eastFrame]) {
+    archRing(fr, {
+      center: MID,
+      spring: PLATE - 30,
+      radius: 26,
+      thickness: 5,
+      depth: 5,
+      stone: stoneTrim,
+      joint: stoneDark,
+      key: goldTrim,
+    });
+  }
 
   // Crenellated Stone Parapet & Merlons around the 3F Belfry Deck perimeter
-  g.box(A - 2, FLOOR3 + 1, C - 2, B + 2, FLOOR3 + 8, C, stoneDark);
-  g.box(A - 2, FLOOR3 + 1, D, B + 2, FLOOR3 + 8, D + 2, stoneDark);
-  g.box(A - 2, FLOOR3 + 1, C - 2, A, FLOOR3 + 8, D + 2, stoneDark);
-  g.box(B, FLOOR3 + 1, C - 2, B + 2, FLOOR3 + 8, D + 2, stoneDark);
-  for (let u = A; u <= B - 4; u += 8) {
-    g.box(u, FLOOR3 + 9, C - 2, u + 4, FLOOR3 + 11, C, stoneTrim);
-    g.box(u, FLOOR3 + 9, D, u + 4, FLOOR3 + 11, D + 2, stoneTrim);
-    g.box(A - 2, FLOOR3 + 9, u, A, FLOOR3 + 11, u + 4, stoneTrim);
-    g.box(B, FLOOR3 + 9, u, B + 2, FLOOR3 + 11, u + 4, stoneTrim);
+  g.box(A - 3, FLOOR3 + 1, C - 3, B + 3, FLOOR3 + 13, C, stoneDark);
+  g.box(A - 3, FLOOR3 + 1, D, B + 3, FLOOR3 + 13, D + 3, stoneDark);
+  g.box(A - 3, FLOOR3 + 1, C - 3, A, FLOOR3 + 13, D + 3, stoneDark);
+  g.box(B, FLOOR3 + 1, C - 3, B + 3, FLOOR3 + 13, D + 3, stoneDark);
+  for (let u = A; u <= B - 6; u += 13) {
+    g.box(u, FLOOR3 + 14, C - 3, u + 6, FLOOR3 + 18, C, stoneTrim);
+    g.box(u, FLOOR3 + 14, D, u + 6, FLOOR3 + 18, D + 3, stoneTrim);
+    g.box(A - 3, FLOOR3 + 14, u, A, FLOOR3 + 18, u + 6, stoneTrim);
+    g.box(B, FLOOR3 + 14, u, B + 3, FLOOR3 + 18, u + 6, stoneTrim);
   }
 
   // 4 Corner Rooftop Warning Fire Braziers (seated solidly on corner battlements!)
-  for (const [bx, bz] of [[A - 1, C - 1], [B - 2, C - 1], [A - 1, D - 2], [B - 2, D - 2]]) {
-    g.box(bx, FLOOR3 + 9, bz, bx + 3, FLOOR3 + 12, bz + 3, ironDark);
-    g.box(bx + 1, FLOOR3 + 13, bz + 1, bx + 2, FLOOR3 + 15, bz + 2, PAL.brazierFlame, 'emissive_lamp');
+  for (const [bx, bz] of [[A - 2, C - 2], [B - 3, C - 2], [A - 2, D - 3], [B - 3, D - 3]]) {
+    g.box(bx, FLOOR3 + 14, bz, bx + 5, FLOOR3 + 19, bz + 5, ironDark);
+    g.box(bx + 1, FLOOR3 + 20, bz + 1, bx + 4, FLOOR3 + 24, bz + 4, PAL.brazierFlame, 'emissive_lamp');
   }
 
   // 6. Colossal Suspended Cast-Bronze Alarm Bell & Iron-Capped Striking Ram (3F Center)
-  // Heavy crossed oak & iron gantry beams spanning pier-to-pier at y = PLATE - 5 .. PLATE - 2
-  g.box(A + 4, PLATE - 5, MID - 2, B - 4, PLATE - 2, MID + 2, timberDark);
-  g.box(MID - 2, PLATE - 5, C + 4, MID + 2, PLATE - 2, D - 4, timberDark);
-  // Bronze suspension crown & colossal stepped hollow bronze alarm bell (y = 75..95)
-  g.box(MID - 2, 91, MID - 2, MID + 2, PLATE - 5, MID + 2, goldTrim);
-  g.box(MID - 4, 87, MID - 4, MID + 4, 90, MID + 4, bronzeBody);
-  g.box(MID - 6, 81, MID - 6, MID + 6, 86, MID + 6, bronzeBody);
-  g.box(MID - 7, 76, MID - 7, MID + 7, 80, MID + 7, bronzeDark);
-  g.box(MID - 7, 75, MID - 7, MID + 7, 75, MID + 7, goldTrim);
+  g.box(A + 6, PLATE - 8, MID - 3, B - 6, PLATE - 3, MID + 3, timberDark);
+  g.box(MID - 3, PLATE - 8, C + 6, MID + 3, PLATE - 3, D - 6, timberDark);
+  // Bronze suspension crown & colossal stepped bronze alarm bell
+  g.box(MID - 3, sc(91), MID - 3, MID + 3, PLATE - 8, MID + 3, goldTrim);
+  g.box(MID - 6, sc(87), MID - 6, MID + 6, sc(90), MID + 6, bronzeBody);
+  g.box(MID - 10, sc(81), MID - 10, MID + 10, sc(86), MID + 10, bronzeBody);
+  g.box(MID - 11, sc(76), MID - 11, MID + 11, sc(80), MID + 11, bronzeDark);
+  g.box(MID - 12, sc(75), MID - 12, MID + 12, sc(75) + 1, MID + 12, goldTrim);
   // Iron-capped timber striking ram suspended cleanly from the North-South gantry beam
-  g.box(MID - 1, 79, MID + 9, MID + 1, 81, MID + 18, timberMid);
-  g.box(MID - 1, 79, MID + 8, MID + 1, 81, MID + 8, ironDark);
-  g.box(MID, 82, MID + 11, MID, PLATE - 5, MID + 11, ironDark);
-  g.box(MID, 82, MID + 16, MID, PLATE - 5, MID + 16, ironDark);
+  g.box(MID - 2, sc(79), MID + sc(9), MID + 2, sc(81), MID + sc(18), timberMid);
+  g.box(MID - 2, sc(79), MID + sc(8), MID + 2, sc(81), MID + sc(8) + 1, ironDark);
+  g.box(MID, sc(82), MID + sc(11), MID + 1, PLATE - 8, MID + sc(11) + 1, ironDark);
+  g.box(MID, sc(82), MID + sc(16), MID + 1, PLATE - 8, MID + sc(16) + 1, ironDark);
 
-  // 7. Corbelled Cornice, Steep Patinated-Copper Pyramid Spire & Warfront Lightning-Rod Finial
-  // Solid roof ceiling/eave base at y = PLATE..PLATE + 2 bonds 100% solidly to all 4 corner piers
-  g.box(A - 4, PLATE, C - 4, B + 4, PLATE + 2, D + 4, stoneTrim);
-  g.box(A - 5, PLATE + 2, C - 5, B + 5, PLATE + 3, D + 5, ironDark);
+  // 7. Corbelled Cornice, Steep Patinated-Copper Pyramid Spire & Lightning-Rod Finial
+  // Machicolation corbel brackets below eave plate
+  for (let u = A + 6; u <= B - 6; u += 10) {
+    g.box(u, PLATE - 4, D + 1, u + 3, PLATE - 1, D + 4, stoneDark);
+    g.box(u, PLATE - 4, C - 4, u + 3, PLATE - 1, C - 1, stoneDark);
+    g.box(A - 4, PLATE - 4, u, A - 1, PLATE - 1, u + 3, stoneDark);
+    g.box(B + 1, PLATE - 4, u, B + 4, PLATE - 1, u + 3, stoneDark);
+  }
+  g.box(A - 6, PLATE, C - 6, B + 6, PLATE + 3, D + 6, stoneTrim);
+  g.box(A - 8, PLATE + 3, C - 8, B + 8, PLATE + 5, D + 8, ironDark);
 
-  const spireBaseY = PLATE + 4; // 105
-  const spireH = 32; // Spire peak at 137
+  const spireBaseY = PLATE + 6;
+  const spireH = sc(32); // 51
   for (let s = 0; s <= spireH; s += 1) {
     const inset = Math.floor(s * 1.25);
-    const rx0 = A - 4 + inset;
-    const rx1 = B + 4 - inset;
-    const rz0 = C - 4 + inset;
-    const rz1 = D + 4 - inset;
+    const rx0 = A - 6 + inset;
+    const rx1 = B + 6 - inset;
+    const rz0 = C - 6 + inset;
+    const rz1 = D + 6 - inset;
     if (rx0 > rx1 || rz0 > rz1) break;
-    const mat = (s & 1) === 0 ? copperPatina : copperLight;
+    const mat = (s & 2) === 0 ? copperPatina : copperLight;
     g.box(rx0, spireBaseY + s, rz0, rx1, spireBaseY + s + 1, rz1, mat);
     // Gilded corner hip ribs
     g.set(rx0, spireBaseY + s + 1, rz0, goldTrim);
@@ -560,71 +610,69 @@ export function build(id = entryId, ctx = {}) {
     g.set(rx0, spireBaseY + s + 1, rz1, goldTrim);
     g.set(rx1, spireBaseY + s + 1, rz1, goldTrim);
   }
-  // Forged-iron lightning-rod mast & crimson warfront pennant finial (anchored into spire peak)
-  g.box(MID - 1, spireBaseY + spireH - 2, MID - 1, MID + 1, spireBaseY + spireH + 9, MID + 1, ironDark);
-  g.box(MID - 1, spireBaseY + spireH + 4, MID - 1, MID + 1, spireBaseY + spireH + 6, MID + 1, goldTrim);
-  g.box(MID + 2, spireBaseY + spireH + 5, MID, MID + 8, spireBaseY + spireH + 8, MID, paint('silk', PAL.bannerCrimson));
+  // Forged-iron lightning-rod mast & crimson warfront pennant finial
+  g.box(MID - 1, spireBaseY + spireH - 3, MID - 1, MID + 1, spireBaseY + spireH + 14, MID + 1, ironDark);
+  g.box(MID - 2, spireBaseY + spireH + 6, MID - 2, MID + 2, spireBaseY + spireH + 10, MID + 2, goldTrim);
+  g.box(MID + 2, spireBaseY + spireH + 8, MID, MID + 13, spireBaseY + spireH + 13, MID, bannerSilk);
 
   // 8. Splayed Arrow-Slit & Duty-Room Embrasure Windows (`glassPanes = 12`, strictly outside portals)
-  // 1F flanking South portal & North/East embrasures (4 panes)
-  for (const wx of [30, 74]) {
-    buildEmbrasureWindow(g, paneRecords, { face: 'south', plane: D - 1, centerU: wx, y0: 12, halfW: 2, height: 10, trimMat: stoneTrim, ironMat: ironDark }, isLod1);
+  for (const wx of [sc(30), sc(74)]) {
+    buildEmbrasureWindow(g, paneRecords, { face: 'south', plane: D - 2, centerU: wx, y0: sc(12), halfW: 3, height: sc(10), trimMat: stoneTrim, ironMat: ironDark }, isLod1);
   }
-  buildEmbrasureWindow(g, paneRecords, { face: 'north', plane: C + 1, centerU: MID, y0: 12, halfW: 3, height: 10, trimMat: stoneTrim, ironMat: ironDark }, isLod1);
-  buildEmbrasureWindow(g, paneRecords, { face: 'east', plane: B - 1, centerU: MID, y0: 12, halfW: 3, height: 10, trimMat: stoneTrim, ironMat: ironDark }, isLod1);
+  buildEmbrasureWindow(g, paneRecords, { face: 'north', plane: C + 2, centerU: MID, y0: sc(12), halfW: 5, height: sc(10), trimMat: stoneTrim, ironMat: ironDark }, isLod1);
+  buildEmbrasureWindow(g, paneRecords, { face: 'east', plane: B - 2, centerU: MID, y0: sc(12), halfW: 5, height: sc(10), trimMat: stoneTrim, ironMat: ironDark }, isLod1);
 
-  // 2F Courier Chamber embrasure windows on all 4 faces (8 panes -> total 12)
-  for (const wx of [36, 68]) {
-    buildEmbrasureWindow(g, paneRecords, { face: 'south', plane: D - 1, centerU: wx, y0: FLOOR2 + 10, halfW: 2, height: 11, trimMat: stoneTrim, ironMat: ironDark }, isLod1);
-    buildEmbrasureWindow(g, paneRecords, { face: 'north', plane: C + 1, centerU: wx, y0: FLOOR2 + 10, halfW: 2, height: 11, trimMat: stoneTrim, ironMat: ironDark }, isLod1);
+  for (const wx of [sc(36), sc(68)]) {
+    buildEmbrasureWindow(g, paneRecords, { face: 'south', plane: D - 2, centerU: wx, y0: FLOOR2 + sc(10), halfW: 3, height: sc(11), trimMat: stoneTrim, ironMat: ironDark }, isLod1);
+    buildEmbrasureWindow(g, paneRecords, { face: 'north', plane: C + 2, centerU: wx, y0: FLOOR2 + sc(10), halfW: 3, height: sc(11), trimMat: stoneTrim, ironMat: ironDark }, isLod1);
   }
-  for (const wz of [38, 66]) {
-    buildEmbrasureWindow(g, paneRecords, { face: 'west', plane: A + 1, centerU: wz, y0: FLOOR2 + 10, halfW: 2, height: 11, trimMat: stoneTrim, ironMat: ironDark }, isLod1);
-    buildEmbrasureWindow(g, paneRecords, { face: 'east', plane: B - 1, centerU: wz, y0: FLOOR2 + 10, halfW: 2, height: 11, trimMat: stoneTrim, ironMat: ironDark }, isLod1);
+  for (const wz of [sc(38), sc(66)]) {
+    buildEmbrasureWindow(g, paneRecords, { face: 'west', plane: A + 2, centerU: wz, y0: FLOOR2 + sc(10), halfW: 3, height: sc(11), trimMat: stoneTrim, ironMat: ironDark }, isLod1);
+    buildEmbrasureWindow(g, paneRecords, { face: 'east', plane: B - 2, centerU: wz, y0: FLOOR2 + sc(10), halfW: 3, height: sc(11), trimMat: stoneTrim, ironMat: ironDark }, isLod1);
   }
 
   // 9. Warfront Crimson Alarm Banners (`clothParts = 6`, pin: 'top')
+  const banY = FLOOR3 - sc(6);
   clothRecords.push(
-    { x: 30, y: FLOOR3 - 6, z: D + 2, w: 0.85, h: 2.4, rotation: [0, 0, 0], tint: PAL.bannerCrimson },
-    { x: 74, y: FLOOR3 - 6, z: D + 2, w: 0.85, h: 2.4, rotation: [0, 0, 0], tint: PAL.bannerCrimson },
-    { x: 30, y: FLOOR3 - 6, z: C - 2, w: 0.85, h: 2.4, rotation: [0, Math.PI, 0], tint: PAL.bannerCrimson },
-    { x: 74, y: FLOOR3 - 6, z: C - 2, w: 0.85, h: 2.4, rotation: [0, Math.PI, 0], tint: PAL.bannerCrimson },
-    { x: A - 2, y: FLOOR3 - 6, z: MID, w: 0.85, h: 2.4, rotation: [0, -Math.PI * 0.5, 0], tint: PAL.bannerCrimson },
-    { x: B + 2, y: FLOOR3 - 6, z: MID, w: 0.85, h: 2.4, rotation: [0, Math.PI * 0.5, 0], tint: PAL.bannerCrimson },
+    { x: sc(30), y: banY, z: D + 3, w: 0.85, h: 2.4, rotation: [0, 0, 0], tint: PAL.bannerCrimson },
+    { x: sc(74), y: banY, z: D + 3, w: 0.85, h: 2.4, rotation: [0, 0, 0], tint: PAL.bannerCrimson },
+    { x: sc(30), y: banY, z: C - 3, w: 0.85, h: 2.4, rotation: [0, Math.PI, 0], tint: PAL.bannerCrimson },
+    { x: sc(74), y: banY, z: C - 3, w: 0.85, h: 2.4, rotation: [0, Math.PI, 0], tint: PAL.bannerCrimson },
+    { x: A - 3, y: banY, z: MID, w: 0.85, h: 2.4, rotation: [0, -Math.PI * 0.5, 0], tint: PAL.bannerCrimson },
+    { x: B + 3, y: banY, z: MID, w: 0.85, h: 2.4, rotation: [0, Math.PI * 0.5, 0], tint: PAL.bannerCrimson },
   );
 
   // 10. Interior Furnishings, Portico Wall Sconces & Duty Lamps
-  // South Portal Flanking Forged-Iron Wall Sconces (visible at all LODs)
   for (const side of [-1, 1]) {
-    const sx = MID + side * (DOOR_HALF_W + 3);
-    g.box(sx, 16, D + 1, sx + 1, 18, D + 2, ironDark);
-    g.box(sx, 19, D + 1, sx + 1, 21, D + 2, PAL.lampAmber, 'emissive_lamp');
+    const sx = MID + side * (DOOR_HALF_W + 5);
+    g.box(sx, sc(16), D + 1, sx + 2, sc(18), D + 3, ironDark);
+    g.box(sx, sc(19), D + 1, sx + 2, sc(21), D + 3, PAL.lampAmber, 'emissive_lamp');
   }
 
   if (!isLod1) {
     // 1F Bell-Rope Winch Capstan (center) & Alarm Code Desk (East bay)
-    g.box(MID - 4, FLOOR1 + 1, MID - 4, MID + 4, FLOOR1 + 3, MID + 4, timberDark);
-    g.box(MID - 2, FLOOR1 + 4, MID - 2, MID + 2, FLOOR1 + 9, MID + 2, ropeTan);
-    g.box(MID - 5, FLOOR1 + 7, MID, MID + 5, FLOOR1 + 8, MID, timberMid);
+    g.box(MID - 6, FLOOR1 + 1, MID - 6, MID + 6, FLOOR1 + 5, MID + 6, timberDark);
+    g.box(MID - 3, FLOOR1 + 6, MID - 3, MID + 3, FLOOR1 + 14, MID + 3, ropeTan);
+    g.box(MID - 8, FLOOR1 + 11, MID - 1, MID + 8, FLOOR1 + 13, MID + 1, timberMid);
     // East bay alarm code desk & bronze plaque
-    g.box(68, FLOOR1 + 1, 56, 78, FLOOR1 + 8, 72, timberDark);
-    g.box(71, FLOOR1 + 9, 60, 75, FLOOR1 + 11, 68, goldTrim);
+    g.box(sc(68), FLOOR1 + 1, sc(56), sc(78), FLOOR1 + sc(8), sc(72), timberDark);
+    g.box(sc(71), FLOOR1 + sc(9), sc(60), sc(75), FLOOR1 + sc(11), sc(68), goldTrim);
     // 1F ceiling lantern
-    g.box(MID, FLOOR2 - 5, MID, MID, FLOOR2 - 2, MID, ironDark);
-    g.box(MID - 1, FLOOR2 - 8, MID - 1, MID + 1, FLOOR2 - 6, MID + 1, PAL.lampAmber, 'emissive_lamp');
+    g.box(MID, FLOOR2 - 8, MID, MID + 1, FLOOR2 - 3, MID + 1, ironDark);
+    g.box(MID - 2, FLOOR2 - 13, MID - 2, MID + 2, FLOOR2 - 9, MID + 2, PAL.lampAmber, 'emissive_lamp');
 
-    // 2F Courier Signal Arsenal Chest & Dispatch Table (center-south, clear of both stairs)
-    g.box(42, FLOOR2 + 1, 58, 52, FLOOR2 + 6, 70, timberDark);
-    g.box(42, FLOOR2 + 7, 58, 52, FLOOR2 + 7, 70, ironDark);
-    g.box(56, FLOOR2 + 1, 58, 66, FLOOR2 + 7, 70, timberMid);
-    g.box(60, FLOOR2 + 8, 63, 62, FLOOR2 + 10, 65, PAL.lampAmber, 'emissive_lamp');
+    // 2F Courier Signal Arsenal Chest & Dispatch Table
+    g.box(sc(42), FLOOR2 + 1, sc(58), sc(52), FLOOR2 + sc(6), sc(70), timberDark);
+    g.box(sc(42), FLOOR2 + sc(7), sc(58), sc(52), FLOOR2 + sc(7) + 1, sc(70), ironDark);
+    g.box(sc(56), FLOOR2 + 1, sc(58), sc(66), FLOOR2 + sc(7), sc(70), timberMid);
+    g.box(sc(60), FLOOR2 + sc(8), sc(63), sc(62), FLOOR2 + sc(10), sc(65), PAL.lampAmber, 'emissive_lamp');
     // 2F ceiling lantern
-    g.box(MID, FLOOR3 - 5, MID, MID, FLOOR3 - 2, MID, ironDark);
-    g.box(MID - 1, FLOOR3 - 8, MID - 1, MID + 1, FLOOR3 - 6, MID + 1, PAL.lampAmber, 'emissive_lamp');
+    g.box(MID, FLOOR3 - 8, MID, MID + 1, FLOOR3 - 3, MID + 1, ironDark);
+    g.box(MID - 2, FLOOR3 - 13, MID - 2, MID + 2, FLOOR3 - 9, MID + 2, PAL.lampAmber, 'emissive_lamp');
   }
 
   // 11. Carve South Fortified Arch Portal Cleanly (zero glass in passage)
-  g.clearBox(MID - DOOR_HALF_W, FLOOR1 + 1, D - 5, MID + DOOR_HALF_W, FLOOR1 + DOOR_H, D + 3);
+  g.clearBox(MID - DOOR_HALF_W, FLOOR1 + 1, D - 8, MID + DOOR_HALF_W, FLOOR1 + DOOR_H, D + 5);
 
   ctx.inspectGrid?.(g, 'root');
 

@@ -1,0 +1,114 @@
+{
+  "wave": "LAA12",
+  "track": "D",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c1_civic_royal_coaching_exchange_stables",
+      "wave": "LAA12",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/la04_royal_coaching_exchange_stables.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 321276,
+        "lod1Verts": 140964,
+        "colors": 7310,
+        "sizeM": [
+          13.0625,
+          11.25,
+          11.25
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_war_field_triage_pavilion",
+      "wave": "LAA12",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_field_triage_pavilion.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 130812,
+        "lod1Verts": 67860,
+        "colors": 5266,
+        "sizeM": [
+          12.9375,
+          8.375,
+          10.6875
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_war_patrol_watch_post",
+      "wave": "LAA12",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_patrol_watch_post.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 163908,
+        "lod1Verts": 83660,
+        "colors": 3788,
+        "sizeM": [
+          7.5625,
+          12,
+          8.9375
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_war_porridge_cauldron_shed",
+      "wave": "LAA12",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_porridge_cauldron_shed.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 154000,
+        "lod1Verts": 80148,
+        "colors": 4920,
+        "sizeM": [
+          9.8125,
+          9.0625,
+          9.125
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

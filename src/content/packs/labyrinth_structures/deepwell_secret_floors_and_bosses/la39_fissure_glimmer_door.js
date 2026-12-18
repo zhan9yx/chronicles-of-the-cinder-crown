@@ -13,7 +13,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, steppedPier, archRing } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_dws_str_fissure_glimmer_door';
@@ -362,9 +362,9 @@ export function build(id = entryId, ctx = {}) {
   const BRONZE_STAR = 0xb08b47;
   const GLIMMER_CYAN = 0x7ed6ff;
 
-  const plinthShader = fissureAshlar(BASALT_DEEP, BASALT_DARK);
-  const wallShader = fissureAshlar(STONE_MID, STONE_LIGHT);
-  const roofShader = slabRoof(ROOF_SLAB, ROOF_RIB);
+  const plinthShader = paint('ashlar', BASALT_DARK);
+  const wallShader = paint('ashlar', STONE_MID);
+  const roofShader = paint('tile', ROOF_SLAB);
 
   const frontStamp = wallFrame(g, 'front', D_WALL);
   const rearStamp = wallFrame(g, 'rear', C);
@@ -639,7 +639,7 @@ export function build(id = entryId, ctx = {}) {
         const dz = Math.abs(z - MIDZ);
         const t = Math.min(1, dz / halfD);
         const ry = PLATE + 4 + Math.round(22 * (1 - t));
-        g.set(x, ry, z, roofShader(x, ry));
+        g.set(x, ry, z, roofShader(x, ry, z));
         g.set(x, ry - 1, z, BASALT_DARK);
       }
     }
@@ -652,7 +652,7 @@ export function build(id = entryId, ctx = {}) {
       const t = Math.min(1, dz / cHalfD);
       const ry = PLATE + 18 + Math.round(26 * Math.cos(t * Math.PI * 0.48));
       const isRidge = dz <= 2;
-      g.set(x, ry, z, isRidge ? BRONZE_STAR : roofShader(x, ry), isRidge ? 'forged_metal' : undefined);
+      g.set(x, ry, z, isRidge ? BRONZE_STAR : roofShader(x, ry, z), isRidge ? 'forged_metal' : undefined);
       g.set(x, ry - 1, z, BASALT_DARK);
     }
   }

@@ -1,0 +1,94 @@
+{
+  "wave": "P6B07",
+  "track": "A",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c8_war_iron_spike_chevaux",
+      "wave": "P6B07",
+      "track": "A",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p6b_c8_war_iron_spike_chevaux.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.024,
+        "lod0Verts": 87184,
+        "lod1Verts": 26336,
+        "colors": 4332,
+        "sizeM": [
+          2.952,
+          1.416,
+          1.176
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_war_ordnance_crate_stack",
+      "wave": "P6B07",
+      "track": "A",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p6b_c8_war_ordnance_crate_stack.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.02,
+        "lod0Verts": 77148,
+        "lod1Verts": 29972,
+        "colors": 4539,
+        "sizeM": [
+          2.04,
+          1.38,
+          1.56
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_war_purifying_brazier_array",
+      "wave": "P6B07",
+      "track": "A",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p6b_c8_war_purifying_brazier_array.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.022,
+        "lod0Verts": 102528,
+        "lod1Verts": 31728,
+        "colors": 2264,
+        "sizeM": [
+          2.31,
+          1.848,
+          2.31
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_war_ash_quarantine_barrier",
+      "wave": "P6B07",
+      "track": "A",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p6b_c8_war_ash_quarantine_barrier.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.022,
+        "lod0Verts": 43824,
+        "lod1Verts": 15736,
+        "colors": 4724,
+        "sizeM": [
+          2.552,
+          1.606,
+          0.726
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

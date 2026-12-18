@@ -739,8 +739,6 @@ function makeSocket(socketId, parentBoneId, x, y, z) {
 const SOCKETS = Object.freeze([
   makeSocket('head', 'head', 0.0, 0.14, 0.08),
   makeSocket('back.high', 'torso', 0.0, 0.18, 0.0),
-  makeSocket('hand.R', 'front_R_foot', 0.0, 0.02, 0.06),
-  makeSocket('hand.L', 'front_L_foot', 0.0, 0.02, 0.06),
 ]);
 
 const SNOW_LEOPARD_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({

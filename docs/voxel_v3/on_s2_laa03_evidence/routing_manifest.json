@@ -1,0 +1,31 @@
+{
+  "wave": "LAA03",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c9_cap_dc_sundial_obelisk_fountain",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la05_sundial_obelisk_fountain.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c9_cap_dc_twin_arch_rivergate",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la05_twin_arch_rivergate.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c9_cap_fg_basalt_muster_platform",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la10_basalt_muster_platform.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c9_cap_fg_beast_hunt_monument",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la10_beast_hunt_monument.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

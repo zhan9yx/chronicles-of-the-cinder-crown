@@ -1,0 +1,30 @@
+{
+  "wave": "TH02",
+  "section": "C_TH",
+  "entries": [
+    {
+      "id": "c3_gh_wep_whalebone_boarding_harpoon",
+      "relPath": "src/content/packs/cultures/kingdom_greyharbor_south/p3w_wep_whalebone_boarding_harpoon.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c3_it_wep_blackiron_bearded_halberd",
+      "relPath": "src/content/packs/cultures/marches_ironthorn/p3w_wep_blackiron_bearded_halberd.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c4_mf_wep_jade_pestle_censer_wand",
+      "relPath": "src/content/packs/cultures/mistfen_spore_alchemists_market/p3w_wep_jade_pestle_censer_wand.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c3_as_wep_meteoric_silver_quarterstaff",
+      "relPath": "src/content/packs/cultures/neutral_astral_monastic_order/p3w_wep_meteoric_silver_quarterstaff.js",
+      "packId": null,
+      "category": null
+    }
+  ]
+}

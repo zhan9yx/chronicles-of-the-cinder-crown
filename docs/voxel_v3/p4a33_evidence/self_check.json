@@ -1,0 +1,67 @@
+{
+  "wave": "P4A33",
+  "session": "S4N_PHASE4",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c9_wpn_redbronze_smelt_greatsword",
+      "packId": "pack_c9_signature_provenance_weapons",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_redbronze_smelt_greatsword.js",
+      "ok": true,
+      "lod0Vertices": 9616,
+      "lod1Vertices": 3024,
+      "groundOffsetY": 0,
+      "distinctColorCount": 19,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_wpn_rediron_flamegrain_halberd",
+      "packId": "pack_c9_signature_provenance_weapons",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_rediron_flamegrain_halberd.js",
+      "ok": true,
+      "lod0Vertices": 13504,
+      "lod1Vertices": 4768,
+      "groundOffsetY": 0,
+      "distinctColorCount": 22,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_wpn_silvermirror_moonwood_staff",
+      "packId": "pack_c9_signature_provenance_weapons",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_silvermirror_moonwood_staff.js",
+      "ok": true,
+      "lod0Vertices": 10388,
+      "lod1Vertices": 3280,
+      "groundOffsetY": 0,
+      "distinctColorCount": 19,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_wpn_silvermoon_birch_spear",
+      "packId": "pack_c9_signature_provenance_weapons",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_silvermoon_birch_spear.js",
+      "ok": true,
+      "lod0Vertices": 11936,
+      "lod1Vertices": 3092,
+      "groundOffsetY": 0,
+      "distinctColorCount": 19,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

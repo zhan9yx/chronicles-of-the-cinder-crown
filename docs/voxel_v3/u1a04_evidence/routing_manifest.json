@@ -1,0 +1,30 @@
+{
+  "wave": "U1A04",
+  "entries": [
+    {
+      "id": "c5_rur_hillside_shepherd_stonecroft",
+      "modulePath": "src/content/packs/buildings_rural/p3b_c5_rur_hillside_shepherd_stonecroft.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c5_rur_stilted_timber_granary",
+      "modulePath": "src/content/packs/buildings_rural/p3b_c5_rur_stilted_timber_granary.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c1_lab_enclave_deep_forge_rail_outpost",
+      "modulePath": "src/content/packs/labyrinth_structures/p4s2_deep_forge_rail_outpost.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c1_lab_karst_river_stonewheel_watermill",
+      "modulePath": "src/content/packs/labyrinth_structures/p4s2_karst_river_stonewheel_watermill.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c1_lab_orcish_subterranean_granary_cabin",
+      "modulePath": "src/content/packs/labyrinth_structures/p4s2_orcish_subterranean_granary_cabin.js",
+      "voxelSizeMeters": 0.0625
+    }
+  ]
+}

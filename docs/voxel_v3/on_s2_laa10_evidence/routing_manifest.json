@@ -1,0 +1,31 @@
+{
+  "wave": "LAA10",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c6_guild_herb_kiln_drying_house",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/la13_herb_kiln_drying_house.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c6_guild_loom_indigo_dyeworks",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/la13_loom_indigo_dyeworks.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c6_guild_stonemason_ashlar_yard",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/la13_stonemason_ashlar_yard.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c1_civic_emeraldbough_conservatory_herbarium",
+      "relPath": "src/content/packs/buildings_civic/la02_emeraldbough_conservatory_herbarium.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

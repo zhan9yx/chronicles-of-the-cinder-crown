@@ -1,0 +1,30 @@
+{
+  "wave": "P6A04",
+  "section": "A_P6A",
+  "entries": [
+    {
+      "id": "c11_veh_single_axle_mail_gig",
+      "relPath": "src/content/packs/maritime/carriages_ships_and_airships/p6a_c11_veh_single_axle_mail_gig.js",
+      "packId": "pack_c11_carriages_ships_and_airships",
+      "category": "prop"
+    },
+    {
+      "id": "c11_trp_expedition_two_wheel_cart",
+      "relPath": "src/content/packs/furnishings/p6a_c11_trp_expedition_two_wheel_cart.js",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "category": "prop"
+    },
+    {
+      "id": "c11_trp_campfire_trivet_march_pot",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6a_c11_trp_campfire_trivet_march_pot.js",
+      "packId": "pack_c11_deepwell_traps_puzzles_and_camps",
+      "category": "prop"
+    },
+    {
+      "id": "c11_mch_veinsilver_assay_crucible",
+      "relPath": "src/content/packs/premises/artisan_workshops_and_machines/p6a_c11_mch_veinsilver_assay_crucible.js",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "category": "prop"
+    }
+  ]
+}

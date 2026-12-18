@@ -1,0 +1,31 @@
+{
+  "wave": "P6B06",
+  "track": "A",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c11_trp_gear_mesh_unlock_portal",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6b_c11_trp_gear_mesh_unlock_portal.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c11_trp_pivoting_statue_facing_base",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6b_c11_trp_pivoting_statue_facing_base.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c11_trp_hidden_latch_bookcase_door",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6b_c11_trp_hidden_latch_bookcase_door.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c8_war_counterweight_trebuchet",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p6b_c8_war_counterweight_trebuchet.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    }
+  ]
+}

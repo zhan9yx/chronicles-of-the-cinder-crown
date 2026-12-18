@@ -1,5 +1,6 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials: ashlar/stone (marble, plaza, basin), metal/brass/iron (copper, bronze, gold, iron), emissive_rune/glaze (lamp)
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_cap_dc_sundial_obelisk_fountain';
 
@@ -279,7 +280,7 @@ function buildMonumentalSundialObelisk(g, colors) {
     if (!isBand && y % 3 !== 0) {
       for (const sx of [-1, 1]) {
         for (const sz of [-1, 1]) {
-          g.set(MID + sx * half, y, MID + sz * half, darkStone);
+          g.set(MID + sx * half, y, MID + sz * half, darkStone(MID + sx * half, y, MID + sz * half));
         }
       }
     }
@@ -299,18 +300,18 @@ function buildMonumentalSundialObelisk(g, colors) {
 export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
   const colors = {
-    foundation: 0x6c6862,
-    dampStone: 0x4b534d,
-    basinBed: 0x5c605e,
-    marble: 0xe3dac9,
-    plazaTile: 0xd4cab7,
-    trim: 0xf1eadc,
-    darkStone: 0x8f8678,
-    copper: 0x487d72,
-    bronze: 0x9b7438,
-    gold: 0xdca93c,
-    iron: 0x2c2f34,
-    lamp: 0xffdc88,
+    foundation: paint('ashlar', 0x6c6862),
+    dampStone: paint('ashlar', 0x4b534d),
+    basinBed: paint('ashlar', 0x5c605e),
+    marble: paint('ashlar', 0xe3dac9),
+    plazaTile: paint('ashlar', 0xd4cab7),
+    trim: paint('ashlar', 0xf1eadc),
+    darkStone: paint('ashlar', 0x8f8678),
+    copper: paint('metal', 0x487d72),
+    bronze: paint('metal', 0x9b7438),
+    gold: paint('metal', 0xdca93c),
+    iron: paint('metal', 0x2c2f34),
+    lamp: paint('glaze', 0xffdc88),
   };
 
   const paneRecords = [];

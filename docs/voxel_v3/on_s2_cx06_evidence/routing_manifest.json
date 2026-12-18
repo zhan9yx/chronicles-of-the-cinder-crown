@@ -1,0 +1,19 @@
+{
+  "wave": "CX06",
+  "track": "B",
+  "itemCount": 2,
+  "entries": [
+    {
+      "entryId": "cx_palace_precinct_stair",
+      "relPath": "src/content/packs/complex_prototypes/cx_palace_precinct_stair.js",
+      "kind": "complex",
+      "action": "verify_fix_cx"
+    },
+    {
+      "entryId": "cx_palace_precinct_wall",
+      "relPath": "src/content/packs/complex_prototypes/cx_palace_precinct_wall.js",
+      "kind": "complex",
+      "action": "verify_fix_cx"
+    }
+  ]
+}

@@ -36,6 +36,11 @@ import * as _p45Mod4 from './p5p_gravity_anchor_halo.js';
 import * as _p45Mod5 from './p4s2_mech_hydro_floodgate_arch.js';
 import * as _p45Mod6 from './p5p_polarity_flip_stele.js';
 import * as _p45Mod7 from './p5p_refraction_prism_pylon.js';
+import * as _p6bMod0 from './p6b_c8_dwb_mech_bonespike_corral_palisade.js';
+import * as _p6bMod1 from './p6b_c8_dwb_mech_cog_lift_platform.js';
+import * as _p6bMod2 from './p6b_c8_dwb_mech_frost_jet_valve.js';
+import * as _p6bMod3 from './p6b_c8_dwb_mech_pendulum_battering_ram.js';
+import * as _p6bMod4 from './p6b_c8_dwb_mech_umbral_shutter_screen.js';
 
 export const PACK_ID = 'pack_c8_deepwell_boss_arenas_and_relics';
 export const PACK_VERSION = '1.0.0';
@@ -519,6 +524,11 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c8_dwb_mech_hydro_floodgate_arch: Object.freeze({ mod: _p45Mod5, vs: 0.08, span: Object.freeze([160, 136, 140]), bounds: Object.freeze({ min: Object.freeze({ x: -5.96, y: 0.0, z: -4.84 }), max: Object.freeze({ x: 5.96, y: 10.4, z: 4.84 }) }) }),
   c8_dwb_mech_polarity_flip_stele: Object.freeze({ mod: _p45Mod6, vs: 0.025, span: Object.freeze([60, 96, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.6875, y: 0.0, z: -0.6875 }), max: Object.freeze({ x: 0.6875, y: 2.325, z: 0.6875 }) }) }),
   c8_dwb_mech_refraction_prism_pylon: Object.freeze({ mod: _p45Mod7, vs: 0.03125, span: Object.freeze([38, 76, 38]), bounds: Object.freeze({ min: Object.freeze({ x: -0.5469, y: 0.0, z: -0.5156 }), max: Object.freeze({ x: 0.5469, y: 2.25, z: 0.5156 }) }) }),
+  c8_dwb_mech_bonespike_corral_palisade: Object.freeze({ mod: _p6bMod0, vs: 0.02, span: Object.freeze([78, 72, 62]), bounds: Object.freeze({ min: Object.freeze({ x: -0.68, y: 0, z: -0.51 }), max: Object.freeze({ x: 0.68, y: 1.38, z: 0.51 }) }) }),
+  c8_dwb_mech_cog_lift_platform: Object.freeze({ mod: _p6bMod1, vs: 0.032, span: Object.freeze([88, 98, 84]), bounds: Object.freeze({ min: Object.freeze({ x: -1.376, y: 0, z: -1.28 }), max: Object.freeze({ x: 1.376, y: 3.136, z: 1.28 }) }) }),
+  c8_dwb_mech_frost_jet_valve: Object.freeze({ mod: _p6bMod2, vs: 0.014, span: Object.freeze([84, 108, 84]), bounds: Object.freeze({ min: Object.freeze({ x: -0.427, y: 0, z: -0.427 }), max: Object.freeze({ x: 0.427, y: 1.498, z: 0.427 }) }) }),
+  c8_dwb_mech_pendulum_battering_ram: Object.freeze({ mod: _p6bMod3, vs: 0.02, span: Object.freeze([86, 96, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -0.78, y: 0, z: -0.52 }), max: Object.freeze({ x: 0.78, y: 1.9, z: 0.52 }) }) }),
+  c8_dwb_mech_umbral_shutter_screen: Object.freeze({ mod: _p6bMod4, vs: 0.015, span: Object.freeze([104, 108, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.75, y: 0, z: -0.3525 }), max: Object.freeze({ x: 0.75, y: 1.605, z: 0.3525 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

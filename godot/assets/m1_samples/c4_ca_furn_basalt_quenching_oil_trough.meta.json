@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 1,
+  "entryId": "c4_ca_furn_basalt_quenching_oil_trough",
+  "packId": "pack_c4_culture_copperanvil_deepforge_railworks",
+  "nameZh": "玄武岩黄铜箍淬火油槽架",
+  "category": "furnishing",
+  "meshMode": "atlas",
+  "voxelSizeMeters": 0.016,
+  "exportedLod": 0,
+  "vertexCountVertexMode": 19896,
+  "vertexCountAtlasMode": 5252,
+  "vertexReductionRatio": 0.736,
+  "atlasStats": {
+    "pageCount": 2,
+    "pages": [
+      {
+        "key": "lod0_atlas_opaque_0",
+        "bucket": "opaque",
+        "width": 256,
+        "height": 256,
+        "quadCount": 1298,
+        "texelCount": 46110,
+        "fillRatio": 0.7036,
+        "albedoAoBytes": 6986,
+        "matIdBytes": 2093
+      },
+      {
+        "key": "lod0_atlas_emissive_0",
+        "bucket": "emissive",
+        "width": 16,
+        "height": 32,
+        "quadCount": 15,
+        "texelCount": 200,
+        "fillRatio": 0.3906,
+        "albedoAoBytes": 126,
+        "matIdBytes": 118
+      }
+    ],
+    "rawExposedFaceCount": 46310,
+    "mergedQuadCount": 1313,
+    "quadCompressionRatio": 0.0284
+  },
+  "lods": [
+    {
+      "name": "LOD0",
+      "lodStep": 1,
+      "vertexCount": 5252,
+      "triangleCount": 2626,
+      "quadCount": 1313,
+      "atlasPageCount": 2
+    },
+    {
+      "name": "LOD1",
+      "lodStep": 2,
+      "vertexCount": 3736,
+      "triangleCount": 1868,
+      "quadCount": 934,
+      "atlasPageCount": 2
+    },
+    {
+      "name": "LOD2",
+      "lodStep": 4,
+      "vertexCount": 1560,
+      "triangleCount": 780,
+      "quadCount": 390,
+      "atlasPageCount": 2
+    }
+  ],
+  "bounds": {
+    "min": {
+      "x": -0.856,
+      "y": 0,
+      "z": -0.504
+    },
+    "max": {
+      "x": 0.856,
+      "y": 1.152,
+      "z": 0.504
+    }
+  },
+  "gridDimensions": [
+    116,
+    76,
+    72
+  ],
+  "stats": {
+    "solidVoxels": 128678,
+    "lod0VertexCount": 5252,
+    "lod0TriangleCount": 2626,
+    "exportedVertexCount": 5252,
+    "exportedTriangleCount": 2626,
+    "drawCalls": 2,
+    "cvoxBytes": 152730,
+    "cvoxWritten": true,
+    "glbBytes": 395736
+  },
+  "semanticMaterials": [
+    {
+      "rawMaterialKey": "matte_voxel",
+      "semanticId": 29,
+      "semanticKey": "matte_voxel",
+      "unknown": false,
+      "matchedVia": "exact",
+      "voxelCount": 111992
+    },
+    {
+      "rawMaterialKey": "forged_metal",
+      "semanticId": 9,
+      "semanticKey": "forged_metal",
+      "unknown": false,
+      "matchedVia": "exact",
+      "voxelCount": 16522
+    },
+    {
+      "rawMaterialKey": "emissive_glass",
+      "semanticId": 18,
+      "semanticKey": "emissive_rune",
+      "unknown": false,
+      "matchedVia": "alias",
+      "voxelCount": 164
+    }
+  ],
+  "sockets": [],
+  "atomicSpec": null,
+  "kineticParts": [],
+  "skeleton": null,
+  "fluidContainers": [
+    {
+      "id": "basalt_quenching_oil_cavity",
+      "fluidKind": "oil",
+      "initialVolumeLiters": 0,
+      "legacySuggestedLevelY": 0.64,
+      "bottomY": 0.256,
+      "rimY": 0.736,
+      "freeboardMeters": 0.096,
+      "outlet": [
+        -0.544,
+        0.32,
+        0.496
+      ],
+      "boundsVoxels": {
+        "x0": 14,
+        "x1": 74,
+        "y0": 16,
+        "y1": 46,
+        "z0": 18,
+        "z1": 54
+      },
+      "sourceSchema": "waterCavities",
+      "watertight": true,
+      "firstLeakVoxel": null,
+      "watertightAudit": {
+        "seedVoxel": [
+          44,
+          31,
+          36
+        ],
+        "cavityEmptyVoxels": 67710,
+        "maxCheckY": 45
+      }
+    }
+  ],
+  "fluidSources": [],
+  "hydroRotors": [],
+  "strippedStaticWaterVoxels": 0,
+  "sourceDigest": "c26f33e76de2d0e2561184e87d773d7186df867d2758b62bc751c4511ca0eea0"
+}

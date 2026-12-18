@@ -33,13 +33,42 @@ import {
   paint,
   finish,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_blp_silk_dyehouse_branch';
 
-const VS = 0.10; // 100mm canal-quarter limestone, lacquered cedar & glazed-tile roof craft
-const GRID_W = 140; // 14.00m width
-const GRID_H = 114; // 11.40m height (2-story dyehouse + pitched glazed roof + steam chimney)
-const GRID_D = 122; // 12.20m depth (rear dye-yard arcade + main hall + cantilevered balcony)
+const OLD_VS = 0.10; // 100mm baseline scale
+const VS = 0.0625; // 62.5mm unified fine-carve voxel scale
+const SCALE_S = OLD_VS / VS; // 1.6
+const GRID_W = 140; // 14.00m width (scaled -> 224 cells)
+const GRID_H = 114; // 11.40m height (scaled -> 182 cells)
+const GRID_D = 122; // 12.20m depth (scaled -> 195 cells)
+const SGRID_W = Math.round(GRID_W * SCALE_S);
+const SGRID_H = Math.round(GRID_H * SCALE_S);
+const SGRID_D = Math.round(GRID_D * SCALE_S);
+const sc0 = (v) => Math.round(v * SCALE_S);
+const sc1 = (v) => Math.round((v + 1) * SCALE_S) - 1;
+function makeScaledGrid(raw) {
+  return {
+    raw,
+    dimX: GRID_W,
+    dimY: GRID_H,
+    dimZ: GRID_D,
+    voxelSizeMeters: VS,
+    box(x0, y0, z0, x1, y1, z1, fill, opts) {
+      return raw.box(sc0(x0), sc0(y0), sc0(z0), sc1(x1), sc1(y1), sc1(z1), fill, opts);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      return raw.clearBox(sc0(x0), sc0(y0), sc0(z0), sc1(x1), sc1(y1), sc1(z1));
+    },
+    set(x, y, z, fill, opts) {
+      return raw.box(sc0(x), sc0(y), sc0(z), sc1(x), sc1(y), sc1(z), fill, opts);
+    },
+    clear(x, y, z) {
+      return raw.clearBox(sc0(x), sc0(y), sc0(z), sc1(x), sc1(y), sc1(z));
+    },
+  };
+}
 
 const GRADE = 0; // Flush ground seating at Y = 0
 const FLOOR2 = 34; // Story 1 ceiling = 3.40m
@@ -63,17 +92,17 @@ const REAR_DOOR_W_CELLS = 16; // 1.60m clear width (>= 1.20m)
 const REAR_DOOR_H_CELLS = 24; // 2.40m clear height (>= 2.10m)
 
 function toLocalX(gx) {
-  return +((gx - GRID_W * 0.5) * VS).toFixed(4);
+  return +((gx - GRID_W * 0.5) * OLD_VS).toFixed(4);
 }
 function toLocalY(gy) {
-  return +(gy * VS).toFixed(4);
+  return +(gy * OLD_VS).toFixed(4);
 }
 function toLocalZ(gz) {
-  return +((gz - GRID_D * 0.5) * VS).toFixed(4);
+  return +((gz - GRID_D * 0.5) * OLD_VS).toFixed(4);
 }
 
-const STORY1_M = +((FLOOR2 - GRADE) * VS).toFixed(4); // 3.40m
-const STORY2_M = +((PLATE - FLOOR2) * VS).toFixed(4); // 3.00m
+const STORY1_M = +((FLOOR2 - GRADE) * OLD_VS).toFixed(4); // 3.40m
+const STORY2_M = +((PLATE - FLOOR2) * OLD_VS).toFixed(4); // 3.00m
 
 export const facadePlan = Object.freeze({
   a: A,
@@ -291,9 +320,9 @@ export const spec = Object.freeze({
   groundOffsetY: 0,
   voxelSizeMeters: VS,
   dimensionsM: Object.freeze({
-    width: +(GRID_W * VS).toFixed(2),
-    height: +(GRID_H * VS).toFixed(2),
-    depth: +(GRID_D * VS).toFixed(2),
+    width: +(GRID_W * OLD_VS).toFixed(2),
+    height: +(GRID_H * OLD_VS).toFixed(2),
+    depth: +(GRID_D * OLD_VS).toFixed(2),
   }),
   doorClearanceM: Object.freeze({
     width: +(DOOR_W_CELLS * VS).toFixed(2),
@@ -364,17 +393,27 @@ function carveArchedWindowEW(g, wallX, y0, y1, cz, halfW, matTimber, matSill) {
  * Lazy builder for `c9_blp_silk_dyehouse_branch`.
  */
 export function build(id = entryId, ctx = {}) {
-  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, {
+  const rawGrid = new VoxelCraftGrid(SGRID_W, SGRID_H, SGRID_D, {
     voxelSizeMeters: VS,
     defaultRoughness: 0.84,
   });
+  const g = makeScaledGrid(rawGrid);
 
-  // Horizontal-only banding for crisp stonework & stucco while preserving greedy face-merging
-  const canalStoneBand = (_x, y, _z) => (Math.floor(y / 4) % 2 === 0 ? PAL.canalStoneA : PAL.canalStoneB);
-  const stuccoBand = (_x, y, _z) => (Math.floor(y / 6) % 2 === 0 ? PAL.stuccoMain : PAL.stuccoWarm);
-  const brickBand = (_x, y, _z) => (Math.floor(y / 3) % 2 === 0 ? PAL.chimneyBrickA : PAL.chimneyBrickB);
+  // semantic: canal_quarter_limestone_ashlar (1-voxel fine paint)
+  const canalStoneBand = paint('ashlar', PAL.canalStoneA);
+  // semantic: warm_dyehouse_stucco (1-voxel fine paint)
+  const stuccoBand = paint('plaster', PAL.stuccoMain);
+  // semantic: boiler_chimney_red_brick (1-voxel fine paint)
+  const brickBand = paint('ashlar', PAL.chimneyBrickA);
   const quoinAshlar = paint('ashlar', PAL.quoinStone);
+  // semantic: forged_iron_pulley_hardware (1-voxel fine paint)
   const ironMetal = paint('metal', PAL.ironDark);
+  // semantic: canal_cerulean_glazed_roof_tile (1-voxel fine paint)
+  const tileRoofPaint = paint('tile', PAL.tileRoof);
+  // semantic: canal_roof_ridge_tile (1-voxel fine paint)
+  const tileRidgePaint = paint('tile', PAL.tileRidge);
+  // semantic: gilded_brass_architectural_trim (1-voxel fine paint)
+  const gildedMetal = paint('metal', PAL.gildedTrim);
 
   // =========================================================================
   // 1. DAMP-PROOF STONE PLINTH & WALKABLE FLOORS (Y = 0..1, FLUSH AT Y = 0)
@@ -448,7 +487,7 @@ export function build(id = entryId, ctx = {}) {
   g.box(A - 1, 29, ARCADE_N - 1, B + 1, 32, ARCADE_N + 4, PAL.cedarDark);
   for (let step = 0; step <= 22; step += 2) {
     const ry = 32 + Math.floor(step * 0.36);
-    g.box(A - 2, ry, ARCADE_N - 2 + step, B + 2, ry + 2, ARCADE_N + 1 + step, PAL.tileRoof);
+    g.box(A - 2, ry, ARCADE_N - 2 + step, B + 2, ry + 2, ARCADE_N + 1 + step, tileRoofPaint);
   }
 
   // =========================================================================
@@ -485,8 +524,8 @@ export function build(id = entryId, ctx = {}) {
     const zN = C - 6 + step;
     const zS = D + 6 - step;
     if (zN > zS) break;
-    g.box(A - 5, ry, zN, B + 5, ry + 2, zN + 2, PAL.tileRoof);
-    g.box(A - 5, ry, zS - 2, B + 5, ry + 2, zS, PAL.tileRoof);
+    g.box(A - 5, ry, zN, B + 5, ry + 2, zN + 2, tileRoofPaint);
+    g.box(A - 5, ry, zS - 2, B + 5, ry + 2, zS, tileRoofPaint);
     // East & West gable infill walls
     if (step >= 6 && zN + 2 < zS - 2) {
       g.box(A, ry, zN + 2, A + T, ry + 1, zS - 2, stuccoBand);
@@ -495,7 +534,7 @@ export function build(id = entryId, ctx = {}) {
   }
   // Upturned canal-quarter eave corners & gilded ridge beam
   const RIDGE_Y = PLATE + Math.floor(ROOF_HALF_SPAN * 0.72);
-  g.box(A - 6, RIDGE_Y, ROOF_MID_Z - 1, B + 6, RIDGE_Y + 3, ROOF_MID_Z + 1, PAL.tileRidge);
+  g.box(A - 6, RIDGE_Y, ROOF_MID_Z - 1, B + 6, RIDGE_Y + 3, ROOF_MID_Z + 1, tileRidgePaint);
   g.box(A - 7, RIDGE_Y + 3, ROOF_MID_Z - 1, A - 4, RIDGE_Y + 5, ROOF_MID_Z + 1, PAL.gildedTrim);
   g.box(B + 4, RIDGE_Y + 3, ROOF_MID_Z - 1, B + 7, RIDGE_Y + 5, ROOF_MID_Z + 1, PAL.gildedTrim);
   // Upturned corner eave tips
@@ -705,11 +744,40 @@ export function build(id = entryId, ctx = {}) {
     }),
   ]);
 
+  // Native 0.0625m ArchitecturalRelief on South Dyehouse Street Portal
+  const wfSouth = wallFrame(rawGrid, 'front', sc1(D));
+  archRing(wfSouth, {
+    center: sc0(DOOR_CX),
+    spring: sc0(16),
+    radius: Math.round(9 * SCALE_S),
+    thickness: Math.round(2 * SCALE_S),
+    depth: Math.round(2 * SCALE_S),
+    stone: quoinAshlar,
+    joint: PAL.plinthStone,
+    key: gildedMetal,
+  });
+  steppedPier(wfSouth, {
+    center: sc0(DOOR_CX - 14),
+    base: sc0(2),
+    spring: sc0(FLOOR2 - 4),
+    half: Math.round(2 * SCALE_S),
+    stone: quoinAshlar,
+    trim: PAL.plinthStone,
+  });
+  steppedPier(wfSouth, {
+    center: sc0(DOOR_CX + 14),
+    base: sc0(2),
+    spring: sc0(FLOOR2 - 4),
+    half: Math.round(2 * SCALE_S),
+    stone: quoinAshlar,
+    trim: PAL.plinthStone,
+  });
+
   // Mandatory grid inspection hook
-  ctx.inspectGrid?.(g, 'root');
+  ctx.inspectGrid?.(rawGrid, 'root');
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
 
-  const handle = finish(id, g, effectiveCtx, {
+  const handle = finish(id, rawGrid, effectiveCtx, {
     roughness: 0.82,
     metalness: 0.14,
     groundOffsetY: 0,

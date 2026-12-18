@@ -1,0 +1,54 @@
+{
+  "wave": "P6F11",
+  "track": "C",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c2_qf_saga_node_2_labyrinth_mill_journal",
+      "relPath": "src/content/packs/quests_factions/p6f_c2_qf_saga_node_2_labyrinth_mill_journal.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 6300,
+      "lod1Verts": 2280,
+      "colors": 953,
+      "minY": 0
+    },
+    {
+      "id": "c2_qf_saga_node_3_appraised_hero_chronometer",
+      "relPath": "src/content/packs/quests_factions/p6f_c2_qf_saga_node_3_appraised_hero_chronometer.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 10584,
+      "lod1Verts": 3996,
+      "colors": 1391,
+      "minY": 0
+    },
+    {
+      "id": "c6_mhe_track_shadow_strigibear",
+      "relPath": "src/content/packs/monsters/mh_monster_ecology_parts/p6f_c6_mhe_track_shadow_strigibear.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 19636,
+      "lod1Verts": 4956,
+      "colors": 1212,
+      "minY": 0
+    },
+    {
+      "id": "c6_mhe_track_obsidian_boar",
+      "relPath": "src/content/packs/monsters/mh_monster_ecology_parts/p6f_c6_mhe_track_obsidian_boar.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 20008,
+      "lod1Verts": 5440,
+      "colors": 849,
+      "minY": 0
+    }
+  ]
+}

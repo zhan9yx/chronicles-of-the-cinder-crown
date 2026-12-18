@@ -1,0 +1,114 @@
+{
+  "wave": "LAA17",
+  "track": "D",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c7_homeb_catfolk_treetop_lookout_lodge",
+      "wave": "LAA17",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la24_catfolk_treetop_lookout_lodge.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 223652,
+        "lod1Verts": 84592,
+        "colors": 3185,
+        "sizeM": [
+          8.1875,
+          11.625,
+          8.625
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c7_homeb_giantkin_cedar_longhall",
+      "wave": "LAA17",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la24_giantkin_cedar_longhall.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 206144,
+        "lod1Verts": 101456,
+        "colors": 2104,
+        "sizeM": [
+          13.5625,
+          10.75,
+          9.4375
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c7_homeb_lizardfolk_fen_dugout_landing",
+      "wave": "LAA17",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la24_lizardfolk_fen_dugout_landing.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 159256,
+        "lod1Verts": 80112,
+        "colors": 3277,
+        "sizeM": [
+          11.8125,
+          7.75,
+          9.125
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_homeland_human_birch_farmhouse",
+      "wave": "LAA17",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/la24_human_birch_farmhouse.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 202972,
+        "lod1Verts": 94008,
+        "colors": 8992,
+        "sizeM": [
+          10.125,
+          11.0625,
+          10.25
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

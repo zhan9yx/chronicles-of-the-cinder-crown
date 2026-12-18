@@ -1,0 +1,46 @@
+{
+  "wave": "LAB16",
+  "track": "D",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c8_str_stone_arch_skybridge",
+      "relPath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/la21_str_stone_arch_skybridge.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/living_town_streets_and_squares/la21_str_stone_arch_skybridge.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=1) |   WARN  [large_flat_color_box]: Found 1 large flat-color g.box() calls (81 total flat hex/PAL boxes)"
+    },
+    {
+      "id": "c10_rdw_caravan_campfire_laager",
+      "relPath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/la19_caravan_laager.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "usesCoarsePaint": true,
+      "hardCapRemediation": true,
+      "regressionOut": "HARD_CAP_REMEDIATED baseline=415928 -> candidate=330712 (<=340000)"
+    },
+    {
+      "id": "c10_rdw_fork_twinpost_wood_arch",
+      "relPath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/la19_fork_twinpost_arch.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "usesCoarsePaint": true,
+      "hardCapRemediation": true,
+      "regressionOut": "HARD_CAP_REMEDIATED baseline=548424 -> candidate=307720 (<=340000)"
+    },
+    {
+      "id": "c7_town_granary_t1",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/la16_town_granary_t1.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/territory_town_building_kits/la16_town_granary_t1.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    }
+  ]
+}

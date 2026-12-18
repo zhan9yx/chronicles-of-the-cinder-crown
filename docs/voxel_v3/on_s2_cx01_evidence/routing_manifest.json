@@ -1,0 +1,31 @@
+{
+  "wave": "CX01",
+  "track": "B",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "cx_courtyard_hotel_accessible",
+      "relPath": "src/content/packs/complex_prototypes/cx_courtyard_hotel_accessible.js",
+      "kind": "complex",
+      "action": "verify_fix_cx"
+    },
+    {
+      "entryId": "cx_courtyard_hotel_crown",
+      "relPath": "src/content/packs/complex_prototypes/cx_courtyard_hotel_crown.js",
+      "kind": "complex",
+      "action": "verify_fix_cx"
+    },
+    {
+      "entryId": "cx_courtyard_hotel_gallery",
+      "relPath": "src/content/packs/complex_prototypes/cx_courtyard_hotel_gallery.js",
+      "kind": "complex",
+      "action": "verify_fix_cx"
+    },
+    {
+      "entryId": "cx_courtyard_hotel_landing",
+      "relPath": "src/content/packs/complex_prototypes/cx_courtyard_hotel_landing.js",
+      "kind": "complex",
+      "action": "verify_fix_cx"
+    }
+  ]
+}

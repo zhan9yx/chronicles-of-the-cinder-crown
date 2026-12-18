@@ -1,0 +1,174 @@
+{
+  "wave": "CX05",
+  "track": "B",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "cx_palace_precinct_hall",
+      "wave": "CX05",
+      "track": "B",
+      "relPath": "src/content/packs/complex_prototypes/cx_palace_precinct_hall.js",
+      "pass": true,
+      "metrics": {
+        "lod0": {
+          "verts": 30936,
+          "colors": 1696,
+          "vs": 0.1,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        },
+        "lod1": {
+          "verts": 11432,
+          "colors": 1113,
+          "vs": 0.2,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        },
+        "lod2": {
+          "verts": 640,
+          "colors": 75,
+          "vs": 0.25,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        }
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cx_palace_precinct_roof",
+      "wave": "CX05",
+      "track": "B",
+      "relPath": "src/content/packs/complex_prototypes/cx_palace_precinct_roof.js",
+      "pass": true,
+      "metrics": {
+        "lod0": {
+          "verts": 31744,
+          "colors": 1858,
+          "vs": 0.1,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        },
+        "lod1": {
+          "verts": 11900,
+          "colors": 1294,
+          "vs": 0.2,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        },
+        "lod2": {
+          "verts": 976,
+          "colors": 160,
+          "vs": 0.25,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        }
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cx_palace_precinct_sanctum",
+      "wave": "CX05",
+      "track": "B",
+      "relPath": "src/content/packs/complex_prototypes/cx_palace_precinct_sanctum.js",
+      "pass": true,
+      "metrics": {
+        "lod0": {
+          "verts": 37168,
+          "colors": 2782,
+          "vs": 0.1,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        },
+        "lod1": {
+          "verts": 12852,
+          "colors": 1881,
+          "vs": 0.2,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        },
+        "lod2": {
+          "verts": 576,
+          "colors": 65,
+          "vs": 0.25,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        }
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cx_palace_precinct_spire",
+      "wave": "CX05",
+      "track": "B",
+      "relPath": "src/content/packs/complex_prototypes/cx_palace_precinct_spire.js",
+      "pass": true,
+      "metrics": {
+        "lod0": {
+          "verts": 27888,
+          "colors": 2834,
+          "vs": 0.1,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        },
+        "lod1": {
+          "verts": 10008,
+          "colors": 1635,
+          "vs": 0.2,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        },
+        "lod2": {
+          "verts": 1528,
+          "colors": 194,
+          "vs": 0.25,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        }
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

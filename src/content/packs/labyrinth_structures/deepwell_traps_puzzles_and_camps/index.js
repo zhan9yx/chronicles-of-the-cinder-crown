@@ -49,6 +49,22 @@ import * as _p45Mod8 from './p4s2_moss_stone_refuge_hut.js';
 import * as _p45Mod9 from './p5r_trp_octagonal_mirror_pillar.js';
 import * as _p45Mod10 from './p5r_trp_shadow_cast_sundial_slab.js';
 import * as _p45Mod11 from './p5r_trp_triband_concentric_dial.js';
+import * as _p6bMod0 from './p6b_c11_trp_alcove_spike_wall.js';
+import * as _p6bMod1 from './p6b_c11_trp_arc_sense_copper_floor.js';
+import * as _p6bMod2 from './p6b_c11_trp_boulder_chute_ramp.js';
+import * as _p6aMod0 from './p6a_c11_trp_campfire_trivet_march_pot.js';
+import * as _p6bMod3 from './p6b_c11_trp_chain_winch_drop_gate.js';
+import * as _p6bMod4 from './p6b_c11_trp_counterweight_drop_plate.js';
+import * as _p6bMod5 from './p6b_c11_trp_dart_bore_bluestone_pillar.js';
+import * as _p6aMod1 from '../../furnishings/p6a_c11_trp_expedition_two_wheel_cart.js';
+import * as _p6bMod6 from './p6b_c11_trp_flame_jet_beast_plinth.js';
+import * as _p6bMod7 from './p6b_c11_trp_flip_abyss_trapbridge.js';
+import * as _p6bMod8 from './p6b_c11_trp_gear_mesh_unlock_portal.js';
+import * as _p6bMod9 from './p6b_c11_trp_hidden_latch_bookcase_door.js';
+import * as _p6bMod10 from './p6b_c11_trp_pendulum_greataxe_rig.js';
+import * as _p6bMod11 from './p6b_c11_trp_pivoting_statue_facing_base.js';
+import * as _p6bMod12 from './p6b_c11_trp_quicksand_vortex_hopper.js';
+import * as _p6bMod13 from './p6b_c11_trp_weight_balance_scale_bench.js';
 
 export const PACK_ID = 'pack_c11_deepwell_traps_puzzles_and_camps';
 export const PACK_VERSION = '1.0.0';
@@ -479,6 +495,22 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c11_trp_octagonal_mirror_pillar: Object.freeze({ mod: _p45Mod9, vs: 0.025, span: Object.freeze([42, 74, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3875, y: 0.0, z: -0.3875 }), max: Object.freeze({ x: 0.3875, y: 1.8, z: 0.3875 }) }) }),
   c11_trp_shadow_cast_sundial_slab: Object.freeze({ mod: _p45Mod10, vs: 0.02, span: Object.freeze([74, 74, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.63, y: 0.0, z: -0.51 }), max: Object.freeze({ x: 0.63, y: 1.3, z: 0.51 }) }) }),
   c11_trp_triband_concentric_dial: Object.freeze({ mod: _p45Mod11, vs: 0.025, span: Object.freeze([56, 44, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.6125, y: 0.0, z: -0.625 }), max: Object.freeze({ x: 0.6125, y: 1.075, z: 0.625 }) }) }),
+  c11_trp_alcove_spike_wall: Object.freeze({ mod: _p6bMod0, vs: 0.012, span: Object.freeze([104, 106, 90]), bounds: Object.freeze({ min: Object.freeze({ x: -0.582, y: 0, z: -0.492 }), max: Object.freeze({ x: 0.582, y: 1.248, z: 0.492 }) }) }),
+  c11_trp_arc_sense_copper_floor: Object.freeze({ mod: _p6bMod1, vs: 0.012, span: Object.freeze([104, 58, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -0.576, y: 0, z: -0.594 }), max: Object.freeze({ x: 0.576, y: 0.66, z: 0.594 }) }) }),
+  c11_trp_boulder_chute_ramp: Object.freeze({ mod: _p6bMod2, vs: 0.014, span: Object.freeze([108, 114, 124]), bounds: Object.freeze({ min: Object.freeze({ x: -0.644, y: 0, z: -0.763 }), max: Object.freeze({ x: 0.644, y: 1.372, z: 0.763 }) }) }),
+  c11_trp_campfire_trivet_march_pot: Object.freeze({ mod: _p6aMod0, vs: 0.03125, span: Object.freeze([56, 64, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.7188, y: 0, z: -0.6563 }), max: Object.freeze({ x: 0.7188, y: 1.9375, z: 0.6563 }) }) }),
+  c11_trp_chain_winch_drop_gate: Object.freeze({ mod: _p6bMod3, vs: 0.015, span: Object.freeze([104, 112, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.735, y: 0, z: -0.2775 }), max: Object.freeze({ x: 0.735, y: 1.68, z: 0.2775 }) }) }),
+  c11_trp_counterweight_drop_plate: Object.freeze({ mod: _p6bMod4, vs: 0.012, span: Object.freeze([104, 60, 98]), bounds: Object.freeze({ min: Object.freeze({ x: -0.57, y: 0, z: -0.516 }), max: Object.freeze({ x: 0.57, y: 0.708, z: 0.516 }) }) }),
+  c11_trp_dart_bore_bluestone_pillar: Object.freeze({ mod: _p6bMod5, vs: 0.008, span: Object.freeze([88, 122, 94]), bounds: Object.freeze({ min: Object.freeze({ x: -0.268, y: 0, z: -0.316 }), max: Object.freeze({ x: 0.268, y: 0.968, z: 0.316 }) }) }),
+  c11_trp_expedition_two_wheel_cart: Object.freeze({ mod: _p6aMod1, vs: 0.03125, span: Object.freeze([68, 54, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -0.9219, y: 0, z: -1.3125 }), max: Object.freeze({ x: 0.9219, y: 1.5625, z: 1.3125 }) }) }),
+  c11_trp_flame_jet_beast_plinth: Object.freeze({ mod: _p6bMod6, vs: 0.008, span: Object.freeze([92, 106, 100]), bounds: Object.freeze({ min: Object.freeze({ x: -0.288, y: 0, z: -0.336 }), max: Object.freeze({ x: 0.288, y: 0.696, z: 0.336 }) }) }),
+  c11_trp_flip_abyss_trapbridge: Object.freeze({ mod: _p6bMod7, vs: 0.012, span: Object.freeze([138, 76, 88]), bounds: Object.freeze({ min: Object.freeze({ x: -0.78, y: 0, z: -0.42 }), max: Object.freeze({ x: 0.78, y: 0.876, z: 0.42 }) }) }),
+  c11_trp_gear_mesh_unlock_portal: Object.freeze({ mod: _p6bMod8, vs: 0.032, span: Object.freeze([88, 96, 76]), bounds: Object.freeze({ min: Object.freeze({ x: -1.344, y: 0, z: -1.184 }), max: Object.freeze({ x: 1.344, y: 3.008, z: 1.184 }) }) }),
+  c11_trp_hidden_latch_bookcase_door: Object.freeze({ mod: _p6bMod9, vs: 0.014, span: Object.freeze([126, 150, 74]), bounds: Object.freeze({ min: Object.freeze({ x: -0.805, y: 0, z: -0.413 }), max: Object.freeze({ x: 0.805, y: 2.072, z: 0.413 }) }) }),
+  c11_trp_pendulum_greataxe_rig: Object.freeze({ mod: _p6bMod10, vs: 0.014, span: Object.freeze([112, 132, 80]), bounds: Object.freeze({ min: Object.freeze({ x: -0.7, y: 0, z: -0.42 }), max: Object.freeze({ x: 0.7, y: 1.848, z: 0.42 }) }) }),
+  c11_trp_pivoting_statue_facing_base: Object.freeze({ mod: _p6bMod11, vs: 0.0075, span: Object.freeze([112, 148, 112]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3712, y: 0, z: -0.3637 }), max: Object.freeze({ x: 0.3712, y: 1.065, z: 0.3638 }) }) }),
+  c11_trp_quicksand_vortex_hopper: Object.freeze({ mod: _p6bMod12, vs: 0.012, span: Object.freeze([104, 44, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -0.588, y: 0, z: -0.606 }), max: Object.freeze({ x: 0.588, y: 0.504, z: 0.606 }) }) }),
+  c11_trp_weight_balance_scale_bench: Object.freeze({ mod: _p6bMod13, vs: 0.014, span: Object.freeze([106, 104, 66]), bounds: Object.freeze({ min: Object.freeze({ x: -0.644, y: 0, z: -0.301 }), max: Object.freeze({ x: 0.644, y: 1.4, z: 0.301 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

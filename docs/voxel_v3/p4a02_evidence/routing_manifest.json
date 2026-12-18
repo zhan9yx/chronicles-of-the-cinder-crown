@@ -1,0 +1,30 @@
+{
+  "wave": "P4A02",
+  "session": "S4N_PHASE4",
+  "entries": [
+    {
+      "id": "c9_blp_antiquarian_tome_branch",
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_antiquarian_tome_branch.js"
+    },
+    {
+      "id": "c9_blp_brickoven_bakery_branch",
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_brickoven_bakery_branch.js"
+    },
+    {
+      "id": "c9_blp_corner_horology_branch",
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_corner_horology_branch.js"
+    },
+    {
+      "id": "c9_blp_deepwell_outpost_stockade",
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_deepwell_outpost_stockade.js"
+    }
+  ]
+}

@@ -282,7 +282,7 @@ export function buildVisual(ctx = {}) {
   const headPlug = loftSocketPlug(profile, 34, -1, 0.22, 2);
   part('head', 'neck', [0, 24, 34], [-9, 17, headPlug.from - 2], [9, 34, 49], ({ point, rod, loft }) => {
     headPlug.draw(loft, pal.pearlCream);
-    mouth.upper(loft);
+    loft(profile, 34, 46, mouth.upper);
     // Rounded mustelid ears with warm rosy inner hollows
     for (const s of [-1, 1]) {
       rod([[s * 3.8, 27.2, 35.5, 2.2], [s * 5.6, 30.2, 35.0, 2.0], [s * 6.0, 31.6, 34.8, 1.4]], pal.snowWhite);
@@ -299,7 +299,7 @@ export function buildVisual(ctx = {}) {
 
   // 5. Articulated Jaw (OralSculpt lower jaw + chin tuft)
   part('jaw', 'head', jawHinge, [-5, 17, 33], [5, 24, 47], ({ point, loft }) => {
-    mouth.lower(loft);
+    loft(profile, 35, 46, mouth.lower);
     box(point, -2, 19, 36, 2, 20, 44, pal.snowWhite);
   });
 
@@ -371,6 +371,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSize: VOXEL_SIZE,
   availableActions: AVAILABLE_ACTIONS,
   motionProfile: MOTION_PROFILE,
+  motionFit: makeMotionFit(),
   buildVisual,
   createInstance,
   build,

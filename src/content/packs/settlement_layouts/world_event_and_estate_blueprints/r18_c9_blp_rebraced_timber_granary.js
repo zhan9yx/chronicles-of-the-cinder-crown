@@ -19,13 +19,42 @@
  */
 
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_blp_rebraced_timber_granary';
 
-const VS = 0.08;
+const OLD_VS = 0.08;
+const VS = 0.0625;
+const SCALE_S = OLD_VS / VS; // 1.28
 const DIM_X = 168;
 const DIM_Y = 158;
 const DIM_Z = 140;
+const SDIM_X = Math.round(DIM_X * SCALE_S);
+const SDIM_Y = Math.round(DIM_Y * SCALE_S);
+const SDIM_Z = Math.round(DIM_Z * SCALE_S);
+const sc0 = (v) => Math.round(v * SCALE_S);
+const sc1 = (v) => Math.round((v + 1) * SCALE_S) - 1;
+function makeScaledGrid(raw) {
+  return {
+    raw,
+    dimX: DIM_X,
+    dimY: DIM_Y,
+    dimZ: DIM_Z,
+    voxelSizeMeters: VS,
+    box(x0, y0, z0, x1, y1, z1, fill, opts) {
+      return raw.box(sc0(x0), sc0(y0), sc0(z0), sc1(x1), sc1(y1), sc1(z1), fill, opts);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      return raw.clearBox(sc0(x0), sc0(y0), sc0(z0), sc1(x1), sc1(y1), sc1(z1));
+    },
+    set(x, y, z, fill, opts) {
+      return raw.box(sc0(x), sc0(y), sc0(z), sc1(x), sc1(y), sc1(z), fill, opts);
+    },
+    clear(x, y, z) {
+      return raw.clearBox(sc0(x), sc0(y), sc0(z), sc1(x), sc1(y), sc1(z));
+    },
+  };
+}
 const CX = 84;
 const CZ = 68;
 
@@ -40,8 +69,8 @@ const PLAN_D = 108;
 
 const r4 = (n) => Number(n.toFixed(4));
 
-const STORY1_M = r4((FLOOR2 - GRADE) * VS);
-const STORY2_M = r4((PLATE - FLOOR2) * VS);
+const STORY1_M = r4((FLOOR2 - GRADE) * OLD_VS);
+const STORY2_M = r4((PLATE - FLOOR2) * OLD_VS);
 
 const MAIN_DOOR_HW = 14; // 28 * 0.08 = 2.24m clear width (>= 1.6m)
 const MAIN_DOOR_H = 32;  // 32 * 0.08 = 2.56m clear height (>= 2.2m)
@@ -66,25 +95,25 @@ const SHELL_SPEC = Object.freeze({
   floors: 2,
   storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
   groundOffsetY: 0,
-  plinthHeightM: r4(GRADE * VS),
-  plateHeightM: r4(PLATE * VS),
+  plinthHeightM: r4(GRADE * OLD_VS),
+  plateHeightM: r4(PLATE * OLD_VS),
   footprintMeters: Object.freeze([
-    r4((PLAN_B - PLAN_A) * VS),
-    r4((PLAN_D - PLAN_C) * VS),
+    r4((PLAN_B - PLAN_A) * OLD_VS),
+    r4((PLAN_D - PLAN_C) * OLD_VS),
   ]),
   mainPortal: Object.freeze({
     id: 'granary_main_freight_portal',
     face: 'front',
-    clearWidthM: r4(MAIN_DOOR_HW * 2 * VS),
-    clearHeightM: r4(MAIN_DOOR_H * VS),
-    thresholdY: r4(GRADE * VS),
+    clearWidthM: r4(MAIN_DOOR_HW * 2 * OLD_VS),
+    clearHeightM: r4(MAIN_DOOR_H * OLD_VS),
+    thresholdY: r4(GRADE * OLD_VS),
   }),
   rearPortal: Object.freeze({
     id: 'granary_rear_service_portal',
     face: 'rear',
-    clearWidthM: r4(REAR_DOOR_HW * 2 * VS),
-    clearHeightM: r4(REAR_DOOR_H * VS),
-    thresholdY: r4(GRADE * VS),
+    clearWidthM: r4(REAR_DOOR_HW * 2 * OLD_VS),
+    clearHeightM: r4(REAR_DOOR_H * OLD_VS),
+    thresholdY: r4(GRADE * OLD_VS),
   }),
 });
 
@@ -98,27 +127,27 @@ export const interiorMeta = Object.freeze({
     x: CX,
     y: GRADE,
     z: PLAN_D,
-    widthMeters: r4(MAIN_DOOR_HW * 2 * VS),
-    heightMeters: r4(MAIN_DOOR_H * VS),
+    widthMeters: r4(MAIN_DOOR_HW * 2 * OLD_VS),
+    heightMeters: r4(MAIN_DOOR_H * OLD_VS),
   }),
   doors: Object.freeze([
     Object.freeze({
       id: 'granary_main_freight_portal',
       face: 'front',
       x: 0,
-      y: r4(GRADE * VS),
-      z: r4((PLAN_D - CZ) * VS),
-      clearWidthM: r4(MAIN_DOOR_HW * 2 * VS),
-      clearHeightM: r4(MAIN_DOOR_H * VS),
+      y: r4(GRADE * OLD_VS),
+      z: r4((PLAN_D - CZ) * OLD_VS),
+      clearWidthM: r4(MAIN_DOOR_HW * 2 * OLD_VS),
+      clearHeightM: r4(MAIN_DOOR_H * OLD_VS),
     }),
     Object.freeze({
       id: 'granary_rear_service_portal',
       face: 'rear',
       x: 0,
-      y: r4(GRADE * VS),
-      z: r4((PLAN_C - CZ) * VS),
-      clearWidthM: r4(REAR_DOOR_HW * 2 * VS),
-      clearHeightM: r4(REAR_DOOR_H * VS),
+      y: r4(GRADE * OLD_VS),
+      z: r4((PLAN_C - CZ) * OLD_VS),
+      clearWidthM: r4(REAR_DOOR_HW * 2 * OLD_VS),
+      clearHeightM: r4(REAR_DOOR_H * OLD_VS),
     }),
   ]),
   rooms: Object.freeze([
@@ -126,8 +155,8 @@ export const interiorMeta = Object.freeze({
       id: 'granary_ground_storage_hall',
       name: '一层石基储粮主厅空壳',
       story: 1,
-      floorY: r4(GRADE * VS),
-      ceilingY: r4((FLOOR2 - 3) * VS),
+      floorY: r4(GRADE * OLD_VS),
+      ceilingY: r4((FLOOR2 - 3) * OLD_VS),
       boundsVoxels: Object.freeze({
         x0: PLAN_A + 5,
         x1: PLAN_B - 5,
@@ -139,8 +168,8 @@ export const interiorMeta = Object.freeze({
       id: 'granary_upper_drying_loft',
       name: '二层新梁通风晒粮阁空壳',
       story: 2,
-      floorY: r4(FLOOR2 * VS),
-      ceilingY: r4((PLATE - 3) * VS),
+      floorY: r4(FLOOR2 * OLD_VS),
+      ceilingY: r4((PLATE - 3) * OLD_VS),
       boundsVoxels: Object.freeze({
         x0: PLAN_A + 5,
         x1: PLAN_B - 5,
@@ -166,17 +195,17 @@ export const spec = Object.freeze({
   floors: 2,
   storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
   voxelSizeMeters: VS,
-  gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
+  gridDims: Object.freeze([SDIM_X, SDIM_Y, SDIM_Z]),
   grade: GRADE,
   plate: PLATE,
   plan: Object.freeze([PLAN_A, PLAN_B, PLAN_C, PLAN_D]),
   groundOffsetY: 0,
   minY: 0,
-  footprintW: r4((PLAN_B - PLAN_A) * VS),
-  footprintD: r4((PLAN_D - PLAN_C) * VS),
-  wallHeightM: r4(PLATE * VS),
-  doorClearWidthM: r4(MAIN_DOOR_HW * 2 * VS),
-  doorClearHeightM: r4(MAIN_DOOR_H * VS),
+  footprintW: r4((PLAN_B - PLAN_A) * OLD_VS),
+  footprintD: r4((PLAN_D - PLAN_C) * OLD_VS),
+  wallHeightM: r4(PLATE * OLD_VS),
+  doorClearWidthM: r4(MAIN_DOOR_HW * 2 * OLD_VS),
+  doorClearHeightM: r4(MAIN_DOOR_H * OLD_VS),
   shellSpec: SHELL_SPEC,
   tags: Object.freeze(['renewal', 'postwar_rebuild', 'granary', 'timber_bracing', 'r18_remaster']),
 });
@@ -222,7 +251,7 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: 'timber_granary_hoist_arm',
       socket: 'granary_hoist_socket',
-      at: Object.freeze([0, r4((PLATE + 16) * VS), r4((PLAN_D + 12 - CZ) * VS)]),
+      at: Object.freeze([0, r4((PLATE + 16) * OLD_VS), r4((PLAN_D + 12 - CZ) * OLD_VS)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -230,7 +259,7 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: 'timber_granary_ridge_vent',
       socket: 'granary_ridge_vent_socket',
-      at: Object.freeze([0, r4((PLATE + 44) * VS), r4(6 * VS)]),
+      at: Object.freeze([0, r4((PLATE + 44) * OLD_VS), r4(6 * OLD_VS)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -238,7 +267,7 @@ export const atomicSpec = Object.freeze({
       kind: 'door',
       node: 'timber_granary_front_door',
       socket: 'granary_main_portal_socket',
-      at: Object.freeze([r4((CX - MAIN_DOOR_HW - 1 - CX) * VS), r4((GRADE + 16) * VS), r4((PLAN_D - 11 - CZ) * VS)]),
+      at: Object.freeze([r4((CX - MAIN_DOOR_HW - 1 - CX) * OLD_VS), r4((GRADE + 16) * OLD_VS), r4((PLAN_D - 11 - CZ) * OLD_VS)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -246,35 +275,40 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: 'timber_granary_front_door',
       socket: 'granary_main_portal_socket',
-      at: Object.freeze([r4((CX - MAIN_DOOR_HW - 1 - CX) * VS), r4((GRADE + 16) * VS), r4((PLAN_D - 11 - CZ) * VS)]),
+      at: Object.freeze([r4((CX - MAIN_DOOR_HW - 1 - CX) * OLD_VS), r4((GRADE + 16) * OLD_VS), r4((PLAN_D - 11 - CZ) * OLD_VS)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
       id: 'granary_tally_board_plaque',
       kind: 'text',
       socket: 'granary_tally_plaque_socket',
-      at: Object.freeze([r4((CX + MAIN_DOOR_HW + 8 - CX) * VS), r4((GRADE + 16) * VS), r4((PLAN_D + 2 - CZ) * VS)]),
+      at: Object.freeze([r4((CX + MAIN_DOOR_HW + 8 - CX) * OLD_VS), r4((GRADE + 16) * OLD_VS), r4((PLAN_D + 2 - CZ) * OLD_VS)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
   ]),
 });
 
 const C = Object.freeze({
+  // semantic: rodent_proof_stone_plinth
   plinthA: 0x52565c,
   plinthB: 0x676b70,
-  plinthCap: 0x8d8b82,
+  plinthCap: paint('ashlar', 0x8d8b82),
   moss: 0x4c6340,
-  stoneOld: 0x99958b,
-  stoneSoot: 0x7a766e,
-  pineFresh: 0xb48858,
+  // semantic: weathered_granary_stone (1-voxel fine paint)
+  stoneOld: paint('ashlar', 0x99958b),
+  stoneSoot: paint('ashlar', 0x7a766e),
+  // semantic: rebraced_pine_trusses_and_siding (1-voxel fine paint)
+  pineFresh: paint('timber', 0xb48858),
   pineMid: 0x946b40,
   pineDark: 0x634326,
-  sidingMain: 0x7d5e42,
-  sidingAlt: 0x694d35,
-  shingleMain: 0x734632,
-  shingleLight: 0x8c553b,
+  sidingMain: paint('timber', 0x7d5e42),
+  sidingAlt: paint('timber', 0x694d35),
+  // semantic: cedar_roof_shingle (1-voxel fine paint)
+  shingleMain: paint('tile', 0x734632),
+  shingleLight: paint('tile', 0x8c553b),
   shingleDark: 0x593424,
   shingleRidge: 0x47291c,
+  // semantic: forged_iron_armor_straps_and_bronze
   ironDark: 0x2d3138,
   ironMid: 0x495059,
   bronzeMid: 0xb88c42,
@@ -813,7 +847,8 @@ function bindNamedKineticNodes(handle, kineticParts) {
 
 export function build(id = entryId, ctx = {}) {
   const lod = ctx?.lod ?? ctx?.lodLevel ?? 0;
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const rawGrid = grid(SDIM_X, SDIM_Y, SDIM_Z, VS);
+  const g = makeScaledGrid(rawGrid);
   const glassSpecs = [];
   const clothSpecs = [];
 
@@ -848,16 +883,45 @@ export function build(id = entryId, ctx = {}) {
   buildSteepShingleRoofAndRidgeMonitor(g);
   buildKineticMechanisms(g);
 
-  const { offX, offY, offZ } = measureOffsets(g);
-  const mX = (vx) => r4((vx + 0.5) * VS + offX);
-  const mY = (vy) => r4(vy * VS + offY);
-  const mZ = (vz) => r4((vz + 0.5) * VS + offZ);
+  // Native 0.0625m ArchitecturalRelief on South Granary Portal
+  const wfFront = wallFrame(rawGrid, 'front', sc1(PLAN_D));
+  archRing(wfFront, {
+    center: sc0(CX),
+    spring: sc0(GRADE + 20),
+    radius: Math.round(MAIN_DOOR_HW * SCALE_S),
+    thickness: Math.round(3 * SCALE_S),
+    depth: Math.round(2 * SCALE_S),
+    stone: C.plinthCap,
+    joint: C.ironDark,
+    key: C.bronzeBright,
+  });
+  steppedPier(wfFront, {
+    center: sc0(CX - MAIN_DOOR_HW - 5),
+    base: sc0(GRADE),
+    spring: sc0(FLOOR2 - 4),
+    half: Math.round(2 * SCALE_S),
+    stone: C.plinthCap,
+    trim: C.stoneSoot,
+  });
+  steppedPier(wfFront, {
+    center: sc0(CX + MAIN_DOOR_HW + 5),
+    base: sc0(GRADE),
+    spring: sc0(FLOOR2 - 4),
+    half: Math.round(2 * SCALE_S),
+    stone: C.plinthCap,
+    trim: C.stoneSoot,
+  });
+
+  const { offX, offY, offZ } = measureOffsets(rawGrid);
+  const mX = (vx) => r4((vx * SCALE_S + 0.5 * SCALE_S) * VS + offX);
+  const mY = (vy) => r4(vy * SCALE_S * VS + offY);
+  const mZ = (vz) => r4((vz * SCALE_S + 0.5 * SCALE_S) * VS + offZ);
 
   const glassPanes = Object.freeze(
     glassSpecs.map((p) => {
       const item = {
         position: Object.freeze([mX(p.vx), mY(p.vy), mZ(p.vz)]),
-        size: Object.freeze([r4(p.wVox * VS), r4(p.hVox * VS)]),
+        size: Object.freeze([r4(p.wVox * SCALE_S * VS), r4(p.hVox * SCALE_S * VS)]),
         tint: p.tint,
       };
       if (p.rotY) item.rotation = Object.freeze([0, r4(p.rotY), 0]);
@@ -907,9 +971,9 @@ export function build(id = entryId, ctx = {}) {
     }),
   ]);
 
-  ctx.inspectGrid?.(g, 'root');
+  ctx.inspectGrid?.(rawGrid, 'root');
 
-  const handle = finish(id, g, { ...ctx, lodLevel: lod }, {
+  const handle = finish(id, rawGrid, { ...ctx, lodLevel: lod }, {
     facadePlan,
     interiorMeta,
     shellSpec: SHELL_SPEC,

@@ -1,0 +1,1266 @@
+{
+  "session": "S4N_PHASE4",
+  "baseline": "1ea2a09",
+  "waves": [
+    {
+      "id": "P4A01",
+      "ids": [
+        "c8_war_calamity_observatory_pavilion",
+        "c8_war_donation_supply_depot",
+        "c8_war_patrol_watch_post",
+        "c8_war_postwar_repair_scaffolding"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a01_evidence",
+      "entries": [
+        {
+          "id": "c8_war_calamity_observatory_pavilion",
+          "packId": "pack_c8_warfront_and_calamity_setpieces",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p4b_calamity_observatory_pavilion.js"
+        },
+        {
+          "id": "c8_war_donation_supply_depot",
+          "packId": "pack_c8_warfront_and_calamity_setpieces",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p4b_donation_supply_depot.js"
+        },
+        {
+          "id": "c8_war_patrol_watch_post",
+          "packId": "pack_c8_warfront_and_calamity_setpieces",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p4b_patrol_watch_post.js"
+        },
+        {
+          "id": "c8_war_postwar_repair_scaffolding",
+          "packId": "pack_c8_warfront_and_calamity_setpieces",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p4b_postwar_repair_scaffolding.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A02",
+      "ids": [
+        "c9_blp_antiquarian_tome_branch",
+        "c9_blp_brickoven_bakery_branch",
+        "c9_blp_corner_horology_branch",
+        "c9_blp_deepwell_outpost_stockade"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a02_evidence",
+      "entries": [
+        {
+          "id": "c9_blp_antiquarian_tome_branch",
+          "packId": "pack_c9_world_event_and_estate_blueprints",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_antiquarian_tome_branch.js"
+        },
+        {
+          "id": "c9_blp_brickoven_bakery_branch",
+          "packId": "pack_c9_world_event_and_estate_blueprints",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_brickoven_bakery_branch.js"
+        },
+        {
+          "id": "c9_blp_corner_horology_branch",
+          "packId": "pack_c9_world_event_and_estate_blueprints",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_corner_horology_branch.js"
+        },
+        {
+          "id": "c9_blp_deepwell_outpost_stockade",
+          "packId": "pack_c9_world_event_and_estate_blueprints",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_deepwell_outpost_stockade.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A03",
+      "ids": [
+        "c9_blp_fountain_atrium_courtyard",
+        "c9_blp_glasshouse_tea_parlor",
+        "c9_blp_huntgear_tannery_branch",
+        "c9_blp_lantern_gala_tavern"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a03_evidence",
+      "entries": [
+        {
+          "id": "c9_blp_fountain_atrium_courtyard",
+          "packId": "pack_c9_world_event_and_estate_blueprints",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_fountain_atrium_courtyard.js"
+        },
+        {
+          "id": "c9_blp_glasshouse_tea_parlor",
+          "packId": "pack_c9_world_event_and_estate_blueprints",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_glasshouse_tea_parlor.js"
+        },
+        {
+          "id": "c9_blp_huntgear_tannery_branch",
+          "packId": "pack_c9_world_event_and_estate_blueprints",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_huntgear_tannery_branch.js"
+        },
+        {
+          "id": "c9_blp_lantern_gala_tavern",
+          "packId": "pack_c9_world_event_and_estate_blueprints",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_lantern_gala_tavern.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A04",
+      "ids": [
+        "c9_blp_pennant_guild_exchange",
+        "c9_blp_pinebough_lantern_waystation",
+        "c9_blp_redredged_canal_watermill",
+        "c9_blp_renewed_stone_watchtower"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a04_evidence",
+      "entries": [
+        {
+          "id": "c9_blp_pennant_guild_exchange",
+          "packId": "pack_c9_world_event_and_estate_blueprints",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_pennant_guild_exchange.js"
+        },
+        {
+          "id": "c9_blp_pinebough_lantern_waystation",
+          "packId": "pack_c9_world_event_and_estate_blueprints",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_pinebough_lantern_waystation.js"
+        },
+        {
+          "id": "c9_blp_redredged_canal_watermill",
+          "packId": "pack_c9_world_event_and_estate_blueprints",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_redredged_canal_watermill.js"
+        },
+        {
+          "id": "c9_blp_renewed_stone_watchtower",
+          "packId": "pack_c9_world_event_and_estate_blueprints",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_renewed_stone_watchtower.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A05",
+      "ids": [
+        "c9_blp_riverbank_amphibious_depot",
+        "c9_blp_seaview_tavern_branch",
+        "c9_blp_vineyard_estate_manor",
+        "c9_blp_waterwheel_smithy_branch"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a05_evidence",
+      "entries": [
+        {
+          "id": "c9_blp_riverbank_amphibious_depot",
+          "packId": "pack_c9_world_event_and_estate_blueprints",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_riverbank_amphibious_depot.js"
+        },
+        {
+          "id": "c9_blp_seaview_tavern_branch",
+          "packId": "pack_c9_world_event_and_estate_blueprints",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_seaview_tavern_branch.js"
+        },
+        {
+          "id": "c9_blp_vineyard_estate_manor",
+          "packId": "pack_c9_world_event_and_estate_blueprints",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_vineyard_estate_manor.js"
+        },
+        {
+          "id": "c9_blp_waterwheel_smithy_branch",
+          "packId": "pack_c9_world_event_and_estate_blueprints",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_waterwheel_smithy_branch.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A06",
+      "ids": [
+        "c9_blp_wheatsheaf_festive_hall",
+        "c9_blp_whitebirch_spring_villa",
+        "c9_blp_windmill_granary_estate",
+        "c9_cap_dc_belfry_tapestry_atelier"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a06_evidence",
+      "entries": [
+        {
+          "id": "c9_blp_wheatsheaf_festive_hall",
+          "packId": "pack_c9_world_event_and_estate_blueprints",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_wheatsheaf_festive_hall.js"
+        },
+        {
+          "id": "c9_blp_whitebirch_spring_villa",
+          "packId": "pack_c9_world_event_and_estate_blueprints",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_whitebirch_spring_villa.js"
+        },
+        {
+          "id": "c9_blp_windmill_granary_estate",
+          "packId": "pack_c9_world_event_and_estate_blueprints",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_windmill_granary_estate.js"
+        },
+        {
+          "id": "c9_cap_dc_belfry_tapestry_atelier",
+          "packId": "pack_c9_grand_capital_core_plazas",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_dc_belfry_tapestry_atelier.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A07",
+      "ids": [
+        "c9_cap_dc_twin_arch_rivergate",
+        "c9_cap_dc_vaulted_grain_arcade",
+        "c9_cap_fg_basalt_muster_platform",
+        "c9_cap_fg_heated_stone_stables"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a07_evidence",
+      "entries": [
+        {
+          "id": "c9_cap_dc_twin_arch_rivergate",
+          "packId": "pack_c9_grand_capital_core_plazas",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_dc_twin_arch_rivergate.js"
+        },
+        {
+          "id": "c9_cap_dc_vaulted_grain_arcade",
+          "packId": "pack_c9_grand_capital_core_plazas",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_dc_vaulted_grain_arcade.js"
+        },
+        {
+          "id": "c9_cap_fg_basalt_muster_platform",
+          "packId": "pack_c9_grand_capital_core_plazas",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_basalt_muster_platform.js"
+        },
+        {
+          "id": "c9_cap_fg_heated_stone_stables",
+          "packId": "pack_c9_grand_capital_core_plazas",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_heated_stone_stables.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A08",
+      "ids": [
+        "c9_cap_fg_heavy_timber_hunters_hall",
+        "c9_cap_fg_thickwall_supply_armory",
+        "c9_cap_fg_three_tier_beacon_keep",
+        "c9_cap_iv_granite_twin_causeway"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a08_evidence",
+      "entries": [
+        {
+          "id": "c9_cap_fg_heavy_timber_hunters_hall",
+          "packId": "pack_c9_grand_capital_core_plazas",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_heavy_timber_hunters_hall.js"
+        },
+        {
+          "id": "c9_cap_fg_thickwall_supply_armory",
+          "packId": "pack_c9_grand_capital_core_plazas",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_thickwall_supply_armory.js"
+        },
+        {
+          "id": "c9_cap_fg_three_tier_beacon_keep",
+          "packId": "pack_c9_grand_capital_core_plazas",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_three_tier_beacon_keep.js"
+        },
+        {
+          "id": "c9_cap_iv_granite_twin_causeway",
+          "packId": "pack_c9_grand_capital_core_plazas",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_iv_granite_twin_causeway.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A09",
+      "ids": [
+        "c9_cap_iv_redanvil_prime_forge",
+        "c9_cap_iv_veinsilver_assay_vault",
+        "c9_cap_wb_lattice_flora_conservatory",
+        "c9_cap_wb_living_bough_gatehouse"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a09_evidence",
+      "entries": [
+        {
+          "id": "c9_cap_iv_redanvil_prime_forge",
+          "packId": "pack_c9_grand_capital_core_plazas",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_iv_redanvil_prime_forge.js"
+        },
+        {
+          "id": "c9_cap_iv_veinsilver_assay_vault",
+          "packId": "pack_c9_grand_capital_core_plazas",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_iv_veinsilver_assay_vault.js"
+        },
+        {
+          "id": "c9_cap_wb_lattice_flora_conservatory",
+          "packId": "pack_c9_grand_capital_core_plazas",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_wb_lattice_flora_conservatory.js"
+        },
+        {
+          "id": "c9_cap_wb_living_bough_gatehouse",
+          "packId": "pack_c9_grand_capital_core_plazas",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_wb_living_bough_gatehouse.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A10",
+      "ids": [
+        "c9_dws_enc_abyss_echo_organ_chapel",
+        "c9_dws_enc_cliffwall_cantilever_lodge",
+        "c9_dws_enc_geode_scriptorium_vault",
+        "c9_fpt_blueprint_model_wharf"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a10_evidence",
+      "entries": [
+        {
+          "id": "c9_dws_enc_abyss_echo_organ_chapel",
+          "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4b_enc_abyss_echo_organ_chapel.js"
+        },
+        {
+          "id": "c9_dws_enc_cliffwall_cantilever_lodge",
+          "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4b_enc_cliffwall_cantilever_lodge.js"
+        },
+        {
+          "id": "c9_dws_enc_geode_scriptorium_vault",
+          "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4b_enc_geode_scriptorium_vault.js"
+        },
+        {
+          "id": "c9_fpt_blueprint_model_wharf",
+          "packId": "pack_c9_grand_freeport_landmarks",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_blueprint_model_wharf.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A11",
+      "ids": [
+        "c9_fpt_bounty_recruit_atrium",
+        "c9_fpt_breakwater_angling_pier",
+        "c9_fpt_cypress_sea_belvedere",
+        "c9_fpt_freeport_land_chancery"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a11_evidence",
+      "entries": [
+        {
+          "id": "c9_fpt_bounty_recruit_atrium",
+          "packId": "pack_c9_grand_freeport_landmarks",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_bounty_recruit_atrium.js"
+        },
+        {
+          "id": "c9_fpt_breakwater_angling_pier",
+          "packId": "pack_c9_grand_freeport_landmarks",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_breakwater_angling_pier.js"
+        },
+        {
+          "id": "c9_fpt_cypress_sea_belvedere",
+          "packId": "pack_c9_grand_freeport_landmarks",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_cypress_sea_belvedere.js"
+        },
+        {
+          "id": "c9_fpt_freeport_land_chancery",
+          "packId": "pack_c9_grand_freeport_landmarks",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_freeport_land_chancery.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A12",
+      "ids": [
+        "c9_fpt_glass_alchemy_orangery",
+        "c9_fpt_harbor_beacon_lighthouse",
+        "c9_fpt_provenance_vault_hall",
+        "c9_fpt_silk_dye_tailor_house"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a12_evidence",
+      "entries": [
+        {
+          "id": "c9_fpt_glass_alchemy_orangery",
+          "packId": "pack_c9_grand_freeport_landmarks",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_glass_alchemy_orangery.js"
+        },
+        {
+          "id": "c9_fpt_harbor_beacon_lighthouse",
+          "packId": "pack_c9_grand_freeport_landmarks",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_harbor_beacon_lighthouse.js"
+        },
+        {
+          "id": "c9_fpt_provenance_vault_hall",
+          "packId": "pack_c9_grand_freeport_landmarks",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_provenance_vault_hall.js"
+        },
+        {
+          "id": "c9_fpt_silk_dye_tailor_house",
+          "packId": "pack_c9_grand_freeport_landmarks",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_silk_dye_tailor_house.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A13",
+      "ids": [
+        "c9_fpt_skylit_market_arcade",
+        "c9_fpt_tiered_bard_theater",
+        "c4_sk_inst_carved_stallion_morin_khuur",
+        "c4_sk_wep_horn_sinew_steppe_composite_bow"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a13_evidence",
+      "entries": [
+        {
+          "id": "c9_fpt_skylit_market_arcade",
+          "packId": "pack_c9_grand_freeport_landmarks",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_skylit_market_arcade.js"
+        },
+        {
+          "id": "c9_fpt_tiered_bard_theater",
+          "packId": "pack_c9_grand_freeport_landmarks",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_tiered_bard_theater.js"
+        },
+        {
+          "id": "c4_sk_inst_carved_stallion_morin_khuur",
+          "packId": "pack_c4_culture_steppe_naadam_caravan_bazaar",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/p4w_inst_carved_stallion_morin_khuur.js"
+        },
+        {
+          "id": "c4_sk_wep_horn_sinew_steppe_composite_bow",
+          "packId": "pack_c4_culture_steppe_naadam_caravan_bazaar",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/p4w_wep_horn_sinew_steppe_composite_bow.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A14",
+      "ids": [
+        "c6_mhg_shd_ironscale_pangolin_greatshield",
+        "c6_mhg_shd_mire_crab_greatshield",
+        "c6_mhg_shd_mossback_bear_greatshield",
+        "c6_mhg_wep_cragback_warhammer"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a14_evidence",
+      "entries": [
+        {
+          "id": "c6_mhg_shd_ironscale_pangolin_greatshield",
+          "packId": "pack_c6_mh_monster_forged_gear",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_shd_ironscale_pangolin_greatshield.js"
+        },
+        {
+          "id": "c6_mhg_shd_mire_crab_greatshield",
+          "packId": "pack_c6_mh_monster_forged_gear",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_shd_mire_crab_greatshield.js"
+        },
+        {
+          "id": "c6_mhg_shd_mossback_bear_greatshield",
+          "packId": "pack_c6_mh_monster_forged_gear",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_shd_mossback_bear_greatshield.js"
+        },
+        {
+          "id": "c6_mhg_wep_cragback_warhammer",
+          "packId": "pack_c6_mh_monster_forged_gear",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_cragback_warhammer.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A15",
+      "ids": [
+        "c6_mhg_wep_frosthorn_greatsword",
+        "c6_mhg_wep_gale_hawk_bow",
+        "c6_mhg_wep_gloomglow_medusa_staff",
+        "c6_mhg_wep_goldhorn_drill_lance"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a15_evidence",
+      "entries": [
+        {
+          "id": "c6_mhg_wep_frosthorn_greatsword",
+          "packId": "pack_c6_mh_monster_forged_gear",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_frosthorn_greatsword.js"
+        },
+        {
+          "id": "c6_mhg_wep_gale_hawk_bow",
+          "packId": "pack_c6_mh_monster_forged_gear",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_gale_hawk_bow.js"
+        },
+        {
+          "id": "c6_mhg_wep_gloomglow_medusa_staff",
+          "packId": "pack_c6_mh_monster_forged_gear",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_gloomglow_medusa_staff.js"
+        },
+        {
+          "id": "c6_mhg_wep_goldhorn_drill_lance",
+          "packId": "pack_c6_mh_monster_forged_gear",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_goldhorn_drill_lance.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A16",
+      "ids": [
+        "c6_mhg_wep_greywing_stonebeast_greatsword",
+        "c6_mhg_wep_jadescale_waterbeast_katana",
+        "c6_mhg_wep_lantern_shark_staff",
+        "c6_mhg_wep_magmacore_staff"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a16_evidence",
+      "entries": [
+        {
+          "id": "c6_mhg_wep_greywing_stonebeast_greatsword",
+          "packId": "pack_c6_mh_monster_forged_gear",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_greywing_stonebeast_greatsword.js"
+        },
+        {
+          "id": "c6_mhg_wep_jadescale_waterbeast_katana",
+          "packId": "pack_c6_mh_monster_forged_gear",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_jadescale_waterbeast_katana.js"
+        },
+        {
+          "id": "c6_mhg_wep_lantern_shark_staff",
+          "packId": "pack_c6_mh_monster_forged_gear",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_lantern_shark_staff.js"
+        },
+        {
+          "id": "c6_mhg_wep_magmacore_staff",
+          "packId": "pack_c6_mh_monster_forged_gear",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_magmacore_staff.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A17",
+      "ids": [
+        "c6_mhg_wep_mist_mantis_twinblades",
+        "c6_mhg_wep_obsidian_boar_warhammer",
+        "c6_mhg_wep_prism_beetle_lance",
+        "c6_mhg_wep_redhorn_aurochs_greatsword"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a17_evidence",
+      "entries": [
+        {
+          "id": "c6_mhg_wep_mist_mantis_twinblades",
+          "packId": "pack_c6_mh_monster_forged_gear",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_mist_mantis_twinblades.js"
+        },
+        {
+          "id": "c6_mhg_wep_obsidian_boar_warhammer",
+          "packId": "pack_c6_mh_monster_forged_gear",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_obsidian_boar_warhammer.js"
+        },
+        {
+          "id": "c6_mhg_wep_prism_beetle_lance",
+          "packId": "pack_c6_mh_monster_forged_gear",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_prism_beetle_lance.js"
+        },
+        {
+          "id": "c6_mhg_wep_redhorn_aurochs_greatsword",
+          "packId": "pack_c6_mh_monster_forged_gear",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_redhorn_aurochs_greatsword.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A18",
+      "ids": [
+        "c6_mhg_wep_redscale_katana",
+        "c6_mhg_wep_sand_scorpion_lance",
+        "c6_mhg_wep_sandstone_boa_bow",
+        "c6_mhg_wep_silversilk_spider_bow"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a18_evidence",
+      "entries": [
+        {
+          "id": "c6_mhg_wep_redscale_katana",
+          "packId": "pack_c6_mh_monster_forged_gear",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_redscale_katana.js"
+        },
+        {
+          "id": "c6_mhg_wep_sand_scorpion_lance",
+          "packId": "pack_c6_mh_monster_forged_gear",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_sand_scorpion_lance.js"
+        },
+        {
+          "id": "c6_mhg_wep_sandstone_boa_bow",
+          "packId": "pack_c6_mh_monster_forged_gear",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_sandstone_boa_bow.js"
+        },
+        {
+          "id": "c6_mhg_wep_silversilk_spider_bow",
+          "packId": "pack_c6_mh_monster_forged_gear",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_silversilk_spider_bow.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A19",
+      "ids": [
+        "c6_mhg_wep_snow_ape_bone_hammer",
+        "c6_mhg_wep_strigibear_talon_twinblades",
+        "c6_mhg_wep_thundermane_greatsword",
+        "c6_mhg_wep_venomcrest_katana"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a19_evidence",
+      "entries": [
+        {
+          "id": "c6_mhg_wep_snow_ape_bone_hammer",
+          "packId": "pack_c6_mh_monster_forged_gear",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_snow_ape_bone_hammer.js"
+        },
+        {
+          "id": "c6_mhg_wep_strigibear_talon_twinblades",
+          "packId": "pack_c6_mh_monster_forged_gear",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_strigibear_talon_twinblades.js"
+        },
+        {
+          "id": "c6_mhg_wep_thundermane_greatsword",
+          "packId": "pack_c6_mh_monster_forged_gear",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_thundermane_greatsword.js"
+        },
+        {
+          "id": "c6_mhg_wep_venomcrest_katana",
+          "packId": "pack_c6_mh_monster_forged_gear",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_venomcrest_katana.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A20",
+      "ids": [
+        "c7_apex_gear_avalanche_sabertooth",
+        "c7_apex_gear_blacksteel_taildrake",
+        "c7_apex_gear_brimstone_twinsalamander",
+        "c7_apex_gear_darkmagnet_armorrhino"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a20_evidence",
+      "entries": [
+        {
+          "id": "c7_apex_gear_avalanche_sabertooth",
+          "packId": "pack_c7_mh_apex_monsters_and_gear",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p4w_gear_avalanche_sabertooth.js"
+        },
+        {
+          "id": "c7_apex_gear_blacksteel_taildrake",
+          "packId": "pack_c7_mh_apex_monsters_and_gear",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p4w_gear_blacksteel_taildrake.js"
+        },
+        {
+          "id": "c7_apex_gear_brimstone_twinsalamander",
+          "packId": "pack_c7_mh_apex_monsters_and_gear",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p4w_gear_brimstone_twinsalamander.js"
+        },
+        {
+          "id": "c7_apex_gear_darkmagnet_armorrhino",
+          "packId": "pack_c7_mh_apex_monsters_and_gear",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p4w_gear_darkmagnet_armorrhino.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A21",
+      "ids": [
+        "c7_apex_gear_frostwing_icedrake",
+        "c7_apex_gear_goldplate_scorpking",
+        "c7_apex_gear_icecrown_mammoth",
+        "c7_apex_gear_ironbeak_hammershark"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a21_evidence",
+      "entries": [
+        {
+          "id": "c7_apex_gear_frostwing_icedrake",
+          "packId": "pack_c7_mh_apex_monsters_and_gear",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p4w_gear_frostwing_icedrake.js"
+        },
+        {
+          "id": "c7_apex_gear_goldplate_scorpking",
+          "packId": "pack_c7_mh_apex_monsters_and_gear",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p4w_gear_goldplate_scorpking.js"
+        },
+        {
+          "id": "c7_apex_gear_icecrown_mammoth",
+          "packId": "pack_c7_mh_apex_monsters_and_gear",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p4w_gear_icecrown_mammoth.js"
+        },
+        {
+          "id": "c7_apex_gear_ironbeak_hammershark",
+          "packId": "pack_c7_mh_apex_monsters_and_gear",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p4w_gear_ironbeak_hammershark.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A22",
+      "ids": [
+        "c7_apex_gear_riptide_seawyrm",
+        "c7_apex_gear_sandstorm_hornwhale",
+        "c8_art_bellows_reed_accordion",
+        "c8_art_brass_bar_marimba_frame"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a22_evidence",
+      "entries": [
+        {
+          "id": "c7_apex_gear_riptide_seawyrm",
+          "packId": "pack_c7_mh_apex_monsters_and_gear",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p4w_gear_riptide_seawyrm.js"
+        },
+        {
+          "id": "c7_apex_gear_sandstorm_hornwhale",
+          "packId": "pack_c7_mh_apex_monsters_and_gear",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p4w_gear_sandstorm_hornwhale.js"
+        },
+        {
+          "id": "c8_art_bellows_reed_accordion",
+          "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p4w_bellows_reed_accordion.js"
+        },
+        {
+          "id": "c8_art_brass_bar_marimba_frame",
+          "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p4w_brass_bar_marimba_frame.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A23",
+      "ids": [
+        "c8_art_brass_coiled_hunt_horn",
+        "c8_art_carved_wood_frame_harp",
+        "c8_art_oxhide_double_headed_drum",
+        "c8_art_pearwood_bentneck_lute"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a23_evidence",
+      "entries": [
+        {
+          "id": "c8_art_brass_coiled_hunt_horn",
+          "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p4w_brass_coiled_hunt_horn.js"
+        },
+        {
+          "id": "c8_art_carved_wood_frame_harp",
+          "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p4w_carved_wood_frame_harp.js"
+        },
+        {
+          "id": "c8_art_oxhide_double_headed_drum",
+          "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p4w_oxhide_double_headed_drum.js"
+        },
+        {
+          "id": "c8_art_pearwood_bentneck_lute",
+          "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p4w_pearwood_bentneck_lute.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A24",
+      "ids": [
+        "c8_art_purple_bamboo_long_flute",
+        "c8_art_six_chord_classical_guitar",
+        "c8_end_gear_blackmire_polyboa",
+        "c8_end_gear_frostbone_archmammoth"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a24_evidence",
+      "entries": [
+        {
+          "id": "c8_art_purple_bamboo_long_flute",
+          "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p4w_purple_bamboo_long_flute.js"
+        },
+        {
+          "id": "c8_art_six_chord_classical_guitar",
+          "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p4w_six_chord_classical_guitar.js"
+        },
+        {
+          "id": "c8_end_gear_blackmire_polyboa",
+          "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p4w_gear_blackmire_polyboa.js"
+        },
+        {
+          "id": "c8_end_gear_frostbone_archmammoth",
+          "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p4w_gear_frostbone_archmammoth.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A25",
+      "ids": [
+        "c8_end_gear_jadeplate_pangolord",
+        "c8_end_gear_prismhorn_monocular",
+        "c8_end_gear_quicksand_goldmantis",
+        "c8_end_gear_rediron_moltencrab"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a25_evidence",
+      "entries": [
+        {
+          "id": "c8_end_gear_jadeplate_pangolord",
+          "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p4w_gear_jadeplate_pangolord.js"
+        },
+        {
+          "id": "c8_end_gear_prismhorn_monocular",
+          "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p4w_gear_prismhorn_monocular.js"
+        },
+        {
+          "id": "c8_end_gear_quicksand_goldmantis",
+          "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p4w_gear_quicksand_goldmantis.js"
+        },
+        {
+          "id": "c8_end_gear_rediron_moltencrab",
+          "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p4w_gear_rediron_moltencrab.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A26",
+      "ids": [
+        "c8_end_gear_silvercrest_galehawk",
+        "c8_end_gear_storm_azurewyvern",
+        "c8_end_gear_thunderhoof_violetstag",
+        "c8_end_gear_venomfog_plumeserpent"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a26_evidence",
+      "entries": [
+        {
+          "id": "c8_end_gear_silvercrest_galehawk",
+          "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p4w_gear_silvercrest_galehawk.js"
+        },
+        {
+          "id": "c8_end_gear_storm_azurewyvern",
+          "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p4w_gear_storm_azurewyvern.js"
+        },
+        {
+          "id": "c8_end_gear_thunderhoof_violetstag",
+          "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p4w_gear_thunderhoof_violetstag.js"
+        },
+        {
+          "id": "c8_end_gear_venomfog_plumeserpent",
+          "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p4w_gear_venomfog_plumeserpent.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A27",
+      "ids": [
+        "c9_wpn_amberinlay_hunter_dagger",
+        "c9_wpn_astrolabe_brasshoop_staff",
+        "c9_wpn_azurecluster_geode_staff",
+        "c9_wpn_belltower_bronze_ramhammer"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a27_evidence",
+      "entries": [
+        {
+          "id": "c9_wpn_amberinlay_hunter_dagger",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_amberinlay_hunter_dagger.js"
+        },
+        {
+          "id": "c9_wpn_astrolabe_brasshoop_staff",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_astrolabe_brasshoop_staff.js"
+        },
+        {
+          "id": "c9_wpn_azurecluster_geode_staff",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_azurecluster_geode_staff.js"
+        },
+        {
+          "id": "c9_wpn_belltower_bronze_ramhammer",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_belltower_bronze_ramhammer.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A28",
+      "ids": [
+        "c9_wpn_brasswheel_repeating_crossbow",
+        "c9_wpn_captain_whalebone_dirk",
+        "c9_wpn_cindervein_black_executionaxe",
+        "c9_wpn_copperanvil_runic_blockhammer"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a28_evidence",
+      "entries": [
+        {
+          "id": "c9_wpn_brasswheel_repeating_crossbow",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_brasswheel_repeating_crossbow.js"
+        },
+        {
+          "id": "c9_wpn_captain_whalebone_dirk",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_captain_whalebone_dirk.js"
+        },
+        {
+          "id": "c9_wpn_cindervein_black_executionaxe",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_cindervein_black_executionaxe.js"
+        },
+        {
+          "id": "c9_wpn_copperanvil_runic_blockhammer",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_copperanvil_runic_blockhammer.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A29",
+      "ids": [
+        "c9_wpn_coral_tidepart_trident",
+        "c9_wpn_cragbone_siege_greatmaul",
+        "c9_wpn_dawn_giltridge_longsword",
+        "c9_wpn_dunesea_gilt_shamshir"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a29_evidence",
+      "entries": [
+        {
+          "id": "c9_wpn_coral_tidepart_trident",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_coral_tidepart_trident.js"
+        },
+        {
+          "id": "c9_wpn_cragbone_siege_greatmaul",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_cragbone_siege_greatmaul.js"
+        },
+        {
+          "id": "c9_wpn_dawn_giltridge_longsword",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_dawn_giltridge_longsword.js"
+        },
+        {
+          "id": "c9_wpn_dunesea_gilt_shamshir",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_dunesea_gilt_shamshir.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A30",
+      "ids": [
+        "c9_wpn_emeraldbough_recurve_longbow",
+        "c9_wpn_frostbone_siege_arbalest",
+        "c9_wpn_frostpass_armorbreak_pike",
+        "c9_wpn_frostpass_bonewall_shield"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a30_evidence",
+      "entries": [
+        {
+          "id": "c9_wpn_emeraldbough_recurve_longbow",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_emeraldbough_recurve_longbow.js"
+        },
+        {
+          "id": "c9_wpn_frostbone_siege_arbalest",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_frostbone_siege_arbalest.js"
+        },
+        {
+          "id": "c9_wpn_frostpass_armorbreak_pike",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_frostpass_armorbreak_pike.js"
+        },
+        {
+          "id": "c9_wpn_frostpass_bonewall_shield",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_frostpass_bonewall_shield.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A31",
+      "ids": [
+        "c9_wpn_frostridge_cold_broadsword",
+        "c9_wpn_greysail_naval_cutlass",
+        "c9_wpn_highland_twinblade_greataxe",
+        "c9_wpn_holycrest_gilt_towershield"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a31_evidence",
+      "entries": [
+        {
+          "id": "c9_wpn_frostridge_cold_broadsword",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_frostridge_cold_broadsword.js"
+        },
+        {
+          "id": "c9_wpn_greysail_naval_cutlass",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_greysail_naval_cutlass.js"
+        },
+        {
+          "id": "c9_wpn_highland_twinblade_greataxe",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_highland_twinblade_greataxe.js"
+        },
+        {
+          "id": "c9_wpn_holycrest_gilt_towershield",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_holycrest_gilt_towershield.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A32",
+      "ids": [
+        "c9_wpn_nightstalk_raven_twindaggers",
+        "c9_wpn_northmarch_wolftooth_axe",
+        "c9_wpn_obsidian_rift_cleaver",
+        "c9_wpn_redanvil_riveted_pavise"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a32_evidence",
+      "entries": [
+        {
+          "id": "c9_wpn_nightstalk_raven_twindaggers",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_nightstalk_raven_twindaggers.js"
+        },
+        {
+          "id": "c9_wpn_northmarch_wolftooth_axe",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_northmarch_wolftooth_axe.js"
+        },
+        {
+          "id": "c9_wpn_obsidian_rift_cleaver",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_obsidian_rift_cleaver.js"
+        },
+        {
+          "id": "c9_wpn_redanvil_riveted_pavise",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_redanvil_riveted_pavise.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A33",
+      "ids": [
+        "c9_wpn_redbronze_smelt_greatsword",
+        "c9_wpn_rediron_flamegrain_halberd",
+        "c9_wpn_silvermirror_moonwood_staff",
+        "c9_wpn_silvermoon_birch_spear"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a33_evidence",
+      "entries": [
+        {
+          "id": "c9_wpn_redbronze_smelt_greatsword",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_redbronze_smelt_greatsword.js"
+        },
+        {
+          "id": "c9_wpn_rediron_flamegrain_halberd",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_rediron_flamegrain_halberd.js"
+        },
+        {
+          "id": "c9_wpn_silvermirror_moonwood_staff",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_silvermirror_moonwood_staff.js"
+        },
+        {
+          "id": "c9_wpn_silvermoon_birch_spear",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_silvermoon_birch_spear.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A34",
+      "ids": [
+        "c9_wpn_silversinew_whitehorn_bow",
+        "c9_wpn_stormquartz_faceted_maul",
+        "c9_wpn_tidalshell_nautilus_staff",
+        "c9_wpn_verdant_fuller_stiletto"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a34_evidence",
+      "entries": [
+        {
+          "id": "c9_wpn_silversinew_whitehorn_bow",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_silversinew_whitehorn_bow.js"
+        },
+        {
+          "id": "c9_wpn_stormquartz_faceted_maul",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_stormquartz_faceted_maul.js"
+        },
+        {
+          "id": "c9_wpn_tidalshell_nautilus_staff",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_tidalshell_nautilus_staff.js"
+        },
+        {
+          "id": "c9_wpn_verdant_fuller_stiletto",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_verdant_fuller_stiletto.js"
+        }
+      ]
+    },
+    {
+      "id": "P4A35",
+      "ids": [
+        "c9_wpn_verdant_hollow_rapierblade",
+        "c9_wpn_verdigris_cragcleave_axe",
+        "c9_wpn_whitebirch_rattan_targe",
+        "c9_wpn_woodshadow_twin_huntknife"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4a35_evidence",
+      "entries": [
+        {
+          "id": "c9_wpn_verdant_hollow_rapierblade",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon01",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_verdant_hollow_rapierblade.js"
+        },
+        {
+          "id": "c9_wpn_verdigris_cragcleave_axe",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon02",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_verdigris_cragcleave_axe.js"
+        },
+        {
+          "id": "c9_wpn_whitebirch_rattan_targe",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon03",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_whitebirch_rattan_targe.js"
+        },
+        {
+          "id": "c9_wpn_woodshadow_twin_huntknife",
+          "packId": "pack_c9_signature_provenance_weapons",
+          "owner": "neon04",
+          "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_woodshadow_twin_huntknife.js"
+        }
+      ]
+    }
+  ]
+}

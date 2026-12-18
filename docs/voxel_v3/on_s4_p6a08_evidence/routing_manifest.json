@@ -1,0 +1,30 @@
+{
+  "wave": "P6A08",
+  "section": "A_P6A",
+  "entries": [
+    {
+      "id": "c10_frm_fieldside_waterjar_stand",
+      "relPath": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/p6a_c10_frm_fieldside_waterjar_stand.js",
+      "packId": "pack_c10_farmlands_pastures_and_fences",
+      "category": "prop"
+    },
+    {
+      "id": "c3_gh_furn_shipwheel_brass_lantern_chandelier",
+      "relPath": "src/content/packs/cultures/kingdom_greyharbor_south/p6a_c3_gh_furn_shipwheel_brass_lantern_chandelier.js",
+      "packId": "pack_c3_culture_greyharbor_south",
+      "category": "furnishing"
+    },
+    {
+      "id": "c8_chr_charter_signing_desk",
+      "relPath": "src/content/packs/quests_factions/guild_commissions_and_chronicles/p6a_c8_chr_charter_signing_desk.js",
+      "packId": "pack_c8_guild_commissions_and_chronicles",
+      "category": "prop"
+    },
+    {
+      "id": "c8_chr_workshop_assay_scale",
+      "relPath": "src/content/packs/quests_factions/guild_commissions_and_chronicles/p6a_c8_chr_workshop_assay_scale.js",
+      "packId": "pack_c8_guild_commissions_and_chronicles",
+      "category": "prop"
+    }
+  ]
+}

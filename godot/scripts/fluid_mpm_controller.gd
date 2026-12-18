@@ -60,6 +60,7 @@ const GRID_TOTAL: int = GRID_DIM * GRID_DIM * GRID_DIM
 const PARTICLE_STRIDE_BYTES: int = 96  # 6 x vec4
 const UBO_SIZE_BYTES: int = 288        # 18 x vec4/uvec4
 const READBACK_SIZE_BYTES: int = 32    # 8 x int32
+const READBACK_SLOTS: int = 3
 const FP_INV_SCALE: float = 0.0001
 const LITERS_PER_PARTICLE: float = 0.14
 
@@ -72,9 +73,9 @@ const LITERS_PER_PARTICLE: float = 0.14
 @export var rest_density: float = 1000.0
 @export var gamma_eos: float = 7.0
 @export var source_position: Vector3 = Vector3(-3.85, 6.42, 0.0)
-@export var source_velocity: Vector3 = Vector3(2.45, -0.15, 0.0)
-@export var source_radius: float = 0.34
-@export var source_flow_rate: float = 1.0
+@export var source_velocity: Vector3 = Vector3(2.80, -0.15, 0.0)
+@export var source_radius: float = 0.36
+@export var source_flow_rate: float = 1.35
 @export var sluice_open: bool = true
 @export var substeps_per_tick: int = 2
 
@@ -85,6 +86,7 @@ var dynamic_crates: Array[RigidBody3D] = []
 
 var _rd: RenderingDevice = null
 var _gpu_ready: bool = false
+var _is_cleaned_up: bool = false
 var _frame_index: int = 0
 var _sim_time: float = 0.0
 
@@ -105,7 +107,8 @@ var _solid_buffer: RID = RID()
 var _torque_buffer: RID = RID()
 var _readback_buffers: Array[RID] = []
 var _readback_write_idx: int = 0
-var _readback_primed: bool = false
+var _readback_primed_frames: int = 0
+var _readback_in_flight: int = 0
 
 var _clear_set: RID = RID()
 var _p2g_set: RID = RID()
@@ -131,6 +134,14 @@ var _last_dt: float = 1.0 / 60.0
 var _gdext_ledger: Object = null
 var _fallback_ledger: FallbackFluidLedger = FallbackFluidLedger.new()
 var _using_gdext_ledger: bool = false
+
+
+static func _free_rid_list_static(rd_ref: RenderingDevice, rids: Array[RID]) -> void:
+	if rd_ref == null:
+		return
+	for rid in rids:
+		if rid.is_valid():
+			rd_ref.free_rid(rid)
 
 
 func _ready() -> void:
@@ -165,7 +176,7 @@ func bind_scene_actors(
 	bucket_controller = p_bucket
 	compositor_effect = p_effect
 	dynamic_crates = p_crates
-	if _gpu_ready and compositor_effect != null and _particle_buffer.is_valid():
+	if _gpu_ready and not _is_cleaned_up and compositor_effect != null and _particle_buffer.is_valid():
 		compositor_effect.set_particle_buffer(_particle_buffer, max_particles)
 
 
@@ -237,8 +248,43 @@ func _build_solid_voxel_occupancy() -> PackedByteArray:
 	return voxels.to_byte_array()
 
 
+func _build_initial_particle_bytes() -> PackedByteArray:
+	var particle_bytes := PackedByteArray()
+	particle_bytes.resize(max_particles * PARTICLE_STRIDE_BYTES)
+
+	# Seed a modest initial stream only inside the upper cliff sluice channel so
+	# trough and bucket start strictly at 0.0 L while the waterfall pours promptly.
+	var p_idx: int = 0
+	var max_seed: int = mini(480, maxi(max_particles - 512, 0))
+	for ix in range(16):
+		var wx: float = lerpf(-3.85, -1.55, float(ix) / 15.0)
+		for iy in range(5):
+			var wy: float = lerpf(6.14, 6.52, float(iy) / 4.0)
+			for iz in range(6):
+				if p_idx >= max_seed:
+					return particle_bytes
+				var wz: float = lerpf(-0.46, 0.46, float(iz) / 5.0)
+				var base: int = p_idx * PARTICLE_STRIDE_BYTES
+				# pos_mass
+				particle_bytes.encode_float(base + 0, wx)
+				particle_bytes.encode_float(base + 4, wy)
+				particle_bytes.encode_float(base + 8, wz)
+				particle_bytes.encode_float(base + 12, 1.0)
+				# vel_foam
+				particle_bytes.encode_float(base + 16, source_velocity.x)
+				particle_bytes.encode_float(base + 20, source_velocity.y)
+				particle_bytes.encode_float(base + 24, source_velocity.z)
+				particle_bytes.encode_float(base + 28, 0.12)
+				# meta (x = rest_density, z = flags = 1.0)
+				particle_bytes.encode_float(base + 80, rest_density)
+				particle_bytes.encode_float(base + 88, 1.0)
+				p_idx += 1
+
+	return particle_bytes
+
+
 func _init_gpu_resources() -> void:
-	if _gpu_ready:
+	if _is_cleaned_up or _gpu_ready:
 		return
 	_rd = RenderingServer.get_rendering_device()
 	if _rd == null:
@@ -262,9 +308,7 @@ func _init_gpu_resources() -> void:
 	init_ubo.resize(UBO_SIZE_BYTES)
 	_ubo_buffer = _rd.uniform_buffer_create(UBO_SIZE_BYTES, init_ubo)
 
-	# All particles start zero-initialized (mass = 0.0 -> trough & bucket initial water = 0.0)
-	var particle_bytes := PackedByteArray()
-	particle_bytes.resize(max_particles * PARTICLE_STRIDE_BYTES)
+	var particle_bytes: PackedByteArray = _build_initial_particle_bytes()
 	_particle_buffer = _rd.storage_buffer_create(particle_bytes.size(), particle_bytes)
 
 	var grid_fixed_bytes: int = GRID_TOTAL * 16
@@ -279,10 +323,12 @@ func _init_gpu_resources() -> void:
 	var zero_rb := PackedByteArray()
 	zero_rb.resize(READBACK_SIZE_BYTES)
 	_torque_buffer = _rd.storage_buffer_create(READBACK_SIZE_BYTES, zero_rb)
-	_readback_buffers = [
-		_rd.storage_buffer_create(READBACK_SIZE_BYTES, zero_rb),
-		_rd.storage_buffer_create(READBACK_SIZE_BYTES, zero_rb)
-	]
+	_readback_buffers.clear()
+	for _slot in range(READBACK_SLOTS):
+		_readback_buffers.append(_rd.storage_buffer_create(READBACK_SIZE_BYTES, zero_rb))
+	_readback_write_idx = 0
+	_readback_primed_frames = 0
+	_readback_in_flight = 0
 
 	_clear_set = _rd.uniform_set_create([
 		_make_uniform(RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, 0, _ubo_buffer),
@@ -474,6 +520,8 @@ func _pack_sim_ubo(sub_dt: float, trigger_magic: bool) -> PackedByteArray:
 
 
 func _physics_process(delta: float) -> void:
+	if _is_cleaned_up:
+		return
 	_last_dt = delta
 	_sim_time += delta
 	_frame_index += 1
@@ -512,7 +560,9 @@ func _step_container_ledger(delta: float) -> void:
 
 
 func _dispatch_mpm_step(ubo_bytes: PackedByteArray, sub_count: int) -> void:
-	if not _gpu_ready or _rd == null:
+	if _is_cleaned_up or not _gpu_ready or _rd == null:
+		return
+	if _readback_buffers.size() < READBACK_SLOTS:
 		return
 
 	_rd.buffer_update(_ubo_buffer, 0, ubo_bytes.size(), ubo_bytes)
@@ -548,24 +598,34 @@ func _dispatch_mpm_step(ubo_bytes: PackedByteArray, sub_count: int) -> void:
 
 	_rd.compute_list_end()
 
-	# Double-buffered async readback of TorqueReadback (32 bytes)
-	var write_buf: RID = _readback_buffers[_readback_write_idx]
-	var read_idx: int = 1 - _readback_write_idx
+	# Ring-buffered async readback of TorqueReadback (32 bytes) safe under Metal triple buffering
+	var write_idx: int = _readback_write_idx % READBACK_SLOTS
+	var read_idx: int = (write_idx + 1) % READBACK_SLOTS
+	var write_buf: RID = _readback_buffers[write_idx]
 	var read_buf: RID = _readback_buffers[read_idx]
-	_rd.buffer_copy(_torque_buffer, write_buf, 0, 0, READBACK_SIZE_BYTES)
-	_readback_write_idx = read_idx
+	if write_buf.is_valid():
+		_rd.buffer_copy(_torque_buffer, write_buf, 0, 0, READBACK_SIZE_BYTES)
+	_readback_write_idx = (write_idx + 1) % READBACK_SLOTS
 
-	if _readback_primed:
-		if _rd.has_method("buffer_get_data_async"):
-			_rd.call("buffer_get_data_async", read_buf, _on_torque_readback_async, 0, READBACK_SIZE_BYTES)
-		else:
-			var raw: PackedByteArray = _rd.buffer_get_data(read_buf, 0, READBACK_SIZE_BYTES)
-			_on_torque_readback_async(raw)
+	if _readback_primed_frames >= READBACK_SLOTS - 1:
+		if read_buf.is_valid():
+			if _rd.has_method("buffer_get_data_async"):
+				if _readback_in_flight < READBACK_SLOTS - 1:
+					_readback_in_flight += 1
+					var err_val: Variant = _rd.call("buffer_get_data_async", read_buf, Callable(self, "_on_torque_readback_async"), 0, READBACK_SIZE_BYTES)
+					if typeof(err_val) == TYPE_INT and int(err_val) != OK:
+						_readback_in_flight = maxi(_readback_in_flight - 1, 0)
+			else:
+				var raw: PackedByteArray = _rd.buffer_get_data(read_buf, 0, READBACK_SIZE_BYTES)
+				_on_torque_readback_async(raw)
 	else:
-		_readback_primed = true
+		_readback_primed_frames += 1
 
 
 func _on_torque_readback_async(raw: PackedByteArray) -> void:
+	_readback_in_flight = maxi(_readback_in_flight - 1, 0)
+	if _is_cleaned_up or not is_instance_valid(self):
+		return
 	if raw.size() < READBACK_SIZE_BYTES:
 		return
 	var torque_fp: int = raw.decode_s32(0)
@@ -587,6 +647,8 @@ func _apply_readback_on_main_thread(
 	active_cnt: int,
 	overflow_cnt: int
 ) -> void:
+	if _is_cleaned_up:
+		return
 	_last_torque_nm = torque_nm
 	_last_impact_cells = impacts
 	_last_bucket_particles = bucket_cnt
@@ -594,7 +656,7 @@ func _apply_readback_on_main_thread(
 	_last_active_particles = active_cnt
 	_last_overflow_particles = overflow_cnt
 
-	if waterwheel_rig != null and absf(torque_nm) > 1e-5:
+	if waterwheel_rig != null and is_instance_valid(waterwheel_rig) and absf(torque_nm) > 1e-5:
 		waterwheel_rig.apply_fluid_torque_impulse(torque_nm, _last_dt)
 
 
@@ -689,25 +751,67 @@ func get_telemetry() -> Dictionary:
 	}
 
 
-func _exit_tree() -> void:
-	if _gpu_ready:
-		RenderingServer.call_on_render_thread(_free_gpu_resources)
-
-
-func _free_gpu_resources() -> void:
-	if _rd == null:
+func cleanup() -> void:
+	if _is_cleaned_up:
 		return
+	_is_cleaned_up = true
+	_gpu_ready = false
+
+	if compositor_effect != null:
+		compositor_effect.set_particle_buffer(RID(), 0)
+		compositor_effect = null
+
+	var rids_to_free: Array[RID] = []
+	# 1. Uniform sets
+	for rid in [_clear_set, _p2g_set, _grid_set, _g2p_set]:
+		if rid.is_valid():
+			rids_to_free.append(rid)
+	# 2. Pipelines
+	for rid in [_clear_pipeline, _p2g_pipeline, _grid_pipeline, _g2p_pipeline]:
+		if rid.is_valid():
+			rids_to_free.append(rid)
+	# 3. Buffers
 	for rid in [
-		_clear_set, _p2g_set, _grid_set, _g2p_set,
-		_clear_pipeline, _p2g_pipeline, _grid_pipeline, _g2p_pipeline,
-		_clear_shader, _p2g_shader, _grid_shader, _g2p_shader,
-		_ubo_buffer, _particle_buffer, _grid_fixed_buffer, _grid_float_buffer,
-		_solid_buffer, _torque_buffer
+		_ubo_buffer, _particle_buffer, _grid_fixed_buffer,
+		_grid_float_buffer, _solid_buffer, _torque_buffer
 	]:
 		if rid.is_valid():
-			_rd.free_rid(rid)
+			rids_to_free.append(rid)
 	for rb in _readback_buffers:
 		if rb.is_valid():
-			_rd.free_rid(rb)
+			rids_to_free.append(rb)
+	# 4. Shaders
+	for rid in [_clear_shader, _p2g_shader, _grid_shader, _g2p_shader]:
+		if rid.is_valid():
+			rids_to_free.append(rid)
+
+	_clear_set = RID()
+	_p2g_set = RID()
+	_grid_set = RID()
+	_g2p_set = RID()
+	_clear_pipeline = RID()
+	_p2g_pipeline = RID()
+	_grid_pipeline = RID()
+	_g2p_pipeline = RID()
+	_ubo_buffer = RID()
+	_particle_buffer = RID()
+	_grid_fixed_buffer = RID()
+	_grid_float_buffer = RID()
+	_solid_buffer = RID()
+	_torque_buffer = RID()
 	_readback_buffers.clear()
-	_gpu_ready = false
+	_clear_shader = RID()
+	_p2g_shader = RID()
+	_grid_shader = RID()
+	_g2p_shader = RID()
+	_readback_in_flight = 0
+
+	var rd_ref: RenderingDevice = _rd
+	_rd = null
+	if rd_ref == null or rids_to_free.is_empty():
+		return
+	RenderingServer.call_on_render_thread(_free_rid_list_static.bind(rd_ref, rids_to_free))
+
+
+func _exit_tree() -> void:
+	cleanup()

@@ -22,7 +22,8 @@
  *   and 4 railway signal pennants (clothParts strictly pin: 'top' or 'left')
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, tile, timber, metal (1-voxel paint())
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 const VS = 1 / 16;
@@ -341,6 +342,10 @@ function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
+const PAINT_BASALT = paint('ashlar', 0x475263);
+const PAINT_ROOF_SLATE = paint('tile', 0x293240);
+const PAINT_ROOF_VERDIGRIS = paint('tile', 0x115e59);
+
 function setBox(g, x0, y0, z0, x1, y1, z1, hex, mat) {
   const ax = clamp(Math.floor(x0), 0, g.dimX - 1);
   const bx = clamp(Math.floor(x1), 0, g.dimX - 1);
@@ -348,10 +353,11 @@ function setBox(g, x0, y0, z0, x1, y1, z1, hex, mat) {
   const by = clamp(Math.floor(y1), 0, g.dimY - 1);
   const az = clamp(Math.floor(z0), 0, g.dimZ - 1);
   const bz = clamp(Math.floor(z1), 0, g.dimZ - 1);
+  const isFn = typeof hex === 'function';
   for (let y = ay; y <= by; y++) {
     for (let z = az; z <= bz; z++) {
       for (let x = ax; x <= bx; x++) {
-        g.set(x, y, z, hex, mat);
+        g.set(x, y, z, isFn ? hex(x, y, z) : hex, mat);
       }
     }
   }
@@ -375,13 +381,7 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
 
 function pickBasalt(y, x, z, coarse) {
   if (coarse) return (y >> 3) & 1 ? 0x2f3744 : 0x475263;
-  const course = Math.floor(y / 6);
-  const block = Math.floor((x + z + (course & 1) * 4) / 10);
-  const h = (course * 23 + block * 13) % 9;
-  if (y % 6 === 0) return 0x1e242d;
-  if (h === 0 || h === 4) return 0x5d6470;
-  if (h === 2) return 0x3b424d;
-  return 0x475263;
+  return PAINT_BASALT(x, y, z);
 }
 
 function setBandedBasalt(g, x0, y0, z0, x1, y1, z1, coarse) {
@@ -402,9 +402,7 @@ function setBandedBasalt(g, x0, y0, z0, x1, y1, z1, coarse) {
 
 function pickRoof(step, coarse) {
   if (coarse) return 0x293240;
-  if (step % 4 === 0) return 0x115e59;
-  if (step % 2 === 0) return 0x293240;
-  return 0x1d2430;
+  return step % 4 === 0 ? PAINT_ROOF_VERDIGRIS : PAINT_ROOF_SLATE;
 }
 
 function addSignalWindow(g, face, plane, uCenter, yBot, w, h, coarse, glassPanes) {

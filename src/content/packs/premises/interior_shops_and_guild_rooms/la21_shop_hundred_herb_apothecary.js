@@ -17,7 +17,12 @@
  * zero baked water voxels, zero smooth Three.js primitives, zero fake emissive glass voxels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+const qPaint = (kind, hex, step = 4) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+};
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_shop_hundred_herb_apothecary';
@@ -121,22 +126,22 @@ function createPalette(lodLevel) {
   return {
     // Grounded mossy ashlar plinth & decoction chimney stone
     plinthDark: 0x454e47,
-    plinthMid: coarse ? 0x5c675e : stoneBand(0x5c675e, 0x525c54, 8, 20),
-    stoneMain: coarse ? 0x778278 : stoneBand(0x778278, 0x6b766c, 9, 20),
+    plinthMid: coarse ? 0x5c675e : qPaint('ashlar', 0x5c675e, 16),
+    stoneMain: coarse ? 0x778278 : qPaint('ashlar', 0x778278, 16),
     stoneTrim: 0x9aa499,
     chimneySoot: 0x353936,
     furnaceBrick: 0x8f4c36,
 
     // Warm parchment plaster & camphorwood timber
-    plasterBase: coarse ? 0xe6e0cf : stoneBand(0xe6e0cf, 0xdcd5c2, 16, 28),
+    plasterBase: coarse ? 0xe6e0cf : qPaint('plaster', 0xe6e0cf, 16),
     camphorDark: 0x4b3622,
     camphorMid: 0x6b4e33,
     camphorLight: 0x96734e,
     floorTile: coarse ? 0x9d8463 : checkerTile(0xad926f, 0x876f51, 8),
-    plankLoft: coarse ? 0x8a6946 : stoneBand(0x8a6946, 0x7d5e3d, 10, 22),
+    plankLoft: coarse ? 0x8a6946 : qPaint('timber', 0x8a6946, 16),
 
     // Celadon glazed shingle roof & botanical shutters
-    roofCeladon: coarse ? 0x446654 : stoneBand(0x446654, 0x395747, 8, 18),
+    roofCeladon: coarse ? 0x446654 : qPaint('tile', 0x446654, 16),
     roofDark: 0x2f493b,
     shutterGreen: 0x3b6952,
     awningGreen: 0x3f7356,

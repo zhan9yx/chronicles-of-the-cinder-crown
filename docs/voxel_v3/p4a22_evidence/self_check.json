@@ -1,0 +1,67 @@
+{
+  "wave": "P4A22",
+  "session": "S4N_PHASE4",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c7_apex_gear_riptide_seawyrm",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p4w_gear_riptide_seawyrm.js",
+      "ok": true,
+      "lod0Vertices": 11232,
+      "lod1Vertices": 3416,
+      "groundOffsetY": 0,
+      "distinctColorCount": 21,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c7_apex_gear_sandstorm_hornwhale",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p4w_gear_sandstorm_hornwhale.js",
+      "ok": true,
+      "lod0Vertices": 22012,
+      "lod1Vertices": 5716,
+      "groundOffsetY": 0,
+      "distinctColorCount": 17,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_art_bellows_reed_accordion",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p4w_bellows_reed_accordion.js",
+      "ok": true,
+      "lod0Vertices": 9836,
+      "lod1Vertices": 2548,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_art_brass_bar_marimba_frame",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p4w_brass_bar_marimba_frame.js",
+      "ok": true,
+      "lod0Vertices": 22332,
+      "lod1Vertices": 8476,
+      "groundOffsetY": 0,
+      "distinctColorCount": 21,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

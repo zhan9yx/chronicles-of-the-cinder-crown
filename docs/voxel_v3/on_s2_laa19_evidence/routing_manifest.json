@@ -1,0 +1,31 @@
+{
+  "wave": "LAA19",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c6_homeland_orc_hide_yurt_lodge",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/la25_orc_hide_yurt_lodge.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c6_homeland_orc_rib_butcher_shed",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/la25_orc_rib_butcher_shed.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c6_homeland_demon_crystal_sundry_stall",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_demon_crystal_sundry_stall.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c6_homeland_demon_slate_cottage",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_demon_slate_cottage.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "wave": "CE04",
+  "track": "B",
+  "baselineRef": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "entries": [
+    {
+      "id": "fam_ghost_base",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_ghost_base.js",
+      "packDir": "src/content/packs/fauna/creature_families_expansion",
+      "note": "Skill11+独立骨架修复"
+    },
+    {
+      "id": "fam_ghost_elite",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_ghost_elite.js",
+      "packDir": "src/content/packs/fauna/creature_families_expansion",
+      "note": "Skill11+独立骨架修复"
+    },
+    {
+      "id": "fam_ghoul_base",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_ghoul_base.js",
+      "packDir": "src/content/packs/fauna/creature_families_expansion",
+      "note": "Skill11+独立骨架修复"
+    },
+    {
+      "id": "fam_ghoul_elite",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_ghoul_elite.js",
+      "packDir": "src/content/packs/fauna/creature_families_expansion",
+      "note": "Skill11+独立骨架修复"
+    }
+  ]
+}

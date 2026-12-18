@@ -1,0 +1,8 @@
+{
+  "ticket": "204A",
+  "wave": 204,
+  "seat": "A",
+  "acceptance": "C+J",
+  "node_tests": "tests/seed-204a.test.js 2/2 PASS",
+  "rust_test_cmd": "cargo test --locked --manifest-path rust/Cargo.toml -p seed_core --test wp_204a"
+}

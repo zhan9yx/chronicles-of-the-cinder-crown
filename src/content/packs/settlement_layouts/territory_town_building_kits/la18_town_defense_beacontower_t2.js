@@ -29,7 +29,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_defense_beacontower_t2';
 
@@ -327,12 +328,15 @@ function buildTowerShaftHearthAndStairs(g, glassPanes, clothParts) {
   const z0 = 32;
   const z1 = 116;
 
+  const graniteBPaint = paint('ashlar', PAL.graniteB);
+  const graniteAPaint = paint('ashlar', PAL.graniteA);
+
   // Thick cut-stone perimeter walls y = 21..123 (5 voxels thick)
   for (let y = 21; y <= 123; y++) {
     const isBelt = y === 42 || y === 69 || y === 70 || y === 71 || y === 98 || y === 114;
     const wallFn = (x, yy, z) => {
       if (isBelt) return PAL.stoneTrim;
-      return blockTone(yy < 70 ? PAL.graniteB : PAL.graniteA, x, yy, z, 0.06, 6, 4, 6);
+      return yy < 70 ? graniteBPaint(x, yy, z) : graniteAPaint(x, yy, z);
     };
     fillBox(g, x0, y, z0, x1, y, z0 + 4, wallFn);
     fillBox(g, x0, y, z1 - 4, x1, y, z1, wallFn);
@@ -343,6 +347,16 @@ function buildTowerShaftHearthAndStairs(g, glassPanes, clothParts) {
   // Deeply sculpted recessed fortress blind-arcade bays & vertical stone wall ribs across all 4 facades
   // Leaves >= 3 solid stone voxels inside wall thickness while creating strong architectural relief!
   const bayCoords = [44, 62, 86, 104];
+  const frontStamp = wallFrame(g, 'front', z1);
+  const rearStamp = wallFrame(g, 'rear', z0);
+  const leftStamp = wallFrame(g, 'left', x0);
+  const rightStamp = wallFrame(g, 'right', x1);
+  for (const bc of [44, 104]) {
+    steppedPier(frontStamp, { center: bc, base: 21, spring: 70, half: 2, stone: graniteBPaint, trim: PAL.stoneTrim });
+    steppedPier(rearStamp, { center: bc, base: 21, spring: 70, half: 2, stone: graniteBPaint, trim: PAL.stoneTrim });
+    steppedPier(leftStamp, { center: bc, base: 21, spring: 70, half: 2, stone: graniteBPaint, trim: PAL.stoneTrim });
+    steppedPier(rightStamp, { center: bc, base: 21, spring: 70, half: 2, stone: graniteBPaint, trim: PAL.stoneTrim });
+  }
   for (const pos of bayCoords) {
     // Vertical stone ribs framing each bay on North, South, West & East (y = 29..113)
     const ribReach = 3;

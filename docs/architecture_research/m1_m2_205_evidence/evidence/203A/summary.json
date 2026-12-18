@@ -1,0 +1,7 @@
+{
+  "ticket": "203A",
+  "wave": 203,
+  "seat": "A",
+  "acceptance": "J",
+  "node_tests": "tests/seed-203a.test.js 7/7 PASS"
+}

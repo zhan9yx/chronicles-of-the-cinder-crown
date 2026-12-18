@@ -14,7 +14,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, steppedPier, archRing } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_dws_str_runic_pivot_stonewall';
@@ -86,19 +86,23 @@ export const spec = Object.freeze({
 
 // Greedy-mesh-friendly block-aligned runic stone & cap roof shaders
 function runicAshlar(darkHex, lightHex) {
+  const pDark = paint('ashlar', darkHex);
   const midHex = shadeColorHex(lightHex, 0.92);
+  const pLight = paint('ashlar', lightHex);
   return (x, y, z) => {
     const row = y >> 3;
     const col = ((x >> 4) + (z >> 4) + (row & 1)) & 1;
-    return (row & 1) ? (col ? lightHex : midHex) : (col ? midHex : darkHex);
+    return (row & 1) ? (col ? pLight(x, y, z) : midHex) : (col ? midHex : pDark(x, y, z));
   };
 }
 
 function capRoof(baseHex, ribHex) {
-  const lo = shadeColorHex(baseHex, 0.88);
-  return (x, y) => {
-    if ((x & 15) === 0 || (x & 15) === 1) return ribHex;
-    return ((y >> 2) & 1) ? baseHex : lo;
+  const pBase = paint('tile', baseHex);
+  const loHex = shadeColorHex(baseHex, 0.88);
+  const pRib = paint('metal', ribHex);
+  return (x, y, z = 0) => {
+    if ((x & 15) === 0 || (x & 15) === 1) return pRib(x, y, z);
+    return ((y >> 2) & 1) ? pBase(x, y, z) : loHex;
   };
 }
 

@@ -10,7 +10,6 @@
  * - Draped velvet straining cloth (left) and work apron (right) via clothParts (pin: 'top')
  */
 
-import * as THREE from 'three';
 import { grid, finish } from '../../../core/VoxelV3SurfaceCraft.js';
 import { hostSpec } from '../../../core/authoring/PortDeclarations.js';
 
@@ -512,7 +511,7 @@ export function build(id = entryId, ctx = {}) {
   });
 
   // Ensure exact ground contact on bounding box
-  if (handle.bounds && handle.bounds instanceof THREE.Box3 && Math.abs(handle.bounds.min.y) < 1e-4) {
+  if (handle.bounds?.min && typeof handle.bounds.min.y === 'number' && Math.abs(handle.bounds.min.y) < 1e-4) {
     handle.bounds.min.y = 0;
   }
 

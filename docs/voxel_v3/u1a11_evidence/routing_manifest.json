@@ -1,0 +1,30 @@
+{
+  "wave": "U1A11",
+  "entries": [
+    {
+      "id": "c6_homeland_orc_rib_butcher_shed",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_orc_rib_butcher_shed.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c6_lab_portcullis_lift_gate",
+      "modulePath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_portcullis_lift_gate.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c7_dw_camp_adit_supply_hearth",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_adit_supply_hearth.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c7_dw_camp_glowmoss_apothecary",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_glowmoss_apothecary.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c7_homeb_catfolk_rattan_fish_terrace",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_catfolk_rattan_fish_terrace.js",
+      "voxelSizeMeters": 0.0625
+    }
+  ]
+}

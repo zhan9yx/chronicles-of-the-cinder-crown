@@ -6,7 +6,7 @@
 // glass windows, cyan-violet spore lanterns, and interior curved counter, balance-scale table & stools.
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_dws_enc_myconid_grove_bazaar';
 
@@ -32,25 +32,30 @@ const CAP_DRUM_Y = 104; // +5.625m clerestory cap-drum base
 const CAP_CROWN_Y = 122; // +6.75m upper mushroom crown dome base
 const CAP_TOP = 158; // +9.0m main mushroom cap peak
 
+const qPaint = (kind, hex, step = 2) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(x - (x % step), y - (y % step), z - (z % step));
+};
+
 const PALETTE = Object.freeze({
-  stoneDark: 0x3b4240,
-  stoneMid: 0x565f5c,
-  stoneLight: 0x77807c,
-  stoneJoint: 0x2e3533,
-  mossStone: 0x436149,
-  mossBright: 0x587d59,
-  fungalWoodDark: 0x4a3630,
-  fungalWoodMid: 0x6b4f45,
-  fungalStalk: 0xc2b69b,
-  gillCream: 0xd9cfa8,
-  capPlum: 0x5c3663,
-  capTeal: 0x34696e,
-  capSpot: 0x8ad4cf,
-  basketWicker: 0xa68353,
-  driedCapRed: 0xa64b3c,
-  driedCapGold: 0xc99642,
-  brassScale: 0xc49c48,
-  ironDark: 0x2c3238,
+  stoneDark: qPaint('ashlar', 0x3b4240, 10),
+  stoneMid: qPaint('ashlar', 0x565f5c, 10),
+  stoneLight: qPaint('ashlar', 0x77807c, 10),
+  stoneJoint: qPaint('ashlar', 0x2e3533, 8),
+  mossStone: qPaint('scale', 0x436149, 8),
+  mossBright: qPaint('scale', 0x587d59, 8),
+  fungalWoodDark: qPaint('timber', 0x4a3630, 8),
+  fungalWoodMid: qPaint('timber', 0x6b4f45, 8),
+  fungalStalk: qPaint('plaster', 0xc2b69b, 8),
+  gillCream: qPaint('plaster', 0xd9cfa8, 10),
+  capPlum: qPaint('glaze', 0x5c3663, 10),
+  capTeal: qPaint('glaze', 0x34696e, 10),
+  capSpot: qPaint('glaze', 0x8ad4cf, 4),
+  basketWicker: qPaint('thatch', 0xa68353, 4),
+  driedCapRed: paint('scale', 0xa64b3c),
+  driedCapGold: paint('scale', 0xc99642),
+  brassScale: paint('metal', 0xc49c48),
+  ironDark: qPaint('metal', 0x2c3238, 4),
   sporeGlow: 0x99e0ff,
   violetGlow: 0xc49eff,
 });

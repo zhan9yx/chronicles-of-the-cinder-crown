@@ -1,0 +1,1115 @@
+/**
+ * @file src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_skylit_market_arcade.js
+ * Phase 4 Part A rebuilt standalone building module for LA03 Grand Freeport Landmarks:
+ * `c9_fpt_skylit_market_arcade` (采光拱廊商街 / Skylit Colonnade Market Arcade).
+ *
+ * Greysail Freeport harbor-grand two-story skylit colonnade arcade with dual-end
+ * monumental triple-arched triumphal entryways, rhythmic stepped stone arcade piers
+ * along east/west elevations, terracotta mansard side roofs, full-length pitched
+ * glass-and-iron skylight vault along the central spine (glassPanes), oak shopfront
+ * awnings and hanging merchant banners (clothParts), projecting bronze sign brackets,
+ * walkable 2-story interior with flanking merchant alcoves, loggia walkways, twin
+ * continuous even-aligned 27-tread wing staircases (rise=2, run=3, width=16) connecting
+ * 1F and 2F in both LOD0 and LOD1, and recessed bronze-grated rainwater drainage channels.
+ */
+
+import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
+import { FREEPORT_DISTRICT_PALETTES } from './freeportLandmarkSpecs.js';
+
+export const entryId = 'c9_fpt_skylit_market_arcade';
+export const id = entryId;
+
+const VS = 0.075;
+const DIM_X = 224;
+const DIM_Y = 168;
+const DIM_Z = 176;
+
+const CX = 112;
+const CZ = 88;
+
+const A = 12;
+const B = 211;
+const C = 12;
+const D = 163;
+const GRADE = 8;
+const TREADS = 27;
+const STAIR_RISE = 2;
+const STAIR_RUN = 3;
+const STAIR_WIDTH = 16;
+const FLOOR2 = GRADE + TREADS * STAIR_RISE; // 62
+const PLATE = 116;
+
+const NAVE_HALF_W = 30;
+const PORTAL_HALF_W = 22;
+const PORTAL_SPRING_Y = GRADE + 28; // 36
+const PORTAL_ARCH_R = 22; // crown at y = 58
+
+const SIDE_PIER_Z = Object.freeze([16, 44, 72, 104, 132, 160]);
+const SIDE_BAY_Z = Object.freeze([30, 58, 88, 118, 146]);
+
+export const facadePlan = Object.freeze({
+  a: A,
+  b: B,
+  c: C,
+  d: D,
+  grade: GRADE,
+  plate: PLATE,
+});
+
+const r4 = (n) => Number(n.toFixed(4));
+
+function toWorldX(vx) {
+  return r4((vx - (CX - 0.5)) * VS);
+}
+
+function toWorldY(vy) {
+  return r4(vy * VS);
+}
+
+function toWorldZ(vz) {
+  return r4((vz - (CZ - 0.5)) * VS);
+}
+
+const DRAIN_CAVITIES_VOX = Object.freeze([
+  Object.freeze({
+    id: 'promenade_west_rain_channel',
+    x0: CX - 20,
+    x1: CX - 17,
+    y0: 5,
+    y1: 7,
+    z0: C + 4,
+    z1: D - 4,
+  }),
+  Object.freeze({
+    id: 'promenade_east_rain_channel',
+    x0: CX + 17,
+    x1: CX + 20,
+    y0: 5,
+    y1: 7,
+    z0: C + 4,
+    z1: D - 4,
+  }),
+]);
+
+export const interiorMeta = Object.freeze({
+  plan: facadePlan,
+  storyHeightsMeters: Object.freeze([
+    r4((FLOOR2 - GRADE) * VS),
+    r4((PLATE - FLOOR2) * VS),
+  ]),
+  rooms: Object.freeze([
+    Object.freeze({
+      roomId: 'central_skylit_promenade',
+      floorId: 0,
+      kind: 'covered_market_promenade',
+      floorY: toWorldY(GRADE),
+      ceilingY: toWorldY(156),
+      x: 0,
+      z: 0,
+      hx: r4(NAVE_HALF_W * VS),
+      hz: r4(((D - C) * 0.5) * VS),
+    }),
+    Object.freeze({
+      roomId: 'west_ground_shop_alcoves',
+      floorId: 0,
+      kind: 'merchant_shop_row',
+      floorY: toWorldY(GRADE),
+      ceilingY: toWorldY(FLOOR2 - 2),
+      x: toWorldX(Math.round((A + 6 + (CX - NAVE_HALF_W - 4)) * 0.5)),
+      z: 0,
+      hx: r4(((CX - NAVE_HALF_W - 4 - (A + 6)) * 0.5) * VS),
+      hz: r4(((D - C - 12) * 0.5) * VS),
+    }),
+    Object.freeze({
+      roomId: 'east_ground_shop_alcoves',
+      floorId: 0,
+      kind: 'merchant_shop_row',
+      floorY: toWorldY(GRADE),
+      ceilingY: toWorldY(FLOOR2 - 2),
+      x: toWorldX(Math.round((CX + NAVE_HALF_W + 4 + (B - 6)) * 0.5)),
+      z: 0,
+      hx: r4(((B - 6 - (CX + NAVE_HALF_W + 4)) * 0.5) * VS),
+      hz: r4(((D - C - 12) * 0.5) * VS),
+    }),
+    Object.freeze({
+      roomId: 'west_merchant_loggia',
+      floorId: 1,
+      kind: 'mezzanine_loggia_walkway',
+      floorY: toWorldY(FLOOR2),
+      ceilingY: toWorldY(PLATE - 2),
+      x: toWorldX(Math.round((A + 6 + (CX - NAVE_HALF_W)) * 0.5)),
+      z: 0,
+      hx: r4(((CX - NAVE_HALF_W - (A + 6)) * 0.5) * VS),
+      hz: r4(((D - C - 12) * 0.5) * VS),
+    }),
+    Object.freeze({
+      roomId: 'east_merchant_loggia',
+      floorId: 1,
+      kind: 'mezzanine_loggia_walkway',
+      floorY: toWorldY(FLOOR2),
+      ceilingY: toWorldY(PLATE - 2),
+      x: toWorldX(Math.round((CX + NAVE_HALF_W + (B - 6)) * 0.5)),
+      z: 0,
+      hx: r4(((B - 6 - (CX + NAVE_HALF_W)) * 0.5) * VS),
+      hz: r4(((D - C - 12) * 0.5) * VS),
+    }),
+  ]),
+  stairs: Object.freeze([
+    Object.freeze({
+      id: 'stair_nw_wing_0_to_1',
+      fromFloor: 0,
+      toFloor: 1,
+      fromY: toWorldY(GRADE),
+      toY: toWorldY(FLOOR2),
+      x: toWorldX(49.5),
+      z: toWorldZ(75),
+      widthM: r4(STAIR_WIDTH * VS),
+      runM: r4((TREADS * STAIR_RUN) * VS),
+      direction: '+z',
+    }),
+    Object.freeze({
+      id: 'stair_se_wing_0_to_1',
+      fromFloor: 0,
+      toFloor: 1,
+      fromY: toWorldY(GRADE),
+      toY: toWorldY(FLOOR2),
+      x: toWorldX(173.5),
+      z: toWorldZ(100),
+      widthM: r4(STAIR_WIDTH * VS),
+      runM: r4((TREADS * STAIR_RUN) * VS),
+      direction: '-z',
+    }),
+  ]),
+  doors: Object.freeze([
+    Object.freeze({
+      id: 'south_triumphal_promenade_arch',
+      face: 'front',
+      x: 0,
+      y: toWorldY(GRADE),
+      z: toWorldZ(D),
+      clearWidthM: r4((PORTAL_HALF_W * 2 + 1) * VS),
+      clearHeightM: r4((PORTAL_SPRING_Y + PORTAL_ARCH_R - GRADE) * VS),
+    }),
+    Object.freeze({
+      id: 'north_triumphal_promenade_arch',
+      face: 'rear',
+      x: 0,
+      y: toWorldY(GRADE),
+      z: toWorldZ(C),
+      clearWidthM: r4((PORTAL_HALF_W * 2 + 1) * VS),
+      clearHeightM: r4((PORTAL_SPRING_Y + PORTAL_ARCH_R - GRADE) * VS),
+    }),
+  ]),
+  waterCavities: Object.freeze(
+    DRAIN_CAVITIES_VOX.map((cav) =>
+      Object.freeze({
+        id: cav.id,
+        kind: 'bronze_grated_rainwater_channel',
+        min: Object.freeze([toWorldX(cav.x0), toWorldY(cav.y0), toWorldZ(cav.z0)]),
+        max: Object.freeze([toWorldX(cav.x1 + 1), toWorldY(cav.y1 + 1), toWorldZ(cav.z1 + 1)]),
+        surfaceY: toWorldY(cav.y1 - 0.5),
+      })
+    )
+  ),
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  name: '采光拱廊商街',
+  nameEn: 'Skylit Colonnade Market Arcade',
+  category: 'complex',
+  baseClass: 'ArchitecturalComplexBase',
+  districtId: 'freeport_royal_auction_promenade',
+  paletteKey: 'promenade_sandstone_gilt',
+  silhouetteType: 'colonnade_arcade',
+  stories: 2,
+  footprintW: 16.2,
+  footprintD: 12.6,
+  wallHeightM: 8.4,
+  doorClearWidthM: 3.0,
+  doorClearHeightM: 3.5,
+  voxelSizeMeters: VS,
+  gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
+});
+
+function shiftHex(hex, delta) {
+  const r = Math.max(0, Math.min(255, ((hex >> 16) & 255) + delta));
+  const g = Math.max(0, Math.min(255, ((hex >> 8) & 255) + delta));
+  const b = Math.max(0, Math.min(255, (hex & 255) + delta));
+  return (r << 16) | (g << 8) | b;
+}
+
+function makeAshlarCoursePainter(hex) {
+  const tones = [shiftHex(hex, -14), hex, shiftHex(hex, 10)];
+  return (x, y, z) => {
+    const course = Math.floor(y / 16);
+    const block = Math.floor((x + z + (course % 2) * 14) / 28);
+    return tones[((block * 3 + course) % 3 + 3) % 3];
+  };
+}
+
+function makeTerracottaPainter(base, alt) {
+  const light = shiftHex(base, 12);
+  return (_x, y) => {
+    const band = Math.floor(y / 6) % 3;
+    return band === 0 ? alt : band === 1 ? base : light;
+  };
+}
+
+function makePavingPainter(base, accent) {
+  const mid = shiftHex(base, -10);
+  return (x, _y, z) => {
+    const tx = Math.floor(x / 16);
+    const tz = Math.floor(z / 16);
+    if ((tx + tz) % 4 === 0) return accent;
+    return (tx + tz) % 2 === 0 ? base : mid;
+  };
+}
+
+function createMaterials() {
+  const pal = FREEPORT_DISTRICT_PALETTES.promenade_sandstone_gilt;
+  return {
+    pal,
+    plinthA: pal.foundationA,
+    plinthB: pal.foundationB,
+    plinthTrim: pal.foundationTrim,
+    mossA: pal.tideMossA,
+    mossB: pal.tideMossB,
+    wallMain: makeAshlarCoursePainter(pal.wallPrimary),
+    wallMainFlat: pal.wallPrimary,
+    wallWarm: pal.wallSecondary,
+    wallDeep: pal.wallTertiary,
+    wallShadow: pal.wallShadow,
+    quoinDark: pal.quoinDark,
+    quoinLight: pal.quoinLight,
+    pilaster: pal.pilasterStone,
+    cornice: pal.corniceTrim,
+    oakDark: pal.timberFrame,
+    oakPlank: pal.timberPlank,
+    oakLight: pal.timberLight,
+    shutter: pal.shutterHex,
+    roofMain: makeTerracottaPainter(pal.roofPrimary, pal.roofSecondary),
+    roofFlat: pal.roofPrimary,
+    roofSub: pal.roofSecondary,
+    roofLight: pal.roofLight,
+    roofDark: pal.roofDark,
+    ridge: pal.roofRidge,
+    iron: pal.metalDark,
+    bronze: pal.bronzeMid,
+    gilt: pal.bronzeBright,
+    verdigris: pal.verdigrisHex,
+    awningRed: pal.awningA,
+    awningCream: pal.awningB,
+    bannerBlue: pal.bannerAccent,
+    flowerRed: pal.flowerA,
+    flowerGold: pal.flowerB,
+    windowGlow: pal.windowGlow,
+    lanternCore: pal.lanternCore,
+    paving: makePavingPainter(pal.wallSecondary, pal.foundationTrim),
+    slateChannel: 0x45494d,
+  };
+}
+
+function buildFoundationAndDrainage(g, m, isLod1) {
+  g.box(A - 4, 0, C - 4, B + 4, 3, D + 4, m.plinthA);
+  g.box(A - 2, 4, C - 2, B + 2, GRADE - 1, D + 2, m.plinthB);
+  g.box(A - 2, GRADE, C - 2, B + 2, GRADE, D + 2, m.paving);
+
+  g.box(A - 4, 3, C - 4, B + 4, 3, C - 3, m.plinthTrim);
+  g.box(A - 4, 3, D + 3, B + 4, 3, D + 4, m.plinthTrim);
+  g.box(A - 4, 3, C - 4, A - 3, 3, D + 4, m.plinthTrim);
+  g.box(B + 3, 3, C - 4, B + 4, 3, D + 4, m.plinthTrim);
+
+  if (!isLod1) {
+    for (let x = A; x <= B; x += 28) {
+      g.box(x, 0, C - 4, x + 3, 1, C - 4, m.mossA);
+      g.box(x + 12, 0, D + 4, x + 15, 1, D + 4, m.mossB);
+    }
+  }
+
+  for (const dir of [-1, 1]) {
+    const zBase = dir > 0 ? D + 2 : C - 2;
+    for (let step = 0; step < 3; step++) {
+      const z0 = dir > 0 ? zBase + 1 + step * 3 : zBase - 3 - step * 3;
+      const z1 = dir > 0 ? zBase + 3 + step * 3 : zBase - 1 - step * 3;
+      const topY = GRADE - 1 - step * 2;
+      g.box(CX - 34, 0, z0, CX + 34, topY, z1, step === 0 ? m.plinthTrim : m.plinthB);
+      for (const sx of [-1, 1]) {
+        g.box(CX + sx * 35, 0, z0, CX + sx * 39, GRADE, z1, m.pilaster);
+        g.box(CX + sx * 35, GRADE + 1, z0, CX + sx * 39, GRADE + 1, z1, m.cornice);
+      }
+    }
+  }
+
+  g.box(CX - 23, GRADE, C, CX - 22, GRADE, D, m.quoinDark);
+  g.box(CX + 22, GRADE, C, CX + 23, GRADE, D, m.quoinDark);
+  g.box(CX - 2, GRADE, C, CX + 2, GRADE, D, m.pilaster);
+  if (!isLod1) {
+    for (let z = C + 12; z <= D - 12; z += 24) {
+      g.box(CX - 5, GRADE, z - 1, CX + 5, GRADE, z + 1, m.quoinLight);
+      g.box(CX - 1, GRADE, z, CX + 1, GRADE, z, m.bronze);
+    }
+  }
+
+  for (const cav of DRAIN_CAVITIES_VOX) {
+    g.box(cav.x0 - 1, cav.y0 - 1, cav.z0 - 1, cav.x1 + 1, GRADE, cav.z1 + 1, m.slateChannel);
+    g.clearBox(cav.x0, cav.y0, cav.z0, cav.x1, GRADE, cav.z1);
+    g.box(cav.x0 - 1, GRADE, cav.z0, cav.x0 - 1, GRADE, cav.z1, m.bronze);
+    g.box(cav.x1 + 1, GRADE, cav.z0, cav.x1 + 1, GRADE, cav.z1, m.bronze);
+    for (let z = cav.z0 + 4; z <= cav.z1 - 4; z += 10) {
+      g.box(cav.x0, GRADE, z, cav.x1, GRADE, z + 1, m.gilt);
+    }
+  }
+}
+
+function buildPerimeterShell(g, m, isLod1) {
+  const wallThick = 5;
+
+  g.box(A, GRADE + 1, D - wallThick + 1, B, PLATE, D, m.wallMain);
+  g.box(A, GRADE + 1, C, B, PLATE, C + wallThick - 1, m.wallMain);
+  g.box(A, GRADE + 1, C, A + wallThick - 1, PLATE, D, m.wallMain);
+  g.box(B - wallThick + 1, GRADE + 1, C, B, PLATE, D, m.wallMain);
+
+  const corners = [
+    [A, C, -1, -1],
+    [B, C, 1, -1],
+    [A, D, -1, 1],
+    [B, D, 1, 1],
+  ];
+  for (const [cx, cz, sx, sz] of corners) {
+    g.box(cx - 2, 0, cz - 2, cx + 2, GRADE + 2, cz + 2, m.quoinDark);
+    for (let y = GRADE + 3; y <= PLATE - 6; y += 8) {
+      const longX = Math.floor((y - GRADE) / 8) % 2 === 0;
+      const dx = longX ? 6 : 4;
+      const dz = longX ? 4 : 6;
+      const col = longX ? m.quoinLight : m.quoinDark;
+      g.box(
+        sx < 0 ? cx - 2 : cx - dx,
+        y,
+        sz < 0 ? cz - 2 : cz - dz,
+        sx < 0 ? cx + dx : cx + 2,
+        y + 5,
+        sz < 0 ? cz + dz : cz + 2,
+        col
+      );
+    }
+  }
+
+  const beltY0 = FLOOR2 - 3;
+  const beltY1 = FLOOR2 + 2;
+  g.box(A - 3, beltY0 + 2, C - 3, B + 3, beltY1, C + 1, m.cornice);
+  g.box(A - 3, beltY0 + 2, D - 1, B + 3, beltY1, D + 3, m.cornice);
+  g.box(A - 3, beltY0 + 2, C - 3, A + 1, beltY1, D + 3, m.cornice);
+  g.box(B - 1, beltY0 + 2, C - 3, B + 3, beltY1, D + 3, m.cornice);
+
+  g.box(A - 3, FLOOR2, C - 3, B + 3, FLOOR2, C - 3, m.gilt);
+  g.box(A - 3, FLOOR2, D + 3, B + 3, FLOOR2, D + 3, m.gilt);
+  g.box(A - 3, FLOOR2, C - 3, A - 3, FLOOR2, D + 3, m.gilt);
+  g.box(B + 3, FLOOR2, C - 3, B + 3, FLOOR2, D + 3, m.gilt);
+
+  if (!isLod1) {
+    for (let x = A; x <= B; x += 12) {
+      g.box(x, beltY0, C - 2, x + 2, beltY0 + 1, C, m.pilaster);
+      g.box(x, beltY0, D, x + 2, beltY0 + 1, D + 2, m.pilaster);
+    }
+    for (let z = C; z <= D; z += 12) {
+      g.box(A - 2, beltY0, z, A, beltY0 + 1, z + 2, m.pilaster);
+      g.box(B, beltY0, z, B + 2, beltY0 + 1, z + 2, m.pilaster);
+    }
+  }
+
+  g.box(A - 2, PLATE - 6, C - 2, B + 2, PLATE - 5, C + 1, m.pilaster);
+  g.box(A - 2, PLATE - 6, D - 1, B + 2, PLATE - 5, D + 2, m.pilaster);
+  g.box(A - 2, PLATE - 6, C - 2, A + 1, PLATE - 5, D + 2, m.pilaster);
+  g.box(B - 1, PLATE - 6, C - 2, B + 2, PLATE - 5, D + 2, m.pilaster);
+
+  g.box(A - 1, PLATE - 4, C - 1, B + 1, PLATE - 2, C + 1, m.wallDeep);
+  g.box(A - 1, PLATE - 4, D - 1, B + 1, PLATE - 2, D + 1, m.wallDeep);
+  g.box(A - 1, PLATE - 4, C - 1, A + 1, PLATE - 2, D + 1, m.wallDeep);
+  g.box(B - 1, PLATE - 4, C - 1, B + 1, PLATE - 2, D + 1, m.wallDeep);
+
+  if (!isLod1) {
+    for (let x = A + 4; x <= B - 4; x += 16) {
+      g.box(x, PLATE - 4, C - 3, x + 2, PLATE - 2, C - 1, m.bronze);
+      g.box(x, PLATE - 4, D + 1, x + 2, PLATE - 2, D + 3, m.bronze);
+    }
+    for (let z = C + 4; z <= D - 4; z += 16) {
+      g.box(A - 3, PLATE - 4, z, A - 1, PLATE - 2, z + 2, m.bronze);
+      g.box(B + 1, PLATE - 4, z, B + 3, PLATE - 2, z + 2, m.bronze);
+    }
+  }
+
+  g.box(A - 4, PLATE - 1, C - 4, B + 4, PLATE + 1, C + 1, m.cornice);
+  g.box(A - 4, PLATE - 1, D - 1, B + 4, PLATE + 1, D + 4, m.cornice);
+  g.box(A - 4, PLATE - 1, C - 4, A + 1, PLATE + 1, D + 4, m.cornice);
+  g.box(B - 1, PLATE - 1, C - 4, B + 4, PLATE + 1, D + 4, m.cornice);
+
+  g.box(A - 4, PLATE + 2, C - 4, B + 4, PLATE + 2, C - 3, m.gilt);
+  g.box(A - 4, PLATE + 2, D + 3, B + 4, PLATE + 2, D + 4, m.gilt);
+  g.box(A - 4, PLATE + 2, C - 4, A - 3, PLATE + 2, D + 4, m.gilt);
+  g.box(B + 3, PLATE + 2, C - 4, B + 4, PLATE + 2, D + 4, m.gilt);
+}
+
+function buildTriumphalEndFacades(g, m, glassSpecs, clothSpecs, isLod1) {
+  for (const face of ['front', 'rear']) {
+    const plane = face === 'front' ? D : C;
+    const sign = face === 'front' ? 1 : -1;
+    const stamp = wallFrame(g, face, plane);
+    const faceYaw = face === 'front' ? 0 : Math.PI;
+
+    for (let dx = -PORTAL_HALF_W; dx <= PORTAL_HALF_W; dx++) {
+      const archH = Math.round(Math.sqrt(Math.max(0, PORTAL_ARCH_R * PORTAL_ARCH_R - dx * dx)));
+      const topY = PORTAL_SPRING_Y + archH;
+      g.clearBox(CX + dx, GRADE + 1, plane - 5, CX + dx, topY, plane + 5);
+    }
+
+    archRing(stamp, {
+      center: CX,
+      spring: PORTAL_SPRING_Y,
+      radius: PORTAL_ARCH_R,
+      thickness: 6,
+      depth: 5,
+      stone: m.pilaster,
+      joint: m.quoinDark,
+      key: m.gilt,
+    });
+
+    const sideArchR = 13;
+    const sideSpring = GRADE + 26;
+    for (const sx of [-1, 1]) {
+      const acx = CX + sx * 60;
+      for (let dx = -sideArchR; dx <= sideArchR; dx++) {
+        const ah = Math.round(Math.sqrt(Math.max(0, sideArchR * sideArchR - dx * dx)));
+        g.clearBox(acx + dx, GRADE + 1, plane - 5, acx + dx, sideSpring + ah, plane + 5);
+      }
+      archRing(stamp, {
+        center: acx,
+        spring: sideSpring,
+        radius: sideArchR,
+        thickness: 4,
+        depth: 4,
+        stone: m.pilaster,
+        joint: m.quoinDark,
+        key: m.bronze,
+      });
+
+      stamp(acx - 16, sideSpring + sideArchR + 5, 1, acx + 16, sideSpring + sideArchR + 8, 2, m.cornice);
+      stamp(acx - 3, sideSpring + sideArchR + 2, 1, acx + 3, sideSpring + sideArchR + 6, 3, m.gilt);
+    }
+
+    const pierCenters = [CX - 86, CX - 34, CX + 34, CX + 86];
+    for (const pcx of pierCenters) {
+      g.box(pcx - 5, 0, plane + sign * 2 - 4, pcx + 5, GRADE, plane + sign * 2 + 4, m.plinthA);
+      steppedPier(stamp, {
+        center: pcx,
+        base: GRADE,
+        spring: FLOOR2 - 4,
+        half: 4,
+        stone: m.pilaster,
+        trim: m.cornice,
+      });
+      stamp(pcx - 1, GRADE + 8, 5, pcx + 1, FLOOR2 - 10, 5, m.bronze);
+
+      steppedPier(stamp, {
+        center: pcx,
+        base: FLOOR2 + 2,
+        spring: PLATE - 6,
+        half: 3,
+        stone: m.pilaster,
+        trim: m.cornice,
+      });
+      stamp(pcx - 4, PLATE - 8, 1, pcx + 4, PLATE - 7, 4, m.gilt);
+      stamp(pcx - 1, GRADE + 28, 5, pcx + 1, GRADE + 30, 8, m.iron);
+      stamp(pcx - 1, GRADE + 24, 7, pcx + 1, GRADE + 27, 9, m.lanternCore, 'emissive_lamp');
+    }
+
+    const upperArchR = 20;
+    const upperSpring = FLOOR2 + 24;
+    for (let dx = -upperArchR; dx <= upperArchR; dx++) {
+      const ah = Math.round(Math.sqrt(Math.max(0, upperArchR * upperArchR - dx * dx)));
+      g.clearBox(CX + dx, FLOOR2 + 8, plane - 5, CX + dx, upperSpring + ah, plane + 3);
+    }
+    archRing(stamp, {
+      center: CX,
+      spring: upperSpring,
+      radius: upperArchR,
+      thickness: 4,
+      depth: 4,
+      stone: m.pilaster,
+      joint: m.quoinDark,
+      key: m.gilt,
+    });
+    stamp(CX - upperArchR, FLOOR2 + 3, 0, CX + upperArchR, FLOOR2 + 9, 2, m.cornice);
+    if (!isLod1) {
+      for (let x = CX - upperArchR + 3; x <= CX + upperArchR - 3; x += 6) {
+        g.clearBox(x, FLOOR2 + 4, plane - 2, x + 1, FLOOR2 + 7, plane + 3);
+      }
+      stamp(CX - 1, FLOOR2 + 9, -2, CX + 1, upperSpring + upperArchR - 1, -1, m.bronze);
+      for (const mx of [-10, 10]) {
+        stamp(CX + mx, FLOOR2 + 9, -2, CX + mx, upperSpring + 14, -1, m.iron);
+      }
+      stamp(CX - upperArchR + 2, upperSpring, -2, CX + upperArchR - 2, upperSpring + 1, -1, m.bronze);
+    }
+    glassSpecs.push({
+      vx: CX,
+      vy: FLOOR2 + 24,
+      vz: plane - sign * 2,
+      wVox: upperArchR * 2 - 2,
+      hVox: 30,
+      pitch: 0,
+      yaw: faceYaw,
+      roll: 0,
+      tint: 0xd9ecff,
+    });
+
+    for (const sx of [-1, 1]) {
+      const wcx = CX + sx * 60;
+      const wHalf = 11;
+      const wy0 = FLOOR2 + 12;
+      const wy1 = PLATE - 14;
+
+      g.clearBox(wcx - wHalf, wy0, plane - 5, wcx + wHalf, wy1, plane + 2);
+      stamp(wcx - wHalf - 3, wy0 - 3, 0, wcx + wHalf + 3, wy0 - 1, 4, m.cornice);
+      stamp(wcx - wHalf - 2, wy0 - 6, 1, wcx - wHalf, wy0 - 4, 3, m.pilaster);
+      stamp(wcx + wHalf, wy0 - 6, 1, wcx + wHalf + 2, wy0 - 4, 3, m.pilaster);
+      if (!isLod1) {
+        stamp(wcx - 7, wy0, 1, wcx + 7, wy0 + 1, 3, m.oakDark);
+        stamp(wcx - 5, wy0 + 2, 2, wcx - 2, wy0 + 2, 2, m.flowerRed);
+        stamp(wcx + 2, wy0 + 2, 2, wcx + 5, wy0 + 2, 2, m.flowerGold);
+      }
+
+      stamp(wcx - wHalf - 3, wy1 + 1, 0, wcx + wHalf + 3, wy1 + 3, 4, m.cornice);
+      stamp(wcx - wHalf + 2, wy1 + 4, 1, wcx + wHalf - 2, wy1 + 5, 3, m.pilaster);
+      stamp(wcx - 2, wy1 + 1, 2, wcx + 2, wy1 + 5, 4, m.gilt);
+
+      if (!isLod1) {
+        for (const shDir of [-1, 1]) {
+          const sx0 = shDir < 0 ? wcx - wHalf - 6 : wcx + wHalf + 1;
+          const sx1 = shDir < 0 ? wcx - wHalf - 1 : wcx + wHalf + 6;
+          stamp(sx0, wy0, 1, sx1, wy1, 2, m.shutter);
+        }
+        stamp(wcx, wy0, -2, wcx, wy1, -1, m.oakDark);
+        stamp(wcx - wHalf, Math.round((wy0 + wy1) * 0.5), -2, wcx + wHalf, Math.round((wy0 + wy1) * 0.5), -1, m.oakDark);
+      }
+
+      glassSpecs.push({
+        vx: wcx,
+        vy: (wy0 + wy1) * 0.5,
+        vz: plane - sign * 2,
+        wVox: wHalf * 2,
+        hVox: wy1 - wy0,
+        pitch: 0,
+        yaw: faceYaw,
+        roll: 0,
+        tint: 0xffe4ad,
+      });
+    }
+
+    for (const sx of [-1, 1]) {
+      const bx = CX + sx * 34;
+      stamp(bx - 5, FLOOR2 + 34, 4, bx + 5, FLOOR2 + 35, 8, m.bronze);
+      stamp(bx - 6, FLOOR2 + 34, 8, bx - 6, FLOOR2 + 35, 8, m.gilt);
+      stamp(bx + 6, FLOOR2 + 34, 8, bx + 6, FLOOR2 + 35, 8, m.gilt);
+      clothSpecs.push({
+        vx: bx,
+        vy: FLOOR2 + 20,
+        vz: plane + sign * 8.5,
+        wM: 0.72,
+        hM: 1.95,
+        rot: [0, faceYaw, 0],
+        tint: sx < 0 ? m.awningRed : m.bannerBlue,
+        pin: 'top',
+        amp: 0.08,
+      });
+    }
+  }
+}
+
+function buildSideArcadeElevations(g, m, glassSpecs, clothSpecs, isLod1) {
+  for (const face of ['left', 'right']) {
+    const plane = face === 'left' ? A : B;
+    const sign = face === 'left' ? -1 : 1;
+    const stamp = wallFrame(g, face, plane);
+    const sideYaw = face === 'right' ? Math.PI * 0.5 : -Math.PI * 0.5;
+
+    for (const pz of SIDE_PIER_Z) {
+      g.box(plane + sign * 2 - 4, 0, pz - 4, plane + sign * 2 + 4, GRADE, pz + 4, m.plinthA);
+      steppedPier(stamp, {
+        center: pz,
+        base: GRADE,
+        spring: FLOOR2 - 4,
+        half: 3,
+        stone: m.pilaster,
+        trim: m.cornice,
+      });
+      steppedPier(stamp, {
+        center: pz,
+        base: FLOOR2 + 2,
+        spring: PLATE - 6,
+        half: 3,
+        stone: m.pilaster,
+        trim: m.cornice,
+      });
+      stamp(pz, GRADE + 10, 4, pz, FLOOR2 - 10, 4, m.bronze);
+
+      const bracketY = GRADE + 34;
+      stamp(pz - 1, bracketY, 3, pz + 1, bracketY + 1, 10, m.iron);
+      stamp(pz, bracketY - 3, 4, pz, bracketY - 1, 7, m.bronze);
+      stamp(pz - 1, bracketY - 5, 8, pz + 1, bracketY - 1, 10, m.lanternCore, 'emissive_lamp');
+      stamp(pz - 1, bracketY - 6, 8, pz + 1, bracketY - 6, 10, m.gilt);
+    }
+
+    for (let bi = 0; bi < SIDE_BAY_Z.length; bi++) {
+      const bz = SIDE_BAY_Z[bi];
+      const isCenterBay = bi === 2;
+      const archR = 9;
+      const springY = GRADE + 24;
+      const openBottomY = isCenterBay ? GRADE + 1 : GRADE + 11;
+
+      for (let dz = -archR; dz <= archR; dz++) {
+        const ah = Math.round(Math.sqrt(Math.max(0, archR * archR - dz * dz)));
+        g.clearBox(plane - 5, openBottomY, bz + dz, plane + 5, springY + ah, bz + dz);
+      }
+
+      archRing(stamp, {
+        center: bz,
+        spring: springY,
+        radius: archR,
+        thickness: 3,
+        depth: 4,
+        stone: m.pilaster,
+        joint: m.quoinDark,
+        key: m.bronze,
+      });
+
+      if (!isCenterBay) {
+        stamp(bz - archR - 1, GRADE + 1, -2, bz + archR + 1, GRADE + 10, 1, m.oakPlank);
+        stamp(bz - archR - 2, GRADE + 9, 0, bz + archR + 2, GRADE + 10, 3, m.oakDark);
+        if (!isLod1) {
+          stamp(bz - 3, openBottomY, -1, bz - 3, springY + 6, 0, m.oakDark);
+          stamp(bz + 3, openBottomY, -1, bz + 3, springY + 6, 0, m.oakDark);
+          stamp(bz - archR, GRADE + 22, -1, bz + archR, GRADE + 22, 0, m.oakDark);
+        }
+
+        glassSpecs.push({
+          vx: plane - sign * 2,
+          vy: (openBottomY + springY + 6) * 0.5,
+          vz: bz,
+          wVox: archR * 2 - 1,
+          hVox: springY + 6 - openBottomY,
+          pitch: 0,
+          yaw: sideYaw,
+          roll: 0,
+          tint: 0xffe8b5,
+        });
+
+        const awnY = springY + archR + 4;
+        stamp(bz - archR - 2, awnY, 1, bz + archR + 2, awnY + 1, 4, m.oakDark);
+        for (const az of [bz - archR - 1, bz + archR + 1]) {
+          stamp(az, awnY - 3, 2, az, awnY - 1, 7, m.oakLight);
+        }
+        clothSpecs.push({
+          vx: plane + sign * 5.2,
+          vy: awnY - 1.4,
+          vz: bz,
+          wM: r4((archR * 2 + 2) * VS),
+          hM: 0.78,
+          rot: [0, sideYaw, -0.52],
+          tint: bi % 2 === 0 ? m.awningRed : m.awningCream,
+          pin: 'top',
+          amp: 0.04,
+        });
+      } else {
+        stamp(bz - archR, springY, -1, bz + archR, springY + 1, 0, m.bronze);
+        stamp(bz, springY, -1, bz, springY + archR - 1, 0, m.gilt);
+      }
+
+      const wy0 = FLOOR2 + 12;
+      const wy1 = PLATE - 14;
+      const wHalf = 8;
+      g.clearBox(plane - 5, wy0, bz - wHalf, plane + 5, wy1, bz + wHalf);
+
+      stamp(bz - wHalf - 2, wy0 - 3, 0, bz + wHalf + 2, wy0 - 1, 4, m.cornice);
+      stamp(bz - wHalf - 1, wy0 - 5, 1, bz - wHalf + 1, wy0 - 4, 3, m.pilaster);
+      stamp(bz + wHalf - 1, wy0 - 5, 1, bz + wHalf + 1, wy0 - 4, 3, m.pilaster);
+      stamp(bz - wHalf - 2, wy1 + 1, 0, bz + wHalf + 2, wy1 + 3, 4, m.cornice);
+      stamp(bz - 2, wy1 + 1, 2, bz + 2, wy1 + 5, 4, m.gilt);
+
+      if (!isLod1) {
+        for (const sd of [-1, 1]) {
+          const z0 = sd < 0 ? bz - wHalf - 4 : bz + wHalf + 1;
+          const z1 = sd < 0 ? bz - wHalf - 1 : bz + wHalf + 4;
+          stamp(z0, wy0, 1, z1, wy1, 2, m.shutter);
+        }
+        stamp(bz, wy0, -2, bz, wy1, -1, m.oakDark);
+        stamp(bz - wHalf, Math.round((wy0 + wy1) * 0.5), -2, bz + wHalf, Math.round((wy0 + wy1) * 0.5), -1, m.oakDark);
+      }
+
+      glassSpecs.push({
+        vx: plane - sign * 2,
+        vy: (wy0 + wy1) * 0.5,
+        vz: bz,
+        wVox: wHalf * 2,
+        hVox: wy1 - wy0,
+        pitch: 0,
+        yaw: sideYaw,
+        roll: 0,
+        tint: 0xffe4ad,
+      });
+    }
+  }
+}
+
+function buildWalkableInterior(g, m, isLod1) {
+  const innerX0 = A + 5; // 17
+  const innerX1 = B - 5; // 206
+  const innerZ0 = C + 5; // 17
+  const innerZ1 = D - 5; // 158
+  const westColX = CX - NAVE_HALF_W; // 82
+  const eastColX = CX + NAVE_HALF_W; // 142
+
+  // 2nd-Floor Merchant Loggia Slabs (West & East wings + Front/Rear transverse gallery bridges)
+  g.box(innerX0, FLOOR2 - 2, innerZ0, westColX + 2, FLOOR2, innerZ1, m.oakPlank);
+  g.box(eastColX - 2, FLOOR2 - 2, innerZ0, innerX1, FLOOR2, innerZ1, m.oakPlank);
+  g.box(westColX, FLOOR2 - 2, innerZ0, eastColX, FLOOR2, innerZ0 + 10, m.oakPlank);
+  g.box(westColX, FLOOR2 - 2, innerZ1 - 10, eastColX, FLOOR2, innerZ1, m.oakPlank);
+
+  g.box(westColX + 2, FLOOR2 - 2, innerZ0 + 10, westColX + 3, FLOOR2 + 1, innerZ1 - 10, m.cornice);
+  g.box(eastColX - 3, FLOOR2 - 2, innerZ0 + 10, eastColX - 2, FLOOR2 + 1, innerZ1 - 10, m.cornice);
+  g.box(westColX + 2, FLOOR2 - 2, innerZ0 + 10, eastColX - 2, FLOOR2 + 1, innerZ0 + 11, m.cornice);
+  g.box(westColX + 2, FLOOR2 - 2, innerZ1 - 11, eastColX - 2, FLOOR2 + 1, innerZ1 - 10, m.cornice);
+
+  const railY = FLOOR2 + 12;
+  g.box(westColX + 1, railY, innerZ0 + 10, westColX + 3, railY + 1, innerZ1 - 10, m.cornice);
+  g.box(eastColX - 3, railY, innerZ0 + 10, eastColX - 1, railY + 1, innerZ1 - 10, m.cornice);
+  g.box(westColX + 1, railY, innerZ0 + 10, eastColX - 1, railY + 1, innerZ0 + 12, m.cornice);
+  g.box(westColX + 1, railY, innerZ1 - 12, eastColX - 1, railY + 1, innerZ1 - 10, m.cornice);
+
+  for (let z = innerZ0 + 14; z <= innerZ1 - 14; z += 8) {
+    g.box(westColX + 2, FLOOR2 + 2, z, westColX + 2, railY - 1, z + 1, m.bronze);
+    g.box(eastColX - 2, FLOOR2 + 2, z, eastColX - 2, railY - 1, z + 1, m.bronze);
+  }
+  for (let x = westColX + 6; x <= eastColX - 6; x += 8) {
+    g.box(x, FLOOR2 + 2, innerZ0 + 11, x + 1, railY - 1, innerZ0 + 11, m.bronze);
+    g.box(x, FLOOR2 + 2, innerZ1 - 11, x + 1, railY - 1, innerZ1 - 11, m.bronze);
+  }
+
+  for (const colX of [westColX, eastColX]) {
+    for (const pz of SIDE_PIER_Z) {
+      g.box(colX - 3, 0, pz - 3, colX + 3, GRADE + 4, pz + 3, m.quoinDark);
+      g.box(colX - 2, GRADE + 5, pz - 2, colX + 2, FLOOR2 - 5, pz + 2, m.pilaster);
+      g.box(colX - 3, FLOOR2 - 4, pz - 3, colX + 3, FLOOR2 - 2, pz + 3, m.cornice);
+
+      const inSign = colX < CX ? 1 : -1;
+      g.box(colX + inSign * 3, GRADE + 34, pz, colX + inSign * 6, GRADE + 35, pz, m.bronze);
+      g.box(colX + inSign * 5, GRADE + 29, pz - 1, colX + inSign * 7, GRADE + 33, pz + 1, m.lanternCore, 'emissive_lamp');
+
+      g.box(colX - 2, FLOOR2 + 1, pz - 2, colX + 2, PLATE + 4, pz + 2, m.pilaster);
+      g.box(colX - 3, PLATE + 5, pz - 3, colX + 3, PLATE + 7, pz + 3, m.cornice);
+    }
+
+    g.box(colX - 2, FLOOR2 - 7, innerZ0, colX + 2, FLOOR2 - 3, innerZ1, m.wallWarm);
+    g.box(colX - 2, PLATE - 2, innerZ0, colX + 2, PLATE + 6, innerZ1, m.cornice);
+  }
+
+  // Ground-Floor Flanking Merchant Shop Alcove Counters (tucked against outer walls, clear of center side entry & stairs)
+  if (!isLod1) {
+    for (const bz of [SIDE_BAY_Z[1], SIDE_BAY_Z[3]]) {
+      g.box(innerX0 + 1, GRADE + 1, bz - 9, innerX0 + 7, GRADE + 11, bz + 9, m.oakPlank);
+      g.box(innerX0 + 1, GRADE + 12, bz - 10, innerX0 + 8, GRADE + 12, bz + 10, m.oakLight);
+      g.box(innerX1 - 7, GRADE + 1, bz - 9, innerX1 - 1, GRADE + 11, bz + 9, m.oakPlank);
+      g.box(innerX1 - 8, GRADE + 12, bz - 10, innerX1 - 1, GRADE + 12, bz + 10, m.oakLight);
+    }
+  }
+
+  // Twin Continuous Even-Aligned 27-Tread Wing Staircases (rise=2, run=3, width=16)
+  // Positioned mid-wing (clear of side pedestrian entries at z=79..97 and outer shop counters!)
+
+  // 1) West Wing Staircase (x = 42..57, z = 35..115 ascending South +Z from y=8 to y=62)
+  const nwX0 = 42;
+  const nwX1 = nwX0 + STAIR_WIDTH - 1; // 57
+  const nwZStart = 35;
+  const nwZEnd = nwZStart + TREADS * STAIR_RUN - 1; // 115
+  g.clearBox(nwX0, FLOOR2 - 2, nwZStart, nwX1, PLATE - 4, nwZEnd);
+  for (let i = 0; i < TREADS; i++) {
+    const sy = GRADE + (i + 1) * STAIR_RISE;
+    const sz0 = nwZStart + i * STAIR_RUN;
+    const sz1 = sz0 + STAIR_RUN - 1;
+    g.box(nwX0, GRADE + 1, sz0, nwX1, sy, sz1, i % 2 === 0 ? m.wallWarm : m.pilaster);
+    g.clearBox(nwX0, sy + 1, sz0, nwX1, PLATE - 4, sz1);
+  }
+  // Clear 1F north approach (z = 17..34) & 2F south exit landing (z = 116..136) in BOTH LOD0 and LOD1
+  g.clearBox(nwX0, GRADE + 1, innerZ0, nwX1, FLOOR2 - 3, nwZStart - 1);
+  g.clearBox(nwX0, FLOOR2 + 1, nwZEnd + 1, nwX1, PLATE - 4, nwZEnd + 20);
+  // 2F stairwell guardrails strictly outside stair width (x = 40..41 and x = 58..59)
+  for (const gx of [nwX0 - 2, nwX1 + 1]) {
+    g.box(gx, FLOOR2 + 1, nwZStart, gx + 1, FLOOR2 + 12, nwZEnd, m.oakDark);
+    g.clearBox(gx, FLOOR2 + 3, nwZStart + 3, gx + 1, FLOOR2 + 10, nwZEnd - 3);
+    for (let z = nwZStart + 4; z <= nwZEnd - 4; z += 10) {
+      g.box(gx, FLOOR2 + 3, z, gx + 1, FLOOR2 + 10, z + 1, m.oakPlank);
+    }
+  }
+
+  // 2) East Wing Staircase (x = 166..181, z = 140..60 ascending North -Z from y=8 to y=62)
+  const seX0 = 166;
+  const seX1 = seX0 + STAIR_WIDTH - 1; // 181
+  const seZStart = 140;
+  const seZEnd = seZStart - TREADS * STAIR_RUN + 1; // 60
+  g.clearBox(seX0, FLOOR2 - 2, seZEnd, seX1, PLATE - 4, seZStart);
+  for (let i = 0; i < TREADS; i++) {
+    const sy = GRADE + (i + 1) * STAIR_RISE;
+    const sz1 = seZStart - i * STAIR_RUN;
+    const sz0 = sz1 - STAIR_RUN + 1;
+    g.box(seX0, GRADE + 1, sz0, seX1, sy, sz1, i % 2 === 0 ? m.wallWarm : m.pilaster);
+    g.clearBox(seX0, sy + 1, sz0, seX1, PLATE - 4, sz1);
+  }
+  // Clear 1F south approach (z = 141..158) & 2F north exit landing (z = 40..59) in BOTH LOD0 and LOD1
+  g.clearBox(seX0, GRADE + 1, seZStart + 1, seX1, FLOOR2 - 3, innerZ1);
+  g.clearBox(seX0, FLOOR2 + 1, seZEnd - 20, seX1, PLATE - 4, seZEnd - 1);
+  // 2F stairwell guardrails strictly outside stair width (x = 164..165 and x = 182..183)
+  for (const gx of [seX0 - 2, seX1 + 1]) {
+    g.box(gx, FLOOR2 + 1, seZEnd, gx + 1, FLOOR2 + 12, seZStart, m.oakDark);
+    g.clearBox(gx, FLOOR2 + 3, seZEnd + 3, gx + 1, FLOOR2 + 10, seZStart - 3);
+    for (let z = seZEnd + 4; z <= seZStart - 4; z += 10) {
+      g.box(gx, FLOOR2 + 3, z, gx + 1, FLOOR2 + 10, z + 1, m.oakPlank);
+    }
+  }
+}
+
+function buildMansardAndSkylightRoof(g, m, glassSpecs, isLod1) {
+  const westColX = CX - NAVE_HALF_W;
+  const eastColX = CX + NAVE_HALF_W;
+
+  const mansardH = 22;
+  for (let dy = 0; dy <= mansardH; dy++) {
+    const y = PLATE + 2 + dy;
+    const inset = dy <= 14 ? Math.floor(dy * 0.45) : 6 + Math.floor((dy - 14) * 1.1);
+    const z0 = C - 3 + Math.min(inset, 8);
+    const z1 = D + 3 - Math.min(inset, 8);
+
+    const wx0 = A - 3 + inset;
+    const wx1 = westColX + 1;
+    if (wx0 <= wx1) {
+      g.box(wx0, y, z0, wx0 + 2, y, z1, m.roofMain);
+      g.box(wx0, y, z0, wx1, y, z0 + 2, m.roofMain);
+      g.box(wx0, y, z1 - 2, wx1, y, z1, m.roofMain);
+      if (dy === mansardH) {
+        g.box(wx0, y, z0, wx1, y, z1, m.roofSub);
+      }
+    }
+
+    const ex0 = eastColX - 1;
+    const ex1 = B + 3 - inset;
+    if (ex0 <= ex1) {
+      g.box(ex1 - 2, y, z0, ex1, y, z1, m.roofMain);
+      g.box(ex0, y, z0, ex1, y, z0 + 2, m.roofMain);
+      g.box(ex0, y, z1 - 2, ex1, y, z1, m.roofMain);
+      if (dy === mansardH) {
+        g.box(ex0, y, z0, ex1, y, z1, m.roofSub);
+      }
+    }
+  }
+
+  const ridgeY = PLATE + 2 + mansardH + 1;
+  g.box(A + 12, ridgeY, C + 6, westColX, ridgeY + 1, C + 7, m.gilt);
+  g.box(A + 12, ridgeY, D - 7, westColX, ridgeY + 1, D - 6, m.gilt);
+  g.box(eastColX, ridgeY, C + 6, B - 12, ridgeY + 1, C + 7, m.gilt);
+  g.box(eastColX, ridgeY, D - 7, B - 12, ridgeY + 1, D - 6, m.gilt);
+  if (!isLod1) {
+    for (let z = C + 12; z <= D - 12; z += 18) {
+      g.box(A + 12, ridgeY, z, A + 13, ridgeY + 2, z + 1, m.gilt);
+      g.box(B - 13, ridgeY, z, B - 12, ridgeY + 2, z + 1, m.gilt);
+    }
+  }
+
+  for (const bz of [SIDE_BAY_Z[1], SIDE_BAY_Z[2], SIDE_BAY_Z[3]]) {
+    for (const sx of [-1, 1]) {
+      const dxBase = sx < 0 ? A + 1 : B - 1;
+      const x0 = sx < 0 ? dxBase : dxBase - 6;
+      const x1 = sx < 0 ? dxBase + 6 : dxBase;
+      g.box(x0, PLATE + 4, bz - 5, x1, PLATE + 15, bz + 5, m.pilaster);
+      g.clearBox(x0 - 1, PLATE + 6, bz - 3, x1 + 1, PLATE + 13, bz + 3);
+      g.box(x0 - 1, PLATE + 15, bz - 6, x1 + 1, PLATE + 17, bz + 6, m.cornice);
+      g.box(x0, PLATE + 18, bz - 3, x1, PLATE + 19, bz + 3, m.gilt);
+      g.box(sx < 0 ? x0 + 3 : x1 - 3, PLATE + 6, bz - 2, sx < 0 ? x0 + 3 : x1 - 3, PLATE + 12, bz + 2, m.windowGlow, 'emissive_lamp');
+    }
+  }
+
+  const curbTopY = PLATE + 16;
+  const skyHalfW = NAVE_HALF_W + 2;
+  const skyZ0 = C + 2;
+  const skyZ1 = D - 2;
+
+  g.box(CX - skyHalfW, PLATE + 6, skyZ0, CX - skyHalfW + 3, curbTopY, skyZ1, m.pilaster);
+  g.box(CX + skyHalfW - 3, PLATE + 6, skyZ0, CX + skyHalfW, curbTopY, skyZ1, m.pilaster);
+  g.box(CX - skyHalfW - 1, curbTopY, skyZ0, CX - skyHalfW + 3, curbTopY + 1, skyZ1, m.cornice);
+  g.box(CX + skyHalfW - 3, curbTopY, skyZ0, CX + skyHalfW + 1, curbTopY + 1, skyZ1, m.cornice);
+
+  const skyRise = 26;
+  const ridgeTopY = curbTopY + skyRise;
+  const slopeAngle = Math.atan2(skyRise, skyHalfW);
+
+  const trussZList = [];
+  for (let z = skyZ0; z <= skyZ1; z += 18) trussZList.push(z);
+  if (trussZList[trussZList.length - 1] < skyZ1 - 4) trussZList.push(skyZ1);
+
+  for (const tz of trussZList) {
+    const isEndGable = tz === skyZ0 || tz === skyZ1;
+    const halfThick = isEndGable ? 2 : 1;
+    for (let dx = -skyHalfW; dx <= skyHalfW; dx++) {
+      const ySlope = curbTopY + Math.round(skyRise * (1 - Math.abs(dx) / skyHalfW));
+      g.box(CX + dx, ySlope - 1, tz - halfThick, CX + dx, ySlope, tz + halfThick, m.iron);
+      if (!isLod1) {
+        g.set(CX + dx, ySlope + 1, tz, m.gilt);
+      }
+    }
+    g.box(CX - skyHalfW + 3, curbTopY + 2, tz, CX + skyHalfW - 3, curbTopY + 2, tz, m.iron);
+    g.box(CX, curbTopY + 3, tz, CX, ridgeTopY - 1, tz, m.bronze);
+
+    if (isEndGable) {
+      for (let dx = -12; dx <= 12; dx++) {
+        const yArch = curbTopY + 6 + Math.round(Math.sqrt(Math.max(0, 144 - dx * dx)) * 0.9);
+        g.box(CX + dx, yArch, tz - 1, CX + dx, yArch + 1, tz + 1, m.gilt);
+      }
+      g.box(CX - 3, curbTopY + 11, tz - 2, CX + 3, curbTopY + 15, tz + 2, m.lanternCore, 'emissive_lamp');
+      g.box(CX - 2, ridgeTopY + 1, tz - 2, CX + 2, ridgeTopY + 3, tz + 2, m.bronze);
+      g.box(CX - 1, ridgeTopY + 4, tz - 1, CX + 1, ridgeTopY + 6, tz + 1, m.gilt);
+      g.set(CX, ridgeTopY + 7, tz, m.lanternCore, 'emissive_lamp');
+    }
+  }
+
+  g.box(CX - 2, ridgeTopY, skyZ0, CX + 2, ridgeTopY + 2, skyZ1, m.bronze);
+  g.box(CX - 1, ridgeTopY + 3, skyZ0, CX + 1, ridgeTopY + 3, skyZ1, m.gilt);
+  for (const sx of [-1, 1]) {
+    const px = CX + sx * Math.round(skyHalfW * 0.5);
+    const py = curbTopY + Math.round(skyRise * 0.5);
+    g.box(px, py - 1, skyZ0, px, py, skyZ1, m.iron);
+  }
+  if (!isLod1) {
+    for (let z = skyZ0 + 12; z <= skyZ1 - 12; z += 18) {
+      g.box(CX, ridgeTopY + 4, z, CX, ridgeTopY + 5, z, m.gilt);
+    }
+  }
+
+  const slopeLenVox = Math.hypot(skyHalfW, skyRise);
+  const paneMidY = curbTopY + skyRise * 0.5 + 0.4;
+  for (let i = 0; i < trussZList.length - 1; i++) {
+    const zMid = (trussZList[i] + trussZList[i + 1]) * 0.5;
+    const bayLenVox = trussZList[i + 1] - trussZList[i] - 2;
+    if (bayLenVox < 4) continue;
+    glassSpecs.push({
+      vx: CX - skyHalfW * 0.5,
+      vy: paneMidY,
+      vz: zMid,
+      wVox: bayLenVox,
+      hVox: slopeLenVox - 2,
+      pitch: 0,
+      yaw: -Math.PI * 0.5,
+      roll: Math.PI * 0.5 - slopeAngle,
+      tint: 0xd8f0ff,
+    });
+    glassSpecs.push({
+      vx: CX + skyHalfW * 0.5,
+      vy: paneMidY,
+      vz: zMid,
+      wVox: bayLenVox,
+      hVox: slopeLenVox - 2,
+      pitch: 0,
+      yaw: Math.PI * 0.5,
+      roll: -(Math.PI * 0.5 - slopeAngle),
+      tint: 0xd8f0ff,
+    });
+  }
+}
+
+function measureOffsets(g) {
+  let minX = g.dimX;
+  let maxX = -1;
+  let minY = g.dimY;
+  let maxY = -1;
+  let minZ = g.dimZ;
+  let maxZ = -1;
+  const cells = g.cells;
+  const sy = g.dimX * g.dimZ;
+  const sz = g.dimX;
+  for (let y = 0; y < g.dimY; y++) {
+    const by = y * sy;
+    for (let z = 0; z < g.dimZ; z++) {
+      const bz = by + z * sz;
+      for (let x = 0; x < g.dimX; x++) {
+        if (!cells[bz + x]) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+  }
+  const offX = -((minX + maxX + 1) * 0.5) * VS;
+  const offY = -(minY * VS);
+  const offZ = -((minZ + maxZ + 1) * 0.5) * VS;
+  return { offX, offY, offZ };
+}
+
+export function build(idOrCtx = {}, maybeCtx) {
+  const isObj = idOrCtx && typeof idOrCtx === 'object';
+  const resolvedId = isObj ? (idOrCtx.id || entryId) : (idOrCtx || entryId);
+  const ctx = isObj ? idOrCtx : (maybeCtx || {});
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const isLod1 = lodLevel >= 1;
+
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const m = createMaterials();
+  const glassSpecs = [];
+  const clothSpecs = [];
+
+  buildFoundationAndDrainage(g, m, isLod1);
+  buildPerimeterShell(g, m, isLod1);
+  buildTriumphalEndFacades(g, m, glassSpecs, clothSpecs, isLod1);
+  buildSideArcadeElevations(g, m, glassSpecs, clothSpecs, isLod1);
+  buildWalkableInterior(g, m, isLod1);
+  buildMansardAndSkylightRoof(g, m, glassSpecs, isLod1);
+
+  g.pruneFloatingVoxels({ policy: 'ground' });
+  ctx.inspectGrid?.(g, 'root');
+
+  const { offX, offY, offZ } = measureOffsets(g);
+  const mX = (vx) => r4((vx + 0.5) * VS + offX);
+  const mY = (vy) => r4(vy * VS + offY);
+  const mZ = (vz) => r4((vz + 0.5) * VS + offZ);
+
+  const glassPanes = Object.freeze(
+    glassSpecs.map((p) =>
+      Object.freeze({
+        position: Object.freeze([mX(p.vx), mY(p.vy), mZ(p.vz)]),
+        size: Object.freeze([r4(p.wVox * VS), r4(p.hVox * VS)]),
+        rotation: Object.freeze([r4(p.pitch || 0), r4(p.yaw || 0), r4(p.roll || 0)]),
+        tint: p.tint,
+      })
+    )
+  );
+
+  const clothParts = Object.freeze(
+    clothSpecs.map((c) =>
+      Object.freeze({
+        position: Object.freeze([mX(c.vx), mY(c.vy), mZ(c.vz)]),
+        size: Object.freeze([r4(c.wM), r4(c.hM)]),
+        rotation: Object.freeze(c.rot.map(r4)),
+        tint: c.tint,
+        pin: c.pin || 'top',
+        amplitude: c.amp ?? 0.06,
+      })
+    )
+  );
+
+  return finish(resolvedId, g, { ...ctx, lodLevel, lodStep: isLod1 ? 2 : 1 }, {
+    facadePlan,
+    interiorMeta,
+    glassPanes,
+    clothParts,
+    groundOffsetY: 0,
+  });
+}

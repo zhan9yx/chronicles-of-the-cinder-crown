@@ -1,0 +1,30 @@
+{
+  "wave": "P4A12",
+  "session": "S4N_PHASE4",
+  "entries": [
+    {
+      "id": "c9_fpt_glass_alchemy_orangery",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_glass_alchemy_orangery.js"
+    },
+    {
+      "id": "c9_fpt_harbor_beacon_lighthouse",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_harbor_beacon_lighthouse.js"
+    },
+    {
+      "id": "c9_fpt_provenance_vault_hall",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_provenance_vault_hall.js"
+    },
+    {
+      "id": "c9_fpt_silk_dye_tailor_house",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_silk_dye_tailor_house.js"
+    }
+  ]
+}

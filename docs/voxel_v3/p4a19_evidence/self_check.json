@@ -1,0 +1,67 @@
+{
+  "wave": "P4A19",
+  "session": "S4N_PHASE4",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c6_mhg_wep_snow_ape_bone_hammer",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_snow_ape_bone_hammer.js",
+      "ok": true,
+      "lod0Vertices": 22452,
+      "lod1Vertices": 5140,
+      "groundOffsetY": 0,
+      "distinctColorCount": 23,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_mhg_wep_strigibear_talon_twinblades",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_strigibear_talon_twinblades.js",
+      "ok": true,
+      "lod0Vertices": 8596,
+      "lod1Vertices": 2708,
+      "groundOffsetY": 0,
+      "distinctColorCount": 17,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_mhg_wep_thundermane_greatsword",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_thundermane_greatsword.js",
+      "ok": true,
+      "lod0Vertices": 8852,
+      "lod1Vertices": 3148,
+      "groundOffsetY": 0,
+      "distinctColorCount": 19,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_mhg_wep_venomcrest_katana",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_venomcrest_katana.js",
+      "ok": true,
+      "lod0Vertices": 9928,
+      "lod1Vertices": 2552,
+      "groundOffsetY": 0,
+      "distinctColorCount": 19,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

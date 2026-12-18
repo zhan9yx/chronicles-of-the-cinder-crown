@@ -1,0 +1,31 @@
+{
+  "wave": "LAA25",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c4_eb_bld_silverloom_brocade_atelier",
+      "relPath": "src/content/packs/cultures/emerald_bough_starlight_sanctum/la33_eb_bld_silverloom_brocade_atelier.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c4_gh_bld_drydock_gantry_ropewalk_shed",
+      "relPath": "src/content/packs/cultures/greyharbor_shipyard_admiralty/la33_gh_bld_drydock_gantry_ropewalk_shed.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c4_gh_bld_maritime_prize_auction_rotunda",
+      "relPath": "src/content/packs/cultures/greyharbor_shipyard_admiralty/la33_gh_bld_maritime_prize_auction_rotunda.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c4_it_bld_frostpass_portcullis_tollgate",
+      "relPath": "src/content/packs/cultures/ironthorn_frostpass_garrison/la33_it_bld_frostpass_portcullis_tollgate.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

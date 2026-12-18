@@ -1,0 +1,42 @@
+{
+  "wave": "LAB08",
+  "track": "D",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c1_lab_karst_river_stonewheel_watermill",
+      "relPath": "src/content/packs/labyrinth_structures/la35_karst_river_stonewheel_watermill.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/la35_karst_river_stonewheel_watermill.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c1_lab_obsidian_geothermal_forge_hut",
+      "relPath": "src/content/packs/labyrinth_structures/la35_obsidian_geothermal_forge_hut.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/la35_obsidian_geothermal_forge_hut.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c1_lab_orcish_subterranean_granary_cabin",
+      "relPath": "src/content/packs/labyrinth_structures/la35_orcish_subterranean_granary_cabin.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/la35_orcish_subterranean_granary_cabin.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c1_lab_sunken_stone_timber_cottage",
+      "relPath": "src/content/packs/labyrinth_structures/la36_sunken_stone_timber_cottage.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/la36_sunken_stone_timber_cottage.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    }
+  ]
+}

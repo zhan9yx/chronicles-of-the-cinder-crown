@@ -28,7 +28,7 @@
  * smooth Three.js primitives, zero fake `emissive_glass` voxels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_quarry_t1';
@@ -176,28 +176,28 @@ export const interiorMeta = Object.freeze({
 
 // Frontier Territory Stone Quarry & Masonry Workshop Palette
 const PAL = Object.freeze({
-  graniteDeep: 0x3f434a,
-  graniteMid: 0x626770,
-  graniteLight: 0x848992,
-  graniteCap: 0xa2a6ad,
-  ashlarFresh: 0xb5b8bd,
-  stoneDust: 0xc9c6bd,
-  mortarPlaster: 0xd4cbb8,
-  mortarShade: 0xbcb29d,
-  oakDark: 0x4c3420,
-  oakMid: 0x6e4b2d,
-  oakLight: 0x916741,
-  plankWarm: 0xad7f52,
-  slateRoofA: 0x565c66,
-  slateRoofB: 0x464c56,
-  slateRidge: 0x343942,
+  graniteDeep: paint('ashlar', 0x3f434a),
+  graniteMid: paint('ashlar', 0x626770),
+  graniteLight: paint('ashlar', 0x848992),
+  graniteCap: paint('ashlar', 0xa2a6ad),
+  ashlarFresh: paint('ashlar', 0xb5b8bd),
+  stoneDust: paint('plaster', 0xc9c6bd),
+  mortarPlaster: paint('plaster', 0xd4cbb8),
+  mortarShade: paint('plaster', 0xbcb29d),
+  oakDark: paint('timber', 0x4c3420),
+  oakMid: paint('timber', 0x6e4b2d),
+  oakLight: paint('timber', 0x916741),
+  plankWarm: paint('timber', 0xad7f52),
+  slateRoofA: paint('tile', 0x565c66),
+  slateRoofB: paint('tile', 0x464c56),
+  slateRidge: paint('tile', 0x343942),
   guildOchre: 0xb57b2a,
   guildSlate: 0x3b536b,
   canvasDust: 0xcfc4aa,
-  ironDark: 0x2b3038,
-  ironMid: 0x4d5561,
-  steelEdge: 0x8e99a8,
-  brassRing: 0xb88b3a,
+  ironDark: paint('metal', 0x2b3038),
+  ironMid: paint('metal', 0x4d5561),
+  steelEdge: paint('metal', 0x8e99a8),
+  brassRing: paint('metal', 0xb88b3a),
   emberGlow: 0xff7b24,
   lampGlow: 0xfff0c2,
 });

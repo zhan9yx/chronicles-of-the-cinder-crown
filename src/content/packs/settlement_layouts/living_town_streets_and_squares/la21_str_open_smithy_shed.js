@@ -25,7 +25,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_str_open_smithy_shed';
 
@@ -194,12 +195,24 @@ function hash3(x, y, z) {
   return ((n ^ (n >> 16)) >>> 0) / 4294967295;
 }
 
-function blockTone(base, x, y, z, amp = 0.06, sx = 5, sy = 3, sz = 5) {
-  const bx = Math.floor(x / sx);
-  const by = Math.floor(y / sy);
-  const bz = Math.floor(z / sz);
-  const q = Math.round(hash3(bx, by, bz) * 4) / 4;
-  return shadeColorHex(base, 1 + (q * 2 - 1) * amp);
+const PAINT_CACHE = new Map();
+function paintedSurface(kind, base) {
+  const key = `${kind}:${base}`;
+  let fn = PAINT_CACHE.get(key);
+  if (!fn) {
+    fn = paint(kind, base);
+    PAINT_CACHE.set(key, fn);
+  }
+  return fn;
+}
+
+function blockTone(base, x, y, z, _amp = 0.06, _sx = 5, _sy = 3, _sz = 5) {
+  const kind = (base === PAL.oakDark || base === PAL.oakMid || base === PAL.pineLight)
+    ? 'timber'
+    : (base === PAL.tileDark || base === PAL.tileMid || base === PAL.tileRidge)
+      ? 'tile'
+      : 'ashlar';
+  return paintedSurface(kind, base)(x & ~15, y & ~7, z & ~15);
 }
 
 function setVox(g, x, y, z, color, mat = null) {
@@ -259,9 +272,9 @@ function buildFoundationAndPlinth(g) {
     if (y === DECK_Y) {
       // Flagstone hearth apron on East half, packed rammed-earth & cobble work floor on West half
       if (x >= 96 && z <= 96) {
-        return (Math.floor(x / 6) + Math.floor(z / 6)) % 2 === 0 ? PAL.cobbleA : PAL.cobbleB;
+        return (Math.floor(x / 16) + Math.floor(z / 16)) % 2 === 0 ? PAL.cobbleA : PAL.cobbleB;
       }
-      return (Math.floor(x / 6) + Math.floor(z / 6)) % 2 === 0 ? PAL.rammedEarthA : PAL.rammedEarthB;
+      return (Math.floor(x / 16) + Math.floor(z / 16)) % 2 === 0 ? PAL.rammedEarthA : PAL.rammedEarthB;
     }
     return PAL.foundMid;
   });
@@ -336,13 +349,19 @@ function buildTimberShedAndRoof(g, glassPanes, clothParts) {
     if (y < 44) return blockTone(PAL.bluestoneA, x, y, z, 0.06, 6, 4, 4);
     return blockTone(PAL.bluestoneB, x, y, z, 0.06, 6, 4, 4);
   });
-  // Stepped exterior North stone buttresses for crisp rear facade relief
+  // Stepped exterior North stone buttresses via ArchitecturalRelief for crisp rear facade relief
+  const northWall = wallFrame(g, 'rear', 18);
+  const pierStone = paintedSurface('ashlar', PAL.bluestoneA);
+  const pierTrim = paintedSurface('ashlar', PAL.ashlarTrim);
   for (const bx of [22, 54, 84, 102]) {
-    for (let y = 23; y <= 72; y++) {
-      const reach = y < 44 ? 6 : 4;
-      const cap = y === 43 || y === 72;
-      fillBox(g, bx - 3, y, 18 - reach, bx + 3, y, 18, cap ? PAL.ashlarTrim : PAL.bluestoneA);
-    }
+    steppedPier(northWall, {
+      center: bx,
+      base: 23,
+      spring: 72,
+      half: 3,
+      stone: pierStone,
+      trim: pierTrim,
+    });
   }
   // North deep-recessed iron-barred ventilation window (x = 32..46, y = 46..62) -> 1 glassPane
   clearBox(g, 32, 46, 17, 46, 62, 24);
@@ -425,7 +444,7 @@ function buildTimberShedAndRoof(g, glassPanes, clothParts) {
     const ry = slopeY + kick;
     // Exposed timber rafters & roof deck under tiles
     for (let gx = roofX0; gx <= roofX1; gx++) {
-      const isRafter = (gx - roofX0) % 10 < 2;
+      const isRafter = (gx - roofX0) % 11 < 2;
       const isBarge = gx <= roofX0 + 2 || gx >= roofX1 - 2;
       if (isRafter || isBarge) {
         setVox(g, gx, ry - 2, gz, PAL.oakDark);
@@ -434,7 +453,7 @@ function buildTimberShedAndRoof(g, glassPanes, clothParts) {
         setVox(g, gx, ry - 1, gz, PAL.oakDark);
       }
       // Scalloped slate-grey roof tiles with rib channels every 4 voxels
-      const isRib = (gx - roofX0) % 8 === 0;
+      const isRib = (gx - roofX0) % 11 === 0;
       const tileCol = isBarge
         ? PAL.tileRidge
         : isRib

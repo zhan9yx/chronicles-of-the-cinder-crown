@@ -27,7 +27,13 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+const qPaint = (kind, hex, step = 4) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+};
+import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_shop_hunter_taxidermy_lodge';
 
@@ -200,7 +206,7 @@ function hash3(x, y, z) {
   return ((n ^ (n >> 16)) >>> 0) / 4294967295;
 }
 
-function blockTone(base, x, y, z, amp = 0.05, sx = 6, sy = 4, sz = 6) {
+function blockTone(base, x, y, z, amp = 0.05, sx = 12, sy = 8, sz = 12) {
   const bx = Math.floor(x / sx);
   const by = Math.floor(y / sy);
   const bz = Math.floor(z / sz);
@@ -253,7 +259,7 @@ function buildFoundationAndPorch(g, clothParts) {
   // Solid subterranean rough fieldstone foundation y = 0..15
   fillBox(g, 14, 0, 14, 166, GRADE - 1, 148, (x, y, z) => {
     const outer = x <= 17 || x >= 163 || z <= 17 || z >= 145;
-    return outer ? blockTone(y % 4 === 0 ? PAL.foundDark : PAL.foundMid, x, y, z, 0.06) : PAL.foundDark;
+    return outer ? blockTone(((y >> 3) & 1) === 0 ? PAL.foundDark : PAL.foundMid, x, y, z, 0.06) : PAL.foundDark;
   });
 
   // Above-grade fieldstone plinth & Ground Floor hewn-oak deck y = 16..20
@@ -261,9 +267,9 @@ function buildFoundationAndPorch(g, clothParts) {
     const isPorch = z >= 133;
     const isInner = x >= 25 && x <= 155 && z >= 25 && z <= 127;
     if (y === FLOOR1_Y && (isInner || isPorch)) {
-      return (Math.floor(x / 6) + Math.floor(z / 6)) % 2 === 0 ? PAL.floorOakA : PAL.floorOakB;
+      return (Math.floor(x / 12) + Math.floor(z / 12)) % 2 === 0 ? PAL.floorOakA : PAL.floorOakB;
     }
-    const isMoss = y <= 18 && hash3(Math.floor(x / 6), y, Math.floor(z / 6)) > 0.78;
+    const isMoss = y <= 18 && hash3(Math.floor(x / 12), Math.floor(y / 4), Math.floor(z / 12)) > 0.78;
     return isMoss ? PAL.mossStone : blockTone(PAL.foundMid, x, y, z, 0.06);
   });
 
@@ -337,15 +343,20 @@ function buildLogWallsWindowsAndChimney(g, glassPanes, clothParts) {
   const z0 = PLAN_C;
   const z1 = PLAN_D;
 
+  const stoneQuoinPaint = qPaint('ashlar', PAL.stoneQuoin, 16);
+  const logLightPaint = qPaint('timber', PAL.logLight, 16);
+  const logMidPaint = qPaint('timber', PAL.logMid, 16);
+  const timberDarkPaint = qPaint('timber', PAL.timberDark, 8);
+
   // Two-Story Heavy-Log Walls (y = 21..118, rough-stone wainscot y = 21..34, horizontal round logs y = 35..118)
   for (let y = 21; y <= PLATE; y++) {
     const isStoneBase = y <= 34;
-    const isLogGroove = !isStoneBase && (y - 35) % 4 === 0;
+    const isLogGroove = !isStoneBase && (y - 35) % 8 === 0;
     const wallFn = (x, yy, z) => {
       if (yy === 34) return PAL.stoneLight;
-      if (isStoneBase) return blockTone(PAL.stoneQuoin, x, yy, z, 0.06);
+      if (isStoneBase) return stoneQuoinPaint(x, yy, z);
       if (isLogGroove) return PAL.timberDark;
-      return blockTone((Math.floor(yy / 4) % 2 === 0) ? PAL.logLight : PAL.logMid, x, yy, z, 0.04, 8, 4, 8);
+      return (Math.floor(yy / 8) % 2 === 0) ? logLightPaint(x, yy, z) : logMidPaint(x, yy, z);
     };
     fillBox(g, x0, y, z0, x1, y, z0 + 4, wallFn);
     fillBox(g, x0, y, z1 - 4, x1, y, z1, wallFn);
@@ -370,7 +381,11 @@ function buildLogWallsWindowsAndChimney(g, glassPanes, clothParts) {
   }
 
   // Vertical Heavy Timber Wall Pilasters & Mid-Level Overhanging Log Stringcourse (all 4 facades)
+  const frontStamp = wallFrame(g, 'front', z1);
+  const rearStamp = wallFrame(g, 'rear', z0);
   for (const px of [48, 72, 108, 132]) {
+    steppedPier(frontStamp, { center: px, base: 21, spring: 70, half: 2, stone: timberDarkPaint, trim: PAL.stoneLight });
+    steppedPier(rearStamp, { center: px, base: 21, spring: 70, half: 2, stone: timberDarkPaint, trim: PAL.stoneLight });
     fillBox(g, px - 2, 21, z0 - 3, px + 2, PLATE, z0, PAL.timberDark);
     fillBox(g, px - 2, 21, z1, px + 2, PLATE, z1 + 3, PAL.timberDark);
   }
@@ -544,7 +559,7 @@ function buildLogWallsWindowsAndChimney(g, glassPanes, clothParts) {
 function buildLodgeInteriorAndLoft(g) {
   // Floor 1 Trophy & Pelt Gallery Loft Deck (y = 71..72)
   fillBox(g, 25, 71, 25, 155, FLOOR2_Y, 127, (x, y, z) =>
-    y === 71 ? PAL.timberDark : ((Math.floor(x / 6) + Math.floor(z / 6)) % 2 === 0 ? PAL.floorOakA : PAL.floorOakB));
+    y === 71 ? PAL.timberDark : ((Math.floor(x / 12) + Math.floor(z / 12)) % 2 === 0 ? PAL.floorOakA : PAL.floorOakB));
 
   // Solid Dark-Oak Staircase climbing from Floor 0 (y = 20) to Floor 1 Loft (y = 72) along East-Interior Bay
   clearBox(g, 132, 71, 46, 148, 73, 78);
@@ -611,7 +626,7 @@ function buildCedarRoofAndGableAntlers(g) {
       if (gx >= 154 && gx <= 168 && gz >= 66 && gz <= 86) continue;
       setVox(g, gx, ry - 1, gz, PAL.timberDark);
       const isBarge = gz <= 14 || gz >= 146;
-      const isRib = (gz - 12) % 8 === 0;
+      const isRib = (gz - 12) % 16 === 0;
       const col = isBarge ? PAL.roofRidge : (isRib ? PAL.roofMid : PAL.roofDark);
       setVox(g, gx, ry, gz, col);
       if (isRib || adx === 78) {

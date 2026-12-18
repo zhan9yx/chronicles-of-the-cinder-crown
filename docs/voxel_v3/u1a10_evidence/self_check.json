@@ -1,0 +1,132 @@
+{
+  "wave": "U1A10",
+  "allPass": true,
+  "targetVS": 0.0625,
+  "results": [
+    {
+      "id": "c6_homeland_dragon_obsidian_ware_stall",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dragon_obsidian_ware_stall.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 65720,
+      "newVerts": 107456,
+      "lod1Verts": 52560,
+      "oldColors": 2765,
+      "newUniqueColors": 4846,
+      "oldSizeM": [
+        9.6,
+        6.64,
+        7.68
+      ],
+      "newSizeM": [
+        9.625,
+        6.625,
+        7.6875
+      ],
+      "maxBboxDevPct": 0.26,
+      "compactStructure": false
+    },
+    {
+      "id": "c6_homeland_dwarf_ore_market_stall",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dwarf_ore_market_stall.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 64300,
+      "newVerts": 118532,
+      "lod1Verts": 56520,
+      "oldColors": 2757,
+      "newUniqueColors": 4802,
+      "oldSizeM": [
+        8.64,
+        6.48,
+        7.36
+      ],
+      "newSizeM": [
+        8.625,
+        6.4375,
+        7.3125
+      ],
+      "maxBboxDevPct": 0.66,
+      "compactStructure": false
+    },
+    {
+      "id": "c6_homeland_elf_bough_cottage",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p3b_c6_homeland_elf_bough_cottage.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 78272,
+      "newVerts": 124564,
+      "lod1Verts": 44880,
+      "oldColors": 4743,
+      "newUniqueColors": 5728,
+      "oldSizeM": [
+        9.1,
+        9.8,
+        8.6
+      ],
+      "newSizeM": [
+        9.0625,
+        10.125,
+        8.625
+      ],
+      "maxBboxDevPct": 3.32,
+      "compactStructure": false
+    },
+    {
+      "id": "c6_homeland_harbor_canvas_seafood_stall",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_harbor_canvas_seafood_stall.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 34332,
+      "newVerts": 85684,
+      "lod1Verts": 44008,
+      "oldColors": 3106,
+      "newUniqueColors": 4792,
+      "oldSizeM": [
+        9.2,
+        5.8,
+        7.4
+      ],
+      "newSizeM": [
+        9.1875,
+        5.8125,
+        7.375
+      ],
+      "maxBboxDevPct": 0.34,
+      "compactStructure": true
+    },
+    {
+      "id": "c6_homeland_human_wheat_market_pavilion",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_human_wheat_market_pavilion.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 54868,
+      "newVerts": 95444,
+      "lod1Verts": 47380,
+      "oldColors": 3212,
+      "newUniqueColors": 5303,
+      "oldSizeM": [
+        8.64,
+        6.56,
+        7.36
+      ],
+      "newSizeM": [
+        8.625,
+        6.5625,
+        7.375
+      ],
+      "maxBboxDevPct": 0.2,
+      "compactStructure": false
+    }
+  ]
+}

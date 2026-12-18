@@ -1,24 +1,7 @@
 /**
  * @file src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_quarry_t1.js
- * Phase 4 Wave P4B12 (Seat neon03) Building Asset Upgrade:
+ * Phase 4 Wave P4B12 (Seat neon03) Building Asset Upgrade (Unified Variant B, 6.25cm):
  * `c7_town_quarry_t1` - 露天采石站 / 采石石匠坊一阶 (Open-Cut Rubble Quarry Post T1).
- *
- * Industrial Masonry & Interactive Upgrades:
- *  - Grounded granite & packed-rubble quarry yard (`y = 0`, `11.0m x 7.2m x 7.8m`,
- *    VS = 0.1m, front +Z) combining a West open-cut stepped rock bench with an oak
- *    A-frame derrick crane, a central open-air stonecutting shed, and an East attached
- *    rough-stone mason's tool & chisel-tempering cabin.
- *  - West stepped quarry rock face with forged-iron splitting wedges, stacked rough
- *    granite blocks, and a heavy oak A-frame derrick boom suspending the separable
- *    kinetic `quarry_derrick_hoist_hook` (pulley sheave, chain & dressed ashlar block).
- *  - Central open-air cutting shed with a steep thatch-and-shingle gable roof, mason's
- *    banker bench, glowing coal brazier (`emissive_glow` >= 2x2x2), and canvas dust
- *    curtains (`clothParts`, `pin: 'top'`).
- *  - East rough-stone mason's cabin with `+Z` stepped-pier arched portal, operable
- *    `quarry_cabin_door_leaf` (`actuator`+`rotate`), 6 recessed glazed windows
- *    (`glassPanes`), chisel-tempering forge with true hollow vertical chimney flue,
- *    and South-East dry-masonry stone-cooling trough (`waterLayout` v2 pool + oak rain
- *    barrel `pour` flow, zero static water voxels).
  */
 
 import {
@@ -38,29 +21,32 @@ import {
 
 export const entryId = 'c7_town_quarry_t1';
 
-const VS = 0.1; // 0.10m per voxel
-const W = 124;
-const H = 84;
-const D = 96;
+const VS = 0.0625;
+const S = 1.6;
+const sc = (n) => Math.round(n * S);
 
-const GRADE = 2;
-const SHED_X0 = 34;
-const CAB_X0 = 76;
-const CAB_X1 = 112;
-const BLD_Z0 = 18;
-const BLD_Z1 = 68;
-const CAB_CX = 94;
-const PLATE = 38;
-const RIDGE_Y = 58;
+const W = sc(124); // 198
+const H = sc(84); // 134
+const D = sc(96); // 154
+
+const GRADE = 3;
+const SHED_X0 = sc(34); // 54
+const CAB_X0 = sc(76); // 122
+const CAB_X1 = sc(112); // 179
+const BLD_Z0 = sc(18); // 29
+const BLD_Z1 = sc(68); // 109
+const CAB_CX = sc(94); // 150
+const PLATE = sc(38); // 61
+const RIDGE_Y = sc(58); // 93
 
 // South-East dry-masonry chisel-quenching & stone-cooling trough (zero static water voxels)
-const POOL_X0 = 66;
-const POOL_X1 = 80;
-const POOL_Z0 = 74;
-const POOL_Z1 = 82;
-const POOL_FLOOR_Y = 3;
-const POOL_LEVEL_Y = 6;
-const POOL_RIM_Y = 8;
+const POOL_X0 = sc(66); // 106
+const POOL_X1 = sc(80); // 128
+const POOL_Z0 = sc(74); // 118
+const POOL_Z1 = sc(82); // 131
+const POOL_FLOOR_Y = sc(3); // 5
+const POOL_LEVEL_Y = sc(6); // 10
+const POOL_RIM_Y = sc(8); // 13
 
 const DOOR_NODE = 'quarry_cabin_door_leaf';
 const HOIST_NODE = 'quarry_derrick_hoist_hook';
@@ -240,6 +226,18 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
+function weathered(paintFn) {
+  return (x, y, z) => {
+    const hex = paintFn(x, y, z);
+    const band = Math.min(1, Math.max(0, y / H));
+    const lift = 0.93 + band * 0.14;
+    const r = Math.min(255, Math.max(0, Math.round(((hex >> 16) & 255) * (lift + 0.01))));
+    const g = Math.min(255, Math.max(0, Math.round(((hex >> 8) & 255) * lift)));
+    const b = Math.min(255, Math.max(0, Math.round((hex & 255) * (lift - 0.01))));
+    return (r << 16) | (g << 8) | b;
+  };
+}
+
 function measureOccupied(g) {
   const gx = g.dimX ?? g.width;
   const gy = g.dimY ?? g.height;
@@ -306,24 +304,24 @@ function addQuarryWindow(g, side, wallCoord, uStart, yStart, widthU, heightY, fr
   const uMid = uStart + widthU * 0.5;
   const yMid = yStart + heightY * 0.5;
   if (side === 'front' || side === 'rear') {
-    const z0 = wallCoord - 2;
-    const z1 = wallCoord + 2;
-    g.box(uStart - 1, yStart - 1, z0, uStart + widthU, yStart + heightY, z1, frameCol);
-    g.clearBox(uStart, yStart, z0 - 1, uStart + widthU - 1, yStart + heightY - 1, z1 + 1);
-    g.box(uStart - 2, yStart - 2, z0 - 1, uStart + widthU + 1, yStart - 1, z1 + 1, sillCol);
-    g.box(uStart - 2, yStart + heightY, z0 - 1, uStart + widthU + 1, yStart + heightY + 1, z1 + 1, sillCol);
+    const z0 = wallCoord - 3;
+    const z1 = wallCoord + 3;
+    g.box(uStart - 2, yStart - 2, z0, uStart + widthU + 1, yStart + heightY + 1, z1, frameCol);
+    g.clearBox(uStart, yStart, z0 - 2, uStart + widthU - 1, yStart + heightY - 1, z1 + 2);
+    g.box(uStart - 3, yStart - 3, z0 - 2, uStart + widthU + 2, yStart - 1, z1 + 2, sillCol);
+    g.box(uStart - 3, yStart + heightY, z0 - 2, uStart + widthU + 2, yStart + heightY + 2, z1 + 2, sillCol);
     const xm = Math.floor(uMid);
-    g.box(xm, yStart, wallCoord, xm, yStart + heightY - 1, wallCoord, frameCol);
+    g.box(xm, yStart, wallCoord, xm + 1, yStart + heightY - 1, wallCoord + 1, frameCol);
     glassRecords.push({ axis: 'z', x: uMid, y: yMid, z: wallCoord + 0.5, w: +(widthU * VS).toFixed(3), h: +(heightY * VS).toFixed(3) });
   } else {
-    const x0 = wallCoord - 2;
-    const x1 = wallCoord + 2;
-    g.box(x0, yStart - 1, uStart - 1, x1, yStart + heightY, uStart + widthU, frameCol);
-    g.clearBox(x0 - 1, yStart, uStart, x1 + 1, yStart + heightY - 1, uStart + widthU - 1);
-    g.box(x0 - 1, yStart - 2, uStart - 2, x1 + 1, yStart - 1, uStart + widthU + 1, sillCol);
-    g.box(x0 - 1, yStart + heightY, uStart - 2, x1 + 1, yStart + heightY + 1, uStart + widthU + 1, sillCol);
+    const x0 = wallCoord - 3;
+    const x1 = wallCoord + 3;
+    g.box(x0, yStart - 2, uStart - 2, x1, yStart + heightY + 1, uStart + widthU + 1, frameCol);
+    g.clearBox(x0 - 2, yStart, uStart, x1 + 2, yStart + heightY - 1, uStart + widthU - 1);
+    g.box(x0 - 2, yStart - 3, uStart - 3, x1 + 2, yStart - 1, uStart + widthU + 2, sillCol);
+    g.box(x0 - 2, yStart + heightY, uStart - 3, x1 + 2, yStart + heightY + 2, uStart + widthU + 2, sillCol);
     const zm = Math.floor(uMid);
-    g.box(wallCoord, yStart, zm, wallCoord, yStart + heightY - 1, zm, frameCol);
+    g.box(wallCoord, yStart, zm, wallCoord + 1, yStart + heightY - 1, zm + 1, frameCol);
     glassRecords.push({ axis: 'x', x: wallCoord + 0.5, y: yMid, z: uMid, w: +(widthU * VS).toFixed(3), h: +(heightY * VS).toFixed(3) });
   }
 }
@@ -331,215 +329,205 @@ function addQuarryWindow(g, side, wallCoord, uStart, yStart, widthU, heightY, fr
 export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
 
-  // Immediately evaluated multi-surface quarry palette (16 distinct colors)
-  const graniteDeep = paint('ashlar', 0x454b52);
-  const graniteMid = paint('ashlar', 0x676f77);
-  const graniteLight = paint('ashlar', 0x8b9299);
-  const dressedAshlar = paint('ashlar', 0xb6b3a8);
-  const gravelYard = paint('plaster', 0x7a766d);
-  const stoneDust = paint('plaster', 0xc7c1b4);
-  const oakDark = paint('timber', 0x3a281b);
-  const oakBeam = paint('timber', 0x563d28);
-  const oakPlank = paint('timber', 0x7c5b3e);
-  const endGrain = paint('endgrain', 0xc8a472);
-  const thatchGold = paint('thatch', 0xb7964d);
-  const thatchShade = paint('thatch', 0x8a6d33);
-  const slateShingle = paint('tile', 0x424e59);
+  const graniteDeep = weathered(paint('ashlar', 0x454b52));
+  const graniteMid = weathered(paint('ashlar', 0x676f77));
+  const graniteLight = weathered(paint('ashlar', 0x8b9299));
+  const dressedAshlar = weathered(paint('ashlar', 0xb6b3a8));
+  const gravelYard = weathered(paint('plaster', 0x7a766d));
+  const oakDark = weathered(paint('timber', 0x3a281b));
+  const oakBeam = weathered(paint('timber', 0x563d28));
+  const oakPlank = weathered(paint('timber', 0x7c5b3e));
+  const thatchGold = weathered(paint('thatch', 0xb7964d));
+  const thatchShade = weathered(paint('thatch', 0x8a6d33));
+  const slateShingle = weathered(paint('tile', 0x424e59));
   const ironDark = paint('metal', 0x242931);
   const ironSteel = paint('metal', 0x687482);
   const bronzeTrim = paint('metal', 0xb28a3d);
 
-  // 1. Grounded Granite & Crushed-Gravel Quarry Yard (y = 0..GRADE=2, solid to y=0)
-  g.box(8, 0, 12, 116, 1, 86, graniteDeep);
-  g.box(8, GRADE, 12, 116, GRADE, 86, gravelYard);
-  // Flagstone work floor inside central cutting shed & East mason's cabin
+  // 1. Grounded Granite & Crushed-Gravel Quarry Yard (y = 0..GRADE)
+  g.box(sc(8), 0, sc(12), sc(116), GRADE - 1, sc(86), graniteDeep);
+  g.box(sc(8), GRADE, sc(12), sc(116), GRADE, sc(86), gravelYard);
   g.box(SHED_X0, GRADE, BLD_Z0, CAB_X1, GRADE, BLD_Z1, graniteMid);
-  for (let px = SHED_X0 + 4; px <= CAB_X1 - 4; px += 6) {
-    g.box(px, GRADE, BLD_Z0 + 3, px + 3, GRADE, BLD_Z1 - 3, graniteLight);
+  for (let px = SHED_X0 + 6; px <= CAB_X1 - 6; px += 10) {
+    g.box(px, GRADE, BLD_Z0 + 5, px + 5, GRADE, BLD_Z1 - 5, graniteLight);
   }
 
-  // 2. West Open-Cut Stepped Granite Quarry Bench & Heavy Timber A-Frame Derrick Crane (x = 10..33)
-  // Stepped rock-cut quarry ledges along West & NW edge (solidly seated on y = GRADE)
-  g.box(10, GRADE + 1, 16, 28, GRADE + 6, 48, graniteDeep);
-  g.box(10, GRADE + 7, 16, 22, GRADE + 13, 38, graniteMid);
-  g.box(10, GRADE + 14, 16, 16, GRADE + 19, 30, graniteLight);
-  // Forged-iron splitting wedges driven into top quarry ledge + rubble blocks
-  for (const wz of [22, 26, 30]) {
-    g.box(17, GRADE + 14, wz, 19, GRADE + 16, wz + 1, ironSteel);
+  // 2. West Open-Cut Stepped Granite Quarry Bench & Heavy Timber A-Frame Derrick Crane
+  g.box(sc(10), GRADE + 1, sc(16), sc(28), GRADE + sc(6), sc(48), graniteDeep);
+  g.box(sc(10), GRADE + sc(6) + 1, sc(16), sc(22), GRADE + sc(13), sc(38), graniteMid);
+  g.box(sc(10), GRADE + sc(13) + 1, sc(16), sc(16), GRADE + sc(19), sc(30), graniteLight);
+  for (const wz of [sc(22), sc(26), sc(30)]) {
+    g.box(sc(17), GRADE + sc(14), wz, sc(19), GRADE + sc(16), wz + 2, ironSteel);
   }
-  g.box(14, GRADE + 1, 52, 24, GRADE + 6, 62, dressedAshlar);
-  g.box(16, GRADE + 1, 66, 26, GRADE + 5, 74, graniteLight);
-  // Heavy Oak A-Frame Derrick Crane + Cantilevered Jib Boom (6-connected!)
-  // Base counterweight stone anchor & timber sill
-  g.box(16, GRADE + 1, 46, 30, GRADE + 4, 52, graniteDeep);
-  g.box(17, GRADE + 4, 47, 29, GRADE + 5, 51, oakDark);
-  // Twin A-frame legs rising & converging to apex (x = 23, y = 44, z = 49)
-  for (let h = 0; h <= 36; h += 1) {
-    const t = h / 36;
-    const lx = Math.round(18 + t * 5);
-    const rx = Math.round(28 - t * 5);
-    g.box(lx, GRADE + 5 + h, 48, lx + 1, GRADE + 6 + h, 50, oakBeam);
-    g.box(rx - 1, GRADE + 5 + h, 48, rx, GRADE + 6 + h, 50, oakBeam);
-  }
-  // Back-stay diagonal strut anchored into NW rock bench (z = 34..49)
-  for (let k = 0; k <= 16; k += 1) {
-    const y = GRADE + 14 + Math.round(k * 1.6);
-    const z = 34 + k;
-    g.box(22, y, z, 24, y + 2, z + 1, oakDark);
-  }
-  // Forward cantilevered jib boom extending South to z = 63 (where kinetic hoist hook hangs!)
-  g.box(22, 42, 48, 24, 44, 64, oakBeam);
-  g.box(21, 41, 47, 25, 45, 51, ironDark);
-  g.box(22, 41, 61, 24, 45, 64, ironSteel);
-  // Hand-crank timber winch drum at derrick base
-  g.box(19, GRADE + 8, 48, 27, GRADE + 10, 50, oakPlank);
-  g.box(28, GRADE + 8, 48, 29, GRADE + 11, 50, ironDark);
+  g.box(sc(14), GRADE + 1, sc(52), sc(24), GRADE + sc(6), sc(62), dressedAshlar);
+  g.box(sc(16), GRADE + 1, sc(66), sc(26), GRADE + sc(5), sc(74), graniteLight);
 
-  // 3. Central Open-Air Stonecutting Shed (x = 34..76, z = 18..68)
-  // Solid North granite windbreak wall with steppedPier pilasters
-  g.box(SHED_X0, GRADE + 1, BLD_Z0, CAB_X0, PLATE, BLD_Z0 + 3, graniteMid);
-  const northStamp = wallFrame(g, 'rear', BLD_Z0, 0, 0);
+  // Heavy Oak A-Frame Derrick Crane + Cantilevered Jib Boom
+  g.box(sc(16), GRADE + 1, sc(46), sc(30), GRADE + sc(4), sc(52), graniteDeep);
+  g.box(sc(17), GRADE + sc(4), sc(47), sc(29), GRADE + sc(5) + 1, sc(51), oakDark);
+  const derrickH = sc(36);
+  for (let h = 0; h <= derrickH; h += 1) {
+    const t = h / derrickH;
+    const lx = Math.round(sc(18) + t * sc(5));
+    const rx = Math.round(sc(28) - t * sc(5));
+    g.box(lx, GRADE + sc(5) + h, sc(48), lx + 2, GRADE + sc(6) + h, sc(50), oakBeam);
+    g.box(rx - 2, GRADE + sc(5) + h, sc(48), rx, GRADE + sc(6) + h, sc(50), oakBeam);
+  }
+  const staySteps = sc(16);
+  for (let k = 0; k <= staySteps; k += 1) {
+    const y = GRADE + sc(14) + Math.round(k * 1.6);
+    const z = sc(34) + k;
+    g.box(sc(22), y, z, sc(24), y + 3, z + 2, oakDark);
+  }
+  g.box(sc(22), sc(42), sc(48), sc(24), sc(44) + 1, sc(64), oakBeam);
+  g.box(sc(21), sc(41), sc(47), sc(25), sc(45) + 1, sc(51), ironDark);
+  g.box(sc(22), sc(41), sc(61), sc(24), sc(45) + 1, sc(64), ironSteel);
+  g.box(sc(19), GRADE + sc(8), sc(48), sc(27), GRADE + sc(10), sc(50), oakPlank);
+  g.box(sc(28), GRADE + sc(8), sc(48), sc(29) + 1, GRADE + sc(11), sc(50), ironDark);
+
+  // 3. Central Open-Air Stonecutting Shed
+  g.box(SHED_X0, GRADE + 1, BLD_Z0, CAB_X0, PLATE, BLD_Z0 + 5, graniteMid);
+  const northStamp = wallFrame(g, 'rear', BLD_Z0);
   steppedPier(northStamp, {
-    center: 44, base: GRADE, spring: GRADE + 20, half: 2,
+    center: sc(44), base: GRADE, spring: GRADE + sc(20), half: 3,
     stone: graniteMid, trim: dressedAshlar,
   });
   steppedPier(northStamp, {
-    center: 64, base: GRADE, spring: GRADE + 20, half: 2,
+    center: sc(64), base: GRADE, spring: GRADE + sc(20), half: 3,
     stone: graniteMid, trim: dressedAshlar,
   });
-  // Stone-shoed heavy oak posts along South open facade (z = BLD_Z1)
-  for (const px of [SHED_X0 + 1, 54]) {
-    g.box(px - 2, GRADE + 1, BLD_Z1 - 2, px + 2, GRADE + 6, BLD_Z1 + 2, dressedAshlar);
-    g.box(px - 1, GRADE + 7, BLD_Z1 - 1, px + 1, PLATE, BLD_Z1 + 1, oakDark);
+  for (const px of [SHED_X0 + 2, sc(54)]) {
+    g.box(px - 3, GRADE + 1, BLD_Z1 - 3, px + 3, GRADE + sc(6), BLD_Z1 + 3, dressedAshlar);
+    g.box(px - 2, GRADE + sc(6) + 1, BLD_Z1 - 2, px + 2, PLATE, BLD_Z1 + 2, oakDark);
   }
-  g.box(SHED_X0, PLATE - 2, BLD_Z1 - 1, CAB_X0, PLATE, BLD_Z1 + 1, oakBeam);
-  g.box(SHED_X0, PLATE - 2, BLD_Z0, SHED_X0 + 2, PLATE, BLD_Z1, oakBeam);
+  g.box(SHED_X0, PLATE - 3, BLD_Z1 - 2, CAB_X0, PLATE, BLD_Z1 + 2, oakBeam);
+  g.box(SHED_X0, PLATE - 3, BLD_Z0, SHED_X0 + 3, PLATE, BLD_Z1, oakBeam);
 
-  // Shed Interior: Mason's Banker Bench, Half-Dressed Ashlar Block, Ashlar Stack & Coal Brazier
-  g.box(46, GRADE + 1, 42, 62, GRADE + 8, 50, oakBeam);
-  g.box(45, GRADE + 8, 41, 63, GRADE + 9, 51, oakPlank);
-  g.box(50, GRADE + 10, 44, 58, GRADE + 14, 48, dressedAshlar);
-  g.box(47, GRADE + 10, 44, 49, GRADE + 11, 47, ironSteel);
-  // Stepped dressed ashlar stockpile along North windbreak wall
-  g.box(38, GRADE + 1, 24, 52, GRADE + 9, 32, dressedAshlar);
-  g.box(40, GRADE + 10, 25, 50, GRADE + 14, 31, graniteLight);
-  g.box(56, GRADE + 1, 24, 68, GRADE + 7, 32, graniteLight);
-  // Warm Stonecutting Yard Coal Brazier (`emissive_glow` 3x3x3 seated in iron bowl!)
-  g.box(64, GRADE + 1, 56, 68, GRADE + 5, 60, ironDark);
-  g.box(65, GRADE + 6, 57, 67, GRADE + 8, 59, 0xff8c2e, 'emissive_glow');
+  // Shed Interior: Mason's Banker Bench, Ashlar Stack & Coal Brazier
+  g.box(sc(46), GRADE + 1, sc(42), sc(62), GRADE + sc(8), sc(50), oakBeam);
+  g.box(sc(45), GRADE + sc(8), sc(41), sc(63), GRADE + sc(9) + 1, sc(51), oakPlank);
+  g.box(sc(50), GRADE + sc(10), sc(44), sc(58), GRADE + sc(14), sc(48), dressedAshlar);
+  g.box(sc(47), GRADE + sc(10), sc(44), sc(49), GRADE + sc(11) + 1, sc(47), ironSteel);
+  g.box(sc(38), GRADE + 1, sc(24), sc(52), GRADE + sc(9), sc(32), dressedAshlar);
+  g.box(sc(40), GRADE + sc(10), sc(25), sc(50), GRADE + sc(14), sc(31), graniteLight);
+  g.box(sc(56), GRADE + 1, sc(24), sc(68), GRADE + sc(7), sc(32), graniteLight);
+  g.box(sc(64), GRADE + 1, sc(56), sc(68), GRADE + sc(5), sc(60), ironDark);
+  g.box(sc(65), GRADE + sc(6), sc(57), sc(67), GRADE + sc(8), sc(59), 0xff8c2e, 'emissive_glow');
 
-  // 4. East Attached Rough-Stone Mason's Tool & Chisel-Tempering Cabin (x = 76..112, z = 18..68)
+  // 4. East Attached Rough-Stone Mason's Tool & Chisel-Tempering Cabin
   g.box(CAB_X0, GRADE + 1, BLD_Z0, CAB_X1, PLATE, BLD_Z1, graniteLight);
-  g.clearBox(CAB_X0 + 3, GRADE + 1, BLD_Z0 + 3, CAB_X1 - 3, PLATE - 1, BLD_Z1 - 3);
-  // Corner dressed-ashlar quoins & oak eaves tie-beams
-  for (const [qx, qz] of [[CAB_X0, BLD_Z0], [CAB_X1 - 3, BLD_Z0], [CAB_X0, BLD_Z1 - 3], [CAB_X1 - 3, BLD_Z1 - 3]]) {
-    g.box(qx - 1, GRADE + 1, qz - 1, qx + 3, PLATE, qz + 3, dressedAshlar);
+  g.clearBox(CAB_X0 + 5, GRADE + 1, BLD_Z0 + 5, CAB_X1 - 5, PLATE - 2, BLD_Z1 - 5);
+  for (const [qx, qz] of [[CAB_X0, BLD_Z0], [CAB_X1 - 5, BLD_Z0], [CAB_X0, BLD_Z1 - 5], [CAB_X1 - 5, BLD_Z1 - 5]]) {
+    g.box(qx - 2, GRADE + 1, qz - 2, qx + 5, PLATE, qz + 5, dressedAshlar);
   }
-  g.box(CAB_X0 - 1, PLATE - 2, BLD_Z0 - 1, CAB_X1 + 1, PLATE, BLD_Z1 + 1, oakDark);
-  g.clearBox(CAB_X0 + 2, PLATE - 2, BLD_Z0 + 2, CAB_X1 - 2, PLATE, BLD_Z1 - 2);
+  g.box(CAB_X0 - 2, PLATE - 3, BLD_Z0 - 2, CAB_X1 + 2, PLATE, BLD_Z1 + 2, oakDark);
+  g.clearBox(CAB_X0 + 3, PLATE - 3, BLD_Z0 + 3, CAB_X1 - 3, PLATE, BLD_Z1 - 3);
 
-  // Passable doorways: West shed-to-cabin arch, South (+Z) main arched portal, North (-Z) haul exit
-  g.clearBox(CAB_X0 - 2, GRADE + 1, 38, CAB_X0 + 4, GRADE + 23, 52);
-  g.box(CAB_X0 - 1, GRADE + 23, 37, CAB_X0 + 3, GRADE + 25, 53, oakDark);
+  // Passable doorways & ArchitecturalRelief portals
+  g.clearBox(CAB_X0 - 3, GRADE + 1, sc(38), CAB_X0 + 6, GRADE + sc(23), sc(52));
+  g.box(CAB_X0 - 2, GRADE + sc(23), sc(37), CAB_X0 + 5, GRADE + sc(25), sc(53), oakDark);
 
-  g.clearBox(CAB_CX - 7, GRADE + 1, BLD_Z1 - 4, CAB_CX + 7, GRADE + 23, BLD_Z1 + 4);
-  const frontStamp = wallFrame(g, 'front', BLD_Z1, 0, 0);
+  const frontStamp = wallFrame(g, 'front', BLD_Z1);
+  const eastStamp = wallFrame(g, 'right', CAB_X1);
   steppedPier(frontStamp, {
-    center: CAB_CX - 10, base: GRADE, spring: GRADE + 16, half: 2,
+    center: CAB_CX - sc(10), base: GRADE, spring: GRADE + sc(16), half: 3,
     stone: graniteMid, trim: dressedAshlar,
   });
   steppedPier(frontStamp, {
-    center: CAB_CX + 10, base: GRADE, spring: GRADE + 16, half: 2,
+    center: CAB_CX + sc(10), base: GRADE, spring: GRADE + sc(16), half: 3,
+    stone: graniteMid, trim: dressedAshlar,
+  });
+  steppedPier(eastStamp, {
+    center: sc(43), base: GRADE, spring: GRADE + sc(20), half: 3,
     stone: graniteMid, trim: dressedAshlar,
   });
   archRing(frontStamp, {
-    center: CAB_CX, spring: GRADE + 15, radius: 8, thickness: 2, depth: 5,
+    center: CAB_CX, spring: GRADE + sc(15), radius: sc(8), thickness: 3, depth: 5,
     stone: dressedAshlar, joint: graniteDeep, key: bronzeTrim,
   });
+  g.clearBox(CAB_CX - sc(7), GRADE + 1, BLD_Z1 - 6, CAB_CX + sc(7), GRADE + sc(23), BLD_Z1 + 6);
 
-  g.clearBox(CAB_CX - 5, GRADE + 1, BLD_Z0 - 4, CAB_CX + 5, GRADE + 22, BLD_Z0 + 4);
-  g.box(CAB_CX - 7, GRADE + 22, BLD_Z0 - 2, CAB_CX + 7, GRADE + 24, BLD_Z0 + 2, oakDark);
+  archRing(northStamp, {
+    center: CAB_CX, spring: GRADE + sc(15), radius: sc(6), thickness: 3, depth: 3,
+    stone: dressedAshlar, joint: graniteDeep, key: bronzeTrim,
+  });
+  g.clearBox(CAB_CX - sc(5), GRADE + 1, BLD_Z0 - 6, CAB_CX + sc(5), GRADE + sc(22), BLD_Z0 + 6);
+  g.box(CAB_CX - sc(7), GRADE + sc(22), BLD_Z0 - 3, CAB_CX + sc(7), GRADE + sc(24), BLD_Z0 + 3, oakDark);
 
   // 6 Recessed Glazed Windows on Front, Rear & East Cabin Walls (`glassPanes`)
   const glassRecords = [];
-  addQuarryWindow(g, 'front', BLD_Z1, 102, GRADE + 12, 6, 10, oakDark, dressedAshlar, glassRecords);
-  addQuarryWindow(g, 'rear', BLD_Z0, 80, GRADE + 12, 6, 10, oakDark, dressedAshlar, glassRecords);
-  addQuarryWindow(g, 'rear', BLD_Z0, 102, GRADE + 12, 6, 10, oakDark, dressedAshlar, glassRecords);
-  addQuarryWindow(g, 'right', CAB_X1, 26, GRADE + 12, 7, 11, oakDark, dressedAshlar, glassRecords);
-  addQuarryWindow(g, 'right', CAB_X1, 46, GRADE + 12, 7, 11, oakDark, dressedAshlar, glassRecords);
-  addQuarryWindow(g, 'front', BLD_Z1, 79, GRADE + 12, 5, 10, oakDark, dressedAshlar, glassRecords);
+  addQuarryWindow(g, 'front', BLD_Z1, sc(102), GRADE + sc(12), sc(6), sc(10), oakDark, dressedAshlar, glassRecords);
+  addQuarryWindow(g, 'rear', BLD_Z0, sc(80), GRADE + sc(12), sc(6), sc(10), oakDark, dressedAshlar, glassRecords);
+  addQuarryWindow(g, 'rear', BLD_Z0, sc(102), GRADE + sc(12), sc(6), sc(10), oakDark, dressedAshlar, glassRecords);
+  addQuarryWindow(g, 'right', CAB_X1, sc(26), GRADE + sc(12), sc(7), sc(11), oakDark, dressedAshlar, glassRecords);
+  addQuarryWindow(g, 'right', CAB_X1, sc(46), GRADE + sc(12), sc(7), sc(11), oakDark, dressedAshlar, glassRecords);
+  addQuarryWindow(g, 'front', BLD_Z1, sc(79), GRADE + sc(12), sc(5), sc(10), oakDark, dressedAshlar, glassRecords);
 
   // Projecting iron bracket on SW cabin corner for oscillating `quarry_shed_work_lantern`
-  g.box(CAB_X0 - 1, GRADE + 31, BLD_Z1 + 1, CAB_X0 + 1, GRADE + 32, BLD_Z1 + 4, ironDark);
+  g.box(CAB_X0 - 2, GRADE + sc(31), BLD_Z1 + 2, CAB_X0 + 2, GRADE + sc(32) + 1, BLD_Z1 + 6, ironDark);
 
   // East Cabin Interior: Chisel-Tempering Forge with TRUE Unobstructed Vertical Flue + Tool Chest
-  const fX0 = 98, fX1 = 108, fZ0 = 20, fZ1 = 30;
-  g.box(fX0, GRADE + 1, fZ0, fX1, GRADE + 18, fZ1, graniteMid);
-  g.box(fX0 + 1, GRADE + 19, fZ0 + 1, fX1 - 1, 68, fZ1 - 1, graniteLight);
-  g.box(fX0, 66, fZ0, fX1, 68, fZ1, dressedAshlar);
-  // Firebox facing South (+Z) with glowing embers (`emissive_glow` 3x3x3)
-  g.clearBox(fX0 + 3, GRADE + 4, fZ0 + 3, fX1 - 3, GRADE + 14, fZ1 + 2);
-  g.box(fX0 + 4, GRADE + 4, fZ0 + 4, fX0 + 6, GRADE + 6, fZ0 + 6, 0xff9438, 'emissive_glow');
-  // True continuous vertical hollow flue straight out chimney crown
-  g.clearBox(fX0 + 4, GRADE + 8, fZ0 + 4, fX1 - 4, 72, fZ1 - 4);
-  // Iron-bound mason chisel & wedge chest + interior collar beam & hanging lantern
-  g.box(100, GRADE + 1, 48, 108, GRADE + 7, 56, ironDark);
-  g.box(99, GRADE + 4, 48, 108, GRADE + 5, 56, bronzeTrim);
-  g.box(CAB_X0 + 1, PLATE - 2, 42, CAB_X1 - 1, PLATE - 1, 44, oakBeam);
-  g.box(CAB_CX - 1, PLATE - 7, 42, CAB_CX + 1, PLATE - 5, 44, 0xffd066, 'emissive_glow');
-  g.box(CAB_CX, PLATE - 4, 43, CAB_CX, PLATE - 2, 43, ironDark);
+  const fX0 = sc(98), fX1 = sc(108), fZ0 = sc(20), fZ1 = sc(30);
+  g.box(fX0, GRADE + 1, fZ0, fX1, GRADE + sc(18), fZ1, graniteMid);
+  g.box(fX0 + 2, GRADE + sc(18) + 1, fZ0 + 2, fX1 - 2, sc(68), fZ1 - 2, graniteLight);
+  g.box(fX0, sc(66), fZ0, fX1, sc(68) + 1, fZ1, dressedAshlar);
+  g.clearBox(fX0 + 5, GRADE + sc(4), fZ0 + 5, fX1 - 5, GRADE + sc(14), fZ1 + 3);
+  g.box(fX0 + 6, GRADE + sc(4), fZ0 + 6, fX0 + 10, GRADE + sc(6), fZ0 + 10, 0xff9438, 'emissive_glow');
+  g.clearBox(fX0 + 6, GRADE + sc(8), fZ0 + 6, fX1 - 6, sc(72), fZ1 - 6);
 
-  // 5. Continuous Steep Gable Roof Spanning Both Cutting Shed & Mason Cabin (x = 30..116)
-  const zMid = Math.floor((BLD_Z0 + BLD_Z1) * 0.5); // 43
-  const halfSpan = (BLD_Z1 - BLD_Z0) * 0.5 + 4; // 29
-  const rise = RIDGE_Y - PLATE; // 20
-  // East stone gable triangle & central timber partition gable triangle
+  g.box(sc(100), GRADE + 1, sc(48), sc(108), GRADE + sc(7), sc(56), ironDark);
+  g.box(sc(99), GRADE + sc(4), sc(48), sc(108), GRADE + sc(5) + 1, sc(56), bronzeTrim);
+  g.box(CAB_X0 + 2, PLATE - 3, sc(42), CAB_X1 - 2, PLATE - 1, sc(44), oakBeam);
+  g.box(CAB_CX - 2, PLATE - 11, sc(42), CAB_CX + 2, PLATE - 8, sc(44), 0xffd066, 'emissive_glow');
+  g.box(CAB_CX, PLATE - 7, sc(43), CAB_CX + 1, PLATE - 3, sc(43) + 1, ironDark);
+
+  // 5. Continuous Steep Gable Roof Spanning Both Cutting Shed & Mason Cabin
+  const zMid = Math.floor((BLD_Z0 + BLD_Z1) * 0.5);
+  const halfSpan = Math.round((BLD_Z1 - BLD_Z0) * 0.5) + 6;
+  const rise = RIDGE_Y - PLATE;
   for (let y = PLATE + 1; y <= RIDGE_Y - 1; y += 1) {
     const t = (y - PLATE) / rise;
-    const hw = Math.max(1, Math.round((1 - t) * ((BLD_Z1 - BLD_Z0) * 0.5)));
-    g.box(CAB_X1 - 2, y, zMid - hw, CAB_X1, y, zMid + hw, graniteLight);
-    g.box(CAB_X0, y, zMid - hw, CAB_X0 + 2, y, zMid + hw, oakPlank);
+    const hw = Math.max(2, Math.round((1 - t) * ((BLD_Z1 - BLD_Z0) * 0.5)));
+    g.box(CAB_X1 - 3, y, zMid - hw, CAB_X1, y, zMid + hw, graniteLight);
+    g.box(CAB_X0, y, zMid - hw, CAB_X0 + 3, y, zMid + hw, oakPlank);
   }
-  // Roof slopes: golden-thatch over West cutting shed (x <= 76), slate-shingle over East cabin (x > 76)
-  for (let y = PLATE - 1; y <= RIDGE_Y; y += 1) {
+  for (let y = PLATE - 2; y <= RIDGE_Y; y += 1) {
     const t = Math.max(0, (y - PLATE) / rise);
-    const span = Math.max(1, Math.round((1 - t) * halfSpan));
+    const span = Math.max(2, Math.round((1 - t) * halfSpan));
     const zn = zMid - span;
     const zs = zMid + span;
-    const thCol = (y % 3 === 0) ? thatchShade : thatchGold;
-    const slCol = (y % 3 === 0) ? graniteMid : slateShingle;
-    g.box(SHED_X0 - 4, y, zn, CAB_X0, y, zn + 2, thCol);
-    g.box(SHED_X0 - 4, y, zs - 2, CAB_X0, y, zs, thCol);
-    g.box(CAB_X0 + 1, y, zn, CAB_X1 + 4, y, zn + 2, slCol);
-    g.box(CAB_X0 + 1, y, zs - 2, CAB_X1 + 4, y, zs, slCol);
+    const thCol = (y % 4 === 0) ? thatchShade : thatchGold;
+    const slCol = (y % 4 === 0) ? graniteMid : slateShingle;
+    g.box(SHED_X0 - 6, y, zn, CAB_X0, y, zn + 3, thCol);
+    g.box(SHED_X0 - 6, y, zs - 3, CAB_X0, y, zs, thCol);
+    g.box(CAB_X0 + 1, y, zn, CAB_X1 + 6, y, zn + 3, slCol);
+    g.box(CAB_X0 + 1, y, zs - 3, CAB_X1 + 6, y, zs, slCol);
   }
-  g.box(SHED_X0 - 5, RIDGE_Y, zMid - 1, CAB_X1 + 5, RIDGE_Y + 2, zMid + 1, oakDark);
+  g.box(SHED_X0 - 8, RIDGE_Y, zMid - 2, CAB_X1 + 8, RIDGE_Y + 3, zMid + 2, oakDark);
 
-  // Shed ceiling collar beam & warm work lantern (`emissive_glow` 3x3x3, chained to beam!)
-  g.box(SHED_X0 + 1, PLATE - 2, 42, CAB_X0 - 1, PLATE - 1, 44, oakBeam);
-  g.box(54, PLATE - 7, 42, 56, PLATE - 5, 44, 0xffd066, 'emissive_glow');
-  g.box(55, PLATE - 4, 43, 55, PLATE - 2, 43, ironDark);
+  g.box(SHED_X0 + 2, PLATE - 3, sc(42), CAB_X0 - 2, PLATE - 1, sc(44), oakBeam);
+  g.box(sc(54), PLATE - 11, sc(42), sc(56), PLATE - 8, sc(44), 0xffd066, 'emissive_glow');
+  g.box(sc(55), PLATE - 7, sc(43), sc(55) + 1, PLATE - 3, sc(43) + 1, ironDark);
 
   // 6. South-East Dry-Masonry Chisel-Quenching & Stone-Cooling Trough + Rain Barrel (ZERO static water!)
   g.box(POOL_X0, GRADE + 1, POOL_Z0, POOL_X1, POOL_RIM_Y, POOL_Z1, graniteMid);
-  g.clearBox(POOL_X0 + 2, POOL_FLOOR_Y + 1, POOL_Z0 + 2, POOL_X1 - 2, POOL_RIM_Y + 2, POOL_Z1 - 2);
-  g.box(POOL_X0, POOL_RIM_Y, POOL_Z0, POOL_X1, POOL_RIM_Y, POOL_Z0 + 1, dressedAshlar);
-  g.box(POOL_X0, POOL_RIM_Y, POOL_Z1 - 1, POOL_X1, POOL_RIM_Y, POOL_Z1, dressedAshlar);
-  // Oak rainwater barrel & bronze spout feeding trough (waterLayout v2 pour source)
-  g.box(POOL_X0 - 6, GRADE + 1, POOL_Z0 + 1, POOL_X0 - 1, GRADE + 12, POOL_Z1 - 1, oakPlank);
-  g.box(POOL_X0 - 6, GRADE + 4, POOL_Z0 + 1, POOL_X0 - 1, GRADE + 5, POOL_Z1 - 1, ironDark);
-  g.box(POOL_X0 - 6, GRADE + 9, POOL_Z0 + 1, POOL_X0 - 1, GRADE + 10, POOL_Z1 - 1, ironDark);
-  g.box(POOL_X0 - 1, GRADE + 9, POOL_Z0 + 3, POOL_X0 + 2, GRADE + 10, POOL_Z0 + 5, bronzeTrim);
+  g.clearBox(POOL_X0 + 3, POOL_FLOOR_Y + 1, POOL_Z0 + 3, POOL_X1 - 3, POOL_RIM_Y + 3, POOL_Z1 - 3);
+  g.box(POOL_X0, POOL_RIM_Y, POOL_Z0, POOL_X1, POOL_RIM_Y + 1, POOL_Z0 + 2, dressedAshlar);
+  g.box(POOL_X0, POOL_RIM_Y, POOL_Z1 - 2, POOL_X1, POOL_RIM_Y + 1, POOL_Z1, dressedAshlar);
+  g.box(POOL_X0 - 10, GRADE + 1, POOL_Z0 + 2, POOL_X0 - 2, GRADE + sc(12), POOL_Z1 - 2, oakPlank);
+  g.box(POOL_X0 - 10, GRADE + sc(4), POOL_Z0 + 2, POOL_X0 - 2, GRADE + sc(5) + 1, POOL_Z1 - 2, ironDark);
+  g.box(POOL_X0 - 10, GRADE + sc(9), POOL_Z0 + 2, POOL_X0 - 2, GRADE + sc(10) + 1, POOL_Z1 - 2, ironDark);
+  g.box(POOL_X0 - 2, GRADE + sc(9), POOL_Z0 + 5, POOL_X0 + 3, GRADE + sc(10) + 1, POOL_Z0 + 8, bronzeTrim);
 
   // 7. 4 Quarry Canvas Dust Curtains & Ochre Masonry Pennants (`clothParts`, pin: 'top')
   const clothAnchors = [
-    { x: 44, y: PLATE - 3, z: BLD_Z1 + 1, w: 1.25, h: 1.45, tint: 0xd2c6ae, phase: 0.2 },
-    { x: 64, y: PLATE - 3, z: BLD_Z1 + 1, w: 1.25, h: 1.45, tint: 0xd2c6ae, phase: 1.0 },
-    { x: CAB_CX - 10, y: GRADE + 22, z: BLD_Z1 + 2, w: 0.56, h: 1.15, tint: 0xb28a3d, phase: 1.8 },
-    { x: CAB_CX + 10, y: GRADE + 22, z: BLD_Z1 + 2, w: 0.56, h: 1.15, tint: 0xb28a3d, phase: 2.5 },
+    { x: sc(44), y: PLATE - 5, z: BLD_Z1 + 2, w: 1.25, h: 1.45, tint: 0xd2c6ae, phase: 0.2 },
+    { x: sc(64), y: PLATE - 5, z: BLD_Z1 + 2, w: 1.25, h: 1.45, tint: 0xd2c6ae, phase: 1.0 },
+    { x: CAB_CX - sc(10), y: GRADE + sc(22), z: BLD_Z1 + 3, w: 0.56, h: 1.15, tint: 0xb28a3d, phase: 1.8 },
+    { x: CAB_CX + sc(10), y: GRADE + sc(22), z: BLD_Z1 + 3, w: 0.56, h: 1.15, tint: 0xb28a3d, phase: 2.5 },
   ];
   for (const b of clothAnchors) {
-    g.box(b.x - 3, b.y, b.z - 2, b.x + 3, b.y + 1, b.z + 1, oakBeam);
+    g.box(b.x - 5, b.y, b.z - 3, b.x + 5, b.y + 2, b.z + 2, oakBeam);
   }
 
   // Exact tight occupied bounds alignment matching meshWithBakedAO()
@@ -568,7 +556,7 @@ export function build(id = entryId, ctx = {}) {
         position: Object.freeze([
           toX(b.x),
           +(toY(b.y) - b.h * 0.5).toFixed(4),
-          toZ(b.z + 0.5),
+          toZ(b.z + 1),
         ]),
         size: Object.freeze([b.w, b.h]),
         rotation: Object.freeze([0, 0, 0]),
@@ -580,17 +568,16 @@ export function build(id = entryId, ctx = {}) {
     )
   );
 
-  // Strict v2 waterLayout (1 stone-cooling trough pool + 1 rain-barrel spout pour flow)
   const waterLayout = Object.freeze({
     version: 2,
     pools: Object.freeze([
       Object.freeze({
         id: 'mason_cooling_trough',
         outlineXZ: Object.freeze([
-          Object.freeze([toX(POOL_X0 + 1.5), toZ(POOL_Z0 + 1.5)]),
-          Object.freeze([toX(POOL_X1 - 1.5), toZ(POOL_Z0 + 1.5)]),
-          Object.freeze([toX(POOL_X1 - 1.5), toZ(POOL_Z1 - 1.5)]),
-          Object.freeze([toX(POOL_X0 + 1.5), toZ(POOL_Z1 - 1.5)]),
+          Object.freeze([toX(POOL_X0 + 2.5), toZ(POOL_Z0 + 2.5)]),
+          Object.freeze([toX(POOL_X1 - 2.5), toZ(POOL_Z0 + 2.5)]),
+          Object.freeze([toX(POOL_X1 - 2.5), toZ(POOL_Z1 - 2.5)]),
+          Object.freeze([toX(POOL_X0 + 2.5), toZ(POOL_Z1 - 2.5)]),
         ]),
         bottomY: toY(POOL_FLOOR_Y),
         levelY: toY(POOL_LEVEL_Y),
@@ -602,9 +589,9 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'barrel_quench_pour',
         kind: 'pour',
-        source: Object.freeze([toX(POOL_X0 + 2), toY(GRADE + 9), toZ(POOL_Z0 + 4)]),
+        source: Object.freeze([toX(POOL_X0 + 3), toY(GRADE + sc(9)), toZ(POOL_Z0 + 6)]),
         receiver: 'mason_cooling_trough',
-        landingXZ: Object.freeze([toX(POOL_X0 + 4), toZ(POOL_Z0 + 4)]),
+        landingXZ: Object.freeze([toX(POOL_X0 + 6), toZ(POOL_Z0 + 6)]),
         widthM: 0.14,
       }),
     ]),
@@ -613,31 +600,28 @@ export function build(id = entryId, ctx = {}) {
   // 8. Build 3 Real Separable Kinetic Sub-Meshes (local coords relative to pivot, localMinY === 0!)
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
-  // Sub-mesh A: Operable Iron-Strapped Mason Cabin Door Leaf (14x22x2)
-  const doorGrid = new VoxelCraftGrid(14, 22, 2, { voxelSizeMeters: VS });
-  doorGrid.box(0, 0, 0, 13, 21, 1, oakPlank);
-  doorGrid.box(0, 0, 0, 1, 21, 1, oakDark);
-  doorGrid.box(12, 0, 0, 13, 21, 1, oakDark);
-  doorGrid.box(0, 3, 0, 13, 4, 1, ironDark);
-  doorGrid.box(0, 17, 0, 13, 18, 1, ironDark);
-  doorGrid.box(10, 10, 0, 11, 12, 1, bronzeTrim);
-  const doorPivot = Object.freeze([toX(CAB_CX - 7), toY(GRADE + 1), toZ(BLD_Z1 + 1)]);
+  const doorGrid = new VoxelCraftGrid(22, 35, 3, { voxelSizeMeters: VS });
+  doorGrid.box(0, 0, 0, 21, 34, 2, oakPlank);
+  doorGrid.box(0, 0, 0, 2, 34, 2, oakDark);
+  doorGrid.box(19, 0, 0, 21, 34, 2, oakDark);
+  doorGrid.box(0, 5, 0, 21, 7, 2, ironDark);
+  doorGrid.box(0, 27, 0, 21, 29, 2, ironDark);
+  doorGrid.box(16, 16, 0, 18, 19, 2, bronzeTrim);
+  const doorPivot = Object.freeze([toX(CAB_CX - sc(7)), toY(GRADE + 1), toZ(BLD_Z1 + 2)]);
 
-  // Sub-mesh B: Oscillating Derrick Pulley Chain, Caliper & Suspended Dressed Granite Block (8x16x8)
-  const hoistGrid = new VoxelCraftGrid(8, 16, 8, { voxelSizeMeters: VS });
-  hoistGrid.box(3, 8, 3, 4, 15, 4, ironDark);
-  hoistGrid.box(2, 6, 2, 5, 8, 5, ironSteel);
-  hoistGrid.box(0, 0, 0, 7, 5, 7, dressedAshlar);
-  hoistGrid.box(0, 2, 0, 7, 3, 7, ironDark);
-  const hoistPivot = Object.freeze([toX(23), toY(25), toZ(63)]);
+  const hoistGrid = new VoxelCraftGrid(13, 26, 13, { voxelSizeMeters: VS });
+  hoistGrid.box(5, 13, 5, 7, 25, 7, ironDark);
+  hoistGrid.box(3, 10, 3, 9, 13, 9, ironSteel);
+  hoistGrid.box(0, 0, 0, 12, 9, 12, dressedAshlar);
+  hoistGrid.box(0, 3, 0, 12, 5, 12, ironDark);
+  const hoistPivot = Object.freeze([toX(sc(23)), toY(sc(25)), toZ(sc(63))]);
 
-  // Sub-mesh C: Swinging Quarry Shed Iron Work Lantern (6x9x6)
-  const lanternGrid = new VoxelCraftGrid(6, 9, 6, { voxelSizeMeters: VS });
-  lanternGrid.box(2, 6, 2, 3, 8, 3, ironDark);
-  lanternGrid.box(1, 5, 1, 4, 5, 4, bronzeTrim);
-  lanternGrid.box(2, 2, 2, 3, 4, 3, 0xffd066, 'emissive_glow');
-  lanternGrid.box(1, 0, 1, 4, 1, 4, ironDark);
-  const lanternPivot = Object.freeze([toX(CAB_X0), toY(GRADE + 22), toZ(BLD_Z1 + 3)]);
+  const lanternGrid = new VoxelCraftGrid(10, 14, 10, { voxelSizeMeters: VS });
+  lanternGrid.box(4, 10, 4, 5, 13, 5, ironDark);
+  lanternGrid.box(2, 8, 2, 7, 9, 7, bronzeTrim);
+  lanternGrid.box(3, 3, 3, 6, 7, 6, 0xffd066, 'emissive_glow');
+  lanternGrid.box(2, 0, 2, 7, 2, 7, ironDark);
+  const lanternPivot = Object.freeze([toX(CAB_X0), toY(GRADE + sc(22)), toZ(BLD_Z1 + 5)]);
 
   const resolvedKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: doorPivot }),

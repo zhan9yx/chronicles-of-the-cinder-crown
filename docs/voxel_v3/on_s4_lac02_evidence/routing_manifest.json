@@ -1,0 +1,30 @@
+{
+  "wave": "LAC02",
+  "section": "D_LAC",
+  "entries": [
+    {
+      "id": "c7_dw_camp_dark_river_boatyard",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/la37_dark_river_boatyard.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c7_dw_camp_glowmoss_apothecary",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/la37_glowmoss_apothecary.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c7_dw_camp_outpost_pavilion",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/la37_outpost_pavilion.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c7_dw_camp_winch_cage_station",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/la37_winch_cage_station.js",
+      "packId": null,
+      "category": null
+    }
+  ]
+}

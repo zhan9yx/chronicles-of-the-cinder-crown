@@ -1,0 +1,54 @@
+{
+  "wave": "P6F08",
+  "track": "C",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c11_sty_lost_ale_yeast_crock",
+      "relPath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p6f_c11_sty_lost_ale_yeast_crock.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 19396,
+      "lod1Verts": 5324,
+      "colors": 1809,
+      "minY": 0
+    },
+    {
+      "id": "c11_sty_horologist_gear_draft",
+      "relPath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p6f_c11_sty_horologist_gear_draft.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 10440,
+      "lod1Verts": 3992,
+      "colors": 1734,
+      "minY": 0
+    },
+    {
+      "id": "c11_sty_royal_bakery_secret_folio",
+      "relPath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p6f_c11_sty_royal_bakery_secret_folio.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 6808,
+      "lod1Verts": 2876,
+      "colors": 1117,
+      "minY": 0
+    },
+    {
+      "id": "c11_sty_orchard_grafting_slate",
+      "relPath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p6f_c11_sty_orchard_grafting_slate.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 7960,
+      "lod1Verts": 3136,
+      "colors": 905,
+      "minY": 0
+    }
+  ]
+}

@@ -17,7 +17,8 @@
  * zero baked water voxels, zero smooth Three.js primitives, zero fake emissive glass voxels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, tile, metal, silk, emissive_lamp via 1-voxel paint()
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_homeb_drow_glowcap_waypavilion';
@@ -56,6 +57,7 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   name: '卓尔萤冠行旅凉亭',
   nameEn: 'Obsidian Glowcap Wayfinder Pavilion',
@@ -127,14 +129,14 @@ function createPalette(lodLevel) {
     // Deep black basalt, dark obsidian & silver-veined slate
     basaltDeep: 0x1e222e,
     basaltMid: coarse ? 0x2d3242 : slateBand(0x2d3242, 0x252a38, 10),
-    obsidian: coarse ? 0x3b4257 : slateBand(0x3b4257, 0x32384a, 8),
-    slateDeck: coarse ? 0x4b546b : slateBand(0x4b546b, 0x40485c, 8),
+    obsidian: coarse ? 0x3b4257 : paint('ashlar', 0x3b4257),
+    slateDeck: coarse ? 0x4b546b : paint('ashlar', 0x4b546b),
     veinSilver: 0x9aa9c2,
     ironDark: 0x242834,
 
     // Bioluminescent giant glowcap dome & gill underside
-    capIndigo: coarse ? 0x2e4378 : slateBand(0x2e4378, 0x253763, 10),
-    capTeal: coarse ? 0x2d7b8c : slateBand(0x2d7b8c, 0x246775, 10),
+    capIndigo: coarse ? 0x2e4378 : paint('tile', 0x2e4378),
+    capTeal: coarse ? 0x2d7b8c : paint('tile', 0x2d7b8c),
     fungalGill: 0x7bc2c7,
     fungalStem: 0x5c758a,
     glowCyan: 0x52ffea,

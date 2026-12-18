@@ -16,7 +16,7 @@
  * zero baked water voxels, zero smooth Three.js primitives, zero fake emissive glass voxels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_market_stalls_t1';
@@ -113,7 +113,7 @@ function createPalette(lodLevel) {
     oakDark: 0x472f1d,
     oakMid: 0x6b472b,
     oakLight: 0x8f633e,
-    cratePine: 0xa67c4e,
+    cratePine: coarse ? 0xa67c4e : paint('timber', 0xa67c4e),
     wickerTan: 0xc29e68,
 
     // Colorful striped market awnings & cloth bolts
@@ -125,9 +125,9 @@ function createPalette(lodLevel) {
     plum: 0x763b66,
 
     // Market goods: sacks, produce, pottery & parchment
-    burlap: 0xbda57c,
-    terracotta: 0xa85233,
-    glazedBlue: 0x49768c,
+    burlap: coarse ? 0xbda57c : paint('silk', 0xbda57c),
+    terracotta: coarse ? 0xa85233 : paint('plaster', 0xa85233),
+    glazedBlue: coarse ? 0x49768c : paint('glaze', 0x49768c),
     appleRed: 0xc93b2b,
     melonGold: 0xdeaa38,
     leafGreen: 0x4f8239,
@@ -136,7 +136,7 @@ function createPalette(lodLevel) {
     // Forged iron scale hardware, brass pans & warm lantern glow
     ironDark: 0x2c3036,
     ironMid: 0x474d56,
-    brassGold: 0xcfa042,
+    brassGold: coarse ? 0xcfa042 : paint('metal', 0xcfa042),
     amberGlow: 0xffcc6e,
   };
 }

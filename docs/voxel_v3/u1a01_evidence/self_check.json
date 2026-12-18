@@ -1,0 +1,132 @@
+{
+  "wave": "U1A01",
+  "allPass": true,
+  "targetVS": 0.0625,
+  "results": [
+    {
+      "id": "c10_run_dwarven_furnace_ruin",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_dwarven_furnace_ruin.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 76456,
+      "newVerts": 211880,
+      "lod1Verts": 101944,
+      "oldColors": 1151,
+      "newUniqueColors": 3859,
+      "oldSizeM": [
+        11.92,
+        10.32,
+        9.36
+      ],
+      "newSizeM": [
+        11.875,
+        10.3125,
+        9.3125
+      ],
+      "maxBboxDevPct": 0.51,
+      "compactStructure": false
+    },
+    {
+      "id": "c10_run_summit_brass_observatory",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_summit_brass_observatory.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 39932,
+      "newVerts": 158308,
+      "lod1Verts": 69404,
+      "oldColors": 1293,
+      "newUniqueColors": 5022,
+      "oldSizeM": [
+        8.96,
+        8.48,
+        9.28
+      ],
+      "newSizeM": [
+        9,
+        8.5,
+        9.3125
+      ],
+      "maxBboxDevPct": 0.45,
+      "compactStructure": true
+    },
+    {
+      "id": "c10_frm_timber_water_windmill",
+      "modulePath": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/p3b_c10_frm_timber_water_windmill.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 31004,
+      "newVerts": 131068,
+      "lod1Verts": 65076,
+      "oldColors": 1029,
+      "newUniqueColors": 5125,
+      "oldSizeM": [
+        9.52,
+        12.08,
+        8.4
+      ],
+      "newSizeM": [
+        9.6875,
+        12.0625,
+        8.375
+      ],
+      "maxBboxDevPct": 1.76,
+      "compactStructure": true
+    },
+    {
+      "id": "c10_rdw_cliff_cantilever_trestle",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_cliff_cantilever_trestle.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 61140,
+      "newVerts": 165228,
+      "lod1Verts": 79080,
+      "oldColors": 3257,
+      "newUniqueColors": 5495,
+      "oldSizeM": [
+        13.6,
+        7.7,
+        6.3
+      ],
+      "newSizeM": [
+        13.625,
+        7.6875,
+        6.3125
+      ],
+      "maxBboxDevPct": 0.2,
+      "compactStructure": false
+    },
+    {
+      "id": "c10_rdw_culvert_stone_causeway",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_culvert_stone_causeway.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 29260,
+      "newVerts": 85972,
+      "lod1Verts": 38548,
+      "oldColors": 2314,
+      "newUniqueColors": 4578,
+      "oldSizeM": [
+        13.3,
+        7.4,
+        6.9
+      ],
+      "newSizeM": [
+        13.3125,
+        7.4375,
+        6.9375
+      ],
+      "maxBboxDevPct": 0.54,
+      "compactStructure": true
+    }
+  ]
+}

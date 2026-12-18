@@ -1,5 +1,6 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c8_war_patrol_watch_post';
 
@@ -23,20 +24,20 @@ const FLOOR2_Y = 68;
 const PLATE = 118;
 
 const PALETTE = Object.freeze({
-  foundation: 0x4d4c49,
-  stone: 0x8f8a80,
-  stoneAlt: 0x7c776e,
-  trim: 0xb5afa3,
-  darkStone: 0x5c5953,
-  joint: 0x67635c,
-  woodOak: 0x7a5130,
-  woodDark: 0x4a2f1a,
-  iron: 0x2c3036,
-  ironTile: 0x3b424c,
-  ironTileDark: 0x292f36,
-  crimson: 0x8f2629,
-  gold: 0xc99c3c,
-  lamp: 0xffc864,
+  foundation: paint('ashlar', 0x4d4c49), // fortified_basalt_plinth
+  stone: paint('ashlar', 0x8f8a80), // watchpost_ashlar
+  stoneAlt: paint('ashlar', 0x7c776e), // weathered_ashlar
+  trim: paint('ashlar', 0xb5afa3), // dressed_stone_trim
+  darkStone: paint('ashlar', 0x5c5953), // battered_plinth_stone
+  joint: paint('ashlar', 0x67635c), // mortar_joint_stone
+  woodOak: paint('timber', 0x7a5130), // oak_structural_timber
+  woodDark: paint('timber', 0x4a2f1a), // charred_defensive_oak
+  iron: paint('metal', 0x2c3036), // forged_iron
+  ironTile: paint('tile', 0x3b424c), // iron_slate_shingle
+  ironTileDark: paint('tile', 0x292f36), // dark_slate_shingle
+  crimson: paint('silk', 0x8f2629), // garrison_crimson
+  gold: paint('metal', 0xc99c3c), // cast_brass_crest
+  lamp: paint('glaze', 0xffc864), // beacon_lantern_glow
 });
 
 export const facadePlan = Object.freeze({

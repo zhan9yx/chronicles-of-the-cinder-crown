@@ -19,13 +19,42 @@
  */
 
 import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_rural_crossroad_jettied_waystation_inn';
 
-const VS = 0.08;
+const OLD_VS = 0.08;
+const VS = 0.0625;
+const SCALE_S = OLD_VS / VS; // 1.28
 const DIM_X = 164;
 const DIM_Y = 152;
 const DIM_Z = 144;
+const SDIM_X = Math.round(DIM_X * SCALE_S);
+const SDIM_Y = Math.round(DIM_Y * SCALE_S);
+const SDIM_Z = Math.round(DIM_Z * SCALE_S);
+const sc0 = (v) => Math.round(v * SCALE_S);
+const sc1 = (v) => Math.round((v + 1) * SCALE_S) - 1;
+function makeScaledGrid(raw) {
+  return {
+    raw,
+    dimX: DIM_X,
+    dimY: DIM_Y,
+    dimZ: DIM_Z,
+    voxelSizeMeters: VS,
+    box(x0, y0, z0, x1, y1, z1, fill, opts) {
+      return raw.box(sc0(x0), sc0(y0), sc0(z0), sc1(x1), sc1(y1), sc1(z1), fill, opts);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      return raw.clearBox(sc0(x0), sc0(y0), sc0(z0), sc1(x1), sc1(y1), sc1(z1));
+    },
+    set(x, y, z, fill, opts) {
+      return raw.box(sc0(x), sc0(y), sc0(z), sc1(x), sc1(y), sc1(z), fill, opts);
+    },
+    clear(x, y, z) {
+      return raw.clearBox(sc0(x), sc0(y), sc0(z), sc1(x), sc1(y), sc1(z));
+    },
+  };
+}
 const CX = 82;
 const CZ = 72;
 
@@ -47,8 +76,8 @@ const J_D = 122;
 
 const r4 = (n) => Number(n.toFixed(4));
 
-const STORY1_M = r4((FLOOR2 - GRADE) * VS);
-const STORY2_M = r4((PLATE - FLOOR2) * VS);
+const STORY1_M = r4((FLOOR2 - GRADE) * OLD_VS);
+const STORY2_M = r4((PLATE - FLOOR2) * OLD_VS);
 
 const MAIN_DOOR_HW = 12; // 24 * 0.08 = 1.92m clear width (>= 1.1m)
 const MAIN_DOOR_H = 30;  // 30 * 0.08 = 2.40m clear height (>= 2.1m)
@@ -73,25 +102,25 @@ const SHELL_SPEC = Object.freeze({
   floors: 2,
   storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
   groundOffsetY: 0,
-  plinthHeightM: r4(GRADE * VS),
-  plateHeightM: r4(PLATE * VS),
+  plinthHeightM: r4(GRADE * OLD_VS),
+  plateHeightM: r4(PLATE * OLD_VS),
   footprintMeters: Object.freeze([
-    r4((G_B - G_A) * VS),
-    r4((G_D - G_C) * VS),
+    r4((G_B - G_A) * OLD_VS),
+    r4((G_D - G_C) * OLD_VS),
   ]),
   mainPortal: Object.freeze({
     id: 'inn_main_south_portal',
     face: 'front',
-    clearWidthM: r4(MAIN_DOOR_HW * 2 * VS),
-    clearHeightM: r4(MAIN_DOOR_H * VS),
-    thresholdY: r4(GRADE * VS),
+    clearWidthM: r4(MAIN_DOOR_HW * 2 * OLD_VS),
+    clearHeightM: r4(MAIN_DOOR_H * OLD_VS),
+    thresholdY: r4(GRADE * OLD_VS),
   }),
   rearPortal: Object.freeze({
     id: 'inn_rear_courtyard_portal',
     face: 'rear',
-    clearWidthM: r4(REAR_DOOR_HW * 2 * VS),
-    clearHeightM: r4(REAR_DOOR_H * VS),
-    thresholdY: r4(GRADE * VS),
+    clearWidthM: r4(REAR_DOOR_HW * 2 * OLD_VS),
+    clearHeightM: r4(REAR_DOOR_H * OLD_VS),
+    thresholdY: r4(GRADE * OLD_VS),
   }),
 });
 
@@ -105,27 +134,27 @@ export const interiorMeta = Object.freeze({
     x: CX,
     y: GRADE,
     z: G_D,
-    widthMeters: r4(MAIN_DOOR_HW * 2 * VS),
-    heightMeters: r4(MAIN_DOOR_H * VS),
+    widthMeters: r4(MAIN_DOOR_HW * 2 * OLD_VS),
+    heightMeters: r4(MAIN_DOOR_H * OLD_VS),
   }),
   doors: Object.freeze([
     Object.freeze({
       id: 'inn_main_south_portal',
       face: 'front',
       x: 0,
-      y: r4(GRADE * VS),
-      z: r4((G_D - CZ) * VS),
-      clearWidthM: r4(MAIN_DOOR_HW * 2 * VS),
-      clearHeightM: r4(MAIN_DOOR_H * VS),
+      y: r4(GRADE * OLD_VS),
+      z: r4((G_D - CZ) * OLD_VS),
+      clearWidthM: r4(MAIN_DOOR_HW * 2 * OLD_VS),
+      clearHeightM: r4(MAIN_DOOR_H * OLD_VS),
     }),
     Object.freeze({
       id: 'inn_rear_courtyard_portal',
       face: 'rear',
       x: 0,
-      y: r4(GRADE * VS),
-      z: r4((G_C - CZ) * VS),
-      clearWidthM: r4(REAR_DOOR_HW * 2 * VS),
-      clearHeightM: r4(REAR_DOOR_H * VS),
+      y: r4(GRADE * OLD_VS),
+      z: r4((G_C - CZ) * OLD_VS),
+      clearWidthM: r4(REAR_DOOR_HW * 2 * OLD_VS),
+      clearHeightM: r4(REAR_DOOR_H * OLD_VS),
     }),
   ]),
   rooms: Object.freeze([
@@ -133,8 +162,8 @@ export const interiorMeta = Object.freeze({
       id: 'crossroad_inn_ground_hall',
       name: '一层官道驿站石构大堂空壳',
       story: 1,
-      floorY: r4(GRADE * VS),
-      ceilingY: r4((FLOOR2 - 3) * VS),
+      floorY: r4(GRADE * OLD_VS),
+      ceilingY: r4((FLOOR2 - 3) * OLD_VS),
       boundsVoxels: Object.freeze({
         x0: G_A + 4,
         x1: G_B - 4,
@@ -146,8 +175,8 @@ export const interiorMeta = Object.freeze({
       id: 'crossroad_inn_jettied_loft',
       name: '二层外挑半木构客房层空壳',
       story: 2,
-      floorY: r4(FLOOR2 * VS),
-      ceilingY: r4((PLATE - 3) * VS),
+      floorY: r4(FLOOR2 * OLD_VS),
+      ceilingY: r4((PLATE - 3) * OLD_VS),
       boundsVoxels: Object.freeze({
         x0: J_A + 4,
         x1: J_B - 4,
@@ -174,17 +203,17 @@ export const spec = Object.freeze({
   floors: 2,
   storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
   voxelSizeMeters: VS,
-  gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
+  gridDims: Object.freeze([SDIM_X, SDIM_Y, SDIM_Z]),
   grade: GRADE,
   plate: PLATE,
   plan: Object.freeze([G_A, G_B, G_C, G_D]),
   groundOffsetY: 0,
   minY: 0,
-  primaryWidthM: r4((G_B - G_A) * VS),
-  primaryDepthM: r4((G_D - G_C) * VS),
-  primaryWallHeightM: r4(PLATE * VS),
-  doorClearWidthM: r4(MAIN_DOOR_HW * 2 * VS),
-  doorClearHeightM: r4(MAIN_DOOR_H * VS),
+  primaryWidthM: r4((G_B - G_A) * OLD_VS),
+  primaryDepthM: r4((G_D - G_C) * OLD_VS),
+  primaryWallHeightM: r4(PLATE * OLD_VS),
+  doorClearWidthM: r4(MAIN_DOOR_HW * 2 * OLD_VS),
+  doorClearHeightM: r4(MAIN_DOOR_H * OLD_VS),
   shellSpec: SHELL_SPEC,
   tags: Object.freeze(['rural', 'waystation', 'inn', 'jettied_upper', 'morningstar', 'r18_remaster']),
 });
@@ -230,7 +259,7 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: 'waystation_inn_swing_sign',
       socket: 'inn_swing_sign_socket',
-      at: Object.freeze([r4((J_B - 8 - CX) * VS), r4((FLOOR2 + 16) * VS), r4((J_D + 9 - CZ) * VS)]),
+      at: Object.freeze([r4((J_B - 8 - CX) * OLD_VS), r4((FLOOR2 + 16) * OLD_VS), r4((J_D + 9 - CZ) * OLD_VS)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -238,7 +267,7 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: 'waystation_inn_weathervane',
       socket: 'inn_weathervane_socket',
-      at: Object.freeze([0, r4((PLATE + 45) * VS), 0]),
+      at: Object.freeze([0, r4((PLATE + 45) * OLD_VS), 0]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -246,7 +275,7 @@ export const atomicSpec = Object.freeze({
       kind: 'door',
       node: 'waystation_inn_front_door',
       socket: 'inn_main_portal_socket',
-      at: Object.freeze([r4((CX - MAIN_DOOR_HW - 1 - CX) * VS), r4((GRADE + 15) * VS), r4((G_D - 10 - CZ) * VS)]),
+      at: Object.freeze([r4((CX - MAIN_DOOR_HW - 1 - CX) * OLD_VS), r4((GRADE + 15) * OLD_VS), r4((G_D - 10 - CZ) * OLD_VS)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -254,41 +283,48 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: 'waystation_inn_front_door',
       socket: 'inn_main_portal_socket',
-      at: Object.freeze([r4((CX - MAIN_DOOR_HW - 1 - CX) * VS), r4((GRADE + 15) * VS), r4((G_D - 10 - CZ) * VS)]),
+      at: Object.freeze([r4((CX - MAIN_DOOR_HW - 1 - CX) * OLD_VS), r4((GRADE + 15) * OLD_VS), r4((G_D - 10 - CZ) * OLD_VS)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
       id: 'inn_crossroad_milestone_plaque',
       kind: 'text',
       socket: 'inn_milestone_plaque_socket',
-      at: Object.freeze([r4((CX + MAIN_DOOR_HW + 10 - CX) * VS), r4((GRADE + 16) * VS), r4((G_D + 2 - CZ) * VS)]),
+      at: Object.freeze([r4((CX + MAIN_DOOR_HW + 10 - CX) * OLD_VS), r4((GRADE + 16) * OLD_VS), r4((G_D + 2 - CZ) * OLD_VS)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
   ]),
 });
 
 const C = Object.freeze({
+  // semantic: fieldstone_plinth_base
   plinthA: 0x52565c,
   plinthB: 0x656a70,
   plinthTrim: 0x858a8e,
   moss: 0x4b6340,
-  stoneMain: 0xb6b0a2,
-  stoneSec: 0xa19b8d,
+  // semantic: dressed_roadhouse_ashlar (1-voxel fine paint)
+  stoneMain: paint('ashlar', 0xb6b0a2),
+  stoneSec: paint('ashlar', 0xa19b8d),
   quoinDark: 0x767268,
-  quoinLight: 0xd0c9ba,
-  plasterMain: 0xe6dcc8,
-  plasterWarm: 0xd8ccb4,
+  quoinLight: paint('ashlar', 0xd0c9ba),
+  // semantic: jettied_lime_plaster (1-voxel fine paint)
+  plasterMain: paint('plaster', 0xe6dcc8),
+  plasterWarm: paint('plaster', 0xd8ccb4),
+  // semantic: seasoned_oak_half_timber
   timberDark: 0x452d1d,
   timberMid: 0x66442b,
-  timberPlank: 0x7d583a,
+  timberPlank: paint('timber', 0x7d583a),
   timberLight: 0x99704c,
   shutterGreen: 0x2d5943,
-  tileMain: 0x9c452c,
-  tileDark: 0x7d3420,
-  tileLight: 0xb5573a,
+  // semantic: clay_terracotta_roof_tile (1-voxel fine paint)
+  tileMain: paint('tile', 0x9c452c),
+  tileDark: paint('tile', 0x7d3420),
+  tileLight: paint('tile', 0xb5573a),
   tileRidge: 0x632818,
-  chimneyStone: 0x6d6962,
+  // semantic: hearth_chimney_stone
+  chimneyStone: paint('ashlar', 0x6d6962),
   chimneyCap: 0x8f8a80,
+  // semantic: forged_iron_and_bronze_signage
   ironDark: 0x2a2e33,
   ironMid: 0x454c54,
   bronzeMid: 0xa67c37,
@@ -864,7 +900,8 @@ function bindNamedKineticNodes(handle, kineticParts) {
 
 export function build(id = entryId, ctx = {}) {
   const lod = ctx?.lod ?? ctx?.lodLevel ?? 0;
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const rawGrid = grid(SDIM_X, SDIM_Y, SDIM_Z, VS);
+  const g = makeScaledGrid(rawGrid);
   const glassSpecs = [];
   const clothSpecs = [];
 
@@ -899,16 +936,45 @@ export function build(id = entryId, ctx = {}) {
   buildSteepRedTileGableRoofAndDormer(g, glassSpecs);
   buildKineticMechanisms(g);
 
-  const { offX, offY, offZ } = measureOffsets(g);
-  const mX = (vx) => r4((vx + 0.5) * VS + offX);
-  const mY = (vy) => r4(vy * VS + offY);
-  const mZ = (vz) => r4((vz + 0.5) * VS + offZ);
+  // Native 0.0625m ArchitecturalRelief on South Crossroad Portal & North Rear Portal
+  const wfFront = wallFrame(rawGrid, 'front', sc1(G_D));
+  archRing(wfFront, {
+    center: sc0(CX),
+    spring: sc0(GRADE + 18),
+    radius: Math.round(MAIN_DOOR_HW * SCALE_S),
+    thickness: Math.round(3 * SCALE_S),
+    depth: Math.round(2 * SCALE_S),
+    stone: C.quoinLight,
+    joint: C.quoinDark,
+    key: C.bronzeBright,
+  });
+  steppedPier(wfFront, {
+    center: sc0(CX - MAIN_DOOR_HW - 5),
+    base: sc0(GRADE),
+    spring: sc0(FLOOR2 - 4),
+    half: Math.round(2 * SCALE_S),
+    stone: C.quoinLight,
+    trim: C.quoinDark,
+  });
+  steppedPier(wfFront, {
+    center: sc0(CX + MAIN_DOOR_HW + 5),
+    base: sc0(GRADE),
+    spring: sc0(FLOOR2 - 4),
+    half: Math.round(2 * SCALE_S),
+    stone: C.quoinLight,
+    trim: C.quoinDark,
+  });
+
+  const { offX, offY, offZ } = measureOffsets(rawGrid);
+  const mX = (vx) => r4((vx * SCALE_S + 0.5 * SCALE_S) * VS + offX);
+  const mY = (vy) => r4(vy * SCALE_S * VS + offY);
+  const mZ = (vz) => r4((vz * SCALE_S + 0.5 * SCALE_S) * VS + offZ);
 
   const glassPanes = Object.freeze(
     glassSpecs.map((p) => {
       const item = {
         position: Object.freeze([mX(p.vx), mY(p.vy), mZ(p.vz)]),
-        size: Object.freeze([r4(p.wVox * VS), r4(p.hVox * VS)]),
+        size: Object.freeze([r4(p.wVox * SCALE_S * VS), r4(p.hVox * SCALE_S * VS)]),
         tint: p.tint,
       };
       if (p.rotY) item.rotation = Object.freeze([0, r4(p.rotY), 0]);
@@ -957,9 +1023,9 @@ export function build(id = entryId, ctx = {}) {
     }),
   ]);
 
-  ctx.inspectGrid?.(g, 'root');
+  ctx.inspectGrid?.(rawGrid, 'root');
 
-  const handle = finish(id, g, { ...ctx, lodLevel: lod }, {
+  const handle = finish(id, rawGrid, { ...ctx, lodLevel: lod }, {
     facadePlan,
     interiorMeta,
     shellSpec: SHELL_SPEC,

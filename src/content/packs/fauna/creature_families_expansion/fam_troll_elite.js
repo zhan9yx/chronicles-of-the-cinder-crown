@@ -680,7 +680,6 @@ function buildTrollEliteRig(id = ASSET_ID, ctx = {}) {
   }
 
   const handle = rigHandle.complete();
-  handle.sockets = CREATURE_SOCKETS;
   handle.groundOffsetY = 0;
 
   if (ctx.scope?.onDispose) {

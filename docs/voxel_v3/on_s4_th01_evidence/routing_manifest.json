@@ -1,0 +1,30 @@
+{
+  "wave": "TH01",
+  "section": "C_TH",
+  "entries": [
+    {
+      "id": "c4_as_wep_astrolabe_censer_flail_mace",
+      "relPath": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p3w_wep_astrolabe_censer_flail_mace.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c3_ca_wep_mithril_inlaid_greataxe",
+      "relPath": "src/content/packs/cultures/commonwealth_copperanvil/p3w_wep_mithril_inlaid_greataxe.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c4_ca_wep_runic_forge_maul_hammer",
+      "relPath": "src/content/packs/cultures/copperanvil_deepforge_railworks/p3w_wep_runic_forge_maul_hammer.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c4_gh_wep_brass_basket_naval_cutlass",
+      "relPath": "src/content/packs/cultures/greyharbor_shipyard_admiralty/p3w_wep_brass_basket_naval_cutlass.js",
+      "packId": null,
+      "category": null
+    }
+  ]
+}

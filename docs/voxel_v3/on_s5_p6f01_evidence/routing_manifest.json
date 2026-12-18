@@ -1,0 +1,31 @@
+{
+  "wave": "P6F01",
+  "track": "C",
+  "baselineRef": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "entries": [
+    {
+      "id": "c7_life_bamboo_long_fishing_rod",
+      "relPath": "src/content/packs/flora/seasonal_crops_orchards_fish/p6f_c7_life_bamboo_long_fishing_rod.js",
+      "packDir": "src/content/packs/flora/seasonal_crops_orchards_fish",
+      "note": "prop"
+    },
+    {
+      "id": "c7_life_float_bait_tackle_box",
+      "relPath": "src/content/packs/flora/seasonal_crops_orchards_fish/p6f_c7_life_float_bait_tackle_box.js",
+      "packDir": "src/content/packs/flora/seasonal_crops_orchards_fish",
+      "note": "prop"
+    },
+    {
+      "id": "c7_life_bankside_landing_net",
+      "relPath": "src/content/packs/flora/seasonal_crops_orchards_fish/p6f_c7_life_bankside_landing_net.js",
+      "packDir": "src/content/packs/flora/seasonal_crops_orchards_fish",
+      "note": "prop"
+    },
+    {
+      "id": "c7_life_twinblade_wool_shears",
+      "relPath": "src/content/packs/flora/seasonal_crops_orchards_fish/p6f_c7_life_twinblade_wool_shears.js",
+      "packDir": "src/content/packs/flora/seasonal_crops_orchards_fish",
+      "note": "prop"
+    }
+  ]
+}

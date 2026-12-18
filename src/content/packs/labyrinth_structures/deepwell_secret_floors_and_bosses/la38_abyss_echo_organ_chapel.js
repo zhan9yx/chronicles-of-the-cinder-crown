@@ -6,7 +6,7 @@
 // windows, bronze chandeliers & organ music-stand lamps.
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_dws_enc_abyss_echo_organ_chapel';
 
@@ -50,6 +50,27 @@ const PALETTE = Object.freeze({
   goldPipe: 0xd1ab54,
   copperSpire: 0x456e65,
   lanternGlow: 0xffd782,
+});
+
+// Per-voxel 0.0625m surface craft shaders (semantic materials aligned to semantic_material_table.json)
+const SURF = Object.freeze({
+  basaltDark: paint('ashlar', PALETTE.basaltDark), // semantic: stone
+  basaltMid: paint('ashlar', PALETTE.basaltMid), // semantic: stone
+  basaltLight: paint('ashlar', PALETTE.basaltLight), // semantic: ashlar
+  stoneTrim: paint('ashlar', PALETTE.stoneTrim), // semantic: ashlar
+  stoneJoint: paint('ashlar', PALETTE.stoneJoint), // semantic: stone
+  slateDark: paint('tile', PALETTE.slateDark), // semantic: tile
+  slateMid: paint('tile', PALETTE.slateMid), // semantic: tile
+  oakDark: paint('timber', PALETTE.oakDark), // semantic: timber
+  oakMid: paint('timber', PALETTE.oakMid), // semantic: timber
+  oakWarm: paint('timber', PALETTE.oakWarm), // semantic: timber
+  purpleRoyal: paint('silk', PALETTE.purpleRoyal), // semantic: fabric
+  crimsonAisle: paint('silk', PALETTE.crimsonAisle), // semantic: fabric
+  bronzeDark: paint('metal', PALETTE.bronzeDark), // semantic: brass
+  bronzeMid: paint('metal', PALETTE.bronzeMid), // semantic: brass
+  goldPipe: paint('metal', PALETTE.goldPipe), // semantic: brass
+  copperSpire: paint('metal', PALETTE.copperSpire), // semantic: brass
+  lanternGlow: PALETTE.lanternGlow, // semantic: emissive_rune
 });
 
 export const facadePlan = Object.freeze({
@@ -166,8 +187,8 @@ function measureOccupiedCenter(g) {
 }
 
 function buildBronzeChandelier(g, x, y, z, chainLen = 14) {
-  g.box(x, y + 3, z, x, y + 3 + chainLen, z, PALETTE.bronzeDark, 'metal');
-  g.box(x - 6, y, z - 6, x + 6, y + 2, z + 6, PALETTE.bronzeMid, 'metal');
+  g.box(x, y + 3, z, x, y + 3 + chainLen, z, SURF.bronzeDark, 'metal');
+  g.box(x - 6, y, z - 6, x + 6, y + 2, z + 6, SURF.bronzeMid, 'metal');
   g.clearBox(x - 4, y, z - 4, x + 4, y + 2, z + 4);
   for (const [dx, dz] of [
     [-5, 0],
@@ -175,15 +196,15 @@ function buildBronzeChandelier(g, x, y, z, chainLen = 14) {
     [0, -5],
     [0, 5],
   ]) {
-    g.box(x + dx - 1, y + 3, z + dz - 1, x + dx + 1, y + 5, z + dz + 1, PALETTE.lanternGlow, 'emissive_lamp');
+    g.box(x + dx - 1, y + 3, z + dz - 1, x + dx + 1, y + 5, z + dz + 1, SURF.lanternGlow, 'emissive_lamp');
   }
 }
 
 function buildCandelabraLamp(g, x, baseY, z, shaftH = 16) {
-  g.box(x - 2, baseY, z - 2, x + 2, baseY + 2, z + 2, PALETTE.bronzeDark, 'metal');
-  g.box(x, baseY + 3, z, x, baseY + shaftH, z, PALETTE.bronzeMid, 'metal');
-  g.box(x - 2, baseY + shaftH + 1, z - 2, x + 2, baseY + shaftH + 2, z + 2, PALETTE.goldPipe, 'metal');
-  g.box(x - 1, baseY + shaftH + 3, z - 1, x + 1, baseY + shaftH + 6, z + 1, PALETTE.lanternGlow, 'emissive_lamp');
+  g.box(x - 2, baseY, z - 2, x + 2, baseY + 2, z + 2, SURF.bronzeDark, 'metal');
+  g.box(x, baseY + 3, z, x, baseY + shaftH, z, SURF.bronzeMid, 'metal');
+  g.box(x - 2, baseY + shaftH + 1, z - 2, x + 2, baseY + shaftH + 2, z + 2, SURF.goldPipe, 'metal');
+  g.box(x - 1, baseY + shaftH + 3, z - 1, x + 1, baseY + shaftH + 6, z + 1, SURF.lanternGlow, 'emissive_lamp');
 }
 
 function buildGothicLancetWindow(g, { face, plane, centerU, y0, halfW, height, paneRecords, tint = 0xcfdce8 }) {
@@ -197,13 +218,13 @@ function buildGothicLancetWindow(g, { face, plane, centerU, y0, halfW, height, p
     const zMin = Math.min(plane - 5, plane + outDir * proj);
     const zMax = Math.max(plane - 5, plane + outDir * proj);
     g.clearBox(centerU - halfW, y0, zMin, centerU + halfW, y1, zMax);
-    g.box(centerU - halfW - 2, y0 - 2, plane - 2, centerU + halfW + 2, y0 - 1, plane + outDir * (proj + 1), PALETTE.stoneTrim);
-    g.box(centerU - halfW - 2, y1 + 1, plane - 2, centerU + halfW + 2, y1 + 3, plane + outDir * (proj + 1), PALETTE.stoneTrim);
-    g.box(centerU - halfW - 2, y0, plane - 1, centerU - halfW, y1, plane + outDir * proj, PALETTE.basaltLight);
-    g.box(centerU + halfW, y0, plane - 1, centerU + halfW + 2, y1, plane + outDir * proj, PALETTE.basaltLight);
+    g.box(centerU - halfW - 2, y0 - 2, plane - 2, centerU + halfW + 2, y0 - 1, plane + outDir * (proj + 1), SURF.stoneTrim);
+    g.box(centerU - halfW - 2, y1 + 1, plane - 2, centerU + halfW + 2, y1 + 3, plane + outDir * (proj + 1), SURF.stoneTrim);
+    g.box(centerU - halfW - 2, y0, plane - 1, centerU - halfW, y1, plane + outDir * proj, SURF.basaltLight);
+    g.box(centerU + halfW, y0, plane - 1, centerU + halfW + 2, y1, plane + outDir * proj, SURF.basaltLight);
     // Gothic bronze tracery mullions
-    g.box(centerU, y0, plane, centerU, y1, plane + outDir * (proj - 1), PALETTE.bronzeDark, 'metal');
-    g.box(centerU - halfW, midY, plane, centerU + halfW, midY, plane + outDir * (proj - 1), PALETTE.bronzeDark, 'metal');
+    g.box(centerU, y0, plane, centerU, y1, plane + outDir * (proj - 1), SURF.bronzeDark, 'metal');
+    g.box(centerU - halfW, midY, plane, centerU + halfW, midY, plane + outDir * (proj - 1), SURF.bronzeDark, 'metal');
     paneRecords.push({
       x: centerU,
       y: (y0 + y1) * 0.5,
@@ -217,12 +238,12 @@ function buildGothicLancetWindow(g, { face, plane, centerU, y0, halfW, height, p
     const xMin = Math.min(plane - 5, plane + outDir * proj);
     const xMax = Math.max(plane - 5, plane + outDir * proj);
     g.clearBox(xMin, y0, centerU - halfW, xMax, y1, centerU + halfW);
-    g.box(plane - 2, y0 - 2, centerU - halfW - 2, plane + outDir * (proj + 1), y0 - 1, centerU + halfW + 2, PALETTE.stoneTrim);
-    g.box(plane - 2, y1 + 1, centerU - halfW - 2, plane + outDir * (proj + 1), y1 + 3, centerU + halfW + 2, PALETTE.stoneTrim);
-    g.box(plane - 1, y0, centerU - halfW - 2, plane + outDir * proj, y1, centerU - halfW, PALETTE.basaltLight);
-    g.box(plane - 1, y0, centerU + halfW, plane + outDir * proj, y1, centerU + halfW + 2, PALETTE.basaltLight);
-    g.box(plane, y0, centerU, plane + outDir * (proj - 1), y1, centerU, PALETTE.bronzeDark, 'metal');
-    g.box(plane, midY, centerU - halfW, plane + outDir * (proj - 1), midY, centerU + halfW, PALETTE.bronzeDark, 'metal');
+    g.box(plane - 2, y0 - 2, centerU - halfW - 2, plane + outDir * (proj + 1), y0 - 1, centerU + halfW + 2, SURF.stoneTrim);
+    g.box(plane - 2, y1 + 1, centerU - halfW - 2, plane + outDir * (proj + 1), y1 + 3, centerU + halfW + 2, SURF.stoneTrim);
+    g.box(plane - 1, y0, centerU - halfW - 2, plane + outDir * proj, y1, centerU - halfW, SURF.basaltLight);
+    g.box(plane - 1, y0, centerU + halfW, plane + outDir * proj, y1, centerU + halfW + 2, SURF.basaltLight);
+    g.box(plane, y0, centerU, plane + outDir * (proj - 1), y1, centerU, SURF.bronzeDark, 'metal');
+    g.box(plane, midY, centerU - halfW, plane + outDir * (proj - 1), midY, centerU + halfW, SURF.bronzeDark, 'metal');
     paneRecords.push({
       x: plane + outDir * (proj - 1),
       y: (y0 + y1) * 0.5,
@@ -249,31 +270,31 @@ export function build(id = entryId, ctx = {}) {
   // 1. Abyssal Basalt Chapel Plinth & Ceremonial Front Approach Steps (100% grounded to gy = 0)
   g.box(A - 10, 0, C - 8, B + 10, 6, D_WALL + 8, PALETTE.basaltDark);
   g.box(A - 7, 7, C - 6, B + 7, GRADE - 2, D_WALL + 6, PALETTE.basaltMid);
-  g.box(A - 5, GRADE - 1, C - 4, B + 5, GRADE, D_WALL + 4, PALETTE.stoneTrim);
+  g.box(A - 5, GRADE - 1, C - 4, B + 5, GRADE, D_WALL + 4, SURF.stoneTrim);
 
   // Front ceremonial stepped stone approach (grounded to gy = 0)
   for (let s = 0; s < 4; s++) {
     const sy = GRADE - 1 - s * 2;
     const hw = 22 + s * 2;
     const z0 = D_WALL + 5 + s * 3;
-    g.box(MID_X - hw, 0, z0, MID_X + hw, sy, z0 + 2, s % 2 === 0 ? PALETTE.stoneTrim : PALETTE.basaltLight);
+    g.box(MID_X - hw, 0, z0, MID_X + hw, sy, z0 + 2, s % 2 === 0 ? SURF.stoneTrim : SURF.basaltLight);
   }
 
   // 2. Main 2-Story Dark Ashlar Gothic Chapel Walls (FLOOR1_Y .. PLATE)
-  g.box(A, FLOOR1_Y + 1, C, B, PLATE, C + 5, PALETTE.basaltMid);
-  g.box(A, FLOOR1_Y + 1, D_WALL - 5, B, PLATE, D_WALL, PALETTE.basaltMid);
-  g.box(A, FLOOR1_Y + 1, C, A + 5, PLATE, D_WALL, PALETTE.basaltMid);
-  g.box(B - 5, FLOOR1_Y + 1, C, B, PLATE, D_WALL, PALETTE.basaltMid);
+  g.box(A, FLOOR1_Y + 1, C, B, PLATE, C + 5, SURF.basaltMid);
+  g.box(A, FLOOR1_Y + 1, D_WALL - 5, B, PLATE, D_WALL, SURF.basaltMid);
+  g.box(A, FLOOR1_Y + 1, C, A + 5, PLATE, D_WALL, SURF.basaltMid);
+  g.box(B - 5, FLOOR1_Y + 1, C, B, PLATE, D_WALL, SURF.basaltMid);
 
   // Interior polished basalt nave floor with crimson sacred aisle carpet
   g.box(A + 5, FLOOR1_Y - 1, C + 5, B - 5, FLOOR1_Y, D_WALL - 5, PALETTE.basaltDark);
-  g.box(MID_X - 10, FLOOR1_Y, C + 20, MID_X + 10, FLOOR1_Y, D_WALL - 4, PALETTE.crimsonAisle);
+  g.box(MID_X - 10, FLOOR1_Y, C + 20, MID_X + 10, FLOOR1_Y, D_WALL - 4, SURF.crimsonAisle);
 
   // Bold horizontal stone string-courses & cornice bands on all 4 facades
   for (const [by, col, proj] of [
-    [FLOOR1_Y + 8, PALETTE.stoneTrim, 3],
-    [FLOOR2_Y - 2, PALETTE.stoneTrim, 4],
-    [PLATE - 4, PALETTE.stoneTrim, 5],
+    [FLOOR1_Y + 8, SURF.stoneTrim, 3],
+    [FLOOR2_Y - 2, SURF.stoneTrim, 4],
+    [PLATE - 4, SURF.stoneTrim, 5],
   ]) {
     g.box(A - proj, by, C - proj, B + proj, by + 2, C + 1, col);
     g.box(A - proj, by, D_WALL - 1, B + proj, by + 2, D_WALL + proj, col);
@@ -286,32 +307,32 @@ export function build(id = entryId, ctx = {}) {
   const sideBayZs = [42, 75, 109, 142];
 
   for (const pz of sidePierZs) {
-    steppedPier(leftStamp, { center: pz, base: 0, spring: PLATE - 3, half: 3, stone: PALETTE.basaltDark, trim: PALETTE.stoneTrim });
-    steppedPier(rightStamp, { center: pz, base: 0, spring: PLATE - 3, half: 3, stone: PALETTE.basaltDark, trim: PALETTE.stoneTrim });
+    steppedPier(leftStamp, { center: pz, base: 0, spring: PLATE - 3, half: 3, stone: SURF.basaltDark, trim: SURF.stoneTrim });
+    steppedPier(rightStamp, { center: pz, base: 0, spring: PLATE - 3, half: 3, stone: SURF.basaltDark, trim: SURF.stoneTrim });
     // Outer freestanding Gothic flying-buttress piers + stepped flying arch flyers (gy = 0)
-    g.box(A - 14, 0, pz - 3, A - 8, FLOOR2_Y + 12, pz + 3, PALETTE.basaltDark);
-    g.box(A - 13, FLOOR2_Y + 13, pz - 2, A - 9, PLATE - 6, pz + 2, PALETTE.basaltLight);
-    g.box(A - 12, PLATE - 5, pz - 1, A - 10, PLATE + 4, pz + 1, PALETTE.stoneTrim);
+    g.box(A - 14, 0, pz - 3, A - 8, FLOOR2_Y + 12, pz + 3, SURF.basaltDark);
+    g.box(A - 13, FLOOR2_Y + 13, pz - 2, A - 9, PLATE - 6, pz + 2, SURF.basaltLight);
+    g.box(A - 12, PLATE - 5, pz - 1, A - 10, PLATE + 4, pz + 1, SURF.stoneTrim);
     // Flying arch strut bridging outer pier to upper nave wall
     for (let dx = 0; dx <= 8; dx++) {
       const fy = FLOOR2_Y + 16 + Math.round(dx * 1.4);
-      g.box(A - 9 + dx, fy, pz - 1, A - 8 + dx, fy + 3, pz + 1, PALETTE.stoneTrim);
+      g.box(A - 9 + dx, fy, pz - 1, A - 8 + dx, fy + 3, pz + 1, SURF.stoneTrim);
     }
 
-    g.box(B + 8, 0, pz - 3, B + 14, FLOOR2_Y + 12, pz + 3, PALETTE.basaltDark);
-    g.box(B + 9, FLOOR2_Y + 13, pz - 2, B + 13, PLATE - 6, pz + 2, PALETTE.basaltLight);
-    g.box(B + 10, PLATE - 5, pz - 1, B + 12, PLATE + 4, pz + 1, PALETTE.stoneTrim);
+    g.box(B + 8, 0, pz - 3, B + 14, FLOOR2_Y + 12, pz + 3, SURF.basaltDark);
+    g.box(B + 9, FLOOR2_Y + 13, pz - 2, B + 13, PLATE - 6, pz + 2, SURF.basaltLight);
+    g.box(B + 10, PLATE - 5, pz - 1, B + 12, PLATE + 4, pz + 1, SURF.stoneTrim);
     for (let dx = 0; dx <= 8; dx++) {
       const fy = FLOOR2_Y + 16 + Math.round(dx * 1.4);
-      g.box(B + 8 - dx, fy, pz - 1, B + 9 - dx, fy + 3, pz + 1, PALETTE.stoneTrim);
+      g.box(B + 8 - dx, fy, pz - 1, B + 9 - dx, fy + 3, pz + 1, SURF.stoneTrim);
     }
   }
 
   // Rear apse stepped buttresses & organ-loft projections (gy = 0)
   for (const px of [A + 4, A + 34, MID_X - 18, MID_X + 18, B - 34, B - 4]) {
-    steppedPier(rearStamp, { center: px, base: 0, spring: PLATE - 3, half: 3, stone: PALETTE.basaltDark, trim: PALETTE.stoneTrim });
-    g.box(px - 2, 0, C - 8, px + 2, FLOOR2_Y + 10, C - 2, PALETTE.basaltDark);
-    g.box(px - 1, FLOOR2_Y + 11, C - 6, px + 1, PLATE - 2, C - 1, PALETTE.stoneTrim);
+    steppedPier(rearStamp, { center: px, base: 0, spring: PLATE - 3, half: 3, stone: SURF.basaltDark, trim: SURF.stoneTrim });
+    g.box(px - 2, 0, C - 8, px + 2, FLOOR2_Y + 10, C - 2, SURF.basaltDark);
+    g.box(px - 1, FLOOR2_Y + 11, C - 6, px + 1, PLATE - 2, C - 1, SURF.stoneTrim);
   }
 
   // 4. Twin Front Gothic Bell Towers & Pointed Spires Flanking Rose-Window Portal (gy = 0 .. SPIRE_TOP)
@@ -322,20 +343,20 @@ export function build(id = entryId, ctx = {}) {
   ]) {
     const tcx = Math.floor((tx0 + tx1) * 0.5);
     // Tower base & shaft grounded to gy = 0, soaring to TOWER_TOP
-    g.box(tx0, 0, D_WALL - 24, tx1, GRADE, D_WALL + 4, PALETTE.basaltDark);
-    g.box(tx0, PLATE, D_WALL - 24, tx1, TOWER_TOP, D_WALL - 20, PALETTE.basaltMid);
-    g.box(tx0, PLATE, D_WALL, tx1, TOWER_TOP, D_WALL + 4, PALETTE.basaltMid);
-    g.box(tx0, PLATE, D_WALL - 24, tx0 + 4, TOWER_TOP, D_WALL + 4, PALETTE.basaltMid);
-    g.box(tx1 - 4, PLATE, D_WALL - 24, tx1, TOWER_TOP, D_WALL + 4, PALETTE.basaltMid);
+    g.box(tx0, 0, D_WALL - 24, tx1, GRADE, D_WALL + 4, SURF.basaltDark);
+    g.box(tx0, PLATE, D_WALL - 24, tx1, TOWER_TOP, D_WALL - 20, SURF.basaltMid);
+    g.box(tx0, PLATE, D_WALL, tx1, TOWER_TOP, D_WALL + 4, SURF.basaltMid);
+    g.box(tx0, PLATE, D_WALL - 24, tx0 + 4, TOWER_TOP, D_WALL + 4, SURF.basaltMid);
+    g.box(tx1 - 4, PLATE, D_WALL - 24, tx1, TOWER_TOP, D_WALL + 4, SURF.basaltMid);
     // Tower cornice & corner Gothic pinnacles
-    g.box(tx0 - 2, TOWER_TOP - 3, D_WALL - 26, tx1 + 2, TOWER_TOP, D_WALL + 6, PALETTE.stoneTrim);
+    g.box(tx0 - 2, TOWER_TOP - 3, D_WALL - 26, tx1 + 2, TOWER_TOP, D_WALL + 6, SURF.stoneTrim);
     for (const [px, pz] of [
       [tx0, D_WALL - 24],
       [tx1, D_WALL - 24],
       [tx0, D_WALL + 4],
       [tx1, D_WALL + 4],
     ]) {
-      g.box(px - 2, TOWER_TOP + 1, pz - 2, px + 2, TOWER_TOP + 10, pz + 2, PALETTE.stoneTrim);
+      g.box(px - 2, TOWER_TOP + 1, pz - 2, px + 2, TOWER_TOP + 10, pz + 2, SURF.stoneTrim);
     }
     // Steep pointed copper-slate Gothic bell spire (TOWER_TOP .. SPIRE_TOP)
     const spireSteps = SPIRE_TOP - TOWER_TOP; // 44
@@ -343,10 +364,10 @@ export function build(id = entryId, ctx = {}) {
     for (let dy = 0; dy <= spireSteps; dy++) {
       const y = TOWER_TOP + dy;
       const half = Math.max(1, Math.round(14 * (1 - dy / spireSteps)));
-      const mat = dy % 3 === 0 ? PALETTE.copperSpire : PALETTE.slateDark;
+      const mat = dy % 3 === 0 ? SURF.copperSpire : SURF.slateDark;
       g.box(tcx - half, y, tcz - half, tcx + half, y, tcz + half, mat, dy % 3 === 0 ? 'metal' : undefined);
     }
-    g.box(tcx, SPIRE_TOP + 1, tcz, tcx, SPIRE_TOP + 6, tcz, PALETTE.goldPipe, 'metal');
+    g.box(tcx, SPIRE_TOP + 1, tcz, tcx, SPIRE_TOP + 6, tcz, SURF.goldPipe, 'metal');
 
     // Front & outer belfry lancet windows on each twin tower (2 per tower = 4)
     buildGothicLancetWindow(g, { face: 'front', plane: D_WALL + 4, centerU: tcx, y0: PLATE + 14, halfW: 5, height: 26, paneRecords, tint: 0xd4c8e8 });
@@ -364,7 +385,7 @@ export function build(id = entryId, ctx = {}) {
 
   // Front monumental pointed-arch open walkable portal + flanking piers
   for (const px of [A + 4, MID_X - 20, MID_X + 20, B - 4]) {
-    steppedPier(frontStamp, { center: px, base: 0, spring: PLATE - 3, half: 3, stone: PALETTE.basaltDark, trim: PALETTE.stoneTrim });
+    steppedPier(frontStamp, { center: px, base: 0, spring: PLATE - 3, half: 3, stone: SURF.basaltDark, trim: SURF.stoneTrim });
   }
   for (let dx = -13; dx <= 13; dx++) {
     const archH = 28 + Math.floor(Math.sqrt(Math.max(0, 169 - dx * dx)));
@@ -376,9 +397,9 @@ export function build(id = entryId, ctx = {}) {
     radius: 13,
     thickness: 4,
     depth: 4,
-    stone: PALETTE.stoneTrim,
-    joint: PALETTE.stoneJoint,
-    key: PALETTE.goldPipe,
+    stone: SURF.stoneTrim,
+    joint: SURF.stoneJoint,
+    key: SURF.goldPipe,
   });
 
   // Grand Front Gothic Rose Window above the portal (y = FLOOR2_Y + 10 .. FLOOR2_Y + 38)
@@ -397,14 +418,14 @@ export function build(id = entryId, ctx = {}) {
     radius: roseR,
     thickness: 3,
     depth: 3,
-    stone: PALETTE.stoneTrim,
-    joint: PALETTE.stoneJoint,
-    key: PALETTE.goldPipe,
+    stone: SURF.stoneTrim,
+    joint: SURF.stoneJoint,
+    key: SURF.goldPipe,
   });
   // Radial bronze rose-window tracery spokes
-  g.box(MID_X, roseY - roseR, D_WALL, MID_X, roseY + roseR, D_WALL + 2, PALETTE.bronzeMid, 'metal');
-  g.box(MID_X - roseR, roseY, D_WALL, MID_X + roseR, roseY, D_WALL + 2, PALETTE.bronzeMid, 'metal');
-  g.box(MID_X - 3, roseY - 3, D_WALL, MID_X + 3, roseY + 3, D_WALL + 2, PALETTE.goldPipe, 'metal');
+  g.box(MID_X, roseY - roseR, D_WALL, MID_X, roseY + roseR, D_WALL + 2, SURF.bronzeMid, 'metal');
+  g.box(MID_X - roseR, roseY, D_WALL, MID_X + roseR, roseY, D_WALL + 2, SURF.bronzeMid, 'metal');
+  g.box(MID_X - 3, roseY - 3, D_WALL, MID_X + 3, roseY + 3, D_WALL + 2, SURF.goldPipe, 'metal');
   paneRecords.push({
     x: MID_X,
     y: roseY,
@@ -425,24 +446,24 @@ export function build(id = entryId, ctx = {}) {
     const xR = B + 4 - inset;
     if (xL > xR) break;
 
-    const tileMat = dy % 2 === 0 ? PALETTE.slateDark : PALETTE.slateMid;
+    const tileMat = dy % 2 === 0 ? SURF.slateDark : PALETTE.slateMid;
     g.box(xL, y, C - 4, Math.min(xL + 4, xR), y, D_WALL + 4, tileMat);
     g.box(Math.max(xR - 4, xL), y, C - 4, xR, y, D_WALL + 4, tileMat);
 
     // Front & Rear solid Gothic gable walls
     if (xL + 4 <= xR - 4) {
-      g.box(xL + 4, y, C, xR - 4, y, C + 4, PALETTE.basaltMid);
-      g.box(xL + 4, y, D_WALL - 4, xR - 4, y, D_WALL, PALETTE.basaltMid);
+      g.box(xL + 4, y, C, xR - 4, y, C + 4, SURF.basaltMid);
+      g.box(xL + 4, y, D_WALL - 4, xR - 4, y, D_WALL, SURF.basaltMid);
       if (dy % 12 === 0) {
-        g.box(xL + 3, y, C - 2, xR - 3, y + 1, C, PALETTE.stoneTrim);
-        g.box(xL + 3, y, D_WALL, xR - 3, y + 1, D_WALL + 2, PALETTE.stoneTrim);
+        g.box(xL + 3, y, C - 2, xR - 3, y + 1, C, SURF.stoneTrim);
+        g.box(xL + 3, y, D_WALL, xR - 3, y + 1, D_WALL + 2, SURF.stoneTrim);
       }
     }
   }
   // Ornate gilded-bronze Gothic roof ridge crest
-  g.box(MID_X - 2, RIDGE, C - 4, MID_X + 2, RIDGE + 3, D_WALL + 4, PALETTE.bronzeDark, 'metal');
+  g.box(MID_X - 2, RIDGE, C - 4, MID_X + 2, RIDGE + 3, D_WALL + 4, SURF.bronzeDark, 'metal');
   for (const fz of [C + 6, 75, 109, 142, D_WALL - 6]) {
-    g.box(MID_X, RIDGE + 4, fz, MID_X, RIDGE + 10, fz, PALETTE.goldPipe, 'metal');
+    g.box(MID_X, RIDGE + 4, fz, MID_X, RIDGE + 10, fz, SURF.goldPipe, 'metal');
   }
 
   // 6. Gothic Lancet Pass-Through Real Glass Windows Across All 4 Facades (29 total >= 22)
@@ -499,18 +520,18 @@ export function build(id = entryId, ctx = {}) {
   // 8. True 2-Story Walkable Interior: Giant Rear Pipe Organ, 1F Nave Pews, Staircase & 2F Choir Mezzanine
   // Giant 2-story bronze/gilded cathedral pipe-organ array at the rear apse (C + 6 .. C + 20)
   g.box(MID_X - 38, FLOOR1_Y + 1, C + 6, MID_X + 38, FLOOR1_Y + 26, C + 18, PALETTE.oakDark);
-  g.box(MID_X - 36, FLOOR1_Y + 27, C + 7, MID_X + 36, FLOOR1_Y + 30, C + 19, PALETTE.bronzeMid, 'metal');
+  g.box(MID_X - 36, FLOOR1_Y + 27, C + 7, MID_X + 36, FLOOR1_Y + 30, C + 19, SURF.bronzeMid, 'metal');
   // 15 towering symmetrical bronze & gilded-gold organ pipes soaring past 2F into the vault!
   for (let i = -7; i <= 7; i++) {
     const px = MID_X + i * 5;
     const pipeH = 88 - Math.abs(i) * 6;
-    const pipeMat = i % 2 === 0 ? PALETTE.goldPipe : PALETTE.bronzeMid;
+    const pipeMat = i % 2 === 0 ? SURF.goldPipe : SURF.bronzeMid;
     g.box(px - 1, FLOOR1_Y + 31, C + 9, px + 1, FLOOR1_Y + 31 + pipeH, C + 13, pipeMat, 'metal');
   }
   // Organ keyboard console manuals & bench directly in front of the pipe array
-  g.box(MID_X - 14, FLOOR1_Y + 1, C + 20, MID_X + 14, FLOOR1_Y + 12, C + 28, PALETTE.oakDark);
-  g.box(MID_X - 12, FLOOR1_Y + 13, C + 21, MID_X + 12, FLOOR1_Y + 15, C + 27, PALETTE.stoneTrim);
-  g.box(MID_X - 10, FLOOR1_Y + 1, C + 32, MID_X + 10, FLOOR1_Y + 7, C + 36, PALETTE.oakMid);
+  g.box(MID_X - 14, FLOOR1_Y + 1, C + 20, MID_X + 14, FLOOR1_Y + 12, C + 28, SURF.oakDark);
+  g.box(MID_X - 12, FLOOR1_Y + 13, C + 21, MID_X + 12, FLOOR1_Y + 15, C + 27, SURF.stoneTrim);
+  g.box(MID_X - 10, FLOOR1_Y + 1, C + 32, MID_X + 10, FLOOR1_Y + 7, C + 36, SURF.oakMid);
   // Organ music-stand candelabra lamps flanking the keyboard console
   buildCandelabraLamp(g, MID_X - 18, FLOOR1_Y + 1, C + 24, 16);
   buildCandelabraLamp(g, MID_X + 18, FLOOR1_Y + 1, C + 24, 16);
@@ -518,9 +539,9 @@ export function build(id = entryId, ctx = {}) {
   // Story 1: Dark-oak chapel pews lining both sides of the crimson central aisle
   for (const pz of [70, 92, 114, 136]) {
     g.box(A + 14, FLOOR1_Y + 1, pz, MID_X - 14, FLOOR1_Y + 8, pz + 6, PALETTE.oakDark);
-    g.box(A + 14, FLOOR1_Y + 9, pz, MID_X - 14, FLOOR1_Y + 13, pz + 2, PALETTE.oakMid);
+    g.box(A + 14, FLOOR1_Y + 9, pz, MID_X - 14, FLOOR1_Y + 13, pz + 2, SURF.oakMid);
     g.box(MID_X + 14, FLOOR1_Y + 1, pz, B - 14, FLOOR1_Y + 8, pz + 6, PALETTE.oakDark);
-    g.box(MID_X + 14, FLOOR1_Y + 9, pz, B - 14, FLOOR1_Y + 13, pz + 2, PALETTE.oakMid);
+    g.box(MID_X + 14, FLOOR1_Y + 9, pz, B - 14, FLOOR1_Y + 13, pz + 2, SURF.oakMid);
   }
 
   // Story 2: U-Shaped Walkable Choir Gallery Mezzanine & Organ Bellows Consoles (y = FLOOR2_Y)
@@ -529,21 +550,21 @@ export function build(id = entryId, ctx = {}) {
   g.box(B - 28, FLOOR2_Y - 2, C + 32, B - 5, FLOOR2_Y, D_WALL - 5, PALETTE.oakDark);
   g.box(A + 5, FLOOR2_Y - 2, D_WALL - 30, B - 5, FLOOR2_Y, D_WALL - 5, PALETTE.oakDark);
   // Carved stone & oak choir gallery railings overlooking the central nave
-  g.box(A + 27, FLOOR2_Y + 1, C + 32, A + 28, FLOOR2_Y + 11, D_WALL - 30, PALETTE.stoneTrim);
-  g.box(B - 28, FLOOR2_Y + 1, C + 32, B - 27, FLOOR2_Y + 11, D_WALL - 30, PALETTE.stoneTrim);
-  g.box(A + 28, FLOOR2_Y + 1, D_WALL - 30, B - 28, FLOOR2_Y + 11, D_WALL - 29, PALETTE.stoneTrim);
+  g.box(A + 27, FLOOR2_Y + 1, C + 32, A + 28, FLOOR2_Y + 11, D_WALL - 30, SURF.stoneTrim);
+  g.box(B - 28, FLOOR2_Y + 1, C + 32, B - 27, FLOOR2_Y + 11, D_WALL - 30, SURF.stoneTrim);
+  g.box(A + 28, FLOOR2_Y + 1, D_WALL - 30, B - 28, FLOOR2_Y + 11, D_WALL - 29, SURF.stoneTrim);
   // Twin wooden organ bellows & wind-chest control consoles on the 2F side choir galleries
-  g.box(A + 8, FLOOR2_Y + 1, C + 38, A + 22, FLOOR2_Y + 14, C + 58, PALETTE.oakMid);
-  g.box(A + 10, FLOOR2_Y + 15, C + 42, A + 20, FLOOR2_Y + 18, C + 54, PALETTE.bronzeMid, 'metal');
-  g.box(B - 22, FLOOR2_Y + 1, C + 38, B - 8, FLOOR2_Y + 14, C + 58, PALETTE.oakMid);
-  g.box(B - 20, FLOOR2_Y + 15, C + 42, B - 10, FLOOR2_Y + 18, C + 54, PALETTE.bronzeMid, 'metal');
+  g.box(A + 8, FLOOR2_Y + 1, C + 38, A + 22, FLOOR2_Y + 14, C + 58, SURF.oakMid);
+  g.box(A + 10, FLOOR2_Y + 15, C + 42, A + 20, FLOOR2_Y + 18, C + 54, SURF.bronzeMid, 'metal');
+  g.box(B - 22, FLOOR2_Y + 1, C + 38, B - 8, FLOOR2_Y + 14, C + 58, SURF.oakMid);
+  g.box(B - 20, FLOOR2_Y + 15, C + 42, B - 10, FLOOR2_Y + 18, C + 54, SURF.bronzeMid, 'metal');
 
   // Open walkable stone staircase ascending along South-West wall from 1F to 2F choir gallery
   for (let step = 0; step < 29; step++) {
     const sy = FLOOR1_Y + 1 + step * 2;
     const sz = 112 + step * 2;
     if (sz <= D_WALL - 14 && sy <= FLOOR2_Y) {
-      g.box(A + 6, FLOOR1_Y + 1, sz, A + 18, sy, sz + 1, PALETTE.basaltLight);
+      g.box(A + 6, FLOOR1_Y + 1, sz, A + 18, sy, sz + 1, SURF.basaltLight);
     }
   }
   g.clearBox(A + 6, FLOOR2_Y - 2, 136, A + 19, FLOOR2_Y + 2, D_WALL - 12);

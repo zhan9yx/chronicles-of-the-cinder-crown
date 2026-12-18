@@ -1,0 +1,114 @@
+{
+  "wave": "LAA19",
+  "track": "D",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c6_homeland_orc_hide_yurt_lodge",
+      "wave": "LAA19",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/la25_orc_hide_yurt_lodge.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 318588,
+        "lod1Verts": 109232,
+        "colors": 2470,
+        "sizeM": [
+          8.6875,
+          8.375,
+          9.25
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_homeland_orc_rib_butcher_shed",
+      "wave": "LAA19",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/la25_orc_rib_butcher_shed.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 157684,
+        "lod1Verts": 82244,
+        "colors": 3121,
+        "sizeM": [
+          11.125,
+          8.625,
+          8.875
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_homeland_demon_crystal_sundry_stall",
+      "wave": "LAA19",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_demon_crystal_sundry_stall.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 189788,
+        "lod1Verts": 76544,
+        "colors": 4920,
+        "sizeM": [
+          9.9375,
+          9.0625,
+          9.25
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_homeland_demon_slate_cottage",
+      "wave": "LAA19",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_demon_slate_cottage.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 190572,
+        "lod1Verts": 81804,
+        "colors": 3400,
+        "sizeM": [
+          9.625,
+          11.5625,
+          8.25
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

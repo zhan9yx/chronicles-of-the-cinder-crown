@@ -1,0 +1,132 @@
+{
+  "wave": "U1A13",
+  "allPass": true,
+  "targetVS": 0.0625,
+  "results": [
+    {
+      "id": "c7_homeb_tiefling_cinder_spice_tavern",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_tiefling_cinder_spice_tavern.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 61364,
+      "newVerts": 114840,
+      "lod1Verts": 64580,
+      "oldColors": 3229,
+      "newUniqueColors": 4130,
+      "oldSizeM": [
+        10.2,
+        9.7,
+        8.2
+      ],
+      "newSizeM": [
+        10.1875,
+        9.75,
+        8.1875
+      ],
+      "maxBboxDevPct": 0.52,
+      "compactStructure": false
+    },
+    {
+      "id": "c7_homeb_tiefling_crimson_elixir_lab",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_tiefling_crimson_elixir_lab.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 75416,
+      "newVerts": 217036,
+      "lod1Verts": 101384,
+      "oldColors": 1791,
+      "newUniqueColors": 5000,
+      "oldSizeM": [
+        9.28,
+        10.64,
+        7.28
+      ],
+      "newSizeM": [
+        9.25,
+        10.625,
+        7.3125
+      ],
+      "maxBboxDevPct": 0.45,
+      "compactStructure": false
+    },
+    {
+      "id": "c7_town_defense_beacontower_t2",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_defense_beacontower_t2.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 61144,
+      "newVerts": 147024,
+      "lod1Verts": 45632,
+      "oldColors": 3293,
+      "newUniqueColors": 4544,
+      "oldSizeM": [
+        8.9,
+        11.2,
+        9.3
+      ],
+      "newSizeM": [
+        8.9375,
+        11.1875,
+        9.3125
+      ],
+      "maxBboxDevPct": 0.42,
+      "compactStructure": false
+    },
+    {
+      "id": "c7_town_defense_woodgate_t1",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_defense_woodgate_t1.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 42464,
+      "newVerts": 163716,
+      "lod1Verts": 83548,
+      "oldColors": 989,
+      "newUniqueColors": 4039,
+      "oldSizeM": [
+        13.1,
+        10.7,
+        6.9
+      ],
+      "newSizeM": [
+        12.9375,
+        10.6875,
+        6.9375
+      ],
+      "maxBboxDevPct": 1.24,
+      "compactStructure": true
+    },
+    {
+      "id": "c7_town_granary_t2",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_granary_t2.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 82532,
+      "newVerts": 173496,
+      "lod1Verts": 79752,
+      "oldColors": 4735,
+      "newUniqueColors": 6464,
+      "oldSizeM": [
+        11.3,
+        10.3,
+        8.9
+      ],
+      "newSizeM": [
+        11.25,
+        10.25,
+        8.875
+      ],
+      "maxBboxDevPct": 0.49,
+      "compactStructure": false
+    }
+  ]
+}

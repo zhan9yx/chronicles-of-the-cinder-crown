@@ -1,54 +1,60 @@
 /**
  * @file src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_quarry_t3.js
- * Phase 3 (P3B32 Seat 3) - Territory Stone Quarry & Master Masonry Compound Tier 3 (`c7_town_quarry_t3`).
+ * Unified Variant B (0.0625m) Mastercraft Upgrade - Territory Stone Quarry & Master Masonry Compound Tier 3 (`c7_town_quarry_t3`).
  *
  * Preserves the Tier-3 dressed-granite quarry workshop aesthetic:
- * - Multi-stepped granite plinth, sculpted corner buttresses, and South stone-hauling
- *   apron grounded solidly to y = 0.
- * - Lofty granite masonry cutting hall with grand South hauling archway, West open-air
- *   stone-sawing shed with dry-carved masonry cooling trough registered via 3D
- *   `waterLayout` v2 (strictly zero baked water voxels), and East chisel-tempering
- *   forge with a towering iron-banded granite chimney and continuous vertical flue.
- * - Steep slate gabled roof with raised basilica clerestory lantern, copper ridge trim,
- *   and heavy timber-and-iron overhead bridge gantry crane projecting from the South
- *   2F hoist gable.
- * - Fixes `levels_disconnected` with a continuous 1:2 walkable straight stone-and-iron
- *   staircase along the North interior wall linking the 1F stone-cutting hall (+0.16m)
- *   to the 2F winch and master-mason drafting gallery (+3.28m) with >= 2.0m headroom
- *   and zero floating voxels.
+ * - Multi-stepped granite plinth, sculpted stepped corner/facade buttresses, and South
+ *   stone-hauling apron grounded solidly to y = 0.
+ * - Lofty granite masonry cutting hall with grand arched South hauling portal (`archRing`),
+ *   West open-air stone-sawing shed with dry-carved masonry cooling trough registered via 3D
+ *   `waterLayout` v2 (strictly zero baked water voxels), and East chisel-tempering forge
+ *   with a towering iron-banded granite chimney, stepped corbelled cap, and continuous vertical flue.
+ * - Steep slate gabled roof with exposed oak eave rafters, raised basilica clerestory lantern,
+ *   copper ridge trim, and heavy timber-and-iron overhead bridge gantry crane projecting from
+ *   the South 2F hoist gable.
+ * - Continuous 1:2 walkable straight stone-and-iron staircase along the North interior wall
+ *   linking the 1F stone-cutting hall to the 2F winch and master-mason drafting gallery with
+ *   >= 2.0m headroom and zero floating voxels.
  * - Nocturnal cast-iron wall sconces, gantry lantern, forge embers, and warm windows.
  */
 
 import {
   VoxelCraftGrid,
-  shadeColorHex,
 } from '../../../../core/VoxelCraftKernel.js';
 import {
   paint,
   finish,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_quarry_t3';
 
-const VS = 0.08;
-const GRID_W = 148;
-const GRID_H = 136;
-const GRID_D = 112;
+const VS = 0.0625;
+const S = 1.28;
+const sc = (v) => Math.round(v * S);
+
+const GRID_W = 190;
+const GRID_H = 175;
+const GRID_D = 144;
 
 const GRADE = 0;
-const FLOOR1 = 2; // +0.16m
-const FLOOR2 = 41; // +3.28m (39 voxels = 3.12m rise)
-const PLATE = 78; // +6.24m (37 voxels = 2.96m 2F height)
-const RIDGE = 110; // +8.80m
-const CHIMNEY_TOP = 128; // +10.24m
+const FLOOR1 = 3; // +0.1875m
+const FLOOR2 = 52; // +3.25m (49 voxels = 3.0625m rise)
+const PLATE = 100; // +6.25m (48 voxels = 3.00m 2F height)
+const RIDGE = 141; // +8.8125m
+const CHIMNEY_TOP = 164; // +10.25m
 
-const A = 34;
-const B = 130;
-const C = 18;
-const D_WALL = 88;
-const MID_X = 82;
-const MID_Z = 53;
-const WT = 4;
+const A = sc(34); // 44
+const B = sc(130); // 166
+const C = sc(18); // 23
+const D_WALL = sc(88); // 113
+const MID_X = sc(82); // 105
+const MID_Z = sc(53); // 68
+const WT = 5;
 
 const MAT_METAL = 'forged_metal';
 const MAT_LAMP = 'emissive_lamp';
@@ -67,8 +73,8 @@ const toZ = (cz) => +(cz * VS - HALF_D_M).toFixed(4);
 
 const FLOOR1_M = toY(FLOOR1);
 const FLOOR2_M = toY(FLOOR2);
-const STORY1_M = +((FLOOR2 - FLOOR1) * VS).toFixed(4); // 3.12m
-const STORY2_M = +((PLATE - FLOOR2) * VS).toFixed(4); // 2.96m
+const STORY1_M = +((FLOOR2 - FLOOR1) * VS).toFixed(4);
+const STORY2_M = +((PLATE - FLOOR2) * VS).toFixed(4);
 
 const PAL = Object.freeze({
   foundDark: 0x454a52,
@@ -112,14 +118,14 @@ export const waterLayout = Object.freeze({
     Object.freeze({
       id: 'stone_saw_cooling_trough',
       kind: 'cooling_trough',
-      waterLevelY: toY(8),
-      floorY: toY(3),
-      rimY: toY(10),
+      waterLevelY: toY(sc(8)),
+      floorY: toY(sc(3)),
+      rimY: toY(sc(10)),
       bounds: Object.freeze({
-        minX: toX(16),
-        maxX: toX(28),
-        minZ: toZ(60),
-        maxZ: toZ(74),
+        minX: toX(sc(16)),
+        maxX: toX(sc(28)),
+        minZ: toZ(sc(60)),
+        maxZ: toZ(sc(74)),
       }),
       tint: 0x4a7f8a,
       opacity: 0.72,
@@ -145,16 +151,16 @@ export const interiorMeta = Object.freeze({
   plan: facadePlan,
   storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
   doorClearanceMeters: Object.freeze({
-    width: +(27 * VS).toFixed(4),
-    height: +(32 * VS).toFixed(4),
+    width: +(sc(27) * VS).toFixed(4),
+    height: +(sc(32) * VS).toFixed(4),
   }),
   doorBaseY: FLOOR1_M,
   door: Object.freeze({
     cellX: MID_X,
     cellY: FLOOR1,
     cellZ: D_WALL,
-    widthCells: 27,
-    heightCells: 32,
+    widthCells: sc(27),
+    heightCells: sc(32),
   }),
   footprintMeters: Object.freeze([
     +((B - A - WT * 2) * VS).toFixed(4),
@@ -187,7 +193,7 @@ export const kineticParts = Object.freeze([
     node: MAIN_GATE_NODE,
     kind: 'hinged_door',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toX(69), FLOOR1_M, toZ(D_WALL - 4)]),
+    pivot: Object.freeze([toX(sc(69)), FLOOR1_M, toZ(D_WALL - WT)]),
     minAngleRad: 0,
     maxAngleRad: 1.48,
     speedRadPerSec: 1.5,
@@ -197,7 +203,7 @@ export const kineticParts = Object.freeze([
     node: GANTRY_HOIST_NODE,
     kind: 'pendulum',
     axis: Object.freeze([1, 0, 0]),
-    pivot: Object.freeze([toX(MID_X), toY(73), toZ(D_WALL + 8)]),
+    pivot: Object.freeze([toX(MID_X), toY(sc(73)), toZ(D_WALL + sc(8))]),
     amplitudeRad: 0.14,
     speedRadPerSec: 1.25,
   }),
@@ -206,7 +212,7 @@ export const kineticParts = Object.freeze([
     node: SAW_WHEEL_NODE,
     kind: 'spin',
     axis: Object.freeze([1, 0, 0]),
-    pivot: Object.freeze([toX(22), toY(19), toZ(47)]),
+    pivot: Object.freeze([toX(sc(22)), toY(sc(19)), toZ(sc(47))]),
     speedRadPerSec: 0.9,
   }),
   Object.freeze({
@@ -214,7 +220,7 @@ export const kineticParts = Object.freeze([
     node: CHISEL_CHEST_NODE,
     kind: 'hinged_lid',
     axis: Object.freeze([1, 0, 0]),
-    pivot: Object.freeze([toX(49), toY(FLOOR2 + 9), toZ(44)]),
+    pivot: Object.freeze([toX(sc(49)), toY(FLOOR2 + sc(9)), toZ(sc(44))]),
     minAngleRad: 0,
     maxAngleRad: 1.2,
     speedRadPerSec: 1.45,
@@ -234,45 +240,45 @@ export const furnishingMeta = Object.freeze({
       id: 'sock_quarry_arch',
       kind: 'portal',
       position: Object.freeze({ x: toX(MID_X), y: FLOOR1_M, z: toZ(D_WALL) }),
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: FLOOR1_M, z: toZ(D_WALL + 10) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: FLOOR1_M, z: toZ(D_WALL + sc(10)) }) }),
       contactLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: FLOOR1_M, z: toZ(D_WALL) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: FLOOR1_M, z: toZ(D_WALL - 8) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: FLOOR1_M, z: toZ(D_WALL - sc(8)) }) }),
       facingDeg: 180,
     }),
     Object.freeze({
       id: 'sock_stone_saw',
       kind: 'station',
-      position: Object.freeze({ x: toX(22), y: FLOOR1_M, z: toZ(47) }),
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(12), y: FLOOR1_M, z: toZ(47) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(17), y: FLOOR1_M, z: toZ(47) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(10), y: FLOOR1_M, z: toZ(47) }) }),
+      position: Object.freeze({ x: toX(sc(22)), y: FLOOR1_M, z: toZ(sc(47)) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(12)), y: FLOOR1_M, z: toZ(sc(47)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(17)), y: FLOOR1_M, z: toZ(sc(47)) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(10)), y: FLOOR1_M, z: toZ(sc(47)) }) }),
       facingDeg: 90,
     }),
     Object.freeze({
       id: 'sock_gantry_winch',
       kind: 'control',
-      position: Object.freeze({ x: toX(MID_X), y: FLOOR2_M, z: toZ(D_WALL - 6) }),
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: FLOOR2_M, z: toZ(D_WALL - 14) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: FLOOR2_M, z: toZ(D_WALL - 8) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: FLOOR2_M, z: toZ(D_WALL - 16) }) }),
+      position: Object.freeze({ x: toX(MID_X), y: FLOOR2_M, z: toZ(D_WALL - sc(6)) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: FLOOR2_M, z: toZ(D_WALL - sc(14)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: FLOOR2_M, z: toZ(D_WALL - sc(8)) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: FLOOR2_M, z: toZ(D_WALL - sc(16)) }) }),
       facingDeg: 180,
     }),
     Object.freeze({
       id: 'sock_chisel_chest',
       kind: 'storage',
-      position: Object.freeze({ x: toX(49), y: FLOOR2_M, z: toZ(49) }),
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(58), y: FLOOR2_M, z: toZ(49) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(54), y: FLOOR2_M, z: toZ(49) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(60), y: FLOOR2_M, z: toZ(49) }) }),
+      position: Object.freeze({ x: toX(sc(49)), y: FLOOR2_M, z: toZ(sc(49)) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(58)), y: FLOOR2_M, z: toZ(sc(49)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(54)), y: FLOOR2_M, z: toZ(sc(49)) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(60)), y: FLOOR2_M, z: toZ(sc(49)) }) }),
       facingDeg: 270,
     }),
     Object.freeze({
       id: 'sock_cooling_trough',
       kind: 'water',
-      position: Object.freeze({ x: toX(22), y: FLOOR1_M, z: toZ(67) }),
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(8), y: FLOOR1_M, z: toZ(67) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(13), y: FLOOR1_M, z: toZ(67) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(7), y: FLOOR1_M, z: toZ(67) }) }),
+      position: Object.freeze({ x: toX(sc(22)), y: FLOOR1_M, z: toZ(sc(67)) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(8)), y: FLOOR1_M, z: toZ(sc(67)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(13)), y: FLOOR1_M, z: toZ(sc(67)) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(7)), y: FLOOR1_M, z: toZ(sc(67)) }) }),
       facingDeg: 90,
     }),
   ]),
@@ -286,7 +292,7 @@ export const atomicSpec = Object.freeze({
       kind: 'door',
       socket: 'sock_quarry_arch',
       node: MAIN_GATE_NODE,
-      at: Object.freeze([toX(MID_X), toY(FLOOR1 + 16), toZ(D_WALL)]),
+      at: Object.freeze([toX(MID_X), toY(FLOOR1 + sc(16)), toZ(D_WALL)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -294,7 +300,7 @@ export const atomicSpec = Object.freeze({
       kind: 'station',
       socket: 'sock_stone_saw',
       node: SAW_WHEEL_NODE,
-      at: Object.freeze([toX(22), toY(FLOOR1 + 10), toZ(47)]),
+      at: Object.freeze([toX(sc(22)), toY(FLOOR1 + sc(10)), toZ(sc(47))]),
       rotation: Object.freeze([0, 0.7071, 0, 0.7071]),
       domain: 'stone_masonry',
     }),
@@ -303,7 +309,7 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       socket: 'sock_gantry_winch',
       node: GANTRY_HOIST_NODE,
-      at: Object.freeze([toX(MID_X), toY(FLOOR2 + 16), toZ(D_WALL - 6)]),
+      at: Object.freeze([toX(MID_X), toY(FLOOR2 + sc(16)), toZ(D_WALL - sc(6))]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -311,7 +317,7 @@ export const atomicSpec = Object.freeze({
       kind: 'storage',
       socket: 'sock_chisel_chest',
       node: CHISEL_CHEST_NODE,
-      at: Object.freeze([toX(49), toY(FLOOR2 + 8), toZ(49)]),
+      at: Object.freeze([toX(sc(49)), toY(FLOOR2 + sc(8)), toZ(sc(49))]),
       rotation: Object.freeze([0, 0.7071, 0, 0.7071]),
       accepts: Object.freeze(['granite_block', 'marble_slab', 'mason_chisel', 'blueprint']),
       slots: 20,
@@ -321,37 +327,28 @@ export const atomicSpec = Object.freeze({
       kind: 'water',
       socket: 'sock_cooling_trough',
       node: SAW_WHEEL_NODE,
-      at: Object.freeze([toX(22), toY(8), toZ(67)]),
+      at: Object.freeze([toX(sc(22)), toY(sc(8)), toZ(sc(67))]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
   ]),
 });
 
-function makeGranite(hiHex, loHex) {
-  const dark = shadeColorHex(loHex, 0.9);
-  return (x, y, z) => {
-    const course = Math.floor(y / 5);
-    if (y % 5 === 0) return dark;
-    return (((Math.floor(x / 7) + Math.floor(z / 7) + course) & 1) === 0) ? hiHex : loHex;
-  };
+function qPaint(fn, q = 2) {
+  return (x, y, z) => fn(Math.floor(x / q) * q, Math.floor(y / q) * q, Math.floor(z / q) * q);
 }
 
-function makeCourseRoof(hexA, hexB) {
-  return (x, y) => ((y & 1) === 0 ? hexA : hexB);
-}
-
-function addCastIronLantern(g, x, y, z, mountDx, mountDz) {
+function addCastIronLantern(g, x, y, z, mountDx, mountDz, ironPaint) {
   const x0 = Math.min(x, x + mountDx);
   const x1 = Math.max(x, x + mountDx);
   const z0 = Math.min(z, z + mountDz);
   const z1 = Math.max(z, z + mountDz);
-  g.box(x0, y + 3, z0, x1, y + 4, z1, PAL.ironDark, MAT_METAL);
-  g.box(x - 1, y + 2, z - 1, x + 1, y + 2, z + 1, PAL.ironDark, MAT_METAL);
-  g.box(x - 1, y, z - 1, x + 1, y + 1, z + 1, PAL.lampWarm, MAT_LAMP);
-  g.box(x - 1, y - 1, z - 1, x + 1, y - 1, z + 1, PAL.ironDark, MAT_METAL);
+  g.box(x0, y + 4, z0, x1, y + 5, z1, ironPaint, MAT_METAL);
+  g.box(x - 1, y + 3, z - 1, x + 1, y + 3, z + 1, ironPaint, MAT_METAL);
+  g.box(x - 1, y, z - 1, x + 1, y + 2, z + 1, PAL.lampWarm, MAT_LAMP);
+  g.box(x - 1, y - 1, z - 1, x + 1, y - 1, z + 1, ironPaint, MAT_METAL);
 }
 
-function addQuarryWindow(g, glassPanes, opts) {
+function addQuarryWindow(g, glassPanes, opts, brushes) {
   const {
     axis,
     wallOuter,
@@ -361,6 +358,7 @@ function addQuarryWindow(g, glassPanes, opts) {
     halfU,
     height,
   } = opts;
+  const { marbleTrim, ironPaint, plinthStone } = brushes;
   const y1 = y0 + height;
   const u0 = centerU - halfU;
   const u1 = centerU + halfU;
@@ -369,13 +367,15 @@ function addQuarryWindow(g, glassPanes, opts) {
     const zIn = wallOuter + inwardSign * (WT + 1);
     const z0 = Math.min(wallOuter, zIn);
     const z1 = Math.max(wallOuter, zIn);
-    g.box(u0 - 2, y0 - 2, wallOuter - inwardSign, u1 + 2, y0 - 1, wallOuter + inwardSign, PAL.marbleTrim);
-    g.box(u0 - 2, y1 + 1, wallOuter - inwardSign, u1 + 2, y1 + 2, wallOuter + inwardSign, PAL.marbleTrim);
-    g.box(u0 - 2, y0 - 1, wallOuter, u0 - 1, y1 + 1, wallOuter + inwardSign, PAL.marbleTrim);
-    g.box(u1 + 1, y0 - 1, wallOuter, u1 + 2, y1 + 1, wallOuter + inwardSign, PAL.marbleTrim);
+    g.box(u0 - 2, y0 - 2, wallOuter - inwardSign * 2, u1 + 2, y0 - 1, wallOuter + inwardSign, marbleTrim);
+    g.box(u0 - 3, y0 - 3, wallOuter - inwardSign * 2, u1 + 3, y0 - 2, wallOuter - inwardSign, plinthStone);
+    g.box(u0 - 2, y1 + 1, wallOuter - inwardSign * 2, u1 + 2, y1 + 3, wallOuter + inwardSign, marbleTrim);
+    g.box(u0 - 2, y0 - 1, wallOuter - inwardSign, u0 - 1, y1 + 1, wallOuter + inwardSign, marbleTrim);
+    g.box(u1 + 1, y0 - 1, wallOuter - inwardSign, u1 + 2, y1 + 1, wallOuter + inwardSign, marbleTrim);
     g.clearBox(u0, y0, z0, u1, y1, z1);
     const zPane = wallOuter + inwardSign * 2;
-    g.box(centerU, y0, zPane, centerU, y1, zPane, PAL.ironDark, MAT_METAL);
+    g.box(centerU, y0, zPane, centerU, y1, zPane, ironPaint, MAT_METAL);
+    g.box(u0, Math.round((y0 + y1) * 0.5), zPane, u1, Math.round((y0 + y1) * 0.5), zPane, ironPaint, MAT_METAL);
     glassPanes.push(Object.freeze({
       position: Object.freeze([toX(centerU + 0.5), toY((y0 + y1 + 1) * 0.5), toZ(zPane + 0.5)]),
       size: Object.freeze([+((halfU * 2 + 1) * VS).toFixed(4), +((height + 1) * VS).toFixed(4)]),
@@ -387,13 +387,15 @@ function addQuarryWindow(g, glassPanes, opts) {
     const xIn = wallOuter + inwardSign * (WT + 1);
     const x0 = Math.min(wallOuter, xIn);
     const x1 = Math.max(wallOuter, xIn);
-    g.box(wallOuter - inwardSign, y0 - 2, u0 - 2, wallOuter + inwardSign, y0 - 1, u1 + 2, PAL.marbleTrim);
-    g.box(wallOuter - inwardSign, y1 + 1, u0 - 2, wallOuter + inwardSign, y1 + 2, u1 + 2, PAL.marbleTrim);
-    g.box(wallOuter, y0 - 1, u0 - 2, wallOuter + inwardSign, y1 + 1, u0 - 1, PAL.marbleTrim);
-    g.box(wallOuter, y0 - 1, u1 + 1, wallOuter + inwardSign, y1 + 1, u1 + 2, PAL.marbleTrim);
+    g.box(wallOuter - inwardSign * 2, y0 - 2, u0 - 2, wallOuter + inwardSign, y0 - 1, u1 + 2, marbleTrim);
+    g.box(wallOuter - inwardSign * 2, y0 - 3, u0 - 3, wallOuter - inwardSign, y0 - 2, u1 + 3, plinthStone);
+    g.box(wallOuter - inwardSign * 2, y1 + 1, u0 - 2, wallOuter + inwardSign, y1 + 3, u1 + 2, marbleTrim);
+    g.box(wallOuter - inwardSign, y0 - 1, u0 - 2, wallOuter + inwardSign, y1 + 1, u0 - 1, marbleTrim);
+    g.box(wallOuter - inwardSign, y0 - 1, u1 + 1, wallOuter + inwardSign, y1 + 1, u1 + 2, marbleTrim);
     g.clearBox(x0, y0, u0, x1, y1, u1);
     const xPane = wallOuter + inwardSign * 2;
-    g.box(xPane, y0, centerU, xPane, y1, centerU, PAL.ironDark, MAT_METAL);
+    g.box(xPane, y0, centerU, xPane, y1, centerU, ironPaint, MAT_METAL);
+    g.box(xPane, Math.round((y0 + y1) * 0.5), u0, xPane, Math.round((y0 + y1) * 0.5), u1, ironPaint, MAT_METAL);
     glassPanes.push(Object.freeze({
       position: Object.freeze([toX(xPane + 0.5), toY((y0 + y1 + 1) * 0.5), toZ(centerU + 0.5)]),
       size: Object.freeze([+((halfU * 2 + 1) * VS).toFixed(4), +((height + 1) * VS).toFixed(4)]),
@@ -405,204 +407,293 @@ function addQuarryWindow(g, glassPanes, opts) {
 }
 
 function buildQuarryCompound(g, glassPanes) {
-  const plinthStone = makeGranite(PAL.foundMid, PAL.foundDark);
-  const granite = makeGranite(PAL.graniteA, PAL.graniteB);
-  const flagFloor = makeGranite(PAL.flagstoneA, PAL.flagstoneB);
-  const oakFloor = makeGranite(PAL.floorOakA, PAL.floorOakB);
+  const plinthStone = paint('ashlar', PAL.foundMid);
+  const plinthDark = paint('ashlar', PAL.foundDark);
+  const granite = qPaint(paint('ashlar', PAL.graniteA), 2);
+  const graniteDetail = paint('ashlar', PAL.graniteB);
+  const marbleLight = paint('ashlar', PAL.marbleLight);
+  const marbleTrim = paint('ashlar', PAL.marbleTrim);
+  const flagFloor = qPaint(paint('ashlar', PAL.flagstoneA), 2);
+  const oakFloor = paint('timber', PAL.floorOakA);
   const darkTimber = paint('timber', PAL.timberDark);
-  const slateRoof = makeCourseRoof(PAL.slateRoofA, PAL.slateRoofB);
+  const midTimber = paint('timber', PAL.timberMid);
+  const slateRoof = qPaint(paint('tile', PAL.slateRoofA), 2);
+  const copperPaint = paint('metal', PAL.copperTrim);
+  const ironPaint = paint('metal', PAL.ironDark);
+  const steelPaint = paint('metal', PAL.steelBright);
+  const bronzePaint = paint('metal', PAL.bronzeGold);
+
+  const brushes = { marbleTrim, ironPaint, plinthStone };
 
   // 1. Multi-Stepped Dressed-Granite Base & South Stone-Hauling Apron (y = 0..FLOOR1)
-  g.box(A - 4, 0, C - 4, B + 4, 1, D_WALL + 4, plinthStone);
-  g.box(A - 2, 1, C - 2, B + 2, FLOOR1, D_WALL + 2, plinthStone);
+  g.box(A - 5, 0, C - 5, B + 5, 1, D_WALL + 5, plinthDark);
+  g.box(A - 3, 1, C - 3, B + 3, FLOOR1, D_WALL + 3, plinthStone);
   g.box(A + WT, FLOOR1, C + WT, B - WT, FLOOR1, D_WALL - WT, flagFloor);
 
-  // South hauling ramp apron (z = D_WALL+2..102)
-  g.box(MID_X - 20, 0, D_WALL + 2, MID_X + 20, FLOOR1, 98, plinthStone);
-  g.box(MID_X - 18, 0, 99, MID_X + 18, 1, 100, PAL.marbleTrim);
-  g.box(MID_X - 18, 0, 101, MID_X + 18, 0, 102, PAL.marbleTrim);
+  // South hauling ramp apron (z = D_WALL+3..131)
+  g.box(MID_X - sc(20), 0, D_WALL + 3, MID_X + sc(20), FLOOR1, sc(98), plinthStone);
+  g.box(MID_X - sc(18), 0, sc(99), MID_X + sc(18), 2, sc(100), marbleTrim);
+  g.box(MID_X - sc(18), 0, sc(101), MID_X + sc(18), 1, sc(102), marbleTrim);
 
   // 2. West Open-Air Stone-Sawing & Polishing Shed + Dry-Carved Cooling Trough
-  // Grounded granite deck under West wing (x = 12..A, z = 34..78, y = 0..FLOOR1)
-  g.box(12, 0, 34, A, FLOOR1, 78, plinthStone);
-  // Shed support oak columns grounded to y = 0
-  for (const sz of [36, 56, 76]) {
-    g.box(13, 0, sz - 1, 15, 36, sz + 1, darkTimber);
-    g.box(12, 0, sz - 2, 16, 4, sz + 2, plinthStone);
-  }
-  // Shed roof sloping out from West wall (x = 11..A, y = 35..43)
-  for (let k = 0; k <= 23; k += 1) {
-    const sy = 43 - Math.floor(k / 3);
-    g.box(A - k, sy, 34, A - k, sy + 1, 78, slateRoof);
-  }
-  // West Stone-Cutting Saw Frame grounded on West deck (x = 18..28, z = 42..52)
-  g.box(18, FLOOR1 + 1, 42, 28, FLOOR1 + 9, 52, plinthStone);
-  g.box(19, FLOOR1 + 10, 44, 27, FLOOR1 + 12, 50, PAL.marbleLight);
-  g.box(21, FLOOR1 + 10, 41, 23, FLOOR1 + 24, 43, PAL.ironDark, MAT_METAL);
-  g.box(21, FLOOR1 + 10, 51, 23, FLOOR1 + 24, 53, PAL.ironDark, MAT_METAL);
-  g.box(21, FLOOR1 + 23, 41, 23, FLOOR1 + 24, 53, PAL.ironDark, MAT_METAL);
+  const westX0 = sc(12); // 15
+  const westZ0 = sc(34); // 44
+  const westZ1 = sc(78); // 100
+  g.box(westX0, 0, westZ0, A, FLOOR1, westZ1, plinthStone);
 
-  // Dry-carved masonry cooling trough (x = 14..30, z = 58..76, y = 0..10; strictly zero water voxels)
-  g.box(14, 0, 58, 30, 10, 76, plinthStone);
-  g.clearBox(16, 4, 60, 28, 11, 74);
-  g.box(14, 10, 58, 30, 10, 59, PAL.marbleTrim);
-  g.box(14, 10, 75, 30, 10, 76, PAL.marbleTrim);
-  g.box(14, 10, 58, 15, 10, 76, PAL.marbleTrim);
-  g.box(29, 10, 58, 30, 10, 76, PAL.marbleTrim);
+  // Shed support oak columns with stone pedestals and diagonal knee braces grounded to y = 0
+  for (const szRaw of [36, 56, 76]) {
+    const sz = sc(szRaw);
+    g.box(westX0 + 1, 0, sz - 2, westX0 + 4, sc(36), sz + 2, darkTimber);
+    g.box(westX0, 0, sz - 3, westX0 + 5, sc(4), sz + 3, plinthDark);
+    g.box(westX0, sc(4), sz - 3, westX0 + 5, sc(4) + 1, sz + 3, marbleTrim);
+    // Knee braces supporting shed roof beam
+    for (let k = 0; k < 5; k += 1) {
+      g.box(westX0 + 3 + k, sc(31) + k, sz - 1, westX0 + 4 + k, sc(32) + k, sz + 1, darkTimber);
+    }
+  }
+  // Shed header beam
+  g.box(westX0 + 1, sc(35), westZ0, westX0 + 4, sc(37), westZ1, darkTimber);
+
+  // Shed roof sloping out from West wall (x = 14..A, y = 45..55)
+  const shedSpan = A - (westX0 - 1);
+  for (let k = 0; k <= shedSpan; k += 1) {
+    const sy = sc(43) - Math.floor((k * 10) / shedSpan);
+    g.box(A - k, sy, westZ0 - 1, A - k, sy + 2, westZ1 + 1, slateRoof);
+  }
+  // Exposed rafters beneath West shed roof
+  for (let rz = westZ0 + 2; rz <= westZ1 - 2; rz += 6) {
+    for (let k = 0; k <= shedSpan; k += 2) {
+      const sy = sc(43) - Math.floor((k * 10) / shedSpan) - 1;
+      g.box(A - k, sy, rz, A - k + 1, sy, rz + 1, darkTimber);
+    }
+  }
+
+  // West Stone-Cutting Saw Frame grounded on West deck
+  g.box(sc(18), FLOOR1 + 1, sc(42), sc(28), FLOOR1 + sc(9), sc(52), plinthStone);
+  g.box(sc(19), FLOOR1 + sc(10), sc(44), sc(27), FLOOR1 + sc(12), sc(50), marbleLight);
+  g.box(sc(21), FLOOR1 + sc(10), sc(41), sc(23), FLOOR1 + sc(24), sc(43), ironPaint, MAT_METAL);
+  g.box(sc(21), FLOOR1 + sc(10), sc(51), sc(23), FLOOR1 + sc(24), sc(53), ironPaint, MAT_METAL);
+  g.box(sc(21), FLOOR1 + sc(23), sc(41), sc(23), FLOOR1 + sc(24), sc(53), ironPaint, MAT_METAL);
+
+  // Dry-carved masonry cooling trough (strictly zero water voxels)
+  g.box(sc(14), 0, sc(58), sc(30), sc(10), sc(76), plinthStone);
+  g.clearBox(sc(16), sc(4), sc(60), sc(28), sc(11), sc(74));
+  g.box(sc(14), sc(10), sc(58), sc(30), sc(10) + 1, sc(59), marbleTrim);
+  g.box(sc(14), sc(10), sc(75), sc(30), sc(10) + 1, sc(76), marbleTrim);
+  g.box(sc(14), sc(10), sc(58), sc(15), sc(10) + 1, sc(76), marbleTrim);
+  g.box(sc(29), sc(10), sc(58), sc(30), sc(10) + 1, sc(76), marbleTrim);
 
   // 3. Main 2-Story Thick Granite Masonry Hall Shell
-  g.box(A, FLOOR1, C, B, 14, C + WT, plinthStone);
-  g.box(A, FLOOR1, D_WALL - WT, B, 14, D_WALL, plinthStone);
-  g.box(A, FLOOR1, C, A + WT, 14, D_WALL, plinthStone);
-  g.box(B - WT, FLOOR1, C, B, 14, D_WALL, plinthStone);
+  const plinthWallTop = sc(14); // 18
+  g.box(A, FLOOR1, C, B, plinthWallTop, C + WT, plinthStone);
+  g.box(A, FLOOR1, D_WALL - WT, B, plinthWallTop, D_WALL, plinthStone);
+  g.box(A, FLOOR1, C, A + WT, plinthWallTop, D_WALL, plinthStone);
+  g.box(B - WT, FLOOR1, C, B, plinthWallTop, D_WALL, plinthStone);
 
-  g.box(A, 15, C, B, PLATE, C + WT, granite);
-  g.box(A, 15, D_WALL - WT, B, PLATE, D_WALL, granite);
-  g.box(A, 15, C, A + WT, PLATE, D_WALL, granite);
-  g.box(B - WT, 15, C, B, PLATE, D_WALL, granite);
+  g.box(A, plinthWallTop + 1, C, B, PLATE, C + WT, granite);
+  g.box(A, plinthWallTop + 1, D_WALL - WT, B, PLATE, D_WALL, granite);
+  g.box(A, plinthWallTop + 1, C, A + WT, PLATE, D_WALL, granite);
+  g.box(B - WT, plinthWallTop + 1, C, B, PLATE, D_WALL, granite);
 
-  // Sculpted Stepped Granite Buttresses along South & North Facades
-  for (const bx of [A + 2, 56, 108, B - 2]) {
-    g.box(bx - 2, 0, D_WALL, bx + 2, 26, D_WALL + 4, plinthStone);
-    g.box(bx - 2, 27, D_WALL, bx + 2, PLATE - 2, D_WALL + 2, PAL.marbleTrim);
-    g.box(bx - 2, 0, C - 4, bx + 2, 26, C, plinthStone);
-    g.box(bx - 2, 27, C - 2, bx + 2, PLATE - 2, C, PAL.marbleTrim);
+  // ArchitecturalRelief: Sculpted Stepped Granite Buttresses along South & North Facades
+  const frontWall = wallFrame(g, 'front', D_WALL);
+  const backWall = wallFrame(g, 'rear', C);
+  const leftWall = wallFrame(g, 'left', A);
+  const rightWall = wallFrame(g, 'right', B);
+
+  for (const bx of [A + 3, sc(56), sc(108), B - 3]) {
+    steppedPier(frontWall, {
+      center: bx,
+      base: 0,
+      spring: PLATE - 2,
+      half: 3,
+      stone: graniteDetail,
+      trim: marbleTrim,
+    });
+    steppedPier(backWall, {
+      center: bx,
+      base: 0,
+      spring: PLATE - 2,
+      half: 3,
+      stone: graniteDetail,
+      trim: marbleTrim,
+    });
   }
-  // Marble stringcourse & eave cornice bands
-  g.box(A - 2, FLOOR2 - 1, C - 2, B + 2, FLOOR2 + 1, D_WALL + 2, PAL.marbleTrim);
+  // Corner quoins & stepped pilasters on East & West facades
+  for (const pz of [C + 4, D_WALL - 4]) {
+    steppedPier(leftWall, {
+      center: pz,
+      base: 0,
+      spring: PLATE - 2,
+      half: 2,
+      stone: plinthStone,
+      trim: marbleTrim,
+    });
+    steppedPier(rightWall, {
+      center: pz,
+      base: 0,
+      spring: PLATE - 2,
+      half: 2,
+      stone: plinthStone,
+      trim: marbleTrim,
+    });
+  }
+
+  // Marble stringcourse & stepped eave cornice bands
+  g.box(A - 3, FLOOR2 - 1, C - 3, B + 3, FLOOR2 + 1, D_WALL + 3, marbleTrim);
   g.clearBox(A + WT + 1, FLOOR2 - 1, C + WT + 1, B - WT - 1, FLOOR2 + 1, D_WALL - WT - 1);
-  g.box(A - 2, PLATE - 2, C - 2, B + 2, PLATE + 1, D_WALL + 2, PAL.marbleTrim);
-  g.clearBox(A + WT + 1, PLATE - 2, C + WT + 1, B - WT - 1, PLATE + 1, D_WALL - WT - 1);
+  g.box(A - 3, PLATE - 3, C - 3, B + 3, PLATE + 1, D_WALL + 3, marbleTrim);
+  g.clearBox(A + WT + 1, PLATE - 3, C + WT + 1, B - WT - 1, PLATE + 1, D_WALL - WT - 1);
 
   // 4. 2F Floor Slab & Continuous 1:2 Straight Stone & Iron Staircase along North Wall
   g.box(A + WT, FLOOR2 - 2, C + WT, B - WT, FLOOR2, D_WALL - WT, oakFloor);
-  // Flush stairwell cutout along North wall (x = 52..117, z = 22..35)
-  g.clearBox(52, FLOOR2 - 2, 22, 117, FLOOR2 + 2, 35);
-
-  // Single-run straight 1:2 stone-and-iron staircase (39 steps: sy = 3..41, tread = 2 voxels: sx0 = 40 + s*2)
-  // Width = 14 voxels (z = 22..35 = 1.12m), flush with 2F deck at x = 118..126 and South deck z = 36..84
-  for (let s = 0; s < 39; s += 1) {
-    const sy = FLOOR1 + 1 + s;
-    const sx0 = 40 + s * 2;
-    g.box(sx0, FLOOR1, 22, sx0 + 1, sy, 35, granite);
-    g.box(sx0, sy, 22, sx0 + 1, sy, 22, PAL.ironDark, MAT_METAL);
-    g.box(sx0, sy, 35, sx0 + 1, sy, 35, PAL.ironDark, MAT_METAL);
+  // Exposed 1F ceiling joists
+  for (let jx = A + WT + 10; jx <= B - WT - 10; jx += 16) {
+    g.box(jx, FLOOR2 - 4, C + WT + 1, jx + 2, FLOOR2 - 3, D_WALL - WT - 1, darkTimber);
   }
-  // 2F Forged-Iron Stairwell Safety Guardrail along South edge (x = 51..117, z = 36..37)
-  g.box(51, FLOOR2 + 1, 22, 52, FLOOR2 + 11, 37, PAL.ironDark, MAT_METAL);
-  g.box(116, FLOOR2 + 1, 36, 117, FLOOR2 + 11, 37, PAL.ironDark, MAT_METAL);
-  g.box(51, FLOOR2 + 10, 36, 117, FLOOR2 + 11, 37, PAL.bronzeGold, MAT_METAL);
-  g.box(51, FLOOR2 + 5, 36, 117, FLOOR2 + 6, 37, PAL.ironDark, MAT_METAL);
-  for (let rx = 58; rx <= 110; rx += 8) {
-    g.box(rx, FLOOR2 + 1, 36, rx + 1, FLOOR2 + 10, 37, PAL.ironDark, MAT_METAL);
+
+  // Flush stairwell cutout along North wall (x = 67..149, z = 28..45)
+  const stairZ0 = sc(22); // 28
+  const stairZ1 = sc(35); // 45
+  g.clearBox(67, FLOOR2 - 4, stairZ0, 149, FLOOR2 + 2, stairZ1);
+
+  // Single-run straight 1:2 stone-and-iron staircase (49 steps: sy = 4..52, tread = 2 voxels: sx0 = 52 + s*2)
+  const stairSteps = FLOOR2 - FLOOR1; // 49
+  for (let s = 0; s < stairSteps; s += 1) {
+    const sy = FLOOR1 + 1 + s;
+    const sx0 = 52 + s * 2;
+    g.box(sx0, FLOOR1, stairZ0, sx0 + 1, sy, stairZ1, graniteDetail);
+    g.box(sx0, sy, stairZ0, sx0 + 1, sy, stairZ0, ironPaint, MAT_METAL);
+    g.box(sx0, sy, stairZ1, sx0 + 1, sy, stairZ1, ironPaint, MAT_METAL);
+  }
+
+  // 2F Forged-Iron Stairwell Safety Guardrail along South edge (x = 65..149, z = stairZ1+1..stairZ1+2)
+  const railZ0 = stairZ1 + 1;
+  const railZ1 = stairZ1 + 2;
+  g.box(65, FLOOR2 + 1, stairZ0, 66, FLOOR2 + 14, railZ1, ironPaint, MAT_METAL);
+  g.box(148, FLOOR2 + 1, railZ0, 149, FLOOR2 + 14, railZ1, ironPaint, MAT_METAL);
+  g.box(65, FLOOR2 + 13, railZ0, 149, FLOOR2 + 14, railZ1, bronzePaint, MAT_METAL);
+  g.box(65, FLOOR2 + 6, railZ0, 149, FLOOR2 + 7, railZ1, ironPaint, MAT_METAL);
+  for (let rx = 74; rx <= 142; rx += 10) {
+    g.box(rx, FLOOR2 + 1, railZ0, rx + 1, FLOOR2 + 13, railZ1, ironPaint, MAT_METAL);
   }
 
   // 5. Carve True Walkable Archways & Gantry Hoist Doorway (Zero glass in passages)
-  // 5a. Grand South Stone-Hauling Archway (x = 69..95, y = 3..34, z = D_WALL-4..D_WALL+3)
-  g.box(66, FLOOR1, D_WALL - 1, 68, 36, D_WALL + 2, PAL.marbleTrim);
-  g.box(96, FLOOR1, D_WALL - 1, 98, 36, D_WALL + 2, PAL.marbleTrim);
-  g.box(66, 35, D_WALL - 1, 98, 38, D_WALL + 3, PAL.marbleTrim);
+  // 5a. Grand South Stone-Hauling Archway (x = 88..122, y = 4..44)
+  const archX0 = sc(69); // 88
+  const archX1 = sc(95); // 122
+  const archY1 = sc(34); // 44
+  g.box(archX0 - 4, FLOOR1, D_WALL - 1, archX0 - 1, archY1 + 2, D_WALL + 3, marbleTrim);
+  g.box(archX1 + 1, FLOOR1, D_WALL - 1, archX1 + 4, archY1 + 2, D_WALL + 3, marbleTrim);
+  g.box(archX0 - 4, archY1 + 1, D_WALL - 1, archX1 + 4, archY1 + 5, D_WALL + 4, marbleTrim);
+  // Sculpted voussoir archRing framing the grand hauling archway
+  archRing(frontWall, {
+    center: MID_X,
+    spring: archY1 - 14,
+    radius: 17,
+    thickness: 4,
+    depth: 5,
+    stone: marbleTrim,
+    joint: plinthDark,
+    key: bronzePaint,
+  });
   // Gilded bronze mason square-and-compass keystone
-  g.box(MID_X - 3, 35, D_WALL + 2, MID_X + 3, 39, D_WALL + 4, PAL.bronzeGold, MAT_METAL);
-  g.clearBox(69, FLOOR1 + 1, D_WALL - WT - 1, 95, 34, D_WALL + 3);
+  g.box(MID_X - 4, archY1 + 1, D_WALL + 3, MID_X + 4, archY1 + 6, D_WALL + 5, bronzePaint, MAT_METAL);
+  g.clearBox(archX0, FLOOR1 + 1, D_WALL - WT - 1, archX1, archY1, D_WALL + 4);
 
-  // 5b. West Cutting-Shed Passage Archway (x = A-1..A+WT+1, y = 3..28, z = 44..58)
-  g.clearBox(A - 1, FLOOR1 + 1, 44, A + WT + 1, 28, 58);
+  // 5b. West Cutting-Shed Passage Archway
+  g.clearBox(A - 2, FLOOR1 + 1, sc(44), A + WT + 1, sc(28), sc(58));
+  archRing(leftWall, {
+    center: sc(51),
+    spring: sc(20),
+    radius: 9,
+    thickness: 3,
+    depth: 4,
+    stone: marbleTrim,
+    joint: plinthDark,
+    key: bronzePaint,
+  });
+  g.clearBox(A - 2, FLOOR1 + 1, sc(44), A + WT + 1, sc(28), sc(58));
 
-  // 5c. 2F South Overhead Gantry Doorway (x = 74..90, y = FLOOR2+1..FLOOR2+27, z = D_WALL-4..D_WALL+3)
-  g.box(72, FLOOR2 + 1, D_WALL - 1, 73, FLOOR2 + 29, D_WALL + 2, PAL.ironDark, MAT_METAL);
-  g.box(91, FLOOR2 + 1, D_WALL - 1, 92, FLOOR2 + 29, D_WALL + 2, PAL.ironDark, MAT_METAL);
-  g.box(71, FLOOR2 + 28, D_WALL - 1, 93, FLOOR2 + 30, D_WALL + 2, PAL.ironDark, MAT_METAL);
-  g.clearBox(74, FLOOR2 + 1, D_WALL - WT - 1, 90, FLOOR2 + 27, D_WALL + 3);
+  // 5c. 2F South Overhead Gantry Doorway
+  const gDoorX0 = sc(74); // 95
+  const gDoorX1 = sc(90); // 115
+  const gDoorY1 = FLOOR2 + sc(27);
+  g.box(gDoorX0 - 3, FLOOR2 + 1, D_WALL - 1, gDoorX0 - 1, gDoorY1 + 2, D_WALL + 3, ironPaint, MAT_METAL);
+  g.box(gDoorX1 + 1, FLOOR2 + 1, D_WALL - 1, gDoorX1 + 3, gDoorY1 + 2, D_WALL + 3, ironPaint, MAT_METAL);
+  g.box(gDoorX0 - 4, gDoorY1 + 1, D_WALL - 1, gDoorX1 + 4, gDoorY1 + 4, D_WALL + 3, ironPaint, MAT_METAL);
+  g.clearBox(gDoorX0, FLOOR2 + 1, D_WALL - WT - 1, gDoorX1, gDoorY1, D_WALL + 4);
 
-  // Heavy Riveted-Iron & Oak Overhead Bridge Gantry Boom (y = 73..76, z = D_WALL-6..D_WALL+12)
-  g.box(MID_X - 2, 73, D_WALL - 6, MID_X + 2, 76, D_WALL + 12, darkTimber);
-  g.box(MID_X - 3, 73, D_WALL + 6, MID_X + 3, 77, D_WALL + 10, PAL.ironDark, MAT_METAL);
-  for (let k = 0; k < 6; k += 1) {
-    g.box(MID_X - 1, 67 + k, D_WALL + k, MID_X + 1, 69 + k, D_WALL + 2 + k, PAL.ironDark, MAT_METAL);
+  // Heavy Riveted-Iron & Oak Overhead Bridge Gantry Boom
+  const boomY0 = sc(73); // 93
+  const boomY1 = sc(76); // 97
+  g.box(MID_X - 3, boomY0, D_WALL - sc(6), MID_X + 3, boomY1, D_WALL + sc(12), darkTimber);
+  g.box(MID_X - 4, boomY0, D_WALL + sc(6), MID_X + 4, boomY1 + 1, D_WALL + sc(10), ironPaint, MAT_METAL);
+  for (let k = 0; k < 8; k += 1) {
+    g.box(MID_X - 2, boomY0 - 8 + k, D_WALL + k, MID_X + 2, boomY0 - 5 + k, D_WALL + 2 + k, ironPaint, MAT_METAL);
   }
 
   // 6. East Chisel-Tempering Forge Hearth & Towering Iron-Banded Granite Chimney
-  // Grounded granite forge base (x = 114..125, z = 46..58, y = 2..16)
-  g.box(114, FLOOR1, 46, 125, 16, 58, plinthStone);
-  g.clearBox(114, 4, 49, 118, 12, 55);
-  g.box(116, 4, 49, 120, 6, 55, PAL.emberGlow, MAT_LAMP);
-  g.box(117, 7, 50, 119, 8, 54, PAL.lampWarm, MAT_LAMP);
-  // Forged-iron chisel anvil grounded beside forge (x = 104..110, z = 50..54)
-  g.box(104, FLOOR1 + 1, 50, 110, FLOOR1 + 6, 54, darkTimber);
-  g.box(105, FLOOR1 + 7, 50, 109, FLOOR1 + 10, 54, PAL.ironDark, MAT_METAL);
+  g.box(sc(114), FLOOR1, sc(46), sc(125), sc(16), sc(58), plinthStone);
+  g.clearBox(sc(114), sc(4), sc(49), sc(118), sc(12), sc(55));
+  g.box(sc(116), sc(4), sc(49), sc(120), sc(6), sc(55), PAL.emberGlow, MAT_LAMP);
+  g.box(sc(117), sc(7), sc(50), sc(119), sc(8), sc(54), PAL.lampWarm, MAT_LAMP);
+  // Forged-iron chisel anvil grounded beside forge
+  g.box(sc(104), FLOOR1 + 1, sc(50), sc(110), FLOOR1 + sc(6), sc(54), darkTimber);
+  g.box(sc(105), FLOOR1 + sc(7), sc(50), sc(109), FLOOR1 + sc(10), sc(54), ironPaint, MAT_METAL);
 
-  // Towering Iron-Banded Granite Chimney Stack (x = 116..124, z = 48..56, y = 17..CHIMNEY_TOP)
-  g.box(116, 17, 48, 124, CHIMNEY_TOP, 56, granite);
-  for (let cy = 28; cy <= CHIMNEY_TOP - 4; cy += 14) {
-    g.box(115, cy, 47, 125, cy + 1, 57, PAL.ironDark, MAT_METAL);
+  // Towering Iron-Banded Granite Chimney Stack with stepped corbelled crown
+  const chX0 = sc(116);
+  const chX1 = sc(124);
+  const chZ0 = sc(48);
+  const chZ1 = sc(56);
+  g.box(chX0, sc(17), chZ0, chX1, CHIMNEY_TOP, chZ1, graniteDetail);
+  for (let cy = sc(28); cy <= CHIMNEY_TOP - 6; cy += sc(14)) {
+    g.box(chX0 - 1, cy, chZ0 - 1, chX1 + 1, cy + 2, chZ1 + 1, ironPaint, MAT_METAL);
   }
-  g.box(115, CHIMNEY_TOP - 2, 47, 125, CHIMNEY_TOP, 57, PAL.marbleTrim);
+  g.box(chX0 - 1, CHIMNEY_TOP - 5, chZ0 - 1, chX1 + 1, CHIMNEY_TOP - 3, chZ1 + 1, plinthDark);
+  g.box(chX0 - 2, CHIMNEY_TOP - 3, chZ0 - 2, chX1 + 2, CHIMNEY_TOP, chZ1 + 2, marbleTrim);
   // Continuous unobstructed vertical smoke flue straight through chimney crown
-  g.clearBox(118, 12, 50, 122, CHIMNEY_TOP, 54);
+  g.clearBox(sc(118), sc(12), sc(50), sc(122), CHIMNEY_TOP + 1, sc(54));
 
   // 7. Interior 1F Stone Carving Trestle & 2F Master-Mason Drafting Gallery Props
-  // 1F Cut Marble Block & Carving Trestle (x = 46..60, z = 62..74)
-  g.box(46, FLOOR1 + 1, 62, 60, FLOOR1 + 8, 74, darkTimber);
-  g.box(48, FLOOR1 + 9, 64, 58, FLOOR1 + 15, 72, PAL.marbleLight);
+  g.box(sc(46), FLOOR1 + 1, sc(62), sc(60), FLOOR1 + sc(8), sc(74), darkTimber);
+  g.box(sc(48), FLOOR1 + sc(9), sc(64), sc(58), FLOOR1 + sc(15), sc(72), marbleLight);
 
-  // 1F East Dressed Ashlar Block Stack (x = 106..122, z = 68..80)
-  g.box(106, FLOOR1 + 1, 68, 122, FLOOR1 + 9, 80, granite);
-  g.box(108, FLOOR1 + 10, 70, 120, FLOOR1 + 15, 78, PAL.marbleLight);
+  g.box(sc(106), FLOOR1 + 1, sc(68), sc(122), FLOOR1 + sc(9), sc(80), graniteDetail);
+  g.box(sc(108), FLOOR1 + sc(10), sc(70), sc(120), FLOOR1 + sc(15), sc(78), marbleLight);
 
-  // 2F Master Mason Drafting & Sculpture Desk (x = 98..112, z = 60..72)
-  g.box(98, FLOOR2 + 1, 60, 112, FLOOR2 + 9, 72, PAL.timberMid);
-  g.box(97, FLOOR2 + 10, 59, 113, FLOOR2 + 11, 73, PAL.marbleTrim);
-  g.box(104, FLOOR2 + 12, 65, 106, FLOOR2 + 14, 67, PAL.lampWarm, MAT_LAMP);
+  g.box(sc(98), FLOOR2 + 1, sc(60), sc(112), FLOOR2 + sc(9), sc(72), midTimber);
+  g.box(sc(97), FLOOR2 + sc(10), sc(59), sc(113), FLOOR2 + sc(11), sc(73), marbleTrim);
+  g.box(sc(104), FLOOR2 + sc(12), sc(65), sc(106), FLOOR2 + sc(14), sc(67), PAL.lampWarm, MAT_LAMP);
 
-  // 2F Marble Sculpture Pedestals (x = 44..56, z = 64..76)
-  g.box(44, FLOOR2 + 1, 64, 56, FLOOR2 + 8, 76, plinthStone);
-  g.box(47, FLOOR2 + 9, 67, 53, FLOOR2 + 17, 73, PAL.marbleLight);
+  g.box(sc(44), FLOOR2 + 1, sc(64), sc(56), FLOOR2 + sc(8), sc(76), plinthStone);
+  g.box(sc(47), FLOOR2 + sc(9), sc(67), sc(53), FLOOR2 + sc(17), sc(73), marbleLight);
 
   // 8. Quarry Hall & Clerestory Windows (12 glazed panes)
-  addQuarryWindow(g, glassPanes, {
-    axis: 'z', wallOuter: D_WALL, inwardSign: -1, centerU: 46, y0: 16, halfU: 4, height: 13,
-  });
-  addQuarryWindow(g, glassPanes, {
-    axis: 'z', wallOuter: D_WALL, inwardSign: -1, centerU: 118, y0: 16, halfU: 4, height: 13,
-  });
-  addQuarryWindow(g, glassPanes, {
-    axis: 'z', wallOuter: D_WALL, inwardSign: -1, centerU: 46, y0: FLOOR2 + 12, halfU: 4, height: 13,
-  });
-  addQuarryWindow(g, glassPanes, {
-    axis: 'z', wallOuter: D_WALL, inwardSign: -1, centerU: 118, y0: FLOOR2 + 12, halfU: 4, height: 13,
-  });
-  addQuarryWindow(g, glassPanes, {
-    axis: 'z', wallOuter: C, inwardSign: 1, centerU: 46, y0: 16, halfU: 4, height: 13,
-  });
-  addQuarryWindow(g, glassPanes, {
-    axis: 'z', wallOuter: C, inwardSign: 1, centerU: 82, y0: 16, halfU: 5, height: 13,
-  });
-  addQuarryWindow(g, glassPanes, {
-    axis: 'z', wallOuter: C, inwardSign: 1, centerU: 118, y0: 16, halfU: 4, height: 13,
-  });
-  addQuarryWindow(g, glassPanes, {
-    axis: 'z', wallOuter: C, inwardSign: 1, centerU: 46, y0: FLOOR2 + 12, halfU: 4, height: 13,
-  });
-  addQuarryWindow(g, glassPanes, {
-    axis: 'z', wallOuter: C, inwardSign: 1, centerU: 82, y0: FLOOR2 + 12, halfU: 5, height: 13,
-  });
-  addQuarryWindow(g, glassPanes, {
-    axis: 'z', wallOuter: C, inwardSign: 1, centerU: 118, y0: FLOOR2 + 12, halfU: 4, height: 13,
-  });
-  addQuarryWindow(g, glassPanes, {
-    axis: 'x', wallOuter: A, inwardSign: 1, centerU: 52, y0: FLOOR2 + 12, halfU: 5, height: 13,
-  });
-  addQuarryWindow(g, glassPanes, {
-    axis: 'x', wallOuter: B, inwardSign: -1, centerU: 68, y0: FLOOR2 + 12, halfU: 5, height: 13,
-  });
+  const wY1 = sc(16);
+  const wY2 = FLOOR2 + sc(12);
+  const wH = sc(13);
+  addQuarryWindow(g, glassPanes, { axis: 'z', wallOuter: D_WALL, inwardSign: -1, centerU: sc(46), y0: wY1, halfU: sc(4), height: wH }, brushes);
+  addQuarryWindow(g, glassPanes, { axis: 'z', wallOuter: D_WALL, inwardSign: -1, centerU: sc(118), y0: wY1, halfU: sc(4), height: wH }, brushes);
+  addQuarryWindow(g, glassPanes, { axis: 'z', wallOuter: D_WALL, inwardSign: -1, centerU: sc(46), y0: wY2, halfU: sc(4), height: wH }, brushes);
+  addQuarryWindow(g, glassPanes, { axis: 'z', wallOuter: D_WALL, inwardSign: -1, centerU: sc(118), y0: wY2, halfU: sc(4), height: wH }, brushes);
+  addQuarryWindow(g, glassPanes, { axis: 'z', wallOuter: C, inwardSign: 1, centerU: sc(46), y0: wY1, halfU: sc(4), height: wH }, brushes);
+  addQuarryWindow(g, glassPanes, { axis: 'z', wallOuter: C, inwardSign: 1, centerU: MID_X, y0: wY1, halfU: sc(5), height: wH }, brushes);
+  addQuarryWindow(g, glassPanes, { axis: 'z', wallOuter: C, inwardSign: 1, centerU: sc(118), y0: wY1, halfU: sc(4), height: wH }, brushes);
+  addQuarryWindow(g, glassPanes, { axis: 'z', wallOuter: C, inwardSign: 1, centerU: sc(46), y0: wY2, halfU: sc(4), height: wH }, brushes);
+  addQuarryWindow(g, glassPanes, { axis: 'z', wallOuter: C, inwardSign: 1, centerU: MID_X, y0: wY2, halfU: sc(5), height: wH }, brushes);
+  addQuarryWindow(g, glassPanes, { axis: 'z', wallOuter: C, inwardSign: 1, centerU: sc(118), y0: wY2, halfU: sc(4), height: wH }, brushes);
+  addQuarryWindow(g, glassPanes, { axis: 'x', wallOuter: A, inwardSign: 1, centerU: sc(52), y0: wY2, halfU: sc(5), height: wH }, brushes);
+  addQuarryWindow(g, glassPanes, { axis: 'x', wallOuter: B, inwardSign: -1, centerU: sc(68), y0: wY2, halfU: sc(5), height: wH }, brushes);
 
-  // 9. Steep Slate Gabled Roof with Raised Basilica Clerestory Lantern & Copper Ridge Trim
+  // 9. Steep Slate Gabled Roof with Exposed Eave Rafters, Clerestory Lantern & Copper Ridge Trim
   const ridgeZ = MID_Z;
-  const roofMinZ = 12;
-  const roofMaxZ = 94;
-  const halfSpanZ = 41;
-  const roofHeight = RIDGE - PLATE; // 32 voxels
+  const roofMinZ = sc(12); // 15
+  const roofMaxZ = sc(94); // 120
+  const halfSpanZ = Math.round((roofMaxZ - roofMinZ) * 0.5);
+  const roofHeight = RIDGE - PLATE; // 41
 
   for (let dy = 0; dy <= roofHeight; dy += 1) {
     const t = dy / roofHeight;
@@ -610,56 +701,56 @@ function buildQuarryCompound(g, glassPanes) {
     const z0 = roofMinZ + inset;
     const z1 = roofMaxZ - inset;
     const ry = PLATE + dy;
-    const x0 = A - 4;
-    const x1 = B + 4;
+    const x0 = A - 5;
+    const x1 = B + 5;
 
-    g.box(x0, ry, z0, x1, ry, Math.min(ridgeZ, z0 + 4), slateRoof);
-    g.box(x0, ry, Math.max(ridgeZ, z1 - 4), x1, ry, z1, slateRoof);
+    g.box(x0, ry, z0, x1, ry, Math.min(ridgeZ, z0 + 5), slateRoof);
+    g.box(x0, ry, Math.max(ridgeZ, z1 - 5), x1, ry, z1, slateRoof);
 
-    if (z0 + 4 < z1 - 4 && ry < RIDGE - 2) {
-      g.box(A, ry, Math.max(C, z0 + 4), A + WT, ry, Math.min(D_WALL, z1 - 4), granite);
-      g.box(B - WT, ry, Math.max(C, z0 + 4), B, ry, Math.min(D_WALL, z1 - 4), granite);
+    if (z0 + 5 < z1 - 5 && ry < RIDGE - 2) {
+      g.box(A, ry, Math.max(C, z0 + 5), A + WT, ry, Math.min(D_WALL, z1 - 5), granite);
+      g.box(B - WT, ry, Math.max(C, z0 + 5), B, ry, Math.min(D_WALL, z1 - 5), granite);
     }
   }
+  // Exposed oak eave rafters along North & South eaves
+  for (let rx = A - 3; rx <= B + 3; rx += 7) {
+    g.box(rx, PLATE - 2, roofMinZ + 1, rx + 1, PLATE - 1, C, darkTimber);
+    g.box(rx, PLATE - 2, D_WALL, rx + 1, PLATE - 1, roofMaxZ - 1, darkTimber);
+  }
   // Re-clear East chimney flue cleanly through roof
-  g.clearBox(118, 12, 50, 122, CHIMNEY_TOP, 54);
+  g.clearBox(sc(118), sc(12), sc(50), sc(122), CHIMNEY_TOP + 1, sc(54));
 
-  // Copper ridge cap & raised basilica clerestory lantern (x = 58..106, z = 46..60, y = RIDGE-1..RIDGE+12)
-  g.box(A - 5, RIDGE - 1, ridgeZ - 2, B + 5, RIDGE + 2, ridgeZ + 2, PAL.copperTrim);
-  g.box(58, RIDGE - 1, 46, 106, RIDGE + 8, 60, granite);
-  g.box(62, RIDGE + 3, 45, 102, RIDGE + 6, 46, PAL.lampWarm, MAT_LAMP);
-  g.box(62, RIDGE + 3, 60, 102, RIDGE + 6, 61, PAL.lampWarm, MAT_LAMP);
-  g.box(56, RIDGE + 8, 44, 108, RIDGE + 10, 62, slateRoof);
-  g.box(59, RIDGE + 11, 47, 105, RIDGE + 12, 59, PAL.copperTrim);
+  // Copper ridge cap & raised basilica clerestory lantern
+  g.box(A - 6, RIDGE - 1, ridgeZ - 2, B + 6, RIDGE + 3, ridgeZ + 2, copperPaint, MAT_METAL);
+  g.box(sc(58), RIDGE - 1, sc(46), sc(106), RIDGE + sc(8), sc(60), graniteDetail);
+  g.box(sc(62), RIDGE + sc(3), sc(45), sc(102), RIDGE + sc(6), sc(46), PAL.lampWarm, MAT_LAMP);
+  g.box(sc(62), RIDGE + sc(3), sc(60), sc(102), RIDGE + sc(6), sc(61), PAL.lampWarm, MAT_LAMP);
+  g.box(sc(56), RIDGE + sc(8), sc(44), sc(108), RIDGE + sc(10), sc(62), slateRoof);
+  g.box(sc(59), RIDGE + sc(11), sc(47), sc(105), RIDGE + sc(12), sc(59), copperPaint, MAT_METAL);
 
   // 10. Named Kinetic Submeshes (100% 6-connected to main structure)
-  // 10a. Open iron-reinforced oak hauling gate leaf parked inside West jamb
-  g.box(67, FLOOR1 + 1, D_WALL - 14, 69, 33, D_WALL - 4, PAL.timberMid, MAIN_GATE_NODE);
-  g.box(67, 14, D_WALL - 13, 69, 16, D_WALL - 5, PAL.ironDark, MAIN_GATE_NODE);
+  g.box(sc(67), FLOOR1 + 1, D_WALL - sc(14), sc(69), sc(33), D_WALL - WT, midTimber, MAIN_GATE_NODE);
+  g.box(sc(67), sc(14), D_WALL - sc(13), sc(69), sc(16), D_WALL - sc(5), ironPaint, MAIN_GATE_NODE);
 
-  // 10b. Overhead Gantry Chain & Suspended Cut-Marble Block hanging beneath South gantry boom (touches y = 73)
-  g.box(MID_X, 66, D_WALL + 8, MID_X, 73, D_WALL + 8, PAL.ironDark, GANTRY_HOIST_NODE);
-  g.box(MID_X - 3, 61, D_WALL + 6, MID_X + 3, 66, D_WALL + 10, PAL.marbleLight, GANTRY_HOIST_NODE);
-  g.box(MID_X - 3, 63, D_WALL + 6, MID_X + 3, 64, D_WALL + 10, PAL.ironDark, GANTRY_HOIST_NODE);
+  g.box(MID_X, sc(66), D_WALL + sc(8), MID_X + 1, boomY0, D_WALL + sc(8) + 1, ironPaint, GANTRY_HOIST_NODE);
+  g.box(MID_X - 4, sc(61), D_WALL + sc(6), MID_X + 4, sc(66), D_WALL + sc(10), marbleLight, GANTRY_HOIST_NODE);
+  g.box(MID_X - 4, sc(63), D_WALL + sc(6), MID_X + 4, sc(64), D_WALL + sc(10), ironPaint, GANTRY_HOIST_NODE);
 
-  // 10c. Geared Stone-Cutting Saw Wheel mounted directly on West saw frame (touches y = 14 & frame uprights)
-  g.box(21, 14, 44, 23, 24, 50, PAL.steelBright, SAW_WHEEL_NODE);
-  g.box(21, 17, 42, 23, 21, 52, PAL.steelBright, SAW_WHEEL_NODE);
-  g.box(21, 18, 46, 23, 20, 48, PAL.bronzeGold, SAW_WHEEL_NODE);
+  g.box(sc(21), sc(14), sc(44), sc(23), sc(24), sc(50), steelPaint, SAW_WHEEL_NODE);
+  g.box(sc(21), sc(17), sc(42), sc(23), sc(21), sc(52), steelPaint, SAW_WHEEL_NODE);
+  g.box(sc(21), sc(18), sc(46), sc(23), sc(20), sc(48), bronzePaint, SAW_WHEEL_NODE);
 
-  // 10d. 2F Master-Mason Chisel & Blueprint Chest grounded on FLOOR2 (x = 44..54, z = 44..54)
-  g.box(44, FLOOR2 + 1, 44, 54, FLOOR2 + 8, 54, PAL.timberMid, CHISEL_CHEST_NODE);
-  g.box(44, FLOOR2 + 9, 44, 54, FLOOR2 + 10, 54, PAL.ironDark, CHISEL_CHEST_NODE);
-  g.box(54, FLOOR2 + 7, 48, 55, FLOOR2 + 9, 50, PAL.bronzeGold, CHISEL_CHEST_NODE);
+  g.box(sc(44), FLOOR2 + 1, sc(44), sc(54), FLOOR2 + sc(8), sc(54), midTimber, CHISEL_CHEST_NODE);
+  g.box(sc(44), FLOOR2 + sc(9), sc(44), sc(54), FLOOR2 + sc(10), sc(54), ironPaint, CHISEL_CHEST_NODE);
+  g.box(sc(54), FLOOR2 + sc(7), sc(48), sc(55), FLOOR2 + sc(9), sc(50), bronzePaint, CHISEL_CHEST_NODE);
 
   // 11. Nocturnal Cast-Iron Wall Sconces & Gantry Lantern (`emissive_lamp`, 100% 6-connected)
-  addCastIronLantern(g, 64, 26, D_WALL + 3, 2, -2);
-  addCastIronLantern(g, 100, 26, D_WALL + 3, -2, -2);
-  addCastIronLantern(g, 64, FLOOR2 + 18, D_WALL - 5, 0, 2);
-  addCastIronLantern(g, 100, FLOOR2 + 18, D_WALL - 5, 0, 2);
-  // Gantry boom hanging work lantern anchored directly to gantry boom at y = 73, z = D_WALL + 11
-  g.box(MID_X, 71, D_WALL + 11, MID_X, 73, D_WALL + 11, PAL.ironDark, MAT_METAL);
-  g.box(MID_X - 1, 69, D_WALL + 10, MID_X + 1, 70, D_WALL + 12, PAL.lampWarm, MAT_LAMP);
+  addCastIronLantern(g, sc(64), sc(26), D_WALL + 4, 3, -3, ironPaint);
+  addCastIronLantern(g, sc(100), sc(26), D_WALL + 4, -3, -3, ironPaint);
+  addCastIronLantern(g, sc(64), FLOOR2 + sc(18), D_WALL - 6, 0, 3, ironPaint);
+  addCastIronLantern(g, sc(100), FLOOR2 + sc(18), D_WALL - 6, 0, 3, ironPaint);
+  g.box(MID_X, sc(71), D_WALL + sc(11), MID_X + 1, boomY0, D_WALL + sc(11) + 1, ironPaint, MAT_METAL);
+  g.box(MID_X - 1, sc(69), D_WALL + sc(10), MID_X + 1, sc(70) + 1, D_WALL + sc(12), PAL.lampWarm, MAT_LAMP);
 }
 
 function alignBuffersGroundZero(handle) {
@@ -734,7 +825,7 @@ export function build(id = entryId, ctx = {}) {
 
   const clothParts = Object.freeze([
     Object.freeze({
-      position: Object.freeze([toX(56), toY(36), toZ(D_WALL + 4)]),
+      position: Object.freeze([toX(sc(56)), toY(sc(36)), toZ(D_WALL + 5)]),
       size: Object.freeze([0.64, 1.6]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.guildBlue,
@@ -743,7 +834,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.2,
     }),
     Object.freeze({
-      position: Object.freeze([toX(108), toY(36), toZ(D_WALL + 4)]),
+      position: Object.freeze([toX(sc(108)), toY(sc(36)), toZ(D_WALL + 5)]),
       size: Object.freeze([0.64, 1.6]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.guildBlue,
@@ -752,7 +843,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 1.0,
     }),
     Object.freeze({
-      position: Object.freeze([toX(68), toY(FLOOR2 + 26), toZ(D_WALL + 3)]),
+      position: Object.freeze([toX(sc(68)), toY(FLOOR2 + sc(26)), toZ(D_WALL + 4)]),
       size: Object.freeze([0.56, 1.36]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.tarpCanvas,
@@ -761,7 +852,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.6,
     }),
     Object.freeze({
-      position: Object.freeze([toX(96), toY(FLOOR2 + 26), toZ(D_WALL + 3)]),
+      position: Object.freeze([toX(sc(96)), toY(FLOOR2 + sc(26)), toZ(D_WALL + 4)]),
       size: Object.freeze([0.56, 1.36]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.tarpCanvas,

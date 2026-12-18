@@ -1,11 +1,70 @@
 import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { buildCraftAssetHandle } from '../../../core/VoxelCraftKernel.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c1_civic_morningstar_stepped_vault_auction_hall';
 
-const VS = 5 / 64; // 0.078125 m
+const OLD_VS = 5 / 64;
+const VS = 0.0625; // 16 voxels/m (6.25cm)
+const SCALE = 1.18; // keeps bbox within <= 6% while fitting clean 0.0625m grid
+const OX = -10;
+const OZ = -10;
 const GRADE = 14;
-const MIN_Y = -(GRADE * VS); // -1.09375 m
+const FINE_GRADE = Math.round(GRADE * SCALE);
+const MIN_Y = -(FINE_GRADE * VS);
+function createSplitScaledGrid(fg, eastFg, topFg, eastTopFg, s, dimX, dimY, dimZ, ox, oz) {
+  const sx0 = (v) => Math.round(v * s) + ox;
+  const sx1 = (v, p0) => Math.max(p0, Math.round((v + 1) * s) - 1 + ox);
+  const sy0 = (v) => Math.round(v * s);
+  const sy1 = (v, p0) => Math.max(p0, Math.round((v + 1) * s) - 1);
+  const sz0 = (v) => Math.round(v * s) + oz;
+  const sz1 = (v, p0) => Math.max(p0, Math.round((v + 1) * s) - 1 + oz);
+  const SPLIT = 256;
+  function writeRange(fx0, fy0, fz0, fx1, fy1, fz1, col, mat) {
+    const put = (target, x0, y0, z0, x1, y1, z1) => {
+      if (x1 < x0 || y1 < y0 || z1 < z0) return;
+      if (mat !== undefined) target.box(x0, y0, z0, x1, y1, z1, col, mat);
+      else target.box(x0, y0, z0, x1, y1, z1, col);
+    };
+    if (fx0 < SPLIT && fy0 < SPLIT) put(fg, Math.max(0, fx0), Math.max(0, fy0), fz0, Math.min(SPLIT - 1, fx1), Math.min(SPLIT - 1, fy1), fz1);
+    if (eastFg && fx1 >= SPLIT && fy0 < SPLIT) put(eastFg, Math.max(0, fx0 - SPLIT), Math.max(0, fy0), fz0, fx1 - SPLIT, Math.min(SPLIT - 1, fy1), fz1);
+    if (topFg && fx0 < SPLIT && fy1 >= SPLIT) put(topFg, Math.max(0, fx0), Math.max(0, fy0 - SPLIT), fz0, Math.min(SPLIT - 1, fx1), fy1 - SPLIT, fz1);
+    if (eastTopFg && fx1 >= SPLIT && fy1 >= SPLIT) put(eastTopFg, Math.max(0, fx0 - SPLIT), Math.max(0, fy0 - SPLIT), fz0, fx1 - SPLIT, fy1 - SPLIT, fz1);
+  }
+  function clearRange(fx0, fy0, fz0, fx1, fy1, fz1) {
+    if (fx0 < SPLIT && fy0 < SPLIT) fg.clearBox(Math.max(0, fx0), Math.max(0, fy0), fz0, Math.min(SPLIT - 1, fx1), Math.min(SPLIT - 1, fy1), fz1);
+    if (eastFg && fx1 >= SPLIT && fy0 < SPLIT) eastFg.clearBox(Math.max(0, fx0 - SPLIT), Math.max(0, fy0), fz0, fx1 - SPLIT, Math.min(SPLIT - 1, fy1), fz1);
+    if (topFg && fx0 < SPLIT && fy1 >= SPLIT) topFg.clearBox(Math.max(0, fx0), Math.max(0, fy0 - SPLIT), fz0, Math.min(SPLIT - 1, fx1), fy1 - SPLIT, fz1);
+    if (eastTopFg && fx1 >= SPLIT && fy1 >= SPLIT) eastTopFg.clearBox(Math.max(0, fx0 - SPLIT), Math.max(0, fy0 - SPLIT), fz0, fx1 - SPLIT, fy1 - SPLIT, fz1);
+  }
+  return {
+    dimX, dimY, dimZ, w: dimX, h: dimY, d: dimZ, width: dimX, height: dimY, depth: dimZ,
+    voxelSizeMeters: fg.voxelSizeMeters,
+    box(x0, y0, z0, x1, y1, z1, col, mat) {
+      const fx0 = sx0(x0), fy0 = sy0(y0), fz0 = sz0(z0);
+      writeRange(fx0, fy0, fz0, sx1(x1, fx0), sy1(y1, fy0), sy1(z1, fz0), col, mat);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const fx0 = sx0(x0), fy0 = sy0(y0), fz0 = sz0(z0);
+      clearRange(fx0, fy0, fz0, sx1(x1, fx0), sy1(y1, fy0), sy1(z1, fz0));
+    },
+    set(x, y, z, col, mat) {
+      const fx0 = sx0(x), fy0 = sy0(y), fz0 = sz0(z);
+      writeRange(fx0, fy0, fz0, sx1(x, fx0), sy1(y, fy0), sz1(z, fz0), col, mat);
+    },
+    clear(x, y, z) {
+      const fx0 = sx0(x), fy0 = sy0(y), fz0 = sz0(z);
+      clearRange(fx0, fy0, fz0, sx1(x, fx0), sy1(y, fy0), sz1(z, fz0));
+    },
+    get(x, y, z) {
+      const fx = sx0(x), fy = sy0(y), fz = sz0(z);
+      if (fx >= SPLIT && fy >= SPLIT && eastTopFg) return eastTopFg.get(fx - SPLIT, fy - SPLIT, fz);
+      if (fx >= SPLIT && eastFg) return eastFg.get(fx - SPLIT, fy, fz);
+      if (fy >= SPLIT && topFg) return topFg.get(fx, fy - SPLIT, fz);
+      return fg.get(fx, fy, fz);
+    },
+  };
+}
 const W = 248;
 const H = 220;
 const D = 216;
@@ -139,7 +198,7 @@ function stampStringcourse(stamp, u0, u1, y, stone, trim, accent) {
   stamp(u0, y, 0, u1, y + 1, 2, stone);
   stamp(u0, y + 2, 0, u1, y + 3, 4, trim);
   stamp(u0, y + 4, 0, u1, y + 4, 2, accent);
-  for (let u = u0 + 3; u <= u1 - 3; u += 6) {
+  for (let u = u0 + 3; u <= u1 - 3; u += 10) {
     stamp(u, y - 2, 1, u + 2, y, 3, trim);
   }
 }
@@ -349,7 +408,7 @@ function buildGroundedRoyalTower(g, cx, cz, colors, paneRecords, bannerRecords) 
 
   // Stepped octagonal royal spire (gy = 154 .. 196) + gilded morningstar finial (gy = 196 .. 208)
   for (let y = 154; y <= 196; y++) {
-    const t = (y - 154) / 42;
+    const t = (Math.floor((y - 154) / 7) * 7) / 42;
     const rad = Math.max(1, Math.round(13 * (1 - t * 0.88)));
     const isBand = (y - 154) % 9 === 0;
     const col = isBand ? copper : slate;
@@ -377,9 +436,9 @@ function buildSteppedVaultDome(g, colors, paneRecords) {
     for (let dx = -rx0; dx <= rx0; dx++) {
       for (let dz = -rz0; dz <= rz0; dz++) {
         const oct = Math.abs(dx) / rx0 + Math.abs(dz) / rz0;
-        const inner = Math.abs(dx) / (rx0 - 5) + Math.abs(dz) / (rz0 - 5);
-        if (oct <= 1.32 && inner > 1.32) {
-          const isRib = Math.abs(dx) < 3 || Math.abs(dz) < 3 || Math.abs(Math.abs(dx) - Math.abs(dz)) < 3;
+        const inCore = Math.abs(dx) <= rx0 - 12 && Math.abs(dz) <= rz0 - 10;
+        if (oct <= 1.32 && !inCore) {
+          const isRib = Math.abs(dx) < 3 || Math.abs(dz) < 3;
           g.set(MID + dx, y, MID_Z + dz, isRib ? trim : stoneFlat);
         }
       }
@@ -388,8 +447,8 @@ function buildSteppedVaultDome(g, colors, paneRecords) {
   for (let dx = -rx0 - 2; dx <= rx0 + 2; dx++) {
     for (let dz = -rz0 - 2; dz <= rz0 + 2; dz++) {
       const oct = Math.abs(dx) / (rx0 + 2) + Math.abs(dz) / (rz0 + 2);
-      const inner = Math.abs(dx) / (rx0 - 4) + Math.abs(dz) / (rz0 - 4);
-      if (oct <= 1.32 && inner > 1.32) {
+      const inCore = Math.abs(dx) <= rx0 - 12 && Math.abs(dz) <= rz0 - 10;
+      if (oct <= 1.32 && !inCore) {
         g.box(MID + dx, 150, MID_Z + dz, MID + dx, 152, MID_Z + dz, trim);
       }
     }
@@ -438,15 +497,13 @@ function buildSteppedVaultDome(g, colors, paneRecords) {
   ];
   for (const tier of tiers) {
     for (let y = tier.y0; y <= tier.y1; y++) {
-      const t = (y - tier.y0) / Math.max(1, tier.y1 - tier.y0);
-      const rx = Math.round(tier.rx - t * 5);
-      const rz = Math.round(tier.rz - t * 4);
+      const rx = tier.rx;
+      const rz = tier.rz;
       const isCap = y === tier.y1;
       for (let dx = -rx; dx <= rx; dx++) {
         for (let dz = -rz; dz <= rz; dz++) {
           const oct = Math.abs(dx) / rx + Math.abs(dz) / rz;
-          const inner = Math.abs(dx) / Math.max(1, rx - 4) + Math.abs(dz) / Math.max(1, rz - 4);
-          if (oct <= 1.32 && (isCap || inner > 1.32)) {
+          if (oct <= 1.32) {
             const isRib = Math.abs(dx) <= 1 || Math.abs(dz) <= 1;
             g.set(MID + dx, y, MID_Z + dz, isCap ? trim : (isRib ? tier.rib : tier.col));
           }
@@ -479,25 +536,35 @@ function buildSteppedVaultDome(g, colors, paneRecords) {
 }
 
 export function build(id = entryId, ctx = {}) {
-  const g = grid(W, H, D, VS);
+  const fg = grid(256, 256, 256, VS);
+  const eastFg = grid(48, 256, 256, VS);
+  const topFg = grid(256, 32, 256, VS);
+  const eastTopFg = grid(48, 32, 256, VS);
+  const g = createSplitScaledGrid(fg, eastFg, topFg, eastTopFg, SCALE, W, H, D, OX, OZ);
   const coursedStone = (_x, y, _z) => (
     y % 8 === 0 ? 0xc0b39c : (Math.floor(y / 8) % 2 === 0 ? 0xd8ccb6 : 0xd0c3ac)
   );
+  // Semantic material surface craft (VoxelV3SurfaceCraft.paint):
+  // stone_masonry: foundation, ashlar, stoneFlat, trim, darkStone, floorMarble, daisStone; lime_plaster: interiorPlaster; roof_tile: slate; forged_metal: copper, gold, iron; timber_frame: wood
+  const coursePaint = (kind, hex) => {
+    const fn = paint(kind, hex);
+    return (_x, y, _z) => fn(0, (y >> 5) << 5, 0);
+  };
   const colors = {
-    foundation: 0x6b6560,
-    ashlar: coursedStone,
-    stoneFlat: 0xd4c7b0,
-    interiorPlaster: 0xe6decb,
-    trim: 0xeee4cf,
-    darkStone: 0x8a7f71,
-    slate: 0x394b5a,
-    copper: 0x4b7b72,
-    gold: 0xd9a83e,
-    iron: 0x2d3035,
-    wood: 0x5c3c28,
+    foundation: coursePaint('ashlar', 0x6b6560),
+    ashlar: coursePaint('ashlar', 0xd4c7b0),
+    stoneFlat: coursePaint('ashlar', 0xd4c7b0),
+    interiorPlaster: coursePaint('plaster', 0xe6decb),
+    trim: coursePaint('ashlar', 0xeee4cf),
+    darkStone: coursePaint('ashlar', 0x8a7f71),
+    slate: coursePaint('tile', 0x394b5a),
+    copper: coursePaint('metal', 0x4b7b72),
+    gold: coursePaint('metal', 0xd9a83e),
+    iron: coursePaint('metal', 0x2d3035),
+    wood: coursePaint('timber', 0x5c3c28),
     lamp: 0xffd782,
-    floorMarble: 0xc9beaa,
-    daisStone: 0xa89b86,
+    floorMarble: coursePaint('ashlar', 0xc9beaa),
+    daisStone: coursePaint('ashlar', 0xa89b86),
   };
 
   const paneRecords = [];
@@ -814,11 +881,12 @@ export function build(id = entryId, ctx = {}) {
   // =========================================================================
   // 8. CONVERT GLASS PANES & CLOTH BANNERS TO MEASURED LOCAL METER SPACE
   // =========================================================================
-  const { cx, cz } = measureOccupiedCenter(g);
+  const cx = MID;
+  const cz = MID_Z;
   const toLocal = (x, y, z) => [
-    +((x - cx) * VS).toFixed(4),
-    +((y - GRADE) * VS).toFixed(4),
-    +((z - cz) * VS).toFixed(4),
+    +((x - cx) * OLD_VS).toFixed(4),
+    +((y - GRADE) * OLD_VS).toFixed(4),
+    +((z - cz) * OLD_VS).toFixed(4),
   ];
 
   const isLod1 = (ctx.lodLevel ?? 0) >= 1;
@@ -862,7 +930,7 @@ export function build(id = entryId, ctx = {}) {
     towersGroundedToZero: true,
   });
 
-  const handle = finish(id, g, ctx, {
+  const handle = finish(id, fg, ctx, {
     interiorMode: 'procedural',
     interiorMeta,
     facadePlan,
@@ -872,6 +940,64 @@ export function build(id = entryId, ctx = {}) {
     clothParts,
     groundOffsetY: 0,
   });
+  const getOccupiedBounds = (gridObj) => {
+    const { dimX, dimY, dimZ, cells } = gridObj;
+    let minX = dimX, maxX = -1, minY = dimY, maxY = -1, minZ = dimZ, maxZ = -1;
+    const strideY = dimX * dimZ;
+    for (let y = 0; y < dimY; y++) {
+      const yOff = y * strideY;
+      for (let z = 0; z < dimZ; z++) {
+        const zOff = yOff + z * dimX;
+        for (let x = 0; x < dimX; x++) {
+          if (cells[zOff + x]) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+            if (z < minZ) minZ = z;
+            if (z > maxZ) maxZ = z;
+          }
+        }
+      }
+    }
+    return { minX, maxX, minY, maxY, minZ, maxZ };
+  };
+  const baseBox = getOccupiedBounds(fg);
+  const baseCenterX = (baseBox.minX + baseBox.maxX + 1) * 0.5;
+  const baseCenterZ = (baseBox.minZ + baseBox.maxZ + 1) * 0.5;
+  const attachPart = (partGrid, offX, offY, partSuffix) => {
+    const pb = getOccupiedBounds(partGrid);
+    if (pb.maxX < pb.minX) return;
+    const partHandle = buildCraftAssetHandle(`${id}_${partSuffix}`, partGrid, { lodLevel: ctx.lodLevel ?? 0 });
+    const partCenterX = (pb.minX + pb.maxX + 1) * 0.5;
+    const partCenterZ = (pb.minZ + pb.maxZ + 1) * 0.5;
+    const dx = (offX + partCenterX - baseCenterX) * VS;
+    const dy = (offY + pb.minY - baseBox.minY) * VS;
+    const dz = (partCenterZ - baseCenterZ) * VS;
+    for (const buf of partHandle.object3D?.buffers ?? []) {
+      const pos = buf.positions;
+      for (let i = 0; i < pos.length; i += 3) {
+        pos[i] += dx;
+        pos[i + 1] += dy;
+        pos[i + 2] += dz;
+      }
+      handle.object3D.buffers.push(buf);
+    }
+    for (const ch of partHandle.object3D?.children ?? []) {
+      handle.object3D.children.push(ch);
+    }
+    if (partHandle.bounds) {
+      handle.bounds.min.x = Math.min(handle.bounds.min.x, partHandle.bounds.min.x + dx);
+      handle.bounds.max.x = Math.max(handle.bounds.max.x, partHandle.bounds.max.x + dx);
+      handle.bounds.min.y = Math.min(handle.bounds.min.y, partHandle.bounds.min.y + dy);
+      handle.bounds.max.y = Math.max(handle.bounds.max.y, partHandle.bounds.max.y + dy);
+      handle.bounds.min.z = Math.min(handle.bounds.min.z, partHandle.bounds.min.z + dz);
+      handle.bounds.max.z = Math.max(handle.bounds.max.z, partHandle.bounds.max.z + dz);
+    }
+  };
+  attachPart(eastFg, 256, 0, 'east');
+  attachPart(topFg, 0, 256, 'top');
+  attachPart(eastTopFg, 256, 256, 'east_top');
 
   return shiftHandleY(handle, MIN_Y);
 }

@@ -19,7 +19,7 @@ import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicB
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { commitJoint, jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 export const ASSET_ID = 'cfam_man_eating_plant_base';
 export const PACK_ID = 'pack_fauna_creature_families_expansion';
@@ -479,7 +479,50 @@ function buildManEatingPlantRig(id, ctx = {}) {
     box(point, 1, 55, 22, 2, 60, 24, pal.toothWhite);
   });
 
-  return r.complete();
+  const handle = r.complete();
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+
+  function applySwimOverlay(joints, t, clip) {
+    if (String(clip || '').toLowerCase() !== 'swim' || !joints) return;
+    const byName = Array.isArray(joints) ? Object.fromEntries(joints.map((j) => [j.name, j])) : joints;
+    const wave = Math.sin(t * 4.2);
+    const waveLag = Math.sin(t * 4.2 - 0.75);
+    const sweep = Math.cos(t * 4.2);
+    const apply = (name, dx, dy, dz) => {
+      const j = byName[name];
+      if (!j) return;
+      if (dx) j.rotation.x += dx;
+      if (dy) j.rotation.y += dy;
+      if (dz) j.rotation.z += dz;
+      commitJoint(j);
+    };
+    apply('pelvis', 0.08, 0.14 * wave, 0.08 * sweep);
+    apply('torso', 0.14, 0.24 * wave, 0.12 * sweep);
+    apply('neck', -0.10, 0.28 * waveLag, 0.10 * wave);
+    apply('head', -0.08, 0.22 * waveLag, 0);
+    apply('vine_L_upper', 0.26 * sweep, 0.36 * wave, -0.18 * sweep);
+    apply('vine_R_upper', -0.26 * sweep, -0.36 * wave, 0.18 * sweep);
+    apply('vine_L_lower', 0.30 * waveLag, 0.22 * sweep, 0);
+    apply('vine_R_lower', -0.30 * waveLag, -0.22 * sweep, 0);
+  }
+
+  handle.animate = function animatePlantBase(t, clip = 'idle', params) {
+    const out = baseAnimate(t, clip, params);
+    if (out !== false) applySwimOverlay(handle.joints, t, clip);
+    return out;
+  };
+  handle.bindMotion = function bindPlantBaseMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    driver.update = function updatePlantBase(t, clip = 'idle', params) {
+      const out = baseUpdate(t, clip, params);
+      if (out !== false) applySwimOverlay(driver.handle?.joints, t, clip);
+      return out;
+    };
+    return driver;
+  };
+  return handle;
 }
 
 /* ==========================================================================
@@ -518,8 +561,8 @@ function makeSocket(socketId, parentBoneId, x, y, z) {
 
 // Strict L = -X, R = +X socket conventions
 const SOCKETS = Object.freeze([
-  makeSocket('hand.R', 'vine_R_lower', 0.220, 0.088, 0.220),
-  makeSocket('hand.L', 'vine_L_lower', -0.220, 0.088, 0.220),
+  makeSocket('vine.R', 'vine_R_lower', 0.220, 0.088, 0.220),
+  makeSocket('vine.L', 'vine_L_lower', -0.220, 0.088, 0.220),
   makeSocket('back.high', 'torso', 0, 0.440, -0.176),
   makeSocket('head', 'head', 0, 0.396, 0.132),
 ]);
@@ -632,6 +675,7 @@ export const ASSET_ENTRY = Object.freeze({
   }),
   creatureFamily: CREATURE_FAMILY,
   motionProfile: MOTION_PROFILE,
+  motionFit: makeMotionFit(),
   availableActions: AVAILABLE_ACTIONS,
   creatureMeta: Object.freeze({
     rigCategory: 'serpentine',

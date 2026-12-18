@@ -19,8 +19,10 @@ import {
   VoxelCraftGrid,
   shadeColorHex,
 } from '../../../../core/VoxelCraftKernel.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, timber, plaster, tile, iron, brass (1-voxel paint())
 import {
   finish,
+  paint,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   wallFrame,
@@ -831,13 +833,13 @@ export function build(id = entryId, ctx = {}) {
   const isFar = (ctx.lodLevel ?? 0) >= 1;
 
   const pal = {
-    boulderFoot: makeBandStone(0x474d42, 0x3b4037),
-    mossStone: makeBandStone(0x5b6452, 0x4b5443),
+    boulderFoot: paint('ashlar', 0x474d42),
+    mossStone: paint('ashlar', 0x5b6452),
     mossTop: makeBandStone(0x4f7444, 0x3f6136),
     barkLog: makeBandTimber(0x533522),
     honeyCedar: makeBandTimber(0x9b6e3d),
     rattan: makeBandTimber(0xc59d5f),
-    barkPlaster: makeBandStone(0xe1d4b8, 0xd2c4a6),
+    barkPlaster: paint('plaster', 0xe1d4b8),
     floorTimber: makeBandTimber(0x76512f),
     barkShingle: makeBandShingle(0x5a422b, 0x42663c),
     quiverLeather: makeBandTimber(0x7e4228),

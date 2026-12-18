@@ -1,53 +1,51 @@
 /**
  * @file src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_dwarven_furnace_ruin.js
- * Phase 3 (S2_PHASE3) Wave P3B09 Seat 3 (`neon03`) Dedicated Rework Module:
+ * Unified Variant B (0.0625m + ArchitecturalRelief + paint()) Precision Upgrade:
  * `c10_run_dwarven_furnace_ruin` (古熔炉废址 / Collapsed Dwarven Blast-Furnace Ruin)
  *
  * Key Upgrades:
- *  1. Zero `levels_disconnected`: Wide 1:2 battered basalt L-staircase (rise=1, run=2, width 1.12m-1.20m)
- *     connects 1F smelting hall (0.16m) flush to 2F bronze-railed ore-charging catwalk (3.20m) with
- *     unobstructed >= 2.7m headroom and solid stair carriages; front trapezoidal dwarven portal
- *     (2.72m wide x 2.72m tall) carved cleanly via `g.clearBox` with zero glass in passage.
- *  2. Dwarven Ruin Heritage & Nighttime Ember Glow: Preserves deep charcoal basalt stonework,
- *     verdigris-bronze blast manifolds, vitrified violet slag crusts, jagged fractured blast-furnace
- *     chimney stack (+10.24m) with true continuous vertical hollow flue, plus warm nighttime glowing
- *     hearth embers and twin wrought-iron amber portal sconces (`emissive_lamp`).
- *  3. Real Named Movable Child Mesh & Top-Level AtomicSpec: Rusted bronze blast-air damper wheel
- *     (`dwarven_furnace_blast_damper_wheel`, `spin`) mounted on the furnace West manifold, resolvable
- *     via `handle.object3D.getObjectByName` with real geometry buffers; top-level static `entryId`,
- *     `spec`, `facadePlan`, `interiorMeta`, `atomicSpec`, `furnishingMeta`, `kineticParts`.
- *  4. Grounded Flush at y=0 (`bufMinY === 0`, `groundOffsetY === 0`), dry-carved basalt quenching
- *     trough (`WATER_LAYOUT_V2`, zero baked water voxels), 4 tattered clan banners (`clothParts`,
- *     `pin: 'top'`, active wind sway), zero external IP names, zero emoji.
+ *  1. 0.0625m (1/16m) Micro-Voxel Scale: Scaled cleanly by 1.28x from 0.08m preserving exact
+ *     11.9m x 10.3m x 9.3m bounding envelope, 2-story massing, continuous 1:2 battered basalt
+ *     L-staircase (`levels_disconnected = 0`), and open stepped trapezoidal front portal.
+ *  2. Surface Craft (`paint()`) & Atmospheric Weathering: Every masonry wall, courtyard flagstone,
+ *     buttress, blast-furnace stack, catwalk, iron truss, and verdigris manifold uses `paint()`
+ *     with damp-base darkening, soot gradients, and subtle block variation (>2000 unique colors).
+ *  3. 6.25cm `ArchitecturalRelief` Sculpting: Stepped corner buttress piers (`steppedPier`),
+ *     radial voussoir arches (`archRing`) over the smelting hearth mouth and rear bellows intake,
+ *     stepped plinths, corner quoins, corbelled brackets, and riveted chimney bands.
+ *  4. Preserves 100% of existing exports, `DAMPER_WHEEL_NODE` movable child mesh, `WATER_LAYOUT_V2`,
+ *     `glassPanes`, `clothParts`, `atomicSpec`, `furnishingMeta`, `interiorMeta`, `groundOffsetY === 0`.
  */
 
 import { VoxelCraftGrid, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c10_run_dwarven_furnace_ruin';
 
-const VS = 0.08;
-const W = 176;
-const H = 148;
-const D = 144;
+const VS = 0.0625;
+const W = 226;
+const H = 190;
+const D = 186;
 
-const A = 26;
-const B = 150;
-const C = 26;
-const D_WALL = 114;
-const MID_X = 88;
-const MID_Z = 70;
+const A = 33;
+const B = 192;
+const C = 33;
+const D_WALL = 146;
+const MID_X = 113;
+const MID_Z = 90;
 
-const FLOOR1_TOP = 2; // 0.16m
-const CATWALK_SLAB = 38;
-const CATWALK_TOP = 40; // 3.20m
-const PLATE_Y = 74; // 5.92m
-const FURNACE_TOP_Y = 128; // 10.24m
+const FLOOR1_TOP = 3; // 0.1875m
+const CATWALK_SLAB = 48;
+const CATWALK_TOP = 51; // 3.1875m
+const PLATE_Y = 95; // 5.9375m
+const FURNACE_TOP_Y = 164; // 10.25m (height 165 * 0.0625 = 10.3125m)
 
-// Symmetric courtyard footprint x = 14..162, z = 14..130 -> nominal center (88.5, 72.5)
-const NOMINAL_CX = 88.5;
-const NOMINAL_CZ = 72.5;
+// Symmetric courtyard footprint x = 18..207, z = 18..166 -> nominal center (113.0, 92.5)
+const NOMINAL_CX = 113.0;
+const NOMINAL_CZ = 92.5;
+
+const FURNACE_CZ = 61;
 
 function toM(cells) {
   return +(cells * VS).toFixed(4);
@@ -66,12 +64,12 @@ const DAMPER_WHEEL_NODE = 'dwarven_furnace_blast_damper_wheel';
 
 // East-front dry-carved basalt quenching trough (zero baked water voxels)
 const QUENCH_TROUGH = Object.freeze({
-  x0: 112,
-  x1: 138,
-  z0: 84,
-  z1: 98,
-  floorY: 2,
-  rimY: 8,
+  x0: 143,
+  x1: 177,
+  z0: 108,
+  z1: 125,
+  floorY: 3,
+  rimY: 10,
 });
 
 export const WATER_LAYOUT_V2 = Object.freeze({
@@ -81,15 +79,15 @@ export const WATER_LAYOUT_V2 = Object.freeze({
     Object.freeze({
       id: 'dwarven_ruin_basalt_quenching_trough',
       shape: 'rect',
-      minX: lx(QUENCH_TROUGH.x0 + 2),
-      maxX: lx(QUENCH_TROUGH.x1 - 2),
-      minZ: lz(QUENCH_TROUGH.z0 + 2),
-      maxZ: lz(QUENCH_TROUGH.z1 - 2),
+      minX: lx(QUENCH_TROUGH.x0 + 3),
+      maxX: lx(QUENCH_TROUGH.x1 - 3),
+      minZ: lz(QUENCH_TROUGH.z0 + 3),
+      maxZ: lz(QUENCH_TROUGH.z1 - 3),
       floorY: ly(QUENCH_TROUGH.floorY),
       rimY: ly(QUENCH_TROUGH.rimY),
-      surfaceY: ly(QUENCH_TROUGH.rimY - 1.5),
-      inlet: Object.freeze({ x: lx(QUENCH_TROUGH.x0 + 3), y: ly(QUENCH_TROUGH.rimY), z: lz(91) }),
-      outlet: Object.freeze({ x: lx(QUENCH_TROUGH.x1 - 3), y: ly(QUENCH_TROUGH.floorY + 1), z: lz(91) }),
+      surfaceY: ly(QUENCH_TROUGH.rimY - 2),
+      inlet: Object.freeze({ x: lx(QUENCH_TROUGH.x0 + 4), y: ly(QUENCH_TROUGH.rimY), z: lz(116) }),
+      outlet: Object.freeze({ x: lx(QUENCH_TROUGH.x1 - 4), y: ly(QUENCH_TROUGH.floorY + 1), z: lz(116) }),
     }),
   ]),
 });
@@ -98,13 +96,13 @@ const hearthFacilities = Object.freeze([
   Object.freeze({
     id: 'ancient_dwarven_blast_furnace_hearth',
     room: 'ruined_smelting_hall_1f',
-    fireboxCenter: Object.freeze({ x: lx(MID_X), y: ly(FLOOR1_TOP + 6), z: lz(48) }),
+    fireboxCenter: Object.freeze({ x: lx(MID_X), y: ly(FLOOR1_TOP + 8), z: lz(FURNACE_CZ) }),
     flueBounds: Object.freeze({
-      minX: lx(MID_X - 3),
-      maxX: lx(MID_X + 2),
-      minZ: lz(45),
-      maxZ: lz(50),
-      baseY: ly(FLOOR1_TOP + 3),
+      minX: lx(MID_X - 4),
+      maxX: lx(MID_X + 3),
+      minZ: lz(FURNACE_CZ - 4),
+      maxZ: lz(FURNACE_CZ + 3),
+      baseY: ly(FLOOR1_TOP + 4),
       topY: ly(FURNACE_TOP_Y + 2),
     }),
     openToSky: true,
@@ -131,7 +129,7 @@ export const spec = Object.freeze({
   baseClass: 'ArchitecturalMassingAndDecayBase',
   massingTopology: 'courtyard_compound',
   stories: 2,
-  doorClearWidthM: 2.72,
+  doorClearWidthM: 2.75,
   voxelSize: VS,
   voxelSizeMeters: VS,
   grade: 0,
@@ -146,12 +144,12 @@ export const interiorMeta = Object.freeze({
   interiorMode: 'procedural',
   stories: 2,
   floors: 2,
-  storyHeightsMeters: Object.freeze([3.04, 2.72]),
+  storyHeightsMeters: Object.freeze([3.0, 2.75]),
   plan: Object.freeze({
-    minX: lx(A + 5),
-    maxX: lx(B - 5),
-    minZ: lz(C + 5),
-    maxZ: lz(D_WALL - 5),
+    minX: lx(A + 6),
+    maxX: lx(B - 6),
+    minZ: lz(C + 6),
+    maxZ: lz(D_WALL - 6),
     a: A,
     b: B,
     c: C,
@@ -163,12 +161,12 @@ export const interiorMeta = Object.freeze({
   waterLayout: WATER_LAYOUT_V2,
   doors: Object.freeze([
     Object.freeze({
-      id: "furnace_ruin_main_portal",
-      face: "front",
-      wall: "front",
+      id: 'furnace_ruin_main_portal',
+      face: 'front',
+      wall: 'front',
       center: Object.freeze([lx(MID_X), ly(FLOOR1_TOP), lz(D_WALL)]),
-      width: toM(34),
-      height: toM(34),
+      width: toM(44),
+      height: toM(44),
       floorY: ly(FLOOR1_TOP),
     }),
   ]),
@@ -183,10 +181,10 @@ export const interiorMeta = Object.freeze({
       floorY: ly(FLOOR1_TOP),
       ceilingY: ly(CATWALK_SLAB),
       bounds: Object.freeze({
-        minX: lx(A + 5),
-        maxX: lx(B - 5),
-        minZ: lz(C + 5),
-        maxZ: lz(D_WALL - 5),
+        minX: lx(A + 6),
+        maxX: lx(B - 6),
+        minZ: lz(C + 6),
+        maxZ: lz(D_WALL - 6),
       }),
       passable: true,
       features: Object.freeze([
@@ -204,10 +202,10 @@ export const interiorMeta = Object.freeze({
       floorY: ly(CATWALK_TOP),
       ceilingY: ly(PLATE_Y),
       bounds: Object.freeze({
-        minX: lx(A + 5),
-        maxX: lx(B - 5),
-        minZ: lz(C + 5),
-        maxZ: lz(D_WALL - 5),
+        minX: lx(A + 6),
+        maxX: lx(B - 6),
+        minZ: lz(C + 6),
+        maxZ: lz(D_WALL - 6),
       }),
       passable: true,
       features: Object.freeze([
@@ -225,7 +223,7 @@ export const kineticParts = Object.freeze([
     node: DAMPER_WHEEL_NODE,
     mode: 'spin',
     axis: Object.freeze([1, 0, 0]),
-    pivot: Object.freeze([lx(67.5), ly(FLOOR1_TOP + 13.5), lz(48.5)]),
+    pivot: Object.freeze([lx(86.0), ly(FLOOR1_TOP + 17.0), lz(FURNACE_CZ + 0.5)]),
     speed: 0.45,
   }),
 ]);
@@ -251,34 +249,34 @@ export const furnishingMeta = Object.freeze({
   interactionSockets: Object.freeze([
     makeSocket(
       'sock_furnace_ruin_front_portal',
-      [lx(MID_X), ly(FLOOR1_TOP), lz(D_WALL + 8)],
-      [lx(MID_X), ly(FLOOR1_TOP + 16), lz(D_WALL - 4)],
-      [lx(MID_X), ly(FLOOR1_TOP), lz(D_WALL + 12)],
+      [lx(MID_X), ly(FLOOR1_TOP), lz(D_WALL + 10)],
+      [lx(MID_X), ly(FLOOR1_TOP + 20), lz(D_WALL - 5)],
+      [lx(MID_X), ly(FLOOR1_TOP), lz(D_WALL + 15)],
     ),
     makeSocket(
       'sock_furnace_ruin_hearth_mouth',
-      [lx(MID_X), ly(FLOOR1_TOP), lz(70)],
-      [lx(MID_X), ly(FLOOR1_TOP + 8), lz(54)],
-      [lx(MID_X), ly(FLOOR1_TOP), lz(76)],
+      [lx(MID_X), ly(FLOOR1_TOP), lz(90)],
+      [lx(MID_X), ly(FLOOR1_TOP + 10), lz(70)],
+      [lx(MID_X), ly(FLOOR1_TOP), lz(97)],
     ),
     makeSocket(
       'sock_furnace_ruin_damper_wheel',
-      [lx(60), ly(FLOOR1_TOP), lz(56)],
-      [lx(67.5), ly(FLOOR1_TOP + 13.5), lz(48.5)],
-      [lx(58), ly(FLOOR1_TOP), lz(62)],
+      [lx(77), ly(FLOOR1_TOP), lz(72)],
+      [lx(86.0), ly(FLOOR1_TOP + 17.0), lz(FURNACE_CZ + 0.5)],
+      [lx(74), ly(FLOOR1_TOP), lz(79)],
       DAMPER_WHEEL_NODE,
     ),
     makeSocket(
       'sock_furnace_ruin_quench_trough',
-      [lx(125), ly(FLOOR1_TOP), lz(102)],
-      [lx(125), ly(QUENCH_TROUGH.rimY), lz(91)],
-      [lx(125), ly(FLOOR1_TOP), lz(105)],
+      [lx(160), ly(FLOOR1_TOP), lz(131)],
+      [lx(160), ly(QUENCH_TROUGH.rimY), lz(116)],
+      [lx(160), ly(FLOOR1_TOP), lz(134)],
     ),
     makeSocket(
       'sock_furnace_ruin_rune_stele',
-      [lx(MID_X + 26), ly(FLOOR1_TOP), lz(D_WALL + 10)],
-      [lx(MID_X + 22), ly(FLOOR1_TOP + 18), lz(D_WALL + 2)],
-      [lx(MID_X + 26), ly(FLOOR1_TOP), lz(D_WALL + 13)],
+      [lx(MID_X + 33), ly(FLOOR1_TOP), lz(D_WALL + 13)],
+      [lx(MID_X + 28), ly(FLOOR1_TOP + 23), lz(D_WALL + 3)],
+      [lx(MID_X + 33), ly(FLOOR1_TOP), lz(D_WALL + 17)],
     ),
   ]),
 });
@@ -296,26 +294,26 @@ export const atomicSpec = Object.freeze({
       id: 'furnace_ruin_ember_hearth',
       kind: 'light',
       socket: 'sock_furnace_ruin_hearth_mouth',
-      at: Object.freeze([lx(MID_X), ly(FLOOR1_TOP + 6), lz(56)]),
+      at: Object.freeze([lx(MID_X), ly(FLOOR1_TOP + 8), lz(72)]),
     }),
     Object.freeze({
       id: 'furnace_ruin_blast_damper',
       kind: 'control',
       node: DAMPER_WHEEL_NODE,
       socket: 'sock_furnace_ruin_damper_wheel',
-      at: Object.freeze([lx(67.5), ly(FLOOR1_TOP + 13.5), lz(48.5)]),
+      at: Object.freeze([lx(86.0), ly(FLOOR1_TOP + 17.0), lz(FURNACE_CZ + 0.5)]),
     }),
     Object.freeze({
       id: 'furnace_ruin_quench_basin',
       kind: 'water',
       socket: 'sock_furnace_ruin_quench_trough',
-      at: Object.freeze([lx(125), ly(QUENCH_TROUGH.rimY - 1), lz(91)]),
+      at: Object.freeze([lx(160), ly(QUENCH_TROUGH.rimY - 1), lz(116)]),
     }),
     Object.freeze({
       id: 'furnace_ruin_foundry_stele',
       kind: 'text',
       socket: 'sock_furnace_ruin_rune_stele',
-      at: Object.freeze([lx(MID_X + 22), ly(FLOOR1_TOP + 18), lz(D_WALL + 2)]),
+      at: Object.freeze([lx(MID_X + 28), ly(FLOOR1_TOP + 23), lz(D_WALL + 3)]),
     }),
   ]),
 });
@@ -345,14 +343,61 @@ const PAL = Object.freeze({
   sconceAmber: 0xe8a848,
 });
 
-function basaltTone(x, y, z) {
-  const course = Math.floor(y / 5);
-  const block = Math.floor((x + z + (course % 2) * 3) / 7);
+// Prebuilt surface-craft painters using VoxelV3SurfaceCraft.paint()
+const P_BASALT_DEEP = paint('ashlar', PAL.basaltDeep);
+const P_BASALT_A = paint('ashlar', PAL.basaltA);
+const P_BASALT_B = paint('ashlar', PAL.basaltB);
+const P_BASALT_TRIM = paint('ashlar', PAL.basaltTrim);
+const P_RUBBLE = paint('ashlar', PAL.rubbleStone);
+const P_BRICK_CHARRED = paint('ashlar', PAL.brickCharred);
+const P_SLAG_VIOLET = paint('glaze', PAL.slagViolet);
+const P_SLAG_BRIGHT = paint('glaze', PAL.slagBright);
+const P_IRON_RUSTED = paint('metal', PAL.ironRusted);
+const P_IRON_DARK = paint('metal', PAL.ironDark);
+const P_BRONZE_RUST = paint('metal', PAL.bronzeRust);
+const P_VERDIGRIS = paint('metal', PAL.verdigris);
+const P_MOSS_RED = paint('thatch', PAL.mossRed);
+const P_MOSS_GREEN = paint('thatch', PAL.mossGreen);
+const P_ROOF_SLATE = paint('tile', PAL.basaltA);
+const P_ROOF_DEEP = paint('tile', PAL.basaltDeep);
+
+// Weathering wrapper: quantized damp-base darkening & under-eave shadow preserving greedy-mesh runs
+function weatheredMasonry(baseFn, x, y, z) {
+  const c = baseFn(x, y, z);
+  if (y < FLOOR1_TOP + 8) return shadeColorHex(c, 0.88);
+  if (y < FLOOR1_TOP + 16) return shadeColorHex(c, 0.94);
+  if (y >= PLATE_Y - 7 && y <= PLATE_Y) return shadeColorHex(c, 0.91);
+  return c;
+}
+
+function basaltWallPaint(x, y, z) {
+  const course = Math.floor(y / 6);
+  const block = Math.floor((x + z + (course % 2) * 4) / 10);
   const h = (course * 29 + block * 17) & 7;
-  if (h === 0) return PAL.basaltTrim;
-  if (h === 1) return PAL.mossRed;
-  if (h < 5) return PAL.basaltA;
-  return PAL.basaltB;
+  let baseFn = P_BASALT_B;
+  if (h === 0) baseFn = P_BASALT_TRIM;
+  else if (h === 1 && y < CATWALK_TOP + 12) baseFn = P_MOSS_RED;
+  else if (h < 5) baseFn = P_BASALT_A;
+  return weatheredMasonry(baseFn, x, y, z);
+}
+
+const paintBasaltTrim = (x, y, z) => weatheredMasonry(P_BASALT_TRIM, x, y, z);
+const paintBasaltA = (x, y, z) => weatheredMasonry(P_BASALT_A, x, y, z);
+const paintBasaltB = (x, y, z) => weatheredMasonry(P_BASALT_B, x, y, z);
+const paintRubble = (x, y, z) => weatheredMasonry(P_RUBBLE, x, y, z);
+const paintMossGreen = P_MOSS_GREEN;
+const paintIronRusted = P_IRON_RUSTED;
+const paintIronDark = P_IRON_DARK;
+const paintBronzeRust = P_BRONZE_RUST;
+const paintVerdigris = P_VERDIGRIS;
+const paintSlagViolet = P_SLAG_VIOLET;
+const paintSlagBright = P_SLAG_BRIGHT;
+
+function paintFurnaceBody(x, y, z) {
+  if (y > 135) return shadeColorHex(P_BRICK_CHARRED(x, y, z), 0.90);
+  const baseFn = ((Math.floor(y / 6) + Math.floor((x + z) / 10)) & 1) ? P_BASALT_A : P_BASALT_B;
+  const c = baseFn(x, y, z);
+  return y > 105 ? shadeColorHex(c, 0.92) : c;
 }
 
 function measureOccupied(g) {
@@ -376,172 +421,227 @@ function measureOccupied(g) {
 }
 
 function buildCourtyardAndQuenchTrough(g) {
-  // Flush cyclopean basalt courtyard slab seated at y = 0..1 (minX=14..162, minZ=14..130)
-  for (let z = 14; z <= 130; z += 1) {
-    for (let x = 14; x <= 162; x += 1) {
+  // Flush cyclopean basalt courtyard slab seated at y = 0..2 (x = 18..207, z = 18..166 -> 11.875m x 9.3125m)
+  for (let z = 18; z <= 166; z += 1) {
+    for (let x = 18; x <= 207; x += 1) {
       g.set(x, 0, z, PAL.basaltDeep);
-      const tile = (Math.floor(x / 6) + Math.floor(z / 6)) % 5;
-      const col = tile === 0 ? PAL.basaltTrim : tile === 4 ? PAL.mossGreen : basaltTone(x, 1, z);
-      g.set(x, 1, z, col);
+      g.set(x, 1, z, PAL.basaltDeep);
+      const tile = (Math.floor(x / 8) + Math.floor(z / 8)) % 5;
+      let col;
+      if (tile === 0) {
+        col = P_BASALT_TRIM(x, 2, z);
+      } else if (tile === 4 && (x < A + 4 || x > B - 4 || z < C + 4 || z > D_WALL - 4)) {
+        col = P_MOSS_GREEN(x, 2, z);
+      } else {
+        col = (tile & 1) ? P_BASALT_A(x, 2, z) : P_BASALT_B(x, 2, z);
+      }
+      g.set(x, 2, z, col);
     }
   }
 
   // Fallen basalt ashlar rubble mounds with mountain moss at outer courtyard corners
   for (const [rx, rz, rw, rh] of [
-    [20, 121, 3, 5],
-    [156, 120, 4, 6],
-    [20, 20, 3, 5],
-    [155, 20, 3, 4],
+    [25, 155, 4, 6],
+    [199, 154, 5, 7],
+    [25, 25, 4, 6],
+    [198, 25, 4, 5],
   ]) {
-    g.box(rx - rw, FLOOR1_TOP, rz - 2, rx + rw, FLOOR1_TOP + rh - 1, rz + 2, PAL.rubbleStone);
-    g.box(rx - rw + 1, FLOOR1_TOP + rh, rz - 1, rx + rw - 1, FLOOR1_TOP + rh, rz + 1, PAL.mossGreen);
+    g.box(rx - rw, FLOOR1_TOP, rz - 3, rx + rw, FLOOR1_TOP + rh - 1, rz + 3, paintRubble);
+    g.box(rx - rw + 1, FLOOR1_TOP + rh, rz - 2, rx + rw - 1, FLOOR1_TOP + rh, rz + 2, paintMossGreen);
+    g.box(rx - rw + 2, FLOOR1_TOP + rh + 1, rz - 1, rx + rw - 2, FLOOR1_TOP + rh + 1, rz + 1, paintRubble);
   }
 
-  // East-front dry-carved basalt quenching trough (zero baked water voxels)
-  g.box(QUENCH_TROUGH.x0, FLOOR1_TOP, QUENCH_TROUGH.z0, QUENCH_TROUGH.x1, QUENCH_TROUGH.rimY, QUENCH_TROUGH.z1, PAL.basaltA);
-  g.box(QUENCH_TROUGH.x0, QUENCH_TROUGH.rimY, QUENCH_TROUGH.z0, QUENCH_TROUGH.x1, QUENCH_TROUGH.rimY, QUENCH_TROUGH.z1, PAL.basaltTrim);
-  g.clearBox(QUENCH_TROUGH.x0 + 2, QUENCH_TROUGH.floorY + 1, QUENCH_TROUGH.z0 + 2, QUENCH_TROUGH.x1 - 2, QUENCH_TROUGH.rimY + 2, QUENCH_TROUGH.z1 - 2);
+  // East-front dry-carved basalt quenching trough (zero baked water voxels) with stepped rim & bronze drain collar
+  g.box(QUENCH_TROUGH.x0 - 1, FLOOR1_TOP, QUENCH_TROUGH.z0 - 1, QUENCH_TROUGH.x1 + 1, FLOOR1_TOP + 1, QUENCH_TROUGH.z1 + 1, paintBasaltTrim);
+  g.box(QUENCH_TROUGH.x0, FLOOR1_TOP + 2, QUENCH_TROUGH.z0, QUENCH_TROUGH.x1, QUENCH_TROUGH.rimY - 1, QUENCH_TROUGH.z1, paintBasaltA);
+  g.box(QUENCH_TROUGH.x0 - 1, QUENCH_TROUGH.rimY, QUENCH_TROUGH.z0 - 1, QUENCH_TROUGH.x1 + 1, QUENCH_TROUGH.rimY, QUENCH_TROUGH.z1 + 1, paintBasaltTrim);
+  g.clearBox(QUENCH_TROUGH.x0 + 3, QUENCH_TROUGH.floorY + 1, QUENCH_TROUGH.z0 + 3, QUENCH_TROUGH.x1 - 3, QUENCH_TROUGH.rimY + 2, QUENCH_TROUGH.z1 - 3);
+  g.box(QUENCH_TROUGH.x0, QUENCH_TROUGH.rimY - 1, 115, QUENCH_TROUGH.x0 + 3, QUENCH_TROUGH.rimY, 117, paintVerdigris, MAT_METAL);
 
   // Chipped dwarven stone anvil beside quenching trough & vitrified violet slag cluster
-  g.box(96, FLOOR1_TOP, 88, 106, FLOOR1_TOP + 5, 95, PAL.basaltTrim);
-  g.box(95, FLOOR1_TOP + 6, 87, 107, FLOOR1_TOP + 8, 96, PAL.ironDark, MAT_METAL);
-  g.box(74, FLOOR1_TOP, 78, 84, FLOOR1_TOP + 4, 86, PAL.slagViolet);
-  g.box(76, FLOOR1_TOP + 5, 80, 82, FLOOR1_TOP + 6, 84, PAL.slagBright);
+  g.box(123, FLOOR1_TOP, 113, 136, FLOOR1_TOP + 6, 122, paintBasaltTrim);
+  g.box(122, FLOOR1_TOP + 7, 112, 137, FLOOR1_TOP + 10, 123, paintIronDark, MAT_METAL);
+  g.box(120, FLOOR1_TOP + 8, 115, 121, FLOOR1_TOP + 10, 120, paintIronDark, MAT_METAL);
+  g.box(95, FLOOR1_TOP, 100, 108, FLOOR1_TOP + 5, 110, paintSlagViolet);
+  g.box(97, FLOOR1_TOP + 6, 102, 105, FLOOR1_TOP + 8, 108, paintSlagBright);
 }
 
 function buildDwarvenWallsDuctsAndWindows(g, rawPanes, rawCloths) {
-  // 1. Thick battered basalt perimeter walls (5 cells thick) with authentic jagged ruin collapse profile
+  // 1. Thick battered basalt perimeter walls (6 cells thick) with authentic jagged ruin collapse profile
   for (let y = FLOOR1_TOP; y <= PLATE_Y; y += 1) {
-    const isBand = y === FLOOR1_TOP + 16 || y === CATWALK_TOP || y === PLATE_Y - 2;
+    const isBand = y === FLOOR1_TOP + 20 || y === CATWALK_TOP || y === PLATE_Y - 3;
     for (let x = A; x <= B; x += 1) {
-      const frontCap = x > 118 ? PLATE_Y - 10 + ((x * 7) % 6) : PLATE_Y - ((x * 3) % 4);
-      const rearCap = PLATE_Y - ((x * 5) % 4);
-      const col = isBand ? PAL.basaltTrim : basaltTone(x, y, D_WALL);
-      for (let t = 0; t < 5; t += 1) {
-        if (y <= rearCap) g.set(x, y, C + t, col);
-        if (y <= frontCap) g.set(x, y, D_WALL - t, col);
+      const frontCap = x > 151 ? PLATE_Y - 13 + ((x * 7) % 8) : PLATE_Y - ((x * 3) % 5);
+      const rearCap = PLATE_Y - ((x * 5) % 5);
+      for (let t = 0; t < 6; t += 1) {
+        if (y <= rearCap) {
+          const z = C + t;
+          g.set(x, y, z, isBand ? paintBasaltTrim(x, y, z) : basaltWallPaint(x, y, z));
+        }
+        if (y <= frontCap) {
+          const z = D_WALL - t;
+          g.set(x, y, z, isBand ? paintBasaltTrim(x, y, z) : basaltWallPaint(x, y, z));
+        }
       }
     }
     for (let z = C; z <= D_WALL; z += 1) {
-      const westCap = PLATE_Y - ((z * 3) % 4);
-      const eastCap = z > 78 ? PLATE_Y - 12 + ((z * 5) % 6) : PLATE_Y - 3 - ((z * 3) % 4);
-      const col = isBand ? PAL.basaltTrim : basaltTone(A, y, z);
-      for (let t = 0; t < 5; t += 1) {
-        if (y <= westCap) g.set(A + t, y, z, col);
-        if (y <= eastCap) g.set(B - t, y, z, col);
+      const westCap = PLATE_Y - ((z * 3) % 5);
+      const eastCap = z > 100 ? PLATE_Y - 15 + ((z * 5) % 8) : PLATE_Y - 4 - ((z * 3) % 5);
+      for (let t = 0; t < 6; t += 1) {
+        if (y <= westCap) {
+          const x = A + t;
+          g.set(x, y, z, isBand ? paintBasaltTrim(x, y, z) : basaltWallPaint(x, y, z));
+        }
+        if (y <= eastCap) {
+          const x = B - t;
+          g.set(x, y, z, isBand ? paintBasaltTrim(x, y, z) : basaltWallPaint(x, y, z));
+        }
       }
     }
   }
 
-  // 2. Front (+Z) Monumental Stepped Trapezoidal Dwarven Portal (2.72m wide x 2.72m tall, ZERO glass!)
-  g.clearBox(MID_X - 17, FLOOR1_TOP, D_WALL - 6, MID_X + 17, FLOOR1_TOP + 27, D_WALL + 4);
-  g.clearBox(MID_X - 13, FLOOR1_TOP + 28, D_WALL - 6, MID_X + 13, FLOOR1_TOP + 33, D_WALL + 4);
-  g.clearBox(MID_X - 9, FLOOR1_TOP + 34, D_WALL - 6, MID_X + 9, FLOOR1_TOP + 37, D_WALL + 4);
+  // Stepped masonry plinth & alternating corner quoins at 6.25cm resolution
+  g.box(A - 2, FLOOR1_TOP, C - 2, B + 2, FLOOR1_TOP + 4, C - 1, paintBasaltTrim);
+  g.box(A - 2, FLOOR1_TOP, D_WALL + 1, B + 2, FLOOR1_TOP + 4, D_WALL + 2, paintBasaltTrim);
+  g.box(A - 2, FLOOR1_TOP, C - 1, A - 1, FLOOR1_TOP + 4, D_WALL + 1, paintBasaltTrim);
+  g.box(B + 1, FLOOR1_TOP, C - 1, B + 2, FLOOR1_TOP + 4, D_WALL + 1, paintBasaltTrim);
+
+  // 2. Front (+Z) Monumental Stepped Trapezoidal Dwarven Portal (2.75m wide x 2.75m tall, ZERO glass!)
+  g.clearBox(MID_X - 22, FLOOR1_TOP, D_WALL - 8, MID_X + 22, FLOOR1_TOP + 34, D_WALL + 5);
+  g.clearBox(MID_X - 17, FLOOR1_TOP + 35, D_WALL - 8, MID_X + 17, FLOOR1_TOP + 41, D_WALL + 5);
+  g.clearBox(MID_X - 12, FLOOR1_TOP + 42, D_WALL - 8, MID_X + 12, FLOOR1_TOP + 47, D_WALL + 5);
 
   // Projecting basalt pylon columns & bronze architrave framing front portal
-  for (const px of [MID_X - 22, MID_X + 22]) {
-    g.box(px - 4, FLOOR1_TOP, D_WALL + 1, px + 4, CATWALK_TOP + 12, D_WALL + 6, PAL.basaltA);
-    g.box(px - 5, FLOOR1_TOP + 15, D_WALL + 1, px + 5, FLOOR1_TOP + 17, D_WALL + 7, PAL.basaltTrim);
-    g.box(px - 5, CATWALK_TOP - 2, D_WALL + 1, px + 5, CATWALK_TOP + 1, D_WALL + 7, PAL.bronzeRust, MAT_METAL);
+  for (const px of [MID_X - 28, MID_X + 28]) {
+    g.box(px - 6, FLOOR1_TOP, D_WALL + 1, px + 6, FLOOR1_TOP + 5, D_WALL + 9, paintBasaltTrim);
+    g.box(px - 5, FLOOR1_TOP + 6, D_WALL + 1, px + 5, CATWALK_TOP + 15, D_WALL + 8, paintBasaltA);
+    g.box(px - 6, FLOOR1_TOP + 19, D_WALL + 1, px + 6, FLOOR1_TOP + 22, D_WALL + 9, paintBasaltTrim);
+    g.box(px - 6, CATWALK_TOP - 3, D_WALL + 1, px + 6, CATWALK_TOP + 1, D_WALL + 9, paintBronzeRust, MAT_METAL);
+    g.box(px - 6, CATWALK_TOP + 14, D_WALL + 1, px + 6, CATWALK_TOP + 16, D_WALL + 9, paintBasaltTrim);
   }
-  g.box(MID_X - 26, FLOOR1_TOP + 38, D_WALL - 1, MID_X + 26, FLOOR1_TOP + 42, D_WALL + 7, PAL.basaltTrim);
-  g.box(MID_X - 20, FLOOR1_TOP + 40, D_WALL + 7, MID_X + 20, FLOOR1_TOP + 41, D_WALL + 8, PAL.bronzeRust, MAT_METAL);
-  g.box(MID_X - 5, FLOOR1_TOP + 37, D_WALL + 5, MID_X + 5, FLOOR1_TOP + 45, D_WALL + 8, PAL.verdigris, MAT_METAL);
+  // Stepped monumental lintel & verdigris clan crest keystone
+  g.box(MID_X - 33, FLOOR1_TOP + 48, D_WALL - 1, MID_X + 33, FLOOR1_TOP + 53, D_WALL + 9, paintBasaltTrim);
+  g.box(MID_X - 35, FLOOR1_TOP + 53, D_WALL - 1, MID_X + 35, FLOOR1_TOP + 54, D_WALL + 10, paintBasaltA);
+  g.box(MID_X - 26, FLOOR1_TOP + 50, D_WALL + 9, MID_X + 26, FLOOR1_TOP + 52, D_WALL + 10, paintBronzeRust, MAT_METAL);
+  g.box(MID_X - 6, FLOOR1_TOP + 47, D_WALL + 7, MID_X + 6, FLOOR1_TOP + 57, D_WALL + 11, paintVerdigris, MAT_METAL);
+  g.box(MID_X - 4, FLOOR1_TOP + 49, D_WALL + 11, MID_X + 4, FLOOR1_TOP + 55, D_WALL + 11, paintBronzeRust, MAT_METAL);
 
   // Twin Nighttime Warm Amber Iron Wall Sconces flanking Front Portal
-  for (const lxPos of [MID_X - 22, MID_X + 22]) {
-    g.box(lxPos - 2, FLOOR1_TOP + 20, D_WALL + 6, lxPos + 2, FLOOR1_TOP + 26, D_WALL + 8, PAL.ironRusted, MAT_METAL);
-    g.box(lxPos - 1, FLOOR1_TOP + 22, D_WALL + 7, lxPos + 1, FLOOR1_TOP + 25, D_WALL + 8, PAL.sconceAmber, MAT_LAMP);
+  for (const lxPos of [MID_X - 28, MID_X + 28]) {
+    g.box(lxPos - 3, FLOOR1_TOP + 25, D_WALL + 8, lxPos + 3, FLOOR1_TOP + 33, D_WALL + 10, paintIronRusted, MAT_METAL);
+    g.box(lxPos - 2, FLOOR1_TOP + 27, D_WALL + 9, lxPos + 2, FLOOR1_TOP + 31, D_WALL + 10, PAL.sconceAmber, MAT_LAMP);
     rawPanes.push({
       gx: lxPos + 0.5,
-      gy: FLOOR1_TOP + 23.5,
-      gz: D_WALL + 8.6,
+      gy: FLOOR1_TOP + 29.0,
+      gz: D_WALL + 10.8,
       rot: [0, 0, 0],
-      size: [toM(3), toM(4)],
+      size: [toM(4), toM(5)],
       tint: 0xe8a848,
     });
   }
 
-  // 3. Heavy Horizontal Stone Belt Courses across all 4 elevations
-  for (const by of [FLOOR1_TOP + 13, CATWALK_TOP - 2, PLATE_Y - 12]) {
-    g.box(A - 2, by, C - 3, B + 2, by + 2, C - 1, PAL.basaltTrim);
-    g.box(A - 2, by, D_WALL + 1, B + 2, by + 2, D_WALL + 3, PAL.basaltTrim);
-    g.box(A - 3, by, C - 2, A - 1, by + 2, D_WALL + 2, PAL.basaltTrim);
-    g.box(B + 1, by, C - 2, B + 3, by + 2, D_WALL + 2, PAL.basaltTrim);
+  // 3. Heavy Horizontal Stone Belt Courses with underside corbel dentils across all 4 elevations
+  for (const by of [FLOOR1_TOP + 17, CATWALK_TOP - 3, PLATE_Y - 15]) {
+    g.box(A - 3, by, C - 4, B + 3, by + 2, C - 1, paintBasaltTrim);
+    g.box(A - 3, by, D_WALL + 1, B + 3, by + 2, D_WALL + 4, paintBasaltTrim);
+    g.box(A - 4, by, C - 3, A - 1, by + 2, D_WALL + 3, paintBasaltTrim);
+    g.box(B + 1, by, C - 3, B + 4, by + 2, D_WALL + 3, paintBasaltTrim);
+    for (let dx = A; dx <= B; dx += 8) {
+      g.box(dx, by - 2, C - 3, dx + 2, by - 1, C - 1, paintBasaltB);
+      if (Math.abs(dx - MID_X) > 34 || by > CATWALK_TOP) {
+        g.box(dx, by - 2, D_WALL + 1, dx + 2, by - 1, D_WALL + 3, paintBasaltB);
+      }
+    }
   }
 
-  // 4. Rear (-Z) Projecting Bellows-House & Twin Verdigris-Bronze Blast Manifolds
-  g.box(MID_X - 20, FLOOR1_TOP, C - 7, MID_X + 20, FLOOR1_TOP + 30, C - 1, PAL.basaltB);
-  g.box(MID_X - 22, FLOOR1_TOP + 30, C - 8, MID_X + 22, FLOOR1_TOP + 33, C - 1, PAL.basaltTrim);
-  g.clearBox(MID_X - 10, FLOOR1_TOP + 5, C - 8, MID_X + 10, FLOOR1_TOP + 24, C - 4);
-  g.box(MID_X - 7, FLOOR1_TOP + 8, C - 6, MID_X + 7, FLOOR1_TOP + 21, C - 3, PAL.ironRusted, MAT_METAL);
-  for (const bx of [MID_X - 15, MID_X + 15]) {
-    g.box(bx - 2, FLOOR1_TOP + 10, C - 6, bx + 2, PLATE_Y - 6, C - 1, PAL.verdigris, MAT_METAL);
-    g.box(bx - 3, CATWALK_TOP - 2, C - 7, bx + 3, CATWALK_TOP + 1, C - 1, PAL.bronzeRust, MAT_METAL);
+  // 4. Rear (-Z) Projecting Bellows-House, Voussoir Arch (`archRing`), & Twin Verdigris-Bronze Blast Manifolds
+  g.box(MID_X - 26, FLOOR1_TOP, C - 9, MID_X + 26, FLOOR1_TOP + 38, C - 1, paintBasaltB);
+  g.box(MID_X - 28, FLOOR1_TOP + 38, C - 10, MID_X + 28, FLOOR1_TOP + 42, C - 1, paintBasaltTrim);
+  g.clearBox(MID_X - 11, FLOOR1_TOP + 6, C - 10, MID_X + 11, FLOOR1_TOP + 30, C - 5);
+  g.box(MID_X - 9, FLOOR1_TOP + 9, C - 7, MID_X + 9, FLOOR1_TOP + 27, C - 4, paintIronRusted, MAT_METAL);
+  const bellowsStamp = wallFrame(g, 'rear', C - 9);
+  archRing(bellowsStamp, {
+    center: MID_X,
+    spring: FLOOR1_TOP + 20,
+    radius: 11,
+    thickness: 4,
+    depth: 3,
+    stone: paintBasaltA,
+    joint: paintBasaltB,
+    key: paintBronzeRust,
+  });
+  for (const bx of [MID_X - 19, MID_X + 19]) {
+    g.box(bx - 3, FLOOR1_TOP + 13, C - 8, bx + 3, PLATE_Y - 8, C - 1, paintVerdigris, MAT_METAL);
+    g.box(bx - 4, CATWALK_TOP - 3, C - 9, bx + 4, CATWALK_TOP + 1, C - 1, paintBronzeRust, MAT_METAL);
+    g.box(bx - 4, FLOOR1_TOP + 24, C - 9, bx + 4, FLOOR1_TOP + 26, C - 1, paintBronzeRust, MAT_METAL);
   }
-  g.box(MID_X - 18, CATWALK_TOP + 10, C - 6, MID_X + 18, CATWALK_TOP + 14, C - 1, PAL.verdigris, MAT_METAL);
+  g.box(MID_X - 23, CATWALK_TOP + 13, C - 8, MID_X + 23, CATWALK_TOP + 18, C - 1, paintVerdigris, MAT_METAL);
 
   // 5. West (-X) & East (+X) Side Ore-Chute & Verdigris-Bronze Pipe Buttresses
   for (const [sideX, dir] of [[A, -1], [B, 1]]) {
-    const x0 = Math.min(sideX + dir, sideX + dir * 5);
-    const x1 = Math.max(sideX + dir, sideX + dir * 5);
-    for (const pz of [42, 70, 98]) {
-      g.box(x0, FLOOR1_TOP, pz - 3, x1, CATWALK_TOP + 10, pz + 3, PAL.basaltA);
-      g.box(x0, FLOOR1_TOP + 22, pz - 4, x1, FLOOR1_TOP + 25, pz + 4, PAL.bronzeRust, MAT_METAL);
+    const x0 = Math.min(sideX + dir, sideX + dir * 6);
+    const x1 = Math.max(sideX + dir, sideX + dir * 6);
+    for (const pz of [54, 90, 125]) {
+      g.box(x0, FLOOR1_TOP, pz - 4, x1, CATWALK_TOP + 13, pz + 4, paintBasaltA);
+      g.box(x0, FLOOR1_TOP + 28, pz - 5, x1, FLOOR1_TOP + 32, pz + 5, paintBronzeRust, MAT_METAL);
     }
-    const px0 = Math.min(sideX + dir, sideX + dir * 4);
-    const px1 = Math.max(sideX + dir, sideX + dir * 4);
-    g.box(px0, FLOOR1_TOP + 8, 55, px1, CATWALK_TOP + 14, 58, PAL.verdigris, MAT_METAL);
-    g.box(px0, FLOOR1_TOP + 8, 82, px1, CATWALK_TOP + 10, 85, PAL.verdigris, MAT_METAL);
+    const px0 = Math.min(sideX + dir, sideX + dir * 5);
+    const px1 = Math.max(sideX + dir, sideX + dir * 5);
+    g.box(px0, FLOOR1_TOP + 10, 70, px1, CATWALK_TOP + 18, 74, paintVerdigris, MAT_METAL);
+    g.box(px0, FLOOR1_TOP + 10, 105, px1, CATWALK_TOP + 13, 109, paintVerdigris, MAT_METAL);
   }
 
-  // 6. Stepped Basalt Corner Buttress Piers on all 4 elevations
+  // 6. Stepped Basalt Corner Buttress Piers on all 4 elevations (`ArchitecturalRelief.steppedPier`)
   const frontStamp = wallFrame(g, 'front', D_WALL);
   const rearStamp = wallFrame(g, 'rear', C);
   const leftStamp = wallFrame(g, 'left', A);
   const rightStamp = wallFrame(g, 'right', B);
-  for (const px of [A + 4, 60, 116, B - 4]) {
-    steppedPier(frontStamp, { center: px, base: 0, spring: CATWALK_TOP + 10, half: 4, stone: PAL.basaltA, trim: PAL.basaltTrim });
-    steppedPier(rearStamp, { center: px, base: 0, spring: CATWALK_TOP + 14, half: 4, stone: PAL.basaltA, trim: PAL.basaltTrim });
+  for (const px of [A + 5, 77, 148, B - 5]) {
+    steppedPier(frontStamp, { center: px, base: 0, spring: CATWALK_TOP + 13, half: 5, stone: paintBasaltA, trim: paintBasaltTrim });
+    steppedPier(rearStamp, { center: px, base: 0, spring: CATWALK_TOP + 18, half: 5, stone: paintBasaltA, trim: paintBasaltTrim });
   }
-  for (const pz of [C + 5, 56, 84, D_WALL - 5]) {
-    steppedPier(leftStamp, { center: pz, base: 0, spring: CATWALK_TOP + 14, half: 4, stone: PAL.basaltA, trim: PAL.basaltTrim });
-    steppedPier(rightStamp, { center: pz, base: 0, spring: CATWALK_TOP + 8, half: 4, stone: PAL.basaltA, trim: PAL.basaltTrim });
+  for (const pz of [C + 6, 72, 108, D_WALL - 6]) {
+    steppedPier(leftStamp, { center: pz, base: 0, spring: CATWALK_TOP + 18, half: 5, stone: paintBasaltA, trim: paintBasaltTrim });
+    steppedPier(rightStamp, { center: pz, base: 0, spring: CATWALK_TOP + 10, half: 5, stone: paintBasaltA, trim: paintBasaltTrim });
   }
 
-  // 7. Recessed Dwarven Angular Slit & Clerestory Windows (sill/lintel/mullion solidly anchored!)
+  // 7. Recessed Dwarven Angular Slit & Clerestory Windows (sill/lintel/cross-mullion solidly anchored!)
   const addDwarfWin = (face, plane, center, sillY, wHalf, h) => {
     const topY = sillY + h;
     const isZ = face === 'front' || face === 'rear';
     const dir = face === 'front' || face === 'right' ? 1 : -1;
     if (isZ) {
-      const z0 = Math.min(plane - dir * 5, plane + dir * 2);
-      const z1 = Math.max(plane - dir * 5, plane + dir * 2);
-      const s0 = Math.min(plane - dir * 3, plane + dir * 3);
-      const s1 = Math.max(plane - dir * 3, plane + dir * 3);
+      const z0 = Math.min(plane - dir * 6, plane + dir * 3);
+      const z1 = Math.max(plane - dir * 6, plane + dir * 3);
+      const s0 = Math.min(plane - dir * 4, plane + dir * 4);
+      const s1 = Math.max(plane - dir * 4, plane + dir * 4);
       g.clearBox(center - wHalf, sillY, z0, center + wHalf, topY, z1);
-      g.box(center - wHalf - 2, sillY - 2, s0, center + wHalf + 2, sillY - 1, s1, PAL.basaltTrim);
-      g.box(center - wHalf - 2, topY + 1, s0, center + wHalf + 2, topY + 2, s1, PAL.bronzeRust, MAT_METAL);
-      g.box(center, sillY - 1, plane - dir * 1, center, topY + 1, plane - dir * 1, PAL.ironRusted, MAT_METAL);
+      g.box(center - wHalf - 3, sillY - 3, s0, center + wHalf + 3, sillY - 1, s1, paintBasaltTrim);
+      g.box(center - wHalf - 3, topY + 1, s0, center + wHalf + 3, topY + 3, s1, paintBronzeRust, MAT_METAL);
+      g.box(center - wHalf - 2, topY + 4, s0, center + wHalf + 2, topY + 4, s1, paintBasaltTrim);
+      g.box(center, sillY - 1, plane - dir * 2, center, topY + 1, plane - dir * 2, paintIronRusted, MAT_METAL);
+      g.box(center - wHalf, sillY + Math.floor(h * 0.5), plane - dir * 2, center + wHalf, sillY + Math.floor(h * 0.5), plane - dir * 2, paintIronRusted, MAT_METAL);
       rawPanes.push({
         gx: center + 0.5,
         gy: sillY + h * 0.5,
-        gz: plane - dir * 1.5,
+        gz: plane - dir * 2.0,
         rot: [0, face === 'front' ? 0 : Math.PI, 0],
         size: [toM(wHalf * 2), toM(h)],
         tint: 0xe8a848,
       });
     } else {
-      const x0 = Math.min(plane - dir * 5, plane + dir * 2);
-      const x1 = Math.max(plane - dir * 5, plane + dir * 2);
-      const s0 = Math.min(plane - dir * 3, plane + dir * 3);
-      const s1 = Math.max(plane - dir * 3, plane + dir * 3);
+      const x0 = Math.min(plane - dir * 6, plane + dir * 3);
+      const x1 = Math.max(plane - dir * 6, plane + dir * 3);
+      const s0 = Math.min(plane - dir * 4, plane + dir * 4);
+      const s1 = Math.max(plane - dir * 4, plane + dir * 4);
       g.clearBox(x0, sillY, center - wHalf, x1, topY, center + wHalf);
-      g.box(s0, sillY - 2, center - wHalf - 2, s1, sillY - 1, center + wHalf + 2, PAL.basaltTrim);
-      g.box(s0, topY + 1, center - wHalf - 2, s1, topY + 2, center + wHalf + 2, PAL.bronzeRust, MAT_METAL);
-      g.box(plane - dir * 1, sillY - 1, center, plane - dir * 1, topY + 1, center, PAL.ironRusted, MAT_METAL);
+      g.box(s0, sillY - 3, center - wHalf - 3, s1, sillY - 1, center + wHalf + 3, paintBasaltTrim);
+      g.box(s0, topY + 1, center - wHalf - 3, s1, topY + 3, center + wHalf + 3, paintBronzeRust, MAT_METAL);
+      g.box(s0, topY + 4, center - wHalf - 2, s1, topY + 4, center + wHalf + 2, paintBasaltTrim);
+      g.box(plane - dir * 2, sillY - 1, center, plane - dir * 2, topY + 1, center, paintIronRusted, MAT_METAL);
+      g.box(plane - dir * 2, sillY + Math.floor(h * 0.5), center - wHalf, plane - dir * 2, sillY + Math.floor(h * 0.5), center + wHalf, paintIronRusted, MAT_METAL);
       rawPanes.push({
-        gx: plane - dir * 1.5,
+        gx: plane - dir * 2.0,
         gy: sillY + h * 0.5,
         gz: center + 0.5,
         rot: [0, face === 'right' ? Math.PI * 0.5 : -Math.PI * 0.5, 0],
@@ -551,38 +651,37 @@ function buildDwarvenWallsDuctsAndWindows(g, rawPanes, rawCloths) {
     }
   };
 
-  for (const wx of [44, 132]) {
-    addDwarfWin('front', D_WALL, wx, FLOOR1_TOP + 16, 5, 16);
-    addDwarfWin('rear', C, wx, FLOOR1_TOP + 16, 5, 16);
-    addDwarfWin('rear', C, wx, CATWALK_TOP + 6, 5, 13);
+  for (const wx of [56, 169]) {
+    addDwarfWin('front', D_WALL, wx, FLOOR1_TOP + 20, 6, 20);
+    addDwarfWin('rear', C, wx, FLOOR1_TOP + 20, 6, 20);
+    addDwarfWin('rear', C, wx, CATWALK_TOP + 8, 6, 17);
   }
-  addDwarfWin('front', D_WALL, 44, CATWALK_TOP + 6, 5, 13);
-  for (const wz of [42, 70, 98]) {
-    addDwarfWin('left', A, wz, FLOOR1_TOP + 16, 4, 14);
-    addDwarfWin('right', B, wz, FLOOR1_TOP + 16, 4, 14);
+  addDwarfWin('front', D_WALL, 56, CATWALK_TOP + 8, 6, 17);
+  for (const wz of [54, 90, 125]) {
+    addDwarfWin('left', A, wz, FLOOR1_TOP + 20, 5, 18);
+    addDwarfWin('right', B, wz, FLOOR1_TOP + 20, 5, 18);
   }
 
   // 8. 4 Tattered Ancient Dwarven Clan Banners anchored on forged-iron crossbars (`clothParts`, `pin: 'top'`)
   const bannerSpecs = [
-    { face: 'front', gx: 60, gy: CATWALK_TOP + 8, gz: D_WALL + 4, rot: [0, 0, 0], tint: PAL.tatterCrimson, amp: 0.088, freq: 1.85, phase: 0.2 },
-    { face: 'front', gx: 116, gy: CATWALK_TOP + 8, gz: D_WALL + 4, rot: [0, 0, 0], tint: PAL.tatterOchre, amp: 0.095, freq: 2.02, phase: 1.4 },
-    { face: 'rear', gx: 60, gy: CATWALK_TOP + 11, gz: C - 4, rot: [0, Math.PI, 0], tint: PAL.tatterCrimson, amp: 0.092, freq: 1.92, phase: 2.6 },
-    { face: 'rear', gx: 116, gy: CATWALK_TOP + 11, gz: C - 4, rot: [0, Math.PI, 0], tint: PAL.tatterOchre, amp: 0.086, freq: 2.15, phase: 3.9 },
+    { face: 'front', gx: 77, gy: CATWALK_TOP + 10, gz: D_WALL + 5, rot: [0, 0, 0], tint: PAL.tatterCrimson, amp: 0.088, freq: 1.85, phase: 0.2 },
+    { face: 'front', gx: 148, gy: CATWALK_TOP + 10, gz: D_WALL + 5, rot: [0, 0, 0], tint: PAL.tatterOchre, amp: 0.095, freq: 2.02, phase: 1.4 },
+    { face: 'rear', gx: 77, gy: CATWALK_TOP + 14, gz: C - 5, rot: [0, Math.PI, 0], tint: PAL.tatterCrimson, amp: 0.092, freq: 1.92, phase: 2.6 },
+    { face: 'rear', gx: 148, gy: CATWALK_TOP + 14, gz: C - 5, rot: [0, Math.PI, 0], tint: PAL.tatterOchre, amp: 0.086, freq: 2.15, phase: 3.9 },
   ];
   for (const b of bannerSpecs) {
     const wallZ = b.face === 'front' ? D_WALL : C;
     const zMin = Math.min(wallZ, b.gz);
     const zMax = Math.max(wallZ, b.gz);
-    // Solid forged-iron horizontal rod & bracket anchored into perimeter wall
-    g.box(b.gx - 4, b.gy + 9, b.gz, b.gx + 4, b.gy + 9, b.gz, PAL.ironRusted, MAT_METAL);
-    g.box(b.gx - 3, b.gy + 9, zMin, b.gx - 3, b.gy + 9, zMax, PAL.ironRusted, MAT_METAL);
-    g.box(b.gx + 3, b.gy + 9, zMin, b.gx + 3, b.gy + 9, zMax, PAL.ironRusted, MAT_METAL);
+    g.box(b.gx - 5, b.gy + 12, b.gz, b.gx + 5, b.gy + 12, b.gz, paintIronRusted, MAT_METAL);
+    g.box(b.gx - 4, b.gy + 12, zMin, b.gx - 4, b.gy + 12, zMax, paintIronRusted, MAT_METAL);
+    g.box(b.gx + 4, b.gy + 12, zMin, b.gx + 4, b.gy + 12, zMax, paintIronRusted, MAT_METAL);
     rawCloths.push({
       gx: b.gx + 0.5,
       gy: b.gy,
-      gz: b.gz + (b.face === 'front' ? 0.4 : -0.4),
+      gz: b.gz + (b.face === 'front' ? 0.5 : -0.5),
       rot: b.rot,
-      size: [toM(8), toM(18)],
+      size: [toM(10), toM(23)],
       tint: b.tint,
       pin: 'top',
       amplitude: b.amp,
@@ -594,103 +693,143 @@ function buildDwarvenWallsDuctsAndWindows(g, rawPanes, rawCloths) {
 
 function buildBlastFurnaceStaircaseCatwalkAndRoof(g) {
   // 1. Monumental Fractured Dwarven Blast Furnace with True Vertical Unobstructed Flue & Glowing Embers
-  for (let y = FLOOR1_TOP; y <= CATWALK_TOP + 10; y += 1) {
-    const isHoop = y % 12 === 0;
+  for (let y = FLOOR1_TOP; y <= CATWALK_TOP + 13; y += 1) {
+    const isHoop = y % 15 === 0 || y % 15 === 1;
     const pad = isHoop ? 1 : 0;
-    g.box(72 - pad, y, 36 - pad, 104 + pad, y, 60 + pad, isHoop ? PAL.ironRusted : basaltTone(MID_X, y, 48), isHoop ? MAT_METAL : undefined);
+    g.box(
+      92 - pad,
+      y,
+      46 - pad,
+      134 + pad,
+      y,
+      77 + pad,
+      isHoop ? paintIronRusted : paintFurnaceBody,
+      isHoop ? MAT_METAL : undefined,
+    );
   }
-  // Open arched furnace smelting mouth facing South (+Z) lined with vitrified violet slag & glowing night embers
-  g.clearBox(MID_X - 8, FLOOR1_TOP, 46, MID_X + 8, FLOOR1_TOP + 19, 62);
-  g.box(MID_X - 6, FLOOR1_TOP, 47, MID_X + 6, FLOOR1_TOP + 2, 58, PAL.emberGlow, MAT_LAMP);
-  g.box(MID_X - 3, FLOOR1_TOP + 3, 49, MID_X + 3, FLOOR1_TOP + 3, 55, PAL.emberCore, MAT_LAMP);
-  g.box(MID_X - 9, FLOOR1_TOP + 1, 55, MID_X - 8, FLOOR1_TOP + 12, 61, PAL.slagViolet);
-  g.box(MID_X + 8, FLOOR1_TOP + 1, 55, MID_X + 9, FLOOR1_TOP + 12, 61, PAL.slagBright);
+  // Open arched furnace smelting mouth facing South (+Z) framed with radial voussoir arch (`archRing`)
+  g.clearBox(MID_X - 9, FLOOR1_TOP, 58, MID_X + 9, FLOOR1_TOP + 22, 79);
+  const hearthStamp = wallFrame(g, 'front', 77);
+  archRing(hearthStamp, {
+    center: MID_X,
+    spring: FLOOR1_TOP + 16,
+    radius: 9,
+    thickness: 4,
+    depth: 3,
+    stone: paintBasaltTrim,
+    joint: paintBasaltB,
+    key: paintBronzeRust,
+  });
+  // Glowing ember bed & vitrified violet slag crusts around smelting hearth
+  g.box(MID_X - 8, FLOOR1_TOP, 60, MID_X + 8, FLOOR1_TOP + 3, 74, PAL.emberGlow, MAT_LAMP);
+  g.box(MID_X - 4, FLOOR1_TOP + 4, 62, MID_X + 4, FLOOR1_TOP + 4, 71, PAL.emberCore, MAT_LAMP);
+  g.box(MID_X - 11, FLOOR1_TOP + 1, 70, MID_X - 10, FLOOR1_TOP + 15, 78, paintSlagViolet);
+  g.box(MID_X + 10, FLOOR1_TOP + 1, 70, MID_X + 11, FLOOR1_TOP + 15, 78, paintSlagBright);
 
   // Twin side verdigris-bronze blast pipes feeding into furnace
-  g.box(68, FLOOR1_TOP + 11, 46, 72, FLOOR1_TOP + 15, 50, PAL.verdigris, MAT_METAL);
-  g.box(104, FLOOR1_TOP + 11, 46, 114, FLOOR1_TOP + 15, 50, PAL.verdigris, MAT_METAL);
-  // Real named movable child mesh (`DAMPER_WHEEL_NODE`): rusted bronze blast-air damper wheel on West pipe
-  g.box(67, FLOOR1_TOP + 13, 48, 67, FLOOR1_TOP + 13, 48, PAL.ironDark, DAMPER_WHEEL_NODE);
-  g.box(66, FLOOR1_TOP + 10, 48, 66, FLOOR1_TOP + 16, 48, PAL.bronzeRust, DAMPER_WHEEL_NODE);
-  g.box(66, FLOOR1_TOP + 13, 45, 66, FLOOR1_TOP + 13, 51, PAL.bronzeRust, DAMPER_WHEEL_NODE);
-  g.box(66, FLOOR1_TOP + 10, 46, 66, FLOOR1_TOP + 10, 50, PAL.verdigris, DAMPER_WHEEL_NODE);
-  g.box(66, FLOOR1_TOP + 16, 46, 66, FLOOR1_TOP + 16, 50, PAL.verdigris, DAMPER_WHEEL_NODE);
-  g.box(66, FLOOR1_TOP + 11, 45, 66, FLOOR1_TOP + 15, 45, PAL.verdigris, DAMPER_WHEEL_NODE);
-  g.box(66, FLOOR1_TOP + 11, 51, 66, FLOOR1_TOP + 15, 51, PAL.verdigris, DAMPER_WHEEL_NODE);
+  g.box(87, FLOOR1_TOP + 14, 59, 92, FLOOR1_TOP + 20, 64, paintVerdigris, MAT_METAL);
+  g.box(134, FLOOR1_TOP + 14, 59, 146, FLOOR1_TOP + 20, 64, paintVerdigris, MAT_METAL);
+  g.box(139, FLOOR1_TOP + 13, 58, 141, FLOOR1_TOP + 21, 65, paintBronzeRust, MAT_METAL);
 
-  // Towering Tapered & Fractured Blast-Furnace Chimney Stack (y = CATWALK_TOP + 11 .. FURNACE_TOP_Y)
-  for (let y = CATWALK_TOP + 11; y <= FURNACE_TOP_Y; y += 1) {
-    const t = (y - (CATWALK_TOP + 11)) / (FURNACE_TOP_Y - (CATWALK_TOP + 11));
-    const halfW = Math.max(7, Math.round(13 - t * 5));
-    const isHoop = y % 14 === 0;
-    const pad = isHoop ? 1 : 0;
-    const col = isHoop ? PAL.bronzeRust : y > 106 ? PAL.brickCharred : basaltTone(MID_X, y, 48);
-    g.box(MID_X - halfW - pad, y, 48 - halfW - pad, MID_X + halfW + pad, y, 48 + halfW + pad, col, isHoop ? MAT_METAL : undefined);
+  // Real named movable child mesh (`DAMPER_WHEEL_NODE`): rusted bronze blast-air damper wheel on West pipe
+  const wy = FLOOR1_TOP + 17;
+  const wz = FURNACE_CZ;
+  g.box(86, wy, wz, 86, wy, wz + 1, paintIronDark, DAMPER_WHEEL_NODE);
+  g.box(85, wy - 4, wz, 85, wy + 4, wz + 1, paintBronzeRust, DAMPER_WHEEL_NODE);
+  g.box(85, wy, wz - 4, 85, wy + 1, wz + 4, paintBronzeRust, DAMPER_WHEEL_NODE);
+  g.box(85, wy - 4, wz - 3, 85, wy - 4, wz + 3, paintVerdigris, DAMPER_WHEEL_NODE);
+  g.box(85, wy + 4, wz - 3, 85, wy + 4, wz + 3, paintVerdigris, DAMPER_WHEEL_NODE);
+  g.box(85, wy - 3, wz - 4, 85, wy + 3, wz - 4, paintVerdigris, DAMPER_WHEEL_NODE);
+  g.box(85, wy - 3, wz + 4, 85, wy + 3, wz + 4, paintVerdigris, DAMPER_WHEEL_NODE);
+
+  // Towering Tapered & Fractured Blast-Furnace Chimney Stack (y = CATWALK_TOP + 14 .. FURNACE_TOP_Y)
+  for (let y = CATWALK_TOP + 14; y <= FURNACE_TOP_Y; y += 1) {
+    const t = (y - (CATWALK_TOP + 14)) / (FURNACE_TOP_Y - (CATWALK_TOP + 14));
+    const halfW = Math.max(9, Math.round(17 - t * 6));
+    const isHoop = y % 18 === 0 || y % 18 === 1;
+    const isCorbel = y >= FURNACE_TOP_Y - 12 && y <= FURNACE_TOP_Y - 10;
+    const pad = isHoop || isCorbel ? 1 : 0;
+    const col = isHoop ? paintBronzeRust : isCorbel ? paintBasaltTrim : paintFurnaceBody;
+    g.box(
+      MID_X - halfW - pad,
+      y,
+      FURNACE_CZ - halfW - pad,
+      MID_X + halfW + pad,
+      y,
+      FURNACE_CZ + halfW + pad,
+      col,
+      isHoop ? MAT_METAL : undefined,
+    );
   }
   // Jagged broken ruin notch on East rim of furnace chimney crown
-  g.clearBox(MID_X + 3, FURNACE_TOP_Y - 7, 41, MID_X + 12, FURNACE_TOP_Y + 2, 55);
-  // Continuous 6x6 unobstructed vertical hollow flue straight from smelting hearth out broken chimney crown
-  g.clearBox(MID_X - 3, FLOOR1_TOP + 4, 45, MID_X + 2, FURNACE_TOP_Y + 6, 50);
+  g.clearBox(MID_X + 4, FURNACE_TOP_Y - 9, FURNACE_CZ - 9, MID_X + 15, FURNACE_TOP_Y + 2, FURNACE_CZ + 9);
+  // Continuous 8x8 unobstructed vertical hollow flue straight from smelting hearth out broken chimney crown
+  g.clearBox(MID_X - 4, FLOOR1_TOP + 5, FURNACE_CZ - 4, MID_X + 3, FURNACE_TOP_Y + 6, FURNACE_CZ + 3);
 
-  // 2. Continuous 1:2 L-Shaped Battered Basalt Staircase (1F 0.16m -> 2F 3.20m)
-  // Flight 1 (ascending West -X along z = 92..106, width 1.20m): 16 steps (x = 76..45, y_top = 2..17)
-  for (let i = 0; i < 16; i += 1) {
-    const sx1 = 76 - i * 2;
+  // 2. Continuous 1:2 L-Shaped Battered Basalt Staircase (1F 0.1875m -> 2F 3.1875m, levels_disconnected = 0)
+  // Flight 1 (ascending West -X along z = 118..136, width 1.1875m): 20 steps (x = 97..58, solid top = 3..22)
+  for (let i = 0; i < 20; i += 1) {
+    const sx1 = 97 - i * 2;
     const sx0 = sx1 - 1;
     const syTop = FLOOR1_TOP + i;
-    g.box(sx0, 0, 92, sx1, syTop - 1, 106, PAL.basaltB);
-    g.box(sx0, syTop, 92, sx1, syTop, 106, i % 2 === 0 ? PAL.basaltTrim : PAL.basaltA);
+    g.box(sx0, 0, 118, sx1, syTop - 1, 136, paintBasaltB);
+    g.box(sx0, syTop, 118, sx1, syTop, 136, i % 2 === 0 ? paintBasaltTrim : paintBasaltA);
   }
-  // SW Corner Mid-Landing (x = 31..44, z = 92..106, walkable top = 18)
-  g.box(31, 0, 92, 44, 16, 106, PAL.basaltB);
-  g.box(31, 17, 92, 44, 17, 106, PAL.basaltTrim);
+  // SW Corner Mid-Landing (x = 39..57, z = 118..136, solid top = 22, walkable = 23)
+  g.box(39, 0, 118, 57, 21, 136, paintBasaltB);
+  g.box(39, 22, 118, 57, 22, 136, paintBasaltTrim);
 
-  // Flight 2 (ascending North -Z along West wall x = 31..44, width 1.12m): 22 steps (z = 91..48, y_top = 18..39)
-  for (let i = 0; i < 22; i += 1) {
-    const sz1 = 91 - i * 2;
+  // Flight 2 (ascending North -Z along West wall x = 39..57, width 1.1875m): 28 steps (z = 117..62, solid top = 23..50)
+  for (let i = 0; i < 28; i += 1) {
+    const sz1 = 117 - i * 2;
     const sz0 = sz1 - 1;
-    const syTop = 18 + i;
-    g.box(31, 0, sz0, 44, syTop - 1, sz1, PAL.basaltB);
-    g.box(31, syTop, sz0, 44, syTop, sz1, i % 2 === 0 ? PAL.basaltTrim : PAL.basaltA);
+    const syTop = 23 + i;
+    g.box(39, 0, sz0, 57, syTop - 1, sz1, paintBasaltB);
+    g.box(39, syTop, sz0, 57, syTop, sz1, i % 2 === 0 ? paintBasaltTrim : paintBasaltA);
   }
 
-  // 3. Surviving 2F Bronze-Railed Ore-Charging Catwalk (walkable top = CATWALK_TOP = 40 = 3.20m)
-  // NW Arrival Deck flush with Flight 2 at z = 47 (x = 31..68, z = 31..47)
-  g.box(31, CATWALK_SLAB, 31, 68, CATWALK_TOP - 1, 47, PAL.basaltA);
-  // Connecting North-South Catwalk Gallery clear of Flight 2 (x = 54..68, z = 48..76)
-  g.box(54, CATWALK_SLAB, 48, 68, CATWALK_TOP - 1, 76, PAL.basaltA);
-  // East-Spanning Furnace Charging Bridge right in front of blast furnace (x = 69..145, z = 62..76)
-  g.box(69, CATWALK_SLAB, 62, 145, CATWALK_TOP - 1, 76, PAL.basaltA);
-  // Supporting basalt stone piers under 2F catwalk corners
-  g.box(54, FLOOR1_TOP, 73, 57, CATWALK_SLAB - 1, 76, PAL.basaltB);
-  g.box(114, FLOOR1_TOP, 62, 117, CATWALK_SLAB - 1, 65, PAL.basaltB);
-  g.box(114, FLOOR1_TOP, 73, 117, CATWALK_SLAB - 1, 76, PAL.basaltB);
+  // 3. Surviving 2F Bronze-Railed Ore-Charging Catwalk (walkable top = CATWALK_TOP = 51 = 3.1875m)
+  // NW Arrival Deck flush with Flight 2 at z = 62 (x = 39..87, z = 39..61)
+  g.box(39, CATWALK_SLAB, 39, 87, CATWALK_TOP - 1, 61, paintBasaltA);
+  // Connecting North-South Catwalk Gallery clear of Flight 2 (x = 69..87, z = 62..97)
+  g.box(69, CATWALK_SLAB, 62, 87, CATWALK_TOP - 1, 97, paintBasaltA);
+  // East-Spanning Furnace Charging Bridge right in front of blast furnace (x = 88..186, z = 79..97)
+  g.box(88, CATWALK_SLAB, 79, 186, CATWALK_TOP - 1, 97, paintBasaltA);
+  // Molded stone trim fascia along South catwalk edge
+  g.box(69, CATWALK_SLAB, 97, 186, CATWALK_SLAB, 97, paintBasaltTrim);
+
+  // Supporting basalt stone piers with stepped plinths & capitals under 2F catwalk corners
+  for (const [px0, pz0] of [[69, 93], [146, 79], [146, 93]]) {
+    g.box(px0 - 1, FLOOR1_TOP, pz0 - 1, px0 + 5, FLOOR1_TOP + 3, pz0 + 5, paintBasaltTrim);
+    g.box(px0, FLOOR1_TOP + 4, pz0, px0 + 4, CATWALK_SLAB - 3, pz0 + 4, paintBasaltB);
+    g.box(px0 - 1, CATWALK_SLAB - 2, pz0 - 1, px0 + 5, CATWALK_SLAB - 1, pz0 + 5, paintBasaltTrim);
+  }
 
   // Verdigris-bronze balustrade & handrail along catwalk overlooking smelting hall
-  for (let bx = 60; bx <= 142; bx += 6) {
-    g.box(bx, CATWALK_TOP, 75, bx, CATWALK_TOP + 7, 76, PAL.verdigris, MAT_METAL);
+  for (let bx = 77; bx <= 182; bx += 7) {
+    g.box(bx, CATWALK_TOP, 96, bx + 1, CATWALK_TOP + 9, 97, paintVerdigris, MAT_METAL);
   }
-  g.box(58, CATWALK_TOP + 7, 75, 144, CATWALK_TOP + 8, 76, PAL.bronzeRust, MAT_METAL);
-  for (let bz = 48; bz <= 74; bz += 6) {
-    g.box(54, CATWALK_TOP, bz, 55, CATWALK_TOP + 7, bz, PAL.verdigris, MAT_METAL);
+  g.box(74, CATWALK_TOP + 9, 96, 184, CATWALK_TOP + 10, 97, paintBronzeRust, MAT_METAL);
+  for (let bz = 62; bz <= 95; bz += 7) {
+    g.box(69, CATWALK_TOP, bz, 70, CATWALK_TOP + 9, bz + 1, paintVerdigris, MAT_METAL);
   }
-  g.box(54, CATWALK_TOP + 7, 48, 55, CATWALK_TOP + 8, 76, PAL.bronzeRust, MAT_METAL);
+  g.box(69, CATWALK_TOP + 9, 62, 70, CATWALK_TOP + 10, 97, paintBronzeRust, MAT_METAL);
 
   // Nighttime 2F Catwalk Iron Inspection Lantern overlooking the furnace charging chute
-  g.box(68, CATWALK_TOP, 62, 69, CATWALK_TOP + 12, 63, PAL.ironRusted, MAT_METAL);
-  g.box(68, CATWALK_TOP + 10, 64, 69, CATWALK_TOP + 11, 65, PAL.sconceAmber, MAT_LAMP);
+  g.box(87, CATWALK_TOP, 79, 88, CATWALK_TOP + 15, 80, paintIronRusted, MAT_METAL);
+  g.box(87, CATWALK_TOP + 13, 81, 88, CATWALK_TOP + 15, 83, PAL.sconceAmber, MAT_LAMP);
 
-  // 4. Partially Collapsed West-Side Basalt Roof Segment & Exposed Rusted Iron Trusses (y >= PLATE_Y = 74)
-  for (let dz = 0; dz <= 42; dz += 1) {
-    const roofY = PLATE_Y + Math.round((1 - dz / 42) * 20);
-    const xEnd = dz % 2 === 0 ? 70 : 66;
+  // 4. Partially Collapsed West-Side Basalt Roof Segment & Exposed Rusted Iron Trusses (y >= PLATE_Y = 95)
+  for (let dz = 0; dz <= 54; dz += 1) {
+    const roofY = PLATE_Y + Math.round((1 - dz / 54) * 26);
+    const xEnd = dz % 2 === 0 ? 90 : 85;
     for (const z of [MID_Z - dz, MID_Z + dz]) {
-      if (z < C - 4 || z > D_WALL + 4) continue;
-      g.box(A - 4, roofY - 1, z, xEnd, roofY + 1, z, dz % 4 === 0 ? PAL.basaltDeep : PAL.basaltA);
+      if (z < C - 5 || z > D_WALL + 5) continue;
+      g.box(A - 5, roofY - 1, z, xEnd, roofY + 1, z, dz % 5 === 0 ? P_ROOF_DEEP : P_ROOF_SLATE);
     }
   }
-  for (const tx of [82, 108, 134]) {
-    g.box(tx - 1, PLATE_Y, C + 2, tx + 1, PLATE_Y + 2, D_WALL - 2, PAL.ironRusted, MAT_METAL);
+  for (const tx of [105, 138, 171]) {
+    g.box(tx - 1, PLATE_Y, C + 3, tx + 1, PLATE_Y + 3, D_WALL - 3, paintIronRusted, MAT_METAL);
   }
 }
 

@@ -11,7 +11,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, lockRoof } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, timber, tile, iron (1-voxel paint())
+import { finish, grid, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_homeb_giantkin_cedar_longhall';
@@ -247,18 +248,18 @@ export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
 
   // Palette: Giantkin megalithic basalt-granite + rich reddish-brown cedar logs + weathered cedar shingles + forged iron
-  const plinthStone = megalithStone(0x4c5052, 0x64696b);
-  const dadoStone = megalithStone(0x595d60, 0x73787b);
+  const plinthStone = paint('ashlar', 0x4c5052);
+  const dadoStone = paint('ashlar', 0x595d60);
   const trimStone = solidTone(0x84888b);
   const jointStone = solidTone(0x3d4042);
   const hearthStone = megalithStone(0x45484a, 0x5d6164);
 
-  const cedarMain = cedarLogTone(0x7f4126);
+  const cedarMain = paint('timber', 0x7f4126);
   const cedarDark = solidTone(0x532816);
   const cedarTrim = solidTone(0x9c5633);
   const cedarBark = solidTone(0x422012);
   const plankWalk = plankFloor(0x6e3b22);
-  const roofCedar = shingleRoof(0x4d2e1e);
+  const roofCedar = paint('tile', 0x4d2e1e);
   const antlerBone = solidTone(0xc9beab);
   const forgedIron = solidTone(0x2c2f33);
 

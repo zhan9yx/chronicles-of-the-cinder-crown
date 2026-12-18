@@ -18,7 +18,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, plaster, timber, tile, iron, brass (1-voxel paint())
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c6_guild_caravan_customs_hall';
@@ -67,6 +68,7 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   name: '行商税馆',
   nameEn: 'Caravan Customs Hall',
@@ -132,24 +134,24 @@ function stoneBand(baseHex, altHex = null, stepY = 28, stepX = 38) {
 function createPalette(lodLevel = 0) {
   const coarse = lodLevel >= 1;
   return {
-    // Greyharbor South frontier customs stone & ashlar plinth
-    foundationDark: coarse ? 0x3e454d : stoneBand(0x3e454d, 0x343a41, 30, 44),
-    foundationMid: coarse ? 0x505861 : stoneBand(0x505861, 0x454d55, 30, 44),
-    quoinStone: 0x7e8891,
+    // Greyharbor South frontier customs stone & ashlar plinth (1-voxel paint())
+    foundationDark: coarse ? 0x3e454d : paint('ashlar', 0x3e454d),
+    foundationMid: coarse ? 0x505861 : paint('ashlar', 0x505861),
+    quoinStone: paint('ashlar', 0x7e8891),
     thresholdStone: 0x656e78,
     mossPlinth: 0x4b5e54,
 
     // Warm frontier limestone-plaster masonry & heavy oak timbers
-    wallPrimary: coarse ? 0xdcd7c9 : stoneBand(0xdcd7c9, 0xcfc9ba, 34, 48),
-    wallSecondary: coarse ? 0xc2bba9 : stoneBand(0xc2bba9, 0xb5ae9b, 34, 48),
-    timberDark: 0x523e2d,
-    timberMid: 0x6b513b,
-    plankLight: 0x8d6c4e,
+    wallPrimary: coarse ? 0xdcd7c9 : paint('plaster', 0xdcd7c9),
+    wallSecondary: coarse ? 0xc2bba9 : paint('plaster', 0xc2bba9),
+    timberDark: paint('timber', 0x523e2d),
+    timberMid: paint('timber', 0x6b513b),
+    plankLight: paint('timber', 0x8d6c4e),
     floorTileA: 0xb0a38e,
     floorTileB: 0x877b68,
 
     // Steep slate-blue roof, shutters & brass-ochre ridge crest
-    roofMain: coarse ? 0x404e59 : stoneBand(0x404e59, 0x35414b, 20, 32),
+    roofMain: coarse ? 0x404e59 : paint('tile', 0x404e59),
     roofAlt: 0x516270,
     roofRidge: 0x998052,
     shutterNavy: 0x325266,

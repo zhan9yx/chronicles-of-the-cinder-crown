@@ -11,7 +11,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, lockRoof } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c6_homeland_orc_rib_butcher_shed';
@@ -273,21 +274,21 @@ export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
 
   // Palette: rough volcanic/ochre stone + dark rough timber + bleached giant beast bone + tanned rawhide + forged iron
-  const plinthStone = roughOrcStone(0x4b4744, 0x625d58);
-  const dadoStone = roughOrcStone(0x5d5752, 0x746d66);
-  const trimStone = solidTone(0x888178);
-  const jointStone = solidTone(0x3a3633);
-  const kilnStone = roughOrcStone(0x494442, 0x5f5956);
+  const plinthStone = paint('ashlar', 0x4b4744); // volcanic_plinth_stone
+  const dadoStone = paint('ashlar', 0x5d5752); // rough_dado_stone
+  const trimStone = solidTone(0x888178); // dressed_stone_trim
+  const jointStone = solidTone(0x3a3633); // dark_stone_joint
+  const kilnStone = paint('ashlar', 0x494442); // smokehouse_kiln_stone
 
-  const darkTimber = solidTone(0x4c3020);
-  const midTimber = solidTone(0x6c4830);
-  const butcherBlock = solidTone(0x9a7048);
-  const floorStone = roughOrcStone(0x54504c, 0x68635e);
-  const hideRoof = hideRoofTone(0x6d472c);
-  const boneMain = solidTone(0xd8ccb5);
-  const boneShade = solidTone(0xb6a78c);
-  const forgedIron = solidTone(0x2b2d30);
-  const barrelWood = heavyPlank(0x744d2f);
+  const darkTimber = paint('timber', 0x4c3020); // heavy_dark_timber
+  const midTimber = paint('timber', 0x6c4830); // rough_planked_timber
+  const butcherBlock = paint('timber', 0x9a7048); // oak_chopping_block
+  const floorStone = paint('ashlar', 0x54504c); // washable_stone_floor
+  const hideRoof = paint('plaster', 0x6d472c); // tanned_rawhide_roof
+  const boneMain = solidTone(0xd8ccb5); // bleached_beast_rib
+  const boneShade = solidTone(0xb6a78c); // shaded_bone_brace
+  const forgedIron = solidTone(0x2b2d30); // forged_iron_hook
+  const barrelWood = paint('timber', 0x744d2f); // curing_barrel_stave
   const saltRim = solidTone(0xd4cfc4);
 
   // 1. Grounded Rough-Stone Plinth, Chopping Pedestals & Curing Barrel Pads (100% solid to gy = 0)

@@ -302,7 +302,8 @@ function buildWindbladeHornedDrakeRig(assetId, options = {}) {
   const { body, head, tail } = buildProfiles();
 
   const mouth = oralSculpt(head, {
-    hinge: [22.0, 30.2],
+    hinge: [0, 30.2, 22.0],
+    voxelSize: VOXEL_SIZE,
     lip: (z) => 30.0 - (z - 22.0) * 0.08,
     tip: 33.4,
     baleen: false,
@@ -395,12 +396,7 @@ function buildWindbladeHornedDrakeRig(assetId, options = {}) {
   // 5. Horned windblade drake head, swept twin blade-horns & upper fanged jaw
   const headPlug = loftSocketPlug(head, 17, -1, 0.32, 2);
   part('head', 'neck_0', [0, 31, 18], [-14, 22, 14], [14, 44, 38], (draw) => {
-    mouth.upper(draw, {
-      skin: (x, y, z, ny) => shadeHeadScale(x, y, z, ny),
-      gum: PAL.gum,
-      palate: PAL.palate,
-      throat: PAL.throat,
-    });
+    draw.loft(head, 18, 34, mouth.upper);
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeHeadScale(x, y, z, ny));
 
     // Twin sharp swept-back flat windblade horns crowning the skull
@@ -445,13 +441,8 @@ function buildWindbladeHornedDrakeRig(assetId, options = {}) {
 
   // 6. Articulated bladed lower jaw via oralSculpt
   part('jaw', 'head', [0, 30, 22], [-8, 22, 18], [8, 34, 36], (draw) => {
-    mouth.lower(draw, {
-      skin: (x, y, z, ny) => shadeHeadScale(x, y, z, ny),
-      gum: PAL.gum,
-      tongue: PAL.tongue,
-      throat: PAL.throat,
-    });
-    mouth.condyle(draw, PAL.scaleDeep);
+    draw.loft(head, 22, 34, mouth.lower);
+    mouth.condyle(draw);
     // Razor celadon lower jaw chin-blade (guarantees crisp LOD1 thickness)
     fillCapsule(
       draw,

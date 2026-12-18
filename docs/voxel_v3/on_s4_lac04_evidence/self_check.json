@@ -1,0 +1,64 @@
+{
+  "wave": "LAC04",
+  "pass": true,
+  "checkedCount": 3,
+  "results": [
+    {
+      "id": "c9_dws_enc_alchemist_hermetic_cellar",
+      "section": "D_LAC",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_alchemist_hermetic_cellar.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 224328,
+      "vertsLod1": 102764,
+      "uniqueColors": 4483,
+      "sizeM": [
+        9.938,
+        9.875,
+        9.375
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c9_dws_enc_blind_smith_forgehut",
+      "section": "D_LAC",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_blind_smith_forgehut.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 241804,
+      "vertsLod1": 109716,
+      "uniqueColors": 2173,
+      "sizeM": [
+        11.063,
+        10.5,
+        8.688
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c9_dws_enc_cliffwall_cantilever_lodge",
+      "section": "D_LAC",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_cliffwall_cantilever_lodge.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 239624,
+      "vertsLod1": 125792,
+      "uniqueColors": 4878,
+      "sizeM": [
+        10.688,
+        12.063,
+        10.125
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    }
+  ]
+}

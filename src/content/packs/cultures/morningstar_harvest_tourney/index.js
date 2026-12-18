@@ -46,6 +46,7 @@ import * as _p45Mod0 from './p5d_braided_honey_brioche_basket.js';
 import * as _p45Mod1 from './p5d_cinnamon_baked_apple_cider_mug.js';
 import * as _p45Mod2 from './p5f_heraldic_lance_armor_rack.js';
 import * as _p45Mod3 from './p5r_golden_sheaf_champion_chalice.js';
+import * as _p6aMod0 from './p6a_c4_ms_saga_oath_of_the_cinder_lists.js';
 
 const POLITY_ID = 'kingdom_morningstar';
 const PACK_DOMAIN = 'cultures';
@@ -1578,6 +1579,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c4_ms_dish_cinnamon_baked_apple_cider_mug: Object.freeze({ mod: _p45Mod1, vs: 0.006, span: Object.freeze([54, 34, 38]), bounds: Object.freeze({ min: Object.freeze({ x: -0.147, y: 0.0, z: -0.099 }), max: Object.freeze({ x: 0.147, y: 0.186, z: 0.099 }) }) }),
   c4_ms_furn_heraldic_lance_armor_rack: Object.freeze({ mod: _p45Mod2, vs: 0.02, span: Object.freeze([92, 108, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.84, y: 0.0, z: -0.36 }), max: Object.freeze({ x: 0.84, y: 2.1, z: 0.36 }) }) }),
   c4_ms_relic_golden_sheaf_champion_chalice: Object.freeze({ mod: _p45Mod3, vs: 0.00625, span: Object.freeze([60, 72, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1688, y: 0.0, z: -0.1094 }), max: Object.freeze({ x: 0.1688, y: 0.425, z: 0.1094 }) }) }),
+  c4_ms_saga_oath_of_the_cinder_lists: Object.freeze({ mod: _p6aMod0, vs: 0.03125, span: Object.freeze([56, 76, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.6406, y: 0, z: -0.6094 }), max: Object.freeze({ x: 0.6406, y: 2.3125, z: 0.6094 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

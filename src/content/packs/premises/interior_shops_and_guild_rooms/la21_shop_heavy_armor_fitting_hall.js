@@ -28,7 +28,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_shop_heavy_armor_fitting_hall';
@@ -257,26 +257,35 @@ function clearBox(g, x0, x1, y0, y1, z0, z1) {
   }
 }
 
+const PAINT_PLINTH_TRIM = paint('ashlar', PAL.plinthTrim);
+const PAINT_PLINTH_A = paint('ashlar', PAL.plinthA);
+const PAINT_PLINTH_B = paint('ashlar', PAL.plinthB);
+const PAINT_BRICK_A = paint('ashlar', PAL.chimneyBrick);
+const PAINT_BRICK_B = paint('ashlar', PAL.chimneyBrickAlt);
+const PAINT_ROOF_MAIN = paint('tile', PAL.roofMain);
+const PAINT_ROOF_ALT = paint('tile', PAL.roofAlt);
+const PAINT_ROOF_WEATHER = paint('tile', PAL.roofWeather);
+
 function graniteTone(x, y, z) {
   const course = Math.floor(y / 5);
   const block = Math.floor((x + z + (course % 2) * 4) / 8);
   const h = (course * 29 + block * 17) & 7;
-  if (h === 0) return PAL.plinthTrim;
-  if (h < 4) return PAL.plinthA;
-  return PAL.plinthB;
+  if (h === 0) return PAINT_PLINTH_TRIM(x, y, z);
+  if (h < 4) return PAINT_PLINTH_A(x, y, z);
+  return PAINT_PLINTH_B(x, y, z);
 }
 
 function brickTone(x, y, z) {
   const course = Math.floor(y / 3);
   const block = Math.floor((x + z + (course % 2) * 3) / 6);
   const h = (course * 19 + block * 11) & 3;
-  return h === 0 ? PAL.chimneyBrickAlt : PAL.chimneyBrick;
+  return (h === 0 ? PAINT_BRICK_B : PAINT_BRICK_A)(x, y, z);
 }
 
 function slateTone(x, y, z) {
-  if (y % 4 === 0) return PAL.roofAlt;
-  if ((x + z) % 7 === 0) return PAL.roofWeather;
-  return PAL.roofMain;
+  if (y % 4 === 0) return PAINT_ROOF_ALT(x, y, z);
+  if ((x + z) % 7 === 0) return PAINT_ROOF_WEATHER(x, y, z);
+  return PAINT_ROOF_MAIN(x, y, z);
 }
 
 function measureOccupied(g) {

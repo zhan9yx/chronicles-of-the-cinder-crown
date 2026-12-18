@@ -220,6 +220,8 @@ function makeMotionFit() {
   };
 }
 
+export const MOTION_FIT = Object.freeze(makeMotionFit());
+
 function applyTrollMotion(n, t, clip) {
   const a = String(clip || 'idle').toLowerCase();
 
@@ -636,6 +638,7 @@ export const ASSET_ENTRY = Object.freeze({
   }),
   creatureFamily: CREATURE_FAMILY,
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   creatureMeta: Object.freeze({
     rigCategory: 'biped',

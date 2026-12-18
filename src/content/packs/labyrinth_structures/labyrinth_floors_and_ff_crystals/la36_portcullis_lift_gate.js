@@ -1,5 +1,5 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c6_lab_portcullis_lift_gate';
 
@@ -25,17 +25,17 @@ const PLATE = 102;
 const PASS_HW = 20;
 
 const PALETTE = Object.freeze({
-  stoneDark: 0x3e4147,
-  stoneMid: 0x5c6068,
-  stoneLight: 0x7e838c,
-  stoneTrim: 0x9aa0a8,
-  ironDark: 0x22252b,
-  ironMid: 0x3b404a,
-  ironRivet: 0x626975,
-  bronzeBell: 0xc29540,
-  timberDark: 0x422d1e,
-  timberMid: 0x63452d,
-  slateDark: 0x2f3842,
+  stoneDark: paint('ashlar', 0x3e4147),
+  stoneMid: paint('ashlar', 0x5c6068),
+  stoneLight: paint('ashlar', 0x7e838c),
+  stoneTrim: paint('ashlar', 0x9aa0a8),
+  ironDark: paint('metal', 0x22252b),
+  ironMid: paint('metal', 0x3b404a),
+  ironRivet: paint('metal', 0x626975),
+  bronzeBell: paint('metal', 0xc29540),
+  timberDark: paint('timber', 0x422d1e),
+  timberMid: paint('timber', 0x63452d),
+  slateDark: paint('tile', 0x2f3842),
   bannerCrimson: 0x8f2824,
   bannerGold: 0xd9a63b,
   curtainSlate: 0x454d59,

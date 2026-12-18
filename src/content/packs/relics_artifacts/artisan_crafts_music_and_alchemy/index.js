@@ -44,6 +44,14 @@ import * as _p45Mod18 from './p5r_quill_crystal_inkstand.js';
 import * as _p45Mod19 from './p5r_sealing_wax_stamp_kit.js';
 import * as _p45Mod20 from './p5r_stained_glaze_goblet.js';
 import * as _p45Mod21 from './p5r_vein_prospector_hammer.js';
+import * as _p4wMod0 from './p4w_bellows_reed_accordion.js';
+import * as _p4wMod1 from './p4w_brass_bar_marimba_frame.js';
+import * as _p4wMod2 from './p4w_brass_coiled_hunt_horn.js';
+import * as _p4wMod3 from './p4w_carved_wood_frame_harp.js';
+import * as _p4wMod4 from './p4w_oxhide_double_headed_drum.js';
+import * as _p4wMod5 from './p4w_pearwood_bentneck_lute.js';
+import * as _p4wMod6 from './p4w_purple_bamboo_long_flute.js';
+import * as _p4wMod7 from './p4w_six_chord_classical_guitar.js';
 
 export const ARTISAN_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -671,6 +679,14 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c8_art_sealing_wax_stamp_kit: Object.freeze({ mod: _p45Mod19, vs: 0.007812, span: Object.freeze([64, 40, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2148, y: 0.0, z: -0.1445 }), max: Object.freeze({ x: 0.2148, y: 0.2813, z: 0.1445 }) }) }),
   c8_art_stained_glaze_goblet: Object.freeze({ mod: _p45Mod20, vs: 0.005, span: Object.freeze([54, 76, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1025, y: 0.0, z: -0.1025 }), max: Object.freeze({ x: 0.1025, y: 0.365, z: 0.1025 }) }) }),
   c8_art_vein_prospector_hammer: Object.freeze({ mod: _p45Mod21, vs: 0.005, span: Object.freeze([92, 44, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.195, y: 0.0, z: -0.1075 }), max: Object.freeze({ x: 0.195, y: 0.14, z: 0.1075 }) }) }),
+  c8_art_bellows_reed_accordion: Object.freeze({ mod: _p4wMod0, vs: 0.0125, span: Object.freeze([46, 34, 24]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2625, y: 0, z: -0.1187 }), max: Object.freeze({ x: 0.2625, y: 0.375, z: 0.1188 }) }) }),
+  c8_art_brass_bar_marimba_frame: Object.freeze({ mod: _p4wMod1, vs: 0.015625, span: Object.freeze([80, 58, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.5469, y: 0, z: -0.2656 }), max: Object.freeze({ x: 0.5469, y: 0.8438, z: 0.2656 }) }) }),
+  c8_art_brass_coiled_hunt_horn: Object.freeze({ mod: _p4wMod2, vs: 0.0125, span: Object.freeze([54, 48, 32]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2563, y: 0, z: -0.15 }), max: Object.freeze({ x: 0.2563, y: 0.6, z: 0.15 }) }) }),
+  c8_art_carved_wood_frame_harp: Object.freeze({ mod: _p4wMod3, vs: 0.0125, span: Object.freeze([54, 76, 26]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2625, y: 0, z: -0.0938 }), max: Object.freeze({ x: 0.2625, y: 0.95, z: 0.0938 }) }) }),
+  c8_art_oxhide_double_headed_drum: Object.freeze({ mod: _p4wMod4, vs: 0.0125, span: Object.freeze([40, 36, 40]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2313, y: 0, z: -0.2063 }), max: Object.freeze({ x: 0.2313, y: 0.4, z: 0.2062 }) }) }),
+  c8_art_pearwood_bentneck_lute: Object.freeze({ mod: _p4wMod5, vs: 0.0125, span: Object.freeze([34, 66, 32]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1812, y: 0, z: -0.1188 }), max: Object.freeze({ x: 0.1813, y: 0.7875, z: 0.1188 }) }) }),
+  c8_art_purple_bamboo_long_flute: Object.freeze({ mod: _p4wMod6, vs: 0.007813, span: Object.freeze([112, 14, 36]), bounds: Object.freeze({ min: Object.freeze({ x: -0.4102, y: 0, z: -0.1094 }), max: Object.freeze({ x: 0.4102, y: 0.0703, z: 0.1094 }) }) }),
+  c8_art_six_chord_classical_guitar: Object.freeze({ mod: _p4wMod7, vs: 0.01, span: Object.freeze([44, 102, 22]), bounds: Object.freeze({ min: Object.freeze({ x: -0.185, y: 0, z: -0.065 }), max: Object.freeze({ x: 0.185, y: 1, z: 0.065 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

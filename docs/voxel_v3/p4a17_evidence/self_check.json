@@ -1,0 +1,67 @@
+{
+  "wave": "P4A17",
+  "session": "S4N_PHASE4",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c6_mhg_wep_mist_mantis_twinblades",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_mist_mantis_twinblades.js",
+      "ok": true,
+      "lod0Vertices": 11876,
+      "lod1Vertices": 3896,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_mhg_wep_obsidian_boar_warhammer",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_obsidian_boar_warhammer.js",
+      "ok": true,
+      "lod0Vertices": 17800,
+      "lod1Vertices": 4848,
+      "groundOffsetY": 0,
+      "distinctColorCount": 19,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_mhg_wep_prism_beetle_lance",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_prism_beetle_lance.js",
+      "ok": true,
+      "lod0Vertices": 19324,
+      "lod1Vertices": 5160,
+      "groundOffsetY": 0,
+      "distinctColorCount": 21,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_mhg_wep_redhorn_aurochs_greatsword",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_redhorn_aurochs_greatsword.js",
+      "ok": true,
+      "lod0Vertices": 11104,
+      "lod1Vertices": 3340,
+      "groundOffsetY": 0,
+      "distinctColorCount": 19,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

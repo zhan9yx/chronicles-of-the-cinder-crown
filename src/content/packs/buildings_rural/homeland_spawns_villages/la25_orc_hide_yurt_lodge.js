@@ -1,5 +1,6 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c6_homeland_orc_hide_yurt_lodge';
 
@@ -23,26 +24,26 @@ const MID_Y = 48;
 const PLATE = 82;
 
 const PALETTE = Object.freeze({
-  earthDark: 0x57483b,
-  rubbleDark: 0x5c5a55,
-  rubbleMid: 0x7a766d,
-  rubbleLight: 0x999386,
-  timberDark: 0x4a311e,
-  timberMid: 0x6e4a2d,
-  timberWarm: 0x8f623c,
-  hideLight: 0xc9a373,
-  hideMid: 0xa87d4f,
-  hideDark: 0x7d5735,
-  hideRed: 0x8f4330,
-  furPale: 0xd9cbb6,
-  furBrown: 0x6b4b32,
-  boneIvory: 0xe6decb,
-  boneShade: 0xc7bba3,
-  warPaintRed: 0xa8362a,
-  warPaintOchre: 0xd1983b,
-  ironDark: 0x33363b,
-  ironSteel: 0x6a7078,
-  lamp: 0xffc663,
+  earthDark: paint('ashlar', 0x57483b), // packed_steppe_earth
+  rubbleDark: paint('ashlar', 0x5c5a55), // dark_rubble_plinth
+  rubbleMid: paint('ashlar', 0x7a766d), // dressed_rubble_ring
+  rubbleLight: 0x999386, // light_stone_coping
+  timberDark: paint('timber', 0x4a311e), // heavy_lodge_timber
+  timberMid: paint('timber', 0x6e4a2d), // structural_pine_pole
+  timberWarm: 0x8f623c, // warm_timber_frame
+  hideLight: 0xc9a373, // stretched_steppe_hide
+  hideMid: 0xa87d4f, // tanned_yurt_hide
+  hideDark: 0x7d5735, // oiled_hide_seam
+  hideRed: 0x8f4330, // dyed_crimson_hide
+  furPale: 0xd9cbb6, // pale_pelt_trim
+  furBrown: 0x6b4b32, // brown_pelt_trim
+  boneIvory: 0xe6decb, // bleached_beast_bone
+  boneShade: 0xc7bba3, // weathered_bone_brace
+  warPaintRed: 0xa8362a, // tribal_red_pigment
+  warPaintOchre: 0xd1983b, // ochre_totem_pigment
+  ironDark: 0x33363b, // forged_iron_strap
+  ironSteel: 0x6a7078, // hammered_steel_ring
+  lamp: 0xffc663, // emissive_lamp
 });
 
 export const facadePlan = Object.freeze({

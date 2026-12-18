@@ -26,7 +26,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_lord_manor_t1';
@@ -130,20 +130,20 @@ function roofBand(baseHex, altHex = null) {
 
 function makeMaterials() {
   return {
-    plinthStone: stoneBand(0x5c5044, 0x4a4036),
-    plinthTrim: stoneBand(0x736556, 0x645749),
-    stoneFloor: stoneBand(0x6e604f, 0x5c4f40),
-    chimneyStone: stoneBand(0x785843, 0x644937),
-    sootBrick: () => 0x2a2422,
-    plasterWall: stoneBand(0xc8b496, 0xb59f80),
-    timberDark: timberBand(0x543a24),
-    timberLight: timberBand(0x7d5939),
-    plankFloor: timberBand(0x8a6540),
-    shutterWood: () => 0x66492f,
-    roofThatch: roofBand(0xb8924a, 0x9e7b3b),
-    roofRidge: () => 0x5e4322,
-    ironDark: () => 0x3b4048,
-    bronzeCrest: () => 0xb38a42,
+    plinthStone: paint('ashlar', 0x5c5044),
+    plinthTrim: paint('ashlar', 0x736556),
+    stoneFloor: paint('ashlar', 0x6e604f),
+    chimneyStone: paint('ashlar', 0x785843),
+    sootBrick: paint('ashlar', 0x2a2422),
+    plasterWall: paint('plaster', 0xc8b496),
+    timberDark: paint('timber', 0x543a24),
+    timberLight: paint('timber', 0x7d5939),
+    plankFloor: paint('timber', 0x8a6540),
+    shutterWood: paint('timber', 0x66492f),
+    roofThatch: paint('thatch', 0xb8924a),
+    roofRidge: paint('timber', 0x5e4322),
+    ironDark: paint('metal', 0x3b4048),
+    bronzeCrest: paint('metal', 0xb38a42),
     hearthGlow: () => 0xff7828,
     lanternGlow: () => 0xffbf58,
     bannerCrimson: 0x963228,

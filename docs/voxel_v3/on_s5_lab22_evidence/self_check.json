@@ -1,0 +1,42 @@
+{
+  "wave": "LAB22",
+  "track": "D",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c7_town_market_arcade_t3",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/la28_town_market_arcade_t3.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/territory_town_building_kits/la28_town_market_arcade_t3.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=1) |   WARN  [large_flat_color_box]: Found 3 large flat-color g.box() calls (49 total flat hex/PAL boxes)"
+    },
+    {
+      "id": "c7_town_tavern_t3",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/la28_town_tavern_t3.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/territory_town_building_kits/la28_town_tavern_t3.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c9_blp_antiquarian_tome_branch",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_antiquarian_tome_branch.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_antiquarian_tome_branch.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c9_blp_fountain_atrium_courtyard",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_fountain_atrium_courtyard.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_fountain_atrium_courtyard.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    }
+  ]
+}

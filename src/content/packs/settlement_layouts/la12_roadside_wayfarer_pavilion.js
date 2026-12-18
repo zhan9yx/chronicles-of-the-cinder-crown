@@ -21,7 +21,8 @@
  */
 
 import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_settle_landmark_roadside_wayfarer_pavilion';
 
@@ -101,22 +102,22 @@ function makeMicroVariants(baseHex) {
 
 function stoneBand(baseHex, altHex = null) {
   const pA = makeMicroVariants(baseHex);
-  const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.91));
+  const pB = paint('ashlar', altHex ?? shadeColorHex(baseHex, 0.91));
   return (x, y, z) => {
     const bandY = Math.floor(y / 16);
+    if (bandY % 4 === 0) return pB(x, y, z);
     const blk = Math.floor((x + (bandY & 1) * 9) / 18) + Math.floor(z / 18);
-    const pal = bandY % 4 === 0 ? pB : pA;
-    return pal[(bandY + blk) & 1];
+    return pA[(bandY + blk) & 1];
   };
 }
 
 function tileBand(baseHex, altHex = null) {
   const pA = makeMicroVariants(baseHex);
-  const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.86));
+  const pB = paint('tile', altHex ?? shadeColorHex(baseHex, 0.86));
   return (x, y, z) => {
     const course = Math.floor(y / 14);
-    const pal = course % 3 === 0 ? pB : pA;
-    return pal[(Math.floor(x / 18) + Math.floor(z / 18) + course) & 1];
+    if (course % 3 === 0) return pB(x, y, z);
+    return pA[(Math.floor(x / 18) + Math.floor(z / 18) + course) & 1];
   };
 }
 
@@ -360,6 +361,15 @@ export function build(id = entryId, ctx = {}) {
   // Front opening is between 1 & 2; Rear opening is between 4 & 5. Benches on (0-1), (2-3), (3-4), (5-0).
   for (const [i0, i1] of [[0, 1], [2, 3], [3, 4], [5, 0]]) {
     stampDiagonalBench(g, colPts[i0][0], colPts[i0][1], colPts[i1][0], colPts[i1][1], podiumY, m, isFar);
+  }
+
+  // Carved stone portal piers & relief arch rings on front (+z) and rear (-z) pavilion openings
+  const frontWall = wallFrame(g, 'front', cz + 31);
+  const rearWall = wallFrame(g, 'rear', cz - 31);
+  for (const wf of [frontWall, rearWall]) {
+    steppedPier(wf, { center: cx - 18, base: podiumY + 1, spring: podiumY + 16, half: 3, stone: m.bluestoneLight, trim: m.carvedStone });
+    steppedPier(wf, { center: cx + 18, base: podiumY + 1, spring: podiumY + 16, half: 3, stone: m.bluestoneLight, trim: m.carvedStone });
+    archRing(wf, { center: cx, spring: 67, radius: 9, thickness: 3, depth: 3, stone: m.carvedStone, joint: m.bluestone, key: m.bronze });
   }
 
   // Hexagonal Timber Tie-Beam Ring & Carved Frieze (y = 78..85)

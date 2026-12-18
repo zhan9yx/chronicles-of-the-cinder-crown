@@ -16,10 +16,38 @@ import { wallFrame, archRing, steppedPier } from '../../../core/ArchitecturalRel
 
 export const entryId = 'c5_prem_antiquarian_vellum_bookshop';
 
-const VS = 1 / 8; // 0.125m
+const OLD_VS = 1 / 8; // 0.125m baseline
+const VS = 0.0625;
+const SCALE_S = 2;
 const DIM_X = 96;
 const DIM_Y = 104;
 const DIM_Z = 96;
+const SDIM_X = DIM_X * SCALE_S;
+const SDIM_Y = DIM_Y * SCALE_S;
+const SDIM_Z = DIM_Z * SCALE_S;
+const sc0 = (v) => Math.round(v * SCALE_S);
+const sc1 = (v) => Math.round((v + 1) * SCALE_S) - 1;
+function makeScaledGrid(raw) {
+  return {
+    raw,
+    dimX: DIM_X,
+    dimY: DIM_Y,
+    dimZ: DIM_Z,
+    voxelSizeMeters: VS,
+    box(x0, y0, z0, x1, y1, z1, fill, opts) {
+      return raw.box(sc0(x0), sc0(y0), sc0(z0), sc1(x1), sc1(y1), sc1(z1), fill, opts);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      return raw.clearBox(sc0(x0), sc0(y0), sc0(z0), sc1(x1), sc1(y1), sc1(z1));
+    },
+    set(x, y, z, fill, opts) {
+      return raw.box(sc0(x), sc0(y), sc0(z), sc1(x), sc1(y), sc1(z), fill, opts);
+    },
+    clear(x, y, z) {
+      return raw.clearBox(sc0(x), sc0(y), sc0(z), sc1(x), sc1(y), sc1(z));
+    },
+  };
+}
 
 const PLAN_A = 16;
 const PLAN_B = 80;
@@ -33,8 +61,8 @@ const FLOOR_1 = 4; // 0.50m raised street plinth floor top
 const FLOOR_2 = 32; // 4.00m 2nd-floor reading loft deck top
 const PLATE = 60; // 7.50m eaves cornice plate
 
-const STORY_1_CLEAR_M = +((FLOOR_2 - 2 - FLOOR_1) * VS).toFixed(4); // 3.25m
-const STORY_2_CLEAR_M = +((PLATE - 2 - FLOOR_2) * VS).toFixed(4); // 3.25m
+const STORY_1_CLEAR_M = +((FLOOR_2 - 2 - FLOOR_1) * OLD_VS).toFixed(4); // 3.25m
+const STORY_2_CLEAR_M = +((PLATE - 2 - FLOOR_2) * OLD_VS).toFixed(4); // 3.25m
 
 export const facadePlan = Object.freeze({
   a: PLAN_A,
@@ -70,9 +98,9 @@ export const spec = Object.freeze({
 
 function nominalLocal(gx, gy, gz) {
   return [
-    +((gx - MID) * VS).toFixed(4),
-    +(gy * VS).toFixed(4),
-    +((gz - MID_Z) * VS).toFixed(4),
+    +((gx - MID) * OLD_VS).toFixed(4),
+    +(gy * OLD_VS).toFixed(4),
+    +((gz - MID_Z) * OLD_VS).toFixed(4),
   ];
 }
 
@@ -246,20 +274,26 @@ export const furnishingMeta = Object.freeze({
 
 function buildPalette() {
   return {
-    plinth: shadeColorHex(0x635e57, 1.0),
+    // semantic: dressed_limestone_plinth (1-voxel fine paint)
+    plinth: paint('ashlar', 0x635e57),
     plinthDark: shadeColorHex(0x4f4b46, 0.96),
-    warmStone: shadeColorHex(0xb8aa92, 1.0),
+    // semantic: warm_bookshop_ashlar (1-voxel fine paint)
+    warmStone: paint('ashlar', 0xb8aa92),
     warmStoneAshlar: paint('ashlar', 0xb8aa92),
-    quoin: shadeColorHex(0xd4c7b0, 1.0),
-    plaster: shadeColorHex(0xe5d9c1, 1.0),
+    quoin: paint('ashlar', 0xd4c7b0),
+    // semantic: vellum_cream_plaster (1-voxel fine paint)
+    plaster: paint('plaster', 0xe5d9c1),
+    // semantic: dark_walnut_and_mahogany_joinery
     darkWalnut: shadeColorHex(0x3f2a1d, 1.0),
-    mahogany: shadeColorHex(0x6d4026, 1.0),
+    mahogany: paint('timber', 0x6d4026),
     floorTimber: shadeColorHex(0x62432a, 1.0),
     floorStone: shadeColorHex(0x9a9184, 1.0),
-    roofPlain: shadeColorHex(0x5c3e44, 1.0),
+    // semantic: plum_slate_roof_tile (1-voxel fine paint)
+    roofPlain: paint('tile', 0x5c3e44),
     roofTile: paint('tile', 0x5c3e44),
+    // semantic: forged_iron_and_brass_signage
     iron: shadeColorHex(0x34383e, 1.0),
-    brass: shadeColorHex(0xd2a446, 1.0),
+    brass: paint('metal', 0xd2a446),
     lamp: 0xffd98a,
   };
 }
@@ -476,7 +510,8 @@ function buildAtticShutterMesh(name, pivot) {
 export function build(id = entryId, ctx = {}) {
   const lodLevel = ctx?.lodLevel ?? ctx?.lod ?? 0;
   const isHighDetail = lodLevel === 0;
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const rawGrid = grid(SDIM_X, SDIM_Y, SDIM_Z, VS);
+  const g = makeScaledGrid(rawGrid);
   const mat = buildPalette();
   const glassSpecs = [];
 
@@ -546,22 +581,22 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // 4. Front Facade (South, z = PLAN_D): Unobstructed Arched Main Doorway + Twin Showcase Windows + 2F Balcony
-  const wfFront = wallFrame(g, 'front', PLAN_D);
+  const wfFront = wallFrame(rawGrid, 'front', sc1(PLAN_D));
 
-  // Unobstructed main doorway (17 voxels = 2.125m wide, 22 voxels = 2.75m high, zero glass!)
+  // Unobstructed main doorway (34 voxels = 2.125m wide, 44 voxels = 2.75m high, zero glass!)
   g.clearBox(MID - 8, FLOOR_1 + 1, PLAN_D - 6, MID + 8, FLOOR_1 + 22, PLAN_D + 6);
   archRing(wfFront, {
-    center: MID,
-    spring: FLOOR_1 + 14,
-    radius: 8,
-    thickness: 3,
-    depth: 3,
+    center: sc0(MID),
+    spring: sc0(FLOOR_1 + 14),
+    radius: 8 * SCALE_S,
+    thickness: 3 * SCALE_S,
+    depth: 3 * SCALE_S,
     stone: mat.quoin,
     joint: mat.plinthDark,
     key: mat.brass,
   });
-  steppedPier(wfFront, { center: MID - 10, base: FLOOR_1 + 1, spring: FLOOR_1 + 16, half: 2, stone: mat.quoin, trim: mat.plinth });
-  steppedPier(wfFront, { center: MID + 10, base: FLOOR_1 + 1, spring: FLOOR_1 + 16, half: 2, stone: mat.quoin, trim: mat.plinth });
+  steppedPier(wfFront, { center: sc0(MID - 10), base: sc0(FLOOR_1 + 1), spring: sc0(FLOOR_1 + 16), half: 2 * SCALE_S, stone: mat.quoin, trim: mat.plinth });
+  steppedPier(wfFront, { center: sc0(MID + 10), base: sc0(FLOOR_1 + 1), spring: sc0(FLOOR_1 + 16), half: 2 * SCALE_S, stone: mat.quoin, trim: mat.plinth });
 
   // Bronze lease/shop plaque flanking left doorway pier
   g.box(MID - 12, FLOOR_1 + 7, PLAN_D + 2, MID - 10, FLOOR_1 + 11, PLAN_D + 3, mat.brass, 'forged_metal');
@@ -581,11 +616,11 @@ export function build(id = entryId, ctx = {}) {
       isHighDetail,
     });
     archRing(wfFront, {
-      center: su,
-      spring: FLOOR_1 + 17,
-      radius: 6,
-      thickness: 2,
-      depth: 3,
+      center: sc0(su),
+      spring: sc0(FLOOR_1 + 17),
+      radius: 6 * SCALE_S,
+      thickness: 2 * SCALE_S,
+      depth: 3 * SCALE_S,
       stone: mat.quoin,
       joint: mat.plinthDark,
       key: mat.brass,
@@ -648,9 +683,9 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // 5. Rear Facade (North, z = PLAN_C): Projecting Stone Chimney (Open Hollow Flue) & Rear Delivery Door
-  const wfRear = wallFrame(g, 'rear', PLAN_C);
-  steppedPier(wfRear, { center: PLAN_A + 16, base: FLOOR_1 + 1, spring: FLOOR_2 - 1, half: 2, stone: mat.quoin, trim: mat.plinth });
-  steppedPier(wfRear, { center: PLAN_B - 16, base: FLOOR_1 + 1, spring: FLOOR_2 - 1, half: 2, stone: mat.quoin, trim: mat.plinth });
+  const wfRear = wallFrame(rawGrid, 'rear', sc0(PLAN_C));
+  steppedPier(wfRear, { center: sc0(PLAN_A + 16), base: sc0(FLOOR_1 + 1), spring: sc0(FLOOR_2 - 1), half: 2 * SCALE_S, stone: mat.quoin, trim: mat.plinth });
+  steppedPier(wfRear, { center: sc0(PLAN_B - 16), base: sc0(FLOOR_1 + 1), spring: sc0(FLOOR_2 - 1), half: 2 * SCALE_S, stone: mat.quoin, trim: mat.plinth });
 
   // Projecting Stone Masonry Chimney (grounded 100% to y = 0, genuine hollow flue top)
   const chimX = MID + 9;
@@ -665,11 +700,11 @@ export function build(id = entryId, ctx = {}) {
   // Rear delivery arched doorway genuinely hollowed (clear of pier at x = 32)
   g.clearBox(MID - 13, FLOOR_1 + 1, PLAN_C - 4, MID - 6, FLOOR_1 + 20, PLAN_C + 5);
   archRing(wfRear, {
-    center: MID - 10,
-    spring: FLOOR_1 + 13,
-    radius: 5,
-    thickness: 2,
-    depth: 3,
+    center: sc0(MID - 10),
+    spring: sc0(FLOOR_1 + 13),
+    radius: 5 * SCALE_S,
+    thickness: 2 * SCALE_S,
+    depth: 3 * SCALE_S,
     stone: mat.quoin,
     joint: mat.plinthDark,
     key: mat.brass,
@@ -709,10 +744,10 @@ export function build(id = entryId, ctx = {}) {
     { face: 'right', plane: PLAN_B, outSign: 1, inSign: -1 },
   ];
   for (const sf of sideFaces) {
-    const wf = wallFrame(g, sf.face, sf.plane);
-    steppedPier(wf, { center: PLAN_C + 10, base: FLOOR_1 + 1, spring: FLOOR_2 - 1, half: 2, stone: mat.quoin, trim: mat.plinth });
-    steppedPier(wf, { center: MID_Z, base: FLOOR_1 + 1, spring: FLOOR_2 - 1, half: 2, stone: mat.quoin, trim: mat.plinth });
-    steppedPier(wf, { center: PLAN_D - 10, base: FLOOR_1 + 1, spring: FLOOR_2 - 1, half: 2, stone: mat.quoin, trim: mat.plinth });
+    const wf = wallFrame(rawGrid, sf.face, sf.face === 'left' ? sc0(sf.plane) : sc1(sf.plane));
+    steppedPier(wf, { center: sc0(PLAN_C + 10), base: sc0(FLOOR_1 + 1), spring: sc0(FLOOR_2 - 1), half: 2 * SCALE_S, stone: mat.quoin, trim: mat.plinth });
+    steppedPier(wf, { center: sc0(MID_Z), base: sc0(FLOOR_1 + 1), spring: sc0(FLOOR_2 - 1), half: 2 * SCALE_S, stone: mat.quoin, trim: mat.plinth });
+    steppedPier(wf, { center: sc0(PLAN_D - 10), base: sc0(FLOOR_1 + 1), spring: sc0(FLOOR_2 - 1), half: 2 * SCALE_S, stone: mat.quoin, trim: mat.plinth });
 
     // Grounded side stone plinth footing (y = 0..FLOOR_1)
     const xOut0 = sf.outSign < 0 ? sf.plane - 6 : sf.plane + 1;
@@ -896,20 +931,20 @@ export function build(id = entryId, ctx = {}) {
   g.clearBox(22, FLOOR_2 + 1, 22, 29, PLATE - 2, 31);
 
   // 8. Compute occupied center, invoke mandatory inspectGrid hook, and assemble channels
-  const occ = measureOccupied(g);
+  const occ = measureOccupied(rawGrid);
   const local = (gx, gy, gz) => [
-    +((gx - occ.cx) * VS).toFixed(4),
-    +(gy * VS).toFixed(4),
-    +((gz - occ.cz) * VS).toFixed(4),
+    +((gx * SCALE_S - occ.cx) * VS).toFixed(4),
+    +(gy * SCALE_S * VS).toFixed(4),
+    +((gz * SCALE_S - occ.cz) * VS).toFixed(4),
   ];
 
-  ctx?.inspectGrid?.(g, 'root');
+  ctx?.inspectGrid?.(rawGrid, 'root');
 
   const glassPanes = Object.freeze(
     glassSpecs.map((s) =>
       Object.freeze({
         position: Object.freeze(local(s.cellX, s.cellY, s.cellZ)),
-        size: Object.freeze([+(s.wCells * VS).toFixed(4), +(s.hCells * VS).toFixed(4)]),
+        size: Object.freeze([+(s.wCells * SCALE_S * VS).toFixed(4), +(s.hCells * SCALE_S * VS).toFixed(4)]),
         rotation: Object.freeze(s.axis === 'x' ? [0, +(Math.PI * 0.5).toFixed(6), 0] : [0, 0, 0]),
         tint: s.tint,
       })
@@ -979,7 +1014,7 @@ export function build(id = entryId, ctx = {}) {
     rooms: resolvedInteriorMeta.rooms,
   });
 
-  const handle = finish(id, g, ctx, {
+  const handle = finish(id, rawGrid, ctx, {
     interiorMode: 'procedural',
     interiorMeta: resolvedInteriorMeta,
     facadePlan,

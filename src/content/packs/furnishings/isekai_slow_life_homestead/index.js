@@ -59,6 +59,7 @@ import * as _p45Mod12 from './p5f_willow_fish_creel.js';
 import * as _p45Mod13 from './p5f_wood_chopping_block.js';
 import * as _p45Mod14 from './p5f_wood_milking_stand.js';
 import * as _p45Mod15 from './p5f_wool_shearing_table.js';
+import * as _p6aMod0 from './p6a_c6_home_mooring_wood_post.js';
 
 export const HOMESTEAD_RECIPE_MAP = Object.freeze({
   ...HOMESTEAD_FARM_LIVESTOCK_RECIPES,
@@ -1698,6 +1699,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c6_home_wood_chopping_block: Object.freeze({ mod: _p45Mod13, vs: 0.02, span: Object.freeze([90, 72, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.83, y: 0.0, z: -0.45 }), max: Object.freeze({ x: 0.83, y: 1.36, z: 0.45 }) }) }),
   c6_home_wood_milking_stand: Object.freeze({ mod: _p45Mod14, vs: 0.02, span: Object.freeze([112, 88, 68]), bounds: Object.freeze({ min: Object.freeze({ x: -1.04, y: 0.0, z: -0.56 }), max: Object.freeze({ x: 1.04, y: 1.68, z: 0.56 }) }) }),
   c6_home_wool_shearing_table: Object.freeze({ mod: _p45Mod15, vs: 0.018, span: Object.freeze([104, 80, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.837, y: 0.0, z: -0.432 }), max: Object.freeze({ x: 0.837, y: 1.368, z: 0.432 }) }) }),
+  c6_home_mooring_wood_post: Object.freeze({ mod: _p6aMod0, vs: 0.02, span: Object.freeze([54, 66, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.45, y: 0, z: -0.45 }), max: Object.freeze({ x: 0.45, y: 1.3, z: 0.45 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

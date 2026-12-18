@@ -290,10 +290,12 @@ function buildTwintailGaleWeaselRig(assetId, options = {}) {
   const { body, head } = buildProfiles();
 
   const mouth = oralSculpt(head, {
-    hinge: [20.5, 19.2],
-    lip: (z) => 19.0 - (z - 20.5) * 0.06,
+    hinge: [0, 19.8, 20.0],
+    lip: (z) => 19.0 - (z - 20.0) * 0.06,
     tip: 33.4,
     baleen: false,
+    voxelSize: VOXEL_SIZE,
+    lodStep: 2,
     skin: (x, y, z, ny) => shadeHeadCoat(x, y, z, ny),
     gum: PAL.gum,
     palate: PAL.palate,
@@ -436,12 +438,7 @@ function buildTwintailGaleWeaselRig(assetId, options = {}) {
   // 5. Sharp mustelid head, wind-tufted ears, amber eyes & upper fanged muzzle
   const headPlug = loftSocketPlug(head, 17, -1, 0.3, 2);
   part('head', 'neck_0', [0, 21, 18], [-12, 12, 14], [12, 34, 36], (draw) => {
-    mouth.upper(draw, {
-      skin: (x, y, z, ny) => shadeHeadCoat(x, y, z, ny),
-      gum: PAL.gum,
-      palate: PAL.palate,
-      throat: PAL.throat,
-    });
+    draw.loft(head, 17, 34, mouth.upper);
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeHeadCoat(x, y, z, ny));
 
     // Swept-back gale-weasel ears crowned with flowing cyan-white wind tufts
@@ -486,13 +483,12 @@ function buildTwintailGaleWeaselRig(assetId, options = {}) {
 
   // 6. Articulated lower jaw via oralSculpt
   part('jaw', 'head', [0, 19, 20], [-6, 12, 18], [6, 22, 35], (draw) => {
-    mouth.lower(draw, {
-      skin: (x, y, z, ny) => shadeHeadCoat(x, y, z, ny),
-      gum: PAL.gum,
-      tongue: PAL.tongue,
-      throat: PAL.throat,
+    draw.loft(head, 20, 34, mouth.lower);
+    mouth.condyle(draw, {
+      bounds: { lo: [-6, 12, 18], hi: [6, 22, 35] },
+      lodStep: 2,
+      voxelSize: VOXEL_SIZE,
     });
-    mouth.condyle(draw, PAL.furDark);
     // Solid pale-white lower chin mandible for crisp LOD1 retention
     fillCapsule(draw, [0, 17.0, 22.5], [0, 16.8, 31.4], 2.2, 1.2, PAL.bellySnow, 8);
     for (const sx of [-1, 1]) {

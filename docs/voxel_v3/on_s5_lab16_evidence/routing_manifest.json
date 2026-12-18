@@ -1,0 +1,31 @@
+{
+  "wave": "LAB16",
+  "track": "D",
+  "baselineRef": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "entries": [
+    {
+      "id": "c8_str_stone_arch_skybridge",
+      "relPath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/la21_str_stone_arch_skybridge.js",
+      "packDir": "src/content/packs/settlement_layouts/living_town_streets_and_squares",
+      "note": "补paint"
+    },
+    {
+      "id": "c10_rdw_caravan_campfire_laager",
+      "relPath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/la19_caravan_laager.js",
+      "packDir": "src/content/packs/settlement_layouts/roads_bridges_and_waystations",
+      "note": "补浮雕"
+    },
+    {
+      "id": "c10_rdw_fork_twinpost_wood_arch",
+      "relPath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/la19_fork_twinpost_arch.js",
+      "packDir": "src/content/packs/settlement_layouts/roads_bridges_and_waystations",
+      "note": "补浮雕"
+    },
+    {
+      "id": "c7_town_granary_t1",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/la16_town_granary_t1.js",
+      "packDir": "src/content/packs/settlement_layouts/territory_town_building_kits",
+      "note": "补paint"
+    }
+  ]
+}

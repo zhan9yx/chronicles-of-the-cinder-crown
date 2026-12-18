@@ -1,0 +1,30 @@
+{
+  "wave": "P6A06",
+  "section": "A_P6A",
+  "entries": [
+    {
+      "id": "c8_rnch_dovecote_homing_perch",
+      "relPath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p6a_c8_rnch_dovecote_homing_perch.js",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "category": "prop"
+    },
+    {
+      "id": "c8_rnch_multi_box_cedar_apiary",
+      "relPath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p6a_c8_rnch_multi_box_cedar_apiary.js",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "category": "prop"
+    },
+    {
+      "id": "c8_rnch_slatted_wood_hay_manger",
+      "relPath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p6a_c8_rnch_slatted_wood_hay_manger.js",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "category": "prop"
+    },
+    {
+      "id": "c8_fest_autumn_harvest_sheaf_altar",
+      "relPath": "src/content/packs/cultures/seasonal_festivals_and_fairs/p6a_c8_fest_autumn_harvest_sheaf_altar.js",
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "category": "prop"
+    }
+  ]
+}

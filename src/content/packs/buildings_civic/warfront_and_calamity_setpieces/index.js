@@ -24,6 +24,18 @@ import * as _p3s2Mod0 from './p3b_c8_war_alarm_bronze_belfry.js';
 import * as _p45Mod0 from './p5p_calamity_rift_stele.js';
 import * as _p45Mod1 from './p5p_leyline_stabilizer_anchor.js';
 import * as _p45Mod2 from './p5p_warding_seal_pillar.js';
+import * as _p6bMod0 from './p6b_c8_war_ash_quarantine_barrier.js';
+import * as _p4bMod0 from './p4b_calamity_observatory_pavilion.js';
+import * as _p6bMod1 from './p6b_c8_war_counterweight_trebuchet.js';
+import * as _p4bMod1 from './p4b_donation_supply_depot.js';
+import * as _p6bMod2 from './p6b_c8_war_fallen_heroes_memorial.js';
+import * as _p6bMod3 from './p6b_c8_war_homecoming_waypost.js';
+import * as _p6bMod4 from './p6b_c8_war_iron_spike_chevaux.js';
+import * as _p6bMod5 from './p6b_c8_war_ordnance_crate_stack.js';
+import * as _p4bMod2 from './p4b_patrol_watch_post.js';
+import * as _p4bMod3 from './p4b_postwar_repair_scaffolding.js';
+import * as _p6bMod6 from './p6b_c8_war_purifying_brazier_array.js';
+import * as _p6bMod7 from './p6b_c8_war_wall_repair_hoist_frame.js';
 
 export { WARFRONT_BUILDING_ENTRIES, WARFRONT_SETPIECE_PROP_ENTRIES };
 
@@ -108,6 +120,18 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c8_war_calamity_rift_stele: Object.freeze({ mod: _p45Mod0, vs: 0.025, span: Object.freeze([66, 104, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -0.7125, y: 0.0, z: -0.6125 }), max: Object.freeze({ x: 0.7125, y: 2.475, z: 0.6125 }) }) }),
   c8_war_leyline_stabilizer_anchor: Object.freeze({ mod: _p45Mod1, vs: 0.03125, span: Object.freeze([42, 78, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.5781, y: 0.0, z: -0.5781 }), max: Object.freeze({ x: 0.5781, y: 2.3125, z: 0.5781 }) }) }),
   c8_war_warding_seal_pillar: Object.freeze({ mod: _p45Mod2, vs: 0.025, span: Object.freeze([56, 104, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.5625, y: 0.0, z: -0.5625 }), max: Object.freeze({ x: 0.5625, y: 2.5, z: 0.5625 }) }) }),
+  c8_war_ash_quarantine_barrier: Object.freeze({ mod: _p6bMod0, vs: 0.022, span: Object.freeze([124, 76, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -1.276, y: 0, z: -0.363 }), max: Object.freeze({ x: 1.276, y: 1.606, z: 0.363 }) }) }),
+  c8_war_calamity_observatory_pavilion: Object.freeze({ mod: _p4bMod0, vs: 0.0625, span: Object.freeze([160, 186, 160]), bounds: Object.freeze({ min: Object.freeze({ x: -3.9063, y: -0.875, z: -3.9063 }), max: Object.freeze({ x: 3.9063, y: 10.6875, z: 3.9063 }) }) }),
+  c8_war_counterweight_trebuchet: Object.freeze({ mod: _p6bMod1, vs: 0.032, span: Object.freeze([84, 114, 122]), bounds: Object.freeze({ min: Object.freeze({ x: -1.264, y: 0, z: -1.84 }), max: Object.freeze({ x: 1.264, y: 3.584, z: 1.84 }) }) }),
+  c8_war_donation_supply_depot: Object.freeze({ mod: _p4bMod1, vs: 0.0625, span: Object.freeze([200, 178, 156]), bounds: Object.freeze({ min: Object.freeze({ x: -5.7188, y: 0, z: -4.3438 }), max: Object.freeze({ x: 5.7188, y: 10.8125, z: 4.3438 }) }) }),
+  c8_war_fallen_heroes_memorial: Object.freeze({ mod: _p6bMod2, vs: 0.015, span: Object.freeze([118, 150, 114]), bounds: Object.freeze({ min: Object.freeze({ x: -0.7125, y: 0, z: -0.6825 }), max: Object.freeze({ x: 0.7125, y: 2.25, z: 0.6825 }) }) }),
+  c8_war_homecoming_waypost: Object.freeze({ mod: _p6bMod3, vs: 0.016, span: Object.freeze([118, 150, 114]), bounds: Object.freeze({ min: Object.freeze({ x: -0.792, y: 0, z: -0.68 }), max: Object.freeze({ x: 0.792, y: 2.4, z: 0.68 }) }) }),
+  c8_war_iron_spike_chevaux: Object.freeze({ mod: _p6bMod4, vs: 0.024, span: Object.freeze([128, 64, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -1.476, y: 0, z: -0.588 }), max: Object.freeze({ x: 1.476, y: 1.416, z: 0.588 }) }) }),
+  c8_war_ordnance_crate_stack: Object.freeze({ mod: _p6bMod5, vs: 0.02, span: Object.freeze([112, 82, 92]), bounds: Object.freeze({ min: Object.freeze({ x: -1.02, y: 0, z: -0.78 }), max: Object.freeze({ x: 1.02, y: 1.38, z: 0.78 }) }) }),
+  c8_war_patrol_watch_post: Object.freeze({ mod: _p4bMod2, vs: 0.0625, span: Object.freeze([160, 192, 176]), bounds: Object.freeze({ min: Object.freeze({ x: -3.7813, y: -0.875, z: -4.4688 }), max: Object.freeze({ x: 3.7813, y: 11.125, z: 4.4688 }) }) }),
+  c8_war_postwar_repair_scaffolding: Object.freeze({ mod: _p4bMod3, vs: 0.0625, span: Object.freeze([224, 188, 184]), bounds: Object.freeze({ min: Object.freeze({ x: -5.6563, y: 0, z: -5.2188 }), max: Object.freeze({ x: 5.6563, y: 9.5, z: 5.2188 }) }) }),
+  c8_war_purifying_brazier_array: Object.freeze({ mod: _p6bMod6, vs: 0.022, span: Object.freeze([116, 88, 116]), bounds: Object.freeze({ min: Object.freeze({ x: -1.155, y: 0, z: -1.155 }), max: Object.freeze({ x: 1.155, y: 1.848, z: 1.155 }) }) }),
+  c8_war_wall_repair_hoist_frame: Object.freeze({ mod: _p6bMod7, vs: 0.032, span: Object.freeze([88, 112, 84]), bounds: Object.freeze({ min: Object.freeze({ x: -1.232, y: 0, z: -1.232 }), max: Object.freeze({ x: 1.232, y: 3.552, z: 1.232 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

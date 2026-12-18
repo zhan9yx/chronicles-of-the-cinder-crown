@@ -1,0 +1,94 @@
+{
+  "wave": "P6B05",
+  "track": "A",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c11_trp_arc_sense_copper_floor",
+      "wave": "P6B05",
+      "track": "A",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6b_c11_trp_arc_sense_copper_floor.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.012,
+        "lod0Verts": 61472,
+        "lod1Verts": 17212,
+        "colors": 3516,
+        "sizeM": [
+          1.152,
+          0.66,
+          1.188
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c11_trp_quicksand_vortex_hopper",
+      "wave": "P6B05",
+      "track": "A",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6b_c11_trp_quicksand_vortex_hopper.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.012,
+        "lod0Verts": 45068,
+        "lod1Verts": 15552,
+        "colors": 3765,
+        "sizeM": [
+          1.176,
+          0.504,
+          1.212
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c11_trp_chain_winch_drop_gate",
+      "wave": "P6B05",
+      "track": "A",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6b_c11_trp_chain_winch_drop_gate.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.015,
+        "lod0Verts": 48832,
+        "lod1Verts": 19704,
+        "colors": 2672,
+        "sizeM": [
+          1.47,
+          1.68,
+          0.555
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c11_trp_weight_balance_scale_bench",
+      "wave": "P6B05",
+      "track": "A",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6b_c11_trp_weight_balance_scale_bench.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.014,
+        "lod0Verts": 40632,
+        "lod1Verts": 16124,
+        "colors": 3261,
+        "sizeM": [
+          1.288,
+          1.4,
+          0.602
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

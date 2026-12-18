@@ -1,0 +1,30 @@
+{
+  "wave": "U1A02",
+  "entries": [
+    {
+      "id": "c10_rdw_highway_relay_pavilion",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_highway_relay_pavilion.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c10_rdw_stream_timber_waterwheel",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_stream_timber_waterwheel.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c10_rdw_thatched_roadside_teashed",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_thatched_roadside_teashed.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c11_trp_geode_ward_timber_cabin",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_geode_ward_timber_cabin.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c11_trp_moss_stone_refuge_hut",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_moss_stone_refuge_hut.js",
+      "voxelSizeMeters": 0.0625
+    }
+  ]
+}

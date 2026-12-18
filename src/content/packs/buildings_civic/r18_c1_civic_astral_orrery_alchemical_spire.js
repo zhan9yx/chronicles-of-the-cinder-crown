@@ -10,15 +10,59 @@
  */
 
 import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_civic_astral_orrery_alchemical_spire';
 
-const VS = 1 / 8; // 0.125m
+const OLD_VS = 1 / 8; // 0.125m baseline
+const VS = 0.0625;
+const SCALE_S = 2;
 const DIM_X = 96;
 const DIM_Y = 160;
 const DIM_Z = 96;
+const SPLIT_Y = 115; // lower 0..229 cells (0..14.375m), upper 0..90 cells (+14.375m..19.375m)
+const SDIM_X = DIM_X * SCALE_S;
+const SDIM_Y_LOW = SPLIT_Y * SCALE_S;
+const SDIM_Y_HIGH = (DIM_Y - SPLIT_Y) * SCALE_S;
+const SDIM_Z = DIM_Z * SCALE_S;
+const sc0 = (v) => Math.round(v * SCALE_S);
+const sc1 = (v) => Math.round((v + 1) * SCALE_S) - 1;
+function makeScaledGrid(rawLow, rawHigh) {
+  const splitCell = SPLIT_Y * SCALE_S;
+  const routeBox = (x0, y0, z0, x1, y1, z1, fill, opts) => {
+    const sx0 = sc0(x0), sy0 = sc0(y0), sz0 = sc0(z0);
+    const sx1 = sc1(x1), sy1 = sc1(y1), sz1 = sc1(z1);
+    if (sy0 < splitCell) {
+      rawLow.box(sx0, sy0, sz0, sx1, Math.min(sy1, splitCell - 1), sz1, fill, opts);
+    }
+    if (sy1 >= splitCell) {
+      rawHigh.box(sx0, Math.max(0, sy0 - splitCell), sz0, sx1, sy1 - splitCell, sz1, fill, opts);
+    }
+  };
+  const routeClear = (x0, y0, z0, x1, y1, z1) => {
+    const sx0 = sc0(x0), sy0 = sc0(y0), sz0 = sc0(z0);
+    const sx1 = sc1(x1), sy1 = sc1(y1), sz1 = sc1(z1);
+    if (sy0 < splitCell) {
+      rawLow.clearBox(sx0, sy0, sz0, sx1, Math.min(sy1, splitCell - 1), sz1);
+    }
+    if (sy1 >= splitCell) {
+      rawHigh.clearBox(sx0, Math.max(0, sy0 - splitCell), sz0, sx1, sy1 - splitCell, sz1);
+    }
+  };
+  return {
+    raw: rawLow,
+    rawHigh,
+    dimX: DIM_X,
+    dimY: DIM_Y,
+    dimZ: DIM_Z,
+    voxelSizeMeters: VS,
+    box: routeBox,
+    clearBox: routeClear,
+    set(x, y, z, fill, opts) { routeBox(x, y, z, x, y, z, fill, opts); },
+    clear(x, y, z) { routeClear(x, y, z, x, y, z); },
+  };
+}
 const MID = 48;
 
 const PLAN_A = 18;
@@ -72,9 +116,9 @@ export const spec = Object.freeze({
 
 function nominalLocal(gx, gy, gz) {
   return [
-    +((gx - MID) * VS).toFixed(4),
-    +(gy * VS).toFixed(4),
-    +((gz - MID) * VS).toFixed(4),
+    +((gx - MID) * OLD_VS).toFixed(4),
+    +(gy * OLD_VS).toFixed(4),
+    +((gz - MID) * OLD_VS).toFixed(4),
   ];
 }
 
@@ -270,20 +314,28 @@ export const furnishingMeta = Object.freeze({
 
 function buildPalette() {
   return {
+    // semantic: dark_basalt_plinth
     plinthDark: shadeColorHex(0x474c56, 1.0),
     plinthLight: shadeColorHex(0x5c626e, 1.0),
+    // semantic: dressed_astral_limestone (1-voxel fine paint)
     stoneBase: shadeColorHex(0x888d96, 1.0),
-    stoneUpper: shadeColorHex(0x9ca1aa, 1.0),
-    stoneTrim: shadeColorHex(0xc8cbd0, 1.0),
+    stoneUpper: paint('ashlar', 0x9ca1aa),
+    stoneTrim: paint('ashlar', 0xc8cbd0),
     floorStone: shadeColorHex(0x747982, 1.0),
+    // semantic: observatory_timber_deck
     timberDeck: shadeColorHex(0x58402d, 1.0),
     timberDark: shadeColorHex(0x3c2b1e, 1.0),
+    // semantic: verdigris_copper_dome (1-voxel fine paint)
     copper: shadeColorHex(0x3a766a, 1.0),
-    copperHi: shadeColorHex(0x498a7c, 1.0),
-    brass: shadeColorHex(0xd6a642, 1.0),
+    copperHi: paint('metal', 0x498a7c),
+    // semantic: astrolabe_brass_and_bronze (1-voxel fine paint)
+    brass: paint('metal', 0xd6a642),
     bronze: shadeColorHex(0x916c3a, 1.0),
+    // semantic: glazed_celestial_tile
     midnightBlue: shadeColorHex(0x1f3254, 1.0),
+    // semantic: forged_iron_trim
     iron: shadeColorHex(0x2a3036, 1.0),
+    // semantic: emissive_astral_lamp
     lamp: 0xffe096,
   };
 }
@@ -523,7 +575,9 @@ function buildDomeShutterMesh(name, pivot) {
 export function build(id = entryId, ctx = {}) {
   const lodLevel = ctx?.lodLevel ?? ctx?.lod ?? 0;
   const isHighDetail = lodLevel === 0;
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const rawGrid = grid(SDIM_X, SDIM_Y_LOW, SDIM_Z, VS);
+  const upperGrid = grid(SDIM_X, SDIM_Y_HIGH, SDIM_Z, VS);
+  const g = makeScaledGrid(rawGrid, upperGrid);
   const mat = buildPalette();
   const glassSpecs = [];
 
@@ -603,19 +657,19 @@ export function build(id = entryId, ctx = {}) {
   stampFlight('x+', 34, 39, 44, 78, 88, PLATE - 3, mat.timberDark);
 
   // 4. Four-Facade Flying Buttresses, Stepped Piers, Hollow Alchemical Chimney & Main Pointed Portal
-  const frontWall = wallFrame(g, 'front', PLAN_D);
-  const rearWall = wallFrame(g, 'rear', PLAN_C);
-  const leftWall = wallFrame(g, 'left', PLAN_A);
-  const rightWall = wallFrame(g, 'right', PLAN_B);
+  const frontWall = wallFrame(rawGrid, 'front', sc1(PLAN_D));
+  const rearWall = wallFrame(rawGrid, 'rear', sc0(PLAN_C));
+  const leftWall = wallFrame(rawGrid, 'left', sc0(PLAN_A));
+  const rightWall = wallFrame(rawGrid, 'right', sc1(PLAN_B));
 
   for (const wf of [frontWall, rearWall, leftWall, rightWall]) {
     for (const u of [MID - 12, MID + 12]) {
-      wf(u - 2, 0, -1, u + 2, FLOOR_1, 3, mat.plinthDark);
+      wf(sc0(u - 2), 0, -SCALE_S, sc1(u + 2), sc1(FLOOR_1), 3 * SCALE_S, mat.plinthDark);
       steppedPier(wf, {
-        center: u,
-        base: FLOOR_1,
-        spring: FLOOR_2 - 2,
-        half: 2,
+        center: sc0(u),
+        base: sc0(FLOOR_1),
+        spring: sc0(FLOOR_2 - 2),
+        half: 2 * SCALE_S,
         stone: mat.stoneBase,
         trim: mat.stoneTrim,
       });
@@ -638,21 +692,22 @@ export function build(id = entryId, ctx = {}) {
     }
   }
 
-  // Slender hollow-flue alchemical distillation chimney attached to west-rear octagonal flank (grounded to y = 0)
-  const chimX = PLAN_A - 3;
-  const chimZ = PLAN_C + 6;
-  g.box(chimX - 3, 0, chimZ - 3, chimX + 3, FLOOR_3 + 16, chimZ + 3, mat.plinthLight);
+  // Slender hollow-flue alchemical distillation chimney attached flush to west-rear octagonal flank (grounded to y = 0)
+  const chimX = MID - 22;
+  const chimZ = MID - 22;
+  g.box(chimX - 3, 0, chimZ - 3, chimX + 3, FLOOR_3 + 16, chimZ + 3, mat.stoneBase);
+  g.box(chimX - 4, 0, chimZ - 4, chimX + 4, FLOOR_1 + 2, chimZ + 4, mat.plinthLight);
   g.box(chimX - 4, FLOOR_3 + 14, chimZ - 4, chimX + 4, FLOOR_3 + 16, chimZ + 4, mat.brass, 'forged_metal');
   g.clearBox(chimX - 1, FLOOR_1 + 6, chimZ - 1, chimX + 1, FLOOR_3 + 18, chimZ + 1);
 
   // Unobstructed Pointed Main Portal (17 voxels = 2.125m wide, 22 voxels = 2.75m high, zero glass!)
   g.clearBox(MID - 8, FLOOR_1 + 1, PLAN_D - 7, MID + 8, FLOOR_1 + 22, PLAN_D + 7);
   archRing(frontWall, {
-    center: MID,
-    spring: FLOOR_1 + 14,
-    radius: 8,
-    thickness: 3,
-    depth: 3,
+    center: sc0(MID),
+    spring: sc0(FLOOR_1 + 14),
+    radius: 8 * SCALE_S,
+    thickness: 3 * SCALE_S,
+    depth: 3 * SCALE_S,
     stone: mat.stoneTrim,
     joint: mat.iron,
     key: mat.brass,
@@ -797,20 +852,20 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // 7. Compute occupied center, invoke mandatory inspectGrid hook, and assemble channels
-  const occ = measureOccupied(g);
+  const occ = measureOccupied(rawGrid);
   const local = (gx, gy, gz) => [
-    +((gx - occ.cx) * VS).toFixed(4),
-    +(gy * VS).toFixed(4),
-    +((gz - occ.cz) * VS).toFixed(4),
+    +((gx * SCALE_S - occ.cx) * VS).toFixed(4),
+    +(gy * SCALE_S * VS).toFixed(4),
+    +((gz * SCALE_S - occ.cz) * VS).toFixed(4),
   ];
 
-  ctx?.inspectGrid?.(g, 'root');
+  ctx?.inspectGrid?.(rawGrid, 'root');
 
   const glassPanes = Object.freeze(
     glassSpecs.map((s) =>
       Object.freeze({
         position: Object.freeze(local(s.cellX, s.cellY, s.cellZ)),
-        size: Object.freeze([+(s.wCells * VS).toFixed(4), +(s.hCells * VS).toFixed(4)]),
+        size: Object.freeze([+(s.wCells * SCALE_S * VS).toFixed(4), +(s.hCells * SCALE_S * VS).toFixed(4)]),
         rotation: Object.freeze(s.axis === 'x' ? [0, +(Math.PI * 0.5).toFixed(6), 0] : [0, 0, 0]),
         tint: s.tint,
       })
@@ -870,7 +925,7 @@ export function build(id = entryId, ctx = {}) {
     rooms: resolvedInteriorMeta.rooms,
   });
 
-  const handle = finish(id, g, ctx, {
+  const handle = finish(id, rawGrid, ctx, {
     interiorMode: 'procedural',
     interiorMeta: resolvedInteriorMeta,
     facadePlan,
@@ -882,6 +937,28 @@ export function build(id = entryId, ctx = {}) {
     kineticParts,
     groundOffsetY: 0,
   });
+
+  // Merge upper dome & finial (y >= SPLIT_Y) at exact 0.0625m world elevation
+  const upperHandle = finish(`${id}_upper`, upperGrid, ctx, { groundOffsetY: 0 });
+  const upperOcc = measureOccupied(upperGrid);
+  const dxUpper = (upperOcc.cx - occ.cx) * VS;
+  const dyUpper = SPLIT_Y * SCALE_S * VS;
+  const dzUpper = (upperOcc.cz - occ.cz) * VS;
+  const upperBufs = upperHandle?.object3D?.buffers || [];
+  let maxUpperY = handle?.bounds?.max?.y ?? dyUpper;
+  for (const ub of upperBufs) {
+    const pos = ub?.positions;
+    if (!pos?.length) continue;
+    for (let i = 0; i + 2 < pos.length; i += 3) {
+      pos[i] += dxUpper;
+      pos[i + 1] += dyUpper;
+      pos[i + 2] += dzUpper;
+      if (pos[i + 1] > maxUpperY) maxUpperY = pos[i + 1];
+    }
+    handle.object3D.buffers.push(ub);
+  }
+  if (handle.bounds?.max) handle.bounds.max.y = +maxUpperY.toFixed(4);
+  if (handle.object3D?.bounds?.max) handle.object3D.bounds.max.y = +maxUpperY.toFixed(4);
 
   // Mount real named kinetic child meshes on handle.object3D for 100% getObjectByName hit rate
   const orreryRingMesh = buildOrreryBrassRingMesh('orrery_spire_brass_ring', orreryPivot);

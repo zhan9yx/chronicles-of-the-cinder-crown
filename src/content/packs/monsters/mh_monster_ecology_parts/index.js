@@ -69,6 +69,10 @@ import * as _p45Mod13 from './p5r_redscale_wyvern.js';
 import * as _p45Mod14 from './p5r_thorn_sand_scorpion.js';
 import * as _p45Mod15 from './p5r_thunder_mane_lion.js';
 import * as _p45Mod16 from './p5r_venomcrest_salamander.js';
+import * as _p6fMod0 from './p6f_c6_mhe_track_obsidian_boar.js';
+import * as _p6fMod1 from './p6f_c6_mhe_track_sandstone_boa.js';
+import * as _p6fMod2 from './p6f_c6_mhe_track_shadow_strigibear.js';
+import * as _p6fMod3 from './p6f_c6_mhe_track_whitefur_snow_ape.js';
 
 export { MH_MONSTER_SPECS, MH_PART_AND_TRACK_SPECS };
 
@@ -455,6 +459,10 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c6_mhe_part_thorn_sand_scorpion: Object.freeze({ mod: _p45Mod14, vs: 0.0125, span: Object.freeze([56, 74, 68]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1688, y: 0.0, z: -0.3875 }), max: Object.freeze({ x: 0.1688, y: 0.925, z: 0.3875 }) }) }),
   c6_mhe_part_thunder_mane_lion: Object.freeze({ mod: _p45Mod15, vs: 0.007812, span: Object.freeze([68, 60, 40]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1992, y: 0.0, z: -0.0938 }), max: Object.freeze({ x: 0.1992, y: 0.4375, z: 0.0938 }) }) }),
   c6_mhe_part_venomcrest_salamander: Object.freeze({ mod: _p45Mod16, vs: 0.008, span: Object.freeze([86, 76, 76]), bounds: Object.freeze({ min: Object.freeze({ x: -0.34, y: 0.0, z: -0.22 }), max: Object.freeze({ x: 0.34, y: 0.6, z: 0.22 }) }) }),
+  c6_mhe_track_obsidian_boar: Object.freeze({ mod: _p6fMod0, vs: 0.012, span: Object.freeze([60, 38, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.318, y: 0, z: -0.318 }), max: Object.freeze({ x: 0.318, y: 0.348, z: 0.318 }) }) }),
+  c6_mhe_track_sandstone_boa: Object.freeze({ mod: _p6fMod1, vs: 0.015, span: Object.freeze([62, 28, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.405, y: 0, z: -0.3 }), max: Object.freeze({ x: 0.405, y: 0.315, z: 0.3 }) }) }),
+  c6_mhe_track_shadow_strigibear: Object.freeze({ mod: _p6fMod2, vs: 0.012, span: Object.freeze([58, 44, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.306, y: 0, z: -0.306 }), max: Object.freeze({ x: 0.306, y: 0.492, z: 0.306 }) }) }),
+  c6_mhe_track_whitefur_snow_ape: Object.freeze({ mod: _p6fMod3, vs: 0.015, span: Object.freeze([56, 34, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3525, y: 0, z: -0.33 }), max: Object.freeze({ x: 0.3525, y: 0.42, z: 0.33 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

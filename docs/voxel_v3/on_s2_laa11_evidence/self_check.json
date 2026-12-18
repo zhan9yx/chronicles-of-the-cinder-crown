@@ -1,0 +1,114 @@
+{
+  "wave": "LAA11",
+  "track": "D",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c1_civic_morningstar_stepped_vault_auction_hall",
+      "wave": "LAA11",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/la02_morningstar_auction_hall.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          5.8,
+          5.62,
+          2.04
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 326132,
+        "lod1Verts": 164752,
+        "colors": 2753,
+        "sizeM": [
+          17,
+          16,
+          15
+        ],
+        "minY": -1.0625
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c1_civic_three_story_banquet_grand_tavern",
+      "wave": "LAA11",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/la02_three_story_banquet_tavern.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0.21,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 227544,
+        "lod1Verts": 131536,
+        "colors": 2529,
+        "sizeM": [
+          15.3125,
+          14.875,
+          12.1875
+        ],
+        "minY": -1.125
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c5_civ_carillon_astronomic_clocktower",
+      "wave": "LAA11",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/la04_carillon_astronomic_clocktower.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 292264,
+        "lod1Verts": 112880,
+        "colors": 1848,
+        "sizeM": [
+          8.3125,
+          15.5625,
+          8.4375
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c5_civ_masonry_sewer_sluice_gate_vault",
+      "wave": "LAA11",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/la04_masonry_sewer_sluice_gate_vault.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 333996,
+        "lod1Verts": 132448,
+        "colors": 5131,
+        "sizeM": [
+          10.1875,
+          10.1875,
+          9.1875
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

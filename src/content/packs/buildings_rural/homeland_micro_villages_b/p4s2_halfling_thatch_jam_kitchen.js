@@ -1,40 +1,45 @@
 /**
  * @file src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_halfling_thatch_jam_kitchen.js
- * Phase 4 S2 Mastercraft upgrade module for `pack_c7_homeland_micro_villages_b`:
+ * Phase 4 S2 + Unified Variant B 0.0625m In-Place Sculpting Upgrade:
  * `c7_homeb_halfling_thatch_jam_kitchen` (草顶果酱坊 / Halfling Thatch Berry-Jam Kitchen).
  *
  * Pastoral Halfling berry-jam kitchen and press porch architecture:
- * - Solid grounded warm-stone plinth and garden flagstone apron from y = 0 (`groundOffsetY = 0`)
- *   with stepped stone entry stairs facing +Z and wicker berry baskets.
+ * - Solid grounded warm-stone plinth and garden flagstone apron from y = 0 (`VS = 0.0625m`,
+ *   `groundOffsetY = 0`) with stepped stone entry stairs facing +Z and wicker berry baskets.
  * - East forecourt dry-carved stone berry-washing trough fed by a stone garden spring-head
  *   and copper spout driven by strict v2 `waterLayout` (1 pool + 1 pour flow, zero static water voxels).
- * - Cream half-timber cottage (`jam_simmering_kitchen`) with rounded green-framed halfling front
- *   arched portal, pot-bellied redbrick jam-simmering hearth housing a glowing firebox
- *   (`emissive_glow` 4x4x4) beneath a hammered copper jam cauldron, and a stout redbrick chimney.
- * - East open timber berry-press and jar-cooling porch (`berry_press_porch`) with oak juice
- *   press barrel, wax-sealed jam-jar racks, and 6 warm-lit latticed cottage windows (`glassPanes`).
+ * - Cream half-timber cottage (`jam_simmering_kitchen`) with `steppedPier` corner piers, rounded
+ *   green-framed halfling front arched portal and window voussoirs (`archRing`), pot-bellied
+ *   redbrick jam-simmering hearth housing a glowing firebox (`emissive_glow`) beneath a hammered
+ *   copper jam cauldron, and a stout corbelled redbrick chimney.
+ * - East open timber berry-press and jar-cooling porch (`berry_press_porch`) with diagonal knee
+ *   braces, oak juice press barrel, wax-sealed jam-jar racks, and 6 warm-lit latticed cottage
+ *   windows (`glassPanes`).
  * - Thick golden wheat-thatch pitched roof with central front loft dormer, four physically
- *   anchored porch copper lanterns (`emissive_glow` 3x4x3), 4 berry-crimson and cream cottage
- *   banners (`clothParts`), and 3 separable kinetic sub-meshes (`localMinY === 0`, zero double-offset):
+ *   anchored porch copper lanterns (`emissive_glow`), 4 berry-crimson and cream cottage banners
+ *   (`clothParts`), and 3 separable kinetic sub-meshes (`localMinY === 0`, zero double-offset):
  *   hanging copper kettle signboard, berry-press turn wheel, and copper chimney wind cowl.
  */
 
-import { archRing, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c7_homeb_halfling_thatch_jam_kitchen';
 
-const VS = 0.08; // 12.5 voxels/m
-const W = 136; // 10.88m
-const H = 96;  // 7.68m
-const D = 104; // 8.32m
+const S = 1.28;
+const sc = (v) => Math.round(v * S);
 
-const CX = 68;
-const CZ = 52;
-const FLOOR_Y = 6;
-const PLATE_Y = 46;
-const SPLIT_X = 88;
+const VS = 0.0625; // 1/16m (6.25cm) per voxel
+const W = 174;     // 10.875m
+const H = 123;     // 7.6875m
+const D = 133;     // 8.3125m
+
+const CX = 87;
+const CZ = 67;
+const FLOOR_Y = 8;
+const PLATE_Y = 59;
+const SPLIT_X = 113;
 
 const SIGN_NODE = 'jam_copper_kettle_sign';
 const PRESS_NODE = 'jam_press_turn_wheel';
@@ -58,10 +63,10 @@ const staticVec3 = (vx, vy, vz) =>
   ]);
 
 export const facadePlan = Object.freeze({
-  a: 14,
-  b: 122,
-  c: 16,
-  d: 76,
+  a: 18,
+  b: 156,
+  c: 20,
+  d: 97,
   grade: FLOOR_Y,
   plate: PLATE_Y,
 });
@@ -75,7 +80,7 @@ export const interiorMeta = Object.freeze({
       name: '半身人熬酱灶房',
       floor: 1,
       floorYMeters: r3(FLOOR_Y * VS),
-      boundsVoxels: Object.freeze({ x0: 18, x1: SPLIT_X - 2, y0: FLOOR_Y + 1, y1: PLATE_Y - 2, z0: 20, z1: 72 }),
+      boundsVoxels: Object.freeze({ x0: 23, x1: SPLIT_X - 3, y0: FLOOR_Y + 1, y1: PLATE_Y - 3, z0: 26, z1: 92 }),
       walkable: true,
     }),
     Object.freeze({
@@ -83,7 +88,7 @@ export const interiorMeta = Object.freeze({
       name: '东侧榨汁凉罐廊棚',
       floor: 1,
       floorYMeters: r3(FLOOR_Y * VS),
-      boundsVoxels: Object.freeze({ x0: SPLIT_X + 2, x1: 120, y0: FLOOR_Y + 1, y1: PLATE_Y - 2, z0: 20, z1: 72 }),
+      boundsVoxels: Object.freeze({ x0: SPLIT_X + 3, x1: 154, y0: FLOOR_Y + 1, y1: PLATE_Y - 3, z0: 26, z1: 92 }),
       walkable: true,
     }),
   ]),
@@ -92,7 +97,7 @@ export const interiorMeta = Object.freeze({
       id: 'south_kitchen_stone_steps',
       fromFloor: 0,
       toFloor: 1,
-      boundsVoxels: Object.freeze({ x0: 40, x1: 66, y0: 0, y1: FLOOR_Y, z0: 76, z1: 88 }),
+      boundsVoxels: Object.freeze({ x0: 51, x1: 84, y0: 0, y1: FLOOR_Y, z0: 97, z1: 113 }),
       direction: 'north',
     }),
   ]),
@@ -101,27 +106,27 @@ export const interiorMeta = Object.freeze({
       id: 'south_round_halfling_door',
       face: 'front',
       floor: 1,
-      clearWidthMeters: r3(22 * VS),
-      clearHeightMeters: r3(28 * VS),
-      boundsVoxels: Object.freeze({ x0: 42, x1: 63, y0: FLOOR_Y + 1, y1: 35, z0: 72, z1: 78 }),
+      clearWidthMeters: r3(28 * VS),
+      clearHeightMeters: r3(36 * VS),
+      boundsVoxels: Object.freeze({ x0: 54, x1: 81, y0: FLOOR_Y + 1, y1: 45, z0: 92, z1: 100 }),
     }),
     Object.freeze({
       id: 'east_press_porch_door',
       face: 'interior',
       floor: 1,
-      clearWidthMeters: r3(18 * VS),
-      clearHeightMeters: r3(26 * VS),
-      boundsVoxels: Object.freeze({ x0: SPLIT_X - 2, x1: SPLIT_X + 2, y0: FLOOR_Y + 1, y1: 33, z0: 38, z1: 56 }),
+      clearWidthMeters: r3(23 * VS),
+      clearHeightMeters: r3(33 * VS),
+      boundsVoxels: Object.freeze({ x0: SPLIT_X - 3, x1: SPLIT_X + 3, y0: FLOOR_Y + 1, y1: 42, z0: 49, z1: 72 }),
     }),
   ]),
   waterCavities: Object.freeze([
     Object.freeze({
       id: 'forecourt_berry_wash_trough',
       kind: 'berry_washing_basin',
-      bedYMeters: r4(7 * VS),
-      rimYMeters: r4(13 * VS),
-      surfaceYMeters: r4(11.8 * VS),
-      boundsVoxels: Object.freeze({ x0: 97, y0: 7, z0: 85, x1: 115, y1: 13, z1: 91 }),
+      bedYMeters: r4(9 * VS),
+      rimYMeters: r4(17 * VS),
+      surfaceYMeters: r4(15.1 * VS),
+      boundsVoxels: Object.freeze({ x0: 124, y0: 9, z0: 109, x1: 147, y1: 17, z1: 116 }),
     }),
   ]),
 });
@@ -131,57 +136,57 @@ const INTERACTION_SOCKETS = Object.freeze([
     id: 'sock_kettle_sign_control',
     role: 'control',
     label: '轻触铜锅浆果店招',
-    approachLocal: Object.freeze({ position: staticPos(10, 2, 82) }),
-    contactLocal: Object.freeze({ position: staticPos(10, 27, 77) }),
-    exitLocal: Object.freeze({ position: staticPos(10, 2, 86) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(10), 3, sc(82)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(10), sc(27), sc(77)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(10), 3, sc(86)) }),
   }),
   Object.freeze({
     id: 'sock_jam_jar_pantry',
     role: 'storage',
     label: '开启封蜡果酱贮藏架',
-    approachLocal: Object.freeze({ position: staticPos(52, FLOOR_Y, 34) }),
-    contactLocal: Object.freeze({ position: staticPos(52, FLOOR_Y + 12, 24) }),
-    exitLocal: Object.freeze({ position: staticPos(52, FLOOR_Y, 40) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(52), FLOOR_Y, sc(34)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(52), FLOOR_Y + 15, sc(24)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(52), FLOOR_Y, sc(40)) }),
   }),
   Object.freeze({
     id: 'sock_jam_flavor_chalkboard',
     role: 'text',
     label: '查阅今日果酱风味木牌',
-    approachLocal: Object.freeze({ position: staticPos(74, FLOOR_Y, 84) }),
-    contactLocal: Object.freeze({ position: staticPos(74, FLOOR_Y + 14, 77) }),
-    exitLocal: Object.freeze({ position: staticPos(74, FLOOR_Y, 88) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(74), FLOOR_Y, sc(84)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(74), FLOOR_Y + 18, sc(77)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(74), FLOOR_Y, sc(88)) }),
   }),
   Object.freeze({
     id: 'sock_berry_wash_basin',
     role: 'water',
     label: '在泉水洗果石盆漂洗浆果',
-    approachLocal: Object.freeze({ position: staticPos(106, 2, 97) }),
-    contactLocal: Object.freeze({ position: staticPos(106, 11, 91) }),
-    exitLocal: Object.freeze({ position: staticPos(106, 2, 99) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(106), 3, sc(97)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(106), sc(11), sc(91)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(106), 3, sc(99)) }),
   }),
   Object.freeze({
     id: 'sock_hearth_lantern_switch',
     role: 'light',
     label: '拨亮门廊铜灯与灶火',
-    approachLocal: Object.freeze({ position: staticPos(18, FLOOR_Y, 84) }),
-    contactLocal: Object.freeze({ position: staticPos(14, FLOOR_Y + 16, 79) }),
-    exitLocal: Object.freeze({ position: staticPos(18, FLOOR_Y, 88) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(18), FLOOR_Y, sc(84)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(14), FLOOR_Y + 20, sc(79)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(18), FLOOR_Y, sc(88)) }),
   }),
   Object.freeze({
     id: 'sock_simmering_cauldron_clue',
     role: 'clue',
     label: '品鉴红砖灶上铜锅覆盆子酱',
-    approachLocal: Object.freeze({ position: staticPos(32, FLOOR_Y, 46) }),
-    contactLocal: Object.freeze({ position: staticPos(24, FLOOR_Y + 11, 46) }),
-    exitLocal: Object.freeze({ position: staticPos(36, FLOOR_Y, 48) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(32), FLOOR_Y, sc(46)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(24), FLOOR_Y + 14, sc(46)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(36), FLOOR_Y, sc(48)) }),
   }),
   Object.freeze({
     id: 'sock_press_wheel_control',
     role: 'control',
     label: '转动榨汁木桶螺旋压轮',
-    approachLocal: Object.freeze({ position: staticPos(106, FLOOR_Y, 58) }),
-    contactLocal: Object.freeze({ position: staticPos(106, FLOOR_Y + 15, 48) }),
-    exitLocal: Object.freeze({ position: staticPos(106, FLOOR_Y, 64) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(106), FLOOR_Y, sc(58)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(106), FLOOR_Y + 19, sc(48)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(106), FLOOR_Y, sc(64)) }),
   }),
 ]);
 
@@ -201,7 +206,7 @@ export const kineticParts = Object.freeze([
     amplitude: 0.16,
     speed: 1.5,
     phase: 0.0,
-    pivot: staticVec3(10, 27, 77),
+    pivot: staticVec3(sc(10), sc(27), sc(77)),
   }),
   Object.freeze({
     id: PRESS_NODE,
@@ -211,7 +216,7 @@ export const kineticParts = Object.freeze([
     axis: Object.freeze([0, 1, 0]),
     speed: 0.85,
     phase: 0.3,
-    pivot: staticVec3(106, 20, 48),
+    pivot: staticVec3(sc(106), sc(20), sc(48)),
   }),
   Object.freeze({
     id: COWL_NODE,
@@ -222,7 +227,7 @@ export const kineticParts = Object.freeze([
     amplitude: 0.38,
     speed: 1.15,
     phase: 0.8,
-    pivot: staticVec3(16, 86, 46),
+    pivot: staticVec3(sc(16), sc(86), sc(46)),
   }),
 ]);
 
@@ -234,13 +239,13 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       socket: 'sock_kettle_sign_control',
       node: SIGN_NODE,
-      at: staticVec3(10, 27, 77),
+      at: staticVec3(sc(10), sc(27), sc(77)),
     }),
     Object.freeze({
       id: 'port_jam_jar_pantry',
       kind: 'storage',
       socket: 'sock_jam_jar_pantry',
-      at: staticVec3(52, FLOOR_Y + 12, 24),
+      at: staticVec3(sc(52), FLOOR_Y + 15, sc(24)),
       slots: 24,
       accepts: Object.freeze(['berry_jam', 'honey_jars', 'wild_berries', 'sugar_spice']),
     }),
@@ -248,32 +253,32 @@ export const atomicSpec = Object.freeze({
       id: 'port_jam_flavor_chalkboard',
       kind: 'text',
       socket: 'sock_jam_flavor_chalkboard',
-      at: staticVec3(74, FLOOR_Y + 14, 77),
+      at: staticVec3(sc(74), FLOOR_Y + 18, sc(77)),
     }),
     Object.freeze({
       id: 'port_berry_wash_basin',
       kind: 'water',
       socket: 'sock_berry_wash_basin',
-      at: staticVec3(106, 11, 88),
+      at: staticVec3(sc(106), sc(11), sc(88)),
     }),
     Object.freeze({
       id: 'port_hearth_lantern_switch',
       kind: 'light',
       socket: 'sock_hearth_lantern_switch',
-      at: staticVec3(14, FLOOR_Y + 16, 79),
+      at: staticVec3(sc(14), FLOOR_Y + 20, sc(79)),
     }),
     Object.freeze({
       id: 'port_simmering_cauldron_clue',
       kind: 'clue',
       socket: 'sock_simmering_cauldron_clue',
-      at: staticVec3(24, FLOOR_Y + 11, 46),
+      at: staticVec3(sc(24), FLOOR_Y + 14, sc(46)),
     }),
     Object.freeze({
       id: 'port_press_wheel_control',
       kind: 'control',
       socket: 'sock_press_wheel_control',
       node: PRESS_NODE,
-      at: staticVec3(106, 20, 48),
+      at: staticVec3(sc(106), sc(20), sc(48)),
     }),
   ]),
 });
@@ -287,8 +292,9 @@ export const spec = Object.freeze({
   familyId: 'halfling_jam_barrels',
   variantId: 'p4s2_halfling_thatch_jam_kitchen',
   voxelSize: VS,
+  voxelSizeMeters: VS,
   dimensions: Object.freeze([W, H, D]),
-  doorClearWidthM: r3(22 * VS),
+  doorClearWidthM: r3(28 * VS),
   facadePlan,
   interiorMeta,
   furnishingMeta,
@@ -369,7 +375,12 @@ export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
-  // VoxelV3SurfaceCraft procedural Halfling pastoral jam-kitchen palette (16 distinct surfaces)
+  const qPaint = (surface, hex) => {
+    const fn = paint(surface, hex);
+    return (x, y, z) => fn(x >> 1, y >> 1, z >> 1);
+  };
+
+  // VoxelV3SurfaceCraft procedural Halfling pastoral jam-kitchen palette
   const gardenFlagstone = paint('ashlar', 0x695a52);
   const warmQuoin = paint('ashlar', 0x9c7360);
   const mossPlinth = paint('plaster', 0x597347);
@@ -387,198 +398,241 @@ export function build(id = entryId, ctx = {}) {
   const ironDark = paint('metal', 0x2c2f36);
   const awningRed = paint('silk', 0xad3b3b);
 
-  // 1. Grounded Warm-Stone Plinth & Garden Flagstone Apron (`y = 0..6`, solid to y = 0)
-  g.box(4, 0, 4, W - 5, 1, D - 5, gardenFlagstone);
-  g.box(10, 2, 12, W - 11, 3, 80, mossPlinth);
-  g.box(12, 4, 14, W - 13, FLOOR_Y, 78, warmQuoin);
-  // Stepped Stone Front Entry Stairs (`x = 40..66, z = 78..88`)
+  const WALL_X0 = 18;
+  const WALL_Z0 = 20;
+  const WALL_Z1 = 97;
+  const PORCH_X1 = 156;
+  const DADO_Y = 20;
+
+  // 1. Grounded Warm-Stone Plinth & Garden Flagstone Apron (`y = 0..FLOOR_Y`, solid to y = 0)
+  g.box(5, 0, 5, W - 6, 2, D - 6, gardenFlagstone);
+  g.box(13, 3, 15, W - 14, 4, 102, mossPlinth);
+  g.box(15, 5, 18, W - 16, FLOOR_Y, 100, warmQuoin);
+  // Stepped Stone Front Entry Stairs
   for (let s = 0; s < 3; s += 1) {
     const sy = FLOOR_Y - s * 2;
-    g.box(40 - s, 2, 79 + s * 3, 66 + s, sy, 81 + s * 3, s === 0 ? warmQuoin : gardenFlagstone);
+    g.box(sc(40) - s, 3, 101 + s * 4, sc(66) + s, sy, 104 + s * 4, s === 0 ? warmQuoin : gardenFlagstone);
   }
   // Flanking wicker berry baskets on garden apron
-  for (const bx of [33, 69]) {
-    g.box(bx, 2, 81, bx + 4, 6, 85, oakWarm);
-    g.box(bx + 1, 7, 82, bx + 3, 8, 84, berryJam);
+  for (const bx of [sc(33), sc(69)]) {
+    g.box(bx, 3, 104, bx + 5, 8, 109, oakWarm);
+    g.box(bx + 1, 9, 105, bx + 4, 10, 108, berryJam);
   }
 
-  // 2. East Forecourt Dry-Carved Stone Berry-Washing Trough (`x = 94..118, z = 82..94, y = 2..13`)
-  g.box(94, 2, 82, 118, 13, 94, warmQuoin);
-  g.box(93, 12, 81, 119, 13, 95, mossPlinth);
+  // 2. East Forecourt Dry-Carved Stone Berry-Washing Trough
+  g.box(sc(94), 3, sc(82), sc(118), 17, sc(94), warmQuoin);
+  g.box(sc(93), 15, sc(81), sc(119), 17, sc(95), mossPlinth);
   // Genuine hollow dry-stone cavity (zero static water voxels; waterLayout v2 fills this)
-  g.clearBox(97, 7, 85, 115, 13, 91);
+  g.clearBox(124, 9, 109, 147, 17, 116);
   // Garden stone spring-head & copper filler spout on back rim
-  g.box(103, 2, 79, 109, 18, 82, gardenFlagstone);
-  g.box(102, 18, 78, 110, 19, 83, mossPlinth);
-  g.box(105, 14, 82, 107, 16, 86, copperPot);
+  g.box(sc(103), 3, sc(79), sc(109), 23, sc(82), gardenFlagstone);
+  g.box(sc(102), 23, sc(78), sc(110), 24, sc(83), mossPlinth);
+  g.box(sc(105), 18, sc(82), sc(107), 20, sc(86), copperPot);
 
-  // 3. Cream Half-Timber Jam Kitchen (`x = 14..88, z = 16..76, y = 7..46`)
-  // North Rear Wall (`z = 16..19`)
-  g.box(14, FLOOR_Y + 1, 16, SPLIT_X, 16, 19, warmQuoin);
-  g.box(14, 17, 16, SPLIT_X, PLATE_Y - 2, 19, creamPlaster);
-  // West Side Wall (`x = 14..17`)
-  g.box(14, FLOOR_Y + 1, 16, 17, 16, 76, warmQuoin);
-  g.box(14, 17, 16, 17, PLATE_Y - 2, 76, creamPlaster);
-  // South Front Wall (`z = 73..76`)
-  g.box(14, FLOOR_Y + 1, 73, SPLIT_X, 16, 76, warmQuoin);
-  g.box(14, 17, 73, SPLIT_X, PLATE_Y - 2, 76, creamPlaster);
-  // East Partition Wall separating Kitchen & Berry-Press Porch (`x = 85..88`)
-  g.box(SPLIT_X - 3, FLOOR_Y + 1, 16, SPLIT_X, 16, 76, warmQuoin);
-  g.box(SPLIT_X - 3, 17, 16, SPLIT_X, PLATE_Y - 2, 76, creamPlaster);
+  // 3. Cream Half-Timber Jam Kitchen (`x = 18..SPLIT_X, z = 20..97, y = 9..59`)
+  g.box(WALL_X0, FLOOR_Y + 1, WALL_Z0, SPLIT_X, DADO_Y, WALL_Z0 + 4, warmQuoin);
+  g.box(WALL_X0, DADO_Y + 1, WALL_Z0, SPLIT_X, PLATE_Y - 3, WALL_Z0 + 4, creamPlaster);
+  g.box(WALL_X0, FLOOR_Y + 1, WALL_Z0, WALL_X0 + 4, DADO_Y, WALL_Z1, warmQuoin);
+  g.box(WALL_X0, DADO_Y + 1, WALL_Z0, WALL_X0 + 4, PLATE_Y - 3, WALL_Z1, creamPlaster);
+  g.box(WALL_X0, FLOOR_Y + 1, WALL_Z1 - 4, SPLIT_X, DADO_Y, WALL_Z1, warmQuoin);
+  g.box(WALL_X0, DADO_Y + 1, WALL_Z1 - 4, SPLIT_X, PLATE_Y - 3, WALL_Z1, creamPlaster);
+  g.box(SPLIT_X - 4, FLOOR_Y + 1, WALL_Z0, SPLIT_X, DADO_Y, WALL_Z1, warmQuoin);
+  g.box(SPLIT_X - 4, DADO_Y + 1, WALL_Z0, SPLIT_X, PLATE_Y - 3, WALL_Z1, creamPlaster);
+
+  // Molded warm-stone belt course at DADO_Y+1
+  g.box(WALL_X0 - 1, DADO_Y, WALL_Z0 - 1, SPLIT_X + 1, DADO_Y + 1, WALL_Z0 + 4, warmQuoin);
+  g.box(WALL_X0 - 1, DADO_Y, WALL_Z1 - 4, SPLIT_X + 1, DADO_Y + 1, WALL_Z1 + 1, warmQuoin);
+  g.box(WALL_X0 - 1, DADO_Y, WALL_Z0 - 1, WALL_X0 + 4, DADO_Y + 1, WALL_Z1 + 1, warmQuoin);
+
+  // ArchitecturalRelief: stepped corner & mid-bay stone piers
+  const frontStamp = wallFrame(g, 'front', WALL_Z1);
+  const rearStamp = wallFrame(g, 'rear', WALL_Z0);
+  const westStamp = wallFrame(g, 'left', WALL_X0);
+  steppedPier(frontStamp, { center: WALL_X0 + 2, base: FLOOR_Y + 1, spring: DADO_Y + 4, half: 2, stone: warmQuoin, trim: oakDark });
+  steppedPier(frontStamp, { center: SPLIT_X - 2, base: FLOOR_Y + 1, spring: DADO_Y + 4, half: 2, stone: warmQuoin, trim: oakDark });
+  steppedPier(rearStamp, { center: WALL_X0 + 2, base: FLOOR_Y + 1, spring: DADO_Y + 4, half: 2, stone: warmQuoin, trim: oakDark });
+  steppedPier(rearStamp, { center: SPLIT_X - 2, base: FLOOR_Y + 1, spring: DADO_Y + 4, half: 2, stone: warmQuoin, trim: oakDark });
+  steppedPier(westStamp, { center: WALL_Z0 + 4, base: FLOOR_Y + 1, spring: DADO_Y + 4, half: 2, stone: warmQuoin, trim: oakDark });
+  steppedPier(westStamp, { center: WALL_Z1 - 4, base: FLOOR_Y + 1, spring: DADO_Y + 4, half: 2, stone: warmQuoin, trim: oakDark });
 
   // Dark-Oak Half-Timber Framing & Corner Posts
-  for (const px of [14, 39, 64, SPLIT_X - 3]) {
-    g.box(px, FLOOR_Y + 1, 73, px + 3, PLATE_Y, 76, oakDark);
-    g.box(px, FLOOR_Y + 1, 16, px + 3, PLATE_Y, 19, oakDark);
+  for (const px of [WALL_X0, sc(39), sc(64), SPLIT_X - 4]) {
+    g.box(px, FLOOR_Y + 1, WALL_Z1 - 4, px + 4, PLATE_Y, WALL_Z1, oakDark);
+    g.box(px, FLOOR_Y + 1, WALL_Z0, px + 4, PLATE_Y, WALL_Z0 + 4, oakDark);
   }
-  for (const pz of [16, 44, 73]) {
-    g.box(14, FLOOR_Y + 1, pz, 17, PLATE_Y, pz + 3, oakDark);
-    g.box(SPLIT_X - 3, FLOOR_Y + 1, pz, SPLIT_X, PLATE_Y, pz + 3, oakDark);
+  for (const pz of [WALL_Z0, sc(44), WALL_Z1 - 4]) {
+    g.box(WALL_X0, FLOOR_Y + 1, pz, WALL_X0 + 4, PLATE_Y, pz + 4, oakDark);
+    g.box(SPLIT_X - 4, FLOOR_Y + 1, pz, SPLIT_X, PLATE_Y, pz + 4, oakDark);
   }
-  g.box(14, PLATE_Y - 2, 16, SPLIT_X, PLATE_Y, 19, oakDark);
-  g.box(14, PLATE_Y - 2, 73, SPLIT_X, PLATE_Y, 76, oakDark);
-  g.box(14, PLATE_Y - 2, 16, 17, PLATE_Y, 76, oakDark);
-  g.box(SPLIT_X - 3, PLATE_Y - 2, 16, SPLIT_X, PLATE_Y, 76, oakDark);
+  g.box(WALL_X0, PLATE_Y - 3, WALL_Z0, SPLIT_X, PLATE_Y, WALL_Z0 + 4, oakDark);
+  g.box(WALL_X0, PLATE_Y - 3, WALL_Z1 - 4, SPLIT_X, PLATE_Y, WALL_Z1, oakDark);
+  g.box(WALL_X0, PLATE_Y - 3, WALL_Z0, WALL_X0 + 4, PLATE_Y, WALL_Z1, oakDark);
+  g.box(SPLIT_X - 4, PLATE_Y - 3, WALL_Z0, SPLIT_X, PLATE_Y, WALL_Z1, oakDark);
 
-  // Carve Rounded Green-Framed Halfling Front Arched Door (`x = 43..63, y = 7..34`)
-  g.clearBox(43, FLOOR_Y + 1, 72, 63, 34, 77);
-  const frontStamp = wallFrame(g, 'front', 76);
+  // Carve Rounded Green-Framed Halfling Front Arched Door
+  g.clearBox(55, FLOOR_Y + 1, WALL_Z1 - 5, 81, 44, WALL_Z1 + 2);
   archRing(frontStamp, {
-    center: 53,
-    spring: 24,
-    radius: 10,
-    thickness: 2,
-    depth: 2,
+    center: 68,
+    spring: 31,
+    radius: 13,
+    thickness: 3,
+    depth: 3,
     stone: halflingGreen,
     joint: oakDark,
     key: copperPot,
   });
-  // Carve Interior Doorway to East Berry-Press Porch (`z = 38..56, y = 7..33`)
-  g.clearBox(SPLIT_X - 4, FLOOR_Y + 1, 38, SPLIT_X + 1, 33, 56);
-  g.box(SPLIT_X - 3, 34, 37, SPLIT_X, 36, 57, oakDark);
+  g.clearBox(55, FLOOR_Y + 1, WALL_Z1 - 5, 81, 44, WALL_Z1 + 2);
 
-  // 4. Pot-Bellied Redbrick Jam-Simmering Hearth, Glowing Firebox (`emissive_glow`) & Chimney (`x = 10..26, z = 36..56`)
-  // Solid redbrick hearth base & firebox enclosure grounded to y = 2
-  g.box(10, 2, 36, 26, 24, 56, redBrick);
-  // Open front firebox mouth facing +X into the kitchen (`x = 18..26, y = 8..16, z = 41..51`)
-  g.clearBox(18, 8, 41, 26, 16, 51);
-  // Glowing oak-ember firebox core (`emissive_glow` 4x4x4, physically resting on hearth bed y = 8)
-  g.box(19, 8, 44, 22, 11, 47, 0xff7b29, 'emissive_glow');
-  // Hammered copper jam-simmering cauldron resting on iron grate above embers (`y = 12..18`)
-  g.box(19, 12, 42, 25, 13, 50, ironDark);
-  g.box(20, 14, 43, 25, 18, 49, copperPot);
-  g.box(21, 17, 44, 24, 18, 48, berryJam);
-  // Stout stepped redbrick chimney stack rising cleanly through the thatch roof (`y = 24..86`)
-  g.box(11, 24, 39, 22, 54, 53, redBrick);
-  g.box(12, 54, 41, 20, 84, 51, redBrick);
-  g.box(11, 83, 40, 21, 85, 52, warmQuoin);
-  g.box(14, 85, 44, 18, 86, 48, ironDark);
+  // Carve Interior Doorway to East Berry-Press Porch
+  g.clearBox(SPLIT_X - 5, FLOOR_Y + 1, 49, SPLIT_X + 2, 42, 72);
+  g.box(SPLIT_X - 4, 43, 47, SPLIT_X, 46, 73, oakDark);
 
-  // 5. Six Warm-Lit Latticed Cottage Windows (`glassPanes`) with Crimson Shutters
+  // 4. Pot-Bellied Redbrick Jam-Simmering Hearth, Glowing Firebox & Corbelled Chimney
+  g.box(13, 3, sc(36), 33, 31, sc(56), redBrick);
+  g.clearBox(23, 10, sc(41), 33, 21, sc(51));
+  g.box(24, 10, sc(44), 28, 14, sc(47), 0xff7b29, 'emissive_glow');
+  g.box(24, 15, sc(42), 32, 17, sc(50), ironDark);
+  g.box(26, 18, sc(43), 32, 23, sc(49), copperPot);
+  g.box(27, 22, sc(44), 31, 23, sc(48), berryJam);
+  // Stout stepped redbrick chimney stack rising cleanly through the thatch roof
+  g.box(14, 31, sc(39), 28, 69, sc(53), redBrick);
+  g.box(15, 69, sc(41), 26, 107, sc(51), redBrick);
+  // Corbelled chimney cap courses
+  g.box(14, 105, sc(40), 27, 107, sc(52), warmQuoin);
+  g.box(13, 107, sc(39), 28, 109, sc(53), warmQuoin);
+  g.box(18, 109, sc(44), 23, 110, sc(48), ironDark);
+
+  // 5. Six Warm-Lit Latticed Cottage Windows (`glassPanes`) with Crimson Shutters & Arch Hoods
   const glassRecords = [];
-  // South front windows (`x = 22..34`, `x = 69..80`)
-  for (const [wx0, wx1] of [[22, 34], [69, 80]]) {
-    g.clearBox(wx0, 21, 72, wx1, 33, 77);
-    g.box(wx0 - 1, 19, 73, wx1 + 1, 20, 77, warmQuoin);
-    g.box(wx0 - 1, 34, 73, wx1 + 1, 35, 77, oakDark);
-    g.box(wx0 - 3, 21, 76, wx0 - 1, 33, 77, shutterCrimson);
-    g.box(wx1 + 1, 21, 76, wx1 + 3, 33, 77, shutterCrimson);
-    glassRecords.push({ axis: 'z', x: (wx0 + wx1 + 1) * 0.5, y: 27.5, z: 75, w: (wx1 - wx0 + 1) * VS, h: 13 * VS });
+  for (const [wx0, wx1] of [[sc(22), sc(34)], [sc(69), sc(80)]]) {
+    g.clearBox(wx0, 27, WALL_Z1 - 5, wx1, 42, WALL_Z1 + 2);
+    g.box(wx0 - 2, 24, WALL_Z1 - 4, wx1 + 2, 26, WALL_Z1 + 2, warmQuoin);
+    g.box(wx0 - 2, 43, WALL_Z1 - 4, wx1 + 2, 45, WALL_Z1 + 2, oakDark);
+    g.box(wx0 - 4, 27, WALL_Z1, wx0 - 1, 42, WALL_Z1 + 2, shutterCrimson);
+    g.box(wx1 + 1, 27, WALL_Z1, wx1 + 4, 42, WALL_Z1 + 2, shutterCrimson);
+    const wmx = Math.floor((wx0 + wx1) * 0.5);
+    g.box(wmx, 27, WALL_Z1 - 1, wmx, 42, WALL_Z1 - 1, oakDark);
+    g.box(wx0, 34, WALL_Z1 - 1, wx1, 34, WALL_Z1 - 1, oakDark);
+    archRing(frontStamp, {
+      center: wmx,
+      spring: 41,
+      radius: Math.max(5, Math.floor((wx1 - wx0) * 0.5) + 1),
+      thickness: 2,
+      depth: 2,
+      stone: warmQuoin,
+      joint: oakDark,
+      key: copperPot,
+    });
+    glassRecords.push({ axis: 'z', x: (wx0 + wx1 + 1) * 0.5, y: 35, z: WALL_Z1 - 1, w: (wx1 - wx0 + 1) * VS, h: 16 * VS });
   }
-  // North rear windows (`x = 24..36`, `x = 58..70`)
-  for (const [wx0, wx1] of [[24, 36], [58, 70]]) {
-    g.clearBox(wx0, 21, 15, wx1, 33, 20);
-    g.box(wx0 - 1, 19, 15, wx1 + 1, 20, 19, warmQuoin);
-    g.box(wx0 - 1, 34, 15, wx1 + 1, 35, 19, oakDark);
-    glassRecords.push({ axis: 'z', x: (wx0 + wx1 + 1) * 0.5, y: 27.5, z: 17.5, w: (wx1 - wx0 + 1) * VS, h: 13 * VS });
+  for (const [wx0, wx1] of [[sc(24), sc(36)], [sc(58), sc(70)]]) {
+    g.clearBox(wx0, 27, WALL_Z0 - 2, wx1, 42, WALL_Z0 + 5);
+    g.box(wx0 - 2, 24, WALL_Z0 - 2, wx1 + 2, 26, WALL_Z0 + 4, warmQuoin);
+    g.box(wx0 - 2, 43, WALL_Z0 - 2, wx1 + 2, 45, WALL_Z0 + 4, oakDark);
+    const wmx = Math.floor((wx0 + wx1) * 0.5);
+    g.box(wmx, 27, WALL_Z0 + 1, wmx, 42, WALL_Z0 + 1, oakDark);
+    g.box(wx0, 34, WALL_Z0 + 1, wx1, 34, WALL_Z0 + 1, oakDark);
+    archRing(rearStamp, {
+      center: wmx,
+      spring: 41,
+      radius: Math.max(5, Math.floor((wx1 - wx0) * 0.5) + 1),
+      thickness: 2,
+      depth: 2,
+      stone: warmQuoin,
+      joint: oakDark,
+      key: copperPot,
+    });
+    glassRecords.push({ axis: 'z', x: (wx0 + wx1 + 1) * 0.5, y: 35, z: WALL_Z0 + 1.5, w: (wx1 - wx0 + 1) * VS, h: 16 * VS });
   }
-  // West & Front Dormer windows (`z = 22..32` on West, `x = 48..58` on Front Loft Dormer)
-  g.clearBox(13, 21, 22, 18, 33, 32);
-  g.box(13, 19, 21, 17, 20, 33, warmQuoin);
-  g.box(13, 34, 21, 17, 35, 33, oakDark);
-  glassRecords.push({ axis: 'x', x: 15.5, y: 27.5, z: 27.5, w: 11 * VS, h: 13 * VS });
+  // West window
+  g.clearBox(WALL_X0 - 2, 27, sc(22), WALL_X0 + 5, 42, sc(32));
+  g.box(WALL_X0 - 2, 24, sc(21), WALL_X0 + 4, 26, sc(33), warmQuoin);
+  g.box(WALL_X0 - 2, 43, sc(21), WALL_X0 + 4, 45, sc(33), oakDark);
+  g.box(WALL_X0 + 1, 27, sc(27), WALL_X0 + 1, 42, sc(27), oakDark);
+  glassRecords.push({ axis: 'x', x: WALL_X0 + 1.5, y: 35, z: sc(27.5), w: 14 * VS, h: 16 * VS });
 
   // Kitchen Interior Pantry Shelves stocked with wax-sealed terracotta jam jars & honey pots
-  g.box(34, FLOOR_Y + 1, 20, 72, FLOOR_Y + 24, 26, oakDark);
-  for (let jx = 36; jx <= 66; jx += 6) {
-    for (let jy = FLOOR_Y + 4; jy <= FLOOR_Y + 18; jy += 7) {
-      g.clearBox(jx, jy, 22, jx + 4, jy + 4, 26);
-      g.box(jx + 1, jy, 23, jx + 3, jy + 3, 25, (jx + jy) % 2 === 0 ? berryJam : honeyJar);
+  g.box(sc(34), FLOOR_Y + 1, WALL_Z0 + 5, sc(72), FLOOR_Y + 31, WALL_Z0 + 13, oakDark);
+  for (let jx = sc(36); jx <= sc(66); jx += 8) {
+    for (let jy = FLOOR_Y + 5; jy <= FLOOR_Y + 23; jy += 9) {
+      g.clearBox(jx, jy, WALL_Z0 + 8, jx + 5, jy + 5, WALL_Z0 + 13);
+      g.box(jx + 1, jy, WALL_Z0 + 9, jx + 4, jy + 4, WALL_Z0 + 12, (jx + jy) % 2 === 0 ? berryJam : honeyJar);
     }
   }
-  // Exterior Jam Flavor Chalkboard beside front portal (`x = 70..78, y = 10..19, z = 76..78`)
-  g.box(70, FLOOR_Y + 4, 76, 78, FLOOR_Y + 13, 78, oakDark);
-  g.box(71, FLOOR_Y + 5, 78, 77, FLOOR_Y + 12, 78, halflingGreen);
+  // Exterior Jam Flavor Chalkboard beside front portal
+  g.box(sc(70), FLOOR_Y + 5, WALL_Z1, sc(78), FLOOR_Y + 17, WALL_Z1 + 3, oakDark);
+  g.box(sc(71), FLOOR_Y + 6, WALL_Z1 + 3, sc(77), FLOOR_Y + 15, WALL_Z1 + 3, halflingGreen);
 
-  // 6. East Open Timber Berry-Press & Jar-Cooling Porch (`x = 88..122, z = 16..76, y = 7..46`)
-  // Solid oak porch posts & half-height timber balustrades
-  for (const px of [104, 119]) {
-    for (const pz of [16, 44, 73]) {
-      g.box(px, FLOOR_Y + 1, pz, px + 3, PLATE_Y, pz + 3, oakDark);
+  // 6. East Open Timber Berry-Press & Jar-Cooling Porch
+  for (const px of [sc(104), sc(119)]) {
+    for (const pz of [WALL_Z0, sc(44), WALL_Z1 - 4]) {
+      g.box(px, FLOOR_Y + 1, pz, px + 4, PLATE_Y, pz + 4, oakDark);
+      // Diagonal knee braces under porch roof plate
+      g.box(px - 3, PLATE_Y - 7, pz + 1, px, PLATE_Y - 4, pz + 3, oakWarm);
+      g.box(px + 4, PLATE_Y - 7, pz + 1, px + 7, PLATE_Y - 4, pz + 3, oakWarm);
     }
   }
-  g.box(SPLIT_X, PLATE_Y - 2, 16, 122, PLATE_Y, 19, oakDark);
-  g.box(SPLIT_X, PLATE_Y - 2, 73, 122, PLATE_Y, 76, oakDark);
-  g.box(119, PLATE_Y - 2, 16, 122, PLATE_Y, 76, oakDark);
-  // Porch rear low wall & jam-jar cooling shelf (`z = 16..24`)
-  g.box(SPLIT_X, FLOOR_Y + 1, 16, 122, 18, 19, warmQuoin);
-  g.box(92, FLOOR_Y + 1, 20, 116, FLOOR_Y + 10, 26, oakWarm);
-  for (let kx = 94; kx <= 112; kx += 4) {
-    g.box(kx, FLOOR_Y + 11, 22, kx + 2, FLOOR_Y + 14, 24, kx % 8 === 0 ? berryJam : honeyJar);
+  g.box(SPLIT_X, PLATE_Y - 3, WALL_Z0, PORCH_X1, PLATE_Y, WALL_Z0 + 4, oakDark);
+  g.box(SPLIT_X, PLATE_Y - 3, WALL_Z1 - 4, PORCH_X1, PLATE_Y, WALL_Z1, oakDark);
+  g.box(PORCH_X1 - 4, PLATE_Y - 3, WALL_Z0, PORCH_X1, PLATE_Y, WALL_Z1, oakDark);
+  // Porch rear low wall & jam-jar cooling shelf
+  g.box(SPLIT_X, FLOOR_Y + 1, WALL_Z0, PORCH_X1, 23, WALL_Z0 + 4, warmQuoin);
+  g.box(sc(92), FLOOR_Y + 1, WALL_Z0 + 5, sc(116), FLOOR_Y + 13, WALL_Z0 + 13, oakWarm);
+  for (let kx = sc(94); kx <= sc(112); kx += 5) {
+    g.box(kx, FLOOR_Y + 14, WALL_Z0 + 8, kx + 3, FLOOR_Y + 18, WALL_Z0 + 11, kx % 2 === 0 ? berryJam : honeyJar);
   }
-  // Oak Berry-Pressing Juice Barrel (`x = 101..111, z = 43..53, y = 7..19`) supporting kinetic press wheel
-  g.box(101, FLOOR_Y + 1, 43, 111, FLOOR_Y + 13, 53, oakWarm);
-  g.box(101, FLOOR_Y + 4, 43, 111, FLOOR_Y + 5, 53, ironDark);
-  g.box(101, FLOOR_Y + 10, 43, 111, FLOOR_Y + 11, 53, ironDark);
-  g.box(103, FLOOR_Y + 12, 45, 109, FLOOR_Y + 14, 51, berryJam);
+  // Oak Berry-Pressing Juice Barrel supporting kinetic press wheel
+  g.box(sc(101), FLOOR_Y + 1, sc(43), sc(111), FLOOR_Y + 17, sc(53), oakWarm);
+  g.box(sc(101), FLOOR_Y + 5, sc(43), sc(111), FLOOR_Y + 6, sc(53), ironDark);
+  g.box(sc(101), FLOOR_Y + 13, sc(43), sc(111), FLOOR_Y + 14, sc(53), ironDark);
+  g.box(sc(103), FLOOR_Y + 15, sc(45), sc(109), FLOOR_Y + 18, sc(51), berryJam);
 
-  // 7. Thick Golden Wheat-Thatch Pitched Roof & Central Front Loft Dormer (`y = 46..78`)
-  g.box(14, PLATE_Y, 16, 122, PLATE_Y + 1, 76, oakDark);
-  for (let bx = 16; bx <= 120; bx += 12) {
-    g.box(bx, PLATE_Y - 2, 10, bx + 2, PLATE_Y + 1, 82, oakWarm);
+  // 7. Thick Golden Wheat-Thatch Pitched Roof & Central Front Loft Dormer
+  g.box(WALL_X0, PLATE_Y, WALL_Z0, PORCH_X1, PLATE_Y + 2, WALL_Z1, oakDark);
+  for (let bx = 20; bx <= 154; bx += 15) {
+    g.box(bx, PLATE_Y - 3, 13, bx + 3, PLATE_Y + 1, 105, oakWarm);
   }
-  for (let t = 0; t < 14; t += 1) {
+  for (let t = 0; t < 18; t += 1) {
     const ry = PLATE_Y + 2 + t * 2;
-    const insetZ = Math.min(28, t * 2);
-    const insetX = Math.min(14, Math.floor(t * 1.1));
-    const x0 = 8 + insetX;
-    const x1 = 128 - insetX;
-    const z0 = 10 + insetZ;
-    const z1 = 82 - insetZ;
+    const insetZ = Math.min(36, Math.round(t * 2.0));
+    const insetX = Math.min(18, Math.floor(t * 1.1));
+    const x0 = 10 + insetX;
+    const x1 = 164 - insetX;
+    const z0 = 13 + insetZ;
+    const z1 = 105 - insetZ;
     if (x0 <= x1 && z0 <= z1) {
       g.box(x0, ry, z0, x1, ry + 1, z1, t % 2 === 0 ? thatchGold : thatchDeep);
     }
   }
-  // Cozy rounded thatch ridge cap (`y = 75..78`)
-  g.box(22, 75, 44, 114, 78, 48, thatchDeep);
-  // Central Front Thatched Loft Dormer above Entrance (`x = 46..60, y = 48..66, z = 68..80`)
-  g.box(46, PLATE_Y + 2, 68, 60, 62, 79, creamPlaster);
-  g.clearBox(49, 51, 77, 57, 59, 80);
-  g.box(48, 50, 77, 58, 50, 80, oakDark);
-  glassRecords.push({ axis: 'z', x: 53.5, y: 55.5, z: 78.5, w: 9 * VS, h: 9 * VS });
-  for (let dt = 0; dt < 4; dt += 1) {
-    g.box(44 + dt * 2, 62 + dt * 2, 66, 62 - dt * 2, 63 + dt * 2, 82, dt % 2 === 0 ? thatchGold : thatchDeep);
+  // Cozy rounded thatch ridge cap
+  g.box(28, 96, 56, 146, 100, 62, thatchDeep);
+  // Central Front Thatched Loft Dormer above Entrance
+  g.box(59, PLATE_Y + 2, 87, 77, 79, 101, creamPlaster);
+  g.clearBox(63, 65, 98, 73, 76, 102);
+  g.box(61, 64, 98, 75, 64, 102, oakDark);
+  glassRecords.push({ axis: 'z', x: 68.5, y: 71, z: 100, w: 11 * VS, h: 11 * VS });
+  for (let dt = 0; dt < 5; dt += 1) {
+    g.box(56 + dt * 2, 79 + dt * 2, 84, 80 - dt * 2, 80 + dt * 2, 105, dt % 2 === 0 ? thatchGold : thatchDeep);
   }
 
-  // 8. Four Physically Anchored Porch Copper Lanterns (`emissive_glow` 3x4x3, zero detached cells)
+  // 8. Four Physically Anchored Porch Copper Lanterns (`emissive_glow`, zero detached cells)
   const lanternCoords = [
-    [14, 79],
-    [120, 79],
-    [14, 13],
-    [120, 13],
+    [18, 101],
+    [154, 101],
+    [18, 17],
+    [154, 17],
   ];
   for (const [lx, lz] of lanternCoords) {
-    // Copper hanger rod solidly embedded into y = 48 thatch eave tier
-    g.box(lx, 44, lz, lx + 1, 48, lz + 1, copperPot);
-    g.box(lx - 1, 42, lz - 1, lx + 2, 43, lz + 2, copperPot);
-    g.box(lx - 1, 38, lz - 1, lx + 1, 41, lz + 1, 0xffd06e, 'emissive_glow');
-    g.box(lx - 1, 36, lz - 1, lx + 2, 37, lz + 2, ironDark);
+    g.box(lx, 56, lz, lx + 2, 62, lz + 2, copperPot);
+    g.box(lx - 1, 54, lz - 1, lx + 3, 55, lz + 3, copperPot);
+    g.box(lx - 1, 49, lz - 1, lx + 2, 53, lz + 2, 0xffd06e, 'emissive_glow');
+    g.box(lx - 1, 46, lz - 1, lx + 3, 48, lz + 3, ironDark);
   }
 
-  // 9. Fixed Support Brackets for Hanging Kettle Sign & Cottage Banners (`clothParts`)
-  g.box(7, 39, 76, 14, 41, 78, ironDark);
-  for (const bx of [24, 72, 94, 114]) {
-    g.box(bx, 43, 76, bx + 1, 47, 81, oakDark);
+  // 9. Fixed Support Brackets for Hanging Kettle Sign & Cottage Banners
+  g.box(9, 50, WALL_Z1, WALL_X0, 52, WALL_Z1 + 3, ironDark);
+  for (const bx of [sc(24), sc(72), sc(94), sc(114)]) {
+    g.box(bx, 55, WALL_Z1, bx + 2, 60, WALL_Z1 + 6, oakDark);
   }
 
   // Align all overlays, waterLayout v2, and kinetic pivots to exact occupied bounds midpoint
@@ -602,10 +656,10 @@ export function build(id = entryId, ctx = {}) {
 
   // 4 Berry-Crimson & Cream Striped Cottage Banners (`clothParts`, pin: 'top')
   const clothSpecs = [
-    { id: 'jam_banner_west', x: 24.5, y: 43, z: 81.2, w: 0.48, h: 0.96, tint: 0xad3b3b, phase: 0.0 },
-    { id: 'jam_banner_mid', x: 72.5, y: 43, z: 81.2, w: 0.48, h: 0.96, tint: 0xf5ebd6, phase: 0.7 },
-    { id: 'jam_banner_porch_w', x: 94.5, y: 43, z: 81.2, w: 0.48, h: 0.96, tint: 0xad3b3b, phase: 1.4 },
-    { id: 'jam_banner_porch_e', x: 114.5, y: 43, z: 81.2, w: 0.48, h: 0.96, tint: 0xf5ebd6, phase: 2.1 },
+    { id: 'jam_banner_west', x: sc(24.5), y: 55, z: WALL_Z1 + 6.5, w: 0.48, h: 0.96, tint: 0xad3b3b, phase: 0.0 },
+    { id: 'jam_banner_mid', x: sc(72.5), y: 55, z: WALL_Z1 + 6.5, w: 0.48, h: 0.96, tint: 0xf5ebd6, phase: 0.7 },
+    { id: 'jam_banner_porch_w', x: sc(94.5), y: 55, z: WALL_Z1 + 6.5, w: 0.48, h: 0.96, tint: 0xad3b3b, phase: 1.4 },
+    { id: 'jam_banner_porch_e', x: sc(114.5), y: 55, z: WALL_Z1 + 6.5, w: 0.48, h: 0.96, tint: 0xf5ebd6, phase: 2.1 },
   ];
   const clothParts = Object.freeze(
     clothSpecs.map((b) =>
@@ -629,14 +683,14 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'forecourt_berry_wash_pool',
         outlineXZ: Object.freeze([
-          Object.freeze([toX(97.5), toZ(85.5)]),
-          Object.freeze([toX(115.5), toZ(85.5)]),
-          Object.freeze([toX(115.5), toZ(91.5)]),
-          Object.freeze([toX(97.5), toZ(91.5)]),
+          Object.freeze([toX(124.5), toZ(109.5)]),
+          Object.freeze([toX(147.5), toZ(109.5)]),
+          Object.freeze([toX(147.5), toZ(116.5)]),
+          Object.freeze([toX(124.5), toZ(116.5)]),
         ]),
-        bottomY: toY(7),
-        levelY: toY(11.8),
-        rimY: toY(13),
+        bottomY: toY(9),
+        levelY: toY(15.1),
+        rimY: toY(17),
         waveM: 0.02,
       }),
     ]),
@@ -644,39 +698,36 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'garden_spring_copper_pour',
         kind: 'pour',
-        source: Object.freeze([toX(106.5), toY(15), toZ(86)]),
+        source: Object.freeze([toX(sc(106.5)), toY(19), toZ(sc(86))]),
         receiver: 'forecourt_berry_wash_pool',
-        landingXZ: Object.freeze([toX(106.5), toZ(87.5)]),
+        landingXZ: Object.freeze([toX(sc(106.5)), toZ(sc(87.5))]),
         widthM: 0.12,
       }),
     ]),
   });
 
-  // 10. Build 3 Real Separable Kinetic Sub-Meshes (`localMinY === 0`, zero double-offset)
-  // Sub-mesh A: Hanging Copper Jam-Kettle & Berry-Wreath Signboard
-  const signGrid = new VoxelCraftGrid(10, 12, 4, { voxelSizeMeters: VS });
-  signGrid.box(4, 10, 1, 5, 11, 2, ironDark);
-  signGrid.box(1, 2, 1, 8, 9, 2, oakDark);
-  signGrid.box(2, 3, 0, 7, 8, 3, copperPot);
-  signGrid.box(3, 5, 0, 6, 7, 3, berryJam);
-  signGrid.box(3, 0, 1, 6, 1, 2, halflingGreen);
-  const signPivot = Object.freeze([toX(10), toY(27), toZ(77)]);
+  // 10. Build 3 Real Separable Kinetic Sub-Meshes (scaled to 0.0625m, `localMinY === 0`)
+  const signGrid = new VoxelCraftGrid(13, 15, 5, { voxelSizeMeters: VS });
+  signGrid.box(5, 13, 1, 7, 14, 3, ironDark);
+  signGrid.box(1, 3, 1, 11, 12, 3, oakDark);
+  signGrid.box(3, 4, 0, 9, 10, 4, copperPot);
+  signGrid.box(4, 6, 0, 8, 9, 4, berryJam);
+  signGrid.box(4, 0, 1, 8, 2, 3, halflingGreen);
+  const signPivot = Object.freeze([toX(sc(10)), toY(sc(27)), toZ(WALL_Z1 + 1)]);
 
-  // Sub-mesh B: Oak-and-Iron Berry-Press Screw Turn Wheel atop East Porch Barrel
-  const pressGrid = new VoxelCraftGrid(12, 8, 12, { voxelSizeMeters: VS });
-  pressGrid.box(5, 0, 5, 6, 6, 6, ironDark);
-  pressGrid.box(1, 5, 5, 10, 6, 6, oakDark);
-  pressGrid.box(5, 5, 1, 6, 6, 10, oakDark);
-  pressGrid.box(0, 5, 5, 1, 7, 6, copperPot);
-  pressGrid.box(10, 5, 5, 11, 7, 6, copperPot);
-  const pressPivot = Object.freeze([toX(106), toY(20), toZ(48)]);
+  const pressGrid = new VoxelCraftGrid(15, 10, 15, { voxelSizeMeters: VS });
+  pressGrid.box(6, 0, 6, 8, 8, 8, ironDark);
+  pressGrid.box(1, 6, 6, 13, 8, 8, oakDark);
+  pressGrid.box(6, 6, 1, 8, 8, 13, oakDark);
+  pressGrid.box(0, 6, 6, 2, 9, 8, copperPot);
+  pressGrid.box(12, 6, 6, 14, 9, 8, copperPot);
+  const pressPivot = Object.freeze([toX(sc(106)), toY(sc(20)), toZ(sc(48))]);
 
-  // Sub-mesh C: Copper Spinning Chimney Wind Cowl atop Redbrick Chimney
-  const cowlGrid = new VoxelCraftGrid(10, 8, 6, { voxelSizeMeters: VS });
-  cowlGrid.box(4, 0, 2, 5, 5, 3, ironDark);
-  cowlGrid.box(2, 3, 1, 7, 6, 4, copperPot);
-  cowlGrid.box(0, 4, 2, 9, 5, 3, awningRed);
-  const cowlPivot = Object.freeze([toX(16), toY(86), toZ(46)]);
+  const cowlGrid = new VoxelCraftGrid(13, 10, 8, { voxelSizeMeters: VS });
+  cowlGrid.box(5, 0, 3, 7, 7, 4, ironDark);
+  cowlGrid.box(3, 4, 1, 9, 8, 6, copperPot);
+  cowlGrid.box(0, 5, 3, 12, 7, 4, awningRed);
+  const cowlPivot = Object.freeze([toX(sc(16)), toY(110), toZ(sc(46))]);
 
   const resolvedKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: signPivot }),

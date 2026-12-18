@@ -1,0 +1,114 @@
+{
+  "wave": "LAA23",
+  "track": "D",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c4_as_bld_celestial_sundial_scriptorium",
+      "wave": "LAA23",
+      "track": "D",
+      "relPath": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/la32_as_bld_celestial_sundial_scriptorium.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 155616,
+        "lod1Verts": 83172,
+        "colors": 3421,
+        "sizeM": [
+          11.6875,
+          11.5625,
+          11.4375
+        ],
+        "minY": -1.25
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c4_as_lab_starfall_resonator_vault",
+      "wave": "LAA23",
+      "track": "D",
+      "relPath": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/la33_as_lab_starfall_resonator_vault.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 162808,
+        "lod1Verts": 55352,
+        "colors": 3284,
+        "sizeM": [
+          10.3125,
+          12.125,
+          9.3125
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c4_cw_prem_chronometer_lens_tinker_shop",
+      "wave": "LAA23",
+      "track": "D",
+      "relPath": "src/content/packs/cultures/clockwork_grand_orrery_foundry/la33_cw_prem_chronometer_lens_tinker_shop.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 84992,
+        "lod1Verts": 29700,
+        "colors": 2392,
+        "sizeM": [
+          11.1875,
+          10.4375,
+          7.875
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c3_ca_bld_geothermal_malt_brewhouse",
+      "wave": "LAA23",
+      "track": "D",
+      "relPath": "src/content/packs/cultures/commonwealth_copperanvil/la31_ca_bld_geothermal_malt_brewhouse.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 91472,
+        "lod1Verts": 42208,
+        "colors": 2044,
+        "sizeM": [
+          9.8125,
+          9.625,
+          8.3125
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

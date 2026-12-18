@@ -1,0 +1,83 @@
+{
+  "wave": "LAC03",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c8_dwb_mech_cable_drawbridge_pier",
+      "section": "D_LAC",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/la37_cable_drawbridge_pier.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 248640,
+      "vertsLod1": 110124,
+      "uniqueColors": 3102,
+      "sizeM": [
+        12.313,
+        10.688,
+        8.563
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c8_dwb_mech_centennial_throne_dais",
+      "section": "D_LAC",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/la37_centennial_throne_dais.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 293580,
+      "vertsLod1": 129784,
+      "uniqueColors": 6173,
+      "sizeM": [
+        10.313,
+        12.5,
+        11.125
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c8_dwb_mech_hydro_floodgate_arch",
+      "section": "D_LAC",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/la37_hydro_floodgate_arch.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 148844,
+      "vertsLod1": 63388,
+      "uniqueColors": 4352,
+      "sizeM": [
+        11.188,
+        9.25,
+        8.188
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c9_dws_enc_abyss_echo_organ_chapel",
+      "section": "D_LAC",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_abyss_echo_organ_chapel.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 309696,
+      "vertsLod1": 156208,
+      "uniqueColors": 4918,
+      "sizeM": [
+        9.563,
+        14.438,
+        11.813
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    }
+  ]
+}

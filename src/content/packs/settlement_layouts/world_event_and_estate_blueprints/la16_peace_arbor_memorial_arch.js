@@ -25,7 +25,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_blp_peace_arbor_memorial_arch';
 
@@ -209,12 +210,24 @@ function hash3(x, y, z) {
   return ((n ^ (n >> 16)) >>> 0) / 4294967295;
 }
 
-function blockTone(base, x, y, z, amp = 0.06, sx = 4, sy = 3, sz = 4) {
-  const bx = Math.floor(x / sx);
-  const by = Math.floor(y / sy);
-  const bz = Math.floor(z / sz);
-  const q = Math.round(hash3(bx, by, bz) * 4) / 4;
-  return shadeColorHex(base, 1 + (q * 2 - 1) * amp);
+const PAINT_CACHE = new Map();
+function paintedSurface(kind, base) {
+  const key = `${kind}:${base}`;
+  let fn = PAINT_CACHE.get(key);
+  if (!fn) {
+    fn = paint(kind, base);
+    PAINT_CACHE.set(key, fn);
+  }
+  return fn;
+}
+
+function blockTone(base, x, y, z, _amp = 0.06, _sx = 4, _sy = 3, _sz = 4) {
+  const kind = (base === PAL.birchBark || base === PAL.birchBeam || base === PAL.birchDark)
+    ? 'timber'
+    : (base === PAL.bronzeDark || base === PAL.bronzeMid || base === PAL.bronzeGold || base === PAL.bronzeBright || base === PAL.ironDark)
+      ? 'metal'
+      : 'ashlar';
+  return paintedSurface(kind, base)(x & ~1, y & ~1, z & ~1);
 }
 
 function setVox(g, x, y, z, color, mat = null) {
@@ -382,9 +395,15 @@ function buildTriumphalThreeArchBody(g) {
     }
   }
 
-  // Four stepped stone piers with proud fluted engaged pilasters & recessed treaty inscription niches
+  // Four stepped stone piers with ArchitecturalRelief relief, fluted pilasters & treaty inscription niches
   const pierCenters = [27, 66, 122, 161];
+  const southPierFrame = wallFrame(g, 'front', z1);
+  const northPierFrame = wallFrame(g, 'rear', z0);
+  const pierStone = paintedSurface('ashlar', PAL.whiteStoneB);
+  const pierTrim = paintedSurface('ashlar', PAL.stoneBright);
   for (const px of pierCenters) {
+    steppedPier(southPierFrame, { center: px, base: 21, spring: 86, half: 2, stone: pierStone, trim: pierTrim });
+    steppedPier(northPierFrame, { center: px, base: 21, spring: 86, half: 2, stone: pierStone, trim: pierTrim });
     for (const dir of [-1, 1]) {
       const zf = dir > 0 ? z1 : z0;
       // Molded pier plinth base (y = 21..32)

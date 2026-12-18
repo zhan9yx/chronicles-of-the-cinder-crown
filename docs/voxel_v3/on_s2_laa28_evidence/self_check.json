@@ -1,0 +1,114 @@
+{
+  "wave": "LAA28",
+  "track": "D",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c3_as_bld_alabaster_zenith_observatory",
+      "wave": "LAA28",
+      "track": "D",
+      "relPath": "src/content/packs/cultures/neutral_astral_monastic_order/la30_as_bld_alabaster_zenith_observatory.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 230256,
+        "lod1Verts": 104724,
+        "colors": 3479,
+        "sizeM": [
+          11.375,
+          13.125,
+          10.1875
+        ],
+        "minY": -1.25
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c3_as_bld_starfall_vellum_cloister_library",
+      "wave": "LAA28",
+      "track": "D",
+      "relPath": "src/content/packs/cultures/neutral_astral_monastic_order/la31_as_bld_starfall_vellum_cloister_library.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 180436,
+        "lod1Verts": 93512,
+        "colors": 4214,
+        "sizeM": [
+          11.875,
+          10.875,
+          10
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c3_cw_bld_pendulum_chronometer_bellhouse",
+      "wave": "LAA28",
+      "track": "D",
+      "relPath": "src/content/packs/cultures/neutral_clockwork_relic_expedition/la31_cw_bld_pendulum_chronometer_bellhouse.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 117104,
+        "lod1Verts": 40008,
+        "colors": 2757,
+        "sizeM": [
+          8.5625,
+          15.5625,
+          6.9375
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c3_mf_bld_indigo_dyeworks_drying_pavilion",
+      "wave": "LAA28",
+      "track": "D",
+      "relPath": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/la32_mf_bld_indigo_dyeworks_drying_pavilion.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 161168,
+        "lod1Verts": 74564,
+        "colors": 2473,
+        "sizeM": [
+          11.4375,
+          10.5,
+          10.0625
+        ],
+        "minY": -1.25
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

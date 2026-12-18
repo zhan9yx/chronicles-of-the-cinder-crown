@@ -21,7 +21,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_cap_iv_granite_twin_causeway';
@@ -62,6 +63,7 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   name: '双塔关栈桥',
   nameEn: 'Twin-Bastion Granite Causeway Gate',
@@ -134,19 +136,19 @@ function metalBand(baseHex) {
 
 function makeMaterials() {
   return {
-    plinth: stoneBand(0x3a3d45, 0x2f323a),
-    granite: stoneBand(0x646972, 0x555a63),
-    graniteLight: stoneBand(0x888d96, 0x767b84),
-    trim: stoneBand(0xa8acb4, 0x9498a0),
-    basalt: stoneBand(0x454952, 0x393d45),
-    roadCobble: stoneBand(0x585c64, 0x4c5058),
-    floor2: stoneBand(0x70757e, 0x626770),
-    timber: metalBand(0x4b3322),
-    copper: metalBand(0x4a7d6d),
-    copperDark: metalBand(0x355c50),
-    bronze: metalBand(0xb87d3b),
-    iron: metalBand(0x2b3038),
-    ironLight: metalBand(0x424954),
+    plinth: paint('ashlar', 0x3a3d45), // granite_plinth
+    granite: paint('ashlar', 0x646972), // dressed_granite
+    graniteLight: paint('ashlar', 0x888d96), // light_granite_quoin
+    trim: paint('ashlar', 0xa8acb4), // carved_stone_trim
+    basalt: paint('ashlar', 0x454952), // basalt_masonry
+    roadCobble: paint('ashlar', 0x585c64), // cobblestone_paving
+    floor2: paint('ashlar', 0x70757e), // flagstone_floor
+    timber: paint('timber', 0x4b3322), // heavy_timber
+    copper: paint('metal', 0x4a7d6d), // verdigris_copper_roof
+    copperDark: paint('metal', 0x355c50), // aged_copper_roof
+    bronze: paint('metal', 0xb87d3b), // cast_bronze_trim
+    iron: paint('metal', 0x2b3038), // forged_iron
+    ironLight: paint('metal', 0x424954), // brushed_iron
   };
 }
 

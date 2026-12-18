@@ -25,7 +25,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials: ashlar/stone (basalt, frostTrim, floorStone), tile (slateRoof), timber (timberDark, timberWarm), plaster/snow (snowCap, crimsonTrim), forged_metal/iron/brass (ironDark, ironSteel, bronzeBrass), emissive_rune (emberGlow)
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_cap_fg_basalt_muster_platform';
@@ -66,6 +67,7 @@ export const spec = Object.freeze({
   nameEn: 'Frostgate Basalt Muster Platform',
   capitalKey: 'frostgate',
   buildingRole: 'frontier_command',
+  voxelSizeMeters: VS,
   plan: Object.freeze([PLAN_A, PLAN_B, PLAN_C, PLAN_D]),
   grade: GRADE,
   deckY: DECK_Y,
@@ -114,21 +116,21 @@ function roofBand(baseHex, altHex = null) {
 
 function makeMaterials() {
   return {
-    basaltDeep: stoneBand(0x282d35, 0x1f242b),
-    basaltMid: stoneBand(0x3a414c, 0x303640),
-    basaltLight: stoneBand(0x525b69, 0x454d59),
-    frostTrim: stoneBand(0x8894a3, 0x74808f),
-    snowCap: stoneBand(0xdce6f0, 0xc7d5e4),
-    slateRoof: roofBand(0x252e3a, 0x1c232d),
-    slateDark: roofBand(0x1b222c, 0x151b23),
-    timberDark: timberBand(0x3a281d),
-    timberWarm: timberBand(0x563c2a),
-    floorStone: stoneBand(0x464d58, 0x3c434d),
-    ironDark: timberBand(0x262b33),
-    ironSteel: timberBand(0x5d6775),
-    bronzeBrass: timberBand(0xb88c3e),
-    crimsonTrim: stoneBand(0x8a202c, 0x701822),
-    emberGlow: () => 0xffb347,
+    basaltDeep: paint('ashlar', 0x282d35),
+    basaltMid: paint('ashlar', 0x3a414c),
+    basaltLight: paint('ashlar', 0x525b69),
+    frostTrim: paint('ashlar', 0x8894a3),
+    snowCap: paint('plaster', 0xdce6f0),
+    slateRoof: paint('tile', 0x252e3a),
+    slateDark: paint('tile', 0x1b222c),
+    timberDark: paint('timber', 0x3a281d),
+    timberWarm: paint('timber', 0x563c2a),
+    floorStone: paint('ashlar', 0x464d58),
+    ironDark: paint('metal', 0x262b33),
+    ironSteel: paint('metal', 0x5d6775),
+    bronzeBrass: paint('metal', 0xb88c3e),
+    crimsonTrim: paint('plaster', 0x8a202c),
+    emberGlow: paint('glaze', 0xffb347),
   };
 }
 

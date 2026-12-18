@@ -1,0 +1,31 @@
+{
+  "wave": "LAB11",
+  "track": "D",
+  "baselineRef": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "entries": [
+    {
+      "id": "c8_shop_hundred_herb_apothecary",
+      "relPath": "src/content/packs/premises/interior_shops_and_guild_rooms/la21_shop_hundred_herb_apothecary.js",
+      "packDir": "src/content/packs/premises/interior_shops_and_guild_rooms",
+      "note": "补paint"
+    },
+    {
+      "id": "c8_shop_tiered_archive_bookhall",
+      "relPath": "src/content/packs/premises/interior_shops_and_guild_rooms/la21_shop_tiered_archive_bookhall.js",
+      "packDir": "src/content/packs/premises/interior_shops_and_guild_rooms",
+      "note": "补浮雕+补paint"
+    },
+    {
+      "id": "c8_shop_brocade_tailor_atelier",
+      "relPath": "src/content/packs/premises/interior_shops_and_guild_rooms/la22_shop_brocade_tailor_atelier.js",
+      "packDir": "src/content/packs/premises/interior_shops_and_guild_rooms",
+      "note": "补paint"
+    },
+    {
+      "id": "c8_shop_chord_lute_atelier",
+      "relPath": "src/content/packs/premises/interior_shops_and_guild_rooms/la22_shop_chord_lute_atelier.js",
+      "packDir": "src/content/packs/premises/interior_shops_and_guild_rooms",
+      "note": "补paint"
+    }
+  ]
+}

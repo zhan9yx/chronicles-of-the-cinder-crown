@@ -1,0 +1,114 @@
+{
+  "wave": "LAA24",
+  "track": "D",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c3_ca_bld_stepped_gable_assay_guildhall",
+      "wave": "LAA24",
+      "track": "D",
+      "relPath": "src/content/packs/cultures/commonwealth_copperanvil/la31_ca_bld_stepped_gable_assay_guildhall.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 132092,
+        "lod1Verts": 39192,
+        "colors": 2428,
+        "sizeM": [
+          9.3125,
+          11.6875,
+          7.8125
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c3_eb_bld_heartwood_moonwell_pavilion",
+      "wave": "LAA24",
+      "track": "D",
+      "relPath": "src/content/packs/cultures/concord_emerald_bough/la31_eb_bld_heartwood_moonwell_pavilion.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 101628,
+        "lod1Verts": 45844,
+        "colors": 3603,
+        "sizeM": [
+          9.0625,
+          9.8125,
+          8.5625
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c4_ca_bld_blast_furnace_trip_hammer_foundry",
+      "wave": "LAA24",
+      "track": "D",
+      "relPath": "src/content/packs/cultures/copperanvil_deepforge_railworks/la33_ca_bld_blast_furnace_trip_hammer_foundry.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 138784,
+        "lod1Verts": 68012,
+        "colors": 2014,
+        "sizeM": [
+          10.8125,
+          11.8125,
+          11
+        ],
+        "minY": -1.25
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c4_ca_lab_minecart_turntable_switchhouse",
+      "wave": "LAA24",
+      "track": "D",
+      "relPath": "src/content/packs/cultures/copperanvil_deepforge_railworks/la33_ca_lab_minecart_turntable_switchhouse.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 114888,
+        "lod1Verts": 41192,
+        "colors": 1954,
+        "sizeM": [
+          10.5625,
+          11.8125,
+          10.3125
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

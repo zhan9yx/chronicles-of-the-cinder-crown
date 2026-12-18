@@ -1,0 +1,83 @@
+{
+  "wave": "P6A08",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c10_frm_fieldside_waterjar_stand",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/p6a_c10_frm_fieldside_waterjar_stand.js",
+      "packId": "pack_c10_farmlands_pastures_and_fences",
+      "category": "prop",
+      "voxelSizeMeters": 0.03125,
+      "vertsLod0": 26332,
+      "vertsLod1": 9156,
+      "uniqueColors": 2036,
+      "sizeM": [
+        1.594,
+        1.875,
+        1.031
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c3_gh_furn_shipwheel_brass_lantern_chandelier",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/cultures/kingdom_greyharbor_south/p6a_c3_gh_furn_shipwheel_brass_lantern_chandelier.js",
+      "packId": "pack_c3_culture_greyharbor_south",
+      "category": "furnishing",
+      "voxelSizeMeters": 0.03125,
+      "vertsLod0": 19288,
+      "vertsLod1": 7924,
+      "uniqueColors": 1417,
+      "sizeM": [
+        1.719,
+        1.594,
+        1.719
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c8_chr_charter_signing_desk",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/quests_factions/guild_commissions_and_chronicles/p6a_c8_chr_charter_signing_desk.js",
+      "packId": "pack_c8_guild_commissions_and_chronicles",
+      "category": "prop",
+      "voxelSizeMeters": 0.03125,
+      "vertsLod0": 11744,
+      "vertsLod1": 5248,
+      "uniqueColors": 1506,
+      "sizeM": [
+        1.781,
+        1.531,
+        1.094
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c8_chr_workshop_assay_scale",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/quests_factions/guild_commissions_and_chronicles/p6a_c8_chr_workshop_assay_scale.js",
+      "packId": "pack_c8_guild_commissions_and_chronicles",
+      "category": "prop",
+      "voxelSizeMeters": 0.02,
+      "vertsLod0": 14380,
+      "vertsLod1": 5944,
+      "uniqueColors": 1800,
+      "sizeM": [
+        1.06,
+        1.08,
+        0.6
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    }
+  ]
+}

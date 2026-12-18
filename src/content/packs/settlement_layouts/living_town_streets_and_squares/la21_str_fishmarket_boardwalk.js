@@ -17,7 +17,7 @@
  * zero baked water voxels, zero smooth Three.js primitives, zero fake emissive glass voxels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_str_fishmarket_boardwalk';
@@ -128,17 +128,21 @@ export const interiorMeta = Object.freeze({
 });
 
 function plankBand(baseA, baseB, step = 6) {
+  const pA = paint('timber', baseA);
+  const pB = paint('timber', baseB);
   return (x, y, z) => {
     const band = Math.floor((x + (Math.floor(z / step) & 1) * 8) / 16);
-    return ((band + Math.floor(z / step)) & 1) === 0 ? baseA : baseB;
+    return ((band + Math.floor(z / step)) & 1) === 0 ? pA(x, y, z) : pB(x, y, z);
   };
 }
 
 function stoneBand(baseA, baseB, h = 6, w = 18) {
+  const pA = paint('ashlar', baseA);
+  const pB = paint('ashlar', baseB);
   return (x, y, z) => {
     const r = Math.floor(y / h);
     const c = Math.floor((x + z + (r & 1) * Math.floor(w * 0.5)) / w);
-    return ((r + c) & 1) === 0 ? baseA : baseB;
+    return ((r + c) & 1) === 0 ? pA(x, y, z) : pB(x, y, z);
   };
 }
 
@@ -146,18 +150,18 @@ function createPalette(lodLevel) {
   const coarse = lodLevel >= 1;
   return {
     // Deep granite canal bed, damp bluestone quay & stone live-fish pool
-    graniteBed: 0x45494d,
+    graniteBed: coarse ? 0x45494d : paint('ashlar', 0x45494d),
     bluestone: coarse ? 0x5c646b : stoneBand(0x5c646b, 0x525a61, 6, 18),
     quayCobble: coarse ? 0x7a8086 : stoneBand(0x7a8086, 0x6f757b, 8, 14),
-    stoneTrim: 0x9aa0a6,
-    poolBed: 0x4f5a61,
+    stoneTrim: coarse ? 0x9aa0a6 : paint('ashlar', 0x9aa0a6),
+    poolBed: coarse ? 0x4f5a61 : paint('ashlar', 0x4f5a61),
 
     // Tarred pilings, weathered pine boardwalk & stall oak frames
-    pilingDark: 0x36281e,
-    oakDark: 0x4a3322,
-    oakMid: 0x6e4d32,
+    pilingDark: coarse ? 0x36281e : paint('timber', 0x36281e),
+    oakDark: coarse ? 0x4a3322 : paint('timber', 0x4a3322),
+    oakMid: coarse ? 0x6e4d32 : paint('timber', 0x6e4d32),
     pineDeck: coarse ? 0x8d6945 : plankBand(0x8d6945, 0x7f5d3c, 5),
-    cratePine: 0xa88255,
+    cratePine: coarse ? 0xa88255 : paint('timber', 0xa88255),
     ropeTan: 0xc2a574,
 
     // Nautical striped awnings & coastal guild banners

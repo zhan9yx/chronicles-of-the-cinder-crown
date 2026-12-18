@@ -1,0 +1,380 @@
+{
+  "schemaVersion": 1,
+  "entryId": "c9_blp_fountain_atrium_courtyard",
+  "packId": "pack_c9_world_event_and_estate_blueprints",
+  "nameZh": "c9_blp_fountain_atrium_courtyard",
+  "category": "unknown",
+  "meshMode": "atlas",
+  "voxelSizeMeters": 0.0625,
+  "exportedLod": 0,
+  "vertexCountVertexMode": 181184,
+  "vertexCountAtlasMode": 54940,
+  "vertexReductionRatio": 0.6968,
+  "atlasStats": {
+    "pageCount": 2,
+    "pages": [
+      {
+        "key": "lod0_atlas_opaque_0",
+        "bucket": "opaque",
+        "width": 512,
+        "height": 1024,
+        "quadCount": 13716,
+        "texelCount": 419259,
+        "fillRatio": 0.7997,
+        "albedoAoBytes": 76660,
+        "matIdBytes": 7967
+      },
+      {
+        "key": "lod0_atlas_emissive_0",
+        "bucket": "emissive",
+        "width": 16,
+        "height": 16,
+        "quadCount": 19,
+        "texelCount": 211,
+        "fillRatio": 0.8242,
+        "albedoAoBytes": 113,
+        "matIdBytes": 103
+      }
+    ],
+    "rawExposedFaceCount": 419470,
+    "mergedQuadCount": 13735,
+    "quadCompressionRatio": 0.0327
+  },
+  "lods": [
+    {
+      "name": "LOD0",
+      "lodStep": 1,
+      "vertexCount": 54940,
+      "triangleCount": 27470,
+      "quadCount": 13735,
+      "atlasPageCount": 2
+    },
+    {
+      "name": "LOD1",
+      "lodStep": 2,
+      "vertexCount": 32576,
+      "triangleCount": 16288,
+      "quadCount": 8144,
+      "atlasPageCount": 2
+    },
+    {
+      "name": "LOD2",
+      "lodStep": 4,
+      "vertexCount": 12844,
+      "triangleCount": 6422,
+      "quadCount": 3211,
+      "atlasPageCount": 2
+    }
+  ],
+  "bounds": {
+    "min": {
+      "x": -5.9688,
+      "y": -0.875,
+      "z": -7.5938
+    },
+    "max": {
+      "x": 5.9688,
+      "y": 8.875,
+      "z": 7.5938
+    }
+  },
+  "gridDimensions": [
+    224,
+    192,
+    254
+  ],
+  "stats": {
+    "solidVoxels": 1412459,
+    "lod0VertexCount": 54940,
+    "lod0TriangleCount": 27470,
+    "exportedVertexCount": 54940,
+    "exportedTriangleCount": 27470,
+    "drawCalls": 2,
+    "cvoxBytes": 1537458,
+    "cvoxWritten": false,
+    "cvoxOmittedReason": "cvox_bytes_1537458_exceeded_limit_153600",
+    "glbBytes": 3672876
+  },
+  "semanticMaterials": [
+    {
+      "rawMaterialKey": "matte_voxel",
+      "semanticId": 29,
+      "semanticKey": "matte_voxel",
+      "unknown": false,
+      "matchedVia": "exact",
+      "voxelCount": 1409798
+    },
+    {
+      "rawMaterialKey": "forged_metal",
+      "semanticId": 9,
+      "semanticKey": "forged_metal",
+      "unknown": false,
+      "matchedVia": "exact",
+      "voxelCount": 2472
+    },
+    {
+      "rawMaterialKey": "emissive_lamp",
+      "semanticId": 18,
+      "semanticKey": "emissive_rune",
+      "unknown": false,
+      "matchedVia": "alias",
+      "voxelCount": 189
+    }
+  ],
+  "sockets": [],
+  "atomicSpec": null,
+  "kineticParts": [],
+  "skeleton": null,
+  "fluidContainers": [
+    {
+      "id": "surface_basin_0",
+      "fluidKind": "water",
+      "initialVolumeLiters": 0,
+      "legacySuggestedLevelY": 0.4,
+      "bottomY": null,
+      "rimY": null,
+      "centerMeters": [
+        0,
+        0.4,
+        3.875
+      ],
+      "sizeMeters": [
+        1.32,
+        1.32
+      ],
+      "outlineXZ": [
+        [
+          -0.66,
+          3.215
+        ],
+        [
+          0.66,
+          3.215
+        ],
+        [
+          0.66,
+          4.535
+        ],
+        [
+          -0.66,
+          4.535
+        ]
+      ],
+      "tint": 4565954,
+      "sourceSchema": "waterFeatures_surface",
+      "watertight": true,
+      "firstLeakVoxel": null,
+      "watertightAudit": {
+        "seedVoxel": [
+          114,
+          20,
+          192
+        ],
+        "cavityEmptyVoxels": 2728,
+        "maxCheckY": 20
+      }
+    },
+    {
+      "id": "surface_basin_1",
+      "fluidKind": "water",
+      "initialVolumeLiters": 0,
+      "legacySuggestedLevelY": 1.1,
+      "bottomY": null,
+      "rimY": null,
+      "centerMeters": [
+        0,
+        1.1,
+        3.875
+      ],
+      "sizeMeters": [
+        0.76,
+        0.76
+      ],
+      "outlineXZ": [
+        [
+          -0.38,
+          3.495
+        ],
+        [
+          0.38,
+          3.495
+        ],
+        [
+          0.38,
+          4.255
+        ],
+        [
+          -0.38,
+          4.255
+        ]
+      ],
+      "tint": 6013142,
+      "sourceSchema": "waterFeatures_surface",
+      "watertight": true,
+      "firstLeakVoxel": null,
+      "watertightAudit": {
+        "seedVoxel": [
+          112,
+          32,
+          191
+        ],
+        "cavityEmptyVoxels": 328,
+        "maxCheckY": 32
+      }
+    },
+    {
+      "id": "surface_basin_2",
+      "fluidKind": "water",
+      "initialVolumeLiters": 0,
+      "legacySuggestedLevelY": 0.7625,
+      "bottomY": null,
+      "rimY": null,
+      "centerMeters": [
+        2.5625,
+        0.7625,
+        -6.875
+      ],
+      "sizeMeters": [
+        0.56,
+        1.02
+      ],
+      "outlineXZ": [
+        [
+          2.2825,
+          -7.385
+        ],
+        [
+          2.8425,
+          -7.385
+        ],
+        [
+          2.8425,
+          -6.365
+        ],
+        [
+          2.2825,
+          -6.365
+        ]
+      ],
+      "tint": 5157833,
+      "sourceSchema": "waterFeatures_surface",
+      "watertight": true,
+      "firstLeakVoxel": null,
+      "watertightAudit": {
+        "seedVoxel": [
+          152,
+          26,
+          18
+        ],
+        "cavityEmptyVoxels": 792,
+        "maxCheckY": 26
+      }
+    }
+  ],
+  "fluidSources": [
+    {
+      "id": "source_jet_0",
+      "kind": "jet",
+      "fluidKind": "water",
+      "position": [
+        0,
+        2.1875,
+        3.875
+      ],
+      "rotation": null,
+      "size": [
+        0.12,
+        0.78
+      ],
+      "tint": 9233911,
+      "sourceSchema": "waterFeatures"
+    },
+    {
+      "id": "source_cascade_1",
+      "kind": "cascade",
+      "fluidKind": "water",
+      "position": [
+        0,
+        0.7625,
+        4.5437
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        0.34,
+        0.62
+      ],
+      "tint": 7329002,
+      "sourceSchema": "waterFeatures"
+    },
+    {
+      "id": "source_cascade_2",
+      "kind": "cascade",
+      "fluidKind": "water",
+      "position": [
+        0,
+        0.7625,
+        3.2063
+      ],
+      "rotation": [
+        0,
+        3.141593,
+        0
+      ],
+      "size": [
+        0.34,
+        0.62
+      ],
+      "tint": 7329002,
+      "sourceSchema": "waterFeatures"
+    },
+    {
+      "id": "source_cascade_3",
+      "kind": "cascade",
+      "fluidKind": "water",
+      "position": [
+        0.6688,
+        0.7625,
+        3.875
+      ],
+      "rotation": [
+        0,
+        1.570796,
+        0
+      ],
+      "size": [
+        0.34,
+        0.62
+      ],
+      "tint": 7329002,
+      "sourceSchema": "waterFeatures"
+    },
+    {
+      "id": "source_cascade_4",
+      "kind": "cascade",
+      "fluidKind": "water",
+      "position": [
+        -0.6688,
+        0.7625,
+        3.875
+      ],
+      "rotation": [
+        0,
+        -1.570796,
+        0
+      ],
+      "size": [
+        0.34,
+        0.62
+      ],
+      "tint": 7329002,
+      "sourceSchema": "waterFeatures"
+    }
+  ],
+  "hydroRotors": [],
+  "strippedStaticWaterVoxels": 0,
+  "sourceDigest": "62d6111d3d3f9869f24a805552f21c32c5d2b2d8eab9e0c5ec85de2199678665"
+}

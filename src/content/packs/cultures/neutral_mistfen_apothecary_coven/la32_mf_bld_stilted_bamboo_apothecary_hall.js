@@ -18,7 +18,8 @@
  *   sway specs mounted in kineticMetadata with kineticParts strictly empty
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 const VS = 1 / 16;
@@ -351,6 +352,9 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
   }
 }
 
+const P_BLUESTONE = paint('ashlar', 0x526068); // marsh_bluestone_pier
+const P_LIME = paint('plaster', 0xe2dac8); // apothecary_lime_plaster
+
 function setBandedBluestone(g, x0, y0, z0, x1, y1, z1, coarse) {
   const ix0 = Math.max(0, Math.floor(Math.min(x0, x1)));
   const ix1 = Math.min(W - 1, Math.floor(Math.max(x0, x1)));
@@ -359,10 +363,9 @@ function setBandedBluestone(g, x0, y0, z0, x1, y1, z1, coarse) {
   const iz0 = Math.max(0, Math.floor(Math.min(z0, z1)));
   const iz1 = Math.min(D - 1, Math.floor(Math.max(z0, z1)));
   for (let y = iy0; y <= iy1; y++) {
-    const col = pickBluestone(y, coarse);
     for (let z = iz0; z <= iz1; z++) {
       for (let x = ix0; x <= ix1; x++) {
-        g.set(x, y, z, col, undefined);
+        g.set(x, y, z, coarse ? pickBluestone(y, true) : P_BLUESTONE(x, y, z), undefined);
       }
     }
   }
@@ -376,10 +379,9 @@ function setBandedLime(g, x0, y0, z0, x1, y1, z1, coarse) {
   const iz0 = Math.max(0, Math.floor(Math.min(z0, z1)));
   const iz1 = Math.min(D - 1, Math.floor(Math.max(z0, z1)));
   for (let y = iy0; y <= iy1; y++) {
-    const col = pickLime(y, coarse);
     for (let z = iz0; z <= iz1; z++) {
       for (let x = ix0; x <= ix1; x++) {
-        g.set(x, y, z, col, undefined);
+        g.set(x, y, z, coarse ? pickLime(y, true) : P_LIME(x, y, z), undefined);
       }
     }
   }

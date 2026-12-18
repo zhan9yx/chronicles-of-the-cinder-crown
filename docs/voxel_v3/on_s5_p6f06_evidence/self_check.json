@@ -1,0 +1,54 @@
+{
+  "wave": "P6F06",
+  "track": "C",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c11_sty_belled_stray_pigeon_cage",
+      "relPath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p6f_c11_sty_belled_stray_pigeon_cage.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 22940,
+      "lod1Verts": 9984,
+      "colors": 2391,
+      "minY": 0
+    },
+    {
+      "id": "c11_sty_faded_bounty_poster_board",
+      "relPath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p6f_c11_sty_faded_bounty_poster_board.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 20188,
+      "lod1Verts": 9144,
+      "colors": 1327,
+      "minY": 0
+    },
+    {
+      "id": "c11_sty_forged_tax_copper_seal",
+      "relPath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p6f_c11_sty_forged_tax_copper_seal.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 12128,
+      "lod1Verts": 4208,
+      "colors": 2231,
+      "minY": 0
+    },
+    {
+      "id": "c11_sty_cellar_hidden_ledger",
+      "relPath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p6f_c11_sty_cellar_hidden_ledger.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 8852,
+      "lod1Verts": 4108,
+      "colors": 1554,
+      "minY": 0
+    }
+  ]
+}

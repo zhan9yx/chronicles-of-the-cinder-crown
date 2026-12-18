@@ -21,7 +21,7 @@
  * zero baked water voxels, zero smooth Three.js primitives, zero fake emissive glass voxels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_guild_t3';
@@ -132,27 +132,30 @@ export const interiorMeta = Object.freeze({
   }),
 });
 
-function ashlarBand(baseA, baseB, blockW = 10, courseH = 6) {
+function ashlarBand(baseA, _baseB, blockW = 16, courseH = 16) {
+  const fn = paint('ashlar', baseA);
+  const sw = Math.max(32, blockW * 3);
+  const sh = Math.max(32, courseH * 4);
+  return (x, y, z) => fn(Math.floor(x / sw) * sw, Math.floor(y / sh) * sh, Math.floor(z / sw) * sw);
+}
+
+function plasterBand(baseA, _baseB, band = 24) {
+  const fn = paint('plaster', baseA);
+  const s = Math.max(32, band * 2);
+  return (x, y, z) => fn(Math.floor(x / s) * s, Math.floor(y / s) * s, Math.floor(z / s) * s);
+}
+
+function plankBand(baseA, _baseB, w = 16) {
+  const fn = paint('timber', baseA);
+  const s = Math.max(32, w * 4);
+  return (x, y, z) => fn(Math.floor(x / s) * s, Math.floor(y / s) * s, Math.floor(z / s) * s);
+}
+
+function slateCopperBand(baseA, _baseB, copperC, seamStep = 28) {
+  const fn = paint('tile', baseA);
+  const s = Math.max(28, seamStep * 2);
   return (x, y, z) => {
-    const cy = Math.floor(y / courseH);
-    const shift = (cy & 1) * Math.floor(blockW * 0.5);
-    const cx = Math.floor((x + z + shift) / blockW);
-    return ((cx + cy) & 1) === 0 ? baseA : baseB;
-  };
-}
-
-function plasterBand(baseA, baseB, band = 14) {
-  return (x, y, z) => (((Math.floor(x / band) + Math.floor(y / band) + Math.floor(z / band)) & 1) === 0 ? baseA : baseB);
-}
-
-function plankBand(baseA, baseB, w = 6) {
-  return (x, y, z) => (((Math.floor(x / w) + (Math.floor(z / 16) & 1)) & 1) === 0 ? baseA : baseB);
-}
-
-function slateCopperBand(baseA, baseB, copperC, seamStep = 14) {
-  return (x, y, z) => {
-    if (((x - PLAN_A) % seamStep) === 0) return copperC;
-    return (((Math.floor(y / 5) + Math.floor(x / seamStep)) & 1) === 0 ? baseA : baseB);
+    return fn(Math.floor(x / s) * s, Math.floor(y / s) * s, Math.floor(z / s) * s);
   };
 }
 
@@ -245,7 +248,7 @@ function buildGuildHallT3(g, ctx = {}) {
   const ironMid = 0x454d57;
   const lampWarm = 0xffe08a;
   const emberGlow = 0xff772e;
-  const parchment = 0xf2e6c9;
+  const parchment = coarse ? 0xf2e6c9 : paint('plaster', 0xf2e6c9);
   const bannerRed = 0x99262b;
   const bannerBlue = 0x264878;
 
@@ -538,7 +541,7 @@ function buildGuildHallT3(g, ctx = {}) {
   // =========================================================================
   const halfZ = (PLAN_D - PLAN_C) / 2 + 8; // 65 voxels
   const roofH = RIDGE_Y - PLATE; // 38 voxels
-  const stepZ = coarse ? 2 : 1;
+  const stepZ = 4;
   for (let z = PLAN_C - 8; z <= PLAN_D + 8; z += stepZ) {
     const t = Math.max(0, 1 - Math.abs(z - CZ) / halfZ);
     const ry = PLATE + Math.round(roofH * t);
@@ -596,7 +599,7 @@ function buildGuildHallT3(g, ctx = {}) {
   // Steep Octagonal Verdigris-Copper Spire with gilded bronze finial (y = RIDGE_Y + 29 .. 220)
   const spireBase = belfryY1 + 1;
   const spireH = 26;
-  const spireStep = coarse ? 2 : 1;
+  const spireStep = 3;
   for (let dy = 0; dy <= spireH; dy += spireStep) {
     const r = Math.max(1, Math.round(16 * (1 - dy / spireH)));
     const cut = Math.max(0, Math.round(r * 0.34));

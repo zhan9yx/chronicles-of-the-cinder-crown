@@ -1,5 +1,5 @@
 import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c5_prem_sunlit_bay_florist_conservatory';
 
@@ -31,17 +31,17 @@ const PALETTE = Object.freeze({
   joint: 0xb5ac9b,
   castIron: 0x2c4240,
   ironDark: 0x223030,
-  woodOak: 0x8d633d,
+  woodOak: paint('timber', 0x8d633d),
   woodDark: 0x5c3e24,
   celadonRoof: 0x5a948c,
   celadonDark: 0x3e6e68,
   foliage: 0x467c44,
   foliageLight: 0x6ba154,
-  roseBloom: 0xd95f76,
-  goldBloom: 0xe8b941,
-  lavender: 0x9673c4,
-  terracotta: 0xb55d3e,
-  gold: 0xd4a846,
+  roseBloom: paint('silk', 0xd95f76),
+  goldBloom: paint('silk', 0xe8b941),
+  lavender: paint('silk', 0x9673c4),
+  terracotta: paint('plaster', 0xb55d3e),
+  gold: paint('metal', 0xd4a846),
   lamp: 0xffd584,
 });
 

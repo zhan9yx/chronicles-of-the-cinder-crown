@@ -1,0 +1,44 @@
+{
+  "wave": "LAB17",
+  "track": "D",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c7_town_lord_manor_t1",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/la16_town_lord_manor_t1.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/territory_town_building_kits/la16_town_lord_manor_t1.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=1) |   WARN  [vertices_over_warn_cap]: LOD0 vertices 335464 exceed target cap 335000"
+    },
+    {
+      "id": "c7_town_lord_manor_t2",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/la16_town_lord_manor_t2.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "usesCoarsePaint": true,
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/territory_town_building_kits/la16_town_lord_manor_t2.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=1) |   WARN  [large_flat_color_box]: Found 2 large flat-color g.box() calls (67 total flat hex/PAL boxes)"
+    },
+    {
+      "id": "c7_town_granary_t3",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/la17_town_granary_t3.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "hardCapRemediation": true,
+      "regressionOut": "HARD_CAP_REMEDIATED baseline=425432 -> candidate=339288 (<=340000)"
+    },
+    {
+      "id": "c7_town_lumber_t1",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/la17_town_lumber_t1.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/territory_town_building_kits/la17_town_lumber_t1.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=1) |   WARN  [large_flat_color_box]: Found 4 large flat-color g.box() calls (64 total flat hex/PAL boxes)"
+    }
+  ]
+}

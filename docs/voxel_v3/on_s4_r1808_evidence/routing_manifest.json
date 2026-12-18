@@ -1,0 +1,30 @@
+{
+  "wave": "R1808",
+  "section": "B_R18",
+  "entries": [
+    {
+      "id": "c5_prem_antiquarian_vellum_bookshop",
+      "relPath": "src/content/packs/premises/r18_c5_prem_antiquarian_vellum_bookshop.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c9_blp_rebraced_timber_granary",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/r18_c9_blp_rebraced_timber_granary.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c9_blp_reopened_hearth_smithy",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/r18_c9_blp_reopened_hearth_smithy.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c9_blp_silk_dyehouse_branch",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/r18_c9_blp_silk_dyehouse_branch.js",
+      "packId": null,
+      "category": null
+    }
+  ]
+}

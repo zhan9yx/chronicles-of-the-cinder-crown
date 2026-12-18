@@ -340,7 +340,7 @@ function wrapGoatHandle(handle) {
     driver.update = function updateMountainGoat(t, clip = 'idle', params) {
       if (clip === 'headbutt') {
         const res = baseUpdate(t, 'attack_charge', params);
-        applyHeadbuttOverlay(handle.joints, t);
+        applyHeadbuttOverlay(driver.handle?.joints, t);
         return res;
       }
       return baseUpdate(t, clip, params);

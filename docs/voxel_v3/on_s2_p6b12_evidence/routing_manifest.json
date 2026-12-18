@@ -1,0 +1,31 @@
+{
+  "wave": "P6B12",
+  "track": "A",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c8_str_guild_crest_pillar",
+      "relPath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p6b_c8_str_guild_crest_pillar.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c9_exh_deepwell_record_stele",
+      "relPath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p6b_c9_exh_deepwell_record_stele.js",
+      "kind": "furnishing",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c9_exh_rare_companion_paddock",
+      "relPath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p6b_c9_exh_rare_companion_paddock.js",
+      "kind": "furnishing",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c9_exh_quay_bronze_bollard",
+      "relPath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p6b_c9_exh_quay_bronze_bollard.js",
+      "kind": "furnishing",
+      "action": "create_p6b"
+    }
+  ]
+}

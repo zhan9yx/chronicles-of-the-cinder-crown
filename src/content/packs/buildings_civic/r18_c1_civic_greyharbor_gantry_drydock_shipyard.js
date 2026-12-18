@@ -27,6 +27,11 @@ import {
   shadeColorHex,
 } from '../../../core/VoxelCraftKernel.js';
 import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../core/ArchitecturalRelief.js';
+import {
   paint,
   strand,
   finish,
@@ -34,7 +39,9 @@ import {
 
 export const entryId = 'c1_civic_greyharbor_gantry_drydock_shipyard';
 
-const VS = 0.12; // 120mm civic masonry, braced gantry trusses & deep facade relief
+const VS = 0.0625; // Track B 0.0625m high-resolution voxel pitch (S = 1.92x from 0.12m)
+const OLD_VS = 0.12;
+const SCALE = OLD_VS / VS;
 const GRID_W = 144; // 17.28m width (West drydock + East 3-story shipyard hall)
 const GRID_H = 126; // 15.12m height (3-story hall + gable roof + bell cupola)
 const GRID_D = 108; // 12.96m depth
@@ -52,18 +59,18 @@ const D = 96;
 const MID = Math.floor((A + B) / 2); // 105
 
 function toLocalX(gx) {
-  return +((gx - GRID_W * 0.5) * VS).toFixed(4);
+  return +((gx - GRID_W * 0.5) * OLD_VS).toFixed(4);
 }
 function toLocalY(gy) {
-  return +(gy * VS).toFixed(4);
+  return +(gy * OLD_VS).toFixed(4);
 }
 function toLocalZ(gz) {
-  return +((gz - GRID_D * 0.5) * VS).toFixed(4);
+  return +((gz - GRID_D * 0.5) * OLD_VS).toFixed(4);
 }
 
-const STORY1_M = +((FLOOR2 - GRADE) * VS).toFixed(4); // 3.36m
-const STORY2_M = +((FLOOR3 - FLOOR2) * VS).toFixed(4); // 3.36m
-const STORY3_M = +((PLATE - FLOOR3) * VS).toFixed(4); // 3.12m
+const STORY1_M = +((FLOOR2 - GRADE) * OLD_VS).toFixed(4); // 3.36m
+const STORY2_M = +((FLOOR3 - FLOOR2) * OLD_VS).toFixed(4); // 3.36m
+const STORY3_M = +((PLATE - FLOOR3) * OLD_VS).toFixed(4); // 3.12m
 
 const DOOR_W_CELLS = 16; // 1.92m clear width (>= 0.90m)
 const DOOR_H_CELLS = 22; // 2.64m clear height (>= 1.95m)
@@ -86,8 +93,8 @@ export const interiorMeta = Object.freeze({
   floors: 3,
   storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M, STORY3_M]),
   doorClearanceMeters: Object.freeze({
-    width: +(DOOR_W_CELLS * VS).toFixed(4),
-    height: +(DOOR_H_CELLS * VS).toFixed(4),
+    width: +(DOOR_W_CELLS * OLD_VS).toFixed(4),
+    height: +(DOOR_H_CELLS * OLD_VS).toFixed(4),
   }),
   doorBaseY: 0,
   door: Object.freeze({
@@ -98,8 +105,8 @@ export const interiorMeta = Object.freeze({
     heightCells: DOOR_H_CELLS,
   }),
   footprintMeters: Object.freeze([
-    +((B - A - 4) * VS).toFixed(4),
-    +((D - C - 4) * VS).toFixed(4),
+    +((B - A - 4) * OLD_VS).toFixed(4),
+    +((D - C - 4) * OLD_VS).toFixed(4),
   ]),
   rooms: Object.freeze([
     Object.freeze({
@@ -130,8 +137,8 @@ export const interiorMeta = Object.freeze({
 });
 
 function buildWaterLayoutV2(cx, cz) {
-  const lx = (gx) => +((gx - cx) * VS).toFixed(4);
-  const lz = (gz) => +((gz - cz) * VS).toFixed(4);
+  const lx = (gx) => +((gx - cx) * OLD_VS).toFixed(4);
+  const lz = (gz) => +((gz - cz) * OLD_VS).toFixed(4);
   return Object.freeze({
     version: 2,
     pools: Object.freeze([
@@ -349,21 +356,80 @@ function carveArchWindowX(g, xWall, y0, cz, wHalf, h, trimCol, sillCol, wallDir)
   g.box(xWall, y0, cz, xWall + 1, y0 + h - 1, cz + 1, trimCol);
 }
 
-export function build(id = entryId, ctx = {}) {
-  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
 
-  const stoneBase = makeCourseAshlar(0x4b535e, 0x67717e);
-  const stoneUpper = makeCourseAshlar(0x6d7580, 0x8b949e);
-  const limestone = 0xb6b9b4;
-  const slateRoof = 0x35404d;
-  const slateTrim = 0x27303b;
-  const oakMain = 0x6f4d30;
-  const oakDark = 0x4a311d;
-  const oakLight = 0x8d6642;
-  const ironDark = 0x262c34;
-  const ironMid = 0x454f5e;
-  const brassGold = paint('metal', 0xd6a642);
-  const brassDeep = 0x946b22;
+function makeScaledGrid(realGrid, scale, oldW, oldH, oldD, offX = 0) {
+  const sx0 = (v) => Math.round((v - offX) * scale);
+  const sx1 = (v) => Math.round((v - offX + 1) * scale) - 1;
+  const s0 = (v) => Math.round(v * scale);
+  const s1 = (v) => Math.round((v + 1) * scale) - 1;
+  return {
+    dimX: oldW,
+    dimY: oldH,
+    dimZ: oldD,
+    voxelSizeMeters: realGrid.voxelSizeMeters,
+    box(x0, y0, z0, x1, y1, z1, color, materialKey) {
+      const lx0 = Math.min(x0, x1);
+      const lx1 = Math.max(x0, x1);
+      const ly0 = Math.min(y0, y1);
+      const ly1 = Math.max(y0, y1);
+      const lz0 = Math.min(z0, z1);
+      const lz1 = Math.max(z0, z1);
+      return realGrid.box(sx0(lx0), s0(ly0), s0(lz0), sx1(lx1), s1(ly1), s1(lz1), color, materialKey);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const lx0 = Math.min(x0, x1);
+      const lx1 = Math.max(x0, x1);
+      const ly0 = Math.min(y0, y1);
+      const ly1 = Math.max(y0, y1);
+      const lz0 = Math.min(z0, z1);
+      const lz1 = Math.max(z0, z1);
+      return realGrid.clearBox(sx0(lx0), s0(ly0), s0(lz0), sx1(lx1), s1(ly1), s1(lz1));
+    },
+    set(x, y, z, color, materialKey) {
+      return realGrid.box(sx0(x), s0(y), s0(z), sx1(x), s1(y), s1(z), color, materialKey);
+    },
+    clear(x, y, z) {
+      return realGrid.clearBox(sx0(x), s0(y), s0(z), sx1(x), s1(y), s1(z));
+    },
+    ellipsoid(cx, cy, cz, rx, ry, rz, color, materialKey) {
+      return realGrid.ellipsoid(
+        Math.round((cx - offX) * scale),
+        Math.round(cy * scale),
+        Math.round(cz * scale),
+        Math.max(1, Math.round(rx * scale)),
+        Math.max(1, Math.round(ry * scale)),
+        Math.max(1, Math.round(rz * scale)),
+        color,
+        materialKey
+      );
+    },
+  };
+}
+
+export function build(id = entryId, ctx = {}) {
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const isHighDetail = lodLevel === 0;
+  const OFF_X = 5;
+  const realW = 256;
+  const realH = Math.min(256, Math.round(GRID_H * SCALE));
+  const realD = Math.min(256, Math.round(GRID_D * SCALE));
+  const gReal = new VoxelCraftGrid(realW, realH, realD, { voxelSizeMeters: VS });
+  const g = makeScaledGrid(gReal, SCALE, GRID_W, GRID_H, GRID_D, OFF_X);
+
+  // Semantic material palette aligned with docs/architecture_research/semantic_material_table.json
+  // 1-voxel (0.0625m) paint() sampling for harbour stone, slate roof, maritime oak, and riveted iron/brass
+  const stoneBase = 0x565f6b; // stone_harbor_granite_dark (smooth quay apron & lower plinth)
+  const stoneUpper = isHighDetail ? paint('ashlar', 0x7a838e) : 0x7a838e; // stone_ashlar_grey
+  const limestone = isHighDetail ? paint('ashlar', 0xb6b9b4) : 0xb6b9b4; // stone_limestone_trim
+  const slateRoof = isHighDetail ? paint('tile', 0x35404d) : 0x35404d; // roof_slate_harbor
+  const slateTrim = isHighDetail ? paint('tile', 0x27303b) : 0x27303b; // roof_slate_ridge
+  const oakMain = 0x6f4d30; // timber_oak_maritime (interior decking & base)
+  const oakDark = 0x4a311d; // timber_oak_tarred
+  const oakLight = isHighDetail ? paint('timber', 0x8d6642) : 0x8d6642; // timber_oak_decking
+  const ironDark = 0x262c34; // metal_forged_iron_dark
+  const ironMid = isHighDetail ? paint('metal', 0x454f5e) : 0x454f5e; // metal_riveted_steel
+  const brassGold = isHighDetail ? paint('metal', 0xd6a642) : 0xd6a642; // metal_naval_brass
+  const brassDeep = isHighDetail ? paint('metal', 0x946b22) : 0x946b22; // metal_aged_bronze
 
   // =========================================================================
   // 1. WEST DRYDOCK WING: Stepped Stone Quay Walls, Empty Basin & Keel Blocks
@@ -590,7 +656,7 @@ export function build(id = entryId, ctx = {}) {
       carveArchWindowZ(g, wx, wy, D, 4, 14, limestone, limestone, 1);
       glassPanes.push(Object.freeze({
         position: Object.freeze([toLocalX(wx), toLocalY(wy + 7), toLocalZ(D - 1)]),
-        size: Object.freeze([+(8 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
+        size: Object.freeze([+(8 * OLD_VS).toFixed(4), +(12 * OLD_VS).toFixed(4)]),
         rotation: Object.freeze([0, 0, 0]),
         tint: 0x8cb8d4,
         opacity: 0.36,
@@ -603,7 +669,7 @@ export function build(id = entryId, ctx = {}) {
       carveArchWindowZ(g, wx, wy, C, 4, 14, limestone, limestone, -1);
       glassPanes.push(Object.freeze({
         position: Object.freeze([toLocalX(wx), toLocalY(wy + 7), toLocalZ(C + 1)]),
-        size: Object.freeze([+(8 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
+        size: Object.freeze([+(8 * OLD_VS).toFixed(4), +(12 * OLD_VS).toFixed(4)]),
         rotation: Object.freeze([0, 0, 0]),
         tint: 0x8cb8d4,
         opacity: 0.36,
@@ -615,7 +681,7 @@ export function build(id = entryId, ctx = {}) {
     carveArchWindowX(g, B, FLOOR2 + 6, wz, 4, 14, limestone, limestone, 1);
     glassPanes.push(Object.freeze({
       position: Object.freeze([toLocalX(B - 1), toLocalY(FLOOR2 + 13), toLocalZ(wz)]),
-      size: Object.freeze([+(8 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
+      size: Object.freeze([+(8 * OLD_VS).toFixed(4), +(12 * OLD_VS).toFixed(4)]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
       tint: 0x8cb8d4,
       opacity: 0.36,
@@ -728,16 +794,31 @@ export function build(id = entryId, ctx = {}) {
     }),
   ]);
 
-  let minOX = GRID_W;
+  // Track B ArchitecturalRelief framing on East Shipyard Hall Front (+Z = D) & Rear (-Z = C) portals
+  if (isHighDetail) {
+    const wfFront = wallFrame(gReal, 'front', Math.round(D * SCALE));
+    const wfRear = wallFrame(gReal, 'rear', Math.round(C * SCALE));
+    const midS = Math.round((MID - OFF_X) * SCALE);
+    const doorHalfS = Math.round(9 * SCALE);
+    const springS = Math.round(22 * SCALE);
+    steppedPier(wfFront, { center: midS - doorHalfS - 3, base: 0, spring: springS, half: 3, stone: stoneBase, trim: limestone });
+    steppedPier(wfFront, { center: midS + doorHalfS + 3, base: 0, spring: springS, half: 3, stone: stoneBase, trim: limestone });
+    archRing(wfFront, { center: midS, spring: springS, radius: doorHalfS, thickness: 3, depth: 3, stone: limestone, joint: stoneBase, key: brassGold });
+    steppedPier(wfRear, { center: midS - 18, base: 0, spring: Math.round(FLOOR2 * SCALE), half: 3, stone: stoneBase, trim: limestone });
+    steppedPier(wfRear, { center: midS + 18, base: 0, spring: Math.round(FLOOR2 * SCALE), half: 3, stone: stoneBase, trim: limestone });
+    archRing(wfRear, { center: midS, spring: Math.round(24 * SCALE), radius: 12, thickness: 3, depth: 2, stone: limestone, joint: stoneBase, key: brassGold });
+  }
+
+  let minOX = realW;
   let maxOX = -1;
-  let minOZ = GRID_D;
+  let minOZ = realD;
   let maxOZ = -1;
-  for (let y = 0; y < GRID_H; y += 1) {
-    const yOff = y * GRID_W * GRID_D;
-    for (let z = 0; z < GRID_D; z += 1) {
-      const zOff = yOff + z * GRID_W;
-      for (let x = 0; x < GRID_W; x += 1) {
-        if (!g.cells[zOff + x]) continue;
+  for (let y = 0; y < realH; y += 1) {
+    const yOff = y * realW * realD;
+    for (let z = 0; z < realD; z += 1) {
+      const zOff = yOff + z * realW;
+      for (let x = 0; x < realW; x += 1) {
+        if (!gReal.cells[zOff + x]) continue;
         if (x < minOX) minOX = x;
         if (x > maxOX) maxOX = x;
         if (z < minOZ) minOZ = z;
@@ -745,11 +826,11 @@ export function build(id = entryId, ctx = {}) {
       }
     }
   }
-  const resolvedWaterLayout = buildWaterLayoutV2((minOX + maxOX + 1) * 0.5, (minOZ + maxOZ + 1) * 0.5);
+  const resolvedWaterLayout = buildWaterLayoutV2(((minOX + maxOX + 1) * 0.5) / SCALE + OFF_X, ((minOZ + maxOZ + 1) * 0.5) / SCALE);
 
-  ctx.inspectGrid?.(g, 'root');
-  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
-  const handle = finish(id, g, effectiveCtx, {
+  ctx.inspectGrid?.(gReal, 'root');
+  const effectiveCtx = { ...ctx, lodLevel };
+  const handle = finish(id, gReal, effectiveCtx, {
     roughness: 0.78,
     metalness: 0.18,
     groundOffsetY: 0,

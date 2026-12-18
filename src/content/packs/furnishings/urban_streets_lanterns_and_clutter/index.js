@@ -61,6 +61,7 @@ import * as _p45Mod7 from './p5f_gooseneck_wall_sconce.js';
 import * as _p45Mod8 from './p5f_leaning_wall_ladder.js';
 import * as _p45Mod9 from './p5f_nightwatch_brass_gong.js';
 import * as _p45Mod10 from './p5f_twinarm_iron_lamppost.js';
+import * as _p6bMod0 from './p6b_c10_urb_irongrate_storm_drain.js';
 
 export { NINE_POLITY_IDS, URBAN_FAMILY_IDS };
 
@@ -355,6 +356,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c10_urb_leaning_wall_ladder: Object.freeze({ mod: _p45Mod8, vs: 0.025, span: Object.freeze([48, 104, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.475, y: 0.0, z: -0.325 }), max: Object.freeze({ x: 0.475, y: 2.4, z: 0.325 }) }) }),
   c10_urb_nightwatch_brass_gong: Object.freeze({ mod: _p45Mod9, vs: 0.02, span: Object.freeze([76, 112, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.76, y: 0.0, z: -0.46 }), max: Object.freeze({ x: 0.76, y: 2.24, z: 0.46 }) }) }),
   c10_urb_twinarm_iron_lamppost: Object.freeze({ mod: _p45Mod10, vs: 0.025, span: Object.freeze([72, 140, 32]), bounds: Object.freeze({ min: Object.freeze({ x: -0.7125, y: 0.0, z: -0.2875 }), max: Object.freeze({ x: 0.7125, y: 3.075, z: 0.2875 }) }) }),
+  c10_urb_irongrate_storm_drain: Object.freeze({ mod: _p6bMod0, vs: 0.012, span: Object.freeze([112, 44, 84]), bounds: Object.freeze({ min: Object.freeze({ x: -0.624, y: 0, z: -0.456 }), max: Object.freeze({ x: 0.624, y: 0.516, z: 0.456 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

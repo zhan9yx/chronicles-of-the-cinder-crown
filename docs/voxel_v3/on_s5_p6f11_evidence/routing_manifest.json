@@ -1,0 +1,31 @@
+{
+  "wave": "P6F11",
+  "track": "C",
+  "baselineRef": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "entries": [
+    {
+      "id": "c2_qf_saga_node_2_labyrinth_mill_journal",
+      "relPath": "src/content/packs/quests_factions/p6f_c2_qf_saga_node_2_labyrinth_mill_journal.js",
+      "packDir": "src/content/packs/quests_factions",
+      "note": "prop"
+    },
+    {
+      "id": "c2_qf_saga_node_3_appraised_hero_chronometer",
+      "relPath": "src/content/packs/quests_factions/p6f_c2_qf_saga_node_3_appraised_hero_chronometer.js",
+      "packDir": "src/content/packs/quests_factions",
+      "note": "prop"
+    },
+    {
+      "id": "c6_mhe_track_shadow_strigibear",
+      "relPath": "src/content/packs/monsters/mh_monster_ecology_parts/p6f_c6_mhe_track_shadow_strigibear.js",
+      "packDir": "src/content/packs/monsters/mh_monster_ecology_parts",
+      "note": "prop"
+    },
+    {
+      "id": "c6_mhe_track_obsidian_boar",
+      "relPath": "src/content/packs/monsters/mh_monster_ecology_parts/p6f_c6_mhe_track_obsidian_boar.js",
+      "packDir": "src/content/packs/monsters/mh_monster_ecology_parts",
+      "note": "prop"
+    }
+  ]
+}

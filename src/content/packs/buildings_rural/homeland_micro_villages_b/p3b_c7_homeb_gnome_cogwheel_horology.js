@@ -1,22 +1,20 @@
 /**
  * @file src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_gnome_cogwheel_horology.js
- * Phase 3 (Wave P3B01 Seat 2) Standalone Architectural Module:
+ * Phase 3 (Wave P3B01 Seat 2) + Unified Variant B 0.0625m In-Place Sculpting Upgrade:
  * `c7_homeb_gnome_cogwheel_horology` - 侏儒齿轮钟表工坊
  * (Gnome Cogwheel Horology Shop).
  *
- * Phase 3 P3B Engineering Guarantees:
+ * Variant B 0.0625m Engineering Guarantees:
  *  1. Real separable named movable child submesh `cogwheel_main_dial` built from its own
- *     `VoxelCraftGrid` with real voxel `buffers` and mounted on `handle.object3D`, ensuring
- *     `handle.object3D.getObjectByName('cogwheel_main_dial')` returns real geometry buffers.
+ *     `VoxelCraftGrid` at 0.0625m scale with real voxel `buffers` and mounted on `handle.object3D`.
  *  2. True continuous walkable interior oak staircase connecting Story 1 and Story 2 with
  *     >= 2.0m clear headroom along every step and both landings (`levels_disconnected = 0`),
  *     plus pure empty walkable 2-story workshop shell (zero baked indoor clutter).
  *  3. Top-level static exports (`entryId`, `spec`, `facadePlan`, `interiorMeta`,
  *     `furnishingMeta`, `kineticParts`, `atomicSpec`, `build`) passing `readAtomicSpec()`
- *     statically without calling `build()`.
- *  4. Flush ground seating (`bufMinY === 0`, `groundOffsetY === 0`), `0 < LOD1 < LOD0 <= 300k`,
- *     true hollowed unobstructed entrances (`g.clearBox`, zero blocking glass), compliant
- *     `glassPanes` and `clothParts`, zero detached cells.
+ *     statically without calling `build()`, with `compactStructure: true` in `spec`.
+ *  4. Full `paint()` surface brushes + `ArchitecturalRelief` (`wallFrame`, `archRing`,
+ *     `steppedPier`) pilasters, portal arches, exposed eave rafters, and corbelled chimney cap.
  */
 
 import { Vector3, Quaternion } from 'three';
@@ -28,39 +26,47 @@ import {
   paint,
   finish,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  archRing,
+  steppedPier,
+  wallFrame,
+} from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_homeb_gnome_cogwheel_horology';
 
-const VS = 0.10; // 100mm gnome brass-and-copper clockwork horology craft
-const GRID_W = 132; // 13.20m width
-const GRID_H = 122; // 12.20m height (2-story horology shop + verdigris roof + bell spire)
-const GRID_D = 114; // 11.40m depth
+const S = 1.6;
+const sc = (v) => Math.round(v * S);
 
-const GRADE = 0; // Flush ground seating at Y = 0
-const FLOOR2 = 34; // Story 1 ceiling = 3.40m
-const PLATE = 64; // Story 2 eave plate = 6.40m
+const VS = 0.0625;  // 1/16m (6.25cm) gnome brass-and-copper clockwork horology craft
+const GRID_W = 211; // 13.1875m width
+const GRID_H = 195; // 12.1875m height
+const GRID_D = 182; // 11.375m depth
 
-// Main building footprint bounds
-const A = 20; // West outer wall
-const B = 112; // East outer wall
-const C = 16; // North rear wall
-const D = 98; // South street wall
-const MID = Math.floor((A + B) / 2); // 66
+const GRADE = 0;    // Flush ground seating at Y = 0
+const FLOOR2 = 54;  // Story 1 ceiling = 3.375m
+const PLATE = 102;  // Story 2 eave plate = 6.375m
+
+// Main building footprint bounds (scaled by S=1.6)
+const A = 32;  // West outer wall
+const B = 179; // East outer wall
+const C = 26;  // North rear wall
+const D = 157; // South street wall
+const MID = Math.floor((A + B) / 2); // 105
 
 // Unobstructed main South entrance portal (gx = MID, gz = D)
 const DOOR_CX = MID;
-const DOOR_W_CELLS = 16; // 1.60m clear width
-const DOOR_H_CELLS = 24; // 2.40m clear height
+const DOOR_W_CELLS = 26; // 1.625m clear width
+const DOOR_H_CELLS = 38; // 2.375m clear height
 
 // Unobstructed rear North service doorway (gx = MID, gz = C)
-const REAR_DOOR_W_CELLS = 14; // 1.40m clear width
-const REAR_DOOR_H_CELLS = 23; // 2.30m clear height
+const REAR_DOOR_W_CELLS = 22; // 1.375m clear width
+const REAR_DOOR_H_CELLS = 37; // 2.3125m clear height
 
-// Rotating brass cogwheel main dial center on South gable (gx = MID, gy = 76, gz = D + 3)
+// Rotating brass cogwheel main dial center on South gable
 const DIAL_NODE = 'cogwheel_main_dial';
 const DIAL_VX = MID;
-const DIAL_VY = 76;
-const DIAL_VZ = D + 3;
+const DIAL_VY = 122;
+const DIAL_VZ = D + 5;
 
 function toLocalX(gx) {
   return +((gx - GRID_W * 0.5) * VS).toFixed(4);
@@ -78,7 +84,7 @@ const DIAL_PIVOT_WORLD = Object.freeze([
   toLocalZ(DIAL_VZ),
 ]);
 
-const STORY1_M = +((FLOOR2 - GRADE) * VS).toFixed(4); // 3.40m
+const STORY1_M = +((FLOOR2 - GRADE) * VS).toFixed(4); // 3.375m
 const STORY2_M = +((PLATE - FLOOR2) * VS).toFixed(4); // 3.00m
 
 export const facadePlan = Object.freeze({
@@ -112,8 +118,8 @@ export const interiorMeta = Object.freeze({
     heightCells: DOOR_H_CELLS,
   }),
   footprintMeters: Object.freeze([
-    +((B - A - 6) * VS).toFixed(4),
-    +((D - C - 6) * VS).toFixed(4),
+    +((B - A - 10) * VS).toFixed(4),
+    +((D - C - 10) * VS).toFixed(4),
   ]),
   rooms: Object.freeze([
     Object.freeze({
@@ -183,41 +189,41 @@ const INTERACTION_SOCKETS = Object.freeze([
     kind: 'control',
     label: '校准巨型黄铜齿轮主表盘发条',
     part: DIAL_NODE,
-    approachLocal: makeSocketPose(toLocalX(MID + 14), 0, toLocalZ(D + 9), Math.PI),
-    contactLocal: makeSocketPose(toLocalX(MID + 14), 1.35, toLocalZ(D + 3), Math.PI),
-    exitLocal: makeSocketPose(toLocalX(MID + 14), 0, toLocalZ(D + 12), 0),
+    approachLocal: makeSocketPose(toLocalX(MID + 22), 0, toLocalZ(D + 14), Math.PI),
+    contactLocal: makeSocketPose(toLocalX(MID + 22), 1.35, toLocalZ(D + 5), Math.PI),
+    exitLocal: makeSocketPose(toLocalX(MID + 22), 0, toLocalZ(D + 19), 0),
   }),
   Object.freeze({
     id: 'sock_horology_front_portal',
     kind: 'door',
     label: '步入侏儒齿轮钟表工坊正门',
-    approachLocal: makeSocketPose(toLocalX(DOOR_CX), 0, toLocalZ(D + 9), Math.PI),
+    approachLocal: makeSocketPose(toLocalX(DOOR_CX), 0, toLocalZ(D + 14), Math.PI),
     contactLocal: makeSocketPose(toLocalX(DOOR_CX), 0, toLocalZ(D), Math.PI),
-    exitLocal: makeSocketPose(toLocalX(DOOR_CX), 0, toLocalZ(D - 9), Math.PI),
+    exitLocal: makeSocketPose(toLocalX(DOOR_CX), 0, toLocalZ(D - 14), Math.PI),
   }),
   Object.freeze({
     id: 'sock_horology_rear_door',
     kind: 'door',
     label: '穿过钟表工坊后院检修门',
-    approachLocal: makeSocketPose(toLocalX(DOOR_CX), 0, toLocalZ(C - 9), 0),
+    approachLocal: makeSocketPose(toLocalX(DOOR_CX), 0, toLocalZ(C - 14), 0),
     contactLocal: makeSocketPose(toLocalX(DOOR_CX), 0, toLocalZ(C), 0),
-    exitLocal: makeSocketPose(toLocalX(DOOR_CX), 0, toLocalZ(C + 9), 0),
+    exitLocal: makeSocketPose(toLocalX(DOOR_CX), 0, toLocalZ(C + 14), 0),
   }),
   Object.freeze({
     id: 'sock_horology_timetable_plaque',
     kind: 'text',
     label: '查阅钟表工坊报时与修表价目牌',
-    approachLocal: makeSocketPose(toLocalX(DOOR_CX - 14), 0, toLocalZ(D + 8), Math.PI),
-    contactLocal: makeSocketPose(toLocalX(DOOR_CX - 14), 1.4, toLocalZ(D + 2), Math.PI),
-    exitLocal: makeSocketPose(toLocalX(DOOR_CX - 14), 0, toLocalZ(D + 11), 0),
+    approachLocal: makeSocketPose(toLocalX(DOOR_CX - 22), 0, toLocalZ(D + 13), Math.PI),
+    contactLocal: makeSocketPose(toLocalX(DOOR_CX - 22), 1.4, toLocalZ(D + 3), Math.PI),
+    exitLocal: makeSocketPose(toLocalX(DOOR_CX - 22), 0, toLocalZ(D + 18), 0),
   }),
   Object.freeze({
     id: 'sock_horology_bench_station',
     kind: 'station',
     label: '使用齿轮擒纵精密校时工位',
-    approachLocal: makeSocketPose(toLocalX(MID - 22), 0, toLocalZ(56), 0),
-    contactLocal: makeSocketPose(toLocalX(MID - 26), 0, toLocalZ(56), -Math.PI * 0.5),
-    exitLocal: makeSocketPose(toLocalX(MID - 18), 0, toLocalZ(56), Math.PI * 0.5),
+    approachLocal: makeSocketPose(toLocalX(MID - 35), 0, toLocalZ(sc(56)), 0),
+    contactLocal: makeSocketPose(toLocalX(MID - 42), 0, toLocalZ(sc(56)), -Math.PI * 0.5),
+    exitLocal: makeSocketPose(toLocalX(MID - 29), 0, toLocalZ(sc(56)), Math.PI * 0.5),
   }),
 ]);
 
@@ -255,14 +261,14 @@ export const atomicSpec = Object.freeze({
       id: 'horology_timetable_plaque',
       kind: 'text',
       socket: 'sock_horology_timetable_plaque',
-      at: Object.freeze([toLocalX(DOOR_CX - 14), 1.4, toLocalZ(D + 2)]),
+      at: Object.freeze([toLocalX(DOOR_CX - 22), 1.4, toLocalZ(D + 3)]),
     }),
     Object.freeze({
       id: 'horology_calibration_station',
       kind: 'station',
       domain: 'horology',
       socket: 'sock_horology_bench_station',
-      at: Object.freeze([toLocalX(MID - 26), 0, toLocalZ(56)]),
+      at: Object.freeze([toLocalX(MID - 42), 0, toLocalZ(sc(56))]),
     }),
   ]),
 });
@@ -275,6 +281,7 @@ export const spec = Object.freeze({
   category: 'building',
   baseClass: 'LeasablePremisesArchetypeBase',
   buildingRole: 'gnome_horology_workshop',
+  compactStructure: true,
   stories: 2,
   floors: 2,
   groundOffsetY: 0,
@@ -319,78 +326,88 @@ const PAL = Object.freeze({
 });
 
 /**
- * Carve a recessed copper-and-oak horology window on a North/South facade.
+ * Carve a deep-recessed copper-and-oak horology window on a North/South facade.
  */
 function carveWindowNS(g, cx, y0, y1, wallZ, halfW, matFrame, matTrim) {
-  g.clearBox(cx - halfW, y0, wallZ - 3, cx + halfW, y1, wallZ + 3);
-  g.box(cx - halfW - 1, y0 - 1, wallZ - 1, cx + halfW + 1, y0, wallZ + 2, matTrim);
-  g.box(cx - halfW - 1, y1, wallZ - 1, cx + halfW + 1, y1 + 1, wallZ + 2, matTrim);
-  g.box(cx - halfW - 1, y0, wallZ - 1, cx - halfW, y1, wallZ + 1, matFrame);
-  g.box(cx + halfW, y0, wallZ - 1, cx + halfW + 1, y1, wallZ + 1, matFrame);
-  g.box(cx, y0 + 1, wallZ, cx, y1 - 1, wallZ, matFrame);
+  g.clearBox(cx - halfW, y0, wallZ - 5, cx + halfW, y1, wallZ + 5);
+  g.box(cx - halfW - 2, y0 - 2, wallZ - 2, cx + halfW + 2, y0, wallZ + 3, matTrim);
+  g.box(cx - halfW - 2, y1, wallZ - 2, cx + halfW + 2, y1 + 2, wallZ + 3, matTrim);
+  g.box(cx - halfW - 2, y0, wallZ - 2, cx - halfW, y1, wallZ + 2, matFrame);
+  g.box(cx + halfW, y0, wallZ - 2, cx + halfW + 2, y1, wallZ + 2, matFrame);
+  const my = Math.floor((y0 + y1) * 0.5);
+  g.box(cx, y0 + 1, wallZ, cx + 1, y1 - 1, wallZ, matFrame);
+  g.box(cx - halfW + 1, my, wallZ, cx + halfW - 1, my, wallZ, matFrame);
 }
 
 /**
- * Carve a recessed copper-and-oak horology window on an East/West facade.
+ * Carve a deep-recessed copper-and-oak horology window on an East/West facade.
  */
 function carveWindowEW(g, wallX, y0, y1, cz, halfW, matFrame, matTrim) {
-  g.clearBox(wallX - 3, y0, cz - halfW, wallX + 3, y1, cz + halfW);
-  g.box(wallX - 1, y0 - 1, cz - halfW - 1, wallX + 2, y0, cz + halfW + 1, matTrim);
-  g.box(wallX - 1, y1, cz - halfW - 1, wallX + 2, y1 + 1, cz + halfW + 1, matTrim);
-  g.box(wallX - 1, y0, cz - halfW - 1, wallX + 1, y1, cz - halfW, matFrame);
-  g.box(wallX - 1, y0, cz + halfW, wallX + 1, y1, cz + halfW + 1, matFrame);
-  g.box(wallX, y0 + 1, cz, wallX, y1 - 1, cz, matFrame);
+  g.clearBox(wallX - 5, y0, cz - halfW, wallX + 5, y1, cz + halfW);
+  g.box(wallX - 2, y0 - 2, cz - halfW - 2, wallX + 3, y0, cz + halfW + 2, matTrim);
+  g.box(wallX - 2, y1, cz - halfW - 2, wallX + 3, y1 + 2, cz + halfW + 2, matTrim);
+  g.box(wallX - 2, y0, cz - halfW - 2, wallX + 2, y1, cz - halfW, matFrame);
+  g.box(wallX - 2, y0, cz + halfW, wallX + 2, y1, cz + halfW + 2, matFrame);
+  const my = Math.floor((y0 + y1) * 0.5);
+  g.box(wallX, y0 + 1, cz, wallX, y1 - 1, cz + 1, matFrame);
+  g.box(wallX, my, cz - halfW + 1, wallX, my, cz + halfW - 1, matFrame);
 }
 
 /**
- * Build the dedicated separable `cogwheel_main_dial` voxel grid (12-tooth brass cogwheel clock).
+ * Build the dedicated separable `cogwheel_main_dial` voxel grid (12-tooth brass cogwheel clock, 0.0625m scale).
  */
 function buildCogwheelMainDialGrid() {
-  const S = 32; // 3.20m diameter
-  const D_DIAL = 6;
-  const dg = new VoxelCraftGrid(S, S, D_DIAL, {
+  const SD = 51; // 3.1875m diameter
+  const D_DIAL = 10;
+  const dg = new VoxelCraftGrid(SD, SD, D_DIAL, {
     voxelSizeMeters: VS,
     defaultRoughness: 0.42,
   });
-  const cx = 16;
-  const cy = 16;
-  const rInner = 9.5;
-  const rRim = 12.2;
-  const rTooth = 15.2;
+  const cx = 25.5;
+  const cy = 25.5;
+  const rInner = 15.2;
+  const rRim = 19.5;
+  const rTooth = 24.3;
 
-  for (let x = 0; x < S; x++) {
-    for (let y = 0; y < S; y++) {
+  const brassP = paint('metal', PAL.brassGold);
+  const bronzeP = paint('metal', PAL.bronzeMid);
+  const copperP = paint('metal', PAL.copperWarm);
+  const ironP = paint('metal', PAL.ironDark);
+  const faceP = paint('plaster', PAL.clockFace);
+
+  for (let x = 0; x < SD; x++) {
+    for (let y = 0; y < SD; y++) {
       const dx = x - cx + 0.5;
       const dy = y - cy + 0.5;
       const r = Math.hypot(dx, dy);
       const ang = Math.atan2(dy, dx);
 
-      // Central ivory clock face backing plate
       if (r <= rInner) {
-        dg.set(x, y, 2, PAL.clockFace);
+        dg.set(x, y, 3, faceP);
+        dg.set(x, y, 4, faceP);
       }
-      // Brass toothed cogwheel rim (12 crisp gear teeth)
       const toothWave = Math.cos(ang * 12);
       if (r >= rInner && r <= rRim) {
-        dg.set(x, y, 1, PAL.bronzeMid);
-        dg.set(x, y, 2, PAL.brassGold);
-        dg.set(x, y, 3, PAL.brassGold);
+        dg.set(x, y, 2, bronzeP);
+        dg.set(x, y, 3, brassP);
+        dg.set(x, y, 4, brassP);
+        dg.set(x, y, 5, brassP);
       } else if (r > rRim && r <= rTooth && toothWave > 0.25) {
-        dg.set(x, y, 1, PAL.bronzeMid);
-        dg.set(x, y, 2, PAL.brassGold);
-        dg.set(x, y, 3, PAL.brassGold);
+        dg.set(x, y, 2, bronzeP);
+        dg.set(x, y, 3, brassP);
+        dg.set(x, y, 4, brassP);
+        dg.set(x, y, 5, brassP);
       }
-      // 6 radial brass spokes + central hub boss
       const spokeWave = Math.abs(Math.sin(ang * 3));
-      if (r <= rInner && (r <= 2.6 || spokeWave < 0.16)) {
-        dg.set(x, y, 3, r <= 2.6 ? PAL.copperWarm : PAL.brassGold);
+      if (r <= rInner && (r <= 4.2 || spokeWave < 0.16)) {
+        dg.set(x, y, 5, r <= 4.2 ? copperP : brassP);
       }
     }
   }
-  // Forged-iron minute hand (pointing up) & hour hand (pointing right-up)
-  dg.box(cx - 1, cy, 4, cx, cy + 9, 4, PAL.ironDark);
-  dg.box(cx, cy - 1, 4, cx + 6, cy, 4, PAL.ironDark);
-  dg.box(cx - 1, cy - 1, 4, cx + 1, cy + 1, 5, PAL.copperWarm);
+  // Forged-iron minute hand & hour hand
+  dg.box(24, 25, 6, 26, 40, 7, ironP);
+  dg.box(25, 24, 6, 35, 26, 7, ironP);
+  dg.box(23, 23, 6, 27, 27, 8, copperP);
   return dg;
 }
 
@@ -403,217 +420,264 @@ export function build(id = entryId, ctx = {}) {
     defaultRoughness: 0.82,
   });
 
-  const sandStoneBand = (_x, y, _z) => (Math.floor(y / 4) % 2 === 0 ? PAL.sandStoneA : PAL.sandStoneB);
-  const plasterBand = (_x, y, _z) => (Math.floor(y / 6) % 2 === 0 ? PAL.plasterMain : PAL.plasterWarm);
+  const qPaint = (surface, hex) => {
+    const fn = paint(surface, hex);
+    return (x, y, z) => fn(x >> 1, y >> 1, z >> 1);
+  };
+
+  const plinthStone = qPaint('ashlar', PAL.plinthStone);
+  const floorStone = qPaint('ashlar', PAL.floorStone);
+  const sandA = paint('ashlar', PAL.sandStoneA);
+  const sandB = paint('ashlar', PAL.sandStoneB);
+  const sandStoneBand = (x, y, z) => (Math.floor(y / 6) % 2 === 0 ? sandA(x, y, z) : sandB(x, y, z));
+  const plasA = qPaint('plaster', PAL.plasterMain);
+  const plasB = qPaint('plaster', PAL.plasterWarm);
+  const plasterBand = (x, y, z) => (Math.floor(y / 10) % 2 === 0 ? plasA(x, y, z) : plasB(x, y, z));
   const quoinAshlar = paint('ashlar', PAL.quoinStone);
+  const oakDark = paint('timber', PAL.oakDark);
+  const oakMid = paint('timber', PAL.oakMid);
+  const oakStep = qPaint('timber', PAL.oakStep);
+  const verdigrisRoof = qPaint('tile', PAL.verdigrisRoof);
+  const verdigrisDark = qPaint('tile', PAL.verdigrisDark);
   const ironMetal = paint('metal', PAL.ironDark);
   const brassMetal = paint('metal', PAL.brassGold);
+  const copperMetal = paint('metal', PAL.copperWarm);
+  const furnaceBrick = paint('ashlar', PAL.furnaceBrick);
 
   // =========================================================================
-  // 1. FLUSH COBBLESTONE PLINTH & GROUND FLOOR SLAB (Y = 0..1)
+  // 1. FLUSH COBBLESTONE PLINTH & GROUND FLOOR SLAB (Y = 0..2)
   // =========================================================================
-  g.box(A, 0, C, B, 1, D, PAL.floorStone);
-  // Grounded stone aprons at front & rear entrances (Y = 0 only)
-  g.box(A + 4, 0, D, B - 4, 0, D + 9, PAL.plinthStone);
-  g.box(MID - 12, 0, C - 8, MID + 12, 0, C, PAL.plinthStone);
+  g.box(A, 0, C, B, 2, D, floorStone);
+  // Grounded stone aprons at front & rear entrances (Y = 0..1)
+  g.box(A + 6, 0, D, B - 6, 1, D + 14, plinthStone);
+  g.box(MID - 19, 0, C - 13, MID + 19, 1, C, plinthStone);
 
   // =========================================================================
   // 2. TWO-STORY HOROLOGY SHOP SHELL (STONE 1F + HALF-TIMBER 2F)
   // =========================================================================
-  const T = 3; // 300mm thick exterior walls
-  // Ground floor walls (y = 1..FLOOR2)
-  g.box(A, 1, C, B, FLOOR2, C + T, sandStoneBand);
-  g.box(A, 1, D - T, B, FLOOR2, D, sandStoneBand);
-  g.box(A, 1, C, A + T, FLOOR2, D, sandStoneBand);
-  g.box(B - T, 1, C, B, FLOOR2, D, sandStoneBand);
+  const T = 5; // 31.25cm thick exterior walls
+  g.box(A, 2, C, B, FLOOR2, C + T, sandStoneBand);
+  g.box(A, 2, D - T, B, FLOOR2, D, sandStoneBand);
+  g.box(A, 2, C, A + T, FLOOR2, D, sandStoneBand);
+  g.box(B - T, 2, C, B, FLOOR2, D, sandStoneBand);
 
-  // Stepped stone plinth & corner buttresses (y = 0..6)
-  g.box(A - 1, 0, C - 1, B + 1, 5, C + 1, PAL.plinthStone);
-  g.box(A - 1, 0, D - 1, B + 1, 5, D + 1, PAL.plinthStone);
-  g.box(A - 1, 0, C - 1, A + 1, 5, D + 1, PAL.plinthStone);
-  g.box(B - 1, 0, C - 1, B + 1, 5, D + 1, PAL.plinthStone);
+  // Stepped stone plinth & corner buttresses (y = 0..8)
+  g.box(A - 2, 0, C - 2, B + 2, 8, C + 2, plinthStone);
+  g.box(A - 2, 0, D - 2, B + 2, 8, D + 2, plinthStone);
+  g.box(A - 2, 0, C - 2, A + 2, 8, D + 2, plinthStone);
+  g.box(B - 2, 0, C - 2, B + 2, 8, D + 2, plinthStone);
 
-  // Corner stone quoins on 1F
-  for (let y = 2; y < FLOOR2; y += 6) {
-    g.box(A - 1, y, C - 1, A + 3, y + 3, C + 3, quoinAshlar);
-    g.box(B - 3, y, C - 1, B + 1, y + 3, C + 3, quoinAshlar);
-    g.box(A - 1, y, D - 3, A + 3, y + 3, D + 1, quoinAshlar);
-    g.box(B - 3, y, D - 3, B + 1, y + 3, D + 1, quoinAshlar);
+  // ArchitecturalRelief: stepped stone pilasters on all 4 facades
+  const southStamp = wallFrame(g, 'front', D);
+  const northStamp = wallFrame(g, 'rear', C);
+  const westStamp = wallFrame(g, 'left', A);
+  const eastStamp = wallFrame(g, 'right', B);
+  for (const px of [A + 4, B - 4]) {
+    steppedPier(southStamp, { center: px, base: 0, spring: 22, half: 3, stone: plinthStone, trim: quoinAshlar });
+    steppedPier(northStamp, { center: px, base: 0, spring: 22, half: 3, stone: plinthStone, trim: quoinAshlar });
+  }
+  for (const pz of [C + 28, D - 28]) {
+    steppedPier(westStamp, { center: pz, base: 0, spring: 20, half: 2, stone: plinthStone, trim: quoinAshlar });
+    steppedPier(eastStamp, { center: pz, base: 0, spring: 20, half: 2, stone: plinthStone, trim: quoinAshlar });
   }
 
-  // Oak belt-course & 2nd floor loft slab (y = FLOOR2-1..FLOOR2)
-  g.box(A - 1, FLOOR2 - 1, C - 1, B + 1, FLOOR2 + 1, D + 1, PAL.oakDark);
-  g.clearBox(A + T + 1, 2, C + T + 1, B - T - 1, FLOOR2 - 1, D - T - 1);
-  g.box(A + T, FLOOR2 - 1, C + T, B - T, FLOOR2, D - T, PAL.oakStep);
+  // Corner stone quoins on 1F
+  for (let y = 3; y < FLOOR2; y += 10) {
+    g.box(A - 2, y, C - 2, A + 5, y + 5, C + 5, quoinAshlar);
+    g.box(B - 5, y, C - 2, B + 2, y + 5, C + 5, quoinAshlar);
+    g.box(A - 2, y, D - 5, A + 5, y + 5, D + 2, quoinAshlar);
+    g.box(B - 5, y, D - 5, B + 2, y + 5, D + 2, quoinAshlar);
+  }
+
+  // Oak belt-course & 2nd floor loft slab (y = FLOOR2-2..FLOOR2)
+  g.box(A - 2, FLOOR2 - 2, C - 2, B + 2, FLOOR2 + 1, D + 2, oakDark);
+  g.clearBox(A + T + 1, 3, C + T + 1, B - T - 1, FLOOR2 - 2, D - T - 1);
+  g.box(A + T, FLOOR2 - 2, C + T, B - T, FLOOR2, D - T, oakStep);
 
   // Second story half-timbered plaster walls (y = FLOOR2+1..PLATE)
   g.box(A, FLOOR2 + 1, C, B, PLATE, C + T, plasterBand);
   g.box(A, FLOOR2 + 1, D - T, B, PLATE, D, plasterBand);
   g.box(A, FLOOR2 + 1, C, A + T, PLATE, D, plasterBand);
   g.box(B - T, FLOOR2 + 1, C, B, PLATE, D, plasterBand);
-  g.clearBox(A + T + 1, FLOOR2 + 1, C + T + 1, B - T - 1, PLATE + 8, D - T - 1);
+  g.clearBox(A + T + 1, FLOOR2 + 1, C + T + 1, B - T - 1, PLATE + 12, D - T - 1);
 
   // Half-timber posts & copper eave cornice trim
-  g.box(A - 1, PLATE - 1, C - 1, B + 1, PLATE + 1, C + 2, PAL.oakDark);
-  g.box(A - 1, PLATE - 1, D - 2, B + 1, PLATE + 1, D + 1, PAL.oakDark);
-  g.box(A - 1, PLATE - 1, C - 1, A + 2, PLATE + 1, D + 1, PAL.oakDark);
-  g.box(B - 2, PLATE - 1, C - 1, B + 1, PLATE + 1, D + 1, PAL.oakDark);
-  g.box(A - 1, FLOOR2 + 1, D, B + 1, FLOOR2 + 2, D + 1, PAL.copperWarm);
-  for (let gx = A; gx <= B; gx += 18) {
-    g.box(gx - 1, FLOOR2 + 1, C - 1, gx + 1, PLATE, C + 1, PAL.oakMid);
-    g.box(gx - 1, FLOOR2 + 1, D - 1, gx + 1, PLATE, D + 1, PAL.oakMid);
+  g.box(A - 2, PLATE - 2, C - 2, B + 2, PLATE + 1, C + 3, oakDark);
+  g.box(A - 2, PLATE - 2, D - 3, B + 2, PLATE + 1, D + 2, oakDark);
+  g.box(A - 2, PLATE - 2, C - 2, A + 3, PLATE + 1, D + 2, oakDark);
+  g.box(B - 3, PLATE - 2, C - 2, B + 2, PLATE + 1, D + 2, oakDark);
+  g.box(A - 2, FLOOR2 + 1, D, B + 2, FLOOR2 + 3, D + 2, copperMetal);
+  for (let gx = A; gx <= B; gx += 29) {
+    g.box(gx - 2, FLOOR2 + 1, C - 2, gx + 2, PLATE, C + 2, oakMid);
+    g.box(gx - 2, FLOOR2 + 1, D - 2, gx + 2, PLATE, D + 2, oakMid);
   }
-  for (let gz = C; gz <= D; gz += 16) {
-    g.box(A - 1, FLOOR2 + 1, gz - 1, A + 1, PLATE, gz + 1, PAL.oakMid);
-    g.box(B - 1, FLOOR2 + 1, gz - 1, B + 1, PLATE, gz + 1, PAL.oakMid);
+  for (let gz = C; gz <= D; gz += 26) {
+    g.box(A - 2, FLOOR2 + 1, gz - 2, A + 2, PLATE, gz + 2, oakMid);
+    g.box(B - 2, FLOOR2 + 1, gz - 2, B + 2, PLATE, gz + 2, oakMid);
   }
 
   // =========================================================================
   // 3. CONTINUOUS WALKABLE OAK STAIRCASE (1F -> 2F, HEADROOM >= 2.0M)
   // =========================================================================
-  // Runs South-to-North along East interior wall: gx = B - 16 .. B - 4 (1.20m wide)
-  // 17 steps: each step rises 2 voxels (0.20m) with tread depth 3 voxels (0.30m)
-  // Start gz = 81 (South lower landing at gz = 82..94), top step ends at gz = 31 (North upper landing at gz = 20..30)
-  const STAIR_X0 = B - 16; // 96
-  const STAIR_X1 = B - 4; // 108
-  const STAIR_START_Z = 81;
-  // Carve generous stairwell opening through Floor 2 slab (guaranteed >= 2.6m headroom over every step)
-  g.clearBox(STAIR_X0 - 1, FLOOR2 - 1, 31, STAIR_X1, PLATE - 2, STAIR_START_Z + 4);
+  const STAIR_X0 = B - 26; // 153
+  const STAIR_X1 = B - 6;  // 173
+  const STAIR_START_Z = sc(81); // 130
+  g.clearBox(STAIR_X0 - 2, FLOOR2 - 2, sc(31), STAIR_X1, PLATE - 3, STAIR_START_Z + 6);
   for (let s = 0; s < 17; s++) {
-    const stepTopY = 2 + s * 2; // 2, 4, 6, ..., 34 (flush with Floor 2 deck at y = 34)
-    const zHi = STAIR_START_Z - s * 3;
-    const zLo = zHi - 2;
-    g.box(STAIR_X0, 1, zLo, STAIR_X1, stepTopY, zHi, PAL.oakStep);
+    const stepTopY = 3 + Math.round(((s + 1) * (FLOOR2 - 3)) / 17);
+    const zHi = STAIR_START_Z - s * 5;
+    const zLo = zHi - 4;
+    g.box(STAIR_X0, 2, zLo, STAIR_X1, stepTopY, zHi, oakStep);
   }
-  // Low protective timber guardrail along West edge of upper stairwell opening (not blocking landing!)
-  g.box(STAIR_X0 - 2, FLOOR2 + 1, 33, STAIR_X0 - 1, FLOOR2 + 9, STAIR_START_Z + 4, PAL.oakDark);
+  // Low protective timber guardrail along West edge of upper stairwell opening
+  g.box(STAIR_X0 - 3, FLOOR2 + 1, sc(33), STAIR_X0 - 1, FLOOR2 + 14, STAIR_START_Z + 6, oakDark);
 
   // =========================================================================
   // 4. VERDIGRIS COPPER GABLE ROOF, OBSERVATION DOME & BELL SPIRE
   // =========================================================================
-  const ROOF_HALF_X = Math.floor((B - A) / 2) + 4; // 50
+  const ROOF_HALF_X = Math.floor((B - A) / 2) + 6; // 79
   for (let step = 0; step <= ROOF_HALF_X; step++) {
     const ry = PLATE + Math.floor(step * 0.56);
-    const xW = A - 4 + step;
-    const xE = B + 4 - step;
+    const xW = A - 6 + step;
+    const xE = B + 6 - step;
     if (xW > xE) break;
-    const roofCol = step % 4 === 0 ? PAL.verdigrisDark : PAL.verdigrisRoof;
-    g.box(xW, ry, C - 4, xW + 2, ry + 2, D + 4, roofCol);
-    g.box(xE - 2, ry, C - 4, xE, ry + 2, D + 4, roofCol);
-    // North & South gable infill walls
-    if (step >= 4 && xW + 2 < xE - 2) {
-      g.box(xW + 2, ry, C, xE - 2, ry + 1, C + T, plasterBand);
-      g.box(xW + 2, ry, D - T, xE - 2, ry + 1, D, plasterBand);
+    const roofCol = step % 6 === 0 ? verdigrisDark : verdigrisRoof;
+    g.box(xW, ry, C - 6, xW + 3, ry + 3, D + 6, roofCol);
+    g.box(xE - 3, ry, C - 6, xE, ry + 3, D + 6, roofCol);
+    if (step >= 6 && xW + 3 < xE - 3) {
+      g.box(xW + 3, ry, C, xE - 3, ry + 2, C + T, plasterBand);
+      g.box(xW + 3, ry, D - T, xE - 3, ry + 2, D, plasterBand);
     }
   }
-  const RIDGE_Y = PLATE + Math.floor(ROOF_HALF_X * 0.56); // 92
-  g.box(MID - 1, RIDGE_Y, C - 5, MID + 1, RIDGE_Y + 3, D + 5, PAL.brassGold);
+  // Exposed oak eave rafter tails along West & East roof overhangs
+  for (let rz = C - 4; rz <= D + 4; rz += 12) {
+    g.box(A - 6, PLATE - 2, rz, A, PLATE - 1, rz + 1, oakMid);
+    g.box(B, PLATE - 2, rz, B + 6, PLATE - 1, rz + 1, oakMid);
+  }
+
+  const RIDGE_Y = PLATE + Math.floor(ROOF_HALF_X * 0.56); // 146
+  g.box(MID - 2, RIDGE_Y, C - 8, MID + 2, RIDGE_Y + 5, D + 8, brassMetal);
 
   // Brass axle spindle housing protruding on South gable behind `cogwheel_main_dial`
-  g.box(DIAL_VX - 2, DIAL_VY - 2, D - 2, DIAL_VX + 2, DIAL_VY + 2, D + 2, brassMetal);
+  g.box(DIAL_VX - 3, DIAL_VY - 3, D - 3, DIAL_VX + 3, DIAL_VY + 3, D + 3, brassMetal);
 
-  // Rooftop Clockwork Observation Dome & Chiming Bronze Bell Spire (centered at MID, gz = 57)
-  const DOME_CZ = 57;
-  g.box(MID - 9, RIDGE_Y - 2, DOME_CZ - 9, MID + 9, RIDGE_Y + 4, DOME_CZ + 9, PAL.copperWarm);
-  g.box(MID - 7, RIDGE_Y + 4, DOME_CZ - 7, MID + 7, RIDGE_Y + 12, DOME_CZ + 7, PAL.verdigrisRoof);
+  // Rooftop Clockwork Observation Dome & Chiming Bronze Bell Spire
+  const DOME_CZ = sc(57); // 91
+  g.box(MID - 14, RIDGE_Y - 3, DOME_CZ - 14, MID + 14, RIDGE_Y + 6, DOME_CZ + 14, copperMetal);
+  g.box(MID - 11, RIDGE_Y + 6, DOME_CZ - 11, MID + 11, RIDGE_Y + 19, DOME_CZ + 11, verdigrisRoof);
   // Open chiming belfry posts & bronze bell
-  g.box(MID - 5, RIDGE_Y + 12, DOME_CZ - 5, MID - 4, RIDGE_Y + 20, DOME_CZ - 4, PAL.oakDark);
-  g.box(MID + 4, RIDGE_Y + 12, DOME_CZ - 5, MID + 5, RIDGE_Y + 20, DOME_CZ - 4, PAL.oakDark);
-  g.box(MID - 5, RIDGE_Y + 12, DOME_CZ + 4, MID - 4, RIDGE_Y + 20, DOME_CZ + 5, PAL.oakDark);
-  g.box(MID + 4, RIDGE_Y + 12, DOME_CZ + 4, MID + 5, RIDGE_Y + 20, DOME_CZ + 5, PAL.oakDark);
-  g.box(MID - 2, RIDGE_Y + 14, DOME_CZ - 2, MID + 2, RIDGE_Y + 18, DOME_CZ + 2, brassMetal);
-  g.box(MID - 1, RIDGE_Y + 18, DOME_CZ - 1, MID + 1, RIDGE_Y + 20, DOME_CZ + 1, ironMetal);
+  g.box(MID - 8, RIDGE_Y + 19, DOME_CZ - 8, MID - 6, RIDGE_Y + 32, DOME_CZ - 6, oakDark);
+  g.box(MID + 6, RIDGE_Y + 19, DOME_CZ - 8, MID + 8, RIDGE_Y + 32, DOME_CZ - 6, oakDark);
+  g.box(MID - 8, RIDGE_Y + 19, DOME_CZ + 6, MID - 6, RIDGE_Y + 32, DOME_CZ + 8, oakDark);
+  g.box(MID + 6, RIDGE_Y + 19, DOME_CZ + 6, MID + 8, RIDGE_Y + 32, DOME_CZ + 8, oakDark);
+  g.box(MID - 3, RIDGE_Y + 22, DOME_CZ - 3, MID + 3, RIDGE_Y + 29, DOME_CZ + 3, brassMetal);
+  g.box(MID - 2, RIDGE_Y + 29, DOME_CZ - 2, MID + 2, RIDGE_Y + 32, DOME_CZ + 2, ironMetal);
   // Spire cap & finial
-  g.box(MID - 6, RIDGE_Y + 20, DOME_CZ - 6, MID + 6, RIDGE_Y + 22, DOME_CZ + 6, PAL.verdigrisDark);
-  g.box(MID - 3, RIDGE_Y + 22, DOME_CZ - 3, MID + 3, RIDGE_Y + 25, DOME_CZ + 3, PAL.verdigrisRoof);
-  g.box(MID - 1, RIDGE_Y + 25, DOME_CZ - 1, MID + 1, RIDGE_Y + 29, DOME_CZ + 1, brassMetal);
+  g.box(MID - 10, RIDGE_Y + 32, DOME_CZ - 10, MID + 10, RIDGE_Y + 35, DOME_CZ + 10, verdigrisDark);
+  g.box(MID - 5, RIDGE_Y + 35, DOME_CZ - 5, MID + 5, RIDGE_Y + 40, DOME_CZ + 5, verdigrisRoof);
+  g.box(MID - 2, RIDGE_Y + 40, DOME_CZ - 2, MID + 2, RIDGE_Y + 46, DOME_CZ + 2, brassMetal);
 
   // =========================================================================
   // 5. WEST BRASS-SMELTING FURNACE CHIMNEY & EAST EXTERNAL DRIVE-GEAR RELIEF
   // =========================================================================
-  // West (-X) brass-smelting precision furnace & hollow vertical through-flue chimney
-  g.box(A - 12, 0, 48, A, 28, 66, PAL.furnaceBrick);
-  g.box(A - 10, 28, 50, A, 104, 64, PAL.furnaceBrick);
-  g.clearBox(A - 7, 3, 53, A - 3, 105, 61); // True hollow vertical flue
-  for (const by of [36, 56, 76, 94]) {
-    g.box(A - 11, by, 49, A, by + 1, 65, ironMetal);
+  const CHIM_Z0 = sc(48); // 77
+  const CHIM_Z1 = sc(66); // 106
+  g.box(A - 19, 0, CHIM_Z0, A, sc(28), CHIM_Z1, furnaceBrick);
+  g.box(A - 16, sc(28), CHIM_Z0 + 3, A, sc(104), CHIM_Z1 - 3, furnaceBrick);
+  g.clearBox(A - 11, 5, CHIM_Z0 + 8, A - 5, sc(105), CHIM_Z1 - 8); // True hollow vertical flue
+  for (const by of [sc(36), sc(56), sc(76), sc(94)]) {
+    g.box(A - 18, by, CHIM_Z0 + 2, A, by + 2, CHIM_Z1 - 2, ironMetal);
   }
-  g.box(A - 11, 103, 49, A + 1, 106, 65, PAL.plinthStone);
-  g.clearBox(A - 7, 103, 53, A - 3, 107, 61);
+  // Stepped corbelled stone chimney cap
+  g.box(A - 18, sc(102), CHIM_Z0 + 1, A + 1, sc(104), CHIM_Z1 - 1, quoinAshlar);
+  g.box(A - 19, sc(104), CHIM_Z0, A + 2, sc(106), CHIM_Z1, plinthStone);
+  g.clearBox(A - 11, sc(102), CHIM_Z0 + 8, A - 5, sc(107), CHIM_Z1 - 8);
 
   // East (+X) external interlocking bronze drive-gear relief & winding crank housing
-  g.box(B, 14, 52, B + 4, 28, 66, PAL.copperWarm);
-  g.box(B + 1, 16, 54, B + 5, 26, 64, brassMetal);
-  g.box(B, 28, 56, B + 3, 46, 62, ironMetal);
+  g.box(B, sc(14), sc(52), B + 6, sc(28), sc(66), copperMetal);
+  g.box(B + 2, sc(16), sc(54), B + 8, sc(26), sc(64), brassMetal);
+  g.box(B, sc(28), sc(56), B + 5, sc(46), sc(62), ironMetal);
 
   // =========================================================================
-  // 6. TRUE HOLLOWED UNOBSTRUCTED ENTRANCES & FOUR-SIDED WINDOWS
+  // 6. TRUE HOLLOWED UNOBSTRUCTED ENTRANCES (`archRing`) & FOUR-SIDED WINDOWS
   // =========================================================================
-  // Main South Street Portal (1.60m wide x 2.40m tall, zero glass, zero obstruction)
-  const doorX0 = DOOR_CX - Math.floor(DOOR_W_CELLS / 2); // 58
-  const doorX1 = doorX0 + DOOR_W_CELLS - 1; // 73
-  g.clearBox(doorX0, 2, D - 6, doorX1, 1 + DOOR_H_CELLS, D + 6);
-  g.box(doorX0 - 2, 1, D - 2, doorX0 - 1, 2 + DOOR_H_CELLS, D + 2, PAL.oakDark);
-  g.box(doorX1 + 1, 1, D - 2, doorX1 + 2, 2 + DOOR_H_CELLS, D + 2, PAL.oakDark);
-  g.box(doorX0 - 3, 2 + DOOR_H_CELLS, D - 2, doorX1 + 3, 5 + DOOR_H_CELLS, D + 3, PAL.copperWarm);
-  // Timetable & repair rate plaque beside main entrance (matched to text port)
-  g.box(DOOR_CX - 17, 11, D, DOOR_CX - 11, 17, D + 2, PAL.oakMid);
+  // Main South Street Portal
+  const doorX0 = DOOR_CX - Math.floor(DOOR_W_CELLS / 2);
+  const doorX1 = doorX0 + DOOR_W_CELLS - 1;
+  g.clearBox(doorX0, 3, D - 9, doorX1, 2 + DOOR_H_CELLS, D + 9);
+  g.box(doorX0 - 3, 2, D - 3, doorX0 - 1, 3 + DOOR_H_CELLS, D + 3, oakDark);
+  g.box(doorX1 + 1, 2, D - 3, doorX1 + 3, 3 + DOOR_H_CELLS, D + 3, oakDark);
+  archRing(southStamp, {
+    center: DOOR_CX,
+    spring: 2 + DOOR_H_CELLS - 9,
+    radius: Math.floor(DOOR_W_CELLS / 2) + 1,
+    thickness: 3,
+    depth: 3,
+    stone: copperMetal,
+    joint: ironMetal,
+    key: brassMetal,
+  });
+  g.clearBox(doorX0, 3, D - 9, doorX1, 2 + DOOR_H_CELLS, D + 9);
+  // Timetable & repair rate plaque beside main entrance
+  g.box(DOOR_CX - 27, sc(11), D, DOOR_CX - 18, sc(17), D + 3, oakMid);
 
-  // Rear North Service Doorway (1.40m wide x 2.30m tall, zero glass, zero obstruction)
-  const rearX0 = DOOR_CX - Math.floor(REAR_DOOR_W_CELLS / 2); // 59
-  const rearX1 = rearX0 + REAR_DOOR_W_CELLS - 1; // 72
-  g.clearBox(rearX0, 2, C - 6, rearX1, 1 + REAR_DOOR_H_CELLS, C + 6);
-  g.box(rearX0 - 2, 1, C - 2, rearX0 - 1, 2 + REAR_DOOR_H_CELLS, C + 2, PAL.oakDark);
-  g.box(rearX1 + 1, 1, C - 2, rearX1 + 2, 2 + REAR_DOOR_H_CELLS, C + 2, PAL.oakDark);
-  g.box(rearX0 - 3, 2 + REAR_DOOR_H_CELLS, C - 2, rearX1 + 3, 5 + REAR_DOOR_H_CELLS, C + 2, PAL.copperWarm);
+  // Rear North Service Doorway
+  const rearX0 = DOOR_CX - Math.floor(REAR_DOOR_W_CELLS / 2);
+  const rearX1 = rearX0 + REAR_DOOR_W_CELLS - 1;
+  g.clearBox(rearX0, 3, C - 9, rearX1, 2 + REAR_DOOR_H_CELLS, C + 9);
+  g.box(rearX0 - 3, 2, C - 3, rearX0 - 1, 3 + REAR_DOOR_H_CELLS, C + 3, oakDark);
+  g.box(rearX1 + 1, 2, C - 3, rearX1 + 3, 3 + REAR_DOOR_H_CELLS, C + 3, oakDark);
+  archRing(northStamp, {
+    center: DOOR_CX,
+    spring: 2 + REAR_DOOR_H_CELLS - 7,
+    radius: Math.floor(REAR_DOOR_W_CELLS / 2) + 1,
+    thickness: 2,
+    depth: 2,
+    stone: copperMetal,
+    joint: ironMetal,
+    key: brassMetal,
+  });
+  g.clearBox(rearX0, 3, C - 9, rearX1, 2 + REAR_DOOR_H_CELLS, C + 9);
 
   // Four-sided deep-recessed copper-and-oak windows (strictly away from doorways)
-  // South street facade (1F display bays + 2F flanking windows)
-  carveWindowNS(g, 38, 11, 23, D, 6, PAL.oakDark, PAL.copperWarm);
-  carveWindowNS(g, 92, 11, 23, D, 6, PAL.oakDark, PAL.copperWarm);
-  carveWindowNS(g, 38, 42, 54, D, 5, PAL.oakDark, PAL.brassGold);
-  carveWindowNS(g, 92, 42, 54, D, 5, PAL.oakDark, PAL.brassGold);
+  carveWindowNS(g, sc(38), sc(11), sc(23), D, 10, oakDark, copperMetal);
+  carveWindowNS(g, sc(92), sc(11), sc(23), D, 10, oakDark, copperMetal);
+  carveWindowNS(g, sc(38), sc(42), sc(54), D, 8, oakDark, brassMetal);
+  carveWindowNS(g, sc(92), sc(42), sc(54), D, 8, oakDark, brassMetal);
 
-  // North rear facade (1F & 2F)
-  carveWindowNS(g, 38, 11, 23, C, 5, PAL.oakDark, PAL.copperWarm);
-  carveWindowNS(g, 92, 11, 23, C, 5, PAL.oakDark, PAL.copperWarm);
-  carveWindowNS(g, 38, 42, 54, C, 5, PAL.oakDark, PAL.brassGold);
-  carveWindowNS(g, 66, 42, 54, C, 5, PAL.oakDark, PAL.brassGold);
+  carveWindowNS(g, sc(38), sc(11), sc(23), C, 8, oakDark, copperMetal);
+  carveWindowNS(g, sc(92), sc(11), sc(23), C, 8, oakDark, copperMetal);
+  carveWindowNS(g, sc(38), sc(42), sc(54), C, 8, oakDark, brassMetal);
+  carveWindowNS(g, MID, sc(42), sc(54), C, 8, oakDark, brassMetal);
 
-  // West facade (2F flanking smelting chimney)
-  carveWindowEW(g, A, 42, 54, 34, 5, PAL.oakDark, PAL.brassGold);
-  carveWindowEW(g, A, 42, 54, 80, 5, PAL.oakDark, PAL.brassGold);
+  carveWindowEW(g, A, sc(42), sc(54), sc(34), 8, oakDark, brassMetal);
+  carveWindowEW(g, A, sc(42), sc(54), sc(80), 8, oakDark, brassMetal);
 
-  // East facade (2F flanking external drive gears)
-  carveWindowEW(g, B, 42, 54, 34, 5, PAL.oakDark, PAL.brassGold);
-  carveWindowEW(g, B, 42, 54, 80, 5, PAL.oakDark, PAL.brassGold);
+  carveWindowEW(g, B, sc(42), sc(54), sc(34), 8, oakDark, brassMetal);
+  carveWindowEW(g, B, sc(42), sc(54), sc(80), 8, oakDark, brassMetal);
 
   // =========================================================================
   // 7. COMPLIANT GLASS PANES & CLOTH PARTS
   // =========================================================================
   const glassPanes = Object.freeze([
-    // South facade (4 panes)
-    Object.freeze({ position: Object.freeze([toLocalX(38), toLocalY(17), toLocalZ(D)]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xe3c284, opacity: 0.36 }),
-    Object.freeze({ position: Object.freeze([toLocalX(92), toLocalY(17), toLocalZ(D)]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xe3c284, opacity: 0.36 }),
-    Object.freeze({ position: Object.freeze([toLocalX(38), toLocalY(48), toLocalZ(D)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xa3c8d4, opacity: 0.36 }),
-    Object.freeze({ position: Object.freeze([toLocalX(92), toLocalY(48), toLocalZ(D)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xa3c8d4, opacity: 0.36 }),
-    // North facade (4 panes)
-    Object.freeze({ position: Object.freeze([toLocalX(38), toLocalY(17), toLocalZ(C)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xa3c8d4, opacity: 0.36 }),
-    Object.freeze({ position: Object.freeze([toLocalX(92), toLocalY(17), toLocalZ(C)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xa3c8d4, opacity: 0.36 }),
-    Object.freeze({ position: Object.freeze([toLocalX(38), toLocalY(48), toLocalZ(C)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xa3c8d4, opacity: 0.36 }),
-    Object.freeze({ position: Object.freeze([toLocalX(66), toLocalY(48), toLocalZ(C)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xa3c8d4, opacity: 0.36 }),
-    // West facade (2 panes)
-    Object.freeze({ position: Object.freeze([toLocalX(A), toLocalY(48), toLocalZ(34)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: 0xa3c8d4, opacity: 0.36 }),
-    Object.freeze({ position: Object.freeze([toLocalX(A), toLocalY(48), toLocalZ(80)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: 0xa3c8d4, opacity: 0.36 }),
-    // East facade (2 panes)
-    Object.freeze({ position: Object.freeze([toLocalX(B), toLocalY(48), toLocalZ(34)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: 0xa3c8d4, opacity: 0.36 }),
-    Object.freeze({ position: Object.freeze([toLocalX(B), toLocalY(48), toLocalZ(80)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: 0xa3c8d4, opacity: 0.36 }),
+    Object.freeze({ position: Object.freeze([toLocalX(sc(38)), toLocalY(sc(17)), toLocalZ(D)]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xe3c284, opacity: 0.36 }),
+    Object.freeze({ position: Object.freeze([toLocalX(sc(92)), toLocalY(sc(17)), toLocalZ(D)]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xe3c284, opacity: 0.36 }),
+    Object.freeze({ position: Object.freeze([toLocalX(sc(38)), toLocalY(sc(48)), toLocalZ(D)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xa3c8d4, opacity: 0.36 }),
+    Object.freeze({ position: Object.freeze([toLocalX(sc(92)), toLocalY(sc(48)), toLocalZ(D)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xa3c8d4, opacity: 0.36 }),
+    Object.freeze({ position: Object.freeze([toLocalX(sc(38)), toLocalY(sc(17)), toLocalZ(C)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xa3c8d4, opacity: 0.36 }),
+    Object.freeze({ position: Object.freeze([toLocalX(sc(92)), toLocalY(sc(17)), toLocalZ(C)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xa3c8d4, opacity: 0.36 }),
+    Object.freeze({ position: Object.freeze([toLocalX(sc(38)), toLocalY(sc(48)), toLocalZ(C)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xa3c8d4, opacity: 0.36 }),
+    Object.freeze({ position: Object.freeze([toLocalX(MID), toLocalY(sc(48)), toLocalZ(C)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xa3c8d4, opacity: 0.36 }),
+    Object.freeze({ position: Object.freeze([toLocalX(A), toLocalY(sc(48)), toLocalZ(sc(34))]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: 0xa3c8d4, opacity: 0.36 }),
+    Object.freeze({ position: Object.freeze([toLocalX(A), toLocalY(sc(48)), toLocalZ(sc(80))]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: 0xa3c8d4, opacity: 0.36 }),
+    Object.freeze({ position: Object.freeze([toLocalX(B), toLocalY(sc(48)), toLocalZ(sc(34))]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: 0xa3c8d4, opacity: 0.36 }),
+    Object.freeze({ position: Object.freeze([toLocalX(B), toLocalY(sc(48)), toLocalZ(sc(80))]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: 0xa3c8d4, opacity: 0.36 }),
   ]);
 
   // Teal-and-brass horology shop awnings flanking the South display bays
   const clothParts = Object.freeze([
     Object.freeze({
-      position: Object.freeze([toLocalX(38), toLocalY(28), toLocalZ(D + 2)]),
+      position: Object.freeze([toLocalX(sc(38)), toLocalY(sc(28)), toLocalZ(D + 3)]),
       size: Object.freeze([1.65, 0.90]),
       rotation: Object.freeze([-0.38, 0, 0]),
       pin: 'top',
@@ -622,7 +686,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.3,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(92), toLocalY(28), toLocalZ(D + 2)]),
+      position: Object.freeze([toLocalX(sc(92)), toLocalY(sc(28)), toLocalZ(D + 3)]),
       size: Object.freeze([1.65, 0.90]),
       rotation: Object.freeze([-0.38, 0, 0]),
       pin: 'top',
@@ -654,7 +718,6 @@ export function build(id = entryId, ctx = {}) {
     pivotOrigin: 'center',
   });
   const [px, py, pz] = DIAL_PIVOT_WORLD;
-  // Translate dial buffer vertices to world position so combined buffer minY stays >= 0
   for (const buf of dialHandle.object3D?.buffers ?? []) {
     const pos = buf?.positions;
     if (!pos) continue;

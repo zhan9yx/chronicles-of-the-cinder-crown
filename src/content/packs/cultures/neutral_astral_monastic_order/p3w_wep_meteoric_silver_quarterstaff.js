@@ -16,7 +16,6 @@
  *    the open armillary cage with a glowing astral heart (`emissive_rune`).
  */
 
-import * as THREE from 'three';
 import {
   finish,
   grid,
@@ -499,14 +498,50 @@ function sculptQuarterstaff(g) {
   }
 }
 
+function computeMinY(root, handle) {
+  let minY = Infinity;
+  const walk = (node, offsetY) => {
+    if (!node) return;
+    const py = offsetY + (typeof node.position?.y === 'number' ? node.position.y : (Array.isArray(node.position) ? node.position[1] : 0));
+    if (Array.isArray(node.buffers)) {
+      for (const b of node.buffers) {
+        if (b?.bounds?.min && Number.isFinite(b.bounds.min.y)) {
+          const v = py + b.bounds.min.y;
+          if (v < minY) minY = v;
+        } else if (b?.positions) {
+          const p = b.positions;
+          for (let i = 1; i < p.length; i += 3) {
+            const v = py + p[i];
+            if (v < minY) minY = v;
+          }
+        }
+      }
+    }
+    const arr = node.geometry?.attributes?.position?.array;
+    if (arr) {
+      for (let i = 1; i < arr.length; i += 3) {
+        const v = py + arr[i];
+        if (v < minY) minY = v;
+      }
+    }
+    if (Array.isArray(node.children)) {
+      for (const child of node.children) walk(child, py);
+    }
+  };
+  walk(root, 0);
+  if (!Number.isFinite(minY) && Number.isFinite(handle?.bounds?.min?.y)) {
+    minY = handle.bounds.min.y;
+  }
+  return minY;
+}
+
 function alignFloorToZero(handle) {
   const root = handle?.mesh ?? handle?.group ?? handle;
   if (!root || !root.isObject3D) return;
-  root.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(root);
-  if (!box.isEmpty() && Math.abs(box.min.y) > 1e-6) {
-    root.position.y -= box.min.y;
-    root.updateMatrixWorld(true);
+  const minY = computeMinY(root, handle);
+  if (Number.isFinite(minY) && Math.abs(minY) > 1e-6 && root.position && typeof root.position.y === 'number') {
+    root.position.y -= minY;
+    root.updateMatrixWorld?.(true);
   }
 }
 

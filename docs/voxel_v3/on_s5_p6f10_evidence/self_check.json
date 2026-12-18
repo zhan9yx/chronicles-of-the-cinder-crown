@@ -1,0 +1,54 @@
+{
+  "wave": "P6F10",
+  "track": "C",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c2_qf_quest_golden_belfry_unmailed_letter",
+      "relPath": "src/content/packs/quests_factions/p6f_c2_qf_quest_golden_belfry_unmailed_letter.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 8756,
+      "lod1Verts": 3516,
+      "colors": 1546,
+      "minY": 0
+    },
+    {
+      "id": "c2_qf_quest_copperanvil_stolen_blast_blueprint",
+      "relPath": "src/content/packs/quests_factions/p6f_c2_qf_quest_copperanvil_stolen_blast_blueprint.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 13372,
+      "lod1Verts": 5192,
+      "colors": 1910,
+      "minY": 0
+    },
+    {
+      "id": "c2_qf_quest_greyharbor_pearl_mutiny_ledger",
+      "relPath": "src/content/packs/quests_factions/p6f_c2_qf_quest_greyharbor_pearl_mutiny_ledger.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 9736,
+      "lod1Verts": 3380,
+      "colors": 1648,
+      "minY": 0
+    },
+    {
+      "id": "c2_qf_saga_node_1_tavern_miller_rumor",
+      "relPath": "src/content/packs/quests_factions/p6f_c2_qf_saga_node_1_tavern_miller_rumor.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 14068,
+      "lod1Verts": 5056,
+      "colors": 2381,
+      "minY": 0
+    }
+  ]
+}

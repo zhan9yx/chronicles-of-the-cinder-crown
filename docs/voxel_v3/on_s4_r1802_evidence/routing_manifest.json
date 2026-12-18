@@ -1,0 +1,30 @@
+{
+  "wave": "R1802",
+  "section": "B_R18",
+  "entries": [
+    {
+      "id": "c9_fpt_octagonal_auction_hall",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_octagonal_auction_hall.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c6_guild_river_wharf_depot",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/r18_c6_guild_river_wharf_depot.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c6_guild_stone_windmill_gristmill",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/r18_c6_guild_stone_windmill_gristmill.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c1_civic_astral_orrery_alchemical_spire",
+      "relPath": "src/content/packs/buildings_civic/r18_c1_civic_astral_orrery_alchemical_spire.js",
+      "packId": null,
+      "category": null
+    }
+  ]
+}

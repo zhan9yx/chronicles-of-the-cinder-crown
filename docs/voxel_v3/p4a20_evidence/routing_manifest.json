@@ -1,0 +1,30 @@
+{
+  "wave": "P4A20",
+  "session": "S4N_PHASE4",
+  "entries": [
+    {
+      "id": "c7_apex_gear_avalanche_sabertooth",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p4w_gear_avalanche_sabertooth.js"
+    },
+    {
+      "id": "c7_apex_gear_blacksteel_taildrake",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p4w_gear_blacksteel_taildrake.js"
+    },
+    {
+      "id": "c7_apex_gear_brimstone_twinsalamander",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p4w_gear_brimstone_twinsalamander.js"
+    },
+    {
+      "id": "c7_apex_gear_darkmagnet_armorrhino",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p4w_gear_darkmagnet_armorrhino.js"
+    }
+  ]
+}

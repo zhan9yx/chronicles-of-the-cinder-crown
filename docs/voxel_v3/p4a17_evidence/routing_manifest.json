@@ -1,0 +1,30 @@
+{
+  "wave": "P4A17",
+  "session": "S4N_PHASE4",
+  "entries": [
+    {
+      "id": "c6_mhg_wep_mist_mantis_twinblades",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_mist_mantis_twinblades.js"
+    },
+    {
+      "id": "c6_mhg_wep_obsidian_boar_warhammer",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_obsidian_boar_warhammer.js"
+    },
+    {
+      "id": "c6_mhg_wep_prism_beetle_lance",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_prism_beetle_lance.js"
+    },
+    {
+      "id": "c6_mhg_wep_redhorn_aurochs_greatsword",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_redhorn_aurochs_greatsword.js"
+    }
+  ]
+}

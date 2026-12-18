@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://de13thheeow5a"
+path="res://.godot/imported/fluid_color_copy.glsl-6a568bd79af54b54913f4542ef2b25a8.res"
+
+[deps]
+
+source_file="res://shaders/fluid_color_copy.glsl"
+dest_files=["res://.godot/imported/fluid_color_copy.glsl-6a568bd79af54b54913f4542ef2b25a8.res"]
+
+[params]
+

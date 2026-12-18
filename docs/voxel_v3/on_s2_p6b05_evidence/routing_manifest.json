@@ -1,0 +1,31 @@
+{
+  "wave": "P6B05",
+  "track": "A",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c11_trp_arc_sense_copper_floor",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6b_c11_trp_arc_sense_copper_floor.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c11_trp_quicksand_vortex_hopper",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6b_c11_trp_quicksand_vortex_hopper.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c11_trp_chain_winch_drop_gate",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6b_c11_trp_chain_winch_drop_gate.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c11_trp_weight_balance_scale_bench",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6b_c11_trp_weight_balance_scale_bench.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    }
+  ]
+}

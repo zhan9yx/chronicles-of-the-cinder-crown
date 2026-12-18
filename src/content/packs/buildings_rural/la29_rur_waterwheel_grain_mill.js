@@ -30,7 +30,8 @@
  * smooth Three.js primitives, zero fake `emissive_glass` voxels, zero baked water voxels.
  */
 
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c5_rur_waterwheel_grain_mill';
@@ -251,21 +252,22 @@ const PAL = Object.freeze({
   hearthEmber: 0xff7b24,
 });
 
+const P_MILL_STONE = paint('ashlar', PAL.wainscot); // fieldstone_millrace_masonry
+const P_WHEAT_PLASTER = paint('plaster', PAL.wallCream); // warm_lime_plaster
+const P_MILL_ROOF = paint('tile', PAL.roofTerra); // clay_mill_roof_tile
+
 function millStonework(x, y, z) {
   const m = (x * 7 + y * 13 + z * 11) % 13;
   if (m === 0 && y <= 30) return PAL.mossGreen;
-  const h = ((x >> 2) + (y >> 1) + (z >> 2)) % 3;
-  if (h === 0) return PAL.plinthMid;
-  if (h === 1) return PAL.wainscot;
-  return PAL.quoinStone;
+  return P_MILL_STONE(x, y, z);
 }
 
 function wheatPlaster(x, y, z) {
-  return (((x >> 3) + (y >> 2) + (z >> 3)) & 1) === 0 ? PAL.wallCream : PAL.wallWarm;
+  return P_WHEAT_PLASTER(x, y, z);
 }
 
 function millRoofTile(x, y, z) {
-  return (((x >> 2) + (y >> 1) + (z >> 2)) & 1) === 0 ? PAL.roofMain : PAL.roofTerra;
+  return P_MILL_ROOF(x, y, z);
 }
 
 /**

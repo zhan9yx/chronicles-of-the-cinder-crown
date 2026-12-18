@@ -1,5 +1,5 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c7_dw_camp_winch_cage_station';
 
@@ -45,6 +45,26 @@ const PALETTE = Object.freeze({
   slateBoard: 0x2d333b,
   oreBasket: 0x8f6b43,
   lampSignal: 0xffb84d,
+});
+
+// Semantic surface material shaders (1-voxel paint):
+// ashlar: cut-stone shaft collar/foundation/wainscot/winch bed | timber: bolted A-frame/walls/deck/baskets
+// metal: forged iron cage/sheave/winch drum/iron roof | plaster: tally ledger slate board
+const MAT = Object.freeze({
+  stoneDark: paint('ashlar', PALETTE.stoneDark),
+  stoneMid: paint('ashlar', PALETTE.stoneMid),
+  stoneLight: paint('ashlar', PALETTE.stoneLight),
+  timberDark: paint('timber', PALETTE.timberDark),
+  timberMid: paint('timber', PALETTE.timberMid),
+  timberWarm: paint('timber', PALETTE.timberWarm),
+  plankDeck: paint('timber', PALETTE.plankDeck),
+  ironDark: paint('metal', PALETTE.ironDark),
+  ironMid: paint('metal', PALETTE.ironMid),
+  ironSteel: paint('metal', PALETTE.ironSteel),
+  ironRoofDark: paint('metal', PALETTE.ironRoofDark),
+  ironRoofMid: paint('metal', PALETTE.ironRoofMid),
+  slateBoard: paint('plaster', PALETTE.slateBoard),
+  oreBasket: paint('timber', PALETTE.oreBasket),
 });
 
 export const facadePlan = Object.freeze({
@@ -162,18 +182,18 @@ function shiftHandleY(handle, shiftY) {
 }
 
 function buildStoneFooting(g, cx, cz, y0, y1, halfW) {
-  g.box(cx - halfW - 1, y0, cz - halfW - 1, cx + halfW + 1, y0 + 5, cz + halfW + 1, PALETTE.stoneDark);
-  g.box(cx - halfW, y0 + 5, cz - halfW, cx + halfW, y1 - 2, cz + halfW, PALETTE.stoneMid);
-  g.box(cx - halfW - 1, y1 - 2, cz - halfW - 1, cx + halfW + 1, y1, cz + halfW + 1, PALETTE.stoneLight);
+  g.box(cx - halfW - 1, y0, cz - halfW - 1, cx + halfW + 1, y0 + 5, cz + halfW + 1, MAT.stoneDark);
+  g.box(cx - halfW, y0 + 5, cz - halfW, cx + halfW, y1 - 2, cz + halfW, MAT.stoneMid);
+  g.box(cx - halfW - 1, y1 - 2, cz - halfW - 1, cx + halfW + 1, y1, cz + halfW + 1, MAT.stoneLight);
 }
 
 function buildSignalLamp(g, cx, cy, cz) {
-  g.box(cx, cy + 5, cz, cx, cy + 8, cz, PALETTE.ironDark, 'metal');
-  g.box(cx - 2, cy + 4, cz - 2, cx + 2, cy + 4, cz + 2, PALETTE.ironSteel, 'metal');
-  g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 2, cz + 2, PALETTE.ironDark, 'metal');
+  g.box(cx, cy + 5, cz, cx, cy + 8, cz, MAT.ironDark, 'metal');
+  g.box(cx - 2, cy + 4, cz - 2, cx + 2, cy + 4, cz + 2, MAT.ironSteel, 'metal');
+  g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 2, cz + 2, MAT.ironDark, 'metal');
   for (const dx of [-2, 2]) {
     for (const dz of [-2, 2]) {
-      g.box(cx + dx, cy - 1, cz + dz, cx + dx, cy + 3, cz + dz, PALETTE.ironDark, 'metal');
+      g.box(cx + dx, cy - 1, cz + dz, cx + dx, cy + 3, cz + dz, MAT.ironDark, 'metal');
     }
   }
   g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 3, cz + 1, PALETTE.lampSignal, 'emissive_lamp');
@@ -181,14 +201,14 @@ function buildSignalLamp(g, cx, cy, cz) {
 
 function carveIronControlWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
   g.clear(wx - halfW, wy - halfH, wz - 4, wx + halfW, wy + halfH, wz + 4);
-  g.box(wx - halfW - 2, wy - halfH - 2, wz - 3, wx + halfW + 2, wy - halfH - 1, wz + 3, PALETTE.ironDark, 'metal');
-  g.box(wx - halfW - 3, wy - halfH - 3, wz + outDir * 2, wx + halfW + 3, wy - halfH - 2, wz + outDir * 5, PALETTE.stoneLight);
-  g.box(wx - halfW - 2, wy + halfH + 1, wz - 3, wx + halfW + 2, wy + halfH + 3, wz + 3, PALETTE.ironDark, 'metal');
-  g.box(wx - halfW - 3, wy + halfH + 2, wz + outDir * 2, wx + halfW + 3, wy + halfH + 4, wz + outDir * 4, PALETTE.stoneDark);
-  g.box(wx - halfW - 2, wy - halfH, wz - 3, wx - halfW - 1, wy + halfH, wz + 3, PALETTE.ironDark, 'metal');
-  g.box(wx + halfW + 1, wy - halfH, wz - 3, wx + halfW + 2, wy + halfH, wz + 3, PALETTE.ironDark, 'metal');
-  g.box(wx, wy - halfH, wz - 1, wx, wy + halfH, wz + 1, PALETTE.ironMid, 'metal');
-  g.box(wx - halfW, wy, wz - 1, wx + halfW, wy, wz + 1, PALETTE.ironMid, 'metal');
+  g.box(wx - halfW - 2, wy - halfH - 2, wz - 3, wx + halfW + 2, wy - halfH - 1, wz + 3, MAT.ironDark, 'metal');
+  g.box(wx - halfW - 3, wy - halfH - 3, wz + outDir * 2, wx + halfW + 3, wy - halfH - 2, wz + outDir * 5, MAT.stoneLight);
+  g.box(wx - halfW - 2, wy + halfH + 1, wz - 3, wx + halfW + 2, wy + halfH + 3, wz + 3, MAT.ironDark, 'metal');
+  g.box(wx - halfW - 3, wy + halfH + 2, wz + outDir * 2, wx + halfW + 3, wy + halfH + 4, wz + outDir * 4, MAT.stoneDark);
+  g.box(wx - halfW - 2, wy - halfH, wz - 3, wx - halfW - 1, wy + halfH, wz + 3, MAT.ironDark, 'metal');
+  g.box(wx + halfW + 1, wy - halfH, wz - 3, wx + halfW + 2, wy + halfH, wz + 3, MAT.ironDark, 'metal');
+  g.box(wx, wy - halfH, wz - 1, wx, wy + halfH, wz + 1, MAT.ironMid, 'metal');
+  g.box(wx - halfW, wy, wz - 1, wx + halfW, wy, wz + 1, MAT.ironMid, 'metal');
 
   paneRecords.push({
     x: wx,
@@ -203,14 +223,14 @@ function carveIronControlWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecord
 
 function carveIronControlWindowX(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
   g.clear(wx - 4, wy - halfH, wz - halfW, wx + 4, wy + halfH, wz + halfW);
-  g.box(wx - 3, wy - halfH - 2, wz - halfW - 2, wx + 3, wy - halfH - 1, wz + halfW + 2, PALETTE.ironDark, 'metal');
-  g.box(wx + outDir * 2, wy - halfH - 3, wz - halfW - 3, wx + outDir * 5, wy - halfH - 2, wz + halfW + 3, PALETTE.stoneLight);
-  g.box(wx - 3, wy + halfH + 1, wz - halfW - 2, wx + 3, wy + halfH + 3, wz + halfW + 2, PALETTE.ironDark, 'metal');
-  g.box(wx + outDir * 2, wy + halfH + 2, wz - halfW - 3, wx + outDir * 4, wy + halfH + 4, wz + halfW + 3, PALETTE.stoneDark);
-  g.box(wx - 3, wy - halfH, wz - halfW - 2, wx + 3, wy + halfH, wz - halfW - 1, PALETTE.ironDark, 'metal');
-  g.box(wx - 3, wy - halfH, wz + halfW + 1, wx + 3, wy + halfH, wz + halfW + 2, PALETTE.ironDark, 'metal');
-  g.box(wx - 1, wy - halfH, wz, wx + 1, wy + halfH, wz, PALETTE.ironMid, 'metal');
-  g.box(wx - 1, wy, wz - halfW, wx + 1, wy, wz + halfW, PALETTE.ironMid, 'metal');
+  g.box(wx - 3, wy - halfH - 2, wz - halfW - 2, wx + 3, wy - halfH - 1, wz + halfW + 2, MAT.ironDark, 'metal');
+  g.box(wx + outDir * 2, wy - halfH - 3, wz - halfW - 3, wx + outDir * 5, wy - halfH - 2, wz + halfW + 3, MAT.stoneLight);
+  g.box(wx - 3, wy + halfH + 1, wz - halfW - 2, wx + 3, wy + halfH + 3, wz + halfW + 2, MAT.ironDark, 'metal');
+  g.box(wx + outDir * 2, wy + halfH + 2, wz - halfW - 3, wx + outDir * 4, wy + halfH + 4, wz + halfW + 3, MAT.stoneDark);
+  g.box(wx - 3, wy - halfH, wz - halfW - 2, wx + 3, wy + halfH, wz - halfW - 1, MAT.ironDark, 'metal');
+  g.box(wx - 3, wy - halfH, wz + halfW + 1, wx + 3, wy + halfH, wz + halfW + 2, MAT.ironDark, 'metal');
+  g.box(wx - 1, wy - halfH, wz, wx + 1, wy + halfH, wz, MAT.ironMid, 'metal');
+  g.box(wx - 1, wy, wz - halfW, wx + 1, wy, wz + halfW, MAT.ironMid, 'metal');
 
   paneRecords.push({
     x: wx,
@@ -230,27 +250,27 @@ export function build(id = entryId, ctx = {}) {
   const clothRecords = [];
 
   // 1. Grounded Cut-Stone Station Foundation & Vertical Shaft Collar Coaming (gy = 0)
-  g.box(A - 4, 0, C - 4, B + 4, GRADE, D_WALL + 4, PALETTE.stoneDark);
-  g.box(A - 3, GRADE + 1, C - 3, B + 3, FLOOR_Y - 1, D_WALL + 3, PALETTE.stoneMid);
-  g.box(A - 5, FLOOR_Y - 2, C - 5, B + 5, FLOOR_Y, D_WALL + 5, PALETTE.stoneLight);
+  g.box(A - 4, 0, C - 4, B + 4, GRADE, D_WALL + 4, MAT.stoneDark);
+  g.box(A - 3, GRADE + 1, C - 3, B + 3, FLOOR_Y - 1, D_WALL + 3, MAT.stoneMid);
+  g.box(A - 5, FLOOR_Y - 2, C - 5, B + 5, FLOOR_Y, D_WALL + 5, MAT.stoneLight);
   for (let gx = A + 6; gx <= B - 6; gx += 14) {
-    g.box(gx - 2, 0, C - 6, gx + 2, FLOOR_Y - 2, C - 4, PALETTE.stoneMid);
-    g.box(gx - 2, 0, D_WALL + 4, gx + 2, FLOOR_Y - 2, D_WALL + 6, PALETTE.stoneMid);
+    g.box(gx - 2, 0, C - 6, gx + 2, FLOOR_Y - 2, C - 4, MAT.stoneMid);
+    g.box(gx - 2, 0, D_WALL + 4, gx + 2, FLOOR_Y - 2, D_WALL + 6, MAT.stoneMid);
   }
   for (let gz = C + 6; gz <= D_WALL - 6; gz += 14) {
-    g.box(A - 6, 0, gz - 2, A - 4, FLOOR_Y - 2, gz + 2, PALETTE.stoneMid);
-    g.box(B + 4, 0, gz - 2, B + 6, FLOOR_Y - 2, gz + 2, PALETTE.stoneMid);
+    g.box(A - 6, 0, gz - 2, A - 4, FLOOR_Y - 2, gz + 2, MAT.stoneMid);
+    g.box(B + 4, 0, gz - 2, B + 6, FLOOR_Y - 2, gz + 2, MAT.stoneMid);
   }
 
   // Interior timber plank deck & hollowed vertical shaft collar pit (solid bottom at gy = 0..4)
-  g.box(A + 2, FLOOR_Y - 1, C + 2, B - 2, FLOOR_Y, D_WALL - 2, PALETTE.plankDeck);
-  g.box(SHAFT_CX - 16, 0, SHAFT_CZ - 16, SHAFT_CX + 16, FLOOR_Y + 3, SHAFT_CZ + 16, PALETTE.stoneLight);
+  g.box(A + 2, FLOOR_Y - 1, C + 2, B - 2, FLOOR_Y, D_WALL - 2, MAT.plankDeck);
+  g.box(SHAFT_CX - 16, 0, SHAFT_CZ - 16, SHAFT_CX + 16, FLOOR_Y + 3, SHAFT_CZ + 16, MAT.stoneLight);
   g.clear(SHAFT_CX - 12, 5, SHAFT_CZ - 12, SHAFT_CX + 12, FLOOR_Y + 4, SHAFT_CZ + 12);
   // Iron safety lip around shaft collar
-  g.box(SHAFT_CX - 13, FLOOR_Y + 3, SHAFT_CZ - 13, SHAFT_CX + 13, FLOOR_Y + 4, SHAFT_CZ - 12, PALETTE.ironDark, 'metal');
-  g.box(SHAFT_CX - 13, FLOOR_Y + 3, SHAFT_CZ + 12, SHAFT_CX + 13, FLOOR_Y + 4, SHAFT_CZ + 13, PALETTE.ironDark, 'metal');
-  g.box(SHAFT_CX - 13, FLOOR_Y + 3, SHAFT_CZ - 13, SHAFT_CX - 12, FLOOR_Y + 4, SHAFT_CZ + 13, PALETTE.ironDark, 'metal');
-  g.box(SHAFT_CX + 12, FLOOR_Y + 3, SHAFT_CZ - 13, SHAFT_CX + 13, FLOOR_Y + 4, SHAFT_CZ + 13, PALETTE.ironDark, 'metal');
+  g.box(SHAFT_CX - 13, FLOOR_Y + 3, SHAFT_CZ - 13, SHAFT_CX + 13, FLOOR_Y + 4, SHAFT_CZ - 12, MAT.ironDark, 'metal');
+  g.box(SHAFT_CX - 13, FLOOR_Y + 3, SHAFT_CZ + 12, SHAFT_CX + 13, FLOOR_Y + 4, SHAFT_CZ + 13, MAT.ironDark, 'metal');
+  g.box(SHAFT_CX - 13, FLOOR_Y + 3, SHAFT_CZ - 13, SHAFT_CX - 12, FLOOR_Y + 4, SHAFT_CZ + 13, MAT.ironDark, 'metal');
+  g.box(SHAFT_CX + 12, FLOOR_Y + 3, SHAFT_CZ - 13, SHAFT_CX + 13, FLOOR_Y + 4, SHAFT_CZ + 13, MAT.ironDark, 'metal');
 
   // 2. Front Loading Apron, Grounded Stone Steps & Canopy Posts
   const PORCH_Z0 = D_WALL + 2;
@@ -258,38 +278,38 @@ export function build(id = entryId, ctx = {}) {
   for (const px of [A + 4, SHAFT_CX, MID_X + 10, B - 34, B - 4]) {
     buildStoneFooting(g, px, PORCH_Z1 - 2, 0, FLOOR_Y - 1, 3);
   }
-  g.box(A + 2, 0, PORCH_Z0, B - 2, GRADE + 1, PORCH_Z1 - 3, PALETTE.stoneDark);
-  g.box(A + 1, FLOOR_Y - 2, PORCH_Z0, B - 1, FLOOR_Y, PORCH_Z1, PALETTE.timberMid);
+  g.box(A + 2, 0, PORCH_Z0, B - 2, GRADE + 1, PORCH_Z1 - 3, MAT.stoneDark);
+  g.box(A + 1, FLOOR_Y - 2, PORCH_Z0, B - 1, FLOOR_Y, PORCH_Z1, MAT.timberMid);
   for (let s = 0; s < 5; s++) {
     const syTop = FLOOR_Y - s * 4;
     const szStart = PORCH_Z1 + 1 + s * 2;
     const szEnd = PORCH_Z1 + 3 + s * 2;
-    g.box(MID_X - 4, 0, szStart, MID_X + 26, Math.max(2, syTop), szEnd, s % 2 === 0 ? PALETTE.stoneMid : PALETTE.stoneLight);
+    g.box(MID_X - 4, 0, szStart, MID_X + 26, Math.max(2, syTop), szEnd, s % 2 === 0 ? MAT.stoneMid : MAT.stoneLight);
   }
   for (const px of [A + 4, SHAFT_CX, MID_X + 10, B - 34, B - 4]) {
-    g.box(px - 2, FLOOR_Y, PORCH_Z1 - 3, px + 2, PLATE - 4, PORCH_Z1, PALETTE.timberDark);
+    g.box(px - 2, FLOOR_Y, PORCH_Z1 - 3, px + 2, PLATE - 4, PORCH_Z1, MAT.timberDark);
     for (let k = 0; k < 10; k++) {
-      g.box(px - 1, PLATE - 16 + k, PORCH_Z1 - 3 - k, px + 1, PLATE - 14 + k, PORCH_Z1 - 1 - k, PALETTE.timberMid);
+      g.box(px - 1, PLATE - 16 + k, PORCH_Z1 - 3 - k, px + 1, PLATE - 14 + k, PORCH_Z1 - 1 - k, MAT.timberMid);
     }
   }
-  g.box(A + 1, PLATE - 6, PORCH_Z1 - 4, B - 1, PLATE - 2, PORCH_Z1 + 1, PALETTE.timberDark);
+  g.box(A + 1, PLATE - 6, PORCH_Z1 - 4, B - 1, PLATE - 2, PORCH_Z1 + 1, MAT.timberDark);
 
   // 3. Thick Stone Half-Enclosed Station Walls + Heavy Bolted Timber Frame (FLOOR_Y..PLATE)
   const STONE_H = FLOOR_Y + 22;
-  g.box(A, FLOOR_Y, C, B, STONE_H, C + 3, PALETTE.stoneMid);
-  g.box(A, FLOOR_Y, D_WALL - 3, B, STONE_H, D_WALL, PALETTE.stoneMid);
-  g.box(A, FLOOR_Y, C, A + 3, STONE_H, D_WALL, PALETTE.stoneMid);
-  g.box(B - 3, FLOOR_Y, C, B, STONE_H, D_WALL, PALETTE.stoneMid);
+  g.box(A, FLOOR_Y, C, B, STONE_H, C + 3, MAT.stoneMid);
+  g.box(A, FLOOR_Y, D_WALL - 3, B, STONE_H, D_WALL, MAT.stoneMid);
+  g.box(A, FLOOR_Y, C, A + 3, STONE_H, D_WALL, MAT.stoneMid);
+  g.box(B - 3, FLOOR_Y, C, B, STONE_H, D_WALL, MAT.stoneMid);
 
-  g.box(A, STONE_H + 1, C, B, PLATE, C + 3, PALETTE.timberMid);
-  g.box(A, STONE_H + 1, D_WALL - 3, B, PLATE, D_WALL, PALETTE.timberMid);
-  g.box(A, STONE_H + 1, C, A + 3, PLATE, D_WALL, PALETTE.timberMid);
-  g.box(B - 3, STONE_H + 1, C, B, PLATE, D_WALL, PALETTE.timberMid);
+  g.box(A, STONE_H + 1, C, B, PLATE, C + 3, MAT.timberMid);
+  g.box(A, STONE_H + 1, D_WALL - 3, B, PLATE, D_WALL, MAT.timberMid);
+  g.box(A, STONE_H + 1, C, A + 3, PLATE, D_WALL, MAT.timberMid);
+  g.box(B - 3, STONE_H + 1, C, B, PLATE, D_WALL, MAT.timberMid);
 
   for (const [bandY, bandCol] of [
-    [STONE_H - 1, PALETTE.stoneLight],
-    [MID_Y + 2, PALETTE.timberDark],
-    [PLATE - 2, PALETTE.timberDark],
+    [STONE_H - 1, MAT.stoneLight],
+    [MID_Y + 2, MAT.timberDark],
+    [PLATE - 2, MAT.timberDark],
   ]) {
     g.box(A - 2, bandY, C - 2, B + 2, bandY + 2, C + 2, bandCol);
     g.box(A - 2, bandY, D_WALL - 2, B + 2, bandY + 2, D_WALL + 2, bandCol);
@@ -299,16 +319,16 @@ export function build(id = entryId, ctx = {}) {
 
   // Projecting stone buttresses & iron-bolted timber pilasters on all 4 facades
   for (const px of [A + 20, A + 44, MID_X - 8, MID_X + 22, B - 44, B - 20]) {
-    g.box(px - 2, FLOOR_Y, C - 3, px + 2, PLATE, C + 1, PALETTE.timberDark);
-    g.box(px - 2, FLOOR_Y, D_WALL - 1, px + 2, PLATE, D_WALL + 3, PALETTE.timberDark);
-    g.box(px - 2, STONE_H - 1, C - 4, px + 2, STONE_H + 2, C - 3, PALETTE.ironSteel, 'metal');
-    g.box(px - 2, STONE_H - 1, D_WALL + 3, px + 2, STONE_H + 2, D_WALL + 4, PALETTE.ironSteel, 'metal');
+    g.box(px - 2, FLOOR_Y, C - 3, px + 2, PLATE, C + 1, MAT.timberDark);
+    g.box(px - 2, FLOOR_Y, D_WALL - 1, px + 2, PLATE, D_WALL + 3, MAT.timberDark);
+    g.box(px - 2, STONE_H - 1, C - 4, px + 2, STONE_H + 2, C - 3, MAT.ironSteel, 'metal');
+    g.box(px - 2, STONE_H - 1, D_WALL + 3, px + 2, STONE_H + 2, D_WALL + 4, MAT.ironSteel, 'metal');
   }
   for (const pz of [C + 20, C + 44, MID_Z, D_WALL - 44, D_WALL - 20]) {
-    g.box(A - 3, FLOOR_Y, pz - 2, A + 1, PLATE, pz + 2, PALETTE.timberDark);
-    g.box(B - 1, FLOOR_Y, pz - 2, B + 3, PLATE, pz + 2, PALETTE.timberDark);
-    g.box(A - 4, STONE_H - 1, pz - 2, A - 3, STONE_H + 2, pz + 2, PALETTE.ironSteel, 'metal');
-    g.box(B + 3, STONE_H - 1, pz - 2, B + 4, STONE_H + 2, pz + 2, PALETTE.ironSteel, 'metal');
+    g.box(A - 3, FLOOR_Y, pz - 2, A + 1, PLATE, pz + 2, MAT.timberDark);
+    g.box(B - 1, FLOOR_Y, pz - 2, B + 3, PLATE, pz + 2, MAT.timberDark);
+    g.box(A - 4, STONE_H - 1, pz - 2, A - 3, STONE_H + 2, pz + 2, MAT.ironSteel, 'metal');
+    g.box(B + 3, STONE_H - 1, pz - 2, B + 4, STONE_H + 2, pz + 2, MAT.ironSteel, 'metal');
   }
   for (const [cx, cz] of [
     [A, C],
@@ -317,9 +337,9 @@ export function build(id = entryId, ctx = {}) {
     [B, D_WALL],
   ]) {
     buildStoneFooting(g, cx, cz, 0, FLOOR_Y + 6, 6);
-    g.box(cx - 4, FLOOR_Y + 6, cz - 4, cx + 4, PLATE + 2, cz + 4, PALETTE.timberDark);
+    g.box(cx - 4, FLOOR_Y + 6, cz - 4, cx + 4, PLATE + 2, cz + 4, MAT.timberDark);
     for (const ry of [STONE_H, MID_Y + 2, PLATE - 8]) {
-      g.box(cx - 5, ry, cz - 5, cx + 5, ry + 2, cz + 5, PALETTE.ironDark, 'metal');
+      g.box(cx - 5, ry, cz - 5, cx + 5, ry + 2, cz + 5, MAT.ironDark, 'metal');
     }
   }
 
@@ -390,32 +410,32 @@ export function build(id = entryId, ctx = {}) {
   const ROOF_STEPS = 38;
 
   for (let rz = ROOF_Z0 + 2; rz <= ROOF_Z1 - 2; rz += 8) {
-    g.box(A - 12, PLATE - 3, rz - 1, A + 2, PLATE, rz + 1, PALETTE.timberDark);
-    g.box(B - 2, PLATE - 3, rz - 1, B + 12, PLATE, rz + 1, PALETTE.timberDark);
+    g.box(A - 12, PLATE - 3, rz - 1, A + 2, PLATE, rz + 1, MAT.timberDark);
+    g.box(B - 2, PLATE - 3, rz - 1, B + 12, PLATE, rz + 1, MAT.timberDark);
   }
   for (let step = 0; step <= ROOF_STEPS; step++) {
     const ry = PLATE + step;
     const inset = Math.round((step / ROOF_STEPS) * HALF_SPAN);
     const xL = MID_X - HALF_SPAN + inset;
     const xR = MID_X + HALF_SPAN - inset;
-    const roofCol = step % 3 === 0 ? PALETTE.timberDark : step % 2 === 0 ? PALETTE.ironRoofDark : PALETTE.ironRoofMid;
+    const roofCol = step % 3 === 0 ? MAT.timberDark : step % 2 === 0 ? MAT.ironRoofDark : MAT.ironRoofMid;
     const matKey = step % 3 === 0 ? undefined : 'metal';
     g.box(xL, ry, ROOF_Z0, Math.min(xL + 4, MID_X), ry + 1, ROOF_Z1, roofCol, matKey);
     g.box(Math.max(xR - 4, MID_X), ry, ROOF_Z0, xR, ry + 1, ROOF_Z1, roofCol, matKey);
-    g.box(xL - 1, ry, ROOF_Z0, Math.min(xL + 3, MID_X), ry + 2, ROOF_Z0 + 2, PALETTE.timberDark);
-    g.box(Math.max(xR - 3, MID_X), ry, ROOF_Z0, xR + 1, ry + 2, ROOF_Z0 + 2, PALETTE.timberDark);
-    g.box(xL - 1, ry, ROOF_Z1 - 2, Math.min(xL + 3, MID_X), ry + 2, ROOF_Z1, PALETTE.timberDark);
-    g.box(Math.max(xR - 3, MID_X), ry, ROOF_Z1 - 2, xR + 1, ry + 2, ROOF_Z1, PALETTE.timberDark);
+    g.box(xL - 1, ry, ROOF_Z0, Math.min(xL + 3, MID_X), ry + 2, ROOF_Z0 + 2, MAT.timberDark);
+    g.box(Math.max(xR - 3, MID_X), ry, ROOF_Z0, xR + 1, ry + 2, ROOF_Z0 + 2, MAT.timberDark);
+    g.box(xL - 1, ry, ROOF_Z1 - 2, Math.min(xL + 3, MID_X), ry + 2, ROOF_Z1, MAT.timberDark);
+    g.box(Math.max(xR - 3, MID_X), ry, ROOF_Z1 - 2, xR + 1, ry + 2, ROOF_Z1, MAT.timberDark);
     if (xL + 4 < xR - 4) {
       const gxL = Math.max(A + 1, xL + 3);
       const gxR = Math.min(B - 1, xR - 3);
       if (gxL <= gxR) {
-        g.box(gxL, ry, C, gxR, ry, C + 3, PALETTE.timberWarm);
-        g.box(gxL, ry, D_WALL - 3, gxR, ry, D_WALL, PALETTE.timberWarm);
+        g.box(gxL, ry, C, gxR, ry, C + 3, MAT.timberWarm);
+        g.box(gxL, ry, D_WALL - 3, gxR, ry, D_WALL, MAT.timberWarm);
       }
     }
   }
-  g.box(MID_X - 3, PLATE + ROOF_STEPS - 1, ROOF_Z0 - 2, MID_X + 3, PLATE + ROOF_STEPS + 3, ROOF_Z1 + 2, PALETTE.ironDark, 'metal');
+  g.box(MID_X - 3, PLATE + ROOF_STEPS - 1, ROOF_Z0 - 2, MID_X + 3, PLATE + ROOF_STEPS + 3, ROOF_Z1 + 2, MAT.ironDark, 'metal');
 
   // Carve roof opening directly over shaft for towering A-frame headframe
   g.clear(SHAFT_CX - 15, PLATE - 2, SHAFT_CZ - 15, SHAFT_CX + 15, PLATE + ROOF_STEPS + 4, SHAFT_CZ + 15);
@@ -426,88 +446,88 @@ export function build(id = entryId, ctx = {}) {
   for (const dx of [-14, 14]) {
     for (const dz of [-14, 14]) {
       buildStoneFooting(g, SHAFT_CX + dx, SHAFT_CZ + dz, 0, FLOOR_Y + 2, 3);
-      g.box(SHAFT_CX + dx - 2, FLOOR_Y, SHAFT_CZ + dz - 2, SHAFT_CX + dx + 2, HEAD_TOP, SHAFT_CZ + dz + 2, PALETTE.timberDark);
+      g.box(SHAFT_CX + dx - 2, FLOOR_Y, SHAFT_CZ + dz - 2, SHAFT_CX + dx + 2, HEAD_TOP, SHAFT_CZ + dz + 2, MAT.timberDark);
     }
   }
   // Horizontal iron-bolted cross-braces up the headframe tower
   for (const ty of [PLATE + 8, PLATE + 26, PLATE + 44, HEAD_TOP - 4]) {
-    g.box(SHAFT_CX - 15, ty, SHAFT_CZ - 15, SHAFT_CX + 15, ty + 2, SHAFT_CZ - 13, PALETTE.timberMid);
-    g.box(SHAFT_CX - 15, ty, SHAFT_CZ + 13, SHAFT_CX + 15, ty + 2, SHAFT_CZ + 15, PALETTE.timberMid);
-    g.box(SHAFT_CX - 15, ty, SHAFT_CZ - 15, SHAFT_CX - 13, ty + 2, SHAFT_CZ + 15, PALETTE.timberMid);
-    g.box(SHAFT_CX + 13, ty, SHAFT_CZ - 15, SHAFT_CX + 15, ty + 2, SHAFT_CZ + 15, PALETTE.timberMid);
-    g.box(SHAFT_CX - 16, ty, SHAFT_CZ - 16, SHAFT_CX - 13, ty + 3, SHAFT_CZ - 13, PALETTE.ironSteel, 'metal');
-    g.box(SHAFT_CX + 13, ty, SHAFT_CZ + 13, SHAFT_CX + 16, ty + 3, SHAFT_CZ + 16, PALETTE.ironSteel, 'metal');
+    g.box(SHAFT_CX - 15, ty, SHAFT_CZ - 15, SHAFT_CX + 15, ty + 2, SHAFT_CZ - 13, MAT.timberMid);
+    g.box(SHAFT_CX - 15, ty, SHAFT_CZ + 13, SHAFT_CX + 15, ty + 2, SHAFT_CZ + 15, MAT.timberMid);
+    g.box(SHAFT_CX - 15, ty, SHAFT_CZ - 15, SHAFT_CX - 13, ty + 2, SHAFT_CZ + 15, MAT.timberMid);
+    g.box(SHAFT_CX + 13, ty, SHAFT_CZ - 15, SHAFT_CX + 15, ty + 2, SHAFT_CZ + 15, MAT.timberMid);
+    g.box(SHAFT_CX - 16, ty, SHAFT_CZ - 16, SHAFT_CX - 13, ty + 3, SHAFT_CZ - 13, MAT.ironSteel, 'metal');
+    g.box(SHAFT_CX + 13, ty, SHAFT_CZ + 13, SHAFT_CX + 16, ty + 3, SHAFT_CZ + 16, MAT.ironSteel, 'metal');
   }
   // Sloped A-frame diagonal back-legs bracing toward the winch drum on the right (+X)
   for (let s = 0; s < 32; s++) {
     const lx = SHAFT_CX + 14 + s;
     const ly = HEAD_TOP - 6 - Math.round(s * 1.45);
     if (ly >= FLOOR_Y + 10) {
-      g.box(lx - 1, ly - 1, SHAFT_CZ - 13, lx + 1, ly + 2, SHAFT_CZ - 10, PALETTE.timberDark);
-      g.box(lx - 1, ly - 1, SHAFT_CZ + 10, lx + 1, ly + 2, SHAFT_CZ + 13, PALETTE.timberDark);
+      g.box(lx - 1, ly - 1, SHAFT_CZ - 13, lx + 1, ly + 2, SHAFT_CZ - 10, MAT.timberDark);
+      g.box(lx - 1, ly - 1, SHAFT_CZ + 10, lx + 1, ly + 2, SHAFT_CZ + 13, MAT.timberDark);
     }
   }
   // Top Sheave Platform & Large Forged-Iron Sheave Pulley Wheel
-  g.box(SHAFT_CX - 17, HEAD_TOP, SHAFT_CZ - 17, SHAFT_CX + 17, HEAD_TOP + 3, SHAFT_CZ + 17, PALETTE.timberDark);
+  g.box(SHAFT_CX - 17, HEAD_TOP, SHAFT_CZ - 17, SHAFT_CX + 17, HEAD_TOP + 3, SHAFT_CZ + 17, MAT.timberDark);
   const SHEAVE_Y = HEAD_TOP + 10;
   // Iron sheave axle & wheel rim (radius 7)
-  g.box(SHAFT_CX - 2, SHEAVE_Y - 1, SHAFT_CZ - 8, SHAFT_CX + 2, SHEAVE_Y + 1, SHAFT_CZ + 8, PALETTE.ironSteel, 'metal');
+  g.box(SHAFT_CX - 2, SHEAVE_Y - 1, SHAFT_CZ - 8, SHAFT_CX + 2, SHEAVE_Y + 1, SHAFT_CZ + 8, MAT.ironSteel, 'metal');
   for (let a = 0; a < 16; a++) {
     const ang = (a / 16) * Math.PI * 2;
     const rx = Math.round(Math.cos(ang) * 7);
     const ry = Math.round(Math.sin(ang) * 7);
-    g.box(SHAFT_CX + rx - 1, SHEAVE_Y + ry - 1, SHAFT_CZ - 1, SHAFT_CX + rx + 1, SHEAVE_Y + ry + 1, SHAFT_CZ + 1, PALETTE.ironDark, 'metal');
+    g.box(SHAFT_CX + rx - 1, SHEAVE_Y + ry - 1, SHAFT_CZ - 1, SHAFT_CX + rx + 1, SHEAVE_Y + ry + 1, SHAFT_CZ + 1, MAT.ironDark, 'metal');
   }
-  g.box(SHAFT_CX - 6, SHEAVE_Y, SHAFT_CZ, SHAFT_CX + 6, SHEAVE_Y, SHAFT_CZ, PALETTE.ironMid, 'metal');
-  g.box(SHAFT_CX, SHEAVE_Y - 6, SHAFT_CZ, SHAFT_CX, SHEAVE_Y + 6, SHAFT_CZ, PALETTE.ironMid, 'metal');
+  g.box(SHAFT_CX - 6, SHEAVE_Y, SHAFT_CZ, SHAFT_CX + 6, SHEAVE_Y, SHAFT_CZ, MAT.ironMid, 'metal');
+  g.box(SHAFT_CX, SHEAVE_Y - 6, SHAFT_CZ, SHAFT_CX, SHEAVE_Y + 6, SHAFT_CZ, MAT.ironMid, 'metal');
 
   // Vertical iron hoist cable descending from sheave to suspended miner's iron cage
   const CAGE_BOT = FLOOR_Y + 8;
   const CAGE_TOP = FLOOR_Y + 36;
-  g.box(SHAFT_CX, CAGE_TOP, SHAFT_CZ, SHAFT_CX, SHEAVE_Y - 6, SHAFT_CZ, PALETTE.ironDark, 'metal');
+  g.box(SHAFT_CX, CAGE_TOP, SHAFT_CZ, SHAFT_CX, SHEAVE_Y - 6, SHAFT_CZ, MAT.ironDark, 'metal');
   // Suspended Forged-Iron Miner's Elevator Cage
-  g.box(SHAFT_CX - 9, CAGE_BOT, SHAFT_CZ - 9, SHAFT_CX + 9, CAGE_BOT + 2, SHAFT_CZ + 9, PALETTE.ironDark, 'metal');
-  g.box(SHAFT_CX - 9, CAGE_TOP - 2, SHAFT_CZ - 9, SHAFT_CX + 9, CAGE_TOP, SHAFT_CZ + 9, PALETTE.ironDark, 'metal');
+  g.box(SHAFT_CX - 9, CAGE_BOT, SHAFT_CZ - 9, SHAFT_CX + 9, CAGE_BOT + 2, SHAFT_CZ + 9, MAT.ironDark, 'metal');
+  g.box(SHAFT_CX - 9, CAGE_TOP - 2, SHAFT_CZ - 9, SHAFT_CX + 9, CAGE_TOP, SHAFT_CZ + 9, MAT.ironDark, 'metal');
   for (const dx of [-9, 0, 9]) {
     for (const dz of [-9, 9]) {
-      g.box(SHAFT_CX + dx, CAGE_BOT + 2, SHAFT_CZ + dz, SHAFT_CX + dx, CAGE_TOP - 2, SHAFT_CZ + dz, PALETTE.ironMid, 'metal');
+      g.box(SHAFT_CX + dx, CAGE_BOT + 2, SHAFT_CZ + dz, SHAFT_CX + dx, CAGE_TOP - 2, SHAFT_CZ + dz, MAT.ironMid, 'metal');
     }
   }
   for (const dx of [-9, 9]) {
-    g.box(SHAFT_CX + dx, CAGE_BOT + 2, SHAFT_CZ, SHAFT_CX + dx, CAGE_TOP - 2, SHAFT_CZ, PALETTE.ironMid, 'metal');
+    g.box(SHAFT_CX + dx, CAGE_BOT + 2, SHAFT_CZ, SHAFT_CX + dx, CAGE_TOP - 2, SHAFT_CZ, MAT.ironMid, 'metal');
   }
-  g.box(SHAFT_CX - 9, CAGE_BOT + 12, SHAFT_CZ - 9, SHAFT_CX + 9, CAGE_BOT + 13, SHAFT_CZ - 9, PALETTE.ironSteel, 'metal');
-  g.box(SHAFT_CX - 9, CAGE_BOT + 12, SHAFT_CZ + 9, SHAFT_CX + 9, CAGE_BOT + 13, SHAFT_CZ + 9, PALETTE.ironSteel, 'metal');
+  g.box(SHAFT_CX - 9, CAGE_BOT + 12, SHAFT_CZ - 9, SHAFT_CX + 9, CAGE_BOT + 13, SHAFT_CZ - 9, MAT.ironSteel, 'metal');
+  g.box(SHAFT_CX - 9, CAGE_BOT + 12, SHAFT_CZ + 9, SHAFT_CX + 9, CAGE_BOT + 13, SHAFT_CZ + 9, MAT.ironSteel, 'metal');
 
   // 8. Interior Control Room: Winch Drum Bed, Brake Lever Console, Tally Board & Ore Baskets
   // Grounded stone winch drum bed & cable-wound iron winch drum on right side
   const WINCH_X = B - 34;
   const WINCH_Z = MID_Z;
-  g.box(WINCH_X - 12, 0, WINCH_Z - 12, WINCH_X + 12, FLOOR_Y + 6, WINCH_Z + 12, PALETTE.stoneDark);
-  g.box(WINCH_X - 10, FLOOR_Y + 6, WINCH_Z - 11, WINCH_X + 10, FLOOR_Y + 18, WINCH_Z - 9, PALETTE.ironDark, 'metal');
-  g.box(WINCH_X - 10, FLOOR_Y + 6, WINCH_Z + 9, WINCH_X + 10, FLOOR_Y + 18, WINCH_Z + 11, PALETTE.ironDark, 'metal');
-  g.box(WINCH_X - 8, FLOOR_Y + 10, WINCH_Z - 9, WINCH_X + 8, FLOOR_Y + 22, WINCH_Z + 9, PALETTE.ironMid, 'metal');
-  g.box(WINCH_X - 11, FLOOR_Y + 8, WINCH_Z - 12, WINCH_X - 9, FLOOR_Y + 24, WINCH_Z - 10, PALETTE.ironSteel, 'metal');
+  g.box(WINCH_X - 12, 0, WINCH_Z - 12, WINCH_X + 12, FLOOR_Y + 6, WINCH_Z + 12, MAT.stoneDark);
+  g.box(WINCH_X - 10, FLOOR_Y + 6, WINCH_Z - 11, WINCH_X + 10, FLOOR_Y + 18, WINCH_Z - 9, MAT.ironDark, 'metal');
+  g.box(WINCH_X - 10, FLOOR_Y + 6, WINCH_Z + 9, WINCH_X + 10, FLOOR_Y + 18, WINCH_Z + 11, MAT.ironDark, 'metal');
+  g.box(WINCH_X - 8, FLOOR_Y + 10, WINCH_Z - 9, WINCH_X + 8, FLOOR_Y + 22, WINCH_Z + 9, MAT.ironMid, 'metal');
+  g.box(WINCH_X - 11, FLOOR_Y + 8, WINCH_Z - 12, WINCH_X - 9, FLOOR_Y + 24, WINCH_Z - 10, MAT.ironSteel, 'metal');
 
   // Brake Lever Console near control room front-right
   const BLX = MID_X + 20;
   const BLZ = MID_Z + 22;
-  g.box(BLX - 8, FLOOR_Y + 1, BLZ - 4, BLX + 8, FLOOR_Y + 10, BLZ + 4, PALETTE.ironDark, 'metal');
+  g.box(BLX - 8, FLOOR_Y + 1, BLZ - 4, BLX + 8, FLOOR_Y + 10, BLZ + 4, MAT.ironDark, 'metal');
   for (const lx of [BLX - 4, BLX, BLX + 4]) {
-    g.box(lx, FLOOR_Y + 10, BLZ, lx, FLOOR_Y + 20, BLZ, PALETTE.ironSteel, 'metal');
+    g.box(lx, FLOOR_Y + 10, BLZ, lx, FLOOR_Y + 20, BLZ, MAT.ironSteel, 'metal');
     g.box(lx - 1, FLOOR_Y + 20, BLZ - 1, lx + 1, FLOOR_Y + 22, BLZ + 1, PALETTE.signalRed);
   }
   // Tally Ledger Slate Board on rear interior wall
-  g.box(MID_X + 8, FLOOR_Y + 16, C + 4, MID_X + 32, FLOOR_Y + 34, C + 6, PALETTE.timberDark);
-  g.box(MID_X + 10, FLOOR_Y + 18, C + 5, MID_X + 30, FLOOR_Y + 32, C + 6, PALETTE.slateBoard);
+  g.box(MID_X + 8, FLOOR_Y + 16, C + 4, MID_X + 32, FLOOR_Y + 34, C + 6, MAT.timberDark);
+  g.box(MID_X + 10, FLOOR_Y + 18, C + 5, MID_X + 30, FLOOR_Y + 32, C + 6, MAT.slateBoard);
   // Stacked Ore Baskets along rear-right interior corner
   for (const [ox, oz] of [
     [B - 28, C + 10],
     [B - 16, C + 10],
     [B - 22, C + 22],
   ]) {
-    g.box(ox, FLOOR_Y + 1, oz, ox + 9, FLOOR_Y + 10, oz + 9, PALETTE.oreBasket);
-    g.box(ox, FLOOR_Y + 4, oz, ox + 9, FLOOR_Y + 5, oz + 9, PALETTE.ironDark, 'metal');
+    g.box(ox, FLOOR_Y + 1, oz, ox + 9, FLOOR_Y + 10, oz + 9, MAT.oreBasket);
+    g.box(ox, FLOOR_Y + 4, oz, ox + 9, FLOOR_Y + 5, oz + 9, MAT.ironDark, 'metal');
   }
 
   // 9. Shaft Warning Signal Lamps (emissive_lamp)

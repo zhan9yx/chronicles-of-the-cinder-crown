@@ -16,7 +16,8 @@
  *   dome and astronomical spire (all motion specs in kineticMetadata; kineticParts strictly empty)
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 const VS = 1 / 16;
@@ -345,6 +346,9 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
   }
 }
 
+const P_ASHLAR = paint('ashlar', 0x8e867c); // clockwork_limestone_ashlar
+const P_BRICK = paint('ashlar', 0x8a483a); // kiln_brick_belltower
+
 function setBandedAshlar(g, x0, y0, z0, x1, y1, z1, coarse) {
   const ix0 = Math.max(0, Math.floor(Math.min(x0, x1)));
   const ix1 = Math.min(W - 1, Math.floor(Math.max(x0, x1)));
@@ -353,10 +357,9 @@ function setBandedAshlar(g, x0, y0, z0, x1, y1, z1, coarse) {
   const iz0 = Math.max(0, Math.floor(Math.min(z0, z1)));
   const iz1 = Math.min(D - 1, Math.floor(Math.max(z0, z1)));
   for (let y = iy0; y <= iy1; y++) {
-    const col = pickAshlar(y, coarse);
     for (let z = iz0; z <= iz1; z++) {
       for (let x = ix0; x <= ix1; x++) {
-        g.set(x, y, z, col, undefined);
+        g.set(x, y, z, coarse ? pickAshlar(y, true) : P_ASHLAR(x, y, z), undefined);
       }
     }
   }
@@ -370,10 +373,9 @@ function setBandedBrick(g, x0, y0, z0, x1, y1, z1, coarse) {
   const iz0 = Math.max(0, Math.floor(Math.min(z0, z1)));
   const iz1 = Math.min(D - 1, Math.floor(Math.max(z0, z1)));
   for (let y = iy0; y <= iy1; y++) {
-    const col = pickBrick(y, coarse);
     for (let z = iz0; z <= iz1; z++) {
       for (let x = ix0; x <= ix1; x++) {
-        g.set(x, y, z, col, undefined);
+        g.set(x, y, z, coarse ? pickBrick(y, true) : P_BRICK(x, y, z), undefined);
       }
     }
   }

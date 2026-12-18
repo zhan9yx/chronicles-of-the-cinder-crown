@@ -1,0 +1,30 @@
+{
+  "wave": "P6A12",
+  "section": "A_P6A",
+  "entries": [
+    {
+      "id": "c4_ms_saga_oath_of_the_cinder_lists",
+      "relPath": "src/content/packs/cultures/morningstar_harvest_tourney/p6a_c4_ms_saga_oath_of_the_cinder_lists.js",
+      "packId": "pack_c4_culture_morningstar_harvest_tourney",
+      "category": "prop"
+    },
+    {
+      "id": "c4_ca_staff_master_assay_forgesmith",
+      "relPath": "src/content/packs/cultures/copperanvil_deepforge_railworks/p6a_c4_ca_staff_master_assay_forgesmith.js",
+      "packId": "pack_c4_culture_copperanvil_deepforge_railworks",
+      "category": "prop"
+    },
+    {
+      "id": "c4_it_faction_frostspine_beacon_patrol",
+      "relPath": "src/content/packs/cultures/ironthorn_frostpass_garrison/p6a_c4_it_faction_frostspine_beacon_patrol.js",
+      "packId": "pack_c4_culture_ironthorn_frostpass_garrison",
+      "category": "prop"
+    },
+    {
+      "id": "c4_as_staff_astral_cartographer_scribe",
+      "relPath": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p6a_c4_as_staff_astral_cartographer_scribe.js",
+      "packId": "pack_c4_culture_astral_order_scriptorium_sanctuary",
+      "category": "prop"
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "wave": "CR04",
+  "track": "A",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c8_rnch_snow_white_longtail_ferret",
+      "relPath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_snow_white_longtail_ferret.js",
+      "track": "A",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    },
+    {
+      "id": "c9_pet_goldstripe_dune_camel",
+      "relPath": "src/content/packs/pets/rare_color_morph_companions/p3f_goldstripe_dune_camel.js",
+      "track": "A",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    },
+    {
+      "id": "c9_pet_mapleleaf_tail_squirrel",
+      "relPath": "src/content/packs/pets/rare_color_morph_companions/p3f_mapleleaf_tail_squirrel.js",
+      "track": "A",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    },
+    {
+      "id": "c9_pet_snowfluff_lop_rabbit",
+      "relPath": "src/content/packs/pets/rare_color_morph_companions/p3f_snowfluff_lop_rabbit.js",
+      "track": "A",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    }
+  ]
+}

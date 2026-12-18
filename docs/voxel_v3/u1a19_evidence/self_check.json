@@ -1,0 +1,132 @@
+{
+  "wave": "U1A19",
+  "allPass": true,
+  "targetVS": 0.0625,
+  "results": [
+    {
+      "id": "c9_cap_fg_beast_hunt_monument",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_beast_hunt_monument.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 104268,
+      "newVerts": 214984,
+      "lod1Verts": 90932,
+      "oldColors": 3839,
+      "newUniqueColors": 4765,
+      "oldSizeM": [
+        11.3,
+        11,
+        11.3
+      ],
+      "newSizeM": [
+        11.25,
+        11,
+        11.25
+      ],
+      "maxBboxDevPct": 0.44,
+      "compactStructure": false
+    },
+    {
+      "id": "c9_cap_iv_waterwheel_furnace_arch",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_waterwheel_furnace_arch.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 137948,
+      "newVerts": 270916,
+      "lod1Verts": 179088,
+      "oldColors": 4364,
+      "newUniqueColors": 8089,
+      "oldSizeM": [
+        15.2,
+        13.5,
+        12.8
+      ],
+      "newSizeM": [
+        15.1875,
+        13.4375,
+        12.8125
+      ],
+      "maxBboxDevPct": 0.46,
+      "compactStructure": false
+    },
+    {
+      "id": "c9_cap_wb_spring_lyric_stage",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_spring_lyric_stage.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 136256,
+      "newVerts": 269488,
+      "lod1Verts": 121096,
+      "oldColors": 6476,
+      "newUniqueColors": 13644,
+      "oldSizeM": [
+        11.84,
+        10.96,
+        11.52
+      ],
+      "newSizeM": [
+        11.8125,
+        10.9375,
+        11.5
+      ],
+      "maxBboxDevPct": 0.23,
+      "compactStructure": false
+    },
+    {
+      "id": "c9_fpt_four_realms_exchange",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_four_realms_exchange.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 105320,
+      "newVerts": 156708,
+      "lod1Verts": 82516,
+      "oldColors": 4613,
+      "newUniqueColors": 5908,
+      "oldSizeM": [
+        12.1,
+        10.7,
+        10.5
+      ],
+      "newSizeM": [
+        12.0625,
+        10.6875,
+        10.6875
+      ],
+      "maxBboxDevPct": 1.79,
+      "compactStructure": false
+    },
+    {
+      "id": "c9_fpt_waterwheel_master_smithy",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_waterwheel_master_smithy.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 90872,
+      "newVerts": 171280,
+      "lod1Verts": 91380,
+      "oldColors": 5554,
+      "newUniqueColors": 7136,
+      "oldSizeM": [
+        12.4,
+        13.8,
+        10.8
+      ],
+      "newSizeM": [
+        12.375,
+        13.75,
+        10.8125
+      ],
+      "maxBboxDevPct": 0.36,
+      "compactStructure": false
+    }
+  ]
+}

@@ -28,7 +28,9 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, tile, forged_metal, brass, emissive_lamp via 1-voxel paint()
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_homeb_duergar_blackstone_kiln';
 
@@ -95,6 +97,7 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   name: '灰矮人黑石焦炭高窑',
   nameEn: 'Blackstone Coke Smelting Kiln',
@@ -216,7 +219,17 @@ function hash3(x, y, z) {
   return ((n ^ (n >> 16)) >>> 0) / 4294967295;
 }
 
+const PAINT_BASALT_A = paint('ashlar', PAL.basaltA);
+const PAINT_BASALT_B = paint('ashlar', PAL.basaltB);
+const PAINT_QUOIN = paint('ashlar', PAL.basaltQuoin);
+const PAINT_IRON = paint('metal', PAL.ironDark);
+const PAINT_BRONZE = paint('metal', PAL.bronzeBright);
+const PAINT_ROOF = paint('tile', PAL.roofDark);
+
 function blockTone(base, x, y, z, amp = 0.05, sx = 6, sy = 4, sz = 6) {
+  if (base === PAL.basaltA) return PAINT_BASALT_A(x, y, z);
+  if (base === PAL.basaltB) return PAINT_BASALT_B(x, y, z);
+  if (base === PAL.roofDark) return PAINT_ROOF(x, y, z);
   const bx = Math.floor(x / sx);
   const by = Math.floor(y / sy);
   const bz = Math.floor(z / sz);
@@ -391,6 +404,11 @@ function buildKilnHallShell(g, glassPanes, clothParts) {
   for (let dy = 0; dy <= 8; dy++) {
     clearBox(g, 62 + dy, 48 + dy, z1 - 5, 90 - dy, 48 + dy, z1 + 5);
   }
+  // ArchitecturalRelief stepped entrance piers & recessed iron/bronze arch ring
+  const frontStamp = wallFrame(g, 'front', z1);
+  steppedPier(frontStamp, { center: 58, base: 20, spring: 60, half: 3, stone: PAINT_QUOIN, trim: PAINT_IRON });
+  steppedPier(frontStamp, { center: 94, base: 20, spring: 60, half: 3, stone: PAINT_QUOIN, trim: PAINT_IRON });
+  archRing(frontStamp, { center: 76, spring: 48, radius: 13, thickness: 3, depth: 4, stone: PAINT_IRON, joint: PAL.ironPlate, key: PAINT_BRONZE });
   // Heavy riveted-iron lintel beam & bronze forge crest above archway (y = 58..66)
   fillBox(g, 56, 58, z1 + 1, 96, 62, z1 + 5, PAL.ironDark, MAT_METAL);
   fillBox(g, 71, 59, z1 + 5, 81, 65, z1 + 6, PAL.bronzeBright, MAT_METAL);

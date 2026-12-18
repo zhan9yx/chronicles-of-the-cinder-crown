@@ -300,14 +300,16 @@ function buildSnowpeakHooktalonVultureRig(assetId, options = {}) {
   const { body, head, tail } = buildProfiles();
 
   const mouth = oralSculpt(head, {
-    hinge: [19.5, 31.4],
-    lip: (z) => 31.2 - (z - 19.5) * 0.16,
+    hinge: [0, 31, 19],
+    lip: (z) => 31.2 - (z - 19) * 0.16,
     tip: 29.6,
     baleen: false,
     skin: (x, y, z, ny) => shadeHeadBeak(x, y, z, ny),
     gum: PAL.gum,
     palate: PAL.palate,
     tongue: PAL.tongue,
+    lodStep: lodLevel >= 1 ? 2 : 1,
+    voxelSize: VOXEL_SIZE,
   });
 
   const kernel = rig(
@@ -395,12 +397,7 @@ function buildSnowpeakHooktalonVultureRig(assetId, options = {}) {
   // 5. Bare vulture head, brow ridges, fierce red eyes & steeply hooked golden beak
   const headPlug = loftSocketPlug(head, 15, -1, 0.32, 2);
   part('head', 'neck_0', [0, 32, 16], [-10, 22, 12], [10, 42, 34], (draw) => {
-    mouth.upper(draw, {
-      skin: (x, y, z, ny) => shadeHeadBeak(x, y, z, ny),
-      gum: PAL.gum,
-      palate: PAL.palate,
-      throat: PAL.throat,
-    });
+    draw.loft(head, 15, 30, mouth.upper);
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeBareNeck(x, y, z, ny));
 
     // Steeply hooked golden-amber carrion beak tip curving downward
@@ -436,13 +433,11 @@ function buildSnowpeakHooktalonVultureRig(assetId, options = {}) {
 
   // 6. Articulated lower beak mandible via oralSculpt
   part('jaw', 'head', [0, 30, 19], [-6, 24, 16], [6, 34, 32], (draw) => {
-    mouth.lower(draw, {
-      skin: (x, y, z, ny) => shadeHeadBeak(x, y, z, ny),
-      gum: PAL.gum,
-      tongue: PAL.tongue,
-      throat: PAL.throat,
+    draw.loft(head, 19, 30, mouth.lower);
+    mouth.condyle(draw, {
+      lodStep: lodLevel >= 1 ? 2 : 1,
+      bounds: { lo: [-6, 24, 16], hi: [6, 34, 32] },
     });
-    mouth.condyle(draw, PAL.bareFold);
     // Solid lower golden beak keel so LOD1 remains crisp and non-empty
     fillCapsule(
       draw,

@@ -41,6 +41,23 @@ import * as _p45Mod11 from './p5r_sty_twin_fish_split_map.js';
 import * as _p45Mod12 from './p5r_sty_veinsilver_quench_notes.js';
 import * as _p45Mod13 from './p5r_sty_veteran_iron_medal_case.js';
 import * as _p45Mod14 from './p5r_sty_waxdrip_cipher_parchment.js';
+import * as _p6fMod0 from './p6f_c11_sty_alchemy_hazard_plaque.js';
+import * as _p6fMod1 from './p6f_c11_sty_belled_stray_pigeon_cage.js';
+import * as _p6fMod2 from './p6f_c11_sty_cellar_hidden_ledger.js';
+import * as _p6fMod3 from './p6f_c11_sty_century_shop_heirloom_sign.js';
+import * as _p6fMod4 from './p6f_c11_sty_child_crayon_treasure_map.js';
+import * as _p6fMod5 from './p6f_c11_sty_faded_bounty_poster_board.js';
+import * as _p6fMod6 from './p6f_c11_sty_forged_tax_copper_seal.js';
+import * as _p6fMod7 from './p6f_c11_sty_horologist_gear_draft.js';
+import * as _p6fMod8 from './p6f_c11_sty_lost_ale_yeast_crock.js';
+import * as _p6fMod9 from './p6f_c11_sty_neighbor_truce_wine_flagon.js';
+import * as _p6fMod10 from './p6f_c11_sty_nightwatch_lost_whistle.js';
+import * as _p6fMod11 from './p6f_c11_sty_orchard_grafting_slate.js';
+import * as _p6fMod12 from './p6f_c11_sty_pawnshop_redeem_tally.js';
+import * as _p6fMod13 from './p6f_c11_sty_royal_bakery_secret_folio.js';
+import * as _p6fMod14 from './p6f_c11_sty_snapped_bolt_lockpick_set.js';
+import * as _p6fMod15 from './p6f_c11_sty_torn_dual_dye_formula.js';
+import * as _p6fMod16 from './p6f_c11_sty_unbroken_wax_home_letter.js';
 
 export const PACK_ID = 'pack_c11_living_world_story_props_and_clues';
 export const PACK_VERSION = '1.0.0';
@@ -194,6 +211,23 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c11_sty_veinsilver_quench_notes: Object.freeze({ mod: _p45Mod12, vs: 0.01, span: Object.freeze([54, 18, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.24, y: 0.0, z: -0.145 }), max: Object.freeze({ x: 0.24, y: 0.12, z: 0.145 }) }) }),
   c11_sty_veteran_iron_medal_case: Object.freeze({ mod: _p45Mod13, vs: 0.004, span: Object.freeze([60, 44, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1075, y: 0.0, z: -0.0975 }), max: Object.freeze({ x: 0.1075, y: 0.19, z: 0.0975 }) }) }),
   c11_sty_waxdrip_cipher_parchment: Object.freeze({ mod: _p45Mod14, vs: 0.004, span: Object.freeze([68, 30, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -0.155, y: 0.0, z: -0.1125 }), max: Object.freeze({ x: 0.155, y: 0.12, z: 0.1125 }) }) }),
+  c11_sty_alchemy_hazard_plaque: Object.freeze({ mod: _p6fMod0, vs: 0.014, span: Object.freeze([46, 66, 24]), bounds: Object.freeze({ min: Object.freeze({ x: -0.294, y: 0, z: -0.112 }), max: Object.freeze({ x: 0.294, y: 0.91, z: 0.112 }) }) }),
+  c11_sty_belled_stray_pigeon_cage: Object.freeze({ mod: _p6fMod1, vs: 0.01, span: Object.freeze([45, 64, 45]), bounds: Object.freeze({ min: Object.freeze({ x: -0.165, y: 0, z: -0.165 }), max: Object.freeze({ x: 0.165, y: 0.64, z: 0.165 }) }) }),
+  c11_sty_cellar_hidden_ledger: Object.freeze({ mod: _p6fMod2, vs: 0.008, span: Object.freeze([59, 34, 47]), bounds: Object.freeze({ min: Object.freeze({ x: -0.212, y: 0, z: -0.156 }), max: Object.freeze({ x: 0.212, y: 0.192, z: 0.156 }) }) }),
+  c11_sty_century_shop_heirloom_sign: Object.freeze({ mod: _p6fMod3, vs: 0.016, span: Object.freeze([64, 56, 20]), bounds: Object.freeze({ min: Object.freeze({ x: -0.496, y: 0, z: -0.112 }), max: Object.freeze({ x: 0.496, y: 0.896, z: 0.112 }) }) }),
+  c11_sty_child_crayon_treasure_map: Object.freeze({ mod: _p6fMod4, vs: 0.009, span: Object.freeze([56, 24, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2295, y: 0, z: -0.1485 }), max: Object.freeze({ x: 0.2295, y: 0.135, z: 0.1485 }) }) }),
+  c11_sty_faded_bounty_poster_board: Object.freeze({ mod: _p6fMod5, vs: 0.016, span: Object.freeze([75, 114, 35]), bounds: Object.freeze({ min: Object.freeze({ x: -0.52, y: 0, z: -0.216 }), max: Object.freeze({ x: 0.52, y: 1.824, z: 0.216 }) }) }),
+  c11_sty_forged_tax_copper_seal: Object.freeze({ mod: _p6fMod6, vs: 0.008, span: Object.freeze([55, 44, 39]), bounds: Object.freeze({ min: Object.freeze({ x: -0.204, y: 0, z: -0.132 }), max: Object.freeze({ x: 0.204, y: 0.32, z: 0.132 }) }) }),
+  c11_sty_horologist_gear_draft: Object.freeze({ mod: _p6fMod7, vs: 0.01, span: Object.freeze([54, 40, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.24, y: 0, z: -0.17 }), max: Object.freeze({ x: 0.24, y: 0.37, z: 0.17 }) }) }),
+  c11_sty_lost_ale_yeast_crock: Object.freeze({ mod: _p6fMod8, vs: 0.011, span: Object.freeze([40, 48, 40]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1705, y: 0, z: -0.1705 }), max: Object.freeze({ x: 0.1705, y: 0.517, z: 0.1705 }) }) }),
+  c11_sty_neighbor_truce_wine_flagon: Object.freeze({ mod: _p6fMod9, vs: 0.009, span: Object.freeze([54, 40, 40]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1845, y: 0, z: -0.1665 }), max: Object.freeze({ x: 0.1845, y: 0.351, z: 0.1665 }) }) }),
+  c11_sty_nightwatch_lost_whistle: Object.freeze({ mod: _p6fMod10, vs: 0.009, span: Object.freeze([48, 24, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1755, y: 0, z: -0.1575 }), max: Object.freeze({ x: 0.1755, y: 0.207, z: 0.1575 }) }) }),
+  c11_sty_orchard_grafting_slate: Object.freeze({ mod: _p6fMod11, vs: 0.011, span: Object.freeze([50, 46, 38]), bounds: Object.freeze({ min: Object.freeze({ x: -0.231, y: 0, z: -0.154 }), max: Object.freeze({ x: 0.231, y: 0.506, z: 0.154 }) }) }),
+  c11_sty_pawnshop_redeem_tally: Object.freeze({ mod: _p6fMod12, vs: 0.01, span: Object.freeze([56, 24, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.26, y: 0, z: -0.2 }), max: Object.freeze({ x: 0.26, y: 0.12, z: 0.2 }) }) }),
+  c11_sty_royal_bakery_secret_folio: Object.freeze({ mod: _p6fMod13, vs: 0.009, span: Object.freeze([48, 32, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.18, y: 0, z: -0.153 }), max: Object.freeze({ x: 0.18, y: 0.144, z: 0.153 }) }) }),
+  c11_sty_snapped_bolt_lockpick_set: Object.freeze({ mod: _p6fMod14, vs: 0.009, span: Object.freeze([54, 22, 40]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2295, y: 0, z: -0.162 }), max: Object.freeze({ x: 0.2295, y: 0.108, z: 0.162 }) }) }),
+  c11_sty_torn_dual_dye_formula: Object.freeze({ mod: _p6fMod15, vs: 0.01, span: Object.freeze([58, 22, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.28, y: 0, z: -0.21 }), max: Object.freeze({ x: 0.28, y: 0.11, z: 0.21 }) }) }),
+  c11_sty_unbroken_wax_home_letter: Object.freeze({ mod: _p6fMod16, vs: 0.008, span: Object.freeze([54, 22, 40]), bounds: Object.freeze({ min: Object.freeze({ x: -0.208, y: 0, z: -0.136 }), max: Object.freeze({ x: 0.208, y: 0.152, z: 0.136 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

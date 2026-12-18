@@ -1,0 +1,31 @@
+{
+  "wave": "LAA17",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c7_homeb_catfolk_treetop_lookout_lodge",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la24_catfolk_treetop_lookout_lodge.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c7_homeb_giantkin_cedar_longhall",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la24_giantkin_cedar_longhall.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c7_homeb_lizardfolk_fen_dugout_landing",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la24_lizardfolk_fen_dugout_landing.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c6_homeland_human_birch_farmhouse",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/la24_human_birch_farmhouse.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

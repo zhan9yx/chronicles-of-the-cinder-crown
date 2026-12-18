@@ -1,0 +1,114 @@
+{
+  "wave": "LAA30",
+  "track": "D",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c3_pi_bld_palm_thatch_pearl_diver_lodge",
+      "wave": "LAA30",
+      "track": "D",
+      "relPath": "src/content/packs/cultures/pelagic_eight_isles/la32_pi_bld_palm_thatch_pearl_diver_lodge.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 153156,
+        "lod1Verts": 75692,
+        "colors": 2883,
+        "sizeM": [
+          11.4375,
+          9.9375,
+          10.6875
+        ],
+        "minY": -1.25
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_fest_autumn_pumpkin_arcade",
+      "wave": "LAA30",
+      "track": "D",
+      "relPath": "src/content/packs/cultures/seasonal_festivals_and_fairs/la29_fest_autumn_pumpkin_arcade.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 112384,
+        "lod1Verts": 47644,
+        "colors": 2090,
+        "sizeM": [
+          9.3125,
+          9.4375,
+          7.6875
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_fest_spring_bunting_gate",
+      "wave": "LAA30",
+      "track": "D",
+      "relPath": "src/content/packs/cultures/seasonal_festivals_and_fairs/la29_fest_spring_bunting_gate.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 60040,
+        "lod1Verts": 32904,
+        "colors": 1946,
+        "sizeM": [
+          11.3125,
+          10.3125,
+          5.1875
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_fest_winter_solstice_pavilion",
+      "wave": "LAA30",
+      "track": "D",
+      "relPath": "src/content/packs/cultures/seasonal_festivals_and_fairs/la30_fest_winter_solstice_pavilion.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 186292,
+        "lod1Verts": 77580,
+        "colors": 2345,
+        "sizeM": [
+          10.625,
+          10.5625,
+          10.625
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

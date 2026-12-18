@@ -1,0 +1,132 @@
+{
+  "wave": "U1A15",
+  "allPass": true,
+  "targetVS": 0.0625,
+  "results": [
+    {
+      "id": "c7_town_quarry_t3",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_quarry_t3.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 57360,
+      "newVerts": 149856,
+      "lod1Verts": 74668,
+      "oldColors": 1999,
+      "newUniqueColors": 5167,
+      "oldSizeM": [
+        10,
+        10.32,
+        7.28
+      ],
+      "newSizeM": [
+        9.9375,
+        10.3125,
+        7.3125
+      ],
+      "maxBboxDevPct": 0.63,
+      "compactStructure": false
+    },
+    {
+      "id": "c7_town_tavern_t3",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_tavern_t3.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 79628,
+      "newVerts": 176056,
+      "lod1Verts": 107852,
+      "oldColors": 1552,
+      "newUniqueColors": 5648,
+      "oldSizeM": [
+        13.36,
+        12.8,
+        8.72
+      ],
+      "newSizeM": [
+        13.3125,
+        12.8125,
+        8.6875
+      ],
+      "maxBboxDevPct": 0.37,
+      "compactStructure": false
+    },
+    {
+      "id": "c8_dwb_mech_centennial_throne_dais",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p4s2_mech_centennial_throne_dais.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 115216,
+      "newVerts": 184044,
+      "lod1Verts": 83240,
+      "oldColors": 4337,
+      "newUniqueColors": 5251,
+      "oldSizeM": [
+        10.32,
+        9.12,
+        10.64
+      ],
+      "newSizeM": [
+        10.3125,
+        9.1875,
+        10.5625
+      ],
+      "maxBboxDevPct": 0.74,
+      "compactStructure": false
+    },
+    {
+      "id": "c8_shop_heavy_armor_fitting_hall",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p3b_c8_shop_heavy_armor_fitting_hall.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 74280,
+      "newVerts": 177332,
+      "lod1Verts": 81308,
+      "oldColors": 1731,
+      "newUniqueColors": 5773,
+      "oldSizeM": [
+        9.68,
+        10.88,
+        7.6
+      ],
+      "newSizeM": [
+        9.625,
+        10.875,
+        7.5625
+      ],
+      "maxBboxDevPct": 0.57,
+      "compactStructure": false
+    },
+    {
+      "id": "c8_shop_irongrate_exchange_house",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p3b_c8_shop_irongrate_exchange_house.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 62720,
+      "newVerts": 183140,
+      "lod1Verts": 83756,
+      "oldColors": 1624,
+      "newUniqueColors": 5077,
+      "oldSizeM": [
+        9.28,
+        9.84,
+        7.04
+      ],
+      "newSizeM": [
+        9.375,
+        9.875,
+        7.125
+      ],
+      "maxBboxDevPct": 1.21,
+      "compactStructure": false
+    }
+  ]
+}

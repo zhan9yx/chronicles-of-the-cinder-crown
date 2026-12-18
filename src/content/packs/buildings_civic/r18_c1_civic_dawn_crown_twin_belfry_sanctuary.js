@@ -25,7 +25,9 @@ import { MASTER, finish, grid, lockRoof, paint } from '../../../core/VoxelV3Surf
 
 export const entryId = 'c1_civic_dawn_crown_twin_belfry_sanctuary';
 
-const VS = 1 / 8; // 0.125m exact binary fraction (hits 180k-260k LOD0 budget cleanly)
+const VS = 0.0625; // Track B 0.0625m high-resolution voxel pitch (S = 2x from 0.125m)
+const OLD_VS = 1 / 8;
+const SCALE = OLD_VS / VS;
 const DIM_X = 148;
 const DIM_Y = 166;
 const DIM_Z = 136;
@@ -47,15 +49,15 @@ const TOWER_Z = 98;
 const BELL_YOKE_Y = 130;
 
 export const facadePlan = Object.freeze({
-  a: PLAN_A,
-  b: PLAN_B,
-  c: PLAN_C,
-  d: PLAN_D,
-  mid: PLAN_MID,
-  grade: GRADE,
-  floor1: FLOOR_1,
-  floor2: FLOOR_2,
-  plate: PLATE,
+  a: Math.round(PLAN_A * SCALE),
+  b: Math.round(PLAN_B * SCALE),
+  c: Math.round(PLAN_C * SCALE),
+  d: Math.round(PLAN_D * SCALE),
+  mid: Math.round(PLAN_MID * SCALE),
+  grade: Math.round(GRADE * SCALE),
+  floor1: Math.round(FLOOR_1 * SCALE),
+  floor2: Math.round(FLOOR_2 * SCALE),
+  plate: Math.round(PLATE * SCALE),
   stories: 2,
 });
 
@@ -64,32 +66,32 @@ export const interiorMeta = Object.freeze({
   stories: 2,
   floors: 2,
   storyHeightsMeters: Object.freeze([
-    +((FLOOR_2 - FLOOR_1) * VS).toFixed(4),
-    +((PLATE - FLOOR_2) * VS).toFixed(4),
+    +((FLOOR_2 - FLOOR_1) * OLD_VS).toFixed(4),
+    +((PLATE - FLOOR_2) * OLD_VS).toFixed(4),
   ]),
   door: Object.freeze({
     face: 'front',
     x: PLAN_MID,
     y: FLOOR_1,
     z: PLAN_D,
-    widthMeters: +(17 * VS).toFixed(4), // 2.125m >= 0.90m
-    heightMeters: +(24 * VS).toFixed(4), // 3.000m >= 1.95m
+    widthMeters: +(17 * OLD_VS).toFixed(4), // 2.125m >= 0.90m
+    heightMeters: +(24 * OLD_VS).toFixed(4), // 3.000m >= 1.95m
   }),
   rooms: Object.freeze([
     Object.freeze({
       id: 'sanctuary_grand_nave',
       name: '一层高耸中殿与侧廊',
       story: 1,
-      floorY: +(FLOOR_1 * VS).toFixed(4),
-      ceilingY: +((FLOOR_2 - 2) * VS).toFixed(4),
+      floorY: +(FLOOR_1 * OLD_VS).toFixed(4),
+      ceilingY: +((FLOOR_2 - 2) * OLD_VS).toFixed(4),
       boundsVoxels: Object.freeze({ x0: PLAN_A + 3, x1: PLAN_B - 3, z0: PLAN_C + 3, z1: PLAN_D - 3 }),
     }),
     Object.freeze({
       id: 'choir_organ_gallery',
       name: '二层唱诗班与管风琴回廊',
       story: 2,
-      floorY: +(FLOOR_2 * VS).toFixed(4),
-      ceilingY: +((PLATE - 2) * VS).toFixed(4),
+      floorY: +(FLOOR_2 * OLD_VS).toFixed(4),
+      ceilingY: +((PLATE - 2) * OLD_VS).toFixed(4),
       boundsVoxels: Object.freeze({ x0: PLAN_A + 3, x1: PLAN_B - 3, z0: PLAN_C + 3, z1: PLAN_D - 3 }),
     }),
   ]),
@@ -110,15 +112,15 @@ export const spec = Object.freeze({
   minY: 0,
   footprintW: 16,
   footprintD: 15,
-  heightM: +(162 * VS).toFixed(3),
+  heightM: +(162 * OLD_VS).toFixed(3),
   tags: Object.freeze(['civic', 'landmark', 'sanctuary', 'belfry', 'cathedral', 'r18_rework']),
 });
 
 function approxLocal(gx, gy, gz) {
   return [
-    +((gx - PLAN_MID) * VS).toFixed(4),
-    +(gy * VS).toFixed(4),
-    +((gz - 66) * VS).toFixed(4),
+    +((gx - PLAN_MID) * OLD_VS).toFixed(4),
+    +(gy * OLD_VS).toFixed(4),
+    +((gz - 66) * OLD_VS).toFixed(4),
   ];
 }
 
@@ -126,15 +128,15 @@ const SOCK_MAIN_PORTAL = Object.freeze({
   id: 'sanctuary_main_portal',
   role: 'door',
   approachLocal: Object.freeze({
-    position: Object.freeze({ x: 0, y: 0, z: +((126 - 66) * VS).toFixed(4) }),
+    position: Object.freeze({ x: 0, y: 0, z: +((126 - 66) * OLD_VS).toFixed(4) }),
     yaw: Math.PI,
   }),
   contactLocal: Object.freeze({
-    position: Object.freeze({ x: 0, y: +(FLOOR_1 * VS).toFixed(4), z: +((PLAN_D + 5 - 66) * VS).toFixed(4) }),
+    position: Object.freeze({ x: 0, y: +(FLOOR_1 * OLD_VS).toFixed(4), z: +((PLAN_D + 5 - 66) * OLD_VS).toFixed(4) }),
     yaw: Math.PI,
   }),
   exitLocal: Object.freeze({
-    position: Object.freeze({ x: 0, y: 0, z: +((130 - 66) * VS).toFixed(4) }),
+    position: Object.freeze({ x: 0, y: 0, z: +((130 - 66) * OLD_VS).toFixed(4) }),
     yaw: Math.PI,
   }),
 });
@@ -143,15 +145,15 @@ const SOCK_SACRISTY_REAR = Object.freeze({
   id: 'sanctuary_sacristy_rear',
   role: 'door',
   approachLocal: Object.freeze({
-    position: Object.freeze({ x: +((38 - PLAN_MID) * VS).toFixed(4), y: 0, z: +((PLAN_C - 10 - 66) * VS).toFixed(4) }),
+    position: Object.freeze({ x: +((38 - PLAN_MID) * OLD_VS).toFixed(4), y: 0, z: +((PLAN_C - 10 - 66) * OLD_VS).toFixed(4) }),
     yaw: 0,
   }),
   contactLocal: Object.freeze({
-    position: Object.freeze({ x: +((38 - PLAN_MID) * VS).toFixed(4), y: +(FLOOR_1 * VS).toFixed(4), z: +((PLAN_C - 2 - 66) * VS).toFixed(4) }),
+    position: Object.freeze({ x: +((38 - PLAN_MID) * OLD_VS).toFixed(4), y: +(FLOOR_1 * OLD_VS).toFixed(4), z: +((PLAN_C - 2 - 66) * OLD_VS).toFixed(4) }),
     yaw: 0,
   }),
   exitLocal: Object.freeze({
-    position: Object.freeze({ x: +((38 - PLAN_MID) * VS).toFixed(4), y: 0, z: +((PLAN_C - 14 - 66) * VS).toFixed(4) }),
+    position: Object.freeze({ x: +((38 - PLAN_MID) * OLD_VS).toFixed(4), y: 0, z: +((PLAN_C - 14 - 66) * OLD_VS).toFixed(4) }),
     yaw: 0,
   }),
 });
@@ -161,15 +163,15 @@ const SOCK_BELL_ROPE_WEST = Object.freeze({
   role: 'control',
   part: 'belfry_bell_west',
   approachLocal: Object.freeze({
-    position: Object.freeze({ x: +((TOWER_WEST_X - PLAN_MID) * VS).toFixed(4), y: +(FLOOR_1 * VS).toFixed(4), z: +((TOWER_Z - 5 - 66) * VS).toFixed(4) }),
+    position: Object.freeze({ x: +((TOWER_WEST_X - PLAN_MID) * OLD_VS).toFixed(4), y: +(FLOOR_1 * OLD_VS).toFixed(4), z: +((TOWER_Z - 5 - 66) * OLD_VS).toFixed(4) }),
     yaw: 0,
   }),
   contactLocal: Object.freeze({
-    position: Object.freeze({ x: +((TOWER_WEST_X - PLAN_MID) * VS).toFixed(4), y: +(FLOOR_1 * VS).toFixed(4), z: +((TOWER_Z - 2 - 66) * VS).toFixed(4) }),
+    position: Object.freeze({ x: +((TOWER_WEST_X - PLAN_MID) * OLD_VS).toFixed(4), y: +(FLOOR_1 * OLD_VS).toFixed(4), z: +((TOWER_Z - 2 - 66) * OLD_VS).toFixed(4) }),
     yaw: 0,
   }),
   exitLocal: Object.freeze({
-    position: Object.freeze({ x: +((TOWER_WEST_X - PLAN_MID) * VS).toFixed(4), y: +(FLOOR_1 * VS).toFixed(4), z: +((TOWER_Z - 8 - 66) * VS).toFixed(4) }),
+    position: Object.freeze({ x: +((TOWER_WEST_X - PLAN_MID) * OLD_VS).toFixed(4), y: +(FLOOR_1 * OLD_VS).toFixed(4), z: +((TOWER_Z - 8 - 66) * OLD_VS).toFixed(4) }),
     yaw: 0,
   }),
 });
@@ -179,22 +181,22 @@ const SOCK_BELL_ROPE_EAST = Object.freeze({
   role: 'control',
   part: 'belfry_bell_east',
   approachLocal: Object.freeze({
-    position: Object.freeze({ x: +((TOWER_EAST_X - PLAN_MID) * VS).toFixed(4), y: +(FLOOR_1 * VS).toFixed(4), z: +((TOWER_Z - 5 - 66) * VS).toFixed(4) }),
+    position: Object.freeze({ x: +((TOWER_EAST_X - PLAN_MID) * OLD_VS).toFixed(4), y: +(FLOOR_1 * OLD_VS).toFixed(4), z: +((TOWER_Z - 5 - 66) * OLD_VS).toFixed(4) }),
     yaw: 0,
   }),
   contactLocal: Object.freeze({
-    position: Object.freeze({ x: +((TOWER_EAST_X - PLAN_MID) * VS).toFixed(4), y: +(FLOOR_1 * VS).toFixed(4), z: +((TOWER_Z - 2 - 66) * VS).toFixed(4) }),
+    position: Object.freeze({ x: +((TOWER_EAST_X - PLAN_MID) * OLD_VS).toFixed(4), y: +(FLOOR_1 * OLD_VS).toFixed(4), z: +((TOWER_Z - 2 - 66) * OLD_VS).toFixed(4) }),
     yaw: 0,
   }),
   exitLocal: Object.freeze({
-    position: Object.freeze({ x: +((TOWER_EAST_X - PLAN_MID) * VS).toFixed(4), y: +(FLOOR_1 * VS).toFixed(4), z: +((TOWER_Z - 8 - 66) * VS).toFixed(4) }),
+    position: Object.freeze({ x: +((TOWER_EAST_X - PLAN_MID) * OLD_VS).toFixed(4), y: +(FLOOR_1 * OLD_VS).toFixed(4), z: +((TOWER_Z - 8 - 66) * OLD_VS).toFixed(4) }),
     yaw: 0,
   }),
 });
 
 export const furnishingMeta = Object.freeze({
   entryId,
-  surfaceTopY: +(FLOOR_1 * VS).toFixed(4),
+  surfaceTopY: +(FLOOR_1 * OLD_VS).toFixed(4),
   interactionSockets: Object.freeze([
     SOCK_MAIN_PORTAL,
     SOCK_SACRISTY_REAR,
@@ -334,7 +336,7 @@ function carveLancetWindow(g, face, plane, uCenter, yBase, halfW, height, mat, g
   const gp = pt(uCenter, yBase + height * 0.48, 0);
   glassList.push({
     position: localFn(gp[0], gp[1], gp[2]),
-    size: [+((halfW * 2 + 1) * VS).toFixed(4), +((height + 1) * VS).toFixed(4)],
+    size: [+((halfW * 2 + 1) * OLD_VS).toFixed(4), +((height + 1) * OLD_VS).toFixed(4)],
     rotation: [0, side ? +(Math.PI * 0.5).toFixed(4) : 0, 0],
     tint,
     opacity: 0.22,
@@ -379,7 +381,7 @@ function carveRoseWindow(g, cx, cy, zPlane, radius, mat, glassList, localFn, isH
   }
   glassList.push({
     position: localFn(cx, cy, zPlane),
-    size: [+(radius * 2 * VS).toFixed(4), +(radius * 2 * VS).toFixed(4)],
+    size: [+(radius * 2 * OLD_VS).toFixed(4), +(radius * 2 * OLD_VS).toFixed(4)],
     rotation: [0, 0, 0],
     tint: 0xffc864,
     opacity: 0.22,
@@ -518,8 +520,63 @@ function buildFlyingButtress(g, sideSign, wallX, zCenter, mat, isHighDetail) {
   }
 }
 
+
+function makeScaledGrid(realGrid, scale, oldW, oldH, oldD, opts = {}) {
+  const offX = opts.offX || 0;
+  const offZ = opts.offZ || 0;
+  const splitY = opts.splitY || 0;
+  const upperGrid = opts.upperGrid || null;
+  const sx0 = (v) => Math.round((v - offX) * scale);
+  const sx1 = (v) => Math.round((v - offX + 1) * scale) - 1;
+  const sy0 = (v) => Math.round(v * scale);
+  const sy1 = (v) => Math.round((v + 1) * scale) - 1;
+  const sz0 = (v) => Math.round((v - offZ) * scale);
+  const sz1 = (v) => Math.round((v - offZ + 1) * scale) - 1;
+  const splitScaled = Math.round(splitY * scale);
+  const routeBox = (lx0, ly0, lz0, lx1, ly1, lz1, color, materialKey, isClear) => {
+    const x0s = sx0(lx0), x1s = sx1(lx1);
+    const y0s = sy0(ly0), y1s = sy1(ly1);
+    const z0s = sz0(lz0), z1s = sz1(lz1);
+    if (!upperGrid) {
+      return isClear
+        ? realGrid.clearBox(x0s, y0s, z0s, x1s, y1s, z1s)
+        : realGrid.box(x0s, y0s, z0s, x1s, y1s, z1s, color, materialKey);
+    }
+    if (y0s < splitScaled) {
+      const hi = Math.min(y1s, splitScaled - 1);
+      if (isClear) realGrid.clearBox(x0s, y0s, z0s, x1s, hi, z1s);
+      else realGrid.box(x0s, y0s, z0s, x1s, hi, z1s, color, materialKey);
+    }
+    if (y1s >= splitScaled) {
+      const lo = Math.max(0, y0s - splitScaled);
+      const hi = y1s - splitScaled;
+      if (isClear) upperGrid.clearBox(x0s, lo, z0s, x1s, hi, z1s);
+      else upperGrid.box(x0s, lo, z0s, x1s, hi, z1s, color, materialKey);
+    }
+  };
+  return {
+    dimX: oldW,
+    dimY: oldH,
+    dimZ: oldD,
+    voxelSizeMeters: realGrid.voxelSizeMeters,
+    box(x0, y0, z0, x1, y1, z1, color, materialKey) {
+      return routeBox(Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1), Math.max(x0, x1), Math.max(y0, y1), Math.max(z0, z1), color, materialKey, false);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      return routeBox(Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1), Math.max(x0, x1), Math.max(y0, y1), Math.max(z0, z1), 0, undefined, true);
+    },
+    set(x, y, z, color, materialKey) {
+      return routeBox(x, y, z, x, y, z, color, materialKey, false);
+    },
+    clear(x, y, z) {
+      return routeBox(x, y, z, x, y, z, 0, undefined, true);
+    },
+  };
+}
+
 function buildMovableBellChild(bellName, pivotWorld, mat, ctx, lodLevel) {
-  const bg = grid(12, 14, 12, VS);
+  const bgReal = grid(Math.round(12 * SCALE), Math.round(14 * SCALE), Math.round(12 * SCALE), VS);
+  const bg = makeScaledGrid(bgReal, SCALE, 12, 14, 12);
   const bx = 6;
   const bz = 6;
   bg.box(bx - 1, 10, bz - 1, bx + 1, 12, bz + 1, mat.iron, 'forged_metal');
@@ -531,7 +588,7 @@ function buildMovableBellChild(bellName, pivotWorld, mat, ctx, lodLevel) {
     bg.box(bx, 1, bz, bx, 5, bz, mat.iron, 'forged_metal');
   }
 
-  const bh = finish(bellName, bg, { ...ctx, lodLevel });
+  const bh = finish(bellName, bgReal, { ...ctx, lodLevel });
   const childObj = bh.object3D;
   childObj.name = bellName;
 
@@ -545,7 +602,7 @@ function buildMovableBellChild(bellName, pivotWorld, mat, ctx, lodLevel) {
       if (pos[k] > maxLocalY) maxLocalY = pos[k];
     }
   }
-  const shiftY = Number.isFinite(maxLocalY) ? -maxLocalY : -12 * VS;
+  const shiftY = Number.isFinite(maxLocalY) ? -maxLocalY : -12 * OLD_VS;
   for (const buf of bufs) {
     const pos = buf?.positions;
     if (!pos) continue;
@@ -632,27 +689,33 @@ function alignFloorToZero(handle) {
 export function build(id = entryId, ctx = {}) {
   const lodLevel = ctx?.lodLevel ?? ctx?.lod ?? 0;
   const isHighDetail = lodLevel === 0;
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const OFF_X = 10;
+  const OFF_Z = 4;
+  const SPLIT_Y = 126; // 126 * 2 = 252 <= 256 (15.75m); upper spires 126..165 go to gUpper at 0.0625m
+  const gReal = grid(256, 256, 256, VS);
+  const gUpper = grid(256, 96, 256, VS);
+  const g = makeScaledGrid(gReal, SCALE, DIM_X, DIM_Y, DIM_Z, { offX: OFF_X, offZ: OFF_Z, splitY: SPLIT_Y, upperGrid: gUpper });
 
-  // Greedy-mesh-optimized palette: smooth ashlar/slate planes merge into large quads while keeping rich relief contrast
+  // Semantic material palette aligned with docs/architecture_research/semantic_material_table.json
+  // 1-voxel (0.0625m) paint() sampling on primary exterior stone, slate roof, timber, and forged/gilded metalwork
   const mat = {
-    plinth: shadeColorHex(0x736c64, 1.0),
-    stonePlain: shadeColorHex(0xc9bea9, 1.0),
-    stoneAshlar: paint('ashlar', 0xc9bea9),
-    stoneDark: shadeColorHex(0x978d7d, 1.0),
-    trim: shadeColorHex(0xe5dcc7, 1.0),
-    floorStone: shadeColorHex(0xb3a895, 1.0),
-    floorWood: shadeColorHex(0x785235, 1.0),
-    timberDark: shadeColorHex(0x472f1f, 1.0),
-    roofPlain: shadeColorHex(0x2f4354, 1.0),
-    roofSlate: paint('tile', 0x2f4354),
-    roofRidge: shadeColorHex(0x4b6a7a, 1.0),
-    iron: shadeColorHex(0x35393e, 1.0),
-    bronze: shadeColorHex(0x9e7438, 1.0),
-    gold: shadeColorHex(0xd6a93e, 1.0),
-    lampGlow: shadeColorHex(0xffe694, 1.0),
-    winGlowWarm: shadeColorHex(0xffc85c, 1.0),
-    winGlowAmber: shadeColorHex(0xf29f38, 1.0),
+    plinth: shadeColorHex(0x736c64, 1.0), // stone_plinth_dark
+    stonePlain: shadeColorHex(0xc9bea9, 1.0), // stone_ashlar_light (backing)
+    stoneAshlar: isHighDetail ? paint('ashlar', 0xc9bea9) : shadeColorHex(0xc9bea9, 1.0), // stone_ashlar_light
+    stoneDark: shadeColorHex(0x978d7d, 1.0), // stone_masonry_weathered
+    trim: isHighDetail ? paint('ashlar', 0xe5dcc7) : shadeColorHex(0xe5dcc7, 1.0), // stone_limestone_trim
+    floorStone: shadeColorHex(0xb3a895, 1.0), // stone_flagstone_floor
+    floorWood: shadeColorHex(0x785235, 1.0), // timber_plank_oak
+    timberDark: isHighDetail ? paint('timber', 0x472f1f) : shadeColorHex(0x472f1f, 1.0), // timber_beam_dark
+    roofPlain: isHighDetail ? paint('tile', 0x2f4354) : shadeColorHex(0x2f4354, 1.0), // roof_slate_blue
+    roofSlate: isHighDetail ? paint('tile', 0x2f4354) : shadeColorHex(0x2f4354, 1.0), // roof_slate_tile
+    roofRidge: isHighDetail ? paint('metal', 0x4b6a7a) : shadeColorHex(0x4b6a7a, 1.0), // metal_lead_ridge
+    iron: isHighDetail ? paint('metal', 0x35393e) : shadeColorHex(0x35393e, 1.0), // metal_forged_iron
+    bronze: isHighDetail ? paint('metal', 0x9e7438) : shadeColorHex(0x9e7438, 1.0), // metal_cast_bronze
+    gold: isHighDetail ? paint('metal', 0xd6a93e) : shadeColorHex(0xd6a93e, 1.0), // metal_gilded_brass
+    lampGlow: shadeColorHex(0xffe694, 1.0), // emissive_lantern_warm
+    winGlowWarm: shadeColorHex(0xffc85c, 1.0), // glass_stained_warm
+    winGlowAmber: shadeColorHex(0xf29f38, 1.0), // glass_stained_amber
   };
 
   // 1. SOLID STEPPED FOUNDATION PLINTH FLUSH ON Y = 0
@@ -811,19 +874,19 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // 8. MAIN PITCHED NAVE ROOF & GILDED RIDGE CREST
-  lockRoof(g, {
-    x0: PLAN_A,
-    x1: PLAN_B,
-    z0: PLAN_C,
-    z1: PLAN_D,
-    plate: PLATE,
-    rise: 34,
+  lockRoof(gReal, {
+    x0: Math.round((PLAN_A - OFF_X) * SCALE),
+    x1: Math.round((PLAN_B - OFF_X + 1) * SCALE) - 1,
+    z0: Math.round((PLAN_C - OFF_Z) * SCALE),
+    z1: Math.round((PLAN_D - OFF_Z + 1) * SCALE) - 1,
+    plate: Math.round(PLATE * SCALE),
+    rise: Math.round(34 * SCALE),
     hip: false,
-    kick: 2,
+    kick: Math.round(2 * SCALE),
     sag: 0,
     cover: isHighDetail ? mat.roofSlate : mat.roofPlain,
     wall: mat.stonePlain,
-    over: 4,
+    over: Math.round(4 * SCALE),
   });
   // lockRoof puts the gable ridge along the X axis at z = (PLAN_C + PLAN_D) / 2, crest height PLATE + rise + 2
   const ridgeZ = Math.round((PLAN_C + PLAN_D) / 2);
@@ -836,11 +899,12 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // 9. COMPUTE OCCUPIED CENTER & CARVE ALL GLASS WINDOWS + BANNERS
-  const occ = measureOccupiedCenter(g);
+  const occRaw = measureOccupiedCenter(gReal);
+  const occ = { cx: occRaw.cx / SCALE + OFF_X, cz: occRaw.cz / SCALE + OFF_Z };
   const local = (gx, gy, gz) => [
-    +((gx - occ.cx) * VS).toFixed(4),
-    +(gy * VS).toFixed(4),
-    +((gz - occ.cz) * VS).toFixed(4),
+    +((gx - occ.cx) * OLD_VS).toFixed(4),
+    +(gy * OLD_VS).toFixed(4),
+    +((gz - occ.cz) * OLD_VS).toFixed(4),
   ];
 
   const glassPanes = [];
@@ -936,8 +1000,8 @@ export function build(id = entryId, ctx = {}) {
     clothPartCount: clothParts.length,
   });
 
-  ctx.inspectGrid?.(g, 'root');
-  const handle = finish(id, g, { ...ctx, lodLevel }, {
+  ctx.inspectGrid?.(gReal, 'root');
+  const handle = finish(id, gReal, { ...ctx, lodLevel }, {
     craftTier: MASTER,
     interiorMode: 'procedural',
     spec,
@@ -951,6 +1015,28 @@ export function build(id = entryId, ctx = {}) {
     kineticParts,
     groundOffsetY: 0,
   });
+
+  // Mount 0.0625m upper belfry spires (y >= 15.75m) cleanly onto handle.object3D
+  const upperOcc = measureOccupiedCenter(gUpper);
+  if (upperOcc.cx >= 0) {
+    const uh = finish(`${id}_upper_spires`, gUpper, { ...ctx, lodLevel });
+    const uObj = uh.object3D;
+    uObj.name = `${id}_upper_spires`;
+    const dxU = +((upperOcc.cx - occRaw.cx) * VS).toFixed(4);
+    const dzU = +((upperOcc.cz - occRaw.cz) * VS).toFixed(4);
+    const dyU = +(SPLIT_Y * OLD_VS).toFixed(4);
+    for (const b of uObj.buffers || []) {
+      const p = b.positions;
+      if (!p) continue;
+      for (let i = 0; i < p.length; i += 3) {
+        p[i] += dxU;
+        p[i + 1] += dyU;
+        p[i + 2] += dzU;
+      }
+    }
+    if (!Array.isArray(handle.object3D.buffers)) handle.object3D.buffers = [];
+    for (const b of uObj.buffers || []) handle.object3D.buffers.push(b);
+  }
 
   // Mount real named movable belfry bell child meshes into handle.object3D.children
   const westBellChild = buildMovableBellChild('belfry_bell_west', westBellPivot, mat, ctx, lodLevel);

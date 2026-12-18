@@ -1,0 +1,31 @@
+{
+  "wave": "LAB18",
+  "track": "D",
+  "baselineRef": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "entries": [
+    {
+      "id": "c7_town_lumber_t2",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/la17_town_lumber_t2.js",
+      "packDir": "src/content/packs/settlement_layouts/territory_town_building_kits",
+      "note": "补paint"
+    },
+    {
+      "id": "c7_town_lumber_t3",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/la17_town_lumber_t3.js",
+      "packDir": "src/content/packs/settlement_layouts/territory_town_building_kits",
+      "note": "补paint"
+    },
+    {
+      "id": "c7_town_quarry_t1",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/la17_town_quarry_t1.js",
+      "packDir": "src/content/packs/settlement_layouts/territory_town_building_kits",
+      "note": "补paint"
+    },
+    {
+      "id": "c7_town_quarry_t3",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/la17_town_quarry_t3.js",
+      "packDir": "src/content/packs/settlement_layouts/territory_town_building_kits",
+      "note": "补浮雕+补paint"
+    }
+  ]
+}

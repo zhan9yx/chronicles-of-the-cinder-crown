@@ -43,6 +43,7 @@ import * as _p45Mod0 from './p5d_gilded_venison_wellington.js';
 import * as _p45Mod1 from './p5d_spiced_abbey_mead_carafe.js';
 import * as _p45Mod2 from './p5f_stained_heraldic_hearth.js';
 import * as _p45Mod3 from './p5r_first_king_sun_signet.js';
+import * as _p6aMod0 from './p6a_c3_ms_quest_charter_of_wheatwind_valley.js';
 
 const POLITY_ID = 'kingdom_morningstar';
 const PACK_DOMAIN = 'cultures';
@@ -1633,6 +1634,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c3_ms_dish_spiced_abbey_mead_carafe: Object.freeze({ mod: _p45Mod1, vs: 0.006, span: Object.freeze([58, 42, 38]), bounds: Object.freeze({ min: Object.freeze({ x: -0.159, y: 0.0, z: -0.099 }), max: Object.freeze({ x: 0.159, y: 0.24, z: 0.099 }) }) }),
   c3_ms_furn_stained_heraldic_hearth: Object.freeze({ mod: _p45Mod2, vs: 0.02, span: Object.freeze([104, 148, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.88, y: 0.0, z: -0.44 }), max: Object.freeze({ x: 0.88, y: 2.88, z: 0.44 }) }) }),
   c3_ms_relic_first_king_sun_signet: Object.freeze({ mod: _p45Mod3, vs: 0.005, span: Object.freeze([58, 50, 50]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1125, y: 0.0, z: -0.1025 }), max: Object.freeze({ x: 0.1125, y: 0.22, z: 0.1025 }) }) }),
+  c3_ms_quest_charter_of_wheatwind_valley: Object.freeze({ mod: _p6aMod0, vs: 0.02, span: Object.freeze([58, 68, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.47, y: 0, z: -0.39 }), max: Object.freeze({ x: 0.47, y: 1.26, z: 0.39 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

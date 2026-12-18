@@ -29,7 +29,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, glaze, timber, forged_metal (1-voxel paint())
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c4_gh_bld_maritime_prize_auction_rotunda';
@@ -239,16 +240,20 @@ export const interiorMeta = Object.freeze({
  * Clean Course-Banded Material Painters & Octagon Geometry Helpers
  * ========================================================================== */
 
-function seawallCourse(x, y) {
-  return (Math.floor(y / 10) & 1) === 0 ? PAL.seawallDeep : PAL.seawallMid;
+const PAINT_SEAWALL = paint('ashlar', PAL.seawallMid);
+const PAINT_CORAL = paint('ashlar', PAL.coralMid);
+const PAINT_DOME = paint('glaze', PAL.seaBlueDome);
+
+function seawallCourse(x, y, z = 0) {
+  return PAINT_SEAWALL(x, y, z);
 }
 
-function coralCourse(x, y) {
-  return (Math.floor(y / 12) & 1) === 0 ? PAL.coralBright : PAL.coralMid;
+function coralCourse(x, y, z = 0) {
+  return PAINT_CORAL(x, y, z);
 }
 
-function domeCourse(x, y) {
-  return (Math.floor(y / 12) & 1) === 0 ? PAL.seaBlueDome : PAL.verdigrisTile;
+function domeCourse(x, y, z = 0) {
+  return PAINT_DOME(x, y, z);
 }
 
 function inOctagon(x, z, x0, x1, z0, z1, cham) {

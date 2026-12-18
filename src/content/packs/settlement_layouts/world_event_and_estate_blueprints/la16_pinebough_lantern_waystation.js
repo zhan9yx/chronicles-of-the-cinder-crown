@@ -25,7 +25,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_blp_pinebough_lantern_waystation';
 
@@ -195,12 +196,26 @@ function hash3(x, y, z) {
   return ((n ^ (n >> 16)) >>> 0) / 4294967295;
 }
 
-function blockTone(base, x, y, z, amp = 0.06, sx = 4, sy = 3, sz = 4) {
-  const bx = Math.floor(x / sx);
-  const by = Math.floor(y / sy);
-  const bz = Math.floor(z / sz);
-  const q = Math.round(hash3(bx, by, bz) * 4) / 4;
-  return shadeColorHex(base, 1 + (q * 2 - 1) * amp);
+const PAINT_CACHE = new Map();
+function paintedSurface(kind, base) {
+  const key = `${kind}:${base}`;
+  let fn = PAINT_CACHE.get(key);
+  if (!fn) {
+    fn = paint(kind, base);
+    PAINT_CACHE.set(key, fn);
+  }
+  return fn;
+}
+
+function blockTone(base, x, y, z, _amp = 0.06, _sx = 4, _sy = 3, _sz = 4) {
+  const kind = (base === PAL.timberDark || base === PAL.timberMid || base === PAL.timberLight || base === PAL.floorOakA || base === PAL.floorOakB)
+    ? 'timber'
+    : (base === PAL.plasterWarm || base === PAL.plasterMid)
+      ? 'plaster'
+      : (base === PAL.roofSlateA || base === PAL.roofSlateB)
+        ? 'tile'
+        : 'ashlar';
+  return paintedSurface(kind, base)(x & ~1, y & ~1, z & ~1);
 }
 
 function setVox(g, x, y, z, color, mat = null) {
@@ -297,7 +312,15 @@ function buildFoundationAndButtresses(g) {
     fillBox(g, bx - 1, 27, 115, bx + 1, 29, 117, PAL.copperMid, MAT_METAL);
   }
 
-  // Four stepped stone corner buttresses rising y = 16..62
+  // Four stepped stone corner buttresses rising y = 16..62 with ArchitecturalRelief steppedPier
+  const rearButtressFrame = wallFrame(g, 'rear', 34);
+  const frontButtressFrame = wallFrame(g, 'front', 92);
+  const buttressStone = paintedSurface('ashlar', PAL.foundLight);
+  const buttressTrim = paintedSurface('ashlar', PAL.snowBright);
+  for (const bx of [30, 158]) {
+    steppedPier(rearButtressFrame, { center: bx, base: 16, spring: 62, half: 2, stone: buttressStone, trim: buttressTrim });
+    steppedPier(frontButtressFrame, { center: bx, base: 16, spring: 62, half: 2, stone: buttressStone, trim: buttressTrim });
+  }
   const corners = [
     { x: 30, z: 34, sx: -1, sz: -1 },
     { x: 158, z: 34, sx: 1, sz: -1 },

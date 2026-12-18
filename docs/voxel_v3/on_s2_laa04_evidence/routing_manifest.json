@@ -1,0 +1,31 @@
+{
+  "wave": "LAA04",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c9_cap_iv_brass_gear_clocktower",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la10_brass_gear_clocktower.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c9_cap_iv_granite_twin_causeway",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la10_granite_twin_causeway.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c9_cap_fg_heated_stone_stables",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la10_heated_stone_stables.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c9_cap_fg_heavy_timber_hunters_hall",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la10_heavy_timber_hunters_hall.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

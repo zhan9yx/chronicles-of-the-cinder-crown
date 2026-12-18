@@ -1,0 +1,8 @@
+{
+  "ticket": "201B",
+  "wave": 201,
+  "seat": "B",
+  "acceptance": "J+C",
+  "node_tests": "tests/seed-201b.test.js 6/6 PASS, tests/golden-trace-recorder.test.js 6/6 PASS",
+  "rust_test_cmd": "cargo test --locked --manifest-path rust/Cargo.toml -p seed_core --test wp_201b"
+}

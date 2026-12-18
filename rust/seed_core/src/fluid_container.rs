@@ -1,6 +1,13 @@
 //! Deterministic fluid container ledger with strict mass conservation across
 //! liquid, frozen, overflow, drained, and evaporated accounts.
+//!
+//! M2 (`205A`) preserves all M0/M1 liter-based public APIs while adding incompatible
+//! liquid rejection (e.g. oil into water) and integer-milligram synchronization with
+//! [`crate::water_budget::WaterBudgetLedger`].
 
+use crate::water_budget::{
+    liters_to_mg, mg_to_liters, LiquidKind, WaterBudgetError, WaterBudgetLedger, WaterStore,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use thiserror::Error;
@@ -19,6 +26,12 @@ pub enum FluidError {
     InitialVolumeExceedsCapacity { initial: f64, capacity: f64 },
     #[error("cannot transfer fluid between identical container id: {0}")]
     SameContainerTransfer(String),
+    #[error("incompatible fluid in container {container_id}: existing {existing:?}, incoming {incoming:?}")]
+    IncompatibleFluid {
+        container_id: String,
+        existing: FluidKind,
+        incoming: FluidKind,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -37,6 +50,30 @@ pub enum FluidKind {
 impl Default for FluidKind {
     fn default() -> Self {
         Self::Water
+    }
+}
+
+impl FluidKind {
+    pub fn to_liquid_kind(self) -> LiquidKind {
+        match self {
+            Self::Water => LiquidKind::Water,
+            Self::Oil => LiquidKind::Oil,
+            Self::Magma => LiquidKind::Molten,
+            Self::Dye => LiquidKind::Brine,
+        }
+    }
+
+    pub fn from_liquid_kind(kind: LiquidKind) -> Self {
+        match kind {
+            LiquidKind::Water => Self::Water,
+            LiquidKind::Oil => Self::Oil,
+            LiquidKind::Molten => Self::Magma,
+            LiquidKind::Brine => Self::Dye,
+        }
+    }
+
+    pub fn density_kg_m3(self) -> f32 {
+        self.to_liquid_kind().default_density_kg_m3()
     }
 }
 
@@ -111,6 +148,10 @@ impl FluidContainer {
         self.volume_liters + self.frozen_liters
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.total_liters() <= 1e-12
+    }
+
     pub fn free_capacity_liters(&self) -> f64 {
         (self.capacity_liters - self.total_liters()).max(0.0)
     }
@@ -120,6 +161,26 @@ impl FluidContainer {
             0.0
         } else {
             (self.total_liters() / self.capacity_liters).clamp(0.0, 1.0)
+        }
+    }
+
+    /// Convert this liter-based container into an integer-milligram [`WaterStore`].
+    pub fn to_water_store(&self) -> WaterStore {
+        let kind = self.fluid_kind.to_liquid_kind();
+        let density = kind.default_density_kg_m3();
+        let cap_mg = liters_to_mg(self.capacity_liters as f32, density).max(1);
+        let mass_mg = liters_to_mg(self.volume_liters as f32, density).clamp(0, cap_mg);
+        let ice_mg = liters_to_mg(self.frozen_liters as f32, density)
+            .clamp(0, cap_mg.saturating_sub(mass_mg));
+        WaterStore {
+            id: self.id.clone(),
+            kind,
+            mass_mg,
+            ice_mg,
+            vapor_mg: 0,
+            energy_mj: 0,
+            cap_mg,
+            rev: 0,
         }
     }
 
@@ -165,7 +226,7 @@ impl FluidContainer {
             let a = pair[0];
             let b = pair[1];
             if height_meters <= b.height_meters {
-                let span = b.height_meters - a.height_meters;
+                let span = b.volume_liters - a.volume_liters;
                 if span <= 1e-12 {
                     return b.volume_liters;
                 }
@@ -281,8 +342,39 @@ impl FluidLedger {
         &self.containers
     }
 
-    /// Inject `liters` of `kind` into `container_id`. Any excess above capacity
-    /// is recorded under `overflow_liters` for strict mass conservation.
+    /// Build an exact integer-milligram [`WaterBudgetLedger`] snapshot from this ledger.
+    pub fn to_water_budget_ledger(&self) -> Result<WaterBudgetLedger, WaterBudgetError> {
+        let mut budget = WaterBudgetLedger::new();
+        for container in self.containers.values() {
+            budget.register_store(container.to_water_store())?;
+        }
+        let historical_out_liters =
+            self.overflow_liters + self.drained_liters + self.evaporated_liters;
+        let historical_out_mg =
+            liters_to_mg(historical_out_liters as f32, LiquidKind::Water.default_density_kg_m3())
+                .max(0);
+        if historical_out_mg > 0 {
+            budget.record_historical_sink_mg(historical_out_mg)?;
+        }
+        Ok(budget)
+    }
+
+    /// Synchronize display liter volumes of matching containers from an authoritative
+    /// integer-milligram [`WaterBudgetLedger`].
+    pub fn sync_from_water_budget(&mut self, budget: &WaterBudgetLedger) {
+        for (id, store) in budget.stores() {
+            if let Some(container) = self.containers.get_mut(id) {
+                let density = store.kind.default_density_kg_m3();
+                container.fluid_kind = FluidKind::from_liquid_kind(store.kind);
+                container.capacity_liters = mg_to_liters(store.cap_mg, density) as f64;
+                container.volume_liters = mg_to_liters(store.mass_mg, density) as f64;
+                container.frozen_liters = mg_to_liters(store.ice_mg, density) as f64;
+            }
+        }
+    }
+
+    /// Inject `liters` of `kind` into `container_id`. Rejects incompatible liquid kinds
+    /// when the container is non-empty. Excess above capacity is recorded under `overflow_liters`.
     pub fn fill(
         &mut self,
         container_id: &str,
@@ -295,6 +387,14 @@ impl FluidLedger {
             .get_mut(container_id)
             .ok_or_else(|| FluidError::ContainerNotFound(container_id.to_string()))?;
 
+        if !container.is_empty() && container.fluid_kind != kind {
+            return Err(FluidError::IncompatibleFluid {
+                container_id: container_id.to_string(),
+                existing: container.fluid_kind,
+                incoming: kind,
+            });
+        }
+
         if liters == 0.0 {
             return Ok(FillOutcome {
                 accepted_liters: 0.0,
@@ -302,7 +402,7 @@ impl FluidLedger {
             });
         }
 
-        if container.total_liters() <= 1e-12 {
+        if container.is_empty() {
             container.fluid_kind = kind;
         }
 
@@ -322,6 +422,7 @@ impl FluidLedger {
 
     /// Scoop liquid from `from_id` into `to_id`, bounded by both `from_id`'s liquid
     /// volume and `to_id`'s remaining free capacity (non-overflowing dip/scoop).
+    /// Rejects incompatible liquid mixing when `to_id` is non-empty.
     pub fn scoop(
         &mut self,
         from_id: &str,
@@ -345,6 +446,13 @@ impl FluidLedger {
                 .containers
                 .get(to_id)
                 .ok_or_else(|| FluidError::ContainerNotFound(to_id.to_string()))?;
+            if !dst.is_empty() && dst.fluid_kind != source_kind && available_liquid > 0.0 {
+                return Err(FluidError::IncompatibleFluid {
+                    container_id: to_id.to_string(),
+                    existing: dst.fluid_kind,
+                    incoming: source_kind,
+                });
+            }
             dst.free_capacity_liters()
         };
 
@@ -354,7 +462,7 @@ impl FluidLedger {
             src.volume_liters -= moved;
         }
         if let Some(dst) = self.containers.get_mut(to_id) {
-            if dst.total_liters() <= 1e-12 && moved > 0.0 {
+            if dst.is_empty() && moved > 0.0 {
                 dst.fluid_kind = source_kind;
             }
             dst.volume_liters += moved;
@@ -369,6 +477,7 @@ impl FluidLedger {
 
     /// Pour liquid from `from_id` into `to_id`. Any volume exceeding `to_id`'s
     /// free capacity spills into `overflow_liters`.
+    /// Rejects incompatible liquid mixing when `to_id` is non-empty.
     pub fn pour(
         &mut self,
         from_id: &str,
@@ -392,6 +501,13 @@ impl FluidLedger {
                 .containers
                 .get(to_id)
                 .ok_or_else(|| FluidError::ContainerNotFound(to_id.to_string()))?;
+            if !dst.is_empty() && dst.fluid_kind != source_kind && available_liquid > 0.0 {
+                return Err(FluidError::IncompatibleFluid {
+                    container_id: to_id.to_string(),
+                    existing: dst.fluid_kind,
+                    incoming: source_kind,
+                });
+            }
             dst.free_capacity_liters()
         };
 
@@ -403,7 +519,7 @@ impl FluidLedger {
             src.volume_liters -= poured;
         }
         if let Some(dst) = self.containers.get_mut(to_id) {
-            if dst.total_liters() <= 1e-12 && accepted > 0.0 {
+            if dst.is_empty() && accepted > 0.0 {
                 dst.fluid_kind = source_kind;
             }
             dst.volume_liters += accepted;

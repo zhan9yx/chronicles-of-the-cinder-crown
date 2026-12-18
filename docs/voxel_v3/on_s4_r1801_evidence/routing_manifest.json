@@ -1,0 +1,30 @@
+{
+  "wave": "R1801",
+  "section": "B_R18",
+  "entries": [
+    {
+      "id": "c9_cap_wb_rootwoven_council_spire",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/r18_c9_cap_wb_rootwoven_council_spire.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c9_fpt_airship_mooring_bridge",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_airship_mooring_bridge.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c9_fpt_counterweight_winch_tower",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_counterweight_winch_tower.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c9_fpt_expedition_supply_vault",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_expedition_supply_vault.js",
+      "packId": null,
+      "category": null
+    }
+  ]
+}

@@ -11,7 +11,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, lockRoof } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c6_homeland_harbor_shipwood_cot';
@@ -259,22 +260,22 @@ function addBrassShipLantern(g, x, yTop, z, dropCells, brassColor) {
 export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
 
-  // Palette: sea-eroded harbor rubble + tar-soaked pilings + weathered salt-bleached & faded-navy ship planks + brass
-  const rubblePlinth = seaRubble(0x5a6063, 0x72797d);
+  // Palette: 1-voxel paint() semantic materials (ashlar, timber, tile, brass, forged_metal, thatch)
+  const rubblePlinth = paint('ashlar', 0x646b6f);
   const trimStone = solidTone(0x969b9e);
   const jointStone = solidTone(0x42474a);
-  const stoveStone = seaRubble(0x4b5054, 0x62686d);
+  const stoveStone = paint('ashlar', 0x565c60);
 
-  const tarTimber = solidTone(0x3a2b22);
-  const shipWall = shipPlankWall(0x7c654d, 0x4b6273);
-  const bleachedOak = solidTone(0x9d8668);
-  const deckWood = deckPlank(0x826b51);
-  const hullRoof = hullRoofShingle(0x424a52);
-  const brassTrim = solidTone(0xb38a45);
+  const tarTimber = paint('timber', 0x3a2b22);
+  const shipWall = paint('timber', 0x746250);
+  const bleachedOak = paint('timber', 0x9d8668);
+  const deckWood = paint('timber', 0x826b51);
+  const hullRoof = paint('tile', 0x424a52);
+  const brassTrim = paint('metal', 0xb38a45);
   const forgedIron = solidTone(0x2a2d32);
-  const ropeHemp = solidTone(0xc2ac7d);
-  const barrelWood = solidTone(0x6b4b32);
-  const netCord = solidTone(0x8c8168);
+  const ropeHemp = paint('thatch', 0xc2ac7d);
+  const barrelWood = paint('timber', 0x6b4b32);
+  const netCord = paint('thatch', 0x8c8168);
 
   // 1. Sea-Eroded Rubble Low Plinth, Tarred Pilings, Steps & Catch-Barrel Pads (100% solid to gy = 0)
   g.box(A - 6, 0, C - 6, B + 6, GRADE, D_WALL + 6, rubblePlinth);

@@ -30,7 +30,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic material surface alignment: docs/architecture_research/semantic_material_table.json
 import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c3_gh_bld_shiprib_cantilever_sailor_inn';
@@ -82,18 +83,18 @@ const LIVE_BASIN = Object.freeze({
 
 // Kingdom Greyharbor South maritime palette: reef grey stone, coral lime, dark keel teak, brass, crimson
 const PAL = Object.freeze({
-  seawallDeep: 0x3f474a,
-  seawallMid: 0x566064,
-  copingStone: 0xc2b9a8,
-  coralWallA: 0xd8d0be,
-  coralWallB: 0xc9c0ad,
-  coralTrim: 0xa99f8c,
-  teakPlankA: 0x734b2e,
-  teakPlankB: 0x623e25,
-  darkKeel: 0x3b2415,
-  honeyDeck: 0x8c5e38,
-  hullSlateDark: 0x263944,
-  hullSlateMid: 0x38505e,
+  seawallDeep: paint('ashlar', 0x3f474a),
+  seawallMid: paint('ashlar', 0x566064),
+  copingStone: paint('ashlar', 0xc2b9a8),
+  coralWallA: paint('ashlar', 0xd8d0be),
+  coralWallB: paint('ashlar', 0xc9c0ad),
+  coralTrim: paint('ashlar', 0xa99f8c),
+  teakPlankA: paint('timber', 0x734b2e),
+  teakPlankB: paint('timber', 0x623e25),
+  darkKeel: paint('timber', 0x3b2415),
+  honeyDeck: paint('timber', 0x8c5e38),
+  hullSlateDark: paint('tile', 0x263944),
+  hullSlateMid: paint('tile', 0x38505e),
   ropeHemp: 0xc8a974,
   brassAged: 0xc7983d,
   brassBright: 0xe3b652,
@@ -823,7 +824,7 @@ export function build(id = entryId, ctx = {}) {
       amplitudeRad: 0.11,
     }),
   ]);
-  h.paletteAccentHex = shadeColorHex(PAL.teakPlankA, 0.94);
+  h.paletteAccentHex = shadeColorHex(0x734b2e, 0.94);
 
   return h;
 }

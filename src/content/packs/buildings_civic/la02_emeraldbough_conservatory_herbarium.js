@@ -8,7 +8,7 @@
  */
 
 import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish, grid, lockRoof } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, lockRoof, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_civic_emeraldbough_conservatory_herbarium';
@@ -73,45 +73,30 @@ export const spec = Object.freeze({
   waterBasin: WATER_BASIN_SPEC,
 });
 
-// Calm coursed architectural shaders for crisp greedy-mesh vertex budgets.
+// Semantic material surface craft (VoxelV3SurfaceCraft.paint, 1-voxel native sampling):
+// stone_masonry: coursedStone, flagstone, solidTone; forged_metal: verdigrisIron; timber_frame: timberDeck; botanical_foliage: foliageShade
 function coursedStone(lowHex, highHex) {
-  const midHex = shadeColorHex(highHex, 0.94);
-  return (x, y, z) => {
-    const row = y >> 2;
-    const col = (x + z + (row & 1 ? 6 : 0)) >> 3;
-    const idx = (row + col) & 3;
-    return idx === 0 ? lowHex : idx === 2 ? highHex : midHex;
-  };
+  return paint('ashlar', highHex);
 }
 
 function flagstone(baseHex) {
-  const hi = shadeColorHex(baseHex, 1.05);
-  const lo = shadeColorHex(baseHex, 0.92);
-  return (x, y, z) => (((x >> 3) + (y >> 3) + (z >> 3)) & 1 ? hi : lo);
+  return paint('ashlar', baseHex);
 }
 
 function verdigrisIron(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.89);
-  return (x, y, z) => (((x >> 3) + (y >> 3) + (z >> 3)) & 1 ? baseHex : lo);
+  return paint('metal', baseHex);
 }
 
 function timberDeck(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.91);
-  return (x) => ((x >> 2) & 1 ? baseHex : lo);
+  return paint('timber', baseHex);
 }
 
 function foliageShade(baseHex) {
-  const hi = shadeColorHex(baseHex, 1.12);
-  const lo = shadeColorHex(baseHex, 0.86);
-  return (x, y, z) => {
-    const h = (x + y * 3 + z * 5) & 3;
-    return h === 0 ? hi : h === 3 ? lo : baseHex;
-  };
+  return paint('thatch', baseHex);
 }
 
 function solidTone(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.94);
-  return (x, y, z) => (((y >> 2) + (x >> 4) + (z >> 4)) & 1 ? baseHex : lo);
+  return paint('plaster', baseHex);
 }
 
 function measureOccupied(g) {

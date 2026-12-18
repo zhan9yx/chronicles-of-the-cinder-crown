@@ -1,0 +1,83 @@
+{
+  "wave": "R1807",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c4_it_bld_timber_hotspring_bath_barracks",
+      "section": "B_R18",
+      "relPath": "src/content/packs/cultures/ironthorn_frostpass_garrison/r18_c4_it_bld_timber_hotspring_bath_barracks.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 141296,
+      "vertsLod1": 36072,
+      "uniqueColors": 3388,
+      "sizeM": [
+        12.5,
+        11,
+        8.938
+      ],
+      "bboxDevPct": 0.43,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c1_lab_enclave_sporelight_myconid_wharf",
+      "section": "B_R18",
+      "relPath": "src/content/packs/labyrinth_structures/r18_c1_lab_enclave_sporelight_myconid_wharf.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 237924,
+      "vertsLod1": 21064,
+      "uniqueColors": 3107,
+      "sizeM": [
+        10.5,
+        8.875,
+        10.375
+      ],
+      "bboxDevPct": 0.57,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c1_prem_astral_vellum_scriptorium_shop",
+      "section": "B_R18",
+      "relPath": "src/content/packs/premises/r18_c1_prem_astral_vellum_scriptorium_shop.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 140468,
+      "vertsLod1": 28928,
+      "uniqueColors": 3583,
+      "sizeM": [
+        10.438,
+        10.688,
+        8.625
+      ],
+      "bboxDevPct": 0.37,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c1_prem_mistfen_skylight_apothecary_lab",
+      "section": "B_R18",
+      "relPath": "src/content/packs/premises/r18_c1_prem_mistfen_skylight_apothecary_lab.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 138056,
+      "vertsLod1": 32744,
+      "uniqueColors": 4542,
+      "sizeM": [
+        10.125,
+        11.5,
+        9.875
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    }
+  ]
+}

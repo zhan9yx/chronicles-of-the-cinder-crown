@@ -1,0 +1,83 @@
+{
+  "wave": "TH02",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c3_gh_wep_whalebone_boarding_harpoon",
+      "section": "C_TH",
+      "relPath": "src/content/packs/cultures/kingdom_greyharbor_south/p3w_wep_whalebone_boarding_harpoon.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.008,
+      "vertsLod0": 19552,
+      "vertsLod1": 5964,
+      "uniqueColors": 1808,
+      "sizeM": [
+        0.248,
+        1.848,
+        0.072
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c3_it_wep_blackiron_bearded_halberd",
+      "section": "C_TH",
+      "relPath": "src/content/packs/cultures/marches_ironthorn/p3w_wep_blackiron_bearded_halberd.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.008,
+      "vertsLod0": 16876,
+      "vertsLod1": 5548,
+      "uniqueColors": 908,
+      "sizeM": [
+        0.392,
+        2.04,
+        0.104
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c4_mf_wep_jade_pestle_censer_wand",
+      "section": "C_TH",
+      "relPath": "src/content/packs/cultures/mistfen_spore_alchemists_market/p3w_wep_jade_pestle_censer_wand.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.005,
+      "vertsLod0": 22296,
+      "vertsLod1": 6584,
+      "uniqueColors": 1416,
+      "sizeM": [
+        0.125,
+        0.58,
+        0.125
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c3_as_wep_meteoric_silver_quarterstaff",
+      "section": "C_TH",
+      "relPath": "src/content/packs/cultures/neutral_astral_monastic_order/p3w_wep_meteoric_silver_quarterstaff.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.008,
+      "vertsLod0": 23852,
+      "vertsLod1": 7628,
+      "uniqueColors": 1454,
+      "sizeM": [
+        0.28,
+        1.888,
+        0.232
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    }
+  ]
+}

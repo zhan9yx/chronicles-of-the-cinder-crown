@@ -1,0 +1,31 @@
+{
+  "wave": "LAB03",
+  "track": "D",
+  "baselineRef": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "entries": [
+    {
+      "id": "c9_dws_str_echo_resonance_seal_pillar",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la39_echo_resonance_seal_pillar.js",
+      "packDir": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses",
+      "note": "补paint"
+    },
+    {
+      "id": "c9_dws_str_fissure_glimmer_door",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la39_fissure_glimmer_door.js",
+      "packDir": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses",
+      "note": "补paint"
+    },
+    {
+      "id": "c9_dws_str_inverted_spire_span",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la39_inverted_spire_span.js",
+      "packDir": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses",
+      "note": "补paint"
+    },
+    {
+      "id": "c9_dws_str_precursor_wayfinder_stele",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la39_precursor_wayfinder_stele.js",
+      "packDir": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses",
+      "note": "补paint"
+    }
+  ]
+}

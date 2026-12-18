@@ -1,0 +1,30 @@
+{
+  "wave": "P6A02",
+  "section": "A_P6A",
+  "entries": [
+    {
+      "id": "c9_clu_arrow_riddled_signpost",
+      "relPath": "src/content/packs/biomes/rare_encounter_clue_sites/p6a_c9_clu_arrow_riddled_signpost.js",
+      "packId": "pack_c9_rare_encounter_clue_sites",
+      "category": "prop"
+    },
+    {
+      "id": "c9_clu_salt_crusted_totem_pile",
+      "relPath": "src/content/packs/biomes/rare_encounter_clue_sites/p6a_c9_clu_salt_crusted_totem_pile.js",
+      "packId": "pack_c9_rare_encounter_clue_sites",
+      "category": "prop"
+    },
+    {
+      "id": "c9_clu_crystallized_cliff_hive",
+      "relPath": "src/content/packs/biomes/rare_encounter_clue_sites/p6a_c9_clu_crystallized_cliff_hive.js",
+      "packId": "pack_c9_rare_encounter_clue_sites",
+      "category": "prop"
+    },
+    {
+      "id": "c9_clu_steaming_unhatched_egg",
+      "relPath": "src/content/packs/biomes/rare_encounter_clue_sites/p6a_c9_clu_steaming_unhatched_egg.js",
+      "packId": "pack_c9_rare_encounter_clue_sites",
+      "category": "prop"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "wave": "P4A14",
+  "session": "S4N_PHASE4",
+  "entries": [
+    {
+      "id": "c6_mhg_shd_ironscale_pangolin_greatshield",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_shd_ironscale_pangolin_greatshield.js"
+    },
+    {
+      "id": "c6_mhg_shd_mire_crab_greatshield",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_shd_mire_crab_greatshield.js"
+    },
+    {
+      "id": "c6_mhg_shd_mossback_bear_greatshield",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_shd_mossback_bear_greatshield.js"
+    },
+    {
+      "id": "c6_mhg_wep_cragback_warhammer",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_cragback_warhammer.js"
+    }
+  ]
+}

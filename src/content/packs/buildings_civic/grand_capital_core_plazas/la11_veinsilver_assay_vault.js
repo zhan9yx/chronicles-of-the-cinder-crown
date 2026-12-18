@@ -24,7 +24,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_cap_iv_veinsilver_assay_vault';
@@ -56,6 +57,7 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   name: '青纹银验库',
   nameEn: 'Veinsilver Basalt Assay Vault',
@@ -125,20 +127,20 @@ function metalBand(baseHex) {
 
 function makeMaterials() {
   return {
-    plinth: stoneBand(0x31353e, 0x272a32),
-    basalt: stoneBand(0x4a505c, 0x3e4450),
-    granite: stoneBand(0x6b7280, 0x5d6472),
-    trim: stoneBand(0x9ca4b0, 0x88909c),
-    silverStone: stoneBand(0xb8c6d4, 0xa2b2c2),
-    floor1: stoneBand(0x505662, 0x434954),
-    floor2: stoneBand(0x636975, 0x555b66),
-    hearthBrick: stoneBand(0x743a2c, 0x5c2c20),
-    soot: stoneBand(0x211c1b, 0x181413),
-    copper: metalBand(0x467a6c),
-    copperDark: metalBand(0x325a50),
-    bronze: metalBand(0xba8240),
-    iron: metalBand(0x292e36),
-    ironLight: metalBand(0x434a56),
+    plinth: paint('ashlar', 0x31353e), // basalt_granite_plinth
+    basalt: paint('ashlar', 0x4a505c), // dressed_basalt_wall
+    granite: paint('ashlar', 0x6b7280), // fortified_granite
+    trim: paint('ashlar', 0x9ca4b0), // carved_stone_trim
+    silverStone: paint('ashlar', 0xb8c6d4), // veinsilver_inlaid_stone
+    floor1: paint('ashlar', 0x505662), // vault_flagstone
+    floor2: paint('ashlar', 0x636975), // gallery_flagstone
+    hearthBrick: paint('ashlar', 0x743a2c), // assay_furnace_brick
+    soot: paint('ashlar', 0x211c1b), // chimney_soot_stone
+    copper: paint('tile', 0x467a6c), // verdigris_copper_vault_roof
+    copperDark: paint('tile', 0x325a50), // aged_copper_vault_roof
+    bronze: paint('metal', 0xba8240), // cast_bronze_trim
+    iron: paint('metal', 0x292e36), // cast_iron_armor
+    ironLight: paint('metal', 0x434a56), // brushed_iron_bars
   };
 }
 

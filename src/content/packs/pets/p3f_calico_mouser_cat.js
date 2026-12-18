@@ -137,6 +137,8 @@ function makeMotionFit() {
   };
 }
 
+export const MOTION_FIT = Object.freeze(makeMotionFit());
+
 function applyCalicoCatMotion(n, t, clip) {
   const a = String(clip || 'idle').toLowerCase();
 
@@ -295,7 +297,7 @@ export function buildVisual(ctx = {}) {
   const headPlug = loftSocketPlug(profile, 27, -1, 0.22, 2);
   part('head', 'neck', [0, 30, 27], [-10, 22, headPlug.from - 2], [10, 44, 42], ({ point, rod, loft }) => {
     headPlug.draw(loft, pal.creamWhite);
-    mouth.upper(loft);
+    loft(profile, 27, 39, mouth.upper);
     // Pointed feline ears: left ear charcoal-black, right ear ginger-orange, both with pink inner lining
     for (const s of [-1, 1]) {
       const earOuter = s < 0 ? pal.charcoalBlack : pal.gingerOrange;
@@ -314,7 +316,7 @@ export function buildVisual(ctx = {}) {
 
   // 5. Articulated Jaw (OralSculpt lower jaw + cream chin)
   part('jaw', 'head', jawHinge, [-5, 22, 28], [5, 30, 40], ({ point, loft }) => {
-    mouth.lower(loft);
+    loft(profile, 29, 39, mouth.lower);
     box(point, -2, 24, 30, 2, 25, 37, pal.creamWhite);
   });
 
@@ -388,6 +390,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSize: VOXEL_SIZE,
   availableActions: AVAILABLE_ACTIONS,
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
   buildVisual,
   createInstance,
   build,

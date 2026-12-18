@@ -13,7 +13,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_dwb_mech_cable_drawbridge_pier';
@@ -56,13 +56,20 @@ export const spec = Object.freeze({
   minY: -(GRADE * VS),
 });
 
-// Calm megalithic pier ashlar shader.
+function evalColor(c, x, y, z) {
+  return typeof c === 'function' ? c(x, y, z) : c;
+}
+
+// Per-voxel 0.0625m ashlar surface craft shader (semantic: ashlar)
 function pierAshlar(lowHex, highHex) {
-  const midHex = shadeColorHex(highHex, 0.92);
+  const lowPaint = paint('ashlar', lowHex);
+  const midPaint = paint('ashlar', shadeColorHex(highHex, 0.92));
+  const highPaint = paint('ashlar', highHex);
   return (x, y, z) => {
     const row = y >> 3;
     const col = ((x >> 4) + (z >> 4) + (row & 1)) & 1;
-    return (row & 1) ? (col ? highHex : midHex) : (col ? midHex : lowHex);
+    const fn = (row & 1) ? (col ? highPaint : midPaint) : (col ? midPaint : lowPaint);
+    return fn(x, y, z);
   };
 }
 
@@ -197,8 +204,8 @@ function drawIronChain(g, x0, y0, z0, x1, y1, z1, ironHex, bronzeHex) {
     const z = Math.round(z0 + (z1 - z0) * t);
     const isLink = (i % 4) === 0;
     for (let dx = -1; dx <= 1; dx += 1) {
-      g.set(x + dx, y, z, isLink ? bronzeHex : ironHex, 'forged_metal');
-      g.set(x, y + dx, z, isLink ? bronzeHex : ironHex, 'forged_metal');
+      g.set(x + dx, y, z, evalColor(isLink ? bronzeHex : ironHex, x + dx, y, z), 'forged_metal');
+      g.set(x, y + dx, z, evalColor(isLink ? bronzeHex : ironHex, x, y + dx, z), 'forged_metal');
     }
   }
 }
@@ -233,8 +240,8 @@ function carveIronWatchWindow(g, opts, detail) {
       for (let t = -1; t <= maxOut; t += 1) {
         const c = wallCoord + outDir * t;
         const hex = (t === maxOut && (y > y1 || y < y0)) ? trimHex : stoneHex;
-        if (axis === 'z') g.set(u, y, c, hex);
-        else g.set(c, y, u, hex);
+        if (axis === 'z') g.set(u, y, c, evalColor(hex, u, y, c));
+        else g.set(c, y, u, evalColor(hex, c, y, u));
       }
     }
   }
@@ -248,8 +255,8 @@ function carveIronWatchWindow(g, opts, detail) {
       const onBar = u === centerU || (detail && y === midY);
       if (onRim || onBar) {
         const c = wallCoord + outDir;
-        if (axis === 'z') g.set(u, y, c, ironHex, 'forged_metal');
-        else g.set(c, y, u, ironHex, 'forged_metal');
+        if (axis === 'z') g.set(u, y, c, evalColor(ironHex, u, y, c), 'forged_metal');
+        else g.set(c, y, u, evalColor(ironHex, c, y, u), 'forged_metal');
       }
     }
   }
@@ -269,13 +276,13 @@ function carveIronWatchWindow(g, opts, detail) {
 function placeSignalBeacon(g, x, y, z, bronzeHex, glowHex) {
   for (let dz = -3; dz <= 3; dz += 1) {
     for (let dx = -3; dx <= 3; dx += 1) {
-      g.set(x + dx, y, z + dz, bronzeHex, 'forged_metal');
+      g.set(x + dx, y, z + dz, evalColor(bronzeHex, x + dx, y, z + dz), 'forged_metal');
       if (Math.abs(dx) === 3 || Math.abs(dz) === 3) {
-        g.set(x + dx, y + 1, z + dz, bronzeHex, 'forged_metal');
-        g.set(x + dx, y + 6, z + dz, bronzeHex, 'forged_metal');
+        g.set(x + dx, y + 1, z + dz, evalColor(bronzeHex, x + dx, y + 1, z + dz), 'forged_metal');
+        g.set(x + dx, y + 6, z + dz, evalColor(bronzeHex, x + dx, y + 6, z + dz), 'forged_metal');
       }
       if (Math.abs(dx) === 3 && Math.abs(dz) === 3) {
-        for (let dy = 2; dy <= 5; dy += 1) g.set(x + dx, y + dy, z + dz, bronzeHex, 'forged_metal');
+        for (let dy = 2; dy <= 5; dy += 1) g.set(x + dx, y + dy, z + dz, evalColor(bronzeHex, x + dx, y + dy, z + dz), 'forged_metal');
       }
     }
   }
@@ -288,7 +295,7 @@ function placeSignalBeacon(g, x, y, z, bronzeHex, glowHex) {
   }
   for (let dz = -2; dz <= 2; dz += 1) {
     for (let dx = -2; dx <= 2; dx += 1) {
-      g.set(x + dx, y + 7, z + dz, bronzeHex, 'forged_metal');
+      g.set(x + dx, y + 7, z + dz, evalColor(bronzeHex, x + dx, y + 7, z + dz), 'forged_metal');
     }
   }
 }
@@ -297,11 +304,11 @@ function placeSignalBeacon(g, x, y, z, bronzeHex, glowHex) {
 function placeBannerRod(g, axis, x, yTop, z, halfW, outDir, ironHex) {
   for (let d = -halfW - 1; d <= halfW + 1; d += 1) {
     if (axis === 'z') {
-      g.set(x + d, yTop, z + outDir, ironHex, 'forged_metal');
-      if (Math.abs(d) === halfW + 1) g.set(x + d, yTop, z, ironHex, 'forged_metal');
+      g.set(x + d, yTop, z + outDir, evalColor(ironHex, x + d, yTop, z + outDir), 'forged_metal');
+      if (Math.abs(d) === halfW + 1) g.set(x + d, yTop, z, evalColor(ironHex, x + d, yTop, z), 'forged_metal');
     } else {
-      g.set(x + outDir, yTop, z + d, ironHex, 'forged_metal');
-      if (Math.abs(d) === halfW + 1) g.set(x, yTop, z + d, ironHex, 'forged_metal');
+      g.set(x + outDir, yTop, z + d, evalColor(ironHex, x + outDir, yTop, z + d), 'forged_metal');
+      if (Math.abs(d) === halfW + 1) g.set(x, yTop, z + d, evalColor(ironHex, x, yTop, z + d), 'forged_metal');
     }
   }
 }
@@ -311,18 +318,28 @@ export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
 
   // Megalithic bridge pier basalt, forged iron & signal bronze palette
-  const BASALT_DEEP = 0x24282e;
-  const BASALT_DARK = 0x353b44;
-  const STONE_MID = 0x4d5460;
-  const STONE_LIGHT = 0x676f7d;
-  const IRON_DARK = 0x2f343c;
-  const IRON_LIGHT = 0x4a515c;
-  const BRONZE = 0x9c743d;
-  const TIMBER_DECK = 0x5c422c;
-  const SIGNAL_GLOW = 0xffa834;
+  const BASALT_DEEP = 0x24282e; // semantic: stone
+  const BASALT_DARK = 0x353b44; // semantic: ashlar
+  const STONE_MID = 0x4d5460; // semantic: ashlar
+  const STONE_LIGHT = 0x676f7d; // semantic: ashlar
+  const IRON_DARK = 0x2f343c; // semantic: forged_metal
+  const IRON_LIGHT = 0x4a515c; // semantic: forged_metal
+  const BRONZE = 0x9c743d; // semantic: brass
+  const TIMBER_DECK = 0x5c422c; // semantic: timber
+  const SIGNAL_GLOW = 0xffa834; // semantic: emissive_rune
 
-  const plinthShader = pierAshlar(BASALT_DEEP, BASALT_DARK);
-  const wallShader = pierAshlar(STONE_MID, STONE_LIGHT);
+  const basaltDeepP = paint('ashlar', BASALT_DEEP); // semantic: stone
+  const basaltDarkP = paint('ashlar', BASALT_DARK); // semantic: ashlar
+  const stoneLightP = paint('ashlar', STONE_LIGHT); // semantic: ashlar
+  const floorTileAP = paint('ashlar', 0x3b414b); // semantic: ashlar
+  const floorTileBP = paint('ashlar', 0x31363f); // semantic: ashlar
+  const ironDarkP = paint('metal', IRON_DARK); // semantic: forged_metal
+  const ironLightP = paint('metal', IRON_LIGHT); // semantic: forged_metal
+  const bronzeP = paint('metal', BRONZE); // semantic: brass
+  const timberDeckP = paint('timber', TIMBER_DECK); // semantic: timber
+
+  const plinthShader = pierAshlar(BASALT_DEEP, BASALT_DARK); // semantic: ashlar
+  const wallShader = pierAshlar(STONE_MID, STONE_LIGHT); // semantic: ashlar
 
   const frontStamp = wallFrame(g, 'front', D_WALL);
   const rearStamp = wallFrame(g, 'rear', C);
@@ -337,7 +354,7 @@ export function build(id = entryId, ctx = {}) {
     for (let z = C - pad; z <= D_WALL + pad; z += 1) {
       for (let x = A - pad; x <= B + pad; x += 1) {
         const isRim = y === GRADE - 1 && (x === A - pad || x === B + pad || z === C - pad || z === D_WALL + pad);
-        g.set(x, y, z, isRim ? IRON_DARK : plinthShader(x, y, z), isRim ? 'forged_metal' : undefined);
+        g.set(x, y, z, isRim ? ironDarkP(x, y, z) : plinthShader(x, y, z), isRim ? 'forged_metal' : undefined);
       }
     }
   }
@@ -347,7 +364,7 @@ export function build(id = entryId, ctx = {}) {
       for (let x = MID - 28; x <= MID + 28; x += 1) {
         const isApron = z > D_WALL + 2 && Math.abs(x - MID) <= 22 && y >= GRADE - 2;
         const isIronStrap = isApron && ((z % 6 === 0) || Math.abs(x - MID) === 22);
-        const hex = isIronStrap ? IRON_DARK : isApron ? TIMBER_DECK : plinthShader(x, y, z);
+        const hex = isIronStrap ? ironDarkP(x, y, z) : isApron ? timberDeckP(x, y, z) : plinthShader(x, y, z);
         g.set(x, y, z, hex, isIronStrap ? 'forged_metal' : undefined);
       }
     }
@@ -360,7 +377,7 @@ export function build(id = entryId, ctx = {}) {
         for (let dz = -hw; dz <= hw; dz += 1) {
           for (let dx = -hw; dx <= hw; dx += 1) {
             const isCap = y >= GRADE + 8;
-            g.set(ax + dx, y, az + dz, isCap ? BRONZE : plinthShader(ax + dx, y, az + dz), isCap ? 'forged_metal' : undefined);
+            g.set(ax + dx, y, az + dz, isCap ? bronzeP(ax + dx, y, az + dz) : plinthShader(ax + dx, y, az + dz), isCap ? 'forged_metal' : undefined);
           }
         }
       }
@@ -398,10 +415,10 @@ export function build(id = entryId, ctx = {}) {
   // Interior Floor & Roof Parapet Deck
   for (let z = C + WALL_T; z <= D_WALL - WALL_T; z += 1) {
     for (let x = A + WALL_T; x <= B - WALL_T; x += 1) {
-      const tile = (((x >> 3) + (z >> 3)) & 1) ? 0x3b414b : 0x31363f;
+      const tile = (((x >> 3) + (z >> 3)) & 1) ? floorTileAP(x, GRADE, z) : floorTileBP(x, GRADE, z);
       g.set(x, GRADE, z, tile);
       for (let y = PLATE - 3; y <= PLATE; y += 1) {
-        g.set(x, y, z, y === PLATE ? STONE_LIGHT : BASALT_DARK);
+        g.set(x, y, z, y === PLATE ? stoneLightP(x, y, z) : basaltDarkP(x, y, z));
       }
     }
   }
@@ -420,8 +437,8 @@ export function build(id = entryId, ctx = {}) {
       }
     }
   }
-  archRing(frontStamp, { center: MID, spring: ARCH_SPRING, radius: ARCH_R, thickness: 5, depth: 6, stone: STONE_LIGHT, joint: BASALT_DEEP, key: BRONZE });
-  archRing(rearStamp, { center: MID, spring: ARCH_SPRING, radius: ARCH_R, thickness: 5, depth: 6, stone: STONE_LIGHT, joint: BASALT_DEEP, key: BRONZE });
+  archRing(frontStamp, { center: MID, spring: ARCH_SPRING, radius: ARCH_R, thickness: 5, depth: 6, stone: stoneLightP, joint: basaltDeepP, key: bronzeP });
+  archRing(rearStamp, { center: MID, spring: ARCH_SPRING, radius: ARCH_R, thickness: 5, depth: 6, stone: stoneLightP, joint: basaltDeepP, key: bronzeP });
 
   // Inner doorways from central arch passage into West & East chambers
   for (const gx of [WEST_PASS_X, EAST_PASS_X]) {
@@ -438,12 +455,12 @@ export function build(id = entryId, ctx = {}) {
   // 4. FOUR-FACE STEPPED PIERS, CORBEL MACHICOLATIONS, IRON BELTS & CRENELLATIONS
   // =========================================================================
   for (const px of [A, A + 34, WEST_PASS_X - 4, EAST_PASS_X + 4, B - 34, B]) {
-    steppedPier(frontStamp, { center: px, base: 0, spring: PLATE - 4, half: 4, stone: BASALT_DARK, trim: STONE_LIGHT });
-    steppedPier(rearStamp, { center: px, base: 0, spring: PLATE - 4, half: 4, stone: BASALT_DARK, trim: STONE_LIGHT });
+    steppedPier(frontStamp, { center: px, base: 0, spring: PLATE - 4, half: 4, stone: basaltDarkP, trim: stoneLightP });
+    steppedPier(rearStamp, { center: px, base: 0, spring: PLATE - 4, half: 4, stone: basaltDarkP, trim: stoneLightP });
   }
   for (const pz of [C + 2, C + 30, MIDZ, D_WALL - 30, D_WALL - 2]) {
-    steppedPier(leftStamp, { center: pz, base: 0, spring: PLATE - 4, half: 4, stone: BASALT_DARK, trim: STONE_LIGHT });
-    steppedPier(rightStamp, { center: pz, base: 0, spring: PLATE - 4, half: 4, stone: BASALT_DARK, trim: STONE_LIGHT });
+    steppedPier(leftStamp, { center: pz, base: 0, spring: PLATE - 4, half: 4, stone: basaltDarkP, trim: stoneLightP });
+    steppedPier(rightStamp, { center: pz, base: 0, spring: PLATE - 4, half: 4, stone: basaltDarkP, trim: stoneLightP });
   }
 
   // Corbeled Stone & Bronze Machicolation Cornice wrapping ALL 4 faces at gy = PLATE - 15..PLATE - 5
@@ -453,20 +470,20 @@ export function build(id = entryId, ctx = {}) {
     for (let x = A + 5; x <= B - 5; x += 1) {
       if ((x % 8) < 4 || step >= 2) {
         for (let t = 1; t <= out; t += 1) {
-          g.set(x, y, D_WALL + t, step === 3 ? BRONZE : STONE_LIGHT, step === 3 ? 'forged_metal' : undefined);
-          g.set(x, y + 1, D_WALL + t, BASALT_DARK);
-          g.set(x, y, C - t, step === 3 ? BRONZE : STONE_LIGHT, step === 3 ? 'forged_metal' : undefined);
-          g.set(x, y + 1, C - t, BASALT_DARK);
+          g.set(x, y, D_WALL + t, step === 3 ? bronzeP(x, y, D_WALL + t) : stoneLightP(x, y, D_WALL + t), step === 3 ? 'forged_metal' : undefined);
+          g.set(x, y + 1, D_WALL + t, basaltDarkP(x, y + 1, D_WALL + t));
+          g.set(x, y, C - t, step === 3 ? bronzeP(x, y, C - t) : stoneLightP(x, y, C - t), step === 3 ? 'forged_metal' : undefined);
+          g.set(x, y + 1, C - t, basaltDarkP(x, y + 1, C - t));
         }
       }
     }
     for (let z = C + 5; z <= D_WALL - 5; z += 1) {
       if ((z % 8) < 4 || step >= 2) {
         for (let t = 1; t <= out; t += 1) {
-          g.set(A - t, y, z, step === 3 ? BRONZE : STONE_LIGHT, step === 3 ? 'forged_metal' : undefined);
-          g.set(A - t, y + 1, z, BASALT_DARK);
-          g.set(B + t, y, z, step === 3 ? BRONZE : STONE_LIGHT, step === 3 ? 'forged_metal' : undefined);
-          g.set(B + t, y + 1, z, BASALT_DARK);
+          g.set(A - t, y, z, step === 3 ? bronzeP(A - t, y, z) : stoneLightP(A - t, y, z), step === 3 ? 'forged_metal' : undefined);
+          g.set(A - t, y + 1, z, basaltDarkP(A - t, y + 1, z));
+          g.set(B + t, y, z, step === 3 ? bronzeP(B + t, y, z) : stoneLightP(B + t, y, z), step === 3 ? 'forged_metal' : undefined);
+          g.set(B + t, y + 1, z, basaltDarkP(B + t, y + 1, z));
         }
       }
     }
@@ -476,18 +493,18 @@ export function build(id = entryId, ctx = {}) {
   for (let x = A - 3; x <= B + 3; x += 1) {
     if (Math.abs(x - MID) <= ARCH_R + 4) continue;
     for (let t = 1; t <= 4; t += 1) {
-      g.set(x, 56, D_WALL + t, t === 4 ? IRON_LIGHT : BASALT_DARK, t === 4 ? 'forged_metal' : undefined);
-      g.set(x, 57, D_WALL + t, t === 4 ? BRONZE : STONE_LIGHT, t === 4 ? 'forged_metal' : undefined);
-      g.set(x, 56, C - t, t === 4 ? IRON_LIGHT : BASALT_DARK, t === 4 ? 'forged_metal' : undefined);
-      g.set(x, 57, C - t, t === 4 ? BRONZE : STONE_LIGHT, t === 4 ? 'forged_metal' : undefined);
+      g.set(x, 56, D_WALL + t, t === 4 ? ironLightP(x, 56, D_WALL + t) : basaltDarkP(x, 56, D_WALL + t), t === 4 ? 'forged_metal' : undefined);
+      g.set(x, 57, D_WALL + t, t === 4 ? bronzeP(x, 57, D_WALL + t) : stoneLightP(x, 57, D_WALL + t), t === 4 ? 'forged_metal' : undefined);
+      g.set(x, 56, C - t, t === 4 ? ironLightP(x, 56, C - t) : basaltDarkP(x, 56, C - t), t === 4 ? 'forged_metal' : undefined);
+      g.set(x, 57, C - t, t === 4 ? bronzeP(x, 57, C - t) : stoneLightP(x, 57, C - t), t === 4 ? 'forged_metal' : undefined);
     }
   }
   for (let z = C - 3; z <= D_WALL + 3; z += 1) {
     for (let t = 1; t <= 4; t += 1) {
-      g.set(A - t, 56, z, t === 4 ? IRON_LIGHT : BASALT_DARK, t === 4 ? 'forged_metal' : undefined);
-      g.set(A - t, 57, z, t === 4 ? BRONZE : STONE_LIGHT, t === 4 ? 'forged_metal' : undefined);
-      g.set(B + t, 56, z, t === 4 ? IRON_LIGHT : BASALT_DARK, t === 4 ? 'forged_metal' : undefined);
-      g.set(B + t, 57, z, t === 4 ? BRONZE : STONE_LIGHT, t === 4 ? 'forged_metal' : undefined);
+      g.set(A - t, 56, z, t === 4 ? ironLightP(A - t, 56, z) : basaltDarkP(A - t, 56, z), t === 4 ? 'forged_metal' : undefined);
+      g.set(A - t, 57, z, t === 4 ? bronzeP(A - t, 57, z) : stoneLightP(A - t, 57, z), t === 4 ? 'forged_metal' : undefined);
+      g.set(B + t, 56, z, t === 4 ? ironLightP(B + t, 56, z) : basaltDarkP(B + t, 56, z), t === 4 ? 'forged_metal' : undefined);
+      g.set(B + t, 57, z, t === 4 ? bronzeP(B + t, 57, z) : stoneLightP(B + t, 57, z), t === 4 ? 'forged_metal' : undefined);
     }
   }
 
@@ -497,9 +514,9 @@ export function build(id = entryId, ctx = {}) {
     const topY = merlon ? PLATE + 12 : PLATE + 6;
     for (let y = PLATE + 1; y <= topY; y += 1) {
       const cap = y === topY;
-      g.set(x, y, D_WALL + 1, cap ? BRONZE : STONE_LIGHT, cap ? 'forged_metal' : undefined);
+      g.set(x, y, D_WALL + 1, cap ? bronzeP(x, y, D_WALL + 1) : stoneLightP(x, y, D_WALL + 1), cap ? 'forged_metal' : undefined);
       g.set(x, y, D_WALL, wallShader(x, y, D_WALL));
-      g.set(x, y, C - 1, cap ? BRONZE : STONE_LIGHT, cap ? 'forged_metal' : undefined);
+      g.set(x, y, C - 1, cap ? bronzeP(x, y, C - 1) : stoneLightP(x, y, C - 1), cap ? 'forged_metal' : undefined);
       g.set(x, y, C, wallShader(x, y, C));
     }
   }
@@ -508,9 +525,9 @@ export function build(id = entryId, ctx = {}) {
     const topY = merlon ? PLATE + 12 : PLATE + 6;
     for (let y = PLATE + 1; y <= topY; y += 1) {
       const cap = y === topY;
-      g.set(A - 1, y, z, cap ? BRONZE : STONE_LIGHT, cap ? 'forged_metal' : undefined);
+      g.set(A - 1, y, z, cap ? bronzeP(A - 1, y, z) : stoneLightP(A - 1, y, z), cap ? 'forged_metal' : undefined);
       g.set(A, y, z, wallShader(A, y, z));
-      g.set(B + 1, y, z, cap ? BRONZE : STONE_LIGHT, cap ? 'forged_metal' : undefined);
+      g.set(B + 1, y, z, cap ? bronzeP(B + 1, y, z) : stoneLightP(B + 1, y, z), cap ? 'forged_metal' : undefined);
       g.set(B, y, z, wallShader(B, y, z));
     }
   }
@@ -531,7 +548,7 @@ export function build(id = entryId, ctx = {}) {
           const isBrace = (y % 12 === 0) && (Math.abs(dx) === hw || Math.abs(dz) === hw);
           const isCore = y < PLATE + 18 && Math.abs(dx) < hw && Math.abs(dz) < hw;
           if (isCornerIron || isBrace || isCore) {
-            g.set(px + dx, y, MIDZ + dz, (isCornerIron || isBrace) ? IRON_DARK : BASALT_DARK, (isCornerIron || isBrace) ? 'forged_metal' : undefined);
+            g.set(px + dx, y, MIDZ + dz, (isCornerIron || isBrace) ? ironDarkP(px + dx, y, MIDZ + dz) : basaltDarkP(px + dx, y, MIDZ + dz), (isCornerIron || isBrace) ? 'forged_metal' : undefined);
           }
         }
       }
@@ -541,16 +558,16 @@ export function build(id = entryId, ctx = {}) {
       for (let dz = -7; dz <= 7; dz += 1) {
         const d = Math.sqrt(dy * dy + dz * dz);
         if ((d >= 5 && d <= 7.2) || Math.abs(dy) <= 1 || Math.abs(dz) <= 1) {
-          g.set(px, GANTRY_TOP - 8 + dy, MIDZ + dz, BRONZE, 'forged_metal');
+          g.set(px, GANTRY_TOP - 8 + dy, MIDZ + dz, bronzeP(px, GANTRY_TOP - 8 + dy, MIDZ + dz), 'forged_metal');
         }
       }
     }
     // Crown Bronze Signal Beacon Lantern atop each gantry pylon
-    placeSignalBeacon(g, px, GANTRY_TOP + 1, MIDZ, BRONZE, SIGNAL_GLOW);
+    placeSignalBeacon(g, px, GANTRY_TOP + 1, MIDZ, bronzeP, SIGNAL_GLOW);
 
     // Diagonal Forged-Iron Drawbridge Suspension Chain (forward to front bollard) & Rear Stay Cable
-    drawIronChain(g, px, GANTRY_TOP - 8, MIDZ + 7, px, GRADE + 10, D_WALL + 22, IRON_DARK, BRONZE);
-    drawIronChain(g, px, GANTRY_TOP - 8, MIDZ - 7, px, GRADE + 10, C - 14, IRON_DARK, BRONZE);
+    drawIronChain(g, px, GANTRY_TOP - 8, MIDZ + 7, px, GRADE + 10, D_WALL + 22, ironDarkP, bronzeP);
+    drawIronChain(g, px, GANTRY_TOP - 8, MIDZ - 7, px, GRADE + 10, C - 14, ironDarkP, bronzeP);
   }
 
   // Overhead Forged-Iron Gantry Crossbeam connecting the twin pylons (gy = GANTRY_TOP - 12..GANTRY_TOP - 4)
@@ -561,7 +578,7 @@ export function build(id = entryId, ctx = {}) {
       if (isChord || isWeb) {
         for (let dz = -3; dz <= 3; dz += 1) {
           if (Math.abs(dz) >= 2 || isChord) {
-            g.set(x, y, MIDZ + dz, isChord ? IRON_DARK : BRONZE, 'forged_metal');
+            g.set(x, y, MIDZ + dz, isChord ? ironDarkP(x, y, MIDZ + dz) : bronzeP(x, y, MIDZ + dz), 'forged_metal');
           }
         }
       }
@@ -574,7 +591,7 @@ export function build(id = entryId, ctx = {}) {
     for (let y = PLATE + 1; y <= PLATE + 44; y += 1) {
       for (const dx of [-7, 7]) {
         for (const dz of [-7, 7]) {
-          g.set(cx + dx, y, MIDZ + dz, IRON_DARK, 'forged_metal');
+          g.set(cx + dx, y, MIDZ + dz, ironDarkP(cx + dx, y, MIDZ + dz), 'forged_metal');
         }
       }
     }
@@ -584,7 +601,7 @@ export function build(id = entryId, ctx = {}) {
       for (let dz = -5; dz <= 5; dz += 1) {
         for (let dx = -5; dx <= 5; dx += 1) {
           if (dx * dx + dz * dz <= 28) {
-            g.set(cx + dx, y, MIDZ + dz, isBand ? BRONZE : BASALT_DARK, isBand ? 'forged_metal' : undefined);
+            g.set(cx + dx, y, MIDZ + dz, isBand ? bronzeP(cx + dx, y, MIDZ + dz) : basaltDarkP(cx + dx, y, MIDZ + dz), isBand ? 'forged_metal' : undefined);
           }
         }
       }
@@ -632,7 +649,7 @@ export function build(id = entryId, ctx = {}) {
     rawPanes.push(
       carveIronWatchWindow(
         g,
-        { ...w, stoneHex: BASALT_DARK, trimHex: STONE_LIGHT, ironHex: IRON_DARK },
+        { ...w, stoneHex: basaltDarkP, trimHex: stoneLightP, ironHex: ironDarkP },
         detail
       )
     );
@@ -641,17 +658,17 @@ export function build(id = entryId, ctx = {}) {
   // =========================================================================
   // 7. BRIDGEHEAD SIGNAL BEACONS & INTERIOR WINCH GEAR TABLE / WEAPON RACKS
   // =========================================================================
-  placeSignalBeacon(g, MID - 32, GRADE + 11, D_WALL + 22, BRONZE, SIGNAL_GLOW);
-  placeSignalBeacon(g, MID + 32, GRADE + 11, D_WALL + 22, BRONZE, SIGNAL_GLOW);
-  placeSignalBeacon(g, MID - 32, GRADE + 11, C - 14, BRONZE, SIGNAL_GLOW);
-  placeSignalBeacon(g, MID + 32, GRADE + 11, C - 14, BRONZE, SIGNAL_GLOW);
+  placeSignalBeacon(g, MID - 32, GRADE + 11, D_WALL + 22, bronzeP, SIGNAL_GLOW);
+  placeSignalBeacon(g, MID + 32, GRADE + 11, D_WALL + 22, bronzeP, SIGNAL_GLOW);
+  placeSignalBeacon(g, MID - 32, GRADE + 11, C - 14, bronzeP, SIGNAL_GLOW);
+  placeSignalBeacon(g, MID + 32, GRADE + 11, C - 14, bronzeP, SIGNAL_GLOW);
 
   // West Chamber: Forged-Iron Winch Gear Table & Vertical Pulley Drive Shaft
   for (let y = GRADE + 1; y <= GRADE + 14; y += 1) {
     for (let z = MIDZ - 12; z <= MIDZ + 12; z += 1) {
       for (let x = A + 24; x <= A + 48; x += 1) {
         const isFrame = y >= GRADE + 12 || ((x === A + 24 || x === A + 48) && (z === MIDZ - 12 || z === MIDZ + 12));
-        if (isFrame) g.set(x, y, z, IRON_DARK, 'forged_metal');
+        if (isFrame) g.set(x, y, z, ironDarkP(x, y, z), 'forged_metal');
       }
     }
   }
@@ -659,7 +676,7 @@ export function build(id = entryId, ctx = {}) {
     for (let dz = -2; dz <= 2; dz += 1) {
       for (let dx = -2; dx <= 2; dx += 1) {
         if (Math.abs(dx) + Math.abs(dz) <= 2) {
-          g.set(A + 36 + dx, y, MIDZ + dz, (y % 10 === 0) ? BRONZE : IRON_LIGHT, 'forged_metal');
+          g.set(A + 36 + dx, y, MIDZ + dz, (y % 10 === 0) ? bronzeP(A + 36 + dx, y, MIDZ + dz) : ironLightP(A + 36 + dx, y, MIDZ + dz), 'forged_metal');
         }
       }
     }
@@ -670,7 +687,7 @@ export function build(id = entryId, ctx = {}) {
       for (let dx = -8; dx <= 8; dx += 1) {
         const d = Math.sqrt(dx * dx + dz * dz);
         if ((d >= 5.5 && d <= 8.2) || Math.abs(dx) <= 1 || Math.abs(dz) <= 1) {
-          g.set(A + 36 + dx, GRADE + 15, MIDZ + dz, BRONZE, 'forged_metal');
+          g.set(A + 36 + dx, GRADE + 15, MIDZ + dz, bronzeP(A + 36 + dx, GRADE + 15, MIDZ + dz), 'forged_metal');
         }
       }
     }
@@ -680,7 +697,7 @@ export function build(id = entryId, ctx = {}) {
         for (let z = C + 14; z <= C + 32; z += 1) {
           if (y % 8 === 0 || z === C + 14 || z === C + 32) {
             for (let dx = 0; dx <= 5; dx += 1) {
-              g.set(rx + dx, y, z, y % 16 === 0 ? BRONZE : TIMBER_DECK, y % 16 === 0 ? 'forged_metal' : undefined);
+              g.set(rx + dx, y, z, y % 16 === 0 ? bronzeP(rx + dx, y, z) : timberDeckP(rx + dx, y, z), y % 16 === 0 ? 'forged_metal' : undefined);
             }
           }
         }
@@ -716,7 +733,7 @@ export function build(id = entryId, ctx = {}) {
   ];
 
   for (const c of clothSpecs) {
-    placeBannerRod(g, c.axis, c.x, c.yTop, c.z, c.w >> 1, c.outDir, IRON_LIGHT);
+    placeBannerRod(g, c.axis, c.x, c.yTop, c.z, c.w >> 1, c.outDir, ironLightP);
   }
 
   // =========================================================================

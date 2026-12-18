@@ -22,7 +22,9 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c3_as_bld_starfall_vellum_cloister_library';
 
@@ -288,22 +290,21 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
   }
 }
 
-function stoneFn(base, sx = 10, sy = 6, sz = 10) {
-  return (x, y, z) => blockTone(base, x, y, z, 0.05, sx, sy, sz);
+function stoneFn(base) {
+  return paint('ashlar', base); // alabaster_slate_masonry
 }
 
-const sPlinth = stoneFn(PAL.plinthDark, 12, 6, 12);
-const sSlate = stoneFn(PAL.slateQuoin, 10, 6, 10);
-const sAlabaster = stoneFn(PAL.alabaster, 10, 6, 10);
-const sWarmStone = stoneFn(PAL.alabasterShade, 10, 6, 10);
-const sWalnut = stoneFn(PAL.walnut, 8, 6, 8);
-const sOak = stoneFn(PAL.shelfOak, 8, 6, 8);
-const sMoss = stoneFn(PAL.moss, 6, 4, 6);
+const sPlinth = paint('ashlar', PAL.plinthDark); // subterranean_slate_plinth
+const sSlate = paint('ashlar', PAL.slateQuoin); // carved_slate_quoin
+const sAlabaster = paint('ashlar', PAL.alabaster); // starfall_alabaster_wall
+const sWarmStone = paint('plaster', PAL.alabasterShade); // warm_alabaster_trim
+const sWalnut = paint('timber', PAL.walnut); // scriptorium_walnut_timber
+const sOak = paint('timber', PAL.shelfOak); // vellum_bookshelf_oak
+const sMoss = paint('thatch', PAL.moss); // cloister_moss
+const P_ROOF_SLATE = paint('tile', PAL.roofBlue); // astral_blue_slate_roof
 
 function roofSlateFn(x, y, z) {
-  const band = Math.floor(y / 6);
-  const base = band % 3 === 0 ? PAL.roofBlue : band % 3 === 1 ? PAL.roofBlueAlt : PAL.roofBlueLight;
-  return blockTone(base, x, y, z, 0.04, 12, 6, 12);
+  return P_ROOF_SLATE(x, y, z);
 }
 
 function floorTileFn(x, y, z) {
@@ -427,6 +428,27 @@ function buildMainNaveAndWings(g, glassList, clothList) {
     fillBox(g, B + 1, GRADE, bz - 2, B + 4, FL1_Y + 6, bz + 2, sWarmStone);
     fillBox(g, B + 1, FL1_Y + 7, bz - 1, B + 3, PLATE_Y - 1, bz + 1, sSlate);
   }
+
+  // Four-sided ArchitecturalRelief alabaster stepped pilasters & South gothic portal arch
+  const frontStamp = wallFrame(g, 'front', D);
+  const rearStamp = wallFrame(g, 'rear', C);
+  const leftStamp = wallFrame(g, 'left', A);
+  const rightStamp = wallFrame(g, 'right', B);
+  for (const px of [A + 28, B - 28]) {
+    steppedPier(frontStamp, { center: px, base: GRADE, spring: FL1_Y - 2, half: 2, stone: sSlate, trim: sWarmStone });
+    steppedPier(rearStamp, { center: px, base: GRADE, spring: FL1_Y - 2, half: 2, stone: sSlate, trim: sWarmStone });
+  }
+  steppedPier(leftStamp, { center: 82, base: GRADE, spring: FL1_Y - 2, half: 2, stone: sSlate, trim: sWarmStone });
+  steppedPier(rightStamp, { center: 82, base: GRADE, spring: FL1_Y - 2, half: 2, stone: sSlate, trim: sWarmStone });
+  archRing(frontStamp, {
+    center: MID,
+    spring: DOOR_Y1 + 2,
+    radius: 14,
+    thickness: 2,
+    depth: 2,
+    stone: sSlate,
+    joint: sWarmStone,
+  });
 
   // Clear wide South main gothic portal
   clearBox(g, DOOR_X0, GRADE, D - WALL_T, DOOR_X1, DOOR_Y1, D + 2);

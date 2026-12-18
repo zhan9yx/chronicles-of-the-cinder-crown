@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "entryId": "c9_blp_windmill_granary_estate",
+  "packId": "pack_c9_world_event_and_estate_blueprints",
+  "nameZh": "风车粮仓庄院",
+  "category": "complex",
+  "meshMode": "atlas",
+  "voxelSizeMeters": 0.0625,
+  "exportedLod": 0,
+  "vertexCountVertexMode": 183208,
+  "vertexCountAtlasMode": 44468,
+  "vertexReductionRatio": 0.7573,
+  "atlasStats": {
+    "pageCount": 2,
+    "pages": [
+      {
+        "key": "lod0_atlas_opaque_0",
+        "bucket": "opaque",
+        "width": 512,
+        "height": 1024,
+        "quadCount": 11104,
+        "texelCount": 410410,
+        "fillRatio": 0.7828,
+        "albedoAoBytes": 72731,
+        "matIdBytes": 6787
+      },
+      {
+        "key": "lod0_atlas_emissive_0",
+        "bucket": "emissive",
+        "width": 16,
+        "height": 16,
+        "quadCount": 13,
+        "texelCount": 160,
+        "fillRatio": 0.625,
+        "albedoAoBytes": 107,
+        "matIdBytes": 101
+      }
+    ],
+    "rawExposedFaceCount": 410570,
+    "mergedQuadCount": 11117,
+    "quadCompressionRatio": 0.0271
+  },
+  "lods": [
+    {
+      "name": "LOD0",
+      "lodStep": 1,
+      "vertexCount": 44468,
+      "triangleCount": 22234,
+      "quadCount": 11117,
+      "atlasPageCount": 2
+    },
+    {
+      "name": "LOD1",
+      "lodStep": 2,
+      "vertexCount": 27604,
+      "triangleCount": 13802,
+      "quadCount": 6901,
+      "atlasPageCount": 2
+    },
+    {
+      "name": "LOD2",
+      "lodStep": 4,
+      "vertexCount": 11240,
+      "triangleCount": 5620,
+      "quadCount": 2810,
+      "atlasPageCount": 2
+    }
+  ],
+  "bounds": {
+    "min": {
+      "x": -7.3125,
+      "y": -0.875,
+      "z": -4.7188
+    },
+    "max": {
+      "x": 7.3125,
+      "y": 11.3125,
+      "z": 4.7188
+    }
+  },
+  "gridDimensions": [
+    252,
+    224,
+    184
+  ],
+  "stats": {
+    "solidVoxels": 987727,
+    "lod0VertexCount": 44468,
+    "lod0TriangleCount": 22234,
+    "exportedVertexCount": 44468,
+    "exportedTriangleCount": 22234,
+    "drawCalls": 2,
+    "cvoxBytes": 1398670,
+    "cvoxWritten": false,
+    "cvoxOmittedReason": "cvox_bytes_1398670_exceeded_limit_153600",
+    "glbBytes": 3065696
+  },
+  "semanticMaterials": [
+    {
+      "rawMaterialKey": "matte_voxel",
+      "semanticId": 29,
+      "semanticKey": "matte_voxel",
+      "unknown": false,
+      "matchedVia": "exact",
+      "voxelCount": 984212
+    },
+    {
+      "rawMaterialKey": "granary_rotor",
+      "semanticId": 1,
+      "semanticKey": "unknown_solid",
+      "unknown": true,
+      "matchedVia": "unknown_fallback",
+      "voxelCount": 2368
+    },
+    {
+      "rawMaterialKey": "forged_metal",
+      "semanticId": 9,
+      "semanticKey": "forged_metal",
+      "unknown": false,
+      "matchedVia": "exact",
+      "voxelCount": 1009
+    },
+    {
+      "rawMaterialKey": "emissive_lamp",
+      "semanticId": 18,
+      "semanticKey": "emissive_rune",
+      "unknown": false,
+      "matchedVia": "alias",
+      "voxelCount": 138
+    }
+  ],
+  "sockets": [],
+  "atomicSpec": null,
+  "kineticParts": [
+    {
+      "node": "granary_rotor",
+      "mode": "rotate",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "pivot": [
+        4.9063,
+        8.9063,
+        1.5313
+      ],
+      "speed": 0.62
+    }
+  ],
+  "skeleton": null,
+  "fluidContainers": [],
+  "fluidSources": [],
+  "hydroRotors": [],
+  "strippedStaticWaterVoxels": 0,
+  "sourceDigest": "02f390029e106e9e7d999481289f56a187a728c5cad9586c5bd9189998510d1e"
+}

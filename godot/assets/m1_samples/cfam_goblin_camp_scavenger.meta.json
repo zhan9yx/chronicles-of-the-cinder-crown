@@ -1,0 +1,548 @@
+{
+  "schemaVersion": 1,
+  "entryId": "cfam_goblin_camp_scavenger",
+  "packId": "pack_fauna_creature_families_core",
+  "nameZh": "林墟拾荒哥布林",
+  "category": "creature",
+  "meshMode": "atlas",
+  "voxelSizeMeters": 0.014,
+  "exportedLod": 0,
+  "vertexCountVertexMode": 55412,
+  "vertexCountAtlasMode": 26792,
+  "vertexReductionRatio": 0.5165,
+  "atlasStats": {
+    "pageCount": 1,
+    "pages": [
+      {
+        "key": "lod0_atlas_opaque_0",
+        "bucket": "opaque",
+        "width": 128,
+        "height": 256,
+        "quadCount": 6698,
+        "texelCount": 17366,
+        "fillRatio": 0.53,
+        "albedoAoBytes": 21091,
+        "matIdBytes": 491
+      }
+    ],
+    "rawExposedFaceCount": 17366,
+    "mergedQuadCount": 6698,
+    "quadCompressionRatio": 0.3857
+  },
+  "lods": [
+    {
+      "name": "LOD0",
+      "lodStep": 1,
+      "vertexCount": 26792,
+      "triangleCount": 13396,
+      "quadCount": 6698,
+      "atlasPageCount": 1
+    },
+    {
+      "name": "LOD1",
+      "lodStep": 2,
+      "vertexCount": 9164,
+      "triangleCount": 4582,
+      "quadCount": 2291,
+      "atlasPageCount": 1
+    },
+    {
+      "name": "LOD2",
+      "lodStep": 4,
+      "vertexCount": 2152,
+      "triangleCount": 1076,
+      "quadCount": 538,
+      "atlasPageCount": 1
+    }
+  ],
+  "bounds": {
+    "min": {
+      "x": -0.315,
+      "y": 0,
+      "z": -0.203
+    },
+    "max": {
+      "x": 0.315,
+      "y": 1.12,
+      "z": 0.203
+    }
+  },
+  "gridDimensions": [
+    45,
+    80,
+    29
+  ],
+  "stats": {
+    "solidVoxels": 19389,
+    "lod0VertexCount": 26792,
+    "lod0TriangleCount": 13396,
+    "exportedVertexCount": 26792,
+    "exportedTriangleCount": 13396,
+    "drawCalls": 1,
+    "cvoxBytes": 97656,
+    "cvoxWritten": true,
+    "glbBytes": 1412336
+  },
+  "semanticMaterials": [
+    {
+      "rawMaterialKey": "matte_voxel",
+      "semanticId": 29,
+      "semanticKey": "matte_voxel",
+      "unknown": false,
+      "matchedVia": "exact",
+      "voxelCount": 19389
+    }
+  ],
+  "sockets": [
+    {
+      "socketId": "grip.R",
+      "parentBoneId": "arm_R_lower",
+      "position": [
+        0.014,
+        -0.196,
+        0.049
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "socketId": "grip.L",
+      "parentBoneId": "arm_L_lower",
+      "position": [
+        -0.014,
+        -0.196,
+        0.049
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "socketId": "back.high",
+      "parentBoneId": "torso",
+      "position": [
+        0,
+        0.14,
+        -0.126
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "socketId": "head",
+      "parentBoneId": "head",
+      "position": [
+        0,
+        0.238,
+        -0.007
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "socketId": "belt.L",
+      "parentBoneId": "pelvis",
+      "position": [
+        -0.14,
+        0,
+        0.014
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    }
+  ],
+  "atomicSpec": null,
+  "kineticParts": [],
+  "skeleton": {
+    "archetype": "biped",
+    "rootBone": "root",
+    "boneCount": 18,
+    "bones": [
+      {
+        "name": "root",
+        "parent": null,
+        "originVoxels": [
+          0,
+          0,
+          0
+        ],
+        "pivotLocal": [
+          -0.007,
+          0,
+          -0.077
+        ],
+        "hasMesh": false,
+        "children": [
+          "pelvis"
+        ]
+      },
+      {
+        "name": "pelvis",
+        "parent": "root",
+        "originVoxels": [
+          0,
+          31,
+          0
+        ],
+        "pivotLocal": [
+          0,
+          0.434,
+          0
+        ],
+        "hasMesh": true,
+        "children": [
+          "torso",
+          "leg_L_upper",
+          "leg_R_upper"
+        ]
+      },
+      {
+        "name": "torso",
+        "parent": "pelvis",
+        "originVoxels": [
+          0,
+          39,
+          0
+        ],
+        "pivotLocal": [
+          0,
+          0.112,
+          0
+        ],
+        "hasMesh": true,
+        "children": [
+          "neck_0",
+          "arm_L_upper",
+          "arm_R_upper"
+        ]
+      },
+      {
+        "name": "neck_0",
+        "parent": "torso",
+        "originVoxels": [
+          0,
+          56,
+          0
+        ],
+        "pivotLocal": [
+          0,
+          0.238,
+          0
+        ],
+        "hasMesh": true,
+        "children": [
+          "head"
+        ]
+      },
+      {
+        "name": "head",
+        "parent": "neck_0",
+        "originVoxels": [
+          0,
+          62,
+          0
+        ],
+        "pivotLocal": [
+          0,
+          0.084,
+          0
+        ],
+        "hasMesh": true,
+        "children": [
+          "jaw",
+          "ear_L",
+          "ear_R"
+        ]
+      },
+      {
+        "name": "jaw",
+        "parent": "head",
+        "originVoxels": [
+          0,
+          65,
+          3
+        ],
+        "pivotLocal": [
+          0,
+          0.042,
+          0.042
+        ],
+        "hasMesh": true,
+        "children": []
+      },
+      {
+        "name": "ear_L",
+        "parent": "head",
+        "originVoxels": [
+          -8,
+          70,
+          1
+        ],
+        "pivotLocal": [
+          -0.112,
+          0.112,
+          0.014
+        ],
+        "hasMesh": true,
+        "children": []
+      },
+      {
+        "name": "ear_R",
+        "parent": "head",
+        "originVoxels": [
+          8,
+          70,
+          1
+        ],
+        "pivotLocal": [
+          0.112,
+          0.112,
+          0.014
+        ],
+        "hasMesh": true,
+        "children": []
+      },
+      {
+        "name": "arm_L_upper",
+        "parent": "torso",
+        "originVoxels": [
+          -12,
+          52,
+          0
+        ],
+        "pivotLocal": [
+          -0.168,
+          0.182,
+          0
+        ],
+        "hasMesh": true,
+        "children": [
+          "arm_L_lower"
+        ]
+      },
+      {
+        "name": "arm_L_lower",
+        "parent": "arm_L_upper",
+        "originVoxels": [
+          -16,
+          39,
+          1
+        ],
+        "pivotLocal": [
+          -0.056,
+          -0.182,
+          0.014
+        ],
+        "hasMesh": true,
+        "children": []
+      },
+      {
+        "name": "arm_R_upper",
+        "parent": "torso",
+        "originVoxels": [
+          12,
+          52,
+          0
+        ],
+        "pivotLocal": [
+          0.168,
+          0.182,
+          0
+        ],
+        "hasMesh": true,
+        "children": [
+          "arm_R_lower"
+        ]
+      },
+      {
+        "name": "arm_R_lower",
+        "parent": "arm_R_upper",
+        "originVoxels": [
+          16,
+          39,
+          1
+        ],
+        "pivotLocal": [
+          0.056,
+          -0.182,
+          0.014
+        ],
+        "hasMesh": true,
+        "children": []
+      },
+      {
+        "name": "leg_L_upper",
+        "parent": "pelvis",
+        "originVoxels": [
+          -6,
+          29,
+          0
+        ],
+        "pivotLocal": [
+          -0.084,
+          -0.028,
+          0
+        ],
+        "hasMesh": true,
+        "children": [
+          "leg_L_lower"
+        ]
+      },
+      {
+        "name": "leg_L_lower",
+        "parent": "leg_L_upper",
+        "originVoxels": [
+          -7,
+          16,
+          2
+        ],
+        "pivotLocal": [
+          -0.014,
+          -0.182,
+          0.028
+        ],
+        "hasMesh": true,
+        "children": [
+          "foot_L"
+        ]
+      },
+      {
+        "name": "foot_L",
+        "parent": "leg_L_lower",
+        "originVoxels": [
+          -7,
+          5,
+          -1
+        ],
+        "pivotLocal": [
+          0,
+          -0.154,
+          -0.042
+        ],
+        "hasMesh": true,
+        "children": []
+      },
+      {
+        "name": "leg_R_upper",
+        "parent": "pelvis",
+        "originVoxels": [
+          6,
+          29,
+          0
+        ],
+        "pivotLocal": [
+          0.084,
+          -0.028,
+          0
+        ],
+        "hasMesh": true,
+        "children": [
+          "leg_R_lower"
+        ]
+      },
+      {
+        "name": "leg_R_lower",
+        "parent": "leg_R_upper",
+        "originVoxels": [
+          7,
+          16,
+          2
+        ],
+        "pivotLocal": [
+          0.014,
+          -0.182,
+          0.028
+        ],
+        "hasMesh": true,
+        "children": [
+          "foot_R"
+        ]
+      },
+      {
+        "name": "foot_R",
+        "parent": "leg_R_lower",
+        "originVoxels": [
+          7,
+          5,
+          -1
+        ],
+        "pivotLocal": [
+          0,
+          -0.154,
+          -0.042
+        ],
+        "hasMesh": true,
+        "children": []
+      }
+    ],
+    "availableActions": [
+      "idle",
+      "walk",
+      "run",
+      "attack",
+      "special",
+      "prowl",
+      "backstep",
+      "attack_charge",
+      "attack_bite",
+      "attack_claw_l",
+      "attack_claw_r",
+      "attack_stomp",
+      "hit_flinch",
+      "stagger",
+      "roar",
+      "graze",
+      "sleep",
+      "death"
+    ]
+  },
+  "fluidContainers": [],
+  "fluidSources": [],
+  "hydroRotors": [],
+  "strippedStaticWaterVoxels": 0,
+  "sourceDigest": "c0aead7504e303084bdc916e9c67c4374b4f7e211e4e70c7b10eb775f191ff06"
+}

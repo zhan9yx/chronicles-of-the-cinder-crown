@@ -1,0 +1,54 @@
+{
+  "wave": "P6F12",
+  "track": "C",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c6_mhe_track_whitefur_snow_ape",
+      "relPath": "src/content/packs/monsters/mh_monster_ecology_parts/p6f_c6_mhe_track_whitefur_snow_ape.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 12676,
+      "lod1Verts": 3980,
+      "colors": 1393,
+      "minY": 0
+    },
+    {
+      "id": "c6_mhe_track_sandstone_boa",
+      "relPath": "src/content/packs/monsters/mh_monster_ecology_parts/p6f_c6_mhe_track_sandstone_boa.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 14488,
+      "lod1Verts": 4508,
+      "colors": 1433,
+      "minY": 0
+    },
+    {
+      "id": "c11_mhb_trk_splitwood_boar_mudtracks",
+      "relPath": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/p6f_c11_mhb_trk_splitwood_boar_mudtracks.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 12392,
+      "lod1Verts": 3628,
+      "colors": 913,
+      "minY": 0
+    },
+    {
+      "id": "c11_mhb_trk_crest_lizard_molthusk",
+      "relPath": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/p6f_c11_mhb_trk_crest_lizard_molthusk.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 13588,
+      "lod1Verts": 4452,
+      "colors": 1450,
+      "minY": 0
+    }
+  ]
+}

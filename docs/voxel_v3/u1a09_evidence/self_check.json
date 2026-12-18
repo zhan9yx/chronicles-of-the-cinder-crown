@@ -1,0 +1,132 @@
+{
+  "wave": "U1A09",
+  "allPass": true,
+  "targetVS": 0.0625,
+  "results": [
+    {
+      "id": "c6_guild_cellar_brewhouse_hall",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_cellar_brewhouse_hall.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 57468,
+      "newVerts": 177580,
+      "lod1Verts": 72324,
+      "oldColors": 1404,
+      "newUniqueColors": 5930,
+      "oldSizeM": [
+        10,
+        10.24,
+        8.48
+      ],
+      "newSizeM": [
+        10,
+        10.1875,
+        8.4375
+      ],
+      "maxBboxDevPct": 0.51,
+      "compactStructure": false
+    },
+    {
+      "id": "c6_guild_frontier_camp_cabin",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_frontier_camp_cabin.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 147968,
+      "newVerts": 216460,
+      "lod1Verts": 90248,
+      "oldColors": 5006,
+      "newUniqueColors": 6178,
+      "oldSizeM": [
+        9.36,
+        9.76,
+        10.64
+      ],
+      "newSizeM": [
+        9.3125,
+        9.75,
+        10.625
+      ],
+      "maxBboxDevPct": 0.51,
+      "compactStructure": false
+    },
+    {
+      "id": "c6_guild_loom_indigo_dyeworks",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_loom_indigo_dyeworks.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 99708,
+      "newVerts": 196608,
+      "lod1Verts": 68432,
+      "oldColors": 4241,
+      "newUniqueColors": 5232,
+      "oldSizeM": [
+        11.9,
+        10.5,
+        8.9
+      ],
+      "newSizeM": [
+        11.875,
+        10.5,
+        8.8125
+      ],
+      "maxBboxDevPct": 0.98,
+      "compactStructure": false
+    },
+    {
+      "id": "c6_guild_ranger_timber_watchpost",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_ranger_timber_watchpost.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 39360,
+      "newVerts": 183808,
+      "lod1Verts": 107948,
+      "oldColors": 1055,
+      "newUniqueColors": 5993,
+      "oldSizeM": [
+        10.9,
+        11.5,
+        10.9
+      ],
+      "newSizeM": [
+        10.875,
+        11.4375,
+        10.875
+      ],
+      "maxBboxDevPct": 0.54,
+      "compactStructure": true
+    },
+    {
+      "id": "c6_guild_stonemason_ashlar_yard",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_stonemason_ashlar_yard.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 78896,
+      "newVerts": 148556,
+      "lod1Verts": 74408,
+      "oldColors": 4187,
+      "newUniqueColors": 6134,
+      "oldSizeM": [
+        11.84,
+        9.36,
+        11.2
+      ],
+      "newSizeM": [
+        11.8125,
+        9.375,
+        11.1875
+      ],
+      "maxBboxDevPct": 0.23,
+      "compactStructure": false
+    }
+  ]
+}

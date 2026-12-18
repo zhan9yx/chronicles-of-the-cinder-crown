@@ -1,0 +1,46 @@
+{
+  "wave": "LAB12",
+  "track": "D",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c8_shop_hunter_taxidermy_lodge",
+      "relPath": "src/content/packs/premises/interior_shops_and_guild_rooms/la22_shop_hunter_taxidermy_lodge.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "usesCoarsePaint": true,
+      "hardCapRemediation": true,
+      "regressionOut": "HARD_CAP_REMEDIATED baseline=413192 -> candidate=309584 (<=340000)"
+    },
+    {
+      "id": "c8_shop_irongrate_exchange_house",
+      "relPath": "src/content/packs/premises/interior_shops_and_guild_rooms/la22_shop_irongrate_exchange_house.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "usesCoarsePaint": true,
+      "regressionOut": "[PASS] src/content/packs/premises/interior_shops_and_guild_rooms/la22_shop_irongrate_exchange_house.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c5_prem_brass_pendulum_clockmaker_shop",
+      "relPath": "src/content/packs/premises/la15_brass_pendulum_clockmaker_shop.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/premises/la15_brass_pendulum_clockmaker_shop.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c5_prem_emerald_retort_alchemy_apothecarion",
+      "relPath": "src/content/packs/premises/la15_emerald_retort_alchemy_apothecarion.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "usesCoarsePaint": true,
+      "regressionOut": "[PASS] src/content/packs/premises/la15_emerald_retort_alchemy_apothecarion.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    }
+  ]
+}

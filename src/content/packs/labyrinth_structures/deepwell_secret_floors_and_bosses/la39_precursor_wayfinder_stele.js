@@ -1,5 +1,10 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+const qPaint = (kind, hex, step = 8) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+};
 
 export const entryId = 'c9_dws_str_precursor_wayfinder_stele';
 
@@ -23,16 +28,16 @@ const MID_Y = 58;
 const PLATE = 94;
 
 const PALETTE = Object.freeze({
-  obsidianSlate: 0x262c3b,
-  astralIndigo: 0x29375c,
-  astralBlue: 0x3b5285,
-  marbleDark: 0x7d828a,
-  marbleMid: 0xb0b6bf,
-  marbleLight: 0xd6dbe3,
-  marbleIvory: 0xedf0f5,
-  bronzeDark: 0x6b522c,
-  bronzeBright: 0xd4a94e,
-  patinaTeal: 0x458080,
+  obsidianSlate: qPaint('ashlar', 0x262c3b, 6),
+  astralIndigo: qPaint('tile', 0x29375c, 6),
+  astralBlue: qPaint('glaze', 0x3b5285, 6),
+  marbleDark: qPaint('ashlar', 0x7d828a, 6),
+  marbleMid: qPaint('ashlar', 0xb0b6bf, 6),
+  marbleLight: qPaint('ashlar', 0xd6dbe3, 6),
+  marbleIvory: qPaint('ashlar', 0xedf0f5, 6),
+  bronzeDark: qPaint('metal', 0x6b522c, 6),
+  bronzeBright: qPaint('metal', 0xd4a94e, 6),
+  patinaTeal: qPaint('metal', 0x458080, 6),
   clothIndigo: 0x1f2d59,
   clothAzure: 0x32528c,
   clothGold: 0xdbb356,

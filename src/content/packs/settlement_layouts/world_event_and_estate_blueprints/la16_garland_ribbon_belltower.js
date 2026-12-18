@@ -26,7 +26,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_blp_garland_ribbon_belltower';
@@ -139,14 +139,14 @@ function makeMaterials() {
     roofBlue: roofBand(0x344c68, 0x283c54),
     timberOak: timberBand(0x5c3e26),
     timberWarm: timberBand(0x785234),
-    bronzeBell: () => 0xc99c42,
-    bronzeDark: () => 0x99732c,
-    goldTrim: () => 0xdfb24c,
+    bronzeBell: paint('metal', 0xc99c42),
+    bronzeDark: paint('metal', 0x99732c),
+    goldTrim: paint('metal', 0xdfb24c),
     ironDark: () => 0x32363e,
     ivyGreen: () => 0x44783c,
     ivyDark: () => 0x34612e,
-    blossomPink: () => 0xe0788c,
-    blossomGold: () => 0xf2c956,
+    blossomPink: paint('silk', 0xe0788c),
+    blossomGold: paint('silk', 0xf2c956),
     brazierGlow: () => 0xffb648,
     brazierCore: () => 0xffdc7a,
     ribbonBlue: 0x2d4e78,

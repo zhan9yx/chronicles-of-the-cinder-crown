@@ -23,7 +23,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_cap_wb_spring_lyric_stage';
@@ -61,6 +62,7 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   name: '清泉吟唱台',
   nameEn: 'Spring-Channel Acoustic Lyric Stage',
@@ -189,23 +191,23 @@ function solidBand(baseHex) {
 
 function makeMaterials() {
   return {
-    plinthDark: stoneBand(0x5e6d63, 0x4d5d53),
-    plinthMid: stoneBand(0x738478, 0x627367),
-    plinthTrim: stoneBand(0x98aa9c, 0x85988a),
-    marble: stoneBand(0xe8ece4, 0xd7dfd3),
-    ivory: stoneBand(0xf4f7f1, 0xe6ece2),
-    celadon: stoneBand(0xc2d0be, 0xa7b8a3),
-    birchBark: stoneBand(0xdce3d8, 0xb9ae99),
-    birchWood: solidBand(0xb9ae99),
-    timberDark: solidBand(0x7a6a55),
-    roofMain: stoneBand(0x2d6e4e, 0x20543a),
-    roofAlt: stoneBand(0x3c8660, 0x2d6e4e),
-    roofRidge: stoneBand(0x87b892, 0x66b79a),
-    moss: stoneBand(0x4e7c48, 0x3d6838),
-    silverBronze: solidBand(0xaec9c2),
-    metalDark: solidBand(0x465b57),
-    moonGlow: solidBand(0xb9f7e4),
-    lanternGlow: solidBand(0xffe6a3),
+    plinthDark: paint('ashlar', 0x5e6d63), // celadon_moss_plinth
+    plinthMid: paint('ashlar', 0x738478), // dressed_celadon_stone
+    plinthTrim: paint('ashlar', 0x98aa9c), // carved_plinth_trim
+    marble: paint('ashlar', 0xe8ece4), // white_marble_masonry
+    ivory: paint('plaster', 0xf4f7f1), // sculpted_ivory_marble
+    celadon: paint('ashlar', 0xc2d0be), // celadon_limestone
+    birchBark: paint('plaster', 0xdce3d8), // silver_birch_bark
+    birchWood: paint('timber', 0xb9ae99), // silver_birch_wood
+    timberDark: paint('timber', 0x7a6a55), // dark_luthier_timber
+    roofMain: paint('tile', 0x2d6e4e), // emerald_leaf_shingle
+    roofAlt: paint('tile', 0x3c8660), // sunlit_emerald_shingle
+    roofRidge: paint('tile', 0x87b892), // celadon_ridge_tile
+    moss: paint('thatch', 0x4e7c48), // woodland_moss
+    silverBronze: paint('metal', 0xaec9c2), // silvered_bronze
+    metalDark: paint('metal', 0x465b57), // patinated_metal
+    moonGlow: paint('glaze', 0xb9f7e4), // seaglass_moon_glow
+    lanternGlow: paint('glaze', 0xffe6a3), // warm_stage_lantern
   };
 }
 

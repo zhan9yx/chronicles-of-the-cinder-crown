@@ -26,7 +26,8 @@
  * smooth Three.js primitives, zero fake `emissive_glass` voxels, zero baked water voxels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, timber, thatch, plaster, iron (1-voxel paint())
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_homeb_lizardfolk_stilted_reed_lodge';
@@ -111,6 +112,7 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   name: '蜥蜴人高脚芦苇屋',
   nameEn: 'Lizardfolk Stilted Reed Lodge',
@@ -247,21 +249,25 @@ const PAL = Object.freeze({
   ironDark: 0x333830,
 });
 
+const P_SILT_STONE = paint('ashlar', PAL.siltMid);
+const P_MARSH_STONE = paint('ashlar', PAL.marshStone);
+const P_REED_WALL = paint('thatch', PAL.reedWallA);
+const P_REED_ROOF = paint('thatch', PAL.roofReedA);
+
 function marshSiltStone(x, y, z) {
   const m = (x * 7 + y * 11 + z * 13) % 9;
   if (m === 0 && y >= 6) return PAL.mossGreen;
-  return (((x >> 2) + (y >> 1) + (z >> 2)) & 1) === 0 ? PAL.siltMid : PAL.marshStone;
+  return (((x >> 2) + (y >> 1) + (z >> 2)) & 1) === 0 ? P_SILT_STONE(x, y, z) : P_MARSH_STONE(x, y, z);
 }
 
 function wovenReedWall(x, y, z) {
-  const weave = ((x >> 1) + (y >> 1) + (z >> 1)) & 1;
-  return weave === 0 ? PAL.reedWallA : PAL.reedWallB;
+  return P_REED_WALL(x, y, z);
 }
 
 function bundledReedRoof(x, y, z) {
   const m = (x * 5 + y * 13 + z * 7) % 15;
   if (m === 0) return PAL.vineLight;
-  return (((x >> 2) + (y >> 1) + (z >> 2)) & 1) === 0 ? PAL.roofReedA : PAL.roofReedB;
+  return P_REED_ROOF(x, y, z);
 }
 
 /**

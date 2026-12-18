@@ -1,0 +1,30 @@
+{
+  "wave": "P6A09",
+  "section": "A_P6A",
+  "entries": [
+    {
+      "id": "c8_chr_solar_almanac_stele",
+      "relPath": "src/content/packs/quests_factions/guild_commissions_and_chronicles/p6a_c8_chr_solar_almanac_stele.js",
+      "packId": "pack_c8_guild_commissions_and_chronicles",
+      "category": "prop"
+    },
+    {
+      "id": "c8_chr_winery_tasting_placard",
+      "relPath": "src/content/packs/quests_factions/guild_commissions_and_chronicles/p6a_c8_chr_winery_tasting_placard.js",
+      "packId": "pack_c8_guild_commissions_and_chronicles",
+      "category": "prop"
+    },
+    {
+      "id": "c8_chr_pasture_charter_post",
+      "relPath": "src/content/packs/quests_factions/guild_commissions_and_chronicles/p6a_c8_chr_pasture_charter_post.js",
+      "packId": "pack_c8_guild_commissions_and_chronicles",
+      "category": "prop"
+    },
+    {
+      "id": "c8_chr_salt_road_milestone",
+      "relPath": "src/content/packs/quests_factions/guild_commissions_and_chronicles/p6a_c8_chr_salt_road_milestone.js",
+      "packId": "pack_c8_guild_commissions_and_chronicles",
+      "category": "prop"
+    }
+  ]
+}

@@ -27,7 +27,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_granary_t3';
 
@@ -209,12 +210,18 @@ function hash3(x, y, z) {
   return ((n ^ (n >> 16)) >>> 0) / 4294967295;
 }
 
-function blockTone(base, x, y, z, amp = 0.06, sx = 5, sy = 3, sz = 5) {
-  const bx = Math.floor(x / sx);
-  const by = Math.floor(y / sy);
-  const bz = Math.floor(z / sz);
-  const q = Math.round(hash3(bx, by, bz) * 4) / 4;
-  return shadeColorHex(base, 1 + (q * 2 - 1) * amp);
+const _paintCache = new Map();
+function getCachedPaint(base) {
+  let fn = _paintCache.get(base);
+  if (!fn) {
+    fn = paint('ashlar', base);
+    _paintCache.set(base, fn);
+  }
+  return fn;
+}
+
+function blockTone(base, x, y, z) {
+  return getCachedPaint(base)(x & ~63, y & ~31, z & ~63);
 }
 
 function inOctagon(dx, dz, r) {
@@ -268,7 +275,7 @@ function buildFoundationAndRamps(g) {
   // Solid subterranean stone plinth under central hall & twin silos y = 0..15
   fillBox(g, 52, 0, 28, 160, GRADE - 1, 120, (x, y, z) => {
     const isOuter = x <= 54 || x >= 158 || z <= 30 || z >= 118;
-    return isOuter ? blockTone(y % 4 === 0 ? PAL.foundDark : PAL.foundMid, x, y, z, 0.06) : PAL.foundDark;
+    return isOuter ? blockTone(((y >> 3) & 1) === 0 ? PAL.foundDark : PAL.foundMid, x, y, z, 0.06) : PAL.foundDark;
   });
   // Octagonal silo subterranean stone footings at x = 38 and x = 174 (R = 23)
   for (const sx of [38, 174]) {
@@ -279,7 +286,7 @@ function buildFoundationAndRamps(g) {
           if (!inOctagon(dx, dz, r)) continue;
           const isOuter = !inOctagon(dx, dz, r - 2);
           const col = isOuter
-            ? blockTone(y === 19 ? PAL.stoneTrim : (y % 4 === 0 ? PAL.foundDark : PAL.foundMid), sx + dx, y, CZ + dz, 0.06)
+            ? blockTone(y === 19 ? PAL.stoneTrim : (((y >> 3) & 1) === 0 ? PAL.foundDark : PAL.foundMid), sx + dx, y, CZ + dz, 0.06)
             : PAL.foundDark;
           setVox(g, sx + dx, y, CZ + dz, col);
         }
@@ -346,12 +353,12 @@ function buildTwinSiloTowers(g, glassPanes) {
           if (inOctagon(dx, dz, rIn)) continue;
           const isOuter = !inOctagon(dx, dz, rOut - 1);
           if (isHoop && !inOctagon(dx, dz, rOut)) {
-            setVox(g, sx + dx, y, CZ + dz, y % 2 === 0 ? PAL.ironDark : PAL.bronzeGold, MAT_METAL);
+            setVox(g, sx + dx, y, CZ + dz, ((y >> 1) & 1) === 0 ? PAL.ironDark : PAL.bronzeGold, MAT_METAL);
           } else if (isCornice) {
             setVox(g, sx + dx, y, CZ + dz, PAL.stoneTrim);
           } else {
             const col = isOuter
-              ? blockTone(y % 8 === 0 ? PAL.ashlarB : PAL.ashlarA, sx + dx, y, CZ + dz, 0.05, 6, 4, 6)
+              ? blockTone(((y >> 3) & 1) === 0 ? PAL.ashlarB : PAL.ashlarA, sx + dx, y, CZ + dz, 0.05, 6, 4, 6)
               : PAL.ashlarB;
             setVox(g, sx + dx, y, CZ + dz, col);
           }
@@ -390,7 +397,7 @@ function buildTwinSiloTowers(g, glassPanes) {
 
     // Stacked golden burlap grain sacks inside each silo base
     fillBox(g, sx - 8, 21, CZ - 10, sx + 8, 31, CZ - 3, (x, y, z) =>
-      ((Math.floor(x / 3) + Math.floor(y / 3) + Math.floor(z / 3)) % 2 === 0 ? PAL.sackTan : PAL.sackDark));
+      ((Math.floor(x / 6) + Math.floor(y / 6) + Math.floor(z / 6)) % 2 === 0 ? PAL.sackTan : PAL.sackDark));
 
     // Recessed ventilation & observation windows on outer 3 cardinal faces (upper y=86..102 + lower outer y=34..48)
     const winDirs = [
@@ -437,7 +444,7 @@ function buildTwinSiloTowers(g, glassPanes) {
           if (!inOctagon(dx, dz, rCone)) continue;
           if (rHollow > 0 && inOctagon(dx, dz, rHollow)) continue;
           const isRib = (Math.abs(dx) <= 1 || Math.abs(dz) <= 1) && !inOctagon(dx, dz, rCone - 2);
-          const col = isRib ? PAL.bronzeGold : (y % 5 === 0 ? PAL.copperRoofLight : PAL.copperRoofMid);
+          const col = isRib ? PAL.bronzeGold : (((y >> 2) & 1) === 0 ? PAL.copperRoofLight : PAL.copperRoofMid);
           setVox(g, sx + dx, y, CZ + dz, col, isRib ? MAT_METAL : null);
         }
       }
@@ -510,7 +517,7 @@ function buildCentralGranaryHall(g, glassPanes, clothParts) {
     for (let dz = 1; dz <= 10; dz++) {
       const z = zf + dir * dz;
       const ry = 74 - Math.floor(dz * 0.5);
-      fillBox(g, 82, ry - 1, z, 130, ry, z, dz % 2 === 0 ? PAL.copperRoofMid : PAL.copperRoofDark);
+      fillBox(g, 82, ry - 1, z, 130, ry, z, ((dz >> 2) & 1) === 0 ? PAL.copperRoofMid : PAL.copperRoofDark);
     }
     // Porch awning cloth valance
     clothParts.push(Object.freeze({
@@ -526,7 +533,7 @@ function buildCentralGranaryHall(g, glassPanes, clothParts) {
 
   // Floor 1 Upper Weighing & Accounting Gallery deck y = 71..72
   fillBox(g, x0 + 4, 71, z0 + 4, x1 - 4, FLOOR2_Y, z1 - 4, (x, y, z) =>
-    (y === 71 ? PAL.timberDark : ((x + z) % 8 < 4 ? PAL.floorOakA : PAL.floorOakB)));
+    (y === 71 ? PAL.timberDark : ((x >> 2) % 2 === 0 ? PAL.floorOakA : PAL.floorOakB)));
 
   // Solid interior stone-and-oak staircase: Floor 0 (y = 20) -> Floor 1 (y = 72) along West hall bay
   clearBox(g, 64, 71, 46, 76, 73, 74); // stairwell opening in Floor 1 deck
@@ -538,9 +545,9 @@ function buildCentralGranaryHall(g, glassPanes, clothParts) {
 
   // Interior grain sack stacks & accounting weigh-bench
   fillBox(g, 132, 21, 50, 148, 33, 66, (x, y, z) =>
-    ((Math.floor(x / 4) + Math.floor(y / 3)) % 2 === 0 ? PAL.sackTan : PAL.sackDark));
+    ((Math.floor(x / 8) + Math.floor(y / 6)) % 2 === 0 ? PAL.sackTan : PAL.sackDark));
   fillBox(g, 132, 21, 82, 148, 31, 98, (x, y, z) =>
-    ((Math.floor(x / 4) + Math.floor(y / 3)) % 2 === 0 ? PAL.sackDark : PAL.sackTan));
+    ((Math.floor(x / 8) + Math.floor(y / 6)) % 2 === 0 ? PAL.sackDark : PAL.sackTan));
   fillBox(g, 128, 73, 68, 142, 81, 80, PAL.timberMid);
 
   // Cantilevered Heavy-Timber Grain Hoist Lofts & Pulley Booms on South & North Upper Gables (y = 74..128)
@@ -639,7 +646,7 @@ function buildRoofAndVentilationCupola(g, glassPanes) {
           ? PAL.copperRoofLight
           : isEave
             ? PAL.copperRoofDark
-            : blockTone(y % 4 === 0 ? PAL.slateRoofB : PAL.slateRoofA, x, y, z, 0.05, 6, 3, 6);
+            : blockTone(((y >> 2) & 1) === 0 ? PAL.slateRoofB : PAL.slateRoofA, x, y, z, 0.05, 6, 3, 6);
         setVox(g, x, y, z, col, isRidge ? MAT_METAL : null);
       }
     }
@@ -688,6 +695,27 @@ export function build(id = entryId, ctx = {}) {
   buildTwinSiloTowers(g, glassPanes);
   buildCentralGranaryHall(g, glassPanes, clothParts);
   buildRoofAndVentilationCupola(g, glassPanes);
+
+  // ArchitecturalRelief portal arch & corner buttress piers on central granary hall
+  const frontStamp = wallFrame(g, 'front', PLAN_D);
+  const rearStamp = wallFrame(g, 'rear', PLAN_C);
+  const reliefStone = paint('ashlar', PAL.ashlarA);
+  const reliefTrim = paint('ashlar', PAL.stoneTrim);
+  const reliefKey = paint('metal', PAL.bronzeGold);
+  for (const px of [PLAN_A + 6, PLAN_B - 6]) {
+    steppedPier(frontStamp, { center: px, base: GRADE, spring: PLATE - 4, half: 3, stone: reliefStone, trim: reliefTrim });
+    steppedPier(rearStamp, { center: px, base: GRADE, spring: PLATE - 4, half: 3, stone: reliefStone, trim: reliefTrim });
+  }
+  archRing(frontStamp, {
+    center: CX,
+    spring: GRADE + 28,
+    radius: 13,
+    thickness: 3,
+    depth: 3,
+    stone: reliefTrim,
+    joint: paint('ashlar', PAL.foundDark),
+    key: reliefKey,
+  });
 
   ctx.inspectGrid?.(g, 'root');
 

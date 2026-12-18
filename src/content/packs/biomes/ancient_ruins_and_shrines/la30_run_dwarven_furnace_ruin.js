@@ -30,7 +30,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c10_run_dwarven_furnace_ruin';
@@ -231,6 +231,25 @@ export const interiorMeta = Object.freeze({
   ]),
 });
 
+// Semantic material surface craft (1-voxel native sampling):
+// stone_masonry: basalt*, rubbleStone, brickCharred, slag*; forged_metal: iron*, bronzeRust, verdigris; foliage_moss: moss*
+const SURF = Object.freeze({
+  basaltDeep: paint('ashlar', PAL.basaltDeep),
+  basaltA: paint('ashlar', PAL.basaltA),
+  basaltB: paint('ashlar', PAL.basaltB),
+  basaltTrim: paint('ashlar', PAL.basaltTrim),
+  rubbleStone: paint('ashlar', PAL.rubbleStone),
+  brickCharred: paint('ashlar', PAL.brickCharred),
+  slagViolet: paint('glaze', PAL.slagViolet),
+  slagBright: paint('glaze', PAL.slagBright),
+  ironRusted: paint('metal', PAL.ironRusted),
+  ironDark: paint('metal', PAL.ironDark),
+  bronzeRust: paint('metal', PAL.bronzeRust),
+  verdigris: paint('metal', PAL.verdigris),
+  mossRed: paint('fur', PAL.mossRed),
+  mossGreen: paint('fur', PAL.mossGreen),
+});
+
 function box(g, x0, x1, y0, y1, z0, z1, col, mat) {
   const xa = Math.max(0, Math.min(x0, x1));
   const xb = Math.min(g.dimX - 1, Math.max(x0, x1));
@@ -238,10 +257,11 @@ function box(g, x0, x1, y0, y1, z0, z1, col, mat) {
   const yb = Math.min(g.dimY - 1, Math.max(y0, y1));
   const za = Math.max(0, Math.min(z0, z1));
   const zb = Math.min(g.dimZ - 1, Math.max(z0, z1));
+  const isFn = typeof col === 'function';
   for (let y = ya; y <= yb; y += 1) {
     for (let z = za; z <= zb; z += 1) {
       for (let x = xa; x <= xb; x += 1) {
-        g.set(x, y, z, col, mat);
+        g.set(x, y, z, isFn ? col(x, y, z) : col, mat);
       }
     }
   }
@@ -267,10 +287,10 @@ function basaltTone(x, y, z) {
   const course = Math.floor(y / 6);
   const block = Math.floor((x + z + (course % 2) * 4) / 9);
   const h = (course * 29 + block * 17) & 7;
-  if (h === 0) return PAL.basaltTrim;
-  if (h === 1) return PAL.mossRed;
-  if (h < 5) return PAL.basaltA;
-  return PAL.basaltB;
+  if (h === 0) return SURF.basaltTrim(x, y, z);
+  if (h === 1) return SURF.mossRed(x, y, z);
+  if (h < 5) return SURF.basaltA(x, y, z);
+  return SURF.basaltB(x, y, z);
 }
 
 function measureOccupied(g) {
@@ -309,7 +329,7 @@ function buildFoundationRubbleAndQuenchTrough(g) {
   for (let y = 0; y <= GRADE; y += 1) {
     for (let z = C - 10; z <= D + 14; z += 1) {
       for (let x = A - 10; x <= B + 10; x += 1) {
-        g.set(x, y, z, y < GRADE - 4 ? PAL.basaltDeep : basaltTone(x, y, z));
+        g.set(x, y, z, y < GRADE - 4 ? SURF.basaltDeep(x, y, z) : basaltTone(x, y, z));
       }
     }
   }
@@ -320,35 +340,35 @@ function buildFoundationRubbleAndQuenchTrough(g) {
         const tile = (Math.floor(x / 7) + Math.floor(z / 7)) % 5;
         let col = basaltTone(x, y, z);
         if (y === FLOOR1_Y) {
-          col = tile === 0 ? PAL.basaltTrim : tile === 4 ? PAL.mossGreen : PAL.basaltB;
+          col = tile === 0 ? SURF.basaltTrim(x, FLOOR1_Y, z) : tile === 4 ? SURF.mossGreen(x, FLOOR1_Y, z) : SURF.basaltB(x, FLOOR1_Y, z);
         }
         g.set(x, y, z, col);
       }
     }
   }
   // Stepped dwarven front entry ramp & fallen ashlar rubble blocks
-  box(g, MID_X - 24, MID_X + 24, GRADE + 1, GRADE + 2, D + 8, D + 13, PAL.basaltB);
-  box(g, MID_X - 20, MID_X + 20, GRADE + 3, FLOOR1_Y, D + 4, D + 8, PAL.basaltTrim);
+  box(g, MID_X - 24, MID_X + 24, GRADE + 1, GRADE + 2, D + 8, D + 13, SURF.basaltB);
+  box(g, MID_X - 20, MID_X + 20, GRADE + 3, FLOOR1_Y, D + 4, D + 8, SURF.basaltTrim);
   for (const [rx, rz, rw, rh] of [
     [A - 6, D + 6, 4, 6],
     [B + 5, D + 5, 5, 8],
     [A - 6, C - 5, 4, 7],
     [B + 6, C - 6, 4, 5],
   ]) {
-    box(g, rx - rw, rx + rw, GRADE + 1, GRADE + rh, rz - 3, rz + 3, PAL.rubbleStone);
-    box(g, rx - rw + 1, rx + rw - 1, GRADE + rh + 1, GRADE + rh + 1, rz - 2, rz + 2, PAL.mossGreen);
+    box(g, rx - rw, rx + rw, GRADE + 1, GRADE + rh, rz - 3, rz + 3, SURF.rubbleStone);
+    box(g, rx - rw + 1, rx + rw - 1, GRADE + rh + 1, GRADE + rh + 1, rz - 2, rz + 2, SURF.mossGreen);
   }
 
   // 2. East-Front Dry-Carved Basalt Quenching Trough (STRICTLY ZERO BAKED WATER VOXELS)
-  box(g, QUENCH_TROUGH.x0, QUENCH_TROUGH.x1, FLOOR1_Y, QUENCH_TROUGH.rimY, QUENCH_TROUGH.z0, QUENCH_TROUGH.z1, PAL.basaltA);
-  box(g, QUENCH_TROUGH.x0, QUENCH_TROUGH.x1, QUENCH_TROUGH.rimY, QUENCH_TROUGH.rimY, QUENCH_TROUGH.z0, QUENCH_TROUGH.z1, PAL.basaltTrim);
+  box(g, QUENCH_TROUGH.x0, QUENCH_TROUGH.x1, FLOOR1_Y, QUENCH_TROUGH.rimY, QUENCH_TROUGH.z0, QUENCH_TROUGH.z1, SURF.basaltA);
+  box(g, QUENCH_TROUGH.x0, QUENCH_TROUGH.x1, QUENCH_TROUGH.rimY, QUENCH_TROUGH.rimY, QUENCH_TROUGH.z0, QUENCH_TROUGH.z1, SURF.basaltTrim);
   clearBox(g, QUENCH_TROUGH.x0 + 2, QUENCH_TROUGH.x1 - 2, QUENCH_TROUGH.floorY + 1, QUENCH_TROUGH.rimY + 2, QUENCH_TROUGH.z0 + 2, QUENCH_TROUGH.z1 - 2);
 
   // Chipped dwarven stone anvil & vitrified violet slag mound near quenching trough
-  box(g, 118, 130, FLOOR1_Y + 1, FLOOR1_Y + 7, 106, 114, PAL.basaltTrim);
-  box(g, 116, 132, FLOOR1_Y + 8, FLOOR1_Y + 11, 105, 115, PAL.ironDark, MAT_METAL);
-  box(g, 70, 82, FLOOR1_Y + 1, FLOOR1_Y + 6, 102, 114, PAL.slagViolet);
-  box(g, 73, 79, FLOOR1_Y + 7, FLOOR1_Y + 9, 105, 111, PAL.slagBright);
+  box(g, 118, 130, FLOOR1_Y + 1, FLOOR1_Y + 7, 106, 114, SURF.basaltTrim);
+  box(g, 116, 132, FLOOR1_Y + 8, FLOOR1_Y + 11, 105, 115, SURF.ironDark, MAT_METAL);
+  box(g, 70, 82, FLOOR1_Y + 1, FLOOR1_Y + 6, 102, 114, SURF.slagViolet);
+  box(g, 73, 79, FLOOR1_Y + 7, FLOOR1_Y + 9, 105, 111, SURF.slagBright);
 }
 
 function buildRuinedDwarvenWallsAndDucts(g, glassRaw, clothRaw) {
@@ -358,7 +378,7 @@ function buildRuinedDwarvenWallsAndDucts(g, glassRaw, clothRaw) {
     for (let x = A; x <= B; x += 1) {
       const frontCap = x > 144 ? PLATE_Y - 12 + ((x * 7) % 7) : PLATE_Y - ((x * 3) % 5);
       const rearCap = PLATE_Y - ((x * 5) % 4);
-      const col = isBand ? PAL.basaltTrim : basaltTone(x, y, D);
+      const col = isBand ? SURF.basaltTrim : basaltTone;
       for (let t = 0; t < 6; t += 1) {
         if (y <= rearCap) g.set(x, y, C + t, col);
         if (y <= frontCap) g.set(x, y, D - t, col);
@@ -367,7 +387,7 @@ function buildRuinedDwarvenWallsAndDucts(g, glassRaw, clothRaw) {
     for (let z = C; z <= D; z += 1) {
       const westCap = PLATE_Y - ((z * 3) % 5);
       const eastCap = z > 96 ? PLATE_Y - 16 + ((z * 5) % 7) : PLATE_Y - 4 - ((z * 3) % 5);
-      const col = isBand ? PAL.basaltTrim : basaltTone(A, y, z);
+      const col = isBand ? SURF.basaltTrim : basaltTone;
       for (let t = 0; t < 6; t += 1) {
         if (y <= westCap) g.set(A + t, y, z, col);
         if (y <= eastCap) g.set(B - t, y, z, col);
@@ -381,49 +401,49 @@ function buildRuinedDwarvenWallsAndDucts(g, glassRaw, clothRaw) {
   clearBox(g, MID_X - 10, MID_X + 10, FLOOR1_Y + 43, FLOOR1_Y + 47, D - 7, D + 3);
   // Twin massive projecting pylon columns & stepped bronze architrave framing Front portal
   for (const px of [MID_X - 26, MID_X + 26]) {
-    box(g, px - 5, px + 5, FLOOR1_Y + 1, CATWALK_Y + 16, D + 1, D + 7, PAL.basaltA);
-    box(g, px - 6, px + 6, FLOOR1_Y + 20, FLOOR1_Y + 23, D + 1, D + 8, PAL.basaltTrim);
-    box(g, px - 6, px + 6, CATWALK_Y - 2, CATWALK_Y + 2, D + 1, D + 8, PAL.bronzeRust, MAT_METAL);
+    box(g, px - 5, px + 5, FLOOR1_Y + 1, CATWALK_Y + 16, D + 1, D + 7, SURF.basaltA);
+    box(g, px - 6, px + 6, FLOOR1_Y + 20, FLOOR1_Y + 23, D + 1, D + 8, SURF.basaltTrim);
+    box(g, px - 6, px + 6, CATWALK_Y - 2, CATWALK_Y + 2, D + 1, D + 8, SURF.bronzeRust, MAT_METAL);
   }
-  box(g, MID_X - 30, MID_X + 30, FLOOR1_Y + 48, FLOOR1_Y + 53, D - 1, D + 8, PAL.basaltTrim);
-  box(g, MID_X - 24, MID_X + 24, FLOOR1_Y + 50, FLOOR1_Y + 52, D + 8, D + 9, PAL.bronzeRust, MAT_METAL);
-  box(g, MID_X - 6, MID_X + 6, FLOOR1_Y + 46, FLOOR1_Y + 56, D + 6, D + 10, PAL.verdigris, MAT_METAL);
+  box(g, MID_X - 30, MID_X + 30, FLOOR1_Y + 48, FLOOR1_Y + 53, D - 1, D + 8, SURF.basaltTrim);
+  box(g, MID_X - 24, MID_X + 24, FLOOR1_Y + 50, FLOOR1_Y + 52, D + 8, D + 9, SURF.bronzeRust, MAT_METAL);
+  box(g, MID_X - 6, MID_X + 6, FLOOR1_Y + 46, FLOOR1_Y + 56, D + 6, D + 10, SURF.verdigris, MAT_METAL);
 
   // Twin Amber Relic Wall Sconces flanking Front Portal
   for (const lx of [MID_X - 26, MID_X + 26]) {
-    box(g, lx - 2, lx + 2, FLOOR1_Y + 26, FLOOR1_Y + 33, D + 7, D + 9, PAL.ironRusted, MAT_METAL);
+    box(g, lx - 2, lx + 2, FLOOR1_Y + 26, FLOOR1_Y + 33, D + 7, D + 9, SURF.ironRusted, MAT_METAL);
     box(g, lx - 1, lx + 1, FLOOR1_Y + 28, FLOOR1_Y + 32, D + 8, D + 9, PAL.sconceAmber, MAT_LAMP);
     glassRaw.push({ gx: lx, gy: FLOOR1_Y + 30, gz: D + 9.5, rot: [0, 0, 0], size: [0.25, 0.3125], tint: 0xe8a848 });
   }
 
   // 2. Heavy Projecting Horizontal Stone Belt Courses & Angular Vertical Ribs across ALL 4 Elevations
   for (const by of [FLOOR1_Y + 16, CATWALK_Y - 2, PLATE_Y - 14]) {
-    box(g, A - 3, B + 3, by, by + 3, C - 4, C - 1, PAL.basaltTrim);
-    box(g, A - 3, B + 3, by, by + 3, D + 1, D + 4, PAL.basaltTrim);
-    box(g, A - 4, A - 1, by, by + 3, C - 3, D + 3, PAL.basaltTrim);
-    box(g, B + 1, B + 4, by, by + 3, C - 3, D + 3, PAL.basaltTrim);
+    box(g, A - 3, B + 3, by, by + 3, C - 4, C - 1, SURF.basaltTrim);
+    box(g, A - 3, B + 3, by, by + 3, D + 1, D + 4, SURF.basaltTrim);
+    box(g, A - 4, A - 1, by, by + 3, C - 3, D + 3, SURF.basaltTrim);
+    box(g, B + 1, B + 4, by, by + 3, C - 3, D + 3, SURF.basaltTrim);
   }
   // Projecting Rear (-Z) Bellows-House & Twin Verdigris-Bronze Blast Manifolds (eliminates rear blank wall!)
-  box(g, MID_X - 24, MID_X + 24, FLOOR1_Y + 1, FLOOR1_Y + 38, C - 9, C - 1, PAL.basaltB);
-  box(g, MID_X - 26, MID_X + 26, FLOOR1_Y + 38, FLOOR1_Y + 42, C - 10, C - 1, PAL.basaltTrim);
+  box(g, MID_X - 24, MID_X + 24, FLOOR1_Y + 1, FLOOR1_Y + 38, C - 9, C - 1, SURF.basaltB);
+  box(g, MID_X - 26, MID_X + 26, FLOOR1_Y + 38, FLOOR1_Y + 42, C - 10, C - 1, SURF.basaltTrim);
   clearBox(g, MID_X - 12, MID_X + 12, FLOOR1_Y + 6, FLOOR1_Y + 30, C - 10, C - 4);
-  box(g, MID_X - 8, MID_X + 8, FLOOR1_Y + 10, FLOOR1_Y + 26, C - 8, C - 4, PAL.ironRusted, MAT_METAL);
+  box(g, MID_X - 8, MID_X + 8, FLOOR1_Y + 10, FLOOR1_Y + 26, C - 8, C - 4, SURF.ironRusted, MAT_METAL);
   for (const bx of [MID_X - 18, MID_X + 18]) {
-    box(g, bx - 3, bx + 3, FLOOR1_Y + 14, PLATE_Y - 6, C - 7, C - 1, PAL.verdigris, MAT_METAL);
-    box(g, bx - 4, bx + 4, CATWALK_Y - 2, CATWALK_Y + 2, C - 8, C - 1, PAL.bronzeRust, MAT_METAL);
+    box(g, bx - 3, bx + 3, FLOOR1_Y + 14, PLATE_Y - 6, C - 7, C - 1, SURF.verdigris, MAT_METAL);
+    box(g, bx - 4, bx + 4, CATWALK_Y - 2, CATWALK_Y + 2, C - 8, C - 1, SURF.bronzeRust, MAT_METAL);
   }
-  box(g, MID_X - 22, MID_X + 22, CATWALK_Y + 12, CATWALK_Y + 18, C - 7, C - 1, PAL.verdigris, MAT_METAL);
+  box(g, MID_X - 22, MID_X + 22, CATWALK_Y + 12, CATWALK_Y + 18, C - 7, C - 1, SURF.verdigris, MAT_METAL);
 
   // Projecting West (-X) & East (+X) Side Ore-Chute & Pipe Buttresses
   for (const [sideX, dir] of [[A, -1], [B, 1]]) {
     const x0 = Math.min(sideX + dir, sideX + dir * 7);
     const x1 = Math.max(sideX + dir, sideX + dir * 7);
     for (const pz of [52, 86, 120]) {
-      box(g, x0, x1, FLOOR1_Y + 1, CATWALK_Y + 14, pz - 4, pz + 4, PAL.basaltA);
-      box(g, x0, x1, FLOOR1_Y + 30, FLOOR1_Y + 34, pz - 5, pz + 5, PAL.bronzeRust, MAT_METAL);
+      box(g, x0, x1, FLOOR1_Y + 1, CATWALK_Y + 14, pz - 4, pz + 4, SURF.basaltA);
+      box(g, x0, x1, FLOOR1_Y + 30, FLOOR1_Y + 34, pz - 5, pz + 5, SURF.bronzeRust, MAT_METAL);
     }
-    box(g, Math.min(sideX + dir, sideX + dir * 6), Math.max(sideX + dir, sideX + dir * 6), FLOOR1_Y + 10, CATWALK_Y + 20, 68, 72, PAL.verdigris, MAT_METAL);
-    box(g, Math.min(sideX + dir, sideX + dir * 6), Math.max(sideX + dir, sideX + dir * 6), FLOOR1_Y + 10, CATWALK_Y + 14, 100, 104, PAL.verdigris, MAT_METAL);
+    box(g, Math.min(sideX + dir, sideX + dir * 6), Math.max(sideX + dir, sideX + dir * 6), FLOOR1_Y + 10, CATWALK_Y + 20, 68, 72, SURF.verdigris, MAT_METAL);
+    box(g, Math.min(sideX + dir, sideX + dir * 6), Math.max(sideX + dir, sideX + dir * 6), FLOOR1_Y + 10, CATWALK_Y + 14, 100, 104, SURF.verdigris, MAT_METAL);
   }
 
   // Stepped Basalt Corner Buttress Piers on all 4 Elevations
@@ -432,12 +452,12 @@ function buildRuinedDwarvenWallsAndDucts(g, glassRaw, clothRaw) {
   const leftStamp = wallFrame(g, 'left', A);
   const rightStamp = wallFrame(g, 'right', B);
   for (const px of [A + 5, 76, 140, B - 5]) {
-    steppedPier(frontStamp, { center: px, base: GRADE, spring: CATWALK_Y + 14, half: 5, stone: PAL.basaltA, trim: PAL.basaltTrim });
-    steppedPier(rearStamp, { center: px, base: GRADE, spring: CATWALK_Y + 18, half: 5, stone: PAL.basaltA, trim: PAL.basaltTrim });
+    steppedPier(frontStamp, { center: px, base: GRADE, spring: CATWALK_Y + 14, half: 5, stone: SURF.basaltA, trim: SURF.basaltTrim });
+    steppedPier(rearStamp, { center: px, base: GRADE, spring: CATWALK_Y + 18, half: 5, stone: SURF.basaltA, trim: SURF.basaltTrim });
   }
   for (const pz of [C + 6, 68, 104, D - 6]) {
-    steppedPier(leftStamp, { center: pz, base: GRADE, spring: CATWALK_Y + 18, half: 5, stone: PAL.basaltA, trim: PAL.basaltTrim });
-    steppedPier(rightStamp, { center: pz, base: GRADE, spring: CATWALK_Y + 10, half: 5, stone: PAL.basaltA, trim: PAL.basaltTrim });
+    steppedPier(leftStamp, { center: pz, base: GRADE, spring: CATWALK_Y + 18, half: 5, stone: SURF.basaltA, trim: SURF.basaltTrim });
+    steppedPier(rightStamp, { center: pz, base: GRADE, spring: CATWALK_Y + 10, half: 5, stone: SURF.basaltA, trim: SURF.basaltTrim });
   }
 
   // Recessed Dwarven Angular Slit & Clerestory Windows with Forged Iron Grates
@@ -447,9 +467,9 @@ function buildRuinedDwarvenWallsAndDucts(g, glassRaw, clothRaw) {
     const dir = face === 'front' || face === 'right' ? 1 : -1;
     if (isZ) {
       clearBox(g, center - wHalf, center + wHalf, sillY, topY, plane - dir * 6, plane + dir * 2);
-      box(g, center - wHalf - 2, center + wHalf + 2, sillY - 2, sillY - 1, plane - dir * 1, plane + dir * 4, PAL.basaltTrim);
-      box(g, center - wHalf - 2, center + wHalf + 2, topY + 1, topY + 3, plane - dir * 1, plane + dir * 4, PAL.bronzeRust, MAT_METAL);
-      box(g, center, center, sillY, topY, plane - dir * 2, plane - dir * 1, PAL.ironRusted, MAT_METAL);
+      box(g, center - wHalf - 2, center + wHalf + 2, sillY - 2, sillY - 1, plane - dir * 1, plane + dir * 4, SURF.basaltTrim);
+      box(g, center - wHalf - 2, center + wHalf + 2, topY + 1, topY + 3, plane - dir * 1, plane + dir * 4, SURF.bronzeRust, MAT_METAL);
+      box(g, center, center, sillY, topY, plane - dir * 2, plane - dir * 1, SURF.ironRusted, MAT_METAL);
       glassRaw.push({
         gx: center,
         gy: sillY + h * 0.5,
@@ -460,9 +480,9 @@ function buildRuinedDwarvenWallsAndDucts(g, glassRaw, clothRaw) {
       });
     } else {
       clearBox(g, plane - dir * 6, plane + dir * 2, sillY, topY, center - wHalf, center + wHalf);
-      box(g, plane - dir * 1, plane + dir * 4, sillY - 2, sillY - 1, center - wHalf - 2, center + wHalf + 2, PAL.basaltTrim);
-      box(g, plane - dir * 1, plane + dir * 4, topY + 1, topY + 3, center - wHalf - 2, center + wHalf + 2, PAL.bronzeRust, MAT_METAL);
-      box(g, plane - dir * 2, plane - dir * 1, sillY, topY, center, center, PAL.ironRusted, MAT_METAL);
+      box(g, plane - dir * 1, plane + dir * 4, sillY - 2, sillY - 1, center - wHalf - 2, center + wHalf + 2, SURF.basaltTrim);
+      box(g, plane - dir * 1, plane + dir * 4, topY + 1, topY + 3, center - wHalf - 2, center + wHalf + 2, SURF.bronzeRust, MAT_METAL);
+      box(g, plane - dir * 2, plane - dir * 1, sillY, topY, center, center, SURF.ironRusted, MAT_METAL);
       glassRaw.push({
         gx: plane - dir * 1.5,
         gy: sillY + h * 0.5,
@@ -503,15 +523,15 @@ function buildBlastFurnaceCollapsedRoofAndCatwalk(g) {
   for (let y = FLOOR1_Y + 1; y <= CATWALK_Y + 12; y += 1) {
     const isHoop = y % 14 === 0;
     const pad = isHoop ? 1 : 0;
-    box(g, 88 - pad, 128 + pad, y, y, 44 - pad, 74 + pad, isHoop ? PAL.ironRusted : basaltTone(108, y, 58), isHoop ? MAT_METAL : undefined);
+    box(g, 88 - pad, 128 + pad, y, y, 44 - pad, 74 + pad, isHoop ? SURF.ironRusted : basaltTone, isHoop ? MAT_METAL : undefined);
   }
   // Open arched furnace smelting mouth facing South (+Z) lined with vitrified violet slag & glowing embers
   clearBox(g, MID_X - 10, MID_X + 10, FLOOR1_Y + 1, FLOOR1_Y + 24, 56, 76);
   box(g, MID_X - 8, MID_X + 8, FLOOR1_Y + 1, FLOOR1_Y + 4, 57, 72, PAL.emberGlow, MAT_LAMP);
-  box(g, MID_X - 11, MID_X - 9, FLOOR1_Y + 2, FLOOR1_Y + 16, 68, 75, PAL.slagViolet);
-  box(g, MID_X + 9, MID_X + 11, FLOOR1_Y + 2, FLOOR1_Y + 16, 68, 75, PAL.slagBright);
-  box(g, 74, 88, FLOOR1_Y + 14, FLOOR1_Y + 18, 56, 60, PAL.verdigris, MAT_METAL);
-  box(g, 128, 142, FLOOR1_Y + 14, FLOOR1_Y + 18, 56, 60, PAL.verdigris, MAT_METAL);
+  box(g, MID_X - 11, MID_X - 9, FLOOR1_Y + 2, FLOOR1_Y + 16, 68, 75, SURF.slagViolet);
+  box(g, MID_X + 9, MID_X + 11, FLOOR1_Y + 2, FLOOR1_Y + 16, 68, 75, SURF.slagBright);
+  box(g, 74, 88, FLOOR1_Y + 14, FLOOR1_Y + 18, 56, 60, SURF.verdigris, MAT_METAL);
+  box(g, 128, 142, FLOOR1_Y + 14, FLOOR1_Y + 18, 56, 60, SURF.verdigris, MAT_METAL);
 
   // Towering Tapered & Fractured Blast-Furnace Chimney Stack (y = CATWALK_Y + 13 .. FURNACE_TOP_Y)
   for (let y = CATWALK_Y + 13; y <= FURNACE_TOP_Y; y += 1) {
@@ -519,7 +539,7 @@ function buildBlastFurnaceCollapsedRoofAndCatwalk(g) {
     const halfW = Math.max(8, Math.round(16 - t * 6));
     const isHoop = y % 16 === 0;
     const pad = isHoop ? 1 : 0;
-    const col = isHoop ? PAL.bronzeRust : y > 142 ? PAL.brickCharred : basaltTone(108, y, 58);
+    const col = isHoop ? SURF.bronzeRust : y > 142 ? SURF.brickCharred : basaltTone;
     box(g, MID_X - halfW - pad, MID_X + halfW + pad, y, y, 59 - halfW - pad, 59 + halfW + pad, col, isHoop ? MAT_METAL : undefined);
   }
   // Jagged broken ruin notch on East rim of furnace chimney top
@@ -533,26 +553,26 @@ function buildBlastFurnaceCollapsedRoofAndCatwalk(g) {
     const xEnd = dz % 2 === 0 ? 84 : 80;
     for (const z of [MID_Z - dz, MID_Z + dz]) {
       if (z < C - 6 || z > D + 6) continue;
-      box(g, A - 6, xEnd, roofY - 1, roofY + 1, z, z, dz % 4 === 0 ? PAL.basaltDeep : PAL.basaltA);
+      box(g, A - 6, xEnd, roofY - 1, roofY + 1, z, z, dz % 4 === 0 ? SURF.basaltDeep : SURF.basaltA);
     }
   }
   for (const tx of [102, 134, 162]) {
-    box(g, tx - 1, tx + 1, PLATE_Y, PLATE_Y + 3, C + 2, D - 2, PAL.ironRusted, MAT_METAL);
+    box(g, tx - 1, tx + 1, PLATE_Y, PLATE_Y + 3, C + 2, D - 2, SURF.ironRusted, MAT_METAL);
   }
 
   // 3. Surviving 2F Ore-Charging Catwalk & Solid 6-Connected Battered Stone Staircase
-  box(g, A + 5, 84, CATWALK_Y - 2, CATWALK_Y, C + 5, D - 5, PAL.basaltA);
-  box(g, 84, B - 5, CATWALK_Y - 2, CATWALK_Y, 76, 94, PAL.basaltA);
+  box(g, A + 5, 84, CATWALK_Y - 2, CATWALK_Y, C + 5, D - 5, SURF.basaltA);
+  box(g, 84, B - 5, CATWALK_Y - 2, CATWALK_Y, 76, 94, SURF.basaltA);
   for (let bz = 76; bz <= D - 8; bz += 6) {
-    box(g, 83, 84, CATWALK_Y + 1, CATWALK_Y + 9, bz, bz, PAL.verdigris, MAT_METAL);
+    box(g, 83, 84, CATWALK_Y + 1, CATWALK_Y + 9, bz, bz, SURF.verdigris, MAT_METAL);
   }
-  box(g, 83, 84, CATWALK_Y + 9, CATWALK_Y + 10, 76, D - 8, PAL.bronzeRust, MAT_METAL);
+  box(g, 83, 84, CATWALK_Y + 9, CATWALK_Y + 10, 76, D - 8, SURF.bronzeRust, MAT_METAL);
 
   clearBox(g, 38, 60, CATWALK_Y - 4, CATWALK_Y + 2, 50, 98);
   for (let s = 0; s < 27; s += 1) {
     const sy = FLOOR1_Y + 1 + s * 2;
     const sz = 96 - Math.floor(s * 1.6);
-    box(g, 40, 58, FLOOR1_Y + 1, sy, sz - 2, sz, s % 2 === 0 ? PAL.basaltTrim : PAL.basaltA);
+    box(g, 40, 58, FLOOR1_Y + 1, sy, sz - 2, sz, s % 2 === 0 ? SURF.basaltTrim : SURF.basaltA);
   }
 }
 

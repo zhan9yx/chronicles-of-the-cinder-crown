@@ -1,0 +1,46 @@
+{
+  "wave": "CE08",
+  "track": "B",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "fam_snow_leopard_base",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_snow_leopard_base.js",
+      "track": "B",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    },
+    {
+      "id": "fam_snow_leopard_elite",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_snow_leopard_elite.js",
+      "track": "B",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    },
+    {
+      "id": "fam_treant_base",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_treant_base.js",
+      "track": "B",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    },
+    {
+      "id": "fam_treant_elite",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_treant_elite.js",
+      "track": "B",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    }
+  ]
+}

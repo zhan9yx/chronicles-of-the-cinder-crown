@@ -6,7 +6,7 @@
 // 28 panoramic timber-framed glass windows, copper eave lanterns, and 2-story walkable interior.
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_dws_enc_cliffwall_cantilever_lodge';
 
@@ -50,6 +50,29 @@ const PALETTE = Object.freeze({
   ironDark: 0x2b2f35,
   copperLamp: 0xa66e3d,
   lanternGlow: 0xffd57c,
+});
+
+// Semantic surface material shaders (1-voxel paint, mapped to docs/architecture_research/semantic_material_table.json):
+// ashlar: cliff-anchored plinth/1F vault/buttresses/stove chimney | plaster: 2F cliffwall plaster & map scroll
+// timber: 45-degree cantilever struts, wraparound 2F gallery, stairs, furniture | tile: steep slate-tile roof & dormers
+// silk (fabric): viewing daybed blanket | metal (iron/brass): wind-vane poles, hoist pulley, copper lanterns
+const MAT = Object.freeze({
+  cliffDark: paint('ashlar', PALETTE.cliffDark),
+  cliffMid: paint('ashlar', PALETTE.cliffMid),
+  cliffLight: paint('ashlar', PALETTE.cliffLight),
+  mossStone: paint('ashlar', PALETTE.mossStone),
+  plasterCliff: paint('plaster', PALETTE.plasterCliff),
+  timberDark: paint('timber', PALETTE.timberDark),
+  timberMid: paint('timber', PALETTE.timberMid),
+  timberWarm: paint('timber', PALETTE.timberWarm),
+  slateDark: paint('tile', PALETTE.slateDark),
+  slateMid: paint('tile', PALETTE.slateMid),
+  slateLight: paint('tile', PALETTE.slateLight),
+  crateSand: paint('timber', PALETTE.crateSand),
+  blanketTeal: paint('silk', PALETTE.blanketTeal),
+  parchment: paint('plaster', PALETTE.parchment),
+  ironDark: paint('metal', PALETTE.ironDark),
+  copperLamp: paint('metal', PALETTE.copperLamp),
 });
 
 export const facadePlan = Object.freeze({
@@ -184,10 +207,10 @@ function measureOccupiedCenter(g) {
 }
 
 function buildCopperLantern(g, x, y, z, hangLen = 4) {
-  g.box(x, y + 3, z, x, y + 3 + hangLen, z, PALETTE.ironDark, 'metal');
-  g.box(x - 2, y + 2, z - 2, x + 2, y + 3, z + 2, PALETTE.copperLamp, 'metal');
+  g.box(x, y + 3, z, x, y + 3 + hangLen, z, MAT.ironDark, 'metal');
+  g.box(x - 2, y + 2, z - 2, x + 2, y + 3, z + 2, MAT.copperLamp, 'metal');
   g.box(x - 1, y - 2, z - 1, x + 1, y + 1, z + 1, PALETTE.lanternGlow, 'emissive_lamp');
-  g.box(x - 2, y - 3, z - 2, x + 2, y - 3, z + 2, PALETTE.copperLamp, 'metal');
+  g.box(x - 2, y - 3, z - 2, x + 2, y - 3, z + 2, MAT.copperLamp, 'metal');
 }
 
 function buildPanoramicWindow(g, { face, plane, centerU, y0, halfW, height, isStone, paneRecords }) {
@@ -196,18 +219,18 @@ function buildPanoramicWindow(g, { face, plane, centerU, y0, halfW, height, isSt
   const isFrontRear = face === 'front' || face === 'rear';
   const outDir = face === 'front' || face === 'right' ? 1 : -1;
   const proj = 3;
-  const frameMat = isStone ? PALETTE.cliffLight : PALETTE.timberDark;
+  const frameMat = isStone ? MAT.cliffLight : MAT.timberDark;
 
   if (isFrontRear) {
     const zMin = Math.min(plane - 5, plane + outDir * proj);
     const zMax = Math.max(plane - 5, plane + outDir * proj);
     g.clearBox(centerU - halfW, y0, zMin, centerU + halfW, y1, zMax);
-    g.box(centerU - halfW - 2, y0 - 2, plane - 2, centerU + halfW + 2, y0 - 1, plane + outDir * (proj + 1), PALETTE.timberMid);
+    g.box(centerU - halfW - 2, y0 - 2, plane - 2, centerU + halfW + 2, y0 - 1, plane + outDir * (proj + 1), MAT.timberMid);
     g.box(centerU - halfW - 3, y1 + 1, plane - 2, centerU + halfW + 3, y1 + 3, plane + outDir * (proj + 1), frameMat);
     g.box(centerU - halfW - 2, y0, plane - 1, centerU - halfW, y1, plane + outDir * proj, frameMat);
     g.box(centerU + halfW, y0, plane - 1, centerU + halfW + 2, y1, plane + outDir * proj, frameMat);
-    g.box(centerU, y0, plane, centerU, y1, plane + outDir * (proj - 1), PALETTE.timberWarm);
-    g.box(centerU - halfW, midY, plane, centerU + halfW, midY, plane + outDir * (proj - 1), PALETTE.timberWarm);
+    g.box(centerU, y0, plane, centerU, y1, plane + outDir * (proj - 1), MAT.timberWarm);
+    g.box(centerU - halfW, midY, plane, centerU + halfW, midY, plane + outDir * (proj - 1), MAT.timberWarm);
     paneRecords.push({
       x: centerU,
       y: (y0 + y1) * 0.5,
@@ -221,12 +244,12 @@ function buildPanoramicWindow(g, { face, plane, centerU, y0, halfW, height, isSt
     const xMin = Math.min(plane - 5, plane + outDir * proj);
     const xMax = Math.max(plane - 5, plane + outDir * proj);
     g.clearBox(xMin, y0, centerU - halfW, xMax, y1, centerU + halfW);
-    g.box(plane - 2, y0 - 2, centerU - halfW - 2, plane + outDir * (proj + 1), y0 - 1, centerU + halfW + 2, PALETTE.timberMid);
+    g.box(plane - 2, y0 - 2, centerU - halfW - 2, plane + outDir * (proj + 1), y0 - 1, centerU + halfW + 2, MAT.timberMid);
     g.box(plane - 2, y1 + 1, centerU - halfW - 3, plane + outDir * (proj + 1), y1 + 3, centerU + halfW + 3, frameMat);
     g.box(plane - 1, y0, centerU - halfW - 2, plane + outDir * proj, y1, centerU - halfW, frameMat);
     g.box(plane - 1, y0, centerU + halfW, plane + outDir * proj, y1, centerU + halfW + 2, frameMat);
-    g.box(plane, y0, centerU, plane + outDir * (proj - 1), y1, centerU, PALETTE.timberWarm);
-    g.box(plane, midY, centerU - halfW, plane + outDir * (proj - 1), midY, centerU + halfW, PALETTE.timberWarm);
+    g.box(plane, y0, centerU, plane + outDir * (proj - 1), y1, centerU, MAT.timberWarm);
+    g.box(plane, midY, centerU - halfW, plane + outDir * (proj - 1), midY, centerU + halfW, MAT.timberWarm);
     paneRecords.push({
       x: plane + outDir * (proj - 1),
       y: (y0 + y1) * 0.5,
@@ -246,9 +269,9 @@ function buildCantileverStrut(g, { axis, x, z, dir, yStart, yEnd, reach }) {
     const y = Math.round(yStart + (yEnd - yStart) * t);
     const d = Math.round(reach * t);
     if (axis === 'z') {
-      g.box(x - 1, y - 1, z + dir * d - 1, x + 1, y + 1, z + dir * d + 1, PALETTE.timberDark);
+      g.box(x - 1, y - 1, z + dir * d - 1, x + 1, y + 1, z + dir * d + 1, MAT.timberDark);
     } else {
-      g.box(x + dir * d - 1, y - 1, z - 1, x + dir * d + 1, y + 1, z + 1, PALETTE.timberDark);
+      g.box(x + dir * d - 1, y - 1, z - 1, x + dir * d + 1, y + 1, z + 1, MAT.timberDark);
     }
   }
 }
@@ -260,13 +283,13 @@ function buildDormer(g, { cx, face, baseY, roofZ, paneRecords }) {
   const zFront = roofZ + dir * 2;
   const zMin = Math.min(zBack, zFront);
   const zMax = Math.max(zBack, zFront);
-  g.box(cx - hw - 1, baseY, zMin, cx - hw + 1, baseY + 18, zMax, PALETTE.timberDark);
-  g.box(cx + hw - 1, baseY, zMin, cx + hw + 1, baseY + 18, zMax, PALETTE.timberDark);
-  g.box(cx - hw, baseY, zFront - dir, cx + hw, baseY + 18, zFront, PALETTE.plasterCliff);
+  g.box(cx - hw - 1, baseY, zMin, cx - hw + 1, baseY + 18, zMax, MAT.timberDark);
+  g.box(cx + hw - 1, baseY, zMin, cx + hw + 1, baseY + 18, zMax, MAT.timberDark);
+  g.box(cx - hw, baseY, zFront - dir, cx + hw, baseY + 18, zFront, MAT.plasterCliff);
   for (let dy = 0; dy <= 11; dy++) {
     const span = hw + 3 - dy;
     if (span < 0) break;
-    const roofMat = dy % 2 === 0 ? PALETTE.slateDark : PALETTE.slateMid;
+    const roofMat = dy % 2 === 0 ? MAT.slateDark : MAT.slateMid;
     g.box(cx - span, baseY + 18 + dy, zMin - 1, cx + span, baseY + 19 + dy, zMax + dir * 2, roofMat);
   }
   buildPanoramicWindow(g, {
@@ -293,36 +316,36 @@ export function build(id = entryId, ctx = {}) {
   const rightStamp = wallFrame(g, 'right', B);
 
   // 1. Solid Cliff-Anchored Dressed-Stone Plinth & Heavy Pier Footings (100% grounded to gy = 0)
-  g.box(A - 6, 0, C - 8, B + 6, 6, D_WALL + 6, PALETTE.cliffDark);
-  g.box(A - 4, 7, C - 6, B + 4, GRADE - 2, D_WALL + 4, PALETTE.mossStone);
-  g.box(A - 2, GRADE - 1, C - 4, B + 2, GRADE, D_WALL + 2, PALETTE.cliffLight);
+  g.box(A - 6, 0, C - 8, B + 6, 6, D_WALL + 6, MAT.cliffDark);
+  g.box(A - 4, 7, C - 6, B + 4, GRADE - 2, D_WALL + 4, MAT.mossStone);
+  g.box(A - 2, GRADE - 1, C - 4, B + 2, GRADE, D_WALL + 2, MAT.cliffLight);
 
   // Front stone entry steps grounded to gy = 0
-  g.box(MID_X - 16, 0, D_WALL + 3, MID_X + 16, GRADE - 1, D_WALL + 7, PALETTE.cliffLight);
-  g.box(MID_X - 18, 0, D_WALL + 8, MID_X + 18, GRADE - 4, D_WALL + 12, PALETTE.cliffMid);
-  g.box(MID_X - 20, 0, D_WALL + 13, MID_X + 20, GRADE - 7, D_WALL + 16, PALETTE.cliffDark);
+  g.box(MID_X - 16, 0, D_WALL + 3, MID_X + 16, GRADE - 1, D_WALL + 7, MAT.cliffLight);
+  g.box(MID_X - 18, 0, D_WALL + 8, MID_X + 18, GRADE - 4, D_WALL + 12, MAT.cliffMid);
+  g.box(MID_X - 20, 0, D_WALL + 13, MID_X + 20, GRADE - 7, D_WALL + 16, MAT.cliffDark);
 
   // 2. Story 1 Thick Ashlar Vault Base (FLOOR1_Y .. FLOOR2_Y) + Story 2 Timber-Plaster Core (FLOOR2_Y .. PLATE)
-  g.box(A, FLOOR1_Y + 1, C, B, FLOOR2_Y, C + 5, PALETTE.cliffMid);
-  g.box(A, FLOOR1_Y + 1, D_WALL - 5, B, FLOOR2_Y, D_WALL, PALETTE.cliffMid);
-  g.box(A, FLOOR1_Y + 1, C, A + 5, FLOOR2_Y, D_WALL, PALETTE.cliffMid);
-  g.box(B - 5, FLOOR1_Y + 1, C, B, FLOOR2_Y, D_WALL, PALETTE.cliffMid);
+  g.box(A, FLOOR1_Y + 1, C, B, FLOOR2_Y, C + 5, MAT.cliffMid);
+  g.box(A, FLOOR1_Y + 1, D_WALL - 5, B, FLOOR2_Y, D_WALL, MAT.cliffMid);
+  g.box(A, FLOOR1_Y + 1, C, A + 5, FLOOR2_Y, D_WALL, MAT.cliffMid);
+  g.box(B - 5, FLOOR1_Y + 1, C, B, FLOOR2_Y, D_WALL, MAT.cliffMid);
 
-  g.box(A, FLOOR2_Y + 1, C, B, PLATE, C + 4, PALETTE.plasterCliff);
-  g.box(A, FLOOR2_Y + 1, D_WALL - 4, B, PLATE, D_WALL, PALETTE.plasterCliff);
-  g.box(A, FLOOR2_Y + 1, C, A + 4, PLATE, D_WALL, PALETTE.plasterCliff);
-  g.box(B - 4, FLOOR2_Y + 1, C, B, PLATE, D_WALL, PALETTE.plasterCliff);
+  g.box(A, FLOOR2_Y + 1, C, B, PLATE, C + 4, MAT.plasterCliff);
+  g.box(A, FLOOR2_Y + 1, D_WALL - 4, B, PLATE, D_WALL, MAT.plasterCliff);
+  g.box(A, FLOOR2_Y + 1, C, A + 4, PLATE, D_WALL, MAT.plasterCliff);
+  g.box(B - 4, FLOOR2_Y + 1, C, B, PLATE, D_WALL, MAT.plasterCliff);
 
   // Interior 1F stone floor & 2F heavy timber deck
-  g.box(A + 5, FLOOR1_Y - 1, C + 5, B - 5, FLOOR1_Y, D_WALL - 5, PALETTE.cliffDark);
-  g.box(A + 3, FLOOR2_Y - 1, C + 3, B - 3, FLOOR2_Y, D_WALL - 3, PALETTE.timberWarm);
+  g.box(A + 5, FLOOR1_Y - 1, C + 5, B - 5, FLOOR1_Y, D_WALL - 5, MAT.cliffDark);
+  g.box(A + 3, FLOOR2_Y - 1, C + 3, B - 3, FLOOR2_Y, D_WALL - 3, MAT.timberWarm);
 
   // Bold horizontal stone & timber belt courses on all 4 facades
   for (const [by, col, proj] of [
-    [FLOOR1_Y + 8, PALETTE.cliffLight, 3],
-    [FLOOR2_Y - 2, PALETTE.timberDark, 4],
-    [Math.floor((FLOOR2_Y + PLATE) * 0.5), PALETTE.timberMid, 2],
-    [PLATE - 3, PALETTE.timberDark, 4],
+    [FLOOR1_Y + 8, MAT.cliffLight, 3],
+    [FLOOR2_Y - 2, MAT.timberDark, 4],
+    [Math.floor((FLOOR2_Y + PLATE) * 0.5), MAT.timberMid, 2],
+    [PLATE - 3, MAT.timberDark, 4],
   ]) {
     g.box(A - proj, by, C - proj, B + proj, by + 2, C + 1, col);
     g.box(A - proj, by, D_WALL - 1, B + proj, by + 2, D_WALL + proj, col);
@@ -335,8 +358,8 @@ export function build(id = entryId, ctx = {}) {
     steppedPier(frontStamp, { center: px, base: 0, spring: PLATE - 3, half: 2, stone: PALETTE.timberDark, trim: PALETTE.cliffLight });
     steppedPier(rearStamp, { center: px, base: 0, spring: PLATE - 3, half: 2, stone: PALETTE.cliffDark, trim: PALETTE.cliffLight });
     // Rear cliff-anchor stepped stone buttress spurs (grounded to gy = 0)
-    g.box(px - 2, 0, C - 8, px + 2, FLOOR2_Y + 6, C - 2, PALETTE.cliffDark);
-    g.box(px - 1, FLOOR2_Y + 7, C - 5, px + 1, PLATE - 2, C - 1, PALETTE.cliffLight);
+    g.box(px - 2, 0, C - 8, px + 2, FLOOR2_Y + 6, C - 2, MAT.cliffDark);
+    g.box(px - 1, FLOOR2_Y + 7, C - 5, px + 1, PLATE - 2, C - 1, MAT.cliffLight);
   }
   for (const pz of [C + 4, C + 34, MID_Z, D_WALL - 34, D_WALL - 4]) {
     steppedPier(leftStamp, { center: pz, base: 0, spring: PLATE - 3, half: 2, stone: PALETTE.timberDark, trim: PALETTE.cliffLight });
@@ -350,42 +373,42 @@ export function build(id = entryId, ctx = {}) {
   const balcZ = D_WALL + 16;
   const balcAL = A - 12;
   const balcBR = B + 12;
-  g.box(balcAL, FLOOR2_Y - 2, D_WALL + 1, balcBR, FLOOR2_Y, balcZ, PALETTE.timberDark);
-  g.box(balcAL + 1, FLOOR2_Y, D_WALL + 1, balcBR - 1, FLOOR2_Y + 1, balcZ - 1, PALETTE.timberWarm);
+  g.box(balcAL, FLOOR2_Y - 2, D_WALL + 1, balcBR, FLOOR2_Y, balcZ, MAT.timberDark);
+  g.box(balcAL + 1, FLOOR2_Y, D_WALL + 1, balcBR - 1, FLOOR2_Y + 1, balcZ - 1, MAT.timberWarm);
   // Left & Right cantilevered side gallery walkways
-  g.box(balcAL, FLOOR2_Y - 2, C + 6, A - 1, FLOOR2_Y, D_WALL, PALETTE.timberDark);
-  g.box(balcAL + 1, FLOOR2_Y, C + 7, A - 1, FLOOR2_Y + 1, D_WALL, PALETTE.timberWarm);
-  g.box(B + 1, FLOOR2_Y - 2, C + 6, balcBR, FLOOR2_Y, D_WALL, PALETTE.timberDark);
-  g.box(B + 1, FLOOR2_Y, C + 7, balcBR - 1, FLOOR2_Y + 1, D_WALL, PALETTE.timberWarm);
+  g.box(balcAL, FLOOR2_Y - 2, C + 6, A - 1, FLOOR2_Y, D_WALL, MAT.timberDark);
+  g.box(balcAL + 1, FLOOR2_Y, C + 7, A - 1, FLOOR2_Y + 1, D_WALL, MAT.timberWarm);
+  g.box(B + 1, FLOOR2_Y - 2, C + 6, balcBR, FLOOR2_Y, D_WALL, MAT.timberDark);
+  g.box(B + 1, FLOOR2_Y, C + 7, balcBR - 1, FLOOR2_Y + 1, D_WALL, MAT.timberWarm);
 
   // Massive 45-degree diagonal heavy timber cantilever struts anchored into grounded cliff stone footings!
   for (const sx of [A + 4, A + 36, MID_X - 18, MID_X + 18, B - 36, B - 4]) {
-    g.box(sx - 2, 0, D_WALL, sx + 2, FLOOR1_Y + 28, D_WALL + 4, PALETTE.cliffDark);
+    g.box(sx - 2, 0, D_WALL, sx + 2, FLOOR1_Y + 28, D_WALL + 4, MAT.cliffDark);
     buildCantileverStrut(g, { axis: 'z', x: sx, z: D_WALL + 1, dir: 1, yStart: FLOOR1_Y + 26, yEnd: FLOOR2_Y - 2, reach: 15 });
     // Balcony corner & bay vertical gallery posts up to roof eave
-    g.box(sx - 1, FLOOR2_Y + 1, balcZ - 1, sx + 1, PLATE - 2, balcZ + 1, PALETTE.timberDark);
+    g.box(sx - 1, FLOOR2_Y + 1, balcZ - 1, sx + 1, PLATE - 2, balcZ + 1, MAT.timberDark);
   }
   for (const sz of [C + 14, C + 44, MID_Z, D_WALL - 24]) {
-    g.box(A - 4, 0, sz - 2, A, FLOOR1_Y + 28, sz + 2, PALETTE.cliffDark);
+    g.box(A - 4, 0, sz - 2, A, FLOOR1_Y + 28, sz + 2, MAT.cliffDark);
     buildCantileverStrut(g, { axis: 'x', x: A - 1, z: sz, dir: -1, yStart: FLOOR1_Y + 28, yEnd: FLOOR2_Y - 2, reach: 11 });
-    g.box(balcAL, FLOOR2_Y + 1, sz - 1, balcAL + 2, PLATE - 2, sz + 1, PALETTE.timberDark);
+    g.box(balcAL, FLOOR2_Y + 1, sz - 1, balcAL + 2, PLATE - 2, sz + 1, MAT.timberDark);
   }
   for (const sz of [C + 14, D_WALL - 24]) {
-    g.box(B, 0, sz - 2, B + 4, FLOOR1_Y + 28, sz + 2, PALETTE.cliffDark);
+    g.box(B, 0, sz - 2, B + 4, FLOOR1_Y + 28, sz + 2, MAT.cliffDark);
     buildCantileverStrut(g, { axis: 'x', x: B + 1, z: sz, dir: 1, yStart: FLOOR1_Y + 28, yEnd: FLOOR2_Y - 2, reach: 11 });
-    g.box(balcBR - 2, FLOOR2_Y + 1, sz - 1, balcBR, PLATE - 2, sz + 1, PALETTE.timberDark);
+    g.box(balcBR - 2, FLOOR2_Y + 1, sz - 1, balcBR, PLATE - 2, sz + 1, MAT.timberDark);
   }
 
   // Timber safety railings & wind-vane poles around the cantilevered 2F boardwalk
-  g.box(balcAL, FLOOR2_Y + 10, balcZ - 1, balcBR, FLOOR2_Y + 11, balcZ + 1, PALETTE.timberWarm);
+  g.box(balcAL, FLOOR2_Y + 10, balcZ - 1, balcBR, FLOOR2_Y + 11, balcZ + 1, MAT.timberWarm);
   for (let rx = balcAL + 4; rx <= balcBR - 4; rx += 6) {
-    g.box(rx, FLOOR2_Y + 2, balcZ, rx, FLOOR2_Y + 9, balcZ, PALETTE.timberMid);
+    g.box(rx, FLOOR2_Y + 2, balcZ, rx, FLOOR2_Y + 9, balcZ, MAT.timberMid);
   }
-  g.box(balcAL, FLOOR2_Y + 10, C + 6, balcAL + 1, FLOOR2_Y + 11, balcZ, PALETTE.timberWarm);
-  g.box(balcBR - 1, FLOOR2_Y + 10, C + 6, balcBR, FLOOR2_Y + 11, balcZ, PALETTE.timberWarm);
+  g.box(balcAL, FLOOR2_Y + 10, C + 6, balcAL + 1, FLOOR2_Y + 11, balcZ, MAT.timberWarm);
+  g.box(balcBR - 1, FLOOR2_Y + 10, C + 6, balcBR, FLOOR2_Y + 11, balcZ, MAT.timberWarm);
   for (let rz = C + 10; rz <= balcZ - 4; rz += 6) {
-    g.box(balcAL, FLOOR2_Y + 2, rz, balcAL, FLOOR2_Y + 9, rz, PALETTE.timberMid);
-    g.box(balcBR, FLOOR2_Y + 2, rz, balcBR, FLOOR2_Y + 9, rz, PALETTE.timberMid);
+    g.box(balcAL, FLOOR2_Y + 2, rz, balcAL, FLOOR2_Y + 9, rz, MAT.timberMid);
+    g.box(balcBR, FLOOR2_Y + 2, rz, balcBR, FLOOR2_Y + 9, rz, MAT.timberMid);
   }
   // 4 cantilevered corner anemometer wind-pennant poles
   for (const [wx, wz] of [
@@ -394,19 +417,19 @@ export function build(id = entryId, ctx = {}) {
     [balcAL + 1, C + 8],
     [balcBR - 1, C + 8],
   ]) {
-    g.box(wx, PLATE - 2, wz, wx, PLATE + 22, wz, PALETTE.ironDark, 'metal');
+    g.box(wx, PLATE - 2, wz, wx, PLATE + 22, wz, MAT.ironDark, 'metal');
   }
 
   // Projecting Static Cargo Hoist Pulley Jib & Suspended Supply Basket on Front-Left Cantilever
   const hoistX = A + 18;
-  g.box(hoistX - 2, PLATE - 4, D_WALL, hoistX + 2, PLATE - 1, balcZ + 14, PALETTE.timberDark);
-  g.box(hoistX - 1, PLATE - 10, balcZ + 2, hoistX + 1, PLATE - 4, balcZ + 10, PALETTE.timberMid);
+  g.box(hoistX - 2, PLATE - 4, D_WALL, hoistX + 2, PLATE - 1, balcZ + 14, MAT.timberDark);
+  g.box(hoistX - 1, PLATE - 10, balcZ + 2, hoistX + 1, PLATE - 4, balcZ + 10, MAT.timberMid);
   // Iron pulley wheel housing + static vertical hoist rope + suspended wooden cargo basket
-  g.box(hoistX - 2, PLATE - 8, balcZ + 10, hoistX + 2, PLATE - 4, balcZ + 14, PALETTE.ironDark, 'metal');
-  g.box(hoistX, FLOOR2_Y + 16, balcZ + 12, hoistX, PLATE - 8, balcZ + 12, PALETTE.crateSand);
-  g.box(hoistX - 5, FLOOR2_Y + 6, balcZ + 7, hoistX + 5, FLOOR2_Y + 15, balcZ + 17, PALETTE.timberWarm);
+  g.box(hoistX - 2, PLATE - 8, balcZ + 10, hoistX + 2, PLATE - 4, balcZ + 14, MAT.ironDark, 'metal');
+  g.box(hoistX, FLOOR2_Y + 16, balcZ + 12, hoistX, PLATE - 8, balcZ + 12, MAT.crateSand);
+  g.box(hoistX - 5, FLOOR2_Y + 6, balcZ + 7, hoistX + 5, FLOOR2_Y + 15, balcZ + 17, MAT.timberWarm);
   g.clearBox(hoistX - 3, FLOOR2_Y + 8, balcZ + 9, hoistX + 3, FLOOR2_Y + 15, balcZ + 15);
-  g.box(hoistX - 2, FLOOR2_Y + 8, balcZ + 10, hoistX + 2, FLOOR2_Y + 13, balcZ + 14, PALETTE.crateSand);
+  g.box(hoistX - 2, FLOOR2_Y + 8, balcZ + 10, hoistX + 2, FLOOR2_Y + 13, balcZ + 14, MAT.crateSand);
 
   // Open walkable front arched stone doorway (1F) + 2F balcony doorway
   for (let dx = -9; dx <= 9; dx++) {
@@ -437,7 +460,7 @@ export function build(id = entryId, ctx = {}) {
     const zS = zSouthEave - inset;
     if (zN > zS) break;
 
-    const tileMat = dy % 3 === 0 ? PALETTE.slateDark : dy % 3 === 1 ? PALETTE.slateMid : PALETTE.slateLight;
+    const tileMat = dy % 3 === 0 ? MAT.slateDark : dy % 3 === 1 ? MAT.slateMid : MAT.slateLight;
     g.box(balcAL - 2, y, zN, balcBR + 2, y, Math.min(zN + 4, zS), tileMat);
     g.box(balcAL - 2, y, Math.max(zS - 4, zN), balcBR + 2, y, zS, tileMat);
 
@@ -446,16 +469,16 @@ export function build(id = entryId, ctx = {}) {
       const gz0 = Math.max(C, zN + 4);
       const gz1 = Math.min(D_WALL, zS - 4);
       if (gz0 <= gz1) {
-        g.box(A, y, gz0, A + 3, y, gz1, PALETTE.plasterCliff);
-        g.box(B - 3, y, gz0, B, y, gz1, PALETTE.plasterCliff);
+        g.box(A, y, gz0, A + 3, y, gz1, MAT.plasterCliff);
+        g.box(B - 3, y, gz0, B, y, gz1, MAT.plasterCliff);
         if (dy % 12 === 0) {
-          g.box(A - 1, y, gz0, A + 1, y + 1, gz1, PALETTE.timberDark);
-          g.box(B - 1, y, gz0, B + 1, y + 1, gz1, PALETTE.timberDark);
+          g.box(A - 1, y, gz0, A + 1, y + 1, gz1, MAT.timberDark);
+          g.box(B - 1, y, gz0, B + 1, y + 1, gz1, MAT.timberDark);
         }
       }
     }
   }
-  g.box(balcAL - 3, RIDGE, roofMidZ - 2, balcBR + 3, RIDGE + 3, roofMidZ + 2, PALETTE.slateDark);
+  g.box(balcAL - 3, RIDGE, roofMidZ - 2, balcBR + 3, RIDGE + 3, roofMidZ + 2, MAT.slateDark);
 
   // Front & Rear pitched roof dormers (4)
   buildDormer(g, { cx: MID_X - 30, face: 'front', baseY: PLATE + 12, roofZ: D_WALL - 4, paneRecords });
@@ -466,22 +489,22 @@ export function build(id = entryId, ctx = {}) {
   // 5. Projecting East-Wall Stone Warming Stove & Continuous Hollow Chimney Flue (gy = 0 .. CHIMNEY_TOP)
   const chZ0 = MID_Z - 10;
   const chZ1 = MID_Z + 10;
-  g.box(B - 5, 0, chZ0 - 2, B + 13, FLOOR1_Y + 26, chZ1 + 2, PALETTE.cliffDark);
-  g.box(B - 3, FLOOR1_Y + 27, chZ0, B + 11, PLATE + 20, chZ1, PALETTE.cliffMid);
-  g.box(B, PLATE + 21, chZ0 + 3, B + 10, CHIMNEY_TOP - 6, chZ1 - 3, PALETTE.cliffDark);
-  g.box(B - 1, CHIMNEY_TOP - 5, chZ0 + 2, B + 11, CHIMNEY_TOP - 2, chZ1 - 2, PALETTE.cliffLight);
-  g.box(B + 1, CHIMNEY_TOP - 1, chZ0 + 4, B + 2, CHIMNEY_TOP + 3, chZ0 + 5, PALETTE.cliffDark);
-  g.box(B + 8, CHIMNEY_TOP - 1, chZ0 + 4, B + 9, CHIMNEY_TOP + 3, chZ0 + 5, PALETTE.cliffDark);
-  g.box(B + 1, CHIMNEY_TOP - 1, chZ1 - 5, B + 2, CHIMNEY_TOP + 3, chZ1 - 4, PALETTE.cliffDark);
-  g.box(B + 8, CHIMNEY_TOP - 1, chZ1 - 5, B + 9, CHIMNEY_TOP + 3, chZ1 - 4, PALETTE.cliffDark);
-  g.box(B - 1, CHIMNEY_TOP + 4, chZ0 + 3, B + 11, CHIMNEY_TOP + 6, chZ1 - 3, PALETTE.slateDark);
+  g.box(B - 5, 0, chZ0 - 2, B + 13, FLOOR1_Y + 26, chZ1 + 2, MAT.cliffDark);
+  g.box(B - 3, FLOOR1_Y + 27, chZ0, B + 11, PLATE + 20, chZ1, MAT.cliffMid);
+  g.box(B, PLATE + 21, chZ0 + 3, B + 10, CHIMNEY_TOP - 6, chZ1 - 3, MAT.cliffDark);
+  g.box(B - 1, CHIMNEY_TOP - 5, chZ0 + 2, B + 11, CHIMNEY_TOP - 2, chZ1 - 2, MAT.cliffLight);
+  g.box(B + 1, CHIMNEY_TOP - 1, chZ0 + 4, B + 2, CHIMNEY_TOP + 3, chZ0 + 5, MAT.cliffDark);
+  g.box(B + 8, CHIMNEY_TOP - 1, chZ0 + 4, B + 9, CHIMNEY_TOP + 3, chZ0 + 5, MAT.cliffDark);
+  g.box(B + 1, CHIMNEY_TOP - 1, chZ1 - 5, B + 2, CHIMNEY_TOP + 3, chZ1 - 4, MAT.cliffDark);
+  g.box(B + 8, CHIMNEY_TOP - 1, chZ1 - 5, B + 9, CHIMNEY_TOP + 3, chZ1 - 4, MAT.cliffDark);
+  g.box(B - 1, CHIMNEY_TOP + 4, chZ0 + 3, B + 11, CHIMNEY_TOP + 6, chZ1 - 3, MAT.slateDark);
 
   // True empty firebox + continuous hollow vertical flue (zero static flames/smoke!)
   g.clearBox(B - 6, FLOOR1_Y + 2, MID_Z - 6, B + 6, FLOOR1_Y + 18, MID_Z + 6);
   g.clearBox(B + 2, FLOOR1_Y + 18, MID_Z - 3, B + 7, CHIMNEY_TOP + 3, MID_Z + 3);
-  g.box(B - 9, FLOOR1_Y, MID_Z - 9, B - 4, FLOOR1_Y + 1, MID_Z + 9, PALETTE.cliffLight);
+  g.box(B - 9, FLOOR1_Y, MID_Z - 9, B - 4, FLOOR1_Y + 1, MID_Z + 9, MAT.cliffLight);
   for (let gz = MID_Z - 4; gz <= MID_Z + 4; gz += 2) {
-    g.box(B - 1, FLOOR1_Y + 2, gz, B + 4, FLOOR1_Y + 3, gz, PALETTE.ironDark, 'metal');
+    g.box(B - 1, FLOOR1_Y + 2, gz, B + 4, FLOOR1_Y + 3, gz, MAT.ironDark, 'metal');
   }
 
   // 6. Deep Timber-Framed Panoramic Pass-Through Real Glass Windows (28 panes >= 22)
@@ -550,39 +573,39 @@ export function build(id = entryId, ctx = {}) {
 
   // 9. True 2-Story Walkable Interior (1F Storage Vault & Staircase + 2F Viewing Daybed & Drafting Table)
   for (const cz of [C + 34, D_WALL - 34]) {
-    g.box(MID_X - 24, FLOOR1_Y + 1, cz - 1, MID_X - 22, PLATE - 2, cz + 1, PALETTE.timberDark);
-    g.box(MID_X + 22, FLOOR1_Y + 1, cz - 1, MID_X + 24, PLATE - 2, cz + 1, PALETTE.timberDark);
-    g.box(A + 5, FLOOR2_Y - 3, cz - 1, B - 5, FLOOR2_Y - 1, cz + 1, PALETTE.timberMid);
+    g.box(MID_X - 24, FLOOR1_Y + 1, cz - 1, MID_X - 22, PLATE - 2, cz + 1, MAT.timberDark);
+    g.box(MID_X + 22, FLOOR1_Y + 1, cz - 1, MID_X + 24, PLATE - 2, cz + 1, MAT.timberDark);
+    g.box(A + 5, FLOOR2_Y - 3, cz - 1, B - 5, FLOOR2_Y - 1, cz + 1, MAT.timberMid);
   }
 
   // Story 1: Expedition supply crates, barrels & gear rack along North wall
-  g.box(A + 28, FLOOR1_Y + 1, C + 7, MID_X + 22, FLOOR1_Y + 24, C + 14, PALETTE.timberDark);
+  g.box(A + 28, FLOOR1_Y + 1, C + 7, MID_X + 22, FLOOR1_Y + 24, C + 14, MAT.timberDark);
   for (const sy of [FLOOR1_Y + 8, FLOOR1_Y + 16]) {
-    g.box(A + 29, sy, C + 7, MID_X + 21, sy + 1, C + 15, PALETTE.timberWarm);
+    g.box(A + 29, sy, C + 7, MID_X + 21, sy + 1, C + 15, MAT.timberWarm);
   }
-  g.box(A + 34, FLOOR1_Y + 2, C + 8, A + 46, FLOOR1_Y + 11, C + 14, PALETTE.crateSand);
-  g.box(MID_X - 10, FLOOR1_Y + 1, MID_Z - 6, MID_X + 12, FLOOR1_Y + 10, MID_Z + 8, PALETTE.crateSand);
+  g.box(A + 34, FLOOR1_Y + 2, C + 8, A + 46, FLOOR1_Y + 11, C + 14, MAT.crateSand);
+  g.box(MID_X - 10, FLOOR1_Y + 1, MID_Z - 6, MID_X + 12, FLOOR1_Y + 10, MID_Z + 8, MAT.crateSand);
 
   // Open walkable timber staircase ascending along West wall from 1F to 2F
   for (let step = 0; step < 26; step++) {
     const sy = FLOOR1_Y + 1 + step * 2;
     const sz = C + 14 + step * 2;
     if (sz <= C + 68 && sy <= FLOOR2_Y) {
-      g.box(A + 6, FLOOR1_Y + 1, sz, A + 18, sy, sz + 1, PALETTE.timberWarm);
+      g.box(A + 6, FLOOR1_Y + 1, sz, A + 18, sy, sz + 1, MAT.timberWarm);
     }
   }
   g.clearBox(A + 6, FLOOR2_Y - 2, C + 36, A + 19, FLOOR2_Y + 2, C + 72);
-  g.box(A + 20, FLOOR2_Y + 2, C + 36, A + 21, FLOOR2_Y + 11, C + 72, PALETTE.timberDark);
+  g.box(A + 20, FLOOR2_Y + 2, C + 36, A + 21, FLOOR2_Y + 11, C + 72, MAT.timberDark);
 
   // Story 2: Panoramic Viewing Daybed (North-East) + Cliff Cartographer Drafting Table (South-Center)
-  g.box(B - 40, FLOOR2_Y + 2, C + 14, B - 12, FLOOR2_Y + 9, C + 36, PALETTE.timberDark);
-  g.box(B - 38, FLOOR2_Y + 10, C + 16, B - 14, FLOOR2_Y + 12, C + 34, PALETTE.plasterCliff);
-  g.box(B - 38, FLOOR2_Y + 11, C + 16, B - 22, FLOOR2_Y + 13, C + 34, PALETTE.blanketTeal);
+  g.box(B - 40, FLOOR2_Y + 2, C + 14, B - 12, FLOOR2_Y + 9, C + 36, MAT.timberDark);
+  g.box(B - 38, FLOOR2_Y + 10, C + 16, B - 14, FLOOR2_Y + 12, C + 34, MAT.plasterCliff);
+  g.box(B - 38, FLOOR2_Y + 11, C + 16, B - 22, FLOOR2_Y + 13, C + 34, MAT.blanketTeal);
 
   // Cartographer's angled drafting table with parchment map scroll
-  g.box(MID_X - 16, FLOOR2_Y + 2, D_WALL - 34, MID_X + 16, FLOOR2_Y + 11, D_WALL - 18, PALETTE.timberMid);
-  g.box(MID_X - 17, FLOOR2_Y + 12, D_WALL - 35, MID_X + 17, FLOOR2_Y + 13, D_WALL - 17, PALETTE.timberWarm);
-  g.box(MID_X - 10, FLOOR2_Y + 14, D_WALL - 31, MID_X + 10, FLOOR2_Y + 14, D_WALL - 21, PALETTE.parchment);
+  g.box(MID_X - 16, FLOOR2_Y + 2, D_WALL - 34, MID_X + 16, FLOOR2_Y + 11, D_WALL - 18, MAT.timberMid);
+  g.box(MID_X - 17, FLOOR2_Y + 12, D_WALL - 35, MID_X + 17, FLOOR2_Y + 13, D_WALL - 17, MAT.timberWarm);
+  g.box(MID_X - 10, FLOOR2_Y + 14, D_WALL - 31, MID_X + 10, FLOOR2_Y + 14, D_WALL - 21, MAT.parchment);
 
   buildCopperLantern(g, MID_X, FLOOR2_Y - 12, MID_Z, 4);
   buildCopperLantern(g, MID_X, PLATE - 10, MID_Z, 4);

@@ -98,7 +98,7 @@ function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
 
 function makeLimits() {
   return {
-    pelvis: jointLimits('pelvis', true, { rx: [-0.28, 0.30], ry: [-0.26, 0.26], rz: [-0.18, 0.18] }),
+    pelvis: jointLimits('pelvis', true),
     torso: jointLimits('torso', false, { rx: [-0.28, 0.32], ry: [-0.28, 0.28], rz: [-0.18, 0.18] }),
     neck_0: jointLimits('neck_0', false, { rx: [-0.46, 0.88], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
     neck_1: jointLimits('neck_1', false, { rx: [-0.46, 0.82], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
@@ -134,6 +134,8 @@ function makeMotionFit() {
     ],
   };
 }
+
+export const MOTION_FIT = Object.freeze(makeMotionFit());
 
 function applyCamelMotion(n, t, clip) {
   const a = String(clip || 'idle').toLowerCase();
@@ -324,7 +326,7 @@ export function buildVisual(ctx = {}) {
   const headPlug = loftSocketPlug(profile, 44, -1, 0.22, 2);
   part('head', 'neck_1', [0, 70, 44], [-9, 60, headPlug.from - 2], [9, 79, 60], ({ point, rod, loft }) => {
     headPlug.draw(loft, pal.warmSand);
-    mouth.upper(loft);
+    loft(profile, 44, 57, mouth.upper);
     for (const s of [-1, 1]) {
       // Small rounded desert camel ears
       rod([[s * 4.5, 74.0, 45.5, 1.8], [s * 6.0, 76.5, 45.0, 1.4]], pal.warmSand);
@@ -343,7 +345,7 @@ export function buildVisual(ctx = {}) {
 
   // 5. Articulated Jaw (OralSculpt herbivore cheek-teeth & tongue + chin fur)
   part('jaw', 'head', jawHinge, [-5, 61, 43], [5, 70, 58], ({ point, loft }) => {
-    mouth.lower(loft);
+    loft(profile, 44, 57, mouth.lower);
     box(point, -2, 63, 46, 2, 64, 55, pal.creamBelly);
   });
 
@@ -412,6 +414,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSize: VOXEL_SIZE,
   availableActions: AVAILABLE_ACTIONS,
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
   buildVisual,
   createInstance,
   build,

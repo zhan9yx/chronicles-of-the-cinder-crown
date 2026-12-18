@@ -1,9 +1,9 @@
 /**
  * @file src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_orc_rib_butcher_shed.js
- * Phase 4 P4S2 Standalone Architectural Module:
+ * Unified Variant B (VS = 0.0625m) Standalone Architectural Module:
  * `c6_homeland_orc_rib_butcher_shed` - 骨架肉铺棚 (Bone-Frame Frontier Butcher Shed).
  *
- * Architectural craft:
+ * Architectural craft (upgraded in-place to 6.25cm precision, S = 1.6):
  *  1. Ground-flush compacted steppe-earth & rough basalt stone plinth (`y = 0`,
  *     `groundOffsetY = 0`) spanned by 4 pairs of monumental 6-connected bleached
  *     beast-rib external arch frames crossing at the roof spine (`detached_cells = 0`).
@@ -13,32 +13,34 @@
  *  3. Front `+Z` semi-open butcher sales porch with oak chopping block, iron cleaver,
  *     hanging smoked haunch & forged butcher lantern, tribal brazier (`emissive_glow`),
  *     and bone-totem ward runes (`emissive_rune`).
- *  4. Enclosed rear smokehouse & salt-curing room with hollow stone hearth, bone-broth
- *     iron cauldron, continuous chimney flue, patched rawhide-and-timber roof, clan
- *     banners (`clothParts`), warm smokehouse glazing (`glassPanes`), and 4 local-space
- *     `kineticParts` (zero double-offset).
+ *  4. Enclosed rear smokehouse & salt-curing room with `ArchitecturalRelief` (`wallFrame`,
+ *     `steppedPier`, `archRing`) basalt-and-timber buttresses and arched smokehouse entry,
+ *     hollow stone hearth, bone-broth iron cauldron, corbeled chimney stack, patched
+ *     rawhide-and-timber roof with 6.25cm eaves rafters, clan banners (`clothParts`), warm
+ *     smokehouse glazing (`glassPanes`), and 4 local-space `kineticParts`.
  */
 
 import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c6_homeland_orc_rib_butcher_shed';
 
-const VS = 0.1;
-const DIM_X = 112;
-const DIM_Y = 76;
-const DIM_Z = 96;
+const VS = 0.0625;
+const DIM_X = 180;
+const DIM_Y = 122;
+const DIM_Z = 154;
 
-// Exact occupied bounds: x = 4..107 (10.4m), z = 4..91 (8.8m)
-const OCC_X0 = 4;
-const OCC_X1 = 107;
-const OCC_Z0 = 4;
-const OCC_Z1 = 91;
+// Exact occupied bounds: x = 6..171 (166 vox = 10.375m), z = 6..146 (141 vox = 8.8125m)
+const OCC_X0 = 6;
+const OCC_X1 = 171;
+const OCC_Z0 = 6;
+const OCC_Z1 = 146;
 
-const CENTER_X = (OCC_X0 + OCC_X1 + 1) / 2; // 56.0
-const CENTER_Z = (OCC_Z0 + OCC_Z1 + 1) / 2; // 48.0
-const CX = 56;
-const CZ = 48;
+const CENTER_X = (OCC_X0 + OCC_X1 + 1) / 2; // 89.0
+const CENTER_Z = (OCC_Z0 + OCC_Z1 + 1) / 2; // 76.5
+const CX = 89;
+const CZ = 76;
 
 function toLocalX(vx) {
   return Number(((vx - CENTER_X) * VS).toFixed(3));
@@ -54,6 +56,7 @@ function toLocalZ(vz) {
 const P_STEPPE_DIRT = paint('ashlar', 0x6b5842);
 const P_BASALT_DK = paint('ashlar', 0x454342);
 const P_BASALT_MID = paint('ashlar', 0x5c5854);
+const P_BASALT_MOSS = paint('ashlar', 0x4b5748);
 const P_STONE_LIGHT = paint('ashlar', 0x847d72);
 const P_BONE_LIGHT = paint('ashlar', 0xe2d8c3);
 const P_BONE_SHADE = paint('ashlar', 0xc7bba3);
@@ -62,6 +65,7 @@ const P_TIMBER_MID = paint('timber', 0x69472e);
 const P_OAK_BLOCK = paint('timber', 0x8c623d);
 const P_HIDE_OCHRE = paint('plaster', 0x915c36);
 const P_HIDE_DARK = paint('plaster', 0x734629);
+const P_HIDE_WORN = paint('plaster', 0xa67346);
 const P_HIDE_CRIMSON = paint('silk', 0x8c3226);
 const P_SMOKED_MEAT = paint('silk', 0x782c22);
 const P_IRON_DK = paint('metal', 0x2c2f34);
@@ -87,13 +91,13 @@ export const spec = Object.freeze({
 });
 
 export const facadePlan = Object.freeze({
-  a: 18,
-  b: 93,
-  c: 14,
-  d: 58,
+  a: 29,
+  b: 149,
+  c: 22,
+  d: 93,
   mid: CX,
-  grade: 4,
-  plate: 39,
+  grade: 6,
+  plate: 62,
 });
 
 export const interiorMeta = Object.freeze({
@@ -104,8 +108,8 @@ export const interiorMeta = Object.freeze({
   door: Object.freeze({
     face: 'front',
     x: 0,
-    y: 0.4,
-    z: toLocalZ(58),
+    y: 0.375,
+    z: toLocalZ(93),
     widthMeters: 2.0,
     heightMeters: 2.5,
   }),
@@ -114,8 +118,8 @@ export const interiorMeta = Object.freeze({
       id: 'smokehouse_curing_room',
       name: '后室盐渍熏肉房',
       story: 1,
-      floorY: 0.4,
-      ceilingY: 3.9,
+      floorY: 0.375,
+      ceilingY: 3.875,
       bounds: Object.freeze({ minX: -3.5, maxX: 3.5, minZ: -3.2, maxZ: 0.8 }),
     }),
   ]),
@@ -128,14 +132,14 @@ export const waterLayout = Object.freeze({
     Object.freeze({
       id: 'butcher_rinse_trough',
       outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(79), toLocalZ(73)]),
-        Object.freeze([toLocalX(94), toLocalZ(73)]),
-        Object.freeze([toLocalX(94), toLocalZ(84)]),
-        Object.freeze([toLocalX(79), toLocalZ(84)]),
+        Object.freeze([toLocalX(126), toLocalZ(117)]),
+        Object.freeze([toLocalX(150), toLocalZ(117)]),
+        Object.freeze([toLocalX(150), toLocalZ(134)]),
+        Object.freeze([toLocalX(126), toLocalZ(134)]),
       ]),
-      bottomY: toLocalY(3),
-      levelY: toLocalY(6.5),
-      rimY: toLocalY(9),
+      bottomY: toLocalY(5),
+      levelY: toLocalY(10.5),
+      rimY: toLocalY(14),
       waveM: 0.02,
     }),
   ]),
@@ -143,9 +147,9 @@ export const waterLayout = Object.freeze({
     Object.freeze({
       id: 'keg_spigot_pour',
       kind: 'pour',
-      source: Object.freeze([toLocalX(86.5), toLocalY(12), toLocalZ(71.5)]),
+      source: Object.freeze([toLocalX(138.5), toLocalY(19), toLocalZ(114.5)]),
       receiver: 'butcher_rinse_trough',
-      landingXZ: Object.freeze([toLocalX(86.5), toLocalZ(75)]),
+      landingXZ: Object.freeze([toLocalX(138.5), toLocalZ(120)]),
       widthM: 0.18,
     }),
   ]),
@@ -153,18 +157,18 @@ export const waterLayout = Object.freeze({
 
 // ---- Glass Panes (4 warm amber smokehouse & porch windows, 2-element positive size) ----
 export const glassPanes = Object.freeze([
-  Object.freeze({ position: Object.freeze([toLocalX(31), toLocalY(20), toLocalZ(58.5)]), size: Object.freeze([1.4, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0xffc87a, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(80), toLocalY(20), toLocalZ(58.5)]), size: Object.freeze([1.4, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0xffc87a, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(18.5), toLocalY(22), toLocalZ(38)]), size: Object.freeze([1.5, 1.0]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0xffc87a, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(92.5), toLocalY(22), toLocalZ(38)]), size: Object.freeze([1.5, 1.0]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0xffc87a, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(50), toLocalY(32), toLocalZ(93.5)]), size: Object.freeze([1.4, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0xffc87a, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(128), toLocalY(32), toLocalZ(93.5)]), size: Object.freeze([1.4, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0xffc87a, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(29.5), toLocalY(35), toLocalZ(61)]), size: Object.freeze([1.5, 1.0]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0xffc87a, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(148.5), toLocalY(35), toLocalZ(61)]), size: Object.freeze([1.5, 1.0]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0xffc87a, opacity: 0.46 }),
 ]);
 
 // ---- Cloth Parts (4 ochre-red rawhide wind-flaps & clan banners) ----
 export const clothParts = Object.freeze([
-  Object.freeze({ position: Object.freeze([toLocalX(25), toLocalY(34), toLocalZ(80.5)]), size: Object.freeze([0.85, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: 0x8c3226, pin: 'top', amplitude: 0.09, phase: 0.0 }),
-  Object.freeze({ position: Object.freeze([toLocalX(40), toLocalY(34), toLocalZ(80.5)]), size: Object.freeze([0.85, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: 0x915c36, pin: 'top', amplitude: 0.09, phase: 1.5 }),
-  Object.freeze({ position: Object.freeze([toLocalX(72), toLocalY(34), toLocalZ(80.5)]), size: Object.freeze([0.85, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: 0x915c36, pin: 'top', amplitude: 0.09, phase: 3.0 }),
-  Object.freeze({ position: Object.freeze([toLocalX(87), toLocalY(34), toLocalZ(80.5)]), size: Object.freeze([0.85, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: 0x8c3226, pin: 'top', amplitude: 0.09, phase: 4.5 }),
+  Object.freeze({ position: Object.freeze([toLocalX(40), toLocalY(54), toLocalZ(129)]), size: Object.freeze([0.85, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: 0x8c3226, pin: 'top', amplitude: 0.09, phase: 0.0 }),
+  Object.freeze({ position: Object.freeze([toLocalX(64), toLocalY(54), toLocalZ(129)]), size: Object.freeze([0.85, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: 0x915c36, pin: 'top', amplitude: 0.09, phase: 1.5 }),
+  Object.freeze({ position: Object.freeze([toLocalX(115), toLocalY(54), toLocalZ(129)]), size: Object.freeze([0.85, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: 0x915c36, pin: 'top', amplitude: 0.09, phase: 3.0 }),
+  Object.freeze({ position: Object.freeze([toLocalX(139), toLocalY(54), toLocalZ(129)]), size: Object.freeze([0.85, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: 0x8c3226, pin: 'top', amplitude: 0.09, phase: 4.5 }),
 ]);
 
 // ---- Kinetic Parts (4 local-space child bones, ZERO double-offset) ----
@@ -174,8 +178,8 @@ export const kineticParts = Object.freeze([
     node: 'hanging_smoked_haunch_left',
     mode: 'oscillate',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([toLocalX(32), toLocalY(33), toLocalZ(78)]),
-    position: Object.freeze([toLocalX(32), toLocalY(33), toLocalZ(78)]),
+    pivot: Object.freeze([toLocalX(51), toLocalY(53), toLocalZ(125)]),
+    position: Object.freeze([toLocalX(51), toLocalY(53), toLocalZ(125)]),
     rangeRad: 0.16,
     speed: 1.35,
   }),
@@ -184,8 +188,8 @@ export const kineticParts = Object.freeze([
     node: 'forged_butcher_lantern',
     mode: 'oscillate',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([toLocalX(78), toLocalY(33), toLocalZ(78)]),
-    position: Object.freeze([toLocalX(78), toLocalY(33), toLocalZ(78)]),
+    pivot: Object.freeze([toLocalX(125), toLocalY(53), toLocalZ(125)]),
+    position: Object.freeze([toLocalX(125), toLocalY(53), toLocalZ(125)]),
     rangeRad: 0.18,
     speed: 1.5,
   }),
@@ -195,8 +199,8 @@ export const kineticParts = Object.freeze([
     mode: 'actuator',
     travel: 'rotate',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLocalX(46), toLocalY(5), toLocalZ(57)]),
-    position: Object.freeze([toLocalX(46), toLocalY(5), toLocalZ(57)]),
+    pivot: Object.freeze([toLocalX(74), toLocalY(8), toLocalZ(91)]),
+    position: Object.freeze([toLocalX(74), toLocalY(8), toLocalZ(91)]),
     rangeRad: 1.45,
     speed: 1.25,
   }),
@@ -205,8 +209,8 @@ export const kineticParts = Object.freeze([
     node: 'bone_totem_sign',
     mode: 'wind',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLocalX(18), toLocalY(43), toLocalZ(84)]),
-    position: Object.freeze([toLocalX(18), toLocalY(43), toLocalZ(84)]),
+    pivot: Object.freeze([toLocalX(29), toLocalY(69), toLocalZ(134)]),
+    position: Object.freeze([toLocalX(29), toLocalY(69), toLocalZ(134)]),
     rangeRad: 0.55,
     speed: 0.85,
   }),
@@ -226,11 +230,11 @@ function makeSocket(id, ax, ay, az, cx, cy, cz, ex, ey, ez, part) {
 
 export const furnishingMeta = Object.freeze({
   interactionSockets: Object.freeze([
-    makeSocket('sock_butcher_door', toLocalX(56), toLocalY(4), toLocalZ(66), toLocalX(56), toLocalY(4), toLocalZ(59), toLocalX(56), toLocalY(4), toLocalZ(51), 'butcher_door_leaf'),
-    makeSocket('sock_chopping_counter', toLocalX(32), toLocalY(4), toLocalZ(77), toLocalX(32), toLocalY(4), toLocalZ(73), toLocalX(32), toLocalY(4), toLocalZ(80)),
-    makeSocket('sock_rinse_trough', toLocalX(72), toLocalY(4), toLocalZ(79), toLocalX(76), toLocalY(4), toLocalZ(79), toLocalX(70), toLocalY(4), toLocalZ(83)),
-    makeSocket('sock_porch_bench', toLocalX(22), toLocalY(4), toLocalZ(85), toLocalX(22), toLocalY(4), toLocalZ(82), toLocalX(22), toLocalY(4), toLocalZ(88)),
-    makeSocket('sock_brazier_light', toLocalX(16), toLocalY(2), toLocalZ(89), toLocalX(16), toLocalY(2), toLocalZ(86), toLocalX(16), toLocalY(2), toLocalZ(91)),
+    makeSocket('sock_butcher_door', toLocalX(89), toLocalY(6), toLocalZ(106), toLocalX(89), toLocalY(6), toLocalZ(94), toLocalX(89), toLocalY(6), toLocalZ(82), 'butcher_door_leaf'),
+    makeSocket('sock_chopping_counter', toLocalX(51), toLocalY(6), toLocalZ(123), toLocalX(51), toLocalY(6), toLocalZ(117), toLocalX(51), toLocalY(6), toLocalZ(128)),
+    makeSocket('sock_rinse_trough', toLocalX(115), toLocalY(6), toLocalZ(126), toLocalX(122), toLocalY(6), toLocalZ(126), toLocalX(112), toLocalY(6), toLocalZ(133)),
+    makeSocket('sock_porch_bench', toLocalX(35), toLocalY(6), toLocalZ(136), toLocalX(35), toLocalY(6), toLocalZ(131), toLocalX(35), toLocalY(6), toLocalZ(141)),
+    makeSocket('sock_brazier_light', toLocalX(26), toLocalY(3), toLocalZ(142), toLocalX(26), toLocalY(3), toLocalZ(138), toLocalX(26), toLocalY(3), toLocalZ(146)),
   ]),
 });
 
@@ -243,31 +247,31 @@ export const atomicSpec = Object.freeze({
       kind: 'door',
       socket: 'sock_butcher_door',
       node: 'butcher_door_leaf',
-      at: Object.freeze([toLocalX(56), toLocalY(15), toLocalZ(57)]),
+      at: Object.freeze([toLocalX(89), toLocalY(24), toLocalZ(91)]),
     }),
     Object.freeze({
       id: 'port_chopping_counter',
       kind: 'counter',
       socket: 'sock_chopping_counter',
-      at: Object.freeze([toLocalX(32), toLocalY(13), toLocalZ(70)]),
+      at: Object.freeze([toLocalX(51), toLocalY(21), toLocalZ(112)]),
     }),
     Object.freeze({
       id: 'port_rinse_trough',
       kind: 'water',
       socket: 'sock_rinse_trough',
-      at: Object.freeze([toLocalX(86), toLocalY(7), toLocalZ(79)]),
+      at: Object.freeze([toLocalX(138), toLocalY(11), toLocalZ(126)]),
     }),
     Object.freeze({
       id: 'port_hunter_bench',
       kind: 'seat',
       socket: 'sock_porch_bench',
-      at: Object.freeze([toLocalX(22), toLocalY(9), toLocalZ(81)]),
+      at: Object.freeze([toLocalX(35), toLocalY(14), toLocalZ(130)]),
     }),
     Object.freeze({
       id: 'port_tribal_brazier',
       kind: 'light',
       socket: 'sock_brazier_light',
-      at: Object.freeze([toLocalX(16), toLocalY(13), toLocalZ(85)]),
+      at: Object.freeze([toLocalX(26), toLocalY(21), toLocalZ(136)]),
     }),
   ]),
 });
@@ -326,50 +330,43 @@ function meshLocalGrid(subGrid, lodStep, offsetX, offsetY, offsetZ) {
 }
 
 function buildSmokedHaunchBuffers(lodStep) {
-  const sg = new VoxelCraftGrid(6, 11, 6, { voxelSizeMeters: VS });
-  // Forged iron hook & chain
-  sg.box(2, 8, 2, 3, 10, 3, P_IRON_DK, 'forged_metal');
-  // Bone shank top
-  sg.box(2, 6, 2, 3, 7, 3, P_BONE_LIGHT, 'stone_masonry');
-  // Smoked haunch body
-  sg.box(1, 2, 1, 4, 5, 4, P_SMOKED_MEAT, 'wood_planks');
-  sg.box(2, 1, 2, 3, 1, 3, P_HIDE_DARK, 'wood_planks');
-  sg.box(2, 0, 2, 3, 0, 3, P_BONE_SHADE, 'stone_masonry');
+  const sg = new VoxelCraftGrid(10, 18, 10, { voxelSizeMeters: VS });
+  sg.box(3, 13, 3, 6, 17, 6, P_IRON_DK, 'forged_metal');
+  sg.box(3, 10, 3, 6, 12, 6, P_BONE_LIGHT, 'stone_masonry');
+  sg.box(2, 3, 2, 7, 9, 7, P_SMOKED_MEAT, 'wood_planks');
+  sg.box(3, 2, 3, 6, 2, 6, P_HIDE_DARK, 'wood_planks');
+  sg.box(3, 0, 3, 6, 1, 6, P_BONE_SHADE, 'stone_masonry');
   return meshLocalGrid(sg, lodStep, 0, -1.05, 0);
 }
 
 function buildForgedLanternBuffers(lodStep) {
-  const sg = new VoxelCraftGrid(6, 9, 6, { voxelSizeMeters: VS });
-  sg.box(2, 6, 2, 3, 8, 3, P_IRON_DK, 'forged_metal');
-  sg.box(1, 5, 1, 4, 5, 4, P_IRON_DK, 'forged_metal');
-  sg.box(2, 2, 2, 3, 4, 3, P_EMBER_GLOW, 'emissive_glow');
-  sg.box(1, 1, 1, 4, 1, 4, P_BRONZE, 'forged_metal');
-  sg.box(2, 0, 2, 3, 0, 3, P_IRON_DK, 'forged_metal');
+  const sg = new VoxelCraftGrid(10, 14, 10, { voxelSizeMeters: VS });
+  sg.box(3, 10, 3, 6, 13, 6, P_IRON_DK, 'forged_metal');
+  sg.box(2, 8, 2, 7, 9, 7, P_IRON_DK, 'forged_metal');
+  sg.box(3, 3, 3, 6, 7, 6, P_EMBER_GLOW, 'emissive_glow');
+  sg.box(2, 2, 2, 7, 2, 7, P_BRONZE, 'forged_metal');
+  sg.box(3, 0, 3, 6, 1, 6, P_IRON_DK, 'forged_metal');
   return meshLocalGrid(sg, lodStep, 0, -0.85, 0);
 }
 
 function buildButcherDoorBuffers(lodStep) {
-  const sg = new VoxelCraftGrid(11, 22, 2, { voxelSizeMeters: VS });
-  sg.box(0, 0, 0, 10, 21, 1, P_TIMBER_DK, 'wood_planks');
-  sg.box(1, 2, 0, 9, 19, 1, P_TIMBER_MID, 'wood_planks');
-  // Heavy horizontal iron strap bands
-  sg.box(0, 4, 0, 10, 5, 1, P_IRON_DK, 'forged_metal');
-  sg.box(0, 16, 0, 10, 17, 1, P_IRON_DK, 'forged_metal');
-  sg.box(8, 10, 1, 9, 11, 1, P_BRONZE, 'forged_metal');
-  // Shift +0.55 along X so left hinge sits at local x = 0
+  const sg = new VoxelCraftGrid(18, 35, 3, { voxelSizeMeters: VS });
+  sg.box(0, 0, 0, 17, 34, 2, P_TIMBER_DK, 'wood_planks');
+  sg.box(2, 3, 0, 15, 31, 2, P_TIMBER_MID, 'wood_planks');
+  sg.box(0, 6, 0, 17, 8, 2, P_IRON_DK, 'forged_metal');
+  sg.box(0, 26, 0, 17, 28, 2, P_IRON_DK, 'forged_metal');
+  sg.box(13, 16, 2, 15, 18, 2, P_BRONZE, 'forged_metal');
   return meshLocalGrid(sg, lodStep, 0.55, 0, 0);
 }
 
 function buildBoneTotemSignBuffers(lodStep) {
-  const sg = new VoxelCraftGrid(8, 10, 3, { voxelSizeMeters: VS });
-  // Hanging iron chain
-  sg.box(3, 8, 1, 4, 9, 1, P_IRON_DK, 'forged_metal');
-  // Bone-framed wooden butcher cleaver sign
-  sg.box(1, 2, 1, 6, 7, 1, P_TIMBER_MID, 'wood_planks');
-  sg.box(0, 6, 1, 7, 7, 1, P_BONE_LIGHT, 'stone_masonry');
-  sg.box(0, 2, 1, 7, 2, 1, P_BONE_LIGHT, 'stone_masonry');
-  sg.box(2, 3, 1, 5, 5, 1, P_STEEL_BLADE, 'forged_metal');
-  sg.box(3, 0, 1, 4, 1, 1, P_HIDE_CRIMSON, 'wood_planks');
+  const sg = new VoxelCraftGrid(13, 16, 5, { voxelSizeMeters: VS });
+  sg.box(5, 13, 2, 7, 15, 2, P_IRON_DK, 'forged_metal');
+  sg.box(2, 3, 2, 10, 12, 2, P_TIMBER_MID, 'wood_planks');
+  sg.box(0, 10, 2, 12, 12, 2, P_BONE_LIGHT, 'stone_masonry');
+  sg.box(0, 3, 2, 12, 4, 2, P_BONE_LIGHT, 'stone_masonry');
+  sg.box(3, 5, 2, 9, 9, 2, P_STEEL_BLADE, 'forged_metal');
+  sg.box(5, 0, 2, 7, 2, 2, P_HIDE_CRIMSON, 'wood_planks');
   return meshLocalGrid(sg, lodStep, 0, -0.95, 0);
 }
 
@@ -378,10 +375,10 @@ function attachKineticChildren(handle, isLod1) {
   const lodStep = isLod1 ? 2 : 1;
   if (!Array.isArray(handle.object3D.children)) handle.object3D.children = [];
 
-  const pHaunch = [toLocalX(32), toLocalY(33), toLocalZ(78)];
-  const pLantern = [toLocalX(78), toLocalY(33), toLocalZ(78)];
-  const pDoor = [toLocalX(46), toLocalY(5), toLocalZ(57)];
-  const pSign = [toLocalX(18), toLocalY(43), toLocalZ(84)];
+  const pHaunch = [toLocalX(51), toLocalY(53), toLocalZ(125)];
+  const pLantern = [toLocalX(125), toLocalY(53), toLocalZ(125)];
+  const pDoor = [toLocalX(74), toLocalY(8), toLocalZ(91)];
+  const pSign = [toLocalX(29), toLocalY(69), toLocalZ(134)];
 
   handle.object3D.children.push(
     {
@@ -451,167 +448,197 @@ function drawLine6Connected(g, x0, y0, z0, x1, y1, z1, colorFn, mat, thickness =
 }
 
 function sculptOrcRibButcherShed(g) {
-  const FLOOR_Y = 4;
-  const PLATE_Y = 39;
+  const FLOOR_Y = 6;
+  const PLATE_Y = 62;
+  const A = 29;
+  const B = 149;
+  const C = 22;
+  const D_WALL = 93;
 
-  // 1. Ground-flush Steppe Earth & Rough Stone Butcher Plinth (y = 0..4)
-  g.box(OCC_X0, 0, OCC_Z0, OCC_X1, 1, OCC_Z1, P_STEPPE_DIRT, 'stone_masonry');
-  g.box(12, 2, 12, 99, 3, 82, P_BASALT_DK, 'stone_masonry');
-  g.box(13, FLOOR_Y, 13, 98, FLOOR_Y, 81, P_STONE_LIGHT, 'stone_masonry');
-  // Front +Z stepped stone apron ramp (x = 42..69, z = 83..89)
-  g.box(42, 2, 83, 69, 3, 85, P_BASALT_MID, 'stone_masonry');
-  g.box(42, 2, 86, 69, 2, 89, P_STONE_LIGHT, 'stone_masonry');
+  // 1. Ground-flush Steppe Earth & Rough Stone Butcher Plinth (y = 0..6)
+  g.box(OCC_X0, 0, OCC_Z0, OCC_X1, 2, OCC_Z1, P_STEPPE_DIRT, 'stone_masonry');
+  g.box(19, 3, 19, 158, 5, 131, P_BASALT_DK, 'stone_masonry');
+  g.box(21, FLOOR_Y, 21, 157, FLOOR_Y, 130, P_STONE_LIGHT, 'stone_masonry');
+  // Mossy basalt plinth trim along north & south edges
+  g.box(19, 3, 19, 158, 4, 21, P_BASALT_MOSS, 'stone_masonry');
+  g.box(19, 3, 129, 158, 4, 131, P_BASALT_MOSS, 'stone_masonry');
+  // Front +Z stepped stone apron ramp (x = 67..110, z = 132..142)
+  g.box(67, 3, 132, 110, 5, 136, P_BASALT_MID, 'stone_masonry');
+  g.box(67, 3, 137, 110, 3, 142, P_STONE_LIGHT, 'stone_masonry');
 
-  // 2. Dry-Cavity Carved Basalt Meat-Washing Trough & Water Keg (front-right x = 76..97, z = 70..87, ZERO baked water!)
-  g.box(76, 2, 70, 97, 9, 87, P_BASALT_MID, 'stone_masonry');
-  // Hollow dry trough cavity (x = 79..94, z = 73..84, y = 4..9), dry stone bottom at y = 3
-  g.clearBox(79, 4, 73, 94, 9, 84);
-  // Banded oak water keg resting behind trough with forged iron spigot (x = 84..89, z = 66..71, y = 5..16)
-  g.box(84, 5, 66, 89, 16, 71, P_TIMBER_MID, 'wood_planks');
-  g.box(83, 7, 66, 90, 8, 71, P_IRON_DK, 'forged_metal');
-  g.box(83, 13, 66, 90, 14, 71, P_IRON_DK, 'forged_metal');
-  g.box(86, 12, 71, 87, 13, 73, P_BRONZE, 'forged_metal');
+  // 2. Dry-Cavity Carved Basalt Meat-Washing Trough & Water Keg (front-right x = 122..155, z = 112..139, ZERO baked water!)
+  g.box(122, 3, 112, 155, 14, 139, P_BASALT_MID, 'stone_masonry');
+  g.box(122, 14, 112, 155, 14, 139, P_STONE_LIGHT, 'stone_masonry');
+  g.clearBox(126, 6, 117, 150, 15, 134);
+  // Banded oak water keg resting behind trough with forged iron spigot
+  g.box(134, 8, 106, 142, 26, 114, P_TIMBER_MID, 'wood_planks');
+  g.box(133, 11, 106, 143, 13, 114, P_IRON_DK, 'forged_metal');
+  g.box(133, 21, 106, 143, 23, 114, P_IRON_DK, 'forged_metal');
+  g.box(137, 19, 114, 139, 21, 117, P_BRONZE, 'forged_metal');
 
-  // 3. Rear Smokehouse & Salt-Curing Chamber (x = 18..93, z = 14..58, y = 5..39)
-  // Rough basalt lower walls (y = 5..16) + heavy timber plank upper walls (y = 17..39)
-  g.box(18, 5, 14, 93, 16, 58, P_BASALT_MID, 'stone_masonry');
-  g.box(18, 17, 14, 93, PLATE_Y, 58, P_TIMBER_MID, 'wood_planks');
-  // Carve walkable smokehouse interior (x = 21..90, z = 17..55, y = 5..38)
-  g.clearBox(21, 5, 17, 90, 38, 55);
-  // Heavy dark timber corner posts & mid-wall buttresses
-  for (const tx of [18, 43, 68, 91]) {
-    g.box(tx, 5, 56, tx + 2, PLATE_Y, 58, P_TIMBER_DK, 'wood_planks');
-    g.box(tx, 5, 14, tx + 2, PLATE_Y, 16, P_TIMBER_DK, 'wood_planks');
+  // 3. Rear Smokehouse & Salt-Curing Chamber (x = A..B, z = C..D_WALL, y = 7..PLATE_Y)
+  g.box(A, 7, C, B, 26, D_WALL, P_BASALT_MID, 'stone_masonry');
+  g.box(A, 27, C, B, PLATE_Y, D_WALL, P_TIMBER_MID, 'wood_planks');
+  // Carve walkable smokehouse interior
+  g.clearBox(A + 5, 7, C + 5, B - 5, PLATE_Y - 2, D_WALL - 5);
+
+  // ArchitecturalRelief (`wallFrame`, `steppedPier`, `archRing`) on all 4 smokehouse facades
+  const frontStamp = wallFrame(g, 'front', D_WALL);
+  const rearStamp = wallFrame(g, 'rear', C);
+  const leftStamp = wallFrame(g, 'left', A);
+  const rightStamp = wallFrame(g, 'right', B);
+
+  for (const stamp of [frontStamp, rearStamp]) {
+    stamp(A, 25, 0, B, 27, 3, P_STONE_LIGHT);
+    stamp(A, PLATE_Y - 3, 0, B, PLATE_Y, 3, P_TIMBER_DK);
+    for (const u of [A + 3, 69, 109, B - 3]) {
+      steppedPier(stamp, { center: u, base: 7, spring: 26, half: 3, stone: P_BASALT_DK, trim: P_STONE_LIGHT });
+      steppedPier(stamp, { center: u, base: 27, spring: PLATE_Y - 3, half: 2, stone: P_TIMBER_DK, trim: P_IRON_DK });
+    }
   }
-  for (const tz of [14, 35, 56]) {
-    g.box(18, 5, tz, 20, PLATE_Y, tz + 2, P_TIMBER_DK, 'wood_planks');
-    g.box(91, 5, tz, 93, PLATE_Y, tz + 2, P_TIMBER_DK, 'wood_planks');
+  for (const stamp of [leftStamp, rightStamp]) {
+    stamp(C, 25, 0, D_WALL, 27, 3, P_STONE_LIGHT);
+    stamp(C, PLATE_Y - 3, 0, D_WALL, PLATE_Y, 3, P_TIMBER_DK);
+    for (const u of [C + 3, 56, D_WALL - 3]) {
+      steppedPier(stamp, { center: u, base: 7, spring: 26, half: 3, stone: P_BASALT_DK, trim: P_STONE_LIGHT });
+      steppedPier(stamp, { center: u, base: 27, spring: PLATE_Y - 3, half: 2, stone: P_TIMBER_DK, trim: P_IRON_DK });
+    }
+    // 6.25cm eaves rafter tails under roof plate
+    for (let rz = C + 4; rz <= D_WALL - 4; rz += 10) {
+      stamp(rz, PLATE_Y - 4, 1, rz + 2, PLATE_Y - 2, 5, P_TIMBER_DK);
+    }
   }
 
-  // Front +Z Wide Smokehouse Doorway (clear opening x = 46..65, y = 5..29, z = 56..58)
-  g.clearBox(46, 5, 56, 65, 29, 58);
-  g.box(45, 30, 56, 66, 32, 59, P_TIMBER_DK, 'wood_planks');
-  g.box(45, 5, 56, 46, 29, 59, P_IRON_DK, 'forged_metal');
-  g.box(65, 5, 56, 66, 29, 59, P_IRON_DK, 'forged_metal');
+  // Front +Z Wide Smokehouse Doorway (clear opening x = 74..104, y = 7..46, z = 88..94) + archRing
+  g.clearBox(74, 7, D_WALL - 6, 104, 46, D_WALL + 4);
+  g.box(72, 47, D_WALL - 4, 106, 51, D_WALL + 3, P_TIMBER_DK, 'wood_planks');
+  g.box(72, 7, D_WALL - 4, 74, 46, D_WALL + 2, P_IRON_DK, 'forged_metal');
+  g.box(104, 7, D_WALL - 4, 106, 46, D_WALL + 2, P_IRON_DK, 'forged_metal');
+  archRing(frontStamp, {
+    center: CX,
+    spring: 34,
+    radius: 16,
+    thickness: 4,
+    depth: 3,
+    stone: P_BONE_LIGHT,
+    joint: P_BASALT_DK,
+    key: P_IRON_DK,
+  });
 
   // Recessed barred windows on Front, West, East, and Back facades
-  for (const [wx0, wx1] of [[25, 38], [73, 86]]) {
-    g.clearBox(wx0, 15, 56, wx1, 25, 58);
-    g.box(wx0 - 1, 14, 56, wx1 + 1, 14, 59, P_TIMBER_DK, 'wood_planks');
-    g.box(Math.floor((wx0 + wx1) / 2), 15, 57, Math.floor((wx0 + wx1) / 2), 25, 57, P_IRON_DK, 'forged_metal');
+  for (const [wx0, wx1] of [[40, 61], [117, 138]]) {
+    g.clearBox(wx0, 24, D_WALL - 5, wx1, 40, D_WALL + 3);
+    g.box(wx0 - 2, 22, D_WALL - 4, wx1 + 2, 23, D_WALL + 3, P_TIMBER_DK, 'wood_planks');
+    g.box(wx0 - 2, 41, D_WALL - 4, wx1 + 2, 42, D_WALL + 3, P_TIMBER_DK, 'wood_planks');
+    const xm = Math.floor((wx0 + wx1) / 2);
+    g.box(xm, 24, D_WALL - 1, xm, 40, D_WALL - 1, P_IRON_DK, 'forged_metal');
   }
-  g.clearBox(18, 17, 32, 20, 26, 44);
-  g.box(19, 17, 38, 19, 26, 38, P_IRON_DK, 'forged_metal');
-  g.clearBox(91, 17, 32, 93, 26, 44);
-  g.box(92, 17, 38, 92, 26, 38, P_IRON_DK, 'forged_metal');
-  g.clearBox(47, 17, 14, 64, 26, 16);
-  g.box(55, 17, 15, 56, 26, 15, P_IRON_DK, 'forged_metal');
+  g.clearBox(A - 2, 27, 51, A + 5, 42, 70);
+  g.box(A - 2, 25, 50, A + 4, 26, 71, P_TIMBER_DK, 'wood_planks');
+  g.box(A + 1, 27, 60, A + 1, 42, 61, P_IRON_DK, 'forged_metal');
 
-  // Interior Smokehouse Stone Hearth, Bone-Broth Cauldron & Chimney Flue (West-rear x = 21..35, z = 17..30)
-  g.box(21, 5, 17, 35, 22, 29, P_BASALT_DK, 'stone_masonry');
-  g.clearBox(24, 7, 25, 32, 16, 29);
-  // Glowing hearth ember core (emissive_glow 3x2x3 >= 2x2x2)
-  g.box(26, 7, 25, 30, 8, 27, P_EMBER_GLOW, 'emissive_glow');
-  // Heavy iron bone-broth cauldron over embers
-  g.box(25, 10, 24, 31, 14, 29, P_IRON_DK, 'forged_metal');
-  // Continuous rugged basalt chimney stack rising cleanly through roof to y = 72
-  g.box(23, 22, 18, 32, 72, 26, P_BASALT_MID, 'stone_masonry');
-  g.box(22, 70, 17, 33, 72, 27, P_STONE_LIGHT, 'stone_masonry');
+  g.clearBox(B - 5, 27, 51, B + 2, 42, 70);
+  g.box(B - 4, 25, 50, B + 2, 26, 71, P_TIMBER_DK, 'wood_planks');
+  g.box(B - 1, 27, 60, B - 1, 42, 61, P_IRON_DK, 'forged_metal');
+
+  g.clearBox(75, 27, C - 2, 102, 42, C + 5);
+  g.box(74, 25, C - 2, 103, 26, C + 4, P_TIMBER_DK, 'wood_planks');
+  g.box(88, 27, C + 1, 89, 42, C + 1, P_IRON_DK, 'forged_metal');
+
+  // Interior Smokehouse Stone Hearth, Bone-Broth Cauldron & Chimney Flue (West-rear x = 34..56, z = 27..48)
+  g.box(34, 7, 27, 56, 35, 46, P_BASALT_DK, 'stone_masonry');
+  g.clearBox(38, 11, 40, 51, 26, 46);
+  g.box(42, 11, 40, 48, 13, 43, P_EMBER_GLOW, 'emissive_glow');
+  g.box(40, 16, 38, 50, 22, 46, P_IRON_DK, 'forged_metal');
+  // Continuous rugged basalt chimney stack rising cleanly through roof to y = 115 with corbeled crown
+  g.box(37, 35, 29, 51, 114, 42, P_BASALT_MID, 'stone_masonry');
+  g.box(36, 110, 28, 52, 112, 43, P_BASALT_DK, 'stone_masonry');
+  g.box(35, 113, 27, 53, 116, 44, P_STONE_LIGHT, 'stone_masonry');
 
   // Interior East brine barrels & hanging smoked meat rack
-  for (const bz of [24, 36, 48]) {
-    g.box(83, 5, bz - 3, 89, 14, bz + 3, P_TIMBER_MID, 'wood_planks');
-    g.box(83, 7, bz - 3, 89, 8, bz + 3, P_IRON_DK, 'forged_metal');
-    g.box(83, 12, bz - 3, 89, 13, bz + 3, P_IRON_DK, 'forged_metal');
+  for (const bz of [38, 58, 77]) {
+    g.box(133, 7, bz - 5, 142, 22, bz + 5, P_TIMBER_MID, 'wood_planks');
+    g.box(133, 11, bz - 5, 142, 13, bz + 5, P_IRON_DK, 'forged_metal');
+    g.box(133, 19, bz - 5, 142, 21, bz + 5, P_IRON_DK, 'forged_metal');
   }
 
-  // 4. Front +Z Open Butcher Sales Porch (z = 59..80, y = 5..39)
-  for (const px of [18, 43, 68, 93]) {
-    g.box(px - 1, 5, 77, px + 1, PLATE_Y, 79, P_TIMBER_DK, 'wood_planks');
-    // Iron base collar & upper cross-brace
-    g.box(px - 1, 5, 77, px + 1, 7, 79, P_IRON_DK, 'forged_metal');
-    drawLine6Connected(g, px, 31, 77, px, 38, 70, P_TIMBER_MID, 'wood_planks', 2);
+  // 4. Front +Z Open Butcher Sales Porch (z = 94..128, y = 7..PLATE_Y)
+  for (const px of [29, 69, 109, 149]) {
+    g.box(px - 2, 7, 123, px + 2, PLATE_Y, 126, P_TIMBER_DK, 'wood_planks');
+    g.box(px - 2, 7, 123, px + 2, 11, 126, P_IRON_DK, 'forged_metal');
+    drawLine6Connected(g, px, 50, 123, px, 61, 112, P_TIMBER_MID, 'wood_planks', 3);
   }
   // Overhead front butcher beam & iron hook rail
-  g.box(16, 33, 77, 95, 35, 79, P_TIMBER_DK, 'wood_planks');
-  g.box(16, 37, 77, 95, PLATE_Y, 79, P_TIMBER_DK, 'wood_planks');
-  // Cantilever sign pole on front-left for kinetic bone_totem_sign (x = 17..19, y = 43..44, z = 78..85)
-  g.box(17, 43, 78, 19, 44, 85, P_TIMBER_DK, 'wood_planks');
+  g.box(26, 53, 123, 152, 56, 126, P_TIMBER_DK, 'wood_planks');
+  g.box(26, 59, 123, 152, PLATE_Y, 126, P_TIMBER_DK, 'wood_planks');
+  // Cantilever sign pole on front-left for kinetic bone_totem_sign
+  g.box(27, 69, 125, 30, 71, 136, P_TIMBER_DK, 'wood_planks');
 
-  // Left-front Butcher Counter, Banded Oak Chopping Block & Steel Cleaver (x = 22..41, z = 65..72)
-  g.box(22, 5, 65, 41, 13, 72, P_TIMBER_MID, 'wood_planks');
-  g.box(21, 14, 64, 42, 14, 73, P_OAK_BLOCK, 'wood_planks');
-  // Thick round-ish banded oak chopping stump on counter right
-  g.box(34, 15, 66, 40, 17, 71, P_OAK_BLOCK, 'wood_planks');
-  g.box(34, 16, 66, 40, 16, 71, P_IRON_DK, 'forged_metal');
-  // Forged steel cleaver blade embedded upright in chopping block
-  g.box(36, 18, 68, 39, 20, 68, P_STEEL_BLADE, 'forged_metal');
-  g.box(35, 19, 68, 36, 19, 68, P_TIMBER_DK, 'wood_planks');
+  // Left-front Butcher Counter, Banded Oak Chopping Block & Steel Cleaver (x = 35..66, z = 104..115)
+  g.box(35, 7, 104, 66, 21, 115, P_TIMBER_MID, 'wood_planks');
+  g.box(34, 22, 102, 67, 23, 117, P_OAK_BLOCK, 'wood_planks');
+  g.box(54, 24, 106, 64, 27, 114, P_OAK_BLOCK, 'wood_planks');
+  g.box(54, 25, 106, 64, 26, 114, P_IRON_DK, 'forged_metal');
+  g.box(58, 28, 109, 62, 32, 109, P_STEEL_BLADE, 'forged_metal');
+  g.box(56, 30, 109, 58, 30, 109, P_TIMBER_DK, 'wood_planks');
 
-  // Front-left Tribal Iron Brazier (emissive_glow 2x2x2) & Bone-Totem Ward Pillar (emissive_rune 2x2x2)
-  g.box(14, 2, 83, 18, 12, 87, P_IRON_DK, 'forged_metal');
-  g.box(13, 11, 82, 19, 13, 88, P_IRON_DK, 'forged_metal');
-  g.box(15, 12, 84, 17, 14, 86, P_EMBER_GLOW, 'emissive_glow');
-  // Bone-totem pillar beside brazier (x = 14..17, z = 77..80, y = 5..24)
-  g.box(14, 5, 77, 17, 23, 80, P_BONE_SHADE, 'stone_masonry');
-  g.box(15, 16, 79, 16, 17, 80, P_TOTEM_RUNE, 'emissive_rune');
-  // Hunter log bench on front-left edge (x = 20..30, z = 80..82, y = 5..9)
-  g.box(20, 8, 80, 30, 9, 82, P_OAK_BLOCK, 'wood_planks');
-  g.box(21, 5, 80, 22, 7, 82, P_TIMBER_DK, 'wood_planks');
-  g.box(28, 5, 80, 29, 7, 82, P_TIMBER_DK, 'wood_planks');
+  // Front-left Tribal Iron Brazier & Bone-Totem Ward Pillar
+  g.box(22, 3, 133, 29, 19, 139, P_IRON_DK, 'forged_metal');
+  g.box(21, 18, 131, 30, 21, 141, P_IRON_DK, 'forged_metal');
+  g.box(24, 19, 134, 27, 22, 138, P_EMBER_GLOW, 'emissive_glow');
+  g.box(22, 7, 123, 27, 37, 128, P_BONE_SHADE, 'stone_masonry');
+  g.box(24, 26, 126, 26, 28, 128, P_TOTEM_RUNE, 'emissive_rune');
+  // Hunter log bench on front-left edge
+  g.box(32, 13, 128, 48, 14, 131, P_OAK_BLOCK, 'wood_planks');
+  g.box(34, 7, 128, 36, 12, 131, P_TIMBER_DK, 'wood_planks');
+  g.box(44, 7, 128, 46, 12, 131, P_TIMBER_DK, 'wood_planks');
 
-  // 5. Layered Tanned Rawhide & Timber Shed Roof (x = 14..97, z = 10..84, y = 39..64)
-  const halfX = 42; // x = 14..98 centered at CX = 56
+  // 5. Layered Tanned Rawhide & Timber Shed Roof (x = 22..156, z = 16..134, y = 62..102)
+  const halfX = 67;
   for (let dx = 0; dx <= halfX; dx += 1) {
-    const ry = PLATE_Y + Math.round(((halfX - dx) / halfX) * 24);
-    const xL = 55 - dx;
-    const xR = 56 + dx;
-    const hideCol = (dx % 4 < 2) ? P_HIDE_OCHRE : P_HIDE_DARK;
-    g.box(xL, ry, 10, xL, ry + 1, 83, hideCol, 'roof_tile');
-    g.box(xR, ry, 10, xR, ry + 1, 83, hideCol, 'roof_tile');
-    // Crimson-dyed leather trim strips along front & rear eaves
-    g.box(xL, ry, 81, xL, ry + 1, 83, P_HIDE_CRIMSON, 'roof_tile');
-    g.box(xR, ry, 81, xR, ry + 1, 83, P_HIDE_CRIMSON, 'roof_tile');
-    g.box(xL, ry, 10, xL, ry + 1, 12, P_HIDE_CRIMSON, 'roof_tile');
-    g.box(xR, ry, 10, xR, ry + 1, 12, P_HIDE_CRIMSON, 'roof_tile');
-    // Solid gable timber infill on Front (+Z at z = 78..79) & Back (-Z at z = 14..15)
-    if (dx < halfX - 4 && ry > PLATE_Y + 1) {
-      g.box(xL, PLATE_Y + 1, 78, xL, ry - 1, 79, P_TIMBER_DK, 'wood_planks');
-      g.box(xR, PLATE_Y + 1, 78, xR, ry - 1, 79, P_TIMBER_DK, 'wood_planks');
-      g.box(xL, PLATE_Y + 1, 14, xL, ry - 1, 15, P_TIMBER_DK, 'wood_planks');
-      g.box(xR, PLATE_Y + 1, 14, xR, ry - 1, 15, P_TIMBER_DK, 'wood_planks');
+    const ry = PLATE_Y + Math.round(((halfX - dx) / halfX) * 38);
+    const xL = 88 - dx;
+    const xR = 89 + dx;
+    const hideCol = (dx % 6 < 2) ? P_HIDE_OCHRE : (dx % 6 < 4 ? P_HIDE_DARK : P_HIDE_WORN);
+    g.box(xL, ry, 16, xL, ry + 2, 133, hideCol, 'roof_tile');
+    g.box(xR, ry, 16, xR, ry + 2, 133, hideCol, 'roof_tile');
+    g.box(xL, ry, 130, xL, ry + 2, 133, P_HIDE_CRIMSON, 'roof_tile');
+    g.box(xR, ry, 130, xR, ry + 2, 133, P_HIDE_CRIMSON, 'roof_tile');
+    g.box(xL, ry, 16, xL, ry + 2, 19, P_HIDE_CRIMSON, 'roof_tile');
+    g.box(xR, ry, 16, xR, ry + 2, 19, P_HIDE_CRIMSON, 'roof_tile');
+    if (dx < halfX - 6 && ry > PLATE_Y + 2) {
+      g.box(xL, PLATE_Y + 1, 125, xL, ry - 1, 126, P_TIMBER_DK, 'wood_planks');
+      g.box(xR, PLATE_Y + 1, 125, xR, ry - 1, 126, P_TIMBER_DK, 'wood_planks');
+      g.box(xL, PLATE_Y + 1, 22, xL, ry - 1, 24, P_TIMBER_DK, 'wood_planks');
+      g.box(xR, PLATE_Y + 1, 22, xR, ry - 1, 24, P_TIMBER_DK, 'wood_planks');
     }
   }
   // Heavy ridge spine beam
-  g.box(54, 63, 9, 57, 65, 84, P_TIMBER_DK, 'wood_planks');
-  // Front +Z Gable Tribal Horn Trophy & Glowing Rune Medallion (emissive_rune 2x2x2)
-  g.box(54, 50, 79, 57, 53, 81, P_BONE_LIGHT, 'stone_masonry');
-  g.box(55, 51, 80, 56, 52, 81, P_TOTEM_RUNE, 'emissive_rune');
-  drawLine6Connected(g, 54, 52, 80, 44, 59, 82, P_BONE_LIGHT, 'stone_masonry', 2);
-  drawLine6Connected(g, 57, 52, 80, 67, 59, 82, P_BONE_LIGHT, 'stone_masonry', 2);
+  g.box(86, 100, 14, 91, 104, 134, P_TIMBER_DK, 'wood_planks');
+  // Front +Z Gable Tribal Horn Trophy & Glowing Rune Medallion
+  g.box(86, 80, 126, 91, 85, 130, P_BONE_LIGHT, 'stone_masonry');
+  g.box(88, 82, 128, 90, 84, 130, P_TOTEM_RUNE, 'emissive_rune');
+  drawLine6Connected(g, 86, 83, 128, 70, 94, 131, P_BONE_LIGHT, 'stone_masonry', 3);
+  drawLine6Connected(g, 91, 83, 128, 107, 94, 131, P_BONE_LIGHT, 'stone_masonry', 3);
 
   // 6. Four Colossal Bleached Beast-Rib External Arch Frames (100% 6-connected from y = 0!)
-  for (const rz of [18, 38, 58, 76]) {
-    // Heavy stone-and-iron rib socket bases grounded at y = 0..7
-    g.box(8, 0, rz - 2, 14, 7, rz + 2, P_BASALT_DK, 'stone_masonry');
-    g.box(97, 0, rz - 2, 103, 7, rz + 2, P_BASALT_DK, 'stone_masonry');
-    g.box(9, 6, rz - 2, 13, 8, rz + 2, P_IRON_DK, 'forged_metal');
-    g.box(98, 6, rz - 2, 102, 8, rz + 2, P_IRON_DK, 'forged_metal');
+  for (const rz of [29, 61, 93, 122]) {
+    g.box(13, 0, rz - 3, 22, 11, rz + 3, P_BASALT_DK, 'stone_masonry');
+    g.box(155, 0, rz - 3, 165, 11, rz + 3, P_BASALT_DK, 'stone_masonry');
+    g.box(14, 10, rz - 3, 21, 13, rz + 3, P_IRON_DK, 'forged_metal');
+    g.box(157, 10, rz - 3, 163, 13, rz + 3, P_IRON_DK, 'forged_metal');
 
-    // Left colossal curved beast rib curving outward -> up -> inward across the ridge spine!
-    drawLine6Connected(g, 10, 7, rz, 8, 28, rz, P_BONE_SHADE, 'stone_masonry', 3);
-    drawLine6Connected(g, 8, 28, rz, 14, 46, rz, P_BONE_LIGHT, 'stone_masonry', 3);
-    drawLine6Connected(g, 14, 46, rz, 34, 60, rz, P_BONE_LIGHT, 'stone_masonry', 3);
-    drawLine6Connected(g, 34, 60, rz, 60, 68, rz, P_BONE_LIGHT, 'stone_masonry', 2);
+    drawLine6Connected(g, 16, 11, rz, 13, 45, rz, P_BONE_SHADE, 'stone_masonry', 4);
+    drawLine6Connected(g, 13, 45, rz, 22, 74, rz, P_BONE_LIGHT, 'stone_masonry', 4);
+    drawLine6Connected(g, 22, 74, rz, 54, 96, rz, P_BONE_LIGHT, 'stone_masonry', 4);
+    drawLine6Connected(g, 54, 96, rz, 96, 109, rz, P_BONE_LIGHT, 'stone_masonry', 3);
 
-    // Right colossal curved beast rib mirroring across ridge spine!
-    drawLine6Connected(g, 100, 7, rz, 102, 28, rz, P_BONE_SHADE, 'stone_masonry', 3);
-    drawLine6Connected(g, 102, 28, rz, 96, 46, rz, P_BONE_LIGHT, 'stone_masonry', 3);
-    drawLine6Connected(g, 96, 46, rz, 76, 60, rz, P_BONE_LIGHT, 'stone_masonry', 3);
-    drawLine6Connected(g, 76, 60, rz, 50, 68, rz, P_BONE_LIGHT, 'stone_masonry', 2);
+    drawLine6Connected(g, 160, 11, rz, 163, 45, rz, P_BONE_SHADE, 'stone_masonry', 4);
+    drawLine6Connected(g, 163, 45, rz, 154, 74, rz, P_BONE_LIGHT, 'stone_masonry', 4);
+    drawLine6Connected(g, 154, 74, rz, 122, 96, rz, P_BONE_LIGHT, 'stone_masonry', 4);
+    drawLine6Connected(g, 122, 96, rz, 80, 109, rz, P_BONE_LIGHT, 'stone_masonry', 3);
 
-    // Iron lashing collar where the twin ribs cross at the spine
-    g.box(54, 64, rz - 1, 57, 67, rz + 2, P_IRON_DK, 'forged_metal');
+    g.box(86, 102, rz - 2, 91, 107, rz + 3, P_IRON_DK, 'forged_metal');
   }
 }
 
@@ -625,7 +652,6 @@ export function build(id = entryId, ctx = {}) {
   const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VS });
   sculptOrcRibButcherShed(g);
 
-  // Mandatory P4S2 geometry inspection hook before finish/meshWithBakedAO
   effectiveCtx?.inspectGrid?.(g, 'root');
 
   const handle = finish(effectiveId, g, { ...effectiveCtx, lodLevel, inspectGrid: undefined }, {

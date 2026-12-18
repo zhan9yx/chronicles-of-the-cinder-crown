@@ -40,6 +40,8 @@ import * as _p45Mod7 from './p5f_nightlamp_hitching_post.js';
 import * as _p45Mod8 from './p4s2_nightwatch_booth.js';
 import * as _p45Mod9 from './p4s2_open_smithy_shed.js';
 import * as _p45Mod10 from './p4s2_open_timber_stage.js';
+import * as _p6bMod0 from './p6b_c8_str_guild_crest_pillar.js';
+import * as _p6bMod1 from './p6b_c8_str_sundial_shadow_altar.js';
 
 export const PACK_ID = 'pack_c8_living_town_streets_and_squares';
 export const PACK_VERSION = '1.0.0';
@@ -130,6 +132,8 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c8_str_nightwatch_booth: Object.freeze({ mod: _p45Mod8, vs: 0.08, span: Object.freeze([112, 104, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -4.16, y: 0.0, z: -3.36 }), max: Object.freeze({ x: 4.16, y: 8.08, z: 3.36 }) }) }),
   c8_str_open_smithy_shed: Object.freeze({ mod: _p45Mod9, vs: 0.1, span: Object.freeze([112, 96, 88]), bounds: Object.freeze({ min: Object.freeze({ x: -5.2, y: 0.0, z: -4.0 }), max: Object.freeze({ x: 5.2, y: 8.7, z: 4.0 }) }) }),
   c8_str_open_timber_stage: Object.freeze({ mod: _p45Mod10, vs: 0.1, span: Object.freeze([128, 96, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -6.0, y: 0.0, z: -4.4 }), max: Object.freeze({ x: 6.0, y: 8.5, z: 4.4 }) }) }),
+  c8_str_guild_crest_pillar: Object.freeze({ mod: _p6bMod0, vs: 0.007, span: Object.freeze([108, 160, 108]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3185, y: 0, z: -0.3185 }), max: Object.freeze({ x: 0.3185, y: 1.106, z: 0.3185 }) }) }),
+  c8_str_sundial_shadow_altar: Object.freeze({ mod: _p6bMod1, vs: 0.01, span: Object.freeze([100, 108, 100]), bounds: Object.freeze({ min: Object.freeze({ x: -0.445, y: 0, z: -0.445 }), max: Object.freeze({ x: 0.445, y: 1, z: 0.445 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

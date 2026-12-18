@@ -1,0 +1,94 @@
+{
+  "wave": "P6B08",
+  "track": "A",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c8_war_wall_repair_hoist_frame",
+      "wave": "P6B08",
+      "track": "A",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p6b_c8_war_wall_repair_hoist_frame.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.032,
+        "lod0Verts": 60876,
+        "lod1Verts": 22252,
+        "colors": 2712,
+        "sizeM": [
+          2.464,
+          3.552,
+          2.464
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_war_fallen_heroes_memorial",
+      "wave": "P6B08",
+      "track": "A",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p6b_c8_war_fallen_heroes_memorial.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.015,
+        "lod0Verts": 21908,
+        "lod1Verts": 10636,
+        "colors": 2653,
+        "sizeM": [
+          1.425,
+          2.25,
+          1.365
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_war_homecoming_waypost",
+      "wave": "P6B08",
+      "track": "A",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p6b_c8_war_homecoming_waypost.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.016,
+        "lod0Verts": 23464,
+        "lod1Verts": 10300,
+        "colors": 2258,
+        "sizeM": [
+          1.584,
+          2.4,
+          1.36
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_homeland_human_bluestone_stele",
+      "wave": "P6B08",
+      "track": "A",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p6b_c6_homeland_human_bluestone_stele.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.016,
+        "lod0Verts": 18224,
+        "lod1Verts": 6988,
+        "colors": 1866,
+        "sizeM": [
+          1.136,
+          2.304,
+          0.848
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

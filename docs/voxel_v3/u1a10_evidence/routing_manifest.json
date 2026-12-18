@@ -1,0 +1,30 @@
+{
+  "wave": "U1A10",
+  "entries": [
+    {
+      "id": "c6_homeland_dragon_obsidian_ware_stall",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dragon_obsidian_ware_stall.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c6_homeland_dwarf_ore_market_stall",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dwarf_ore_market_stall.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c6_homeland_elf_bough_cottage",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p3b_c6_homeland_elf_bough_cottage.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c6_homeland_harbor_canvas_seafood_stall",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_harbor_canvas_seafood_stall.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c6_homeland_human_wheat_market_pavilion",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_human_wheat_market_pavilion.js",
+      "voxelSizeMeters": 0.0625
+    }
+  ]
+}

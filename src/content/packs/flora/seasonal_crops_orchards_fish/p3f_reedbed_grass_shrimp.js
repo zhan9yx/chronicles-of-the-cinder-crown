@@ -140,6 +140,8 @@ function makeMotionFit() {
   };
 }
 
+export const MOTION_FIT = Object.freeze(makeMotionFit());
+
 function applyGrassShrimpMotion(n, t, clip) {
   const a = String(clip || 'idle').toLowerCase();
 
@@ -244,6 +246,7 @@ export function buildVisual(ctx = {}) {
       limits,
       motionFit,
       motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
       availableActions: AVAILABLE_ACTIONS,
       solve: applyGrassShrimpMotion,
     },
@@ -256,7 +259,7 @@ export function buildVisual(ctx = {}) {
   part('cephalothorax', 'root', [0, 17, 12], [-10, 10, cephaloBackPlug.from - 2], [10, 27, 42], ({ point, rod, loft }) => {
     loft(profile, 2, 21, reedShell);
     cephaloBackPlug.draw(loft, pal.jadeShell);
-    mouth.upper(loft);
+    loft(profile, 20, 32, mouth.upper);
     // Finely serrated upturned grass-shrimp rostrum
     rod([[0, 20.2, 23, 1.4], [0, 21.8, 31, 1.1], [0, 23.4, 39, 0.8]], pal.jadePale);
     for (let z = 24; z <= 37; z += 2) {
@@ -272,7 +275,7 @@ export function buildVisual(ctx = {}) {
 
   // 2. Articulated Mouthparts & Maxillipeds (OralSculpt lower jaw)
   part('jaw', 'cephalothorax', jawHinge, [-5, 10, 18], [5, 19, 33], ({ point, rod, loft }) => {
-    mouth.lower(loft);
+    loft(profile, 20, 32, mouth.lower);
     box(point, -2, 13, 21, 2, 14, 29, pal.legJade);
     for (const s of [-1, 1]) {
       rod([[s * 2.0, 13.5, 25, 0.9], [s * 2.6, 11.4, 30, 0.8]], pal.jadePale);

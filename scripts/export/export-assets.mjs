@@ -3,12 +3,16 @@
  * Engine-neutral offline asset exporter CLI and library.
  * Exports voxel assets from src/content/packs/** into:
  *   - <id>.cvox (binary RLE voxel container with semantic material IDs & CRC32)
- *   - <id>.glb  (zero-Three.js glTF 2.0 binary with baked AO vertex colors, bones & sockets)
- *   - <id>.meta.json (neutral metadata, semantic materials, skeleton, fluid containers & BFS audit)
+ *   - <id>.glb  (zero-Three.js glTF 2.0 binary in pure-geometric atlas or vertex-color mode,
+ *                with 3 LOD tiers, bones & sockets)
+ *   - <id>.meta.json (neutral metadata, vertex compression stats, atlas stats, skeleton,
+ *                     fluid containers & 3D BFS watertightness audit)
  *
  * CLI usage:
- *   node scripts/export/export-assets.mjs --spike --out <dir>
+ *   node scripts/export/export-assets.mjs --spike --out <dir> [--mesh-mode atlas|vertex]
  *   node scripts/export/export-assets.mjs --id <entryId> --pack <packId> --out <dir>
+ *   node scripts/export/export-assets.mjs --batch --ids a,b,c --out <dir> [--resume] [--skip-cvox]
+ *   node scripts/export/export-assets.mjs --batch --pack <packId> --limit 5 --out <dir>
  *   node scripts/export/export-assets.mjs --check-three-shim
  */
 
@@ -24,10 +28,14 @@ import {
   resolveSemanticMaterial,
 } from './lib/semantic-materials.mjs';
 import { encodeCvox } from './lib/voxel-pack-format.mjs';
-import { validateGlbHeader, writeGlb } from './lib/glb-writer.mjs';
+import { inspectGlb, validateGlbHeader, writeGlb } from './lib/glb-writer.mjs';
+import { downsampleVoxelGrid, pageFaces } from './lib/atlas-greedy-mesher.mjs';
+import { captureParts } from './lib/part-capture.mjs';
+import { validateBundleIndex, writeBundle } from './lib/asset-manifest.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const DEFAULT_MAX_GLB_BYTES = 5 * 1024 * 1024;
+const DEFAULT_LOD_STEPS = Object.freeze([1, 2, 4]);
 
 export const SPIKE_ASSETS = Object.freeze([
   Object.freeze({
@@ -66,7 +74,8 @@ function computeOccupiedBounds(grid) {
   let maxY = -1;
   let maxZ = -1;
   let solidCount = 0;
-  const { dimX, dimY, dimZ, cells } = grid;
+  const { dimX, dimY, dimZ } = grid;
+  const cells = grid.cells || grid.packedCells;
   const strideY = dimX * dimZ;
   for (let y = 0; y < dimY; y += 1) {
     const yBase = y * strideY;
@@ -380,10 +389,6 @@ function extractFluidDescriptors(handle, mod) {
 /**
  * Pure numerical 3D 6-connected BFS watertightness flood check on a single
  * fluidContainer cavity against the captured solid voxel grid.
- *
- * Restricts vertical exploration to `y <= maxCheckY` (below the rim crest /
- * suggested water surface) so water cannot climb over the rim wall; any path
- * reaching the outer grid boundary is reported as a leak with `firstLeakVoxel`.
  */
 export function auditContainerWatertightness(gridData, container, handleBounds) {
   const { dimX, dimY, dimZ, voxelSizeMeters: vs, packedCells } = gridData;
@@ -438,7 +443,6 @@ export function auditContainerWatertightness(gridData, container, handleBounds) 
     seedY = Math.max(0, Math.min(maxCheckY, levelVY));
   }
 
-  // Locate an empty starting cell near (seedX, seedY, seedZ) inside the cavity
   let start = null;
   if (
     seedX >= 0 && seedX < dimX &&
@@ -501,7 +505,6 @@ export function auditContainerWatertightness(gridData, container, handleBounds) 
       break;
     }
 
-    // 6-connected neighbors restricted to y <= maxCheckY
     const neighbors = [
       [x + 1, y, z],
       [x - 1, y, z],
@@ -536,8 +539,9 @@ export function auditContainerWatertightness(gridData, container, handleBounds) 
 
 /**
  * Extracts a neutral skeleton tree and glTF node hierarchy from a rigged handle.
+ * Optionally substitutes per-bone buffers from an atlas meshing map.
  */
-function extractSkeletonFromHandle(handle) {
+function extractSkeletonFromHandle(handle, boneBuffersOverride = null) {
   if (!handle?.joints || !handle?.object3D?.isBone) {
     return { skeleton: null, glbNodes: null };
   }
@@ -562,6 +566,9 @@ function extractSkeletonFromHandle(handle) {
   }
 
   function walkGlb(node) {
+    const buffers = boneBuffersOverride && boneBuffersOverride.has(node.name)
+      ? boneBuffersOverride.get(node.name)
+      : (Array.isArray(node.buffers) ? node.buffers : []);
     return {
       name: node.name,
       translation: [
@@ -570,7 +577,7 @@ function extractSkeletonFromHandle(handle) {
         node.pivotLocal?.z ?? 0,
       ],
       rotation: node.rotation ? [node.rotation.x ?? 0, node.rotation.y ?? 0, node.rotation.z ?? 0] : null,
-      buffers: Array.isArray(node.buffers) ? node.buffers : [],
+      buffers,
       children: (node.children || []).map(walkGlb),
     };
   }
@@ -618,6 +625,198 @@ function summarizeSemanticMaterials(mergedGrid, semTable) {
 }
 
 /**
+ * Validates that requested LOD steps explicitly include LOD0 (step === 1).
+ */
+export function assertLodStepsIncludeLod0(lodSteps) {
+  if (!Array.isArray(lodSteps) || lodSteps.length === 0 || !lodSteps.includes(1)) {
+    throw new Error(
+      `Missing required LOD0: lodSteps must include step 1 (received: ${JSON.stringify(lodSteps)})`
+    );
+  }
+}
+
+/**
+ * Builds atlas-mode LOD data (LOD0 1x, LOD1 2x, LOD2 4x) using the 202A
+ * `captureParts` + `pageFaces` multi-page 4-channel pipeline.
+ */
+function buildAtlasLods(lod0Handle, capturedGrids, mergedGrid, semTable, lodSteps = DEFAULT_LOD_STEPS) {
+  assertLodStepsIncludeLod0(lodSteps);
+  const isRigged = Boolean(lod0Handle?.joints && lod0Handle?.object3D?.isBone);
+  const lodEntries = [];
+
+  for (let li = 0; li < lodSteps.length; li += 1) {
+    const lodStep = lodSteps[li];
+    const lodName = `LOD${li}`;
+    const prefix = `lod${li}_atlas`;
+
+    if (isRigged) {
+      const partSpecs = [];
+      const partGrids = [];
+      const partToBone = {};
+      const seenPart = new Set();
+
+      for (const cap of capturedGrids) {
+        if (seenPart.has(cap.partName)) continue;
+        seenPart.add(cap.partName);
+        const boneNode = lod0Handle.joints[cap.partName];
+        const origin = Array.isArray(boneNode?.origin) ? boneNode.origin : [0, 0, 0];
+        const offset = Array.isArray(cap.offset) ? cap.offset : [0, 0, 0];
+        const anchor = [origin[0] - offset[0], origin[1] - offset[1], origin[2] - offset[2]];
+        const dsGrid = lodStep > 1 ? downsampleVoxelGrid(cap.grid, lodStep) : cap.grid;
+
+        partSpecs.push({
+          id: cap.partName,
+          parent: null,
+          origin: [anchor[0] / lodStep, anchor[1] / lodStep, anchor[2] / lodStep],
+          unitM: dsGrid.voxelSizeMeters,
+          collisionRole: 'solid',
+        });
+        partGrids.push({ partName: cap.partName, grid: dsGrid });
+        partToBone[cap.partName] = cap.partName;
+      }
+
+      const lodPartGraph = captureParts({ parts: partSpecs }, partGrids);
+      const batch = pageFaces(lodPartGraph, {
+        gutterPx: 1,
+        keyPrefix: prefix,
+        semTable,
+        bakePartTransform: false,
+      });
+
+      const boneBuffersMap = new Map();
+      for (const surf of batch.surfaces) {
+        let list = boneBuffersMap.get(surf.part);
+        if (!list) {
+          list = [];
+          boneBuffersMap.set(surf.part, list);
+        }
+        list.push({
+          materialKey: surf.pageKey,
+          bucket: surf.bucket,
+          positions: surf.positions,
+          normals: surf.normals,
+          uvs: surf.uvs,
+          indices: surf.indices,
+        });
+      }
+      const { glbNodes } = extractSkeletonFromHandle(lod0Handle, boneBuffersMap);
+
+      lodEntries.push({
+        lodIndex: li,
+        name: lodName,
+        lodStep,
+        nodes: glbNodes,
+        buffers: null,
+        atlases: batch.pages,
+        batch,
+        partToBone,
+        stats: {
+          ...batch.stats,
+          quadCompressionRatio:
+            batch.stats.quadCount > 0
+              ? +(batch.stats.rawExposedFaceCount / batch.stats.quadCount).toFixed(4)
+              : 1,
+        },
+      });
+    } else {
+      const sourceGrid = {
+        dimX: mergedGrid.dimX,
+        dimY: mergedGrid.dimY,
+        dimZ: mergedGrid.dimZ,
+        voxelSizeMeters: mergedGrid.voxelSizeMeters,
+        materialKeys: mergedGrid.materialKeys,
+        cells: mergedGrid.packedCells,
+      };
+      const dsGrid = lodStep > 1 ? downsampleVoxelGrid(sourceGrid, lodStep) : sourceGrid;
+      const occ = computeOccupiedBounds(dsGrid);
+      const pivotOrigin = lod0Handle?.object3D?.pivotOrigin || 'feet_bottom_center';
+      const origin = [
+        (occ.minX + occ.maxX + 1) * 0.5,
+        pivotOrigin === 'feet_bottom_center' ? occ.minY : (occ.minY + occ.maxY + 1) * 0.5,
+        (occ.minZ + occ.maxZ + 1) * 0.5,
+      ];
+
+      const lodPartGraph = captureParts(
+        {
+          parts: [
+            {
+              id: 'root',
+              parent: null,
+              origin,
+              unitM: dsGrid.voxelSizeMeters,
+              collisionRole: 'solid',
+            },
+          ],
+        },
+        [{ partName: 'root', grid: dsGrid }]
+      );
+
+      const batch = pageFaces(lodPartGraph, {
+        gutterPx: 1,
+        keyPrefix: prefix,
+        semTable,
+        bakePartTransform: false,
+      });
+
+      const buffers = batch.surfaces.map((surf) => ({
+        materialKey: surf.pageKey,
+        bucket: surf.bucket,
+        positions: surf.positions,
+        normals: surf.normals,
+        uvs: surf.uvs,
+        indices: surf.indices,
+      }));
+
+      lodEntries.push({
+        lodIndex: li,
+        name: lodName,
+        lodStep,
+        nodes: null,
+        buffers,
+        atlases: batch.pages,
+        batch,
+        partToBone: null,
+        stats: {
+          ...batch.stats,
+          quadCompressionRatio:
+            batch.stats.quadCount > 0
+              ? +(batch.stats.rawExposedFaceCount / batch.stats.quadCount).toFixed(4)
+              : 1,
+        },
+      });
+    }
+  }
+
+  return lodEntries;
+}
+
+function summarizeAtlasStats(lod0AtlasEntry) {
+  const atlases = lod0AtlasEntry?.atlases || [];
+  const stats = lod0AtlasEntry?.stats || {};
+  return {
+    pageCount: atlases.length,
+    pages: atlases.map((a) => ({
+      key: a.key,
+      bucket: a.bucket,
+      width: a.width,
+      height: a.height,
+      gutterPx: a.gutterPx ?? 1,
+      quadCount: a.quadCount,
+      texelCount: a.texelCount,
+      fillRatio: a.fillRatio,
+      residentBytes: a.residentBytes ?? 0,
+      albedoAoBytes: a.albedoAoBytes,
+      matIdBytes: a.matIdBytes,
+      ao4Bytes: a.ao4Bytes ?? 0,
+      coverageEmissiveBytes: a.coverageEmissiveBytes ?? 0,
+    })),
+    rawExposedFaceCount: stats.rawExposedFaceCount ?? 0,
+    mergedQuadCount: stats.quadCount ?? 0,
+    quadCompressionRatio: stats.quadCompressionRatio ?? 1,
+  };
+}
+
+/**
  * Resolves a pack/entry to a build function and metadata record.
  */
 async function resolveAssetTarget({ entryId, packId, modulePath, nameZh, category }) {
@@ -630,7 +829,6 @@ async function resolveAssetTarget({ entryId, packId, modulePath, nameZh, categor
     if (typeof mod.buildTimberlandGreyWolfVisual === 'function') {
       buildFn = (ctx) => mod.buildTimberlandGreyWolfVisual(ctx);
     } else if (typeof mod.build === 'function') {
-      // Distinguish build(id, ctx) vs build(ctx)
       const isTwoArg = mod.build.length >= 2 || entryId === 'c9_blp_fountain_atrium_courtyard';
       buildFn = isTwoArg ? (ctx) => mod.build(entryId, ctx) : (ctx) => mod.build(ctx);
     } else if (typeof entry?.buildVisual === 'function') {
@@ -653,37 +851,156 @@ async function resolveAssetTarget({ entryId, packId, modulePath, nameZh, categor
     };
   }
 
-  // Generic manifest lookup for --id <entryId> --pack <packId>
   const manifestPath = path.resolve(REPO_ROOT, 'src/content/packs/manifest.json');
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-  const packRecord = manifest.packs.find((p) => p.packId === packId);
-  if (!packRecord) {
+
+  let packRecord = packId ? manifest.packs.find((p) => p.packId === packId) : null;
+  if (packId && !packRecord) {
     throw new Error(`Pack "${packId}" not found in src/content/packs/manifest.json`);
   }
-  const absPackPath = path.resolve(REPO_ROOT, 'src/content/packs', packRecord.modulePath);
-  const packMod = await import(pathToFileURL(absPackPath).href);
-  const descriptor = packMod.pack || packMod.default || packMod;
-  const entries = descriptor.entries || packMod.ENTRIES || [];
-  const entry = entries.find((e) => e && e.id === entryId);
-  if (!entry) {
-    throw new Error(`Entry "${entryId}" not found in pack "${packId}"`);
-  }
-  if (typeof entry.buildVisual !== 'function') {
-    throw new Error(`Entry "${entryId}" in pack "${packId}" does not expose buildVisual(ctx)`);
+
+  if (packRecord) {
+    const absPackPath = path.resolve(REPO_ROOT, 'src/content/packs', packRecord.modulePath);
+    const packMod = await import(pathToFileURL(absPackPath).href);
+    const descriptor = packMod.pack || packMod.default || packMod;
+    const entries = descriptor.entries || packMod.ENTRIES || [];
+    const entry = entries.find((e) => e && e.id === entryId);
+    if (!entry) {
+      throw new Error(`Entry "${entryId}" not found in pack "${packId}"`);
+    }
+    if (typeof entry.buildVisual !== 'function') {
+      throw new Error(`Entry "${entryId}" in pack "${packId}" does not expose buildVisual(ctx)`);
+    }
+    return {
+      entryId,
+      packId: packRecord.packId,
+      absPath: absPackPath,
+      mod: packMod,
+      entry,
+      nameZh: entry.name || entryId,
+      category: entry.category || packRecord.domain || 'unknown',
+      sockets: entry.creatureMeta?.sockets || entry.sockets || [],
+      atomicSpec: entry.atomicSpec || null,
+      buildFn: (ctx) => entry.buildVisual(ctx),
+    };
   }
 
-  return {
-    entryId,
-    packId,
-    absPath: absPackPath,
-    mod: packMod,
-    entry,
-    nameZh: entry.name || entryId,
-    category: entry.category || packRecord.domain || 'unknown',
-    sockets: entry.creatureMeta?.sockets || entry.sockets || [],
-    atomicSpec: entry.atomicSpec || null,
-    buildFn: (ctx) => entry.buildVisual(ctx),
-  };
+  // Fallback search across all manifest packs by entryId
+  for (const p of manifest.packs) {
+    const absPackPath = path.resolve(REPO_ROOT, 'src/content/packs', p.modulePath);
+    const packMod = await import(pathToFileURL(absPackPath).href);
+    const descriptor = packMod.pack || packMod.default || packMod;
+    const entries = descriptor.entries || packMod.ENTRIES || [];
+    const entry = entries.find((e) => e && e.id === entryId);
+    if (entry && typeof entry.buildVisual === 'function') {
+      return {
+        entryId,
+        packId: p.packId,
+        absPath: absPackPath,
+        mod: packMod,
+        entry,
+        nameZh: entry.name || entryId,
+        category: entry.category || p.domain || 'unknown',
+        sockets: entry.creatureMeta?.sockets || entry.sockets || [],
+        atomicSpec: entry.atomicSpec || null,
+        buildFn: (ctx) => entry.buildVisual(ctx),
+      };
+    }
+  }
+
+  throw new Error(`Entry "${entryId}" not found in any pack in src/content/packs/manifest.json`);
+}
+
+/**
+ * Discovers target asset specs from `src/content/packs/manifest.json` for `--batch`.
+ */
+export async function discoverBatchTargets({ ids = null, packId = null, category = null, limit = null } = {}) {
+  registerThreeShim();
+  const manifestPath = path.resolve(REPO_ROOT, 'src/content/packs/manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+
+  const idList = Array.isArray(ids) && ids.length > 0 ? ids : null;
+  const remainingIds = idList ? new Set(idList) : null;
+  const foundById = new Map();
+  const discovered = [];
+
+  // Check SPIKE_ASSETS first for fast resolution of known direct modules when packId not forced
+  if (remainingIds && !packId) {
+    for (const sp of SPIKE_ASSETS) {
+      if (remainingIds.has(sp.entryId)) {
+        foundById.set(sp.entryId, sp);
+        remainingIds.delete(sp.entryId);
+      }
+    }
+  }
+
+  if (!remainingIds || remainingIds.size > 0) {
+    for (const p of manifest.packs) {
+      if (packId && p.packId !== packId) continue;
+      if (category && !idList) {
+        const dom = String(p.domain || '').toLowerCase();
+        const catLow = String(category).toLowerCase();
+        // If pack domain clearly doesn't match and isn't cultures/settlement_layouts, still check entries if needed
+        if (dom && !dom.includes(catLow) && !['cultures', 'settlement_layouts', 'furnishings', 'fauna', 'weapons_tools'].includes(dom)) {
+          continue;
+        }
+      }
+
+      const absPackPath = path.resolve(REPO_ROOT, 'src/content/packs', p.modulePath);
+      const packMod = await import(pathToFileURL(absPackPath).href);
+      const descriptor = packMod.pack || packMod.default || packMod;
+      const entries = descriptor.entries || packMod.ENTRIES || [];
+
+      for (const e of entries) {
+        if (!e || typeof e.buildVisual !== 'function') continue;
+
+        if (remainingIds) {
+          if (remainingIds.has(e.id)) {
+            foundById.set(e.id, {
+              entryId: e.id,
+              packId: p.packId,
+              nameZh: e.name || e.id,
+              category: e.category || p.domain || 'unknown',
+            });
+            remainingIds.delete(e.id);
+          }
+          continue;
+        }
+
+        if (category) {
+          const catLow = String(category).toLowerCase();
+          const eCat = String(e.category || '').toLowerCase();
+          const pDom = String(p.domain || '').toLowerCase();
+          if (eCat !== catLow && pDom !== catLow && !eCat.includes(catLow) && !pDom.includes(catLow)) {
+            continue;
+          }
+        }
+
+        discovered.push({
+          entryId: e.id,
+          packId: p.packId,
+          nameZh: e.name || e.id,
+          category: e.category || p.domain || 'unknown',
+        });
+
+        if (limit && discovered.length >= limit) {
+          return discovered;
+        }
+      }
+
+      if (remainingIds && remainingIds.size === 0) break;
+    }
+  }
+
+  if (idList) {
+    if (remainingIds.size > 0) {
+      throw new Error(`Batch --ids not found in catalog: ${[...remainingIds].join(', ')}`);
+    }
+    const ordered = idList.map((id) => foundById.get(id));
+    return limit ? ordered.slice(0, limit) : ordered;
+  }
+
+  return limit ? discovered.slice(0, limit) : discovered;
 }
 
 /**
@@ -694,10 +1011,42 @@ export async function exportSingleAsset(targetSpec, options = {}) {
   const semTable = loadSemanticMaterialTable();
   const stripStaticWater = options.stripStaticWater !== false;
   const maxGlbBytes = options.maxGlbBytes ?? DEFAULT_MAX_GLB_BYTES;
+  const meshMode = options.meshMode === 'vertex' ? 'vertex' : 'atlas';
+  const separateLods = Boolean(options.separateLods);
+  const skipCvox = Boolean(options.skipCvox);
+  const maxCvoxBytes = options.maxCvoxBytes ?? Infinity;
+  const resume = Boolean(options.resume);
   const outDir = path.resolve(options.outDir || path.join(REPO_ROOT, 'godot/assets/spike'));
   fs.mkdirSync(outDir, { recursive: true });
 
   const resolved = await resolveAssetTarget(targetSpec);
+  const sourceDigest = sha256File(resolved.absPath);
+
+  const cvoxPath = path.join(outDir, `${resolved.entryId}.cvox`);
+  const glbPath = path.join(outDir, `${resolved.entryId}.glb`);
+  const metaPath = path.join(outDir, `${resolved.entryId}.meta.json`);
+
+  // Incremental resume check based on sourceDigest + meshMode
+  if (resume && fs.existsSync(metaPath) && fs.existsSync(glbPath)) {
+    try {
+      const existingMeta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+      if (
+        existingMeta.sourceDigest === sourceDigest &&
+        (existingMeta.meshMode || 'vertex') === meshMode
+      ) {
+        return {
+          entryId: resolved.entryId,
+          cvoxPath: fs.existsSync(cvoxPath) ? cvoxPath : null,
+          glbPath,
+          metaPath,
+          meta: existingMeta,
+          skipped: true,
+        };
+      }
+    } catch {
+      // Fall through to full export if existing meta is corrupted
+    }
+  }
 
   function buildAtLod(lodLevel) {
     const capturedGrids = [];
@@ -726,7 +1075,14 @@ export async function exportSingleAsset(targetSpec, options = {}) {
     return { handle, capturedGrids, strippedStaticWaterVoxels };
   }
 
+  const requestedLodSteps = options.lodSteps ?? (meshMode === 'atlas' ? DEFAULT_LOD_STEPS : [1]);
+  assertLodStepsIncludeLod0(requestedLodSteps);
+
   const lod0 = buildAtLod(0);
+  if (!lod0.capturedGrids || lod0.capturedGrids.length === 0) {
+    throw new Error(`Missing required LOD0: no VoxelCraftGrid captured for "${resolved.entryId}"`);
+  }
+  const partGraph = captureParts(lod0.handle, lod0.capturedGrids);
   const mergedGrid = mergeCapturedGrids(lod0.capturedGrids);
   const semanticMaterials = summarizeSemanticMaterials(mergedGrid, semTable);
 
@@ -747,7 +1103,6 @@ export async function exportSingleAsset(targetSpec, options = {}) {
     },
   });
 
-  // Extract skeleton & build GLB (auto-downgrade to LOD1 if > maxGlbBytes)
   const { skeleton: skel0, glbNodes: glbNodes0 } = extractSkeletonFromHandle(lod0.handle);
   const sockets = Array.isArray(resolved.sockets)
     ? resolved.sockets.map((s) => ({
@@ -761,38 +1116,177 @@ export async function exportSingleAsset(targetSpec, options = {}) {
       }))
     : [];
 
-  let activeHandle = lod0.handle;
-  let exportedLod = 0;
-  let glbBytes = writeGlb({
-    name: resolved.entryId,
-    buffers: glbNodes0 ? undefined : lod0.handle.object3D?.buffers || [],
-    nodes: glbNodes0 || undefined,
-    sockets,
-  });
+  // Always compute atlas LODs so vertex vs atlas comparison stats are exact in both modes
+  const atlasLods = buildAtlasLods(
+    lod0.handle,
+    lod0.capturedGrids,
+    mergedGrid,
+    semTable,
+    requestedLodSteps
+  );
+  const atlasLod0 = atlasLods[0];
+  const atlasStats = summarizeAtlasStats(atlasLod0);
 
-  const lod0GlbBytes = glbBytes.byteLength;
-  let lodDowngradeReason = null;
+  const vertexCountVertexMode = lod0.handle.stats?.vertexCount ?? 0;
+  const vertexCountAtlasMode = atlasLod0.stats.vertexCount;
+  const vertexReductionRatio =
+    vertexCountVertexMode > 0
+      ? +((vertexCountVertexMode - vertexCountAtlasMode) / vertexCountVertexMode).toFixed(4)
+      : 0;
 
-  if (glbBytes.byteLength > maxGlbBytes) {
-    const lod1 = buildAtLod(1);
-    const { glbNodes: glbNodes1 } = extractSkeletonFromHandle(lod1.handle);
-    const glb1 = writeGlb({
-      name: resolved.entryId,
-      buffers: glbNodes1 ? undefined : lod1.handle.object3D?.buffers || [],
-      nodes: glbNodes1 || undefined,
-      sockets,
-    });
-    lodDowngradeReason = `LOD0 GLB (${lod0GlbBytes} bytes) exceeded ${maxGlbBytes} bytes; exported LOD1 (${glb1.byteLength} bytes)`;
-    glbBytes = glb1;
-    activeHandle = lod1.handle;
-    exportedLod = 1;
-    console.log(`[export-assets] ${resolved.entryId}: ${lodDowngradeReason}`);
+  // Optionally save LOD0 primary albedo_ao.png preview if requested
+  if (options.saveAtlasPreviewPath && atlasLod0.atlases.length > 0) {
+    fs.mkdirSync(path.dirname(options.saveAtlasPreviewPath), { recursive: true });
+    fs.writeFileSync(options.saveAtlasPreviewPath, atlasLod0.atlases[0].albedoAoPng);
   }
 
-  const glbValidation = validateGlbHeader(glbBytes);
+  let glbBytes;
+  let lod0GlbBytes = 0;
+  let exportedLod = 0;
+  let lodDowngradeReason = null;
+  let exportedVertexCount = vertexCountAtlasMode;
+  let exportedTriangleCount = atlasLod0.stats.triangleCount;
+  let exportedDrawCalls = atlasLod0.atlases.length;
+  const separateLodPaths = [];
+
+  if (meshMode === 'atlas') {
+    const allAtlases = [];
+    for (const lod of atlasLods) {
+      for (const a of lod.atlases) allAtlases.push(a);
+    }
+
+    const rigidPartToBone = atlasLod0.partToBone || undefined;
+    glbBytes = writeGlb({
+      name: resolved.entryId,
+      atlases: allAtlases,
+      lods: atlasLods.map((lod, idx) => ({
+        lodIndex: idx,
+        name: lod.name,
+        layerTag: lod.name,
+        nodes: lod.nodes || undefined,
+        buffers: lod.buffers || undefined,
+      })),
+      partToBone: rigidPartToBone,
+      sockets,
+    });
+    lod0GlbBytes = glbBytes.byteLength;
+
+    if (glbBytes.byteLength > maxGlbBytes) {
+      // Fallback 1: LOD0 only
+      const lod0OnlyGlb = writeGlb({
+        name: resolved.entryId,
+        atlases: atlasLod0.atlases,
+        nodes: atlasLod0.nodes || undefined,
+        buffers: atlasLod0.buffers || undefined,
+        partToBone: rigidPartToBone,
+        sockets,
+      });
+      if (lod0OnlyGlb.byteLength <= maxGlbBytes) {
+        lodDowngradeReason = `Combined 3-LOD atlas GLB (${lod0GlbBytes} bytes) exceeded ${maxGlbBytes} bytes; exported LOD0-only atlas GLB (${lod0OnlyGlb.byteLength} bytes)`;
+        glbBytes = lod0OnlyGlb;
+      } else {
+        // Fallback 2: LOD1 only
+        const atlasLod1 = atlasLods[1] || atlasLod0;
+        const lod1OnlyGlb = writeGlb({
+          name: resolved.entryId,
+          atlases: atlasLod1.atlases,
+          nodes: atlasLod1.nodes || undefined,
+          buffers: atlasLod1.buffers || undefined,
+          sockets,
+        });
+        lodDowngradeReason = `LOD0 atlas GLB (${lod0OnlyGlb.byteLength} bytes) exceeded ${maxGlbBytes} bytes; exported LOD1 atlas GLB (${lod1OnlyGlb.byteLength} bytes)`;
+        glbBytes = lod1OnlyGlb;
+        exportedLod = 1;
+        exportedVertexCount = atlasLod1.stats.vertexCount;
+        exportedTriangleCount = atlasLod1.stats.triangleCount;
+        exportedDrawCalls = atlasLod1.atlases.length;
+      }
+      console.log(`[export-assets] ${resolved.entryId}: ${lodDowngradeReason}`);
+    }
+
+    if (separateLods) {
+      for (let li = 0; li < atlasLods.length; li += 1) {
+        const lod = atlasLods[li];
+        const lodGlb = writeGlb({
+          name: `${resolved.entryId}_lod${li}`,
+          atlases: lod.atlases,
+          nodes: lod.nodes || undefined,
+          buffers: lod.buffers || undefined,
+          sockets: li === 0 ? sockets : [],
+        });
+        const check = validateGlbHeader(lodGlb);
+        if (!check.valid) {
+          throw new Error(`Separate LOD${li} GLB invalid for ${resolved.entryId}: ${check.errors.join('; ')}`);
+        }
+        const p = path.join(outDir, `${resolved.entryId}_lod${li}.glb`);
+        fs.writeFileSync(p, lodGlb);
+        separateLodPaths.push(p);
+      }
+    }
+  } else {
+    // Legacy vertex-color mode (backward compatible)
+    let activeHandle = lod0.handle;
+    glbBytes = writeGlb({
+      name: resolved.entryId,
+      buffers: glbNodes0 ? undefined : lod0.handle.object3D?.buffers || [],
+      nodes: glbNodes0 || undefined,
+      sockets,
+    });
+    lod0GlbBytes = glbBytes.byteLength;
+
+    if (glbBytes.byteLength > maxGlbBytes) {
+      const lod1 = buildAtLod(1);
+      const { glbNodes: glbNodes1 } = extractSkeletonFromHandle(lod1.handle);
+      const glb1 = writeGlb({
+        name: resolved.entryId,
+        buffers: glbNodes1 ? undefined : lod1.handle.object3D?.buffers || [],
+        nodes: glbNodes1 || undefined,
+        sockets,
+      });
+      lodDowngradeReason = `LOD0 GLB (${lod0GlbBytes} bytes) exceeded ${maxGlbBytes} bytes; exported LOD1 (${glb1.byteLength} bytes)`;
+      glbBytes = glb1;
+      activeHandle = lod1.handle;
+      exportedLod = 1;
+      console.log(`[export-assets] ${resolved.entryId}: ${lodDowngradeReason}`);
+    }
+
+    exportedVertexCount = activeHandle.stats?.vertexCount ?? 0;
+    exportedTriangleCount = activeHandle.stats?.triangleCount ?? 0;
+    exportedDrawCalls = activeHandle.stats?.drawCalls ?? 0;
+  }
+
+  const glbValidation = inspectGlb(glbBytes);
   if (!glbValidation.valid) {
     throw new Error(`Generated GLB failed validation for ${resolved.entryId}: ${glbValidation.errors.join('; ')}`);
   }
+
+  // Build and validate Blueprint 3.1 / 3.3 BundleIndex via asset-manifest.mjs
+  const bundleLodDescriptors = atlasLods.map((lod, idx) => ({
+    lod: idx,
+    name: lod.name,
+    lodMode: separateLods ? 'separate_file' : 'layer_tag',
+    file: separateLods ? `${resolved.entryId}_lod${idx}.glb` : `${resolved.entryId}.glb`,
+    layerTag: separateLods ? null : lod.name,
+    pages: lod.atlases,
+    surfaces: lod.batch?.surfaces || [],
+    bounds: lod.batch?.bounds || null,
+    stats: lod.stats,
+    glbBytes: !separateLods && idx === 0 ? glbBytes : null,
+    partToBone: lod.partToBone || null,
+  }));
+
+  const bundleIndex = writeBundle(partGraph, bundleLodDescriptors, {
+    pack: resolved.packId,
+    entry: resolved.entryId,
+    variant: options.variant || 'default',
+    sourceSha: sourceDigest,
+    meshMode,
+    gutterPx: 1,
+    dependencies: [
+      { kind: 'semantic_material_table', ref: 'docs/architecture_research/semantic_material_table.json', version: semTable.schemaVersion },
+    ],
+  });
+  validateBundleIndex(bundleIndex, { throwOnError: true });
 
   // Extract fluid containers/sources and run 3D BFS watertightness audit on LOD0 grid
   const { fluidContainers, fluidSources, hydroRotors } = extractFluidDescriptors(lod0.handle, resolved.mod);
@@ -815,25 +1309,47 @@ export async function exportSingleAsset(targetSpec, options = {}) {
     cells: mergedGrid.packedCells,
   });
 
+  const writeCvoxFile = !skipCvox && cvoxBytes.byteLength <= maxCvoxBytes;
+  const cvoxOmittedReason = skipCvox
+    ? 'omitted_by_flag'
+    : cvoxBytes.byteLength > maxCvoxBytes
+      ? `cvox_bytes_${cvoxBytes.byteLength}_exceeded_limit_${maxCvoxBytes}`
+      : null;
+
   const meta = {
     schemaVersion: 1,
     entryId: resolved.entryId,
     packId: resolved.packId,
     nameZh: resolved.nameZh,
     category: resolved.category,
+    meshMode,
     voxelSizeMeters: mergedGrid.voxelSizeMeters,
     exportedLod,
     ...(lodDowngradeReason ? { lod0GlbBytes, lodDowngradeReason } : {}),
-    bounds: lod0.handle.bounds || activeHandle.bounds || null,
+    vertexCountVertexMode,
+    vertexCountAtlasMode,
+    vertexReductionRatio,
+    atlasStats,
+    lods: atlasLods.map((lod) => ({
+      name: lod.name,
+      lodStep: lod.lodStep,
+      vertexCount: lod.stats.vertexCount,
+      triangleCount: lod.stats.triangleCount,
+      quadCount: lod.stats.quadCount,
+      atlasPageCount: lod.atlases.length,
+    })),
+    bounds: lod0.handle.bounds || null,
     gridDimensions: [mergedGrid.dimX, mergedGrid.dimY, mergedGrid.dimZ],
     stats: {
       solidVoxels: occ.solidCount,
-      lod0VertexCount: lod0.handle.stats?.vertexCount ?? 0,
-      lod0TriangleCount: lod0.handle.stats?.triangleCount ?? 0,
-      exportedVertexCount: activeHandle.stats?.vertexCount ?? 0,
-      exportedTriangleCount: activeHandle.stats?.triangleCount ?? 0,
-      drawCalls: activeHandle.stats?.drawCalls ?? 0,
+      lod0VertexCount: meshMode === 'atlas' ? vertexCountAtlasMode : vertexCountVertexMode,
+      lod0TriangleCount: meshMode === 'atlas' ? atlasLod0.stats.triangleCount : (lod0.handle.stats?.triangleCount ?? 0),
+      exportedVertexCount,
+      exportedTriangleCount,
+      drawCalls: exportedDrawCalls,
       cvoxBytes: cvoxBytes.byteLength,
+      cvoxWritten: writeCvoxFile,
+      ...(cvoxOmittedReason ? { cvoxOmittedReason } : {}),
       glbBytes: glbBytes.byteLength,
     },
     semanticMaterials,
@@ -845,33 +1361,160 @@ export async function exportSingleAsset(targetSpec, options = {}) {
     fluidSources,
     hydroRotors,
     strippedStaticWaterVoxels: lod0.strippedStaticWaterVoxels,
-    sourceDigest: sha256File(resolved.absPath),
+    sourceDigest,
+    bundleHash: bundleIndex.hashes.bundleHash,
+    partGraphSummary: partGraph.diagnostics,
+    partToBone: atlasLod0.partToBone || null,
   };
 
-  const cvoxPath = path.join(outDir, `${resolved.entryId}.cvox`);
-  const glbPath = path.join(outDir, `${resolved.entryId}.glb`);
-  const metaPath = path.join(outDir, `${resolved.entryId}.meta.json`);
-
-  fs.writeFileSync(cvoxPath, cvoxBytes);
+  if (writeCvoxFile) {
+    fs.writeFileSync(cvoxPath, cvoxBytes);
+  }
   fs.writeFileSync(glbPath, glbBytes);
   fs.writeFileSync(metaPath, `${JSON.stringify(meta, null, 2)}\n`, 'utf8');
 
+  let bundleManifestPath = null;
+  if (options.writeBundleManifest) {
+    bundleManifestPath = path.join(outDir, `${resolved.entryId}.bundle.json`);
+    fs.writeFileSync(bundleManifestPath, `${JSON.stringify(bundleIndex, null, 2)}\n`, 'utf8');
+  }
+
   return {
     entryId: resolved.entryId,
-    cvoxPath,
+    cvoxPath: writeCvoxFile ? cvoxPath : null,
     glbPath,
     metaPath,
+    bundleManifestPath,
+    separateLodPaths,
     meta,
+    bundleIndex,
+    partGraph,
+    skipped: false,
   };
+}
+
+/**
+ * Batch exports assets matching filters with optional SHA-256 incremental `--resume`
+ * and writes `<outDir>/manifest.json`.
+ */
+export async function exportBatchAssets(options = {}) {
+  const outDir = path.resolve(options.outDir || path.join(REPO_ROOT, 'godot/assets/batch'));
+  fs.mkdirSync(outDir, { recursive: true });
+
+  const targets = options.targets
+    ? options.targets
+    : await discoverBatchTargets({
+        ids: options.ids,
+        packId: options.packId,
+        category: options.category,
+        limit: options.limit,
+      });
+
+  const entries = [];
+  let exportedCount = 0;
+  let skippedCount = 0;
+  let totalGlbBytes = 0;
+  let totalCvoxBytesOnDisk = 0;
+  let totalVertexMode = 0;
+  let totalAtlasMode = 0;
+
+  for (const target of targets) {
+    const res = await exportSingleAsset(target, {
+      outDir,
+      meshMode: options.meshMode || 'atlas',
+      stripStaticWater: options.stripStaticWater !== false,
+      maxGlbBytes: options.maxGlbBytes ?? DEFAULT_MAX_GLB_BYTES,
+      separateLods: Boolean(options.separateLods),
+      skipCvox: Boolean(options.skipCvox),
+      maxCvoxBytes: options.maxCvoxBytes ?? Infinity,
+      resume: Boolean(options.resume),
+      saveAtlasPreviewPath:
+        options.previewTargetId && target.entryId === options.previewTargetId
+          ? options.saveAtlasPreviewPath
+          : null,
+    });
+
+    if (res.skipped) skippedCount += 1;
+    else exportedCount += 1;
+
+    const m = res.meta;
+    totalGlbBytes += m.stats?.glbBytes ?? 0;
+    if (m.stats?.cvoxWritten) {
+      totalCvoxBytesOnDisk += m.stats?.cvoxBytes ?? 0;
+    }
+    totalVertexMode += m.vertexCountVertexMode ?? 0;
+    totalAtlasMode += m.vertexCountAtlasMode ?? 0;
+
+    entries.push({
+      entryId: m.entryId,
+      packId: m.packId,
+      nameZh: m.nameZh,
+      category: m.category,
+      sampleGroup: target.sampleGroup || null,
+      note: target.note || null,
+      meshMode: m.meshMode,
+      voxelSizeMeters: m.voxelSizeMeters,
+      gridDimensions: m.gridDimensions,
+      solidVoxels: m.stats.solidVoxels,
+      vertexCountVertexMode: m.vertexCountVertexMode,
+      vertexCountAtlasMode: m.vertexCountAtlasMode,
+      vertexReductionRatio: m.vertexReductionRatio,
+      atlasPages: m.atlasStats?.pageCount ?? 0,
+      glbBytes: m.stats.glbBytes,
+      cvoxWritten: Boolean(m.stats.cvoxWritten),
+      cvoxBytes: m.stats.cvoxBytes,
+      cvoxOmittedReason: m.stats.cvoxOmittedReason || null,
+      boneCount: m.skeleton?.boneCount ?? 0,
+      fluidContainerCount: m.fluidContainers?.length ?? 0,
+      sourceDigest: m.sourceDigest,
+      skipped: res.skipped,
+      files: {
+        glb: `${m.entryId}.glb`,
+        meta: `${m.entryId}.meta.json`,
+        ...(m.stats.cvoxWritten ? { cvox: `${m.entryId}.cvox` } : {}),
+      },
+    });
+  }
+
+  const manifest = {
+    schemaVersion: 1,
+    generatedAt: new Date().toISOString(),
+    meshMode: options.meshMode || 'atlas',
+    totalAssets: entries.length,
+    exportedCount,
+    skippedCount,
+    totalGlbBytes,
+    totalCvoxBytesOnDisk,
+    aggregateVertexCountVertexMode: totalVertexMode,
+    aggregateVertexCountAtlasMode: totalAtlasMode,
+    aggregateVertexReductionRatio:
+      totalVertexMode > 0 ? +((totalVertexMode - totalAtlasMode) / totalVertexMode).toFixed(4) : 0,
+    ...(options.manifestNote ? { note: options.manifestNote } : {}),
+    entries,
+  };
+
+  const manifestPath = path.join(outDir, 'manifest.json');
+  fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+
+  return { manifestPath, manifest };
 }
 
 function parseCliArgs(argv) {
   const args = {
     spike: false,
+    batch: false,
+    resume: false,
+    separateLods: false,
+    skipCvox: false,
+    maxCvoxBytes: Infinity,
     checkThreeShim: false,
     stripStaticWater: true,
+    meshMode: 'atlas',
     id: null,
+    ids: null,
     pack: null,
+    category: null,
+    limit: null,
     out: path.join(REPO_ROOT, 'godot/assets/spike'),
     maxGlbBytes: DEFAULT_MAX_GLB_BYTES,
   };
@@ -880,16 +1523,41 @@ function parseCliArgs(argv) {
     const tok = argv[i];
     if (tok === '--spike') {
       args.spike = true;
+    } else if (tok === '--batch') {
+      args.batch = true;
+    } else if (tok === '--resume') {
+      args.resume = true;
+    } else if (tok === '--separate-lods') {
+      args.separateLods = true;
+    } else if (tok === '--skip-cvox') {
+      args.skipCvox = true;
+    } else if (tok === '--max-cvox-bytes') {
+      args.maxCvoxBytes = Number(argv[++i]);
     } else if (tok === '--check-three-shim') {
       args.checkThreeShim = true;
     } else if (tok === '--strip-static-water') {
       args.stripStaticWater = true;
     } else if (tok === '--no-strip-static-water') {
       args.stripStaticWater = false;
+    } else if (tok === '--mesh-mode') {
+      const mode = argv[++i];
+      if (mode !== 'atlas' && mode !== 'vertex') {
+        throw new Error(`Invalid --mesh-mode "${mode}" (expected "atlas" or "vertex")`);
+      }
+      args.meshMode = mode;
     } else if (tok === '--id') {
       args.id = argv[++i];
+    } else if (tok === '--ids') {
+      args.ids = String(argv[++i] || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
     } else if (tok === '--pack') {
       args.pack = argv[++i];
+    } else if (tok === '--category') {
+      args.category = argv[++i];
+    } else if (tok === '--limit') {
+      args.limit = Number(argv[++i]);
     } else if (tok === '--out') {
       args.out = argv[++i];
     } else if (tok === '--max-glb-bytes') {
@@ -924,18 +1592,46 @@ async function main() {
     return;
   }
 
+  if (args.batch) {
+    const { manifestPath, manifest } = await exportBatchAssets({
+      ids: args.ids,
+      packId: args.pack,
+      category: args.category,
+      limit: args.limit,
+      outDir: args.out,
+      meshMode: args.meshMode,
+      stripStaticWater: args.stripStaticWater,
+      maxGlbBytes: args.maxGlbBytes,
+      separateLods: args.separateLods,
+      skipCvox: args.skipCvox,
+      maxCvoxBytes: args.maxCvoxBytes,
+      resume: args.resume,
+    });
+    console.log(JSON.stringify({ manifestPath, ...manifest }, null, 2));
+    return;
+  }
+
   if (args.spike) {
     const results = [];
     for (const spec of SPIKE_ASSETS) {
       const res = await exportSingleAsset(spec, {
         outDir: args.out,
+        meshMode: args.meshMode,
         stripStaticWater: args.stripStaticWater,
         maxGlbBytes: args.maxGlbBytes,
+        separateLods: args.separateLods,
+        skipCvox: args.skipCvox,
+        maxCvoxBytes: args.maxCvoxBytes,
+        resume: args.resume,
       });
       results.push({
         entryId: res.entryId,
+        meshMode: res.meta.meshMode,
         exportedLod: res.meta.exportedLod,
         solidVoxels: res.meta.stats.solidVoxels,
+        vertexCountVertexMode: res.meta.vertexCountVertexMode,
+        vertexCountAtlasMode: res.meta.vertexCountAtlasMode,
+        vertexReductionRatio: res.meta.vertexReductionRatio,
         lod0VertexCount: res.meta.stats.lod0VertexCount,
         exportedVertexCount: res.meta.stats.exportedVertexCount,
         cvoxBytes: res.meta.stats.cvoxBytes,
@@ -955,26 +1651,35 @@ async function main() {
     return;
   }
 
-  if (args.id && args.pack) {
-    const spikeMatch = SPIKE_ASSETS.find((s) => s.entryId === args.id && s.packId === args.pack);
+  if (args.id) {
+    const spikeMatch = SPIKE_ASSETS.find((s) => s.entryId === args.id && (!args.pack || s.packId === args.pack));
     const res = await exportSingleAsset(
       spikeMatch || { entryId: args.id, packId: args.pack },
       {
         outDir: args.out,
+        meshMode: args.meshMode,
         stripStaticWater: args.stripStaticWater,
         maxGlbBytes: args.maxGlbBytes,
+        separateLods: args.separateLods,
+        skipCvox: args.skipCvox,
+        maxCvoxBytes: args.maxCvoxBytes,
+        resume: args.resume,
       }
     );
     console.log(JSON.stringify({
       entryId: res.entryId,
       outDir: path.resolve(args.out),
+      meshMode: res.meta.meshMode,
       exportedLod: res.meta.exportedLod,
+      vertexCountVertexMode: res.meta.vertexCountVertexMode,
+      vertexCountAtlasMode: res.meta.vertexCountAtlasMode,
+      vertexReductionRatio: res.meta.vertexReductionRatio,
       stats: res.meta.stats,
     }, null, 2));
     return;
   }
 
-  throw new Error('Specify --spike, --check-three-shim, or both --id <entryId> and --pack <packId>');
+  throw new Error('Specify --spike, --batch, --check-three-shim, or --id <entryId>');
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

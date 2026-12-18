@@ -1,0 +1,30 @@
+{
+  "wave": "LAC03",
+  "section": "D_LAC",
+  "entries": [
+    {
+      "id": "c8_dwb_mech_cable_drawbridge_pier",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/la37_cable_drawbridge_pier.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c8_dwb_mech_centennial_throne_dais",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/la37_centennial_throne_dais.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c8_dwb_mech_hydro_floodgate_arch",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/la37_hydro_floodgate_arch.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c9_dws_enc_abyss_echo_organ_chapel",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_abyss_echo_organ_chapel.js",
+      "packId": null,
+      "category": null
+    }
+  ]
+}

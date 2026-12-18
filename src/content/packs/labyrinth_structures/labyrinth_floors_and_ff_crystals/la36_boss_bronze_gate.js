@@ -13,7 +13,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c6_lab_boss_bronze_gate';
@@ -58,11 +58,14 @@ export const spec = Object.freeze({
 
 // Calm imperial basalt & granite ashlar shaders.
 function imperialAshlar(lowHex, highHex) {
-  const midHex = shadeColorHex(highHex, 0.93);
+  const hiP = paint('ashlar', highHex);
+  const midP = paint('ashlar', shadeColorHex(highHex, 0.93));
+  const loP = paint('ashlar', lowHex);
   return (x, y, z) => {
     const row = y >> 3;
     const col = ((x >> 4) + (z >> 4) + (row & 1)) & 1;
-    return (row & 1) ? (col ? highHex : midHex) : (col ? midHex : lowHex);
+    const fn = (row & 1) ? (col ? hiP : midP) : (col ? midP : loP);
+    return fn(x & ~1, y & ~1, z & ~1);
   };
 }
 

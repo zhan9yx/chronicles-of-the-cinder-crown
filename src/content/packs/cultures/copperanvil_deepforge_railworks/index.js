@@ -32,6 +32,7 @@ import * as _p45Mod0 from './p5d_coal_baked_mushroom_meat_pasty.js';
 import * as _p45Mod1 from './p5d_molten_cheese_stout_fondue_pot.js';
 import * as _p45Mod2 from './p5f_double_horn_mithril_anvil_station.js';
 import * as _p45Mod3 from './p5b_minecart_turntable_switchhouse.js';
+import * as _p6aMod0 from './p6a_c4_ca_staff_master_assay_forgesmith.js';
 
 export const DEEPFORGE_POLITY_IDS = Object.freeze(['commonwealth_copperanvil']);
 
@@ -584,6 +585,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c4_ca_dish_molten_cheese_stout_fondue_pot: Object.freeze({ mod: _p45Mod1, vs: 0.006, span: Object.freeze([58, 34, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.159, y: 0.0, z: -0.111 }), max: Object.freeze({ x: 0.159, y: 0.198, z: 0.111 }) }) }),
   c4_ca_furn_double_horn_mithril_anvil_station: Object.freeze({ mod: _p45Mod2, vs: 0.016, span: Object.freeze([124, 88, 68]), bounds: Object.freeze({ min: Object.freeze({ x: -0.896, y: 0.0, z: -0.448 }), max: Object.freeze({ x: 0.896, y: 1.072, z: 0.448 }) }) }),
   c4_ca_lab_minecart_turntable_switchhouse: Object.freeze({ mod: _p45Mod3, vs: 0.08, span: Object.freeze([128, 120, 128]), bounds: Object.freeze({ min: Object.freeze({ x: -4.68, y: 0.0, z: -4.56 }), max: Object.freeze({ x: 4.68, y: 9.6, z: 4.56 }) }) }),
+  c4_ca_staff_master_assay_forgesmith: Object.freeze({ mod: _p6aMod0, vs: 0.03125, span: Object.freeze([62, 56, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.8594, y: 0, z: -0.5156 }), max: Object.freeze({ x: 0.8594, y: 1.625, z: 0.5156 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

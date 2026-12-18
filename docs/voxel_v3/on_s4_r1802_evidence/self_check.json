@@ -1,0 +1,83 @@
+{
+  "wave": "R1802",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c9_fpt_octagonal_auction_hall",
+      "section": "B_R18",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_octagonal_auction_hall.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 312628,
+      "vertsLod1": 312628,
+      "uniqueColors": 5927,
+      "sizeM": [
+        15.188,
+        16,
+        15.813
+      ],
+      "bboxDevPct": 3.96,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c6_guild_river_wharf_depot",
+      "section": "B_R18",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/r18_c6_guild_river_wharf_depot.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 187408,
+      "vertsLod1": 85140,
+      "uniqueColors": 4685,
+      "sizeM": [
+        10.875,
+        11.125,
+        11.5
+      ],
+      "bboxDevPct": 2.25,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c6_guild_stone_windmill_gristmill",
+      "section": "B_R18",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/r18_c6_guild_stone_windmill_gristmill.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 293320,
+      "vertsLod1": 139288,
+      "uniqueColors": 3250,
+      "sizeM": [
+        15,
+        14.75,
+        8.375
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c1_civic_astral_orrery_alchemical_spire",
+      "section": "B_R18",
+      "relPath": "src/content/packs/buildings_civic/r18_c1_civic_astral_orrery_alchemical_spire.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 316748,
+      "vertsLod1": 129744,
+      "uniqueColors": 5100,
+      "sizeM": [
+        9.125,
+        19.375,
+        9.75
+      ],
+      "bboxDevPct": 1.35,
+      "pass": true,
+      "errs": []
+    }
+  ]
+}

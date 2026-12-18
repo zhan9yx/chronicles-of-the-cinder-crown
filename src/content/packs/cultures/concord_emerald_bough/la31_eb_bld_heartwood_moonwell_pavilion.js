@@ -30,7 +30,8 @@
  * smooth Three.js primitives, zero fake `emissive_glass` voxels, zero baked water voxels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, timber, tile, metal (1-voxel paint())
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c3_eb_bld_heartwood_moonwell_pavilion';
@@ -229,12 +230,12 @@ function moonFluorite(x, y, z) {
   return PAL.fluoriteLight;
 }
 
+const PAINT_FLUORITE = paint('ashlar', PAL.fluoriteMid);
+const PAINT_ROOF = paint('tile', PAL.verdigrisTile);
+const PAINT_HEARTWOOD = paint('timber', PAL.heartwoodMid);
+
 function silverLeafRoof(x, y, z) {
-  const h = ((x >> 2) + (y >> 1) + (z >> 2)) % 4;
-  if (h === 0) return PAL.canopyMid;
-  if (h === 1) return PAL.verdigrisTile;
-  if (h === 2) return PAL.canopyLeaf;
-  return PAL.silverLeaf;
+  return PAINT_ROOF(x, y, z);
 }
 
 function runeVine(x, y, z) {
@@ -264,14 +265,14 @@ function buildFoundation(g) {
  */
 function buildPavilionBodyAndMoonwell(g, frames, isLod1, panesRaw, clothRaw) {
   // Thick 6-voxel moonwhite fluorite perimeter walls (`y = 18..PLATE`)
-  g.box(PLAN_A, 18, PLAN_C, PLAN_B, PLATE, PLAN_C + 5, moonFluorite);
-  g.box(PLAN_A, 18, PLAN_D - 5, PLAN_B, PLATE, PLAN_D, moonFluorite);
-  g.box(PLAN_A, 18, PLAN_C, PLAN_A + 5, PLATE, PLAN_D, moonFluorite);
-  g.box(PLAN_B - 5, 18, PLAN_C, PLAN_B, PLATE, PLAN_D, moonFluorite);
+  g.box(PLAN_A, 18, PLAN_C, PLAN_B, PLATE, PLAN_C + 5, PAINT_FLUORITE);
+  g.box(PLAN_A, 18, PLAN_D - 5, PLAN_B, PLATE, PLAN_D, PAINT_FLUORITE);
+  g.box(PLAN_A, 18, PLAN_C, PLAN_A + 5, PLATE, PLAN_D, PAINT_FLUORITE);
+  g.box(PLAN_B - 5, 18, PLAN_C, PLAN_B, PLATE, PLAN_D, PAINT_FLUORITE);
 
   // Carved fluorite & heartwood root plinth (`y = 18..28`), curved-eave belt canopy (`y = 60..66`) & cornice (`y = 102..108`)
   g.box(PLAN_A - 3, 18, PLAN_C - 3, PLAN_B + 3, 28, PLAN_D + 3, PAL.fluoriteBase);
-  g.box(PLAN_A - 3, 60, PLAN_C - 3, PLAN_B + 3, 63, PLAN_D + 3, PAL.heartwoodMid);
+  g.box(PLAN_A - 3, 60, PLAN_C - 3, PLAN_B + 3, 63, PLAN_D + 3, PAINT_HEARTWOOD);
   g.box(PLAN_A - 4, 64, PLAN_C - 4, PLAN_B + 4, 66, PLAN_D + 4, silverLeafRoof);
   g.box(PLAN_A - 3, 102, PLAN_C - 3, PLAN_B + 3, 108, PLAN_D + 3, PAL.heartwoodWarm);
 

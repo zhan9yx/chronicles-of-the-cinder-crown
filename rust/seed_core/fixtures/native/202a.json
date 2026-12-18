@@ -1,0 +1,1378 @@
+{
+  "baselineSha": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "module": "202a_part_capture_cvox_paged_atlas",
+  "source": "scripts/export/lib/atlas-greedy-mesher.mjs",
+  "version": 1,
+  "status": "verified",
+  "cases": [
+    {
+      "caseId": "six_orientations_single_voxel",
+      "input": {
+        "part": "unit_cube",
+        "dims": [
+          1,
+          1,
+          1
+        ],
+        "unitM": 0.25,
+        "voxelRgbHex": "c8743a",
+        "materialKey": "stone"
+      },
+      "expected": {
+        "pageCount": 1,
+        "surfaceCount": 1,
+        "quadCount": 6,
+        "vertexCount": 24,
+        "triangleCount": 12,
+        "gutterMismatchCount": 0,
+        "faces": [
+          {
+            "part": "unit_cube",
+            "cell": [
+              0,
+              0,
+              0
+            ],
+            "face": "nx",
+            "rgba": [
+              200,
+              116,
+              58,
+              255
+            ],
+            "mat": 2,
+            "roughness": 214,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "unit_cube",
+            "cell": [
+              0,
+              0,
+              0
+            ],
+            "face": "ny",
+            "rgba": [
+              200,
+              116,
+              58,
+              255
+            ],
+            "mat": 2,
+            "roughness": 214,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "unit_cube",
+            "cell": [
+              0,
+              0,
+              0
+            ],
+            "face": "nz",
+            "rgba": [
+              200,
+              116,
+              58,
+              255
+            ],
+            "mat": 2,
+            "roughness": 214,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "unit_cube",
+            "cell": [
+              0,
+              0,
+              0
+            ],
+            "face": "px",
+            "rgba": [
+              200,
+              116,
+              58,
+              255
+            ],
+            "mat": 2,
+            "roughness": 214,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "unit_cube",
+            "cell": [
+              0,
+              0,
+              0
+            ],
+            "face": "py",
+            "rgba": [
+              200,
+              116,
+              58,
+              255
+            ],
+            "mat": 2,
+            "roughness": 214,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "unit_cube",
+            "cell": [
+              0,
+              0,
+              0
+            ],
+            "face": "pz",
+            "rgba": [
+              200,
+              116,
+              58,
+              255
+            ],
+            "mat": 2,
+            "roughness": 214,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          }
+        ]
+      },
+      "observation": "Single voxel exposes 6 faces with outward CCW winding, 1px gutter, and zero UV inset"
+    },
+    {
+      "caseId": "checkerboard_16x16_plane",
+      "input": {
+        "part": "checker_slab",
+        "dims": [
+          16,
+          1,
+          16
+        ],
+        "unitM": 0.0625,
+        "lightRgbHex": "e8c468",
+        "darkRgbHex": "2a4d69",
+        "materialKeys": [
+          "stone",
+          "timber"
+        ]
+      },
+      "expected": {
+        "totalQuads": 6,
+        "totalVertices": 24,
+        "totalTriangles": 12,
+        "topFaceVertices": 4,
+        "topFaceIndices": 6,
+        "topFaceTexels": 256,
+        "topFaceVectorsSha256": "e5f07853d2e3be66e2356e1e9314ecb81674db7db560f9af5a3524c075e95698",
+        "sampleTopFaces": [
+          {
+            "part": "checker_slab",
+            "cell": [
+              0,
+              0,
+              0
+            ],
+            "face": "py",
+            "rgba": [
+              232,
+              196,
+              104,
+              255
+            ],
+            "mat": 2,
+            "roughness": 214,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "checker_slab",
+            "cell": [
+              0,
+              0,
+              1
+            ],
+            "face": "py",
+            "rgba": [
+              42,
+              77,
+              105,
+              255
+            ],
+            "mat": 5,
+            "roughness": 199,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "checker_slab",
+            "cell": [
+              1,
+              0,
+              0
+            ],
+            "face": "py",
+            "rgba": [
+              42,
+              77,
+              105,
+              255
+            ],
+            "mat": 5,
+            "roughness": 199,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "checker_slab",
+            "cell": [
+              15,
+              0,
+              15
+            ],
+            "face": "py",
+            "rgba": [
+              232,
+              196,
+              104,
+              255
+            ],
+            "mat": 2,
+            "roughness": 214,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          }
+        ]
+      },
+      "observation": "16x16 checkerboard top plane compresses to strictly 4 vertices, 6 indices, 256 lossless texels"
+    },
+    {
+      "caseId": "corner_ao4_l_bracket",
+      "input": {
+        "part": "ao_corner",
+        "dims": [
+          3,
+          3,
+          3
+        ],
+        "unitM": 0.125,
+        "targetCell": [
+          1,
+          0,
+          1
+        ],
+        "targetFace": "py"
+      },
+      "expected": {
+        "targetFace": {
+          "part": "ao_corner",
+          "cell": [
+            1,
+            0,
+            1
+          ],
+          "face": "py",
+          "rgba": [
+            144,
+            152,
+            160,
+            199
+          ],
+          "mat": 2,
+          "roughness": 214,
+          "metallic": 0,
+          "ao4": [
+            112,
+            214,
+            255,
+            214
+          ],
+          "coverage": 255,
+          "emission": 0,
+          "bucket": "opaque"
+        },
+        "distinctCornerValues": 3
+      },
+      "observation": "4-corner AO stored losslessly in ao4 channel without collapsing corners to a single average"
+    },
+    {
+      "caseId": "narrow_glass_translucent_bucket",
+      "input": {
+        "part": "glass_window",
+        "dims": [
+          3,
+          2,
+          2
+        ],
+        "unitM": 0.1,
+        "materialKeys": [
+          "stone",
+          "glass"
+        ]
+      },
+      "expected": {
+        "buckets": [
+          "opaque",
+          "translucent"
+        ],
+        "opaqueFaceCount": 16,
+        "translucentFaceCount": 12,
+        "faces": [
+          {
+            "part": "glass_window",
+            "cell": [
+              0,
+              0,
+              0
+            ],
+            "face": "nx",
+            "rgba": [
+              122,
+              118,
+              114,
+              255
+            ],
+            "mat": 2,
+            "roughness": 214,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              0,
+              0,
+              0
+            ],
+            "face": "ny",
+            "rgba": [
+              122,
+              118,
+              114,
+              255
+            ],
+            "mat": 2,
+            "roughness": 214,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              0,
+              0,
+              0
+            ],
+            "face": "nz",
+            "rgba": [
+              122,
+              118,
+              114,
+              255
+            ],
+            "mat": 2,
+            "roughness": 214,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              0,
+              0,
+              0
+            ],
+            "face": "px",
+            "rgba": [
+              122,
+              118,
+              114,
+              255
+            ],
+            "mat": 2,
+            "roughness": 214,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              0,
+              0,
+              1
+            ],
+            "face": "nx",
+            "rgba": [
+              122,
+              118,
+              114,
+              255
+            ],
+            "mat": 2,
+            "roughness": 214,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              0,
+              0,
+              1
+            ],
+            "face": "ny",
+            "rgba": [
+              122,
+              118,
+              114,
+              255
+            ],
+            "mat": 2,
+            "roughness": 214,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              0,
+              0,
+              1
+            ],
+            "face": "px",
+            "rgba": [
+              122,
+              118,
+              114,
+              255
+            ],
+            "mat": 2,
+            "roughness": 214,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              0,
+              0,
+              1
+            ],
+            "face": "pz",
+            "rgba": [
+              122,
+              118,
+              114,
+              255
+            ],
+            "mat": 2,
+            "roughness": 214,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              0,
+              1,
+              0
+            ],
+            "face": "nx",
+            "rgba": [
+              122,
+              118,
+              114,
+              255
+            ],
+            "mat": 2,
+            "roughness": 214,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              0,
+              1,
+              0
+            ],
+            "face": "nz",
+            "rgba": [
+              122,
+              118,
+              114,
+              255
+            ],
+            "mat": 2,
+            "roughness": 214,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              0,
+              1,
+              0
+            ],
+            "face": "px",
+            "rgba": [
+              122,
+              118,
+              114,
+              255
+            ],
+            "mat": 2,
+            "roughness": 214,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              0,
+              1,
+              0
+            ],
+            "face": "py",
+            "rgba": [
+              122,
+              118,
+              114,
+              255
+            ],
+            "mat": 2,
+            "roughness": 214,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              0,
+              1,
+              1
+            ],
+            "face": "nx",
+            "rgba": [
+              122,
+              118,
+              114,
+              255
+            ],
+            "mat": 2,
+            "roughness": 214,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              0,
+              1,
+              1
+            ],
+            "face": "px",
+            "rgba": [
+              122,
+              118,
+              114,
+              255
+            ],
+            "mat": 2,
+            "roughness": 214,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              0,
+              1,
+              1
+            ],
+            "face": "py",
+            "rgba": [
+              122,
+              118,
+              114,
+              255
+            ],
+            "mat": 2,
+            "roughness": 214,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              0,
+              1,
+              1
+            ],
+            "face": "pz",
+            "rgba": [
+              122,
+              118,
+              114,
+              255
+            ],
+            "mat": 2,
+            "roughness": 214,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              1,
+              0,
+              0
+            ],
+            "face": "ny",
+            "rgba": [
+              136,
+              204,
+              238,
+              255
+            ],
+            "mat": 17,
+            "roughness": 36,
+            "metallic": 13,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 112,
+            "emission": 0,
+            "bucket": "translucent"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              1,
+              0,
+              0
+            ],
+            "face": "nz",
+            "rgba": [
+              136,
+              204,
+              238,
+              255
+            ],
+            "mat": 17,
+            "roughness": 36,
+            "metallic": 13,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 112,
+            "emission": 0,
+            "bucket": "translucent"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              1,
+              0,
+              0
+            ],
+            "face": "px",
+            "rgba": [
+              136,
+              204,
+              238,
+              255
+            ],
+            "mat": 17,
+            "roughness": 36,
+            "metallic": 13,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 112,
+            "emission": 0,
+            "bucket": "translucent"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              1,
+              0,
+              1
+            ],
+            "face": "ny",
+            "rgba": [
+              136,
+              204,
+              238,
+              255
+            ],
+            "mat": 17,
+            "roughness": 36,
+            "metallic": 13,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 112,
+            "emission": 0,
+            "bucket": "translucent"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              1,
+              0,
+              1
+            ],
+            "face": "px",
+            "rgba": [
+              136,
+              204,
+              238,
+              255
+            ],
+            "mat": 17,
+            "roughness": 36,
+            "metallic": 13,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 112,
+            "emission": 0,
+            "bucket": "translucent"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              1,
+              0,
+              1
+            ],
+            "face": "pz",
+            "rgba": [
+              136,
+              204,
+              238,
+              255
+            ],
+            "mat": 17,
+            "roughness": 36,
+            "metallic": 13,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 112,
+            "emission": 0,
+            "bucket": "translucent"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              1,
+              1,
+              0
+            ],
+            "face": "nz",
+            "rgba": [
+              136,
+              204,
+              238,
+              255
+            ],
+            "mat": 17,
+            "roughness": 36,
+            "metallic": 13,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 112,
+            "emission": 0,
+            "bucket": "translucent"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              1,
+              1,
+              0
+            ],
+            "face": "px",
+            "rgba": [
+              136,
+              204,
+              238,
+              255
+            ],
+            "mat": 17,
+            "roughness": 36,
+            "metallic": 13,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 112,
+            "emission": 0,
+            "bucket": "translucent"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              1,
+              1,
+              0
+            ],
+            "face": "py",
+            "rgba": [
+              136,
+              204,
+              238,
+              255
+            ],
+            "mat": 17,
+            "roughness": 36,
+            "metallic": 13,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 112,
+            "emission": 0,
+            "bucket": "translucent"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              1,
+              1,
+              1
+            ],
+            "face": "px",
+            "rgba": [
+              136,
+              204,
+              238,
+              255
+            ],
+            "mat": 17,
+            "roughness": 36,
+            "metallic": 13,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 112,
+            "emission": 0,
+            "bucket": "translucent"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              1,
+              1,
+              1
+            ],
+            "face": "py",
+            "rgba": [
+              136,
+              204,
+              238,
+              255
+            ],
+            "mat": 17,
+            "roughness": 36,
+            "metallic": 13,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 112,
+            "emission": 0,
+            "bucket": "translucent"
+          },
+          {
+            "part": "glass_window",
+            "cell": [
+              1,
+              1,
+              1
+            ],
+            "face": "pz",
+            "rgba": [
+              136,
+              204,
+              238,
+              255
+            ],
+            "mat": 17,
+            "roughness": 36,
+            "metallic": 13,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 112,
+            "emission": 0,
+            "bucket": "translucent"
+          }
+        ]
+      },
+      "observation": "Narrow glass isolated in translucent bucket; albedo.a stores AO only, coverage stores opacity"
+    },
+    {
+      "caseId": "bone_chain_part_capture",
+      "input": {
+        "parts": [
+          "torso",
+          "arm_l",
+          "arm_r"
+        ],
+        "unitsM": [
+          0.0625,
+          0.03125
+        ]
+      },
+      "expected": {
+        "partCount": 3,
+        "sourceHash": "265465c89f088b7dcd1ae51913d679132abadacb28d848eec9788c1ae810b870",
+        "diagnostics": {
+          "hasNonUniformScale": true,
+          "hasNegativeDet": true,
+          "hasMixedUnits": true,
+          "uniqueUnitsM": [
+            0.03125,
+            0.0625
+          ],
+          "partCount": 3,
+          "gridCount": 3
+        },
+        "armLFlags": {
+          "nonUniformScale": true,
+          "negativeDet": false,
+          "mirrored": false,
+          "mixedUnits": true,
+          "fractionalOrigin": true
+        },
+        "armRFlags": {
+          "nonUniformScale": false,
+          "negativeDet": true,
+          "mirrored": true,
+          "mixedUnits": true,
+          "fractionalOrigin": true
+        },
+        "totalFaces": 44,
+        "facesSha256": "a01ad0d4171372ebe19abd4fdaa91d48e66e963aa861dc0a9005e4363880bfd1"
+      },
+      "observation": "Multi-part bone chain tracks non-uniform scale, negativeDet reflection, mixed units, and fractional origin"
+    },
+    {
+      "caseId": "multi_page_packing_and_oversized_split",
+      "input": {
+        "part": "long_panel",
+        "dims": [
+          40,
+          1,
+          12
+        ],
+        "maxPageSize": 32,
+        "gutterPx": 1
+      },
+      "expected": {
+        "pageCount": 2,
+        "pageDimensions": [
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ]
+        ],
+        "surfaceCount": 2,
+        "pageSwitches": 1,
+        "rawExposedFaceCount": 1064,
+        "reconstructedFaceCount": 1064,
+        "gutterMismatchCount": 0,
+        "facesSha256": "0ffe725dfa43b425a681b1c4492e90cc7f5fff074b5c983370d289554a4697ec"
+      },
+      "observation": "40x12 panel splits on integer voxel boundaries and packs deterministically across 2+ pages"
+    },
+    {
+      "caseId": "u16_material_ids_and_cvox_v1_bytes",
+      "input": {
+        "dims": [
+          4,
+          1,
+          1
+        ],
+        "unitM": 0.125,
+        "semanticIds": [
+          1,
+          255,
+          256,
+          65535
+        ]
+      },
+      "expected": {
+        "cvoxByteLength": 96,
+        "cvoxHex": "43564f58010001000400000001000000010000000000003e04000000040000002000000056ae958911223300010044556600ff00778899000001aabbcc00ffff0100000001000000010000000200000001000000030000000100000004000000",
+        "cvoxCrc32": 2308288086,
+        "topFaces": [
+          {
+            "part": "u16_strip",
+            "cell": [
+              0,
+              0,
+              0
+            ],
+            "face": "py",
+            "rgba": [
+              17,
+              34,
+              51,
+              255
+            ],
+            "mat": 1,
+            "roughness": 219,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "u16_strip",
+            "cell": [
+              1,
+              0,
+              0
+            ],
+            "face": "py",
+            "rgba": [
+              68,
+              85,
+              102,
+              255
+            ],
+            "mat": 255,
+            "roughness": 219,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "u16_strip",
+            "cell": [
+              2,
+              0,
+              0
+            ],
+            "face": "py",
+            "rgba": [
+              119,
+              136,
+              153,
+              255
+            ],
+            "mat": 256,
+            "roughness": 219,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          },
+          {
+            "part": "u16_strip",
+            "cell": [
+              3,
+              0,
+              0
+            ],
+            "face": "py",
+            "rgba": [
+              170,
+              187,
+              204,
+              255
+            ],
+            "mat": 65535,
+            "roughness": 219,
+            "metallic": 0,
+            "ao4": [
+              255,
+              255,
+              255,
+              255
+            ],
+            "coverage": 255,
+            "emission": 0,
+            "bucket": "opaque"
+          }
+        ]
+      },
+      "observation": "Exact .cvox v1 known bytes and u16 semantic material IDs 1/255/256/65535 via RG8 mat_id"
+    }
+  ]
+}

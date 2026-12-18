@@ -1,0 +1,30 @@
+{
+  "wave": "P6A03",
+  "section": "A_P6A",
+  "entries": [
+    {
+      "id": "c9_clu_star_engraved_stone_dial",
+      "relPath": "src/content/packs/biomes/rare_encounter_clue_sites/p6a_c9_clu_star_engraved_stone_dial.js",
+      "packId": "pack_c9_rare_encounter_clue_sites",
+      "category": "prop"
+    },
+    {
+      "id": "c9_clu_unrusted_stone_blade",
+      "relPath": "src/content/packs/biomes/rare_encounter_clue_sites/p6a_c9_clu_unrusted_stone_blade.js",
+      "packId": "pack_c9_rare_encounter_clue_sites",
+      "category": "prop"
+    },
+    {
+      "id": "c9_clu_dry_riverbed_trapdoor",
+      "relPath": "src/content/packs/biomes/rare_encounter_clue_sites/p6a_c9_clu_dry_riverbed_trapdoor.js",
+      "packId": "pack_c9_rare_encounter_clue_sites",
+      "category": "prop"
+    },
+    {
+      "id": "c9_clu_letter_tube_old_post",
+      "relPath": "src/content/packs/biomes/rare_encounter_clue_sites/p6a_c9_clu_letter_tube_old_post.js",
+      "packId": "pack_c9_rare_encounter_clue_sites",
+      "category": "prop"
+    }
+  ]
+}

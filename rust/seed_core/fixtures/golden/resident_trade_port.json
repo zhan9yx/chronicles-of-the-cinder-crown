@@ -1,0 +1,139 @@
+{
+  "baselineSha": "9be5610e20ac4fd4dc69bfbba74590eb731916d0",
+  "cases": [
+    {
+      "caseId": "trade_last_item_contention_first_wins_second_stale",
+      "expected": {
+        "canTradeAfter": false,
+        "commitA": {
+          "nextCanTrade": false,
+          "ok": true,
+          "publicChanged": true
+        },
+        "commitB": {
+          "code": "STALE_QUOTE",
+          "ok": false
+        },
+        "finalAppleCounts": {
+          "guestA": 1,
+          "guestB": 0,
+          "npc": 0
+        },
+        "finalBalancesCp": {
+          "guestA": 475,
+          "guestB": 500,
+          "npc": 1025
+        },
+        "quoteA": {
+          "ok": true,
+          "totalCostCp": 25,
+          "ttlSec": 60,
+          "unitPriceCp": 25
+        }
+      },
+      "input": {
+        "buyerBalancesCp": [
+          500,
+          500
+        ],
+        "initialStock": 1,
+        "itemId": "apple",
+        "unitPriceCp": 25
+      }
+    },
+    {
+      "caseId": "trade_abort_first_allows_second_commit",
+      "expected": {
+        "abortA": {
+          "ok": true
+        },
+        "abortARepeat": {
+          "alreadyAborted": true,
+          "ok": true
+        },
+        "commitB": {
+          "ok": true
+        },
+        "finalAppleCounts": {
+          "guestA": 0,
+          "guestB": 1,
+          "npc": 0
+        },
+        "finalBalancesCp": {
+          "guestA": 500,
+          "guestB": 475,
+          "npc": 1025
+        }
+      },
+      "input": {
+        "abortedBy": "guestA",
+        "committedBy": "guestB",
+        "initialStock": 1,
+        "itemId": "apple"
+      }
+    },
+    {
+      "caseId": "trade_lifo_rollback_on_affinity_failure",
+      "expected": {
+        "code": "RELATION_FAILED",
+        "prepareOk": true,
+        "reason": "affinity_write_failed",
+        "restoredAppleCounts": {
+          "guestA": 0,
+          "npc": 1
+        },
+        "restoredBalancesCp": {
+          "guestA": 500,
+          "npc": 1000
+        },
+        "resultOk": false,
+        "rollbackLog": [
+          "createSavepoint",
+          "recordTrade_fail",
+          "rollbackToSavepoint"
+        ]
+      },
+      "input": {
+        "affinityFailure": "affinity_write_failed",
+        "itemId": "apple"
+      }
+    },
+    {
+      "caseId": "trade_reject_expired_quote",
+      "expected": {
+        "code": "EXPIRED_QUOTE",
+        "ok": false,
+        "reason": "quote_expired"
+      },
+      "input": {
+        "acceptedAtSec": 161,
+        "quotedAtSec": 100,
+        "ttlSec": 60
+      }
+    },
+    {
+      "caseId": "trade_reject_insufficient_funds_and_cross_scope",
+      "expected": {
+        "balanceUntouchedCp": 10,
+        "crossScope": {
+          "code": "SCOPE_MISMATCH",
+          "ok": false,
+          "reason": "room_scope_mismatch"
+        },
+        "insufficientFunds": {
+          "code": "INSUFFICIENT_FUNDS",
+          "ok": false,
+          "reason": "insufficient_funds"
+        },
+        "stockUntouched": 1
+      },
+      "input": {
+        "buyerBalanceCp": 10,
+        "crossScopeRoomId": "room_07c348ecbd433e9c1fe4",
+        "itemPriceCp": 25
+      }
+    }
+  ],
+  "module": "resident_trade_port",
+  "status": "recorded"
+}

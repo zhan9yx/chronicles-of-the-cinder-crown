@@ -1,0 +1,31 @@
+{
+  "wave": "LAA30",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c3_pi_bld_palm_thatch_pearl_diver_lodge",
+      "relPath": "src/content/packs/cultures/pelagic_eight_isles/la32_pi_bld_palm_thatch_pearl_diver_lodge.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c8_fest_autumn_pumpkin_arcade",
+      "relPath": "src/content/packs/cultures/seasonal_festivals_and_fairs/la29_fest_autumn_pumpkin_arcade.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c8_fest_spring_bunting_gate",
+      "relPath": "src/content/packs/cultures/seasonal_festivals_and_fairs/la29_fest_spring_bunting_gate.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c8_fest_winter_solstice_pavilion",
+      "relPath": "src/content/packs/cultures/seasonal_festivals_and_fairs/la30_fest_winter_solstice_pavilion.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "wave": "P4A23",
+  "session": "S4N_PHASE4",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c8_art_brass_coiled_hunt_horn",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p4w_brass_coiled_hunt_horn.js",
+      "ok": true,
+      "lod0Vertices": 16148,
+      "lod1Vertices": 4360,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_art_carved_wood_frame_harp",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p4w_carved_wood_frame_harp.js",
+      "ok": true,
+      "lod0Vertices": 15544,
+      "lod1Vertices": 5124,
+      "groundOffsetY": 0,
+      "distinctColorCount": 18,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_art_oxhide_double_headed_drum",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p4w_oxhide_double_headed_drum.js",
+      "ok": true,
+      "lod0Vertices": 19032,
+      "lod1Vertices": 4708,
+      "groundOffsetY": 0,
+      "distinctColorCount": 21,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_art_pearwood_bentneck_lute",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p4w_pearwood_bentneck_lute.js",
+      "ok": true,
+      "lod0Vertices": 16356,
+      "lod1Vertices": 4448,
+      "groundOffsetY": 0,
+      "distinctColorCount": 19,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

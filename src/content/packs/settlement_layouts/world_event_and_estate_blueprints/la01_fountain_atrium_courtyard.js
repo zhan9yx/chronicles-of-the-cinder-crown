@@ -19,7 +19,7 @@
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, lathe, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, lathe, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 const VS = 1 / 16;
 const GRADE = 14;
@@ -68,25 +68,22 @@ function stoneBand(baseHex, altHex = null) {
   const pA = makeMicroVariants(baseHex);
   const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.9));
   return (x, y, z) => {
-    const bandY = Math.floor(y / 18);
-    const blk = Math.floor((x + (bandY & 1) * 11) / 22) + Math.floor(z / 22);
-    const pal = bandY % 5 === 0 ? pB : pA;
-    return pal[(bandY + blk) & 3];
+    const bandY = Math.floor(y / 36);
+    return bandY % 5 === 0 ? pB[0] : pA[0];
   };
 }
 
 function timberBand(baseHex) {
   const pal = makeMicroVariants(baseHex);
-  return (x, y, z) => pal[(Math.floor(y / 18) + Math.floor(x / 22) + Math.floor(z / 22)) & 3];
+  return (x, y, z) => pal[(Math.floor(y / 32) + Math.floor(x / 36) + Math.floor(z / 36)) & 3];
 }
 
 function roofBand(baseHex, altHex = null) {
   const pA = makeMicroVariants(baseHex);
   const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.87));
   return (x, y, z) => {
-    const course = Math.floor(y / 16);
-    const pal = course % 5 === 0 ? pB : pA;
-    return pal[(Math.floor(x / 22) + Math.floor(z / 21) + course) & 3];
+    const course = Math.floor(y / 32);
+    return course % 5 === 0 ? pB[0] : pA[0];
   };
 }
 
@@ -107,15 +104,15 @@ function makeMaterials() {
     floor2: timberBand(0x855e3d),
     roof: roofBand(0x415266, 0x324050),
     roofAlt: roofBand(0x324050, 0x27323f),
-    shutter: timberBand(0x2e5e63),
+    shutter: paint('timber', 0x2e5e63),
     brick: stoneBand(0x824c3e, 0x6e3f33),
     cobble: stoneBand(0x686d73, 0x595e64),
     flagstone: stoneBand(0x83888f, 0x737880),
     threshold: stoneBand(0xb3aba0, 0x9e968b),
     iron: timberBand(0x363c45),
-    brass: timberBand(0xc99c47),
-    copper: timberBand(0x8d5a42),
-    soil: stoneBand(0x4a3728, 0x3d2d20),
+    brass: paint('metal', 0xc99c47),
+    copper: paint('metal', 0x8d5a42),
+    soil: paint('plaster', 0x4a3728),
     foliageA: timberBand(0x3d6e38),
     foliageB: timberBand(0x588a46),
     foliageC: timberBand(0x6d9c52),

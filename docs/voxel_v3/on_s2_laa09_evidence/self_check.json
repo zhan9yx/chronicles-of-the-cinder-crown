@@ -1,0 +1,114 @@
+{
+  "wave": "LAA09",
+  "track": "D",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c6_guild_beast_tamer_paddock",
+      "wave": "LAA09",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/la12_beast_tamer_paddock.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 155908,
+        "lod1Verts": 87032,
+        "colors": 4116,
+        "sizeM": [
+          12.0625,
+          10.125,
+          11.3125
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_guild_belltower_sentry_post",
+      "wave": "LAA09",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/la12_belltower_sentry_post.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 160660,
+        "lod1Verts": 83708,
+        "colors": 3179,
+        "sizeM": [
+          6.9375,
+          14.5625,
+          7.0625
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_guild_caravan_customs_hall",
+      "wave": "LAA09",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/la12_caravan_customs_hall.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 217328,
+        "lod1Verts": 73972,
+        "colors": 4997,
+        "sizeM": [
+          12.5625,
+          11.0625,
+          10.25
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_guild_frontier_camp_cabin",
+      "wave": "LAA09",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/la13_frontier_camp_cabin.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 253708,
+        "lod1Verts": 100968,
+        "colors": 5741,
+        "sizeM": [
+          9,
+          9.0625,
+          11.6875
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

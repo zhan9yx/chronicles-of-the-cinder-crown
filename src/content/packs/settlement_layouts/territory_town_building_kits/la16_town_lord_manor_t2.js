@@ -24,7 +24,7 @@
  * smooth Three.js primitives, zero fake `emissive_glass` voxels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_lord_manor_t2';
@@ -222,30 +222,35 @@ export const interiorMeta = Object.freeze({
 });
 
 // Aristocratic Territory Stone Manor Palette
+const qPaint = (kind, hex, step = 8) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(x - (x % step), y - (y % step), z - (z % step));
+};
+
 const PAL = Object.freeze({
-  foundDeep: 0x3b4046,
-  foundMid: 0x525860,
-  foundLight: 0x6f767e,
-  ashlarA: 0xd6d1c4,
+  foundDeep: qPaint('ashlar', 0x3b4046, 16),
+  foundMid: qPaint('ashlar', 0x525860, 16),
+  foundLight: qPaint('ashlar', 0x6f767e, 16),
+  ashlarA: qPaint('ashlar', 0xd6d1c4, 16),
   ashlarB: 0xc4beb0,
-  ashlarC: 0xb5afa0,
-  trimLight: 0xebe7dc,
-  quoinMid: 0x858a8c,
-  quoinDark: 0x666c70,
-  plasterWarm: 0xe3dccb,
-  slateRoofA: 0x33475c,
-  slateRoofB: 0x28384a,
-  slateRidge: 0x4b637c,
-  timberDark: 0x452d1d,
-  timberMid: 0x69452c,
-  timberLight: 0x8d6342,
-  floorOak: 0x8c6240,
-  carpetCrimson: 0x7d2326,
+  ashlarC: qPaint('ashlar', 0xb5afa0, 16),
+  trimLight: qPaint('ashlar', 0xebe7dc, 8),
+  quoinMid: qPaint('ashlar', 0x858a8c, 8),
+  quoinDark: qPaint('ashlar', 0x666c70, 8),
+  plasterWarm: qPaint('plaster', 0xe3dccb, 16),
+  slateRoofA: qPaint('tile', 0x33475c, 16),
+  slateRoofB: qPaint('tile', 0x28384a, 16),
+  slateRidge: qPaint('tile', 0x4b637c, 8),
+  timberDark: qPaint('timber', 0x452d1d, 8),
+  timberMid: qPaint('timber', 0x69452c, 8),
+  timberLight: qPaint('timber', 0x8d6342, 8),
+  floorOak: qPaint('timber', 0x8c6240, 16),
+  carpetCrimson: paint('silk', 0x7d2326),
   bannerCrimson: 0x8c2428,
   bannerNavy: 0x263f66,
   goldTrim: 0xcfa044,
-  bronzeMid: 0x997434,
-  ironDark: 0x2c323b,
+  bronzeMid: paint('metal', 0x997434),
+  ironDark: paint('metal', 0x2c323b),
   emberGlow: 0xff8a2e,
   lampGlow: 0xfff0c4,
 });

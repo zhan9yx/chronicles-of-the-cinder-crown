@@ -1,5 +1,6 @@
 import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c1_rural_shanty_thatch_lean_to_hovel';
 
@@ -22,23 +23,24 @@ const FLOOR_Y = GRADE; // 14
 const MID_Y = 46;
 const PLATE = 76;
 
+// Semantic materials: ashlar, plaster, timber, thatch, tile, forged_metal, emissive_lamp
 const PALETTE = Object.freeze({
   mudBase: 0x6b5d4c,
   rubbleDark: 0x5c5852,
-  rubbleMid: 0x7c766c,
+  rubbleMid: paint('ashlar', 0x7c766c),
   rubbleLight: 0x999284,
-  cobWall: 0xb8a68a,
+  cobWall: paint('plaster', 0xb8a68a),
   cobCrack: 0x8f7e65,
-  plankOld: 0x785c40,
-  plankWeathered: 0x8c7356,
+  plankOld: paint('timber', 0x785c40),
+  plankWeathered: paint('timber', 0x8c7356),
   plankDark: 0x543d29,
   plankPatch: 0xa3855d,
-  thatchDry: 0xb09458,
-  thatchWeathered: 0x8a7241,
+  thatchDry: paint('thatch', 0xb09458),
+  thatchWeathered: paint('thatch', 0x8a7241),
   thatchDark: 0x63502c,
-  reedMat: 0xc2ab74,
-  clayStove: 0x946b54,
-  terracotta: 0xa65c3f,
+  reedMat: paint('thatch', 0xc2ab74),
+  clayStove: paint('plaster', 0x946b54),
+  terracotta: paint('tile', 0xa65c3f),
   rustIron: 0x4d3f39,
   lampOil: 0xffc869,
 });

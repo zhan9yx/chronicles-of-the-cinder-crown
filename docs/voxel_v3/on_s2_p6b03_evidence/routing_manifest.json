@@ -1,0 +1,31 @@
+{
+  "wave": "P6B03",
+  "track": "A",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c8_dwb_mech_umbral_shutter_screen",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p6b_c8_dwb_mech_umbral_shutter_screen.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c11_trp_counterweight_drop_plate",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6b_c11_trp_counterweight_drop_plate.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c11_trp_alcove_spike_wall",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6b_c11_trp_alcove_spike_wall.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c11_trp_pendulum_greataxe_rig",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6b_c11_trp_pendulum_greataxe_rig.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    }
+  ]
+}

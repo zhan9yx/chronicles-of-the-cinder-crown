@@ -1,0 +1,42 @@
+{
+  "wave": "LAB06",
+  "track": "D",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c11_trp_icecavern_stove_felt_tent",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/la36_icecavern_stove_felt_tent.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/la36_icecavern_stove_felt_tent.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c11_trp_magma_shield_basalt_shelter",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/la36_magma_shield_basalt_shelter.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "  WARN  [vertices_over_warn_cap]: LOD0 vertices 339824 exceed target cap 335000 |   WARN  [colors_below_floor]: Unique vertex colors 1205 below recommended floor 2000"
+    },
+    {
+      "id": "c11_trp_moss_stone_refuge_hut",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/la36_moss_stone_refuge_hut.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/la36_moss_stone_refuge_hut.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c1_lab_dwarven_runic_ward_stone_lodge",
+      "relPath": "src/content/packs/labyrinth_structures/la35_dwarven_runic_ward_stone_lodge.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "  WARN  [vertices_over_warn_cap]: LOD0 vertices 337760 exceed target cap 335000 |   WARN  [colors_below_floor]: Unique vertex colors 1882 below recommended floor 2000"
+    }
+  ]
+}

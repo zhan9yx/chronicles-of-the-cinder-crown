@@ -33,13 +33,42 @@ import {
   paint,
   finish,
 } from '../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_rural_ironthorn_larch_snowroof_cabin';
 
-const VS = 0.10; // 100mm voxel scale for heavy larch logs, basalt masonry & sculpted snowdrifts
-const GRID_W = 132; // 13.20m width (including notched log overhangs & snow eaves)
-const GRID_H = 112; // 11.20m height (plinth + log hall + steep snow roof + chimney flue cap)
-const GRID_D = 120; // 12.00m depth (North chimney + main hall + South snow vestibule + steps)
+const OLD_VS = 0.10; // 100mm baseline scale
+const VS = 0.0625; // 62.5mm unified fine-carve voxel scale
+const SCALE_S = OLD_VS / VS; // 1.6
+const GRID_W = 132; // 13.20m width (scaled -> 211 cells)
+const GRID_H = 112; // 11.20m height (scaled -> 179 cells)
+const GRID_D = 120; // 12.00m depth (scaled -> 192 cells)
+const SGRID_W = Math.round(GRID_W * SCALE_S);
+const SGRID_H = Math.round(GRID_H * SCALE_S);
+const SGRID_D = Math.round(GRID_D * SCALE_S);
+const sc0 = (v) => Math.round(v * SCALE_S);
+const sc1 = (v) => Math.round((v + 1) * SCALE_S) - 1;
+function makeScaledGrid(raw) {
+  return {
+    raw,
+    dimX: GRID_W,
+    dimY: GRID_H,
+    dimZ: GRID_D,
+    voxelSizeMeters: VS,
+    box(x0, y0, z0, x1, y1, z1, fill, opts) {
+      return raw.box(sc0(x0), sc0(y0), sc0(z0), sc1(x1), sc1(y1), sc1(z1), fill, opts);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      return raw.clearBox(sc0(x0), sc0(y0), sc0(z0), sc1(x1), sc1(y1), sc1(z1));
+    },
+    set(x, y, z, fill, opts) {
+      return raw.box(sc0(x), sc0(y), sc0(z), sc1(x), sc1(y), sc1(z), fill, opts);
+    },
+    clear(x, y, z) {
+      return raw.clearBox(sc0(x), sc0(y), sc0(z), sc1(x), sc1(y), sc1(z));
+    },
+  };
+}
 
 const GRADE = 0; // Flush ground seating at Y = 0
 const FLOOR_Y = 6; // Raised frost-free timber deck at 0.60m, reached by South basalt steps
@@ -67,16 +96,16 @@ const FLUE_CAP_KEY = 'snowroof_cabin_flue_cap';
 const LANTERN_KEY = 'snowroof_cabin_porch_lantern';
 
 function toLocalX(gx) {
-  return +((gx - GRID_W * 0.5) * VS).toFixed(4);
+  return +((gx - GRID_W * 0.5) * OLD_VS).toFixed(4);
 }
 function toLocalY(gy) {
-  return +(gy * VS).toFixed(4);
+  return +(gy * OLD_VS).toFixed(4);
 }
 function toLocalZ(gz) {
-  return +((gz - GRID_D * 0.5) * VS).toFixed(4);
+  return +((gz - GRID_D * 0.5) * OLD_VS).toFixed(4);
 }
 
-const STORY1_M = +((PLATE - FLOOR_Y) * VS).toFixed(4); // 4.00m
+const STORY1_M = +((PLATE - FLOOR_Y) * OLD_VS).toFixed(4); // 4.00m
 
 export const facadePlan = Object.freeze({
   a: A,
@@ -353,18 +382,23 @@ function carveShutteredWindowX(g, xWall, y0, cz, wHalf, h, frameCol, shutterCol,
 }
 
 export function build(id = entryId, ctx = {}) {
-  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+  const rawGrid = new VoxelCraftGrid(SGRID_W, SGRID_H, SGRID_D, { voxelSizeMeters: VS });
+  const g = makeScaledGrid(rawGrid);
 
-  const basaltDark = makeBasaltCourse(0x3a3f46, 0x4e555e);
+  // semantic: frost_heave_basalt_plinth (1-voxel fine paint)
+  const basaltDark = paint('ashlar', 0x454c54);
   const basaltLight = paint('ashlar', 0x626b75);
-  const larchLog = makeLarchLogWall(0x6e472b, 0x8b5b38);
+  // semantic: notched_larch_log_wall (1-voxel fine paint)
+  const larchLog = paint('timber', 0x7c5132);
   const larchDark = 0x4b2f1c;
   const larchEnd = paint('endgrain', 0xa6774d);
   const larchPlank = 0x7e5435;
   const shutterPine = 0x3b4d3f;
-  const slateShingle = 0x2f3742;
+  // semantic: alpine_slate_shingle (1-voxel fine paint)
+  const slateShingle = paint('tile', 0x2f3742);
   const slateRidge = 0x232a33;
-  const snowBright = 0xeef4fa;
+  // semantic: sculpted_roof_snowdrift (1-voxel fine paint)
+  const snowBright = paint('plaster', 0xeef4fa);
   const snowShadow = 0xd3e1ee;
   const iceGlint = 0xb8d4e8;
   const ironDark = 0x22272e;
@@ -769,9 +803,38 @@ export function build(id = entryId, ctx = {}) {
     }),
   ]);
 
-  ctx.inspectGrid?.(g, 'root');
+  // Native 0.0625m ArchitecturalRelief on South Snow-Vestibule Portal
+  const wfVest = wallFrame(rawGrid, 'front', sc1(D));
+  archRing(wfVest, {
+    center: sc0(MID),
+    spring: sc0(FLOOR_Y + 18),
+    radius: Math.round(11 * SCALE_S),
+    thickness: Math.round(2 * SCALE_S),
+    depth: Math.round(2 * SCALE_S),
+    stone: basaltLight,
+    joint: basaltDark,
+    key: larchEnd,
+  });
+  steppedPier(wfVest, {
+    center: sc0(V_A + 4),
+    base: sc0(FLOOR_Y),
+    spring: sc0(VEST_PLATE - 4),
+    half: Math.round(2 * SCALE_S),
+    stone: basaltLight,
+    trim: basaltDark,
+  });
+  steppedPier(wfVest, {
+    center: sc0(V_B - 4),
+    base: sc0(FLOOR_Y),
+    spring: sc0(VEST_PLATE - 4),
+    half: Math.round(2 * SCALE_S),
+    stone: basaltLight,
+    trim: basaltDark,
+  });
+
+  ctx.inspectGrid?.(rawGrid, 'root');
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
-  const handle = finish(id, g, effectiveCtx, {
+  const handle = finish(id, rawGrid, effectiveCtx, {
     roughness: 0.86,
     metalness: 0.12,
     groundOffsetY: 0,

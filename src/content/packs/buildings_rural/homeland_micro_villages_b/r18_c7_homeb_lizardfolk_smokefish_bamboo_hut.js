@@ -1,60 +1,52 @@
 /**
  * @file src/content/packs/buildings_rural/homeland_micro_villages_b/r18_c7_homeb_lizardfolk_smokefish_bamboo_hut.js
- * Phase 2 Part B (Wave P2R06 Seat 1) Reworked Homeland Village Building Module:
+ * Phase 2 Part B (Wave P2R06 Seat 1) Reworked Homeland Village Building Module (Track B 0.0625m):
  * `c7_homeb_lizardfolk_smokefish_bamboo_hut` - 蜥蜴人熏鱼竹棚屋
  * (Lizardfolk Smokefish Bamboo Hut).
  *
- * Part B R18 Architecture & Engineering Guarantees:
- *  1. Two real named movable child submeshes bound in `handle.object3D`, `handle.kineticParts`,
- *     and `atomicSpec`:
- *       - `bamboo_hut_smoke_vent`: hinged woven-bamboo ridge smoke exhaust hood atop the open
- *         thatched roof ridge vent (`mode: 'rotate'`, `axis: [1, 0, 0]`).
- *       - `bamboo_hut_drying_arm`: pivoting cantilevered bamboo smoking/drying swing arm on the
- *         South-East veranda post (pure empty rack arm, zero baked fish; `mode: 'rotate'`,
- *         `axis: [0, 1, 0]`).
- *  2. High-relief 4-sided stilted bamboo & palm-thatch architecture: grounded hardwood stilts
- *     with rattan cross-bracing, stepped bamboo entrance stair ramp, bundled bamboo wall posts,
- *     four-sided recessed bamboo-lattice windows, and deep overhanging palm-thatch hip-and-gable
- *     roof with crossed ridge-horn finials.
- *  3. Self-consistent 1 story across `spec`, `facadePlan`, and `interiorMeta` (`stories: 1`,
- *     `floors: 1`, `storyHeightsMeters: [3.52]`, 1 pure empty walkable hall).
- *  4. True hollowed unobstructed main entrance portal (`1.60m` wide x `2.40m` tall, zero blocking
- *     glass or colliders), flush ground contact (`bufMinY === 0`, `groundOffsetY = 0`), zero
- *     `waterFeatures`, compliant `glassPanes` (`rotation: [rx,ry,rz]` + numeric `tint`) and
- *     `clothParts` (`pin: 'top'`).
+ * Semantic material categories (docs/architecture_research/semantic_material_table.json):
+ *  - timber: wetland hardwood stilts, rattan cross-bracing, bundled bamboo walls, deck & entrance stair ramp
+ *  - thatch: overhanging palm-thatch hip-and-gable roof & woven smoke exhaust hood
+ *  - ashlar / tile: terracotta stilt footings, tribal totem crest & stepped doorway relief frame
+ *  - emissive_lamp: hanging woven-bamboo porch lanterns & sunken clay ember grate (dry shell, zero static water voxels)
  */
 
 import {
   VoxelCraftGrid,
-  shadeColorHex,
 } from '../../../../core/VoxelCraftKernel.js';
 import {
   paint,
   finish,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_homeb_lizardfolk_smokefish_bamboo_hut';
 
-const VS = 0.08; // 80mm bamboo culm lashings, lattice shutters & palm-thatch eaves
-const GRID_W = 148; // 11.84m width
-const GRID_H = 104; // 8.32m height
-const GRID_D = 124; // 9.92m depth (including South veranda & bamboo access ramp)
+const VS = 0.0625; // 62.5mm Track B voxel scale (S = 1.28 from 0.08m)
+const S = 0.08 / VS; // 1.28
+const sc = (n) => Math.round(n * S);
+
+const GRID_W = sc(148); // 189 -> 11.81m width
+const GRID_H = sc(104); // 133 -> 8.31m height
+const GRID_D = sc(124); // 159 -> 9.94m depth
 
 const GRADE = 0; // Flush stilt footing contact at Y = 0
-const DECK_Y = 12; // Raised stilt bamboo floor deck at +0.96m
-const PLATE = 56; // Eaves plate at +4.48m (clear story height = 44 * 0.08 = 3.52m)
+const DECK_Y = sc(12); // 15 -> 0.9375m
+const PLATE = sc(56); // 72 -> 4.50m
 
-// Main 1-story Stilted Bamboo Hut envelope
-const A = 20;
-const B = 128;
-const C = 18;
-const D = 90;
-const MID = Math.floor((A + B) / 2); // 74
-const MID_Z = Math.floor((C + D) / 2); // 54
+const A = sc(20); // 26
+const B = sc(128); // 164
+const C = sc(18); // 23
+const D = sc(90); // 115
+const MID = Math.floor((A + B) / 2); // 95
+const MID_Z = Math.floor((C + D) / 2); // 69
 
-// Main unobstructed entrance portal on South wall above deck (gz = D)
-const DOOR_W_CELLS = 20; // 1.60m clear width (>= 0.90m)
-const DOOR_H_CELLS = 30; // 2.40m clear height (>= 1.95m)
+const DOOR_W_CELLS = sc(20); // 26 -> 1.625m clear width
+const DOOR_H_CELLS = sc(30); // 38 -> 2.375m clear height
 
 function toLocalX(gx) {
   return +((gx - GRID_W * 0.5) * VS).toFixed(4);
@@ -66,7 +58,7 @@ function toLocalZ(gz) {
   return +((gz - GRID_D * 0.5) * VS).toFixed(4);
 }
 
-const STORY1_M = +((PLATE - DECK_Y) * VS).toFixed(4); // 3.52m
+const STORY1_M = +((PLATE - DECK_Y) * VS).toFixed(4);
 
 export const facadePlan = Object.freeze({
   a: A,
@@ -98,8 +90,8 @@ export const interiorMeta = Object.freeze({
     heightCells: DOOR_H_CELLS,
   }),
   footprintMeters: Object.freeze([
-    +((B - A - 6) * VS).toFixed(4),
-    +((D - C - 6) * VS).toFixed(4),
+    +((B - A - sc(6)) * VS).toFixed(4),
+    +((D - C - sc(6)) * VS).toFixed(4),
   ]),
   rooms: Object.freeze([
     Object.freeze({
@@ -147,15 +139,15 @@ export const furnishingMeta = Object.freeze({
       id: 'sock_main_entrance',
       role: 'hut_main_entrance',
       approachLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 30) }),
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + sc(30)) }),
         facingRad: Math.PI,
       }),
       contactLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(MID), y: toLocalY(DECK_Y), z: toLocalZ(D + 8) }),
+        position: Object.freeze({ x: toLocalX(MID), y: toLocalY(DECK_Y), z: toLocalZ(D + sc(8)) }),
         facingRad: Math.PI,
       }),
       exitLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 34) }),
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + sc(34)) }),
         facingRad: Math.PI,
       }),
     }),
@@ -164,15 +156,15 @@ export const furnishingMeta = Object.freeze({
       role: 'ridge_smoke_vent_actuator',
       part: 'bamboo_hut_smoke_vent',
       approachLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(MID), y: toLocalY(DECK_Y), z: toLocalZ(MID_Z + 12) }),
+        position: Object.freeze({ x: toLocalX(MID), y: toLocalY(DECK_Y), z: toLocalZ(MID_Z + sc(12)) }),
         facingRad: Math.PI,
       }),
       contactLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(MID), y: toLocalY(DECK_Y), z: toLocalZ(MID_Z + 6) }),
+        position: Object.freeze({ x: toLocalX(MID), y: toLocalY(DECK_Y), z: toLocalZ(MID_Z + sc(6)) }),
         facingRad: Math.PI,
       }),
       exitLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(MID), y: toLocalY(DECK_Y), z: toLocalZ(MID_Z + 16) }),
+        position: Object.freeze({ x: toLocalX(MID), y: toLocalY(DECK_Y), z: toLocalZ(MID_Z + sc(16)) }),
         facingRad: Math.PI,
       }),
     }),
@@ -181,15 +173,15 @@ export const furnishingMeta = Object.freeze({
       role: 'veranda_drying_swing_arm',
       part: 'bamboo_hut_drying_arm',
       approachLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(B - 14), y: toLocalY(DECK_Y), z: toLocalZ(D + 12) }),
+        position: Object.freeze({ x: toLocalX(B - sc(14)), y: toLocalY(DECK_Y), z: toLocalZ(D + sc(12)) }),
         facingRad: Math.PI,
       }),
       contactLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(B - 14), y: toLocalY(DECK_Y), z: toLocalZ(D + 7) }),
+        position: Object.freeze({ x: toLocalX(B - sc(14)), y: toLocalY(DECK_Y), z: toLocalZ(D + sc(7)) }),
         facingRad: Math.PI,
       }),
       exitLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(B - 14), y: toLocalY(DECK_Y), z: toLocalZ(D + 16) }),
+        position: Object.freeze({ x: toLocalX(B - sc(14)), y: toLocalY(DECK_Y), z: toLocalZ(D + sc(16)) }),
         facingRad: Math.PI,
       }),
     }),
@@ -197,15 +189,15 @@ export const furnishingMeta = Object.freeze({
       id: 'sock_smokehouse_hall',
       role: 'smokehouse_interior_space',
       approachLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(MID - 16), y: toLocalY(DECK_Y), z: toLocalZ(MID_Z + 8) }),
+        position: Object.freeze({ x: toLocalX(MID - sc(16)), y: toLocalY(DECK_Y), z: toLocalZ(MID_Z + sc(8)) }),
         facingRad: Math.PI,
       }),
       contactLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(MID - 16), y: toLocalY(DECK_Y), z: toLocalZ(MID_Z) }),
+        position: Object.freeze({ x: toLocalX(MID - sc(16)), y: toLocalY(DECK_Y), z: toLocalZ(MID_Z) }),
         facingRad: Math.PI,
       }),
       exitLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(MID - 16), y: toLocalY(DECK_Y), z: toLocalZ(MID_Z + 12) }),
+        position: Object.freeze({ x: toLocalX(MID - sc(16)), y: toLocalY(DECK_Y), z: toLocalZ(MID_Z + sc(12)) }),
         facingRad: Math.PI,
       }),
     }),
@@ -220,45 +212,36 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: 'bamboo_hut_smoke_vent',
       socket: 'sock_smoke_vent',
-      at: Object.freeze([toLocalX(MID), toLocalY(95), toLocalZ(MID_Z)]),
+      at: Object.freeze([toLocalX(MID), toLocalY(sc(95)), toLocalZ(MID_Z)]),
     }),
     Object.freeze({
       id: 'control_drying_arm',
       kind: 'control',
       node: 'bamboo_hut_drying_arm',
       socket: 'sock_drying_arm',
-      at: Object.freeze([toLocalX(B - 14), toLocalY(38), toLocalZ(D + 10)]),
+      at: Object.freeze([toLocalX(B - sc(14)), toLocalY(sc(38)), toLocalZ(D + sc(10))]),
     }),
     Object.freeze({
       id: 'door_hut_main',
       kind: 'door',
       socket: 'sock_main_entrance',
-      at: Object.freeze([toLocalX(MID), toLocalY(DECK_Y + 14), toLocalZ(D)]),
+      at: Object.freeze([toLocalX(MID), toLocalY(DECK_Y + sc(14)), toLocalZ(D)]),
     }),
     Object.freeze({
       id: 'station_smokehouse_hall',
       kind: 'station',
       domain: 'smokehouse',
       socket: 'sock_smokehouse_hall',
-      at: Object.freeze([toLocalX(MID - 16), toLocalY(DECK_Y + 2), toLocalZ(MID_Z)]),
+      at: Object.freeze([toLocalX(MID - sc(16)), toLocalY(DECK_Y + sc(2)), toLocalZ(MID_Z)]),
     }),
     Object.freeze({
       id: 'text_bamboo_totem_plaque',
       kind: 'text',
       socket: 'sock_main_entrance',
-      at: Object.freeze([toLocalX(MID), toLocalY(DECK_Y + 34), toLocalZ(D + 2)]),
+      at: Object.freeze([toLocalX(MID), toLocalY(DECK_Y + sc(34)), toLocalZ(D + sc(2))]),
     }),
   ]),
 });
-
-function makeBambooWall(loHex, hiHex) {
-  const node = shadeColorHex(loHex, 0.88);
-  const mid = shadeColorHex(hiHex, 0.95);
-  return (_x, y, _z) => {
-    if (y % 6 === 0) return node;
-    return Math.floor(y / 6) % 2 === 0 ? hiHex : mid;
-  };
-}
 
 function makeWarmWindowGlow(y0, h) {
   const hi = 0xffe89e;
@@ -273,48 +256,45 @@ function makeWarmWindowGlow(y0, h) {
 }
 
 function addBambooLantern(g, cx, cy, cz, capCol, glowCol) {
-  g.box(cx - 1, cy + 2, cz - 1, cx + 1, cy + 3, cz + 1, capCol);
-  g.box(cx, cy + 4, cz, cx, cy + 6, cz, capCol);
-  g.box(cx - 1, cy - 2, cz - 1, cx + 1, cy + 1, cz + 1, glowCol, 'emissive_lamp');
-  g.box(cx - 1, cy - 3, cz - 1, cx + 1, cy - 3, cz + 1, capCol);
+  g.box(cx - 1, cy + sc(2), cz - 1, cx + 1, cy + sc(3), cz + 1, capCol);
+  g.box(cx, cy + sc(4), cz, cx, cy + sc(6), cz, capCol);
+  g.box(cx - 1, cy - sc(2), cz - 1, cx + 1, cy + 1, cz + 1, glowCol, 'emissive_lamp');
+  g.box(cx - 1, cy - sc(3), cz - 1, cx + 1, cy - sc(3), cz + 1, capCol);
 }
 
 function carveBambooWindowZ(g, cx, y0, zWall, wHalf, h, frameCol, lashingCol, wallDir, glowCol) {
-  const zIn = Math.min(zWall, zWall - wallDir * 3);
-  const zOut = Math.max(zWall, zWall - wallDir * 3);
-  g.clearBox(cx - wHalf, y0, zIn - 1, cx + wHalf + 1, y0 + h, zOut + 2);
+  const zIn = Math.min(zWall, zWall - wallDir * sc(3));
+  const zOut = Math.max(zWall, zWall - wallDir * sc(3));
+  g.clearBox(cx - wHalf, y0, zIn - 1, cx + wHalf + 1, y0 + h, zOut + sc(2));
   if (glowCol) {
-    // 2-voxel-thick warm orange-amber emissive_lamp backing right behind the lattice (survives LOD1 & oblique angles)
-    const zG0 = Math.min(zWall - wallDir * 1, zWall - wallDir * 2);
-    const zG1 = Math.max(zWall - wallDir * 1, zWall - wallDir * 2);
+    const zG0 = Math.min(zWall - wallDir * 1, zWall - wallDir * sc(2));
+    const zG1 = Math.max(zWall - wallDir * 1, zWall - wallDir * sc(2));
     g.box(cx - wHalf, y0, zG0, cx + wHalf, y0 + h - 1, zG1, glowCol, 'emissive_lamp');
   }
-  g.box(cx - wHalf - 2, y0 - 2, zWall, cx + wHalf + 3, y0, zWall + wallDir * 1, frameCol);
-  g.box(cx - wHalf - 2, y0 + h, zWall, cx + wHalf + 3, y0 + h + 2, zWall + wallDir * 1, frameCol);
-  g.box(cx - wHalf - 2, y0, zWall, cx - wHalf, y0 + h, zWall + wallDir * 1, frameCol);
-  g.box(cx + wHalf + 1, y0, zWall, cx + wHalf + 3, y0 + h, zWall + wallDir * 1, frameCol);
-  // Slim 1-voxel bamboo vertical & horizontal lattice bars so warm stove glow shines cleanly through
-  for (let dx = -wHalf + 4; dx <= wHalf - 4; dx += 5) {
+  g.box(cx - wHalf - sc(2), y0 - sc(2), zWall, cx + wHalf + sc(3), y0, zWall + wallDir * 1, frameCol);
+  g.box(cx - wHalf - sc(2), y0 + h, zWall, cx + wHalf + sc(3), y0 + h + sc(2), zWall + wallDir * 1, frameCol);
+  g.box(cx - wHalf - sc(2), y0, zWall, cx - wHalf, y0 + h, zWall + wallDir * 1, frameCol);
+  g.box(cx + wHalf + 1, y0, zWall, cx + wHalf + sc(3), y0 + h, zWall + wallDir * 1, frameCol);
+  for (let dx = -wHalf + sc(4); dx <= wHalf - sc(4); dx += sc(5)) {
     g.box(cx + dx, y0, zWall, cx + dx, y0 + h, zWall, lashingCol);
   }
   g.box(cx - wHalf, y0 + Math.floor(h / 2), zWall, cx + wHalf + 1, y0 + Math.floor(h / 2), zWall, lashingCol);
 }
 
 function carveBambooWindowX(g, xWall, y0, cz, wHalf, h, frameCol, lashingCol, wallDir, glowCol) {
-  const xIn = Math.min(xWall, xWall - wallDir * 3);
-  const xOut = Math.max(xWall, xWall - wallDir * 3);
-  g.clearBox(xIn - 1, y0, cz - wHalf, xOut + 2, y0 + h, cz + wHalf + 1);
+  const xIn = Math.min(xWall, xWall - wallDir * sc(3));
+  const xOut = Math.max(xWall, xWall - wallDir * sc(3));
+  g.clearBox(xIn - 1, y0, cz - wHalf, xOut + sc(2), y0 + h, cz + wHalf + 1);
   if (glowCol) {
-    // 2-voxel-thick warm orange-amber emissive_lamp backing right behind the lattice (survives LOD1 & oblique angles)
-    const xG0 = Math.min(xWall - wallDir * 1, xWall - wallDir * 2);
-    const xG1 = Math.max(xWall - wallDir * 1, xWall - wallDir * 2);
+    const xG0 = Math.min(xWall - wallDir * 1, xWall - wallDir * sc(2));
+    const xG1 = Math.max(xWall - wallDir * 1, xWall - wallDir * sc(2));
     g.box(xG0, y0, cz - wHalf, xG1, y0 + h - 1, cz + wHalf, glowCol, 'emissive_lamp');
   }
-  g.box(xWall, y0 - 2, cz - wHalf - 2, xWall + wallDir * 1, y0, cz + wHalf + 3, frameCol);
-  g.box(xWall, y0 + h, cz - wHalf - 2, xWall + wallDir * 1, y0 + h + 2, cz + wHalf + 3, frameCol);
-  g.box(xWall, y0, cz - wHalf - 2, xWall + wallDir * 1, y0 + h, cz - wHalf, frameCol);
-  g.box(xWall, y0, cz + wHalf + 1, xWall + wallDir * 1, y0 + h, cz + wHalf + 3, frameCol);
-  for (let dz = -wHalf + 4; dz <= wHalf - 4; dz += 5) {
+  g.box(xWall, y0 - sc(2), cz - wHalf - sc(2), xWall + wallDir * 1, y0, cz + wHalf + sc(3), frameCol);
+  g.box(xWall, y0 + h, cz - wHalf - sc(2), xWall + wallDir * 1, y0 + h + sc(2), cz + wHalf + sc(3), frameCol);
+  g.box(xWall, y0, cz - wHalf - sc(2), xWall + wallDir * 1, y0 + h, cz - wHalf, frameCol);
+  g.box(xWall, y0, cz + wHalf + 1, xWall + wallDir * 1, y0 + h, cz + wHalf + sc(3), frameCol);
+  for (let dz = -wHalf + sc(4); dz <= wHalf - sc(4); dz += sc(5)) {
     g.box(xWall, y0, cz + dz, xWall, y0 + h, cz + dz, lashingCol);
   }
   g.box(xWall, y0 + Math.floor(h / 2), cz - wHalf, xWall, y0 + Math.floor(h / 2), cz + wHalf + 1, lashingCol);
@@ -323,235 +303,242 @@ function carveBambooWindowX(g, xWall, y0, cz, wHalf, h, frameCol, lashingCol, wa
 export function build(id = entryId, ctx = {}) {
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
 
-  const stiltTimber = 0x4b3522;
-  const rattanDark = 0x362415;
-  const bambooGreen = makeBambooWall(0x637a43, 0x829b58);
-  const bambooGold = 0xb59c5b;
-  const bambooDeck = 0x9b8248;
-  const thatchMain = 0x8e743c;
-  const thatchDark = 0x6b5528;
-  const palmGreen = 0x4b6a3b;
-  const clayTerracotta = paint('ashlar', 0x9a563b);
-  const lampGlow = 0xffe68a;
-  const emberCore = 0xffbd4f;
-  const emberEdge = 0xe87a24;
-  const winGlow = makeWarmWindowGlow(DECK_Y + 14, 16);
+  // Semantic material palette (1-voxel paint() sampling at 0.0625m)
+  const stiltTimber = paint('timber', 0x4b3522); // semantic: timber
+  const rattanDark = paint('timber', 0x362415); // semantic: timber
+  const bambooGreen = paint('timber', 0x748e4e); // semantic: timber
+  const bambooGold = paint('timber', 0xb59c5b); // semantic: timber
+  const bambooDeck = paint('timber', 0x9b8248); // semantic: timber
+  const thatchMain = paint('thatch', 0x8e743c); // semantic: thatch
+  const thatchDark = paint('thatch', 0x6b5528); // semantic: thatch
+  const palmGreen = paint('thatch', 0x4b6a3b); // semantic: thatch
+  const clayTerracotta = paint('ashlar', 0x9a563b); // semantic: ashlar
+  const lampGlow = 0xffe68a; // semantic: emissive_lamp
+  const emberCore = 0xffbd4f; // semantic: emissive_lamp
+  const emberEdge = 0xe87a24; // semantic: emissive_lamp
+  const winGlow = makeWarmWindowGlow(DECK_Y + sc(14), sc(16));
 
   // =========================================================================
   // 1. STILTED HARDWOOD PILINGS, DECK PLATFORM & SLOPED BAMBOO ACCESS STAIR
   // =========================================================================
-  // 4x4 grid of seasoned wetland hardwood stilts grounded flush at Y = 0..DECK_Y (12)
-  const stiltXs = [A - 2, A + 32, B - 35, B - 1];
-  const stiltZs = [C - 2, C + 32, D - 2, D + 13];
+  const stiltXs = [A - sc(2), A + sc(32), B - sc(35), B - 1];
+  const stiltZs = [C - sc(2), C + sc(32), D - sc(2), D + sc(13)];
   for (const sx of stiltXs) {
     for (const sz of stiltZs) {
-      g.box(sx, 0, sz, sx + 4, DECK_Y + 1, sz + 4, stiltTimber);
-      g.box(sx - 1, 0, sz - 1, sx + 5, 2, sz + 5, clayTerracotta);
-      g.box(sx - 1, 8, sz - 1, sx + 5, 10, sz + 5, rattanDark);
+      g.box(sx, 0, sz, sx + sc(4), DECK_Y + 1, sz + sc(4), stiltTimber);
+      g.box(sx - 1, 0, sz - 1, sx + sc(5), sc(2), sz + sc(5), clayTerracotta);
+      g.box(sx - 1, sc(8), sz - 1, sx + sc(5), sc(10), sz + sc(5), rattanDark);
     }
   }
-  // Under-deck longitudinal & transverse bamboo tie beams
   for (const sz of stiltZs) {
-    g.box(A - 2, 7, sz + 1, B + 3, 9, sz + 3, stiltTimber);
+    g.box(A - sc(2), sc(7), sz + 1, B + sc(3), sc(9), sz + sc(3), stiltTimber);
   }
   for (const sx of stiltXs) {
-    g.box(sx + 1, 7, C - 2, sx + 3, 9, D + 16, stiltTimber);
+    g.box(sx + 1, sc(7), C - sc(2), sx + sc(3), sc(9), D + sc(16), stiltTimber);
   }
-  // Raised woven-bamboo stilt floor platform + open South veranda (gy = 10..12)
-  g.box(A - 4, 10, C - 4, B + 5, DECK_Y + 1, D + 17, bambooDeck);
+  g.box(A - sc(4), sc(10), C - sc(4), B + sc(5), DECK_Y + 1, D + sc(17), bambooDeck);
 
-  // Stepped bamboo entrance ramp descending South from veranda (gz = D+17..D+29, gy = 12..0)
+  // Stepped bamboo entrance ramp descending South from veranda
   for (let step = 0; step < 6; step += 1) {
-    const sy = DECK_Y - step * 2;
-    const sz = D + 17 + step * 2;
-    g.box(MID - 11, 0, sz, MID + 12, sy, sz + 2, bambooGold);
-    g.box(MID - 12, 0, sz, MID - 10, sy + 6, sz + 2, stiltTimber);
-    g.box(MID + 11, 0, sz, MID + 13, sy + 6, sz + 2, stiltTimber);
+    const sy = DECK_Y - sc(step * 2);
+    const sz = D + sc(17 + step * 2);
+    g.box(MID - sc(11), 0, sz, MID + sc(12), sy, sz + sc(2), bambooGold);
+    g.box(MID - sc(12), 0, sz, MID - sc(10), sy + sc(6), sz + sc(2), stiltTimber);
+    g.box(MID + sc(11), 0, sz, MID + sc(13), sy + sc(6), sz + sc(2), stiltTimber);
   }
 
-  // Open South veranda bamboo posts & perimeter railings (well clear of central entrance!)
-  for (const px of [A - 2, A + 26, MID - 13, MID + 12, B - 28, B - 1]) {
-    g.box(px, DECK_Y + 1, D + 13, px + 3, PLATE - 2, D + 16, stiltTimber);
-    g.box(px - 1, DECK_Y + 10, D + 12, px + 4, DECK_Y + 12, D + 17, rattanDark);
+  for (const px of [A - sc(2), A + sc(26), MID - sc(13), MID + sc(12), B - sc(28), B - 1]) {
+    g.box(px, DECK_Y + 1, D + sc(13), px + sc(3), PLATE - sc(2), D + sc(16), stiltTimber);
+    g.box(px - 1, DECK_Y + sc(10), D + sc(12), px + sc(4), DECK_Y + sc(12), D + sc(17), rattanDark);
   }
-  // Veranda bamboo balustrades flanking entrance stair
-  g.box(A - 2, DECK_Y + 8, D + 14, MID - 12, DECK_Y + 10, D + 16, bambooGold);
-  g.box(MID + 13, DECK_Y + 8, D + 14, B + 2, DECK_Y + 10, D + 16, bambooGold);
-  g.box(A - 3, DECK_Y + 8, D, A - 1, DECK_Y + 10, D + 15, bambooGold);
-  g.box(B + 2, DECK_Y + 8, D, B + 4, DECK_Y + 10, D + 15, bambooGold);
+  g.box(A - sc(2), DECK_Y + sc(8), D + sc(14), MID - sc(12), DECK_Y + sc(10), D + sc(16), bambooGold);
+  g.box(MID + sc(13), DECK_Y + sc(8), D + sc(14), B + sc(2), DECK_Y + sc(10), D + sc(16), bambooGold);
+  g.box(A - sc(3), DECK_Y + sc(8), D, A - 1, DECK_Y + sc(10), D + sc(15), bambooGold);
+  g.box(B + sc(2), DECK_Y + sc(8), D, B + sc(4), DECK_Y + sc(10), D + sc(15), bambooGold);
 
   // =========================================================================
-  // 2. PURE EMPTY 1-STORY BUNDLED-BAMBOO HUT SHELL (gy = DECK_Y..PLATE)
+  // 2. PURE EMPTY 1-STORY BUNDLED-BAMBOO HUT SHELL & ARCHITECTURAL RELIEF
   // =========================================================================
   g.box(A, DECK_Y, C, B + 1, PLATE + 1, D + 1, bambooGreen);
-  // Carve genuinely hollow empty interior (zero baked firepits or fish baskets!)
-  g.clearBox(A + 3, DECK_Y + 1, C + 3, B - 2, PLATE - 1, D - 2);
+  g.clearBox(A + sc(3), DECK_Y + 1, C + sc(3), B - sc(2), PLATE - 1, D - sc(2));
 
-  // Four-sided bundled vertical bamboo structural pilasters & horizontal rattan tie bands
-  for (const bx of [A, A + 28, MID - 14, MID + 12, B - 30, B - 2]) {
-    g.box(bx, DECK_Y, D, bx + 3, PLATE + 1, D + 3, bambooGold);
-    g.box(bx, DECK_Y, C - 2, bx + 3, PLATE + 1, C + 1, bambooGold);
+  for (const bx of [A, A + sc(28), MID - sc(14), MID + sc(12), B - sc(30), B - sc(2)]) {
+    g.box(bx, DECK_Y, D, bx + sc(3), PLATE + 1, D + sc(3), bambooGold);
+    g.box(bx, DECK_Y, C - sc(2), bx + sc(3), PLATE + 1, C + 1, bambooGold);
   }
-  for (const bz of [C, C + 24, D - 26, D - 2]) {
-    g.box(A - 2, DECK_Y, bz, A + 1, PLATE + 1, bz + 3, bambooGold);
-    g.box(B, DECK_Y, bz, B + 3, PLATE + 1, bz + 3, bambooGold);
+  for (const bz of [C, C + sc(24), D - sc(26), D - sc(2)]) {
+    g.box(A - sc(2), DECK_Y, bz, A + 1, PLATE + 1, bz + sc(3), bambooGold);
+    g.box(B, DECK_Y, bz, B + sc(3), PLATE + 1, bz + sc(3), bambooGold);
   }
-  for (const ty of [DECK_Y + 14, PLATE - 3]) {
-    g.box(A - 2, ty, C - 2, B + 3, ty + 2, D + 3, rattanDark);
-    g.clearBox(A + 3, ty, C + 3, B - 2, ty + 2, D - 2);
+  for (const ty of [DECK_Y + sc(14), PLATE - sc(3)]) {
+    g.box(A - sc(2), ty, C - sc(2), B + sc(3), ty + sc(2), D + sc(3), rattanDark);
+    g.clearBox(A + sc(3), ty, C + sc(3), B - sc(2), ty + sc(2), D - sc(2));
   }
 
+  // ArchitecturalRelief: stepped bamboo-and-terracotta doorway piers & arched tribal lintel
+  const doorHalfW = Math.floor(DOOR_W_CELLS / 2); // 13
+  const frontWall = wallFrame(g, 'front', D);
+  steppedPier(frontWall, {
+    center: MID - doorHalfW - 4,
+    base: DECK_Y + 1,
+    spring: DECK_Y + DOOR_H_CELLS,
+    half: 3,
+    stone: stiltTimber,
+    trim: clayTerracotta,
+  });
+  steppedPier(frontWall, {
+    center: MID + doorHalfW + 4,
+    base: DECK_Y + 1,
+    spring: DECK_Y + DOOR_H_CELLS,
+    half: 3,
+    stone: stiltTimber,
+    trim: clayTerracotta,
+  });
+  archRing(frontWall, {
+    center: MID,
+    spring: DECK_Y + DOOR_H_CELLS - 10,
+    radius: doorHalfW,
+    thickness: 4,
+    depth: 3,
+    stone: bambooGold,
+    joint: rattanDark,
+    key: clayTerracotta,
+  });
+
   // =========================================================================
-  // 3. MAIN ENTRANCE PORTAL (True Hollowed, 1.60m wide x 2.40m tall, Unobstructed)
+  // 3. MAIN ENTRANCE PORTAL (True Hollowed, Unobstructed)
   // =========================================================================
-  const doorHalfW = Math.floor(DOOR_W_CELLS / 2); // 10
-  g.clearBox(MID - doorHalfW, DECK_Y + 1, D - 4, MID + doorHalfW, DECK_Y + DOOR_H_CELLS + 1, D + 6);
-  // Bundled bamboo portal jambs, rattan lintel & carved tribal totem plaque
-  g.box(MID - doorHalfW - 3, DECK_Y + 1, D, MID - doorHalfW, DECK_Y + DOOR_H_CELLS + 3, D + 3, stiltTimber);
-  g.box(MID + doorHalfW, DECK_Y + 1, D, MID + doorHalfW + 3, DECK_Y + DOOR_H_CELLS + 3, D + 3, stiltTimber);
-  g.box(MID - doorHalfW - 3, DECK_Y + DOOR_H_CELLS + 1, D, MID + doorHalfW + 3, DECK_Y + DOOR_H_CELLS + 4, D + 4, rattanDark);
-  // Lizardfolk tribal smokehouse wood-and-terracotta crest (`text_bamboo_totem_plaque`)
-  g.box(MID - 8, DECK_Y + DOOR_H_CELLS + 4, D + 1, MID + 8, DECK_Y + DOOR_H_CELLS + 8, D + 4, clayTerracotta);
-  g.box(MID - 5, DECK_Y + DOOR_H_CELLS + 5, D + 2, MID + 5, DECK_Y + DOOR_H_CELLS + 7, D + 4, bambooGold);
+  g.clearBox(MID - doorHalfW, DECK_Y + 1, D - sc(4), MID + doorHalfW, DECK_Y + DOOR_H_CELLS + 1, D + sc(6));
+  g.box(MID - doorHalfW - sc(3), DECK_Y + 1, D, MID - doorHalfW, DECK_Y + DOOR_H_CELLS + sc(3), D + sc(3), stiltTimber);
+  g.box(MID + doorHalfW, DECK_Y + 1, D, MID + doorHalfW + sc(3), DECK_Y + DOOR_H_CELLS + sc(3), D + sc(3), stiltTimber);
+  g.box(MID - doorHalfW - sc(3), DECK_Y + DOOR_H_CELLS + 1, D, MID + doorHalfW + sc(3), DECK_Y + DOOR_H_CELLS + sc(4), D + sc(4), rattanDark);
+  g.box(MID - sc(8), DECK_Y + DOOR_H_CELLS + sc(4), D + 1, MID + sc(8), DECK_Y + DOOR_H_CELLS + sc(8), D + sc(4), clayTerracotta);
+  g.box(MID - sc(5), DECK_Y + DOOR_H_CELLS + sc(5), D + sc(2), MID + sc(5), DECK_Y + DOOR_H_CELLS + sc(7), D + sc(4), bambooGold);
 
   // =========================================================================
   // 4. REAL NAMED MOVABLE SUBMESH #1: `bamboo_hut_drying_arm`
   // =========================================================================
   const ARM_KEY = 'bamboo_hut_drying_arm';
-  const armX = B - 14;
-  const armY = 38;
-  const armZ = D + 13;
-  // Pivoting cantilevered bamboo smoking/drying swing arm (pure empty rack, zero baked fish!)
-  g.box(armX - 1, armY - 4, armZ, armX + 2, armY + 5, armZ + 3, rattanDark, ARM_KEY);
-  g.box(armX - 16, armY + 2, armZ + 1, armX + 2, armY + 4, armZ + 3, bambooGold, ARM_KEY);
-  g.box(armX - 14, armY - 3, armZ + 1, armX, armY - 1, armZ + 3, bambooGold, ARM_KEY);
-  // Diagonal brace strut & empty rattan suspension loops
-  g.box(armX - 12, armY - 1, armZ + 1, armX - 10, armY + 2, armZ + 3, rattanDark, ARM_KEY);
-  g.box(armX - 6, armY - 1, armZ + 1, armX - 4, armY + 2, armZ + 3, rattanDark, ARM_KEY);
+  const armX = B - sc(14);
+  const armY = sc(38);
+  const armZ = D + sc(13);
+  g.box(armX - 1, armY - sc(4), armZ, armX + sc(2), armY + sc(5), armZ + sc(3), rattanDark, ARM_KEY);
+  g.box(armX - sc(16), armY + sc(2), armZ + 1, armX + sc(2), armY + sc(4), armZ + sc(3), bambooGold, ARM_KEY);
+  g.box(armX - sc(14), armY - sc(3), armZ + 1, armX, armY - 1, armZ + sc(3), bambooGold, ARM_KEY);
+  g.box(armX - sc(12), armY - 1, armZ + 1, armX - sc(10), armY + sc(2), armZ + sc(3), rattanDark, ARM_KEY);
+  g.box(armX - sc(6), armY - 1, armZ + 1, armX - sc(4), armY + sc(2), armZ + sc(3), rattanDark, ARM_KEY);
 
   // =========================================================================
   // 5. FOUR-SIDED BAMBOO LATTICE WINDOWS & COMPLIANT `glassPanes`
   // =========================================================================
   const glassPanes = [];
 
-  // South front flanking bamboo-lattice windows (well clear of central doorway!)
-  for (const wx of [A + 16, B - 16]) {
-    carveBambooWindowZ(g, wx, DECK_Y + 14, D, 7, 16, bambooGold, rattanDark, 1, winGlow);
+  for (const wx of [A + sc(16), B - sc(16)]) {
+    carveBambooWindowZ(g, wx, DECK_Y + sc(14), D, sc(7), sc(16), bambooGold, rattanDark, 1, winGlow);
     glassPanes.push(Object.freeze({
-      position: Object.freeze([toLocalX(wx), toLocalY(DECK_Y + 22), toLocalZ(D)]),
-      size: Object.freeze([+(14 * VS).toFixed(4), +(14 * VS).toFixed(4)]),
+      position: Object.freeze([toLocalX(wx), toLocalY(DECK_Y + sc(22)), toLocalZ(D)]),
+      size: Object.freeze([+(sc(14) * VS).toFixed(4), +(sc(14) * VS).toFixed(4)]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0xffe099,
       opacity: 0.16,
     }));
   }
-  // North rear bamboo-lattice windows (2 bays)
-  for (const wx of [A + 28, B - 28]) {
-    carveBambooWindowZ(g, wx, DECK_Y + 14, C, 8, 16, bambooGold, rattanDark, -1, winGlow);
+  for (const wx of [A + sc(28), B - sc(28)]) {
+    carveBambooWindowZ(g, wx, DECK_Y + sc(14), C, sc(8), sc(16), bambooGold, rattanDark, -1, winGlow);
     glassPanes.push(Object.freeze({
-      position: Object.freeze([toLocalX(wx), toLocalY(DECK_Y + 22), toLocalZ(C)]),
-      size: Object.freeze([+(16 * VS).toFixed(4), +(14 * VS).toFixed(4)]),
+      position: Object.freeze([toLocalX(wx), toLocalY(DECK_Y + sc(22)), toLocalZ(C)]),
+      size: Object.freeze([+(sc(16) * VS).toFixed(4), +(sc(14) * VS).toFixed(4)]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0xffe099,
       opacity: 0.16,
     }));
   }
-  // West (-X = A) & East (+X = B) side bamboo-lattice windows
-  carveBambooWindowX(g, A, DECK_Y + 14, MID_Z, 8, 16, bambooGold, rattanDark, -1, winGlow);
+  carveBambooWindowX(g, A, DECK_Y + sc(14), MID_Z, sc(8), sc(16), bambooGold, rattanDark, -1, winGlow);
   glassPanes.push(Object.freeze({
-    position: Object.freeze([toLocalX(A), toLocalY(DECK_Y + 22), toLocalZ(MID_Z)]),
-    size: Object.freeze([+(16 * VS).toFixed(4), +(14 * VS).toFixed(4)]),
+    position: Object.freeze([toLocalX(A), toLocalY(DECK_Y + sc(22)), toLocalZ(MID_Z)]),
+    size: Object.freeze([+(sc(16) * VS).toFixed(4), +(sc(14) * VS).toFixed(4)]),
     rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
     tint: 0xffe099,
     opacity: 0.16,
   }));
-  carveBambooWindowX(g, B, DECK_Y + 14, MID_Z, 8, 16, bambooGold, rattanDark, 1, winGlow);
+  carveBambooWindowX(g, B, DECK_Y + sc(14), MID_Z, sc(8), sc(16), bambooGold, rattanDark, 1, winGlow);
   glassPanes.push(Object.freeze({
-    position: Object.freeze([toLocalX(B), toLocalY(DECK_Y + 22), toLocalZ(MID_Z)]),
-    size: Object.freeze([+(16 * VS).toFixed(4), +(14 * VS).toFixed(4)]),
+    position: Object.freeze([toLocalX(B), toLocalY(DECK_Y + sc(22)), toLocalZ(MID_Z)]),
+    size: Object.freeze([+(sc(16) * VS).toFixed(4), +(sc(14) * VS).toFixed(4)]),
     rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
     tint: 0xffe099,
     opacity: 0.16,
   }));
 
-  // Warm hanging woven-bamboo porch lanterns flanking the entrance stair (clear of doorway & drying arm)
   for (const [postX, armX0, armX1, lanX] of [
-    [MID - 13, MID - 17, MID - 12, MID - 16],
-    [MID + 12, MID + 13, MID + 17, MID + 16],
+    [MID - sc(13), MID - sc(17), MID - sc(12), MID - sc(16)],
+    [MID + sc(12), MID + sc(13), MID + sc(17), MID + sc(16)],
   ]) {
-    g.box(armX0, PLATE - 6, D + 14, armX1, PLATE - 5, D + 15, rattanDark);
-    g.box(postX, PLATE - 7, D + 13, postX + 2, PLATE - 5, D + 16, stiltTimber);
-    addBambooLantern(g, lanX, PLATE - 12, D + 15, rattanDark, lampGlow);
+    g.box(armX0, PLATE - sc(6), D + sc(14), armX1, PLATE - sc(5), D + sc(15), rattanDark);
+    g.box(postX, PLATE - sc(7), D + sc(13), postX + sc(2), PLATE - sc(5), D + sc(16), stiltTimber);
+    addBambooLantern(g, lanX, PLATE - sc(12), D + sc(15), rattanDark, lampGlow);
   }
-  // Flanking doorway wall lanterns & side eave lanterns (strictly inside roof overhang XZ bounds)
-  g.box(MID - 13, PLATE - 9, D + 1, MID - 11, PLATE - 8, D + 4, rattanDark);
-  addBambooLantern(g, MID - 12, PLATE - 14, D + 4, rattanDark, lampGlow);
-  g.box(MID + 11, PLATE - 9, D + 1, MID + 13, PLATE - 8, D + 4, rattanDark);
-  addBambooLantern(g, MID + 12, PLATE - 14, D + 4, rattanDark, lampGlow);
-  g.box(A - 4, PLATE - 4, MID_Z - 1, A, PLATE - 3, MID_Z + 1, rattanDark);
-  addBambooLantern(g, A - 3, PLATE - 10, MID_Z, rattanDark, lampGlow);
-  g.box(B, PLATE - 4, MID_Z - 1, B + 4, PLATE - 3, MID_Z + 1, rattanDark);
-  addBambooLantern(g, B + 3, PLATE - 10, MID_Z, rattanDark, lampGlow);
-  // Interior doorway-facing warm hanging lantern & flush 2-voxel-thick sunken clay smokehouse ember grate
-  addBambooLantern(g, MID, PLATE - 10, D - 10, rattanDark, lampGlow);
-  g.box(MID - 6, DECK_Y - 1, MID_Z - 6, MID + 6, DECK_Y, MID_Z + 6, clayTerracotta);
-  g.box(MID - 4, DECK_Y - 1, MID_Z - 4, MID + 4, DECK_Y, MID_Z + 4, (x, _y, z) => (
-    Math.abs(x - MID) <= 2 && Math.abs(z - MID_Z) <= 2 ? lampGlow
+  g.box(MID - sc(13), PLATE - sc(9), D + 1, MID - sc(11), PLATE - sc(8), D + sc(4), rattanDark);
+  addBambooLantern(g, MID - sc(12), PLATE - sc(14), D + sc(4), rattanDark, lampGlow);
+  g.box(MID + sc(11), PLATE - sc(9), D + 1, MID + sc(13), PLATE - sc(8), D + sc(4), rattanDark);
+  addBambooLantern(g, MID + sc(12), PLATE - sc(14), D + sc(4), rattanDark, lampGlow);
+  g.box(A - sc(4), PLATE - sc(4), MID_Z - 1, A, PLATE - sc(3), MID_Z + 1, rattanDark);
+  addBambooLantern(g, A - sc(3), PLATE - sc(10), MID_Z, rattanDark, lampGlow);
+  g.box(B, PLATE - sc(4), MID_Z - 1, B + sc(4), PLATE - sc(3), MID_Z + 1, rattanDark);
+  addBambooLantern(g, B + sc(3), PLATE - sc(10), MID_Z, rattanDark, lampGlow);
+  addBambooLantern(g, MID, PLATE - sc(10), D - sc(10), rattanDark, lampGlow);
+  g.box(MID - sc(6), DECK_Y - 1, MID_Z - sc(6), MID + sc(6), DECK_Y, MID_Z + sc(6), clayTerracotta);
+  g.box(MID - sc(4), DECK_Y - 1, MID_Z - sc(4), MID + sc(4), DECK_Y, MID_Z + sc(4), (x, _y, z) => (
+    Math.abs(x - MID) <= sc(2) && Math.abs(z - MID_Z) <= sc(2) ? lampGlow
       : ((x + z) % 2 === 0 ? emberCore : emberEdge)
   ), 'emissive_lamp');
-  // Subtle rear eave lantern for balanced nighttime illumination
-  g.box(MID - 1, PLATE - 6, C - 4, MID + 1, PLATE - 5, C, rattanDark);
-  addBambooLantern(g, MID, PLATE - 12, C - 4, rattanDark, lampGlow);
+  g.box(MID - 1, PLATE - sc(6), C - sc(4), MID + 1, PLATE - sc(5), C, rattanDark);
+  addBambooLantern(g, MID, PLATE - sc(12), C - sc(4), rattanDark, lampGlow);
 
   // =========================================================================
   // 6. OVERHANGING PALM-THATCH HIP-AND-GABLE ROOF & `bamboo_hut_smoke_vent`
   // =========================================================================
-  const roofH = 34;
-  const roofPeakY = PLATE + roofH; // gy = 90
-  const halfSpanZ = 44;
+  const roofH = sc(34);
+  const roofPeakY = PLATE + roofH;
+  const halfSpanZ = sc(44);
   for (let dy = 0; dy <= roofH; dy += 1) {
     const insetZ = Math.round((dy / roofH) * halfSpanZ);
-    const insetX = dy < 16 ? Math.round((dy / 16) * 10) : 10;
-    const xL = A - 10 + insetX;
-    const xR = B + 11 - insetX;
-    const zF = C - 10 + insetZ;
-    const zB = D + 20 - insetZ;
+    const insetX = dy < sc(16) ? Math.round((dy / sc(16)) * sc(10)) : sc(10);
+    const xL = A - sc(10) + insetX;
+    const xR = B + sc(11) - insetX;
+    const zF = C - sc(10) + insetZ;
+    const zB = D + sc(20) - insetZ;
     if (zF > zB || xL > xR) break;
-    const col = dy % 4 === 0 ? palmGreen : (dy % 2 === 0 ? thatchDark : thatchMain);
-    g.box(xL, PLATE + dy, zF, xR, PLATE + dy + 2, zF + 4, col);
-    g.box(xL, PLATE + dy, zB - 4, xR, PLATE + dy + 2, zB + 1, col);
-    // Hip end skirts for lower half, then ventilated bamboo gable triangles above
-    if (dy < 16) {
-      g.box(xL, PLATE + dy, zF, xL + 4, PLATE + dy + 2, zB + 1, col);
-      g.box(xR - 4, PLATE + dy, zF, xR, PLATE + dy + 2, zB + 1, col);
-    } else if (zF + 4 < zB - 4) {
-      g.box(xL, PLATE + dy, zF + 4, xL + 3, PLATE + dy + 1, zB - 4, bambooGold);
-      g.box(xR - 3, PLATE + dy, zF + 4, xR, PLATE + dy + 1, zB - 4, bambooGold);
+    const col = dy % 5 === 0 ? palmGreen : (dy % 2 === 0 ? thatchDark : thatchMain);
+    g.box(xL, PLATE + dy, zF, xR, PLATE + dy + sc(2), zF + sc(4), col);
+    g.box(xL, PLATE + dy, zB - sc(4), xR, PLATE + dy + sc(2), zB + 1, col);
+    if (dy < sc(16)) {
+      g.box(xL, PLATE + dy, zF, xL + sc(4), PLATE + dy + sc(2), zB + 1, col);
+      g.box(xR - sc(4), PLATE + dy, zF, xR, PLATE + dy + sc(2), zB + 1, col);
+    } else if (zF + sc(4) < zB - sc(4)) {
+      g.box(xL, PLATE + dy, zF + sc(4), xL + sc(3), PLATE + dy + 1, zB - sc(4), bambooGold);
+      g.box(xR - sc(3), PLATE + dy, zF + sc(4), xR, PLATE + dy + 1, zB - sc(4), bambooGold);
     }
   }
-  // Open central smoke-exhaust slot in roof ridge (gx = MID-12..MID+12, gz = MID_Z-4..MID_Z+4)
-  g.clearBox(MID - 12, roofPeakY - 4, MID_Z - 4, MID + 13, roofPeakY + 4, MID_Z + 5);
-  // Bamboo ridge pole & crossed tribal roof-horn finials at West & East gable peaks
-  g.box(A - 2, roofPeakY, MID_Z - 2, B + 3, roofPeakY + 2, MID_Z + 3, stiltTimber);
-  g.box(A - 3, roofPeakY + 1, MID_Z - 1, A, roofPeakY + 9, MID_Z + 2, bambooGold);
-  g.box(B + 1, roofPeakY + 1, MID_Z - 1, B + 4, roofPeakY + 9, MID_Z + 2, bambooGold);
+  g.clearBox(MID - sc(12), roofPeakY - sc(4), MID_Z - sc(4), MID + sc(13), roofPeakY + sc(4), MID_Z + sc(5));
+  g.box(A - sc(2), roofPeakY, MID_Z - sc(2), B + sc(3), roofPeakY + sc(2), MID_Z + sc(3), stiltTimber);
+  g.box(A - sc(3), roofPeakY + 1, MID_Z - 1, A, roofPeakY + sc(9), MID_Z + sc(2), bambooGold);
+  g.box(B + 1, roofPeakY + 1, MID_Z - 1, B + sc(4), roofPeakY + sc(9), MID_Z + sc(2), bambooGold);
 
-  // REAL NAMED MOVABLE SUBMESH #2: `bamboo_hut_smoke_vent` (gy = 92..100)
+  // REAL NAMED MOVABLE SUBMESH #2: `bamboo_hut_smoke_vent`
   const VENT_KEY = 'bamboo_hut_smoke_vent';
-  const vY = roofPeakY + 2; // 92
-  // Hinged bamboo louver support struts & pitched woven-bamboo smoke hood cover
-  g.box(MID - 12, vY, MID_Z - 4, MID - 10, vY + 4, MID_Z - 2, rattanDark, VENT_KEY);
-  g.box(MID + 11, vY, MID_Z - 4, MID + 13, vY + 4, MID_Z - 2, rattanDark, VENT_KEY);
-  g.box(MID - 12, vY, MID_Z + 3, MID - 10, vY + 4, MID_Z + 5, rattanDark, VENT_KEY);
-  g.box(MID + 11, vY, MID_Z + 3, MID + 13, vY + 4, MID_Z + 5, rattanDark, VENT_KEY);
-  g.box(MID - 14, vY + 3, MID_Z - 7, MID + 15, vY + 5, MID_Z + 8, thatchDark, VENT_KEY);
-  g.box(MID - 13, vY + 5, MID_Z - 5, MID + 14, vY + 7, MID_Z + 6, palmGreen, VENT_KEY);
-  g.box(MID - 12, vY + 7, MID_Z - 2, MID + 13, vY + 8, MID_Z + 3, bambooGold, VENT_KEY);
+  const vY = roofPeakY + sc(2);
+  g.box(MID - sc(12), vY, MID_Z - sc(4), MID - sc(10), vY + sc(4), MID_Z - sc(2), rattanDark, VENT_KEY);
+  g.box(MID + sc(11), vY, MID_Z - sc(4), MID + sc(13), vY + sc(4), MID_Z - sc(2), rattanDark, VENT_KEY);
+  g.box(MID - sc(12), vY, MID_Z + sc(3), MID - sc(10), vY + sc(4), MID_Z + sc(5), rattanDark, VENT_KEY);
+  g.box(MID + sc(11), vY, MID_Z + sc(3), MID + sc(13), vY + sc(4), MID_Z + sc(5), rattanDark, VENT_KEY);
+  g.box(MID - sc(14), vY + sc(3), MID_Z - sc(7), MID + sc(15), vY + sc(5), MID_Z + sc(8), thatchDark, VENT_KEY);
+  g.box(MID - sc(13), vY + sc(5), MID_Z - sc(5), MID + sc(14), vY + sc(7), MID_Z + sc(6), palmGreen, VENT_KEY);
+  g.box(MID - sc(12), vY + sc(7), MID_Z - sc(2), MID + sc(13), Math.min(GRID_H - 1, vY + sc(8)), MID_Z + sc(3), bambooGold, VENT_KEY);
 
-  // Propped-up Wetland Dyed Reed Sun-Blinds (angled outward so front glowing windows stay clearly visible)
   const clothParts = Object.freeze([
     Object.freeze({
-      position: Object.freeze([toLocalX(A + 16), toLocalY(PLATE - 5), toLocalZ(D + 16)]),
+      position: Object.freeze([toLocalX(A + sc(16)), toLocalY(PLATE - sc(5)), toLocalZ(D + sc(16))]),
       size: Object.freeze([1.4, 0.72]),
       rotation: Object.freeze([-1.05, 0, 0]),
       tint: 0x3b6e58,
@@ -560,7 +547,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.4,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(B - 16), toLocalY(PLATE - 5), toLocalZ(D + 16)]),
+      position: Object.freeze([toLocalX(B - sc(16)), toLocalY(PLATE - sc(5)), toLocalZ(D + sc(16))]),
       size: Object.freeze([1.4, 0.72]),
       rotation: Object.freeze([-1.05, 0, 0]),
       tint: 0x3b6e58,
@@ -575,7 +562,7 @@ export function build(id = entryId, ctx = {}) {
       node: VENT_KEY,
       mode: 'rotate',
       axis: Object.freeze([1, 0, 0]),
-      pivot: Object.freeze([toLocalX(MID), toLocalY(vY + 2), toLocalZ(MID_Z)]),
+      pivot: Object.freeze([toLocalX(MID), toLocalY(vY + sc(2)), toLocalZ(MID_Z)]),
       amplitude: 0.48,
       speed: 0.35,
     }),
@@ -602,7 +589,6 @@ export function build(id = entryId, ctx = {}) {
     kineticParts,
   });
 
-  // Bind named movable submesh buffers & children so getObjectByName(node) hits 100%
   if (Array.isArray(handle.object3D?.buffers)) {
     for (let i = 0; i < handle.object3D.buffers.length; i += 1) {
       const buf = handle.object3D.buffers[i];

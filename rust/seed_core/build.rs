@@ -1,0 +1,204 @@
+//! Compile-time once-registration manifest for `seed_core` (Blueprint §3.3).
+//!
+//! Emits `OUT_DIR/generated_modules.rs` with conditional `#[path = "..."] pub mod <name>;`
+//! entries ONLY for future blueprint modules that already exist on disk and are not
+//! explicitly declared in `src/lib.rs`, together with `INSTALLED_TICKETS`.
+//! Never writes to `src/`, never generates stub implementations, and never performs I/O outside `OUT_DIR`.
+
+use std::collections::BTreeSet;
+use std::env;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+/// Pre-registered M2/M3/M4 `C:` module manifest: `(module_name, ticket_id)`.
+/// M1 modules explicitly declared in `src/lib.rs` are skipped automatically.
+const FUTURE_CORE_MODULES: &[(&str, &str)] = &[
+    // M2 physical world, fluid, destruction, weather, cloth, acoustics, streaming
+    ("cvox", "202B"),
+    ("session_tx", "204A"),
+    ("water_budget", "205A"),
+    ("water_graph", "206A"),
+    ("shallow_water", "206A"),
+    ("fluid_tiles", "206B"),
+    ("fluid_boundary", "206B"),
+    ("fluid_exchange", "207A"),
+    ("fluid_reference", "207A"),
+    ("rigid_exchange", "208B"),
+    ("container_ports", "209A"),
+    ("hydro_magic", "209B"),
+    ("fracture", "211A"),
+    ("structure", "211A"),
+    ("voxel_edits", "211A"),
+    ("material", "212A"),
+    ("fire_front", "212A"),
+    ("surface_state", "212A"),
+    ("weather_cells", "212B"),
+    ("plant_cycle", "212B"),
+    ("cloth", "214A"),
+    ("acoustics", "214B"),
+    ("terrain_jobs", "215A"),
+    // M3 playable campaign, life simulation, quests, multiplayer, replay
+    ("launch", "301A"),
+    ("registry", "301B"),
+    ("rule_pack", "301B"),
+    ("inventory", "302A"),
+    ("leases", "302A"),
+    ("atomic_scene", "302A"),
+    ("region_scheduler", "302B"),
+    ("nav_graph", "302B"),
+    ("dining", "303A"),
+    ("production", "303A"),
+    ("market", "303B"),
+    ("logistics", "303B"),
+    ("memory", "304A"),
+    ("rumor", "304A"),
+    ("relationships", "304A"),
+    ("needs", "304B"),
+    ("daily_jobs", "304B"),
+    ("resident_authority", "305A"),
+    ("resident_actions", "305A"),
+    ("raid_seats", "305B"),
+    ("companion", "305B"),
+    ("growth", "306A"),
+    ("factions", "306B"),
+    ("warfront", "306B"),
+    ("campaign", "306B"),
+    ("quest_graph", "307A"),
+    ("world_life", "307B"),
+    ("estate", "307B"),
+    ("harvest", "307B"),
+    ("trade_routes", "307B"),
+    ("deepwell", "308A"),
+    ("apex", "308A"),
+    ("loot", "308A"),
+    ("campaign_rewards", "308A"),
+    ("raid_planner", "308B"),
+    ("formation", "308B"),
+    ("action_timeline", "309A"),
+    ("combat_rules", "309A"),
+    ("encounter", "309A"),
+    ("dialogue_policy", "309B"),
+    ("room_kit", "311A"),
+    ("room_layout", "311A"),
+    ("body_capability", "311B"),
+    ("outfit", "313A"),
+    ("room_protocol", "314B"),
+    ("audience", "314B"),
+    ("resident_stream", "314B"),
+    ("replication", "314B"),
+    ("host_arbitration", "315B"),
+    ("reconnect", "315B"),
+    ("command_guard", "315B"),
+    ("region_transfer", "317A"),
+    ("world_checkpoint", "317A"),
+    ("sim_log", "317A"),
+    ("campaign_replay", "319B"),
+    // M4 world coordinates, city grading, save migration, rollback
+    ("world_space", "406B"),
+    ("origin_shift", "406B"),
+    ("city_grading", "407A"),
+    ("terrain_blend", "407A"),
+    ("drainage", "407A"),
+    ("complex_fit", "407B"),
+    ("city_routes", "408A"),
+    ("urban_services", "408A"),
+    ("save_codec", "411A"),
+    ("save_migration", "411A"),
+    ("legacy_ids", "411A"),
+    ("rollback", "411B"),
+    ("ledger_reconcile", "411B"),
+    ("world_branch", "411B"),
+];
+
+fn main() {
+    if let Err(err) = generate() {
+        eprintln!("seed_core build.rs error: {err}");
+        std::process::exit(1);
+    }
+}
+
+fn parse_explicit_mods(lib_rs_path: &Path) -> io::Result<BTreeSet<String>> {
+    let content = fs::read_to_string(lib_rs_path)?;
+    let mut declared = BTreeSet::new();
+    for line in content.lines() {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("pub mod ") {
+            if let Some(name) = rest.strip_suffix(';') {
+                let clean = name.trim();
+                if !clean.is_empty() {
+                    declared.insert(clean.to_string());
+                }
+            }
+        }
+    }
+    Ok(declared)
+}
+
+fn generate() -> io::Result<()> {
+    println!("cargo:rerun-if-changed=src");
+    println!("cargo:rerun-if-changed=build.rs");
+
+    let manifest_dir = env::var("CARGO_MANIFEST_DIR")
+        .map(PathBuf::from)
+        .map_err(|err| io::Error::new(io::ErrorKind::NotFound, err))?;
+    let out_dir = env::var("OUT_DIR")
+        .map(PathBuf::from)
+        .map_err(|err| io::Error::new(io::ErrorKind::NotFound, err))?;
+
+    let src_dir = manifest_dir.join("src");
+    let explicit_mods = parse_explicit_mods(&src_dir.join("lib.rs"))?;
+
+    let mut out = String::new();
+    out.push_str("// Auto-generated by rust/seed_core/build.rs. Do not edit manually.\n");
+
+    let mut emitted_mods: BTreeSet<&str> = BTreeSet::new();
+    let mut installed_tickets: Vec<&str> = Vec::new();
+    let mut ticket_set: BTreeSet<&str> = BTreeSet::new();
+    let mut registered_pairs: Vec<(&str, &str)> = Vec::new();
+
+    if ticket_set.insert("201A") {
+        installed_tickets.push("201A");
+    }
+
+    for &(module_name, ticket) in FUTURE_CORE_MODULES {
+        let file_path = src_dir.join(format!("{module_name}.rs"));
+        if !file_path.is_file() {
+            continue;
+        }
+        if explicit_mods.contains(module_name) {
+            continue;
+        }
+        if !emitted_mods.insert(module_name) {
+            continue;
+        }
+
+        let normalized_path = file_path.to_string_lossy().replace('\\', "/");
+        out.push_str(&format!(
+            "#[path = {:?}]\npub mod {module_name};\n",
+            normalized_path
+        ));
+        registered_pairs.push((module_name, ticket));
+        if ticket_set.insert(ticket) {
+            installed_tickets.push(ticket);
+        }
+    }
+
+    out.push_str("\n/// Ticket identifiers whose compiled `seed_core` modules are installed.\n");
+    out.push_str("pub const INSTALLED_TICKETS: &[&str] = &[\n");
+    for ticket in &installed_tickets {
+        out.push_str(&format!("    {:?},\n", ticket));
+    }
+    out.push_str("];\n");
+
+    out.push_str("\n/// Dynamically included `(module_name, ticket_id)` pairs from `build.rs`.\n");
+    out.push_str("pub const REGISTERED_CORE_MODULES: &[(&str, &str)] = &[\n");
+    for &(module_name, ticket) in &registered_pairs {
+        out.push_str(&format!("    ({:?}, {:?}),\n", module_name, ticket));
+    }
+    out.push_str("];\n");
+
+    let target_file = out_dir.join("generated_modules.rs");
+    fs::write(target_file, out)?;
+    Ok(())
+}

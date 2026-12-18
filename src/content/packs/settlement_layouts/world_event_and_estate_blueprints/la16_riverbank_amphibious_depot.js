@@ -25,7 +25,7 @@
  * smooth Three.js primitives, zero fake `emissive_glass` voxels, zero baked water voxels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_blp_riverbank_amphibious_depot';
@@ -193,31 +193,31 @@ export const interiorMeta = Object.freeze({
 
 // Whitebirch riverside timber-and-stone palette (from estateAndBranchBlueprints & mastercraftPart2)
 const PAL = Object.freeze({
-  riverBedA: 0x3a434a,
+  riverBedA: paint('ashlar', 0x3a434a),
   riverBedB: 0x4c5861,
-  tideMossA: 0x2f5a44,
-  tideMossB: 0x417358,
-  quayDark: 0x5c6369,
-  quayMid: 0x767d82,
-  quayLight: 0x959ca1,
-  ashlarA: 0xc8c4b8,
-  ashlarB: 0xb7b2a4,
-  birchPlasterA: 0xe6dfd0,
-  birchPlasterB: 0xd6cebe,
-  timberDark: 0x4a3220,
-  timberMid: 0x6e4a2f,
-  timberLight: 0x8f6542,
-  plankDeck: 0x9c724c,
-  roofSlateA: 0x365269,
-  roofSlateB: 0x2b4357,
-  roofRidge: 0x516e85,
-  shutterEmerald: 0x355c4d,
-  ironDark: 0x323842,
-  ironMid: 0x49515e,
-  brassMid: 0xb88b3a,
-  brassBright: 0xd9ad4e,
-  crateWood: 0xb08452,
-  ropeHemp: 0xc9b07d,
+  tideMossA: paint('scale', 0x2f5a44),
+  tideMossB: paint('scale', 0x417358),
+  quayDark: paint('ashlar', 0x5c6369),
+  quayMid: paint('ashlar', 0x767d82),
+  quayLight: paint('ashlar', 0x959ca1),
+  ashlarA: paint('ashlar', 0xc8c4b8),
+  ashlarB: paint('ashlar', 0xb7b2a4),
+  birchPlasterA: paint('plaster', 0xe6dfd0),
+  birchPlasterB: paint('plaster', 0xd6cebe),
+  timberDark: paint('timber', 0x4a3220),
+  timberMid: paint('timber', 0x6e4a2f),
+  timberLight: paint('timber', 0x8f6542),
+  plankDeck: paint('timber', 0x9c724c),
+  roofSlateA: paint('tile', 0x365269),
+  roofSlateB: paint('tile', 0x2b4357),
+  roofRidge: paint('tile', 0x516e85),
+  shutterEmerald: paint('timber', 0x355c4d),
+  ironDark: paint('metal', 0x323842),
+  ironMid: paint('metal', 0x49515e),
+  brassMid: paint('metal', 0xb88b3a),
+  brassBright: paint('metal', 0xd9ad4e),
+  crateWood: paint('timber', 0xb08452),
+  ropeHemp: paint('silk', 0xc9b07d),
   lampGlow: 0xffebb8,
 });
 

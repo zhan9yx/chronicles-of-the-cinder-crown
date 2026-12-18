@@ -20,7 +20,8 @@
  *   kineticParts strictly empty
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 const VS = 1 / 16;
@@ -288,24 +289,23 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
   }
 }
 
+const P_GRANITE = paint('ashlar', 0x6f6358); // steppe_granite_plinth
+const P_FELT = paint('silk', 0xd6cab4); // steppe_wool_felt
+const P_SHINGLE = paint('tile', 0x524234); // timber_relay_shingle
+
 function pickGranite(x, y, z, coarse) {
   if (coarse || y < GRADE) return 0x64594e;
-  const h = hash3(x >> 3, y >> 2, z >> 3);
-  if (h < 72) return 0x564c44;
-  if (h < 185) return 0x6f6358;
-  return 0x817568;
+  return P_GRANITE(x, y, z);
 }
 
 function pickFelt(x, y, z, coarse) {
   if (coarse) return 0xd6cab4;
-  const h = hash3(x >> 3, y >> 3, z >> 3);
-  return h < 120 ? 0xdcd2be : 0xd0c4ac;
+  return P_FELT(x, y, z);
 }
 
 function pickShingle(x, y, z, coarse) {
   if (coarse) return 0x524234;
-  const h = hash3(x >> 2, y >> 1, z >> 2);
-  return h < 130 ? 0x4a3b2e : 0x5c4a3a;
+  return P_SHINGLE(x, y, z);
 }
 
 function buildStationVoxels(lodLevel) {

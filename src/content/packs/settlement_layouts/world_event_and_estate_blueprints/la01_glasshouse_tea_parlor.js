@@ -22,7 +22,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 const ID = 'c9_blp_glasshouse_tea_parlor';
@@ -68,29 +68,26 @@ function makeMicroVariants(baseHex) {
   ];
 }
 
-function stoneCourseBand(baseHex, altHex = null, stepY = 19, stepXZ = 22) {
-  const pA = makeMicroVariants(baseHex);
-  const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.89));
+function stoneCourseBand(baseHex, altHex = null, stepY = 19, _stepXZ = 22) {
+  const pA = paint('ashlar', baseHex);
+  const pB = paint('ashlar', altHex ?? shadeColorHex(baseHex, 0.89));
   return (x, y, z) => {
     const bandY = Math.floor(y / stepY);
-    const blk = Math.floor((x + (bandY & 1) * 11) / stepXZ) + Math.floor(z / stepXZ);
-    const pal = bandY % 5 === 0 ? pB : pA;
-    return pal[(bandY + blk) & 3];
+    return (bandY % 5 === 0 ? pB : pA)(x & ~63, y & ~63, z & ~63);
   };
 }
 
-function timberGrainBand(baseHex, stepY = 18, stepXZ = 22) {
-  const pal = makeMicroVariants(baseHex);
-  return (x, y, z) => pal[(Math.floor(y / stepY) + Math.floor(x / stepXZ) + Math.floor(z / stepXZ)) & 3];
+function timberGrainBand(baseHex, _stepY = 18, _stepXZ = 22) {
+  const fn = paint('timber', baseHex);
+  return (x, y, z) => fn(x & ~63, y & ~63, z & ~63);
 }
 
 function slateTileBand(baseHex, altHex = null) {
-  const pA = makeMicroVariants(baseHex);
-  const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.87));
+  const pA = paint('tile', baseHex);
+  const pB = paint('tile', altHex ?? shadeColorHex(baseHex, 0.87));
   return (x, y, z) => {
     const course = Math.floor(y / 14);
-    const pal = course % 5 === 0 ? pB : pA;
-    return pal[(Math.floor(x / 20) + Math.floor(z / 18) + course) & 3];
+    return (course % 5 === 0 ? pB : pA)(x & ~31, y & ~31, z & ~31);
   };
 }
 

@@ -28,7 +28,7 @@
  */
 
 import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_settle_landmark_deepwater_timber_jetty';
@@ -92,27 +92,28 @@ function makeMicroVariants(baseHex) {
 
 function stoneBand(baseHex, altHex = null) {
   const pA = makeMicroVariants(baseHex);
-  const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.88));
+  const pB = paint('ashlar', altHex ?? shadeColorHex(baseHex, 0.88));
   return (x, y, z) => {
     const bandY = Math.floor(y / 16);
+    if (bandY % 4 === 0) return pB(x, y, z);
     const blk = Math.floor((x + (bandY & 1) * 9) / 20) + Math.floor(z / 20);
-    const pal = bandY % 4 === 0 ? pB : pA;
-    return pal[(bandY + blk) & 1];
+    return pA[(bandY + blk) & 1];
   };
 }
 
 function timberBand(baseHex) {
   const pal = makeMicroVariants(baseHex);
-  return (x, y, z) => pal[(Math.floor(y / 16) + Math.floor(x / 18) + Math.floor(z / 18)) & 1];
+  const pTimber = paint('timber', baseHex);
+  return (x, y, z) => (((Math.floor(y / 16) + Math.floor(x / 18) + Math.floor(z / 18)) & 1) ? pTimber(x, y, z) : pal[0]);
 }
 
 function roofBand(baseHex, altHex = null) {
   const pA = makeMicroVariants(baseHex);
-  const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.84));
+  const pB = paint('tile', altHex ?? shadeColorHex(baseHex, 0.84));
   return (x, y, z) => {
     const course = Math.floor(y / 12);
-    const pal = course % 3 === 0 ? pB : pA;
-    return pal[(Math.floor(x / 18) + Math.floor(z / 18) + course) & 1];
+    if (course % 3 === 0) return pB(x, y, z);
+    return pA[(Math.floor(x / 18) + Math.floor(z / 18) + course) & 1];
   };
 }
 

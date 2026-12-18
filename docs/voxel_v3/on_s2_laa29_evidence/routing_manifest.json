@@ -1,0 +1,31 @@
+{
+  "wave": "LAA29",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c3_mf_bld_stilted_bamboo_apothecary_hall",
+      "relPath": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/la32_mf_bld_stilted_bamboo_apothecary_hall.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c3_sk_bld_falconer_relay_horse_station",
+      "relPath": "src/content/packs/cultures/neutral_steppe_nomad_khanate/la32_sk_bld_falconer_relay_horse_station.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c3_sk_bld_golden_horn_council_pavilion",
+      "relPath": "src/content/packs/cultures/neutral_steppe_nomad_khanate/la32_sk_bld_golden_horn_council_pavilion.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c4_pi_bld_canoehouse_outrigger_boathall",
+      "relPath": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/la34_canoehouse_outrigger_boathall.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

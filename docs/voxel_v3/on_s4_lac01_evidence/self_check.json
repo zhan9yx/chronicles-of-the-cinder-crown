@@ -1,0 +1,83 @@
+{
+  "wave": "LAC01",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c4_sk_bld_caravan_camel_wool_exchange",
+      "section": "D_LAC",
+      "relPath": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/la34_caravan_camel_wool_exchange.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 259440,
+      "vertsLod1": 103280,
+      "uniqueColors": 8770,
+      "sizeM": [
+        9.438,
+        10.563,
+        8.75
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c4_sk_prem_feltweaver_saddle_yurt_shop",
+      "section": "D_LAC",
+      "relPath": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/la34_feltweaver_saddle_yurt_shop.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 250040,
+      "vertsLod1": 81464,
+      "uniqueColors": 5965,
+      "sizeM": [
+        9.563,
+        9.25,
+        9.875
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c7_dw_camp_adit_supply_hearth",
+      "section": "D_LAC",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/la37_adit_supply_hearth.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 276176,
+      "vertsLod1": 120328,
+      "uniqueColors": 3798,
+      "sizeM": [
+        9.938,
+        9.375,
+        10.25
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c7_dw_camp_cliff_lee_shelter",
+      "section": "D_LAC",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/la37_cliff_lee_shelter.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 163316,
+      "vertsLod1": 81824,
+      "uniqueColors": 3519,
+      "sizeM": [
+        10.313,
+        9.063,
+        9.688
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    }
+  ]
+}

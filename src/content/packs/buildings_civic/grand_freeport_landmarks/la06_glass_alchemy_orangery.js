@@ -9,7 +9,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_fpt_glass_alchemy_orangery';
@@ -292,21 +293,21 @@ export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
   const glassSpecs = [];
 
-  // Palette: Freeport harbor warm sandstone + cast iron + bronze/copper + verdigris + lush botanicals
+  // Palette: 1-voxel paint() semantic materials (ashlar, forged_metal, brass, tile, timber, plaster, thatch)
   const plinthStone = coursedStone(0x7c7970, 0x949085);
-  const dwarfStone = coursedStone(0xb9b09e, 0xcfc6b4);
+  const dwarfStone = paint('ashlar', 0xc4bba9);
   const trimStone = solidTone(0xdfd8c8);
   const jointStone = solidTone(0x8c867a);
   const castIron = solidTone(0x2e3438);
-  const bronzeFrame = solidTone(0x8c6738);
-  const brightCopper = solidTone(0xb87342);
-  const verdigrisCopper = verdigrisTone(0x4b8779);
+  const bronzeFrame = paint('metal', 0x8c6738);
+  const brightCopper = paint('metal', 0xb87342);
+  const verdigrisCopper = paint('tile', 0x4b8779);
   const deepCopper = verdigrisTone(0x36665b);
   const timberDeck = floorTile(0x8f6b47);
   const hallTile = floorTile(0xa9a292);
   const richSoil = solidTone(0x4b3828);
-  const herbLeaf = foliageTone(0x397546);
-  const rareBloom = foliageTone(0x6fa85c);
+  const herbLeaf = paint('thatch', 0x397546);
+  const rareBloom = paint('thatch', 0x6fa85c);
 
   // 1. Deep Grounded Plinth (y = 0..GRADE, 100% solid to gy = 0)
   // Main conservatory foundation, buttress bases, entrance steps, and exterior planter retaining walls

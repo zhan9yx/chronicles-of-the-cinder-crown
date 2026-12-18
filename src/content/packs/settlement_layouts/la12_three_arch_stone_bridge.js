@@ -26,7 +26,7 @@
  */
 
 import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_settle_landmark_three_arch_stone_bridge';
@@ -91,18 +91,19 @@ function makeMicroVariants(baseHex) {
 
 function stoneBand(baseHex, altHex = null) {
   const pA = makeMicroVariants(baseHex);
-  const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.89));
+  const pB = paint('ashlar', altHex ?? shadeColorHex(baseHex, 0.89));
   return (x, y, z) => {
     const bandY = Math.floor(y / 14);
+    if (bandY % 4 === 0) return pB(x, y, z);
     const blk = Math.floor((x + (bandY & 1) * 9) / 20) + Math.floor(z / 20);
-    const pal = bandY % 4 === 0 ? pB : pA;
-    return pal[(bandY + blk) & 1];
+    return pA[(bandY + blk) & 1];
   };
 }
 
 function metalBand(baseHex) {
   const pal = makeMicroVariants(baseHex);
-  return (x, y, z) => pal[(Math.floor(y / 14) + Math.floor(x / 16) + Math.floor(z / 16)) & 1];
+  const pMetal = paint('metal', baseHex);
+  return (x, y, z) => (((Math.floor(y / 14) + Math.floor(x / 16) + Math.floor(z / 16)) & 1) ? pMetal(x, y, z) : pal[0]);
 }
 
 function makeMaterials() {

@@ -1,0 +1,10 @@
+{
+  "ticket": "204B",
+  "wave": 204,
+  "seat": "B",
+  "acceptance": "H+M",
+  "godot_cmds": [
+    "godot --headless --path godot --script res://tests/wp_204b.gd",
+    "godot --path godot --script res://tests/live_204b.gd -- --case 204b"
+  ]
+}

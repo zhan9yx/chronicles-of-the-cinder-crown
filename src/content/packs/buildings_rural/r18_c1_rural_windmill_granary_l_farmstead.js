@@ -33,13 +33,42 @@ import {
   paint,
   finish,
 } from '../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_rural_windmill_granary_l_farmstead';
 
-const VS = 0.10; // 100mm rural stone masonry, half-timber framing & windmill tower craft
-const GRID_W = 148; // 14.80m width
-const GRID_H = 138; // 13.80m height (2-story L-granary + octagonal windmill tower + cap + sails)
-const GRID_D = 128; // 12.80m depth (L-plan north barn + south-west loading wing + SE tower)
+const OLD_VS = 0.10; // 100mm baseline scale
+const VS = 0.0625; // 62.5mm unified fine-carve voxel scale
+const SCALE_S = OLD_VS / VS; // 1.6
+const GRID_W = 148; // 14.80m width (scaled -> 237 cells)
+const GRID_H = 138; // 13.80m height (scaled -> 221 cells)
+const GRID_D = 128; // 12.80m depth (scaled -> 205 cells)
+const SGRID_W = Math.round(GRID_W * SCALE_S);
+const SGRID_H = Math.round(GRID_H * SCALE_S);
+const SGRID_D = Math.round(GRID_D * SCALE_S);
+const sc0 = (v) => Math.round(v * SCALE_S);
+const sc1 = (v) => Math.round((v + 1) * SCALE_S) - 1;
+function makeScaledGrid(raw) {
+  return {
+    raw,
+    dimX: GRID_W,
+    dimY: GRID_H,
+    dimZ: GRID_D,
+    voxelSizeMeters: VS,
+    box(x0, y0, z0, x1, y1, z1, fill, opts) {
+      return raw.box(sc0(x0), sc0(y0), sc0(z0), sc1(x1), sc1(y1), sc1(z1), fill, opts);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      return raw.clearBox(sc0(x0), sc0(y0), sc0(z0), sc1(x1), sc1(y1), sc1(z1));
+    },
+    set(x, y, z, fill, opts) {
+      return raw.box(sc0(x), sc0(y), sc0(z), sc1(x), sc1(y), sc1(z), fill, opts);
+    },
+    clear(x, y, z) {
+      return raw.clearBox(sc0(x), sc0(y), sc0(z), sc1(x), sc1(y), sc1(z));
+    },
+  };
+}
 
 const GRADE = 0; // Flush ground seating at Y = 0
 const FLOOR2 = 34; // Story 1 ceiling = 3.40m
@@ -70,17 +99,17 @@ const COURT_DOOR_W_CELLS = 14; // 1.40m clear width (>= 1.20m)
 const COURT_DOOR_H_CELLS = 23; // 2.30m clear height (>= 2.10m)
 
 function toLocalX(gx) {
-  return +((gx - GRID_W * 0.5) * VS).toFixed(4);
+  return +((gx - GRID_W * 0.5) * OLD_VS).toFixed(4);
 }
 function toLocalY(gy) {
-  return +(gy * VS).toFixed(4);
+  return +(gy * OLD_VS).toFixed(4);
 }
 function toLocalZ(gz) {
-  return +((gz - GRID_D * 0.5) * VS).toFixed(4);
+  return +((gz - GRID_D * 0.5) * OLD_VS).toFixed(4);
 }
 
-const STORY1_M = +((FLOOR2 - GRADE) * VS).toFixed(4); // 3.40m
-const STORY2_M = +((PLATE - FLOOR2) * VS).toFixed(4); // 3.00m
+const STORY1_M = +((FLOOR2 - GRADE) * OLD_VS).toFixed(4); // 3.40m
+const STORY2_M = +((PLATE - FLOOR2) * OLD_VS).toFixed(4); // 3.00m
 
 export const facadePlan = Object.freeze({
   a: A,
@@ -306,9 +335,9 @@ export const spec = Object.freeze({
   groundOffsetY: 0,
   voxelSizeMeters: VS,
   dimensionsM: Object.freeze({
-    width: +(GRID_W * VS).toFixed(2),
-    height: +(GRID_H * VS).toFixed(2),
-    depth: +(GRID_D * VS).toFixed(2),
+    width: +(GRID_W * OLD_VS).toFixed(2),
+    height: +(GRID_H * OLD_VS).toFixed(2),
+    depth: +(GRID_D * OLD_VS).toFixed(2),
   }),
   doorClearanceM: Object.freeze({
     width: +(DOOR_W_CELLS * VS).toFixed(2),
@@ -385,16 +414,26 @@ function carveWindowEW(g, wallX, y0, y1, cz, halfW, matTimber, matSill) {
  * Lazy builder for `c1_rural_windmill_granary_l_farmstead`.
  */
 export function build(id = entryId, ctx = {}) {
-  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, {
+  const rawGrid = new VoxelCraftGrid(SGRID_W, SGRID_H, SGRID_D, {
     voxelSizeMeters: VS,
     defaultRoughness: 0.86,
   });
+  const g = makeScaledGrid(rawGrid);
 
-  // Horizontal-only course banding for crisp stone & plaster while preserving greedy face-merging
-  const fieldStoneBand = (_x, y, _z) => (Math.floor(y / 4) % 2 === 0 ? PAL.fieldStoneA : PAL.fieldStoneB);
-  const plasterBand = (_x, y, _z) => (Math.floor(y / 6) % 2 === 0 ? PAL.plasterMain : PAL.plasterWarm);
+  // semantic: rural_fieldstone_ashlar (1-voxel fine paint)
+  const fieldStoneBand = paint('ashlar', PAL.fieldStoneA);
+  // semantic: granary_lime_plaster (1-voxel fine paint)
+  const plasterBand = paint('plaster', PAL.plasterMain);
+  // semantic: corner_quoin_ashlar (1-voxel fine paint)
   const quoinAshlar = paint('ashlar', PAL.quoinStone);
+  // semantic: forged_mill_iron (1-voxel fine paint)
   const ironMetal = paint('metal', PAL.ironDark);
+  // semantic: weathered_barn_shingle_tile (1-voxel fine paint)
+  const shingleTile = paint('tile', PAL.shingleMain);
+  // semantic: dark_shingle_ridge_tile (1-voxel fine paint)
+  const shingleRidgeTile = paint('tile', PAL.shingleRidge);
+  // semantic: windmill_cap_shingle_tile (1-voxel fine paint)
+  const capShingleTile = paint('tile', PAL.capShingle);
 
   // =========================================================================
   // 1. FLUSH GROUND PLINTH & WALKABLE FLOORS (Y = 0..1)
@@ -516,8 +555,8 @@ export function build(id = entryId, ctx = {}) {
     const zS = D_MAIN + 4 - step;
     if (zN > zS) break;
     // Shingle slope planks
-    g.box(A - 4, ry, zN, B + 4, ry + 2, zN + 2, PAL.shingleMain);
-    g.box(A - 4, ry, zS - 2, B + 4, ry + 2, zS, PAL.shingleMain);
+    g.box(A - 4, ry, zN, B + 4, ry + 2, zN + 2, shingleTile);
+    g.box(A - 4, ry, zS - 2, B + 4, ry + 2, zS, shingleTile);
     // East & West gable infill walls
     if (step >= 4 && zN + 2 < zS - 2) {
       g.box(A, ry, zN + 2, A + T, ry + 1, zS - 2, plasterBand);
@@ -526,7 +565,7 @@ export function build(id = entryId, ctx = {}) {
   }
   // North barn ridge beam
   const NORTH_RIDGE_Y = PLATE + Math.floor(NORTH_HALF_SPAN * 0.92);
-  g.box(A - 5, NORTH_RIDGE_Y, NORTH_ROOF_MID_Z - 1, B + 5, NORTH_RIDGE_Y + 3, NORTH_ROOF_MID_Z + 1, PAL.shingleRidge);
+  g.box(A - 5, NORTH_RIDGE_Y, NORTH_ROOF_MID_Z - 1, B + 5, NORTH_RIDGE_Y + 3, NORTH_ROOF_MID_Z + 1, shingleRidgeTile);
 
   // West L-Wing North-South Pitched Gable Roof (running gz = NORTH_ROOF_MID_Z..D+4)
   const LWING_MID_X = Math.floor((A + W_EAST) / 2); // 42
@@ -536,15 +575,15 @@ export function build(id = entryId, ctx = {}) {
     const xW = A - 4 + step;
     const xE = W_EAST + 4 - step;
     if (xW > xE) break;
-    g.box(xW, ry, NORTH_ROOF_MID_Z, xW + 2, ry + 2, D + 4, PAL.shingleMain);
-    g.box(xE - 2, ry, NORTH_ROOF_MID_Z, xE, ry + 2, D + 4, PAL.shingleMain);
+    g.box(xW, ry, NORTH_ROOF_MID_Z, xW + 2, ry + 2, D + 4, shingleTile);
+    g.box(xE - 2, ry, NORTH_ROOF_MID_Z, xE, ry + 2, D + 4, shingleTile);
     // South gable infill wall
     if (step >= 4 && xW + 2 < xE - 2) {
       g.box(xW + 2, ry, D - T, xE - 2, ry + 1, D, plasterBand);
     }
   }
   const LWING_RIDGE_Y = PLATE + Math.floor(LWING_HALF_SPAN * 0.85);
-  g.box(LWING_MID_X - 1, LWING_RIDGE_Y, NORTH_ROOF_MID_Z, LWING_MID_X + 1, LWING_RIDGE_Y + 3, D + 5, PAL.shingleRidge);
+  g.box(LWING_MID_X - 1, LWING_RIDGE_Y, NORTH_ROOF_MID_Z, LWING_MID_X + 1, LWING_RIDGE_Y + 3, D + 5, shingleRidgeTile);
 
   // Keep both upper loft interiors clear beneath the pitched roofs
   g.clearBox(A + T + 1, FLOOR2 + 1, C + T + 1, B - T - 1, PLATE - 1, D_MAIN - T - 1);
@@ -621,7 +660,7 @@ export function build(id = entryId, ctx = {}) {
     for (let gx = TOWER_CX - rCap; gx <= TOWER_CX + rCap; gx++) {
       for (let gz = TOWER_CZ - rCap; gz <= TOWER_CZ + rCap; gz++) {
         if (inOctagon(gx, gz, TOWER_CX, TOWER_CZ, rCap)) {
-          g.set(gx, gy, gz, gy === TOWER_CAP_Y ? PAL.oakDark : PAL.capShingle);
+          g.set(gx, gy, gz, gy === TOWER_CAP_Y ? PAL.oakDark : capShingleTile);
         }
       }
     }
@@ -799,11 +838,40 @@ export function build(id = entryId, ctx = {}) {
     }),
   ]);
 
+  // Native 0.0625m ArchitecturalRelief on South Granary Loading Portal
+  const wfSouth = wallFrame(rawGrid, 'front', sc1(D));
+  archRing(wfSouth, {
+    center: sc0(DOOR_CX),
+    spring: sc0(16),
+    radius: Math.round(9 * SCALE_S),
+    thickness: Math.round(2 * SCALE_S),
+    depth: Math.round(2 * SCALE_S),
+    stone: quoinAshlar,
+    joint: PAL.plinthStone,
+    key: ironMetal,
+  });
+  steppedPier(wfSouth, {
+    center: sc0(DOOR_CX - 14),
+    base: sc0(2),
+    spring: sc0(FLOOR2 - 4),
+    half: Math.round(2 * SCALE_S),
+    stone: quoinAshlar,
+    trim: PAL.plinthStone,
+  });
+  steppedPier(wfSouth, {
+    center: sc0(DOOR_CX + 14),
+    base: sc0(2),
+    spring: sc0(FLOOR2 - 4),
+    half: Math.round(2 * SCALE_S),
+    stone: quoinAshlar,
+    trim: PAL.plinthStone,
+  });
+
   // Mandatory grid inspection hook
-  ctx.inspectGrid?.(g, 'root');
+  ctx.inspectGrid?.(rawGrid, 'root');
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
 
-  const handle = finish(id, g, effectiveCtx, {
+  const handle = finish(id, rawGrid, effectiveCtx, {
     roughness: 0.84,
     metalness: 0.14,
     groundOffsetY: 0,

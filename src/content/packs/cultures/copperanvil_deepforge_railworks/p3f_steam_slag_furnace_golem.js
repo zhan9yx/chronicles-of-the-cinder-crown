@@ -179,6 +179,8 @@ function makeMotionFit() {
   };
 }
 
+export const MOTION_FIT = Object.freeze(makeMotionFit());
+
 function applyFurnaceGolemMotion(n, t, clip) {
   const a = String(clip || 'idle').toLowerCase();
 
@@ -345,8 +347,7 @@ export function buildVisual(ctx = {}) {
 
   // 5. Dwarven Cast-Iron Furnace Helmet & Glowing Molten Visor Slit (head)
   part('head', 'neck', [0, 59, 1], [-10, 56, -8], [10, 72, 12], ({ point, rod, loft }) => {
-    loft(headProfile, -6, 10, helmSkin);
-    mouth.upper(loft);
+    loft(headProfile, -6, 10, mouth.upper);
 
     // Heavy overhanging dwarven riveted iron brow ridge
     box(point, -6, 65, 5, 6, 67, 10, pal.castIron);
@@ -368,7 +369,7 @@ export function buildVisual(ctx = {}) {
 
   // 6. Articulated Heated Steam Exhaust Furnace Jaw / Interlocking Iron Grate (jaw)
   part('jaw', 'head', jawHinge, [-6, 54, 2], [6, 61, 11], ({ point, loft }) => {
-    mouth.lower(loft);
+    loft(headProfile, 4, 10, mouth.lower);
     // Solid riveted iron furnace jaw grate backed by glowing ember slots (ensures robust LOD1)
     box(point, -5, 56, 5, 5, 59, 9, (x, y, z) => {
       if (z === 9 && Math.abs(x) <= 3 && (x % 2 === 0)) {
@@ -508,6 +509,7 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSize: VOXEL_SIZE,
   availableActions: AVAILABLE_ACTIONS,
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
   specialMaterialChannels: SPECIAL_MATERIAL_CHANNELS,
   buildVisual,
   createInstance,

@@ -1,0 +1,188 @@
+{
+  "baselineSha": "9be5610e20ac4fd4dc69bfbba74590eb731916d0",
+  "cases": [
+    {
+      "caseId": "catalog_canonical_ids_and_unknown_reject",
+      "expected": {
+        "cookingId": "cooking",
+        "cookingKnown": true,
+        "householdResolvedOk": true,
+        "householdResolvedProfessionId": "smithing",
+        "ids": [
+          "alchemy",
+          "baking",
+          "brewing",
+          "butchery",
+          "carpentry",
+          "cooking",
+          "dyeing",
+          "farming",
+          "fishing",
+          "herbalism",
+          "hunting",
+          "masonry",
+          "metallurgy",
+          "milling",
+          "mining",
+          "music",
+          "salt_making",
+          "smithing",
+          "tailoring",
+          "tinkering",
+          "veterinary"
+        ],
+        "totalCount": 21,
+        "unknownResult": null
+      },
+      "input": {
+        "householdId": "blacksmith",
+        "lookupIds": [
+          "cooking",
+          "nonexistent_craft"
+        ]
+      }
+    },
+    {
+      "caseId": "progress_completion_idempotent_and_forged_reject",
+      "expected": {
+        "firstCommit": {
+          "experience": 30,
+          "idempotentReplay": false,
+          "ok": true,
+          "professionId": "cooking",
+          "rank": 1
+        },
+        "forgedRejected": {
+          "ok": false,
+          "reason": "receipt_not_found"
+        },
+        "replay": {
+          "idempotentReplay": true,
+          "ok": true
+        }
+      },
+      "input": {
+        "commandIds": [
+          "cmd_cook_1",
+          "cmd_cook_1",
+          "cmd_missing_receipt"
+        ]
+      }
+    },
+    {
+      "caseId": "roster_activate_cooking_and_switch_fishing",
+      "expected": {
+        "initial": {
+          "activeProfessionId": null,
+          "canSelect": true,
+          "ok": true,
+          "recipeIds": [
+            "recipe_fish_stew",
+            "recipe_hearth_bread"
+          ],
+          "subclassId": "battle_master"
+        },
+        "selectCooking": {
+          "activeProfessionId": "cooking",
+          "ok": true,
+          "revision": 3
+        },
+        "selectFishing": {
+          "activeProfessionId": "fishing",
+          "ok": true,
+          "recipesPreserved": [
+            "recipe_fish_stew",
+            "recipe_hearth_bread"
+          ],
+          "revision": 4,
+          "subclassPreserved": "battle_master"
+        }
+      },
+      "input": {
+        "safeLocation": true,
+        "sequence": [
+          "cooking",
+          "fishing"
+        ]
+      }
+    },
+    {
+      "caseId": "roster_reject_unsafe_location_and_combat",
+      "expected": {
+        "inCombat": {
+          "ok": false,
+          "reason": "in_combat"
+        },
+        "unsafeLocation": {
+          "ok": false,
+          "reason": "unsafe_location"
+        }
+      },
+      "input": {
+        "attempts": [
+          "unsafe_location",
+          "in_combat"
+        ]
+      }
+    },
+    {
+      "caseId": "roster_reject_readonly_guest_and_passport_mismatch",
+      "expected": {
+        "passportMismatch": {
+          "ok": false,
+          "reason": "passport_mismatch"
+        },
+        "readOnlyGuest": {
+          "ok": false,
+          "reason": "read_only_guest"
+        }
+      },
+      "input": {
+        "attempts": [
+          "read_only_guest",
+          "passport_mismatch"
+        ]
+      }
+    },
+    {
+      "caseId": "resident_professions_source_resolution_and_reject",
+      "expected": {
+        "householdSmith": {
+          "kind": "exact",
+          "ok": true,
+          "professionId": "smithing"
+        },
+        "retiredTailor": {
+          "grantsCraftSkill": false,
+          "kind": "legacy_only",
+          "ok": true,
+          "professionId": null
+        },
+        "unknownSource": {
+          "ok": false,
+          "reason": "unmapped_id"
+        }
+      },
+      "input": {
+        "queries": [
+          {
+            "id": "retired_tailor",
+            "source": "actor_disposition"
+          },
+          {
+            "id": "blacksmith",
+            "source": "household"
+          },
+          {
+            "id": "unknown_trade",
+            "source": "household"
+          }
+        ],
+        "worldA": "world_d1616b98f138ea344a88",
+        "worldB": "world_4dde2da506ee47285a41"
+      }
+    }
+  ],
+  "module": "profession_roster",
+  "status": "recorded"
+}

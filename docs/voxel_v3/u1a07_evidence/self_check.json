@@ -1,0 +1,132 @@
+{
+  "wave": "U1A07",
+  "allPass": true,
+  "targetVS": 0.0625,
+  "results": [
+    {
+      "id": "c3_gh_bld_shiprib_cantilever_sailor_inn",
+      "modulePath": "src/content/packs/cultures/kingdom_greyharbor_south/p3b_c3_gh_bld_shiprib_cantilever_sailor_inn.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 81920,
+      "newVerts": 179236,
+      "lod1Verts": 72992,
+      "oldColors": 3213,
+      "newUniqueColors": 4202,
+      "oldSizeM": [
+        10.9,
+        11.1,
+        9
+      ],
+      "newSizeM": [
+        10.8125,
+        11.0625,
+        8.9375
+      ],
+      "maxBboxDevPct": 0.8,
+      "compactStructure": false
+    },
+    {
+      "id": "c3_it_bld_crenellated_signal_watchhouse",
+      "modulePath": "src/content/packs/cultures/marches_ironthorn/p3b_c3_it_bld_crenellated_signal_watchhouse.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 21672,
+      "newVerts": 136808,
+      "lod1Verts": 68984,
+      "oldColors": 652,
+      "newUniqueColors": 3649,
+      "oldSizeM": [
+        9.92,
+        10.48,
+        8.8
+      ],
+      "newSizeM": [
+        9.9375,
+        10.4375,
+        8.875
+      ],
+      "maxBboxDevPct": 0.85,
+      "compactStructure": true
+    },
+    {
+      "id": "c3_it_bld_smoked_larch_pelt_storehouse",
+      "modulePath": "src/content/packs/cultures/marches_ironthorn/p5b_smoked_larch_pelt_storehouse.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 116024,
+      "newVerts": 196332,
+      "lod1Verts": 101368,
+      "oldColors": 4207,
+      "newUniqueColors": 5821,
+      "oldSizeM": [
+        10,
+        9.3,
+        6.9
+      ],
+      "newSizeM": [
+        9.9375,
+        9.3125,
+        6.875
+      ],
+      "maxBboxDevPct": 0.63,
+      "compactStructure": false
+    },
+    {
+      "id": "c3_pi_bld_palm_thatch_pearl_diver_lodge",
+      "modulePath": "src/content/packs/cultures/pelagic_eight_isles/p3b_c3_pi_bld_palm_thatch_pearl_diver_lodge.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 52364,
+      "newVerts": 172688,
+      "lod1Verts": 86124,
+      "oldColors": 4167,
+      "newUniqueColors": 7652,
+      "oldSizeM": [
+        11.5,
+        8.9,
+        10.4
+      ],
+      "newSizeM": [
+        11.5,
+        8.875,
+        10.375
+      ],
+      "maxBboxDevPct": 0.28,
+      "compactStructure": false
+    },
+    {
+      "id": "c4_as_bld_celestial_sundial_scriptorium",
+      "modulePath": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p3b_c4_as_bld_celestial_sundial_scriptorium.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 88140,
+      "newVerts": 194636,
+      "lod1Verts": 109104,
+      "oldColors": 2155,
+      "newUniqueColors": 6667,
+      "oldSizeM": [
+        11.6,
+        11.36,
+        11.6
+      ],
+      "newSizeM": [
+        11.5625,
+        11.3125,
+        11.5
+      ],
+      "maxBboxDevPct": 0.86,
+      "compactStructure": false
+    }
+  ]
+}

@@ -1,24 +1,25 @@
 /**
  * @file src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_human_wheat_market_pavilion.js
- * Phase 4 Wave P4B20 (Cross-Seat neon01) Building Asset Upgrade:
+ * Unified Variant B (VS = 0.0625m) Building Asset Upgrade:
  * `c6_homeland_human_wheat_market_pavilion` - 麦穗集摊 (Golden-Wheat Village Market Pavilion).
  *
  * Morningstar Plains Village Market Pavilion & Granary Shed Architecture:
- *  - Grounded river-cobble courtyard apron and stepped fieldstone plinth (`9.60m x 7.36m x 8.32m`,
- *    VS = 0.08m, front +Z, `bufMinY === 0`, `groundOffsetY === 0`) supporting a rear moisture-proof
+ *  - Grounded river-cobble courtyard apron and stepped fieldstone plinth (VS = 0.0625m, S = 1.28,
+ *    front +Z, `bufMinY === 0`, `groundOffsetY === 0`) supporting a rear moisture-proof
  *    half-timbered granary & ledger room and a front open-timber village market arcade.
- *  - Warm terracotta clay-tile gable roof with oak bargeboards, stepped stone corner piers
- *    (`steppedPier`), arched granary doorway (`archRing`), 4 recessed shuttered mullioned windows
- *    (`glassPanes`), and a crimson-and-cream striped linen front awning canopy with 4 hanging
- *    striped cloth valances & harvest banners (`clothParts`, `pin: 'top'`).
+ *  - Warm terracotta clay-tile gable roof with oak bargeboards and 6.25cm eaves rafter tails,
+ *    stepped stone corner piers (`steppedPier`) on all four facades, arched granary doorway
+ *    (`archRing`), 4 recessed shuttered mullioned windows (`glassPanes`), and a crimson-and-cream
+ *    striped linen front awning canopy with 4 hanging striped cloth valances & harvest banners
+ *    (`clothParts`, `pin: 'top'`).
  *  - Twin front oak market counters stocked with wicker baskets of fresh milled flour, ruby orchard
  *    apples, golden wheat sheaves, and sweet wheat-ale casks, lit by 4 warm forged-iron eaves
- *    lanterns (`emissive_glow` 3x3x3 cores).
+ *    lanterns (`emissive_glow` cores).
  *  - East dry-carved fieldstone grain-rinse & horse-watering trough paired with strict v2
  *    `waterLayout` (1 pool `wheat_village_rinse_trough` + 1 timber eaves spout `pour` flow,
  *    ZERO static water voxels).
  *  - Walkable furnished rear granary with burlap flour-sack racks, harvest ledger desk with warm
- *    oil lamp (`emissive_glow` 2x2x2), and 12-slot oak grain-storage chest.
+ *    oil lamp (`emissive_glow`), and 12-slot oak grain-storage chest.
  *  - 3 real separable kinetic sub-meshes aligned to occupied bounds midpoint (zero double-offset):
  *    operable `wheat_pavilion_granary_door` (`actuator` + `travel: 'rotate'`), swinging
  *    `wheat_pavilion_market_sign` (`oscillate`), and `wheat_pavilion_rooster_vane` (`wind`).
@@ -41,38 +42,39 @@ import {
 
 export const entryId = 'c6_homeland_human_wheat_market_pavilion';
 
-const VS = 0.08; // 0.08m per voxel
-const W = 120;   // 9.60m
-const H = 92;    // 7.36m
-const D = 104;   // 8.32m
+const VS = 0.0625; // 6.25cm per voxel (S = 1.28 from 0.08m)
+const W = 154;     // 9.625m
+const H = 118;     // 7.375m
+const D = 134;     // 8.375m
 
-const MID_X = 60;
+const MID_X = 77;
 
 // Rear moisture-proof granary & ledger shed footprint
-const A = 16;
-const B = 104;
-const C = 14;
-const D_WALL = 58;
+const A = 20;
+const B = 133;
+const C = 18;
+const D_WALL = 74;
+const WALL_T = 5;
 
-// Front open-timber market arcade extends z = 58..88
-const PORCH_Z1 = 88;
+// Front open-timber market arcade extends z = 74..113
+const PORCH_Z1 = 113;
 
-const GRADE = 5;    // Interior oak floor & stone plinth crown at y=5 (0.40m)
-const PLATE = 46;   // Main eaves wall-plate at y=46 (3.68m)
-const RIDGE_Y = 72; // Roof ridge peak at y=72 (5.76m)
+const GRADE = 6;    // Interior oak floor & stone plinth crown at y=6 (0.375m)
+const PLATE = 59;   // Main eaves wall-plate at y=59 (3.6875m)
+const RIDGE_Y = 92; // Roof ridge peak at y=92 (5.75m)
 
-// Central granary doorway (clear width = 23 * 0.08 = 1.84m, clear height = 33 * 0.08 = 2.64m)
-const DOOR_X0 = 49;
-const DOOR_X1 = 71;
+// Central granary doorway (clear width = 29 * 0.0625 = 1.8125m, clear height = 42 * 0.0625 = 2.625m)
+const DOOR_X0 = 63;
+const DOOR_X1 = 91;
 
 // East dry-carved fieldstone grain-rinse & horse-watering trough (strict v2 waterLayout)
-const POOL_X0 = 90;
-const POOL_X1 = 104;
-const POOL_Z0 = 62;
-const POOL_Z1 = 76;
-const POOL_FLOOR_Y = 4;
-const POOL_LEVEL_Y = 9;
-const POOL_RIM_Y = 11;
+const POOL_X0 = 115;
+const POOL_X1 = 133;
+const POOL_Z0 = 79;
+const POOL_Z1 = 97;
+const POOL_FLOOR_Y = 5;
+const POOL_LEVEL_Y = 11;
+const POOL_RIM_Y = 14;
 
 const DOOR_NODE = 'wheat_pavilion_granary_door';
 const SIGN_NODE = 'wheat_pavilion_market_sign';
@@ -104,8 +106,8 @@ export const spec = Object.freeze({
   voxelSizeMeters: VS,
   stories: 1,
   frontDir: '+Z',
-  doorClearWidthM: 1.84,
-  doorClearHeightM: 2.64,
+  doorClearWidthM: 1.8125,
+  doorClearHeightM: 2.625,
   groundOffsetY: 0,
   style: 'morningstar_plains_half_timber_wheat_pavilion',
 });
@@ -341,10 +343,10 @@ function addVillageWindow(g, face, plane, uCenter, vBase, halfW, height, P, glas
 
   if (isSide) {
     g.clearBox(
-      Math.min(plane + sign * -4, plane + sign * 2),
+      Math.min(plane + sign * -5, plane + sign * 3),
       vBase,
       u0,
-      Math.max(plane + sign * -4, plane + sign * 2),
+      Math.max(plane + sign * -5, plane + sign * 3),
       v1,
       u1
     );
@@ -352,35 +354,35 @@ function addVillageWindow(g, face, plane, uCenter, vBase, halfW, height, P, glas
     g.clearBox(
       u0,
       vBase,
-      Math.min(plane + sign * -4, plane + sign * 2),
+      Math.min(plane + sign * -5, plane + sign * 3),
       u1,
       v1,
-      Math.max(plane + sign * -4, plane + sign * 2)
+      Math.max(plane + sign * -5, plane + sign * 3)
     );
   }
 
   // Honey-oak frame, stone sill, and warm terracotta rain hood
-  stamp(u0 - 2, vBase, -2, u0 - 1, v1, 2, P.oakDarkFlat);
-  stamp(u1 + 1, vBase, -2, u1 + 2, v1, 2, P.oakDarkFlat);
-  stamp(u0 - 2, v1 + 1, -2, u1 + 2, v1 + 2, 2, P.oakDarkFlat);
-  stamp(u0 - 3, vBase - 2, -2, u1 + 3, vBase - 1, 3, P.stoneTrim);
-  stamp(u0 - 3, v1 + 3, -1, u1 + 3, v1 + 4, 4, P.terracottaFlat);
+  stamp(u0 - 2, vBase, -2, u0 - 1, v1, 2, P.oakDark);
+  stamp(u1 + 1, vBase, -2, u1 + 2, v1, 2, P.oakDark);
+  stamp(u0 - 2, v1 + 1, -2, u1 + 2, v1 + 3, 2, P.oakDark);
+  stamp(u0 - 4, vBase - 2, -2, u1 + 4, vBase - 1, 4, P.stoneTrim);
+  stamp(u0 - 4, v1 + 4, -1, u1 + 4, v1 + 5, 5, P.terracotta);
   // Recessed timber cross mullions
-  stamp(uCenter, vBase, -1, uCenter, v1, -1, P.oakWarmFlat);
-  stamp(u0, vBase + Math.floor(height * 0.5), -1, u1, vBase + Math.floor(height * 0.5), -1, P.oakWarmFlat);
+  stamp(uCenter, vBase, -1, uCenter, v1, -1, P.oakWarm);
+  stamp(u0, vBase + Math.floor(height * 0.5), -1, u1, vBase + Math.floor(height * 0.5), -1, P.oakWarm);
 
   // Flanking painted crimson wooden shutters
   for (const dir of [-1, 1]) {
-    const su0 = dir < 0 ? u0 - 5 : u1 + 3;
-    const su1 = dir < 0 ? u0 - 3 : u1 + 5;
-    stamp(su0, vBase, 1, su1, v1, 2, P.crimsonCloth);
+    const su0 = dir < 0 ? u0 - 6 : u1 + 3;
+    const su1 = dir < 0 ? u0 - 3 : u1 + 6;
+    stamp(su0, vBase, 1, su1, v1, 2, P.crimsonPaint);
   }
 
   glassRecs.push({
     axis: isSide ? 'x' : 'z',
-    x: isSide ? plane + sign * -1.2 : uCenter,
+    x: isSide ? plane + sign * -1.5 : uCenter,
     y: vBase + height * 0.5,
-    z: isSide ? uCenter : plane + sign * -1.2,
+    z: isSide ? uCenter : plane + sign * -1.5,
     w: Number(((halfW * 2 - 1) * VS).toFixed(3)),
     h: Number(((height - 1) * VS).toFixed(3)),
   });
@@ -388,147 +390,157 @@ function addVillageWindow(g, face, plane, uCenter, vBase, halfW, height, P, glas
 
 function addVillageLantern(g, cx, topY, cz, P) {
   // Forged-iron hook & brass roof cap
-  clampBox(g, cx, topY - 2, cz, cx, topY, cz, P.ironDark, 'metal');
-  clampBox(g, cx - 2, topY - 4, cz - 2, cx + 2, topY - 3, cz + 2, P.brassMid, 'metal');
-  // Flush-mounted 3x3x3 emissive_glow warm village lantern core (zero detached cells!)
-  clampBox(g, cx - 1, topY - 7, cz - 1, cx + 1, topY - 5, cz + 1, P.lanternGlow, 'emissive_glow');
-  // Forged-iron corner cage bars connecting cap to lower brass tray
+  clampBox(g, cx, topY - 3, cz, cx, topY, cz, P.ironPaint, 'metal');
+  clampBox(g, cx - 2, topY - 5, cz - 2, cx + 2, topY - 4, cz + 2, P.brassPaint, 'metal');
+  // Flush-mounted 3x3x3 emissive_glow warm village lantern core
+  clampBox(g, cx - 1, topY - 8, cz - 1, cx + 1, topY - 6, cz + 1, P.lanternGlow, 'emissive_glow');
   for (const dx of [-2, 2]) {
     for (const dz of [-2, 2]) {
-      clampBox(g, cx + dx, topY - 8, cz + dz, cx + dx, topY - 4, cz + dz, P.ironDark, 'metal');
+      clampBox(g, cx + dx, topY - 9, cz + dz, cx + dx, topY - 5, cz + dz, P.ironPaint, 'metal');
     }
   }
-  clampBox(g, cx - 2, topY - 8, cz - 2, cx + 2, topY - 8, cz + 2, P.brassMid, 'metal');
-  clampBox(g, cx, topY - 10, cz, cx, topY - 9, cz, P.crimsonCloth);
+  clampBox(g, cx - 2, topY - 9, cz - 2, cx + 2, topY - 9, cz + 2, P.brassPaint, 'metal');
+  clampBox(g, cx, topY - 12, cz, cx, topY - 10, cz, P.crimsonPaint);
 }
 
 export function build(id = entryId, ctx = {}) {
   const lodLevel = ctx?.lodLevel ?? ctx?.lod ?? 0;
   const g = grid(W, H, D, VS);
 
-  // Legal surface names only; immediately evaluated integer flat colors + surface-craft brushes
   const evalColor = (surface, hex) => paint(surface, hex)(0, 0, 0);
 
   const P = {
     apronCobble: paint('ashlar', 0x76746e),
     stoneDark: paint('ashlar', 0x565a60),
     stoneMid: paint('ashlar', 0x727579),
-    stoneTrim: evalColor('ashlar', 0xa6a092),
+    stoneTrim: paint('ashlar', 0xa6a092),
     wallPlaster: paint('plaster', 0xeadec6),
+    wallPlasterWarm: paint('plaster', 0xdcd0b6),
     terracotta: paint('tile', 0xb65c3c),
     terracottaDark: paint('tile', 0x91462d),
-    terracottaFlat: evalColor('tile', 0xb65c3c),
     oakDark: paint('timber', 0x543820),
-    oakDarkFlat: evalColor('timber', 0x543820),
     oakWarm: paint('timber', 0x805834),
-    oakWarmFlat: evalColor('timber', 0x805834),
     oakPlank: paint('timber', 0xa87d4e),
     wickerBasket: paint('thatch', 0xb88f4c),
-    wheatGold: evalColor('thatch', 0xd8b254),
-    flourCream: evalColor('plaster', 0xf0e9d8),
-    appleRed: evalColor('glaze', 0xb8352a),
-    aleClay: evalColor('tile', 0x8f5634),
+    wheatGold: paint('thatch', 0xd8b254),
+    flourCream: paint('plaster', 0xf0e9d8),
+    appleRed: paint('glaze', 0xb8352a),
+    aleClay: paint('tile', 0x8f5634),
     burlapSack: paint('thatch', 0xc9b082),
+    crimsonPaint: paint('silk', 0xa4342b),
+    creamPaint: paint('silk', 0xede3cf),
+    ironPaint: paint('metal', 0x2f333a),
+    brassPaint: paint('metal', 0xc99c3e),
     crimsonCloth: evalColor('silk', 0xa4342b),
     creamLinen: evalColor('silk', 0xede3cf),
-    ironDark: evalColor('metal', 0x2f333a),
-    brassMid: evalColor('metal', 0xc99c3e),
     lanternGlow: evalColor('glaze', 0xffbb54),
     glassTint: evalColor('glaze', 0xdcebf4),
   };
 
   // 1. Grounded River-Cobble Courtyard Apron (y = 0..1) & Stepped Fieldstone Plinth (y = 0..GRADE)
-  g.box(6, 0, 6, 113, 1, 97, P.apronCobble);
-  g.box(6, 0, 96, 113, 2, 97, P.stoneDark);
-  g.box(6, 0, 6, 113, 2, 7, P.stoneDark);
-  g.box(6, 0, 6, 7, 2, 97, P.stoneDark);
-  g.box(112, 0, 6, 113, 2, 97, P.stoneDark);
+  g.box(8, 0, 8, 145, 1, 125, P.apronCobble);
+  g.box(8, 0, 123, 145, 2, 125, P.stoneDark);
+  g.box(8, 0, 8, 145, 2, 10, P.stoneDark);
+  g.box(8, 0, 8, 10, 2, 125, P.stoneDark);
+  g.box(143, 0, 8, 145, 2, 125, P.stoneDark);
 
   // Main granary + front market arcade stepped fieldstone platform (y = 0..GRADE)
-  g.box(A - 2, 0, C - 2, B + 2, GRADE - 1, PORCH_Z1 + 2, P.stoneDark);
+  g.box(A - 3, 0, C - 3, B + 3, GRADE - 1, PORCH_Z1 + 3, P.stoneDark);
   g.box(A - 1, GRADE, C - 1, B + 1, GRADE, PORCH_Z1 + 1, P.stoneTrim);
-  g.box(A + 2, GRADE, C + 2, B - 2, GRADE, PORCH_Z1 - 2, P.oakPlank);
-  // Front entry steps (+Z, x = 44..76, z = PORCH_Z1+1 .. PORCH_Z1+6)
-  g.box(44, 0, PORCH_Z1 + 1, 76, 4, PORCH_Z1 + 3, P.stoneMid);
-  g.box(46, 0, PORCH_Z1 + 4, 74, 2, PORCH_Z1 + 6, P.stoneTrim);
+  g.box(A + 3, GRADE, C + 3, B - 3, GRADE, PORCH_Z1 - 3, P.oakPlank);
+  // Front entry steps (+Z, x = 56..97, z = PORCH_Z1+1 .. PORCH_Z1+8)
+  g.box(56, 0, PORCH_Z1 + 1, 97, 5, PORCH_Z1 + 4, P.stoneMid);
+  g.box(59, 0, PORCH_Z1 + 5, 95, 3, PORCH_Z1 + 8, P.stoneTrim);
 
   // 2. Rear Moisture-Proof Half-Timbered Granary & Ledger Room (x = A..B, z = C..D_WALL)
-  g.box(A, GRADE + 1, C, B, 16, C + 3, P.stoneMid);
-  g.box(A, GRADE + 1, D_WALL - 3, B, 16, D_WALL, P.stoneMid);
-  g.box(A, GRADE + 1, C, A + 3, 16, D_WALL, P.stoneMid);
-  g.box(B - 3, GRADE + 1, C, B, 16, D_WALL, P.stoneMid);
-  // Molded stone belt course at y = 17
-  g.box(A - 1, 17, C - 1, B + 1, 17, C + 3, P.stoneTrim);
-  g.box(A - 1, 17, D_WALL - 3, B + 1, 17, D_WALL + 1, P.stoneTrim);
-  g.box(A - 1, 17, C - 1, A + 3, 17, D_WALL + 1, P.stoneTrim);
-  g.box(B - 3, 17, C - 1, B + 1, 17, D_WALL + 1, P.stoneTrim);
+  g.box(A, GRADE + 1, C, B, 21, C + WALL_T - 1, P.stoneMid);
+  g.box(A, GRADE + 1, D_WALL - WALL_T + 1, B, 21, D_WALL, P.stoneMid);
+  g.box(A, GRADE + 1, C, A + WALL_T - 1, 21, D_WALL, P.stoneMid);
+  g.box(B - WALL_T + 1, GRADE + 1, C, B, 21, D_WALL, P.stoneMid);
+  // Molded stone belt course at y = 21..22
+  g.box(A - 2, 21, C - 2, B + 2, 22, C + WALL_T - 1, P.stoneTrim);
+  g.box(A - 2, 21, D_WALL - WALL_T + 1, B + 2, 22, D_WALL + 2, P.stoneTrim);
+  g.box(A - 2, 21, C - 2, A + WALL_T - 1, 22, D_WALL + 2, P.stoneTrim);
+  g.box(B - WALL_T + 1, 21, C - 2, B + 2, 22, D_WALL + 2, P.stoneTrim);
 
-  // Upper creamy lime-plaster walls (y = 18..PLATE)
-  g.box(A, 18, C, B, PLATE, C + 3, P.wallPlaster);
-  g.box(A, 18, D_WALL - 3, B, PLATE, D_WALL, P.wallPlaster);
-  g.box(A, 18, C, A + 3, PLATE, D_WALL, P.wallPlaster);
-  g.box(B - 3, 18, C, B, PLATE, D_WALL, P.wallPlaster);
+  // Upper creamy lime-plaster walls (y = 23..PLATE)
+  g.box(A, 23, C, B, PLATE, C + WALL_T - 1, P.wallPlaster);
+  g.box(A, 23, D_WALL - WALL_T + 1, B, PLATE, D_WALL, P.wallPlaster);
+  g.box(A, 23, C, A + WALL_T - 1, PLATE, D_WALL, P.wallPlasterWarm);
+  g.box(B - WALL_T + 1, 23, C, B, PLATE, D_WALL, P.wallPlasterWarm);
   // Clear walkable interior
-  g.clearBox(A + 4, GRADE + 1, C + 4, B - 4, PLATE - 1, D_WALL - 4);
+  g.clearBox(A + WALL_T, GRADE + 1, C + WALL_T, B - WALL_T, PLATE - 1, D_WALL - WALL_T);
 
-  // Stepped corner fieldstone piers (`steppedPier`) & honey-oak half-timber framing
+  // Stepped corner fieldstone piers (`steppedPier`) on all 4 facades & honey-oak half-timber framing
   const rearStamp = wallFrame(g, 'rear', C);
   const frontGranaryStamp = wallFrame(g, 'front', D_WALL);
-  steppedPier(rearStamp, { center: A, base: 0, spring: 17, half: 2, stone: P.stoneDark, trim: P.stoneTrim });
-  steppedPier(rearStamp, { center: B, base: 0, spring: 17, half: 2, stone: P.stoneDark, trim: P.stoneTrim });
-  steppedPier(frontGranaryStamp, { center: A, base: 0, spring: 17, half: 2, stone: P.stoneDark, trim: P.stoneTrim });
-  steppedPier(frontGranaryStamp, { center: B, base: 0, spring: 17, half: 2, stone: P.stoneDark, trim: P.stoneTrim });
+  const leftStamp = wallFrame(g, 'left', A);
+  const rightStamp = wallFrame(g, 'right', B);
 
-  for (const [cx, cz] of [[A, C], [B, C], [A, D_WALL], [B, D_WALL]]) {
-    clampBox(g, cx - 1, 18, cz - 1, cx + 1, PLATE + 1, cz + 1, P.oakDark);
+  for (const stamp of [rearStamp, frontGranaryStamp]) {
+    steppedPier(stamp, { center: A + 2, base: 0, spring: 22, half: 3, stone: P.stoneDark, trim: P.stoneTrim });
+    steppedPier(stamp, { center: B - 2, base: 0, spring: 22, half: 3, stone: P.stoneDark, trim: P.stoneTrim });
+    steppedPier(stamp, { center: A + 2, base: 23, spring: PLATE - 2, half: 2, stone: P.oakDark, trim: P.oakWarm });
+    steppedPier(stamp, { center: B - 2, base: 23, spring: PLATE - 2, half: 2, stone: P.oakDark, trim: P.oakWarm });
   }
-  for (const ry of [18, 33, PLATE - 1]) {
-    clampBox(g, A - 1, ry, C - 1, B + 1, ry + 1, C + 1, P.oakDark);
-    clampBox(g, A - 1, ry, D_WALL - 1, B + 1, ry + 1, D_WALL + 1, P.oakDark);
-    clampBox(g, A - 1, ry, C - 1, A + 1, ry + 1, D_WALL + 1, P.oakDark);
-    clampBox(g, B - 1, ry, C - 1, B + 1, ry + 1, D_WALL + 1, P.oakDark);
+  for (const stamp of [leftStamp, rightStamp]) {
+    steppedPier(stamp, { center: C + 2, base: 0, spring: 22, half: 3, stone: P.stoneDark, trim: P.stoneTrim });
+    steppedPier(stamp, { center: D_WALL - 2, base: 0, spring: 22, half: 3, stone: P.stoneDark, trim: P.stoneTrim });
+    steppedPier(stamp, { center: C + 2, base: 23, spring: PLATE - 2, half: 2, stone: P.oakDark, trim: P.oakWarm });
+    steppedPier(stamp, { center: D_WALL - 2, base: 23, spring: PLATE - 2, half: 2, stone: P.oakDark, trim: P.oakWarm });
+  }
+
+  for (const ry of [23, 42, PLATE - 2]) {
+    clampBox(g, A - 1, ry, C - 1, B + 1, ry + 2, C + 1, P.oakDark);
+    clampBox(g, A - 1, ry, D_WALL - 1, B + 1, ry + 2, D_WALL + 1, P.oakDark);
+    clampBox(g, A - 1, ry, C - 1, A + 1, ry + 2, D_WALL + 1, P.oakDark);
+    clampBox(g, B - 1, ry, C - 1, B + 1, ry + 2, D_WALL + 1, P.oakDark);
+  }
+  // 6.25cm oak eaves rafter tails under rear & front wall-plate
+  for (let rx = A + 4; rx <= B - 4; rx += 9) {
+    rearStamp(rx, PLATE - 2, 1, rx + 2, PLATE, 5, P.oakWarm);
   }
 
   // Central arched granary doorway on D_WALL (+Z)
-  g.clearBox(DOOR_X0, GRADE + 1, D_WALL - 5, DOOR_X1, 38, D_WALL + 2);
-  g.box(DOOR_X0 - 2, GRADE + 1, D_WALL - 3, DOOR_X0 - 1, 39, D_WALL + 1, P.oakDark);
-  g.box(DOOR_X1 + 1, GRADE + 1, D_WALL - 3, DOOR_X1 + 2, 39, D_WALL + 1, P.oakDark);
+  g.clearBox(DOOR_X0, GRADE + 1, D_WALL - 6, DOOR_X1, 49, D_WALL + 3);
+  g.box(DOOR_X0 - 3, GRADE + 1, D_WALL - 4, DOOR_X0 - 1, 50, D_WALL + 2, P.oakDark);
+  g.box(DOOR_X1 + 1, GRADE + 1, D_WALL - 4, DOOR_X1 + 3, 50, D_WALL + 2, P.oakDark);
   archRing(frontGranaryStamp, {
     center: MID_X,
-    spring: 30,
-    radius: 11,
-    thickness: 2,
-    depth: 2,
+    spring: 38,
+    radius: 14,
+    thickness: 3,
+    depth: 3,
     stone: P.stoneTrim,
-    joint: P.oakDarkFlat,
-    key: P.terracottaFlat,
+    joint: P.oakDark,
+    key: P.terracotta,
   });
 
   // 3. Four Recessed Shuttered Village Windows (`glassPanes`) on Rear, West & East Facades
   const glassRecs = [];
-  addVillageWindow(g, 'rear', C, 38, 20, 6, 14, P, glassRecs);
-  addVillageWindow(g, 'rear', C, 82, 20, 6, 14, P, glassRecs);
-  addVillageWindow(g, 'left', A, 36, 20, 7, 14, P, glassRecs);
-  addVillageWindow(g, 'right', B, 36, 20, 7, 14, P, glassRecs);
+  addVillageWindow(g, 'rear', C, 49, 26, 8, 18, P, glassRecs);
+  addVillageWindow(g, 'rear', C, 105, 26, 8, 18, P, glassRecs);
+  addVillageWindow(g, 'left', A, 46, 26, 9, 18, P, glassRecs);
+  addVillageWindow(g, 'right', B, 46, 26, 9, 18, P, glassRecs);
 
   // 4. Warm Terracotta Clay-Tile Gable Roof & Golden Wheat-Sheaf Ridge Finials
-  const rx0 = A - 5;
-  const rx1 = B + 5;
-  const rz0 = C - 5;
-  const rz1 = D_WALL + 5;
+  const rx0 = A - 6;
+  const rx1 = B + 6;
+  const rz0 = C - 6;
+  const rz1 = D_WALL + 6;
   const midRoofZ = (rz0 + rz1) * 0.5;
   const halfSpanZ = (rz1 - rz0) * 0.5;
 
   // Solid half-timber plaster gable triangles at West & East ends
   for (let z = C; z <= D_WALL; z += 1) {
     const dist = Math.abs(z - midRoofZ);
-    const roofY = Math.round(RIDGE_Y - (dist / halfSpanZ) * (RIDGE_Y - PLATE + 2));
+    const roofY = Math.round(RIDGE_Y - (dist / halfSpanZ) * (RIDGE_Y - PLATE + 3));
     if (roofY > PLATE) {
-      g.box(A, PLATE + 1, z, A + 3, roofY - 1, z, P.wallPlaster);
-      g.box(B - 3, PLATE + 1, z, B, roofY - 1, z, P.wallPlaster);
-      if ((z - C) % 10 === 0) {
-        g.box(A - 1, PLATE + 1, z, A, roofY - 1, z, P.oakDarkFlat);
-        g.box(B, PLATE + 1, z, B + 1, roofY - 1, z, P.oakDarkFlat);
+      g.box(A, PLATE + 1, z, A + 4, roofY - 1, z, P.wallPlaster);
+      g.box(B - 4, PLATE + 1, z, B, roofY - 1, z, P.wallPlaster);
+      if ((z - C) % 12 === 0) {
+        g.box(A - 1, PLATE + 1, z, A, roofY - 1, z, P.oakDark);
+        g.box(B, PLATE + 1, z, B + 1, roofY - 1, z, P.oakDark);
       }
     }
   }
@@ -536,127 +548,124 @@ export function build(id = entryId, ctx = {}) {
   // Pitched terracotta clay-tile slopes with oak bargeboards
   for (let z = rz0; z <= rz1; z += 1) {
     const dist = Math.abs(z - midRoofZ);
-    const roofY = Math.round(RIDGE_Y - (dist / halfSpanZ) * (RIDGE_Y - PLATE + 2));
-    const roofBrush = Math.round(dist) % 5 === 0 ? P.terracottaDark : P.terracotta;
-    g.box(rx0, roofY, z, rx1, roofY + 2, z, roofBrush);
-    g.box(rx0 + 2, roofY - 1, z, rx1 - 2, roofY - 1, z, P.oakWarm);
-    clampBox(g, rx0 - 1, roofY - 1, z, rx0, roofY + 2, z, P.oakDarkFlat);
-    clampBox(g, rx1, roofY - 1, z, rx1 + 1, roofY + 2, z, P.oakDarkFlat);
+    const roofY = Math.round(RIDGE_Y - (dist / halfSpanZ) * (RIDGE_Y - PLATE + 3));
+    const roofBrush = Math.round(dist) % 6 === 0 ? P.terracottaDark : P.terracotta;
+    g.box(rx0, roofY, z, rx1, roofY + 3, z, roofBrush);
+    g.box(rx0 + 3, roofY - 1, z, rx1 - 3, roofY - 1, z, P.oakWarm);
+    clampBox(g, rx0 - 1, roofY - 1, z, rx0 + 1, roofY + 3, z, P.oakDark);
+    clampBox(g, rx1 - 1, roofY - 1, z, rx1 + 1, roofY + 3, z, P.oakDark);
   }
   // Terracotta ridge cap & golden wheat-sheaf finials at gable peaks
-  g.box(rx0 - 1, RIDGE_Y + 2, Math.floor(midRoofZ) - 1, rx1 + 1, RIDGE_Y + 4, Math.ceil(midRoofZ) + 1, P.terracottaDark);
+  g.box(rx0 - 1, RIDGE_Y + 3, Math.floor(midRoofZ) - 2, rx1 + 1, RIDGE_Y + 5, Math.ceil(midRoofZ) + 2, P.terracottaDark);
   for (const fx of [rx0, rx1]) {
-    clampBox(g, fx - 1, RIDGE_Y + 4, Math.floor(midRoofZ) - 1, fx + 1, RIDGE_Y + 7, Math.ceil(midRoofZ) + 1, P.oakDarkFlat);
-    clampBox(g, fx - 1, RIDGE_Y + 7, Math.floor(midRoofZ) - 1, fx + 1, RIDGE_Y + 9, Math.ceil(midRoofZ) + 1, P.wheatGold);
+    clampBox(g, fx - 1, RIDGE_Y + 5, Math.floor(midRoofZ) - 1, fx + 1, RIDGE_Y + 9, Math.ceil(midRoofZ) + 1, P.oakDark);
+    clampBox(g, fx - 1, RIDGE_Y + 9, Math.floor(midRoofZ) - 1, fx + 1, RIDGE_Y + 12, Math.ceil(midRoofZ) + 1, P.wheatGold);
   }
 
-  // 5. Front Open-Timber Village Market Arcade (+Z, z = 58..88), Crimson-Cream Linen Awning & Produce Counters
-  for (const px of [A + 2, 44, 76, B - 2]) {
-    clampBox(g, px - 2, GRADE + 1, PORCH_Z1 - 4, px + 2, GRADE + 5, PORCH_Z1, P.stoneDark);
-    clampBox(g, px - 1, GRADE + 6, PORCH_Z1 - 3, px + 1, 36, PORCH_Z1 - 1, P.oakDark);
-    clampBox(g, px - 2, 35, PORCH_Z1 - 4, px + 2, 36, PORCH_Z1, P.oakWarmFlat);
+  // 5. Front Open-Timber Village Market Arcade (+Z, z = 74..113), Crimson-Cream Linen Awning & Produce Counters
+  for (const px of [A + 3, 56, 97, B - 3]) {
+    clampBox(g, px - 3, GRADE + 1, PORCH_Z1 - 5, px + 3, GRADE + 6, PORCH_Z1, P.stoneDark);
+    clampBox(g, px - 2, GRADE + 7, PORCH_Z1 - 4, px + 2, 46, PORCH_Z1 - 1, P.oakDark);
+    clampBox(g, px - 3, 45, PORCH_Z1 - 5, px + 3, 46, PORCH_Z1, P.oakWarm);
+    // 6.25cm diagonal oak knee braces supporting arcade beam
+    for (let k = 0; k < 5; k += 1) {
+      clampBox(g, px - 1, 39 + k, PORCH_Z1 - 5 - k, px + 1, 40 + k, PORCH_Z1 - 4 - k, P.oakWarm);
+    }
   }
-  g.box(A, 36, PORCH_Z1 - 3, B, 38, PORCH_Z1 - 1, P.oakDark);
-  g.box(A, 36, D_WALL, A + 2, 38, PORCH_Z1 - 1, P.oakDark);
-  g.box(B - 2, 36, D_WALL, B, 38, PORCH_Z1 - 1, P.oakDark);
+  g.box(A, 46, PORCH_Z1 - 4, B, 49, PORCH_Z1 - 1, P.oakDark);
+  g.box(A, 46, D_WALL, A + 3, 49, PORCH_Z1 - 1, P.oakDark);
+  g.box(B - 3, 46, D_WALL, B, 49, PORCH_Z1 - 1, P.oakDark);
 
   // Sloped crimson-and-cream striped coarse-linen rain awning canopy over front market arcade
-  for (let dz = 0; dz <= 33; dz += 1) {
+  for (let dz = 0; dz <= 42; dz += 1) {
     const z = D_WALL + dz;
-    const py = 46 - Math.floor((dz / 33) * 9);
-    for (let x = A - 4; x <= B + 4; x += 1) {
-      const stripe = Math.floor((x - (A - 4)) / 6) % 2 === 0 ? P.crimsonCloth : P.creamLinen;
+    const py = 59 - Math.floor((dz / 42) * 12);
+    for (let x = A - 5; x <= B + 5; x += 1) {
+      const stripe = Math.floor((x - (A - 5)) / 8) % 2 === 0 ? P.crimsonPaint : P.creamPaint;
       g.box(x, py, z, x, py + 1, z, stripe);
     }
   }
-  // Front timber awning fascia & swinging wheat-sign iron bracket at x = 79..81
-  g.box(A - 4, 36, PORCH_Z1 + 3, B + 4, 37, PORCH_Z1 + 4, P.oakDarkFlat);
-  clampBox(g, 79, 34, PORCH_Z1, 81, 35, PORCH_Z1 + 4, P.ironDark, 'metal');
+  // Front timber awning fascia & swinging wheat-sign iron bracket at x = 101..104
+  g.box(A - 5, 46, PORCH_Z1 + 3, B + 5, 48, PORCH_Z1 + 5, P.oakDark);
+  clampBox(g, 101, 44, PORCH_Z1, 104, 45, PORCH_Z1 + 5, P.ironPaint, 'metal');
 
-  // West grain & produce oak counter (x = 20..42, z = 68..80) with flour, apples & wheat sheaves
-  g.box(20, GRADE + 1, 70, 42, GRADE + 10, 79, P.oakWarm);
-  g.box(19, GRADE + 11, 69, 43, GRADE + 12, 80, P.oakPlank);
-  // Three wicker produce baskets on west counter (milled flour, red apples, golden wheat)
-  clampBox(g, 21, GRADE + 13, 72, 26, GRADE + 15, 77, P.wickerBasket);
-  clampBox(g, 22, GRADE + 15, 73, 25, GRADE + 16, 76, P.flourCream);
-  clampBox(g, 28, GRADE + 13, 72, 33, GRADE + 15, 77, P.wickerBasket);
-  clampBox(g, 29, GRADE + 15, 73, 32, GRADE + 16, 76, P.appleRed);
-  clampBox(g, 35, GRADE + 13, 72, 40, GRADE + 15, 77, P.wickerBasket);
-  clampBox(g, 36, GRADE + 15, 73, 39, GRADE + 17, 76, P.wheatGold);
-  // Plump burlap grain sack & tied golden wheat sheaf beside west counter
-  clampBox(g, 20, GRADE + 1, 61, 26, GRADE + 8, 67, P.burlapSack);
-  clampBox(g, 35, GRADE + 1, 82, 41, GRADE + 10, 86, P.wheatGold);
-  clampBox(g, 35, GRADE + 5, 82, 41, GRADE + 5, 86, P.crimsonCloth);
+  // West grain & produce oak counter (x = 26..54, z = 87..102) with flour, apples & wheat sheaves
+  g.box(26, GRADE + 1, 90, 54, GRADE + 13, 101, P.oakWarm);
+  g.box(24, GRADE + 14, 88, 55, GRADE + 16, 102, P.oakPlank);
+  clampBox(g, 27, GRADE + 17, 92, 33, GRADE + 19, 99, P.wickerBasket);
+  clampBox(g, 28, GRADE + 19, 93, 32, GRADE + 21, 97, P.flourCream);
+  clampBox(g, 36, GRADE + 17, 92, 42, GRADE + 19, 99, P.wickerBasket);
+  clampBox(g, 37, GRADE + 19, 93, 41, GRADE + 21, 97, P.appleRed);
+  clampBox(g, 45, GRADE + 17, 92, 51, GRADE + 19, 99, P.wickerBasket);
+  clampBox(g, 46, GRADE + 19, 93, 50, GRADE + 22, 97, P.wheatGold);
+  clampBox(g, 26, GRADE + 1, 78, 33, GRADE + 10, 86, P.burlapSack);
+  clampBox(g, 45, GRADE + 1, 105, 52, GRADE + 13, 110, P.wheatGold);
+  clampBox(g, 45, GRADE + 6, 105, 52, GRADE + 7, 110, P.crimsonPaint);
 
-  // East sweet wheat-ale & market-price oak counter (x = 74..86, z = 68..80)
-  g.box(74, GRADE + 1, 70, 86, GRADE + 10, 79, P.oakWarm);
-  g.box(73, GRADE + 11, 69, 87, GRADE + 12, 80, P.oakPlank);
-  // Sweet wheat-ale cask barrel & clay jugs on east counter
-  clampBox(g, 76, GRADE + 13, 72, 81, GRADE + 17, 77, P.oakDark);
-  clampBox(g, 76, GRADE + 15, 72, 81, GRADE + 15, 77, P.ironDark, 'metal');
-  clampBox(g, 83, GRADE + 13, 73, 85, GRADE + 16, 76, P.aleClay);
-  // Standing wooden market price board
-  clampBox(g, 78, GRADE + 12, 80, 86, GRADE + 21, 81, P.oakDarkFlat);
-  clampBox(g, 79, GRADE + 18, 81, 85, GRADE + 18, 81, P.flourCream);
-  clampBox(g, 79, GRADE + 15, 81, 84, GRADE + 15, 81, P.flourCream);
-  // Flanking wheat sheaf beside east entrance
-  clampBox(g, 79, GRADE + 1, 82, 85, GRADE + 10, 86, P.wheatGold);
-  clampBox(g, 79, GRADE + 5, 82, 85, GRADE + 5, 86, P.crimsonCloth);
+  // East sweet wheat-ale & market-price oak counter (x = 95..110, z = 87..102)
+  g.box(95, GRADE + 1, 90, 110, GRADE + 13, 101, P.oakWarm);
+  g.box(93, GRADE + 14, 88, 111, GRADE + 16, 102, P.oakPlank);
+  clampBox(g, 97, GRADE + 17, 92, 104, GRADE + 22, 99, P.oakDark);
+  clampBox(g, 97, GRADE + 19, 92, 104, GRADE + 20, 99, P.ironPaint, 'metal');
+  clampBox(g, 106, GRADE + 17, 93, 109, GRADE + 21, 97, P.aleClay);
+  clampBox(g, 100, GRADE + 15, 102, 110, GRADE + 27, 104, P.oakDark);
+  clampBox(g, 101, GRADE + 23, 104, 109, GRADE + 23, 104, P.flourCream);
+  clampBox(g, 101, GRADE + 19, 104, 108, GRADE + 19, 104, P.flourCream);
+  clampBox(g, 101, GRADE + 1, 105, 109, GRADE + 13, 110, P.wheatGold);
+  clampBox(g, 101, GRADE + 6, 105, 109, GRADE + 7, 110, P.crimsonPaint);
 
   // 6. East Dry-Carved Fieldstone Grain-Rinse & Horse-Watering Trough (strict v2 waterLayout)
-  g.box(POOL_X0 - 2, 2, POOL_Z0 - 2, POOL_X1 + 2, POOL_RIM_Y, POOL_Z1 + 2, P.stoneDark);
-  g.box(POOL_X0 - 2, POOL_RIM_Y, POOL_Z0 - 2, POOL_X1 + 2, POOL_RIM_Y, POOL_Z1 + 2, P.stoneTrim);
-  // Dry-carve basin cavity down to POOL_FLOOR_Y (ZERO static water voxels!)
-  g.clearBox(POOL_X0, POOL_FLOOR_Y + 1, POOL_Z0, POOL_X1, POOL_RIM_Y + 4, POOL_Z1);
+  g.box(POOL_X0 - 3, 2, POOL_Z0 - 3, POOL_X1 + 3, POOL_RIM_Y, POOL_Z1 + 3, P.stoneDark);
+  g.box(POOL_X0 - 3, POOL_RIM_Y, POOL_Z0 - 3, POOL_X1 + 3, POOL_RIM_Y, POOL_Z1 + 3, P.stoneTrim);
+  g.clearBox(POOL_X0, POOL_FLOOR_Y + 1, POOL_Z0, POOL_X1, POOL_RIM_Y + 5, POOL_Z1);
   // Timber rainwater eaves downspout feeding the stone watering trough
-  clampBox(g, POOL_X1 + 1, 16, 68, POOL_X1 + 2, 36, 70, P.oakDark);
-  clampBox(g, POOL_X1 - 2, 15, 68, POOL_X1 + 1, 16, 70, P.oakWarmFlat);
+  clampBox(g, POOL_X1 + 1, 20, 87, POOL_X1 + 3, 46, 90, P.oakDark);
+  clampBox(g, POOL_X1 - 3, 19, 87, POOL_X1 + 1, 21, 90, P.oakWarm);
 
   // 7. Four Warm Village Market Lanterns (all flush-attached 3x3x3 `emissive_glow` cores!)
-  clampBox(g, 43, 34, PORCH_Z1, 45, 35, PORCH_Z1 + 3, P.ironDark, 'metal');
-  addVillageLantern(g, 44, 34, PORCH_Z1 + 3, P);
-  clampBox(g, 75, 34, PORCH_Z1, 77, 35, PORCH_Z1 + 3, P.ironDark, 'metal');
-  addVillageLantern(g, 76, 34, PORCH_Z1 + 3, P);
-  clampBox(g, A - 5, 36, 22, A - 1, 37, 23, P.ironDark, 'metal');
-  addVillageLantern(g, A - 5, 36, 22, P);
-  clampBox(g, MID_X - 1, 38, C - 5, MID_X + 1, 39, C - 1, P.ironDark, 'metal');
-  addVillageLantern(g, MID_X, 38, C - 5, P);
+  clampBox(g, 55, 44, PORCH_Z1, 58, 45, PORCH_Z1 + 4, P.ironPaint, 'metal');
+  addVillageLantern(g, 56, 44, PORCH_Z1 + 4, P);
+  clampBox(g, 96, 44, PORCH_Z1, 99, 45, PORCH_Z1 + 4, P.ironPaint, 'metal');
+  addVillageLantern(g, 97, 44, PORCH_Z1 + 4, P);
+  clampBox(g, A - 6, 46, 28, A - 1, 47, 30, P.ironPaint, 'metal');
+  addVillageLantern(g, A - 6, 46, 28, P);
+  clampBox(g, MID_X - 1, 49, C - 6, MID_X + 1, 50, C - 1, P.ironPaint, 'metal');
+  addVillageLantern(g, MID_X, 49, C - 6, P);
 
   // 8. Walkable Furnished Rear Moisture-Proof Granary Interior
-  // Rear slatted grain-sack & ale-jug shelving (x = 22..98, z = 18..23, y = GRADE+1..32)
-  g.box(22, GRADE + 1, 18, 98, 32, 22, P.oakDark);
-  for (let sy = GRADE + 6; sy <= 28; sy += 7) {
-    g.clearBox(24, sy - 4, 20, 96, sy - 1, 23);
-    g.box(23, sy, 19, 97, sy, 23, P.oakWarm);
-    for (let sx = 26; sx <= 92; sx += 8) {
-      const itemColor = (sx / 8) % 3 === 0 ? P.burlapSack : (sx / 8) % 3 === 1 ? P.aleClay : P.wheatGold;
-      clampBox(g, sx, sy - 4, 20, sx + 3, sy - 2, 22, itemColor);
+  g.box(28, GRADE + 1, 23, 125, 41, 28, P.oakDark);
+  for (let sy = GRADE + 8; sy <= 36; sy += 9) {
+    g.clearBox(31, sy - 5, 25, 123, sy - 1, 29);
+    g.box(29, sy, 24, 124, sy + 1, 29, P.oakWarm);
+    for (let sx = 33; sx <= 118; sx += 10) {
+      const itemColor = (sx / 10) % 3 === 0 ? P.burlapSack : (sx / 10) % 3 === 1 ? P.aleClay : P.wheatGold;
+      clampBox(g, sx, sy - 5, 26, sx + 4, sy - 2, 28, itemColor);
     }
   }
 
-  // East interior harvest ledger desk with open book & 2x2x2 warm oil lamp (x = 72..94, z = 34..44)
-  clampBox(g, 72, GRADE + 1, 34, 74, GRADE + 10, 44, P.oakDarkFlat);
-  clampBox(g, 92, GRADE + 1, 34, 94, GRADE + 10, 44, P.oakDarkFlat);
-  clampBox(g, 71, GRADE + 11, 33, 95, GRADE + 12, 45, P.oakPlank);
-  clampBox(g, 78, GRADE + 13, 37, 85, GRADE + 13, 41, P.flourCream);
-  clampBox(g, 89, GRADE + 13, 37, 90, GRADE + 14, 38, P.lanternGlow, 'emissive_glow');
+  // East interior harvest ledger desk with open book & warm oil lamp (x = 92..120, z = 44..56)
+  clampBox(g, 92, GRADE + 1, 44, 95, GRADE + 13, 56, P.oakDark);
+  clampBox(g, 118, GRADE + 1, 44, 120, GRADE + 13, 56, P.oakDark);
+  clampBox(g, 91, GRADE + 14, 42, 122, GRADE + 16, 58, P.oakPlank);
+  clampBox(g, 100, GRADE + 17, 47, 109, GRADE + 17, 52, P.flourCream);
+  clampBox(g, 114, GRADE + 17, 47, 116, GRADE + 19, 49, P.lanternGlow, 'emissive_glow');
 
-  // West interior oak grain-storage chest (x = 22..34, z = 36..48)
-  clampBox(g, 22, GRADE + 1, 36, 34, GRADE + 9, 48, P.oakWarm);
-  clampBox(g, 22, GRADE + 9, 36, 34, GRADE + 10, 48, P.oakDarkFlat);
-  clampBox(g, 22, GRADE + 5, 36, 34, GRADE + 5, 48, P.ironDark, 'metal');
-  clampBox(g, 34, GRADE + 5, 41, 34, GRADE + 7, 43, P.brassMid, 'metal');
+  // West interior oak grain-storage chest (x = 28..44, z = 46..61)
+  clampBox(g, 28, GRADE + 1, 46, 44, GRADE + 12, 61, P.oakWarm);
+  clampBox(g, 28, GRADE + 12, 46, 44, GRADE + 13, 61, P.oakDark);
+  clampBox(g, 28, GRADE + 6, 46, 44, GRADE + 7, 61, P.ironPaint, 'metal');
+  clampBox(g, 44, GRADE + 6, 52, 44, GRADE + 9, 55, P.brassPaint, 'metal');
 
-  // Interior exposed oak ceiling joists at y = PLATE - 2
-  for (let x = A + 10; x <= B - 10; x += 14) {
-    clampBox(g, x, PLATE - 2, C + 4, x + 1, PLATE - 1, D_WALL - 4, P.oakDarkFlat);
+  // Interior exposed oak ceiling joists at y = PLATE - 3
+  for (let x = A + 13; x <= B - 13; x += 18) {
+    clampBox(g, x, PLATE - 3, C + WALL_T, x + 2, PLATE - 1, D_WALL - WALL_T, P.oakDark);
   }
 
   // 9. Compute exact occupied voxel bounds for centered multi-channel alignment
   const bounds = computeOccupiedBounds(g);
   const centerX = (bounds.minX + bounds.maxX + 1) * 0.5 * VS;
   const centerZ = (bounds.minZ + bounds.maxZ + 1) * 0.5 * VS;
-  const baseY = bounds.minY * VS; // 0
+  const baseY = bounds.minY * VS;
   const toX = (vx) => Number(((vx + 0.5) * VS - centerX).toFixed(3));
   const toY = (vy) => Number((vy * VS - baseY).toFixed(3));
   const toZ = (vz) => Number(((vz + 0.5) * VS - centerZ).toFixed(3));
@@ -676,10 +685,10 @@ export function build(id = entryId, ctx = {}) {
 
   // 4 Crimson-and-Cream Awning Valances & Village Harvest Banners (`clothParts`, strict `pin: 'top'`)
   const clothSpecs = [
-    { id: 'front_awning_valance_w', x: 31, y: 36, z: PORCH_Z1 + 4, w: 1.5, h: 0.5, rotY: 0, tint: P.crimsonCloth, phase: 0.0 },
-    { id: 'front_awning_valance_e', x: 89, y: 36, z: PORCH_Z1 + 4, w: 1.5, h: 0.5, rotY: 0, tint: P.creamLinen, phase: 0.8 },
-    { id: 'west_harvest_banner', x: A - 2, y: 42, z: 48, w: 0.65, h: 1.65, rotY: Math.PI * 0.5, tint: P.crimsonCloth, phase: 1.6 },
-    { id: 'east_harvest_banner', x: B + 2, y: 42, z: 48, w: 0.65, h: 1.65, rotY: Math.PI * 0.5, tint: P.creamLinen, phase: 2.4 },
+    { id: 'front_awning_valance_w', x: 40, y: 46, z: PORCH_Z1 + 5, w: 1.5, h: 0.5, rotY: 0, tint: P.crimsonCloth, phase: 0.0 },
+    { id: 'front_awning_valance_e', x: 114, y: 46, z: PORCH_Z1 + 5, w: 1.5, h: 0.5, rotY: 0, tint: P.creamLinen, phase: 0.8 },
+    { id: 'west_harvest_banner', x: A - 3, y: 54, z: 61, w: 0.65, h: 1.65, rotY: Math.PI * 0.5, tint: P.crimsonCloth, phase: 1.6 },
+    { id: 'east_harvest_banner', x: B + 3, y: 54, z: 61, w: 0.65, h: 1.65, rotY: Math.PI * 0.5, tint: P.creamLinen, phase: 2.4 },
   ];
   const clothParts = Object.freeze(
     clothSpecs.map((b) =>
@@ -718,9 +727,9 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'timber_eaves_rinse_spout',
         kind: 'pour',
-        source: Object.freeze([toX(POOL_X1 - 2), toY(15.5), toZ(69)]),
+        source: Object.freeze([toX(POOL_X1 - 3), toY(20), toZ(88)]),
         receiver: 'wheat_village_rinse_trough',
-        landingXZ: Object.freeze([toX(POOL_X1 - 4), toZ(69)]),
+        landingXZ: Object.freeze([toX(POOL_X1 - 5), toZ(88)]),
         widthM: 0.1,
       }),
     ]),
@@ -728,31 +737,31 @@ export function build(id = entryId, ctx = {}) {
 
   // 10. Build 3 Real Separable Kinetic Sub-Meshes (local coords relative to pivot, localMinY === 0)
   // (a) Operable iron-hinged oak granary door (`actuator` + `travel: 'rotate'`)
-  const doorGrid = new VoxelCraftGrid(22, 32, 2, { voxelSizeMeters: VS });
-  doorGrid.box(0, 0, 0, 21, 31, 1, P.oakWarmFlat);
-  doorGrid.box(0, 0, 0, 2, 31, 1, P.oakDarkFlat);
-  doorGrid.box(19, 0, 0, 21, 31, 1, P.oakDarkFlat);
-  doorGrid.box(0, 4, 0, 21, 6, 1, P.ironDark);
-  doorGrid.box(0, 25, 0, 21, 27, 1, P.ironDark);
-  doorGrid.box(17, 13, 1, 19, 15, 1, P.brassMid);
+  const doorGrid = new VoxelCraftGrid(28, 41, 3, { voxelSizeMeters: VS });
+  doorGrid.box(0, 0, 0, 27, 40, 2, P.oakWarm);
+  doorGrid.box(0, 0, 0, 3, 40, 2, P.oakDark);
+  doorGrid.box(24, 0, 0, 27, 40, 2, P.oakDark);
+  doorGrid.box(0, 5, 0, 27, 8, 2, P.ironPaint);
+  doorGrid.box(0, 32, 0, 27, 35, 2, P.ironPaint);
+  doorGrid.box(22, 17, 2, 24, 20, 2, P.brassPaint);
   const doorPivot = Object.freeze([toX(DOOR_X0), toY(GRADE + 1), toZ(D_WALL - 1)]);
 
   // (b) Swinging golden-wheat sheaf shop sign suspended from front porch bracket (`oscillate`)
-  const signGrid = new VoxelCraftGrid(12, 10, 2, { voxelSizeMeters: VS });
-  signGrid.box(2, 8, 0, 2, 9, 1, P.ironDark);
-  signGrid.box(9, 8, 0, 9, 9, 1, P.ironDark);
-  signGrid.box(0, 0, 0, 11, 7, 1, P.oakDarkFlat);
-  signGrid.box(1, 1, 0, 10, 6, 1, P.crimsonCloth);
-  signGrid.box(4, 2, 0, 7, 5, 1, P.wheatGold);
-  const signPivot = Object.freeze([toX(80), toY(24), toZ(PORCH_Z1 + 3)]);
+  const signGrid = new VoxelCraftGrid(15, 13, 3, { voxelSizeMeters: VS });
+  signGrid.box(3, 10, 0, 3, 12, 2, P.ironPaint);
+  signGrid.box(11, 10, 0, 11, 12, 2, P.ironPaint);
+  signGrid.box(0, 0, 0, 14, 9, 2, P.oakDark);
+  signGrid.box(1, 1, 0, 13, 8, 2, P.crimsonPaint);
+  signGrid.box(5, 3, 0, 9, 6, 2, P.wheatGold);
+  const signPivot = Object.freeze([toX(102), toY(31), toZ(PORCH_Z1 + 4)]);
 
   // (c) Brass village rooster weathervane atop roof ridge (`wind`)
-  const vaneGrid = new VoxelCraftGrid(12, 10, 4, { voxelSizeMeters: VS });
-  vaneGrid.box(5, 0, 1, 6, 9, 2, P.ironDark);
-  vaneGrid.box(0, 5, 1, 11, 6, 2, P.brassMid);
-  vaneGrid.box(1, 4, 1, 4, 8, 2, P.brassMid);
-  vaneGrid.box(8, 6, 1, 11, 8, 2, P.crimsonCloth);
-  const vanePivot = Object.freeze([toX(MID_X), toY(RIDGE_Y + 4), toZ(midRoofZ)]);
+  const vaneGrid = new VoxelCraftGrid(15, 13, 5, { voxelSizeMeters: VS });
+  vaneGrid.box(6, 0, 1, 8, 12, 3, P.ironPaint);
+  vaneGrid.box(0, 6, 1, 14, 8, 3, P.brassPaint);
+  vaneGrid.box(1, 5, 1, 5, 10, 3, P.brassPaint);
+  vaneGrid.box(10, 8, 1, 14, 10, 3, P.crimsonPaint);
+  const vanePivot = Object.freeze([toX(MID_X), toY(RIDGE_Y + 5), toZ(midRoofZ)]);
 
   const resolvedKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: doorPivot }),

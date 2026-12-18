@@ -4,7 +4,7 @@
 // front rain-canopy porch with damp-proof boardwalk, heavy curtains, awnings, and warm lanterns.
 
 import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c1_lab_sunken_stone_timber_cottage';
 
@@ -29,23 +29,28 @@ const PLATE = 114; // +6.25m
 const RIDGE = 172; // +9.875m
 const CHIMNEY_TOP = 192; // +11.125m
 
+const paintStep = (kind, hex, mask = 3) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(x & ~mask, y & ~mask, z & ~mask);
+};
+
 const PALETTE = Object.freeze({
-  stoneDark: 0x45494a,
-  stoneMid: 0x5c6161,
-  stoneLight: 0x767b78,
+  stoneDark: paintStep('ashlar', 0x45494a, 31),
+  stoneMid: paintStep('ashlar', 0x5c6161, 15),
+  stoneLight: paintStep('ashlar', 0x767b78, 31),
   stoneJoint: 0x3b4041,
-  mossStone: 0x485946,
-  mossDeep: 0x354736,
-  plasterDamp: 0xb6b09c,
-  plasterWarm: 0xc7bfa8,
-  timberDark: 0x3d2c20,
-  timberMid: 0x59402d,
-  timberWarm: 0x76573c,
-  slateDark: 0x343d47,
-  slateMid: 0x46525e,
-  slateLight: 0x596673,
-  ironDark: 0x2c3035,
-  brassTrim: 0x8f7443,
+  mossStone: paintStep('ashlar', 0x485946, 15),
+  mossDeep: paintStep('ashlar', 0x354736, 15),
+  plasterDamp: paintStep('plaster', 0xb6b09c, 31),
+  plasterWarm: paintStep('plaster', 0xc7bfa8, 31),
+  timberDark: paintStep('timber', 0x3d2c20, 31),
+  timberMid: paintStep('timber', 0x59402d, 31),
+  timberWarm: paintStep('timber', 0x76573c, 31),
+  slateDark: paintStep('tile', 0x343d47, 31),
+  slateMid: paintStep('tile', 0x46525e, 31),
+  slateLight: paintStep('tile', 0x596673, 31),
+  ironDark: paintStep('metal', 0x2c3035, 3),
+  brassTrim: paintStep('metal', 0x8f7443, 3),
   lanternGlow: 0xffd27a,
 });
 

@@ -1,0 +1,114 @@
+{
+  "wave": "LAA14",
+  "track": "D",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c7_homeb_drow_glowcap_waypavilion",
+      "wave": "LAA14",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la22_homeb_drow_glowcap_waypavilion.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 265196,
+        "lod1Verts": 71540,
+        "colors": 2256,
+        "sizeM": [
+          8.8125,
+          11.3125,
+          8.8125
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c7_homeb_drow_silk_weaving_shed",
+      "wave": "LAA14",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la22_homeb_drow_silk_weaving_shed.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 127228,
+        "lod1Verts": 61608,
+        "colors": 1530,
+        "sizeM": [
+          11.5625,
+          10.1875,
+          7.9375
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c7_homeb_duergar_blackstone_kiln",
+      "wave": "LAA14",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la22_homeb_duergar_blackstone_kiln.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 123632,
+        "lod1Verts": 69780,
+        "colors": 1258,
+        "sizeM": [
+          11,
+          12.8125,
+          7.75
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c7_homeb_duergar_rail_ore_depot",
+      "wave": "LAA14",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la22_homeb_duergar_rail_ore_depot.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 125908,
+        "lod1Verts": 51700,
+        "colors": 1542,
+        "sizeM": [
+          9.5625,
+          8.9375,
+          8.0625
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

@@ -31,6 +31,15 @@ import {
 import DESCRIPTOR_METRICS from './descriptorMetrics.json' with { type: 'json' };
 import { applyPhase2Pack } from '../phase2Wire.js';
 import * as _p3Mod0 from './p3a_staff_hearth_monster_cook_bram.js';
+import * as _p6fMod0 from './p6f_c2_qf_quest_copperanvil_stolen_blast_blueprint.js';
+import * as _p6fMod1 from './p6f_c2_qf_quest_golden_belfry_unmailed_letter.js';
+import * as _p6fMod2 from './p6f_c2_qf_quest_greyharbor_pearl_mutiny_ledger.js';
+import * as _p6fMod3 from './p6f_c2_qf_saga_node_1_tavern_miller_rumor.js';
+import * as _p6fMod4 from './p6f_c2_qf_saga_node_2_labyrinth_mill_journal.js';
+import * as _p6fMod5 from './p6f_c2_qf_saga_node_3_appraised_hero_chronometer.js';
+import * as _p6aMod0 from './p6a_c5_qf_quest_guild_roofed_bounty_noticeboard.js';
+import * as _p6aMod1 from './p6a_c5_qf_saga_weathered_crossroads_oath_stele.js';
+import * as _p6aMod2 from './p6a_c5_qf_staff_town_lantern_night_watchman.js';
 
 export const PACK_ID = 'pack_c2_quests_factions_contracts';
 export { SAGA_ARC_ID_CINDER_GOLDEN_ECHOES, SAGA_ARC_ID_POST_ROAD_WARDENS_COMPACT };
@@ -200,6 +209,15 @@ const _phase2BasePack = Object.freeze({
 
 const _PHASE2_OVERRIDES = Object.freeze({
   c2_qf_staff_hearth_monster_cook_bram: Object.freeze({ mod: _p3Mod0, vs: 0.008, span: Object.freeze([104, 72, 76]), bounds: Object.freeze({ min: Object.freeze({ x: -0.384, y: 0.0, z: -0.272 }), max: Object.freeze({ x: 0.384, y: 0.544, z: 0.272 }) }), kineticParts: [] }),
+  c2_qf_quest_copperanvil_stolen_blast_blueprint: Object.freeze({ mod: _p6fMod0, vs: 0.01, span: Object.freeze([63, 38, 47]), bounds: Object.freeze({ min: Object.freeze({ x: -0.265, y: 0, z: -0.2 }), max: Object.freeze({ x: 0.265, y: 0.24, z: 0.2 }) }) }),
+  c2_qf_quest_golden_belfry_unmailed_letter: Object.freeze({ mod: _p6fMod1, vs: 0.008, span: Object.freeze([55, 44, 43]), bounds: Object.freeze({ min: Object.freeze({ x: -0.204, y: 0, z: -0.148 }), max: Object.freeze({ x: 0.204, y: 0.256, z: 0.148 }) }) }),
+  c2_qf_quest_greyharbor_pearl_mutiny_ledger: Object.freeze({ mod: _p6fMod2, vs: 0.008, span: Object.freeze([59, 34, 45]), bounds: Object.freeze({ min: Object.freeze({ x: -0.22, y: 0, z: -0.156 }), max: Object.freeze({ x: 0.22, y: 0.232, z: 0.156 }) }) }),
+  c2_qf_saga_node_1_tavern_miller_rumor: Object.freeze({ mod: _p6fMod3, vs: 0.01, span: Object.freeze([57, 46, 39]), bounds: Object.freeze({ min: Object.freeze({ x: -0.265, y: 0, z: -0.155 }), max: Object.freeze({ x: 0.265, y: 0.42, z: 0.155 }) }) }),
+  c2_qf_saga_node_2_labyrinth_mill_journal: Object.freeze({ mod: _p6fMod4, vs: 0.01, span: Object.freeze([58, 24, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.28, y: 0, z: -0.21 }), max: Object.freeze({ x: 0.28, y: 0.23, z: 0.21 }) }) }),
+  c2_qf_saga_node_3_appraised_hero_chronometer: Object.freeze({ mod: _p6fMod5, vs: 0.009, span: Object.freeze([52, 32, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.162, y: 0, z: -0.1935 }), max: Object.freeze({ x: 0.162, y: 0.27, z: 0.1935 }) }) }),
+  c5_qf_quest_guild_roofed_bounty_noticeboard: Object.freeze({ mod: _p6aMod0, vs: 0.022, span: Object.freeze([112, 124, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -1.133, y: 0, z: -0.484 }), max: Object.freeze({ x: 1.133, y: 2.706, z: 0.484 }) }) }),
+  c5_qf_saga_weathered_crossroads_oath_stele: Object.freeze({ mod: _p6aMod1, vs: 0.025, span: Object.freeze([52, 86, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.5625, y: 0, z: -0.4375 }), max: Object.freeze({ x: 0.5625, y: 2.1, z: 0.4375 }) }) }),
+  c5_qf_staff_town_lantern_night_watchman: Object.freeze({ mod: _p6aMod2, vs: 0.025, span: Object.freeze([54, 92, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.5, y: 0, z: -0.3125 }), max: Object.freeze({ x: 0.5, y: 2.275, z: 0.3125 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

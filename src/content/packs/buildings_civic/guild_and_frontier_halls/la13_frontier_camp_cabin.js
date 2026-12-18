@@ -1,5 +1,6 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, timber, plaster, tile, iron, brass (1-voxel paint())
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c6_guild_frontier_camp_cabin';
 
@@ -22,20 +23,20 @@ const FLOOR1_Y = GRADE; // 14
 const PLATE = 78;
 
 const PALETTE = Object.freeze({
-  foundation: 0x5c5954,
-  fieldstone: 0x847e74,
-  stoneLight: 0xa69f92,
-  stoneDark: 0x625d56,
-  joint: 0x6c665d,
-  logMid: 0x8c5c34,
-  logLight: 0xa06c40,
-  logDark: 0x5b391e,
-  chink: 0xc9beaa,
-  shingle: 0x5d4635,
-  shingleDark: 0x433124,
-  shutter: 0x3b5947,
-  iron: 0x2e3136,
-  gold: 0xc99c3c,
+  foundation: paint('ashlar', 0x5c5954),
+  fieldstone: paint('ashlar', 0x847e74),
+  stoneLight: paint('ashlar', 0xa69f92),
+  stoneDark: paint('ashlar', 0x625d56),
+  joint: paint('ashlar', 0x6c665d),
+  logMid: paint('timber', 0x8c5c34),
+  logLight: paint('timber', 0xa06c40),
+  logDark: paint('timber', 0x5b391e),
+  chink: paint('plaster', 0xc9beaa),
+  shingle: paint('tile', 0x5d4635),
+  shingleDark: paint('tile', 0x433124),
+  shutter: paint('timber', 0x3b5947),
+  iron: paint('metal', 0x2e3136),
+  gold: paint('metal', 0xc99c3c),
   lamp: 0xffd27a,
 });
 

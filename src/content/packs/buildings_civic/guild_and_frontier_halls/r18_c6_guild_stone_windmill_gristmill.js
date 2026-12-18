@@ -32,13 +32,45 @@ import {
   paint,
   finish,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c6_guild_stone_windmill_gristmill';
 
-const VS = 0.125; // 125mm voxel scale for towering 3-story stone windmill & giant 4-sail rotor
-const GRID_W = 148; // 18.50m width
-const GRID_H = 144; // 18.00m height (3-story stone tower + ogee cap + 4-sail rotor sweep)
-const GRID_D = 104; // 13.00m depth
+const OLD_VS = 0.125; // 125mm baseline scale
+const VS = 0.0625; // 62.5mm unified fine-carve voxel scale
+const SCALE_S = 2;
+const GRID_W = 148; // 18.50m width (scaled 2x -> 296 cells)
+const GRID_H = 144; // 18.00m height (scaled 2x -> 288 cells)
+const GRID_D = 104; // 13.00m depth (scaled 2x -> 208 cells)
+const OFF_X = 12; // shift occupied X window [12..136] into [0..248] inside 256-cell grid
+const SGRID_W = 256;
+const SGRID_H = 256;
+const SGRID_D = GRID_D * SCALE_S;
+const sc0 = (v) => Math.round(v * SCALE_S);
+const sc1 = (v) => Math.round((v + 1) * SCALE_S) - 1;
+const sc0x = (v) => Math.round((v - OFF_X) * SCALE_S);
+const sc1x = (v) => Math.round((v - OFF_X + 1) * SCALE_S) - 1;
+function makeScaledGrid(raw) {
+  return {
+    raw,
+    dimX: GRID_W,
+    dimY: GRID_H,
+    dimZ: GRID_D,
+    voxelSizeMeters: VS,
+    box(x0, y0, z0, x1, y1, z1, fill, opts) {
+      return raw.box(sc0x(x0), sc0(y0), sc0(z0), sc1x(x1), sc1(y1), sc1(z1), fill, opts);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      return raw.clearBox(sc0x(x0), sc0(y0), sc0(z0), sc1x(x1), sc1(y1), sc1(z1));
+    },
+    set(x, y, z, fill, opts) {
+      return raw.box(sc0x(x), sc0(y), sc0(z), sc1x(x), sc1(y), sc1(z), fill, opts);
+    },
+    clear(x, y, z) {
+      return raw.clearBox(sc0x(x), sc0(y), sc0(z), sc1x(x), sc1(y), sc1(z));
+    },
+  };
+}
 
 const GRADE = 0; // Flush ground seating at Y = 0
 const FLOOR2 = 30; // Story 1 height = 30 * 0.125 = 3.75m
@@ -81,13 +113,13 @@ const ROTOR_KEY = 'gristmill_windmill_rotor';
 const FANTAIL_KEY = 'gristmill_cap_fantail';
 
 function toLocalX(gx) {
-  return +((gx - GRID_W * 0.5) * VS).toFixed(4);
+  return +((gx - GRID_W * 0.5) * OLD_VS).toFixed(4);
 }
 function toLocalY(gy) {
-  return +(gy * VS).toFixed(4);
+  return +(gy * OLD_VS).toFixed(4);
 }
 function toLocalZ(gz) {
-  return +((gz - GRID_D * 0.5) * VS).toFixed(4);
+  return +((gz - GRID_D * 0.5) * OLD_VS).toFixed(4);
 }
 
 const STORY1_M = +((FLOOR2 - GRADE) * VS).toFixed(4); // 3.75m
@@ -378,20 +410,27 @@ function carveArchWindowX(g, xWall, y0, cz, wHalf, h, trimCol, frameCol, wallDir
 }
 
 export function build(id = entryId, ctx = {}) {
-  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+  const rawGrid = new VoxelCraftGrid(SGRID_W, SGRID_H, SGRID_D, { voxelSizeMeters: VS });
+  const g = makeScaledGrid(rawGrid);
 
-  const plinthStone = makeAshlarCourse(0x525752, 0x676d66);
-  const towerStone = makeAshlarCourse(0x9a968b, 0xb6b0a2);
+  // semantic: fieldstone_plinth_and_ashlar (1-voxel fine paint on primary masonry)
+  const plinthStone = 0x5c625c;
+  const towerStone = paint('ashlar', 0xa6a194);
   const quoinStone = paint('ashlar', 0xc9c2b2);
+  // semantic: lime_plaster_drum (1-voxel fine paint)
   const plasterCream = paint('plaster', 0xe2dac8);
+  // semantic: seasoned_oak_mill_timber
   const oakDark = 0x4c3523;
   const oakMain = 0x6f4f34;
   const oakPlank = 0x997954;
-  const shingleSlate = 0x354049;
+  // semantic: slate_shingle_cap (1-voxel fine paint)
+  const shingleSlate = paint('tile', 0x354049);
   const shingleTrim = 0x262f37;
-  const copperGreen = 0x4b8774;
+  // semantic: verdigris_copper_and_forged_iron
+  const copperGreen = paint('metal', 0x4b8774);
   const ironDark = 0x23282f;
-  const sailCream = 0xefe7d4;
+  // semantic: woven_windmill_sail_canvas (1-voxel fine paint)
+  const sailCream = paint('silk', 0xefe7d4);
   const sailEdge = 0xd6c8ac;
 
   // =========================================================================
@@ -857,9 +896,38 @@ export function build(id = entryId, ctx = {}) {
     }),
   ]);
 
-  ctx.inspectGrid?.(g, 'root');
+  // Native 0.0625m ArchitecturalRelief on Annex South Freight Facade
+  const wfAnnexSouth = wallFrame(rawGrid, 'front', sc1(ANNEX_Z1));
+  archRing(wfAnnexSouth, {
+    center: sc0x(FREIGHT_CX),
+    spring: sc0(14),
+    radius: 8 * SCALE_S,
+    thickness: 2 * SCALE_S,
+    depth: 2 * SCALE_S,
+    stone: quoinStone,
+    joint: plinthStone,
+    key: copperGreen,
+  });
+  steppedPier(wfAnnexSouth, {
+    center: sc0x(ANNEX_X0 + 6),
+    base: sc0(2),
+    spring: sc0(FLOOR2 - 4),
+    half: 2 * SCALE_S,
+    stone: quoinStone,
+    trim: plinthStone,
+  });
+  steppedPier(wfAnnexSouth, {
+    center: sc0x(ANNEX_X1 - 6),
+    base: sc0(2),
+    spring: sc0(FLOOR2 - 4),
+    half: 2 * SCALE_S,
+    stone: quoinStone,
+    trim: plinthStone,
+  });
+
+  ctx.inspectGrid?.(rawGrid, 'root');
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
-  const handle = finish(id, g, effectiveCtx, {
+  const handle = finish(id, rawGrid, effectiveCtx, {
     roughness: 0.84,
     metalness: 0.14,
     groundOffsetY: 0,

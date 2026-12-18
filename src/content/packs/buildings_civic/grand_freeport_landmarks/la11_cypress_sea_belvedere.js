@@ -21,7 +21,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_fpt_cypress_sea_belvedere';
@@ -53,6 +54,7 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   name: '柏树观海阶台',
   nameEn: 'Terraced Cypress Sea Belvedere',
@@ -135,19 +137,19 @@ function foliageBand(baseHex, altHex = null) {
 
 function makeMaterials() {
   return {
-    plinth: stoneBand(0x9a9386, 0x898275),
-    limestone: stoneBand(0xe6dccb, 0xd8cebc),
-    marble: stoneBand(0xf3eee4, 0xe5dfd3),
-    ochreTrim: stoneBand(0xd6b78a, 0xc3a376),
-    paving: stoneBand(0xdad1c1, 0xc9bfb0),
-    terracotta: tileBand(0xc75c36, 0xa84726),
-    terracottaDark: tileBand(0x9e3f21, 0x85341b),
-    cedar: tileBand(0x6d472a, 0x56371f),
-    soil: stoneBand(0x523c2c, 0x433023),
-    cypress: foliageBand(0x28563c, 0x1e432e),
-    cypressTip: foliageBand(0x366e4d, 0x2a5a3f),
-    brass: tileBand(0xd4a442, 0xb88b32),
-    iron: tileBand(0x363d46, 0x282e36),
+    plinth: paint('ashlar', 0x9a9386), // coastal_limestone_plinth
+    limestone: paint('ashlar', 0xe6dccb), // dressed_limestone_wall
+    marble: paint('plaster', 0xf3eee4), // polished_marble_column
+    ochreTrim: paint('ashlar', 0xd6b78a), // carved_ochre_trim
+    paving: paint('ashlar', 0xdad1c1), // terrace_flagstone_paving
+    terracotta: paint('tile', 0xc75c36), // mediterranean_terracotta_tile
+    terracottaDark: paint('tile', 0x9e3f21), // shaded_terracotta_ridge
+    cedar: paint('timber', 0x6d472a), // coastal_cedar_timber
+    soil: paint('plaster', 0x523c2c), // planter_loam_soil
+    cypress: paint('plaster', 0x28563c), // mediterranean_cypress_foliage
+    cypressTip: paint('plaster', 0x366e4d), // sunlit_cypress_tip
+    brass: paint('metal', 0xd4a442), // cast_brass_trim
+    iron: paint('metal', 0x363d46), // forged_iron_bracket
   };
 }
 

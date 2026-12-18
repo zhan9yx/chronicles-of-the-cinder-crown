@@ -1,0 +1,83 @@
+{
+  "wave": "R1805",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c8_war_refugee_relief_shelter",
+      "section": "B_R18",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/r18_c8_war_refugee_relief_shelter.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 133628,
+      "vertsLod1": 68352,
+      "uniqueColors": 3341,
+      "sizeM": [
+        11.375,
+        7,
+        7.25
+      ],
+      "bboxDevPct": 0.57,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c7_homeb_lizardfolk_smokefish_bamboo_hut",
+      "section": "B_R18",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/r18_c7_homeb_lizardfolk_smokefish_bamboo_hut.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 134432,
+      "vertsLod1": 69496,
+      "uniqueColors": 3900,
+      "sizeM": [
+        10.375,
+        8.125,
+        9
+      ],
+      "bboxDevPct": 0.56,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c6_homeland_dragon_basalt_dwelling",
+      "section": "B_R18",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/r18_c6_homeland_dragon_basalt_dwelling.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 176956,
+      "vertsLod1": 82976,
+      "uniqueColors": 2502,
+      "sizeM": [
+        10.188,
+        10.063,
+        8
+      ],
+      "bboxDevPct": 0.37,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c1_rural_copperanvil_kiln_t_stonehouse",
+      "section": "B_R18",
+      "relPath": "src/content/packs/buildings_rural/r18_c1_rural_copperanvil_kiln_t_stonehouse.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 192860,
+      "vertsLod1": 88584,
+      "uniqueColors": 4390,
+      "sizeM": [
+        11.75,
+        10.063,
+        10.375
+      ],
+      "bboxDevPct": 0.42,
+      "pass": true,
+      "errs": []
+    }
+  ]
+}

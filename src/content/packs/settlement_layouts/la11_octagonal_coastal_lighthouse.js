@@ -28,7 +28,12 @@
  */
 
 import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+
+const qPaint = (kind, hex, step = 12) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+};
 import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_settle_landmark_octagonal_coastal_lighthouse';
@@ -155,7 +160,7 @@ function makeMaterials() {
     stripeRed: stoneBand(0x8e3b32, 0x7a3028),
     slateRoof: roofBand(0x374754, 0x2c3a46),
     verdigris: roofBand(0x4b7e72, 0x3b685d),
-    brassMetal: timberBand(0xbd9548),
+    brassMetal: qPaint('metal', 0xbd9548, 8),
     bronzeDark: timberBand(0x6e5332),
     ironDark: timberBand(0x2c323a),
     ironLight: timberBand(0x4e5764),
@@ -208,7 +213,7 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
 function inOctagon(dx, dz, r) {
   const ax = Math.abs(dx);
   const az = Math.abs(dz);
-  return ax <= r && az <= r && ax + az <= Math.round(r * 1.414);
+  return ax <= r && az <= r && (((ax >> 2) + (az >> 2)) << 2) <= Math.round(r * 1.414);
 }
 
 function fillOctagon(g, cx, cz, y0, y1, r, colFn, mat = 1) {
@@ -258,7 +263,7 @@ function fillOctagonRing(g, cx, cz, y0, y1, rOuter, rInner, colFn, mat = 1) {
       if (z < 0 || z >= g.dimZ) continue;
       for (let dx = -ir; dx <= ir; dx += 1) {
         if (!inOctagon(dx, dz, rOuter)) continue;
-        if (rInner > 0 && inOctagon(dx, dz, rInner)) continue;
+        if (rInner > 0 && (rInner >= 14 ? (Math.abs(dx) <= Math.round(rInner * 0.88) && Math.abs(dz) <= Math.round(rInner * 0.88)) : inOctagon(dx, dz, rInner))) continue;
         const x = cx + dx;
         if (x < 0 || x >= g.dimX) continue;
         const c = typeof colFn === 'function' ? colFn(x, y, z) : colFn;

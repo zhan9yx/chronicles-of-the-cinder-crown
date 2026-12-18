@@ -1,0 +1,30 @@
+{
+  "wave": "P6A11",
+  "section": "A_P6A",
+  "entries": [
+    {
+      "id": "c5_qf_saga_weathered_crossroads_oath_stele",
+      "relPath": "src/content/packs/quests_factions/p6a_c5_qf_saga_weathered_crossroads_oath_stele.js",
+      "packId": "pack_c2_quests_factions_contracts",
+      "category": "prop"
+    },
+    {
+      "id": "c5_qf_staff_town_lantern_night_watchman",
+      "relPath": "src/content/packs/quests_factions/p6a_c5_qf_staff_town_lantern_night_watchman.js",
+      "packId": "pack_c2_quests_factions_contracts",
+      "category": "prop"
+    },
+    {
+      "id": "c3_ms_quest_charter_of_wheatwind_valley",
+      "relPath": "src/content/packs/cultures/kingdom_morningstar/p6a_c3_ms_quest_charter_of_wheatwind_valley.js",
+      "packId": "pack_c3_culture_kingdom_morningstar",
+      "category": "prop"
+    },
+    {
+      "id": "c3_ca_quest_deepvein_pressure_valve_crisis",
+      "relPath": "src/content/packs/cultures/commonwealth_copperanvil/p6a_c3_ca_quest_deepvein_pressure_valve_crisis.js",
+      "packId": "pack_c3_culture_commonwealth_copperanvil",
+      "category": "prop"
+    }
+  ]
+}

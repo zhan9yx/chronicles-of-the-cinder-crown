@@ -1,40 +1,41 @@
 /**
  * @file src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_catfolk_rattan_fish_terrace.js
- * Phase 4 S2 Mastercraft upgrade module for `pack_c7_homeland_micro_villages_b`:
+ * Phase 4 S2 / Unified Variant B 0.0625m Architectural Upgrade for `pack_c7_homeland_micro_villages_b`:
  * `c7_homeb_catfolk_rattan_fish_terrace` (藤编晒鱼台 / Catfolk Rattan Fish-Drying Terrace).
  *
- * Catfolk riverside timber cottage and sun-drenched fish-drying stilt terrace:
+ * Catfolk riverside timber cottage and sun-drenched fish-drying stilt terrace (VS = 0.0625m, S = 1.28):
  * - Solid grounded river-cobble bed and stone-footed stilt piers from y = 0 (`groundOffsetY = 0`)
  *   framing two dry-carved water cavities driven by strict v2 `waterLayout` (2 pools + 1 bamboo
- *   chute pour flow, zero static baked water voxels): a forecourt live-fish holding pool and the
+ *   chute pour flow, zero static baked water voxels): forecourt live-fish holding pool and
  *   shallow creek cove flowing beneath the east stilt terrace.
- * - West breathable white-rattan and warm-timber cottage (`catfolk_rattan_cottage_hall`) with
- *   wide arched south entrance, 6 turquoise-tinted conservatory windows (`glassPanes`), woven
- *   fish-curing shelves, terracotta mint planters, and a warm fish-oil table lamp (`emissive_glow`).
+ * - West breathable white-rattan and warm-timber cottage (`catfolk_rattan_cottage_hall`) enhanced
+ *   with ArchitecturalRelief (`wallFrame`, `steppedPier`, `archRing`) stepped corner piers, arched
+ *   south portal, molded rattan wall bands, 6 turquoise-tinted conservatory windows (`glassPanes`),
+ *   woven fish-curing shelves, terracotta mint planters, and warm fish-oil table lamp (`emissive_glow`).
  * - East cantilevered sun-drenched timber stilt terrace (`catfolk_sun_fish_terrace`) lined with
  *   woven rattan drying trays of silver and golden creek fish and a slatted bamboo sunshade.
  * - Hipped heavy-thatch cottage roof with teal cat-ear ridge finials, four physically anchored
- *   rattan fish-oil eave lanterns (`emissive_glow` 3x4x3), 4 teal-and-ochre linen breeze banners
- *   (`clothParts`), and 3 separable kinetic sub-meshes (`localMinY === 0`, zero double-offset):
- *   hanging dried creek-fish garland, carved wooden leaping-fish signboard, and hemp bell tassel.
+ *   rattan fish-oil eave lanterns, 4 teal-and-ochre linen breeze banners (`clothParts`), and 3
+ *   separable kinetic sub-meshes (`catfolk_dried_fish_garland`, `catfolk_fish_wood_sign`,
+ *   `catfolk_hemp_scratch_tassel`).
  */
 
-import { archRing, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c7_homeb_catfolk_rattan_fish_terrace';
 
-const VS = 0.08; // 12.5 voxels/m
-const W = 144; // 11.52m
-const H = 96;  // 7.68m
-const D = 104; // 8.32m
+const VS = 0.0625; // 16 voxels/m (scaled x1.28 from 0.08m)
+const W = 184; // 11.50m
+const H = 124; // 7.75m
+const D = 134; // 8.375m
 
-const CX = 72;
-const CZ = 52;
-const FLOOR_Y = 8;
-const PLATE_Y = 50;
-const SPLIT_X = 84;
+const CX = 92;
+const CZ = 67;
+const FLOOR_Y = 10;
+const PLATE_Y = 64;
+const SPLIT_X = 108;
 
 const GARLAND_NODE = 'catfolk_dried_fish_garland';
 const SIGN_NODE = 'catfolk_fish_wood_sign';
@@ -58,10 +59,10 @@ const staticVec3 = (vx, vy, vz) =>
   ]);
 
 export const facadePlan = Object.freeze({
-  a: 12,
-  b: 134,
-  c: 14,
-  d: 78,
+  a: 15,
+  b: 172,
+  c: 18,
+  d: 100,
   grade: FLOOR_Y,
   plate: PLATE_Y,
 });
@@ -75,7 +76,7 @@ export const interiorMeta = Object.freeze({
       name: '白藤格扇林溪木舍',
       floor: 1,
       floorYMeters: r3(FLOOR_Y * VS),
-      boundsVoxels: Object.freeze({ x0: 16, x1: SPLIT_X - 2, y0: FLOOR_Y + 1, y1: PLATE_Y - 2, z0: 18, z1: 74 }),
+      boundsVoxels: Object.freeze({ x0: 20, x1: SPLIT_X - 3, y0: FLOOR_Y + 1, y1: PLATE_Y - 3, z0: 23, z1: 95 }),
       walkable: true,
     }),
     Object.freeze({
@@ -83,7 +84,7 @@ export const interiorMeta = Object.freeze({
       name: '朝阳藤编晒鱼挑空露台',
       floor: 1,
       floorYMeters: r3(FLOOR_Y * VS),
-      boundsVoxels: Object.freeze({ x0: SPLIT_X + 2, x1: 132, y0: FLOOR_Y + 1, y1: PLATE_Y - 2, z0: 16, z1: 76 }),
+      boundsVoxels: Object.freeze({ x0: SPLIT_X + 3, x1: 169, y0: FLOOR_Y + 1, y1: PLATE_Y - 3, z0: 20, z1: 97 }),
       walkable: true,
     }),
   ]),
@@ -92,7 +93,7 @@ export const interiorMeta = Object.freeze({
       id: 'south_cottage_timber_steps',
       fromFloor: 0,
       toFloor: 1,
-      boundsVoxels: Object.freeze({ x0: 34, x1: 64, y0: 0, y1: FLOOR_Y, z0: 78, z1: 90 }),
+      boundsVoxels: Object.freeze({ x0: 44, x1: 82, y0: 0, y1: FLOOR_Y, z0: 100, z1: 115 }),
       direction: 'north',
     }),
   ]),
@@ -101,35 +102,35 @@ export const interiorMeta = Object.freeze({
       id: 'south_cottage_portal',
       face: 'front',
       floor: 1,
-      clearWidthMeters: r3(24 * VS),
-      clearHeightMeters: r3(30 * VS),
-      boundsVoxels: Object.freeze({ x0: 38, x1: 61, y0: FLOOR_Y + 1, y1: 39, z0: 74, z1: 80 }),
+      clearWidthMeters: r3(31 * VS),
+      clearHeightMeters: r3(38 * VS),
+      boundsVoxels: Object.freeze({ x0: 49, x1: 79, y0: FLOOR_Y + 1, y1: 50, z0: 95, z1: 102 }),
     }),
     Object.freeze({
       id: 'east_terrace_doorway',
       face: 'interior',
       floor: 1,
-      clearWidthMeters: r3(20 * VS),
-      clearHeightMeters: r3(28 * VS),
-      boundsVoxels: Object.freeze({ x0: SPLIT_X - 2, x1: SPLIT_X + 2, y0: FLOOR_Y + 1, y1: 37, z0: 36, z1: 56 }),
+      clearWidthMeters: r3(26 * VS),
+      clearHeightMeters: r3(36 * VS),
+      boundsVoxels: Object.freeze({ x0: SPLIT_X - 3, x1: SPLIT_X + 3, y0: FLOOR_Y + 1, y1: 47, z0: 46, z1: 72 }),
     }),
   ]),
   waterCavities: Object.freeze([
     Object.freeze({
       id: 'forecourt_live_fish_pool',
       kind: 'live_fish_holding_pool',
-      bedYMeters: r4(7 * VS),
-      rimYMeters: r4(13 * VS),
-      surfaceYMeters: r4(11.8 * VS),
-      boundsVoxels: Object.freeze({ x0: 19, y0: 7, z0: 85, x1: 39, y1: 13, z1: 91 }),
+      bedYMeters: r4(9 * VS),
+      rimYMeters: r4(17 * VS),
+      surfaceYMeters: r4(15 * VS),
+      boundsVoxels: Object.freeze({ x0: 24, y0: 9, z0: 109, x1: 50, y1: 17, z1: 116 }),
     }),
     Object.freeze({
       id: 'terrace_shallow_creek_cove',
       kind: 'shallow_creek_cove',
-      bedYMeters: r4(2 * VS),
-      rimYMeters: r4(6 * VS),
-      surfaceYMeters: r4(4.8 * VS),
-      boundsVoxels: Object.freeze({ x0: 88, y0: 2, z0: 16, x1: 132, y1: 6, z1: 92 }),
+      bedYMeters: r4(3 * VS),
+      rimYMeters: r4(8 * VS),
+      surfaceYMeters: r4(6 * VS),
+      boundsVoxels: Object.freeze({ x0: 113, y0: 3, z0: 20, x1: 169, y1: 8, z1: 118 }),
     }),
   ]),
 });
@@ -139,57 +140,57 @@ const INTERACTION_SOCKETS = Object.freeze([
     id: 'sock_fish_sign_control',
     role: 'control',
     label: '轻触木雕跃鱼店招',
-    approachLocal: Object.freeze({ position: staticPos(10, 2, 84) }),
-    contactLocal: Object.freeze({ position: staticPos(10, 29, 79) }),
-    exitLocal: Object.freeze({ position: staticPos(10, 2, 88) }),
+    approachLocal: Object.freeze({ position: staticPos(13, 3, 108) }),
+    contactLocal: Object.freeze({ position: staticPos(13, 37, 101) }),
+    exitLocal: Object.freeze({ position: staticPos(13, 3, 113) }),
   }),
   Object.freeze({
     id: 'sock_dried_fish_baskets',
     role: 'storage',
     label: '开启藤编鱼干贮藏格架',
-    approachLocal: Object.freeze({ position: staticPos(42, FLOOR_Y, 34) }),
-    contactLocal: Object.freeze({ position: staticPos(42, FLOOR_Y + 12, 24) }),
-    exitLocal: Object.freeze({ position: staticPos(42, FLOOR_Y, 40) }),
+    approachLocal: Object.freeze({ position: staticPos(54, FLOOR_Y, 44) }),
+    contactLocal: Object.freeze({ position: staticPos(54, FLOOR_Y + 15, 31) }),
+    exitLocal: Object.freeze({ position: staticPos(54, FLOOR_Y, 51) }),
   }),
   Object.freeze({
     id: 'sock_catch_tally_board',
     role: 'text',
     label: '查阅今日渔获晒制木牌',
-    approachLocal: Object.freeze({ position: staticPos(70, FLOOR_Y, 86) }),
-    contactLocal: Object.freeze({ position: staticPos(70, FLOOR_Y + 14, 79) }),
-    exitLocal: Object.freeze({ position: staticPos(70, FLOOR_Y, 90) }),
+    approachLocal: Object.freeze({ position: staticPos(90, FLOOR_Y, 110) }),
+    contactLocal: Object.freeze({ position: staticPos(90, FLOOR_Y + 18, 101) }),
+    exitLocal: Object.freeze({ position: staticPos(90, FLOOR_Y, 115) }),
   }),
   Object.freeze({
     id: 'sock_live_fish_pool',
     role: 'water',
     label: '查看活鱼蓄水石池',
-    approachLocal: Object.freeze({ position: staticPos(29, 2, 97) }),
-    contactLocal: Object.freeze({ position: staticPos(29, 11, 91) }),
-    exitLocal: Object.freeze({ position: staticPos(29, 2, 99) }),
+    approachLocal: Object.freeze({ position: staticPos(37, 3, 124) }),
+    contactLocal: Object.freeze({ position: staticPos(37, 14, 116) }),
+    exitLocal: Object.freeze({ position: staticPos(37, 3, 127) }),
   }),
   Object.freeze({
     id: 'sock_fish_oil_lantern_switch',
     role: 'light',
     label: '拨亮檐下鱼油藤灯',
-    approachLocal: Object.freeze({ position: staticPos(16, FLOOR_Y, 86) }),
-    contactLocal: Object.freeze({ position: staticPos(12, FLOOR_Y + 16, 81) }),
-    exitLocal: Object.freeze({ position: staticPos(16, FLOOR_Y, 90) }),
+    approachLocal: Object.freeze({ position: staticPos(20, FLOOR_Y, 110) }),
+    contactLocal: Object.freeze({ position: staticPos(15, FLOOR_Y + 20, 104) }),
+    exitLocal: Object.freeze({ position: staticPos(20, FLOOR_Y, 115) }),
   }),
   Object.freeze({
     id: 'sock_rattan_tray_clue',
     role: 'clue',
     label: '翻检朝阳晒鱼藤匾',
-    approachLocal: Object.freeze({ position: staticPos(108, FLOOR_Y, 64) }),
-    contactLocal: Object.freeze({ position: staticPos(108, FLOOR_Y + 9, 54) }),
-    exitLocal: Object.freeze({ position: staticPos(108, FLOOR_Y, 68) }),
+    approachLocal: Object.freeze({ position: staticPos(138, FLOOR_Y, 82) }),
+    contactLocal: Object.freeze({ position: staticPos(138, FLOOR_Y + 12, 69) }),
+    exitLocal: Object.freeze({ position: staticPos(138, FLOOR_Y, 87) }),
   }),
   Object.freeze({
     id: 'sock_fish_garland_control',
     role: 'control',
     label: '拨动梁下溪鱼干挂串',
-    approachLocal: Object.freeze({ position: staticPos(108, FLOOR_Y, 36) }),
-    contactLocal: Object.freeze({ position: staticPos(108, 34, 34) }),
-    exitLocal: Object.freeze({ position: staticPos(108, FLOOR_Y, 42) }),
+    approachLocal: Object.freeze({ position: staticPos(138, FLOOR_Y, 46) }),
+    contactLocal: Object.freeze({ position: staticPos(138, 44, 44) }),
+    exitLocal: Object.freeze({ position: staticPos(138, FLOOR_Y, 54) }),
   }),
 ]);
 
@@ -209,7 +210,7 @@ export const kineticParts = Object.freeze([
     amplitude: 0.22,
     speed: 1.45,
     phase: 0.0,
-    pivot: staticVec3(108, 34, 34),
+    pivot: staticVec3(138, 44, 44),
   }),
   Object.freeze({
     id: SIGN_NODE,
@@ -220,7 +221,7 @@ export const kineticParts = Object.freeze([
     amplitude: 0.16,
     speed: 1.5,
     phase: 0.6,
-    pivot: staticVec3(9.5, 29, 79),
+    pivot: staticVec3(12, 37, 101),
   }),
   Object.freeze({
     id: TASSEL_NODE,
@@ -231,7 +232,7 @@ export const kineticParts = Object.freeze([
     amplitude: 0.25,
     speed: 1.85,
     phase: 1.1,
-    pivot: staticVec3(72, 34, 80),
+    pivot: staticVec3(92, 44, 102),
   }),
 ]);
 
@@ -243,13 +244,13 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       socket: 'sock_fish_sign_control',
       node: SIGN_NODE,
-      at: staticVec3(9.5, 29, 79),
+      at: staticVec3(12, 37, 101),
     }),
     Object.freeze({
       id: 'port_dried_fish_baskets',
       kind: 'storage',
       socket: 'sock_dried_fish_baskets',
-      at: staticVec3(42, FLOOR_Y + 12, 24),
+      at: staticVec3(54, FLOOR_Y + 15, 31),
       slots: 24,
       accepts: Object.freeze(['dried_fish', 'river_shrimp', 'catnip_mint', 'rattan_trays']),
     }),
@@ -257,32 +258,32 @@ export const atomicSpec = Object.freeze({
       id: 'port_catch_tally_board',
       kind: 'text',
       socket: 'sock_catch_tally_board',
-      at: staticVec3(70, FLOOR_Y + 14, 79),
+      at: staticVec3(90, FLOOR_Y + 18, 101),
     }),
     Object.freeze({
       id: 'port_live_fish_pool',
       kind: 'water',
       socket: 'sock_live_fish_pool',
-      at: staticVec3(29, 11, 88),
+      at: staticVec3(37, 14, 113),
     }),
     Object.freeze({
       id: 'port_fish_oil_lantern_switch',
       kind: 'light',
       socket: 'sock_fish_oil_lantern_switch',
-      at: staticVec3(12, FLOOR_Y + 16, 81),
+      at: staticVec3(15, FLOOR_Y + 20, 104),
     }),
     Object.freeze({
       id: 'port_rattan_tray_clue',
       kind: 'clue',
       socket: 'sock_rattan_tray_clue',
-      at: staticVec3(108, FLOOR_Y + 9, 54),
+      at: staticVec3(138, FLOOR_Y + 12, 69),
     }),
     Object.freeze({
       id: 'port_fish_garland_control',
       kind: 'control',
       socket: 'sock_fish_garland_control',
       node: GARLAND_NODE,
-      at: staticVec3(108, 34, 34),
+      at: staticVec3(138, 44, 44),
     }),
   ]),
 });
@@ -296,8 +297,9 @@ export const spec = Object.freeze({
   familyId: 'catfolk_sun_fish_terrace',
   variantId: 'p4s2_catfolk_rattan_fish_terrace',
   voxelSize: VS,
+  voxelSizeMeters: VS,
   dimensions: Object.freeze([W, H, D]),
-  doorClearWidthM: r3(24 * VS),
+  doorClearWidthM: r3(31 * VS),
   facadePlan,
   interiorMeta,
   furnishingMeta,
@@ -377,17 +379,21 @@ function buildKineticSubNode(name, subGrid, pivot, lodLevel) {
 export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const isLod1 = lodLevel >= 1;
 
-  // VoxelV3SurfaceCraft procedural Catfolk riverside rattan palette (16 distinct surfaces)
+  // VoxelV3SurfaceCraft procedural Catfolk riverside rattan palette (19 distinct surfaces)
   const riverCobble = paint('ashlar', 0x626966);
   const stoneBank = paint('ashlar', 0x82877e);
+  const stoneTrim = paint('ashlar', 0x9aa096);
   const mossPlinth = paint('plaster', 0x4f7848);
   const creamPlaster = paint('plaster', 0xe6dbc4);
   const timberDark = paint('timber', 0x5c3c24);
   const timberWarm = paint('timber', 0x8f623c);
   const rattanPale = paint('timber', 0xd8ba82);
+  const rattanHoney = paint('timber', 0xc6a168);
   const bambooGreen = paint('timber', 0x6f874e);
   const thatchGold = paint('thatch', 0xc49c58);
+  const thatchMid = paint('thatch', 0xaa8346);
   const thatchDeep = paint('thatch', 0x916e38);
   const tealGlaze = paint('tile', 0x357874);
   const terracottaPot = paint('glaze', 0xb85e3c);
@@ -396,217 +402,251 @@ export function build(id = entryId, ctx = {}) {
   const warmBronze = paint('metal', 0xb88f44);
   const mintLeaf = paint('silk', 0x4c945c);
 
-  // 1. Grounded River-Cobble Bed, West Stone Plinth & Dry-Carved East Creek Cove (`y = 0..8`)
-  g.box(4, 0, 4, W - 5, 1, D - 5, riverCobble);
-  // West cottage solid mossy river-stone foundation (`x = 4..86, z = 4..99`)
-  g.box(4, 2, 4, 86, 5, D - 5, stoneBank);
-  g.box(8, 2, 10, 86, 5, 82, mossPlinth);
-  g.box(10, 6, 12, 85, FLOOR_Y, 80, timberWarm);
-  // East shallow creek cove outer retaining sills (`x = 86..138, z = 4..99`, dry hollow inside `x = 88..132, z = 16..92`)
-  g.box(86, 2, 4, W - 5, 6, 15, stoneBank);
-  g.box(86, 2, 93, W - 5, 6, D - 5, stoneBank);
-  g.box(133, 2, 4, W - 5, 6, D - 5, stoneBank);
-  // Solid river-stone stilt footings & timber pilings standing in the shallow cove (`y = 2..8`)
-  for (const sx of [92, 112, 130]) {
-    for (const sz of [16, 46, 74]) {
-      g.box(sx - 2, 2, sz - 2, sx + 2, 5, sz + 2, stoneBank);
-      g.box(sx - 1, 5, sz - 1, sx + 1, FLOOR_Y, sz + 1, timberDark);
+  // 1. Grounded River-Cobble Bed, West Stone Plinth & Dry-Carved East Creek Cove (`y = 0..10`)
+  g.box(5, 0, 5, W - 6, 2, D - 6, riverCobble);
+  g.box(5, 3, 5, 110, 6, D - 6, stoneBank);
+  g.box(10, 3, 13, 110, 6, 105, mossPlinth);
+  g.box(13, 7, 15, 109, FLOOR_Y, 102, timberWarm);
+  // East shallow creek cove outer retaining sills (dry hollow inside x = 113..169, z = 20..118)
+  g.box(110, 3, 5, W - 6, 8, 19, stoneBank);
+  g.box(110, 3, 119, W - 6, 8, D - 6, stoneBank);
+  g.box(170, 3, 5, W - 6, 8, D - 6, stoneBank);
+  // Solid river-stone stilt footings & timber pilings standing in the shallow cove
+  for (const sx of [118, 143, 166]) {
+    for (const sz of [20, 59, 95]) {
+      g.box(sx - 3, 3, sz - 3, sx + 3, 6, sz + 3, stoneBank);
+      g.box(sx - 1, 6, sz - 1, sx + 1, FLOOR_Y, sz + 1, timberDark);
     }
   }
-  // Stepped timber front entry stairs to West Cottage (`x = 34..64, z = 80..90`)
-  for (let s = 0; s < 3; s += 1) {
+  // Stepped timber front entry stairs to West Cottage (`x = 44..82, z = 102..115`)
+  for (let s = 0; s < 4; s += 1) {
     const sy = FLOOR_Y - s * 2;
-    g.box(34 - s, 2, 81 + s * 3, 64 + s, sy, 83 + s * 3, s === 0 ? rattanPale : timberWarm);
+    g.box(44 - s, 3, 103 + s * 3, 82 + s, sy, 106 + s * 3, s === 0 ? rattanPale : timberWarm);
   }
 
-  // 2. Forecourt Dry-Carved Stone Live-Fish Holding Pool (`x = 16..42, z = 82..94, y = 2..13`)
-  g.box(16, 2, 82, 42, 13, 94, stoneBank);
-  g.box(15, 12, 81, 43, 13, 95, mossPlinth);
-  // Genuine hollow dry-stone cavity (zero static water voxels; waterLayout v2 fills this)
-  g.clearBox(19, 7, 85, 39, 13, 91);
-  // Bamboo gravity water chute feeding the live-fish pool
-  g.box(27, 2, 79, 31, 18, 82, timberDark);
-  g.box(28, 14, 81, 30, 16, 86, bambooGreen);
+  // 2. Forecourt Dry-Carved Stone Live-Fish Holding Pool (`x = 20..54, z = 105..120, y = 3..17`)
+  g.box(20, 3, 105, 54, 17, 120, stoneBank);
+  g.box(19, 15, 104, 55, 17, 121, mossPlinth);
+  g.clearBox(24, 9, 109, 50, 17, 116);
+  g.box(35, 3, 101, 40, 23, 105, timberDark);
+  g.box(36, 18, 104, 38, 20, 110, bambooGreen);
 
-  // 3. West Breathable White-Rattan & Warm-Timber Creek Cottage (`x = 12..84, z = 14..78, y = 9..50`)
-  // North Rear Wall (`z = 14..17`)
-  g.box(12, FLOOR_Y + 1, 14, SPLIT_X, 19, 17, timberWarm);
-  g.box(12, 20, 14, SPLIT_X, PLATE_Y - 2, 17, creamPlaster);
-  // West Wall (`x = 12..15`)
-  g.box(12, FLOOR_Y + 1, 14, 15, 19, 78, timberWarm);
-  g.box(12, 20, 14, 15, PLATE_Y - 2, 78, creamPlaster);
-  // South Front Wall (`z = 75..78`)
-  g.box(12, FLOOR_Y + 1, 75, SPLIT_X, 19, 78, timberWarm);
-  g.box(12, 20, 75, SPLIT_X, PLATE_Y - 2, 78, rattanPale);
-  // East Terrace Wall (`x = 81..84`)
-  g.box(SPLIT_X - 3, FLOOR_Y + 1, 14, SPLIT_X, 19, 78, timberWarm);
-  g.box(SPLIT_X - 3, 20, 14, SPLIT_X, PLATE_Y - 2, 78, rattanPale);
+  // 3. West Breathable White-Rattan & Warm-Timber Creek Cottage (`x = 15..108, z = 18..100, y = 11..64`)
+  g.box(15, FLOOR_Y + 1, 18, SPLIT_X, 24, 22, timberWarm);
+  g.box(15, 25, 18, SPLIT_X, PLATE_Y - 3, 22, creamPlaster);
+  g.box(15, FLOOR_Y + 1, 18, 19, 24, 100, timberWarm);
+  g.box(15, 25, 18, 19, PLATE_Y - 3, 100, creamPlaster);
+  g.box(15, FLOOR_Y + 1, 96, SPLIT_X, 24, 100, timberWarm);
+  g.box(15, 25, 96, SPLIT_X, PLATE_Y - 3, 100, rattanPale);
+  g.box(SPLIT_X - 4, FLOOR_Y + 1, 18, SPLIT_X, 24, 100, timberWarm);
+  g.box(SPLIT_X - 4, 25, 18, SPLIT_X, PLATE_Y - 3, 100, rattanPale);
 
   // Heavy Timber Corner Columns & Perimeter Wall Plate
-  for (const px of [12, 35, 62, SPLIT_X - 3]) {
-    g.box(px, FLOOR_Y + 1, 75, px + 3, PLATE_Y, 78, timberDark);
-    g.box(px, FLOOR_Y + 1, 14, px + 3, PLATE_Y, 17, timberDark);
+  for (const px of [15, 45, 79, SPLIT_X - 4]) {
+    g.box(px, FLOOR_Y + 1, 96, px + 4, PLATE_Y, 100, timberDark);
+    g.box(px, FLOOR_Y + 1, 18, px + 4, PLATE_Y, 22, timberDark);
   }
-  for (const pz of [14, 44, 75]) {
-    g.box(12, FLOOR_Y + 1, pz, 15, PLATE_Y, pz + 3, timberDark);
-    g.box(SPLIT_X - 3, FLOOR_Y + 1, pz, SPLIT_X, PLATE_Y, pz + 3, timberDark);
+  for (const pz of [18, 56, 96]) {
+    g.box(15, FLOOR_Y + 1, pz, 19, PLATE_Y, pz + 4, timberDark);
+    g.box(SPLIT_X - 4, FLOOR_Y + 1, pz, SPLIT_X, PLATE_Y, pz + 4, timberDark);
   }
-  g.box(12, PLATE_Y - 2, 14, SPLIT_X, PLATE_Y, 17, timberDark);
-  g.box(12, PLATE_Y - 2, 75, SPLIT_X, PLATE_Y, 78, timberDark);
-  g.box(12, PLATE_Y - 2, 14, 15, PLATE_Y, 78, timberDark);
-  g.box(SPLIT_X - 3, PLATE_Y - 2, 14, SPLIT_X, PLATE_Y, 78, timberDark);
+  g.box(15, PLATE_Y - 3, 18, SPLIT_X, PLATE_Y, 22, timberDark);
+  g.box(15, PLATE_Y - 3, 96, SPLIT_X, PLATE_Y, 100, timberDark);
+  g.box(15, PLATE_Y - 3, 18, 19, PLATE_Y, 100, timberDark);
+  g.box(SPLIT_X - 4, PLATE_Y - 3, 18, SPLIT_X, PLATE_Y, 100, timberDark);
 
-  // Carve South Cottage Arched Portal (`x = 39..61, y = 9..38`) + projecting rattan/timber archRing
-  g.clearBox(39, FLOOR_Y + 1, 74, 61, 38, 79);
-  const frontStamp = wallFrame(g, 'front', 78);
+  // Carve South Cottage Arched Portal (`x = 50..78, y = 11..49`) + ArchitecturalRelief archRing & steppedPier
+  g.clearBox(50, FLOOR_Y + 1, 95, 78, 49, 101);
+  const frontStamp = wallFrame(g, 'front', 100);
   archRing(frontStamp, {
-    center: 50,
-    spring: 27,
-    radius: 11,
-    thickness: 2,
-    depth: 2,
+    center: 64,
+    spring: 35,
+    radius: 14,
+    thickness: 3,
+    depth: 3,
     stone: rattanPale,
     joint: timberDark,
     key: tealGlaze,
   });
-  // Carve East Doorway opening onto the Sun-Drenched Fish-Drying Terrace (`z = 36..56, y = 9..36`)
-  g.clearBox(SPLIT_X - 4, FLOOR_Y + 1, 36, SPLIT_X + 1, 36, 56);
-  g.box(SPLIT_X - 3, 37, 35, SPLIT_X, 39, 57, timberDark);
+  if (!isLod1) {
+    const rearStamp = wallFrame(g, 'rear', 18);
+    const westStamp = wallFrame(g, 'left', 15);
+    steppedPier(frontStamp, { center: 19, base: FLOOR_Y + 1, spring: 26, half: 2, stone: stoneBank, trim: stoneTrim });
+    steppedPier(frontStamp, { center: SPLIT_X - 4, base: FLOOR_Y + 1, spring: 26, half: 2, stone: stoneBank, trim: stoneTrim });
+    steppedPier(rearStamp, { center: 19, base: FLOOR_Y + 1, spring: 26, half: 2, stone: stoneBank, trim: stoneTrim });
+    steppedPier(rearStamp, { center: SPLIT_X - 4, base: FLOOR_Y + 1, spring: 26, half: 2, stone: stoneBank, trim: stoneTrim });
+    frontStamp(20, 24, 0, SPLIT_X - 4, 25, 2, rattanHoney);
+    rearStamp(20, 24, 0, SPLIT_X - 4, 25, 2, rattanHoney);
+    westStamp(22, 24, 0, 96, 25, 2, rattanHoney);
+    frontStamp(20, PLATE_Y - 5, 0, SPLIT_X - 4, PLATE_Y - 4, 2, rattanHoney);
+    rearStamp(20, PLATE_Y - 5, 0, SPLIT_X - 4, PLATE_Y - 4, 2, rattanHoney);
+    westStamp(22, PLATE_Y - 5, 0, 96, PLATE_Y - 4, 2, rattanHoney);
+    for (let u = 22; u <= SPLIT_X - 6; u += 8) {
+      if (u < 48 || u > 80) {
+        frontStamp(u, FLOOR_Y + 2, 0, u + 1, 23, 1, rattanHoney);
+        frontStamp(u, 50, 0, u + 1, PLATE_Y - 6, 1, rattanHoney);
+      }
+      rearStamp(u, FLOOR_Y + 2, 0, u + 1, 23, 1, rattanHoney);
+      rearStamp(u, 50, 0, u + 1, PLATE_Y - 6, 1, rattanHoney);
+    }
+    for (let v = 26; v <= 92; v += 8) {
+      westStamp(v, FLOOR_Y + 2, 0, v + 1, 23, 1, rattanHoney);
+      westStamp(v, 50, 0, v + 1, PLATE_Y - 6, 1, rattanHoney);
+    }
+  }
+  // Carve East Doorway opening onto the Sun-Drenched Fish-Drying Terrace (`z = 46..72, y = 11..46`)
+  g.clearBox(SPLIT_X - 5, FLOOR_Y + 1, 46, SPLIT_X + 1, 46, 72);
+  g.box(SPLIT_X - 4, 47, 45, SPLIT_X, 50, 73, timberDark);
 
   // Six Turquoise-Tinted Rattan Conservatory Windows (`glassPanes`) on West, North & South Walls
   const glassRecords = [];
-  for (const [wx0, wx1] of [[18, 30], [67, 78]]) {
-    g.clearBox(wx0, 23, 74, wx1, 36, 79);
-    g.box(wx0 - 1, 21, 75, wx1 + 1, 22, 79, rattanPale);
-    g.box(wx0 - 1, 37, 75, wx1 + 1, 38, 79, timberDark);
-    g.box(Math.floor((wx0 + wx1) / 2), 23, 76, Math.floor((wx0 + wx1) / 2), 36, 77, bambooGreen);
-    glassRecords.push({ axis: 'z', x: (wx0 + wx1 + 1) * 0.5, y: 30, z: 77, w: (wx1 - wx0 + 1) * VS, h: 14 * VS });
+  for (const [wx0, wx1] of [[23, 38], [86, 100]]) {
+    g.clearBox(wx0, 29, 95, wx1, 46, 101);
+    g.box(wx0 - 1, 27, 96, wx1 + 1, 28, 101, rattanPale);
+    g.box(wx0 - 1, 47, 96, wx1 + 1, 49, 101, timberDark);
+    if (!isLod1) {
+      g.box(Math.floor((wx0 + wx1) / 2), 29, 97, Math.floor((wx0 + wx1) / 2), 46, 98, bambooGreen);
+    }
+    glassRecords.push({ axis: 'z', x: (wx0 + wx1 + 1) * 0.5, y: 38, z: 98.5, w: (wx1 - wx0 + 1) * VS, h: 18 * VS });
   }
-  for (const [wz0, wz1] of [[24, 36], [54, 66]]) {
-    g.clearBox(11, 23, wz0, 16, 36, wz1);
-    g.box(12, 21, wz0 - 1, 16, 22, wz1 + 1, rattanPale);
-    g.box(12, 37, wz0 - 1, 16, 38, wz1 + 1, timberDark);
-    g.box(13, 23, Math.floor((wz0 + wz1) / 2), 14, 36, Math.floor((wz0 + wz1) / 2), bambooGreen);
-    glassRecords.push({ axis: 'x', x: 13.5, y: 30, z: (wz0 + wz1 + 1) * 0.5, w: (wz1 - wz0 + 1) * VS, h: 14 * VS });
+  for (const [wz0, wz1] of [[31, 46], [69, 84]]) {
+    g.clearBox(14, 29, wz0, 20, 46, wz1);
+    g.box(15, 27, wz0 - 1, 20, 28, wz1 + 1, rattanPale);
+    g.box(15, 47, wz0 - 1, 20, 49, wz1 + 1, timberDark);
+    if (!isLod1) {
+      g.box(16, 29, Math.floor((wz0 + wz1) / 2), 18, 46, Math.floor((wz0 + wz1) / 2), bambooGreen);
+    }
+    glassRecords.push({ axis: 'x', x: 17.5, y: 38, z: (wz0 + wz1 + 1) * 0.5, w: (wz1 - wz0 + 1) * VS, h: 18 * VS });
   }
-  for (const [wx0, wx1] of [[22, 34], [54, 66]]) {
-    g.clearBox(wx0, 23, 13, wx1, 36, 18);
-    g.box(wx0 - 1, 21, 13, wx1 + 1, 22, 17, rattanPale);
-    g.box(wx0 - 1, 37, 13, wx1 + 1, 38, 17, timberDark);
-    g.box(Math.floor((wx0 + wx1) / 2), 23, 15, Math.floor((wx0 + wx1) / 2), 36, 16, bambooGreen);
-    glassRecords.push({ axis: 'z', x: (wx0 + wx1 + 1) * 0.5, y: 30, z: 15.5, w: (wx1 - wx0 + 1) * VS, h: 14 * VS });
+  for (const [wx0, wx1] of [[28, 44], [69, 84]]) {
+    g.clearBox(wx0, 29, 17, wx1, 46, 23);
+    g.box(wx0 - 1, 27, 17, wx1 + 1, 28, 22, rattanPale);
+    g.box(wx0 - 1, 47, 17, wx1 + 1, 49, 22, timberDark);
+    if (!isLod1) {
+      g.box(Math.floor((wx0 + wx1) / 2), 29, 19, Math.floor((wx0 + wx1) / 2), 46, 20, bambooGreen);
+    }
+    glassRecords.push({ axis: 'z', x: (wx0 + wx1 + 1) * 0.5, y: 38, z: 20, w: (wx1 - wx0 + 1) * VS, h: 18 * VS });
   }
 
-  // Cottage Interior Furnishings: Woven Rattan Fish-Curing Shelves, Table Lamp (`emissive_glow`), & Tally Board
-  g.box(24, FLOOR_Y + 1, 18, 60, FLOOR_Y + 24, 24, timberDark);
-  for (let rx = 26; rx <= 54; rx += 7) {
-    for (let ry = FLOOR_Y + 4; ry <= FLOOR_Y + 18; ry += 7) {
-      g.clearBox(rx, ry, 20, rx + 5, ry + 4, 24);
-      g.box(rx + 1, ry, 21, rx + 4, ry + 2, 23, (rx + ry) % 2 === 0 ? fishSilver : fishAmber);
+  // Cottage Interior Furnishings: Woven Rattan Fish-Curing Shelves, Table Lamp & Tally Board
+  g.box(31, FLOOR_Y + 1, 23, 77, FLOOR_Y + 31, 31, timberDark);
+  for (let rx = 33; rx <= 69; rx += 9) {
+    for (let ry = FLOOR_Y + 5; ry <= FLOOR_Y + 23; ry += 9) {
+      g.clearBox(rx, ry, 26, rx + 6, ry + 5, 31);
+      g.box(rx + 1, ry, 27, rx + 5, ry + 3, 29, (rx + ry) % 2 === 0 ? fishSilver : fishAmber);
     }
   }
-  // West rattan shop counter & warm glowing fish-oil table lamp (`emissive_glow` 3x3x3)
-  g.box(18, FLOOR_Y + 1, 46, 30, FLOOR_Y + 10, 66, timberWarm);
-  g.box(17, FLOOR_Y + 11, 45, 31, FLOOR_Y + 12, 67, rattanPale);
-  g.box(22, FLOOR_Y + 13, 54, 26, FLOOR_Y + 14, 58, warmBronze);
-  g.box(23, FLOOR_Y + 15, 55, 25, FLOOR_Y + 17, 57, 0xffd27a, 'emissive_glow');
-  // Exterior Catch Tally Board on South front wall (`x = 66..76, y = 12..21, z = 78..79`)
-  g.box(66, FLOOR_Y + 4, 78, 76, FLOOR_Y + 13, 79, timberDark);
-  g.box(67, FLOOR_Y + 5, 79, 75, FLOOR_Y + 12, 79, rattanPale);
+  g.box(23, FLOOR_Y + 1, 59, 38, FLOOR_Y + 13, 84, timberWarm);
+  g.box(22, FLOOR_Y + 14, 58, 40, FLOOR_Y + 15, 86, rattanPale);
+  g.box(28, FLOOR_Y + 16, 69, 33, FLOOR_Y + 18, 74, warmBronze);
+  g.box(29, FLOOR_Y + 19, 70, 32, FLOOR_Y + 22, 73, 0xffd27a, 'emissive_glow');
+  g.box(84, FLOOR_Y + 5, 100, 97, FLOOR_Y + 17, 101, timberDark);
+  g.box(86, FLOOR_Y + 6, 101, 96, FLOOR_Y + 15, 101, rattanPale);
 
-  // 4. East Sun-Drenched Cantilevered Fish-Drying Stilt Terrace (`x = 84..134, z = 14..78, y = 7..46`)
-  // Planked timber deck spanning across the stilt pilings
-  g.box(SPLIT_X, FLOOR_Y - 1, 14, 134, FLOOR_Y, 78, timberWarm);
-  // Woven rattan terrace perimeter railings (`y = 9..17`)
-  for (let rx = 86; rx <= 132; rx += 4) {
-    g.box(rx, FLOOR_Y + 1, 14, rx + 1, FLOOR_Y + 8, 15, rattanPale);
-    g.box(rx, FLOOR_Y + 1, 77, rx + 1, FLOOR_Y + 8, 78, rattanPale);
+  // 4. East Sun-Drenched Cantilevered Fish-Drying Stilt Terrace (`x = 108..172, z = 18..100`)
+  g.box(SPLIT_X, FLOOR_Y - 1, 18, 172, FLOOR_Y, 100, timberWarm);
+  for (let rx = 110; rx <= 169; rx += 5) {
+    g.box(rx, FLOOR_Y + 1, 18, rx + 1, FLOOR_Y + 10, 19, rattanPale);
+    g.box(rx, FLOOR_Y + 1, 99, rx + 1, FLOOR_Y + 10, 100, rattanPale);
   }
-  for (let rz = 16; rz <= 76; rz += 4) {
-    g.box(133, FLOOR_Y + 1, rz, 134, FLOOR_Y + 8, rz + 1, rattanPale);
+  for (let rz = 20; rz <= 97; rz += 5) {
+    g.box(170, FLOOR_Y + 1, rz, 172, FLOOR_Y + 10, rz + 1, rattanPale);
   }
-  g.box(SPLIT_X, FLOOR_Y + 8, 14, 134, FLOOR_Y + 9, 15, timberDark);
-  g.box(SPLIT_X, FLOOR_Y + 8, 77, 134, FLOOR_Y + 9, 78, timberDark);
-  g.box(133, FLOOR_Y + 8, 14, 134, FLOOR_Y + 9, 78, timberDark);
+  g.box(SPLIT_X, FLOOR_Y + 10, 18, 172, FLOOR_Y + 12, 19, timberDark);
+  g.box(SPLIT_X, FLOOR_Y + 10, 99, 172, FLOOR_Y + 12, 100, timberDark);
+  g.box(170, FLOOR_Y + 10, 18, 172, FLOOR_Y + 12, 100, timberDark);
 
-  // Four Terrace Timber Pergola Corner Posts & Overhead Bamboo Drying Trellis (`z = 14..48`)
-  for (const px of [108, 131]) {
-    for (const pz of [14, 46, 75]) {
-      g.box(px, FLOOR_Y + 1, pz, px + 2, PLATE_Y - 4, pz + 2, timberDark);
+  // Four Terrace Timber Pergola Corner Posts & Overhead Bamboo Drying Trellis
+  for (const px of [138, 168]) {
+    for (const pz of [18, 59, 96]) {
+      g.box(px, FLOOR_Y + 1, pz, px + 3, PLATE_Y - 5, pz + 3, timberDark);
     }
   }
-  g.box(SPLIT_X, PLATE_Y - 6, 14, 133, PLATE_Y - 4, 16, timberDark);
-  g.box(SPLIT_X, PLATE_Y - 6, 46, 133, PLATE_Y - 4, 48, timberDark);
-  g.box(SPLIT_X, PLATE_Y - 6, 75, 133, PLATE_Y - 4, 77, timberDark);
-  g.box(131, PLATE_Y - 6, 14, 133, PLATE_Y - 4, 77, timberDark);
-  // Overhead bamboo shade slats over north half of terrace + center beam for hanging dried fish garland
-  for (let bx = 88; bx <= 130; bx += 6) {
-    g.box(bx, PLATE_Y - 4, 14, bx + 1, PLATE_Y - 3, 48, bambooGreen);
+  g.box(SPLIT_X, PLATE_Y - 8, 18, 170, PLATE_Y - 5, 20, timberDark);
+  g.box(SPLIT_X, PLATE_Y - 8, 59, 170, PLATE_Y - 5, 61, timberDark);
+  g.box(SPLIT_X, PLATE_Y - 8, 96, 170, PLATE_Y - 5, 99, timberDark);
+  g.box(168, PLATE_Y - 8, 18, 170, PLATE_Y - 5, 99, timberDark);
+  for (let bx = 113; bx <= 166; bx += 7) {
+    g.box(bx, PLATE_Y - 5, 18, bx + 1, PLATE_Y - 4, 61, bambooGreen);
   }
-  g.box(107, PLATE_Y - 7, 33, 109, PLATE_Y - 4, 35, timberDark);
+  if (!isLod1) {
+    for (let bz = 24; bz <= 56; bz += 8) {
+      g.box(SPLIT_X + 2, PLATE_Y - 4, bz, 168, PLATE_Y - 4, bz + 1, rattanHoney);
+    }
+  }
+  g.box(137, PLATE_Y - 9, 42, 140, PLATE_Y - 5, 45, timberDark);
 
-  // Three Woven Rattan Fish-Drying Trestles & Trays (`晒鱼匾`) laid with silver & golden creek fish
-  for (const [tx0, tz0] of [[92, 52], [114, 52], [114, 24]]) {
-    // Timber trestle legs
-    g.box(tx0 + 1, FLOOR_Y + 1, tz0 + 1, tx0 + 2, FLOOR_Y + 6, tz0 + 2, timberDark);
-    g.box(tx0 + 11, FLOOR_Y + 1, tz0 + 1, tx0 + 12, FLOOR_Y + 6, tz0 + 2, timberDark);
-    g.box(tx0 + 1, FLOOR_Y + 1, tz0 + 11, tx0 + 2, FLOOR_Y + 6, tz0 + 12, timberDark);
-    g.box(tx0 + 11, FLOOR_Y + 1, tz0 + 11, tx0 + 12, FLOOR_Y + 6, tz0 + 12, timberDark);
-    // Woven rattan circular-chamfered drying tray
-    g.box(tx0, FLOOR_Y + 7, tz0, tx0 + 13, FLOOR_Y + 8, tz0 + 13, rattanPale);
-    // Silver & golden dried creek fish arranged on the tray
-    g.box(tx0 + 2, FLOOR_Y + 9, tz0 + 2, tx0 + 11, FLOOR_Y + 9, tz0 + 4, fishSilver);
-    g.box(tx0 + 2, FLOOR_Y + 9, tz0 + 6, tx0 + 11, FLOOR_Y + 9, tz0 + 8, fishAmber);
-    g.box(tx0 + 2, FLOOR_Y + 9, tz0 + 10, tx0 + 11, FLOOR_Y + 9, tz0 + 11, fishSilver);
+  // Three Woven Rattan Fish-Drying Trestles & Trays (`晒鱼匾`)
+  for (const [tx0, tz0] of [[118, 67], [146, 67], [146, 31]]) {
+    g.box(tx0 + 1, FLOOR_Y + 1, tz0 + 1, tx0 + 3, FLOOR_Y + 8, tz0 + 3, timberDark);
+    g.box(tx0 + 14, FLOOR_Y + 1, tz0 + 1, tx0 + 15, FLOOR_Y + 8, tz0 + 3, timberDark);
+    g.box(tx0 + 1, FLOOR_Y + 1, tz0 + 14, tx0 + 3, FLOOR_Y + 8, tz0 + 15, timberDark);
+    g.box(tx0 + 14, FLOOR_Y + 1, tz0 + 14, tx0 + 15, FLOOR_Y + 8, tz0 + 15, timberDark);
+    g.box(tx0, FLOOR_Y + 9, tz0, tx0 + 17, FLOOR_Y + 10, tz0 + 17, rattanPale);
+    g.box(tx0 + 3, FLOOR_Y + 11, tz0 + 3, tx0 + 14, FLOOR_Y + 11, tz0 + 5, fishSilver);
+    g.box(tx0 + 3, FLOOR_Y + 11, tz0 + 8, tx0 + 14, FLOOR_Y + 11, tz0 + 10, fishAmber);
+    g.box(tx0 + 3, FLOOR_Y + 11, tz0 + 13, tx0 + 14, FLOOR_Y + 11, tz0 + 14, fishSilver);
   }
-  // Terracotta catnip & mint planters on terrace corners
-  for (const [mx, mz] of [[92, 22], [92, 68]]) {
-    g.box(mx, FLOOR_Y + 1, mz, mx + 5, FLOOR_Y + 5, mz + 5, terracottaPot);
-    g.box(mx + 1, FLOOR_Y + 6, mz + 1, mx + 4, FLOOR_Y + 9, mz + 4, mintLeaf);
+  for (const [mx, mz] of [[118, 28], [118, 87]]) {
+    g.box(mx, FLOOR_Y + 1, mz, mx + 6, FLOOR_Y + 6, mz + 6, terracottaPot);
+    g.box(mx + 1, FLOOR_Y + 7, mz + 1, mx + 5, FLOOR_Y + 12, mz + 5, mintLeaf);
   }
 
-  // 5. Hipped Heavy-Thatch Cottage Roof with Teal Cat-Ear Ridge Finials (`y = 50..82`)
-  g.box(12, PLATE_Y, 14, SPLIT_X, PLATE_Y + 1, 78, timberDark);
-  for (let bx = 14; bx <= 82; bx += 12) {
-    g.box(bx, PLATE_Y - 2, 10, bx + 2, PLATE_Y + 1, 82, timberWarm);
+  // 5. Hipped Heavy-Thatch Cottage Roof with Teal Cat-Ear Ridge Finials (`y = 64..106`)
+  g.box(15, PLATE_Y, 18, SPLIT_X, PLATE_Y + 2, 100, timberDark);
+  for (let bx = 18; bx <= 105; bx += 14) {
+    g.box(bx, PLATE_Y - 3, 13, bx + 2, PLATE_Y + 1, 105, timberWarm);
   }
-  for (let t = 0; t < 13; t += 1) {
-    const ry = PLATE_Y + 2 + t * 2;
-    const insetZ = Math.min(26, t * 2);
-    const insetX = Math.min(18, Math.floor(t * 1.4));
-    const x0 = 6 + insetX;
-    const x1 = 90 - insetX;
-    const z0 = 8 + insetZ;
-    const z1 = 84 - insetZ;
+  if (!isLod1) {
+    for (let bx = 14; bx <= 108; bx += 6) {
+      g.box(bx, PLATE_Y + 1, 11, bx + 1, PLATE_Y + 2, 16, timberDark);
+      g.box(bx, PLATE_Y + 1, 102, bx + 1, PLATE_Y + 2, 107, timberDark);
+    }
+    for (let bz = 16; bz <= 102; bz += 6) {
+      g.box(9, PLATE_Y + 1, bz, 14, PLATE_Y + 2, bz + 1, timberDark);
+      g.box(109, PLATE_Y + 1, bz, 114, PLATE_Y + 2, bz + 1, timberDark);
+    }
+    for (let rx = 34; rx <= 88; rx += 6) {
+      g.box(rx, 101, 57, rx + 2, 102, 60, rattanHoney);
+    }
+  }
+  for (let t = 0; t < 17; t += 1) {
+    const ry = PLATE_Y + 3 + t * 2;
+    const insetZ = Math.min(34, t * 2);
+    const insetX = Math.min(24, Math.floor(t * 1.4));
+    const x0 = 8 + insetX;
+    const x1 = 115 - insetX;
+    const z0 = 10 + insetZ;
+    const z1 = 108 - insetZ;
     if (x0 <= x1 && z0 <= z1) {
-      g.box(x0, ry, z0, x1, ry + 1, z1, t % 2 === 0 ? thatchGold : thatchDeep);
+      const thCol = t % 3 === 0 ? thatchGold : (t % 3 === 1 ? thatchMid : thatchDeep);
+      g.box(x0, ry, z0, x1, ry + 1, z1, thCol);
     }
   }
-  // Main cottage roof ridge & stylized teal-glazed cat-ear ridge finials (`y = 77..83`)
-  g.box(22, 77, 44, 74, 79, 48, timberDark);
-  g.box(21, 79, 44, 25, 83, 48, tealGlaze);
-  g.box(71, 79, 44, 75, 83, 48, tealGlaze);
+  g.box(28, 99, 56, 95, 101, 61, timberDark);
+  g.box(27, 101, 56, 32, 106, 61, tealGlaze);
+  g.box(91, 101, 56, 96, 106, 61, tealGlaze);
 
-  // 6. Four Physically Anchored Rattan Fish-Oil Eave Lanterns (`emissive_glow` 3x4x3, zero detached cells)
+  // 6. Four Physically Anchored Rattan Fish-Oil Eave Lanterns
   const lanternCoords = [
-    [12, 81, 52],
-    [84, 81, 52],
-    [12, 11, 52],
-    [131, 75, 46],
+    [15, 104, 67],
+    [108, 104, 67],
+    [15, 14, 67],
+    [168, 96, 59],
   ];
   for (const [lx, lz, topY] of lanternCoords) {
-    g.box(lx, topY - 3, lz, lx + 1, topY, lz + 1, warmBronze);
-    g.box(lx - 1, topY - 5, lz - 1, lx + 2, topY - 4, lz + 2, rattanPale);
-    g.box(lx - 1, topY - 9, lz - 1, lx + 1, topY - 6, lz + 1, 0xffd27a, 'emissive_glow');
-    g.box(lx - 1, topY - 11, lz - 1, lx + 2, topY - 10, lz + 2, warmBronze);
+    g.box(lx, topY - 4, lz, lx + 1, topY, lz + 1, warmBronze);
+    g.box(lx - 1, topY - 6, lz - 1, lx + 2, topY - 5, lz + 2, rattanPale);
+    g.box(lx - 1, topY - 11, lz - 1, lx + 1, topY - 7, lz + 1, 0xffd27a, 'emissive_glow');
+    g.box(lx - 1, topY - 14, lz - 1, lx + 2, topY - 12, lz + 2, warmBronze);
   }
 
   // 7. Fixed Support Brackets for Kinetic Nodes & Linen Breeze Banners (`clothParts`)
-  g.box(7, 41, 78, 14, 43, 80, timberDark);
-  g.box(71, 46, 78, 73, 50, 81, timberDark);
-  for (const bx of [22, 66, 98, 122]) {
-    const by = bx < 84 ? 47 : 44;
-    g.box(bx, by, 76, bx + 1, by + 3, 82, bambooGreen);
+  g.box(9, 52, 100, 18, 55, 102, timberDark);
+  g.box(91, 59, 100, 93, 64, 104, timberDark);
+  for (const bx of [28, 84, 125, 156]) {
+    const by = bx < 108 ? 60 : 56;
+    g.box(bx, by, 97, bx + 1, by + 4, 105, bambooGreen);
   }
 
   // Align all overlays, waterLayout v2, and kinetic pivots to exact occupied bounds midpoint
@@ -630,10 +670,10 @@ export function build(id = entryId, ctx = {}) {
 
   // 4 Teal & Sun-Ochre Woven Linen Breeze Banners (`clothParts`, pin: 'top')
   const clothSpecs = [
-    { id: 'catfolk_banner_west', x: 22.5, y: 47, z: 82.2, w: 0.46, h: 0.96, tint: 0x357874, phase: 0.0 },
-    { id: 'catfolk_banner_door', x: 66.5, y: 47, z: 82.2, w: 0.46, h: 0.96, tint: 0xdca248, phase: 0.7 },
-    { id: 'catfolk_banner_terrace_w', x: 98.5, y: 44, z: 82.2, w: 0.46, h: 0.96, tint: 0x357874, phase: 1.4 },
-    { id: 'catfolk_banner_terrace_e', x: 122.5, y: 44, z: 82.2, w: 0.46, h: 0.96, tint: 0xdca248, phase: 2.1 },
+    { id: 'catfolk_banner_west', x: 28.5, y: 60, z: 105.2, w: 0.46, h: 0.96, tint: 0x357874, phase: 0.0 },
+    { id: 'catfolk_banner_door', x: 84.5, y: 60, z: 105.2, w: 0.46, h: 0.96, tint: 0xdca248, phase: 0.7 },
+    { id: 'catfolk_banner_terrace_w', x: 125.5, y: 56, z: 105.2, w: 0.46, h: 0.96, tint: 0x357874, phase: 1.4 },
+    { id: 'catfolk_banner_terrace_e', x: 156.5, y: 56, z: 105.2, w: 0.46, h: 0.96, tint: 0xdca248, phase: 2.1 },
   ];
   const clothParts = Object.freeze(
     clothSpecs.map((b) =>
@@ -650,34 +690,34 @@ export function build(id = entryId, ctx = {}) {
     )
   );
 
-  // Strict v2 waterLayout: 2 pools (live-fish holding pool + shallow creek cove) + 1 bamboo spout pour
+  // Strict v2 waterLayout: 2 pools + 1 bamboo spout pour
   const waterLayout = Object.freeze({
     version: 2,
     pools: Object.freeze([
       Object.freeze({
         id: 'forecourt_live_fish_pool',
         outlineXZ: Object.freeze([
-          Object.freeze([toX(19.5), toZ(85.5)]),
-          Object.freeze([toX(39.5), toZ(85.5)]),
-          Object.freeze([toX(39.5), toZ(91.5)]),
-          Object.freeze([toX(19.5), toZ(91.5)]),
+          Object.freeze([toX(24.5), toZ(109.5)]),
+          Object.freeze([toX(50.5), toZ(109.5)]),
+          Object.freeze([toX(50.5), toZ(116.5)]),
+          Object.freeze([toX(24.5), toZ(116.5)]),
         ]),
-        bottomY: toY(7),
-        levelY: toY(11.8),
-        rimY: toY(13),
+        bottomY: toY(9),
+        levelY: toY(15),
+        rimY: toY(17),
         waveM: 0.02,
       }),
       Object.freeze({
         id: 'terrace_shallow_creek_cove',
         outlineXZ: Object.freeze([
-          Object.freeze([toX(88.5), toZ(16.5)]),
-          Object.freeze([toX(132.5), toZ(16.5)]),
-          Object.freeze([toX(132.5), toZ(92.5)]),
-          Object.freeze([toX(88.5), toZ(92.5)]),
+          Object.freeze([toX(113.5), toZ(20.5)]),
+          Object.freeze([toX(169.5), toZ(20.5)]),
+          Object.freeze([toX(169.5), toZ(118.5)]),
+          Object.freeze([toX(113.5), toZ(118.5)]),
         ]),
-        bottomY: toY(2),
-        levelY: toY(4.8),
-        rimY: toY(6),
+        bottomY: toY(3),
+        levelY: toY(6),
+        rimY: toY(8),
         waveM: 0.035,
       }),
     ]),
@@ -685,38 +725,35 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'bamboo_chute_pour',
         kind: 'pour',
-        source: Object.freeze([toX(29.5), toY(15), toZ(86)]),
+        source: Object.freeze([toX(37.5), toY(19), toZ(110)]),
         receiver: 'forecourt_live_fish_pool',
-        landingXZ: Object.freeze([toX(29.5), toZ(87.5)]),
+        landingXZ: Object.freeze([toX(37.5), toZ(112)]),
         widthM: 0.14,
       }),
     ]),
   });
 
-  // 8. Build 3 Real Separable Kinetic Sub-Meshes (`localMinY === 0`, zero double-offset)
-  // Sub-mesh A: Hanging Dried Creek-Fish Garland under East Terrace Trellis
-  const garlandGrid = new VoxelCraftGrid(14, 10, 4, { voxelSizeMeters: VS });
-  garlandGrid.box(1, 8, 1, 12, 9, 2, bambooGreen);
-  garlandGrid.box(2, 2, 1, 4, 7, 2, fishSilver);
-  garlandGrid.box(6, 1, 1, 8, 7, 2, fishAmber);
-  garlandGrid.box(10, 2, 1, 12, 7, 2, fishSilver);
-  garlandGrid.box(6, 0, 1, 7, 1, 2, fishAmber);
-  const garlandPivot = Object.freeze([toX(108), toY(34), toZ(34)]);
+  // 8. Build 3 Real Separable Kinetic Sub-Meshes (scaled x1.28, `localMinY === 0`, zero double-offset)
+  const garlandGrid = new VoxelCraftGrid(18, 13, 5, { voxelSizeMeters: VS });
+  garlandGrid.box(1, 10, 1, 16, 12, 3, bambooGreen);
+  garlandGrid.box(3, 3, 1, 5, 9, 3, fishSilver);
+  garlandGrid.box(8, 1, 1, 10, 9, 3, fishAmber);
+  garlandGrid.box(13, 3, 1, 15, 9, 3, fishSilver);
+  garlandGrid.box(8, 0, 1, 9, 1, 3, fishAmber);
+  const garlandPivot = Object.freeze([toX(138), toY(44), toZ(44)]);
 
-  // Sub-mesh B: Carved Wooden Leaping-Fish Shop Signboard on SW Corner
-  const signGrid = new VoxelCraftGrid(10, 11, 4, { voxelSizeMeters: VS });
-  signGrid.box(4, 9, 1, 5, 10, 2, warmBronze);
-  signGrid.box(1, 1, 1, 8, 8, 2, timberDark);
-  signGrid.box(2, 2, 0, 7, 7, 3, tealGlaze);
-  signGrid.box(3, 4, 0, 6, 5, 3, fishSilver);
-  const signPivot = Object.freeze([toX(9.5), toY(30), toZ(79)]);
+  const signGrid = new VoxelCraftGrid(13, 14, 5, { voxelSizeMeters: VS });
+  signGrid.box(5, 11, 1, 7, 13, 3, warmBronze);
+  signGrid.box(1, 1, 1, 11, 10, 3, timberDark);
+  signGrid.box(3, 3, 0, 9, 9, 4, tealGlaze);
+  signGrid.box(4, 5, 0, 8, 6, 4, fishSilver);
+  const signPivot = Object.freeze([toX(12), toY(38), toZ(101)]);
 
-  // Sub-mesh C: Hanging Hemp-Rope & Bronze Bell Play-Tassel under Front Porch Eave
-  const tasselGrid = new VoxelCraftGrid(6, 12, 6, { voxelSizeMeters: VS });
-  tasselGrid.box(2, 4, 2, 3, 11, 3, rattanPale);
-  tasselGrid.box(1, 2, 1, 4, 4, 4, warmBronze);
-  tasselGrid.box(2, 0, 2, 3, 1, 3, terracottaPot);
-  const tasselPivot = Object.freeze([toX(72), toY(34), toZ(80)]);
+  const tasselGrid = new VoxelCraftGrid(8, 15, 8, { voxelSizeMeters: VS });
+  tasselGrid.box(3, 5, 3, 4, 14, 4, rattanPale);
+  tasselGrid.box(1, 3, 1, 6, 5, 6, warmBronze);
+  tasselGrid.box(3, 0, 3, 4, 2, 4, terracottaPot);
+  const tasselPivot = Object.freeze([toX(92), toY(44), toZ(102)]);
 
   const resolvedKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: garlandPivot }),

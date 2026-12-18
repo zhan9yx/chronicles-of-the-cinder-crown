@@ -1,0 +1,30 @@
+{
+  "wave": "U1A14",
+  "entries": [
+    {
+      "id": "c7_town_guild_t2",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_guild_t2.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c7_town_lord_manor_t1",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_lord_manor_t1.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c7_town_lord_manor_t2",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_lord_manor_t2.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c7_town_lumber_t3",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_lumber_t3.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c7_town_quarry_t1",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_quarry_t1.js",
+      "voxelSizeMeters": 0.0625
+    }
+  ]
+}

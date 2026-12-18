@@ -20,7 +20,9 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+// Semantic material surface alignment: docs/architecture_research/semantic_material_table.json
 
 export const entryId = 'c3_gh_bld_coral_arcade_customs_house';
 
@@ -291,18 +293,15 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
   }
 }
 
-function stoneFn(base, sx = 10, sy = 6, sz = 10) {
-  return (x, y, z) => blockTone(base, x, y, z, 0.05, sx, sy, sz);
-}
-
-const sSeawall = stoneFn(PAL.seawall, 12, 6, 12);
-const sCoping = stoneFn(PAL.coping, 10, 6, 10);
-const sCoral = stoneFn(PAL.coralWall, 10, 6, 10);
-const sCoralUpper = stoneFn(PAL.coralUpper, 10, 6, 10);
-const sQuoin = stoneFn(PAL.coralQuoin, 8, 6, 8);
-const sTeak = stoneFn(PAL.teak, 8, 6, 8);
-const sTeakDark = stoneFn(PAL.teakDark, 8, 6, 8);
-const sVerdigris = stoneFn(PAL.verdigris, 8, 4, 8);
+// 1-voxel per-voxel VoxelV3SurfaceCraft.paint() sampling (semantic_material_table.json)
+const sSeawall = paint('ashlar', PAL.seawall);
+const sCoping = paint('ashlar', PAL.coping);
+const sCoral = paint('ashlar', PAL.coralWall);
+const sCoralUpper = paint('plaster', PAL.coralUpper);
+const sQuoin = paint('ashlar', PAL.coralQuoin);
+const sTeak = paint('timber', PAL.teak);
+const sTeakDark = paint('timber', PAL.teakDark);
+const sVerdigris = paint('tile', PAL.verdigris);
 
 function mosaicFn(x, y, z) {
   const tx = Math.floor(x / 8);
@@ -724,6 +723,32 @@ export function build(id = entryId, ctx = {}) {
   buildLWingWallsArcadeAndQuay(g, glassPanes, clothParts);
   buildSeaBlueRoofAndClocktower(g, glassPanes, clothParts);
   buildWalkableCustomsInterior(g);
+
+  // ArchitecturalRelief facade articulation on existing wall planes (zero footprint expansion)
+  const frontF = wallFrame(g, 'front', D);
+  const rearF = wallFrame(g, 'rear', C);
+  const leftF = wallFrame(g, 'left', A);
+  const rightF = wallFrame(g, 'right', B);
+  for (const px of [A + 6, SW_RECESS_X + 4, B - 6]) {
+    steppedPier(frontF, { center: px, base: GRADE, spring: PLATE_Y - 2, half: 2, stone: sQuoin, trim: sCoping });
+  }
+  for (const px of [A + 6, 92, B - 6]) {
+    steppedPier(rearF, { center: px, base: GRADE, spring: PLATE_Y - 2, half: 2, stone: sQuoin, trim: sCoping });
+  }
+  for (const pz of [C + 6, D - 6]) {
+    steppedPier(leftF, { center: pz, base: GRADE, spring: PLATE_Y - 2, half: 2, stone: sQuoin, trim: sCoping });
+    steppedPier(rightF, { center: pz, base: GRADE, spring: PLATE_Y - 2, half: 2, stone: sQuoin, trim: sCoping });
+  }
+  archRing(frontF, {
+    center: Math.round((DOOR_X0 + DOOR_X1) * 0.5),
+    spring: DOOR_Y1 - 4,
+    radius: 15,
+    thickness: 2,
+    depth: 2,
+    stone: sQuoin,
+    joint: PAL.seawall,
+    key: PAL.brass,
+  });
 
   ctx.inspectGrid?.(g, 'root');
 

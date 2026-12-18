@@ -1,0 +1,132 @@
+{
+  "wave": "U1A11",
+  "allPass": true,
+  "targetVS": 0.0625,
+  "results": [
+    {
+      "id": "c6_homeland_orc_rib_butcher_shed",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_orc_rib_butcher_shed.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 60604,
+      "newVerts": 137736,
+      "lod1Verts": 69384,
+      "oldColors": 3888,
+      "newUniqueColors": 5386,
+      "oldSizeM": [
+        10.4,
+        8.35,
+        8.8
+      ],
+      "newSizeM": [
+        10.375,
+        8.3625,
+        8.8125
+      ],
+      "maxBboxDevPct": 0.24,
+      "compactStructure": false
+    },
+    {
+      "id": "c6_lab_portcullis_lift_gate",
+      "modulePath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_portcullis_lift_gate.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 115552,
+      "newVerts": 183568,
+      "lod1Verts": 84532,
+      "oldColors": 4820,
+      "newUniqueColors": 6011,
+      "oldSizeM": [
+        10.6,
+        8.8,
+        8
+      ],
+      "newSizeM": [
+        10.5625,
+        8.8125,
+        7.9375
+      ],
+      "maxBboxDevPct": 0.78,
+      "compactStructure": false
+    },
+    {
+      "id": "c7_dw_camp_adit_supply_hearth",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_adit_supply_hearth.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 43468,
+      "newVerts": 96000,
+      "lod1Verts": 48712,
+      "oldColors": 2889,
+      "newUniqueColors": 4045,
+      "oldSizeM": [
+        11.2,
+        10.1,
+        9.6
+      ],
+      "newSizeM": [
+        11.1875,
+        10.0625,
+        9.5625
+      ],
+      "maxBboxDevPct": 0.39,
+      "compactStructure": true
+    },
+    {
+      "id": "c7_dw_camp_glowmoss_apothecary",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_glowmoss_apothecary.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 64644,
+      "newVerts": 106332,
+      "lod1Verts": 51296,
+      "oldColors": 3367,
+      "newUniqueColors": 4171,
+      "oldSizeM": [
+        10.24,
+        7.92,
+        8.32
+      ],
+      "newSizeM": [
+        10.1875,
+        7.875,
+        8.3125
+      ],
+      "maxBboxDevPct": 0.57,
+      "compactStructure": false
+    },
+    {
+      "id": "c7_homeb_catfolk_rattan_fish_terrace",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_catfolk_rattan_fish_terrace.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 63556,
+      "newVerts": 113952,
+      "lod1Verts": 47224,
+      "oldColors": 4127,
+      "newUniqueColors": 5669,
+      "oldSizeM": [
+        10.88,
+        6.72,
+        7.68
+      ],
+      "newSizeM": [
+        10.875,
+        6.6875,
+        7.75
+      ],
+      "maxBboxDevPct": 0.91,
+      "compactStructure": false
+    }
+  ]
+}

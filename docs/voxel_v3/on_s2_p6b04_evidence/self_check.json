@@ -1,0 +1,94 @@
+{
+  "wave": "P6B04",
+  "track": "A",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c11_trp_flame_jet_beast_plinth",
+      "wave": "P6B04",
+      "track": "A",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6b_c11_trp_flame_jet_beast_plinth.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.008,
+        "lod0Verts": 62704,
+        "lod1Verts": 19836,
+        "colors": 2586,
+        "sizeM": [
+          0.576,
+          0.696,
+          0.672
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c11_trp_dart_bore_bluestone_pillar",
+      "wave": "P6B04",
+      "track": "A",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6b_c11_trp_dart_bore_bluestone_pillar.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.008,
+        "lod0Verts": 56440,
+        "lod1Verts": 23424,
+        "colors": 2383,
+        "sizeM": [
+          0.536,
+          0.968,
+          0.632
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c11_trp_flip_abyss_trapbridge",
+      "wave": "P6B04",
+      "track": "A",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6b_c11_trp_flip_abyss_trapbridge.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.012,
+        "lod0Verts": 47292,
+        "lod1Verts": 20276,
+        "colors": 3035,
+        "sizeM": [
+          1.56,
+          0.876,
+          0.84
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c11_trp_boulder_chute_ramp",
+      "wave": "P6B04",
+      "track": "A",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p6b_c11_trp_boulder_chute_ramp.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.014,
+        "lod0Verts": 65436,
+        "lod1Verts": 24424,
+        "colors": 4148,
+        "sizeM": [
+          1.288,
+          1.372,
+          1.526
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

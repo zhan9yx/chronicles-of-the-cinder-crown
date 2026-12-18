@@ -1,0 +1,132 @@
+{
+  "wave": "U1A18",
+  "allPass": true,
+  "targetVS": 0.0625,
+  "results": [
+    {
+      "id": "c9_dws_enc_warden_refuge_sanctum",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_warden_refuge_sanctum.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 87736,
+      "newVerts": 163892,
+      "lod1Verts": 82168,
+      "oldColors": 4312,
+      "newUniqueColors": 6138,
+      "oldSizeM": [
+        10.24,
+        10.16,
+        8.96
+      ],
+      "newSizeM": [
+        10.25,
+        10.1875,
+        9
+      ],
+      "maxBboxDevPct": 0.45,
+      "compactStructure": false
+    },
+    {
+      "id": "c9_dws_str_counterweight_secret_lift",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_counterweight_secret_lift.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 74180,
+      "newVerts": 161508,
+      "lod1Verts": 76828,
+      "oldColors": 3836,
+      "newUniqueColors": 5733,
+      "oldSizeM": [
+        9.6,
+        9.4,
+        7.6
+      ],
+      "newSizeM": [
+        9.5625,
+        9.375,
+        7.5625
+      ],
+      "maxBboxDevPct": 0.49,
+      "compactStructure": false
+    },
+    {
+      "id": "c9_dws_str_echo_resonance_seal_pillar",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_echo_resonance_seal_pillar.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 103068,
+      "newVerts": 168300,
+      "lod1Verts": 75976,
+      "oldColors": 2933,
+      "newUniqueColors": 4838,
+      "oldSizeM": [
+        8.4,
+        11.1,
+        8.4
+      ],
+      "newSizeM": [
+        8.375,
+        11.1563,
+        8.375
+      ],
+      "maxBboxDevPct": 0.51,
+      "compactStructure": false
+    },
+    {
+      "id": "c9_dws_str_minecart_switch_turnout",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_minecart_switch_turnout.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 78872,
+      "newVerts": 124036,
+      "lod1Verts": 47768,
+      "oldColors": 4034,
+      "newUniqueColors": 4987,
+      "oldSizeM": [
+        9.68,
+        6.88,
+        9.52
+      ],
+      "newSizeM": [
+        9.6875,
+        6.875,
+        9.5
+      ],
+      "maxBboxDevPct": 0.21,
+      "compactStructure": false
+    },
+    {
+      "id": "c9_dws_str_stalactite_curtain_arch",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_stalactite_curtain_arch.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 102480,
+      "newVerts": 253244,
+      "lod1Verts": 78184,
+      "oldColors": 4345,
+      "newUniqueColors": 5715,
+      "oldSizeM": [
+        9.2,
+        10.25,
+        7.6
+      ],
+      "newSizeM": [
+        9.1875,
+        10.25,
+        7.5625
+      ],
+      "maxBboxDevPct": 0.49,
+      "compactStructure": false
+    }
+  ]
+}

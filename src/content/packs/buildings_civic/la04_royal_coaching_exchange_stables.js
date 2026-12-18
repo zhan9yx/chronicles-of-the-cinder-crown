@@ -1,5 +1,6 @@
 import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c1_civic_royal_coaching_exchange_stables';
 
@@ -271,26 +272,23 @@ function buildRoofAndCupola(g, colors, paneRecords) {
 
 export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
-  const coursedStone = (_x, y, _z) => (
-    y % 8 === 0 ? 0xb8ab94 : (Math.floor(y / 8) % 2 === 0 ? 0xd5c8b2 : 0xcdc0a9)
-  );
   const colors = {
-    foundation: 0x69635d,
-    ashlar: coursedStone,
-    stoneFlat: 0xd1c4ad,
-    stucco: 0xe6decb,
-    trim: 0xede4d0,
-    darkStone: 0x877d70,
-    wood: 0x5c3b26,
-    woodLight: 0x7b5235,
-    tileMain: 0x8c3c2e,
-    tileBand: 0x763226,
-    copper: 0x4b7b72,
-    gold: 0xd9a83e,
-    iron: 0x2c2f34,
-    lamp: 0xffd782,
-    cobble: 0x9b9286,
-    timberFloor: 0x7d583a,
+    foundation: paint('ashlar', 0x69635d), // granite_plinth
+    ashlar: paint('ashlar', 0xd5c8b2), // dressed_limestone_ashlar
+    stoneFlat: paint('ashlar', 0xd1c4ad), // smooth_limestone
+    stucco: paint('plaster', 0xe6decb), // warm_lime_stucco
+    trim: paint('ashlar', 0xede4d0), // carved_stone_trim
+    darkStone: paint('ashlar', 0x877d70), // weathered_basalt_trim
+    wood: paint('timber', 0x5c3b26), // dark_oak_beam
+    woodLight: paint('timber', 0x7b5235), // seasoned_oak_timber
+    tileMain: paint('tile', 0x8c3c2e), // terracotta_roof_tile
+    tileBand: paint('tile', 0x763226), // dark_terracotta_tile
+    copper: paint('metal', 0x4b7b72), // verdigris_copper_trim
+    gold: paint('metal', 0xd9a83e), // gilded_brass_crest
+    iron: paint('metal', 0x2c2f34), // forged_iron
+    lamp: paint('glaze', 0xffd782), // warm_lantern_glow
+    cobble: paint('ashlar', 0x9b9286), // carriage_cobblestone
+    timberFloor: paint('timber', 0x7d583a), // hayloft_plank_floor
   };
 
   const paneRecords = [];

@@ -10,7 +10,7 @@
  */
 
 import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish, grid, lockRoof } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, lockRoof, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c5_prem_brass_pendulum_clockmaker_shop';
@@ -268,19 +268,19 @@ export function build(id = entryId, ctx = {}) {
   const glassSpecs = [];
 
   // Palette: dark-grey granite plinth + warm cream-grey facade + polished brass + cast iron + deep copper-slate roof
-  const plinthGranite = coursedStone(0x5b5e63, 0x70747a);
-  const lowerAshlar = coursedStone(0xa9a59b, 0xbfbbb0);
-  const upperStucco = coursedStone(0xcac4b5, 0xdcd6c7);
+  const plinthGranite = paint('ashlar', 0x5b5e63);
+  const lowerAshlar = paint('ashlar', 0xa9a59b);
+  const upperStucco = paint('plaster', 0xcac4b5);
   const trimStone = solidTone(0xe2ddd0);
   const jointStone = solidTone(0x7c7b74);
   const castIron = solidTone(0x282d33);
   const brightBrass = solidTone(0xcba042);
   const antiqueBronze = solidTone(0x8e6b32);
-  const verdigrisSlate = verdigrisTile(0x3a645d);
-  const deepSlate = verdigrisTile(0x2a4a46);
+  const verdigrisSlate = paint('tile', 0x3a645d);
+  const deepSlate = paint('tile', 0x2a4a46);
   const walnutWood = solidTone(0x593a24);
-  const oakWood = floorPlank(0x8c6542);
-  const shopFloor = floorPlank(0x8d8c86);
+  const oakWood = paint('timber', 0x8c6542);
+  const shopFloor = solidTone(0x8d8c86);
   const dialCream = solidTone(0xf3eee0);
 
   // 1. Deep Grounded Plinth (y = 0..GRADE, 100% solid to gy = 0)
@@ -655,10 +655,10 @@ export function build(id = entryId, ctx = {}) {
 
   // 10. Deep Copper-Slate Pitched Roof (`深铜青瓦顶`, lockRoof)
   lockRoof(g, {
-    a: A,
-    b: B,
-    c: C,
-    d: D_WALL,
+    x0: A,
+    x1: B,
+    z0: C,
+    z1: D_WALL,
     plate: PLATE,
     rise: 36,
     hip: false,

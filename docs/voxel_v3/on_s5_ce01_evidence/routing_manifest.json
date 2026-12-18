@@ -1,0 +1,31 @@
+{
+  "wave": "CE01",
+  "track": "B",
+  "baselineRef": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "entries": [
+    {
+      "id": "fam_antfolk_base",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_antfolk_base.js",
+      "packDir": "src/content/packs/fauna/creature_families_expansion",
+      "note": "Skill11+独立骨架修复"
+    },
+    {
+      "id": "fam_antfolk_elite",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_antfolk_elite.js",
+      "packDir": "src/content/packs/fauna/creature_families_expansion",
+      "note": "Skill11+独立骨架修复"
+    },
+    {
+      "id": "fam_bandit_base",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_bandit_base.js",
+      "packDir": "src/content/packs/fauna/creature_families_expansion",
+      "note": "Skill11+独立骨架修复"
+    },
+    {
+      "id": "fam_bandit_elite",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_bandit_elite.js",
+      "packDir": "src/content/packs/fauna/creature_families_expansion",
+      "note": "Skill11+独立骨架修复"
+    }
+  ]
+}

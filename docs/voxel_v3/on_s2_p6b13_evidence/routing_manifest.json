@@ -1,0 +1,31 @@
+{
+  "wave": "P6B13",
+  "track": "A",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c10_frm_grain_sunning_stone_yard",
+      "relPath": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/p6b_c10_frm_grain_sunning_stone_yard.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c10_urb_irongrate_storm_drain",
+      "relPath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p6b_c10_urb_irongrate_storm_drain.js",
+      "kind": "furnishing",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c6_enc_bridge_toll_post",
+      "relPath": "src/content/packs/quests_factions/random_encounters_and_copy_audit/p6b_c6_enc_bridge_toll_post.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c6_enc_collapsed_mine",
+      "relPath": "src/content/packs/quests_factions/random_encounters_and_copy_audit/p6b_c6_enc_collapsed_mine.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    }
+  ]
+}

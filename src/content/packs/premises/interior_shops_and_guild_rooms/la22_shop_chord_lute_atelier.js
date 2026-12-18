@@ -16,7 +16,12 @@
  * zero baked water voxels, zero smooth Three.js primitives, zero fake emissive glass voxels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+const qPaint = (kind, hex, step = 4) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+};
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_shop_chord_lute_atelier';
@@ -120,14 +125,14 @@ function createPalette(lodLevel) {
   return {
     // Grounded warm-umber ashlar plinth & tonewood kiln chimney
     plinthDark: 0x48413c,
-    plinthMid: coarse ? 0x615851 : stoneBand(0x615851, 0x564e48, 8, 20),
-    stoneMain: coarse ? 0x80756b : stoneBand(0x80756b, 0x736960, 9, 20),
+    plinthMid: coarse ? 0x615851 : qPaint('ashlar', 0x615851, 8),
+    stoneMain: coarse ? 0x80756b : qPaint('ashlar', 0x80756b, 8),
     stoneTrim: 0xa69b8f,
     chimneySoot: 0x35312e,
     kilnBrick: 0x995338,
 
     // Warm ivory-sandstone plaster & acoustic walnut/spruce tonewoods
-    plasterBase: coarse ? 0xebdcca : stoneBand(0xebdcca, 0xe0d0bc, 16, 28),
+    plasterBase: coarse ? 0xebdcca : qPaint('plaster', 0xebdcca, 16),
     walnutDark: 0x52341e,
     walnutMid: 0x704829,
     spruceGold: 0xbf9565,
@@ -135,7 +140,7 @@ function createPalette(lodLevel) {
     parquetFloor: coarse ? 0xab8256 : parquetTile(0xbf9565, 0x967147, 8),
 
     // Verdigris-teal glazed tile roof & musician-guild shutters/awnings
-    roofTeal: coarse ? 0x425e5c : stoneBand(0x425e5c, 0x364f4d, 8, 18),
+    roofTeal: coarse ? 0x425e5c : qPaint('tile', 0x425e5c, 16),
     roofDark: 0x2c4240,
     shutterTeal: 0x3b6e66,
     awningCream: 0xf5e8c8,

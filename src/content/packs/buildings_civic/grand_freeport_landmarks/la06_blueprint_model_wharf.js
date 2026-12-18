@@ -1,5 +1,6 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_fpt_blueprint_model_wharf';
 
@@ -22,20 +23,21 @@ const FLOOR1_Y = GRADE; // 14
 const FLOOR2_Y = 70;
 const PLATE = 122;
 
+// Semantic materials: ashlar, timber, forged_metal, brass, tile, fabric, emissive_lamp
 const PALETTE = Object.freeze({
   foundation: 0x585754,
-  stone: 0xc2b9a7,
-  stoneAlt: 0xb1a795,
+  stone: paint('ashlar', 0xc2b9a7),
+  stoneAlt: paint('ashlar', 0xb1a795),
   trim: 0xddd4c1,
   darkStone: 0x736d64,
   joint: 0x898174,
-  woodOak: 0x875c36,
+  woodOak: paint('timber', 0x875c36),
   woodDark: 0x533720,
   iron: 0x2e3237,
-  copper: 0x458276,
-  copperDark: 0x326158,
-  gold: 0xcfa03e,
-  blueAccent: 0x2b557a,
+  copper: paint('tile', 0x458276),
+  copperDark: paint('tile', 0x326158),
+  gold: paint('metal', 0xcfa03e),
+  blueAccent: paint('silk', 0x2b557a),
   lamp: 0xffd27d,
 });
 

@@ -16,7 +16,11 @@ import { wallFrame, archRing, steppedPier } from '../../../../core/Architectural
 
 export const entryId = 'c8_war_beacon_signal_tower';
 
-const VS = 1 / 8; // 0.125m
+const VS = 1 / 16; // 0.0625m Track B
+const OLD_VS = 1 / 8; // 0.125m legacy unit
+const S = 2;
+const sc = (v) => Math.round(v * S);
+
 const DIM_X = 88;
 const DIM_Y = 120;
 const DIM_Z = 88;
@@ -33,18 +37,33 @@ const FLOOR_2 = 33; // 4.125m story 2 signal room floor top
 const FLOOR_3 = 61; // 7.625m story 3 operations room floor top
 const PLATE = 89; // 11.125m rooftop beacon deck level
 
-const STORY_1_CLEAR_M = +((FLOOR_2 - 2 - FLOOR_1) * VS).toFixed(4); // 3.25m
-const STORY_2_CLEAR_M = +((FLOOR_3 - 2 - FLOOR_2) * VS).toFixed(4); // 3.25m
-const STORY_3_CLEAR_M = +((PLATE - 2 - FLOOR_3) * VS).toFixed(4); // 3.25m
+const STORY_1_CLEAR_M = +((FLOOR_2 - 2 - FLOOR_1) * OLD_VS).toFixed(4); // 3.25m
+const STORY_2_CLEAR_M = +((FLOOR_3 - 2 - FLOOR_2) * OLD_VS).toFixed(4); // 3.25m
+const STORY_3_CLEAR_M = +((PLATE - 2 - FLOOR_3) * OLD_VS).toFixed(4); // 3.25m
+
+function makeScaledGrid(g) {
+  const lo = (v) => Math.round(v * S);
+  const hi = (v) => Math.round((v + 1) * S) - 1;
+  return {
+    box(x0, y0, z0, x1, y1, z1, col, mat) {
+      g.box(lo(Math.min(x0, x1)), lo(Math.min(y0, y1)), lo(Math.min(z0, z1)),
+            hi(Math.max(x0, x1)), hi(Math.max(y0, y1)), hi(Math.max(z0, z1)), col, mat);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      g.clearBox(lo(Math.min(x0, x1)), lo(Math.min(y0, y1)), lo(Math.min(z0, z1)),
+                 hi(Math.max(x0, x1)), hi(Math.max(y0, y1)), hi(Math.max(z0, z1)));
+    },
+  };
+}
 
 export const facadePlan = Object.freeze({
-  a: PLAN_A,
-  b: PLAN_B,
-  c: PLAN_C,
-  d: PLAN_D,
-  mid: MID,
-  grade: GRADE,
-  plate: PLATE,
+  a: sc(PLAN_A),
+  b: sc(PLAN_B),
+  c: sc(PLAN_C),
+  d: sc(PLAN_D),
+  mid: sc(MID),
+  grade: sc(GRADE),
+  plate: sc(PLATE),
   stories: 3,
   floors: 3,
 });
@@ -58,28 +77,28 @@ export const spec = Object.freeze({
   stories: 3,
   floors: 3,
   voxelSizeMeters: VS,
-  grade: GRADE,
-  plate: PLATE,
-  plan: Object.freeze([PLAN_A, PLAN_B, PLAN_C, PLAN_D]),
+  grade: sc(GRADE),
+  plate: sc(PLATE),
+  plan: Object.freeze([sc(PLAN_A), sc(PLAN_B), sc(PLAN_C), sc(PLAN_D)]),
   minY: 0,
   groundOffsetY: 0,
   footprintW: 8,
   footprintD: 8,
-  heightM: +(114 * VS).toFixed(3),
+  heightM: +(114 * OLD_VS).toFixed(3),
   tags: Object.freeze(['c8', 'warfront', 'realm_war', 'beacon_tower', 'signal_fire', 'r18_rework']),
 });
 
 function nominalLocal(gx, gy, gz) {
   return [
-    +((gx - MID) * VS).toFixed(4),
-    +(gy * VS).toFixed(4),
-    +((gz - MID) * VS).toFixed(4),
+    +((gx - MID) * OLD_VS).toFixed(4),
+    +(gy * OLD_VS).toFixed(4),
+    +((gz - MID) * OLD_VS).toFixed(4),
   ];
 }
 
 function buildInteractionSockets(localFn) {
-  const floor1Y = +(FLOOR_1 * VS).toFixed(4);
-  const deckY = +(PLATE * VS).toFixed(4);
+  const floor1Y = +(FLOOR_1 * OLD_VS).toFixed(4);
+  const deckY = +(PLATE * OLD_VS).toFixed(4);
 
   const doorApproach = localFn(MID, 0, PLAN_D + 12);
   const doorContact = localFn(MID, FLOOR_1, PLAN_D + 2);
@@ -182,9 +201,9 @@ function buildAtomicSpec(localFn) {
 function buildInteriorMeta(localFn) {
   const center = localFn(MID, 0, MID);
   const doorPos = localFn(MID, FLOOR_1, PLAN_D);
-  const floor1Y = +(FLOOR_1 * VS).toFixed(4);
-  const floor2Y = +(FLOOR_2 * VS).toFixed(4);
-  const floor3Y = +(FLOOR_3 * VS).toFixed(4);
+  const floor1Y = +(FLOOR_1 * OLD_VS).toFixed(4);
+  const floor2Y = +(FLOOR_2 * OLD_VS).toFixed(4);
+  const floor3Y = +(FLOOR_3 * OLD_VS).toFixed(4);
 
   return Object.freeze({
     plan: facadePlan,
@@ -196,8 +215,8 @@ function buildInteriorMeta(localFn) {
       x: doorPos[0],
       y: floor1Y,
       z: doorPos[2],
-      widthMeters: +(15 * VS).toFixed(4), // 1.875m >= 0.90m
-      heightMeters: +(20 * VS).toFixed(4), // 2.500m >= 1.95m
+      widthMeters: +(15 * OLD_VS).toFixed(4), // 1.875m >= 0.90m
+      heightMeters: +(20 * OLD_VS).toFixed(4), // 2.500m >= 1.95m
     }),
     rooms: Object.freeze([
       Object.freeze({
@@ -253,20 +272,21 @@ export const furnishingMeta = Object.freeze({
 });
 
 function buildPalette() {
+  // Per-voxel 0.0625m surface craft shaders (aligned to semantic_material_table.json)
   return {
-    plinthDark: shadeColorHex(0x41464d, 1.0),
-    stoneBase: shadeColorHex(0x5b6168, 1.0),
-    stoneAshlar: paint('ashlar', 0x61676f),
-    stoneUpper: shadeColorHex(0x6e747c, 1.0),
-    trim: shadeColorHex(0x8a9096, 1.0),
-    trimDark: shadeColorHex(0x4b5057, 1.0),
-    floorStone: shadeColorHex(0x666b71, 1.0),
-    timberDark: shadeColorHex(0x423023, 1.0),
-    timberBeam: shadeColorHex(0x5c4330, 1.0),
-    iron: shadeColorHex(0x282d33, 1.0),
-    bronze: shadeColorHex(0xa87c3e, 1.0),
-    emberGrate: shadeColorHex(0xc45628, 1.0),
-    lamp: 0xf7b94a,
+    plinthDark: paint('ashlar', 0x41464d), // semantic: stone
+    stoneBase: paint('ashlar', 0x5b6168), // semantic: ashlar
+    stoneAshlar: paint('ashlar', 0x61676f), // semantic: ashlar
+    stoneUpper: paint('ashlar', 0x6e747c), // semantic: ashlar
+    trim: paint('ashlar', 0x8a9096), // semantic: ashlar
+    trimDark: paint('ashlar', 0x4b5057), // semantic: stone
+    floorStone: paint('ashlar', 0x666b71), // semantic: ashlar
+    timberDark: paint('timber', 0x423023), // semantic: timber
+    timberBeam: paint('timber', 0x5c4330), // semantic: timber
+    iron: paint('metal', 0x282d33), // semantic: forged_metal
+    bronze: paint('metal', 0xa87c3e), // semantic: brass
+    emberGrate: 0xc45628, // semantic: emissive_rune
+    lamp: 0xf7b94a, // semantic: emissive_rune
   };
 }
 
@@ -469,7 +489,8 @@ function buildBrazierShutterMesh(name, pivot) {
 export function build(id = entryId, ctx = {}) {
   const lodLevel = ctx?.lodLevel ?? ctx?.lod ?? 0;
   const isHighDetail = lodLevel === 0;
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const realG = grid(sc(DIM_X), sc(DIM_Y), sc(DIM_Z), VS);
+  const g = makeScaledGrid(realG);
   const mat = buildPalette();
   const glassSpecs = [];
 
@@ -575,24 +596,24 @@ export function build(id = entryId, ctx = {}) {
   g.box(48, FLOOR_2, 56, 49, 56, 57, mat.timberDark);
 
   // 4. Four-Facade Stepped Buttresses, Unobstructed Main Entrance Arch & Arrow-Slit Watch Windows
-  const wfFront = wallFrame(g, 'front', PLAN_D);
-  const wfRear = wallFrame(g, 'rear', PLAN_C);
-  const wfLeft = wallFrame(g, 'left', PLAN_A);
-  const wfRight = wallFrame(g, 'right', PLAN_B);
+  const wfFront = wallFrame(realG, 'front', sc(PLAN_D) + 1);
+  const wfRear = wallFrame(realG, 'rear', sc(PLAN_C));
+  const wfLeft = wallFrame(realG, 'left', sc(PLAN_A));
+  const wfRight = wallFrame(realG, 'right', sc(PLAN_B) + 1);
 
   for (const wf of [wfFront, wfRear, wfLeft, wfRight]) {
-    steppedPier(wf, { center: MID - 13, base: FLOOR_1 + 1, spring: FLOOR_2 - 2, half: 2, stone: mat.trim, trim: mat.plinthDark });
-    steppedPier(wf, { center: MID + 13, base: FLOOR_1 + 1, spring: FLOOR_2 - 2, half: 2, stone: mat.trim, trim: mat.plinthDark });
+    steppedPier(wf, { center: sc(MID - 13), base: sc(FLOOR_1 + 1), spring: sc(FLOOR_2 - 2), half: sc(2), stone: mat.trim, trim: mat.plinthDark });
+    steppedPier(wf, { center: sc(MID + 13), base: sc(FLOOR_1 + 1), spring: sc(FLOOR_2 - 2), half: sc(2), stone: mat.trim, trim: mat.plinthDark });
   }
 
-  // Unobstructed main ground doorway (15 voxels = 1.875m wide, 20 voxels = 2.50m high, zero glass!)
+  // Unobstructed main ground doorway (1.875m wide, 2.50m high, zero glass!)
   g.clearBox(MID - 7, FLOOR_1 + 1, PLAN_D - 5, MID + 7, FLOOR_1 + 20, PLAN_D + 5);
   archRing(wfFront, {
-    center: MID,
-    spring: FLOOR_1 + 13,
-    radius: 7,
-    thickness: 2,
-    depth: 3,
+    center: sc(MID),
+    spring: sc(FLOOR_1 + 13),
+    radius: sc(7),
+    thickness: sc(2),
+    depth: sc(3),
     stone: mat.trim,
     joint: mat.plinthDark,
     key: mat.bronze,
@@ -733,20 +754,20 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // 6. Compute occupied center, invoke mandatory inspectGrid hook, and assemble channels
-  const occ = measureOccupied(g);
+  const occ = measureOccupied(realG);
   const local = (gx, gy, gz) => [
-    +((gx - occ.cx) * VS).toFixed(4),
-    +(gy * VS).toFixed(4),
-    +((gz - occ.cz) * VS).toFixed(4),
+    +((gx * S - occ.cx) * VS).toFixed(4),
+    +(gy * OLD_VS).toFixed(4),
+    +((gz * S - occ.cz) * VS).toFixed(4),
   ];
 
-  ctx?.inspectGrid?.(g, 'root');
+  ctx?.inspectGrid?.(realG, 'root');
 
   const glassPanes = Object.freeze(
     glassSpecs.map((s) =>
       Object.freeze({
         position: Object.freeze(local(s.cellX, s.cellY, s.cellZ)),
-        size: Object.freeze([+(s.wCells * VS).toFixed(4), +(s.hCells * VS).toFixed(4)]),
+        size: Object.freeze([+(s.wCells * OLD_VS).toFixed(4), +(s.hCells * OLD_VS).toFixed(4)]),
         rotation: Object.freeze(s.axis === 'x' ? [0, +(Math.PI * 0.5).toFixed(6), 0] : [0, 0, 0]),
         tint: s.tint,
       })
@@ -807,7 +828,7 @@ export function build(id = entryId, ctx = {}) {
     rooms: resolvedInteriorMeta.rooms,
   });
 
-  const handle = finish(id, g, ctx, {
+  const handle = finish(id, realG, ctx, {
     interiorMode: 'procedural',
     interiorMeta: resolvedInteriorMeta,
     facadePlan,

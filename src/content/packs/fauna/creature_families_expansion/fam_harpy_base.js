@@ -215,13 +215,15 @@ function makeMotionFit() {
       { id: 'R', chain: ['leg_R_upper', 'leg_R_lower'], at: [0, -20 * vs, 5 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
     ],
     anchors: [
-      { id: 'hand_r', bone: 'wing_R_lower', at: [1 * vs, -12 * vs, 4 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
-      { id: 'hand_l', bone: 'wing_L_lower', at: [-1 * vs, -12 * vs, 4 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'wing_r', bone: 'wing_R_lower', at: [1 * vs, -12 * vs, 4 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'wing_l', bone: 'wing_L_lower', at: [-1 * vs, -12 * vs, 4 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
       { id: 'back_high', bone: 'torso', at: [0, 18 * vs, -9 * vs], up: [0, 1, 0], forward: [0, 0, -1] },
       { id: 'head_top', bone: 'head', at: [0, 9 * vs, 0], up: [0, 1, 0], forward: [0, 0, 1] },
     ],
   };
 }
+
+export const MOTION_FIT = Object.freeze(makeMotionFit());
 
 function applyHarpyMotion(n, t, clip) {
   const a = String(clip || 'idle').toLowerCase();
@@ -271,10 +273,10 @@ function buildHarpyRig(id, ctx = {}) {
 
   const copperShader = (x, y, z) => (((x + y + z) % 5 === 0) ? pal.verdigris(x, y, z) : pal.copperLoot(x, y, z));
 
-  const jawHinge = [0, 73, 5];
+  const jawHinge = [0, 73, 3];
   const mouth = oralSculpt(headProfile, {
     hinge: jawHinge,
-    lip: z => 74.6 - (z - 5) * 0.08,
+    lip: z => 74.6 - (z - 3) * 0.08,
     tip: 10,
     baleen: false,
     skin: skinShader,
@@ -424,10 +426,10 @@ function buildHarpyRig(id, ctx = {}) {
   }
 
   // 7. ARTICULATED SCREECHING HARPY LOWER JAW (jaw)
-  part('jaw', 'head', jawHinge, [-5, 70, 4], [5, 76, 11], ({ point, loft }) => {
+  part('jaw', 'head', jawHinge, [-5, 70, 2], [5, 76, 11], ({ point, loft }) => {
     // Solid feminine chin backing (guarantees robust LOD1)
-    box(point, -3, 72, 5, 3, 74, 9, pal.skinBronze);
-    loft(headProfile, 5, 10, mouth.lower);
+    box(point, -3, 72, 3, 3, 74, 9, pal.skinBronze);
+    loft(headProfile, 3, 10, mouth.lower);
   });
 
   // 8. SOLID 2-3 VOXEL THICK -Z FOLDED RAPTOR WINGS (L = -X, R = +X, rz <= 0.18)
@@ -554,8 +556,6 @@ function makeSocket(socketId, parentBoneId, x, y, z) {
 
 // Strict L = -X, R = +X socket conventions
 const SOCKETS = Object.freeze([
-  makeSocket('hand.R', 'wing_R_lower', 0.017, -0.204, 0.068),
-  makeSocket('hand.L', 'wing_L_lower', -0.017, -0.204, 0.068),
   makeSocket('back.high', 'torso', 0, 0.306, -0.153),
   makeSocket('head', 'head', 0, 0.153, 0),
 ]);
@@ -669,6 +669,7 @@ export const ASSET_ENTRY = Object.freeze({
   }),
   creatureFamily: CREATURE_FAMILY,
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   creatureMeta: Object.freeze({
     rigCategory: 'avian_winged',

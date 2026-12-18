@@ -1,0 +1,31 @@
+{
+  "wave": "LAA06",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c9_cap_wb_living_bough_gatehouse",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la11_living_bough_gatehouse.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c9_cap_wb_spring_lyric_stage",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la11_spring_lyric_stage.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c9_cap_iv_veinsilver_assay_vault",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la11_veinsilver_assay_vault.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c9_cap_iv_waterwheel_furnace_arch",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la11_waterwheel_furnace_arch.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

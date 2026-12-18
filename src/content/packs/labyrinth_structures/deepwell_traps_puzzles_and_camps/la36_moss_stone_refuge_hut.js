@@ -1,5 +1,5 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c11_trp_moss_stone_refuge_hut';
 
@@ -27,21 +27,21 @@ const PALETTE = Object.freeze({
   stoneMid: 0x626863,
   stoneLight: 0x828882,
   mossDark: 0x3b5933,
-  mossBright: 0x5d8247,
+  mossBright: paint('plaster', 0x5d8247),
   slateDark: 0x36424a,
   slateMid: 0x4b5b66,
   timberDark: 0x422d1e,
   timberMid: 0x63452d,
-  timberWarm: 0x855e3d,
-  plankDeck: 0x765437,
-  ironDark: 0x2c3035,
+  timberWarm: paint('timber', 0x855e3d),
+  plankDeck: paint('timber', 0x765437),
+  ironDark: paint('metal', 0x2c3035),
   oilclothOlive: 0x555e3e,
   oilclothCanvas: 0x8a7d5d,
   signalOchre: 0xd49635,
   signalRust: 0xa6442e,
-  bedBlanket: 0x4f6152,
-  bedLinen: 0xd4ccb8,
-  crateWood: 0x916c44,
+  bedBlanket: paint('silk', 0x4f6152),
+  bedLinen: paint('plaster', 0xd4ccb8),
+  crateWood: paint('timber', 0x916c44),
   lampWarm: 0xffd275,
 });
 

@@ -1,0 +1,30 @@
+{
+  "wave": "P6A05",
+  "section": "A_P6A",
+  "entries": [
+    {
+      "id": "c11_mch_mint_screw_coining_press",
+      "relPath": "src/content/packs/premises/artisan_workshops_and_machines/p6a_c11_mch_mint_screw_coining_press.js",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "category": "prop"
+    },
+    {
+      "id": "c8_rnch_warm_straw_egg_incubator",
+      "relPath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p6a_c8_rnch_warm_straw_egg_incubator.js",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "category": "prop"
+    },
+    {
+      "id": "c8_rnch_swivel_fleece_shearing_stand",
+      "relPath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p6a_c8_rnch_swivel_fleece_shearing_stand.js",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "category": "prop"
+    },
+    {
+      "id": "c8_rnch_double_tier_nesting_coop",
+      "relPath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p6a_c8_rnch_double_tier_nesting_coop.js",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "category": "prop"
+    }
+  ]
+}

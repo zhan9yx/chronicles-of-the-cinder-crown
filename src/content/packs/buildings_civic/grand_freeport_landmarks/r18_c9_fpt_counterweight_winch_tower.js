@@ -1,41 +1,41 @@
 /**
  * @file src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_counterweight_winch_tower.js
- * Phase 2 Part B R18 Rework — Freeport Counterweight Winch Tower (`c9_fpt_counterweight_winch_tower`).
+ * Phase 2 Part B R18 Rework (Track B 0.0625m) - Freeport Counterweight Winch Tower (`c9_fpt_counterweight_winch_tower`).
  *
- * Key rework guarantees:
- *   - Unobstructed south harbor freight portal carved cleanly via `g.clearBox(...)` (clear width 2.2656m >= 0.90m,
- *     clear height 2.7344m >= 1.95m), with ZERO glass panes or collision blockers in any passage.
- *   - Pure empty walkable 3-story harbor tower shell grounded flush on Y = 0 (`bufMinY = 0`, `groundOffsetY = 0`),
- *     with coursed granite masonry, rear open counterweight guide shaft, cantilevered timber hoist jib & roof
- *     pulley gantry, four-sided industrial window relief, and zero baked crates, barrels, or interior clutter.
- *   - Two real named movable child meshes (`winch_tower_cable_drum` spoked iron cable drum and
- *     `winch_tower_counterweight_block` iron-banded vertical granite counterweight) attached to `handle.object3D`,
- *     resolvable via `getObjectByName(node)`, and bound in `handle.kineticParts` and `atomicSpec`.
+ * Semantic material categories (docs/architecture_research/semantic_material_table.json):
+ *  - stone / ashlar: coursed granite tower masonry, stepped corner buttresses, freight portal arch relief
+ *  - timber: heavy oak floor decks, internal staircases, cantilevered hoist jib boom & knee struts
+ *  - tile: hipped slate harbor roof courses & verdigris-copper ridge cap
+ *  - forged_metal / iron / brass: counterweight guide rails, tie-bars, cable drum, brass plaque & sheaves
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_fpt_counterweight_winch_tower';
 
-const VS = 5 / 64; // 0.078125m
-const W = 164;
-const H = 178;
-const D = 172;
+const VS = 0.0625; // 62.5mm Track B voxel scale (S = 1.25 from 0.078125m)
+const S = (5 / 64) / VS; // 1.25
+const sc = (n) => Math.round(n * S);
+
+const W = sc(164); // 205
+const H = sc(178); // 223
+const D = sc(172); // 215
 const CX = W * 0.5;
 const CZ = D * 0.5;
 
-const A = 26;
-const B = 138;
-const C = 34;
-const D_WALL = 130;
-const MID = Math.floor((A + B) / 2); // 82
+const A = sc(26); // 33
+const B = sc(138); // 173
+const C = sc(34); // 43
+const D_WALL = sc(130); // 163
+const MID = Math.floor((A + B) / 2); // 103
 
 const GRADE = 0;
-const FLOOR1_TOP = 2; // 0.15625m
-const FLOOR2 = 44; // 3.4375m (story 1 clear height 40 cells = 3.125m)
-const FLOOR3 = 86; // 6.71875m (story 2 clear height 40 cells = 3.125m)
-const PLATE = 126; // 9.84375m (story 3 clear height 38 cells = 2.96875m)
+const FLOOR1_TOP = sc(2); // 3 -> 0.1875m
+const FLOOR2 = sc(44); // 55 -> 3.4375m
+const FLOOR3 = sc(86); // 108 -> 6.75m
+const PLATE = sc(126); // 158 -> 9.875m
 
 const round4 = (v) => Math.round(v * 10000) / 10000;
 const wx = (vx) => round4((vx - CX) * VS);
@@ -70,8 +70,8 @@ export const spec = Object.freeze({
   plan: Object.freeze([A, B, C, D_WALL]),
   minY: 0,
   bounds: Object.freeze({
-    min: Object.freeze({ x: wx(20), y: 0, z: wz(12) }),
-    max: Object.freeze({ x: wx(144), y: wy(174), z: wz(162) }),
+    min: Object.freeze({ x: wx(sc(20)), y: 0, z: wz(sc(12)) }),
+    max: Object.freeze({ x: wx(sc(144)), y: wy(sc(174)), z: wz(sc(162)) }),
   }),
   lore: '大自由港码头核心的三层石砌工业配重绞盘塔，四向花岗岩塔身与阶梯扶壁紧贴地面，南向设高阔货运门洞与屋顶挑出木吊臂滑轮架，北侧外置竖井导轨悬吊可升降铁箍配重石块，二层内置锻铁绞盘卷筒。',
   tags: Object.freeze([
@@ -87,13 +87,13 @@ export const spec = Object.freeze({
   ]),
 });
 
-const STORY1_H = round4((FLOOR2 - 2 - FLOOR1_TOP) * VS); // 3.125m
-const STORY2_H = round4((FLOOR3 - 2 - FLOOR2) * VS); // 3.125m
-const STORY3_H = round4((PLATE - 2 - FLOOR3) * VS); // 2.9688m
+const STORY1_H = round4((FLOOR2 - sc(2) - FLOOR1_TOP) * VS);
+const STORY2_H = round4((FLOOR3 - sc(2) - FLOOR2) * VS);
+const STORY3_H = round4((PLATE - sc(2) - FLOOR3) * VS);
 const ROOM_CX = wx(MID);
 const ROOM_CZ = wz((C + D_WALL) * 0.5);
-const ROOM_HX = round4(((B - A - 10) * 0.5) * VS);
-const ROOM_HZ = round4(((D_WALL - C - 10) * 0.5) * VS);
+const ROOM_HX = round4(((B - A - sc(10)) * 0.5) * VS);
+const ROOM_HZ = round4(((D_WALL - C - sc(10)) * 0.5) * VS);
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
@@ -104,8 +104,8 @@ export const interiorMeta = Object.freeze({
     x: wx(MID),
     y: wy(FLOOR1_TOP),
     z: wz(D_WALL),
-    widthM: round4(29 * VS), // 2.2656m >= 0.90m
-    heightM: round4(35 * VS), // 2.7344m >= 1.95m
+    widthM: round4(sc(29) * VS),
+    heightM: round4(sc(35) * VS),
   }),
   rooms: Object.freeze([
     Object.freeze({
@@ -166,8 +166,8 @@ function makeSocket({
   });
 }
 
-const SOUTH_Z = wz(D_WALL + 8);
-const SOUTH_APP_Z = wz(D_WALL + 18);
+const SOUTH_Z = wz(D_WALL + sc(8));
+const SOUTH_APP_Z = wz(D_WALL + sc(18));
 
 const INTERACTION_SOCKETS = Object.freeze([
   makeSocket({
@@ -183,27 +183,27 @@ const INTERACTION_SOCKETS = Object.freeze([
     id: 'socket_winch_drum_control',
     actionId: 'operate_winch_cable_drum',
     role: 'control',
-    contact: [wx(MID - 14), wy(FLOOR2), wz(98)],
-    approach: [wx(MID - 14), wy(FLOOR2), wz(108)],
-    exit: [wx(MID - 14), wy(FLOOR2), wz(108)],
+    contact: [wx(MID - sc(14)), wy(FLOOR2), wz(sc(98))],
+    approach: [wx(MID - sc(14)), wy(FLOOR2), wz(sc(108))],
+    exit: [wx(MID - sc(14)), wy(FLOOR2), wz(sc(108))],
     yawRad: Math.PI,
   }),
   makeSocket({
     id: 'socket_counterweight_control',
     actionId: 'release_counterweight_block',
     role: 'control',
-    contact: [wx(MID + 14), wy(FLOOR3), wz(50)],
-    approach: [wx(MID + 14), wy(FLOOR3), wz(60)],
-    exit: [wx(MID + 14), wy(FLOOR3), wz(60)],
+    contact: [wx(MID + sc(14)), wy(FLOOR3), wz(sc(50))],
+    approach: [wx(MID + sc(14)), wy(FLOOR3), wz(sc(60))],
+    exit: [wx(MID + sc(14)), wy(FLOOR3), wz(sc(60))],
     yawRad: Math.PI,
   }),
   makeSocket({
     id: 'socket_harbor_tonnage_plaque',
     actionId: 'read_winch_tonnage_manifest',
     role: 'text',
-    contact: [wx(MID - 22), 0, SOUTH_Z],
-    approach: [wx(MID - 22), 0, SOUTH_APP_Z],
-    exit: [wx(MID - 22), 0, SOUTH_APP_Z],
+    contact: [wx(MID - sc(22)), 0, SOUTH_Z],
+    approach: [wx(MID - sc(22)), 0, SOUTH_APP_Z],
+    exit: [wx(MID - sc(22)), 0, SOUTH_APP_Z],
     yawRad: Math.PI,
   }),
 ]);
@@ -223,7 +223,7 @@ const KINETIC_PARTS = Object.freeze([
     label: '二层锻铁重型缆绳绞盘卷筒',
     mode: 'hinge',
     axis: Object.freeze([1, 0, 0]),
-    pivot: Object.freeze([wx(MID), wy(56), wz(84)]),
+    pivot: Object.freeze([wx(MID), wy(sc(56)), wz(sc(84))]),
     minAngleRad: 0,
     maxAngleRad: round4(Math.PI * 2),
   }),
@@ -232,7 +232,7 @@ const KINETIC_PARTS = Object.freeze([
     label: '北侧外置竖井升降配重石块',
     mode: 'slide',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([wx(MID), wy(74), wz(23)]),
+    pivot: Object.freeze([wx(MID), wy(sc(74)), wz(sc(23))]),
     minOffsetM: -4.0,
     maxOffsetM: 3.4,
   }),
@@ -253,7 +253,7 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       socket: 'socket_winch_drum_control',
       node: 'winch_tower_cable_drum',
-      at: Object.freeze([wx(MID - 14), wy(FLOOR2 + 12), wz(88)]),
+      at: Object.freeze([wx(MID - sc(14)), wy(FLOOR2 + sc(12)), wz(sc(88))]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -261,14 +261,14 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       socket: 'socket_counterweight_control',
       node: 'winch_tower_counterweight_block',
-      at: Object.freeze([wx(MID + 14), wy(FLOOR3 + 12), wz(44)]),
+      at: Object.freeze([wx(MID + sc(14)), wy(FLOOR3 + sc(12)), wz(sc(44))]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
       id: 'harbor_tonnage_plaque_text',
       kind: 'text',
       socket: 'socket_harbor_tonnage_plaque',
-      at: Object.freeze([wx(MID - 22), wy(20), wz(D_WALL + 2)]),
+      at: Object.freeze([wx(MID - sc(22)), wy(sc(20)), wz(D_WALL + sc(2))]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
   ]),
@@ -277,16 +277,11 @@ export const atomicSpec = Object.freeze({
 function coursedGranite(lowHex, highHex) {
   const midHex = shadeColorHex(highHex, 0.94);
   return (x, y, z) => {
-    const row = y >> 3;
-    const col = (x + z + (row & 1 ? 8 : 0)) >> 4;
+    const row = Math.floor(y / 10);
+    const col = Math.floor((x + z + (row & 1 ? 10 : 0)) / 20);
     const idx = (row + col) & 3;
     return idx === 0 ? lowHex : idx === 2 ? highHex : midHex;
   };
-}
-
-function slateBand(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.91);
-  return (_x, y) => ((y >> 2) & 1 ? baseHex : lo);
 }
 
 function cutIndustrialWindow(
@@ -298,42 +293,42 @@ function cutIndustrialWindow(
     inwardSign,
     centerU,
     y0,
-    halfU = 7,
-    height = 20,
+    halfU = sc(7),
+    height = sc(20),
     ironMat,
     sillMat,
     tint = 0xc2d9e4,
   }
 ) {
-  const d0 = Math.min(wallOuter - inwardSign * 1, wallOuter + inwardSign * 6);
-  const d1 = Math.max(wallOuter - inwardSign * 1, wallOuter + inwardSign * 6);
+  const d0 = Math.min(wallOuter - inwardSign * 2, wallOuter + inwardSign * sc(6));
+  const d1 = Math.max(wallOuter - inwardSign * 2, wallOuter + inwardSign * sc(6));
   const u0 = centerU - halfU;
   const u1 = centerU + halfU;
-  const sillOut = wallOuter - inwardSign * 2;
-  const mullionPlane = wallOuter + inwardSign * 1;
+  const sillOut = wallOuter - inwardSign * sc(2);
+  const mullionPlane = wallOuter + inwardSign * 2;
 
   if (axis === 'z') {
     g.clearBox(u0, y0, d0, u1, y0 + height, d1);
-    g.box(u0 - 2, y0 - 2, Math.min(sillOut, wallOuter), u1 + 2, y0 - 1, Math.max(sillOut, wallOuter), sillMat);
-    g.box(u0 - 2, y0 + height + 1, Math.min(sillOut, wallOuter), u1 + 2, y0 + height + 2, Math.max(sillOut, wallOuter), sillMat);
-    g.box(centerU, y0, mullionPlane, centerU, y0 + height, mullionPlane, ironMat, 'forged_metal');
-    g.box(u0, y0 + Math.floor(height * 0.5), mullionPlane, u1, y0 + Math.floor(height * 0.5), mullionPlane, ironMat, 'forged_metal');
+    g.box(u0 - 3, y0 - 3, Math.min(sillOut, wallOuter), u1 + 3, y0 - 1, Math.max(sillOut, wallOuter), sillMat);
+    g.box(u0 - 3, y0 + height + 1, Math.min(sillOut, wallOuter), u1 + 3, y0 + height + 3, Math.max(sillOut, wallOuter), sillMat);
+    g.box(centerU, y0, mullionPlane, centerU + 1, y0 + height, mullionPlane, ironMat, 'forged_metal');
+    g.box(u0, y0 + Math.floor(height * 0.5), mullionPlane, u1, y0 + Math.floor(height * 0.5) + 1, mullionPlane, ironMat, 'forged_metal');
 
     glassSpecs.push({
-      position: [wx(centerU + 0.5), wy(y0 + height * 0.5), wz(wallOuter + inwardSign * 2.2 + 0.5)],
+      position: [wx(centerU + 0.5), wy(y0 + height * 0.5), wz(wallOuter + inwardSign * 2.8 + 0.5)],
       size: [round4((u1 - u0 + 1) * VS), round4(height * VS)],
       rotation: [0, 0, 0],
       tint,
     });
   } else {
     g.clearBox(d0, y0, u0, d1, y0 + height, u1);
-    g.box(Math.min(sillOut, wallOuter), y0 - 2, u0 - 2, Math.max(sillOut, wallOuter), y0 - 1, u1 + 2, sillMat);
-    g.box(Math.min(sillOut, wallOuter), y0 + height + 1, u0 - 2, Math.max(sillOut, wallOuter), y0 + height + 2, u1 + 2, sillMat);
-    g.box(mullionPlane, y0, centerU, mullionPlane, y0 + height, centerU, ironMat, 'forged_metal');
-    g.box(mullionPlane, y0 + Math.floor(height * 0.5), u0, mullionPlane, y0 + Math.floor(height * 0.5), u1, ironMat, 'forged_metal');
+    g.box(Math.min(sillOut, wallOuter), y0 - 3, u0 - 3, Math.max(sillOut, wallOuter), y0 - 1, u1 + 3, sillMat);
+    g.box(Math.min(sillOut, wallOuter), y0 + height + 1, u0 - 3, Math.max(sillOut, wallOuter), y0 + height + 3, u1 + 3, sillMat);
+    g.box(mullionPlane, y0, centerU, mullionPlane, y0 + height, centerU + 1, ironMat, 'forged_metal');
+    g.box(mullionPlane, y0 + Math.floor(height * 0.5), u0, mullionPlane, y0 + Math.floor(height * 0.5) + 1, u1, ironMat, 'forged_metal');
 
     glassSpecs.push({
-      position: [wx(wallOuter + inwardSign * 2.2 + 0.5), wy(y0 + height * 0.5), wz(centerU + 0.5)],
+      position: [wx(wallOuter + inwardSign * 2.8 + 0.5), wy(y0 + height * 0.5), wz(centerU + 0.5)],
       size: [round4((u1 - u0 + 1) * VS), round4(height * VS)],
       rotation: [0, round4(Math.PI * 0.5), 0],
       tint,
@@ -367,27 +362,24 @@ function alignBuffersToY(buffers, targetMinY = 0) {
 
 function buildCableDrumChildMesh(effectiveCtx) {
   const name = 'winch_tower_cable_drum';
-  const dg = grid(26, 14, 14, VS);
-  const iron = 0x2a3038;
-  const oak = 0x5c3e26;
-  const rope = 0xa38758;
-  const brass = 0xc99c42;
+  const dg = grid(sc(26), sc(14), sc(14), VS);
+  const iron = paint('metal', 0x2a3038); // semantic: forged_metal
+  const oak = paint('timber', 0x5c3e26); // semantic: timber
+  const rope = paint('silk', 0xa38758); // semantic: fabric
+  const brass = paint('metal', 0xc99c42); // semantic: brass
 
-  // Heavy oak & coiled hemp-rope cable drum core
-  dg.box(5, 3, 3, 21, 11, 11, rope);
-  dg.box(1, 6, 6, 25, 8, 8, iron, 'forged_metal');
-  // Twin forged-iron gear flanges
-  dg.box(3, 1, 1, 5, 13, 13, iron, 'forged_metal');
-  dg.box(21, 1, 1, 23, 13, 13, iron, 'forged_metal');
-  // Oak spoked brake wheel & brass pawl hub
-  dg.box(23, 4, 2, 25, 10, 12, oak);
-  dg.box(24, 5, 5, 26, 9, 9, brass, 'forged_metal');
+  dg.box(sc(5), sc(3), sc(3), sc(21), sc(11), sc(11), rope);
+  dg.box(sc(1), sc(6), sc(6), sc(25), sc(8), sc(8), iron, 'forged_metal');
+  dg.box(sc(3), sc(1), sc(1), sc(5), sc(13), sc(13), iron, 'forged_metal');
+  dg.box(sc(21), sc(1), sc(1), sc(23), sc(13), sc(13), iron, 'forged_metal');
+  dg.box(sc(23), sc(4), sc(2), sc(25), sc(10), sc(12), oak);
+  dg.box(sc(24), sc(5), sc(5), sc(26) - 1, sc(9), sc(9), brass, 'forged_metal');
 
   const subHandle = finish(name, dg, effectiveCtx, {});
   const buffers = subHandle.object3D?.buffers ?? [];
   const tx = wx(MID);
-  const ty = wy(50);
-  const tz = wz(84);
+  const ty = wy(sc(50));
+  const tz = wz(sc(84));
   for (const buf of buffers) {
     buf.name = name;
     const pos = buf?.positions;
@@ -411,23 +403,22 @@ function buildCableDrumChildMesh(effectiveCtx) {
 
 function buildCounterweightBlockChildMesh(effectiveCtx) {
   const name = 'winch_tower_counterweight_block';
-  const cg = grid(14, 20, 14, VS);
-  const granite = 0x626872;
-  const iron = 0x262b32;
-  const brass = 0xc99c42;
+  const cg = grid(sc(14), sc(20), sc(14), VS);
+  const granite = paint('ashlar', 0x626872); // semantic: stone
+  const iron = paint('metal', 0x262b32); // semantic: forged_metal
+  const brass = paint('metal', 0xc99c42); // semantic: brass
 
-  // Cut granite ballast block bound by heavy forged-iron straps & top shackle eye
-  cg.box(2, 1, 2, 12, 17, 12, granite);
-  cg.box(1, 3, 1, 13, 5, 13, iron, 'forged_metal');
-  cg.box(1, 13, 1, 13, 15, 13, iron, 'forged_metal');
-  cg.box(5, 17, 5, 9, 20, 9, iron, 'forged_metal');
-  cg.box(6, 18, 6, 8, 19, 8, brass, 'forged_metal');
+  cg.box(sc(2), sc(1), sc(2), sc(12), sc(17), sc(12), granite);
+  cg.box(sc(1), sc(3), sc(1), sc(13), sc(5), sc(13), iron, 'forged_metal');
+  cg.box(sc(1), sc(13), sc(1), sc(13), sc(15), sc(13), iron, 'forged_metal');
+  cg.box(sc(5), sc(17), sc(5), sc(9), sc(20) - 1, sc(9), iron, 'forged_metal');
+  cg.box(sc(6), sc(18), sc(6), sc(8), sc(19), sc(8), brass, 'forged_metal');
 
   const subHandle = finish(name, cg, effectiveCtx, {});
   const buffers = subHandle.object3D?.buffers ?? [];
   const tx = wx(MID);
-  const ty = wy(64);
-  const tz = wz(23);
+  const ty = wy(sc(64));
+  const tz = wz(sc(23));
   for (const buf of buffers) {
     buf.name = name;
     const pos = buf?.positions;
@@ -458,24 +449,27 @@ export function build(idOrThree = entryId, ctx = {}) {
 
   const g = grid(W, H, D, VS);
 
-  const plinthGranite = coursedGranite(0x555c66, 0x6c7480);
-  const towerStone = coursedGranite(0x888f96, 0xa2a9b0);
-  const floorStone = 0x7b818a;
-  const oakDark = 0x452e1d;
-  const oakMain = 0x694a30;
-  const forgedIron = 0x262b32;
-  const slateRoof = slateBand(0x3a4a5c);
-  const copperTrim = 0x4a806d;
-  const brassAccent = 0xc99c42;
+  // Semantic material palette (1-voxel paint() sampling at 0.0625m)
+  const plinthGranite = paint('ashlar', 0x626a75); // semantic: stone
+  const towerStone = coursedGranite(0x888f96, 0xa2a9b0); // semantic: ashlar
+  const reliefStone = paint('ashlar', 0x9aa2aa); // semantic: ashlar
+  const reliefTrim = paint('ashlar', 0xb2b8bf); // semantic: ashlar
+  const floorStone = 0x7b818a; // semantic: stone
+  const oakDark = paint('timber', 0x452e1d); // semantic: timber
+  const oakMain = paint('timber', 0x694a30); // semantic: timber
+  const forgedIron = paint('metal', 0x262b32); // semantic: forged_metal
+  const slateRoof = paint('tile', 0x3a4a5c); // semantic: tile
+  const copperTrim = paint('tile', 0x4a806d); // semantic: tile
+  const brassAccent = paint('metal', 0xc99c42); // semantic: brass
 
   const glassSpecs = [];
 
-  // 1. Grounded Harbor Granite Plinth & Story 1 Floor Slab flush on Y = 0 (y=0..2)
-  g.box(A - 4, 0, C - 4, B + 4, FLOOR1_TOP, D_WALL + 4, plinthGranite);
-  g.box(A + 4, 1, C + 4, B - 4, FLOOR1_TOP, D_WALL - 4, floorStone);
+  // 1. Grounded Harbor Granite Plinth & Story 1 Floor Slab flush on Y = 0
+  g.box(A - sc(4), 0, C - sc(4), B + sc(4), FLOOR1_TOP, D_WALL + sc(4), plinthGranite);
+  g.box(A + sc(4), 1, C + sc(4), B - sc(4), FLOOR1_TOP, D_WALL - sc(4), floorStone);
 
-  // 3-Story Harbor Stone Tower Perimeter Walls (y=0..PLATE)
-  const wallT = 5;
+  // 3-Story Harbor Stone Tower Perimeter Walls
+  const wallT = sc(5); // 6 cells
   g.box(A, 0, D_WALL - wallT, B, PLATE, D_WALL, towerStone);
   g.box(A, 0, C, B, PLATE, C + wallT, towerStone);
   g.box(A, 0, C, A + wallT, PLATE, D_WALL, towerStone);
@@ -488,165 +482,191 @@ export function build(idOrThree = entryId, ctx = {}) {
     [A, D_WALL],
     [B, D_WALL],
   ]) {
-    g.box(px - 5, 0, pz - 5, px + 5, 16, pz + 5, plinthGranite);
-    g.box(px - 4, 16, pz - 4, px + 4, FLOOR2, pz + 4, plinthGranite);
-    g.box(px - 3, FLOOR2, pz - 3, px + 3, PLATE + 2, pz + 3, plinthGranite);
+    g.box(px - sc(5), 0, pz - sc(5), px + sc(5), sc(16), pz + sc(5), plinthGranite);
+    g.box(px - sc(4), sc(16), pz - sc(4), px + sc(4), FLOOR2, pz + sc(4), plinthGranite);
+    g.box(px - sc(3), FLOOR2, pz - sc(3), px + sc(3), PLATE + sc(2), pz + sc(3), plinthGranite);
   }
-  for (const bandY of [14, FLOOR2 - 2, FLOOR3 - 2, PLATE - 3]) {
-    g.box(A - 2, bandY, C - 2, B + 2, bandY + 3, C + 1, plinthGranite);
-    g.box(A - 2, bandY, D_WALL - 1, B + 2, bandY + 3, D_WALL + 2, plinthGranite);
-    g.box(A - 2, bandY, C - 2, A + 1, bandY + 3, D_WALL + 2, plinthGranite);
-    g.box(B - 1, bandY, C - 2, B + 2, bandY + 3, D_WALL + 2, plinthGranite);
+  for (const bandY of [sc(14), FLOOR2 - sc(2), FLOOR3 - sc(2), PLATE - sc(3)]) {
+    g.box(A - sc(2), bandY, C - sc(2), B + sc(2), bandY + sc(3), C + 1, plinthGranite);
+    g.box(A - sc(2), bandY, D_WALL - 1, B + sc(2), bandY + sc(3), D_WALL + sc(2), plinthGranite);
+    g.box(A - sc(2), bandY, C - sc(2), A + 1, bandY + sc(3), D_WALL + sc(2), plinthGranite);
+    g.box(B - 1, bandY, C - sc(2), B + sc(2), bandY + sc(3), D_WALL + sc(2), plinthGranite);
+  }
+
+  // ArchitecturalRelief: stepped piers & carved arch ring on South freight portal + East/West bays
+  const southWall = wallFrame(g, 'front', D_WALL);
+  steppedPier(southWall, {
+    center: MID - sc(18),
+    base: FLOOR1_TOP,
+    spring: sc(36),
+    half: 3,
+    stone: reliefStone,
+    trim: reliefTrim,
+  });
+  steppedPier(southWall, {
+    center: MID + sc(18),
+    base: FLOOR1_TOP,
+    spring: sc(36),
+    half: 3,
+    stone: reliefStone,
+    trim: reliefTrim,
+  });
+  archRing(southWall, {
+    center: MID,
+    spring: sc(20),
+    radius: sc(14),
+    thickness: 4,
+    depth: 3,
+    stone: reliefStone,
+    joint: plinthGranite,
+    key: brassAccent,
+  });
+
+  const westWall = wallFrame(g, 'left', A);
+  const eastWall = wallFrame(g, 'right', B);
+  for (const wf of [westWall, eastWall]) {
+    steppedPier(wf, {
+      center: Math.floor((C + D_WALL) * 0.5),
+      base: FLOOR1_TOP,
+      spring: FLOOR2 - sc(2),
+      half: 3,
+      stone: reliefStone,
+      trim: reliefTrim,
+    });
   }
 
   // 2. Story 2 & Story 3 Pure Empty Timber Floor Slabs + Internal Corner Staircase
-  g.box(A + wallT, FLOOR2 - 2, C + wallT, B - wallT, FLOOR2, D_WALL - wallT, oakMain);
-  g.box(A + wallT, FLOOR3 - 2, C + wallT, B - wallT, FLOOR3, D_WALL - wallT, oakMain);
-  // Flight 1: Story 1 -> Story 2 along west inner wall (x=A+6..A+17, z=C+10..C+52)
+  g.box(A + wallT, FLOOR2 - sc(2), C + wallT, B - wallT, FLOOR2, D_WALL - wallT, oakMain);
+  g.box(A + wallT, FLOOR3 - sc(2), C + wallT, B - wallT, FLOOR3, D_WALL - wallT, oakMain);
   for (let s = 0; s < 21; s += 1) {
-    const sy = FLOOR1_TOP + s * 2;
-    const sz = C + 52 - s * 2;
-    g.box(A + 6, sy, sz, A + 17, sy + 2, sz + 3, oakDark);
+    const sy = FLOOR1_TOP + sc(s * 2);
+    const sz = C + sc(52 - s * 2);
+    g.box(A + sc(6), sy, sz, A + sc(17), sy + sc(2), sz + sc(3), oakDark);
   }
-  g.clearBox(A + 5, FLOOR2 - 2, C + 8, A + 18, FLOOR2 + 16, C + 34);
-  // Flight 2: Story 2 -> Story 3 along east inner wall (x=B-17..B-6, z=C+10..C+52)
+  g.clearBox(A + sc(5), FLOOR2 - sc(2), C + sc(8), A + sc(18), FLOOR2 + sc(16), C + sc(34));
   for (let s = 0; s < 21; s += 1) {
-    const sy = FLOOR2 + s * 2;
-    const sz = C + 52 - s * 2;
-    g.box(B - 17, sy, sz, B - 6, sy + 2, sz + 3, oakDark);
+    const sy = FLOOR2 + sc(s * 2);
+    const sz = C + sc(52 - s * 2);
+    g.box(B - sc(17), sy, sz, B - sc(6), sy + sc(2), sz + sc(3), oakDark);
   }
-  g.clearBox(B - 18, FLOOR3 - 2, C + 8, B - 5, FLOOR3 + 16, C + 34);
+  g.clearBox(B - sc(18), FLOOR3 - sc(2), C + sc(8), B - sc(5), FLOOR3 + sc(16), C + sc(34));
 
-  // 3. Rear External Stone-Framed Counterweight Guide Shaft (grounded flush on Y = 0, z=12..C)
-  // Heavy granite shaft floor pad & flanking vertical guide piers (y=0..150)
-  g.box(MID - 16, 0, 12, MID + 16, 4, C, plinthGranite);
-  g.box(MID - 16, 4, 14, MID - 10, 148, C, plinthGranite);
-  g.box(MID + 10, 4, 14, MID + 16, 148, C, plinthGranite);
-  // Vertical forged-iron guide rails inside the open counterweight shaft
-  g.box(MID - 10, 4, 21, MID - 9, 146, 25, forgedIron, 'forged_metal');
-  g.box(MID + 9, 4, 21, MID + 10, 146, 25, forgedIron, 'forged_metal');
-  // Periodic iron tie-bars spanning the rear exterior of the shaft
-  for (const ty of [24, 56, 88, 120, 144]) {
-    g.box(MID - 12, ty, 14, MID + 12, ty + 2, 16, forgedIron, 'forged_metal');
+  // 3. Rear External Stone-Framed Counterweight Guide Shaft
+  g.box(MID - sc(16), 0, sc(12), MID + sc(16), sc(4), C, plinthGranite);
+  g.box(MID - sc(16), sc(4), sc(14), MID - sc(10), sc(148), C, plinthGranite);
+  g.box(MID + sc(10), sc(4), sc(14), MID + sc(16), sc(148), C, plinthGranite);
+  g.box(MID - sc(10), sc(4), sc(21), MID - sc(9), sc(146), sc(25), forgedIron, 'forged_metal');
+  g.box(MID + sc(9), sc(4), sc(21), MID + sc(10), sc(146), sc(25), forgedIron, 'forged_metal');
+  for (const ty of [sc(24), sc(56), sc(88), sc(120), sc(144)]) {
+    g.box(MID - sc(12), ty, sc(14), MID + sc(12), ty + sc(2), sc(16), forgedIron, 'forged_metal');
   }
-  // Explicitly clear the vertical counterweight shaft cavity via g.clearBox
-  g.clearBox(MID - 8, 4, 16, MID + 8, 146, C - 1);
-  // Top counterweight sheave cap beam spanning above the shaft (y=146..152)
-  g.box(MID - 16, 146, 14, MID + 16, 152, C + 2, oakDark);
+  g.clearBox(MID - sc(8), sc(4), sc(16), MID + sc(8), sc(146), C - 1);
+  g.box(MID - sc(16), sc(146), sc(14), MID + sc(16), sc(152), C + sc(2), oakDark);
 
-  // 4. Deep Industrial Windows on All 4 Facades (strictly clear of ground freight portal)
-  // East & West facades: 2 windows per story across Stories 1, 2, 3
-  for (const cz of [C + 26, D_WALL - 26]) {
+  // 4. Deep Industrial Windows on All 4 Facades
+  for (const cz of [C + sc(26), D_WALL - sc(26)]) {
     for (const [wallOuter, inwardSign] of [
       [A, 1],
       [B, -1],
     ]) {
-      for (const y0 of [16, FLOOR2 + 12, FLOOR3 + 10]) {
+      for (const y0 of [sc(16), FLOOR2 + sc(12), FLOOR3 + sc(10)]) {
         cutIndustrialWindow(g, glassSpecs, {
           axis: 'x',
           wallOuter,
           inwardSign,
           centerU: cz,
           y0,
-          halfU: 7,
-          height: 18,
+          halfU: sc(7),
+          height: sc(18),
           ironMat: forgedIron,
           sillMat: plinthGranite,
         });
       }
     }
   }
-  // North facade flanking the counterweight shaft (Stories 2 & 3)
-  for (const cx of [A + 22, B - 22]) {
-    for (const y0 of [FLOOR2 + 12, FLOOR3 + 10]) {
+  for (const cx of [A + sc(22), B - sc(22)]) {
+    for (const y0 of [FLOOR2 + sc(12), FLOOR3 + sc(10)]) {
       cutIndustrialWindow(g, glassSpecs, {
         axis: 'z',
         wallOuter: C,
         inwardSign: 1,
         centerU: cx,
         y0,
-        halfU: 6,
-        height: 18,
+        halfU: sc(6),
+        height: sc(18),
         ironMat: forgedIron,
         sillMat: plinthGranite,
       });
     }
   }
-  // South harbor facade Story 2 & Story 3 flanking windows (high above ground portal)
-  for (const cx of [A + 22, B - 22]) {
-    for (const y0 of [FLOOR2 + 12, FLOOR3 + 10]) {
+  for (const cx of [A + sc(22), B - sc(22)]) {
+    for (const y0 of [FLOOR2 + sc(12), FLOOR3 + sc(10)]) {
       cutIndustrialWindow(g, glassSpecs, {
         axis: 'z',
         wallOuter: D_WALL,
         inwardSign: -1,
         centerU: cx,
         y0,
-        halfU: 6,
-        height: 18,
+        halfU: sc(6),
+        height: sc(18),
         ironMat: forgedIron,
         sillMat: plinthGranite,
       });
     }
   }
   // Central Story 2 & Story 3 cargo-hatch timber dispatch openings on South harbor face
-  g.clearBox(MID - 10, FLOOR2 + 4, D_WALL - 6, MID + 10, FLOOR2 + 30, D_WALL + 2);
-  g.box(MID - 12, FLOOR2 + 2, D_WALL, MID + 12, FLOOR2 + 4, D_WALL + 4, oakDark);
-  g.clearBox(MID - 10, FLOOR3 + 4, D_WALL - 6, MID + 10, FLOOR3 + 30, D_WALL + 2);
-  g.box(MID - 12, FLOOR3 + 2, D_WALL, MID + 12, FLOOR3 + 4, D_WALL + 4, oakDark);
+  g.clearBox(MID - sc(10), FLOOR2 + sc(4), D_WALL - sc(6), MID + sc(10), FLOOR2 + sc(30), D_WALL + sc(2));
+  g.box(MID - sc(12), FLOOR2 + sc(2), D_WALL, MID + sc(12), FLOOR2 + sc(4), D_WALL + sc(4), oakDark);
+  g.clearBox(MID - sc(10), FLOOR3 + sc(4), D_WALL - sc(6), MID + sc(10), FLOOR3 + sc(30), D_WALL + sc(2));
+  g.box(MID - sc(12), FLOOR3 + sc(2), D_WALL, MID + sc(12), FLOOR3 + sc(4), D_WALL + sc(4), oakDark);
 
-  // 5. South Harbor Freight Entrance Portal (100% Unobstructed: 2.2656m wide x 2.7344m tall)
-  g.box(MID - 20, 0, D_WALL, MID + 20, FLOOR1_TOP, D_WALL + 10, plinthGranite);
-  g.box(MID - 17, 0, D_WALL + 10, MID + 17, 1, D_WALL + 13, plinthGranite);
-  // Harbor tonnage & tariff brass-framed plaque beside the freight portal
-  g.box(MID - 27, 14, D_WALL, MID - 18, 26, D_WALL + 2, oakDark);
-  g.box(MID - 26, 15, D_WALL + 1, MID - 19, 25, D_WALL + 3, brassAccent, 'forged_metal');
+  // 5. South Harbor Freight Entrance Portal (100% Unobstructed)
+  g.box(MID - sc(20), 0, D_WALL, MID + sc(20), FLOOR1_TOP, D_WALL + sc(10), plinthGranite);
+  g.box(MID - sc(17), 0, D_WALL + sc(10), MID + sc(17), 1, D_WALL + sc(13), plinthGranite);
+  g.box(MID - sc(27), sc(14), D_WALL, MID - sc(18), sc(26), D_WALL + sc(2), oakDark);
+  g.box(MID - sc(26), sc(15), D_WALL + 1, MID - sc(19), sc(25), D_WALL + sc(3), brassAccent, 'forged_metal');
 
-  // CRITICAL: Explicitly carve the south freight portal cleanly via g.clearBox
-  g.clearBox(MID - 14, FLOOR1_TOP, D_WALL - 8, MID + 14, 36, D_WALL + 14);
-  // Dressed granite surround strictly outside the cleared portal
-  g.box(MID - 17, FLOOR1_TOP, D_WALL - 2, MID - 15, 38, D_WALL + 2, plinthGranite);
-  g.box(MID + 15, FLOOR1_TOP, D_WALL - 2, MID + 17, 38, D_WALL + 2, plinthGranite);
-  g.box(MID - 17, 37, D_WALL - 2, MID + 17, 40, D_WALL + 2, plinthGranite);
+  g.clearBox(MID - sc(14), FLOOR1_TOP, D_WALL - sc(8), MID + sc(14), sc(36), D_WALL + sc(14));
+  g.box(MID - sc(17), FLOOR1_TOP, D_WALL - sc(2), MID - sc(15), sc(38), D_WALL + sc(2), plinthGranite);
+  g.box(MID + sc(15), FLOOR1_TOP, D_WALL - sc(2), MID + sc(17), sc(38), D_WALL + sc(2), plinthGranite);
+  g.box(MID - sc(17), sc(37), D_WALL - sc(2), MID + sc(17), sc(40), D_WALL + sc(2), plinthGranite);
 
-  // 6. Hipped Slate Harbor Roof, Projecting Timber Hoist Jib & Pulley Gantry (y=124..174)
-  g.box(A - 4, PLATE - 1, C - 4, B + 4, PLATE + 3, D_WALL + 4, oakDark);
-  const roofH = 42;
+  // 6. Hipped Slate Harbor Roof, Projecting Timber Hoist Jib & Pulley Gantry
+  g.box(A - sc(4), PLATE - 1, C - sc(4), B + sc(4), PLATE + sc(3), D_WALL + sc(4), oakDark);
+  const roofH = sc(42);
   for (let dy = 0; dy <= roofH; dy += 2) {
     const inset = Math.round(dy * 1.15);
-    const x0 = A - 3 + inset;
-    const x1 = B + 3 - inset;
-    const z0 = C - 3 + inset;
-    const z1 = D_WALL + 3 - inset;
+    const x0 = A - sc(3) + inset;
+    const x1 = B + sc(3) - inset;
+    const z0 = C - sc(3) + inset;
+    const z1 = D_WALL + sc(3) - inset;
     if (x0 >= x1 || z0 >= z1) break;
-    g.box(x0, PLATE + 3 + dy, z0, x1, PLATE + 5 + dy, z1, slateRoof);
+    g.box(x0, PLATE + sc(3) + dy, z0, x1, PLATE + sc(3) + dy + 2, z1, slateRoof);
   }
-  // Copper roof ridge cap & harbor weathervane finial
-  g.box(MID - 10, PLATE + roofH + 2, CZ - 6, MID + 10, PLATE + roofH + 6, CZ + 6, copperTrim);
-  g.box(MID - 1, PLATE + roofH + 6, CZ - 1, MID + 1, PLATE + roofH + 14, CZ + 1, brassAccent, 'forged_metal');
+  const ridgeZ = Math.round(CZ);
+  g.box(MID - sc(10), PLATE + roofH + sc(2), ridgeZ - sc(6), MID + sc(10), PLATE + roofH + sc(6), ridgeZ + sc(6), copperTrim);
+  g.box(MID - 1, PLATE + roofH + sc(6), ridgeZ - 1, MID + 1, Math.min(H - 1, PLATE + roofH + sc(14)), ridgeZ + 1, brassAccent, 'forged_metal');
 
-  // Projecting south timber-and-iron hoist jib beam & pulley housing dormer (z=D_WALL..162)
-  g.box(MID - 10, PLATE + 2, D_WALL - 4, MID + 10, PLATE + 24, D_WALL + 12, oakDark);
-  g.clearBox(MID - 7, PLATE + 4, D_WALL - 2, MID + 7, PLATE + 18, D_WALL + 13);
-  g.box(MID - 12, PLATE + 22, D_WALL - 4, MID + 12, PLATE + 26, D_WALL + 14, copperTrim);
-  // Heavy cantilevered oak hoist boom projecting out to z=162
-  g.box(MID - 4, PLATE + 14, D_WALL - 6, MID + 4, PLATE + 20, 162, oakDark);
-  // Twin diagonal timber knee struts bracing the cantilevered hoist boom
+  // Projecting south timber-and-iron hoist jib beam & pulley housing dormer
+  g.box(MID - sc(10), PLATE + sc(2), D_WALL - sc(4), MID + sc(10), PLATE + sc(24), D_WALL + sc(12), oakDark);
+  g.clearBox(MID - sc(7), PLATE + sc(4), D_WALL - sc(2), MID + sc(7), PLATE + sc(18), D_WALL + sc(13));
+  g.box(MID - sc(12), PLATE + sc(22), D_WALL - sc(4), MID + sc(12), PLATE + sc(26), D_WALL + sc(14), copperTrim);
+  g.box(MID - sc(4), PLATE + sc(14), D_WALL - sc(6), MID + sc(4), PLATE + sc(20), sc(162), oakDark);
   for (let k = 0; k < 14; k += 1) {
-    g.box(MID - 4, PLATE - 2 + k, D_WALL + k * 2, MID - 2, PLATE + 1 + k, D_WALL + 3 + k * 2, oakMain);
-    g.box(MID + 2, PLATE - 2 + k, D_WALL + k * 2, MID + 4, PLATE + 1 + k, D_WALL + 3 + k * 2, oakMain);
+    g.box(MID - sc(4), PLATE - sc(2) + sc(k), D_WALL + sc(k * 2), MID - sc(2), PLATE + sc(1) + sc(k), D_WALL + sc(3 + k * 2), oakMain);
+    g.box(MID + sc(2), PLATE - sc(2) + sc(k), D_WALL + sc(k * 2), MID + sc(4), PLATE + sc(1) + sc(k), D_WALL + sc(3 + k * 2), oakMain);
   }
-  // Forged-iron terminal sheave pulley frame at jib tip (z=156..162)
-  g.box(MID - 5, PLATE + 10, 156, MID + 5, PLATE + 21, 162, forgedIron, 'forged_metal');
-  g.clearBox(MID - 2, PLATE + 11, 157, MID + 2, PLATE + 15, 161);
-  g.box(MID - 2, PLATE + 12, 158, MID + 2, PLATE + 15, 160, brassAccent, 'forged_metal');
+  g.box(MID - sc(5), PLATE + sc(10), sc(156), MID + sc(5), PLATE + sc(21), sc(162), forgedIron, 'forged_metal');
+  g.clearBox(MID - sc(2), PLATE + sc(11), sc(157), MID + sc(2), PLATE + sc(15), sc(161));
+  g.box(MID - sc(2), PLATE + sc(12), sc(158), MID + sc(2), PLATE + sc(15), sc(160), brassAccent, 'forged_metal');
 
   // 7. Two Freeport harbor sail banners flanking the south harbor facade
   const bannerAnchors = [
-    { x: A + 22, y: FLOOR3 - 4, z: D_WALL + 3, tint: 0x224c75, w: 0.9, h: 2.3 },
-    { x: B - 22, y: FLOOR3 - 4, z: D_WALL + 3, tint: 0xb87b2e, w: 0.9, h: 2.3 },
+    { x: A + sc(22), y: FLOOR3 - sc(4), z: D_WALL + sc(3), tint: 0x224c75, w: 0.9, h: 2.3 },
+    { x: B - sc(22), y: FLOOR3 - sc(4), z: D_WALL + sc(3), tint: 0xb87b2e, w: 0.9, h: 2.3 },
   ];
   for (const b of bannerAnchors) {
-    g.box(b.x - 5, b.y, b.z - 2, b.x + 5, b.y + 1, b.z + 1, forgedIron, 'forged_metal');
+    g.box(b.x - sc(5), b.y, b.z - sc(2), b.x + sc(5), b.y + 1, b.z + 1, forgedIron, 'forged_metal');
   }
 
   ctx.inspectGrid?.(g, 'root');
@@ -687,7 +707,6 @@ export function build(idOrThree = entryId, ctx = {}) {
     kineticParts: KINETIC_PARTS,
   });
 
-  // Ground root mesh buffers strictly to Y = 0
   const dy = alignBuffersToY(handle.object3D?.buffers, 0);
   if (handle.bounds?.min && handle.bounds?.max) {
     handle.bounds.min.y = 0;
@@ -698,7 +717,6 @@ export function build(idOrThree = entryId, ctx = {}) {
     handle.object3D.bounds.max.y = round4(handle.object3D.bounds.max.y + dy);
   }
 
-  // Attach real named movable child meshes for cable drum and counterweight block
   const cableDrumChild = buildCableDrumChildMesh(effectiveCtx);
   const counterweightChild = buildCounterweightBlockChildMesh(effectiveCtx);
 

@@ -27,7 +27,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_blp_deepwell_outpost_stockade';
@@ -131,8 +131,8 @@ function makeMaterials() {
     slateRoof: roofBand(0x2c3644, 0x212934),
     slateDark: roofBand(0x1c232d, 0x151b23),
     ironDark: timberBand(0x262b33),
-    ironSteel: timberBand(0x5b6675),
-    copperBronze: timberBand(0xb37c3b),
+    ironSteel: paint('metal', 0x5b6675),
+    copperBronze: paint('metal', 0xb37c3b),
     lanternAmber: () => 0xffc254,
   };
 }

@@ -26,7 +26,7 @@
  * smooth Three.js primitives, zero fake `emissive_glass` voxels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_defense_woodgate_t1';
@@ -210,16 +210,8 @@ const PAL = Object.freeze({
   lampGlow: 0xfff0c2,
 });
 
-function fieldstone(x, y, z) {
-  const h = ((x >> 2) + (y >> 1) + (z >> 2)) % 3;
-  if (h === 0) return PAL.stoneDeep;
-  if (h === 1) return PAL.stoneMid;
-  return PAL.stoneLight;
-}
-
-function woodShingle(x, y, _z) {
-  return (((y >> 1) + (x >> 3)) & 1) === 0 ? PAL.shingleA : PAL.shingleB;
-}
+const fieldstone = paint('ashlar', PAL.stoneMid);
+const woodShingle = paint('tile', PAL.shingleA);
 
 /**
  * 1. Solid Grounded Fieldstone Foundation (`minY = -1.0m`) & Cobble Carriage Roadway.

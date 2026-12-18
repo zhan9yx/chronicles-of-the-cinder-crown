@@ -1,0 +1,30 @@
+{
+  "wave": "P4A01",
+  "session": "S4N_PHASE4",
+  "entries": [
+    {
+      "id": "c8_war_calamity_observatory_pavilion",
+      "packId": "pack_c8_warfront_and_calamity_setpieces",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p4b_calamity_observatory_pavilion.js"
+    },
+    {
+      "id": "c8_war_donation_supply_depot",
+      "packId": "pack_c8_warfront_and_calamity_setpieces",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p4b_donation_supply_depot.js"
+    },
+    {
+      "id": "c8_war_patrol_watch_post",
+      "packId": "pack_c8_warfront_and_calamity_setpieces",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p4b_patrol_watch_post.js"
+    },
+    {
+      "id": "c8_war_postwar_repair_scaffolding",
+      "packId": "pack_c8_warfront_and_calamity_setpieces",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p4b_postwar_repair_scaffolding.js"
+    }
+  ]
+}

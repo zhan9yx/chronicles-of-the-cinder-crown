@@ -25,7 +25,7 @@
  * smooth Three.js primitives, zero fake `emissive_glass` voxels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_shop_brocade_tailor_atelier';
@@ -204,26 +204,17 @@ const PAL = Object.freeze({
   lampGlow: 0xfff0c2,
 });
 
-function ivoryAshlar(x, y, z) {
-  const h = ((x >> 2) + (y >> 1) + (z >> 2)) % 3;
-  if (h === 0) return PAL.stoneCream;
-  if (h === 1) return PAL.stoneIvory;
-  return PAL.stoneTrim;
-}
-
-function salonFloor(x, _y, z) {
-  return (((x >> 2) + (z >> 2)) & 1) === 0 ? PAL.floorParquet : PAL.walnutLight;
-}
-
-function blueSlate(x, y, _z) {
-  return (((y >> 1) + (x >> 3)) & 1) === 0 ? PAL.slateBlueA : PAL.slateBlueB;
-}
+const ivoryAshlar = paint('ashlar', PAL.stoneIvory);
+const salonFloor = paint('timber', PAL.floorParquet);
+const blueSlate = paint('tile', PAL.slateBlueA);
+const warmPlaster = paint('plaster', PAL.plasterWarm);
+const deepPlinth = paint('ashlar', PAL.plinthDeep);
 
 /**
  * 1. Deep Solid Limestone & Granite Foundation (`minY = -1.0m`) & Salon Parquet Floor.
  */
 function buildFoundation(g) {
-  g.box(12, 0, 14, DIM_X - 12, 11, DIM_Z - 12, PAL.plinthDeep);
+  g.box(12, 0, 14, DIM_X - 12, 11, DIM_Z - 12, deepPlinth);
   g.box(12, 12, 14, DIM_X - 12, 15, DIM_Z - 12, ivoryAshlar);
   g.box(14, 16, 16, DIM_X - 14, 17, DIM_Z - 14, PAL.stoneTrim);
   g.box(PLAN_A, 18, PLAN_C, PLAN_B, 18, PLAN_D, salonFloor);
@@ -404,10 +395,10 @@ function buildUpperAtelierBalconyAndRoof(g, frames, isLod1, panesRaw, clothRaw) 
   g.clear(25, 70, 42, 36, 74, 62);
 
   // 2nd-Floor Half-Timber Warm-Plaster Walls (`y = 73..PLATE`)
-  g.box(PLAN_A, 73, PLAN_C, PLAN_B, PLATE, PLAN_C + 3, PAL.plasterWarm);
-  g.box(PLAN_A, 73, PLAN_D - 3, PLAN_B, PLATE, PLAN_D, PAL.plasterWarm);
-  g.box(PLAN_A, 73, PLAN_C, PLAN_A + 3, PLATE, PLAN_D, PAL.plasterWarm);
-  g.box(PLAN_B - 3, 73, PLAN_C, PLAN_B, PLATE, PLAN_D, PAL.plasterWarm);
+  g.box(PLAN_A, 73, PLAN_C, PLAN_B, PLATE, PLAN_C + 3, warmPlaster);
+  g.box(PLAN_A, 73, PLAN_D - 3, PLAN_B, PLATE, PLAN_D, warmPlaster);
+  g.box(PLAN_A, 73, PLAN_C, PLAN_A + 3, PLATE, PLAN_D, warmPlaster);
+  g.box(PLAN_B - 3, 73, PLAN_C, PLAN_B, PLATE, PLAN_D, warmPlaster);
   g.clear(PLAN_A + 4, 73, PLAN_C + 4, PLAN_B - 4, PLATE - 1, PLAN_D - 4);
 
   // Heavy walnut corner posts, horizontal rails & eaves ring projecting 2 voxels proud
@@ -515,10 +506,10 @@ function buildUpperAtelierBalconyAndRoof(g, frames, isLod1, panesRaw, clothRaw) 
     g.box(PLAN_A - 5, ry, zS, PLAN_B + 5, ry + 2, zS, blueSlate);
     // West & East half-timber gable walls
     if (dz < halfSpanZ - 4) {
-      g.box(PLAN_A, PLATE, zN, PLAN_A + 3, ry, zN, PAL.plasterWarm);
-      g.box(PLAN_A, PLATE, zS, PLAN_A + 3, ry, zS, PAL.plasterWarm);
-      g.box(PLAN_B - 3, PLATE, zN, PLAN_B, ry, zN, PAL.plasterWarm);
-      g.box(PLAN_B - 3, PLATE, zS, PLAN_B, ry, zS, PAL.plasterWarm);
+      g.box(PLAN_A, PLATE, zN, PLAN_A + 3, ry, zN, warmPlaster);
+      g.box(PLAN_A, PLATE, zS, PLAN_A + 3, ry, zS, warmPlaster);
+      g.box(PLAN_B - 3, PLATE, zN, PLAN_B, ry, zN, warmPlaster);
+      g.box(PLAN_B - 3, PLATE, zS, PLAN_B, ry, zS, warmPlaster);
     }
     // Walnut bargeboards
     g.box(PLAN_A - 6, ry - 1, zN, PLAN_A - 4, ry + 3, zN, PAL.walnutDark);
@@ -539,7 +530,7 @@ function buildUpperAtelierBalconyAndRoof(g, frames, isLod1, panesRaw, clothRaw) 
   g.box(PLAN_A - 4, PLATE + ridgeRise + 4, MID_Z, PLAN_B + 4, PLATE + ridgeRise + 5, MID_Z, PAL.brassGold, MAT_METAL);
 
   // Central Front Sunlit Atelier Dormer Window (`x = 72..92, z = 82..106, y = 114..134`)
-  g.box(72, 114, 82, 92, 130, 105, PAL.plasterWarm);
+  g.box(72, 114, 82, 92, 130, 105, warmPlaster);
   g.clear(75, 115, 84, 89, 128, 106);
   g.box(71, 129, 80, 93, 132, 107, PAL.slateRidge);
   g.box(74, 132, 82, 90, 134, 106, PAL.slateBlueA);

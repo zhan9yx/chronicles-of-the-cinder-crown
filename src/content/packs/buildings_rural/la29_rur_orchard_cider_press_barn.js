@@ -21,7 +21,8 @@
  * zero baked water voxels, zero smooth Three.js primitives, zero fake emissive glass voxels.
  */
 
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c5_rur_orchard_cider_press_barn';
@@ -144,29 +145,21 @@ export const interiorMeta = Object.freeze({
   ]),
 });
 
-function stoneBand(baseA, baseB, w = 9, h = 5) {
-  return (x, y, z) => {
-    const cy = Math.floor(y / h);
-    const shift = (cy & 1) * Math.floor(w * 0.5);
-    const cx = Math.floor((x + z + shift) / w);
-    return ((cx + cy) & 1) === 0 ? baseA : baseB;
-  };
+function stoneBand(baseA) {
+  return paint('ashlar', baseA); // orchard_fieldstone_plinth
 }
 
-function barnBoardBand(redA, redB, battenC) {
-  return (x, y, z) => {
-    const u = (x + z) % 8;
-    if (u === 0) return battenC;
-    return (((Math.floor((x + z) / 8) + (y >> 4)) & 1) === 0 ? redA : redB);
-  };
+function barnBoardBand(redA, _redB, battenC) {
+  const board = paint('timber', redA); // painted_barn_boarding
+  return (x, y, z) => ((x + z) % 8 === 0 ? battenC : board(x, y, z));
 }
 
-function plankBand(baseA, baseB, w = 6) {
-  return (x, y, z) => (((Math.floor(x / w) + (Math.floor(z / 14) & 1)) & 1) === 0 ? baseA : baseB);
+function plankBand(baseA) {
+  return paint('timber', baseA); // oak_barn_flooring
 }
 
-function shingleBand(baseA, baseB) {
-  return (x, y, z) => (((Math.floor(x / 6) + Math.floor(z / 6) + (y >> 2)) & 1) === 0 ? baseA : baseB);
+function shingleBand(baseA) {
+  return paint('tile', baseA); // orchard_wood_shingle_roof
 }
 
 function clearWall(g, face, plane, u0, v0, d0, u1, v1, d1) {

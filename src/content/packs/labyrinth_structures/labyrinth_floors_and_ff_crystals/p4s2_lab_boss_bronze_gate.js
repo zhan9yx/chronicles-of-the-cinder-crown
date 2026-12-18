@@ -20,8 +20,7 @@
  *   `boss_seal_wheel` (`rotate`), and `boss_sanctum_plaque` (`oscillate`).
  */
 
-import { Vector3, Quaternion, Euler } from 'three';
-import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
+import { buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { grid, paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   wallFrame,
@@ -494,7 +493,7 @@ function buildBossGateGrid(paneRecords) {
   const leftStamp = wallFrame(g, 'left', BODY_X0);
   const rightStamp = wallFrame(g, 'right', BODY_X1);
 
-  for (const px of [BODY_X0 + 4, 74, 135, BODY_X1 - 4]) {
+  for (const px of [BODY_X0 + 4, 74, 136, BODY_X1 - 4]) {
     steppedPier(frontStamp, { center: px, base: FLOOR1 + 1, spring: PLATE - 2, half: 4, stone: mats.basaltDeep, trim: mats.bronzeGold });
     steppedPier(rearStamp, { center: px, base: FLOOR1 + 1, spring: PLATE - 2, half: 4, stone: mats.basaltDeep, trim: mats.bronzeGold });
   }
@@ -555,7 +554,7 @@ function buildBossGateGrid(paneRecords) {
   });
 
   // Carve monumental +Z to -Z vaulted through-passage (unobstructed, ZERO glass)
-  for (let dx = -23; dx <= 22; dx += 1) {
+  for (let dx = -23; dx <= 23; dx += 1) {
     const h = 41 + Math.floor(Math.sqrt(Math.max(0, 529 - dx * dx)) * 0.78);
     g.clearBox(CX + dx, FLOOR1 + 1, BODY_Z0 - 3, CX + dx, FLOOR1 + h, BODY_Z1 + 4);
   }
@@ -647,7 +646,7 @@ function buildBossGateGrid(paneRecords) {
     g.box(bx - 5, 74, BODY_Z1 + 1, bx + 5, 76, BODY_Z1 + 4, mats.bronzeDark, 'metal');
     g.box(bx - 5, 74, BODY_Z0 - 4, bx + 5, 76, BODY_Z0 - 1, mats.bronzeDark, 'metal');
   }
-  for (const bx of [74, 134]) {
+  for (const bx of [74, 136]) {
     g.box(bx - 4, 67, BODY_Z1 + 1, bx + 4, 68, BODY_Z1 + 4, mats.bronzeDark, 'metal');
   }
 
@@ -663,7 +662,7 @@ function buildBossGateGrid(paneRecords) {
 // =============================================================================
 
 function buildBronzeGateLeafSubGrid(isRight) {
-  const sg = new VoxelCraftGrid(22, 49, 5, { voxelSizeMeters: VS });
+  const sg = grid(22, 49, 5, VS);
   const bronzeDark = paint('metal', PAL.bronzeDark);
   const bronzeMid = paint('metal', PAL.bronzeMid);
   const bronzeGold = paint('metal', PAL.bronzeGold);
@@ -687,7 +686,7 @@ function buildBronzeGateLeafSubGrid(isRight) {
 }
 
 function buildSealWheelSubGrid() {
-  const sg = new VoxelCraftGrid(18, 18, 5, { voxelSizeMeters: VS });
+  const sg = grid(18, 18, 5, VS);
   const bronzeDark = paint('metal', PAL.bronzeDark);
   const bronzeGold = paint('metal', PAL.bronzeGold);
   const verdigrisMid = paint('metal', PAL.verdigrisMid);
@@ -713,7 +712,7 @@ function buildSealWheelSubGrid() {
 }
 
 function buildPlaqueSubGrid() {
-  const sg = new VoxelCraftGrid(13, 14, 5, { voxelSizeMeters: VS });
+  const sg = grid(13, 14, 5, VS);
   const bronzeDark = paint('metal', PAL.bronzeDark);
   const bronzeGold = paint('metal', PAL.bronzeGold);
   const verdigrisDark = paint('metal', PAL.verdigrisDark);
@@ -745,11 +744,11 @@ function attachKineticChild(handle, nodeName, subGrid, worldPos, pivotLocal, lod
     isBone: true,
     type: 'Group',
     name: nodeName,
-    position: new Vector3(px, py, pz),
+    position: { x: px, y: py, z: pz },
     pivot: Object.freeze([...pivotLocal]),
-    rotation: new Euler(0, 0, 0),
-    quaternion: new Quaternion(0, 0, 0, 1),
-    scale: new Vector3(1, 1, 1),
+    rotation: { x: 0, y: 0, z: 0 },
+    quaternion: { x: 0, y: 0, z: 0, w: 1 },
+    scale: { x: 1, y: 1, z: 1 },
     buffers,
     children: [],
     userData: Object.freeze({
@@ -816,7 +815,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 1.6,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(134), toLocalY(52), toLocalZ(BODY_Z1 + 4.1)]),
+      position: Object.freeze([toLocalX(136), toLocalY(52), toLocalZ(BODY_Z1 + 4.1)]),
       size: Object.freeze([0.60, 1.68]),
       rotation: Object.freeze([0, 0, 0]),
       pin: 'top',

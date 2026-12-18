@@ -1,27 +1,19 @@
 /**
  * @file src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_coach_relay_post.js
- * Phase 4 Wave P4B13 (Seat neon01) Building Asset Upgrade:
+ * Unified Variant B (VS = 0.0625m) Building Upgrade:
  * `c8_str_coach_relay_post` - 马车换乘驿 (Street-Corner Coach Relay Waiting Post).
  *
- * Civic & Street-Corner Architecture Upgrades:
- *  - Grounded cobblestone street-corner coach pad (`12.0m x 10.4m x 8.8m`, VS = 0.1m,
- *    front +Z) with flagstone carriage lane, stone wainscot & half-timbered 1-story
- *    waiting hall (3.4m clear headroom), and projecting +Z timber waiting veranda.
- *  - Solid watertight blue-slate pitched gable roof and veranda lean-to roof (zero
- *    daylight slits) crowned by a central copper-capped cupola finial and a grounded
- *    west brick hearth chimney with glowing embers (`emissive_glow` >= 2x2x2).
- *  - Interior passable waiting hall with north travel-pass & waybill dispatch counter,
- *    route schedule board, passenger timber benches, luggage rack, and iron-bound
- *    waybill & baggage strongbox (`storageProfile: coach_waybill_vault`).
- *  - South forecourt carved bluestone horse-watering trough paired with strict v2
- *    `waterLayout` (1 pool `coach_horse_trough` + 1 bronze pump spout `pour` flow,
- *    zero static water voxels), stepped limestone carriage mounting block, heavy oak
- *    horse-hitching rail with iron tie-rings, and east fodder hay crib.
- *  - 4 warm glowing relay-post lanterns (`emissive_glow` 3x3x3), 8 recessed glazed
- *    mullioned windows (`glassPanes`), 6 crimson-and-ochre coach-line banners &
- *    veranda awnings (`clothParts`), and 3 real separable kinetic sub-meshes:
- *    operable `relay_station_door_leaf` (`actuator`+`rotate`), swinging
- *    `coach_route_signboard` (`oscillate`), and wind-reactive `relay_roof_weathervane`.
+ * In-place S = 1.6 micro-voxel refinement with `paint()` surface craft and
+ * `ArchitecturalRelief` (`wallFrame`, `archRing`, `steppedPier`):
+ *  - Grounded cobblestone street-corner coach pad (`12.0m x 10.4m x 8.8m`, VS = 0.0625m),
+ *    stone wainscot & half-timbered 1-story waiting hall with `steppedPier` corner/portal
+ *    piers, South portal `archRing`, and projecting +Z timber waiting veranda with rafter tails.
+ *  - Solid watertight blue-slate pitched gable roof and veranda lean-to roof crowned by
+ *    central copper-capped cupola finial and grounded west brick hearth chimney with corbeled cap.
+ *  - Interior passable waiting hall, forecourt horse-watering trough (`waterLayout` v2),
+ *    4 glowing lanterns, 8 glazed windows (`glassPanes`), 6 banners/awnings (`clothParts`),
+ *    and 3 separable kinetic sub-meshes (`relay_station_door_leaf`, `coach_route_signboard`,
+ *    `relay_roof_weathervane`). Zero top-level build/grid side effects.
  */
 
 import {
@@ -41,31 +33,31 @@ import {
 
 export const entryId = 'c8_str_coach_relay_post';
 
-const VS = 0.1; // 0.10m per voxel
-const W = 120;
-const H = 88;
-const D = 104;
+const VS = 0.0625;
+const W = 192;
+const H = 141;
+const D = 166;
 
-const MID_X = 60;
+const MID_X = 96;
 
 // Main 1-story coach relay waiting hall footprint
-const A = 20;         // West outer wall x
-const B = 100;        // East outer wall x
-const C = 14;         // North rear wall z
-const D_WALL = 58;    // South front wall z (+Z front)
-const HALL_CZ = 36;
+const A = 32;
+const B = 160;
+const C = 22;
+const D_WALL = 93;
+const HALL_CZ = 58;
 
-const GRADE = 2;      // Grounded cobblestone pad top at y=2 (0.2m), solid to y=0
-const PLATE = 40;     // Main hall eaves plate at y=40 (4.0m), 3.4m clear interior headroom
+const GRADE = 3; // 0.1875m
+const PLATE = 64; // 4.00m
 
 // Forecourt carved bluestone horse-watering trough (strict v2 waterLayout, zero static water voxels)
-const POOL_X0 = 16;
-const POOL_X1 = 36;
-const POOL_Z0 = 82;
-const POOL_Z1 = 90;
-const POOL_FLOOR_Y = 4;
-const POOL_LEVEL_Y = 8;
-const POOL_RIM_Y = 10;
+const POOL_X0 = 26;
+const POOL_X1 = 58;
+const POOL_Z0 = 131;
+const POOL_Z1 = 144;
+const POOL_FLOOR_Y = 6;
+const POOL_LEVEL_Y = 13;
+const POOL_RIM_Y = 16;
 
 const DOOR_NODE = 'relay_station_door_leaf';
 const SIGN_NODE = 'coach_route_signboard';
@@ -298,12 +290,12 @@ function addRelayWindow(g, side, wallCoord, uStart, yStart, widthU, heightY, fra
   const uMid = uStart + widthU * 0.5;
   const yMid = yStart + heightY * 0.5;
   if (side === 'front' || side === 'rear') {
-    const z0 = wallCoord - 2;
-    const z1 = wallCoord + 2;
-    g.box(uStart - 1, yStart - 1, z0, uStart + widthU, yStart + heightY, z1, frameCol);
-    g.clearBox(uStart, yStart, z0 - 1, uStart + widthU - 1, yStart + heightY - 1, z1 + 1);
-    g.box(uStart - 2, yStart - 2, z0 - 1, uStart + widthU + 1, yStart - 1, z1 + 1, sillCol);
-    g.box(uStart - 2, yStart + heightY, z0 - 1, uStart + widthU + 1, yStart + heightY + 1, z1 + 1, sillCol);
+    const z0 = wallCoord - 3;
+    const z1 = wallCoord + 3;
+    g.box(uStart - 2, yStart - 2, z0, uStart + widthU + 1, yStart + heightY + 1, z1, frameCol);
+    g.clearBox(uStart, yStart, z0 - 2, uStart + widthU - 1, yStart + heightY - 1, z1 + 2);
+    g.box(uStart - 3, yStart - 3, z0 - 2, uStart + widthU + 2, yStart - 1, z1 + 2, sillCol);
+    g.box(uStart - 3, yStart + heightY, z0 - 2, uStart + widthU + 2, yStart + heightY + 2, z1 + 2, sillCol);
     const xm = Math.floor(uMid);
     const ym = Math.floor(yMid);
     g.box(xm, yStart, wallCoord, xm, yStart + heightY - 1, wallCoord, frameCol);
@@ -317,12 +309,12 @@ function addRelayWindow(g, side, wallCoord, uStart, yStart, widthU, heightY, fra
       h: +(heightY * VS).toFixed(3),
     });
   } else {
-    const x0 = wallCoord - 2;
-    const x1 = wallCoord + 2;
-    g.box(x0, yStart - 1, uStart - 1, x1, yStart + heightY, uStart + widthU, frameCol);
-    g.clearBox(x0 - 1, yStart, uStart, x1 + 1, yStart + heightY - 1, uStart + widthU - 1);
-    g.box(x0 - 1, yStart - 2, uStart - 2, x1 + 1, yStart - 1, uStart + widthU + 1, sillCol);
-    g.box(x0 - 1, yStart + heightY, uStart - 2, x1 + 1, yStart + heightY + 1, uStart + widthU + 1, sillCol);
+    const x0 = wallCoord - 3;
+    const x1 = wallCoord + 3;
+    g.box(x0, yStart - 2, uStart - 2, x1, yStart + heightY + 1, uStart + widthU + 1, frameCol);
+    g.clearBox(x0 - 2, yStart, uStart, x1 + 2, yStart + heightY - 1, uStart + widthU - 1);
+    g.box(x0 - 2, yStart - 3, uStart - 3, x1 + 2, yStart - 1, uStart + widthU + 2, sillCol);
+    g.box(x0 - 2, yStart + heightY, uStart - 3, x1 + 2, yStart + heightY + 2, uStart + widthU + 2, sillCol);
     const zm = Math.floor(uMid);
     const ym = Math.floor(yMid);
     g.box(wallCoord, yStart, zm, wallCoord, yStart + heightY - 1, zm, frameCol);
@@ -341,277 +333,268 @@ function addRelayWindow(g, side, wallCoord, uStart, yStart, widthU, heightY, fra
 export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
 
-  // VoxelV3SurfaceCraft procedural material palette (17 distinct surfaces)
+  // VoxelV3SurfaceCraft procedural material palette (20 distinct surfaces for 6.25cm craft)
   const cobbleDark = paint('ashlar', 0x4b5158);
   const cobbleMid = paint('ashlar', 0x6c737b);
+  const cobbleWarm = paint('ashlar', 0x7b7870);
   const stoneLight = paint('ashlar', 0x9a9f9c);
   const stoneQuoin = paint('ashlar', 0xb6b9b1);
   const bluestone = paint('ashlar', 0x5d6e7b);
   const plasterCream = paint('plaster', 0xe1d6be);
+  const plasterShade = paint('plaster', 0xd1c4a8);
   const oakDark = paint('timber', 0x4c311f);
   const oakBeam = paint('timber', 0x6c482c);
   const oakPlank = paint('timber', 0x916740);
   const oakLight = paint('timber', 0xb08456);
   const slateBlue = paint('tile', 0x3a4d60);
+  const slateMid = paint('tile', 0x475c70);
   const slateDeep = paint('tile', 0x283645);
   const brickWarm = paint('ashlar', 0x8e4b3a);
+  const brickDark = paint('ashlar', 0x723b2d);
   const ironDark = paint('metal', 0x2c3035);
   const bronzeTrim = paint('metal', 0xb98d3c);
   const strawGold = paint('thatch', 0xd2ad4c);
   const crimsonCloth = paint('silk', 0x8f2b29);
 
-  // 1. Grounded Street-Corner Cobblestone Coach Pad & Carriage Lane (`y = 0..2`, solid to y=0)
-  g.box(2, 0, 2, W - 3, GRADE, D - 3, cobbleDark);
-  g.box(4, GRADE, 4, W - 5, GRADE, D - 5, cobbleMid);
-  // Southern flagstone carriage pull-in lane (`z = 78..99`) with recessed wheel track banding
-  for (let px = 6; px <= W - 7; px += 4) {
-    g.box(px, GRADE, 78, px + 2, GRADE, 99, (px % 8 === 0) ? stoneLight : cobbleMid);
+  // 1. Grounded Street-Corner Cobblestone Coach Pad & Carriage Lane (y = 0..3)
+  g.box(3, 0, 3, W - 4, GRADE, D - 4, cobbleDark);
+  g.box(6, GRADE, 6, W - 7, GRADE, D - 7, cobbleMid);
+  for (let px = 10; px <= W - 11; px += 6) {
+    const tone = (px % 18 === 0) ? stoneLight : (px % 12 === 0) ? cobbleWarm : cobbleMid;
+    g.box(px, GRADE, 125, px + 4, GRADE, 158, tone);
   }
-  g.box(4, GRADE, 77, W - 5, GRADE, 77, stoneQuoin);
-  g.box(4, GRADE, 100, W - 5, GRADE, 100, stoneQuoin);
+  g.box(6, GRADE, 123, W - 7, GRADE, 124, stoneQuoin);
+  g.box(6, GRADE, 160, W - 7, GRADE, 161, stoneQuoin);
   // Raised dressed-stone plinth beneath main hall & waiting veranda
-  g.box(A - 2, 0, C - 2, B + 2, GRADE + 1, 75, stoneLight);
+  g.box(A - 3, 0, C - 3, B + 3, GRADE + 2, 120, stoneLight);
   // Warm planked interior floor inside the waiting hall
-  for (let pz = C + 3; pz <= D_WALL - 3; pz += 2) {
-    g.box(A + 3, GRADE, pz, B - 3, GRADE, pz + 1, (pz % 4 === 0) ? oakPlank : oakLight);
+  for (let pz = C + 5; pz <= D_WALL - 5; pz += 3) {
+    g.box(A + 5, GRADE, pz, B - 5, GRADE + 1, pz + 2, (pz % 6 === 0) ? oakPlank : oakLight);
   }
 
-  // 2. Main 1-Story Stone-Wainscot & Half-Timbered Coach Relay Waiting Hall (`y = 3..40`)
-  // Lower cut-stone wainscot (`y = 3..15`)
-  g.box(A, GRADE + 1, C, B, 15, D_WALL, stoneLight);
-  g.clearBox(A + 3, GRADE + 1, C + 3, B - 3, 15, D_WALL - 3);
-  // Dressed-stone belt course (`y = 15..16`)
-  g.box(A - 1, 15, C - 1, B + 1, 16, D_WALL + 1, stoneQuoin);
-  g.clearBox(A + 3, 15, C + 3, B - 3, 16, D_WALL - 3);
-  // Upper warm cream half-timbered plaster walls (`y = 17..40`)
-  g.box(A, 17, C, B, PLATE, D_WALL, plasterCream);
-  g.clearBox(A + 3, 17, C + 3, B - 3, PLATE - 1, D_WALL - 3);
+  // 2. Main 1-Story Stone-Wainscot & Half-Timbered Coach Relay Waiting Hall (y = 5..64)
+  g.box(A, GRADE + 2, C, B, 24, D_WALL, stoneLight);
+  g.clearBox(A + 5, GRADE + 2, C + 5, B - 5, 24, D_WALL - 5);
+  // Dressed-stone belt course (y = 24..26)
+  g.box(A - 2, 24, C - 2, B + 2, 26, D_WALL + 2, stoneQuoin);
+  g.clearBox(A + 5, 24, C + 5, B - 5, 26, D_WALL - 5);
+  // Upper warm cream half-timbered plaster walls (y = 27..64)
+  g.box(A, 27, C, B, PLATE, D_WALL, (x, y, z) => ((y > 54) ? plasterShade(x, y, z) : plasterCream(x, y, z)));
+  g.clearBox(A + 5, 27, C + 5, B - 5, PLATE - 2, D_WALL - 5);
 
-  // Corner stone quoins (wainscot) & half-timber vertical studs + eaves beam (upper wall)
-  for (const px of [A, 40, MID_X, 80, B]) {
-    g.box(px - 1, GRADE + 1, C - 1, px + 1, 16, C + 1, stoneQuoin);
-    g.box(px - 1, GRADE + 1, D_WALL - 1, px + 1, 16, D_WALL + 1, stoneQuoin);
-    g.box(px - 1, 17, C - 1, px + 1, PLATE, C + 1, oakDark);
-    g.box(px - 1, 17, D_WALL - 1, px + 1, PLATE, D_WALL + 1, oakDark);
+  // Corner stone quoins & half-timber vertical studs
+  for (const px of [A, 64, MID_X, 128, B]) {
+    g.box(px - 2, GRADE + 2, C - 2, px + 2, 26, C + 2, stoneQuoin);
+    g.box(px - 2, GRADE + 2, D_WALL - 2, px + 2, 26, D_WALL + 2, stoneQuoin);
+    g.box(px - 2, 27, C - 2, px + 2, PLATE, C + 2, oakDark);
+    g.box(px - 2, 27, D_WALL - 2, px + 2, PLATE, D_WALL + 2, oakDark);
   }
-  for (const pz of [C, 28, HALL_CZ, 44, D_WALL]) {
-    g.box(A - 1, GRADE + 1, pz - 1, A + 1, 16, pz + 1, stoneQuoin);
-    g.box(B - 1, GRADE + 1, pz - 1, B + 1, 16, pz + 1, stoneQuoin);
-    g.box(A - 1, 17, pz - 1, A + 1, PLATE, pz + 1, oakDark);
-    g.box(B - 1, 17, pz - 1, B + 1, PLATE, pz + 1, oakDark);
+  for (const pz of [C, 45, HALL_CZ, 70, D_WALL]) {
+    g.box(A - 2, GRADE + 2, pz - 2, A + 2, 26, pz + 2, stoneQuoin);
+    g.box(B - 2, GRADE + 2, pz - 2, B + 2, 26, pz + 2, stoneQuoin);
+    g.box(A - 2, 27, pz - 2, A + 2, PLATE, pz + 2, oakDark);
+    g.box(B - 2, 27, pz - 2, B + 2, PLATE, pz + 2, oakDark);
   }
   // Horizontal timber eaves plate & decorative half-timber knee rail
-  g.box(A - 1, PLATE - 2, C - 1, B + 1, PLATE, C + 1, oakBeam);
-  g.box(A - 1, PLATE - 2, D_WALL - 1, B + 1, PLATE, D_WALL + 1, oakBeam);
-  g.box(A - 1, PLATE - 2, C - 1, A + 1, PLATE, D_WALL + 1, oakBeam);
-  g.box(B - 1, PLATE - 2, C - 1, B + 1, PLATE, D_WALL + 1, oakBeam);
+  g.box(A - 2, PLATE - 3, C - 2, B + 2, PLATE, C + 2, oakBeam);
+  g.box(A - 2, PLATE - 3, D_WALL - 2, B + 2, PLATE, D_WALL + 2, oakBeam);
+  g.box(A - 2, PLATE - 3, C - 2, A + 2, PLATE, D_WALL + 2, oakBeam);
+  g.box(B - 2, PLATE - 3, C - 2, B + 2, PLATE, D_WALL + 2, oakBeam);
 
-  // Interior timber ceiling joists (`y = 38..39`, giving 3.4m clear headroom above y=3)
-  for (let jx = A + 8; jx <= B - 8; jx += 12) {
-    g.box(jx, 38, C + 3, jx + 1, 39, D_WALL - 3, oakBeam);
+  // Interior timber ceiling joists
+  for (let jx = A + 13; jx <= B - 13; jx += 19) {
+    g.box(jx, 60, C + 5, jx + 2, 62, D_WALL - 5, oakBeam);
   }
 
-  // 3. South (+Z) Stepped-Pier Waiting Hall Portal (`MID_X = 60`, `2.0m` clear width, `2.6m` height)
-  g.clearBox(MID_X - 10, GRADE + 1, D_WALL - 4, MID_X + 10, GRADE + 27, D_WALL + 4);
+  // 3. ArchitecturalRelief: South Stepped-Pier Waiting Hall Portal + Rear/East Buttress Piers
+  g.clearBox(MID_X - 16, GRADE + 2, D_WALL - 6, MID_X + 16, GRADE + 43, D_WALL + 6);
   const frontStamp = wallFrame(g, 'front', D_WALL);
+  const rearStamp = wallFrame(g, 'rear', C);
+  const eastStamp = wallFrame(g, 'right', B);
   steppedPier(frontStamp, {
-    center: MID_X - 12, base: GRADE, spring: GRADE + 18, half: 2,
+    center: MID_X - 19, base: GRADE, spring: GRADE + 29, half: 3,
     stone: cobbleMid, trim: stoneQuoin,
   });
   steppedPier(frontStamp, {
-    center: MID_X + 12, base: GRADE, spring: GRADE + 18, half: 2,
+    center: MID_X + 19, base: GRADE, spring: GRADE + 29, half: 3,
     stone: cobbleMid, trim: stoneQuoin,
   });
   archRing(frontStamp, {
-    center: MID_X, spring: GRADE + 17, radius: 10, thickness: 2, depth: 4,
+    center: MID_X, spring: GRADE + 27, radius: 16, thickness: 3, depth: 5,
     stone: stoneQuoin, joint: cobbleDark, key: bronzeTrim,
   });
-  // Dressed stone threshold step into the waiting hall
-  g.box(MID_X - 11, GRADE, D_WALL - 1, MID_X + 11, GRADE + 1, D_WALL + 2, stoneQuoin);
+  // Rear & East stepped stone piers grounding the half-timbered corners
+  steppedPier(rearStamp, { center: MID_X, base: GRADE, spring: 26, half: 3, stone: cobbleMid, trim: stoneQuoin });
+  steppedPier(eastStamp, { center: HALL_CZ, base: GRADE, spring: 26, half: 3, stone: cobbleMid, trim: stoneQuoin });
+  // Dressed stone threshold step into waiting hall
+  g.box(MID_X - 18, GRADE, D_WALL - 2, MID_X + 18, GRADE + 2, D_WALL + 3, stoneQuoin);
 
-  // 4. Projecting South (+Z) Timber Waiting Veranda / Arcade (`候车廊`, `x = 18..102, z = 58..74`)
-  for (const vx of [22, 42, 78, 98]) {
-    // Grounded stone column plinth
-    g.box(vx - 2, GRADE, 71, vx + 2, GRADE + 3, 75, stoneQuoin);
-    // Heavy oak colonnade post (`y = 5..34`)
-    g.box(vx - 1, GRADE + 3, 72, vx + 1, 34, 74, oakDark);
-    // Diagonal timber knee braces under eave beam
-    g.box(vx - 3, 30, 72, vx - 2, 33, 74, oakBeam);
-    g.box(vx + 2, 30, 72, vx + 3, 33, 74, oakBeam);
-    // Tie-beam connecting veranda column back to hall front wall
-    g.box(vx - 1, 33, D_WALL, vx + 1, 34, 74, oakBeam);
+  // 4. Projecting South (+Z) Timber Waiting Veranda / Arcade (x = 29..163, z = 93..118)
+  for (const vx of [35, 67, 125, 157]) {
+    g.box(vx - 3, GRADE, 113, vx + 3, GRADE + 5, 120, stoneQuoin);
+    g.box(vx - 2, GRADE + 5, 115, vx + 2, 54, 118, oakDark);
+    g.box(vx - 5, 48, 115, vx - 3, 53, 118, oakBeam);
+    g.box(vx + 3, 48, 115, vx + 5, 53, 118, oakBeam);
+    g.box(vx - 2, 53, D_WALL, vx + 2, 55, 118, oakBeam);
   }
-  // Continuous front veranda eave lintel beam (`x = 18..102, y = 33..35, z = 72..74`)
-  g.box(18, 33, 72, 102, 35, 74, oakDark);
-  // Solid watertight blue-slate lean-to veranda roof (`z = 58..76`, sloping from y=41 down to y=34)
-  for (let vz = 58; vz <= 76; vz += 1) {
-    const ry = 41 - Math.floor(((vz - 58) * 7) / 18);
-    g.box(17, ry - 1, vz, 103, ry, vz, (vz % 2 === 0) ? slateBlue : slateDeep);
+  g.box(29, 53, 115, 163, 56, 118, oakDark);
+  // Solid watertight blue-slate lean-to veranda roof (z = 93..122)
+  for (let vz = 93; vz <= 122; vz += 1) {
+    const ry = 66 - Math.floor(((vz - 93) * 11) / 29);
+    const col = (vz % 3 === 0) ? slateMid : (vz % 2 === 0) ? slateBlue : slateDeep;
+    g.box(27, ry - 2, vz, 165, ry, vz, col);
   }
-  // Bronze veranda gutter & eave fascia
-  g.box(17, 33, 76, 103, 34, 76, bronzeTrim);
+  // Exposed veranda rafter tails & bronze gutter
+  for (let rx = 31; rx <= 161; rx += 10) {
+    g.box(rx, 52, 116, rx + 1, 53, 122, oakDark);
+  }
+  g.box(27, 53, 121, 165, 55, 122, bronzeTrim);
 
-  // Sheltered Veranda Wooden Passenger Waiting Benches (`木条凳`, West & East)
-  for (const [bx0, bx1] of [[24, 44], [76, 96]]) {
-    // Bench legs grounded to veranda plinth (`y = 3..6`)
-    g.box(bx0 + 1, GRADE + 1, 61, bx0 + 3, GRADE + 4, 65, oakDark);
-    g.box(bx1 - 3, GRADE + 1, 61, bx1 - 1, GRADE + 4, 65, oakDark);
-    // Bench seat plank (`y = 6..7`)
-    g.box(bx0, GRADE + 4, 61, bx1, GRADE + 5, 66, oakPlank);
-    // Bench backrest slats (`z = 60..61, y = 7..12`)
-    g.box(bx0, GRADE + 5, 60, bx1, GRADE + 10, 61, oakLight);
-    g.box(bx0, GRADE + 5, 61, bx0 + 1, GRADE + 8, 66, oakDark);
-    g.box(bx1 - 1, GRADE + 5, 61, bx1, GRADE + 8, 66, oakDark);
+  // Sheltered Veranda Wooden Passenger Waiting Benches
+  for (const [bx0, bx1] of [[38, 70], [122, 154]]) {
+    g.box(bx0 + 2, GRADE + 2, 98, bx0 + 5, GRADE + 6, 104, oakDark);
+    g.box(bx1 - 5, GRADE + 2, 98, bx1 - 2, GRADE + 6, 104, oakDark);
+    g.box(bx0, GRADE + 6, 98, bx1, GRADE + 8, 106, oakPlank);
+    g.box(bx0, GRADE + 8, 96, bx1, GRADE + 16, 98, oakLight);
+    g.box(bx0, GRADE + 8, 98, bx0 + 2, GRADE + 13, 106, oakDark);
+    g.box(bx1 - 2, GRADE + 8, 98, bx1, GRADE + 13, 106, oakDark);
   }
 
-  // Twin Warm Glowing Veranda Lanterns (`emissive_glow` 3x3x3) + Central Hanging Veranda Lantern
-  for (const lx of [42, 78]) {
-    g.box(lx - 1, 21, 74, lx + 1, 22, 77, ironDark);
-    g.box(lx - 1, 23, 75, lx + 1, 25, 77, 0xffd066, 'emissive_glow');
-    g.box(lx - 2, 26, 74, lx + 2, 27, 78, bronzeTrim);
+  // Twin Warm Glowing Veranda Lanterns + Central Hanging Veranda Lantern
+  for (const lx of [67, 125]) {
+    g.box(lx - 2, 34, 118, lx + 2, 35, 123, ironDark);
+    g.box(lx - 2, 36, 120, lx + 2, 40, 123, 0xffd066, 'emissive_glow');
+    g.box(lx - 3, 41, 118, lx + 3, 43, 125, bronzeTrim);
   }
-  // Central veranda hanging lantern suspended from ridge beam (`x = 59..61, z = 65..67`)
-  g.box(MID_X, 32, 66, MID_X, 36, 66, ironDark);
-  g.box(MID_X - 1, 28, 65, MID_X + 1, 28, 67, ironDark);
-  g.box(MID_X - 1, 29, 65, MID_X + 1, 31, 67, 0xffd066, 'emissive_glow');
-  g.box(MID_X - 2, 32, 64, MID_X + 2, 32, 68, bronzeTrim);
+  g.box(MID_X, 51, 105, MID_X + 1, 58, 106, ironDark);
+  g.box(MID_X - 2, 45, 104, MID_X + 2, 46, 107, ironDark);
+  g.box(MID_X - 2, 47, 104, MID_X + 2, 50, 107, 0xffd066, 'emissive_glow');
+  g.box(MID_X - 3, 51, 102, MID_X + 3, 52, 109, bronzeTrim);
 
-  // Cantilevered Wrought-Iron Signboard Bracket at SE Veranda Corner (`x = 98..109, y = 31..32, z = 73`)
-  g.box(98, 31, 73, 109, 32, 73, ironDark);
-  g.box(99, 28, 73, 102, 31, 73, ironDark);
-  g.box(108, 30, 73, 109, 33, 73, bronzeTrim);
+  // Cantilevered Wrought-Iron Signboard Bracket at SE Veranda Corner
+  g.box(157, 50, 117, 174, 52, 117, ironDark);
+  g.box(158, 45, 117, 163, 50, 117, ironDark);
+  g.box(173, 48, 117, 174, 53, 117, bronzeTrim);
 
-  // 5. Solid Watertight Blue-Slate Pitched Gable Roof (`y = 40..67`) & Central Cupola Finial
-  for (let dz = 0; dz <= 26; dz += 1) {
-    const ry = 66 - dz;
+  // 5. Solid Watertight Blue-Slate Pitched Gable Roof (y = 64..107) & Central Cupola Finial
+  for (let dz = 0; dz <= 42; dz += 1) {
+    const ry = 106 - dz;
     const zN = HALL_CZ - dz;
     const zS = HALL_CZ + dz;
-    const col = (dz % 2 === 0) ? slateBlue : slateDeep;
-    // Overlapping 2-voxel-thick solid roof planes (zero daylight slits)
-    g.box(A - 4, ry - 1, zN, B + 4, ry + 1, zN, col);
-    g.box(A - 4, ry - 1, zS, B + 4, ry + 1, zS, col);
-    // Solid west & east triangular gable tympanums
-    if (dz <= 22) {
-      g.box(A, PLATE, zN, A + 2, ry - 1, zS, plasterCream);
-      g.box(B - 2, PLATE, zN, B, ry - 1, zS, plasterCream);
+    const col = (dz % 3 === 0) ? slateMid : (dz % 2 === 0) ? slateBlue : slateDeep;
+    g.box(A - 6, ry - 2, zN, B + 6, ry + 1, zN, col);
+    g.box(A - 6, ry - 2, zS, B + 6, ry + 1, zS, col);
+    if (dz <= 35) {
+      g.box(A, PLATE, zN, A + 3, ry - 1, zS, plasterCream);
+      g.box(B - 3, PLATE, zN, B, ry - 1, zS, plasterCream);
     }
-    // Exposed oak gable bargeboards at both ends
-    g.box(A - 3, ry - 1, zN, A - 1, ry + 1, zN, oakDark);
-    g.box(A - 3, ry - 1, zS, A - 1, ry + 1, zS, oakDark);
-    g.box(B + 1, ry - 1, zN, B + 3, ry + 1, zN, oakDark);
-    g.box(B + 1, ry - 1, zS, B + 3, ry + 1, zS, oakDark);
+    g.box(A - 5, ry - 2, zN, A - 2, ry + 1, zN, oakDark);
+    g.box(A - 5, ry - 2, zS, A - 2, ry + 1, zS, oakDark);
+    g.box(B + 2, ry - 2, zN, B + 5, ry + 1, zN, oakDark);
+    g.box(B + 2, ry - 2, zS, B + 5, ry + 1, zS, oakDark);
   }
-  // Gable end half-timber kingposts & ridge cresting
-  g.box(A - 1, PLATE, HALL_CZ - 1, A + 1, 64, HALL_CZ + 1, oakDark);
-  g.box(B - 1, PLATE, HALL_CZ - 1, B + 1, 64, HALL_CZ + 1, oakDark);
-  g.box(A - 4, 67, HALL_CZ - 1, B + 4, 68, HALL_CZ + 1, bronzeTrim);
-
-  // Central Timber-and-Bronze Roof Cupola Finial (`x = 56..64, z = 32..40, y = 66..76`)
-  g.box(MID_X - 4, 65, HALL_CZ - 4, MID_X + 4, 71, HALL_CZ + 4, oakDark);
-  g.clearBox(MID_X - 2, 68, HALL_CZ - 2, MID_X + 2, 70, HALL_CZ + 2);
-  g.box(MID_X - 5, 72, HALL_CZ - 5, MID_X + 5, 73, HALL_CZ + 5, slateDeep);
-  g.box(MID_X - 3, 74, HALL_CZ - 3, MID_X + 3, 75, HALL_CZ + 3, slateBlue);
-  g.box(MID_X - 1, 75, HALL_CZ - 1, MID_X + 1, 76, HALL_CZ + 1, bronzeTrim);
-
-  // 6. Grounded West Brick Hearth Stove & Chimney (`x = 15..27, z = 31..41, y = 0..76`)
-  g.box(15, 0, 31, 22, 74, 41, brickWarm);
-  g.box(14, 74, 30, 23, 76, 42, stoneQuoin);
-  g.clearBox(17, 73, 33, 20, 77, 39);
-  // Interior hearth firebox with glowing coal embers (`emissive_glow` 3x3x3)
-  g.box(22, GRADE + 1, 32, 27, 15, 40, brickWarm);
-  g.clearBox(23, GRADE + 2, 34, 28, 11, 38);
-  g.box(23, GRADE + 2, 35, 25, GRADE + 4, 37, 0xff8a30, 'emissive_glow');
-  g.box(22, 15, 31, 28, 16, 41, oakDark);
-
-  // 7. Interior Furnishings (Travel-Pass Dispatch Counter, Waybill Strongbox, Benches & Luggage Rack)
-  // North travel-pass & waybill dispatch counter (`路引核对柜台`, `x = 44..76, z = 23..29`)
-  g.box(44, GRADE + 1, 23, 76, 12, 28, oakBeam);
-  g.box(43, 12, 22, 77, 13, 29, oakLight);
-  g.box(48, 14, 24, 54, 15, 27, plasterCream); // Open waybill ledger
-  g.box(68, 14, 24, 71, 15, 27, bronzeTrim);   // Brass dispatch bell & inkstand
-  // Dispatch desk glowing oil lamp (`emissive_glow` 3x3x3)
-  g.box(MID_X - 1, 14, 25, MID_X + 1, 14, 27, ironDark);
-  g.box(MID_X - 1, 15, 25, MID_X + 1, 17, 27, 0xffd066, 'emissive_glow');
-  g.box(MID_X - 1, 18, 25, MID_X + 1, 18, 27, bronzeTrim);
-  // Wall-mounted Coach Route Timetable Board on North Interior Wall (`x = 46..74, y = 19..31, z = 17..18`)
-  g.box(46, 19, 17, 74, 31, 18, oakDark);
-  g.box(48, 21, 18, 72, 29, 18, plasterCream);
-  g.box(50, 27, 18, 70, 27, 18, crimsonCloth);
-
-  // East Iron-Bound Waybill & Baggage Strongbox (`storageProfile: coach_waybill_vault`, `x = 84..95, z = 21..30`)
-  g.box(84, GRADE + 1, 21, 95, 13, 30, oakDark);
-  g.box(84, GRADE + 1, 21, 95, 4, 30, ironDark);
-  g.box(84, 11, 21, 95, 13, 30, ironDark);
-  g.box(88, 7, 30, 91, 10, 31, bronzeTrim);
-  // East Passenger Luggage Rack (`x = 85..95, z = 36..50`)
-  g.box(85, GRADE + 1, 36, 95, 14, 50, oakBeam);
-  g.clearBox(86, GRADE + 2, 37, 94, 8, 49);
-  g.clearBox(86, 10, 37, 94, 13, 49);
-  g.box(87, GRADE + 2, 39, 93, 6, 46, oakPlank); // Travel trunk
-  g.box(88, 10, 41, 93, 13, 47, crimsonCloth);   // Tied valise
-
-  // Interior West Passenger Waiting Bench (`x = 27..41, z = 44..49`)
-  g.box(28, GRADE + 1, 45, 30, GRADE + 4, 48, oakDark);
-  g.box(38, GRADE + 1, 45, 40, GRADE + 4, 48, oakDark);
-  g.box(27, GRADE + 4, 44, 41, GRADE + 5, 49, oakPlank);
-
-  // 8. Forecourt Street-Corner Coach Facilities (`z = 62..93`)
-  // 8A. Carved Bluestone Horse-Watering Trough (`饮马石槽`, `x = 14..38, z = 80..92`, zero static water voxels!)
-  g.box(POOL_X0 - 2, GRADE + 1, POOL_Z0 - 2, POOL_X1 + 2, POOL_RIM_Y, POOL_Z1 + 2, bluestone);
-  g.box(POOL_X0 - 2, POOL_RIM_Y, POOL_Z0 - 2, POOL_X1 + 2, POOL_RIM_Y, POOL_Z1 + 2, stoneQuoin);
-  g.clearBox(POOL_X0, POOL_FLOOR_Y + 1, POOL_Z0, POOL_X1, POOL_RIM_Y + 2, POOL_Z1);
-  // Bronze hand-pump & cistern spout mounted on north rim (`x = 25..27, z = 78..83, y = 3..15`)
-  g.box(25, GRADE + 1, 78, 27, 14, 80, ironDark);
-  g.box(25, 13, 80, 27, 14, 83, bronzeTrim);
-  g.box(24, 14, 78, 28, 15, 80, bronzeTrim);
-
-  // 8B. Stepped Limestone Carriage Mounting Block (`垫脚上车石`, `x = 50..62, z = 83..93`)
-  g.box(50, GRADE + 1, 83, 62, GRADE + 3, 93, stoneLight);
-  g.box(50, GRADE + 4, 83, 59, GRADE + 5, 90, stoneQuoin);
-  g.box(50, GRADE + 6, 83, 56, GRADE + 7, 88, stoneQuoin);
-  g.box(50, GRADE + 1, 83, 51, 14, 84, ironDark); // Iron mounting grab-post
-
-  // 8C. Heavy Oak Horse-Hitching Rail (`拴马横杆`, `x = 75..111, z = 83..85`)
-  for (const hx of [77, 93, 109]) {
-    g.box(hx - 1, GRADE + 1, 83, hx + 1, 13, 85, oakDark);
-    g.box(hx - 1, 13, 83, hx + 1, 14, 85, bronzeTrim);
+  // Eaves rafter tails along North roof overhang
+  for (let rx = A - 4; rx <= B + 4; rx += 10) {
+    g.box(rx, PLATE - 2, HALL_CZ - 42, rx + 1, PLATE - 1, C, oakDark);
   }
-  g.box(75, 10, 84, 111, 11, 84, oakBeam);
-  for (const rx of [85, 101]) {
-    g.box(rx, 9, 85, rx + 1, 10, 86, ironDark);
+  g.box(A - 2, PLATE, HALL_CZ - 2, A + 2, 102, HALL_CZ + 2, oakDark);
+  g.box(B - 2, PLATE, HALL_CZ - 2, B + 2, 102, HALL_CZ + 2, oakDark);
+  g.box(A - 6, 107, HALL_CZ - 2, B + 6, 109, HALL_CZ + 2, bronzeTrim);
+
+  // Central Timber-and-Bronze Roof Cupola Finial
+  g.box(MID_X - 6, 104, HALL_CZ - 6, MID_X + 6, 114, HALL_CZ + 6, oakDark);
+  g.clearBox(MID_X - 3, 109, HALL_CZ - 3, MID_X + 3, 112, HALL_CZ + 3);
+  g.box(MID_X - 8, 115, HALL_CZ - 8, MID_X + 8, 117, HALL_CZ + 8, slateDeep);
+  g.box(MID_X - 5, 118, HALL_CZ - 5, MID_X + 5, 120, HALL_CZ + 5, slateBlue);
+  g.box(MID_X - 2, 120, HALL_CZ - 2, MID_X + 2, 122, HALL_CZ + 2, bronzeTrim);
+
+  // 6. Grounded West Brick Hearth Stove & Chimney with Corbeled Cap
+  g.box(24, 0, 50, 35, 118, 66, (x, y, z) => ((((y / 4) | 0) & 1) === 0 ? brickWarm(x, y, z) : brickDark(x, y, z)));
+  g.box(23, 116, 49, 36, 118, 67, stoneQuoin);
+  g.box(22, 119, 48, 37, 122, 68, stoneQuoin);
+  g.clearBox(27, 116, 53, 32, 123, 62);
+  g.box(35, GRADE + 2, 51, 43, 24, 64, brickWarm);
+  g.clearBox(37, GRADE + 3, 54, 45, 18, 61);
+  g.box(37, GRADE + 3, 56, 40, GRADE + 6, 59, 0xff8a30, 'emissive_glow');
+  g.box(35, 24, 50, 45, 26, 66, oakDark);
+
+  // 7. Interior Furnishings
+  g.box(70, GRADE + 2, 37, 122, 19, 45, oakBeam);
+  g.box(69, 19, 35, 123, 21, 46, oakLight);
+  g.box(77, 22, 38, 86, 24, 43, plasterCream);
+  g.box(109, 22, 38, 114, 24, 43, bronzeTrim);
+  g.box(MID_X - 2, 22, 40, MID_X + 2, 23, 43, ironDark);
+  g.box(MID_X - 2, 24, 40, MID_X + 2, 27, 43, 0xffd066, 'emissive_glow');
+  g.box(MID_X - 2, 28, 40, MID_X + 2, 29, 43, bronzeTrim);
+  g.box(74, 30, 27, 118, 50, 29, oakDark);
+  g.box(77, 34, 29, 115, 46, 29, plasterCream);
+  g.box(80, 43, 29, 112, 44, 29, crimsonCloth);
+
+  // East Iron-Bound Waybill & Baggage Strongbox
+  g.box(134, GRADE + 2, 34, 152, 21, 48, oakDark);
+  g.box(134, GRADE + 2, 34, 152, 7, 48, ironDark);
+  g.box(134, 18, 34, 152, 21, 48, ironDark);
+  g.box(141, 11, 48, 146, 16, 50, bronzeTrim);
+  // East Passenger Luggage Rack
+  g.box(136, GRADE + 2, 58, 152, 22, 80, oakBeam);
+  g.clearBox(138, GRADE + 3, 59, 150, 13, 78);
+  g.clearBox(138, 16, 59, 150, 21, 78);
+  g.box(139, GRADE + 3, 62, 149, 10, 74, oakPlank);
+  g.box(141, 16, 66, 149, 21, 75, crimsonCloth);
+
+  // Interior West Passenger Waiting Bench
+  g.box(45, GRADE + 2, 72, 48, GRADE + 6, 77, oakDark);
+  g.box(61, GRADE + 2, 72, 64, GRADE + 6, 77, oakDark);
+  g.box(43, GRADE + 6, 70, 66, GRADE + 8, 78, oakPlank);
+
+  // 8. Forecourt Street-Corner Coach Facilities
+  g.box(POOL_X0 - 3, GRADE + 2, POOL_Z0 - 3, POOL_X1 + 3, POOL_RIM_Y, POOL_Z1 + 3, bluestone);
+  g.box(POOL_X0 - 3, POOL_RIM_Y, POOL_Z0 - 3, POOL_X1 + 3, POOL_RIM_Y, POOL_Z1 + 3, stoneQuoin);
+  g.clearBox(POOL_X0, POOL_FLOOR_Y + 1, POOL_Z0, POOL_X1, POOL_RIM_Y + 3, POOL_Z1);
+  g.box(40, GRADE + 2, 125, 43, 22, 128, ironDark);
+  g.box(40, 21, 128, 43, 22, 133, bronzeTrim);
+  g.box(38, 22, 125, 45, 24, 128, bronzeTrim);
+
+  // Stepped Limestone Carriage Mounting Block
+  g.box(80, GRADE + 2, 133, 99, GRADE + 5, 149, stoneLight);
+  g.box(80, GRADE + 6, 133, 94, GRADE + 8, 144, stoneQuoin);
+  g.box(80, GRADE + 9, 133, 90, GRADE + 11, 141, stoneQuoin);
+  g.box(80, GRADE + 2, 133, 82, 22, 135, ironDark);
+
+  // Heavy Oak Horse-Hitching Rail
+  for (const hx of [123, 149, 174]) {
+    g.box(hx - 2, GRADE + 2, 133, hx + 2, 21, 136, oakDark);
+    g.box(hx - 2, 21, 133, hx + 2, 23, 136, bronzeTrim);
+  }
+  g.box(120, 16, 134, 178, 18, 135, oakBeam);
+  for (const rx of [136, 162]) {
+    g.box(rx, 14, 136, rx + 2, 16, 138, ironDark);
   }
 
-  // 8D. East Fodder Hay Crib & Grooming Crate (`添草槽与马刷箱`, `x = 100..112, z = 62..72`)
-  g.box(100, GRADE + 1, 62, 112, 9, 70, oakBeam);
-  g.clearBox(102, 5, 64, 110, 10, 68);
-  g.box(102, 5, 64, 110, 11, 68, strawGold); // Golden hay fodder mound
-  g.box(102, GRADE + 1, 71, 108, 7, 75, oakPlank); // Grooming brush & currycomb crate
+  // East Fodder Hay Crib & Grooming Crate
+  g.box(160, GRADE + 2, 99, 179, 14, 112, oakBeam);
+  g.clearBox(163, 8, 102, 176, 16, 109);
+  g.box(163, 8, 102, 176, 18, 109, strawGold);
+  g.box(163, GRADE + 2, 114, 173, 11, 120, oakPlank);
 
-  // 9. 8 Recessed Glazed Mullioned Windows across all 4 Facades (`glassPanes = 8`)
+  // 9. 8 Recessed Glazed Mullioned Windows across all 4 Facades
   const glassRecords = [];
-  // Front (+Z) flanking portal (2)
-  addRelayWindow(g, 'front', D_WALL, 29, 17, 10, 12, oakDark, stoneQuoin, glassRecords);
-  addRelayWindow(g, 'front', D_WALL, 81, 17, 10, 12, oakDark, stoneQuoin, glassRecords);
-  // Rear (-Z) (2)
-  addRelayWindow(g, 'rear', C, 32, 17, 10, 12, oakDark, stoneQuoin, glassRecords);
-  addRelayWindow(g, 'rear', C, 78, 17, 10, 12, oakDark, stoneQuoin, glassRecords);
-  // West (-X) flanking brick chimney (2)
-  addRelayWindow(g, 'west', A, 20, 17, 8, 12, oakDark, stoneQuoin, glassRecords);
-  addRelayWindow(g, 'west', A, 44, 17, 8, 12, oakDark, stoneQuoin, glassRecords);
-  // East (+X) (2)
-  addRelayWindow(g, 'east', B, 22, 17, 10, 12, oakDark, stoneQuoin, glassRecords);
-  addRelayWindow(g, 'east', B, 40, 17, 10, 12, oakDark, stoneQuoin, glassRecords);
+  addRelayWindow(g, 'front', D_WALL, 46, 27, 16, 19, oakDark, stoneQuoin, glassRecords);
+  addRelayWindow(g, 'front', D_WALL, 130, 27, 16, 19, oakDark, stoneQuoin, glassRecords);
+  addRelayWindow(g, 'rear', C, 51, 27, 16, 19, oakDark, stoneQuoin, glassRecords);
+  addRelayWindow(g, 'rear', C, 125, 27, 16, 19, oakDark, stoneQuoin, glassRecords);
+  addRelayWindow(g, 'west', A, 32, 27, 13, 19, oakDark, stoneQuoin, glassRecords);
+  addRelayWindow(g, 'west', A, 70, 27, 13, 19, oakDark, stoneQuoin, glassRecords);
+  addRelayWindow(g, 'east', B, 35, 27, 16, 19, oakDark, stoneQuoin, glassRecords);
+  addRelayWindow(g, 'east', B, 64, 27, 16, 19, oakDark, stoneQuoin, glassRecords);
 
-  // Rear iron banner hanger rods (`z = 12..13, y = 35`)
-  for (const bx of [36, 84]) {
-    g.box(bx - 3, 35, C - 2, bx + 3, 35, C - 1, ironDark);
+  for (const bx of [58, 134]) {
+    g.box(bx - 5, 56, C - 3, bx + 5, 57, C - 1, ironDark);
   }
-  // Front veranda corner pennant arms (`x = 22, 98, y = 31, z = 74..76`)
-  for (const px of [22, 98]) {
-    g.box(px - 3, 31, 75, px + 3, 31, 76, ironDark);
+  for (const px of [35, 157]) {
+    g.box(px - 5, 50, 120, px + 5, 51, 122, ironDark);
   }
 
-  // Compute exact occupied voxel bounds midpoint so all overlays & kinetics align cleanly
   const { cx, cz, minY } = computeOccupiedBounds(g);
   const toX = (vx) => +((vx - cx) * VS).toFixed(4);
   const toY = (vy) => +((vy - minY) * VS).toFixed(4);
@@ -630,14 +613,13 @@ export function build(id = entryId, ctx = {}) {
     )
   );
 
-  // 6 Crimson-and-Ochre Coach-Line Banners & Veranda Awnings (`clothParts`)
   const clothSpecs = [
-    { id: 'veranda_west_awning', x: 32, y: 32, z: 75, w: 1.8, h: 0.65, tint: 0x8f2b29, phase: 0.0 },
-    { id: 'veranda_east_awning', x: 88, y: 32, z: 75, w: 1.8, h: 0.65, tint: 0x8f2b29, phase: 0.7 },
-    { id: 'veranda_west_pennant', x: 22, y: 30, z: 76, w: 0.55, h: 1.45, tint: 0xb98d3c, phase: 1.4 },
-    { id: 'veranda_east_pennant', x: 98, y: 30, z: 76, w: 0.55, h: 1.45, tint: 0xb98d3c, phase: 2.1 },
-    { id: 'rear_west_banner', x: 36, y: 34, z: C - 2, w: 0.65, h: 1.55, tint: 0x8f2b29, phase: 2.8 },
-    { id: 'rear_east_banner', x: 84, y: 34, z: C - 2, w: 0.65, h: 1.55, tint: 0x8f2b29, phase: 3.5 },
+    { id: 'veranda_west_awning', x: 51, y: 51, z: 120, w: 1.8, h: 0.65, tint: 0x8f2b29, phase: 0.0 },
+    { id: 'veranda_east_awning', x: 141, y: 51, z: 120, w: 1.8, h: 0.65, tint: 0x8f2b29, phase: 0.7 },
+    { id: 'veranda_west_pennant', x: 35, y: 48, z: 122, w: 0.55, h: 1.45, tint: 0xb98d3c, phase: 1.4 },
+    { id: 'veranda_east_pennant', x: 157, y: 48, z: 122, w: 0.55, h: 1.45, tint: 0xb98d3c, phase: 2.1 },
+    { id: 'rear_west_banner', x: 58, y: 54, z: C - 3, w: 0.65, h: 1.55, tint: 0x8f2b29, phase: 2.8 },
+    { id: 'rear_east_banner', x: 134, y: 54, z: C - 3, w: 0.65, h: 1.55, tint: 0x8f2b29, phase: 3.5 },
   ];
   const clothParts = Object.freeze(
     clothSpecs.map((b) =>
@@ -658,7 +640,6 @@ export function build(id = entryId, ctx = {}) {
     )
   );
 
-  // Strict v2 waterLayout (1 forecourt horse-watering trough pool + 1 bronze pump spout pour flow)
   const waterLayout = Object.freeze({
     version: 2,
     pools: Object.freeze([
@@ -680,47 +661,42 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'trough_pump_pour',
         kind: 'pour',
-        source: Object.freeze([toX(26), toY(13), toZ(83)]),
+        source: Object.freeze([toX(42), toY(21), toZ(133)]),
         receiver: 'coach_horse_trough',
-        landingXZ: Object.freeze([toX(26), toZ(85)]),
+        landingXZ: Object.freeze([toX(42), toZ(136)]),
         widthM: 0.14,
       }),
     ]),
   });
 
-  // 10. Build 3 Real Separable Kinetic Sub-Meshes (local coords relative to pivot, localMinY === 0!)
+  // 10. Build 3 Real Separable Kinetic Sub-Meshes (scaled S = 1.6)
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
-  // Sub-mesh A: Operable Oak-and-Iron Waiting Hall Door Leaf (10x24x2)
-  const doorGrid = new VoxelCraftGrid(10, 24, 2, { voxelSizeMeters: VS });
-  doorGrid.box(0, 0, 0, 9, 23, 1, oakPlank);
-  doorGrid.box(0, 0, 0, 1, 23, 1, oakDark);
-  doorGrid.box(8, 0, 0, 9, 23, 1, oakDark);
-  doorGrid.box(0, 0, 0, 9, 2, 1, ironDark);
-  doorGrid.box(0, 21, 0, 9, 23, 1, ironDark);
-  doorGrid.box(0, 11, 0, 9, 12, 1, ironDark);
-  doorGrid.box(7, 10, 0, 8, 13, 1, bronzeTrim);
-  const doorPivot = Object.freeze([toX(MID_X - 10), toY(GRADE + 1), toZ(D_WALL + 1)]);
+  const doorGrid = new VoxelCraftGrid(16, 38, 3, { voxelSizeMeters: VS });
+  doorGrid.box(0, 0, 0, 15, 37, 2, oakPlank);
+  doorGrid.box(0, 0, 0, 2, 37, 2, oakDark);
+  doorGrid.box(13, 0, 0, 15, 37, 2, oakDark);
+  doorGrid.box(0, 0, 0, 15, 4, 2, ironDark);
+  doorGrid.box(0, 33, 0, 15, 37, 2, ironDark);
+  doorGrid.box(0, 17, 0, 15, 20, 2, ironDark);
+  doorGrid.box(11, 16, 0, 13, 21, 2, bronzeTrim);
+  const doorPivot = Object.freeze([toX(MID_X - 16), toY(GRADE + 2), toZ(D_WALL + 2)]);
 
-  // Sub-mesh B: Swinging Wrought-Iron & Gilt-Bronze Coach-Wheel Route Signboard (10x12x2)
-  const signGrid = new VoxelCraftGrid(10, 12, 2, { voxelSizeMeters: VS });
-  // Twin hanging iron chains at top meeting bracket at y = 31 (pivot y = 20 + 11 = 31)
-  signGrid.box(2, 9, 0, 2, 11, 1, ironDark);
-  signGrid.box(7, 9, 0, 7, 11, 1, ironDark);
-  // Framed oak signboard with crimson heraldic field & bronze coach-wheel emblem
-  signGrid.box(0, 0, 0, 9, 8, 1, ironDark);
-  signGrid.box(1, 1, 0, 8, 7, 1, crimsonCloth);
-  signGrid.box(3, 2, 0, 6, 6, 1, bronzeTrim);
-  signGrid.box(4, 3, 0, 5, 5, 1, oakDark);
-  const signPivot = Object.freeze([toX(104), toY(20), toZ(73)]);
+  const signGrid = new VoxelCraftGrid(16, 19, 3, { voxelSizeMeters: VS });
+  signGrid.box(3, 14, 0, 4, 18, 2, ironDark);
+  signGrid.box(11, 14, 0, 12, 18, 2, ironDark);
+  signGrid.box(0, 0, 0, 15, 13, 2, ironDark);
+  signGrid.box(2, 2, 0, 13, 11, 2, crimsonCloth);
+  signGrid.box(5, 3, 0, 10, 10, 2, bronzeTrim);
+  signGrid.box(6, 5, 0, 9, 8, 2, oakDark);
+  const signPivot = Object.freeze([toX(166), toY(32), toZ(117)]);
 
-  // Sub-mesh C: Wind-Reactive Gilt-Bronze Coach-Horn Weathervane atop Central Cupola (12x10x4)
-  const vaneGrid = new VoxelCraftGrid(12, 10, 4, { voxelSizeMeters: VS });
-  vaneGrid.box(5, 0, 1, 6, 9, 2, ironDark);
-  vaneGrid.box(0, 6, 1, 11, 7, 2, bronzeTrim);
-  vaneGrid.box(0, 5, 1, 3, 8, 2, bronzeTrim);
-  vaneGrid.box(9, 5, 1, 11, 8, 2, strawGold);
-  const vanePivot = Object.freeze([toX(MID_X), toY(76), toZ(HALL_CZ)]);
+  const vaneGrid = new VoxelCraftGrid(19, 16, 6, { voxelSizeMeters: VS });
+  vaneGrid.box(8, 0, 2, 10, 15, 3, ironDark);
+  vaneGrid.box(0, 10, 2, 18, 12, 3, bronzeTrim);
+  vaneGrid.box(0, 8, 2, 5, 13, 3, bronzeTrim);
+  vaneGrid.box(14, 8, 2, 18, 13, 3, strawGold);
+  const vanePivot = Object.freeze([toX(MID_X), toY(122), toZ(HALL_CZ)]);
 
   const resolvedKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: doorPivot }),

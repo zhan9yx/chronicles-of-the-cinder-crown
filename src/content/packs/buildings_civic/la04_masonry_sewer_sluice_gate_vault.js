@@ -1,5 +1,5 @@
 import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c5_civ_masonry_sewer_sluice_gate_vault';
 
@@ -293,22 +293,28 @@ export function build(id = entryId, ctx = {}) {
   const coursedStone = (_x, y, _z) => (
     y % 8 === 0 ? 0x7c7b78 : (Math.floor(y / 8) % 2 === 0 ? 0x9e9c96 : 0x93918b)
   );
+  // Semantic material surface craft (VoxelV3SurfaceCraft.paint, 1-voxel native sampling):
+  // stone_masonry: foundation, dampStone, channelBed, ashlar, stoneFlat, upperStone, trim, darkStone, catwalkStone; roof_tile: slate, slateBand; forged_metal: copper, iron; timber_frame: wood
+  const coursePaint = (kind, hex) => {
+    const fn = paint(kind, hex);
+    return (_x, y, _z) => fn(0, (y >> 4) << 4, 0);
+  };
   const colors = {
-    foundation: 0x565552,
-    dampStone: 0x454a44,
-    channelBed: 0x4b4c49,
-    ashlar: coursedStone,
-    stoneFlat: 0x9b9993,
-    upperStone: 0xb7b2a6,
-    trim: 0xd0cabd,
-    darkStone: 0x6c6b67,
-    slate: 0x3b4854,
-    slateBand: 0x323d48,
-    copper: 0x4a7f74,
-    iron: 0x2a2d32,
-    wood: 0x5c3e2a,
+    foundation: coursePaint('ashlar', 0x565552),
+    dampStone: paint('ashlar', 0x454a44),
+    channelBed: coursePaint('ashlar', 0x4b4c49),
+    ashlar: paint('ashlar', 0x9b9993),
+    stoneFlat: paint('ashlar', 0x9b9993),
+    upperStone: paint('ashlar', 0xb7b2a6),
+    trim: paint('ashlar', 0xd0cabd),
+    darkStone: paint('ashlar', 0x6c6b67),
+    slate: paint('tile', 0x3b4854),
+    slateBand: paint('tile', 0x323d48),
+    copper: paint('metal', 0x4a7f74),
+    iron: paint('metal', 0x2a2d32),
+    wood: paint('timber', 0x5c3e2a),
     lamp: 0xffd782,
-    catwalkStone: 0x85827b,
+    catwalkStone: paint('ashlar', 0x85827b),
   };
 
   const paneRecords = [];

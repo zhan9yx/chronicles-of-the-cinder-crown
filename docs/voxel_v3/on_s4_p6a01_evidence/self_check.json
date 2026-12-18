@@ -1,0 +1,83 @@
+{
+  "wave": "P6A01",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c6_enc_abandoned_watchtower",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/quests_factions/random_encounters_and_copy_audit/p6a_c6_enc_abandoned_watchtower.js",
+      "packId": "pack_c6_random_encounters_and_copy_audit",
+      "category": "prop",
+      "voxelSizeMeters": 0.04,
+      "vertsLod0": 41632,
+      "vertsLod1": 15484,
+      "uniqueColors": 2493,
+      "sizeM": [
+        3.36,
+        5.4,
+        3.32
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c6_enc_spilled_ale_barrels",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/quests_factions/random_encounters_and_copy_audit/p6a_c6_enc_spilled_ale_barrels.js",
+      "packId": "pack_c6_random_encounters_and_copy_audit",
+      "category": "prop",
+      "voxelSizeMeters": 0.02,
+      "vertsLod0": 63748,
+      "vertsLod1": 18460,
+      "uniqueColors": 2456,
+      "sizeM": [
+        1.92,
+        1.12,
+        1.46
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c9_clu_twin_shadow_sundial",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/biomes/rare_encounter_clue_sites/p6a_c9_clu_twin_shadow_sundial.js",
+      "packId": "pack_c9_rare_encounter_clue_sites",
+      "category": "prop",
+      "voxelSizeMeters": 0.025,
+      "vertsLod0": 54724,
+      "vertsLod1": 17856,
+      "uniqueColors": 3444,
+      "sizeM": [
+        2.225,
+        2.875,
+        2.225
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c9_clu_violet_fume_rock_seam",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/biomes/rare_encounter_clue_sites/p6a_c9_clu_violet_fume_rock_seam.js",
+      "packId": "pack_c9_rare_encounter_clue_sites",
+      "category": "prop",
+      "voxelSizeMeters": 0.025,
+      "vertsLod0": 73516,
+      "vertsLod1": 19340,
+      "uniqueColors": 3817,
+      "sizeM": [
+        2.4,
+        2.125,
+        2.125
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    }
+  ]
+}

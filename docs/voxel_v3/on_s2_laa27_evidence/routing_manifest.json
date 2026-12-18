@@ -1,0 +1,31 @@
+{
+  "wave": "LAA27",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c3_it_bld_smoked_larch_pelt_storehouse",
+      "relPath": "src/content/packs/cultures/marches_ironthorn/la32_it_bld_smoked_larch_pelt_storehouse.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c4_mf_bld_floating_bamboo_herb_bazaar",
+      "relPath": "src/content/packs/cultures/mistfen_spore_alchemists_market/la34_floating_bamboo_herb_bazaar.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c4_ms_bld_royal_jousting_grandstand_pavilion",
+      "relPath": "src/content/packs/cultures/morningstar_harvest_tourney/la34_royal_jousting_grandstand_pavilion.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c4_ms_prem_sunwheat_bakery_teahouse",
+      "relPath": "src/content/packs/cultures/morningstar_harvest_tourney/la34_sunwheat_bakery_teahouse.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

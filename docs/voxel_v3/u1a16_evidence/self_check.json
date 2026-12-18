@@ -1,0 +1,132 @@
+{
+  "wave": "U1A16",
+  "allPass": true,
+  "targetVS": 0.0625,
+  "results": [
+    {
+      "id": "c8_str_coach_relay_post",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_coach_relay_post.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 65392,
+      "newVerts": 121980,
+      "lod1Verts": 63984,
+      "oldColors": 4324,
+      "newUniqueColors": 5829,
+      "oldSizeM": [
+        11.6,
+        7.7,
+        10
+      ],
+      "newSizeM": [
+        11.625,
+        7.6875,
+        10
+      ],
+      "maxBboxDevPct": 0.22,
+      "compactStructure": false
+    },
+    {
+      "id": "c8_str_gate_bulletin_kiosk",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_gate_bulletin_kiosk.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 34448,
+      "newVerts": 72012,
+      "lod1Verts": 28820,
+      "oldColors": 2568,
+      "newUniqueColors": 3898,
+      "oldSizeM": [
+        8.8,
+        8,
+        7.2
+      ],
+      "newSizeM": [
+        8.8125,
+        7.95,
+        7.1875
+      ],
+      "maxBboxDevPct": 0.62,
+      "compactStructure": true
+    },
+    {
+      "id": "c8_str_livestock_trade_pen",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p3b_c8_str_livestock_trade_pen.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 25336,
+      "newVerts": 117968,
+      "lod1Verts": 60520,
+      "oldColors": 1006,
+      "newUniqueColors": 4476,
+      "oldSizeM": [
+        12.9,
+        8.9,
+        9
+      ],
+      "newSizeM": [
+        12.875,
+        8.875,
+        8.9375
+      ],
+      "maxBboxDevPct": 0.69,
+      "compactStructure": true
+    },
+    {
+      "id": "c8_str_open_smithy_shed",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_open_smithy_shed.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 40756,
+      "newVerts": 96448,
+      "lod1Verts": 38720,
+      "oldColors": 3021,
+      "newUniqueColors": 4600,
+      "oldSizeM": [
+        10.4,
+        9.5,
+        8
+      ],
+      "newSizeM": [
+        10.375,
+        9.4875,
+        8
+      ],
+      "maxBboxDevPct": 0.24,
+      "compactStructure": true
+    },
+    {
+      "id": "c8_fest_autumn_pumpkin_arcade",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/p3b_c8_fest_autumn_pumpkin_arcade.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 61628,
+      "newVerts": 229404,
+      "lod1Verts": 112552,
+      "oldColors": 2229,
+      "newUniqueColors": 6881,
+      "oldSizeM": [
+        11.3,
+        11.1,
+        9
+      ],
+      "newSizeM": [
+        11.1875,
+        11.0625,
+        9
+      ],
+      "maxBboxDevPct": 1,
+      "compactStructure": false
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "wave": "U1A15",
+  "entries": [
+    {
+      "id": "c7_town_quarry_t3",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_quarry_t3.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c7_town_tavern_t3",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_tavern_t3.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c8_dwb_mech_centennial_throne_dais",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p4s2_mech_centennial_throne_dais.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c8_shop_heavy_armor_fitting_hall",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p3b_c8_shop_heavy_armor_fitting_hall.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c8_shop_irongrate_exchange_house",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p3b_c8_shop_irongrate_exchange_house.js",
+      "voxelSizeMeters": 0.0625
+    }
+  ]
+}

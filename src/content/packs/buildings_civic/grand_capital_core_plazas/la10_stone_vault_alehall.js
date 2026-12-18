@@ -23,7 +23,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_cap_iv_stone_vault_alehall';
@@ -62,6 +62,7 @@ export const facadePlan = Object.freeze({
 
 export const spec = Object.freeze({
   id: entryId,
+  voxelSizeMeters: VS,
   name: '石穹麦酒厅',
   nameEn: 'Vaulted Granite Mountain Alehall',
   capitalKey: 'ironvein',
@@ -130,25 +131,27 @@ function solidBand(baseHex) {
   return (x, y, z) => pal[(Math.floor(x / 18) + Math.floor(y / 16) + Math.floor(z / 18)) & 1];
 }
 
+// Semantic material surface craft (1-voxel native paint() sampling):
+// stone_masonry: plinth*, wall*, quoin, pilaster; timber_frame: timberDark, oak, oakBarrel; forged_metal: copper, brass, ironDark; roof_tile: copperRoof, copperAlt, verdigris; emissive_lamp: amberGlow, hearthGlow
 function makeMaterials() {
   return {
-    plinthDark: stoneBand(0x2b292c, 0x221f24),
-    plinthMid: stoneBand(0x3a373c, 0x333036),
-    wallPrimary: stoneBand(0x4f4a50, 0x423d43),
-    wallAccent: stoneBand(0x625a60, 0x565158),
-    quoin: stoneBand(0x74696d, 0x625a60),
-    pilaster: stoneBand(0x5b5358, 0x4f4a50),
-    timberDark: solidBand(0x3d281e),
-    oak: solidBand(0x63412f),
-    oakBarrel: solidBand(0x7d5333),
-    copper: solidBand(0xb35c33),
-    copperRoof: stoneBand(0x8f462a, 0x6c321d),
-    copperAlt: stoneBand(0xa85636, 0x8f462a),
-    brass: solidBand(0xc98b3b),
-    verdigris: stoneBand(0x4f8c79, 0x3f7363),
-    ironDark: solidBand(0x35393e),
-    amberGlow: solidBand(0xff9b38),
-    hearthGlow: solidBand(0xff5a1f),
+    plinthDark: paint('ashlar', 0x2b292c),
+    plinthMid: paint('ashlar', 0x3a373c),
+    wallPrimary: paint('ashlar', 0x4f4a50),
+    wallAccent: paint('ashlar', 0x625a60),
+    quoin: paint('ashlar', 0x74696d),
+    pilaster: paint('ashlar', 0x5b5358),
+    timberDark: paint('timber', 0x3d281e),
+    oak: paint('timber', 0x63412f),
+    oakBarrel: paint('timber', 0x7d5333),
+    copper: paint('metal', 0xb35c33),
+    copperRoof: paint('tile', 0x8f462a),
+    copperAlt: paint('tile', 0xa85636),
+    brass: paint('metal', 0xc98b3b),
+    verdigris: paint('tile', 0x4f8c79),
+    ironDark: paint('metal', 0x35393e),
+    amberGlow: () => 0xff9b38,
+    hearthGlow: () => 0xff5a1f,
   };
 }
 

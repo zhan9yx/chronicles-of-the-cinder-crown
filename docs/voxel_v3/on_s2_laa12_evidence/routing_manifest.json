@@ -1,0 +1,31 @@
+{
+  "wave": "LAA12",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c1_civic_royal_coaching_exchange_stables",
+      "relPath": "src/content/packs/buildings_civic/la04_royal_coaching_exchange_stables.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c8_war_field_triage_pavilion",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_field_triage_pavilion.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c8_war_patrol_watch_post",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_patrol_watch_post.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c8_war_porridge_cauldron_shed",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_porridge_cauldron_shed.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

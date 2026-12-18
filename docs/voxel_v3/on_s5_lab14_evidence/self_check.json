@@ -1,0 +1,44 @@
+{
+  "wave": "LAB14",
+  "track": "D",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c1_settle_landmark_roadside_wayfarer_pavilion",
+      "relPath": "src/content/packs/settlement_layouts/la12_roadside_wayfarer_pavilion.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/la12_roadside_wayfarer_pavilion.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c1_settle_landmark_stepped_plaza_fountain_obelisk",
+      "relPath": "src/content/packs/settlement_layouts/la12_stepped_plaza_fountain_obelisk.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/la12_stepped_plaza_fountain_obelisk.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c1_settle_landmark_three_arch_stone_bridge",
+      "relPath": "src/content/packs/settlement_layouts/la12_three_arch_stone_bridge.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/la12_three_arch_stone_bridge.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c1_settle_landmark_twin_tower_barbican_gatehouse",
+      "relPath": "src/content/packs/settlement_layouts/la12_twin_tower_barbican_gatehouse.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "usesCoarsePaint": true,
+      "hardCapRemediation": true,
+      "regressionOut": "HARD_CAP_REMEDIATED baseline=416912 -> candidate=286952 (<=340000)"
+    }
+  ]
+}

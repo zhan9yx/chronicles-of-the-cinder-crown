@@ -1,0 +1,7 @@
+{
+  "ticket": "202B",
+  "wave": 202,
+  "seat": "B",
+  "acceptance": "C",
+  "rust_test_cmd": "cargo test --locked --manifest-path rust/Cargo.toml -p seed_core --test wp_202b"
+}

@@ -1,0 +1,31 @@
+{
+  "wave": "LAA18",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c6_homeland_dwarf_copperfurnace_smithy",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/la25_dwarf_copperfurnace_smithy.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c6_homeland_dwarf_greystone_house",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/la25_dwarf_greystone_house.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c6_homeland_dwarf_ore_market_stall",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/la25_dwarf_ore_market_stall.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c6_homeland_elf_root_teapost",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/la25_elf_root_teapost.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

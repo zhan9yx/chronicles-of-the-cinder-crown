@@ -1,5 +1,6 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c8_war_porridge_cauldron_shed';
 
@@ -22,22 +23,22 @@ const FLOOR1_Y = GRADE; // 14
 const PLATE = 76;
 
 const PALETTE = Object.freeze({
-  foundation: 0x565450,
-  stone: 0xa49d90,
-  stoneAlt: 0x918a7e,
-  trim: 0xcbc4b5,
-  darkStone: 0x67625b,
-  joint: 0x787268,
-  brick: 0x8f4c3d,
-  brickDark: 0x6b362b,
-  woodOak: 0x855a34,
-  woodDark: 0x52361e,
-  shingle: 0x5c4738,
-  shingleDark: 0x423226,
-  sack: 0xc2b08e,
-  iron: 0x2a2e33,
-  gold: 0xc99c3c,
-  lamp: 0xffd27a,
+  foundation: paint('ashlar', 0x565450), // fieldstone_plinth
+  stone: paint('ashlar', 0xa49d90), // dressed_ashlar_wall
+  stoneAlt: paint('ashlar', 0x918a7e), // weathered_stone
+  trim: paint('ashlar', 0xcbc4b5), // carved_limestone_trim
+  darkStone: paint('ashlar', 0x67625b), // dark_socle_stone
+  joint: paint('ashlar', 0x787268), // mortar_joint_stone
+  brick: paint('ashlar', 0x8f4c3d), // stove_kiln_brick
+  brickDark: paint('ashlar', 0x6b362b), // soot_hearth_brick
+  woodOak: paint('timber', 0x855a34), // oak_serving_counter
+  woodDark: paint('timber', 0x52361e), // dark_timber_beam
+  shingle: paint('tile', 0x5c4738), // timber_roof_shingle
+  shingleDark: paint('tile', 0x423226), // weathered_shingle
+  sack: paint('thatch', 0xc2b08e), // burlap_grain_sack
+  iron: paint('metal', 0x2a2e33), // cast_iron_cauldron
+  gold: paint('metal', 0xc99c3c), // cast_brass_trim
+  lamp: paint('glaze', 0xffd27a), // warm_hearth_lantern
 });
 
 export const facadePlan = Object.freeze({

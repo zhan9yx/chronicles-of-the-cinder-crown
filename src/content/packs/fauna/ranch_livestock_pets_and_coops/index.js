@@ -57,6 +57,12 @@ import * as _p3Mod16 from './p3f_shorttail_garden_hedgehog.js';
 import * as _p3Mod17 from './p3f_snow_white_longtail_ferret.js';
 import * as _p3Mod18 from './p3f_thick_fleece_sheep.js';
 import * as _p3Mod19 from './p3f_truffle_black_snout_piglet.js';
+import * as _p6aMod0 from './p6a_c8_rnch_double_tier_nesting_coop.js';
+import * as _p6aMod1 from './p6a_c8_rnch_dovecote_homing_perch.js';
+import * as _p6aMod2 from './p6a_c8_rnch_multi_box_cedar_apiary.js';
+import * as _p6aMod3 from './p6a_c8_rnch_slatted_wood_hay_manger.js';
+import * as _p6aMod4 from './p6a_c8_rnch_swivel_fleece_shearing_stand.js';
+import * as _p6aMod5 from './p6a_c8_rnch_warm_straw_egg_incubator.js';
 
 export const NINE_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -443,6 +449,12 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c8_rnch_snow_white_longtail_ferret: Object.freeze({ mod: _p3Mod17, creature: true, vs: 0.0075, bounds: Object.freeze({ min: Object.freeze({ x: -0.05625, y: 0.0, z: -0.4425 }), max: Object.freeze({ x: 0.05625, y: 0.2475, z: 0.4425 }) }) }),
   c8_rnch_thick_fleece_sheep: Object.freeze({ mod: _p3Mod18, creature: true, vs: 0.014, bounds: Object.freeze({ min: Object.freeze({ x: -0.245, y: 0.0, z: -0.462 }), max: Object.freeze({ x: 0.245, y: 0.714, z: 0.462 }) }) }),
   c8_rnch_truffle_black_snout_piglet: Object.freeze({ mod: _p3Mod19, creature: true, vs: 0.009, bounds: Object.freeze({ min: Object.freeze({ x: -0.1125, y: 0.0, z: -0.2835 }), max: Object.freeze({ x: 0.1125, y: 0.324, z: 0.2835 }) }) }),
+  c8_rnch_double_tier_nesting_coop: Object.freeze({ mod: _p6aMod0, vs: 0.03125, span: Object.freeze([64, 68, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.8906, y: 0, z: -0.7188 }), max: Object.freeze({ x: 0.8906, y: 2.0313, z: 0.7188 }) }) }),
+  c8_rnch_dovecote_homing_perch: Object.freeze({ mod: _p6aMod1, vs: 0.025, span: Object.freeze([84, 124, 84]), bounds: Object.freeze({ min: Object.freeze({ x: -0.7125, y: 0, z: -0.7125 }), max: Object.freeze({ x: 0.7125, y: 3.075, z: 0.7125 }) }) }),
+  c8_rnch_multi_box_cedar_apiary: Object.freeze({ mod: _p6aMod2, vs: 0.018, span: Object.freeze([112, 80, 80]), bounds: Object.freeze({ min: Object.freeze({ x: -0.9, y: 0, z: -0.513 }), max: Object.freeze({ x: 0.9, y: 1.152, z: 0.513 }) }) }),
+  c8_rnch_slatted_wood_hay_manger: Object.freeze({ mod: _p6aMod3, vs: 0.02, span: Object.freeze([116, 84, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -1, y: 0, z: -0.52 }), max: Object.freeze({ x: 1, y: 1.66, z: 0.52 }) }) }),
+  c8_rnch_swivel_fleece_shearing_stand: Object.freeze({ mod: _p6aMod4, vs: 0.03125, span: Object.freeze([68, 60, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.8906, y: 0, z: -0.7344 }), max: Object.freeze({ x: 0.8906, y: 1.8125, z: 0.7344 }) }) }),
+  c8_rnch_warm_straw_egg_incubator: Object.freeze({ mod: _p6aMod5, vs: 0.03125, span: Object.freeze([56, 52, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.6406, y: 0, z: -0.4688 }), max: Object.freeze({ x: 0.6406, y: 1.5, z: 0.4688 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

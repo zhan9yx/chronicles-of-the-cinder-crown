@@ -7,7 +7,7 @@
 // signal copper lamps, and interior damper-wheel console & climbing-rope rack.
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_dws_str_deep_vent_ladder_shaft';
 
@@ -33,20 +33,25 @@ const TOWER_MID = 132; // +7.375m mid-tower inspection gallery belt
 const TOWER_TOP = 168; // +9.625m tower parapet & copper cowl deck
 const ROOF_PEAK = 198; // +11.50m central copper vent hood peak
 
+const qPaint = (kind, hex, step = 2) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(x - (x % step), y - (y % step), z - (z % step));
+};
+
 const PALETTE = Object.freeze({
-  stoneDark: 0x34393f,
-  stoneMid: 0x4d545c,
-  stoneLight: 0x6e7680,
-  stoneTrim: 0x858d96,
-  ironDark: 0x262a30,
-  ironMid: 0x3b414a,
-  copperPipe: 0xb3643b,
-  copperBright: 0xd48455,
-  copperPatina: 0x4d7d72,
-  brassWheel: 0xc99c42,
-  timberDark: 0x4c3728,
-  timberMid: 0x6e5139,
-  ropeHemp: 0xb89d6c,
+  stoneDark: qPaint('ashlar', 0x34393f, 8),
+  stoneMid: qPaint('ashlar', 0x4d545c, 8),
+  stoneLight: qPaint('ashlar', 0x6e7680, 8),
+  stoneTrim: qPaint('ashlar', 0x858d96, 8),
+  ironDark: qPaint('metal', 0x262a30, 8),
+  ironMid: qPaint('metal', 0x3b414a, 8),
+  copperPipe: qPaint('metal', 0xb3643b, 4),
+  copperBright: qPaint('metal', 0xd48455, 4),
+  copperPatina: qPaint('metal', 0x4d7d72, 4),
+  brassWheel: paint('metal', 0xc99c42),
+  timberDark: qPaint('timber', 0x4c3728, 4),
+  timberMid: qPaint('timber', 0x6e5139, 4),
+  ropeHemp: paint('silk', 0xb89d6c),
   signalAmber: 0xffb347,
   signalGreen: 0x72e0a8,
 });

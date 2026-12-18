@@ -29,7 +29,8 @@
  */
 
 import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c5_rur_lakeside_angler_net_boathouse';
@@ -280,13 +281,10 @@ function clearBox(g, x0, x1, y0, y1, z0, z1) {
   }
 }
 
+const P_LAKE_STONE = paint('ashlar', PAL.plinthA); // lakeside_fieldstone_embankment
+
 function stoneTone(x, y, z) {
-  const course = Math.floor(y / 5);
-  const block = Math.floor((x + z + (course % 2) * 4) / 8);
-  const h = (course * 23 + block * 17) & 7;
-  if (h === 0) return PAL.quoin;
-  if (h < 4) return PAL.plinthA;
-  return PAL.plinthB;
+  return P_LAKE_STONE(x, y, z);
 }
 
 function measureOccupied(g) {

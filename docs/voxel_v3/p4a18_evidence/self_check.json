@@ -1,0 +1,67 @@
+{
+  "wave": "P4A18",
+  "session": "S4N_PHASE4",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c6_mhg_wep_redscale_katana",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_redscale_katana.js",
+      "ok": true,
+      "lod0Vertices": 8932,
+      "lod1Vertices": 2424,
+      "groundOffsetY": 0,
+      "distinctColorCount": 22,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_mhg_wep_sand_scorpion_lance",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_sand_scorpion_lance.js",
+      "ok": true,
+      "lod0Vertices": 20244,
+      "lod1Vertices": 5312,
+      "groundOffsetY": 0,
+      "distinctColorCount": 17,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_mhg_wep_sandstone_boa_bow",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_sandstone_boa_bow.js",
+      "ok": true,
+      "lod0Vertices": 10056,
+      "lod1Vertices": 2688,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_mhg_wep_silversilk_spider_bow",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_silversilk_spider_bow.js",
+      "ok": true,
+      "lod0Vertices": 12736,
+      "lod1Vertices": 4748,
+      "groundOffsetY": 0,
+      "distinctColorCount": 18,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

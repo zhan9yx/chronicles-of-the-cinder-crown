@@ -1,0 +1,13 @@
+{
+  "wave": "FIX01",
+  "track": "C",
+  "itemCount": 1,
+  "entries": [
+    {
+      "entryId": "c6_lab_boss_bronze_gate",
+      "relPath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_boss_bronze_gate.js",
+      "kind": "building",
+      "action": "fix_symmetry"
+    }
+  ]
+}

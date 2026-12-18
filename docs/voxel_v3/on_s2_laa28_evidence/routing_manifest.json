@@ -1,0 +1,31 @@
+{
+  "wave": "LAA28",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c3_as_bld_alabaster_zenith_observatory",
+      "relPath": "src/content/packs/cultures/neutral_astral_monastic_order/la30_as_bld_alabaster_zenith_observatory.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c3_as_bld_starfall_vellum_cloister_library",
+      "relPath": "src/content/packs/cultures/neutral_astral_monastic_order/la31_as_bld_starfall_vellum_cloister_library.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c3_cw_bld_pendulum_chronometer_bellhouse",
+      "relPath": "src/content/packs/cultures/neutral_clockwork_relic_expedition/la31_cw_bld_pendulum_chronometer_bellhouse.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c3_mf_bld_indigo_dyeworks_drying_pavilion",
+      "relPath": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/la32_mf_bld_indigo_dyeworks_drying_pavilion.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

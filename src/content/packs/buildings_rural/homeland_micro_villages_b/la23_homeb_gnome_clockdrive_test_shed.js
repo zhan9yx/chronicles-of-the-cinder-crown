@@ -26,7 +26,9 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, plaster, tile, brass, forged_metal, emissive_lamp via 1-voxel paint()
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_homeb_gnome_clockdrive_test_shed';
 
@@ -87,6 +89,7 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   name: '侏儒发条驱动试验棚',
   nameEn: 'Gnome Clockdrive Mechanical Test Shed',
@@ -188,7 +191,16 @@ function hash3(x, y, z) {
   return ((n ^ (n >> 16)) >>> 0) / 4294967295;
 }
 
+const PAINT_COPPER = paint('tile', PAL.copperDark);
+const PAINT_WALL = paint('plaster', PAL.wallCream);
+const PAINT_QUOIN = paint('ashlar', PAL.quoinStone);
+const PAINT_BRASS = paint('metal', PAL.brassMid);
+const PAINT_BRASS_HI = paint('metal', PAL.brassBright);
+
 function blockTone(base, x, y, z, amp = 0.05, sx = 6, sy = 4, sz = 6) {
+  if (base === PAL.copperDark) return PAINT_COPPER(x, y, z);
+  if (base === PAL.wallCream) return PAINT_WALL(x, y, z);
+  if (base === PAL.foundMid) return PAINT_QUOIN(x, y, z);
   const bx = Math.floor(x / sx);
   const by = Math.floor(y / sy);
   const bz = Math.floor(z / sz);
@@ -315,6 +327,14 @@ function buildBrassFrameShedAndRoof(g, glassPanes, clothParts) {
     if (y < 46) return blockTone(PAL.copperDark, x, y, z, 0.05);
     return blockTone(PAL.wallCream, x, y, z, 0.04);
   });
+  // ArchitecturalRelief stepped rear piers & brass porthole crown arches
+  const rearStamp = wallFrame(g, 'rear', 18);
+  for (const bx of [22, 56, 90, 124, 158]) {
+    steppedPier(rearStamp, { center: bx, base: 23, spring: 76, half: 2, stone: PAINT_QUOIN, trim: PAINT_BRASS });
+  }
+  for (const px of [39, 73, 107]) {
+    archRing(rearStamp, { center: px, spring: 60, radius: 7, thickness: 2, depth: 3, stone: PAINT_BRASS, joint: PAL.brassDark, key: PAINT_BRASS_HI });
+  }
   // Stepped exterior North stone & brass buttresses (5 ribs for crisp rear relief)
   for (const bx of [22, 56, 90, 124, 158]) {
     for (let y = 23; y <= 77; y++) {

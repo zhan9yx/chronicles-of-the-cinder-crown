@@ -1,0 +1,114 @@
+{
+  "wave": "LAA10",
+  "track": "D",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c6_guild_herb_kiln_drying_house",
+      "wave": "LAA10",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/la13_herb_kiln_drying_house.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 190724,
+        "lod1Verts": 98112,
+        "colors": 4752,
+        "sizeM": [
+          11.4375,
+          14.1875,
+          10.125
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_guild_loom_indigo_dyeworks",
+      "wave": "LAA10",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/la13_loom_indigo_dyeworks.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 301328,
+        "lod1Verts": 142248,
+        "colors": 6096,
+        "sizeM": [
+          11.0625,
+          10.4375,
+          10.4375
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_guild_stonemason_ashlar_yard",
+      "wave": "LAA10",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/la13_stonemason_ashlar_yard.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 170424,
+        "lod1Verts": 85460,
+        "colors": 4328,
+        "sizeM": [
+          13.8125,
+          9.1875,
+          10.5625
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c1_civic_emeraldbough_conservatory_herbarium",
+      "wave": "LAA10",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/la02_emeraldbough_conservatory_herbarium.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 312356,
+        "lod1Verts": 144688,
+        "colors": 4432,
+        "sizeM": [
+          11.75,
+          11.75,
+          10
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

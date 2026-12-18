@@ -32,7 +32,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, tile, timber, forged_metal (1-voxel paint())
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c4_ca_bld_blast_furnace_trip_hammer_foundry';
@@ -282,16 +283,20 @@ export const interiorMeta = Object.freeze({
  * Clean Course-Banded Material Painters (Low-Noise Greedy-Mesh Friendly)
  * ========================================================================== */
 
-function basaltCourse(x, y) {
-  return (Math.floor(y / 6) & 1) === 0 ? PAL.basaltDeep : PAL.basaltMid;
+const PAINT_BASALT_DEEP = paint('ashlar', PAL.basaltMid);
+const PAINT_BASALT_UPPER = paint('ashlar', PAL.basaltUpper);
+const PAINT_VERDIGRIS_ROOF = paint('tile', PAL.verdigrisMid);
+
+function basaltCourse(x, y, z = 0) {
+  return PAINT_BASALT_DEEP(x, y, z);
 }
 
-function basaltUpperCourse(x, y) {
-  return (Math.floor(y / 8) & 1) === 0 ? PAL.basaltMid : PAL.basaltUpper;
+function basaltUpperCourse(x, y, z = 0) {
+  return PAINT_BASALT_UPPER(x, y, z);
 }
 
-function verdigrisRoofCourse(x, y) {
-  return (Math.floor(y / 4) & 1) === 0 ? PAL.verdigrisDark : PAL.verdigrisMid;
+function verdigrisRoofCourse(x, y, z = 0) {
+  return PAINT_VERDIGRIS_ROOF(x, y, z);
 }
 
 /* ============================================================================

@@ -1,0 +1,114 @@
+{
+  "wave": "LAA21",
+  "track": "D",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c1_rural_shanty_thatch_lean_to_hovel",
+      "wave": "LAA21",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/la26_shanty_thatch_lean_to_hovel.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 186392,
+        "lod1Verts": 69068,
+        "colors": 5665,
+        "sizeM": [
+          9.4375,
+          7.6875,
+          8.25
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c5_rur_beekeeper_lavender_apiary_cottage",
+      "wave": "LAA21",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/la28_rur_beekeeper_lavender_apiary_cottage.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 193664,
+        "lod1Verts": 99064,
+        "colors": 7300,
+        "sizeM": [
+          11.125,
+          10.3125,
+          9.1875
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c5_rur_forester_antler_trophy_cabin",
+      "wave": "LAA21",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/la28_rur_forester_antler_trophy_cabin.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 229480,
+        "lod1Verts": 44144,
+        "colors": 2699,
+        "sizeM": [
+          10.375,
+          11,
+          9.125
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c1_rural_mistfen_reed_herb_drying_yard",
+      "wave": "LAA21",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/la28_rur_mistfen_reed_herb_drying_yard.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 103616,
+        "lod1Verts": 52344,
+        "colors": 2673,
+        "sizeM": [
+          10.0625,
+          9.625,
+          7.6875
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

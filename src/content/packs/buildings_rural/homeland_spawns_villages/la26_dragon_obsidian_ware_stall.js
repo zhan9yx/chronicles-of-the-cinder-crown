@@ -10,7 +10,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, lockRoof } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c6_homeland_dragon_obsidian_ware_stall';
@@ -248,18 +249,18 @@ function addEmberLamp(g, x, yTop, z, dropCells, bronzeColor, obsidianColor) {
 export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
 
-  // Palette: angular volcanic basalt + glossy dark obsidian + forged gold-bronze + crimson display cloth
-  const basaltPlinth = basaltMasonry(0x363438, 0x4b484f);
-  const basaltWall = basaltMasonry(0x46434b, 0x5c5862);
-  const ashTrim = solidTone(0x74707a);
-  const obsidianCore = solidTone(0x1f1d24);
-  const obsidianGloss = solidTone(0x302b3a);
-  const bronzeGold = solidTone(0xb68942);
-  const darkBronze = solidTone(0x7a592b);
+  // Palette: 1-voxel paint() semantic materials (ashlar, brass, forged_metal, tile, fabric)
+  const basaltPlinth = paint('ashlar', 0x403e44);
+  const basaltWall = paint('ashlar', 0x514e57);
+  const ashTrim = paint('ashlar', 0x74707a);
+  const obsidianCore = paint('ashlar', 0x1f1d24);
+  const obsidianGloss = paint('ashlar', 0x302b3a);
+  const bronzeGold = paint('metal', 0xb68942);
+  const darkBronze = paint('metal', 0x7a592b);
   const forgedIron = solidTone(0x27282c);
-  const roofObsidian = obsidianTile(0x282530);
-  const crimsonCloth = solidTone(0x882420);
-  const emberGem = solidTone(0xd96b27);
+  const roofObsidian = paint('tile', 0x282530);
+  const crimsonCloth = paint('silk', 0x882420);
+  const emberGem = paint('metal', 0xd96b27);
 
   // 1. Grounded Basalt Plinth, Obsidian Corner Bases, Counter Pedestals & Steps (100% solid to gy = 0)
   g.box(A - 6, 0, C - 6, B + 6, GRADE, D_WALL + 6, basaltPlinth);

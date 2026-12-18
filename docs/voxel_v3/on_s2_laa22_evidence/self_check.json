@@ -1,0 +1,114 @@
+{
+  "wave": "LAA22",
+  "track": "D",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c5_rur_hillside_shepherd_stonecroft",
+      "wave": "LAA22",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/la29_rur_hillside_shepherd_stonecroft.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 116592,
+        "lod1Verts": 46384,
+        "colors": 2192,
+        "sizeM": [
+          10.0625,
+          9.1875,
+          7.6875
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c5_rur_lakeside_angler_net_boathouse",
+      "wave": "LAA22",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/la29_rur_lakeside_angler_net_boathouse.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 93344,
+        "lod1Verts": 60548,
+        "colors": 1794,
+        "sizeM": [
+          12,
+          10.5625,
+          8
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c5_rur_orchard_cider_press_barn",
+      "wave": "LAA22",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/la29_rur_orchard_cider_press_barn.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 229576,
+        "lod1Verts": 48660,
+        "colors": 2693,
+        "sizeM": [
+          11.9375,
+          12.1875,
+          9.1875
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c5_rur_waterwheel_grain_mill",
+      "wave": "LAA22",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/la29_rur_waterwheel_grain_mill.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 106560,
+        "lod1Verts": 52344,
+        "colors": 2620,
+        "sizeM": [
+          10.3125,
+          9.1875,
+          7.9375
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

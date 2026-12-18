@@ -1,0 +1,638 @@
+{
+  "baselineSha": "9be5610e20ac4fd4dc69bfbba74590eb731916d0",
+  "cases": [
+    {
+      "caseId": "matrix_and_vocabulary_coverage_summary",
+      "expected": {
+        "byCohort": {
+          "expansion": 19,
+          "legacy": 30
+        },
+        "byGroup": {
+          "camp": 12,
+          "domestic": 10,
+          "wild": 27
+        },
+        "familyCount": 49,
+        "vocabularyCounts": {
+          "base": 31,
+          "conditional": 6,
+          "entries": 86,
+          "legacyWrappers": 7,
+          "primitives": 43,
+          "variants": 6
+        }
+      },
+      "input": {
+        "source": "ActivityMatrix + CreatureVocabulary"
+      }
+    },
+    {
+      "caseId": "camp_families_activity_to_primitives",
+      "expected": [
+        {
+          "cohort": "legacy",
+          "familyId": "goblin",
+          "group": "camp",
+          "signatureReactions": [
+            {
+              "activity": "offer_share",
+              "fallbackAction": null,
+              "primitive": "offer",
+              "signature": true,
+              "triggerKind": "stimulus",
+              "vocabCategory": "primitive",
+              "vocabLayer": "social"
+            }
+          ],
+          "signatureRoutines": [
+            {
+              "activity": "chat",
+              "fallbackAction": null,
+              "primitive": "speak",
+              "signature": true,
+              "triggerKind": "social",
+              "vocabCategory": "primitive",
+              "vocabLayer": "social"
+            },
+            {
+              "activity": "chat",
+              "fallbackAction": null,
+              "primitive": "nod",
+              "signature": true,
+              "triggerKind": "social",
+              "vocabCategory": "primitive",
+              "vocabLayer": "social"
+            }
+          ],
+          "social": "camp"
+        },
+        {
+          "cohort": "legacy",
+          "familyId": "lizardfolk",
+          "group": "camp",
+          "signatureReactions": [
+            {
+              "activity": "parley",
+              "fallbackAction": null,
+              "primitive": "parley",
+              "signature": true,
+              "triggerKind": "social",
+              "vocabCategory": "primitive",
+              "vocabLayer": "social"
+            }
+          ],
+          "signatureRoutines": [
+            {
+              "activity": "bask",
+              "fallbackAction": null,
+              "primitive": "bask",
+              "signature": true,
+              "triggerKind": "schedule",
+              "vocabCategory": "primitive",
+              "vocabLayer": "contact"
+            },
+            {
+              "activity": "hide",
+              "fallbackAction": null,
+              "primitive": "settle",
+              "signature": true,
+              "triggerKind": "schedule",
+              "vocabCategory": "primitive",
+              "vocabLayer": "contact"
+            }
+          ],
+          "social": "camp"
+        },
+        {
+          "cohort": "legacy",
+          "familyId": "orc",
+          "group": "camp",
+          "signatureReactions": [
+            {
+              "activity": "regroup",
+              "fallbackAction": null,
+              "primitive": "brace",
+              "signature": true,
+              "triggerKind": "stimulus",
+              "vocabCategory": "primitive",
+              "vocabLayer": "locomotion"
+            }
+          ],
+          "signatureRoutines": [
+            {
+              "activity": "muster",
+              "fallbackAction": null,
+              "primitive": "signal",
+              "signature": true,
+              "triggerKind": "schedule",
+              "vocabCategory": "primitive",
+              "vocabLayer": "social"
+            },
+            {
+              "activity": "guard_food",
+              "fallbackAction": null,
+              "primitive": "claim",
+              "signature": true,
+              "triggerKind": "schedule",
+              "vocabCategory": "primitive",
+              "vocabLayer": "social"
+            }
+          ],
+          "social": "camp"
+        },
+        {
+          "cohort": "expansion",
+          "familyId": "boarfolk",
+          "group": "camp",
+          "signatureReactions": [
+            {
+              "activity": "startle",
+              "fallbackAction": null,
+              "primitive": "startle",
+              "signature": true,
+              "triggerKind": "stimulus",
+              "vocabCategory": "primitive",
+              "vocabLayer": "contact"
+            }
+          ],
+          "signatureRoutines": [
+            {
+              "activity": "forage",
+              "fallbackAction": null,
+              "primitive": "sniff",
+              "signature": true,
+              "triggerKind": "schedule",
+              "vocabCategory": "primitive",
+              "vocabLayer": "perception"
+            },
+            {
+              "activity": "guard_food",
+              "fallbackAction": null,
+              "primitive": "claim",
+              "signature": true,
+              "triggerKind": "schedule",
+              "vocabCategory": "primitive",
+              "vocabLayer": "social"
+            }
+          ],
+          "social": "camp"
+        },
+        {
+          "cohort": "expansion",
+          "familyId": "dragonkin",
+          "group": "camp",
+          "signatureReactions": [
+            {
+              "activity": "parley",
+              "fallbackAction": null,
+              "primitive": "parley",
+              "signature": true,
+              "triggerKind": "social",
+              "vocabCategory": "primitive",
+              "vocabLayer": "social"
+            }
+          ],
+          "signatureRoutines": [
+            {
+              "activity": "bask",
+              "fallbackAction": null,
+              "primitive": "bask",
+              "signature": true,
+              "triggerKind": "schedule",
+              "vocabCategory": "primitive",
+              "vocabLayer": "contact"
+            },
+            {
+              "activity": "muster",
+              "fallbackAction": null,
+              "primitive": "signal",
+              "signature": true,
+              "triggerKind": "social",
+              "vocabCategory": "primitive",
+              "vocabLayer": "social"
+            }
+          ],
+          "social": "camp"
+        }
+      ],
+      "input": {
+        "familyIds": [
+          "goblin",
+          "lizardfolk",
+          "orc",
+          "boarfolk",
+          "dragonkin"
+        ]
+      }
+    },
+    {
+      "caseId": "wild_and_domestic_families_to_primitives",
+      "expected": [
+        {
+          "cohort": "legacy",
+          "familyId": "wolf",
+          "group": "wild",
+          "signatureReactions": [
+            {
+              "activity": "flank",
+              "fallbackAction": null,
+              "primitive": "glance",
+              "signature": true,
+              "triggerKind": "stimulus",
+              "vocabCategory": "primitive",
+              "vocabLayer": "perception"
+            }
+          ],
+          "signatureRoutines": [
+            {
+              "activity": "stalk",
+              "fallbackAction": null,
+              "primitive": "sniff",
+              "signature": true,
+              "triggerKind": "schedule",
+              "vocabCategory": "primitive",
+              "vocabLayer": "perception"
+            },
+            {
+              "activity": "drink",
+              "fallbackAction": null,
+              "primitive": "sip",
+              "signature": true,
+              "triggerKind": "schedule",
+              "vocabCategory": "primitive",
+              "vocabLayer": "contact"
+            }
+          ],
+          "social": "pack"
+        },
+        {
+          "cohort": "legacy",
+          "familyId": "bear",
+          "group": "wild",
+          "signatureReactions": [
+            {
+              "activity": "guard_cub",
+              "fallbackAction": null,
+              "primitive": "brace",
+              "signature": true,
+              "triggerKind": "stimulus",
+              "vocabCategory": "primitive",
+              "vocabLayer": "locomotion"
+            }
+          ],
+          "signatureRoutines": [
+            {
+              "activity": "scratch",
+              "fallbackAction": null,
+              "primitive": "scratch",
+              "signature": true,
+              "triggerKind": "schedule",
+              "vocabCategory": "primitive",
+              "vocabLayer": "contact"
+            },
+            {
+              "activity": "drink",
+              "fallbackAction": null,
+              "primitive": "sip",
+              "signature": true,
+              "triggerKind": "schedule",
+              "vocabCategory": "primitive",
+              "vocabLayer": "contact"
+            }
+          ],
+          "social": "solitary"
+        },
+        {
+          "cohort": "legacy",
+          "familyId": "slime",
+          "group": "wild",
+          "signatureReactions": [
+            {
+              "activity": "rebound",
+              "fallbackAction": null,
+              "primitive": "brace",
+              "signature": true,
+              "triggerKind": "stimulus",
+              "vocabCategory": "primitive",
+              "vocabLayer": "locomotion"
+            }
+          ],
+          "signatureRoutines": [
+            {
+              "activity": "drift",
+              "fallbackAction": null,
+              "primitive": "drift",
+              "signature": true,
+              "triggerKind": "schedule",
+              "vocabCategory": "primitive",
+              "vocabLayer": "locomotion"
+            },
+            {
+              "activity": "gather",
+              "fallbackAction": null,
+              "primitive": "huddle",
+              "signature": true,
+              "triggerKind": "schedule",
+              "vocabCategory": "primitive",
+              "vocabLayer": "locomotion"
+            }
+          ],
+          "social": "colony"
+        },
+        {
+          "cohort": "legacy",
+          "familyId": "giant_bat",
+          "group": "wild",
+          "signatureReactions": [
+            {
+              "activity": "avoid_light",
+              "fallbackAction": null,
+              "primitive": "turn",
+              "signature": true,
+              "triggerKind": "stimulus",
+              "vocabCategory": "primitive",
+              "vocabLayer": "locomotion"
+            }
+          ],
+          "signatureRoutines": [
+            {
+              "activity": "hang",
+              "fallbackAction": null,
+              "primitive": "hang",
+              "signature": true,
+              "triggerKind": "schedule",
+              "vocabCategory": "primitive",
+              "vocabLayer": "contact"
+            },
+            {
+              "activity": "emerge",
+              "fallbackAction": null,
+              "primitive": "fan",
+              "signature": true,
+              "triggerKind": "schedule",
+              "vocabCategory": "primitive",
+              "vocabLayer": "locomotion"
+            }
+          ],
+          "social": "colony"
+        },
+        {
+          "cohort": "legacy",
+          "familyId": "cat",
+          "group": "domestic",
+          "signatureReactions": [
+            {
+              "activity": "listen",
+              "fallbackAction": null,
+              "primitive": "listen",
+              "signature": true,
+              "triggerKind": "stimulus",
+              "vocabCategory": "primitive",
+              "vocabLayer": "perception"
+            }
+          ],
+          "signatureRoutines": [
+            {
+              "activity": "groom",
+              "fallbackAction": null,
+              "primitive": "groom",
+              "signature": true,
+              "triggerKind": "schedule",
+              "vocabCategory": "primitive",
+              "vocabLayer": "contact"
+            },
+            {
+              "activity": "bask",
+              "fallbackAction": null,
+              "primitive": "bask",
+              "signature": true,
+              "triggerKind": "schedule",
+              "vocabCategory": "primitive",
+              "vocabLayer": "contact"
+            }
+          ],
+          "social": "domestic"
+        },
+        {
+          "cohort": "legacy",
+          "familyId": "horse",
+          "group": "domestic",
+          "signatureReactions": [
+            {
+              "activity": "ridden",
+              "fallbackAction": null,
+              "primitive": "brace",
+              "signature": true,
+              "triggerKind": "bond",
+              "vocabCategory": "primitive",
+              "vocabLayer": "locomotion"
+            }
+          ],
+          "signatureRoutines": [
+            {
+              "activity": "graze",
+              "fallbackAction": null,
+              "primitive": "chew",
+              "signature": true,
+              "triggerKind": "schedule",
+              "vocabCategory": "primitive",
+              "vocabLayer": "contact"
+            },
+            {
+              "activity": "trot",
+              "fallbackAction": null,
+              "primitive": "trot",
+              "signature": true,
+              "triggerKind": "schedule",
+              "vocabCategory": "conditional",
+              "vocabLayer": "locomotion"
+            }
+          ],
+          "social": "domestic"
+        },
+        {
+          "cohort": "legacy",
+          "familyId": "donkey",
+          "group": "domestic",
+          "signatureReactions": [
+            {
+              "activity": "refuse",
+              "fallbackAction": null,
+              "primitive": "refuse",
+              "signature": true,
+              "triggerKind": "stimulus",
+              "vocabCategory": "primitive",
+              "vocabLayer": "locomotion"
+            }
+          ],
+          "signatureRoutines": [
+            {
+              "activity": "carry",
+              "fallbackAction": null,
+              "primitive": "pull",
+              "signature": true,
+              "triggerKind": "bond",
+              "vocabCategory": "primitive",
+              "vocabLayer": "locomotion"
+            },
+            {
+              "activity": "unload",
+              "fallbackAction": null,
+              "primitive": "unload",
+              "signature": true,
+              "triggerKind": "bond",
+              "vocabCategory": "primitive",
+              "vocabLayer": "contact"
+            }
+          ],
+          "social": "domestic"
+        },
+        {
+          "cohort": "legacy",
+          "familyId": "cattle",
+          "group": "domestic",
+          "signatureReactions": [
+            {
+              "activity": "drink",
+              "fallbackAction": null,
+              "primitive": "sip",
+              "signature": true,
+              "triggerKind": "stimulus",
+              "vocabCategory": "primitive",
+              "vocabLayer": "contact"
+            }
+          ],
+          "signatureRoutines": [
+            {
+              "activity": "ruminate",
+              "fallbackAction": null,
+              "primitive": "ruminate",
+              "signature": true,
+              "triggerKind": "schedule",
+              "vocabCategory": "primitive",
+              "vocabLayer": "contact"
+            },
+            {
+              "activity": "plow",
+              "fallbackAction": null,
+              "primitive": "pull",
+              "signature": true,
+              "triggerKind": "bond",
+              "vocabCategory": "primitive",
+              "vocabLayer": "locomotion"
+            }
+          ],
+          "social": "domestic"
+        }
+      ],
+      "input": {
+        "familyIds": [
+          "wolf",
+          "bear",
+          "slime",
+          "giant_bat",
+          "cat",
+          "horse",
+          "donkey",
+          "cattle"
+        ]
+      }
+    },
+    {
+      "caseId": "action_aliases_and_archetype_actions",
+      "expected": {
+        "aliases": {
+          "bite": "attack_bite",
+          "breach_slam": "attack_breach_slam",
+          "breath_fire": "attack_breath",
+          "tail_sweep": "attack_tail_sweep"
+        },
+        "avianWingedActions": [
+          "idle",
+          "walk",
+          "run",
+          "attack",
+          "special",
+          "hit_flinch",
+          "stagger",
+          "sleep",
+          "death"
+        ],
+        "baseActionCount": 31,
+        "bipedActions": [
+          "idle",
+          "walk",
+          "run",
+          "attack",
+          "special",
+          "backstep",
+          "attack_charge",
+          "attack_stomp",
+          "roar",
+          "hit_flinch",
+          "stagger",
+          "sleep",
+          "death"
+        ],
+        "quadrupedWolfActions": [
+          "idle",
+          "walk",
+          "run",
+          "attack",
+          "special",
+          "prowl",
+          "backstep",
+          "attack_bite",
+          "attack_pounce",
+          "roar",
+          "attack_tail_sweep",
+          "hit_flinch",
+          "stagger",
+          "sleep",
+          "death"
+        ],
+        "unknownDeclaredRejected": true
+      },
+      "input": {
+        "archetypes": [
+          {
+            "id": "goblin",
+            "nodes": [
+              "torso"
+            ],
+            "type": "biped"
+          },
+          {
+            "id": "wolf",
+            "nodes": [
+              "tail_0"
+            ],
+            "type": "quadruped"
+          },
+          {
+            "id": "sparrow",
+            "nodes": [
+              "wing_L"
+            ],
+            "type": "avian_winged"
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "vocabulary_reject_unknown_action_and_family",
+      "expected": {
+        "isKnownAction": false,
+        "unknownCategory": null,
+        "unknownFamilyPresent": false
+      },
+      "input": {
+        "unknownAction": "fly_to_moon",
+        "unknownFamily": "mythic_void_whale"
+      }
+    }
+  ],
+  "module": "creature_activity_matrix",
+  "status": "recorded"
+}

@@ -1,0 +1,114 @@
+{
+  "wave": "LAA06",
+  "track": "D",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c9_cap_wb_living_bough_gatehouse",
+      "wave": "LAA06",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la11_living_bough_gatehouse.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 261152,
+        "lod1Verts": 105756,
+        "colors": 6701,
+        "sizeM": [
+          10.4375,
+          11.3125,
+          7.3125
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_cap_wb_spring_lyric_stage",
+      "wave": "LAA06",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la11_spring_lyric_stage.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 234852,
+        "lod1Verts": 87468,
+        "colors": 8507,
+        "sizeM": [
+          10.3125,
+          9.5,
+          8.9375
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_cap_iv_veinsilver_assay_vault",
+      "wave": "LAA06",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la11_veinsilver_assay_vault.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 240908,
+        "lod1Verts": 94860,
+        "colors": 4593,
+        "sizeM": [
+          9.6875,
+          10.375,
+          8.3125
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_cap_iv_waterwheel_furnace_arch",
+      "wave": "LAA06",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la11_waterwheel_furnace_arch.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 334584,
+        "lod1Verts": 156096,
+        "colors": 5390,
+        "sizeM": [
+          14.6875,
+          13.4375,
+          9.6875
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

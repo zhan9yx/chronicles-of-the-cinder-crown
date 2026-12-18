@@ -23,7 +23,7 @@
  * smooth Three.js primitives, zero fake `emissive_glass` voxels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_lumber_t1';
@@ -171,27 +171,27 @@ export const interiorMeta = Object.freeze({
 
 // Frontier Territory Forestry & Timber-Shed Palette
 const PAL = Object.freeze({
-  stoneDeep: 0x45474a,
-  stoneMid: 0x66686a,
-  stoneLight: 0x87898a,
-  cobbleLight: 0x9c9a92,
-  wattlePlaster: 0xd9cdb8,
-  wattleShade: 0xc4b59c,
-  barkDark: 0x473120,
-  oakDark: 0x543822,
-  oakMid: 0x734e30,
-  oakLight: 0x996b42,
-  pinePlank: 0xb88958,
-  logEndgrain: 0xd4aa74,
-  sawdustGold: 0xdeb96c,
-  shingleA: 0x6e4a2e,
-  shingleB: 0x5c3c24,
-  shingleRidge: 0x422b19,
+  stoneDeep: paint('ashlar', 0x45474a),
+  stoneMid: paint('ashlar', 0x66686a),
+  stoneLight: paint('ashlar', 0x87898a),
+  cobbleLight: paint('ashlar', 0x9c9a92),
+  wattlePlaster: paint('plaster', 0xd9cdb8),
+  wattleShade: paint('plaster', 0xc4b59c),
+  barkDark: paint('timber', 0x473120),
+  oakDark: paint('timber', 0x543822),
+  oakMid: paint('timber', 0x734e30),
+  oakLight: paint('timber', 0x996b42),
+  pinePlank: paint('timber', 0xb88958),
+  logEndgrain: paint('endgrain', 0xd4aa74),
+  sawdustGold: paint('thatch', 0xdeb96c),
+  shingleA: paint('tile', 0x6e4a2e),
+  shingleB: paint('tile', 0x5c3c24),
+  shingleRidge: paint('timber', 0x422b19),
   forestGreen: 0x355c3e,
   canvasCream: 0xd1c2a3,
-  ironDark: 0x2d323b,
-  steelBlade: 0x8d97a6,
-  brassMid: 0xb88b3a,
+  ironDark: paint('metal', 0x2d323b),
+  steelBlade: paint('metal', 0x8d97a6),
+  brassMid: paint('metal', 0xb88b3a),
   emberGlow: 0xff8a2b,
   lampGlow: 0xfff0c2,
 });

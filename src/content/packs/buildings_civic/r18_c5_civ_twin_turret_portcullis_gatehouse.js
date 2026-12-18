@@ -15,16 +15,35 @@
  */
 
 import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c5_civ_twin_turret_portcullis_gatehouse';
 
-const VS = 5 / 64; // 0.078125m
+const VS = 1 / 16; // 0.0625m Track B
+const OLD_VS = 5 / 64; // 0.078125m legacy unit
+const S = OLD_VS / VS; // 1.25
+const sc = (v) => Math.round(v * S);
 const W = 216;
 const H = 180;
 const D = 152;
 const CX = W * 0.5;
 const CZ = D * 0.5;
+
+function makeScaledGrid(g) {
+  const lo = (v) => Math.round(v * S);
+  const hi = (v) => Math.round((v + 1) * S) - 1;
+  return {
+    box(x0, y0, z0, x1, y1, z1, col, mat) {
+      g.box(lo(Math.min(x0, x1)), lo(Math.min(y0, y1)), lo(Math.min(z0, z1)),
+            hi(Math.max(x0, x1)), hi(Math.max(y0, y1)), hi(Math.max(z0, z1)), col, mat);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      g.clearBox(lo(Math.min(x0, x1)), lo(Math.min(y0, y1)), lo(Math.min(z0, z1)),
+                 hi(Math.max(x0, x1)), hi(Math.max(y0, y1)), hi(Math.max(z0, z1)));
+    },
+  };
+}
 
 const A = 16;
 const B = 200;
@@ -38,19 +57,19 @@ const FLOOR2 = 54; // 4.21875m (story 1 clear height 50 cells = 3.90625m)
 const PLATE = 102; // 7.96875m (story 2 clear height 46 cells = 3.59375m)
 
 const round4 = (v) => Math.round(v * 10000) / 10000;
-const wx = (vx) => round4((vx - CX) * VS);
-const wy = (vy) => round4(vy * VS);
-const wz = (vz) => round4((vz - CZ) * VS);
+const wx = (vx) => round4((vx - CX) * OLD_VS);
+const wy = (vy) => round4(vy * OLD_VS);
+const wz = (vz) => round4((vz - CZ) * OLD_VS);
 
 export const facadePlan = Object.freeze({
-  a: A,
-  b: B,
-  c: C,
-  d: D_WALL,
-  mid: MID,
-  grade: GRADE,
-  floor2: FLOOR2,
-  plate: PLATE,
+  a: sc(A),
+  b: sc(B),
+  c: sc(C),
+  d: sc(D_WALL),
+  mid: sc(MID),
+  grade: sc(GRADE),
+  floor2: sc(FLOOR2),
+  plate: sc(PLATE),
   stories: 2,
 });
 
@@ -63,10 +82,10 @@ export const spec = Object.freeze({
   category: 'building',
   stories: 2,
   voxelSizeMeters: VS,
-  grid: Object.freeze({ sx: W, sy: H, sz: D }),
-  grade: GRADE,
-  plate: PLATE,
-  plan: Object.freeze([A, B, C, D_WALL]),
+  grid: Object.freeze({ sx: sc(W), sy: sc(H), sz: sc(D) }),
+  grade: sc(GRADE),
+  plate: sc(PLATE),
+  plan: Object.freeze([sc(A), sc(B), sc(C), sc(D_WALL)]),
   minY: 0,
   bounds: Object.freeze({
     min: Object.freeze({ x: wx(14), y: 0, z: wz(30) }),
@@ -86,8 +105,8 @@ export const spec = Object.freeze({
   ]),
 });
 
-const STORY1_H = round4((FLOOR2 - 2 - FLOOR1_TOP) * VS); // 3.9063m
-const STORY2_H = round4((PLATE - 2 - FLOOR2) * VS); // 3.5938m
+const STORY1_H = round4((FLOOR2 - 2 - FLOOR1_TOP) * OLD_VS); // 3.9063m
+const STORY2_H = round4((PLATE - 2 - FLOOR2) * OLD_VS); // 3.5938m
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
@@ -98,8 +117,8 @@ export const interiorMeta = Object.freeze({
     x: wx(MID),
     y: wy(FLOOR1_TOP),
     z: wz(D_WALL),
-    widthM: round4(37 * VS), // 2.8906m >= 2.0m
-    heightM: round4(37 * VS), // 2.8906m >= 2.6m (arch apex 3.4375m)
+    widthM: round4(37 * OLD_VS), // 2.8906m >= 2.0m
+    heightM: round4(37 * OLD_VS), // 2.8906m >= 2.6m (arch apex 3.4375m)
   }),
   rooms: Object.freeze([
     Object.freeze({
@@ -109,7 +128,7 @@ export const interiorMeta = Object.freeze({
       floorY: wy(FLOOR1_TOP),
       ceiling: STORY1_H,
       center: Object.freeze({ x: wx(MID), z: wz(CZ) }),
-      halfExtents: Object.freeze({ x: round4(46 * VS), z: round4(38 * VS) }),
+      halfExtents: Object.freeze({ x: round4(46 * OLD_VS), z: round4(38 * OLD_VS) }),
     }),
     Object.freeze({
       roomId: 2,
@@ -118,7 +137,7 @@ export const interiorMeta = Object.freeze({
       floorY: wy(FLOOR2),
       ceiling: STORY2_H,
       center: Object.freeze({ x: wx(MID), z: wz(CZ) }),
-      halfExtents: Object.freeze({ x: round4(46 * VS), z: round4(38 * VS) }),
+      halfExtents: Object.freeze({ x: round4(46 * OLD_VS), z: round4(38 * OLD_VS) }),
     }),
   ]),
 });
@@ -294,18 +313,21 @@ export const atomicSpec = Object.freeze({
 });
 
 function coursedAshlar(lowHex, highHex) {
-  const midHex = shadeColorHex(highHex, 0.94);
+  const lowP = paint('ashlar', lowHex); // semantic: stone
+  const midP = paint('ashlar', shadeColorHex(highHex, 0.94)); // semantic: ashlar
+  const highP = paint('ashlar', highHex); // semantic: ashlar
   return (x, y, z) => {
     const row = y >> 3;
     const col = (x + z + (row & 1 ? 8 : 0)) >> 4;
     const idx = (row + col) & 3;
-    return idx === 0 ? lowHex : idx === 2 ? highHex : midHex;
+    return (idx === 0 ? lowP : idx === 2 ? highP : midP)(x, y, z);
   };
 }
 
 function copperBand(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.91);
-  return (_x, y) => ((y >> 2) & 1 ? baseHex : lo);
+  const hiP = paint('metal', baseHex); // semantic: brass
+  const loHex = shadeColorHex(baseHex, 0.91); // semantic: brass
+  return (x, y, z) => ((y >> 2) & 1 ? hiP(x, y, z) : loHex);
 }
 
 function alignBuffersToY(buffers, targetMinY = 0) {
@@ -334,9 +356,10 @@ function alignBuffersToY(buffers, targetMinY = 0) {
 
 function buildPortcullisChildMesh(effectiveCtx) {
   const name = 'gatehouse_iron_portcullis';
-  const pg = grid(38, 16, 6, VS);
-  const iron = 0x262b32;
-  const spike = 0x4c5561;
+  const realPg = grid(sc(38), sc(16), sc(6), VS);
+  const pg = makeScaledGrid(realPg);
+  const iron = paint('metal', 0x262b32); // semantic: forged_metal
+  const spike = paint('metal', 0x4c5561); // semantic: forged_metal
 
   // Heavy horizontal iron crossbars
   pg.box(1, 13, 2, 37, 15, 4, iron, 'forged_metal');
@@ -348,7 +371,7 @@ function buildPortcullisChildMesh(effectiveCtx) {
     pg.box(gx, 0, 2, gx + 1, 2, 4, spike, 'forged_metal');
   }
 
-  const subHandle = finish(name, pg, effectiveCtx, {});
+  const subHandle = finish(name, realPg, effectiveCtx, {});
   const buffers = subHandle.object3D?.buffers ?? [];
   // Stowed cleanly in upper arch pocket (y=46..62) so carriage tunnel (y=2..45) is 100% clear
   const tx = wx(MID);
@@ -377,10 +400,11 @@ function buildPortcullisChildMesh(effectiveCtx) {
 
 function buildWinchDrumChildMesh(effectiveCtx) {
   const name = 'portcullis_winch_drum';
-  const wg = grid(26, 12, 12, VS);
-  const oak = 0x5c3e26;
-  const iron = 0x2a3038;
-  const brass = 0xc99c42;
+  const realWg = grid(sc(26), sc(12), sc(12), VS);
+  const wg = makeScaledGrid(realWg);
+  const oak = paint('timber', 0x5c3e26); // semantic: timber
+  const iron = paint('metal', 0x2a3038); // semantic: forged_metal
+  const brass = paint('metal', 0xc99c42); // semantic: brass
 
   // Horizontal timber chain drum & forged-iron axle
   wg.box(4, 3, 3, 22, 9, 9, oak);
@@ -391,7 +415,7 @@ function buildWinchDrumChildMesh(effectiveCtx) {
   // Brass crank handle bars
   wg.box(23, 4, 2, 25, 8, 10, brass, 'forged_metal');
 
-  const subHandle = finish(name, wg, effectiveCtx, {});
+  const subHandle = finish(name, realWg, effectiveCtx, {});
   const buffers = subHandle.object3D?.buffers ?? [];
   // Mounted inside Story 2 winch hall at y=58..70, z=106
   const tx = wx(MID);
@@ -477,15 +501,17 @@ export function build(idOrThree = entryId, ctx = {}) {
     lodLevel: ctx.lodLevel ?? ctx.lod ?? 0,
   };
 
-  const g = grid(W, H, D, VS);
+  const realG = grid(sc(W), sc(H), sc(D), VS);
+  const g = makeScaledGrid(realG);
 
-  const plinthStone = coursedAshlar(0x5a6069, 0x737982);
-  const wallStone = coursedAshlar(0x8a9099, 0xa5abb5);
-  const floorStone = 0x7a7f87;
-  const oakTimber = 0x5c3e26;
-  const forgedIron = 0x262b32;
-  const copperRoof = copperBand(0x3f7562);
-  const brassAccent = 0xc99c42;
+  // Per-voxel 0.0625m surface craft shaders (aligned to semantic_material_table.json)
+  const plinthStone = shadeColorHex(0x636972, 1.0); // semantic: stone
+  const wallStone = coursedAshlar(0x8a9099, 0xa5abb5); // semantic: ashlar
+  const floorStone = 0x7a7f87; // semantic: ashlar
+  const oakTimber = 0x5c3e26; // semantic: timber
+  const forgedIron = paint('metal', 0x262b32); // semantic: forged_metal
+  const copperRoof = copperBand(0x3f7562); // semantic: brass
+  const brassAccent = paint('metal', 0xc99c42); // semantic: brass
 
   const glassSpecs = [];
 
@@ -535,7 +561,7 @@ export function build(idOrThree = entryId, ctx = {}) {
       g.box(wxCenter, FLOOR2 + 12, wallZ + inwardSign, wxCenter, FLOOR2 + 30, wallZ + inwardSign, forgedIron, 'forged_metal');
       glassSpecs.push({
         position: [wx(wxCenter + 0.5), wy(FLOOR2 + 21), wz(wallZ + inwardSign * 2 + 0.5)],
-        size: [round4(13 * VS), round4(18 * VS)],
+        size: [round4(13 * OLD_VS), round4(18 * OLD_VS)],
         rotation: [0, 0, 0],
         tint: 0xc4d8e4,
       });
@@ -584,6 +610,32 @@ export function build(idOrThree = entryId, ctx = {}) {
   g.clearBox(56, FLOOR2, 70, 68, FLOOR2 + 28, 84);
   g.clearBox(148, FLOOR2, 70, 160, FLOOR2 + 28, 84);
 
+  // Track B ArchitecturalRelief carved arch rings & flanking stepped piers on real 0.0625m grid
+  const wfSouth = wallFrame(realG, 'front', sc(D_WALL) + 1);
+  const wfNorth = wallFrame(realG, 'rear', sc(C));
+  for (const wf of [wfSouth, wfNorth]) {
+    archRing(wf, {
+      center: sc(MID),
+      spring: sc(38),
+      radius: sc(18),
+      thickness: 6,
+      depth: 5,
+      stone: plinthStone,
+      joint: forgedIron,
+      key: brassAccent,
+    });
+    for (const px of [MID - 24, MID + 24]) {
+      steppedPier(wf, {
+        center: sc(px),
+        base: 0,
+        spring: sc(PLATE) - 4,
+        half: 4,
+        stone: plinthStone,
+        trim: wallStone,
+      });
+    }
+  }
+
   // 7. Four forged-iron defense banner crossbars on the twin octagonal turrets
   const bannerAnchors = [
     { x: 34, y: 94, z: CZ + 26, tint: 0x8f2822, w: 0.9, h: 2.3 },
@@ -595,7 +647,7 @@ export function build(idOrThree = entryId, ctx = {}) {
     g.box(b.x - 4, b.y, b.z - 2, b.x + 4, b.y + 1, b.z + 1, forgedIron, 'forged_metal');
   }
 
-  ctx.inspectGrid?.(g, 'root');
+  ctx.inspectGrid?.(realG, 'root');
 
   const glassPanes = Object.freeze(
     glassSpecs.map((s) =>
@@ -621,7 +673,7 @@ export function build(idOrThree = entryId, ctx = {}) {
     )
   );
 
-  const handle = finish(buildId, g, effectiveCtx, {
+  const handle = finish(buildId, realG, effectiveCtx, {
     interiorMode: 'procedural',
     spec,
     facadePlan,

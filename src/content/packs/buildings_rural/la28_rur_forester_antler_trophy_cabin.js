@@ -16,7 +16,8 @@
  * zero baked water voxels, zero smooth Three.js primitives, zero fake emissive glass voxels.
  */
 
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, wallFrame } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c5_rur_forester_antler_trophy_cabin';
@@ -242,23 +243,23 @@ function buildAntlerTrophy(g, cx, cy, zPlane, scale, antlerC, plaqueC, ironC) {
 function buildForesterCabin(g, ctx = {}) {
   const coarse = (ctx.lodLevel || 0) >= 1;
 
-  // Woodland Pine Log, Fieldstone & Snow-Stag Antler Palette (from mastercraftPart1.js)
+  // Woodland Pine Log, Fieldstone & Snow-Stag Antler Palette (1-voxel paint(): ashlar, timber, tile, thatch)
   const plinthStone = coarse ? 0x373b42 : stoneBand(0x373b42, 0x2b2f36, 8, 5);
-  const wainscotStone = coarse ? 0x4b5059 : stoneBand(0x4b5059, 0x3e434b, 8, 5);
+  const wainscotStone = coarse ? 0x4b5059 : paint('ashlar', 0x4b5059);
   const quoinStone = 0x5e6470;
-  const logWall = coarse ? 0x7c5c40 : logCourseBand(0x7c5c40, 0x876548, 0x4d3724);
+  const logWall = coarse ? 0x7c5c40 : paint('timber', 0x7c5c40);
   const logEndgrain = 0x9e7c58;
   const timberDark = 0x332115;
   const plankWood = coarse ? 0x6f4e34 : plankBand(0x6f4e34, 0x5e412b, 6);
-  const roofShingle = coarse ? 0x3d4d42 : shingleBand(0x3d4d42, 0x2a362e, 0x4f6b4b);
-  const shutterGreen = 0x2d4f3c;
-  const hearthBrick = 0x734438;
+  const roofShingle = coarse ? 0x3d4d42 : paint('tile', 0x3d4d42);
+  const shutterGreen = paint('timber', 0x2d4f3c);
+  const hearthBrick = paint('ashlar', 0x734438);
   const antlerBone = 0xf0eadc;
   const ironDark = 0x2b2f36;
   const lampWarm = 0xffc864;
   const emberGlow = 0xff7a2f;
-  const hideTan = 0xa8764c;
-  const mossGreen = 0x496645;
+  const hideTan = paint('silk', 0xa8764c);
+  const mossGreen = paint('thatch', 0x496645);
 
   // =========================================================================
   // 1. DEEP GROUNDED FIELDSTONE PLINTH & FRONT COVERED PORCH DECK

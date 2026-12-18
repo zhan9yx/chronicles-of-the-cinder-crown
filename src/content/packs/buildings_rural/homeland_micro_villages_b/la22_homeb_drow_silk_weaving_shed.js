@@ -26,7 +26,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, tile, metal, silk, emissive_lamp via 1-voxel paint()
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_homeb_drow_silk_weaving_shed';
@@ -132,6 +133,7 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   ownerNum: 752,
   name: '蛛丝织造棚',
@@ -233,22 +235,19 @@ function clearBox(g, x0, x1, y0, y1, z0, z1) {
   }
 }
 
+const PAINT_BASALT = paint('ashlar', PAL.plinthA);
+const PAINT_WALL = paint('ashlar', PAL.wallPrimary);
+
 function basaltTone(x, y, z) {
   const course = Math.floor(y / 5);
   const block = Math.floor((x + z + (course % 2) * 4) / 8);
   const h = (course * 29 + block * 17) & 7;
   if (h === 0) return PAL.mossPlinth;
-  if (h < 4) return PAL.plinthA;
-  return PAL.plinthB;
+  return PAINT_BASALT(x, y, z);
 }
 
 function wallTone(x, y, z) {
-  const course = Math.floor(y / 5);
-  const block = Math.floor((x + z + (course % 2) * 3) / 7);
-  const h = (course * 19 + block * 11) & 7;
-  if (h === 0) return PAL.plinthTrim;
-  if (h < 5) return PAL.wallPrimary;
-  return PAL.wallSecondary;
+  return PAINT_WALL(x, y, z);
 }
 
 function measureOccupied(g) {

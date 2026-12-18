@@ -20,7 +20,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c10_run_summit_brass_observatory';
 
@@ -235,9 +236,29 @@ function blockTone(base, x, y, z, amp = 0.05, sx = 10, sy = 6, sz = 10) {
   return shadeColorHex(base, 1 + delta);
 }
 
+// Semantic material surface craft (1-voxel native sampling):
+// stone_masonry: granite*, starSlate*; foliage_moss: moss, lichen; forged_metal: brass*, verdigris*, copper, iron
+const SURF = Object.freeze({
+  graniteDark: paint('ashlar', PAL.graniteDark),
+  graniteBase: paint('ashlar', PAL.graniteBase),
+  graniteMid: paint('ashlar', PAL.graniteMid),
+  graniteWhite: paint('ashlar', PAL.graniteWhite),
+  graniteTrim: paint('ashlar', PAL.graniteTrim),
+  starSlate: paint('tile', PAL.starSlate),
+  starSlateLight: paint('tile', PAL.starSlateLight),
+  moss: paint('fur', PAL.moss),
+  lichen: paint('fur', PAL.lichen),
+  brass: paint('metal', PAL.brass),
+  brassDark: paint('metal', PAL.brassDark),
+  verdigris: paint('metal', PAL.verdigris),
+  verdigrisDark: paint('metal', PAL.verdigrisDark),
+  copper: paint('metal', PAL.copper),
+  iron: paint('metal', PAL.iron),
+});
+
 function setVox(g, x, y, z, col, mat = null) {
   if (x < 0 || x >= GX || y < 0 || y >= GY || z < 0 || z >= GZ) return;
-  g.set(x, y, z, col, mat);
+  g.set(x, y, z, typeof col === 'function' ? col(x, y, z) : col, mat);
 }
 
 function fillBox(g, x0, y0, z0, x1, y1, z1, colOrFn, mat = null) {
@@ -283,17 +304,17 @@ function stoneFn(base, sx = 10, sy = 6, sz = 10) {
   return (x, y, z) => blockTone(base, x, y, z, 0.055, sx, sy, sz);
 }
 
-const sGraniteDark = stoneFn(PAL.graniteDark, 12, 6, 12);
-const sGraniteBase = stoneFn(PAL.graniteBase, 12, 6, 12);
-const sGraniteMid = stoneFn(PAL.graniteMid, 10, 6, 10);
-const sGraniteWhite = stoneFn(PAL.graniteWhite, 10, 6, 10);
-const sSlate = stoneFn(PAL.starSlate, 12, 6, 12);
-const sMoss = stoneFn(PAL.moss, 6, 4, 6);
+const sGraniteDark = SURF.graniteDark;
+const sGraniteBase = SURF.graniteBase;
+const sGraniteMid = SURF.graniteMid;
+const sGraniteWhite = SURF.graniteWhite;
+const sSlate = SURF.starSlate;
+const sMoss = SURF.moss;
 
 function slateDeckFn(x, z) {
   const tx = Math.floor(x / 10);
   const tz = Math.floor(z / 10);
-  return (tx + tz) % 2 === 0 ? PAL.starSlate : PAL.starSlateLight;
+  return (tx + tz) % 2 === 0 ? SURF.starSlate(x, 20, z) : SURF.starSlateLight(x, 20, z);
 }
 
 function buildSubterraneanPlinthAndLowerTerrace(g) {
@@ -304,11 +325,11 @@ function buildSubterraneanPlinthAndLowerTerrace(g) {
       if (oct > 72) continue;
       for (let y = 0; y <= GRADE + 3; y += 1) {
         if (y === GRADE + 3) {
-          setVox(g, x, y, z, oct >= 69 ? PAL.graniteMid : slateDeckFn(x, z));
+          setVox(g, x, y, z, oct >= 69 ? SURF.graniteMid : slateDeckFn(x, z));
         } else if (y >= GRADE) {
-          setVox(g, x, y, z, PAL.graniteBase);
+          setVox(g, x, y, z, SURF.graniteBase);
         } else {
-          setVox(g, x, y, z, y < 6 ? PAL.graniteDark : PAL.graniteBase);
+          setVox(g, x, y, z, y < 6 ? SURF.graniteDark : SURF.graniteBase);
         }
       }
     }
@@ -324,7 +345,7 @@ function buildSubterraneanPlinthAndLowerTerrace(g) {
   // Cheek-wall entrance piers with everlasting astral braziers
   for (const bx of [61, 115]) {
     fillBox(g, bx - 3, GRADE + 4, 152, bx + 3, GRADE + 16, 158, sGraniteWhite);
-    fillBox(g, bx - 4, GRADE + 17, 151, bx + 4, GRADE + 19, 159, PAL.verdigris, MAT_METAL);
+    fillBox(g, bx - 4, GRADE + 17, 151, bx + 4, GRADE + 19, 159, SURF.verdigris, MAT_METAL);
     fillBox(g, bx - 2, GRADE + 20, 153, bx + 2, GRADE + 23, 157, PAL.starGlow, MAT_LAMP);
   }
 
@@ -334,7 +355,7 @@ function buildSubterraneanPlinthAndLowerTerrace(g) {
     for (let r = 56; r <= 68; r += 1) {
       const ix = Math.round(CX + Math.cos(rad) * r);
       const iz = Math.round(CZ + Math.sin(rad) * r);
-      setVox(g, ix, GRADE + 3, iz, PAL.brass, MAT_METAL);
+      setVox(g, ix, GRADE + 3, iz, SURF.brass, MAT_METAL);
     }
   }
 }
@@ -351,11 +372,11 @@ function buildOctagonalDrumHearthAndStair(g, glassList) {
         if (oct > rOut) continue;
         // Solid upper star-deck floor slab at y = DECK_Y - 2 .. DECK_Y
         if (y >= DECK_Y - 2) {
-          setVox(g, x, y, z, y === DECK_Y ? (oct >= 52 ? PAL.graniteWhite : slateDeckFn(x, z)) : PAL.graniteMid);
+          setVox(g, x, y, z, y === DECK_Y ? (oct >= 52 ? SURF.graniteWhite : slateDeckFn(x, z)) : SURF.graniteMid);
           continue;
         }
         if (oct < 42) continue;
-        setVox(g, x, y, z, isBand ? PAL.graniteMid : sGraniteWhite(x, y, z));
+        setVox(g, x, y, z, isBand ? SURF.graniteMid : sGraniteWhite(x, y, z));
       }
     }
   }
@@ -367,7 +388,7 @@ function buildOctagonalDrumHearthAndStair(g, glassList) {
     const pz = Math.round(CZ + Math.sin(ang) * 56);
     fillBox(g, px - 3, floorY, pz - 3, px + 3, DECK_Y, pz + 3, sGraniteWhite);
     fillBox(g, px - 4, floorY, pz - 4, px + 4, floorY + 4, pz + 4, sGraniteMid);
-    fillBox(g, px - 4, DECK_Y - 4, pz - 4, px + 4, DECK_Y, pz + 4, PAL.graniteTrim);
+    fillBox(g, px - 4, DECK_Y - 4, pz - 4, px + 4, DECK_Y, pz + 4, SURF.graniteTrim);
   }
   for (let k = 0; k < 4; k += 1) {
     const diag = Math.PI * 0.25 + k * (Math.PI * 0.5);
@@ -376,7 +397,7 @@ function buildOctagonalDrumHearthAndStair(g, glassList) {
     clearBox(g, nx - 4, floorY + 10, nz - 4, nx + 4, floorY + 38, nz + 4);
     const mx = Math.round(CX + Math.cos(diag) * 48);
     const mz = Math.round(CZ + Math.sin(diag) * 48);
-    fillBox(g, mx - 2, floorY + 22, mz - 2, mx + 2, floorY + 30, mz + 2, PAL.brass, MAT_METAL);
+    fillBox(g, mx - 2, floorY + 22, mz - 2, mx + 2, floorY + 30, mz + 2, SURF.brass, MAT_METAL);
     glassList.push({
       center: [toX(nx), toY(floorY + 24), toZ(nz)],
       size: [0.5, 1.5, 0.04],
@@ -399,6 +420,23 @@ function buildOctagonalDrumHearthAndStair(g, glassList) {
       clearBox(g, CX + 20, y, CZ - halfE, 152, y, CZ + halfE);
     }
   }
+  // ArchitecturalRelief cardinal drum portal arches & engaged stepped piers
+  const southFrame = wallFrame(g, 'front', CZ + 54);
+  const northFrame = wallFrame(g, 'rear', CZ - 54);
+  const eastFrame = wallFrame(g, 'right', CX + 54);
+  const westFrame = wallFrame(g, 'left', CX - 54);
+  archRing(southFrame, { center: CX, spring: archTop - 16, radius: 16, thickness: 3, depth: 4, stone: SURF.graniteTrim, joint: SURF.graniteDark, key: SURF.brass });
+  archRing(northFrame, { center: CX, spring: archTop - 16, radius: 16, thickness: 3, depth: 4, stone: SURF.graniteTrim, joint: SURF.graniteDark, key: SURF.brass });
+  archRing(eastFrame, { center: CZ, spring: archTop - 16, radius: 13, thickness: 3, depth: 4, stone: SURF.graniteTrim, joint: SURF.graniteDark, key: SURF.verdigris });
+  for (const u of [CX - 22, CX + 22]) {
+    steppedPier(southFrame, { center: u, base: floorY, spring: DECK_Y - 4, half: 3, stone: SURF.graniteMid, trim: SURF.graniteDark });
+    steppedPier(northFrame, { center: u, base: floorY, spring: DECK_Y - 4, half: 3, stone: SURF.graniteMid, trim: SURF.graniteDark });
+  }
+  for (const u of [CZ - 20, CZ + 20]) {
+    steppedPier(eastFrame, { center: u, base: floorY, spring: DECK_Y - 4, half: 3, stone: SURF.graniteMid, trim: SURF.graniteDark });
+    steppedPier(westFrame, { center: u, base: floorY, spring: DECK_Y - 4, half: 3, stone: SURF.graniteMid, trim: SURF.graniteDark });
+  }
+
   // Molded stone archivolts framing South & North entrances
   fillBox(g, CX - 19, floorY, 138, CX - 16, archTop - 10, 142, sGraniteMid);
   fillBox(g, CX + 16, floorY, 138, CX + 19, archTop - 10, 142, sGraniteMid);
@@ -408,12 +446,12 @@ function buildOctagonalDrumHearthAndStair(g, glassList) {
   // Lower vault central stone star-chart table & glowing brass astrolabe globe
   fillBox(g, CX - 8, floorY, CZ - 8, CX + 8, floorY + 12, CZ + 8, sGraniteMid);
   fillBox(g, CX - 10, floorY + 13, CZ - 10, CX + 10, floorY + 15, CZ + 10, sSlate);
-  fillBox(g, CX - 3, floorY + 16, CZ - 3, CX + 3, floorY + 21, CZ + 3, PAL.brass, MAT_METAL);
+  fillBox(g, CX - 3, floorY + 16, CZ - 3, CX + 3, floorY + 21, CZ + 3, SURF.brass, MAT_METAL);
   fillBox(g, CX - 1, floorY + 18, CZ - 1, CX + 1, floorY + 20, CZ + 1, PAL.starGlow, MAT_LAMP);
 
   // West Astronomer's Warming Hearth Buttress & TRUE Continuous Hollow Chimney Flue
   fillBox(g, CHIM_X0, GRADE, CHIM_Z0, CHIM_X1, CHIM_TOP_Y, CHIM_Z1, sGraniteMid);
-  fillBox(g, CHIM_X0 - 1, CHIM_TOP_Y - 4, CHIM_Z0 - 1, CHIM_X1 + 1, CHIM_TOP_Y - 2, CHIM_Z1 + 1, PAL.graniteTrim);
+  fillBox(g, CHIM_X0 - 1, CHIM_TOP_Y - 4, CHIM_Z0 - 1, CHIM_X1 + 1, CHIM_TOP_Y - 2, CHIM_Z1 + 1, SURF.graniteTrim);
   fillBox(g, CHIM_X0 - 1, CHIM_TOP_Y - 1, CHIM_Z0 - 1, CHIM_X1 + 1, CHIM_TOP_Y, CHIM_Z1 + 1, sGraniteWhite);
   // Interior firebox opening facing East (+X) into lower vault + glowing ember bed
   clearBox(g, FLUE_X0, floorY + 2, CHIM_Z0 + 3, CHIM_X1 + 6, floorY + 18, CHIM_Z1 - 3);
@@ -448,7 +486,7 @@ function buildUpperDeckBasinDomeAndArmillary(g, clothList) {
         if (x > 134 && z >= 48 && z <= 66) continue;
         // Notched degree-scale crenellations at top of parapet
         if (y >= DECK_Y + 6 && ((x + z) % 8 < 3)) continue;
-        setVox(g, x, y, z, y === DECK_Y + 5 ? PAL.graniteTrim : PAL.graniteWhite);
+        setVox(g, x, y, z, y === DECK_Y + 5 ? SURF.graniteTrim : SURF.graniteWhite);
       }
     }
   }
@@ -460,7 +498,7 @@ function buildUpperDeckBasinDomeAndArmillary(g, clothList) {
     const bz = Math.round(CZ + Math.sin(ang) * 53);
     if (bx > 132 && bz >= 46 && bz <= 68) continue;
     fillBox(g, bx - 3, DECK_Y + 1, bz - 3, bx + 3, DECK_Y + 12, bz + 3, sGraniteWhite);
-    fillBox(g, bx - 4, DECK_Y + 13, bz - 4, bx + 4, DECK_Y + 15, bz + 4, PAL.verdigris, MAT_METAL);
+    fillBox(g, bx - 4, DECK_Y + 13, bz - 4, bx + 4, DECK_Y + 15, bz + 4, SURF.verdigris, MAT_METAL);
     if (k % 2 === 0) {
       fillBox(g, bx - 2, DECK_Y + 16, bz - 2, bx + 2, DECK_Y + 18, bz + 2, PAL.starGlow, MAT_LAMP);
     }
@@ -471,13 +509,13 @@ function buildUpperDeckBasinDomeAndArmillary(g, clothList) {
   clearBox(g, BASIN_X0 + 2, BASIN_FLOOR_Y + 1, BASIN_Z0 + 2, BASIN_X1 - 2, BASIN_RIM_Y + 2, BASIN_Z1 - 2);
   // Dark star-slate floor inside dry basin with brass crosshair degree lines
   fillBox(g, BASIN_X0 + 2, BASIN_FLOOR_Y, BASIN_Z0 + 2, BASIN_X1 - 2, BASIN_FLOOR_Y, BASIN_Z1 - 2, sSlate);
-  fillBox(g, CX, BASIN_FLOOR_Y, BASIN_Z0 + 3, CX, BASIN_FLOOR_Y, BASIN_Z1 - 3, PAL.brass, MAT_METAL);
-  fillBox(g, BASIN_X0 + 3, BASIN_FLOOR_Y, 106, BASIN_X1 - 3, BASIN_FLOOR_Y, 106, PAL.brass, MAT_METAL);
+  fillBox(g, CX, BASIN_FLOOR_Y, BASIN_Z0 + 3, CX, BASIN_FLOOR_Y, BASIN_Z1 - 3, SURF.brass, MAT_METAL);
+  fillBox(g, BASIN_X0 + 3, BASIN_FLOOR_Y, 106, BASIN_X1 - 3, BASIN_FLOOR_Y, 106, SURF.brass, MAT_METAL);
   // Moulded verdigris-brass coping along rim
-  fillBox(g, BASIN_X0 - 1, BASIN_RIM_Y, BASIN_Z0 - 1, BASIN_X1 + 1, BASIN_RIM_Y, BASIN_Z0, PAL.verdigris, MAT_METAL);
-  fillBox(g, BASIN_X0 - 1, BASIN_RIM_Y, BASIN_Z1, BASIN_X1 + 1, BASIN_RIM_Y, BASIN_Z1 + 1, PAL.verdigris, MAT_METAL);
-  fillBox(g, BASIN_X0 - 1, BASIN_RIM_Y, BASIN_Z0, BASIN_X0, BASIN_RIM_Y, BASIN_Z1, PAL.verdigris, MAT_METAL);
-  fillBox(g, BASIN_X1, BASIN_RIM_Y, BASIN_Z0, BASIN_X1 + 1, BASIN_RIM_Y, BASIN_Z1, PAL.verdigris, MAT_METAL);
+  fillBox(g, BASIN_X0 - 1, BASIN_RIM_Y, BASIN_Z0 - 1, BASIN_X1 + 1, BASIN_RIM_Y, BASIN_Z0, SURF.verdigris, MAT_METAL);
+  fillBox(g, BASIN_X0 - 1, BASIN_RIM_Y, BASIN_Z1, BASIN_X1 + 1, BASIN_RIM_Y, BASIN_Z1 + 1, SURF.verdigris, MAT_METAL);
+  fillBox(g, BASIN_X0 - 1, BASIN_RIM_Y, BASIN_Z0, BASIN_X0, BASIN_RIM_Y, BASIN_Z1, SURF.verdigris, MAT_METAL);
+  fillBox(g, BASIN_X1, BASIN_RIM_Y, BASIN_Z0, BASIN_X1 + 1, BASIN_RIM_Y, BASIN_Z1, SURF.verdigris, MAT_METAL);
 
   // 3. Partially Collapsed Openwork Verdigris-Copper Observatory Dome Ribs (framing sky & armillary)
   const ribAngles = [0.85 * Math.PI, 1.15 * Math.PI, 1.45 * Math.PI, 1.75 * Math.PI, 0.05 * Math.PI];
@@ -490,7 +528,7 @@ function buildUpperDeckBasinDomeAndArmillary(g, clothList) {
       const ry = Math.round(DECK_Y + 8 + Math.sin(phi) * 74);
       const rx = Math.round(CX + Math.cos(ang) * r);
       const rz = Math.round(CZ + Math.sin(ang) * r);
-      fillBox(g, rx - 2, ry - 1, rz - 2, rx + 2, ry + 1, rz + 2, s % 4 === 0 ? PAL.brass : PAL.verdigris, MAT_METAL);
+      fillBox(g, rx - 2, ry - 1, rz - 2, rx + 2, ry + 1, rz + 2, s % 4 === 0 ? SURF.brass : SURF.verdigris, MAT_METAL);
     }
   }
   // Partial ruined copper dome arc shell linking the NW/N ribs (y = 82..126)
@@ -502,21 +540,21 @@ function buildUpperDeckBasinDomeAndArmillary(g, clothList) {
       const rad = (aDeg * Math.PI) / 180;
       const rx = Math.round(CX + Math.cos(rad) * r);
       const rz = Math.round(CZ + Math.sin(rad) * r);
-      fillBox(g, rx - 2, ry - 1, rz - 2, rx + 2, ry + 1, rz + 2, PAL.verdigrisDark, MAT_METAL);
+      fillBox(g, rx - 2, ry - 1, rz - 2, rx + 2, ry + 1, rz + 2, SURF.verdigrisDark, MAT_METAL);
     }
   }
 
   // 4. Stepped Equatorial Pedestal & Colossal 3-Ring Tarnished-Brass Armillary Sphere
   fillBox(g, ARM_X - 14, DECK_Y + 1, ARM_Z - 14, ARM_X + 14, DECK_Y + 8, ARM_Z + 14, sGraniteMid);
   fillBox(g, ARM_X - 10, DECK_Y + 9, ARM_Z - 10, ARM_X + 10, DECK_Y + 16, ARM_Z + 10, sGraniteWhite);
-  fillBox(g, ARM_X - 7, DECK_Y + 17, ARM_Z - 7, ARM_X + 7, DECK_Y + 24, ARM_Z + 7, PAL.verdigris, MAT_METAL);
+  fillBox(g, ARM_X - 7, DECK_Y + 17, ARM_Z - 7, ARM_X + 7, DECK_Y + 24, ARM_Z + 7, SURF.verdigris, MAT_METAL);
   // Twin curved bronze cradle arms supporting the outer meridian ring
   for (let s = 0; s <= 14; s += 1) {
     const t = s / 14;
     const dx = Math.round(t * (ARM_R + 1));
     const dy = Math.round(DECK_Y + 23 + t * t * (ARM_Y - (DECK_Y + 23)));
-    fillBox(g, ARM_X - dx - 1, dy - 1, ARM_Z - 1, ARM_X - dx + 1, dy + 1, ARM_Z + 1, PAL.verdigris, MAT_METAL);
-    fillBox(g, ARM_X + dx - 1, dy - 1, ARM_Z - 1, ARM_X + dx + 1, dy + 1, ARM_Z + 1, PAL.verdigris, MAT_METAL);
+    fillBox(g, ARM_X - dx - 1, dy - 1, ARM_Z - 1, ARM_X - dx + 1, dy + 1, ARM_Z + 1, SURF.verdigris, MAT_METAL);
+    fillBox(g, ARM_X + dx - 1, dy - 1, ARM_Z - 1, ARM_X + dx + 1, dy + 1, ARM_Z + 1, SURF.verdigris, MAT_METAL);
   }
   // 3 Intersecting Armillary Rings (Meridian brass, Equatorial verdigris-bronze, Ecliptic copper)
   for (let s = 0; s < 40; s += 1) {
@@ -526,30 +564,30 @@ function buildUpperDeckBasinDomeAndArmillary(g, clothList) {
     // Meridian vertical ring (Y-Z plane)
     const my = Math.round(ARM_Y + sa * ARM_R);
     const mz = Math.round(ARM_Z + ca * ARM_R);
-    fillBox(g, ARM_X - 1, my - 1, mz - 1, ARM_X + 1, my + 1, mz + 1, PAL.brass, MAT_METAL);
+    fillBox(g, ARM_X - 1, my - 1, mz - 1, ARM_X + 1, my + 1, mz + 1, SURF.brass, MAT_METAL);
 
     // Tilted Equatorial ring
     const ex = Math.round(ARM_X + ca * (ARM_R - 2));
     const ey = Math.round(ARM_Y + sa * (ARM_R - 2) * 0.48);
     const ez = Math.round(ARM_Z + sa * (ARM_R - 2) * 0.87);
-    fillBox(g, ex - 1, ey - 1, ez - 1, ex + 1, ey + 1, ez + 1, PAL.verdigris, MAT_METAL);
+    fillBox(g, ex - 1, ey - 1, ez - 1, ex + 1, ey + 1, ez + 1, SURF.verdigris, MAT_METAL);
 
     // Counter-tilted Ecliptic ring
     const lx = Math.round(ARM_X + ca * (ARM_R - 5) * 0.88);
     const ly = Math.round(ARM_Y - ca * (ARM_R - 5) * 0.45 + sa * (ARM_R - 5) * 0.28);
     const lz = Math.round(ARM_Z + sa * (ARM_R - 5) * 0.92);
-    fillBox(g, lx - 1, ly - 1, lz - 1, lx + 1, ly + 1, lz + 1, PAL.copper, MAT_METAL);
+    fillBox(g, lx - 1, ly - 1, lz - 1, lx + 1, ly + 1, lz + 1, SURF.copper, MAT_METAL);
   }
   // Polar brass sighting telescope tube piercing sphere center + glowing astral core orb
   for (let s = -22; s <= 26; s += 2) {
     const ty = Math.round(ARM_Y + s * 0.85);
     const tz = Math.round(ARM_Z + s * 0.52);
-    fillBox(g, ARM_X - 1, ty - 1, tz - 1, ARM_X + 1, ty + 1, tz + 1, PAL.brass, MAT_METAL);
+    fillBox(g, ARM_X - 1, ty - 1, tz - 1, ARM_X + 1, ty + 1, tz + 1, SURF.brass, MAT_METAL);
   }
   fillBox(g, ARM_X - 3, ARM_Y - 3, ARM_Z - 3, ARM_X + 3, ARM_Y + 3, ARM_Z + 3, PAL.starGlow, MAT_LAMP);
   // Summit brass star finial atop meridian ring
-  fillBox(g, ARM_X - 1, ARM_Y + ARM_R + 1, ARM_Z - 1, ARM_X + 1, ARM_Y + ARM_R + 12, ARM_Z + 1, PAL.brass, MAT_METAL);
-  fillBox(g, ARM_X - 3, ARM_Y + ARM_R + 6, ARM_Z, ARM_X + 3, ARM_Y + ARM_R + 7, ARM_Z, PAL.brass, MAT_METAL);
+  fillBox(g, ARM_X - 1, ARM_Y + ARM_R + 1, ARM_Z - 1, ARM_X + 1, ARM_Y + ARM_R + 12, ARM_Z + 1, SURF.brass, MAT_METAL);
+  fillBox(g, ARM_X - 3, ARM_Y + ARM_R + 6, ARM_Z, ARM_X + 3, ARM_Y + ARM_R + 7, ARM_Z, SURF.brass, MAT_METAL);
 
   // Weathered observatory star-banners on South parapet & West/East drum flanks (pin: 'top' / 'left')
   clothList.push(

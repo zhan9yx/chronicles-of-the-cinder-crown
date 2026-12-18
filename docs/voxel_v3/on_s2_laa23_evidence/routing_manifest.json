@@ -1,0 +1,31 @@
+{
+  "wave": "LAA23",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c4_as_bld_celestial_sundial_scriptorium",
+      "relPath": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/la32_as_bld_celestial_sundial_scriptorium.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c4_as_lab_starfall_resonator_vault",
+      "relPath": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/la33_as_lab_starfall_resonator_vault.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c4_cw_prem_chronometer_lens_tinker_shop",
+      "relPath": "src/content/packs/cultures/clockwork_grand_orrery_foundry/la33_cw_prem_chronometer_lens_tinker_shop.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c3_ca_bld_geothermal_malt_brewhouse",
+      "relPath": "src/content/packs/cultures/commonwealth_copperanvil/la31_ca_bld_geothermal_malt_brewhouse.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

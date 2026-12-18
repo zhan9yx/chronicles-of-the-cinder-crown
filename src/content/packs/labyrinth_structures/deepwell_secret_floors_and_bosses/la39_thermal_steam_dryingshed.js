@@ -7,7 +7,12 @@
 // multi-tier herb/mushroom drying racks, hollow geothermal grate trench & packing bench.
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+const qPaint = (kind, hex, step = 8) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+};
 
 export const entryId = 'c9_dws_enc_thermal_steam_dryingshed';
 
@@ -46,15 +51,15 @@ const PALETTE = Object.freeze({
   roofSlateDark: 0x323942,
   roofSlateMid: 0x454f5c,
   copperPipe: 0xb3643b,
-  copperBright: 0xd17e4f,
+  copperBright: qPaint('metal', 0xd17e4f, 16),
   copperPatina: 0x568074,
-  brassValve: 0xc99c42,
-  gaugeFace: 0xdfd6c0,
+  brassValve: qPaint('metal', 0xc99c42, 16),
+  gaugeFace: paint('plaster', 0xdfd6c0),
   ironDark: 0x292d33,
   herbSage: 0x5c7a4b,
   herbGold: 0xc7953e,
   herbRed: 0xa64a38,
-  burlapTan: 0xb0966b,
+  burlapTan: paint('silk', 0xb0966b),
   amberLamp: 0xffb347,
 });
 

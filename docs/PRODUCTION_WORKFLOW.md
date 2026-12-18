@@ -4,8 +4,15 @@
 
 所有开工的 subagent / 云端会话必须先读 [`CLAUDE.md`](../CLAUDE.md)，再通过下表**唯一入口**定位到目标 workflow、必读 Skill、写锁边界与验真门禁：
 
+> **当前主线与状态同步（`2026-12-18`）**：
+> - **M0 迁移与建筑合入**：`2e846ab1` 已合入 Session 2 95 栋 `0.0625m` 建筑及经过实机验证的 Godot 4.7 + Rust M0 迁移原型（`9ee55664` 已合入 Session 5 95 栋 Track B 建筑）。
+> - **Turn 24 Astra `方案 C+` 总蓝图**：`6fb328df` 已提交 [`12_astra_godot_seed_master_blueprint.md`](architecture_research/12_astra_godot_seed_master_blueprint.md)（含 M1 已发快照与 M2–M4/R 共 108 席双轨队列）；**当前先收验 M1 再开 M2**，Turn 23 最后 7 项 JS/Three.js 专属接线席位继续暂停。
+> - **用户 §5 三项裁决已记录（`2026-12-18 11:20 +08:00`）**：见蓝图 §5 与 [试点主城决策简报](city_bibles/pilot/decisions_and_blueprint_notes.md)——① 首座主城方向认可，前置门控为先生成规划图与概念效果图供审阅后再锁正史与白盒；② 联机与长期运营降级为非 P0/待定（保持架构解耦，不阻塞单人 *The Seed* 核心进度）；③ 桌面基线须可在 **NVIDIA RTX 30 系显卡**流畅运行且提供运行时**画质档位切换**（不独向 M5 Pro 调优，画质切档保持世界规则、碰撞、流体质量守恒与指令频率不变）。
+> - **Delay 5 硬性冻结仍生效**：`flora`（134）、`weather_curtain`（42）、`biome_wonder`（219，对照旧表 218 按 ID 差集核实）、`garment`（287）、`vessel`（41）及含大水景/大布料件继续严格冻结，待用户评审材质与水体表现后另行解冻。
+
 | 任务类型 | 目标 Workflow / 必读规范 | 允许写入范围 | 必跑验收 / 交接 |
 |---|---|---|---|
+| **Turn 24 方案 C+（Godot 4.7 + Rust 内核 + Session 0）** | [C+ 总蓝图](architecture_research/12_astra_godot_seed_master_blueprint.md)、[M1 已发快照](architecture_research/session0_m1_dispatched_snapshot.md)、[试点主城决策简报](city_bibles/pilot/decisions_and_blueprint_notes.md) | 仅按蓝图 §3.2 票号展开的精确 `writePaths`（`C:/D:/G:/S:/V:/E:/L:/P:/X:`），**先收验 M1 再开 M2**；单包交 Session 0 Neon 沙盒 | 宿主串行验包（`testzip`/写锁/SHA-256/`node --test`/`cargo test`/`godot --headless` 与实机测量）；主城白盒须先过用户视觉审图门 |
 | **Turn 23 The Seed 主循环与房主世界** | [AK 终审](#turn-22ak)、[23 入口](#turn-23)、[实施方案](TURN23_WORLD_MODEL_PLAN.md) | [53 席精确写锁](engineering/astra_turn23_fleet.json)，宿主隔离 share 分波，BA 单线程接主入口 | 宿主核验锁差、拒绝与自动化门禁，Astra 按摘要验收。重型门禁统一串行 |
 | **Turn 22 底层世界模型与核心引擎** | [21 二审与专项放行](#turn-21-review)、[22 入口](#turn-22)、[方案与 AC2 裁决](TURN22_CORE_ENGINE_CONSOLIDATION_PLAN.md) | [37 席写锁](engineering/astra_turn22_fleet.json)，宿主隔离 share 分波，末波 AK 单线程 Astra | 定向双严检和拒绝回放，逐包复核合入，重型门禁由宿主串行。素材放行按二审，扩展包仍关闭 |
 | **Turn 21 个体成长、副职业与涌现动作** | [20 二审](#turn-20-review)、[21 入口](#turn-21)、[接口与 49 族矩阵](TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md)、[21AG 终审与退回](#turn-21ag) | [逐席授权表](engineering/astra_turn21_fleet.json)，宿主隔离 share 分波，AG 单线程 Astra | 前波复核合入后再开下一波。逐席定向回归与双严检，宿主串行全库。生物核查及派发先过本轮放行条件 |

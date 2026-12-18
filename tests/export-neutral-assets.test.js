@@ -27,7 +27,14 @@ import {
   decodeCvox,
   encodeCvox,
 } from '../scripts/export/lib/voxel-pack-format.mjs';
-import { validateGlbHeader, writeGlb } from '../scripts/export/lib/glb-writer.mjs';
+import {
+  GLTF_FILTER_NEAREST,
+  GLTF_WRAP_CLAMP_TO_EDGE,
+  validateGlbHeader,
+  writeGlb,
+} from '../scripts/export/lib/glb-writer.mjs';
+import { decodePngHeader, decodePngRgba, encodePngRgba } from '../scripts/export/lib/png-encoder.mjs';
+import { meshVoxelGridAtlas } from '../scripts/export/lib/atlas-greedy-mesher.mjs';
 import { auditContainerWatertightness } from '../scripts/export/export-assets.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -57,15 +64,18 @@ test('math-shim provides accurate Vector3, Euler, Quaternion, Matrix4, Box3, Col
   assert.equal(MathUtils.clamp(12, 0, 10), 10);
 });
 
-test('three-shim-loader intercepts three import and scans 128 math + 15 namespace files', async () => {
+test('three-shim-loader intercepts three import and matches pack_three_allowlist counts', async () => {
   registerThreeShim();
   const threeMod = await import('three');
   const v = new threeMod.Vector3(3, 4, 0);
   assert.equal(v.length(), 5);
 
+  const allowlist = JSON.parse(
+    fs.readFileSync(path.join(REPO_ROOT, 'docs', 'architecture_research', 'pack_three_allowlist.json'), 'utf8'),
+  );
   const scan = scanThreeImports(REPO_ROOT);
-  assert.equal(scan.mathImportCount, 128);
-  assert.equal(scan.namespaceImportCount, 15);
+  assert.equal(scan.mathImportCount, allowlist.mathOnlyCount);
+  assert.equal(scan.namespaceImportCount, allowlist.namespaceCount);
   assert.equal(scan.otherImportCount, 0);
 });
 
@@ -138,13 +148,126 @@ test('voxel-pack-format (.cvox v1) round-trips losslessly, supports >256 dims, a
   assert.deepEqual(decoded.palette, palette);
   assert.deepEqual(decoded.cells, cells);
 
-  // Corrupt payload byte and assert CRC32 check throws
   const corrupted = new Uint8Array(encoded);
   corrupted[corrupted.length - 1] ^= 0xff;
   assert.throws(() => decodeCvox(corrupted), /CRC32 mismatch/);
 });
 
-test('glb-writer creates valid glTF 2.0 binary with bones and socket_* nodes', () => {
+test('png-encoder encodes valid RGBA8 PNG with CRC32 and lossless pixel round-trip', () => {
+  const rgba = new Uint8Array([
+    255, 0, 0, 255, 0, 255, 0, 200,
+    0, 0, 255, 128, 255, 255, 0, 64,
+  ]);
+  const png = encodePngRgba(2, 2, rgba);
+  const hdr = decodePngHeader(png);
+  assert.equal(hdr.valid, true, hdr.errors.join('; '));
+  assert.equal(hdr.width, 2);
+  assert.equal(hdr.height, 2);
+  assert.equal(hdr.bitDepth, 8);
+  assert.equal(hdr.colorType, 6);
+  assert.deepEqual(hdr.chunkTypes, ['IHDR', 'IDAT', 'IEND']);
+
+  const decoded = decodePngRgba(png);
+  assert.deepEqual(decoded.rgba, rgba);
+});
+
+test('atlas-greedy-mesher compresses 16x16 checkerboard plane to strictly 4 vertices and restores exact PNG pixels', () => {
+  const dim = 16;
+  const cells = new Uint32Array(dim * 1 * dim);
+  const lightRgb = 0xe8c468;
+  const darkRgb = 0x2a4d69;
+  for (let z = 0; z < dim; z += 1) {
+    for (let x = 0; x < dim; x += 1) {
+      const isLight = ((x + z) & 1) === 0;
+      const matId = isLight ? 1 : 2;
+      const rgb = isLight ? lightRgb : darkRgb;
+      cells[z * dim + x] = ((matId << 24) | rgb) >>> 0;
+    }
+  }
+
+  const res = meshVoxelGridAtlas({
+    dimX: dim,
+    dimY: 1,
+    dimZ: dim,
+    voxelSizeMeters: 0.0625,
+    materialKeys: ['stone', 'timber'],
+    cells,
+  });
+
+  // 16x1x16 slab has 6 faces -> 6 quads = 24 vertices total
+  assert.equal(res.stats.quadCount, 6);
+  assert.equal(res.stats.vertexCount, 24);
+  assert.equal(res.atlases.length, 1);
+
+  // Specifically count vertices on the +Y top 16x16 checkerboard plane: MUST be strictly 4 (down from 1024)
+  const buf = res.buffers[0];
+  let topFaceVertices = 0;
+  let topU0 = 0;
+  let topV0 = 0;
+  for (let i = 0; i < buf.normals.length; i += 3) {
+    if (buf.normals[i] === 0 && buf.normals[i + 1] === 1 && buf.normals[i + 2] === 0) {
+      if (topFaceVertices === 0) {
+        const vi = i / 3;
+        topU0 = buf.uvs[vi * 2];
+        topV0 = buf.uvs[vi * 2 + 1];
+      }
+      topFaceVertices += 1;
+    }
+  }
+  assert.equal(topFaceVertices, 4, '16x16 checkerboard top plane must compress from 1024 vertices to strictly 4');
+
+  // Verify PNG header & pixel-by-pixel restoration on the packed 16x16 top plane
+  const atlas = res.atlases[0];
+  const albedoHdr = decodePngHeader(atlas.albedoAoPng);
+  const matHdr = decodePngHeader(atlas.matIdPng);
+  assert.equal(albedoHdr.valid, true, albedoHdr.errors.join('; '));
+  assert.equal(matHdr.valid, true, matHdr.errors.join('; '));
+  assert.equal(albedoHdr.width, matHdr.width);
+  assert.equal(albedoHdr.height, matHdr.height);
+
+  const albedoImg = decodePngRgba(atlas.albedoAoPng);
+  const matImg = decodePngRgba(atlas.matIdPng);
+  const rx = Math.floor(topU0 * albedoImg.width);
+  const ry = Math.floor(topV0 * albedoImg.height);
+
+  const semTable = loadSemanticMaterialTable();
+  const stoneId = resolveSemanticMaterial('stone', null, semTable).id;
+  const timberId = resolveSemanticMaterial('timber', null, semTable).id;
+
+  for (let z = 0; z < dim; z += 1) {
+    for (let x = 0; x < dim; x += 1) {
+      const isLight = ((x + z) & 1) === 0;
+      const expectedRgb = isLight ? lightRgb : darkRgb;
+      const pix = ((ry + z) * albedoImg.width + (rx + x)) * 4;
+      const gotRgb = (albedoImg.rgba[pix] << 16) | (albedoImg.rgba[pix + 1] << 8) | albedoImg.rgba[pix + 2];
+      assert.equal(gotRgb, expectedRgb, `Mismatch at checkerboard texel (${x},${z})`);
+      assert.equal(albedoImg.rgba[pix + 3], 255, `Expected full AO on open top plane (${x},${z})`);
+      assert.equal(matImg.rgba[pix], isLight ? stoneId : timberId, `Mismatch semanticMaterialId at (${x},${z})`);
+    }
+  }
+
+  // Verify GLB output in atlas mode has FILTER_NEAREST (9728), CLAMP_TO_EDGE (33071), and 4-byte alignment
+  const glb = writeGlb({
+    name: 'checkerboard_16x16',
+    atlases: res.atlases,
+    buffers: res.buffers,
+  });
+  const check = validateGlbHeader(glb);
+  assert.equal(check.valid, true, check.errors.join('; '));
+  assert.equal(check.byteLength % 4, 0);
+  assert.equal(check.jsonChunkLength % 4, 0);
+  assert.equal(check.binChunkLength % 4, 0);
+  assert.equal(check.gltf.samplers.length, 1);
+  assert.equal(check.gltf.samplers[0].magFilter, GLTF_FILTER_NEAREST);
+  assert.equal(check.gltf.samplers[0].minFilter, GLTF_FILTER_NEAREST);
+  assert.equal(check.gltf.samplers[0].wrapS, GLTF_WRAP_CLAMP_TO_EDGE);
+  assert.equal(check.gltf.samplers[0].wrapT, GLTF_WRAP_CLAMP_TO_EDGE);
+  assert.equal(check.gltf.materials[0].pbrMetallicRoughness.baseColorTexture.index, 0);
+  assert.equal(check.gltf.materials[0].extras.matIdTextureIndex, 1);
+  assert.notEqual(check.gltf.meshes[0].primitives[0].attributes.TEXCOORD_0, undefined);
+});
+
+test('glb-writer creates valid glTF 2.0 binary with bones and socket_* nodes (vertex mode backward compatibility)', () => {
   const triBuf = {
     materialKey: 'forged_metal',
     positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
@@ -196,7 +319,6 @@ test('auditContainerWatertightness distinguishes watertight basin from leaky bas
   const setSolid = (x, y, z) => {
     packedCells[y * strideY + z * dimX + x] = (1 << 24) | 0x808080;
   };
-  // Build hollow box x=2..6, z=2..6, y=1..4 with floor at y=1 and open top at y=5
   for (let y = 1; y <= 4; y += 1) {
     for (let z = 2; z <= 6; z += 1) {
       for (let x = 2; x <= 6; x += 1) {
@@ -217,7 +339,6 @@ test('auditContainerWatertightness distinguishes watertight basin from leaky bas
   assert.equal(tight.watertight, true);
   assert.equal(tight.firstLeakVoxel, null);
 
-  // Punch a 1-voxel hole in the side wall at (2, 2, 4)
   packedCells[2 * strideY + 4 * dimX + 2] = 0;
   const leaky = auditContainerWatertightness(
     { dimX, dimY, dimZ, voxelSizeMeters: 0.05, packedCells },
@@ -228,7 +349,7 @@ test('auditContainerWatertightness distinguishes watertight basin from leaky bas
   assert.ok(Array.isArray(leaky.firstLeakVoxel) && leaky.firstLeakVoxel.length === 3);
 });
 
-test('CLI --spike exports all 3 Spike assets to temp dir with valid .cvox, .glb, bones, and fluidContainers', () => {
+test('CLI --spike exports all 3 Spike assets in atlas mode with >=50% building vertex reduction, NEAREST samplers, bones, and fluidContainers', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-neutral-export-'));
   try {
     const cliPath = path.join(REPO_ROOT, 'scripts/export/export-assets.mjs');
@@ -251,7 +372,13 @@ test('CLI --spike exports all 3 Spike assets to temp dir with valid .cvox, .glb,
 
       assert.equal(meta.schemaVersion, 1);
       assert.equal(meta.entryId, id);
+      assert.equal(meta.meshMode, 'atlas');
       assert.ok(meta.stats.solidVoxels > 0);
+      assert.ok(meta.vertexCountVertexMode > 0);
+      assert.ok(meta.vertexCountAtlasMode > 0);
+      assert.ok(meta.vertexCountAtlasMode < meta.vertexCountVertexMode);
+      assert.ok(meta.atlasStats && meta.atlasStats.pageCount >= 1);
+      assert.equal(meta.lods.length, 3);
       assert.ok(glbBuf.byteLength <= 5 * 1024 * 1024, `${id}.glb exceeded 5MB limit`);
 
       const cvox = decodeCvox(cvoxBuf);
@@ -260,20 +387,19 @@ test('CLI --spike exports all 3 Spike assets to temp dir with valid .cvox, .glb,
 
       const glbCheck = validateGlbHeader(glbBuf);
       assert.equal(glbCheck.valid, true, `${id}.glb invalid: ${glbCheck.errors.join('; ')}`);
+      assert.equal(glbCheck.gltf.samplers[0].magFilter, GLTF_FILTER_NEAREST);
+      assert.equal(glbCheck.gltf.samplers[0].minFilter, GLTF_FILTER_NEAREST);
+      assert.equal(glbCheck.gltf.samplers[0].wrapS, GLTF_WRAP_CLAMP_TO_EDGE);
+      assert.equal(glbCheck.gltf.samplers[0].wrapT, GLTF_WRAP_CLAMP_TO_EDGE);
     }
 
-    // Verify wolf skeleton nodes and sockets in GLB + meta
-    const wolfMeta = JSON.parse(fs.readFileSync(path.join(tmpDir, 'cfam_wolf_grey_pack.meta.json'), 'utf8'));
-    const wolfGlb = validateGlbHeader(fs.readFileSync(path.join(tmpDir, 'cfam_wolf_grey_pack.glb')));
-    assert.ok(wolfMeta.skeleton && wolfMeta.skeleton.boneCount >= 16);
-    const wolfNodes = wolfGlb.gltf.nodes.map((n) => n.name);
-    assert.ok(wolfNodes.includes('root'));
-    assert.ok(wolfNodes.includes('head'));
-    assert.ok(wolfNodes.includes('socket_head'));
-
-    // Verify fountain courtyard & quenching oil trough fluidContainers
+    // Real building atlas mode must reduce vertex count by >= 50% vs vertex mode
     const fountainMeta = JSON.parse(
       fs.readFileSync(path.join(tmpDir, 'c9_blp_fountain_atrium_courtyard.meta.json'), 'utf8')
+    );
+    assert.ok(
+      fountainMeta.vertexReductionRatio >= 0.5,
+      `Expected >=50% vertex reduction on building, got ${(fountainMeta.vertexReductionRatio * 100).toFixed(1)}%`
     );
     assert.ok(fountainMeta.fluidContainers.length >= 2);
     for (const fc of fountainMeta.fluidContainers) {
@@ -281,6 +407,18 @@ test('CLI --spike exports all 3 Spike assets to temp dir with valid .cvox, .glb,
       assert.equal(fc.watertight, true);
       assert.equal(fc.firstLeakVoxel, null);
     }
+
+    // Verify wolf skeleton nodes and sockets in GLB + meta
+    const wolfMeta = JSON.parse(fs.readFileSync(path.join(tmpDir, 'cfam_wolf_grey_pack.meta.json'), 'utf8'));
+    const wolfGlb = validateGlbHeader(fs.readFileSync(path.join(tmpDir, 'cfam_wolf_grey_pack.glb')));
+    assert.ok(wolfMeta.skeleton && wolfMeta.skeleton.boneCount >= 16);
+    const wolfNodes = wolfGlb.gltf.nodes.map((n) => n.name);
+    assert.ok(wolfNodes.includes('LOD0'));
+    assert.ok(wolfNodes.includes('LOD1'));
+    assert.ok(wolfNodes.includes('LOD2'));
+    assert.ok(wolfNodes.includes('root'));
+    assert.ok(wolfNodes.includes('head'));
+    assert.ok(wolfNodes.includes('socket_head'));
 
     const troughMeta = JSON.parse(
       fs.readFileSync(path.join(tmpDir, 'c4_ca_furn_basalt_quenching_oil_trough.meta.json'), 'utf8')
@@ -290,6 +428,40 @@ test('CLI --spike exports all 3 Spike assets to temp dir with valid .cvox, .glb,
     assert.equal(troughMeta.fluidContainers[0].initialVolumeLiters, 0);
     assert.equal(troughMeta.fluidContainers[0].watertight, true);
     assert.equal(troughMeta.fluidContainers[0].firstLeakVoxel, null);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('CLI --batch --resume writes manifest.json and skips unchanged assets on incremental re-run', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-batch-resume-'));
+  try {
+    const cliPath = path.join(REPO_ROOT, 'scripts/export/export-assets.mjs');
+    const ids = 'c4_ca_furn_basalt_quenching_oil_trough,c9_wpn_dawn_giltridge_longsword';
+
+    const firstOut = JSON.parse(
+      execFileSync(
+        process.execPath,
+        [cliPath, '--batch', '--ids', ids, '--out', tmpDir, '--skip-cvox'],
+        { cwd: REPO_ROOT, encoding: 'utf8' }
+      )
+    );
+    assert.equal(firstOut.totalAssets, 2);
+    assert.equal(firstOut.exportedCount, 2);
+    assert.equal(firstOut.skippedCount, 0);
+    assert.equal(fs.existsSync(path.join(tmpDir, 'manifest.json')), true);
+
+    const secondOut = JSON.parse(
+      execFileSync(
+        process.execPath,
+        [cliPath, '--batch', '--ids', ids, '--out', tmpDir, '--skip-cvox', '--resume'],
+        { cwd: REPO_ROOT, encoding: 'utf8' }
+      )
+    );
+    assert.equal(secondOut.totalAssets, 2);
+    assert.equal(secondOut.exportedCount, 0);
+    assert.equal(secondOut.skippedCount, 2);
+    assert.equal(secondOut.entries.every((e) => e.skipped === true), true);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

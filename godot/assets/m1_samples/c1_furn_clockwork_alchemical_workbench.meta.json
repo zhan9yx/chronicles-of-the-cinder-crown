@@ -1,0 +1,237 @@
+{
+  "schemaVersion": 1,
+  "entryId": "c1_furn_clockwork_alchemical_workbench",
+  "packId": "pack_c1_furnishings_interior_fixtures",
+  "nameZh": "考工蒸馏器炼金调香台",
+  "category": "furnishing",
+  "meshMode": "atlas",
+  "voxelSizeMeters": 0.02,
+  "exportedLod": 0,
+  "vertexCountVertexMode": 43732,
+  "vertexCountAtlasMode": 6132,
+  "vertexReductionRatio": 0.8598,
+  "atlasStats": {
+    "pageCount": 2,
+    "pages": [
+      {
+        "key": "lod0_atlas_opaque_0",
+        "bucket": "opaque",
+        "width": 256,
+        "height": 256,
+        "quadCount": 1485,
+        "texelCount": 41807,
+        "fillRatio": 0.6379,
+        "albedoAoBytes": 20376,
+        "matIdBytes": 2329
+      },
+      {
+        "key": "lod0_atlas_emissive_0",
+        "bucket": "emissive",
+        "width": 32,
+        "height": 32,
+        "quadCount": 48,
+        "texelCount": 587,
+        "fillRatio": 0.5732,
+        "albedoAoBytes": 473,
+        "matIdBytes": 131
+      }
+    ],
+    "rawExposedFaceCount": 42394,
+    "mergedQuadCount": 1533,
+    "quadCompressionRatio": 0.0362
+  },
+  "lods": [
+    {
+      "name": "LOD0",
+      "lodStep": 1,
+      "vertexCount": 6132,
+      "triangleCount": 3066,
+      "quadCount": 1533,
+      "atlasPageCount": 2
+    },
+    {
+      "name": "LOD1",
+      "lodStep": 2,
+      "vertexCount": 4260,
+      "triangleCount": 2130,
+      "quadCount": 1065,
+      "atlasPageCount": 2
+    },
+    {
+      "name": "LOD2",
+      "lodStep": 4,
+      "vertexCount": 2108,
+      "triangleCount": 1054,
+      "quadCount": 527,
+      "atlasPageCount": 2
+    }
+  ],
+  "bounds": {
+    "min": {
+      "x": -0.88,
+      "y": 0,
+      "z": -0.4
+    },
+    "max": {
+      "x": 0.88,
+      "y": 1.82,
+      "z": 0.4
+    }
+  },
+  "gridDimensions": [
+    88,
+    91,
+    40
+  ],
+  "stats": {
+    "solidVoxels": 131000,
+    "lod0VertexCount": 6132,
+    "lod0TriangleCount": 3066,
+    "exportedVertexCount": 6132,
+    "exportedTriangleCount": 3066,
+    "drawCalls": 2,
+    "cvoxBytes": 212494,
+    "cvoxWritten": false,
+    "cvoxOmittedReason": "cvox_bytes_212494_exceeded_limit_153600",
+    "glbBytes": 485240
+  },
+  "semanticMaterials": [
+    {
+      "rawMaterialKey": "standard",
+      "semanticId": 1,
+      "semanticKey": "unknown_solid",
+      "unknown": true,
+      "matchedVia": "unknown_fallback",
+      "voxelCount": 116434
+    },
+    {
+      "rawMaterialKey": "metal",
+      "semanticId": 8,
+      "semanticKey": "metal",
+      "unknown": false,
+      "matchedVia": "exact",
+      "voxelCount": 13768
+    },
+    {
+      "rawMaterialKey": "emissive_glow",
+      "semanticId": 18,
+      "semanticKey": "emissive_rune",
+      "unknown": false,
+      "matchedVia": "alias",
+      "voxelCount": 486
+    },
+    {
+      "rawMaterialKey": "emissive_rune",
+      "semanticId": 18,
+      "semanticKey": "emissive_rune",
+      "unknown": false,
+      "matchedVia": "exact",
+      "voxelCount": 312
+    }
+  ],
+  "sockets": [],
+  "atomicSpec": {
+    "version": 1,
+    "ports": [
+      {
+        "id": "alchemical_workbench_station",
+        "kind": "station",
+        "domain": "alchemy",
+        "socket": "sock_c1_furn_clockwork_alchemical_workbench_craft_front",
+        "node": "clockwork_agitator_gear",
+        "at": [
+          0,
+          0.88,
+          0
+        ]
+      },
+      {
+        "id": "reagent_bench_surface",
+        "kind": "surface",
+        "socket": "sock_perfumery_balance_surface",
+        "at": [
+          0.38,
+          0.88,
+          0.08
+        ],
+        "clearanceM": [
+          0.56,
+          0.34,
+          0.44
+        ],
+        "accepts": [
+          "alchemy_flask",
+          "herb_mortar",
+          "reagent_vial",
+          "essence_jar"
+        ]
+      },
+      {
+        "id": "clockwork_agitator_control",
+        "kind": "control",
+        "socket": "sock_alchemical_gear_control",
+        "node": "clockwork_agitator_gear",
+        "at": [
+          -0.36,
+          1.32,
+          0.08
+        ]
+      },
+      {
+        "id": "alchemical_bench_light",
+        "kind": "light",
+        "socket": "sock_alchemical_bench_lamps",
+        "at": [
+          0.7,
+          1.28,
+          -0.06
+        ]
+      }
+    ]
+  },
+  "kineticParts": [
+    {
+      "id": "clockwork_agitator_gear",
+      "node": "clockwork_agitator_gear",
+      "label": "考工黄铜驱动齿轮与搅拌轴",
+      "mode": "rotate",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "speed": 0.9,
+      "phase": 0,
+      "pivot": [
+        -0.36,
+        1.32,
+        0.08
+      ]
+    },
+    {
+      "id": "apothecary_balance_beam",
+      "node": "apothecary_balance_beam",
+      "label": "调香双盘黄铜精密天平摇臂",
+      "mode": "oscillate",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "amplitude": 0.14,
+      "speed": 1.4,
+      "phase": 0.35,
+      "pivot": [
+        0.38,
+        1.28,
+        -0.02
+      ]
+    }
+  ],
+  "skeleton": null,
+  "fluidContainers": [],
+  "fluidSources": [],
+  "hydroRotors": [],
+  "strippedStaticWaterVoxels": 0,
+  "sourceDigest": "5bc336f5e733434533a8855d97ba965d87339d89f8459198a6a46787991126df"
+}

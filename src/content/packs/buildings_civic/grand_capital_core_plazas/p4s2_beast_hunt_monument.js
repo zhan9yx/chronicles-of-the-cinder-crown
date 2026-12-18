@@ -1,20 +1,19 @@
 /**
  * @file src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_beast_hunt_monument.js
- * Phase 4 Wave P4B06 (Seat neon01) Building Upgrade:
+ * Unified Variant B (0.0625m) Building Upgrade:
  * `c9_cap_fg_beast_hunt_monument` - 猎兽纪念碑
  * (Northpass Apex Hunt Stele Cloister).
  *
  * Frostgate Monument Architecture & Upgrades:
- *  - Two-story snow-laden basalt and slate memorial cloister pavilion (12.8m x 12.4m x 12.8m,
- *    VS = 0.1m, front +Z):
+ *  - Two-story snow-laden basalt and slate memorial cloister pavilion (VS = 0.0625m, front +Z):
  *      * Grounded stepped basalt plinth (`bufMinY = 0`, `groundOffsetY = 0`) with four cardinal
  *        triumphal arches, stepped corner bastion piers, four blazing eternal fire braziers
- *        (`emissive_glow` >= 2x2x2), and twin South recessed snowmelt purification basins paired
- *        with strict v2 `waterLayout` (2 pools + 2 wolf-spout `pour` flows, zero static water voxels).
- *      * Walkable Floor 1 Cruciform Memorial Hall (0.2m) encircling the central dark-iron &
- *        bronze expedition stele with oath lectern, connected by a continuous 36-step smooth
- *        basalt staircase (`levels_disconnected = false`) to the Floor 2 Upper Bone Trophy
- *        Gallery Ring (3.8m) and 20-slot hunter trophy relic vault.
+ *        (`emissive_glow`), and twin South recessed snowmelt purification basins paired with
+ *        strict v2 `waterLayout` (2 pools + 2 wolf-spout `pour` flows, zero static water voxels).
+ *      * Walkable Floor 1 Cruciform Memorial Hall encircling the central dark-iron & bronze
+ *        expedition stele with oath lectern, connected by a continuous 58-step smooth basalt
+ *        staircase (`levels_disconnected = false`) to the Floor 2 Upper Bone Trophy Gallery Ring
+ *        and 20-slot hunter trophy relic vault.
  *      * Solid watertight snow-laden slate pavilion roof crowned by a colossal sculpted ivory
  *        megafauna skull with sweeping twin horns, crossed forged-iron hunting spears, rotating
  *        `stele_runic_crown`, oscillating `trophy_spear_banner_vane`, and operable wrought-iron
@@ -38,33 +37,36 @@ import {
 
 export const entryId = 'c9_cap_fg_beast_hunt_monument';
 
-const VS = 0.1; // 0.10m per voxel
-const W = 128;
-const H = 124;
-const D = 128;
+const VS = 0.0625; // 16 voxels/m (scaled from 0.1m by S=1.6)
+const S = 1.6;
+const sc = (n) => Math.round(n * S);
 
-const MID = 64;
-const A = 20;      // Cloister West wall x
-const B = 108;     // Cloister East wall x
-const C = 16;      // Cloister North wall z
-const D_WALL = 96; // Cloister South front wall z (+Z)
-const CLOISTER_CZ = 56;
+const W = sc(128); // 205
+const H = sc(124); // 198
+const D = sc(128); // 205
 
-const GRADE = 2;  // Plinth top at y=2 (0.2m), solid to y=0
-const F2_Y = 38;  // Floor 2 trophy gallery ring top at y=38 (3.8m)
-const PLATE = 66; // Pavilion roof eaves at y=66 (6.6m)
-const RISE = 26;  // Pavilion roof peak at y=92
+const MID = sc(64);        // 102
+const A = sc(20);          // 32 Cloister West wall x
+const B = sc(108);         // 173 Cloister East wall x
+const C = sc(16);          // 26 Cloister North wall z
+const D_WALL = sc(96);     // 154 Cloister South front wall z (+Z)
+const CLOISTER_CZ = sc(56); // 90
+
+const GRADE = sc(2);  // 3 (0.1875m)
+const F2_Y = sc(38);  // 61 (3.8125m)
+const PLATE = sc(66); // 106 (6.625m)
+const RISE = sc(26);  // 42 (peak at y=148)
 
 // Twin South recessed snowmelt purification basins (zero static water voxels)
-const WBASIN_X0 = 24;
-const WBASIN_X1 = 44;
-const EBASIN_X0 = 84;
-const EBASIN_X1 = 104;
-const BASIN_Z0 = 102;
-const BASIN_Z1 = 112;
-const BASIN_FLOOR_Y = 1;
-const BASIN_LEVEL_Y = 4;
-const BASIN_RIM_Y = 6;
+const WBASIN_X0 = sc(24);
+const WBASIN_X1 = sc(44);
+const EBASIN_X0 = sc(84);
+const EBASIN_X1 = sc(104);
+const BASIN_Z0 = sc(102);
+const BASIN_Z1 = sc(112);
+const BASIN_FLOOR_Y = 2;
+const BASIN_LEVEL_Y = sc(4);
+const BASIN_RIM_Y = sc(6);
 
 const CROWN_NODE = 'stele_runic_crown';
 const VANE_NODE = 'trophy_spear_banner_vane';
@@ -74,9 +76,9 @@ const nToX = (x) => +((x - MID) * VS).toFixed(4);
 const nToY = (y) => +(y * VS).toFixed(4);
 const nToZ = (z) => +((z - MID) * VS).toFixed(4);
 
-const CROWN_PIVOT = Object.freeze([nToX(MID), nToY(108), nToZ(CLOISTER_CZ)]);
-const VANE_PIVOT = Object.freeze([nToX(MID), nToY(72), nToZ(D_WALL + 2)]);
-const GATE_PIVOT = Object.freeze([nToX(MID - 12), nToY(GRADE + 1), nToZ(D_WALL + 1)]);
+const CROWN_PIVOT = Object.freeze([nToX(MID), nToY(sc(108)), nToZ(CLOISTER_CZ)]);
+const VANE_PIVOT = Object.freeze([nToX(MID), nToY(sc(72)), nToZ(D_WALL + 3)]);
+const GATE_PIVOT = Object.freeze([nToX(MID - sc(12)), nToY(GRADE + 1), nToZ(D_WALL + 2)]);
 
 export const facadePlan = Object.freeze({
   a: A,
@@ -139,59 +141,59 @@ export const furnishingMeta = Object.freeze({
     makeSocket(
       'socket_monument_south_arch',
       'door',
-      nToX(MID), 0.2, nToZ(D_WALL + 12),
-      nToX(MID), 0.2, nToZ(D_WALL),
-      nToX(MID), 0.2, nToZ(D_WALL - 8),
+      nToX(MID), nToY(GRADE), nToZ(D_WALL + sc(12)),
+      nToX(MID), nToY(GRADE), nToZ(D_WALL),
+      nToX(MID), nToY(GRADE), nToZ(D_WALL - sc(8)),
     ),
     makeSocket(
       'socket_apex_hunt_stele_altar',
       'station',
-      nToX(MID), 0.2, nToZ(CLOISTER_CZ + 14),
-      nToX(MID), 1.1, nToZ(CLOISTER_CZ + 8),
-      nToX(MID), 0.2, nToZ(CLOISTER_CZ + 16),
+      nToX(MID), nToY(GRADE), nToZ(CLOISTER_CZ + sc(14)),
+      nToX(MID), 1.1, nToZ(CLOISTER_CZ + sc(8)),
+      nToX(MID), nToY(GRADE), nToZ(CLOISTER_CZ + sc(16)),
     ),
     makeSocket(
       'socket_oath_inscription_lectern',
       'counter',
-      nToX(86), 0.2, nToZ(44),
-      nToX(86), 1.1, nToZ(36),
-      nToX(86), 0.2, nToZ(46),
+      nToX(sc(86)), nToY(GRADE), nToZ(sc(44)),
+      nToX(sc(86)), 1.1, nToZ(sc(36)),
+      nToX(sc(86)), nToY(GRADE), nToZ(sc(46)),
     ),
     makeSocket(
       'socket_west_purification_basin',
       'water',
-      nToX(48), 0.2, nToZ(107),
-      nToX(42), 0.5, nToZ(107),
-      nToX(50), 0.2, nToZ(107),
+      nToX(sc(48)), nToY(GRADE), nToZ(sc(107)),
+      nToX(sc(42)), 0.5, nToZ(sc(107)),
+      nToX(sc(50)), nToY(GRADE), nToZ(sc(107)),
     ),
     makeSocket(
       'socket_east_purification_basin',
       'water',
-      nToX(80), 0.2, nToZ(107),
-      nToX(86), 0.5, nToZ(107),
-      nToX(78), 0.2, nToZ(107),
+      nToX(sc(80)), nToY(GRADE), nToZ(sc(107)),
+      nToX(sc(86)), 0.5, nToZ(sc(107)),
+      nToX(sc(78)), nToY(GRADE), nToZ(sc(107)),
     ),
     makeSocket(
       'socket_hunter_trophy_vault',
       'storage',
-      nToX(84), 3.8, nToZ(34),
-      nToX(92), 4.4, nToZ(26),
-      nToX(82), 3.8, nToZ(36),
+      nToX(sc(84)), nToY(F2_Y), nToZ(sc(34)),
+      nToX(sc(92)), 4.4, nToZ(sc(26)),
+      nToX(sc(82)), nToY(F2_Y), nToZ(sc(36)),
     ),
     makeSocket(
       'socket_stele_crown_control',
       'control',
-      nToX(MID), 3.8, nToZ(CLOISTER_CZ + 14),
+      nToX(MID), nToY(F2_Y), nToZ(CLOISTER_CZ + sc(14)),
       CROWN_PIVOT[0], CROWN_PIVOT[1], CROWN_PIVOT[2],
-      nToX(MID), 3.8, nToZ(CLOISTER_CZ + 16),
+      nToX(MID), nToY(F2_Y), nToZ(CLOISTER_CZ + sc(16)),
       CROWN_NODE,
     ),
     makeSocket(
       'socket_memorial_gate_control',
       'control',
-      nToX(MID - 16), 0.2, nToZ(D_WALL + 6),
+      nToX(MID - sc(16)), nToY(GRADE), nToZ(D_WALL + sc(6)),
       GATE_PIVOT[0], GATE_PIVOT[1] + 1.0, GATE_PIVOT[2],
-      nToX(MID - 18), 0.2, nToZ(D_WALL + 8),
+      nToX(MID - sc(18)), nToY(GRADE), nToZ(D_WALL + sc(8)),
       GATE_NODE,
     ),
   ]),
@@ -204,32 +206,32 @@ export const atomicSpec = Object.freeze({
       id: 'door_monument_south_arch',
       kind: 'door',
       socket: 'socket_monument_south_arch',
-      at: Object.freeze([nToX(MID), 0.2, nToZ(D_WALL)]),
+      at: Object.freeze([nToX(MID), nToY(GRADE), nToZ(D_WALL)]),
     }),
     Object.freeze({
       id: 'station_apex_hunt_stele_altar',
       kind: 'station',
       domain: 'commemoration',
       socket: 'socket_apex_hunt_stele_altar',
-      at: Object.freeze([nToX(MID), 1.1, nToZ(CLOISTER_CZ + 8)]),
+      at: Object.freeze([nToX(MID), 1.1, nToZ(CLOISTER_CZ + sc(8))]),
     }),
     Object.freeze({
       id: 'counter_oath_inscription_lectern',
       kind: 'counter',
       socket: 'socket_oath_inscription_lectern',
-      at: Object.freeze([nToX(86), 1.1, nToZ(36)]),
+      at: Object.freeze([nToX(sc(86)), 1.1, nToZ(sc(36))]),
     }),
     Object.freeze({
       id: 'water_west_purification_basin',
       kind: 'water',
       socket: 'socket_west_purification_basin',
-      at: Object.freeze([nToX(42), 0.5, nToZ(107)]),
+      at: Object.freeze([nToX(sc(42)), 0.5, nToZ(sc(107))]),
     }),
     Object.freeze({
       id: 'water_east_purification_basin',
       kind: 'water',
       socket: 'socket_east_purification_basin',
-      at: Object.freeze([nToX(86), 0.5, nToZ(107)]),
+      at: Object.freeze([nToX(sc(86)), 0.5, nToZ(sc(107))]),
     }),
     Object.freeze({
       id: 'storage_hunter_trophy_vault',
@@ -237,7 +239,7 @@ export const atomicSpec = Object.freeze({
       slots: 20,
       accepts: Object.freeze(['trophy', 'horn', 'fang', 'banner', 'relic']),
       socket: 'socket_hunter_trophy_vault',
-      at: Object.freeze([nToX(92), 4.4, nToZ(26)]),
+      at: Object.freeze([nToX(sc(92)), 4.4, nToZ(sc(26))]),
     }),
     Object.freeze({
       id: 'control_stele_runic_crown',
@@ -266,31 +268,31 @@ export const spec = Object.freeze({
   plate: PLATE,
   plan: Object.freeze([A, B, C, D_WALL]),
   minY: 0,
-  levels: Object.freeze([0.2, 3.8]),
+  levels: Object.freeze([nToY(GRADE), nToY(F2_Y)]),
 });
 
 export const interiorMeta = Object.freeze({
-  levels: Object.freeze([0.2, 3.8]),
+  levels: Object.freeze([nToY(GRADE), nToY(F2_Y)]),
   storyHeightsMeters: Object.freeze([3.4, 2.8]),
   rooms: Object.freeze([
     Object.freeze({
       id: 'central_apex_stele_memorial_hall',
       name: '一层玄铁方碑圣坛回廊',
       floor: 0,
-      floorY: 0.2,
+      floorY: nToY(GRADE),
       bounds: Object.freeze({
-        min: Object.freeze({ x: nToX(A + 4), y: 0.2, z: nToZ(C + 4) }),
-        max: Object.freeze({ x: nToX(B - 4), y: 3.6, z: nToZ(D_WALL - 4) }),
+        min: Object.freeze({ x: nToX(A + sc(4)), y: nToY(GRADE), z: nToZ(C + sc(4)) }),
+        max: Object.freeze({ x: nToX(B - sc(4)), y: 3.6, z: nToZ(D_WALL - sc(4)) }),
       }),
     }),
     Object.freeze({
       id: 'upper_bone_trophy_gallery_ring',
       name: '二层巨兽白骨战利品环廊',
       floor: 1,
-      floorY: 3.8,
+      floorY: nToY(F2_Y),
       bounds: Object.freeze({
-        min: Object.freeze({ x: nToX(A + 4), y: 3.8, z: nToZ(C + 4) }),
-        max: Object.freeze({ x: nToX(B - 4), y: 6.6, z: nToZ(D_WALL - 4) }),
+        min: Object.freeze({ x: nToX(A + sc(4)), y: nToY(F2_Y), z: nToZ(C + sc(4)) }),
+        max: Object.freeze({ x: nToX(B - sc(4)), y: nToY(PLATE), z: nToZ(D_WALL - sc(4)) }),
       }),
     }),
   ]),
@@ -298,28 +300,28 @@ export const interiorMeta = Object.freeze({
     Object.freeze({
       id: 'south_triumphal_arch',
       face: 'front',
-      position: Object.freeze({ x: nToX(MID), y: 0.2, z: nToZ(D_WALL) }),
+      position: Object.freeze({ x: nToX(MID), y: nToY(GRADE), z: nToZ(D_WALL) }),
       widthM: 2.6,
       heightM: 3.0,
     }),
     Object.freeze({
       id: 'north_triumphal_arch',
       face: 'rear',
-      position: Object.freeze({ x: nToX(MID), y: 0.2, z: nToZ(C) }),
+      position: Object.freeze({ x: nToX(MID), y: nToY(GRADE), z: nToZ(C) }),
       widthM: 2.4,
       heightM: 2.8,
     }),
     Object.freeze({
       id: 'west_triumphal_arch',
       face: 'left',
-      position: Object.freeze({ x: nToX(A), y: 0.2, z: nToZ(CLOISTER_CZ) }),
+      position: Object.freeze({ x: nToX(A), y: nToY(GRADE), z: nToZ(CLOISTER_CZ) }),
       widthM: 2.4,
       heightM: 2.8,
     }),
     Object.freeze({
       id: 'east_triumphal_arch',
       face: 'right',
-      position: Object.freeze({ x: nToX(B), y: 0.2, z: nToZ(CLOISTER_CZ) }),
+      position: Object.freeze({ x: nToX(B), y: nToY(GRADE), z: nToZ(CLOISTER_CZ) }),
       widthM: 2.4,
       heightM: 2.8,
     }),
@@ -329,8 +331,8 @@ export const interiorMeta = Object.freeze({
       id: 'west_cloister_gallery_stair',
       fromFloor: 0,
       toFloor: 1,
-      start: Object.freeze({ x: nToX(32), y: 0.2, z: nToZ(76) }),
-      end: Object.freeze({ x: nToX(32), y: 3.8, z: nToZ(41) }),
+      start: Object.freeze({ x: nToX(sc(32)), y: nToY(GRADE), z: nToZ(sc(76)) }),
+      end: Object.freeze({ x: nToX(sc(32)), y: nToY(F2_Y), z: nToZ(sc(41)) }),
       widthM: 1.3,
     }),
   ]),
@@ -360,19 +362,23 @@ function measureOccupied(g) {
   return { minX, maxX, minY, maxY, minZ, maxZ };
 }
 
-function addLancetHousing(g, face, plane, uCenter, vBase, halfW, winH, ironFn, bronzeFn, glassRecords) {
+function addLancetHousing(g, face, plane, uCenter, vBase, halfW, winH, ironFn, bronzeFn, glassRecords, isLod1) {
   const vTop = vBase + winH;
   const u0 = uCenter - halfW;
   const u1 = uCenter + halfW;
   if (face === 'front' || face === 'rear') {
     const dir = face === 'front' ? 1 : -1;
-    const zIn = Math.min(plane - dir * 4, plane + dir * 2);
-    const zOut = Math.max(plane - dir * 4, plane + dir * 2);
+    const zIn = Math.min(plane - dir * 6, plane + dir * 3);
+    const zOut = Math.max(plane - dir * 6, plane + dir * 3);
     g.clearBox(u0 + 1, vBase + 1, zIn, u1 - 1, vTop - 1, zOut);
-    g.box(u0 - 1, vBase - 1, plane, u1 + 1, vBase + 1, plane + dir * 2, ironFn);
-    g.box(u0 - 1, vTop - 1, plane, u1 + 1, vTop + 1, plane + dir * 2, bronzeFn);
-    g.box(u0 - 1, vBase, plane, u0 + 1, vTop, plane + dir * 1, ironFn);
-    g.box(u1 - 1, vBase, plane, u1 + 1, vTop, plane + dir * 1, ironFn);
+    g.box(u0 - 1, vBase - 1, plane, u1 + 1, vBase + 1, plane + dir * 3, ironFn);
+    g.box(u0 - 1, vTop - 1, plane, u1 + 1, vTop + 1, plane + dir * 3, bronzeFn);
+    g.box(u0 - 1, vBase, plane, u0 + 1, vTop, plane + dir * 2, ironFn);
+    g.box(u1 - 1, vBase, plane, u1 + 1, vTop, plane + dir * 2, ironFn);
+    if (!isLod1) {
+      g.box(uCenter, vBase + 1, plane, uCenter, vTop - 1, plane + dir, ironFn);
+      g.box(u0 + 1, Math.round((vBase + vTop) * 0.5), plane, u1 - 1, Math.round((vBase + vTop) * 0.5), plane + dir, ironFn);
+    }
     glassRecords.push({
       axis: 'z',
       x: uCenter,
@@ -383,13 +389,17 @@ function addLancetHousing(g, face, plane, uCenter, vBase, halfW, winH, ironFn, b
     });
   } else {
     const dir = face === 'right' ? 1 : -1;
-    const xIn = Math.min(plane - dir * 4, plane + dir * 2);
-    const xOut = Math.max(plane - dir * 4, plane + dir * 2);
+    const xIn = Math.min(plane - dir * 6, plane + dir * 3);
+    const xOut = Math.max(plane - dir * 6, plane + dir * 3);
     g.clearBox(xIn, vBase + 1, u0 + 1, xOut, vTop - 1, u1 - 1);
-    g.box(plane, vBase - 1, u0 - 1, plane + dir * 2, vBase + 1, u1 + 1, ironFn);
-    g.box(plane, vTop - 1, u0 - 1, plane + dir * 2, vTop + 1, u1 + 1, bronzeFn);
-    g.box(plane, vBase, u0 - 1, plane + dir * 1, vTop, u0 + 1, ironFn);
-    g.box(plane, vBase, u1 - 1, plane + dir * 1, vTop, u1 + 1, ironFn);
+    g.box(plane, vBase - 1, u0 - 1, plane + dir * 3, vBase + 1, u1 + 1, ironFn);
+    g.box(plane, vTop - 1, u0 - 1, plane + dir * 3, vTop + 1, u1 + 1, bronzeFn);
+    g.box(plane, vBase, u0 - 1, plane + dir * 2, vTop, u0 + 1, ironFn);
+    g.box(plane, vBase, u1 - 1, plane + dir * 2, vTop, u1 + 1, ironFn);
+    if (!isLod1) {
+      g.box(plane, vBase + 1, uCenter, plane + dir, vTop - 1, uCenter, ironFn);
+      g.box(plane, Math.round((vBase + vTop) * 0.5), u0 + 1, plane + dir, Math.round((vBase + vTop) * 0.5), u1 - 1, ironFn);
+    }
     glassRecords.push({
       axis: 'x',
       x: plane,
@@ -402,12 +412,11 @@ function addLancetHousing(g, face, plane, uCenter, vBase, halfW, winH, ironFn, b
 }
 
 function addEternalBrazier(g, x, yBase, z, basaltFn, ironFn, bronzeFn) {
-  g.box(x - 3, 0, z - 3, x + 3, yBase + 6, z + 3, basaltFn);
-  g.box(x - 2, yBase + 7, z - 2, x + 2, yBase + 10, z + 2, ironFn);
-  g.box(x - 3, yBase + 10, z - 3, x + 3, yBase + 11, z + 3, bronzeFn);
-  // >= 2x2x2 warm blazing fire core
-  g.box(x - 2, yBase + 12, z - 2, x + 2, yBase + 15, z + 2, 0xff7a2e, 'emissive_glow');
-  g.box(x - 1, yBase + 15, z - 1, x + 1, yBase + 17, z + 1, 0xffb85c, 'emissive_glow');
+  g.box(x - 4, 0, z - 4, x + 4, yBase + sc(6), z + 4, basaltFn);
+  g.box(x - 3, yBase + sc(6) + 1, z - 3, x + 3, yBase + sc(10), z + 3, ironFn);
+  g.box(x - 4, yBase + sc(10), z - 4, x + 4, yBase + sc(11) + 1, z + 4, bronzeFn);
+  g.box(x - 3, yBase + sc(12), z - 3, x + 3, yBase + sc(15), z + 3, 0xff7a2e, 'emissive_glow');
+  g.box(x - 2, yBase + sc(15), z - 2, x + 2, yBase + sc(17), z + 2, 0xffb85c, 'emissive_glow');
 }
 
 function buildKineticSubNode(name, subGrid, pivotWorld, lodLevel) {
@@ -458,53 +467,64 @@ function buildKineticSubNode(name, subGrid, pivotWorld, lodLevel) {
 
 export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const isLod1 = lodLevel >= 1;
 
-  // Immediately evaluated paint() shaders using Frostgate Northpass basalt-slate-ivory palette
+  // Frostgate Northpass basalt-slate-ivory palette with expanded surface richness
   const basaltDark = paint('ashlar', 0x2d3540);
   const basaltWall = paint('ashlar', 0x525e6e);
+  const basaltTrim = paint('ashlar', 0x414c5a);
   const quoinSlate = paint('ashlar', 0x79889c);
   const snowCap = paint('plaster', 0xeaf2f8);
   const slateRoof = paint('tile', 0x2c3847);
+  const slateTileLt = paint('tile', 0x3b4a5c);
   const ironDark = paint('metal', 0x282d34);
   const ironMid = paint('metal', 0x525b68);
   const bronzeMetal = paint('metal', 0xc99c46);
+  const bronzePatina = paint('metal', 0x8f7136);
   const ivoryBone = paint('ashlar', 0xe6dec8);
+  const ivoryAged = paint('ashlar', 0xd1c7ae);
   const darkTimber = paint('timber', 0x3b2b22);
 
-  // 1. Grounded Stepped Basalt Memorial Plinth (x = 8..120, z = 8..120, y = 0..GRADE)
-  g.box(8, 0, 8, 120, GRADE, 120, basaltDark);
-  g.box(12, GRADE, 12, 116, GRADE, 116, basaltWall);
+  // 1. Grounded Stepped Basalt Memorial Plinth (y = 0..GRADE)
+  g.box(sc(8), 0, sc(8), sc(120), GRADE, sc(120), basaltDark);
+  g.box(sc(12), GRADE, sc(12), sc(116), GRADE, sc(116), basaltWall);
   // Snow drift trim along North & East plinth edges
-  g.box(8, GRADE, 8, 120, GRADE, 10, snowCap);
-  g.box(118, GRADE, 8, 120, GRADE, 120, snowCap);
+  g.box(sc(8), GRADE, sc(8), sc(120), GRADE, sc(10), snowCap);
+  g.box(sc(118), GRADE, sc(8), sc(120), GRADE, sc(120), snowCap);
 
   // 2. Two-Story Basalt Memorial Cloister Pavilion (x = A..B, z = C..D_WALL, y = GRADE..PLATE)
-  g.box(A, GRADE, C, B, GRADE + 14, D_WALL, basaltDark);
-  g.box(A, GRADE + 15, C, B, F2_Y, D_WALL, basaltWall);
+  g.box(A, GRADE, C, B, GRADE + sc(14), D_WALL, basaltDark);
+  g.box(A, GRADE + sc(14) + 1, C, B, F2_Y, D_WALL, basaltWall);
   g.box(A, F2_Y + 1, C, B, PLATE, D_WALL, basaltWall);
-  // Carve Floor 1 Memorial Hall (y = 3..35) & Floor 2 Upper Trophy Gallery Ring (y = 39..64)
-  g.clearBox(A + 4, GRADE + 1, C + 4, B - 4, F2_Y - 2, D_WALL - 4);
-  g.box(A + 4, GRADE, C + 4, B - 4, GRADE, D_WALL - 4, quoinSlate);
-  g.clearBox(A + 4, F2_Y + 1, C + 4, B - 4, PLATE - 2, D_WALL - 4);
-  // Floor 2 stone gallery slab (y = 36..38)
-  g.box(A + 4, F2_Y - 2, C + 4, B - 4, F2_Y, D_WALL - 4, quoinSlate);
-  g.box(A + 4, F2_Y - 2, C + 4, B - 4, F2_Y - 2, D_WALL - 4, basaltDark);
+  // Carve Floor 1 Memorial Hall & Floor 2 Upper Trophy Gallery Ring
+  const wallT = sc(4);
+  g.clearBox(A + wallT, GRADE + 1, C + wallT, B - wallT, F2_Y - 3, D_WALL - wallT);
+  g.box(A + wallT, GRADE, C + wallT, B - wallT, GRADE, D_WALL - wallT, quoinSlate);
+  g.clearBox(A + wallT, F2_Y + 1, C + wallT, B - wallT, PLATE - 3, D_WALL - wallT);
+  // Floor 2 stone gallery slab
+  g.box(A + wallT, F2_Y - 2, C + wallT, B - wallT, F2_Y, D_WALL - wallT, quoinSlate);
+  g.box(A + wallT, F2_Y - 2, C + wallT, B - wallT, F2_Y - 2, D_WALL - wallT, basaltDark);
 
-  // 3. Continuous Smooth 36-Step Basalt Staircase (Floor 1 y=2 -> Floor 2 y=38)
-  // West interior bay x = 26..38, rising Northward z = 76..41 -> open North landing z = 22..40
-  g.clearBox(25, F2_Y - 3, 41, 39, F2_Y + 26, 78);
-  g.clearBox(25, F2_Y + 1, 22, 39, F2_Y + 26, 41);
-  for (let s = 0; s < 36; s += 1) {
-    const syTop = GRADE + s + 1; // 3..38
-    const sz = 76 - s;           // 76 down to 41
-    g.box(26, GRADE + 1, sz, 38, syTop, sz, basaltDark);
-    g.box(26, syTop, sz, 38, syTop, sz, (s & 1) ? quoinSlate : basaltWall);
+  // 3. Continuous Smooth 58-Step Basalt Staircase (Floor 1 y=GRADE -> Floor 2 y=F2_Y)
+  const stairSteps = F2_Y - GRADE; // 58 steps
+  const stairX0 = sc(26);
+  const stairX1 = sc(38);
+  const stairZStart = sc(76); // 122
+  const stairZEnd = stairZStart - stairSteps + 1; // 65
+  g.clearBox(stairX0 - 1, F2_Y - 4, stairZEnd, stairX1 + 1, F2_Y + sc(26), stairZStart + 2);
+  g.clearBox(stairX0 - 1, F2_Y + 1, sc(22), stairX1 + 1, F2_Y + sc(26), stairZEnd);
+  for (let s = 0; s < stairSteps; s += 1) {
+    const syTop = GRADE + s + 1;
+    const sz = stairZStart - s;
+    g.box(stairX0, GRADE + 1, sz, stairX1, syTop, sz, basaltDark);
+    g.box(stairX0, syTop, sz, stairX1, syTop, sz, (s & 1) ? quoinSlate : basaltWall);
   }
-  // Stairwell wrought-iron guardrail on East & South edges (z = 42..78), leaving North landing open
-  g.box(25, F2_Y + 1, 78, 40, F2_Y + 7, 79, ironDark);
-  g.clearBox(26, F2_Y + 2, 78, 39, F2_Y + 5, 79);
-  g.box(39, F2_Y + 1, 42, 40, F2_Y + 7, 78, ironDark);
-  g.clearBox(39, F2_Y + 2, 44, 40, F2_Y + 5, 76);
+  // Stairwell wrought-iron guardrail on East & South edges, leaving North landing open
+  g.box(stairX0 - 1, F2_Y + 1, stairZStart + 2, stairX1 + 2, F2_Y + sc(7), stairZStart + 3, ironDark);
+  g.clearBox(stairX0, F2_Y + 2, stairZStart + 2, stairX1 + 1, F2_Y + sc(5), stairZStart + 3);
+  g.box(stairX1 + 1, F2_Y + 1, stairZEnd + 1, stairX1 + 2, F2_Y + sc(7), stairZStart + 2, ironDark);
+  g.clearBox(stairX1 + 1, F2_Y + 2, stairZEnd + 3, stairX1 + 2, F2_Y + sc(5), stairZStart,);
 
   // 4. Four-Sided Triumphal Arch Relief & Stepped Corner Bastion Piers
   const frontStamp = wallFrame(g, 'front', D_WALL);
@@ -512,154 +532,160 @@ export function build(id = entryId, ctx = {}) {
   const leftStamp = wallFrame(g, 'left', A);
   const rightStamp = wallFrame(g, 'right', B);
 
-  const longPiers = [A + 3, MID - 16, MID + 16, B - 3];
-  const sidePiers = [C + 3, CLOISTER_CZ - 16, CLOISTER_CZ + 16, D_WALL - 3];
+  const longPiers = [A + sc(3), MID - sc(16), MID + sc(16), B - sc(3)];
+  const sidePiers = [C + sc(3), CLOISTER_CZ - sc(16), CLOISTER_CZ + sc(16), D_WALL - sc(3)];
 
   for (const stamp of [frontStamp, rearStamp]) {
-    stamp(A, GRADE + 13, 0, B, GRADE + 14, 2, quoinSlate);
+    stamp(A, GRADE + sc(13), 0, B, GRADE + sc(14), 2, quoinSlate);
     stamp(A, F2_Y - 1, 0, B, F2_Y + 1, 3, quoinSlate);
-    stamp(A, PLATE - 3, 0, B, PLATE, 3, quoinSlate);
+    stamp(A, PLATE - 4, 0, B, PLATE, 3, quoinSlate);
     stamp(A, PLATE, 0, B, PLATE, 4, snowCap);
     for (const u of longPiers) {
-      steppedPier(stamp, { center: u, base: 0, spring: GRADE + 14, half: 3, stone: basaltDark, trim: quoinSlate });
-      steppedPier(stamp, { center: u, base: GRADE + 15, spring: PLATE - 3, half: 2, stone: basaltWall, trim: bronzeMetal });
+      steppedPier(stamp, { center: u, base: 0, spring: GRADE + sc(14), half: 4, stone: basaltDark, trim: quoinSlate });
+      steppedPier(stamp, { center: u, base: GRADE + sc(15), spring: PLATE - 4, half: 3, stone: basaltTrim, trim: bronzeMetal });
     }
   }
   for (const stamp of [leftStamp, rightStamp]) {
-    stamp(C, GRADE + 13, 0, D_WALL, GRADE + 14, 2, quoinSlate);
+    stamp(C, GRADE + sc(13), 0, D_WALL, GRADE + sc(14), 2, quoinSlate);
     stamp(C, F2_Y - 1, 0, D_WALL, F2_Y + 1, 3, quoinSlate);
-    stamp(C, PLATE - 3, 0, D_WALL, PLATE, 3, quoinSlate);
+    stamp(C, PLATE - 4, 0, D_WALL, PLATE, 3, quoinSlate);
     stamp(C, PLATE, 0, D_WALL, PLATE, 4, snowCap);
     for (const u of sidePiers) {
-      steppedPier(stamp, { center: u, base: 0, spring: GRADE + 14, half: 3, stone: basaltDark, trim: quoinSlate });
-      steppedPier(stamp, { center: u, base: GRADE + 15, spring: PLATE - 3, half: 2, stone: basaltWall, trim: bronzeMetal });
+      steppedPier(stamp, { center: u, base: 0, spring: GRADE + sc(14), half: 4, stone: basaltDark, trim: quoinSlate });
+      steppedPier(stamp, { center: u, base: GRADE + sc(15), spring: PLATE - 4, half: 3, stone: basaltTrim, trim: bronzeMetal });
     }
   }
 
   // Hollow 4 cardinal triumphal arches
-  g.clearBox(MID - 13, GRADE + 1, D_WALL - 5, MID + 13, GRADE + 30, D_WALL + 5);
+  g.clearBox(MID - sc(13), GRADE + 1, D_WALL - sc(5), MID + sc(13), GRADE + sc(30), D_WALL + sc(5));
   archRing(frontStamp, {
-    center: MID, spring: GRADE + 17, radius: 13, thickness: 3, depth: 4,
+    center: MID, spring: GRADE + sc(17), radius: sc(13), thickness: 4, depth: 4,
     stone: quoinSlate, joint: basaltDark, key: bronzeMetal,
   });
-  g.clearBox(MID - 12, GRADE + 1, C - 5, MID + 12, GRADE + 28, C + 5);
+  g.clearBox(MID - sc(12), GRADE + 1, C - sc(5), MID + sc(12), GRADE + sc(28), C + sc(5));
   archRing(rearStamp, {
-    center: MID, spring: GRADE + 16, radius: 12, thickness: 3, depth: 4,
+    center: MID, spring: GRADE + sc(16), radius: sc(12), thickness: 4, depth: 4,
     stone: quoinSlate, joint: basaltDark, key: bronzeMetal,
   });
-  g.clearBox(A - 5, GRADE + 1, CLOISTER_CZ - 12, A + 5, GRADE + 28, CLOISTER_CZ + 12);
+  g.clearBox(A - sc(5), GRADE + 1, CLOISTER_CZ - sc(12), A + sc(5), GRADE + sc(28), CLOISTER_CZ + sc(12));
   archRing(leftStamp, {
-    center: CLOISTER_CZ, spring: GRADE + 16, radius: 12, thickness: 3, depth: 4,
+    center: CLOISTER_CZ, spring: GRADE + sc(16), radius: sc(12), thickness: 4, depth: 4,
     stone: quoinSlate, joint: basaltDark, key: bronzeMetal,
   });
-  g.clearBox(B - 5, GRADE + 1, CLOISTER_CZ - 12, B + 5, GRADE + 28, CLOISTER_CZ + 12);
+  g.clearBox(B - sc(5), GRADE + 1, CLOISTER_CZ - sc(12), B + sc(5), GRADE + sc(28), CLOISTER_CZ + sc(12));
   archRing(rightStamp, {
-    center: CLOISTER_CZ, spring: GRADE + 16, radius: 12, thickness: 3, depth: 4,
+    center: CLOISTER_CZ, spring: GRADE + sc(16), radius: sc(12), thickness: 4, depth: 4,
     stone: quoinSlate, joint: basaltDark, key: bronzeMetal,
   });
   // South triumphal gable pediment supporting oscillating trophy crest vane
-  g.box(MID - 10, PLATE - 2, D_WALL, MID + 10, PLATE + 5, D_WALL + 4, quoinSlate);
-  g.box(MID - 4, PLATE + 4, D_WALL + 1, MID + 4, PLATE + 6, D_WALL + 3, bronzeMetal);
+  g.box(MID - sc(10), PLATE - 3, D_WALL, MID + sc(10), PLATE + sc(5), D_WALL + 5, quoinSlate);
+  g.box(MID - sc(4), PLATE + sc(4), D_WALL + 1, MID + sc(4), PLATE + sc(6), D_WALL + 4, bronzeMetal);
 
   // 5. 8 Windproof Glazed Eternal Lantern Housings (`glassPanes = 8`)
   const glassRecords = [];
-  for (const wx of [34, 94]) {
-    addLancetHousing(g, 'front', D_WALL, wx, F2_Y + 6, 4, 15, ironDark, bronzeMetal, glassRecords);
-    addLancetHousing(g, 'rear', C, wx, F2_Y + 6, 4, 15, ironDark, bronzeMetal, glassRecords);
+  for (const wx of [sc(34), sc(94)]) {
+    addLancetHousing(g, 'front', D_WALL, wx, F2_Y + sc(6), sc(4), sc(15), ironDark, bronzeMetal, glassRecords, isLod1);
+    addLancetHousing(g, 'rear', C, wx, F2_Y + sc(6), sc(4), sc(15), ironDark, bronzeMetal, glassRecords, isLod1);
   }
-  for (const wz of [30, 82]) {
-    addLancetHousing(g, 'left', A, wz, F2_Y + 6, 4, 15, ironDark, bronzeMetal, glassRecords);
-    addLancetHousing(g, 'right', B, wz, F2_Y + 6, 4, 15, ironDark, bronzeMetal, glassRecords);
+  for (const wz of [sc(30), sc(82)]) {
+    addLancetHousing(g, 'left', A, wz, F2_Y + sc(6), sc(4), sc(15), ironDark, bronzeMetal, glassRecords, isLod1);
+    addLancetHousing(g, 'right', B, wz, F2_Y + sc(6), sc(4), sc(15), ironDark, bronzeMetal, glassRecords, isLod1);
   }
 
-  // 6. Central Dark-Iron & Bronze Expedition Stele (rises from Floor 1 through Roof to y=108)
-  g.box(MID - 8, GRADE, CLOISTER_CZ - 8, MID + 8, GRADE + 8, CLOISTER_CZ + 8, basaltDark);
-  g.box(MID - 6, GRADE + 8, CLOISTER_CZ - 6, MID + 6, GRADE + 10, CLOISTER_CZ + 6, bronzeMetal);
-  g.box(MID - 5, GRADE + 10, CLOISTER_CZ - 5, MID + 5, 107, CLOISTER_CZ + 5, ironDark);
-  // Bronze runic bands & glowing expedition oath core on the stele (>= 2x2x2 emissive_glow)
-  for (const ry of [24, 52, 96, 106]) {
-    g.box(MID - 6, ry, CLOISTER_CZ - 6, MID + 6, ry + 1, CLOISTER_CZ + 6, bronzeMetal);
+  // 6. Central Dark-Iron & Bronze Expedition Stele (rises from Floor 1 through Roof to sc(108))
+  g.box(MID - sc(8), GRADE, CLOISTER_CZ - sc(8), MID + sc(8), GRADE + sc(8), CLOISTER_CZ + sc(8), basaltDark);
+  g.box(MID - sc(6), GRADE + sc(8), CLOISTER_CZ - sc(6), MID + sc(6), GRADE + sc(10), CLOISTER_CZ + sc(6), bronzeMetal);
+  g.box(MID - sc(5), GRADE + sc(10), CLOISTER_CZ - sc(5), MID + sc(5), sc(107), CLOISTER_CZ + sc(5), ironDark);
+  for (const ry of [sc(24), sc(52), sc(96), sc(106)]) {
+    g.box(MID - sc(6), ry, CLOISTER_CZ - sc(6), MID + sc(6), ry + 2, CLOISTER_CZ + sc(6), bronzeMetal);
   }
-  g.box(MID - 2, 16, CLOISTER_CZ + 4, MID + 2, 22, CLOISTER_CZ + 6, 0xffb85c, 'emissive_glow');
-  g.box(MID - 2, 16, CLOISTER_CZ - 6, MID + 2, 22, CLOISTER_CZ - 4, 0xffb85c, 'emissive_glow');
+  g.box(MID - 3, sc(16), CLOISTER_CZ + sc(4), MID + 3, sc(22), CLOISTER_CZ + sc(6), 0xffb85c, 'emissive_glow');
+  g.box(MID - 3, sc(16), CLOISTER_CZ - sc(6), MID + 3, sc(22), CLOISTER_CZ - sc(4), 0xffb85c, 'emissive_glow');
 
-  // 7. Solid Watertight Snow-Laden Slate Pavilion Pyramid Roof (y = PLATE..92) + Colossal Ivory Megafauna Skull & Horns
+  // 7. Solid Watertight Snow-Laden Slate Pavilion Pyramid Roof + Colossal Ivory Megafauna Skull & Horns
   const halfX = Math.floor((B - A) * 0.5);
   const halfZ = Math.floor((D_WALL - C) * 0.5);
   for (let dy = 0; dy <= RISE; dy += 1) {
     const t = dy / RISE;
-    const ix = Math.round(t * (halfX - 8));
-    const iz = Math.round(t * (halfZ - 8));
-    const x0 = A - 3 + ix;
-    const x1 = B + 3 - ix;
-    const z0 = C - 3 + iz;
-    const z1 = D_WALL + 3 - iz;
-    const col = (dy % 6 === 0) ? snowCap : slateRoof;
+    const ix = Math.round(t * (halfX - sc(8)));
+    const iz = Math.round(t * (halfZ - sc(8)));
+    const x0 = A - 4 + ix;
+    const x1 = B + 4 - ix;
+    const z0 = C - 4 + iz;
+    const z1 = D_WALL + 4 - iz;
+    const col = (dy % 8 === 0) ? snowCap : ((dy % 4 === 0) ? slateTileLt : slateRoof);
     g.box(x0, PLATE + dy, z0, x1, PLATE + dy + 1, z1, col);
     // Iron-ribbed corner hips
-    g.box(x0, PLATE + dy, z0, x0 + 2, PLATE + dy + 1, z0 + 2, ironMid);
-    g.box(x1 - 2, PLATE + dy, z0, x1, PLATE + dy + 1, z0 + 2, ironMid);
-    g.box(x0, PLATE + dy, z1 - 2, x0 + 2, PLATE + dy + 1, z1, ironMid);
-    g.box(x1 - 2, PLATE + dy, z1 - 2, x1, PLATE + dy + 1, z1, ironMid);
+    g.box(x0, PLATE + dy, z0, x0 + 3, PLATE + dy + 1, z0 + 3, ironMid);
+    g.box(x1 - 3, PLATE + dy, z0, x1, PLATE + dy + 1, z0 + 3, ironMid);
+    g.box(x0, PLATE + dy, z1 - 3, x0 + 3, PLATE + dy + 1, z1, ironMid);
+    g.box(x1 - 3, PLATE + dy, z1 - 3, x1, PLATE + dy + 1, z1, ironMid);
+  }
+  if (!isLod1) {
+    // Exposed bronze eaves corbels along front & rear roof overhangs
+    for (let u = A + 6; u <= B - 6; u += 10) {
+      g.box(u, PLATE - 2, D_WALL + 1, u + 2, PLATE - 1, D_WALL + 4, bronzePatina);
+      g.box(u, PLATE - 2, C - 4, u + 2, PLATE - 1, C - 1, bronzePatina);
+    }
   }
   // Colossal Sculpted Ivory Megafauna Skull & Sweeping Twin Horns facing +Z atop the stele roof plinth
-  g.box(MID - 6, 93, CLOISTER_CZ + 5, MID + 6, 101, CLOISTER_CZ + 13, ivoryBone);
-  g.box(MID - 4, 92, CLOISTER_CZ + 13, MID + 4, 97, CLOISTER_CZ + 17, ivoryBone);
-  g.box(MID - 5, 97, CLOISTER_CZ + 12, MID - 3, 99, CLOISTER_CZ + 14, basaltDark); // left eye socket
-  g.box(MID + 3, 97, CLOISTER_CZ + 12, MID + 5, 99, CLOISTER_CZ + 14, basaltDark); // right eye socket
-  // Sweeping twin ivory horns curving outward & upward
-  for (let h = 0; h < 12; h += 1) {
-    const hx = 6 + h;
-    const hy = 98 + Math.round(h * 0.85);
-    const hz = CLOISTER_CZ + 9 + Math.round(Math.sin(h * 0.25) * 4);
-    g.box(MID - hx - 1, hy, hz - 1, MID - hx + 1, hy + 2, hz + 1, ivoryBone);
-    g.box(MID + hx - 1, hy, hz - 1, MID + hx + 1, hy + 2, hz + 1, ivoryBone);
+  g.box(MID - sc(6), sc(93), CLOISTER_CZ + sc(5), MID + sc(6), sc(101), CLOISTER_CZ + sc(13), ivoryBone);
+  g.box(MID - sc(4), sc(92), CLOISTER_CZ + sc(13), MID + sc(4), sc(97), CLOISTER_CZ + sc(17), ivoryAged);
+  g.box(MID - sc(5), sc(97), CLOISTER_CZ + sc(12), MID - sc(3), sc(99), CLOISTER_CZ + sc(14), basaltDark);
+  g.box(MID + sc(3), sc(97), CLOISTER_CZ + sc(12), MID + sc(5), sc(99), CLOISTER_CZ + sc(14), basaltDark);
+  for (let h = 0; h < 18; h += 1) {
+    const t = h / 18;
+    const hx = sc(6) + Math.round(t * sc(12));
+    const hy = sc(98) + Math.round(t * sc(10));
+    const hz = CLOISTER_CZ + sc(9) + Math.round(Math.sin(t * 3.0) * sc(4));
+    g.box(MID - hx - 2, hy, hz - 2, MID - hx + 2, hy + 3, hz + 2, (h > 12) ? ivoryAged : ivoryBone);
+    g.box(MID + hx - 2, hy, hz - 2, MID + hx + 2, hy + 3, hz + 2, (h > 12) ? ivoryAged : ivoryBone);
   }
   // Crossed giant forged-iron hunting spears behind the skull
-  for (let s = -12; s <= 12; s += 1) {
-    g.box(MID + s, 96 + Math.round(s * 0.5), CLOISTER_CZ - 7, MID + s + 1, 97 + Math.round(s * 0.5), CLOISTER_CZ - 6, ironMid);
-    g.box(MID + s, 96 - Math.round(s * 0.5), CLOISTER_CZ - 7, MID + s + 1, 97 - Math.round(s * 0.5), CLOISTER_CZ - 6, ironMid);
+  for (let s = -sc(12); s <= sc(12); s += 1) {
+    g.box(MID + s, sc(96) + Math.round(s * 0.5), CLOISTER_CZ - sc(7), MID + s + 1, sc(96) + 2 + Math.round(s * 0.5), CLOISTER_CZ - sc(6), ironMid);
+    g.box(MID + s, sc(96) - Math.round(s * 0.5), CLOISTER_CZ - sc(7), MID + s + 1, sc(96) + 2 - Math.round(s * 0.5), CLOISTER_CZ - sc(6), ironMid);
   }
 
   // 8. Interior Oath Lectern (1F) & Hunter Trophy Relic Vault (2F)
-  g.box(80, GRADE + 1, 32, 92, GRADE + 9, 39, basaltDark);
-  g.box(79, GRADE + 10, 31, 93, GRADE + 10, 40, bronzeMetal);
-  g.box(86, F2_Y + 1, 22, 98, F2_Y + 9, 30, darkTimber);
-  g.box(86, F2_Y + 5, 21, 98, F2_Y + 6, 31, bronzeMetal);
+  g.box(sc(80), GRADE + 1, sc(32), sc(92), GRADE + sc(9), sc(39), basaltDark);
+  g.box(sc(79), GRADE + sc(10), sc(31), sc(93), GRADE + sc(10) + 1, sc(40), bronzeMetal);
+  g.box(sc(86), F2_Y + 1, sc(22), sc(98), F2_Y + sc(9), sc(30), darkTimber);
+  g.box(sc(86), F2_Y + sc(5), sc(21), sc(98), F2_Y + sc(6), sc(31), bronzeMetal);
 
   // 9. Four Corner Blazing Eternal Fire Braziers & Twin South Snowmelt Purification Basins
-  for (const [bx, bz] of [[14, 14], [114, 14], [14, 106], [114, 106]]) {
+  for (const [bx, bz] of [[sc(14), sc(14)], [sc(114), sc(14)], [sc(14), sc(106)], [sc(114), sc(106)]]) {
     addEternalBrazier(g, bx, GRADE, bz, basaltDark, ironDark, bronzeMetal);
   }
   for (const [x0, x1] of [[WBASIN_X0, WBASIN_X1], [EBASIN_X0, EBASIN_X1]]) {
-    g.box(x0 - 2, 0, BASIN_Z0 - 2, x1 + 2, BASIN_RIM_Y, BASIN_Z1 + 2, basaltDark);
-    g.clearBox(x0, BASIN_FLOOR_Y, BASIN_Z0, x1, BASIN_RIM_Y + 2, BASIN_Z1);
-    g.box(x0 - 2, BASIN_RIM_Y, BASIN_Z0 - 2, x1 + 2, BASIN_RIM_Y, BASIN_Z0 - 1, quoinSlate);
-    g.box(x0 - 2, BASIN_RIM_Y, BASIN_Z1 + 1, x1 + 2, BASIN_RIM_Y, BASIN_Z1 + 2, quoinSlate);
+    g.box(x0 - 3, 0, BASIN_Z0 - 3, x1 + 3, BASIN_RIM_Y, BASIN_Z1 + 3, basaltDark);
+    g.clearBox(x0, BASIN_FLOOR_Y, BASIN_Z0, x1, BASIN_RIM_Y + 3, BASIN_Z1);
+    g.box(x0 - 3, BASIN_RIM_Y, BASIN_Z0 - 3, x1 + 3, BASIN_RIM_Y, BASIN_Z0 - 1, quoinSlate);
+    g.box(x0 - 3, BASIN_RIM_Y, BASIN_Z1 + 1, x1 + 3, BASIN_RIM_Y, BASIN_Z1 + 3, quoinSlate);
     const fx = Math.round((x0 + x1) * 0.5);
-    g.box(fx - 2, GRADE + 1, BASIN_Z0 - 4, fx + 2, BASIN_RIM_Y + 6, BASIN_Z0 - 1, basaltWall);
-    g.box(fx - 1, BASIN_RIM_Y + 4, BASIN_Z0 - 1, fx + 1, BASIN_RIM_Y + 5, BASIN_Z0 + 2, bronzeMetal);
+    g.box(fx - 3, GRADE + 1, BASIN_Z0 - sc(4), fx + 3, BASIN_RIM_Y + sc(6), BASIN_Z0 - 1, basaltWall);
+    g.box(fx - 1, BASIN_RIM_Y + sc(4), BASIN_Z0 - 1, fx + 1, BASIN_RIM_Y + sc(5), BASIN_Z0 + 3, bronzeMetal);
   }
 
   // 10. 8 Ironthorn Crimson & Frost-Silver Hunt Banners (`clothParts`, pin: 'top', solid crossbars)
   const bannerAnchors = [
-    { axis: 'z', x: MID - 16, y: F2_Y + 20, z: D_WALL + 3, w: 0.68, h: 1.65, tint: 0x8e2428, phase: 0.2 },
-    { axis: 'z', x: MID + 16, y: F2_Y + 20, z: D_WALL + 3, w: 0.68, h: 1.65, tint: 0xcad8e6, phase: 1.0 },
-    { axis: 'z', x: MID - 16, y: F2_Y + 20, z: C - 3, w: 0.68, h: 1.65, tint: 0xcad8e6, phase: 1.8 },
-    { axis: 'z', x: MID + 16, y: F2_Y + 20, z: C - 3, w: 0.68, h: 1.65, tint: 0x8e2428, phase: 2.6 },
-    { axis: 'x', x: A - 3, y: F2_Y + 20, z: CLOISTER_CZ - 16, w: 0.68, h: 1.65, tint: 0x8e2428, phase: 0.6 },
-    { axis: 'x', x: A - 3, y: F2_Y + 20, z: CLOISTER_CZ + 16, w: 0.68, h: 1.65, tint: 0xcad8e6, phase: 1.4 },
-    { axis: 'x', x: B + 3, y: F2_Y + 20, z: CLOISTER_CZ - 16, w: 0.68, h: 1.65, tint: 0xcad8e6, phase: 2.2 },
-    { axis: 'x', x: B + 3, y: F2_Y + 20, z: CLOISTER_CZ + 16, w: 0.68, h: 1.65, tint: 0x8e2428, phase: 3.1 },
+    { axis: 'z', x: MID - sc(16), y: F2_Y + sc(20), z: D_WALL + 4, w: 0.68, h: 1.65, tint: 0x8e2428, phase: 0.2 },
+    { axis: 'z', x: MID + sc(16), y: F2_Y + sc(20), z: D_WALL + 4, w: 0.68, h: 1.65, tint: 0xcad8e6, phase: 1.0 },
+    { axis: 'z', x: MID - sc(16), y: F2_Y + sc(20), z: C - 4, w: 0.68, h: 1.65, tint: 0xcad8e6, phase: 1.8 },
+    { axis: 'z', x: MID + sc(16), y: F2_Y + sc(20), z: C - 4, w: 0.68, h: 1.65, tint: 0x8e2428, phase: 2.6 },
+    { axis: 'x', x: A - 4, y: F2_Y + sc(20), z: CLOISTER_CZ - sc(16), w: 0.68, h: 1.65, tint: 0x8e2428, phase: 0.6 },
+    { axis: 'x', x: A - 4, y: F2_Y + sc(20), z: CLOISTER_CZ + sc(16), w: 0.68, h: 1.65, tint: 0xcad8e6, phase: 1.4 },
+    { axis: 'x', x: B + 4, y: F2_Y + sc(20), z: CLOISTER_CZ - sc(16), w: 0.68, h: 1.65, tint: 0xcad8e6, phase: 2.2 },
+    { axis: 'x', x: B + 4, y: F2_Y + sc(20), z: CLOISTER_CZ + sc(16), w: 0.68, h: 1.65, tint: 0x8e2428, phase: 3.1 },
   ];
   for (const b of bannerAnchors) {
     if (b.axis === 'z') {
       const zWall = b.z > CLOISTER_CZ ? D_WALL : C;
-      g.box(b.x - 3, b.y, b.z - 1, b.x + 3, b.y + 1, b.z + 1, ironDark);
+      g.box(b.x - 4, b.y, b.z - 1, b.x + 4, b.y + 1, b.z + 1, ironDark);
       g.box(b.x - 1, b.y, Math.min(zWall, b.z), b.x + 1, b.y + 1, Math.max(zWall, b.z), ironDark);
     } else {
       const xWall = b.x < MID ? A : B;
-      g.box(b.x - 1, b.y, b.z - 3, b.x + 1, b.y + 1, b.z + 3, ironDark);
+      g.box(b.x - 1, b.y, b.z - 4, b.x + 1, b.y + 1, b.z + 4, ironDark);
       g.box(Math.min(xWall, b.x), b.y, b.z - 1, Math.max(xWall, b.x), b.y + 1, b.z + 1, ironDark);
     }
   }
@@ -726,50 +752,48 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'west_wolf_spout_pour',
         kind: 'pour',
-        source: Object.freeze([toX(34), toY(BASIN_RIM_Y + 4), toZ(BASIN_Z0 + 1)]),
+        source: Object.freeze([toX(sc(34)), toY(BASIN_RIM_Y + sc(4)), toZ(BASIN_Z0 + 2)]),
         receiver: 'west_purification_basin',
-        landingXZ: Object.freeze([toX(34), toZ(BASIN_Z0 + 3)]),
+        landingXZ: Object.freeze([toX(sc(34)), toZ(BASIN_Z0 + sc(3))]),
         widthM: 0.16,
       }),
       Object.freeze({
         id: 'east_wolf_spout_pour',
         kind: 'pour',
-        source: Object.freeze([toX(94), toY(BASIN_RIM_Y + 4), toZ(BASIN_Z0 + 1)]),
+        source: Object.freeze([toX(sc(94)), toY(BASIN_RIM_Y + sc(4)), toZ(BASIN_Z0 + 2)]),
         receiver: 'east_purification_basin',
-        landingXZ: Object.freeze([toX(94), toZ(BASIN_Z0 + 3)]),
+        landingXZ: Object.freeze([toX(sc(94)), toZ(BASIN_Z0 + sc(3))]),
         widthM: 0.16,
       }),
     ]),
   });
 
   // 11. Build 3 Real Separable Kinetic Sub-Meshes (local coords relative to pivot, minY === 0!)
-  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  // Sub-mesh A: Rotating Stele Runic Iron-and-Bronze Crown (`16x19x16`)
+  const crownGrid = new VoxelCraftGrid(sc(10), sc(12), sc(10), { voxelSizeMeters: VS });
+  crownGrid.box(sc(3), 0, sc(3), sc(6), sc(4), sc(6), ironDark);
+  crownGrid.box(sc(4), sc(5), sc(4), sc(5), sc(11), sc(5), bronzeMetal);
+  crownGrid.box(sc(1), sc(5), sc(4), sc(8), sc(6), sc(5), bronzeMetal);
+  crownGrid.box(sc(4), sc(5), sc(1), sc(5), sc(6), sc(8), bronzeMetal);
+  const crownPivot = Object.freeze([toX(MID), toY(sc(108)), toZ(CLOISTER_CZ)]);
 
-  // Sub-mesh A: Rotating Stele Runic Iron-and-Bronze Crown (10x12x10)
-  const crownGrid = new VoxelCraftGrid(10, 12, 10, { voxelSizeMeters: VS });
-  crownGrid.box(3, 0, 3, 6, 4, 6, ironDark);
-  crownGrid.box(4, 5, 4, 5, 11, 5, bronzeMetal);
-  crownGrid.box(1, 5, 4, 8, 6, 5, bronzeMetal);
-  crownGrid.box(4, 5, 1, 5, 6, 8, bronzeMetal);
-  const crownPivot = Object.freeze([toX(MID), toY(108), toZ(CLOISTER_CZ)]);
+  // Sub-mesh B: Oscillating South Pediment Hunting-Horn Crest Vane (`16x16x6`)
+  const vaneGrid = new VoxelCraftGrid(sc(10), sc(10), sc(4), { voxelSizeMeters: VS });
+  vaneGrid.box(sc(4), 0, sc(1), sc(5), sc(9), sc(2), ironDark);
+  vaneGrid.box(sc(1), sc(5), sc(1), sc(8), sc(6), sc(2), bronzeMetal);
+  vaneGrid.box(0, sc(7), sc(1), sc(1), sc(9), sc(2), ivoryBone);
+  vaneGrid.box(sc(8), sc(7), sc(1), sc(9), sc(9), sc(2), ivoryBone);
+  const vanePivot = Object.freeze([toX(MID), toY(PLATE + sc(6)), toZ(D_WALL + 3)]);
 
-  // Sub-mesh B: Oscillating South Pediment Hunting-Horn Crest Vane (10x10x4)
-  const vaneGrid = new VoxelCraftGrid(10, 10, 4, { voxelSizeMeters: VS });
-  vaneGrid.box(4, 0, 1, 5, 9, 2, ironDark);
-  vaneGrid.box(1, 5, 1, 8, 6, 2, bronzeMetal);
-  vaneGrid.box(0, 7, 1, 1, 9, 2, ivoryBone);
-  vaneGrid.box(8, 7, 1, 9, 9, 2, ivoryBone);
-  const vanePivot = Object.freeze([toX(MID), toY(PLATE + 6), toZ(D_WALL + 2)]);
-
-  // Sub-mesh C: Operable Wrought-Iron & Bronze Memorial Oath Gate Leaf (10x24x2)
-  const gateGrid = new VoxelCraftGrid(10, 24, 2, { voxelSizeMeters: VS });
-  gateGrid.box(0, 0, 0, 1, 23, 1, ironDark);
-  gateGrid.box(8, 0, 0, 9, 23, 1, ironDark);
-  gateGrid.box(0, 0, 0, 9, 2, 1, ironDark);
-  gateGrid.box(0, 21, 0, 9, 23, 1, bronzeMetal);
-  gateGrid.box(4, 3, 0, 5, 20, 1, ironMid);
-  gateGrid.box(2, 11, 0, 7, 12, 1, bronzeMetal);
-  const gatePivot = Object.freeze([toX(MID - 12), toY(GRADE + 1), toZ(D_WALL + 1)]);
+  // Sub-mesh C: Operable Wrought-Iron & Bronze Memorial Oath Gate Leaf (`16x38x3`)
+  const gateGrid = new VoxelCraftGrid(sc(10), sc(24), 3, { voxelSizeMeters: VS });
+  gateGrid.box(0, 0, 0, 2, sc(23), 2, ironDark);
+  gateGrid.box(sc(8), 0, 0, sc(9), sc(23), 2, ironDark);
+  gateGrid.box(0, 0, 0, sc(9), 3, 2, ironDark);
+  gateGrid.box(0, sc(21), 0, sc(9), sc(23), 2, bronzeMetal);
+  gateGrid.box(sc(4), 4, 0, sc(5), sc(20), 2, ironMid);
+  gateGrid.box(sc(2), sc(11), 0, sc(7), sc(12), 2, bronzeMetal);
+  const gatePivot = Object.freeze([toX(MID - sc(12)), toY(GRADE + 1), toZ(D_WALL + 2)]);
 
   const resolvedKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: crownPivot }),

@@ -27,7 +27,12 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+const qPaint = (kind, hex, step = 4) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+};
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_shop_irongrate_exchange_house';
@@ -237,28 +242,9 @@ function clearBox(g, x0, x1, y0, y1, z0, z1) {
   }
 }
 
-function graniteTone(x, y, z) {
-  const course = Math.floor(y / 5);
-  const block = Math.floor((x + z + (course % 2) * 4) / 8);
-  const h = (course * 29 + block * 17) & 7;
-  if (h === 0) return PAL.plinthTrim;
-  if (h < 4) return PAL.plinthA;
-  return PAL.plinthB;
-}
-
-function ashlarUpperTone(x, y, z) {
-  const course = Math.floor(y / 5);
-  const block = Math.floor((x + z + (course % 2) * 4) / 8);
-  const h = (course * 23 + block * 11) & 7;
-  if (h === 0) return PAL.wallQuoin;
-  if (h < 5) return PAL.wallPrimary;
-  return PAL.wallSecondary;
-}
-
-function slateTone(x, y, z) {
-  if (y % 4 === 0) return PAL.roofAlt;
-  return PAL.roofMain;
-}
+const graniteTone = paint('ashlar', PAL.plinthA);
+const ashlarUpperTone = paint('ashlar', PAL.wallPrimary);
+const slateTone = qPaint('tile', PAL.roofMain, 4);
 
 function measureOccupied(g) {
   let minX = g.dimX;

@@ -1,0 +1,31 @@
+{
+  "wave": "LAB07",
+  "track": "D",
+  "baselineRef": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "entries": [
+    {
+      "id": "c1_lab_enclave_deep_forge_rail_outpost",
+      "relPath": "src/content/packs/labyrinth_structures/la35_enclave_deep_forge_rail_outpost.js",
+      "packDir": "src/content/packs/labyrinth_structures",
+      "note": "补paint"
+    },
+    {
+      "id": "c1_lab_enclave_shadow_caravan_delver_camp",
+      "relPath": "src/content/packs/labyrinth_structures/la35_enclave_shadow_caravan_delver_camp.js",
+      "packDir": "src/content/packs/labyrinth_structures",
+      "note": "补paint"
+    },
+    {
+      "id": "c1_lab_enclave_sunken_crown_cistern_ward",
+      "relPath": "src/content/packs/labyrinth_structures/la35_enclave_sunken_crown_cistern_ward.js",
+      "packDir": "src/content/packs/labyrinth_structures",
+      "note": "补paint"
+    },
+    {
+      "id": "c1_lab_golden_country_hearth_farmhouse",
+      "relPath": "src/content/packs/labyrinth_structures/la35_golden_country_hearth_farmhouse.js",
+      "packDir": "src/content/packs/labyrinth_structures",
+      "note": "补paint"
+    }
+  ]
+}

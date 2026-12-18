@@ -9,7 +9,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, lockRoof } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_war_postwar_repair_scaffolding';
@@ -248,19 +249,19 @@ export function build(id = entryId, ctx = {}) {
   const glassSpecs = [];
 
   // Palette: weathered civic stone + fresh pale replacement stone + heavy scaffold pine/oak + forged iron + mortar
-  const plinthStone = coursedStone(0x73726c, 0x8a8880);
-  const agedAshlar = coursedStone(0x9b9588, 0xb2ab9d);
-  const freshAshlar = coursedStone(0xc9c2b2, 0xdcd6c6);
-  const trimStone = solidTone(0xdad4c6);
-  const jointStone = solidTone(0x837e73);
-  const scaffoldPole = solidTone(0x6d4f33);
-  const freshPlank = floorPlank(0xa88255);
-  const darkTimber = solidTone(0x4e3724);
-  const forgedIron = solidTone(0x2f3439);
-  const brassPulley = solidTone(0xb38a3d);
-  const slateRoof = roofSlate(0x4a5259);
-  const mortarGrey = solidTone(0xbdbcb4);
-  const flagStone = floorPlank(0x8e8a80);
+  const plinthStone = paint('ashlar', 0x7e7d76); // civic_granite_plinth
+  const agedAshlar = paint('ashlar', 0xa6a092); // weathered_civic_ashlar
+  const freshAshlar = paint('ashlar', 0xd2cbb9); // fresh_replacement_ashlar
+  const trimStone = paint('ashlar', 0xdad4c6); // carved_cornice_stone
+  const jointStone = paint('ashlar', 0x837e73); // mortar_joint_stone
+  const scaffoldPole = paint('timber', 0x6d4f33); // pine_scaffold_pole
+  const freshPlank = paint('timber', 0xa88255); // fresh_scaffold_plank
+  const darkTimber = paint('timber', 0x4e3724); // structural_oak_brace
+  const forgedIron = paint('metal', 0x2f3439); // forged_iron_bracket
+  const brassPulley = paint('metal', 0xb38a3d); // cast_brass_pulley
+  const slateRoof = paint('tile', 0x4a5259); // civic_slate_roof
+  const mortarGrey = paint('plaster', 0xbdbcb4); // lime_mortar_trough
+  const flagStone = paint('ashlar', 0x8e8a80); // interior_flagstone
 
   // 1. Deep Grounded Plinth (y = 0..GRADE, 100% solid to gy = 0)
   // Main building foundation, 4-sided scaffold pole stone pads, and front/rear mortar work terraces

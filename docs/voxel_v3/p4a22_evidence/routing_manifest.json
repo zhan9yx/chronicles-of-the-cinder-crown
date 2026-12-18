@@ -1,0 +1,30 @@
+{
+  "wave": "P4A22",
+  "session": "S4N_PHASE4",
+  "entries": [
+    {
+      "id": "c7_apex_gear_riptide_seawyrm",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p4w_gear_riptide_seawyrm.js"
+    },
+    {
+      "id": "c7_apex_gear_sandstorm_hornwhale",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p4w_gear_sandstorm_hornwhale.js"
+    },
+    {
+      "id": "c8_art_bellows_reed_accordion",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p4w_bellows_reed_accordion.js"
+    },
+    {
+      "id": "c8_art_brass_bar_marimba_frame",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p4w_brass_bar_marimba_frame.js"
+    }
+  ]
+}

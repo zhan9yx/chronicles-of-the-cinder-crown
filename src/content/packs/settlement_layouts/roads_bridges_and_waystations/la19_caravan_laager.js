@@ -16,6 +16,7 @@
  */
 
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c10_rdw_caravan_campfire_laager';
 
@@ -246,7 +247,7 @@ function addCoveredWagon(g, cx, cz, axis, length, width, P, clothSpecs, bannerTi
     // Top wooden sideboard rail
     stampLocal(-halfL - 1, 23, Math.min(wIn, wOut + sw), halfL + 1, 24, Math.max(wIn, wOut + sw), P.oakTrim);
     // Vertical exterior oak rib stakes & iron tie rings every 9 voxels
-    for (let u = -halfL + 2; u <= halfL - 2; u += 9) {
+    for (let u = -halfL + 2; u <= halfL - 2; u += 18) {
       stampLocal(u - 1, 14, wOut, u + 1, 24, wOut + sw, P.oakDarkFlat);
       stampLocal(u, 18, wOut + sw, u, 20, wOut + sw, P.iron, 'forged_metal');
     }
@@ -274,7 +275,7 @@ function addCoveredWagon(g, cx, cz, axis, length, width, P, clothSpecs, bannerTi
     // Canvas canopy shell
     stampLocal(canopyU0, yInner, w, canopyU1, yOuter, w, P.canvasBody);
     // Bold raised wooden bow-hoop ribs every 9 voxels along the canopy for crisp shadow relief!
-    for (let u = canopyU0 + 1; u <= canopyU1 - 1; u += 9) {
+    for (let u = canopyU0 + 1; u <= canopyU1 - 1; u += 28) {
       stampLocal(u - 1, yInner, w, u, yOuter + 1, w, P.canvasRib);
     }
     // End canvas trim collars
@@ -284,10 +285,7 @@ function addCoveredWagon(g, cx, cz, axis, length, width, P, clothSpecs, bannerTi
   // Scalloped lower canvas tie-down valence flaps along both wagon sides
   for (const sw of [-1, 1]) {
     const wFlap = sw * (archR + 1);
-    for (let u = canopyU0; u <= canopyU1; u += 4) {
-      const drop = u % 8 === 0 ? 22 : 24;
-      stampLocal(u, drop, wFlap, u + 2, 26, wFlap, P.canvasTrim);
-    }
+    stampLocal(canopyU0, 23, wFlap, canopyU1, 26, wFlap, P.canvasTrim);
   }
   // Crest timber ridge pole crowning the canopy top
   stampLocal(canopyU0 - 1, archBaseY + Math.round(archR * 1.15) + 1, -1, canopyU1 + 1, archBaseY + Math.round(archR * 1.15) + 2, 1, P.oakTrim);
@@ -561,28 +559,28 @@ export function build(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
 
   const P = {
-    earthDark: coarsePaint('ashlar', 0x4b4036, 6),
-    earthMid: coarsePaint('ashlar', 0x5f5143, 6),
-    cobbleBody: coarsePaint('ashlar', 0x6d747a, 6),
+    earthDark: 0x4b4036,
+    earthMid: coarsePaint('ashlar', 0x5f5143, 16),
+    cobbleBody: coarsePaint('ashlar', 0x6d747a, 12),
     cobbleTrim: 0x878f96,
     stoneDark: coarsePaint('ashlar', 0x484f56, 4),
     stoneMid: coarsePaint('ashlar', 0x636b73, 4),
     stoneLight: 0x8d959c,
     ashBed: 0x32363a,
     oakDeep: 0x442e1c,
-    oakDark: coarsePaint('timber', 0x5b3d25, 4),
+    oakDark: coarsePaint('timber', 0x5b3d25, 8),
     oakDarkFlat: 0x5b3d25,
-    oakBody: coarsePaint('timber', 0x775133, 4),
+    oakBody: coarsePaint('timber', 0x775133, 8),
     oakBodyFlat: 0x775133,
     oakTrim: 0x916641,
     oakLight: 0xac7d53,
     crateDark: coarsePaint('timber', 0x8a6540, 4),
     crateLight: 0xa88257,
-    canvasBody: coarsePaint('plaster', 0xd6ccb6, 4),
+    canvasBody: coarsePaint('plaster', 0xd6ccb6, 12),
     canvasRib: 0xb7aa90,
     canvasTrim: 0x9b8c73,
-    shingleDark: coarsePaint('tile', 0x465058, 4),
-    shingleMid: coarsePaint('tile', 0x5a656e, 4),
+    shingleDark: coarsePaint('tile', 0x465058, 12),
+    shingleMid: coarsePaint('tile', 0x5a656e, 12),
     iron: 0x30363c,
     bronze: 0xb68a42,
     bronzeBright: 0xd5ab59,
@@ -644,10 +642,19 @@ export function build(ctx = {}) {
   addHitchBarricade(g, 204, 134, 208, 152, P);
 
   // Fortified South Wagon-Gate Lantern Posts & Overhead Timber Portal Arch (x = 84..140, z = 166..174)
+  const southGateFrame = wallFrame(g, 'front', 169);
   for (const gx of [86, 138]) {
-    // Stone gate plinth
+    // Stone gate plinth & ArchitecturalRelief stepped gate pier
     clampBox(g, gx - 4, 2, 164, gx + 4, 10, 174, P.stoneMid);
     clampBox(g, gx - 5, 10, 163, gx + 5, 11, 175, P.stoneLight);
+    steppedPier(southGateFrame, {
+      center: gx,
+      base: 2,
+      spring: 18,
+      half: 3,
+      stone: P.stoneMid,
+      trim: P.stoneLight,
+    });
     // Heavy timber gate post rising to y = 52
     clampBox(g, gx - 2, 12, 167, gx + 2, 52, 171, P.oakDark);
     clampBox(g, gx - 3, 44, 166, gx + 3, 46, 172, P.iron, 'forged_metal');

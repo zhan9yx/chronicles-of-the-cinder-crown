@@ -30,7 +30,8 @@
  * smooth Three.js primitives, zero fake `emissive_glass` voxels, zero baked water voxels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c3_ca_bld_geothermal_malt_brewhouse';
@@ -222,15 +223,15 @@ const PAL = Object.freeze({
   glassAmberTint: 0x94bfd4,
 });
 
+const P_BASALT = paint('ashlar', PAL.basaltMid); // dwarven_basalt_masonry
+const P_VERDIGRIS = paint('tile', PAL.verdigrisSlate); // verdigris_copper_roof_tile
+
 function basaltMasonry(x, y, z) {
-  const h = ((x >> 2) + (y >> 1) + (z >> 2)) % 3;
-  if (h === 0) return PAL.basaltDeep;
-  if (h === 1) return PAL.basaltMid;
-  return PAL.basaltAshlar;
+  return P_BASALT(x, y, z);
 }
 
 function verdigrisRoof(x, y, z) {
-  return (((x >> 2) + (y >> 1) + (z >> 2)) & 1) === 0 ? PAL.verdigrisSlate : PAL.verdigrisLight;
+  return P_VERDIGRIS(x, y, z);
 }
 
 /**

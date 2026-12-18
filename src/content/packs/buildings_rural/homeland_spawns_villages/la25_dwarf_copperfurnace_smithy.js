@@ -1,5 +1,6 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c6_homeland_dwarf_copperfurnace_smithy';
 
@@ -23,23 +24,23 @@ const MID_Y = 52;
 const PLATE = 92;
 
 const PALETTE = Object.freeze({
-  basaltDark: 0x4b4f54,
-  graniteMid: 0x6b7075,
-  graniteLight: 0x8d9296,
-  stoneJoint: 0x3b3e42,
-  slateRoof: 0x3e4752,
-  slateLight: 0x566270,
-  copperBright: 0xc87442,
-  copperMid: 0xa15830,
-  copperDark: 0x6e3a20,
-  copperPatina: 0x52857a,
-  bronze: 0xb58942,
-  ironDark: 0x2e3136,
-  ironSteel: 0x626973,
-  oakDark: 0x593c24,
-  oakWarm: 0x825836,
-  leatherTan: 0x99653d,
-  lamp: 0xffc86b,
+  basaltDark: paint('ashlar', 0x4b4f54), // dark_basalt_plinth
+  graniteMid: paint('ashlar', 0x6b7075), // dwarf_granite_wall
+  graniteLight: paint('ashlar', 0x8d9296), // dressed_granite_trim
+  stoneJoint: 0x3b3e42, // recessed_mortar_joint
+  slateRoof: paint('tile', 0x3e4752), // heavy_slate_roof
+  slateLight: paint('tile', 0x566270), // sunlit_slate_course
+  copperBright: paint('metal', 0xc87442), // burnished_copper_furnace
+  copperMid: paint('metal', 0xa15830), // forged_copper_band
+  copperDark: 0x6e3a20, // shaded_copper_ironwork
+  copperPatina: paint('tile', 0x52857a), // verdigris_copper_cap
+  bronze: paint('metal', 0xb58942), // cast_bronze_trim
+  ironDark: 0x2e3136, // forged_iron_anvil
+  ironSteel: 0x626973, // quenched_steel_tool
+  oakDark: paint('timber', 0x593c24), // structural_dark_oak
+  oakWarm: paint('timber', 0x825836), // sawn_oak_plank
+  leatherTan: paint('plaster', 0x99653d), // bellows_tanned_leather
+  lamp: 0xffc86b, // emissive_lamp
 });
 
 export const facadePlan = Object.freeze({

@@ -1,0 +1,30 @@
+{
+  "wave": "U1A19",
+  "entries": [
+    {
+      "id": "c9_cap_fg_beast_hunt_monument",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_beast_hunt_monument.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c9_cap_iv_waterwheel_furnace_arch",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_waterwheel_furnace_arch.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c9_cap_wb_spring_lyric_stage",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_spring_lyric_stage.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c9_fpt_four_realms_exchange",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_four_realms_exchange.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c9_fpt_waterwheel_master_smithy",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_waterwheel_master_smithy.js",
+      "voxelSizeMeters": 0.0625
+    }
+  ]
+}

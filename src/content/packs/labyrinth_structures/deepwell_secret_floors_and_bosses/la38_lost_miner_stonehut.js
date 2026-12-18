@@ -1,5 +1,5 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_dws_enc_lost_miner_stonehut';
 
@@ -25,26 +25,31 @@ const PLATE = 88;
 const HEARTH_CX = A + 22;
 const HEARTH_CZ = C + 4;
 
+const qPaint = (kind, hex, step = 2) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(x - (x % step), y - (y % step), z - (z % step));
+};
+
 const PALETTE = Object.freeze({
-  rubbleDark: 0x42403d,
-  rubbleMid: 0x5e5b56,
-  rubbleLight: 0x7d7972,
-  rubbleTrim: 0x99948b,
-  pitWoodDark: 0x3d2b1e,
-  pitWoodMid: 0x5e432e,
-  pitWoodWarm: 0x805c3f,
-  plankPatch: 0x78593c,
-  slatePatch: 0x39434d,
-  ironRust: 0x4d342a,
-  ironDark: 0x26292e,
-  oreCopper: 0xb07340,
-  oreQuartz: 0xd9d2c5,
+  rubbleDark: qPaint('ashlar', 0x42403d, 12),
+  rubbleMid: qPaint('ashlar', 0x5e5b56, 12),
+  rubbleLight: qPaint('ashlar', 0x7d7972, 12),
+  rubbleTrim: qPaint('ashlar', 0x99948b, 6),
+  pitWoodDark: qPaint('timber', 0x3d2b1e, 6),
+  pitWoodMid: qPaint('timber', 0x5e432e, 12),
+  pitWoodWarm: qPaint('timber', 0x805c3f, 6),
+  plankPatch: qPaint('timber', 0x78593c, 12),
+  slatePatch: qPaint('tile', 0x39434d, 12),
+  ironRust: qPaint('metal', 0x4d342a, 4),
+  ironDark: qPaint('metal', 0x26292e, 4),
+  oreCopper: paint('metal', 0xb07340),
+  oreQuartz: paint('glaze', 0xd9d2c5),
   canvasWorn: 0x968970,
   canvasFaded: 0x6e6452,
   markerOchre: 0xc98c32,
   markerRust: 0x993e2b,
-  bedBlanket: 0x5c4f44,
-  journalPage: 0xe0d5bc,
+  bedBlanket: paint('silk', 0x5c4f44),
+  journalPage: paint('plaster', 0xe0d5bc),
   lampStorm: 0xffc663,
 });
 

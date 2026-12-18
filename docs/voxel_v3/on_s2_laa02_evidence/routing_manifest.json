@@ -1,0 +1,31 @@
+{
+  "wave": "LAA02",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c10_run_summit_brass_observatory",
+      "relPath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_summit_brass_observatory.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c10_run_sunken_stairwell_mouth",
+      "relPath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_sunken_stairwell_mouth.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c9_cap_dc_knights_concord_keep",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la05_knights_concord_keep.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c9_cap_wb_rootwoven_council_spire",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la05_rootwoven_council_spire.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

@@ -29,7 +29,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 const VS = 1 / 16; // 0.0625m human-scale grain
@@ -76,25 +76,22 @@ function stoneBand(baseHex, altHex = null) {
   const pA = makeMicroVariants(baseHex);
   const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.9));
   return (x, y, z) => {
-    const bandY = Math.floor(y / 20);
-    const blk = Math.floor((x + (bandY & 1) * 11) / 22) + Math.floor(z / 22);
-    const pal = bandY % 5 === 0 ? pB : pA;
-    return pal[(bandY + blk) & 1];
+    const bandY = Math.floor(y / 36);
+    return bandY % 5 === 0 ? pB[0] : pA[0];
   };
 }
 
 function timberBand(baseHex) {
   const pal = makeMicroVariants(baseHex);
-  return (x, y, z) => pal[(Math.floor(y / 20) + Math.floor(x / 22) + Math.floor(z / 22)) & 1];
+  return (x, y, z) => pal[(Math.floor(y / 28) + Math.floor(x / 32) + Math.floor(z / 32)) & 1];
 }
 
 function roofBand(baseHex, altHex = null) {
   const pA = makeMicroVariants(baseHex);
   const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.86));
   return (x, y, z) => {
-    const course = Math.floor(y / 18);
-    const pal = course % 4 === 0 ? pB : pA;
-    return pal[(Math.floor(x / 22) + Math.floor(z / 20) + course) & 1];
+    const course = Math.floor(y / 32);
+    return course % 4 === 0 ? pB[0] : pA[0];
   };
 }
 
@@ -113,11 +110,11 @@ function makeMaterials() {
     floor2: timberBand(0x6e4a2f),
     roof: roofBand(0x2f3948, 0x242c38),
     roofAlt: roofBand(0x242c38, 0x1c232d),
-    shutter: timberBand(0x2b4854),
+    shutter: paint('timber', 0x2b4854),
     brick: stoneBand(0x764339, 0x61362d),
     cobble: stoneBand(0x68656e, 0x58555e),
     iron: timberBand(0x343a42),
-    brass: timberBand(0xc99c46),
+    brass: paint('metal', 0xc99c46),
     copper: timberBand(0x4c786a),
     copperDark: timberBand(0x395c51),
     parchment: stoneBand(0xeaddc0, 0xd9cba9),

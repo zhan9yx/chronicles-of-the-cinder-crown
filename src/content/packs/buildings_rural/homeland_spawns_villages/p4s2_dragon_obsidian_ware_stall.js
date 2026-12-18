@@ -1,41 +1,39 @@
 /**
  * @file src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dragon_obsidian_ware_stall.js
- * Phase 4 S2 Mastercraft upgrade module for `pack_c6_homeland_spawns_villages`:
+ * Unified Variant B (0.0625m + ArchitecturalRelief + paint()) Precision Upgrade:
  * `c6_homeland_dragon_obsidian_ware_stall` (黑曜器摊 / Obsidian Blade and Crucible Stall).
  *
- * Volcanic Dragonkin market pavilion architecture:
- * - Solid grounded volcanic basalt plinth and cobble apron from y = 0 (`groundOffsetY = 0`),
- *   with stepped basalt approach stairs facing +Z.
- * - Faceted obsidian and basalt corner piers framed in gold-bronze trim, housing a walkable
- *   front display arcade (`obsidian_display_gallery`) and rear stock and ledger room
- *   (`obsidian_stock_vault`) linked by an arched interior doorway.
- * - Stepped basalt display counters stocked with obsidian blades, fire-resistant crucibles,
- *   sulfur flint pouches, and two glowing obsidian crystal cases (`emissive_rune` >= 3x3x3).
- * - Serrated obsidian-tile pitched roof with dragon-spine bronze ridge cresting, central front
- *   dragon-crest rune medallion (`emissive_rune`), four physically anchored angular ember
- *   lanterns (`emissive_glow` >= 3x4x3), 6 stone-framed glass windows (`glassPanes`), and
- *   4 fireproof crimson and obsidian-gold canvas awnings/banners (`clothParts`).
- * - Three separable kinetic sub-meshes (`localMinY === 0`, zero double-offset): hanging
- *   wrought-iron obsidian blade signboard, bronze assay balance scale, and dragon-tail ridge
- *   wind vane.
+ * Upgraded Volcanic Dragonkin market pavilion (`VS = 0.0625m`, S = 1.28):
+ * - Preserves solid volcanic basalt plinth & stepped forecourt (`groundOffsetY = 0`), faceted
+ *   obsidian & basalt corner piers with dragon-bronze trim, front display arcade & rear stock
+ *   vault linked by an arched interior doorway, obsidian blade & crucible counters, 2 glowing
+ *   rune crystal cases, serrated obsidian-tile pitched roof with dragon-spine bronze ridge,
+ *   4 ember lanterns, 6 glass windows (`glassPanes`), 4 crimson/obsidian banners (`clothParts`),
+ *   and 3 separable kinetic sub-meshes (`obsidian_blade_sign`, `obsidian_scale_balance`,
+ *   `obsidian_ridge_brazier_vane`).
+ * - Adds 6.25cm `ArchitecturalRelief` sculpting (`wallFrame`, `steppedPier`, `archRing`) across
+ *   the corner/arcade piers and front/rear arches, plus volcanic ash/ember elevation weathering.
  */
 
-import { archRing, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+import { VoxelCraftGrid, buildCraftAssetHandle, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c6_homeland_dragon_obsidian_ware_stall';
 
-const VS = 0.08; // 12.5 voxels/m
-const W = 128; // 10.24m
-const H = 96;  // 7.68m
-const D = 104; // 8.32m
+const VS = 0.0625;
+const S = 1.28;
+const sc = (n) => Math.round(n * S);
 
-const CX = 64;
-const CZ = 52;
-const FLOOR_Y = 6;
-const PLATE_Y = 48;
-const SPLIT_Z = 44;
+const W = sc(128); // 164 (10.25m)
+const H = sc(96);  // 123 (7.6875m)
+const D = sc(104); // 133 (8.3125m)
+
+const CX = sc(64);      // 82
+const CZ = sc(52);      // 67
+const FLOOR_Y = sc(6);  // 8 (0.5m)
+const PLATE_Y = sc(48); // 61 (3.8125m)
+const SPLIT_Z = sc(44); // 56
 
 const SIGN_NODE = 'obsidian_blade_sign';
 const SCALE_NODE = 'obsidian_scale_balance';
@@ -59,10 +57,10 @@ const staticVec3 = (vx, vy, vz) =>
   ]);
 
 export const facadePlan = Object.freeze({
-  a: 14,
-  b: 114,
-  c: 16,
-  d: 76,
+  a: sc(14),
+  b: sc(114),
+  c: sc(16),
+  d: sc(76),
   grade: FLOOR_Y,
   plate: PLATE_Y,
 });
@@ -76,7 +74,7 @@ export const interiorMeta = Object.freeze({
       name: '黑曜器物陈列前廊',
       floor: 1,
       floorYMeters: r3(FLOOR_Y * VS),
-      boundsVoxels: Object.freeze({ x0: 18, x1: 110, y0: FLOOR_Y + 1, y1: PLATE_Y - 2, z0: SPLIT_Z + 3, z1: 72 }),
+      boundsVoxels: Object.freeze({ x0: sc(18), x1: sc(110), y0: FLOOR_Y + 1, y1: PLATE_Y - 2, z0: SPLIT_Z + 4, z1: sc(72) }),
       walkable: true,
     }),
     Object.freeze({
@@ -84,7 +82,7 @@ export const interiorMeta = Object.freeze({
       name: '火山器物库房与账室',
       floor: 1,
       floorYMeters: r3(FLOOR_Y * VS),
-      boundsVoxels: Object.freeze({ x0: 18, x1: 110, y0: FLOOR_Y + 1, y1: PLATE_Y - 2, z0: 20, z1: SPLIT_Z - 1 }),
+      boundsVoxels: Object.freeze({ x0: sc(18), x1: sc(110), y0: FLOOR_Y + 1, y1: PLATE_Y - 2, z0: sc(20), z1: SPLIT_Z - 1 }),
       walkable: true,
     }),
   ]),
@@ -93,7 +91,7 @@ export const interiorMeta = Object.freeze({
       id: 'south_basalt_approach_steps',
       fromFloor: 0,
       toFloor: 1,
-      boundsVoxels: Object.freeze({ x0: 46, x1: 82, y0: 0, y1: FLOOR_Y, z0: 76, z1: 88 }),
+      boundsVoxels: Object.freeze({ x0: sc(46), x1: sc(82), y0: 0, y1: FLOOR_Y, z0: sc(76), z1: sc(88) }),
       direction: 'north',
     }),
   ]),
@@ -102,17 +100,17 @@ export const interiorMeta = Object.freeze({
       id: 'south_stall_portal',
       face: 'front',
       floor: 1,
-      clearWidthMeters: r3(28 * VS),
-      clearHeightMeters: r3(30 * VS),
-      boundsVoxels: Object.freeze({ x0: 50, x1: 78, y0: FLOOR_Y + 1, y1: 37, z0: 72, z1: 78 }),
+      clearWidthMeters: r3(sc(28) * VS),
+      clearHeightMeters: r3(sc(30) * VS),
+      boundsVoxels: Object.freeze({ x0: sc(50), x1: sc(78), y0: FLOOR_Y + 1, y1: sc(37), z0: sc(72), z1: sc(78) }),
     }),
     Object.freeze({
       id: 'rear_vault_archway',
       face: 'interior',
       floor: 1,
-      clearWidthMeters: r3(20 * VS),
-      clearHeightMeters: r3(28 * VS),
-      boundsVoxels: Object.freeze({ x0: 54, x1: 74, y0: FLOOR_Y + 1, y1: 35, z0: SPLIT_Z - 1, z1: SPLIT_Z + 3 }),
+      clearWidthMeters: r3(sc(20) * VS),
+      clearHeightMeters: r3(sc(28) * VS),
+      boundsVoxels: Object.freeze({ x0: sc(54), x1: sc(74), y0: FLOOR_Y + 1, y1: sc(35), z0: SPLIT_Z - 1, z1: SPLIT_Z + 4 }),
     }),
   ]),
 });
@@ -122,57 +120,57 @@ const INTERACTION_SOCKETS = Object.freeze([
     id: 'sock_blade_sign_control',
     role: 'control',
     label: '拨动黑铁悬刃店招',
-    approachLocal: Object.freeze({ position: staticPos(10, 2, 84) }),
-    contactLocal: Object.freeze({ position: staticPos(10, 28, 78) }),
-    exitLocal: Object.freeze({ position: staticPos(10, 2, 88) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(10), sc(2), sc(84)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(10), sc(28), sc(78)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(10), sc(2), sc(88)) }),
   }),
   Object.freeze({
     id: 'sock_obsidian_ware_chest',
     role: 'storage',
     label: '开启黑曜器物铁匣',
-    approachLocal: Object.freeze({ position: staticPos(34, FLOOR_Y, 34) }),
-    contactLocal: Object.freeze({ position: staticPos(34, FLOOR_Y + 10, 25) }),
-    exitLocal: Object.freeze({ position: staticPos(34, FLOOR_Y, 38) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(34), FLOOR_Y, sc(34)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(34), FLOOR_Y + sc(10), sc(25)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(34), FLOOR_Y, sc(38)) }),
   }),
   Object.freeze({
     id: 'sock_assay_price_slate',
     role: 'text',
     label: '查阅黑曜器物价目石碑',
-    approachLocal: Object.freeze({ position: staticPos(42, FLOOR_Y, 84) }),
-    contactLocal: Object.freeze({ position: staticPos(42, FLOOR_Y + 14, 77) }),
-    exitLocal: Object.freeze({ position: staticPos(42, FLOOR_Y, 88) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(42), FLOOR_Y, sc(84)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(42), FLOOR_Y + sc(14), sc(77)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(42), FLOOR_Y, sc(88)) }),
   }),
   Object.freeze({
     id: 'sock_ember_lantern_switch',
     role: 'light',
     label: '拨旺檐角熔光铁灯',
-    approachLocal: Object.freeze({ position: staticPos(18, FLOOR_Y, 82) }),
-    contactLocal: Object.freeze({ position: staticPos(14, FLOOR_Y + 16, 78) }),
-    exitLocal: Object.freeze({ position: staticPos(18, FLOOR_Y, 86) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(18), FLOOR_Y, sc(82)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(14), FLOOR_Y + sc(16), sc(78)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(18), FLOOR_Y, sc(86)) }),
   }),
   Object.freeze({
     id: 'sock_rune_crystal_case',
     role: 'clue',
     label: '查验黑曜晶匣火纹铭刻',
-    approachLocal: Object.freeze({ position: staticPos(34, FLOOR_Y, 60) }),
-    contactLocal: Object.freeze({ position: staticPos(30, FLOOR_Y + 13, 66) }),
-    exitLocal: Object.freeze({ position: staticPos(38, FLOOR_Y, 58) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(34), FLOOR_Y, sc(60)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(30), FLOOR_Y + sc(13), sc(66)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(38), FLOOR_Y, sc(58)) }),
   }),
   Object.freeze({
     id: 'sock_scale_balance_control',
     role: 'control',
     label: '拨动青铜验矿天平',
-    approachLocal: Object.freeze({ position: staticPos(94, FLOOR_Y, 60) }),
-    contactLocal: Object.freeze({ position: staticPos(96, FLOOR_Y + 16, 66) }),
-    exitLocal: Object.freeze({ position: staticPos(90, FLOOR_Y, 58) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(94), FLOOR_Y, sc(60)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(96), FLOOR_Y + sc(16), sc(66)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(90), FLOOR_Y, sc(58)) }),
   }),
   Object.freeze({
     id: 'sock_forge_brazier_warmth',
     role: 'light',
     label: '拨亮东侧余烬暖炉',
-    approachLocal: Object.freeze({ position: staticPos(110, FLOOR_Y, 82) }),
-    contactLocal: Object.freeze({ position: staticPos(114, FLOOR_Y + 16, 78) }),
-    exitLocal: Object.freeze({ position: staticPos(110, FLOOR_Y, 86) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(110), FLOOR_Y, sc(82)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(114), FLOOR_Y + sc(16), sc(78)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(110), FLOOR_Y, sc(86)) }),
   }),
 ]);
 
@@ -192,7 +190,7 @@ export const kineticParts = Object.freeze([
     amplitude: 0.16,
     speed: 1.45,
     phase: 0.0,
-    pivot: staticVec3(10, 28, 77),
+    pivot: staticVec3(sc(10), sc(28), sc(77)),
   }),
   Object.freeze({
     id: SCALE_NODE,
@@ -203,7 +201,7 @@ export const kineticParts = Object.freeze([
     amplitude: 0.22,
     speed: 1.85,
     phase: 0.5,
-    pivot: staticVec3(96, 26, 66),
+    pivot: staticVec3(sc(96), sc(26), sc(66)),
   }),
   Object.freeze({
     id: VANE_NODE,
@@ -214,7 +212,7 @@ export const kineticParts = Object.freeze([
     amplitude: 0.38,
     speed: 1.1,
     phase: 0.9,
-    pivot: staticVec3(64, 82, 46),
+    pivot: staticVec3(sc(64), sc(82), sc(46)),
   }),
 ]);
 
@@ -226,13 +224,13 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       socket: 'sock_blade_sign_control',
       node: SIGN_NODE,
-      at: staticVec3(10, 28, 77),
+      at: staticVec3(sc(10), sc(28), sc(77)),
     }),
     Object.freeze({
       id: 'port_obsidian_ware_chest',
       kind: 'storage',
       socket: 'sock_obsidian_ware_chest',
-      at: staticVec3(34, FLOOR_Y + 10, 25),
+      at: staticVec3(sc(34), FLOOR_Y + sc(10), sc(25)),
       slots: 24,
       accepts: Object.freeze(['obsidian_blades', 'crucibles', 'sulfur_flint', 'volcanic_gems']),
     }),
@@ -240,32 +238,32 @@ export const atomicSpec = Object.freeze({
       id: 'port_assay_price_slate',
       kind: 'text',
       socket: 'sock_assay_price_slate',
-      at: staticVec3(42, FLOOR_Y + 14, 77),
+      at: staticVec3(sc(42), FLOOR_Y + sc(14), sc(77)),
     }),
     Object.freeze({
       id: 'port_ember_lantern_switch',
       kind: 'light',
       socket: 'sock_ember_lantern_switch',
-      at: staticVec3(14, FLOOR_Y + 16, 78),
+      at: staticVec3(sc(14), FLOOR_Y + sc(16), sc(78)),
     }),
     Object.freeze({
       id: 'port_rune_crystal_case',
       kind: 'clue',
       socket: 'sock_rune_crystal_case',
-      at: staticVec3(30, FLOOR_Y + 13, 66),
+      at: staticVec3(sc(30), FLOOR_Y + sc(13), sc(66)),
     }),
     Object.freeze({
       id: 'port_scale_balance_control',
       kind: 'control',
       socket: 'sock_scale_balance_control',
       node: SCALE_NODE,
-      at: staticVec3(96, 26, 66),
+      at: staticVec3(sc(96), sc(26), sc(66)),
     }),
     Object.freeze({
       id: 'port_forge_brazier_warmth',
       kind: 'light',
       socket: 'sock_forge_brazier_warmth',
-      at: staticVec3(114, FLOOR_Y + 16, 78),
+      at: staticVec3(sc(114), FLOOR_Y + sc(16), sc(78)),
     }),
   ]),
 });
@@ -280,13 +278,31 @@ export const spec = Object.freeze({
   variantId: 'p4s2_dragon_obsidian_ware_stall',
   voxelSize: VS,
   dimensions: Object.freeze([W, H, D]),
-  doorClearWidthM: r3(28 * VS),
+  doorClearWidthM: r3(sc(28) * VS),
   facadePlan,
   interiorMeta,
   furnishingMeta,
   kineticParts,
   atomicSpec,
 });
+
+function tintHex(hex, dr, dg, db) {
+  const r = Math.max(0, Math.min(255, ((hex >> 16) & 255) + dr));
+  const g = Math.max(0, Math.min(255, ((hex >> 8) & 255) + dg));
+  const b = Math.max(0, Math.min(255, (hex & 255) + db));
+  return (r << 16) | (g << 8) | b;
+}
+
+function weathered(fn) {
+  return (x, y, z) => {
+    const c = fn(x, y, z);
+    if (y <= FLOOR_Y + 6) return tintHex(shadeColorHex(c, 0.89), -2, -1, 4);
+    if (y <= FLOOR_Y + 18) return tintHex(shadeColorHex(c, 0.95), 4, 1, -2);
+    if (y >= PLATE_Y - 8 && y <= PLATE_Y) return tintHex(shadeColorHex(c, 0.91), -2, 0, 4);
+    if (y >= PLATE_Y + 18) return tintHex(shadeColorHex(c, 1.04), 4, 2, -2);
+    return c;
+  };
+}
 
 function measureOccupied(g) {
   const gx = g.dimX ?? g.w ?? g.width;
@@ -361,237 +377,234 @@ export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
-  // VoxelV3SurfaceCraft procedural volcanic Dragonkin palette (16 distinct surfaces)
-  const basaltBed = paint('ashlar', 0x26282e);
-  const basaltDark = paint('ashlar', 0x343840);
-  const basaltMid = paint('ashlar', 0x4b515c);
-  const basaltTrim = paint('ashlar', 0x6b717c);
-  const obsidianGloss = paint('glaze', 0x1a1624);
-  const obsidianFacet = paint('glaze', 0x2d2440);
-  const volcanicPlaster = paint('plaster', 0x8e7c6e);
-  const emberPlaster = paint('plaster', 0x6b4b42);
-  const charredOak = paint('timber', 0x3b261c);
-  const ironwoodBeam = paint('timber', 0x5c3b28);
-  const slateTile = paint('tile', 0x242834);
-  const obsidianTile = paint('tile', 0x332b42);
-  const forgedIron = paint('metal', 0x22262d);
-  const dragonBronze = paint('metal', 0xc79238);
-  const crimsonCanvas = paint('silk', 0x9e2420);
-  const sulfurPouch = paint('silk', 0xc99c34);
+  const basaltBed = weathered(paint('ashlar', 0x26282e));
+  const basaltDark = weathered(paint('ashlar', 0x343840));
+  const basaltMid = weathered(paint('ashlar', 0x4b515c));
+  const basaltTrim = weathered(paint('ashlar', 0x6b717c));
+  const obsidianGloss = weathered(paint('glaze', 0x1a1624));
+  const obsidianFacet = weathered(paint('glaze', 0x2d2440));
+  const volcanicPlaster = weathered(paint('plaster', 0x8e7c6e));
+  const emberPlaster = weathered(paint('plaster', 0x6b4b42));
+  const charredOak = weathered(paint('timber', 0x3b261c));
+  const ironwoodBeam = weathered(paint('timber', 0x5c3b28));
+  const slateTile = weathered(paint('tile', 0x242834));
+  const obsidianTile = weathered(paint('tile', 0x332b42));
+  const forgedIron = weathered(paint('metal', 0x22262d));
+  const dragonBronze = weathered(paint('metal', 0xc79238));
+  const crimsonCanvas = weathered(paint('silk', 0x9e2420));
+  const sulfurPouch = weathered(paint('silk', 0xc99c34));
 
-  // 1. Grounded Volcanic Basalt Plinth & Stepped Forecourt (`y = 0..6`, solid to y = 0)
-  g.box(4, 0, 4, W - 5, 1, D - 5, basaltBed);
-  g.box(10, 2, 12, W - 11, 3, 80, basaltDark);
-  g.box(12, 4, 14, W - 13, FLOOR_Y, 78, basaltMid);
-  // Bronze-inlaid plinth coping border
-  g.box(12, FLOOR_Y, 14, W - 13, FLOOR_Y, 15, basaltTrim);
-  g.box(12, FLOOR_Y, 77, W - 13, FLOOR_Y, 78, basaltTrim);
-  g.box(12, FLOOR_Y, 14, 13, FLOOR_Y, 78, basaltTrim);
-  g.box(W - 14, FLOOR_Y, 14, W - 13, FLOOR_Y, 78, basaltTrim);
+  const A = sc(14);  // 18
+  const B = sc(114); // 146
+  const C = sc(16);  // 20
+  const D_W = sc(76); // 97
+  const DADO_Y = sc(18); // 23
 
-  // Stepped Basalt Front Approach Stairs (`x = 46..82, z = 78..88`)
+  // 1. Grounded Volcanic Basalt Plinth & Stepped Forecourt (solid to y = 0)
+  g.box(sc(4), 0, sc(4), W - sc(5), 2, D - sc(5), basaltBed);
+  g.box(sc(10), 3, sc(12), W - sc(11), 5, sc(80), basaltDark);
+  g.box(sc(12), 6, sc(14), W - sc(13), FLOOR_Y, sc(78), basaltMid);
+  g.box(sc(12), FLOOR_Y, sc(14), W - sc(13), FLOOR_Y, sc(15) + 1, basaltTrim);
+  g.box(sc(12), FLOOR_Y, sc(77), W - sc(13), FLOOR_Y, sc(78) + 1, basaltTrim);
+  g.box(sc(12), FLOOR_Y, sc(14), sc(13) + 1, FLOOR_Y, sc(78), basaltTrim);
+  g.box(W - sc(14), FLOOR_Y, sc(14), W - sc(13), FLOOR_Y, sc(78), basaltTrim);
+
+  // Stepped Basalt Front Approach Stairs
   for (let s = 0; s < 3; s += 1) {
-    const sy = FLOOR_Y - s * 2;
-    g.box(46 - s * 2, 2, 79 + s * 3, 82 + s * 2, sy, 81 + s * 3, s === 0 ? basaltTrim : basaltMid);
+    const sy = Math.max(3, FLOOR_Y - s * 2);
+    g.box(sc(46) - s * 3, 3, sc(79) + s * 4, sc(82) + s * 3, sy, sc(81) + s * 4 + 1, s === 0 ? basaltTrim : basaltMid);
   }
-  // Flanking obsidian boundary bollards at stair corners
-  for (const bx of [42, 84]) {
-    g.box(bx, 2, 82, bx + 3, 12, 85, obsidianGloss);
-    g.box(bx, 12, 82, bx + 3, 13, 85, dragonBronze);
+  for (const bx of [sc(42), sc(84)]) {
+    g.box(bx, 3, sc(82), bx + 4, sc(12), sc(85), obsidianGloss);
+    g.box(bx, sc(12), sc(82), bx + 4, sc(13) + 1, sc(85), dragonBronze);
   }
 
-  // 2. Faceted Obsidian & Basalt Wall Shell (`x = 14..114, z = 16..76, y = 7..48`)
-  // Rear North Wall (`z = 16..19`)
-  g.box(14, FLOOR_Y + 1, 16, 114, 18, 19, basaltDark);
-  g.box(14, 19, 16, 114, PLATE_Y - 2, 19, volcanicPlaster);
-  // West Wall (`x = 14..17`)
-  g.box(14, FLOOR_Y + 1, 16, 17, 18, 76, basaltDark);
-  g.box(14, 19, 16, 17, PLATE_Y - 2, 76, volcanicPlaster);
-  // East Wall (`x = 111..114`)
-  g.box(111, FLOOR_Y + 1, 16, 114, 18, 76, basaltDark);
-  g.box(111, 19, 16, 114, PLATE_Y - 2, 76, volcanicPlaster);
-  // Interior Partition Wall separating Front Display Gallery & Rear Stock Vault (`z = 44..46`)
-  g.box(14, FLOOR_Y + 1, SPLIT_Z, 114, 18, SPLIT_Z + 2, basaltDark);
-  g.box(14, 19, SPLIT_Z, 114, PLATE_Y - 2, SPLIT_Z + 2, emberPlaster);
-  // South Front Arcade Wall (`z = 73..76`) with wide open display bays & central portal
-  g.box(14, FLOOR_Y + 1, 73, 114, 18, 76, basaltDark);
-  g.box(14, 19, 73, 114, PLATE_Y - 2, 76, emberPlaster);
+  // 2. Faceted Obsidian & Basalt Wall Shell
+  const WALL_T = 4;
+  g.box(A, FLOOR_Y + 1, C, B, DADO_Y, C + WALL_T, basaltDark);
+  g.box(A, DADO_Y + 1, C, B, PLATE_Y - 3, C + WALL_T, volcanicPlaster);
+  g.box(A, FLOOR_Y + 1, C, A + WALL_T, DADO_Y, D_W, basaltDark);
+  g.box(A, DADO_Y + 1, C, A + WALL_T, PLATE_Y - 3, D_W, volcanicPlaster);
+  g.box(B - WALL_T, FLOOR_Y + 1, C, B, DADO_Y, D_W, basaltDark);
+  g.box(B - WALL_T, DADO_Y + 1, C, B, PLATE_Y - 3, D_W, volcanicPlaster);
+  g.box(A, FLOOR_Y + 1, SPLIT_Z, B, DADO_Y, SPLIT_Z + 3, basaltDark);
+  g.box(A, DADO_Y + 1, SPLIT_Z, B, PLATE_Y - 3, SPLIT_Z + 3, emberPlaster);
+  g.box(A, FLOOR_Y + 1, D_W - WALL_T, B, DADO_Y, D_W, basaltDark);
+  g.box(A, DADO_Y + 1, D_W - WALL_T, B, PLATE_Y - 3, D_W, emberPlaster);
 
-  // Faceted Obsidian Corner & Arcade Piers with Gold-Bronze Capital Bands
-  for (const px of [14, 46, 79, 110]) {
-    g.box(px, FLOOR_Y + 1, 73, px + 4, PLATE_Y, 77, obsidianGloss);
-    g.box(px - 1, 18, 72, px + 5, 19, 77, dragonBronze);
-    g.box(px - 1, PLATE_Y - 3, 72, px + 5, PLATE_Y - 1, 77, dragonBronze);
+  // ArchitecturalRelief 6.25cm Stepped Obsidian/Basalt Piers & Dragon-Bronze Capitals
+  const frontStamp = wallFrame(g, 'front', D_W);
+  const rearStamp = wallFrame(g, 'rear', C);
+  const leftStamp = wallFrame(g, 'left', A);
+  const rightStamp = wallFrame(g, 'right', B);
+
+  for (const px of [sc(14), sc(46), sc(79), sc(110)]) {
+    steppedPier(frontStamp, { center: px + 2, base: FLOOR_Y, spring: DADO_Y + 1, half: 3, stone: obsidianGloss, trim: dragonBronze });
+    steppedPier(rearStamp, { center: px + 2, base: FLOOR_Y, spring: DADO_Y + 1, half: 3, stone: obsidianGloss, trim: dragonBronze });
+    g.box(px, FLOOR_Y + 1, D_W - 4, px + 5, PLATE_Y, D_W + 2, obsidianGloss);
+    g.box(px - 1, DADO_Y, D_W - 5, px + 6, DADO_Y + 2, D_W + 2, dragonBronze);
+    g.box(px - 1, PLATE_Y - 4, D_W - 5, px + 6, PLATE_Y - 1, D_W + 2, dragonBronze);
+    g.box(px, FLOOR_Y + 1, C - 1, px + 5, PLATE_Y, C + 4, obsidianGloss);
+    g.box(px - 1, PLATE_Y - 4, C - 2, px + 6, PLATE_Y - 1, C + 5, dragonBronze);
   }
-  for (const px of [14, 46, 79, 110]) {
-    g.box(px, FLOOR_Y + 1, 15, px + 4, PLATE_Y, 19, obsidianGloss);
-    g.box(px - 1, PLATE_Y - 3, 15, px + 5, PLATE_Y - 1, 20, dragonBronze);
+  for (const pz of [C, SPLIT_Z, D_W - 4]) {
+    steppedPier(leftStamp, { center: pz + 2, base: FLOOR_Y, spring: DADO_Y + 1, half: 3, stone: obsidianFacet, trim: dragonBronze });
+    steppedPier(rightStamp, { center: pz + 2, base: FLOOR_Y, spring: DADO_Y + 1, half: 3, stone: obsidianFacet, trim: dragonBronze });
+    g.box(A - 1, FLOOR_Y + 1, pz, A + 4, PLATE_Y, pz + 5, obsidianFacet);
+    g.box(B - 4, FLOOR_Y + 1, pz, B + 1, PLATE_Y, pz + 5, obsidianFacet);
   }
-  for (const pz of [16, 44, 73]) {
-    g.box(13, FLOOR_Y + 1, pz, 17, PLATE_Y, pz + 4, obsidianFacet);
-    g.box(111, FLOOR_Y + 1, pz, 115, PLATE_Y, pz + 4, obsidianFacet);
-  }
+
   // Top forged-iron & charred-oak perimeter ring beam
-  g.box(14, PLATE_Y - 2, 16, 114, PLATE_Y, 19, forgedIron);
-  g.box(14, PLATE_Y - 2, 73, 114, PLATE_Y, 76, forgedIron);
-  g.box(14, PLATE_Y - 2, 16, 17, PLATE_Y, 76, forgedIron);
-  g.box(111, PLATE_Y - 2, 16, 114, PLATE_Y, 76, forgedIron);
+  g.box(A, PLATE_Y - 3, C, B, PLATE_Y, C + 4, forgedIron);
+  g.box(A, PLATE_Y - 3, D_W - 4, B, PLATE_Y, D_W, forgedIron);
+  g.box(A, PLATE_Y - 3, C, A + 4, PLATE_Y, D_W, forgedIron);
+  g.box(B - 4, PLATE_Y - 3, C, B, PLATE_Y, D_W, forgedIron);
 
-  // Carve Central Front Portal (`x = 51..78, y = 7..37`) + projecting obsidian/bronze archRing
-  g.clearBox(51, FLOOR_Y + 1, 72, 78, 36, 78);
-  const frontStamp = wallFrame(g, 'front', 76);
+  // Carve Central Front Portal + projecting obsidian/bronze archRing
+  g.clearBox(sc(51), FLOOR_Y + 1, D_W - 5, sc(78), sc(36), D_W + 3);
   archRing(frontStamp, {
-    center: 64,
-    spring: 25,
-    radius: 13,
-    thickness: 2,
+    center: CX,
+    spring: sc(25),
+    radius: sc(13),
+    thickness: 3,
+    depth: 3,
+    stone: obsidianFacet,
+    joint: basaltDark,
+    key: dragonBronze,
+  });
+  // Carve Two Wide Front Display Counter Windows
+  g.clearBox(sc(20), sc(19), D_W - 5, sc(44), sc(38), D_W + 3);
+  g.clearBox(sc(85), sc(19), D_W - 5, sc(108), sc(38), D_W + 3);
+  g.box(sc(19), sc(17), D_W - 5, sc(45), sc(18) + 1, D_W + 3, dragonBronze);
+  g.box(sc(84), sc(17), D_W - 5, sc(109), sc(18) + 1, D_W + 3, dragonBronze);
+
+  // Carve Interior Archway between Front Display Gallery & Rear Stock Vault
+  const splitStamp = wallFrame(g, 'front', SPLIT_Z + 3);
+  archRing(splitStamp, {
+    center: CX,
+    spring: sc(26),
+    radius: sc(10),
+    thickness: 3,
     depth: 2,
     stone: obsidianFacet,
     joint: basaltDark,
     key: dragonBronze,
   });
-  // Carve Two Wide Front Display Counter Windows (`x = 20..44` & `x = 85..108`, `y = 19..38`)
-  g.clearBox(20, 19, 72, 44, 38, 78);
-  g.clearBox(85, 19, 72, 108, 38, 78);
-  // Bronze window sills on display bays
-  g.box(19, 17, 72, 45, 18, 78, dragonBronze);
-  g.box(84, 17, 72, 109, 18, 78, dragonBronze);
-
-  // Carve Interior Archway between Front Display Gallery & Rear Stock Vault (`x = 54..74, y = 7..35`)
-  g.clearBox(54, FLOOR_Y + 1, SPLIT_Z - 1, 74, 35, SPLIT_Z + 3);
-  g.box(53, 36, SPLIT_Z - 1, 75, 38, SPLIT_Z + 3, forgedIron);
+  g.clearBox(sc(54), FLOOR_Y + 1, SPLIT_Z - 2, sc(74), sc(35), SPLIT_Z + 5);
+  g.box(sc(53), sc(36), SPLIT_Z - 1, sc(75), sc(38), SPLIT_Z + 4, forgedIron);
 
   // 3. Six Stone-Framed Transparent Glass Windows (`glassPanes`) on West, East, and North Walls
   const glassRecords = [];
-  // West wall windows (`z = 24..36`, `z = 54..66`)
-  for (const [wz0, wz1] of [[24, 36], [54, 66]]) {
-    g.clearBox(13, 21, wz0, 18, 35, wz1);
-    g.box(13, 19, wz0 - 1, 17, 20, wz1 + 1, basaltTrim);
-    g.box(13, 36, wz0 - 1, 17, 37, wz1 + 1, dragonBronze);
-    g.box(15, 21, Math.floor((wz0 + wz1) / 2), 16, 35, Math.floor((wz0 + wz1) / 2), forgedIron);
-    glassRecords.push({ axis: 'x', x: 15.5, y: 28.5, z: (wz0 + wz1 + 1) * 0.5, w: (wz1 - wz0 + 1) * VS, h: 15 * VS });
+  for (const [wz0, wz1] of [[sc(24), sc(36)], [sc(54), sc(66)]]) {
+    g.clearBox(A - 2, sc(21), wz0, A + 5, sc(35), wz1);
+    g.box(A - 2, sc(19), wz0 - 2, A + 4, sc(20) + 1, wz1 + 2, basaltTrim);
+    g.box(A - 2, sc(36), wz0 - 2, A + 4, sc(37) + 1, wz1 + 2, dragonBronze);
+    g.box(A + 1, sc(21), Math.floor((wz0 + wz1) / 2), A + 2, sc(35), Math.floor((wz0 + wz1) / 2), forgedIron);
+    glassRecords.push({ axis: 'x', x: A + 1.5, y: sc(28.5), z: (wz0 + wz1 + 1) * 0.5, w: (wz1 - wz0 + 1) * VS, h: sc(15) * VS });
   }
-  // East wall windows (`z = 24..36`, `z = 54..66`)
-  for (const [wz0, wz1] of [[24, 36], [54, 66]]) {
-    g.clearBox(110, 21, wz0, 115, 35, wz1);
-    g.box(111, 19, wz0 - 1, 115, 20, wz1 + 1, basaltTrim);
-    g.box(111, 36, wz0 - 1, 115, 37, wz1 + 1, dragonBronze);
-    g.box(112, 21, Math.floor((wz0 + wz1) / 2), 113, 35, Math.floor((wz0 + wz1) / 2), forgedIron);
-    glassRecords.push({ axis: 'x', x: 112.5, y: 28.5, z: (wz0 + wz1 + 1) * 0.5, w: (wz1 - wz0 + 1) * VS, h: 15 * VS });
+  for (const [wz0, wz1] of [[sc(24), sc(36)], [sc(54), sc(66)]]) {
+    g.clearBox(B - 5, sc(21), wz0, B + 2, sc(35), wz1);
+    g.box(B - 4, sc(19), wz0 - 2, B + 2, sc(20) + 1, wz1 + 2, basaltTrim);
+    g.box(B - 4, sc(36), wz0 - 2, B + 2, sc(37) + 1, wz1 + 2, dragonBronze);
+    g.box(B - 2, sc(21), Math.floor((wz0 + wz1) / 2), B - 1, sc(35), Math.floor((wz0 + wz1) / 2), forgedIron);
+    glassRecords.push({ axis: 'x', x: B - 1.5, y: sc(28.5), z: (wz0 + wz1 + 1) * 0.5, w: (wz1 - wz0 + 1) * VS, h: sc(15) * VS });
   }
-  // North rear windows (`x = 26..38`, `x = 90..102`)
-  for (const [wx0, wx1] of [[26, 38], [90, 102]]) {
-    g.clearBox(wx0, 21, 15, wx1, 35, 20);
-    g.box(wx0 - 1, 19, 15, wx1 + 1, 20, 19, basaltTrim);
-    g.box(wx0 - 1, 36, 15, wx1 + 1, 37, 19, dragonBronze);
-    g.box(Math.floor((wx0 + wx1) / 2), 21, 17, Math.floor((wx0 + wx1) / 2), 35, 18, forgedIron);
-    glassRecords.push({ axis: 'z', x: (wx0 + wx1 + 1) * 0.5, y: 28.5, z: 17.5, w: (wx1 - wx0 + 1) * VS, h: 15 * VS });
+  for (const [wx0, wx1] of [[sc(26), sc(38)], [sc(90), sc(102)]]) {
+    g.clearBox(wx0, sc(21), C - 2, wx1, sc(35), C + 5);
+    g.box(wx0 - 2, sc(19), C - 2, wx1 + 2, sc(20) + 1, C + 4, basaltTrim);
+    g.box(wx0 - 2, sc(36), C - 2, wx1 + 2, sc(37) + 1, C + 4, dragonBronze);
+    g.box(Math.floor((wx0 + wx1) / 2), sc(21), C + 1, Math.floor((wx0 + wx1) / 2), sc(35), C + 2, forgedIron);
+    glassRecords.push({ axis: 'z', x: (wx0 + wx1 + 1) * 0.5, y: sc(28.5), z: C + 1.5, w: (wx1 - wx0 + 1) * VS, h: sc(15) * VS });
   }
 
   // 4. Stepped Obsidian Display Counters, Glowing Crystal Cases (`emissive_rune`), & Stock Vault
-  // West Front Display Counter (`x = 20..44, z = 62..72`)
-  g.box(20, FLOOR_Y + 1, 62, 44, FLOOR_Y + 10, 72, basaltMid);
-  g.box(19, FLOOR_Y + 11, 61, 45, FLOOR_Y + 12, 72, obsidianGloss);
-  // Obsidian blades & glowing rune crystal case on West counter (`emissive_rune` 3x3x3, grounded on bronze base)
-  g.box(23, FLOOR_Y + 13, 64, 27, FLOOR_Y + 14, 68, dragonBronze);
-  g.box(24, FLOOR_Y + 15, 65, 26, FLOOR_Y + 17, 67, 0xff6b2b, 'emissive_rune');
-  g.box(31, FLOOR_Y + 13, 65, 36, FLOOR_Y + 15, 69, forgedIron);
-  g.box(38, FLOOR_Y + 13, 65, 42, FLOOR_Y + 16, 69, sulfurPouch);
+  g.box(sc(20), FLOOR_Y + 1, sc(62), sc(44), FLOOR_Y + sc(10), sc(72), basaltMid);
+  g.box(sc(19), FLOOR_Y + sc(11), sc(61), sc(45), FLOOR_Y + sc(12) + 1, sc(72), obsidianGloss);
+  g.box(sc(23), FLOOR_Y + sc(13) + 1, sc(64), sc(27), FLOOR_Y + sc(14) + 1, sc(68), dragonBronze);
+  g.box(sc(24), FLOOR_Y + sc(15) + 1, sc(65), sc(26), FLOOR_Y + sc(17) + 1, sc(67), 0xff6b2b, 'emissive_rune');
+  g.box(sc(31), FLOOR_Y + sc(13) + 1, sc(65), sc(36), FLOOR_Y + sc(15) + 1, sc(69), forgedIron);
+  g.box(sc(38), FLOOR_Y + sc(13) + 1, sc(65), sc(42), FLOOR_Y + sc(16) + 1, sc(69), sulfurPouch);
 
-  // East Front Display Counter (`x = 84..108, z = 62..72`)
-  g.box(84, FLOOR_Y + 1, 62, 108, FLOOR_Y + 10, 72, basaltMid);
-  g.box(83, FLOOR_Y + 11, 61, 109, FLOOR_Y + 12, 72, obsidianGloss);
-  // Fire-resistant crucible & second glowing rune crystal case on East counter (`emissive_rune` 3x3x3)
-  g.box(100, FLOOR_Y + 13, 64, 104, FLOOR_Y + 14, 68, dragonBronze);
-  g.box(101, FLOOR_Y + 15, 65, 103, FLOOR_Y + 17, 67, 0xff6b2b, 'emissive_rune');
-  g.box(87, FLOOR_Y + 13, 64, 93, FLOOR_Y + 17, 70, basaltDark);
-  g.box(88, FLOOR_Y + 14, 65, 92, FLOOR_Y + 17, 69, emberPlaster);
-  // Overhead bronze hanger arm for kinetic assay scale balance above East counter (`x = 95..97, y = 37..48`)
-  g.box(95, 37, 65, 97, PLATE_Y, 67, forgedIron);
+  g.box(sc(84), FLOOR_Y + 1, sc(62), sc(108), FLOOR_Y + sc(10), sc(72), basaltMid);
+  g.box(sc(83), FLOOR_Y + sc(11), sc(61), sc(109), FLOOR_Y + sc(12) + 1, sc(72), obsidianGloss);
+  g.box(sc(100), FLOOR_Y + sc(13) + 1, sc(64), sc(104), FLOOR_Y + sc(14) + 1, sc(68), dragonBronze);
+  g.box(sc(101), FLOOR_Y + sc(15) + 1, sc(65), sc(103), FLOOR_Y + sc(17) + 1, sc(67), 0xff6b2b, 'emissive_rune');
+  g.box(sc(87), FLOOR_Y + sc(13) + 1, sc(64), sc(93), FLOOR_Y + sc(17) + 1, sc(70), basaltDark);
+  g.box(sc(88), FLOOR_Y + sc(14) + 1, sc(65), sc(92), FLOOR_Y + sc(17) + 1, sc(69), emberPlaster);
+  g.box(sc(95), sc(37), sc(65), sc(97), PLATE_Y, sc(67), forgedIron);
 
-  // Rear Stock Vault Furnishings: Iron-Bound Obsidian Ware Chest (`x = 24..44, z = 21..29`) & Blade Rack (`x = 80..104, z = 21..26`)
-  g.box(24, FLOOR_Y + 1, 21, 44, FLOOR_Y + 12, 29, charredOak);
-  g.box(24, FLOOR_Y + 1, 21, 44, FLOOR_Y + 3, 29, forgedIron);
-  g.box(24, FLOOR_Y + 10, 21, 44, FLOOR_Y + 12, 29, forgedIron);
-  g.box(32, FLOOR_Y + 7, 29, 36, FLOOR_Y + 10, 30, dragonBronze);
-  // Obsidian weapon & crucible wall rack
-  g.box(80, FLOOR_Y + 1, 21, 104, FLOOR_Y + 26, 25, ironwoodBeam);
-  for (let rx = 83; rx <= 101; rx += 6) {
-    g.box(rx, FLOOR_Y + 6, 25, rx + 2, FLOOR_Y + 22, 26, obsidianGloss);
-    g.box(rx, FLOOR_Y + 10, 26, rx + 2, FLOOR_Y + 12, 26, dragonBronze);
+  // Rear Stock Vault Furnishings
+  g.box(sc(24), FLOOR_Y + 1, sc(21), sc(44), FLOOR_Y + sc(12), sc(29), charredOak);
+  g.box(sc(24), FLOOR_Y + 1, sc(21), sc(44), FLOOR_Y + 4, sc(29), forgedIron);
+  g.box(sc(24), FLOOR_Y + sc(10), sc(21), sc(44), FLOOR_Y + sc(12), sc(29), forgedIron);
+  g.box(sc(32), FLOOR_Y + sc(7), sc(29), sc(36), FLOOR_Y + sc(10), sc(30) + 1, dragonBronze);
+  g.box(sc(80), FLOOR_Y + 1, sc(21), sc(104), FLOOR_Y + sc(26), sc(25), ironwoodBeam);
+  for (let rx = sc(83); rx <= sc(101); rx += sc(6)) {
+    g.box(rx, FLOOR_Y + sc(6), sc(25), rx + 3, FLOOR_Y + sc(22), sc(26) + 1, obsidianGloss);
+    g.box(rx, FLOOR_Y + sc(10), sc(26) + 1, rx + 3, FLOOR_Y + sc(12), sc(26) + 1, dragonBronze);
   }
-  // Exterior Assay Price Slate beside front portal (`x = 40..45, y = 10..20, z = 76..78`)
-  g.box(40, FLOOR_Y + 4, 76, 45, FLOOR_Y + 14, 78, obsidianGloss);
-  g.box(41, FLOOR_Y + 5, 78, 44, FLOOR_Y + 13, 78, dragonBronze);
+  g.box(sc(40), FLOOR_Y + sc(4), D_W, sc(45), FLOOR_Y + sc(14), D_W + 3, obsidianGloss);
+  g.box(sc(41), FLOOR_Y + sc(5), D_W + 3, sc(44), FLOOR_Y + sc(13), D_W + 3, dragonBronze);
 
-  // 5. Serrated Obsidian-Tile Pitched Roof & Dragon-Spine Ridge Cresting (`y = 48..82`)
-  // Solid charred-oak ceiling deck & cantilevered eave beams
-  g.box(14, PLATE_Y, 16, 114, PLATE_Y + 1, 76, charredOak);
-  for (let bx = 16; bx <= 112; bx += 12) {
-    g.box(bx, PLATE_Y - 2, 10, bx + 2, PLATE_Y + 1, 82, ironwoodBeam);
+  // 5. Serrated Obsidian-Tile Pitched Roof & Dragon-Spine Ridge Cresting
+  g.box(A, PLATE_Y, C, B, PLATE_Y + 2, D_W, charredOak);
+  for (let bx = sc(16); bx <= sc(112); bx += sc(12)) {
+    g.box(bx, PLATE_Y - 3, sc(10), bx + 3, PLATE_Y + 2, sc(82), ironwoodBeam);
   }
-  // Stepped serrated obsidian-tile pitched roof slopes (`y = 50..76`)
-  for (let t = 0; t < 13; t += 1) {
+  const ROOF_STEPS = 17;
+  for (let t = 0; t < ROOF_STEPS; t += 1) {
     const ry = PLATE_Y + 2 + t * 2;
-    const insetZ = Math.min(26, t * 2);
-    const x0 = 8;
-    const x1 = 120;
-    const z0 = 10 + insetZ;
-    const z1 = 82 - insetZ;
+    const insetZ = Math.min(sc(26), t * 2);
+    const x0 = sc(8);
+    const x1 = sc(120);
+    const z0 = sc(10) + insetZ;
+    const z1 = sc(82) - insetZ;
     if (z0 <= z1) {
       g.box(x0, ry, z0, x1, ry + 1, z1, t % 2 === 0 ? slateTile : obsidianTile);
     }
   }
-  // Gable pediment masonry fills on West (`x = 14..17`) and East (`x = 111..114`)
-  for (let t = 0; t < 12; t += 1) {
+  const RIDGE_Y = PLATE_Y + 2 + (ROOF_STEPS - 1) * 2 + 2; // 97
+  for (let t = 0; t < ROOF_STEPS - 1; t += 1) {
     const ry = PLATE_Y + 2 + t * 2;
-    const z0 = 16 + t * 2;
-    const z1 = 76 - t * 2;
+    const z0 = C + t * 2;
+    const z1 = D_W - t * 2;
     if (z0 <= z1) {
-      g.box(14, ry, z0, 17, ry + 1, z1, basaltDark);
-      g.box(111, ry, z0, 114, ry + 1, z1, basaltDark);
+      g.box(A, ry, z0, A + 4, ry + 1, z1, basaltDark);
+      g.box(B - 4, ry, z0, B, ry + 1, z1, basaltDark);
     }
   }
-  // Dragon-spine bronze ridge cresting (`y = 76..82`)
-  g.box(8, 76, 44, 120, 78, 48, obsidianGloss);
-  for (let rx = 12; rx <= 116; rx += 8) {
-    g.box(rx, 79, 45, rx + 3, 81, 47, dragonBronze);
+  // Dragon-spine bronze ridge cresting
+  g.box(sc(8), RIDGE_Y, sc(44), sc(120), RIDGE_Y + 3, sc(48), obsidianGloss);
+  for (let rx = sc(12); rx <= sc(116); rx += sc(8)) {
+    g.box(rx, RIDGE_Y + 4, sc(45), rx + 4, RIDGE_Y + 7, sc(47), dragonBronze);
   }
-  // Central ridge pedestal for kinetic wind vane
-  g.box(62, 78, 44, 66, 82, 48, forgedIron);
+  g.box(sc(62), RIDGE_Y + 3, sc(44), sc(66), RIDGE_Y + 8, sc(48), forgedIron);
 
-  // Central Front Dragon-Crest Rune Emblem (`emissive_rune` 4x4x2, physically embedded in front frieze)
-  g.box(60, 41, 76, 68, 48, 78, obsidianGloss);
-  g.box(61, 42, 77, 67, 47, 78, dragonBronze);
-  g.box(62, 43, 77, 65, 46, 78, 0xff5a1f, 'emissive_rune');
+  // Central Front Dragon-Crest Rune Emblem
+  g.box(sc(60), sc(41), D_W, sc(68), PLATE_Y, D_W + 3, obsidianGloss);
+  g.box(sc(61), sc(42), D_W + 1, sc(67), PLATE_Y - 1, D_W + 3, dragonBronze);
+  g.box(sc(62), sc(43), D_W + 2, sc(65), PLATE_Y - 2, D_W + 3, 0xff5a1f, 'emissive_rune');
 
-  // 6. Four Physically Anchored Angular Ember Iron Lanterns (`emissive_glow` 3x4x3, zero detached cells)
+  // 6. Four Physically Anchored Angular Ember Iron Lanterns
   const lanternCoords = [
-    [12, 80],
-    [116, 80],
-    [12, 12],
-    [116, 12],
+    [sc(12), sc(80)],
+    [sc(116), sc(80)],
+    [sc(12), sc(12)],
+    [sc(116), sc(12)],
   ];
   for (const [lx, lz] of lanternCoords) {
-    // Forged-iron stem anchored directly into overhanging roof eave underside (`y = 47..50`)
-    g.box(lx, 47, lz, lx + 1, 50, lz + 1, forgedIron);
-    // Bronze upper hood (`y = 45..46`)
-    g.box(lx - 1, 45, lz - 1, lx + 2, 46, lz + 2, dragonBronze);
-    // Glowing volcanic ember core (`emissive_glow` 3x4x3, `y = 41..44`)
-    g.box(lx - 1, 41, lz - 1, lx + 1, 44, lz + 1, 0xff8c2b, 'emissive_glow');
-    // Iron bottom ash pan (`y = 39..40`)
-    g.box(lx - 1, 39, lz - 1, lx + 2, 40, lz + 2, forgedIron);
+    g.box(lx, sc(47), lz, lx + 2, sc(50), lz + 2, forgedIron);
+    g.box(lx - 1, sc(45), lz - 1, lx + 3, sc(46) + 1, lz + 3, dragonBronze);
+    g.box(lx - 1, sc(41), lz - 1, lx + 2, sc(44), lz + 2, 0xff8c2b, 'emissive_glow');
+    g.box(lx - 1, sc(39), lz - 1, lx + 3, sc(40) + 1, lz + 3, forgedIron);
   }
 
-  // 7. Fixed Support Brackets for Hanging Blade Sign & Fireproof Canvas Awnings (`clothParts`)
-  // West projecting iron bracket arm (`x = 7..14, y = 39..41, z = 76..78`)
-  g.box(7, 39, 76, 14, 41, 78, forgedIron);
-  // Four front awning iron outrigger bars (`z = 76..83`)
-  for (const bx of [22, 42, 86, 106]) {
-    g.box(bx, 45, 76, bx + 1, 48, 82, forgedIron);
+  // 7. Fixed Support Brackets for Hanging Blade Sign & Fireproof Canvas Awnings
+  g.box(sc(7), sc(39), D_W, A, sc(41), D_W + 3, forgedIron);
+  for (const bx of [sc(22), sc(42), sc(86), sc(106)]) {
+    g.box(bx, sc(45), D_W, bx + 2, PLATE_Y, sc(82), forgedIron);
   }
 
-  // Align all overlays & kinetic pivots to exact occupied voxel bounds midpoint
   const { cx, cz, minY } = measureOccupied(g);
   const toX = (vx) => r4((vx - cx) * VS);
   const toY = (vy) => r4((vy - minY) * VS);
@@ -610,12 +623,11 @@ export function build(id = entryId, ctx = {}) {
     )
   );
 
-  // 4 Fireproof Crimson & Obsidian-Gold Canvas Banners/Awnings (`clothParts`, pin: 'top')
   const clothSpecs = [
-    { id: 'stall_banner_west_outer', x: 22.5, y: 45, z: 82.2, w: 0.52, h: 1.05, tint: 0x9e2420, phase: 0.0 },
-    { id: 'stall_banner_west_inner', x: 42.5, y: 45, z: 82.2, w: 0.52, h: 1.05, tint: 0x2d2440, phase: 0.8 },
-    { id: 'stall_banner_east_inner', x: 86.5, y: 45, z: 82.2, w: 0.52, h: 1.05, tint: 0x2d2440, phase: 1.6 },
-    { id: 'stall_banner_east_outer', x: 106.5, y: 45, z: 82.2, w: 0.52, h: 1.05, tint: 0x9e2420, phase: 2.4 },
+    { id: 'stall_banner_west_outer', x: sc(22.5), y: sc(45), z: sc(82.2), w: 0.52, h: 1.05, tint: 0x9e2420, phase: 0.0 },
+    { id: 'stall_banner_west_inner', x: sc(42.5), y: sc(45), z: sc(82.2), w: 0.52, h: 1.05, tint: 0x2d2440, phase: 0.8 },
+    { id: 'stall_banner_east_inner', x: sc(86.5), y: sc(45), z: sc(82.2), w: 0.52, h: 1.05, tint: 0x2d2440, phase: 1.6 },
+    { id: 'stall_banner_east_outer', x: sc(106.5), y: sc(45), z: sc(82.2), w: 0.52, h: 1.05, tint: 0x9e2420, phase: 2.4 },
   ];
   const clothParts = Object.freeze(
     clothSpecs.map((b) =>
@@ -632,32 +644,29 @@ export function build(id = entryId, ctx = {}) {
     )
   );
 
-  // 8. Build 3 Real Separable Kinetic Sub-Meshes (`localMinY === 0`, zero double-offset)
-  // Sub-mesh A: Hanging Wrought-Iron Obsidian Blade Signboard
-  const signGrid = new VoxelCraftGrid(10, 12, 4, { voxelSizeMeters: VS });
-  signGrid.box(4, 10, 1, 5, 11, 2, forgedIron);
-  signGrid.box(1, 2, 1, 8, 9, 2, obsidianGloss);
-  signGrid.box(2, 3, 0, 7, 8, 3, dragonBronze);
-  signGrid.box(3, 0, 1, 6, 3, 2, obsidianFacet);
-  const signPivot = Object.freeze([toX(9.5), toY(27), toZ(77)]);
+  // 8. Build 3 Real Separable Kinetic Sub-Meshes
+  const signGrid = new VoxelCraftGrid(sc(10), sc(12), sc(4), { voxelSizeMeters: VS });
+  signGrid.box(sc(4), sc(10), sc(1), sc(5), sc(12) - 1, sc(2), forgedIron);
+  signGrid.box(sc(1), sc(2), sc(1), sc(8), sc(9), sc(2), obsidianGloss);
+  signGrid.box(sc(2), sc(3), 0, sc(7), sc(8), sc(4) - 1, dragonBronze);
+  signGrid.box(sc(3), 0, sc(1), sc(6), sc(3), sc(2), obsidianFacet);
+  const signPivot = Object.freeze([toX(sc(9.5)), toY(sc(27)), toZ(sc(77))]);
 
-  // Sub-mesh B: Hanging Bronze Assay Balance Scale above East Display Counter
-  const scaleGrid = new VoxelCraftGrid(12, 11, 4, { voxelSizeMeters: VS });
-  scaleGrid.box(5, 6, 1, 6, 10, 2, forgedIron);
-  scaleGrid.box(1, 6, 1, 10, 7, 2, dragonBronze);
-  scaleGrid.box(1, 2, 1, 2, 5, 2, forgedIron);
-  scaleGrid.box(9, 2, 1, 10, 5, 2, forgedIron);
-  scaleGrid.box(0, 0, 0, 3, 1, 3, dragonBronze);
-  scaleGrid.box(8, 0, 0, 11, 1, 3, dragonBronze);
-  const scalePivot = Object.freeze([toX(96), toY(26), toZ(66)]);
+  const scaleGrid = new VoxelCraftGrid(sc(12), sc(11), sc(4), { voxelSizeMeters: VS });
+  scaleGrid.box(sc(5), sc(6), sc(1), sc(6), sc(11) - 1, sc(2), forgedIron);
+  scaleGrid.box(sc(1), sc(6), sc(1), sc(10), sc(7), sc(2), dragonBronze);
+  scaleGrid.box(sc(1), sc(2), sc(1), sc(2), sc(5), sc(2), forgedIron);
+  scaleGrid.box(sc(9), sc(2), sc(1), sc(10), sc(5), sc(2), forgedIron);
+  scaleGrid.box(0, 0, 0, sc(3), sc(1) + 1, sc(4) - 1, dragonBronze);
+  scaleGrid.box(sc(8), 0, 0, sc(12) - 1, sc(1) + 1, sc(4) - 1, dragonBronze);
+  const scalePivot = Object.freeze([toX(sc(96)), toY(sc(26)), toZ(sc(66))]);
 
-  // Sub-mesh C: Dragon-Tail Bronze Roof Ridge Wind Vane
-  const vaneGrid = new VoxelCraftGrid(12, 10, 4, { voxelSizeMeters: VS });
-  vaneGrid.box(5, 0, 1, 6, 8, 2, forgedIron);
-  vaneGrid.box(1, 5, 1, 10, 6, 2, dragonBronze);
-  vaneGrid.box(0, 4, 1, 3, 7, 2, crimsonCanvas);
-  vaneGrid.box(9, 5, 1, 11, 6, 2, dragonBronze);
-  const vanePivot = Object.freeze([toX(64), toY(82), toZ(46)]);
+  const vaneGrid = new VoxelCraftGrid(sc(12), sc(10), sc(4), { voxelSizeMeters: VS });
+  vaneGrid.box(sc(5), 0, sc(1), sc(6), sc(8), sc(2), forgedIron);
+  vaneGrid.box(sc(1), sc(5), sc(1), sc(10), sc(6), sc(2), dragonBronze);
+  vaneGrid.box(0, sc(4), sc(1), sc(3), sc(7), sc(2), crimsonCanvas);
+  vaneGrid.box(sc(9), sc(5), sc(1), sc(12) - 1, sc(6), sc(2), dragonBronze);
+  const vanePivot = Object.freeze([toX(CX), toY(RIDGE_Y + 8), toZ(sc(46))]);
 
   const resolvedKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: signPivot }),

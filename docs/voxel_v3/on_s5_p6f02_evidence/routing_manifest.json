@@ -1,0 +1,31 @@
+{
+  "wave": "P6F02",
+  "track": "C",
+  "baselineRef": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "entries": [
+    {
+      "id": "c7_life_brassbell_shepherd_crook",
+      "relPath": "src/content/packs/flora/seasonal_crops_orchards_fish/p6f_c7_life_brassbell_shepherd_crook.js",
+      "packDir": "src/content/packs/flora/seasonal_crops_orchards_fish",
+      "note": "prop"
+    },
+    {
+      "id": "c9_clu_wind_self_playing_harp",
+      "relPath": "src/content/packs/biomes/rare_encounter_clue_sites/p6f_c9_clu_wind_self_playing_harp.js",
+      "packDir": "src/content/packs/biomes/rare_encounter_clue_sites",
+      "note": "prop"
+    },
+    {
+      "id": "c9_har_thermostat_wine_cask",
+      "relPath": "src/content/packs/flora/rare_crops_orchards_and_crafts/p6f_c9_har_thermostat_wine_cask.js",
+      "packDir": "src/content/packs/flora/rare_crops_orchards_and_crafts",
+      "note": "prop"
+    },
+    {
+      "id": "c9_har_walnut_tiered_lunchbox",
+      "relPath": "src/content/packs/flora/rare_crops_orchards_and_crafts/p6f_c9_har_walnut_tiered_lunchbox.js",
+      "packDir": "src/content/packs/flora/rare_crops_orchards_and_crafts",
+      "note": "prop"
+    }
+  ]
+}

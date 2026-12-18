@@ -29,7 +29,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_lumber_t3';
@@ -261,9 +261,24 @@ function clearBox(g, x0, x1, y0, y1, z0, z1) {
   }
 }
 
+const _ashlarCache = new Map();
+const getAshlarPaint = (hex) => {
+  let fn = _ashlarCache.get(hex);
+  if (!fn) {
+    fn = paint('ashlar', hex);
+    _ashlarCache.set(hex, fn);
+  }
+  return fn;
+};
+const PAINT_BRICK_A = paint('ashlar', PAL.chimneyBrick);
+const PAINT_BRICK_B = paint('ashlar', PAL.chimneyBrickAlt);
+const PAINT_ROOF_MAIN = paint('tile', PAL.roofMain);
+const PAINT_ROOF_ALT = paint('tile', PAL.roofAlt);
+const PAINT_ROOF_WEATHER = paint('tile', PAL.roofWeather);
+
 function ashlarTone(x, y, z, base, alt, trim) {
   const course = Math.floor(y / 5);
-  const block = Math.floor((x + z + (course % 2) * 4) / 8);
+  const block = ((x >> 3) + (z >> 3) + (course & 1));
   const h = ((course * 31 + block * 17) & 7);
   if (h === 0) return trim;
   if (h < 4) return base;
@@ -274,13 +289,14 @@ function brickTone(x, y, z) {
   const course = Math.floor(y / 3);
   const block = Math.floor((x + z + (course % 2) * 3) / 6);
   const h = (course * 19 + block * 11) & 3;
-  return h === 0 ? PAL.chimneyBrickAlt : PAL.chimneyBrick;
+  return (h === 0 ? PAINT_BRICK_B : PAINT_BRICK_A)(x, y, z);
 }
 
 function roofTileTone(x, y, z) {
-  const band = (x + z) % 6;
-  if (y % 4 === 0) return PAL.roofAlt;
-  if (band === 0) return PAL.roofWeather;
+  const band = ((x >> 3) + (z >> 3)) % 6;
+  const qx = x & ~31, qy = y & ~15, qz = z & ~31;
+  if (((y >> 2) & 1) === 0) return PAL.roofAlt;
+  if (band === 0) return PAINT_ROOF_WEATHER(qx, qy, qz);
   return PAL.roofMain;
 }
 
@@ -428,7 +444,7 @@ function buildMainShellAndEastAnnex(g) {
   // 2F interior plank floor
   for (let z = PLAN_C + 5; z <= PLAN_D - 5; z += 1) {
     for (let x = PLAN_A + 5; x <= PLAN_B - 5; x += 1) {
-      const col = z % 4 === 0 ? PAL.timberDark : PAL.timberLight;
+      const col = ((z >> 2) & 1) === 0 ? PAL.timberDark : PAL.timberLight;
       g.set(x, FLOOR2_Y, z, col);
     }
   }

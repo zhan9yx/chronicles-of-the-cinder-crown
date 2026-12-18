@@ -26,7 +26,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_defense_barbican_t2';
 
@@ -373,10 +374,20 @@ function buildGatehouseWallsArchesAndHearth(g, glassPanes, clothParts) {
     fillBox(g, x1, 77, i - 1, x1 + 3, 79, i + 1, PAL.ashlarC);
   }
 
-  // Vertical Ashlar Pilaster Ribs & Recessed Fortress Blind-Arcade Panels across all 4 facades
+  // Vertical Ashlar Pilaster Ribs & ArchitecturalRelief Stepped Piers / Heraldic Arch Rings
+  const pAshlarC = paint('ashlar', PAL.ashlarC);
+  const pAshlarB = paint('ashlar', PAL.ashlarB);
+  const pTrim = paint('ashlar', PAL.stoneTrim);
+  const pBronze = paint('metal', PAL.bronzeGold);
   for (const px of [58, 122]) {
     fillBox(g, px - 3, 21, z0 - 5, px + 3, 126, z0, PAL.ashlarC);
     fillBox(g, px - 3, 21, z1, px + 3, 126, z1 + 5, PAL.ashlarC);
+  }
+  for (const [face, plane] of [['front', z1], ['rear', z0]]) {
+    const wf = wallFrame(g, face, plane);
+    steppedPier(wf, { center: 58, base: 21, spring: 80, half: 3, stone: pAshlarC, trim: pTrim });
+    steppedPier(wf, { center: 122, base: 21, spring: 80, half: 3, stone: pAshlarC, trim: pTrim });
+    archRing(wf, { center: CX, spring: 88, radius: 7, thickness: 2, depth: 2, stone: pTrim, joint: pAshlarB, key: pBronze });
   }
   for (const pz of [42, 86]) {
     fillBox(g, x0 - 4, 21, pz - 2, x0, 124, pz + 2, PAL.ashlarC);

@@ -1,0 +1,31 @@
+{
+  "wave": "P6F03",
+  "track": "C",
+  "baselineRef": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "entries": [
+    {
+      "id": "c9_har_brass_spice_mortar_mill",
+      "relPath": "src/content/packs/flora/rare_crops_orchards_and_crafts/p6f_c9_har_brass_spice_mortar_mill.js",
+      "packDir": "src/content/packs/flora/rare_crops_orchards_and_crafts",
+      "note": "prop"
+    },
+    {
+      "id": "c11_col_marble_dualtone_chess",
+      "relPath": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p6f_c11_col_marble_dualtone_chess.js",
+      "packDir": "src/content/packs/relics_artifacts/music_arts_and_collectibles",
+      "note": "prop"
+    },
+    {
+      "id": "c11_col_tavern_wood_siege_game",
+      "relPath": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p6f_c11_col_tavern_wood_siege_game.js",
+      "packDir": "src/content/packs/relics_artifacts/music_arts_and_collectibles",
+      "note": "prop"
+    },
+    {
+      "id": "c11_col_bonecarved_backgammon",
+      "relPath": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p6f_c11_col_bonecarved_backgammon.js",
+      "packDir": "src/content/packs/relics_artifacts/music_arts_and_collectibles",
+      "note": "prop"
+    }
+  ]
+}

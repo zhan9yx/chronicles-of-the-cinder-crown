@@ -14,7 +14,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, lockRoof } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_dws_enc_blind_smith_forgehut';
@@ -114,21 +114,26 @@ export const spec = Object.freeze({
   }),
 });
 
-// Calm black basalt ashlar & riveted iron-tile roof shaders.
+// Semantic surface material shaders (1-voxel paint, mapped to docs/architecture_research/semantic_material_table.json):
+// ashlar: black basalt plinth/walls/chimney/quench-trough/flagstones | timber: iron-banded charred beams/posts/racks
+// metal (forged_metal/iron/brass): riveted iron-tile roof, iron straps/anvil, acoustic bronze bell
+// silk (fabric/leather): heavy forge bellows leather
 function blackBasalt(lowHex, highHex) {
-  const midHex = shadeColorHex(highHex, 0.92);
+  const loP = paint('ashlar', lowHex);
+  const hiP = paint('ashlar', highHex);
   return (x, y, z) => {
     const row = y >> 3;
     const col = ((x >> 4) + (z >> 4) + (row & 1)) & 1;
-    return (row & 1) ? (col ? highHex : midHex) : (col ? midHex : lowHex);
+    return ((row + col) & 1) ? hiP(x, y, z) : loP(x, y, z);
   };
 }
 
 function ironTileRoof(baseHex, seamHex) {
-  const lo = shadeColorHex(baseHex, 0.88);
-  return (x, y) => {
-    if ((x & 15) === 0 || (x & 15) === 1) return seamHex;
-    return ((y >> 2) & 1) ? baseHex : lo;
+  const plateP = paint('metal', baseHex);
+  const seamP = paint('metal', seamHex);
+  return (x, y, z = 0) => {
+    if ((x & 15) === 0 || (x & 15) === 1) return seamP(x, y, z);
+    return plateP(x, y, z);
   };
 }
 
@@ -342,6 +347,15 @@ export function build(id = entryId, ctx = {}) {
   const plinthShader = blackBasalt(BASALT_DEEP, BASALT_DARK);
   const wallShader = blackBasalt(BASALT_DARK, BASALT_MID);
   const roofShader = ironTileRoof(IRON_DARK, IRON_LIGHT);
+  const timberDarkP = paint('timber', TIMBER_DARK);
+  const timberWarmP = paint('timber', TIMBER_WARM);
+  const stoneTrimP = paint('ashlar', STONE_TRIM);
+  const ironDarkP = paint('metal', IRON_DARK);
+  const ironLightP = paint('metal', IRON_LIGHT);
+  const bronzeBellP = paint('metal', BRONZE_BELL);
+  const leatherP = paint('silk', LEATHER_BROWN);
+  const floorLightP = paint('ashlar', 0x30343d);
+  const floorDarkP = paint('ashlar', 0x262a31);
 
   const frontStamp = wallFrame(g, 'front', D_WALL);
   const rearStamp = wallFrame(g, 'rear', C);
@@ -356,7 +370,7 @@ export function build(id = entryId, ctx = {}) {
     for (let z = C - pad; z <= D_WALL + pad; z += 1) {
       for (let x = A - pad; x <= B + pad; x += 1) {
         const isStrap = y === GRADE - 1 && (x === A - pad || x === B + pad || z === C - pad || z === D_WALL + pad);
-        g.set(x, y, z, isStrap ? IRON_LIGHT : plinthShader(x, y, z), isStrap ? 'forged_metal' : undefined);
+        g.set(x, y, z, isStrap ? ironLightP(x, y, z) : plinthShader(x, y, z), isStrap ? 'forged_metal' : undefined);
       }
     }
   }
@@ -369,21 +383,21 @@ export function build(id = entryId, ctx = {}) {
     const isBeamY = y === GRADE + 28 || y === GRADE + 29 || y >= PLATE - 4;
     for (let x = A; x <= B; x += 1) {
       for (let t = 0; t < WALL_T; t += 1) {
-        g.set(x, y, C + t, isBeamY ? TIMBER_DARK : wallShader(x, y, C + t));
-        g.set(x, y, D_WALL - t, isBeamY ? TIMBER_DARK : wallShader(x, y, D_WALL - t));
+        g.set(x, y, C + t, isBeamY ? timberDarkP(x, y, C + t) : wallShader(x, y, C + t));
+        g.set(x, y, D_WALL - t, isBeamY ? timberDarkP(x, y, D_WALL - t) : wallShader(x, y, D_WALL - t));
       }
     }
     for (let z = C; z <= D_WALL; z += 1) {
       for (let t = 0; t < WALL_T; t += 1) {
-        g.set(A + t, y, z, isBeamY ? TIMBER_DARK : wallShader(A + t, y, z));
-        g.set(B - t, y, z, isBeamY ? TIMBER_DARK : wallShader(B - t, y, z));
+        g.set(A + t, y, z, isBeamY ? timberDarkP(A + t, y, z) : wallShader(A + t, y, z));
+        g.set(B - t, y, z, isBeamY ? timberDarkP(B - t, y, z) : wallShader(B - t, y, z));
       }
     }
   }
   // Heavy Basalt Flagstone Forging Floor
   for (let z = C + WALL_T; z <= D_WALL - WALL_T; z += 1) {
     for (let x = A + WALL_T; x <= B - WALL_T; x += 1) {
-      const tile = (((x >> 3) + (z >> 3)) & 1) ? 0x30343d : 0x262a31;
+      const tile = (((x >> 3) + (z >> 3)) & 1) ? floorLightP(x, GRADE, z) : floorDarkP(x, GRADE, z);
       g.set(x, GRADE - 1, z, tile);
       g.set(x, GRADE, z, tile);
     }
@@ -405,10 +419,10 @@ export function build(id = entryId, ctx = {}) {
   for (let x = A - 4; x <= B + 4; x += 1) {
     const isIronStrap = (x % 12) < 2;
     for (let t = 1; t <= 4; t += 1) {
-      g.set(x, GRADE + 28, D_WALL + t, isIronStrap ? IRON_LIGHT : TIMBER_DARK, isIronStrap ? 'forged_metal' : undefined);
-      g.set(x, GRADE + 29, D_WALL + t, isIronStrap ? IRON_LIGHT : TIMBER_WARM, isIronStrap ? 'forged_metal' : undefined);
-      g.set(x, GRADE + 28, C - t, isIronStrap ? IRON_LIGHT : TIMBER_DARK, isIronStrap ? 'forged_metal' : undefined);
-      g.set(x, GRADE + 29, C - t, isIronStrap ? IRON_LIGHT : TIMBER_WARM, isIronStrap ? 'forged_metal' : undefined);
+      g.set(x, GRADE + 28, D_WALL + t, isIronStrap ? ironLightP(x, GRADE + 28, D_WALL + t) : timberDarkP(x, GRADE + 28, D_WALL + t), isIronStrap ? 'forged_metal' : undefined);
+      g.set(x, GRADE + 29, D_WALL + t, isIronStrap ? ironLightP(x, GRADE + 29, D_WALL + t) : timberWarmP(x, GRADE + 29, D_WALL + t), isIronStrap ? 'forged_metal' : undefined);
+      g.set(x, GRADE + 28, C - t, isIronStrap ? ironLightP(x, GRADE + 28, C - t) : timberDarkP(x, GRADE + 28, C - t), isIronStrap ? 'forged_metal' : undefined);
+      g.set(x, GRADE + 29, C - t, isIronStrap ? ironLightP(x, GRADE + 29, C - t) : timberWarmP(x, GRADE + 29, C - t), isIronStrap ? 'forged_metal' : undefined);
     }
     for (let step = 0; step < 3; step += 1) {
       const y = PLATE - 9 + step * 2;
@@ -426,10 +440,10 @@ export function build(id = entryId, ctx = {}) {
   for (let z = C - 4; z <= D_WALL + 4; z += 1) {
     const isIronStrap = (z % 12) < 2;
     for (let t = 1; t <= 4; t += 1) {
-      g.set(A - t, GRADE + 28, z, isIronStrap ? IRON_LIGHT : TIMBER_DARK, isIronStrap ? 'forged_metal' : undefined);
-      g.set(A - t, GRADE + 29, z, isIronStrap ? IRON_LIGHT : TIMBER_WARM, isIronStrap ? 'forged_metal' : undefined);
-      g.set(B + t, GRADE + 28, z, isIronStrap ? IRON_LIGHT : TIMBER_DARK, isIronStrap ? 'forged_metal' : undefined);
-      g.set(B + t, GRADE + 29, z, isIronStrap ? IRON_LIGHT : TIMBER_WARM, isIronStrap ? 'forged_metal' : undefined);
+      g.set(A - t, GRADE + 28, z, isIronStrap ? ironLightP(A - t, GRADE + 28, z) : timberDarkP(A - t, GRADE + 28, z), isIronStrap ? 'forged_metal' : undefined);
+      g.set(A - t, GRADE + 29, z, isIronStrap ? ironLightP(A - t, GRADE + 29, z) : timberWarmP(A - t, GRADE + 29, z), isIronStrap ? 'forged_metal' : undefined);
+      g.set(B + t, GRADE + 28, z, isIronStrap ? ironLightP(B + t, GRADE + 28, z) : timberDarkP(B + t, GRADE + 28, z), isIronStrap ? 'forged_metal' : undefined);
+      g.set(B + t, GRADE + 29, z, isIronStrap ? ironLightP(B + t, GRADE + 29, z) : timberWarmP(B + t, GRADE + 29, z), isIronStrap ? 'forged_metal' : undefined);
     }
     for (let step = 0; step < 3; step += 1) {
       const y = PLATE - 9 + step * 2;
@@ -465,8 +479,8 @@ export function build(id = entryId, ctx = {}) {
     const sz = PORCH_Z1 + 3 + (4 - step) * 2;
     for (let y = 0; y <= sy; y += 1) {
       for (let x = PORCH_X0 + 5; x <= PORCH_X1 - 5; x += 1) {
-        g.set(x, y, sz, y === sy ? STONE_TRIM : plinthShader(x, y, sz));
-        g.set(x, y, sz + 1, y === sy ? STONE_TRIM : plinthShader(x, y, sz + 1));
+        g.set(x, y, sz, y === sy ? stoneTrimP(x, y, sz) : plinthShader(x, y, sz));
+        g.set(x, y, sz + 1, y === sy ? stoneTrimP(x, y, sz + 1) : plinthShader(x, y, sz + 1));
       }
     }
   }
@@ -475,7 +489,7 @@ export function build(id = entryId, ctx = {}) {
       for (let dx = -2; dx <= 2; dx += 1) {
         for (let dz = -2; dz <= 2; dz += 1) {
           const isIronCollar = y === GRADE + 6 || y === GRADE + 26 || y === GRADE + 42;
-          g.set(sx + dx, y, PORCH_Z1 - 2 + dz, isIronCollar ? IRON_LIGHT : y < GRADE + 6 ? BASALT_DARK : TIMBER_DARK, isIronCollar ? 'forged_metal' : undefined);
+          g.set(sx + dx, y, PORCH_Z1 - 2 + dz, isIronCollar ? ironLightP(sx + dx, y, PORCH_Z1 - 2 + dz) : y < GRADE + 6 ? plinthShader(sx + dx, y, PORCH_Z1 - 2 + dz) : timberDarkP(sx + dx, y, PORCH_Z1 - 2 + dz), isIronCollar ? 'forged_metal' : undefined);
         }
       }
     }
@@ -484,8 +498,8 @@ export function build(id = entryId, ctx = {}) {
     for (let x = PORCH_X0 - 3; x <= PORCH_X1 + 3; x += 1) {
       const dx = Math.abs(x - DOOR_X);
       const ry = GRADE + 56 - Math.floor(dx * 0.55);
-      g.set(x, ry, z, roofShader(x, ry), 'forged_metal');
-      g.set(x, ry - 1, z, TIMBER_DARK);
+      g.set(x, ry, z, roofShader(x, ry, z), 'forged_metal');
+      g.set(x, ry - 1, z, timberDarkP(x, ry - 1, z));
     }
   }
   // Carve main front entry archway
@@ -517,7 +531,7 @@ export function build(id = entryId, ctx = {}) {
   for (let x = MID + 21; x <= B - 13; x += 1) {
     for (let dy = 0; dy <= 3; dy += 1) {
       for (let dz = -2; dz <= 2; dz += 1) {
-        g.set(x, GRADE + 42 + dy, BELL_Z + dz, dy === 3 ? IRON_LIGHT : TIMBER_DARK, dy === 3 ? 'forged_metal' : undefined);
+        g.set(x, GRADE + 42 + dy, BELL_Z + dz, dy === 3 ? ironLightP(x, GRADE + 42 + dy, BELL_Z + dz) : timberDarkP(x, GRADE + 42 + dy, BELL_Z + dz), dy === 3 ? 'forged_metal' : undefined);
       }
     }
   }
@@ -531,7 +545,7 @@ export function build(id = entryId, ctx = {}) {
       for (let dx = -r; dx <= r; dx += 1) {
         const d2 = dx * dx + dz * dz;
         if (d2 <= r * r + 1 && (y > GRADE + 28 || d2 >= (r - 2) * (r - 2))) {
-          g.set(BELL_X + dx, y, BELL_Z + dz, BRONZE_BELL, 'forged_metal');
+          g.set(BELL_X + dx, y, BELL_Z + dz, bronzeBellP(BELL_X + dx, y, BELL_Z + dz), 'forged_metal');
         }
       }
     }
@@ -556,7 +570,7 @@ export function build(id = entryId, ctx = {}) {
       for (let x = HEARTH_X - hw; x <= HEARTH_X + hw; x += 1) {
         const isStrap = (y === GRADE + 36 || y === PLATE || y === PLATE + 24 || y === CHIMNEY_TOP_Y - 1) &&
           (x === HEARTH_X - hw || x === HEARTH_X + hw || z === zOut);
-        g.set(x, y, z, isStrap ? IRON_LIGHT : plinthShader(x, y, z), isStrap ? 'forged_metal' : undefined);
+        g.set(x, y, z, isStrap ? ironLightP(x, y, z) : plinthShader(x, y, z), isStrap ? 'forged_metal' : undefined);
       }
     }
   }
@@ -580,7 +594,7 @@ export function build(id = entryId, ctx = {}) {
     for (let z = C + 4; z <= C + 16; z += 1) {
       for (let x = HEARTH_X - 12; x <= HEARTH_X + 12; x += 1) {
         const isHoodRim = y >= GRADE + 27 && y <= GRADE + 30;
-        g.set(x, y, z, isHoodRim ? IRON_DARK : plinthShader(x, y, z), isHoodRim ? 'forged_metal' : undefined);
+        g.set(x, y, z, isHoodRim ? ironDarkP(x, y, z) : plinthShader(x, y, z), isHoodRim ? 'forged_metal' : undefined);
       }
     }
   }
@@ -605,7 +619,7 @@ export function build(id = entryId, ctx = {}) {
     for (let z = C - 9; z <= C; z += 1) {
       for (let x = A + 42; x <= A + 74; x += 1) {
         const isCavity = y >= GRADE + 4 && z <= C - 3 && z >= C - 7 && x >= A + 45 && x <= A + 71;
-        if (!isCavity) g.set(x, y, z, y === GRADE + 12 ? TIMBER_DARK : plinthShader(x, y, z));
+        if (!isCavity) g.set(x, y, z, y === GRADE + 12 ? timberDarkP(x, y, z) : plinthShader(x, y, z));
       }
     }
   }
@@ -619,7 +633,7 @@ export function build(id = entryId, ctx = {}) {
   for (let x = A + 40; x <= A + 76; x += 1) {
     for (let t = 1; t <= 10; t += 1) {
       const ry = GRADE + 42 - Math.floor(t * 0.7);
-      g.set(x, ry, C - t, roofShader(x, ry), 'forged_metal');
+      g.set(x, ry, C - t, roofShader(x, ry, C - t), 'forged_metal');
       g.set(x, ry - 1, C - t, TIMBER_DARK);
     }
   }
@@ -636,14 +650,14 @@ export function build(id = entryId, ctx = {}) {
   for (let y = 0; y <= GRADE + 10; y += 1) {
     for (let z = MIDZ - 14; z <= MIDZ + 14; z += 1) {
       for (let x = A - 7; x <= A; x += 1) {
-        g.set(x, y, z, y === GRADE + 10 ? TIMBER_WARM : plinthShader(x, y, z));
+        g.set(x, y, z, y === GRADE + 10 ? timberWarmP(x, y, z) : plinthShader(x, y, z));
       }
     }
   }
   for (let y = 0; y <= GRADE + 10; y += 1) {
     for (let z = MIDZ - 14; z <= MIDZ + 14; z += 1) {
       for (let x = B; x <= B + 7; x += 1) {
-        g.set(x, y, z, y === GRADE + 10 ? TIMBER_WARM : plinthShader(x, y, z));
+        g.set(x, y, z, y === GRADE + 10 ? timberWarmP(x, y, z) : plinthShader(x, y, z));
       }
     }
   }
@@ -673,14 +687,14 @@ export function build(id = entryId, ctx = {}) {
   for (let y = 114; y <= CUP_PLATE; y += 1) {
     for (let x = CUP_X0; x <= CUP_X1; x += 1) {
       for (let t = 0; t < 3; t += 1) {
-        g.set(x, y, CUP_Z0 + t, BASALT_DARK);
-        g.set(x, y, CUP_Z1 - t, BASALT_DARK);
+        g.set(x, y, CUP_Z0 + t, wallShader(x, y, CUP_Z0 + t));
+        g.set(x, y, CUP_Z1 - t, wallShader(x, y, CUP_Z1 - t));
       }
     }
     for (let z = CUP_Z0; z <= CUP_Z1; z += 1) {
       for (let t = 0; t < 3; t += 1) {
-        g.set(CUP_X0 + t, y, z, BASALT_DARK);
-        g.set(CUP_X1 - t, y, z, BASALT_DARK);
+        g.set(CUP_X0 + t, y, z, wallShader(CUP_X0 + t, y, z));
+        g.set(CUP_X1 - t, y, z, wallShader(CUP_X1 - t, y, z));
       }
     }
   }
@@ -688,8 +702,8 @@ export function build(id = entryId, ctx = {}) {
   for (let z = CUP_Z0 - 4; z <= CUP_Z1 + 4; z += 1) {
     const ry = CUP_PLATE + 12 - Math.round(Math.abs(z - MIDZ) * 0.72);
     for (let x = CUP_X0 - 4; x <= CUP_X1 + 4; x += 1) {
-      g.set(x, ry, z, roofShader(x, ry), 'forged_metal');
-      g.set(x, ry - 1, z, TIMBER_DARK);
+      g.set(x, ry, z, roofShader(x, ry, z), 'forged_metal');
+      g.set(x, ry - 1, z, timberDarkP(x, ry - 1, z));
     }
   }
   // Re-ensure hollow chimney flue stays completely open through roof overhang
@@ -777,7 +791,7 @@ export function build(id = entryId, ctx = {}) {
     const hz = y >= GRADE + 13 ? 3 : 2;
     for (let dz = -hz; dz <= hz; dz += 1) {
       for (let dx = -hx; dx <= hx; dx += 1) {
-        g.set(ANVIL_X + dx, y, ANVIL_Z + dz, y === GRADE + 15 ? IRON_LIGHT : IRON_DARK, 'forged_metal');
+        g.set(ANVIL_X + dx, y, ANVIL_Z + dz, y === GRADE + 15 ? ironLightP(ANVIL_X + dx, y, ANVIL_Z + dz) : ironDarkP(ANVIL_X + dx, y, ANVIL_Z + dz), 'forged_metal');
       }
     }
   }
@@ -791,7 +805,7 @@ export function build(id = entryId, ctx = {}) {
           g.clear(x, y, z);
         } else {
           const isRim = y === BASIN_RIM_Y && (x < BASIN_X0 || x > BASIN_X1 || z < BASIN_Z0 || z > BASIN_Z1);
-          g.set(x, y, z, isRim ? IRON_LIGHT : plinthShader(x, y, z), isRim ? 'forged_metal' : undefined);
+          g.set(x, y, z, isRim ? ironLightP(x, y, z) : plinthShader(x, y, z), isRim ? 'forged_metal' : undefined);
         }
       }
     }
@@ -807,8 +821,8 @@ export function build(id = entryId, ctx = {}) {
         const isBoard = (y === GRADE + 8 || y === GRADE + 15) && dx <= 3;
         const isLeather = y > GRADE + 8 && y < GRADE + 15 && dx <= 2 && Math.abs(dz) <= 3;
         if (isNozzle) g.set(BEL_X + dx, y, BEL_Z + dz, BRONZE_BELL, 'forged_metal');
-        else if (isBoard) g.set(BEL_X + dx, y, BEL_Z + dz, TIMBER_WARM);
-        else if (isLeather) g.set(BEL_X + dx, y, BEL_Z + dz, LEATHER_BROWN);
+        else if (isBoard) g.set(BEL_X + dx, y, BEL_Z + dz, timberWarmP(BEL_X + dx, y, BEL_Z + dz));
+        else if (isLeather) g.set(BEL_X + dx, y, BEL_Z + dz, leatherP(BEL_X + dx, y, BEL_Z + dz));
         else if (y < GRADE + 8 && Math.abs(dx) === 4 && Math.abs(dz) === 3) g.set(BEL_X + dx, y, BEL_Z + dz, TIMBER_DARK);
       }
     }
@@ -822,7 +836,7 @@ export function build(id = entryId, ctx = {}) {
           const isRack = z === rz - 6 || z === rz + 6 || y % 8 === 0;
           if (isRack) {
             for (let x = A + 7; x <= A + 13; x += 1) {
-              g.set(x, y, z, y % 16 === 0 ? BRONZE_BELL : TIMBER_DARK, y % 16 === 0 ? 'forged_metal' : undefined);
+              g.set(x, y, z, y % 16 === 0 ? bronzeBellP(x, y, z) : timberDarkP(x, y, z), y % 16 === 0 ? 'forged_metal' : undefined);
             }
           }
         }

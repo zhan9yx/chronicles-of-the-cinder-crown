@@ -1,11 +1,16 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_fpt_tiered_bard_theater';
 
-const VS = 5 / 64; // 0.078125 m
+const VS = 1 / 16; // 0.0625 m
+const REF_VS = 5 / 64; // 0.078125 m original design grid unit
+const SCALE = REF_VS / VS; // 1.25 exact proportional scale
+const sc = (v) => Math.round(v * SCALE);
 const GRADE = 14;
-const MIN_Y = -(GRADE * VS); // -1.09375 m
+const GRADE_S = sc(GRADE); // 18 cells -> -1.125 m
+const MIN_Y = -(GRADE_S * VS);
 
 const W = 208;
 const H = 204;
@@ -24,31 +29,32 @@ const PLATE = 118;
 const STAGE_Y = 20;
 const STAGE_Z_END = 76;
 
+// Semantic materials: ashlar, timber, fabric, forged_metal, tile, brass, emissive_lamp
 const PALETTE = Object.freeze({
   foundation: 0x595753,
-  stone: 0xc5bca9,
-  stoneAlt: 0xb4aa97,
+  stone: paint('ashlar', 0xc5bca9),
+  stoneAlt: paint('ashlar', 0xb4aa97),
   trim: 0xe2d9c6,
   darkStone: 0x736c63,
   joint: 0x8a8275,
   woodOak: 0x865934,
   woodDark: 0x52351e,
-  crimson: 0x8b2630,
+  crimson: paint('silk', 0x8b2630),
   iron: 0x2d3136,
-  copper: 0x3f8480,
+  copper: paint('tile', 0x3f8480),
   copperDark: 0x2c605e,
-  gold: 0xd4a640,
+  gold: paint('metal', 0xd4a640),
   lamp: 0xffd27a,
 });
 
 export const facadePlan = Object.freeze({
-  a: A,
-  b: B,
-  c: C,
-  d: D_WALL,
-  mid: FLOOR2_Y,
-  grade: GRADE,
-  plate: PLATE,
+  a: sc(A),
+  b: sc(B),
+  c: sc(C),
+  d: sc(D_WALL),
+  mid: sc(FLOOR2_Y),
+  grade: GRADE_S,
+  plate: sc(PLATE),
 });
 
 export const spec = Object.freeze({
@@ -57,24 +63,24 @@ export const spec = Object.freeze({
   category: 'complex',
   stories: 2,
   voxelSizeMeters: VS,
-  grade: GRADE,
-  plate: PLATE,
-  plan: Object.freeze([A, B, C, D_WALL]),
+  grade: GRADE_S,
+  plate: sc(PLATE),
+  plan: Object.freeze([sc(A), sc(B), sc(C), sc(D_WALL)]),
   minY: MIN_Y,
 });
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   storyHeightsMeters: Object.freeze([
-    +((FLOOR2_Y - FLOOR1_Y) * VS).toFixed(4),
-    +((PLATE - FLOOR2_Y) * VS).toFixed(4),
+    +((FLOOR2_Y - FLOOR1_Y) * REF_VS).toFixed(4),
+    +((PLATE - FLOOR2_Y) * REF_VS).toFixed(4),
   ]),
   door: Object.freeze({
     x: 0,
     y: 0,
-    z: +((D_WALL - MID_Z) * VS).toFixed(4),
-    widthMeters: +(26 * VS).toFixed(4),
-    heightMeters: +(40 * VS).toFixed(4),
+    z: +((D_WALL - MID_Z) * REF_VS).toFixed(4),
+    widthMeters: +(26 * REF_VS).toFixed(4),
+    heightMeters: +(40 * REF_VS).toFixed(4),
   }),
   rooms: Object.freeze([
     Object.freeze({
@@ -218,7 +224,36 @@ function buildTheaterArchedWindow(g, opts) {
 
 export function build(id, ctx = {}) {
   const isLod1 = (ctx && ctx.lodLevel >= 1) || false;
-  const g = grid(W, H, D, VS);
+  const rawG = grid(Math.ceil(W * SCALE) + 2, Math.ceil(H * SCALE) + 2, Math.ceil(D * SCALE) + 2, VS);
+  const g = {
+    dimX: W,
+    dimY: H,
+    dimZ: D,
+    box(x0, y0, z0, x1, y1, z1, col, mat) {
+      const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+      const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+      const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+      rawG.box(
+        sc(xa), sc(ya), sc(za),
+        Math.max(sc(xa), sc(xb + 1) - 1),
+        Math.max(sc(ya), sc(yb + 1) - 1),
+        Math.max(sc(za), sc(zb + 1) - 1),
+        col,
+        mat,
+      );
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+      const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+      const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+      rawG.clearBox(
+        sc(xa), sc(ya), sc(za),
+        Math.max(sc(xa), sc(xb + 1) - 1),
+        Math.max(sc(ya), sc(yb + 1) - 1),
+        Math.max(sc(za), sc(zb + 1) - 1),
+      );
+    },
+  };
   const paneRecords = [];
   const bannerRecords = [];
 
@@ -723,18 +758,18 @@ export function build(id, ctx = {}) {
   g.box(MID_X - 2, FLOOR2_Y + 28, 42, MID_X + 2, FLOOR2_Y + 31, 46, PALETTE.lamp, 'emissive_lamp');
 
   // Align glass panes & banners to exact occupied mesh center
-  const { cx: occX, cz: occZ } = measureOccupiedCenter(g);
+  const { cx: occX, cz: occZ } = measureOccupiedCenter(rawG);
   const toLocal = (gx, gy, gz) => [
-    +((gx - occX) * VS).toFixed(4),
-    +((gy - GRADE) * VS).toFixed(4),
-    +((gz - occZ) * VS).toFixed(4),
+    +((gx * SCALE - occX) * VS).toFixed(4),
+    +((gy * SCALE - GRADE_S) * VS).toFixed(4),
+    +((gz * SCALE - occZ) * VS).toFixed(4),
   ];
 
   const glassPanes = isLod1
     ? []
     : paneRecords.map((p) => ({
         position: toLocal(p.x, p.y, p.z),
-        size: [p.w, p.h],
+        size: [+(p.w * SCALE).toFixed(4), +(p.h * SCALE).toFixed(4)],
         rotation: [0, p.rotY || 0, 0],
         tint: p.tint,
       }));
@@ -743,7 +778,7 @@ export function build(id, ctx = {}) {
     ? []
     : bannerRecords.map((b, idx) => ({
         position: toLocal(b.x, b.y, b.z),
-        size: [b.w, b.h],
+        size: [+(b.w * SCALE).toFixed(4), +(b.h * SCALE).toFixed(4)],
         tint: b.tint,
         pin: 'top',
         amplitude: 0.06,
@@ -754,8 +789,8 @@ export function build(id, ctx = {}) {
     id,
     stories: 2,
     voxelSizeMeters: VS,
-    grade: GRADE,
-    plate: PLATE,
+    grade: GRADE_S,
+    plate: sc(PLATE),
     plan: facadePlan,
     glassPaneCount: paneRecords.length,
     bannerCount: bannerRecords.length,
@@ -763,13 +798,13 @@ export function build(id, ctx = {}) {
 
   const foundationMeta = Object.freeze({
     minY: MIN_Y,
-    gradeCells: GRADE,
-    gradeMeters: +(GRADE * VS).toFixed(5),
+    gradeCells: GRADE_S,
+    gradeMeters: +(GRADE_S * VS).toFixed(5),
     skirtStyle: 'amphitheater_outer_plinth_and_stage_dais',
     semiOpenAuditorium: true,
   });
 
-  const handle = finish(id, g, ctx, {
+  const handle = finish(id, rawG, ctx, {
     interiorMode: 'procedural',
     interiorMeta,
     facadePlan,

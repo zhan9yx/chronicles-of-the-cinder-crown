@@ -5,7 +5,7 @@
 // bronze standing pillar lamps, and spacious walkable interior with stone display plinths & relief columns.
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c6_lab_relief_vault_corridor';
 
@@ -29,20 +29,25 @@ const MID_Y = 56; // +2.625m relief frieze & clerestory sill
 const PLATE = 94; // +5.0m vault springing cornice
 const VAULT_TOP = 138; // +7.75m stone barrel vault crown
 
+const qPaint = (kind, hex, step = 8) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(x - (x % step), y - (y % step), z - (z % step));
+};
+
 const PALETTE = Object.freeze({
   stoneDark: 0x45494e,
   stoneMid: 0x62676d,
   stoneLight: 0x878b8e,
   stoneCream: 0xa7a396,
   stoneJoint: 0x383c40,
-  mossStone: 0x4b5c49,
+  mossStone: qPaint('scale', 0x4b5c49, 12),
   slateDark: 0x333c46,
   slateMid: 0x475360,
   bronzeDark: 0x5c4a2e,
   bronzeMid: 0x8b6f3d,
-  bronzeBright: 0xb89652,
-  verdigris: 0x4e7a6d,
-  crimsonStone: 0x733a34,
+  bronzeBright: paint('metal', 0xb89652),
+  verdigris: paint('metal', 0x4e7a6d),
+  crimsonStone: paint('ashlar', 0x733a34),
   lanternGlow: 0xffd682,
 });
 

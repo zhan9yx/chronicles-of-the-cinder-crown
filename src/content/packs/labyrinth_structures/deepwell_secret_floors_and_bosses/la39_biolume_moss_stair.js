@@ -12,7 +12,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, steppedPier, archRing } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_dws_str_biolume_moss_stair';
@@ -63,23 +63,30 @@ export const spec = Object.freeze({
 
 // Greedy-mesh-friendly block-aligned mossy stone & slate roof shaders
 function mossStone(darkHex, lightHex, mossHex) {
-  const midHex = shadeColorHex(lightHex, 0.92);
+  const lightP = paint('ashlar', lightHex);
+  const midP = paint('ashlar', shadeColorHex(lightHex, 0.92));
+  const darkP = paint('ashlar', darkHex);
+  const mossP = paint('scale', mossHex);
   return (x, y, z) => {
     const row = y >> 3;
     const col = ((x >> 4) + (z >> 4) + (row & 1)) & 1;
     if (y < GRADE + 10 && (((x >> 3) + (z >> 3)) & 3) === 0 && (y & 7) >= 5) {
-      return mossHex;
+      return mossP(x & ~7, y & ~7, z & ~7);
     }
-    return (row & 1) ? (col ? lightHex : midHex) : (col ? midHex : darkHex);
+    const fn = (row & 1) ? (col ? lightP : midP) : (col ? midP : darkP);
+    return fn(x & ~7, y & ~7, z & ~7);
   };
 }
 
 function mossySlateRoof(baseHex, ribHex, mossHex) {
-  const lo = shadeColorHex(baseHex, 0.88);
+  const baseP = paint('tile', baseHex);
+  const loP = paint('tile', shadeColorHex(baseHex, 0.88));
+  const ribP = paint('ashlar', ribHex);
+  const mossP = paint('scale', mossHex);
   return (x, y, z) => {
-    if ((z & 15) === 0 || (z & 15) === 1) return ribHex;
-    if (((x >> 4) + (z >> 4)) % 5 === 0 && ((y >> 2) & 1)) return mossHex;
-    return ((y >> 2) & 1) ? baseHex : lo;
+    if ((z & 15) === 0 || (z & 15) === 1) return ribP(x & ~7, y & ~7, z & ~7);
+    if (((x >> 4) + (z >> 4)) % 5 === 0 && ((y >> 2) & 1)) return mossP(x & ~7, y & ~7, z & ~7);
+    return ((y >> 2) & 1) ? baseP(x & ~7, y & ~7, z & ~7) : loP(x & ~7, y & ~7, z & ~7);
   };
 }
 

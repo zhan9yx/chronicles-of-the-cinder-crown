@@ -29,7 +29,13 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+const qPaint = (kind, hex, step = 4) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+};
+import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_shop_tiered_archive_bookhall';
 
@@ -188,7 +194,7 @@ function hash3(x, y, z) {
   return ((n ^ (n >> 16)) >>> 0) / 4294967295;
 }
 
-function blockTone(base, x, y, z, amp = 0.05, sx = 6, sy = 4, sz = 6) {
+function blockTone(base, x, y, z, amp = 0.05, sx = 12, sy = 8, sz = 12) {
   const bx = Math.floor(x / sx);
   const by = Math.floor(y / sy);
   const bz = Math.floor(z / sz);
@@ -241,14 +247,14 @@ function buildFoundationAndPlinth(g) {
   // Solid subterranean slate-granite foundation y = 0..15
   fillBox(g, 14, 0, 14, 166, GRADE - 1, 142, (x, y, z) => {
     const outer = x <= 17 || x >= 163 || z <= 17 || z >= 139;
-    return outer ? blockTone(y % 4 === 0 ? PAL.foundDark : PAL.foundMid, x, y, z, 0.05) : PAL.foundDark;
+    return outer ? blockTone(((y >> 3) & 1) === 0 ? PAL.foundDark : PAL.foundMid, x, y, z, 0.05) : PAL.foundDark;
   });
 
   // Molded above-grade stone plinth y = 16..20 & Ground Floor parquet deck at y = 20
   fillBox(g, 16, 16, 16, 164, FLOOR1_Y, 140, (x, y, z) => {
     const isInner = x >= 23 && x <= 157 && z >= 23 && z <= 133;
     if (y === FLOOR1_Y && isInner) {
-      return (Math.floor(x / 6) + Math.floor(z / 6)) % 2 === 0 ? PAL.floorOakA : PAL.floorOakB;
+      return (Math.floor(x / 12) + Math.floor(z / 12)) % 2 === 0 ? PAL.floorOakA : PAL.floorOakB;
     }
     return y === FLOOR1_Y ? PAL.stoneTrim : PAL.foundMid;
   });
@@ -278,13 +284,17 @@ function buildShellPorticoWindowsAndHearth(g, glassPanes, clothParts) {
   const z0 = PLAN_C;
   const z1 = PLAN_D;
 
+  const quoinPaint = qPaint('ashlar', PAL.quoinStone, 8);
+  const wallWarmPaint = qPaint('plaster', PAL.wallWarm, 16);
+  const wallCreamPaint = qPaint('plaster', PAL.wallCream, 16);
+
   // Lower Story Cut-Stone & Cream Plaster Perimeter Walls (y = 21..72, 5 voxels thick)
   for (let y = 21; y <= 72; y++) {
     const isDado = y <= 34;
     const wallFn = (x, yy, z) => {
       if (yy === 34) return PAL.stoneTrim;
-      if (isDado) return blockTone(PAL.quoinStone, x, yy, z, 0.05);
-      return blockTone(PAL.wallWarm, x, yy, z, 0.04);
+      if (isDado) return quoinPaint(x, yy, z);
+      return wallWarmPaint(x, yy, z);
     };
     fillBox(g, x0, y, z0, x1, y, z0 + 4, wallFn);
     fillBox(g, x0, y, z1 - 4, x1, y, z1, wallFn);
@@ -313,7 +323,7 @@ function buildShellPorticoWindowsAndHearth(g, glassPanes, clothParts) {
   const uz1 = z1 + 1;
   for (let y = 75; y <= PLATE; y++) {
     const isBeam = y === 75 || y === 76 || y === 98 || y === 122 || y === 123 || y === 124;
-    const upperFn = (x, yy, z) => (isBeam ? PAL.walnutDark : blockTone(PAL.wallCream, x, yy, z, 0.04));
+    const upperFn = (x, yy, z) => (isBeam ? PAL.walnutDark : wallCreamPaint(x, yy, z));
     fillBox(g, ux0, y, uz0, ux1, y, uz0 + 4, upperFn);
     fillBox(g, ux0, y, uz1 - 4, ux1, y, uz1, upperFn);
     fillBox(g, ux0, y, uz0, ux0 + 4, y, uz1, upperFn);
@@ -336,7 +346,11 @@ function buildShellPorticoWindowsAndHearth(g, glassPanes, clothParts) {
   }
 
   // Vertical stone pilasters (Floor 0) & projecting walnut timber studs (Floor 1) across all 4 facades
+  const frontStamp = wallFrame(g, 'front', z1);
+  const rearStamp = wallFrame(g, 'rear', z0);
   for (const px of [44, 68, 112, 136]) {
+    steppedPier(frontStamp, { center: px, base: 21, spring: 71, half: 2, stone: quoinPaint, trim: PAL.stoneTrim });
+    steppedPier(rearStamp, { center: px, base: 21, spring: 71, half: 2, stone: quoinPaint, trim: PAL.stoneTrim });
     fillBox(g, px - 2, 21, z0 - 3, px + 2, 71, z0, PAL.quoinStone);
     fillBox(g, px - 2, 21, z1, px + 2, 71, z1 + 3, PAL.quoinStone);
     fillBox(g, px - 2, 75, uz0 - 3, px + 2, PLATE, uz0, PAL.walnutDark);
@@ -532,11 +546,11 @@ function buildBookhallInteriorAndMezzanine(g) {
   // Floor 1 Cantilevered U-Shaped Mezzanine Wraparound Gallery Deck (y = 73..74)
   // Leaves dramatic central double-height reading atrium open at x = 56..124, z = 56..124!
   fillBox(g, 23, 73, 23, 157, FLOOR2_Y, 55, (x, y, z) =>
-    y === 73 ? PAL.walnutDark : ((Math.floor(x / 6) + Math.floor(z / 6)) % 2 === 0 ? PAL.floorOakA : PAL.floorOakB));
+    y === 73 ? PAL.walnutDark : ((Math.floor(x / 12) + Math.floor(z / 12)) % 2 === 0 ? PAL.floorOakA : PAL.floorOakB));
   fillBox(g, 23, 73, 56, 55, FLOOR2_Y, 133, (x, y, z) =>
-    y === 73 ? PAL.walnutDark : ((Math.floor(x / 6) + Math.floor(z / 6)) % 2 === 0 ? PAL.floorOakA : PAL.floorOakB));
+    y === 73 ? PAL.walnutDark : ((Math.floor(x / 12) + Math.floor(z / 12)) % 2 === 0 ? PAL.floorOakA : PAL.floorOakB));
   fillBox(g, 125, 73, 56, 157, FLOOR2_Y, 133, (x, y, z) =>
-    y === 73 ? PAL.walnutDark : ((Math.floor(x / 6) + Math.floor(z / 6)) % 2 === 0 ? PAL.floorOakA : PAL.floorOakB));
+    y === 73 ? PAL.walnutDark : ((Math.floor(x / 12) + Math.floor(z / 12)) % 2 === 0 ? PAL.floorOakA : PAL.floorOakB));
 
   // Mezzanine Turned Walnut Balustrades & Gilded Brass Handrails overlooking the Atrium (y = 75..89)
   fillBox(g, 55, 88, 55, 125, 89, 57, PAL.brassGold, MAT_METAL);
@@ -609,7 +623,7 @@ function buildRoofAndSkylightMonitor(g, glassPanes) {
       if (gx >= 66 && gx <= 114 && gz >= 66 && gz <= 90) continue;
       setVox(g, gx, ry - 1, gz, PAL.walnutDark);
       const isBarge = gx <= rx0 + 2 || gx >= rx1 - 2;
-      const isRib = (gx - rx0) % 8 === 0;
+      const isRib = (gx - rx0) % 12 === 0;
       const col = isBarge ? PAL.brassGold : (isRib ? PAL.roofAlt : PAL.roofNavy);
       setVox(g, gx, ry, gz, col, isBarge ? MAT_METAL : null);
       if (isRib || adz === 66) {

@@ -1,0 +1,30 @@
+{
+  "wave": "LAC01",
+  "section": "D_LAC",
+  "entries": [
+    {
+      "id": "c4_sk_bld_caravan_camel_wool_exchange",
+      "relPath": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/la34_caravan_camel_wool_exchange.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c4_sk_prem_feltweaver_saddle_yurt_shop",
+      "relPath": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/la34_feltweaver_saddle_yurt_shop.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c7_dw_camp_adit_supply_hearth",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/la37_adit_supply_hearth.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c7_dw_camp_cliff_lee_shelter",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/la37_cliff_lee_shelter.js",
+      "packId": null,
+      "category": null
+    }
+  ]
+}

@@ -30,7 +30,8 @@
  * smooth Three.js primitives, zero fake `emissive_glass` voxels, zero baked water voxels.
  */
 
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_rural_mistfen_reed_herb_drying_yard';
@@ -234,24 +235,10 @@ const PAL = Object.freeze({
   ironDark: 0x2e332c,
 });
 
-function marshCobble(x, y, z) {
-  const m = (x * 7 + y * 13 + z * 11) % 10;
-  if (m === 0 && y <= 36) return PAL.foliageDark;
-  const h = ((x >> 2) + (y >> 1) + (z >> 2)) % 3;
-  if (h === 0) return PAL.plinthMid;
-  if (h === 1) return PAL.wainscot;
-  return PAL.quoinStone;
-}
-
-function sagePlaster(x, y, z) {
-  return (((x >> 3) + (y >> 2) + (z >> 3)) & 1) === 0 ? PAL.wallSage : PAL.wallWarm;
-}
-
-function reedThatch(x, y, z) {
-  const m = (x * 5 + y * 11 + z * 7) % 15;
-  if (m === 0) return PAL.foliageGreen;
-  return (((x >> 2) + (y >> 1) + (z >> 2)) & 1) === 0 ? PAL.roofOlive : PAL.roofAlt;
-}
+// 1-voxel paint() semantic surface shaders (ashlar, plaster, thatch)
+const marshCobble = paint('ashlar', PAL.wainscot);
+const sagePlaster = paint('plaster', PAL.wallSage);
+const reedThatch = paint('thatch', PAL.roofOlive);
 
 /**
  * 1. Deep Solid Marsh-Stone Foundation (`minY = -1.0m`) & Timber Yard Deck.

@@ -1,0 +1,31 @@
+{
+  "wave": "LAA05",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c9_cap_iv_redanvil_prime_forge",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la10_redanvil_prime_forge.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c9_cap_iv_stone_vault_alehall",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la10_stone_vault_alehall.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c9_cap_fg_thickwall_supply_armory",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la10_thickwall_supply_armory.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c9_cap_fg_three_tier_beacon_keep",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la10_three_tier_beacon_keep.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

@@ -5,7 +5,7 @@
 // exterior stone colonnade + rock-shield slab roof, 14 canvas curtains/banners, 20 glass windows, warm lanterns.
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c6_lab_campfire_supply_niche';
 
@@ -30,23 +30,28 @@ const PLATE = 88; // +4.625m roof plate
 const ROOF_TOP = 122; // +6.75m rock-shield roof peak
 const CHIMNEY_TOP = 154; // +8.75m central hollow chimney cap
 
+const qPaint = (kind, hex, step = 8) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(x - (x % step), y - (y % step), z - (z % step));
+};
+
 const PALETTE = Object.freeze({
-  stoneDark: 0x42474a,
-  stoneMid: 0x5c6266,
-  stoneLight: 0x7b8184,
-  stoneJoint: 0x35393c,
-  mossStone: 0x485b47,
-  mossDeep: 0x354736,
-  slateDark: 0x323b45,
-  slateMid: 0x45505c,
-  timberDark: 0x443022,
-  timberMid: 0x624631,
-  timberWarm: 0x805e40,
-  crateSand: 0x9c7b52,
-  leatherFlask: 0x7a482e,
-  herbGreen: 0x557344,
-  ironDark: 0x2b2f35,
-  brassTrim: 0x997c46,
+  stoneDark: qPaint('ashlar', 0x42474a, 8),
+  stoneMid: qPaint('ashlar', 0x5c6266, 8),
+  stoneLight: qPaint('ashlar', 0x7b8184, 8),
+  stoneJoint: qPaint('ashlar', 0x35393c, 8),
+  mossStone: qPaint('scale', 0x485b47, 6),
+  mossDeep: qPaint('scale', 0x354736, 6),
+  slateDark: qPaint('tile', 0x323b45, 8),
+  slateMid: qPaint('tile', 0x45505c, 8),
+  timberDark: qPaint('timber', 0x443022, 4),
+  timberMid: qPaint('timber', 0x624631, 6),
+  timberWarm: qPaint('timber', 0x805e40, 4),
+  crateSand: paint('timber', 0x9c7b52),
+  leatherFlask: paint('silk', 0x7a482e),
+  herbGreen: paint('scale', 0x557344),
+  ironDark: paint('metal', 0x2b2f35),
+  brassTrim: paint('metal', 0x997c46),
   lanternGlow: 0xffd27a,
 });
 

@@ -1,0 +1,83 @@
+{
+  "wave": "P6A07",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c8_fest_winter_ice_glazed_pillar",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/cultures/seasonal_festivals_and_fairs/p6a_c8_fest_winter_ice_glazed_pillar.js",
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "category": "prop",
+      "voxelSizeMeters": 0.025,
+      "vertsLod0": 31284,
+      "vertsLod1": 10604,
+      "uniqueColors": 3903,
+      "sizeM": [
+        0.975,
+        2.375,
+        0.975
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c8_fest_winter_sleigh_gift_mound",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/cultures/seasonal_festivals_and_fairs/p6a_c8_fest_winter_sleigh_gift_mound.js",
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "category": "prop",
+      "voxelSizeMeters": 0.025,
+      "vertsLod0": 18324,
+      "vertsLod1": 7664,
+      "uniqueColors": 2254,
+      "sizeM": [
+        1.775,
+        1.25,
+        1.125
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c8_fest_spring_outing_swing",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/cultures/seasonal_festivals_and_fairs/p6a_c8_fest_spring_outing_swing.js",
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "category": "furnishing",
+      "voxelSizeMeters": 0.03,
+      "vertsLod0": 15656,
+      "vertsLod1": 7544,
+      "uniqueColors": 1652,
+      "sizeM": [
+        2.49,
+        2.37,
+        1.53
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c6_home_mooring_wood_post",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/furnishings/isekai_slow_life_homestead/p6a_c6_home_mooring_wood_post.js",
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "category": "furnishing",
+      "voxelSizeMeters": 0.02,
+      "vertsLod0": 22056,
+      "vertsLod1": 6456,
+      "uniqueColors": 2427,
+      "sizeM": [
+        0.9,
+        1.3,
+        0.9
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    }
+  ]
+}

@@ -28,13 +28,20 @@ import {
   shadeColorHex,
 } from '../../../../core/VoxelCraftKernel.js';
 import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../../core/ArchitecturalRelief.js';
+import {
   paint,
   finish,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c4_it_bld_timber_hotspring_bath_barracks';
 
-const VS = 0.10; // 100mm northern logwork, basalt masonry & snow-gable relief
+const VS = 0.0625; // Track B 0.0625m high-resolution voxel pitch (S = 1.6x from 0.10m)
+const OLD_VS = 0.10;
+const SCALE = OLD_VS / VS;
 const GRID_W = 144; // 14.40m width (including East basalt steam chimney)
 const GRID_H = 112; // 11.20m height (steep snow gable + ridge steam louver + chimney)
 const GRID_D = 104; // 10.40m depth (including South covered log veranda)
@@ -56,26 +63,26 @@ const DOOR_W_CELLS = 18; // 1.80m clear width (>= 0.90m)
 const DOOR_H_CELLS = 24; // 2.40m clear height (>= 1.95m)
 
 function toLocalX(gx) {
-  return +((gx - GRID_W * 0.5) * VS).toFixed(4);
+  return +((gx - GRID_W * 0.5) * OLD_VS).toFixed(4);
 }
 function toLocalY(gy) {
-  return +(gy * VS).toFixed(4);
+  return +(gy * OLD_VS).toFixed(4);
 }
 function toLocalZ(gz) {
-  return +((gz - GRID_D * 0.5) * VS).toFixed(4);
+  return +((gz - GRID_D * 0.5) * OLD_VS).toFixed(4);
 }
 
-const STORY1_M = +((FLOOR2 - GRADE) * VS).toFixed(4); // 3.40m
-const STORY2_M = +((PLATE - FLOOR2) * VS).toFixed(4); // 3.00m
+const STORY1_M = +((FLOOR2 - GRADE) * OLD_VS).toFixed(4); // 3.40m
+const STORY2_M = +((PLATE - FLOOR2) * OLD_VS).toFixed(4); // 3.00m
 
 export const facadePlan = Object.freeze({
-  a: A,
-  b: B,
-  c: C,
-  d: D,
-  mid: MID,
-  grade: GRADE,
-  plate: PLATE,
+  a: Math.round(A * SCALE),
+  b: Math.round(B * SCALE),
+  c: Math.round(C * SCALE),
+  d: Math.round(D * SCALE),
+  mid: Math.round(MID * SCALE),
+  grade: Math.round(GRADE * SCALE),
+  plate: Math.round(PLATE * SCALE),
   stories: 2,
   floors: 2,
 });
@@ -86,8 +93,8 @@ export const interiorMeta = Object.freeze({
   floors: 2,
   storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
   doorClearanceMeters: Object.freeze({
-    width: +(DOOR_W_CELLS * VS).toFixed(4),
-    height: +(DOOR_H_CELLS * VS).toFixed(4),
+    width: +(DOOR_W_CELLS * OLD_VS).toFixed(4),
+    height: +(DOOR_H_CELLS * OLD_VS).toFixed(4),
   }),
   doorBaseY: 0,
   door: Object.freeze({
@@ -98,8 +105,8 @@ export const interiorMeta = Object.freeze({
     heightCells: DOOR_H_CELLS,
   }),
   footprintMeters: Object.freeze([
-    +((B - A - 6) * VS).toFixed(4),
-    +((D - C - 6) * VS).toFixed(4),
+    +((B - A - 6) * OLD_VS).toFixed(4),
+    +((D - C - 6) * OLD_VS).toFixed(4),
   ]),
   rooms: Object.freeze([
     Object.freeze({
@@ -336,21 +343,62 @@ function carveTimberWindowX(g, xWall, y0, cz, wHalf, h, frameCol, sillCol, wallD
   g.box(xWall, y0 + Math.floor(h / 2), cz - wHalf, xWall + 1, y0 + Math.floor(h / 2) + 1, cz + wHalf + 1, frameCol);
 }
 
-export function build(id = entryId, ctx = {}) {
-  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
 
-  const basalt = paint('ashlar', 0x3b424b);
-  const basaltCap = 0x5c6570;
-  const pineLog = makeLogCourse(0x5b3f28, 0x7a5738);
-  const pineDark = 0x3f2a19;
-  const pineTrim = 0x8f6944;
-  const slateRoof = 0x2c343e;
-  const snowWhite = 0xdfe6ee;
-  const snowShade = 0xc5d1de;
-  const ironDark = 0x23282e;
-  const ironMid = 0x414b56;
-  const brassGold = paint('metal', 0xd29d42);
-  const brassDeep = 0x8a6422;
+function makeScaledGrid(realGrid, scale, oldW, oldH, oldD) {
+  const s0 = (v) => Math.round(v * scale);
+  const s1 = (v) => Math.round((v + 1) * scale) - 1;
+  return {
+    dimX: oldW,
+    dimY: oldH,
+    dimZ: oldD,
+    voxelSizeMeters: realGrid.voxelSizeMeters,
+    box(x0, y0, z0, x1, y1, z1, color, materialKey) {
+      const lx0 = Math.min(x0, x1);
+      const lx1 = Math.max(x0, x1);
+      const ly0 = Math.min(y0, y1);
+      const ly1 = Math.max(y0, y1);
+      const lz0 = Math.min(z0, z1);
+      const lz1 = Math.max(z0, z1);
+      return realGrid.box(s0(lx0), s0(ly0), s0(lz0), s1(lx1), s1(ly1), s1(lz1), color, materialKey);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const lx0 = Math.min(x0, x1);
+      const lx1 = Math.max(x0, x1);
+      const ly0 = Math.min(y0, y1);
+      const ly1 = Math.max(y0, y1);
+      const lz0 = Math.min(z0, z1);
+      const lz1 = Math.max(z0, z1);
+      return realGrid.clearBox(s0(lx0), s0(ly0), s0(lz0), s1(lx1), s1(ly1), s1(lz1));
+    },
+    set(x, y, z, color, materialKey) {
+      return realGrid.box(s0(x), s0(y), s0(z), s1(x), s1(y), s1(z), color, materialKey);
+    },
+    clear(x, y, z) {
+      return realGrid.clearBox(s0(x), s0(y), s0(z), s1(x), s1(y), s1(z));
+    },
+  };
+}
+
+export function build(id = entryId, ctx = {}) {
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const isHighDetail = lodLevel === 0;
+  const gReal = new VoxelCraftGrid(Math.round(GRID_W * SCALE), Math.round(GRID_H * SCALE), Math.round(GRID_D * SCALE), { voxelSizeMeters: VS });
+  const g = makeScaledGrid(gReal, SCALE, GRID_W, GRID_H, GRID_D);
+
+  // Semantic material palette aligned with docs/architecture_research/semantic_material_table.json
+  // 1-voxel (0.0625m) paint() sampling for frostpass basalt, northern pine logs, slate roof, snow cap, and forged iron/brass
+  const basalt = isHighDetail ? paint('ashlar', 0x3b424b) : 0x3b424b; // stone_basalt_frostpass
+  const basaltCap = isHighDetail ? paint('ashlar', 0x5c6570) : 0x5c6570; // stone_basalt_coping
+  const pineLog = isHighDetail ? paint('timber', 0x6a4b30) : 0x6a4b30; // timber_pine_log
+  const pineDark = isHighDetail ? paint('timber', 0x3f2a19) : 0x3f2a19; // timber_pine_dark
+  const pineTrim = isHighDetail ? paint('timber', 0x8f6944) : 0x8f6944; // timber_pine_plank
+  const slateRoof = isHighDetail ? paint('tile', 0x2c343e) : 0x2c343e; // roof_slate_northern
+  const snowWhite = isHighDetail ? paint('plaster', 0xdfe6ee) : 0xdfe6ee; // snow_drift_pack
+  const snowShade = isHighDetail ? paint('plaster', 0xc5d1de) : 0xc5d1de; // snow_drift_shade
+  const ironDark = isHighDetail ? paint('metal', 0x23282e) : 0x23282e; // metal_forged_iron
+  const ironMid = isHighDetail ? paint('metal', 0x414b56) : 0x414b56; // metal_iron_brace
+  const brassGold = isHighDetail ? paint('metal', 0xd29d42) : 0xd29d42; // metal_bronze_valve
+  const brassDeep = isHighDetail ? paint('metal', 0x8a6422) : 0x8a6422; // metal_bronze_aged
 
   // =========================================================================
   // 1. BASALT PLINTH & 2-STORY FROST-PINE LOG SHELL (flush on Y = 0)
@@ -475,7 +523,7 @@ export function build(id = entryId, ctx = {}) {
     carveTimberWindowZ(g, wx, FLOOR2 + 12, D, 5, 13, pineDark, pineTrim, 1);
     glassPanes.push(Object.freeze({
       position: Object.freeze([toLocalX(wx), toLocalY(FLOOR2 + 18), toLocalZ(D - 1)]),
-      size: Object.freeze([+(10 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
+      size: Object.freeze([+(10 * OLD_VS).toFixed(4), +(12 * OLD_VS).toFixed(4)]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0xd8a866,
       opacity: 0.42,
@@ -486,7 +534,7 @@ export function build(id = entryId, ctx = {}) {
     carveTimberWindowZ(g, wx, FLOOR2 + 10, C, 5, 13, pineDark, pineTrim, -1);
     glassPanes.push(Object.freeze({
       position: Object.freeze([toLocalX(wx), toLocalY(FLOOR2 + 16), toLocalZ(C + 1)]),
-      size: Object.freeze([+(10 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
+      size: Object.freeze([+(10 * OLD_VS).toFixed(4), +(12 * OLD_VS).toFixed(4)]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0xd8a866,
       opacity: 0.42,
@@ -497,7 +545,7 @@ export function build(id = entryId, ctx = {}) {
     carveTimberWindowX(g, A, wy, MID_Z, 5, 12, pineDark, pineTrim, -1);
     glassPanes.push(Object.freeze({
       position: Object.freeze([toLocalX(A + 1), toLocalY(wy + 6), toLocalZ(MID_Z)]),
-      size: Object.freeze([+(10 * VS).toFixed(4), +(11 * VS).toFixed(4)]),
+      size: Object.freeze([+(10 * OLD_VS).toFixed(4), +(11 * OLD_VS).toFixed(4)]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
       tint: 0xd8a866,
       opacity: 0.42,
@@ -508,7 +556,7 @@ export function build(id = entryId, ctx = {}) {
     carveTimberWindowX(g, B, FLOOR2 + 10, wz, 4, 12, pineDark, pineTrim, 1);
     glassPanes.push(Object.freeze({
       position: Object.freeze([toLocalX(B - 1), toLocalY(FLOOR2 + 16), toLocalZ(wz)]),
-      size: Object.freeze([+(8 * VS).toFixed(4), +(11 * VS).toFixed(4)]),
+      size: Object.freeze([+(8 * OLD_VS).toFixed(4), +(11 * OLD_VS).toFixed(4)]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
       tint: 0xd8a866,
       opacity: 0.42,
@@ -656,9 +704,24 @@ export function build(id = entryId, ctx = {}) {
     }),
   ]);
 
-  ctx.inspectGrid?.(g, 'root');
-  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
-  const handle = finish(id, g, effectiveCtx, {
+  // Track B ArchitecturalRelief framing on South Bathhouse Portal (+Z = D) & North Rear Facade (-Z = C)
+  if (isHighDetail) {
+    const wfFront = wallFrame(gReal, 'front', Math.round(D * SCALE));
+    const wfRear = wallFrame(gReal, 'rear', Math.round(C * SCALE));
+    const midS = Math.round(MID * SCALE);
+    const doorHalfS = Math.round((DOOR_W_CELLS / 2) * SCALE);
+    const springS = Math.round((DOOR_H_CELLS - 3) * SCALE);
+    steppedPier(wfFront, { center: midS - doorHalfS - 3, base: 0, spring: springS, half: 3, stone: basalt, trim: basaltCap });
+    steppedPier(wfFront, { center: midS + doorHalfS + 3, base: 0, spring: springS, half: 3, stone: basalt, trim: basaltCap });
+    archRing(wfFront, { center: midS, spring: springS, radius: doorHalfS, thickness: 3, depth: 3, stone: pineTrim, joint: pineDark, key: brassGold });
+    steppedPier(wfRear, { center: midS - 20, base: 0, spring: Math.round(FLOOR2 * SCALE), half: 3, stone: basalt, trim: basaltCap });
+    steppedPier(wfRear, { center: midS + 20, base: 0, spring: Math.round(FLOOR2 * SCALE), half: 3, stone: basalt, trim: basaltCap });
+    archRing(wfRear, { center: midS, spring: Math.round(22 * SCALE), radius: 12, thickness: 3, depth: 2, stone: basaltCap, joint: basalt, key: brassGold });
+  }
+
+  ctx.inspectGrid?.(gReal, 'root');
+  const effectiveCtx = { ...ctx, lodLevel };
+  const handle = finish(id, gReal, effectiveCtx, {
     roughness: 0.80,
     metalness: 0.14,
     groundOffsetY: 0,

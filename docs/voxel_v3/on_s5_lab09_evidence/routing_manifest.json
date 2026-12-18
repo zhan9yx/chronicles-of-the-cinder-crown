@@ -1,0 +1,31 @@
+{
+  "wave": "LAB09",
+  "track": "D",
+  "baselineRef": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "entries": [
+    {
+      "id": "c6_lab_boss_bronze_gate",
+      "relPath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/la36_boss_bronze_gate.js",
+      "packDir": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals",
+      "note": "补paint"
+    },
+    {
+      "id": "c6_lab_campfire_supply_niche",
+      "relPath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/la36_campfire_supply_niche.js",
+      "packDir": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals",
+      "note": "补paint"
+    },
+    {
+      "id": "c6_lab_portcullis_lift_gate",
+      "relPath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/la36_portcullis_lift_gate.js",
+      "packDir": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals",
+      "note": "补paint"
+    },
+    {
+      "id": "c6_lab_relief_vault_corridor",
+      "relPath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/la36_relief_vault_corridor.js",
+      "packDir": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals",
+      "note": "补paint"
+    }
+  ]
+}

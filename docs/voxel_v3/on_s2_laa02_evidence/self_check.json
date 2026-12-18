@@ -1,0 +1,114 @@
+{
+  "wave": "LAA02",
+  "track": "D",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c10_run_summit_brass_observatory",
+      "wave": "LAA02",
+      "track": "D",
+      "relPath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_summit_brass_observatory.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 202288,
+        "lod1Verts": 86452,
+        "colors": 5983,
+        "sizeM": [
+          9.0625,
+          10.9375,
+          9.9375
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c10_run_sunken_stairwell_mouth",
+      "wave": "LAA02",
+      "track": "D",
+      "relPath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_sunken_stairwell_mouth.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 214984,
+        "lod1Verts": 85144,
+        "colors": 5962,
+        "sizeM": [
+          9.0625,
+          8.75,
+          9.3125
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_cap_dc_knights_concord_keep",
+      "wave": "LAA02",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la05_knights_concord_keep.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0.1,
+          0.25
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 309688,
+        "lod1Verts": 155632,
+        "colors": 2891,
+        "sizeM": [
+          15.9375,
+          15.25,
+          12.375
+        ],
+        "minY": -1.125
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_cap_wb_rootwoven_council_spire",
+      "wave": "LAA02",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la05_rootwoven_council_spire.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          7.22,
+          7.06,
+          7.04
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 333436,
+        "lod1Verts": 165424,
+        "colors": 2192,
+        "sizeM": [
+          12.25,
+          17.0625,
+          13
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

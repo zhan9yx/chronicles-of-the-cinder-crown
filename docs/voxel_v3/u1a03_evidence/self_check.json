@@ -1,0 +1,132 @@
+{
+  "wave": "U1A03",
+  "allPass": true,
+  "targetVS": 0.0625,
+  "results": [
+    {
+      "id": "c1_civic_adventurer_guild_grand_headquarters",
+      "modulePath": "src/content/packs/buildings_civic/p3b_c1_civic_adventurer_guild_grand_headquarters.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 28052,
+      "newVerts": 175192,
+      "lod1Verts": 76004,
+      "oldColors": 907,
+      "newUniqueColors": 4401,
+      "oldSizeM": [
+        12.9,
+        13.6,
+        9.9
+      ],
+      "newSizeM": [
+        12.875,
+        13.5,
+        9.875
+      ],
+      "maxBboxDevPct": 0.74,
+      "compactStructure": true
+    },
+    {
+      "id": "c1_civic_master_luthier_music_conservatory",
+      "modulePath": "src/content/packs/buildings_civic/p3b_c1_civic_master_luthier_music_conservatory.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 85456,
+      "newVerts": 263144,
+      "lod1Verts": 117224,
+      "oldColors": 2858,
+      "newUniqueColors": 6250,
+      "oldSizeM": [
+        11,
+        12.4,
+        10.2
+      ],
+      "newSizeM": [
+        10.8125,
+        12.4375,
+        10.1875
+      ],
+      "maxBboxDevPct": 1.7,
+      "compactStructure": false
+    },
+    {
+      "id": "c5_civ_copper_eave_municipal_bulletin_kiosk",
+      "modulePath": "src/content/packs/buildings_civic/p3b_c5_civ_copper_eave_municipal_bulletin_kiosk.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 19584,
+      "newVerts": 90268,
+      "lod1Verts": 39256,
+      "oldColors": 1465,
+      "newUniqueColors": 4381,
+      "oldSizeM": [
+        8.32,
+        9.04,
+        8.32
+      ],
+      "newSizeM": [
+        8.375,
+        9.0625,
+        8.375
+      ],
+      "maxBboxDevPct": 0.66,
+      "compactStructure": true
+    },
+    {
+      "id": "c5_civ_wrought_iron_merchant_sign_archway",
+      "modulePath": "src/content/packs/buildings_civic/p3b_c5_civ_wrought_iron_merchant_sign_archway.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 44620,
+      "newVerts": 150960,
+      "lod1Verts": 69152,
+      "oldColors": 2146,
+      "newUniqueColors": 5733,
+      "oldSizeM": [
+        13.1,
+        9.6,
+        6.2
+      ],
+      "newSizeM": [
+        13.1875,
+        9.625,
+        6.0625
+      ],
+      "maxBboxDevPct": 2.22,
+      "compactStructure": true
+    },
+    {
+      "id": "c5_rur_beekeeper_lavender_apiary_cottage",
+      "modulePath": "src/content/packs/buildings_rural/p3b_c5_rur_beekeeper_lavender_apiary_cottage.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 54784,
+      "newVerts": 125792,
+      "lod1Verts": 67332,
+      "oldColors": 5108,
+      "newUniqueColors": 7492,
+      "oldSizeM": [
+        10.5,
+        9.5,
+        7.9
+      ],
+      "newSizeM": [
+        10.5,
+        9.5,
+        7.9375
+      ],
+      "maxBboxDevPct": 0.47,
+      "compactStructure": false
+    }
+  ]
+}

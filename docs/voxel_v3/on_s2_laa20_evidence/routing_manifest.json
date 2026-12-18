@@ -1,0 +1,31 @@
+{
+  "wave": "LAA20",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c6_homeland_dragon_magma_forge_shed",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_dragon_magma_forge_shed.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c6_homeland_dragon_obsidian_ware_stall",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_dragon_obsidian_ware_stall.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c6_homeland_harbor_canvas_seafood_stall",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_harbor_canvas_seafood_stall.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c6_homeland_harbor_shipwood_cot",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_harbor_shipwood_cot.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

@@ -21,6 +21,7 @@ import {
 } from '../../../../core/VoxelCraftKernel.js';
 import {
   finish,
+  paint,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   wallFrame,
@@ -306,7 +307,8 @@ function buildFeltweaverYurtShop(g, pal, glassSpecs, isFar) {
       const dz = Math.abs(z - MID_Z);
       // Chamfered octagonal silhouette enclosing the A..B, C..D cardinal yurt walls
       if (dx + dz <= outerR + 46) {
-        for (let y = 0; y <= 5; y += 1) {
+        g.set(x, 0, z, 0x6b604d);
+        for (let y = 1; y <= 5; y += 1) {
           g.set(x, y, z, pal.baseStone(x, y, z));
         }
         if (dx + dz <= outerR + 40 && x >= A - 6 && x <= B + 6 && z >= C - 6 && z <= D + 6) {
@@ -502,15 +504,30 @@ function buildFeltweaverYurtShop(g, pal, glassSpecs, isFar) {
       // Leave central Toono skylight completely OPEN for smoke ventilation!
       if (r < toonoR) continue;
       const h = domeY(x, z);
-      const low = Math.min(h - 2, domeY(x - 1, z), domeY(x, z - 1));
+      const insideWall = x >= A && x <= B && z >= C && z <= D;
+      const low = insideWall
+        ? PLATE
+        : Math.min(h, domeY(x - 1, z), domeY(x + 1, z), domeY(x, z - 1), domeY(x, z + 1));
       const isEave = x === A - over || x === B + over || z === C - over || z === D + over;
       const angle = Math.atan2(z - MID_Z, x - MID);
       const isRib = Math.abs(Math.sin(angle * 8)) < 0.08;
+      const onToonoShaft = insideWall && r < toonoR + 2;
       for (let y = low; y <= h; y += 1) {
         if (isEave) {
           g.set(x, y, z, pal.crimsonWood(x, y, z));
-        } else if (isRib) {
-          g.set(x, y, z, pal.goldTrim(x, y, z), MAT_METAL);
+        } else if (y === h) {
+          if (isRib) {
+            g.set(x, y, z, pal.goldTrim(x, y, z), MAT_METAL);
+          } else {
+            g.set(x, y, z, pal.goldenDome(x, y, z));
+          }
+        } else if (insideWall && y === PLATE) {
+          g.set(x, y, z, pal.birchTimber(x, y, z));
+        } else if (onToonoShaft) {
+          g.set(x, y, z, pal.crimsonWood(x, y, z));
+        } else if (insideWall) {
+          // Invisible sealed attic core (eliminates hidden curved underside faces)
+          g.set(x, y, z, 0xc4a474);
         } else {
           g.set(x, y, z, pal.goldenDome(x, y, z));
         }
@@ -566,6 +583,14 @@ function buildFeltweaverYurtShop(g, pal, glassSpecs, isFar) {
   // Guarantee main entrance doorway & threshold stay 100% clear
   fillRegion(g, MID - 14, 0, D - 5, MID + 14, GRADE - 1, D + 12, pal.floorTimber);
   clearRegion(g, MID - 14, GRADE, D - 6, MID + 14, GRADE + 37, D + 14);
+
+  // Unify completely invisible underground footing underside (y = 0) for clean greedy meshing
+  for (let z = 0; z < g.dimZ; z += 1) {
+    const zOff = z * g.dimX;
+    for (let x = 0; x < g.dimX; x += 1) {
+      if (g.cells[zOff + x] !== 0) g.set(x, 0, z, 0x6b604d);
+    }
+  }
 }
 
 function makeGridMapper(g) {
@@ -625,23 +650,24 @@ export function build(id = entryId, ctx = {}) {
   const isFar = (ctx.lodLevel ?? 0) >= 1;
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
 
+  // Semantic surface shaders (default 1-voxel paint() sampling)
   const pal = {
-    baseStone: makeBandStone(0x7c705c, 0x6b604d),
-    steppeStone: makeBandStone(0xa6967a, 0x94856a),
-    stoneTrim: makeBandStone(0xc4b598, 0xb2a386),
-    floorTimber: makeBandTimber(0x8c623a),
-    darkTimber: makeBandTimber(0x523420),
-    birchTimber: makeBandTimber(0xc4a474),
-    crimsonWood: makeBandTimber(0x8e2824),
-    crimsonCarpet: makeBandStone(0x9e2f2a, 0xc99636),
-    saddleLeather: makeBandTimber(0x6e3820),
-    ivoryFelt: makeBandStone(0xede4ce, 0xdfd4b8),
-    patternedFelt: makePatternFelt(0xede4ce, 0xd4a03a),
-    goldenDome: makePatternFelt(0xe4d4b0, 0xc88e2e),
-    indigoWool: makeBandTimber(0x324f78),
-    goldTrim: makeBandTimber(0xd8a83c),
-    brass: makeBandTimber(0xd2a442),
-    lamp: () => 0xffdf8c,
+    baseStone: paint('ashlar', 0x7c705c),       // stone_masonry
+    steppeStone: paint('ashlar', 0xa6967a),     // stone_masonry
+    stoneTrim: paint('ashlar', 0xc4b598),       // stone_masonry
+    floorTimber: paint('timber', 0x8c623a),     // timber_floor
+    darkTimber: paint('timber', 0x523420),      // timber_frame
+    birchTimber: paint('timber', 0xc4a474),     // timber_birch
+    crimsonWood: paint('timber', 0x8e2824),     // lacquered_timber
+    crimsonCarpet: paint('silk', 0x9e2f2a),     // woven_carpet
+    saddleLeather: paint('fur', 0x6e3820),      // saddle_leather
+    ivoryFelt: paint('fur', 0xede4ce),          // wool_felt
+    patternedFelt: paint('plaster', 0xede4ce),  // patterned_felt_wall
+    goldenDome: paint('fur', 0xe4d4b0),         // felt_dome_roof
+    indigoWool: paint('silk', 0x324f78),        // dyed_wool
+    goldTrim: paint('metal', 0xd8a83c),         // forged_metal
+    brass: paint('metal', 0xd2a442),            // forged_metal
+    lamp: () => 0xffdf8c,                       // emissive_lamp
   };
 
   const glassSpecs = [];

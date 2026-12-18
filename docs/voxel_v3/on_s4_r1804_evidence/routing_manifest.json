@@ -1,0 +1,30 @@
+{
+  "wave": "R1804",
+  "section": "B_R18",
+  "entries": [
+    {
+      "id": "c5_civ_carillon_astronomic_clocktower",
+      "relPath": "src/content/packs/buildings_civic/r18_c5_civ_carillon_astronomic_clocktower.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c5_civ_masonry_sewer_sluice_gate_vault",
+      "relPath": "src/content/packs/buildings_civic/r18_c5_civ_masonry_sewer_sluice_gate_vault.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c5_civ_twin_turret_portcullis_gatehouse",
+      "relPath": "src/content/packs/buildings_civic/r18_c5_civ_twin_turret_portcullis_gatehouse.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c8_war_beacon_signal_tower",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/r18_c8_war_beacon_signal_tower.js",
+      "packId": null,
+      "category": null
+    }
+  ]
+}

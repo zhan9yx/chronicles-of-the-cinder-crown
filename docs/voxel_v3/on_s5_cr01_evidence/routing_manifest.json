@@ -1,0 +1,31 @@
+{
+  "wave": "CR01",
+  "track": "A",
+  "baselineRef": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "entries": [
+    {
+      "id": "c11_mhb_mon_rimeplate_boulder_armadillo",
+      "relPath": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/b6_p2_rimeplate_boulder_armadillo.js",
+      "packDir": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts",
+      "note": "reversed_oral_call"
+    },
+    {
+      "id": "c11_mhb_mon_snowpeak_hooktalon_vulture",
+      "relPath": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/b6_p2_snowpeak_hooktalon_vulture.js",
+      "packDir": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts",
+      "note": "reversed_oral_call"
+    },
+    {
+      "id": "c11_mhb_mon_twintail_gale_weasel",
+      "relPath": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/b6_p2_twintail_gale_weasel.js",
+      "packDir": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts",
+      "note": "reversed_oral_call"
+    },
+    {
+      "id": "c11_mhb_mon_windblade_horned_drake",
+      "relPath": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/b6_p2_windblade_horned_drake.js",
+      "packDir": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts",
+      "note": "reversed_oral_call"
+    }
+  ]
+}

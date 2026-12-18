@@ -32,6 +32,19 @@ import * as _p45Mod4 from './p4s2_waterwheel_furnace_arch.js';
 import * as _p45Mod5 from './p4s2_canopy_lantern_bridge.js';
 import * as _p45Mod6 from './p4s2_silvermirror_moon_pavilion.js';
 import * as _p45Mod7 from './p4s2_spring_lyric_stage.js';
+import * as _p4bMod0 from './p4b_dc_belfry_tapestry_atelier.js';
+import * as _p4bMod1 from './p4b_dc_twin_arch_rivergate.js';
+import * as _p4bMod2 from './p4b_dc_vaulted_grain_arcade.js';
+import * as _p4bMod3 from './p4b_fg_basalt_muster_platform.js';
+import * as _p4bMod4 from './p4b_fg_heated_stone_stables.js';
+import * as _p4bMod5 from './p4b_fg_heavy_timber_hunters_hall.js';
+import * as _p4bMod6 from './p4b_fg_thickwall_supply_armory.js';
+import * as _p4bMod7 from './p4b_fg_three_tier_beacon_keep.js';
+import * as _p4bMod8 from './p4b_iv_granite_twin_causeway.js';
+import * as _p4bMod9 from './p4b_iv_redanvil_prime_forge.js';
+import * as _p4bMod10 from './p4b_iv_veinsilver_assay_vault.js';
+import * as _p4bMod11 from './p4b_wb_lattice_flora_conservatory.js';
+import * as _p4bMod12 from './p4b_wb_living_bough_gatehouse.js';
 
 export const PACK_ID = 'pack_c9_grand_capital_core_plazas';
 export const PACK_VERSION = '1.0.0';
@@ -110,6 +123,19 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c9_cap_wb_canopy_lantern_bridge: Object.freeze({ mod: _p45Mod5, vs: 0.1, span: Object.freeze([100, 114, 148]), bounds: Object.freeze({ min: Object.freeze({ x: -4.4, y: 0.0, z: -7.0 }), max: Object.freeze({ x: 4.4, y: 10.7, z: 7.0 }) }) }),
   c9_cap_wb_silvermirror_moon_pavilion: Object.freeze({ mod: _p45Mod6, vs: 0.1, span: Object.freeze([128, 136, 128]), bounds: Object.freeze({ min: Object.freeze({ x: -5.45, y: 0.0, z: -5.65 }), max: Object.freeze({ x: 5.45, y: 11.5, z: 5.65 }) }) }),
   c9_cap_wb_spring_lyric_stage: Object.freeze({ mod: _p45Mod7, vs: 0.08, span: Object.freeze([156, 144, 152]), bounds: Object.freeze({ min: Object.freeze({ x: -5.92, y: 0.0, z: -5.76 }), max: Object.freeze({ x: 5.92, y: 10.96, z: 5.76 }) }) }),
+  c9_cap_dc_belfry_tapestry_atelier: Object.freeze({ mod: _p4bMod0, vs: 0.0625, span: Object.freeze([200, 244, 156]), bounds: Object.freeze({ min: Object.freeze({ x: -5.5313, y: 0, z: -4.3125 }), max: Object.freeze({ x: 5.5313, y: 15.125, z: 4.3125 }) }) }),
+  c9_cap_dc_twin_arch_rivergate: Object.freeze({ mod: _p4bMod1, vs: 0.078125, span: Object.freeze([240, 220, 160]), bounds: Object.freeze({ min: Object.freeze({ x: -8.7891, y: -1.0938, z: -5.6641 }), max: Object.freeze({ x: 8.7891, y: 16.0157, z: 5.6641 }) }) }),
+  c9_cap_dc_vaulted_grain_arcade: Object.freeze({ mod: _p4bMod2, vs: 0.0625, span: Object.freeze([206, 160, 164]), bounds: Object.freeze({ min: Object.freeze({ x: -5.4063, y: 0, z: -4.7813 }), max: Object.freeze({ x: 5.4063, y: 9.125, z: 4.7813 }) }) }),
+  c9_cap_fg_basalt_muster_platform: Object.freeze({ mod: _p4bMod3, vs: 0.0625, span: Object.freeze([196, 176, 188]), bounds: Object.freeze({ min: Object.freeze({ x: -5.4063, y: -0.875, z: -4.9063 }), max: Object.freeze({ x: 5.4063, y: 10.125, z: 4.9063 }) }) }),
+  c9_cap_fg_heated_stone_stables: Object.freeze({ mod: _p4bMod4, vs: 0.0625, span: Object.freeze([188, 160, 148]), bounds: Object.freeze({ min: Object.freeze({ x: -5.2188, y: 0, z: -3.9688 }), max: Object.freeze({ x: 5.2188, y: 9.9375, z: 3.9688 }) }) }),
+  c9_cap_fg_heavy_timber_hunters_hall: Object.freeze({ mod: _p4bMod5, vs: 0.0625, span: Object.freeze([204, 182, 168]), bounds: Object.freeze({ min: Object.freeze({ x: -5.75, y: -0.875, z: -4.5938 }), max: Object.freeze({ x: 5.75, y: 10.4375, z: 4.5938 }) }) }),
+  c9_cap_fg_thickwall_supply_armory: Object.freeze({ mod: _p4bMod6, vs: 0.0625, span: Object.freeze([224, 186, 204]), bounds: Object.freeze({ min: Object.freeze({ x: -6.1563, y: 0, z: -5.6563 }), max: Object.freeze({ x: 6.1563, y: 11.25, z: 5.6563 }) }) }),
+  c9_cap_fg_three_tier_beacon_keep: Object.freeze({ mod: _p4bMod7, vs: 0.0625, span: Object.freeze([196, 236, 188]), bounds: Object.freeze({ min: Object.freeze({ x: -5.3438, y: -1, z: -5.125 }), max: Object.freeze({ x: 5.3438, y: 13.5, z: 5.125 }) }) }),
+  c9_cap_iv_granite_twin_causeway: Object.freeze({ mod: _p4bMod8, vs: 0.0625, span: Object.freeze([196, 166, 140]), bounds: Object.freeze({ min: Object.freeze({ x: -5.2813, y: 0, z: -3.5313 }), max: Object.freeze({ x: 5.2813, y: 9.8125, z: 3.5313 }) }) }),
+  c9_cap_iv_redanvil_prime_forge: Object.freeze({ mod: _p4bMod9, vs: 0.0625, span: Object.freeze([208, 192, 168]), bounds: Object.freeze({ min: Object.freeze({ x: -5.9063, y: -0.875, z: -4.4063 }), max: Object.freeze({ x: 5.9063, y: 10.875, z: 4.4063 }) }) }),
+  c9_cap_iv_veinsilver_assay_vault: Object.freeze({ mod: _p4bMod10, vs: 0.0625, span: Object.freeze([192, 172, 166]), bounds: Object.freeze({ min: Object.freeze({ x: -4.8438, y: 0, z: -4.5313 }), max: Object.freeze({ x: 4.8438, y: 10.25, z: 4.5313 }) }) }),
+  c9_cap_wb_lattice_flora_conservatory: Object.freeze({ mod: _p4bMod11, vs: 0.078125, span: Object.freeze([200, 224, 160]), bounds: Object.freeze({ min: Object.freeze({ x: -6.9141, y: -1.0938, z: -5.3516 }), max: Object.freeze({ x: 6.9141, y: 13.0468, z: 5.3516 }) }) }),
+  c9_cap_wb_living_bough_gatehouse: Object.freeze({ mod: _p4bMod12, vs: 0.0625, span: Object.freeze([204, 188, 152]), bounds: Object.freeze({ min: Object.freeze({ x: -5.2188, y: 0, z: -3.6563 }), max: Object.freeze({ x: 5.2188, y: 11.3125, z: 3.6563 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

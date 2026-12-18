@@ -1,0 +1,47 @@
+{
+  "wave": "LAB04",
+  "track": "D",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c9_dws_enc_sanctum_bronze_vaulthouse",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la39_sanctum_bronze_vaulthouse.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "usesCoarsePaint": true,
+      "hardCapRemediation": true,
+      "regressionOut": "HARD_CAP_REMEDIATED baseline=459320 -> candidate=332768 (<=340000)"
+    },
+    {
+      "id": "c9_dws_enc_subterranean_moss_conservatory",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la39_subterranean_moss_conservatory.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "usesCoarsePaint": true,
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la39_subterranean_moss_conservatory.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c9_dws_enc_thermal_steam_dryingshed",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la39_thermal_steam_dryingshed.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "usesCoarsePaint": true,
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la39_thermal_steam_dryingshed.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=1) |   WARN  [colors_below_floor]: Unique vertex colors 1966 below recommended floor 2000"
+    },
+    {
+      "id": "c9_dws_enc_warden_refuge_sanctum",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la39_warden_refuge_sanctum.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "usesCoarsePaint": true,
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la39_warden_refuge_sanctum.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    }
+  ]
+}

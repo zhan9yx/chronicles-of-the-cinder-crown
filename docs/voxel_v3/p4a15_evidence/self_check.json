@@ -1,0 +1,67 @@
+{
+  "wave": "P4A15",
+  "session": "S4N_PHASE4",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c6_mhg_wep_frosthorn_greatsword",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_frosthorn_greatsword.js",
+      "ok": true,
+      "lod0Vertices": 16632,
+      "lod1Vertices": 4576,
+      "groundOffsetY": 0,
+      "distinctColorCount": 22,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_mhg_wep_gale_hawk_bow",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_gale_hawk_bow.js",
+      "ok": true,
+      "lod0Vertices": 18704,
+      "lod1Vertices": 4540,
+      "groundOffsetY": 0,
+      "distinctColorCount": 19,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_mhg_wep_gloomglow_medusa_staff",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_gloomglow_medusa_staff.js",
+      "ok": true,
+      "lod0Vertices": 15436,
+      "lod1Vertices": 5664,
+      "groundOffsetY": 0,
+      "distinctColorCount": 19,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_mhg_wep_goldhorn_drill_lance",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_goldhorn_drill_lance.js",
+      "ok": true,
+      "lod0Vertices": 17384,
+      "lod1Vertices": 4572,
+      "groundOffsetY": 0,
+      "distinctColorCount": 21,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

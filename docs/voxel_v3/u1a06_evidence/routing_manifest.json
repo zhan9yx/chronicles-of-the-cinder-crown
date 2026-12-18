@@ -1,0 +1,30 @@
+{
+  "wave": "U1A06",
+  "entries": [
+    {
+      "id": "c1_settle_landmark_twin_tower_barbican_gatehouse",
+      "modulePath": "src/content/packs/settlement_layouts/p4s2_twin_tower_barbican_gatehouse.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c1_settle_planner_crossroad_market_town",
+      "modulePath": "src/content/packs/settlement_layouts/p4s2_crossroad_market_town.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c3_as_bld_alabaster_zenith_observatory",
+      "modulePath": "src/content/packs/cultures/neutral_astral_monastic_order/p3b_c3_as_bld_alabaster_zenith_observatory.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c3_cw_bld_skylight_truss_drafting_hall",
+      "modulePath": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p3b_c3_cw_bld_skylight_truss_drafting_hall.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c3_eb_bld_canopy_herb_tea_house",
+      "modulePath": "src/content/packs/cultures/concord_emerald_bough/p3b_c3_eb_bld_canopy_herb_tea_house.js",
+      "voxelSizeMeters": 0.0625
+    }
+  ]
+}

@@ -24,7 +24,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_cap_iv_brass_gear_clocktower';
@@ -62,6 +63,7 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   name: '蒸汽齿轮楼',
   nameEn: 'Brass Gearworks Steam Clocktower',
@@ -128,23 +130,23 @@ function solidBand(baseHex) {
 
 function makeMaterials() {
   return {
-    plinthDark: stoneBand(0x2b292c, 0x221f24),
-    plinthMid: stoneBand(0x3a373c, 0x333036),
-    wallPrimary: stoneBand(0x4f4a50, 0x423d43),
-    wallAccent: stoneBand(0x625a60, 0x565158),
-    quoin: stoneBand(0x74696d, 0x625a60),
-    pilaster: stoneBand(0x5b5358, 0x4f4a50),
-    timberDark: solidBand(0x3d281e),
-    brass: solidBand(0xc98b3b),
-    brassBright: solidBand(0xd6a048),
-    copper: solidBand(0xb35c33),
-    copperDark: solidBand(0x8f462a),
-    verdigris: stoneBand(0x4f8c79, 0x3f7363),
-    verdigrisLight: stoneBand(0x589885, 0x4f8c79),
-    ironDark: solidBand(0x35393e),
-    dialCream: stoneBand(0xd8cbb4, 0xc7b89f),
-    furnaceGlow: solidBand(0xff6b24),
-    clockGlow: solidBand(0xffb44c),
+    plinthDark: paint('ashlar', 0x2b292c), // granite_plinth
+    plinthMid: paint('ashlar', 0x3a373c), // granite_plinth
+    wallPrimary: paint('ashlar', 0x4f4a50), // basalt_masonry
+    wallAccent: paint('ashlar', 0x625a60), // dressed_stone
+    quoin: paint('ashlar', 0x74696d), // carved_quoin
+    pilaster: paint('ashlar', 0x5b5358), // dressed_pilaster
+    timberDark: paint('timber', 0x3d281e), // dark_oak_timber
+    brass: paint('metal', 0xc98b3b), // cast_brass
+    brassBright: paint('metal', 0xd6a048), // polished_brass
+    copper: paint('metal', 0xb35c33), // riveted_copper
+    copperDark: paint('metal', 0x8f462a), // aged_copper
+    verdigris: paint('tile', 0x4f8c79), // verdigris_copper_roof_tile
+    verdigrisLight: paint('tile', 0x589885), // verdigris_copper_roof_tile
+    ironDark: paint('metal', 0x35393e), // forged_iron
+    dialCream: paint('plaster', 0xd8cbb4), // clockface_enamel
+    furnaceGlow: paint('glaze', 0xff6b24), // furnace_ember
+    clockGlow: paint('glaze', 0xffb44c), // warm_lamp_glow
   };
 }
 
@@ -436,7 +438,9 @@ export function build(id = entryId, ctx = {}) {
   // =========================================================================
   // 1. SOLID GROUNDED GRANITE PLINTH & CARDINAL APPROACH STAIRS (`y = 0..18`)
   // =========================================================================
-  fillRegion(g, 14, 0, 14, 130, GRADE, 130, m.plinthDark);
+  // Buried subterranean foundation skirt (y=0..GRADE-2, below -0.125m) uses uniform plinth stone so greedy meshing merges buried faces.
+  fillRegion(g, 14, 0, 14, 130, GRADE - 2, 130, 0x2b292c);
+  fillRegion(g, 14, GRADE - 1, 14, 130, GRADE, 130, m.plinthDark);
   fillRegion(g, 18, GRADE, 18, 126, FLOOR_1_Y, 126, m.plinthMid);
   // Front & rear approach steps ascending from y=14 to y=18
   for (let st = 0; st < 2; st += 1) {
@@ -453,9 +457,11 @@ export function build(id = entryId, ctx = {}) {
   // Carve completely walkable 3-story interior chambers
   clearRegion(g, PLAN_A + 6, FLOOR_1_Y + 1, PLAN_C + 6, PLAN_B - 6, PLATE - 1, PLAN_D - 6);
 
-  // 2F & 3F Structural Floor Slabs (`y = 56..58`, `y = 96..98`)
-  fillRegion(g, PLAN_A + 6, FLOOR_2_Y - 2, PLAN_C + 6, PLAN_B - 6, FLOOR_2_Y, PLAN_D - 6, m.plinthMid);
-  fillRegion(g, PLAN_A + 6, FLOOR_3_Y - 2, PLAN_C + 6, PLAN_B - 6, FLOOR_3_Y, PLAN_D - 6, m.plinthMid);
+  // 2F & 3F Structural Floor Slabs (`y = 56..58`, `y = 96..98`); uniform ceiling undersides merge cleanly while walkable tops use 1-voxel paint()
+  fillRegion(g, PLAN_A + 6, FLOOR_2_Y - 2, PLAN_C + 6, PLAN_B - 6, FLOOR_2_Y - 2, PLAN_D - 6, 0x3a373c);
+  fillRegion(g, PLAN_A + 6, FLOOR_2_Y - 1, PLAN_C + 6, PLAN_B - 6, FLOOR_2_Y, PLAN_D - 6, m.plinthMid);
+  fillRegion(g, PLAN_A + 6, FLOOR_3_Y - 2, PLAN_C + 6, PLAN_B - 6, FLOOR_3_Y - 2, PLAN_D - 6, 0x3a373c);
+  fillRegion(g, PLAN_A + 6, FLOOR_3_Y - 1, PLAN_C + 6, PLAN_B - 6, FLOOR_3_Y, PLAN_D - 6, m.plinthMid);
   // Central circular shaft opening for vertical brass drive axle & steam flue
   clearRegion(g, MID - 10, FLOOR_2_Y - 2, MID - 10, MID + 10, FLOOR_2_Y + 1, MID + 10);
   clearRegion(g, MID - 10, FLOOR_3_Y - 2, MID - 10, MID + 10, FLOOR_3_Y + 1, MID + 10);

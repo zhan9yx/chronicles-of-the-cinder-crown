@@ -11,7 +11,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, lockRoof } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c6_homeland_elf_root_teapost';
@@ -257,17 +258,17 @@ export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
 
   // Palette: mossy woodland limestone + living dark-root bark + warm pale birch/heartwood + emerald leaf shingles + celadon pottery
-  const mossPlinth = mossLimestone(0x636e5e, 0x7b8774);
-  const creamPlaster = mossLimestone(0xd2ccb8, 0xe2dcc9);
-  const trimStone = solidTone(0xb2b8a8);
-  const jointStone = solidTone(0x525c4e);
-  const stoveStone = mossLimestone(0x5b615a, 0x717870);
+  const mossPlinth = paint('ashlar', 0x636e5e); // mossy_woodland_limestone
+  const creamPlaster = paint('plaster', 0xd2ccb8); // warm_cream_plaster
+  const trimStone = solidTone(0xb2b8a8); // carved_limestone_trim
+  const jointStone = solidTone(0x525c4e); // shaded_stone_joint
+  const stoveStone = paint('ashlar', 0x5b615a); // hearth_stove_stone
 
-  const barkRoot = solidTone(0x4c3726);
-  const warmTimber = solidTone(0x7c5b3d);
-  const paleWood = solidTone(0xb5956c);
-  const floorPlank = palePlank(0x94734d);
-  const leafRoof = leafShingle(0x3a6144);
+  const barkRoot = paint('timber', 0x4c3726); // living_dark_root_bark
+  const warmTimber = paint('timber', 0x7c5b3d); // woodland_timber_frame
+  const paleWood = paint('timber', 0xb5956c); // pale_birch_joinery
+  const floorPlank = paint('timber', 0x94734d); // heartwood_plank_floor
+  const leafRoof = paint('tile', 0x3a6144); // emerald_leaf_shingle
   const mossAccent = solidTone(0x567a4e);
   const bronzeTrim = solidTone(0x9c7d48);
   const celadonJar = solidTone(0x7aa698);

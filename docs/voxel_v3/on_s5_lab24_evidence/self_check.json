@@ -1,0 +1,42 @@
+{
+  "wave": "LAB24",
+  "track": "D",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c9_blp_seaview_tavern_branch",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_seaview_tavern_branch.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_seaview_tavern_branch.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c9_blp_vineyard_estate_manor",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_vineyard_estate_manor.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_vineyard_estate_manor.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c9_blp_waterwheel_smithy_branch",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_waterwheel_smithy_branch.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_waterwheel_smithy_branch.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c9_blp_windmill_granary_estate",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_windmill_granary_estate.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_windmill_granary_estate.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    }
+  ]
+}

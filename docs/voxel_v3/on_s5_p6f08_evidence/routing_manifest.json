@@ -1,0 +1,31 @@
+{
+  "wave": "P6F08",
+  "track": "C",
+  "baselineRef": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "entries": [
+    {
+      "id": "c11_sty_lost_ale_yeast_crock",
+      "relPath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p6f_c11_sty_lost_ale_yeast_crock.js",
+      "packDir": "src/content/packs/quests_factions/living_world_story_props_and_clues",
+      "note": "prop"
+    },
+    {
+      "id": "c11_sty_horologist_gear_draft",
+      "relPath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p6f_c11_sty_horologist_gear_draft.js",
+      "packDir": "src/content/packs/quests_factions/living_world_story_props_and_clues",
+      "note": "prop"
+    },
+    {
+      "id": "c11_sty_royal_bakery_secret_folio",
+      "relPath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p6f_c11_sty_royal_bakery_secret_folio.js",
+      "packDir": "src/content/packs/quests_factions/living_world_story_props_and_clues",
+      "note": "prop"
+    },
+    {
+      "id": "c11_sty_orchard_grafting_slate",
+      "relPath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p6f_c11_sty_orchard_grafting_slate.js",
+      "packDir": "src/content/packs/quests_factions/living_world_story_props_and_clues",
+      "note": "prop"
+    }
+  ]
+}

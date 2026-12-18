@@ -9,5 +9,7 @@ src-tauri/target/
 src-tauri/gen/
 rust/target/
 godot/.godot/
+godot/assets/m1_samples/*_atlas_*.png
+godot/assets/m1_samples/*_atlas_*.png.import
 artifacts/
 

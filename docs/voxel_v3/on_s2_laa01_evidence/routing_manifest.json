@@ -1,0 +1,31 @@
+{
+  "wave": "LAA01",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c10_run_castle_turret_ruin",
+      "relPath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_castle_turret_ruin.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c10_run_dwarven_furnace_ruin",
+      "relPath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_dwarven_furnace_ruin.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c10_run_half_collapsed_cloister",
+      "relPath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_half_collapsed_cloister.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c10_run_rusted_winch_gatehouse",
+      "relPath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_rusted_winch_gatehouse.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

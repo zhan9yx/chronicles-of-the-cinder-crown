@@ -1,0 +1,43 @@
+{
+  "wave": "LAB10",
+  "track": "D",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c6_lab_safehouse_ward_stele",
+      "relPath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/la37_safehouse_ward_stele.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/la37_safehouse_ward_stele.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c11_mch_fruitwood_cured_smokehouse",
+      "relPath": "src/content/packs/premises/artisan_workshops_and_machines/la12_fruitwood_cured_smokehouse.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/premises/artisan_workshops_and_machines/la12_fruitwood_cured_smokehouse.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=1) |   WARN  [large_flat_color_box]: Found 3 large flat-color g.box() calls (69 total flat hex/PAL boxes)"
+    },
+    {
+      "id": "c11_mch_twin_granite_stone_mill",
+      "relPath": "src/content/packs/premises/artisan_workshops_and_machines/la12_twin_granite_stone_mill.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "usesCoarsePaint": true,
+      "regressionOut": "[PASS] src/content/packs/premises/artisan_workshops_and_machines/la12_twin_granite_stone_mill.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c8_shop_heavy_armor_fitting_hall",
+      "relPath": "src/content/packs/premises/interior_shops_and_guild_rooms/la21_shop_heavy_armor_fitting_hall.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/premises/interior_shops_and_guild_rooms/la21_shop_heavy_armor_fitting_hall.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    }
+  ]
+}

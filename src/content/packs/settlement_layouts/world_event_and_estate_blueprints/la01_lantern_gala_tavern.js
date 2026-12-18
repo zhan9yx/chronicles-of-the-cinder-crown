@@ -19,7 +19,7 @@
 
 import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, strand, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 const VS = 1 / 16;
 const GRADE = 14;
@@ -65,28 +65,25 @@ function makeMicroVariants(baseHex) {
 }
 
 function stoneBand(baseHex, altHex = null) {
-  const pA = makeMicroVariants(baseHex);
-  const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.9));
+  const pA = paint('ashlar', baseHex);
+  const pB = paint('ashlar', altHex ?? shadeColorHex(baseHex, 0.9));
   return (x, y, z) => {
-    const bandY = Math.floor(y / 18);
-    const blk = Math.floor((x + (bandY & 1) * 11) / 22) + Math.floor(z / 22);
-    const pal = bandY % 5 === 0 ? pB : pA;
-    return pal[(bandY + blk) & 3];
+    const bandY = Math.floor(y / 16);
+    return (bandY % 5 === 0 ? pB : pA)(x & ~7, y & ~7, z & ~7);
   };
 }
 
 function timberBand(baseHex) {
-  const pal = makeMicroVariants(baseHex);
-  return (x, y, z) => pal[(Math.floor(y / 18) + Math.floor(x / 22) + Math.floor(z / 22)) & 3];
+  const fn = paint('timber', baseHex);
+  return (x, y, z) => fn(x & ~7, y & ~7, z & ~7);
 }
 
 function roofBand(baseHex, altHex = null) {
-  const pA = makeMicroVariants(baseHex);
-  const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.86));
+  const pA = paint('tile', baseHex);
+  const pB = paint('tile', altHex ?? shadeColorHex(baseHex, 0.86));
   return (x, y, z) => {
-    const course = Math.floor(y / 16);
-    const pal = course % 5 === 0 ? pB : pA;
-    return pal[(Math.floor(x / 22) + Math.floor(z / 21) + course) & 3];
+    const course = Math.floor(y / 12);
+    return (course % 5 === 0 ? pB : pA)(x & ~7, y & ~7, z & ~7);
   };
 }
 

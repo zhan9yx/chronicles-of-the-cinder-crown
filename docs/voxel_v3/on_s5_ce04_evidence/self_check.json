@@ -1,0 +1,46 @@
+{
+  "wave": "CE04",
+  "track": "B",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "fam_ghost_base",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_ghost_base.js",
+      "track": "B",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    },
+    {
+      "id": "fam_ghost_elite",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_ghost_elite.js",
+      "track": "B",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    },
+    {
+      "id": "fam_ghoul_base",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_ghoul_base.js",
+      "track": "B",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    },
+    {
+      "id": "fam_ghoul_elite",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_ghoul_elite.js",
+      "track": "B",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    }
+  ]
+}

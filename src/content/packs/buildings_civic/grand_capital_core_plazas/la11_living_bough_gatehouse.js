@@ -16,7 +16,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_cap_wb_living_bough_gatehouse';
@@ -57,6 +58,7 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   name: '翠枝迎客门',
   nameEn: 'Living-Bough Pilgrim Arch Gatehouse',
@@ -135,23 +137,23 @@ function roofBand(baseHex, altHex = null) {
 
 function makeMaterials() {
   return {
-    plinth: stoneBand(0x556056, 0x475148),
-    socle: stoneBand(0x6c776b, 0x5c665b),
-    paleStone: stoneBand(0xe3ded0, 0xd4cfc0),
-    trim: stoneBand(0xf1ede2, 0xe2ddd0),
-    birchBark: stoneBand(0xd9d2c3, 0xc7bfb0),
-    birchWood: timberBand(0x8a6b46),
-    timberDark: timberBand(0x583f27),
-    floor1: stoneBand(0xc7c2b4, 0xb7b2a4),
-    floor2: timberBand(0x9a7952),
-    roof: roofBand(0x2a694f, 0x20543f),
-    roofAlt: roofBand(0x1f523d, 0x184231),
-    vine: roofBand(0x3a8248, 0x2c6938),
-    vineBright: roofBand(0x56a35e, 0x448a4c),
-    blossom: stoneBand(0xf4dda0, 0xe8c982),
-    bronze: timberBand(0xc99f44),
-    lamp: timberBand(0xffd972),
-    cobble: stoneBand(0xb8b4a8, 0xa8a498),
+    plinth: paint('ashlar', 0x556056), // mossy_limestone_plinth
+    socle: paint('ashlar', 0x6c776b), // mossy_socle
+    paleStone: paint('ashlar', 0xe3ded0), // pale_limestone
+    trim: paint('ashlar', 0xf1ede2), // carved_limestone_trim
+    birchBark: paint('plaster', 0xd9d2c3), // whitebirch_bark
+    birchWood: paint('timber', 0x8a6b46), // structural_birch_timber
+    timberDark: paint('timber', 0x583f27), // dark_oak_beam
+    floor1: paint('ashlar', 0xc7c2b4), // limestone_flagstone
+    floor2: paint('timber', 0x9a7952), // birch_plank_floor
+    roof: paint('tile', 0x2a694f), // emerald_shingle_roof
+    roofAlt: paint('tile', 0x1f523d), // deep_emerald_shingle
+    vine: paint('thatch', 0x3a8248), // living_bough_foliage
+    vineBright: paint('thatch', 0x56a35e), // bright_vine_foliage
+    blossom: paint('plaster', 0xf4dda0), // garland_blossom
+    bronze: paint('metal', 0xc99f44), // cast_bronze
+    lamp: paint('glaze', 0xffd972), // warm_lantern_glow
+    cobble: paint('ashlar', 0xb8b4a8), // gateway_cobblestone
   };
 }
 

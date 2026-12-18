@@ -16,10 +16,38 @@ import { wallFrame, archRing, steppedPier } from '../../../../core/Architectural
 
 export const entryId = 'c6_guild_river_wharf_depot';
 
-const VS = 1 / 8; // 0.125m
+const OLD_VS = 1 / 8; // 0.125m baseline
+const VS = 0.0625;
+const SCALE_S = 2;
 const DIM_X = 112;
 const DIM_Y = 96;
 const DIM_Z = 104;
+const SDIM_X = DIM_X * SCALE_S;
+const SDIM_Y = DIM_Y * SCALE_S;
+const SDIM_Z = DIM_Z * SCALE_S;
+const sc0 = (v) => Math.round(v * SCALE_S);
+const sc1 = (v) => Math.round((v + 1) * SCALE_S) - 1;
+function makeScaledGrid(raw) {
+  return {
+    raw,
+    dimX: DIM_X,
+    dimY: DIM_Y,
+    dimZ: DIM_Z,
+    voxelSizeMeters: VS,
+    box(x0, y0, z0, x1, y1, z1, fill, opts) {
+      return raw.box(sc0(x0), sc0(y0), sc0(z0), sc1(x1), sc1(y1), sc1(z1), fill, opts);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      return raw.clearBox(sc0(x0), sc0(y0), sc0(z0), sc1(x1), sc1(y1), sc1(z1));
+    },
+    set(x, y, z, fill, opts) {
+      return raw.box(sc0(x), sc0(y), sc0(z), sc1(x), sc1(y), sc1(z), fill, opts);
+    },
+    clear(x, y, z) {
+      return raw.clearBox(sc0(x), sc0(y), sc0(z), sc1(x), sc1(y), sc1(z));
+    },
+  };
+}
 
 const PLAN_A = 16;
 const PLAN_B = 96;
@@ -70,9 +98,9 @@ export const spec = Object.freeze({
 
 function nominalLocal(gx, gy, gz) {
   return [
-    +((gx - MID) * VS).toFixed(4),
-    +(gy * VS).toFixed(4),
-    +((gz - MID_Z) * VS).toFixed(4),
+    +((gx - MID) * OLD_VS).toFixed(4),
+    +(gy * OLD_VS).toFixed(4),
+    +((gz - MID_Z) * OLD_VS).toFixed(4),
   ];
 }
 
@@ -266,23 +294,30 @@ export const furnishingMeta = Object.freeze({
 
 function buildPalette() {
   return {
-    plinthDark: shadeColorHex(0x3f4750, 1.0),
-    plinthStone: shadeColorHex(0x525c66, 1.0),
+    // semantic: wet_stone_quay_plinth
+    plinthDark: paint('ashlar', 0x3f4750),
+    plinthStone: paint('ashlar', 0x525c66),
     plinthAshlar: paint('ashlar', 0x56606a),
-    quoin: shadeColorHex(0x7c8892, 1.0),
-    wallTimber: shadeColorHex(0x9a7c5c, 1.0),
+    quoin: paint('ashlar', 0x7c8892),
+    // semantic: harbor_timber_framing
+    wallTimber: paint('timber', 0x9a7c5c),
     wallTimberGrain: paint('timber', 0x9a7c5c),
-    wallPlaster: shadeColorHex(0xc8bea8, 1.0),
-    timberDark: shadeColorHex(0x473425, 1.0),
-    timberBeam: shadeColorHex(0x634832, 1.0),
-    floorStone: shadeColorHex(0x767f87, 1.0),
-    floorDeck: shadeColorHex(0x6e543a, 1.0),
-    roofPlain: shadeColorHex(0x42515c, 1.0),
+    // semantic: lime_plaster_wall
+    wallPlaster: paint('plaster', 0xc8bea8),
+    timberDark: paint('timber', 0x473425),
+    timberBeam: paint('timber', 0x634832),
+    // semantic: flagstone_and_plank_floor
+    floorStone: paint('ashlar', 0x767f87),
+    floorDeck: paint('timber', 0x6e543a),
+    // semantic: slate_roof_tile
+    roofPlain: paint('tile', 0x42515c),
     roofSlate: paint('tile', 0x42515c),
-    roofRidge: shadeColorHex(0x6c7a85, 1.0),
-    copper: shadeColorHex(0x457c70, 1.0),
-    iron: shadeColorHex(0x2b3238, 1.0),
-    brass: shadeColorHex(0xd2a446, 1.0),
+    roofRidge: paint('ashlar', 0x6c7a85),
+    // semantic: verdigris_copper_and_forged_metal
+    copper: paint('metal', 0x457c70),
+    iron: paint('metal', 0x2b3238),
+    brass: paint('metal', 0xd2a446),
+    // semantic: emissive_lantern_amber
     lamp: 0xf6c052,
   };
 }
@@ -497,7 +532,8 @@ function buildHoistDrumMesh(name, pivot) {
 export function build(id = entryId, ctx = {}) {
   const lodLevel = ctx?.lodLevel ?? ctx?.lod ?? 0;
   const isHighDetail = lodLevel === 0;
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const rawGrid = grid(SDIM_X, SDIM_Y, SDIM_Z, VS);
+  const g = makeScaledGrid(rawGrid);
   const mat = buildPalette();
   const glassSpecs = [];
 
@@ -588,22 +624,22 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // 4. Front Waterside Facade (+Z, z = PLAN_D): Wide Arched Cargo Bay + 2F Hoist Loft + Crane Housing
-  const wfFront = wallFrame(g, 'front', PLAN_D);
+  const wfFront = wallFrame(rawGrid, 'front', sc1(PLAN_D));
 
-  // Wide unobstructed waterside cargo doorway (21 voxels = 2.625m wide, 22 voxels = 2.75m high)
+  // Wide unobstructed waterside cargo doorway (42 voxels = 2.625m wide, 44 voxels = 2.75m high)
   g.clearBox(MID - 10, FLOOR_1 + 1, PLAN_D - 5, MID + 10, FLOOR_1 + 22, PLAN_D + 5);
   archRing(wfFront, {
-    center: MID,
-    spring: FLOOR_1 + 13,
-    radius: 10,
-    thickness: 3,
-    depth: 3,
+    center: sc0(MID),
+    spring: sc0(FLOOR_1 + 13),
+    radius: 10 * SCALE_S,
+    thickness: 3 * SCALE_S,
+    depth: 3 * SCALE_S,
     stone: mat.quoin,
     joint: mat.plinthDark,
     key: mat.brass,
   });
-  steppedPier(wfFront, { center: MID - 13, base: FLOOR_1 + 1, spring: FLOOR_2 - 2, half: 2, stone: mat.quoin, trim: mat.plinthDark });
-  steppedPier(wfFront, { center: MID + 13, base: FLOOR_1 + 1, spring: FLOOR_2 - 2, half: 2, stone: mat.quoin, trim: mat.plinthDark });
+  steppedPier(wfFront, { center: sc0(MID - 13), base: sc0(FLOOR_1 + 1), spring: sc0(FLOOR_2 - 2), half: 2 * SCALE_S, stone: mat.quoin, trim: mat.plinthDark });
+  steppedPier(wfFront, { center: sc0(MID + 13), base: sc0(FLOOR_1 + 1), spring: sc0(FLOOR_2 - 2), half: 2 * SCALE_S, stone: mat.quoin, trim: mat.plinthDark });
 
   // Bronze harbor tariff & shipping plaque flanking left cargo pier
   g.box(MID - 16, FLOOR_1 + 7, PLAN_D + 2, MID - 13, FLOOR_1 + 11, PLAN_D + 3, mat.brass, 'forged_metal');
@@ -665,20 +701,20 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // 5. Rear Street-Side Facade (-Z, z = PLAN_C): Wide Arched Freight Gate + Flanking Windows
-  const wfRear = wallFrame(g, 'rear', PLAN_C);
+  const wfRear = wallFrame(rawGrid, 'rear', sc0(PLAN_C));
   g.clearBox(MID - 9, FLOOR_1 + 1, PLAN_C - 5, MID + 9, FLOOR_1 + 21, PLAN_C + 5);
   archRing(wfRear, {
-    center: MID,
-    spring: FLOOR_1 + 13,
-    radius: 9,
-    thickness: 3,
-    depth: 3,
+    center: sc0(MID),
+    spring: sc0(FLOOR_1 + 13),
+    radius: 9 * SCALE_S,
+    thickness: 3 * SCALE_S,
+    depth: 3 * SCALE_S,
     stone: mat.quoin,
     joint: mat.plinthDark,
     key: mat.brass,
   });
-  steppedPier(wfRear, { center: MID - 12, base: FLOOR_1 + 1, spring: FLOOR_2 - 2, half: 2, stone: mat.quoin, trim: mat.plinthDark });
-  steppedPier(wfRear, { center: MID + 12, base: FLOOR_1 + 1, spring: FLOOR_2 - 2, half: 2, stone: mat.quoin, trim: mat.plinthDark });
+  steppedPier(wfRear, { center: sc0(MID - 12), base: sc0(FLOOR_1 + 1), spring: sc0(FLOOR_2 - 2), half: 2 * SCALE_S, stone: mat.quoin, trim: mat.plinthDark });
+  steppedPier(wfRear, { center: sc0(MID + 12), base: sc0(FLOOR_1 + 1), spring: sc0(FLOOR_2 - 2), half: 2 * SCALE_S, stone: mat.quoin, trim: mat.plinthDark });
 
   for (const su of [PLAN_A + 12, PLAN_B - 12]) {
     carveDepotGratedWindow(g, glassSpecs, {
@@ -725,10 +761,10 @@ export function build(id = entryId, ctx = {}) {
     { face: 'right', plane: PLAN_B, outSign: 1, inSign: -1 },
   ];
   for (const sf of sideFaces) {
-    const wf = wallFrame(g, sf.face, sf.plane);
-    steppedPier(wf, { center: PLAN_C + 10, base: FLOOR_1 + 1, spring: FLOOR_2 - 2, half: 2, stone: mat.quoin, trim: mat.plinthDark });
-    steppedPier(wf, { center: MID_Z, base: FLOOR_1 + 1, spring: FLOOR_2 - 2, half: 2, stone: mat.quoin, trim: mat.plinthDark });
-    steppedPier(wf, { center: PLAN_D - 10, base: FLOOR_1 + 1, spring: FLOOR_2 - 2, half: 2, stone: mat.quoin, trim: mat.plinthDark });
+    const wf = wallFrame(rawGrid, sf.face, sf.face === 'left' ? sc0(sf.plane) : sc1(sf.plane));
+    steppedPier(wf, { center: sc0(PLAN_C + 10), base: sc0(FLOOR_1 + 1), spring: sc0(FLOOR_2 - 2), half: 2 * SCALE_S, stone: mat.quoin, trim: mat.plinthDark });
+    steppedPier(wf, { center: sc0(MID_Z), base: sc0(FLOOR_1 + 1), spring: sc0(FLOOR_2 - 2), half: 2 * SCALE_S, stone: mat.quoin, trim: mat.plinthDark });
+    steppedPier(wf, { center: sc0(PLAN_D - 10), base: sc0(FLOOR_1 + 1), spring: sc0(FLOOR_2 - 2), half: 2 * SCALE_S, stone: mat.quoin, trim: mat.plinthDark });
 
     for (const sz of [PLAN_C + 18, PLAN_D - 18]) {
       carveDepotGratedWindow(g, glassSpecs, {
@@ -865,20 +901,20 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // 8. Compute occupied center, invoke mandatory inspectGrid hook, and assemble channels
-  const occ = measureOccupied(g);
+  const occ = measureOccupied(rawGrid);
   const local = (gx, gy, gz) => [
-    +((gx - occ.cx) * VS).toFixed(4),
-    +(gy * VS).toFixed(4),
-    +((gz - occ.cz) * VS).toFixed(4),
+    +((gx * SCALE_S - occ.cx) * VS).toFixed(4),
+    +(gy * SCALE_S * VS).toFixed(4),
+    +((gz * SCALE_S - occ.cz) * VS).toFixed(4),
   ];
 
-  ctx?.inspectGrid?.(g, 'root');
+  ctx?.inspectGrid?.(rawGrid, 'root');
 
   const glassPanes = Object.freeze(
     glassSpecs.map((s) =>
       Object.freeze({
         position: Object.freeze(local(s.cellX, s.cellY, s.cellZ)),
-        size: Object.freeze([+(s.wCells * VS).toFixed(4), +(s.hCells * VS).toFixed(4)]),
+        size: Object.freeze([+(s.wCells * SCALE_S * VS).toFixed(4), +(s.hCells * SCALE_S * VS).toFixed(4)]),
         rotation: Object.freeze(s.axis === 'x' ? [0, +(Math.PI * 0.5).toFixed(6), 0] : [0, 0, 0]),
         tint: s.tint,
       })
@@ -944,7 +980,7 @@ export function build(id = entryId, ctx = {}) {
     rooms: resolvedInteriorMeta.rooms,
   });
 
-  const handle = finish(id, g, ctx, {
+  const handle = finish(id, rawGrid, ctx, {
     interiorMode: 'procedural',
     interiorMeta: resolvedInteriorMeta,
     facadePlan,

@@ -1,0 +1,31 @@
+{
+  "wave": "P6B09",
+  "track": "A",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c6_homeland_dwarf_anvil_marker",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p6b_c6_homeland_dwarf_anvil_marker.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c6_homeland_orc_horn_totem_post",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p6b_c6_homeland_orc_horn_totem_post.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c6_homeland_dragon_scale_pillar",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p6b_c6_homeland_dragon_scale_pillar.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c6_homeland_demon_twinhorn_stele",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p6b_c6_homeland_demon_twinhorn_stele.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "wave": "LAB05",
+  "track": "D",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c9_dws_str_runic_pivot_stonewall",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la40_runic_pivot_stonewall.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la40_runic_pivot_stonewall.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=1) |   WARN  [colors_below_floor]: Unique vertex colors 1851 below recommended floor 2000"
+    },
+    {
+      "id": "c9_dws_str_stalactite_curtain_arch",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la40_stalactite_curtain_arch.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la40_stalactite_curtain_arch.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c9_dws_str_star_refraction_plinth",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la40_star_refraction_plinth.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la40_star_refraction_plinth.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c11_trp_geode_ward_timber_cabin",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/la36_geode_ward_timber_cabin.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/la36_geode_ward_timber_cabin.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    }
+  ]
+}

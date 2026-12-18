@@ -1,0 +1,31 @@
+{
+  "wave": "CX03",
+  "track": "B",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "cx_courtyard_hotel_suite",
+      "relPath": "src/content/packs/complex_prototypes/cx_courtyard_hotel_suite.js",
+      "kind": "complex",
+      "action": "verify_fix_cx"
+    },
+    {
+      "entryId": "cx_courtyard_hotel_turn",
+      "relPath": "src/content/packs/complex_prototypes/cx_courtyard_hotel_turn.js",
+      "kind": "complex",
+      "action": "verify_fix_cx"
+    },
+    {
+      "entryId": "cx_courtyard_hotel_twin",
+      "relPath": "src/content/packs/complex_prototypes/cx_courtyard_hotel_twin.js",
+      "kind": "complex",
+      "action": "verify_fix_cx"
+    },
+    {
+      "entryId": "cx_palace_precinct_arcade",
+      "relPath": "src/content/packs/complex_prototypes/cx_palace_precinct_arcade.js",
+      "kind": "complex",
+      "action": "verify_fix_cx"
+    }
+  ]
+}

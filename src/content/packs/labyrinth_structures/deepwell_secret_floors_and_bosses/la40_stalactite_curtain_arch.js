@@ -7,7 +7,7 @@
 // chandeliers, and walkable vaulted gallery with left/right carved rock alcoves.
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_dws_str_stalactite_curtain_arch';
 
@@ -39,12 +39,12 @@ const PALETTE = Object.freeze({
   karstLight: 0xa8a08f,
   karstCream: 0xc9c0ad,
   dripStone: 0xb5aa94,
-  mossAccent: 0x4b6953,
-  bronzeDark: 0x5e4731,
+  mossAccent: paint('plaster', 0x4b6953),
+  bronzeDark: paint('metal', 0x5e4731),
   bronzeMid: 0x8f6e44,
-  bronzeBright: 0xc49c52,
-  ironDark: 0x2b2f36,
-  ironMid: 0x424852,
+  bronzeBright: paint('metal', 0xc49c52),
+  ironDark: paint('metal', 0x2b2f36),
+  ironMid: paint('metal', 0x424852),
   slateCap: 0x434a54,
   crystalGlow: 0x9de6f5,
   amberLamp: 0xffbf59,

@@ -1,0 +1,31 @@
+{
+  "wave": "CR02",
+  "track": "A",
+  "baselineRef": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "entries": [
+    {
+      "id": "c2_fauna_thicket_hedgehog",
+      "relPath": "src/content/packs/fauna/b6_p2_thicket_hedgehog.js",
+      "packDir": "src/content/packs/fauna",
+      "note": "bind_motion_uses_source_joints"
+    },
+    {
+      "id": "c2_pet_calico_mouser_cat",
+      "relPath": "src/content/packs/pets/p3f_calico_mouser_cat.js",
+      "packDir": "src/content/packs/pets",
+      "note": "reversed_oral_call,missing_motion_fit"
+    },
+    {
+      "id": "c4_ca_mon_steam_slag_furnace_golem",
+      "relPath": "src/content/packs/cultures/copperanvil_deepforge_railworks/p3f_steam_slag_furnace_golem.js",
+      "packDir": "src/content/packs/cultures/copperanvil_deepforge_railworks",
+      "note": "reversed_oral_call,missing_motion_fit"
+    },
+    {
+      "id": "c5_fau_cliff_mountain_goat",
+      "relPath": "src/content/packs/fauna/b6_p2_cliff_mountain_goat.js",
+      "packDir": "src/content/packs/fauna",
+      "note": "bind_motion_uses_source_joints"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "wave": "P4A06",
+  "session": "S4N_PHASE4",
+  "entries": [
+    {
+      "id": "c9_blp_wheatsheaf_festive_hall",
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_wheatsheaf_festive_hall.js"
+    },
+    {
+      "id": "c9_blp_whitebirch_spring_villa",
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_whitebirch_spring_villa.js"
+    },
+    {
+      "id": "c9_blp_windmill_granary_estate",
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_windmill_granary_estate.js"
+    },
+    {
+      "id": "c9_cap_dc_belfry_tapestry_atelier",
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_dc_belfry_tapestry_atelier.js"
+    }
+  ]
+}

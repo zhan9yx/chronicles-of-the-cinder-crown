@@ -1,0 +1,36 @@
+{
+  "wave": "FIX01",
+  "track": "C",
+  "allPass": true,
+  "passCount": 1,
+  "totalCount": 1,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c6_lab_boss_bronze_gate",
+      "wave": "FIX01",
+      "track": "C",
+      "relPath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_boss_bronze_gate.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 154860,
+        "lod1Verts": 73004,
+        "colors": 3960,
+        "sizeM": [
+          11.1875,
+          10.625,
+          7.0625
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

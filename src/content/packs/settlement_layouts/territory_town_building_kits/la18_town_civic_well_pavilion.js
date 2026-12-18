@@ -26,7 +26,7 @@
  * smooth Three.js primitives, zero fake `emissive_glass` voxels, zero baked water voxels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_civic_well_pavilion';
@@ -219,20 +219,9 @@ const PAL = Object.freeze({
   lampGlow: 0xfff0c2,
 });
 
-function dressedGranite(x, y, z) {
-  const h = ((x >> 2) + (y >> 1) + (z >> 2)) % 3;
-  if (h === 0) return PAL.graniteDeep;
-  if (h === 1) return PAL.graniteMid;
-  return PAL.graniteLight;
-}
-
-function plazaPaver(x, _y, z) {
-  return (((x >> 2) + (z >> 2)) & 1) === 0 ? PAL.paverLight : PAL.paverWarm;
-}
-
-function blueSlateTile(x, y, z) {
-  return (((y >> 1) + ((x + z) >> 3)) & 1) === 0 ? PAL.slateTileA : PAL.slateTileB;
-}
+const dressedGranite = paint('ashlar', PAL.graniteMid);
+const plazaPaver = paint('ashlar', PAL.paverLight);
+const blueSlateTile = paint('tile', PAL.slateTileA);
 
 /**
  * 1. Deep Solid Stepped Granite Plaza Plinth (`minY = -1.0m`), Four Cardinal Staircases,

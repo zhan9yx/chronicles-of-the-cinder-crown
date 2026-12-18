@@ -1,0 +1,31 @@
+{
+  "wave": "LAA13",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c8_war_postwar_repair_scaffolding",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_postwar_repair_scaffolding.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c10_frm_timber_water_windmill",
+      "relPath": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/la29_frm_timber_water_windmill.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c10_frm_tool_thatch_shed",
+      "relPath": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/la29_frm_tool_thatch_shed.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c7_homeb_drow_fungal_stonehouse",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la22_homeb_drow_fungal_stonehouse.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

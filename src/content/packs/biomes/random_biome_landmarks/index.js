@@ -29,6 +29,13 @@ import {
 } from './landmarkVoxelMesher.js';
 import { upgradeLandmarkPart1Entry } from './mastercraftPart1.js';
 import { upgradeLandmarkPart2Entry } from './mastercraftPart2.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p6bMod0 from './p6b_c8_lnd_alpine_shepherd_fold.js';
+import * as _p6bMod1 from './p6b_c8_lnd_battlefield_stele_grove.js';
+import * as _p6bMod2 from './p6b_c8_lnd_cliff_wild_beehive.js';
+import * as _p6bMod3 from './p6b_c8_lnd_half_buried_bronze_bell.js';
+import * as _p6bMod4 from './p6b_c8_lnd_rotted_siege_frame.js';
+import * as _p6bMod5 from './p6b_c8_lnd_snowridge_wayfinder_cairn.js';
 
 const PACK_ID = 'pack_c8_random_biome_landmarks';
 const PACK_DOMAIN = 'biomes';
@@ -344,7 +351,7 @@ const LANDMARK_ENTRIES = Object.freeze(
   RANDOM_BIOME_LANDMARK_SPECS.map((spec) => upgradeLandmarkPart2Entry(upgradeLandmarkPart1Entry(createLandmarkEntry(spec))))
 );
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: 1,
   packId: PACK_ID,
   packVersion: '1.0.0',
@@ -396,5 +403,15 @@ export const pack = Object.freeze({
   },
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c8_lnd_alpine_shepherd_fold: Object.freeze({ mod: _p6bMod0, vs: 0.022, span: Object.freeze([104, 82, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -0.957, y: 0, z: -0.825 }), max: Object.freeze({ x: 0.957, y: 1.496, z: 0.825 }) }) }),
+  c8_lnd_battlefield_stele_grove: Object.freeze({ mod: _p6bMod1, vs: 0.028, span: Object.freeze([96, 82, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -1.19, y: 0, z: -1.19 }), max: Object.freeze({ x: 1.19, y: 2.1, z: 1.19 }) }) }),
+  c8_lnd_cliff_wild_beehive: Object.freeze({ mod: _p6bMod2, vs: 0.016, span: Object.freeze([92, 102, 84]), bounds: Object.freeze({ min: Object.freeze({ x: -0.552, y: 0, z: -0.464 }), max: Object.freeze({ x: 0.552, y: 1.536, z: 0.464 }) }) }),
+  c8_lnd_half_buried_bronze_bell: Object.freeze({ mod: _p6bMod3, vs: 0.026, span: Object.freeze([92, 74, 92]), bounds: Object.freeze({ min: Object.freeze({ x: -1.053, y: 0, z: -1.053 }), max: Object.freeze({ x: 1.053, y: 1.742, z: 1.053 }) }) }),
+  c8_lnd_rotted_siege_frame: Object.freeze({ mod: _p6bMod4, vs: 0.03, span: Object.freeze([104, 84, 118]), bounds: Object.freeze({ min: Object.freeze({ x: -1.335, y: 0, z: -1.575 }), max: Object.freeze({ x: 1.335, y: 2.37, z: 1.575 }) }) }),
+  c8_lnd_snowridge_wayfinder_cairn: Object.freeze({ mod: _p6bMod5, vs: 0.016, span: Object.freeze([104, 128, 100]), bounds: Object.freeze({ min: Object.freeze({ x: -0.664, y: 0, z: -0.64 }), max: Object.freeze({ x: 0.664, y: 1.984, z: 0.64 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

@@ -18,7 +18,10 @@
  * - 4 Ironthorn slate-wool and crimson-trimmed watch banners (clothParts strictly pin: 'top' or 'left')
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic material surface alignment: docs/architecture_research/semantic_material_table.json
+const GRANITE_PAINT = paint('ashlar', 0x4e5561);
+const SLATE_PAINT = paint('tile', 0x3f4854);
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 const VS = 1 / 16;
@@ -406,10 +409,7 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
 
 function pickGranite(x, y, z, coarse) {
   if (coarse) return 0x4e5561;
-  const band = Math.floor(y / 6);
-  const block = Math.floor((x + z + (band & 1) * 5) / 10);
-  if (y % 6 === 0) return 0x3d434d;
-  return (band + block) % 3 === 0 ? 0x3d434d : 0x4e5561;
+  return GRANITE_PAINT(x, y, z);
 }
 
 function setBandedGranite(g, x0, y0, z0, x1, y1, z1, coarse) {
@@ -430,7 +430,7 @@ function setBandedGranite(g, x0, y0, z0, x1, y1, z1, coarse) {
 
 function pickSlate(y, coarse) {
   if (coarse) return 0x3f4854;
-  return y % 3 === 0 ? 0x2f3640 : 0x3f4854;
+  return SLATE_PAINT(0, y, 0);
 }
 
 function addWatchWindow(g, face, plane, uCenter, yBot, w, h, coarse, glassPanes) {

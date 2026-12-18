@@ -122,6 +122,7 @@ export const SKELETON_AVAILABLE_ACTIONS = Object.freeze([
   'backstep',
   'attack_claw_l',
   'attack_claw_r',
+  'attack_charge',
   'hit_flinch',
   'stagger',
   'sleep',
@@ -692,6 +693,7 @@ export const ASSET_ENTRY = Object.freeze({
   ]),
   creatureFamily: CREATURE_FAMILY,
   motionProfile: SKELETON_MOTION_PROFILE,
+  motionFit: SKELETON_MOTION_FIT,
   availableActions: SKELETON_AVAILABLE_ACTIONS,
   createInstance,
   buildVisual(ctx = {}) {

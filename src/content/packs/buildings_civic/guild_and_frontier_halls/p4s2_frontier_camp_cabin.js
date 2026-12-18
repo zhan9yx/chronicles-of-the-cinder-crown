@@ -1,25 +1,24 @@
 /**
  * @file src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_frontier_camp_cabin.js
- * Phase 4 (Wave P4B04 Seat neon03) Building Upgrade:
+ * Phase 4 (Wave P4B04) / Unified Variant B 0.0625m Architectural Upgrade:
  * `c6_guild_frontier_camp_cabin` - Frontier Camp Log Cabin (边疆开拓营地木屋).
  *
- * Architectural & Engineering Guarantees:
+ * Architectural & Engineering Guarantees (6.25cm micro-voxel craft):
  *  - Authentic 2-story notched red-pine round-log frontier guild cabin grounded flush at y = 0
  *    (`bufMinY === 0`, `groundOffsetY === 0` on both LOD0 and LOD1):
  *    fieldstone foundation plinth & dado with +Z/-Z stepped approaches,
  *    interlocking projecting notched corner log ends (`十字井干木头`),
  *    covered +Z timber veranda porch with stacked firewood rack & ranger map counter,
- *    massive West fieldstone fireplace with continuous hollow chimney flue to y = 112,
+ *    massive West fieldstone fireplace with continuous hollow chimney flue,
  *    East covered firewood & gear lean-to shed,
- *    steep solid overlapping cedar-shingle gable roof with twin East/West lookout dormers,
+ *    steep solid overlapping cedar-shingle gable roof with ArchitecturalRelief stepped piers,
+ *    gable framing, and arched lookout accents,
  *    forest-green louvered-shutter lattice windows (`glassPanes`) on all 4 facades,
  *    and walkable 1F Council/Hearth Hall + 2F Ranger Bunk Loft connected by a wide 1:2 switchback stair.
- *  - Continuous even-aligned 1:2 timber staircase connecting 1F (0.48m) to 2F (3.68m)
- *    with >= 2.8m clear headroom, unobstructed clearBox doorways (zero glass in passages),
- *    `levels_disconnected = false`, `detached_cells = 0`.
+ *  - Continuous 1:2 timber staircase connecting 1F (0.50m) to 2F (3.625m)
+ *    with unobstructed clearBox doorways (zero glass in passages), `levels_disconnected = false`.
  *  - Two separable movable child submeshes (`cabin_dispatch_shutter` actuator,
- *    `cabin_guild_signboard` oscillate) with strictly local vertices around pivot (zero double offset),
- *    `position`/`pivot`/`rotation`/`isBone`, and `buf.name = buf.materialKey`.
+ *    `cabin_guild_signboard` oscillate) with strictly local vertices around pivot (zero double offset).
  *  - Top-level lazy static exports (`entryId`, `spec`, `facadePlan`, `interiorMeta`, `atomicSpec`,
  *    `furnishingMeta`, `kineticParts`, `build`) passing `readAtomicSpec(entry)` without calling `build()`.
  */
@@ -32,40 +31,44 @@ import {
   paint,
   finish,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c6_guild_frontier_camp_cabin';
 
-// Exact grid lattice & even-aligned architectural datums
-const VS = 0.08; // 0.08m voxel scale (12.5 cells/m)
-const GRID_W = 136; // 10.88m X
-const GRID_H = 124; // 9.92m Y
-const GRID_D = 156; // 12.48m Z
+// Exact 0.0625m grid lattice (scaled x1.28 from 0.08m)
+const VS = 0.0625; // 6.25cm voxel scale (16 cells/m)
+const GRID_W = 174; // 10.875m X
+const GRID_H = 160; // 10.00m Y
+const GRID_D = 200; // 12.50m Z
 
-// Main cabin outer log-wall envelope (even-aligned for clean LOD1 downsampling)
-const PLAN_A = 20;
-const PLAN_B = 116;
-const PLAN_C = 20;
-const PLAN_D = 116;
-const MID_X = 68;
-const MID_Z = 68;
-const WALL_T = 4;
+// Main cabin outer log-wall envelope
+const PLAN_A = 26;
+const PLAN_B = 148;
+const PLAN_C = 26;
+const PLAN_D = 148;
+const MID_X = 87;
+const MID_Z = 87;
+const WALL_T = 5;
 
 // Outer occupied footprint extremes (strictly occupied by chimney, lean-to & steps -> exact tight bbox)
-// X spans 10..126 (center = 68.5), Z spans 12..144 (center = 78.5), Y spans 0..115
-const EXT_X0 = 10;
-const EXT_X1 = 126;
-const EXT_Z0 = 12;
-const EXT_Z1 = 144;
-const STATIC_CX = (EXT_X0 + EXT_X1 + 1) * 0.5; // 68.5
-const STATIC_CZ = (EXT_Z0 + EXT_Z1 + 1) * 0.5; // 78.5
+const EXT_X0 = 13;
+const EXT_X1 = 161;
+const EXT_Z0 = 15;
+const EXT_Z1 = 184;
+const STATIC_CX = (EXT_X0 + EXT_X1 + 1) * 0.5;
+const STATIC_CZ = (EXT_Z0 + EXT_Z1 + 1) * 0.5;
 
-// Vertical levels (all even-aligned, bufMinY === 0, groundOffsetY === 0)
+// Vertical levels (bufMinY === 0, groundOffsetY === 0)
 const GRADE = 0;
-const FLOOR1_TOP = 6; // 0.48m oak cabin & porch deck
-const FLOOR2_SLAB_Y0 = 44;
-const FLOOR2_SLAB_Y1 = 45;
-const FLOOR2_TOP = 46; // 3.68m 2F ranger bunk & lookout loft (3.04m clear 1F)
-const PLATE = 76; // 6.08m gable eave plate (2.40m side wall, 5.20m gable ridge height)
+const FLOOR1_TOP = 8; // 0.50m oak cabin & porch deck
+const FLOOR2_SLAB_Y0 = 56;
+const FLOOR2_SLAB_Y1 = 57;
+const FLOOR2_TOP = 58; // 3.625m 2F ranger bunk & lookout loft (3.00m clear 1F)
+const PLATE = 97; // 6.0625m gable eave plate
 
 // Material keys
 const MAT_METAL = 'forged_metal';
@@ -114,23 +117,23 @@ export const facadePlan = Object.freeze({
   plate: PLATE,
 });
 
-const STORY1_M = +((FLOOR2_SLAB_Y0 - FLOOR1_TOP) * VS).toFixed(4); // 3.04m
-const STORY2_M = +((PLATE - FLOOR2_TOP) * VS).toFixed(4); // 2.40m
+const STORY1_M = +((FLOOR2_SLAB_Y0 - FLOOR1_TOP) * VS).toFixed(4); // 3.00m
+const STORY2_M = +((PLATE - FLOOR2_TOP) * VS).toFixed(4); // 2.4375m
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
   doorClearanceMeters: Object.freeze({
-    width: +(20 * VS).toFixed(4), // 1.60m
-    height: +(30 * VS).toFixed(4), // 2.40m
+    width: +(26 * VS).toFixed(4), // 1.625m
+    height: +(38 * VS).toFixed(4), // 2.375m
   }),
   doorBaseY: toStaticY(FLOOR1_TOP),
   door: Object.freeze({
     cellX: MID_X,
     cellY: FLOOR1_TOP,
     cellZ: PLAN_D,
-    widthCells: 20,
-    heightCells: 30,
+    widthCells: 26,
+    heightCells: 38,
   }),
   footprintMeters: Object.freeze([
     +((EXT_X1 - EXT_X0 + 1) * VS).toFixed(4),
@@ -150,7 +153,7 @@ export const interiorMeta = Object.freeze({
       name: '南向木檐廊、劈柴垛与巡林地图台',
       floor: 0,
       floorY: toStaticY(FLOOR1_TOP),
-      ceilingM: +((42 - FLOOR1_TOP) * VS).toFixed(4),
+      ceilingM: +((54 - FLOOR1_TOP) * VS).toFixed(4),
       kind: 'covered_porch',
     }),
     Object.freeze({
@@ -171,7 +174,7 @@ export const kineticParts = Object.freeze([
     mode: 'actuator',
     travel: 'rotate',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toStaticX(96), toStaticY(24), toStaticZ(PLAN_D + 2)]),
+    pivot: Object.freeze([toStaticX(123), toStaticY(31), toStaticZ(PLAN_D + 3)]),
     angleRad: 1.45,
     speed: 1.2,
   }),
@@ -179,7 +182,7 @@ export const kineticParts = Object.freeze([
     node: GUILD_SIGN_NODE,
     mode: 'oscillate',
     axis: Object.freeze([1, 0, 0]),
-    pivot: Object.freeze([toStaticX(MID_X + 0.5), toStaticY(38), toStaticZ(136)]),
+    pivot: Object.freeze([toStaticX(MID_X + 0.5), toStaticY(49), toStaticZ(174)]),
     amplitude: 0.22,
     speed: 0.8,
   }),
@@ -195,33 +198,33 @@ export const furnishingMeta = Object.freeze({
     Object.freeze({
       id: 'dispatch_shutter_socket',
       part: DISPATCH_SHUTTER_NODE,
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(96), y: toStaticY(FLOOR1_TOP), z: toStaticZ(PLAN_D + 8) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(96), y: toStaticY(24), z: toStaticZ(PLAN_D + 2) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(96), y: toStaticY(FLOOR1_TOP), z: toStaticZ(PLAN_D + 10) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(123), y: toStaticY(FLOOR1_TOP), z: toStaticZ(PLAN_D + 10) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(123), y: toStaticY(31), z: toStaticZ(PLAN_D + 3) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(123), y: toStaticY(FLOOR1_TOP), z: toStaticZ(PLAN_D + 13) }) }),
     }),
     Object.freeze({
       id: 'ranger_map_table_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(64), y: toStaticY(FLOOR1_TOP), z: toStaticZ(82) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(64), y: toStaticY(FLOOR1_TOP + 9), z: toStaticZ(68) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(64), y: toStaticY(FLOOR1_TOP), z: toStaticZ(84) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(82), y: toStaticY(FLOOR1_TOP), z: toStaticZ(105) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(82), y: toStaticY(FLOOR1_TOP + 12), z: toStaticZ(87) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(82), y: toStaticY(FLOOR1_TOP), z: toStaticZ(108) }) }),
     }),
     Object.freeze({
       id: 'quartermaster_chest_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(36), y: toStaticY(FLOOR1_TOP), z: toStaticZ(40) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(36), y: toStaticY(FLOOR1_TOP + 7), z: toStaticZ(31) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(40), y: toStaticY(FLOOR1_TOP), z: toStaticZ(42) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(46), y: toStaticY(FLOOR1_TOP), z: toStaticZ(51) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(46), y: toStaticY(FLOOR1_TOP + 9), z: toStaticZ(40) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(51), y: toStaticY(FLOOR1_TOP), z: toStaticZ(54) }) }),
     }),
     Object.freeze({
       id: 'cabin_hearth_light_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(32), y: toStaticY(FLOOR1_TOP), z: toStaticZ(66) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(22), y: toStaticY(FLOOR1_TOP + 6), z: toStaticZ(66) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(34), y: toStaticY(FLOOR1_TOP), z: toStaticZ(66) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(41), y: toStaticY(FLOOR1_TOP), z: toStaticZ(84) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(28), y: toStaticY(FLOOR1_TOP + 8), z: toStaticZ(84) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(44), y: toStaticY(FLOOR1_TOP), z: toStaticZ(84) }) }),
     }),
     Object.freeze({
       id: 'ranger_loft_bunk_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(44), y: toStaticY(FLOOR2_TOP), z: toStaticZ(44) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(36), y: toStaticY(FLOOR2_TOP + 6), z: toStaticZ(34) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(48), y: toStaticY(FLOOR2_TOP), z: toStaticZ(46) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(56), y: toStaticY(FLOOR2_TOP), z: toStaticZ(56) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(46), y: toStaticY(FLOOR2_TOP + 8), z: toStaticZ(44) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(61), y: toStaticY(FLOOR2_TOP), z: toStaticZ(59) }) }),
     }),
   ]),
 });
@@ -236,14 +239,14 @@ export const atomicSpec = Object.freeze({
       domain: 'guild',
       node: DISPATCH_SHUTTER_NODE,
       socket: 'dispatch_shutter_socket',
-      at: Object.freeze([toStaticX(96), toStaticY(24), toStaticZ(PLAN_D + 2)]),
+      at: Object.freeze([toStaticX(123), toStaticY(31), toStaticZ(PLAN_D + 3)]),
     }),
     Object.freeze({
       id: 'ranger_map_table_station',
       kind: 'station',
       domain: 'planning',
       socket: 'ranger_map_table_socket',
-      at: Object.freeze([toStaticX(64), toStaticY(FLOOR1_TOP + 9), toStaticZ(68)]),
+      at: Object.freeze([toStaticX(82), toStaticY(FLOOR1_TOP + 12), toStaticZ(87)]),
     }),
     Object.freeze({
       id: 'quartermaster_provision_storage',
@@ -251,20 +254,20 @@ export const atomicSpec = Object.freeze({
       slots: 12,
       accepts: Object.freeze(['ration', 'pelt', 'tool', 'supply']),
       socket: 'quartermaster_chest_socket',
-      at: Object.freeze([toStaticX(36), toStaticY(FLOOR1_TOP + 7), toStaticZ(31)]),
+      at: Object.freeze([toStaticX(46), toStaticY(FLOOR1_TOP + 9), toStaticZ(40)]),
     }),
     Object.freeze({
       id: 'cabin_hearth_light',
       kind: 'light',
       socket: 'cabin_hearth_light_socket',
-      at: Object.freeze([toStaticX(22), toStaticY(FLOOR1_TOP + 6), toStaticZ(66)]),
+      at: Object.freeze([toStaticX(28), toStaticY(FLOOR1_TOP + 8), toStaticZ(84)]),
     }),
     Object.freeze({
       id: 'ranger_loft_rest_station',
       kind: 'station',
       domain: 'rest',
       socket: 'ranger_loft_bunk_socket',
-      at: Object.freeze([toStaticX(36), toStaticY(FLOOR2_TOP + 6), toStaticZ(34)]),
+      at: Object.freeze([toStaticX(46), toStaticY(FLOOR2_TOP + 8), toStaticZ(44)]),
     }),
   ]),
 });
@@ -311,8 +314,8 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = null) {
 // Helper: wrought-iron cabin wall lantern with >= 2x2x2 emissive_glow core
 function placeCabinLantern(g, x, y, z, ironFn, brassFn, glowHex) {
   fillBox(g, x - 1, y - 2, z - 1, x + 1, y - 1, z + 1, ironFn, MAT_METAL);
-  fillBox(g, x - 1, y, z - 1, x + 1, y + 2, z + 1, glowHex, MAT_GLOW);
-  fillBox(g, x - 1, y + 3, z - 1, x + 1, y + 4, z + 1, brassFn, MAT_METAL);
+  fillBox(g, x - 1, y, z - 1, x + 1, y + 3, z + 1, glowHex, MAT_GLOW);
+  fillBox(g, x - 1, y + 4, z - 1, x + 1, y + 5, z + 1, brassFn, MAT_METAL);
 }
 
 // Helper: recessed shuttered log-cabin lattice window along Z-wall
@@ -329,21 +332,21 @@ function carveCabinWindowZ(g, opts) {
   fillBox(g, wx - halfW - 2, wy + height + 1, zWall, wx + halfW + 2, wy + height + 2, zWall + dirZ * 2, logDarkFn);
 
   // Hinged forest-green louvered shutters flanking the opening
-  const shW = Math.max(3, Math.floor(halfW * 0.65));
+  const shW = Math.max(4, Math.floor(halfW * 0.65));
   fillBox(g, wx - halfW - 2 - shW, wy, zWall + dirZ, wx - halfW - 3, wy + height, zWall + dirZ, shutterFn);
   fillBox(g, wx + halfW + 3, wy, zWall + dirZ, wx + halfW + 2 + shW, wy + height, zWall + dirZ, shutterFn);
 
   if (!isLod1) {
     fillBox(g, wx, wy, zWall, wx, wy + height, zWall, logDarkFn);
     fillBox(g, wx - halfW, wy + Math.floor(height * 0.5), zWall, wx + halfW, wy + Math.floor(height * 0.5), zWall, logDarkFn);
-    fillBox(g, wx - halfW - 2 - shW, wy + 2, zWall + dirZ, wx - halfW - 3, wy + 2, zWall + dirZ, ironFn, MAT_METAL);
-    fillBox(g, wx + halfW + 3, wy + 2, zWall + dirZ, wx + halfW + 2 + shW, wy + 2, zWall + dirZ, ironFn, MAT_METAL);
+    fillBox(g, wx - halfW - 2 - shW, wy + 3, zWall + dirZ, wx - halfW - 3, wy + 3, zWall + dirZ, ironFn, MAT_METAL);
+    fillBox(g, wx + halfW + 3, wy + 3, zWall + dirZ, wx + halfW + 2 + shW, wy + 3, zWall + dirZ, ironFn, MAT_METAL);
   }
 
   glassSpecs.push({
     cellX: wx + 0.5,
     cellY: wy + height * 0.5,
-    cellZ: zWall - dirZ * 1.2,
+    cellZ: zWall - dirZ * 1.4,
     wCells: Math.max(2, halfW * 2 - 1),
     hCells: Math.max(2, height - 1),
     rot: [0, dirZ > 0 ? 0 : +Math.PI.toFixed(6), 0],
@@ -363,19 +366,19 @@ function carveCabinWindowX(g, opts) {
   fillBox(g, xWall, wy, wz + halfD + 1, xWall + dirX, wy + height, wz + halfD + 2, logLightFn);
   fillBox(g, xWall, wy + height + 1, wz - halfD - 2, xWall + dirX * 2, wy + height + 2, wz + halfD + 2, logDarkFn);
 
-  const shD = Math.max(3, Math.floor(halfD * 0.65));
+  const shD = Math.max(4, Math.floor(halfD * 0.65));
   fillBox(g, xWall + dirX, wy, wz - halfD - 2 - shD, xWall + dirX, wy + height, wz - halfD - 3, shutterFn);
   fillBox(g, xWall + dirX, wy, wz + halfD + 3, xWall + dirX, wy + height, wz + halfD + 2 + shD, shutterFn);
 
   if (!isLod1) {
     fillBox(g, xWall, wy, wz, xWall, wy + height, wz, logDarkFn);
     fillBox(g, xWall, wy + Math.floor(height * 0.5), wz - halfD, xWall, wy + Math.floor(height * 0.5), wz + halfD, logDarkFn);
-    fillBox(g, xWall + dirX, wy + 2, wz - halfD - 2 - shD, xWall + dirX, wy + 2, wz - halfD - 3, ironFn, MAT_METAL);
-    fillBox(g, xWall + dirX, wy + 2, wz + halfD + 3, xWall + dirX, wy + 2, wz + halfD + 2 + shD, ironFn, MAT_METAL);
+    fillBox(g, xWall + dirX, wy + 3, wz - halfD - 2 - shD, xWall + dirX, wy + 3, wz - halfD - 3, ironFn, MAT_METAL);
+    fillBox(g, xWall + dirX, wy + 3, wz + halfD + 3, xWall + dirX, wy + 3, wz + halfD + 2 + shD, ironFn, MAT_METAL);
   }
 
   glassSpecs.push({
-    cellX: xWall - dirX * 1.2,
+    cellX: xWall - dirX * 1.4,
     cellY: wy + height * 0.5,
     cellZ: wz + 0.5,
     wCells: Math.max(2, halfD * 2 - 1),
@@ -500,11 +503,13 @@ function sculptCabin(g, glassSpecs, isLod1) {
   const stoneLight = paint('ashlar', PAL.stoneLight);
   const stoneDark = paint('ashlar', PAL.stoneDark);
   const logMid = paint('timber', PAL.logMid);
+  const logWarm = paint('timber', 0x99643a);
   const logLight = paint('timber', PAL.logLight);
   const logDark = paint('timber', PAL.logDark);
   const chink = paint('plaster', PAL.chink);
   const floorOak = paint('timber', PAL.floorOak);
   const shingle = paint('tile', PAL.shingle);
+  const shingleWarm = paint('tile', 0x674e3b);
   const shingleDark = paint('tile', PAL.shingleDark);
   const shingleRidge = paint('tile', PAL.shingleRidge);
   const shutterGreen = paint('plaster', PAL.shutterGreen);
@@ -512,51 +517,50 @@ function sculptCabin(g, glassSpecs, isLod1) {
   const brassGold = paint('metal', PAL.brassGold);
 
   // =========================================================================
-  // 1. GROUNDED FIELDSTONE FOUNDATION PLINTH (y = 0..6) & +Z/-Z APPROACH STEPS
+  // 1. GROUNDED FIELDSTONE FOUNDATION PLINTH (y = 0..8) & +Z/-Z APPROACH STEPS
   // =========================================================================
-  // Main cabin + covered South porch plinth (x = 18..118, z = 18..138, y = 0..6)
-  fillBox(g, 18, 0, 18, 118, FLOOR1_TOP - 1, 138, foundation);
-  fillBox(g, 19, FLOOR1_TOP, 19, 117, FLOOR1_TOP, 137, floorOak);
+  fillBox(g, 23, 0, 23, 151, FLOOR1_TOP - 1, 177, foundation);
+  fillBox(g, 24, FLOOR1_TOP, 24, 150, FLOOR1_TOP, 176, floorOak);
   // Fieldstone perimeter sill cap
-  fillBox(g, 18, FLOOR1_TOP, 18, 118, FLOOR1_TOP, 19, stoneLight);
-  fillBox(g, 18, FLOOR1_TOP, 137, 118, FLOOR1_TOP, 138, stoneLight);
-  fillBox(g, 18, FLOOR1_TOP, 18, 19, FLOOR1_TOP, 138, stoneLight);
-  fillBox(g, 117, FLOOR1_TOP, 18, 118, FLOOR1_TOP, 138, stoneLight);
+  fillBox(g, 23, FLOOR1_TOP, 23, 151, FLOOR1_TOP, 24, stoneLight);
+  fillBox(g, 23, FLOOR1_TOP, 176, 151, FLOOR1_TOP, 177, stoneLight);
+  fillBox(g, 23, FLOOR1_TOP, 23, 24, FLOOR1_TOP, 177, stoneLight);
+  fillBox(g, 150, FLOOR1_TOP, 23, 151, FLOOR1_TOP, 177, stoneLight);
 
-  // Broad +Z porch entry stairs (z = 139..144 -> grounds EXT_Z1 = 144!)
-  fillBox(g, 54, 0, 139, 82, 5, 140, fieldstone);
-  fillBox(g, 54, 0, 141, 82, 3, 142, fieldstone);
-  fillBox(g, 54, 0, 143, 82, 1, 144, fieldstone);
-  fillBox(g, 50, 0, 139, 53, 7, 144, stoneDark);
-  fillBox(g, 83, 0, 139, 86, 7, 144, stoneDark);
+  // Broad +Z porch entry stairs (z = 178..184 -> grounds EXT_Z1 = 184)
+  fillBox(g, 69, 0, 178, 105, 6, 179, fieldstone);
+  fillBox(g, 69, 0, 180, 105, 4, 181, fieldstone);
+  fillBox(g, 69, 0, 182, 105, 2, 184, fieldstone);
+  fillBox(g, 64, 0, 178, 68, 9, 184, stoneDark);
+  fillBox(g, 106, 0, 178, 110, 9, 184, stoneDark);
 
-  // Rear -Z stone exit stairs (z = 12..17 -> grounds EXT_Z0 = 12!)
-  fillBox(g, 58, 0, 16, 78, 5, 17, fieldstone);
-  fillBox(g, 58, 0, 14, 78, 3, 15, fieldstone);
-  fillBox(g, 58, 0, 12, 78, 1, 13, fieldstone);
+  // Rear -Z stone exit stairs (z = 15..22 -> grounds EXT_Z0 = 15)
+  fillBox(g, 74, 0, 20, 100, 6, 22, fieldstone);
+  fillBox(g, 74, 0, 18, 100, 4, 19, fieldstone);
+  fillBox(g, 74, 0, 15, 100, 2, 17, fieldstone);
 
   // =========================================================================
-  // 2. FIELDSTONE DADO & HORIZONTAL NOTCHED RED-PINE ROUND-LOG WALLS (y=7..76)
+  // 2. FIELDSTONE DADO & HORIZONTAL NOTCHED RED-PINE ROUND-LOG WALLS (y=9..97)
   // =========================================================================
-  // Fieldstone masonry dado base (y = 7..13) & light stone sill cap (y = 14..15)
-  for (let y = FLOOR1_TOP + 1; y <= 13; y += 1) {
+  // Fieldstone masonry dado base (y = 9..17) & light stone sill cap (y = 18..19)
+  for (let y = FLOOR1_TOP + 1; y <= 17; y += 1) {
     const stFn = y % 2 === 0 ? fieldstone : stoneDark;
     fillBox(g, PLAN_A - 1, y, PLAN_D - WALL_T + 1, PLAN_B + 1, y, PLAN_D + 1, stFn);
     fillBox(g, PLAN_A - 1, y, PLAN_C - 1, PLAN_B + 1, y, PLAN_C + WALL_T - 1, stFn);
     fillBox(g, PLAN_A - 1, y, PLAN_C - 1, PLAN_A + WALL_T - 1, y, PLAN_D + 1, stFn);
     fillBox(g, PLAN_B - WALL_T + 1, y, PLAN_C - 1, PLAN_B + 1, y, PLAN_D + 1, stFn);
   }
-  fillBox(g, PLAN_A - 2, 14, PLAN_D - WALL_T + 1, PLAN_B + 2, 15, PLAN_D + 2, stoneLight);
-  fillBox(g, PLAN_A - 2, 14, PLAN_C - 2, PLAN_B + 2, 15, PLAN_C + WALL_T - 1, stoneLight);
-  fillBox(g, PLAN_A - 2, 14, PLAN_C - 2, PLAN_A + WALL_T - 1, 15, PLAN_D + 2, stoneLight);
-  fillBox(g, PLAN_B - WALL_T + 1, 14, PLAN_C - 2, PLAN_B + 2, 15, PLAN_D + 2, stoneLight);
+  fillBox(g, PLAN_A - 2, 18, PLAN_D - WALL_T + 1, PLAN_B + 2, 19, PLAN_D + 2, stoneLight);
+  fillBox(g, PLAN_A - 2, 18, PLAN_C - 2, PLAN_B + 2, 19, PLAN_C + WALL_T - 1, stoneLight);
+  fillBox(g, PLAN_A - 2, 18, PLAN_C - 2, PLAN_A + WALL_T - 1, 19, PLAN_D + 2, stoneLight);
+  fillBox(g, PLAN_B - WALL_T + 1, 18, PLAN_C - 2, PLAN_B + 2, 19, PLAN_D + 2, stoneLight);
 
-  // Stacked Horizontal Round-Log Walls with Interlocking Corner Log Tails (y = 16..PLATE)
-  for (let y = 16; y <= PLATE; y += 1) {
-    const course = (y - 16) % 4;
+  // Stacked Horizontal Round-Log Walls with Interlocking Corner Log Tails (y = 20..PLATE)
+  for (let y = 20; y <= PLATE; y += 1) {
+    const course = (y - 20) % 5;
     const isChink = course === 0;
-    const isCrown = course === 2;
-    const wallFn = isChink ? chink : (isCrown ? logLight : logMid);
+    const isCrown = course === 3;
+    const wallFn = isChink ? chink : (isCrown ? logLight : (course === 1 ? logWarm : logMid));
     const out = isCrown ? 1 : 0;
 
     fillBox(g, PLAN_A, y, PLAN_D - WALL_T + 1, PLAN_B, y, PLAN_D + out, wallFn);
@@ -566,316 +570,348 @@ function sculptCabin(g, glassSpecs, isLod1) {
 
     // Interlocking projecting notched corner log ends (四角交错出头十字井干木头)
     if (!isChink) {
-      const pair = Math.floor((y - 16) / 4) % 2;
-      const tail = 5;
+      const pair = Math.floor((y - 20) / 5) % 2;
+      const tail = 6;
       if (pair === 0) {
-        fillBox(g, PLAN_A - tail, y, PLAN_C, PLAN_A - 1, y, PLAN_C + 3, logDark);
-        fillBox(g, PLAN_B + 1, y, PLAN_C, PLAN_B + tail, y, PLAN_C + 3, logDark);
-        fillBox(g, PLAN_A - tail, y, PLAN_D - 3, PLAN_A - 1, y, PLAN_D, logDark);
-        fillBox(g, PLAN_B + 1, y, PLAN_D - 3, PLAN_B + tail, y, PLAN_D, logDark);
+        fillBox(g, PLAN_A - tail, y, PLAN_C, PLAN_A - 1, y, PLAN_C + 4, logDark);
+        fillBox(g, PLAN_B + 1, y, PLAN_C, PLAN_B + tail, y, PLAN_C + 4, logDark);
+        fillBox(g, PLAN_A - tail, y, PLAN_D - 4, PLAN_A - 1, y, PLAN_D, logDark);
+        fillBox(g, PLAN_B + 1, y, PLAN_D - 4, PLAN_B + tail, y, PLAN_D, logDark);
       } else {
-        fillBox(g, PLAN_A, y, PLAN_C - tail, PLAN_A + 3, y, PLAN_C - 1, logDark);
-        fillBox(g, PLAN_B - 3, y, PLAN_C - tail, PLAN_B, y, PLAN_C - 1, logDark);
-        fillBox(g, PLAN_A, y, PLAN_D + 1, PLAN_A + 3, y, PLAN_D + tail, logDark);
-        fillBox(g, PLAN_B - 3, y, PLAN_D + 1, PLAN_B, y, PLAN_D + tail, logDark);
+        fillBox(g, PLAN_A, y, PLAN_C - tail, PLAN_A + 4, y, PLAN_C - 1, logDark);
+        fillBox(g, PLAN_B - 4, y, PLAN_C - tail, PLAN_B, y, PLAN_C - 1, logDark);
+        fillBox(g, PLAN_A, y, PLAN_D + 1, PLAN_A + 4, y, PLAN_D + tail, logDark);
+        fillBox(g, PLAN_B - 4, y, PLAN_D + 1, PLAN_B, y, PLAN_D + tail, logDark);
       }
     }
   }
 
-  // 2F Ranger Loft Floor Slab (y = 44..46)
+  // 2F Ranger Loft Floor Slab (y = 56..58)
   fillBox(g, PLAN_A + WALL_T, FLOOR2_SLAB_Y0, PLAN_C + WALL_T, PLAN_B - WALL_T, FLOOR2_SLAB_Y1, PLAN_D - WALL_T, logDark);
   fillBox(g, PLAN_A + WALL_T, FLOOR2_TOP, PLAN_C + WALL_T, PLAN_B - WALL_T, FLOOR2_TOP, PLAN_D - WALL_T, floorOak);
 
   // =========================================================================
   // 3. FRONT (+Z) & REAR (-Z) CLEARBOX DOORWAYS & COVERED SOUTH VERANDA PORCH
   // =========================================================================
-  // +Z Main Frontier Cabin Doorway (x = 58..78, y = 7..36, clear 1.60m x 2.40m)
-  g.clearBox(58, FLOOR1_TOP + 1, PLAN_D - WALL_T - 1, 78, 36, PLAN_D + 3);
-  fillBox(g, 55, FLOOR1_TOP + 1, PLAN_D - 1, 57, 38, PLAN_D + 2, logDark);
-  fillBox(g, 79, FLOOR1_TOP + 1, PLAN_D - 1, 81, 38, PLAN_D + 2, logDark);
-  fillBox(g, 54, 37, PLAN_D - 1, 82, 40, PLAN_D + 3, logDark);
-  fillBox(g, 56, 38, PLAN_D + 3, 80, 39, PLAN_D + 3, brassGold, MAT_METAL);
+  // +Z Main Frontier Cabin Doorway (x = 74..100, y = 9..46, clear 1.625m x 2.375m)
+  g.clearBox(74, FLOOR1_TOP + 1, PLAN_D - WALL_T - 1, 100, 46, PLAN_D + 3);
+  fillBox(g, 70, FLOOR1_TOP + 1, PLAN_D - 1, 73, 48, PLAN_D + 2, logDark);
+  fillBox(g, 101, FLOOR1_TOP + 1, PLAN_D - 1, 104, 48, PLAN_D + 2, logDark);
+  fillBox(g, 69, 47, PLAN_D - 1, 105, 51, PLAN_D + 3, logDark);
+  fillBox(g, 72, 48, PLAN_D + 3, 102, 50, PLAN_D + 3, brassGold, MAT_METAL);
 
-  // -Z Rear Cabin Service Doorway (x = 60..76, y = 7..34)
-  g.clearBox(60, FLOOR1_TOP + 1, PLAN_C - 3, 76, 34, PLAN_C + WALL_T + 1);
-  fillBox(g, 57, FLOOR1_TOP + 1, PLAN_C - 2, 59, 36, PLAN_C + 1, logDark);
-  fillBox(g, 77, FLOOR1_TOP + 1, PLAN_C - 2, 79, 36, PLAN_C + 1, logDark);
-  fillBox(g, 56, 35, PLAN_C - 3, 80, 38, PLAN_C + 1, logDark);
+  // -Z Rear Cabin Service Doorway (x = 77..97, y = 9..44)
+  g.clearBox(77, FLOOR1_TOP + 1, PLAN_C - 3, 97, 44, PLAN_C + WALL_T + 1);
+  fillBox(g, 73, FLOOR1_TOP + 1, PLAN_C - 2, 76, 46, PLAN_C + 1, logDark);
+  fillBox(g, 98, FLOOR1_TOP + 1, PLAN_C - 2, 101, 46, PLAN_C + 1, logDark);
+  fillBox(g, 72, 45, PLAN_C - 3, 102, 49, PLAN_C + 1, logDark);
 
-  // Covered South Timber Veranda Porch (x = 20..116, z = 117..136)
-  for (const px of [21, 51, 85, 115]) {
-    fillBox(g, px - 1, FLOOR1_TOP + 1, 134, px + 1, 41, 136, logDark);
-    fillBox(g, px - 2, FLOOR1_TOP + 1, 133, px + 2, FLOOR1_TOP + 4, 137, fieldstone);
+  // Covered South Timber Veranda Porch (x = 26..148, z = 149..174)
+  for (const px of [27, 65, 109, 147]) {
+    fillBox(g, px - 1, FLOOR1_TOP + 1, 172, px + 1, 52, 174, logDark);
+    if (!isLod1) {
+      const porchFrame = wallFrame(g, 'front', 173);
+      steppedPier(porchFrame, { center: px, base: FLOOR1_TOP + 1, spring: FLOOR1_TOP + 16, half: 2, stone: fieldstone, trim: stoneLight });
+    } else {
+      fillBox(g, px - 2, FLOOR1_TOP + 1, 171, px + 2, FLOOR1_TOP + 5, 175, fieldstone);
+    }
   }
-  // Porch top crossbeam & diagonal timber braces
-  fillBox(g, 20, 40, 133, 116, 42, 137, logDark);
-  fillBox(g, 20, 40, 117, 22, 42, 136, logDark);
-  fillBox(g, 114, 40, 117, 116, 42, 136, logDark);
-  // Porch timber railings (flanking center entrance x=54..82)
-  fillBox(g, 22, FLOOR1_TOP + 7, 134, 50, FLOOR1_TOP + 9, 136, logLight);
-  fillBox(g, 86, FLOOR1_TOP + 7, 134, 114, FLOOR1_TOP + 9, 136, logLight);
-  for (const bx of [28, 35, 42, 92, 99, 106]) {
-    fillBox(g, bx, FLOOR1_TOP + 1, 135, bx + 1, FLOOR1_TOP + 7, 135, logDark);
+  // Porch top crossbeam & side tie-beams
+  fillBox(g, 26, 51, 171, 148, 54, 175, logDark);
+  fillBox(g, 26, 51, 149, 28, 54, 174, logDark);
+  fillBox(g, 146, 51, 149, 148, 54, 174, logDark);
+  // Porch timber railings (flanking center entrance x=69..105)
+  fillBox(g, 28, FLOOR1_TOP + 9, 172, 64, FLOOR1_TOP + 11, 174, logLight);
+  fillBox(g, 110, FLOOR1_TOP + 9, 172, 146, FLOOR1_TOP + 11, 174, logLight);
+  for (const bx of [36, 45, 54, 118, 127, 136]) {
+    fillBox(g, bx, FLOOR1_TOP + 1, 173, bx + 1, FLOOR1_TOP + 9, 173, logDark);
   }
-  // Solid sloped cedar-shingle porch lean-to roof (y = 42..51, 2-cell thick overlap)
-  for (let step = 0; step < 10; step += 1) {
-    const sy = 42 + step;
-    const sz1 = 138 - step * 2;
-    const sz0 = Math.max(PLAN_D, sz1 - 3);
-    fillBox(g, 18, sy, sz0, 118, sy + 1, sz1, step % 2 === 0 ? shingle : shingleDark);
+  // Solid sloped cedar-shingle porch lean-to roof (y = 54..66)
+  for (let step = 0; step < 13; step += 1) {
+    const sy = 54 + step;
+    const sz1 = 177 - step * 2;
+    const sz0 = Math.max(PLAN_D, sz1 - 4);
+    fillBox(g, 23, sy, sz0, 151, sy + 1, sz1, step % 2 === 0 ? shingle : shingleDark);
   }
-  // Iron bracket under porch beam supporting the swinging guild signboard (x = 68, y = 39..41, z = 136)
-  fillBox(g, MID_X - 4, 39, 135, MID_X + 4, 40, 137, iron, MAT_METAL);
+  // Iron bracket under porch beam supporting the swinging guild signboard
+  fillBox(g, MID_X - 5, 50, 173, MID_X + 5, 51, 175, iron, MAT_METAL);
 
   // Under-porch Frontier Props: Stacked Split Firewood Rack (West) & Ranger Map/Barrel Counter (East)
-  fillBox(g, 25, FLOOR1_TOP + 1, 119, 45, FLOOR1_TOP + 10, 125, logMid);
-  for (let fx = 26; fx <= 44; fx += 3) {
-    fillBox(g, fx, FLOOR1_TOP + 2, 125, fx + 1, FLOOR1_TOP + 9, 126, logLight);
+  fillBox(g, 32, FLOOR1_TOP + 1, 152, 58, FLOOR1_TOP + 13, 160, logMid);
+  for (let fx = 33; fx <= 56; fx += 4) {
+    fillBox(g, fx, FLOOR1_TOP + 2, 160, fx + 1, FLOOR1_TOP + 11, 161, logLight);
   }
-  fillBox(g, 24, FLOOR1_TOP + 1, 119, 25, FLOOR1_TOP + 12, 126, logDark);
-  fillBox(g, 45, FLOOR1_TOP + 1, 119, 46, FLOOR1_TOP + 12, 126, logDark);
-  // East porch dispatch cabinet frame (behind kinetic dispatch shutter at x = 96, y = 24, z = 118)
-  fillBox(g, 90, 16, PLAN_D + 1, 102, 32, PLAN_D + 2, logDark);
-  fillBox(g, 92, 18, PLAN_D + 1, 100, 30, PLAN_D + 1, chink);
+  fillBox(g, 31, FLOOR1_TOP + 1, 152, 32, FLOOR1_TOP + 15, 161, logDark);
+  fillBox(g, 58, FLOOR1_TOP + 1, 152, 59, FLOOR1_TOP + 15, 161, logDark);
+  // East porch dispatch cabinet frame (behind kinetic dispatch shutter at x = 123, y = 31, z = PLAN_D + 3)
+  fillBox(g, 115, 20, PLAN_D + 1, 131, 41, PLAN_D + 3, logDark);
+  fillBox(g, 118, 23, PLAN_D + 1, 128, 38, PLAN_D + 2, chink);
   // East porch marching water barrel
-  fillBox(g, 106, FLOOR1_TOP + 1, 121, 112, FLOOR1_TOP + 10, 127, logMid);
-  fillBox(g, 106, FLOOR1_TOP + 3, 121, 112, FLOOR1_TOP + 3, 127, iron, MAT_METAL);
-  fillBox(g, 106, FLOOR1_TOP + 8, 121, 112, FLOOR1_TOP + 8, 127, iron, MAT_METAL);
+  fillBox(g, 136, FLOOR1_TOP + 1, 155, 143, FLOOR1_TOP + 13, 163, logMid);
+  fillBox(g, 136, FLOOR1_TOP + 4, 155, 143, FLOOR1_TOP + 4, 163, iron, MAT_METAL);
+  fillBox(g, 136, FLOOR1_TOP + 10, 155, 143, FLOOR1_TOP + 10, 163, iron, MAT_METAL);
 
   // =========================================================================
-  // 4. WEST MASSIVE FIELDSTONE FIREPLACE & CONTINUOUS HOLLOW CHIMNEY (y=0..115)
+  // 4. WEST MASSIVE FIELDSTONE FIREPLACE & CONTINUOUS HOLLOW CHIMNEY (y=0..147)
   // =========================================================================
-  // Grounded chimney footing & lower breast (x = 10..24, z = 56..78, y = 0..48 -> grounds EXT_X0 = 10!)
-  fillBox(g, EXT_X0, 0, 56, 24, 48, 78, fieldstone);
-  fillBox(g, EXT_X0, 0, 56, EXT_X0 + 1, 20, 78, stoneDark);
-  // Tapered upper stone chimney stack rising to y = 111
-  fillBox(g, 11, 49, 59, 21, 80, 75, fieldstone);
-  fillBox(g, 12, 81, 61, 20, 111, 73, stoneDark);
-  fillBox(g, 11, 110, 60, 21, 111, 74, stoneLight);
-  // Carve interior 1F fireplace firebox & continuous hollow smoke flue (y = 8..112)
-  g.clearBox(15, FLOOR1_TOP + 2, 62, 25, FLOOR1_TOP + 16, 72);
-  g.clearBox(14, FLOOR1_TOP + 14, 65, 18, 112, 69);
-  // Glowing hearth ember logs (>= 3x3x3 emissive_glow) & stone mantelpiece
-  fillBox(g, 17, FLOOR1_TOP + 2, 65, 20, FLOOR1_TOP + 5, 69, PAL.emberGlow, MAT_GLOW);
-  fillBox(g, 20, FLOOR1_TOP + 17, 58, 26, FLOOR1_TOP + 19, 76, logDark);
-  // Chimney crown piers & forged-iron spark hood (y = 112..115)
-  fillBox(g, 12, 112, 61, 13, 113, 62, stoneLight);
-  fillBox(g, 19, 112, 61, 20, 113, 62, stoneLight);
-  fillBox(g, 12, 112, 72, 13, 113, 73, stoneLight);
-  fillBox(g, 19, 112, 72, 20, 113, 73, stoneLight);
-  fillBox(g, 11, 114, 60, 21, 115, 74, iron, MAT_METAL);
-
-  // =========================================================================
-  // 5. EAST COVERED FIREWOOD & GEAR LEAN-TO SHED (x = 117..126 -> grounds EXT_X1 = 126!)
-  // =========================================================================
-  fillBox(g, 117, 0, 48, EXT_X1, FLOOR1_TOP, 88, foundation);
-  fillBox(g, 124, FLOOR1_TOP + 1, 49, 125, 31, 50, logDark);
-  fillBox(g, 124, FLOOR1_TOP + 1, 86, 125, 31, 87, logDark);
-  // Stacked split-log cordwood under East lean-to
-  fillBox(g, 118, FLOOR1_TOP + 1, 54, 123, FLOOR1_TOP + 14, 82, logMid);
-  for (let fz = 56; fz <= 80; fz += 4) {
-    fillBox(g, 123, FLOOR1_TOP + 2, fz, 124, FLOOR1_TOP + 12, fz + 1, logLight);
+  fillBox(g, EXT_X0, 0, 72, 31, 61, 100, fieldstone);
+  fillBox(g, EXT_X0, 0, 72, EXT_X0 + 2, 26, 100, stoneDark);
+  if (!isLod1) {
+    const chimFrame = wallFrame(g, 'left', EXT_X0 + 4);
+    steppedPier(chimFrame, { center: 76, base: 1, spring: 56, half: 2, stone: stoneDark, trim: stoneLight });
+    steppedPier(chimFrame, { center: 96, base: 1, spring: 56, half: 2, stone: stoneDark, trim: stoneLight });
   }
-  // Solid sloped shingle lean-to roof (y = 31..38)
-  for (let step = 0; step < 6; step += 1) {
-    const sy = 31 + step;
-    const sx1 = 126 - step;
-    fillBox(g, Math.max(PLAN_B, sx1 - 3), sy, 46, sx1, sy + 1, 90, step % 2 === 0 ? shingle : shingleDark);
+  // Tapered upper stone chimney stack rising to y = 142
+  fillBox(g, 14, 62, 76, 27, 102, 96, fieldstone);
+  fillBox(g, 15, 103, 78, 26, 142, 94, stoneDark);
+  fillBox(g, 14, 140, 77, 27, 142, 95, stoneLight);
+  // Carve interior 1F fireplace firebox & continuous hollow smoke flue (y = 10..143)
+  g.clearBox(19, FLOOR1_TOP + 2, 79, 32, FLOOR1_TOP + 20, 92);
+  g.clearBox(18, FLOOR1_TOP + 18, 83, 23, 143, 89);
+  // Glowing hearth ember logs & stone mantelpiece
+  fillBox(g, 22, FLOOR1_TOP + 2, 83, 26, FLOOR1_TOP + 6, 89, PAL.emberGlow, MAT_GLOW);
+  fillBox(g, 26, FLOOR1_TOP + 21, 74, 33, FLOOR1_TOP + 24, 97, logDark);
+  // Chimney crown piers & forged-iron spark hood (y = 143..147)
+  fillBox(g, 15, 143, 78, 17, 145, 80, stoneLight);
+  fillBox(g, 24, 143, 78, 26, 145, 80, stoneLight);
+  fillBox(g, 15, 143, 92, 17, 145, 94, stoneLight);
+  fillBox(g, 24, 143, 92, 26, 145, 94, stoneLight);
+  fillBox(g, 14, 146, 77, 27, 147, 95, iron, MAT_METAL);
+
+  // =========================================================================
+  // 5. EAST COVERED FIREWOOD & GEAR LEAN-TO SHED (x = 149..161 -> grounds EXT_X1 = 161)
+  // =========================================================================
+  fillBox(g, 149, 0, 61, EXT_X1, FLOOR1_TOP, 113, foundation);
+  fillBox(g, 159, FLOOR1_TOP + 1, 63, 160, 40, 64, logDark);
+  fillBox(g, 159, FLOOR1_TOP + 1, 110, 160, 40, 111, logDark);
+  // Stacked split-log cordwood under East lean-to
+  fillBox(g, 151, FLOOR1_TOP + 1, 69, 157, FLOOR1_TOP + 18, 105, logMid);
+  for (let fz = 72; fz <= 102; fz += 5) {
+    fillBox(g, 157, FLOOR1_TOP + 2, fz, 159, FLOOR1_TOP + 15, fz + 1, logLight);
+  }
+  // Solid sloped shingle lean-to roof (y = 40..48)
+  for (let step = 0; step < 8; step += 1) {
+    const sy = 40 + step;
+    const sx1 = 161 - step;
+    fillBox(g, Math.max(PLAN_B, sx1 - 4), sy, 59, sx1, sy + 1, 115, step % 2 === 0 ? shingle : shingleDark);
   }
 
   // =========================================================================
   // 6. 1F INTERIOR FURNISHINGS & 1F -> 2F WIDE 1:2 SWITCHBACK TIMBER STAIRCASE
   // =========================================================================
-  // Central Ranger Expedition Map Table (x = 54..74, z = 62..76) with brass oil lamp
-  fillBox(g, 55, FLOOR1_TOP + 1, 63, 57, FLOOR1_TOP + 7, 65, logDark);
-  fillBox(g, 71, FLOOR1_TOP + 1, 63, 73, FLOOR1_TOP + 7, 65, logDark);
-  fillBox(g, 55, FLOOR1_TOP + 1, 73, 57, FLOOR1_TOP + 7, 75, logDark);
-  fillBox(g, 71, FLOOR1_TOP + 1, 73, 73, FLOOR1_TOP + 7, 75, logDark);
-  fillBox(g, 54, FLOOR1_TOP + 8, 62, 74, FLOOR1_TOP + 9, 76, logLight);
-  fillBox(g, 57, FLOOR1_TOP + 10, 65, 71, FLOOR1_TOP + 10, 73, chink);
-  fillBox(g, 63, FLOOR1_TOP + 11, 68, 65, FLOOR1_TOP + 13, 70, PAL.lanternGlow, MAT_GLOW);
-  fillBox(g, 63, FLOOR1_TOP + 14, 68, 65, FLOOR1_TOP + 14, 70, brassGold, MAT_METAL);
+  // Central Ranger Expedition Map Table (x = 69..95, z = 79..97) with brass oil lamp
+  fillBox(g, 70, FLOOR1_TOP + 1, 81, 73, FLOOR1_TOP + 9, 83, logDark);
+  fillBox(g, 91, FLOOR1_TOP + 1, 81, 94, FLOOR1_TOP + 9, 83, logDark);
+  fillBox(g, 70, FLOOR1_TOP + 1, 93, 73, FLOOR1_TOP + 9, 96, logDark);
+  fillBox(g, 91, FLOOR1_TOP + 1, 93, 94, FLOOR1_TOP + 9, 96, logDark);
+  fillBox(g, 69, FLOOR1_TOP + 10, 79, 95, FLOOR1_TOP + 12, 97, logLight);
+  fillBox(g, 73, FLOOR1_TOP + 13, 83, 91, FLOOR1_TOP + 13, 93, chink);
+  fillBox(g, 81, FLOOR1_TOP + 14, 87, 83, FLOOR1_TOP + 17, 89, PAL.lanternGlow, MAT_GLOW);
+  fillBox(g, 81, FLOOR1_TOP + 18, 87, 83, FLOOR1_TOP + 18, 89, brassGold, MAT_METAL);
 
   // North-West Quartermaster Provision Chests (storageProfile socket)
-  fillBox(g, 28, FLOOR1_TOP + 1, 26, 44, FLOOR1_TOP + 8, 35, logDark);
-  fillBox(g, 28, FLOOR1_TOP + 5, 26, 44, FLOOR1_TOP + 5, 35, iron, MAT_METAL);
-  fillBox(g, 34, FLOOR1_TOP + 6, 35, 38, FLOOR1_TOP + 7, 36, brassGold, MAT_METAL);
+  fillBox(g, 36, FLOOR1_TOP + 1, 33, 56, FLOOR1_TOP + 10, 45, logDark);
+  fillBox(g, 36, FLOOR1_TOP + 6, 33, 56, FLOOR1_TOP + 6, 45, iron, MAT_METAL);
+  fillBox(g, 44, FLOOR1_TOP + 7, 45, 49, FLOOR1_TOP + 9, 46, brassGold, MAT_METAL);
 
-  // STAIRCASE: 1F (y = 6) -> 2F RANGER LOFT (y = 46), 1:2 Switchback Timber Stair (x = 92..111)
-  // Carve 2F slab stairwell cutout FIRST (leaving z >= 86 uncut for smooth 2F exit!)
-  g.clearBox(92, FLOOR2_SLAB_Y0, 26, 111, FLOOR2_TOP + 30, 85);
-  // Flight 1 (x = 92..101): 20 continuous 1:2 steps climbing North z = 85 -> 46, y = 7 -> 26
-  for (let step = 0; step < 20; step += 1) {
-    const sy = FLOOR1_TOP + 1 + step; // 7..26
-    const sz1 = 85 - step * 2;
+  // STAIRCASE: 1F (y = 8) -> 2F RANGER LOFT (y = 58), 1:2 Switchback Timber Stair (x = 118..142)
+  g.clearBox(118, FLOOR2_SLAB_Y0, 33, 142, FLOOR2_TOP + 36, 109);
+  // Flight 1 (x = 118..130): 25 continuous 1:2 steps climbing North z = 109 -> 60, y = 9 -> 33
+  for (let step = 0; step < 25; step += 1) {
+    const sy = FLOOR1_TOP + 1 + step; // 9..33
+    const sz1 = 109 - step * 2;
     const sz0 = sz1 - 1;
-    fillBox(g, 92, FLOOR1_TOP + 1, sz0, 101, sy, sz1, logDark);
-    fillBox(g, 92, sy, sz0, 101, sy, sz1, floorOak);
+    fillBox(g, 118, FLOOR1_TOP + 1, sz0, 130, sy, sz1, logDark);
+    fillBox(g, 118, sy, sz0, 130, sy, sz1, floorOak);
   }
-  // Mid-Landing (x = 92..111, z = 26..45, y = 7..26)
-  fillBox(g, 92, FLOOR1_TOP + 1, 26, 111, 25, 45, logDark);
-  fillBox(g, 92, 26, 26, 111, 26, 45, floorOak);
-  // Flight 2 (x = 102..111): 20 continuous 1:2 steps climbing South z = 46 -> 85, y = 27 -> 46
-  for (let step = 0; step < 20; step += 1) {
-    const sy = 27 + step; // 27..46
-    const sz0 = 46 + step * 2;
+  // Mid-Landing (x = 118..142, z = 33..59, y = 9..33)
+  fillBox(g, 118, FLOOR1_TOP + 1, 33, 142, 32, 59, logDark);
+  fillBox(g, 118, 33, 33, 142, 33, 59, floorOak);
+  // Flight 2 (x = 131..142): 25 continuous 1:2 steps climbing South z = 60 -> 109, y = 34 -> 58
+  for (let step = 0; step < 25; step += 1) {
+    const sy = 34 + step; // 34..58
+    const sz0 = 60 + step * 2;
     const sz1 = sz0 + 1;
-    fillBox(g, 102, FLOOR1_TOP + 1, sz0, 111, sy, sz1, logDark);
-    fillBox(g, 102, sy, sz0, 111, sy, sz1, floorOak);
+    fillBox(g, 131, FLOOR1_TOP + 1, sz0, 142, sy, sz1, logDark);
+    fillBox(g, 131, sy, sz0, 142, sy, sz1, floorOak);
   }
-  // 2F Timber Stairwell Guardrails (West x=91, North z=25, South of Flight 1 z=86; Flight 2 exit open!)
-  fillBox(g, 91, FLOOR2_TOP + 1, 25, 91, FLOOR2_TOP + 7, 86, logDark);
-  fillBox(g, 91, FLOOR2_TOP + 8, 25, 91, FLOOR2_TOP + 8, 86, logLight);
-  fillBox(g, 91, FLOOR2_TOP + 1, 86, 101, FLOOR2_TOP + 7, 86, logDark);
-  fillBox(g, 91, FLOOR2_TOP + 8, 86, 101, FLOOR2_TOP + 8, 86, logLight);
+  // 2F Timber Stairwell Guardrails (West x=117, South of Flight 1 z=110; Flight 2 exit open!)
+  fillBox(g, 116, FLOOR2_TOP + 1, 32, 117, FLOOR2_TOP + 9, 110, logDark);
+  fillBox(g, 116, FLOOR2_TOP + 10, 32, 117, FLOOR2_TOP + 10, 110, logLight);
+  fillBox(g, 116, FLOOR2_TOP + 1, 110, 130, FLOOR2_TOP + 9, 110, logDark);
+  fillBox(g, 116, FLOOR2_TOP + 10, 110, 130, FLOOR2_TOP + 10, 110, logLight);
 
-  // 2F Ranger Loft Bunk Bed & Lantern Desk (x = 28..44, z = 28..40)
-  fillBox(g, 28, FLOOR2_TOP + 1, 28, 44, FLOOR2_TOP + 6, 38, logDark);
-  fillBox(g, 29, FLOOR2_TOP + 7, 29, 43, FLOOR2_TOP + 8, 37, shutterGreen);
-  fillBox(g, 30, FLOOR2_TOP + 9, 29, 34, FLOOR2_TOP + 10, 37, chink);
-  fillBox(g, 48, FLOOR2_TOP + 1, 28, 56, FLOOR2_TOP + 7, 36, logLight);
-  fillBox(g, 51, FLOOR2_TOP + 8, 31, 53, FLOOR2_TOP + 10, 33, PAL.lanternGlow, MAT_GLOW);
+  // 2F Ranger Loft Bunk Bed & Lantern Desk (x = 36..56, z = 36..51)
+  fillBox(g, 36, FLOOR2_TOP + 1, 36, 56, FLOOR2_TOP + 8, 49, logDark);
+  fillBox(g, 37, FLOOR2_TOP + 9, 37, 55, FLOOR2_TOP + 10, 47, shutterGreen);
+  fillBox(g, 38, FLOOR2_TOP + 11, 37, 44, FLOOR2_TOP + 13, 47, chink);
+  fillBox(g, 61, FLOOR2_TOP + 1, 36, 72, FLOOR2_TOP + 9, 46, logLight);
+  fillBox(g, 65, FLOOR2_TOP + 10, 40, 68, FLOOR2_TOP + 13, 42, PAL.lanternGlow, MAT_GLOW);
 
   // =========================================================================
-  // 7. STEEP SOLID CEDAR-SHINGLE GABLE ROOF (y = 75..114) & TWIN DORMERS
+  // 7. STEEP SOLID CEDAR-SHINGLE GABLE ROOF (y = 95..146) & ARCHITECTURAL RELIEF
   // =========================================================================
-  // Triangular stacked-log gable pediments on +Z (PLAN_D) and -Z (PLAN_C) walls (y = 77..110)
-  const gableHalf = Math.floor((PLAN_B - PLAN_A) * 0.5); // 48
-  const roofRise = 35;
+  const gableHalf = Math.floor((PLAN_B - PLAN_A) * 0.5); // 61
+  const roofRise = 45;
   for (let dy = 0; dy <= roofRise; dy += 1) {
     const sy = PLATE + dy;
     const inset = Math.floor((dy / roofRise) * gableHalf);
     const gx0 = PLAN_A + inset;
     const gx1 = PLAN_B - inset;
     if (gx0 > gx1) break;
-    const gFn = dy % 4 === 0 ? chink : (dy % 2 === 0 ? logLight : logMid);
+    const gFn = dy % 5 === 0 ? chink : (dy % 2 === 0 ? logLight : logMid);
     fillBox(g, gx0, sy, PLAN_D - WALL_T + 1, gx1, sy, PLAN_D, gFn);
     fillBox(g, gx0, sy, PLAN_C, gx1, sy, PLAN_C + WALL_T - 1, gFn);
   }
 
-  // Thick solid overlapping cedar-shingle roof slopes (4-cell eaves overhang in X and Z!)
-  const eaveZ0 = PLAN_C - 5;
-  const eaveZ1 = PLAN_D + 5;
+  // Thick solid overlapping cedar-shingle roof slopes (6-cell eaves overhang in X and Z)
+  const eaveZ0 = PLAN_C - 6;
+  const eaveZ1 = PLAN_D + 6;
   for (let step = 0; step <= roofRise + 2; step += 1) {
     const sy = PLATE - 2 + step;
-    const inset = Math.floor((step / (roofRise + 2)) * (gableHalf + 5));
-    const lx0 = PLAN_A - 5 + inset;
-    const rx1 = PLAN_B + 5 - inset;
-    const sFn = step % 3 === 0 ? shingleDark : shingle;
+    const inset = Math.floor((step / (roofRise + 2)) * (gableHalf + 6));
+    const lx0 = PLAN_A - 6 + inset;
+    const rx1 = PLAN_B + 6 - inset;
+    const sFn = step % 3 === 0 ? shingleDark : (step % 3 === 1 ? shingleWarm : shingle);
     if (lx0 <= MID_X) {
-      fillBox(g, lx0, sy, eaveZ0, Math.min(MID_X, lx0 + 4), sy + 1, eaveZ1, sFn);
+      fillBox(g, lx0, sy, eaveZ0, Math.min(MID_X, lx0 + 5), sy + 1, eaveZ1, sFn);
     }
     if (rx1 >= MID_X) {
-      fillBox(g, Math.max(MID_X, rx1 - 4), sy, eaveZ0, rx1, sy + 1, eaveZ1, sFn);
+      fillBox(g, Math.max(MID_X, rx1 - 5), sy, eaveZ0, rx1, sy + 1, eaveZ1, sFn);
     }
   }
-  // Solid ridge cap beam crowning the gable roof (y = PLATE + roofRise..PLATE + roofRise + 2)
   const ridgeY = PLATE + roofRise;
-  fillBox(g, MID_X - 3, ridgeY - 1, eaveZ0 - 1, MID_X + 3, ridgeY + 2, eaveZ1 + 1, shingleRidge);
-  fillBox(g, MID_X - 1, ridgeY + 3, eaveZ0, MID_X + 1, ridgeY + 3, eaveZ1, iron, MAT_METAL);
+  fillBox(g, MID_X - 4, ridgeY - 1, eaveZ0 - 1, MID_X + 4, ridgeY + 2, eaveZ1 + 1, shingleRidge);
+  fillBox(g, MID_X - 1, ridgeY + 3, eaveZ0, MID_X + 1, ridgeY + 4, eaveZ1, iron, MAT_METAL);
+
+  if (!isLod1) {
+    const rafterPine = paint('timber', 0x734928);
+    const mossStone = paint('ashlar', 0x757068);
+    const roofMoss = paint('tile', 0x674e3b);
+    const shutterAccent = paint('plaster', 0x456652);
+    const frontCabin = wallFrame(g, 'front', PLAN_D);
+    const rearCabin = wallFrame(g, 'rear', PLAN_C);
+    const leftCabin = wallFrame(g, 'left', PLAN_A);
+    const rightCabin = wallFrame(g, 'right', PLAN_B);
+    // Belt timber framing & relieving arches on 2F and gable
+    frontCabin(PLAN_A + 6, FLOOR2_TOP + 1, 0, PLAN_B - 6, FLOOR2_TOP + 3, 2, rafterPine);
+    rearCabin(PLAN_A + 6, FLOOR2_TOP + 1, 0, PLAN_B - 6, FLOOR2_TOP + 3, 2, rafterPine);
+    leftCabin(PLAN_C + 6, FLOOR2_TOP + 1, 0, PLAN_D - 6, FLOOR2_TOP + 3, 2, rafterPine);
+    rightCabin(PLAN_C + 6, FLOOR2_TOP + 1, 0, PLAN_D - 6, FLOOR2_TOP + 3, 2, rafterPine);
+    archRing(frontCabin, { center: MID_X, spring: PLATE + 14, radius: 7, thickness: 2, depth: 2, stone: rafterPine, joint: logMid, key: logLight });
+    archRing(rearCabin, { center: MID_X, spring: FLOOR2_TOP + 24, radius: 8, thickness: 2, depth: 2, stone: rafterPine, joint: logMid, key: logLight });
+    // Stepped stone corner buttress piers on rear & porch flanks
+    steppedPier(rearCabin, { center: PLAN_A + 6, base: FLOOR1_TOP + 1, spring: FLOOR1_TOP + 19, half: 2, stone: mossStone, trim: stoneLight });
+    steppedPier(rearCabin, { center: PLAN_B - 6, base: FLOOR1_TOP + 1, spring: FLOOR1_TOP + 19, half: 2, stone: mossStone, trim: stoneLight });
+    // Exposed timber eaves rafter tails along West & East roof eaves + moss-shingle ridge trim
+    for (let rz = PLAN_C - 4; rz <= PLAN_D + 4; rz += 8) {
+      fillBox(g, PLAN_A - 6, PLATE - 5, rz, PLAN_A - 1, PLATE - 3, rz + 1, rafterPine);
+      fillBox(g, PLAN_B + 1, PLATE - 5, rz, PLAN_B + 6, PLATE - 3, rz + 1, rafterPine);
+    }
+    fillBox(g, MID_X - 5, ridgeY - 2, eaveZ0, MID_X - 4, ridgeY, eaveZ1, roofMoss);
+    fillBox(g, MID_X + 4, ridgeY - 2, eaveZ0, MID_X + 5, ridgeY, eaveZ1, roofMoss);
+    // Decorative shuttered guild crest panels flanking 2F front gable
+    fillBox(g, PLAN_A + 12, PLATE - 6, PLAN_D + 1, PLAN_A + 18, PLATE - 2, PLAN_D + 1, shutterAccent);
+    fillBox(g, PLAN_B - 18, PLATE - 6, PLAN_D + 1, PLAN_B - 12, PLATE - 2, PLAN_D + 1, shutterAccent);
+  }
 
   // =========================================================================
   // 8. 4-FACADE LOUVERED-SHUTTER LATTICE WINDOWS (10 glassPanes)
   // =========================================================================
-  // Front (+Z) 1F flanking door & 2F gable loft windows
   carveCabinWindowZ(g, {
-    zWall: PLAN_D, wx: 36, wy: FLOOR1_TOP + 14, dirZ: 1, halfW: 5, height: 13,
+    zWall: PLAN_D, wx: 46, wy: FLOOR1_TOP + 18, dirZ: 1, halfW: 6, height: 17,
     logDarkFn: logDark, logLightFn: logLight, shutterFn: shutterGreen, ironFn: iron, glassSpecs, isLod1,
   });
   carveCabinWindowZ(g, {
-    zWall: PLAN_D, wx: 38, wy: FLOOR2_TOP + 10, dirZ: 1, halfW: 5, height: 13,
+    zWall: PLAN_D, wx: 49, wy: FLOOR2_TOP + 13, dirZ: 1, halfW: 6, height: 17,
     logDarkFn: logDark, logLightFn: logLight, shutterFn: shutterGreen, ironFn: iron, glassSpecs, isLod1,
   });
   carveCabinWindowZ(g, {
-    zWall: PLAN_D, wx: 98, wy: FLOOR2_TOP + 10, dirZ: 1, halfW: 5, height: 13,
+    zWall: PLAN_D, wx: 125, wy: FLOOR2_TOP + 13, dirZ: 1, halfW: 6, height: 17,
     logDarkFn: logDark, logLightFn: logLight, shutterFn: shutterGreen, ironFn: iron, glassSpecs, isLod1,
   });
   carveCabinWindowZ(g, {
-    zWall: PLAN_D, wx: MID_X, wy: PLATE + 4, dirZ: 1, halfW: 5, height: 12,
+    zWall: PLAN_D, wx: MID_X, wy: PLATE + 5, dirZ: 1, halfW: 6, height: 15,
     logDarkFn: logDark, logLightFn: logLight, shutterFn: shutterGreen, ironFn: iron, glassSpecs, isLod1,
   });
   // Rear (-Z) 1F & 2F windows
   carveCabinWindowZ(g, {
-    zWall: PLAN_C, wx: 38, wy: FLOOR1_TOP + 14, dirZ: -1, halfW: 5, height: 13,
+    zWall: PLAN_C, wx: 49, wy: FLOOR1_TOP + 18, dirZ: -1, halfW: 6, height: 17,
     logDarkFn: logDark, logLightFn: logLight, shutterFn: shutterGreen, ironFn: iron, glassSpecs, isLod1,
   });
   carveCabinWindowZ(g, {
-    zWall: PLAN_C, wx: 68, wy: FLOOR2_TOP + 10, dirZ: -1, halfW: 6, height: 13,
+    zWall: PLAN_C, wx: MID_X, wy: FLOOR2_TOP + 13, dirZ: -1, halfW: 8, height: 17,
     logDarkFn: logDark, logLightFn: logLight, shutterFn: shutterGreen, ironFn: iron, glassSpecs, isLod1,
   });
-  // West (-X) 1F & 2F windows (clear of chimney z=56..78)
+  // West (-X) 1F & 2F windows (clear of chimney z=72..100)
   carveCabinWindowX(g, {
-    xWall: PLAN_A, wy: FLOOR1_TOP + 14, wz: 38, dirX: -1, halfD: 5, height: 13,
+    xWall: PLAN_A, wy: FLOOR1_TOP + 18, wz: 49, dirX: -1, halfD: 6, height: 17,
     logDarkFn: logDark, logLightFn: logLight, shutterFn: shutterGreen, ironFn: iron, glassSpecs, isLod1,
   });
   carveCabinWindowX(g, {
-    xWall: PLAN_A, wy: FLOOR2_TOP + 10, wz: 96, dirX: -1, halfD: 5, height: 13,
+    xWall: PLAN_A, wy: FLOOR2_TOP + 13, wz: 123, dirX: -1, halfD: 6, height: 17,
     logDarkFn: logDark, logLightFn: logLight, shutterFn: shutterGreen, ironFn: iron, glassSpecs, isLod1,
   });
   // East (+X) 2F windows (above East lean-to roof)
   carveCabinWindowX(g, {
-    xWall: PLAN_B, wy: FLOOR2_TOP + 10, wz: 68, dirX: 1, halfD: 5, height: 13,
+    xWall: PLAN_B, wy: FLOOR2_TOP + 13, wz: 87, dirX: 1, halfD: 6, height: 17,
     logDarkFn: logDark, logLightFn: logLight, shutterFn: shutterGreen, ironFn: iron, glassSpecs, isLod1,
   });
   carveCabinWindowX(g, {
-    xWall: PLAN_B, wy: FLOOR2_TOP + 10, wz: 98, dirX: 1, halfD: 5, height: 13,
+    xWall: PLAN_B, wy: FLOOR2_TOP + 13, wz: 125, dirX: 1, halfD: 6, height: 17,
     logDarkFn: logDark, logLightFn: logLight, shutterFn: shutterGreen, ironFn: iron, glassSpecs, isLod1,
   });
 
   // =========================================================================
   // 9. NIGHT WALL LANTERNS (emissive_glow >= 2x2x2) & BANNER ARMS
   // =========================================================================
-  // Flanking +Z porch entrance posts (flush-seated at z = 137)
-  placeCabinLantern(g, 51, 28, 137, iron, brassGold, PAL.lanternGlow);
-  placeCabinLantern(g, 85, 28, 137, iron, brassGold, PAL.lanternGlow);
-  // Flanking -Z rear cabin doorway (flush-seated at z = PLAN_C - 2)
-  placeCabinLantern(g, 55, 26, PLAN_C - 2, iron, brassGold, PAL.lanternGlow);
-  placeCabinLantern(g, 81, 26, PLAN_C - 2, iron, brassGold, PAL.lanternGlow);
+  placeCabinLantern(g, 65, 36, 175, iron, brassGold, PAL.lanternGlow);
+  placeCabinLantern(g, 109, 36, 175, iron, brassGold, PAL.lanternGlow);
+  placeCabinLantern(g, 70, 33, PLAN_C - 3, iron, brassGold, PAL.lanternGlow);
+  placeCabinLantern(g, 104, 33, PLAN_C - 3, iron, brassGold, PAL.lanternGlow);
 
   // Solid timber banner cross-arms anchoring all 4 clothParts
-  for (const bx of [51, 85]) {
-    fillBox(g, bx - 3, 39, 136, bx + 3, 40, 139, logDark);
+  for (const bx of [65, 109]) {
+    fillBox(g, bx - 4, 50, 174, bx + 4, 51, 178, logDark);
   }
-  for (const bx of [46, 90]) {
-    fillBox(g, bx - 3, 72, PLAN_C - 4, bx + 3, 73, PLAN_C - 1, logDark);
+  for (const bx of [59, 115]) {
+    fillBox(g, bx - 4, 92, PLAN_C - 5, bx + 4, 93, PLAN_C - 1, logDark);
   }
 
   // Final pass guaranteeing +Z and -Z doorways stay 100% unobstructed
-  g.clearBox(58, FLOOR1_TOP + 1, PLAN_D - WALL_T - 1, 78, 36, PLAN_D + 3);
-  g.clearBox(60, FLOOR1_TOP + 1, PLAN_C - 3, 76, 34, PLAN_C + WALL_T + 1);
+  g.clearBox(74, FLOOR1_TOP + 1, PLAN_D - WALL_T - 1, 100, 46, PLAN_D + 3);
+  g.clearBox(77, FLOOR1_TOP + 1, PLAN_C - 3, 97, 44, PLAN_C + WALL_T + 1);
 }
 
-// Kinetic Child 1: Hinged Ranger Dispatch Cabinet Shutter (strictly local grid)
+// Kinetic Child 1: Hinged Ranger Dispatch Cabinet Shutter (strictly local grid, scaled x1.28)
 function sculptDispatchShutterGrid() {
-  const sg = new VoxelCraftGrid(10, 14, 4, { voxelSizeMeters: VS });
+  const sg = new VoxelCraftGrid(13, 18, 5, { voxelSizeMeters: VS });
   const oak = paint('timber', PAL.logLight);
   const dark = paint('timber', PAL.logDark);
   const green = paint('plaster', PAL.shutterGreen);
   const iron = paint('metal', PAL.iron);
-  fillBox(sg, 1, 1, 1, 8, 12, 2, green);
-  fillBox(sg, 1, 1, 1, 8, 2, 2, dark);
-  fillBox(sg, 1, 11, 1, 8, 12, 2, dark);
-  fillBox(sg, 1, 1, 1, 2, 12, 2, oak);
-  fillBox(sg, 7, 1, 1, 8, 12, 2, oak);
-  fillBox(sg, 1, 3, 2, 8, 4, 2, iron, MAT_METAL);
-  fillBox(sg, 1, 9, 2, 8, 10, 2, iron, MAT_METAL);
+  fillBox(sg, 1, 1, 1, 11, 16, 3, green);
+  fillBox(sg, 1, 1, 1, 11, 3, 3, dark);
+  fillBox(sg, 1, 14, 1, 11, 16, 3, dark);
+  fillBox(sg, 1, 1, 1, 3, 16, 3, oak);
+  fillBox(sg, 9, 1, 1, 11, 16, 3, oak);
+  fillBox(sg, 1, 4, 3, 11, 5, 3, iron, MAT_METAL);
+  fillBox(sg, 1, 12, 3, 11, 13, 3, iron, MAT_METAL);
   return sg;
 }
 
-// Kinetic Child 2: Swinging Frontier Guild Hanging Signboard (strictly local grid)
+// Kinetic Child 2: Swinging Frontier Guild Hanging Signboard (strictly local grid, scaled x1.28)
 function sculptGuildSignboardGrid() {
-  const bg = new VoxelCraftGrid(14, 10, 4, { voxelSizeMeters: VS });
+  const bg = new VoxelCraftGrid(18, 13, 5, { voxelSizeMeters: VS });
   const dark = paint('timber', PAL.logDark);
   const green = paint('plaster', PAL.bannerGreen);
   const gold = paint('metal', PAL.brassGold);
   const iron = paint('metal', PAL.iron);
-  // Hanging iron chains/straps at top
-  fillBox(bg, 3, 7, 1, 4, 9, 2, iron, MAT_METAL);
-  fillBox(bg, 9, 7, 1, 10, 9, 2, iron, MAT_METAL);
-  // Carved timber signboard & gilded frontier compass crest
-  fillBox(bg, 1, 1, 1, 12, 7, 2, dark);
-  fillBox(bg, 2, 2, 1, 11, 6, 2, green);
-  fillBox(bg, 5, 3, 1, 8, 5, 2, gold, MAT_METAL);
+  fillBox(bg, 4, 9, 1, 5, 12, 3, iron, MAT_METAL);
+  fillBox(bg, 12, 9, 1, 13, 12, 3, iron, MAT_METAL);
+  fillBox(bg, 1, 1, 1, 16, 9, 3, dark);
+  fillBox(bg, 3, 2, 1, 14, 8, 3, green);
+  fillBox(bg, 7, 4, 1, 10, 6, 3, gold, MAT_METAL);
   return bg;
 }
 
@@ -890,7 +926,6 @@ export function build(id = entryId, ctx = {}) {
 
   effectiveCtx.inspectGrid?.(g, 'root');
 
-  // Align all overlays & movable children strictly to the actual tight bounding box center
   const mapper = computeTightMapper(g);
 
   const glassPanes = Object.freeze(
@@ -905,12 +940,10 @@ export function build(id = entryId, ctx = {}) {
   );
 
   const clothRaw = [
-    // Twin +Z porch guild pennants
-    { gx: 51, gy: 39, gz: 139, size: [0.56, 1.45], rot: [0, 0, 0], tint: PAL.bannerGreen, phase: 0.2 },
-    { gx: 85, gy: 39, gz: 139, size: [0.56, 1.45], rot: [0, 0, 0], tint: PAL.bannerOchre, phase: 1.1 },
-    // Twin -Z rear gable banners
-    { gx: 46, gy: 72, gz: PLAN_C - 4, size: [0.60, 1.55], rot: [0, +Math.PI.toFixed(6), 0], tint: PAL.bannerOchre, phase: 0.6 },
-    { gx: 90, gy: 72, gz: PLAN_C - 4, size: [0.60, 1.55], rot: [0, +Math.PI.toFixed(6), 0], tint: PAL.bannerGreen, phase: 1.5 },
+    { gx: 65, gy: 50, gz: 178, size: [0.56, 1.45], rot: [0, 0, 0], tint: PAL.bannerGreen, phase: 0.2 },
+    { gx: 109, gy: 50, gz: 178, size: [0.56, 1.45], rot: [0, 0, 0], tint: PAL.bannerOchre, phase: 1.1 },
+    { gx: 59, gy: 92, gz: PLAN_C - 5, size: [0.60, 1.55], rot: [0, +Math.PI.toFixed(6), 0], tint: PAL.bannerOchre, phase: 0.6 },
+    { gx: 115, gy: 92, gz: PLAN_C - 5, size: [0.60, 1.55], rot: [0, +Math.PI.toFixed(6), 0], tint: PAL.bannerGreen, phase: 1.5 },
   ];
 
   const clothParts = Object.freeze(
@@ -927,8 +960,8 @@ export function build(id = entryId, ctx = {}) {
     ),
   );
 
-  const shutterPivot = Object.freeze([mapper.toX(96), mapper.toY(24), mapper.toZ(PLAN_D + 2)]);
-  const signPivot = Object.freeze([mapper.toX(MID_X + 0.5), mapper.toY(35), mapper.toZ(136)]);
+  const shutterPivot = Object.freeze([mapper.toX(123), mapper.toY(31), mapper.toZ(PLAN_D + 3)]);
+  const signPivot = Object.freeze([mapper.toX(MID_X + 0.5), mapper.toY(45), mapper.toZ(174)]);
   const builtKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: shutterPivot }),
     Object.freeze({ ...kineticParts[1], pivot: signPivot }),
@@ -947,12 +980,10 @@ export function build(id = entryId, ctx = {}) {
     kineticParts: builtKineticParts,
   });
 
-  // Tag root buffers with buf.name = buf.materialKey
   for (const buf of handle.object3D?.buffers ?? []) {
     if (buf?.materialKey && !buf.name) buf.name = buf.materialKey;
   }
 
-  // Attach the 2 real separable movable child submeshes (strictly local vertices -> ZERO double offset)
   const shutterChild = buildLocalKineticChild(DISPATCH_SHUTTER_NODE, sculptDispatchShutterGrid(), shutterPivot, lodLevel);
   const signChild = buildLocalKineticChild(GUILD_SIGN_NODE, sculptGuildSignboardGrid(), signPivot, lodLevel);
 

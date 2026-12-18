@@ -24,7 +24,7 @@
  * smooth Three.js primitives, zero fake `emissive_glass` voxels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_str_stone_arch_skybridge';
@@ -206,42 +206,42 @@ export const interiorMeta = Object.freeze({
 
 // Civic Stone-Arch Skybridge & Half-Timber Gallery Palette
 const PAL = Object.freeze({
-  stoneDeep: 0x3f444c,
-  stoneMid: 0x626871,
-  stoneLight: 0x858c96,
-  stoneCap: 0xa6acb5,
-  cobbleLane: 0x6a6c6a,
-  cobbleCurb: 0x929492,
-  plasterCream: 0xd9d0bd,
-  plasterShade: 0xc2b7a3,
-  oakDark: 0x4b3320,
-  oakMid: 0x6c4a2e,
-  oakLight: 0x8f6642,
-  plankFloor: 0xa67c52,
-  slateRoofA: 0x455362,
-  slateRoofB: 0x374351,
-  slateRidge: 0x29333e,
-  bronzeDark: 0x5c4b2d,
-  bronzeMid: 0xa6823c,
-  bronzeBright: 0xcfa854,
-  clockFace: 0xe6decb,
+  stoneDeep: paint('ashlar', 0x3f444c),
+  stoneMid: paint('ashlar', 0x626871),
+  stoneLight: paint('ashlar', 0x858c96),
+  stoneCap: paint('ashlar', 0xa6acb5),
+  cobbleLane: paint('ashlar', 0x6a6c6a),
+  cobbleCurb: paint('ashlar', 0x929492),
+  plasterCream: paint('plaster', 0xd9d0bd),
+  plasterShade: paint('plaster', 0xc2b7a3),
+  oakDark: paint('timber', 0x4b3320),
+  oakMid: paint('timber', 0x6c4a2e),
+  oakLight: paint('timber', 0x8f6642),
+  plankFloor: paint('timber', 0xa67c52),
+  slateRoofA: paint('tile', 0x455362),
+  slateRoofB: paint('tile', 0x374351),
+  slateRidge: paint('tile', 0x29333e),
+  bronzeDark: paint('metal', 0x5c4b2d),
+  bronzeMid: paint('metal', 0xa6823c),
+  bronzeBright: paint('metal', 0xcfa854),
+  clockFace: paint('plaster', 0xe6decb),
   bannerAzure: 0x2b5680,
   bannerCrimson: 0x8f2c28,
   bannerGold: 0xc49030,
-  ironDark: 0x292e36,
-  ironMid: 0x4d5561,
+  ironDark: paint('metal', 0x292e36),
+  ironMid: paint('metal', 0x4d5561),
   lampGlow: 0xfff0c2,
 });
 
 function ashlarStone(x, y, z) {
   const h = ((x >> 2) + (y >> 1) + (z >> 2)) % 3;
-  if (h === 0) return PAL.stoneDeep;
-  if (h === 1) return PAL.stoneMid;
-  return PAL.stoneLight;
+  if (h === 0) return PAL.stoneDeep(x, y, z);
+  if (h === 1) return PAL.stoneMid(x, y, z);
+  return PAL.stoneLight(x, y, z);
 }
 
-function slateTile(x, y, _z) {
-  return (((y >> 1) + (x >> 3)) & 1) === 0 ? PAL.slateRoofA : PAL.slateRoofB;
+function slateTile(x, y, z) {
+  return (((y >> 1) + (x >> 3)) & 1) === 0 ? PAL.slateRoofA(x, y, z) : PAL.slateRoofB(x, y, z);
 }
 
 /**

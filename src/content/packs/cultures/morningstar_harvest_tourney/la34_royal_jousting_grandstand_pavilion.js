@@ -1,5 +1,6 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic material surface alignment: docs/architecture_research/semantic_material_table.json
 
 export const entryId = 'c4_ms_bld_royal_jousting_grandstand_pavilion';
 
@@ -23,19 +24,19 @@ const FLOOR2_Y = 66;
 const PLATE = 114;
 
 const PALETTE = Object.freeze({
-  stonePlinth: 0xbcb6aa,
-  whiteStone: 0xeae5d9,
-  stoneAlt: 0xd9d3c5,
+  stonePlinth: paint('ashlar', 0xbcb6aa),
+  whiteStone: paint('ashlar', 0xeae5d9),
+  stoneAlt: paint('ashlar', 0xd9d3c5),
   stoneJoint: 0xb0a99b,
   marbleTrim: 0xf5f2ea,
-  oakGilded: 0x996d38,
-  oakDark: 0x5e3f1f,
-  royalBlue: 0x264b8c,
-  royalBlueLight: 0x3b69b8,
+  oakGilded: paint('timber', 0x996d38),
+  oakDark: paint('timber', 0x5e3f1f),
+  royalBlue: paint('silk', 0x264b8c),
+  royalBlueLight: paint('silk', 0x3b69b8),
   harvestGold: 0xe3b448,
   goldBright: 0xf5cc62,
-  crimsonVelvet: 0xa32c36,
-  ivoryCloth: 0xf4efe4,
+  crimsonVelvet: paint('silk', 0xa32c36),
+  ivoryCloth: paint('silk', 0xf4efe4),
   steel: 0x7b8491,
   lampGold: 0xffd982,
 });

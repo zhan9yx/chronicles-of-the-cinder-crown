@@ -1,0 +1,114 @@
+{
+  "wave": "LAA20",
+  "track": "D",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c6_homeland_dragon_magma_forge_shed",
+      "wave": "LAA20",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_dragon_magma_forge_shed.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 222348,
+        "lod1Verts": 97232,
+        "colors": 3768,
+        "sizeM": [
+          9.5,
+          10.3125,
+          9.125
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_homeland_dragon_obsidian_ware_stall",
+      "wave": "LAA20",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_dragon_obsidian_ware_stall.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 200240,
+        "lod1Verts": 91548,
+        "colors": 2985,
+        "sizeM": [
+          12.4375,
+          8.5625,
+          9.0625
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_homeland_harbor_canvas_seafood_stall",
+      "wave": "LAA20",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_harbor_canvas_seafood_stall.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 114164,
+        "lod1Verts": 55144,
+        "colors": 4315,
+        "sizeM": [
+          9.4375,
+          8.3125,
+          7.625
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_homeland_harbor_shipwood_cot",
+      "wave": "LAA20",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_harbor_shipwood_cot.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 159056,
+        "lod1Verts": 81520,
+        "colors": 4283,
+        "sizeM": [
+          12.3125,
+          8.625,
+          8.875
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

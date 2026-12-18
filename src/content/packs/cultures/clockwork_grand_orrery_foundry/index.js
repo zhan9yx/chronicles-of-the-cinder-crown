@@ -36,6 +36,7 @@ import * as _p45Mod0 from './p5d_cogwheel_waffle_berry_brass_plate.js';
 import * as _p45Mod1 from './p5d_vacuum_flask_earl_grey_milk_tea.js';
 import * as _p45Mod2 from './p5f_pedal_gear_precision_lathe.js';
 import * as _p45Mod3 from './p5f_punchcard_catalog_filing_chest.js';
+import * as _p6fMod0 from './p6f_c4_cw_quest_unsealing_the_sunken_chronograph.js';
 
 export {
   ROTUNDA_AND_PREMISES_ENTRIES,
@@ -132,6 +133,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c4_cw_dish_vacuum_flask_earl_grey_milk_tea: Object.freeze({ mod: _p45Mod1, vs: 0.006, span: Object.freeze([62, 44, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.156, y: 0.0, z: -0.096 }), max: Object.freeze({ x: 0.156, y: 0.24, z: 0.096 }) }) }),
   c4_cw_furn_pedal_gear_precision_lathe: Object.freeze({ mod: _p45Mod2, vs: 0.02, span: Object.freeze([92, 76, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.84, y: 0.0, z: -0.33 }), max: Object.freeze({ x: 0.84, y: 1.48, z: 0.33 }) }) }),
   c4_cw_furn_punchcard_catalog_filing_chest: Object.freeze({ mod: _p45Mod3, vs: 0.016, span: Object.freeze([96, 122, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.64, y: 0.0, z: -0.336 }), max: Object.freeze({ x: 0.64, y: 1.856, z: 0.336 }) }) }),
+  c4_cw_quest_unsealing_the_sunken_chronograph: Object.freeze({ mod: _p6fMod0, vs: 0.01, span: Object.freeze([54, 44, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.215, y: 0, z: -0.215 }), max: Object.freeze({ x: 0.215, y: 0.3, z: 0.215 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

@@ -1,0 +1,46 @@
+{
+  "wave": "CE06",
+  "track": "B",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "fam_griffin_base",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_griffin_base.js",
+      "track": "B",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    },
+    {
+      "id": "fam_griffin_elite",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_griffin_elite.js",
+      "track": "B",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    },
+    {
+      "id": "fam_harpy_base",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_harpy_base.js",
+      "track": "B",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    },
+    {
+      "id": "fam_harpy_elite",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_harpy_elite.js",
+      "track": "B",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    }
+  ]
+}

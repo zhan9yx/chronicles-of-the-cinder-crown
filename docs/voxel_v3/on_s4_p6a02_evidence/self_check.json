@@ -1,0 +1,83 @@
+{
+  "wave": "P6A02",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c9_clu_arrow_riddled_signpost",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/biomes/rare_encounter_clue_sites/p6a_c9_clu_arrow_riddled_signpost.js",
+      "packId": "pack_c9_rare_encounter_clue_sites",
+      "category": "prop",
+      "voxelSizeMeters": 0.03125,
+      "vertsLod0": 12068,
+      "vertsLod1": 4740,
+      "uniqueColors": 1628,
+      "sizeM": [
+        1.5,
+        2.531,
+        1.188
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c9_clu_salt_crusted_totem_pile",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/biomes/rare_encounter_clue_sites/p6a_c9_clu_salt_crusted_totem_pile.js",
+      "packId": "pack_c9_rare_encounter_clue_sites",
+      "category": "prop",
+      "voxelSizeMeters": 0.03125,
+      "vertsLod0": 20056,
+      "vertsLod1": 6488,
+      "uniqueColors": 3172,
+      "sizeM": [
+        1.25,
+        2.219,
+        1.031
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c9_clu_crystallized_cliff_hive",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/biomes/rare_encounter_clue_sites/p6a_c9_clu_crystallized_cliff_hive.js",
+      "packId": "pack_c9_rare_encounter_clue_sites",
+      "category": "prop",
+      "voxelSizeMeters": 0.03125,
+      "vertsLod0": 25296,
+      "vertsLod1": 8820,
+      "uniqueColors": 3777,
+      "sizeM": [
+        1.469,
+        2.563,
+        1.094
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c9_clu_steaming_unhatched_egg",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/biomes/rare_encounter_clue_sites/p6a_c9_clu_steaming_unhatched_egg.js",
+      "packId": "pack_c9_rare_encounter_clue_sites",
+      "category": "prop",
+      "voxelSizeMeters": 0.03125,
+      "vertsLod0": 28280,
+      "vertsLod1": 8880,
+      "uniqueColors": 1764,
+      "sizeM": [
+        1.469,
+        1.531,
+        1.469
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    }
+  ]
+}

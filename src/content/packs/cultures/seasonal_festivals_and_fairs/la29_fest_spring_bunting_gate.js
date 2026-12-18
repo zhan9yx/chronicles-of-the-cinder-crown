@@ -25,7 +25,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, timber, tile, silk, brass via 1-voxel paint()
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_fest_spring_bunting_gate';
@@ -283,13 +284,10 @@ function clearBox(g, x0, x1, y0, y1, z0, z1) {
   }
 }
 
+const PAINT_LIMESTONE = paint('ashlar', PAL.limestoneA);
+
 function limestoneTone(x, y, z) {
-  const course = Math.floor(y / 6);
-  const block = Math.floor((x + z + (course % 2) * 4) / 10);
-  const h = (course * 19 + block * 13) & 7;
-  if (h === 0) return PAL.limestoneTrim;
-  if (h < 5) return PAL.limestoneA;
-  return PAL.limestoneB;
+  return PAINT_LIMESTONE(x, y, z);
 }
 
 function measureOccupied(g) {

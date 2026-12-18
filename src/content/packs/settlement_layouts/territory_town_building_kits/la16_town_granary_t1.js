@@ -17,7 +17,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_granary_t1';
@@ -109,14 +109,14 @@ function makeMicroVariants(baseHex) {
   ];
 }
 
-function stoneBand(baseHex, altHex = null, stepY = 26, stepX = 36) {
-  const pA = makeMicroVariants(baseHex);
-  const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.9));
+function stoneBand(baseHex, altHex = null, stepY = 26, stepX = 36, kind = 'ashlar') {
+  const pA = paint(kind, baseHex);
+  const pB = paint(kind, altHex ?? shadeColorHex(baseHex, 0.9));
   return (x, y, z) => {
     const bandY = Math.floor(y / stepY);
     const blk = Math.floor((x + (bandY & 1) * (stepX >> 1)) / stepX) + Math.floor(z / stepX);
-    const pal = bandY % 4 === 0 ? pB : pA;
-    return pal[(bandY + blk) & 1];
+    const fn = bandY % 4 === 0 ? pB : pA;
+    return fn(x & ~7, y & ~7, z & ~7);
   };
 }
 
@@ -124,28 +124,28 @@ function createPalette(lodLevel = 0) {
   const coarse = lodLevel >= 1;
   return {
     // Fieldstone foundation & anti-rodent staddle-stone piers
-    stoneDark: coarse ? 0x57524b : stoneBand(0x57524b, 0x4b4640, 28, 42),
-    stoneMid: coarse ? 0x736c62 : stoneBand(0x736c62, 0x655f56, 28, 42),
-    stoneCap: 0x948c7e,
-    mossBase: 0x4f6340,
+    stoneDark: coarse ? 0x57524b : stoneBand(0x57524b, 0x4b4640, 28, 42, 'ashlar'),
+    stoneMid: coarse ? 0x736c62 : stoneBand(0x736c62, 0x655f56, 28, 42, 'ashlar'),
+    stoneCap: coarse ? 0x948c7e : paint('ashlar', 0x948c7e),
+    mossBase: coarse ? 0x4f6340 : paint('ashlar', 0x4f6340),
 
     // Seasoned granary timber boards, heavy oak framing & plank floor
-    plankWall: coarse ? 0x9c754a : stoneBand(0x9c754a, 0x8b673f, 22, 48),
-    plankUpper: coarse ? 0xb38a5b : stoneBand(0xb38a5b, 0xa17a4d, 22, 48),
-    oakDark: 0x4a311d,
-    oakBeam: 0x634227,
-    oakFloor: 0x8a623c,
-    oakLight: 0xb88f60,
+    plankWall: coarse ? 0x9c754a : stoneBand(0x9c754a, 0x8b673f, 22, 48, 'timber'),
+    plankUpper: coarse ? 0xb38a5b : stoneBand(0xb38a5b, 0xa17a4d, 22, 48, 'timber'),
+    oakDark: coarse ? 0x4a311d : ((fn) => (x, y, z) => fn(x & ~3, y & ~3, z & ~3))(paint('timber', 0x4a311d)),
+    oakBeam: coarse ? 0x634227 : ((fn) => (x, y, z) => fn(x & ~1, y & ~1, z & ~1))(paint('timber', 0x634227)),
+    oakFloor: coarse ? 0x8a623c : ((fn) => (x, y, z) => fn(x & ~1, y & ~1, z & ~1))(paint('timber', 0x8a623c)),
+    oakLight: coarse ? 0xb88f60 : paint('timber', 0xb88f60),
     louverShadow: 0x2e1f13,
 
     // Golden-ochre weathered thatch & cedar-shake steep roof
-    thatchRoof: coarse ? 0xb58d46 : stoneBand(0xb58d46, 0xa17b39, 18, 30),
-    thatchDark: 0x8c682e,
-    ridgeTimber: 0x593b22,
+    thatchRoof: coarse ? 0xb58d46 : stoneBand(0xb58d46, 0xa17b39, 18, 30, 'thatch'),
+    thatchDark: coarse ? 0x8c682e : ((fn) => (x, y, z) => fn(x & ~3, y & ~3, z & ~3))(paint('thatch', 0x8c682e)),
+    ridgeTimber: coarse ? 0x593b22 : paint('timber', 0x593b22),
 
     // Iron hardware, burlap sacks, wheat & warm barn lanterns
-    ironDark: 0x35393f,
-    brassAccent: 0xcfa346,
+    ironDark: coarse ? 0x35393f : paint('metal', 0x35393f),
+    brassAccent: coarse ? 0xcfa346 : paint('metal', 0xcfa346),
     hempRope: 0xc2ab78,
     burlapSack: 0xc9b282,
     lanternWarm: 0xffdf8c,

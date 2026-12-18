@@ -1,0 +1,132 @@
+{
+  "wave": "U1A05",
+  "allPass": true,
+  "targetVS": 0.0625,
+  "results": [
+    {
+      "id": "c1_lab_sunken_stone_timber_cottage",
+      "modulePath": "src/content/packs/labyrinth_structures/p3b_c1_lab_sunken_stone_timber_cottage.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 61300,
+      "newVerts": 181468,
+      "lod1Verts": 78996,
+      "oldColors": 1411,
+      "newUniqueColors": 4429,
+      "oldSizeM": [
+        10,
+        9.68,
+        9.84
+      ],
+      "newSizeM": [
+        10,
+        9.6875,
+        9.75
+      ],
+      "maxBboxDevPct": 0.91,
+      "compactStructure": false
+    },
+    {
+      "id": "c1_prem_emeraldbough_silk_florist_pavilion",
+      "modulePath": "src/content/packs/premises/p3b_c1_prem_emeraldbough_silk_florist_pavilion.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 85632,
+      "newVerts": 266464,
+      "lod1Verts": 117404,
+      "oldColors": 2466,
+      "newUniqueColors": 8620,
+      "oldSizeM": [
+        10.96,
+        11.12,
+        9.04
+      ],
+      "newSizeM": [
+        10.9375,
+        11.125,
+        9
+      ],
+      "maxBboxDevPct": 0.44,
+      "compactStructure": false
+    },
+    {
+      "id": "c1_prem_karst_wharf_subterranean_post",
+      "modulePath": "src/content/packs/premises/p3b_c1_prem_karst_wharf_subterranean_post.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 21040,
+      "newVerts": 175328,
+      "lod1Verts": 92128,
+      "oldColors": 885,
+      "newUniqueColors": 4467,
+      "oldSizeM": [
+        11.7,
+        10.7,
+        9.9
+      ],
+      "newSizeM": [
+        11.6875,
+        10.6875,
+        9.8125
+      ],
+      "maxBboxDevPct": 0.88,
+      "compactStructure": true
+    },
+    {
+      "id": "c1_prem_vineyard_cellar_suburban_manor",
+      "modulePath": "src/content/packs/premises/p3b_c1_prem_vineyard_cellar_suburban_manor.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 37804,
+      "newVerts": 189328,
+      "lod1Verts": 94040,
+      "oldColors": 2117,
+      "newUniqueColors": 5612,
+      "oldSizeM": [
+        12.8,
+        11.36,
+        10.96
+      ],
+      "newSizeM": [
+        12.8125,
+        11.3125,
+        11.125
+      ],
+      "maxBboxDevPct": 1.51,
+      "compactStructure": true
+    },
+    {
+      "id": "c1_settle_landmark_roadside_wayfarer_pavilion",
+      "modulePath": "src/content/packs/settlement_layouts/p4s2_roadside_wayfarer_pavilion.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 108644,
+      "newVerts": 168308,
+      "lod1Verts": 60728,
+      "oldColors": 2890,
+      "newUniqueColors": 3667,
+      "oldSizeM": [
+        10.64,
+        9.48,
+        7.76
+      ],
+      "newSizeM": [
+        10.625,
+        9.4375,
+        7.75
+      ],
+      "maxBboxDevPct": 0.45,
+      "compactStructure": false
+    }
+  ]
+}

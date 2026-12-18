@@ -1,0 +1,174 @@
+{
+  "wave": "CX01",
+  "track": "B",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "cx_courtyard_hotel_accessible",
+      "wave": "CX01",
+      "track": "B",
+      "relPath": "src/content/packs/complex_prototypes/cx_courtyard_hotel_accessible.js",
+      "pass": true,
+      "metrics": {
+        "lod0": {
+          "verts": 24268,
+          "colors": 2603,
+          "vs": 0.1,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        },
+        "lod1": {
+          "verts": 9800,
+          "colors": 1604,
+          "vs": 0.2,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        },
+        "lod2": {
+          "verts": 1192,
+          "colors": 197,
+          "vs": 0.25,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        }
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cx_courtyard_hotel_crown",
+      "wave": "CX01",
+      "track": "B",
+      "relPath": "src/content/packs/complex_prototypes/cx_courtyard_hotel_crown.js",
+      "pass": true,
+      "metrics": {
+        "lod0": {
+          "verts": 40240,
+          "colors": 3471,
+          "vs": 0.1,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        },
+        "lod1": {
+          "verts": 11812,
+          "colors": 1947,
+          "vs": 0.2,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        },
+        "lod2": {
+          "verts": 4240,
+          "colors": 399,
+          "vs": 0.25,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        }
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cx_courtyard_hotel_gallery",
+      "wave": "CX01",
+      "track": "B",
+      "relPath": "src/content/packs/complex_prototypes/cx_courtyard_hotel_gallery.js",
+      "pass": true,
+      "metrics": {
+        "lod0": {
+          "verts": 26044,
+          "colors": 1993,
+          "vs": 0.1,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        },
+        "lod1": {
+          "verts": 10840,
+          "colors": 1262,
+          "vs": 0.2,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        },
+        "lod2": {
+          "verts": 692,
+          "colors": 112,
+          "vs": 0.25,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        }
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cx_courtyard_hotel_landing",
+      "wave": "CX01",
+      "track": "B",
+      "relPath": "src/content/packs/complex_prototypes/cx_courtyard_hotel_landing.js",
+      "pass": true,
+      "metrics": {
+        "lod0": {
+          "verts": 26164,
+          "colors": 1897,
+          "vs": 0.1,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        },
+        "lod1": {
+          "verts": 11856,
+          "colors": 1204,
+          "vs": 0.2,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        },
+        "lod2": {
+          "verts": 3184,
+          "colors": 374,
+          "vs": 0.25,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        }
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

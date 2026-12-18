@@ -1,0 +1,95 @@
+{
+  "wave": "P4A07",
+  "session": "S4N_PHASE4",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c9_cap_dc_twin_arch_rivergate",
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_dc_twin_arch_rivergate.js",
+      "ok": true,
+      "lod0Vertices": 213672,
+      "lod1Vertices": 97760,
+      "groundOffsetY": 0,
+      "distinctColorCount": 14,
+      "atomicSpecOk": null,
+      "geo": {
+        "doors": 1,
+        "levels": [
+          0,
+          4.688
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_cap_dc_vaulted_grain_arcade",
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_dc_vaulted_grain_arcade.js",
+      "ok": true,
+      "lod0Vertices": 69152,
+      "lod1Vertices": 46484,
+      "groundOffsetY": 0,
+      "distinctColorCount": 17,
+      "atomicSpecOk": null,
+      "geo": {
+        "doors": 4,
+        "levels": [
+          0.75,
+          3.75
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_cap_fg_basalt_muster_platform",
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_basalt_muster_platform.js",
+      "ok": true,
+      "lod0Vertices": 105052,
+      "lod1Vertices": 61684,
+      "groundOffsetY": 0,
+      "distinctColorCount": 35,
+      "atomicSpecOk": null,
+      "geo": {
+        "doors": 0,
+        "levels": [
+          0,
+          3
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_cap_fg_heated_stone_stables",
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_heated_stone_stables.js",
+      "ok": true,
+      "lod0Vertices": 91236,
+      "lod1Vertices": 45732,
+      "groundOffsetY": 0,
+      "distinctColorCount": 27,
+      "atomicSpecOk": null,
+      "geo": {
+        "doors": 0,
+        "levels": [
+          0.9375,
+          3.6875
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

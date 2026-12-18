@@ -1,0 +1,83 @@
+{
+  "wave": "TH03",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c4_pi_wep_coral_pronged_reef_trident",
+      "section": "C_TH",
+      "relPath": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/p3w_wep_coral_pronged_reef_trident.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.008,
+      "vertsLod0": 21612,
+      "vertsLod1": 6840,
+      "uniqueColors": 1485,
+      "sizeM": [
+        0.392,
+        2.008,
+        0.072
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c3_pi_wep_obsidian_tooth_shark_paddle_club",
+      "section": "C_TH",
+      "relPath": "src/content/packs/cultures/pelagic_eight_isles/p3w_wep_obsidian_tooth_shark_paddle_club.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.007,
+      "vertsLod0": 22096,
+      "vertsLod1": 7216,
+      "uniqueColors": 1904,
+      "sizeM": [
+        0.273,
+        1.127,
+        0.063
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c1_furn_clockwork_alchemical_workbench",
+      "section": "C_TH",
+      "relPath": "src/content/packs/furnishings/at4_04_clockwork_alchemical_workbench.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.02,
+      "vertsLod0": 24368,
+      "vertsLod1": 11512,
+      "uniqueColors": 1525,
+      "sizeM": [
+        1.8,
+        1.8,
+        0.76
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c4_pi_furn_mother_of_pearl_inlay_bench",
+      "section": "C_TH",
+      "relPath": "src/content/packs/furnishings/at4_05_furn_mother_of_pearl_inlay_bench.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.02,
+      "vertsLod0": 10960,
+      "vertsLod1": 5324,
+      "uniqueColors": 956,
+      "sizeM": [
+        1.6,
+        1.44,
+        0.68
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    }
+  ]
+}

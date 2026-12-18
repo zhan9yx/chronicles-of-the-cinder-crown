@@ -1,0 +1,114 @@
+{
+  "wave": "LAA01",
+  "track": "D",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c10_run_castle_turret_ruin",
+      "wave": "LAA01",
+      "track": "D",
+      "relPath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_castle_turret_ruin.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 208860,
+        "lod1Verts": 82940,
+        "colors": 4899,
+        "sizeM": [
+          9.0625,
+          8.75,
+          7.9375
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c10_run_dwarven_furnace_ruin",
+      "wave": "LAA01",
+      "track": "D",
+      "relPath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_dwarven_furnace_ruin.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 193492,
+        "lod1Verts": 95840,
+        "colors": 3877,
+        "sizeM": [
+          10.8125,
+          10.8125,
+          8.3125
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c10_run_half_collapsed_cloister",
+      "wave": "LAA01",
+      "track": "D",
+      "relPath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_half_collapsed_cloister.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 171044,
+        "lod1Verts": 69852,
+        "colors": 6939,
+        "sizeM": [
+          11.25,
+          7.0625,
+          9.75
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c10_run_rusted_winch_gatehouse",
+      "wave": "LAA01",
+      "track": "D",
+      "relPath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_rusted_winch_gatehouse.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 177312,
+        "lod1Verts": 70820,
+        "colors": 4950,
+        "sizeM": [
+          10.5625,
+          9.3125,
+          8.5
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

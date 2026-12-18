@@ -17,14 +17,43 @@
  */
 
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 import { FREEPORT_DISTRICT_PALETTES } from './freeportLandmarkSpecs.js';
 
 export const entryId = 'c9_fpt_octagonal_auction_hall';
 
-const VS = 0.085;
+const OLD_VS = 0.085;
+const VS = 0.0625;
+const SCALE_S = OLD_VS / VS; // 1.36
 const DIM_X = 192;
 const DIM_Y = 196;
 const DIM_Z = 186;
+const SDIM_X = Math.round(DIM_X * SCALE_S);
+const SDIM_Y = Math.round(DIM_Y * SCALE_S);
+const SDIM_Z = Math.round(DIM_Z * SCALE_S);
+const sc0 = (v) => Math.round(v * SCALE_S);
+const sc1 = (v) => Math.round((v + 1) * SCALE_S) - 1;
+function makeScaledGrid(raw) {
+  return {
+    raw,
+    dimX: DIM_X,
+    dimY: DIM_Y,
+    dimZ: DIM_Z,
+    voxelSizeMeters: VS,
+    box(x0, y0, z0, x1, y1, z1, fill, opts) {
+      return raw.box(sc0(x0), sc0(y0), sc0(z0), sc1(x1), sc1(y1), sc1(z1), fill, opts);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      return raw.clearBox(sc0(x0), sc0(y0), sc0(z0), sc1(x1), sc1(y1), sc1(z1));
+    },
+    set(x, y, z, fill, opts) {
+      return raw.box(sc0(x), sc0(y), sc0(z), sc1(x), sc1(y), sc1(z), fill, opts);
+    },
+    clear(x, y, z) {
+      return raw.clearBox(sc0(x), sc0(y), sc0(z), sc1(x), sc1(y), sc1(z));
+    },
+  };
+}
 const CX = 96;
 const CZ = 93;
 
@@ -40,9 +69,9 @@ const CHAMFER_STEP = 6;
 
 const r4 = (n) => Number(n.toFixed(4));
 
-const STORY1_M = r4((FLOOR2 - GRADE) * VS);
-const STORY2_M = r4((FLOOR3 - FLOOR2) * VS);
-const STORY3_M = r4((PLATE - FLOOR3) * VS);
+const STORY1_M = r4((FLOOR2 - GRADE) * OLD_VS);
+const STORY2_M = r4((FLOOR3 - FLOOR2) * OLD_VS);
+const STORY3_M = r4((PLATE - FLOOR3) * OLD_VS);
 
 export const facadePlan = Object.freeze({
   a: CX - RX,
@@ -61,22 +90,22 @@ const SHELL_SPEC = Object.freeze({
   floors: 3,
   storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M, STORY3_M]),
   groundOffsetY: 0,
-  plinthHeightM: r4(GRADE * VS),
-  plateHeightM: r4(PLATE * VS),
-  footprintMeters: Object.freeze([r4(RX * 2 * VS), r4(RZ * 2 * VS)]),
+  plinthHeightM: r4(GRADE * OLD_VS),
+  plateHeightM: r4(PLATE * OLD_VS),
+  footprintMeters: Object.freeze([r4(RX * 2 * OLD_VS), r4(RZ * 2 * OLD_VS)]),
   mainPortal: Object.freeze({
     id: 'main_south_portal',
     face: 'front',
-    clearWidthM: r4(34 * VS),
-    clearHeightM: r4(44 * VS),
-    thresholdY: r4(GRADE * VS),
+    clearWidthM: r4(34 * OLD_VS),
+    clearHeightM: r4(44 * OLD_VS),
+    thresholdY: r4(GRADE * OLD_VS),
   }),
   rearPortal: Object.freeze({
     id: 'rear_escrow_arch',
     face: 'rear',
-    clearWidthM: r4(24 * VS),
-    clearHeightM: r4(36 * VS),
-    thresholdY: r4(GRADE * VS),
+    clearWidthM: r4(24 * OLD_VS),
+    clearHeightM: r4(36 * OLD_VS),
+    thresholdY: r4(GRADE * OLD_VS),
   }),
 });
 
@@ -91,36 +120,36 @@ export const interiorMeta = Object.freeze({
       roomId: 1,
       floorId: 0,
       kind: 'auction_rotunda',
-      floorY: r4(GRADE * VS),
-      ceilingY: r4((FLOOR2 - 2) * VS),
+      floorY: r4(GRADE * OLD_VS),
+      ceilingY: r4((FLOOR2 - 2) * OLD_VS),
       x: 0,
       z: 0,
-      hx: r4((RX - 8) * VS),
-      hz: r4((RZ - 8) * VS),
+      hx: r4((RX - 8) * OLD_VS),
+      hz: r4((RZ - 8) * OLD_VS),
     }),
     Object.freeze({
       roomId: 2,
       floorId: 1,
       kind: 'vip_box_gallery',
-      floorY: r4(FLOOR2 * VS),
-      ceilingY: r4((FLOOR3 - 2) * VS),
+      floorY: r4(FLOOR2 * OLD_VS),
+      ceilingY: r4((FLOOR3 - 2) * OLD_VS),
       x: 0,
       z: 0,
-      hx: r4((RX - 8) * VS),
-      hz: r4((RZ - 8) * VS),
-      atriumRadiusM: r4(38 * VS),
+      hx: r4((RX - 8) * OLD_VS),
+      hz: r4((RZ - 8) * OLD_VS),
+      atriumRadiusM: r4(38 * OLD_VS),
     }),
     Object.freeze({
       roomId: 3,
       floorId: 2,
       kind: 'clerestory_upper_gallery',
-      floorY: r4(FLOOR3 * VS),
-      ceilingY: r4((PLATE - 2) * VS),
+      floorY: r4(FLOOR3 * OLD_VS),
+      ceilingY: r4((PLATE - 2) * OLD_VS),
       x: 0,
       z: 0,
-      hx: r4((RX - 8) * VS),
-      hz: r4((RZ - 8) * VS),
-      atriumRadiusM: r4(42 * VS),
+      hx: r4((RX - 8) * OLD_VS),
+      hz: r4((RZ - 8) * OLD_VS),
+      atriumRadiusM: r4(42 * OLD_VS),
     }),
   ]),
   stairs: Object.freeze([
@@ -128,37 +157,37 @@ export const interiorMeta = Object.freeze({
       id: 'stair_nw_1_to_2',
       fromFloor: 0,
       toFloor: 1,
-      x: r4(-42 * VS),
-      z: r4(-36 * VS),
-      widthM: r4(12 * VS),
-      runM: r4(42 * VS),
+      x: r4(-42 * OLD_VS),
+      z: r4(-36 * OLD_VS),
+      widthM: r4(12 * OLD_VS),
+      runM: r4(42 * OLD_VS),
     }),
     Object.freeze({
       id: 'stair_ne_1_to_2',
       fromFloor: 0,
       toFloor: 1,
-      x: r4(42 * VS),
-      z: r4(-36 * VS),
-      widthM: r4(12 * VS),
-      runM: r4(42 * VS),
+      x: r4(42 * OLD_VS),
+      z: r4(-36 * OLD_VS),
+      widthM: r4(12 * OLD_VS),
+      runM: r4(42 * OLD_VS),
     }),
     Object.freeze({
       id: 'stair_nw_2_to_3',
       fromFloor: 1,
       toFloor: 2,
-      x: r4(-46 * VS),
-      z: r4(-36 * VS),
-      widthM: r4(12 * VS),
-      runM: r4(38 * VS),
+      x: r4(-46 * OLD_VS),
+      z: r4(-36 * OLD_VS),
+      widthM: r4(12 * OLD_VS),
+      runM: r4(38 * OLD_VS),
     }),
     Object.freeze({
       id: 'stair_ne_2_to_3',
       fromFloor: 1,
       toFloor: 2,
-      x: r4(46 * VS),
-      z: r4(-36 * VS),
-      widthM: r4(12 * VS),
-      runM: r4(38 * VS),
+      x: r4(46 * OLD_VS),
+      z: r4(-36 * OLD_VS),
+      widthM: r4(12 * OLD_VS),
+      runM: r4(38 * OLD_VS),
     }),
   ]),
   doors: Object.freeze([
@@ -166,19 +195,19 @@ export const interiorMeta = Object.freeze({
       id: 'main_south_portal',
       face: 'front',
       x: 0,
-      y: r4(GRADE * VS),
-      z: r4((RZ + 8) * VS),
-      clearWidthM: r4(34 * VS),
-      clearHeightM: r4(44 * VS),
+      y: r4(GRADE * OLD_VS),
+      z: r4((RZ + 8) * OLD_VS),
+      clearWidthM: r4(34 * OLD_VS),
+      clearHeightM: r4(44 * OLD_VS),
     }),
     Object.freeze({
       id: 'rear_escrow_arch',
       face: 'rear',
       x: 0,
-      y: r4(GRADE * VS),
-      z: r4(-(RZ + 8) * VS),
-      clearWidthM: r4(24 * VS),
-      clearHeightM: r4(36 * VS),
+      y: r4(GRADE * OLD_VS),
+      z: r4(-(RZ + 8) * OLD_VS),
+      clearWidthM: r4(24 * OLD_VS),
+      clearHeightM: r4(36 * OLD_VS),
     }),
   ]),
 });
@@ -200,10 +229,10 @@ export const spec = Object.freeze({
   footprintW: 15.6,
   footprintD: 15.0,
   wallHeightM: 11.4,
-  doorClearWidthM: r4(34 * VS),
-  doorClearHeightM: r4(44 * VS),
+  doorClearWidthM: r4(34 * OLD_VS),
+  doorClearHeightM: r4(44 * OLD_VS),
   voxelSizeMeters: VS,
-  gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
+  gridDims: Object.freeze([SDIM_X, SDIM_Y, SDIM_Z]),
   groundOffsetY: 0,
   tags: Object.freeze(['freeport', 'landmark', 'auction', 'rotunda', 'commerce', 'r18_remaster']),
 });
@@ -248,7 +277,7 @@ export const atomicSpec = Object.freeze({
       kind: 'door',
       node: 'auction_door_left',
       socket: 'main_south_portal',
-      at: Object.freeze([-1.53, r4(GRADE * VS), r4((RZ + 4) * VS)]),
+      at: Object.freeze([-1.53, r4(GRADE * OLD_VS), r4((RZ + 4) * OLD_VS)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -256,7 +285,7 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: 'auction_door_left',
       socket: 'main_south_portal',
-      at: Object.freeze([-1.53, r4(GRADE * VS), r4((RZ + 4) * VS)]),
+      at: Object.freeze([-1.53, r4(GRADE * OLD_VS), r4((RZ + 4) * OLD_VS)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -264,7 +293,7 @@ export const atomicSpec = Object.freeze({
       kind: 'door',
       node: 'auction_door_right',
       socket: 'main_south_portal',
-      at: Object.freeze([1.53, r4(GRADE * VS), r4((RZ + 4) * VS)]),
+      at: Object.freeze([1.53, r4(GRADE * OLD_VS), r4((RZ + 4) * OLD_VS)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -272,7 +301,7 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: 'auction_door_right',
       socket: 'main_south_portal',
-      at: Object.freeze([1.53, r4(GRADE * VS), r4((RZ + 4) * VS)]),
+      at: Object.freeze([1.53, r4(GRADE * OLD_VS), r4((RZ + 4) * OLD_VS)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -280,14 +309,14 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: 'auction_bell',
       socket: 'belfry_bell_pull',
-      at: Object.freeze([0, r4((PLATE + 8) * VS), r4((RZ + 10) * VS)]),
+      at: Object.freeze([0, r4((PLATE + 8) * OLD_VS), r4((RZ + 10) * OLD_VS)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
       id: 'auction_charter_plaque',
       kind: 'text',
       socket: 'charter_plaque_face',
-      at: Object.freeze([-2.55, r4((GRADE + 18) * VS), r4((RZ + 13) * VS)]),
+      at: Object.freeze([-2.55, r4((GRADE + 18) * OLD_VS), r4((RZ + 13) * OLD_VS)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
   ]),
@@ -306,24 +335,32 @@ function createMaterials() {
   const pal = FREEPORT_DISTRICT_PALETTES.promenade_sandstone_gilt;
   return {
     pal,
+    // semantic: dressed_stone_plinth
     plinthA: pal.foundationA,
     plinthB: pal.foundationB,
     plinthTrim: pal.foundationTrim,
-    wallMain: pal.wallPrimary,
-    wallWarm: pal.wallSecondary,
-    pilaster: pal.pilasterStone,
+    // semantic: sandstone_ashlar_wall (1-voxel fine paint)
+    wallMain: paint('ashlar', pal.wallPrimary),
+    wallWarm: paint('plaster', pal.wallSecondary),
+    pilaster: paint('ashlar', pal.pilasterStone),
     cornice: pal.corniceTrim,
     quoinDark: pal.quoinDark,
+    // semantic: flagstone_floor
     floorStone: 0xc9bc9e,
     floorSlate: 0x5c646d,
+    // semantic: seasoned_oak_timber
     oakDark: pal.timberFrame,
     oakPlank: pal.timberPlank,
-    domeMain: pal.roofPrimary,
-    domeSub: pal.roofSecondary,
-    verdigris: pal.verdigrisHex,
+    // semantic: glazed_dome_tile (1-voxel fine paint)
+    domeMain: paint('tile', pal.roofPrimary),
+    domeSub: paint('tile', pal.roofSecondary),
+    // semantic: verdigris_copper_roof (1-voxel fine paint)
+    verdigris: paint('metal', pal.verdigrisHex),
+    // semantic: cast_bronze_gilt
     bronze: pal.bronzeMid,
     gilt: pal.bronzeBright,
     doorBronze: 0x6c4c2a,
+    // semantic: carved_wood_plaque (1-voxel fine paint)
     plaqueFace: paint('endgrain', 0xdfc89c),
   };
 }
@@ -965,30 +1002,71 @@ function bindNamedKineticNodes(handle, kineticParts) {
 export function build(id = entryId, ctx = {}) {
   const lod = ctx?.lod ?? ctx?.lodLevel ?? 0;
   const isHighDetail = lod === 0;
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const g = grid(SDIM_X, SDIM_Y, SDIM_Z, VS);
+  const sg = makeScaledGrid(g);
   const m = createMaterials();
   const glassSpecs = [];
   const clothSpecs = [];
 
-  buildPlinthAndFloors(g, m, isHighDetail);
-  buildOctagonalShellAndButtresses(g, m, isHighDetail);
-  carveDiagonalFacetWindows(g, m, glassSpecs, isHighDetail);
-  buildSouthGrandPortico(g, m, glassSpecs, clothSpecs, isHighDetail);
-  buildNorthHighReliefEscrowApse(g, m, glassSpecs, isHighDetail);
-  buildLateralPavilions(g, m, glassSpecs, clothSpecs, isHighDetail);
-  buildEmptyInteriorGalleriesAndStairs(g, m, isHighDetail);
-  buildOctagonalDomeAndOculus(g, m, glassSpecs, isHighDetail);
+  buildPlinthAndFloors(sg, m, isHighDetail);
+  buildOctagonalShellAndButtresses(sg, m, isHighDetail);
+  carveDiagonalFacetWindows(sg, m, glassSpecs, isHighDetail);
+  buildSouthGrandPortico(sg, m, glassSpecs, clothSpecs, isHighDetail);
+  buildNorthHighReliefEscrowApse(sg, m, glassSpecs, isHighDetail);
+  buildLateralPavilions(sg, m, glassSpecs, clothSpecs, isHighDetail);
+  buildEmptyInteriorGalleriesAndStairs(sg, m, isHighDetail);
+  buildOctagonalDomeAndOculus(sg, m, glassSpecs, isHighDetail);
+
+  // Native 0.0625m ArchitecturalRelief on South Grand Portico & North Escrow Apse
+  const wfSouth = wallFrame(g, 'front', sc1(CZ + RZ));
+  archRing(wfSouth, {
+    center: sc0(CX),
+    spring: sc0(GRADE + 22),
+    radius: Math.round(18 * SCALE_S),
+    thickness: Math.round(4 * SCALE_S),
+    depth: Math.round(3 * SCALE_S),
+    stone: m.pilaster,
+    joint: m.quoinDark,
+    key: m.gilt,
+  });
+  steppedPier(wfSouth, {
+    center: sc0(CX - 24),
+    base: sc0(GRADE),
+    spring: sc0(FLOOR2 - 2),
+    half: Math.round(3 * SCALE_S),
+    stone: m.pilaster,
+    trim: m.cornice,
+  });
+  steppedPier(wfSouth, {
+    center: sc0(CX + 24),
+    base: sc0(GRADE),
+    spring: sc0(FLOOR2 - 2),
+    half: Math.round(3 * SCALE_S),
+    stone: m.pilaster,
+    trim: m.cornice,
+  });
+  const wfNorth = wallFrame(g, 'rear', sc0(CZ - RZ));
+  archRing(wfNorth, {
+    center: sc0(CX),
+    spring: sc0(GRADE + 20),
+    radius: Math.round(14 * SCALE_S),
+    thickness: Math.round(3 * SCALE_S),
+    depth: Math.round(3 * SCALE_S),
+    stone: m.pilaster,
+    joint: m.quoinDark,
+    key: m.bronze,
+  });
 
   const { offX, offY, offZ } = measureOffsets(g);
-  const mX = (vx) => r4((vx + 0.5) * VS + offX);
-  const mY = (vy) => r4(vy * VS + offY);
-  const mZ = (vz) => r4((vz + 0.5) * VS + offZ);
+  const mX = (vx) => r4((vx * SCALE_S + 0.5 * SCALE_S) * VS + offX);
+  const mY = (vy) => r4(vy * SCALE_S * VS + offY);
+  const mZ = (vz) => r4((vz * SCALE_S + 0.5 * SCALE_S) * VS + offZ);
 
   const glassPanes = Object.freeze(
     glassSpecs.map((p) => {
       const item = {
         position: Object.freeze([mX(p.vx), mY(p.vy), mZ(p.vz)]),
-        size: Object.freeze([r4(p.wVox * VS), r4(p.hVox * VS)]),
+        size: Object.freeze([r4(p.wVox * SCALE_S * VS), r4(p.hVox * SCALE_S * VS)]),
         tint: p.tint,
       };
       item.rotation = Object.freeze([0, r4(p.rotY || 0), 0]);

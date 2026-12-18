@@ -273,25 +273,27 @@ test('check-asset-quality-regression self-check, parser edge cases, and real tem
   }
 });
 
-test('repository static scan matches exact p3b/p4s2/p5b (285) and laXX (393) counts', () => {
+test('repository static scan matches exact p3b/p4s2/p5b (285), p4b (50), and laXX (393) counts', () => {
   const scan = scanBuildingModules(REPO_ROOT);
   assert.equal(scan.buckets.p3b.total, 140);
   assert.equal(scan.buckets.p4s2.total, 140);
   assert.equal(scan.buckets.p5b.total, 5);
-  assert.equal(scan.buckets.p4b.total, 0);
+  assert.equal(scan.buckets.p4b.total, 50);
   assert.equal(scan.buckets.la.total, 393);
   assert.equal(scan.buckets.p3b.fail, 140);
-  assert.equal(scan.buckets.p4s2.fail, 134);
+  assert.equal(scan.buckets.p4s2.fail, 131);
   assert.equal(scan.buckets.p5b.fail, 5);
   assert.equal(scan.buckets.la.errorCodes.voxel_too_coarse || 0, 0);
-  assert.equal(scan.buckets.la.fineVoxel, 369);
+  assert.equal(scan.buckets.la.fineVoxel, 375);
   assert.equal(QUALITY_THRESHOLDS.BUILDING_MAX_VOXEL_M, 0.0625);
 
   const qIdx = collectPackQualityIndex(REPO_ROOT);
-  assert.equal(qIdx.byBucket.p3b, 47);
-  assert.equal(qIdx.byBucket.p4s2, 46);
-  assert.equal(qIdx.byBucket.p5b, 2);
-  assert.equal(qIdx.nonStandardIds.size, 127);
+  assert.equal(qIdx.byBucket.p3b, 0);
+  assert.equal(qIdx.byBucket.p4s2, 0);
+  assert.equal(qIdx.byBucket.p5b, 0);
+  assert.equal(qIdx.byBucket.r18, 0);
+  assert.equal(qIdx.byBucket.p4b, 45);
+  assert.equal(qIdx.nonStandardIds.size, 45);
 });
 
 test('showcase index encodes/decodes nonStandard backward-compatibly and marks real pack overrides', async () => {
@@ -361,7 +363,7 @@ test('showcase index encodes/decodes nonStandard backward-compatibly and marks r
     ['fine_house', 'coarse_house', 'coarse_hall']
   );
 
-  // Real pack buildCatalogIndex integration (ancient_ruins_and_shrines: 8 pre-U1, 3 U1F + 3 U1B upgraded -> 2 remaining)
+  // Real pack buildCatalogIndex integration (ancient_ruins_and_shrines: 8 pre-U1 -> 0 remaining after U1F + U1B + U1A)
   const tmpCache = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-idx-std-'));
   try {
     const built = await buildCatalogIndex({
@@ -371,11 +373,11 @@ test('showcase index encodes/decodes nonStandard backward-compatibly and marks r
       workerCount: 1,
       probeLegacy: false,
     });
-    assert.equal(built.stats.nonStandardCount, 2);
+    assert.equal(built.stats.nonStandardCount, 0);
     const dec = decodeCatalogIndex(built.payload, []);
     const turret = dec.items.find((x) => x.entry.id === 'c10_run_summit_brass_observatory');
     const altar = dec.items.find((x) => x.entry.id === 'c10_run_bluestone_fruit_altar');
-    assert.ok(turret && isNonStandardAsset(turret));
+    assert.ok(turret && !isNonStandardAsset(turret));
     assert.ok(altar && !isNonStandardAsset(altar));
   } finally {
     fs.rmSync(tmpCache, { recursive: true, force: true });

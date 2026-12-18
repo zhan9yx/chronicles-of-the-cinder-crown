@@ -10,7 +10,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, lockRoof } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c4_pi_bld_canoehouse_outrigger_boathall';
@@ -277,19 +278,19 @@ export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
 
   // Palette: dark volcanic basalt + coral limestone trim + sun-bleached driftwood + palm thatch + coral-red & lagoon-teal totem paint
-  const basaltPlinth = basaltDock(0x3f4348, 0x555a61);
-  const coralTrim = solidTone(0xd0c6b4);
-  const jointStone = solidTone(0x32363a);
-  const driftwoodDark = solidTone(0x5c4330);
-  const driftwoodMain = solidTone(0x886c51);
-  const driftwoodPale = solidTone(0xb69c7c);
-  const wallWeave = basaltDock(0xc6b89d, 0xd8cab0);
-  const deckWood = driftwoodPlank(0x94795c);
-  const palmRoof = palmThatchRoof(0x8a7545);
-  const coralRed = solidTone(0xb84638);
-  const lagoonTeal = solidTone(0x357c7d);
-  const shellIvory = solidTone(0xe6dfd1);
-  const canoeHull = solidTone(0x693a23);
+  const basaltPlinth = paint('ashlar', 0x4a4f55); // volcanic_basalt_dock
+  const coralTrim = paint('ashlar', 0xd0c6b4); // coral_limestone_trim
+  const jointStone = paint('ashlar', 0x32363a); // basalt_joint_stone
+  const driftwoodDark = paint('timber', 0x5c4330); // dark_driftwood_post
+  const driftwoodMain = paint('timber', 0x886c51); // sun_bleached_driftwood
+  const driftwoodPale = paint('timber', 0xb69c7c); // pale_driftwood_trim
+  const wallWeave = paint('thatch', 0xcfc1a6); // woven_reed_wall
+  const deckWood = paint('timber', 0x94795c); // slipway_plank_deck
+  const palmRoof = paint('thatch', 0x8a7545); // pelagic_palm_thatch_roof
+  const coralRed = paint('plaster', 0xb84638); // coral_red_totem_paint
+  const lagoonTeal = paint('plaster', 0x357c7d); // lagoon_teal_totem_paint
+  const shellIvory = paint('plaster', 0xe6dfd1); // carved_shell_ivory
+  const canoeHull = paint('timber', 0x693a23); // carved_outrigger_hull
 
   // 1. Grounded Volcanic Basalt Dock Plinth & Twin Slipway Quays (100% solid to gy = 0)
   g.box(A - 6, 0, C - 6, B + 6, GRADE, D_WALL + 6, basaltPlinth);

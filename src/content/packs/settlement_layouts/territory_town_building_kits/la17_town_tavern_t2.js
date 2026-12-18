@@ -28,7 +28,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_tavern_t2';
@@ -260,27 +260,15 @@ function clearBox(g, x0, x1, y0, y1, z0, z1) {
   }
 }
 
-function ashlarTone(x, y, z, base, alt, trim) {
-  const course = Math.floor(y / 5);
-  const block = Math.floor((x + z + (course % 2) * 4) / 8);
-  const h = (course * 29 + block * 13) & 7;
-  if (h === 0) return trim;
-  if (h < 4) return base;
-  return alt;
+const _ashlarCache = new Map();
+function ashlarTone(x, y, z, base) {
+  let fn = _ashlarCache.get(base);
+  if (!fn) { fn = paint('ashlar', base); _ashlarCache.set(base, fn); }
+  return fn(x, y, z);
 }
 
-function brickTone(x, y, z) {
-  const course = Math.floor(y / 3);
-  const block = Math.floor((x + z + (course % 2) * 3) / 6);
-  const h = (course * 17 + block * 11) & 3;
-  return h === 0 ? PAL.chimneyBrickAlt : PAL.chimneyBrick;
-}
-
-function roofTileTone(x, y, z) {
-  if (y % 4 === 0) return PAL.roofAlt;
-  if ((x + z) % 7 === 0) return PAL.roofWeather;
-  return PAL.roofMain;
-}
+const brickTone = paint('ashlar', PAL.chimneyBrick);
+const roofTileTone = paint('tile', PAL.roofMain);
 
 function measureOccupied(g) {
   let minX = g.dimX;

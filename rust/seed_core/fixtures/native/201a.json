@@ -1,0 +1,593 @@
+{
+  "baselineSha": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "module": "201a_clock_rng_kernel",
+  "source": "js_oracle",
+  "version": 1,
+  "status": "verified",
+  "cases": [
+    {
+      "caseId": "hash128_vectors",
+      "input": {
+        "texts": [
+          "",
+          "cinder:region_seed:v1",
+          "alpha-001|beta/gamma delta",
+          "cinder:seed:ash_harbor_01",
+          "cinder:utf8:烬冠之门:201A"
+        ]
+      },
+      "expected": {
+        "digests": [
+          "ab3e7c0b92ca2f0ecb72770f0c66c024",
+          "3799252a9c51ee1f3694b3685a86b2f2",
+          "2d28affe024e61414a1600934fc55adf",
+          "b2b19a8ea74f4ad9287c1c7251fb8c3c",
+          "2f2c6d4e00ca855f4a391e07a1623719"
+        ]
+      },
+      "observation": "computeDeterministicHash128 from src/core/IdentityIds.js"
+    },
+    {
+      "caseId": "region_and_stream_seeds",
+      "input": {
+        "regionA": {
+          "worldSeed": "cinder_seed_201a",
+          "generatorVersion": 1,
+          "domainId": 0,
+          "floorId": 0,
+          "regionId": "ash_harbor_01"
+        },
+        "regionB": {
+          "worldSeed": "world seed/烬冠 02",
+          "generatorVersion": 2,
+          "domainId": -1,
+          "floorId": 3,
+          "regionId": "deep well/层3"
+        },
+        "hostEncounterSecret": "host_secret_201a_key"
+      },
+      "expected": {
+        "regionSeedA": "rseed_v1_5e821f2dfbba5e3f7ebe203147eabdda",
+        "regionSeedB": "rseed_v1_cd0e1728e590a46eb25702d601b061dd",
+        "publicStreamSeedsA": {
+          "terrain": "sseed_v1_terrain_069903cebf487ef5be5e0b67637137d9",
+          "settlement": "sseed_v1_settlement_468a5b35c80c7c210f78860bdb1a41cf",
+          "population": "sseed_v1_population_b87098a8a7b110f024d40045df2d493a",
+          "economy": "sseed_v1_economy_d5e5cee8c99e630adc4dc4c36c5eccab",
+          "ecology": "sseed_v1_ecology_1f8539cd6de992f972ef6e84de2d56fd",
+          "encounter": "sseed_v1_encounter_0784399e9c26717b80cd6c9043ce5c04"
+        },
+        "secretStreamSeedsA": {
+          "terrain": "sseed_v1_terrain_069903cebf487ef5be5e0b67637137d9",
+          "settlement": "sseed_v1_settlement_468a5b35c80c7c210f78860bdb1a41cf",
+          "population": "sseed_v1_population_b87098a8a7b110f024d40045df2d493a",
+          "economy": "sseed_v1_economy_d5e5cee8c99e630adc4dc4c36c5eccab",
+          "ecology": "sseed_v1_ecology_1f8539cd6de992f972ef6e84de2d56fd",
+          "encounter": "sseed_v1_encounter_c3df7ce48b0805c1ca99ac83afeb95ab"
+        }
+      },
+      "observation": "deriveRegionSeed + deriveStreamSeed with host secret isolated to encounter stream"
+    },
+    {
+      "caseId": "stream_init_and_draws",
+      "input": {
+        "region": {
+          "worldSeed": "cinder_seed_201a",
+          "generatorVersion": 1,
+          "domainId": 0,
+          "floorId": 0,
+          "regionId": "ash_harbor_01"
+        }
+      },
+      "expected": {
+        "schemaVersion": 1,
+        "regionSeed": "rseed_v1_5e821f2dfbba5e3f7ebe203147eabdda",
+        "streams": {
+          "terrain": {
+            "seedString": "sseed_v1_terrain_069903cebf487ef5be5e0b67637137d9",
+            "initialLanes": [
+              140865611,
+              3501400050,
+              653534323,
+              667880332
+            ],
+            "u32Draws": [
+              15178698,
+              1463786006,
+              2419677948,
+              3676389621,
+              4260487226,
+              3654232469,
+              340963165,
+              994518224
+            ],
+            "f64Draws": [
+              0.5978996343910694,
+              0.6251149578019977,
+              0.6160633543040603,
+              0.6550255101174116
+            ],
+            "intDraws": [
+              29,
+              34,
+              -44,
+              4
+            ],
+            "finalDrawCount": 16
+          },
+          "settlement": {
+            "seedString": "sseed_v1_settlement_468a5b35c80c7c210f78860bdb1a41cf",
+            "initialLanes": [
+              4207761407,
+              2484673582,
+              1805483484,
+              3463736607
+            ],
+            "u32Draws": [
+              1566237005,
+              726723197,
+              2005701128,
+              3494091396,
+              2626598794,
+              3878517966,
+              1693075976,
+              3967273217
+            ],
+            "f64Draws": [
+              0.9886246551759541,
+              0.619029592256993,
+              0.8346140331123024,
+              0.3428603403735906
+            ],
+            "intDraws": [
+              19,
+              -22,
+              26,
+              -15
+            ],
+            "finalDrawCount": 16
+          },
+          "population": {
+            "seedString": "sseed_v1_population_b87098a8a7b110f024d40045df2d493a",
+            "initialLanes": [
+              3134003741,
+              39633190,
+              4038581549,
+              2233455535
+            ],
+            "u32Draws": [
+              1112125171,
+              4260661644,
+              598984454,
+              1204783611,
+              903220974,
+              2155649658,
+              509602066,
+              1148255259
+            ],
+            "f64Draws": [
+              0.9636665398720652,
+              0.9066365694161505,
+              0.8071987319272012,
+              0.973587654531002
+            ],
+            "intDraws": [
+              -17,
+              7,
+              30,
+              -47
+            ],
+            "finalDrawCount": 16
+          },
+          "economy": {
+            "seedString": "sseed_v1_economy_d5e5cee8c99e630adc4dc4c36c5eccab",
+            "initialLanes": [
+              749732033,
+              2890122786,
+              1743976017,
+              1181105512
+            ],
+            "u32Draws": [
+              525993036,
+              2584137220,
+              603898610,
+              3868195809,
+              3063881829,
+              3323442304,
+              2444966504,
+              1105561848
+            ],
+            "f64Draws": [
+              0.7411382000427693,
+              0.8393225769978017,
+              0.20798374293372035,
+              0.05200560763478279
+            ],
+            "intDraws": [
+              41,
+              0,
+              47,
+              11
+            ],
+            "finalDrawCount": 16
+          },
+          "ecology": {
+            "seedString": "sseed_v1_ecology_1f8539cd6de992f972ef6e84de2d56fd",
+            "initialLanes": [
+              4271185835,
+              2539397287,
+              644321987,
+              119630095
+            ],
+            "u32Draws": [
+              2635245922,
+              4158464163,
+              31296725,
+              2128569996,
+              1914145041,
+              3931994485,
+              3362354746,
+              2673737685
+            ],
+            "f64Draws": [
+              0.8227624418213964,
+              0.15453081554733217,
+              0.1263060076162219,
+              0.685951148159802
+            ],
+            "intDraws": [
+              -50,
+              17,
+              23,
+              -12
+            ],
+            "finalDrawCount": 16
+          },
+          "encounter": {
+            "seedString": "sseed_v1_encounter_0784399e9c26717b80cd6c9043ce5c04",
+            "initialLanes": [
+              456357700,
+              2744617000,
+              3451297062,
+              2491676796
+            ],
+            "u32Draws": [
+              1397684201,
+              1941291712,
+              2305314992,
+              4088500875,
+              3738012167,
+              2082770326,
+              123338915,
+              3026760857
+            ],
+            "f64Draws": [
+              0.5952910219784826,
+              0.45201125647872686,
+              0.025388678070157766,
+              0.8837582569103688
+            ],
+            "intDraws": [
+              35,
+              -3,
+              -12,
+              -48
+            ],
+            "finalDrawCount": 16
+          }
+        }
+      },
+      "observation": "16-round sfc32 warmup lanes and deterministic draws for all 6 streams"
+    },
+    {
+      "caseId": "fork_non_consuming_and_order_invariant",
+      "input": {
+        "region": {
+          "worldSeed": "cinder_seed_201a",
+          "generatorVersion": 1,
+          "domainId": 0,
+          "floorId": 0,
+          "regionId": "ash_harbor_01"
+        },
+        "parentStream": "population",
+        "subKeys": [
+          "npc_alpha_01",
+          "npc_beta_02"
+        ]
+      },
+      "expected": {
+        "parentLanesBefore": [
+          3134003741,
+          39633190,
+          4038581549,
+          2233455535
+        ],
+        "parentDrawCountAfterFork": 0,
+        "parentNextAfterFork": 1112125171,
+        "alphaSeed": "sseed_fork_9e1811634f0b5d7d17c1f2c36f1a7145",
+        "betaSeed": "sseed_fork_55d876fd7f9fac562fc1431e454f41d8",
+        "alphaDraws": [
+          3511942071,
+          3506672029,
+          2504130879,
+          3126634039,
+          1690547649,
+          1016012682
+        ],
+        "betaDraws": [
+          983160374,
+          1222970137,
+          2333009020,
+          4148630876,
+          1048563299,
+          1099941764
+        ]
+      },
+      "observation": "fork(subKey) never mutates or consumes parent stream regardless of fork order"
+    },
+    {
+      "caseId": "six_stream_isolation_100k",
+      "input": {
+        "region": {
+          "worldSeed": "cinder_seed_201a",
+          "generatorVersion": 1,
+          "domainId": 0,
+          "floorId": 0,
+          "regionId": "ash_harbor_01"
+        },
+        "extraTerrainDraws": 100000
+      },
+      "expected": {
+        "terrainDrawCountAfterNext": 100001,
+        "terrainAfter100k": 2752071043,
+        "otherStreams": {
+          "settlement": [
+            1566237005,
+            726723197,
+            2005701128,
+            3494091396,
+            2626598794,
+            3878517966
+          ],
+          "population": [
+            1112125171,
+            4260661644,
+            598984454,
+            1204783611,
+            903220974,
+            2155649658
+          ],
+          "economy": [
+            525993036,
+            2584137220,
+            603898610,
+            3868195809,
+            3063881829,
+            3323442304
+          ],
+          "ecology": [
+            2635245922,
+            4158464163,
+            31296725,
+            2128569996,
+            1914145041,
+            3931994485
+          ],
+          "encounter": [
+            1397684201,
+            1941291712,
+            2305314992,
+            4088500875,
+            3738012167,
+            2082770326
+          ]
+        }
+      },
+      "observation": "100,000 extra terrain draws leave remaining 5 streams bit-identical"
+    },
+    {
+      "caseId": "pause_and_rollback_parity",
+      "input": {
+        "region": {
+          "worldSeed": "cinder_seed_201a",
+          "generatorVersion": 1,
+          "domainId": 0,
+          "floorId": 0,
+          "regionId": "ash_harbor_01"
+        },
+        "stream": "economy",
+        "preDraws": 12,
+        "speculativeDraws": 50
+      },
+      "expected": {
+        "snapshotLanes": [
+          464268746,
+          2260025821,
+          335100088,
+          1181105524
+        ],
+        "snapshotDrawCount": 12,
+        "drawsAfterRestore": [
+          3905400092,
+          2166314859,
+          4162644697,
+          2607060804,
+          472378671,
+          3616539658
+        ],
+        "finalDrawCount": 18
+      },
+      "observation": "restoreState yields bit-identical next draws after speculative advance"
+    },
+    {
+      "caseId": "rational_clock_60hz_exact_second",
+      "input": {
+        "dtNum": 1,
+        "dtDen": 60,
+        "baseRate": 60,
+        "stepsA": 60,
+        "stepsB": 3600
+      },
+      "expected": {
+        "after60Steps": {
+          "tick": 60,
+          "dtNum": 1,
+          "dtDen": 60,
+          "elapsedSec": 1,
+          "elapsedRemNum": 0,
+          "calendarSec": 60,
+          "calendarRemNum": 0
+        },
+        "after3600Steps": {
+          "tick": 3600,
+          "dtNum": 1,
+          "dtDen": 60,
+          "elapsedSec": 60,
+          "elapsedRemNum": 0,
+          "calendarSec": 3600,
+          "calendarRemNum": 0
+        }
+      },
+      "observation": "60 steps at 1/60 s equal exactly 1 real second and 60 calendar seconds"
+    },
+    {
+      "caseId": "calendar_rules_projection_and_boundaries",
+      "input": {
+        "samples": [
+          {
+            "totalGameSeconds": 0,
+            "epochDay": 0,
+            "calendarId": "cinder_imperial"
+          },
+          {
+            "totalGameSeconds": 18000,
+            "epochDay": 0,
+            "calendarId": "cinder_imperial"
+          },
+          {
+            "totalGameSeconds": 45296,
+            "epochDay": 6,
+            "calendarId": "cinder_imperial"
+          },
+          {
+            "totalGameSeconds": 666030,
+            "epochDay": 0,
+            "calendarId": "cinder_imperial"
+          },
+          {
+            "totalGameSeconds": 2494800,
+            "epochDay": 0,
+            "calendarId": "cinder_imperial"
+          },
+          {
+            "totalGameSeconds": 2660400,
+            "epochDay": 5,
+            "calendarId": "cinder_standard_30d"
+          }
+        ],
+        "combatRoundSeconds": 6
+      },
+      "expected": {
+        "dates": [
+          {
+            "day": 0,
+            "dayOfSeason": 1,
+            "season": "spring",
+            "year": 1,
+            "hour": 0,
+            "minute": 0,
+            "second": 0,
+            "secondOfDay": 0,
+            "phase": "midnight"
+          },
+          {
+            "day": 0,
+            "dayOfSeason": 1,
+            "season": "spring",
+            "year": 1,
+            "hour": 5,
+            "minute": 0,
+            "second": 0,
+            "secondOfDay": 18000,
+            "phase": "dawn"
+          },
+          {
+            "day": 6,
+            "dayOfSeason": 7,
+            "season": "spring",
+            "year": 1,
+            "hour": 12,
+            "minute": 34,
+            "second": 56,
+            "secondOfDay": 45296,
+            "phase": "noon"
+          },
+          {
+            "day": 7,
+            "dayOfSeason": 1,
+            "season": "summer",
+            "year": 1,
+            "hour": 17,
+            "minute": 0,
+            "second": 30,
+            "secondOfDay": 61230,
+            "phase": "golden_hour"
+          },
+          {
+            "day": 28,
+            "dayOfSeason": 1,
+            "season": "spring",
+            "year": 2,
+            "hour": 21,
+            "minute": 0,
+            "second": 0,
+            "secondOfDay": 75600,
+            "phase": "night"
+          },
+          {
+            "day": 35,
+            "dayOfSeason": 6,
+            "season": "summer",
+            "year": 1,
+            "hour": 19,
+            "minute": 0,
+            "second": 0,
+            "secondOfDay": 68400,
+            "phase": "dusk"
+          }
+        ],
+        "boundaries": {
+          "minutes_59_to_120": 2,
+          "hours_3599_to_7200": 2,
+          "days_79200_to_108000": 1,
+          "dailyThreshold_0800": 2,
+          "periodic_6s_anchor_10": 6
+        }
+      },
+      "observation": "deriveCalendarDate and boundary counters from src/time/CalendarRules.js"
+    },
+    {
+      "caseId": "combat_clock_modes_and_dilation",
+      "input": {
+        "activePauseStepsAt60Hz": 60,
+        "activePauseLongMs": 120000,
+        "turnBasedMs": 3000,
+        "turnBasedRequestedSpeed": 5
+      },
+      "expected": {
+        "unauthOk": false,
+        "unauthCode": "UNAUTHORIZED",
+        "authActivePauseOk": true,
+        "frozenDtMs": 0,
+        "activePauseSimAfter1s": 50,
+        "activePauseLastDtMs": 1,
+        "activePauseLongSimMs": 6050,
+        "activePauseLongRoundsCrossed": 1,
+        "turnBasedFrozenDtMs": 0,
+        "turnBasedFastSimMs": 7500,
+        "turnBasedFastRoundsCrossed": 1
+      },
+      "observation": "CombatClockController from src/combat/hybrid/CombatClockController.js"
+    }
+  ]
+}

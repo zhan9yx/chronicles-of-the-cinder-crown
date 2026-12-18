@@ -15,7 +15,7 @@
  *   clothParts physically anchored to pergola rafters, window headers, outriggers, and mast.
  */
 
-import { finish, grid, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 const VS = 1 / 16; // 0.0625m human-scale architectural grain
@@ -67,35 +67,24 @@ function makeMicroVariants(baseHex) {
 }
 
 function stoneCourseBand(baseHex) {
-  const pal = makeMicroVariants(baseHex);
-  return (x, y, z) => {
-    const bandY = Math.floor(y / 16);
-    const blk = Math.floor((x + (bandY & 1) * 10) / 20) + Math.floor(z / 20);
-    return pal[(bandY + blk) & 3];
-  };
+  const fn = paint('ashlar', baseHex);
+  return (x, y, z) => fn(x & ~15, y & ~15, z & ~15);
 }
 
 function plasterBand(baseHex, dampHex) {
-  const pDry = makeMicroVariants(baseHex);
-  const pDamp = makeMicroVariants(dampHex);
-  return (x, y, z) => {
-    const bandY = Math.floor(y / 16);
-    const blk = Math.floor(x / 20) + Math.floor(z / 20);
-    return (y < GRADE + 19 ? pDamp : pDry)[(bandY + blk) & 3];
-  };
+  const pDry = paint('plaster', baseHex);
+  const pDamp = paint('plaster', dampHex);
+  return (x, y, z) => (y < GRADE + 19 ? pDamp : pDry)(x & ~15, y & ~15, z & ~15);
 }
 
 function timberBand(baseHex) {
-  const pal = makeMicroVariants(baseHex);
-  return (x, y, z) => pal[(Math.floor(y / 16) + Math.floor(x / 20) + Math.floor(z / 20)) & 3];
+  const fn = paint('timber', baseHex);
+  return (x, y, z) => fn(x & ~15, y & ~15, z & ~15);
 }
 
 function slateRoofBand(baseHex) {
-  const pal = makeMicroVariants(baseHex);
-  return (x, y, z) => {
-    const course = Math.floor(y / 14);
-    return pal[(Math.floor(x / 20) + Math.floor(z / 18) + course) & 3];
-  };
+  const fn = paint('tile', baseHex);
+  return (x, y, z) => fn(x & ~15, y & ~15, z & ~15);
 }
 
 function makeCoastalMaterials() {

@@ -16,6 +16,7 @@
  */
 
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c10_rdw_fork_twinpost_wood_arch';
 
@@ -285,9 +286,11 @@ function addTieredUpturnedRoof(g, { x0, x1, z0, z1, baseY, rise, ridgeHalfX, P, 
   }
 
   // Sweeping concave clay-tile roof surface with pronounced upturned corner eaves (feiyan)
-  for (let z = z0; z <= z1; z += 1) {
+  for (let z = z0; z <= z1; z += 3) {
+    const zEnd = Math.min(z1, z + 2);
     const vz = Math.abs(z - cz) / Math.max(1, halfD);
-    for (let x = x0; x <= x1; x += 1) {
+    for (let x = x0; x <= x1; x += 3) {
+      const xEnd = Math.min(x1, x + 2);
       const dx = Math.abs(x - cx);
       const vx = Math.max(0, (dx - ridgeHalfX) / Math.max(1, halfW - ridgeHalfX));
       const t = Math.max(vx, vz);
@@ -295,9 +298,9 @@ function addTieredUpturnedRoof(g, { x0, x1, z0, z1, baseY, rise, ridgeHalfX, P, 
       const concave = Math.pow(Math.max(0, 1 - t), 1.38);
       const cornerFactor = Math.pow(Math.min(1, vx * 1.15), 2.2) * Math.pow(Math.min(1, vz * 1.15), 2.2);
       const eaveKick = Math.round(cornerFactor * 5.2 + Math.pow(t, 4) * 1.6);
-      const topY = baseY + Math.round(rise * concave) + eaveKick;
-      const isTileRib = (x - x0) % 4 === 0;
-      const isOuterEdge = x <= x0 + 1 || x >= x1 - 1 || z <= z0 + 1 || z >= z1 - 1;
+      const topY = baseY + Math.round((rise * concave + eaveKick) / 3) * 3;
+      const isTileRib = (x - x0) % 12 === 0;
+      const isOuterEdge = x <= x0 + 1 || xEnd >= x1 - 1 || z <= z0 + 1 || zEnd >= z1 - 1;
       const isHipRidge = Math.abs(vx - vz) < 0.08 && t > 0.18;
 
       const roofColor = isOuterEdge
@@ -308,9 +311,9 @@ function addTieredUpturnedRoof(g, { x0, x1, z0, z1, baseY, rise, ridgeHalfX, P, 
             ? P.tileDark
             : P.tileMid;
 
-      const thickTop = topY + (isTileRib || isHipRidge ? 1 : 0);
+      const thickTop = topY + (isHipRidge ? 1 : 0);
       const thickBot = Math.max(baseY - 1, topY - 2);
-      clampBox(g, x, thickBot, z, x, thickTop, z, roofColor);
+      clampBox(g, x, thickBot, z, xEnd, thickTop, zEnd, roofColor);
     }
   }
 
@@ -478,20 +481,20 @@ export function build(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
 
   const P = {
-    foundationDark: coarsePaint('ashlar', 0x4a5057, 4),
-    plazaPaver: coarsePaint('ashlar', 0x7c8288, 4),
+    foundationDark: coarsePaint('ashlar', 0x4a5057, 32),
+    plazaPaver: coarsePaint('ashlar', 0x7c8288, 32),
     plazaBorder: 0x5d646b,
     plazaWheelStone: 0x959ca2,
-    plinthStone: coarsePaint('ashlar', 0x727980, 4),
+    plinthStone: coarsePaint('ashlar', 0x727980, 16),
     plinthDark: 0x525960,
     carvedStone: 0x969fa6,
     carvedLight: 0xb3bcc2,
     mossAccent: 0x587152,
     mossLight: 0x6f8a65,
-    cedarDark: coarsePaint('timber', 0x482a1c, 4),
-    cedarMain: coarsePaint('timber', 0x6b3d26, 4),
+    cedarDark: coarsePaint('timber', 0x482a1c, 16),
+    cedarMain: coarsePaint('timber', 0x6b3d26, 16),
     cedarWarm: 0x844f32,
-    lacquerRed: coarsePaint('timber', 0x8b2a22, 4),
+    lacquerRed: coarsePaint('timber', 0x8b2a22, 16),
     lacquerRedBright: 0xa9382d,
     beamOchre: 0x9f6d38,
     beamGold: 0xc99a48,
@@ -499,8 +502,8 @@ export function build(ctx = {}) {
     plaqueGold: 0xdcb458,
     signWood: 0x774f32,
     signParchment: 0xcbb892,
-    tileDark: coarsePaint('tile', 0x37424d, 4),
-    tileMid: coarsePaint('tile', 0x4b5865, 4),
+    tileDark: coarsePaint('tile', 0x37424d, 16),
+    tileMid: coarsePaint('tile', 0x4b5865, 16),
     tileRidge: 0x677582,
     eaveGreen: 0x3d6357,
     eaveGold: 0xc79e4a,
@@ -560,8 +563,12 @@ export function build(ctx = {}) {
   addStoneDrumPlinth(g, 56, CZ, P);
   addStoneDrumPlinth(g, 136, CZ, P);
 
-  // Outer wing column stepped stone plinths (x = 24 and x = 168, z = 56)
+  // Outer wing column stepped stone plinths (x = 24 and x = 168, z = 56) with ArchitecturalRelief pier relief
+  const frontPierFrame = wallFrame(g, 'front', CZ);
+  const rearPierFrame = wallFrame(g, 'rear', CZ);
   for (const wx of [24, 168]) {
+    steppedPier(frontPierFrame, { center: wx, base: 5, spring: 19, half: 4, stone: P.plinthStone, trim: P.carvedLight });
+    steppedPier(rearPierFrame, { center: wx, base: 5, spring: 19, half: 4, stone: P.plinthStone, trim: P.carvedLight });
     clampBox(g, wx - 7, 5, CZ - 9, wx + 7, 8, CZ + 9, P.plinthDark);
     clampBox(g, wx - 6, 9, CZ - 8, wx + 6, 13, CZ + 8, P.plinthStone);
     clampBox(g, wx - 5, 14, CZ - 7, wx + 5, 16, CZ + 7, P.carvedStone);

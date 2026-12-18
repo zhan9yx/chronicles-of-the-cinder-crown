@@ -1,0 +1,30 @@
+{
+  "wave": "P4A27",
+  "session": "S4N_PHASE4",
+  "entries": [
+    {
+      "id": "c9_wpn_amberinlay_hunter_dagger",
+      "packId": "pack_c9_signature_provenance_weapons",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_amberinlay_hunter_dagger.js"
+    },
+    {
+      "id": "c9_wpn_astrolabe_brasshoop_staff",
+      "packId": "pack_c9_signature_provenance_weapons",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_astrolabe_brasshoop_staff.js"
+    },
+    {
+      "id": "c9_wpn_azurecluster_geode_staff",
+      "packId": "pack_c9_signature_provenance_weapons",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_azurecluster_geode_staff.js"
+    },
+    {
+      "id": "c9_wpn_belltower_bronze_ramhammer",
+      "packId": "pack_c9_signature_provenance_weapons",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_belltower_bronze_ramhammer.js"
+    }
+  ]
+}

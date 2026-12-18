@@ -1,5 +1,5 @@
 import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c1_lab_golden_country_hearth_farmhouse';
 
@@ -23,26 +23,26 @@ const FLOOR2_Y = 66;
 const PLATE = 114;
 
 const PALETTE = Object.freeze({
-  cobbleDark: 0x6b675e,
-  cobbleMid: 0x8c8578,
-  cobbleLight: 0xaba393,
-  honeyStone: 0xdec895,
-  honeyStoneAlt: 0xcfb680,
-  stoneTrim: 0xede0be,
-  stoneJoint: 0xa6946f,
-  oakDark: 0x593c23,
-  oakMid: 0x7d5634,
-  oakWarm: 0x9e7146,
-  tileTerracotta: 0xb05336,
-  tileDark: 0x853b25,
-  tileGold: 0xc97b3c,
-  wheatGold: 0xe3b94b,
-  hayBale: 0xd1a949,
-  foliage: 0x4b7d42,
-  flowerRed: 0xd4524e,
-  flowerGold: 0xf0c446,
-  jarClay: 0xb86240,
-  ironDark: 0x35373b,
+  cobbleDark: paint('ashlar', 0x6b675e),
+  cobbleMid: paint('ashlar', 0x8c8578),
+  cobbleLight: paint('ashlar', 0xaba393),
+  honeyStone: paint('plaster', 0xdec895),
+  honeyStoneAlt: paint('plaster', 0xcfb680),
+  stoneTrim: paint('ashlar', 0xede0be),
+  stoneJoint: paint('ashlar', 0xa6946f),
+  oakDark: paint('timber', 0x593c23),
+  oakMid: paint('timber', 0x7d5634),
+  oakWarm: paint('timber', 0x9e7146),
+  tileTerracotta: paint('ashlar', 0xb05336),
+  tileDark: paint('ashlar', 0x853b25),
+  tileGold: paint('ashlar', 0xc97b3c),
+  wheatGold: paint('timber', 0xe3b94b),
+  hayBale: paint('timber', 0xd1a949),
+  foliage: paint('ashlar', 0x4b7d42),
+  flowerRed: paint('glaze', 0xd4524e),
+  flowerGold: paint('glaze', 0xf0c446),
+  jarClay: paint('ashlar', 0xb86240),
+  ironDark: paint('metal', 0x35373b),
   lampWarm: 0xffd578,
 });
 

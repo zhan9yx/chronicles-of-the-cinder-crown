@@ -25,7 +25,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_fpt_breakwater_angling_pier';
@@ -67,6 +68,7 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   name: '防波海钓石堤',
   nameEn: 'Deepwater Breakwater Angling Pier',
@@ -120,23 +122,24 @@ function roofBand(baseHex, altHex = null) {
 }
 
 function makeMaterials() {
+  // 1-voxel paint() semantic materials: ashlar, thatch, timber, tile, forged_metal, brass, emissive_lamp
   return {
-    graniteDeep: stoneBand(0x4b5458, 0x3f474b),
-    graniteMid: stoneBand(0x5c666b, 0x4f585d),
-    graniteLight: stoneBand(0x768287, 0x677277),
-    tideMoss: stoneBand(0x3b5e4c, 0x4e755f),
-    limestone: stoneBand(0xd9d4c7, 0xc7c0b0),
-    limestoneWarm: stoneBand(0xc7c0b0, 0xb3ab99),
-    quoinDark: stoneBand(0x687278, 0x586166),
-    corniceCream: stoneBand(0xeae5da, 0xd8d2c5),
-    oakDark: timberBand(0x453222),
-    oakPlank: timberBand(0x6e5138),
-    oakLight: timberBand(0x8c694b),
-    slateBlue: roofBand(0x3b5463, 0x2d424f),
-    slateDark: roofBand(0x20303b, 0x18252e),
-    ironDark: timberBand(0x2a2f36),
-    bronze: timberBand(0x9a7838),
-    verdigris: stoneBand(0x4a7c70, 0x3d685e),
+    graniteDeep: paint('ashlar', 0x4b5458),
+    graniteMid: paint('ashlar', 0x5c666b),
+    graniteLight: paint('ashlar', 0x768287),
+    tideMoss: paint('thatch', 0x3b5e4c),
+    limestone: paint('ashlar', 0xd9d4c7),
+    limestoneWarm: paint('ashlar', 0xc7c0b0),
+    quoinDark: paint('ashlar', 0x687278),
+    corniceCream: paint('ashlar', 0xeae5da),
+    oakDark: paint('timber', 0x453222),
+    oakPlank: paint('timber', 0x6e5138),
+    oakLight: paint('timber', 0x8c694b),
+    slateBlue: paint('tile', 0x3b5463),
+    slateDark: paint('tile', 0x20303b),
+    ironDark: paint('metal', 0x2a2f36),
+    bronze: paint('metal', 0x9a7838),
+    verdigris: paint('tile', 0x4a7c70),
     beaconGlow: () => 0xffcc66,
   };
 }

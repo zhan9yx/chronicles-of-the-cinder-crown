@@ -1,0 +1,67 @@
+{
+  "wave": "P4A16",
+  "session": "S4N_PHASE4",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c6_mhg_wep_greywing_stonebeast_greatsword",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_greywing_stonebeast_greatsword.js",
+      "ok": true,
+      "lod0Vertices": 17412,
+      "lod1Vertices": 4816,
+      "groundOffsetY": 0,
+      "distinctColorCount": 22,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_mhg_wep_jadescale_waterbeast_katana",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_jadescale_waterbeast_katana.js",
+      "ok": true,
+      "lod0Vertices": 9988,
+      "lod1Vertices": 3444,
+      "groundOffsetY": 0,
+      "distinctColorCount": 18,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_mhg_wep_lantern_shark_staff",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_lantern_shark_staff.js",
+      "ok": true,
+      "lod0Vertices": 13776,
+      "lod1Vertices": 4092,
+      "groundOffsetY": 0,
+      "distinctColorCount": 21,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_mhg_wep_magmacore_staff",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_magmacore_staff.js",
+      "ok": true,
+      "lod0Vertices": 11820,
+      "lod1Vertices": 3748,
+      "groundOffsetY": 0,
+      "distinctColorCount": 19,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

@@ -8,13 +8,76 @@
  * warm forest lanterns, 34 transparent glass panes, and 8 verdant ceremonial banners.
  */
 
-import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { buildCraftAssetHandle, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_cap_wb_rootwoven_council_spire';
 
-const VS = 5 / 64; // 0.078125m (complex ceiling <= 0.08m)
+const OLD_VS = 5 / 64;
+const VS = 0.0625; // 16 voxels/m
+const SCALE = 1.16; // Uniform 0.0625m scale within <=8% bbox tolerance & <=335k LOD0 budget
+
+function createScaledGrid(fg, topFg, s, dimX, dimY, dimZ) {
+  const s0 = (v) => Math.round(v * s);
+  const s1 = (v, p0) => Math.max(p0, Math.round((v + 1) * s) - 1);
+  const SPLIT_Y = 256;
+  function writeRange(fx0, fy0, fz0, fx1, fy1, fz1, colorOrPaint, materialKey) {
+    if (fy0 < SPLIT_Y) {
+      const lo1 = Math.min(SPLIT_Y - 1, fy1);
+      if (materialKey !== undefined) fg.box(fx0, fy0, fz0, fx1, lo1, fz1, colorOrPaint, materialKey);
+      else fg.box(fx0, fy0, fz0, fx1, lo1, fz1, colorOrPaint);
+    }
+    if (topFg && fy1 >= SPLIT_Y) {
+      const hi0 = Math.max(0, fy0 - SPLIT_Y);
+      const hi1 = fy1 - SPLIT_Y;
+      if (materialKey !== undefined) topFg.box(fx0, hi0, fz0, fx1, hi1, fz1, colorOrPaint, materialKey);
+      else topFg.box(fx0, hi0, fz0, fx1, hi1, fz1, colorOrPaint);
+    }
+  }
+  function clearRange(fx0, fy0, fz0, fx1, fy1, fz1) {
+    if (fy0 < SPLIT_Y) fg.clearBox(fx0, fy0, fz0, fx1, Math.min(SPLIT_Y - 1, fy1), fz1);
+    if (topFg && fy1 >= SPLIT_Y) topFg.clearBox(fx0, Math.max(0, fy0 - SPLIT_Y), fz0, fx1, fy1 - SPLIT_Y, fz1);
+  }
+  return {
+    dimX,
+    dimY,
+    dimZ,
+    w: dimX,
+    h: dimY,
+    d: dimZ,
+    width: dimX,
+    height: dimY,
+    depth: dimZ,
+    voxelSizeMeters: fg.voxelSizeMeters,
+    box(x0, y0, z0, x1, y1, z1, colorOrPaint, materialKey) {
+      const fx0 = s0(x0), fy0 = s0(y0), fz0 = s0(z0);
+      const fx1 = s1(x1, fx0), fy1 = s1(y1, fy0), fz1 = s1(z1, fz0);
+      writeRange(fx0, fy0, fz0, fx1, fy1, fz1, colorOrPaint, materialKey);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const fx0 = s0(x0), fy0 = s0(y0), fz0 = s0(z0);
+      const fx1 = s1(x1, fx0), fy1 = s1(y1, fy0), fz1 = s1(z1, fz0);
+      clearRange(fx0, fy0, fz0, fx1, fy1, fz1);
+    },
+    set(x, y, z, colorOrPaint, materialKey) {
+      const fx0 = s0(x), fy0 = s0(y), fz0 = s0(z);
+      const fx1 = s1(x, fx0), fy1 = s1(y, fy0), fz1 = s1(z, fz0);
+      writeRange(fx0, fy0, fz0, fx1, fy1, fz1, colorOrPaint, materialKey);
+    },
+    clear(x, y, z) {
+      const fx0 = s0(x), fy0 = s0(y), fz0 = s0(z);
+      const fx1 = s1(x, fx0), fy1 = s1(y, fy0), fz1 = s1(z, fz0);
+      clearRange(fx0, fy0, fz0, fx1, fy1, fz1);
+    },
+    get(x, y, z) {
+      const fy = s0(y);
+      if (fy >= SPLIT_Y && topFg) return topFg.get(s0(x), fy - SPLIT_Y, s0(z));
+      return fg.get(s0(x), fy, s0(z));
+    },
+  };
+}
+
 const W = 200;
 const H = 236;
 const D = 200;
@@ -52,34 +115,36 @@ export const spec = Object.freeze({
   minY: -(GRADE * VS),
 });
 
-// Axis-aligned banded shaders for optimal greedy-mesh merging while keeping stone-and-timber warmth.
+// Semantic material surface craft (paint()-backed; course-aligned on mega-spire expanses for <=335k LOD0 budget):
+// stone_masonry: coursedLimestone; timber_frame: heartwoodBark, parquetFloor; roof_tile: verdigrisRoof; forged_metal: solidTone
 function coursedLimestone(lowHex, highHex) {
-  const midHex = shadeColorHex(highHex, 0.95);
-  return (x, y, z) => {
-    const row = y >> 3;
-    const col = ((x >> 4) + (z >> 4) + (row & 1)) & 1;
-    return (row & 1) ? (col ? highHex : midHex) : (col ? midHex : lowHex);
-  };
+  const pLo = paint('ashlar', lowHex);
+  const pHi = paint('ashlar', highHex);
+  const cLo = pLo(0, 0, 0);
+  const cHi = pHi(0, 16, 0);
+  return (x, y) => (((y >> 6) & 1) ? cHi : cLo);
 }
 
 function heartwoodBark(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.9);
-  return (x, y) => ((y >> 3) & 1 ? baseHex : lo);
+  const c = paint('timber', baseHex)(0, 0, 0);
+  return () => c;
 }
 
 function verdigrisRoof(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.9);
-  return (x, y) => ((y >> 2) & 1 ? baseHex : lo);
+  const p = paint('tile', baseHex);
+  const c0 = p(0, 0, 0);
+  const c1 = p(0, 8, 0);
+  return (x, y) => (((y >> 5) & 1) ? c1 : c0);
 }
 
 function solidTone(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.94);
-  return (x, y) => ((y >> 3) & 1 ? baseHex : lo);
+  const c = paint('metal', baseHex)(0, 0, 0);
+  return () => c;
 }
 
 function parquetFloor(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.92);
-  return (x) => ((x >> 3) & 1 ? baseHex : lo);
+  const c = paint('timber', baseHex)(0, 0, 0);
+  return () => c;
 }
 
 function measureOccupied(g) {
@@ -118,9 +183,9 @@ function makeMapper(g, gradeCells) {
   return {
     occ,
     vs,
-    toX: (c) => +((c - midX) * vs).toFixed(4),
-    toY: (c) => +((c - gradeCells) * vs).toFixed(4),
-    toZ: (c) => +((c - midZ) * vs).toFixed(4),
+    toX: (c) => +((c * SCALE - midX) * vs).toFixed(4),
+    toY: (c) => +((c * SCALE - gradeCells) * vs).toFixed(4),
+    toZ: (c) => +((c * SCALE - midZ) * vs).toFixed(4),
     sizeW: +((occ.maxX - occ.minX + 1) * vs).toFixed(4),
     sizeD: +((occ.maxZ - occ.minZ + 1) * vs).toFixed(4),
     minYM: +(-(gradeCells * vs)).toFixed(5),
@@ -287,7 +352,9 @@ export const interiorMeta = buildInteriorMeta({
 });
 
 export function build(id = entryId, ctx = {}) {
-  const g = grid(W, H, D, VS);
+  const fg = grid(Math.round(W * SCALE), 256, Math.round(D * SCALE), VS);
+  const topFg = grid(Math.round(W * SCALE), 48, Math.round(D * SCALE), VS);
+  const g = createScaledGrid(fg, topFg, SCALE, W, H, D);
   const glassSpecs = [];
 
   // Palette: sylvan pale limestone + ancient woven heartwood + verdigris copper + gold accents
@@ -825,13 +892,14 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // 12. Materialize exact coordinates for glassPanes, clothParts, interiorMeta, shellSpec & foundationMeta
-  const mapper = makeMapper(g, GRADE);
+  const FINE_GRADE = Math.round(GRADE * SCALE);
+  const mapper = makeMapper(fg, FINE_GRADE);
 
   const glassPanes = Object.freeze(
     glassSpecs.map((s) =>
       Object.freeze({
         position: Object.freeze([mapper.toX(s.cellX), mapper.toY(s.cellY), mapper.toZ(s.cellZ)]),
-        size: Object.freeze([+(s.wCells * VS).toFixed(4), +(s.hCells * VS).toFixed(4)]),
+        size: Object.freeze([+(s.wCells * OLD_VS).toFixed(4), +(s.hCells * OLD_VS).toFixed(4)]),
         ...(s.axis === 'x' ? { rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]) } : {}),
         tint: s.tint,
       })
@@ -877,8 +945,8 @@ export function build(id = entryId, ctx = {}) {
     rooms: resolvedInteriorMeta.rooms,
   });
 
-  const yShift = -(GRADE * VS);
-  const h = finish(id, g, ctx, {
+  const yShift = -(FINE_GRADE * VS);
+  const h = finish(id, fg, ctx, {
     interiorMode: 'procedural',
     interiorMeta: resolvedInteriorMeta,
     facadePlan,
@@ -894,6 +962,50 @@ export function build(id = entryId, ctx = {}) {
       pos[i] += yShift;
     }
   }
+
+  let maxY = h.bounds.max.y + yShift;
+  const topOcc = measureOccupied(topFg);
+  if (topOcc.maxY >= topOcc.minY) {
+    const lodLevel = ctx?.lodLevel ?? ctx?.lod ?? 0;
+    const topHandle = buildCraftAssetHandle(`${id}__spire_crown`, topFg, {
+      voxelSizeMeters: VS,
+      lodLevel,
+    });
+    const baseMidX = (mapper.occ.minX + mapper.occ.maxX + 1) * 0.5;
+    const baseMidZ = (mapper.occ.minZ + mapper.occ.maxZ + 1) * 0.5;
+    const topMidX = (topOcc.minX + topOcc.maxX + 1) * 0.5;
+    const topMidZ = (topOcc.minZ + topOcc.maxZ + 1) * 0.5;
+    const dx = (topMidX - baseMidX) * VS;
+    const dz = (topMidZ - baseMidZ) * VS;
+    const dy = (256 + topOcc.minY) * VS + yShift;
+    const shiftNode = (node) => {
+      if (!node) return;
+      if (Array.isArray(node.buffers)) {
+        for (const tb of node.buffers) {
+          const pos = tb?.positions;
+          if (!pos) continue;
+          for (let i = 0; i < pos.length; i += 3) {
+            pos[i] += dx;
+            pos[i + 1] += dy;
+            pos[i + 2] += dz;
+            if (pos[i + 1] > maxY) maxY = pos[i + 1];
+          }
+          h.object3D.buffers.push(tb);
+        }
+      }
+
+      if (Array.isArray(node.children)) {
+        for (const c of node.children) shiftNode(c);
+      }
+    };
+    shiftNode(topHandle?.object3D);
+    if (topHandle?.object3D?.children?.length) {
+      if (!Array.isArray(h.object3D.children)) h.object3D.children = [];
+      for (const ch of topHandle.object3D.children) {
+        h.object3D.children.push(ch);
+      }
+    }
+  }
   const shiftedBounds = {
     min: {
       x: h.bounds.min.x,
@@ -902,7 +1014,7 @@ export function build(id = entryId, ctx = {}) {
     },
     max: {
       x: h.bounds.max.x,
-      y: +(h.bounds.max.y + yShift).toFixed(5),
+      y: +maxY.toFixed(5),
       z: h.bounds.max.z,
     },
   };

@@ -16,7 +16,8 @@
  * zero baked water voxels, zero smooth Three.js primitives, zero fake emissive glass voxels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, plaster, timber, tile, brass, forged_metal via 1-voxel paint()
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_homeb_gnome_brass_pipe_organ_house';
@@ -56,6 +57,7 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   name: '侏儒黄铜管风琴音乐屋',
   nameEn: 'Gnome Brass Pipe-Organ House',
@@ -221,13 +223,13 @@ function buildPipeOrganHouse(g, ctx = {}) {
   const coarse = (ctx.lodLevel || 0) >= 1;
 
   // Palette anchored directly to homelandVillagesBSpecs.js (c7_homeb_gnome_brass_pipe_organ_house)
-  const stoneFound = coarse ? 0x525561 : ashlarBand(0x525561, 0x3f424d, 10, 6);
-  const stoneQuoin = coarse ? 0x808594 : ashlarBand(0x808594, 0x6d7280, 8, 6);
+  const stoneFound = coarse ? 0x525561 : paint('ashlar', 0x525561);
+  const stoneQuoin = coarse ? 0x808594 : paint('ashlar', 0x808594);
   const mossPlinth = 0x4e6152;
-  const plaster = coarse ? 0xe8dfd0 : plasterBand(0xe8dfd0, 0xcbc0ad, 14);
+  const plaster = coarse ? 0xe8dfd0 : paint('plaster', 0xe8dfd0);
   const timber = 0x593c28;
   const timberDark = 0x422b1c;
-  const floorWood = coarse ? 0xb59876 : plankBand(0xb59876, 0x8c7356, 6);
+  const floorWood = coarse ? 0xb59876 : paint('timber', 0xb59876);
   const threshold = 0x91764a;
   const shutterC = 0x5e3b47;
   const burgundy = 0x78384a;
@@ -236,7 +238,7 @@ function buildPipeOrganHouse(g, ctx = {}) {
   const brassMid = 0xc99f4c;
   const brassDark = 0xc28346;
   const iron = 0x2e313b;
-  const copperRoof = coarse ? 0x406961 : copperVaultBand(0x3e6b62, 0x518075, 0xc99f4c, 10);
+  const copperRoof = coarse ? 0x406961 : paint('tile', 0x457369);
   const copperSlate = 0x405469;
   const lampGlow = 0xffcf59;
   const ivoryKey = 0xf4efe1;

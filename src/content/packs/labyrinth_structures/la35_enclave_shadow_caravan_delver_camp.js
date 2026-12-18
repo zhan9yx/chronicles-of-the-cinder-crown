@@ -1,5 +1,5 @@
 import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c1_lab_enclave_shadow_caravan_delver_camp';
 
@@ -23,23 +23,23 @@ const MID_Y = 52;
 const PLATE = 90;
 
 const PALETTE = Object.freeze({
-  stoneDeep: 0x3b3f47,
-  stoneMid: 0x555b66,
-  stoneLight: 0x737a87,
-  stoneJoint: 0x2e3138,
-  timberDark: 0x453224,
-  timberMid: 0x694c35,
-  timberWarm: 0x876445,
-  slateRoof: 0x363d4a,
-  canvasIndigo: 0x2c3c63,
-  canvasAmber: 0xb87f35,
-  indigoTrim: 0x3e548a,
-  amberGold: 0xd99a38,
-  ironDark: 0x2b2e33,
-  ironSteel: 0x606773,
-  ropeTan: 0xb89c6e,
-  crateWood: 0x8c6844,
-  parchment: 0xe3d7bc,
+  stoneDeep: paint('ashlar', 0x3b3f47),
+  stoneMid: paint('ashlar', 0x555b66),
+  stoneLight: paint('ashlar', 0x737a87),
+  stoneJoint: paint('ashlar', 0x2e3138),
+  timberDark: paint('timber', 0x453224),
+  timberMid: paint('timber', 0x694c35),
+  timberWarm: paint('timber', 0x876445),
+  slateRoof: paint('tile', 0x363d4a),
+  canvasIndigo: paint('silk', 0x2c3c63),
+  canvasAmber: paint('silk', 0xb87f35),
+  indigoTrim: paint('silk', 0x3e548a),
+  amberGold: paint('metal', 0xd99a38),
+  ironDark: paint('metal', 0x2b2e33),
+  ironSteel: paint('metal', 0x606773),
+  ropeTan: paint('timber', 0xb89c6e),
+  crateWood: paint('timber', 0x8c6844),
+  parchment: paint('plaster', 0xe3d7bc),
   lampAmber: 0xffc45c,
 });
 

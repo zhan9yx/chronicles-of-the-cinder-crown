@@ -1,0 +1,46 @@
+{
+  "wave": "CE05",
+  "track": "B",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "fam_giant_rat_base",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_giant_rat_base.js",
+      "track": "B",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    },
+    {
+      "id": "fam_giant_rat_elite",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_giant_rat_elite.js",
+      "track": "B",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    },
+    {
+      "id": "fam_goatman_base",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_goatman_base.js",
+      "track": "B",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    },
+    {
+      "id": "fam_goatman_elite",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_goatman_elite.js",
+      "track": "B",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    }
+  ]
+}

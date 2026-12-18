@@ -11,7 +11,7 @@
  */
 
 import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish, grid, lockRoof } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, lockRoof, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_lab_enclave_deep_forge_rail_outpost';
@@ -113,22 +113,33 @@ export const spec = Object.freeze({
 
 // Axis-aligned calm shaders for subterranean basalt, firebrick, and corrugated iron roofing.
 function darkBasalt(lowHex, highHex) {
-  const midHex = shadeColorHex(highHex, 0.93);
+  const lo = paint('ashlar', lowHex);
+  const hi = paint('ashlar', highHex);
+  const mid = paint('ashlar', shadeColorHex(highHex, 0.93));
   return (x, y, z) => {
+    const qx = x & ~31, qy = y & ~31, qz = z & ~31;
     const row = y >> 3;
     const col = ((x >> 4) + (z >> 4) + (row & 1)) & 1;
-    return (row & 1) ? (col ? highHex : midHex) : (col ? midHex : lowHex);
+    return (row & 1) ? (col ? hi(qx, qy, qz) : mid(qx, qy, qz)) : (col ? mid(qx, qy, qz) : lo(qx, qy, qz));
   };
 }
 
 function ironSheetRoof(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.88);
-  return (x) => ((x >> 2) & 1 ? baseHex : lo);
+  const hi = paint('metal', baseHex);
+  const lo = paint('metal', shadeColorHex(baseHex, 0.88));
+  return (x, y, z) => {
+    const qx = x & ~63, qy = y & ~63, qz = z & ~63;
+    return ((x >> 2) & 1 ? hi(qx, qy, qz) : lo(qx, qy, qz));
+  };
 }
 
 function solidTone(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.92);
-  return (x, y) => ((y >> 3) & 1 ? baseHex : lo);
+  const hi = paint('ashlar', baseHex);
+  const lo = paint('ashlar', shadeColorHex(baseHex, 0.92));
+  return (x, y, z) => {
+    const qx = x & ~31, qy = y & ~31, qz = z & ~31;
+    return ((y >> 3) & 1 ? hi(qx, qy, qz) : lo(qx, qy, qz));
+  };
 }
 
 function measureOccupied(g) {

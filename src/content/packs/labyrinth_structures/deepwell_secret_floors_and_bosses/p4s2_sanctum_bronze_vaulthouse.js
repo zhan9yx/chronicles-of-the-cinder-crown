@@ -1,44 +1,45 @@
 /**
  * @file src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_sanctum_bronze_vaulthouse.js
- * Phase 4 P4S2 Standalone Architectural Module:
+ * Unified Variant B (0.0625m) Standalone Architectural Module:
  * `c9_dws_enc_sanctum_bronze_vaulthouse` - 秘境青铜宝门 (Hidden-Stratum Bronze Treasury Gatehouse).
  *
  * Architectural craft:
  *  1. Ground-flush stepped basalt & cut-limestone sanctuary plinth (`y = 0`, `groundOffsetY = 0`)
  *     with broad `+Z` ceremonial stairs, twin front altar brazier pedestals (`emissive_glow` +
- *     `emissive_rune` >= 2x2x2), and a front-right dry-cavity ritual ablution fountain basin
- *     fed by a bronze spout (ZERO baked water_surface voxels; pool & spout pour declared via
- *     static top-level `waterLayout` v2).
- *  2. Four-facade verdigris-bronze & monolithic stone treasury gatehouse (`+Z` vaulted bronze
- *     portal flanked by glowing seal-rune lock pillars), 8 bronze-mullioned treasury windows
- *     (`glassPanes = 8`), stepped verdigris-copper ribbed dome, and gilded sanctuary cupola
- *     lantern (`detached_cells = 0`).
+ *     `emissive_rune`), and a front-right dry-cavity ritual ablution fountain basin fed by a
+ *     bronze spout (`waterLayout` v2, zero baked water voxels).
+ *  2. Four-facade verdigris-bronze & monolithic stone treasury gatehouse with stepped corner
+ *     buttresses (`steppedPier`), vaulted bronze portal (`archRing`) flanked by glowing seal-rune
+ *     lock pillars, 8 arched bronze-mullioned treasury windows (`glassPanes = 8`), stepped
+ *     verdigris-copper ribbed dome, and gilded sanctuary cupola lantern.
  *  3. Interior treasury hall with central glowing provenance relic dais, armored treasure
  *     chests, inspection lectern & bench; 6 sanctum banners (`clothParts = 6`); and 4
- *     pivot-centered local-space `kineticParts` (`bronze_vault_giant_door`, rotating
- *     `vault_cipher_lock_wheel`, and twin hanging gilded everlasting sanctum lamps).
+ *     pivot-centered local-space `kineticParts` scaled to 0.0625m.
  */
 
 import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_dws_enc_sanctum_bronze_vaulthouse';
 
-const VS = 0.1;
-const DIM_X = 120;
-const DIM_Y = 98;
-const DIM_Z = 108;
+const VS = 0.0625;
+const S = 1.6;
+const sc = (v) => Math.round(v * S);
 
-// Exact occupied bounds: x = 4..115 (11.2m), z = 4..103 (10.0m)
-const OCC_X0 = 4;
-const OCC_X1 = 115;
-const OCC_Z0 = 4;
-const OCC_Z1 = 103;
+const DIM_X = 192;
+const DIM_Y = 157;
+const DIM_Z = 173;
 
-const CENTER_X = (OCC_X0 + OCC_X1 + 1) / 2; // 60.0
-const CENTER_Z = (OCC_Z0 + OCC_Z1 + 1) / 2; // 54.0
-const CX = 60;
-const CZ = 54;
+const OCC_X0 = sc(4); // 6
+const OCC_X1 = sc(115); // 184
+const OCC_Z0 = sc(4); // 6
+const OCC_Z1 = sc(103); // 165
+
+const CENTER_X = (OCC_X0 + OCC_X1 + 1) / 2;
+const CENTER_Z = (OCC_Z0 + OCC_Z1 + 1) / 2;
+const CX = sc(60); // 96
+const CZ = sc(54); // 86
 
 function toLocalX(vx) {
   return Number(((vx - CENTER_X) * VS).toFixed(3));
@@ -50,10 +51,13 @@ function toLocalZ(vz) {
   return Number(((vz - CENTER_Z) * VS).toFixed(3));
 }
 
-// ---- Evaluated integer paint functions ----
-const P_BASALT_DEEP = paint('ashlar', 0x2b2e33);
-const P_STONE_DK = paint('ashlar', 0x454a52);
-const P_STONE_MID = paint('ashlar', 0x666d75);
+function qPaint(fn, q = 2) {
+  return (x, y, z) => fn(Math.floor(x / q) * q, Math.floor(y / q) * q, Math.floor(z / q) * q);
+}
+
+const P_BASALT_DEEP = qPaint(paint('ashlar', 0x2b2e33), 2);
+const P_STONE_DK = qPaint(paint('ashlar', 0x454a52), 2);
+const P_STONE_MID = qPaint(paint('ashlar', 0x666d75), 2);
 const P_LIMESTONE = paint('plaster', 0xd6cfc0);
 const P_BRONZE_DEEP = paint('metal', 0x6b4e23);
 const P_BRONZE_MID = paint('metal', 0xa87c34);
@@ -84,13 +88,13 @@ export const spec = Object.freeze({
 });
 
 export const facadePlan = Object.freeze({
-  a: 18,
-  b: 101,
-  c: 18,
-  d: 79,
+  a: sc(18),
+  b: sc(101),
+  c: sc(18),
+  d: sc(79),
   mid: CX,
-  grade: 7,
-  plate: 58,
+  grade: sc(7),
+  plate: sc(58),
 });
 
 export const interiorMeta = Object.freeze({
@@ -102,7 +106,7 @@ export const interiorMeta = Object.freeze({
     face: 'front',
     x: 0,
     y: 0.7,
-    z: toLocalZ(79),
+    z: toLocalZ(sc(79)),
     widthMeters: 2.2,
     heightMeters: 2.6,
   }),
@@ -118,21 +122,20 @@ export const interiorMeta = Object.freeze({
   ]),
 });
 
-// ---- Water Layout v2 (strict schema: front-right dry-cavity ritual ablution basin + bronze spout) ----
 export const waterLayout = Object.freeze({
   version: 2,
   pools: Object.freeze([
     Object.freeze({
       id: 'sanctum_ablution_basin',
       outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(79), toLocalZ(85)]),
-        Object.freeze([toLocalX(89), toLocalZ(85)]),
-        Object.freeze([toLocalX(89), toLocalZ(91)]),
-        Object.freeze([toLocalX(79), toLocalZ(91)]),
+        Object.freeze([toLocalX(sc(79)), toLocalZ(sc(85))]),
+        Object.freeze([toLocalX(sc(89)), toLocalZ(sc(85))]),
+        Object.freeze([toLocalX(sc(89)), toLocalZ(sc(91))]),
+        Object.freeze([toLocalX(sc(79)), toLocalZ(sc(91))]),
       ]),
-      bottomY: toLocalY(9),
-      levelY: toLocalY(12),
-      rimY: toLocalY(14),
+      bottomY: toLocalY(sc(9)),
+      levelY: toLocalY(sc(12)),
+      rimY: toLocalY(sc(14)),
       waveM: 0.014,
     }),
   ]),
@@ -140,37 +143,34 @@ export const waterLayout = Object.freeze({
     Object.freeze({
       id: 'ritual_bronze_spout',
       kind: 'pour',
-      source: Object.freeze([toLocalX(84), toLocalY(17), toLocalZ(84.5)]),
+      source: Object.freeze([toLocalX(sc(84)), toLocalY(sc(17)), toLocalZ(sc(84.5))]),
       receiver: 'sanctum_ablution_basin',
-      landingXZ: Object.freeze([toLocalX(84), toLocalZ(87.5)]),
+      landingXZ: Object.freeze([toLocalX(sc(84)), toLocalZ(sc(87.5))]),
       widthM: 0.16,
     }),
   ]),
 });
 
-// ---- Glass Panes (8 bronze-mullioned treasury clerestory & flank windows, 2-element positive size) ----
 export const glassPanes = Object.freeze([
-  Object.freeze({ position: Object.freeze([toLocalX(33), toLocalY(40), toLocalZ(76.5)]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xffe49e, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(86), toLocalY(40), toLocalZ(76.5)]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xffe49e, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(35), toLocalY(40), toLocalZ(20.5)]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, 3.1416, 0]), tint: 0xffe49e, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(84), toLocalY(40), toLocalZ(20.5)]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, 3.1416, 0]), tint: 0xffe49e, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(20.5), toLocalY(40), toLocalZ(36)]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0xffe49e, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(20.5), toLocalY(40), toLocalZ(58)]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0xffe49e, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(98.5), toLocalY(40), toLocalZ(36)]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0xffe49e, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(98.5), toLocalY(40), toLocalZ(58)]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0xffe49e, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(33)), toLocalY(sc(40)), toLocalZ(sc(76.5))]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xffe49e, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(86)), toLocalY(sc(40)), toLocalZ(sc(76.5))]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xffe49e, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(35)), toLocalY(sc(40)), toLocalZ(sc(20.5))]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, 3.1416, 0]), tint: 0xffe49e, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(84)), toLocalY(sc(40)), toLocalZ(sc(20.5))]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, 3.1416, 0]), tint: 0xffe49e, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(20.5)), toLocalY(sc(40)), toLocalZ(sc(36))]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0xffe49e, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(20.5)), toLocalY(sc(40)), toLocalZ(sc(58))]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0xffe49e, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(98.5)), toLocalY(sc(40)), toLocalZ(sc(36))]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0xffe49e, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(98.5)), toLocalY(sc(40)), toLocalZ(sc(58))]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0xffe49e, opacity: 0.46 }),
 ]);
 
-// ---- Cloth Parts (6 Morningstar & Sunken Crown sanctum banners) ----
 export const clothParts = Object.freeze([
-  Object.freeze({ position: Object.freeze([toLocalX(41), toLocalY(50), toLocalZ(80.5)]), size: Object.freeze([0.8, 2.3]), rotation: Object.freeze([0, 0, 0]), tint: 0x2d6e68, pin: 'top', amplitude: 0.08, phase: 0.0 }),
-  Object.freeze({ position: Object.freeze([toLocalX(78), toLocalY(50), toLocalZ(80.5)]), size: Object.freeze([0.8, 2.3]), rotation: Object.freeze([0, 0, 0]), tint: 0x2d6e68, pin: 'top', amplitude: 0.08, phase: 1.4 }),
-  Object.freeze({ position: Object.freeze([toLocalX(41), toLocalY(50), toLocalZ(16.5)]), size: Object.freeze([0.8, 2.3]), rotation: Object.freeze([0, 3.1416, 0]), tint: 0xc99c3e, pin: 'top', amplitude: 0.08, phase: 2.7 }),
-  Object.freeze({ position: Object.freeze([toLocalX(78), toLocalY(50), toLocalZ(16.5)]), size: Object.freeze([0.8, 2.3]), rotation: Object.freeze([0, 3.1416, 0]), tint: 0xc99c3e, pin: 'top', amplitude: 0.08, phase: 4.0 }),
-  Object.freeze({ position: Object.freeze([toLocalX(16.5), toLocalY(50), toLocalZ(48)]), size: Object.freeze([0.75, 2.1]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0x2d6e68, pin: 'top', amplitude: 0.08, phase: 5.1 }),
-  Object.freeze({ position: Object.freeze([toLocalX(102.5), toLocalY(50), toLocalZ(48)]), size: Object.freeze([0.75, 2.1]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0x2d6e68, pin: 'top', amplitude: 0.08, phase: 0.8 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(41)), toLocalY(sc(50)), toLocalZ(sc(80.5))]), size: Object.freeze([0.8, 2.3]), rotation: Object.freeze([0, 0, 0]), tint: 0x2d6e68, pin: 'top', amplitude: 0.08, phase: 0.0 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(78)), toLocalY(sc(50)), toLocalZ(sc(80.5))]), size: Object.freeze([0.8, 2.3]), rotation: Object.freeze([0, 0, 0]), tint: 0x2d6e68, pin: 'top', amplitude: 0.08, phase: 1.4 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(41)), toLocalY(sc(50)), toLocalZ(sc(16.5))]), size: Object.freeze([0.8, 2.3]), rotation: Object.freeze([0, 3.1416, 0]), tint: 0xc99c3e, pin: 'top', amplitude: 0.08, phase: 2.7 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(78)), toLocalY(sc(50)), toLocalZ(sc(16.5))]), size: Object.freeze([0.8, 2.3]), rotation: Object.freeze([0, 3.1416, 0]), tint: 0xc99c3e, pin: 'top', amplitude: 0.08, phase: 4.0 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(16.5)), toLocalY(sc(50)), toLocalZ(sc(48))]), size: Object.freeze([0.75, 2.1]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0x2d6e68, pin: 'top', amplitude: 0.08, phase: 5.1 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(102.5)), toLocalY(sc(50)), toLocalZ(sc(48))]), size: Object.freeze([0.75, 2.1]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0x2d6e68, pin: 'top', amplitude: 0.08, phase: 0.8 }),
 ]);
 
-// ---- Kinetic Parts (4 pivot-centered local-space child bones, ZERO double-offset) ----
 export const kineticParts = Object.freeze([
   Object.freeze({
     id: 'bronze_vault_giant_door',
@@ -178,8 +178,8 @@ export const kineticParts = Object.freeze([
     mode: 'actuator',
     travel: 'rotate',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLocalX(49), toLocalY(20.5), toLocalZ(76)]),
-    position: Object.freeze([toLocalX(49), toLocalY(20.5), toLocalZ(76)]),
+    pivot: Object.freeze([toLocalX(sc(49)), toLocalY(sc(20.5)), toLocalZ(sc(76))]),
+    position: Object.freeze([toLocalX(sc(49)), toLocalY(sc(20.5)), toLocalZ(sc(76))]),
     rangeRad: 1.45,
     speed: 0.85,
   }),
@@ -188,8 +188,8 @@ export const kineticParts = Object.freeze([
     node: 'vault_cipher_lock_wheel',
     mode: 'rotate',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([toLocalX(60), toLocalY(43), toLocalZ(80.5)]),
-    position: Object.freeze([toLocalX(60), toLocalY(43), toLocalZ(80.5)]),
+    pivot: Object.freeze([toLocalX(CX), toLocalY(sc(43)), toLocalZ(sc(80.5))]),
+    position: Object.freeze([toLocalX(CX), toLocalY(sc(43)), toLocalZ(sc(80.5))]),
     rangeRad: 6.28,
     speed: 0.72,
   }),
@@ -198,8 +198,8 @@ export const kineticParts = Object.freeze([
     node: 'sanctum_gold_lantern_left',
     mode: 'oscillate',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([toLocalX(45), toLocalY(38), toLocalZ(82)]),
-    position: Object.freeze([toLocalX(45), toLocalY(38), toLocalZ(82)]),
+    pivot: Object.freeze([toLocalX(sc(45)), toLocalY(sc(38)), toLocalZ(sc(82))]),
+    position: Object.freeze([toLocalX(sc(45)), toLocalY(sc(38)), toLocalZ(sc(82))]),
     rangeRad: 0.12,
     speed: 1.32,
   }),
@@ -208,14 +208,13 @@ export const kineticParts = Object.freeze([
     node: 'sanctum_gold_lantern_right',
     mode: 'oscillate',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([toLocalX(74), toLocalY(38), toLocalZ(82)]),
-    position: Object.freeze([toLocalX(74), toLocalY(38), toLocalZ(82)]),
+    pivot: Object.freeze([toLocalX(sc(74)), toLocalY(sc(38)), toLocalZ(sc(82))]),
+    position: Object.freeze([toLocalX(sc(74)), toLocalY(sc(38)), toLocalZ(sc(82))]),
     rangeRad: 0.12,
     speed: 1.45,
   }),
 ]);
 
-// ---- Furnishing Meta & Interaction Sockets (paired 1-to-1 with atomicSpec v1) ----
 function makeSocket(id, ax, ay, az, cx, cy, cz, ex, ey, ez, part) {
   const rec = {
     id,
@@ -229,16 +228,15 @@ function makeSocket(id, ax, ay, az, cx, cy, cz, ex, ey, ez, part) {
 
 export const furnishingMeta = Object.freeze({
   interactionSockets: Object.freeze([
-    makeSocket('sock_vault_giant_door', toLocalX(60), toLocalY(7), toLocalZ(90), toLocalX(60), toLocalY(7), toLocalZ(81), toLocalX(60), toLocalY(7), toLocalZ(67), 'bronze_vault_giant_door'),
-    makeSocket('sock_cipher_wheel', toLocalX(60), toLocalY(7), toLocalZ(87), toLocalX(60), toLocalY(7), toLocalZ(82), toLocalX(60), toLocalY(7), toLocalZ(92), 'vault_cipher_lock_wheel'),
-    makeSocket('sock_relic_lectern', toLocalX(60), toLocalY(7), toLocalZ(58), toLocalX(60), toLocalY(7), toLocalZ(52), toLocalX(60), toLocalY(7), toLocalZ(62)),
-    makeSocket('sock_warden_bench', toLocalX(38), toLocalY(7), toLocalZ(48), toLocalX(32), toLocalY(7), toLocalZ(48), toLocalX(40), toLocalY(7), toLocalZ(48)),
-    makeSocket('sock_ablution_basin', toLocalX(72), toLocalY(7), toLocalZ(88), toLocalX(76), toLocalY(7), toLocalZ(88), toLocalX(69), toLocalY(7), toLocalZ(92)),
-    makeSocket('sock_altar_brazier', toLocalX(26), toLocalY(7), toLocalZ(92), toLocalX(22), toLocalY(7), toLocalZ(92), toLocalX(29), toLocalY(7), toLocalZ(96)),
+    makeSocket('sock_vault_giant_door', toLocalX(CX), toLocalY(sc(7)), toLocalZ(sc(90)), toLocalX(CX), toLocalY(sc(7)), toLocalZ(sc(81)), toLocalX(CX), toLocalY(sc(7)), toLocalZ(sc(67)), 'bronze_vault_giant_door'),
+    makeSocket('sock_cipher_wheel', toLocalX(CX), toLocalY(sc(7)), toLocalZ(sc(87)), toLocalX(CX), toLocalY(sc(7)), toLocalZ(sc(82)), toLocalX(CX), toLocalY(sc(7)), toLocalZ(sc(92)), 'vault_cipher_lock_wheel'),
+    makeSocket('sock_relic_lectern', toLocalX(CX), toLocalY(sc(7)), toLocalZ(sc(58)), toLocalX(CX), toLocalY(sc(7)), toLocalZ(sc(52)), toLocalX(CX), toLocalY(sc(7)), toLocalZ(sc(62))),
+    makeSocket('sock_warden_bench', toLocalX(sc(38)), toLocalY(sc(7)), toLocalZ(sc(48)), toLocalX(sc(32)), toLocalY(sc(7)), toLocalZ(sc(48)), toLocalX(sc(40)), toLocalY(sc(7)), toLocalZ(sc(48))),
+    makeSocket('sock_ablution_basin', toLocalX(sc(72)), toLocalY(sc(7)), toLocalZ(sc(88)), toLocalX(sc(76)), toLocalY(sc(7)), toLocalZ(sc(88)), toLocalX(sc(69)), toLocalY(sc(7)), toLocalZ(sc(92))),
+    makeSocket('sock_altar_brazier', toLocalX(sc(26)), toLocalY(sc(7)), toLocalZ(sc(92)), toLocalX(sc(22)), toLocalY(sc(7)), toLocalZ(sc(92)), toLocalX(sc(29)), toLocalY(sc(7)), toLocalZ(sc(96))),
   ]),
 });
 
-// ---- Atomic Spec v1 ----
 export const atomicSpec = Object.freeze({
   version: 1,
   ports: Object.freeze([
@@ -247,43 +245,42 @@ export const atomicSpec = Object.freeze({
       kind: 'door',
       socket: 'sock_vault_giant_door',
       node: 'bronze_vault_giant_door',
-      at: Object.freeze([toLocalX(60), toLocalY(20), toLocalZ(76)]),
+      at: Object.freeze([toLocalX(CX), toLocalY(sc(20)), toLocalZ(sc(76))]),
     }),
     Object.freeze({
       id: 'port_cipher_lock_dial',
       kind: 'control',
       socket: 'sock_cipher_wheel',
       node: 'vault_cipher_lock_wheel',
-      at: Object.freeze([toLocalX(60), toLocalY(43), toLocalZ(80.5)]),
+      at: Object.freeze([toLocalX(CX), toLocalY(sc(43)), toLocalZ(sc(80.5))]),
     }),
     Object.freeze({
       id: 'port_relic_display_dais',
       kind: 'counter',
       socket: 'sock_relic_lectern',
-      at: Object.freeze([toLocalX(60), toLocalY(18), toLocalZ(46)]),
+      at: Object.freeze([toLocalX(CX), toLocalY(sc(18)), toLocalZ(sc(46))]),
     }),
     Object.freeze({
       id: 'port_warden_stone_bench',
       kind: 'seat',
       socket: 'sock_warden_bench',
-      at: Object.freeze([toLocalX(28), toLocalY(12), toLocalZ(48)]),
+      at: Object.freeze([toLocalX(sc(28)), toLocalY(sc(12)), toLocalZ(sc(48))]),
     }),
     Object.freeze({
       id: 'port_ritual_ablution_font',
       kind: 'water',
       socket: 'sock_ablution_basin',
-      at: Object.freeze([toLocalX(84), toLocalY(12), toLocalZ(88)]),
+      at: Object.freeze([toLocalX(sc(84)), toLocalY(sc(12)), toLocalZ(sc(88))]),
     }),
     Object.freeze({
       id: 'port_sanctum_altar_flame',
       kind: 'light',
       socket: 'sock_altar_brazier',
-      at: Object.freeze([toLocalX(18), toLocalY(25), toLocalZ(92)]),
+      at: Object.freeze([toLocalX(sc(18)), toLocalY(sc(25)), toLocalZ(sc(92))]),
     }),
   ]),
 });
 
-// ---- Per-triangle outward winding normalization ----
 function fixInvertedWinding(node) {
   if (!node) return;
   const bufs = Array.isArray(node.buffers) ? node.buffers : (node.geometry?.positions ? [node.geometry] : []);
@@ -317,7 +314,6 @@ function fixInvertedWinding(node) {
   for (const ch of kids) fixInvertedWinding(ch);
 }
 
-// Note: VoxelCraftGrid.meshWithBakedAO centers occupied X/Z around 0 and sets minY = 0.
 function meshLocalGrid(subGrid, lodStep, offsetX, offsetY, offsetZ) {
   const res = subGrid.meshWithBakedAO({ lodStep });
   const bufs = Array.isArray(res) ? res : (res?.buffers || []);
@@ -337,46 +333,40 @@ function meshLocalGrid(subGrid, lodStep, offsetX, offsetY, offsetZ) {
 }
 
 function buildBronzeVaultDoorBuffers(lodStep) {
-  // Massive riveted verdigris-bronze treasury door (22x25x4 -> 2.2m x 2.5m x 0.4m)
-  // Left hinge sits strictly at local x = 0, centered vertically around y = 0.
-  const sg = new VoxelCraftGrid(22, 25, 4, { voxelSizeMeters: VS });
-  sg.box(0, 0, 0, 21, 24, 3, P_BRONZE_DEEP, 'forged_metal');
-  sg.box(2, 2, 0, 19, 22, 3, P_VERDIGRIS_DK, 'roof_tile');
-  // Raised gilded bronze relief bands & locking bars
-  sg.box(0, 11, 0, 21, 13, 3, P_BRONZE_GOLD, 'forged_metal');
-  sg.box(9, 2, 0, 12, 22, 3, P_BRONZE_MID, 'forged_metal');
-  // Glowing cyan twin-seal glyph core at center of vault door (emissive_rune 4x4x4)
-  sg.box(9, 10, 0, 12, 14, 3, P_SEAL_RUNE, 'emissive_rune');
+  const sg = new VoxelCraftGrid(35, 40, 6, { voxelSizeMeters: VS });
+  sg.box(0, 0, 0, 34, 39, 5, P_BRONZE_DEEP, 'forged_metal');
+  sg.box(3, 3, 0, 31, 36, 5, P_VERDIGRIS_DK, 'roof_tile');
+  sg.box(0, 17, 0, 34, 21, 5, P_BRONZE_GOLD, 'forged_metal');
+  sg.box(14, 3, 0, 19, 36, 5, P_BRONZE_MID, 'forged_metal');
+  sg.box(14, 16, 0, 19, 22, 5, P_SEAL_RUNE, 'emissive_rune');
   return meshLocalGrid(sg, lodStep, 1.1, -1.25, 0);
 }
 
 function buildCipherLockWheelBuffers(lodStep) {
-  // Ornate circular spoked bronze combination lock wheel centered strictly at local (0, 0, 0)
-  const sg = new VoxelCraftGrid(14, 14, 3, { voxelSizeMeters: VS });
-  for (let x = 0; x < 14; x += 1) {
-    for (let y = 0; y < 14; y += 1) {
-      const dx = x - 6.5;
-      const dy = y - 6.5;
+  const sg = new VoxelCraftGrid(22, 22, 5, { voxelSizeMeters: VS });
+  for (let x = 0; x < 22; x += 1) {
+    for (let y = 0; y < 22; y += 1) {
+      const dx = x - 10.5;
+      const dy = y - 10.5;
       const dist = Math.hypot(dx, dy);
-      if (dist >= 4.4 && dist <= 6.4) {
-        sg.box(x, y, 0, x, y, 2, P_BRONZE_GOLD, 'forged_metal');
+      if (dist >= 7.0 && dist <= 10.2) {
+        sg.box(x, y, 0, x, y, 4, P_BRONZE_GOLD, 'forged_metal');
       }
     }
   }
-  sg.box(2, 6, 1, 11, 7, 1, P_BRONZE_MID, 'forged_metal');
-  sg.box(6, 2, 1, 7, 11, 1, P_BRONZE_MID, 'forged_metal');
-  sg.box(5, 5, 0, 8, 8, 2, P_SEAL_RUNE, 'emissive_rune');
+  sg.box(3, 9, 1, 18, 12, 3, P_BRONZE_MID, 'forged_metal');
+  sg.box(9, 3, 1, 12, 18, 3, P_BRONZE_MID, 'forged_metal');
+  sg.box(8, 8, 0, 13, 13, 4, P_SEAL_RUNE, 'emissive_rune');
   return meshLocalGrid(sg, lodStep, 0, -0.7, 0);
 }
 
 function buildGoldSanctumLanternBuffers(lodStep) {
-  // Hanging gilded everlasting sanctum lamp centered on X/Z = 0, hanging below pivot
-  const sg = new VoxelCraftGrid(6, 9, 6, { voxelSizeMeters: VS });
-  sg.box(2, 6, 2, 3, 8, 3, P_BRONZE_DEEP, 'forged_metal');
-  sg.box(1, 5, 1, 4, 5, 4, P_BRONZE_GOLD, 'forged_metal');
-  sg.box(2, 2, 2, 3, 4, 3, P_GOLD_GLOW, 'emissive_glow');
-  sg.box(1, 1, 1, 4, 1, 4, P_BRONZE_GOLD, 'forged_metal');
-  sg.box(2, 0, 2, 3, 0, 3, P_BRONZE_DEEP, 'forged_metal');
+  const sg = new VoxelCraftGrid(10, 14, 10, { voxelSizeMeters: VS });
+  sg.box(4, 10, 4, 5, 13, 5, P_BRONZE_DEEP, 'forged_metal');
+  sg.box(2, 8, 2, 7, 9, 7, P_BRONZE_GOLD, 'forged_metal');
+  sg.box(3, 3, 3, 6, 7, 6, P_GOLD_GLOW, 'emissive_glow');
+  sg.box(2, 1, 2, 7, 2, 7, P_BRONZE_GOLD, 'forged_metal');
+  sg.box(4, 0, 4, 5, 1, 5, P_BRONZE_DEEP, 'forged_metal');
   return meshLocalGrid(sg, lodStep, 0, -0.85, 0);
 }
 
@@ -385,10 +375,10 @@ function attachKineticChildren(handle, isLod1) {
   const lodStep = isLod1 ? 2 : 1;
   if (!Array.isArray(handle.object3D.children)) handle.object3D.children = [];
 
-  const pDoor = [toLocalX(49), toLocalY(20.5), toLocalZ(76)];
-  const pWheel = [toLocalX(60), toLocalY(43), toLocalZ(80.5)];
-  const pLampL = [toLocalX(45), toLocalY(38), toLocalZ(82)];
-  const pLampR = [toLocalX(74), toLocalY(38), toLocalZ(82)];
+  const pDoor = [toLocalX(sc(49)), toLocalY(sc(20.5)), toLocalZ(sc(76))];
+  const pWheel = [toLocalX(CX), toLocalY(sc(43)), toLocalZ(sc(80.5))];
+  const pLampL = [toLocalX(sc(45)), toLocalY(sc(38)), toLocalZ(sc(82))];
+  const pLampR = [toLocalX(sc(74)), toLocalY(sc(38)), toLocalZ(sc(82))];
 
   handle.object3D.children.push(
     {
@@ -431,158 +421,198 @@ function attachKineticChildren(handle, isLod1) {
 }
 
 function sculptSanctumBronzeVaulthouse(g) {
-  const FLOOR_Y = 7;
-  const PLATE_Y = 58;
+  const FLOOR_Y = sc(7); // 11
+  const PLATE_Y = sc(58); // 93
+  const A = facadePlan.a; // 29
+  const B = facadePlan.b; // 162
+  const C = facadePlan.c; // 29
+  const DW = facadePlan.d; // 126
 
-  // 1. Ground-flush Stepped Basalt & Limestone Sanctum Plinth (y = 0..7)
-  g.box(OCC_X0, 0, OCC_Z0, OCC_X1, 1, OCC_Z1, P_BASALT_DEEP, 'stone_masonry');
-  g.box(10, 2, 10, 109, 4, 97, P_STONE_DK, 'stone_masonry');
-  g.box(14, 5, 14, 105, FLOOR_Y, 94, P_STONE_MID, 'stone_masonry');
-  // Inlaid sanctum limestone & bronze carpet path inside hall
-  g.box(26, FLOOR_Y, 26, 93, FLOOR_Y, 76, P_LIMESTONE, 'stone_masonry');
-  g.box(55, FLOOR_Y, 44, 64, FLOOR_Y, 94, P_BRONZE_DEEP, 'forged_metal');
+  // 1. Ground-flush Stepped Basalt & Limestone Sanctum Plinth
+  g.box(OCC_X0, 0, OCC_Z0, OCC_X1, 2, OCC_Z1, P_BASALT_DEEP, 'stone_masonry');
+  g.box(sc(10), 3, sc(10), sc(109), sc(4), sc(97), P_STONE_DK, 'stone_masonry');
+  g.box(sc(14), sc(5), sc(14), sc(105), FLOOR_Y, sc(94), P_STONE_MID, 'stone_masonry');
+  g.box(sc(26), FLOOR_Y, sc(26), sc(93), FLOOR_Y, sc(76), P_LIMESTONE, 'stone_masonry');
+  g.box(sc(55), FLOOR_Y, sc(44), sc(64), FLOOR_Y, sc(94), P_BRONZE_DEEP, 'forged_metal');
 
-  // Broad front (+Z) ceremonial approach stairs (x = 46..73, z = 95..102)
-  for (let s = 0; s < 4; s += 1) {
-    const sy = FLOOR_Y - s;
-    g.box(46, 2, 95 + s * 2, 73, Math.max(2, sy), 96 + s * 2, (s % 2 === 0) ? P_LIMESTONE : P_STONE_MID, 'stone_masonry');
+  // Broad front (+Z) ceremonial approach stairs
+  for (let s = 0; s < 5; s += 1) {
+    const sy = Math.max(3, FLOOR_Y - s * 2);
+    const z0 = sc(95) + s * 3;
+    g.box(sc(46), 3, z0, sc(73), sy, z0 + 2, (s % 2 === 0) ? P_LIMESTONE : P_STONE_MID, 'stone_masonry');
   }
 
-  // Twin Front Ceremonial Altar Brazier Pedestals (emissive_glow + emissive_rune >= 2x2x2)
-  for (const bx of [15, 96]) {
-    g.box(bx, 8, 86, bx + 8, 22, 94, P_STONE_DK, 'stone_masonry');
-    g.box(bx + 1, 23, 87, bx + 7, 24, 93, P_BRONZE_MID, 'forged_metal');
-    g.box(bx + 2, 24, 88, bx + 6, 26, 92, P_FIRE_ALTAR, 'emissive_glow');
-    g.box(bx + 3, 14, 93, bx + 5, 18, 94, P_SEAL_RUNE, 'emissive_rune');
+  // Twin Front Ceremonial Altar Brazier Pedestals
+  for (const bxRaw of [15, 96]) {
+    const bx = sc(bxRaw);
+    g.box(bx, FLOOR_Y + 1, sc(86), bx + sc(8), sc(22), sc(94), P_STONE_DK, 'stone_masonry');
+    g.box(bx + 2, sc(23), sc(87), bx + sc(7), sc(24) + 1, sc(93), P_BRONZE_MID, 'forged_metal');
+    g.box(bx + 3, sc(24) + 1, sc(88), bx + sc(6), sc(26) + 1, sc(92), P_FIRE_ALTAR, 'emissive_glow');
+    g.box(bx + 5, sc(14), sc(93), bx + sc(5), sc(18), sc(94), P_SEAL_RUNE, 'emissive_rune');
   }
 
-  // 2. Front-Right Dry-Cavity Ritual Ablution Fountain Basin (x = 76..92, z = 82..94, ZERO baked water!)
-  g.box(76, 8, 82, 92, 14, 94, P_LIMESTONE, 'stone_masonry');
-  g.box(77, 14, 83, 91, 14, 93, P_VERDIGRIS_LT, 'roof_tile');
-  g.clearBox(79, 9, 85, 89, 14, 91);
-  // Carved limestone fountain backplate + bronze spout grounded on basin rear rim (100% 6-connected)
-  g.box(81, 14, 82, 87, 19, 83, P_LIMESTONE, 'stone_masonry');
-  g.box(82, 16, 83, 86, 18, 85, P_BRONZE_GOLD, 'forged_metal');
+  // 2. Front-Right Dry-Cavity Ritual Ablution Fountain Basin (ZERO baked water)
+  g.box(sc(76), FLOOR_Y + 1, sc(82), sc(92), sc(14), sc(94), P_LIMESTONE, 'stone_masonry');
+  g.box(sc(77), sc(14), sc(83), sc(91), sc(14) + 1, sc(93), P_VERDIGRIS_LT, 'roof_tile');
+  g.clearBox(sc(79), sc(9), sc(85), sc(89), sc(14) + 1, sc(91));
+  g.box(sc(81), sc(14), sc(82), sc(87), sc(19), sc(83), P_LIMESTONE, 'stone_masonry');
+  g.box(sc(82), sc(16), sc(83), sc(86), sc(18), sc(85), P_BRONZE_GOLD, 'forged_metal');
 
-  // 3. Four-Facade Verdigris-Bronze & Monolithic Stone Treasury Gatehouse (x = 18..101, z = 18..79, y = 8..58)
-  g.box(18, 8, 18, 101, PLATE_Y, 79, P_STONE_MID, 'stone_masonry');
-  g.clearBox(24, 8, 24, 95, PLATE_Y - 2, 73);
+  // 3. Four-Facade Verdigris-Bronze & Monolithic Stone Treasury Gatehouse
+  g.box(A, FLOOR_Y + 1, C, B, PLATE_Y, DW, P_STONE_MID, 'stone_masonry');
+  g.clearBox(sc(24), FLOOR_Y + 1, sc(24), sc(95), PLATE_Y - 3, sc(73));
 
-  // Heavy stepped corner armored fortress buttresses with bronze frieze caps
-  for (const px of [15, 95]) {
-    for (const pz of [15, 73]) {
-      g.box(px, 8, pz, px + 9, 32, pz + 9, P_STONE_DK, 'stone_masonry');
-      g.box(px + 1, 33, pz + 1, px + 8, PLATE_Y, pz + 8, P_STONE_MID, 'stone_masonry');
-      g.box(px, 31, pz, px + 9, 33, pz + 9, P_BRONZE_DEEP, 'forged_metal');
-      g.box(px, 54, pz, px + 9, 56, pz + 9, P_BRONZE_MID, 'forged_metal');
+  // Heavy stepped corner armored fortress buttresses with bronze frieze caps + ArchitecturalRelief
+  const frontW = wallFrame(g, 'front', DW);
+  const rearW = wallFrame(g, 'rear', C);
+  const leftW = wallFrame(g, 'left', A);
+  const rightW = wallFrame(g, 'right', B);
+
+  for (const pxRaw of [15, 95]) {
+    for (const pzRaw of [15, 73]) {
+      const px = sc(pxRaw);
+      const pz = sc(pzRaw);
+      const bw = sc(9);
+      g.box(px, FLOOR_Y + 1, pz, px + bw, sc(32), pz + bw, P_STONE_DK, 'stone_masonry');
+      g.box(px + 2, sc(33), pz + 2, px + bw - 2, PLATE_Y, pz + bw - 2, P_STONE_MID, 'stone_masonry');
+      g.box(px, sc(31), pz, px + bw, sc(33), pz + bw, P_BRONZE_DEEP, 'forged_metal');
+      g.box(px, sc(54), pz, px + bw, sc(56), pz + bw, P_BRONZE_MID, 'forged_metal');
     }
   }
+  for (const ux of [A + 6, B - 6]) {
+    steppedPier(frontW, { center: ux, base: FLOOR_Y, spring: PLATE_Y - 4, half: 4, stone: P_STONE_DK, trim: P_BRONZE_MID });
+    steppedPier(rearW, { center: ux, base: FLOOR_Y, spring: PLATE_Y - 4, half: 4, stone: P_STONE_DK, trim: P_BRONZE_MID });
+  }
+  for (const uz of [C + 6, DW - 6]) {
+    steppedPier(leftW, { center: uz, base: FLOOR_Y, spring: PLATE_Y - 4, half: 4, stone: P_STONE_DK, trim: P_BRONZE_MID });
+    steppedPier(rightW, { center: uz, base: FLOOR_Y, spring: PLATE_Y - 4, half: 4, stone: P_STONE_DK, trim: P_BRONZE_MID });
+  }
+
   // Horizontal verdigris-bronze relief frieze courses wrapping all 4 facades
-  for (const fy of [26, 54]) {
-    g.box(17, fy, 17, 102, fy + 1, 19, P_BRONZE_MID, 'forged_metal');
-    g.box(17, fy, 78, 102, fy + 1, 80, P_BRONZE_MID, 'forged_metal');
-    g.box(17, fy, 17, 19, fy + 1, 80, P_BRONZE_MID, 'forged_metal');
-    g.box(100, fy, 17, 102, fy + 1, 80, P_BRONZE_MID, 'forged_metal');
+  for (const fyRaw of [26, 54]) {
+    const fy = sc(fyRaw);
+    g.box(A - 2, fy, C - 2, B + 2, fy + 2, C + 2, P_BRONZE_MID, 'forged_metal');
+    g.box(A - 2, fy, DW - 2, B + 2, fy + 2, DW + 2, P_BRONZE_MID, 'forged_metal');
+    g.box(A - 2, fy, C - 2, A + 2, fy + 2, DW + 2, P_BRONZE_MID, 'forged_metal');
+    g.box(B - 2, fy, C - 2, B + 2, fy + 2, DW + 2, P_BRONZE_MID, 'forged_metal');
   }
 
-  // Front (+Z) Grand Bronze Treasury Portal (x = 49..70, y = 8..33, z = 73..80)
-  g.clearBox(49, 8, 73, 70, 33, 80);
-  // Heavy riveted bronze portal surround, cantilevered lantern brackets & glowing seal-rune lock pillars
-  g.box(44, 8, 78, 48, 36, 82, P_BRONZE_DEEP, 'forged_metal');
-  g.box(71, 8, 78, 75, 36, 82, P_BRONZE_DEEP, 'forged_metal');
-  g.box(43, 34, 78, 76, 38, 83, P_BRONZE_MID, 'forged_metal');
-  g.box(43, 38, 79, 47, 40, 83, P_BRONZE_GOLD, 'forged_metal');
-  g.box(72, 38, 79, 76, 40, 83, P_BRONZE_GOLD, 'forged_metal');
-  // Glowing cyan twin-seal rune lock inlays flanking the giant bronze door (emissive_rune >= 2x2x2)
-  g.box(45, 17, 81, 47, 25, 82, P_SEAL_RUNE, 'emissive_rune');
-  g.box(72, 17, 81, 74, 25, 82, P_SEAL_RUNE, 'emissive_rune');
-  // Upper portal cipher wheel backing plate (z = 79..80)
-  g.box(52, 37, 78, 67, 50, 80, P_VERDIGRIS_DK, 'roof_tile');
+  // Front (+Z) Grand Bronze Treasury Portal + archRing voussoirs
+  g.clearBox(sc(49), FLOOR_Y + 1, sc(73), sc(70), sc(33), DW + 3);
+  g.box(sc(44), FLOOR_Y + 1, sc(78), sc(48), sc(36), sc(82), P_BRONZE_DEEP, 'forged_metal');
+  g.box(sc(71), FLOOR_Y + 1, sc(78), sc(75), sc(36), sc(82), P_BRONZE_DEEP, 'forged_metal');
+  g.box(sc(43), sc(34), sc(78), sc(76), sc(38), sc(83), P_BRONZE_MID, 'forged_metal');
+  g.box(sc(43), sc(38), sc(79), sc(47), sc(40), sc(83), P_BRONZE_GOLD, 'forged_metal');
+  g.box(sc(72), sc(38), sc(79), sc(76), sc(40), sc(83), P_BRONZE_GOLD, 'forged_metal');
+  archRing(frontW, {
+    center: CX,
+    spring: sc(31),
+    radius: 17,
+    thickness: 4,
+    depth: 5,
+    stone: P_BRONZE_MID,
+    joint: P_BRONZE_DEEP,
+    key: P_BRONZE_GOLD,
+  });
+  g.clearBox(sc(49), FLOOR_Y + 1, sc(73), sc(70), sc(33), DW + 3);
+  g.box(sc(45), sc(17), sc(81), sc(47), sc(25), sc(82) + 1, P_SEAL_RUNE, 'emissive_rune');
+  g.box(sc(72), sc(17), sc(81), sc(74), sc(25), sc(82) + 1, P_SEAL_RUNE, 'emissive_rune');
+  g.box(sc(52), sc(37), sc(78), sc(67), sc(50), sc(80), P_VERDIGRIS_DK, 'roof_tile');
 
-  // Eight Bronze-Mullioned Through-Wall Windows across all 4 facades
-  for (const wx of [27, 80]) {
-    g.clearBox(wx, 34, 73, wx + 11, 45, 80);
-    g.box(wx - 1, 33, 77, wx + 12, 33, 80, P_BRONZE_DEEP, 'forged_metal');
-    g.box(wx - 1, 46, 77, wx + 12, 46, 80, P_BRONZE_DEEP, 'forged_metal');
-    g.box(wx + 5, 34, 78, wx + 6, 45, 79, P_BRONZE_MID, 'forged_metal');
+  // Eight Bronze-Mullioned Through-Wall Windows with archRing hoods across all 4 facades
+  const winY0 = sc(34);
+  const winY1 = sc(45);
+  for (const wxRaw of [27, 80]) {
+    const wx = sc(wxRaw);
+    const wx1 = wx + sc(11);
+    g.clearBox(wx, winY0, sc(73), wx1, winY1, DW + 3);
+    g.box(wx - 2, winY0 - 2, sc(77), wx1 + 2, winY0 - 1, DW + 2, P_BRONZE_DEEP, 'forged_metal');
+    g.box(wx - 2, winY1 + 1, sc(77), wx1 + 2, winY1 + 2, DW + 2, P_BRONZE_DEEP, 'forged_metal');
+    g.box(Math.round((wx + wx1) * 0.5), winY0, sc(78), Math.round((wx + wx1) * 0.5) + 1, winY1, DW, P_BRONZE_MID, 'forged_metal');
+    archRing(frontW, { center: Math.round((wx + wx1) * 0.5), spring: winY1 - 4, radius: 9, thickness: 2, depth: 3, stone: P_BRONZE_MID, joint: P_BRONZE_DEEP, key: P_BRONZE_GOLD });
   }
-  for (const wx of [29, 78]) {
-    g.clearBox(wx, 34, 17, wx + 11, 45, 24);
-    g.box(wx - 1, 33, 17, wx + 12, 33, 20, P_BRONZE_DEEP, 'forged_metal');
-    g.box(wx - 1, 46, 17, wx + 12, 46, 20, P_BRONZE_DEEP, 'forged_metal');
-    g.box(wx + 5, 34, 18, wx + 6, 45, 19, P_BRONZE_MID, 'forged_metal');
+  for (const wxRaw of [29, 78]) {
+    const wx = sc(wxRaw);
+    const wx1 = wx + sc(11);
+    g.clearBox(wx, winY0, C - 3, wx1, winY1, sc(24));
+    g.box(wx - 2, winY0 - 2, C - 2, wx1 + 2, winY0 - 1, sc(20), P_BRONZE_DEEP, 'forged_metal');
+    g.box(wx - 2, winY1 + 1, C - 2, wx1 + 2, winY1 + 2, sc(20), P_BRONZE_DEEP, 'forged_metal');
+    g.box(Math.round((wx + wx1) * 0.5), winY0, C, Math.round((wx + wx1) * 0.5) + 1, winY1, sc(19), P_BRONZE_MID, 'forged_metal');
+    archRing(rearW, { center: Math.round((wx + wx1) * 0.5), spring: winY1 - 4, radius: 9, thickness: 2, depth: 3, stone: P_BRONZE_MID, joint: P_BRONZE_DEEP, key: P_BRONZE_GOLD });
   }
-  for (const wz of [30, 52]) {
-    g.clearBox(17, 34, wz, 24, 45, wz + 11);
-    g.box(17, 33, wz - 1, 20, 33, wz + 12, P_BRONZE_DEEP, 'forged_metal');
-    g.box(17, 46, wz - 1, 20, 46, wz + 12, P_BRONZE_DEEP, 'forged_metal');
-    g.box(18, 34, wz + 5, 19, 45, wz + 6, P_BRONZE_MID, 'forged_metal');
+  for (const wzRaw of [30, 52]) {
+    const wz = sc(wzRaw);
+    const wz1 = wz + sc(11);
+    const midZ = Math.round((wz + wz1) * 0.5);
+    g.clearBox(A - 3, winY0, wz, sc(24), winY1, wz1);
+    g.box(A - 2, winY0 - 2, wz - 2, sc(20), winY0 - 1, wz1 + 2, P_BRONZE_DEEP, 'forged_metal');
+    g.box(A - 2, winY1 + 1, wz - 2, sc(20), winY1 + 2, wz1 + 2, P_BRONZE_DEEP, 'forged_metal');
+    g.box(A, winY0, midZ, sc(19), winY1, midZ + 1, P_BRONZE_MID, 'forged_metal');
+    archRing(leftW, { center: midZ, spring: winY1 - 4, radius: 9, thickness: 2, depth: 3, stone: P_BRONZE_MID, joint: P_BRONZE_DEEP, key: P_BRONZE_GOLD });
 
-    g.clearBox(95, 34, wz, 102, 45, wz + 11);
-    g.box(99, 33, wz - 1, 102, 33, wz + 12, P_BRONZE_DEEP, 'forged_metal');
-    g.box(99, 46, wz - 1, 102, 46, wz + 12, P_BRONZE_DEEP, 'forged_metal');
-    g.box(100, 34, wz + 5, 101, 45, wz + 6, P_BRONZE_MID, 'forged_metal');
-  }
-
-  // 4. Interior Sanctum Treasury Hall Furnishings (y = 8..27)
-  // Central stepped provenance relic dais + glowing relic crystal (x = 53..66, z = 40..52)
-  g.box(53, 8, 40, 66, 11, 52, P_STONE_DK, 'stone_masonry');
-  g.box(55, 12, 42, 64, 17, 50, P_BRONZE_DEEP, 'forged_metal');
-  g.box(58, 18, 44, 61, 24, 47, P_SEAL_RUNE, 'emissive_rune');
-  // Warden's stone bench on west side (x = 26..32, z = 40..56)
-  g.box(26, 12, 40, 32, 13, 56, P_LIMESTONE, 'stone_masonry');
-  g.box(27, 8, 42, 31, 11, 44, P_STONE_DK, 'stone_masonry');
-  g.box(27, 8, 52, 31, 11, 54, P_STONE_DK, 'stone_masonry');
-  // Armored bronze treasury chests along east & rear alcoves
-  for (const cz of [34, 52]) {
-    g.box(85, 8, cz, 93, 15, cz + 8, P_TIMBER_DK, 'wood_planks');
-    g.box(85, 13, cz, 93, 15, cz + 8, P_BRONZE_GOLD, 'forged_metal');
-  }
-
-  // 5. Overhanging Cornice, Clerestory Drum, Verdigris-Bronze Ribbed Dome & Golden Cupola (y = 56..94, 100% 6-connected)
-  // Heavy overhanging stone & bronze cornice (inner opening strictly 29..90 x 29..68 so clerestory drum rests 100% flush!)
-  g.box(14, 56, 14, 105, 59, 83, P_LIMESTONE, 'stone_masonry');
-  g.box(14, 59, 14, 105, 59, 83, P_BRONZE_MID, 'forged_metal');
-  g.clearBox(29, 56, 29, 90, 59, 68);
-
-  // Clerestory lantern drum (x = 24..95, z = 24..73, y = 60..67)
-  g.box(24, 60, 24, 95, 67, 73, P_STONE_DK, 'stone_masonry');
-  g.clearBox(29, 60, 29, 90, 67, 68);
-  // Bronze rib pilasters on drum
-  for (const dx of [38, 59, 80]) {
-    g.box(dx, 60, 23, dx + 2, 67, 25, P_BRONZE_GOLD, 'forged_metal');
-    g.box(dx, 60, 72, dx + 2, 67, 74, P_BRONZE_GOLD, 'forged_metal');
+    g.clearBox(sc(95), winY0, wz, B + 3, winY1, wz1);
+    g.box(sc(99), winY0 - 2, wz - 2, B + 2, winY0 - 1, wz1 + 2, P_BRONZE_DEEP, 'forged_metal');
+    g.box(sc(99), winY1 + 1, wz - 2, B + 2, winY1 + 2, wz1 + 2, P_BRONZE_DEEP, 'forged_metal');
+    g.box(sc(100), winY0, midZ, B, winY1, midZ + 1, P_BRONZE_MID, 'forged_metal');
+    archRing(rightW, { center: midZ, spring: winY1 - 4, radius: 9, thickness: 2, depth: 3, stone: P_BRONZE_MID, joint: P_BRONZE_DEEP, key: P_BRONZE_GOLD });
   }
 
-  // Six-tiered verdigris-copper ribbed treasury dome (y = 68..85)
+  // 4. Interior Sanctum Treasury Hall Furnishings
+  g.box(sc(53), FLOOR_Y + 1, sc(40), sc(66), sc(11), sc(52), P_STONE_DK, 'stone_masonry');
+  g.box(sc(55), sc(12), sc(42), sc(64), sc(17), sc(50), P_BRONZE_DEEP, 'forged_metal');
+  g.box(sc(58), sc(18), sc(44), sc(61), sc(24), sc(47), P_SEAL_RUNE, 'emissive_rune');
+
+  g.box(sc(26), sc(12), sc(40), sc(32), sc(13) + 1, sc(56), P_LIMESTONE, 'stone_masonry');
+  g.box(sc(27), FLOOR_Y + 1, sc(42), sc(31), sc(11), sc(44), P_STONE_DK, 'stone_masonry');
+  g.box(sc(27), FLOOR_Y + 1, sc(52), sc(31), sc(11), sc(54), P_STONE_DK, 'stone_masonry');
+
+  for (const czRaw of [34, 52]) {
+    const cz = sc(czRaw);
+    g.box(sc(85), FLOOR_Y + 1, cz, sc(93), sc(15), cz + sc(8), P_TIMBER_DK, 'wood_planks');
+    g.box(sc(85), sc(13), cz, sc(93), sc(15), cz + sc(8), P_BRONZE_GOLD, 'forged_metal');
+  }
+
+  // 5. Overhanging Cornice, Clerestory Drum, Verdigris-Bronze Ribbed Dome & Golden Cupola
+  g.box(sc(14), sc(56), sc(14), sc(105), sc(59), sc(83), P_LIMESTONE, 'stone_masonry');
+  g.box(sc(14), sc(59), sc(14), sc(105), sc(59) + 1, sc(83), P_BRONZE_MID, 'forged_metal');
+  g.clearBox(sc(29), sc(56), sc(29), sc(90), sc(59) + 1, sc(68));
+
+  // Clerestory lantern drum
+  g.box(sc(24), sc(60), sc(24), sc(95), sc(67), sc(73), P_STONE_DK, 'stone_masonry');
+  g.clearBox(sc(29), sc(60), sc(29), sc(90), sc(67), sc(68));
+  for (const dxRaw of [38, 59, 80]) {
+    const dx = sc(dxRaw);
+    g.box(dx, sc(60), sc(23), dx + 3, sc(67), sc(25), P_BRONZE_GOLD, 'forged_metal');
+    g.box(dx, sc(60), sc(72), dx + 3, sc(67), sc(74), P_BRONZE_GOLD, 'forged_metal');
+  }
+
+  // Six-tiered verdigris-copper ribbed treasury dome
   for (let tier = 0; tier < 6; tier += 1) {
-    const ry0 = 68 + tier * 3;
-    const ry1 = ry0 + 2;
-    const xPad = tier * 4;
-    const zPad = tier * 3;
-    const x0 = 22 + xPad;
-    const x1 = 97 - xPad;
-    const z0 = 22 + zPad;
-    const z1 = 75 - zPad;
+    const ry0 = sc(68 + tier * 3);
+    const ry1 = sc(68 + (tier + 1) * 3) - 1;
+    const xPad = sc(tier * 4);
+    const zPad = sc(tier * 3);
+    const x0 = sc(22) + xPad;
+    const x1 = sc(97) - xPad;
+    const z0 = sc(22) + zPad;
+    const z1 = sc(75) - zPad;
     if (x0 <= x1 && z0 <= z1) {
       g.box(x0, ry0, z0, x1, ry1, z1, (tier % 2 === 0) ? P_VERDIGRIS_DK : P_VERDIGRIS_LT, 'roof_tile');
-      // Four radial gilded-bronze dome ribs
-      g.box(58, ry0, z0 - 1, 61, ry1 + 1, z1 + 1, P_BRONZE_GOLD, 'forged_metal');
-      g.box(x0 - 1, ry0, 47, x1 + 1, ry1 + 1, 50, P_BRONZE_GOLD, 'forged_metal');
-      if (tier < 4 && x0 + 5 < x1 - 5 && z0 + 5 < z1 - 5) {
-        g.clearBox(x0 + 5, ry0, z0 + 5, x1 - 5, ry1, z1 - 5);
+      g.box(CX - 3, ry0, z0 - 2, CX + 3, ry1 + 1, z1 + 2, P_BRONZE_GOLD, 'forged_metal');
+      g.box(x0 - 2, ry0, sc(47), x1 + 2, ry1 + 1, sc(50), P_BRONZE_GOLD, 'forged_metal');
+      if (tier < 4 && x0 + 8 < x1 - 8 && z0 + 8 < z1 - 8) {
+        g.clearBox(x0 + 8, ry0, z0 + 8, x1 - 8, ry1, z1 - 8);
       }
     }
   }
 
-  // Gilded Sanctuary Cupola Lantern & Everlasting Beacon Finial (y = 85..94, 100% 6-connected)
-  g.box(51, 85, 42, 68, 87, 55, P_BRONZE_DEEP, 'forged_metal');
-  g.box(54, 88, 45, 65, 91, 52, P_GOLD_GLOW, 'emissive_glow');
-  g.box(53, 92, 44, 66, 93, 53, P_BRONZE_GOLD, 'forged_metal');
-  g.box(58, 94, 47, 61, 94, 50, P_SEAL_RUNE, 'emissive_rune');
+  // Gilded Sanctuary Cupola Lantern & Everlasting Beacon Finial
+  g.box(sc(51), sc(85), sc(42), sc(68), sc(87), sc(55), P_BRONZE_DEEP, 'forged_metal');
+  g.box(sc(54), sc(88), sc(45), sc(65), sc(91), sc(52), P_GOLD_GLOW, 'emissive_glow');
+  g.box(sc(53), sc(92), sc(44), sc(66), sc(93), sc(53), P_BRONZE_GOLD, 'forged_metal');
+  g.box(sc(58), sc(94), sc(47), sc(61), Math.min(DIM_Y - 1, sc(95)), sc(50), P_SEAL_RUNE, 'emissive_rune');
 }
 
-// ---- Main build / buildVisual entrypoints ----
 export function build(id = entryId, ctx = {}) {
   const effectiveId = typeof id === 'string' && id.trim() ? id : entryId;
   const effectiveCtx = typeof id === 'object' && id !== null ? id : (ctx || {});
@@ -592,7 +622,6 @@ export function build(id = entryId, ctx = {}) {
   const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VS });
   sculptSanctumBronzeVaulthouse(g);
 
-  // Mandatory P4S2 geometry inspection hook before finish/meshWithBakedAO
   effectiveCtx?.inspectGrid?.(g, 'root');
 
   const handle = finish(effectiveId, g, { ...effectiveCtx, lodLevel, inspectGrid: undefined }, {

@@ -19,7 +19,8 @@
  *   loom shuttle, Jacquard heddle frame, and starlight wind-chime specs in kineticMetadata
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, plaster, timber, tile, metal, silk (1-voxel paint())
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 const VS = 1 / 16;
@@ -334,18 +335,15 @@ function makePalette() {
 
   return {
     plinthCore: plinthDark,
-    plinth: (_x, y) => (y % 6 === 0 ? plinthDark : ((y >> 2) & 1 ? plinthA : plinthB)),
-    ashlar: (_x, y) => (y % 8 === 0 ? mortarCol : ((y >> 3) & 1 ? ashlarA : ashlarB)),
-    plaster: (_x, y) => ((y >> 4) & 1 ? plasterA : plasterB),
-    heartwood: (_x, y) => ((y >> 4) & 1 ? heartA : heartB),
-    walnut: (x) => ((x >> 3) & 1 ? walnutA : walnutB),
-    jadeTile: (x, y) => {
-      if ((y & 3) === 0) return jadeB;
-      return ((x >> 4) + (y >> 2)) & 1 ? jadeA : jadeC;
-    },
-    silver: (_x, y) => ((y >> 4) & 1 ? silverA : silverHi),
-    lilacSilk: (_x, y) => ((y >> 2) & 1 ? lilacA : lilacB),
-    silverSilk: (_x, y) => ((y >> 2) & 1 ? silkSilver : mintSilk),
+    plinth: paint('ashlar', plinthA),
+    ashlar: paint('ashlar', ashlarA),
+    plaster: paint('plaster', plasterA),
+    heartwood: paint('timber', heartA),
+    walnut: paint('timber', walnutA),
+    jadeTile: paint('tile', jadeA),
+    silver: paint('metal', silverA),
+    lilacSilk: paint('silk', lilacA),
+    silverSilk: paint('silk', silkSilver),
     iron: ironDark,
     starGlow: glowStar,
     ember: emberGlow,

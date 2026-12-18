@@ -1,0 +1,174 @@
+{
+  "wave": "CX03",
+  "track": "B",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "cx_courtyard_hotel_suite",
+      "wave": "CX03",
+      "track": "B",
+      "relPath": "src/content/packs/complex_prototypes/cx_courtyard_hotel_suite.js",
+      "pass": true,
+      "metrics": {
+        "lod0": {
+          "verts": 33272,
+          "colors": 2997,
+          "vs": 0.1,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        },
+        "lod1": {
+          "verts": 8864,
+          "colors": 1505,
+          "vs": 0.2,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        },
+        "lod2": {
+          "verts": 948,
+          "colors": 179,
+          "vs": 0.25,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        }
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cx_courtyard_hotel_turn",
+      "wave": "CX03",
+      "track": "B",
+      "relPath": "src/content/packs/complex_prototypes/cx_courtyard_hotel_turn.js",
+      "pass": true,
+      "metrics": {
+        "lod0": {
+          "verts": 24028,
+          "colors": 1957,
+          "vs": 0.1,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        },
+        "lod1": {
+          "verts": 9844,
+          "colors": 1311,
+          "vs": 0.2,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        },
+        "lod2": {
+          "verts": 3792,
+          "colors": 399,
+          "vs": 0.25,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        }
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cx_courtyard_hotel_twin",
+      "wave": "CX03",
+      "track": "B",
+      "relPath": "src/content/packs/complex_prototypes/cx_courtyard_hotel_twin.js",
+      "pass": true,
+      "metrics": {
+        "lod0": {
+          "verts": 20880,
+          "colors": 2214,
+          "vs": 0.1,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        },
+        "lod1": {
+          "verts": 8660,
+          "colors": 1427,
+          "vs": 0.2,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        },
+        "lod2": {
+          "verts": 764,
+          "colors": 136,
+          "vs": 0.25,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        }
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cx_palace_precinct_arcade",
+      "wave": "CX03",
+      "track": "B",
+      "relPath": "src/content/packs/complex_prototypes/cx_palace_precinct_arcade.js",
+      "pass": true,
+      "metrics": {
+        "lod0": {
+          "verts": 25840,
+          "colors": 2101,
+          "vs": 0.1,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        },
+        "lod1": {
+          "verts": 8364,
+          "colors": 1263,
+          "vs": 0.2,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        },
+        "lod2": {
+          "verts": 1044,
+          "colors": 166,
+          "vs": 0.25,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        }
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "wave": "LAB23",
+  "track": "D",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c9_blp_glasshouse_tea_parlor",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_glasshouse_tea_parlor.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_glasshouse_tea_parlor.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c9_blp_lantern_gala_tavern",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_lantern_gala_tavern.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_lantern_gala_tavern.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c9_blp_pennant_guild_exchange",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_pennant_guild_exchange.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_pennant_guild_exchange.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c9_blp_redredged_canal_watermill",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_redredged_canal_watermill.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_redredged_canal_watermill.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    }
+  ]
+}

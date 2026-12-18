@@ -24,7 +24,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_cap_fg_three_tier_beacon_keep';
@@ -62,6 +62,7 @@ export const facadePlan = Object.freeze({
 
 export const spec = Object.freeze({
   id: entryId,
+  voxelSizeMeters: VS,
   name: '烽火瞭望堡',
   nameEn: 'Three-Tier Northpass Beacon Keep',
   capitalKey: 'frostgate',
@@ -114,21 +115,23 @@ function roofBand(baseHex, altHex = null) {
   };
 }
 
+// Semantic material surface craft (1-voxel native paint() sampling):
+// stone_masonry: basalt*, frostTrim, floorStone, crimsonTrim; snow_cap: snowCap; roof_tile: slateRoof; timber_frame: timber*; forged_metal: iron*, bronzeBrass; emissive_lamp: emberGlow
 function makeMaterials() {
   return {
-    basaltDeep: stoneBand(0x262b33, 0x1d2229),
-    basaltMid: stoneBand(0x39404b, 0x2f353f),
-    basaltLight: stoneBand(0x525b68, 0x454d59),
-    frostTrim: stoneBand(0x8894a4, 0x748090),
-    snowCap: stoneBand(0xdce6f0, 0xc8d6e4),
-    slateRoof: roofBand(0x242d39, 0x1b222c),
-    timberDark: timberBand(0x3a271c),
-    timberBeam: timberBand(0x543a29),
-    floorStone: stoneBand(0x454c57, 0x3b424c),
-    ironDark: timberBand(0x242931),
-    ironSteel: timberBand(0x5c6674),
-    bronzeBrass: timberBand(0xba8d3f),
-    crimsonTrim: stoneBand(0x8c1e2b, 0x701621),
+    basaltDeep: paint('ashlar', 0x262b33),
+    basaltMid: paint('ashlar', 0x39404b),
+    basaltLight: paint('ashlar', 0x525b68),
+    frostTrim: paint('ashlar', 0x8894a4),
+    snowCap: paint('plaster', 0xdce6f0),
+    slateRoof: paint('tile', 0x242d39),
+    timberDark: paint('timber', 0x3a271c),
+    timberBeam: paint('timber', 0x543a29),
+    floorStone: paint('ashlar', 0x454c57),
+    ironDark: paint('metal', 0x242931),
+    ironSteel: paint('metal', 0x5c6674),
+    bronzeBrass: paint('metal', 0xba8d3f),
+    crimsonTrim: paint('ashlar', 0x8c1e2b),
     emberGlow: () => 0xffaa38,
   };
 }

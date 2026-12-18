@@ -1,5 +1,6 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, timber, plaster, thatch, tile, brass (1-voxel paint())
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c7_homeb_catfolk_rattan_fish_terrace';
 
@@ -23,21 +24,21 @@ const MID_Y = 56;
 const PLATE = 88;
 
 const PALETTE = Object.freeze({
-  riverStone: 0x6f7572,
-  stoneMid: 0x8a8f88,
-  stoneLight: 0xaba99e,
-  stoneJoint: 0x5c615e,
-  timberDark: 0x5c3c24,
-  timberMid: 0x855a36,
-  timberWarm: 0xa67749,
-  rattanLight: 0xd6b47c,
-  rattanMid: 0xbe9559,
-  rattanDark: 0x946d3a,
-  bambooPale: 0xc9b879,
-  bambooGreen: 0x768a52,
-  plasterCream: 0xe6dcc8,
-  thatchLight: 0xc29e63,
-  thatchDark: 0x8c6b39,
+  riverStone: paint('ashlar', 0x6f7572),
+  stoneMid: paint('ashlar', 0x8a8f88),
+  stoneLight: paint('ashlar', 0xaba99e),
+  stoneJoint: paint('ashlar', 0x5c615e),
+  timberDark: paint('timber', 0x5c3c24),
+  timberMid: paint('timber', 0x855a36),
+  timberWarm: paint('timber', 0xa67749),
+  rattanLight: paint('thatch', 0xd6b47c),
+  rattanMid: paint('thatch', 0xbe9559),
+  rattanDark: paint('thatch', 0x946d3a),
+  bambooPale: paint('timber', 0xc9b879),
+  bambooGreen: paint('timber', 0x768a52),
+  plasterCream: paint('plaster', 0xe6dcc8),
+  thatchLight: paint('thatch', 0xc29e63),
+  thatchDark: paint('thatch', 0x8c6b39),
   fishSilver: 0xaec4d1,
   fishBlue: 0x668ba3,
   fishGold: 0xdba553,

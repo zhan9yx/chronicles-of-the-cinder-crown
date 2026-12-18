@@ -1,5 +1,10 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+const qPaint = (kind, hex, step = 8) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+};
 
 export const entryId = 'c9_dws_str_echo_resonance_seal_pillar';
 
@@ -23,16 +28,16 @@ const MID_Y = 58;
 const PLATE = 94;
 
 const PALETTE = Object.freeze({
-  basaltDark: 0x262933,
-  basaltMid: 0x3b404f,
-  basaltLight: 0x586073,
-  slatePale: 0x8d96ab,
-  slateIvory: 0xbac2d4,
-  indigoSlateDark: 0x2a2f4d,
-  indigoSlateMid: 0x3e4670,
-  bronzeDark: 0x69502a,
-  bronzeBright: 0xc99f4c,
-  runeTeal: 0x3b7d8c,
+  basaltDark: qPaint('ashlar', 0x262933, 8),
+  basaltMid: qPaint('ashlar', 0x3b404f, 8),
+  basaltLight: qPaint('ashlar', 0x586073, 8),
+  slatePale: qPaint('ashlar', 0x8d96ab, 8),
+  slateIvory: qPaint('ashlar', 0xbac2d4, 8),
+  indigoSlateDark: qPaint('tile', 0x2a2f4d, 8),
+  indigoSlateMid: qPaint('tile', 0x3e4670, 8),
+  bronzeDark: qPaint('metal', 0x69502a, 8),
+  bronzeBright: qPaint('metal', 0xc99f4c, 8),
+  runeTeal: qPaint('glaze', 0x3b7d8c, 8),
   clothIndigo: 0x2f3b6e,
   clothViolet: 0x574182,
   clothSilver: 0xc2cde0,

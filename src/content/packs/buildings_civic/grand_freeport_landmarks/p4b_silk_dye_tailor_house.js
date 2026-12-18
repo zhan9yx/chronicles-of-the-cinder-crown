@@ -1,0 +1,649 @@
+import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
+
+export const id = 'c9_fpt_silk_dye_tailor_house';
+
+const VS = 1 / 16;
+const GRADE = 14;
+const FLOOR2 = 56; // GRADE(14) + 21 steps * 2 = 56
+const PLATE = 116;
+
+const A = 28;
+const B = 132;
+const C = 32;
+const D = 128;
+const MID = 80;
+const MID_Z = 80;
+
+const GRID_W = 160;
+const GRID_H = 172;
+const GRID_D = 156;
+
+// West terrace twin recessed stone dye basins (cell coordinates)
+const VAT_X0 = 12;
+const VAT_X1 = 24;
+const VAT_Y0 = GRADE - 4; // 10
+const VAT_Y1 = GRADE + 2; // 16
+const VAT_N_Z0 = 52;
+const VAT_N_Z1 = 74;
+const VAT_S_Z0 = 86;
+const VAT_S_Z1 = 108;
+
+const PAL = Object.freeze({
+  stoneWall: 0xb2aba0,
+  stoneAlt: 0x9f988d,
+  plinth: 0x60666e,
+  plinthDark: 0x4f545c,
+  quoin: 0xd0c9bc,
+  plaster: 0xe2d8c5,
+  darkOak: 0x4c3422,
+  warmCedar: 0x7c5534,
+  floorTimber: 0x6e4d31,
+  floorStone: 0xc2bbb0,
+  roofTile: 0x9a4636,
+  roofAlt: 0x82392b,
+  tealCopper: 0x2d747e,
+  brass: 0xd4a648,
+  indigoSilk: 0x224c8c,
+  crimsonSilk: 0xb02838,
+  goldSilk: 0xd9a838,
+  lamp: 0xffdfa0,
+});
+
+function addHarborLantern(g, x, y, z) {
+  g.box(x - 1, y + 3, z - 1, x + 1, y + 4, z + 1, PAL.brass, 'forged_metal');
+  g.box(x - 1, y, z - 1, x + 1, y + 2, z + 1, PAL.lamp, 'emissive_lamp');
+  g.box(x - 1, y - 1, z - 1, x + 1, y - 1, z + 1, PAL.brass, 'forged_metal');
+}
+
+function addKneeBrace(g, x0, y0, z0, dx, dy, dz, steps) {
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const bx = Math.round(x0 + dx * t);
+    const by = Math.round(y0 + dy * t);
+    const bz = Math.round(z0 + dz * t);
+    g.box(bx - 1, by - 1, bz - 1, bx + 1, by + 1, bz + 1, PAL.darkOak);
+  }
+}
+
+function cutWindow(g, glassSpecs, opts) {
+  const {
+    axis,
+    wallOuter,
+    inwardSign,
+    centerU,
+    y0,
+    halfU,
+    height,
+    frameCol,
+    mullionCol,
+    tint = 0x8cc9e0,
+    blindInterior = false,
+  } = opts;
+  const y1 = y0 + height;
+  const u0 = centerU - halfU;
+  const u1 = centerU + halfU;
+  const depth = blindInterior ? 2 : 5;
+
+  if (axis === 'z') {
+    const zIn = wallOuter + inwardSign * depth;
+    const z0 = Math.min(wallOuter, zIn);
+    const z1 = Math.max(wallOuter, zIn);
+    g.box(u0 - 2, y0 - 2, wallOuter - inwardSign * 2, u1 + 2, y0 - 1, wallOuter + inwardSign, frameCol);
+    g.box(u0 - 2, y1 + 1, wallOuter - inwardSign * 2, u1 + 2, y1 + 3, wallOuter + inwardSign, frameCol);
+    g.box(u0 - 2, y0 - 1, wallOuter - inwardSign, u0 - 1, y1 + 1, wallOuter + inwardSign, frameCol);
+    g.box(u1 + 1, y0 - 1, wallOuter - inwardSign, u1 + 2, y1 + 1, wallOuter + inwardSign, frameCol);
+    g.clearBox(u0, y0, z0, u1, y1, z1);
+    const zPane = wallOuter + inwardSign * 2;
+    g.box(centerU, y0, zPane, centerU, y1, zPane, mullionCol);
+    g.box(u0, Math.floor((y0 + y1) / 2), zPane, u1, Math.floor((y0 + y1) / 2), zPane, mullionCol);
+    if (!blindInterior) {
+      glassSpecs.push({
+        yaw: 0,
+        cellX: centerU + 0.5,
+        cellY: (y0 + y1 + 1) * 0.5,
+        cellZ: zPane + 0.5,
+        wCells: halfU * 2 + 1,
+        hCells: height + 1,
+        tint,
+      });
+    }
+  } else {
+    const xIn = wallOuter + inwardSign * depth;
+    const x0 = Math.min(wallOuter, xIn);
+    const x1 = Math.max(wallOuter, xIn);
+    g.box(wallOuter - inwardSign * 2, y0 - 2, u0 - 2, wallOuter + inwardSign, y0 - 1, u1 + 2, frameCol);
+    g.box(wallOuter - inwardSign * 2, y1 + 1, u0 - 2, wallOuter + inwardSign, y1 + 3, u1 + 2, frameCol);
+    g.box(wallOuter - inwardSign, y0 - 1, u0 - 2, wallOuter + inwardSign, y1 + 1, u0 - 1, frameCol);
+    g.box(wallOuter - inwardSign, y0 - 1, u1 + 1, wallOuter + inwardSign, y1 + 1, u1 + 2, frameCol);
+    g.clearBox(x0, y0, u0, x1, y1, u1);
+    const xPane = wallOuter + inwardSign * (blindInterior ? 1 : 2);
+    g.box(xPane, y0, centerU, xPane, y1, centerU, mullionCol);
+    g.box(xPane, Math.floor((y0 + y1) / 2), u0, xPane, Math.floor((y0 + y1) / 2), u1, mullionCol);
+    if (!blindInterior) {
+      glassSpecs.push({
+        yaw: Math.PI / 2,
+        cellX: xPane + 0.5,
+        cellY: (y0 + y1 + 1) * 0.5,
+        cellZ: centerU + 0.5,
+        wCells: halfU * 2 + 1,
+        hCells: height + 1,
+        tint,
+      });
+    }
+  }
+}
+
+function measureOccupiedBounds(g) {
+  let minX = g.dimX, maxX = -1;
+  let minY = g.dimY, maxY = -1;
+  let minZ = g.dimZ, maxZ = -1;
+  for (let y = 0; y < g.dimY; y++) {
+    for (let z = 0; z < g.dimZ; z++) {
+      for (let x = 0; x < g.dimX; x++) {
+        if (!g.get(x, y, z)) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+  }
+  return {
+    minX, maxX, minY, maxY, minZ, maxZ,
+    cx: (minX + maxX + 1) * 0.5,
+    cz: (minZ + maxZ + 1) * 0.5,
+  };
+}
+
+export function build(idOrCtx = {}, maybeCtx) {
+  const entryId = typeof idOrCtx === 'string' ? idOrCtx : id;
+  const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
+  const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  const glassSpecs = [];
+
+  const WT = 4;
+
+  // 1. Solid Grounded Foundation Plinth (gy = 0..GRADE)
+  g.box(A - 2, 0, C - 2, B + 2, GRADE - 2, D + 2, PAL.plinthDark);
+  g.box(A - 2, GRADE - 1, C - 2, B + 2, GRADE, D + 2, PAL.plinth);
+  g.box(A + WT, GRADE, C + WT, B - WT, GRADE, D - WT, PAL.floorStone);
+
+  // Front portico stone deck & approach steps grounded to gy = 0
+  g.box(A - 2, 0, D + 2, B + 2, GRADE, D + 15, PAL.plinth);
+  g.box(MID - 18, 0, D + 16, MID + 18, GRADE - 1, D + 18, PAL.quoin);
+  g.box(MID - 18, 0, D + 19, MID + 18, GRADE - 3, D + 21, PAL.quoin);
+
+  // 2. Main 2-Story Structural Shell (hollow walkable interior)
+  g.box(A, GRADE + 1, C, B, FLOOR2, C + WT, PAL.stoneWall);
+  g.box(A, GRADE + 1, D - WT, B, FLOOR2, D, PAL.stoneWall);
+  g.box(A, GRADE + 1, C, A + WT, FLOOR2, D, PAL.stoneWall);
+  g.box(B - WT, GRADE + 1, C, B, FLOOR2, D, PAL.stoneWall);
+  for (let y = GRADE + 10; y < FLOOR2; y += 14) {
+    g.box(A, y, C, B, y + 1, C + WT, PAL.stoneAlt);
+    g.box(A, y, D - WT, B, y + 1, D, PAL.stoneAlt);
+    g.box(A, y, C, A + WT, y + 1, D, PAL.stoneAlt);
+    g.box(B - WT, y, C, B, y + 1, D, PAL.stoneAlt);
+  }
+
+  g.box(A, FLOOR2 + 1, C, B, PLATE, C + WT, PAL.plaster);
+  g.box(A, FLOOR2 + 1, D - WT, B, PLATE, D, PAL.plaster);
+  g.box(A, FLOOR2 + 1, C, A + WT, PLATE, D, PAL.plaster);
+  g.box(B - WT, FLOOR2 + 1, C, B, PLATE, D, PAL.plaster);
+
+  // Exterior belt courses & corner stone pilasters / half-timber framing
+  g.box(A - 2, FLOOR2 - 2, C - 2, B + 2, FLOOR2 + 1, C - 1, PAL.darkOak);
+  g.box(A - 2, FLOOR2 - 2, D + 1, B + 2, FLOOR2 + 1, D + 2, PAL.darkOak);
+  g.box(A - 2, FLOOR2 - 2, C - 2, A - 1, FLOOR2 + 1, D + 2, PAL.darkOak);
+  g.box(B + 1, FLOOR2 - 2, C - 2, B + 2, FLOOR2 + 1, D + 2, PAL.darkOak);
+
+  g.box(A - 2, PLATE - 2, C - 2, B + 2, PLATE + 1, C - 1, PAL.darkOak);
+  g.box(A - 2, PLATE - 2, D + 1, B + 2, PLATE + 1, D + 2, PAL.darkOak);
+  g.box(A - 2, PLATE - 2, C - 2, A - 1, PLATE + 1, D + 2, PAL.darkOak);
+  g.box(B + 1, PLATE - 2, C - 2, B + 2, PLATE + 1, D + 2, PAL.darkOak);
+
+  for (const cx of [A, B]) {
+    for (const cz of [C, D]) {
+      const sx = cx === A ? -1 : 1;
+      const sz = cz === C ? -1 : 1;
+      g.box(cx - 2, 0, cz - 2, cx + 2, FLOOR2, cz + 2, PAL.quoin);
+      g.box(cx - 1 + sx, FLOOR2 + 1, cz - 1 + sz, cx + 1 + sx, PLATE, cz + 1 + sz, PAL.darkOak);
+    }
+  }
+  for (let tx = A + 16; tx <= B - 16; tx += 16) {
+    g.box(tx - 1, FLOOR2 + 1, D - 1, tx + 1, PLATE, D + 1, PAL.darkOak);
+    g.box(tx - 1, FLOOR2 + 1, C - 1, tx + 1, PLATE, C + 1, PAL.darkOak);
+  }
+  for (let tz = C + 16; tz <= D - 16; tz += 16) {
+    g.box(A - 1, FLOOR2 + 1, tz - 1, A + 1, PLATE, tz + 1, PAL.darkOak);
+    g.box(B - 1, FLOOR2 + 1, tz - 1, B + 1, PLATE, tz + 1, PAL.darkOak);
+  }
+  g.box(A - 1, FLOOR2 + 26, C - 1, B + 1, FLOOR2 + 28, C - 1, PAL.darkOak);
+  g.box(A - 1, FLOOR2 + 26, D + 1, B + 1, FLOOR2 + 28, D + 1, PAL.darkOak);
+  g.box(A - 1, FLOOR2 + 26, C - 1, A - 1, FLOOR2 + 28, D + 1, PAL.darkOak);
+  g.box(B + 1, FLOOR2 + 26, C - 1, B + 1, FLOOR2 + 28, D + 1, PAL.darkOak);
+
+  // 3. True 2-Story Walkable Interior & Continuous Solid-Cribbed East-Bay Timber Staircase
+  g.box(A + WT, FLOOR2 - 2, C + WT, B - WT, FLOOR2, D - WT, PAL.floorTimber);
+
+  // GRADE=14 -> FLOOR2=56 (deltaY = 42 = 21 steps * rise 2, run 3 => 63 cells along Z: z = 49..111)
+  // East-bay staircase flush against inner east wall (x = 112..127, width = 16, even-aligned)
+  const stairX0 = B - 20; // 112
+  const stairX1 = B - 5; // 127
+  const stairStartZ = 49; // north bottom landing z = 37..48 (12 cells deep)
+  const stepRise = 2;
+  const stepRun = 3;
+  const numSteps = (FLOOR2 - GRADE) / stepRise; // 21
+  const stairEndZ = stairStartZ + numSteps * stepRun - 1; // 111 (south top landing z = 112..123, 12 cells deep)
+
+  // Cut full stairwell opening through 2F slab & clear shaft + landings BEFORE building stairs
+  g.clearBox(stairX0, FLOOR2 - 2, stairStartZ, stairX1, PLATE - 2, stairEndZ);
+  g.clearBox(stairX0 - 10, GRADE + 1, C + WT + 1, stairX1, FLOOR2 - 3, stairStartZ - 1);
+  g.clearBox(stairX0 - 10, FLOOR2 + 1, stairEndZ + 1, stairX1, PLATE - 2, D - WT - 1);
+
+  for (let i = 0; i < numSteps; i += 1) {
+    const ty = GRADE + (i + 1) * stepRise;
+    const sz0 = stairStartZ + i * stepRun;
+    const sz1 = sz0 + stepRun - 1;
+    // Solid cedar-and-stone cribbing underneath each tread down to base floor
+    g.box(stairX0, GRADE + 1, sz0, stairX1, ty - 1, sz1, PAL.stoneAlt);
+    g.box(stairX0, ty, sz0, stairX1, ty, sz1, PAL.warmCedar);
+    g.box(stairX0, ty, sz0, stairX1, ty, sz0, PAL.darkOak);
+    g.clearBox(stairX0, ty + 1, sz0, stairX1, Math.min(PLATE - 2, ty + 48), sz1);
+  }
+
+  // 2F stairwell safety handrail strictly OUTSIDE tread width (west edge x = 111, north edge z = 48)
+  g.box(stairX0 - 1, FLOOR2 + 1, stairStartZ - 1, stairX0 - 1, FLOOR2 + 2, stairEndZ, PAL.darkOak);
+  g.box(stairX0 - 1, FLOOR2 + 9, stairStartZ - 1, stairX0 - 1, FLOOR2 + 10, stairEndZ, PAL.darkOak);
+  for (let z = stairStartZ; z <= stairEndZ; z += 8) {
+    g.box(stairX0 - 1, FLOOR2 + 3, z, stairX0 - 1, FLOOR2 + 8, z + 1, PAL.warmCedar);
+  }
+  g.box(stairX0 - 1, FLOOR2 + 1, stairStartZ - 1, stairX1, FLOOR2 + 2, stairStartZ - 1, PAL.darkOak);
+  g.box(stairX0 - 1, FLOOR2 + 9, stairStartZ - 1, stairX1, FLOOR2 + 10, stairStartZ - 1, PAL.darkOak);
+
+  // 4 Interior timber columns supporting 2nd floor joists (clear of stairwell & central aisle)
+  for (const px of [A + 28, B - 34]) {
+    for (const pz of [C + 28, D - 28]) {
+      g.box(px - 2, GRADE + 1, pz - 2, px + 2, FLOOR2 - 3, pz + 2, PAL.darkOak);
+    }
+  }
+
+  // 1F Showroom Furnishings: West Silk Display Counter + Folded Silk Bolts & North Reception Desk
+  g.box(A + 6, GRADE + 1, C + 16, A + 16, GRADE + 14, D - 18, PAL.warmCedar);
+  g.box(A + 8, GRADE + 15, C + 20, A + 14, GRADE + 18, C + 32, PAL.indigoSilk);
+  g.box(A + 8, GRADE + 15, C + 38, A + 14, GRADE + 18, C + 50, PAL.crimsonSilk);
+  g.box(A + 8, GRADE + 15, C + 56, A + 14, GRADE + 18, C + 68, PAL.goldSilk);
+  g.box(MID - 18, GRADE + 1, C + 8, MID + 10, GRADE + 15, C + 16, PAL.darkOak);
+
+  // 2F Tailor Atelier Furnishings: Long Pattern-Cutting Table & Fitting Alcove
+  g.box(A + 14, FLOOR2 + 1, MID_Z - 16, A + 42, FLOOR2 + 14, MID_Z + 16, PAL.warmCedar);
+  g.box(A + 18, FLOOR2 + 15, MID_Z - 10, A + 38, FLOOR2 + 16, MID_Z + 10, PAL.crimsonSilk);
+  g.box(A + 6, FLOOR2 + 1, C + 24, A + 26, FLOOR2 + 30, C + 26, PAL.darkOak);
+  g.box(A + 24, FLOOR2 + 1, C + 6, A + 26, FLOOR2 + 30, C + 26, PAL.darkOak);
+
+  // 4. Front Facade (South, z = D = 128): Open Portico, Arched Entry, Showcase Windows, 2F Bay Balcony
+  const wfFront = wallFrame(g, 'front', D);
+  const doorTop = GRADE + 38; // 52 (cleanly below FLOOR2-2 = 54)
+  g.clearBox(MID - 12, GRADE + 1, D - 6, MID + 12, doorTop, D + 4);
+  archRing(wfFront, {
+    center: MID,
+    spring: GRADE + 26,
+    radius: 12,
+    thickness: 4,
+    depth: 6,
+    stone: PAL.quoin,
+    joint: 0x5d5852,
+    key: PAL.brass,
+  });
+  steppedPier(wfFront, { center: MID - 14, base: GRADE + 1, spring: GRADE + 26, half: 2, stone: PAL.quoin, trim: PAL.plinth });
+  steppedPier(wfFront, { center: MID + 14, base: GRADE + 1, spring: GRADE + 26, half: 2, stone: PAL.quoin, trim: PAL.plinth });
+
+  for (const su of [A + 20, B - 20]) {
+    cutWindow(g, glassSpecs, {
+      axis: 'z', wallOuter: D, inwardSign: -1, centerU: su, y0: GRADE + 12, halfU: 9, height: 24,
+      frameCol: PAL.quoin, mullionCol: PAL.darkOak,
+    });
+  }
+
+  for (const px of [A + 2, A + 32, B - 32, B - 2]) {
+    g.box(px - 3, 0, D + 11, px + 3, GRADE + 6, D + 15, PAL.plinth);
+    g.box(px - 2, GRADE + 6, D + 12, px + 2, FLOOR2 - 4, D + 14, PAL.darkOak);
+    addKneeBrace(g, px, FLOOR2 - 14, D + 13, 0, 10, -10, 6);
+  }
+  g.box(A - 2, FLOOR2 - 6, D + 11, B + 2, FLOOR2 - 2, D + 15, PAL.darkOak);
+  for (let i = 0; i < 16; i += 1) {
+    const ay = FLOOR2 + 4 - Math.floor(i * 0.55);
+    g.box(A - 3, ay, D + 1 + i, B + 3, ay + 1, D + 2 + i, PAL.tealCopper, 'forged_metal');
+  }
+  g.box(A + 4, FLOOR2 - 8, D + 16, A + 30, FLOOR2 - 6, D + 18, PAL.warmCedar);
+  g.box(B - 30, FLOOR2 - 8, D + 16, B - 4, FLOOR2 - 6, D + 18, PAL.warmCedar);
+
+  // 2F Projecting Timber Bay-Window Balcony
+  g.box(MID - 28, FLOOR2 + 2, D + 1, MID + 28, FLOOR2 + 5, D + 10, PAL.darkOak);
+  for (const bx of [MID - 24, MID - 8, MID + 8, MID + 24]) {
+    addKneeBrace(g, bx, FLOOR2 - 8, D + 1, 0, 10, 8, 6);
+  }
+  g.box(MID - 28, FLOOR2 + 6, D + 9, MID + 28, FLOOR2 + 16, D + 10, PAL.warmCedar);
+  g.box(MID - 28, FLOOR2 + 16, D + 8, MID + 28, FLOOR2 + 18, D + 11, PAL.darkOak);
+  for (let bx = MID - 26; bx <= MID + 26; bx += 6) {
+    g.clearBox(bx, FLOOR2 + 7, D + 9, bx + 2, FLOOR2 + 14, D + 10);
+  }
+  for (const bx of [MID - 27, MID + 27]) {
+    g.box(bx - 1, FLOOR2 + 6, D + 8, bx + 1, PLATE - 4, D + 10, PAL.darkOak);
+  }
+  for (let i = 0; i < 11; i += 1) {
+    const hy = PLATE + 2 - Math.floor(i * 0.5);
+    g.box(MID - 30, hy, D + 1 + i, MID + 30, hy + 1, D + 2 + i, PAL.tealCopper, 'forged_metal');
+  }
+
+  for (const su of [A + 20, MID, B - 20]) {
+    cutWindow(g, glassSpecs, {
+      axis: 'z', wallOuter: D, inwardSign: -1, centerU: su, y0: FLOOR2 + 14, halfU: 8, height: 26,
+      frameCol: PAL.darkOak, mullionCol: PAL.warmCedar,
+    });
+  }
+  addHarborLantern(g, MID - 16, GRADE + 30, D + 4);
+  addHarborLantern(g, MID + 16, GRADE + 30, D + 4);
+  addHarborLantern(g, MID - 27, FLOOR2 + 32, D + 12);
+  addHarborLantern(g, MID + 27, FLOOR2 + 32, D + 12);
+
+  // 5. Rear Facade (North, z = C = 32)
+  const wfRear = wallFrame(g, 'rear', C);
+  for (const bx of [A + 34, B - 34]) {
+    steppedPier(wfRear, { center: bx, base: GRADE + 1, spring: FLOOR2 - 1, half: 3, stone: PAL.quoin, trim: PAL.plinth });
+  }
+  for (const su of [A + 18, MID, B - 18]) {
+    cutWindow(g, glassSpecs, {
+      axis: 'z', wallOuter: C, inwardSign: 1, centerU: su, y0: GRADE + 12, halfU: 7, height: 22,
+      frameCol: PAL.quoin, mullionCol: PAL.darkOak,
+    });
+    cutWindow(g, glassSpecs, {
+      axis: 'z', wallOuter: C, inwardSign: 1, centerU: su, y0: FLOOR2 + 14, halfU: 7, height: 24,
+      frameCol: PAL.darkOak, mullionCol: PAL.warmCedar,
+    });
+  }
+  for (const rx of [A + 12, MID - 12, MID + 12, B - 12]) {
+    g.box(rx - 1, PLATE - 10, C - 10, rx + 1, PLATE - 8, C - 1, PAL.darkOak);
+    addKneeBrace(g, rx, PLATE - 18, C - 1, 0, 8, -8, 5);
+  }
+  g.box(A + 10, PLATE - 9, C - 10, B - 10, PLATE - 7, C - 8, PAL.warmCedar);
+  for (let i = 0; i < 8; i += 1) {
+    const ay = FLOOR2 + 1 - Math.floor(i * 0.5);
+    g.box(MID - 24, ay, C - 1 - i, MID + 24, ay + 1, C - i, PAL.tealCopper, 'forged_metal');
+  }
+  addHarborLantern(g, MID - 22, GRADE + 30, C - 4);
+  addHarborLantern(g, MID + 22, GRADE + 30, C - 4);
+
+  // 6. West Wing: Twin Recessed Stone Dye Basins Terrace & Grounded Silk Drying Frame
+  g.box(8, 0, 46, A, VAT_Y1, 114, PAL.plinth);
+  g.box(9, VAT_Y1 - 1, 47, A - 1, VAT_Y1, 113, PAL.quoin);
+  g.clearBox(VAT_X0, VAT_Y0, VAT_N_Z0, VAT_X1, VAT_Y1 + 2, VAT_N_Z1);
+  g.clearBox(VAT_X0, VAT_Y0, VAT_S_Z0, VAT_X1, VAT_Y1 + 2, VAT_S_Z1);
+  g.box(VAT_X0 - 2, VAT_Y1, VAT_N_Z0 - 2, VAT_X1 + 2, VAT_Y1 + 2, VAT_N_Z1 + 2, PAL.quoin);
+  g.clearBox(VAT_X0, VAT_Y0, VAT_N_Z0, VAT_X1, VAT_Y1 + 3, VAT_N_Z1);
+  g.box(VAT_X0 - 2, VAT_Y1, VAT_S_Z0 - 2, VAT_X1 + 2, VAT_Y1 + 2, VAT_S_Z1 + 2, PAL.quoin);
+  g.clearBox(VAT_X0, VAT_Y0, VAT_S_Z0, VAT_X1, VAT_Y1 + 3, VAT_S_Z1);
+  g.box(16, VAT_Y1 + 1, 78, 20, VAT_Y1 + 8, 82, PAL.brass, 'forged_metal');
+
+  for (const rz of [48, 80, 112]) {
+    g.box(8, 0, rz - 2, 12, GRADE + 6, rz + 2, PAL.plinth);
+    g.box(9, GRADE + 6, rz - 1, 11, FLOOR2 + 24, rz + 1, PAL.darkOak);
+    g.box(10, FLOOR2 - 4, rz - 1, A, FLOOR2 - 2, rz + 1, PAL.darkOak);
+    g.box(10, FLOOR2 + 22, rz - 1, A, FLOOR2 + 24, rz + 1, PAL.darkOak);
+    addKneeBrace(g, A - 1, FLOOR2 + 12, rz, -10, 10, 0, 6);
+  }
+  g.box(9, FLOOR2 - 4, 48, 11, FLOOR2 - 2, 112, PAL.warmCedar);
+  g.box(9, FLOOR2 + 22, 48, 11, FLOOR2 + 24, 112, PAL.warmCedar);
+  g.box(16, PLATE - 8, 48, 18, PLATE - 6, 112, PAL.warmCedar);
+  for (const rz of [50, 80, 110]) {
+    g.box(16, PLATE - 8, rz - 1, A, PLATE - 6, rz + 1, PAL.darkOak);
+  }
+
+  for (const sz of [C + 26, D - 26]) {
+    cutWindow(g, glassSpecs, {
+      axis: 'x', wallOuter: A, inwardSign: 1, centerU: sz, y0: GRADE + 14, halfU: 7, height: 20,
+      frameCol: PAL.quoin, mullionCol: PAL.darkOak,
+    });
+    cutWindow(g, glassSpecs, {
+      axis: 'x', wallOuter: A, inwardSign: 1, centerU: sz, y0: FLOOR2 + 14, halfU: 7, height: 24,
+      frameCol: PAL.darkOak, mullionCol: PAL.warmCedar,
+    });
+  }
+  addHarborLantern(g, A - 4, GRADE + 32, MID_Z);
+
+  // 7. East Wing: External Silk-Drying Verandah & Upper Gallery Balcony
+  g.box(B, 0, 46, 152, GRADE, 114, PAL.plinth);
+  g.box(B + 1, GRADE, 47, 151, GRADE + 1, 113, PAL.quoin);
+  for (const ez of [48, 70, 90, 112]) {
+    g.box(147, 0, ez - 2, 151, GRADE + 6, ez + 2, PAL.plinth);
+    g.box(148, GRADE + 6, ez - 1, 150, PLATE - 4, ez + 1, PAL.darkOak);
+    addKneeBrace(g, 149, FLOOR2 - 12, ez, -10, 10, 0, 6);
+    addKneeBrace(g, 149, PLATE - 14, ez, -10, 10, 0, 6);
+  }
+  g.box(B + 1, FLOOR2 - 2, 47, 151, FLOOR2 + 1, 113, PAL.floorTimber);
+  g.box(149, FLOOR2 + 2, 48, 151, FLOOR2 + 13, 112, PAL.warmCedar);
+  for (let bz = 52; bz <= 108; bz += 6) {
+    g.clearBox(149, FLOOR2 + 3, bz, 151, FLOOR2 + 11, bz + 2);
+  }
+  for (let i = 0; i < 22; i += 1) {
+    const ry = PLATE + 2 - Math.floor(i * 0.45);
+    g.box(B + 1 + i, ry, 45, B + 2 + i, ry + 1, 115, PAL.tealCopper, 'forged_metal');
+  }
+  g.box(148, FLOOR2 + 28, 48, 150, FLOOR2 + 30, 112, PAL.warmCedar);
+  g.box(148, GRADE + 36, 48, 150, GRADE + 38, 112, PAL.warmCedar);
+
+  for (const sz of [C + 26, D - 26]) {
+    cutWindow(g, glassSpecs, {
+      axis: 'x', wallOuter: B, inwardSign: -1, centerU: sz, y0: GRADE + 14, halfU: 7, height: 20,
+      frameCol: PAL.quoin, mullionCol: PAL.darkOak, blindInterior: true,
+    });
+    cutWindow(g, glassSpecs, {
+      axis: 'x', wallOuter: B, inwardSign: -1, centerU: sz, y0: FLOOR2 + 14, halfU: 7, height: 24,
+      frameCol: PAL.darkOak, mullionCol: PAL.warmCedar,
+    });
+  }
+  addHarborLantern(g, 152, GRADE + 30, MID_Z);
+  addHarborLantern(g, 152, FLOOR2 + 26, MID_Z);
+
+  // 8. Pitched Coastal Terracotta Gable Roof, End Gables & 4 Gable Dormers
+  const roofOverX = 4;
+  const roofOverZ = 5;
+  const maxHalfSpan = Math.floor((D - C) / 2) + roofOverZ;
+  const roofRise = 40;
+
+  for (let i = 0; i <= roofRise; i += 1) {
+    const ry = PLATE + i;
+    const span = Math.max(0, Math.round(maxHalfSpan * (1 - i / roofRise)));
+    const zMin = MID_Z - span;
+    const zMax = MID_Z + span;
+
+    if (span >= 3) {
+      g.box(A, ry, Math.max(C, zMin + 2), A + WT, ry, Math.min(D, zMax - 2), PAL.plaster);
+      g.box(B - WT, ry, Math.max(C, zMin + 2), B, ry, Math.min(D, zMax - 2), PAL.plaster);
+      if (i % 10 === 0) {
+        g.box(A - 1, ry, Math.max(C, zMin + 2), A, ry + 1, Math.min(D, zMax - 2), PAL.darkOak);
+        g.box(B, ry, Math.max(C, zMin + 2), B + 1, ry + 1, Math.min(D, zMax - 2), PAL.darkOak);
+      }
+    }
+    const tileCol = i % 5 === 0 ? PAL.roofAlt : PAL.roofTile;
+    g.box(A - roofOverX, ry, zMin, B + roofOverX, ry, zMin + 3, tileCol);
+    g.box(A - roofOverX, ry, zMax - 3, B + roofOverX, ry, zMax, tileCol);
+    g.box(A - roofOverX, ry, zMin, A - roofOverX + 1, ry + 1, zMin + 2, PAL.darkOak);
+    g.box(A - roofOverX, ry, zMax - 2, A - roofOverX + 1, ry + 1, zMax, PAL.darkOak);
+    g.box(B + roofOverX - 1, ry, zMin, B + roofOverX, ry + 1, zMin + 2, PAL.darkOak);
+    g.box(B + roofOverX - 1, ry, zMax - 2, B + roofOverX, ry + 1, zMax, PAL.darkOak);
+  }
+
+  g.box(A - roofOverX, PLATE + roofRise, MID_Z - 2, B + roofOverX, PLATE + roofRise + 3, MID_Z + 2, PAL.tealCopper, 'forged_metal');
+  for (const fx of [A + 6, B - 6]) {
+    g.box(fx - 1, PLATE + roofRise + 3, MID_Z - 1, fx + 1, PLATE + roofRise + 9, MID_Z + 1, PAL.brass, 'forged_metal');
+  }
+
+  cutWindow(g, glassSpecs, {
+    axis: 'x', wallOuter: A, inwardSign: 1, centerU: MID_Z, y0: PLATE + 10, halfU: 6, height: 14,
+    frameCol: PAL.darkOak, mullionCol: PAL.warmCedar,
+  });
+  cutWindow(g, glassSpecs, {
+    axis: 'x', wallOuter: B, inwardSign: -1, centerU: MID_Z, y0: PLATE + 10, halfU: 6, height: 14,
+    frameCol: PAL.darkOak, mullionCol: PAL.warmCedar,
+  });
+
+  for (const dx of [A + 26, B - 26]) {
+    const zS = D - 10;
+    g.box(dx - 9, PLATE + 4, zS - 14, dx + 9, PLATE + 20, zS, PAL.plaster);
+    g.clearBox(dx - 6, PLATE + 6, zS - 12, dx + 6, PLATE + 18, zS - 2);
+    for (let k = 0; k <= 8; k += 1) {
+      const hw = 10 - k;
+      g.box(dx - hw, PLATE + 20 + k, zS - 16, dx + hw, PLATE + 21 + k, zS + 2, PAL.tealCopper, 'forged_metal');
+    }
+    cutWindow(g, glassSpecs, {
+      axis: 'z', wallOuter: zS, inwardSign: -1, centerU: dx, y0: PLATE + 7, halfU: 5, height: 11,
+      frameCol: PAL.darkOak, mullionCol: PAL.warmCedar,
+    });
+
+    const zN = C + 10;
+    g.box(dx - 9, PLATE + 4, zN, dx + 9, PLATE + 20, zN + 14, PAL.plaster);
+    g.clearBox(dx - 6, PLATE + 6, zN + 2, dx + 6, PLATE + 18, zN + 12);
+    for (let k = 0; k <= 8; k += 1) {
+      const hw = 10 - k;
+      g.box(dx - hw, PLATE + 20 + k, zN - 2, dx + hw, PLATE + 21 + k, zN + 16, PAL.tealCopper, 'forged_metal');
+    }
+    cutWindow(g, glassSpecs, {
+      axis: 'z', wallOuter: zN, inwardSign: 1, centerU: dx, y0: PLATE + 7, halfU: 5, height: 11,
+      frameCol: PAL.darkOak, mullionCol: PAL.warmCedar,
+    });
+  }
+
+  // Final clearance guarantee on front portal & stairwell landings
+  g.clearBox(MID - 12, GRADE + 1, D - 6, MID + 12, doorTop, D + 4);
+  g.clearBox(stairX0 - 10, GRADE + 1, C + WT + 1, stairX1, FLOOR2 - 3, stairStartZ - 1);
+  g.clearBox(stairX0 - 10, FLOOR2 + 1, stairEndZ + 1, stairX1, PLATE - 2, D - WT - 1);
+
+  g.pruneFloatingVoxels({ policy: 'ground' });
+  ctx.inspectGrid?.(g, 'root');
+
+  const occ = measureOccupiedBounds(g);
+  const lx = (gx) => +((gx - occ.cx) * VS).toFixed(4);
+  const ly = (gy) => +((gy - occ.minY) * VS).toFixed(4);
+  const lz = (gz) => +((gz - occ.cz) * VS).toFixed(4);
+
+  const floor1Y = ly(GRADE + 1);
+  const floor2Y = ly(FLOOR2 + 1);
+
+  const glassPanes = glassSpecs.map((gs) => ({
+    position: [lx(gs.cellX), ly(gs.cellY), lz(gs.cellZ)],
+    size: [+(gs.wCells * VS).toFixed(4), +(gs.hCells * VS).toFixed(4)],
+    rotation: [0, gs.yaw, 0],
+    tint: gs.tint,
+    opacity: 0.36,
+  }));
+
+  // 12 Richly Dyed Hanging Silk Drapes (clothParts)
+  const clothParts = [
+    { position: [lx(A + 17), ly(FLOOR2 - 20), lz(D + 17)], size: [0.85, 2.2], rotation: [0, 0, 0], tint: 0x1f4b8f, pin: 'top', amplitude: 0.13, phase: 0.1 },
+    { position: [lx(B - 17), ly(FLOOR2 - 20), lz(D + 17)], size: [0.85, 2.2], rotation: [0, 0, 0], tint: 0xb02838, pin: 'top', amplitude: 0.13, phase: 0.9 },
+    { position: [lx(10), ly(FLOOR2 + 8), lz(62)], size: [0.95, 2.4], rotation: [0, Math.PI / 2, 0], tint: 0x245aa6, pin: 'top', amplitude: 0.14, phase: 0.3 },
+    { position: [lx(10), ly(FLOOR2 + 8), lz(96)], size: [0.95, 2.4], rotation: [0, Math.PI / 2, 0], tint: 0xc23242, pin: 'top', amplitude: 0.14, phase: 1.5 },
+    { position: [lx(17), ly(PLATE - 22), lz(66)], size: [0.85, 2.2], rotation: [0, Math.PI / 2, 0], tint: 0xd8a638, pin: 'top', amplitude: 0.12, phase: 0.6 },
+    { position: [lx(17), ly(PLATE - 22), lz(94)], size: [0.85, 2.2], rotation: [0, Math.PI / 2, 0], tint: 0x287c7c, pin: 'top', amplitude: 0.12, phase: 2.1 },
+    { position: [lx(149), ly(FLOOR2 + 16), lz(60)], size: [0.9, 2.2], rotation: [0, Math.PI / 2, 0], tint: 0xb82c3c, pin: 'top', amplitude: 0.13, phase: 0.4 },
+    { position: [lx(149), ly(FLOOR2 + 16), lz(80)], size: [0.9, 2.2], rotation: [0, Math.PI / 2, 0], tint: 0xdca83c, pin: 'top', amplitude: 0.13, phase: 1.2 },
+    { position: [lx(149), ly(FLOOR2 + 16), lz(100)], size: [0.9, 2.2], rotation: [0, Math.PI / 2, 0], tint: 0x1e4e92, pin: 'top', amplitude: 0.13, phase: 1.9 },
+    { position: [lx(149), ly(GRADE + 24), lz(80)], size: [0.85, 2.0], rotation: [0, Math.PI / 2, 0], tint: 0x6f2d6e, pin: 'top', amplitude: 0.11, phase: 2.5 },
+    { position: [lx(MID - 22), ly(PLATE - 24), lz(C - 9)], size: [0.9, 2.3], rotation: [0, Math.PI, 0], tint: 0x1f4b8f, pin: 'top', amplitude: 0.13, phase: 0.8 },
+    { position: [lx(MID + 22), ly(PLATE - 24), lz(C - 9)], size: [0.9, 2.3], rotation: [0, Math.PI, 0], tint: 0xd8a638, pin: 'top', amplitude: 0.13, phase: 1.7 },
+  ];
+
+  // WaterLayout v2 for the twin recessed stone dye vats (indigo & crimson)
+  const waterLayout = {
+    version: 2,
+    pools: [
+      {
+        id: 'indigo_dye_vat',
+        min: [lx(VAT_X0), ly(VAT_Y0), lz(VAT_N_Z0)],
+        max: [lx(VAT_X1 + 1), ly(VAT_Y1 - 1), lz(VAT_N_Z1 + 1)],
+        surfaceY: ly(VAT_Y1 - 1),
+        tint: 0x1f4b8f,
+      },
+      {
+        id: 'crimson_dye_vat',
+        min: [lx(VAT_X0), ly(VAT_Y0), lz(VAT_S_Z0)],
+        max: [lx(VAT_X1 + 1), ly(VAT_Y1 - 1), lz(VAT_S_Z1 + 1)],
+        surfaceY: ly(VAT_Y1 - 1),
+        tint: 0xa62639,
+      },
+    ],
+    flows: [],
+  };
+
+  const interiorMeta = {
+    interiorMode: 'procedural',
+    floors: [floor1Y, floor2Y],
+    rooms: [
+      {
+        id: 'silk_showroom_hall',
+        name: 'Ground Silk Showroom and Dye Reception Hall',
+        floor: 0,
+        floorY: floor1Y,
+        bounds: {
+          min: [lx(A + WT + 1), floor1Y, lz(C + WT + 1)],
+          max: [lx(B - WT - 1), ly(FLOOR2 - 2), lz(D - WT - 1)],
+        },
+      },
+      {
+        id: 'tailor_cutting_atelier',
+        name: 'Upper Pattern-Cutting Atelier and Fitting Alcove',
+        floor: 1,
+        floorY: floor2Y,
+        bounds: {
+          min: [lx(A + WT + 1), floor2Y, lz(C + WT + 1)],
+          max: [lx(B - WT - 1), ly(PLATE - 2), lz(D - WT - 1)],
+        },
+      },
+    ],
+    portals: [
+      {
+        id: 'front_silk_portico_portal',
+        position: [lx(MID), floor1Y, lz(D)],
+        width: +(24 * VS).toFixed(4),
+        height: +(38 * VS).toFixed(4),
+        normal: [0, 0, 1],
+      },
+    ],
+    stairs: [
+      {
+        id: 'east_bay_tailor_stair',
+        fromFloor: 0,
+        toFloor: 1,
+        start: [lx((stairX0 + stairX1) * 0.5), floor1Y, lz(stairStartZ)],
+        end: [lx((stairX0 + stairX1) * 0.5), floor2Y, lz(stairEndZ)],
+        width: +(16 * VS).toFixed(4),
+      },
+    ],
+  };
+
+  const facadePlan = {
+    style: 'freeport_silk_dye_tailor_house',
+    frontAxis: '+z',
+    stories: 2,
+    features: [
+      'twin_recessed_stone_dye_vats',
+      'west_silk_drying_frame',
+      'east_silk_drying_verandah',
+      'front_display_portico_and_bay_balcony',
+      'terracotta_gable_roof_with_dormers',
+      'twelve_dyed_silk_drapes',
+    ],
+  };
+
+  return finish(entryId, g, ctx, {
+    interiorMeta,
+    facadePlan,
+    glassPanes,
+    clothParts,
+    waterLayout,
+    groundOffsetY: 0,
+  });
+}

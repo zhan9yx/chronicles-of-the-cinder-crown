@@ -1,0 +1,30 @@
+{
+  "wave": "U1A08",
+  "entries": [
+    {
+      "id": "c4_cw_prem_chronometer_lens_tinker_shop",
+      "modulePath": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p3b_c4_cw_prem_chronometer_lens_tinker_shop.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c4_mf_prem_alembic_elixir_apothecarion",
+      "modulePath": "src/content/packs/cultures/mistfen_spore_alchemists_market/p3b_c4_mf_prem_alembic_elixir_apothecarion.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c4_sk_bld_caravan_camel_wool_exchange",
+      "modulePath": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/p3b_c4_sk_bld_caravan_camel_wool_exchange.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c6_guild_alchemist_retort_workshop",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_alchemist_retort_workshop.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c6_guild_belltower_sentry_post",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_belltower_sentry_post.js",
+      "voxelSizeMeters": 0.0625
+    }
+  ]
+}

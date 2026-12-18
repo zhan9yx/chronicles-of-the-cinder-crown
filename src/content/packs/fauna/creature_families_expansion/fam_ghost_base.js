@@ -233,6 +233,8 @@ function makeMotionFit() {
   };
 }
 
+export const MOTION_FIT = Object.freeze(makeMotionFit());
+
 function applyGhostMotion(n, t, clip) {
   const a = String(clip || 'idle').toLowerCase();
 
@@ -331,10 +333,10 @@ function buildGhostRig(id, ctx = {}) {
     return primaryShroud(x, y, z);
   };
 
-  const jawHinge = [0, 65, 6];
+  const jawHinge = [0, 65, 3];
   const mouth = oralSculpt(headProfile, {
     hinge: jawHinge,
-    lip: z => 66.8 - (z - 6) * 0.08,
+    lip: z => 66.8 - (z - 3) * 0.08,
     tip: 10,
     baleen: false,
     skin: ectoShader,
@@ -506,13 +508,13 @@ function buildGhostRig(id, ctx = {}) {
   });
 
   // 7. ARTICULATED WAILING SPECTRAL LOWER JAW (jaw)
-  part('jaw', 'head', jawHinge, [-5, 61, 4], [5, 68, 12], ({ point, loft }) => {
+  part('jaw', 'head', jawHinge, [-5, 61, 2], [5, 68, 12], ({ point, loft }) => {
     // Solid translucent spectral jaw & glowing wailing soul-fire inner core (guarantees robust LOD1)
-    box(point, -3, 63, 6, 3, 66, 10, (x, y, z) => {
+    box(point, -3, 63, 4, 3, 66, 10, (x, y, z) => {
       if (Math.abs(x) <= 1 && y === 65 && z >= 8) return [pal.soulCore(x, y, z), 'emissive_rune'];
       return [primaryEcto(x, y, z), 'translucent_crystal'];
     }, 'translucent_crystal');
-    loft(headProfile, 6, 10, mouth.lower, 'translucent_crystal');
+    loft(headProfile, 3, 10, mouth.lower, 'translucent_crystal');
   });
 
   // 8. TATTERED SHROUD SLEEVES & TRANSLUCENT CLAWED PHANTOM HANDS (L = -X, R = +X)
@@ -710,6 +712,7 @@ export const ASSET_ENTRY = Object.freeze({
   }),
   creatureFamily: CREATURE_FAMILY,
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   specialMaterialChannels: SPECIAL_MATERIAL_CHANNELS,
   creatureMeta: Object.freeze({

@@ -1,0 +1,43 @@
+{
+  "wave": "LAB21",
+  "track": "D",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c7_town_market_depot_t2",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/la18_town_market_depot_t2.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/territory_town_building_kits/la18_town_market_depot_t2.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c7_town_market_stalls_t1",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/la18_town_market_stalls_t1.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/territory_town_building_kits/la18_town_market_stalls_t1.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=1) |   WARN  [colors_below_floor]: Unique vertex colors 1906 below recommended floor 2000"
+    },
+    {
+      "id": "c7_town_defense_barbican_t2",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/la28_town_defense_barbican_t2.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/territory_town_building_kits/la28_town_defense_barbican_t2.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c7_town_guild_t3",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/la28_town_guild_t3.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "hardCapRemediation": true,
+      "regressionOut": "HARD_CAP_REMEDIATED baseline=466968 -> candidate=328560 (<=340000)"
+    }
+  ]
+}

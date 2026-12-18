@@ -1,0 +1,31 @@
+{
+  "wave": "CR04",
+  "track": "A",
+  "baselineRef": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "entries": [
+    {
+      "id": "c8_rnch_snow_white_longtail_ferret",
+      "relPath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_snow_white_longtail_ferret.js",
+      "packDir": "src/content/packs/fauna/ranch_livestock_pets_and_coops",
+      "note": "reversed_oral_call,missing_motion_fit"
+    },
+    {
+      "id": "c9_pet_goldstripe_dune_camel",
+      "relPath": "src/content/packs/pets/rare_color_morph_companions/p3f_goldstripe_dune_camel.js",
+      "packDir": "src/content/packs/pets/rare_color_morph_companions",
+      "note": "reversed_oral_call,missing_motion_fit"
+    },
+    {
+      "id": "c9_pet_mapleleaf_tail_squirrel",
+      "relPath": "src/content/packs/pets/rare_color_morph_companions/p3f_mapleleaf_tail_squirrel.js",
+      "packDir": "src/content/packs/pets/rare_color_morph_companions",
+      "note": "reversed_oral_call,missing_motion_fit"
+    },
+    {
+      "id": "c9_pet_snowfluff_lop_rabbit",
+      "relPath": "src/content/packs/pets/rare_color_morph_companions/p3f_snowfluff_lop_rabbit.js",
+      "packDir": "src/content/packs/pets/rare_color_morph_companions",
+      "note": "reversed_oral_call,missing_motion_fit"
+    }
+  ]
+}

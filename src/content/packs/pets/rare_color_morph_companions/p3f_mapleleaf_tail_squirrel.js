@@ -99,7 +99,7 @@ function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
 
 function makeLimits() {
   return {
-    pelvis: jointLimits('pelvis', true, { rx: [-0.38, 0.40], ry: [-0.34, 0.34], rz: [-0.22, 0.22] }),
+    pelvis: jointLimits('pelvis', true),
     torso: jointLimits('torso', false, { rx: [-0.42, 0.44], ry: [-0.38, 0.38], rz: [-0.24, 0.24] }),
     neck: jointLimits('neck', false, { rx: [-0.56, 0.96], ry: [-0.62, 0.62], rz: [-0.30, 0.30] }),
     head: jointLimits('head', false, { rx: [-0.52, 0.74], ry: [-0.62, 0.62], rz: [-0.28, 0.28] }),
@@ -137,6 +137,8 @@ function makeMotionFit() {
     ],
   };
 }
+
+export const MOTION_FIT = Object.freeze(makeMotionFit());
 
 function applyMapleSquirrelMotion(n, t, clip) {
   const a = String(clip || 'idle').toLowerCase();
@@ -276,7 +278,7 @@ export function buildVisual(ctx = {}) {
   const headPlug = loftSocketPlug(profile, 24, -1, 0.22, 2);
   part('head', 'neck', [0, 25, 24], [-9, 17, headPlug.from - 2], [9, 39, 38], ({ point, rod, loft }) => {
     headPlug.draw(loft, pal.autumnCrimson);
-    mouth.upper(loft);
+    loft(profile, 24, 35, mouth.upper);
     for (const s of [-1, 1]) {
       // Plush rounded squirrel cheek pouches
       rod([[s * 3.8, 23.0, 28.5, 2.5], [s * 4.6, 22.8, 29.8, 2.0]], pal.creamBelly);
@@ -296,7 +298,7 @@ export function buildVisual(ctx = {}) {
 
   // 5. Articulated Jaw (OralSculpt lower jaw + cream chin)
   part('jaw', 'head', jawHinge, [-5, 17, 25], [5, 25, 36], ({ point, loft }) => {
-    mouth.lower(loft);
+    loft(profile, 26, 35, mouth.lower);
     box(point, -2, 19, 27, 2, 20, 33, pal.creamBelly);
   });
 
@@ -380,6 +382,7 @@ export const ASSET_ENTRY = Object.freeze({
   dietType: 'herbivore',
   voxelSize: VOXEL_SIZE,
   availableActions: AVAILABLE_ACTIONS,
+  motionFit: MOTION_FIT,
   motionProfile: MOTION_PROFILE,
   buildVisual,
   createInstance,

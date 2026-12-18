@@ -21,7 +21,9 @@
  */
 
 import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c5_rur_beekeeper_lavender_apiary_cottage';
 
@@ -347,17 +349,18 @@ function lavenderBloomFn(x, y, z) {
   return h === 0 ? PAL.bloomA : h === 1 ? PAL.bloomB : PAL.bloomDeep;
 }
 
+// 1-voxel paint() semantic materials: ashlar, plaster, timber, thatch
 const sPlinth = stoneFn(PAL.plinth, 10, 6, 10);
-const sWainscot = stoneFn(PAL.wainscot, 8, 6, 8);
-const sQuoin = stoneFn(PAL.quoin, 8, 6, 8);
-const sBrick = stoneFn(PAL.brick, 8, 5, 8);
-const sPlasterLow = plasterFn(PAL.wall);
-const sPlasterHigh = plasterFn(PAL.wallUpper);
-const sTimber = timberFn(PAL.timber);
+const sWainscot = paint('ashlar', PAL.wainscot);
+const sQuoin = paint('ashlar', PAL.quoin);
+const sBrick = paint('ashlar', PAL.brick);
+const sPlasterLow = paint('plaster', PAL.wall);
+const sPlasterHigh = paint('plaster', PAL.wallUpper);
+const sTimber = paint('timber', PAL.timber);
 const sTimberDark = timberFn(PAL.timberDark);
 const sPlank = timberFn(PAL.plank);
-const sShutter = timberFn(PAL.shutter);
-const sFoliage = stoneFn(PAL.foliage, 6, 6, 6);
+const sShutter = paint('timber', PAL.shutter);
+const sFoliage = paint('thatch', PAL.foliage);
 
 function buildFoundationAndTerrace(g) {
   // Main cottage hollow stone slope plinth (y = 0..GRADE-1)
@@ -954,6 +957,23 @@ export function build(id = entryId, ctx = {}) {
 
   buildFoundationAndTerrace(g);
   buildMainWallsAndHalfTimber(g, glassPanes);
+  // 6.25cm ArchitecturalRelief facade piers & entry doorway arch
+  const frontStamp = wallFrame(g, 'front', D);
+  const rearStamp = wallFrame(g, 'rear', C);
+  for (const px of [A + 4, B - 4]) {
+    steppedPier(frontStamp, { center: px, base: 0, spring: FL1_Y - 2, half: 2, stone: sWainscot, trim: sQuoin });
+    steppedPier(rearStamp, { center: px, base: 0, spring: FL1_Y - 2, half: 2, stone: sWainscot, trim: sQuoin });
+  }
+  archRing(frontStamp, {
+    center: Math.floor((DOOR_X0 + DOOR_X1) / 2),
+    spring: DOOR_Y1 - 6,
+    radius: 13,
+    thickness: 3,
+    depth: 3,
+    stone: sQuoin,
+    joint: sWainscot,
+    key: sBrick,
+  });
   buildThatchedRoofAndDormers(g, glassPanes);
   buildSouthEntryPorchAndSign(g, clothParts);
   buildEastApiaryTerraceAndBasin(g, clothParts);

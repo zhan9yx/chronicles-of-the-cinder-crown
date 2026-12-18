@@ -1,0 +1,31 @@
+{
+  "wave": "P6B11",
+  "track": "A",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c8_lnd_cliff_wild_beehive",
+      "relPath": "src/content/packs/biomes/random_biome_landmarks/p6b_c8_lnd_cliff_wild_beehive.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c8_lnd_snowridge_wayfinder_cairn",
+      "relPath": "src/content/packs/biomes/random_biome_landmarks/p6b_c8_lnd_snowridge_wayfinder_cairn.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c8_lnd_alpine_shepherd_fold",
+      "relPath": "src/content/packs/biomes/random_biome_landmarks/p6b_c8_lnd_alpine_shepherd_fold.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c8_str_sundial_shadow_altar",
+      "relPath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p6b_c8_str_sundial_shadow_altar.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    }
+  ]
+}

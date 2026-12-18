@@ -42,6 +42,17 @@ import * as _p45Mod2 from './p4s2_four_realms_exchange.js';
 import * as _p45Mod3 from './p4s2_open_flame_kitchen_stage.js';
 import * as _p45Mod4 from './p4s2_realms_compass_fountain.js';
 import * as _p45Mod5 from './p4s2_waterwheel_master_smithy.js';
+import * as _p4bMod0 from './p4b_blueprint_model_wharf.js';
+import * as _p4bMod1 from './p4b_bounty_recruit_atrium.js';
+import * as _p4bMod2 from './p4b_breakwater_angling_pier.js';
+import * as _p4bMod3 from './p4b_cypress_sea_belvedere.js';
+import * as _p4bMod4 from './p4b_freeport_land_chancery.js';
+import * as _p4bMod5 from './p4b_glass_alchemy_orangery.js';
+import * as _p4bMod6 from './p4b_harbor_beacon_lighthouse.js';
+import * as _p4bMod7 from './p4b_provenance_vault_hall.js';
+import * as _p4bMod8 from './p4b_silk_dye_tailor_house.js';
+import * as _p4bMod9 from './p4b_skylit_market_arcade.js';
+import * as _p4bMod10 from './p4b_tiered_bard_theater.js';
 
 const PACK_ID = 'pack_c9_grand_freeport_landmarks';
 const PACK_DOMAIN = 'buildings_civic';
@@ -562,6 +573,17 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c9_fpt_open_flame_kitchen_stage: Object.freeze({ mod: _p45Mod3, vs: 0.08, span: Object.freeze([152, 136, 128]), bounds: Object.freeze({ min: Object.freeze({ x: -5.76, y: 0.0, z: -4.8 }), max: Object.freeze({ x: 5.76, y: 10.16, z: 4.8 }) }) }),
   c9_fpt_realms_compass_fountain: Object.freeze({ mod: _p45Mod4, vs: 0.08, span: Object.freeze([148, 104, 148]), bounds: Object.freeze({ min: Object.freeze({ x: -5.32, y: 0.0, z: -5.32 }), max: Object.freeze({ x: 5.32, y: 6.08, z: 5.32 }) }) }),
   c9_fpt_waterwheel_master_smithy: Object.freeze({ mod: _p45Mod5, vs: 0.1, span: Object.freeze([132, 120, 116]), bounds: Object.freeze({ min: Object.freeze({ x: -6.2, y: 0.0, z: -5.4 }), max: Object.freeze({ x: 6.2, y: 11.5, z: 5.4 }) }) }),
+  c9_fpt_blueprint_model_wharf: Object.freeze({ mod: _p4bMod0, vs: 0.0625, span: Object.freeze([192, 188, 224]), bounds: Object.freeze({ min: Object.freeze({ x: -4.9063, y: 0, z: -6.5625 }), max: Object.freeze({ x: 4.9063, y: 11.25, z: 6.5625 }) }) }),
+  c9_fpt_bounty_recruit_atrium: Object.freeze({ mod: _p4bMod1, vs: 0.0625, span: Object.freeze([210, 176, 190]), bounds: Object.freeze({ min: Object.freeze({ x: -6.0313, y: 0, z: -5.4688 }), max: Object.freeze({ x: 6.0313, y: 10.75, z: 5.4688 }) }) }),
+  c9_fpt_breakwater_angling_pier: Object.freeze({ mod: _p4bMod2, vs: 0.0625, span: Object.freeze([220, 188, 176]), bounds: Object.freeze({ min: Object.freeze({ x: -6.5625, y: 0, z: -4.4063 }), max: Object.freeze({ x: 6.5625, y: 11.6875, z: 4.4063 }) }) }),
+  c9_fpt_cypress_sea_belvedere: Object.freeze({ mod: _p4bMod3, vs: 0.0625, span: Object.freeze([188, 162, 154]), bounds: Object.freeze({ min: Object.freeze({ x: -4.9688, y: -0.875, z: -4 }), max: Object.freeze({ x: 4.9688, y: 8.8125, z: 4 }) }) }),
+  c9_fpt_freeport_land_chancery: Object.freeze({ mod: _p4bMod4, vs: 0.0625, span: Object.freeze([200, 198, 156]), bounds: Object.freeze({ min: Object.freeze({ x: -5.5938, y: 0, z: -4.2813 }), max: Object.freeze({ x: 5.5938, y: 12.375, z: 4.2813 }) }) }),
+  c9_fpt_glass_alchemy_orangery: Object.freeze({ mod: _p4bMod5, vs: 0.0625, span: Object.freeze([240, 192, 176]), bounds: Object.freeze({ min: Object.freeze({ x: -6.7813, y: -0.875, z: -5.125 }), max: Object.freeze({ x: 6.7813, y: 9.0625, z: 5.125 }) }) }),
+  c9_fpt_harbor_beacon_lighthouse: Object.freeze({ mod: _p4bMod6, vs: 0.08, span: Object.freeze([184, 256, 180]), bounds: Object.freeze({ min: Object.freeze({ x: -6.88, y: 0, z: -6.84 }), max: Object.freeze({ x: 6.88, y: 18.8, z: 6.84 }) }) }),
+  c9_fpt_provenance_vault_hall: Object.freeze({ mod: _p4bMod7, vs: 0.0625, span: Object.freeze([216, 216, 204]), bounds: Object.freeze({ min: Object.freeze({ x: -5.5938, y: -1, z: -5.875 }), max: Object.freeze({ x: 5.5938, y: 12.5, z: 5.875 }) }) }),
+  c9_fpt_silk_dye_tailor_house: Object.freeze({ mod: _p4bMod8, vs: 0.0625, span: Object.freeze([160, 172, 156]), bounds: Object.freeze({ min: Object.freeze({ x: -4.625, y: 0, z: -4 }), max: Object.freeze({ x: 4.625, y: 10.375, z: 4 }) }) }),
+  c9_fpt_skylit_market_arcade: Object.freeze({ mod: _p4bMod9, vs: 0.075, span: Object.freeze([224, 168, 176]), bounds: Object.freeze({ min: Object.freeze({ x: -8.325, y: 0, z: -6.525 }), max: Object.freeze({ x: 8.325, y: 12.45, z: 6.525 }) }) }),
+  c9_fpt_tiered_bard_theater: Object.freeze({ mod: _p4bMod10, vs: 0.0625, span: Object.freeze([208, 204, 228]), bounds: Object.freeze({ min: Object.freeze({ x: -5.6563, y: 0, z: -6.4688 }), max: Object.freeze({ x: 5.6563, y: 10.125, z: 6.4688 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

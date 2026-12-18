@@ -1,0 +1,114 @@
+{
+  "wave": "LAA13",
+  "track": "D",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c8_war_postwar_repair_scaffolding",
+      "wave": "LAA13",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_postwar_repair_scaffolding.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 242716,
+        "lod1Verts": 129808,
+        "colors": 4850,
+        "sizeM": [
+          11.3125,
+          9.5,
+          10
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c10_frm_timber_water_windmill",
+      "wave": "LAA13",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/la29_frm_timber_water_windmill.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 160304,
+        "lod1Verts": 58896,
+        "colors": 2380,
+        "sizeM": [
+          9.8125,
+          15.0625,
+          7.5625
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c10_frm_tool_thatch_shed",
+      "wave": "LAA13",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/la29_frm_tool_thatch_shed.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 187060,
+        "lod1Verts": 92472,
+        "colors": 6324,
+        "sizeM": [
+          12.125,
+          9.75,
+          9.1875
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c7_homeb_drow_fungal_stonehouse",
+      "wave": "LAA13",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la22_homeb_drow_fungal_stonehouse.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 201528,
+        "lod1Verts": 75004,
+        "colors": 2047,
+        "sizeM": [
+          9,
+          9.375,
+          7.375
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

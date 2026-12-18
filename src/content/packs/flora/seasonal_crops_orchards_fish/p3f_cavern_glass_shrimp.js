@@ -146,6 +146,8 @@ function makeMotionFit() {
   };
 }
 
+export const MOTION_FIT = Object.freeze(makeMotionFit());
+
 function applyShrimpMotion(n, t, clip) {
   const a = String(clip || 'idle').toLowerCase();
 
@@ -263,9 +265,8 @@ export function buildVisual(ctx = {}) {
   // 1. Cephalothorax (translucent crystal carapace, internal spring core, serrated rostrum, glossy black stalked eyes)
   const cephaloBackPlug = loftSocketPlug(profile, 3, -1, 0.22, 2);
   part('cephalothorax', 'root', [0, 17, 13], [-10, 10, cephaloBackPlug.from - 2], [10, 27, 41], ({ point, rod, loft }) => {
-    loft(profile, 3, 22, shrimpShell);
+    loft(profile, 3, 33, mouth.upper);
     cephaloBackPlug.draw(loft, pal.crystalIce);
-    mouth.upper(loft);
     // Serrated translucent crystal rostrum horn projecting forward
     rod([[0, 20.5, 24, 1.4], [0, 21.8, 31, 1.1], [0, 22.8, 38, 0.8]], pal.crystalFrost);
     for (let z = 25; z <= 35; z += 3) {
@@ -281,7 +282,7 @@ export function buildVisual(ctx = {}) {
 
   // 2. Articulated Mouthparts / Maxillipeds (OralSculpt lower jaw)
   part('jaw', 'cephalothorax', jawHinge, [-5, 10, 19], [5, 19, 34], ({ point, rod, loft }) => {
-    mouth.lower(loft);
+    loft(profile, 21, 33, mouth.lower);
     // Fine translucent maxilliped feelers below mouth
     box(point, -2, 13, 22, 2, 14, 30, pal.legTranslucent);
     for (const s of [-1, 1]) {
@@ -428,6 +429,7 @@ export const ASSET_ENTRY = Object.freeze({
   dietType: 'omnivore',
   voxelSize: VOXEL_SIZE,
   availableActions: AVAILABLE_ACTIONS,
+  motionFit: MOTION_FIT,
   motionProfile: MOTION_PROFILE,
   specialMaterialChannels: SPECIAL_MATERIAL_CHANNELS,
   buildVisual,

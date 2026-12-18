@@ -1,5 +1,6 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, timber, plaster, thatch, iron (1-voxel paint())
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c6_homeland_human_birch_farmhouse';
 
@@ -23,23 +24,23 @@ const FLOOR2_Y = 66;
 const PLATE = 114;
 
 const PALETTE = Object.freeze({
-  cobbleDark: 0x6c6b66,
-  cobbleMid: 0x8a877f,
-  cobbleLight: 0xa6a195,
-  chimneyBrick: 0x9c5a44,
-  chimneyMortar: 0xbcb3a4,
-  birchBark: 0xe2ddd2,
-  birchFleck: 0x5c5349,
-  birchHoney: 0xc9a875,
-  birchDark: 0x8f6c43,
-  timberOak: 0x6e4d2e,
-  plasterCream: 0xf0e9da,
-  plasterWarm: 0xe4dac6,
-  shutterGreen: 0x4d7354,
-  shutterDark: 0x37543d,
-  thatchGold: 0xc49c54,
-  thatchMid: 0xa88240,
-  thatchDark: 0x7d5e2d,
+  cobbleDark: paint('ashlar', 0x6c6b66),
+  cobbleMid: paint('ashlar', 0x8a877f),
+  cobbleLight: paint('ashlar', 0xa6a195),
+  chimneyBrick: paint('ashlar', 0x9c5a44),
+  chimneyMortar: paint('plaster', 0xbcb3a4),
+  birchBark: paint('timber', 0xe2ddd2),
+  birchFleck: paint('timber', 0x5c5349),
+  birchHoney: paint('timber', 0xc9a875),
+  birchDark: paint('timber', 0x8f6c43),
+  timberOak: paint('timber', 0x6e4d2e),
+  plasterCream: paint('plaster', 0xf0e9da),
+  plasterWarm: paint('plaster', 0xe4dac6),
+  shutterGreen: paint('timber', 0x4d7354),
+  shutterDark: paint('timber', 0x37543d),
+  thatchGold: paint('thatch', 0xc49c54),
+  thatchMid: paint('thatch', 0xa88240),
+  thatchDark: paint('thatch', 0x7d5e2d),
   foliage: 0x4b7d42,
   flowerRed: 0xd15454,
   flowerYellow: 0xe6be45,

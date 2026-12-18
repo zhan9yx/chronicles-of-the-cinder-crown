@@ -18,7 +18,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_lumber_t2';
@@ -155,34 +155,39 @@ function stoneBand(baseHex, altHex = null, stepY = 26, stepX = 36) {
   };
 }
 
+const qPaint = (kind, hex, step = 8) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(x - (x % step), y - (y % step), z - (z % step));
+};
+
 function createPalette(lodLevel = 0) {
   const coarse = lodLevel >= 1;
   return {
     // Coarse ashlar stonework & dry stone millrace trough
-    stoneDark: coarse ? 0x52565c : stoneBand(0x52565c, 0x45494f, 30, 44),
-    stoneMid: coarse ? 0x6c7178 : stoneBand(0x6c7178, 0x5f646b, 30, 44),
-    stoneLight: coarse ? 0x898e96 : stoneBand(0x898e96, 0x7b8087, 30, 44),
-    stoneTrim: 0x9ea3ab,
-    flumeBed: 0x41454b,
+    stoneDark: coarse ? 0x52565c : qPaint('ashlar', 0x52565c, 8),
+    stoneMid: coarse ? 0x6c7178 : qPaint('ashlar', 0x6c7178, 8),
+    stoneLight: coarse ? 0x898e96 : qPaint('ashlar', 0x898e96, 8),
+    stoneTrim: coarse ? 0x9ea3ab : qPaint('ashlar', 0x9ea3ab, 8),
+    flumeBed: coarse ? 0x41454b : qPaint('ashlar', 0x41454b, 8),
 
     // Fresh sawn pine, heavy oak framing & drying-loft timber siding
-    pineSiding: coarse ? 0xa87c4f : stoneBand(0xa87c4f, 0x966d43, 24, 44),
-    oakDark: 0x47301d,
-    oakBeam: 0x634328,
-    oakHoney: 0x8c633b,
-    pineFresh: 0xc9a06b,
-    barkLog: 0x593d26,
+    pineSiding: coarse ? 0xa87c4f : qPaint('timber', 0xa87c4f, 8),
+    oakDark: coarse ? 0x47301d : qPaint('timber', 0x47301d, 8),
+    oakBeam: coarse ? 0x634328 : qPaint('timber', 0x634328, 8),
+    oakHoney: coarse ? 0x8c633b : qPaint('timber', 0x8c633b, 8),
+    pineFresh: coarse ? 0xc9a06b : qPaint('timber', 0xc9a06b, 8),
+    barkLog: coarse ? 0x593d26 : paint('timber', 0x593d26),
     louverShadow: 0x2c1e12,
 
     // Slate-pine shingle gable roof & timber ridge
-    roofSlate: coarse ? 0x475954 : stoneBand(0x475954, 0x3b4a46, 20, 32),
-    roofDark: 0x364440,
-    ridgeCap: 0x8f5638,
+    roofSlate: coarse ? 0x475954 : qPaint('tile', 0x475954, 8),
+    roofDark: coarse ? 0x364440 : qPaint('tile', 0x364440, 8),
+    ridgeCap: coarse ? 0x8f5638 : paint('tile', 0x8f5638),
 
     // Forged iron sawblade, rollers, crank hardware, brass & warm lanterns
-    ironDark: 0x30353b,
-    steelBlade: 0x8e98a3,
-    brassGear: 0xc99c42,
+    ironDark: coarse ? 0x30353b : paint('metal', 0x30353b),
+    steelBlade: coarse ? 0x8e98a3 : paint('metal', 0x8e98a3),
+    brassGear: coarse ? 0xc99c42 : paint('metal', 0xc99c42),
     lanternWarm: 0xffe08a,
   };
 }

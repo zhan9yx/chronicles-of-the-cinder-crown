@@ -1,0 +1,83 @@
+{
+  "wave": "P6A06",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c8_rnch_dovecote_homing_perch",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p6a_c8_rnch_dovecote_homing_perch.js",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "category": "prop",
+      "voxelSizeMeters": 0.025,
+      "vertsLod0": 45468,
+      "vertsLod1": 15484,
+      "uniqueColors": 2147,
+      "sizeM": [
+        1.425,
+        3.075,
+        1.425
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c8_rnch_multi_box_cedar_apiary",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p6a_c8_rnch_multi_box_cedar_apiary.js",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "category": "prop",
+      "voxelSizeMeters": 0.018,
+      "vertsLod0": 25492,
+      "vertsLod1": 6872,
+      "uniqueColors": 1818,
+      "sizeM": [
+        1.8,
+        1.152,
+        1.026
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c8_rnch_slatted_wood_hay_manger",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p6a_c8_rnch_slatted_wood_hay_manger.js",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "category": "prop",
+      "voxelSizeMeters": 0.02,
+      "vertsLod0": 50508,
+      "vertsLod1": 12324,
+      "uniqueColors": 1981,
+      "sizeM": [
+        2,
+        1.66,
+        1.04
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c8_fest_autumn_harvest_sheaf_altar",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/cultures/seasonal_festivals_and_fairs/p6a_c8_fest_autumn_harvest_sheaf_altar.js",
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "category": "prop",
+      "voxelSizeMeters": 0.022,
+      "vertsLod0": 49524,
+      "vertsLod1": 12312,
+      "uniqueColors": 3769,
+      "sizeM": [
+        2.024,
+        2.156,
+        1.76
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    }
+  ]
+}

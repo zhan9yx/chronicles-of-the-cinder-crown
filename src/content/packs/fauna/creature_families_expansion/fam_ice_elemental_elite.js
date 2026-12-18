@@ -137,6 +137,46 @@ export const MOTION_PROFILE = Object.freeze({
   availableActions: AVAILABLE_ACTIONS,
 });
 
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'gel',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'base',
+      chain: Object.freeze(['pelvis']),
+      at: Object.freeze([0, -26.0 * VOXEL_SIZE, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'hand_r',
+      bone: 'arm_R_lower',
+      at: Object.freeze([0.1, -0.46, 0.22]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'hand_l',
+      bone: 'arm_L_lower',
+      at: Object.freeze([-0.1, -0.46, 0.22]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'head_top',
+      bone: 'head',
+      at: Object.freeze([0, 0.42, 0.04]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
 // Evaluated surface painters (always invoked with (x, y, z) to return concrete non-zero hex)
 const paintIceDeep = paint('plaster', 0x1e4e7a);
 const paintIceMid = paint('plaster', 0x3b82b8);
@@ -351,6 +391,7 @@ function buildIceElementalEliteRig(id = ASSET_ID, ctx = {}) {
   };
 
   const rigHandle = rig(id, VOXEL_SIZE, 'floating_ethereal', normalizedCtx, {
+    motionFit: ctx.motionFit ?? MOTION_FIT,
     motionProfile: MOTION_PROFILE,
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
@@ -663,7 +704,6 @@ function buildIceElementalEliteRig(id = ASSET_ID, ctx = {}) {
   }
 
   const handle = rigHandle.complete();
-  handle.sockets = CREATURE_SOCKETS;
   handle.groundOffsetY = 0;
 
   if (ctx.scope?.onDispose) {
@@ -782,6 +822,7 @@ export const ASSET_ENTRY = Object.freeze({
   creatureFamily: CREATURE_FAMILY,
   variantMatrix: VARIANT_MATRIX,
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   polymorphicInstance: CREATURE_ARCHETYPE_INSTANCE,
   buildVisual,

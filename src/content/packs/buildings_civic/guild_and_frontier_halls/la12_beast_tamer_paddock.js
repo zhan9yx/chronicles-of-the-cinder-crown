@@ -25,7 +25,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, plaster, timber, tile, thatch, iron, brass (1-voxel paint())
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c6_guild_beast_tamer_paddock';
@@ -96,6 +97,7 @@ const waterTroughMeta = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   name: '驯兽围院',
   nameEn: 'Beast Tamer Paddock',
@@ -151,22 +153,22 @@ function roofBand(baseHex, altHex = null) {
 
 function makeMaterials() {
   return {
-    stoneBase: stoneBand(0x59534a, 0x454039),
-    stoneQuoin: stoneBand(0x857b6d, 0x70675b),
-    stoneLight: () => 0x8f8577,
-    stuccoWall: stoneBand(0xcfb898, 0xb8a07e),
-    timberDark: timberBand(0x4c331f),
-    timberFrame: timberBand(0x5c3f27),
-    timberWarm: timberBand(0x7c5636),
-    plankFloor: timberBand(0x8a6944),
-    yardEarth: stoneBand(0xa8875e, 0x8f714c),
-    roofShingle: roofBand(0x634b37, 0x785c44),
-    roofRidge: () => 0x947558,
-    shutterGreen: () => 0x4d6644,
-    strawGold: stoneBand(0xd9b862, 0xc2a14c),
-    ironDark: () => 0x332f2a,
-    ironLight: () => 0x524c45,
-    brassAccent: () => 0xc49a48,
+    stoneBase: paint('ashlar', 0x59534a),
+    stoneQuoin: paint('ashlar', 0x857b6d),
+    stoneLight: paint('ashlar', 0x8f8577),
+    stuccoWall: paint('plaster', 0xcfb898),
+    timberDark: paint('timber', 0x4c331f),
+    timberFrame: paint('timber', 0x5c3f27),
+    timberWarm: paint('timber', 0x7c5636),
+    plankFloor: paint('timber', 0x8a6944),
+    yardEarth: paint('ashlar', 0xa8875e),
+    roofShingle: paint('tile', 0x634b37),
+    roofRidge: paint('tile', 0x947558),
+    shutterGreen: paint('timber', 0x4d6644),
+    strawGold: paint('thatch', 0xd9b862),
+    ironDark: paint('metal', 0x332f2a),
+    ironLight: paint('metal', 0x524c45),
+    brassAccent: paint('metal', 0xc49a48),
     lanternGlow: () => 0xffc24f,
     awningGreen: 0x527344,
     awningCream: 0xe8d9be,

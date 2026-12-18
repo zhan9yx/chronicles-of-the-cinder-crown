@@ -1,0 +1,83 @@
+{
+  "wave": "P6A03",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c9_clu_star_engraved_stone_dial",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/biomes/rare_encounter_clue_sites/p6a_c9_clu_star_engraved_stone_dial.js",
+      "packId": "pack_c9_rare_encounter_clue_sites",
+      "category": "prop",
+      "voxelSizeMeters": 0.025,
+      "vertsLod0": 24428,
+      "vertsLod1": 7728,
+      "uniqueColors": 1696,
+      "sizeM": [
+        1.225,
+        1.325,
+        1.225
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c9_clu_unrusted_stone_blade",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/biomes/rare_encounter_clue_sites/p6a_c9_clu_unrusted_stone_blade.js",
+      "packId": "pack_c9_rare_encounter_clue_sites",
+      "category": "prop",
+      "voxelSizeMeters": 0.02,
+      "vertsLod0": 18064,
+      "vertsLod1": 5536,
+      "uniqueColors": 1510,
+      "sizeM": [
+        0.9,
+        1.5,
+        0.86
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c9_clu_dry_riverbed_trapdoor",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/biomes/rare_encounter_clue_sites/p6a_c9_clu_dry_riverbed_trapdoor.js",
+      "packId": "pack_c9_rare_encounter_clue_sites",
+      "category": "prop",
+      "voxelSizeMeters": 0.025,
+      "vertsLod0": 15236,
+      "vertsLod1": 6076,
+      "uniqueColors": 1195,
+      "sizeM": [
+        1.475,
+        0.55,
+        1.475
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c9_clu_letter_tube_old_post",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/biomes/rare_encounter_clue_sites/p6a_c9_clu_letter_tube_old_post.js",
+      "packId": "pack_c9_rare_encounter_clue_sites",
+      "category": "prop",
+      "voxelSizeMeters": 0.02,
+      "vertsLod0": 11236,
+      "vertsLod1": 4964,
+      "uniqueColors": 1525,
+      "sizeM": [
+        0.84,
+        1.76,
+        0.6
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    }
+  ]
+}

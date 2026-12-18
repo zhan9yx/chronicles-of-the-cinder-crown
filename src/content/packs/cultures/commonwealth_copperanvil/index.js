@@ -30,6 +30,7 @@ import * as _p45Mod1 from './p5d_oak_barrel_single_malt_stein.js';
 import * as _p45Mod2 from './p5f_geothermal_slag_brazier_lamp.js';
 import * as _p45Mod3 from './p5f_riveted_strongbox_vault_counter.js';
 import * as _p45Mod4 from './p5r_ancestral_anvil_charter_tablet.js';
+import * as _p6aMod0 from './p6a_c3_ca_quest_deepvein_pressure_valve_crisis.js';
 
 export const COPPERANVIL_POLITY_IDS = Object.freeze(['commonwealth_copperanvil']);
 
@@ -741,6 +742,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c3_ca_furn_geothermal_slag_brazier_lamp: Object.freeze({ mod: _p45Mod2, vs: 0.016, span: Object.freeze([55, 110, 55]), bounds: Object.freeze({ min: Object.freeze({ x: -0.376, y: 0.0, z: -0.376 }), max: Object.freeze({ x: 0.376, y: 1.728, z: 0.376 }) }) }),
   c3_ca_furn_riveted_strongbox_vault_counter: Object.freeze({ mod: _p45Mod3, vs: 0.02, span: Object.freeze([98, 78, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.94, y: 0.0, z: -0.42 }), max: Object.freeze({ x: 0.94, y: 1.54, z: 0.42 }) }) }),
   c3_ca_relic_ancestral_anvil_charter_tablet: Object.freeze({ mod: _p45Mod4, vs: 0.012, span: Object.freeze([56, 62, 34]), bounds: Object.freeze({ min: Object.freeze({ x: -0.288, y: 0.0, z: -0.15 }), max: Object.freeze({ x: 0.288, y: 0.696, z: 0.15 }) }) }),
+  c3_ca_quest_deepvein_pressure_valve_crisis: Object.freeze({ mod: _p6aMod0, vs: 0.025, span: Object.freeze([68, 64, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.7625, y: 0, z: -0.5125 }), max: Object.freeze({ x: 0.7625, y: 1.575, z: 0.5125 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

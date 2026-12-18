@@ -1,0 +1,30 @@
+{
+  "wave": "P4A16",
+  "session": "S4N_PHASE4",
+  "entries": [
+    {
+      "id": "c6_mhg_wep_greywing_stonebeast_greatsword",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_greywing_stonebeast_greatsword.js"
+    },
+    {
+      "id": "c6_mhg_wep_jadescale_waterbeast_katana",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_jadescale_waterbeast_katana.js"
+    },
+    {
+      "id": "c6_mhg_wep_lantern_shark_staff",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_lantern_shark_staff.js"
+    },
+    {
+      "id": "c6_mhg_wep_magmacore_staff",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_magmacore_staff.js"
+    }
+  ]
+}

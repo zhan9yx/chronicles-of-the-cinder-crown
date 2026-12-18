@@ -32,6 +32,10 @@ import * as _p45Mod9 from './p4s2_lab_relief_vault_corridor.js';
 import * as _p45Mod10 from './p5p_resonance_sub_cluster.js';
 import * as _p45Mod11 from './p5p_rune_chain_pillar.js';
 import * as _p45Mod12 from './p4s2_lab_safehouse_ward_stele.js';
+import * as _p6bMod0 from './p6b_c6_lab_firejet_beast_wall.js';
+import * as _p6bMod1 from './p6b_c6_lab_flip_spike_grate.js';
+import * as _p6bMod2 from './p6b_c6_lab_poison_dart_wall.js';
+import * as _p6bMod3 from './p6b_c6_lab_rockfall_pressure_plate.js';
 
 export const PACK_ID = 'pack_c6_labyrinth_floors_and_ff_crystals';
 export const PACK_VERSION = '1.0.0';
@@ -117,6 +121,10 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c6_lab_resonance_sub_cluster: Object.freeze({ mod: _p45Mod10, vs: 0.015625, span: Object.freeze([64, 76, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.4063, y: 0.0, z: -0.3125 }), max: Object.freeze({ x: 0.4063, y: 1.125, z: 0.3125 }) }) }),
   c6_lab_rune_chain_pillar: Object.freeze({ mod: _p45Mod11, vs: 0.020833, span: Object.freeze([60, 110, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.5313, y: 0.0, z: -0.5313 }), max: Object.freeze({ x: 0.5312, y: 2.1875, z: 0.5312 }) }) }),
   c6_lab_safehouse_ward_stele: Object.freeze({ mod: _p45Mod12, vs: 0.1, span: Object.freeze([108, 98, 108]), bounds: Object.freeze({ min: Object.freeze({ x: -5.0, y: 0.0, z: -5.0 }), max: Object.freeze({ x: 5.0, y: 9.5, z: 5.0 }) }) }),
+  c6_lab_firejet_beast_wall: Object.freeze({ mod: _p6bMod0, vs: 0.012, span: Object.freeze([96, 118, 84]), bounds: Object.freeze({ min: Object.freeze({ x: -0.528, y: 0, z: -0.438 }), max: Object.freeze({ x: 0.528, y: 1.38, z: 0.438 }) }) }),
+  c6_lab_flip_spike_grate: Object.freeze({ mod: _p6bMod1, vs: 0.008, span: Object.freeze([116, 84, 112]), bounds: Object.freeze({ min: Object.freeze({ x: -0.4, y: 0, z: -0.384 }), max: Object.freeze({ x: 0.4, y: 0.504, z: 0.384 }) }) }),
+  c6_lab_poison_dart_wall: Object.freeze({ mod: _p6bMod2, vs: 0.008, span: Object.freeze([136, 140, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -0.48, y: 0, z: -0.348 }), max: Object.freeze({ x: 0.48, y: 1.096, z: 0.348 }) }) }),
+  c6_lab_rockfall_pressure_plate: Object.freeze({ mod: _p6bMod3, vs: 0.01, span: Object.freeze([104, 40, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -0.48, y: 0, z: -0.5 }), max: Object.freeze({ x: 0.48, y: 0.35, z: 0.5 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

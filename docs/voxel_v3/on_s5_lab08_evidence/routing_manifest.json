@@ -1,0 +1,31 @@
+{
+  "wave": "LAB08",
+  "track": "D",
+  "baselineRef": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "entries": [
+    {
+      "id": "c1_lab_karst_river_stonewheel_watermill",
+      "relPath": "src/content/packs/labyrinth_structures/la35_karst_river_stonewheel_watermill.js",
+      "packDir": "src/content/packs/labyrinth_structures",
+      "note": "补paint"
+    },
+    {
+      "id": "c1_lab_obsidian_geothermal_forge_hut",
+      "relPath": "src/content/packs/labyrinth_structures/la35_obsidian_geothermal_forge_hut.js",
+      "packDir": "src/content/packs/labyrinth_structures",
+      "note": "补paint"
+    },
+    {
+      "id": "c1_lab_orcish_subterranean_granary_cabin",
+      "relPath": "src/content/packs/labyrinth_structures/la35_orcish_subterranean_granary_cabin.js",
+      "packDir": "src/content/packs/labyrinth_structures",
+      "note": "补paint"
+    },
+    {
+      "id": "c1_lab_sunken_stone_timber_cottage",
+      "relPath": "src/content/packs/labyrinth_structures/la36_sunken_stone_timber_cottage.js",
+      "packDir": "src/content/packs/labyrinth_structures",
+      "note": "补paint"
+    }
+  ]
+}

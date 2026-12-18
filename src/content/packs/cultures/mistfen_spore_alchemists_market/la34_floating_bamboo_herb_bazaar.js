@@ -10,7 +10,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, lockRoof } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic material surface alignment: docs/architecture_research/semantic_material_table.json
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c4_mf_bld_floating_bamboo_herb_bazaar';
@@ -294,17 +295,17 @@ export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
 
   // Palette: mistfen bluestone + bitter-bamboo stalks + pale woven bamboo + indigo hemp + marsh herbs & mushrooms
-  const bluestonePlinth = bluestoneMasonry(0x4c5a5c, 0x627375);
-  const bluestoneWall = bluestoneMasonry(0x5b6b6d, 0x728486);
+  const bluestonePlinth = paint('ashlar', 0x4c5a5c);
+  const bluestoneWall = paint('ashlar', 0x5b6b6d);
   const trimBluestone = solidTone(0x8fa1a3);
   const jointStone = solidTone(0x3a4648);
 
-  const darkBamboo = solidTone(0x4b5c34);
-  const bitterBamboo = solidTone(0x6d7f46);
+  const darkBamboo = paint('timber', 0x4b5c34);
+  const bitterBamboo = paint('timber', 0x6d7f46);
   const paleBamboo = solidTone(0xa8a56e);
-  const wovenPlaster = bluestoneMasonry(0xc6c0a6, 0xd8d2b8);
-  const deckBamboo = bambooDeck(0x8b7e54);
-  const thatchRoof = bambooThatchRoof(0x5d643d);
+  const wovenPlaster = paint('plaster', 0xc6c0a6);
+  const deckBamboo = paint('timber', 0x8b7e54);
+  const thatchRoof = paint('tile', 0x5d643d);
   const rattanBasket = solidTone(0x9e7d4a);
   const herbEmerald = solidTone(0x428a56);
   const sporeIndigo = solidTone(0x48588f);

@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "entryId": "c5_furn_inn_copper_washbasin_mirror_vanity",
+  "packId": "pack_c1_furnishings_interior_fixtures",
+  "nameZh": "旅店客房铜脸盆水壶毛巾架与梳妆镜台",
+  "category": "furnishing",
+  "meshMode": "atlas",
+  "voxelSizeMeters": 0.015,
+  "exportedLod": 0,
+  "vertexCountVertexMode": 26452,
+  "vertexCountAtlasMode": 10324,
+  "vertexReductionRatio": 0.6097,
+  "atlasStats": {
+    "pageCount": 1,
+    "pages": [
+      {
+        "key": "lod0_atlas_opaque_0",
+        "bucket": "opaque",
+        "width": 256,
+        "height": 256,
+        "quadCount": 2581,
+        "texelCount": 42658,
+        "fillRatio": 0.6509,
+        "albedoAoBytes": 8662,
+        "matIdBytes": 1886
+      }
+    ],
+    "rawExposedFaceCount": 42658,
+    "mergedQuadCount": 2581,
+    "quadCompressionRatio": 0.0605
+  },
+  "lods": [
+    {
+      "name": "LOD0",
+      "lodStep": 1,
+      "vertexCount": 10324,
+      "triangleCount": 5162,
+      "quadCount": 2581,
+      "atlasPageCount": 1
+    },
+    {
+      "name": "LOD1",
+      "lodStep": 2,
+      "vertexCount": 3500,
+      "triangleCount": 1750,
+      "quadCount": 875,
+      "atlasPageCount": 1
+    },
+    {
+      "name": "LOD2",
+      "lodStep": 4,
+      "vertexCount": 1284,
+      "triangleCount": 642,
+      "quadCount": 321,
+      "atlasPageCount": 1
+    }
+  ],
+  "bounds": {
+    "min": {
+      "x": -0.66,
+      "y": 0,
+      "z": -0.39
+    },
+    "max": {
+      "x": 0.66,
+      "y": 1.68,
+      "z": 0.39
+    }
+  },
+  "gridDimensions": [
+    92,
+    116,
+    60
+  ],
+  "stats": {
+    "solidVoxels": 124451,
+    "lod0VertexCount": 10324,
+    "lod0TriangleCount": 5162,
+    "exportedVertexCount": 10324,
+    "exportedTriangleCount": 5162,
+    "drawCalls": 1,
+    "cvoxBytes": 127936,
+    "cvoxWritten": true,
+    "glbBytes": 551168
+  },
+  "semanticMaterials": [
+    {
+      "rawMaterialKey": "matte_voxel",
+      "semanticId": 29,
+      "semanticKey": "matte_voxel",
+      "unknown": false,
+      "matchedVia": "exact",
+      "voxelCount": 119473
+    },
+    {
+      "rawMaterialKey": "forged_metal",
+      "semanticId": 9,
+      "semanticKey": "forged_metal",
+      "unknown": false,
+      "matchedVia": "exact",
+      "voxelCount": 4978
+    }
+  ],
+  "sockets": [],
+  "atomicSpec": null,
+  "kineticParts": [],
+  "skeleton": null,
+  "fluidContainers": [
+    {
+      "id": "copper_washbasin_pool",
+      "fluidKind": "water",
+      "initialVolumeLiters": 0,
+      "legacySuggestedLevelY": 0.7875,
+      "bottomY": 0.69,
+      "rimY": 0.84,
+      "outlineXZ": [
+        [
+          -0.06006,
+          -0.175
+        ],
+        [
+          0.06006,
+          -0.175
+        ],
+        [
+          0.145,
+          -0.09006
+        ],
+        [
+          0.145,
+          0.03006
+        ],
+        [
+          0.06006,
+          0.115
+        ],
+        [
+          -0.06006,
+          0.115
+        ],
+        [
+          -0.145,
+          0.03006
+        ],
+        [
+          -0.145,
+          -0.09006
+        ]
+      ],
+      "waveM": 0.008,
+      "sourceSchema": "waterLayout_v2",
+      "watertight": true,
+      "firstLeakVoxel": null,
+      "watertightAudit": {
+        "seedVoxel": [
+          46,
+          53,
+          30
+        ],
+        "cavityEmptyVoxels": 3086,
+        "maxCheckY": 55
+      }
+    }
+  ],
+  "fluidSources": [],
+  "hydroRotors": [],
+  "strippedStaticWaterVoxels": 0,
+  "sourceDigest": "5bc336f5e733434533a8855d97ba965d87339d89f8459198a6a46787991126df"
+}

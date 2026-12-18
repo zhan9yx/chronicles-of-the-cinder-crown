@@ -1,0 +1,30 @@
+{
+  "wave": "P4A15",
+  "session": "S4N_PHASE4",
+  "entries": [
+    {
+      "id": "c6_mhg_wep_frosthorn_greatsword",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_frosthorn_greatsword.js"
+    },
+    {
+      "id": "c6_mhg_wep_gale_hawk_bow",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_gale_hawk_bow.js"
+    },
+    {
+      "id": "c6_mhg_wep_gloomglow_medusa_staff",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_gloomglow_medusa_staff.js"
+    },
+    {
+      "id": "c6_mhg_wep_goldhorn_drill_lance",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_goldhorn_drill_lance.js"
+    }
+  ]
+}

@@ -1,69 +1,62 @@
 /**
  * @file src/content/packs/cultures/neutral_clockwork_relic_expedition/p3b_c3_cw_bld_skylight_truss_drafting_hall.js
- * Phase 3 Wave P3B04 Seat 4 (`neon04`) Reworked Clockwork Relic Expedition Building:
+ * Unified Variant B Upgrade:
  * `c3_cw_bld_skylight_truss_drafting_hall` - 天窗桁架工程绘图厅
- * (Skylight Truss Engineering Drafting Hall).
+ * (Skylight Truss Engineering Drafting Hall) at 0.0625m (1/16m) pitch.
  *
- * P3B Architecture & Engineering Guarantees:
- *  1. Phase 1 Hydrogen Rejection Fixes:
- *     - True unobstructed hollowed South main portal (`2.24m x 2.72m`) and North
- *       courtyard secondary portal (`1.60m x 2.40m`) via `g.clearBox` with zero
- *       blocking glass or colliders (`portal_obstructed = 0`, `glass_in_passage = 0`).
- *     - True walkable 2-story interior connectivity (`levels_disconnected = 0`):
- *       1F Engineering Drafting Floor (`y = 0.16m`) connects continuously to 2F
- *       Blueprint Survey Gallery (`y = 3.52m`) via a 1.28m-wide, 42-step solid
- *       walnut-and-stone staircase (0.08m rise / 0.16m tread) with a full stairwell
- *       slab cutout (`>= 2.5m` headroom) and brass-capped balustrade seated solidly
- *       on the 2F slab (`detached_cells = 0`).
- *     - Signature three-bay industrial sawtooth skylight roof with riveted iron
- *       trusses and flush-seated daylight clerestory glazing (`rotation: [rx,ry,rz]`,
- *       numeric `tint`, zero clipping/floating); 4 expedition banners (`clothParts`,
- *       `pin: 'top'`) hung beneath real voxel iron crossbars bonded to facade piers.
- *  2. Top-Level Static Exports & Real Named Kinetic Submeshes:
- *     - Exports `entryId`, `spec`, `facadePlan`, `interiorMeta`, `atomicSpec`,
- *       `furnishingMeta`, `kineticParts`, and `build(id, ctx)` so `readAtomicSpec(entry)`
- *       passes statically without invoking `build()`.
- *     - Three named movable child submeshes bound in `handle.object3D` with
- *       `getObjectByName(node)` and real geometry buffers:
- *       `drafting_hall_escapement_gear` (spin), `drafting_hall_caliper_sign` (pendulum),
- *       and `drafting_hall_louver_vane` (spin).
- *  3. Grounded Flush (`bufMinY === 0`, `groundOffsetY = 0`), `0 < LOD1 < LOD0 <= 300,000`,
- *     zero detached cells, and zero forbidden legacy fields.
+ * Preserved Clockwork Architecture & Variant B Sculptural Upgrades:
+ *  1. True unobstructed hollowed South main portal (`2.25m x 2.75m`) and North
+ *     courtyard secondary portal (`1.625m x 2.375m`) via `g.clearBox`.
+ *  2. Walkable 2-story interior connectivity (`levels_disconnected = 0`):
+ *     53-step solid walnut-and-stone staircase along North interior wall.
+ *  3. Full `paint()` surface craft (`ashlar`/`timber`/`tile`/`metal`) & `ArchitecturalRelief`
+ *     (`wallFrame`/`steppedPier`/`archRing`): riveted iron stepped pilasters, relieving arches
+ *     crowning 2F drafting windows, deep window sills & iron mullions, three-bay industrial
+ *     sawtooth skylight roof, East brass-cogwheel annex, and West corbelled-cap stove chimney.
+ *  4. Three named movable child submeshes (`drafting_hall_escapement_gear`,
+ *     `drafting_hall_caliper_sign`, `drafting_hall_louver_vane`) and full static exports.
  */
 
 import {
   VoxelCraftGrid,
-  shadeColorHex,
 } from '../../../../core/VoxelCraftKernel.js';
 import {
   finish,
+  paint,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c3_cw_bld_skylight_truss_drafting_hall';
 
-const VS = 0.08; // 80mm Clockwork Relic Expedition industrial masonry & iron lattice
-const GRID_W = 196; // 15.68m total width (West stove chimney + Main hall + East gear annex)
-const GRID_H = 148; // 11.84m total height (sawtooth skylights + anemometer + chimney crown)
-const GRID_D = 152; // 12.16m total depth
+const VS = 0.0625; // 1/16m Unified Variant B craft pitch (S = 1.28 vs 0.08m baseline)
+const S = (v) => Math.round(v * 1.28);
+
+const GRID_W = 250; // 15.625m total width
+const GRID_H = 190; // 11.875m total height
+const GRID_D = 196; // 12.25m total depth
 
 const GRADE = 0; // Flush ground seating at Y = 0
-const FLOOR1_TOP = 2; // 0.16m 1F drafting hall floor surface
-const FLOOR2_TOP = 44; // 3.52m 2F blueprint gallery floor surface (Story 1 = 3.36m)
-const PLATE = 84; // 6.72m eave wall plate (Story 2 = 3.20m)
+const FLOOR1_TOP = 3; // 0.1875m 1F drafting hall floor surface
+const FLOOR2_TOP = 56; // 3.50m 2F blueprint gallery floor surface
+const PLATE = 108; // 6.75m eave wall plate
 
 // Main 2-story Drafting Hall wall envelope
-const A = 28;
-const B = 152;
-const C = 24;
-const D = 124;
-const MID = Math.floor((A + B) / 2); // 90
-const MID_Z = Math.floor((C + D) / 2); // 74
+const A = 36;
+const B = 195;
+const C = 31;
+const D = 159;
+const MID = Math.floor((A + B) / 2); // 115
+const MID_Z = Math.floor((C + D) / 2); // 95
 
-// Main South portal (unobstructed 2.24m x 2.72m) & North secondary portal (1.60m x 2.40m)
-const DOOR_W_CELLS = 28;
-const DOOR_H_CELLS = 34;
-const REAR_DOOR_W_CELLS = 20;
-const REAR_DOOR_H_CELLS = 30;
+// Main South portal & North secondary portal
+const DOOR_W_CELLS = 36;
+const DOOR_H_CELLS = 44;
+const REAR_DOOR_W_CELLS = 26;
+const REAR_DOOR_H_CELLS = 38;
 
 // Kinetic submesh material & node keys
 const GEAR_NODE = 'drafting_hall_escapement_gear';
@@ -80,10 +73,10 @@ function toLocalZ(gz) {
   return +((gz - GRID_D * 0.5) * VS).toFixed(4);
 }
 
-const STORY1_M = +((FLOOR2_TOP - FLOOR1_TOP) * VS).toFixed(4); // 3.36m
-const STORY2_M = +((PLATE - FLOOR2_TOP) * VS).toFixed(4); // 3.20m
-const HALF_W = +(GRID_W * 0.5 * VS).toFixed(4); // 7.84m
-const HALF_D = +(GRID_D * 0.5 * VS).toFixed(4); // 6.08m
+const STORY1_M = +((FLOOR2_TOP - FLOOR1_TOP) * VS).toFixed(4);
+const STORY2_M = +((PLATE - FLOOR2_TOP) * VS).toFixed(4);
+const HALF_W = +(GRID_W * 0.5 * VS).toFixed(4);
+const HALF_D = +(GRID_D * 0.5 * VS).toFixed(4);
 
 export const spec = Object.freeze({
   id: entryId,
@@ -100,7 +93,7 @@ export const spec = Object.freeze({
   halfW: HALF_W,
   halfD: HALF_D,
   wallHeightM: +(PLATE * VS).toFixed(4),
-  maxTopY: +(138 * VS).toFixed(4),
+  maxTopY: +(S(138) * VS).toFixed(4),
   doorClearWidthM: +(DOOR_W_CELLS * VS).toFixed(4),
   doorClearHeightM: +(DOOR_H_CELLS * VS).toFixed(4),
   dimensionsMeters: Object.freeze({
@@ -166,8 +159,8 @@ export const interiorMeta = Object.freeze({
     }),
   ]),
   footprintMeters: Object.freeze([
-    +((B - A - 8) * VS).toFixed(4),
-    +((D - C - 8) * VS).toFixed(4),
+    +((B - A - 10) * VS).toFixed(4),
+    +((D - C - 10) * VS).toFixed(4),
   ]),
   rooms: Object.freeze([
     Object.freeze({
@@ -189,9 +182,9 @@ export const interiorMeta = Object.freeze({
   ]),
 });
 
-const GEAR_PIVOT = Object.freeze([toLocalX(183), toLocalY(30), toLocalZ(MID_Z)]);
-const SIGN_PIVOT = Object.freeze([toLocalX(MID + 20), toLocalY(FLOOR1_TOP + 34), toLocalZ(D + 8)]);
-const VANE_PIVOT = Object.freeze([toLocalX(MID), toLocalY(118), toLocalZ(MID_Z)]);
+const GEAR_PIVOT = Object.freeze([toLocalX(S(183)), toLocalY(S(30)), toLocalZ(MID_Z)]);
+const SIGN_PIVOT = Object.freeze([toLocalX(MID + 26), toLocalY(FLOOR1_TOP + 44), toLocalZ(D + 10)]);
+const VANE_PIVOT = Object.freeze([toLocalX(MID), toLocalY(S(118)), toLocalZ(MID_Z)]);
 
 export const kineticParts = Object.freeze([
   Object.freeze({
@@ -243,11 +236,11 @@ export const furnishingMeta = Object.freeze({
   stories: 2,
   floors: 2,
   interactionSockets: Object.freeze([
-    mkSocket('sock_escapement_gear', 'control', '东翼黄铜擒纵齿轮传动轴', 183, 24, MID_Z, 0.9, 0),
-    mkSocket('sock_caliper_sign', 'control', '游标卡尺黄铜悬牌', MID + 20, FLOOR1_TOP + 26, D + 8, 0, 0.9),
-    mkSocket('sock_louver_vane', 'control', '锯齿天窗顶脊风速标', MID, 118, MID_Z, 0, 0.8),
-    mkSocket('sock_drafting_portal', 'door', '工程绘图厅主拱门', MID, FLOOR1_TOP + 14, D + 2, 0, 1.0),
-    mkSocket('sock_blueprint_plaque', 'text', '发条遗迹远征队测绘规章牌', MID - 22, FLOOR1_TOP + 18, D + 3, 0, 0.8),
+    mkSocket('sock_escapement_gear', 'control', '东翼黄铜擒纵齿轮传动轴', S(183), S(24), MID_Z, 0.9, 0),
+    mkSocket('sock_caliper_sign', 'control', '游标卡尺黄铜悬牌', MID + 26, FLOOR1_TOP + 33, D + 10, 0, 0.9),
+    mkSocket('sock_louver_vane', 'control', '锯齿天窗顶脊风速标', MID, S(118), MID_Z, 0, 0.8),
+    mkSocket('sock_drafting_portal', 'door', '工程绘图厅主拱门', MID, FLOOR1_TOP + 18, D + 3, 0, 1.0),
+    mkSocket('sock_blueprint_plaque', 'text', '发条遗迹远征队测绘规章牌', MID - 28, FLOOR1_TOP + 23, D + 4, 0, 0.8),
   ]),
 });
 
@@ -259,7 +252,7 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: GEAR_NODE,
       socket: 'sock_escapement_gear',
-      at: Object.freeze([toLocalX(183), toLocalY(24), toLocalZ(MID_Z)]),
+      at: Object.freeze([toLocalX(S(183)), toLocalY(S(24)), toLocalZ(MID_Z)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -267,7 +260,7 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: SIGN_NODE,
       socket: 'sock_caliper_sign',
-      at: Object.freeze([toLocalX(MID + 20), toLocalY(FLOOR1_TOP + 26), toLocalZ(D + 8)]),
+      at: Object.freeze([toLocalX(MID + 26), toLocalY(FLOOR1_TOP + 33), toLocalZ(D + 10)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -275,128 +268,138 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: VANE_NODE,
       socket: 'sock_louver_vane',
-      at: Object.freeze([toLocalX(MID), toLocalY(118), toLocalZ(MID_Z)]),
+      at: Object.freeze([toLocalX(MID), toLocalY(S(118)), toLocalZ(MID_Z)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
       id: 'drafting_main_portal_door',
       kind: 'door',
       socket: 'sock_drafting_portal',
-      at: Object.freeze([toLocalX(MID), toLocalY(FLOOR1_TOP + 14), toLocalZ(D + 2)]),
+      at: Object.freeze([toLocalX(MID), toLocalY(FLOOR1_TOP + 18), toLocalZ(D + 3)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
       id: 'drafting_survey_charter_plaque',
       kind: 'text',
       socket: 'sock_blueprint_plaque',
-      at: Object.freeze([toLocalX(MID - 22), toLocalY(FLOOR1_TOP + 18), toLocalZ(D + 3)]),
+      at: Object.freeze([toLocalX(MID - 28), toLocalY(FLOOR1_TOP + 23), toLocalZ(D + 4)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
   ]),
 });
 
-function makeMasonry(baseHex, lightHex) {
-  return (x, y, z) => {
-    const course = Math.floor(y / 4);
-    const block = Math.floor((x + z + (course % 2) * 3) / 6);
-    const h = ((course * 37 + block * 17) & 7) / 7;
-    if (y % 4 === 0) return shadeColorHex(baseHex, 0.87);
-    return h > 0.5 ? shadeColorHex(lightHex, 0.94 + h * 0.08) : shadeColorHex(baseHex, 0.94 + h * 0.1);
-  };
-}
+function buildDraftingHall(g, pal, isFar, glassPanes) {
+  const IX0 = A + 5; // 41
+  const IX1 = B - 5; // 190
+  const IZ0 = C + 5; // 36
+  const IZ1 = D - 5; // 154
 
-function makeTimber(baseHex) {
-  return (x, y, z) => {
-    const grain = ((x * 5 + y * 13 + z * 7) & 7) / 7;
-    return shadeColorHex(baseHex, 0.9 + grain * 0.16);
-  };
-}
+  // 1. Grounded dark-granite foundation plinth & 1F floor slab (y = 0..2)
+  g.box(A - 4, 0, C - 4, B + 4, 2, D + 4, pal.granite);
+  g.box(A - 3, 3, C - 3, B + 3, 9, D + 3, pal.granite);
 
-function makeMetal(baseHex) {
-  return (x, y, z) => {
-    const sheen = ((x * 7 + y * 3 + z * 11) & 3) / 3;
-    return shadeColorHex(baseHex, 0.92 + sheen * 0.14);
-  };
-}
-
-function buildDraftingHall(g, pal, glassPanes) {
-  const IX0 = A + 4; // 32
-  const IX1 = B - 4; // 148
-  const IZ0 = C + 4; // 28
-  const IZ1 = D - 4; // 120
-
-  // 1. Grounded dark-granite foundation plinth & 1F floor slab (y = 0..1)
-  g.box(A - 3, 0, C - 3, B + 3, 1, D + 3, pal.granite(A, 0, C));
-  g.box(A - 2, 2, C - 2, B + 2, 7, D + 2, pal.granite(A, 4, C));
-
-  // 2. Main 2-story walls: warm firebrick Story 1 (y = 2..43) + pale ashlar Story 2 (y = 44..84)
-  g.box(A, 2, C, B, FLOOR2_TOP - 1, D, pal.firebrick(MID, 22, MID_Z));
-  g.box(A, FLOOR2_TOP, C, B, PLATE, D, pal.ashlar(MID, 62, MID_Z));
-  // Hollow Story 1 interior (y = 2..41)
+  // 2. Main 2-story walls: warm firebrick Story 1 + pale ashlar Story 2
+  g.box(A, 3, C, B, FLOOR2_TOP - 1, D, pal.firebrick);
+  g.box(A, FLOOR2_TOP, C, B, PLATE, D, pal.ashlar);
+  // Hollow Story 1 interior
   g.clearBox(IX0, FLOOR1_TOP, IZ0, IX1, FLOOR2_TOP - 3, IZ1);
-  // Story 2 floor slab (y = 42..43)
-  g.box(IX0, FLOOR2_TOP - 2, IZ0, IX1, FLOOR2_TOP - 1, IZ1, pal.walnut(MID, FLOOR2_TOP - 1, MID_Z));
-  // Hollow Story 2 interior (y = 44..83)
+  // Story 2 floor slab
+  g.box(IX0, FLOOR2_TOP - 2, IZ0, IX1, FLOOR2_TOP - 1, IZ1, pal.walnut);
+  // Hollow Story 2 interior
   g.clearBox(IX0, FLOOR2_TOP, IZ0, IX1, PLATE - 1, IZ1);
 
   // Riveted iron & red-copper I-beam pilasters across all 4 facades + belt girder
-  for (const [cx, cz] of [[A - 2, C - 2], [B - 2, C - 2], [A - 2, D - 2], [B - 2, D - 2]]) {
-    g.box(cx, 0, cz, cx + 4, PLATE + 2, cz + 4, pal.iron(cx, 24, cz));
+  for (const [cx, cz] of [[A - 3, C - 3], [B - 2, C - 3], [A - 3, D - 2], [B - 2, D - 2]]) {
+    g.box(cx, 0, cz, cx + 5, PLATE + 3, cz + 5, pal.iron);
   }
-  for (const bx of [A + 30, MID - 20, MID + 20, B - 30]) {
-    g.box(bx - 1, 0, D + 1, bx + 1, PLATE + 1, D + 3, pal.iron(bx, 24, D + 2));
-    g.box(bx - 1, 0, C - 3, bx + 1, PLATE + 1, C - 1, pal.iron(bx, 24, C - 2));
+  for (const bx of [A + 38, MID - 26, MID + 26, B - 38]) {
+    g.box(bx - 1, 0, D + 1, bx + 1, PLATE + 1, D + 4, pal.iron);
+    g.box(bx - 1, 0, C - 4, bx + 1, PLATE + 1, C - 1, pal.iron);
   }
-  for (const bz of [C + 26, MID_Z, D - 26]) {
-    g.box(A - 3, 0, bz - 1, A - 1, PLATE + 1, bz + 1, pal.iron(A - 2, 24, bz));
-    g.box(B + 1, 0, bz - 1, B + 3, PLATE + 1, bz + 1, pal.iron(B + 2, 24, bz));
+  for (const bz of [C + 33, MID_Z, D - 33]) {
+    g.box(A - 4, 0, bz - 1, A - 1, PLATE + 1, bz + 1, pal.iron);
+    g.box(B + 1, 0, bz - 1, B + 4, PLATE + 1, bz + 1, pal.iron);
   }
   // Copper-riveted belt girder strictly below FLOOR2_TOP + eave cornice
-  g.box(A - 2, FLOOR2_TOP - 3, C - 2, B + 2, FLOOR2_TOP - 1, D + 2, pal.copper(MID, FLOOR2_TOP - 2, D));
-  g.clearBox(IX0, FLOOR2_TOP - 3, IZ0, IX1, FLOOR2_TOP - 3, IZ1);
-  g.box(IX0, FLOOR2_TOP - 2, IZ0, IX1, FLOOR2_TOP - 1, IZ1, pal.walnut(MID, FLOOR2_TOP - 1, MID_Z));
-  g.box(A - 2, PLATE - 2, C - 2, B + 2, PLATE, D + 2, pal.iron(MID, PLATE - 1, D));
-  g.clearBox(IX0, PLATE - 2, IZ0, IX1, PLATE - 1, IZ1);
+  g.box(A - 3, FLOOR2_TOP - 4, C - 3, B + 3, FLOOR2_TOP - 1, D + 3, pal.copper);
+  g.clearBox(IX0, FLOOR2_TOP - 4, IZ0, IX1, FLOOR2_TOP - 3, IZ1);
+  g.box(IX0, FLOOR2_TOP - 2, IZ0, IX1, FLOOR2_TOP - 1, IZ1, pal.walnut);
+  g.box(A - 3, PLATE - 3, C - 3, B + 3, PLATE, D + 3, pal.iron);
+  g.clearBox(IX0, PLATE - 3, IZ0, IX1, PLATE - 1, IZ1);
+
+  // ArchitecturalRelief: stepped piers & relieving arches on 6.25cm facades
+  const fFront = wallFrame(g, 'front', D);
+  const fRear = wallFrame(g, 'rear', C);
+  const fLeft = wallFrame(g, 'left', A);
+
+  if (!isFar) {
+    for (const u of [A + 38, MID - 26, MID + 26, B - 38]) {
+      steppedPier(fFront, { center: u, base: 1, spring: FLOOR2_TOP - 4, half: 3, stone: pal.iron, trim: pal.copper });
+      steppedPier(fRear, { center: u, base: 1, spring: FLOOR2_TOP - 4, half: 3, stone: pal.iron, trim: pal.copper });
+    }
+    for (const u of [C + 33, D - 33]) {
+      steppedPier(fLeft, { center: u, base: 1, spring: FLOOR2_TOP - 4, half: 3, stone: pal.iron, trim: pal.copper });
+    }
+    // Copper-and-iron relieving arches over 2F central South & North drafting windows
+    archRing(fFront, {
+      center: MID,
+      spring: FLOOR2_TOP + 36,
+      radius: 8,
+      thickness: 2,
+      depth: 2,
+      stone: pal.copper,
+      joint: pal.brass,
+    });
+    for (const wx of [MID - 31, MID + 31]) {
+      archRing(fRear, {
+        center: wx,
+        spring: FLOOR2_TOP + 36,
+        radius: 8,
+        thickness: 2,
+        depth: 2,
+        stone: pal.copper,
+        joint: pal.brass,
+      });
+    }
+  }
 
   // 3. Walkable Continuous Walnut-and-Stone Staircase along North Interior Wall (West-to-East)
-  // 42 gentle steps (rise = 0.08m, tread = 0.16m), clear width = 16 cells (1.28m: z = IZ0..IZ0+15)
-  // Lower landing x = 32..47 (1.28m), steps x = 48..131, upper landing x = 132..148 (1.36m)
-  const SZ0 = IZ0; // 28
-  const SZ1 = IZ0 + 15; // 43
-  const STAIR_START_X = 48;
-  const STEPS = 42;
-  // Carve stairwell opening strictly over [SZ0..SZ1], x = 48..129 (Step 41 at x = 130..131 meets 2F slab flush!)
-  g.clearBox(STAIR_START_X - 4, FLOOR2_TOP - 4, SZ0, STAIR_START_X + (STEPS - 1) * 2 - 1, FLOOR2_TOP + 34, SZ1);
+  // 53 gentle steps (rise = 0.0625m, tread = 0.125m), clear width = 20 cells (1.25m)
+  const SZ0 = IZ0; // 36
+  const SZ1 = IZ0 + 19; // 55
+  const STAIR_START_X = 61;
+  const STEPS = 53;
+  // Carve stairwell opening strictly over [SZ0..SZ1], x = 61..164 (Step 52 at x = 165..166 meets 2F slab flush!)
+  g.clearBox(STAIR_START_X - 5, FLOOR2_TOP - 5, SZ0, STAIR_START_X + (STEPS - 1) * 2 - 1, FLOOR2_TOP + 44, SZ1);
   for (let s = 0; s < STEPS; s += 1) {
-    const topY = FLOOR1_TOP + s; // Step 0 top = 2 (surf y=3), Step 41 top = 43 (surf y=44 = FLOOR2_TOP)
+    const topY = FLOOR1_TOP + s;
     const x0 = STAIR_START_X + s * 2;
     const x1 = x0 + 1;
-    g.box(x0, 0, SZ0, x1, topY, SZ1, pal.granite(x0, topY, SZ0));
-    g.box(x0, topY, SZ0, x1, topY, SZ1, pal.walnut(x0, topY, SZ0));
+    g.box(x0, 0, SZ0, x1, topY, SZ1, pal.granite);
+    g.box(x0, topY, SZ0, x1, topY, SZ1, pal.walnut);
   }
-  // 2F iron-and-brass stairwell balustrade seated solidly on 2F slab outside cutout (z = SZ1 + 1 .. SZ1 + 2)
-  g.box(STAIR_START_X - 2, FLOOR2_TOP, SZ1 + 1, STAIR_START_X + (STEPS - 1) * 2, FLOOR2_TOP + 9, SZ1 + 2, pal.iron(90, FLOOR2_TOP + 4, SZ1 + 1));
-  g.box(STAIR_START_X - 2, FLOOR2_TOP + 10, SZ1 + 1, STAIR_START_X + (STEPS - 1) * 2, FLOOR2_TOP + 10, SZ1 + 2, pal.brass(90, FLOOR2_TOP + 10, SZ1 + 1));
+  // 2F iron-and-brass stairwell balustrade seated solidly on 2F slab outside cutout
+  g.box(STAIR_START_X - 3, FLOOR2_TOP, SZ1 + 1, STAIR_START_X + (STEPS - 1) * 2, FLOOR2_TOP + 12, SZ1 + 3, pal.iron);
+  g.box(STAIR_START_X - 3, FLOOR2_TOP + 13, SZ1 + 1, STAIR_START_X + (STEPS - 1) * 2, FLOOR2_TOP + 13, SZ1 + 3, pal.brass);
 
   // 4. Signature Three-Bay Industrial Sawtooth Skylight Roof with Exposed Iron & Copper Trusses
-  // Three bays spanning North-to-South along Z: [C..C+33], [C+34..C+66], [C+67..D]
   const sawBays = [
-    { z0: C, z1: C + 33 },
-    { z0: C + 34, z1: C + 66 },
-    { z0: C + 67, z1: D },
+    { z0: C, z1: C + 42 },
+    { z0: C + 43, z1: C + 85 },
+    { z0: C + 86, z1: D },
   ];
-  const SAW_HEIGHT = 28; // Peaks at y = PLATE + 28 = 112 (8.96m)
+  const SAW_HEIGHT = 36; // Peaks at y = PLATE + 36 = 144 (9.00m)
   for (const bay of sawBays) {
     const spanZ = bay.z1 - bay.z0;
-    // Vertical North-facing daylight clerestory truss frame at z = bay.z0 .. bay.z0 + 2
-    g.box(A, PLATE, bay.z0, B, PLATE + SAW_HEIGHT, bay.z0 + 2, pal.iron(MID, PLATE + 14, bay.z0));
+    // Vertical North-facing daylight clerestory truss frame
+    g.box(A, PLATE, bay.z0, B, PLATE + SAW_HEIGHT, bay.z0 + 3, pal.iron);
     // Carve 4 wide skylight glazing bays in each vertical sawtooth face & seat glassPanes flush
-    for (const wx of [A + 18, A + 46, B - 46, B - 18]) {
-      g.clearBox(wx - 10, PLATE + 4, bay.z0 - 1, wx + 9, PLATE + SAW_HEIGHT - 3, bay.z0 + 3);
+    for (const wx of [A + 23, A + 59, B - 59, B - 23]) {
+      g.clearBox(wx - 13, PLATE + 5, bay.z0 - 1, wx + 12, PLATE + SAW_HEIGHT - 4, bay.z0 + 4);
       glassPanes.push(
         Object.freeze({
-          position: Object.freeze([toLocalX(wx), toLocalY(PLATE + 4 + (SAW_HEIGHT - 6) * 0.5), toLocalZ(bay.z0 + 1)]),
-          size: Object.freeze([+(20 * VS).toFixed(4), +((SAW_HEIGHT - 6) * VS).toFixed(4)]),
+          position: Object.freeze([toLocalX(wx), toLocalY(PLATE + 5 + (SAW_HEIGHT - 8) * 0.5), toLocalZ(bay.z0 + 1.5)]),
+          size: Object.freeze([+(26 * VS).toFixed(4), +((SAW_HEIGHT - 8) * VS).toFixed(4)]),
           rotation: Object.freeze([0, 0, 0]),
           tint: 0xbce6f2,
           opacity: 0.34,
@@ -407,111 +410,113 @@ function buildDraftingHall(g, pal, glassPanes) {
     for (let s = 0; s <= spanZ; s += 1) {
       const rz = bay.z0 + s;
       const ry = PLATE + Math.round(((spanZ - s) / spanZ) * SAW_HEIGHT);
-      g.box(A - 2, ry - 1, rz, B + 2, ry + 1, rz, pal.verdigris(MID, ry, rz));
+      g.box(A - 3, ry - 1, rz, B + 3, ry + 1, rz, pal.verdigris);
       // Solid West & East gable triangular endwalls closing each sawtooth bay
-      g.box(A, PLATE, rz, A + 2, ry, rz, pal.ashlar(A, ry, rz));
-      g.box(B - 2, PLATE, rz, B, ry, rz, pal.ashlar(B, ry, rz));
+      g.box(A, PLATE, rz, A + 3, ry, rz, pal.ashlar);
+      g.box(B - 3, PLATE, rz, B, ry, rz, pal.ashlar);
     }
     // Copper ridge flashing at sawtooth crest
-    g.box(A - 2, PLATE + SAW_HEIGHT + 1, bay.z0, B + 2, PLATE + SAW_HEIGHT + 2, bay.z0 + 2, pal.copper(MID, PLATE + SAW_HEIGHT + 1, bay.z0));
+    g.box(A - 3, PLATE + SAW_HEIGHT + 1, bay.z0, B + 3, PLATE + SAW_HEIGHT + 3, bay.z0 + 3, pal.copper);
   }
-  // Exposed interior riveted iron-and-copper ceiling tie trusses spanning A..B at y = PLATE - 1
-  for (const tz of [C + 33, C + 66]) {
-    g.box(A + 2, PLATE - 2, tz - 1, B - 2, PLATE, tz + 1, pal.copper(MID, PLATE - 1, tz));
+  // Exposed interior riveted iron-and-copper ceiling tie trusses
+  for (const tz of [C + 42, C + 85]) {
+    g.box(A + 3, PLATE - 3, tz - 1, B - 3, PLATE, tz + 1, pal.copper);
   }
 
-  // 5. Asymmetric East (+X) Verdigris-Roofed Brass-Cogwheel Annex Ear-Hall (x = B..180, z = C+18..D-18)
-  const EX1 = 180;
-  const EZ0 = C + 18; // 42
-  const EZ1 = D - 18; // 106
-  g.box(B, 0, EZ0 - 2, EX1 + 2, 1, EZ1 + 2, pal.granite(166, 0, MID_Z));
-  g.box(B, 2, EZ0, EX1, 56, EZ1, pal.firebrick(166, 28, MID_Z));
-  g.clearBox(B - 2, FLOOR1_TOP, EZ0 + 4, EX1 - 4, 52, EZ1 - 4);
-  // Sloped verdigris lean-to roof over East annex (bonded into East wall at B)
-  for (let s = 0; s <= EX1 - B + 2; s += 1) {
+  // 5. Asymmetric East (+X) Verdigris-Roofed Brass-Cogwheel Annex Ear-Hall
+  const EX1 = S(180); // 230
+  const EZ0 = C + 23; // 54
+  const EZ1 = D - 23; // 136
+  g.box(B, 0, EZ0 - 3, EX1 + 3, 2, EZ1 + 3, pal.granite);
+  g.box(B, 3, EZ0, EX1, S(56), EZ1, pal.firebrick);
+  g.clearBox(B - 3, FLOOR1_TOP, EZ0 + 5, EX1 - 5, S(52), EZ1 - 5);
+  // Sloped verdigris lean-to roof over East annex
+  for (let s = 0; s <= EX1 - B + 3; s += 1) {
     const rx = B + s;
-    const ry = 70 - Math.floor((s / (EX1 - B + 2)) * 14);
-    g.box(rx, ry, EZ0 - 2, rx, ry + 1, EZ1 + 2, pal.verdigris(rx, ry, MID_Z));
-    g.box(rx, 56, EZ0, rx, ry, EZ0 + 2, pal.ashlar(rx, ry, EZ0));
-    g.box(rx, 56, EZ1 - 2, rx, ry, EZ1, pal.ashlar(rx, ry, EZ1));
+    const ry = S(70) - Math.floor((s / (EX1 - B + 3)) * 18);
+    g.box(rx, ry, EZ0 - 3, rx, ry + 1, EZ1 + 3, pal.verdigris);
+    g.box(rx, S(56), EZ0, rx, ry, EZ0 + 3, pal.ashlar);
+    g.box(rx, S(56), EZ1 - 3, rx, ry, EZ1, pal.ashlar);
   }
-  // Dry-masonry blueprint rinsing stone trough inside East annex courtyard side (zero static water voxels)
-  g.box(EX1 - 12, 0, EZ1 + 3, EX1 - 2, 8, EZ1 + 13, pal.granite(EX1 - 7, 4, EZ1 + 8));
-  g.clearBox(EX1 - 10, 3, EZ1 + 5, EX1 - 4, 8, EZ1 + 11);
+  // Dry-masonry blueprint rinsing stone trough inside East annex courtyard side
+  g.box(EX1 - 15, 0, EZ1 + 4, EX1 - 3, 10, EZ1 + 17, pal.granite);
+  g.clearBox(EX1 - 13, 4, EZ1 + 6, EX1 - 5, 10, EZ1 + 14);
 
   // Kinetic Submesh 1: Aged-Brass Escapement Cogwheel (`drafting_hall_escapement_gear`) on East annex wall
-  const gx = EX1 + 3; // 183
-  const gy = 30;
+  const gx = EX1 + 4; // 234
+  const gy = S(30); // 38
   const gz = MID_Z;
-  // Static iron drive shaft protruding from East annex wall (x = EX1..gx - 1)
-  g.box(EX1 - 1, gy - 2, gz - 2, gx - 1, gy + 2, gz + 2, pal.iron(EX1 + 1, gy, gz));
-  // Movable brass cogwheel hub, spokes, rim & gear teeth (touches shaft at gx - 1 -> zero detached cells)
-  g.box(gx - 1, gy - 3, gz - 3, gx + 1, gy + 3, gz + 3, pal.brass(gx, gy, gz), GEAR_NODE);
-  g.box(gx, gy - 11, gz - 1, gx, gy + 11, gz + 1, pal.iron(gx, gy, gz), GEAR_NODE);
-  g.box(gx, gy - 1, gz - 11, gx, gy + 1, gz + 11, pal.iron(gx, gy, gz), GEAR_NODE);
-  g.box(gx - 1, gy + 10, gz - 6, gx + 1, gy + 12, gz + 6, pal.brass(gx, gy + 11, gz), GEAR_NODE);
-  g.box(gx - 1, gy - 12, gz - 6, gx + 1, gy - 10, gz + 6, pal.brass(gx, gy - 11, gz), GEAR_NODE);
-  g.box(gx - 1, gy - 6, gz + 10, gx + 1, gy + 6, gz + 12, pal.brass(gx, gy, gz + 11), GEAR_NODE);
-  g.box(gx - 1, gy - 6, gz - 12, gx + 1, gy + 6, gz - 10, pal.brass(gx, gy, gz - 11), GEAR_NODE);
+  g.box(EX1 - 1, gy - 3, gz - 3, gx - 1, gy + 3, gz + 3, pal.iron);
+  g.box(gx - 1, gy - 4, gz - 4, gx + 1, gy + 4, gz + 4, pal.brass, GEAR_NODE);
+  g.box(gx, gy - 14, gz - 1, gx, gy + 14, gz + 1, pal.iron, GEAR_NODE);
+  g.box(gx, gy - 1, gz - 14, gx, gy + 1, gz + 14, pal.iron, GEAR_NODE);
+  g.box(gx - 1, gy + 13, gz - 8, gx + 1, gy + 15, gz + 8, pal.brass, GEAR_NODE);
+  g.box(gx - 1, gy - 15, gz - 8, gx + 1, gy - 13, gz + 8, pal.brass, GEAR_NODE);
+  g.box(gx - 1, gy - 8, gz + 13, gx + 1, gy + 8, gz + 15, pal.brass, GEAR_NODE);
+  g.box(gx - 1, gy - 8, gz - 15, gx + 1, gy + 8, gz - 13, pal.brass, GEAR_NODE);
   for (const sy of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      for (let k = 0; k < 5; k += 1) {
-        const py = gy + sy * (10 - k);
-        const pz = gz + sz * (6 + k);
-        g.box(gx - 1, py - 1, pz - 1, gx + 1, py + 1, pz + 1, pal.brass(gx, py, pz), GEAR_NODE);
+      for (let k = 0; k < 6; k += 1) {
+        const py = gy + sy * (13 - k);
+        const pz = gz + sz * (8 + k);
+        g.box(gx - 1, py - 1, pz - 1, gx + 1, py + 1, pz + 1, pal.brass, GEAR_NODE);
       }
     }
   }
 
   // 6. West (-X) Riveted Cast-Iron & Firebrick Heating Stove Chimney with Uninterrupted Hollow Flue
-  const WX0 = 14;
-  g.box(WX0, 0, MID_Z - 9, A, 46, MID_Z + 9, pal.firebrick(20, 22, MID_Z));
-  g.box(WX0 + 2, 47, MID_Z - 7, A, 96, MID_Z + 7, pal.firebrick(21, 70, MID_Z));
-  g.box(WX0 + 3, 97, MID_Z - 6, A, 134, MID_Z + 6, pal.iron(22, 114, MID_Z));
-  // Iron reinforcement bands & chimney crown
-  for (const by of [32, 64, 96, 128]) {
-    g.box(WX0 + 1, by, MID_Z - 8, A, by + 1, MID_Z + 8, pal.brass(20, by, MID_Z));
+  const WX0 = S(14); // 18
+  const chimTop = S(134); // 172
+  g.box(WX0, 0, MID_Z - 12, A, S(46), MID_Z + 12, pal.firebrick);
+  g.box(WX0 + 3, S(47), MID_Z - 9, A, S(96), MID_Z + 9, pal.firebrick);
+  g.box(WX0 + 4, S(97), MID_Z - 8, A, chimTop, MID_Z + 8, pal.iron);
+  for (const by of [S(32), S(64), S(96), S(128)]) {
+    g.box(WX0 + 1, by, MID_Z - 10, A, by + 2, MID_Z + 10, pal.brass);
   }
-  g.box(WX0 + 2, 132, MID_Z - 7, A, 134, MID_Z + 7, pal.iron(22, 133, MID_Z));
-  // True continuous hollow vertical through-flue (zero static fire/smoke)
-  g.clearBox(WX0 + 6, 8, MID_Z - 2, A - 4, 135, MID_Z + 2);
+  // Multi-tiered corbelled iron chimney crown
+  g.box(WX0 + 3, chimTop - 5, MID_Z - 9, A, chimTop - 3, MID_Z + 9, pal.copper);
+  g.box(WX0 + 2, chimTop - 2, MID_Z - 10, A, chimTop, MID_Z + 10, pal.iron);
+  // True continuous hollow vertical through-flue
+  g.clearBox(WX0 + 8, 10, MID_Z - 3, A - 5, chimTop + 2, MID_Z + 3);
 
-  // 7. Main South Drafting Portal (2.24m x 2.72m) & North Secondary Portal (1.60m x 2.40m)
-  const dx0 = MID - Math.floor(DOOR_W_CELLS / 2); // 76
-  const dx1 = MID + Math.floor(DOOR_W_CELLS / 2) - 1; // 103
-  const dy1 = FLOOR1_TOP + DOOR_H_CELLS - 1; // 35
-  // Grounded granite approach landing at y = 0..1
-  g.box(dx0 - 6, 0, D + 1, dx1 + 6, 1, D + 9, pal.granite(MID, 0, D + 5));
-  // Riveted iron & brass portal arch surround
-  g.box(dx0 - 4, 0, D + 1, dx0 - 1, dy1 + 5, D + 4, pal.iron(dx0, 16, D + 2));
-  g.box(dx1 + 1, 0, D + 1, dx1 + 4, dy1 + 5, D + 4, pal.iron(dx1, 16, D + 2));
-  g.box(dx0 - 5, dy1 + 1, D + 1, dx1 + 5, dy1 + 5, D + 4, pal.iron(MID, dy1 + 3, D + 2));
-  g.box(dx0 - 3, dy1 + 2, D + 4, dx1 + 3, dy1 + 4, D + 5, pal.brass(MID, dy1 + 3, D + 4));
-  // Unobstructed through-wall portal cutout
-  g.clearBox(dx0, FLOOR1_TOP, D - 5, dx1, dy1, D + 9);
+  // 7. Main South Drafting Portal & North Secondary Portal
+  const dx0 = MID - Math.floor(DOOR_W_CELLS / 2);
+  const dx1 = MID + Math.floor(DOOR_W_CELLS / 2) - 1;
+  const dy1 = FLOOR1_TOP + DOOR_H_CELLS - 1;
+  g.box(dx0 - 8, 0, D + 1, dx1 + 8, 2, D + 12, pal.granite);
+  g.box(dx0 - 5, 0, D + 1, dx0 - 1, dy1 + 6, D + 5, pal.iron);
+  g.box(dx1 + 1, 0, D + 1, dx1 + 5, dy1 + 6, D + 5, pal.iron);
+  g.box(dx0 - 6, dy1 + 1, D + 1, dx1 + 6, dy1 + 6, D + 5, pal.iron);
+  g.box(dx0 - 4, dy1 + 2, D + 5, dx1 + 4, dy1 + 5, D + 6, pal.brass);
+  g.clearBox(dx0, FLOOR1_TOP, D - 6, dx1, dy1, D + 12);
 
   // North secondary courtyard portal
   const rx0 = MID - Math.floor(REAR_DOOR_W_CELLS / 2);
   const rx1 = MID + Math.floor(REAR_DOOR_W_CELLS / 2) - 1;
   const ry1 = FLOOR1_TOP + REAR_DOOR_H_CELLS - 1;
-  g.box(rx0 - 4, 0, C - 7, rx1 + 4, 1, C - 1, pal.granite(MID, 0, C - 4));
-  g.box(rx0 - 3, 0, C - 3, rx0 - 1, ry1 + 4, C - 1, pal.iron(rx0, 14, C - 2));
-  g.box(rx1 + 1, 0, C - 3, rx1 + 3, ry1 + 4, C - 1, pal.iron(rx1, 14, C - 2));
-  g.box(rx0 - 4, ry1 + 1, C - 3, rx1 + 4, ry1 + 4, C - 1, pal.iron(MID, ry1 + 2, C - 2));
-  g.clearBox(rx0, FLOOR1_TOP, C - 7, rx1, ry1, C + 5);
+  g.box(rx0 - 5, 0, C - 9, rx1 + 5, 2, C - 1, pal.granite);
+  g.box(rx0 - 4, 0, C - 4, rx0 - 1, ry1 + 5, C - 1, pal.iron);
+  g.box(rx1 + 1, 0, C - 4, rx1 + 4, ry1 + 5, C - 1, pal.iron);
+  g.box(rx0 - 5, ry1 + 1, C - 4, rx1 + 5, ry1 + 5, C - 1, pal.iron);
+  g.clearBox(rx0, FLOOR1_TOP, C - 9, rx1, ry1, C + 6);
 
   // Survey charter brass plaque on South wall west of main portal
-  g.box(MID - 25, FLOOR1_TOP + 14, D + 1, MID - 19, FLOOR1_TOP + 22, D + 2, pal.brass(MID - 22, 18, D + 2));
+  g.box(MID - 32, FLOOR1_TOP + 18, D + 1, MID - 24, FLOOR1_TOP + 28, D + 3, pal.brass);
 
-  // 8. Through-Wall Recessed Windows (`rotation: [rx, ry, rz]`, numeric `tint`, zero `axis`)
+  // 8. Through-Wall Recessed Windows with Deep Sills & Riveted Iron Mullions
   const carveWindowNS = (cx, wy0, wCells, hCells, zWall, isSouth) => {
     const hw = Math.floor(wCells / 2);
     const x0 = cx - hw;
     const x1 = cx + hw - 1;
     const y1 = wy0 + hCells - 1;
-    g.box(x0 - 1, wy0 - 2, isSouth ? zWall : zWall - 2, x1 + 1, wy0 - 1, isSouth ? zWall + 2 : zWall, pal.iron(cx, wy0, zWall));
-    g.box(x0 - 1, y1 + 1, isSouth ? zWall : zWall - 2, x1 + 1, y1 + 2, isSouth ? zWall + 2 : zWall, pal.copper(cx, y1 + 1, zWall));
-    g.clearBox(x0, wy0, zWall - 3, x1, y1, zWall + 3);
+    g.box(x0 - 2, wy0 - 3, isSouth ? zWall : zWall - 3, x1 + 2, wy0 - 1, isSouth ? zWall + 3 : zWall, pal.iron);
+    g.box(x0 - 2, y1 + 1, isSouth ? zWall : zWall - 3, x1 + 2, y1 + 3, isSouth ? zWall + 3 : zWall, pal.copper);
+    g.clearBox(x0, wy0, zWall - 4, x1, y1, zWall + 4);
+    if (!isFar) {
+      const ym = Math.round((wy0 + y1) * 0.5);
+      g.box(cx, wy0, zWall, cx, y1, zWall, pal.iron);
+      g.box(x0, ym, zWall, x1, ym, zWall, pal.iron);
+    }
     const glassZ = isSouth ? zWall - 0.5 : zWall + 1.5;
     glassPanes.push(
       Object.freeze({
@@ -529,9 +534,14 @@ function buildDraftingHall(g, pal, glassPanes) {
     const z0 = cz - hw;
     const z1 = cz + hw - 1;
     const y1 = wy0 + hCells - 1;
-    g.box(isEast ? xWall : xWall - 2, wy0 - 2, z0 - 1, isEast ? xWall + 2 : xWall, wy0 - 1, z1 + 1, pal.iron(xWall, wy0, cz));
-    g.box(isEast ? xWall : xWall - 2, y1 + 1, z0 - 1, isEast ? xWall + 2 : xWall, y1 + 2, z1 + 1, pal.copper(xWall, y1 + 1, cz));
-    g.clearBox(xWall - 3, wy0, z0, xWall + 3, y1, z1);
+    g.box(isEast ? xWall : xWall - 3, wy0 - 3, z0 - 2, isEast ? xWall + 3 : xWall, wy0 - 1, z1 + 2, pal.iron);
+    g.box(isEast ? xWall : xWall - 3, y1 + 1, z0 - 2, isEast ? xWall + 3 : xWall, y1 + 3, z1 + 2, pal.copper);
+    g.clearBox(xWall - 4, wy0, z0, xWall + 4, y1, z1);
+    if (!isFar) {
+      const ym = Math.round((wy0 + y1) * 0.5);
+      g.box(xWall, wy0, cz, xWall, y1, cz, pal.iron);
+      g.box(xWall, ym, z0, xWall, ym, z1, pal.iron);
+    }
     const glassX = isEast ? xWall - 0.5 : xWall + 1.5;
     glassPanes.push(
       Object.freeze({
@@ -545,58 +555,53 @@ function buildDraftingHall(g, pal, glassPanes) {
   };
 
   // South windows (1F flanking portal + 2F across facade)
-  for (const wx of [A + 15, A + 38, B - 38, B - 15]) {
-    carveWindowNS(wx, FLOOR1_TOP + 12, 10, 16, D, true);
+  for (const wx of [A + 19, A + 49, B - 49, B - 19]) {
+    carveWindowNS(wx, FLOOR1_TOP + 15, 13, 20, D, true);
   }
-  for (const wx of [A + 15, A + 38, MID, B - 38, B - 15]) {
-    carveWindowNS(wx, FLOOR2_TOP + 10, 10, 18, D, true);
+  for (const wx of [A + 19, A + 49, MID, B - 49, B - 19]) {
+    carveWindowNS(wx, FLOOR2_TOP + 13, 13, 23, D, true);
   }
   // North windows (1F flanking rear portal + 2F across facade)
-  for (const wx of [A + 15, B - 15]) {
-    carveWindowNS(wx, FLOOR1_TOP + 12, 10, 16, C, false);
+  for (const wx of [A + 19, B - 19]) {
+    carveWindowNS(wx, FLOOR1_TOP + 15, 13, 20, C, false);
   }
-  for (const wx of [A + 15, MID - 24, MID + 24, B - 15]) {
-    carveWindowNS(wx, FLOOR2_TOP + 10, 10, 18, C, false);
+  for (const wx of [A + 19, MID - 31, MID + 31, B - 19]) {
+    carveWindowNS(wx, FLOOR2_TOP + 13, 13, 23, C, false);
   }
   // West windows (flanking stove chimney on 1F & 2F)
-  for (const wz of [C + 16, D - 16]) {
-    carveWindowEW(wz, FLOOR1_TOP + 12, 10, 16, A, false);
-    carveWindowEW(wz, FLOOR2_TOP + 10, 10, 18, A, false);
+  for (const wz of [C + 20, D - 20]) {
+    carveWindowEW(wz, FLOOR1_TOP + 15, 13, 20, A, false);
+    carveWindowEW(wz, FLOOR2_TOP + 13, 13, 23, A, false);
   }
 
   // 9. Real Voxel Iron Banner Crossbars & Wall Brackets Supporting All 4 `clothParts`
-  for (const bx of [A + 30, B - 30]) {
-    g.box(bx - 5, FLOOR2_TOP + 34, D + 4, bx + 5, FLOOR2_TOP + 35, D + 5, pal.iron(bx, FLOOR2_TOP + 34, D + 4));
-    g.box(bx - 4, FLOOR2_TOP + 34, D, bx - 4, FLOOR2_TOP + 35, D + 4, pal.iron(bx - 4, FLOOR2_TOP + 34, D + 2));
-    g.box(bx + 4, FLOOR2_TOP + 34, D, bx + 4, FLOOR2_TOP + 35, D + 4, pal.iron(bx + 4, FLOOR2_TOP + 34, D + 2));
+  for (const bx of [A + 38, B - 38]) {
+    g.box(bx - 6, FLOOR2_TOP + 43, D + 5, bx + 6, FLOOR2_TOP + 45, D + 6, pal.iron);
+    g.box(bx - 5, FLOOR2_TOP + 43, D, bx - 5, FLOOR2_TOP + 45, D + 5, pal.iron);
+    g.box(bx + 5, FLOOR2_TOP + 43, D, bx + 5, FLOOR2_TOP + 45, D + 5, pal.iron);
 
-    g.box(bx - 5, FLOOR2_TOP + 34, C - 5, bx + 5, FLOOR2_TOP + 35, C - 4, pal.iron(bx, FLOOR2_TOP + 34, C - 4));
-    g.box(bx - 4, FLOOR2_TOP + 34, C - 4, bx - 4, FLOOR2_TOP + 35, C, pal.iron(bx - 4, FLOOR2_TOP + 34, C - 2));
-    g.box(bx + 4, FLOOR2_TOP + 34, C - 4, bx + 4, FLOOR2_TOP + 35, C, pal.iron(bx + 4, FLOOR2_TOP + 34, C - 2));
+    g.box(bx - 6, FLOOR2_TOP + 43, C - 6, bx + 6, FLOOR2_TOP + 45, C - 5, pal.iron);
+    g.box(bx - 5, FLOOR2_TOP + 43, C - 5, bx - 5, FLOOR2_TOP + 45, C, pal.iron);
+    g.box(bx + 5, FLOOR2_TOP + 43, C - 5, bx + 5, FLOOR2_TOP + 45, C, pal.iron);
   }
 
   // 10. Kinetic Submeshes 2 & 3 (100% bonded to static brackets/masts -> zero detached cells)
-  // Kinetic 2: Cantilevered Aged-Brass Vernier Caliper Signpost (`drafting_hall_caliper_sign`) on South pilaster MID + 20
-  const sgx = MID + 20;
-  const sgy = FLOOR1_TOP + 34;
-  // Static iron bracket arm protruding from South pilaster (z = D..D + 11)
-  g.box(sgx - 1, sgy, D + 1, sgx + 1, sgy + 1, D + 11, pal.iron(sgx, sgy, D + 6));
-  g.box(sgx - 1, sgy - 4, D + 1, sgx + 1, sgy, D + 3, pal.iron(sgx, sgy - 2, D + 2));
-  // Movable brass vernier caliper sign hanging from iron arm (touches sgy -> zero detached cells)
-  g.box(sgx, sgy - 2, D + 5, sgx, sgy, D + 5, pal.iron(sgx, sgy - 1, D + 5), SIGN_NODE);
-  g.box(sgx, sgy - 2, D + 10, sgx, sgy, D + 10, pal.iron(sgx, sgy - 1, D + 10), SIGN_NODE);
-  g.box(sgx - 1, sgy - 9, D + 4, sgx + 1, sgy - 3, D + 11, pal.brass(sgx, sgy - 6, D + 8), SIGN_NODE);
-  g.box(sgx - 1, sgy - 7, D + 6, sgx + 1, sgy - 5, D + 9, pal.iron(sgx, sgy - 6, D + 8), SIGN_NODE);
+  const sgx = MID + 26;
+  const sgy = FLOOR1_TOP + 44;
+  g.box(sgx - 1, sgy, D + 1, sgx + 1, sgy + 2, D + 14, pal.iron);
+  g.box(sgx - 1, sgy - 5, D + 1, sgx + 1, sgy, D + 4, pal.iron);
+  g.box(sgx, sgy - 3, D + 6, sgx, sgy, D + 6, pal.iron, SIGN_NODE);
+  g.box(sgx, sgy - 3, D + 13, sgx, sgy, D + 13, pal.iron, SIGN_NODE);
+  g.box(sgx - 1, sgy - 12, D + 5, sgx + 1, sgy - 4, D + 14, pal.brass, SIGN_NODE);
+  g.box(sgx - 1, sgy - 9, D + 8, sgx + 1, sgy - 6, D + 12, pal.iron, SIGN_NODE);
 
-  // Kinetic 3: Rooftop Brass Anemometer / Louver Vane (`drafting_hall_louver_vane`) atop central sawtooth crest
+  // Kinetic 3: Rooftop Brass Anemometer / Louver Vane (`drafting_hall_louver_vane`)
   const vz = sawBays[1].z0 + 1;
-  const vyBase = PLATE + SAW_HEIGHT + 2; // 114
-  // Static iron mast rising from central sawtooth copper ridge
-  g.box(MID, vyBase, vz, MID, vyBase + 4, vz, pal.iron(MID, vyBase + 2, vz));
-  // Movable brass anemometer cross-arm & vane seated on mast (touches vyBase + 4 -> zero detached cells)
-  g.box(MID, vyBase + 4, vz, MID, vyBase + 8, vz, pal.brass(MID, vyBase + 6, vz), VANE_NODE);
-  g.box(MID - 5, vyBase + 6, vz, MID + 5, vyBase + 7, vz, pal.brass(MID, vyBase + 6, vz), VANE_NODE);
-  g.box(MID, vyBase + 6, vz - 5, MID, vyBase + 7, vz + 5, pal.brass(MID, vyBase + 6, vz), VANE_NODE);
+  const vyBase = PLATE + SAW_HEIGHT + 3; // 147
+  g.box(MID, vyBase, vz, MID, vyBase + 5, vz, pal.iron);
+  g.box(MID, vyBase + 5, vz, MID, vyBase + 10, vz, pal.brass, VANE_NODE);
+  g.box(MID - 6, vyBase + 8, vz, MID + 6, vyBase + 9, vz, pal.brass, VANE_NODE);
+  g.box(MID, vyBase + 8, vz - 6, MID, vyBase + 9, vz + 6, pal.brass, VANE_NODE);
 }
 
 function alignBuffersGroundZero(handle) {
@@ -659,25 +664,27 @@ function bindNamedKineticNodes(handle) {
 }
 
 export function build(id = entryId, ctx = {}) {
+  const lodLevel = ctx?.lodLevel ?? ctx?.lod ?? 0;
+  const isFar = lodLevel >= 1;
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
   const pal = {
-    granite: makeMasonry(0x45494f, 0x5c6169),
-    firebrick: makeMasonry(0x8a4836, 0xa35a44),
-    ashlar: makeMasonry(0xc8bfb0, 0xdcd4c6),
-    walnut: makeTimber(0x5c3c24),
-    verdigris: makeMasonry(0x4d7e73, 0x62998c),
-    iron: makeMetal(0x363b42),
-    copper: makeMetal(0xb5653b),
-    brass: makeMetal(0xc9963e),
+    granite: paint('ashlar', 0x45494f),
+    firebrick: paint('ashlar', 0x8a4836),
+    ashlar: paint('ashlar', 0xc8bfb0),
+    walnut: paint('timber', 0x5c3c24),
+    verdigris: paint('tile', 0x4d7e73),
+    iron: paint('metal', 0x363b42),
+    copper: paint('metal', 0xb5653b),
+    brass: paint('metal', 0xc9963e),
   };
 
   const glassPanes = [];
-  buildDraftingHall(g, pal, glassPanes);
+  buildDraftingHall(g, pal, isFar, glassPanes);
 
   // 4 Expedition Survey Banners hung directly beneath real voxel iron crossbars
   const clothParts = Object.freeze([
     Object.freeze({
-      position: Object.freeze([toLocalX(A + 30), toLocalY(FLOOR2_TOP + 22), toLocalZ(D + 4.5)]),
+      position: Object.freeze([toLocalX(A + 38), toLocalY(FLOOR2_TOP + 28), toLocalZ(D + 5.8)]),
       size: Object.freeze([0.8, 1.92]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0x254b6e,
@@ -686,7 +693,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.2,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(B - 30), toLocalY(FLOOR2_TOP + 22), toLocalZ(D + 4.5)]),
+      position: Object.freeze([toLocalX(B - 38), toLocalY(FLOOR2_TOP + 28), toLocalZ(D + 5.8)]),
       size: Object.freeze([0.8, 1.92]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0x254b6e,
@@ -695,7 +702,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 1.5,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(A + 30), toLocalY(FLOOR2_TOP + 22), toLocalZ(C - 4.5)]),
+      position: Object.freeze([toLocalX(A + 38), toLocalY(FLOOR2_TOP + 28), toLocalZ(C - 5.8)]),
       size: Object.freeze([0.8, 1.92]),
       rotation: Object.freeze([0, +(Math.PI).toFixed(6), 0]),
       tint: 0x8f4e28,
@@ -704,7 +711,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.8,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(B - 30), toLocalY(FLOOR2_TOP + 22), toLocalZ(C - 4.5)]),
+      position: Object.freeze([toLocalX(B - 38), toLocalY(FLOOR2_TOP + 28), toLocalZ(C - 5.8)]),
       size: Object.freeze([0.8, 1.92]),
       rotation: Object.freeze([0, +(Math.PI).toFixed(6), 0]),
       tint: 0x8f4e28,
@@ -715,7 +722,7 @@ export function build(id = entryId, ctx = {}) {
   ]);
 
   ctx.inspectGrid?.(g, 'root');
-  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
+  const effectiveCtx = { ...ctx, lodLevel };
   const handle = finish(id, g, effectiveCtx, {
     roughness: 0.8,
     metalness: 0.22,

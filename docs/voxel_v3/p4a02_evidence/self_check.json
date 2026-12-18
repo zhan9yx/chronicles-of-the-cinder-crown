@@ -1,0 +1,97 @@
+{
+  "wave": "P4A02",
+  "session": "S4N_PHASE4",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c9_blp_antiquarian_tome_branch",
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_antiquarian_tome_branch.js",
+      "ok": true,
+      "lod0Vertices": 182016,
+      "lod1Vertices": 78568,
+      "groundOffsetY": 0,
+      "distinctColorCount": 57,
+      "atomicSpecOk": null,
+      "geo": {
+        "doors": 1,
+        "levels": [
+          0,
+          3
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_blp_brickoven_bakery_branch",
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_brickoven_bakery_branch.js",
+      "ok": true,
+      "lod0Vertices": 160208,
+      "lod1Vertices": 71452,
+      "groundOffsetY": 0,
+      "distinctColorCount": 37,
+      "atomicSpecOk": null,
+      "geo": {
+        "doors": 3,
+        "levels": [
+          0.625,
+          3.75
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_blp_corner_horology_branch",
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_corner_horology_branch.js",
+      "ok": true,
+      "lod0Vertices": 190280,
+      "lod1Vertices": 93776,
+      "groundOffsetY": 0,
+      "distinctColorCount": 34,
+      "atomicSpecOk": null,
+      "geo": {
+        "doors": 2,
+        "levels": [
+          0.5,
+          4,
+          7.5
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_blp_deepwell_outpost_stockade",
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_deepwell_outpost_stockade.js",
+      "ok": true,
+      "lod0Vertices": 139036,
+      "lod1Vertices": 65736,
+      "groundOffsetY": 0,
+      "distinctColorCount": 38,
+      "atomicSpecOk": null,
+      "geo": {
+        "doors": 1,
+        "levels": [
+          0.875,
+          2.875,
+          5.375
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

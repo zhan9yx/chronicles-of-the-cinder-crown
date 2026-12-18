@@ -1,0 +1,30 @@
+{
+  "wave": "U1A07",
+  "entries": [
+    {
+      "id": "c3_gh_bld_shiprib_cantilever_sailor_inn",
+      "modulePath": "src/content/packs/cultures/kingdom_greyharbor_south/p3b_c3_gh_bld_shiprib_cantilever_sailor_inn.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c3_it_bld_crenellated_signal_watchhouse",
+      "modulePath": "src/content/packs/cultures/marches_ironthorn/p3b_c3_it_bld_crenellated_signal_watchhouse.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c3_it_bld_smoked_larch_pelt_storehouse",
+      "modulePath": "src/content/packs/cultures/marches_ironthorn/p5b_smoked_larch_pelt_storehouse.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c3_pi_bld_palm_thatch_pearl_diver_lodge",
+      "modulePath": "src/content/packs/cultures/pelagic_eight_isles/p3b_c3_pi_bld_palm_thatch_pearl_diver_lodge.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c4_as_bld_celestial_sundial_scriptorium",
+      "modulePath": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p3b_c4_as_bld_celestial_sundial_scriptorium.js",
+      "voxelSizeMeters": 0.0625
+    }
+  ]
+}

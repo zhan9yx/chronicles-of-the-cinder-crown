@@ -1,0 +1,31 @@
+{
+  "wave": "LAB24",
+  "track": "D",
+  "baselineRef": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "entries": [
+    {
+      "id": "c9_blp_seaview_tavern_branch",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_seaview_tavern_branch.js",
+      "packDir": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints",
+      "note": "补paint"
+    },
+    {
+      "id": "c9_blp_vineyard_estate_manor",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_vineyard_estate_manor.js",
+      "packDir": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints",
+      "note": "补paint"
+    },
+    {
+      "id": "c9_blp_waterwheel_smithy_branch",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_waterwheel_smithy_branch.js",
+      "packDir": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints",
+      "note": "补paint"
+    },
+    {
+      "id": "c9_blp_windmill_granary_estate",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_windmill_granary_estate.js",
+      "packDir": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints",
+      "note": "补paint"
+    }
+  ]
+}

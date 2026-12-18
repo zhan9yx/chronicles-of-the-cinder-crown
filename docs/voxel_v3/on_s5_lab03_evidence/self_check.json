@@ -1,0 +1,45 @@
+{
+  "wave": "LAB03",
+  "track": "D",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c9_dws_str_echo_resonance_seal_pillar",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la39_echo_resonance_seal_pillar.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "usesCoarsePaint": true,
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la39_echo_resonance_seal_pillar.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c9_dws_str_fissure_glimmer_door",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la39_fissure_glimmer_door.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la39_fissure_glimmer_door.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=1) |   WARN  [colors_below_floor]: Unique vertex colors 1447 below recommended floor 2000"
+    },
+    {
+      "id": "c9_dws_str_inverted_spire_span",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la39_inverted_spire_span.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "usesCoarsePaint": true,
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la39_inverted_spire_span.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c9_dws_str_precursor_wayfinder_stele",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la39_precursor_wayfinder_stele.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "usesCoarsePaint": true,
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la39_precursor_wayfinder_stele.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    }
+  ]
+}

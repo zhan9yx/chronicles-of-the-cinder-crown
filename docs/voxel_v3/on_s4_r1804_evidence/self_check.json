@@ -1,0 +1,83 @@
+{
+  "wave": "R1804",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c5_civ_carillon_astronomic_clocktower",
+      "section": "B_R18",
+      "relPath": "src/content/packs/buildings_civic/r18_c5_civ_carillon_astronomic_clocktower.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 325772,
+      "vertsLod1": 113492,
+      "uniqueColors": 2691,
+      "sizeM": [
+        9.625,
+        18.375,
+        10.25
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c5_civ_masonry_sewer_sluice_gate_vault",
+      "section": "B_R18",
+      "relPath": "src/content/packs/buildings_civic/r18_c5_civ_masonry_sewer_sluice_gate_vault.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 210740,
+      "vertsLod1": 100648,
+      "uniqueColors": 3904,
+      "sizeM": [
+        10.625,
+        10.375,
+        9.438
+      ],
+      "bboxDevPct": 0.4,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c5_civ_twin_turret_portcullis_gatehouse",
+      "section": "B_R18",
+      "relPath": "src/content/packs/buildings_civic/r18_c5_civ_twin_turret_portcullis_gatehouse.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 333172,
+      "vertsLod1": 137404,
+      "uniqueColors": 3670,
+      "sizeM": [
+        14.563,
+        14,
+        7.438
+      ],
+      "bboxDevPct": 4.63,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c8_war_beacon_signal_tower",
+      "section": "B_R18",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/r18_c8_war_beacon_signal_tower.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 123252,
+      "vertsLod1": 58544,
+      "uniqueColors": 3127,
+      "sizeM": [
+        7.625,
+        14.375,
+        8.375
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    }
+  ]
+}

@@ -32,7 +32,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c3_as_bld_alabaster_zenith_observatory';
@@ -248,18 +249,20 @@ export const interiorMeta = Object.freeze({
  * Clean Course-Banded Material Painters (Low-Noise Greedy-Mesh Friendly)
  * ========================================================================== */
 
-function alabasterCourse(x, y) {
-  const row = Math.floor(y / 8);
-  if (y % 8 === 0) return PAL.alabasterShade;
-  return (row & 1) === 0 ? PAL.alabasterBright : PAL.alabasterMid;
+const P_ALABASTER = paint('ashlar', PAL.alabasterBright); // zenith_alabaster_masonry
+const P_PLINTH = paint('ashlar', PAL.plinthMid); // blue_slate_plinth
+const P_SLATE_ROOF = paint('tile', PAL.indigoTile); // indigo_astral_slate_roof
+
+function alabasterCourse(x, y, z = 0) {
+  return P_ALABASTER(x, y, z);
 }
 
-function plinthCourse(x, y) {
-  return (Math.floor(y / 6) & 1) === 0 ? PAL.plinthDeep : PAL.plinthMid;
+function plinthCourse(x, y, z = 0) {
+  return P_PLINTH(x, y, z);
 }
 
-function slateRoofCourse(x, y) {
-  return (Math.floor(y / 4) & 1) === 0 ? PAL.indigoSlate : PAL.indigoTile;
+function slateRoofCourse(x, y, z = 0) {
+  return P_SLATE_ROOF(x, y, z);
 }
 
 function fillOctagonY(g, cx, cz, r, y0, y1, colorFn, mat) {

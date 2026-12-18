@@ -1,5 +1,10 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+const qPaint = (kind, hex, step = 8) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+};
 
 export const entryId = 'c9_dws_enc_subterranean_moss_conservatory';
 
@@ -23,20 +28,20 @@ const MID_Y = 48;
 const PLATE = 84;
 
 const PALETTE = Object.freeze({
-  mossStoneDark: 0x454e48,
-  mossStoneMid: 0x5c685e,
-  mossStoneLight: 0x7b887a,
-  mossStoneCap: 0x9aa694,
-  mossPatchDark: 0x2f5936,
-  mossPatchMid: 0x457d42,
-  mossPatchBright: 0x6ba653,
-  loamSoil: 0x3d3024,
-  ironDark: 0x262d30,
-  ironMid: 0x3b454a,
-  bronzePatina: 0x4a7365,
-  bronzeTrim: 0xa68549,
-  timberBench: 0x6b4c35,
-  terracotta: 0xa85b3b,
+  mossStoneDark: qPaint('ashlar', 0x454e48, 8),
+  mossStoneMid: qPaint('ashlar', 0x5c685e, 8),
+  mossStoneLight: qPaint('ashlar', 0x7b887a, 8),
+  mossStoneCap: qPaint('ashlar', 0x9aa694, 8),
+  mossPatchDark: qPaint('fur', 0x2f5936, 8),
+  mossPatchMid: qPaint('fur', 0x457d42, 8),
+  mossPatchBright: qPaint('fur', 0x6ba653, 8),
+  loamSoil: qPaint('plaster', 0x3d3024, 8),
+  ironDark: qPaint('metal', 0x262d30, 8),
+  ironMid: qPaint('metal', 0x3b454a, 8),
+  bronzePatina: qPaint('metal', 0x4a7365, 8),
+  bronzeTrim: qPaint('metal', 0xa68549, 8),
+  timberBench: qPaint('timber', 0x6b4c35, 8),
+  terracotta: qPaint('plaster', 0xa85b3b, 8),
   linenShade: 0xd9d4c1,
   bannerSage: 0x3d6e54,
   bannerGold: 0xc9a44f,

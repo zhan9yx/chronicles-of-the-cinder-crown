@@ -31,6 +31,31 @@ import {
 } from './monsterVoxelMesher.js';
 import rawDescriptorMetrics from './descriptorMetrics.json' with { type: 'json' };
 import { MONSTER_FORGED_WEAPON_SPECS } from './weaponSpecs.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p4wMod0 from './p4w_shd_ironscale_pangolin_greatshield.js';
+import * as _p4wMod1 from './p4w_shd_mire_crab_greatshield.js';
+import * as _p4wMod2 from './p4w_shd_mossback_bear_greatshield.js';
+import * as _p4wMod3 from './p4w_wep_cragback_warhammer.js';
+import * as _p4wMod4 from './p4w_wep_frosthorn_greatsword.js';
+import * as _p4wMod5 from './p4w_wep_gale_hawk_bow.js';
+import * as _p4wMod6 from './p4w_wep_gloomglow_medusa_staff.js';
+import * as _p4wMod7 from './p4w_wep_goldhorn_drill_lance.js';
+import * as _p4wMod8 from './p4w_wep_greywing_stonebeast_greatsword.js';
+import * as _p4wMod9 from './p4w_wep_jadescale_waterbeast_katana.js';
+import * as _p4wMod10 from './p4w_wep_lantern_shark_staff.js';
+import * as _p4wMod11 from './p4w_wep_magmacore_staff.js';
+import * as _p4wMod12 from './p4w_wep_mist_mantis_twinblades.js';
+import * as _p4wMod13 from './p4w_wep_obsidian_boar_warhammer.js';
+import * as _p4wMod14 from './p4w_wep_prism_beetle_lance.js';
+import * as _p4wMod15 from './p4w_wep_redhorn_aurochs_greatsword.js';
+import * as _p4wMod16 from './p4w_wep_redscale_katana.js';
+import * as _p4wMod17 from './p4w_wep_sand_scorpion_lance.js';
+import * as _p4wMod18 from './p4w_wep_sandstone_boa_bow.js';
+import * as _p4wMod19 from './p4w_wep_silversilk_spider_bow.js';
+import * as _p4wMod20 from './p4w_wep_snow_ape_bone_hammer.js';
+import * as _p4wMod21 from './p4w_wep_strigibear_talon_twinblades.js';
+import * as _p4wMod22 from './p4w_wep_thundermane_greatsword.js';
+import * as _p4wMod23 from './p4w_wep_venomcrest_katana.js';
 
 export const PACK_ID = 'pack_c6_mh_monster_forged_gear';
 export const PACK_VERSION = '1.0.0';
@@ -516,14 +541,14 @@ export const MONSTER_ARMOR_ENTRIES = Object.freeze(
   MONSTER_FORGED_ARMOR_SPECS.map((spec) => masterEntry(materializeMonsterGearEntry(spec)))
 );
 
-export const entries = Object.freeze([
+const _baseEntries = Object.freeze([
   ...MONSTER_WEAPON_ENTRIES,
   ...MONSTER_ARMOR_ENTRIES,
 ]);
 
 const _activeLoadRecords = new Set();
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: PACK_VERSION,
@@ -532,11 +557,11 @@ export const pack = Object.freeze({
   polityIds: PACK_POLITY_IDS,
   baseClassesUsed: PACK_BASE_CLASSES_USED,
   lazyLoadable: true,
-  entries,
+  entries: _baseEntries,
   async load(scope = null) {
     let disposed = false;
     let cancelScope = null;
-    const instances = Object.freeze(entries.map((entry) => entry.createInstance()));
+    const instances = Object.freeze(_baseEntries.map((entry) => entry.createInstance()));
     let loadedRecord = null;
     const dispose = () => {
       if (disposed) return;
@@ -552,7 +577,7 @@ export const pack = Object.freeze({
     };
     loadedRecord = Object.freeze({
       packId: PACK_ID,
-      entries,
+      entries: _baseEntries,
       instances,
       dispose,
       get disposed() {
@@ -589,6 +614,35 @@ export const pack = Object.freeze({
     clearMonsterForgedGearSculptCache();
   },
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c6_mhg_shd_ironscale_pangolin_greatshield: Object.freeze({ mod: _p4wMod0, vs: 0.015625, span: Object.freeze([48, 82, 24]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3516, y: 0, z: -0.1328 }), max: Object.freeze({ x: 0.3516, y: 1.2656, z: 0.1328 }) }) }),
+  c6_mhg_shd_mire_crab_greatshield: Object.freeze({ mod: _p4wMod1, vs: 0.015625, span: Object.freeze([50, 82, 28]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3672, y: 0, z: -0.125 }), max: Object.freeze({ x: 0.3672, y: 1.25, z: 0.125 }) }) }),
+  c6_mhg_shd_mossback_bear_greatshield: Object.freeze({ mod: _p4wMod2, vs: 0.015625, span: Object.freeze([56, 82, 28]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3672, y: 0, z: -0.1172 }), max: Object.freeze({ x: 0.3672, y: 1.2188, z: 0.1172 }) }) }),
+  c6_mhg_wep_cragback_warhammer: Object.freeze({ mod: _p4wMod3, vs: 0.015625, span: Object.freeze([48, 98, 32]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2813, y: 0, z: -0.1406 }), max: Object.freeze({ x: 0.2813, y: 1.4688, z: 0.1406 }) }) }),
+  c6_mhg_wep_frosthorn_greatsword: Object.freeze({ mod: _p4wMod4, vs: 0.0125, span: Object.freeze([56, 132, 22]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2687, y: 0, z: -0.0688 }), max: Object.freeze({ x: 0.2687, y: 1.6, z: 0.0688 }) }) }),
+  c6_mhg_wep_gale_hawk_bow: Object.freeze({ mod: _p4wMod5, vs: 0.0125, span: Object.freeze([24, 116, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.0812, y: 0, z: -0.1937 }), max: Object.freeze({ x: 0.0813, y: 1.425, z: 0.1938 }) }) }),
+  c6_mhg_wep_gloomglow_medusa_staff: Object.freeze({ mod: _p4wMod6, vs: 0.015625, span: Object.freeze([36, 110, 36]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1797, y: 0, z: -0.1797 }), max: Object.freeze({ x: 0.1797, y: 1.6719, z: 0.1797 }) }) }),
+  c6_mhg_wep_goldhorn_drill_lance: Object.freeze({ mod: _p4wMod7, vs: 0.015625, span: Object.freeze([36, 114, 36]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1953, y: 0, z: -0.1953 }), max: Object.freeze({ x: 0.1953, y: 1.7188, z: 0.1953 }) }) }),
+  c6_mhg_wep_greywing_stonebeast_greatsword: Object.freeze({ mod: _p4wMod8, vs: 0.0125, span: Object.freeze([58, 130, 20]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2813, y: 0, z: -0.0562 }), max: Object.freeze({ x: 0.2813, y: 1.575, z: 0.0562 }) }) }),
+  c6_mhg_wep_jadescale_waterbeast_katana: Object.freeze({ mod: _p4wMod9, vs: 0.010417, span: Object.freeze([28, 142, 32]), bounds: Object.freeze({ min: Object.freeze({ x: -0.0885, y: 0, z: -0.1042 }), max: Object.freeze({ x: 0.0885, y: 1.4479, z: 0.1042 }) }) }),
+  c6_mhg_wep_lantern_shark_staff: Object.freeze({ mod: _p4wMod10, vs: 0.015625, span: Object.freeze([44, 112, 28]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2422, y: 0, z: -0.0859 }), max: Object.freeze({ x: 0.2422, y: 1.7031, z: 0.0859 }) }) }),
+  c6_mhg_wep_magmacore_staff: Object.freeze({ mod: _p4wMod11, vs: 0.015625, span: Object.freeze([32, 108, 32]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1641, y: 0, z: -0.1641 }), max: Object.freeze({ x: 0.1641, y: 1.6406, z: 0.1641 }) }) }),
+  c6_mhg_wep_mist_mantis_twinblades: Object.freeze({ mod: _p4wMod12, vs: 0.0125, span: Object.freeze([68, 82, 20]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1938, y: 0, z: -0.0562 }), max: Object.freeze({ x: 0.1937, y: 0.925, z: 0.0562 }) }) }),
+  c6_mhg_wep_obsidian_boar_warhammer: Object.freeze({ mod: _p4wMod13, vs: 0.015625, span: Object.freeze([36, 96, 50]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2734, y: 0, z: -0.2578 }), max: Object.freeze({ x: 0.2734, y: 1.4844, z: 0.2578 }) }) }),
+  c6_mhg_wep_prism_beetle_lance: Object.freeze({ mod: _p4wMod14, vs: 0.015625, span: Object.freeze([36, 116, 36]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1719, y: 0, z: -0.1719 }), max: Object.freeze({ x: 0.1719, y: 1.75, z: 0.1719 }) }) }),
+  c6_mhg_wep_redhorn_aurochs_greatsword: Object.freeze({ mod: _p4wMod15, vs: 0.015625, span: Object.freeze([44, 104, 20]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2734, y: 0, z: -0.0547 }), max: Object.freeze({ x: 0.2734, y: 1.5781, z: 0.0547 }) }) }),
+  c6_mhg_wep_redscale_katana: Object.freeze({ mod: _p4wMod16, vs: 0.0125, span: Object.freeze([38, 120, 18]), bounds: Object.freeze({ min: Object.freeze({ x: -0.125, y: 0, z: -0.0688 }), max: Object.freeze({ x: 0.125, y: 1.4375, z: 0.0687 }) }) }),
+  c6_mhg_wep_sand_scorpion_lance: Object.freeze({ mod: _p4wMod17, vs: 0.015625, span: Object.freeze([30, 114, 30]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1953, y: 0, z: -0.1953 }), max: Object.freeze({ x: 0.1953, y: 1.75, z: 0.1953 }) }) }),
+  c6_mhg_wep_sandstone_boa_bow: Object.freeze({ mod: _p4wMod18, vs: 0.015625, span: Object.freeze([38, 96, 20]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2031, y: 0, z: -0.0547 }), max: Object.freeze({ x: 0.2031, y: 1.4375, z: 0.0547 }) }) }),
+  c6_mhg_wep_silversilk_spider_bow: Object.freeze({ mod: _p4wMod19, vs: 0.0125, span: Object.freeze([28, 116, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.05, y: 0, z: -0.2 }), max: Object.freeze({ x: 0.05, y: 1.4125, z: 0.2 }) }) }),
+  c6_mhg_wep_snow_ape_bone_hammer: Object.freeze({ mod: _p4wMod20, vs: 0.0125, span: Object.freeze([58, 118, 30]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2813, y: 0, z: -0.1062 }), max: Object.freeze({ x: 0.2813, y: 1.425, z: 0.1063 }) }) }),
+  c6_mhg_wep_strigibear_talon_twinblades: Object.freeze({ mod: _p4wMod21, vs: 0.0125, span: Object.freeze([68, 16, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3625, y: 0, z: -0.1938 }), max: Object.freeze({ x: 0.3625, y: 0.1125, z: 0.1938 }) }) }),
+  c6_mhg_wep_thundermane_greatsword: Object.freeze({ mod: _p4wMod22, vs: 0.015625, span: Object.freeze([38, 106, 18]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2578, y: 0, z: -0.0859 }), max: Object.freeze({ x: 0.2578, y: 1.5938, z: 0.0859 }) }) }),
+  c6_mhg_wep_venomcrest_katana: Object.freeze({ mod: _p4wMod23, vs: 0.0125, span: Object.freeze([44, 116, 20]), bounds: Object.freeze({ min: Object.freeze({ x: -0.175, y: 0, z: -0.0437 }), max: Object.freeze({ x: 0.175, y: 1.425, z: 0.0438 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+export const entries = pack.entries;
 
 export default pack;
 

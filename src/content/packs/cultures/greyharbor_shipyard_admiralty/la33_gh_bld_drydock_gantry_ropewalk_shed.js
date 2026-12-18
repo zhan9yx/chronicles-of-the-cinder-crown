@@ -18,7 +18,8 @@
  *   ropewalk wheel, and wind-flag motion specs mounted in kineticMetadata with kineticParts strictly empty
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, tile, timber, metal (1-voxel paint())
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 const VS = 1 / 16;
@@ -317,22 +318,23 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
   }
 }
 
+const PAINT_SEAWALL = paint('ashlar', 0x5c6669);
+const PAINT_CORAL = paint('ashlar', 0xcfc6b5);
+const PAINT_SLATE = paint('tile', 0x3e5562);
+
 function pickSeawall(x, y, z, coarse) {
   if (coarse || y < GRADE) return 0x5c6669;
-  const h = hash3(x >> 3, y >> 2, z >> 3);
-  return h < 120 ? 0x50595c : 0x667073;
+  return PAINT_SEAWALL(x, y, z);
 }
 
 function pickCoral(x, y, z, coarse) {
   if (coarse) return 0xcfc6b5;
-  const h = hash3(x >> 3, y >> 2, z >> 3);
-  return h < 130 ? 0xd5cdbc : 0xc7beac;
+  return PAINT_CORAL(x, y, z);
 }
 
 function pickSlate(x, y, z, coarse) {
   if (coarse) return 0x3e5562;
-  const h = hash3(x >> 2, y >> 1, z >> 2);
-  return h < 130 ? 0x354a56 : 0x4b6472;
+  return PAINT_SLATE(x, y, z);
 }
 
 function drawBeam3D(g, x0, y0, z0, x1, y1, z1, radius, col, mat) {

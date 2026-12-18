@@ -1,0 +1,31 @@
+{
+  "wave": "LAA26",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c3_gh_bld_coral_arcade_customs_house",
+      "relPath": "src/content/packs/cultures/kingdom_greyharbor_south/la31_gh_bld_coral_arcade_customs_house.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c3_gh_bld_shiprib_cantilever_sailor_inn",
+      "relPath": "src/content/packs/cultures/kingdom_greyharbor_south/la31_gh_bld_shiprib_cantilever_sailor_inn.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c3_ms_bld_abbey_meadery_cloister",
+      "relPath": "src/content/packs/cultures/kingdom_morningstar/la31_ms_bld_abbey_meadery_cloister.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c3_it_bld_crenellated_signal_watchhouse",
+      "relPath": "src/content/packs/cultures/marches_ironthorn/la32_it_bld_crenellated_signal_watchhouse.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

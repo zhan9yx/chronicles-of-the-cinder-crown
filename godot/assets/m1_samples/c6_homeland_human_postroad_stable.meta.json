@@ -1,0 +1,325 @@
+{
+  "schemaVersion": 1,
+  "entryId": "c6_homeland_human_postroad_stable",
+  "packId": "pack_c6_homeland_spawns_villages",
+  "nameZh": "驿道马棚",
+  "category": "building",
+  "meshMode": "atlas",
+  "voxelSizeMeters": 0.0625,
+  "exportedLod": 0,
+  "vertexCountVertexMode": 98328,
+  "vertexCountAtlasMode": 11164,
+  "vertexReductionRatio": 0.8865,
+  "atlasStats": {
+    "pageCount": 2,
+    "pages": [
+      {
+        "key": "lod0_atlas_opaque_0",
+        "bucket": "opaque",
+        "width": 512,
+        "height": 512,
+        "quadCount": 2749,
+        "texelCount": 171711,
+        "fillRatio": 0.655,
+        "albedoAoBytes": 40537,
+        "matIdBytes": 2666
+      },
+      {
+        "key": "lod0_atlas_emissive_0",
+        "bucket": "emissive",
+        "width": 16,
+        "height": 32,
+        "quadCount": 42,
+        "texelCount": 281,
+        "fillRatio": 0.5488,
+        "albedoAoBytes": 106,
+        "matIdBytes": 106
+      }
+    ],
+    "rawExposedFaceCount": 171992,
+    "mergedQuadCount": 2791,
+    "quadCompressionRatio": 0.0162
+  },
+  "lods": [
+    {
+      "name": "LOD0",
+      "lodStep": 1,
+      "vertexCount": 11164,
+      "triangleCount": 5582,
+      "quadCount": 2791,
+      "atlasPageCount": 2
+    },
+    {
+      "name": "LOD1",
+      "lodStep": 2,
+      "vertexCount": 8180,
+      "triangleCount": 4090,
+      "quadCount": 2045,
+      "atlasPageCount": 2
+    },
+    {
+      "name": "LOD2",
+      "lodStep": 4,
+      "vertexCount": 4136,
+      "triangleCount": 2068,
+      "quadCount": 1034,
+      "atlasPageCount": 2
+    }
+  ],
+  "bounds": {
+    "min": {
+      "x": -5.4375,
+      "y": 0,
+      "z": -3.8438
+    },
+    "max": {
+      "x": 5.4375,
+      "y": 6.4375,
+      "z": 3.8438
+    }
+  },
+  "gridDimensions": [
+    174,
+    103,
+    123
+  ],
+  "stats": {
+    "solidVoxels": 760074,
+    "lod0VertexCount": 11164,
+    "lod0TriangleCount": 5582,
+    "exportedVertexCount": 11164,
+    "exportedTriangleCount": 5582,
+    "drawCalls": 2,
+    "cvoxBytes": 1040452,
+    "cvoxWritten": false,
+    "cvoxOmittedReason": "cvox_bytes_1040452_exceeded_limit_153600",
+    "glbBytes": 903640
+  },
+  "semanticMaterials": [
+    {
+      "rawMaterialKey": "matte_voxel",
+      "semanticId": 29,
+      "semanticKey": "matte_voxel",
+      "unknown": false,
+      "matchedVia": "exact",
+      "voxelCount": 759754
+    },
+    {
+      "rawMaterialKey": "emissive_glow",
+      "semanticId": 18,
+      "semanticKey": "emissive_rune",
+      "unknown": false,
+      "matchedVia": "alias",
+      "voxelCount": 320
+    }
+  ],
+  "sockets": [],
+  "atomicSpec": {
+    "version": 1,
+    "ports": [
+      {
+        "id": "port_hay_hoist_control",
+        "kind": "control",
+        "socket": "sock_hay_hoist_control",
+        "node": "stable_hay_hoist_hook",
+        "at": [
+          -1.4375,
+          4.5,
+          2.625
+        ]
+      },
+      {
+        "id": "port_tack_feed_chest",
+        "kind": "storage",
+        "socket": "sock_tack_feed_chest",
+        "at": [
+          3.375,
+          1.4375,
+          -2.25
+        ],
+        "slots": 24,
+        "accepts": [
+          "saddles",
+          "horseshoes",
+          "oats",
+          "bridles"
+        ]
+      },
+      {
+        "id": "port_postroad_fare_board",
+        "kind": "text",
+        "socket": "sock_postroad_fare_board",
+        "at": [
+          0.625,
+          1.625,
+          2.125
+        ]
+      },
+      {
+        "id": "port_horse_watering_trough",
+        "kind": "water",
+        "socket": "sock_horse_watering_trough",
+        "at": [
+          -3.375,
+          0.9375,
+          2.875
+        ]
+      },
+      {
+        "id": "port_stable_lantern_switch",
+        "kind": "light",
+        "socket": "sock_stable_lantern_switch",
+        "at": [
+          -4.8125,
+          1.75,
+          2.3125
+        ]
+      },
+      {
+        "id": "port_farrier_anvil_clue",
+        "kind": "clue",
+        "socket": "sock_farrier_anvil_clue",
+        "at": [
+          2.0625,
+          0.8125,
+          2.6875
+        ]
+      },
+      {
+        "id": "port_horseshoe_sign_control",
+        "kind": "control",
+        "socket": "sock_horseshoe_sign_control",
+        "node": "stable_horseshoe_sign",
+        "at": [
+          5.0625,
+          2.25,
+          2.125
+        ]
+      }
+    ]
+  },
+  "kineticParts": [
+    {
+      "id": "stable_hay_hoist_hook",
+      "node": "stable_hay_hoist_hook",
+      "label": "草楼铁滑轮吊钩",
+      "mode": "oscillate",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "amplitude": 0.2,
+      "speed": 1.3,
+      "phase": 0,
+      "pivot": [
+        -1.39,
+        4.25,
+        2.6563
+      ]
+    },
+    {
+      "id": "stable_horseshoe_sign",
+      "node": "stable_horseshoe_sign",
+      "label": "铁艺马蹄铁驿牌",
+      "mode": "wind",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "amplitude": 0.16,
+      "speed": 1.55,
+      "phase": 0.5,
+      "pivot": [
+        5.0625,
+        2.25,
+        2.1563
+      ],
+      "wind": true
+    },
+    {
+      "id": "stable_ridge_weathercock",
+      "node": "stable_ridge_weathercock",
+      "label": "屋脊青铜风向标",
+      "mode": "oscillate",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "amplitude": 0.4,
+      "speed": 1.05,
+      "phase": 0.9,
+      "pivot": [
+        3.375,
+        6.375,
+        -0.4688
+      ]
+    }
+  ],
+  "skeleton": null,
+  "fluidContainers": [
+    {
+      "id": "forecourt_stable_watering_pool",
+      "fluidKind": "water",
+      "initialVolumeLiters": 0,
+      "legacySuggestedLevelY": 1.008,
+      "bottomY": 0.5625,
+      "rimY": 1.125,
+      "outlineXZ": [
+        [
+          -4.2188,
+          2.6875
+        ],
+        [
+          -2.4688,
+          2.6875
+        ],
+        [
+          -2.4688,
+          3.125
+        ],
+        [
+          -4.2188,
+          3.125
+        ]
+      ],
+      "waveM": 0.025,
+      "sourceSchema": "waterLayout_v2",
+      "watertight": true,
+      "firstLeakVoxel": null,
+      "watertightAudit": {
+        "seedVoxel": [
+          33,
+          16,
+          108
+        ],
+        "cavityEmptyVoxels": 2088,
+        "maxCheckY": 17
+      }
+    }
+  ],
+  "fluidSources": [
+    {
+      "id": "pump_bronze_spout_pour",
+      "kind": "pour",
+      "fluidKind": "water",
+      "position": [
+        -3.3438,
+        1.1875,
+        2.7188
+      ],
+      "receiver": "forecourt_stable_watering_pool",
+      "landingXZ": [
+        -3.3438,
+        2.8125
+      ],
+      "widthM": 0.14,
+      "sourceSchema": "waterLayout_v2"
+    }
+  ],
+  "hydroRotors": [],
+  "strippedStaticWaterVoxels": 0,
+  "sourceDigest": "c5789ea46b539a83804c2ccaa322ed39b53144e8345492260a05c791bf9db70a"
+}

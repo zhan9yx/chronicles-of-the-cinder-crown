@@ -1,0 +1,163 @@
+{
+  "baselineSha": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "module": "204a_session_tx_status_delta",
+  "source": "js_oracle",
+  "version": 1,
+  "status": "verified",
+  "cases": [
+    {
+      "caseId": "status_per_source_serial_and_independent_expiry",
+      "input": {
+        "targetKey": "entity:42",
+        "applyAtSec": 10,
+        "torchDurationSec": 40,
+        "brazierDurationSec": 90,
+        "torchShorterRefreshSec": 20,
+        "stepAtSec": 50,
+        "removeAtSec": 60
+      },
+      "expected": {
+        "afterApplyRowCount": 2,
+        "torchRow": {
+          "targetKey": "entity:42",
+          "effectId": "burning",
+          "sourceKey": "src_torch",
+          "stacks": 2,
+          "expiresAt": 50
+        },
+        "brazierRow": {
+          "targetKey": "entity:42",
+          "effectId": "burning",
+          "sourceKey": "src_brazier",
+          "stacks": 1,
+          "expiresAt": 100
+        },
+        "at50ExpiredCount": 1,
+        "at50RemainingSources": [
+          "src_brazier"
+        ],
+        "at50RepeatChangesCount": 0,
+        "afterSelectiveRemoveRowCount": 0
+      },
+      "observation": "compileStatuses from src/domain/world/StatusEffects.js"
+    },
+    {
+      "caseId": "status_query_pause_and_no_double_expiry",
+      "input": {
+        "targetKey": "entity:77",
+        "applyAtSec": 20,
+        "warmMealDurationSec": 60,
+        "expirySec": 80
+      },
+      "expected": {
+        "pausedChangesCount": 0,
+        "projectedValues": {
+          "cold_resist": 25,
+          "morale": 5,
+          "stamina_regen": 12
+        },
+        "projectedTags": [
+          "buff",
+          "food",
+          "hearth",
+          "hero",
+          "warmth"
+        ],
+        "activeCountBeforeExpiry": 2,
+        "expiredChangesAt80": [
+          "expired:warm_meal"
+        ],
+        "remainingEffectsAt80": [
+          "hearth_blessing"
+        ],
+        "repeatAt80ChangesCount": 0
+      },
+      "observation": "compileStatuses query, pause survival, and post-restore idempotent expiry"
+    },
+    {
+      "caseId": "status_invalid_edits_rejected",
+      "input": {
+        "cases": [
+          "unknown_effect",
+          "zero_duration",
+          "wrong_target_kind"
+        ]
+      },
+      "expected": {
+        "unknownEffect": {
+          "ok": false,
+          "reason": "unknown_effect"
+        },
+        "zeroDuration": {
+          "ok": false,
+          "reason": "invalid_duration"
+        },
+        "wrongTargetKind": {
+          "ok": false,
+          "reason": "invalid_target_kind"
+        }
+      },
+      "observation": "StatusEffects.js runtime rejection codes"
+    },
+    {
+      "caseId": "warfront_boundary_golden_gates",
+      "input": {
+        "goldenModule": "warfront_boundary",
+        "goldenCaseCount": 7,
+        "crossWorldExpectedId": "world_8e77cfed0ebd61f7ef52",
+        "crossWorldPortId": "world_576215d9ec3bc442d436",
+        "guestAuthority": "guest"
+      },
+      "expected": {
+        "acceptOk": true,
+        "crossWorldCode": "CROSS_WORLD_IDENTITY",
+        "crossWorldReason": "cross_world_identity",
+        "hasPassportIdInPublicOps": false,
+        "hashMismatchReason": "anchor_hash_mismatch",
+        "missingRegionReason": "missing_region_evidence",
+        "guestRejectCode": "GUEST_AUTHORITY_REJECTED",
+        "guestRejectReason": "guest_authority"
+      },
+      "observation": "Cross-checked directly against rust/seed_core/fixtures/golden/warfront_boundary.json"
+    },
+    {
+      "caseId": "slice_plan_nth_failure_reverse_rollback",
+      "input": {
+        "sliceKeys": [
+          "alpha",
+          "beta",
+          "gamma"
+        ],
+        "initialCounts": {
+          "alpha": 10,
+          "beta": 20,
+          "gamma": 30
+        },
+        "candidateCounts": {
+          "alpha": 999,
+          "beta": 888,
+          "gamma": 777,
+          "failApply": true
+        }
+      },
+      "expected": {
+        "failApplyOk": false,
+        "failApplyPhase": "apply",
+        "failApplyReason": "STEP_3_APPLY_FAIL",
+        "rollbackOrder": [
+          "beta",
+          "alpha"
+        ],
+        "abortOrder": [
+          "gamma"
+        ],
+        "restoredLiveState": {
+          "alpha": 10,
+          "beta": 20,
+          "gamma": 30
+        }
+      },
+      "observation": "compileSlicePlan from src/save/slices/SlicePlan.js with reverse-order rollback/abort"
+    }
+  ]
+}

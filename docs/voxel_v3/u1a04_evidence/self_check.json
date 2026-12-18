@@ -1,0 +1,132 @@
+{
+  "wave": "U1A04",
+  "allPass": true,
+  "targetVS": 0.0625,
+  "results": [
+    {
+      "id": "c5_rur_hillside_shepherd_stonecroft",
+      "modulePath": "src/content/packs/buildings_rural/p3b_c5_rur_hillside_shepherd_stonecroft.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 72472,
+      "newVerts": 196536,
+      "lod1Verts": 99284,
+      "oldColors": 1818,
+      "newUniqueColors": 4851,
+      "oldSizeM": [
+        11.68,
+        8.96,
+        8.16
+      ],
+      "newSizeM": [
+        11.625,
+        9,
+        8.125
+      ],
+      "maxBboxDevPct": 0.47,
+      "compactStructure": false
+    },
+    {
+      "id": "c5_rur_stilted_timber_granary",
+      "modulePath": "src/content/packs/buildings_rural/p3b_c5_rur_stilted_timber_granary.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 99032,
+      "newVerts": 214736,
+      "lod1Verts": 114756,
+      "oldColors": 4772,
+      "newUniqueColors": 6384,
+      "oldSizeM": [
+        11.9,
+        11.4,
+        10.3
+      ],
+      "newSizeM": [
+        11.875,
+        11.375,
+        10.25
+      ],
+      "maxBboxDevPct": 0.49,
+      "compactStructure": false
+    },
+    {
+      "id": "c1_lab_enclave_deep_forge_rail_outpost",
+      "modulePath": "src/content/packs/labyrinth_structures/p4s2_deep_forge_rail_outpost.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.1,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 216416,
+      "newVerts": 317800,
+      "lod1Verts": 198036,
+      "oldColors": 4113,
+      "newUniqueColors": 7438,
+      "oldSizeM": [
+        15,
+        13.5,
+        12.1
+      ],
+      "newSizeM": [
+        14.9375,
+        13.4375,
+        12.0625
+      ],
+      "maxBboxDevPct": 0.46,
+      "compactStructure": false
+    },
+    {
+      "id": "c1_lab_karst_river_stonewheel_watermill",
+      "modulePath": "src/content/packs/labyrinth_structures/p4s2_karst_river_stonewheel_watermill.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 100432,
+      "newVerts": 150952,
+      "lod1Verts": 79388,
+      "oldColors": 5263,
+      "newUniqueColors": 8598,
+      "oldSizeM": [
+        10.24,
+        10.36,
+        7.36
+      ],
+      "newSizeM": [
+        10.25,
+        10.4063,
+        7.375
+      ],
+      "maxBboxDevPct": 0.45,
+      "compactStructure": false
+    },
+    {
+      "id": "c1_lab_orcish_subterranean_granary_cabin",
+      "modulePath": "src/content/packs/labyrinth_structures/p4s2_orcish_subterranean_granary_cabin.js",
+      "ok": true,
+      "errors": [],
+      "oldVS": 0.08,
+      "voxelSizeMeters": 0.0625,
+      "oldVerts": 65612,
+      "newVerts": 106272,
+      "lod1Verts": 51040,
+      "oldColors": 2803,
+      "newUniqueColors": 3615,
+      "oldSizeM": [
+        10.24,
+        6.8,
+        7.68
+      ],
+      "newSizeM": [
+        10.25,
+        6.8125,
+        7.6875
+      ],
+      "maxBboxDevPct": 0.18,
+      "compactStructure": false
+    }
+  ]
+}

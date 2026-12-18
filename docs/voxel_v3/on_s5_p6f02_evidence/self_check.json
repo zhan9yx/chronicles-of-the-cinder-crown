@@ -1,0 +1,54 @@
+{
+  "wave": "P6F02",
+  "track": "C",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c7_life_brassbell_shepherd_crook",
+      "relPath": "src/content/packs/flora/seasonal_crops_orchards_fish/p6f_c7_life_brassbell_shepherd_crook.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 14104,
+      "lod1Verts": 4168,
+      "colors": 1760,
+      "minY": 0
+    },
+    {
+      "id": "c9_clu_wind_self_playing_harp",
+      "relPath": "src/content/packs/biomes/rare_encounter_clue_sites/p6f_c9_clu_wind_self_playing_harp.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 17304,
+      "lod1Verts": 8684,
+      "colors": 1839,
+      "minY": 0
+    },
+    {
+      "id": "c9_har_thermostat_wine_cask",
+      "relPath": "src/content/packs/flora/rare_crops_orchards_and_crafts/p6f_c9_har_thermostat_wine_cask.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 81124,
+      "lod1Verts": 24504,
+      "colors": 2886,
+      "minY": 0
+    },
+    {
+      "id": "c9_har_walnut_tiered_lunchbox",
+      "relPath": "src/content/packs/flora/rare_crops_orchards_and_crafts/p6f_c9_har_walnut_tiered_lunchbox.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 26828,
+      "lod1Verts": 8880,
+      "colors": 1769,
+      "minY": 0
+    }
+  ]
+}

@@ -1,74 +1,69 @@
 /**
  * @file src/content/packs/buildings_civic/p3b_c5_civ_wrought_iron_merchant_sign_archway.js
- * Phase 3B (Wave P3B03 Seat 1) Reworked Civic Street Archway Module:
+ * Phase 3B / Unified Variant B (U1A03) Reworked Civic Street Archway Module:
  * `c5_civ_wrought_iron_merchant_sign_archway` - 商业街锻铁桁架立体商号牌坊连廊
- * (Wrought-Iron Merchant Sign Archway & Showcase Arcade).
+ * (Wrought-Iron Merchant Sign Archway & Showcase Arcade, 6.25cm ArchitecturalRelief Edition).
  *
- * Phase 3B Architecture & Batch 3 Review Repairs:
- *  1. Batch 3 `vitrine_normal` & `arch_clear` repairs:
- *       - Replaced all deprecated `axis` glazing fields with explicit 3-tuple Euler
- *         `rotation: [rx, ry, rz]` (`[0, 0, 0]` on North/South vitrines, `[0, Math.PI/2, 0]`
- *         on outer East/West and inner street-facing arcade vitrines) and numeric `tint`.
- *       - Wide unobstructed central avenue thoroughfare archway (`4.80m` clear width x `4.20m`
- *         clear height, zero blocking glass or hanging obstructions in the passage).
- *  2. Grounded flanking West & East ashlar showcase arcade pavilions (`gy = 0..48`) with
- *     verdigris-copper hipped roofs, arched stone vitrine bays on outer and inner arcade
- *     faces, real wrought-iron banner crossbars supporting `clothParts` (`pin: 'top'`),
- *     and a 3D forged wrought-iron scrollwork truss spanning the central street with a
- *     heraldic clock crest crown.
+ * Architecture Guarantees:
+ *  1. Explicit 3-tuple Euler `rotation: [rx, ry, rz]` glazing on North/South, outer
+ *     East/West, and inner street-facing arcade vitrines, plus wide unobstructed central
+ *     avenue thoroughfare archway (`4.875m` clear width x `4.1875m` clear height).
+ *  2. Grounded flanking West & East ashlar showcase arcade pavilions (`gy = 0..77`) with
+ *     verdigris-copper hipped roofs, `ArchitecturalRelief` (`wallFrame`, `archRing`,
+ *     `steppedPier`) pilasters, vitrine arches, quoins, belt-course eaves, real wrought-iron
+ *     banner crossbars supporting `clothParts` (`pin: 'top'`), and 3D forged wrought-iron
+ *     scrollwork truss spanning the central street with heraldic clock crest crown.
  *  3. Top-level static exports (`entryId`, `spec`, `facadePlan`, `interiorMeta`, `furnishingMeta`,
- *     `kineticParts`, `atomicSpec`) so `readAtomicSpec(entry)` passes without calling `build()`.
+ *     `kineticParts`, `atomicSpec`, `build`) passing `readAtomicSpec(entry)` without calling `build()`.
  *  4. Two real named movable child submeshes bound in `handle.object3D`, `kineticParts`, and
- *     `atomicSpec`:
- *       - `archway_guild_crest_sign`: suspended forged-iron & gilded merchant guild emblem
- *         hung high inside the wrought-iron arch truss (`mode: 'rotate'`, `axis: [1, 0, 0]`).
- *       - `archway_herald_clock_hand`: gilded brass clock pointer mounted on the central
- *         archway heraldic clock dial (`mode: 'rotate'`, `axis: [0, 0, 1]`).
- *  5. Flush ground seating (`bufMinY === 0`, `groundOffsetY = 0`), `new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VS })`,
- *     zero `portal_obstructed`, zero `glass_in_passage`, zero `detached_cells`.
+ *     `atomicSpec`: `archway_guild_crest_sign` and `archway_herald_clock_hand`.
  */
 
 import {
   VoxelCraftGrid,
-  shadeColorHex,
 } from '../../../core/VoxelCraftKernel.js';
 import {
   paint,
   finish,
 } from '../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c5_civ_wrought_iron_merchant_sign_archway';
 
-const VS = 0.10; // 100mm civic streetscape masonry & wrought-iron filigree grain
-const GRID_W = 148; // 14.80m total width (West pavilion + 4.80m central avenue + East pavilion)
-const GRID_H = 104; // 10.40m height (flanking pavilions + wrought-iron truss + heraldic crest)
-const GRID_D = 84; // 8.40m depth
+const VS = 0.0625; // 62.5mm (1/16m) civic streetscape masonry & wrought-iron filigree grain
+const GRID_W = 238; // 14.875m total width (West pavilion + 4.875m central avenue + East pavilion)
+const GRID_H = 166; // 10.375m height (flanking pavilions + wrought-iron truss + heraldic crest)
+const GRID_D = 134; // 8.375m depth
 
 const GRADE = 0; // Flush ground seating at Y = 0
-const PLATE = 48; // Flanking pavilion eaves plate at 4.80m
+const PLATE = 77; // Flanking pavilion eaves plate at 4.8125m
 
 // Overall archway + flanking pavilions envelope
-const A = 12;
-const B = 136;
-const C = 16;
-const D = 68;
-const MID = 74; // Center X of thoroughfare
-const MID_Z = 42; // Center Z of thoroughfare
+const A = 19;
+const B = 219;
+const C = 26;
+const D = 108;
+const MID = 119; // Center X of thoroughfare
+const MID_Z = 67; // Center Z of thoroughfare
 
 // Flanking West & East Showcase Arcade Pavilions
-const WEST_X1 = 50; // West pavilion spans x = 12..50 (3.80m wide)
-const EAST_X0 = 98; // East pavilion spans x = 98..136 (3.80m wide)
+const WEST_X1 = 80; // West pavilion spans x = 19..80 (3.8125m wide)
+const EAST_X0 = 158; // East pavilion spans x = 158..219 (3.8125m wide)
 
-// Wide unobstructed central commercial avenue archway (x = 50..98 -> 4.80m wide x 4.20m clear tall)
-const ARCH_W = 48; // 4.80m clear thoroughfare width
-const ARCH_H = 42; // 4.20m clear thoroughfare height
+// Wide unobstructed central commercial avenue archway (x = 80..158 -> 4.875m wide x 4.1875m clear tall)
+const ARCH_W = 78; // 4.875m clear thoroughfare width
+const ARCH_H = 67; // 4.1875m clear thoroughfare height
 
 // Named kinetic submesh keys & anchor coordinates
 const SIGN_KEY = 'archway_guild_crest_sign';
 const CLOCK_KEY = 'archway_herald_clock_hand';
-const SIGN_PIVOT_Y = 58; // High in wrought-iron truss, well above 4.20m street clearance
-const CLOCK_CY = 74;
-const CLOCK_Z = MID_Z + 5; // South face of heraldic clock drum
+const SIGN_PIVOT_Y = 93; // High in wrought-iron truss, well above 4.1875m street clearance
+const CLOCK_CY = 118;
+const CLOCK_Z = MID_Z + 8; // South face of heraldic clock drum
 
 function toLocalX(gx) {
   return +((gx - GRID_W * 0.5) * VS).toFixed(4);
@@ -80,7 +75,7 @@ function toLocalZ(gz) {
   return +((gz - GRID_D * 0.5) * VS).toFixed(4);
 }
 
-const STORY1_M = +((PLATE - GRADE) * VS).toFixed(4); // 4.80m
+const STORY1_M = +((PLATE - GRADE) * VS).toFixed(4); // 4.8125m
 
 export const facadePlan = Object.freeze({
   a: A,
@@ -151,6 +146,7 @@ export const spec = Object.freeze({
   polityId: 'kingdom_morningstar',
   buildingRole: 'merchant_sign_archway',
   massingTopology: 'twin_pavilion_street_archway',
+  compactStructure: true,
   throughPassage: true,
   stories: 1,
   floors: 1,
@@ -179,15 +175,15 @@ export const furnishingMeta = Object.freeze({
       id: 'sock_archway_south_passage',
       role: 'archway_thoroughfare_south',
       approachLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 12) }),
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 19) }),
         facingRad: Math.PI,
       }),
       contactLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 2) }),
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 3) }),
         facingRad: Math.PI,
       }),
       exitLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(C - 8) }),
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(C - 13) }),
         facingRad: Math.PI,
       }),
     }),
@@ -195,15 +191,15 @@ export const furnishingMeta = Object.freeze({
       id: 'sock_guild_directory',
       role: 'merchant_directory_plaque',
       approachLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(WEST_X1 + 6), y: 0, z: toLocalZ(D + 6) }),
+        position: Object.freeze({ x: toLocalX(WEST_X1 + 10), y: 0, z: toLocalZ(D + 10) }),
         facingRad: Math.PI,
       }),
       contactLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(WEST_X1 + 4), y: 0, z: toLocalZ(MID_Z + 12) }),
+        position: Object.freeze({ x: toLocalX(WEST_X1 + 6), y: 0, z: toLocalZ(MID_Z + 19) }),
         facingRad: Math.PI * 0.5,
       }),
       exitLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 8) }),
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 13) }),
         facingRad: Math.PI,
       }),
     }),
@@ -212,15 +208,15 @@ export const furnishingMeta = Object.freeze({
       role: 'archway_crest_sign_control',
       part: SIGN_KEY,
       approachLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(MID_Z + 12) }),
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(MID_Z + 19) }),
         facingRad: Math.PI,
       }),
       contactLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(MID_Z + 4) }),
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(MID_Z + 6) }),
         facingRad: Math.PI,
       }),
       exitLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(MID_Z + 16) }),
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(MID_Z + 25) }),
         facingRad: Math.PI,
       }),
     }),
@@ -229,15 +225,15 @@ export const furnishingMeta = Object.freeze({
       role: 'archway_clock_dial_control',
       part: CLOCK_KEY,
       approachLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 10) }),
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 16) }),
         facingRad: Math.PI,
       }),
       contactLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(MID_Z + 8) }),
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(MID_Z + 13) }),
         facingRad: Math.PI,
       }),
       exitLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 14) }),
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 22) }),
         facingRad: Math.PI,
       }),
     }),
@@ -270,13 +266,13 @@ export const atomicSpec = Object.freeze({
       id: 'door_archway_thoroughfare',
       kind: 'door',
       socket: 'sock_archway_south_passage',
-      at: Object.freeze([toLocalX(MID), toLocalY(20), toLocalZ(D)]),
+      at: Object.freeze([toLocalX(MID), toLocalY(32), toLocalZ(D)]),
     }),
     Object.freeze({
       id: 'control_guild_crest_sign',
       kind: 'control',
       socket: 'sock_guild_crest_sign',
-      at: Object.freeze([toLocalX(MID), toLocalY(SIGN_PIVOT_Y - 6), toLocalZ(MID_Z)]),
+      at: Object.freeze([toLocalX(MID), toLocalY(SIGN_PIVOT_Y - 10), toLocalZ(MID_Z)]),
       node: SIGN_KEY,
     }),
     Object.freeze({
@@ -290,47 +286,39 @@ export const atomicSpec = Object.freeze({
       id: 'text_merchant_directory',
       kind: 'text',
       socket: 'sock_guild_directory',
-      at: Object.freeze([toLocalX(WEST_X1), toLocalY(22), toLocalZ(MID_Z + 12)]),
+      at: Object.freeze([toLocalX(WEST_X1), toLocalY(35), toLocalZ(MID_Z + 19)]),
     }),
   ]),
 });
 
-function makeAshlarCourse(loHex, hiHex) {
-  const seam = shadeColorHex(loHex, 0.92);
-  const mid = shadeColorHex(hiHex, 0.96);
-  return (_x, y, _z) => {
-    const r = y % 5;
-    if (r === 0) return seam;
-    return Math.floor(y / 5) % 2 === 0 ? hiHex : mid;
-  };
-}
-
 function carveVitrineZ(g, cx, y0, zWall, wHalf, h, trimCol, ironCol, wallDir) {
-  const zIn = Math.min(zWall, zWall - wallDir * 4);
-  const zOut = Math.max(zWall, zWall - wallDir * 4);
-  g.clearBox(cx - wHalf, y0, zIn - 1, cx + wHalf + 1, y0 + h - 2, zOut + 2);
-  g.clearBox(cx - wHalf + 1, y0 + h - 2, zIn - 1, cx + wHalf, y0 + h, zOut + 2);
-  const fZ0 = wallDir > 0 ? zWall - 1 : zWall - 2;
-  const fZ1 = wallDir > 0 ? zWall + 2 : zWall + 1;
-  g.box(cx - wHalf - 2, y0 - 1, fZ0, cx + wHalf + 3, y0, fZ1, trimCol);
-  g.box(cx - wHalf - 2, y0, fZ0, cx - wHalf, y0 + h, fZ1, trimCol);
-  g.box(cx + wHalf + 1, y0, fZ0, cx + wHalf + 3, y0 + h, fZ1, trimCol);
-  g.box(cx - wHalf - 2, y0 + h, fZ0, cx + wHalf + 3, y0 + h + 2, fZ1, trimCol);
+  const zIn = Math.min(zWall, zWall - wallDir * 6);
+  const zOut = Math.max(zWall, zWall - wallDir * 6);
+  g.clearBox(cx - wHalf, y0, zIn - 1, cx + wHalf + 1, y0 + h - 3, zOut + 2);
+  g.clearBox(cx - wHalf + 2, y0 + h - 3, zIn - 1, cx + wHalf - 1, y0 + h, zOut + 2);
+  const fZ0 = wallDir > 0 ? zWall - 2 : zWall - 3;
+  const fZ1 = wallDir > 0 ? zWall + 3 : zWall + 2;
+  // Projecting stone sill + jambs + lintel
+  g.box(cx - wHalf - 3, y0 - 2, fZ0, cx + wHalf + 4, y0, fZ1, trimCol);
+  g.box(cx - wHalf - 3, y0, fZ0, cx - wHalf - 1, y0 + h, fZ1, trimCol);
+  g.box(cx + wHalf + 2, y0, fZ0, cx + wHalf + 4, y0 + h, fZ1, trimCol);
+  g.box(cx - wHalf - 3, y0 + h, fZ0, cx + wHalf + 4, y0 + h + 2, fZ1, trimCol);
+  // Recessed wrought-iron glazing mullions
   g.box(cx, y0, zWall, cx + 1, y0 + h, zWall + 1, ironCol);
   g.box(cx - wHalf, y0 + Math.floor(h * 0.55), zWall, cx + wHalf + 1, y0 + Math.floor(h * 0.55) + 1, zWall + 1, ironCol);
 }
 
 function carveVitrineX(g, xWall, y0, cz, wHalf, h, trimCol, ironCol, wallDir) {
-  const xIn = Math.min(xWall, xWall - wallDir * 4);
-  const xOut = Math.max(xWall, xWall - wallDir * 4);
-  g.clearBox(xIn - 1, y0, cz - wHalf, xOut + 2, y0 + h - 2, cz + wHalf + 1);
-  g.clearBox(xIn - 1, y0 + h - 2, cz - wHalf + 1, xOut + 2, y0 + h, cz + wHalf);
-  const fX0 = wallDir > 0 ? xWall - 1 : xWall - 2;
-  const fX1 = wallDir > 0 ? xWall + 2 : xWall + 1;
-  g.box(fX0, y0 - 1, cz - wHalf - 2, fX1, y0, cz + wHalf + 3, trimCol);
-  g.box(fX0, y0, cz - wHalf - 2, fX1, y0 + h, cz - wHalf, trimCol);
-  g.box(fX0, y0, cz + wHalf + 1, fX1, y0 + h, cz + wHalf + 3, trimCol);
-  g.box(fX0, y0 + h, cz - wHalf - 2, fX1, y0 + h + 2, cz + wHalf + 3, trimCol);
+  const xIn = Math.min(xWall, xWall - wallDir * 6);
+  const xOut = Math.max(xWall, xWall - wallDir * 6);
+  g.clearBox(xIn - 1, y0, cz - wHalf, xOut + 2, y0 + h - 3, cz + wHalf + 1);
+  g.clearBox(xIn - 1, y0 + h - 3, cz - wHalf + 2, xOut + 2, y0 + h, cz + wHalf - 1);
+  const fX0 = wallDir > 0 ? xWall - 2 : xWall - 3;
+  const fX1 = wallDir > 0 ? xWall + 3 : xWall + 2;
+  g.box(fX0, y0 - 2, cz - wHalf - 3, fX1, y0, cz + wHalf + 4, trimCol);
+  g.box(fX0, y0, cz - wHalf - 3, fX1, y0 + h, cz - wHalf - 1, trimCol);
+  g.box(fX0, y0, cz + wHalf + 2, fX1, y0 + h, cz + wHalf + 4, trimCol);
+  g.box(fX0, y0 + h, cz - wHalf - 3, fX1, y0 + h + 2, cz + wHalf + 4, trimCol);
   g.box(xWall, y0, cz, xWall + 1, y0 + h, cz + 1, ironCol);
   g.box(xWall, y0 + Math.floor(h * 0.55), cz - wHalf, xWall + 1, y0 + Math.floor(h * 0.55) + 1, cz + wHalf + 1, ironCol);
 }
@@ -338,80 +326,159 @@ function carveVitrineX(g, xWall, y0, cz, wHalf, h, trimCol, ironCol, wallDir) {
 export function build(id = entryId, ctx = {}) {
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
 
-  const cobblePave = makeAshlarCourse(0x6c6e70, 0x7e8082);
-  const plinthGranite = makeAshlarCourse(0x575b5f, 0x6c7075);
-  const ashlarWarm = makeAshlarCourse(0xd7ccb7, 0xe8decb);
+  const cobblePave = paint('ashlar', 0x747679);
+  const cobbleBorder = paint('ashlar', 0x87898c);
+  const plinthGranite = paint('ashlar', 0x606469);
+  const ashlarWarm = paint('ashlar', 0xe0d6c2);
+  const ashlarMid = paint('ashlar', 0xd1c5ae);
   const trimLimestone = paint('ashlar', 0xf3ecde);
-  const verdigrisMain = 0x3b7b68;
-  const verdigrisDeep = 0x2b5e4f;
-  const ironDark = 0x1f242b;
-  const ironHighlight = 0x363e49;
+  const mortarJoint = paint('plaster', 0x999182);
+  const verdigrisMain = paint('tile', 0x3b7b68);
+  const verdigrisDeep = paint('tile', 0x2b5e4f);
+  const verdigrisLight = paint('tile', 0x51947f);
+  const ironDark = paint('metal', 0x232830);
+  const ironHighlight = paint('metal', 0x3c4450);
   const brassGold = paint('metal', 0xdba844);
-  const clockFace = 0xf2ead6;
-  const guildCrimson = 0x852b34;
-  const woodFloor = 0x99744d;
+  const clockFace = paint('plaster', 0xf2ead6);
+  const guildCrimson = paint('silk', 0x852b34);
+  const woodFloor = paint('timber', 0x99744d);
 
   // =========================================================================
   // 1. FLUSH THOROUGHFARE PAVING & FLANKING SHOWCASE ARCADE PAVILIONS (Y = 0)
   // =========================================================================
   // Flush cobble thoroughfare apron across the entire central archway (gy = 0 only -> air from gy = 1!)
-  g.box(A - 2, 0, C - 4, B + 3, 0, D + 4, cobblePave);
+  g.box(A - 3, 0, C - 6, B + 4, 0, D + 6, cobblePave);
+  // Dressed wheel-guide paving strips along the central avenue
+  g.box(WEST_X1 + 10, 0, C - 6, WEST_X1 + 15, 0, D + 6, cobbleBorder);
+  g.box(EAST_X0 - 15, 0, C - 6, EAST_X0 - 10, 0, D + 6, cobbleBorder);
 
-  // Flanking West (x = A..WEST_X1) & East (x = EAST_X0..B) showcase pavilions (gy = 0..PLATE = 48)
+  // Flanking West (x = A..WEST_X1) & East (x = EAST_X0..B) showcase pavilions (gy = 0..PLATE = 77)
   for (const [px0, px1] of [[A, WEST_X1], [EAST_X0, B]]) {
-    g.box(px0 - 2, 0, C - 2, px1 + 2, 8, D + 2, plinthGranite);
+    g.box(px0 - 3, 0, C - 3, px1 + 3, 13, D + 3, plinthGranite);
     g.box(px0, 0, C, px1, PLATE, D, ashlarWarm);
     // Hollow pavilion interior showcase room (with floor slab at gy = 0)
-    g.clearBox(px0 + 4, 1, C + 4, px1 - 4, PLATE - 3, D - 4);
-    g.box(px0 + 4, 0, C + 4, px1 - 4, 0, D - 4, woodFloor);
-    // Classical corner quoins & eaves cornice molding
-    for (let qy = 8; qy < PLATE; qy += 5) {
-      g.box(px0 - 1, qy, C - 1, px0 + 3, qy + 3, C + 3, trimLimestone);
-      g.box(px1 - 3, qy, C - 1, px1 + 1, qy + 3, C + 3, trimLimestone);
-      g.box(px0 - 1, qy, D - 3, px0 + 3, qy + 3, D + 1, trimLimestone);
-      g.box(px1 - 3, qy, D - 3, px1 + 1, qy + 3, D + 1, trimLimestone);
+    g.clearBox(px0 + 6, 1, C + 6, px1 - 6, PLATE - 4, D - 6);
+    g.box(px0 + 6, 0, C + 6, px1 - 6, 0, D - 6, woodFloor);
+    // Molded waist stringcourse & eaves cornice molding
+    g.box(px0 - 2, 13, C - 2, px1 + 2, 15, D + 2, trimLimestone);
+    g.box(px0 - 4, PLATE - 3, C - 4, px1 + 4, PLATE + 1, D + 4, trimLimestone);
+    // Dentil stone frieze directly below pavilion eaves
+    for (let dx = px0; dx <= px1 - 2; dx += 6) {
+      g.box(dx, PLATE - 5, C - 2, dx + 2, PLATE - 4, C - 1, trimLimestone);
+      g.box(dx, PLATE - 5, D + 1, dx + 2, PLATE - 4, D + 2, trimLimestone);
     }
-    g.box(px0 - 3, PLATE - 2, C - 3, px1 + 3, PLATE + 1, D + 3, trimLimestone);
 
-    // Verdigris-copper hipped pavilion roof (gy = PLATE..PLATE + 18 = 48..66)
-    const hipH = 18;
+    // Verdigris-copper hipped pavilion roof (gy = PLATE..PLATE + 29 = 77..106)
+    const hipH = 29;
     for (let dy = 0; dy <= hipH; dy += 2) {
-      const insetX = Math.round((dy / hipH) * 16);
-      const insetZ = Math.round((dy / hipH) * 22);
-      const col = dy % 4 === 0 ? verdigrisDeep : verdigrisMain;
-      g.box(px0 - 3 + insetX, PLATE + dy, C - 3 + insetZ, px1 + 3 - insetX, PLATE + dy + 2, D + 3 - insetZ, col);
+      const insetX = Math.round((dy / hipH) * 25);
+      const insetZ = Math.round((dy / hipH) * 35);
+      const col = dy % 6 === 0 ? verdigrisDeep : (dy % 6 === 2 ? verdigrisMain : verdigrisLight);
+      const rx0 = px0 - 5 + insetX;
+      const rx1 = px1 + 5 - insetX;
+      const rz0 = C - 5 + insetZ;
+      const rz1 = D + 5 - insetZ;
+      if (rx0 >= rx1 || rz0 >= rz1) break;
+      g.box(rx0, PLATE + dy, rz0, rx1, PLATE + dy + 2, rz1, col);
+      // Standing-seam hip ridges
+      g.box(rx0, PLATE + dy + 2, rz0, rx0 + 1, PLATE + dy + 2, rz0 + 1, verdigrisDeep);
+      g.box(rx1 - 1, PLATE + dy + 2, rz0, rx1, PLATE + dy + 2, rz0 + 1, verdigrisDeep);
+      g.box(rx0, PLATE + dy + 2, rz1 - 1, rx0 + 1, PLATE + dy + 2, rz1, verdigrisDeep);
+      g.box(rx1 - 1, PLATE + dy + 2, rz1 - 1, rx1, PLATE + dy + 2, rz1, verdigrisDeep);
     }
-    // Gilded pavilion roof ridge crest & corner finials
+    // Gilded pavilion roof ridge crest & spire finial
     const midPx = Math.floor((px0 + px1) / 2);
-    g.box(midPx - 3, PLATE + hipH + 1, MID_Z - 4, midPx + 3, PLATE + hipH + 3, MID_Z + 4, brassGold);
-    g.box(midPx - 1, PLATE + hipH + 3, MID_Z - 1, midPx + 1, PLATE + hipH + 9, MID_Z + 1, brassGold);
+    g.box(midPx - 5, PLATE + hipH + 1, MID_Z - 6, midPx + 5, PLATE + hipH + 4, MID_Z + 6, brassGold);
+    g.box(midPx - 2, PLATE + hipH + 4, MID_Z - 2, midPx + 2, PLATE + hipH + 13, MID_Z + 2, brassGold);
+    g.box(midPx - 1, PLATE + hipH + 13, MID_Z - 1, midPx + 1, PLATE + hipH + 15, MID_Z + 1, brassGold);
+  }
+
+  // ArchitecturalRelief on South, North, Outer West & Outer East pavilion facades
+  const southFace = wallFrame(g, 'front', D);
+  const northFace = wallFrame(g, 'rear', C);
+  const westOuter = wallFrame(g, 'left', A);
+  const eastOuter = wallFrame(g, 'right', B);
+
+  const westMidX = Math.floor((A + WEST_X1) / 2); // 49
+  const eastMidX = Math.floor((EAST_X0 + B) / 2); // 188
+
+  for (const wf of [southFace, northFace]) {
+    // Stepped corner pilasters on both pavilions
+    for (const px of [A + 5, WEST_X1 - 5, EAST_X0 + 5, B - 5]) {
+      steppedPier(wf, {
+        center: px,
+        base: 1,
+        spring: PLATE - 4,
+        half: 3,
+        stone: ashlarMid,
+        trim: trimLimestone,
+      });
+    }
+    // Relieving stone arch crowns above the South & North showcase vitrines
+    for (const vx of [westMidX, eastMidX]) {
+      archRing(wf, {
+        center: vx,
+        spring: 56,
+        radius: 10,
+        thickness: 3,
+        depth: 3,
+        stone: trimLimestone,
+        joint: mortarJoint,
+        key: brassGold,
+      });
+    }
+  }
+
+  for (const wf of [westOuter, eastOuter]) {
+    // Stepped pilasters framing outer East & West pavilion bays
+    for (const pz of [C + 5, MID_Z, D - 5]) {
+      steppedPier(wf, {
+        center: pz,
+        base: 1,
+        spring: PLATE - 4,
+        half: 3,
+        stone: ashlarMid,
+        trim: trimLimestone,
+      });
+    }
+    // Relieving stone arch crowns over outer showcase vitrines
+    for (const vz of [C + 22, D - 22]) {
+      archRing(wf, {
+        center: vz,
+        spring: 56,
+        radius: 8,
+        thickness: 3,
+        depth: 3,
+        stone: trimLimestone,
+        joint: mortarJoint,
+        key: brassGold,
+      });
+    }
   }
 
   // Carved guild directory plaque mounted on West inner arcade pier (matches text_merchant_directory)
-  g.box(WEST_X1, 16, MID_Z + 7, WEST_X1 + 1, 26, MID_Z + 17, ironDark);
-  g.box(WEST_X1 + 1, 18, MID_Z + 9, WEST_X1 + 2, 24, MID_Z + 15, brassGold);
+  g.box(WEST_X1, 26, MID_Z + 11, WEST_X1 + 1, 42, MID_Z + 27, ironDark);
+  g.box(WEST_X1 + 1, 29, MID_Z + 14, WEST_X1 + 2, 39, MID_Z + 24, brassGold);
 
   // =========================================================================
   // 2. FOUR-SIDED & INNER-ARCADE VITRINES WITH ACCURATE NORMALS (`glassPanes`)
   // =========================================================================
   const glassPanes = [];
-  const westMidX = Math.floor((A + WEST_X1) / 2); // 31
-  const eastMidX = Math.floor((EAST_X0 + B) / 2); // 117
 
   // South & North outer showcase vitrines on both pavilions (`rotation: [0, 0, 0]`)
   for (const vx of [westMidX, eastMidX]) {
-    carveVitrineZ(g, vx, 11, D, 7, 24, trimLimestone, ironDark, 1);
+    carveVitrineZ(g, vx, 18, D, 11, 38, trimLimestone, ironDark, 1);
     glassPanes.push(Object.freeze({
-      position: Object.freeze([toLocalX(vx), toLocalY(23), toLocalZ(D - 1)]),
-      size: Object.freeze([+(14 * VS).toFixed(4), +(23 * VS).toFixed(4)]),
+      position: Object.freeze([toLocalX(vx), toLocalY(37), toLocalZ(D - 2)]),
+      size: Object.freeze([+(22 * VS).toFixed(4), +(37 * VS).toFixed(4)]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0xaad4e6,
       opacity: 0.36,
     }));
-    carveVitrineZ(g, vx, 11, C, 7, 24, trimLimestone, ironDark, -1);
+    carveVitrineZ(g, vx, 18, C, 11, 38, trimLimestone, ironDark, -1);
     glassPanes.push(Object.freeze({
-      position: Object.freeze([toLocalX(vx), toLocalY(23), toLocalZ(C + 1)]),
-      size: Object.freeze([+(14 * VS).toFixed(4), +(23 * VS).toFixed(4)]),
+      position: Object.freeze([toLocalX(vx), toLocalY(37), toLocalZ(C + 2)]),
+      size: Object.freeze([+(22 * VS).toFixed(4), +(37 * VS).toFixed(4)]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0xaad4e6,
       opacity: 0.36,
@@ -419,19 +486,19 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // Outer West (-X = A) & Outer East (+X = B) pavilion vitrines (`rotation: [0, Math.PI/2, 0]`)
-  for (const vz of [C + 14, D - 14]) {
-    carveVitrineX(g, A, 11, vz, 6, 24, trimLimestone, ironDark, -1);
+  for (const vz of [C + 22, D - 22]) {
+    carveVitrineX(g, A, 18, vz, 9, 38, trimLimestone, ironDark, -1);
     glassPanes.push(Object.freeze({
-      position: Object.freeze([toLocalX(A + 1), toLocalY(23), toLocalZ(vz)]),
-      size: Object.freeze([+(12 * VS).toFixed(4), +(23 * VS).toFixed(4)]),
+      position: Object.freeze([toLocalX(A + 2), toLocalY(37), toLocalZ(vz)]),
+      size: Object.freeze([+(18 * VS).toFixed(4), +(37 * VS).toFixed(4)]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
       tint: 0xaad4e6,
       opacity: 0.36,
     }));
-    carveVitrineX(g, B, 11, vz, 6, 24, trimLimestone, ironDark, 1);
+    carveVitrineX(g, B, 18, vz, 9, 38, trimLimestone, ironDark, 1);
     glassPanes.push(Object.freeze({
-      position: Object.freeze([toLocalX(B - 1), toLocalY(23), toLocalZ(vz)]),
-      size: Object.freeze([+(12 * VS).toFixed(4), +(23 * VS).toFixed(4)]),
+      position: Object.freeze([toLocalX(B - 2), toLocalY(37), toLocalZ(vz)]),
+      size: Object.freeze([+(18 * VS).toFixed(4), +(37 * VS).toFixed(4)]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
       tint: 0xaad4e6,
       opacity: 0.36,
@@ -439,30 +506,29 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // Inner street-facing arcade vitrines (`WEST_X1` & `EAST_X0`, recessed strictly inside pavilion walls!)
-  // Batch 3 `vitrine_normal` fix: explicit `[0, Math.PI/2, 0]` rotation, clear outside central thoroughfare!
-  for (const vz of [MID_Z - 12]) {
-    carveVitrineX(g, WEST_X1, 11, vz, 6, 24, trimLimestone, ironDark, 1);
+  for (const vz of [MID_Z - 19]) {
+    carveVitrineX(g, WEST_X1, 18, vz, 9, 38, trimLimestone, ironDark, 1);
     glassPanes.push(Object.freeze({
-      position: Object.freeze([toLocalX(WEST_X1 - 1), toLocalY(23), toLocalZ(vz)]),
-      size: Object.freeze([+(12 * VS).toFixed(4), +(23 * VS).toFixed(4)]),
+      position: Object.freeze([toLocalX(WEST_X1 - 2), toLocalY(37), toLocalZ(vz)]),
+      size: Object.freeze([+(18 * VS).toFixed(4), +(37 * VS).toFixed(4)]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
       tint: 0xaad4e6,
       opacity: 0.36,
     }));
-    carveVitrineX(g, EAST_X0, 11, vz, 6, 24, trimLimestone, ironDark, -1);
+    carveVitrineX(g, EAST_X0, 18, vz, 9, 38, trimLimestone, ironDark, -1);
     glassPanes.push(Object.freeze({
-      position: Object.freeze([toLocalX(EAST_X0 + 1), toLocalY(23), toLocalZ(vz)]),
-      size: Object.freeze([+(12 * VS).toFixed(4), +(23 * VS).toFixed(4)]),
+      position: Object.freeze([toLocalX(EAST_X0 + 2), toLocalY(37), toLocalZ(vz)]),
+      size: Object.freeze([+(18 * VS).toFixed(4), +(37 * VS).toFixed(4)]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
       tint: 0xaad4e6,
       opacity: 0.36,
     }));
   }
   // East inner South-side arcade vitrine (balancing West directory plaque)
-  carveVitrineX(g, EAST_X0, 11, MID_Z + 12, 6, 24, trimLimestone, ironDark, -1);
+  carveVitrineX(g, EAST_X0, 18, MID_Z + 19, 9, 38, trimLimestone, ironDark, -1);
   glassPanes.push(Object.freeze({
-    position: Object.freeze([toLocalX(EAST_X0 + 1), toLocalY(23), toLocalZ(MID_Z + 12)]),
-    size: Object.freeze([+(12 * VS).toFixed(4), +(23 * VS).toFixed(4)]),
+    position: Object.freeze([toLocalX(EAST_X0 + 2), toLocalY(37), toLocalZ(MID_Z + 19)]),
+    size: Object.freeze([+(18 * VS).toFixed(4), +(37 * VS).toFixed(4)]),
     rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
     tint: 0xaad4e6,
     opacity: 0.36,
@@ -472,72 +538,76 @@ export function build(id = entryId, ctx = {}) {
   // 3. 3D WROUGHT-IRON SCROLLWORK ARCH TRUSS & HERALDIC CLOCK CREST CROWN
   // =========================================================================
   // Ensure central avenue thoroughfare (x = WEST_X1+1..EAST_X0-1, y = 1..ARCH_H) is 100% unobstructed!
-  g.clearBox(WEST_X1 + 1, 1, C - 4, EAST_X0 - 1, ARCH_H, D + 4);
+  g.clearBox(WEST_X1 + 1, 1, C - 6, EAST_X0 - 1, ARCH_H, D + 6);
 
-  // Twin forged-iron lower & upper arched truss chords spanning x = WEST_X1..EAST_X0 (gy = 44..66)
-  const spanHalf = Math.floor((EAST_X0 - WEST_X1) / 2); // 24
+  // Twin forged-iron lower & upper arched truss chords spanning x = WEST_X1..EAST_X0 (gy = 70..106)
+  const spanHalf = Math.floor((EAST_X0 - WEST_X1) / 2); // 39
   for (let dx = -spanHalf; dx <= spanHalf; dx += 1) {
     const gx = MID + dx;
-    const archRise = Math.round(Math.cos((dx / spanHalf) * Math.PI * 0.5) * 14);
-    const yLo = 44 + archRise;
-    const yHi = 58 + Math.round(archRise * 0.55);
+    const archRise = Math.round(Math.cos((dx / spanHalf) * Math.PI * 0.5) * 22);
+    const yLo = 70 + archRise;
+    const yHi = 93 + Math.round(archRise * 0.55);
     // Front & rear forged-iron arch ribs
-    g.box(gx, yLo, MID_Z - 4, gx, yLo + 2, MID_Z + 4, ironDark);
-    g.box(gx, yHi, MID_Z - 4, gx, yHi + 2, MID_Z + 4, ironDark);
-    // Vertical filigree web struts every 4 cells
-    if (Math.abs(dx) % 4 === 0) {
-      g.box(gx, yLo + 2, MID_Z - 3, gx, yHi, MID_Z - 2, ironHighlight);
-      g.box(gx, yLo + 2, MID_Z + 2, gx, yHi, MID_Z + 3, ironHighlight);
-    }
-    // Gilded scrollwork beads along upper crest chord
+    g.box(gx, yLo, MID_Z - 6, gx, yLo + 3, MID_Z + 6, ironDark);
+    g.box(gx, yHi, MID_Z - 6, gx, yHi + 3, MID_Z + 6, ironDark);
+    // Vertical filigree web struts & diagonal scroll cross-ties every 6 cells
     if (Math.abs(dx) % 6 === 0) {
-      g.box(gx, yHi + 2, MID_Z - 1, gx, yHi + 4, MID_Z + 1, brassGold);
+      g.box(gx, yLo + 3, MID_Z - 5, gx, yHi, MID_Z - 3, ironHighlight);
+      g.box(gx, yLo + 3, MID_Z + 3, gx, yHi, MID_Z + 5, ironHighlight);
+    }
+    if (Math.abs(dx) % 10 === 0) {
+      g.box(gx, yHi + 3, MID_Z - 2, gx, yHi + 6, MID_Z + 2, brassGold);
     }
   }
   // Ornate wrought-iron spandrel brackets anchoring truss firmly into West & East pavilion piers
-  for (let k = 0; k < 8; k += 1) {
-    g.box(WEST_X1, 36 + k, MID_Z - 3, WEST_X1 + 2 + Math.floor(k / 2), 38 + k, MID_Z + 3, ironDark);
-    g.box(EAST_X0 - 2 - Math.floor(k / 2), 36 + k, MID_Z - 3, EAST_X0, 38 + k, MID_Z + 3, ironDark);
+  for (let k = 0; k < 12; k += 1) {
+    g.box(WEST_X1, 58 + k, MID_Z - 5, WEST_X1 + 3 + Math.floor(k / 2), 60 + k, MID_Z + 5, ironDark);
+    g.box(EAST_X0 - 3 - Math.floor(k / 2), 58 + k, MID_Z - 5, EAST_X0, 60 + k, MID_Z + 5, ironDark);
   }
 
-  // Central Heraldic Clock Crest Crown atop the wrought-iron arch (gy = 66..92)
-  g.box(MID - 10, 66, MID_Z - 4, MID + 10, 82, MID_Z + 4, ironDark);
-  g.box(MID - 8, 68, MID_Z - 5, MID + 8, 80, MID_Z + 5, brassGold);
-  g.box(MID - 6, 70, MID_Z - 5, MID + 6, 78, MID_Z + 5, clockFace);
+  // Central Heraldic Clock Crest Crown atop the wrought-iron arch (gy = 106..153 -> 9.625m)
+  g.box(MID - 16, 106, MID_Z - 6, MID + 16, 131, MID_Z + 6, ironDark);
+  g.box(MID - 13, 109, MID_Z - 8, MID + 13, 128, MID_Z + 8, brassGold);
+  g.box(MID - 10, 112, MID_Z - 8, MID + 10, 125, MID_Z + 8, clockFace);
+  // 12-hour gilded dial ticks on South & North clock faces
+  for (const [tx, ty] of [[0, 6], [6, 0], [0, -6], [-6, 0]]) {
+    g.box(MID + tx, CLOCK_CY + ty, MID_Z + 8, MID + tx, CLOCK_CY + ty, MID_Z + 8, ironDark);
+    g.box(MID + tx, CLOCK_CY + ty, MID_Z - 8, MID + tx, CLOCK_CY + ty, MID_Z - 8, ironDark);
+  }
   // Gilded filigree crown spire rising above clock drum
-  g.box(MID - 7, 82, MID_Z - 3, MID + 7, 85, MID_Z + 3, ironDark);
-  g.box(MID - 4, 85, MID_Z - 2, MID + 4, 89, MID_Z + 2, brassGold);
-  g.box(MID - 1, 89, MID_Z - 1, MID + 1, 95, MID_Z + 1, brassGold);
+  g.box(MID - 11, 131, MID_Z - 5, MID + 11, 136, MID_Z + 5, ironDark);
+  g.box(MID - 6, 136, MID_Z - 3, MID + 6, 143, MID_Z + 3, brassGold);
+  g.box(MID - 2, 143, MID_Z - 2, MID + 2, 153, MID_Z + 2, brassGold);
 
   // =========================================================================
   // 4. TWO REAL NAMED MOVABLE CHILD SUBMESHES (`SIGN_KEY` & `CLOCK_KEY`)
   // =========================================================================
   // Movable submesh 1: `archway_guild_crest_sign` (suspended gilded merchant guild emblem)
-  // Hangs cleanly at gy = 46..58 (strictly ABOVE ARCH_H = 42 -> zero thoroughfare obstruction!)
-  g.box(MID - 8, 55, MID_Z - 1, MID - 7, SIGN_PIVOT_Y, MID_Z + 1, ironDark, SIGN_KEY);
-  g.box(MID + 7, 55, MID_Z - 1, MID + 8, SIGN_PIVOT_Y, MID_Z + 1, ironDark, SIGN_KEY);
-  g.box(MID - 11, 47, MID_Z - 1, MID + 11, 55, MID_Z + 1, guildCrimson, SIGN_KEY);
-  g.box(MID - 12, 46, MID_Z - 2, MID + 12, 47, MID_Z + 2, brassGold, SIGN_KEY);
-  g.box(MID - 12, 55, MID_Z - 2, MID + 12, 56, MID_Z + 2, brassGold, SIGN_KEY);
+  // Hangs cleanly at gy = 74..93 (strictly ABOVE ARCH_H = 67 -> zero thoroughfare obstruction!)
+  g.box(MID - 13, 88, MID_Z - 2, MID - 11, SIGN_PIVOT_Y, MID_Z + 2, ironDark, SIGN_KEY);
+  g.box(MID + 11, 88, MID_Z - 2, MID + 13, SIGN_PIVOT_Y, MID_Z + 2, ironDark, SIGN_KEY);
+  g.box(MID - 18, 75, MID_Z - 2, MID + 18, 88, MID_Z + 2, guildCrimson, SIGN_KEY);
+  g.box(MID - 19, 74, MID_Z - 3, MID + 19, 76, MID_Z + 3, brassGold, SIGN_KEY);
+  g.box(MID - 19, 87, MID_Z - 3, MID + 19, 89, MID_Z + 3, brassGold, SIGN_KEY);
   // Gilded key & chalice merchant emblem relief on both faces of signboard
-  g.box(MID - 6, 49, MID_Z - 2, MID + 6, 53, MID_Z + 2, brassGold, SIGN_KEY);
+  g.box(MID - 10, 79, MID_Z - 3, MID + 10, 84, MID_Z + 3, brassGold, SIGN_KEY);
 
   // Movable submesh 2: `archway_herald_clock_hand` (gilded clock hand on South clock dial)
-  g.box(MID - 1, CLOCK_CY - 1, CLOCK_Z, MID + 1, CLOCK_CY + 5, CLOCK_Z + 1, ironDark, CLOCK_KEY);
-  g.box(MID, CLOCK_CY, CLOCK_Z, MID + 4, CLOCK_CY + 1, CLOCK_Z + 1, brassGold, CLOCK_KEY);
+  g.box(MID - 1, CLOCK_CY - 1, CLOCK_Z, MID + 1, CLOCK_CY + 8, CLOCK_Z + 1, ironDark, CLOCK_KEY);
+  g.box(MID, CLOCK_CY, CLOCK_Z, MID + 6, CLOCK_CY + 2, CLOCK_Z + 1, brassGold, CLOCK_KEY);
 
   // =========================================================================
   // 5. REAL WROUGHT-IRON BANNER CROSSBARS & 4 COMPLIANT `clothParts`
   // =========================================================================
   // Physically bolted wrought-iron banner crossbars projecting South from both pavilions
-  for (const bx of [A + 8, WEST_X1 - 6, EAST_X0 + 6, B - 8]) {
-    g.box(bx - 4, 42, D, bx + 4, 43, D + 5, ironDark);
-    g.box(bx - 1, 38, D, bx + 1, 43, D + 2, ironDark);
+  for (const bx of [A + 13, WEST_X1 - 10, EAST_X0 + 10, B - 13]) {
+    g.box(bx - 6, 67, D, bx + 6, 69, D + 8, ironDark);
+    g.box(bx - 1, 61, D, bx + 1, 68, D + 3, ironDark);
   }
 
   const clothParts = Object.freeze([
     Object.freeze({
-      position: Object.freeze([toLocalX(A + 8), toLocalY(42), toLocalZ(D + 5)]),
+      position: Object.freeze([toLocalX(A + 13), toLocalY(67), toLocalZ(D + 8)]),
       size: Object.freeze([0.75, 2.2]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0x852b34,
@@ -546,7 +616,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.2,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(WEST_X1 - 6), toLocalY(42), toLocalZ(D + 5)]),
+      position: Object.freeze([toLocalX(WEST_X1 - 10), toLocalY(67), toLocalZ(D + 8)]),
       size: Object.freeze([0.75, 2.2]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0xdba844,
@@ -555,7 +625,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 1.2,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(EAST_X0 + 6), toLocalY(42), toLocalZ(D + 5)]),
+      position: Object.freeze([toLocalX(EAST_X0 + 10), toLocalY(67), toLocalZ(D + 8)]),
       size: Object.freeze([0.75, 2.2]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0xdba844,
@@ -564,7 +634,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 2.1,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(B - 8), toLocalY(42), toLocalZ(D + 5)]),
+      position: Object.freeze([toLocalX(B - 13), toLocalY(67), toLocalZ(D + 8)]),
       size: Object.freeze([0.75, 2.2]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0x852b34,

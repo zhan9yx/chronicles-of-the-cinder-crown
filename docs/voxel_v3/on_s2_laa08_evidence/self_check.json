@@ -1,0 +1,114 @@
+{
+  "wave": "LAA08",
+  "track": "D",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c9_fpt_cypress_sea_belvedere",
+      "wave": "LAA08",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la11_cypress_sea_belvedere.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 195676,
+        "lod1Verts": 74764,
+        "colors": 5498,
+        "sizeM": [
+          9.9375,
+          9.6875,
+          8
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_fpt_provenance_vault_hall",
+      "wave": "LAA08",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la11_provenance_vault_hall.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 288136,
+        "lod1Verts": 97592,
+        "colors": 4937,
+        "sizeM": [
+          11.1875,
+          13.5,
+          11.75
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_fpt_realms_compass_fountain",
+      "wave": "LAA08",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la11_realms_compass_fountain.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 188276,
+        "lod1Verts": 87816,
+        "colors": 3927,
+        "sizeM": [
+          10.0625,
+          8.4375,
+          10.0625
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_guild_adventurer_mess_hall",
+      "wave": "LAA08",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/la12_adventurer_mess_hall.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 198236,
+        "lod1Verts": 91116,
+        "colors": 4629,
+        "sizeM": [
+          12.0625,
+          11.75,
+          9.625
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

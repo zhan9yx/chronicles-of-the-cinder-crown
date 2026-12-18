@@ -1,0 +1,31 @@
+{
+  "wave": "P6F12",
+  "track": "C",
+  "baselineRef": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "entries": [
+    {
+      "id": "c6_mhe_track_whitefur_snow_ape",
+      "relPath": "src/content/packs/monsters/mh_monster_ecology_parts/p6f_c6_mhe_track_whitefur_snow_ape.js",
+      "packDir": "src/content/packs/monsters/mh_monster_ecology_parts",
+      "note": "prop"
+    },
+    {
+      "id": "c6_mhe_track_sandstone_boa",
+      "relPath": "src/content/packs/monsters/mh_monster_ecology_parts/p6f_c6_mhe_track_sandstone_boa.js",
+      "packDir": "src/content/packs/monsters/mh_monster_ecology_parts",
+      "note": "prop"
+    },
+    {
+      "id": "c11_mhb_trk_splitwood_boar_mudtracks",
+      "relPath": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/p6f_c11_mhb_trk_splitwood_boar_mudtracks.js",
+      "packDir": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts",
+      "note": "prop"
+    },
+    {
+      "id": "c11_mhb_trk_crest_lizard_molthusk",
+      "relPath": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/p6f_c11_mhb_trk_crest_lizard_molthusk.js",
+      "packDir": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts",
+      "note": "prop"
+    }
+  ]
+}

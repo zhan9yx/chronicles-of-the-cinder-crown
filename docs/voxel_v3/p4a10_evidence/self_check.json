@@ -1,0 +1,95 @@
+{
+  "wave": "P4A10",
+  "session": "S4N_PHASE4",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c9_dws_enc_abyss_echo_organ_chapel",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4b_enc_abyss_echo_organ_chapel.js",
+      "ok": true,
+      "lod0Vertices": 101440,
+      "lod1Vertices": 57828,
+      "groundOffsetY": 0,
+      "distinctColorCount": 15,
+      "atomicSpecOk": null,
+      "geo": {
+        "doors": 0,
+        "levels": [
+          0,
+          3.625
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_dws_enc_cliffwall_cantilever_lodge",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4b_enc_cliffwall_cantilever_lodge.js",
+      "ok": true,
+      "lod0Vertices": 106572,
+      "lod1Vertices": 66444,
+      "groundOffsetY": 0,
+      "distinctColorCount": 22,
+      "atomicSpecOk": null,
+      "geo": {
+        "doors": 2,
+        "levels": [
+          0.75,
+          3.75
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_dws_enc_geode_scriptorium_vault",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4b_enc_geode_scriptorium_vault.js",
+      "ok": true,
+      "lod0Vertices": 173924,
+      "lod1Vertices": 72532,
+      "groundOffsetY": 0,
+      "distinctColorCount": 21,
+      "atomicSpecOk": null,
+      "geo": {
+        "doors": 0,
+        "levels": [
+          0,
+          3.375
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_fpt_blueprint_model_wharf",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_blueprint_model_wharf.js",
+      "ok": true,
+      "lod0Vertices": 154388,
+      "lod1Vertices": 80828,
+      "groundOffsetY": 0,
+      "distinctColorCount": 14,
+      "atomicSpecOk": null,
+      "geo": {
+        "doors": 0,
+        "levels": [
+          0.9375,
+          4.4375
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

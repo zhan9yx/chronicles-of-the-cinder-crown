@@ -28,7 +28,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, timber, thatch, fabric via 1-voxel paint()
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c3_pi_bld_palm_thatch_pearl_diver_lodge';
@@ -217,19 +218,20 @@ export const interiorMeta = Object.freeze({
  * Clean Course-Banded Material Painters (Low-Noise Greedy-Mesh Friendly)
  * ========================================================================== */
 
-function reefCourse(x, y) {
-  return (Math.floor(y / 6) & 1) === 0 ? PAL.reefObsidian : PAL.coralStoneB;
+const PAINT_REEF = paint('ashlar', PAL.coralStoneB);
+const PAINT_PANDANUS = paint('timber', PAL.pandanusA);
+const PAINT_THATCH = paint('thatch', PAL.thatchWarm);
+
+function reefCourse(x, y, z = 0) {
+  return PAINT_REEF(x, y, z);
 }
 
-function pandanusCourse(x, y) {
-  const row = Math.floor(y / 6);
-  return (row & 1) === 0 ? PAL.pandanusA : PAL.pandanusB;
+function pandanusCourse(x, y, z = 0) {
+  return PAINT_PANDANUS(x, y, z);
 }
 
-function thatchCourse(x, y) {
-  const tier = Math.floor(y / 5) % 3;
-  if (tier === 0) return PAL.thatchGold;
-  return tier === 1 ? PAL.thatchWarm : PAL.thatchDark;
+function thatchCourse(x, y, z = 0) {
+  return PAINT_THATCH(x, y, z);
 }
 
 /* ============================================================================

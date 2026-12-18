@@ -1,0 +1,67 @@
+{
+  "wave": "P4A31",
+  "session": "S4N_PHASE4",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c9_wpn_frostridge_cold_broadsword",
+      "packId": "pack_c9_signature_provenance_weapons",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_frostridge_cold_broadsword.js",
+      "ok": true,
+      "lod0Vertices": 11348,
+      "lod1Vertices": 3240,
+      "groundOffsetY": 0,
+      "distinctColorCount": 19,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_wpn_greysail_naval_cutlass",
+      "packId": "pack_c9_signature_provenance_weapons",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_greysail_naval_cutlass.js",
+      "ok": true,
+      "lod0Vertices": 11860,
+      "lod1Vertices": 3872,
+      "groundOffsetY": 0,
+      "distinctColorCount": 21,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_wpn_highland_twinblade_greataxe",
+      "packId": "pack_c9_signature_provenance_weapons",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_highland_twinblade_greataxe.js",
+      "ok": true,
+      "lod0Vertices": 10520,
+      "lod1Vertices": 3048,
+      "groundOffsetY": 0,
+      "distinctColorCount": 17,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_wpn_holycrest_gilt_towershield",
+      "packId": "pack_c9_signature_provenance_weapons",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_holycrest_gilt_towershield.js",
+      "ok": true,
+      "lod0Vertices": 12296,
+      "lod1Vertices": 3544,
+      "groundOffsetY": 0,
+      "distinctColorCount": 18,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

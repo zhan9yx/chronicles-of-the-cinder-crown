@@ -1,0 +1,83 @@
+{
+  "wave": "P6A09",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c8_chr_solar_almanac_stele",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/quests_factions/guild_commissions_and_chronicles/p6a_c8_chr_solar_almanac_stele.js",
+      "packId": "pack_c8_guild_commissions_and_chronicles",
+      "category": "prop",
+      "voxelSizeMeters": 0.03125,
+      "vertsLod0": 11384,
+      "vertsLod1": 4692,
+      "uniqueColors": 1564,
+      "sizeM": [
+        1.344,
+        2.5,
+        1.031
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c8_chr_winery_tasting_placard",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/quests_factions/guild_commissions_and_chronicles/p6a_c8_chr_winery_tasting_placard.js",
+      "packId": "pack_c8_guild_commissions_and_chronicles",
+      "category": "prop",
+      "voxelSizeMeters": 0.03125,
+      "vertsLod0": 12112,
+      "vertsLod1": 4920,
+      "uniqueColors": 1442,
+      "sizeM": [
+        1.781,
+        2.094,
+        0.75
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c8_chr_pasture_charter_post",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/quests_factions/guild_commissions_and_chronicles/p6a_c8_chr_pasture_charter_post.js",
+      "packId": "pack_c8_guild_commissions_and_chronicles",
+      "category": "prop",
+      "voxelSizeMeters": 0.03125,
+      "vertsLod0": 11472,
+      "vertsLod1": 4748,
+      "uniqueColors": 1276,
+      "sizeM": [
+        1.375,
+        2.406,
+        0.781
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c8_chr_salt_road_milestone",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/quests_factions/guild_commissions_and_chronicles/p6a_c8_chr_salt_road_milestone.js",
+      "packId": "pack_c8_guild_commissions_and_chronicles",
+      "category": "prop",
+      "voxelSizeMeters": 0.03125,
+      "vertsLod0": 15780,
+      "vertsLod1": 5024,
+      "uniqueColors": 1874,
+      "sizeM": [
+        1.219,
+        1.906,
+        1.031
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    }
+  ]
+}

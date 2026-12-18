@@ -12,7 +12,7 @@
  */
 
 import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish, grid, lockRoof } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, lockRoof, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_prem_vineyard_cellar_suburban_manor';
@@ -58,16 +58,18 @@ export const spec = Object.freeze({
 // Axis-aligned calm shaders for crisp greedy-mesh efficiency.
 function coursedStone(lowHex, highHex) {
   const midHex = shadeColorHex(highHex, 0.95);
+  const pHigh = paint('ashlar', highHex);
   return (x, y, z) => {
     const row = y >> 3;
     const col = ((x >> 4) + (z >> 4) + (row & 1)) & 1;
-    return (row & 1) ? (col ? highHex : midHex) : (col ? midHex : lowHex);
+    return (row & 1) ? (col ? pHigh(x, y, z) : midHex) : (col ? midHex : lowHex);
   };
 }
 
 function terracottaTile(baseHex) {
+  const pBase = paint('tile', baseHex);
   const lo = shadeColorHex(baseHex, 0.89);
-  return (x, y) => ((y >> 2) & 1 ? baseHex : lo);
+  return (x, y, z = 0) => ((y >> 2) & 1 ? pBase(x, y, z) : lo);
 }
 
 function solidTone(baseHex) {
@@ -76,8 +78,9 @@ function solidTone(baseHex) {
 }
 
 function floorPlank(baseHex) {
+  const pBase = paint('timber', baseHex);
   const lo = shadeColorHex(baseHex, 0.92);
-  return (x) => ((x >> 3) & 1 ? baseHex : lo);
+  return (x, y = 0, z = 0) => ((x >> 3) & 1 ? pBase(x, y, z) : lo);
 }
 
 function vineFoliage(baseHex) {
@@ -596,10 +599,10 @@ export function build(id = entryId, ctx = {}) {
 
   // 10. Terracotta Clay-Tile Pitched Roof (`lockRoof`) + 2 Front Terracotta Dormers
   lockRoof(g, {
-    a: A,
-    b: B,
-    c: C,
-    d: D_WALL,
+    x0: A,
+    x1: B,
+    z0: C,
+    z1: D_WALL,
     plate: PLATE,
     rise: 34,
     hip: false,

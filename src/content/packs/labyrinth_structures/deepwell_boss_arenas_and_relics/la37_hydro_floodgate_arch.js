@@ -1,5 +1,5 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c8_dwb_mech_hydro_floodgate_arch';
 
@@ -39,6 +39,21 @@ const PALETTE = Object.freeze({
   bannerGold: 0xd6a43e,
   curtainCanvas: 0x525d66,
   lampWarn: 0xffc857,
+});
+
+// Per-voxel 0.0625m surface craft shaders (semantic materials aligned to semantic_material_table.json)
+const SURF = Object.freeze({
+  stoneDark: paint('ashlar', PALETTE.stoneDark), // semantic: ashlar
+  stoneMid: paint('ashlar', PALETTE.stoneMid), // semantic: ashlar
+  stoneLight: paint('ashlar', PALETTE.stoneLight), // semantic: ashlar
+  stoneTrim: paint('ashlar', PALETTE.stoneTrim), // semantic: ashlar
+  castIronDark: paint('metal', PALETTE.castIronDark), // semantic: forged_metal
+  castIronMid: paint('metal', PALETTE.castIronMid), // semantic: forged_metal
+  copperPipe: paint('metal', PALETTE.copperPipe), // semantic: brass
+  copperPatina: paint('metal', PALETTE.copperPatina), // semantic: brass
+  bronzeBright: paint('metal', PALETTE.bronzeBright), // semantic: brass
+  slateRoof: paint('tile', PALETTE.slateRoof), // semantic: tile
+  lampWarn: PALETTE.lampWarn, // semantic: emissive_rune
 });
 
 export const facadePlan = Object.freeze({
@@ -210,28 +225,28 @@ function shiftHandleY(handle, shiftY) {
 }
 
 function buildWarningLamp(g, cx, cy, cz) {
-  g.box(cx, cy + 5, cz, cx, cy + 8, cz, PALETTE.castIronDark, 'metal');
-  g.box(cx - 2, cy + 4, cz - 2, cx + 2, cy + 4, cz + 2, PALETTE.bronzeBright, 'metal');
-  g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 2, cz + 2, PALETTE.bronzeBright, 'metal');
+  g.box(cx, cy + 5, cz, cx, cy + 8, cz, SURF.castIronDark, 'metal');
+  g.box(cx - 2, cy + 4, cz - 2, cx + 2, cy + 4, cz + 2, SURF.bronzeBright, 'metal');
+  g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 2, cz + 2, SURF.bronzeBright, 'metal');
   for (const dx of [-2, 2]) {
     for (const dz of [-2, 2]) {
-      g.box(cx + dx, cy - 1, cz + dz, cx + dx, cy + 3, cz + dz, PALETTE.castIronDark, 'metal');
+      g.box(cx + dx, cy - 1, cz + dz, cx + dx, cy + 3, cz + dz, SURF.castIronDark, 'metal');
     }
   }
-  g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 3, cz + 1, PALETTE.lampWarn, 'emissive_lamp');
+  g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 3, cz + 1, SURF.lampWarn, 'emissive_lamp');
 }
 
 function carveObsWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
   g.clear(wx - halfW, wy - halfH, wz - 5, wx + halfW, wy + halfH, wz + 5);
-  g.box(wx - halfW - 2, wy - halfH - 2, wz - 3, wx + halfW + 2, wy - halfH - 1, wz + 3, PALETTE.stoneTrim);
-  g.box(wx - halfW - 3, wy - halfH - 3, wz + outDir * 2, wx + halfW + 3, wy - halfH - 2, wz + outDir * 5, PALETTE.stoneLight);
+  g.box(wx - halfW - 2, wy - halfH - 2, wz - 3, wx + halfW + 2, wy - halfH - 1, wz + 3, SURF.stoneTrim);
+  g.box(wx - halfW - 3, wy - halfH - 3, wz + outDir * 2, wx + halfW + 3, wy - halfH - 2, wz + outDir * 5, SURF.stoneLight);
   // Arched stone lintel hood
-  g.box(wx - halfW - 2, wy + halfH + 1, wz - 3, wx + halfW + 2, wy + halfH + 3, wz + 3, PALETTE.stoneTrim);
-  g.box(wx - halfW, wy + halfH + 3, wz + outDir * 2, wx + halfW, wy + halfH + 5, wz + outDir * 5, PALETTE.copperPatina, 'metal');
-  g.box(wx - halfW - 2, wy - halfH, wz - 3, wx - halfW - 1, wy + halfH, wz + 3, PALETTE.castIronDark, 'metal');
-  g.box(wx + halfW + 1, wy - halfH, wz - 3, wx + halfW + 2, wy + halfH, wz + 3, PALETTE.castIronDark, 'metal');
-  g.box(wx, wy - halfH, wz - 1, wx, wy + halfH, wz + 1, PALETTE.castIronMid, 'metal');
-  g.box(wx - halfW, wy, wz - 1, wx + halfW, wy, wz + 1, PALETTE.castIronMid, 'metal');
+  g.box(wx - halfW - 2, wy + halfH + 1, wz - 3, wx + halfW + 2, wy + halfH + 3, wz + 3, SURF.stoneTrim);
+  g.box(wx - halfW, wy + halfH + 3, wz + outDir * 2, wx + halfW, wy + halfH + 5, wz + outDir * 5, SURF.copperPatina, 'metal');
+  g.box(wx - halfW - 2, wy - halfH, wz - 3, wx - halfW - 1, wy + halfH, wz + 3, SURF.castIronDark, 'metal');
+  g.box(wx + halfW + 1, wy - halfH, wz - 3, wx + halfW + 2, wy + halfH, wz + 3, SURF.castIronDark, 'metal');
+  g.box(wx, wy - halfH, wz - 1, wx, wy + halfH, wz + 1, SURF.castIronMid, 'metal');
+  g.box(wx - halfW, wy, wz - 1, wx + halfW, wy, wz + 1, SURF.castIronMid, 'metal');
 
   paneRecords.push({
     x: wx,
@@ -246,14 +261,14 @@ function carveObsWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
 
 function carveObsWindowX(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
   g.clear(wx - 5, wy - halfH, wz - halfW, wx + 5, wy + halfH, wz + halfW);
-  g.box(wx - 3, wy - halfH - 2, wz - halfW - 2, wx + 3, wy - halfH - 1, wz + halfW + 2, PALETTE.stoneTrim);
-  g.box(wx + outDir * 2, wy - halfH - 3, wz - halfW - 3, wx + outDir * 5, wy - halfH - 2, wz + halfW + 3, PALETTE.stoneLight);
-  g.box(wx - 3, wy + halfH + 1, wz - halfW - 2, wx + 3, wy + halfH + 3, wz + halfW + 2, PALETTE.stoneTrim);
-  g.box(wx + outDir * 2, wy + halfH + 3, wz - halfW, wx + outDir * 5, wy + halfH + 5, wz + halfW, PALETTE.copperPatina, 'metal');
-  g.box(wx - 3, wy - halfH, wz - halfW - 2, wx + 3, wy + halfH, wz - halfW - 1, PALETTE.castIronDark, 'metal');
-  g.box(wx - 3, wy - halfH, wz + halfW + 1, wx + 3, wy + halfH, wz + halfW + 2, PALETTE.castIronDark, 'metal');
-  g.box(wx - 1, wy - halfH, wz, wx + 1, wy + halfH, wz, PALETTE.castIronMid, 'metal');
-  g.box(wx - 1, wy, wz - halfW, wx + 1, wy, wz + halfW, PALETTE.castIronMid, 'metal');
+  g.box(wx - 3, wy - halfH - 2, wz - halfW - 2, wx + 3, wy - halfH - 1, wz + halfW + 2, SURF.stoneTrim);
+  g.box(wx + outDir * 2, wy - halfH - 3, wz - halfW - 3, wx + outDir * 5, wy - halfH - 2, wz + halfW + 3, SURF.stoneLight);
+  g.box(wx - 3, wy + halfH + 1, wz - halfW - 2, wx + 3, wy + halfH + 3, wz + halfW + 2, SURF.stoneTrim);
+  g.box(wx + outDir * 2, wy + halfH + 3, wz - halfW, wx + outDir * 5, wy + halfH + 5, wz + halfW, SURF.copperPatina, 'metal');
+  g.box(wx - 3, wy - halfH, wz - halfW - 2, wx + 3, wy + halfH, wz - halfW - 1, SURF.castIronDark, 'metal');
+  g.box(wx - 3, wy - halfH, wz + halfW + 1, wx + 3, wy + halfH, wz + halfW + 2, SURF.castIronDark, 'metal');
+  g.box(wx - 1, wy - halfH, wz, wx + 1, wy + halfH, wz, SURF.castIronMid, 'metal');
+  g.box(wx - 1, wy, wz - halfW, wx + 1, wy, wz + halfW, SURF.castIronMid, 'metal');
 
   paneRecords.push({
     x: wx,
@@ -274,25 +289,25 @@ export function build(id = entryId, ctx = {}) {
 
   // 1. Megalithic Floodgate Piers, Wing Walls & Dry-Masonry Spillway Flume (gy = 0)
   // Solid stone spillway flume bed (gy = 0..7) & twin piers grounded to gy = 0
-  g.box(A - 4, 0, C - 8, B + 4, 7, D_WALL + 8, PALETTE.stoneDark);
-  g.box(A - 4, 8, C - 4, B + 4, GRADE, D_WALL + 4, PALETTE.stoneDark);
-  g.box(A - 2, GRADE + 1, C - 2, B + 2, FLOOR_Y, D_WALL + 2, PALETTE.stoneMid);
+  g.box(A - 4, 0, C - 8, B + 4, 7, D_WALL + 8, SURF.stoneDark);
+  g.box(A - 4, 8, C - 4, B + 4, GRADE, D_WALL + 4, SURF.stoneDark);
+  g.box(A - 2, GRADE + 1, C - 2, B + 2, FLOOR_Y, D_WALL + 2, SURF.stoneMid);
   // Flood-deflecting wing walls flanking the front & rear spillway portals (grounded to gy = 0)
   for (const wx0 of [MID_X - CHANNEL_HW - 8, MID_X + CHANNEL_HW + 2]) {
-    g.box(wx0, 0, D_WALL + 2, wx0 + 6, FLOOR_Y + 12, D_WALL + 10, PALETTE.stoneMid);
-    g.box(wx0, 0, C - 10, wx0 + 6, FLOOR_Y + 12, C - 2, PALETTE.stoneMid);
-    g.box(wx0 - 1, FLOOR_Y + 12, D_WALL + 2, wx0 + 7, FLOOR_Y + 14, D_WALL + 11, PALETTE.stoneTrim);
-    g.box(wx0 - 1, FLOOR_Y + 12, C - 11, wx0 + 7, FLOOR_Y + 14, C - 2, PALETTE.stoneTrim);
+    g.box(wx0, 0, D_WALL + 2, wx0 + 6, FLOOR_Y + 12, D_WALL + 10, SURF.stoneMid);
+    g.box(wx0, 0, C - 10, wx0 + 6, FLOOR_Y + 12, C - 2, SURF.stoneMid);
+    g.box(wx0 - 1, FLOOR_Y + 12, D_WALL + 2, wx0 + 7, FLOOR_Y + 14, D_WALL + 11, SURF.stoneTrim);
+    g.box(wx0 - 1, FLOOR_Y + 12, C - 11, wx0 + 7, FLOOR_Y + 14, C - 2, SURF.stoneTrim);
   }
   // Inspection stone steps along outer east pier flank (grounded to gy = 0)
   for (let s = 0; s < 6; s++) {
     const syTop = FLOOR_Y - s * 3;
     const sx = B + 3 + s * 2;
-    g.box(sx, 0, MID_Z - 10, sx + 2, Math.max(2, syTop), MID_Z + 10, s % 2 === 0 ? PALETTE.stoneMid : PALETTE.stoneLight);
+    g.box(sx, 0, MID_Z - 10, sx + 2, Math.max(2, syTop), MID_Z + 10, s % 2 === 0 ? SURF.stoneMid : SURF.stoneLight);
   }
 
   // 2. Main Twin Floodgate Pier Masonry Shell (FLOOR_Y..PLATE)
-  g.box(A, FLOOR_Y, C, B, PLATE, D_WALL, PALETTE.stoneMid);
+  g.box(A, FLOOR_Y, C, B, PLATE, D_WALL, SURF.stoneMid);
   // Carve West & East Valve Inspection Chambers
   g.clear(A + 5, FLOOR_Y + 1, C + 5, MID_X - CHANNEL_HW - 5, PLATE - 5, D_WALL - 5);
   g.clear(MID_X + CHANNEL_HW + 5, FLOOR_Y + 1, C + 5, B - 5, PLATE - 5, D_WALL - 5);
@@ -307,28 +322,28 @@ export function build(id = entryId, ctx = {}) {
     }
   }
   // Stone spillway guide curbs along bottom edges of dry flume
-  g.box(MID_X - CHANNEL_HW, 8, C - 8, MID_X - CHANNEL_HW + 2, 11, D_WALL + 8, PALETTE.stoneLight);
-  g.box(MID_X + CHANNEL_HW - 2, 8, C - 8, MID_X + CHANNEL_HW, 11, D_WALL + 8, PALETTE.stoneLight);
+  g.box(MID_X - CHANNEL_HW, 8, C - 8, MID_X - CHANNEL_HW + 2, 11, D_WALL + 8, SURF.stoneLight);
+  g.box(MID_X + CHANNEL_HW - 2, 8, C - 8, MID_X + CHANNEL_HW, 11, D_WALL + 8, SURF.stoneLight);
 
   // 3. Projecting Grounded Buttresses, Stringcourses & Copper Pipe Flanges (4-Face Relief)
   for (const bx of [A + 6, A + 30, MID_X - CHANNEL_HW - 8, MID_X + CHANNEL_HW + 8, B - 30, B - 6]) {
-    g.box(bx - 4, 0, D_WALL + 1, bx + 4, FLOOR_Y + 12, D_WALL + 7, PALETTE.stoneDark);
-    g.box(bx - 3, FLOOR_Y + 12, D_WALL + 1, bx + 3, MID_Y + 6, D_WALL + 5, PALETTE.stoneMid);
-    g.box(bx - 2, MID_Y + 6, D_WALL + 1, bx + 2, PLATE, D_WALL + 4, PALETTE.stoneLight);
-    g.box(bx - 4, 0, C - 7, bx + 4, FLOOR_Y + 12, C - 1, PALETTE.stoneDark);
-    g.box(bx - 3, FLOOR_Y + 12, C - 5, bx + 3, MID_Y + 6, C - 1, PALETTE.stoneMid);
-    g.box(bx - 2, MID_Y + 6, C - 4, bx + 2, PLATE, C - 1, PALETTE.stoneLight);
+    g.box(bx - 4, 0, D_WALL + 1, bx + 4, FLOOR_Y + 12, D_WALL + 7, SURF.stoneDark);
+    g.box(bx - 3, FLOOR_Y + 12, D_WALL + 1, bx + 3, MID_Y + 6, D_WALL + 5, SURF.stoneMid);
+    g.box(bx - 2, MID_Y + 6, D_WALL + 1, bx + 2, PLATE, D_WALL + 4, SURF.stoneLight);
+    g.box(bx - 4, 0, C - 7, bx + 4, FLOOR_Y + 12, C - 1, SURF.stoneDark);
+    g.box(bx - 3, FLOOR_Y + 12, C - 5, bx + 3, MID_Y + 6, C - 1, SURF.stoneMid);
+    g.box(bx - 2, MID_Y + 6, C - 4, bx + 2, PLATE, C - 1, SURF.stoneLight);
   }
   for (const bz of [C + 6, C + 30, MID_Z, D_WALL - 30, D_WALL - 6]) {
-    g.box(A - 7, 0, bz - 4, A - 1, FLOOR_Y + 12, bz + 4, PALETTE.stoneDark);
-    g.box(A - 5, FLOOR_Y + 12, bz - 3, A - 1, MID_Y + 6, bz + 3, PALETTE.stoneMid);
-    g.box(A - 4, MID_Y + 6, bz - 2, A - 1, PLATE, bz + 2, PALETTE.stoneLight);
-    g.box(B + 1, 0, bz - 4, B + 7, FLOOR_Y + 12, bz + 4, PALETTE.stoneDark);
-    g.box(B + 1, FLOOR_Y + 12, bz - 3, B + 5, MID_Y + 6, bz + 3, PALETTE.stoneMid);
-    g.box(B + 1, MID_Y + 6, bz - 2, B + 4, PLATE, bz + 2, PALETTE.stoneLight);
+    g.box(A - 7, 0, bz - 4, A - 1, FLOOR_Y + 12, bz + 4, SURF.stoneDark);
+    g.box(A - 5, FLOOR_Y + 12, bz - 3, A - 1, MID_Y + 6, bz + 3, SURF.stoneMid);
+    g.box(A - 4, MID_Y + 6, bz - 2, A - 1, PLATE, bz + 2, SURF.stoneLight);
+    g.box(B + 1, 0, bz - 4, B + 7, FLOOR_Y + 12, bz + 4, SURF.stoneDark);
+    g.box(B + 1, FLOOR_Y + 12, bz - 3, B + 5, MID_Y + 6, bz + 3, SURF.stoneMid);
+    g.box(B + 1, MID_Y + 6, bz - 2, B + 4, PLATE, bz + 2, SURF.stoneLight);
   }
   for (const sy of [FLOOR_Y + 2, MID_Y - 1, PLATE - 4, PLATE]) {
-    const col = sy === PLATE ? PALETTE.stoneTrim : PALETTE.stoneLight;
+    const col = sy === PLATE ? SURF.stoneTrim : SURF.stoneLight;
     g.box(A - 4, sy, C - 4, B + 4, sy + 2, C + 1, col);
     g.box(A - 4, sy, D_WALL - 1, B + 4, sy + 2, D_WALL + 4, col);
     g.box(A - 4, sy, C - 4, A + 1, sy + 2, D_WALL + 4, col);
@@ -339,11 +354,11 @@ export function build(id = entryId, ctx = {}) {
 
   // Exterior vertical copper hydraulic pressure risers on west & east flanks
   for (const cx of [A - 3, B + 3]) {
-    g.box(cx - 1, FLOOR_Y + 4, MID_Z - 12, cx + 1, PLATE + 8, MID_Z - 10, PALETTE.copperPipe, 'metal');
-    g.box(cx - 1, FLOOR_Y + 4, MID_Z + 10, cx + 1, PLATE + 8, MID_Z + 12, PALETTE.copperPipe, 'metal');
+    g.box(cx - 1, FLOOR_Y + 4, MID_Z - 12, cx + 1, PLATE + 8, MID_Z - 10, SURF.copperPipe, 'metal');
+    g.box(cx - 1, FLOOR_Y + 4, MID_Z + 10, cx + 1, PLATE + 8, MID_Z + 12, SURF.copperPipe, 'metal');
     for (let cy = FLOOR_Y + 14; cy <= PLATE; cy += 16) {
-      g.box(cx - 2, cy, MID_Z - 13, cx + 2, cy + 2, MID_Z - 9, PALETTE.bronzeBright, 'metal');
-      g.box(cx - 2, cy, MID_Z + 9, cx + 2, cy + 2, MID_Z + 13, PALETTE.bronzeBright, 'metal');
+      g.box(cx - 2, cy, MID_Z - 13, cx + 2, cy + 2, MID_Z - 9, SURF.bronzeBright, 'metal');
+      g.box(cx - 2, cy, MID_Z + 9, cx + 2, cy + 2, MID_Z + 13, SURF.bronzeBright, 'metal');
     }
   }
 
@@ -358,16 +373,16 @@ export function build(id = entryId, ctx = {}) {
       base: FLOOR_Y,
       spring: ARCH_SPRING,
       half: 3,
-      stone: PALETTE.stoneMid,
-      trim: PALETTE.stoneTrim,
+      stone: SURF.stoneMid,
+      trim: SURF.stoneTrim,
     });
     steppedPier(stamp, {
       center: MID_X + CHANNEL_HW + 3,
       base: FLOOR_Y,
       spring: ARCH_SPRING,
       half: 3,
-      stone: PALETTE.stoneMid,
-      trim: PALETTE.stoneTrim,
+      stone: SURF.stoneMid,
+      trim: SURF.stoneTrim,
     });
     archRing(stamp, {
       center: MID_X,
@@ -375,9 +390,9 @@ export function build(id = entryId, ctx = {}) {
       radius: CHANNEL_HW,
       thickness: 5,
       depth: 5,
-      stone: PALETTE.stoneLight,
-      joint: PALETTE.stoneDark,
-      key: PALETTE.bronzeBright,
+      stone: SURF.stoneLight,
+      joint: SURF.stoneDark,
+      key: SURF.bronzeBright,
     });
   }
 
@@ -386,38 +401,38 @@ export function build(id = entryId, ctx = {}) {
   const GATE_TOP = PLATE + 4;
   g.clear(MID_X - CHANNEL_HW + 1, ARCH_SPRING + 16, MID_Z - 2, MID_X + CHANNEL_HW - 1, PLATE + 2, MID_Z + 2);
   // Heavy cast-iron floodgate plate with horizontal ribs and bronze rivets
-  g.box(MID_X - CHANNEL_HW + 2, GATE_BOT, MID_Z - 1, MID_X + CHANNEL_HW - 2, GATE_TOP, MID_Z + 1, PALETTE.castIronDark, 'metal');
+  g.box(MID_X - CHANNEL_HW + 2, GATE_BOT, MID_Z - 1, MID_X + CHANNEL_HW - 2, GATE_TOP, MID_Z + 1, SURF.castIronDark, 'metal');
   for (let gy = GATE_BOT + 2; gy <= GATE_TOP - 2; gy += 8) {
-    g.box(MID_X - CHANNEL_HW + 2, gy, MID_Z - 2, MID_X + CHANNEL_HW - 2, gy + 1, MID_Z + 2, PALETTE.castIronMid, 'metal');
+    g.box(MID_X - CHANNEL_HW + 2, gy, MID_Z - 2, MID_X + CHANNEL_HW - 2, gy + 1, MID_Z + 2, SURF.castIronMid, 'metal');
     for (let gx = MID_X - CHANNEL_HW + 5; gx <= MID_X + CHANNEL_HW - 5; gx += 6) {
-      g.box(gx, gy, MID_Z - 2, gx, gy + 1, MID_Z + 2, PALETTE.bronzeBright, 'metal');
+      g.box(gx, gy, MID_Z - 2, gx, gy + 1, MID_Z + 2, SURF.bronzeBright, 'metal');
     }
   }
   // Twin vertical geared rack-and-pinion guide rails rising from gate top into hydraulic gallery
   for (const rx of [MID_X - 12, MID_X + 12]) {
-    g.box(rx - 2, GATE_BOT, MID_Z - 2, rx + 2, PLATE + 26, MID_Z + 2, PALETTE.castIronMid, 'metal');
+    g.box(rx - 2, GATE_BOT, MID_Z - 2, rx + 2, PLATE + 26, MID_Z + 2, SURF.castIronMid, 'metal');
     for (let ry = GATE_TOP; ry <= PLATE + 24; ry += 4) {
-      g.box(rx - 2, ry, MID_Z - 3, rx + 2, ry + 1, MID_Z + 3, PALETTE.bronzeBright, 'metal');
+      g.box(rx - 2, ry, MID_Z - 3, rx + 2, ry + 1, MID_Z + 3, SURF.bronzeBright, 'metal');
     }
   }
   // Bronze Water-Level Gauge Staff mounted on front-left inner archway wall
   const GX = MID_X - CHANNEL_HW + 1;
   const GZ = D_WALL - 6;
   for (let gy = 10; gy <= FLOOR_Y + 30; gy += 4) {
-    const col = ((gy - 10) / 4) % 2 === 0 ? PALETTE.bronzeBright : PALETTE.castIronDark;
+    const col = ((gy - 10) / 4) % 2 === 0 ? SURF.bronzeBright : SURF.castIronDark;
     g.box(GX, gy, GZ - 1, GX + 1, gy + 3, GZ + 1, col, 'metal');
   }
 
   // 6. Top Hydraulic Winch Mechanism Gallery, Copper Pressure-Valve Manifold & Parapet
   // Parapet walls & corbels
   for (let mx = A; mx <= B; mx += 8) {
-    g.box(mx - 1, PLATE - 6, D_WALL + 1, mx + 1, PLATE, D_WALL + 5, PALETTE.stoneDark);
-    g.box(mx - 1, PLATE - 6, C - 5, mx + 1, PLATE, C - 1, PALETTE.stoneDark);
+    g.box(mx - 1, PLATE - 6, D_WALL + 1, mx + 1, PLATE, D_WALL + 5, SURF.stoneDark);
+    g.box(mx - 1, PLATE - 6, C - 5, mx + 1, PLATE, C - 1, SURF.stoneDark);
   }
-  g.box(A - 2, PLATE + 1, C - 2, B + 2, PLATE + 8, C + 2, PALETTE.stoneMid);
-  g.box(A - 2, PLATE + 1, D_WALL - 2, B + 2, PLATE + 8, D_WALL + 2, PALETTE.stoneMid);
-  g.box(A - 2, PLATE + 1, C - 2, A + 2, PLATE + 8, D_WALL + 2, PALETTE.stoneMid);
-  g.box(B - 2, PLATE + 1, C - 2, B + 2, PLATE + 8, D_WALL + 2, PALETTE.stoneMid);
+  g.box(A - 2, PLATE + 1, C - 2, B + 2, PLATE + 8, C + 2, SURF.stoneMid);
+  g.box(A - 2, PLATE + 1, D_WALL - 2, B + 2, PLATE + 8, D_WALL + 2, SURF.stoneMid);
+  g.box(A - 2, PLATE + 1, C - 2, A + 2, PLATE + 8, D_WALL + 2, SURF.stoneMid);
+  g.box(B - 2, PLATE + 1, C - 2, B + 2, PLATE + 8, D_WALL + 2, SURF.stoneMid);
 
   // Central Hydraulic Winch Gallery spanning above both piers and central arch
   const GAL_X0 = A + 16;
@@ -425,7 +440,7 @@ export function build(id = entryId, ctx = {}) {
   const GAL_Z0 = MID_Z - 20;
   const GAL_Z1 = MID_Z + 20;
   const GAL_TOP = PLATE + 30;
-  g.box(GAL_X0, PLATE + 1, GAL_Z0, GAL_X1, GAL_TOP, GAL_Z1, PALETTE.stoneMid);
+  g.box(GAL_X0, PLATE + 1, GAL_Z0, GAL_X1, GAL_TOP, GAL_Z1, SURF.stoneMid);
   g.clear(GAL_X0 + 4, PLATE + 2, GAL_Z0 + 4, GAL_X1 - 4, GAL_TOP - 2, GAL_Z1 - 4);
   // Open observation bays along gallery front & rear
   for (const gx of [MID_X - 42, MID_X - 18, MID_X + 18, MID_X + 42]) {
@@ -436,15 +451,15 @@ export function build(id = entryId, ctx = {}) {
   for (let rs = 0; rs <= 14; rs++) {
     const ry = GAL_TOP + rs;
     const rzInset = Math.round((rs / 14) * 20);
-    g.box(GAL_X0 - 3, ry, GAL_Z0 - 2 + rzInset, GAL_X1 + 3, ry + 1, GAL_Z1 + 2 - rzInset, rs % 3 === 0 ? PALETTE.copperPatina : PALETTE.slateRoof, rs % 3 === 0 ? 'metal' : undefined);
+    g.box(GAL_X0 - 3, ry, GAL_Z0 - 2 + rzInset, GAL_X1 + 3, ry + 1, GAL_Z1 + 2 - rzInset, rs % 3 === 0 ? SURF.copperPatina : SURF.slateRoof, rs % 3 === 0 ? 'metal' : undefined);
   }
-  g.box(GAL_X0 - 4, GAL_TOP + 14, MID_Z - 2, GAL_X1 + 4, GAL_TOP + 17, MID_Z + 2, PALETTE.bronzeBright, 'metal');
+  g.box(GAL_X0 - 4, GAL_TOP + 14, MID_Z - 2, GAL_X1 + 4, GAL_TOP + 17, MID_Z + 2, SURF.bronzeBright, 'metal');
 
   // Top Hydraulic Winch Pinion Shaft & Copper Pressure-Valve Manifold inside gallery
-  g.box(MID_X - 30, PLATE + 12, MID_Z - 2, MID_X + 30, PLATE + 16, MID_Z + 2, PALETTE.castIronDark, 'metal');
+  g.box(MID_X - 30, PLATE + 12, MID_Z - 2, MID_X + 30, PLATE + 16, MID_Z + 2, SURF.castIronDark, 'metal');
   for (const vx of [MID_X - 24, MID_X + 24]) {
-    g.box(vx - 3, PLATE + 2, MID_Z - 6, vx + 3, PLATE + 18, MID_Z + 6, PALETTE.copperPipe, 'metal');
-    g.box(vx - 4, PLATE + 10, MID_Z + 6, vx + 4, PLATE + 18, MID_Z + 8, PALETTE.bronzeBright, 'metal');
+    g.box(vx - 3, PLATE + 2, MID_Z - 6, vx + 3, PLATE + 18, MID_Z + 6, SURF.copperPipe, 'metal');
+    g.box(vx - 4, PLATE + 10, MID_Z + 6, vx + 4, PLATE + 18, MID_Z + 8, SURF.bronzeBright, 'metal');
   }
 
   // 7. Arched Iron-Mullioned Pass-Through Real Glass Observation Windows (20 glassPanes)
@@ -475,11 +490,11 @@ export function build(id = entryId, ctx = {}) {
 
   // 8. Interior Valve Inspection Chamber Equipment
   // West chamber copper pressure cylinder & valve handwheel
-  g.box(A + 12, FLOOR_Y + 1, MID_Z - 6, A + 24, FLOOR_Y + 24, MID_Z + 6, PALETTE.copperPipe, 'metal');
-  g.box(A + 15, FLOOR_Y + 24, MID_Z - 3, A + 21, PLATE - 5, MID_Z + 3, PALETTE.copperPatina, 'metal');
+  g.box(A + 12, FLOOR_Y + 1, MID_Z - 6, A + 24, FLOOR_Y + 24, MID_Z + 6, SURF.copperPipe, 'metal');
+  g.box(A + 15, FLOOR_Y + 24, MID_Z - 3, A + 21, PLATE - 5, MID_Z + 3, SURF.copperPatina, 'metal');
   // East chamber bronze pressure gauge console
-  g.box(B - 26, FLOOR_Y + 1, MID_Z - 8, B - 12, FLOOR_Y + 16, MID_Z + 8, PALETTE.castIronDark, 'metal');
-  g.box(B - 24, FLOOR_Y + 16, MID_Z - 4, B - 14, FLOOR_Y + 20, MID_Z + 4, PALETTE.bronzeBright, 'metal');
+  g.box(B - 26, FLOOR_Y + 1, MID_Z - 8, B - 12, FLOOR_Y + 16, MID_Z + 8, SURF.castIronDark, 'metal');
+  g.box(B - 24, FLOOR_Y + 16, MID_Z - 4, B - 14, FLOOR_Y + 20, MID_Z + 4, SURF.bronzeBright, 'metal');
 
   // 9. Water-Level Warning Signal Lamps (emissive_lamp)
   for (const [lx, ly, lz] of [
@@ -502,7 +517,7 @@ export function build(id = entryId, ctx = {}) {
     [MID_X - CHANNEL_HW - 12, C - 5],
     [MID_X + CHANNEL_HW + 12, C - 5],
   ]) {
-    g.box(bx - 5, PLATE - 6, bz - 1, bx + 5, PLATE - 5, bz + 1, PALETTE.bronzeBright, 'metal');
+    g.box(bx - 5, PLATE - 6, bz - 1, bx + 5, PLATE - 5, bz + 1, SURF.bronzeBright, 'metal');
     clothRecords.push({
       x: bx,
       y: PLATE - 24,

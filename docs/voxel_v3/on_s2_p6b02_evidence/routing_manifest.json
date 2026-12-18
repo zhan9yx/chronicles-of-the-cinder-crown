@@ -1,0 +1,31 @@
+{
+  "wave": "P6B02",
+  "track": "A",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c8_dwb_mech_cog_lift_platform",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p6b_c8_dwb_mech_cog_lift_platform.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c8_dwb_mech_frost_jet_valve",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p6b_c8_dwb_mech_frost_jet_valve.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c8_dwb_mech_pendulum_battering_ram",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p6b_c8_dwb_mech_pendulum_battering_ram.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c8_dwb_mech_bonespike_corral_palisade",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p6b_c8_dwb_mech_bonespike_corral_palisade.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    }
+  ]
+}

@@ -62,6 +62,7 @@ const RIG_DECLARED_ACTIONS = Object.freeze([
   'attack',
   'special',
   'attack_charge',
+  'graze',
   'hit_flinch',
   'stagger',
   'sleep',
@@ -76,6 +77,7 @@ export const availableActions = Object.freeze([
   'special',
   'pulse',
   'attack_charge',
+  'graze',
   'hit_flinch',
   'stagger',
   'sleep',
@@ -255,6 +257,26 @@ function sculptSurfaceDetails(draw, pal) {
   }
 }
 
+function applyMireGelMotion(n, t, clip) {
+  const a = String(clip || 'idle').toLowerCase();
+  if (a !== 'graze') return;
+  const key = n.name;
+  const r = n.rotation;
+  const p = n.position;
+  const wave = Math.sin(t * 3.2);
+  if (key === 'torso' || n.main) {
+    p.z += 0.018 + 0.010 * wave;
+    r.x += 0.10 + 0.04 * wave;
+    r.z += 0.04 * Math.cos(t * 2.4);
+  } else if (key === 'core') {
+    r.x += 0.08 * wave;
+    r.y += 0.14 * Math.sin(t * 2.0);
+  } else if (key === 'crest') {
+    r.x += 0.18 + 0.07 * Math.sin(t * 3.2 - 0.5);
+    r.z += 0.06 * Math.cos(t * 2.4 - 0.4);
+  }
+}
+
 export function buildVisual(ctx = {}) {
   const look = ctx.look ?? {};
   const isVeteran = look.rank === 'veteran';
@@ -271,6 +293,7 @@ export function buildVisual(ctx = {}) {
     motionProfile: kernelMotionProfile,
     motionFit,
     availableActions: RIG_DECLARED_ACTIONS,
+    solve: applyMireGelMotion,
   });
   const part = sculptor(model);
 

@@ -26,7 +26,9 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, plaster, tile, iron, brass (1-voxel paint())
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_homeb_tiefling_darkiron_spire_house';
 
@@ -77,6 +79,7 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   name: '提夫林暗铁尖塔民居',
   nameEn: 'Tiefling Darkiron Gothic Spire House',
@@ -327,6 +330,26 @@ function buildGothicShellBalconyAndChimney(g, glassPanes, clothParts) {
       fillBox(g, hx - 1, hy, hz - 1, hx + 1, hy, hz + 1, s >= 12 ? PAL.bronzeGold : PAL.ironDark, MAT_METAL);
     }
   }
+
+  // ArchitecturalRelief stepped piers & arched Gothic portal framing (1-voxel paint() sampling)
+  const pObsidianQuoin = paint('ashlar', PAL.obsidianQuoin);
+  const pObsidianLight = paint('ashlar', PAL.obsidianLight);
+  const pIronDark = paint('metal', PAL.ironDark);
+  const frontStamp = wallFrame(g, 'front', z1);
+  const rearStamp = wallFrame(g, 'rear', z0);
+  const rightStamp = wallFrame(g, 'right', x1);
+  steppedPier(rearStamp, { center: CX, base: 20, spring: 60, half: 2, stone: pObsidianQuoin, trim: pIronDark });
+  steppedPier(rightStamp, { center: CZ, base: 20, spring: 60, half: 2, stone: pObsidianQuoin, trim: pIronDark });
+  archRing(frontStamp, {
+    center: CX,
+    spring: 46,
+    radius: 14,
+    thickness: 3,
+    depth: 2,
+    stone: pObsidianLight,
+    joint: pObsidianQuoin,
+    key: PAL.bronzeGold,
+  });
 
   // Vertical Gothic Stone Ribs & Forged-Iron Tie-Rod Filigree on all 4 facades
   for (const px of [44, 64, 96, 116]) {

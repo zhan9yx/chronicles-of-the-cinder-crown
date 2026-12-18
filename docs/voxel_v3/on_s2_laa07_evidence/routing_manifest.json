@@ -1,0 +1,31 @@
+{
+  "wave": "LAA07",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c9_fpt_blueprint_model_wharf",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la06_blueprint_model_wharf.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c9_fpt_glass_alchemy_orangery",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la06_glass_alchemy_orangery.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c9_fpt_tiered_bard_theater",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la06_tiered_bard_theater.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c9_fpt_breakwater_angling_pier",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la11_breakwater_angling_pier.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

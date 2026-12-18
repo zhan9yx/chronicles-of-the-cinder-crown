@@ -1,0 +1,30 @@
+{
+  "wave": "U1A01",
+  "entries": [
+    {
+      "id": "c10_run_dwarven_furnace_ruin",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_dwarven_furnace_ruin.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c10_run_summit_brass_observatory",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_summit_brass_observatory.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c10_frm_timber_water_windmill",
+      "modulePath": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/p3b_c10_frm_timber_water_windmill.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c10_rdw_cliff_cantilever_trestle",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_cliff_cantilever_trestle.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c10_rdw_culvert_stone_causeway",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_culvert_stone_causeway.js",
+      "voxelSizeMeters": 0.0625
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "wave": "P6A10",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c8_chr_grain_price_board",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/quests_factions/guild_commissions_and_chronicles/p6a_c8_chr_grain_price_board.js",
+      "packId": "pack_c8_guild_commissions_and_chronicles",
+      "category": "prop",
+      "voxelSizeMeters": 0.02,
+      "vertsLod0": 17188,
+      "vertsLod1": 4960,
+      "uniqueColors": 1713,
+      "sizeM": [
+        1.64,
+        2.32,
+        0.68
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c8_chr_harbor_customs_counter",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/quests_factions/guild_commissions_and_chronicles/p6a_c8_chr_harbor_customs_counter.js",
+      "packId": "pack_c8_guild_commissions_and_chronicles",
+      "category": "prop",
+      "voxelSizeMeters": 0.02,
+      "vertsLod0": 21988,
+      "vertsLod1": 4032,
+      "uniqueColors": 1618,
+      "sizeM": [
+        2.04,
+        1.64,
+        0.9
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c9_exh_brass_harbor_spyglass",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p6a_c9_exh_brass_harbor_spyglass.js",
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "category": "furnishing",
+      "voxelSizeMeters": 0.018,
+      "vertsLod0": 36344,
+      "vertsLod1": 10840,
+      "uniqueColors": 2640,
+      "sizeM": [
+        1.026,
+        1.89,
+        1.17
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c5_qf_quest_guild_roofed_bounty_noticeboard",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/quests_factions/p6a_c5_qf_quest_guild_roofed_bounty_noticeboard.js",
+      "packId": "pack_c2_quests_factions_contracts",
+      "category": "prop",
+      "voxelSizeMeters": 0.022,
+      "vertsLod0": 25220,
+      "vertsLod1": 9168,
+      "uniqueColors": 1729,
+      "sizeM": [
+        2.266,
+        2.706,
+        0.968
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    }
+  ]
+}

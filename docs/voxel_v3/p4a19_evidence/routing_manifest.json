@@ -1,0 +1,30 @@
+{
+  "wave": "P4A19",
+  "session": "S4N_PHASE4",
+  "entries": [
+    {
+      "id": "c6_mhg_wep_snow_ape_bone_hammer",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_snow_ape_bone_hammer.js"
+    },
+    {
+      "id": "c6_mhg_wep_strigibear_talon_twinblades",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_strigibear_talon_twinblades.js"
+    },
+    {
+      "id": "c6_mhg_wep_thundermane_greatsword",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_thundermane_greatsword.js"
+    },
+    {
+      "id": "c6_mhg_wep_venomcrest_katana",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_venomcrest_katana.js"
+    }
+  ]
+}

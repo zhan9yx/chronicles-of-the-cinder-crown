@@ -10,7 +10,6 @@
  * - Front catch-leather debris apron and sea-blue fine linen polishing cloth via clothParts (pin: 'top')
  */
 
-import * as THREE from 'three';
 import { grid, finish } from '../../../core/VoxelV3SurfaceCraft.js';
 import { hostSpec } from '../../../core/authoring/PortDeclarations.js';
 
@@ -303,7 +302,7 @@ export function build(id = entryId, ctx = {}) {
   handle.groundOffsetY = 0;
   handle.kineticParts = [];
 
-  if (handle.bounds && handle.bounds instanceof THREE.Box3 && Math.abs(handle.bounds.min.y) < 1e-4) {
+  if (handle.bounds?.min && typeof handle.bounds.min.y === 'number' && Math.abs(handle.bounds.min.y) < 1e-4) {
     handle.bounds.min.y = 0;
   }
 

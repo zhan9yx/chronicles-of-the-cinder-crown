@@ -1,0 +1,202 @@
+{
+  "schemaVersion": 1,
+  "entryId": "c2_wep_copperanvil_runic_warhammer",
+  "packId": "pack_c2_weapons_tools_instruments",
+  "nameZh": "铜砧矮人黄铜符文战锤",
+  "category": "weapon_tool",
+  "meshMode": "atlas",
+  "voxelSizeMeters": 0.008,
+  "exportedLod": 0,
+  "vertexCountVertexMode": 17236,
+  "vertexCountAtlasMode": 4764,
+  "vertexReductionRatio": 0.7236,
+  "atlasStats": {
+    "pageCount": 2,
+    "pages": [
+      {
+        "key": "lod0_atlas_opaque_0",
+        "bucket": "opaque",
+        "width": 64,
+        "height": 256,
+        "quadCount": 1147,
+        "texelCount": 9508,
+        "fillRatio": 0.5803,
+        "albedoAoBytes": 5331,
+        "matIdBytes": 673
+      },
+      {
+        "key": "lod0_atlas_emissive_0",
+        "bucket": "emissive",
+        "width": 32,
+        "height": 32,
+        "quadCount": 44,
+        "texelCount": 506,
+        "fillRatio": 0.4941,
+        "albedoAoBytes": 187,
+        "matIdBytes": 137
+      }
+    ],
+    "rawExposedFaceCount": 10014,
+    "mergedQuadCount": 1191,
+    "quadCompressionRatio": 0.1189
+  },
+  "lods": [
+    {
+      "name": "LOD0",
+      "lodStep": 1,
+      "vertexCount": 4764,
+      "triangleCount": 2382,
+      "quadCount": 1191,
+      "atlasPageCount": 2
+    },
+    {
+      "name": "LOD1",
+      "lodStep": 2,
+      "vertexCount": 2544,
+      "triangleCount": 1272,
+      "quadCount": 636,
+      "atlasPageCount": 2
+    },
+    {
+      "name": "LOD2",
+      "lodStep": 4,
+      "vertexCount": 760,
+      "triangleCount": 380,
+      "quadCount": 190,
+      "atlasPageCount": 2
+    }
+  ],
+  "bounds": {
+    "min": {
+      "x": -0.212,
+      "y": 0,
+      "z": -0.092
+    },
+    "max": {
+      "x": 0.212,
+      "y": 1.248,
+      "z": 0.092
+    }
+  },
+  "gridDimensions": [
+    64,
+    160,
+    32
+  ],
+  "stats": {
+    "solidVoxels": 24607,
+    "lod0VertexCount": 4764,
+    "lod0TriangleCount": 2382,
+    "exportedVertexCount": 4764,
+    "exportedTriangleCount": 2382,
+    "drawCalls": 2,
+    "cvoxBytes": 79580,
+    "cvoxWritten": true,
+    "glbBytes": 302728
+  },
+  "semanticMaterials": [
+    {
+      "rawMaterialKey": "metallic_forged",
+      "semanticId": 1,
+      "semanticKey": "unknown_solid",
+      "unknown": true,
+      "matchedVia": "unknown_fallback",
+      "voxelCount": 20899
+    },
+    {
+      "rawMaterialKey": "matte_voxel",
+      "semanticId": 29,
+      "semanticKey": "matte_voxel",
+      "unknown": false,
+      "matchedVia": "exact",
+      "voxelCount": 2822
+    },
+    {
+      "rawMaterialKey": "emissive_rune",
+      "semanticId": 18,
+      "semanticKey": "emissive_rune",
+      "unknown": false,
+      "matchedVia": "exact",
+      "voxelCount": 886
+    }
+  ],
+  "sockets": [],
+  "atomicSpec": {
+    "version": 1,
+    "item": {
+      "tags": [
+        "weapon",
+        "warhammer",
+        "two_handed_weapon",
+        "smith_hammer",
+        "copperanvil_weapon"
+      ],
+      "mounts": [
+        {
+          "kind": "display",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "sizeM": [
+            0.424,
+            1.248,
+            0.184
+          ]
+        },
+        {
+          "kind": "surface",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "sizeM": [
+            0.424,
+            1.248,
+            0.184
+          ]
+        },
+        {
+          "kind": "cargo",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "sizeM": [
+            0.424,
+            1.248,
+            0.184
+          ]
+        }
+      ]
+    }
+  },
+  "kineticParts": [],
+  "skeleton": null,
+  "fluidContainers": [],
+  "fluidSources": [],
+  "hydroRotors": [],
+  "strippedStaticWaterVoxels": 0,
+  "sourceDigest": "ee4d56f5aa824cb65504f32bb8f75ac15b095bf38ee94b3988050c7a6d2d9106"
+}

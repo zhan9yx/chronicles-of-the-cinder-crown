@@ -1,0 +1,30 @@
+{
+  "wave": "P4A29",
+  "session": "S4N_PHASE4",
+  "entries": [
+    {
+      "id": "c9_wpn_coral_tidepart_trident",
+      "packId": "pack_c9_signature_provenance_weapons",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_coral_tidepart_trident.js"
+    },
+    {
+      "id": "c9_wpn_cragbone_siege_greatmaul",
+      "packId": "pack_c9_signature_provenance_weapons",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_cragbone_siege_greatmaul.js"
+    },
+    {
+      "id": "c9_wpn_dawn_giltridge_longsword",
+      "packId": "pack_c9_signature_provenance_weapons",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_dawn_giltridge_longsword.js"
+    },
+    {
+      "id": "c9_wpn_dunesea_gilt_shamshir",
+      "packId": "pack_c9_signature_provenance_weapons",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/weapons_tools/signature_provenance_weapons/p4w_dunesea_gilt_shamshir.js"
+    }
+  ]
+}

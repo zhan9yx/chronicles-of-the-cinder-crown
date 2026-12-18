@@ -1,0 +1,83 @@
+{
+  "wave": "R1801",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c9_cap_wb_rootwoven_council_spire",
+      "section": "B_R18",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/r18_c9_cap_wb_rootwoven_council_spire.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 324328,
+      "vertsLod1": 153392,
+      "uniqueColors": 5320,
+      "sizeM": [
+        10.313,
+        18.938,
+        10.875
+      ],
+      "bboxDevPct": 0.61,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c9_fpt_airship_mooring_bridge",
+      "section": "B_R18",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_airship_mooring_bridge.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 124328,
+      "vertsLod1": 72844,
+      "uniqueColors": 3490,
+      "sizeM": [
+        14,
+        14.813,
+        11.438
+      ],
+      "bboxDevPct": 0.71,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c9_fpt_counterweight_winch_tower",
+      "section": "B_R18",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_counterweight_winch_tower.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 135520,
+      "vertsLod1": 76740,
+      "uniqueColors": 3468,
+      "sizeM": [
+        9.563,
+        13.938,
+        11.813
+      ],
+      "bboxDevPct": 0.48,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c9_fpt_expedition_supply_vault",
+      "section": "B_R18",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_expedition_supply_vault.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 278396,
+      "vertsLod1": 278396,
+      "uniqueColors": 6941,
+      "sizeM": [
+        12.813,
+        12.5,
+        12.688
+      ],
+      "bboxDevPct": 0.52,
+      "pass": true,
+      "errs": []
+    }
+  ]
+}

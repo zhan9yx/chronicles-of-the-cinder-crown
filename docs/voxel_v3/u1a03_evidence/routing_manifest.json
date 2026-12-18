@@ -1,0 +1,30 @@
+{
+  "wave": "U1A03",
+  "entries": [
+    {
+      "id": "c1_civic_adventurer_guild_grand_headquarters",
+      "modulePath": "src/content/packs/buildings_civic/p3b_c1_civic_adventurer_guild_grand_headquarters.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c1_civic_master_luthier_music_conservatory",
+      "modulePath": "src/content/packs/buildings_civic/p3b_c1_civic_master_luthier_music_conservatory.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c5_civ_copper_eave_municipal_bulletin_kiosk",
+      "modulePath": "src/content/packs/buildings_civic/p3b_c5_civ_copper_eave_municipal_bulletin_kiosk.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c5_civ_wrought_iron_merchant_sign_archway",
+      "modulePath": "src/content/packs/buildings_civic/p3b_c5_civ_wrought_iron_merchant_sign_archway.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c5_rur_beekeeper_lavender_apiary_cottage",
+      "modulePath": "src/content/packs/buildings_rural/p3b_c5_rur_beekeeper_lavender_apiary_cottage.js",
+      "voxelSizeMeters": 0.0625
+    }
+  ]
+}

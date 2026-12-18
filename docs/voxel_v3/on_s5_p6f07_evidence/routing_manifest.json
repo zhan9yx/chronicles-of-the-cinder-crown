@@ -1,0 +1,31 @@
+{
+  "wave": "P6F07",
+  "track": "C",
+  "baselineRef": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "entries": [
+    {
+      "id": "c11_sty_snapped_bolt_lockpick_set",
+      "relPath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p6f_c11_sty_snapped_bolt_lockpick_set.js",
+      "packDir": "src/content/packs/quests_factions/living_world_story_props_and_clues",
+      "note": "prop"
+    },
+    {
+      "id": "c11_sty_pawnshop_redeem_tally",
+      "relPath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p6f_c11_sty_pawnshop_redeem_tally.js",
+      "packDir": "src/content/packs/quests_factions/living_world_story_props_and_clues",
+      "note": "prop"
+    },
+    {
+      "id": "c11_sty_nightwatch_lost_whistle",
+      "relPath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p6f_c11_sty_nightwatch_lost_whistle.js",
+      "packDir": "src/content/packs/quests_factions/living_world_story_props_and_clues",
+      "note": "prop"
+    },
+    {
+      "id": "c11_sty_torn_dual_dye_formula",
+      "relPath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p6f_c11_sty_torn_dual_dye_formula.js",
+      "packDir": "src/content/packs/quests_factions/living_world_story_props_and_clues",
+      "note": "prop"
+    }
+  ]
+}

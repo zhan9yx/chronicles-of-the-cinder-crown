@@ -22,7 +22,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials: ashlar/stone (plinth, wall, quoin, pilaster), plaster/snow (snow, ivory), tile (roof), timber (timberDark), forged_metal/iron/brass (ironDark, ironMid, bronze, bronzeBright), emissive_rune (brazierGlow, lanternGlow)
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_cap_fg_beast_hunt_monument';
@@ -62,6 +63,7 @@ export const spec = Object.freeze({
   name: '猎兽纪念碑',
   nameEn: 'Northpass Apex Hunt Stele Cloister',
   capitalKey: 'frostgate',
+  voxelSizeMeters: VS,
   plan: Object.freeze([PLAN_A, PLAN_B, PLAN_C, PLAN_D]),
   grade: GRADE,
   plate: PLATE,
@@ -123,25 +125,25 @@ function solidBand(baseHex) {
 
 function makeMaterials() {
   return {
-    plinthDark: stoneBand(0x2d3540, 0x252c36),
-    plinthMid: stoneBand(0x3c4654, 0x333c48),
-    wallPrimary: stoneBand(0x525e6e, 0x45505f),
-    wallAccent: stoneBand(0x667487, 0x596678),
-    quoin: stoneBand(0x79889c, 0x6b7a8e),
-    pilaster: stoneBand(0x8b9aaf, 0x7a899e),
-    snow: stoneBand(0xeaf2f8, 0xdde8f2),
-    snowShade: stoneBand(0xc4d6e6, 0xb2c6d9),
-    roofMain: stoneBand(0x2c3847, 0x1f2833),
-    roofAlt: stoneBand(0x39485b, 0x2c3847),
-    timberDark: solidBand(0x3b2b22),
-    ironDark: solidBand(0x282d34),
-    ironMid: solidBand(0x525b68),
-    bronze: solidBand(0x9a7538),
-    bronzeBright: solidBand(0xc99c46),
-    ivory: stoneBand(0xe6dec8, 0xd5ccb8),
-    ivoryShade: stoneBand(0xc7bda5, 0xb5aa92),
-    brazierGlow: solidBand(0xff7a2e),
-    lanternGlow: solidBand(0xffb85c),
+    plinthDark: paint('ashlar', 0x2d3540),
+    plinthMid: paint('ashlar', 0x3c4654),
+    wallPrimary: paint('ashlar', 0x525e6e),
+    wallAccent: paint('ashlar', 0x667487),
+    quoin: paint('ashlar', 0x79889c),
+    pilaster: paint('ashlar', 0x8b9aaf),
+    snow: paint('plaster', 0xeaf2f8),
+    snowShade: paint('plaster', 0xc4d6e6),
+    roofMain: paint('tile', 0x2c3847),
+    roofAlt: paint('tile', 0x39485b),
+    timberDark: paint('timber', 0x3b2b22),
+    ironDark: paint('metal', 0x282d34),
+    ironMid: paint('metal', 0x525b68),
+    bronze: paint('metal', 0x9a7538),
+    bronzeBright: paint('metal', 0xc99c46),
+    ivory: paint('plaster', 0xe6dec8),
+    ivoryShade: paint('plaster', 0xc7bda5),
+    brazierGlow: paint('glaze', 0xff7a2e),
+    lanternGlow: paint('glaze', 0xffb85c),
   };
 }
 

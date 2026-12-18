@@ -1,0 +1,54 @@
+{
+  "wave": "P6F04",
+  "track": "C",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c11_col_porcelain_gaiwan_teaset",
+      "relPath": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p6f_c11_col_porcelain_gaiwan_teaset.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 23828,
+      "lod1Verts": 6592,
+      "colors": 2745,
+      "minY": 0
+    },
+    {
+      "id": "c11_col_walnut_crank_grinder",
+      "relPath": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p6f_c11_col_walnut_crank_grinder.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 15556,
+      "lod1Verts": 5120,
+      "colors": 2054,
+      "minY": 0
+    },
+    {
+      "id": "c3_cw_relic_perpetual_escapement_core",
+      "relPath": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p6f_c3_cw_relic_perpetual_escapement_core.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 37244,
+      "lod1Verts": 11264,
+      "colors": 2785,
+      "minY": 0
+    },
+    {
+      "id": "c8_chr_tidal_fishery_chime",
+      "relPath": "src/content/packs/quests_factions/guild_commissions_and_chronicles/p6f_c8_chr_tidal_fishery_chime.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 13340,
+      "lod1Verts": 5656,
+      "colors": 1857,
+      "minY": 0
+    }
+  ]
+}

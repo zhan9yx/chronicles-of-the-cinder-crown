@@ -1,0 +1,94 @@
+{
+  "wave": "P6B09",
+  "track": "A",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c6_homeland_dwarf_anvil_marker",
+      "wave": "P6B09",
+      "track": "A",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p6b_c6_homeland_dwarf_anvil_marker.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.0075,
+        "lod0Verts": 29108,
+        "lod1Verts": 12756,
+        "colors": 2356,
+        "sizeM": [
+          0.51,
+          0.9675,
+          0.3975
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_homeland_orc_horn_totem_post",
+      "wave": "P6B09",
+      "track": "A",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p6b_c6_homeland_orc_horn_totem_post.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.0075,
+        "lod0Verts": 58116,
+        "lod1Verts": 18760,
+        "colors": 2334,
+        "sizeM": [
+          0.6675,
+          1.155,
+          0.3975
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_homeland_dragon_scale_pillar",
+      "wave": "P6B09",
+      "track": "A",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p6b_c6_homeland_dragon_scale_pillar.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.0075,
+        "lod0Verts": 52516,
+        "lod1Verts": 18260,
+        "colors": 1621,
+        "sizeM": [
+          0.4125,
+          1.1175,
+          0.4125
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_homeland_demon_twinhorn_stele",
+      "wave": "P6B09",
+      "track": "A",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p6b_c6_homeland_demon_twinhorn_stele.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.0075,
+        "lod0Verts": 40212,
+        "lod1Verts": 14012,
+        "colors": 1244,
+        "sizeM": [
+          0.5325,
+          1.155,
+          0.3675
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

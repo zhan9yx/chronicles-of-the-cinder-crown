@@ -1,0 +1,114 @@
+{
+  "wave": "LAA26",
+  "track": "D",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c3_gh_bld_coral_arcade_customs_house",
+      "wave": "LAA26",
+      "track": "D",
+      "relPath": "src/content/packs/cultures/kingdom_greyharbor_south/la31_gh_bld_coral_arcade_customs_house.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 160048,
+        "lod1Verts": 83572,
+        "colors": 5361,
+        "sizeM": [
+          11.375,
+          11.375,
+          9.5625
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c3_gh_bld_shiprib_cantilever_sailor_inn",
+      "wave": "LAA26",
+      "track": "D",
+      "relPath": "src/content/packs/cultures/kingdom_greyharbor_south/la31_gh_bld_shiprib_cantilever_sailor_inn.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 159244,
+        "lod1Verts": 80876,
+        "colors": 2607,
+        "sizeM": [
+          11.25,
+          11.0625,
+          10.625
+        ],
+        "minY": -1.25
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c3_ms_bld_abbey_meadery_cloister",
+      "wave": "LAA26",
+      "track": "D",
+      "relPath": "src/content/packs/cultures/kingdom_morningstar/la31_ms_bld_abbey_meadery_cloister.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 132704,
+        "lod1Verts": 45368,
+        "colors": 2945,
+        "sizeM": [
+          10.6875,
+          11.6875,
+          9.8125
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c3_it_bld_crenellated_signal_watchhouse",
+      "wave": "LAA26",
+      "track": "D",
+      "relPath": "src/content/packs/cultures/marches_ironthorn/la32_it_bld_crenellated_signal_watchhouse.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 126740,
+        "lod1Verts": 42232,
+        "colors": 1213,
+        "sizeM": [
+          10.5625,
+          12.625,
+          8.5625
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

@@ -62,6 +62,12 @@ import * as _p45Mod11 from './p4s2_human_wheat_market_pavilion.js';
 import * as _p45Mod12 from './p4s2_orc_hide_yurt_lodge.js';
 import * as _p45Mod13 from './p4s2_orc_pelt_bazaar_stall.js';
 import * as _p45Mod14 from './p4s2_orc_rib_butcher_shed.js';
+import * as _p6bMod0 from './p6b_c6_homeland_demon_twinhorn_stele.js';
+import * as _p6bMod1 from './p6b_c6_homeland_dragon_scale_pillar.js';
+import * as _p6bMod2 from './p6b_c6_homeland_dwarf_anvil_marker.js';
+import * as _p6bMod3 from './p6b_c6_homeland_harbor_bronze_anchor_stele.js';
+import * as _p6bMod4 from './p6b_c6_homeland_human_bluestone_stele.js';
+import * as _p6bMod5 from './p6b_c6_homeland_orc_horn_totem_post.js';
 
 const PACK_ID = 'pack_c6_homeland_spawns_villages';
 const PACK_DOMAIN = 'buildings_rural';
@@ -2087,6 +2093,12 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c6_homeland_orc_hide_yurt_lodge: Object.freeze({ mod: _p45Mod12, vs: 0.08, span: Object.freeze([148, 128, 148]), bounds: Object.freeze({ min: Object.freeze({ x: -4.8, y: 0.0, z: -4.8 }), max: Object.freeze({ x: 4.8, y: 9.2, z: 4.8 }) }) }),
   c6_homeland_orc_pelt_bazaar_stall: Object.freeze({ mod: _p45Mod13, vs: 0.1, span: Object.freeze([114, 74, 94]), bounds: Object.freeze({ min: Object.freeze({ x: -4.7, y: 0.0, z: -3.8 }), max: Object.freeze({ x: 4.7, y: 6.2, z: 3.8 }) }) }),
   c6_homeland_orc_rib_butcher_shed: Object.freeze({ mod: _p45Mod14, vs: 0.1, span: Object.freeze([112, 76, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -5.2, y: 0.0, z: -4.4 }), max: Object.freeze({ x: 5.2, y: 7.3, z: 4.4 }) }) }),
+  c6_homeland_demon_twinhorn_stele: Object.freeze({ mod: _p6bMod0, vs: 0.0075, span: Object.freeze([90, 154, 74]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2662, y: 0, z: -0.1837 }), max: Object.freeze({ x: 0.2662, y: 1.155, z: 0.1837 }) }) }),
+  c6_homeland_dragon_scale_pillar: Object.freeze({ mod: _p6bMod1, vs: 0.0075, span: Object.freeze([80, 152, 78]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2062, y: 0, z: -0.2063 }), max: Object.freeze({ x: 0.2063, y: 1.1175, z: 0.2062 }) }) }),
+  c6_homeland_dwarf_anvil_marker: Object.freeze({ mod: _p6bMod2, vs: 0.0075, span: Object.freeze([86, 134, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -0.255, y: 0, z: -0.1987 }), max: Object.freeze({ x: 0.255, y: 0.9675, z: 0.1987 }) }) }),
+  c6_homeland_harbor_bronze_anchor_stele: Object.freeze({ mod: _p6bMod3, vs: 0.024, span: Object.freeze([76, 116, 76]), bounds: Object.freeze({ min: Object.freeze({ x: -0.708, y: 0, z: -0.708 }), max: Object.freeze({ x: 0.708, y: 2.76, z: 0.708 }) }) }),
+  c6_homeland_human_bluestone_stele: Object.freeze({ mod: _p6bMod4, vs: 0.016, span: Object.freeze([88, 146, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -0.568, y: 0, z: -0.424 }), max: Object.freeze({ x: 0.568, y: 2.304, z: 0.424 }) }) }),
+  c6_homeland_orc_horn_totem_post: Object.freeze({ mod: _p6bMod5, vs: 0.0075, span: Object.freeze([96, 156, 74]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3337, y: 0, z: -0.1988 }), max: Object.freeze({ x: 0.3338, y: 1.155, z: 0.1987 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

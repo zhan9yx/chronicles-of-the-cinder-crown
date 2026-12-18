@@ -1,0 +1,30 @@
+{
+  "wave": "P4A24",
+  "session": "S4N_PHASE4",
+  "entries": [
+    {
+      "id": "c8_art_purple_bamboo_long_flute",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p4w_purple_bamboo_long_flute.js"
+    },
+    {
+      "id": "c8_art_six_chord_classical_guitar",
+      "packId": "pack_c8_artisan_crafts_music_and_alchemy",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/p4w_six_chord_classical_guitar.js"
+    },
+    {
+      "id": "c8_end_gear_blackmire_polyboa",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p4w_gear_blackmire_polyboa.js"
+    },
+    {
+      "id": "c8_end_gear_frostbone_archmammoth",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p4w_gear_frostbone_archmammoth.js"
+    }
+  ]
+}

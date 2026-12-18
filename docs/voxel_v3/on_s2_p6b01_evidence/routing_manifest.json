@@ -1,0 +1,31 @@
+{
+  "wave": "P6B01",
+  "track": "A",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c6_lab_rockfall_pressure_plate",
+      "relPath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p6b_c6_lab_rockfall_pressure_plate.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c6_lab_firejet_beast_wall",
+      "relPath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p6b_c6_lab_firejet_beast_wall.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c6_lab_poison_dart_wall",
+      "relPath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p6b_c6_lab_poison_dart_wall.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c6_lab_flip_spike_grate",
+      "relPath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p6b_c6_lab_flip_spike_grate.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    }
+  ]
+}

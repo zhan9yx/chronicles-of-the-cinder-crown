@@ -1,5 +1,5 @@
 import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c1_lab_orcish_subterranean_granary_cabin';
 
@@ -22,24 +22,29 @@ const FLOOR_Y = 22;
 const MID_Y = 54;
 const PLATE = 88;
 
+const paintStep2 = (kind, hex) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(x & ~1, y & ~1, z & ~1);
+};
+
 const PALETTE = Object.freeze({
-  stoneMegalith: 0x4b4a48,
-  stoneMid: 0x696660,
-  stoneLight: 0x87837a,
-  logDark: 0x4a311e,
-  logMid: 0x6b482c,
-  logWarm: 0x8a5e39,
-  plankDeck: 0x7d5736,
-  shingleDark: 0x3b2a1e,
-  shingleMid: 0x573e2b,
-  ironDark: 0x2d3036,
-  ironRivet: 0x5e646e,
-  tuskIvory: 0xe6decb,
-  clanRed: 0x9c3328,
-  clanOchre: 0xd19438,
-  sackLinen: 0xc9ba95,
-  sackDark: 0xa69672,
-  grainGold: 0xdeb854,
+  stoneMegalith: paintStep2('ashlar', 0x4b4a48),
+  stoneMid: paintStep2('ashlar', 0x696660),
+  stoneLight: paint('ashlar', 0x87837a),
+  logDark: paintStep2('timber', 0x4a311e),
+  logMid: paint('timber', 0x6b482c),
+  logWarm: paint('timber', 0x8a5e39),
+  plankDeck: paint('timber', 0x7d5736),
+  shingleDark: paintStep2('tile', 0x3b2a1e),
+  shingleMid: paintStep2('tile', 0x573e2b),
+  ironDark: paint('metal', 0x2d3036),
+  ironRivet: paint('metal', 0x5e646e),
+  tuskIvory: paint('plaster', 0xe6decb),
+  clanRed: paint('glaze', 0x9c3328),
+  clanOchre: paint('glaze', 0xd19438),
+  sackLinen: paint('plaster', 0xc9ba95),
+  sackDark: paint('plaster', 0xa69672),
+  grainGold: paint('ashlar', 0xdeb854),
   lampOil: 0xffc663,
 });
 

@@ -1,0 +1,83 @@
+{
+  "wave": "P6A12",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c4_ms_saga_oath_of_the_cinder_lists",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/cultures/morningstar_harvest_tourney/p6a_c4_ms_saga_oath_of_the_cinder_lists.js",
+      "packId": "pack_c4_culture_morningstar_harvest_tourney",
+      "category": "prop",
+      "voxelSizeMeters": 0.03125,
+      "vertsLod0": 12024,
+      "vertsLod1": 5772,
+      "uniqueColors": 1693,
+      "sizeM": [
+        1.281,
+        2.313,
+        1.219
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c4_ca_staff_master_assay_forgesmith",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/cultures/copperanvil_deepforge_railworks/p6a_c4_ca_staff_master_assay_forgesmith.js",
+      "packId": "pack_c4_culture_copperanvil_deepforge_railworks",
+      "category": "prop",
+      "voxelSizeMeters": 0.03125,
+      "vertsLod0": 13864,
+      "vertsLod1": 7040,
+      "uniqueColors": 1630,
+      "sizeM": [
+        1.719,
+        1.625,
+        1.031
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c4_it_faction_frostspine_beacon_patrol",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/cultures/ironthorn_frostpass_garrison/p6a_c4_it_faction_frostspine_beacon_patrol.js",
+      "packId": "pack_c4_culture_ironthorn_frostpass_garrison",
+      "category": "prop",
+      "voxelSizeMeters": 0.03125,
+      "vertsLod0": 16704,
+      "vertsLod1": 7732,
+      "uniqueColors": 1270,
+      "sizeM": [
+        1.156,
+        2.406,
+        1.156
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c4_as_staff_astral_cartographer_scribe",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p6a_c4_as_staff_astral_cartographer_scribe.js",
+      "packId": "pack_c4_culture_astral_order_scriptorium_sanctuary",
+      "category": "prop",
+      "voxelSizeMeters": 0.03125,
+      "vertsLod0": 10552,
+      "vertsLod1": 5560,
+      "uniqueColors": 1447,
+      "sizeM": [
+        1.719,
+        1.656,
+        1.094
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    }
+  ]
+}

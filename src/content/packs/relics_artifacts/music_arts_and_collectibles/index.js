@@ -58,6 +58,12 @@ import * as _p45Mod11 from './p5r_col_tricolor_camel_figurine.js';
 import * as _p45Mod12 from './p5r_col_twinlug_copper_warmer.js';
 import * as _p45Mod13 from './p5r_col_veinsilver_star_planis.js';
 import * as _p45Mod14 from './p5r_col_wroughtiron_incense_stove.js';
+import * as _p6fMod0 from './p6f_c11_col_bonecarved_backgammon.js';
+import * as _p6fMod1 from './p6f_c11_col_giltframe_seascape_oil.js';
+import * as _p6fMod2 from './p6f_c11_col_marble_dualtone_chess.js';
+import * as _p6fMod3 from './p6f_c11_col_porcelain_gaiwan_teaset.js';
+import * as _p6fMod4 from './p6f_c11_col_tavern_wood_siege_game.js';
+import * as _p6fMod5 from './p6f_c11_col_walnut_crank_grinder.js';
 
 export {
   INSTRUMENT_COLLECTIBLE_SPECS,
@@ -669,6 +675,12 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c11_col_twinlug_copper_warmer: Object.freeze({ mod: _p45Mod12, vs: 0.008, span: Object.freeze([42, 54, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.14, y: 0.0, z: -0.128 }), max: Object.freeze({ x: 0.14, y: 0.416, z: 0.128 }) }) }),
   c11_col_veinsilver_star_planis: Object.freeze({ mod: _p45Mod13, vs: 0.012, span: Object.freeze([48, 44, 32]), bounds: Object.freeze({ min: Object.freeze({ x: -0.198, y: 0.0, z: -0.114 }), max: Object.freeze({ x: 0.198, y: 0.456, z: 0.114 }) }) }),
   c11_col_wroughtiron_incense_stove: Object.freeze({ mod: _p45Mod14, vs: 0.005, span: Object.freeze([48, 54, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.0975, y: 0.0, z: -0.0725 }), max: Object.freeze({ x: 0.0975, y: 0.255, z: 0.0725 }) }) }),
+  c11_col_bonecarved_backgammon: Object.freeze({ mod: _p6fMod0, vs: 0.01, span: Object.freeze([62, 26, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.29, y: 0, z: -0.215 }), max: Object.freeze({ x: 0.29, y: 0.18, z: 0.215 }) }) }),
+  c11_col_giltframe_seascape_oil: Object.freeze({ mod: _p6fMod1, vs: 0.015, span: Object.freeze([58, 88, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3525, y: 0, z: -0.2325 }), max: Object.freeze({ x: 0.3525, y: 1.32, z: 0.2325 }) }) }),
+  c11_col_marble_dualtone_chess: Object.freeze({ mod: _p6fMod2, vs: 0.01, span: Object.freeze([58, 34, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -0.27, y: 0, z: -0.27 }), max: Object.freeze({ x: 0.27, y: 0.28, z: 0.27 }) }) }),
+  c11_col_porcelain_gaiwan_teaset: Object.freeze({ mod: _p6fMod3, vs: 0.009, span: Object.freeze([58, 32, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.243, y: 0, z: -0.171 }), max: Object.freeze({ x: 0.243, y: 0.189, z: 0.171 }) }) }),
+  c11_col_tavern_wood_siege_game: Object.freeze({ mod: _p6fMod4, vs: 0.01, span: Object.freeze([60, 36, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.29, y: 0, z: -0.27 }), max: Object.freeze({ x: 0.29, y: 0.3, z: 0.27 }) }) }),
+  c11_col_walnut_crank_grinder: Object.freeze({ mod: _p6fMod5, vs: 0.009, span: Object.freeze([38, 54, 38]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1305, y: 0, z: -0.135 }), max: Object.freeze({ x: 0.1305, y: 0.396, z: 0.135 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

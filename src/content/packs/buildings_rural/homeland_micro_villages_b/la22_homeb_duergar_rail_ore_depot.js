@@ -27,7 +27,8 @@
  * smooth Three.js primitives, zero fake `emissive_glass` voxels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, tile, timber, forged_metal, brass via 1-voxel paint()
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_homeb_duergar_rail_ore_depot';
@@ -79,6 +80,7 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   name: '灰矮人铁轨矿石转运站',
   nameEn: 'Duergar Iron-Rail Ore Depot',
@@ -225,15 +227,15 @@ const PAL = Object.freeze({
   bannerAsh: 0x8f8a82,
 });
 
+const PAINT_BASALT = paint('ashlar', PAL.basaltWall);
+const PAINT_SLATE = paint('tile', PAL.slateRoofA);
+
 function blackstoneMasonry(x, y, z) {
-  const h = ((x >> 2) + (y >> 1) + (z >> 2)) % 3;
-  if (h === 0) return PAL.basaltMid;
-  if (h === 1) return PAL.basaltWall;
-  return PAL.basaltLight;
+  return PAINT_BASALT(x, y, z);
 }
 
 function slateCourse(x, y, z) {
-  return (((x >> 2) + (y >> 1) + (z >> 2)) & 1) === 0 ? PAL.slateRoofA : PAL.slateRoofB;
+  return PAINT_SLATE(x, y, z);
 }
 
 function oreHeapColor(x, y, z) {

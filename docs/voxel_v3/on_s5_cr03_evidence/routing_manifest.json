@@ -1,0 +1,31 @@
+{
+  "wave": "CR03",
+  "track": "A",
+  "baselineRef": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "entries": [
+    {
+      "id": "c5_fau_thicket_hedgehog",
+      "relPath": "src/content/packs/fauna/b6_p2_c5_thicket_hedgehog.js",
+      "packDir": "src/content/packs/fauna",
+      "note": "bind_motion_uses_source_joints"
+    },
+    {
+      "id": "c5_pet_hearth_ginger_cat",
+      "relPath": "src/content/packs/pets/p3f_hearth_ginger_cat.js",
+      "packDir": "src/content/packs/pets",
+      "note": "reversed_oral_call,missing_motion_fit"
+    },
+    {
+      "id": "c7_life_cavern_glass_shrimp",
+      "relPath": "src/content/packs/flora/seasonal_crops_orchards_fish/p3f_cavern_glass_shrimp.js",
+      "packDir": "src/content/packs/flora/seasonal_crops_orchards_fish",
+      "note": "reversed_oral_call,missing_motion_fit"
+    },
+    {
+      "id": "c7_life_reedbed_grass_shrimp",
+      "relPath": "src/content/packs/flora/seasonal_crops_orchards_fish/p3f_reedbed_grass_shrimp.js",
+      "packDir": "src/content/packs/flora/seasonal_crops_orchards_fish",
+      "note": "reversed_oral_call,missing_motion_fit"
+    }
+  ]
+}

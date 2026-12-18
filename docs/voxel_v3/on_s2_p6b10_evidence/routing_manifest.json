@@ -1,0 +1,31 @@
+{
+  "wave": "P6B10",
+  "track": "A",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c6_homeland_harbor_bronze_anchor_stele",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p6b_c6_homeland_harbor_bronze_anchor_stele.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c8_lnd_battlefield_stele_grove",
+      "relPath": "src/content/packs/biomes/random_biome_landmarks/p6b_c8_lnd_battlefield_stele_grove.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c8_lnd_rotted_siege_frame",
+      "relPath": "src/content/packs/biomes/random_biome_landmarks/p6b_c8_lnd_rotted_siege_frame.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c8_lnd_half_buried_bronze_bell",
+      "relPath": "src/content/packs/biomes/random_biome_landmarks/p6b_c8_lnd_half_buried_bronze_bell.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    }
+  ]
+}

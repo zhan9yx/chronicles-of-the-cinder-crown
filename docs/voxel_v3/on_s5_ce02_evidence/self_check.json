@@ -1,0 +1,46 @@
+{
+  "wave": "CE02",
+  "track": "B",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "fam_boarfolk_base",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_boarfolk_base.js",
+      "track": "B",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    },
+    {
+      "id": "fam_boarfolk_elite",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_boarfolk_elite.js",
+      "track": "B",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    },
+    {
+      "id": "fam_dragonkin_base",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_dragonkin_base.js",
+      "track": "B",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    },
+    {
+      "id": "fam_dragonkin_elite",
+      "relPath": "src/content/packs/fauna/creature_families_expansion/fam_dragonkin_elite.js",
+      "track": "B",
+      "ok": true,
+      "errors": [],
+      "probeStatus": "passed",
+      "warningCount": 0
+    }
+  ]
+}

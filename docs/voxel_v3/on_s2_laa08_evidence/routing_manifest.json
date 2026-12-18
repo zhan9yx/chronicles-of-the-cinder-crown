@@ -1,0 +1,31 @@
+{
+  "wave": "LAA08",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c9_fpt_cypress_sea_belvedere",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la11_cypress_sea_belvedere.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c9_fpt_provenance_vault_hall",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la11_provenance_vault_hall.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c9_fpt_realms_compass_fountain",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la11_realms_compass_fountain.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c6_guild_adventurer_mess_hall",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/la12_adventurer_mess_hall.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

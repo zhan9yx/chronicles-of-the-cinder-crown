@@ -28,7 +28,12 @@
  */
 
 import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+
+const qPaint = (kind, hex, step = 12) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+};
 import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_settle_landmark_twin_tower_barbican_gatehouse';
@@ -155,7 +160,7 @@ function makeMaterials() {
     slateRoof: roofBand(0x2e3b4c, 0x24303f),
     ironDark: () => 0x282d35,
     ironSteel: () => 0x48505c,
-    brassGold: () => 0xc69e48,
+    brassGold: qPaint('metal', 0xc69e48, 5),
     timberOak: timberBand(0x523925),
     timberDark: () => 0x3a271a,
     torchGlow: () => 0xffa43c,
@@ -201,7 +206,7 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
 function inOctagon(dx, dz, r) {
   const ax = Math.abs(dx);
   const az = Math.abs(dz);
-  return ax <= r && az <= r && ax + az <= Math.round(r * 1.414);
+  return ax <= r && az <= r && (((ax >> 2) + (az >> 2)) << 2) <= Math.round(r * 1.414);
 }
 
 function fillOctagon(g, cx, cz, y0, y1, r, colFn, mat = 1) {

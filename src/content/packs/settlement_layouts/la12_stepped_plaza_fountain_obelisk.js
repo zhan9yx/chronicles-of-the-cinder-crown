@@ -28,7 +28,8 @@
  */
 
 import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_settle_landmark_stepped_plaza_fountain_obelisk';
 
@@ -704,6 +705,25 @@ function buildCentralObelisk(g) {
         setVox(g, x, y, z, col);
       }
     }
+  }
+
+  // ArchitecturalRelief stepped corner piers & cardinal niche arch rings on the obelisk pedestal
+  const pGranite = paint('ashlar', PAL.graniteC);
+  const pLimestone = paint('ashlar', PAL.limestoneBright);
+  const pTrim = paint('ashlar', PAL.limestoneTrim);
+  const pJoint = paint('ashlar', PAL.graniteShadow);
+  const pBronzeKey = paint('metal', PAL.bronzeGold);
+  const wfFront = wallFrame(g, 'front', CZ + 12);
+  const wfRear = wallFrame(g, 'rear', CZ - 12);
+  const wfLeft = wallFrame(g, 'left', CX - 12);
+  const wfRight = wallFrame(g, 'right', CX + 12);
+  for (const wf of [wfFront, wfRear]) {
+    steppedPier(wf, { center: CX - 10, base: 49, spring: 64, half: 2, stone: pGranite, trim: pLimestone });
+    steppedPier(wf, { center: CX + 10, base: 49, spring: 64, half: 2, stone: pGranite, trim: pLimestone });
+    archRing(wf, { center: CX, spring: 52, radius: 5, thickness: 2, depth: 2, stone: pTrim, joint: pJoint, key: pBronzeKey });
+  }
+  for (const wf of [wfLeft, wfRight]) {
+    archRing(wf, { center: CZ, spring: 52, radius: 5, thickness: 2, depth: 2, stone: pTrim, joint: pJoint, key: pBronzeKey });
   }
 
   for (let d = -14; d <= 14; d++) {

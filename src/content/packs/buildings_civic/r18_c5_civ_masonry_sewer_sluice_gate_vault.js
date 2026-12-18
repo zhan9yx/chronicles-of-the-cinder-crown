@@ -32,13 +32,36 @@ import {
   paint,
   finish,
 } from '../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c5_civ_masonry_sewer_sluice_gate_vault';
 
-const VS = 0.10; // 100mm civic masonry & vaulted culvert relief
-const GRID_W = 128; // 12.80m width
-const GRID_H = 104; // 10.40m height
-const GRID_D = 116; // 11.60m depth
+const VS = 1 / 16; // 0.0625m Track B civic masonry & vaulted culvert relief
+const OLD_VS = 0.10;
+const S = OLD_VS / VS; // 1.6
+const sc = (v) => Math.round(v * S);
+const GRID_W = 128; // legacy 0.10m grid width (12.80m)
+const GRID_H = 104; // legacy 0.10m grid height (10.40m)
+const GRID_D = 116; // legacy 0.10m grid depth (11.60m)
+
+function makeScaledGrid(g) {
+  const lo = (v) => Math.round(v * S);
+  const hi = (v) => Math.round((v + 1) * S) - 1;
+  return {
+    box(x0, y0, z0, x1, y1, z1, col, mat) {
+      g.box(lo(Math.min(x0, x1)), lo(Math.min(y0, y1)), lo(Math.min(z0, z1)),
+            hi(Math.max(x0, x1)), hi(Math.max(y0, y1)), hi(Math.max(z0, z1)), col, mat);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      g.clearBox(lo(Math.min(x0, x1)), lo(Math.min(y0, y1)), lo(Math.min(z0, z1)),
+                 hi(Math.max(x0, x1)), hi(Math.max(y0, y1)), hi(Math.max(z0, z1)));
+    },
+  };
+}
 
 const GRADE = 0; // Flush ground seating at Y = 0
 const FLOOR2 = 34; // Story 1 height = 34 * 0.10 = 3.40m
@@ -61,26 +84,26 @@ const DOOR_W_CELLS = 16; // 1.60m clear width (>= 0.90m)
 const DOOR_H_CELLS = 24; // 2.40m clear height (>= 1.95m)
 
 function toLocalX(gx) {
-  return +((gx - GRID_W * 0.5) * VS).toFixed(4);
+  return +((gx - GRID_W * 0.5) * OLD_VS).toFixed(4);
 }
 function toLocalY(gy) {
-  return +(gy * VS).toFixed(4);
+  return +(gy * OLD_VS).toFixed(4);
 }
 function toLocalZ(gz) {
-  return +((gz - GRID_D * 0.5) * VS).toFixed(4);
+  return +((gz - GRID_D * 0.5) * OLD_VS).toFixed(4);
 }
 
-const STORY1_M = +((FLOOR2 - GRADE) * VS).toFixed(4); // 3.40m
-const STORY2_M = +((PLATE - FLOOR2) * VS).toFixed(4); // 3.20m
+const STORY1_M = +((FLOOR2 - GRADE) * OLD_VS).toFixed(4); // 3.40m
+const STORY2_M = +((PLATE - FLOOR2) * OLD_VS).toFixed(4); // 3.20m
 
 export const facadePlan = Object.freeze({
-  a: A,
-  b: B,
-  c: C,
-  d: D,
-  mid: MID,
-  grade: GRADE,
-  plate: PLATE,
+  a: sc(A),
+  b: sc(B),
+  c: sc(C),
+  d: sc(D),
+  mid: sc(MID),
+  grade: sc(GRADE),
+  plate: sc(PLATE),
   stories: 2,
   floors: 2,
 });
@@ -91,8 +114,8 @@ export const interiorMeta = Object.freeze({
   floors: 2,
   storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
   doorClearanceMeters: Object.freeze({
-    width: +(DOOR_W_CELLS * VS).toFixed(4),
-    height: +(DOOR_H_CELLS * VS).toFixed(4),
+    width: +(DOOR_W_CELLS * OLD_VS).toFixed(4),
+    height: +(DOOR_H_CELLS * OLD_VS).toFixed(4),
   }),
   doorBaseY: 0,
   door: Object.freeze({
@@ -103,8 +126,8 @@ export const interiorMeta = Object.freeze({
     heightCells: DOOR_H_CELLS,
   }),
   footprintMeters: Object.freeze([
-    +((B - A - 6) * VS).toFixed(4),
-    +((D - C - 6) * VS).toFixed(4),
+    +((B - A - 6) * OLD_VS).toFixed(4),
+    +((D - C - 6) * OLD_VS).toFixed(4),
   ]),
   rooms: Object.freeze([
     Object.freeze({
@@ -127,8 +150,8 @@ export const interiorMeta = Object.freeze({
 });
 
 function buildWaterLayoutV2(cx, cz) {
-  const lx = (gx) => +((gx - cx) * VS).toFixed(4);
-  const lz = (gz) => +((gz - cz) * VS).toFixed(4);
+  const lx = (gx) => +((gx * S - cx) * VS).toFixed(4);
+  const lz = (gz) => +((gz * S - cz) * VS).toFixed(4);
   return Object.freeze({
     version: 2,
     pools: Object.freeze([
@@ -150,7 +173,7 @@ function buildWaterLayoutV2(cx, cz) {
   });
 }
 
-const WATER_LAYOUT_V2 = buildWaterLayoutV2(65, 59);
+const WATER_LAYOUT_V2 = buildWaterLayoutV2(sc(65), sc(59));
 
 export const spec = Object.freeze({
   id: entryId,
@@ -163,9 +186,9 @@ export const spec = Object.freeze({
   stories: 2,
   floors: 2,
   voxelSizeMeters: VS,
-  grade: GRADE,
-  plate: PLATE,
-  plan: Object.freeze([A, B, C, D]),
+  grade: sc(GRADE),
+  plate: sc(PLATE),
+  plan: Object.freeze([sc(A), sc(B), sc(C), sc(D)]),
   waterLayout: WATER_LAYOUT_V2,
   tags: Object.freeze([
     'building',
@@ -292,12 +315,13 @@ export const atomicSpec = Object.freeze({
 });
 
 function makeCourseStone(loHex, hiHex) {
-  const dark = shadeColorHex(loHex, 0.91);
-  const mid = shadeColorHex(hiHex, 0.96);
-  return (_x, y, _z) => {
-    const r = y % 5;
-    if (r === 0) return dark;
-    return Math.floor(y / 5) % 2 === 0 ? hiHex : mid;
+  const darkP = paint('ashlar', shadeColorHex(loHex, 0.91)); // semantic: stone
+  const midP = paint('ashlar', shadeColorHex(hiHex, 0.96)); // semantic: ashlar
+  const hiP = paint('ashlar', hiHex); // semantic: ashlar
+  return (x, y, z) => {
+    const r = y % 8;
+    if (r === 0) return darkP(x, y, z);
+    return Math.floor(y / 8) % 2 === 0 ? hiP(x, y, z) : midP(x, y, z);
   };
 }
 
@@ -332,20 +356,22 @@ function carveArchWindowX(g, xWall, y0, cz, wHalf, h, trimCol, sillCol, wallDir)
 }
 
 export function build(id = entryId, ctx = {}) {
-  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+  const realG = new VoxelCraftGrid(sc(GRID_W), sc(GRID_H), sc(GRID_D), { voxelSizeMeters: VS });
+  const g = makeScaledGrid(realG);
 
-  const stonePlinth = makeCourseStone(0x424a52, 0x5c656e);
-  const brickVault = paint('ashlar', 0x7e5749);
-  const limestone = paint('ashlar', 0xb5b3a8);
-  const mossStone = 0x4d5d51;
-  const slateRoof = 0x333c46;
-  const slateTrim = 0x252d36;
-  const oakDark = 0x4b3320;
-  const oakMain = 0x6f4e32;
-  const ironDark = 0x242a30;
-  const ironMid = 0x424c58;
-  const brassGold = paint('metal', 0xd2a246);
-  const brassDeep = 0x8e6924;
+  // Per-voxel 0.0625m surface craft shaders (aligned to semantic_material_table.json)
+  const stonePlinth = makeCourseStone(0x424a52, 0x5c656e); // semantic: stone
+  const brickVault = paint('ashlar', 0x7e5749); // semantic: ashlar
+  const limestone = paint('ashlar', 0xb5b3a8); // semantic: ashlar
+  const mossStone = paint('ashlar', 0x4d5d51); // semantic: stone
+  const slateRoof = paint('tile', 0x333c46); // semantic: tile
+  const slateTrim = paint('tile', 0x252d36); // semantic: tile
+  const oakDark = paint('timber', 0x4b3320); // semantic: timber
+  const oakMain = paint('timber', 0x6f4e32); // semantic: timber
+  const ironDark = paint('metal', 0x242a30); // semantic: forged_metal
+  const ironMid = paint('metal', 0x424c58); // semantic: forged_metal
+  const brassGold = paint('metal', 0xd2a246); // semantic: brass
+  const brassDeep = paint('metal', 0x8e6924); // semantic: brass
 
   // =========================================================================
   // 1. GROUNDED 2-STORY MASONRY VAULT SHELL (flush on Y = 0, pure empty shell)
@@ -431,6 +457,46 @@ export function build(id = entryId, ctx = {}) {
     g.box(B, FLOOR2 - 1, bz, B + 5, FLOOR2 + 1, bz + 5, limestone);
   }
 
+  // Track B ArchitecturalRelief carved arch rings & stepped pilasters on real 0.0625m grid
+  const wfSouth = wallFrame(realG, 'front', sc(D) + 1);
+  const wfNorth = wallFrame(realG, 'rear', sc(C));
+  const wfWest = wallFrame(realG, 'left', sc(A));
+  const wfEast = wallFrame(realG, 'right', sc(B) + 1);
+  for (const wf of [wfSouth, wfNorth]) {
+    archRing(wf, {
+      center: sc(MID),
+      spring: sc(18),
+      radius: sc(CHAN_HALF_W),
+      thickness: 5,
+      depth: 5,
+      stone: limestone,
+      joint: ironDark,
+      key: brassGold,
+    });
+    for (const bx of [A + 2, MID - CHAN_HALF_W - 3, MID + CHAN_HALF_W + 4, B - 2]) {
+      steppedPier(wf, {
+        center: sc(bx),
+        base: 0,
+        spring: sc(PLATE) - 4,
+        half: 4,
+        stone: stonePlinth,
+        trim: limestone,
+      });
+    }
+  }
+  for (const wf of [wfWest, wfEast]) {
+    for (const bz of [C + 28, C + 56]) {
+      steppedPier(wf, {
+        center: sc(bz),
+        base: 0,
+        spring: sc(PLATE) - 4,
+        half: 4,
+        stone: stonePlinth,
+        trim: limestone,
+      });
+    }
+  }
+
   // =========================================================================
   // 3. MAIN INSPECTION ENTRANCE PORTAL (True Hollowed, 1.60m x 2.40m, Unobstructed)
   // =========================================================================
@@ -505,7 +571,7 @@ export function build(id = entryId, ctx = {}) {
     carveArchWindowZ(g, wx, FLOOR2 + 9, D, 4, 15, limestone, limestone, 1);
     glassPanes.push(Object.freeze({
       position: Object.freeze([toLocalX(wx), toLocalY(FLOOR2 + 16), toLocalZ(D - 1)]),
-      size: Object.freeze([+(8 * VS).toFixed(4), +(13 * VS).toFixed(4)]),
+      size: Object.freeze([+(8 * OLD_VS).toFixed(4), +(13 * OLD_VS).toFixed(4)]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0x7ea6be,
       opacity: 0.38,
@@ -516,7 +582,7 @@ export function build(id = entryId, ctx = {}) {
     carveArchWindowZ(g, wx, FLOOR2 + 9, C, 4, 15, limestone, limestone, -1);
     glassPanes.push(Object.freeze({
       position: Object.freeze([toLocalX(wx), toLocalY(FLOOR2 + 16), toLocalZ(C + 1)]),
-      size: Object.freeze([+(8 * VS).toFixed(4), +(13 * VS).toFixed(4)]),
+      size: Object.freeze([+(8 * OLD_VS).toFixed(4), +(13 * OLD_VS).toFixed(4)]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0x7ea6be,
       opacity: 0.38,
@@ -527,7 +593,7 @@ export function build(id = entryId, ctx = {}) {
     carveArchWindowX(g, A, FLOOR2 + 9, wz, 5, 15, limestone, limestone, -1);
     glassPanes.push(Object.freeze({
       position: Object.freeze([toLocalX(A + 1), toLocalY(FLOOR2 + 16), toLocalZ(wz)]),
-      size: Object.freeze([+(10 * VS).toFixed(4), +(13 * VS).toFixed(4)]),
+      size: Object.freeze([+(10 * OLD_VS).toFixed(4), +(13 * OLD_VS).toFixed(4)]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
       tint: 0x7ea6be,
       opacity: 0.38,
@@ -535,7 +601,7 @@ export function build(id = entryId, ctx = {}) {
     carveArchWindowX(g, B, FLOOR2 + 9, wz, 5, 15, limestone, limestone, 1);
     glassPanes.push(Object.freeze({
       position: Object.freeze([toLocalX(B - 1), toLocalY(FLOOR2 + 16), toLocalZ(wz)]),
-      size: Object.freeze([+(10 * VS).toFixed(4), +(13 * VS).toFixed(4)]),
+      size: Object.freeze([+(10 * OLD_VS).toFixed(4), +(13 * OLD_VS).toFixed(4)]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
       tint: 0x7ea6be,
       opacity: 0.38,
@@ -654,16 +720,19 @@ export function build(id = entryId, ctx = {}) {
     }),
   ]);
 
-  let minOX = GRID_W;
+  const rW = realG.dimX;
+  const rH = realG.dimY;
+  const rD = realG.dimZ;
+  let minOX = rW;
   let maxOX = -1;
-  let minOZ = GRID_D;
+  let minOZ = rD;
   let maxOZ = -1;
-  for (let y = 0; y < GRID_H; y += 1) {
-    const yOff = y * GRID_W * GRID_D;
-    for (let z = 0; z < GRID_D; z += 1) {
-      const zOff = yOff + z * GRID_W;
-      for (let x = 0; x < GRID_W; x += 1) {
-        if (!g.cells[zOff + x]) continue;
+  for (let y = 0; y < rH; y += 1) {
+    const yOff = y * rW * rD;
+    for (let z = 0; z < rD; z += 1) {
+      const zOff = yOff + z * rW;
+      for (let x = 0; x < rW; x += 1) {
+        if (!realG.cells[zOff + x]) continue;
         if (x < minOX) minOX = x;
         if (x > maxOX) maxOX = x;
         if (z < minOZ) minOZ = z;
@@ -673,9 +742,9 @@ export function build(id = entryId, ctx = {}) {
   }
   const resolvedWaterLayout = buildWaterLayoutV2((minOX + maxOX + 1) * 0.5, (minOZ + maxOZ + 1) * 0.5);
 
-  ctx.inspectGrid?.(g, 'root');
+  ctx.inspectGrid?.(realG, 'root');
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
-  const handle = finish(id, g, effectiveCtx, {
+  const handle = finish(id, realG, effectiveCtx, {
     roughness: 0.82,
     metalness: 0.16,
     groundOffsetY: 0,

@@ -25,7 +25,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_defense_watchtower_t1';
@@ -201,20 +201,8 @@ function clearBox(g, x0, x1, y0, y1, z0, z1) {
   }
 }
 
-function stoneTone(x, y, z) {
-  const course = Math.floor(y / 4);
-  const block = Math.floor((x + z + (course % 2) * 3) / 7);
-  const h = (course * 23 + block * 13) & 7;
-  if (h === 0) return PAL.plinthTrim;
-  if (h < 4) return PAL.plinthA;
-  return PAL.plinthB;
-}
-
-function shingleTone(x, y, z) {
-  if (y % 4 === 0) return PAL.roofAlt;
-  if ((x + z) % 5 === 0) return PAL.roofWeather;
-  return PAL.roofMain;
-}
+const stoneTone = paint('ashlar', PAL.plinthA);
+const shingleTone = paint('thatch', PAL.roofMain);
 
 function measureOccupied(g) {
   let minX = g.dimX;

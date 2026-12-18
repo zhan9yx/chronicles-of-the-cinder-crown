@@ -8,7 +8,7 @@
  */
 
 import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c5_civ_carillon_astronomic_clocktower';
@@ -51,31 +51,25 @@ export const spec = Object.freeze({
   minY: -(GRADE * VS),
 });
 
-// Calm coursed architectural shaders for crisp greedy-mesh vertex budgets.
+// Semantic material surface craft (VoxelV3SurfaceCraft.paint):
+// stone_masonry: coursedStone, flagstone, solidTone; timber_frame: plankFloor
 function coursedStone(lowHex, highHex) {
-  const midHex = shadeColorHex(highHex, 0.94);
-  return (x, y, z) => {
-    const row = y >> 2;
-    const col = (x + z + (row & 1 ? 6 : 0)) >> 3;
-    const idx = (row + col) & 3;
-    return idx === 0 ? lowHex : idx === 2 ? highHex : midHex;
-  };
+  const fn = paint('ashlar', highHex);
+  return (_x, y, _z) => fn(0, (y >> 4) << 4, 0);
 }
 
 function flagstone(baseHex) {
-  const hi = shadeColorHex(baseHex, 1.05);
-  const lo = shadeColorHex(baseHex, 0.92);
-  return (x, y, z) => (((x >> 3) + (y >> 3) + (z >> 3)) & 1 ? hi : lo);
+  const fn = paint('ashlar', baseHex);
+  return (x, _y, z) => fn((x >> 4) << 4, 0, (z >> 4) << 4);
 }
 
 function solidTone(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.93);
-  return (x, y, z) => (((y >> 2) + (x >> 4) + (z >> 4)) & 1 ? baseHex : lo);
+  const fn = paint('ashlar', baseHex);
+  return (_x, y, _z) => fn(0, (y >> 4) << 4, 0);
 }
 
 function plankFloor(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.91);
-  return (x) => ((x >> 2) & 1 ? baseHex : lo);
+  return paint('timber', baseHex);
 }
 
 function measureOccupied(g) {

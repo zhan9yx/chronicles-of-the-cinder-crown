@@ -1,51 +1,54 @@
 /**
  * @file src/content/packs/premises/p3b_c1_prem_emeraldbough_silk_florist_pavilion.js
- * Phase 3 Wave P3B19 Seat 2 (`neon03`):
+ * Unified Variant B Upgrade:
  * `c1_prem_emeraldbough_silk_florist_pavilion` (翠环曲木花艺锦衣雅轩 / Emeraldbough Silk Florist Pavilion)
  *
  * Preserves the Concord of the Emerald Bough T-wing pale travertine & curved ash-wood bentwood
- * silhouette, emerald-tiled intersecting pavilion roofs, glazed botanical skylight lantern,
- * floral lattice conservatory windows, emerald-and-ivory silk awnings, tiered flower buckets,
- * and forged-iron flower-branch signboard, while fixing `levels_disconnected` with a continuous
- * walkable 1:2 switchback ash-wood staircase, carving true unobstructed front, rear, and 2F
- * floral balcony doorways, adding warm nighttime floral lanterns & conservatory glow, and
- * exporting full top-level static `atomicSpec`, `furnishingMeta`, and `kineticParts`.
+ * silhouette at 0.0625m (1/16m) pitch with `paint()` surface craft & `ArchitecturalRelief`:
+ * emerald-tiled intersecting pavilion roofs with exposed eave rafters, glazed botanical skylight
+ * lantern, floral lattice conservatory windows, stepped stone piers & relieving arches,
+ * emerald-and-ivory silk awnings, tiered flower buckets, and forged-iron flower-branch signboard,
+ * while maintaining `levels_disconnected = 0` via a continuous walkable 1:2 switchback ash-wood
+ * staircase and true unobstructed front, rear, and 2F floral balcony doorways.
  */
 
 import { VoxelCraftGrid, shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_prem_emeraldbough_silk_florist_pavilion';
 
-const VS = 0.08;
-const W = 160;
-const H = 148;
-const D = 132;
+const VS = 0.0625; // 1/16m Unified Variant B craft pitch (S = 1.28 vs 0.08m baseline)
+const S = (v) => Math.round(v * 1.28);
+
+const W = 205; // 12.8125m
+const H = 190; // 11.875m
+const D = 170; // 10.625m
 
 const NOMINAL_CX = W * 0.5 + 0.5;
 const NOMINAL_CZ = D * 0.5 + 0.5;
 
-// T-wing geometry: Main hall (x=16..144, z=18..76) + South Pavilion Wing (x=48..112, z=76..110)
-const PLAN_A = 16;
-const PLAN_B = 144;
-const PLAN_C = 18;
-const MAIN_Z1 = 76;
-const WING_X0 = 48;
-const WING_X1 = 112;
-const PLAN_D = 110;
-const MID_X = 80;
-const WALL_T = 3;
+// T-wing geometry: Main hall (x=20..184, z=23..97) + South Pavilion Wing (x=61..143, z=97..141)
+const PLAN_A = 20;
+const PLAN_B = 184;
+const PLAN_C = 23;
+const MAIN_Z1 = 97;
+const WING_X0 = 61;
+const WING_X1 = 143;
+const PLAN_D = 141;
+const MID_X = 102;
+const WALL_T = 4;
 
-const FLOOR1_TOP = 2;
-const FLOOR2_SLAB = 38;
-const FLOOR2_TOP = 40;
-const PLATE = 76;
+const FLOOR1_TOP = 3;
+const FLOOR2_SLAB = 49;
+const FLOOR2_TOP = 51;
+const PLATE = 97;
 
-const FLUE_X0 = 31;
-const FLUE_X1 = 35;
-const FLUE_Z0 = 17;
-const FLUE_Z1 = 21;
-const CHIMNEY_TOP_Y = 134;
+const FLUE_X0 = 40;
+const FLUE_X1 = 45;
+const FLUE_Z0 = 22;
+const FLUE_Z1 = 27;
+const CHIMNEY_TOP_Y = 172;
 
 const toX = (gx) => +((gx - NOMINAL_CX) * VS).toFixed(4);
 const toY = (gy) => +(gy * VS).toFixed(4);
@@ -90,19 +93,39 @@ const PAL = Object.freeze({
   emberGlow: 0xff8229,
 });
 
+const pPlinthDeep = paint('ashlar', PAL.plinthDeep);
+const pTravDark = paint('ashlar', PAL.travertineDark);
+const pTravMid = paint('ashlar', PAL.travertineMid);
+const pTravLight = paint('ashlar', PAL.travertineLight);
+const pFloorIvory = paint('ashlar', PAL.floorIvory);
+const pFloorSage = paint('glaze', PAL.floorSageTile);
+const pAshDark = paint('timber', PAL.ashDark);
+const pAshMid = paint('timber', PAL.ashMid);
+const pAshLight = paint('timber', PAL.ashLight);
+const pEmeraldA = paint('tile', PAL.emeraldTileA);
+const pEmeraldB = paint('tile', PAL.emeraldTileB);
+const pEmeraldDeep = paint('tile', PAL.emeraldDeep);
+const pShutterSage = paint('timber', PAL.shutterSage);
+const pBrassGold = paint('metal', PAL.brassGold);
+const pForgedIron = paint('metal', PAL.forgedIron);
+const pSilkEmerald = paint('silk', PAL.silkEmerald);
+const pSilkIvory = paint('silk', PAL.silkIvory);
+const pSilkRose = paint('silk', PAL.silkRose);
+const pFoliage = paint('plaster', PAL.foliageLeaf);
+
 function travertineCourse(x, y, z) {
   const h = ((x >> 2) + (y >> 2) + (z >> 2)) % 3;
-  if (h === 0) return PAL.travertineLight;
-  if (h === 1) return PAL.travertineMid;
-  return PAL.travertineDark;
+  if (h === 0) return pTravLight(x, y, z);
+  if (h === 1) return pTravMid(x, y, z);
+  return pTravDark(x, y, z);
 }
 
-function emeraldRoof(_x, y, _z) {
-  return ((y >> 1) & 1) === 0 ? PAL.emeraldTileA : PAL.emeraldTileB;
+function emeraldRoof(x, y, z) {
+  return ((y >> 1) & 1) === 0 ? pEmeraldA(x, y, z) : pEmeraldB(x, y, z);
 }
 
-function mosaicFloor(x, _y, z) {
-  return (((x >> 2) + (z >> 2)) & 1) === 0 ? PAL.floorIvory : PAL.floorSageTile;
+function mosaicFloor(x, y, z) {
+  return (((x >> 2) + (z >> 2)) & 1) === 0 ? pFloorIvory(x, y, z) : pFloorSage(x, y, z);
 }
 
 function fillPatternBox(g, x0, y0, z0, x1, y1, z1, colorFn, mat = MAT_STONE) {
@@ -187,8 +210,8 @@ export const spec = Object.freeze({
   plate: PLATE,
   span: Object.freeze([W, H, D]),
   minY: 0,
-  doorW: +(25 * VS).toFixed(4),
-  doorH: +(32 * VS).toFixed(4),
+  doorW: +(31 * VS).toFixed(4),
+  doorH: +(41 * VS).toFixed(4),
   voxelSizeMeters: VS,
 });
 
@@ -205,8 +228,8 @@ export const interiorMeta = Object.freeze({
       x: toX(MID_X),
       y: FLOOR1_M,
       z: toZ(PLAN_D),
-      clearWidthM: +(25 * VS).toFixed(4),
-      clearHeightM: +(32 * VS).toFixed(4),
+      clearWidthM: +(31 * VS).toFixed(4),
+      clearHeightM: +(41 * VS).toFixed(4),
     }),
     Object.freeze({
       id: 'rear_garden_service_door',
@@ -214,28 +237,28 @@ export const interiorMeta = Object.freeze({
       x: toX(MID_X),
       y: FLOOR1_M,
       z: toZ(PLAN_C),
-      clearWidthM: +(21 * VS).toFixed(4),
-      clearHeightM: +(31 * VS).toFixed(4),
+      clearWidthM: +(27 * VS).toFixed(4),
+      clearHeightM: +(39 * VS).toFixed(4),
     }),
     Object.freeze({
       id: 'west_balcony_terrace_door',
       side: 'front',
       floor: 1,
-      x: toX(33),
+      x: toX(S(33)),
       y: FLOOR2_M,
       z: toZ(MAIN_Z1),
-      clearWidthM: +(17 * VS).toFixed(4),
-      clearHeightM: +(29 * VS).toFixed(4),
+      clearWidthM: +(22 * VS).toFixed(4),
+      clearHeightM: +(36 * VS).toFixed(4),
     }),
     Object.freeze({
       id: 'east_balcony_terrace_door',
       side: 'front',
       floor: 1,
-      x: toX(127),
+      x: toX(S(127)),
       y: FLOOR2_M,
       z: toZ(MAIN_Z1),
-      clearWidthM: +(17 * VS).toFixed(4),
-      clearHeightM: +(29 * VS).toFixed(4),
+      clearWidthM: +(22 * VS).toFixed(4),
+      clearHeightM: +(36 * VS).toFixed(4),
     }),
   ]),
   stairs: Object.freeze([
@@ -245,8 +268,8 @@ export const interiorMeta = Object.freeze({
       toFloor: 1,
       fromY: FLOOR1_M,
       toY: FLOOR2_M,
-      entryLocal: Object.freeze({ x: toX(91), y: FLOOR1_M, z: toZ(42) }),
-      exitLocal: Object.freeze({ x: toX(91), y: FLOOR2_M, z: toZ(27) }),
+      entryLocal: Object.freeze({ x: toX(117), y: FLOOR1_M, z: toZ(54) }),
+      exitLocal: Object.freeze({ x: toX(117), y: FLOOR2_M, z: toZ(35) }),
     }),
   ]),
   flueChannels: Object.freeze([
@@ -254,7 +277,7 @@ export const interiorMeta = Object.freeze({
       id: 'west_botanical_hearth_flue',
       unobstructed: true,
       bounds: Object.freeze({
-        min: Object.freeze({ x: toX(FLUE_X0), y: toY(6), z: toZ(FLUE_Z0) }),
+        min: Object.freeze({ x: toX(FLUE_X0), y: toY(8), z: toZ(FLUE_Z0) }),
         max: Object.freeze({ x: toX(FLUE_X1), y: toY(CHIMNEY_TOP_Y), z: toZ(FLUE_Z1) }),
       }),
     }),
@@ -267,8 +290,8 @@ export const interiorMeta = Object.freeze({
       floorY: FLOOR1_M,
       ceilingY: FLOOR2_M,
       bounds: Object.freeze({
-        min: Object.freeze({ x: toX(19), y: FLOOR1_M, z: toZ(21) }),
-        max: Object.freeze({ x: toX(141), y: FLOOR2_M, z: toZ(73) }),
+        min: Object.freeze({ x: toX(PLAN_A + WALL_T), y: FLOOR1_M, z: toZ(PLAN_C + WALL_T) }),
+        max: Object.freeze({ x: toX(PLAN_B - WALL_T), y: FLOOR2_M, z: toZ(MAIN_Z1 - WALL_T) }),
       }),
     }),
     Object.freeze({
@@ -278,8 +301,8 @@ export const interiorMeta = Object.freeze({
       floorY: FLOOR1_M,
       ceilingY: FLOOR2_M,
       bounds: Object.freeze({
-        min: Object.freeze({ x: toX(51), y: FLOOR1_M, z: toZ(74) }),
-        max: Object.freeze({ x: toX(109), y: FLOOR2_M, z: toZ(107) }),
+        min: Object.freeze({ x: toX(WING_X0 + WALL_T), y: FLOOR1_M, z: toZ(MAIN_Z1 - WALL_T) }),
+        max: Object.freeze({ x: toX(WING_X1 - WALL_T), y: FLOOR2_M, z: toZ(PLAN_D - WALL_T) }),
       }),
     }),
     Object.freeze({
@@ -289,8 +312,8 @@ export const interiorMeta = Object.freeze({
       floorY: FLOOR2_M,
       ceilingY: toY(PLATE),
       bounds: Object.freeze({
-        min: Object.freeze({ x: toX(19), y: FLOOR2_M, z: toZ(21) }),
-        max: Object.freeze({ x: toX(141), y: toY(PLATE), z: toZ(73) }),
+        min: Object.freeze({ x: toX(PLAN_A + WALL_T), y: FLOOR2_M, z: toZ(PLAN_C + WALL_T) }),
+        max: Object.freeze({ x: toX(PLAN_B - WALL_T), y: toY(PLATE), z: toZ(MAIN_Z1 - WALL_T) }),
       }),
     }),
     Object.freeze({
@@ -300,20 +323,20 @@ export const interiorMeta = Object.freeze({
       floorY: FLOOR2_M,
       ceilingY: toY(PLATE),
       bounds: Object.freeze({
-        min: Object.freeze({ x: toX(51), y: FLOOR2_M, z: toZ(74) }),
-        max: Object.freeze({ x: toX(109), y: toY(PLATE), z: toZ(107) }),
+        min: Object.freeze({ x: toX(WING_X0 + WALL_T), y: FLOOR2_M, z: toZ(MAIN_Z1 - WALL_T) }),
+        max: Object.freeze({ x: toX(WING_X1 - WALL_T), y: toY(PLATE), z: toZ(PLAN_D - WALL_T) }),
       }),
     }),
   ]),
   furnitureZones: Object.freeze([
-    Object.freeze({ id: 'silk_floral_counter', role: 'counter', x: toX(56), y: FLOOR1_M, z: toZ(56) }),
-    Object.freeze({ id: 'botanical_display_island', role: 'display', x: toX(80), y: FLOOR1_M, z: toZ(88) }),
-    Object.freeze({ id: 'upper_embroidery_table', role: 'workbench', x: toX(62), y: FLOOR2_M, z: toZ(52) }),
-    Object.freeze({ id: 'upper_conservatory_planters', role: 'display', x: toX(80), y: FLOOR2_M, z: toZ(92) }),
+    Object.freeze({ id: 'silk_floral_counter', role: 'counter', x: toX(S(56)), y: FLOOR1_M, z: toZ(S(56)) }),
+    Object.freeze({ id: 'botanical_display_island', role: 'display', x: toX(MID_X), y: FLOOR1_M, z: toZ(S(88)) }),
+    Object.freeze({ id: 'upper_embroidery_table', role: 'workbench', x: toX(S(62)), y: FLOOR2_M, z: toZ(S(52)) }),
+    Object.freeze({ id: 'upper_conservatory_planters', role: 'display', x: toX(MID_X), y: FLOOR2_M, z: toZ(S(92)) }),
   ]),
 });
 
-const SIGN_PIVOT = Object.freeze([toX(104), toY(35), toZ(PLAN_D + 8)]);
+const SIGN_PIVOT = Object.freeze([toX(S(104)), toY(S(35)), toZ(PLAN_D + 10)]);
 
 export const kineticParts = Object.freeze([
   Object.freeze({
@@ -330,34 +353,34 @@ export const furnishingMeta = Object.freeze({
   interactionSockets: Object.freeze([
     makeSocket(
       'sock_florist_main_entrance',
-      [toX(MID_X), FLOOR1_M, toZ(PLAN_D + 12)],
+      [toX(MID_X), FLOOR1_M, toZ(PLAN_D + 15)],
       [toX(MID_X), FLOOR1_M, toZ(PLAN_D)],
-      [toX(MID_X), FLOOR1_M, toZ(PLAN_D - 10)],
+      [toX(MID_X), FLOOR1_M, toZ(PLAN_D - 13)],
     ),
     makeSocket(
       'sock_florist_rear_door',
-      [toX(MID_X), FLOOR1_M, toZ(PLAN_C - 10)],
+      [toX(MID_X), FLOOR1_M, toZ(PLAN_C - 13)],
       [toX(MID_X), FLOOR1_M, toZ(PLAN_C)],
-      [toX(MID_X), FLOOR1_M, toZ(PLAN_C + 10)],
+      [toX(MID_X), FLOOR1_M, toZ(PLAN_C + 13)],
     ),
     makeSocket(
       'sock_florist_flower_sign',
-      [toX(104), FLOOR1_M, toZ(PLAN_D + 14)],
-      [toX(104), toY(28), toZ(PLAN_D + 8)],
-      [toX(104), FLOOR1_M, toZ(PLAN_D + 16)],
+      [toX(S(104)), FLOOR1_M, toZ(PLAN_D + 18)],
+      [toX(S(104)), toY(S(28)), toZ(PLAN_D + 10)],
+      [toX(S(104)), FLOOR1_M, toZ(PLAN_D + 20)],
       MAT_FLOWER_SIGN,
     ),
     makeSocket(
       'sock_florist_silk_counter',
-      [toX(66), FLOOR1_M, toZ(56)],
-      [toX(56), toY(11), toZ(56)],
-      [toX(68), FLOOR1_M, toZ(56)],
+      [toX(S(66)), FLOOR1_M, toZ(S(56))],
+      [toX(S(56)), toY(14), toZ(S(56))],
+      [toX(S(68)), FLOOR1_M, toZ(S(56))],
     ),
     makeSocket(
       'sock_florist_botanical_hearth',
-      [toX(33), FLOOR1_M, toZ(32)],
-      [toX(33), toY(8), toZ(24)],
-      [toX(33), FLOOR1_M, toZ(36)],
+      [toX(S(33)), FLOOR1_M, toZ(S(32))],
+      [toX(S(33)), toY(10), toZ(S(24))],
+      [toX(S(33)), FLOOR1_M, toZ(S(36))],
     ),
   ]),
 });
@@ -382,19 +405,19 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: MAT_FLOWER_SIGN,
       socket: 'sock_florist_flower_sign',
-      at: Object.freeze([SIGN_PIVOT[0], toY(28), SIGN_PIVOT[2]]),
+      at: Object.freeze([SIGN_PIVOT[0], toY(S(28)), SIGN_PIVOT[2]]),
     }),
     Object.freeze({
       id: 'silk_florist_counter',
       kind: 'counter',
       socket: 'sock_florist_silk_counter',
-      at: Object.freeze([toX(56), toY(11), toZ(56)]),
+      at: Object.freeze([toX(S(56)), toY(14), toZ(S(56))]),
     }),
     Object.freeze({
       id: 'botanical_hearth_light',
       kind: 'light',
       socket: 'sock_florist_botanical_hearth',
-      at: Object.freeze([toX(33), toY(8), toZ(24)]),
+      at: Object.freeze([toX(S(33)), toY(10), toZ(S(24))]),
     }),
   ]),
 });
@@ -403,53 +426,55 @@ export const atomicSpec = Object.freeze({
  * Helper: stamp a tiered wooden flower bucket overflowing with colorful blooms.
  */
 function stampFlowerBucket(g, cx, cz, bloomCol) {
-  g.box(cx - 2, 2, cz - 2, cx + 2, 7, cz + 2, PAL.ashMid, MAT_WOOD);
-  g.box(cx - 2, 4, cz - 2, cx + 2, 4, cz + 2, PAL.brassGold, MAT_METAL);
-  g.box(cx - 3, 8, cz - 3, cx + 3, 9, cz + 3, PAL.foliageLeaf, MAT_WOOD);
-  g.box(cx - 2, 10, cz - 2, cx + 2, 12, cz + 2, bloomCol, MAT_WOOD);
-  g.box(cx - 1, 13, cz - 1, cx + 1, 13, cz + 1, PAL.silkIvory, MAT_WOOD);
+  g.box(cx - 3, 3, cz - 3, cx + 3, 9, cz + 3, pAshMid, MAT_WOOD);
+  g.box(cx - 3, 5, cz - 3, cx + 3, 6, cz + 3, pBrassGold, MAT_METAL);
+  g.box(cx - 4, 10, cz - 4, cx + 4, 12, cz + 4, pFoliage, MAT_WOOD);
+  g.box(cx - 3, 13, cz - 3, cx + 3, 15, cz + 3, bloomCol, MAT_WOOD);
+  g.box(cx - 1, 16, cz - 1, cx + 1, 17, cz + 1, pSilkIvory, MAT_WOOD);
 }
 
 /**
  * Helper: stamp a warm brass floral lantern anchored directly to a wall or pillar.
  */
 function stampWallLantern(g, lx, ly, lz) {
-  g.box(lx - 1, ly - 1, lz - 1, lx + 1, ly + 1, lz + 1, PAL.brassGold, MAT_METAL);
-  g.box(lx, ly - 1, lz, lx, ly + 1, lz, PAL.lanternGlow, MAT_LAMP);
+  g.box(lx - 1, ly - 1, lz - 1, lx + 1, ly + 2, lz + 1, pBrassGold, MAT_METAL);
+  g.box(lx, ly, lz, lx, ly + 1, lz, PAL.lanternGlow, MAT_LAMP);
 }
 
 /**
  * Helper: stamp a recessed floral lattice conservatory window with anchored travertine sill,
  * ash-wood mullions, sage shutters, flower planter box, warm glow backing, and glassPane.
  */
-function stampFloralWindow(g, face, plane, u, v0, v1, halfW, withPlanter, bloomCol, panesRaw) {
+function stampFloralWindow(g, face, plane, u, v0, v1, halfW, withPlanter, bloomCol, isLod1, panesRaw) {
   const vm = (v0 + v1) >> 1;
   if (face === 'front' || face === 'rear') {
     const isFront = face === 'front';
     const out = isFront ? 1 : -1;
     const zIn = isFront ? plane - WALL_T : plane + WALL_T;
-    const zMin = Math.min(zIn, plane + out * 3);
-    const zMax = Math.max(zIn, plane + out * 3);
+    const zMin = Math.min(zIn, plane + out * 4);
+    const zMax = Math.max(zIn, plane + out * 4);
     const zBack = isFront ? plane - 2 : plane + 2;
 
-    g.box(u - halfW - 2, v0 - 2, zMin, u + halfW + 2, v0, zMax, PAL.travertineLight, MAT_STONE);
-    g.box(u - halfW - 2, v1, zMin, u + halfW + 2, v1 + 2, zMax, PAL.ashDark, MAT_WOOD);
-    g.box(u - halfW - 2, v0, Math.min(plane, plane + out * 2), u - halfW, v1, Math.max(plane, plane + out * 2), PAL.ashDark, MAT_WOOD);
-    g.box(u + halfW, v0, Math.min(plane, plane + out * 2), u + halfW + 2, v1, Math.max(plane, plane + out * 2), PAL.ashDark, MAT_WOOD);
-    g.box(u - halfW - 5, v0 + 1, Math.min(plane + out, plane + out * 2), u - halfW - 3, v1 - 1, Math.max(plane + out, plane + out * 2), PAL.shutterSage, MAT_WOOD);
-    g.box(u + halfW + 3, v0 + 1, Math.min(plane + out, plane + out * 2), u + halfW + 5, v1 - 1, Math.max(plane + out, plane + out * 2), PAL.shutterSage, MAT_WOOD);
+    g.box(u - halfW - 3, v0 - 2, zMin, u + halfW + 3, v0, zMax, pTravLight, MAT_STONE);
+    g.box(u - halfW - 3, v1, zMin, u + halfW + 3, v1 + 2, zMax, pAshDark, MAT_WOOD);
+    g.box(u - halfW - 3, v0, Math.min(plane, plane + out * 2), u - halfW, v1, Math.max(plane, plane + out * 2), pAshDark, MAT_WOOD);
+    g.box(u + halfW, v0, Math.min(plane, plane + out * 2), u + halfW + 3, v1, Math.max(plane, plane + out * 2), pAshDark, MAT_WOOD);
+    g.box(u - halfW - 6, v0 + 1, Math.min(plane + out, plane + out * 2), u - halfW - 4, v1 - 1, Math.max(plane + out, plane + out * 2), pShutterSage, MAT_WOOD);
+    g.box(u + halfW + 4, v0 + 1, Math.min(plane + out, plane + out * 2), u + halfW + 6, v1 - 1, Math.max(plane + out, plane + out * 2), pShutterSage, MAT_WOOD);
 
     g.box(u - halfW + 1, v0 + 1, zBack, u + halfW - 1, v1 - 1, zBack, PAL.windowWarm, MAT_LAMP);
-    g.box(u, v0, Math.min(plane, plane + out), u, v1, Math.max(plane, plane + out), PAL.ashMid, MAT_WOOD);
-    g.box(u - halfW, vm, Math.min(plane, plane + out), u + halfW, vm, Math.max(plane, plane + out), PAL.ashMid, MAT_WOOD);
-    g.box(u - 1, vm - 1, Math.min(plane, plane + out), u + 1, vm + 1, Math.max(plane, plane + out), PAL.brassGold, MAT_METAL);
+    if (!isLod1) {
+      g.box(u, v0, Math.min(plane, plane + out), u, v1, Math.max(plane, plane + out), pAshMid, MAT_WOOD);
+      g.box(u - halfW, vm, Math.min(plane, plane + out), u + halfW, vm, Math.max(plane, plane + out), pAshMid, MAT_WOOD);
+      g.box(u - 1, vm - 1, Math.min(plane, plane + out), u + 1, vm + 1, Math.max(plane, plane + out), pBrassGold, MAT_METAL);
+    }
 
     if (withPlanter) {
-      const zp0 = Math.min(plane + out, plane + out * 3);
-      const zp1 = Math.max(plane + out, plane + out * 3);
-      g.box(u - halfW, v0 - 1, zp0, u + halfW, v0 + 1, zp1, PAL.ashDark, MAT_WOOD);
-      g.box(u - halfW + 1, v0 + 2, zp0, u + halfW - 1, v0 + 3, zp1, PAL.foliageLeaf, MAT_WOOD);
-      g.box(u - halfW + 2, v0 + 3, zp0, u + halfW - 2, v0 + 4, zp1, bloomCol, MAT_WOOD);
+      const zp0 = Math.min(plane + out, plane + out * 4);
+      const zp1 = Math.max(plane + out, plane + out * 4);
+      g.box(u - halfW, v0 - 1, zp0, u + halfW, v0 + 1, zp1, pAshDark, MAT_WOOD);
+      g.box(u - halfW + 1, v0 + 2, zp0, u + halfW - 1, v0 + 4, zp1, pFoliage, MAT_WOOD);
+      g.box(u - halfW + 2, v0 + 4, zp0, u + halfW - 2, v0 + 5, zp1, bloomCol, MAT_WOOD);
     }
 
     panesRaw.push({
@@ -464,28 +489,30 @@ function stampFloralWindow(g, face, plane, u, v0, v1, halfW, withPlanter, bloomC
     const isRight = face === 'right';
     const out = isRight ? 1 : -1;
     const xIn = isRight ? plane - WALL_T : plane + WALL_T;
-    const xMin = Math.min(xIn, plane + out * 3);
-    const xMax = Math.max(xIn, plane + out * 3);
+    const xMin = Math.min(xIn, plane + out * 4);
+    const xMax = Math.max(xIn, plane + out * 4);
     const xBack = isRight ? plane - 2 : plane + 2;
 
-    g.box(xMin, v0 - 2, u - halfW - 2, xMax, v0, u + halfW + 2, PAL.travertineLight, MAT_STONE);
-    g.box(xMin, v1, u - halfW - 2, xMax, v1 + 2, u + halfW + 2, PAL.ashDark, MAT_WOOD);
-    g.box(Math.min(plane, plane + out * 2), v0, u - halfW - 2, Math.max(plane, plane + out * 2), v1, u - halfW, PAL.ashDark, MAT_WOOD);
-    g.box(Math.min(plane, plane + out * 2), v0, u + halfW, Math.max(plane, plane + out * 2), v1, u + halfW + 2, PAL.ashDark, MAT_WOOD);
-    g.box(Math.min(plane + out, plane + out * 2), v0 + 1, u - halfW - 5, Math.max(plane + out, plane + out * 2), v1 - 1, u - halfW - 3, PAL.shutterSage, MAT_WOOD);
-    g.box(Math.min(plane + out, plane + out * 2), v0 + 1, u + halfW + 3, Math.max(plane + out, plane + out * 2), v1 - 1, u + halfW + 5, PAL.shutterSage, MAT_WOOD);
+    g.box(xMin, v0 - 2, u - halfW - 3, xMax, v0, u + halfW + 3, pTravLight, MAT_STONE);
+    g.box(xMin, v1, u - halfW - 3, xMax, v1 + 2, u + halfW + 3, pAshDark, MAT_WOOD);
+    g.box(Math.min(plane, plane + out * 2), v0, u - halfW - 3, Math.max(plane, plane + out * 2), v1, u - halfW, pAshDark, MAT_WOOD);
+    g.box(Math.min(plane, plane + out * 2), v0, u + halfW, Math.max(plane, plane + out * 2), v1, u + halfW + 3, pAshDark, MAT_WOOD);
+    g.box(Math.min(plane + out, plane + out * 2), v0 + 1, u - halfW - 6, Math.max(plane + out, plane + out * 2), v1 - 1, u - halfW - 4, pShutterSage, MAT_WOOD);
+    g.box(Math.min(plane + out, plane + out * 2), v0 + 1, u + halfW + 4, Math.max(plane + out, plane + out * 2), v1 - 1, u + halfW + 6, pShutterSage, MAT_WOOD);
 
     g.box(xBack, v0 + 1, u - halfW + 1, xBack, v1 - 1, u + halfW - 1, PAL.windowWarm, MAT_LAMP);
-    g.box(Math.min(plane, plane + out), v0, u, Math.max(plane, plane + out), v1, u, PAL.ashMid, MAT_WOOD);
-    g.box(Math.min(plane, plane + out), vm, u - halfW, Math.max(plane, plane + out), vm, u + halfW, PAL.ashMid, MAT_WOOD);
-    g.box(Math.min(plane, plane + out), vm - 1, u - 1, Math.max(plane, plane + out), vm + 1, u + 1, PAL.brassGold, MAT_METAL);
+    if (!isLod1) {
+      g.box(Math.min(plane, plane + out), v0, u, Math.max(plane, plane + out), v1, u, pAshMid, MAT_WOOD);
+      g.box(Math.min(plane, plane + out), vm, u - halfW, Math.max(plane, plane + out), vm, u + halfW, pAshMid, MAT_WOOD);
+      g.box(Math.min(plane, plane + out), vm - 1, u - 1, Math.max(plane, plane + out), vm + 1, u + 1, pBrassGold, MAT_METAL);
+    }
 
     if (withPlanter) {
-      const xp0 = Math.min(plane + out, plane + out * 3);
-      const xp1 = Math.max(plane + out, plane + out * 3);
-      g.box(xp0, v0 - 1, u - halfW, xp1, v0 + 1, u + halfW, PAL.ashDark, MAT_WOOD);
-      g.box(xp0, v0 + 2, u - halfW + 1, xp1, v0 + 3, u + halfW - 1, PAL.foliageLeaf, MAT_WOOD);
-      g.box(xp0, v0 + 3, u - halfW + 2, xp1, v0 + 4, u + halfW - 2, bloomCol, MAT_WOOD);
+      const xp0 = Math.min(plane + out, plane + out * 4);
+      const xp1 = Math.max(plane + out, plane + out * 4);
+      g.box(xp0, v0 - 1, u - halfW, xp1, v0 + 1, u + halfW, pAshDark, MAT_WOOD);
+      g.box(xp0, v0 + 2, u - halfW + 1, xp1, v0 + 4, u + halfW - 1, pFoliage, MAT_WOOD);
+      g.box(xp0, v0 + 4, u - halfW + 2, xp1, v0 + 5, u + halfW - 2, bloomCol, MAT_WOOD);
     }
 
     panesRaw.push({
@@ -500,31 +527,33 @@ function stampFloralWindow(g, face, plane, u, v0, v1, halfW, withPlanter, bloomC
 }
 
 /**
- * 1. Grounded flush travertine plinth & flanking forecourt floral terraces (`y = 0..1`).
+ * 1. Grounded flush travertine plinth & flanking forecourt floral terraces (`y = 0..2`).
  */
-function buildFoundation(g) {
+function buildFoundation(g, isLod1) {
   // Main transverse hall plinth + forecourt terraces under West & East balconies
-  g.box(PLAN_A - 4, 0, PLAN_C - 4, PLAN_B + 4, 0, MAIN_Z1 + 26, PAL.plinthDeep, MAT_STONE);
-  g.box(PLAN_A - 3, 1, PLAN_C - 3, PLAN_B + 3, 1, MAIN_Z1 + 25, PAL.travertineDark, MAT_STONE);
+  g.box(PLAN_A - 5, 0, PLAN_C - 5, PLAN_B + 5, 1, MAIN_Z1 + 33, pPlinthDeep, MAT_STONE);
+  g.box(PLAN_A - 4, 2, PLAN_C - 4, PLAN_B + 4, 2, MAIN_Z1 + 32, pTravDark, MAT_STONE);
 
   // South Pavilion Wing plinth + front entrance apron
-  g.box(WING_X0 - 4, 0, MAIN_Z1, WING_X1 + 4, 0, PLAN_D + 10, PAL.plinthDeep, MAT_STONE);
-  g.box(WING_X0 - 3, 1, MAIN_Z1, WING_X1 + 3, 1, PLAN_D + 9, PAL.travertineLight, MAT_STONE);
+  g.box(WING_X0 - 5, 0, MAIN_Z1, WING_X1 + 5, 1, PLAN_D + 13, pPlinthDeep, MAT_STONE);
+  g.box(WING_X0 - 4, 2, MAIN_Z1, WING_X1 + 4, 2, PLAN_D + 12, pTravLight, MAT_STONE);
 
   // Rear garden doorway landing
-  g.box(64, 0, PLAN_C - 8, 96, 1, PLAN_C, PAL.travertineMid, MAT_STONE);
+  g.box(S(64), 0, PLAN_C - 10, S(96), 2, PLAN_C, pTravMid, MAT_STONE);
 
   // Interior pale ivory & sage checkerboard floor
-  fillPatternBox(g, PLAN_A, 1, PLAN_C, PLAN_B, 1, MAIN_Z1, mosaicFloor, MAT_STONE);
-  fillPatternBox(g, WING_X0, 1, MAIN_Z1, WING_X1, 1, PLAN_D, mosaicFloor, MAT_STONE);
+  fillPatternBox(g, PLAN_A, 2, PLAN_C, PLAN_B, 2, MAIN_Z1, mosaicFloor, MAT_STONE);
+  fillPatternBox(g, WING_X0, 2, MAIN_Z1, WING_X1, 2, PLAN_D, mosaicFloor, MAT_STONE);
 
   // Tiered florist flower buckets on West & East forecourt terraces
-  stampFlowerBucket(g, 24, 92, PAL.bloomRose);
-  stampFlowerBucket(g, 38, 92, PAL.bloomLavender);
-  stampFlowerBucket(g, 122, 92, PAL.bloomMarigold);
-  stampFlowerBucket(g, 136, 92, PAL.bloomRose);
-  stampFlowerBucket(g, 56, PLAN_D + 5, PAL.bloomMarigold);
-  stampFlowerBucket(g, 104, PLAN_D + 5, PAL.bloomLavender);
+  if (!isLod1) {
+    stampFlowerBucket(g, S(24), S(92), PAL.bloomRose);
+    stampFlowerBucket(g, S(38), S(92), PAL.bloomLavender);
+    stampFlowerBucket(g, S(122), S(92), PAL.bloomMarigold);
+    stampFlowerBucket(g, S(136), S(92), PAL.bloomRose);
+    stampFlowerBucket(g, S(56), PLAN_D + 6, PAL.bloomMarigold);
+    stampFlowerBucket(g, S(104), PLAN_D + 6, PAL.bloomLavender);
+  }
 }
 
 /**
@@ -532,237 +561,278 @@ function buildFoundation(g) {
  *    Continuous 1:2 Switchback Staircase, Cleared Doorways, Interior Furnishings & Relief.
  */
 function buildPavilionShellAndInterior(g, isLod1, panesRaw, clothRaw) {
-  // 1F Travertine Shell (Main hall + South Pavilion Wing, y = 2..37)
-  fillPatternBox(g, PLAN_A, 2, PLAN_C, PLAN_B, FLOOR2_SLAB - 1, MAIN_Z1, travertineCourse, MAT_STONE);
-  fillPatternBox(g, WING_X0, 2, MAIN_Z1 - 2, WING_X1, FLOOR2_SLAB - 1, PLAN_D, travertineCourse, MAT_STONE);
+  // 1F Travertine Shell (Main hall + South Pavilion Wing, y = 3..48)
+  fillPatternBox(g, PLAN_A, 3, PLAN_C, PLAN_B, FLOOR2_SLAB - 1, MAIN_Z1, travertineCourse, MAT_STONE);
+  fillPatternBox(g, WING_X0, 3, MAIN_Z1 - 3, WING_X1, FLOOR2_SLAB - 1, PLAN_D, travertineCourse, MAT_STONE);
 
-  // Moulded travertine & ash-wood belt course at 2F floor line (y = 37..40)
-  g.box(PLAN_A - 2, 37, PLAN_C - 2, PLAN_B + 2, 37, MAIN_Z1 + 2, PAL.travertineLight, MAT_STONE);
-  g.box(PLAN_A - 2, 38, PLAN_C - 2, PLAN_B + 2, 40, MAIN_Z1 + 2, PAL.ashDark, MAT_WOOD);
-  g.box(WING_X0 - 2, 37, MAIN_Z1, WING_X1 + 2, 37, PLAN_D + 2, PAL.travertineLight, MAT_STONE);
-  g.box(WING_X0 - 2, 38, MAIN_Z1, WING_X1 + 2, 40, PLAN_D + 2, PAL.ashDark, MAT_WOOD);
+  // Moulded travertine & ash-wood belt course at 2F floor line (y = 48..51)
+  g.box(PLAN_A - 3, FLOOR2_SLAB - 1, PLAN_C - 3, PLAN_B + 3, FLOOR2_SLAB - 1, MAIN_Z1 + 3, pTravLight, MAT_STONE);
+  g.box(PLAN_A - 3, FLOOR2_SLAB, PLAN_C - 3, PLAN_B + 3, FLOOR2_TOP, MAIN_Z1 + 3, pAshDark, MAT_WOOD);
+  g.box(WING_X0 - 3, FLOOR2_SLAB - 1, MAIN_Z1, WING_X1 + 3, FLOOR2_SLAB - 1, PLAN_D + 3, pTravLight, MAT_STONE);
+  g.box(WING_X0 - 3, FLOOR2_SLAB, MAIN_Z1, WING_X1 + 3, FLOOR2_TOP, PLAN_D + 3, pAshDark, MAT_WOOD);
 
   // Carve 1F interior cleanly across T-wing (zero interior partition blocking the T-junction!)
-  g.clearBox(PLAN_A + WALL_T, 2, PLAN_C + WALL_T, PLAN_B - WALL_T, FLOOR2_SLAB - 1, MAIN_Z1 - WALL_T);
-  g.clearBox(WING_X0 + WALL_T, 2, MAIN_Z1 - WALL_T - 1, WING_X1 - WALL_T, FLOOR2_SLAB - 1, PLAN_D - WALL_T);
+  g.clearBox(PLAN_A + WALL_T, 3, PLAN_C + WALL_T, PLAN_B - WALL_T, FLOOR2_SLAB - 1, MAIN_Z1 - WALL_T);
+  g.clearBox(WING_X0 + WALL_T, 3, MAIN_Z1 - WALL_T - 1, WING_X1 - WALL_T, FLOOR2_SLAB - 1, PLAN_D - WALL_T);
 
-  // 2F Curved Ash-Wood & Ivory-Plaster Atelier Story (y = 41..PLATE)
-  g.box(PLAN_A - 1, 41, PLAN_C - 1, PLAN_B + 1, PLATE, MAIN_Z1 + 1, PAL.travertineLight, MAT_STONE);
-  g.box(WING_X0 - 1, 41, MAIN_Z1 - 1, WING_X1 + 1, PLATE, PLAN_D + 1, PAL.travertineLight, MAT_STONE);
+  // 2F Curved Ash-Wood & Ivory-Plaster Atelier Story (y = 52..PLATE)
+  g.box(PLAN_A - 1, FLOOR2_TOP + 1, PLAN_C - 1, PLAN_B + 1, PLATE, MAIN_Z1 + 1, pTravLight, MAT_STONE);
+  g.box(WING_X0 - 1, FLOOR2_TOP + 1, MAIN_Z1 - 1, WING_X1 + 1, PLATE, PLAN_D + 1, pTravLight, MAT_STONE);
 
-  // Carve 2F interior cleanly from FLOOR2_TOP (y = 40) to PLATE
+  // Carve 2F interior cleanly from FLOOR2_TOP (y = 51) to PLATE
   g.clearBox(PLAN_A + WALL_T, FLOOR2_TOP, PLAN_C + WALL_T, PLAN_B - WALL_T, PLATE, MAIN_Z1 - WALL_T);
   g.clearBox(WING_X0 + WALL_T, FLOOR2_TOP, MAIN_Z1 - WALL_T - 1, WING_X1 - WALL_T, PLATE, PLAN_D - WALL_T);
 
-  // Solid walkable 2F ash-wood deck (y = 38..39, standing FLOOR2_TOP = 40 -> 3.20m)
-  g.box(PLAN_A + WALL_T, FLOOR2_SLAB, PLAN_C + WALL_T, PLAN_B - WALL_T, FLOOR2_SLAB + 1, MAIN_Z1 - WALL_T, PAL.ashMid, MAT_WOOD);
-  g.box(WING_X0 + WALL_T, FLOOR2_SLAB, MAIN_Z1 - WALL_T, WING_X1 - WALL_T, FLOOR2_SLAB + 1, PLAN_D - WALL_T, PAL.ashMid, MAT_WOOD);
+  // Solid walkable 2F ash-wood deck (y = 49..50, standing FLOOR2_TOP = 51 -> 3.1875m)
+  g.box(PLAN_A + WALL_T, FLOOR2_SLAB, PLAN_C + WALL_T, PLAN_B - WALL_T, FLOOR2_SLAB + 1, MAIN_Z1 - WALL_T, pAshMid, MAT_WOOD);
+  g.box(WING_X0 + WALL_T, FLOOR2_SLAB, MAIN_Z1 - WALL_T, WING_X1 - WALL_T, FLOOR2_SLAB + 1, PLAN_D - WALL_T, pAshMid, MAT_WOOD);
 
   // Flanking West & East 2F Floral Garden Balconies supported by bentwood corner columns
-  for (const [bx0, bx1, colX] of [[PLAN_A, WING_X0 - 1, PLAN_A + 2], [WING_X1 + 1, PLAN_B, PLAN_B - 2]]) {
+  const balZ = S(98); // 125
+  for (const [bx0, bx1, colX] of [[PLAN_A, WING_X0 - 1, PLAN_A + 3], [WING_X1 + 1, PLAN_B, PLAN_B - 3]]) {
     // Grounded bentwood columns supporting balcony deck
-    g.box(colX - 1, 2, 95, colX + 1, FLOOR2_SLAB - 1, 97, PAL.ashDark, MAT_WOOD);
-    g.box(colX - 2, 2, 94, colX + 2, 5, 98, PAL.travertineLight, MAT_STONE);
-    g.box(colX - 2, 34, 94, colX + 2, 37, 98, PAL.ashLight, MAT_WOOD);
-    // Solid balcony deck (y = 38..39, flush with FLOOR2_TOP = 40)
-    g.box(bx0, FLOOR2_SLAB, MAIN_Z1 + 1, bx1, FLOOR2_SLAB + 1, 98, PAL.ashMid, MAT_WOOD);
-    // Carved travertine & ash-wood balcony balustrade (y = 40..49)
-    g.box(bx0, FLOOR2_TOP, 96, bx1, FLOOR2_TOP + 9, 98, PAL.travertineLight, MAT_STONE);
-    g.box(bx0, FLOOR2_TOP + 9, 96, bx1, FLOOR2_TOP + 10, 98, PAL.ashDark, MAT_WOOD);
-    const outerX = colX === PLAN_A + 2 ? bx0 : bx1 - 2;
-    g.box(outerX, FLOOR2_TOP, MAIN_Z1 + 1, outerX + 2, FLOOR2_TOP + 9, 98, PAL.travertineLight, MAT_STONE);
-    g.box(outerX, FLOOR2_TOP + 9, MAIN_Z1 + 1, outerX + 2, FLOOR2_TOP + 10, 98, PAL.ashDark, MAT_WOOD);
+    g.box(colX - 2, 3, balZ - 4, colX + 1, FLOOR2_SLAB - 1, balZ - 1, pAshDark, MAT_WOOD);
+    g.box(colX - 3, 3, balZ - 5, colX + 2, 7, balZ, pTravLight, MAT_STONE);
+    g.box(colX - 3, FLOOR2_SLAB - 5, balZ - 5, colX + 2, FLOOR2_SLAB - 1, balZ, pAshLight, MAT_WOOD);
+    // Solid balcony deck (y = 49..50, flush with FLOOR2_TOP = 51)
+    g.box(bx0, FLOOR2_SLAB, MAIN_Z1 + 1, bx1, FLOOR2_SLAB + 1, balZ, pAshMid, MAT_WOOD);
+    // Carved travertine & ash-wood balcony balustrade
+    g.box(bx0, FLOOR2_TOP, balZ - 2, bx1, FLOOR2_TOP + 11, balZ, pTravLight, MAT_STONE);
+    g.box(bx0, FLOOR2_TOP + 11, balZ - 2, bx1, FLOOR2_TOP + 13, balZ, pAshDark, MAT_WOOD);
+    const outerX = colX === PLAN_A + 3 ? bx0 : bx1 - 2;
+    g.box(outerX, FLOOR2_TOP, MAIN_Z1 + 1, outerX + 2, FLOOR2_TOP + 11, balZ, pTravLight, MAT_STONE);
+    g.box(outerX, FLOOR2_TOP + 11, MAIN_Z1 + 1, outerX + 2, FLOOR2_TOP + 13, balZ, pAshDark, MAT_WOOD);
   }
 
-  // TRUE CLEARED 2F WEST & EAST FLORAL BALCONY DOORWAYS (z = MAIN_Z1 = 76, y = 40..68)
-  for (const [dx0, dx1] of [[25, 41], [119, 135]]) {
-    g.clearBox(dx0, FLOOR2_TOP, MAIN_Z1 - 4, dx1, 68, MAIN_Z1 + 4);
-    g.box(dx0 - 2, FLOOR2_TOP, MAIN_Z1, dx0 - 1, 69, MAIN_Z1 + 2, PAL.ashDark, MAT_WOOD);
-    g.box(dx1 + 1, FLOOR2_TOP, MAIN_Z1, dx1 + 2, 69, MAIN_Z1 + 2, PAL.ashDark, MAT_WOOD);
-    g.box(dx0 - 2, 69, MAIN_Z1 - 1, dx1 + 2, 71, MAIN_Z1 + 3, PAL.ashDark, MAT_WOOD);
+  // TRUE CLEARED 2F WEST & EAST FLORAL BALCONY DOORWAYS (z = MAIN_Z1 = 97, y = 51..87)
+  for (const [dx0, dx1] of [[32, 53], [152, 173]]) {
+    g.clearBox(dx0, FLOOR2_TOP, MAIN_Z1 - 5, dx1, 87, MAIN_Z1 + 5);
+    g.box(dx0 - 2, FLOOR2_TOP, MAIN_Z1, dx0 - 1, 88, MAIN_Z1 + 3, pAshDark, MAT_WOOD);
+    g.box(dx1 + 1, FLOOR2_TOP, MAIN_Z1, dx1 + 2, 88, MAIN_Z1 + 3, pAshDark, MAT_WOOD);
+    g.box(dx0 - 3, 88, MAIN_Z1 - 1, dx1 + 3, 91, MAIN_Z1 + 4, pAshDark, MAT_WOOD);
   }
 
-  // CONTINUOUS WALKABLE 1:2 SWITCHBACK ASH-WOOD STAIRCASE (East hall: x=92..141, z=21..48)
-  g.clearBox(92, FLOOR2_SLAB - 1, 21, 141, PLATE - 1, 48);
+  // CONTINUOUS WALKABLE 1:2 SWITCHBACK ASH-WOOD STAIRCASE (East hall: x=118..180, z=27..61)
+  g.clearBox(118, FLOOR2_SLAB - 1, 27, 180, PLATE - 1, 61);
 
-  // Flight 1: ascends East (+X) along z=36..48 (width 1.04m), 19 steps x=92..129, y=2..20
-  for (let s = 0; s < 19; s += 1) {
-    const sy = 2 + s;
-    const xLo = 92 + s * 2;
+  // Flight 1: ascends East (+X) along z=46..61 (width 1.00m), 24 steps x=118..165, y=3..26
+  for (let s = 0; s < 24; s += 1) {
+    const sy = 3 + s;
+    const xLo = 118 + s * 2;
     const xHi = xLo + 1;
-    if (sy > 2) {
-      g.box(xLo, 2, 36, xHi, sy - 1, 48, PAL.travertineDark, MAT_STONE);
+    if (sy > 3) {
+      g.box(xLo, 3, 46, xHi, sy - 1, 61, pTravDark, MAT_STONE);
     }
-    g.box(xLo, sy, 36, xHi, sy, 48, PAL.ashLight, MAT_WOOD);
+    g.box(xLo, sy, 46, xHi, sy, 61, pAshLight, MAT_WOOD);
   }
-  // East Mid-Landing (x=130..141, z=21..48, depth 0.96m, top y=20 -> standing y=21)
-  g.box(130, 2, 21, 141, 19, 48, PAL.travertineDark, MAT_STONE);
-  g.box(130, 20, 21, 141, 20, 48, PAL.ashLight, MAT_WOOD);
+  // East Mid-Landing (x=166..180, z=27..61, depth 0.94m, top y=26 -> standing y=27)
+  g.box(166, 3, 27, 180, 25, 61, pTravDark, MAT_STONE);
+  g.box(166, 26, 27, 180, 26, 61, pAshLight, MAT_WOOD);
 
-  // Flight 2: ascends West (-X) along z=21..33 (width 1.04m), 19 steps x=129..92, y=21..39 -> flush at x=91
-  for (let s = 0; s < 19; s += 1) {
-    const sy = 21 + s;
-    const xHi = 129 - s * 2;
+  // Flight 2: ascends West (-X) along z=27..42 (width 1.00m), 24 steps x=165..118, y=27..50 -> flush at x=117
+  for (let s = 0; s < 24; s += 1) {
+    const sy = 27 + s;
+    const xHi = 165 - s * 2;
     const xLo = xHi - 1;
-    g.box(xLo, 2, 21, xHi, sy - 1, 33, PAL.travertineDark, MAT_STONE);
-    g.box(xLo, sy, 21, xHi, sy, 33, PAL.ashLight, MAT_WOOD);
+    g.box(xLo, 3, 27, xHi, sy - 1, 42, pTravDark, MAT_STONE);
+    g.box(xLo, sy, 27, xHi, sy, 42, pAshLight, MAT_WOOD);
   }
-  // Protective 2F ash-wood balustrade around stairwell (leaving Flight 2 exit x=91, z=21..33 wide open)
-  g.box(91, FLOOR2_TOP, 49, 141, FLOOR2_TOP + 9, 50, PAL.ashDark, MAT_WOOD);
-  g.box(90, FLOOR2_TOP, 34, 91, FLOOR2_TOP + 9, 50, PAL.ashDark, MAT_WOOD);
+  // Protective 2F ash-wood balustrade around stairwell (leaving Flight 2 exit x=117, z=27..42 wide open)
+  g.box(117, FLOOR2_TOP, 62, 180, FLOOR2_TOP + 12, 64, pAshDark, MAT_WOOD);
+  g.box(116, FLOOR2_TOP, 43, 117, FLOOR2_TOP + 12, 64, pAshDark, MAT_WOOD);
 
-  // 1F Showroom Furnishings (curved silk & floral counter, silk bolt shelves, central floral island)
-  // Silk & florist sales counter (West hall, x=50..62, z=48..64)
-  g.box(51, 2, 49, 61, 10, 63, PAL.ashMid, MAT_WOOD);
-  g.box(50, 11, 48, 62, 12, 64, PAL.travertineLight, MAT_STONE);
-  g.box(53, 13, 52, 59, 15, 55, PAL.silkEmerald, MAT_WOOD);
-  g.box(53, 13, 57, 59, 15, 60, PAL.silkRose, MAT_WOOD);
-  // Central botanical floral display island in South Pavilion bay (x=74..86, z=84..92)
-  g.box(74, 2, 84, 86, 8, 92, PAL.travertineLight, MAT_STONE);
-  g.box(75, 9, 85, 85, 10, 91, PAL.foliageLeaf, MAT_WOOD);
-  g.box(76, 11, 86, 80, 13, 90, PAL.bloomRose, MAT_WOOD);
-  g.box(81, 11, 86, 84, 13, 90, PAL.bloomMarigold, MAT_WOOD);
-  // West wall silk bolt display racks (x=20..25, z=42..68)
-  g.box(20, 2, 42, 25, 28, 68, PAL.ashDark, MAT_WOOD);
-  g.clearBox(22, 4, 44, 26, 26, 66);
-  for (const [ry, col] of [[6, PAL.silkEmerald], [14, PAL.silkRose], [22, PAL.silkIvory]]) {
-    g.box(21, ry, 44, 25, ry + 3, 66, col, MAT_WOOD);
+  if (!isLod1) {
+    // 1F Showroom Furnishings (curved silk & floral counter, silk bolt shelves, central floral island)
+    g.box(S(51), 3, S(49), S(61), 13, S(63), pAshMid, MAT_WOOD);
+    g.box(S(50), 14, S(48), S(62), 15, S(64), pTravLight, MAT_STONE);
+    g.box(S(53), 16, S(52), S(59), 19, S(55), pSilkEmerald, MAT_WOOD);
+    g.box(S(53), 16, S(57), S(59), 19, S(60), pSilkRose, MAT_WOOD);
+    // Central botanical floral display island in South Pavilion bay
+    g.box(S(74), 3, S(84), S(86), 10, S(92), pTravLight, MAT_STONE);
+    g.box(S(75), 11, S(85), S(85), 13, S(91), pFoliage, MAT_WOOD);
+    g.box(S(76), 14, S(86), S(80), 17, S(90), PAL.bloomRose, MAT_WOOD);
+    g.box(S(81), 14, S(86), S(84), 17, S(90), PAL.bloomMarigold, MAT_WOOD);
+    // West wall silk bolt display racks
+    g.box(S(20), 3, S(42), S(25), 36, S(68), pAshDark, MAT_WOOD);
+    g.clearBox(S(22), 5, S(44), S(26), 33, S(66));
+    for (const [ry, fn] of [[8, pSilkEmerald], [18, pSilkRose], [28, pSilkIvory]]) {
+      g.box(S(21), ry, S(44), S(25), ry + 4, S(66), fn, MAT_WOOD);
+    }
+
+    // 2F Silk Atelier & Botanical Conservatory Furnishings
+    g.box(S(55), FLOOR2_TOP, S(47), S(69), FLOOR2_TOP + 10, S(57), pAshMid, MAT_WOOD);
+    g.box(S(54), FLOOR2_TOP + 11, S(46), S(70), FLOOR2_TOP + 13, S(58), pAshLight, MAT_WOOD);
+    g.box(S(57), FLOOR2_TOP + 14, S(49), S(67), FLOOR2_TOP + 14, S(55), pSilkEmerald, MAT_WOOD);
+    g.box(S(72), FLOOR2_TOP, S(88), S(88), FLOOR2_TOP + 9, S(96), pTravLight, MAT_STONE);
+    g.box(S(73), FLOOR2_TOP + 10, S(89), S(87), FLOOR2_TOP + 13, S(95), pFoliage, MAT_WOOD);
+    g.box(S(75), FLOOR2_TOP + 14, S(90), S(85), FLOOR2_TOP + 15, S(94), PAL.bloomLavender, MAT_WOOD);
   }
 
-  // 2F Silk Atelier & Botanical Conservatory Furnishings
-  // Tailoring & embroidery cutting table (x=54..70, z=46..58)
-  g.box(55, FLOOR2_TOP, 47, 69, FLOOR2_TOP + 8, 57, PAL.ashMid, MAT_WOOD);
-  g.box(54, FLOOR2_TOP + 9, 46, 70, FLOOR2_TOP + 10, 58, PAL.ashLight, MAT_WOOD);
-  g.box(57, FLOOR2_TOP + 11, 49, 67, FLOOR2_TOP + 11, 55, PAL.silkEmerald, MAT_WOOD);
-  // 2F South Conservatory indoor planter bench (x=72..88, z=88..96)
-  g.box(72, FLOOR2_TOP, 88, 88, FLOOR2_TOP + 7, 96, PAL.travertineLight, MAT_STONE);
-  g.box(73, FLOOR2_TOP + 8, 89, 87, FLOOR2_TOP + 10, 95, PAL.foliageLeaf, MAT_WOOD);
-  g.box(75, FLOOR2_TOP + 11, 90, 85, FLOOR2_TOP + 12, 94, PAL.bloomLavender, MAT_WOOD);
+  // ArchitecturalRelief: stepped piers & relieving arches on 6.25cm facades
+  const fSouthWing = wallFrame(g, 'front', PLAN_D);
+  const fRear = wallFrame(g, 'rear', PLAN_C);
+  const fLeftMain = wallFrame(g, 'left', PLAN_A);
+  const fRightMain = wallFrame(g, 'right', PLAN_B);
 
-  // TRUE CLEARED FRONT MAIN PAVILION ARCHED ENTRANCE (z=PLAN_D=110, x=68..92, y=2..33, arch to 36)
-  const doorR = 12;
-  const doorSpring = 24;
+  if (!isLod1) {
+    // Stepped travertine corner piers on South Wing, Rear North Wall, and West/East Main Hall
+    for (const u of [WING_X0 + 4, WING_X1 - 4]) {
+      steppedPier(fSouthWing, { center: u, base: 3, spring: FLOOR2_SLAB - 2, half: 3, stone: pTravMid, trim: pTravLight });
+    }
+    for (const u of [PLAN_A + 5, WING_X0 + 2, WING_X1 - 2, PLAN_B - 5]) {
+      steppedPier(fRear, { center: u, base: 3, spring: FLOOR2_SLAB - 2, half: 3, stone: pTravMid, trim: pTravLight });
+    }
+    for (const u of [PLAN_C + 5, MAIN_Z1 - 5]) {
+      steppedPier(fLeftMain, { center: u, base: 3, spring: FLOOR2_SLAB - 2, half: 3, stone: pTravMid, trim: pTravLight });
+      steppedPier(fRightMain, { center: u, base: 3, spring: FLOOR2_SLAB - 2, half: 3, stone: pTravMid, trim: pTravLight });
+    }
+  }
+
+  // TRUE CLEARED FRONT MAIN PAVILION ARCHED ENTRANCE (z=PLAN_D=141, x=87..117, y=3..46)
+  const doorR = 15;
+  const doorSpring = 31;
   for (let dx = -doorR; dx <= doorR; dx += 1) {
     const topY = doorSpring + Math.floor(Math.sqrt(Math.max(0, doorR * doorR - dx * dx)));
-    g.clearBox(MID_X + dx, 2, PLAN_D - 4, MID_X + dx, topY, PLAN_D + 4);
+    g.clearBox(MID_X + dx, 3, PLAN_D - 5, MID_X + dx, topY, PLAN_D + 5);
   }
-  for (let dx = -(doorR + 3); dx <= doorR + 3; dx += 1) {
-    const rOut = Math.sqrt(Math.max(0, (doorR + 3) * (doorR + 3) - dx * dx));
-    const rIn = Math.abs(dx) <= doorR ? Math.sqrt(Math.max(0, doorR * doorR - dx * dx)) : 0;
-    const yLo = doorSpring + Math.floor(rIn) + 1;
-    const yHi = doorSpring + Math.floor(rOut);
-    if (yHi >= yLo) {
-      const col = Math.abs(dx) <= 2 ? PAL.brassGold : PAL.ashDark;
-      const mat = Math.abs(dx) <= 2 ? MAT_METAL : MAT_WOOD;
-      g.box(MID_X + dx, yLo, PLAN_D, MID_X + dx, yHi, PLAN_D + 3, col, mat);
-    }
-  }
+  // Sculpted stone & brass arch ring framing front main pavilion portal
+  archRing(fSouthWing, {
+    center: MID_X,
+    spring: doorSpring,
+    radius: doorR + 1,
+    thickness: 3,
+    depth: 3,
+    stone: pAshDark,
+    joint: pBrassGold,
+  });
+
   // Curved bentwood porch hood & emerald-and-ivory awning over front entrance
-  g.box(62, 37, PLAN_D + 1, 98, 39, PLAN_D + 9, PAL.ashDark, MAT_WOOD);
-  for (let s = 0; s < 4; s += 1) {
-    fillPatternBox(g, 61, 40 + s, PLAN_D + 1 + s * 2, 99, 40 + s, PLAN_D + 10 - s, emeraldRoof, MAT_STONE);
+  g.box(S(62), 48, PLAN_D + 1, S(98), 50, PLAN_D + 12, pAshDark, MAT_WOOD);
+  for (let s = 0; s < 5; s += 1) {
+    fillPatternBox(g, S(61), 51 + s, PLAN_D + 1 + s * 2, S(99), 51 + s, PLAN_D + 13 - s, emeraldRoof, MAT_STONE);
   }
   clothRaw.push({
     gx: MID_X,
-    gy: 35,
-    gz: PLAN_D + 9.2,
+    gy: 45,
+    gz: PLAN_D + 11.8,
     rot: [0, 0, 0],
-    size: [+(30 * VS).toFixed(4), +(6 * VS).toFixed(4)],
+    size: [+(38 * VS).toFixed(4), +(8 * VS).toFixed(4)],
     tint: 0x1f6b4e,
     pin: 'top',
     amplitude: 0.045,
   });
 
-  // TRUE CLEARED REAR GARDEN SERVICE DOORWAY (z=PLAN_C=18, x=70..90, y=2..32)
-  g.clearBox(70, 2, PLAN_C - 4, 90, 32, PLAN_C + 4);
-  g.box(68, 2, PLAN_C - 2, 69, 33, PLAN_C + 1, PAL.ashDark, MAT_WOOD);
-  g.box(91, 2, PLAN_C - 2, 92, 33, PLAN_C + 1, PAL.ashDark, MAT_WOOD);
-  g.box(67, 33, PLAN_C - 3, 93, 35, PLAN_C + 1, PAL.ashDark, MAT_WOOD);
+  // TRUE CLEARED REAR GARDEN SERVICE DOORWAY (z=PLAN_C=23, x=89..115, y=3..41)
+  g.clearBox(89, 3, PLAN_C - 5, 115, 41, PLAN_C + 5);
+  g.box(86, 3, PLAN_C - 3, 88, 42, PLAN_C + 1, pAshDark, MAT_WOOD);
+  g.box(116, 3, PLAN_C - 3, 118, 42, PLAN_C + 1, pAshDark, MAT_WOOD);
+  g.box(85, 42, PLAN_C - 4, 119, 44, PLAN_C + 1, pAshDark, MAT_WOOD);
+  if (!isLod1) {
+    archRing(fRear, {
+      center: MID_X,
+      spring: 44,
+      radius: 13,
+      thickness: 2,
+      depth: 2,
+      stone: pTravLight,
+      joint: pAshDark,
+    });
+    // Relieving arch crowning 2F South Wing central conservatory window
+    archRing(fSouthWing, {
+      center: MID_X,
+      spring: S(64) + 3,
+      radius: 8,
+      thickness: 2,
+      depth: 2,
+      stone: pTravLight,
+      joint: pBrassGold,
+    });
+  }
 
   // Curved Ash-Wood Corner & Bay Pilasters + Eaves Corbels on all facades
-  for (const px of [PLAN_A + 2, WING_X0, WING_X1, PLAN_B - 2]) {
-    g.box(px - 1, 2, PLAN_C - 2, px + 1, PLATE, PLAN_C - 1, PAL.ashDark, MAT_WOOD);
+  for (const px of [PLAN_A + 3, WING_X0, WING_X1, PLAN_B - 3]) {
+    g.box(px - 1, 3, PLAN_C - 3, px + 1, PLATE, PLAN_C - 1, pAshDark, MAT_WOOD);
   }
-  for (const px of [WING_X0 + 2, WING_X1 - 2]) {
-    g.box(px - 1, 2, PLAN_D + 1, px + 1, PLATE, PLAN_D + 2, PAL.ashDark, MAT_WOOD);
+  for (const px of [WING_X0 + 3, WING_X1 - 3]) {
+    g.box(px - 1, 3, PLAN_D + 1, px + 1, PLATE, PLAN_D + 3, pAshDark, MAT_WOOD);
   }
-  for (const pz of [PLAN_C + 2, 47, MAIN_Z1 - 2]) {
-    g.box(PLAN_A - 2, 2, pz - 1, PLAN_A - 1, PLATE, pz + 1, PAL.ashDark, MAT_WOOD);
-    g.box(PLAN_B + 1, 2, pz - 1, PLAN_B + 2, PLATE, pz + 1, PAL.ashDark, MAT_WOOD);
+  for (const pz of [PLAN_C + 3, S(47), MAIN_Z1 - 3]) {
+    g.box(PLAN_A - 3, 3, pz - 1, PLAN_A - 1, PLATE, pz + 1, pAshDark, MAT_WOOD);
+    g.box(PLAN_B + 1, 3, pz - 1, PLAN_B + 3, PLATE, pz + 1, pAshDark, MAT_WOOD);
   }
   // Eaves cornice rails
-  g.box(PLAN_A - 3, PLATE - 1, PLAN_C - 3, PLAN_B + 3, PLATE, MAIN_Z1 + 3, PAL.ashDark, MAT_WOOD);
-  g.box(WING_X0 - 3, PLATE - 1, MAIN_Z1, WING_X1 + 3, PLATE, PLAN_D + 3, PAL.ashDark, MAT_WOOD);
+  g.box(PLAN_A - 4, PLATE - 2, PLAN_C - 4, PLAN_B + 4, PLATE, MAIN_Z1 + 4, pAshDark, MAT_WOOD);
+  g.box(WING_X0 - 4, PLATE - 2, MAIN_Z1, WING_X1 + 4, PLATE, PLAN_D + 4, pAshDark, MAT_WOOD);
 
   // Forged-iron bracket + attached swinging flower-branch guild signboard (`florist_flower_branch_sign`)
-  g.box(103, 36, PLAN_D + 1, 105, 38, PLAN_D + 12, PAL.forgedIron, MAT_METAL);
-  g.box(103, 28, PLAN_D + 1, 105, 36, PLAN_D + 3, PAL.forgedIron, MAT_METAL);
-  g.box(103, 34, PLAN_D + 5, 105, 35, PLAN_D + 6, PAL.forgedIron, MAT_FLOWER_SIGN);
-  g.box(103, 34, PLAN_D + 9, 105, 35, PLAN_D + 10, PAL.forgedIron, MAT_FLOWER_SIGN);
-  g.box(103, 25, PLAN_D + 4, 105, 33, PLAN_D + 11, PAL.silkIvory, MAT_FLOWER_SIGN);
-  g.box(102, 27, PLAN_D + 6, 106, 31, PLAN_D + 9, PAL.bloomRose, MAT_FLOWER_SIGN);
-  g.box(102, 26, PLAN_D + 5, 106, 28, PLAN_D + 10, PAL.foliageLeaf, MAT_FLOWER_SIGN);
+  const sx = S(104);
+  g.box(sx - 1, 46, PLAN_D + 1, sx + 1, 48, PLAN_D + 15, pForgedIron, MAT_METAL);
+  g.box(sx - 1, 36, PLAN_D + 1, sx + 1, 46, PLAN_D + 4, pForgedIron, MAT_METAL);
+  g.box(sx - 1, 43, PLAN_D + 6, sx + 1, 45, PLAN_D + 8, pForgedIron, MAT_FLOWER_SIGN);
+  g.box(sx - 1, 43, PLAN_D + 11, sx + 1, 45, PLAN_D + 13, pForgedIron, MAT_FLOWER_SIGN);
+  g.box(sx - 1, 32, PLAN_D + 5, sx + 1, 42, PLAN_D + 14, pSilkIvory, MAT_FLOWER_SIGN);
+  g.box(sx - 2, 35, PLAN_D + 8, sx + 2, 40, PLAN_D + 11, PAL.bloomRose, MAT_FLOWER_SIGN);
+  g.box(sx - 2, 33, PLAN_D + 6, sx + 2, 36, PLAN_D + 13, pFoliage, MAT_FLOWER_SIGN);
 
   // Emerald & Ivory Silk Boutique Awnings & Banners anchored to solid wood crossbars
-  g.box(22, 36, MAIN_Z1 + 1, 44, 37, MAIN_Z1 + 5, PAL.ashDark, MAT_WOOD);
-  g.box(116, 36, MAIN_Z1 + 1, 138, 37, MAIN_Z1 + 5, PAL.ashDark, MAT_WOOD);
-  g.box(52, 66, PLAN_D + 1, 61, 67, PLAN_D + 4, PAL.ashDark, MAT_WOOD);
-  g.box(99, 66, PLAN_D + 1, 108, 67, PLAN_D + 4, PAL.ashDark, MAT_WOOD);
+  g.box(S(22), 46, MAIN_Z1 + 1, S(44), 48, MAIN_Z1 + 6, pAshDark, MAT_WOOD);
+  g.box(S(116), 46, MAIN_Z1 + 1, S(138), 48, MAIN_Z1 + 6, pAshDark, MAT_WOOD);
+  g.box(S(52), 84, PLAN_D + 1, S(61), 86, PLAN_D + 5, pAshDark, MAT_WOOD);
+  g.box(S(99), 84, PLAN_D + 1, S(108), 86, PLAN_D + 5, pAshDark, MAT_WOOD);
   clothRaw.push(
-    { gx: 33, gy: 32, gz: MAIN_Z1 + 4.5, rot: [0, 0, 0], size: [+(20 * VS).toFixed(4), +(7 * VS).toFixed(4)], tint: 0x267a5a, pin: 'top', amplitude: 0.045 },
-    { gx: 127, gy: 32, gz: MAIN_Z1 + 4.5, rot: [0, 0, 0], size: [+(20 * VS).toFixed(4), +(7 * VS).toFixed(4)], tint: 0xf2ead7, pin: 'top', amplitude: 0.045 },
-    { gx: 56.5, gy: 58, gz: PLAN_D + 3.5, rot: [0, 0, 0], size: [+(7 * VS).toFixed(4), +(16 * VS).toFixed(4)], tint: 0x267a5a, pin: 'top', amplitude: 0.055 },
-    { gx: 103.5, gy: 58, gz: PLAN_D + 3.5, rot: [0, 0, 0], size: [+(7 * VS).toFixed(4), +(16 * VS).toFixed(4)], tint: 0xc95a72, pin: 'top', amplitude: 0.055 },
+    { gx: S(33), gy: 41, gz: MAIN_Z1 + 5.8, rot: [0, 0, 0], size: [+(26 * VS).toFixed(4), +(9 * VS).toFixed(4)], tint: 0x267a5a, pin: 'top', amplitude: 0.045 },
+    { gx: S(127), gy: 41, gz: MAIN_Z1 + 5.8, rot: [0, 0, 0], size: [+(26 * VS).toFixed(4), +(9 * VS).toFixed(4)], tint: 0xf2ead7, pin: 'top', amplitude: 0.045 },
+    { gx: S(56.5), gy: 74, gz: PLAN_D + 4.5, rot: [0, 0, 0], size: [+(9 * VS).toFixed(4), +(20 * VS).toFixed(4)], tint: 0x267a5a, pin: 'top', amplitude: 0.055 },
+    { gx: S(103.5), gy: 74, gz: PLAN_D + 4.5, rot: [0, 0, 0], size: [+(9 * VS).toFixed(4), +(20 * VS).toFixed(4)], tint: 0xc95a72, pin: 'top', amplitude: 0.055 },
   );
 
   // Warm Nighttime Floral Wall Lanterns (firmly anchored into solid walls!)
   for (const [lx, ly, lz] of [
-    [64, 28, PLAN_D + 2],
-    [96, 28, PLAN_D + 2],
-    [66, 28, PLAN_C - 2],
-    [94, 28, PLAN_C - 2],
-    [45, 58, MAIN_Z1 + 2],
-    [115, 58, MAIN_Z1 + 2],
-    [52, 26, 106],
-    [108, 26, 106],
-    [52, 62, 106],
-    [108, 62, 106],
+    [S(64), S(28), PLAN_D + 3],
+    [S(96), S(28), PLAN_D + 3],
+    [S(66), S(28), PLAN_C - 3],
+    [S(94), S(28), PLAN_C - 3],
+    [S(45), S(58), MAIN_Z1 + 3],
+    [S(115), S(58), MAIN_Z1 + 3],
+    [S(52), S(26), S(106)],
+    [S(108), S(26), S(106)],
+    [S(52), S(62), S(106)],
+    [S(108), S(62), S(106)],
   ]) {
     stampWallLantern(g, lx, ly, lz);
   }
 
   // Four-Sided Floral Lattice Conservatory Windows (with warm glow + glassPanes)
-  // Front South Pavilion Wing (2F bay windows) + 1F flanking Main Hall windows
-  stampFloralWindow(g, 'front', PLAN_D, 64, 48, 64, 5, true, PAL.bloomRose, panesRaw);
-  stampFloralWindow(g, 'front', PLAN_D, 80, 48, 64, 6, true, PAL.bloomMarigold, panesRaw);
-  stampFloralWindow(g, 'front', PLAN_D, 96, 48, 64, 5, true, PAL.bloomLavender, panesRaw);
-  stampFloralWindow(g, 'front', MAIN_Z1, 33, 14, 28, 6, true, PAL.bloomRose, panesRaw);
-  stampFloralWindow(g, 'front', MAIN_Z1, 127, 14, 28, 6, true, PAL.bloomMarigold, panesRaw);
+  stampFloralWindow(g, 'front', PLAN_D, S(64), S(48), S(64), 6, true, PAL.bloomRose, isLod1, panesRaw);
+  stampFloralWindow(g, 'front', PLAN_D, MID_X, S(48), S(64), 8, true, PAL.bloomMarigold, isLod1, panesRaw);
+  stampFloralWindow(g, 'front', PLAN_D, S(96), S(48), S(64), 6, true, PAL.bloomLavender, isLod1, panesRaw);
+  stampFloralWindow(g, 'front', MAIN_Z1, S(33), S(14), S(28), 8, true, PAL.bloomRose, isLod1, panesRaw);
+  stampFloralWindow(g, 'front', MAIN_Z1, S(127), S(14), S(28), 8, true, PAL.bloomMarigold, isLod1, panesRaw);
 
-  // Rear North Wall windows (clear of rear door at x=70..90 on 1F and chimney at x=28..38)
-  stampFloralWindow(g, 'rear', PLAN_C, 54, 14, 28, 5, false, PAL.bloomRose, panesRaw);
-  stampFloralWindow(g, 'rear', PLAN_C, 116, 14, 28, 6, false, PAL.bloomLavender, panesRaw);
-  stampFloralWindow(g, 'rear', PLAN_C, 54, 48, 64, 6, true, PAL.bloomRose, panesRaw);
-  stampFloralWindow(g, 'rear', PLAN_C, 80, 48, 64, 6, true, PAL.bloomMarigold, panesRaw);
-  stampFloralWindow(g, 'rear', PLAN_C, 116, 48, 64, 6, true, PAL.bloomLavender, panesRaw);
+  // Rear North Wall windows (clear of rear door on 1F and chimney)
+  stampFloralWindow(g, 'rear', PLAN_C, S(54), S(14), S(28), 6, false, PAL.bloomRose, isLod1, panesRaw);
+  stampFloralWindow(g, 'rear', PLAN_C, S(116), S(14), S(28), 8, false, PAL.bloomLavender, isLod1, panesRaw);
+  stampFloralWindow(g, 'rear', PLAN_C, S(54), S(48), S(64), 8, true, PAL.bloomRose, isLod1, panesRaw);
+  stampFloralWindow(g, 'rear', PLAN_C, MID_X, S(48), S(64), 8, true, PAL.bloomMarigold, isLod1, panesRaw);
+  stampFloralWindow(g, 'rear', PLAN_C, S(116), S(48), S(64), 8, true, PAL.bloomLavender, isLod1, panesRaw);
 
   // West & East Side Walls (Main Hall + South Pavilion Wing sides)
-  stampFloralWindow(g, 'left', PLAN_A, 47, 14, 28, 6, true, PAL.bloomLavender, panesRaw);
-  stampFloralWindow(g, 'left', PLAN_A, 47, 48, 64, 6, true, PAL.bloomRose, panesRaw);
-  stampFloralWindow(g, 'right', PLAN_B, 47, 14, 28, 6, true, PAL.bloomMarigold, panesRaw);
-  stampFloralWindow(g, 'right', PLAN_B, 47, 48, 64, 6, true, PAL.bloomLavender, panesRaw);
+  stampFloralWindow(g, 'left', PLAN_A, S(47), S(14), S(28), 8, true, PAL.bloomLavender, isLod1, panesRaw);
+  stampFloralWindow(g, 'left', PLAN_A, S(47), S(48), S(64), 8, true, PAL.bloomRose, isLod1, panesRaw);
+  stampFloralWindow(g, 'right', PLAN_B, S(47), S(14), S(28), 8, true, PAL.bloomMarigold, isLod1, panesRaw);
+  stampFloralWindow(g, 'right', PLAN_B, S(47), S(48), S(64), 8, true, PAL.bloomLavender, isLod1, panesRaw);
 
-  stampFloralWindow(g, 'left', WING_X0, 93, 14, 28, 5, false, PAL.bloomRose, panesRaw);
-  stampFloralWindow(g, 'left', WING_X0, 93, 48, 64, 5, true, PAL.bloomMarigold, panesRaw);
-  stampFloralWindow(g, 'right', WING_X1, 93, 14, 28, 5, false, PAL.bloomLavender, panesRaw);
-  stampFloralWindow(g, 'right', WING_X1, 93, 48, 64, 5, true, PAL.bloomRose, panesRaw);
+  stampFloralWindow(g, 'left', WING_X0, S(93), S(14), S(28), 6, false, PAL.bloomRose, isLod1, panesRaw);
+  stampFloralWindow(g, 'left', WING_X0, S(93), S(48), S(64), 6, true, PAL.bloomMarigold, isLod1, panesRaw);
+  stampFloralWindow(g, 'right', WING_X1, S(93), S(14), S(28), 6, false, PAL.bloomLavender, isLod1, panesRaw);
+  stampFloralWindow(g, 'right', WING_X1, S(93), S(48), S(64), 6, true, PAL.bloomRose, isLod1, panesRaw);
 
   if (!isLod1) {
     // Extra decorative 2F balcony corner flower urns
-    g.box(20, FLOOR2_TOP, 91, 24, FLOOR2_TOP + 5, 95, PAL.travertineLight, MAT_STONE);
-    g.box(21, FLOOR2_TOP + 6, 92, 23, FLOOR2_TOP + 8, 94, PAL.bloomRose, MAT_WOOD);
-    g.box(136, FLOOR2_TOP, 91, 140, FLOOR2_TOP + 5, 95, PAL.travertineLight, MAT_STONE);
-    g.box(137, FLOOR2_TOP + 6, 92, 139, FLOOR2_TOP + 8, 94, PAL.bloomMarigold, MAT_WOOD);
+    g.box(S(20), FLOOR2_TOP, S(91), S(24), FLOOR2_TOP + 6, S(95), pTravLight, MAT_STONE);
+    g.box(S(21), FLOOR2_TOP + 7, S(92), S(23), FLOOR2_TOP + 10, S(94), PAL.bloomRose, MAT_WOOD);
+    g.box(S(136), FLOOR2_TOP, S(91), S(140), FLOOR2_TOP + 6, S(95), pTravLight, MAT_STONE);
+    g.box(S(137), FLOOR2_TOP + 7, S(92), S(139), FLOOR2_TOP + 10, S(94), PAL.bloomMarigold, MAT_WOOD);
   }
 }
 
@@ -770,91 +840,106 @@ function buildPavilionShellAndInterior(g, isLod1, panesRaw, clothRaw) {
  * 3. Intersecting Emerald-Tiled T-Wing Pavilion Roofs, Central Glazed Botanical Skylight
  *    Lantern, and West Botanical Hearth with True Unobstructed Hollow Chimney Flue.
  */
-function buildRoofSkylightAndHearth(g, panesRaw) {
+function buildRoofSkylightAndHearth(g, isLod1, panesRaw) {
   const roofBaseY = PLATE;
-  const mainRidgeZ = (PLAN_C + MAIN_Z1) >> 1; // 47
-  const mainHalfD = (MAIN_Z1 - PLAN_C) >> 1; // 29
-  const roofH = 34;
+  const mainRidgeZ = (PLAN_C + MAIN_Z1) >> 1; // 60
+  const mainHalfD = (MAIN_Z1 - PLAN_C) >> 1; // 37
+  const roofH = 44;
 
   // Main Transverse Emerald-Tiled Gable Roof (running East-West)
   for (let h = 0; h <= roofH; h += 1) {
-    const spanZ = Math.max(0, Math.round((mainHalfD + 5) * (1 - h / roofH)));
+    const spanZ = Math.max(0, Math.round((mainHalfD + 6) * (1 - h / roofH)));
     const z0 = mainRidgeZ - spanZ;
     const z1 = mainRidgeZ + spanZ;
     const ry = roofBaseY + h;
-    fillPatternBox(g, PLAN_A - 4, ry, z0, PLAN_B + 4, ry, z0 + 3, emeraldRoof, MAT_STONE);
-    fillPatternBox(g, PLAN_A - 4, ry, z1 - 3, PLAN_B + 4, ry, z1, emeraldRoof, MAT_STONE);
-    if (spanZ > 4) {
-      g.box(PLAN_A - 1, ry, z0 + 3, PLAN_A + 1, ry, z1 - 3, PAL.travertineLight, MAT_STONE);
-      g.box(PLAN_B - 1, ry, z0 + 3, PLAN_B + 1, ry, z1 - 3, PAL.travertineLight, MAT_STONE);
-      g.box(PLAN_A - 4, ry, z0, PLAN_A - 2, ry, z0 + 2, PAL.ashDark, MAT_WOOD);
-      g.box(PLAN_A - 4, ry, z1 - 2, PLAN_A - 2, ry, z1, PAL.ashDark, MAT_WOOD);
-      g.box(PLAN_B + 2, ry, z0, PLAN_B + 4, ry, z0 + 2, PAL.ashDark, MAT_WOOD);
-      g.box(PLAN_B + 2, ry, z1 - 2, PLAN_B + 4, ry, z1, PAL.ashDark, MAT_WOOD);
+    fillPatternBox(g, PLAN_A - 5, ry, z0, PLAN_B + 5, ry, z0 + 3, emeraldRoof, MAT_STONE);
+    fillPatternBox(g, PLAN_A - 5, ry, z1 - 3, PLAN_B + 5, ry, z1, emeraldRoof, MAT_STONE);
+    if (spanZ > 5) {
+      g.box(PLAN_A - 1, ry, z0 + 3, PLAN_A + 1, ry, z1 - 3, pTravLight, MAT_STONE);
+      g.box(PLAN_B - 1, ry, z0 + 3, PLAN_B + 1, ry, z1 - 3, pTravLight, MAT_STONE);
+      g.box(PLAN_A - 5, ry, z0, PLAN_A - 3, ry, z0 + 2, pAshDark, MAT_WOOD);
+      g.box(PLAN_A - 5, ry, z1 - 2, PLAN_A - 3, ry, z1, pAshDark, MAT_WOOD);
+      g.box(PLAN_B + 3, ry, z0, PLAN_B + 5, ry, z0 + 2, pAshDark, MAT_WOOD);
+      g.box(PLAN_B + 3, ry, z1 - 2, PLAN_B + 5, ry, z1, pAshDark, MAT_WOOD);
     }
   }
-  g.box(PLAN_A - 4, roofBaseY + roofH, mainRidgeZ - 2, PLAN_B + 4, roofBaseY + roofH + 2, mainRidgeZ + 2, PAL.emeraldDeep, MAT_STONE);
+  g.box(PLAN_A - 5, roofBaseY + roofH, mainRidgeZ - 2, PLAN_B + 5, roofBaseY + roofH + 3, mainRidgeZ + 2, pEmeraldDeep, MAT_STONE);
 
   // Intersecting South Pavilion Wing Cross-Gable Roof (running North-South)
-  const wingHalfW = (WING_X1 - WING_X0) >> 1; // 32
+  const wingHalfW = (WING_X1 - WING_X0) >> 1; // 41
   for (let h = 0; h <= roofH; h += 1) {
-    const spanX = Math.max(0, Math.round((wingHalfW + 5) * (1 - h / roofH)));
+    const spanX = Math.max(0, Math.round((wingHalfW + 6) * (1 - h / roofH)));
     const x0 = MID_X - spanX;
     const x1 = MID_X + spanX;
     const ry = roofBaseY + h;
-    fillPatternBox(g, x0, ry, mainRidgeZ, x0 + 3, ry, PLAN_D + 4, emeraldRoof, MAT_STONE);
-    fillPatternBox(g, x1 - 3, ry, mainRidgeZ, x1, ry, PLAN_D + 4, emeraldRoof, MAT_STONE);
-    if (spanX > 4) {
-      g.box(x0 + 3, ry, PLAN_D - 1, x1 - 3, ry, PLAN_D + 1, PAL.travertineLight, MAT_STONE);
-      g.box(x0, ry, PLAN_D + 2, x0 + 2, ry, PLAN_D + 4, PAL.ashDark, MAT_WOOD);
-      g.box(x1 - 2, ry, PLAN_D + 2, x1, ry, PLAN_D + 4, PAL.ashDark, MAT_WOOD);
+    fillPatternBox(g, x0, ry, mainRidgeZ, x0 + 3, ry, PLAN_D + 5, emeraldRoof, MAT_STONE);
+    fillPatternBox(g, x1 - 3, ry, mainRidgeZ, x1, ry, PLAN_D + 5, emeraldRoof, MAT_STONE);
+    if (spanX > 5) {
+      g.box(x0 + 3, ry, PLAN_D - 1, x1 - 3, ry, PLAN_D + 1, pTravLight, MAT_STONE);
+      g.box(x0, ry, PLAN_D + 3, x0 + 2, ry, PLAN_D + 5, pAshDark, MAT_WOOD);
+      g.box(x1 - 2, ry, PLAN_D + 3, x1, ry, PLAN_D + 5, pAshDark, MAT_WOOD);
     }
   }
-  g.box(MID_X - 2, roofBaseY + roofH, mainRidgeZ, MID_X + 2, roofBaseY + roofH + 2, PLAN_D + 4, PAL.emeraldDeep, MAT_STONE);
+  g.box(MID_X - 2, roofBaseY + roofH, mainRidgeZ, MID_X + 2, roofBaseY + roofH + 3, PLAN_D + 5, pEmeraldDeep, MAT_STONE);
 
-  // Central Glazed Botanical Skylight Lantern (x=66..94, z=33..61, y=104..132)
-  const lX0 = 66;
-  const lX1 = 94;
-  const lZ0 = 33;
-  const lZ1 = 61;
-  g.box(lX0, 102, lZ0, lX1, 109, lZ1, PAL.ashDark, MAT_WOOD);
-  g.clearBox(lX0 + 3, 102, lZ0 + 3, lX1 - 3, 122, lZ1 - 3);
-  for (const [px, pz] of [[lX0, lZ0], [lX1 - 2, lZ0], [lX0, lZ1 - 2], [lX1 - 2, lZ1 - 2]]) {
-    g.box(px, 109, pz, px + 2, 123, pz + 2, PAL.ashDark, MAT_WOOD);
+  // Exposed ash-wood eave rafters along North/South main eaves & South Wing side eaves
+  if (!isLod1) {
+    for (let rx = PLAN_A + 6; rx <= PLAN_B - 6; rx += 12) {
+      g.box(rx, PLATE - 3, PLAN_C - 6, rx + 1, PLATE - 1, PLAN_C, pAshDark, MAT_WOOD);
+      if (rx < WING_X0 - 4 || rx > WING_X1 + 4) {
+        g.box(rx, PLATE - 3, MAIN_Z1, rx + 1, PLATE - 1, MAIN_Z1 + 6, pAshDark, MAT_WOOD);
+      }
+    }
+    for (let rz = MAIN_Z1 + 8; rz <= PLAN_D - 4; rz += 12) {
+      g.box(WING_X0 - 6, PLATE - 3, rz, WING_X0, PLATE - 1, rz + 1, pAshDark, MAT_WOOD);
+      g.box(WING_X1, PLATE - 3, rz, WING_X1 + 6, PLATE - 1, rz + 1, pAshDark, MAT_WOOD);
+    }
+  }
+
+  // Central Glazed Botanical Skylight Lantern
+  const lX0 = S(66);
+  const lX1 = S(94);
+  const lZ0 = S(33);
+  const lZ1 = S(61);
+  g.box(lX0, S(102), lZ0, lX1, S(109), lZ1, pAshDark, MAT_WOOD);
+  g.clearBox(lX0 + 4, S(102), lZ0 + 4, lX1 - 4, S(122), lZ1 - 4);
+  for (const [px, pz] of [[lX0, lZ0], [lX1 - 3, lZ0], [lX0, lZ1 - 3], [lX1 - 3, lZ1 - 3]]) {
+    g.box(px, S(109), pz, px + 3, S(123), pz + 3, pAshDark, MAT_WOOD);
   }
   // Warm illuminated skylight core & brass muntins
-  g.box(lX0 + 3, 111, lZ0 + 3, lX1 - 3, 120, lZ1 - 3, PAL.lanternGlow, MAT_LAMP);
-  g.box(MID_X - 1, 109, lZ0, MID_X + 1, 123, lZ0 + 1, PAL.brassGold, MAT_METAL);
-  g.box(MID_X - 1, 109, lZ1 - 1, MID_X + 1, 123, lZ1, PAL.brassGold, MAT_METAL);
-  g.box(lX0, 109, mainRidgeZ - 1, lX0 + 1, 123, mainRidgeZ + 1, PAL.brassGold, MAT_METAL);
-  g.box(lX1 - 1, 109, mainRidgeZ - 1, lX1, 123, mainRidgeZ + 1, PAL.brassGold, MAT_METAL);
+  g.box(lX0 + 4, S(111), lZ0 + 4, lX1 - 4, S(120), lZ1 - 4, PAL.lanternGlow, MAT_LAMP);
+  g.box(MID_X - 1, S(109), lZ0, MID_X + 1, S(123), lZ0 + 1, pBrassGold, MAT_METAL);
+  g.box(MID_X - 1, S(109), lZ1 - 1, MID_X + 1, S(123), lZ1, pBrassGold, MAT_METAL);
+  g.box(lX0, S(109), mainRidgeZ - 1, lX0 + 1, S(123), mainRidgeZ + 1, pBrassGold, MAT_METAL);
+  g.box(lX1 - 1, S(109), mainRidgeZ - 1, lX1, S(123), mainRidgeZ + 1, pBrassGold, MAT_METAL);
 
   // Skylight emerald pyramidal roof & brass finial
-  for (let h = 0; h <= 9; h += 1) {
+  for (let h = 0; h <= 12; h += 1) {
     const ins = Math.floor(h * 1.5);
-    const rx0 = lX0 - 2 + ins;
-    const rx1 = lX1 + 2 - ins;
-    const rz0 = lZ0 - 2 + ins;
-    const rz1 = lZ1 + 2 - ins;
+    const rx0 = lX0 - 3 + ins;
+    const rx1 = lX1 + 3 - ins;
+    const rz0 = lZ0 - 3 + ins;
+    const rz1 = lZ1 + 3 - ins;
     if (rx0 > rx1 || rz0 > rz1) break;
-    fillPatternBox(g, rx0, 123 + h, rz0, rx1, 123 + h, rz1, emeraldRoof, MAT_STONE);
+    fillPatternBox(g, rx0, S(123) + h, rz0, rx1, S(123) + h, rz1, emeraldRoof, MAT_STONE);
   }
-  g.box(MID_X - 1, 133, mainRidgeZ - 1, MID_X + 1, 138, mainRidgeZ + 1, PAL.brassGold, MAT_METAL);
+  g.box(MID_X - 1, S(133), mainRidgeZ - 1, MID_X + 1, S(138), mainRidgeZ + 1, pBrassGold, MAT_METAL);
 
   // Skylight glass panes on front & rear faces
   panesRaw.push(
-    { gx: MID_X, gy: 115.5, gz: lZ1 + 0.3, rot: [0, 0, 0], size: [+(22 * VS).toFixed(4), +(12 * VS).toFixed(4)], tint: 0xfff2c6 },
-    { gx: MID_X, gy: 115.5, gz: lZ0 - 0.3, rot: [0, 0, 0], size: [+(22 * VS).toFixed(4), +(12 * VS).toFixed(4)], tint: 0xfff2c6 },
+    { gx: MID_X, gy: S(115.5), gz: lZ1 + 0.4, rot: [0, 0, 0], size: [+(28 * VS).toFixed(4), +(15 * VS).toFixed(4)], tint: 0xfff2c6 },
+    { gx: MID_X, gy: S(115.5), gz: lZ0 - 0.4, rot: [0, 0, 0], size: [+(28 * VS).toFixed(4), +(15 * VS).toFixed(4)], tint: 0xfff2c6 },
   );
 
-  // West Botanical Tea/Dye Hearth & True Unobstructed Hollow Chimney Flue (x=28..38, z=14..24)
-  fillPatternBox(g, 28, 2, 14, 38, CHIMNEY_TOP_Y, 24, travertineCourse, MAT_STONE);
-  g.box(27, CHIMNEY_TOP_Y - 2, 13, 39, CHIMNEY_TOP_Y, 25, PAL.emeraldDeep, MAT_STONE);
+  // West Botanical Tea/Dye Hearth & True Unobstructed Hollow Chimney Flue
+  fillPatternBox(g, S(28), 3, S(14), S(38), CHIMNEY_TOP_Y, S(24), travertineCourse, MAT_STONE);
+  g.box(S(28) - 1, CHIMNEY_TOP_Y - 6, S(14) - 1, S(38) + 1, CHIMNEY_TOP_Y - 4, S(24) + 1, pTravLight, MAT_STONE);
+  g.box(S(27), CHIMNEY_TOP_Y - 3, S(13), S(39), CHIMNEY_TOP_Y, S(25), pEmeraldDeep, MAT_STONE);
   // Hearth firebox opening facing 1F showroom (+Z) with glowing embers
-  g.clearBox(30, 3, 21, 36, 14, 26);
-  g.box(31, 3, 19, 35, 5, 22, PAL.emberGlow, MAT_LAMP);
+  g.clearBox(S(30), 4, S(21), S(36), 18, S(26));
+  g.box(S(31), 4, S(19), S(35), 7, S(22), PAL.emberGlow, MAT_LAMP);
   // Continuous hollow vertical flue cleared cleanly to chimney crown
-  g.clearBox(FLUE_X0, 6, FLUE_Z0, FLUE_X1, CHIMNEY_TOP_Y + 4, FLUE_Z1);
+  g.clearBox(FLUE_X0, 8, FLUE_Z0, FLUE_X1, CHIMNEY_TOP_Y + 5, FLUE_Z1);
 }
 
 export function build(id = entryId, ctx = {}) {
@@ -865,9 +950,9 @@ export function build(id = entryId, ctx = {}) {
   const panesRaw = [];
   const clothRaw = [];
 
-  buildFoundation(g);
+  buildFoundation(g, isLod1);
   buildPavilionShellAndInterior(g, isLod1, panesRaw, clothRaw);
-  buildRoofSkylightAndHearth(g, panesRaw);
+  buildRoofSkylightAndHearth(g, isLod1, panesRaw);
 
   effectiveCtx.inspectGrid?.(g, 'root');
 

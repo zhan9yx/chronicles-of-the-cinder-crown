@@ -23,7 +23,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_cap_fg_heated_stone_stables';
@@ -55,6 +56,7 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   name: '暖壁驯马院',
   nameEn: 'Heated-Wall Frostmane Stables Yard',
@@ -134,26 +136,25 @@ function roofBand(baseHex, altHex = null) {
 
 function makeMaterials() {
   return {
-    plinth: stoneBand(0x3a404b, 0x2e343e),
-    socle: stoneBand(0x525a68, 0x454c59),
-    wall: stoneBand(0x747e8c, 0x646e7c),
-    quoin: stoneBand(0x9ca4b0, 0x89929f),
-    trim: stoneBand(0xb6bcc4, 0xa2a9b2),
-    frostRidge: stoneBand(0xcfdbe6, 0xb8c6d4),
-    timber: timberBand(0x3b2618),
-    larch: timberBand(0x563924),
-    plank: timberBand(0x785235),
-    floor1: stoneBand(0x5c626d, 0x4e545e),
-    floor2: timberBand(0x6e4b30),
-    roof: roofBand(0x283444, 0x1e2836),
-    roofAlt: roofBand(0x1f2937, 0x161e29),
-    shutter: timberBand(0x27404e),
-    hearthBrick: stoneBand(0x7c3d2d, 0x622f22),
-    soot: stoneBand(0x241e1d, 0x1b1716),
-    hay: timberBand(0xc5a24a),
-    water: stoneBand(0x3b7694, 0x2f637e),
-    iron: timberBand(0x2f353d),
-    brass: timberBand(0xc49542),
+    plinth: paint('ashlar', 0x3a404b), // granite_plinth
+    socle: paint('ashlar', 0x525a68), // dressed_socle
+    wall: paint('ashlar', 0x747e8c), // northern_granite_wall
+    quoin: paint('ashlar', 0x9ca4b0), // carved_quoin
+    trim: paint('ashlar', 0xb6bcc4), // stone_coping_trim
+    frostRidge: paint('plaster', 0xcfdbe6), // snow_frost_cap
+    timber: paint('timber', 0x3b2618), // charred_larch_beam
+    larch: paint('timber', 0x563924), // structural_larch
+    plank: paint('timber', 0x785235), // sawn_timber_plank
+    floor1: paint('ashlar', 0x5c626d), // stable_flagstone
+    floor2: paint('timber', 0x6e4b30), // hayloft_plank_floor
+    roof: paint('tile', 0x283444), // slate_roof_tile
+    roofAlt: paint('tile', 0x1f2937), // dark_slate_tile
+    shutter: paint('timber', 0x27404e), // painted_timber_shutter
+    hearthBrick: paint('ashlar', 0x7c3d2d), // hearth_fire_brick
+    soot: paint('ashlar', 0x241e1d), // chimney_soot_stone
+    hay: paint('thatch', 0xc5a24a), // dry_hay_thatch
+    iron: paint('metal', 0x2f353d), // forged_iron
+    brass: paint('metal', 0xc49542), // cast_brass
   };
 }
 
@@ -730,7 +731,7 @@ export function build(id = entryId, ctx = {}) {
   // Right flank heated stone watering trough fed by warm-wall thermal conduit
   fillRegion(g, b + 2, GRADE + 1, 62, b + 12, GRADE + 10, 82, m.quoin);
   clearRegion(g, b + 4, GRADE + 5, 64, b + 10, GRADE + 10, 80);
-  fillRegion(g, b + 4, GRADE + 5, 64, b + 10, GRADE + 8, 80, m.water);
+  // Dry stone watering trough basin (no static blue water voxels; runtime water plane handles liquid).
   fillRegion(g, b + 1, GRADE + 9, 69, b + 5, GRADE + 11, 75, m.iron, MAT_METAL);
   clothRaw.push({
     gx: b + 5.2,

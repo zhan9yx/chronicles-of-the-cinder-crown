@@ -1,0 +1,114 @@
+{
+  "wave": "LAA07",
+  "track": "D",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c9_fpt_blueprint_model_wharf",
+      "wave": "LAA07",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la06_blueprint_model_wharf.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 331936,
+        "lod1Verts": 152048,
+        "colors": 5277,
+        "sizeM": [
+          9.8125,
+          11.25,
+          13.125
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_fpt_glass_alchemy_orangery",
+      "wave": "LAA07",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la06_glass_alchemy_orangery.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 323616,
+        "lod1Verts": 149852,
+        "colors": 4265,
+        "sizeM": [
+          13.5625,
+          12,
+          10.25
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_fpt_tiered_bard_theater",
+      "wave": "LAA07",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la06_tiered_bard_theater.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0.11,
+          0.1,
+          5.53
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 317756,
+        "lod1Verts": 166008,
+        "colors": 4984,
+        "sizeM": [
+          14.125,
+          15.25,
+          14.6875
+        ],
+        "minY": -1.125
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_fpt_breakwater_angling_pier",
+      "wave": "LAA07",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la11_breakwater_angling_pier.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 236028,
+        "lod1Verts": 100516,
+        "colors": 6598,
+        "sizeM": [
+          13.125,
+          11.6875,
+          8.8125
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

@@ -130,6 +130,46 @@ export const MOTION_PROFILE = Object.freeze({
   availableActions: AVAILABLE_ACTIONS,
 });
 
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'gel',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'base',
+      chain: Object.freeze(['pelvis']),
+      at: Object.freeze([0, -38.0 * VOXEL_SIZE, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'hand_r',
+      bone: 'arm_R_lower',
+      at: Object.freeze([0.06, -0.5, 0.2]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'hand_l',
+      bone: 'arm_L_lower',
+      at: Object.freeze([-0.06, -0.5, 0.2]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'head_top',
+      bone: 'head',
+      at: Object.freeze([0, 0.46, 0.04]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
 // Evaluated surface painters (ALWAYS invoked immediately with (x, y, z) to return concrete hex)
 const obsidianDarkPaint = paint('metal', 0x1e1a22);
 const obsidianEdgePaint = paint('metal', 0x3a3240);
@@ -285,6 +325,7 @@ function buildFireElementalEliteRig(id = ASSET_ID, ctx = {}) {
 
   const rigHandle = rig(id, VOXEL_SIZE, 'slime_elemental', rigCtx, {
     limits: JOINT_LIMITS,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
     motionProfile: MOTION_PROFILE,
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
@@ -725,6 +766,7 @@ export const ASSET_ENTRY = Object.freeze({
   colliders: COLLIDERS,
   sockets: CREATURE_SOCKETS,
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   creatureFamily: CREATURE_FAMILY,
   variantMatrix: VARIANT_MATRIX,

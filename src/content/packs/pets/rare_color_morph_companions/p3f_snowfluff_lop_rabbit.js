@@ -94,7 +94,7 @@ function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
 
 function makeLimits() {
   return {
-    pelvis: jointLimits('pelvis', true, { rx: [-0.36, 0.38], ry: [-0.30, 0.30], rz: [-0.20, 0.20] }),
+    pelvis: jointLimits('pelvis', true),
     torso: jointLimits('torso', false, { rx: [-0.38, 0.42], ry: [-0.32, 0.32], rz: [-0.22, 0.22] }),
     neck: jointLimits('neck', false, { rx: [-0.48, 0.92], ry: [-0.55, 0.55], rz: [-0.26, 0.26] }),
     head: jointLimits('head', false, { rx: [-0.46, 0.70], ry: [-0.56, 0.56], rz: [-0.26, 0.26] }),
@@ -130,6 +130,8 @@ function makeMotionFit() {
     ],
   };
 }
+
+export const MOTION_FIT = Object.freeze(makeMotionFit());
 
 function applyLopRabbitMotion(n, t, clip) {
   const a = String(clip || 'idle').toLowerCase();
@@ -210,6 +212,7 @@ export function buildVisual(ctx = {}) {
       limits,
       motionFit,
       motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
       availableActions: AVAILABLE_ACTIONS,
       solve: applyLopRabbitMotion,
     },
@@ -263,7 +266,7 @@ export function buildVisual(ctx = {}) {
   const headPlug = loftSocketPlug(profile, 22, -1, 0.22, 2);
   part('head', 'neck', [0, 24, 22], [-10, 16, headPlug.from - 2], [10, 33, 35], ({ point, rod, loft }) => {
     headPlug.draw(loft, pal.snowFluff);
-    mouth.upper(loft);
+    loft(profile, 22, 32, mouth.upper);
     for (const s of [-1, 1]) {
       // Fluffy chubby rabbit cheeks
       rod([[s * 4.4, 22.0, 26.2, 2.6], [s * 5.2, 21.6, 27.6, 2.1]], pal.brightSnow);
@@ -297,7 +300,7 @@ export function buildVisual(ctx = {}) {
 
   // 6. Articulated Jaw (OralSculpt lower jaw + snowy chin fluff)
   part('jaw', 'head', jawHinge, [-5, 16, 23], [5, 24, 33], ({ point, loft }) => {
-    mouth.lower(loft);
+    loft(profile, 24, 32, mouth.lower);
     box(point, -2, 18, 25, 2, 19, 30, pal.brightSnow);
   });
 

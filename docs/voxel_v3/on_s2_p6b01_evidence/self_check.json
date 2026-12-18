@@ -1,0 +1,94 @@
+{
+  "wave": "P6B01",
+  "track": "A",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c6_lab_rockfall_pressure_plate",
+      "wave": "P6B01",
+      "track": "A",
+      "relPath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p6b_c6_lab_rockfall_pressure_plate.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.01,
+        "lod0Verts": 44088,
+        "lod1Verts": 14892,
+        "colors": 2759,
+        "sizeM": [
+          0.96,
+          0.35,
+          1
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_lab_firejet_beast_wall",
+      "wave": "P6B01",
+      "track": "A",
+      "relPath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p6b_c6_lab_firejet_beast_wall.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.012,
+        "lod0Verts": 57784,
+        "lod1Verts": 19600,
+        "colors": 4303,
+        "sizeM": [
+          1.056,
+          1.38,
+          0.876
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_lab_poison_dart_wall",
+      "wave": "P6B01",
+      "track": "A",
+      "relPath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p6b_c6_lab_poison_dart_wall.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.008,
+        "lod0Verts": 90120,
+        "lod1Verts": 33768,
+        "colors": 4636,
+        "sizeM": [
+          0.96,
+          1.096,
+          0.696
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_lab_flip_spike_grate",
+      "wave": "P6B01",
+      "track": "A",
+      "relPath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p6b_c6_lab_flip_spike_grate.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.008,
+        "lod0Verts": 60080,
+        "lod1Verts": 22224,
+        "colors": 3681,
+        "sizeM": [
+          0.8,
+          0.504,
+          0.768
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

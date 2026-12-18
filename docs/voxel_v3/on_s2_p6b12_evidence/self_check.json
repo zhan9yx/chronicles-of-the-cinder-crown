@@ -1,0 +1,94 @@
+{
+  "wave": "P6B12",
+  "track": "A",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c8_str_guild_crest_pillar",
+      "wave": "P6B12",
+      "track": "A",
+      "relPath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p6b_c8_str_guild_crest_pillar.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.007,
+        "lod0Verts": 59472,
+        "lod1Verts": 21352,
+        "colors": 3185,
+        "sizeM": [
+          0.637,
+          1.106,
+          0.637
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_exh_deepwell_record_stele",
+      "wave": "P6B12",
+      "track": "A",
+      "relPath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p6b_c9_exh_deepwell_record_stele.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.018,
+        "lod0Verts": 20604,
+        "lod1Verts": 9880,
+        "colors": 1772,
+        "sizeM": [
+          1.458,
+          2.304,
+          0.954
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_exh_rare_companion_paddock",
+      "wave": "P6B12",
+      "track": "A",
+      "relPath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p6b_c9_exh_rare_companion_paddock.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.02,
+        "lod0Verts": 60276,
+        "lod1Verts": 26364,
+        "colors": 3095,
+        "sizeM": [
+          2.6,
+          1.36,
+          2.14
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_exh_quay_bronze_bollard",
+      "wave": "P6B12",
+      "track": "A",
+      "relPath": "src/content/packs/furnishings/hub_social_exhibits_and_life/p6b_c9_exh_quay_bronze_bollard.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.015,
+        "lod0Verts": 51656,
+        "lod1Verts": 16072,
+        "colors": 3303,
+        "sizeM": [
+          1.32,
+          0.96,
+          0.975
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

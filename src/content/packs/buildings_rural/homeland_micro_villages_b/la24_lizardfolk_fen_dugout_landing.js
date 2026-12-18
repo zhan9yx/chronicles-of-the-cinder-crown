@@ -10,7 +10,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, lockRoof } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, timber, plaster, thatch, brass (1-voxel paint())
+import { finish, grid, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_homeb_lizardfolk_fen_dugout_landing';
@@ -261,17 +262,17 @@ export function build(id = entryId, ctx = {}) {
   const glassSpecs = [];
 
   // Palette: mossy wetland stone + weathered dark timber + golden bamboo + palm thatch + woven rattan
-  const plinthStone = mossStone(0x5b6358, 0x717b6d);
-  const dryWallStone = mossStone(0x7c8276, 0x949a8d);
+  const plinthStone = paint('ashlar', 0x5b6358);
+  const dryWallStone = paint('ashlar', 0x7c8276);
   const trimStone = solidTone(0xaeb3a6);
   const jointStone = solidTone(0x5d6359);
   const darkTimber = solidTone(0x4f3825);
   const dugoutWood = solidTone(0x6e4a2e);
   const bambooPole = solidTone(0xa58e52);
-  const reedPlaster = mossStone(0xbeb599, 0xd0c7ab);
-  const palmThatch = thatchRoof(0x7d6e3e);
-  const deepThatch = thatchRoof(0x645730);
-  const plankWalk = deckPlank(0x886845);
+  const reedPlaster = paint('plaster', 0xbeb599);
+  const palmThatch = paint('thatch', 0x7d6e3e);
+  const deepThatch = paint('thatch', 0x645730);
+  const plankWalk = paint('timber', 0x886845);
   const rattanBasket = solidTone(0xb8965c);
   const bronzeTrim = solidTone(0x8c6d3b);
   const ropeFiber = solidTone(0xc2a978);

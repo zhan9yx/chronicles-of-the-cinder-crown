@@ -1,0 +1,31 @@
+{
+  "wave": "LAA24",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c3_ca_bld_stepped_gable_assay_guildhall",
+      "relPath": "src/content/packs/cultures/commonwealth_copperanvil/la31_ca_bld_stepped_gable_assay_guildhall.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c3_eb_bld_heartwood_moonwell_pavilion",
+      "relPath": "src/content/packs/cultures/concord_emerald_bough/la31_eb_bld_heartwood_moonwell_pavilion.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c4_ca_bld_blast_furnace_trip_hammer_foundry",
+      "relPath": "src/content/packs/cultures/copperanvil_deepforge_railworks/la33_ca_bld_blast_furnace_trip_hammer_foundry.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c4_ca_lab_minecart_turntable_switchhouse",
+      "relPath": "src/content/packs/cultures/copperanvil_deepforge_railworks/la33_ca_lab_minecart_turntable_switchhouse.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

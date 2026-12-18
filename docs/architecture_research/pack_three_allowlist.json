@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "baselineSha": "9be5610e20ac4fd4dc69bfbba74590eb731916d0",
   "policy": "Read-only baseline allowlist for src/content/packs/**/*.js three imports. New files in src/content/packs/** must not import three.",
-  "totalCount": 143,
-  "mathOnlyCount": 128,
-  "namespaceCount": 15,
+  "totalCount": 130,
+  "mathOnlyCount": 127,
+  "namespaceCount": 3,
   "files": [
     {
       "path": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_castle_turret_ruin.js",
@@ -211,13 +211,6 @@
       ]
     },
     {
-      "path": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p3w_wep_astrolabe_censer_flail_mace.js",
-      "category": "namespace_or_geometry",
-      "imports": [
-        "* as THREE"
-      ]
-    },
-    {
       "path": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p5f_illuminated_vellum_copyist_desk.js",
       "category": "math_only",
       "imports": [
@@ -233,13 +226,6 @@
         "Euler",
         "Quaternion",
         "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/cultures/commonwealth_copperanvil/p3w_wep_mithril_inlaid_greataxe.js",
-      "category": "namespace_or_geometry",
-      "imports": [
-        "* as THREE"
       ]
     },
     {
@@ -260,26 +246,12 @@
       ]
     },
     {
-      "path": "src/content/packs/cultures/copperanvil_deepforge_railworks/p3w_wep_runic_forge_maul_hammer.js",
-      "category": "namespace_or_geometry",
-      "imports": [
-        "* as THREE"
-      ]
-    },
-    {
       "path": "src/content/packs/cultures/copperanvil_deepforge_railworks/p5f_double_horn_mithril_anvil_station.js",
       "category": "math_only",
       "imports": [
         "Euler",
         "Quaternion",
         "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/cultures/greyharbor_shipyard_admiralty/p3w_wep_brass_basket_naval_cutlass.js",
-      "category": "namespace_or_geometry",
-      "imports": [
-        "* as THREE"
       ]
     },
     {
@@ -301,13 +273,6 @@
       ]
     },
     {
-      "path": "src/content/packs/cultures/kingdom_greyharbor_south/p3w_wep_whalebone_boarding_harpoon.js",
-      "category": "namespace_or_geometry",
-      "imports": [
-        "* as THREE"
-      ]
-    },
-    {
       "path": "src/content/packs/cultures/kingdom_morningstar/p3b_c3_ms_bld_abbey_meadery_cloister.js",
       "category": "math_only",
       "imports": [
@@ -322,13 +287,6 @@
         "Euler",
         "Quaternion",
         "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/cultures/marches_ironthorn/p3w_wep_blackiron_bearded_halberd.js",
-      "category": "namespace_or_geometry",
-      "imports": [
-        "* as THREE"
       ]
     },
     {
@@ -347,20 +305,6 @@
         "Euler",
         "Quaternion",
         "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/cultures/mistfen_spore_alchemists_market/p3w_wep_jade_pestle_censer_wand.js",
-      "category": "namespace_or_geometry",
-      "imports": [
-        "* as THREE"
-      ]
-    },
-    {
-      "path": "src/content/packs/cultures/neutral_astral_monastic_order/p3w_wep_meteoric_silver_quarterstaff.js",
-      "category": "namespace_or_geometry",
-      "imports": [
-        "* as THREE"
       ]
     },
     {
@@ -398,13 +342,6 @@
       ]
     },
     {
-      "path": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/p3w_wep_coral_pronged_reef_trident.js",
-      "category": "namespace_or_geometry",
-      "imports": [
-        "* as THREE"
-      ]
-    },
-    {
       "path": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/p5f_mother_of_pearl_inlay_bench.js",
       "category": "math_only",
       "imports": [
@@ -419,13 +356,6 @@
       "imports": [
         "Quaternion",
         "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/cultures/pelagic_eight_isles/p3w_wep_obsidian_tooth_shark_paddle_club.js",
-      "category": "namespace_or_geometry",
-      "imports": [
-        "* as THREE"
       ]
     },
     {
@@ -489,20 +419,6 @@
         "Euler",
         "Quaternion",
         "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/furnishings/at4_04_clockwork_alchemical_workbench.js",
-      "category": "namespace_or_geometry",
-      "imports": [
-        "* as THREE"
-      ]
-    },
-    {
-      "path": "src/content/packs/furnishings/at4_05_furn_mother_of_pearl_inlay_bench.js",
-      "category": "namespace_or_geometry",
-      "imports": [
-        "* as THREE"
       ]
     },
     {
@@ -876,15 +792,6 @@
     },
     {
       "path": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_biolume_spore_safe_lodge.js",
-      "category": "math_only",
-      "imports": [
-        "Euler",
-        "Quaternion",
-        "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_boss_bronze_gate.js",
       "category": "math_only",
       "imports": [
         "Euler",

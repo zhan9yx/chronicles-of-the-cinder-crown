@@ -10,7 +10,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, lockRoof } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c6_guild_herb_kiln_drying_house';
@@ -53,38 +53,26 @@ export const spec = Object.freeze({
   minY: -(GRADE * VS),
 });
 
-// Axis-aligned calm shaders for crisp greedy-mesh vertex efficiency.
+// Semantic material surface craft (VoxelV3SurfaceCraft.paint, 1-voxel native sampling):
+// stone_masonry: coursedStone, solidTone; brick_masonry: kilnBrick; roof_tile: roofTile; timber_frame: floorPlank
 function coursedStone(lowHex, highHex) {
-  const midHex = shadeColorHex(highHex, 0.95);
-  return (x, y, z) => {
-    const row = y >> 3;
-    const col = ((x >> 4) + (z >> 4) + (row & 1)) & 1;
-    return (row & 1) ? (col ? highHex : midHex) : (col ? midHex : lowHex);
-  };
+  return paint('ashlar', highHex);
 }
 
 function kilnBrick(lowHex, highHex) {
-  const midHex = shadeColorHex(highHex, 0.94);
-  return (x, y, z) => {
-    const row = y >> 2;
-    const col = ((x >> 3) + (z >> 3) + (row & 1)) & 1;
-    return (row & 1) ? (col ? highHex : midHex) : (col ? midHex : lowHex);
-  };
+  return paint('ashlar', highHex);
 }
 
 function solidTone(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.93);
-  return (x, y) => ((y >> 3) & 1 ? baseHex : lo);
+  return paint('plaster', baseHex);
 }
 
 function roofTile(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.89);
-  return (x, y) => ((y >> 2) & 1 ? baseHex : lo);
+  return paint('tile', baseHex);
 }
 
 function floorPlank(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.91);
-  return (x) => ((x >> 3) & 1 ? baseHex : lo);
+  return paint('timber', baseHex);
 }
 
 function measureOccupied(g) {

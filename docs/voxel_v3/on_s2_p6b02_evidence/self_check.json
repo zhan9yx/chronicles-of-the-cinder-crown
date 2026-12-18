@@ -1,0 +1,94 @@
+{
+  "wave": "P6B02",
+  "track": "A",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c8_dwb_mech_cog_lift_platform",
+      "wave": "P6B02",
+      "track": "A",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p6b_c8_dwb_mech_cog_lift_platform.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.032,
+        "lod0Verts": 87900,
+        "lod1Verts": 34284,
+        "colors": 3829,
+        "sizeM": [
+          2.752,
+          3.136,
+          2.56
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_dwb_mech_frost_jet_valve",
+      "wave": "P6B02",
+      "track": "A",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p6b_c8_dwb_mech_frost_jet_valve.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.014,
+        "lod0Verts": 61704,
+        "lod1Verts": 17544,
+        "colors": 4740,
+        "sizeM": [
+          0.854,
+          1.498,
+          0.854
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_dwb_mech_pendulum_battering_ram",
+      "wave": "P6B02",
+      "track": "A",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p6b_c8_dwb_mech_pendulum_battering_ram.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.02,
+        "lod0Verts": 38976,
+        "lod1Verts": 15784,
+        "colors": 3433,
+        "sizeM": [
+          1.56,
+          1.9,
+          1.04
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_dwb_mech_bonespike_corral_palisade",
+      "wave": "P6B02",
+      "track": "A",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p6b_c8_dwb_mech_bonespike_corral_palisade.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.02,
+        "lod0Verts": 46672,
+        "lod1Verts": 15688,
+        "colors": 4018,
+        "sizeM": [
+          1.36,
+          1.38,
+          1.02
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

@@ -18,7 +18,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_cap_iv_redanvil_prime_forge';
@@ -58,6 +58,7 @@ export const facadePlan = Object.freeze({
 
 export const spec = Object.freeze({
   id: entryId,
+  voxelSizeMeters: VS,
   name: '赤砧主锻殿',
   nameEn: 'Red-Anvil Twin-Stack Prime Forge',
   capitalKey: 'ironvein',
@@ -132,25 +133,27 @@ function copperRoofBand(baseHex, altHex = null) {
   };
 }
 
+// Semantic material surface craft (1-voxel native paint() sampling):
+// stone_masonry: basalt, socle, granite, recessWall, trim, floor1, floor2, cobble, soot; forged_metal: iron, ironLight, copperDark, brass, veinsilver; roof_tile: redCopper; emissive_lamp: ember, molten
 function makeMaterials() {
   return {
-    basalt: stoneBand(0x31343d, 0x262930),
-    socle: stoneBand(0x434650, 0x373a43),
-    granite: stoneBand(0x5e616b, 0x4f525b),
-    recessWall: stoneBand(0x4a4d56, 0x3f424a),
-    trim: stoneBand(0x8c8f96, 0x7b7e85),
-    floor1: stoneBand(0x464850, 0x3b3d44),
-    floor2: stoneBand(0x555862, 0x474a53),
-    iron: metalBand(0x2b3038),
-    ironLight: metalBand(0x3f4652),
-    redCopper: copperRoofBand(0xa2462e, 0x823522),
-    copperDark: metalBand(0x78301e),
-    brass: metalBand(0xc9963e),
-    veinsilver: metalBand(0x74d4e4),
-    ember: metalBand(0xff7d1e),
-    molten: metalBand(0xffd24c),
-    cobble: stoneBand(0x52555e, 0x44474f),
-    soot: stoneBand(0x1f1e22, 0x17161a),
+    basalt: paint('ashlar', 0x31343d),
+    socle: paint('ashlar', 0x434650),
+    granite: paint('ashlar', 0x5e616b),
+    recessWall: paint('ashlar', 0x4a4d56),
+    trim: paint('ashlar', 0x8c8f96),
+    floor1: paint('ashlar', 0x464850),
+    floor2: paint('ashlar', 0x555862),
+    iron: paint('metal', 0x2b3038),
+    ironLight: paint('metal', 0x3f4652),
+    redCopper: paint('tile', 0xa2462e),
+    copperDark: paint('metal', 0x78301e),
+    brass: paint('metal', 0xc9963e),
+    veinsilver: paint('metal', 0x74d4e4),
+    ember: () => 0xff7d1e,
+    molten: () => 0xffd24c,
+    cobble: paint('ashlar', 0x52555e),
+    soot: paint('ashlar', 0x1f1e22),
   };
 }
 

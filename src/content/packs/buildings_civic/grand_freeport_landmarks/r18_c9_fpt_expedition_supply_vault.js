@@ -1,51 +1,49 @@
 /**
  * @file src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_expedition_supply_vault.js
- * Phase 2 Part B (Wave P2R07 Seat 1) - Mastercraft Building Geometry & Kinetic Remaster:
+ * Phase 2 Part B (Wave P2R07 Seat 1) - Mastercraft Building Geometry & Kinetic Remaster (Track B 0.0625m):
  * `c9_fpt_expedition_supply_vault` (深井远征补给金库 / Deepwell Expedition Supply Vault)
  *
- * Key Remaster Improvements:
- * - Three real named kinetic sub-meshes bound in object3D, kineticParts, and atomicSpec:
- *   `supply_vault_lock_wheel` (armored bronze lock wheel), `supply_vault_hoist_boom` (roof freight hoist boom),
- *   and `supply_vault_front_door` (armored vault door leaf hinged open inside left jamb)
- * - Four atomicSpec v1 ports: `control` x2 (lock wheel & roof hoist), `door` x1, `text` x1
- * - Truly hollowed unobstructed front main vault portal (clearWidth = 2.40m, clearHeight = 3.04m)
- *   and rear freight arch (clearWidth = 1.76m, clearHeight = 2.40m), zero glass/collider blockage
- * - Four-facade high-relief Freeport citadel granite & black-iron architecture: battered corner bastions,
- *   forged-iron riveted straps, arched stone portico, iron-barred clerestory grilles, and copper-clad roof
- * - Pure empty enterable 2-story vault shell (zero baked crates, chests, racks, or clutter)
- * - Grounded flush at Y = 0 (bufMinY = 0, groundOffsetY = 0), zero legacy waterFeatures
+ * Semantic material categories (docs/architecture_research/semantic_material_table.json):
+ *  - stone / ashlar: citadel granite plinth, bastion walls, quoins, pilasters, portico arch relief
+ *  - forged_metal / iron / brass: black-iron girdle straps, window bars, armored vault door, bronze lock wheel & hoist
+ *  - timber: Story 2 mezzanine deck, roof rafters, L-staircase
+ *  - tile: copper-clad hipped roof & cupola (dry shell, zero static water voxels)
  */
 
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 import { FREEPORT_DISTRICT_PALETTES } from './freeportLandmarkSpecs.js';
 
 export const entryId = 'c9_fpt_expedition_supply_vault';
 
-const VS = 0.08;
-const DIM_X = 180;
-const DIM_Y = 158;
-const DIM_Z = 166;
-const CX = 90;
-const CZ = 82;
+const VS = 0.0625; // 62.5mm Track B voxel scale (S = 1.28 from 0.08m)
+const S = 0.08 / VS; // 1.28
+const sc = (n) => Math.round(n * S);
 
-const GRADE = 6;
-const FLOOR2 = 52;
-const PLATE = 96;
+const DIM_X = sc(180); // 230
+const DIM_Y = sc(158); // 202
+const DIM_Z = sc(166); // 212
+const CX = sc(90); // 115
+const CZ = sc(82); // 105
 
-const PLAN_A = 18;
-const PLAN_B = 162;
-const PLAN_C = 22;
-const PLAN_D = 142;
+const GRADE = sc(6); // 8
+const FLOOR2 = sc(52); // 67
+const PLATE = sc(96); // 123
+
+const PLAN_A = sc(18); // 23
+const PLAN_B = sc(162); // 207
+const PLAN_C = sc(22); // 28
+const PLAN_D = sc(142); // 182
 
 const r4 = (n) => Number(n.toFixed(4));
 
 const STORY1_M = r4((FLOOR2 - GRADE) * VS);
 const STORY2_M = r4((PLATE - FLOOR2) * VS);
 
-const MAIN_DOOR_HW = 15; // 30 * 0.08 = 2.40m clear width
-const MAIN_DOOR_H = 38;  // 38 * 0.08 = 3.04m clear height
-const REAR_DOOR_HW = 11; // 22 * 0.08 = 1.76m clear width
-const REAR_DOOR_H = 30;  // 30 * 0.08 = 2.40m clear height
+const MAIN_DOOR_HW = sc(15); // 19 -> 2.375m clear width
+const MAIN_DOOR_H = sc(38); // 49 -> 3.0625m clear height
+const REAR_DOOR_HW = sc(11); // 14 -> 1.75m clear width
+const REAR_DOOR_H = sc(30); // 38 -> 2.375m clear height
 
 export const facadePlan = Object.freeze({
   a: PLAN_A,
@@ -126,12 +124,12 @@ export const interiorMeta = Object.freeze({
       name: '一层深井远征防盗金库大厅',
       story: 1,
       floorY: r4(GRADE * VS),
-      ceilingY: r4((FLOOR2 - 3) * VS),
+      ceilingY: r4((FLOOR2 - sc(3)) * VS),
       boundsVoxels: Object.freeze({
-        x0: PLAN_A + 5,
-        x1: PLAN_B - 5,
-        z0: PLAN_C + 5,
-        z1: PLAN_D - 5,
+        x0: PLAN_A + sc(5),
+        x1: PLAN_B - sc(5),
+        z0: PLAN_C + sc(5),
+        z1: PLAN_D - sc(5),
       }),
     }),
     Object.freeze({
@@ -139,12 +137,12 @@ export const interiorMeta = Object.freeze({
       name: '二层远征军需吊装回廊',
       story: 2,
       floorY: r4(FLOOR2 * VS),
-      ceilingY: r4((PLATE - 3) * VS),
+      ceilingY: r4((PLATE - sc(3)) * VS),
       boundsVoxels: Object.freeze({
-        x0: PLAN_A + 5,
-        x1: PLAN_B - 5,
-        z0: PLAN_C + 5,
-        z1: PLAN_D - 5,
+        x0: PLAN_A + sc(5),
+        x1: PLAN_B - sc(5),
+        z0: PLAN_C + sc(5),
+        z1: PLAN_D - sc(5),
       }),
     }),
   ]),
@@ -223,7 +221,7 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: 'supply_vault_lock_wheel',
       socket: 'vault_lock_wheel_socket',
-      at: Object.freeze([r4((CX - MAIN_DOOR_HW - 1 - CX) * VS), r4((GRADE + 18) * VS), r4((PLAN_D - 13 - CZ) * VS)]),
+      at: Object.freeze([r4((CX - MAIN_DOOR_HW - 1 - CX) * VS), r4((GRADE + sc(18)) * VS), r4((PLAN_D - sc(13) - CZ) * VS)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -231,7 +229,7 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: 'supply_vault_hoist_boom',
       socket: 'vault_hoist_winch_socket',
-      at: Object.freeze([0, r4((PLATE + 14) * VS), r4((PLAN_D + 12 - CZ) * VS)]),
+      at: Object.freeze([0, r4((PLATE + sc(14)) * VS), r4((PLAN_D + sc(12) - CZ) * VS)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -239,7 +237,7 @@ export const atomicSpec = Object.freeze({
       kind: 'door',
       node: 'supply_vault_front_door',
       socket: 'vault_main_portal_socket',
-      at: Object.freeze([r4((CX - MAIN_DOOR_HW - 2 - CX) * VS), r4((GRADE + 18) * VS), r4((PLAN_D - 12 - CZ) * VS)]),
+      at: Object.freeze([r4((CX - MAIN_DOOR_HW - sc(2) - CX) * VS), r4((GRADE + sc(18)) * VS), r4((PLAN_D - sc(12) - CZ) * VS)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -247,14 +245,14 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: 'supply_vault_front_door',
       socket: 'vault_main_portal_socket',
-      at: Object.freeze([r4((CX - MAIN_DOOR_HW - 2 - CX) * VS), r4((GRADE + 18) * VS), r4((PLAN_D - 12 - CZ) * VS)]),
+      at: Object.freeze([r4((CX - MAIN_DOOR_HW - sc(2) - CX) * VS), r4((GRADE + sc(18)) * VS), r4((PLAN_D - sc(12) - CZ) * VS)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
       id: 'vault_quartermaster_plaque',
       kind: 'text',
       socket: 'vault_plaque_socket',
-      at: Object.freeze([r4((CX + MAIN_DOOR_HW + 6 - CX) * VS), r4((GRADE + 18) * VS), r4((PLAN_D + 12 - CZ) * VS)]),
+      at: Object.freeze([r4((CX + MAIN_DOOR_HW + sc(6) - CX) * VS), r4((GRADE + sc(18)) * VS), r4((PLAN_D + sc(12) - CZ) * VS)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
   ]),
@@ -294,6 +292,30 @@ const C = Object.freeze({
   awningB: PAL.awningB,
 });
 
+function createMaterials() {
+  // Semantic material palette (1-voxel paint() sampling at 0.0625m)
+  return {
+    plinthA: paint('ashlar', C.plinthA), // semantic: stone
+    plinthB: paint('ashlar', C.plinthB), // semantic: stone
+    plinthTrim: paint('ashlar', C.plinthTrim), // semantic: ashlar
+    wallMain: paint('ashlar', C.wallMain), // semantic: ashlar
+    wallSec: paint('ashlar', C.wallSec), // semantic: ashlar
+    quoinDark: paint('ashlar', C.quoinDark), // semantic: stone
+    quoinLight: paint('ashlar', C.quoinLight), // semantic: ashlar
+    pilaster: paint('ashlar', C.pilaster), // semantic: ashlar
+    cornice: paint('ashlar', C.cornice), // semantic: ashlar
+    timberDark: paint('timber', C.timberDark), // semantic: timber
+    timberPlank: paint('timber', C.timberPlank), // semantic: timber
+    copperMain: paint('tile', C.copperMain), // semantic: tile
+    copperDark: paint('tile', C.copperDark), // semantic: tile
+    copperLight: paint('tile', C.copperLight), // semantic: tile
+    ironDark: paint('metal', C.ironDark), // semantic: forged_metal
+    ironMid: paint('metal', C.ironMid), // semantic: iron
+    bronzeMid: paint('metal', C.bronzeMid), // semantic: brass
+    bronzeBright: paint('metal', C.bronzeBright), // semantic: brass
+  };
+}
+
 function box(g, x0, y0, z0, x1, y1, z1, col, mat) {
   if (x1 < x0 || y1 < y0 || z1 < z0) return;
   if (mat !== undefined) {
@@ -332,67 +354,68 @@ function clear(g, x0, y0, z0, x1, y1, z1) {
   );
 }
 
-function buildFoundationAndShell(g) {
+function buildFoundationAndShell(g, M) {
   // Grounded granite plinth flush at Y = 0
-  box(g, PLAN_A - 5, 0, PLAN_C - 5, PLAN_B + 5, 2, PLAN_D + 5, C.plinthA);
-  box(g, PLAN_A - 3, 3, PLAN_C - 3, PLAN_B + 3, GRADE - 1, PLAN_D + 3, C.plinthB);
-  box(g, PLAN_A - 4, GRADE - 1, PLAN_C - 4, PLAN_B + 4, GRADE - 1, PLAN_C - 2, C.plinthTrim);
-  box(g, PLAN_A - 4, GRADE - 1, PLAN_D + 2, PLAN_B + 4, GRADE - 1, PLAN_D + 4, C.plinthTrim);
-  box(g, PLAN_A - 4, GRADE - 1, PLAN_C - 4, PLAN_A - 2, GRADE - 1, PLAN_D + 4, C.plinthTrim);
-  box(g, PLAN_B + 2, GRADE - 1, PLAN_C - 4, PLAN_B + 4, GRADE - 1, PLAN_D + 4, C.plinthTrim);
+  box(g, PLAN_A - sc(5), 0, PLAN_C - sc(5), PLAN_B + sc(5), sc(2), PLAN_D + sc(5), M.plinthA);
+  box(g, PLAN_A - sc(3), sc(3), PLAN_C - sc(3), PLAN_B + sc(3), GRADE - 1, PLAN_D + sc(3), M.plinthB);
+  box(g, PLAN_A - sc(4), GRADE - 1, PLAN_C - sc(4), PLAN_B + sc(4), GRADE - 1, PLAN_C - sc(2), M.plinthTrim);
+  box(g, PLAN_A - sc(4), GRADE - 1, PLAN_D + sc(2), PLAN_B + sc(4), GRADE - 1, PLAN_D + sc(4), M.plinthTrim);
+  box(g, PLAN_A - sc(4), GRADE - 1, PLAN_C - sc(4), PLAN_A - sc(2), GRADE - 1, PLAN_D + sc(4), M.plinthTrim);
+  box(g, PLAN_B + sc(2), GRADE - 1, PLAN_C - sc(4), PLAN_B + sc(4), GRADE - 1, PLAN_D + sc(4), M.plinthTrim);
 
-  box(g, PLAN_A - 5, 0, PLAN_C - 5, PLAN_A + 4, 1, PLAN_C - 5, C.moss);
-  box(g, PLAN_B - 4, 0, PLAN_C - 5, PLAN_B + 5, 1, PLAN_C - 5, C.moss);
+  box(g, PLAN_A - sc(5), 0, PLAN_C - sc(5), PLAN_A + sc(4), 1, PLAN_C - sc(5), C.moss);
+  box(g, PLAN_B - sc(4), 0, PLAN_C - sc(5), PLAN_B + sc(5), 1, PLAN_C - sc(5), C.moss);
 
   // Story 1 exterior masonry walls
-  box(g, PLAN_A, GRADE, PLAN_C, PLAN_B, FLOOR2 - 1, PLAN_C + 4, C.wallMain);
-  box(g, PLAN_A, GRADE, PLAN_D - 4, PLAN_B, FLOOR2 - 1, PLAN_D, C.wallMain);
-  box(g, PLAN_A, GRADE, PLAN_C, PLAN_A + 4, FLOOR2 - 1, PLAN_D, C.wallMain);
-  box(g, PLAN_B - 4, GRADE, PLAN_C, PLAN_B, FLOOR2 - 1, PLAN_D, C.wallMain);
+  const wt = sc(4); // 5 cells
+  box(g, PLAN_A, GRADE, PLAN_C, PLAN_B, FLOOR2 - 1, PLAN_C + wt, M.wallMain);
+  box(g, PLAN_A, GRADE, PLAN_D - wt, PLAN_B, FLOOR2 - 1, PLAN_D, M.wallMain);
+  box(g, PLAN_A, GRADE, PLAN_C, PLAN_A + wt, FLOOR2 - 1, PLAN_D, M.wallMain);
+  box(g, PLAN_B - wt, GRADE, PLAN_C, PLAN_B, FLOOR2 - 1, PLAN_D, M.wallMain);
 
   // Story 2 exterior masonry walls
-  box(g, PLAN_A + 1, FLOOR2, PLAN_C + 1, PLAN_B - 1, PLATE, PLAN_C + 4, C.wallSec);
-  box(g, PLAN_A + 1, FLOOR2, PLAN_D - 4, PLAN_B - 1, PLATE, PLAN_D - 1, C.wallSec);
-  box(g, PLAN_A + 1, FLOOR2, PLAN_C + 1, PLAN_A + 4, PLATE, PLAN_D - 1, C.wallSec);
-  box(g, PLAN_B - 4, FLOOR2, PLAN_C + 1, PLAN_B - 1, PLATE, PLAN_D - 1, C.wallSec);
+  box(g, PLAN_A + 1, FLOOR2, PLAN_C + 1, PLAN_B - 1, PLATE, PLAN_C + wt, M.wallSec);
+  box(g, PLAN_A + 1, FLOOR2, PLAN_D - wt, PLAN_B - 1, PLATE, PLAN_D - 1, M.wallSec);
+  box(g, PLAN_A + 1, FLOOR2, PLAN_C + 1, PLAN_A + wt, PLATE, PLAN_D - 1, M.wallSec);
+  box(g, PLAN_B - wt, FLOOR2, PLAN_C + 1, PLAN_B - 1, PLATE, PLAN_D - 1, M.wallSec);
 
   // Stringcourse granite belt at FLOOR2
-  box(g, PLAN_A - 2, FLOOR2 - 2, PLAN_C - 2, PLAN_B + 2, FLOOR2, PLAN_C + 1, C.cornice);
-  box(g, PLAN_A - 2, FLOOR2 - 2, PLAN_D - 1, PLAN_B + 2, FLOOR2, PLAN_D + 2, C.cornice);
-  box(g, PLAN_A - 2, FLOOR2 - 2, PLAN_C - 2, PLAN_A + 1, FLOOR2, PLAN_D + 2, C.cornice);
-  box(g, PLAN_B - 1, FLOOR2 - 2, PLAN_C - 2, PLAN_B + 2, FLOOR2, PLAN_D + 2, C.cornice);
+  box(g, PLAN_A - sc(2), FLOOR2 - sc(2), PLAN_C - sc(2), PLAN_B + sc(2), FLOOR2, PLAN_C + 1, M.cornice);
+  box(g, PLAN_A - sc(2), FLOOR2 - sc(2), PLAN_D - 1, PLAN_B + sc(2), FLOOR2, PLAN_D + sc(2), M.cornice);
+  box(g, PLAN_A - sc(2), FLOOR2 - sc(2), PLAN_C - sc(2), PLAN_A + 1, FLOOR2, PLAN_D + sc(2), M.cornice);
+  box(g, PLAN_B - 1, FLOOR2 - sc(2), PLAN_C - sc(2), PLAN_B + sc(2), FLOOR2, PLAN_D + sc(2), M.cornice);
 
   // Forged black-iron perimeter girdle strap
-  box(g, PLAN_A - 3, FLOOR2 - 4, PLAN_C - 2, PLAN_B + 3, FLOOR2 - 3, PLAN_C - 1, C.ironDark);
-  box(g, PLAN_A - 3, FLOOR2 - 4, PLAN_D + 1, PLAN_B + 3, FLOOR2 - 3, PLAN_D + 2, C.ironDark);
-  box(g, PLAN_A - 2, FLOOR2 - 4, PLAN_C - 3, PLAN_A - 1, FLOOR2 - 3, PLAN_D + 3, C.ironDark);
-  box(g, PLAN_B + 1, FLOOR2 - 4, PLAN_C - 3, PLAN_B + 2, FLOOR2 - 3, PLAN_D + 3, C.ironDark);
+  box(g, PLAN_A - sc(3), FLOOR2 - sc(4), PLAN_C - sc(2), PLAN_B + sc(3), FLOOR2 - sc(3), PLAN_C - 1, M.ironDark);
+  box(g, PLAN_A - sc(3), FLOOR2 - sc(4), PLAN_D + 1, PLAN_B + sc(3), FLOOR2 - sc(3), PLAN_D + sc(2), M.ironDark);
+  box(g, PLAN_A - sc(2), FLOOR2 - sc(4), PLAN_C - sc(3), PLAN_A - 1, FLOOR2 - sc(3), PLAN_D + sc(3), M.ironDark);
+  box(g, PLAN_B + 1, FLOOR2 - sc(4), PLAN_C - sc(3), PLAN_B + sc(2), FLOOR2 - sc(3), PLAN_D + sc(3), M.ironDark);
 
   // Heavy stepped cornice & parapet eaves at PLATE
-  box(g, PLAN_A - 3, PLATE - 2, PLAN_C - 3, PLAN_B + 3, PLATE + 1, PLAN_C + 2, C.cornice);
-  box(g, PLAN_A - 3, PLATE - 2, PLAN_D - 2, PLAN_B + 3, PLATE + 1, PLAN_D + 3, C.cornice);
-  box(g, PLAN_A - 3, PLATE - 2, PLAN_C - 3, PLAN_A + 2, PLATE + 1, PLAN_D + 3, C.cornice);
-  box(g, PLAN_B - 2, PLATE - 2, PLAN_C - 3, PLAN_B + 3, PLATE + 1, PLAN_D + 3, C.cornice);
+  box(g, PLAN_A - sc(3), PLATE - sc(2), PLAN_C - sc(3), PLAN_B + sc(3), PLATE + 1, PLAN_C + sc(2), M.cornice);
+  box(g, PLAN_A - sc(3), PLATE - sc(2), PLAN_D - sc(2), PLAN_B + sc(3), PLATE + 1, PLAN_D + sc(3), M.cornice);
+  box(g, PLAN_A - sc(3), PLATE - sc(2), PLAN_C - sc(3), PLAN_A + sc(2), PLATE + 1, PLAN_D + sc(3), M.cornice);
+  box(g, PLAN_B - sc(2), PLATE - sc(2), PLAN_C - sc(3), PLAN_B + sc(3), PLATE + 1, PLAN_D + sc(3), M.cornice);
 
   // Interior Stone Flagged Ground Floor (pure empty)
-  box(g, PLAN_A + 5, GRADE - 2, PLAN_C + 5, PLAN_B - 5, GRADE - 1, PLAN_D - 5, C.floorStone);
-  box(g, PLAN_A + 5, GRADE - 1, PLAN_C + 5, PLAN_B - 5, GRADE - 1, PLAN_C + 7, C.floorBorder);
-  box(g, PLAN_A + 5, GRADE - 1, PLAN_D - 7, PLAN_B - 5, GRADE - 1, PLAN_D - 5, C.floorBorder);
+  box(g, PLAN_A + sc(5), GRADE - sc(2), PLAN_C + sc(5), PLAN_B - sc(5), GRADE - 1, PLAN_D - sc(5), C.floorStone);
+  box(g, PLAN_A + sc(5), GRADE - 1, PLAN_C + sc(5), PLAN_B - sc(5), GRADE - 1, PLAN_C + sc(7), C.floorBorder);
+  box(g, PLAN_A + sc(5), GRADE - 1, PLAN_D - sc(7), PLAN_B - sc(5), GRADE - 1, PLAN_D - sc(5), C.floorBorder);
 
   // Interior Story 2 Perimeter Mezzanine Deck with central open freight hoist well
-  box(g, PLAN_A + 5, FLOOR2 - 2, PLAN_C + 5, PLAN_B - 5, FLOOR2 - 1, PLAN_D - 5, C.timberPlank);
-  clear(g, CX - 26, FLOOR2 - 3, CZ - 18, CX + 26, FLOOR2, CZ + 18);
-  box(g, CX - 27, FLOOR2, CZ - 19, CX + 27, FLOOR2 + 1, CZ - 18, C.timberDark);
-  box(g, CX - 27, FLOOR2, CZ + 18, CX + 27, FLOOR2 + 1, CZ + 19, C.timberDark);
-  box(g, CX - 27, FLOOR2, CZ - 19, CX - 26, FLOOR2 + 1, CZ + 19, C.timberDark);
-  box(g, CX + 26, FLOOR2, CZ - 19, CX + 27, FLOOR2 + 1, CZ + 19, C.timberDark);
+  box(g, PLAN_A + sc(5), FLOOR2 - sc(2), PLAN_C + sc(5), PLAN_B - sc(5), FLOOR2 - 1, PLAN_D - sc(5), C.timberPlank);
+  clear(g, CX - sc(26), FLOOR2 - sc(3), CZ - sc(18), CX + sc(26), FLOOR2, CZ + sc(18));
+  box(g, CX - sc(27), FLOOR2, CZ - sc(19), CX + sc(27), FLOOR2 + 1, CZ - sc(18), M.timberDark);
+  box(g, CX - sc(27), FLOOR2, CZ + sc(18), CX + sc(27), FLOOR2 + 1, CZ + sc(19), M.timberDark);
+  box(g, CX - sc(27), FLOOR2, CZ - sc(19), CX - sc(26), FLOOR2 + 1, CZ + sc(19), M.timberDark);
+  box(g, CX + sc(26), FLOOR2, CZ - sc(19), CX + sc(27), FLOOR2 + 1, CZ + sc(19), M.timberDark);
 
-  for (let x = PLAN_A + 16; x <= PLAN_B - 16; x += 22) {
-    box(g, x - 1, PLATE - 3, PLAN_C + 5, x + 1, PLATE - 1, PLAN_D - 5, C.timberDark);
+  for (let x = PLAN_A + sc(16); x <= PLAN_B - sc(16); x += sc(22)) {
+    box(g, x - 1, PLATE - sc(3), PLAN_C + sc(5), x + 1, PLATE - 1, PLAN_D - sc(5), M.timberDark);
   }
 }
 
-function buildCornerBastionsAndButtresses(g) {
+function buildCornerBastionsAndButtresses(g, M) {
   const corners = [
     [PLAN_A, PLAN_C, -1, -1],
     [PLAN_B, PLAN_C, 1, -1],
@@ -401,102 +424,121 @@ function buildCornerBastionsAndButtresses(g) {
   ];
 
   for (const [cx, cz, dx, dz] of corners) {
-    const x0 = dx < 0 ? cx - 6 : cx - 4;
-    const x1 = dx < 0 ? cx + 4 : cx + 6;
-    const z0 = dz < 0 ? cz - 6 : cz - 4;
-    const z1 = dz < 0 ? cz + 4 : cz + 6;
+    const x0 = dx < 0 ? cx - sc(6) : cx - sc(4);
+    const x1 = dx < 0 ? cx + sc(4) : cx + sc(6);
+    const z0 = dz < 0 ? cz - sc(6) : cz - sc(4);
+    const z1 = dz < 0 ? cz + sc(4) : cz + sc(6);
 
-    box(g, x0 - (dx < 0 ? 1 : 0), 0, z0 - (dz < 0 ? 1 : 0), x1 + (dx > 0 ? 1 : 0), GRADE + 8, z1 + (dz > 0 ? 1 : 0), C.plinthB);
-    box(g, x0, GRADE + 9, z0, x1, PLATE + 5, z1, C.quoinDark);
-    for (let y = GRADE + 6; y < PLATE - 4; y += 8) {
-      box(g, x0 - (dx < 0 ? 1 : 0), y, z0 - (dz < 0 ? 1 : 0), x1 + (dx > 0 ? 1 : 0), y + 3, z1 + (dz > 0 ? 1 : 0), C.quoinLight);
+    box(g, x0 - (dx < 0 ? 1 : 0), 0, z0 - (dz < 0 ? 1 : 0), x1 + (dx > 0 ? 1 : 0), GRADE + sc(8), z1 + (dz > 0 ? 1 : 0), M.plinthB);
+    box(g, x0, GRADE + sc(9), z0, x1, PLATE + sc(5), z1, M.quoinDark);
+    for (let y = GRADE + sc(6); y < PLATE - sc(4); y += sc(8)) {
+      box(g, x0 - (dx < 0 ? 1 : 0), y, z0 - (dz < 0 ? 1 : 0), x1 + (dx > 0 ? 1 : 0), y + sc(3), z1 + (dz > 0 ? 1 : 0), M.quoinLight);
     }
-    for (const sy of [GRADE + 18, FLOOR2 + 14, PLATE - 10]) {
-      box(g, x0 - (dx < 0 ? 2 : 0), sy, z0 - (dz < 0 ? 2 : 0), x1 + (dx > 0 ? 2 : 0), sy + 2, z1 + (dz > 0 ? 2 : 0), C.ironDark);
+    for (const sy of [GRADE + sc(18), FLOOR2 + sc(14), PLATE - sc(10)]) {
+      box(g, x0 - (dx < 0 ? 2 : 0), sy, z0 - (dz < 0 ? 2 : 0), x1 + (dx > 0 ? 2 : 0), sy + sc(2), z1 + (dz > 0 ? 2 : 0), M.ironDark);
       const rx = dx < 0 ? x0 - 2 : x1 + 2;
       const rz = dz < 0 ? z0 - 2 : z1 + 2;
       box(g, rx, sy + 1, rz, rx, sy + 1, rz, C.ironRivet);
     }
-    box(g, x0 - 1, PLATE + 5, z0 - 1, x1 + 1, PLATE + 7, z1 + 1, C.cornice);
-    box(g, x0 + 1, PLATE + 8, z0 + 1, x1 - 1, PLATE + 11, z1 - 1, C.copperMain);
-    box(g, x0 + 3, PLATE + 12, z0 + 3, x1 - 3, PLATE + 14, z1 - 3, C.bronzeMid);
+    box(g, x0 - 1, PLATE + sc(5), z0 - 1, x1 + 1, PLATE + sc(7), z1 + 1, M.cornice);
+    box(g, x0 + 1, PLATE + sc(8), z0 + 1, x1 - 1, PLATE + sc(11), z1 - 1, M.copperMain);
+    box(g, x0 + sc(3), PLATE + sc(12), z0 + sc(3), x1 - sc(3), PLATE + sc(14), z1 - sc(3), M.bronzeMid);
   }
 }
 
-function buildFrontAndRearPorticos(g, clothSpecs) {
-  const pX0 = CX - MAIN_DOOR_HW - 11;
-  const pX1 = CX + MAIN_DOOR_HW + 11;
+function buildFrontAndRearPorticos(g, clothSpecs, M) {
+  const pX0 = CX - MAIN_DOOR_HW - sc(11);
+  const pX1 = CX + MAIN_DOOR_HW + sc(11);
   const pZ0 = PLAN_D;
-  const pZ1 = PLAN_D + 11;
+  const pZ1 = PLAN_D + sc(11);
 
-  box(g, pX0 - 2, 0, pZ0, pX1 + 2, GRADE - 1, pZ1 + 2, C.plinthA);
-  box(g, CX - MAIN_DOOR_HW - 6, 0, pZ1 + 3, CX + MAIN_DOOR_HW + 6, 1, pZ1 + 9, C.plinthB);
-  box(g, CX - MAIN_DOOR_HW - 4, 2, pZ1 + 3, CX + MAIN_DOOR_HW + 4, 3, pZ1 + 6, C.plinthTrim);
-  box(g, CX - MAIN_DOOR_HW - 2, 4, pZ1 + 2, CX + MAIN_DOOR_HW + 2, GRADE - 1, pZ1 + 4, C.cornice);
+  box(g, pX0 - sc(2), 0, pZ0, pX1 + sc(2), GRADE - 1, pZ1 + sc(2), M.plinthA);
+  box(g, CX - MAIN_DOOR_HW - sc(6), 0, pZ1 + sc(3), CX + MAIN_DOOR_HW + sc(6), 1, pZ1 + sc(9), M.plinthB);
+  box(g, CX - MAIN_DOOR_HW - sc(4), sc(2), pZ1 + sc(3), CX + MAIN_DOOR_HW + sc(4), sc(3), pZ1 + sc(6), M.plinthTrim);
+  box(g, CX - MAIN_DOOR_HW - sc(2), sc(4), pZ1 + sc(2), CX + MAIN_DOOR_HW + sc(2), GRADE - 1, pZ1 + sc(4), M.cornice);
 
-  box(g, pX0, GRADE, pZ0, CX - MAIN_DOOR_HW - 1, FLOOR2 + 4, pZ1, C.pilaster);
-  box(g, CX + MAIN_DOOR_HW + 1, GRADE, pZ0, pX1, FLOOR2 + 4, pZ1, C.pilaster);
-  for (const sy of [GRADE + 12, GRADE + 26, FLOOR2 - 4]) {
-    box(g, pX0 - 1, sy, pZ0, CX - MAIN_DOOR_HW - 1, sy + 1, pZ1 + 1, C.ironDark);
-    box(g, CX + MAIN_DOOR_HW + 1, sy, pZ0, pX1 + 1, sy + 1, pZ1 + 1, C.ironDark);
+  box(g, pX0, GRADE, pZ0, CX - MAIN_DOOR_HW - 1, FLOOR2 + sc(4), pZ1, M.pilaster);
+  box(g, CX + MAIN_DOOR_HW + 1, GRADE, pZ0, pX1, FLOOR2 + sc(4), pZ1, M.pilaster);
+  for (const sy of [GRADE + sc(12), GRADE + sc(26), FLOOR2 - sc(4)]) {
+    box(g, pX0 - 1, sy, pZ0, CX - MAIN_DOOR_HW - 1, sy + 1, pZ1 + 1, M.ironDark);
+    box(g, CX + MAIN_DOOR_HW + 1, sy, pZ0, pX1 + 1, sy + 1, pZ1 + 1, M.ironDark);
   }
 
-  box(g, pX0 - 1, GRADE + MAIN_DOOR_H - 6, pZ0, pX1 + 1, FLOOR2 + 8, pZ1 + 1, C.wallMain);
-  box(g, pX0 - 2, FLOOR2 + 6, pZ0, pX1 + 2, FLOOR2 + 9, pZ1 + 2, C.cornice);
-  for (let step = 0; step < 6; step += 1) {
-    box(g, pX0 - 1 + step, FLOOR2 + 10 + step, pZ0, pX1 + 1 - step, FLOOR2 + 10 + step, pZ1 + 1 - step, C.copperMain);
+  box(g, pX0 - 1, GRADE + MAIN_DOOR_H - sc(6), pZ0, pX1 + 1, FLOOR2 + sc(8), pZ1 + 1, M.wallMain);
+  box(g, pX0 - sc(2), FLOOR2 + sc(6), pZ0, pX1 + sc(2), FLOOR2 + sc(9), pZ1 + sc(2), M.cornice);
+  for (let step = 0; step < sc(6); step += 1) {
+    box(g, pX0 - 1 + step, FLOOR2 + sc(10) + step, pZ0, pX1 + 1 - step, FLOOR2 + sc(10) + step, pZ1 + 1 - step, M.copperMain);
   }
 
+  // ArchitecturalRelief: carved portico arch ring & flanking stepped piers on South main vault entrance
   const archCy = GRADE + MAIN_DOOR_H - MAIN_DOOR_HW;
-  for (let dx = -MAIN_DOOR_HW - 3; dx <= MAIN_DOOR_HW + 3; dx += 1) {
-    for (let dy = 0; dy <= MAIN_DOOR_HW + 4; dy += 1) {
-      const dist = Math.hypot(dx, dy);
-      if (dist >= MAIN_DOOR_HW && dist <= MAIN_DOOR_HW + 3.2) {
-        const col = Math.abs(dx) <= 2 && dy >= MAIN_DOOR_HW - 1 ? C.bronzeBright : (Math.floor(dx + dy) % 2 === 0 ? C.cornice : C.quoinDark);
-        box(g, CX + dx, archCy + dy, pZ1 + 1, CX + dx, archCy + dy, pZ1 + 2, col);
-      }
-    }
-  }
+  const frontPortico = wallFrame(g, 'front', pZ1);
+  steppedPier(frontPortico, {
+    center: pX0 + 4,
+    base: GRADE,
+    spring: FLOOR2 + 2,
+    half: 3,
+    stone: M.pilaster,
+    trim: M.cornice,
+  });
+  steppedPier(frontPortico, {
+    center: pX1 - 4,
+    base: GRADE,
+    spring: FLOOR2 + 2,
+    half: 3,
+    stone: M.pilaster,
+    trim: M.cornice,
+  });
+  archRing(frontPortico, {
+    center: CX,
+    spring: archCy,
+    radius: MAIN_DOOR_HW,
+    thickness: 4,
+    depth: 3,
+    stone: M.cornice,
+    joint: M.quoinDark,
+    key: M.bronzeBright,
+  });
 
   const plaqueMat = paint('endgrain', C.bronzeBright);
-  box(g, CX + MAIN_DOOR_HW + 3, GRADE + 14, pZ1 + 1, CX + MAIN_DOOR_HW + 9, GRADE + 22, pZ1 + 2, plaqueMat);
-  box(g, CX + MAIN_DOOR_HW + 2, GRADE + 13, pZ1 + 1, CX + MAIN_DOOR_HW + 10, GRADE + 13, pZ1 + 2, C.ironDark);
-  box(g, CX + MAIN_DOOR_HW + 2, GRADE + 23, pZ1 + 1, CX + MAIN_DOOR_HW + 10, GRADE + 23, pZ1 + 2, C.ironDark);
+  box(g, CX + MAIN_DOOR_HW + sc(3), GRADE + sc(14), pZ1 + 1, CX + MAIN_DOOR_HW + sc(9), GRADE + sc(22), pZ1 + sc(2), plaqueMat);
+  box(g, CX + MAIN_DOOR_HW + sc(2), GRADE + sc(13), pZ1 + 1, CX + MAIN_DOOR_HW + sc(10), GRADE + sc(13), pZ1 + sc(2), M.ironDark);
+  box(g, CX + MAIN_DOOR_HW + sc(2), GRADE + sc(23), pZ1 + 1, CX + MAIN_DOOR_HW + sc(10), GRADE + sc(23), pZ1 + sc(2), M.ironDark);
 
-  for (const sx of [CX - MAIN_DOOR_HW - 6, CX + MAIN_DOOR_HW + 6]) {
-    box(g, sx - 1, GRADE + 28, pZ1 + 1, sx + 1, GRADE + 29, pZ1 + 4, C.ironDark);
-    box(g, sx - 1, GRADE + 23, pZ1 + 2, sx + 1, GRADE + 27, pZ1 + 4, C.bronzeMid);
-    box(g, sx, GRADE + 24, pZ1 + 3, sx, GRADE + 26, pZ1 + 3, PAL.lanternCore);
+  for (const sx of [CX - MAIN_DOOR_HW - sc(6), CX + MAIN_DOOR_HW + sc(6)]) {
+    box(g, sx - 1, GRADE + sc(28), pZ1 + 1, sx + 1, GRADE + sc(29), pZ1 + sc(4), M.ironDark);
+    box(g, sx - 1, GRADE + sc(23), pZ1 + sc(2), sx + 1, GRADE + sc(27), pZ1 + sc(4), M.bronzeMid);
+    box(g, sx, GRADE + sc(24), pZ1 + sc(3), sx, GRADE + sc(26), pZ1 + sc(3), PAL.lanternCore, 'emissive_lamp');
   }
 
-  // Truly hollowed unobstructed main front vault portal (clearWidth = 2.40m, clearHeight = 3.04m)
-  clear(g, CX - MAIN_DOOR_HW, GRADE, PLAN_D - 8, CX + MAIN_DOOR_HW, GRADE + MAIN_DOOR_H - MAIN_DOOR_HW, pZ1 + 4);
+  // Truly hollowed unobstructed main front vault portal
+  clear(g, CX - MAIN_DOOR_HW, GRADE, PLAN_D - sc(8), CX + MAIN_DOOR_HW, GRADE + MAIN_DOOR_H - MAIN_DOOR_HW, pZ1 + sc(5));
   for (let dx = -MAIN_DOOR_HW; dx <= MAIN_DOOR_HW; dx += 1) {
     const hArc = Math.floor(Math.sqrt(Math.max(0, MAIN_DOOR_HW * MAIN_DOOR_HW - dx * dx)));
     if (hArc > 0) {
-      clear(g, CX + dx, archCy, PLAN_D - 8, CX + dx, archCy + hArc, pZ1 + 4);
+      clear(g, CX + dx, archCy, PLAN_D - sc(8), CX + dx, archCy + hArc, pZ1 + sc(5));
     }
   }
-  clear(g, CX - MAIN_DOOR_HW + 2, GRADE, PLAN_D - 8, CX + MAIN_DOOR_HW - 2, GRADE + MAIN_DOOR_H - 4, pZ1 + 4);
+  clear(g, CX - MAIN_DOOR_HW + sc(2), GRADE, PLAN_D - sc(8), CX + MAIN_DOOR_HW - sc(2), GRADE + MAIN_DOOR_H - sc(4), pZ1 + sc(5));
 
   // Upper Story 2 front recessed hoist loft gable frame
-  box(g, CX - 14, FLOOR2 + 12, PLAN_D - 1, CX - 11, PLATE + 14, PLAN_D + 2, C.pilaster);
-  box(g, CX + 11, FLOOR2 + 12, PLAN_D - 1, CX + 14, PLATE + 14, PLAN_D + 2, C.pilaster);
-  box(g, CX - 15, PLATE + 12, PLAN_D - 1, CX + 15, PLATE + 16, PLAN_D + 3, C.cornice);
-  box(g, CX - 10, FLOOR2 + 14, PLAN_D - 3, CX + 10, PLATE - 4, PLAN_D - 2, C.timberDark);
-  box(g, CX - 10, FLOOR2 + 26, PLAN_D - 1, CX + 10, FLOOR2 + 28, PLAN_D, C.ironDark);
-  box(g, CX - 1, FLOOR2 + 14, PLAN_D - 1, CX + 1, PLATE - 4, PLAN_D, C.ironDark);
+  box(g, CX - sc(14), FLOOR2 + sc(12), PLAN_D - 1, CX - sc(11), PLATE + sc(14), PLAN_D + sc(2), M.pilaster);
+  box(g, CX + sc(11), FLOOR2 + sc(12), PLAN_D - 1, CX + sc(14), PLATE + sc(14), PLAN_D + sc(2), M.pilaster);
+  box(g, CX - sc(15), PLATE + sc(12), PLAN_D - 1, CX + sc(15), PLATE + sc(16), PLAN_D + sc(3), M.cornice);
+  box(g, CX - sc(10), FLOOR2 + sc(14), PLAN_D - sc(3), CX + sc(10), PLATE - sc(4), PLAN_D - sc(2), M.timberDark);
+  box(g, CX - sc(10), FLOOR2 + sc(26), PLAN_D - 1, CX + sc(10), FLOOR2 + sc(28), PLAN_D, M.ironDark);
+  box(g, CX - 1, FLOOR2 + sc(14), PLAN_D - 1, CX + 1, PLATE - sc(4), PLAN_D, M.ironDark);
 
   for (const side of [-1, 1]) {
-    const ax = side < 0 ? PLAN_A + 28 : PLAN_B - 28;
-    box(g, ax - 11, GRADE + 26, PLAN_D, ax - 10, GRADE + 28, PLAN_D + 7, C.ironDark);
-    box(g, ax + 10, GRADE + 26, PLAN_D, ax + 11, GRADE + 28, PLAN_D + 7, C.ironDark);
+    const ax = side < 0 ? PLAN_A + sc(28) : PLAN_B - sc(28);
+    box(g, ax - sc(11), GRADE + sc(26), PLAN_D, ax - sc(10), GRADE + sc(28), PLAN_D + sc(7), M.ironDark);
+    box(g, ax + sc(10), GRADE + sc(26), PLAN_D, ax + sc(11), GRADE + sc(28), PLAN_D + sc(7), M.ironDark);
     clothSpecs.push({
       vx: ax,
-      vy: GRADE + 27,
-      vz: PLAN_D + 4,
-      wM: r4(22 * VS),
-      hM: r4(9 * VS),
+      vy: GRADE + sc(27),
+      vz: PLAN_D + sc(4),
+      wM: r4(sc(22) * VS),
+      hM: r4(sc(9) * VS),
       rot: [0.42, 0, 0],
       tint: C.awningA,
       pin: 'top',
@@ -505,32 +547,50 @@ function buildFrontAndRearPorticos(g, clothSpecs) {
   }
 
   // === REAR (NORTH, -Z) FREIGHT LOADING BAY & ARCH PORTAL ===
-  const rX0 = CX - REAR_DOOR_HW - 9;
-  const rX1 = CX + REAR_DOOR_HW + 9;
-  const rZ0 = PLAN_C - 9;
+  const rX0 = CX - REAR_DOOR_HW - sc(9);
+  const rX1 = CX + REAR_DOOR_HW + sc(9);
+  const rZ0 = PLAN_C - sc(9);
   const rZ1 = PLAN_C;
 
-  box(g, rX0 - 2, 0, rZ0 - 2, rX1 + 2, GRADE - 1, rZ1, C.plinthA);
-  box(g, CX - REAR_DOOR_HW - 4, 0, rZ0 - 8, CX + REAR_DOOR_HW + 4, 1, rZ0 - 3, C.plinthB);
-  box(g, CX - REAR_DOOR_HW - 2, 2, rZ0 - 5, CX + REAR_DOOR_HW + 2, 3, rZ0 - 2, C.plinthTrim);
+  box(g, rX0 - sc(2), 0, rZ0 - sc(2), rX1 + sc(2), GRADE - 1, rZ1, M.plinthA);
+  box(g, CX - REAR_DOOR_HW - sc(4), 0, rZ0 - sc(8), CX + REAR_DOOR_HW + sc(4), 1, rZ0 - sc(3), M.plinthB);
+  box(g, CX - REAR_DOOR_HW - sc(2), sc(2), rZ0 - sc(5), CX + REAR_DOOR_HW + sc(2), sc(3), rZ0 - sc(2), M.plinthTrim);
 
-  box(g, rX0, GRADE, rZ0, CX - REAR_DOOR_HW - 1, FLOOR2 + 2, rZ1, C.pilaster);
-  box(g, CX + REAR_DOOR_HW + 1, GRADE, rZ0, rX1, FLOOR2 + 2, rZ1, C.pilaster);
-  box(g, rX0 - 1, GRADE + REAR_DOOR_H, rZ0 - 1, rX1 + 1, FLOOR2 + 4, rZ1, C.quoinDark);
-  box(g, rX0 - 2, FLOOR2 + 3, rZ0 - 2, rX1 + 2, FLOOR2 + 6, rZ1, C.cornice);
-  for (let step = 0; step < 5; step += 1) {
-    box(g, rX0 - 1 + step, FLOOR2 + 7 + step, rZ0 - 1 + step, rX1 + 1 - step, FLOOR2 + 7 + step, rZ1, C.copperMain);
+  box(g, rX0, GRADE, rZ0, CX - REAR_DOOR_HW - 1, FLOOR2 + sc(2), rZ1, M.pilaster);
+  box(g, CX + REAR_DOOR_HW + 1, GRADE, rZ0, rX1, FLOOR2 + sc(2), rZ1, M.pilaster);
+  box(g, rX0 - 1, GRADE + REAR_DOOR_H, rZ0 - 1, rX1 + 1, FLOOR2 + sc(4), rZ1, M.quoinDark);
+  box(g, rX0 - sc(2), FLOOR2 + sc(3), rZ0 - sc(2), rX1 + sc(2), FLOOR2 + sc(6), rZ1, M.cornice);
+  for (let step = 0; step < sc(5); step += 1) {
+    box(g, rX0 - 1 + step, FLOOR2 + sc(7) + step, rZ0 - 1 + step, rX1 + 1 - step, FLOOR2 + sc(7) + step, rZ1, M.copperMain);
   }
-  box(g, rX0 - 1, GRADE + REAR_DOOR_H + 1, rZ0 - 2, rX1 + 1, GRADE + REAR_DOOR_H + 3, rZ0 - 1, C.ironDark);
+  box(g, rX0 - 1, GRADE + REAR_DOOR_H + 1, rZ0 - sc(2), rX1 + 1, GRADE + REAR_DOOR_H + sc(3), rZ0 - 1, M.ironDark);
 
-  clear(g, CX - REAR_DOOR_HW, GRADE, rZ0 - 3, CX + REAR_DOOR_HW, GRADE + REAR_DOOR_H - 1, PLAN_C + 8);
+  const rearPortico = wallFrame(g, 'rear', rZ0);
+  steppedPier(rearPortico, {
+    center: rX0 + 4,
+    base: GRADE,
+    spring: FLOOR2,
+    half: 3,
+    stone: M.pilaster,
+    trim: M.cornice,
+  });
+  steppedPier(rearPortico, {
+    center: rX1 - 4,
+    base: GRADE,
+    spring: FLOOR2,
+    half: 3,
+    stone: M.pilaster,
+    trim: M.cornice,
+  });
+
+  clear(g, CX - REAR_DOOR_HW, GRADE, rZ0 - sc(4), CX + REAR_DOOR_HW, GRADE + REAR_DOOR_H - 1, PLAN_C + sc(8));
 
   clothSpecs.push({
     vx: CX,
-    vy: GRADE + REAR_DOOR_H + 3,
-    vz: rZ0 - 3,
-    wM: r4(24 * VS),
-    hM: r4(8 * VS),
+    vy: GRADE + REAR_DOOR_H + sc(3),
+    vz: rZ0 - sc(3),
+    wM: r4(sc(24) * VS),
+    hM: r4(sc(8) * VS),
     rot: [-0.38, Math.PI, 0],
     tint: C.awningB,
     pin: 'top',
@@ -538,22 +598,22 @@ function buildFrontAndRearPorticos(g, clothSpecs) {
   });
 }
 
-function buildFourFacadeReliefAndWindows(g, glassSpecs) {
+function buildFourFacadeReliefAndWindows(g, glassSpecs, M) {
   const addBarredWindowZ = (wx, wy, wz, wHalf, hTotal, dirZ) => {
-    const zIn = dirZ > 0 ? wz - 4 : wz + 4;
+    const zIn = dirZ > 0 ? wz - sc(4) : wz + sc(4);
     const zMin = Math.min(zIn, wz);
     const zMax = Math.max(zIn, wz);
     clear(g, wx - wHalf, wy, zMin, wx + wHalf, wy + hTotal, zMax);
-    box(g, wx - wHalf - 2, wy - 2, wz + (dirZ > 0 ? -1 : -2), wx + wHalf + 2, wy - 1, wz + (dirZ > 0 ? 2 : 1), C.cornice);
-    box(g, wx - wHalf - 2, wy + hTotal + 1, wz + (dirZ > 0 ? -1 : -2), wx + wHalf + 2, wy + hTotal + 3, wz + (dirZ > 0 ? 2 : 1), C.quoinDark);
-    for (let bx = wx - wHalf + 2; bx <= wx + wHalf - 2; bx += 3) {
-      box(g, bx, wy, wz, bx, wy + hTotal, wz, C.ironDark);
+    box(g, wx - wHalf - sc(2), wy - sc(2), wz + (dirZ > 0 ? -1 : -sc(2)), wx + wHalf + sc(2), wy - 1, wz + (dirZ > 0 ? sc(2) : 1), M.cornice);
+    box(g, wx - wHalf - sc(2), wy + hTotal + 1, wz + (dirZ > 0 ? -1 : -sc(2)), wx + wHalf + sc(2), wy + hTotal + sc(3), wz + (dirZ > 0 ? sc(2) : 1), M.quoinDark);
+    for (let bx = wx - wHalf + sc(2); bx <= wx + wHalf - sc(2); bx += sc(3)) {
+      box(g, bx, wy, wz, bx, wy + hTotal, wz, M.ironDark);
     }
-    box(g, wx - wHalf, wy + Math.floor(hTotal * 0.5), wz, wx + wHalf, wy + Math.floor(hTotal * 0.5), wz, C.ironDark);
+    box(g, wx - wHalf, wy + Math.floor(hTotal * 0.5), wz, wx + wHalf, wy + Math.floor(hTotal * 0.5), wz, M.ironDark);
     glassSpecs.push({
       vx: wx,
       vy: wy + hTotal * 0.5,
-      vz: dirZ > 0 ? wz - 2 : wz + 2,
+      vz: dirZ > 0 ? wz - sc(2) : wz + sc(2),
       wVox: wHalf * 2,
       hVox: hTotal,
       rotY: dirZ > 0 ? 0 : Math.PI,
@@ -562,18 +622,18 @@ function buildFourFacadeReliefAndWindows(g, glassSpecs) {
   };
 
   const addBarredWindowX = (wx, wy, wz, wHalf, hTotal, dirX) => {
-    const xIn = dirX > 0 ? wx - 4 : wx + 4;
+    const xIn = dirX > 0 ? wx - sc(4) : wx + sc(4);
     const xMin = Math.min(xIn, wx);
     const xMax = Math.max(xIn, wx);
     clear(g, xMin, wy, wz - wHalf, xMax, wy + hTotal, wz + wHalf);
-    box(g, wx + (dirX > 0 ? -1 : -2), wy - 2, wz - wHalf - 2, wx + (dirX > 0 ? 2 : 1), wy - 1, wz + wHalf + 2, C.cornice);
-    box(g, wx + (dirX > 0 ? -1 : -2), wy + hTotal + 1, wz - wHalf - 2, wx + (dirX > 0 ? 2 : 1), wy + hTotal + 3, wz + wHalf + 2, C.quoinDark);
-    for (let bz = wz - wHalf + 2; bz <= wz + wHalf - 2; bz += 3) {
-      box(g, wx, wy, bz, wx, wy + hTotal, bz, C.ironDark);
+    box(g, wx + (dirX > 0 ? -1 : -sc(2)), wy - sc(2), wz - wHalf - sc(2), wx + (dirX > 0 ? sc(2) : 1), wy - 1, wz + wHalf + sc(2), M.cornice);
+    box(g, wx + (dirX > 0 ? -1 : -sc(2)), wy + hTotal + 1, wz - wHalf - sc(2), wx + (dirX > 0 ? sc(2) : 1), wy + hTotal + sc(3), wz + wHalf + sc(2), M.quoinDark);
+    for (let bz = wz - wHalf + sc(2); bz <= wz + wHalf - sc(2); bz += sc(3)) {
+      box(g, wx, wy, bz, wx, wy + hTotal, bz, M.ironDark);
     }
-    box(g, wx, wy + Math.floor(hTotal * 0.5), wz - wHalf, wx, wy + Math.floor(hTotal * 0.5), wz + wHalf, C.ironDark);
+    box(g, wx, wy + Math.floor(hTotal * 0.5), wz - wHalf, wx, wy + Math.floor(hTotal * 0.5), wz + wHalf, M.ironDark);
     glassSpecs.push({
-      vx: dirX > 0 ? wx - 2 : wx + 2,
+      vx: dirX > 0 ? wx - sc(2) : wx + sc(2),
       vy: wy + hTotal * 0.5,
       vz: wz,
       wVox: wHalf * 2,
@@ -583,148 +643,149 @@ function buildFourFacadeReliefAndWindows(g, glassSpecs) {
     });
   };
 
-  for (const wx of [PLAN_A + 28, PLAN_B - 28]) {
-    addBarredWindowZ(wx, GRADE + 10, PLAN_D, 6, 14, 1);
-    addBarredWindowZ(wx, FLOOR2 + 12, PLAN_D - 1, 5, 16, 1);
-    box(g, wx - 11, GRADE, PLAN_D, wx - 9, PLATE, PLAN_D + 2, C.pilaster);
-    box(g, wx + 9, GRADE, PLAN_D, wx + 11, PLATE, PLAN_D + 2, C.pilaster);
+  for (const wx of [PLAN_A + sc(28), PLAN_B - sc(28)]) {
+    addBarredWindowZ(wx, GRADE + sc(10), PLAN_D, sc(6), sc(14), 1);
+    addBarredWindowZ(wx, FLOOR2 + sc(12), PLAN_D - 1, sc(5), sc(16), 1);
+    box(g, wx - sc(11), GRADE, PLAN_D, wx - sc(9), PLATE, PLAN_D + sc(2), M.pilaster);
+    box(g, wx + sc(9), GRADE, PLAN_D, wx + sc(11), PLATE, PLAN_D + sc(2), M.pilaster);
   }
 
-  for (const wx of [PLAN_A + 28, PLAN_B - 28]) {
-    addBarredWindowZ(wx, GRADE + 10, PLAN_C, 6, 14, -1);
-    addBarredWindowZ(wx, FLOOR2 + 12, PLAN_C + 1, 5, 16, -1);
-    box(g, wx - 11, GRADE, PLAN_C - 2, wx - 9, PLATE, PLAN_C, C.pilaster);
-    box(g, wx + 9, GRADE, PLAN_C - 2, wx + 11, PLATE, PLAN_C, C.pilaster);
+  for (const wx of [PLAN_A + sc(28), PLAN_B - sc(28)]) {
+    addBarredWindowZ(wx, GRADE + sc(10), PLAN_C, sc(6), sc(14), -1);
+    addBarredWindowZ(wx, FLOOR2 + sc(12), PLAN_C + 1, sc(5), sc(16), -1);
+    box(g, wx - sc(11), GRADE, PLAN_C - sc(2), wx - sc(9), PLATE, PLAN_C, M.pilaster);
+    box(g, wx + sc(9), GRADE, PLAN_C - sc(2), wx + sc(11), PLATE, PLAN_C, M.pilaster);
   }
-  addBarredWindowZ(CX, FLOOR2 + 16, PLAN_C + 1, 8, 12, -1);
+  addBarredWindowZ(CX, FLOOR2 + sc(16), PLAN_C + 1, sc(8), sc(12), -1);
 
-  const sideZCenters = [PLAN_C + 26, CZ, PLAN_D - 26];
+  const sideZCenters = [PLAN_C + sc(26), CZ, PLAN_D - sc(26)];
   for (const side of [-1, 1]) {
     const wx = side < 0 ? PLAN_A : PLAN_B;
     const wx2 = side < 0 ? PLAN_A + 1 : PLAN_B - 1;
-    for (const pz of [PLAN_C + 44, PLAN_D - 44]) {
-      box(g, wx + (side < 0 ? -4 : 0), 0, pz - 3, wx + (side < 0 ? 0 : 4), GRADE + 6, pz + 3, C.plinthB);
-      box(g, wx + (side < 0 ? -3 : 0), GRADE + 7, pz - 2, wx + (side < 0 ? 0 : 3), PLATE, pz + 2, C.pilaster);
-      box(g, wx + (side < 0 ? -4 : 3), FLOOR2 + 6, pz - 2, wx + (side < 0 ? -3 : 4), FLOOR2 + 10, pz + 2, C.ironDark);
+    for (const pz of [PLAN_C + sc(44), PLAN_D - sc(44)]) {
+      box(g, wx + (side < 0 ? -sc(4) : 0), 0, pz - sc(3), wx + (side < 0 ? 0 : sc(4)), GRADE + sc(6), pz + sc(3), M.plinthB);
+      box(g, wx + (side < 0 ? -sc(3) : 0), GRADE + sc(7), pz - sc(2), wx + (side < 0 ? 0 : sc(3)), PLATE, pz + sc(2), M.pilaster);
+      box(g, wx + (side < 0 ? -sc(4) : sc(3)), FLOOR2 + sc(6), pz - sc(2), wx + (side < 0 ? -sc(3) : sc(4)), FLOOR2 + sc(10), pz + sc(2), M.ironDark);
     }
     for (const wz of sideZCenters) {
-      addBarredWindowX(wx, GRADE + 12, wz, 6, 13, side);
-      addBarredWindowX(wx2, FLOOR2 + 13, wz, 5, 14, side);
+      addBarredWindowX(wx, GRADE + sc(12), wz, sc(6), sc(13), side);
+      addBarredWindowX(wx2, FLOOR2 + sc(13), wz, sc(5), sc(14), side);
     }
   }
 
-  box(g, PLAN_A - 8, 0, CZ - 6, PLAN_A, GRADE + 10, CZ + 6, C.plinthA);
-  box(g, PLAN_A - 7, GRADE + 11, CZ - 5, PLAN_A, PLATE + 24, CZ + 5, C.quoinDark);
-  box(g, PLAN_A - 8, PLATE + 23, CZ - 6, PLAN_A + 1, PLATE + 25, CZ + 6, C.cornice);
-  box(g, PLAN_A - 6, PLATE + 26, CZ - 4, PLAN_A - 1, PLATE + 30, CZ + 4, C.ironDark);
+  box(g, PLAN_A - sc(8), 0, CZ - sc(6), PLAN_A, GRADE + sc(10), CZ + sc(6), M.plinthA);
+  box(g, PLAN_A - sc(7), GRADE + sc(11), CZ - sc(5), PLAN_A, PLATE + sc(24), CZ + sc(5), M.quoinDark);
+  box(g, PLAN_A - sc(8), PLATE + sc(23), CZ - sc(6), PLAN_A + 1, PLATE + sc(25), CZ + sc(6), M.cornice);
+  box(g, PLAN_A - sc(6), PLATE + sc(26), CZ - sc(4), PLAN_A - 1, PLATE + sc(30), CZ + sc(4), M.ironDark);
 
-  box(g, PLAN_B, 0, CZ - 10, PLAN_B + 5, GRADE + 20, CZ + 10, C.plinthB);
-  box(g, PLAN_B + 1, GRADE + 21, CZ - 10, PLAN_B + 5, GRADE + 23, CZ + 10, C.copperMain);
-  box(g, PLAN_B, FLOOR2 + 18, CZ - 2, PLAN_B + 8, FLOOR2 + 20, CZ + 2, C.ironDark);
+  box(g, PLAN_B, 0, CZ - sc(10), PLAN_B + sc(5), GRADE + sc(20), CZ + sc(10), M.plinthB);
+  box(g, PLAN_B + 1, GRADE + sc(21), CZ - sc(10), PLAN_B + sc(5), GRADE + sc(23), CZ + sc(10), M.copperMain);
+  box(g, PLAN_B, FLOOR2 + sc(18), CZ - sc(2), PLAN_B + sc(8), FLOOR2 + sc(20), CZ + sc(2), M.ironDark);
 }
 
-function buildCopperCladRoofAndCupola(g, glassSpecs) {
-  const roofSteps = 32;
+function buildCopperCladRoofAndCupola(g, glassSpecs, M) {
+  const roofSteps = sc(32);
   for (let s = 0; s < roofSteps; s += 1) {
-    const y = PLATE + 2 + s;
+    const y = PLATE + sc(2) + s;
     const inset = Math.floor(s * 1.15);
-    const x0 = PLAN_A - 2 + inset;
-    const x1 = PLAN_B + 2 - inset;
-    const z0 = PLAN_C - 2 + inset;
-    const z1 = PLAN_D + 2 - inset;
-    if (x1 - x0 < 12 || z1 - z0 < 12) break;
-    const col = s % 6 === 0 ? C.copperDark : (s % 6 === 3 ? C.copperLight : C.copperMain);
-    box(g, x0, y, z0, x1, y, z0 + 2, col);
-    box(g, x0, y, z1 - 2, x1, y, z1, col);
-    box(g, x0, y, z0, x0 + 2, y, z1, col);
-    box(g, x1 - 2, y, z0, x1, y, z1, col);
-    if (s % 2 === 0 && s < roofSteps - 4) {
-      for (let rx = x0 + 6; rx <= x1 - 6; rx += 14) {
+    const x0 = PLAN_A - sc(2) + inset;
+    const x1 = PLAN_B + sc(2) - inset;
+    const z0 = PLAN_C - sc(2) + inset;
+    const z1 = PLAN_D + sc(2) - inset;
+    if (x1 - x0 < sc(12) || z1 - z0 < sc(12)) break;
+    const col = s % 8 === 0 ? M.copperDark : (s % 8 === 4 ? M.copperLight : M.copperMain);
+    box(g, x0, y, z0, x1, y, z0 + sc(2), col);
+    box(g, x0, y, z1 - sc(2), x1, y, z1, col);
+    box(g, x0, y, z0, x0 + sc(2), y, z1, col);
+    box(g, x1 - sc(2), y, z0, x1, y, z1, col);
+    if (s % 2 === 0 && s < roofSteps - sc(4)) {
+      for (let rx = x0 + sc(6); rx <= x1 - sc(6); rx += sc(14)) {
         box(g, rx, y, z0 - 1, rx, y, z0, C.copperSeam);
         box(g, rx, y, z1, rx, y, z1 + 1, C.copperSeam);
       }
     }
   }
 
-  const deckY = PLATE + 34;
-  box(g, PLAN_A + 34, deckY, PLAN_C + 34, PLAN_B - 34, deckY + 1, PLAN_D - 34, C.copperDark);
-  box(g, PLAN_A + 33, deckY + 1, PLAN_C + 33, PLAN_B - 33, deckY + 2, PLAN_C + 34, C.bronzeMid);
-  box(g, PLAN_A + 33, deckY + 1, PLAN_D - 34, PLAN_B - 33, deckY + 2, PLAN_D - 33, C.bronzeMid);
-  box(g, PLAN_A + 33, deckY + 1, PLAN_C + 33, PLAN_A + 34, deckY + 2, PLAN_D - 33, C.bronzeMid);
-  box(g, PLAN_B - 34, deckY + 1, PLAN_C + 33, PLAN_B - 33, deckY + 2, PLAN_D - 33, C.bronzeMid);
+  const deckY = PLATE + sc(34);
+  box(g, PLAN_A + sc(34), deckY, PLAN_C + sc(34), PLAN_B - sc(34), deckY + 1, PLAN_D - sc(34), M.copperDark);
+  box(g, PLAN_A + sc(33), deckY + 1, PLAN_C + sc(33), PLAN_B - sc(33), deckY + sc(2), PLAN_C + sc(34), M.bronzeMid);
+  box(g, PLAN_A + sc(33), deckY + 1, PLAN_D - sc(34), PLAN_B - sc(33), deckY + sc(2), PLAN_D - sc(33), M.bronzeMid);
+  box(g, PLAN_A + sc(33), deckY + 1, PLAN_C + sc(33), PLAN_A + sc(34), deckY + sc(2), PLAN_D - sc(33), M.bronzeMid);
+  box(g, PLAN_B - sc(34), deckY + 1, PLAN_C + sc(33), PLAN_B - sc(33), deckY + sc(2), PLAN_D - sc(33), M.bronzeMid);
 
-  const cX0 = CX - 20;
-  const cX1 = CX + 20;
-  const cZ0 = CZ - 12;
-  const cZ1 = CZ + 12;
+  const cX0 = CX - sc(20);
+  const cX1 = CX + sc(20);
+  const cZ0 = CZ - sc(12);
+  const cZ1 = CZ + sc(12);
   for (const [px, pz] of [[cX0, cZ0], [cX1, cZ0], [cX0, cZ1], [cX1, cZ1], [CX, cZ0], [CX, cZ1]]) {
-    box(g, px - 1, deckY + 2, pz - 1, px + 1, deckY + 12, pz + 1, C.ironDark);
+    box(g, px - 1, deckY + sc(2), pz - 1, px + 1, deckY + sc(12), pz + 1, M.ironDark);
   }
-  for (let s = 0; s < 7; s += 1) {
-    box(g, cX0 - 1 + s * 2, deckY + 13 + s, cZ0 - 1 + s, cX1 + 1 - s * 2, deckY + 13 + s, cZ1 + 1 - s, C.copperMain);
+  for (let s = 0; s < sc(7); s += 1) {
+    box(g, cX0 - 1 + s * 2, deckY + sc(13) + s, cZ0 - 1 + s, cX1 + 1 - s * 2, deckY + sc(13) + s, cZ1 + 1 - s, M.copperMain);
   }
-  box(g, CX - 1, deckY + 20, CZ - 1, CX + 1, deckY + 25, CZ + 1, C.bronzeBright);
+  box(g, CX - 1, deckY + sc(20), CZ - 1, CX + 1, Math.min(DIM_Y - 1, deckY + sc(25)), CZ + 1, M.bronzeBright);
 
   for (const dirZ of [-1, 1]) {
     glassSpecs.push({
       vx: CX,
-      vy: deckY + 7,
+      vy: deckY + sc(7),
       vz: dirZ > 0 ? cZ1 : cZ0,
-      wVox: 34,
-      hVox: 8,
+      wVox: sc(34),
+      hVox: sc(8),
       rotY: dirZ > 0 ? 0 : Math.PI,
       tint: 0xa6c4cf,
     });
   }
 
-  box(g, CX - 10, PLATE + 4, PLAN_D - 10, CX + 10, PLATE + 22, PLAN_D + 2, C.quoinDark);
-  clear(g, CX - 6, PLATE + 6, PLAN_D - 6, CX + 6, PLATE + 17, PLAN_D + 3);
-  for (let s = 0; s < 6; s += 1) {
-    box(g, CX - 11 + s * 2, PLATE + 22 + s, PLAN_D - 11, CX + 11 - s * 2, PLATE + 22 + s, PLAN_D + 4, C.copperMain);
+  box(g, CX - sc(10), PLATE + sc(4), PLAN_D - sc(10), CX + sc(10), PLATE + sc(22), PLAN_D + sc(2), M.quoinDark);
+  clear(g, CX - sc(6), PLATE + sc(6), PLAN_D - sc(6), CX + sc(6), PLATE + sc(17), PLAN_D + sc(3));
+  for (let s = 0; s < sc(6); s += 1) {
+    box(g, CX - sc(11) + s * 2, PLATE + sc(22) + s, PLAN_D - sc(11), CX + sc(11) - s * 2, PLATE + sc(22) + s, PLAN_D + sc(4), M.copperMain);
   }
 }
 
-function buildKineticMechanisms(g) {
-  // 1. `supply_vault_front_door`: Armored vault door leaf hinged open inside left portal jamb
+function buildKineticMechanisms(g, M) {
+  // 1. `supply_vault_front_door`
   const doorMat = 'supply_vault_front_door';
-  const dX0 = CX - MAIN_DOOR_HW - 3;
+  const dX0 = CX - MAIN_DOOR_HW - sc(3);
   const dX1 = CX - MAIN_DOOR_HW - 1;
-  const dZ0 = PLAN_D - 22;
-  const dZ1 = PLAN_D - 3;
-  box(g, dX0, GRADE + 1, dZ0, dX1, GRADE + 34, dZ1, C.ironDark, doorMat);
-  for (const by of [GRADE + 5, GRADE + 17, GRADE + 29]) {
-    box(g, dX0, by, dZ0, dX1 + 1, by + 2, dZ1, C.bronzeMid, doorMat);
+  const dZ0 = PLAN_D - sc(22);
+  const dZ1 = PLAN_D - sc(3);
+  box(g, dX0, GRADE + 1, dZ0, dX1, GRADE + sc(34), dZ1, M.ironDark, doorMat);
+  for (const by of [GRADE + sc(5), GRADE + sc(17), GRADE + sc(29)]) {
+    box(g, dX0, by, dZ0, dX1 + 1, by + sc(2), dZ1, M.bronzeMid, doorMat);
   }
-  box(g, dX0 - 1, GRADE + 2, dZ1 - 2, dX1 + 1, GRADE + 33, dZ1, C.ironMid, doorMat);
+  box(g, dX0 - 1, GRADE + sc(2), dZ1 - sc(2), dX1 + 1, GRADE + sc(33), dZ1, M.ironMid, doorMat);
 
-  // 2. `supply_vault_lock_wheel`: Heavy spoked bronze vault lock wheel on inward face of door leaf
+  // 2. `supply_vault_lock_wheel`
   const wheelMat = 'supply_vault_lock_wheel';
-  const wX = dX1 + 2;
-  const wCy = GRADE + 18;
-  const wCz = PLAN_D - 13;
-  box(g, dX1 + 1, wCy - 1, wCz - 1, wX + 1, wCy + 1, wCz + 1, C.bronzeBright, wheelMat);
-  for (let dy = -5; dy <= 5; dy += 1) {
-    for (let dz = -5; dz <= 5; dz += 1) {
+  const wX = dX1 + sc(2);
+  const wCy = GRADE + sc(18);
+  const wCz = PLAN_D - sc(13);
+  box(g, dX1 + 1, wCy - 1, wCz - 1, wX + 1, wCy + 1, wCz + 1, M.bronzeBright, wheelMat);
+  const wr = sc(5);
+  for (let dy = -wr; dy <= wr; dy += 1) {
+    for (let dz = -wr; dz <= wr; dz += 1) {
       const dist = Math.hypot(dy, dz);
-      if (dist >= 3.8 && dist <= 5.2) {
-        box(g, wX, wCy + dy, wCz + dz, wX + 1, wCy + dy, wCz + dz, C.bronzeBright, wheelMat);
+      if (dist >= wr * 0.72 && dist <= wr * 1.04) {
+        box(g, wX, wCy + dy, wCz + dz, wX + 1, wCy + dy, wCz + dz, M.bronzeBright, wheelMat);
       }
     }
   }
-  box(g, wX, wCy - 4, wCz, wX, wCy + 4, wCz, C.bronzeMid, wheelMat);
-  box(g, wX, wCy, wCz - 4, wX, wCy, wCz + 4, C.bronzeMid, wheelMat);
+  box(g, wX, wCy - wr + 1, wCz, wX, wCy + wr - 1, wCz, M.bronzeMid, wheelMat);
+  box(g, wX, wCy, wCz - wr + 1, wX, wCy, wCz + wr - 1, M.bronzeMid, wheelMat);
 
-  // 3. `supply_vault_hoist_boom`: Roof freight hoist gantry boom & hanging bronze pulley block
+  // 3. `supply_vault_hoist_boom`
   const hoistMat = 'supply_vault_hoist_boom';
-  const hY = PLATE + 14;
-  box(g, CX - 1, hY, PLAN_D - 4, CX + 1, hY + 2, PLAN_D + 16, C.ironDark, hoistMat);
-  for (let i = 0; i < 8; i += 1) {
-    box(g, CX - 1, hY - 8 + i, PLAN_D + 2 + i, CX + 1, hY - 7 + i, PLAN_D + 3 + i, C.ironMid, hoistMat);
+  const hY = PLATE + sc(14);
+  box(g, CX - 1, hY, PLAN_D - sc(4), CX + 1, hY + sc(2), PLAN_D + sc(16), M.ironDark, hoistMat);
+  for (let i = 0; i < sc(8); i += 1) {
+    box(g, CX - 1, hY - sc(8) + i, PLAN_D + sc(2) + i, CX + 1, hY - sc(7) + i, PLAN_D + sc(3) + i, M.ironMid, hoistMat);
   }
-  box(g, CX - 2, hY - 3, PLAN_D + 12, CX + 2, hY + 1, PLAN_D + 15, C.bronzeMid, hoistMat);
-  box(g, CX, hY - 11, PLAN_D + 13, CX, hY - 4, PLAN_D + 14, C.ironRivet, hoistMat);
-  box(g, CX - 2, hY - 15, PLAN_D + 12, CX + 2, hY - 12, PLAN_D + 15, C.bronzeBright, hoistMat);
-  box(g, CX - 1, hY - 18, PLAN_D + 13, CX + 1, hY - 16, PLAN_D + 14, C.ironDark, hoistMat);
+  box(g, CX - sc(2), hY - sc(3), PLAN_D + sc(12), CX + sc(2), hY + 1, PLAN_D + sc(15), M.bronzeMid, hoistMat);
+  box(g, CX, hY - sc(11), PLAN_D + sc(13), CX + 1, hY - sc(4), PLAN_D + sc(14), C.ironRivet, hoistMat);
+  box(g, CX - sc(2), hY - sc(15), PLAN_D + sc(12), CX + sc(2), hY - sc(12), PLAN_D + sc(15), M.bronzeBright, hoistMat);
+  box(g, CX - 1, hY - sc(18), PLAN_D + sc(13), CX + 1, hY - sc(16), PLAN_D + sc(14), M.ironDark, hoistMat);
 }
 
 function measureOffsets(g) {
@@ -834,40 +895,38 @@ function bindNamedKineticNodes(handle, kineticParts) {
 export function build(id = entryId, ctx = {}) {
   const lod = ctx?.lod ?? ctx?.lodLevel ?? 0;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const M = createMaterials();
   const glassSpecs = [];
   const clothSpecs = [];
 
-  buildFoundationAndShell(g);
-  buildCornerBastionsAndButtresses(g);
-  buildFrontAndRearPorticos(g, clothSpecs);
-  buildFourFacadeReliefAndWindows(g, glassSpecs);
-  // Continuous LOD0/LOD1-walkable L-staircase in NE quadrant (rise=2, run=4, width=12, 23 steps: 6 -> 52)
-  // Flight A: East wall (x=144..155), South->North z=115..52 (16 steps, topY=8..38)
-  clear(g, 142, FLOOR2 - 3, 34, 156, PLATE - 4, 117);
+  buildFoundationAndShell(g, M);
+  buildCornerBastionsAndButtresses(g, M);
+  buildFrontAndRearPorticos(g, clothSpecs, M);
+  buildFourFacadeReliefAndWindows(g, glassSpecs, M);
+  // Continuous walkable L-staircase in NE quadrant
+  clear(g, sc(142), FLOOR2 - sc(3), sc(34), sc(156), PLATE - sc(4), sc(117));
   for (let s = 0; s < 16; s += 1) {
-    const zHi = 115 - s * 4;
-    const zLo = zHi - 3;
-    const yTop = GRADE + 2 + s * 2;
-    const yBot = Math.max(GRADE - 2, yTop - 4);
-    clear(g, 142, yTop, zLo, 156, PLATE - 4, zHi);
-    box(g, 144, yBot, zLo, 155, yTop - 1, zHi, C.timberPlank);
+    const zHi = sc(115 - s * 4);
+    const zLo = sc(111 - s * 4);
+    const yTop = GRADE + sc(2 + s * 2);
+    const yBot = Math.max(GRADE - sc(2), yTop - sc(4));
+    clear(g, sc(142), yTop, zLo, sc(156), PLATE - sc(4), zHi);
+    box(g, sc(144), yBot, zLo, sc(155), yTop - 1, zHi, M.timberPlank);
   }
-  // NE corner mid-landing (x=142..155, z=36..51, topY=38)
-  clear(g, 142, 38, 34, 156, PLATE - 4, 51);
-  box(g, 142, 35, 36, 155, 37, 51, C.timberPlank);
-  box(g, 154, GRADE, 36, 155, 34, 37, C.timberDark);
-  // Flight B: North wall (z=36..47), East->West x=141..114 (7 steps, topY=40..52)
-  clear(g, 114, FLOOR2 - 3, 34, 141, PLATE - 4, 49);
+  clear(g, sc(142), sc(38), sc(34), sc(156), PLATE - sc(4), sc(51));
+  box(g, sc(142), sc(35), sc(36), sc(155), sc(37), sc(51), M.timberPlank);
+  box(g, sc(154), GRADE, sc(36), sc(155), sc(34), sc(37), M.timberDark);
+  clear(g, sc(114), FLOOR2 - sc(3), sc(34), sc(141), PLATE - sc(4), sc(49));
   for (let s = 0; s < 7; s += 1) {
-    const xHi = 141 - s * 4;
-    const xLo = xHi - 3;
-    const yTop = 40 + s * 2;
-    const yBot = yTop - 4;
-    clear(g, xLo, yTop, 34, xHi, PLATE - 4, 49);
-    box(g, xLo, yBot, 36, xHi, yTop - 1, 47, C.timberPlank);
+    const xHi = sc(141 - s * 4);
+    const xLo = sc(137 - s * 4);
+    const yTop = sc(40 + s * 2);
+    const yBot = yTop - sc(4);
+    clear(g, xLo, yTop, sc(34), xHi, PLATE - sc(4), sc(49));
+    box(g, xLo, yBot, sc(36), xHi, yTop - 1, sc(47), M.timberPlank);
   }
-  buildCopperCladRoofAndCupola(g, glassSpecs);
-  buildKineticMechanisms(g);
+  buildCopperCladRoofAndCupola(g, glassSpecs, M);
+  buildKineticMechanisms(g, M);
 
   const { offX, offY, offZ } = measureOffsets(g);
   const mX = (vx) => r4((vx + 0.5) * VS + offX);
@@ -904,7 +963,7 @@ export function build(id = entryId, ctx = {}) {
       node: 'supply_vault_lock_wheel',
       mode: 'rotate',
       axis: Object.freeze([1, 0, 0]),
-      pivot: Object.freeze([mX(CX - MAIN_DOOR_HW + 1), mY(GRADE + 18), mZ(PLAN_D - 13)]),
+      pivot: Object.freeze([mX(CX - MAIN_DOOR_HW + 1), mY(GRADE + sc(18)), mZ(PLAN_D - sc(13))]),
       amplitude: 6.2832,
       speed: 1.2,
     }),
@@ -912,7 +971,7 @@ export function build(id = entryId, ctx = {}) {
       node: 'supply_vault_hoist_boom',
       mode: 'oscillate',
       axis: Object.freeze([0, 1, 0]),
-      pivot: Object.freeze([mX(CX), mY(PLATE + 14), mZ(PLAN_D + 2)]),
+      pivot: Object.freeze([mX(CX), mY(PLATE + sc(14)), mZ(PLAN_D + sc(2))]),
       amplitude: 0.32,
       speed: 0.85,
     }),
@@ -921,7 +980,7 @@ export function build(id = entryId, ctx = {}) {
       mode: 'actuator',
       travel: 'rotate',
       axis: Object.freeze([0, 1, 0]),
-      pivot: Object.freeze([mX(CX - MAIN_DOOR_HW - 2), mY(GRADE + 1), mZ(PLAN_D - 3)]),
+      pivot: Object.freeze([mX(CX - MAIN_DOOR_HW - sc(2)), mY(GRADE + 1), mZ(PLAN_D - sc(3))]),
       amplitude: 0.45,
       speed: 0.75,
     }),

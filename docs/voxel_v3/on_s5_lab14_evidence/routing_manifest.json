@@ -1,0 +1,31 @@
+{
+  "wave": "LAB14",
+  "track": "D",
+  "baselineRef": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "entries": [
+    {
+      "id": "c1_settle_landmark_roadside_wayfarer_pavilion",
+      "relPath": "src/content/packs/settlement_layouts/la12_roadside_wayfarer_pavilion.js",
+      "packDir": "src/content/packs/settlement_layouts",
+      "note": "补浮雕+补paint"
+    },
+    {
+      "id": "c1_settle_landmark_stepped_plaza_fountain_obelisk",
+      "relPath": "src/content/packs/settlement_layouts/la12_stepped_plaza_fountain_obelisk.js",
+      "packDir": "src/content/packs/settlement_layouts",
+      "note": "补浮雕+补paint"
+    },
+    {
+      "id": "c1_settle_landmark_three_arch_stone_bridge",
+      "relPath": "src/content/packs/settlement_layouts/la12_three_arch_stone_bridge.js",
+      "packDir": "src/content/packs/settlement_layouts",
+      "note": "补paint"
+    },
+    {
+      "id": "c1_settle_landmark_twin_tower_barbican_gatehouse",
+      "relPath": "src/content/packs/settlement_layouts/la12_twin_tower_barbican_gatehouse.js",
+      "packDir": "src/content/packs/settlement_layouts",
+      "note": "补paint"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "wave": "P6F05",
+  "track": "C",
+  "baselineRef": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "entries": [
+    {
+      "id": "c9_sig_relic_tidal_silver_watch",
+      "relPath": "src/content/packs/wardrobe/signature_relics_and_garments/p6f_c9_sig_relic_tidal_silver_watch.js",
+      "packDir": "src/content/packs/wardrobe/signature_relics_and_garments",
+      "note": "relic"
+    },
+    {
+      "id": "c11_col_giltframe_seascape_oil",
+      "relPath": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p6f_c11_col_giltframe_seascape_oil.js",
+      "packDir": "src/content/packs/relics_artifacts/music_arts_and_collectibles",
+      "note": "relic"
+    },
+    {
+      "id": "c4_cw_quest_unsealing_the_sunken_chronograph",
+      "relPath": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p6f_c4_cw_quest_unsealing_the_sunken_chronograph.js",
+      "packDir": "src/content/packs/cultures/clockwork_grand_orrery_foundry",
+      "note": "prop"
+    },
+    {
+      "id": "c11_sty_unbroken_wax_home_letter",
+      "relPath": "src/content/packs/quests_factions/living_world_story_props_and_clues/p6f_c11_sty_unbroken_wax_home_letter.js",
+      "packDir": "src/content/packs/quests_factions/living_world_story_props_and_clues",
+      "note": "prop"
+    }
+  ]
+}

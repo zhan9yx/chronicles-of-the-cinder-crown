@@ -1,0 +1,94 @@
+{
+  "wave": "P6B13",
+  "track": "A",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c10_frm_grain_sunning_stone_yard",
+      "wave": "P6B13",
+      "track": "A",
+      "relPath": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/p6b_c10_frm_grain_sunning_stone_yard.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.018,
+        "lod0Verts": 57948,
+        "lod1Verts": 17252,
+        "colors": 4447,
+        "sizeM": [
+          2.088,
+          0.954,
+          1.584
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c10_urb_irongrate_storm_drain",
+      "wave": "P6B13",
+      "track": "A",
+      "relPath": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p6b_c10_urb_irongrate_storm_drain.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.012,
+        "lod0Verts": 32212,
+        "lod1Verts": 11604,
+        "colors": 1346,
+        "sizeM": [
+          1.248,
+          0.516,
+          0.912
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_enc_bridge_toll_post",
+      "wave": "P6B13",
+      "track": "A",
+      "relPath": "src/content/packs/quests_factions/random_encounters_and_copy_audit/p6b_c6_enc_bridge_toll_post.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.024,
+        "lod0Verts": 25456,
+        "lod1Verts": 11772,
+        "colors": 2043,
+        "sizeM": [
+          2.952,
+          2.16,
+          1.368
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_enc_collapsed_mine",
+      "wave": "P6B13",
+      "track": "A",
+      "relPath": "src/content/packs/quests_factions/random_encounters_and_copy_audit/p6b_c6_enc_collapsed_mine.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.024,
+        "lod0Verts": 147968,
+        "lod1Verts": 41576,
+        "colors": 4214,
+        "sizeM": [
+          2.808,
+          2.04,
+          1.776
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "wave": "P6B11",
+  "track": "A",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c8_lnd_cliff_wild_beehive",
+      "wave": "P6B11",
+      "track": "A",
+      "relPath": "src/content/packs/biomes/random_biome_landmarks/p6b_c8_lnd_cliff_wild_beehive.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.016,
+        "lod0Verts": 45280,
+        "lod1Verts": 15700,
+        "colors": 3237,
+        "sizeM": [
+          1.104,
+          1.536,
+          0.928
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_lnd_snowridge_wayfinder_cairn",
+      "wave": "P6B11",
+      "track": "A",
+      "relPath": "src/content/packs/biomes/random_biome_landmarks/p6b_c8_lnd_snowridge_wayfinder_cairn.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.016,
+        "lod0Verts": 48108,
+        "lod1Verts": 15672,
+        "colors": 2569,
+        "sizeM": [
+          1.328,
+          1.984,
+          1.28
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_lnd_alpine_shepherd_fold",
+      "wave": "P6B11",
+      "track": "A",
+      "relPath": "src/content/packs/biomes/random_biome_landmarks/p6b_c8_lnd_alpine_shepherd_fold.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.022,
+        "lod0Verts": 23496,
+        "lod1Verts": 10448,
+        "colors": 1831,
+        "sizeM": [
+          1.914,
+          1.496,
+          1.65
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_str_sundial_shadow_altar",
+      "wave": "P6B11",
+      "track": "A",
+      "relPath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p6b_c8_str_sundial_shadow_altar.js",
+      "pass": true,
+      "metrics": {
+        "vs": 0.01,
+        "lod0Verts": 61464,
+        "lod1Verts": 19216,
+        "colors": 2934,
+        "sizeM": [
+          0.89,
+          1,
+          0.89
+        ],
+        "minY": 0
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

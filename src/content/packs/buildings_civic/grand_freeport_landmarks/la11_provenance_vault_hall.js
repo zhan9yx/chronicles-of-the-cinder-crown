@@ -17,7 +17,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_fpt_provenance_vault_hall';
@@ -60,6 +61,7 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   name: '传世铭刻展馆',
   nameEn: 'Vaulted Hall of Provenance Rotunda',
@@ -129,39 +131,39 @@ function verdigrisDomePainter(baseHex) {
 function createPalette(lodLevel = 0) {
   const coarse = lodLevel >= 1;
   return {
-    plinthBase: coarse ? 0x5c554b : stoneBand(0x5c554b, 0x4f4940, 40, 56),
-    plinthMid: coarse ? 0x70685c : stoneBand(0x70685c, 0x61594e, 40, 56),
-    plinthTrim: 0x8a8072,
-    tideMoss: coarse ? 0x496339 : (x, y, z) => (((x + z) >> 4) & 1 ? 0x496339 : 0x5e7d4b),
+    plinthBase: coarse ? 0x5c554b : paint('ashlar', 0x5c554b), // dressed_plinth_base
+    plinthMid: coarse ? 0x70685c : paint('ashlar', 0x70685c), // dressed_plinth_mid
+    plinthTrim: 0x8a8072, // stone_plinth_trim
+    tideMoss: coarse ? 0x496339 : paint('plaster', 0x496339), // coastal_tide_moss
 
-    limestoneWall: coarse ? 0xe3d6be : stoneBand(0xe3d6be, 0xd4c5aa, 44, 60),
-    limestoneShade: coarse ? 0xcbbba0 : stoneBand(0xcbbba0, 0xbdae91, 44, 60),
-    limestoneDeep: 0xa39478,
-    pilasterStone: 0xede2cd,
-    corniceTrim: 0xf5ecdc,
-    quoinDark: 0x7d7160,
-    quoinLight: 0x998b77,
+    limestoneWall: coarse ? 0xe3d6be : paint('ashlar', 0xe3d6be), // rotunda_limestone_wall
+    limestoneShade: coarse ? 0xcbbba0 : paint('ashlar', 0xcbbba0), // shaded_limestone_wall
+    limestoneDeep: 0xa39478, // recessed_limestone
+    pilasterStone: 0xede2cd, // fluted_pilaster_stone
+    corniceTrim: 0xf5ecdc, // molded_cornice_trim
+    quoinDark: 0x7d7160, // corner_quoin_dark
+    quoinLight: 0x998b77, // corner_quoin_light
 
-    steleSlate: 0x3b4048,
-    steleEdge: 0x525863,
-    marbleLight: 0xeae2d2,
-    marbleVeined: 0xcfc3ae,
-    velvetCrimson: 0x7d2429,
-    velvetTrim: 0x9e3238,
-    walnutDark: 0x4d3320,
-    walnutPlank: 0x785337,
-    walnutLight: 0x966b49,
+    steleSlate: coarse ? 0x3b4048 : paint('ashlar', 0x3b4048), // inscribed_stele_slate
+    steleEdge: 0x525863, // chamfered_stele_edge
+    marbleLight: 0xeae2d2, // polished_marble_floor
+    marbleVeined: 0xcfc3ae, // veined_marble_inlay
+    velvetCrimson: 0x7d2429, // exhibition_velvet_crimson
+    velvetTrim: 0x9e3238, // velvet_border_trim
+    walnutDark: 0x4d3320, // dark_walnut_joinery
+    walnutPlank: coarse ? 0x785337 : paint('timber', 0x785337), // walnut_gallery_plank
+    walnutLight: 0x966b49, // walnut_railing
 
-    copperDome: verdigrisDomePainter(0x4b8779, lodLevel),
-    copperDark: 0x38695d,
-    copperLight: 0x62a191,
+    copperDome: 0x4b8779, // verdigris_copper_dome
+    copperDark: 0x38695d, // shaded_verdigris_rib
+    copperLight: coarse ? 0x62a191 : paint('tile', 0x62a191), // sunlit_verdigris_panel
 
-    bronzeDark: 0x5c4327,
-    bronzeMid: 0x8c6738,
-    giltGold: 0xd4ad52,
-    giltBright: 0xe6c36a,
-    lampWarm: 0xffe4a8,
-    lampCore: 0xfff3cf,
+    bronzeDark: 0x5c4327, // aged_bronze_trim
+    bronzeMid: 0x8c6738, // cast_bronze_inlay
+    giltGold: 0xd4ad52, // gilt_brass_accent
+    giltBright: 0xe6c36a, // bright_gilt_finial
+    lampWarm: 0xffe4a8, // emissive_lamp_warm
+    lampCore: 0xfff3cf, // emissive_lamp_core
   };
 }
 

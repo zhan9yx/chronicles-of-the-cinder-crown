@@ -1,5 +1,5 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_dws_str_star_refraction_plinth';
 
@@ -25,13 +25,13 @@ const PLATE = 94;
 const PALETTE = Object.freeze({
   nightSlateDark: 0x1d2336,
   nightSlateMid: 0x2f3954,
-  nightSlateLight: 0x4b587a,
+  nightSlateLight: paint('ashlar', 0x4b587a),
   starMarbleMid: 0xa6b0c2,
-  starMarbleLight: 0xd0d8e6,
+  starMarbleLight: paint('ashlar', 0xd0d8e6),
   starMarbleIvory: 0xebeef5,
-  bronzeDark: 0x6b532b,
-  bronzeBright: 0xd9ae52,
-  gildedTrim: 0xf0c969,
+  bronzeDark: paint('metal', 0x6b532b),
+  bronzeBright: paint('metal', 0xd9ae52),
+  gildedTrim: paint('metal', 0xf0c969),
   clothDeepBlue: 0x192852,
   clothRoyalBlue: 0x2b4580,
   clothGoldTrim: 0xdbb356,

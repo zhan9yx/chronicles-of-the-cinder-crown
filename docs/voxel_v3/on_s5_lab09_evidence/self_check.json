@@ -1,0 +1,44 @@
+{
+  "wave": "LAB09",
+  "track": "D",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c6_lab_boss_bronze_gate",
+      "relPath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/la36_boss_bronze_gate.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/la36_boss_bronze_gate.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c6_lab_campfire_supply_niche",
+      "relPath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/la36_campfire_supply_niche.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "usesCoarsePaint": true,
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/la36_campfire_supply_niche.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c6_lab_portcullis_lift_gate",
+      "relPath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/la36_portcullis_lift_gate.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/la36_portcullis_lift_gate.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c6_lab_relief_vault_corridor",
+      "relPath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/la36_relief_vault_corridor.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "usesCoarsePaint": true,
+      "regressionOut": "  WARN  [vertices_over_warn_cap]: LOD0 vertices 338304 exceed target cap 335000 |   WARN  [colors_below_floor]: Unique vertex colors 1989 below recommended floor 2000"
+    }
+  ]
+}

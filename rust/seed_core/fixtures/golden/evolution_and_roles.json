@@ -1,0 +1,169 @@
+{
+  "baselineSha": "9be5610e20ac4fd4dc69bfbba74590eb731916d0",
+  "cases": [
+    {
+      "caseId": "role_tier0_fallback_none",
+      "expected": {
+        "legacyRole": "DPS",
+        "ok": true,
+        "roleId": "none",
+        "tags": []
+      },
+      "input": {
+        "roll": 0.1,
+        "speciesId": "boarfolk",
+        "tier": 0
+      }
+    },
+    {
+      "caseId": "role_tier1_orthogonal_archer_and_warrior",
+      "expected": {
+        "rollHigh": {
+          "legacyRole": "DPS",
+          "ok": true,
+          "roleId": "warrior",
+          "tags": []
+        },
+        "rollLow": {
+          "legacyRole": "DPS",
+          "ok": true,
+          "roleId": "archer",
+          "tags": []
+        }
+      },
+      "input": {
+        "rolls": [
+          0.1,
+          0.9
+        ],
+        "speciesId": "boarfolk",
+        "tier": 1
+      }
+    },
+    {
+      "caseId": "role_tier3_tags_permit_and_solitary_bear",
+      "expected": {
+        "bear": {
+          "legacyRole": "DPS",
+          "ok": true,
+          "roleId": "none",
+          "tags": []
+        },
+        "boarFull": {
+          "legacyRole": "DPS",
+          "ok": true,
+          "roleId": "archer",
+          "tags": [
+            "commander",
+            "tactician"
+          ]
+        },
+        "boarNoPermit": {
+          "legacyRole": "DPS",
+          "ok": true,
+          "roleId": "archer",
+          "tags": [
+            "tactician"
+          ]
+        }
+      },
+      "input": {
+        "speciesIds": [
+          "boarfolk",
+          "mossback_bear"
+        ],
+        "tier": 3
+      }
+    },
+    {
+      "caseId": "role_policy_reject_unknown_role",
+      "expected": {
+        "issueCodes": [
+          "unknown_role"
+        ],
+        "issuePaths": [
+          "pools[0].entries[0].roleId"
+        ],
+        "name": "TypeError"
+      },
+      "input": {
+        "invalidPoolRoleId": "nonexistent_role"
+      }
+    },
+    {
+      "caseId": "evolution_naming_permit_gap_and_allow",
+      "expected": {
+        "allowed": {
+          "canEvolve": true,
+          "candidateEdgeIds": [
+            "lizardfolk_to_dragonkin_naming"
+          ],
+          "ok": true,
+          "reason": null
+        },
+        "denied": {
+          "canEvolve": false,
+          "gapReasons": [
+            "missing_naming_permit",
+            "naming_quota_exhausted"
+          ],
+          "ok": true,
+          "reason": "conditions_not_met"
+        }
+      },
+      "input": {
+        "day": 5,
+        "edgeId": "lizardfolk_to_dragonkin_naming",
+        "trigger": "naming"
+      }
+    },
+    {
+      "caseId": "evolution_dag_cycle_rejected",
+      "expected": {
+        "code": "cycle",
+        "name": "RangeError"
+      },
+      "input": {
+        "cycle": [
+          "node_a",
+          "node_b",
+          "node_a"
+        ]
+      }
+    },
+    {
+      "caseId": "evolution_tx_reject_unauth_and_commit_authorized",
+      "expected": {
+        "authorizedCommit": {
+          "committedRevision": 1,
+          "idempotentReplay": false,
+          "nextBrokenParts": [
+            "tail_drake"
+          ],
+          "nextEquippedIds": [
+            "inst_spear_01"
+          ],
+          "nextFamilyId": "dragonkin",
+          "nextForm": "base",
+          "nextSpeciesId": "dragonkin",
+          "nextUnequippedIds": [
+            "inst_shield_02"
+          ],
+          "ok": true,
+          "remainingCatalyst": 1
+        },
+        "noAuthorizerPreview": {
+          "ok": false,
+          "reason": "missing_naming_authorizer"
+        }
+      },
+      "input": {
+        "commandId": "cmd_golden_evo_01",
+        "edgeId": "lizardfolk_to_dragonkin_naming",
+        "initialCatalyst": 2
+      }
+    }
+  ],
+  "module": "evolution_and_roles",
+  "status": "recorded"
+}

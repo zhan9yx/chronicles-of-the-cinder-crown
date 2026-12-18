@@ -29,7 +29,7 @@
  * smooth Three.js primitives, zero fake `emissive_glass` voxels, zero baked water voxels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c10_run_sunken_stairwell_mouth';
@@ -218,39 +218,58 @@ const PAL = Object.freeze({
   glassDusty: 0x7ea8bd,
 });
 
+// Semantic material surface craft (1-voxel native sampling):
+// stone_masonry: bluestone*, sandstone*, abyssStone; foliage_moss: moss*, vineDark; forged_metal: bronzePatina, goldAged
+const SURF = Object.freeze({
+  bluestoneDeep: paint('ashlar', PAL.bluestoneDeep),
+  bluestoneMid: paint('ashlar', PAL.bluestoneMid),
+  bluestoneAshlar: paint('ashlar', PAL.bluestoneAshlar),
+  bluestoneLight: paint('ashlar', PAL.bluestoneLight),
+  sandstoneDark: paint('ashlar', PAL.sandstoneDark),
+  sandstoneMid: paint('ashlar', PAL.sandstoneMid),
+  sandstoneLight: paint('ashlar', PAL.sandstoneLight),
+  abyssStone: paint('ashlar', PAL.abyssStone),
+  mossDark: paint('fur', PAL.mossDark),
+  mossMid: paint('fur', PAL.mossMid),
+  mossBright: paint('fur', PAL.mossBright),
+  vineDark: paint('fur', PAL.vineDark),
+  bronzePatina: paint('metal', PAL.bronzePatina),
+  goldAged: paint('metal', PAL.goldAged),
+});
+
 function weatheredBluestone(x, y, z) {
-  const m = (x * 7 + y * 13 + z * 11) % 14;
-  if (m === 0 && y <= 52) return PAL.mossMid;
-  if (m === 1 && y >= 54) return PAL.mossBright;
+  const m = (x * 7 + y * 13 + z * 11) % 15;
+  if (m === 0 && y <= 52) return SURF.mossMid(x, y, z);
+  if (m === 1 && y >= 54) return SURF.mossBright(x, y, z);
   const h = ((x >> 2) + (y >> 1) + (z >> 2)) % 3;
-  if (h === 0) return PAL.bluestoneMid;
-  if (h === 1) return PAL.bluestoneAshlar;
-  return PAL.bluestoneLight;
+  if (h === 0) return SURF.bluestoneMid(x, y, z);
+  if (h === 1) return SURF.bluestoneAshlar(x, y, z);
+  return SURF.bluestoneLight(x, y, z);
 }
 
 function vineFoliage(x, y, z) {
   const h = (x * 5 + y * 11 + z * 7) % 3;
-  if (h === 0) return PAL.vineDark;
-  if (h === 1) return PAL.mossMid;
-  return PAL.mossBright;
+  if (h === 0) return SURF.vineDark(x, y, z);
+  if (h === 1) return SURF.mossMid(x, y, z);
+  return SURF.mossBright(x, y, z);
 }
 
 /**
  * 1. Deep Solid Bluestone Bedrock Foundation (`minY = -1.0m`) & Dry Stair-Foot Drainage Trough.
  */
 function buildFoundation(g) {
-  g.box(8, 0, 8, DIM_X - 8, 11, DIM_Z - 8, PAL.bluestoneDeep);
+  g.box(8, 0, 8, DIM_X - 8, 11, DIM_Z - 8, SURF.bluestoneDeep);
   g.box(8, 12, 8, DIM_X - 8, 15, DIM_Z - 8, weatheredBluestone);
-  g.box(10, 16, 10, DIM_X - 10, 17, DIM_Z - 10, PAL.sandstoneDark);
+  g.box(10, 16, 10, DIM_X - 10, 17, DIM_Z - 10, SURF.sandstoneDark);
   g.box(12, 18, 12, DIM_X - 12, 18, DIM_Z - 12, (x, y, z) =>
-    (((x >> 2) + (z >> 2)) & 1) === 0 ? PAL.bluestoneAshlar : PAL.bluestoneMid
+    (((x >> 2) + (z >> 2)) & 1) === 0 ? SURF.bluestoneAshlar(x, y, z) : SURF.bluestoneMid(x, y, z)
   );
 
   // Dry-carved stair-foot seepage drainage trough (`ZERO static water voxels`)
   g.clear(52, 14, 44, 108, 18, 52);
   // Verdigris bronze drainage floor grates spanning the trough cleanly (`100% 6-connected`)
   for (let gx = 56; gx <= 104; gx += 8) {
-    g.box(gx, 18, 44, gx + 1, 18, 52, PAL.bronzePatina, MAT_METAL);
+    g.box(gx, 18, 44, gx + 1, 18, 52, SURF.bronzePatina, MAT_METAL);
   }
 }
 
@@ -266,76 +285,76 @@ function buildStairwellEnclosureAndPortal(g, frames, isLod1, panesRaw, clothRaw)
   g.box(PLAN_B - 5, 18, PLAN_C, PLAN_B, PLATE, PLAN_D, weatheredBluestone);
 
   // Battered sandstone plinth (`y = 18..28`), mid stringcourse (`y = 56..60`) & cornice (`y = 98..104`)
-  g.box(PLAN_A - 3, 18, PLAN_C - 3, PLAN_B + 3, 28, PLAN_D + 3, PAL.bluestoneMid);
-  g.box(PLAN_A - 2, 56, PLAN_C - 2, PLAN_B + 2, 60, PLAN_D + 2, PAL.sandstoneMid);
-  g.box(PLAN_A - 3, 98, PLAN_C - 3, PLAN_B + 3, 104, PLAN_D + 3, PAL.sandstoneLight);
+  g.box(PLAN_A - 3, 18, PLAN_C - 3, PLAN_B + 3, 28, PLAN_D + 3, SURF.bluestoneMid);
+  g.box(PLAN_A - 2, 56, PLAN_C - 2, PLAN_B + 2, 60, PLAN_D + 2, SURF.sandstoneMid);
+  g.box(PLAN_A - 3, 98, PLAN_C - 3, PLAN_B + 3, 104, PLAN_D + 3, SURF.sandstoneLight);
 
   // Hollow out the sunken stairwell court & upper terrace gallery
   g.clear(PLAN_A + 6, 19, PLAN_C + 6, PLAN_B - 6, PLATE - 1, PLAN_D - 6);
 
   // Four-sided `steppedPier` counterfort buttresses
   for (const cx of [25, 50, 110, 135]) {
-    steppedPier(frames.front, { center: cx, base: 18, spring: 98, half: 4, stone: PAL.sandstoneMid, trim: PAL.bluestoneDeep });
-    steppedPier(frames.rear, { center: cx, base: 18, spring: 98, half: 4, stone: PAL.sandstoneMid, trim: PAL.bluestoneDeep });
+    steppedPier(frames.front, { center: cx, base: 18, spring: 98, half: 4, stone: SURF.sandstoneMid, trim: SURF.bluestoneDeep });
+    steppedPier(frames.rear, { center: cx, base: 18, spring: 98, half: 4, stone: SURF.sandstoneMid, trim: SURF.bluestoneDeep });
   }
   for (const cz of [28, 64, 100, 136]) {
-    steppedPier(frames.left, { center: cz, base: 18, spring: 98, half: 4, stone: PAL.sandstoneMid, trim: PAL.bluestoneDeep });
-    steppedPier(frames.right, { center: cz, base: 18, spring: 98, half: 4, stone: PAL.sandstoneMid, trim: PAL.bluestoneDeep });
+    steppedPier(frames.left, { center: cz, base: 18, spring: 98, half: 4, stone: SURF.sandstoneMid, trim: SURF.bluestoneDeep });
+    steppedPier(frames.right, { center: cz, base: 18, spring: 98, half: 4, stone: SURF.sandstoneMid, trim: SURF.bluestoneDeep });
   }
 
   // --- FRONT MONUMENTAL GATEHOUSE PYLONS, WAYSTONE LINTEL & UPPER ARCHED RELIEF ---
   for (const [px0, px1] of [[56, 63], [97, 104]]) {
-    g.box(px0 - 1, 18, PLAN_D, px1 + 1, 30, PLAN_D + 7, PAL.bluestoneMid);
+    g.box(px0 - 1, 18, PLAN_D, px1 + 1, 30, PLAN_D + 7, SURF.bluestoneMid);
     g.box(px0, 31, PLAN_D, px1, 92, PLAN_D + 5, weatheredBluestone);
-    g.box(px0 - 1, 56, PLAN_D, px1 + 1, 61, PLAN_D + 6, PAL.sandstoneLight);
-    g.box(px0 - 1, 93, PLAN_D, px1 + 1, 104, PLAN_D + 6, PAL.sandstoneLight);
+    g.box(px0 - 1, 56, PLAN_D, px1 + 1, 61, PLAN_D + 6, SURF.sandstoneLight);
+    g.box(px0 - 1, 93, PLAN_D, px1 + 1, 104, PLAN_D + 6, SURF.sandstoneLight);
   }
   // Projecting sandstone pediment lintel & glowing cyan waystone crystal emblem above South Portal
-  g.box(55, 58, PLAN_D + 1, 105, 65, PLAN_D + 6, PAL.sandstoneLight);
-  g.box(72, 66, PLAN_D + 1, 88, 86, PLAN_D + 4, PAL.sandstoneMid);
-  g.box(75, 69, PLAN_D + 4, 85, 83, PLAN_D + 5, PAL.bronzePatina, MAT_METAL);
+  g.box(55, 58, PLAN_D + 1, 105, 65, PLAN_D + 6, SURF.sandstoneLight);
+  g.box(72, 66, PLAN_D + 1, 88, 86, PLAN_D + 4, SURF.sandstoneMid);
+  g.box(75, 69, PLAN_D + 4, 85, 83, PLAN_D + 5, SURF.bronzePatina, MAT_METAL);
   g.box(78, 72, PLAN_D + 5, 82, 80, PLAN_D + 6, PAL.waystoneCyan, MAT_LAMP);
-  g.box(64, 88, PLAN_D + 1, 96, 94, PLAN_D + 5, PAL.sandstoneLight);
+  g.box(64, 88, PLAN_D + 1, 96, 94, PLAN_D + 5, SURF.sandstoneLight);
 
   // --- REAR TOMB-PORTAL RELIQUARY MASSIF, NE CHIMNEY BREAST, BLIND NICHES & NW OBELISK RIB ---
   // Projecting central rear reliquary gable rib (`x = 64..96`) with fluted pilasters & stepped hood
-  g.box(62, 18, PLAN_C - 7, 98, 30, PLAN_C, PAL.bluestoneMid);
+  g.box(62, 18, PLAN_C - 7, 98, 30, PLAN_C, SURF.bluestoneMid);
   g.box(64, 31, PLAN_C - 5, 96, 96, PLAN_C, weatheredBluestone);
-  g.box(63, 56, PLAN_C - 6, 97, 61, PLAN_C, PAL.sandstoneLight);
-  g.box(66, 31, PLAN_C - 7, 70, 96, PLAN_C - 5, PAL.sandstoneMid);
-  g.box(90, 31, PLAN_C - 7, 94, 96, PLAN_C - 5, PAL.sandstoneMid);
-  g.box(64, 88, PLAN_C - 7, 96, 94, PLAN_C - 4, PAL.sandstoneLight);
-  g.box(73, 64, PLAN_C - 7, 87, 86, PLAN_C - 4, PAL.sandstoneLight);
+  g.box(63, 56, PLAN_C - 6, 97, 61, PLAN_C, SURF.sandstoneLight);
+  g.box(66, 31, PLAN_C - 7, 70, 96, PLAN_C - 5, SURF.sandstoneMid);
+  g.box(90, 31, PLAN_C - 7, 94, 96, PLAN_C - 5, SURF.sandstoneMid);
+  g.box(64, 88, PLAN_C - 7, 96, 94, PLAN_C - 4, SURF.sandstoneLight);
+  g.box(73, 64, PLAN_C - 7, 87, 86, PLAN_C - 4, SURF.sandstoneLight);
   g.clear(76, 68, PLAN_C - 8, 84, 82, PLAN_C - 4);
-  g.box(78, 71, PLAN_C - 4, 82, 79, PLAN_C - 3, PAL.bronzePatina, MAT_METAL);
+  g.box(78, 71, PLAN_C - 4, 82, 79, PLAN_C - 3, SURF.bronzePatina, MAT_METAL);
   // Projecting NE sentinel chimney breast (`x = 112..128`, flue unobstructed inside at x=118..122, z=26..30)
-  g.box(111, 18, PLAN_C - 7, 129, 30, PLAN_C + 1, PAL.bluestoneMid);
+  g.box(111, 18, PLAN_C - 7, 129, 30, PLAN_C + 1, SURF.bluestoneMid);
   g.box(113, 31, PLAN_C - 5, 127, 104, PLAN_C + 1, weatheredBluestone);
-  g.box(112, 56, PLAN_C - 6, 128, 61, PLAN_C + 1, PAL.sandstoneLight);
-  g.box(112, 78, PLAN_C - 6, 128, 82, PLAN_C + 1, PAL.sandstoneMid);
+  g.box(112, 56, PLAN_C - 6, 128, 61, PLAN_C + 1, SURF.sandstoneLight);
+  g.box(112, 78, PLAN_C - 6, 128, 82, PLAN_C + 1, SURF.sandstoneMid);
   // Projecting NW obelisk buttress rib (`x = 30..46`)
-  g.box(29, 18, PLAN_C - 7, 47, 30, PLAN_C, PAL.bluestoneMid);
-  g.box(31, 31, PLAN_C - 5, 45, 98, PLAN_C, PAL.sandstoneMid);
+  g.box(29, 18, PLAN_C - 7, 47, 30, PLAN_C, SURF.bluestoneMid);
+  g.box(31, 31, PLAN_C - 5, 45, 98, PLAN_C, SURF.sandstoneMid);
   // Recessed funerary blind niches & projecting sandstone hood arches on rear flanks (`x = 54..61` & `99..106`)
   for (const [nx0, nx1] of [[54, 61], [99, 106]]) {
-    g.box(nx0 - 1, 31, PLAN_C - 4, nx1 + 1, 52, PLAN_C, PAL.sandstoneMid);
+    g.box(nx0 - 1, 31, PLAN_C - 4, nx1 + 1, 52, PLAN_C, SURF.sandstoneMid);
     g.clear(nx0 + 1, 34, PLAN_C - 4, nx1 - 1, 49, PLAN_C + 1);
-    g.box(nx0 - 1, 50, PLAN_C - 5, nx1 + 1, 53, PLAN_C - 1, PAL.sandstoneLight);
-    g.box(nx0 - 1, 65, PLAN_C - 4, nx1 + 1, 86, PLAN_C, PAL.sandstoneMid);
+    g.box(nx0 - 1, 50, PLAN_C - 5, nx1 + 1, 53, PLAN_C - 1, SURF.sandstoneLight);
+    g.box(nx0 - 1, 65, PLAN_C - 4, nx1 + 1, 86, PLAN_C, SURF.sandstoneMid);
     g.clear(nx0 + 1, 68, PLAN_C - 4, nx1 - 1, 83, PLAN_C + 1);
-    g.box(nx0 - 1, 84, PLAN_C - 5, nx1 + 1, 87, PLAN_C - 1, PAL.sandstoneLight);
+    g.box(nx0 - 1, 84, PLAN_C - 5, nx1 + 1, 87, PLAN_C - 1, SURF.sandstoneLight);
   }
   // Additional rear mid-lower sandstone dentil course (`y = 38..40`)
-  g.box(PLAN_A - 2, 38, PLAN_C - 4, PLAN_B + 2, 40, PLAN_C, PAL.sandstoneDark);
+  g.box(PLAN_A - 2, 38, PLAN_C - 4, PLAN_B + 2, 40, PLAN_C, SURF.sandstoneDark);
 
   // Dense projecting sandstone cornice corbels along all 4 facades (`y = 88..98`)
   for (let cx = 28; cx <= 132; cx += 10) {
-    g.box(cx - 2, 88, PLAN_D + 1, cx + 2, 98, PLAN_D + 5, PAL.sandstoneLight);
-    g.box(cx - 2, 88, PLAN_C - 6, cx + 2, 98, PLAN_C - 1, PAL.sandstoneLight);
+    g.box(cx - 2, 88, PLAN_D + 1, cx + 2, 98, PLAN_D + 5, SURF.sandstoneLight);
+    g.box(cx - 2, 88, PLAN_C - 6, cx + 2, 98, PLAN_C - 1, SURF.sandstoneLight);
   }
   for (let cz = 36; cz <= 128; cz += 12) {
-    g.box(PLAN_A - 5, 88, cz - 2, PLAN_A - 1, 98, cz + 2, PAL.sandstoneLight);
-    g.box(PLAN_B + 1, 88, cz - 2, PLAN_B + 5, 98, cz + 2, PAL.sandstoneLight);
+    g.box(PLAN_A - 5, 88, cz - 2, PLAN_A - 1, 98, cz + 2, SURF.sandstoneLight);
+    g.box(PLAN_B + 1, 88, cz - 2, PLAN_B + 5, 98, cz + 2, SURF.sandstoneLight);
   }
 
   // --- SOUTH PORTAL ARCHWAY (`MID_X = 80`) ---
@@ -346,48 +365,48 @@ function buildStairwellEnclosureAndPortal(g, frames, isLod1, panesRaw, clothRaw)
     radius: 15,
     thickness: 4,
     depth: 6,
-    stone: PAL.sandstoneLight,
-    joint: PAL.bluestoneDeep,
-    key: PAL.bronzePatina,
+    stone: SURF.sandstoneLight,
+    joint: SURF.bluestoneDeep,
+    key: SURF.bronzePatina,
   });
 
   // --- INTERIOR SUNKEN BLUESTONE STAIRWELL, RETAINING TERRACES & NORTH CRYPT THRESHOLD ---
   // Left & Right overgrown interior retaining terraces (`y = 19..FLOOR_2_Y`)
   g.box(26, 19, 44, 52, FLOOR_2_Y, 134, weatheredBluestone);
   g.box(108, 19, 44, 134, FLOOR_2_Y, 134, weatheredBluestone);
-  g.box(26, FLOOR_2_Y + 1, 44, 52, FLOOR_2_Y + 2, 134, PAL.mossMid);
-  g.box(108, FLOOR_2_Y + 1, 44, 134, FLOOR_2_Y + 2, 134, PAL.mossMid);
+  g.box(26, FLOOR_2_Y + 1, 44, 52, FLOOR_2_Y + 2, 134, SURF.mossMid);
+  g.box(108, FLOOR_2_Y + 1, 44, 134, FLOOR_2_Y + 2, 134, SURF.mossMid);
   // Carved sandstone parapet curbs flanking the descending stair channel
-  g.box(50, FLOOR_2_Y + 1, 46, 54, FLOOR_2_Y + 7, 132, PAL.sandstoneMid);
-  g.box(106, FLOOR_2_Y + 1, 46, 110, FLOOR_2_Y + 7, 132, PAL.sandstoneMid);
+  g.box(50, FLOOR_2_Y + 1, 46, 54, FLOOR_2_Y + 7, 132, SURF.sandstoneMid);
+  g.box(106, FLOOR_2_Y + 1, 46, 110, FLOOR_2_Y + 7, 132, SURF.sandstoneMid);
 
   // Broad 10-step descending bluestone staircase (`z = 126 -> 58`, `y = 54 -> 18`)
   for (let step = 0; step < 10; step++) {
     const sy = 18 + step * 4;
     const z0 = 58 + step * 7;
     const z1 = z0 + 6;
-    g.box(55, 19, z0, 105, sy, z1, PAL.bluestoneMid);
-    g.box(55, sy + 1, z0, 105, sy + 1, z1, step % 3 === 0 ? PAL.mossMid : PAL.bluestoneLight);
+    g.box(55, 19, z0, 105, sy, z1, SURF.bluestoneMid);
+    g.box(55, sy + 1, z0, 105, sy + 1, z1, step % 3 === 0 ? SURF.mossMid : SURF.bluestoneLight);
   }
   // Clear headroom above the south entry so ground-level entry passes cleanly into the stairwell
   g.clear(64, 19, 128, 96, 56, 139);
 
   // North Crypt Threshold Portal & Glowing Waystone inside the sunken vestibule (`z = 26..36`)
-  g.box(56, 19, 26, 104, 62, 34, PAL.bluestoneDeep);
+  g.box(56, 19, 26, 104, 62, 34, SURF.bluestoneDeep);
   g.clear(66, 19, 28, 94, 50, 36);
-  g.box(68, 19, 26, 92, 48, 28, PAL.abyssStone); // dark sealed subterranean crypt door recess
-  g.box(74, 52, 33, 86, 60, 36, PAL.bronzePatina, MAT_METAL);
+  g.box(68, 19, 26, 92, 48, 28, SURF.abyssStone); // dark sealed subterranean crypt door recess
+  g.box(74, 52, 33, 86, 60, 36, SURF.bronzePatina, MAT_METAL);
   g.box(78, 54, 35, 82, 58, 37, PAL.waystoneCyan, MAT_LAMP);
   // Twin gilded bronze sentinel sconces flanking the sunken crypt mouth
   for (const sx of [60, 100]) {
-    g.box(sx - 2, 19, 34, sx + 2, 46, 38, PAL.sandstoneMid);
-    g.box(sx - 1, 34, 38, sx + 1, 39, 40, PAL.goldAged, MAT_METAL);
+    g.box(sx - 2, 19, 34, sx + 2, 46, 38, SURF.sandstoneMid);
+    g.box(sx - 1, 34, 38, sx + 1, 39, 40, SURF.goldAged, MAT_METAL);
     g.box(sx, 36, 40, sx, 38, 41, PAL.hearthEmber, MAT_LAMP);
   }
 
   // --- NORTHEAST SENTINEL WATCH-HEARTH & TRUE UNOBSTRUCTED CHIMNEY ---
   g.box(114, 18, 22, 126, SENTINEL_FLUE.topY, 34, weatheredBluestone);
-  g.box(113, SENTINEL_FLUE.topY - 2, 21, 127, SENTINEL_FLUE.topY, 35, PAL.sandstoneLight);
+  g.box(113, SENTINEL_FLUE.topY - 2, 21, 127, SENTINEL_FLUE.topY, 35, SURF.sandstoneLight);
   g.clear(117, 20, 28, 123, 32, 36); // open watch-hearth facing south
   g.box(118, 20, 26, 122, 22, 30, PAL.hearthEmber, MAT_LAMP);
 
@@ -398,12 +417,12 @@ function buildStairwellEnclosureAndPortal(g, frames, isLod1, panesRaw, clothRaw)
       const zMax = outwardSign > 0 ? wallPos : wallPos + 4;
       const zOut0 = outwardSign > 0 ? wallPos + 1 : wallPos - 4;
       const zOut1 = outwardSign > 0 ? wallPos + 4 : wallPos - 1;
-      g.box(u0 - 2, y0 - 2, zMin - 1, u1 + 2, y1 + 2, zMax + 1, PAL.sandstoneMid);
-      g.box(u0 - 3, y1 + 1, zOut0, u1 + 3, y1 + 3, zOut1, PAL.sandstoneLight);
-      g.box(u0 - 3, y0 - 3, zOut0, u1 + 3, y0 - 1, zOut1, PAL.sandstoneDark);
+      g.box(u0 - 2, y0 - 2, zMin - 1, u1 + 2, y1 + 2, zMax + 1, SURF.sandstoneMid);
+      g.box(u0 - 3, y1 + 1, zOut0, u1 + 3, y1 + 3, zOut1, SURF.sandstoneLight);
+      g.box(u0 - 3, y0 - 3, zOut0, u1 + 3, y0 - 1, zOut1, SURF.sandstoneDark);
       g.clear(u0, y0, zMin - 2, u1, y1, zMax + 2);
       const um = (u0 + u1) >> 1;
-      g.box(um, y0, wallPos, um, y1, wallPos, PAL.bronzePatina, MAT_METAL);
+      g.box(um, y0, wallPos, um, y1, wallPos, SURF.bronzePatina, MAT_METAL);
       panesRaw.push({
         cx: toX((u0 + u1) * 0.5),
         cy: toY((y0 + y1) * 0.5),
@@ -418,12 +437,12 @@ function buildStairwellEnclosureAndPortal(g, frames, isLod1, panesRaw, clothRaw)
       const xMax = outwardSign > 0 ? wallPos : wallPos + 4;
       const xOut0 = outwardSign > 0 ? wallPos + 1 : wallPos - 4;
       const xOut1 = outwardSign > 0 ? wallPos + 4 : wallPos - 1;
-      g.box(xMin - 1, y0 - 2, u0 - 2, xMax + 1, y1 + 2, u1 + 2, PAL.sandstoneMid);
-      g.box(xOut0, y1 + 1, u0 - 3, xOut1, y1 + 3, u1 + 3, PAL.sandstoneLight);
-      g.box(xOut0, y0 - 3, u0 - 3, xOut1, y0 - 1, u1 + 3, PAL.sandstoneDark);
+      g.box(xMin - 1, y0 - 2, u0 - 2, xMax + 1, y1 + 2, u1 + 2, SURF.sandstoneMid);
+      g.box(xOut0, y1 + 1, u0 - 3, xOut1, y1 + 3, u1 + 3, SURF.sandstoneLight);
+      g.box(xOut0, y0 - 3, u0 - 3, xOut1, y0 - 1, u1 + 3, SURF.sandstoneDark);
       g.clear(xMin - 2, y0, u0, xMax + 2, y1, u1);
       const um = (u0 + u1) >> 1;
-      g.box(wallPos, y0, um, wallPos, y1, um, PAL.bronzePatina, MAT_METAL);
+      g.box(wallPos, y0, um, wallPos, y1, um, SURF.bronzePatina, MAT_METAL);
       panesRaw.push({
         cx: toX(wallPos + (outwardSign > 0 ? -1.5 : 1.5)),
         cy: toY((y0 + y1) * 0.5),
@@ -474,7 +493,7 @@ function buildStairwellEnclosureAndPortal(g, frames, isLod1, panesRaw, clothRaw)
   for (const [vx, vz, y0, y1] of vineColumns) {
     g.box(vx - 2, y0, vz - 1, vx + 2, y1, vz + 2, vineFoliage);
     if (!isLod1) {
-      g.box(vx - 3, y0 + 16, vz - 1, vx + 3, y0 + 28, vz + 2, PAL.mossBright);
+      g.box(vx - 3, y0 + 16, vz - 1, vx + 3, y0 + 28, vz + 2, SURF.mossBright);
     }
   }
 
@@ -510,9 +529,9 @@ function buildRuinedCrownAndCarveFlue(g) {
     const hNorth = mx < 104 ? 116 : 112;
     const hSouth = mx > 56 && mx < 104 ? 118 : 110;
     g.box(mx, 104, PLAN_C, mx + 7, hNorth, PLAN_C + 5, weatheredBluestone);
-    g.box(mx, hNorth, PLAN_C, mx + 7, hNorth + 1, PLAN_C + 5, PAL.mossMid);
+    g.box(mx, hNorth, PLAN_C, mx + 7, hNorth + 1, PLAN_C + 5, SURF.mossMid);
     g.box(mx, 104, PLAN_D - 5, mx + 7, hSouth, PLAN_D, weatheredBluestone);
-    g.box(mx, hSouth, PLAN_D - 5, mx + 7, hSouth + 1, PLAN_D, PAL.mossMid);
+    g.box(mx, hSouth, PLAN_D - 5, mx + 7, hSouth + 1, PLAN_D, SURF.mossMid);
   }
   for (let mz = PLAN_C; mz <= PLAN_D - 8; mz += 12) {
     const hSide = mz < 92 ? 114 : 110;
@@ -521,16 +540,16 @@ function buildRuinedCrownAndCarveFlue(g) {
   }
 
   // Twin broken ancient obelisk pylons framing the Southwest & Northwest corners
-  g.box(22, 104, 128, 36, 124, 142, PAL.sandstoneMid);
-  g.box(24, 125, 130, 34, 136, 140, PAL.sandstoneLight);
-  g.box(26, 137, 132, 32, 139, 138, PAL.bronzePatina, MAT_METAL);
+  g.box(22, 104, 128, 36, 124, 142, SURF.sandstoneMid);
+  g.box(24, 125, 130, 34, 136, 140, SURF.sandstoneLight);
+  g.box(26, 137, 132, 32, 139, 138, SURF.bronzePatina, MAT_METAL);
 
-  g.box(22, 104, 22, 38, 122, 38, PAL.sandstoneMid);
-  g.box(25, 123, 25, 35, 131, 35, PAL.mossMid);
+  g.box(22, 104, 22, 38, 122, 38, SURF.sandstoneMid);
+  g.box(25, 123, 25, 35, 131, 35, SURF.mossMid);
 
   // Re-assert NE sentinel watch-hearth chimney stack cleanly above parapet
   g.box(114, 100, 22, 126, SENTINEL_FLUE.topY, 34, weatheredBluestone);
-  g.box(113, SENTINEL_FLUE.topY - 2, 21, 127, SENTINEL_FLUE.topY, 35, PAL.sandstoneLight);
+  g.box(113, SENTINEL_FLUE.topY - 2, 21, 127, SENTINEL_FLUE.topY, 35, SURF.sandstoneLight);
 
   // FINAL PASS: Carve the Sentinel Watch-Hearth Flue 100% unobstructed from hearth to open sky!
   g.clear(SENTINEL_FLUE.x0, 23, SENTINEL_FLUE.z0, SENTINEL_FLUE.x1, SENTINEL_FLUE.topY + 4, SENTINEL_FLUE.z1);

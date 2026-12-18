@@ -1,0 +1,31 @@
+{
+  "wave": "LAA21",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c1_rural_shanty_thatch_lean_to_hovel",
+      "relPath": "src/content/packs/buildings_rural/la26_shanty_thatch_lean_to_hovel.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c5_rur_beekeeper_lavender_apiary_cottage",
+      "relPath": "src/content/packs/buildings_rural/la28_rur_beekeeper_lavender_apiary_cottage.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c5_rur_forester_antler_trophy_cabin",
+      "relPath": "src/content/packs/buildings_rural/la28_rur_forester_antler_trophy_cabin.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c1_rural_mistfen_reed_herb_drying_yard",
+      "relPath": "src/content/packs/buildings_rural/la28_rur_mistfen_reed_herb_drying_yard.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

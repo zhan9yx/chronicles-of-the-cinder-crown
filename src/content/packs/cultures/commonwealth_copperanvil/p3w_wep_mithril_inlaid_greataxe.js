@@ -15,7 +15,6 @@
  *    diamond counterweight pommel hammer at the butt.
  */
 
-import * as THREE from 'three';
 import {
   finish,
   grid,
@@ -446,11 +445,33 @@ function sculptGreataxe(g) {
 function alignFloorToZero(handle) {
   const root = handle?.mesh ?? handle?.group ?? handle;
   if (!root || !root.isObject3D) return;
-  root.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(root);
-  if (!box.isEmpty() && Math.abs(box.min.y) > 1e-6) {
-    root.position.y -= box.min.y;
-    root.updateMatrixWorld(true);
+  if (typeof root.updateMatrixWorld === 'function') root.updateMatrixWorld(true);
+  let minY = Infinity;
+  const visit = (node) => {
+    if (!node) return;
+    const pos = node.geometry?.attributes?.position?.array;
+    if (pos && pos.length >= 3) {
+      const e = node.matrixWorld?.elements;
+      if (e && e.length === 16) {
+        const e1 = e[1], e5 = e[5], e9 = e[9], e13 = e[13];
+        for (let i = 0; i < pos.length; i += 3) {
+          const wy = e1 * pos[i] + e5 * pos[i + 1] + e9 * pos[i + 2] + e13;
+          if (wy < minY) minY = wy;
+        }
+      } else {
+        for (let i = 1; i < pos.length; i += 3) {
+          if (pos[i] < minY) minY = pos[i];
+        }
+      }
+    }
+    if (Array.isArray(node.children)) {
+      for (let i = 0; i < node.children.length; i += 1) visit(node.children[i]);
+    }
+  };
+  visit(root);
+  if (Number.isFinite(minY) && Math.abs(minY) > 1e-6 && root.position) {
+    root.position.y -= minY;
+    if (typeof root.updateMatrixWorld === 'function') root.updateMatrixWorld(true);
   }
 }
 

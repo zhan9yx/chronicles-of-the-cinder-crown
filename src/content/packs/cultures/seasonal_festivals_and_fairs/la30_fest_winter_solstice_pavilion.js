@@ -19,7 +19,9 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, timber, tile, brass, forged_metal, emissive_lamp via 1-voxel paint()
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_fest_winter_solstice_pavilion';
 
@@ -254,8 +256,12 @@ function octDist(x, z) {
   return Math.max(dx, dz, (dx + dz) * 0.72);
 }
 
+const PAINT_CRIMSON = paint('timber', PAL.crimson);
+const PAINT_BRASS = paint('metal', PAL.brass);
+const PAINT_OAK = paint('timber', PAL.darkOak);
+
 function stoneFn(base, sx = 12, sy = 8, sz = 12) {
-  return (x, y, z) => blockTone(base, x, y, z, 0.045, sx, sy, sz);
+  return paint('ashlar', base);
 }
 
 const sGranite = stoneFn(PAL.graniteA, 14, 8, 14);
@@ -361,6 +367,13 @@ function buildPillarsScreensGarlandsAndLanterns(g, glassList, clothList) {
     if (isCardinal) {
       const mx = Math.round((p0.x + p1.x) * 0.5);
       const mz = Math.round((p0.z + p1.z) * 0.5);
+      const face = mz > CZ + 20 ? 'front' : mz < CZ - 20 ? 'rear' : mx < CX - 20 ? 'left' : 'right';
+      const plane = (face === 'front' || face === 'rear') ? mz : mx;
+      const centerU = (face === 'front' || face === 'rear') ? CX : CZ;
+      const stamp = wallFrame(g, face, plane);
+      steppedPier(stamp, { center: centerU - 21, base: GRADE, spring: 66, half: 3, stone: PAINT_CRIMSON, trim: PAINT_BRASS });
+      steppedPier(stamp, { center: centerU + 21, base: GRADE, spring: 66, half: 3, stone: PAINT_CRIMSON, trim: PAINT_BRASS });
+      archRing(stamp, { center: centerU, spring: 54, radius: 18, thickness: 3, depth: 3, stone: PAINT_OAK, joint: PAL.crimsonDark, key: PAINT_BRASS });
       fillBox(g, mx, 54, mz, mx, 66, mz, PAL.iron, MAT_METAL);
       fillBox(g, mx - 3, 46, mz - 3, mx + 3, 54, mz + 3, PAL.brass, MAT_METAL);
       fillBox(g, mx - 2, 47, mz - 2, mx + 2, 53, mz + 2, PAL.starGlow, MAT_LAMP);

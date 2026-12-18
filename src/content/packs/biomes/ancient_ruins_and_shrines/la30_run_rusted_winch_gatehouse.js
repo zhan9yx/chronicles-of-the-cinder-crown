@@ -15,7 +15,7 @@
  * - 4 tattered crimson-and-ochre garrison banners (clothParts strictly pin: 'top')
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 const VS = 1 / 16;
@@ -289,17 +289,34 @@ export const interiorMeta = Object.freeze({
   }),
 });
 
+// Semantic material surface craft (1-voxel native sampling):
+// stone_masonry: ashlar*, quoinPale, ditchStone; foliage_moss: moss*; forged_metal: rustIron, castIron, verdigrisBronze; timber_frame: oakOld, plankMoss
+const SURF = Object.freeze({
+  ashlarGrey: paint('ashlar', 0x938d82),
+  ashlarMid: paint('ashlar', 0x7c766c),
+  ashlarDark: paint('ashlar', 0x635f58),
+  quoinPale: paint('ashlar', 0xbcb4a5),
+  ditchStone: paint('ashlar', 0x46524e),
+  mossDark: paint('fur', 0x49733c),
+  mossBright: paint('fur', 0x628a46),
+  rustIron: paint('metal', 0x6c3f2f),
+  castIron: paint('metal', 0x3b3d46),
+  verdigrisBronze: paint('metal', 0x528b76),
+  oakOld: paint('timber', 0x5d3e2a),
+  plankMoss: paint('timber', 0x6e5b3b),
+});
+
 function pickAshlar(y, coarse) {
-  if (coarse) return 0x938d82;
+  if (coarse) return SURF.ashlarGrey;
   const b = Math.floor(y / 6) % 3;
-  if (b === 0) return 0x938d82;
-  if (b === 1) return 0x7c766c;
-  return 0x635f58;
+  if (b === 0) return SURF.ashlarGrey;
+  if (b === 1) return SURF.ashlarMid;
+  return SURF.ashlarDark;
 }
 
 function pickPlinth(y, coarse) {
-  if (coarse) return 0x635f58;
-  return Math.floor(y / 5) % 2 === 0 ? 0x635f58 : 0x46524e;
+  if (coarse) return SURF.ashlarDark;
+  return Math.floor(y / 5) % 2 === 0 ? SURF.ashlarDark : SURF.ditchStone;
 }
 
 function setBox(g, x0, y0, z0, x1, y1, z1, color, key) {
@@ -309,10 +326,11 @@ function setBox(g, x0, y0, z0, x1, y1, z1, color, key) {
   const iy1 = Math.min(H - 1, Math.floor(Math.max(y0, y1)));
   const iz0 = Math.max(0, Math.floor(Math.min(z0, z1)));
   const iz1 = Math.min(D - 1, Math.floor(Math.max(z0, z1)));
+  const isFn = typeof color === 'function';
   for (let y = iy0; y <= iy1; y++) {
     for (let z = iz0; z <= iz1; z++) {
       for (let x = ix0; x <= ix1; x++) {
-        g.set(x, y, z, color, key);
+        g.set(x, y, z, isFn ? color(x, y, z) : color, key);
       }
     }
   }
@@ -345,7 +363,7 @@ function setBandedAshlar(g, x0, y0, z0, x1, y1, z1, coarse) {
     const col = pickAshlar(y, coarse);
     for (let z = iz0; z <= iz1; z++) {
       for (let x = ix0; x <= ix1; x++) {
-        g.set(x, y, z, col, undefined);
+        g.set(x, y, z, typeof col === 'function' ? col(x, y, z) : col, undefined);
       }
     }
   }
@@ -362,7 +380,7 @@ function setBandedPlinth(g, x0, y0, z0, x1, y1, z1, coarse) {
     const col = pickPlinth(y, coarse);
     for (let z = iz0; z <= iz1; z++) {
       for (let x = ix0; x <= ix1; x++) {
-        g.set(x, y, z, col, undefined);
+        g.set(x, y, z, typeof col === 'function' ? col(x, y, z) : col, undefined);
       }
     }
   }
@@ -388,16 +406,16 @@ function addEmbrasureWindow(g, face, plane, uCenter, vBottom, w, h, coarse, glas
   }
 
   // Pale sandstone sill, lintel & bevelled stone jambs
-  stamp(u0 - 2, v0 - 2, -1, u1 + 2, v0, 3, 0xbcb4a5, undefined);
-  stamp(u0 - 2, v1, -1, u1 + 2, v1 + 2, 3, 0xbcb4a5, undefined);
-  stamp(u0 - 2, v0, -1, u0 - 1, v1, 2, 0x7c766c, undefined);
-  stamp(u1 + 1, v0, -1, u1 + 2, v1, 2, 0x7c766c, undefined);
+  stamp(u0 - 2, v0 - 2, -1, u1 + 2, v0, 3, SURF.quoinPale, undefined);
+  stamp(u0 - 2, v1, -1, u1 + 2, v1 + 2, 3, SURF.quoinPale, undefined);
+  stamp(u0 - 2, v0, -1, u0 - 1, v1, 2, SURF.ashlarMid, undefined);
+  stamp(u1 + 1, v0, -1, u1 + 2, v1, 2, SURF.ashlarMid, undefined);
 
   // Rusted iron security bar
   if (!coarse) {
-    stamp(uCenter, v0 + 1, -1, uCenter, v1 - 1, 0, 0x6c3f2f, 'metal');
+    stamp(uCenter, v0 + 1, -1, uCenter, v1 - 1, 0, SURF.rustIron, 'metal');
     const vm = Math.floor((v0 + v1) * 0.5);
-    stamp(u0 + 1, vm, -1, u1 - 1, vm, 0, 0x6c3f2f, 'metal');
+    stamp(u0 + 1, vm, -1, u1 - 1, vm, 0, SURF.rustIron, 'metal');
   }
 
   const paneW = +((w - 1) * VS).toFixed(4);
@@ -453,9 +471,9 @@ function buildGatehouseVoxels(lodLevel) {
 
   // Raised gatehouse platform & mossy stone bank (Y: 16..22)
   setBandedPlinth(g, 10, GROUND_Y, 14, 174, DECK_Y - 1, MOAT_Z0, coarse);
-  setBox(g, 12, DECK_Y - 1, 16, 172, DECK_Y, MOAT_Z0 - 2, 0x7c766c, undefined);
+  setBox(g, 12, DECK_Y - 1, 16, 172, DECK_Y, MOAT_Z0 - 2, SURF.ashlarMid, undefined);
   // Mossy apron along north and outer margins
-  setBox(g, 12, DECK_Y, 15, 172, DECK_Y, 21, 0x49733c, undefined);
+  setBox(g, 12, DECK_Y, 15, 172, DECK_Y, 21, SURF.mossDark, undefined);
   // North stone approach steps
   setBandedPlinth(g, CX - 26, GROUND_Y, 12, CX + 26, DECK_Y - 1, 18, coarse);
 
@@ -468,11 +486,11 @@ function buildGatehouseVoxels(lodLevel) {
 
   // Heavy oak longitudinal stringer beams
   for (const bx of [68, 82, 102, 116]) {
-    setBox(g, bx - 1, DECK_Y - 3, 104, bx + 1, DECK_Y - 1, 147, 0x5d3e2a, 'wood');
+    setBox(g, bx - 1, DECK_Y - 3, 104, bx + 1, DECK_Y - 1, 147, SURF.oakOld, 'wood');
   }
   // Crosswise weathered drawbridge planks with authentic ruin gaps & moss tufts
   for (let pz = 105; pz <= 146; pz += 4) {
-    const col = pz % 8 === 0 ? 0x6e5b3b : 0x5d3e2a;
+    const col = pz % 8 === 0 ? SURF.plankMoss : SURF.oakOld;
     if (pz === 129 || pz === 133) {
       // Partially rotted/broken plank gap on right half
       setBox(g, 66, DECK_Y - 1, pz, 98, DECK_Y, pz + 2, col, 'wood');
@@ -480,13 +498,13 @@ function buildGatehouseVoxels(lodLevel) {
       setBox(g, 66, DECK_Y - 1, pz, 118, DECK_Y, pz + 2, col, 'wood');
     }
     if (!coarse && pz % 12 === 1) {
-      setBox(g, 67, DECK_Y + 1, pz, 71, DECK_Y + 1, pz + 1, 0x49733c, undefined);
-      setBox(g, 113, DECK_Y + 1, pz, 117, DECK_Y + 1, pz + 1, 0x628a46, undefined);
+      setBox(g, 67, DECK_Y + 1, pz, 71, DECK_Y + 1, pz + 1, SURF.mossDark, undefined);
+      setBox(g, 113, DECK_Y + 1, pz, 117, DECK_Y + 1, pz + 1, SURF.mossBright, undefined);
     }
   }
   // Rusted iron hinge straps & side curb rails
-  setBox(g, 66, DECK_Y, 104, 68, DECK_Y + 2, 146, 0x6c3f2f, 'metal');
-  setBox(g, 116, DECK_Y, 104, 118, DECK_Y + 2, 146, 0x6c3f2f, 'metal');
+  setBox(g, 66, DECK_Y, 104, 68, DECK_Y + 2, 146, SURF.rustIron, 'metal');
+  setBox(g, 116, DECK_Y, 104, 118, DECK_Y + 2, 146, SURF.rustIron, 'metal');
 
   // 3. Twin Flanking Fortified Towers (West: X 16..64 intact; East: X 120..168 fractured crown)
   // West Tower battered plinth & hollow shaft (Y: 22..134)
@@ -494,32 +512,32 @@ function buildGatehouseVoxels(lodLevel) {
   setBandedAshlar(g, WT_X0, 35, T_Z0, WT_X1, 134, T_Z1, coarse);
   clearBox(g, WT_X0 + 5, DECK_Y + 1, T_Z0 + 5, WT_X1 - 5, 132, T_Z1 - 5);
   // West Tower 2F oak floor slab
-  setBox(g, WT_X0 + 5, F2_FLOOR_Y, T_Z0 + 5, WT_X1 - 5, F2_FLOOR_Y + 2, T_Z1 - 5, 0x5d3e2a, 'wood');
+  setBox(g, WT_X0 + 5, F2_FLOOR_Y, T_Z0 + 5, WT_X1 - 5, F2_FLOOR_Y + 2, T_Z1 - 5, SURF.oakOld, 'wood');
 
   // West Tower corbelled machicolation parapet & crenellations (Y: 132..148)
   setBandedAshlar(g, WT_X0 - 2, 133, T_Z0 - 2, WT_X1 + 2, 140, T_Z1 + 2, coarse);
   clearBox(g, WT_X0 + 3, 135, T_Z0 + 3, WT_X1 - 3, 142, T_Z1 - 3);
-  setBox(g, WT_X0 + 3, 132, T_Z0 + 3, WT_X1 - 3, 134, T_Z1 - 3, 0x7c766c, undefined);
+  setBox(g, WT_X0 + 3, 132, T_Z0 + 3, WT_X1 - 3, 134, T_Z1 - 3, SURF.ashlarMid, undefined);
   // Machicolation stone corbels around West Tower
   const mStep = coarse ? 12 : 8;
   for (let x = WT_X0; x <= WT_X1; x += mStep) {
-    setBox(g, x, 129, T_Z0 - 2, x + 2, 133, T_Z0, 0x635f58, undefined);
-    setBox(g, x, 129, T_Z1, x + 2, 133, T_Z1 + 2, 0x635f58, undefined);
+    setBox(g, x, 129, T_Z0 - 2, x + 2, 133, T_Z0, SURF.ashlarDark, undefined);
+    setBox(g, x, 129, T_Z1, x + 2, 133, T_Z1 + 2, SURF.ashlarDark, undefined);
   }
   for (let z = T_Z0; z <= T_Z1; z += mStep) {
-    setBox(g, WT_X0 - 2, 129, z, WT_X0, 133, z + 2, 0x635f58, undefined);
-    setBox(g, WT_X1, 129, z, WT_X1 + 2, 133, z + 2, 0x635f58, undefined);
+    setBox(g, WT_X0 - 2, 129, z, WT_X0, 133, z + 2, SURF.ashlarDark, undefined);
+    setBox(g, WT_X1, 129, z, WT_X1 + 2, 133, z + 2, SURF.ashlarDark, undefined);
   }
   // West Tower merlons (with one broken gap on NE corner for ruin character)
   for (let x = WT_X0 - 2; x <= WT_X1 + 2; x += 12) {
-    setBox(g, x, 141, T_Z1, x + 6, 148, T_Z1 + 2, 0x938d82, undefined);
+    setBox(g, x, 141, T_Z1, x + 6, 148, T_Z1 + 2, SURF.ashlarGrey, undefined);
     if (x < WT_X1 - 12) {
-      setBox(g, x, 141, T_Z0 - 2, x + 6, 148, T_Z0, 0x938d82, undefined);
+      setBox(g, x, 141, T_Z0 - 2, x + 6, 148, T_Z0, SURF.ashlarGrey, undefined);
     }
   }
   for (let z = T_Z0 - 2; z <= T_Z1 + 2; z += 12) {
-    setBox(g, WT_X0 - 2, 141, z, WT_X0, 148, z + 6, 0x938d82, undefined);
-    setBox(g, WT_X1, 141, z, WT_X1 + 2, 147, z + 6, 0x938d82, undefined);
+    setBox(g, WT_X0 - 2, 141, z, WT_X0, 148, z + 6, SURF.ashlarGrey, undefined);
+    setBox(g, WT_X1, 141, z, WT_X1 + 2, 147, z + 6, SURF.ashlarGrey, undefined);
   }
 
   // East Tower battered plinth & jagged fractured shaft (Y: 22..130)
@@ -534,13 +552,13 @@ function buildGatehouseVoxels(lodLevel) {
       if (crownY < 128) {
         clearBox(g, x, crownY + 1, z, x, 132, z);
         if (x <= ET_X0 + 4 || x >= ET_X1 - 4 || z <= T_Z0 + 4 || z >= T_Z1 - 4) {
-          g.set(x, crownY, z, (x + z) % 2 === 0 ? 0x49733c : 0x628a46, undefined);
+          g.set(x, crownY, z, (x + z) % 2 === 0 ? SURF.mossDark(x, crownY, z) : SURF.mossBright(x, crownY, z), undefined);
         }
       }
     }
   }
   // East Tower 2F partial ruined floor slab
-  setBox(g, ET_X0 + 5, F2_FLOOR_Y, T_Z0 + 5, ET_X1 - 12, F2_FLOOR_Y + 2, T_Z1 - 16, 0x5d3e2a, 'wood');
+  setBox(g, ET_X0 + 5, F2_FLOOR_Y, T_Z0 + 5, ET_X1 - 12, F2_FLOOR_Y + 2, T_Z1 - 16, SURF.oakOld, 'wood');
 
   // Pale sandstone corner quoins on both towers
   if (!coarse) {
@@ -556,7 +574,7 @@ function buildGatehouseVoxels(lodLevel) {
     ]) {
       const topQ = qx >= ET_X0 ? 96 : 128;
       for (let y = 36; y <= topQ; y += 8) {
-        setBox(g, qx, y, qz, qx + 3, y + 3, qz + 3, 0xbcb4a5, undefined);
+        setBox(g, qx, y, qz, qx + 3, y + 3, qz + 3, SURF.quoinPale, undefined);
       }
     }
   }
@@ -567,22 +585,22 @@ function buildGatehouseVoxels(lodLevel) {
   const leftStamp = wallFrame(g, 'left', WT_X0);
   const rightStamp = wallFrame(g, 'right', ET_X1);
 
-  steppedPier(frontStamp, { center: 24, base: DECK_Y, spring: 108, half: 3, stone: 0x7c766c, trim: 0xbcb4a5 });
-  steppedPier(frontStamp, { center: 56, base: DECK_Y, spring: 108, half: 3, stone: 0x7c766c, trim: 0xbcb4a5 });
-  steppedPier(frontStamp, { center: 128, base: DECK_Y, spring: 96, half: 3, stone: 0x7c766c, trim: 0xbcb4a5 });
-  steppedPier(frontStamp, { center: 160, base: DECK_Y, spring: 88, half: 3, stone: 0x7c766c, trim: 0xbcb4a5 });
+  steppedPier(frontStamp, { center: 24, base: DECK_Y, spring: 108, half: 3, stone: SURF.ashlarMid, trim: SURF.quoinPale });
+  steppedPier(frontStamp, { center: 56, base: DECK_Y, spring: 108, half: 3, stone: SURF.ashlarMid, trim: SURF.quoinPale });
+  steppedPier(frontStamp, { center: 128, base: DECK_Y, spring: 96, half: 3, stone: SURF.ashlarMid, trim: SURF.quoinPale });
+  steppedPier(frontStamp, { center: 160, base: DECK_Y, spring: 88, half: 3, stone: SURF.ashlarMid, trim: SURF.quoinPale });
 
-  steppedPier(rearStamp, { center: 24, base: DECK_Y, spring: 108, half: 3, stone: 0x7c766c, trim: 0xbcb4a5 });
-  steppedPier(rearStamp, { center: 56, base: DECK_Y, spring: 108, half: 3, stone: 0x7c766c, trim: 0xbcb4a5 });
-  steppedPier(rearStamp, { center: 128, base: DECK_Y, spring: 102, half: 3, stone: 0x7c766c, trim: 0xbcb4a5 });
-  steppedPier(rearStamp, { center: 160, base: DECK_Y, spring: 94, half: 3, stone: 0x7c766c, trim: 0xbcb4a5 });
+  steppedPier(rearStamp, { center: 24, base: DECK_Y, spring: 108, half: 3, stone: SURF.ashlarMid, trim: SURF.quoinPale });
+  steppedPier(rearStamp, { center: 56, base: DECK_Y, spring: 108, half: 3, stone: SURF.ashlarMid, trim: SURF.quoinPale });
+  steppedPier(rearStamp, { center: 128, base: DECK_Y, spring: 102, half: 3, stone: SURF.ashlarMid, trim: SURF.quoinPale });
+  steppedPier(rearStamp, { center: 160, base: DECK_Y, spring: 94, half: 3, stone: SURF.ashlarMid, trim: SURF.quoinPale });
 
-  steppedPier(leftStamp, { center: 34, base: DECK_Y, spring: 110, half: 3, stone: 0x7c766c, trim: 0xbcb4a5 });
-  steppedPier(leftStamp, { center: 63, base: DECK_Y, spring: 110, half: 3, stone: 0x7c766c, trim: 0xbcb4a5 });
-  steppedPier(leftStamp, { center: 92, base: DECK_Y, spring: 110, half: 3, stone: 0x7c766c, trim: 0xbcb4a5 });
+  steppedPier(leftStamp, { center: 34, base: DECK_Y, spring: 110, half: 3, stone: SURF.ashlarMid, trim: SURF.quoinPale });
+  steppedPier(leftStamp, { center: 63, base: DECK_Y, spring: 110, half: 3, stone: SURF.ashlarMid, trim: SURF.quoinPale });
+  steppedPier(leftStamp, { center: 92, base: DECK_Y, spring: 110, half: 3, stone: SURF.ashlarMid, trim: SURF.quoinPale });
 
-  steppedPier(rightStamp, { center: 34, base: DECK_Y, spring: 96, half: 3, stone: 0x7c766c, trim: 0xbcb4a5 });
-  steppedPier(rightStamp, { center: 92, base: DECK_Y, spring: 88, half: 3, stone: 0x7c766c, trim: 0xbcb4a5 });
+  steppedPier(rightStamp, { center: 34, base: DECK_Y, spring: 96, half: 3, stone: SURF.ashlarMid, trim: SURF.quoinPale });
+  steppedPier(rightStamp, { center: 92, base: DECK_Y, spring: 88, half: 3, stone: SURF.ashlarMid, trim: SURF.quoinPale });
 
   // Leaded Embrasure Watch Windows on all 4 facades
   addEmbrasureWindow(g, 'front', T_Z1, 40, 46, 8, 16, coarse, glassPanes);
@@ -609,7 +627,7 @@ function buildGatehouseVoxels(lodLevel) {
   setBandedAshlar(g, WT_X1, 72, T_Z0 + 4, ET_X0, 124, T_Z1 - 2, coarse);
   // Carve 2F Winch Chamber interior (open vaulted gallery for the giant winch)
   clearBox(g, WT_X1 + 2, F2_FLOOR_Y + 3, T_Z0 + 10, ET_X0 - 2, 118, T_Z1 - 8);
-  setBox(g, WT_X1 + 1, F2_FLOOR_Y, T_Z0 + 8, ET_X0 - 1, F2_FLOOR_Y + 2, T_Z1 - 6, 0x5d3e2a, 'wood');
+  setBox(g, WT_X1 + 1, F2_FLOOR_Y, T_Z0 + 8, ET_X0 - 1, F2_FLOOR_Y + 2, T_Z1 - 6, SURF.oakOld, 'wood');
 
   // Grand South & North Gate Portals (clear doorway width 3.0m, clear height >= 2.75m)
   const gateSouthStamp = wallFrame(g, 'front', T_Z1 - 2);
@@ -620,9 +638,9 @@ function buildGatehouseVoxels(lodLevel) {
     radius: 24,
     thickness: 4,
     depth: 5,
-    stone: 0xbcb4a5,
-    joint: 0x635f58,
-    key: 0x6c3f2f,
+    stone: SURF.quoinPale,
+    joint: SURF.ashlarDark,
+    key: SURF.rustIron,
   });
   archRing(gateNorthStamp, {
     center: CX,
@@ -630,15 +648,15 @@ function buildGatehouseVoxels(lodLevel) {
     radius: 24,
     thickness: 4,
     depth: 5,
-    stone: 0xbcb4a5,
-    joint: 0x635f58,
-    key: 0x6c3f2f,
+    stone: SURF.quoinPale,
+    joint: SURF.ashlarDark,
+    key: SURF.rustIron,
   });
   // Carve clean vaulted passage through ground floor
   clearBox(g, WT_X1 + 2, DECK_Y + 1, T_Z0 + 2, ET_X0 - 2, 68, T_Z1);
   // Overhead stone vault ribs inside gate passage
   for (const rz of [42, 62, 82]) {
-    setBox(g, WT_X1 + 2, 70, rz - 1, ET_X0 - 2, 73, rz + 1, 0x635f58, undefined);
+    setBox(g, WT_X1 + 2, 70, rz - 1, ET_X0 - 2, 73, rz + 1, SURF.ashlarDark, undefined);
   }
   // Arched viewing/loading window openings on South & North faces of 2F Winch Chamber
   clearBox(g, CX - 14, 86, T_Z1 - 9, CX + 14, 110, T_Z1);
@@ -649,9 +667,9 @@ function buildGatehouseVoxels(lodLevel) {
     radius: 14,
     thickness: 3,
     depth: 4,
-    stone: 0xbcb4a5,
-    joint: 0x635f58,
-    key: 0x6c3f2f,
+    stone: SURF.quoinPale,
+    joint: SURF.ashlarDark,
+    key: SURF.rustIron,
   });
   archRing(gateNorthStamp, {
     center: CX,
@@ -659,42 +677,42 @@ function buildGatehouseVoxels(lodLevel) {
     radius: 14,
     thickness: 3,
     depth: 4,
-    stone: 0xbcb4a5,
-    joint: 0x635f58,
-    key: 0x6c3f2f,
+    stone: SURF.quoinPale,
+    joint: SURF.ashlarDark,
+    key: SURF.rustIron,
   });
 
   // Crenellated machicolation parapet atop central gatehouse (with fractured roof center)
   clearBox(g, CX - 12, 118, T_Z0 + 14, CX + 10, 128, T_Z1 - 12);
   for (let x = WT_X1 + 2; x <= ET_X0 - 6; x += 10) {
     if (x >= CX - 6 && x <= CX + 4) continue;
-    setBox(g, x, 125, T_Z1 - 4, x + 5, 131, T_Z1 - 2, 0x938d82, undefined);
-    setBox(g, x, 125, T_Z0 + 4, x + 5, 131, T_Z0 + 6, 0x938d82, undefined);
+    setBox(g, x, 125, T_Z1 - 4, x + 5, 131, T_Z1 - 2, SURF.ashlarGrey, undefined);
+    setBox(g, x, 125, T_Z0 + 4, x + 5, 131, T_Z0 + 6, SURF.ashlarGrey, undefined);
   }
   // Exposed weathered oak roof rafters across fractured top
   for (let rx = WT_X1 + 6; rx <= ET_X0 - 6; rx += 8) {
-    setBox(g, rx, 119, T_Z0 + 8, rx + 1, 121, T_Z1 - 8, 0x5d3e2a, 'wood');
+    setBox(g, rx, 119, T_Z0 + 8, rx + 1, 121, T_Z1 - 8, SURF.oakOld, 'wood');
   }
 
   // 5. Jammed Rusted Iron Portcullis (raised to Y=66 -> 2.75m clear headroom below!)
   for (let px = WT_X1 + 4; px <= ET_X0 - 4; px += 6) {
-    setBox(g, px, 66, T_Z1 - 6, px + 1, 84, T_Z1 - 5, 0x6c3f2f, 'metal');
+    setBox(g, px, 66, T_Z1 - 6, px + 1, 84, T_Z1 - 5, SURF.rustIron, 'metal');
     // Iron spike tips at bottom of portcullis
-    setBox(g, px, 64, T_Z1 - 6, px, 65, T_Z1 - 5, 0x3b3d46, 'metal');
+    setBox(g, px, 64, T_Z1 - 6, px, 65, T_Z1 - 5, SURF.castIron, 'metal');
   }
   for (const py of [68, 75, 82]) {
-    setBox(g, WT_X1 + 3, py, T_Z1 - 6, ET_X0 - 3, py + 1, T_Z1 - 5, 0x3b3d46, 'metal');
+    setBox(g, WT_X1 + 3, py, T_Z1 - 6, ET_X0 - 3, py + 1, T_Z1 - 5, SURF.castIron, 'metal');
   }
 
   // 6. Monumental Rusted Iron & Oak Gear Winch in 2F Chamber (X: 68..116, Y: 92..100, Z: 58..66)
   // Twin cast-iron & stone winch A-frame stanchions
   for (const sx of [69, 115]) {
-    setBox(g, sx - 2, F2_FLOOR_Y + 3, 56, sx + 2, 102, 68, 0x3b3d46, 'metal');
+    setBox(g, sx - 2, F2_FLOOR_Y + 3, 56, sx + 2, 102, 68, SURF.castIron, 'metal');
   }
   // Main horizontal iron-banded oak winch drum
-  setBox(g, 67, 94, 60, 117, 98, 64, 0x5d3e2a, 'wood');
+  setBox(g, 67, 94, 60, 117, 98, 64, SURF.oakOld, 'wood');
   for (let bx = 76; bx <= 108; bx += 8) {
-    setBox(g, bx, 93, 59, bx + 1, 99, 65, 0x6c3f2f, 'metal');
+    setBox(g, bx, 93, 59, bx + 1, 99, 65, SURF.rustIron, 'metal');
   }
   // Twin massive rusted-iron toothed cogwheels (radius 11 vox)
   for (const gx of [73, 111]) {
@@ -703,16 +721,16 @@ function buildGatehouseVoxels(lodLevel) {
       const a = (i / cSteps) * Math.PI * 2;
       const gy = Math.round(96 + Math.sin(a) * 10);
       const gz = Math.round(62 + Math.cos(a) * 10);
-      setBox(g, gx - 1, gy - 1, gz - 1, gx + 1, gy + 1, gz + 1, 0x6c3f2f, 'metal');
+      setBox(g, gx - 1, gy - 1, gz - 1, gx + 1, gy + 1, gz + 1, SURF.rustIron, 'metal');
       if (i % 2 === 0) {
         const ty = Math.round(96 + Math.sin(a) * 12);
         const tz = Math.round(62 + Math.cos(a) * 12);
-        setBox(g, gx, ty, tz, gx, ty, tz, 0x3b3d46, 'metal');
+        setBox(g, gx, ty, tz, gx, ty, tz, SURF.castIron, 'metal');
       }
     }
     // 4 spokes
-    setBox(g, gx, 86, 61, gx, 106, 63, 0x3b3d46, 'metal');
-    setBox(g, gx, 95, 52, gx, 97, 72, 0x3b3d46, 'metal');
+    setBox(g, gx, 86, 61, gx, 106, 63, SURF.castIron, 'metal');
+    setBox(g, gx, 95, 52, gx, 97, 72, SURF.castIron, 'metal');
   }
   // Diagonal rusted iron drawbridge chains extending from south chain-ports to drawbridge curbs
   for (const cx of [70, 114]) {
@@ -722,7 +740,7 @@ function buildGatehouseVoxels(lodLevel) {
       const cy = Math.round(84 - t * 1.45);
       const cz = Math.round(T_Z1 + t * 0.95);
       if (cy >= DECK_Y + 1 && cz <= 144) {
-        setBox(g, cx - 1, cy, cz, cx, cy + 1, cz + 1, 0x6c3f2f, 'metal');
+        setBox(g, cx - 1, cy, cz, cx, cy + 1, cz + 1, SURF.rustIron, 'metal');
       }
     }
   }
@@ -730,10 +748,10 @@ function buildGatehouseVoxels(lodLevel) {
   // 7. East Tower 1F Guardroom Hearth & Continuous Hollow-Flue Chimney
   setBandedPlinth(g, CHIM_X0, GROUND_Y, CHIM_Z0, CHIM_X1, 66, CHIM_Z1, coarse);
   setBandedAshlar(g, CHIM_X0 + 1, 67, CHIM_Z0 + 2, CHIM_X1 - 1, CHIM_TOP_Y - 3, CHIM_Z1 - 2, coarse);
-  setBox(g, CHIM_X0, CHIM_TOP_Y - 2, CHIM_Z0 + 1, CHIM_X1, CHIM_TOP_Y, CHIM_Z1 - 1, 0xbcb4a5, undefined);
+  setBox(g, CHIM_X0, CHIM_TOP_Y - 2, CHIM_Z0 + 1, CHIM_X1, CHIM_TOP_Y, CHIM_Z1 - 1, SURF.quoinPale, undefined);
   // Guardroom interior firebox opening
   clearBox(g, 158, DECK_Y + 1, 59, 171, DECK_Y + 14, 67);
-  setBox(g, 161, DECK_Y + 1, 61, 166, DECK_Y + 2, 65, 0x3b3d46, 'metal');
+  setBox(g, 161, DECK_Y + 1, 61, 166, DECK_Y + 2, 65, SURF.castIron, 'metal');
   setBox(g, 162, DECK_Y + 2, 62, 165, DECK_Y + 3, 64, 0xff8438, 'glow');
   // CRITICAL: True continuous hollow vertical smoke flue from firebox through chimney cap
   clearBox(g, FLUE_X0, DECK_Y + 4, FLUE_Z0, FLUE_X1, CHIM_TOP_Y + 2, FLUE_Z1);
@@ -750,17 +768,17 @@ function buildGatehouseVoxels(lodLevel) {
   for (let s = 0; s < 20; s++) {
     const sy = DECK_Y + 1 + s * 3;
     const sz = 88 - s * 3;
-    setBox(g, 24, DECK_Y + 1, sz - 2, 38, sy + 2, sz, 0x5d3e2a, 'wood');
-    setBox(g, 38, sy + 2, sz - 2, 39, sy + 10, sz, 0x6c3f2f, 'metal');
+    setBox(g, 24, DECK_Y + 1, sz - 2, 38, sy + 2, sz, SURF.oakOld, 'wood');
+    setBox(g, 38, sy + 2, sz - 2, 39, sy + 10, sz, SURF.rustIron, 'metal');
   }
 
   // Fallen ashlar rubble & creeping moss at east tower base
   setBandedAshlar(g, 169, DECK_Y, 96, 176, DECK_Y + 6, 104, coarse);
   setBandedAshlar(g, 166, DECK_Y, 104, 173, DECK_Y + 4, 109, coarse);
   if (!coarse) {
-    setBox(g, 14, DECK_Y + 1, 40, 16, DECK_Y + 18, 56, 0x49733c, undefined);
-    setBox(g, 168, DECK_Y + 1, 74, 170, DECK_Y + 16, 90, 0x628a46, undefined);
-    setBox(g, 28, DECK_Y + 1, 20, 48, DECK_Y + 14, 22, 0x49733c, undefined);
+    setBox(g, 14, DECK_Y + 1, 40, 16, DECK_Y + 18, 56, SURF.mossDark, undefined);
+    setBox(g, 168, DECK_Y + 1, 74, 170, DECK_Y + 16, 90, SURF.mossBright, undefined);
+    setBox(g, 28, DECK_Y + 1, 20, 48, DECK_Y + 14, 22, SURF.mossDark, undefined);
   }
 
   // 9. Four Tattered Garrison Banners (clothParts strictly pin: 'top')

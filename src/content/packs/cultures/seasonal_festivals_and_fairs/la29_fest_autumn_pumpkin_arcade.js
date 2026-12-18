@@ -30,7 +30,8 @@
  * smooth Three.js primitives, zero fake `emissive_glass` voxels, zero baked water voxels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, plaster, timber, tile, thatch via 1-voxel paint()
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_fest_autumn_pumpkin_arcade';
@@ -239,8 +240,11 @@ const PAL = Object.freeze({
   hearthEmber: 0xff7b24,
 });
 
+const PAINT_PLASTER = paint('plaster', PAL.wallCream);
+const PAINT_SHINGLE = paint('tile', PAL.roofMain);
+
 function harvestPlaster(x, y, z) {
-  return (((x >> 3) + (y >> 2) + (z >> 3)) & 1) === 0 ? PAL.wallCream : PAL.wallWarm;
+  return PAINT_PLASTER(x, y, z);
 }
 
 function autumnFoliage(x, y, z) {
@@ -254,7 +258,7 @@ function autumnFoliage(x, y, z) {
 function autumnShingle(x, y, z) {
   const m = (x * 5 + y * 11 + z * 7) % 13;
   if (m === 0) return PAL.leafGold;
-  return (((x >> 2) + (y >> 1) + (z >> 2)) & 1) === 0 ? PAL.roofMain : PAL.roofAlt;
+  return PAINT_SHINGLE(x, y, z);
 }
 
 /**

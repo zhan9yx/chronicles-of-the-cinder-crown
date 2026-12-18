@@ -1,0 +1,45 @@
+{
+  "wave": "LAB02",
+  "track": "D",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c9_dws_enc_lost_miner_stonehut",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_lost_miner_stonehut.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "usesCoarsePaint": true,
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_lost_miner_stonehut.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c9_dws_enc_myconid_grove_bazaar",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_myconid_grove_bazaar.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "usesCoarsePaint": true,
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_myconid_grove_bazaar.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c9_dws_str_biolume_moss_stair",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la39_biolume_moss_stair.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la39_biolume_moss_stair.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c9_dws_str_deep_vent_ladder_shaft",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la39_deep_vent_ladder_shaft.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "usesCoarsePaint": true,
+      "regressionOut": "[PASS] src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la39_deep_vent_ladder_shaft.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    }
+  ]
+}

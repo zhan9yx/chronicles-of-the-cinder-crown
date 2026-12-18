@@ -20,7 +20,8 @@
  * - 4 Ironthorn slate-wool and crimson tollgate banners (clothParts strictly pin: 'top' or 'left')
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, tile, timber, metal (1-voxel paint())
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 const VS = 1 / 16;
@@ -345,6 +346,9 @@ function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
+const PAINT_FROST_STONE = paint('ashlar', 0x484f59);
+const PAINT_SLATE = paint('tile', 0x3d4652);
+
 function setBox(g, x0, y0, z0, x1, y1, z1, hex, mat) {
   const ax = clamp(Math.floor(x0), 0, g.dimX - 1);
   const bx = clamp(Math.floor(x1), 0, g.dimX - 1);
@@ -352,10 +356,11 @@ function setBox(g, x0, y0, z0, x1, y1, z1, hex, mat) {
   const by = clamp(Math.floor(y1), 0, g.dimY - 1);
   const az = clamp(Math.floor(z0), 0, g.dimZ - 1);
   const bz = clamp(Math.floor(z1), 0, g.dimZ - 1);
+  const isFn = typeof hex === 'function';
   for (let y = ay; y <= by; y++) {
     for (let z = az; z <= bz; z++) {
       for (let x = ax; x <= bx; x++) {
-        g.set(x, y, z, hex, mat);
+        g.set(x, y, z, isFn ? hex(x, y, z) : hex, mat);
       }
     }
   }
@@ -379,13 +384,7 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
 
 function pickFrostStone(y, x, z, coarse) {
   if (coarse) return (y >> 3) & 1 ? 0x484f59 : 0x383e47;
-  const course = Math.floor(y / 6);
-  const block = Math.floor((x + z + (course & 1) * 5) / 10);
-  const h = (course * 23 + block * 17) % 11;
-  if (y % 6 === 0) return 0x2a2e35;
-  if (h === 0 || h === 6) return 0x383e47;
-  if (h === 3) return 0x525a66;
-  return 0x484f59;
+  return PAINT_FROST_STONE(x, y, z);
 }
 
 function setFrostAshlar(g, x0, y0, z0, x1, y1, z1, coarse) {
@@ -407,7 +406,7 @@ function setFrostAshlar(g, x0, y0, z0, x1, y1, z1, coarse) {
 function pickSlate(step, coarse) {
   if (coarse) return 0x3d4652;
   if (step % 5 === 0) return 0xe2e8f0;
-  return step % 2 === 0 ? 0x3d4652 : 0x2d343d;
+  return PAINT_SLATE;
 }
 
 function addFrostWindow(g, face, plane, uCenter, yBot, w, h, coarse, glassPanes) {

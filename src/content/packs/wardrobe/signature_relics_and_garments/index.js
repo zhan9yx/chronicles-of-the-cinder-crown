@@ -36,6 +36,7 @@ import * as _p45Mod7 from './p5r_pioneer_iron_badge.js';
 import * as _p45Mod8 from './p5r_silvermirror_moonstone.js';
 import * as _p45Mod9 from './p5r_twin_conch_gold_band.js';
 import * as _p45Mod10 from './p5r_veinsilver_signet_band.js';
+import * as _p6fMod0 from './p6f_c9_sig_relic_tidal_silver_watch.js';
 
 const PACK_ID = 'pack_c9_signature_relics_and_garments';
 const EXPECTED_DECLARED_DRAW_CALLS = 2;
@@ -726,6 +727,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c9_sig_relic_silvermirror_moonstone: Object.freeze({ mod: _p45Mod8, vs: 0.005, span: Object.freeze([60, 72, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1025, y: 0.0, z: -0.0825 }), max: Object.freeze({ x: 0.1025, y: 0.285, z: 0.0825 }) }) }),
   c9_sig_relic_twin_conch_gold_band: Object.freeze({ mod: _p45Mod9, vs: 0.005, span: Object.freeze([56, 50, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1025, y: 0.0, z: -0.11 }), max: Object.freeze({ x: 0.1025, y: 0.21, z: 0.11 }) }) }),
   c9_sig_relic_veinsilver_signet_band: Object.freeze({ mod: _p45Mod10, vs: 0.005, span: Object.freeze([60, 54, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1075, y: 0.0, z: -0.1075 }), max: Object.freeze({ x: 0.1075, y: 0.245, z: 0.1075 }) }) }),
+  c9_sig_relic_tidal_silver_watch: Object.freeze({ mod: _p6fMod0, vs: 0.008, span: Object.freeze([52, 48, 36]), bounds: Object.freeze({ min: Object.freeze({ x: -0.176, y: 0, z: -0.1 }), max: Object.freeze({ x: 0.176, y: 0.352, z: 0.1 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

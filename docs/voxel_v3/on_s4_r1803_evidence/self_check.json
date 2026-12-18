@@ -1,0 +1,83 @@
+{
+  "wave": "R1803",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c1_civic_dawn_crown_twin_belfry_sanctuary",
+      "section": "B_R18",
+      "relPath": "src/content/packs/buildings_civic/r18_c1_civic_dawn_crown_twin_belfry_sanctuary.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 325176,
+      "vertsLod1": 67692,
+      "uniqueColors": 4513,
+      "sizeM": [
+        15.875,
+        20.375,
+        14.75
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c1_civic_greyharbor_gantry_drydock_shipyard",
+      "section": "B_R18",
+      "relPath": "src/content/packs/buildings_civic/r18_c1_civic_greyharbor_gantry_drydock_shipyard.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 306948,
+      "vertsLod1": 53972,
+      "uniqueColors": 4062,
+      "sizeM": [
+        16,
+        15.125,
+        11.313
+      ],
+      "bboxDevPct": 5.44,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c1_civic_ironthorn_bastion_magistrate_ward",
+      "section": "B_R18",
+      "relPath": "src/content/packs/buildings_civic/r18_c1_civic_ironthorn_bastion_magistrate_ward.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 207776,
+      "vertsLod1": 39548,
+      "uniqueColors": 2973,
+      "sizeM": [
+        13.5,
+        12,
+        9.75
+      ],
+      "bboxDevPct": 0.52,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c1_civic_morningstar_stepped_vault_auction_hall",
+      "section": "B_R18",
+      "relPath": "src/content/packs/buildings_civic/r18_c1_civic_morningstar_stepped_vault_auction_hall.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 214780,
+      "vertsLod1": 33224,
+      "uniqueColors": 5267,
+      "sizeM": [
+        13.125,
+        15.5,
+        13.625
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    }
+  ]
+}

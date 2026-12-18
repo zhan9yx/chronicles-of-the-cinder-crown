@@ -1,0 +1,30 @@
+{
+  "wave": "P4A18",
+  "session": "S4N_PHASE4",
+  "entries": [
+    {
+      "id": "c6_mhg_wep_redscale_katana",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_redscale_katana.js"
+    },
+    {
+      "id": "c6_mhg_wep_sand_scorpion_lance",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_sand_scorpion_lance.js"
+    },
+    {
+      "id": "c6_mhg_wep_sandstone_boa_bow",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_sandstone_boa_bow.js"
+    },
+    {
+      "id": "c6_mhg_wep_silversilk_spider_bow",
+      "packId": "pack_c6_mh_monster_forged_gear",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/weapons_tools/mh_monster_forged_gear/p4w_wep_silversilk_spider_bow.js"
+    }
+  ]
+}

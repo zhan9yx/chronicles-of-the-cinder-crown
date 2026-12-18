@@ -1,0 +1,175 @@
+{
+  "baselineSha": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "module": "203a_glb_writer_asset_manifest_exporter",
+  "source": "scripts/export/lib/glb-writer.mjs",
+  "version": 1,
+  "status": "verified",
+  "cases": [
+    {
+      "caseId": "multi_page_rigged_glb_and_bundle",
+      "input": {
+        "pack": "pack_fixture_203a",
+        "entry": "fixture_lantern_rig",
+        "parts": [
+          "body",
+          "lantern_head"
+        ],
+        "maxPageSize": 16,
+        "lods": [
+          0,
+          1
+        ]
+      },
+      "expected": {
+        "glbValid": true,
+        "decodedPageRgbaSha256": "3763ea00d22a78039b8ba6101fd83fc2c5e41f163a9419eb11205b53c5182069",
+        "gltfStructureSha256": "cddf32f2667c4f4382c0f08012b091d75c26c6c54bda245da032b15e1db7fbc3",
+        "jsonChunkOffset": 12,
+        "jsonChunkLength": 11068,
+        "summary": {
+          "nodeCount": 7,
+          "meshCount": 3,
+          "primitiveCount": 5,
+          "materialCount": 5,
+          "textureCount": 20,
+          "imageCount": 20,
+          "samplerCount": 1,
+          "skinCount": 0,
+          "accessorCount": 20,
+          "bufferViewCount": 40,
+          "allSamplersNearestClamp": true,
+          "unreferencedImages": [],
+          "unreferencedTextures": [],
+          "partToBone": {
+            "body": "body",
+            "lantern_head": "lantern_head"
+          },
+          "lodLayers": [
+            {
+              "lodIndex": 0,
+              "name": "LOD0",
+              "layerTag": "LOD0",
+              "nodeIndex": 1,
+              "activeByDefault": true
+            },
+            {
+              "lodIndex": 1,
+              "name": "LOD1",
+              "layerTag": "LOD1",
+              "nodeIndex": 4,
+              "activeByDefault": false
+            }
+          ]
+        },
+        "bundleSchema": "seed.asset_bundle.v2",
+        "sourceSha": "158f88ffda4ee5d23fc165e4976be6f961db591a9dab4a7bd4fe93196890610a",
+        "entryCount": 2,
+        "lod0Pages": 3,
+        "lod0ChannelTexturesPerPage": 4
+      }
+    },
+    {
+      "caseId": "skinned_glb_with_joints_weights_ibm",
+      "input": {
+        "name": "skinned_rod",
+        "joints": [
+          "bone_root",
+          "bone_tip"
+        ],
+        "materialKey": "brass"
+      },
+      "expected": {
+        "glbValid": true,
+        "glbByteLength": 1868,
+        "glbSha256": "a014ab51da3058eab3db9fed7aa3e23b889090e524ba9b9b4d9ec4127f2eeb8d",
+        "skinCount": 1,
+        "jointCount": 2,
+        "hasJoints0": true,
+        "hasWeights0": true,
+        "materialSemanticKey": "brass",
+        "materialSemanticId": 10
+      }
+    },
+    {
+      "caseId": "zero_material_alias_misconversion",
+      "input": {
+        "keys": [
+          "basalt",
+          "copper",
+          "steel",
+          "stained_glass",
+          "ice_crystal",
+          "quenching_oil",
+          "unrecognized_synthetic_alloy_203a"
+        ]
+      },
+      "expected": {
+        "checks": [
+          {
+            "rawKey": "basalt",
+            "semanticId": 2,
+            "semanticKey": "stone",
+            "unknown": false,
+            "matchedVia": "alias",
+            "isFluidPlaceholder": false,
+            "fluidKind": null
+          },
+          {
+            "rawKey": "copper",
+            "semanticId": 10,
+            "semanticKey": "brass",
+            "unknown": false,
+            "matchedVia": "alias",
+            "isFluidPlaceholder": false,
+            "fluidKind": null
+          },
+          {
+            "rawKey": "steel",
+            "semanticId": 11,
+            "semanticKey": "iron",
+            "unknown": false,
+            "matchedVia": "alias",
+            "isFluidPlaceholder": false,
+            "fluidKind": null
+          },
+          {
+            "rawKey": "stained_glass",
+            "semanticId": 17,
+            "semanticKey": "glass",
+            "unknown": false,
+            "matchedVia": "alias",
+            "isFluidPlaceholder": false,
+            "fluidKind": null
+          },
+          {
+            "rawKey": "ice_crystal",
+            "semanticId": 25,
+            "semanticKey": "ice",
+            "unknown": false,
+            "matchedVia": "alias",
+            "isFluidPlaceholder": false,
+            "fluidKind": null
+          },
+          {
+            "rawKey": "quenching_oil",
+            "semanticId": 20,
+            "semanticKey": "oil",
+            "unknown": false,
+            "matchedVia": "alias",
+            "isFluidPlaceholder": true,
+            "fluidKind": "oil"
+          },
+          {
+            "rawKey": "unrecognized_synthetic_alloy_203a",
+            "semanticId": 1,
+            "semanticKey": "unknown_solid",
+            "unknown": true,
+            "matchedVia": "unknown_fallback",
+            "isFluidPlaceholder": false,
+            "fluidKind": null
+          }
+        ]
+      }
+    }
+  ]
+}

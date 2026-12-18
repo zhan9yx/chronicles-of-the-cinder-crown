@@ -1,0 +1,30 @@
+{
+  "wave": "R1806",
+  "section": "B_R18",
+  "entries": [
+    {
+      "id": "c1_rural_crossroad_jettied_waystation_inn",
+      "relPath": "src/content/packs/buildings_rural/r18_c1_rural_crossroad_jettied_waystation_inn.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c1_rural_emeraldbough_apiary_curved_lodge",
+      "relPath": "src/content/packs/buildings_rural/r18_c1_rural_emeraldbough_apiary_curved_lodge.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c1_rural_ironthorn_larch_snowroof_cabin",
+      "relPath": "src/content/packs/buildings_rural/r18_c1_rural_ironthorn_larch_snowroof_cabin.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c1_rural_windmill_granary_l_farmstead",
+      "relPath": "src/content/packs/buildings_rural/r18_c1_rural_windmill_granary_l_farmstead.js",
+      "packId": null,
+      "category": null
+    }
+  ]
+}

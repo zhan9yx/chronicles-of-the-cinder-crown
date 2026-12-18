@@ -1,0 +1,150 @@
+{
+  "baselineSha": "9be5610e20ac4fd4dc69bfbba74590eb731916d0",
+  "cases": [
+    {
+      "caseId": "status_multi_source_stack_and_selective_remove",
+      "expected": {
+        "afterRemoveWool": {
+          "coldExposure": 10,
+          "ok": true,
+          "remainingSourceKeys": [
+            "[\"w1\",\"item\",\"cloak_fur\"]"
+          ],
+          "rowCount": 1
+        },
+        "bothApplied": {
+          "coldExposure": 5,
+          "ok": true,
+          "rowCount": 2,
+          "tags": [
+            "human",
+            "insulated",
+            "warmth"
+          ]
+        },
+        "idempotentSecondRemove": {
+          "changeCount": 0,
+          "ok": true,
+          "rowCount": 1
+        }
+      },
+      "input": {
+        "initialColdExposure": 20,
+        "sources": [
+          "cloak_wool",
+          "cloak_fur"
+        ]
+      }
+    },
+    {
+      "caseId": "status_thermal_expiry_and_pause_survival",
+      "expected": {
+        "atExpiry": {
+          "activeCount": 0,
+          "activeThermal": null,
+          "prunedOperations": [
+            "expired"
+          ],
+          "prunedRowCount": 0,
+          "tags": [
+            "food"
+          ]
+        },
+        "beforeExpiry": {
+          "activeCount": 1,
+          "remainingSec": 1,
+          "tags": [
+            "food",
+            "warm"
+          ],
+          "thermalRemainingSec": 1
+        },
+        "duringPauseChanges": 0,
+        "expiresAt": 1400,
+        "profile": {
+          "durationSec": 1200,
+          "kind": "warm"
+        }
+      },
+      "input": {
+        "advanceStepsSec": [
+          1199,
+          1
+        ],
+        "dishId": "c2_dish_ironplate_spicy_salamander_loin",
+        "pauseTicks": 7200,
+        "startGameSec": 200
+      }
+    },
+    {
+      "caseId": "status_stack_cap_and_invalid_def_reject",
+      "expected": {
+        "finalMoisture": 6,
+        "finalStacks": 3,
+        "invalidDefRejected": true
+      },
+      "input": {
+        "applyCount": 4,
+        "effectId": "surface.wet",
+        "maxStacks": 3
+      }
+    },
+    {
+      "caseId": "serving_commit_idempotent_replay_and_return_plate",
+      "expected": {
+        "cmd1Key": "[\"actor_guest_1\",\"srv_cmd_1\"]",
+        "firstServe": {
+          "ok": true,
+          "remaining": 1,
+          "returnItemId": null,
+          "revision": 1
+        },
+        "replayServe": {
+          "idempotentReplay": true,
+          "ok": true,
+          "remaining": 1,
+          "revision": 1
+        },
+        "secondServe": {
+          "ok": true,
+          "remaining": 0,
+          "returnItemId": "plate_iron",
+          "revision": 2
+        },
+        "validCmd1": true
+      },
+      "input": {
+        "dishUid": "dish_uid_01",
+        "portions": 2,
+        "returnItemId": "plate_iron"
+      }
+    },
+    {
+      "caseId": "serving_reject_revision_empty_conflict_and_restore",
+      "expected": {
+        "commandConflict": {
+          "ok": false,
+          "reason": "command_conflict"
+        },
+        "dishEmpty": {
+          "ok": false,
+          "reason": "dish_empty"
+        },
+        "restoredDishRemaining": 0,
+        "restoredDishRevision": 2,
+        "restoredReceiptCount": 2,
+        "revisionConflict": {
+          "ok": false,
+          "reason": "revision_conflict"
+        }
+      },
+      "input": {
+        "currentRevision": 2,
+        "dishUid": "dish_uid_01",
+        "remaining": 0
+      }
+    }
+  ],
+  "module": "status_and_dining",
+  "status": "recorded"
+}

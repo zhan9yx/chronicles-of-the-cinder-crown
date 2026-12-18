@@ -305,7 +305,7 @@ function wrapHedgehogHandle(handle) {
     driver.update = function updateC5Hedgehog(t, clip = 'idle', params) {
       if (clip === 'curl') {
         const res = baseUpdate(t, 'sleep', params);
-        applyCurlOverlay(handle.joints, t);
+        applyCurlOverlay(driver.handle?.joints, t);
         return res;
       }
       return baseUpdate(t, clip, params);

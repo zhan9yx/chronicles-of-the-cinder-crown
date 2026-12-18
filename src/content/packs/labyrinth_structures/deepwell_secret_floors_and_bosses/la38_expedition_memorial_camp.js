@@ -13,7 +13,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, lockRoof } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_dws_enc_expedition_memorial_camp';
@@ -82,25 +82,31 @@ export const spec = Object.freeze({
 
 // Calm weathered granite & heavy timber-shingle shaders.
 function memorialStone(lowHex, highHex) {
-  const midHex = shadeColorHex(highHex, 0.93);
+  const hiP = paint('ashlar', highHex);
+  const midP = paint('ashlar', shadeColorHex(highHex, 0.93));
+  const loP = paint('ashlar', lowHex);
   return (x, y, z) => {
     const row = y >> 3;
     const col = ((x >> 4) + (z >> 4) + (row & 1)) & 1;
-    return (row & 1) ? (col ? highHex : midHex) : (col ? midHex : lowHex);
+    const fn = (row & 1) ? (col ? hiP : midP) : (col ? midP : loP);
+    return fn(x, y, z);
   };
 }
 
 function timberShingleRoof(baseHex, ribHex) {
-  const lo = shadeColorHex(baseHex, 0.88);
-  return (x, y) => {
-    if ((x & 15) === 0 || (x & 15) === 1) return ribHex;
-    return ((y >> 2) & 1) ? baseHex : lo;
+  const baseP = paint('tile', baseHex);
+  const loP = paint('tile', shadeColorHex(baseHex, 0.88));
+  const ribP = paint('timber', ribHex);
+  return (x, y, z = 0) => {
+    if ((x & 15) === 0 || (x & 15) === 1) return ribP(x, y, z);
+    return ((y >> 2) & 1) ? baseP(x, y, z) : loP(x, y, z);
   };
 }
 
 function plankFloor(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.91);
-  return (x, y, z) => (((x >> 2) + (z >> 3)) & 1 ? baseHex : lo);
+  const hiP = paint('timber', baseHex);
+  const loP = paint('timber', shadeColorHex(baseHex, 0.91));
+  return (x, y, z) => ((((x >> 2) + (z >> 3)) & 1) ? hiP(x, y, z) : loP(x, y, z));
 }
 
 function measureOccupied(g) {

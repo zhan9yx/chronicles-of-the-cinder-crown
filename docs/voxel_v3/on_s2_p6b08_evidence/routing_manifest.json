@@ -1,0 +1,31 @@
+{
+  "wave": "P6B08",
+  "track": "A",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c8_war_wall_repair_hoist_frame",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p6b_c8_war_wall_repair_hoist_frame.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c8_war_fallen_heroes_memorial",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p6b_c8_war_fallen_heroes_memorial.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c8_war_homecoming_waypost",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p6b_c8_war_homecoming_waypost.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    },
+    {
+      "entryId": "c6_homeland_human_bluestone_stele",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p6b_c6_homeland_human_bluestone_stele.js",
+      "kind": "prop",
+      "action": "create_p6b"
+    }
+  ]
+}

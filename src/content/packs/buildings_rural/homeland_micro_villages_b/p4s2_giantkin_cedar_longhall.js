@@ -1,42 +1,33 @@
 /**
  * @file src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_giantkin_cedar_longhall.js
- * Phase 4 P4S2 Standalone Architectural Module:
+ * Phase 4 P4S2 Standalone Architectural Module (Unified Variant B, 6.25cm):
  * `c7_homeb_giantkin_cedar_longhall` - 雪松原木堂 (Woodland Giant Cedar Longhall).
- *
- * Architectural craft:
- *  1. Ground-flush megalithic granite foundation plinth (`y = 0`, `groundOffsetY = 0`)
- *     with front `+Z` monumental stone stairs, giant firewood chopping stump & stacked
- *     logs, and a front-right dry-cavity snowmelt stone drinking trough (ZERO baked
- *     water_surface voxels; pool & eave snowmelt pour declared in `waterLayout` v2).
- *  2. Towering interlocking red-cedar log walls with protruding notched corner log tails,
- *     four complete mullioned-window facades (`glassPanes`), and a grand `+Z` carved
- *     gable porch with twin iron-bound cedar door leaves (`actuator` + `travel: 'rotate'`).
- *  3. Steep weathered cedar-shingle roof with crossed log-and-antler gable ridge finials,
- *     central raised smoke-vent clerestory over a grand stone hearth (`emissive_glow`),
- *     twin frost-rune courtyard braziers (`emissive_glow` + `emissive_rune`), tribal felt
- *     banners (`clothParts`), and 4 local-space `kineticParts` (zero double-offset).
  */
 
 import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_homeb_giantkin_cedar_longhall';
 
-const VS = 0.1;
-const DIM_X = 140;
-const DIM_Y = 94;
-const DIM_Z = 104;
+const VS = 0.0625;
+const S = 1.6;
+const sc = (n) => Math.round(n * S);
 
-// Exact occupied bounds: x = 4..135 (13.2m), z = 4..99 (9.6m)
-const OCC_X0 = 4;
-const OCC_X1 = 135;
-const OCC_Z0 = 4;
-const OCC_Z1 = 99;
+const DIM_X = sc(140); // 224
+const DIM_Y = sc(94); // 150
+const DIM_Z = sc(104); // 166
 
-const CENTER_X = (OCC_X0 + OCC_X1 + 1) / 2; // 70.0
-const CENTER_Z = (OCC_Z0 + OCC_Z1 + 1) / 2; // 52.0
-const CX = 70;
-const CZ = 52;
+// Exact occupied bounds: x = 6..216 (13.1875m), z = 6..158 (9.5625m)
+const OCC_X0 = sc(4); // 6
+const OCC_X1 = sc(135); // 216
+const OCC_Z0 = sc(4); // 6
+const OCC_Z1 = sc(99); // 158
+
+const CENTER_X = (OCC_X0 + OCC_X1 + 1) / 2; // 111.5
+const CENTER_Z = (OCC_Z0 + OCC_Z1 + 1) / 2; // 82.5
+const CX = sc(70); // 112
+const CZ = sc(52); // 83
 
 function toLocalX(vx) {
   return Number(((vx - CENTER_X) * VS).toFixed(3));
@@ -48,23 +39,33 @@ function toLocalZ(vz) {
   return Number(((vz - CENTER_Z) * VS).toFixed(3));
 }
 
+function weathered(paintFn) {
+  return (x, y, z) => {
+    const hex = paintFn(x, y, z);
+    const band = Math.min(1, Math.max(0, y / DIM_Y));
+    const lift = 0.93 + band * 0.14;
+    const r = Math.min(255, Math.max(0, Math.round(((hex >> 16) & 255) * (lift + 0.01))));
+    const g = Math.min(255, Math.max(0, Math.round(((hex >> 8) & 255) * lift)));
+    const b = Math.min(255, Math.max(0, Math.round((hex & 255) * (lift - 0.01))));
+    return (r << 16) | (g << 8) | b;
+  };
+}
+
 // ---- Evaluated integer paint functions ----
-const P_MOSS_YARD = paint('ashlar', 0x4b6344);
-const P_GRANITE_DK = paint('ashlar', 0x43464c);
-const P_GRANITE_MID = paint('ashlar', 0x5c6068);
-const P_GRANITE_LT = paint('ashlar', 0x7c818a);
-const P_CEDAR_RED = paint('timber', 0x946644);
-const P_CEDAR_MID = paint('timber', 0x7a5236);
-const P_CEDAR_DK = paint('timber', 0x543824);
-const P_PLANK_FLOOR = paint('timber', 0x8f6b49);
-const P_SHUTTER_PINE = paint('timber', 0x3b543e);
-const P_ROOF_CEDAR = paint('tile', 0x4b3c31);
-const P_ROOF_DK = paint('tile', 0x382c24);
-const P_ANTLER_BONE = paint('ashlar', 0xdcd2be);
+const P_MOSS_YARD = weathered(paint('ashlar', 0x4b6344));
+const P_GRANITE_DK = weathered(paint('ashlar', 0x43464c));
+const P_GRANITE_MID = weathered(paint('ashlar', 0x5c6068));
+const P_GRANITE_LT = weathered(paint('ashlar', 0x7c818a));
+const P_CEDAR_RED = weathered(paint('timber', 0x946644));
+const P_CEDAR_MID = weathered(paint('timber', 0x7a5236));
+const P_CEDAR_DK = weathered(paint('timber', 0x543824));
+const P_PLANK_FLOOR = weathered(paint('timber', 0x8f6b49));
+const P_SHUTTER_PINE = weathered(paint('timber', 0x3b543e));
+const P_ROOF_CEDAR = weathered(paint('tile', 0x4b3c31));
+const P_ROOF_DK = weathered(paint('tile', 0x382c24));
+const P_ANTLER_BONE = weathered(paint('ashlar', 0xdcd2be));
 const P_IRON_DK = paint('metal', 0x2d3138);
 const P_BRONZE = paint('metal', 0xb8893c);
-const P_FELT_GREEN = paint('silk', 0x466b43);
-const P_FELT_CREAM = paint('silk', 0xdcc9ae);
 const P_HEARTH_GLOW = paint('metal', 0xffb340);
 const P_FROST_RUNE = paint('metal', 0x6ce4ff);
 
@@ -85,13 +86,13 @@ export const spec = Object.freeze({
 });
 
 export const facadePlan = Object.freeze({
-  a: 18,
-  b: 121,
-  c: 16,
-  d: 74,
+  a: sc(18),
+  b: sc(121),
+  c: sc(16),
+  d: sc(74),
   mid: CX,
-  grade: 6,
-  plate: 46,
+  grade: sc(6),
+  plate: sc(46),
 });
 
 export const interiorMeta = Object.freeze({
@@ -102,8 +103,8 @@ export const interiorMeta = Object.freeze({
   door: Object.freeze({
     face: 'front',
     x: 0,
-    y: 0.6,
-    z: toLocalZ(74),
+    y: 0.625,
+    z: toLocalZ(sc(74)),
     widthMeters: 2.2,
     heightMeters: 2.9,
   }),
@@ -112,8 +113,8 @@ export const interiorMeta = Object.freeze({
       id: 'giantkin_great_banquet_hall',
       name: '雪松巨裔大火塘宴厅',
       story: 1,
-      floorY: 0.6,
-      ceilingY: 4.6,
+      floorY: 0.625,
+      ceilingY: 4.625,
       bounds: Object.freeze({ minX: -4.8, maxX: 4.8, minZ: -3.2, maxZ: 2.0 }),
     }),
   ]),
@@ -126,14 +127,14 @@ export const waterLayout = Object.freeze({
     Object.freeze({
       id: 'snowmelt_drinking_trough',
       outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(99), toLocalZ(86)]),
-        Object.freeze([toLocalX(122), toLocalZ(86)]),
-        Object.freeze([toLocalX(122), toLocalZ(93)]),
-        Object.freeze([toLocalX(99), toLocalZ(93)]),
+        Object.freeze([toLocalX(sc(99)), toLocalZ(sc(86))]),
+        Object.freeze([toLocalX(sc(122)), toLocalZ(sc(86))]),
+        Object.freeze([toLocalX(sc(122)), toLocalZ(sc(93))]),
+        Object.freeze([toLocalX(sc(99)), toLocalZ(sc(93))]),
       ]),
-      bottomY: toLocalY(2),
-      levelY: toLocalY(6.5),
-      rimY: toLocalY(9),
+      bottomY: toLocalY(sc(2)),
+      levelY: toLocalY(sc(6.5)),
+      rimY: toLocalY(sc(9)),
       waveM: 0.02,
     }),
   ]),
@@ -141,9 +142,9 @@ export const waterLayout = Object.freeze({
     Object.freeze({
       id: 'eave_snowmelt_chute',
       kind: 'pour',
-      source: Object.freeze([toLocalX(111), toLocalY(14), toLocalZ(84.5)]),
+      source: Object.freeze([toLocalX(sc(111)), toLocalY(sc(14)), toLocalZ(sc(84.5))]),
       receiver: 'snowmelt_drinking_trough',
-      landingXZ: Object.freeze([toLocalX(111), toLocalZ(88)]),
+      landingXZ: Object.freeze([toLocalX(sc(111)), toLocalZ(sc(88))]),
       widthM: 0.22,
     }),
   ]),
@@ -151,20 +152,20 @@ export const waterLayout = Object.freeze({
 
 // ---- Glass Panes (6 warm amber mullioned highland windows, 2-element positive size) ----
 export const glassPanes = Object.freeze([
-  Object.freeze({ position: Object.freeze([toLocalX(35), toLocalY(23), toLocalZ(74.5)]), size: Object.freeze([1.8, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: 0xffd27a, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(104), toLocalY(23), toLocalZ(74.5)]), size: Object.freeze([1.8, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: 0xffd27a, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(38), toLocalY(23), toLocalZ(15.5)]), size: Object.freeze([1.8, 1.4]), rotation: Object.freeze([0, 3.1416, 0]), tint: 0xffd27a, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(101), toLocalY(23), toLocalZ(15.5)]), size: Object.freeze([1.8, 1.4]), rotation: Object.freeze([0, 3.1416, 0]), tint: 0xffd27a, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(17.5), toLocalY(24), toLocalZ(45)]), size: Object.freeze([1.8, 1.4]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0xffd27a, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(121.5), toLocalY(24), toLocalZ(45)]), size: Object.freeze([1.8, 1.4]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0xffd27a, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(35)), toLocalY(sc(23)), toLocalZ(sc(74.5))]), size: Object.freeze([1.8, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: 0xffd27a, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(104)), toLocalY(sc(23)), toLocalZ(sc(74.5))]), size: Object.freeze([1.8, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: 0xffd27a, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(38)), toLocalY(sc(23)), toLocalZ(sc(15.5))]), size: Object.freeze([1.8, 1.4]), rotation: Object.freeze([0, 3.1416, 0]), tint: 0xffd27a, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(101)), toLocalY(sc(23)), toLocalZ(sc(15.5))]), size: Object.freeze([1.8, 1.4]), rotation: Object.freeze([0, 3.1416, 0]), tint: 0xffd27a, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(17.5)), toLocalY(sc(24)), toLocalZ(sc(45))]), size: Object.freeze([1.8, 1.4]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0xffd27a, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(121.5)), toLocalY(sc(24)), toLocalZ(sc(45))]), size: Object.freeze([1.8, 1.4]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0xffd27a, opacity: 0.46 }),
 ]);
 
 // ---- Cloth Parts (4 heavy highland forest-green & cream felt banners) ----
 export const clothParts = Object.freeze([
-  Object.freeze({ position: Object.freeze([toLocalX(53), toLocalY(39), toLocalZ(84.5)]), size: Object.freeze([0.75, 1.8]), rotation: Object.freeze([0, 0, 0]), tint: 0x466b43, pin: 'top', amplitude: 0.08, phase: 0.0 }),
-  Object.freeze({ position: Object.freeze([toLocalX(86), toLocalY(39), toLocalZ(84.5)]), size: Object.freeze([0.75, 1.8]), rotation: Object.freeze([0, 0, 0]), tint: 0x466b43, pin: 'top', amplitude: 0.08, phase: 1.5 }),
-  Object.freeze({ position: Object.freeze([toLocalX(26), toLocalY(43), toLocalZ(76.5)]), size: Object.freeze([0.7, 1.6]), rotation: Object.freeze([0, 0, 0]), tint: 0xdcc9ae, pin: 'top', amplitude: 0.08, phase: 3.0 }),
-  Object.freeze({ position: Object.freeze([toLocalX(113), toLocalY(43), toLocalZ(76.5)]), size: Object.freeze([0.7, 1.6]), rotation: Object.freeze([0, 0, 0]), tint: 0xdcc9ae, pin: 'top', amplitude: 0.08, phase: 4.5 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(53)), toLocalY(sc(39)), toLocalZ(sc(84.5))]), size: Object.freeze([0.75, 1.8]), rotation: Object.freeze([0, 0, 0]), tint: 0x466b43, pin: 'top', amplitude: 0.08, phase: 0.0 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(86)), toLocalY(sc(39)), toLocalZ(sc(84.5))]), size: Object.freeze([0.75, 1.8]), rotation: Object.freeze([0, 0, 0]), tint: 0x466b43, pin: 'top', amplitude: 0.08, phase: 1.5 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(26)), toLocalY(sc(43)), toLocalZ(sc(76.5))]), size: Object.freeze([0.7, 1.6]), rotation: Object.freeze([0, 0, 0]), tint: 0xdcc9ae, pin: 'top', amplitude: 0.08, phase: 3.0 }),
+  Object.freeze({ position: Object.freeze([toLocalX(sc(113)), toLocalY(sc(43)), toLocalZ(sc(76.5))]), size: Object.freeze([0.7, 1.6]), rotation: Object.freeze([0, 0, 0]), tint: 0xdcc9ae, pin: 'top', amplitude: 0.08, phase: 4.5 }),
 ]);
 
 // ---- Kinetic Parts (4 local-space child bones, ZERO double-offset) ----
@@ -174,8 +175,8 @@ export const kineticParts = Object.freeze([
     node: 'porch_left_brazier_lamp',
     mode: 'oscillate',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([toLocalX(58), toLocalY(43), toLocalZ(82)]),
-    position: Object.freeze([toLocalX(58), toLocalY(43), toLocalZ(82)]),
+    pivot: Object.freeze([toLocalX(sc(58)), toLocalY(sc(43)), toLocalZ(sc(82))]),
+    position: Object.freeze([toLocalX(sc(58)), toLocalY(sc(43)), toLocalZ(sc(82))]),
     rangeRad: 0.16,
     speed: 1.35,
   }),
@@ -184,8 +185,8 @@ export const kineticParts = Object.freeze([
     node: 'porch_right_brazier_lamp',
     mode: 'oscillate',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([toLocalX(81), toLocalY(43), toLocalZ(82)]),
-    position: Object.freeze([toLocalX(81), toLocalY(43), toLocalZ(82)]),
+    pivot: Object.freeze([toLocalX(sc(81)), toLocalY(sc(43)), toLocalZ(sc(82))]),
+    position: Object.freeze([toLocalX(sc(81)), toLocalY(sc(43)), toLocalZ(sc(82))]),
     rangeRad: 0.16,
     speed: 1.45,
   }),
@@ -195,8 +196,8 @@ export const kineticParts = Object.freeze([
     mode: 'actuator',
     travel: 'rotate',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLocalX(59), toLocalY(7), toLocalZ(72)]),
-    position: Object.freeze([toLocalX(59), toLocalY(7), toLocalZ(72)]),
+    pivot: Object.freeze([toLocalX(sc(59)), toLocalY(sc(7)), toLocalZ(sc(72))]),
+    position: Object.freeze([toLocalX(sc(59)), toLocalY(sc(7)), toLocalZ(sc(72))]),
     rangeRad: 1.45,
     speed: 1.15,
   }),
@@ -206,8 +207,8 @@ export const kineticParts = Object.freeze([
     mode: 'actuator',
     travel: 'rotate',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLocalX(80), toLocalY(7), toLocalZ(72)]),
-    position: Object.freeze([toLocalX(80), toLocalY(7), toLocalZ(72)]),
+    pivot: Object.freeze([toLocalX(sc(80)), toLocalY(sc(7)), toLocalZ(sc(72))]),
+    position: Object.freeze([toLocalX(sc(80)), toLocalY(sc(7)), toLocalZ(sc(72))]),
     rangeRad: -1.45,
     speed: 1.15,
   }),
@@ -227,11 +228,11 @@ function makeSocket(id, ax, ay, az, cx, cy, cz, ex, ey, ez, part) {
 
 export const furnishingMeta = Object.freeze({
   interactionSockets: Object.freeze([
-    makeSocket('sock_longhall_entry', toLocalX(70), toLocalY(6), toLocalZ(82), toLocalX(70), toLocalY(6), toLocalZ(74), toLocalX(70), toLocalY(6), toLocalZ(64), 'longhall_left_door'),
-    makeSocket('sock_banquet_bench', toLocalX(44), toLocalY(6), toLocalZ(45), toLocalX(40), toLocalY(6), toLocalZ(45), toLocalX(48), toLocalY(6), toLocalZ(45)),
-    makeSocket('sock_snowmelt_trough', toLocalX(92), toLocalY(2), toLocalZ(90), toLocalX(97), toLocalY(2), toLocalZ(90), toLocalX(89), toLocalY(2), toLocalZ(93)),
-    makeSocket('sock_central_hearth', toLocalX(70), toLocalY(6), toLocalZ(58), toLocalX(70), toLocalY(6), toLocalZ(54), toLocalX(70), toLocalY(6), toLocalZ(62)),
-    makeSocket('sock_right_door_ctrl', toLocalX(76), toLocalY(6), toLocalZ(80), toLocalX(78), toLocalY(6), toLocalZ(74), toLocalX(74), toLocalY(6), toLocalZ(83), 'longhall_right_door'),
+    makeSocket('sock_longhall_entry', toLocalX(CX), toLocalY(sc(6)), toLocalZ(sc(82)), toLocalX(CX), toLocalY(sc(6)), toLocalZ(sc(74)), toLocalX(CX), toLocalY(sc(6)), toLocalZ(sc(64)), 'longhall_left_door'),
+    makeSocket('sock_banquet_bench', toLocalX(sc(44)), toLocalY(sc(6)), toLocalZ(sc(45)), toLocalX(sc(40)), toLocalY(sc(6)), toLocalZ(sc(45)), toLocalX(sc(48)), toLocalY(sc(6)), toLocalZ(sc(45))),
+    makeSocket('sock_snowmelt_trough', toLocalX(sc(92)), toLocalY(sc(2)), toLocalZ(sc(90)), toLocalX(sc(97)), toLocalY(sc(2)), toLocalZ(sc(90)), toLocalX(sc(89)), toLocalY(sc(2)), toLocalZ(sc(93))),
+    makeSocket('sock_central_hearth', toLocalX(CX), toLocalY(sc(6)), toLocalZ(sc(58)), toLocalX(CX), toLocalY(sc(6)), toLocalZ(sc(54)), toLocalX(CX), toLocalY(sc(6)), toLocalZ(sc(62))),
+    makeSocket('sock_right_door_ctrl', toLocalX(sc(76)), toLocalY(sc(6)), toLocalZ(sc(80)), toLocalX(sc(78)), toLocalY(sc(6)), toLocalZ(sc(74)), toLocalX(sc(74)), toLocalY(sc(6)), toLocalZ(sc(83)), 'longhall_right_door'),
   ]),
 });
 
@@ -244,32 +245,32 @@ export const atomicSpec = Object.freeze({
       kind: 'door',
       socket: 'sock_longhall_entry',
       node: 'longhall_left_door',
-      at: Object.freeze([toLocalX(70), toLocalY(20), toLocalZ(72)]),
+      at: Object.freeze([toLocalX(CX), toLocalY(sc(20)), toLocalZ(sc(72))]),
     }),
     Object.freeze({
       id: 'port_longhall_right_leaf',
       kind: 'control',
       socket: 'sock_right_door_ctrl',
       node: 'longhall_right_door',
-      at: Object.freeze([toLocalX(78), toLocalY(18), toLocalZ(72)]),
+      at: Object.freeze([toLocalX(sc(78)), toLocalY(sc(18)), toLocalZ(sc(72))]),
     }),
     Object.freeze({
       id: 'port_banquet_seat',
       kind: 'seat',
       socket: 'sock_banquet_bench',
-      at: Object.freeze([toLocalX(38), toLocalY(11), toLocalZ(45)]),
+      at: Object.freeze([toLocalX(sc(38)), toLocalY(sc(11)), toLocalZ(sc(45))]),
     }),
     Object.freeze({
       id: 'port_snowmelt_water',
       kind: 'water',
       socket: 'sock_snowmelt_trough',
-      at: Object.freeze([toLocalX(110), toLocalY(6), toLocalZ(89)]),
+      at: Object.freeze([toLocalX(sc(110)), toLocalY(sc(6)), toLocalZ(sc(89))]),
     }),
     Object.freeze({
       id: 'port_great_hearth_light',
       kind: 'light',
       socket: 'sock_central_hearth',
-      at: Object.freeze([toLocalX(70), toLocalY(14), toLocalZ(45)]),
+      at: Object.freeze([toLocalX(CX), toLocalY(sc(14)), toLocalZ(sc(45))]),
     }),
   ]),
 });
@@ -308,7 +309,6 @@ function fixInvertedWinding(node) {
   for (const ch of kids) fixInvertedWinding(ch);
 }
 
-// Note: VoxelCraftGrid.meshWithBakedAO centers occupied X/Z around 0 and sets minY = 0.
 function meshLocalGrid(subGrid, lodStep, offsetX, offsetY, offsetZ) {
   const res = subGrid.meshWithBakedAO({ lodStep });
   const bufs = Array.isArray(res) ? res : (res?.buffers || []);
@@ -328,31 +328,24 @@ function meshLocalGrid(subGrid, lodStep, offsetX, offsetY, offsetZ) {
 }
 
 function buildBrazierLampBuffers(lodStep) {
-  const sg = new VoxelCraftGrid(6, 10, 6, { voxelSizeMeters: VS });
-  // Iron chain down from beam
-  sg.box(2, 6, 2, 3, 9, 3, P_IRON_DK, 'forged_metal');
-  // Forged iron basket cap
-  sg.box(1, 5, 1, 4, 5, 4, P_IRON_DK, 'forged_metal');
-  // Glowing hearth-amber brazier core (2x3x2 >= 2x2x2)
-  sg.box(2, 2, 2, 3, 4, 3, P_HEARTH_GLOW, 'emissive_glow');
-  // Bronze ring & finial
-  sg.box(1, 1, 1, 4, 1, 4, P_BRONZE, 'forged_metal');
-  sg.box(2, 0, 2, 3, 0, 3, P_IRON_DK, 'forged_metal');
+  const sg = new VoxelCraftGrid(10, 16, 10, { voxelSizeMeters: VS });
+  sg.box(4, 10, 4, 5, 15, 5, P_IRON_DK, 'forged_metal');
+  sg.box(2, 8, 2, 7, 9, 7, P_IRON_DK, 'forged_metal');
+  sg.box(3, 3, 3, 6, 7, 6, P_HEARTH_GLOW, 'emissive_glow');
+  sg.box(2, 1, 2, 7, 2, 7, P_BRONZE, 'forged_metal');
+  sg.box(4, 0, 4, 5, 0, 5, P_IRON_DK, 'forged_metal');
   return meshLocalGrid(sg, lodStep, 0, -0.95, 0);
 }
 
 function buildCedarDoorLeafBuffers(lodStep, isLeft) {
-  const sg = new VoxelCraftGrid(11, 26, 2, { voxelSizeMeters: VS });
-  sg.box(0, 0, 0, 10, 25, 1, P_CEDAR_DK, 'wood_planks');
-  sg.box(1, 2, 0, 9, 23, 1, P_CEDAR_MID, 'wood_planks');
-  // Heavy iron strap bands
-  sg.box(0, 4, 0, 10, 5, 1, P_IRON_DK, 'forged_metal');
-  sg.box(0, 12, 0, 10, 13, 1, P_IRON_DK, 'forged_metal');
-  sg.box(0, 20, 0, 10, 21, 1, P_IRON_DK, 'forged_metal');
-  // Bronze pull ring near meeting edge
-  const ringX = isLeft ? 8 : 1;
-  sg.box(ringX, 11, 1, ringX + 1, 13, 1, P_BRONZE, 'forged_metal');
-  // Offset so hinge edge sits at local x = 0
+  const sg = new VoxelCraftGrid(18, 42, 3, { voxelSizeMeters: VS });
+  sg.box(0, 0, 0, 17, 41, 2, P_CEDAR_DK, 'wood_planks');
+  sg.box(2, 3, 0, 15, 38, 2, P_CEDAR_MID, 'wood_planks');
+  sg.box(0, 6, 0, 17, 8, 2, P_IRON_DK, 'forged_metal');
+  sg.box(0, 19, 0, 17, 21, 2, P_IRON_DK, 'forged_metal');
+  sg.box(0, 32, 0, 17, 34, 2, P_IRON_DK, 'forged_metal');
+  const ringX = isLeft ? 13 : 2;
+  sg.box(ringX, 18, 2, ringX + 2, 21, 2, P_BRONZE, 'forged_metal');
   return meshLocalGrid(sg, lodStep, isLeft ? 0.55 : -0.55, 0, 0);
 }
 
@@ -361,10 +354,10 @@ function attachKineticChildren(handle, isLod1) {
   const lodStep = isLod1 ? 2 : 1;
   if (!Array.isArray(handle.object3D.children)) handle.object3D.children = [];
 
-  const pLampL = [toLocalX(58), toLocalY(43), toLocalZ(82)];
-  const pLampR = [toLocalX(81), toLocalY(43), toLocalZ(82)];
-  const pDoorL = [toLocalX(59), toLocalY(7), toLocalZ(72)];
-  const pDoorR = [toLocalX(80), toLocalY(7), toLocalZ(72)];
+  const pLampL = [toLocalX(sc(58)), toLocalY(sc(43)), toLocalZ(sc(82))];
+  const pLampR = [toLocalX(sc(81)), toLocalY(sc(43)), toLocalZ(sc(82))];
+  const pDoorL = [toLocalX(sc(59)), toLocalY(sc(7)), toLocalZ(sc(72))];
+  const pDoorR = [toLocalX(sc(80)), toLocalY(sc(7)), toLocalZ(sc(72))];
 
   handle.object3D.children.push(
     {
@@ -434,195 +427,217 @@ function drawLine6Connected(g, x0, y0, z0, x1, y1, z1, colorFn, mat, thickness =
 }
 
 function sculptGiantkinCedarLonghall(g) {
-  const FLOOR_Y = 6;
-  const PLATE_Y = 46;
+  const FLOOR_Y = sc(6); // 10
+  const PLATE_Y = sc(46); // 74
+  const WALL_A = sc(18); // 29
+  const WALL_B = sc(121); // 194
+  const WALL_C = sc(16); // 26
+  const WALL_D = sc(74); // 118
 
-  // 1. Ground-flush Highland Moss-and-Slate Yard & Megalithic Foundation Plinth (y = 0..6)
-  g.box(OCC_X0, 0, OCC_Z0, OCC_X1, 1, OCC_Z1, P_MOSS_YARD, 'stone_masonry');
-  g.box(12, 2, 12, 127, 5, 82, P_GRANITE_DK, 'stone_masonry');
-  g.box(13, FLOOR_Y, 13, 126, FLOOR_Y, 81, P_GRANITE_MID, 'stone_masonry');
+  // 1. Ground-flush Highland Moss-and-Slate Yard & Megalithic Foundation Plinth (y = 0..FLOOR_Y)
+  g.box(OCC_X0, 0, OCC_Z0, OCC_X1, 2, OCC_Z1, P_MOSS_YARD, 'stone_masonry');
+  g.box(sc(12), 3, sc(12), sc(127), FLOOR_Y - 1, sc(82), P_GRANITE_DK, 'stone_masonry');
+  g.box(sc(13), FLOOR_Y, sc(13), sc(126), FLOOR_Y, sc(81), P_GRANITE_MID, 'stone_masonry');
   // Warm interior cedar plank floor
-  g.box(21, FLOOR_Y, 19, 118, FLOOR_Y, 72, P_PLANK_FLOOR, 'wood_planks');
-  // Monumental front +Z stone entrance stairs (x = 54..85, z = 83..94)
-  g.box(54, 2, 83, 85, 5, 85, P_GRANITE_MID, 'stone_masonry');
-  g.box(54, 2, 86, 85, 4, 88, P_GRANITE_LT, 'stone_masonry');
-  g.box(54, 2, 89, 85, 3, 91, P_GRANITE_MID, 'stone_masonry');
-  g.box(54, 2, 92, 85, 2, 94, P_GRANITE_LT, 'stone_masonry');
+  g.box(sc(21), FLOOR_Y, sc(19), sc(118), FLOOR_Y, sc(72), P_PLANK_FLOOR, 'wood_planks');
+  // Monumental front +Z stone entrance stairs
+  g.box(sc(54), 3, sc(83), sc(85), FLOOR_Y - 2, sc(85), P_GRANITE_MID, 'stone_masonry');
+  g.box(sc(54), 3, sc(86), sc(85), FLOOR_Y - 4, sc(88), P_GRANITE_LT, 'stone_masonry');
+  g.box(sc(54), 3, sc(89), sc(85), FLOOR_Y - 6, sc(91), P_GRANITE_MID, 'stone_masonry');
+  g.box(sc(54), 3, sc(92), sc(85), 3, sc(94), P_GRANITE_LT, 'stone_masonry');
 
-  // 2. Dry-Cavity Granite Snowmelt Drinking Trough & Chute (front-right x = 96..125, z = 83..96, ZERO baked water!)
-  g.box(96, 2, 83, 125, 9, 96, P_GRANITE_MID, 'stone_masonry');
-  g.clearBox(99, 3, 86, 122, 9, 93);
-  // Carved timber-and-stone eaves snowmelt chute pouring into trough (x = 109..113, z = 80..85, y = 2..16)
-  g.box(109, 2, 80, 113, 15, 84, P_GRANITE_DK, 'stone_masonry');
-  g.box(110, 14, 83, 112, 15, 86, P_CEDAR_DK, 'wood_planks');
+  // 2. Dry-Cavity Granite Snowmelt Drinking Trough & Chute (ZERO baked water!)
+  g.box(sc(96), 3, sc(83), sc(125), sc(9), sc(96), P_GRANITE_MID, 'stone_masonry');
+  g.clearBox(sc(99), sc(3), sc(86), sc(122), sc(9), sc(93));
+  g.box(sc(109), 3, sc(80), sc(113), sc(15), sc(84), P_GRANITE_DK, 'stone_masonry');
+  g.box(sc(110), sc(14), sc(83), sc(112), sc(15), sc(86), P_CEDAR_DK, 'wood_planks');
 
   // Front-left Giant Chopping Stump, Embedded Axe & Stacked Cedar Firewood
-  g.box(16, 2, 86, 24, 9, 94, P_CEDAR_MID, 'wood_planks');
-  g.box(17, 10, 87, 23, 10, 93, P_CEDAR_RED, 'wood_planks');
-  g.box(19, 11, 89, 21, 13, 90, P_IRON_DK, 'forged_metal');
-  g.box(21, 12, 89, 25, 13, 90, P_CEDAR_DK, 'wood_planks');
-  // Firewood stack
-  for (let ly = 2; ly <= 7; ly += 2) {
-    g.box(28, ly, 87, 42, ly + 1, 92, (ly % 4 === 0) ? P_CEDAR_DK : P_CEDAR_RED, 'wood_planks');
+  g.box(sc(16), 3, sc(86), sc(24), sc(9), sc(94), P_CEDAR_MID, 'wood_planks');
+  g.box(sc(17), sc(10), sc(87), sc(23), sc(10) + 1, sc(93), P_CEDAR_RED, 'wood_planks');
+  g.box(sc(19), sc(11), sc(89), sc(21), sc(13), sc(90), P_IRON_DK, 'forged_metal');
+  g.box(sc(21), sc(12), sc(89), sc(25), sc(13), sc(90), P_CEDAR_DK, 'wood_planks');
+  for (let ly = 3; ly <= sc(7); ly += 3) {
+    g.box(sc(28), ly, sc(87), sc(42), ly + 2, sc(92), (ly % 6 === 0) ? P_CEDAR_DK : P_CEDAR_RED, 'wood_planks');
   }
 
-  // Twin Frost-Rune Courtyard Braziers flanking front stairs (x = 46..51 and x = 88..93, z = 87..92)
-  for (const bx of [46, 88]) {
-    g.box(bx, 2, 87, bx + 5, 11, 92, P_GRANITE_DK, 'stone_masonry');
-    // Glowing frost-blue rune band on front pedestal face (emissive_rune 2x2x2)
-    g.box(bx + 2, 6, 91, bx + 3, 7, 92, P_FROST_RUNE, 'emissive_rune');
-    // Iron fire bowl & glowing hearth embers (emissive_glow 2x2x2)
-    g.box(bx, 12, 87, bx + 5, 13, 92, P_IRON_DK, 'forged_metal');
-    g.box(bx + 2, 13, 89, bx + 3, 15, 90, P_HEARTH_GLOW, 'emissive_glow');
+  // Twin Frost-Rune Courtyard Braziers flanking front stairs
+  for (const bx of [sc(46), sc(88)]) {
+    g.box(bx, 3, sc(87), bx + 8, sc(11), sc(92), P_GRANITE_DK, 'stone_masonry');
+    g.box(bx + 3, sc(6), sc(91), bx + 5, sc(7) + 1, sc(92) + 1, P_FROST_RUNE, 'emissive_rune');
+    g.box(bx, sc(12), sc(87), bx + 8, sc(13) + 1, sc(92), P_IRON_DK, 'forged_metal');
+    g.box(bx + 3, sc(13) + 1, sc(89), bx + 5, sc(15) + 1, sc(90) + 1, P_HEARTH_GLOW, 'emissive_glow');
   }
 
-  // 3. Interlocking Red-Cedar Log Longhall Walls with Protruding Corner Log Tails (x = 18..121, z = 16..74, y = 7..46)
-  for (let y = 7; y <= PLATE_Y; y += 3) {
-    const y1 = Math.min(y + 2, PLATE_Y);
-    const col = ((y - 7) % 6 === 0) ? P_CEDAR_RED : P_CEDAR_MID;
-    // Front (+Z) & Back (-Z) log courses extending 4 voxels past corners as notched tails (x = 14..125)
-    g.box(14, y, 71, 125, y1, 74, col, 'wood_planks');
-    g.box(14, y, 16, 125, y1, 19, col, 'wood_planks');
-    // West (-X) & East (+X) log courses offset vertically by 1 voxel & extending 4 voxels past corners (z = 12..78)
-    const colSide = ((y - 7) % 6 === 0) ? P_CEDAR_MID : P_CEDAR_DK;
-    g.box(18, y, 12, 21, y1, 78, colSide, 'wood_planks');
-    g.box(118, y, 12, 121, y1, 78, colSide, 'wood_planks');
+  // 3. Interlocking Red-Cedar Log Longhall Walls with Protruding Corner Log Tails
+  for (let y = FLOOR_Y + 1; y <= PLATE_Y; y += 5) {
+    const y1 = Math.min(y + 4, PLATE_Y);
+    const col = ((y - FLOOR_Y - 1) % 10 === 0) ? P_CEDAR_RED : P_CEDAR_MID;
+    g.box(sc(14), y, WALL_D - 5, sc(125), y1, WALL_D, col, 'wood_planks');
+    g.box(sc(14), y, WALL_C, sc(125), y1, WALL_C + 5, col, 'wood_planks');
+    const colSide = ((y - FLOOR_Y - 1) % 10 === 0) ? P_CEDAR_MID : P_CEDAR_DK;
+    g.box(WALL_A, y, sc(12), WALL_A + 5, y1, sc(78), colSide, 'wood_planks');
+    g.box(WALL_B - 5, y, sc(12), WALL_B, y1, sc(78), colSide, 'wood_planks');
   }
   // Ensure clean walkable interior hall
-  g.clearBox(22, 7, 20, 117, 45, 70);
+  g.clearBox(WALL_A + 6, FLOOR_Y + 1, WALL_C + 6, WALL_B - 6, PLATE_Y - 1, WALL_D - 6);
 
-  // Towering Main Doorway on Front +Z (clear opening x = 59..80, y = 7..35, z = 71..74)
-  g.clearBox(59, 7, 71, 80, 35, 74);
-  g.box(57, 7, 71, 58, 36, 75, P_CEDAR_DK, 'wood_planks');
-  g.box(81, 7, 71, 82, 36, 75, P_CEDAR_DK, 'wood_planks');
-  g.box(57, 36, 71, 82, 38, 75, P_CEDAR_DK, 'wood_planks');
+  // ArchitecturalRelief stepped piers & arched doorway/window surrounds across all 4 walls
+  const stampS = wallFrame(g, 'front', WALL_D);
+  const stampN = wallFrame(g, 'rear', WALL_C);
+  const stampW = wallFrame(g, 'left', WALL_A);
+  const stampE = wallFrame(g, 'right', WALL_B);
+
+  for (const px of [sc(22), sc(117)]) {
+    steppedPier(stampS, { center: px, base: FLOOR_Y + 1, spring: PLATE_Y - 4, half: 3, stone: P_GRANITE_MID, trim: P_CEDAR_DK });
+    steppedPier(stampN, { center: px, base: FLOOR_Y + 1, spring: PLATE_Y - 4, half: 3, stone: P_GRANITE_MID, trim: P_CEDAR_DK });
+  }
+  for (const pz of [sc(26), sc(64)]) {
+    steppedPier(stampW, { center: pz, base: FLOOR_Y + 1, spring: PLATE_Y - 4, half: 3, stone: P_GRANITE_MID, trim: P_CEDAR_DK });
+    steppedPier(stampE, { center: pz, base: FLOOR_Y + 1, spring: PLATE_Y - 4, half: 3, stone: P_GRANITE_MID, trim: P_CEDAR_DK });
+  }
+
+  // Towering Main Doorway on Front +Z with ArchitecturalRelief archRing
+  archRing(stampS, {
+    center: CX,
+    spring: sc(25),
+    radius: sc(11),
+    thickness: 4,
+    depth: 3,
+    stone: P_CEDAR_DK,
+    joint: P_IRON_DK,
+    key: P_BRONZE,
+  });
+  g.clearBox(sc(59), FLOOR_Y + 1, WALL_D - 6, sc(80), sc(35), WALL_D + 4);
+  g.box(sc(57), FLOOR_Y + 1, WALL_D - 5, sc(58) + 1, sc(36), WALL_D + 2, P_CEDAR_DK, 'wood_planks');
+  g.box(sc(81) - 1, FLOOR_Y + 1, WALL_D - 5, sc(82), sc(36), WALL_D + 2, P_CEDAR_DK, 'wood_planks');
+  g.box(sc(57), sc(36), WALL_D - 5, sc(82), sc(38), WALL_D + 2, P_CEDAR_DK, 'wood_planks');
 
   // Deep-set Mullioned Windows with Pine-Green Shutters on all 4 facades
-  for (const [wx0, wx1] of [[28, 42], [97, 111]]) {
+  for (const [wx0, wx1] of [[sc(28), sc(42)], [sc(97), sc(111)]]) {
     // Front +Z
-    g.clearBox(wx0, 17, 71, wx1, 29, 74);
-    g.box(wx0 - 4, 17, 74, wx0 - 1, 29, 75, P_SHUTTER_PINE, 'wood_planks');
-    g.box(wx1 + 1, 17, 74, wx1 + 4, 29, 75, P_SHUTTER_PINE, 'wood_planks');
+    g.clearBox(wx0, sc(17), WALL_D - 5, wx1, sc(29), WALL_D);
+    g.box(wx0 - 6, sc(17), WALL_D, wx0 - 1, sc(29), WALL_D + 2, P_SHUTTER_PINE, 'wood_planks');
+    g.box(wx1 + 1, sc(17), WALL_D, wx1 + 6, sc(29), WALL_D + 2, P_SHUTTER_PINE, 'wood_planks');
+    g.box(wx0 - 2, sc(17) - 2, WALL_D - 2, wx1 + 2, sc(17) - 1, WALL_D + 2, P_GRANITE_LT, 'stone_masonry');
     const mx = Math.floor((wx0 + wx1) / 2);
-    g.box(mx, 17, 72, mx, 29, 72, P_CEDAR_DK, 'wood_planks');
-    g.box(wx0, 23, 72, wx1, 23, 72, P_CEDAR_DK, 'wood_planks');
+    g.box(mx, sc(17), WALL_D - 3, mx + 1, sc(29), WALL_D - 2, P_CEDAR_DK, 'wood_planks');
+    g.box(wx0, sc(23), WALL_D - 3, wx1, sc(23) + 1, WALL_D - 2, P_CEDAR_DK, 'wood_planks');
     // Back -Z
-    g.clearBox(wx0 + 2, 17, 16, wx1 + 2, 29, 19);
-    g.box(mx + 2, 17, 17, mx + 2, 29, 17, P_CEDAR_DK, 'wood_planks');
-    g.box(wx0 + 2, 23, 17, wx1 + 2, 23, 17, P_CEDAR_DK, 'wood_planks');
+    g.clearBox(wx0 + 3, sc(17), WALL_C, wx1 + 3, sc(29), WALL_C + 5);
+    g.box(wx0 + 1, sc(17) - 2, WALL_C - 2, wx1 + 5, sc(17) - 1, WALL_C + 2, P_GRANITE_LT, 'stone_masonry');
+    g.box(mx + 3, sc(17), WALL_C + 2, mx + 4, sc(29), WALL_C + 3, P_CEDAR_DK, 'wood_planks');
+    g.box(wx0 + 3, sc(23), WALL_C + 2, wx1 + 3, sc(23) + 1, WALL_C + 3, P_CEDAR_DK, 'wood_planks');
   }
-  // West & East Side Windows
-  for (const sideX of [18, 118]) {
-    g.clearBox(sideX, 18, 37, sideX + 3, 30, 53);
-    g.box(sideX + 1, 18, 45, sideX + 2, 30, 45, P_CEDAR_DK, 'wood_planks');
-    g.box(sideX + 1, 24, 37, sideX + 2, 24, 53, P_CEDAR_DK, 'wood_planks');
+  // West & East Side Windows with archRing accent
+  archRing(stampW, { center: sc(45), spring: sc(25), radius: sc(8), thickness: 3, depth: 2, stone: P_CEDAR_DK, joint: P_IRON_DK, key: P_BRONZE });
+  archRing(stampE, { center: sc(45), spring: sc(25), radius: sc(8), thickness: 3, depth: 2, stone: P_CEDAR_DK, joint: P_IRON_DK, key: P_BRONZE });
+  for (const sideX of [WALL_A, WALL_B - 5]) {
+    g.clearBox(sideX, sc(18), sc(37), sideX + 5, sc(30), sc(53));
+    g.box(sideX + 2, sc(18), sc(45), sideX + 3, sc(30), sc(45) + 1, P_CEDAR_DK, 'wood_planks');
+    g.box(sideX + 2, sc(24), sc(37), sideX + 3, sc(24) + 1, sc(53), P_CEDAR_DK, 'wood_planks');
   }
 
   // 4. Interior Grand Central Stone Hearth & Massive Cedar Banquet Tables
-  // Central Great Hearth pit (x = 58..81, z = 38..52, y = 7..13)
-  g.box(58, 7, 38, 81, 12, 52, P_GRANITE_DK, 'stone_masonry');
-  g.clearBox(62, 9, 41, 77, 12, 49);
-  // Glowing central hearth firebed (emissive_glow 6x2x4 >= 2x2x2)
-  g.box(67, 9, 43, 72, 10, 47, P_HEARTH_GLOW, 'emissive_glow');
-  // Iron hearth cauldron arch over firebed
-  g.box(63, 8, 45, 64, 20, 45, P_IRON_DK, 'forged_metal');
-  g.box(75, 8, 45, 76, 20, 45, P_IRON_DK, 'forged_metal');
-  g.box(63, 20, 45, 76, 21, 45, P_IRON_DK, 'forged_metal');
+  g.box(sc(58), FLOOR_Y + 1, sc(38), sc(81), sc(12), sc(52), P_GRANITE_DK, 'stone_masonry');
+  g.clearBox(sc(62), sc(9), sc(41), sc(77), sc(12), sc(49));
+  g.box(sc(67), sc(9), sc(43), sc(72), sc(10) + 1, sc(47), P_HEARTH_GLOW, 'emissive_glow');
+  g.box(sc(63), sc(8), sc(45), sc(64) + 1, sc(20), sc(45) + 1, P_IRON_DK, 'forged_metal');
+  g.box(sc(75), sc(8), sc(45), sc(76) + 1, sc(20), sc(45) + 1, P_IRON_DK, 'forged_metal');
+  g.box(sc(63), sc(20), sc(45), sc(76) + 1, sc(21) + 1, sc(45) + 1, P_IRON_DK, 'forged_metal');
 
   // West & East Cedar Banquet Tables & Log Benches
-  for (const tx0 of [29, 97]) {
-    g.box(tx0, 12, 32, tx0 + 12, 13, 58, P_CEDAR_RED, 'wood_planks');
-    g.box(tx0 + 2, 7, 35, tx0 + 10, 11, 38, P_CEDAR_DK, 'wood_planks');
-    g.box(tx0 + 2, 7, 52, tx0 + 10, 11, 55, P_CEDAR_DK, 'wood_planks');
-    // Bench facing hearth
-    const bx = tx0 < 70 ? tx0 + 14 : tx0 - 5;
-    g.box(bx, 10, 34, bx + 3, 10, 56, P_CEDAR_MID, 'wood_planks');
-    g.box(bx + 1, 7, 36, bx + 2, 9, 38, P_CEDAR_DK, 'wood_planks');
-    g.box(bx + 1, 7, 52, bx + 2, 9, 54, P_CEDAR_DK, 'wood_planks');
+  for (const tx0 of [sc(29), sc(97)]) {
+    g.box(tx0, sc(12), sc(32), tx0 + sc(12), sc(13) + 1, sc(58), P_CEDAR_RED, 'wood_planks');
+    g.box(tx0 + 3, FLOOR_Y + 1, sc(35), tx0 + sc(10), sc(11), sc(38), P_CEDAR_DK, 'wood_planks');
+    g.box(tx0 + 3, FLOOR_Y + 1, sc(52), tx0 + sc(10), sc(11), sc(55), P_CEDAR_DK, 'wood_planks');
+    const bx = tx0 < CX ? tx0 + sc(14) : tx0 - sc(5);
+    g.box(bx, sc(10), sc(34), bx + 5, sc(10) + 1, sc(56), P_CEDAR_MID, 'wood_planks');
+    g.box(bx + 1, FLOOR_Y + 1, sc(36), bx + 3, sc(9), sc(38), P_CEDAR_DK, 'wood_planks');
+    g.box(bx + 1, FLOOR_Y + 1, sc(52), bx + 3, sc(9), sc(54), P_CEDAR_DK, 'wood_planks');
   }
 
-  // 5. Grand Front +Z Carved Gable Porch (x = 50..89, z = 74..85, y = 7..68)
-  for (const px of [52, 84]) {
-    g.box(px, 7, 81, px + 3, 45, 84, P_CEDAR_DK, 'wood_planks');
-    g.box(px - 1, 7, 80, px + 4, 10, 85, P_GRANITE_LT, 'stone_masonry');
-    // Diagonal timber knee braces
-    drawLine6Connected(g, px + 1, 36, 81, px + 1, 44, 74, P_CEDAR_MID, 'wood_planks', 2);
+  // 5. Grand Front +Z Carved Gable Porch
+  for (const px of [sc(52), sc(84)]) {
+    g.box(px, FLOOR_Y + 1, sc(81), px + 5, sc(45), sc(84), P_CEDAR_DK, 'wood_planks');
+    g.box(px - 2, FLOOR_Y + 1, sc(80), px + 7, sc(10), sc(85), P_GRANITE_LT, 'stone_masonry');
+    drawLine6Connected(g, px + 2, sc(36), sc(81), px + 2, sc(44), WALL_D, P_CEDAR_MID, 'wood_planks', 3);
   }
-  // Porch header beam
-  g.box(50, 43, 81, 89, 46, 84, P_CEDAR_DK, 'wood_planks');
+  g.box(sc(50), sc(43), sc(81), sc(89), sc(46), sc(84), P_CEDAR_DK, 'wood_planks');
 
-  // 6. Steep Weathered Cedar-Shingle Gable Roof (x = 12..127, z = 10..80, y = 46..76)
-  const halfZ = 35; // z = 10..80 centered at z = 45
+  // 6. Steep Weathered Cedar-Shingle Gable Roof
+  const halfZ = sc(35); // 56
+  const roofCZ = sc(45); // 72
+  const roofRise = sc(30); // 48
   for (let dz = 0; dz <= halfZ; dz += 1) {
-    const ry = PLATE_Y + Math.round(((halfZ - dz) / halfZ) * 30);
-    const zN = 45 - dz;
-    const zS = 45 + dz;
-    const tileCol = (dz % 2 === 0) ? P_ROOF_CEDAR : P_ROOF_DK;
-    g.box(12, ry, zN, 127, ry + 1, zN, tileCol, 'roof_tile');
-    g.box(12, ry, zS, 127, ry + 1, zS, tileCol, 'roof_tile');
-    // Heavy gable bargeboards at West & East
-    g.box(12, ry, zN, 13, ry + 1, zN, P_CEDAR_DK, 'wood_planks');
-    g.box(12, ry, zS, 13, ry + 1, zS, P_CEDAR_DK, 'wood_planks');
-    g.box(126, ry, zN, 127, ry + 1, zN, P_CEDAR_DK, 'wood_planks');
-    g.box(126, ry, zS, 127, ry + 1, zS, P_CEDAR_DK, 'wood_planks');
-    // Solid cedar log gable infill at West (x = 18..20) & East (x = 119..121)
-    if (dz < halfZ - 4 && ry > PLATE_Y + 1) {
-      g.box(18, PLATE_Y + 1, zN, 20, ry - 1, zN, P_CEDAR_MID, 'wood_planks');
-      g.box(18, PLATE_Y + 1, zS, 20, ry - 1, zS, P_CEDAR_MID, 'wood_planks');
-      g.box(119, PLATE_Y + 1, zN, 121, ry - 1, zN, P_CEDAR_MID, 'wood_planks');
-      g.box(119, PLATE_Y + 1, zS, 121, ry - 1, zS, P_CEDAR_MID, 'wood_planks');
+    const ry = PLATE_Y + Math.round(((halfZ - dz) / halfZ) * roofRise);
+    const zN = roofCZ - dz;
+    const zS = roofCZ + dz;
+    const tileCol = (dz % 3 === 0) ? P_ROOF_CEDAR : P_ROOF_DK;
+    g.box(sc(12), ry, zN, sc(127), ry + 2, zN, tileCol, 'roof_tile');
+    g.box(sc(12), ry, zS, sc(127), ry + 2, zS, tileCol, 'roof_tile');
+    g.box(sc(12), ry, zN, sc(13) + 1, ry + 2, zN, P_CEDAR_DK, 'wood_planks');
+    g.box(sc(12), ry, zS, sc(13) + 1, ry + 2, zS, P_CEDAR_DK, 'wood_planks');
+    g.box(sc(126) - 1, ry, zN, sc(127), ry + 2, zN, P_CEDAR_DK, 'wood_planks');
+    g.box(sc(126) - 1, ry, zS, sc(127), ry + 2, zS, P_CEDAR_DK, 'wood_planks');
+    if (dz < halfZ - 6 && ry > PLATE_Y + 2) {
+      g.box(WALL_A, PLATE_Y + 1, zN, WALL_A + 3, ry - 1, zN, P_CEDAR_MID, 'wood_planks');
+      g.box(WALL_A, PLATE_Y + 1, zS, WALL_A + 3, ry - 1, zS, P_CEDAR_MID, 'wood_planks');
+      g.box(WALL_B - 3, PLATE_Y + 1, zN, WALL_B, ry - 1, zN, P_CEDAR_MID, 'wood_planks');
+      g.box(WALL_B - 3, PLATE_Y + 1, zS, WALL_B, ry - 1, zS, P_CEDAR_MID, 'wood_planks');
     }
   }
   // Heavy ridge log spine & protruding purlin beamheads on West & East gables
-  g.box(10, 76, 44, 129, 78, 46, P_CEDAR_DK, 'wood_planks');
-  for (const [pz, py] of [[24, 58], [66, 58], [34, 67], [56, 67]]) {
-    g.box(10, py, pz, 17, py + 2, pz + 2, P_CEDAR_RED, 'wood_planks');
-    g.box(122, py, pz, 129, py + 2, pz + 2, P_CEDAR_RED, 'wood_planks');
+  const ridgeY = PLATE_Y + roofRise; // 122
+  g.box(sc(10), ridgeY, roofCZ - 2, sc(129), ridgeY + 3, roofCZ + 2, P_CEDAR_DK, 'wood_planks');
+  for (const [pz, py] of [[sc(24), sc(58)], [sc(66), sc(58)], [sc(34), sc(67)], [sc(56), sc(67)]]) {
+    g.box(sc(10), py, pz, sc(17), py + 3, pz + 3, P_CEDAR_RED, 'wood_planks');
+    g.box(sc(122), py, pz, sc(129), py + 3, pz + 3, P_CEDAR_RED, 'wood_planks');
   }
 
-  // Iconic Crossed Cedar-Log & Bleached-Antler Gable Finials at West & East peaks (y = 76..89)
-  for (const fx of [13, 126]) {
-    drawLine6Connected(g, fx, 75, 43, fx, 87, 51, P_CEDAR_DK, 'wood_planks', 2);
-    drawLine6Connected(g, fx, 75, 47, fx, 87, 39, P_CEDAR_DK, 'wood_planks', 2);
-    drawLine6Connected(g, fx, 84, 50, fx, 90, 54, P_ANTLER_BONE, 'stone_masonry', 1);
-    drawLine6Connected(g, fx, 84, 40, fx, 90, 36, P_ANTLER_BONE, 'stone_masonry', 1);
+  // Iconic Crossed Cedar-Log & Bleached-Antler Gable Finials at West & East peaks
+  for (const fx of [sc(13), sc(126)]) {
+    drawLine6Connected(g, fx, sc(75), sc(43), fx, sc(87), sc(51), P_CEDAR_DK, 'wood_planks', 3);
+    drawLine6Connected(g, fx, sc(75), sc(47), fx, sc(87), sc(39), P_CEDAR_DK, 'wood_planks', 3);
+    drawLine6Connected(g, fx, sc(84), sc(50), fx, sc(90), sc(54), P_ANTLER_BONE, 'stone_masonry', 2);
+    drawLine6Connected(g, fx, sc(84), sc(40), fx, sc(90), sc(36), P_ANTLER_BONE, 'stone_masonry', 2);
   }
 
-  // Front +Z Carved Porch Gable Roof & Frost-Rune Medallion (x = 48..91, z = 64..86, y = 46..68)
-  for (let dx = 0; dx <= 21; dx += 1) {
-    const ry = 46 + Math.round(((21 - dx) / 21) * 20);
-    const xL = 69 - dx;
-    const xR = 70 + dx;
-    g.box(xL, ry, 62, xL, ry + 1, 86, P_ROOF_CEDAR, 'roof_tile');
-    g.box(xR, ry, 62, xR, ry + 1, 86, P_ROOF_CEDAR, 'roof_tile');
-    g.box(xL, ry, 85, xL, ry + 1, 86, P_CEDAR_DK, 'wood_planks');
-    g.box(xR, ry, 85, xR, ry + 1, 86, P_CEDAR_DK, 'wood_planks');
-    if (dx < 18 && ry > 47) {
-      g.box(xL, 47, 82, xL, ry - 1, 83, P_CEDAR_RED, 'wood_planks');
-      g.box(xR, 47, 82, xR, ry - 1, 83, P_CEDAR_RED, 'wood_planks');
+  // Front +Z Carved Porch Gable Roof & Frost-Rune Medallion
+  const pHalfX = sc(21); // 34
+  const pRise = sc(20); // 32
+  for (let dx = 0; dx <= pHalfX; dx += 1) {
+    const ry = PLATE_Y + Math.round(((pHalfX - dx) / pHalfX) * pRise);
+    const xL = CX - 1 - dx;
+    const xR = CX + dx;
+    g.box(xL, ry, sc(62), xL, ry + 2, sc(86), P_ROOF_CEDAR, 'roof_tile');
+    g.box(xR, ry, sc(62), xR, ry + 2, sc(86), P_ROOF_CEDAR, 'roof_tile');
+    g.box(xL, ry, sc(85), xL, ry + 2, sc(86), P_CEDAR_DK, 'wood_planks');
+    g.box(xR, ry, sc(85), xR, ry + 2, sc(86), P_CEDAR_DK, 'wood_planks');
+    if (dx < pHalfX - 5 && ry > PLATE_Y + 2) {
+      g.box(xL, PLATE_Y + 1, sc(82), xL, ry - 1, sc(83), P_CEDAR_RED, 'wood_planks');
+      g.box(xR, PLATE_Y + 1, sc(82), xR, ry - 1, sc(83), P_CEDAR_RED, 'wood_planks');
     }
   }
-  // Crossed antler finials on front porch gable peak + glowing frost-blue rune crest (emissive_rune 2x2x2)
-  drawLine6Connected(g, 68, 65, 85, 62, 74, 86, P_ANTLER_BONE, 'stone_masonry', 2);
-  drawLine6Connected(g, 71, 65, 85, 77, 74, 86, P_ANTLER_BONE, 'stone_masonry', 2);
-  g.box(68, 53, 83, 71, 56, 84, P_IRON_DK, 'forged_metal');
-  g.box(69, 54, 83, 70, 55, 84, P_FROST_RUNE, 'emissive_rune');
+  drawLine6Connected(g, sc(68), sc(65), sc(85), sc(62), sc(74), sc(86), P_ANTLER_BONE, 'stone_masonry', 3);
+  drawLine6Connected(g, sc(71), sc(65), sc(85), sc(77), sc(74), sc(86), P_ANTLER_BONE, 'stone_masonry', 3);
+  g.box(sc(68), sc(53), sc(83), sc(71) + 1, sc(56) + 1, sc(84) + 1, P_IRON_DK, 'forged_metal');
+  g.box(sc(69), sc(54), sc(83), sc(70) + 1, sc(55) + 1, sc(84) + 1, P_FROST_RUNE, 'emissive_rune');
 
-  // 7. Central Raised Smoke-Vent Clerestory Cupola over Great Hearth (x = 58..81, z = 39..51, y = 72..86)
-  g.box(58, 72, 39, 81, 77, 51, P_CEDAR_DK, 'wood_planks');
-  for (const cx of [58, 69, 80]) {
-    g.box(cx, 78, 39, cx + 1, 82, 40, P_CEDAR_DK, 'wood_planks');
-    g.box(cx, 78, 50, cx + 1, 82, 51, P_CEDAR_DK, 'wood_planks');
+  // 7. Central Raised Smoke-Vent Clerestory Cupola over Great Hearth
+  g.box(sc(58), sc(72), sc(39), sc(81), sc(77), sc(51), P_CEDAR_DK, 'wood_planks');
+  for (const cx of [sc(58), sc(69), sc(80)]) {
+    g.box(cx, sc(78), sc(39), cx + 2, sc(82), sc(40) + 1, P_CEDAR_DK, 'wood_planks');
+    g.box(cx, sc(78), sc(50), cx + 2, sc(82), sc(51) + 1, P_CEDAR_DK, 'wood_planks');
   }
-  // Warm hearth-glow core inside smoke-vent cupola (emissive_glow 2x2x2, connected to floor & roof)
-  g.box(68, 78, 44, 71, 78, 46, P_IRON_DK, 'forged_metal');
-  g.box(69, 79, 44, 70, 81, 46, P_HEARTH_GLOW, 'emissive_glow');
-  g.box(68, 82, 44, 71, 82, 46, P_IRON_DK, 'forged_metal');
-  // Clerestory pitched mini-roof
-  for (let dz = 0; dz <= 8; dz += 1) {
-    const ry = 82 + Math.round(((8 - dz) / 8) * 5);
-    g.box(56, ry, 45 - dz, 83, ry + 1, 45 - dz, P_ROOF_DK, 'roof_tile');
-    g.box(56, ry, 45 + dz, 83, ry + 1, 45 + dz, P_ROOF_DK, 'roof_tile');
+  g.box(sc(68), sc(78), sc(44), sc(71) + 1, sc(78) + 1, sc(46) + 1, P_IRON_DK, 'forged_metal');
+  g.box(sc(69), sc(79), sc(44), sc(70) + 1, sc(81), sc(46) + 1, P_HEARTH_GLOW, 'emissive_glow');
+  g.box(sc(68), sc(82), sc(44), sc(71) + 1, sc(82) + 1, sc(46) + 1, P_IRON_DK, 'forged_metal');
+  const cupHalfZ = sc(8); // 13
+  for (let dz = 0; dz <= cupHalfZ; dz += 1) {
+    const ry = sc(82) + Math.round(((cupHalfZ - dz) / cupHalfZ) * 8);
+    g.box(sc(56), ry, roofCZ - dz, sc(83), ry + 2, roofCZ - dz, P_ROOF_DK, 'roof_tile');
+    g.box(sc(56), ry, roofCZ + dz, sc(83), ry + 2, roofCZ + dz, P_ROOF_DK, 'roof_tile');
   }
 }
 
@@ -636,7 +651,6 @@ export function build(id = entryId, ctx = {}) {
   const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VS });
   sculptGiantkinCedarLonghall(g);
 
-  // Mandatory P4S2 geometry inspection hook before finish/meshWithBakedAO
   effectiveCtx?.inspectGrid?.(g, 'root');
 
   const handle = finish(effectiveId, g, { ...effectiveCtx, lodLevel, inspectGrid: undefined }, {

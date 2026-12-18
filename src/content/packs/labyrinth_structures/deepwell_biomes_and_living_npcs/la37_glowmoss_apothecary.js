@@ -14,7 +14,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, lockRoof } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_dw_camp_glowmoss_apothecary';
@@ -114,28 +114,32 @@ export const spec = Object.freeze({
   }),
 });
 
-// Calm mossy stone, half-timber plaster, and cedar shingle shaders.
+// Semantic surface material shaders (1-voxel paint):
+// ashlar: mossy granite plinth/wainscot/chimney/basin | plaster: half-timber wall infill
+// timber: cedar posts/beams/planks/racks/cabinets | tile: mossy shingle roof | metal: copper fittings
 function mossyStone(lowHex, highHex, mossHex) {
-  const midHex = shadeColorHex(highHex, 0.92);
+  const stoneLow = paint('ashlar', lowHex);
+  const stoneHigh = paint('ashlar', highHex);
+  const mossP = paint('plaster', mossHex);
   return (x, y, z) => {
+    if (y < GRADE + 6 && ((x * 7 + z * 13 + y * 5) & 15) === 0) return mossP(x, y, z);
     const row = y >> 3;
     const col = ((x >> 4) + (z >> 4) + (row & 1)) & 1;
-    if (y < GRADE + 6 && ((x * 7 + z * 13 + y * 5) & 15) === 0) return mossHex;
-    return (row & 1) ? (col ? highHex : midHex) : (col ? midHex : lowHex);
+    return ((row + col) & 1) ? stoneHigh(x, y, z) : stoneLow(x, y, z);
   };
 }
 
 function shingleRoof(baseHex, mossHex) {
-  const lo = shadeColorHex(baseHex, 0.88);
+  const tileP = paint('tile', baseHex);
+  const mossP = paint('plaster', mossHex);
   return (x, y, z) => {
-    if (((x * 5 + z * 11) & 31) === 0) return mossHex;
-    return ((y >> 2) & 1) ? baseHex : lo;
+    if (((x * 5 + z * 11) & 31) === 0) return mossP(x, y, z);
+    return tileP(x, y, z);
   };
 }
 
 function timberPlank(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.91);
-  return (x, y, z) => (((x >> 2) + (z >> 3)) & 1 ? baseHex : lo);
+  return paint('timber', baseHex);
 }
 
 function measureOccupied(g) {
@@ -385,6 +389,10 @@ export function build(id = entryId, ctx = {}) {
   const lowerStoneShader = mossyStone(STONE_DARK, STONE_LIGHT, MOSS_MID);
   const roofShader = shingleRoof(SHINGLE_BASE, MOSS_DARK);
   const floorShader = timberPlank(TIMBER_WARM);
+  const plasterShader = paint('plaster', PLASTER_WARM);
+  const timberDarkShader = paint('timber', TIMBER_DARK);
+  const timberWarmShader = paint('timber', TIMBER_WARM);
+  const copperShader = paint('metal', COPPER);
 
   const frontStamp = wallFrame(g, 'front', D_WALL);
   const rearStamp = wallFrame(g, 'rear', C);
@@ -415,8 +423,8 @@ export function build(id = entryId, ctx = {}) {
     for (let x = A; x <= B; x += 1) {
       const isPost = (x - A) % 24 < 3;
       for (let t = 0; t < WALL_T; t += 1) {
-        const cHex = isStone ? lowerStoneShader(x, y, C + t) : (isBeamY || isPost) ? TIMBER_DARK : PLASTER_WARM;
-        const dHex = isStone ? lowerStoneShader(x, y, D_WALL - t) : (isBeamY || isPost) ? TIMBER_DARK : PLASTER_WARM;
+        const cHex = isStone ? lowerStoneShader(x, y, C + t) : (isBeamY || isPost) ? timberDarkShader(x, y, C + t) : plasterShader(x, y, C + t);
+        const dHex = isStone ? lowerStoneShader(x, y, D_WALL - t) : (isBeamY || isPost) ? timberDarkShader(x, y, D_WALL - t) : plasterShader(x, y, D_WALL - t);
         g.set(x, y, C + t, cHex);
         g.set(x, y, D_WALL - t, dHex);
       }
@@ -424,8 +432,8 @@ export function build(id = entryId, ctx = {}) {
     for (let z = C; z <= D_WALL; z += 1) {
       const isPost = (z - C) % 24 < 3;
       for (let t = 0; t < WALL_T; t += 1) {
-        const aHex = isStone ? lowerStoneShader(A + t, y, z) : (isBeamY || isPost) ? TIMBER_DARK : PLASTER_WARM;
-        const bHex = isStone ? lowerStoneShader(B - t, y, z) : (isBeamY || isPost) ? TIMBER_DARK : PLASTER_WARM;
+        const aHex = isStone ? lowerStoneShader(A + t, y, z) : (isBeamY || isPost) ? timberDarkShader(A + t, y, z) : plasterShader(A + t, y, z);
+        const bHex = isStone ? lowerStoneShader(B - t, y, z) : (isBeamY || isPost) ? timberDarkShader(B - t, y, z) : plasterShader(B - t, y, z);
         g.set(A + t, y, z, aHex);
         g.set(B - t, y, z, bHex);
       }
@@ -616,7 +624,7 @@ export function build(id = entryId, ctx = {}) {
     for (let z = C + 3; z <= C + 11; z += 1) {
       for (let x = HEARTH_X - 8; x <= HEARTH_X + 8; x += 1) {
         const isMantel = y >= GRADE + 21 && y <= GRADE + 23;
-        g.set(x, y, z, isMantel ? COPPER : lowerStoneShader(x, y, z), isMantel ? 'forged_metal' : undefined);
+        g.set(x, y, z, isMantel ? copperShader(x, y, z) : lowerStoneShader(x, y, z), isMantel ? 'forged_metal' : undefined);
       }
     }
   }
@@ -740,7 +748,7 @@ export function build(id = entryId, ctx = {}) {
     rise: RIDGE_RISE,
     hip: false,
     cover: roofShader,
-    wall: (x, y, z) => ((x & 15) < 2 ? TIMBER_DARK : PLASTER_WARM),
+    wall: (x, y, z) => ((x & 15) < 2 ? timberDarkShader(x, y, z) : plasterShader(x, y, z)),
     over: 6,
   });
 
@@ -848,7 +856,7 @@ export function build(id = entryId, ctx = {}) {
         const isTop = y >= GRADE + 10;
         const isLeg = (x <= MID - 2 || x >= MID + 24) && (z <= MIDZ - 6 || z >= MIDZ + 6);
         if (isTop || isLeg) {
-          g.set(x, y, z, isTop ? TIMBER_WARM : TIMBER_DARK);
+          g.set(x, y, z, isTop ? timberWarmShader(x, y, z) : timberDarkShader(x, y, z));
         }
       }
     }

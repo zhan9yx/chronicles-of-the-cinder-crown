@@ -1,0 +1,30 @@
+{
+  "wave": "U1A18",
+  "entries": [
+    {
+      "id": "c9_dws_enc_warden_refuge_sanctum",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_warden_refuge_sanctum.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c9_dws_str_counterweight_secret_lift",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_counterweight_secret_lift.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c9_dws_str_echo_resonance_seal_pillar",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_echo_resonance_seal_pillar.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c9_dws_str_minecart_switch_turnout",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_minecart_switch_turnout.js",
+      "voxelSizeMeters": 0.0625
+    },
+    {
+      "id": "c9_dws_str_stalactite_curtain_arch",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_stalactite_curtain_arch.js",
+      "voxelSizeMeters": 0.0625
+    }
+  ]
+}

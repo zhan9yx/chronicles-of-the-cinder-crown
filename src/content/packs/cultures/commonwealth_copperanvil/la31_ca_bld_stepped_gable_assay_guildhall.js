@@ -16,7 +16,8 @@
  *   door (motion metadata in kineticMetadata; kineticParts strictly empty)
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, tile, timber, metal (1-voxel paint())
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 const VS = 1 / 16;
@@ -297,17 +298,12 @@ export const interiorMeta = Object.freeze({
   }),
 });
 
-function pickGranite(y, coarse) {
-  if (coarse) return 0x5e626b;
-  const b = Math.floor(y / 6) % 3;
-  if (b === 0) return 0x5e626b;
-  if (b === 1) return 0x6f737d;
-  return 0x50545c;
-}
+const PAINT_GRANITE = paint('ashlar', 0x5e626b);
+const PAINT_SLATE = paint('tile', 0x436a64);
 
 function pickSlate(y, coarse) {
   if (coarse) return 0x436a64;
-  return Math.floor(y / 3) % 2 === 0 ? 0x436a64 : 0x345550;
+  return PAINT_SLATE;
 }
 
 function setBox(g, x0, y0, z0, x1, y1, z1, color, key) {
@@ -317,10 +313,11 @@ function setBox(g, x0, y0, z0, x1, y1, z1, color, key) {
   const iy1 = Math.min(H - 1, Math.floor(Math.max(y0, y1)));
   const iz0 = Math.max(0, Math.floor(Math.min(z0, z1)));
   const iz1 = Math.min(D - 1, Math.floor(Math.max(z0, z1)));
+  const isFn = typeof color === 'function';
   for (let y = iy0; y <= iy1; y++) {
     for (let z = iz0; z <= iz1; z++) {
       for (let x = ix0; x <= ix1; x++) {
-        g.set(x, y, z, color, key);
+        g.set(x, y, z, isFn ? color(x, y, z) : color, key);
       }
     }
   }
@@ -350,10 +347,9 @@ function setBandedGranite(g, x0, y0, z0, x1, y1, z1, coarse) {
   const iz0 = Math.max(0, Math.floor(Math.min(z0, z1)));
   const iz1 = Math.min(D - 1, Math.floor(Math.max(z0, z1)));
   for (let y = iy0; y <= iy1; y++) {
-    const col = pickGranite(y, coarse);
     for (let z = iz0; z <= iz1; z++) {
       for (let x = ix0; x <= ix1; x++) {
-        g.set(x, y, z, col, undefined);
+        g.set(x, y, z, coarse ? 0x5e626b : PAINT_GRANITE(x, y, z), undefined);
       }
     }
   }

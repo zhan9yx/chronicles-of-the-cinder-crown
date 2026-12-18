@@ -53,6 +53,10 @@ import * as _p45Mod0 from './p5f_autumn_strongman_bout_stage.js';
 import * as _p45Mod1 from './p5f_summer_juggling_stage.js';
 import * as _p45Mod2 from './p5f_winter_newyear_bell_frame.js';
 import * as _p45Mod3 from './p5b_winter_solstice_pavilion.js';
+import * as _p6aMod0 from './p6a_c8_fest_autumn_harvest_sheaf_altar.js';
+import * as _p6aMod1 from './p6a_c8_fest_spring_outing_swing.js';
+import * as _p6aMod2 from './p6a_c8_fest_winter_ice_glazed_pillar.js';
+import * as _p6aMod3 from './p6a_c8_fest_winter_sleigh_gift_mound.js';
 
 export const C8_FESTIVAL_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -475,6 +479,10 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c8_fest_summer_juggling_stage: Object.freeze({ mod: _p45Mod1, vs: 0.022, span: Object.freeze([104, 112, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -1.012, y: 0.0, z: -0.66 }), max: Object.freeze({ x: 1.012, y: 2.464, z: 0.66 }) }) }),
   c8_fest_winter_newyear_bell_frame: Object.freeze({ mod: _p45Mod2, vs: 0.025, span: Object.freeze([109, 114, 73]), bounds: Object.freeze({ min: Object.freeze({ x: -1.2625, y: 0.0, z: -0.8125 }), max: Object.freeze({ x: 1.2625, y: 2.85, z: 0.8125 }) }) }),
   c8_fest_winter_solstice_pavilion: Object.freeze({ mod: _p45Mod3, vs: 0.08, span: Object.freeze([136, 112, 136]), bounds: Object.freeze({ min: Object.freeze({ x: -4.6, y: 0.0, z: -4.6 }), max: Object.freeze({ x: 4.6, y: 8.4, z: 4.6 }) }) }),
+  c8_fest_autumn_harvest_sheaf_altar: Object.freeze({ mod: _p6aMod0, vs: 0.022, span: Object.freeze([108, 104, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -1.012, y: 0, z: -0.88 }), max: Object.freeze({ x: 1.012, y: 2.156, z: 0.88 }) }) }),
+  c8_fest_spring_outing_swing: Object.freeze({ mod: _p6aMod1, vs: 0.03, span: Object.freeze([88, 84, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -1.245, y: 0, z: -0.765 }), max: Object.freeze({ x: 1.245, y: 2.37, z: 0.765 }) }) }),
+  c8_fest_winter_ice_glazed_pillar: Object.freeze({ mod: _p6aMod2, vs: 0.025, span: Object.freeze([48, 96, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.4875, y: 0, z: -0.4875 }), max: Object.freeze({ x: 0.4875, y: 2.375, z: 0.4875 }) }) }),
+  c8_fest_winter_sleigh_gift_mound: Object.freeze({ mod: _p6aMod3, vs: 0.025, span: Object.freeze([76, 52, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.8875, y: 0, z: -0.5625 }), max: Object.freeze({ x: 0.8875, y: 1.25, z: 0.5625 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

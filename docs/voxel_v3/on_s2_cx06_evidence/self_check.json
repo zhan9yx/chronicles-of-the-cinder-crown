@@ -1,0 +1,92 @@
+{
+  "wave": "CX06",
+  "track": "B",
+  "allPass": true,
+  "passCount": 2,
+  "totalCount": 2,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "cx_palace_precinct_stair",
+      "wave": "CX06",
+      "track": "B",
+      "relPath": "src/content/packs/complex_prototypes/cx_palace_precinct_stair.js",
+      "pass": true,
+      "metrics": {
+        "lod0": {
+          "verts": 27504,
+          "colors": 3789,
+          "vs": 0.1,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        },
+        "lod1": {
+          "verts": 10192,
+          "colors": 2300,
+          "vs": 0.2,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        },
+        "lod2": {
+          "verts": 2160,
+          "colors": 401,
+          "vs": 0.25,
+          "sizeM": [
+            8,
+            4,
+            8
+          ]
+        }
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "cx_palace_precinct_wall",
+      "wave": "CX06",
+      "track": "B",
+      "relPath": "src/content/packs/complex_prototypes/cx_palace_precinct_wall.js",
+      "pass": true,
+      "metrics": {
+        "lod0": {
+          "verts": 9628,
+          "colors": 1177,
+          "vs": 0.1,
+          "sizeM": [
+            8,
+            4,
+            4
+          ]
+        },
+        "lod1": {
+          "verts": 3196,
+          "colors": 715,
+          "vs": 0.2,
+          "sizeM": [
+            8,
+            4,
+            4
+          ]
+        },
+        "lod2": {
+          "verts": 340,
+          "colors": 51,
+          "vs": 0.25,
+          "sizeM": [
+            8,
+            4,
+            4
+          ]
+        }
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

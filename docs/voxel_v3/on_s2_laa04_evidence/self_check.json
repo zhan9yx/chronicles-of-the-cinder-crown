@@ -1,0 +1,114 @@
+{
+  "wave": "LAA04",
+  "track": "D",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c9_cap_iv_brass_gear_clocktower",
+      "wave": "LAA04",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la10_brass_gear_clocktower.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 333440,
+        "lod1Verts": 119060,
+        "colors": 6982,
+        "sizeM": [
+          7.6875,
+          13.125,
+          7.3125
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_cap_iv_granite_twin_causeway",
+      "wave": "LAA04",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la10_granite_twin_causeway.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 266980,
+        "lod1Verts": 107816,
+        "colors": 5222,
+        "sizeM": [
+          10.5625,
+          10.0625,
+          6.5625
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_cap_fg_heated_stone_stables",
+      "wave": "LAA04",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la10_heated_stone_stables.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 231936,
+        "lod1Verts": 90232,
+        "colors": 5723,
+        "sizeM": [
+          10.4375,
+          9.9375,
+          7.8125
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_cap_fg_heavy_timber_hunters_hall",
+      "wave": "LAA04",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la10_heavy_timber_hunters_hall.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 298328,
+        "lod1Verts": 116452,
+        "colors": 5456,
+        "sizeM": [
+          11.5,
+          11.3125,
+          9.1875
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

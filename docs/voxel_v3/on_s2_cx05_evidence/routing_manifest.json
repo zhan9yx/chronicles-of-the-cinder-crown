@@ -1,0 +1,31 @@
+{
+  "wave": "CX05",
+  "track": "B",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "cx_palace_precinct_hall",
+      "relPath": "src/content/packs/complex_prototypes/cx_palace_precinct_hall.js",
+      "kind": "complex",
+      "action": "verify_fix_cx"
+    },
+    {
+      "entryId": "cx_palace_precinct_roof",
+      "relPath": "src/content/packs/complex_prototypes/cx_palace_precinct_roof.js",
+      "kind": "complex",
+      "action": "verify_fix_cx"
+    },
+    {
+      "entryId": "cx_palace_precinct_sanctum",
+      "relPath": "src/content/packs/complex_prototypes/cx_palace_precinct_sanctum.js",
+      "kind": "complex",
+      "action": "verify_fix_cx"
+    },
+    {
+      "entryId": "cx_palace_precinct_spire",
+      "relPath": "src/content/packs/complex_prototypes/cx_palace_precinct_spire.js",
+      "kind": "complex",
+      "action": "verify_fix_cx"
+    }
+  ]
+}

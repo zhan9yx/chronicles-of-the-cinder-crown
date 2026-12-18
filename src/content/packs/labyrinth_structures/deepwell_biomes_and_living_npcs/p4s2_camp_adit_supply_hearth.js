@@ -1,45 +1,45 @@
 /**
  * @file src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_adit_supply_hearth.js
- * Phase 4 P4S2 Standalone Architectural Module:
+ * Phase 4 P4S2 / Unified Variant B 0.0625m Architectural Upgrade:
  * `c7_dw_camp_adit_supply_hearth` - 矿道补给炉 (Basalt Adit Twin-Hearth Supply Station).
  *
- * Architectural craft:
+ * Architectural craft (6.25cm micro-voxel scale, S = 1.6):
  *  1. Ground-flush stepped basalt & ore-stone adit plinth (`y = 0`, `groundOffsetY = 0`)
  *     with broad `+Z` front steps, front-left glowing adit wayfinder rune signpost
- *     (`emissive_rune` >= 2x2x2) & supply crates, and a front-right dry-cavity carved
- *     stone seepage wash trough fed by an iron collection pipe (ZERO baked water_surface
- *     voxels; pool & spout pour declared via static top-level `waterLayout` v2).
- *  2. Four-facade coarse stone wainscot & bolted mine-timber supply lodge (`+Z` main
- *     arched portal under a projecting corrugated-iron porch awning), 6 iron-mullioned
- *     through-wall glass windows (`glassPanes`), pitched shingle & corrugated-iron gable
- *     roof, and a towering rear red-brick & basalt twin-hearth chimney (`detached_cells = 0`).
- *  3. Interior twin-hearth station (left smokeless coal forge hearth + pickaxe anvil, right
- *     stew cauldron hearth + glowing ember beds via `emissive_glow` >= 2x2x2), timber
- *     boot-drying bench, serving counter, 6 dust-proof canvas curtains & mining signal
- *     flags (`clothParts`), and 4 pivot-centered local-space `kineticParts`
- *     (`adit_supply_door`, `hearth_bellows_lever`, and twin hanging porch miner lanterns).
+ *     (`emissive_rune`) & supply crates, and front-right dry-cavity carved stone seepage
+ *     wash trough fed by an iron collection pipe (ZERO baked water_surface voxels;
+ *     pool & spout pour declared via static top-level `waterLayout` v2).
+ *  2. Four-facade coarse stone wainscot & bolted mine-timber supply lodge enhanced with
+ *     ArchitecturalRelief (`wallFrame`, `steppedPier`, `archRing`) corner buttress piers,
+ *     arched mine portal surround, corbelled chimney crown, eaves rafters, 6 iron-mullioned
+ *     through-wall glass windows (`glassPanes`), and pitched shingle & corrugated-iron gable roof.
+ *  3. Interior twin-hearth station (left coal forge hearth + pickaxe anvil, right stew cauldron
+ *     hearth + glowing ember beds), timber boot-drying bench, serving counter, 6 `clothParts`,
+ *     and 4 pivot-centered local-space `kineticParts` (`adit_supply_door`, `hearth_bellows_lever`,
+ *     `porch_miner_lantern_left`, `porch_miner_lantern_right`).
  */
 
 import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_dw_camp_adit_supply_hearth';
 
-const VS = 0.1;
-const DIM_X = 120;
-const DIM_Y = 92;
-const DIM_Z = 104;
+const VS = 0.0625;
+const DIM_X = 192;
+const DIM_Y = 148;
+const DIM_Z = 166;
 
-// Exact occupied bounds: x = 4..115 (11.2m), z = 4..99 (9.6m)
-const OCC_X0 = 4;
-const OCC_X1 = 115;
-const OCC_Z0 = 4;
-const OCC_Z1 = 99;
+// Exact occupied bounds: x = 6..184 (11.1875m), z = 6..158 (9.5625m)
+const OCC_X0 = 6;
+const OCC_X1 = 184;
+const OCC_Z0 = 6;
+const OCC_Z1 = 158;
 
-const CENTER_X = (OCC_X0 + OCC_X1 + 1) / 2; // 60.0
-const CENTER_Z = (OCC_Z0 + OCC_Z1 + 1) / 2; // 52.0
-const CX = 60;
-const CZ = 52;
+const CENTER_X = (OCC_X0 + OCC_X1 + 1) / 2; // 95.5
+const CENTER_Z = (OCC_Z0 + OCC_Z1 + 1) / 2; // 82.5
+const CX = 96;
+const CZ = 83;
 
 function toLocalX(vx) {
   return Number(((vx - CENTER_X) * VS).toFixed(3));
@@ -55,13 +55,16 @@ function toLocalZ(vz) {
 const P_ORE_DK = paint('ashlar', 0x3b3d42);
 const P_ORE_MID = paint('ashlar', 0x575a61);
 const P_ORE_LT = paint('ashlar', 0x767a82);
+const P_ORE_WARM = paint('ashlar', 0x656870);
 const P_BRICK_RED = paint('ashlar', 0x823f32);
 const P_BRICK_DK = paint('ashlar', 0x5e2d24);
 const P_TIMBER_DK = paint('timber', 0x422c1d);
 const P_TIMBER_MID = paint('timber', 0x66442c);
 const P_TIMBER_WARM = paint('timber', 0x885e3c);
+const P_TIMBER_AGED = paint('timber', 0x543824);
 const P_PLASTER_CAMP = paint('plaster', 0xbab09e);
 const P_ROOF_IRON = paint('tile', 0x454e59);
+const P_ROOF_RUST = paint('tile', 0x52463d);
 const P_ROOF_SHINGLE = paint('tile', 0x593e2d);
 const P_IRON_DK = paint('metal', 0x26292e);
 const P_IRON_RIVET = paint('metal', 0x6b727d);
@@ -80,6 +83,7 @@ export const spec = Object.freeze({
   category: 'building',
   baseClass: 'LabyrinthInhabitedStructureBase',
   buildingRole: 'deepwell_safe_camp_forge',
+  compactStructure: true,
   stories: 1,
   voxelSizeMeters: VS,
   doorClearWidthM: 2.0,
@@ -89,25 +93,25 @@ export const spec = Object.freeze({
 });
 
 export const facadePlan = Object.freeze({
-  a: 16,
-  b: 103,
-  c: 22,
-  d: 79,
+  a: 26,
+  b: 165,
+  c: 35,
+  d: 126,
   mid: CX,
-  grade: 5,
-  plate: 44,
+  grade: 8,
+  plate: 70,
 });
 
 export const interiorMeta = Object.freeze({
   interiorMode: 'procedural',
   floors: 1,
-  storyHeightsMeters: Object.freeze([3.9]),
+  storyHeightsMeters: Object.freeze([3.875]),
   plan: facadePlan,
   door: Object.freeze({
     face: 'front',
     x: 0,
     y: 0.5,
-    z: toLocalZ(79),
+    z: toLocalZ(126),
     widthMeters: 2.0,
     heightMeters: 2.5,
   }),
@@ -117,7 +121,7 @@ export const interiorMeta = Object.freeze({
       name: '矿道双炉补给厅',
       story: 1,
       floorY: 0.5,
-      ceilingY: 4.4,
+      ceilingY: 4.375,
       bounds: Object.freeze({ minX: -3.8, maxX: 3.8, minZ: -2.4, maxZ: 2.2 }),
     }),
   ]),
@@ -130,14 +134,14 @@ export const waterLayout = Object.freeze({
     Object.freeze({
       id: 'adit_wash_trough',
       outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(87), toLocalZ(83)]),
-        Object.freeze([toLocalX(100), toLocalZ(83)]),
-        Object.freeze([toLocalX(100), toLocalZ(89)]),
-        Object.freeze([toLocalX(87), toLocalZ(89)]),
+        Object.freeze([toLocalX(139), toLocalZ(133)]),
+        Object.freeze([toLocalX(160), toLocalZ(133)]),
+        Object.freeze([toLocalX(160), toLocalZ(142)]),
+        Object.freeze([toLocalX(139), toLocalZ(142)]),
       ]),
-      bottomY: toLocalY(7),
-      levelY: toLocalY(11),
-      rimY: toLocalY(13),
+      bottomY: toLocalY(11),
+      levelY: toLocalY(18),
+      rimY: toLocalY(21),
       waveM: 0.015,
     }),
   ]),
@@ -145,9 +149,9 @@ export const waterLayout = Object.freeze({
     Object.freeze({
       id: 'seepage_pipe_spout',
       kind: 'pour',
-      source: Object.freeze([toLocalX(93.5), toLocalY(15), toLocalZ(83)]),
+      source: Object.freeze([toLocalX(150), toLocalY(24), toLocalZ(133)]),
       receiver: 'adit_wash_trough',
-      landingXZ: Object.freeze([toLocalX(93.5), toLocalZ(85.5)]),
+      landingXZ: Object.freeze([toLocalX(150), toLocalZ(137)]),
       widthM: 0.18,
     }),
   ]),
@@ -155,22 +159,22 @@ export const waterLayout = Object.freeze({
 
 // ---- Glass Panes (6 iron-mullioned through-wall glass windows, 2-element positive size) ----
 export const glassPanes = Object.freeze([
-  Object.freeze({ position: Object.freeze([toLocalX(32), toLocalY(25), toLocalZ(76.5)]), size: Object.freeze([1.4, 1.0]), rotation: Object.freeze([0, 0, 0]), tint: 0xffe4b3, opacity: 0.48 }),
-  Object.freeze({ position: Object.freeze([toLocalX(87), toLocalY(25), toLocalZ(76.5)]), size: Object.freeze([1.4, 1.0]), rotation: Object.freeze([0, 0, 0]), tint: 0xffe4b3, opacity: 0.48 }),
-  Object.freeze({ position: Object.freeze([toLocalX(18.5), toLocalY(25), toLocalZ(41)]), size: Object.freeze([1.3, 1.0]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0xffe4b3, opacity: 0.48 }),
-  Object.freeze({ position: Object.freeze([toLocalX(18.5), toLocalY(25), toLocalZ(61)]), size: Object.freeze([1.3, 1.0]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0xffe4b3, opacity: 0.48 }),
-  Object.freeze({ position: Object.freeze([toLocalX(100.5), toLocalY(25), toLocalZ(41)]), size: Object.freeze([1.3, 1.0]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0xffe4b3, opacity: 0.48 }),
-  Object.freeze({ position: Object.freeze([toLocalX(100.5), toLocalY(25), toLocalZ(61)]), size: Object.freeze([1.3, 1.0]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0xffe4b3, opacity: 0.48 }),
+  Object.freeze({ position: Object.freeze([toLocalX(51), toLocalY(40), toLocalZ(122.5)]), size: Object.freeze([1.4, 1.0]), rotation: Object.freeze([0, 0, 0]), tint: 0xffe4b3, opacity: 0.48 }),
+  Object.freeze({ position: Object.freeze([toLocalX(139), toLocalY(40), toLocalZ(122.5)]), size: Object.freeze([1.4, 1.0]), rotation: Object.freeze([0, 0, 0]), tint: 0xffe4b3, opacity: 0.48 }),
+  Object.freeze({ position: Object.freeze([toLocalX(29.5), toLocalY(40), toLocalZ(66)]), size: Object.freeze([1.3, 1.0]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0xffe4b3, opacity: 0.48 }),
+  Object.freeze({ position: Object.freeze([toLocalX(29.5), toLocalY(40), toLocalZ(98)]), size: Object.freeze([1.3, 1.0]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0xffe4b3, opacity: 0.48 }),
+  Object.freeze({ position: Object.freeze([toLocalX(161), toLocalY(40), toLocalZ(66)]), size: Object.freeze([1.3, 1.0]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0xffe4b3, opacity: 0.48 }),
+  Object.freeze({ position: Object.freeze([toLocalX(161), toLocalY(40), toLocalZ(98)]), size: Object.freeze([1.3, 1.0]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0xffe4b3, opacity: 0.48 }),
 ]);
 
 // ---- Cloth Parts (6 dust-proof canvas door curtains & amber/rust mining signal flags) ----
 export const clothParts = Object.freeze([
-  Object.freeze({ position: Object.freeze([toLocalX(53), toLocalY(31), toLocalZ(80.2)]), size: Object.freeze([0.85, 2.3]), rotation: Object.freeze([0, 0, 0]), tint: 0x9c8e73, pin: 'top', amplitude: 0.06, phase: 0.0 }),
-  Object.freeze({ position: Object.freeze([toLocalX(66), toLocalY(31), toLocalZ(80.2)]), size: Object.freeze([0.85, 2.3]), rotation: Object.freeze([0, 0, 0]), tint: 0x9c8e73, pin: 'top', amplitude: 0.06, phase: 1.5 }),
-  Object.freeze({ position: Object.freeze([toLocalX(41), toLocalY(34), toLocalZ(91.5)]), size: Object.freeze([0.65, 1.8]), rotation: Object.freeze([0, 0, 0]), tint: 0xd9922b, pin: 'top', amplitude: 0.09, phase: 2.3 }),
-  Object.freeze({ position: Object.freeze([toLocalX(78), toLocalY(34), toLocalZ(91.5)]), size: Object.freeze([0.65, 1.8]), rotation: Object.freeze([0, 0, 0]), tint: 0xa63c29, pin: 'top', amplitude: 0.09, phase: 3.6 }),
-  Object.freeze({ position: Object.freeze([toLocalX(15), toLocalY(36), toLocalZ(51)]), size: Object.freeze([0.7, 1.9]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0xd9922b, pin: 'top', amplitude: 0.08, phase: 4.4 }),
-  Object.freeze({ position: Object.freeze([toLocalX(104), toLocalY(36), toLocalZ(51)]), size: Object.freeze([0.7, 1.9]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0xa63c29, pin: 'top', amplitude: 0.08, phase: 5.5 }),
+  Object.freeze({ position: Object.freeze([toLocalX(85), toLocalY(50), toLocalZ(128.3)]), size: Object.freeze([0.85, 2.3]), rotation: Object.freeze([0, 0, 0]), tint: 0x9c8e73, pin: 'top', amplitude: 0.06, phase: 0.0 }),
+  Object.freeze({ position: Object.freeze([toLocalX(106), toLocalY(50), toLocalZ(128.3)]), size: Object.freeze([0.85, 2.3]), rotation: Object.freeze([0, 0, 0]), tint: 0x9c8e73, pin: 'top', amplitude: 0.06, phase: 1.5 }),
+  Object.freeze({ position: Object.freeze([toLocalX(66), toLocalY(54), toLocalZ(146.4)]), size: Object.freeze([0.65, 1.8]), rotation: Object.freeze([0, 0, 0]), tint: 0xd9922b, pin: 'top', amplitude: 0.09, phase: 2.3 }),
+  Object.freeze({ position: Object.freeze([toLocalX(125), toLocalY(54), toLocalZ(146.4)]), size: Object.freeze([0.65, 1.8]), rotation: Object.freeze([0, 0, 0]), tint: 0xa63c29, pin: 'top', amplitude: 0.09, phase: 3.6 }),
+  Object.freeze({ position: Object.freeze([toLocalX(24), toLocalY(58), toLocalZ(82)]), size: Object.freeze([0.7, 1.9]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0xd9922b, pin: 'top', amplitude: 0.08, phase: 4.4 }),
+  Object.freeze({ position: Object.freeze([toLocalX(166), toLocalY(58), toLocalZ(82)]), size: Object.freeze([0.7, 1.9]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0xa63c29, pin: 'top', amplitude: 0.08, phase: 5.5 }),
 ]);
 
 // ---- Kinetic Parts (4 pivot-centered local-space child bones, ZERO double-offset) ----
@@ -181,8 +185,8 @@ export const kineticParts = Object.freeze([
     mode: 'actuator',
     travel: 'rotate',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLocalX(50), toLocalY(18), toLocalZ(76.5)]),
-    position: Object.freeze([toLocalX(50), toLocalY(18), toLocalZ(76.5)]),
+    pivot: Object.freeze([toLocalX(80), toLocalY(29), toLocalZ(122.5)]),
+    position: Object.freeze([toLocalX(80), toLocalY(29), toLocalZ(122.5)]),
     rangeRad: 1.55,
     speed: 1.45,
   }),
@@ -191,8 +195,8 @@ export const kineticParts = Object.freeze([
     node: 'hearth_bellows_lever',
     mode: 'oscillate',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([toLocalX(42), toLocalY(15), toLocalZ(33)]),
-    position: Object.freeze([toLocalX(42), toLocalY(15), toLocalZ(33)]),
+    pivot: Object.freeze([toLocalX(67), toLocalY(24), toLocalZ(53)]),
+    position: Object.freeze([toLocalX(67), toLocalY(24), toLocalZ(53)]),
     rangeRad: 0.28,
     speed: 1.65,
   }),
@@ -201,8 +205,8 @@ export const kineticParts = Object.freeze([
     node: 'porch_miner_lantern_left',
     mode: 'oscillate',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([toLocalX(44), toLocalY(33), toLocalZ(88)]),
-    position: Object.freeze([toLocalX(44), toLocalY(33), toLocalZ(88)]),
+    pivot: Object.freeze([toLocalX(70), toLocalY(53), toLocalZ(141)]),
+    position: Object.freeze([toLocalX(70), toLocalY(53), toLocalZ(141)]),
     rangeRad: 0.14,
     speed: 1.32,
   }),
@@ -211,8 +215,8 @@ export const kineticParts = Object.freeze([
     node: 'porch_miner_lantern_right',
     mode: 'oscillate',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([toLocalX(75), toLocalY(33), toLocalZ(88)]),
-    position: Object.freeze([toLocalX(75), toLocalY(33), toLocalZ(88)]),
+    pivot: Object.freeze([toLocalX(120), toLocalY(53), toLocalZ(141)]),
+    position: Object.freeze([toLocalX(120), toLocalY(53), toLocalZ(141)]),
     rangeRad: 0.14,
     speed: 1.46,
   }),
@@ -232,12 +236,12 @@ function makeSocket(id, ax, ay, az, cx, cy, cz, ex, ey, ez, part) {
 
 export const furnishingMeta = Object.freeze({
   interactionSockets: Object.freeze([
-    makeSocket('sock_adit_door', toLocalX(60), toLocalY(5), toLocalZ(88), toLocalX(60), toLocalY(5), toLocalZ(80), toLocalX(60), toLocalY(5), toLocalZ(68), 'adit_supply_door'),
-    makeSocket('sock_forge_bellows', toLocalX(46), toLocalY(5), toLocalZ(42), toLocalX(45), toLocalY(5), toLocalZ(36), toLocalX(48), toLocalY(5), toLocalZ(45), 'hearth_bellows_lever'),
-    makeSocket('sock_miners_bench', toLocalX(38), toLocalY(5), toLocalZ(56), toLocalX(32), toLocalY(5), toLocalZ(56), toLocalX(40), toLocalY(5), toLocalZ(56)),
-    makeSocket('sock_soup_counter', toLocalX(78), toLocalY(5), toLocalZ(54), toLocalX(84), toLocalY(5), toLocalZ(54), toLocalX(76), toLocalY(5), toLocalZ(54)),
-    makeSocket('sock_wash_trough', toLocalX(93), toLocalY(5), toLocalZ(96), toLocalX(93), toLocalY(5), toLocalZ(92), toLocalX(93), toLocalY(5), toLocalZ(98)),
-    makeSocket('sock_wayfinder_beacon', toLocalX(20), toLocalY(5), toLocalZ(95), toLocalX(20), toLocalY(5), toLocalZ(91), toLocalX(20), toLocalY(5), toLocalZ(97)),
+    makeSocket('sock_adit_door', toLocalX(CX), toLocalY(8), toLocalZ(141), toLocalX(CX), toLocalY(8), toLocalZ(128), toLocalX(CX), toLocalY(8), toLocalZ(109), 'adit_supply_door'),
+    makeSocket('sock_forge_bellows', toLocalX(74), toLocalY(8), toLocalZ(67), toLocalX(72), toLocalY(8), toLocalZ(58), toLocalX(77), toLocalY(8), toLocalZ(72), 'hearth_bellows_lever'),
+    makeSocket('sock_miners_bench', toLocalX(61), toLocalY(8), toLocalZ(90), toLocalX(51), toLocalY(8), toLocalZ(90), toLocalX(64), toLocalY(8), toLocalZ(90)),
+    makeSocket('sock_soup_counter', toLocalX(125), toLocalY(8), toLocalZ(86), toLocalX(134), toLocalY(8), toLocalZ(86), toLocalX(122), toLocalY(8), toLocalZ(86)),
+    makeSocket('sock_wash_trough', toLocalX(149), toLocalY(8), toLocalZ(154), toLocalX(149), toLocalY(8), toLocalZ(147), toLocalX(149), toLocalY(8), toLocalZ(157)),
+    makeSocket('sock_wayfinder_beacon', toLocalX(32), toLocalY(8), toLocalZ(152), toLocalX(32), toLocalY(8), toLocalZ(146), toLocalX(32), toLocalY(8), toLocalZ(155)),
   ]),
 });
 
@@ -250,38 +254,38 @@ export const atomicSpec = Object.freeze({
       kind: 'door',
       socket: 'sock_adit_door',
       node: 'adit_supply_door',
-      at: Object.freeze([toLocalX(60), toLocalY(18), toLocalZ(76.5)]),
+      at: Object.freeze([toLocalX(CX), toLocalY(29), toLocalZ(122.5)]),
     }),
     Object.freeze({
       id: 'port_twin_hearth_bellows',
       kind: 'control',
       socket: 'sock_forge_bellows',
       node: 'hearth_bellows_lever',
-      at: Object.freeze([toLocalX(42), toLocalY(15), toLocalZ(33)]),
+      at: Object.freeze([toLocalX(67), toLocalY(24), toLocalZ(53)]),
     }),
     Object.freeze({
       id: 'port_miners_bench',
       kind: 'seat',
       socket: 'sock_miners_bench',
-      at: Object.freeze([toLocalX(27), toLocalY(10), toLocalZ(56)]),
+      at: Object.freeze([toLocalX(43), toLocalY(16), toLocalZ(90)]),
     }),
     Object.freeze({
       id: 'port_soup_supply_counter',
       kind: 'counter',
       socket: 'sock_soup_counter',
-      at: Object.freeze([toLocalX(90), toLocalY(13), toLocalZ(54)]),
+      at: Object.freeze([toLocalX(144), toLocalY(21), toLocalZ(86)]),
     }),
     Object.freeze({
       id: 'port_adit_wash_trough',
       kind: 'water',
       socket: 'sock_wash_trough',
-      at: Object.freeze([toLocalX(93.5), toLocalY(11), toLocalZ(86)]),
+      at: Object.freeze([toLocalX(150), toLocalY(18), toLocalZ(138)]),
     }),
     Object.freeze({
       id: 'port_camp_wayfinder_light',
       kind: 'light',
       socket: 'sock_wayfinder_beacon',
-      at: Object.freeze([toLocalX(20), toLocalY(26), toLocalZ(88)]),
+      at: Object.freeze([toLocalX(32), toLocalY(42), toLocalZ(141)]),
     }),
   ]),
 });
@@ -320,7 +324,6 @@ function fixInvertedWinding(node) {
   for (const ch of kids) fixInvertedWinding(ch);
 }
 
-// Note: VoxelCraftGrid.meshWithBakedAO centers occupied X/Z around 0 and sets minY = 0.
 function meshLocalGrid(subGrid, lodStep, offsetX, offsetY, offsetZ) {
   const res = subGrid.meshWithBakedAO({ lodStep });
   const bufs = Array.isArray(res) ? res : (res?.buffers || []);
@@ -340,37 +343,32 @@ function meshLocalGrid(subGrid, lodStep, offsetX, offsetY, offsetZ) {
 }
 
 function buildAditDoorBuffers(lodStep) {
-  // Heavy iron-strapped mine-timber door (19x24x3 -> 1.9m x 2.4m x 0.3m)
-  // Left hinge sits strictly at local x = 0, centered vertically around y = 0.
-  const sg = new VoxelCraftGrid(19, 24, 3, { voxelSizeMeters: VS });
-  sg.box(0, 0, 0, 18, 23, 2, P_TIMBER_MID, 'wood_planks');
-  sg.box(0, 0, 0, 18, 1, 2, P_IRON_DK, 'forged_metal');
-  sg.box(0, 11, 0, 18, 12, 2, P_IRON_DK, 'forged_metal');
-  sg.box(0, 22, 0, 18, 23, 2, P_IRON_DK, 'forged_metal');
-  // Small glowing amber peephole lantern grid in upper center
-  sg.box(8, 15, 0, 10, 18, 2, P_LAMP_WARM, 'emissive_glow');
-  // Brass handle on right side
-  sg.box(15, 9, 0, 17, 12, 2, P_BRASS_TRIM, 'forged_metal');
-  return meshLocalGrid(sg, lodStep, 0.95, -1.2, 0);
+  // Heavy iron-strapped mine-timber door (30x38x5 -> 1.875m x 2.375m x 0.3125m)
+  const sg = new VoxelCraftGrid(30, 38, 5, { voxelSizeMeters: VS });
+  sg.box(0, 0, 0, 29, 37, 4, P_TIMBER_MID, 'wood_planks');
+  sg.box(0, 0, 0, 29, 2, 4, P_IRON_DK, 'forged_metal');
+  sg.box(0, 17, 0, 29, 19, 4, P_IRON_DK, 'forged_metal');
+  sg.box(0, 35, 0, 29, 37, 4, P_IRON_DK, 'forged_metal');
+  sg.box(13, 24, 0, 16, 29, 4, P_LAMP_WARM, 'emissive_glow');
+  sg.box(24, 14, 0, 27, 19, 4, P_BRASS_TRIM, 'forged_metal');
+  return meshLocalGrid(sg, lodStep, 0.9375, -1.1875, 0);
 }
 
 function buildBellowsLeverBuffers(lodStep) {
-  // Forge bellows pump arm centered around local pivot (0, 0, 0)
-  const sg = new VoxelCraftGrid(10, 4, 4, { voxelSizeMeters: VS });
-  sg.box(0, 1, 1, 9, 2, 2, P_TIMBER_WARM, 'wood_planks');
-  sg.box(0, 0, 0, 3, 3, 3, P_IRON_DK, 'forged_metal');
-  sg.box(8, 1, 1, 9, 2, 2, P_BRASS_TRIM, 'forged_metal');
+  const sg = new VoxelCraftGrid(16, 6, 6, { voxelSizeMeters: VS });
+  sg.box(0, 2, 2, 15, 3, 3, P_TIMBER_WARM, 'wood_planks');
+  sg.box(0, 0, 0, 5, 5, 5, P_IRON_DK, 'forged_metal');
+  sg.box(13, 2, 2, 15, 3, 3, P_BRASS_TRIM, 'forged_metal');
   return meshLocalGrid(sg, lodStep, 0, -0.2, 0);
 }
 
 function buildMinerLanternBuffers(lodStep) {
-  // Hanging brass-caged warm miners' lantern centered on X/Z = 0, hanging below pivot
-  const sg = new VoxelCraftGrid(6, 9, 6, { voxelSizeMeters: VS });
-  sg.box(2, 6, 2, 3, 8, 3, P_IRON_DK, 'forged_metal');
-  sg.box(1, 5, 1, 4, 5, 4, P_BRASS_TRIM, 'forged_metal');
-  sg.box(2, 2, 2, 3, 4, 3, P_LAMP_WARM, 'emissive_glow');
-  sg.box(1, 1, 1, 4, 1, 4, P_BRASS_TRIM, 'forged_metal');
-  sg.box(2, 0, 2, 3, 0, 3, P_IRON_DK, 'forged_metal');
+  const sg = new VoxelCraftGrid(10, 14, 10, { voxelSizeMeters: VS });
+  sg.box(4, 10, 4, 5, 13, 5, P_IRON_DK, 'forged_metal');
+  sg.box(2, 8, 2, 7, 9, 7, P_BRASS_TRIM, 'forged_metal');
+  sg.box(3, 3, 3, 6, 7, 6, P_LAMP_WARM, 'emissive_glow');
+  sg.box(2, 1, 2, 7, 2, 7, P_BRASS_TRIM, 'forged_metal');
+  sg.box(4, 0, 4, 5, 0, 5, P_IRON_DK, 'forged_metal');
   return meshLocalGrid(sg, lodStep, 0, -0.85, 0);
 }
 
@@ -379,10 +377,10 @@ function attachKineticChildren(handle, isLod1) {
   const lodStep = isLod1 ? 2 : 1;
   if (!Array.isArray(handle.object3D.children)) handle.object3D.children = [];
 
-  const pDoor = [toLocalX(50), toLocalY(18), toLocalZ(76.5)];
-  const pBellows = [toLocalX(42), toLocalY(15), toLocalZ(33)];
-  const pLampL = [toLocalX(44), toLocalY(33), toLocalZ(88)];
-  const pLampR = [toLocalX(75), toLocalY(33), toLocalZ(88)];
+  const pDoor = [toLocalX(80), toLocalY(29), toLocalZ(122.5)];
+  const pBellows = [toLocalX(67), toLocalY(24), toLocalZ(53)];
+  const pLampL = [toLocalX(70), toLocalY(53), toLocalZ(141)];
+  const pLampR = [toLocalX(120), toLocalY(53), toLocalZ(141)];
 
   handle.object3D.children.push(
     {
@@ -424,167 +422,179 @@ function attachKineticChildren(handle, isLod1) {
   );
 }
 
-function sculptAditSupplyHearth(g) {
-  const FLOOR_Y = 5;
-  const PLATE_Y = 44;
+function sculptAditSupplyHearth(g, isLod1) {
+  const FLOOR_Y = 8;
+  const PLATE_Y = 70;
 
-  // 1. Ground-flush Ore-Stone & Basalt Adit Plinth (y = 0..5)
-  g.box(OCC_X0, 0, OCC_Z0, OCC_X1, 1, OCC_Z1, P_ORE_DK, 'stone_masonry');
-  g.box(10, 2, 12, 109, 3, 94, P_ORE_MID, 'stone_masonry');
-  g.box(14, 4, 16, 105, FLOOR_Y, 92, P_TIMBER_MID, 'wood_planks');
-  // Stone apron framing the timber deck
-  g.box(14, 4, 16, 105, FLOOR_Y, 22, P_ORE_LT, 'stone_masonry');
-  g.box(82, 4, 79, 105, FLOOR_Y, 92, P_ORE_LT, 'stone_masonry');
+  // 1. Ground-flush Ore-Stone & Basalt Adit Plinth (y = 0..8)
+  g.box(OCC_X0, 0, OCC_Z0, OCC_X1, 2, OCC_Z1, P_ORE_DK, 'stone_masonry');
+  g.box(16, 3, 19, 174, 5, 150, P_ORE_MID, 'stone_masonry');
+  g.box(22, 6, 26, 168, FLOOR_Y, 147, P_TIMBER_MID, 'wood_planks');
+  g.box(22, 6, 26, 168, FLOOR_Y, 35, P_ORE_LT, 'stone_masonry');
+  g.box(131, 6, 126, 168, FLOOR_Y, 147, P_ORE_LT, 'stone_masonry');
 
-  // Front (+Z) broad stepped stone & timber porch stairs (x = 46..73, z = 93..98)
+  // Front (+Z) broad stepped stone & timber porch stairs (x = 74..117, z = 148..157)
   for (let s = 0; s < 4; s += 1) {
-    const sy = FLOOR_Y - s;
-    g.box(46, 2, 92 + s * 2, 73, Math.max(2, sy), 93 + s * 2, (s % 2 === 0) ? P_ORE_LT : P_ORE_MID, 'stone_masonry');
+    const sy = FLOOR_Y - s * 2;
+    g.box(74, 3, 147 + s * 3, 117, Math.max(3, sy), 149 + s * 3, (s % 2 === 0) ? P_ORE_LT : P_ORE_WARM, 'stone_masonry');
   }
 
-  // 2. Front-Right Dry-Cavity Carved Stone Seepage Wash Trough (x = 84..103, z = 80..92, ZERO baked water!)
-  g.box(84, 6, 80, 103, 13, 92, P_ORE_MID, 'stone_masonry');
-  g.box(85, 13, 81, 102, 13, 91, P_ORE_LT, 'stone_masonry');
-  g.clearBox(87, 7, 83, 100, 13, 89);
-  // Iron seepage collection pipe emerging solidly from front-right stone wall (z = 79) over trough
-  g.box(92, 14, 78, 95, 16, 83, P_IRON_RIVET, 'forged_metal');
-  g.box(92, 14, 83, 95, 15, 84, P_BRASS_TRIM, 'forged_metal');
+  // 2. Front-Right Dry-Cavity Carved Stone Seepage Wash Trough (x = 134..165, z = 128..147, ZERO baked water!)
+  g.box(134, 9, 128, 165, 21, 147, P_ORE_MID, 'stone_masonry');
+  g.box(136, 21, 130, 163, 21, 145, P_ORE_LT, 'stone_masonry');
+  g.clearBox(139, 11, 133, 160, 21, 142);
+  g.box(147, 22, 125, 152, 26, 133, P_IRON_RIVET, 'forged_metal');
+  g.box(147, 22, 133, 152, 24, 134, P_BRASS_TRIM, 'forged_metal');
 
-  // 3. Front-Left Camp Wayfinder Rune Signpost & Supply Crates (x = 16..37, z = 82..91)
-  g.box(17, 6, 85, 22, 10, 90, P_ORE_DK, 'stone_masonry');
-  g.box(18, 11, 86, 21, 32, 89, P_TIMBER_DK, 'wood_planks');
-  g.box(16, 23, 86, 23, 29, 89, P_IRON_DK, 'forged_metal');
-  // Glowing cyan adit directional wayfinder rune plaque on front & back of signpost (emissive_rune >= 2x2x2)
-  g.box(18, 24, 85, 21, 28, 90, P_WAY_RUNE, 'emissive_rune');
-  g.box(17, 30, 85, 22, 32, 90, P_ROOF_IRON, 'forged_metal');
+  // 3. Front-Left Camp Wayfinder Rune Signpost & Supply Crates (x = 26..60, z = 131..146)
+  g.box(27, 9, 136, 35, 16, 144, P_ORE_DK, 'stone_masonry');
+  g.box(29, 17, 138, 34, 51, 142, P_TIMBER_DK, 'wood_planks');
+  g.box(26, 37, 138, 37, 46, 142, P_IRON_DK, 'forged_metal');
+  g.box(29, 38, 136, 34, 45, 144, P_WAY_RUNE, 'emissive_rune');
+  g.box(27, 48, 136, 35, 51, 144, P_ROOF_IRON, 'forged_metal');
   // Stacked expedition supply crates & coal brick bin
-  g.box(25, 6, 82, 32, 12, 89, P_CRATE_WOOD, 'wood_planks');
-  g.box(26, 13, 83, 31, 17, 88, P_TIMBER_WARM, 'wood_planks');
-  g.box(33, 6, 83, 38, 10, 89, P_ORE_DK, 'stone_masonry');
+  g.box(40, 9, 131, 51, 19, 142, P_CRATE_WOOD, 'wood_planks');
+  g.box(42, 20, 133, 50, 27, 141, P_TIMBER_WARM, 'wood_planks');
+  g.box(53, 9, 133, 61, 16, 142, P_ORE_DK, 'stone_masonry');
 
-  // 4. Four-Facade Stone Wainscot & Bolted Mine-Timber Supply Lodge (x = 16..103, z = 22..79, y = 6..44)
-  // Coarse ore-stone lower wainscot guard wall (y = 6..20)
-  g.box(16, 6, 22, 103, 20, 79, P_ORE_MID, 'stone_masonry');
-  // Warm camp plaster & timber upper walls (y = 21..44)
-  g.box(16, 21, 22, 103, PLATE_Y, 79, P_PLASTER_CAMP, 'plaster_wall');
-  // Hollow interior supply hall
-  g.clearBox(21, 6, 27, 98, PLATE_Y - 1, 74);
+  // 4. Four-Facade Stone Wainscot & Bolted Mine-Timber Supply Lodge (x = 26..165, z = 35..126, y = 9..70)
+  g.box(26, 9, 35, 165, 32, 126, P_ORE_MID, 'stone_masonry');
+  g.box(26, 33, 35, 165, PLATE_Y, 126, P_PLASTER_CAMP, 'plaster_wall');
+  g.clearBox(34, 9, 43, 157, PLATE_Y - 2, 118);
 
   // Heavy bolted mine-timber framing posts & beams wrapping all 4 facades
-  for (const tx of [16, 44, 73, 100]) {
-    g.box(tx, 6, 77, tx + 3, PLATE_Y, 80, P_TIMBER_DK, 'wood_planks');
-    g.box(tx, 6, 21, tx + 3, PLATE_Y, 24, P_TIMBER_DK, 'wood_planks');
+  for (const tx of [26, 70, 117, 160]) {
+    g.box(tx, 9, 123, tx + 5, PLATE_Y, 128, P_TIMBER_DK, 'wood_planks');
+    g.box(tx, 9, 34, tx + 5, PLATE_Y, 38, P_TIMBER_DK, 'wood_planks');
   }
-  for (const tz of [22, 49, 76]) {
-    g.box(15, 6, tz, 18, PLATE_Y, tz + 3, P_TIMBER_DK, 'wood_planks');
-    g.box(101, 6, tz, 104, PLATE_Y, tz + 3, P_TIMBER_DK, 'wood_planks');
+  for (const tz of [35, 78, 122]) {
+    g.box(24, 9, tz, 29, PLATE_Y, tz + 5, P_TIMBER_DK, 'wood_planks');
+    g.box(162, 9, tz, 166, PLATE_Y, tz + 5, P_TIMBER_DK, 'wood_planks');
   }
-  // Horizontal timber belt course & wall-plate beam
-  for (const ty of [20, 42]) {
-    g.box(15, ty, 21, 104, ty + 1, 23, P_TIMBER_DK, 'wood_planks');
-    g.box(15, ty, 78, 104, ty + 1, 80, P_TIMBER_DK, 'wood_planks');
-    g.box(15, ty, 21, 17, ty + 1, 80, P_TIMBER_DK, 'wood_planks');
-    g.box(102, ty, 21, 104, ty + 1, 80, P_TIMBER_DK, 'wood_planks');
+  for (const ty of [32, 67]) {
+    g.box(24, ty, 34, 166, ty + 2, 37, P_TIMBER_DK, 'wood_planks');
+    g.box(24, ty, 125, 166, ty + 2, 128, P_TIMBER_DK, 'wood_planks');
+    g.box(24, ty, 34, 27, ty + 2, 128, P_TIMBER_DK, 'wood_planks');
+    g.box(163, ty, 34, 166, ty + 2, 128, P_TIMBER_DK, 'wood_planks');
   }
 
-  // Front (+Z) Main Arched Adit Portal (x = 50..69, y = 6..30, z = 74..80)
-  g.clearBox(50, 6, 74, 69, 30, 80);
-  g.box(47, 6, 78, 49, 32, 81, P_TIMBER_WARM, 'wood_planks');
-  g.box(70, 6, 78, 72, 32, 81, P_TIMBER_WARM, 'wood_planks');
-  g.box(46, 31, 78, 73, 33, 82, P_TIMBER_DK, 'wood_planks');
-
-  // Front (+Z) Projecting Corrugated-Iron Porch Awning & Twin Bolted Columns (x = 39..80, z = 79..91)
-  for (const px of [41, 75]) {
-    g.box(px, 6, 87, px + 3, 34, 90, P_TIMBER_DK, 'wood_planks');
-    g.box(px - 1, 6, 86, px + 4, 9, 91, P_ORE_DK, 'stone_masonry');
+  if (!isLod1) {
+    // ArchitecturalRelief stepped stone corner piers & timber wallFrame belt details
+    const frontF = wallFrame(g, 'front', 126);
+    const rearF = wallFrame(g, 'rear', 35);
+    const leftF = wallFrame(g, 'left', 26);
+    const rightF = wallFrame(g, 'right', 165);
+    for (const u of [30, 161]) {
+      steppedPier(frontF, { center: u, base: 9, spring: 34, half: 2, stone: P_ORE_WARM, trim: P_ORE_LT });
+      steppedPier(rearF, { center: u, base: 9, spring: 34, half: 2, stone: P_ORE_WARM, trim: P_ORE_LT });
+    }
+    steppedPier(leftF, { center: 80, base: 9, spring: 34, half: 2, stone: P_ORE_WARM, trim: P_ORE_LT });
+    steppedPier(rightF, { center: 80, base: 9, spring: 34, half: 2, stone: P_ORE_WARM, trim: P_ORE_LT });
+    frontF(30, 32, 0, 161, 34, 2, P_TIMBER_AGED);
+    rearF(30, 32, 0, 161, 34, 2, P_TIMBER_AGED);
   }
-  g.box(39, 34, 79, 80, 36, 91, P_ROOF_IRON, 'roof_tile');
-  g.box(40, 37, 79, 79, 38, 86, P_ROOF_SHINGLE, 'roof_tile');
-  // Warm miner porch sign lamp above canopy center (emissive_glow 4x2x2)
-  g.box(58, 35, 90, 61, 36, 91, P_LAMP_WARM, 'emissive_glow');
+
+  // Front (+Z) Main Arched Adit Portal (x = 80..110, y = 9..48, z = 118..128)
+  g.clearBox(80, 9, 118, 110, 48, 128);
+  g.box(75, 9, 125, 79, 51, 130, P_TIMBER_WARM, 'wood_planks');
+  g.box(111, 9, 125, 115, 51, 130, P_TIMBER_WARM, 'wood_planks');
+  g.box(74, 50, 125, 117, 53, 131, P_TIMBER_DK, 'wood_planks');
+  if (!isLod1) {
+    const portalF = wallFrame(g, 'front', 126);
+    archRing(portalF, { center: 95, spring: 36, radius: 15, thickness: 3, depth: 3, stone: P_ORE_LT, joint: P_ORE_DK, key: P_BRASS_TRIM });
+  }
+
+  // Front (+Z) Projecting Corrugated-Iron Porch Awning & Twin Bolted Columns (x = 62..128, z = 126..146)
+  for (const px of [66, 120]) {
+    g.box(px, 9, 139, px + 5, 54, 144, P_TIMBER_DK, 'wood_planks');
+    g.box(px - 2, 9, 138, px + 7, 14, 146, P_ORE_DK, 'stone_masonry');
+  }
+  g.box(62, 54, 126, 128, 58, 146, P_ROOF_IRON, 'roof_tile');
+  g.box(64, 59, 126, 126, 61, 138, P_ROOF_SHINGLE, 'roof_tile');
+  g.box(93, 56, 144, 98, 58, 146, P_LAMP_WARM, 'emissive_glow');
 
   // Six Iron-Mullioned Through-Wall Glass Windows
-  for (const wx of [26, 81]) {
-    g.clearBox(wx, 21, 74, wx + 12, 29, 80);
-    g.box(wx - 1, 20, 77, wx + 13, 20, 80, P_IRON_DK, 'forged_metal');
-    g.box(wx - 1, 30, 77, wx + 13, 30, 80, P_IRON_DK, 'forged_metal');
-    g.box(wx + 6, 21, 78, wx + 6, 29, 79, P_IRON_DK, 'forged_metal');
+  for (const wx of [42, 130]) {
+    g.clearBox(wx, 34, 118, wx + 19, 46, 128);
+    g.box(wx - 2, 32, 123, wx + 21, 33, 128, P_IRON_DK, 'forged_metal');
+    g.box(wx - 2, 47, 123, wx + 21, 48, 128, P_IRON_DK, 'forged_metal');
+    g.box(wx + 9, 34, 125, wx + 10, 46, 126, P_IRON_DK, 'forged_metal');
   }
-  for (const wz of [35, 55]) {
-    g.clearBox(15, 21, wz, 21, 29, wz + 11);
-    g.box(15, 20, wz - 1, 18, 20, wz + 12, P_IRON_DK, 'forged_metal');
-    g.box(15, 30, wz - 1, 18, 30, wz + 12, P_IRON_DK, 'forged_metal');
-    g.box(16, 21, wz + 5, 17, 29, wz + 6, P_IRON_DK, 'forged_metal');
+  for (const wz of [56, 88]) {
+    g.clearBox(24, 34, wz, 34, 46, wz + 18);
+    g.box(24, 32, wz - 2, 29, 33, wz + 20, P_IRON_DK, 'forged_metal');
+    g.box(24, 47, wz - 2, 29, 48, wz + 20, P_IRON_DK, 'forged_metal');
+    g.box(26, 34, wz + 8, 27, 46, wz + 9, P_IRON_DK, 'forged_metal');
 
-    g.clearBox(98, 21, wz, 104, 29, wz + 11);
-    g.box(101, 20, wz - 1, 104, 20, wz + 12, P_IRON_DK, 'forged_metal');
-    g.box(101, 30, wz - 1, 104, 30, wz + 12, P_IRON_DK, 'forged_metal');
-    g.box(102, 21, wz + 5, 103, 29, wz + 6, P_IRON_DK, 'forged_metal');
+    g.clearBox(157, 34, wz, 166, 46, wz + 18);
+    g.box(162, 32, wz - 2, 166, 33, wz + 20, P_IRON_DK, 'forged_metal');
+    g.box(162, 47, wz - 2, 166, 48, wz + 20, P_IRON_DK, 'forged_metal');
+    g.box(163, 34, wz + 8, 164, 46, wz + 9, P_IRON_DK, 'forged_metal');
   }
 
-  // 5. Rear-Center Projecting Red-Brick & Basalt Twin-Hearth Furnace & Tall Chimney (x = 43..76, z = 14..32, y = 6..88)
-  // Twin hearth massive red-brick & basalt firebox block
-  g.box(43, 6, 14, 76, 36, 32, P_BRICK_RED, 'stone_masonry');
-  g.box(42, 6, 14, 77, 11, 33, P_ORE_DK, 'stone_masonry');
-  g.box(42, 24, 14, 77, 26, 33, P_ORE_LT, 'stone_masonry');
-  // Left firebox cavity (smokeless hard-coal forge hearth) + glowing ember bed (emissive_glow >= 2x2x2)
-  g.clearBox(46, 12, 24, 57, 22, 32);
-  g.box(47, 11, 24, 56, 13, 29, P_EMBER_HOT, 'emissive_glow');
-  // Right firebox cavity (slow-simmer stew cauldron hearth) + glowing ember bed + iron cauldron
-  g.clearBox(62, 12, 24, 73, 22, 32);
-  g.box(63, 11, 24, 72, 13, 29, P_EMBER_HOT, 'emissive_glow');
-  g.box(65, 15, 25, 70, 19, 30, P_IRON_DK, 'forged_metal');
-  g.box(67, 19, 27, 68, 23, 28, P_IRON_RIVET, 'forged_metal');
-  // Tapered twin-flue stone & red-brick chimney rising through roof to y = 88 (100% 6-connected)
-  g.box(48, 36, 16, 71, 66, 30, P_BRICK_DK, 'stone_masonry');
-  g.box(51, 67, 18, 68, 83, 28, P_ORE_MID, 'stone_masonry');
-  g.box(49, 84, 16, 70, 85, 30, P_IRON_DK, 'forged_metal');
-  // Four chimney hood corner posts + iron spark-arrestor cap (y = 86..88)
-  g.box(50, 86, 17, 52, 87, 19, P_IRON_DK, 'forged_metal');
-  g.box(67, 86, 17, 69, 87, 19, P_IRON_DK, 'forged_metal');
-  g.box(50, 86, 27, 52, 87, 29, P_IRON_DK, 'forged_metal');
-  g.box(67, 86, 27, 69, 87, 29, P_IRON_DK, 'forged_metal');
-  g.box(49, 88, 16, 70, 88, 30, P_IRON_RIVET, 'forged_metal');
+  // 5. Rear-Center Projecting Red-Brick & Basalt Twin-Hearth Furnace & Tall Chimney (x = 69..122, z = 22..51, y = 9..141)
+  g.box(69, 9, 22, 122, 58, 51, P_BRICK_RED, 'stone_masonry');
+  g.box(67, 9, 22, 123, 18, 53, P_ORE_DK, 'stone_masonry');
+  g.box(67, 38, 22, 123, 42, 53, P_ORE_LT, 'stone_masonry');
+  // Left firebox cavity + glowing ember bed
+  g.clearBox(74, 19, 38, 91, 35, 51);
+  g.box(75, 18, 38, 90, 21, 46, P_EMBER_HOT, 'emissive_glow');
+  // Right firebox cavity + glowing ember bed + iron cauldron
+  g.clearBox(99, 19, 38, 117, 35, 51);
+  g.box(101, 18, 38, 115, 21, 46, P_EMBER_HOT, 'emissive_glow');
+  g.box(104, 24, 40, 112, 30, 48, P_IRON_DK, 'forged_metal');
+  g.box(107, 30, 43, 109, 37, 45, P_IRON_RIVET, 'forged_metal');
+  // Tapered twin-flue stone & red-brick chimney rising through roof to y = 141
+  g.box(77, 58, 26, 114, 106, 48, P_BRICK_DK, 'stone_masonry');
+  g.box(82, 107, 29, 109, 133, 45, P_ORE_MID, 'stone_masonry');
+  g.box(78, 134, 26, 112, 136, 48, P_IRON_DK, 'forged_metal');
+  g.box(80, 137, 27, 83, 139, 30, P_IRON_DK, 'forged_metal');
+  g.box(107, 137, 27, 110, 139, 30, P_IRON_DK, 'forged_metal');
+  g.box(80, 137, 43, 83, 139, 46, P_IRON_DK, 'forged_metal');
+  g.box(107, 137, 43, 110, 139, 46, P_IRON_DK, 'forged_metal');
+  g.box(78, 140, 26, 112, 141, 48, P_IRON_RIVET, 'forged_metal');
 
-  // 6. Interior Supply Furnishings (y = 6..18)
-  // Pickaxe repair anvil beside left forge hearth (x = 34..40, z = 34..39)
-  g.box(35, 6, 35, 39, 10, 38, P_ORE_DK, 'stone_masonry');
-  g.box(34, 11, 34, 40, 13, 39, P_IRON_DK, 'forged_metal');
-  // West wall: miners' boot-drying & dining bench (x = 24..31, z = 47..65)
-  g.box(24, 10, 47, 31, 11, 65, P_TIMBER_WARM, 'wood_planks');
-  g.box(25, 6, 49, 30, 9, 51, P_TIMBER_DK, 'wood_planks');
-  g.box(25, 6, 61, 30, 9, 63, P_TIMBER_DK, 'wood_planks');
-  // East wall: hot soup serving & ration counter (x = 87..96, z = 42..65)
-  g.box(87, 6, 42, 96, 13, 65, P_TIMBER_MID, 'wood_planks');
-  g.box(86, 14, 41, 96, 15, 66, P_CRATE_WOOD, 'wood_planks');
-  g.box(89, 16, 46, 93, 18, 50, P_BRASS_TRIM, 'forged_metal');
+  // 6. Interior Supply Furnishings (y = 9..29)
+  g.box(56, 9, 56, 62, 16, 61, P_ORE_DK, 'stone_masonry');
+  g.box(54, 17, 54, 64, 21, 62, P_IRON_DK, 'forged_metal');
+  g.box(38, 16, 75, 50, 18, 104, P_TIMBER_WARM, 'wood_planks');
+  g.box(40, 9, 78, 48, 15, 82, P_TIMBER_DK, 'wood_planks');
+  g.box(40, 9, 98, 48, 15, 101, P_TIMBER_DK, 'wood_planks');
+  g.box(139, 9, 67, 154, 21, 104, P_TIMBER_MID, 'wood_planks');
+  g.box(138, 22, 66, 154, 24, 106, P_CRATE_WOOD, 'wood_planks');
+  g.box(142, 25, 74, 149, 29, 80, P_BRASS_TRIM, 'forged_metal');
 
-  // 7. Pitched Corrugated-Iron & Shingle Gable Roof (y = 44..72, 100% 6-connected)
-  // Overhanging eaves apron
-  g.box(12, 44, 18, 107, 46, 83, P_ROOF_SHINGLE, 'roof_tile');
-  g.clearBox(21, 44, 27, 98, 46, 74);
-  // Nine-tier stepped gable roof running along X
-  for (let tier = 0; tier < 9; tier += 1) {
-    const ry0 = 47 + tier * 2 + Math.floor(tier / 2);
+  // 7. Pitched Corrugated-Iron & Shingle Gable Roof (y = 70..114)
+  g.box(19, 70, 29, 171, 74, 133, P_ROOF_SHINGLE, 'roof_tile');
+  g.clearBox(34, 70, 43, 157, 74, 118);
+  for (let tier = 0; tier < 14; tier += 1) {
+    const ry0 = 75 + tier * 2 + Math.floor(tier * 0.65);
     const ry1 = ry0 + 2;
     const zPad = tier * 3;
-    const z0 = 20 + zPad;
-    const z1 = 81 - zPad;
+    const z0 = 32 + zPad;
+    const z1 = 130 - zPad;
     if (z0 <= z1) {
-      g.box(13, ry0, z0, 106, ry1, z1, (tier % 2 === 0) ? P_ROOF_IRON : P_ROOF_SHINGLE, 'roof_tile');
-      // End gable timber verge boards
-      g.box(13, ry0, z0, 15, ry1, z1, P_TIMBER_DK, 'wood_planks');
-      g.box(104, ry0, z0, 106, ry1, z1, P_TIMBER_DK, 'wood_planks');
-      if (tier < 7 && z0 + 5 < z1 - 5) {
-        g.clearBox(20, ry0, z0 + 5, 99, ry1, z1 - 5);
+      const rCol = tier % 3 === 0 ? P_ROOF_IRON : (tier % 3 === 1 ? P_ROOF_RUST : P_ROOF_SHINGLE);
+      g.box(21, ry0, z0, 170, ry1, z1, rCol, 'roof_tile');
+      g.box(21, ry0, z0, 24, ry1, z1, P_TIMBER_DK, 'wood_planks');
+      g.box(166, ry0, z0, 170, ry1, z1, P_TIMBER_DK, 'wood_planks');
+      if (tier < 11 && z0 + 7 < z1 - 7) {
+        g.clearBox(32, ry0, z0 + 7, 158, ry1, z1 - 7);
       }
     }
   }
-  // Heavy riveted ridge beam crowning the gable roof (y = 69..71)
-  g.box(12, 69, 48, 107, 71, 53, P_IRON_RIVET, 'forged_metal');
-  g.box(12, 71, 49, 107, 71, 52, P_BRASS_TRIM, 'forged_metal');
+  if (!isLod1) {
+    // Exposed mine-timber eaves rafters
+    for (let rx = 24; rx <= 166; rx += 12) {
+      g.box(rx, 67, 29, rx + 2, 69, 35, P_TIMBER_AGED, 'wood_planks');
+      g.box(rx, 67, 126, rx + 2, 69, 132, P_TIMBER_AGED, 'wood_planks');
+    }
+  }
+  // Heavy riveted ridge beam crowning the gable roof (y = 110..114)
+  g.box(19, 110, 77, 171, 113, 85, P_IRON_RIVET, 'forged_metal');
+  g.box(19, 113, 78, 171, 114, 83, P_BRASS_TRIM, 'forged_metal');
   // Re-ensure solid rear chimney core through roof slope
-  g.box(48, 44, 16, 71, 66, 30, P_BRICK_DK, 'stone_masonry');
+  g.box(77, 70, 26, 114, 106, 48, P_BRICK_DK, 'stone_masonry');
 }
 
 // ---- Main build / buildVisual entrypoints ----
@@ -595,9 +605,8 @@ export function build(id = entryId, ctx = {}) {
   const isLod1 = lodLevel >= 1;
 
   const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VS });
-  sculptAditSupplyHearth(g);
+  sculptAditSupplyHearth(g, isLod1);
 
-  // Mandatory P4S2 geometry inspection hook before finish/meshWithBakedAO
   effectiveCtx?.inspectGrid?.(g, 'root');
 
   const handle = finish(effectiveId, g, { ...effectiveCtx, lodLevel, inspectGrid: undefined }, {

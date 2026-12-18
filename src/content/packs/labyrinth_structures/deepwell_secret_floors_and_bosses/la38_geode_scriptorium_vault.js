@@ -6,7 +6,7 @@
 // bronze chandelier, walkable 1F copying hall + staircase + 2F ring bookshelf gallery & star-chart table.
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_dws_enc_geode_scriptorium_vault';
 
@@ -31,6 +31,11 @@ const PLATE = 118; // +6.5m vault entablature cornice
 const DOME_TOP = 164; // +9.375m octagonal ribbed dome crown
 const CUPOLA_TOP = 190; // +11.0m skylight cupola eaves
 
+const qPaint = (kind, hex, step = 2) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(x - (x % step), y - (y % step), z - (z % step));
+};
+
 const PALETTE = Object.freeze({
   stoneDark: 0x353840,
   stoneMid: 0x4f545e,
@@ -39,9 +44,9 @@ const PALETTE = Object.freeze({
   stoneJoint: 0x282b31,
   slateDark: 0x2b3340,
   slateMid: 0x3f4b5c,
-  geodeAmethyst: 0x6f4396,
-  geodeViolet: 0x9362bd,
-  geodeSapphire: 0x3b65a6,
+  geodeAmethyst: qPaint('glaze', 0x6f4396, 8),
+  geodeViolet: qPaint('glaze', 0x9362bd, 8),
+  geodeSapphire: qPaint('glaze', 0x3b65a6, 4),
   oakDark: 0x3d2a1f,
   oakMid: 0x5c402e,
   oakWarm: 0x7a563d,
@@ -51,7 +56,7 @@ const PALETTE = Object.freeze({
   bronzeDark: 0x614b2b,
   bronzeMid: 0x96753e,
   bronzeBright: 0xc9a353,
-  verdigris: 0x467569,
+  verdigris: paint('metal', 0x467569),
   lanternGlow: 0xffd888,
 });
 
@@ -368,10 +373,11 @@ export function build(id = entryId, ctx = {}) {
   const maxHalf = 66;
   for (let dy = 0; dy <= domeSteps; dy++) {
     const y = PLATE + dy;
-    const t = dy / domeSteps;
+    const t = (Math.floor(dy / 2) * 2) / domeSteps;
     const half = Math.max(20, Math.round(maxHalf * Math.cos(t * Math.PI * 0.43)));
     const octCut = Math.round(half * 0.35);
-    const mat = dy % 3 === 0 ? PALETTE.slateDark : dy % 3 === 1 ? PALETTE.slateMid : PALETTE.stoneDark;
+    const band = Math.floor(dy / 8) % 3;
+    const mat = band === 0 ? PALETTE.slateDark : band === 1 ? PALETTE.slateMid : PALETTE.stoneDark;
 
     // Hollow octagonal-chamfered dome ring (4 cells thick) leaving central skylight well open!
     g.box(MID_X - half + octCut, y, MID_Z - half, MID_X + half - octCut, y, MID_Z - half + 4, mat);
@@ -379,7 +385,7 @@ export function build(id = entryId, ctx = {}) {
     g.box(MID_X - half, y, MID_Z - half + octCut, MID_X - half + 4, y, MID_Z + half - octCut, mat);
     g.box(MID_X + half - 4, y, MID_Z - half + octCut, MID_X + half, y, MID_Z + half - octCut, mat);
     // Diagonal octagonal chamfer corners
-    for (let k = 0; k <= octCut; k++) {
+    for (let k = 0; k <= octCut; k += 2) {
       g.box(MID_X - half + k, y, MID_Z - half + octCut - k, MID_X - half + k + 3, y, MID_Z - half + octCut - k + 3, mat);
       g.box(MID_X + half - k - 3, y, MID_Z - half + octCut - k, MID_X + half - k, y, MID_Z - half + octCut - k + 3, mat);
       g.box(MID_X - half + k, y, MID_Z + half - octCut + k - 3, MID_X - half + k + 3, y, MID_Z + half - octCut + k, mat);

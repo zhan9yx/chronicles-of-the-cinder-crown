@@ -1,9 +1,10 @@
-//! Godot `Node3D` wrapper exposing `FluidLedger`, `HydroRotor`, and `HydroGate`
-//! synchronization APIs for GDScript `fluid_mpm_controller.gd`.
+//! Godot `Node3D` wrapper exposing `FluidLedger`, `WaterBudgetLedger`, `HydroRotor`,
+//! and `HydroGate` synchronization APIs for GDScript `fluid_mpm_controller.gd`.
 
 use godot::prelude::*;
 use seed_core::fluid_container::{FluidContainer, FluidKind, FluidLedger, FluidSink, FluidSource};
 use seed_core::hydro::{HydroGate, HydroRotor, Vec3};
+use seed_core::water_budget::{LiquidKind, WaterBudgetLedger, WaterStore};
 use std::collections::BTreeMap;
 
 #[derive(GodotClass)]
@@ -11,6 +12,7 @@ use std::collections::BTreeMap;
 pub struct SeedFluidLedgerNode {
     base: Base<Node3D>,
     ledger: FluidLedger,
+    water_budget: WaterBudgetLedger,
     rotors: BTreeMap<String, HydroRotor>,
     gates: BTreeMap<String, HydroGate>,
 }
@@ -21,6 +23,7 @@ impl INode3D for SeedFluidLedgerNode {
         Self {
             base,
             ledger: FluidLedger::new(),
+            water_budget: WaterBudgetLedger::new(),
             rotors: BTreeMap::new(),
             gates: BTreeMap::new(),
         }
@@ -175,6 +178,187 @@ impl SeedFluidLedgerNode {
         self.ledger.mass_conservation_error()
     }
 
+    /// Register an integer-milligram `WaterStore` in the M2 `WaterBudgetLedger`.
+    #[func]
+    pub fn register_water_store_mg(
+        &mut self,
+        id: GString,
+        kind: GString,
+        cap_mg: i64,
+        initial_mg: i64,
+    ) -> bool {
+        let Some(liquid_kind) = LiquidKind::from_str_loose(&kind.to_string()) else {
+            godot_error!(
+                "SeedFluidLedgerNode::register_water_store_mg unknown liquid kind: {}",
+                kind
+            );
+            return false;
+        };
+        let store = WaterStore::new(id.to_string(), liquid_kind, cap_mg)
+            .with_initial_mass_mg(initial_mg);
+        match self.water_budget.register_store(store) {
+            Ok(()) => true,
+            Err(err) => {
+                godot_error!("SeedFluidLedgerNode::register_water_store_mg failed: {}", err);
+                false
+            }
+        }
+    }
+
+    /// Reserve `amount_mg` along `edge_id` from `from_id` to `to_id` at `tick`.
+    /// Returns the positive `ticket_id` on success, or `-1` on rejection (e.g. incompatible liquid).
+    #[func]
+    pub fn reserve_transfer_mg(
+        &mut self,
+        edge_id: GString,
+        from_id: GString,
+        to_id: GString,
+        amount_mg: i64,
+        tick: i64,
+    ) -> i64 {
+        if tick < 0 {
+            return -1;
+        }
+        match self.water_budget.reserve(
+            edge_id.to_string(),
+            &from_id.to_string(),
+            &to_id.to_string(),
+            amount_mg,
+            tick as u64,
+        ) {
+            Ok(ticket) => ticket.ticket_id as i64,
+            Err(err) => {
+                godot_error!("SeedFluidLedgerNode::reserve_transfer_mg rejected: {}", err);
+                -1
+            }
+        }
+    }
+
+    /// Settle a reserved ticket into its destination and optional neighbor `spill_dest`
+    /// (pass empty string `""` for explicit sink). Duplicate settlements succeed with zero delta.
+    #[func]
+    pub fn settle_transfer_mg(
+        &mut self,
+        ticket_id: i64,
+        accepted_mg: i64,
+        spill_mg: i64,
+        spill_dest: GString,
+    ) -> bool {
+        if ticket_id <= 0 {
+            return false;
+        }
+        let dest_str = spill_dest.to_string();
+        let dest_opt = if dest_str.trim().is_empty() {
+            None
+        } else {
+            Some(dest_str.as_str())
+        };
+        match self
+            .water_budget
+            .settle(ticket_id as u64, accepted_mg, spill_mg, dest_opt)
+        {
+            Ok(_) => true,
+            Err(err) => {
+                godot_error!("SeedFluidLedgerNode::settle_transfer_mg failed: {}", err);
+                false
+            }
+        }
+    }
+
+    /// Cancel an unsettled ticket and release its reserved mass back to source.
+    #[func]
+    pub fn cancel_transfer_mg(&mut self, ticket_id: i64) -> bool {
+        if ticket_id <= 0 {
+            return false;
+        }
+        match self.water_budget.cancel_ticket(ticket_id as u64) {
+            Ok(_) => true,
+            Err(err) => {
+                godot_error!("SeedFluidLedgerNode::cancel_transfer_mg failed: {}", err);
+                false
+            }
+        }
+    }
+
+    /// Resize a registered `WaterStore` capacity, spilling excess to `overflow_dest` or explicit sink.
+    /// Returns spilled milligrams, or `-1` on error.
+    #[func]
+    pub fn resize_water_store_mg(
+        &mut self,
+        id: GString,
+        new_cap_mg: i64,
+        overflow_dest: GString,
+    ) -> i64 {
+        let dest_str = overflow_dest.to_string();
+        let dest_opt = if dest_str.trim().is_empty() {
+            None
+        } else {
+            Some(dest_str.as_str())
+        };
+        match self
+            .water_budget
+            .resize_store_capacity(&id.to_string(), new_cap_mg, dest_opt)
+        {
+            Ok(receipt) => receipt.spilled_total_mg,
+            Err(err) => {
+                godot_error!("SeedFluidLedgerNode::resize_water_store_mg failed: {}", err);
+                -1
+            }
+        }
+    }
+
+    /// Freeze up to `amount_mg` of liquid into ice inside `id`. Returns frozen mg, or `-1` on error.
+    #[func]
+    pub fn freeze_water_store_mg(&mut self, id: GString, amount_mg: i64) -> i64 {
+        match self.water_budget.freeze(&id.to_string(), amount_mg) {
+            Ok(frozen) => frozen,
+            Err(err) => {
+                godot_error!("SeedFluidLedgerNode::freeze_water_store_mg failed: {}", err);
+                -1
+            }
+        }
+    }
+
+    /// Thaw up to `amount_mg` of ice back into liquid inside `id`. Returns thawed mg, or `-1` on error.
+    #[func]
+    pub fn thaw_water_store_mg(&mut self, id: GString, amount_mg: i64) -> i64 {
+        match self.water_budget.thaw(&id.to_string(), amount_mg) {
+            Ok(thawed) => thawed,
+            Err(err) => {
+                godot_error!("SeedFluidLedgerNode::thaw_water_store_mg failed: {}", err);
+                -1
+            }
+        }
+    }
+
+    /// Query current liquid mass in milligrams for `id`, or `-1` if not found.
+    #[func]
+    pub fn get_water_store_mass_mg(&self, id: GString) -> i64 {
+        self.water_budget
+            .get_store(&id.to_string())
+            .map_or(-1, |s| s.mass_mg)
+    }
+
+    /// Query current ice mass in milligrams for `id`, or `-1` if not found.
+    #[func]
+    pub fn get_water_store_ice_mg(&self, id: GString) -> i64 {
+        self.water_budget
+            .get_store(&id.to_string())
+            .map_or(-1, |s| s.ice_mg)
+    }
+
+    /// Return the exact integer-milligram conservation error (`0` when strictly conserved).
+    #[func]
+    pub fn get_conservation_error_mg(&self) -> i64 {
+        self.water_budget.conservation_error_mg()
+    }
+
+    /// Return a JSON summary of the integer-milligram `WaterBudgetLedger`.
+    #[func]
+    pub fn get_budget_summary_json(&self) -> GString {
+        GString::from(&self.water_budget.summary_json())
+    }
+
     /// Register an undershot waterwheel rotor.
     #[func]
     pub fn register_hydro_rotor(
@@ -285,5 +469,12 @@ impl SeedFluidLedgerNode {
         self.rotors
             .get(&rotor_id.to_string())
             .map_or(0.0, |r| r.last_power_watts)
+    }
+
+    #[func]
+    pub fn get_rotor_signed_work_j(&self, rotor_id: GString) -> f64 {
+        self.rotors
+            .get(&rotor_id.to_string())
+            .map_or(0.0, |r| r.signed_work_j())
     }
 }

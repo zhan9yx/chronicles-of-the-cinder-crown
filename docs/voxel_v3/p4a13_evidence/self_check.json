@@ -1,0 +1,82 @@
+{
+  "wave": "P4A13",
+  "session": "S4N_PHASE4",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c9_fpt_skylit_market_arcade",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_skylit_market_arcade.js",
+      "ok": true,
+      "lod0Vertices": 218220,
+      "lod1Vertices": 93860,
+      "groundOffsetY": 0,
+      "distinctColorCount": 30,
+      "atomicSpecOk": null,
+      "geo": {
+        "doors": 0,
+        "levels": [
+          0.6,
+          4.65
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_fpt_tiered_bard_theater",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_tiered_bard_theater.js",
+      "ok": true,
+      "lod0Vertices": 144232,
+      "lod1Vertices": 74532,
+      "groundOffsetY": 0,
+      "distinctColorCount": 14,
+      "atomicSpecOk": null,
+      "geo": {
+        "doors": 2,
+        "levels": [
+          0.75,
+          1.125,
+          3.75
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c4_sk_inst_carved_stallion_morin_khuur",
+      "packId": "pack_c4_culture_steppe_naadam_caravan_bazaar",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/p4w_inst_carved_stallion_morin_khuur.js",
+      "ok": true,
+      "lod0Vertices": 9012,
+      "lod1Vertices": 3016,
+      "groundOffsetY": 0,
+      "distinctColorCount": 22,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c4_sk_wep_horn_sinew_steppe_composite_bow",
+      "packId": "pack_c4_culture_steppe_naadam_caravan_bazaar",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/p4w_wep_horn_sinew_steppe_composite_bow.js",
+      "ok": true,
+      "lod0Vertices": 8688,
+      "lod1Vertices": 3472,
+      "groundOffsetY": 0,
+      "distinctColorCount": 28,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

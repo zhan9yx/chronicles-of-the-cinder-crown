@@ -319,8 +319,8 @@ function buildRimeplateBoulderArmadilloRig(assetId, options = {}) {
   const { body, head, tail } = buildProfiles();
 
   const mouth = oralSculpt(head, {
-    hinge: [17.5, 12.8],
-    lip: (z) => 12.6 - (z - 17.5) * 0.05,
+    hinge: [0, 12, 18],
+    lip: (z) => 12.6 - (z - 18) * 0.05,
     tip: 29.4,
     baleen: false,
     skin: (x, y, z, ny) => shadeHeadShield(x, y, z, ny),
@@ -428,12 +428,7 @@ function buildRimeplateBoulderArmadilloRig(assetId, options = {}) {
   // 5. Armored cephalic head-shield, ears, eyes & upper crushing jaw
   const headPlug = loftSocketPlug(head, 16, -1, 0.3, 2);
   part('head', 'neck_0', [0, 15, 16], [-12, 6, 12], [12, 28, 32], (draw) => {
-    mouth.upper(draw, {
-      skin: (x, y, z, ny) => shadeHeadShield(x, y, z, ny),
-      gum: PAL.gum,
-      palate: PAL.palate,
-      throat: PAL.throat,
-    });
+    draw.loft(head, 16, 30, mouth.upper);
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeHeadShield(x, y, z, ny));
 
     // Heavy domed armadillo cephalic armor plate over forehead and snout
@@ -473,13 +468,12 @@ function buildRimeplateBoulderArmadilloRig(assetId, options = {}) {
 
   // 6. Articulated lower jaw via oralSculpt
   part('jaw', 'head', [0, 12, 18], [-8, 6, 14], [8, 16, 32], (draw) => {
-    mouth.lower(draw, {
-      skin: (x, y, z, ny) => shadeHeadShield(x, y, z, ny),
-      gum: PAL.gum,
-      tongue: PAL.tongue,
-      throat: PAL.throat,
+    draw.loft(head, 18, 30, mouth.lower);
+    mouth.condyle(draw, {
+      lodStep: 2,
+      voxelSize: VOXEL_SIZE,
+      bounds: { lo: [-8, 6, 14], hi: [8, 16, 32] },
     });
-    mouth.condyle(draw, PAL.shellDark);
     // Armored chin plate under lower mandible
     fillEllipsoid(draw, 0, 9.8, 22.8, 3.8, 1.8, 4.6, PAL.shellDark);
     // Lower crushing pegs

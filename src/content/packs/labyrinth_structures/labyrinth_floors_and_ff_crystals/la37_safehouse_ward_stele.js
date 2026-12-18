@@ -11,7 +11,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c6_lab_safehouse_ward_stele';
@@ -55,11 +55,14 @@ export const spec = Object.freeze({
 
 // Calm sanctuary cut-stone ashlar shader.
 function sanctuaryAshlar(lowHex, highHex) {
-  const midHex = shadeColorHex(highHex, 0.93);
+  const hiP = paint('ashlar', highHex);
+  const midP = paint('ashlar', shadeColorHex(highHex, 0.93));
+  const loP = paint('ashlar', lowHex);
   return (x, y, z) => {
     const row = y >> 3;
     const col = ((x >> 4) + (z >> 4) + (row & 1)) & 1;
-    return (row & 1) ? (col ? highHex : midHex) : (col ? midHex : lowHex);
+    const fn = (row & 1) ? (col ? hiP : midP) : (col ? midP : loP);
+    return fn(x & ~7, y & ~7, z & ~7);
   };
 }
 

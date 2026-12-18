@@ -1,0 +1,114 @@
+{
+  "wave": "LAA16",
+  "track": "D",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c7_homeb_lizardfolk_stilted_reed_lodge",
+      "wave": "LAA16",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la23_homeb_lizardfolk_stilted_reed_lodge.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 181832,
+        "lod1Verts": 80480,
+        "colors": 2970,
+        "sizeM": [
+          9.0625,
+          9,
+          7.875
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c7_homeb_tiefling_crimson_elixir_lab",
+      "wave": "LAA16",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la23_homeb_tiefling_crimson_elixir_lab.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 129812,
+        "lod1Verts": 70708,
+        "colors": 2434,
+        "sizeM": [
+          11.4375,
+          10.875,
+          7.625
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c7_homeb_tiefling_darkiron_spire_house",
+      "wave": "LAA16",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la23_homeb_tiefling_darkiron_spire_house.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 179312,
+        "lod1Verts": 74832,
+        "colors": 1522,
+        "sizeM": [
+          8.9375,
+          13.6875,
+          8.0625
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c7_homeb_catfolk_rattan_fish_terrace",
+      "wave": "LAA16",
+      "track": "D",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la24_catfolk_rattan_fish_terrace.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 223140,
+        "lod1Verts": 98468,
+        "colors": 7715,
+        "sizeM": [
+          10.5625,
+          8.75,
+          9.875
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

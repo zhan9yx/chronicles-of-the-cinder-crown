@@ -1,0 +1,392 @@
+{
+  "session": "session4_new",
+  "date": "2026-12-18",
+  "baselineCommit": "2e846ab1",
+  "mergedZipName": "session4new-U1A-and-overnight-20261218.zip",
+  "status": "completed",
+  "totals": {
+    "u1aWavesCompleted": 19,
+    "u1aWavesTotal": 19,
+    "u1aAssetsCompleted": 95,
+    "u1aAssetsTotal": 95,
+    "overnightWavesCompleted": 27,
+    "overnightWavesTotal": 27,
+    "overnightAssetsCompleted": 107,
+    "overnightAssetsTotal": 107,
+    "grandTotalAssets": 202
+  },
+  "gates": {
+    "checkNoNewPackThree": "PASS (scanned=2677, allowlisted=131/143, stale=12, violations=0)",
+    "checkCopyAndIpStrict": "PASS (scanned=3385, errors=0)",
+    "checkAstraStandardsStrict": "PASS (scanned=91, errors=0, warnings=0)",
+    "writeLockUnexpectedFiles": 0,
+    "charHygieneIssues": 0
+  },
+  "visualInspection": {
+    "u1a": {
+      "shards": 4,
+      "contactSheetPngsReviewed": 19,
+      "assetsReviewed": 95,
+      "defectsFixed": 0,
+      "status": "PASS"
+    },
+    "overnight": {
+      "shards": 4,
+      "contactSheetPngsReviewed": 21,
+      "assetsReviewed": 107,
+      "defectsFixed": 5,
+      "fixedItems": [
+        {
+          "wave": "R1802",
+          "id": "c1_civic_astral_orrery_alchemical_spire",
+          "fix": "Anchored detached west-rear alchemical chimney flush to octagonal tower wall with stone base (dev=1.35%)"
+        },
+        {
+          "wave": "R1806",
+          "id": "c1_rural_windmill_granary_l_farmstead",
+          "fix": "Replaced flat hex roof shingles and mill cap with 1-voxel paint(tile) textures"
+        },
+        {
+          "wave": "R1808",
+          "id": "c9_blp_silk_dyehouse_branch",
+          "fix": "Replaced flat hex roof tiles with 1-voxel paint(tile) and fixed undefined PAL.brassGilt archRing keystone"
+        },
+        {
+          "wave": "P6A04",
+          "id": "c11_trp_expedition_two_wheel_cart",
+          "fix": "Densified rear canopy arch sampling from deg+=4 to deg+=1 to eliminate floating side strips"
+        },
+        {
+          "wave": "P6A05",
+          "id": "c8_rnch_swivel_fleece_shearing_stand",
+          "fix": "Connected front iron trough flush to yoke beam and grounded right shear rack pole to Y=0 with base flange"
+        }
+      ],
+      "status": "PASS"
+    }
+  },
+  "u1aSummary": {
+    "manifestPath": "docs/voxel_v3/session4_new_u1_delivery_manifest.json",
+    "completedWaves": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18"
+    ],
+    "totalAssets": 95
+  },
+  "overnightWaves": {
+    "P6A01": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c6_enc_abandoned_watchtower",
+        "c6_enc_spilled_ale_barrels",
+        "c9_clu_twin_shadow_sundial",
+        "c9_clu_violet_fume_rock_seam"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_p6a01_evidence"
+    },
+    "P6A02": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c9_clu_arrow_riddled_signpost",
+        "c9_clu_salt_crusted_totem_pile",
+        "c9_clu_crystallized_cliff_hive",
+        "c9_clu_steaming_unhatched_egg"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_p6a02_evidence"
+    },
+    "P6A03": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c9_clu_star_engraved_stone_dial",
+        "c9_clu_unrusted_stone_blade",
+        "c9_clu_dry_riverbed_trapdoor",
+        "c9_clu_letter_tube_old_post"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_p6a03_evidence"
+    },
+    "P6A04": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c11_veh_single_axle_mail_gig",
+        "c11_trp_expedition_two_wheel_cart",
+        "c11_trp_campfire_trivet_march_pot",
+        "c11_mch_veinsilver_assay_crucible"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_p6a04_evidence"
+    },
+    "P6A05": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c11_mch_mint_screw_coining_press",
+        "c8_rnch_warm_straw_egg_incubator",
+        "c8_rnch_swivel_fleece_shearing_stand",
+        "c8_rnch_double_tier_nesting_coop"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_p6a05_evidence"
+    },
+    "P6A06": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c8_rnch_dovecote_homing_perch",
+        "c8_rnch_multi_box_cedar_apiary",
+        "c8_rnch_slatted_wood_hay_manger",
+        "c8_fest_autumn_harvest_sheaf_altar"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_p6a06_evidence"
+    },
+    "P6A07": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c8_fest_winter_ice_glazed_pillar",
+        "c8_fest_winter_sleigh_gift_mound",
+        "c8_fest_spring_outing_swing",
+        "c6_home_mooring_wood_post"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_p6a07_evidence"
+    },
+    "P6A08": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c10_frm_fieldside_waterjar_stand",
+        "c3_gh_furn_shipwheel_brass_lantern_chandelier",
+        "c8_chr_charter_signing_desk",
+        "c8_chr_workshop_assay_scale"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_p6a08_evidence"
+    },
+    "P6A09": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c8_chr_solar_almanac_stele",
+        "c8_chr_winery_tasting_placard",
+        "c8_chr_pasture_charter_post",
+        "c8_chr_salt_road_milestone"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_p6a09_evidence"
+    },
+    "P6A10": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c8_chr_grain_price_board",
+        "c8_chr_harbor_customs_counter",
+        "c9_exh_brass_harbor_spyglass",
+        "c5_qf_quest_guild_roofed_bounty_noticeboard"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_p6a10_evidence"
+    },
+    "P6A11": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c5_qf_saga_weathered_crossroads_oath_stele",
+        "c5_qf_staff_town_lantern_night_watchman",
+        "c3_ms_quest_charter_of_wheatwind_valley",
+        "c3_ca_quest_deepvein_pressure_valve_crisis"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_p6a11_evidence"
+    },
+    "P6A12": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c4_ms_saga_oath_of_the_cinder_lists",
+        "c4_ca_staff_master_assay_forgesmith",
+        "c4_it_faction_frostspine_beacon_patrol",
+        "c4_as_staff_astral_cartographer_scribe"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_p6a12_evidence"
+    },
+    "R1801": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c9_cap_wb_rootwoven_council_spire",
+        "c9_fpt_airship_mooring_bridge",
+        "c9_fpt_counterweight_winch_tower",
+        "c9_fpt_expedition_supply_vault"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_r1801_evidence"
+    },
+    "R1802": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c9_fpt_octagonal_auction_hall",
+        "c6_guild_river_wharf_depot",
+        "c6_guild_stone_windmill_gristmill",
+        "c1_civic_astral_orrery_alchemical_spire"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_r1802_evidence"
+    },
+    "R1803": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c1_civic_dawn_crown_twin_belfry_sanctuary",
+        "c1_civic_greyharbor_gantry_drydock_shipyard",
+        "c1_civic_ironthorn_bastion_magistrate_ward",
+        "c1_civic_morningstar_stepped_vault_auction_hall"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_r1803_evidence"
+    },
+    "R1804": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c5_civ_carillon_astronomic_clocktower",
+        "c5_civ_masonry_sewer_sluice_gate_vault",
+        "c5_civ_twin_turret_portcullis_gatehouse",
+        "c8_war_beacon_signal_tower"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_r1804_evidence"
+    },
+    "R1805": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c8_war_refugee_relief_shelter",
+        "c7_homeb_lizardfolk_smokefish_bamboo_hut",
+        "c6_homeland_dragon_basalt_dwelling",
+        "c1_rural_copperanvil_kiln_t_stonehouse"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_r1805_evidence"
+    },
+    "R1806": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c1_rural_crossroad_jettied_waystation_inn",
+        "c1_rural_emeraldbough_apiary_curved_lodge",
+        "c1_rural_ironthorn_larch_snowroof_cabin",
+        "c1_rural_windmill_granary_l_farmstead"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_r1806_evidence"
+    },
+    "R1807": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c4_it_bld_timber_hotspring_bath_barracks",
+        "c1_lab_enclave_sporelight_myconid_wharf",
+        "c1_prem_astral_vellum_scriptorium_shop",
+        "c1_prem_mistfen_skylight_apothecary_lab"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_r1807_evidence"
+    },
+    "R1808": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c5_prem_antiquarian_vellum_bookshop",
+        "c9_blp_rebraced_timber_granary",
+        "c9_blp_reopened_hearth_smithy",
+        "c9_blp_silk_dyehouse_branch"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_r1808_evidence"
+    },
+    "TH01": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c4_as_wep_astrolabe_censer_flail_mace",
+        "c3_ca_wep_mithril_inlaid_greataxe",
+        "c4_ca_wep_runic_forge_maul_hammer",
+        "c4_gh_wep_brass_basket_naval_cutlass"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_th01_evidence"
+    },
+    "TH02": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c3_gh_wep_whalebone_boarding_harpoon",
+        "c3_it_wep_blackiron_bearded_halberd",
+        "c4_mf_wep_jade_pestle_censer_wand",
+        "c3_as_wep_meteoric_silver_quarterstaff"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_th02_evidence"
+    },
+    "TH03": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c4_pi_wep_coral_pronged_reef_trident",
+        "c3_pi_wep_obsidian_tooth_shark_paddle_club",
+        "c1_furn_clockwork_alchemical_workbench",
+        "c4_pi_furn_mother_of_pearl_inlay_bench"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_th03_evidence"
+    },
+    "LAC01": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c4_sk_bld_caravan_camel_wool_exchange",
+        "c4_sk_prem_feltweaver_saddle_yurt_shop",
+        "c7_dw_camp_adit_supply_hearth",
+        "c7_dw_camp_cliff_lee_shelter"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_lac01_evidence"
+    },
+    "LAC02": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c7_dw_camp_dark_river_boatyard",
+        "c7_dw_camp_glowmoss_apothecary",
+        "c7_dw_camp_outpost_pavilion",
+        "c7_dw_camp_winch_cage_station"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_lac02_evidence"
+    },
+    "LAC03": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c8_dwb_mech_cable_drawbridge_pier",
+        "c8_dwb_mech_centennial_throne_dais",
+        "c8_dwb_mech_hydro_floodgate_arch",
+        "c9_dws_enc_abyss_echo_organ_chapel"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_lac03_evidence"
+    },
+    "LAC04": {
+      "status": "completed",
+      "count": 3,
+      "ids": [
+        "c9_dws_enc_alchemist_hermetic_cellar",
+        "c9_dws_enc_blind_smith_forgehut",
+        "c9_dws_enc_cliffwall_cantilever_lodge"
+      ],
+      "evidenceDir": "docs/voxel_v3/on_s4_lac04_evidence"
+    }
+  },
+  "incompleteWaves": []
+}

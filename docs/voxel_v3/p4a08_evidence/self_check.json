@@ -1,0 +1,96 @@
+{
+  "wave": "P4A08",
+  "session": "S4N_PHASE4",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c9_cap_fg_heavy_timber_hunters_hall",
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_heavy_timber_hunters_hall.js",
+      "ok": true,
+      "lod0Vertices": 185408,
+      "lod1Vertices": 77416,
+      "groundOffsetY": 0,
+      "distinctColorCount": 60,
+      "atomicSpecOk": null,
+      "geo": {
+        "doors": 0,
+        "levels": [
+          0,
+          3.25
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_cap_fg_thickwall_supply_armory",
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_thickwall_supply_armory.js",
+      "ok": true,
+      "lod0Vertices": 104400,
+      "lod1Vertices": 65768,
+      "groundOffsetY": 0,
+      "distinctColorCount": 17,
+      "atomicSpecOk": null,
+      "geo": {
+        "doors": 2,
+        "levels": [
+          0.75,
+          3.75
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_cap_fg_three_tier_beacon_keep",
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_three_tier_beacon_keep.js",
+      "ok": true,
+      "lod0Vertices": 168136,
+      "lod1Vertices": 88476,
+      "groundOffsetY": 0,
+      "distinctColorCount": 31,
+      "atomicSpecOk": null,
+      "geo": {
+        "doors": 0,
+        "levels": [
+          0,
+          3.5,
+          6.875
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_cap_iv_granite_twin_causeway",
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_iv_granite_twin_causeway.js",
+      "ok": true,
+      "lod0Vertices": 131128,
+      "lod1Vertices": 63064,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": null,
+      "geo": {
+        "doors": 0,
+        "levels": [
+          0.9375,
+          3.8125
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

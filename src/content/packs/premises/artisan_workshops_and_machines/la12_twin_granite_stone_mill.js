@@ -17,7 +17,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c11_mch_twin_granite_stone_mill';
@@ -119,40 +119,45 @@ function stoneBand(baseHex, altHex = null, stepY = 26, stepX = 36) {
   };
 }
 
+const qPaint = (kind, hex, step = 8) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(x - (x % step), y - (y % step), z - (z % step));
+};
+
 function createPalette(lodLevel = 0) {
   const coarse = lodLevel >= 1;
   return {
     // Granite foundation, dry millrace flume & lower ashlar walls
-    graniteDark: coarse ? 0x565a60 : stoneBand(0x565a60, 0x494d53, 30, 42),
-    graniteMid: coarse ? 0x737880 : stoneBand(0x737880, 0x656a72, 30, 42),
-    graniteLight: coarse ? 0x8f949b : stoneBand(0x8f949b, 0x80858c, 32, 46),
-    graniteTrim: 0xa4a9b0,
-    flagPaving: coarse ? 0x6e7175 : stoneBand(0x6e7175, 0x5f6266, 24, 34),
-    flumeBed: 0x45494f,
+    graniteDark: coarse ? 0x565a60 : qPaint('ashlar', 0x565a60, 16),
+    graniteMid: coarse ? 0x737880 : qPaint('ashlar', 0x737880, 16),
+    graniteLight: coarse ? 0x8f949b : qPaint('ashlar', 0x8f949b, 16),
+    graniteTrim: coarse ? 0xa4a9b0 : qPaint('ashlar', 0xa4a9b0, 8),
+    flagPaving: coarse ? 0x6e7175 : qPaint('ashlar', 0x6e7175, 16),
+    flumeBed: coarse ? 0x45494f : qPaint('ashlar', 0x45494f, 8),
 
     // Upper half-timbered lime plaster & mill timbers
-    limePlaster: coarse ? 0xe5dcc9 : stoneBand(0xe5dcc9, 0xd8ceb9, 36, 48),
-    plasterShade: 0xcfc4ae,
-    oakDark: 0x49311e,
-    oakBeam: 0x634329,
-    oakHoney: 0x875f3b,
-    oakLight: 0xa87c52,
-    beechPale: 0xc8a472,
+    limePlaster: coarse ? 0xe5dcc9 : qPaint('plaster', 0xe5dcc9, 16),
+    plasterShade: coarse ? 0xcfc4ae : qPaint('plaster', 0xcfc4ae, 8),
+    oakDark: coarse ? 0x49311e : qPaint('timber', 0x49311e, 8),
+    oakBeam: coarse ? 0x634329 : qPaint('timber', 0x634329, 8),
+    oakHoney: coarse ? 0x875f3b : qPaint('timber', 0x875f3b, 8),
+    oakLight: coarse ? 0xa87c52 : qPaint('timber', 0xa87c52, 8),
+    beechPale: coarse ? 0xc8a472 : qPaint('timber', 0xc8a472, 8),
 
     // Slate gable roof, shutters & ridge crest
-    slateBlue: coarse ? 0x4a5968 : stoneBand(0x4a5968, 0x3f4c59, 18, 28),
-    slateDark: 0x394552,
-    shutterBlue: 0x4c6275,
-    terracottaRidge: 0x9c563a,
+    slateBlue: coarse ? 0x4a5968 : qPaint('tile', 0x4a5968, 16),
+    slateDark: coarse ? 0x394552 : qPaint('tile', 0x394552, 16),
+    shutterBlue: coarse ? 0x4c6275 : qPaint('timber', 0x4c6275, 8),
+    terracottaRidge: coarse ? 0x9c563a : qPaint('tile', 0x9c563a, 8),
 
     // Ironwork, brass gearing, wheat & flour accents
-    castIron: 0x34383d,
-    steelShaft: 0x6e7680,
-    brassGear: 0xc29842,
-    brassBright: 0xdcb45c,
-    hempRope: 0xb69c6d,
-    wheatGrain: 0xd4a948,
-    flourCream: 0xf1ece0,
+    castIron: coarse ? 0x34383d : qPaint('metal', 0x34383d, 8),
+    steelShaft: coarse ? 0x6e7680 : paint('metal', 0x6e7680),
+    brassGear: coarse ? 0xc29842 : paint('metal', 0xc29842),
+    brassBright: coarse ? 0xdcb45c : paint('metal', 0xdcb45c),
+    hempRope: coarse ? 0xb69c6d : paint('silk', 0xb69c6d),
+    wheatGrain: coarse ? 0xd4a948 : paint('thatch', 0xd4a948),
+    flourCream: coarse ? 0xf1ece0 : paint('plaster', 0xf1ece0),
     lampWarm: 0xffe2a2,
   };
 }

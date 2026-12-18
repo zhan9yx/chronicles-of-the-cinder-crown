@@ -134,6 +134,53 @@ export const MOTION_PROFILE = Object.freeze({
   availableActions: AVAILABLE_ACTIONS,
 });
 
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'gel',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'base',
+      chain: Object.freeze(['pelvis']),
+      at: Object.freeze([0, -12.0 * VOXEL_SIZE, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'vine_r',
+      bone: 'vine_R_1',
+      at: Object.freeze([0.14, 0.12, 0.22]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'vine_l',
+      bone: 'vine_L_1',
+      at: Object.freeze([-0.14, 0.12, 0.22]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'back_high',
+      bone: 'spine_1',
+      at: Object.freeze([0, 0.42, -0.26]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'head_top',
+      bone: 'head',
+      at: Object.freeze([0, 0.44, 0.08]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
 // Evaluated surface painters (always invoked with (x, y, z) to return concrete non-zero hex)
 const paintRootBark = paint('timber', 0x3b2f24);
 const paintRootDark = paint('timber', 0x261f18);
@@ -304,8 +351,8 @@ function makeRigidSocket(socketId, parentBoneId, x, y, z) {
 }
 
 const CREATURE_SOCKETS = Object.freeze([
-  makeRigidSocket('hand.R', 'vine_R_1', 0.14, 0.12, 0.22),
-  makeRigidSocket('hand.L', 'vine_L_1', -0.14, 0.12, 0.22),
+  makeRigidSocket('vine.R', 'vine_R_1', 0.14, 0.12, 0.22),
+  makeRigidSocket('vine.L', 'vine_L_1', -0.14, 0.12, 0.22),
   makeRigidSocket('back.high', 'spine_1', 0, 0.42, -0.26),
   makeRigidSocket('head', 'head', 0, 0.44, 0.08),
 ]);
@@ -345,6 +392,7 @@ function buildManEatingPlantEliteRig(id = ASSET_ID, ctx = {}) {
   };
 
   const rigHandle = rig(id, VOXEL_SIZE, 'serpentine_aquatic', normalizedCtx, {
+    motionFit: ctx.motionFit ?? MOTION_FIT,
     motionProfile: MOTION_PROFILE,
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
@@ -695,7 +743,6 @@ function buildManEatingPlantEliteRig(id = ASSET_ID, ctx = {}) {
   });
 
   const handle = rigHandle.complete();
-  handle.sockets = CREATURE_SOCKETS;
   handle.groundOffsetY = 0;
 
   if (ctx.scope?.onDispose) {
@@ -814,6 +861,7 @@ export const ASSET_ENTRY = Object.freeze({
   creatureFamily: CREATURE_FAMILY,
   variantMatrix: VARIANT_MATRIX,
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   polymorphicInstance: CREATURE_ARCHETYPE_INSTANCE,
   buildVisual,

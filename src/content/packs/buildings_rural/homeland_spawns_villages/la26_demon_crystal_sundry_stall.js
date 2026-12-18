@@ -1,5 +1,6 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c6_homeland_demon_crystal_sundry_stall';
 
@@ -23,22 +24,22 @@ const MID_Y = 52;
 const PLATE = 90;
 
 const PALETTE = Object.freeze({
-  slateDeep: 0x363142,
-  slateMid: 0x4d465c,
-  slateLight: 0x6c637d,
-  stoneTrim: 0x89809c,
-  ironDark: 0x26242e,
-  silverTrim: 0xb8bcc9,
-  violetRoof: 0x4a3161,
-  violetDark: 0x332045,
-  amethystBright: 0xb566e8,
-  amethystDeep: 0x7a3ba8,
-  cyanDust: 0x64c2d4,
-  goldDust: 0xe3b854,
-  woodDark: 0x4a3540,
-  woodWarm: 0x6e4e59,
-  parchment: 0xe6dac2,
-  lampGlow: 0xe3b5ff,
+  slateDeep: paint('ashlar', 0x363142), // deep_ravine_slate
+  slateMid: paint('ashlar', 0x4d465c), // dressed_slate_wall
+  slateLight: paint('ashlar', 0x6c637d), // chamfered_slate_pier
+  stoneTrim: paint('ashlar', 0x89809c), // carved_stone_trim
+  ironDark: paint('metal', 0x26242e), // forged_dark_iron
+  silverTrim: paint('metal', 0xb8bcc9), // chased_silver_trim
+  violetRoof: paint('tile', 0x4a3161), // glazed_violet_slate_tile
+  violetDark: paint('tile', 0x332045), // dark_violet_ridge
+  amethystBright: 0xb566e8, // crystal_amethyst_bright
+  amethystDeep: 0x7a3ba8, // crystal_amethyst_deep
+  cyanDust: 0x64c2d4, // alchemical_cyan_powder
+  goldDust: 0xe3b854, // alchemical_gold_powder
+  woodDark: paint('timber', 0x4a3540), // dark_plum_timber
+  woodWarm: paint('timber', 0x6e4e59), // counter_timber_plank
+  parchment: paint('plaster', 0xe6dac2), // vellum_label_scroll
+  lampGlow: 0xe3b5ff, // emissive_lamp
 });
 
 export const facadePlan = Object.freeze({

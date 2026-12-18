@@ -1,5 +1,10 @@
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+const qPaint = (kind, hex, step = 8) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+};
 import { wallFrame, steppedPier, archRing } from '../../../../core/ArchitecturalRelief.js';
 
 function ashlar(darkHex, lightHex) {
@@ -318,10 +323,10 @@ export function build(id = entryId, ctx = {}) {
   const IRON_DARK = 0x393f48;
   const VIGIL_GLOW = 0xffca68;
 
-  const plinthShader = ashlar(BASALT_DEEP, BASALT_DARK);
-  const wallShader = ashlar(STONE_MID, STONE_LIGHT);
-  const copperRoofShader = stoneRoof(COPPER_PATINA, COPPER_DARK);
-  const floorShader = plankFloor(0x4f463c);
+  const plinthShader = qPaint('ashlar', BASALT_DARK, 17);
+  const wallShader = qPaint('ashlar', STONE_MID, 19);
+  const copperRoofShader = qPaint('metal', COPPER_PATINA, 11);
+  const floorShader = qPaint('timber', 0x4f463c, 4);
 
   const frontStamp = wallFrame(g, 'front', D_WALL);
   const rearStamp = wallFrame(g, 'rear', C);
@@ -616,8 +621,8 @@ export function build(id = entryId, ctx = {}) {
     const y = PLATE + 3 + step * 2;
     for (let z = C - 11 + step; z <= C; z += 1) {
       for (let x = MID - 23 + step * 2; x <= MID + 23 - step * 2; x += 1) {
-        g.set(x, y, z, copperRoofShader(x, y));
-        g.set(x, y + 1, z, copperRoofShader(x, y + 1));
+        g.set(x, y, z, copperRoofShader(x, y, z));
+        g.set(x, y + 1, z, copperRoofShader(x, y + 1, z));
       }
     }
   }
@@ -687,12 +692,12 @@ export function build(id = entryId, ctx = {}) {
         const nz = (z - MIDZ) / Math.max(1, rz);
         // Superellipse (n=2.6) for stately imperial vault-dome curvature
         const dNorm = Math.pow(Math.abs(nx), 2.6) + Math.pow(Math.abs(nz), 2.6);
-        if (dNorm <= 1.0 && dNorm >= 0.72) {
+        if (dNorm <= 1.0) {
           const onAxisRib = Math.abs(nx) < 0.08 || Math.abs(nz) < 0.08;
           const onDiagRib = Math.abs(Math.abs(nx) - Math.abs(nz)) < 0.1;
           const isRing = y === DOME_BASE_Y + 2 || y === DOME_BASE_Y + 18 || y === DOME_TOP_Y;
           const isRib = onAxisRib || onDiagRib || isRing;
-          g.set(x, y, z, isRib ? BRONZE_GOLD : copperRoofShader(x, y), isRib ? 'forged_metal' : undefined);
+          g.set(x, y, z, isRib ? BRONZE_GOLD : copperRoofShader(x, y, z), isRib ? 'forged_metal' : undefined);
         }
       }
     }

@@ -1,5 +1,5 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c11_trp_geode_ward_timber_cabin';
 
@@ -26,24 +26,24 @@ const PALETTE = Object.freeze({
   geodeStoneDark: 0x3b3545,
   geodeStoneMid: 0x564e63,
   geodeStoneLight: 0x736982,
-  amethystDeep: 0x62348a,
-  amethystBright: 0x9b5de5,
-  amethystPale: 0xc99eff,
+  amethystDeep: paint('glaze', 0x62348a),
+  amethystBright: paint('glaze', 0x9b5de5),
+  amethystPale: paint('glaze', 0xc99eff),
   cedarDark: 0x452b1b,
   cedarMid: 0x664129,
   cedarWarm: 0x875838,
-  plankDeck: 0x7a5233,
+  plankDeck: paint('timber', 0x7a5233),
   shingleDark: 0x33241d,
   shingleMid: 0x4d372c,
-  bronzeDark: 0x5c4626,
-  bronzeBright: 0xb88b42,
-  ironDark: 0x2b2d34,
+  bronzeDark: paint('metal', 0x5c4626),
+  bronzeBright: paint('metal', 0xb88b42),
+  ironDark: paint('metal', 0x2b2d34),
   curtainDeep: 0x44245e,
   bannerPlum: 0x6b2f82,
   bannerGold: 0xd6a74b,
-  bedLinen: 0xc9bfd4,
-  bedBlanket: 0x5b3573,
-  crateWood: 0x946b42,
+  bedLinen: paint('plaster', 0xc9bfd4),
+  bedBlanket: paint('silk', 0x5b3573),
+  crateWood: paint('timber', 0x946b42),
   lampCrystal: 0xe6b8ff,
 });
 

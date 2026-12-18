@@ -63,6 +63,8 @@ import * as _p45Mod11 from './p5f_olive_stone_edge_press.js';
 import * as _p45Mod12 from './p5f_pottery_kick_throw_wheel.js';
 import * as _p45Mod13 from './p5f_sheet_metal_flattener.js';
 import * as _p45Mod14 from './p5f_spice_wind_winnow_sifter.js';
+import * as _p6aMod0 from './p6a_c11_mch_mint_screw_coining_press.js';
+import * as _p6aMod1 from './p6a_c11_mch_veinsilver_assay_crucible.js';
 
 const PACK_ID = 'pack_c11_artisan_workshops_and_machines';
 const DESCRIPTOR_METRICS_SHA256_RE = /^[0-9a-f]{64}$/;
@@ -1180,6 +1182,8 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c11_mch_pottery_kick_throw_wheel: Object.freeze({ mod: _p45Mod12, vs: 0.02, span: Object.freeze([88, 78, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.8, y: 0.0, z: -0.52 }), max: Object.freeze({ x: 0.8, y: 1.54, z: 0.52 }) }) }),
   c11_mch_sheet_metal_flattener: Object.freeze({ mod: _p45Mod13, vs: 0.025, span: Object.freeze([72, 76, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.6875, y: 0.0, z: -0.5125 }), max: Object.freeze({ x: 0.6875, y: 1.675, z: 0.5125 }) }) }),
   c11_mch_spice_wind_winnow_sifter: Object.freeze({ mod: _p45Mod14, vs: 0.016, span: Object.freeze([112, 104, 68]), bounds: Object.freeze({ min: Object.freeze({ x: -0.768, y: 0.0, z: -0.416 }), max: Object.freeze({ x: 0.768, y: 1.568, z: 0.416 }) }) }),
+  c11_mch_mint_screw_coining_press: Object.freeze({ mod: _p6aMod0, vs: 0.03125, span: Object.freeze([68, 72, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -1.0156, y: 0, z: -0.4531 }), max: Object.freeze({ x: 1.0156, y: 2.1563, z: 0.4531 }) }) }),
+  c11_mch_veinsilver_assay_crucible: Object.freeze({ mod: _p6aMod1, vs: 0.03125, span: Object.freeze([58, 68, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.7656, y: 0, z: -0.5156 }), max: Object.freeze({ x: 0.7656, y: 2.0938, z: 0.5156 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

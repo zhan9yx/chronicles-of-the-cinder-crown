@@ -1,0 +1,30 @@
+{
+  "wave": "P4A25",
+  "session": "S4N_PHASE4",
+  "entries": [
+    {
+      "id": "c8_end_gear_jadeplate_pangolord",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p4w_gear_jadeplate_pangolord.js"
+    },
+    {
+      "id": "c8_end_gear_prismhorn_monocular",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p4w_gear_prismhorn_monocular.js"
+    },
+    {
+      "id": "c8_end_gear_quicksand_goldmantis",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p4w_gear_quicksand_goldmantis.js"
+    },
+    {
+      "id": "c8_end_gear_rediron_moltencrab",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/p4w_gear_rediron_moltencrab.js"
+    }
+  ]
+}

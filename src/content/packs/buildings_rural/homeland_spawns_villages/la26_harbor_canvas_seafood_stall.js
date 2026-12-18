@@ -18,8 +18,10 @@ import {
   VoxelCraftGrid,
   shadeColorHex,
 } from '../../../../core/VoxelCraftKernel.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
 import {
   finish,
+  paint,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   wallFrame,
@@ -662,25 +664,26 @@ export function build(id = entryId, ctx = {}) {
   const isFar = (ctx.lodLevel ?? 0) >= 1;
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
 
+  // 1-voxel paint() semantic materials: ashlar, plaster, timber, thatch, fabric, forged_metal, brass
   const pal = {
-    wetQuayStone: makeBandStone(0x4b5258, 0x3b4248),
-    quayAshlar: makeBandStone(0x6b7278, 0x5c646a),
-    quayTrim: makeBandStone(0x8a9096, 0x7a8086),
-    plasterBoard: makeBandStone(0xd9d2c0, 0xc9c1ad),
-    deckPlank: makeBandTimber(0x7c5f42),
+    wetQuayStone: paint('ashlar', 0x454c52),
+    quayAshlar: paint('ashlar', 0x656c72),
+    quayTrim: paint('ashlar', 0x83898f),
+    plasterBoard: paint('plaster', 0xd2cab7),
+    deckPlank: paint('timber', 0x7c5f42),
     darkTimber: makeBandTimber(0x493524),
-    shipTimber: makeBandTimber(0x6e4e34),
-    ropeTrim: makeBandTimber(0xb49664),
-    bambooBasket: makeBandTimber(0xc4a26a),
-    sailBlue: makeBandTimber(0x2f688a),
+    shipTimber: paint('timber', 0x6e4e34),
+    ropeTrim: paint('thatch', 0xb49664),
+    bambooBasket: paint('thatch', 0xc4a26a),
+    sailBlue: paint('silk', 0x2f688a),
     stripedRoof: makeStripedSailRoof(0x2f688a, 0xe8e0cc),
-    crushedIce: makeBandStone(0xe6f0f5, 0xd4e4ec),
+    crushedIce: paint('plaster', 0xddebf1),
     mackerelSilver: makeBandStone(0x7d92a2, 0x5d7284),
     driedShrimp: makeBandTimber(0xc86442),
     driedFishTail: makeBandTimber(0x9a8262),
     scallopPearl: makeBandStone(0xede6d8, 0xd8c8b6),
     darkIron: makeBandTimber(0x32363c),
-    brass: makeBandTimber(0xcfa044),
+    brass: paint('metal', 0xcfa044),
     lamp: () => 0xffda86,
   };
 

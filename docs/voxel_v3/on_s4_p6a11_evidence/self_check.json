@@ -1,0 +1,83 @@
+{
+  "wave": "P6A11",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c5_qf_saga_weathered_crossroads_oath_stele",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/quests_factions/p6a_c5_qf_saga_weathered_crossroads_oath_stele.js",
+      "packId": "pack_c2_quests_factions_contracts",
+      "category": "prop",
+      "voxelSizeMeters": 0.025,
+      "vertsLod0": 7036,
+      "vertsLod1": 3372,
+      "uniqueColors": 1289,
+      "sizeM": [
+        1.125,
+        2.1,
+        0.875
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c5_qf_staff_town_lantern_night_watchman",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/quests_factions/p6a_c5_qf_staff_town_lantern_night_watchman.js",
+      "packId": "pack_c2_quests_factions_contracts",
+      "category": "prop",
+      "voxelSizeMeters": 0.025,
+      "vertsLod0": 9632,
+      "vertsLod1": 4536,
+      "uniqueColors": 1178,
+      "sizeM": [
+        1,
+        2.275,
+        0.625
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c3_ms_quest_charter_of_wheatwind_valley",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/cultures/kingdom_morningstar/p6a_c3_ms_quest_charter_of_wheatwind_valley.js",
+      "packId": "pack_c3_culture_kingdom_morningstar",
+      "category": "prop",
+      "voxelSizeMeters": 0.02,
+      "vertsLod0": 8184,
+      "vertsLod1": 4032,
+      "uniqueColors": 1251,
+      "sizeM": [
+        0.94,
+        1.26,
+        0.78
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c3_ca_quest_deepvein_pressure_valve_crisis",
+      "section": "A_P6A",
+      "relPath": "src/content/packs/cultures/commonwealth_copperanvil/p6a_c3_ca_quest_deepvein_pressure_valve_crisis.js",
+      "packId": "pack_c3_culture_commonwealth_copperanvil",
+      "category": "prop",
+      "voxelSizeMeters": 0.025,
+      "vertsLod0": 29520,
+      "vertsLod1": 11116,
+      "uniqueColors": 2588,
+      "sizeM": [
+        1.525,
+        1.575,
+        1.025
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    }
+  ]
+}

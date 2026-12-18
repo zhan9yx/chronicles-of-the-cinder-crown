@@ -25,7 +25,8 @@
  * smooth Three.js primitives, zero fake `emissive_glass` voxels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_homeb_drow_fungal_stonehouse';
@@ -77,6 +78,7 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
+  voxelSizeMeters: VS,
   id: entryId,
   name: '卓尔菌盖黑曜石民居',
   nameEn: 'Drow Fungal Slate Stonehouse',
@@ -189,20 +191,17 @@ const PAL = Object.freeze({
   lampCyan: 0x7aeaff,
 });
 
+const P_BASALT = paint('ashlar', PAL.basaltMid); // subterranean_obsidian_basalt
+const P_FUNGAL_CAP = paint('tile', PAL.capViolet); // bioluminescent_fungal_cap
+
 function obsidianBasalt(x, y, z) {
-  const h = ((x >> 2) + (y >> 1) + (z >> 2)) % 3;
-  if (h === 0) return PAL.basaltDeep;
-  if (h === 1) return PAL.basaltMid;
-  return PAL.basaltLight;
+  return P_BASALT(x, y, z);
 }
 
 function fungalCapColor(x, y, z) {
   const spot = ((x * 7 + y * 13 + z * 11) & 31) === 0;
   if (spot) return PAL.sporeBright;
-  const band = ((x >> 3) + (z >> 3) + (y >> 2)) % 3;
-  if (band === 0) return PAL.capDeep;
-  if (band === 1) return PAL.capViolet;
-  return PAL.capIndigo;
+  return P_FUNGAL_CAP(x, y, z);
 }
 
 /**

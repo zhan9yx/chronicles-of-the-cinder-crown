@@ -211,7 +211,7 @@ const ORAL_META = Object.freeze({
 });
 
 const BANDIT_JOINT_LIMITS = Object.freeze({
-  pelvis: jointLimits('pelvis', true, { rx: [-0.20, 0.22], ry: [-0.28, 0.28], rz: [-0.16, 0.16] }),
+  pelvis: jointLimits('pelvis', true),
   torso: jointLimits('torso', true, { rx: [-0.22, 0.26], ry: [-0.30, 0.30], rz: [-0.18, 0.18] }),
   cloak_0: jointLimits('tail', true, { rx: [-0.16, 0.42], ry: [-0.26, 0.26], rz: [-0.18, 0.18] }),
   neck_0: jointLimits('neck', true, { rx: [-0.36, 0.40], ry: [-0.46, 0.46], rz: [-0.22, 0.22] }),

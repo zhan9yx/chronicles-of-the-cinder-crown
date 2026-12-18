@@ -28,7 +28,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c3_mf_bld_indigo_dyeworks_drying_pavilion';
@@ -220,16 +221,20 @@ export const interiorMeta = Object.freeze({
  * Clean Course-Banded Material Painters (Low-Noise Greedy-Mesh Friendly)
  * ========================================================================== */
 
-function bluestoneCourse(x, y) {
-  return (Math.floor(y / 6) & 1) === 0 ? PAL.bluestoneDeep : PAL.bluestoneMid;
+const P_BLUESTONE = paint('ashlar', PAL.bluestoneMid); // marsh_bluestone_plinth
+const P_LIME = paint('plaster', PAL.warmLimeA); // mistfen_lime_plaster
+const P_REED_ROOF = paint('thatch', PAL.reedMid); // marsh_reed_thatch_roof
+
+function bluestoneCourse(x, y, z = 0) {
+  return P_BLUESTONE(x, y, z);
 }
 
-function limeCourse(x, y) {
-  return (Math.floor(y / 8) & 1) === 0 ? PAL.warmLimeA : PAL.warmLimeB;
+function limeCourse(x, y, z = 0) {
+  return P_LIME(x, y, z);
 }
 
-function reedRoofCourse(x, y) {
-  return (Math.floor(y / 4) & 1) === 0 ? PAL.reedDark : PAL.reedMid;
+function reedRoofCourse(x, y, z = 0) {
+  return P_REED_ROOF(x, y, z);
 }
 
 /* ============================================================================

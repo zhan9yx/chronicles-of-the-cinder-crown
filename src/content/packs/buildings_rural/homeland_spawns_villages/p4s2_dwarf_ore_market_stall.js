@@ -1,22 +1,23 @@
 /**
  * @file src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dwarf_ore_market_stall.js
- * Phase 4 Wave P4B18 (Cross-Seat neon03) Building Asset Upgrade:
+ * Phase 4 Wave P4B18 + Unified Variant B 0.0625m In-Place Sculpting Upgrade:
  * `c6_homeland_dwarf_ore_market_stall` - 矿石货摊 (Mountain Ore Assay Market Stall).
  *
  * Dwarven Mountain Ore Assay Pavilion & Ironclad Storage Vault Architecture:
- *  - Grounded basalt-and-granite ashlar apron and stepped stone plinth (`9.60m x 7.36m x 8.32m`,
- *    VS = 0.08m, front +Z, `bufMinY === 0`, `groundOffsetY === 0`) supporting a rear iron-banded
+ *  - Grounded basalt-and-granite ashlar apron and stepped stone plinth (`VS = 0.0625m`,
+ *    front +Z, `bufMinY === 0`, `groundOffsetY === 0`) supporting a rear iron-banded
  *    granite ore storage vault and a front heavy-oak trading & assay arcade.
- *  - Pitched slate-and-riveted-copper gable roof with stepped dwarven stone gables, stepped corner
- *    piers (`steppedPier`), arched vault portal (`archRing`), 4 recessed iron-mullioned inspection
+ *  - Pitched slate-and-riveted-copper gable roof with stepped dwarven stone gables,
+ *    exposed eave rafters, stepped corner & mid-wall piers (`steppedPier`), arched vault
+ *    portal and window voussoir hoods (`archRing`), 4 recessed iron-mullioned inspection
  *    windows (`glassPanes`), and 4 ochre-and-slate woven guild awning valances & banners (`clothParts`).
  *  - Twin front thick-oak assay counters displaying compartmentalized chalcopyrite ore, dark flint,
  *    pale whetstones, brass assay balance scale, copper ingots, and twin glowing raw crystal-ore
- *    specimens (`emissive_rune` >= 3x4x3), lit by 4 miner's lanterns (`emissive_glow` 3x3x3 cores).
+ *    specimens (`emissive_rune`), lit by 4 miner's lanterns (`emissive_glow`).
  *  - East dry-carved granite ore-washing panning trough paired with strict v2 `waterLayout` (1 pool
  *    `dwarf_ore_washing_trough` + 1 riveted copper flume spout `pour` flow, ZERO static water voxels).
  *  - Walkable furnished rear ore vault with reinforced ore-crate racks, assay ledger desk with
- *    miner's lamp (`emissive_glow` 2x2x2), and 12-slot ironclad strongbox.
+ *    miner's lamp (`emissive_glow`), and 12-slot ironclad strongbox.
  *  - 3 real separable kinetic sub-meshes aligned to occupied bounds midpoint (zero double-offset):
  *    operable `ore_stall_vault_door` (`actuator` + `travel: 'rotate'`), swinging
  *    `ore_stall_assay_sign` (`oscillate`), and `ore_stall_ridge_vane` (`wind`).
@@ -39,38 +40,41 @@ import {
 
 export const entryId = 'c6_homeland_dwarf_ore_market_stall';
 
-const VS = 0.08; // 0.08m per voxel
-const W = 120;   // 9.60m
-const H = 92;    // 7.36m
-const D = 104;   // 8.32m
+const S = 1.28;
+const sc = (v) => Math.round(v * S);
 
-const MID_X = 60;
+const VS = 0.0625; // 1/16m (6.25cm) per voxel
+const W = 154;     // 9.625m
+const H = 118;     // 7.375m
+const D = 134;     // 8.375m
 
-// Rear ironclad granite ore vault footprint
-const A = 16;
-const B = 104;
-const C = 14;
-const D_WALL = 58;
+const MID_X = 77;
 
-// Front open-timber ore assay trading arcade extends z = 58..88
-const PORCH_Z1 = 88;
+// Rear ironclad granite ore vault footprint (scaled by S=1.28)
+const A = 20;
+const B = 133;
+const C = 18;
+const D_WALL = 74;
 
-const GRADE = 5;    // Interior stone floor & plinth crown at y=5 (0.40m)
-const PLATE = 46;   // Main eaves wall-plate at y=46 (3.68m)
-const RIDGE_Y = 72; // Roof ridge peak at y=72 (5.76m)
+// Front open-timber ore assay trading arcade extends z = 74..113
+const PORCH_Z1 = 113;
 
-// Central ironclad vault doorway (clear width = 23 * 0.08 = 1.84m, clear height = 33 * 0.08 = 2.64m)
-const DOOR_X0 = 49;
-const DOOR_X1 = 71;
+const GRADE = 6;    // Interior stone floor & plinth crown at y=6 (0.375m)
+const PLATE = 59;   // Main eaves wall-plate at y=59 (3.6875m)
+const RIDGE_Y = 92; // Roof ridge peak at y=92 (5.75m)
+
+// Central ironclad vault doorway (clear width = 29 * 0.0625 = 1.8125m, clear height = 43 * 0.0625 = 2.6875m)
+const DOOR_X0 = 63;
+const DOOR_X1 = 91;
 
 // East dry-carved granite ore-washing panning trough (strict v2 waterLayout, zero static water voxels)
-const POOL_X0 = 90;
-const POOL_X1 = 104;
-const POOL_Z0 = 62;
-const POOL_Z1 = 76;
-const POOL_FLOOR_Y = 4;
-const POOL_LEVEL_Y = 9;
-const POOL_RIM_Y = 11;
+const POOL_X0 = 115;
+const POOL_X1 = 133;
+const POOL_Z0 = 79;
+const POOL_Z1 = 97;
+const POOL_FLOOR_Y = 5;
+const POOL_LEVEL_Y = 12;
+const POOL_RIM_Y = 14;
 
 const DOOR_NODE = 'ore_stall_vault_door';
 const SIGN_NODE = 'ore_stall_assay_sign';
@@ -339,10 +343,10 @@ function addVaultWindow(g, face, plane, uCenter, vBase, halfW, height, P, glassR
 
   if (isSide) {
     g.clearBox(
-      Math.min(plane + sign * -4, plane + sign * 2),
+      Math.min(plane + sign * -5, plane + sign * 3),
       vBase,
       u0,
-      Math.max(plane + sign * -4, plane + sign * 2),
+      Math.max(plane + sign * -5, plane + sign * 3),
       v1,
       u1
     );
@@ -350,29 +354,46 @@ function addVaultWindow(g, face, plane, uCenter, vBase, halfW, height, P, glassR
     g.clearBox(
       u0,
       vBase,
-      Math.min(plane + sign * -4, plane + sign * 2),
+      Math.min(plane + sign * -5, plane + sign * 3),
       u1,
       v1,
-      Math.max(plane + sign * -4, plane + sign * 2)
+      Math.max(plane + sign * -5, plane + sign * 3)
     );
   }
 
-  // Dressed granite jambs, sill, and riveted copper rain hood
-  stamp(u0 - 2, vBase, -2, u0 - 1, v1, 2, P.graniteTrim);
-  stamp(u1 + 1, vBase, -2, u1 + 2, v1, 2, P.graniteTrim);
-  stamp(u0 - 3, vBase - 2, -2, u1 + 3, vBase - 1, 3, P.graniteTrim);
-  stamp(u0 - 2, v1 + 1, -2, u1 + 2, v1 + 2, 2, P.ironDark, 'metal');
-  stamp(u0 - 3, v1 + 3, -1, u1 + 3, v1 + 4, 4, P.copperRoofFlat, 'metal');
-  // Recessed forged-iron security bars
-  stamp(uCenter - 2, vBase, -1, uCenter - 2, v1, -1, P.ironDark, 'metal');
-  stamp(uCenter + 2, vBase, -1, uCenter + 2, v1, -1, P.ironDark, 'metal');
-  stamp(u0, vBase + Math.floor(height * 0.5), -1, u1, vBase + Math.floor(height * 0.5), -1, P.ironDark, 'metal');
+  // Deeply dressed granite jambs, projecting stone sill with corbels, iron lintel & riveted copper rain hood
+  stamp(u0 - 3, vBase, -3, u0 - 1, v1, 2, P.graniteTrimPaint);
+  stamp(u1 + 1, vBase, -3, u1 + 3, v1, 2, P.graniteTrimPaint);
+  stamp(u0 - 4, vBase - 2, -3, u1 + 4, vBase - 1, 4, P.graniteTrimPaint);
+  // Sill bracket corbels
+  stamp(u0 - 3, vBase - 4, 1, u0 - 1, vBase - 3, 3, P.basaltDark);
+  stamp(u1 + 1, vBase - 4, 1, u1 + 3, vBase - 3, 3, P.basaltDark);
+  // Forged-iron header lintel & riveted copper hood
+  stamp(u0 - 3, v1 + 1, -3, u1 + 3, v1 + 3, 3, P.ironDarkPaint, 'metal');
+  stamp(u0 - 4, v1 + 4, -1, u1 + 4, v1 + 5, 5, P.copperRoof, 'metal');
+  // Recessed forged-iron security bars & transom
+  stamp(uCenter - 3, vBase, -1, uCenter - 3, v1, -1, P.ironDarkPaint, 'metal');
+  stamp(uCenter + 3, vBase, -1, uCenter + 3, v1, -1, P.ironDarkPaint, 'metal');
+  stamp(u0, vBase + Math.floor(height * 0.5), -1, u1, vBase + Math.floor(height * 0.5), -1, P.ironDarkPaint, 'metal');
+
+  // Stone voussoir arch hood above the lintel
+  const winStamp = wallFrame(g, face, plane);
+  archRing(winStamp, {
+    center: uCenter,
+    spring: v1 - 2,
+    radius: Math.max(5, halfW + 1),
+    thickness: 2,
+    depth: 2,
+    stone: P.graniteTrimPaint,
+    joint: P.ironDarkPaint,
+    key: P.brassMidPaint,
+  });
 
   glassRecs.push({
     axis: isSide ? 'x' : 'z',
-    x: isSide ? plane + sign * -1.2 : uCenter,
+    x: isSide ? plane + sign * -1.5 : uCenter,
     y: vBase + height * 0.5,
-    z: isSide ? uCenter : plane + sign * -1.2,
+    z: isSide ? uCenter : plane + sign * -1.5,
     w: Number(((halfW * 2 - 1) * VS).toFixed(3)),
     h: Number(((height - 1) * VS).toFixed(3)),
   });
@@ -380,161 +401,187 @@ function addVaultWindow(g, face, plane, uCenter, vBase, halfW, height, P, glassR
 
 function addMinerLantern(g, cx, topY, cz, P) {
   // Forged-iron wall hook & riveted brass hood
-  clampBox(g, cx, topY - 2, cz, cx, topY, cz, P.ironDark, 'metal');
-  clampBox(g, cx - 2, topY - 4, cz - 2, cx + 2, topY - 3, cz + 2, P.brassMid, 'metal');
-  // Flush-mounted 3x3x3 emissive_glow warm miner lantern core (zero detached cells!)
-  clampBox(g, cx - 1, topY - 7, cz - 1, cx + 1, topY - 5, cz + 1, P.lanternGlow, 'emissive_glow');
+  clampBox(g, cx, topY - 3, cz, cx, topY, cz, P.ironDarkPaint, 'metal');
+  clampBox(g, cx - 2, topY - 5, cz - 2, cx + 2, topY - 4, cz + 2, P.brassMidPaint, 'metal');
+  // Flush-mounted emissive_glow warm miner lantern core
+  clampBox(g, cx - 1, topY - 9, cz - 1, cx + 1, topY - 6, cz + 1, P.lanternGlow, 'emissive_glow');
   // Forged-iron protective cage bars connecting hood to lower brass collar
   for (const dx of [-2, 2]) {
     for (const dz of [-2, 2]) {
-      clampBox(g, cx + dx, topY - 8, cz + dz, cx + dx, topY - 4, cz + dz, P.ironDark, 'metal');
+      clampBox(g, cx + dx, topY - 10, cz + dz, cx + dx, topY - 5, cz + dz, P.ironDarkPaint, 'metal');
     }
   }
-  clampBox(g, cx - 2, topY - 8, cz - 2, cx + 2, topY - 8, cz + 2, P.brassMid, 'metal');
-  clampBox(g, cx, topY - 10, cz, cx, topY - 9, cz, P.copperBright, 'metal');
+  clampBox(g, cx - 2, topY - 10, cz - 2, cx + 2, topY - 10, cz + 2, P.brassMidPaint, 'metal');
+  clampBox(g, cx, topY - 13, cz, cx, topY - 11, cz, P.copperBrightPaint, 'metal');
 }
 
 function addOreCrystalSpecimen(g, cx, baseY, cz, P) {
   // Grounded basalt assay pedestal
-  clampBox(g, cx - 3, baseY, cz - 3, cx + 3, baseY + 2, cz + 3, P.basaltDark);
-  clampBox(g, cx - 2, baseY + 3, cz - 2, cx + 2, baseY + 3, cz + 2, P.brassMid, 'metal');
-  // Flush-mounted glowing amber-gold crystal-ore cluster (3x4x3 emissive_rune)
-  clampBox(g, cx - 1, baseY + 4, cz - 1, cx + 1, baseY + 7, cz + 1, P.oreRuneGlow, 'emissive_rune');
-  clampBox(g, cx, baseY + 8, cz, cx, baseY + 10, cz, P.lanternGlow, 'emissive_rune');
-  clampBox(g, cx - 2, baseY + 4, cz, cx - 2, baseY + 6, cz + 1, P.oreRuneGlow, 'emissive_rune');
-  clampBox(g, cx + 2, baseY + 4, cz - 1, cx + 2, baseY + 6, cz, P.oreRuneGlow, 'emissive_rune');
+  clampBox(g, cx - 4, baseY, cz - 4, cx + 4, baseY + 3, cz + 4, P.basaltDark);
+  clampBox(g, cx - 3, baseY + 4, cz - 3, cx + 3, baseY + 4, cz + 3, P.brassMidPaint, 'metal');
+  // Flush-mounted glowing amber-gold crystal-ore cluster (emissive_rune)
+  clampBox(g, cx - 1, baseY + 5, cz - 1, cx + 1, baseY + 9, cz + 1, P.oreRuneGlow, 'emissive_rune');
+  clampBox(g, cx, baseY + 10, cz, cx, baseY + 13, cz, P.lanternGlow, 'emissive_rune');
+  clampBox(g, cx - 3, baseY + 5, cz, cx - 2, baseY + 8, cz + 1, P.oreRuneGlow, 'emissive_rune');
+  clampBox(g, cx + 2, baseY + 5, cz - 1, cx + 3, baseY + 8, cz, P.oreRuneGlow, 'emissive_rune');
 }
 
 export function build(id = entryId, ctx = {}) {
   const lodLevel = ctx?.lodLevel ?? ctx?.lod ?? 0;
   const g = grid(W, H, D, VS);
 
-  // Legal surface names only; immediately evaluated integer flat colors + surface-craft brushes
   const evalColor = (surface, hex) => paint(surface, hex)(0, 0, 0);
+  const qPaint = (surface, hex) => {
+    const fn = paint(surface, hex);
+    return (x, y, z) => fn(x >> 1, y >> 1, z >> 1);
+  };
 
   const P = {
-    apronCobble: paint('ashlar', 0x5c6066),
+    apronCobble: qPaint('ashlar', 0x5c6066),
     basaltDark: paint('ashlar', 0x3b4048),
     graniteMid: paint('ashlar', 0x676d75),
-    graniteLight: paint('ashlar', 0x84898f),
+    graniteLight: qPaint('ashlar', 0x84898f),
     graniteTrim: evalColor('ashlar', 0xa4a29a),
-    roofSlate: paint('tile', 0x434b56),
+    graniteTrimPaint: paint('ashlar', 0xa4a29a),
+    roofSlate: qPaint('tile', 0x434b56),
     copperRoof: paint('metal', 0x8c563a),
     copperRoofFlat: evalColor('metal', 0x8c563a),
-    copperPatina: evalColor('metal', 0x5d8276),
+    copperPatina: paint('metal', 0x5d8276),
     copperBright: evalColor('metal', 0xb86d42),
+    copperBrightPaint: paint('metal', 0xb86d42),
     ironDark: evalColor('metal', 0x2c3037),
+    ironDarkPaint: paint('metal', 0x2c3037),
     ironStrap: paint('metal', 0x3c424b),
     brassMid: evalColor('metal', 0xc4953b),
+    brassMidPaint: paint('metal', 0xc4953b),
     oakDark: paint('timber', 0x4b3320),
     oakDarkFlat: evalColor('timber', 0x4b3320),
     oakWarm: paint('timber', 0x734e30),
     oakPlank: paint('timber', 0x916842),
-    chalcopyrite: evalColor('metal', 0xd9a838),
-    flintDark: evalColor('ashlar', 0x3e444c),
-    whetstone: evalColor('ashlar', 0xbcb6a8),
+    chalcopyrite: paint('metal', 0xd9a838),
+    flintDark: paint('ashlar', 0x3e444c),
+    whetstone: paint('ashlar', 0xbcb6a8),
     guildOchre: evalColor('silk', 0xc28a38),
     guildSlate: evalColor('silk', 0x3a4654),
-    parchment: evalColor('plaster', 0xe5dcc8),
+    parchment: paint('plaster', 0xe5dcc8),
     lanternGlow: evalColor('glaze', 0xffb347),
     oreRuneGlow: evalColor('glaze', 0xff8c2b),
     glassTint: evalColor('glaze', 0xd8e8f2),
   };
 
-  // 1. Grounded Granite-Cobble Courtyard Apron (y = 0..1) & Stepped Basalt Plinth (y = 0..GRADE)
-  g.box(6, 0, 6, 113, 1, 97, P.apronCobble);
-  g.box(6, 0, 96, 113, 2, 97, P.basaltDark);
-  g.box(6, 0, 6, 113, 2, 7, P.basaltDark);
-  g.box(6, 0, 6, 7, 2, 97, P.basaltDark);
-  g.box(112, 0, 6, 113, 2, 97, P.basaltDark);
+  // 1. Grounded Granite-Cobble Courtyard Apron (y = 0..2) & Stepped Basalt Plinth (y = 0..GRADE)
+  g.box(8, 0, 8, 145, 1, 124, P.apronCobble);
+  g.box(8, 0, 123, 145, 3, 124, P.basaltDark);
+  g.box(8, 0, 8, 145, 3, 9, P.basaltDark);
+  g.box(8, 0, 8, 9, 3, 124, P.basaltDark);
+  g.box(144, 0, 8, 145, 3, 124, P.basaltDark);
 
   // Main vault + front assay arcade stepped basalt-and-granite platform (y = 0..GRADE)
-  g.box(A - 2, 0, C - 2, B + 2, GRADE - 1, PORCH_Z1 + 2, P.basaltDark);
-  g.box(A - 1, GRADE, C - 1, B + 1, GRADE, PORCH_Z1 + 1, P.graniteTrim);
-  g.box(A + 2, GRADE, C + 2, B - 2, GRADE, PORCH_Z1 - 2, P.graniteLight);
-  // Front stepped stone approach (+Z, x = 44..76, z = PORCH_Z1+1 .. PORCH_Z1+6)
-  g.box(44, 0, PORCH_Z1 + 1, 76, 4, PORCH_Z1 + 3, P.graniteMid);
-  g.box(46, 0, PORCH_Z1 + 4, 74, 2, PORCH_Z1 + 6, P.graniteLight);
+  g.box(A - 3, 0, C - 3, B + 3, GRADE - 1, PORCH_Z1 + 3, P.basaltDark);
+  g.box(A - 1, GRADE, C - 1, B + 1, GRADE, PORCH_Z1 + 1, P.graniteTrimPaint);
+  g.box(A + 3, GRADE, C + 3, B - 3, GRADE, PORCH_Z1 - 3, P.graniteLight);
+  // Front stepped stone approach (+Z, x = 56..97, z = PORCH_Z1+2 .. PORCH_Z1+8)
+  g.box(sc(44), 0, PORCH_Z1 + 2, sc(76), 5, PORCH_Z1 + 4, P.graniteMid);
+  g.box(sc(46), 0, PORCH_Z1 + 5, sc(74), 3, PORCH_Z1 + 8, P.graniteLight);
 
   // 2. Rear Ironclad Granite Ore Storage Vault Walls (x = A..B, z = C..D_WALL, y = GRADE+1..PLATE)
-  g.box(A, GRADE + 1, C, B, 17, C + 3, P.basaltDark);
-  g.box(A, GRADE + 1, D_WALL - 3, B, 17, D_WALL, P.basaltDark);
-  g.box(A, GRADE + 1, C, A + 3, 17, D_WALL, P.basaltDark);
-  g.box(B - 3, GRADE + 1, C, B, 17, D_WALL, P.basaltDark);
-  // Molded granite belt course at y = 18
-  g.box(A - 1, 18, C - 1, B + 1, 18, C + 3, P.graniteTrim);
-  g.box(A - 1, 18, D_WALL - 3, B + 1, 18, D_WALL + 1, P.graniteTrim);
-  g.box(A - 1, 18, C - 1, A + 3, 18, D_WALL + 1, P.graniteTrim);
-  g.box(B - 3, 18, C - 1, B + 1, 18, D_WALL + 1, P.graniteTrim);
+  const DADO_Y = sc(17); // 22
+  const BELT_Y = sc(18); // 23
+  g.box(A, GRADE + 1, C, B, DADO_Y, C + 4, P.basaltDark);
+  g.box(A, GRADE + 1, D_WALL - 4, B, DADO_Y, D_WALL, P.basaltDark);
+  g.box(A, GRADE + 1, C, A + 4, DADO_Y, D_WALL, P.basaltDark);
+  g.box(B - 4, GRADE + 1, C, B, DADO_Y, D_WALL, P.basaltDark);
+  // Molded granite belt course at y = BELT_Y..BELT_Y+1
+  g.box(A - 1, BELT_Y, C - 1, B + 1, BELT_Y + 1, C + 4, P.graniteTrimPaint);
+  g.box(A - 1, BELT_Y, D_WALL - 4, B + 1, BELT_Y + 1, D_WALL + 1, P.graniteTrimPaint);
+  g.box(A - 1, BELT_Y, C - 1, A + 4, BELT_Y + 1, D_WALL + 1, P.graniteTrimPaint);
+  g.box(B - 4, BELT_Y, C - 1, B + 1, BELT_Y + 1, D_WALL + 1, P.graniteTrimPaint);
 
-  // Upper dressed granite ashlar vault walls (y = 19..PLATE)
-  g.box(A, 19, C, B, PLATE, C + 3, P.graniteMid);
-  g.box(A, 19, D_WALL - 3, B, PLATE, D_WALL, P.graniteMid);
-  g.box(A, 19, C, A + 3, PLATE, D_WALL, P.graniteMid);
-  g.box(B - 3, 19, C, B, PLATE, D_WALL, P.graniteMid);
+  // Upper dressed granite ashlar vault walls (y = BELT_Y+2..PLATE)
+  g.box(A, BELT_Y + 2, C, B, PLATE, C + 4, P.graniteMid);
+  g.box(A, BELT_Y + 2, D_WALL - 4, B, PLATE, D_WALL, P.graniteMid);
+  g.box(A, BELT_Y + 2, C, A + 4, PLATE, D_WALL, P.graniteMid);
+  g.box(B - 4, BELT_Y + 2, C, B, PLATE, D_WALL, P.graniteMid);
   // Clear walkable interior
-  g.clearBox(A + 4, GRADE + 1, C + 4, B - 4, PLATE - 1, D_WALL - 4);
+  g.clearBox(A + 5, GRADE + 1, C + 5, B - 5, PLATE - 1, D_WALL - 5);
 
-  // Stepped corner basalt piers (`steppedPier`) & riveted forged-iron vault tension bands
+  // Stepped corner & mid-bay basalt piers (`steppedPier`) on all 4 facades
   const rearStamp = wallFrame(g, 'rear', C);
   const frontVaultStamp = wallFrame(g, 'front', D_WALL);
-  steppedPier(rearStamp, { center: A, base: 0, spring: 18, half: 2, stone: P.basaltDark, trim: P.graniteTrim });
-  steppedPier(rearStamp, { center: B, base: 0, spring: 18, half: 2, stone: P.basaltDark, trim: P.graniteTrim });
-  steppedPier(frontVaultStamp, { center: A, base: 0, spring: 18, half: 2, stone: P.basaltDark, trim: P.graniteTrim });
-  steppedPier(frontVaultStamp, { center: B, base: 0, spring: 18, half: 2, stone: P.basaltDark, trim: P.graniteTrim });
+  const westStamp = wallFrame(g, 'left', A);
+  const eastStamp = wallFrame(g, 'right', B);
+  steppedPier(rearStamp, { center: A, base: 0, spring: BELT_Y, half: 3, stone: P.basaltDark, trim: P.graniteTrimPaint });
+  steppedPier(rearStamp, { center: B, base: 0, spring: BELT_Y, half: 3, stone: P.basaltDark, trim: P.graniteTrimPaint });
+  steppedPier(rearStamp, { center: MID_X, base: 0, spring: BELT_Y, half: 2, stone: P.basaltDark, trim: P.graniteTrimPaint });
+  steppedPier(frontVaultStamp, { center: A, base: 0, spring: BELT_Y, half: 3, stone: P.basaltDark, trim: P.graniteTrimPaint });
+  steppedPier(frontVaultStamp, { center: B, base: 0, spring: BELT_Y, half: 3, stone: P.basaltDark, trim: P.graniteTrimPaint });
+  steppedPier(westStamp, { center: C + 12, base: 0, spring: BELT_Y, half: 2, stone: P.basaltDark, trim: P.graniteTrimPaint });
+  steppedPier(westStamp, { center: D_WALL - 12, base: 0, spring: BELT_Y, half: 2, stone: P.basaltDark, trim: P.graniteTrimPaint });
+  steppedPier(eastStamp, { center: C + 12, base: 0, spring: BELT_Y, half: 2, stone: P.basaltDark, trim: P.graniteTrimPaint });
+  steppedPier(eastStamp, { center: D_WALL - 12, base: 0, spring: BELT_Y, half: 2, stone: P.basaltDark, trim: P.graniteTrimPaint });
 
+  // Alternating corner quoins & riveted forged-iron vault tension bands
   for (const [cx, cz] of [[A, C], [B, C], [A, D_WALL], [B, D_WALL]]) {
-    clampBox(g, cx - 1, 19, cz - 1, cx + 1, PLATE + 1, cz + 1, P.ironStrap, 'metal');
-    clampBox(g, cx, 24, cz, cx, 25, cz, P.brassMid, 'metal');
-    clampBox(g, cx, 38, cz, cx, 39, cz, P.brassMid, 'metal');
+    clampBox(g, cx - 1, BELT_Y + 2, cz - 1, cx + 1, PLATE + 1, cz + 1, P.ironStrap, 'metal');
+    for (let qy = BELT_Y + 4; qy <= PLATE - 4; qy += 6) {
+      clampBox(g, cx - 2, qy, cz - 2, cx + 2, qy + 2, cz + 2, P.graniteTrimPaint);
+    }
+    clampBox(g, cx, sc(24), cz, cx, sc(25), cz, P.brassMidPaint, 'metal');
+    clampBox(g, cx, sc(38), cz, cx, sc(39), cz, P.brassMidPaint, 'metal');
   }
-  for (const ry of [32, PLATE - 1]) {
-    clampBox(g, A - 1, ry, C - 1, B + 1, ry + 1, C + 1, P.ironDark, 'metal');
-    clampBox(g, A - 1, ry, D_WALL - 1, B + 1, ry + 1, D_WALL + 1, P.ironDark, 'metal');
-    clampBox(g, A - 1, ry, C - 1, A + 1, ry + 1, D_WALL + 1, P.ironDark, 'metal');
-    clampBox(g, B - 1, ry, C - 1, B + 1, ry + 1, D_WALL + 1, P.ironDark, 'metal');
+  for (const ry of [sc(32), PLATE - 2]) {
+    clampBox(g, A - 1, ry, C - 1, B + 1, ry + 1, C + 1, P.ironDarkPaint, 'metal');
+    clampBox(g, A - 1, ry, D_WALL - 1, B + 1, ry + 1, D_WALL + 1, P.ironDarkPaint, 'metal');
+    clampBox(g, A - 1, ry, C - 1, A + 1, ry + 1, D_WALL + 1, P.ironDarkPaint, 'metal');
+    clampBox(g, B - 1, ry, C - 1, B + 1, ry + 1, D_WALL + 1, P.ironDarkPaint, 'metal');
+  }
+  // Eaves cornice molding & stone dentils around vault top
+  g.box(A - 2, PLATE, C - 2, B + 2, PLATE, C + 1, P.graniteTrimPaint);
+  g.box(A - 2, PLATE, D_WALL - 1, B + 2, PLATE, D_WALL + 2, P.graniteTrimPaint);
+  for (let dx = A + 2; dx <= B - 2; dx += 6) {
+    clampBox(g, dx, PLATE - 2, C - 2, dx + 2, PLATE - 1, C - 1, P.graniteTrimPaint);
   }
 
   // Central arched ironclad vault doorway on D_WALL (+Z)
-  g.clearBox(DOOR_X0, GRADE + 1, D_WALL - 5, DOOR_X1, 38, D_WALL + 2);
-  g.box(DOOR_X0 - 2, GRADE + 1, D_WALL - 3, DOOR_X0 - 1, 39, D_WALL + 1, P.ironDark, 'metal');
-  g.box(DOOR_X1 + 1, GRADE + 1, D_WALL - 3, DOOR_X1 + 2, 39, D_WALL + 1, P.ironDark, 'metal');
+  g.clearBox(DOOR_X0, GRADE + 1, D_WALL - 6, DOOR_X1, sc(38), D_WALL + 3);
+  g.box(DOOR_X0 - 3, GRADE + 1, D_WALL - 4, DOOR_X0 - 1, sc(39), D_WALL + 2, P.ironDarkPaint, 'metal');
+  g.box(DOOR_X1 + 1, GRADE + 1, D_WALL - 4, DOOR_X1 + 3, sc(39), D_WALL + 2, P.ironDarkPaint, 'metal');
   archRing(frontVaultStamp, {
     center: MID_X,
-    spring: 30,
-    radius: 11,
-    thickness: 2,
-    depth: 2,
-    stone: P.graniteTrim,
-    joint: P.ironDark,
-    key: P.brassMid,
+    spring: sc(30),
+    radius: 14,
+    thickness: 3,
+    depth: 3,
+    stone: P.graniteTrimPaint,
+    joint: P.ironDarkPaint,
+    key: P.brassMidPaint,
   });
 
   // 3. Four Recessed Iron-Mullioned Vault Windows (`glassPanes`) on Rear, West & East Facades
   const glassRecs = [];
-  addVaultWindow(g, 'rear', C, 38, 20, 6, 14, P, glassRecs);
-  addVaultWindow(g, 'rear', C, 82, 20, 6, 14, P, glassRecs);
-  addVaultWindow(g, 'left', A, 36, 20, 7, 14, P, glassRecs);
-  addVaultWindow(g, 'right', B, 36, 20, 7, 14, P, glassRecs);
+  addVaultWindow(g, 'rear', C, sc(38), sc(20), 8, 18, P, glassRecs);
+  addVaultWindow(g, 'rear', C, sc(82), sc(20), 8, 18, P, glassRecs);
+  addVaultWindow(g, 'left', A, sc(36), sc(20), 9, 18, P, glassRecs);
+  addVaultWindow(g, 'right', B, sc(36), sc(20), 9, 18, P, glassRecs);
 
   // 4. Pitched Slate-and-Riveted-Copper Gable Roof with Dwarven Stepped Stone Gables
-  const rx0 = A - 5;
-  const rx1 = B + 5;
-  const rz0 = C - 5;
-  const rz1 = D_WALL + 5;
+  const rx0 = A - 6;
+  const rx1 = B + 6;
+  const rz0 = C - 6;
+  const rz1 = D_WALL + 6;
   const midRoofZ = (rz0 + rz1) * 0.5;
   const halfSpanZ = (rz1 - rz0) * 0.5;
 
-  // Solid stepped granite gable ends at West (x = A..A+3) and East (x = B-3..B)
+  // Solid stepped granite gable ends at West (x = A..A+4) and East (x = B-4..B)
   for (let z = C; z <= D_WALL; z += 1) {
     const dist = Math.abs(z - midRoofZ);
     const roofY = Math.round(RIDGE_Y - (dist / halfSpanZ) * (RIDGE_Y - PLATE + 2));
     if (roofY > PLATE) {
-      g.box(A, PLATE + 1, z, A + 3, roofY - 1, z, P.graniteMid);
-      g.box(B - 3, PLATE + 1, z, B, roofY - 1, z, P.graniteMid);
-      if ((z - C) % 10 === 0) {
-        g.box(A - 1, PLATE + 1, z, A, roofY - 1, z, P.ironDark, 'metal');
-        g.box(B, PLATE + 1, z, B + 1, roofY - 1, z, P.ironDark, 'metal');
+      g.box(A, PLATE + 1, z, A + 4, roofY - 1, z, P.graniteMid);
+      g.box(B - 4, PLATE + 1, z, B, roofY - 1, z, P.graniteMid);
+      if ((z - C) % 12 === 0) {
+        g.box(A - 1, PLATE + 1, z, A, roofY - 1, z, P.ironDarkPaint, 'metal');
+        g.box(B, PLATE + 1, z, B + 1, roofY - 1, z, P.ironDarkPaint, 'metal');
       }
     }
   }
@@ -543,120 +590,135 @@ export function build(id = entryId, ctx = {}) {
   for (let z = rz0; z <= rz1; z += 1) {
     const dist = Math.abs(z - midRoofZ);
     const roofY = Math.round(RIDGE_Y - (dist / halfSpanZ) * (RIDGE_Y - PLATE + 2));
-    const isCopperSeam = Math.round(dist) % 5 === 0;
+    const isCopperSeam = Math.round(dist) % 6 === 0;
     const roofBrush = isCopperSeam ? P.copperRoof : P.roofSlate;
     g.box(rx0, roofY, z, rx1, roofY + 2, z, roofBrush);
     g.box(rx0 + 2, roofY - 1, z, rx1 - 2, roofY - 1, z, P.oakWarm);
-    clampBox(g, rx0 - 1, roofY - 1, z, rx0, roofY + 2, z, P.ironDark, 'metal');
-    clampBox(g, rx1, roofY - 1, z, rx1 + 1, roofY + 2, z, P.ironDark, 'metal');
+    clampBox(g, rx0 - 1, roofY - 1, z, rx0, roofY + 2, z, P.ironDarkPaint, 'metal');
+    clampBox(g, rx1, roofY - 1, z, rx1 + 1, roofY + 2, z, P.ironDarkPaint, 'metal');
+  }
+  // Exposed oak eave rafter tails along north & south main roof eaves
+  for (let x = rx0 + 4; x <= rx1 - 4; x += 8) {
+    clampBox(g, x, PLATE - 2, rz0, x + 1, PLATE - 1, rz0 + 4, P.oakDark);
+    clampBox(g, x, PLATE - 2, rz1 - 4, x + 1, PLATE - 1, rz1, P.oakDark);
   }
   // Copper-clad ridge beam & cast-iron anvil ridge finials
-  g.box(rx0 - 1, RIDGE_Y + 2, Math.floor(midRoofZ) - 1, rx1 + 1, RIDGE_Y + 4, Math.ceil(midRoofZ) + 1, P.copperBright, 'metal');
+  g.box(rx0 - 1, RIDGE_Y + 2, Math.floor(midRoofZ) - 1, rx1 + 1, RIDGE_Y + 5, Math.ceil(midRoofZ) + 1, P.copperBrightPaint, 'metal');
   for (const fx of [rx0, rx1]) {
-    clampBox(g, fx - 1, RIDGE_Y + 4, Math.floor(midRoofZ) - 1, fx + 1, RIDGE_Y + 7, Math.ceil(midRoofZ) + 1, P.ironDark, 'metal');
-    clampBox(g, fx - 2, RIDGE_Y + 7, Math.floor(midRoofZ) - 1, fx + 2, RIDGE_Y + 8, Math.ceil(midRoofZ) + 1, P.brassMid, 'metal');
+    clampBox(g, fx - 1, RIDGE_Y + 5, Math.floor(midRoofZ) - 1, fx + 1, RIDGE_Y + 9, Math.ceil(midRoofZ) + 1, P.ironDarkPaint, 'metal');
+    clampBox(g, fx - 3, RIDGE_Y + 9, Math.floor(midRoofZ) - 1, fx + 3, RIDGE_Y + 10, Math.ceil(midRoofZ) + 1, P.brassMidPaint, 'metal');
   }
 
-  // 5. Front Heavy-Oak Ore Assay Arcade (+Z, z = 58..88), Lean-To Canopy & Assay Counters
-  for (const px of [A + 2, 44, 76, B - 2]) {
-    clampBox(g, px - 2, GRADE + 1, PORCH_Z1 - 4, px + 2, GRADE + 5, PORCH_Z1, P.basaltDark);
-    clampBox(g, px - 1, GRADE + 6, PORCH_Z1 - 3, px + 1, 36, PORCH_Z1 - 1, P.oakDark);
-    clampBox(g, px - 2, 35, PORCH_Z1 - 4, px + 2, 36, PORCH_Z1, P.ironDark, 'metal');
+  // 5. Front Heavy-Oak Ore Assay Arcade (+Z, z = 74..113), Lean-To Canopy & Assay Counters
+  const ARCADE_Y = sc(36); // 46
+  for (const px of [A + 3, sc(44), sc(76), B - 3]) {
+    clampBox(g, px - 3, GRADE + 1, PORCH_Z1 - 5, px + 3, GRADE + 6, PORCH_Z1, P.basaltDark);
+    clampBox(g, px - 2, GRADE + 7, PORCH_Z1 - 4, px + 2, GRADE + 7, PORCH_Z1 - 1, P.graniteTrimPaint);
+    clampBox(g, px - 1, GRADE + 8, PORCH_Z1 - 4, px + 1, ARCADE_Y, PORCH_Z1 - 1, P.oakDark);
+    clampBox(g, px - 3, ARCADE_Y - 2, PORCH_Z1 - 5, px + 3, ARCADE_Y, PORCH_Z1, P.ironDarkPaint, 'metal');
+    // Diagonal timber knee braces at column capitals
+    clampBox(g, px - 4, ARCADE_Y - 5, PORCH_Z1 - 3, px - 2, ARCADE_Y - 2, PORCH_Z1 - 2, P.oakWarm);
+    clampBox(g, px + 2, ARCADE_Y - 5, PORCH_Z1 - 3, px + 4, ARCADE_Y - 2, PORCH_Z1 - 2, P.oakWarm);
   }
   // Heavy oak lintel beam & side tie-beams
-  g.box(A, 36, PORCH_Z1 - 3, B, 38, PORCH_Z1 - 1, P.oakDark);
-  g.box(A, 36, D_WALL, A + 2, 38, PORCH_Z1 - 1, P.oakDark);
-  g.box(B - 2, 36, D_WALL, B, 38, PORCH_Z1 - 1, P.oakDark);
+  g.box(A, ARCADE_Y, PORCH_Z1 - 4, B, ARCADE_Y + 3, PORCH_Z1 - 1, P.oakDark);
+  g.box(A, ARCADE_Y, D_WALL, A + 3, ARCADE_Y + 3, PORCH_Z1 - 1, P.oakDark);
+  g.box(B - 3, ARCADE_Y, D_WALL, B, ARCADE_Y + 3, PORCH_Z1 - 1, P.oakDark);
 
   // Sloped slate & riveted-copper lean-to awning canopy over front trading arcade
-  for (let dz = 0; dz <= 33; dz += 1) {
+  const canopySteps = PORCH_Z1 + 4 - D_WALL; // 43
+  for (let dz = 0; dz <= canopySteps; dz += 1) {
     const z = D_WALL + dz;
-    const py = 46 - Math.floor((dz / 33) * 9);
-    for (let x = A - 4; x <= B + 4; x += 1) {
-      const seam = (x - (A - 4)) % 8 === 0 ? P.copperRoof : P.roofSlate;
+    const py = PLATE - Math.floor((dz / canopySteps) * 12);
+    for (let x = A - 5; x <= B + 5; x += 1) {
+      const seam = (x - (A - 5)) % 10 === 0 ? P.copperRoof : P.roofSlate;
       g.box(x, py, z, x, py + 1, z, seam);
     }
   }
-  // Front iron-trimmed fascia & swinging sign bracket at x = 79..81
-  g.box(A - 4, 36, PORCH_Z1 + 3, B + 4, 37, PORCH_Z1 + 4, P.ironDark, 'metal');
-  clampBox(g, 79, 34, PORCH_Z1, 81, 35, PORCH_Z1 + 4, P.ironDark, 'metal');
+  // Exposed eave rafters under front arcade canopy
+  for (let x = A; x <= B; x += 10) {
+    clampBox(g, x, ARCADE_Y - 1, PORCH_Z1 - 1, x + 1, ARCADE_Y, PORCH_Z1 + 4, P.oakWarm);
+  }
+  // Front iron-trimmed fascia & swinging sign bracket
+  g.box(A - 5, ARCADE_Y, PORCH_Z1 + 4, B + 5, ARCADE_Y + 2, PORCH_Z1 + 5, P.ironDarkPaint, 'metal');
+  clampBox(g, sc(79), sc(34), PORCH_Z1, sc(81), sc(35), PORCH_Z1 + 5, P.ironDarkPaint, 'metal');
 
-  // West thick-oak ore assay counter (x = 20..42, z = 68..80) with chalcopyrite, flint, whetstone & brass scale
-  g.box(20, GRADE + 1, 70, 42, GRADE + 10, 79, P.oakWarm);
-  g.box(19, GRADE + 11, 69, 43, GRADE + 12, 80, P.oakPlank);
+  // West thick-oak ore assay counter (scaled) with chalcopyrite, flint, whetstone & brass scale
+  g.box(sc(20), GRADE + 1, sc(70), sc(42), GRADE + 13, sc(79), P.oakWarm);
+  g.box(sc(19), GRADE + 14, sc(69), sc(43), GRADE + 15, sc(80), P.oakPlank);
   // Compartmentalized ore display trays on west counter
-  clampBox(g, 21, GRADE + 13, 72, 26, GRADE + 15, 77, P.chalcopyrite, 'metal');
-  clampBox(g, 28, GRADE + 13, 72, 32, GRADE + 15, 77, P.flintDark);
-  clampBox(g, 34, GRADE + 13, 72, 38, GRADE + 15, 77, P.whetstone);
-  // Brass assay balance scale standing at east end of west counter (x = 40..42)
-  clampBox(g, 40, GRADE + 13, 74, 41, GRADE + 19, 75, P.brassMid, 'metal');
-  clampBox(g, 38, GRADE + 18, 74, 42, GRADE + 18, 75, P.brassMid, 'metal');
-  clampBox(g, 38, GRADE + 16, 74, 38, GRADE + 17, 75, P.copperBright, 'metal');
-  clampBox(g, 42, GRADE + 16, 74, 42, GRADE + 17, 75, P.copperBright, 'metal');
+  clampBox(g, sc(21), GRADE + 16, sc(72), sc(26), GRADE + 19, sc(77), P.chalcopyrite, 'metal');
+  clampBox(g, sc(28), GRADE + 16, sc(72), sc(32), GRADE + 19, sc(77), P.flintDark);
+  clampBox(g, sc(34), GRADE + 16, sc(72), sc(38), GRADE + 19, sc(77), P.whetstone);
+  // Brass assay balance scale standing at east end of west counter
+  clampBox(g, sc(40), GRADE + 16, sc(74), sc(41), GRADE + 24, sc(75), P.brassMidPaint, 'metal');
+  clampBox(g, sc(38), GRADE + 23, sc(74), sc(42), GRADE + 23, sc(75), P.brassMidPaint, 'metal');
+  clampBox(g, sc(38), GRADE + 20, sc(74), sc(38), GRADE + 22, sc(75), P.copperBrightPaint, 'metal');
+  clampBox(g, sc(42), GRADE + 20, sc(74), sc(42), GRADE + 22, sc(75), P.copperBrightPaint, 'metal');
   // Iron-banded raw ore barrel beside west counter
-  clampBox(g, 20, GRADE + 1, 61, 26, GRADE + 9, 67, P.oakDark);
-  clampBox(g, 20, GRADE + 5, 61, 26, GRADE + 5, 67, P.ironDark, 'metal');
+  clampBox(g, sc(20), GRADE + 1, sc(61), sc(26), GRADE + 12, sc(67), P.oakDark);
+  clampBox(g, sc(20), GRADE + 6, sc(61), sc(26), GRADE + 7, sc(67), P.ironDarkPaint, 'metal');
 
-  // East sample & assay price counter (x = 74..86, z = 68..80)
-  g.box(74, GRADE + 1, 70, 86, GRADE + 10, 79, P.oakWarm);
-  g.box(73, GRADE + 11, 69, 87, GRADE + 12, 80, P.oakPlank);
-  clampBox(g, 76, GRADE + 13, 73, 79, GRADE + 15, 76, P.copperBright, 'metal');
-  clampBox(g, 81, GRADE + 13, 73, 84, GRADE + 15, 76, P.chalcopyrite, 'metal');
+  // East sample & assay price counter
+  g.box(sc(74), GRADE + 1, sc(70), sc(86), GRADE + 13, sc(79), P.oakWarm);
+  g.box(sc(73), GRADE + 14, sc(69), sc(87), GRADE + 15, sc(80), P.oakPlank);
+  clampBox(g, sc(76), GRADE + 16, sc(73), sc(79), GRADE + 19, sc(76), P.copperBrightPaint, 'metal');
+  clampBox(g, sc(81), GRADE + 16, sc(73), sc(84), GRADE + 19, sc(76), P.chalcopyrite, 'metal');
   // Standing granite assay tariff board
-  clampBox(g, 78, GRADE + 12, 80, 86, GRADE + 21, 81, P.basaltDark);
-  clampBox(g, 79, GRADE + 18, 81, 85, GRADE + 18, 81, P.parchment);
-  clampBox(g, 79, GRADE + 15, 81, 84, GRADE + 15, 81, P.parchment);
+  clampBox(g, sc(78), GRADE + 15, sc(80), sc(86), GRADE + 27, sc(81), P.basaltDark);
+  clampBox(g, sc(79), GRADE + 23, sc(81), sc(85), GRADE + 23, sc(81), P.parchment);
+  clampBox(g, sc(79), GRADE + 19, sc(81), sc(84), GRADE + 19, sc(81), P.parchment);
 
-  // Twin Glowing Raw Crystal-Ore Assay Specimens flanking the entrance (`emissive_rune` >= 3x4x3)
-  addOreCrystalSpecimen(g, 38, GRADE + 1, 83, P);
-  addOreCrystalSpecimen(g, 82, GRADE + 1, 83, P);
+  // Twin Glowing Raw Crystal-Ore Assay Specimens flanking the entrance (`emissive_rune`)
+  addOreCrystalSpecimen(g, sc(38), GRADE + 1, sc(83), P);
+  addOreCrystalSpecimen(g, sc(82), GRADE + 1, sc(83), P);
 
   // 6. East Dry-Carved Granite Ore-Washing Panning Trough (strict v2 waterLayout, ZERO static water voxels!)
-  g.box(POOL_X0 - 2, 2, POOL_Z0 - 2, POOL_X1 + 2, POOL_RIM_Y, POOL_Z1 + 2, P.basaltDark);
-  g.box(POOL_X0 - 2, POOL_RIM_Y, POOL_Z0 - 2, POOL_X1 + 2, POOL_RIM_Y, POOL_Z1 + 2, P.graniteTrim);
+  g.box(POOL_X0 - 3, 2, POOL_Z0 - 3, POOL_X1 + 3, POOL_RIM_Y, POOL_Z1 + 3, P.basaltDark);
+  g.box(POOL_X0 - 3, POOL_RIM_Y, POOL_Z0 - 3, POOL_X1 + 3, POOL_RIM_Y, POOL_Z1 + 3, P.graniteTrimPaint);
   // Dry-carve basin cavity down to POOL_FLOOR_Y
-  g.clearBox(POOL_X0, POOL_FLOOR_Y + 1, POOL_Z0, POOL_X1, POOL_RIM_Y + 4, POOL_Z1);
+  g.clearBox(POOL_X0, POOL_FLOOR_Y + 1, POOL_Z0, POOL_X1, POOL_RIM_Y + 5, POOL_Z1);
   // Riveted copper eaves-and-flume spout pouring rinse water into the panning trough
-  clampBox(g, POOL_X1 + 1, 16, 68, POOL_X1 + 2, 36, 70, P.copperPatina, 'metal');
-  clampBox(g, POOL_X1 - 2, 15, 68, POOL_X1 + 1, 16, 70, P.copperBright, 'metal');
+  clampBox(g, POOL_X1 + 1, sc(16), sc(68), POOL_X1 + 3, ARCADE_Y, sc(70), P.copperPatina, 'metal');
+  clampBox(g, POOL_X1 - 3, sc(15), sc(68), POOL_X1 + 1, sc(16), sc(70), P.copperBrightPaint, 'metal');
 
-  // 7. Four Forged-Iron Miner's Lanterns (all flush-attached 3x3x3 `emissive_glow` cores!)
-  clampBox(g, 43, 34, PORCH_Z1, 45, 35, PORCH_Z1 + 3, P.ironDark, 'metal');
-  addMinerLantern(g, 44, 34, PORCH_Z1 + 3, P);
-  clampBox(g, 75, 34, PORCH_Z1, 77, 35, PORCH_Z1 + 3, P.ironDark, 'metal');
-  addMinerLantern(g, 76, 34, PORCH_Z1 + 3, P);
-  clampBox(g, A - 5, 36, 22, A - 1, 37, 23, P.ironDark, 'metal');
-  addMinerLantern(g, A - 5, 36, 22, P);
-  clampBox(g, MID_X - 1, 38, C - 5, MID_X + 1, 39, C - 1, P.ironDark, 'metal');
-  addMinerLantern(g, MID_X, 38, C - 5, P);
+  // 7. Four Forged-Iron Miner's Lanterns (all flush-attached `emissive_glow` cores!)
+  clampBox(g, sc(43), sc(34), PORCH_Z1, sc(45), sc(35), PORCH_Z1 + 4, P.ironDarkPaint, 'metal');
+  addMinerLantern(g, sc(44), sc(34), PORCH_Z1 + 4, P);
+  clampBox(g, sc(75), sc(34), PORCH_Z1, sc(77), sc(35), PORCH_Z1 + 4, P.ironDarkPaint, 'metal');
+  addMinerLantern(g, sc(76), sc(34), PORCH_Z1 + 4, P);
+  clampBox(g, A - 6, sc(36), sc(22), A - 1, sc(37), sc(23), P.ironDarkPaint, 'metal');
+  addMinerLantern(g, A - 6, sc(36), sc(22), P);
+  clampBox(g, MID_X - 1, sc(38), C - 6, MID_X + 1, sc(39), C - 1, P.ironDarkPaint, 'metal');
+  addMinerLantern(g, MID_X, sc(38), C - 6, P);
 
   // 8. Walkable Furnished Rear Ironclad Ore Vault Interior
-  // Reinforced rear ore-crate racks (x = 22..98, z = 18..23, y = GRADE+1..32)
-  g.box(22, GRADE + 1, 18, 98, 32, 22, P.oakDark);
-  for (let sy = GRADE + 6; sy <= 28; sy += 7) {
-    g.clearBox(24, sy - 4, 20, 96, sy - 1, 23);
-    g.box(23, sy, 19, 97, sy, 23, P.oakWarm);
-    for (let sx = 26; sx <= 92; sx += 8) {
-      const oreColor = (sx / 8) % 3 === 0 ? P.chalcopyrite : (sx / 8) % 3 === 1 ? P.copperBright : P.whetstone;
-      clampBox(g, sx, sy - 4, 20, sx + 3, sy - 2, 22, oreColor);
+  // Reinforced rear ore-crate racks
+  g.box(sc(22), GRADE + 1, sc(18), sc(98), sc(32), sc(22), P.oakDark);
+  for (let sy = GRADE + 8; sy <= sc(28); sy += 9) {
+    g.clearBox(sc(24), sy - 5, sc(20), sc(96), sy - 1, sc(23));
+    g.box(sc(23), sy, sc(19), sc(97), sy, sc(23), P.oakWarm);
+    for (let sx = sc(26); sx <= sc(92); sx += 10) {
+      const oreColor = Math.floor(sx / 10) % 3 === 0 ? P.chalcopyrite : Math.floor(sx / 10) % 3 === 1 ? P.copperBrightPaint : P.whetstone;
+      clampBox(g, sx, sy - 5, sc(20), sx + 4, sy - 2, sc(22), oreColor);
     }
   }
 
-  // East interior assay ledger & crucible desk with 2x2x2 warm miner's lamp (x = 72..94, z = 34..44)
-  clampBox(g, 72, GRADE + 1, 34, 74, GRADE + 10, 44, P.oakDarkFlat);
-  clampBox(g, 92, GRADE + 1, 34, 94, GRADE + 10, 44, P.oakDarkFlat);
-  clampBox(g, 71, GRADE + 11, 33, 95, GRADE + 12, 45, P.oakPlank);
-  clampBox(g, 78, GRADE + 13, 37, 85, GRADE + 13, 41, P.parchment);
-  clampBox(g, 89, GRADE + 13, 37, 90, GRADE + 14, 38, P.lanternGlow, 'emissive_glow');
+  // East interior assay ledger & crucible desk with warm miner's lamp
+  clampBox(g, sc(72), GRADE + 1, sc(34), sc(74), GRADE + 13, sc(44), P.oakDark);
+  clampBox(g, sc(92), GRADE + 1, sc(34), sc(94), GRADE + 13, sc(44), P.oakDark);
+  clampBox(g, sc(71), GRADE + 14, sc(33), sc(95), GRADE + 15, sc(45), P.oakPlank);
+  clampBox(g, sc(78), GRADE + 16, sc(37), sc(85), GRADE + 16, sc(41), P.parchment);
+  clampBox(g, sc(89), GRADE + 16, sc(37), sc(90), GRADE + 18, sc(38), P.lanternGlow, 'emissive_glow');
 
-  // West interior heavy ironclad ore strongbox (x = 22..34, z = 36..48)
-  clampBox(g, 22, GRADE + 1, 36, 34, GRADE + 9, 48, P.ironStrap, 'metal');
-  clampBox(g, 22, GRADE + 9, 36, 34, GRADE + 10, 48, P.ironDark, 'metal');
-  clampBox(g, 34, GRADE + 5, 41, 34, GRADE + 7, 43, P.brassMid, 'metal');
+  // West interior heavy ironclad ore strongbox
+  clampBox(g, sc(22), GRADE + 1, sc(36), sc(34), GRADE + 12, sc(48), P.ironStrap, 'metal');
+  clampBox(g, sc(22), GRADE + 12, sc(36), sc(34), GRADE + 13, sc(48), P.ironDarkPaint, 'metal');
+  clampBox(g, sc(34), GRADE + 6, sc(41), sc(34), GRADE + 9, sc(43), P.brassMidPaint, 'metal');
 
-  // Interior exposed heavy oak ceiling joists at y = PLATE - 2
-  for (let x = A + 10; x <= B - 10; x += 14) {
-    clampBox(g, x, PLATE - 2, C + 4, x + 1, PLATE - 1, D_WALL - 4, P.oakDarkFlat);
+  // Interior exposed heavy oak ceiling joists at y = PLATE - 3
+  for (let x = A + 12; x <= B - 12; x += 18) {
+    clampBox(g, x, PLATE - 3, C + 5, x + 2, PLATE - 1, D_WALL - 5, P.oakDark);
   }
 
   // 9. Compute exact occupied voxel bounds for centered multi-channel alignment
@@ -683,10 +745,10 @@ export function build(id = entryId, ctx = {}) {
 
   // 4 Woven Copperanvil Guild Valances & Side Banners (`clothParts`, strict `pin: 'top'`)
   const clothSpecs = [
-    { id: 'front_arcade_valance_w', x: 31, y: 36, z: PORCH_Z1 + 4, w: 1.5, h: 0.5, rotY: 0, tint: P.guildOchre, phase: 0.0 },
-    { id: 'front_arcade_valance_e', x: 89, y: 36, z: PORCH_Z1 + 4, w: 1.5, h: 0.5, rotY: 0, tint: P.guildSlate, phase: 0.8 },
-    { id: 'west_copperanvil_banner', x: A - 2, y: 42, z: 48, w: 0.65, h: 1.65, rotY: Math.PI * 0.5, tint: P.guildOchre, phase: 1.6 },
-    { id: 'east_copperanvil_banner', x: B + 2, y: 42, z: 48, w: 0.65, h: 1.65, rotY: Math.PI * 0.5, tint: P.guildSlate, phase: 2.4 },
+    { id: 'front_arcade_valance_w', x: sc(31), y: ARCADE_Y, z: PORCH_Z1 + 5, w: 1.5, h: 0.5, rotY: 0, tint: P.guildOchre, phase: 0.0 },
+    { id: 'front_arcade_valance_e', x: sc(89), y: ARCADE_Y, z: PORCH_Z1 + 5, w: 1.5, h: 0.5, rotY: 0, tint: P.guildSlate, phase: 0.8 },
+    { id: 'west_copperanvil_banner', x: A - 2, y: sc(42), z: sc(48), w: 0.65, h: 1.65, rotY: Math.PI * 0.5, tint: P.guildOchre, phase: 1.6 },
+    { id: 'east_copperanvil_banner', x: B + 2, y: sc(42), z: sc(48), w: 0.65, h: 1.65, rotY: Math.PI * 0.5, tint: P.guildSlate, phase: 2.4 },
   ];
   const clothParts = Object.freeze(
     clothSpecs.map((b) =>
@@ -725,42 +787,42 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'copper_ore_flume_spout',
         kind: 'pour',
-        source: Object.freeze([toX(POOL_X1 - 2), toY(15.5), toZ(69)]),
+        source: Object.freeze([toX(POOL_X1 - 3), toY(sc(15.5)), toZ(sc(69))]),
         receiver: 'dwarf_ore_washing_trough',
-        landingXZ: Object.freeze([toX(POOL_X1 - 4), toZ(69)]),
+        landingXZ: Object.freeze([toX(POOL_X1 - 5), toZ(sc(69))]),
         widthM: 0.1,
       }),
     ]),
   });
 
-  // 10. Build 3 Real Separable Kinetic Sub-Meshes (local coords relative to pivot, localMinY === 0)
+  // 10. Build 3 Real Separable Kinetic Sub-Meshes (scaled to 0.0625m, localMinY === 0)
   // (a) Operable riveted iron-and-oak ore vault door (`actuator` + `travel: 'rotate'`)
-  const doorGrid = new VoxelCraftGrid(22, 32, 2, { voxelSizeMeters: VS });
-  doorGrid.box(0, 0, 0, 21, 31, 1, P.oakDarkFlat);
-  doorGrid.box(2, 2, 0, 19, 29, 1, evalColor('timber', 0x734e30));
-  doorGrid.box(0, 0, 0, 21, 3, 1, P.ironDark);
-  doorGrid.box(0, 14, 0, 21, 17, 1, P.ironDark);
-  doorGrid.box(0, 28, 0, 21, 31, 1, P.ironDark);
-  doorGrid.box(17, 13, 1, 19, 15, 1, P.brassMid);
+  const doorGrid = new VoxelCraftGrid(28, 41, 3, { voxelSizeMeters: VS });
+  doorGrid.box(0, 0, 0, 27, 40, 2, P.oakDark);
+  doorGrid.box(3, 3, 0, 24, 37, 2, P.oakWarm);
+  doorGrid.box(0, 0, 0, 27, 4, 2, P.ironDarkPaint);
+  doorGrid.box(0, 18, 0, 27, 22, 2, P.ironDarkPaint);
+  doorGrid.box(0, 36, 0, 27, 40, 2, P.ironDarkPaint);
+  doorGrid.box(22, 16, 2, 24, 19, 2, P.brassMidPaint);
   const doorPivot = Object.freeze([toX(DOOR_X0), toY(GRADE + 1), toZ(D_WALL - 1)]);
 
   // (b) Swinging brass anvil-and-scale assay shop sign (`oscillate`)
-  const signGrid = new VoxelCraftGrid(12, 10, 2, { voxelSizeMeters: VS });
-  signGrid.box(2, 8, 0, 2, 9, 1, P.ironDark);
-  signGrid.box(9, 8, 0, 9, 9, 1, P.ironDark);
-  signGrid.box(0, 0, 0, 11, 7, 1, P.ironDark);
-  signGrid.box(1, 1, 0, 10, 6, 1, P.guildSlate);
-  signGrid.box(3, 2, 0, 8, 5, 1, P.brassMid);
-  signGrid.box(4, 3, 0, 7, 4, 1, P.copperBright);
-  const signPivot = Object.freeze([toX(80), toY(24), toZ(PORCH_Z1 + 3)]);
+  const signGrid = new VoxelCraftGrid(15, 13, 3, { voxelSizeMeters: VS });
+  signGrid.box(3, 10, 1, 3, 12, 1, P.ironDarkPaint);
+  signGrid.box(11, 10, 1, 11, 12, 1, P.ironDarkPaint);
+  signGrid.box(0, 0, 0, 14, 9, 2, P.ironDarkPaint);
+  signGrid.box(1, 1, 0, 13, 8, 2, P.guildSlate);
+  signGrid.box(4, 3, 0, 10, 6, 2, P.brassMidPaint);
+  signGrid.box(5, 4, 0, 9, 5, 2, P.copperBrightPaint);
+  const signPivot = Object.freeze([toX(sc(80)), toY(sc(24)), toZ(PORCH_Z1 + 4)]);
 
   // (c) Dwarven pickaxe-and-anvil bronze ridge weathervane (`wind`)
-  const vaneGrid = new VoxelCraftGrid(12, 10, 4, { voxelSizeMeters: VS });
-  vaneGrid.box(5, 0, 1, 6, 9, 2, P.ironDark);
-  vaneGrid.box(0, 5, 1, 11, 6, 2, P.brassMid);
-  vaneGrid.box(0, 4, 1, 2, 8, 2, P.copperBright);
-  vaneGrid.box(9, 4, 1, 11, 8, 2, P.copperBright);
-  const vanePivot = Object.freeze([toX(MID_X), toY(RIDGE_Y + 4), toZ(midRoofZ)]);
+  const vaneGrid = new VoxelCraftGrid(15, 13, 5, { voxelSizeMeters: VS });
+  vaneGrid.box(6, 0, 1, 8, 12, 3, P.ironDarkPaint);
+  vaneGrid.box(0, 6, 1, 14, 8, 3, P.brassMidPaint);
+  vaneGrid.box(0, 5, 1, 3, 10, 3, P.copperBrightPaint);
+  vaneGrid.box(11, 5, 1, 14, 10, 3, P.copperBrightPaint);
+  const vanePivot = Object.freeze([toX(MID_X), toY(RIDGE_Y + 5), toZ(midRoofZ)]);
 
   const resolvedKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: doorPivot }),

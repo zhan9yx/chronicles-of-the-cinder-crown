@@ -11,7 +11,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, lockRoof } from '../../../../core/VoxelV3SurfaceCraft.js';
+// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
+import { finish, grid, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_war_field_triage_pavilion';
@@ -238,22 +239,22 @@ export function build(id = entryId, ctx = {}) {
   const glassSpecs = [];
 
   // Palette: clean pale field stone + white/cream canvas + warm timber + crimson healer emblem + copper barrels
-  const plinthStone = coursedStone(0x888780, 0xa09f97);
-  const dwarfStone = coursedStone(0xb2afa4, 0xc8c5b9);
-  const trimStone = solidTone(0xe2dfd5);
-  const jointStone = solidTone(0x8f8c82);
-  const darkTimber = solidTone(0x5b422d);
-  const warmTimber = solidTone(0x856241);
-  const whiteCanvas = canvasRoof(0xeeeae0);
-  const creamCanvas = canvasRoof(0xdcd4c2);
-  const healerCrimson = solidTone(0xa82e2b);
-  const herbGreen = solidTone(0x4a7a52);
-  const forgedIron = solidTone(0x32373c);
-  const brightCopper = solidTone(0xb67242);
-  const brassTrim = solidTone(0xc29b45);
-  const wardFloor = floorFlag(0xbab6aa);
-  const linenWhite = solidTone(0xf2efe6);
-  const woolBlanket = solidTone(0x6e8591);
+  const plinthStone = paint('ashlar', 0x94938c); // fieldstone_plinth
+  const dwarfStone = paint('ashlar', 0xbdbab0); // moisture_proof_dwarf_wall
+  const trimStone = paint('ashlar', 0xe2dfd5); // dressed_stone_trim
+  const jointStone = paint('ashlar', 0x8f8c82); // mortar_joint_stone
+  const darkTimber = paint('timber', 0x5b422d); // structural_oak_post
+  const warmTimber = paint('timber', 0x856241); // pine_truss_timber
+  const whiteCanvas = paint('silk', 0xeeeae0); // heavy_medical_canvas
+  const creamCanvas = paint('silk', 0xdcd4c2); // weathered_tent_canvas
+  const healerCrimson = paint('silk', 0xa82e2b); // triage_crimson_emblem
+  const herbGreen = paint('thatch', 0x4a7a52); // dried_medicinal_herbs
+  const forgedIron = paint('metal', 0x32373c); // forged_iron
+  const brightCopper = paint('metal', 0xb67242); // riveted_copper_barrel
+  const brassTrim = paint('metal', 0xc29b45); // cast_brass_fittings
+  const wardFloor = paint('ashlar', 0xbab6aa); // sanitized_flagstone
+  const linenWhite = paint('silk', 0xf2efe6); // cot_linen
+  const woolBlanket = paint('silk', 0x6e8591); // field_wool_blanket
 
   // 1. Deep Grounded Plinth (y = 0..GRADE, 100% solid to gy = 0)
   // Moisture-proof medical flagstone plinth, colonnade pier bases, side utility pads, and stretcher ramps

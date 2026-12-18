@@ -69,6 +69,9 @@ import * as _p45Mod18 from './p5d_har_seasalt_broiled_lobster.js';
 import * as _p45Mod19 from './p5d_har_starfrost_lotus_rice.js';
 import * as _p45Mod20 from './p5d_har_truffle_puff_bisque.js';
 import * as _p45Mod21 from './p5r_zisha_charcoal_teastove.js';
+import * as _p6fMod0 from './p6f_c9_har_brass_spice_mortar_mill.js';
+import * as _p6fMod1 from './p6f_c9_har_thermostat_wine_cask.js';
+import * as _p6fMod2 from './p6f_c9_har_walnut_tiered_lunchbox.js';
 
 export {
   VALID_GROWTH_STAGES,
@@ -444,6 +447,9 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c9_har_starfrost_lotus_rice: Object.freeze({ mod: _p45Mod19, vs: 0.006, span: Object.freeze([56, 28, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.129, y: 0.0, z: -0.129 }), max: Object.freeze({ x: 0.129, y: 0.144, z: 0.129 }) }) }),
   c9_har_truffle_puff_bisque: Object.freeze({ mod: _p45Mod20, vs: 0.006, span: Object.freeze([60, 26, 50]), bounds: Object.freeze({ min: Object.freeze({ x: -0.129, y: 0.0, z: -0.129 }), max: Object.freeze({ x: 0.129, y: 0.132, z: 0.129 }) }) }),
   c9_har_zisha_charcoal_teastove: Object.freeze({ mod: _p45Mod21, vs: 0.006, span: Object.freeze([68, 76, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.123, y: 0.0, z: -0.111 }), max: Object.freeze({ x: 0.123, y: 0.414, z: 0.111 }) }) }),
+  c9_har_brass_spice_mortar_mill: Object.freeze({ mod: _p6fMod0, vs: 0.01, span: Object.freeze([62, 52, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.29, y: 0, z: -0.2 }), max: Object.freeze({ x: 0.29, y: 0.4, z: 0.2 }) }) }),
+  c9_har_thermostat_wine_cask: Object.freeze({ mod: _p6fMod1, vs: 0.014, span: Object.freeze([69, 78, 79]), bounds: Object.freeze({ min: Object.freeze({ x: -0.343, y: 0, z: -0.476 }), max: Object.freeze({ x: 0.343, y: 1.092, z: 0.476 }) }) }),
+  c9_har_walnut_tiered_lunchbox: Object.freeze({ mod: _p6fMod2, vs: 0.009, span: Object.freeze([55, 70, 43]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2205, y: 0, z: -0.1395 }), max: Object.freeze({ x: 0.2205, y: 0.603, z: 0.1395 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

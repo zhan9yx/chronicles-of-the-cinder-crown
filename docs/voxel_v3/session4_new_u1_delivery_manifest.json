@@ -1,0 +1,1243 @@
+{
+  "batch": "session4_new_u1_unified_variant_b",
+  "targetVS": 0.0625,
+  "waves": [
+    {
+      "wave": "U1A01",
+      "entries": [
+        {
+          "id": "c10_run_dwarven_furnace_ruin",
+          "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_dwarven_furnace_ruin.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 76456,
+          "newVerts": 211880,
+          "oldColors": 1151,
+          "newUniqueColors": 3859,
+          "maxBboxDevPct": 0.51,
+          "compactStructure": false
+        },
+        {
+          "id": "c10_run_summit_brass_observatory",
+          "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_summit_brass_observatory.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 39932,
+          "newVerts": 158308,
+          "oldColors": 1293,
+          "newUniqueColors": 5022,
+          "maxBboxDevPct": 0.45,
+          "compactStructure": true
+        },
+        {
+          "id": "c10_frm_timber_water_windmill",
+          "modulePath": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/p3b_c10_frm_timber_water_windmill.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 31004,
+          "newVerts": 131068,
+          "oldColors": 1029,
+          "newUniqueColors": 5125,
+          "maxBboxDevPct": 1.76,
+          "compactStructure": true
+        },
+        {
+          "id": "c10_rdw_cliff_cantilever_trestle",
+          "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_cliff_cantilever_trestle.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 61140,
+          "newVerts": 165228,
+          "oldColors": 3257,
+          "newUniqueColors": 5495,
+          "maxBboxDevPct": 0.2,
+          "compactStructure": false
+        },
+        {
+          "id": "c10_rdw_culvert_stone_causeway",
+          "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_culvert_stone_causeway.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 29260,
+          "newVerts": 85972,
+          "oldColors": 2314,
+          "newUniqueColors": 4578,
+          "maxBboxDevPct": 0.54,
+          "compactStructure": true
+        }
+      ]
+    },
+    {
+      "wave": "U1A02",
+      "entries": [
+        {
+          "id": "c10_rdw_highway_relay_pavilion",
+          "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_highway_relay_pavilion.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 54468,
+          "newVerts": 176520,
+          "oldColors": 3568,
+          "newUniqueColors": 5763,
+          "maxBboxDevPct": 0.21,
+          "compactStructure": false
+        },
+        {
+          "id": "c10_rdw_stream_timber_waterwheel",
+          "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_stream_timber_waterwheel.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 76656,
+          "newVerts": 184668,
+          "oldColors": 3242,
+          "newUniqueColors": 5288,
+          "maxBboxDevPct": 0.66,
+          "compactStructure": false
+        },
+        {
+          "id": "c10_rdw_thatched_roadside_teashed",
+          "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_thatched_roadside_teashed.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 74364,
+          "newVerts": 139548,
+          "oldColors": 4360,
+          "newUniqueColors": 6456,
+          "maxBboxDevPct": 0.66,
+          "compactStructure": false
+        },
+        {
+          "id": "c11_trp_geode_ward_timber_cabin",
+          "modulePath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_geode_ward_timber_cabin.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 85792,
+          "newVerts": 190916,
+          "oldColors": 4000,
+          "newUniqueColors": 4971,
+          "maxBboxDevPct": 0.27,
+          "compactStructure": false
+        },
+        {
+          "id": "c11_trp_moss_stone_refuge_hut",
+          "modulePath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_moss_stone_refuge_hut.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 71984,
+          "newVerts": 193584,
+          "oldColors": 3360,
+          "newUniqueColors": 4088,
+          "maxBboxDevPct": 0.45,
+          "compactStructure": false
+        }
+      ]
+    },
+    {
+      "wave": "U1A03",
+      "entries": [
+        {
+          "id": "c1_civic_adventurer_guild_grand_headquarters",
+          "modulePath": "src/content/packs/buildings_civic/p3b_c1_civic_adventurer_guild_grand_headquarters.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 28052,
+          "newVerts": 175192,
+          "oldColors": 907,
+          "newUniqueColors": 4401,
+          "maxBboxDevPct": 0.74,
+          "compactStructure": true
+        },
+        {
+          "id": "c1_civic_master_luthier_music_conservatory",
+          "modulePath": "src/content/packs/buildings_civic/p3b_c1_civic_master_luthier_music_conservatory.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 85456,
+          "newVerts": 263144,
+          "oldColors": 2858,
+          "newUniqueColors": 6250,
+          "maxBboxDevPct": 1.7,
+          "compactStructure": false
+        },
+        {
+          "id": "c5_civ_copper_eave_municipal_bulletin_kiosk",
+          "modulePath": "src/content/packs/buildings_civic/p3b_c5_civ_copper_eave_municipal_bulletin_kiosk.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 19584,
+          "newVerts": 90268,
+          "oldColors": 1465,
+          "newUniqueColors": 4381,
+          "maxBboxDevPct": 0.66,
+          "compactStructure": true
+        },
+        {
+          "id": "c5_civ_wrought_iron_merchant_sign_archway",
+          "modulePath": "src/content/packs/buildings_civic/p3b_c5_civ_wrought_iron_merchant_sign_archway.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 44620,
+          "newVerts": 150960,
+          "oldColors": 2146,
+          "newUniqueColors": 5733,
+          "maxBboxDevPct": 2.22,
+          "compactStructure": true
+        },
+        {
+          "id": "c5_rur_beekeeper_lavender_apiary_cottage",
+          "modulePath": "src/content/packs/buildings_rural/p3b_c5_rur_beekeeper_lavender_apiary_cottage.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 54784,
+          "newVerts": 125792,
+          "oldColors": 5108,
+          "newUniqueColors": 7492,
+          "maxBboxDevPct": 0.47,
+          "compactStructure": false
+        }
+      ]
+    },
+    {
+      "wave": "U1A04",
+      "entries": [
+        {
+          "id": "c5_rur_hillside_shepherd_stonecroft",
+          "modulePath": "src/content/packs/buildings_rural/p3b_c5_rur_hillside_shepherd_stonecroft.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 72472,
+          "newVerts": 196536,
+          "oldColors": 1818,
+          "newUniqueColors": 4851,
+          "maxBboxDevPct": 0.47,
+          "compactStructure": false
+        },
+        {
+          "id": "c5_rur_stilted_timber_granary",
+          "modulePath": "src/content/packs/buildings_rural/p3b_c5_rur_stilted_timber_granary.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 99032,
+          "newVerts": 214736,
+          "oldColors": 4772,
+          "newUniqueColors": 6384,
+          "maxBboxDevPct": 0.49,
+          "compactStructure": false
+        },
+        {
+          "id": "c1_lab_enclave_deep_forge_rail_outpost",
+          "modulePath": "src/content/packs/labyrinth_structures/p4s2_deep_forge_rail_outpost.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 216416,
+          "newVerts": 317800,
+          "oldColors": 4113,
+          "newUniqueColors": 7438,
+          "maxBboxDevPct": 0.46,
+          "compactStructure": false
+        },
+        {
+          "id": "c1_lab_karst_river_stonewheel_watermill",
+          "modulePath": "src/content/packs/labyrinth_structures/p4s2_karst_river_stonewheel_watermill.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 100432,
+          "newVerts": 150952,
+          "oldColors": 5263,
+          "newUniqueColors": 8598,
+          "maxBboxDevPct": 0.45,
+          "compactStructure": false
+        },
+        {
+          "id": "c1_lab_orcish_subterranean_granary_cabin",
+          "modulePath": "src/content/packs/labyrinth_structures/p4s2_orcish_subterranean_granary_cabin.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 65612,
+          "newVerts": 106272,
+          "oldColors": 2803,
+          "newUniqueColors": 3615,
+          "maxBboxDevPct": 0.18,
+          "compactStructure": false
+        }
+      ]
+    },
+    {
+      "wave": "U1A05",
+      "entries": [
+        {
+          "id": "c1_lab_sunken_stone_timber_cottage",
+          "modulePath": "src/content/packs/labyrinth_structures/p3b_c1_lab_sunken_stone_timber_cottage.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 61300,
+          "newVerts": 181468,
+          "oldColors": 1411,
+          "newUniqueColors": 4429,
+          "maxBboxDevPct": 0.91,
+          "compactStructure": false
+        },
+        {
+          "id": "c1_prem_emeraldbough_silk_florist_pavilion",
+          "modulePath": "src/content/packs/premises/p3b_c1_prem_emeraldbough_silk_florist_pavilion.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 85632,
+          "newVerts": 266464,
+          "oldColors": 2466,
+          "newUniqueColors": 8620,
+          "maxBboxDevPct": 0.44,
+          "compactStructure": false
+        },
+        {
+          "id": "c1_prem_karst_wharf_subterranean_post",
+          "modulePath": "src/content/packs/premises/p3b_c1_prem_karst_wharf_subterranean_post.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 21040,
+          "newVerts": 175328,
+          "oldColors": 885,
+          "newUniqueColors": 4467,
+          "maxBboxDevPct": 0.88,
+          "compactStructure": true
+        },
+        {
+          "id": "c1_prem_vineyard_cellar_suburban_manor",
+          "modulePath": "src/content/packs/premises/p3b_c1_prem_vineyard_cellar_suburban_manor.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 37804,
+          "newVerts": 189328,
+          "oldColors": 2117,
+          "newUniqueColors": 5612,
+          "maxBboxDevPct": 1.51,
+          "compactStructure": true
+        },
+        {
+          "id": "c1_settle_landmark_roadside_wayfarer_pavilion",
+          "modulePath": "src/content/packs/settlement_layouts/p4s2_roadside_wayfarer_pavilion.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 108644,
+          "newVerts": 168308,
+          "oldColors": 2890,
+          "newUniqueColors": 3667,
+          "maxBboxDevPct": 0.45,
+          "compactStructure": false
+        }
+      ]
+    },
+    {
+      "wave": "U1A06",
+      "entries": [
+        {
+          "id": "c1_settle_landmark_twin_tower_barbican_gatehouse",
+          "modulePath": "src/content/packs/settlement_layouts/p4s2_twin_tower_barbican_gatehouse.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 126344,
+          "newVerts": 206812,
+          "oldColors": 4872,
+          "newUniqueColors": 6059,
+          "maxBboxDevPct": 0.78,
+          "compactStructure": false
+        },
+        {
+          "id": "c1_settle_planner_crossroad_market_town",
+          "modulePath": "src/content/packs/settlement_layouts/p4s2_crossroad_market_town.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 98764,
+          "newVerts": 221264,
+          "oldColors": 4296,
+          "newUniqueColors": 5522,
+          "maxBboxDevPct": 0.26,
+          "compactStructure": false
+        },
+        {
+          "id": "c3_as_bld_alabaster_zenith_observatory",
+          "modulePath": "src/content/packs/cultures/neutral_astral_monastic_order/p3b_c3_as_bld_alabaster_zenith_observatory.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 20776,
+          "newVerts": 245640,
+          "oldColors": 1162,
+          "newUniqueColors": 5879,
+          "maxBboxDevPct": 0.38,
+          "compactStructure": true
+        },
+        {
+          "id": "c3_cw_bld_skylight_truss_drafting_hall",
+          "modulePath": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p3b_c3_cw_bld_skylight_truss_drafting_hall.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 46372,
+          "newVerts": 306524,
+          "oldColors": 2369,
+          "newUniqueColors": 4793,
+          "maxBboxDevPct": 0.4,
+          "compactStructure": false
+        },
+        {
+          "id": "c3_eb_bld_canopy_herb_tea_house",
+          "modulePath": "src/content/packs/cultures/concord_emerald_bough/p3b_c3_eb_bld_canopy_herb_tea_house.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 75148,
+          "newVerts": 155776,
+          "oldColors": 4751,
+          "newUniqueColors": 5952,
+          "maxBboxDevPct": 0.49,
+          "compactStructure": false
+        }
+      ]
+    },
+    {
+      "wave": "U1A07",
+      "entries": [
+        {
+          "id": "c3_gh_bld_shiprib_cantilever_sailor_inn",
+          "modulePath": "src/content/packs/cultures/kingdom_greyharbor_south/p3b_c3_gh_bld_shiprib_cantilever_sailor_inn.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 81920,
+          "newVerts": 179236,
+          "oldColors": 3213,
+          "newUniqueColors": 4202,
+          "maxBboxDevPct": 0.8,
+          "compactStructure": false
+        },
+        {
+          "id": "c3_it_bld_crenellated_signal_watchhouse",
+          "modulePath": "src/content/packs/cultures/marches_ironthorn/p3b_c3_it_bld_crenellated_signal_watchhouse.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 21672,
+          "newVerts": 136808,
+          "oldColors": 652,
+          "newUniqueColors": 3649,
+          "maxBboxDevPct": 0.85,
+          "compactStructure": true
+        },
+        {
+          "id": "c3_it_bld_smoked_larch_pelt_storehouse",
+          "modulePath": "src/content/packs/cultures/marches_ironthorn/p5b_smoked_larch_pelt_storehouse.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 116024,
+          "newVerts": 196332,
+          "oldColors": 4207,
+          "newUniqueColors": 5821,
+          "maxBboxDevPct": 0.63,
+          "compactStructure": false
+        },
+        {
+          "id": "c3_pi_bld_palm_thatch_pearl_diver_lodge",
+          "modulePath": "src/content/packs/cultures/pelagic_eight_isles/p3b_c3_pi_bld_palm_thatch_pearl_diver_lodge.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 52364,
+          "newVerts": 172688,
+          "oldColors": 4167,
+          "newUniqueColors": 7652,
+          "maxBboxDevPct": 0.28,
+          "compactStructure": false
+        },
+        {
+          "id": "c4_as_bld_celestial_sundial_scriptorium",
+          "modulePath": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p3b_c4_as_bld_celestial_sundial_scriptorium.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 88140,
+          "newVerts": 194636,
+          "oldColors": 2155,
+          "newUniqueColors": 6667,
+          "maxBboxDevPct": 0.86,
+          "compactStructure": false
+        }
+      ]
+    },
+    {
+      "wave": "U1A08",
+      "entries": [
+        {
+          "id": "c4_cw_prem_chronometer_lens_tinker_shop",
+          "modulePath": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p3b_c4_cw_prem_chronometer_lens_tinker_shop.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 81492,
+          "newVerts": 186684,
+          "oldColors": 4841,
+          "newUniqueColors": 6537,
+          "maxBboxDevPct": 0.23,
+          "compactStructure": false
+        },
+        {
+          "id": "c4_mf_prem_alembic_elixir_apothecarion",
+          "modulePath": "src/content/packs/cultures/mistfen_spore_alchemists_market/p3b_c4_mf_prem_alembic_elixir_apothecarion.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 70848,
+          "newVerts": 133292,
+          "oldColors": 4012,
+          "newUniqueColors": 4883,
+          "maxBboxDevPct": 0.88,
+          "compactStructure": false
+        },
+        {
+          "id": "c4_sk_bld_caravan_camel_wool_exchange",
+          "modulePath": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/p3b_c4_sk_bld_caravan_camel_wool_exchange.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 36892,
+          "newVerts": 161120,
+          "oldColors": 1423,
+          "newUniqueColors": 6621,
+          "maxBboxDevPct": 0.63,
+          "compactStructure": true
+        },
+        {
+          "id": "c6_guild_alchemist_retort_workshop",
+          "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_alchemist_retort_workshop.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 99316,
+          "newVerts": 193976,
+          "oldColors": 4519,
+          "newUniqueColors": 6042,
+          "maxBboxDevPct": 0.68,
+          "compactStructure": false
+        },
+        {
+          "id": "c6_guild_belltower_sentry_post",
+          "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_belltower_sentry_post.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 103664,
+          "newVerts": 280536,
+          "oldColors": 2761,
+          "newUniqueColors": 6978,
+          "maxBboxDevPct": 0.99,
+          "compactStructure": false
+        }
+      ]
+    },
+    {
+      "wave": "U1A09",
+      "entries": [
+        {
+          "id": "c6_guild_cellar_brewhouse_hall",
+          "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_cellar_brewhouse_hall.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 57468,
+          "newVerts": 177580,
+          "oldColors": 1404,
+          "newUniqueColors": 5930,
+          "maxBboxDevPct": 0.51,
+          "compactStructure": false
+        },
+        {
+          "id": "c6_guild_frontier_camp_cabin",
+          "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_frontier_camp_cabin.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 147968,
+          "newVerts": 216460,
+          "oldColors": 5006,
+          "newUniqueColors": 6178,
+          "maxBboxDevPct": 0.51,
+          "compactStructure": false
+        },
+        {
+          "id": "c6_guild_loom_indigo_dyeworks",
+          "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_loom_indigo_dyeworks.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 99708,
+          "newVerts": 196608,
+          "oldColors": 4241,
+          "newUniqueColors": 5232,
+          "maxBboxDevPct": 0.98,
+          "compactStructure": false
+        },
+        {
+          "id": "c6_guild_ranger_timber_watchpost",
+          "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_ranger_timber_watchpost.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 39360,
+          "newVerts": 183808,
+          "oldColors": 1055,
+          "newUniqueColors": 5993,
+          "maxBboxDevPct": 0.54,
+          "compactStructure": true
+        },
+        {
+          "id": "c6_guild_stonemason_ashlar_yard",
+          "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_stonemason_ashlar_yard.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 78896,
+          "newVerts": 148556,
+          "oldColors": 4187,
+          "newUniqueColors": 6134,
+          "maxBboxDevPct": 0.23,
+          "compactStructure": false
+        }
+      ]
+    },
+    {
+      "wave": "U1A10",
+      "entries": [
+        {
+          "id": "c6_homeland_dragon_obsidian_ware_stall",
+          "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dragon_obsidian_ware_stall.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 65720,
+          "newVerts": 107456,
+          "oldColors": 2765,
+          "newUniqueColors": 4846,
+          "maxBboxDevPct": 0.26,
+          "compactStructure": false
+        },
+        {
+          "id": "c6_homeland_dwarf_ore_market_stall",
+          "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dwarf_ore_market_stall.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 64300,
+          "newVerts": 118532,
+          "oldColors": 2757,
+          "newUniqueColors": 4802,
+          "maxBboxDevPct": 0.66,
+          "compactStructure": false
+        },
+        {
+          "id": "c6_homeland_elf_bough_cottage",
+          "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p3b_c6_homeland_elf_bough_cottage.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 78272,
+          "newVerts": 124564,
+          "oldColors": 4743,
+          "newUniqueColors": 5728,
+          "maxBboxDevPct": 3.32,
+          "compactStructure": false
+        },
+        {
+          "id": "c6_homeland_harbor_canvas_seafood_stall",
+          "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_harbor_canvas_seafood_stall.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 34332,
+          "newVerts": 85684,
+          "oldColors": 3106,
+          "newUniqueColors": 4792,
+          "maxBboxDevPct": 0.34,
+          "compactStructure": true
+        },
+        {
+          "id": "c6_homeland_human_wheat_market_pavilion",
+          "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_human_wheat_market_pavilion.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 54868,
+          "newVerts": 95444,
+          "oldColors": 3212,
+          "newUniqueColors": 5303,
+          "maxBboxDevPct": 0.2,
+          "compactStructure": false
+        }
+      ]
+    },
+    {
+      "wave": "U1A11",
+      "entries": [
+        {
+          "id": "c6_homeland_orc_rib_butcher_shed",
+          "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_orc_rib_butcher_shed.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 60604,
+          "newVerts": 137736,
+          "oldColors": 3888,
+          "newUniqueColors": 5386,
+          "maxBboxDevPct": 0.24,
+          "compactStructure": false
+        },
+        {
+          "id": "c6_lab_portcullis_lift_gate",
+          "modulePath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_portcullis_lift_gate.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 115552,
+          "newVerts": 183568,
+          "oldColors": 4820,
+          "newUniqueColors": 6011,
+          "maxBboxDevPct": 0.78,
+          "compactStructure": false
+        },
+        {
+          "id": "c7_dw_camp_adit_supply_hearth",
+          "modulePath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_adit_supply_hearth.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 43468,
+          "newVerts": 96000,
+          "oldColors": 2889,
+          "newUniqueColors": 4045,
+          "maxBboxDevPct": 0.39,
+          "compactStructure": true
+        },
+        {
+          "id": "c7_dw_camp_glowmoss_apothecary",
+          "modulePath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_glowmoss_apothecary.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 64644,
+          "newVerts": 106332,
+          "oldColors": 3367,
+          "newUniqueColors": 4171,
+          "maxBboxDevPct": 0.57,
+          "compactStructure": false
+        },
+        {
+          "id": "c7_homeb_catfolk_rattan_fish_terrace",
+          "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_catfolk_rattan_fish_terrace.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 63556,
+          "newVerts": 113952,
+          "oldColors": 4127,
+          "newUniqueColors": 5669,
+          "maxBboxDevPct": 0.91,
+          "compactStructure": false
+        }
+      ]
+    },
+    {
+      "wave": "U1A12",
+      "entries": [
+        {
+          "id": "c7_homeb_catfolk_treetop_lookout_lodge",
+          "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_catfolk_treetop_lookout_lodge.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 100864,
+          "newVerts": 289816,
+          "oldColors": 2064,
+          "newUniqueColors": 9560,
+          "maxBboxDevPct": 0.38,
+          "compactStructure": false
+        },
+        {
+          "id": "c7_homeb_duergar_blackstone_kiln",
+          "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_duergar_blackstone_kiln.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 120664,
+          "newVerts": 186728,
+          "oldColors": 1763,
+          "newUniqueColors": 2324,
+          "maxBboxDevPct": 0.57,
+          "compactStructure": false
+        },
+        {
+          "id": "c7_homeb_giantkin_cedar_longhall",
+          "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_giantkin_cedar_longhall.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 69148,
+          "newVerts": 150708,
+          "oldColors": 2698,
+          "newUniqueColors": 4516,
+          "maxBboxDevPct": 0.39,
+          "compactStructure": false
+        },
+        {
+          "id": "c7_homeb_gnome_cogwheel_horology",
+          "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_gnome_cogwheel_horology.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 39984,
+          "newVerts": 167360,
+          "oldColors": 2438,
+          "newUniqueColors": 7459,
+          "maxBboxDevPct": 1.13,
+          "compactStructure": true
+        },
+        {
+          "id": "c7_homeb_halfling_thatch_jam_kitchen",
+          "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_halfling_thatch_jam_kitchen.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 61404,
+          "newVerts": 96072,
+          "oldColors": 4162,
+          "newUniqueColors": 5057,
+          "maxBboxDevPct": 0.32,
+          "compactStructure": false
+        }
+      ]
+    },
+    {
+      "wave": "U1A13",
+      "entries": [
+        {
+          "id": "c7_homeb_tiefling_cinder_spice_tavern",
+          "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_tiefling_cinder_spice_tavern.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 61364,
+          "newVerts": 114840,
+          "oldColors": 3229,
+          "newUniqueColors": 4130,
+          "maxBboxDevPct": 0.52,
+          "compactStructure": false
+        },
+        {
+          "id": "c7_homeb_tiefling_crimson_elixir_lab",
+          "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_tiefling_crimson_elixir_lab.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 75416,
+          "newVerts": 217036,
+          "oldColors": 1791,
+          "newUniqueColors": 5000,
+          "maxBboxDevPct": 0.45,
+          "compactStructure": false
+        },
+        {
+          "id": "c7_town_defense_beacontower_t2",
+          "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_defense_beacontower_t2.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 61144,
+          "newVerts": 147024,
+          "oldColors": 3293,
+          "newUniqueColors": 4544,
+          "maxBboxDevPct": 0.42,
+          "compactStructure": false
+        },
+        {
+          "id": "c7_town_defense_woodgate_t1",
+          "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_defense_woodgate_t1.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 42464,
+          "newVerts": 163716,
+          "oldColors": 989,
+          "newUniqueColors": 4039,
+          "maxBboxDevPct": 1.24,
+          "compactStructure": true
+        },
+        {
+          "id": "c7_town_granary_t2",
+          "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_granary_t2.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 82532,
+          "newVerts": 173496,
+          "oldColors": 4735,
+          "newUniqueColors": 6464,
+          "maxBboxDevPct": 0.49,
+          "compactStructure": false
+        }
+      ]
+    },
+    {
+      "wave": "U1A14",
+      "entries": [
+        {
+          "id": "c7_town_guild_t2",
+          "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_guild_t2.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 88572,
+          "newVerts": 201000,
+          "oldColors": 1988,
+          "newUniqueColors": 7291,
+          "maxBboxDevPct": 0.91,
+          "compactStructure": false
+        },
+        {
+          "id": "c7_town_lord_manor_t1",
+          "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_lord_manor_t1.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 53900,
+          "newVerts": 131068,
+          "oldColors": 4069,
+          "newUniqueColors": 6056,
+          "maxBboxDevPct": 0.61,
+          "compactStructure": false
+        },
+        {
+          "id": "c7_town_lord_manor_t2",
+          "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_lord_manor_t2.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 136236,
+          "newVerts": 317096,
+          "oldColors": 5649,
+          "newUniqueColors": 10776,
+          "maxBboxDevPct": 0.89,
+          "compactStructure": false
+        },
+        {
+          "id": "c7_town_lumber_t3",
+          "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_lumber_t3.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 79888,
+          "newVerts": 226844,
+          "oldColors": 1854,
+          "newUniqueColors": 10136,
+          "maxBboxDevPct": 0.64,
+          "compactStructure": false
+        },
+        {
+          "id": "c7_town_quarry_t1",
+          "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_quarry_t1.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 51124,
+          "newVerts": 108680,
+          "oldColors": 4266,
+          "newUniqueColors": 6572,
+          "maxBboxDevPct": 0.57,
+          "compactStructure": false
+        }
+      ]
+    },
+    {
+      "wave": "U1A15",
+      "entries": [
+        {
+          "id": "c7_town_quarry_t3",
+          "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_quarry_t3.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 57360,
+          "newVerts": 149856,
+          "oldColors": 1999,
+          "newUniqueColors": 5167,
+          "maxBboxDevPct": 0.63,
+          "compactStructure": false
+        },
+        {
+          "id": "c7_town_tavern_t3",
+          "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_tavern_t3.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 79628,
+          "newVerts": 176056,
+          "oldColors": 1552,
+          "newUniqueColors": 5648,
+          "maxBboxDevPct": 0.37,
+          "compactStructure": false
+        },
+        {
+          "id": "c8_dwb_mech_centennial_throne_dais",
+          "modulePath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p4s2_mech_centennial_throne_dais.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 115216,
+          "newVerts": 184044,
+          "oldColors": 4337,
+          "newUniqueColors": 5251,
+          "maxBboxDevPct": 0.74,
+          "compactStructure": false
+        },
+        {
+          "id": "c8_shop_heavy_armor_fitting_hall",
+          "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p3b_c8_shop_heavy_armor_fitting_hall.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 74280,
+          "newVerts": 177332,
+          "oldColors": 1731,
+          "newUniqueColors": 5773,
+          "maxBboxDevPct": 0.57,
+          "compactStructure": false
+        },
+        {
+          "id": "c8_shop_irongrate_exchange_house",
+          "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p3b_c8_shop_irongrate_exchange_house.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 62720,
+          "newVerts": 183140,
+          "oldColors": 1624,
+          "newUniqueColors": 5077,
+          "maxBboxDevPct": 1.21,
+          "compactStructure": false
+        }
+      ]
+    },
+    {
+      "wave": "U1A16",
+      "entries": [
+        {
+          "id": "c8_str_coach_relay_post",
+          "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_coach_relay_post.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 65392,
+          "newVerts": 121980,
+          "oldColors": 4324,
+          "newUniqueColors": 5829,
+          "maxBboxDevPct": 0.22,
+          "compactStructure": false
+        },
+        {
+          "id": "c8_str_gate_bulletin_kiosk",
+          "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_gate_bulletin_kiosk.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 34448,
+          "newVerts": 72012,
+          "oldColors": 2568,
+          "newUniqueColors": 3898,
+          "maxBboxDevPct": 0.62,
+          "compactStructure": true
+        },
+        {
+          "id": "c8_str_livestock_trade_pen",
+          "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p3b_c8_str_livestock_trade_pen.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 25336,
+          "newVerts": 117968,
+          "oldColors": 1006,
+          "newUniqueColors": 4476,
+          "maxBboxDevPct": 0.69,
+          "compactStructure": true
+        },
+        {
+          "id": "c8_str_open_smithy_shed",
+          "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_open_smithy_shed.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 40756,
+          "newVerts": 96448,
+          "oldColors": 3021,
+          "newUniqueColors": 4600,
+          "maxBboxDevPct": 0.24,
+          "compactStructure": true
+        },
+        {
+          "id": "c8_fest_autumn_pumpkin_arcade",
+          "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/p3b_c8_fest_autumn_pumpkin_arcade.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 61628,
+          "newVerts": 229404,
+          "oldColors": 2229,
+          "newUniqueColors": 6881,
+          "maxBboxDevPct": 1,
+          "compactStructure": false
+        }
+      ]
+    },
+    {
+      "wave": "U1A17",
+      "entries": [
+        {
+          "id": "c8_fest_winter_solstice_pavilion",
+          "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/p5b_winter_solstice_pavilion.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 160656,
+          "newVerts": 244388,
+          "oldColors": 6148,
+          "newUniqueColors": 12259,
+          "maxBboxDevPct": 1.49,
+          "compactStructure": false
+        },
+        {
+          "id": "c8_war_alarm_bronze_belfry",
+          "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p3b_c8_war_alarm_bronze_belfry.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 82460,
+          "newVerts": 280492,
+          "oldColors": 4084,
+          "newUniqueColors": 8977,
+          "maxBboxDevPct": 0.54,
+          "compactStructure": false
+        },
+        {
+          "id": "c9_dws_enc_blind_smith_forgehut",
+          "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_blind_smith_forgehut.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 87208,
+          "newVerts": 123456,
+          "oldColors": 2704,
+          "newUniqueColors": 3772,
+          "maxBboxDevPct": 0.5,
+          "compactStructure": false
+        },
+        {
+          "id": "c9_dws_enc_glowspring_rest_pavilion",
+          "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_glowspring_rest_pavilion.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 77212,
+          "newVerts": 177100,
+          "oldColors": 3836,
+          "newUniqueColors": 5803,
+          "maxBboxDevPct": 0.32,
+          "compactStructure": false
+        },
+        {
+          "id": "c9_dws_enc_sanctum_bronze_vaulthouse",
+          "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_sanctum_bronze_vaulthouse.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 58860,
+          "newVerts": 120928,
+          "oldColors": 3744,
+          "newUniqueColors": 4917,
+          "maxBboxDevPct": 0.63,
+          "compactStructure": false
+        }
+      ]
+    },
+    {
+      "wave": "U1A18",
+      "entries": [
+        {
+          "id": "c9_dws_enc_warden_refuge_sanctum",
+          "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_warden_refuge_sanctum.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 87736,
+          "newVerts": 163892,
+          "oldColors": 4312,
+          "newUniqueColors": 6138,
+          "maxBboxDevPct": 0.45,
+          "compactStructure": false
+        },
+        {
+          "id": "c9_dws_str_counterweight_secret_lift",
+          "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_counterweight_secret_lift.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 74180,
+          "newVerts": 161508,
+          "oldColors": 3836,
+          "newUniqueColors": 5733,
+          "maxBboxDevPct": 0.49,
+          "compactStructure": false
+        },
+        {
+          "id": "c9_dws_str_echo_resonance_seal_pillar",
+          "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_echo_resonance_seal_pillar.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 103068,
+          "newVerts": 168300,
+          "oldColors": 2933,
+          "newUniqueColors": 4838,
+          "maxBboxDevPct": 0.51,
+          "compactStructure": false
+        },
+        {
+          "id": "c9_dws_str_minecart_switch_turnout",
+          "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_minecart_switch_turnout.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 78872,
+          "newVerts": 124036,
+          "oldColors": 4034,
+          "newUniqueColors": 4987,
+          "maxBboxDevPct": 0.21,
+          "compactStructure": false
+        },
+        {
+          "id": "c9_dws_str_stalactite_curtain_arch",
+          "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_stalactite_curtain_arch.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 102480,
+          "newVerts": 253244,
+          "oldColors": 4345,
+          "newUniqueColors": 5715,
+          "maxBboxDevPct": 0.49,
+          "compactStructure": false
+        }
+      ]
+    },
+    {
+      "wave": "U1A19",
+      "entries": [
+        {
+          "id": "c9_cap_fg_beast_hunt_monument",
+          "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_beast_hunt_monument.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 104268,
+          "newVerts": 214984,
+          "oldColors": 3839,
+          "newUniqueColors": 4765,
+          "maxBboxDevPct": 0.44,
+          "compactStructure": false
+        },
+        {
+          "id": "c9_cap_iv_waterwheel_furnace_arch",
+          "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_waterwheel_furnace_arch.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 137948,
+          "newVerts": 270916,
+          "oldColors": 4364,
+          "newUniqueColors": 8089,
+          "maxBboxDevPct": 0.46,
+          "compactStructure": false
+        },
+        {
+          "id": "c9_cap_wb_spring_lyric_stage",
+          "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_spring_lyric_stage.js",
+          "oldVS": 0.08,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 136256,
+          "newVerts": 269488,
+          "oldColors": 6476,
+          "newUniqueColors": 13644,
+          "maxBboxDevPct": 0.23,
+          "compactStructure": false
+        },
+        {
+          "id": "c9_fpt_four_realms_exchange",
+          "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_four_realms_exchange.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 105320,
+          "newVerts": 156708,
+          "oldColors": 4613,
+          "newUniqueColors": 5908,
+          "maxBboxDevPct": 1.79,
+          "compactStructure": false
+        },
+        {
+          "id": "c9_fpt_waterwheel_master_smithy",
+          "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_waterwheel_master_smithy.js",
+          "oldVS": 0.1,
+          "voxelSizeMeters": 0.0625,
+          "oldVerts": 90872,
+          "newVerts": 171280,
+          "oldColors": 5554,
+          "newUniqueColors": 7136,
+          "maxBboxDevPct": 0.36,
+          "compactStructure": false
+        }
+      ]
+    }
+  ],
+  "completedWaves": 19,
+  "completedAssets": 95
+}

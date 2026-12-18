@@ -1,0 +1,83 @@
+{
+  "wave": "R1808",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c5_prem_antiquarian_vellum_bookshop",
+      "section": "B_R18",
+      "relPath": "src/content/packs/premises/r18_c5_prem_antiquarian_vellum_bookshop.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 168124,
+      "vertsLod1": 82076,
+      "uniqueColors": 4756,
+      "sizeM": [
+        9.875,
+        11.375,
+        10.5
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c9_blp_rebraced_timber_granary",
+      "section": "B_R18",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/r18_c9_blp_rebraced_timber_granary.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 140336,
+      "vertsLod1": 140336,
+      "uniqueColors": 4453,
+      "sizeM": [
+        11.75,
+        11.625,
+        9.188
+      ],
+      "bboxDevPct": 0.22,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c9_blp_reopened_hearth_smithy",
+      "section": "B_R18",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/r18_c9_blp_reopened_hearth_smithy.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 136272,
+      "vertsLod1": 64780,
+      "uniqueColors": 3516,
+      "sizeM": [
+        12.188,
+        11,
+        8.313
+      ],
+      "bboxDevPct": 0.16,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c9_blp_silk_dyehouse_branch",
+      "section": "B_R18",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/r18_c9_blp_silk_dyehouse_branch.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 105656,
+      "vertsLod1": 64480,
+      "uniqueColors": 3597,
+      "sizeM": [
+        12.313,
+        10.688,
+        10.188
+      ],
+      "bboxDevPct": 0.12,
+      "pass": true,
+      "errs": []
+    }
+  ]
+}

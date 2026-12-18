@@ -1,0 +1,31 @@
+{
+  "wave": "LAA14",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c7_homeb_drow_glowcap_waypavilion",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la22_homeb_drow_glowcap_waypavilion.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c7_homeb_drow_silk_weaving_shed",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la22_homeb_drow_silk_weaving_shed.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c7_homeb_duergar_blackstone_kiln",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la22_homeb_duergar_blackstone_kiln.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c7_homeb_duergar_rail_ore_depot",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la22_homeb_duergar_rail_ore_depot.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

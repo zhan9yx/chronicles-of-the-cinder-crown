@@ -56,6 +56,11 @@ import * as _p3Mod7 from './p3f_ironshell_creek_crab.js';
 import * as _p3Mod8 from './p3f_redshell_sea_prawn.js';
 import * as _p3Mod9 from './p3f_reedbed_grass_shrimp.js';
 import * as _p3Mod10 from './p3f_thickmeat_sea_scallop.js';
+import * as _p6fMod0 from './p6f_c7_life_bamboo_long_fishing_rod.js';
+import * as _p6fMod1 from './p6f_c7_life_bankside_landing_net.js';
+import * as _p6fMod2 from './p6f_c7_life_brassbell_shepherd_crook.js';
+import * as _p6fMod3 from './p6f_c7_life_float_bait_tackle_box.js';
+import * as _p6fMod4 from './p6f_c7_life_twinblade_wool_shears.js';
 
 export { VALID_GROWTH_STAGES };
 
@@ -709,6 +714,11 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c7_life_redshell_sea_prawn: Object.freeze({ mod: _p3Mod8, creature: true, vs: 0.0042, bounds: Object.freeze({ min: Object.freeze({ x: -0.0749, y: 0.0, z: -0.2937 }), max: Object.freeze({ x: 0.0749, y: 0.09, z: 0.2937 }) }) }),
   c7_life_reedbed_grass_shrimp: Object.freeze({ mod: _p3Mod9, creature: true, vs: 0.0058, bounds: Object.freeze({ min: Object.freeze({ x: -0.0783, y: 0.0, z: -0.2523 }), max: Object.freeze({ x: 0.0783, y: 0.1682, z: 0.2523 }) }) }),
   c7_life_thickmeat_sea_scallop: Object.freeze({ mod: _p3Mod10, creature: true, vs: 0.0085, bounds: Object.freeze({ min: Object.freeze({ x: -0.14025, y: 0.0, z: -0.136 }), max: Object.freeze({ x: 0.14025, y: 0.187, z: 0.136 }) }) }),
+  c7_life_bamboo_long_fishing_rod: Object.freeze({ mod: _p6fMod0, vs: 0.012, span: Object.freeze([112, 48, 26]), bounds: Object.freeze({ min: Object.freeze({ x: -0.642, y: 0, z: -0.078 }), max: Object.freeze({ x: 0.642, y: 0.48, z: 0.078 }) }) }),
+  c7_life_bankside_landing_net: Object.freeze({ mod: _p6fMod1, vs: 0.01, span: Object.freeze([48, 34, 112]), bounds: Object.freeze({ min: Object.freeze({ x: -0.215, y: 0, z: -0.525 }), max: Object.freeze({ x: 0.215, y: 0.28, z: 0.525 }) }) }),
+  c7_life_brassbell_shepherd_crook: Object.freeze({ mod: _p6fMod2, vs: 0.012, span: Object.freeze([39, 146, 31]), bounds: Object.freeze({ min: Object.freeze({ x: -0.174, y: 0, z: -0.15 }), max: Object.freeze({ x: 0.174, y: 1.728, z: 0.15 }) }) }),
+  c7_life_float_bait_tackle_box: Object.freeze({ mod: _p6fMod3, vs: 0.008, span: Object.freeze([58, 38, 40]), bounds: Object.freeze({ min: Object.freeze({ x: -0.204, y: 0, z: -0.132 }), max: Object.freeze({ x: 0.204, y: 0.16, z: 0.132 }) }) }),
+  c7_life_twinblade_wool_shears: Object.freeze({ mod: _p6fMod4, vs: 0.008, span: Object.freeze([46, 24, 66]), bounds: Object.freeze({ min: Object.freeze({ x: -0.148, y: 0, z: -0.224 }), max: Object.freeze({ x: 0.148, y: 0.128, z: 0.224 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

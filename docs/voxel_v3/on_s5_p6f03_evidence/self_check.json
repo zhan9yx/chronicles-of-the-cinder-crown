@@ -1,0 +1,54 @@
+{
+  "wave": "P6F03",
+  "track": "C",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c9_har_brass_spice_mortar_mill",
+      "relPath": "src/content/packs/flora/rare_crops_orchards_and_crafts/p6f_c9_har_brass_spice_mortar_mill.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 30796,
+      "lod1Verts": 8656,
+      "colors": 2828,
+      "minY": 0
+    },
+    {
+      "id": "c11_col_marble_dualtone_chess",
+      "relPath": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p6f_c11_col_marble_dualtone_chess.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 21100,
+      "lod1Verts": 5240,
+      "colors": 1565,
+      "minY": 0
+    },
+    {
+      "id": "c11_col_tavern_wood_siege_game",
+      "relPath": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p6f_c11_col_tavern_wood_siege_game.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 15272,
+      "lod1Verts": 5408,
+      "colors": 1340,
+      "minY": 0
+    },
+    {
+      "id": "c11_col_bonecarved_backgammon",
+      "relPath": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p6f_c11_col_bonecarved_backgammon.js",
+      "track": "C",
+      "ok": true,
+      "errors": [],
+      "lod0Verts": 9256,
+      "lod1Verts": 3776,
+      "colors": 1169,
+      "minY": 0
+    }
+  ]
+}

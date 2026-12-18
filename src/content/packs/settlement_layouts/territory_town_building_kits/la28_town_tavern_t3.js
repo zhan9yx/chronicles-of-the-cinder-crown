@@ -29,7 +29,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_tavern_t3';
@@ -85,19 +85,19 @@ const PAL = Object.freeze({
   roofMain: 0x8f4332,
   roofAlt: 0x733325,
   roofSlate: 0x435361,
-  chimneyBrick: 0x8a4738,
+  chimneyBrick: paint('ashlar', 0x8a4738),
   chimneyBrickAlt: 0x6e372b,
-  shutterBlue: 0x355369,
+  shutterBlue: paint('timber', 0x355369),
   bannerCrimson: 0x9c2f36,
   bannerGold: 0xe8c468,
   bannerCream: 0xebe3d1,
   metalIron: 0x353b45,
-  metalBronze: 0xc99c47,
-  goldWheat: 0xf0c243,
+  metalBronze: paint('metal', 0xc99c47),
+  goldWheat: paint('metal', 0xf0c243),
   windowGlow: 0xffcc70,
   hearthGlow: 0xff6624,
-  quiltBlue: 0x3a5d75,
-  quiltCrimson: 0x99353c,
+  quiltBlue: paint('silk', 0x3a5d75),
+  quiltCrimson: paint('silk', 0x99353c),
 });
 
 function toLocalX(gx) {

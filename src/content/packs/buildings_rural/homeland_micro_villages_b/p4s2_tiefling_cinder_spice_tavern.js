@@ -1,20 +1,21 @@
 /**
  * @file src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_tiefling_cinder_spice_tavern.js
- * Phase 4 Wave P4B23 (Seat neon02) Building Asset Upgrade:
+ * Phase 4 Wave P4B23 + Unified Variant B 0.0625m In-Place Sculpting Upgrade:
  * `c7_homeb_tiefling_cinder_spice_tavern` - 灰烬茶酒肆 (Tiefling Cinder-Spice Tea Tavern).
  *
  * Tiefling Cindervein Two-Story Hospitality Architecture & Interactive Upgrades:
- *  - Solid cinder-basalt plinth grounded continuously at `y = 0` (`10.2m x 8.0m`, `VS = 0.1m`,
- *    front `+Z` colonnade porch), iron-framed terracotta walls, stepped basalt buttresses,
- *    cantilevered 2F iron viewing balcony, and horned obsidian-tile hip roof crowned by a
- *    warm-lit stained-glass lantern cupola (`12` `glassPanes`, `emissive_glow` 4x4x4 beacon).
+ *  - Solid cinder-basalt plinth grounded continuously at `y = 0` (`VS = 0.0625m`,
+ *    front `+Z` colonnade porch), iron-framed terracotta walls, `steppedPier` basalt buttresses,
+ *    cantilevered 2F iron viewing balcony with diagonal knee braces, and horned obsidian-tile hip
+ *    roof with exposed eave rafters crowned by a warm-lit stained-glass lantern cupola (`12`
+ *    `glassPanes`, `emissive_glow` beacon).
  *  - Walkable 2-story interior linked by a continuous 6-connected oak staircase: ground-floor
  *    cinder-spice bar counter with gleaming brass tea samovar, 16-slot spice & vintage chest,
- *    west charcoal spice-grilling hearth (`emissive_glow` 3x3x3 ember bed + 9.6m iron-banded
- *    horned chimney), and upper guest divan room opening onto the 2F viewing balcony.
- *  - Front pointed-arch portal crowned by a glowing ember-chalice rune lintel (`emissive_rune`
- *    4x2x2), 6 crimson-and-gold tavern drapes & banners (`clothParts`, `pin: 'top'`), and an
- *    east-terrace dry-masonry stone cup-rinse & spice-water basin (`waterLayout` v2 pool +
+ *    west charcoal spice-grilling hearth (`emissive_glow` ember bed + iron-banded horned chimney),
+ *    and upper guest divan room opening onto the 2F viewing balcony.
+ *  - Front pointed-arch portal (`archRing`) crowned by a glowing ember-chalice rune lintel
+ *    (`emissive_rune`), 6 crimson-and-gold tavern drapes & banners (`clothParts`, `pin: 'top'`),
+ *    and an east-terrace dry-masonry stone cup-rinse & spice-water basin (`waterLayout` v2 pool +
  *    brass wall spigot `pour` flow; zero static water voxels).
  *  - Three separable kinetic sub-meshes (`localMinY = 0`, zero double-offset): operable
  *    `tavern_front_door` (`actuator`+`rotate`), swaying glowing ember-chalice signboard
@@ -30,32 +31,40 @@ import {
   grid,
   paint,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  archRing,
+  steppedPier,
+  wallFrame,
+} from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_homeb_tiefling_cinder_spice_tavern';
 
-const VS = 0.1; // 0.10m per voxel
-const W = 122;
-const H = 108;
-const D = 100;
+const S = 1.6;
+const sc = (v) => Math.round(v * S);
 
-const HX0 = 18;
-const HX1 = 103;
-const HZ0 = 16;
-const HZ1 = 68;
-const MID_X = 61;
+const VS = 0.0625; // 1/16m (6.25cm) per voxel
+const W = 195;
+const H = 173;
+const D = 160;
 
-const FLOOR1_Y = 4; // 0.4m basalt plinth top
-const FLOOR2_Y = 34; // 3.4m second floor & balcony deck
-const PLATE_Y = 62; // 6.2m roof eave plate
+const HX0 = 29;
+const HX1 = 165;
+const HZ0 = 26;
+const HZ1 = 109;
+const MID_X = 98;
+
+const FLOOR1_Y = 6;  // 0.375m basalt plinth top
+const FLOOR2_Y = 54; // 3.375m second floor & balcony deck
+const PLATE_Y = 99;  // 6.1875m roof eave plate
 
 // East-terrace dry-masonry cup-rinse & spice-water stone basin (waterLayout v2)
-const BASIN_X0 = 88;
-const BASIN_X1 = 105;
-const BASIN_Z0 = 71;
-const BASIN_Z1 = 82;
-const BASIN_FLOOR_Y = 3;
-const BASIN_LEVEL_Y = 7.5;
-const BASIN_RIM_Y = 11;
+const BASIN_X0 = 141;
+const BASIN_X1 = 168;
+const BASIN_Z0 = 114;
+const BASIN_Z1 = 131;
+const BASIN_FLOOR_Y = 5;
+const BASIN_LEVEL_Y = 12;
+const BASIN_RIM_Y = 18;
 
 const DOOR_NODE = 'tavern_front_door';
 const SIGN_NODE = 'tavern_chalice_sign';
@@ -260,10 +269,14 @@ export const atomicSpec = Object.freeze({
 // ---------------------------------------------------------------------------
 
 function makePalette() {
+  const qPaint = (surface, hex) => {
+    const fn = paint(surface, hex);
+    return (x, y, z) => fn(x >> 1, y >> 1, z >> 1);
+  };
   return {
     // Cinder-basalt foundation & terracotta masonry
-    cinderBase: paint('ashlar', 0x382e30),
-    cinderDark: paint('ashlar', 0x292123),
+    cinderBase: qPaint('ashlar', 0x382e30),
+    cinderDark: qPaint('ashlar', 0x292123),
     quoinPlum: paint('ashlar', 0x664b4e),
     terracotta: paint('plaster', 0xc99f87),
     terracottaAlt: paint('plaster', 0xa87e68),
@@ -271,14 +284,14 @@ function makePalette() {
     // Dark iron-framed timber, floor tiles & crimson accents
     ironDark: paint('metal', 0x211f26),
     timberEbony: paint('timber', 0x30292e),
-    floorWarm: paint('timber', 0x8c6552),
+    floorWarm: qPaint('timber', 0x8c6552),
     floorDeep: paint('timber', 0x6b4c3d),
     crimsonTrim: paint('plaster', 0x992b36),
     shutterWine: paint('timber', 0x732932),
 
     // Horned obsidian-tile roof & brass tea samovar
-    roofObsidian: paint('tile', 0x2c2a32),
-    roofAlt: paint('tile', 0x3d3a45),
+    roofObsidian: qPaint('tile', 0x2c2a32),
+    roofAlt: qPaint('tile', 0x3d3a45),
     ridgeCrimson: paint('tile', 0xad3b42),
     brassGold: paint('metal', 0xe6ad45),
     creamSilk: paint('plaster', 0xf0cf8d),
@@ -327,258 +340,336 @@ function measureOccupied(g) {
 }
 
 // ---------------------------------------------------------------------------
-// Main Tiefling Cinder-Spice Tavern Sculptor
+// Main Tiefling Cinder-Spice Tavern Sculptor (0.0625m Variant B)
 // ---------------------------------------------------------------------------
 
 function buildTavernGrid(p) {
   const g = grid(W, H, D, VS);
 
-  // 1. Solid cinder-basalt plinth grounded at y = 0..4
-  g.box(10, 0, 10, 111, 2, 89, p.cinderDark);
-  g.box(12, 3, 12, 109, FLOOR1_Y, 87, p.cinderBase);
-  g.box(HX0 + 3, FLOOR1_Y, HZ0 + 3, HX1 - 3, FLOOR1_Y, HZ1 - 3, p.floorWarm);
+  // 1. Solid cinder-basalt plinth grounded at y = 0..FLOOR1_Y
+  g.box(sc(10), 0, sc(10), sc(111), 3, sc(89), p.cinderDark);
+  g.box(sc(12), 4, sc(12), sc(109), FLOOR1_Y, sc(87), p.cinderBase);
+  g.box(HX0 + 5, FLOOR1_Y, HZ0 + 5, HX1 - 5, FLOOR1_Y, HZ1 - 5, p.floorWarm);
   // Front basalt steps (+Z)
-  g.box(44, 0, 88, 77, 1, 91, p.quoinPlum);
-  g.box(46, 2, 86, 75, 3, 89, p.quoinPlum);
+  g.box(sc(44), 0, sc(88), sc(77), 2, sc(91), p.quoinPlum);
+  g.box(sc(46), 3, sc(86), sc(75), 5, sc(89), p.quoinPlum);
 
-  // 2. Two-Story Iron-Framed Terracotta Walls (x = 18..103, z = 16..68, y = 5..62)
+  // 2. Two-Story Iron-Framed Terracotta Walls
   g.box(HX0, FLOOR1_Y + 1, HZ0, HX1, FLOOR2_Y - 1, HZ1, p.terracottaAlt);
   g.box(HX0, FLOOR2_Y, HZ0, HX1, PLATE_Y, HZ1, p.terracotta);
-  g.clearBox(HX0 + 4, FLOOR1_Y + 1, HZ0 + 4, HX1 - 4, PLATE_Y - 1, HZ1 - 4);
+  g.clearBox(HX0 + 6, FLOOR1_Y + 1, HZ0 + 6, HX1 - 6, PLATE_Y - 2, HZ1 - 6);
 
-  // Exterior belt course at FLOOR2_Y (y = 33..35)
-  g.box(HX0 - 1, FLOOR2_Y - 1, HZ0 - 1, HX1 + 1, FLOOR2_Y + 1, HZ0, p.ironDark);
-  g.box(HX0 - 1, FLOOR2_Y - 1, HZ1, HX1 + 1, FLOOR2_Y + 1, HZ1 + 1, p.ironDark);
-  g.box(HX0 - 1, FLOOR2_Y - 1, HZ0 - 1, HX0, FLOOR2_Y + 1, HZ1 + 1, p.ironDark);
-  g.box(HX1, FLOOR2_Y - 1, HZ0 - 1, HX1 + 1, FLOOR2_Y + 1, HZ1 + 1, p.ironDark);
+  // Exterior belt course at FLOOR2_Y
+  g.box(HX0 - 2, FLOOR2_Y - 2, HZ0 - 2, HX1 + 2, FLOOR2_Y + 1, HZ0, p.ironDark);
+  g.box(HX0 - 2, FLOOR2_Y - 2, HZ1, HX1 + 2, FLOOR2_Y + 1, HZ1 + 2, p.ironDark);
+  g.box(HX0 - 2, FLOOR2_Y - 2, HZ0 - 2, HX0, FLOOR2_Y + 1, HZ1 + 2, p.ironDark);
+  g.box(HX1, FLOOR2_Y - 2, HZ0 - 2, HX1 + 2, FLOOR2_Y + 1, HZ1 + 2, p.ironDark);
 
-  // Second story warm timber floor (y = 33..34) with stairwell opening at north-east
-  g.box(HX0 + 4, FLOOR2_Y - 1, HZ0 + 4, HX1 - 4, FLOOR2_Y, HZ1 - 4, p.floorWarm);
-  for (let jx = HX0 + 8; jx <= HX1 - 8; jx += 8) {
-    g.box(jx, FLOOR2_Y - 2, HZ0 + 4, jx + 1, FLOOR2_Y - 2, HZ1 - 4, p.timberEbony);
+  // Second story warm timber floor with stairwell opening at north-east
+  g.box(HX0 + 6, FLOOR2_Y - 2, HZ0 + 6, HX1 - 6, FLOOR2_Y, HZ1 - 6, p.floorWarm);
+  for (let jx = HX0 + 12; jx <= HX1 - 12; jx += 13) {
+    g.box(jx, FLOOR2_Y - 3, HZ0 + 6, jx + 2, FLOOR2_Y - 3, HZ1 - 6, p.timberEbony);
   }
-  g.clearBox(64, FLOOR2_Y - 2, HZ0 + 4, 95, FLOOR2_Y, HZ0 + 11);
+  g.clearBox(sc(64), FLOOR2_Y - 3, HZ0 + 6, sc(95), FLOOR2_Y, HZ0 + 18);
 
-  // Stepped corner basalt-and-iron buttresses
+  // ArchitecturalRelief: stepped corner & central basalt buttresses on all 4 facades
+  const frontStamp = wallFrame(g, 'front', HZ1);
+  const rearStamp = wallFrame(g, 'rear', HZ0);
+  const westStamp = wallFrame(g, 'left', HX0);
+  const eastStamp = wallFrame(g, 'right', HX1);
+  steppedPier(rearStamp, { center: MID_X, base: 0, spring: 48, half: 4, stone: p.cinderBase, trim: p.quoinPlum });
+  steppedPier(frontStamp, { center: HX0 + 4, base: 0, spring: 36, half: 3, stone: p.cinderBase, trim: p.quoinPlum });
+  steppedPier(frontStamp, { center: HX1 - 4, base: 0, spring: 36, half: 3, stone: p.cinderBase, trim: p.quoinPlum });
+  steppedPier(rearStamp, { center: HX0 + 4, base: 0, spring: 36, half: 3, stone: p.cinderBase, trim: p.quoinPlum });
+  steppedPier(rearStamp, { center: HX1 - 4, base: 0, spring: 36, half: 3, stone: p.cinderBase, trim: p.quoinPlum });
+  steppedPier(eastStamp, { center: HZ0 + 12, base: 0, spring: 32, half: 2, stone: p.cinderBase, trim: p.quoinPlum });
+  steppedPier(eastStamp, { center: HZ1 - 12, base: 0, spring: 32, half: 2, stone: p.cinderBase, trim: p.quoinPlum });
+
+  // Stepped corner basalt-and-iron buttresses with brass rivets
   const corners = [
-    [HX0 - 2, HZ0 - 2],
-    [HX1 - 3, HZ0 - 2],
-    [HX0 - 2, HZ1 - 3],
-    [HX1 - 3, HZ1 - 3],
+    [HX0 - 3, HZ0 - 3],
+    [HX1 - 5, HZ0 - 3],
+    [HX0 - 3, HZ1 - 5],
+    [HX1 - 5, HZ1 - 5],
   ];
   for (const [cx, cz] of corners) {
-    g.box(cx, 0, cz, cx + 5, 22, cz + 5, p.cinderBase);
-    g.box(cx + 1, 23, cz + 1, cx + 4, PLATE_Y, cz + 4, p.quoinPlum);
-    for (const ry of [12, 26, 44, 58]) {
-      g.box(cx, ry, cz, cx + 5, ry + 1, cz + 5, p.ironDark);
-      g.set(cx, ry, cz, p.brassGold);
-      g.set(cx + 5, ry, cz + 5, p.brassGold);
+    g.box(cx, 0, cz, cx + 8, 35, cz + 8, p.cinderBase);
+    g.box(cx + 2, 36, cz + 2, cx + 6, PLATE_Y, cz + 6, p.quoinPlum);
+    for (const ry of [sc(12), sc(26), sc(44), sc(58)]) {
+      g.box(cx, ry, cz, cx + 8, ry + 2, cz + 8, p.ironDark);
+      g.box(cx, ry, cz, cx + 1, ry + 1, cz + 1, p.brassGold);
+      g.box(cx + 7, ry, cz + 7, cx + 8, ry + 1, cz + 8, p.brassGold);
     }
   }
-  // Rear central buttress pier (-Z)
-  g.box(MID_X - 3, 0, HZ0 - 3, MID_X + 3, 30, HZ0, p.cinderBase);
-  g.box(MID_X - 2, 31, HZ0 - 2, MID_X + 2, PLATE_Y - 3, HZ0, p.quoinPlum);
+  // Upper rear central buttress shaft
+  g.box(MID_X - 3, 49, HZ0 - 3, MID_X + 3, PLATE_Y - 5, HZ0, p.quoinPlum);
 
-  // 3. Front (+Z) Pointed-Arch Portal, 2F Iron Viewing Balcony & Colonnade Porch
-  // Ground portal clear opening (x = 53..68, y = 5..27)
-  g.clearBox(53, FLOOR1_Y + 1, HZ1 - 3, 68, FLOOR1_Y + 23, HZ1 + 1);
-  g.box(50, FLOOR1_Y + 1, HZ1 - 2, 52, FLOOR1_Y + 25, HZ1 + 1, p.quoinPlum);
-  g.box(69, FLOOR1_Y + 1, HZ1 - 2, 71, FLOOR1_Y + 25, HZ1 + 1, p.quoinPlum);
-  g.box(50, FLOOR1_Y + 24, HZ1 - 2, 71, FLOOR1_Y + 28, HZ1 + 1, p.ironDark);
-  // Glowing ember-chalice rune inlay centered in portal lintel (4x2x2 emissive_rune, 6-connected)
-  g.box(59, FLOOR1_Y + 25, HZ1, 62, FLOOR1_Y + 26, HZ1 + 1, p.runeCrimson, 'emissive_rune');
+  // 3. Front (+Z) Pointed-Arch Portal (`archRing`), 2F Iron Viewing Balcony & Colonnade Porch
+  const P_X0 = sc(53); // 85
+  const P_X1 = sc(68); // 109
+  const P_TOP = FLOOR1_Y + sc(23); // 43
+  g.clearBox(P_X0, FLOOR1_Y + 1, HZ1 - 5, P_X1, P_TOP, HZ1 + 3);
+  g.box(P_X0 - 4, FLOOR1_Y + 1, HZ1 - 3, P_X0 - 1, P_TOP + 3, HZ1 + 2, p.quoinPlum);
+  g.box(P_X1 + 1, FLOOR1_Y + 1, HZ1 - 3, P_X1 + 4, P_TOP + 3, HZ1 + 2, p.quoinPlum);
+  archRing(frontStamp, {
+    center: MID_X,
+    spring: P_TOP - 8,
+    radius: 13,
+    thickness: 3,
+    depth: 3,
+    stone: p.ironDark,
+    joint: p.quoinPlum,
+    key: p.brassGold,
+  });
+  g.clearBox(P_X0, FLOOR1_Y + 1, HZ1 - 5, P_X1, P_TOP, HZ1 + 3);
+  // Glowing ember-chalice rune inlay centered in portal lintel (`emissive_rune`, 6-connected)
+  g.box(MID_X - 3, P_TOP + 2, HZ1, MID_X + 3, P_TOP + 5, HZ1 + 2, p.runeCrimson, 'emissive_rune');
 
-  // 2F Balcony doorway opening (x = 55..66, y = 35..54)
-  g.clearBox(55, FLOOR2_Y + 1, HZ1 - 3, 66, FLOOR2_Y + 20, HZ1 + 1);
-  g.box(53, FLOOR2_Y + 21, HZ1 - 2, 68, FLOOR2_Y + 22, HZ1 + 1, p.crimsonTrim);
+  // 2F Balcony doorway opening with `archRing`
+  const B_X0 = sc(55); // 88
+  const B_X1 = sc(66); // 106
+  const B_TOP = FLOOR2_Y + sc(20); // 86
+  g.clearBox(B_X0, FLOOR2_Y + 1, HZ1 - 5, B_X1, B_TOP, HZ1 + 3);
+  archRing(frontStamp, {
+    center: MID_X,
+    spring: B_TOP - 6,
+    radius: 10,
+    thickness: 2,
+    depth: 2,
+    stone: p.crimsonTrim,
+    joint: p.ironDark,
+    key: p.brassGold,
+  });
+  g.clearBox(B_X0, FLOOR2_Y + 1, HZ1 - 5, B_X1, B_TOP, HZ1 + 3);
 
   // Four grounded porch colonnade columns supporting cantilevered 2F viewing balcony
-  for (const px of [36, 51, 69, 84]) {
-    g.box(px, FLOOR1_Y + 1, 77, px + 3, FLOOR1_Y + 9, 80, p.quoinPlum);
-    g.box(px + 1, FLOOR1_Y + 10, 78, px + 2, FLOOR2_Y - 1, 79, p.timberEbony);
-    g.box(px, FLOOR1_Y + 9, 77, px + 3, FLOOR1_Y + 9, 80, p.brassGold);
-    g.box(px, FLOOR2_Y - 2, 77, px + 3, FLOOR2_Y - 1, 80, p.crimsonTrim);
+  const BALC_Z1 = sc(81); // 130
+  for (const px of [sc(36), sc(51), sc(69), sc(84)]) {
+    g.box(px, FLOOR1_Y + 1, sc(77), px + 5, FLOOR1_Y + 14, sc(80), p.quoinPlum);
+    g.box(px + 1, FLOOR1_Y + 15, sc(78), px + 4, FLOOR2_Y - 2, sc(79) + 1, p.timberEbony);
+    g.box(px, FLOOR1_Y + 14, sc(77), px + 5, FLOOR1_Y + 15, sc(80), p.brassGold);
+    g.box(px, FLOOR2_Y - 3, sc(77), px + 5, FLOOR2_Y - 1, sc(80), p.crimsonTrim);
+    // Diagonal forged-iron knee braces under balcony deck
+    g.box(px - 3, FLOOR2_Y - 7, sc(78), px, FLOOR2_Y - 4, sc(79), p.ironDark);
+    g.box(px + 5, FLOOR2_Y - 7, sc(78), px + 8, FLOOR2_Y - 4, sc(79), p.ironDark);
   }
-  // 2F Viewing Balcony solid deck (x = 34..87, z = 69..81, y = 33..34)
-  g.box(34, FLOOR2_Y - 1, HZ1 + 1, 87, FLOOR2_Y, 81, p.floorDeep);
-  g.box(34, FLOOR2_Y - 1, 80, 87, FLOOR2_Y, 81, p.ironDark);
-  // Forged-iron & crimson balcony balustrade (y = 35..43, grounded on y = 34)
-  g.box(34, FLOOR2_Y + 1, 80, 87, FLOOR2_Y + 2, 81, p.ironDark);
-  g.box(34, FLOOR2_Y + 8, 80, 87, FLOOR2_Y + 9, 81, p.crimsonTrim);
-  for (let bx = 35; bx <= 86; bx += 4) {
-    g.box(bx, FLOOR2_Y + 2, 80, bx + 1, FLOOR2_Y + 8, 81, p.ironDark);
+  // 2F Viewing Balcony solid deck
+  g.box(sc(34), FLOOR2_Y - 2, HZ1 + 1, sc(87), FLOOR2_Y, BALC_Z1, p.floorDeep);
+  g.box(sc(34), FLOOR2_Y - 2, BALC_Z1 - 2, sc(87), FLOOR2_Y, BALC_Z1, p.ironDark);
+  // Forged-iron & crimson balcony balustrade
+  g.box(sc(34), FLOOR2_Y + 1, BALC_Z1 - 2, sc(87), FLOOR2_Y + 3, BALC_Z1, p.ironDark);
+  g.box(sc(34), FLOOR2_Y + 13, BALC_Z1 - 2, sc(87), FLOOR2_Y + 14, BALC_Z1, p.crimsonTrim);
+  for (let bx = sc(35); bx <= sc(86); bx += 6) {
+    g.box(bx, FLOOR2_Y + 3, BALC_Z1 - 2, bx + 2, FLOOR2_Y + 13, BALC_Z1, p.ironDark);
   }
-  g.box(34, FLOOR2_Y + 1, HZ1 + 1, 35, FLOOR2_Y + 9, 80, p.ironDark);
-  g.box(86, FLOOR2_Y + 1, HZ1 + 1, 87, FLOOR2_Y + 9, 80, p.ironDark);
+  g.box(sc(34), FLOOR2_Y + 1, HZ1 + 1, sc(35), FLOOR2_Y + 14, BALC_Z1 - 1, p.ironDark);
+  g.box(sc(86), FLOOR2_Y + 1, HZ1 + 1, sc(87), FLOOR2_Y + 14, BALC_Z1 - 1, p.ironDark);
 
-  // Projecting iron sign bracket at front-west balcony corner (x = 33) for oscillating chalice sign
-  g.box(32, FLOOR2_Y - 2, 79, 34, FLOOR2_Y - 1, 85, p.ironDark);
+  // Projecting iron sign bracket at front-west balcony corner
+  g.box(sc(32), FLOOR2_Y - 3, sc(79), sc(34), FLOOR2_Y - 1, sc(85), p.ironDark);
 
   // Porch terrace brass samovar stand & fire-wine terracotta casks (west front apron)
-  g.box(22, FLOOR1_Y + 1, 72, 32, FLOOR1_Y + 7, 79, p.floorDeep);
-  g.box(25, FLOOR1_Y + 8, 74, 29, FLOOR1_Y + 13, 77, p.brassGold); // brass tea samovar
-  g.box(26, FLOOR1_Y + 14, 75, 28, FLOOR1_Y + 15, 76, p.crimsonTrim);
-  g.box(38, FLOOR1_Y + 1, 71, 43, FLOOR1_Y + 7, 75, p.shutterWine); // wine cask
+  g.box(sc(22), FLOOR1_Y + 1, sc(72), sc(32), FLOOR1_Y + 11, sc(79), p.floorDeep);
+  g.box(sc(25), FLOOR1_Y + 12, sc(74), sc(29), FLOOR1_Y + 21, sc(77), p.brassGold);
+  g.box(sc(26), FLOOR1_Y + 22, sc(75), sc(28), FLOOR1_Y + 24, sc(76), p.crimsonTrim);
+  g.box(sc(38), FLOOR1_Y + 1, sc(71), sc(43), FLOOR1_Y + 11, sc(75), p.shutterWine);
 
   // Menu board beside front portal
-  g.box(40, 15, HZ1 + 1, 46, 24, HZ1 + 1, p.timberEbony);
-  g.box(41, 16, HZ1 + 1, 45, 23, HZ1 + 1, p.creamSilk);
+  g.box(sc(40), sc(15), HZ1 + 1, sc(46), sc(24), HZ1 + 2, p.timberEbony);
+  g.box(sc(41), sc(16), HZ1 + 2, sc(45), sc(23), HZ1 + 2, p.creamSilk);
 
-  // 4. Stained-Glass Windows on All 4 Facades (paired with glassPanes)
+  // 4. Stained-Glass Windows on All 4 Facades with Deep Sills, Mullions & Arch Hoods
   const cutWindow = (x0, y0, z0, x1, y1, z1, axis) => {
     g.clearBox(x0, y0, z0, x1, y1, z1);
     if (axis === 'z' || axis === '-z') {
       const zf = axis === 'z' ? z1 : z0;
-      g.box(x0 - 1, y0 - 1, zf - 1, x1 + 1, y0 - 1, zf + 1, p.quoinPlum);
-      g.box(x0 - 1, y1 + 1, zf - 1, x1 + 1, y1 + 1, zf + 1, p.crimsonTrim);
+      g.box(x0 - 2, y0 - 2, zf - 2, x1 + 2, y0 - 1, zf + 2, p.quoinPlum);
+      g.box(x0 - 2, y1 + 1, zf - 2, x1 + 2, y1 + 2, zf + 2, p.crimsonTrim);
+      g.box(x0 - 2, y0, zf - 1, x0 - 1, y1, zf + 1, p.ironDark);
+      g.box(x1 + 1, y0, zf - 1, x1 + 2, y1, zf + 1, p.ironDark);
       const mx = Math.floor((x0 + x1) * 0.5);
-      g.box(mx, y0, zf, mx, y1, zf, p.ironDark);
+      const my = Math.floor((y0 + y1) * 0.5);
+      g.box(mx, y0, zf, mx + 1, y1, zf, p.ironDark);
+      g.box(x0, my, zf, x1, my, zf, p.ironDark);
+      const st = axis === 'z' ? frontStamp : rearStamp;
+      archRing(st, {
+        center: mx,
+        spring: y1 - 2,
+        radius: Math.max(5, Math.floor((x1 - x0) * 0.5) + 1),
+        thickness: 2,
+        depth: 2,
+        stone: p.quoinPlum,
+        joint: p.ironDark,
+        key: p.brassGold,
+      });
     } else {
       const xf = axis === 'x' ? x1 : x0;
-      g.box(xf - 1, y0 - 1, z0 - 1, xf + 1, y0 - 1, z1 + 1, p.quoinPlum);
-      g.box(xf - 1, y1 + 1, z0 - 1, xf + 1, y1 + 1, z1 + 1, p.crimsonTrim);
+      g.box(xf - 2, y0 - 2, z0 - 2, xf + 2, y0 - 1, z1 + 2, p.quoinPlum);
+      g.box(xf - 2, y1 + 1, z0 - 2, xf + 2, y1 + 2, z1 + 2, p.crimsonTrim);
+      g.box(xf - 1, y0, z0 - 2, xf + 1, y1, z0 - 1, p.ironDark);
+      g.box(xf - 1, y0, z1 + 1, xf + 1, y1, z1 + 2, p.ironDark);
       const mz = Math.floor((z0 + z1) * 0.5);
-      g.box(xf, y0, mz, xf, y1, mz, p.ironDark);
+      const my = Math.floor((y0 + y1) * 0.5);
+      g.box(xf, y0, mz, xf, y1, mz + 1, p.ironDark);
+      g.box(xf, my, z0, xf, my, z1, p.ironDark);
+      const st = axis === 'x' ? eastStamp : westStamp;
+      archRing(st, {
+        center: mz,
+        spring: y1 - 2,
+        radius: Math.max(5, Math.floor((z1 - z0) * 0.5) + 1),
+        thickness: 2,
+        depth: 2,
+        stone: p.quoinPlum,
+        joint: p.ironDark,
+        key: p.brassGold,
+      });
     }
   };
-  cutWindow(26, 13, HZ1 - 3, 34, 24, HZ1, 'z');
-  cutWindow(87, 13, HZ1 - 3, 95, 24, HZ1, 'z');
-  cutWindow(26, 43, HZ1 - 3, 34, 54, HZ1, 'z');
-  cutWindow(87, 43, HZ1 - 3, 95, 54, HZ1, 'z');
-  cutWindow(30, 43, HZ0, 38, 54, HZ0 + 3, '-z');
-  cutWindow(83, 43, HZ0, 91, 54, HZ0 + 3, '-z');
-  cutWindow(HX0, 43, 22, HX0 + 3, 54, 30, '-x');
-  cutWindow(HX1 - 3, 13, 37, HX1, 24, 46, 'x');
-  cutWindow(HX1 - 3, 43, 37, HX1, 54, 46, 'x');
+  cutWindow(sc(26), sc(13), HZ1 - 5, sc(34), sc(24), HZ1, 'z');
+  cutWindow(sc(87), sc(13), HZ1 - 5, sc(95), sc(24), HZ1, 'z');
+  cutWindow(sc(26), sc(43), HZ1 - 5, sc(34), sc(54), HZ1, 'z');
+  cutWindow(sc(87), sc(43), HZ1 - 5, sc(95), sc(54), HZ1, 'z');
+  cutWindow(sc(30), sc(43), HZ0, sc(38), sc(54), HZ0 + 5, '-z');
+  cutWindow(sc(83), sc(43), HZ0, sc(91), sc(54), HZ0 + 5, '-z');
+  cutWindow(HX0, sc(43), sc(22), HX0 + 5, sc(54), sc(30), '-x');
+  cutWindow(HX1 - 5, sc(13), sc(37), HX1, sc(24), sc(46), 'x');
+  cutWindow(HX1 - 5, sc(43), sc(37), HX1, sc(54), sc(46), 'x');
 
-  // 5. Horned Obsidian-Tile Hip Roof (y = 62..82) & Glazed Lantern Cupola (y = 80..95)
-  for (let step = 0; step <= 20; step += 1) {
+  // 5. Horned Obsidian-Tile Hip Roof & Glazed Lantern Cupola
+  const hipSteps = sc(20); // 32
+  for (let step = 0; step <= hipSteps; step += 1) {
     const ry = PLATE_Y + step;
-    const rx0 = HX0 - 2 + Math.min(28, step);
-    const rx1 = HX1 + 2 - Math.min(28, step);
-    const rz0 = HZ0 - 2 + step;
-    const rz1 = HZ1 + 2 - step;
+    const rx0 = HX0 - 3 + Math.min(45, step);
+    const rx1 = HX1 + 3 - Math.min(45, step);
+    const rz0 = HZ0 - 3 + step;
+    const rz1 = HZ1 + 3 - step;
     if (rx0 <= rx1 && rz0 <= rz1) {
-      const col = step % 2 === 0 ? p.roofObsidian : p.roofAlt;
-      g.box(rx0, ry, rz0, rx1, ry, Math.min(rz0 + 3, rz1), col);
-      g.box(rx0, ry, Math.max(rz1 - 3, rz0), rx1, ry, rz1, col);
-      g.box(rx0, ry, rz0, Math.min(rx0 + 3, rx1), ry, rz1, col);
-      g.box(Math.max(rx1 - 3, rx0), ry, rz0, rx1, ry, rz1, col);
+      const col = step % 3 === 0 ? p.roofObsidian : p.roofAlt;
+      g.box(rx0, ry, rz0, rx1, ry, Math.min(rz0 + 4, rz1), col);
+      g.box(rx0, ry, Math.max(rz1 - 4, rz0), rx1, ry, rz1, col);
+      g.box(rx0, ry, rz0, Math.min(rx0 + 4, rx1), ry, rz1, col);
+      g.box(Math.max(rx1 - 4, rx0), ry, rz0, rx1, ry, rz1, col);
     }
   }
-  // Upturned horned iron-and-crimson roof corner kicks (6-connected to roof corners)
-  for (const [kx, kz] of [[HX0 - 2, HZ0 - 2], [HX1 + 2, HZ0 - 2], [HX0 - 2, HZ1 + 2], [HX1 + 2, HZ1 + 2]]) {
-    g.box(kx - 1, PLATE_Y, kz - 1, kx + 1, PLATE_Y + 3, kz + 1, p.ridgeCrimson);
-    g.box(kx, PLATE_Y + 4, kz, kx, PLATE_Y + 5, kz, p.brassGold);
+  // Exposed ebony eave rafter tails around hip roof overhang
+  for (let rx = HX0; rx <= HX1; rx += 14) {
+    g.box(rx, PLATE_Y - 2, HZ0 - 3, rx + 2, PLATE_Y - 1, HZ0, p.timberEbony);
+    g.box(rx, PLATE_Y - 2, HZ1, rx + 2, PLATE_Y - 1, HZ1 + 3, p.timberEbony);
   }
-  // Glazed Lantern Cupola seated solidly onto the hipped roof top (x = 51..70, z = 34..50, y = 80..95)
-  g.box(51, 80, 34, 70, 82, 50, p.ironDark);
-  g.box(52, 83, 35, 69, 90, 49, p.ridgeCrimson);
-  g.clearBox(54, 83, 37, 67, 89, 47);
-  // Cupola stained-glass window openings on all 4 sides
-  g.clearBox(57, 84, 47, 64, 88, 49);
-  g.clearBox(57, 84, 35, 64, 88, 37);
-  g.clearBox(52, 84, 40, 54, 88, 44);
-  g.clearBox(67, 84, 40, 69, 88, 44);
-  // 4x4x4 glowing warm cupola beacon seated on y = 82 floor (emissive_glow, 6-connected)
-  g.box(59, 83, 40, 62, 86, 43, p.lanternGlow, 'emissive_glow');
-  // Cupola pyramidal spire cap
-  g.box(50, 90, 33, 71, 91, 51, p.roofObsidian);
-  g.box(53, 92, 36, 68, 92, 48, p.roofAlt);
-  g.box(56, 93, 39, 65, 93, 45, p.ridgeCrimson);
-  g.box(59, 94, 41, 62, 95, 43, p.brassGold);
+  // Upturned horned iron-and-crimson roof corner kicks
+  for (const [kx, kz] of [[HX0 - 3, HZ0 - 3], [HX1 + 3, HZ0 - 3], [HX0 - 3, HZ1 + 3], [HX1 + 3, HZ1 + 3]]) {
+    g.box(kx - 2, PLATE_Y, kz - 2, kx + 2, PLATE_Y + 5, kz + 2, p.ridgeCrimson);
+    g.box(kx - 1, PLATE_Y + 6, kz - 1, kx + 1, PLATE_Y + 8, kz + 1, p.brassGold);
+  }
 
-  // 6. West (-X) Charcoal Spice-Grilling Hearth & Tall Horned Chimney Stack (y = 0..96)
-  g.box(12, 0, 34, 24, 93, 50, p.cinderBase);
-  g.clearBox(18, FLOOR1_Y + 1, 37, 24, FLOOR1_Y + 14, 47);
-  g.box(17, FLOOR1_Y + 1, 37, 17, FLOOR1_Y + 14, 47, p.cinderDark);
-  g.box(22, FLOOR1_Y + 15, 36, 25, FLOOR1_Y + 16, 48, p.quoinPlum);
-  // 3x3x3 glowing charcoal spice-hearth coal bed (emissive_glow, 6-connected)
-  g.box(19, FLOOR1_Y + 1, 40, 21, FLOOR1_Y + 3, 42, p.emberGlow, 'emissive_glow');
-  for (const cy of [46, 64, 82, 92]) {
-    g.box(11, cy, 33, 25, cy + 1, 51, p.ironDark);
+  // Glazed Lantern Cupola seated solidly onto the hipped roof top
+  const CUP_Y0 = sc(80); // 128
+  g.box(sc(51), CUP_Y0, sc(34), sc(70), CUP_Y0 + 3, sc(50), p.ironDark);
+  g.box(sc(52), CUP_Y0 + 4, sc(35), sc(69), CUP_Y0 + 16, sc(49), p.ridgeCrimson);
+  g.clearBox(sc(54), CUP_Y0 + 4, sc(37), sc(67), CUP_Y0 + 15, sc(47));
+  // Cupola stained-glass window openings on all 4 sides
+  g.clearBox(sc(57), CUP_Y0 + 6, sc(47), sc(64), CUP_Y0 + 13, sc(49));
+  g.clearBox(sc(57), CUP_Y0 + 6, sc(35), sc(64), CUP_Y0 + 13, sc(37));
+  g.clearBox(sc(52), CUP_Y0 + 6, sc(40), sc(54), CUP_Y0 + 13, sc(44));
+  g.clearBox(sc(67), CUP_Y0 + 6, sc(40), sc(69), CUP_Y0 + 13, sc(44));
+  // Glowing warm cupola beacon seated on cupola floor (`emissive_glow`, 6-connected)
+  g.box(sc(59), CUP_Y0 + 4, sc(40), sc(62), CUP_Y0 + 10, sc(43), p.lanternGlow, 'emissive_glow');
+  // Cupola pyramidal spire cap
+  g.box(sc(50), CUP_Y0 + 16, sc(33), sc(71), CUP_Y0 + 18, sc(51), p.roofObsidian);
+  g.box(sc(53), CUP_Y0 + 19, sc(36), sc(68), CUP_Y0 + 20, sc(48), p.roofAlt);
+  g.box(sc(56), CUP_Y0 + 21, sc(39), sc(65), CUP_Y0 + 22, sc(45), p.ridgeCrimson);
+  g.box(sc(59), CUP_Y0 + 23, sc(41), sc(62), CUP_Y0 + 25, sc(43), p.brassGold);
+
+  // 6. West (-X) Charcoal Spice-Grilling Hearth & Tall Horned Chimney Stack
+  g.box(sc(12), 0, sc(34), sc(24), sc(93), sc(50), p.cinderBase);
+  g.clearBox(HX0, FLOOR1_Y + 1, sc(37), sc(24), FLOOR1_Y + 22, sc(47));
+  g.box(HX0 - 2, FLOOR1_Y + 1, sc(37), HX0 - 1, FLOOR1_Y + 22, sc(47), p.cinderDark);
+  g.box(sc(22), FLOOR1_Y + 23, sc(36), sc(25), FLOOR1_Y + 25, sc(48), p.quoinPlum);
+  // Glowing charcoal spice-hearth coal bed (`emissive_glow`, 6-connected)
+  g.box(sc(19), FLOOR1_Y + 1, sc(40), sc(21), FLOOR1_Y + 5, sc(42), p.emberGlow, 'emissive_glow');
+  for (const cy of [sc(46), sc(64), sc(82), sc(92)]) {
+    g.box(sc(11), cy, sc(33), sc(25), cy + 2, sc(51), p.ironDark);
   }
-  // Horned iron chimney crown
-  g.box(12, 94, 34, 14, 96, 36, p.ridgeCrimson);
-  g.box(22, 94, 48, 24, 96, 50, p.ridgeCrimson);
+  // Corbelled horned iron chimney crown
+  g.box(sc(11), sc(93), sc(33), sc(25), sc(94), sc(51), p.quoinPlum);
+  g.box(sc(12), sc(94), sc(34), sc(14), sc(97), sc(36), p.ridgeCrimson);
+  g.box(sc(22), sc(94), sc(48), sc(24), sc(97), sc(50), p.ridgeCrimson);
 
   // 7. East-Terrace Dry-Masonry Stone Cup-Rinse & Spice-Water Basin (waterLayout v2)
   g.box(BASIN_X0, 0, BASIN_Z0, BASIN_X1, BASIN_RIM_Y, BASIN_Z1, p.quoinPlum);
-  g.clearBox(BASIN_X0 + 2, BASIN_FLOOR_Y + 1, BASIN_Z0 + 2, BASIN_X1 - 2, BASIN_RIM_Y, BASIN_Z1 - 2);
-  g.box(BASIN_X0 + 2, BASIN_FLOOR_Y, BASIN_Z0 + 2, BASIN_X1 - 2, BASIN_FLOOR_Y, BASIN_Z1 - 2, p.cinderDark);
+  g.clearBox(BASIN_X0 + 3, BASIN_FLOOR_Y + 1, BASIN_Z0 + 3, BASIN_X1 - 3, BASIN_RIM_Y + 1, BASIN_Z1 - 3);
+  g.box(BASIN_X0 + 3, BASIN_FLOOR_Y, BASIN_Z0 + 3, BASIN_X1 - 3, BASIN_FLOOR_Y, BASIN_Z1 - 3, p.cinderDark);
   // Brass tea-spigot pipe projecting from east front wall to feed basin pour flow
-  g.box(95, 20, HZ1 + 1, 97, 21, BASIN_Z0 + 4, p.brassGold);
-  g.box(95, 18, BASIN_Z0 + 3, 97, 20, BASIN_Z0 + 4, p.ironDark);
+  g.box(sc(95), sc(20), HZ1 + 1, sc(97), sc(21), BASIN_Z0 + 6, p.brassGold);
+  g.box(sc(95), sc(18), BASIN_Z0 + 5, sc(97), sc(20), BASIN_Z0 + 6, p.ironDark);
 
   // 8. Walkable Two-Story Interior Furnishings & Continuous 6-Connected Staircase
-  for (let i = 0; i < 15; i += 1) {
-    const sy = FLOOR1_Y + 1 + i * 2;
-    const sx0 = 64 + i * 2;
-    const sx1 = Math.min(95, sx0 + 3);
-    g.box(sx0, FLOOR1_Y + 1, 20, sx1, sy + 1, 26, i % 2 === 0 ? p.floorWarm : p.floorDeep);
+  for (let i = 0; i < 16; i += 1) {
+    const sy = FLOOR1_Y + 1 + Math.round(((i + 1) * (FLOOR2_Y - FLOOR1_Y - 1)) / 16);
+    const sx0 = sc(64) + i * 3;
+    const sx1 = Math.min(sc(95), sx0 + 4);
+    g.box(sx0, FLOOR1_Y + 1, HZ0 + 6, sx1, sy, HZ0 + 16, i % 2 === 0 ? p.floorWarm : p.floorDeep);
   }
-  // Staircase handrail seated solidly on Floor 2 plank floor at z = 28
-  g.box(64, FLOOR2_Y + 1, 28, 95, FLOOR2_Y + 9, 28, p.timberEbony);
+  // Staircase handrail seated solidly on Floor 2 plank floor
+  g.box(sc(64), FLOOR2_Y + 1, HZ0 + 19, sc(95), FLOOR2_Y + 14, HZ0 + 20, p.timberEbony);
 
   // Floor 1 Cinder-Tea Bar Counter & Brass Samovar
-  g.box(68, FLOOR1_Y + 1, 44, 94, FLOOR1_Y + 9, 53, p.shutterWine);
-  g.box(67, FLOOR1_Y + 10, 43, 95, FLOOR1_Y + 10, 54, p.floorWarm);
-  g.box(78, FLOOR1_Y + 11, 47, 82, FLOOR1_Y + 16, 51, p.brassGold);
+  g.box(sc(68), FLOOR1_Y + 1, sc(44), sc(94), FLOOR1_Y + 14, sc(53), p.shutterWine);
+  g.box(sc(67), FLOOR1_Y + 15, sc(43), sc(95), FLOOR1_Y + 16, sc(54), p.floorWarm);
+  g.box(sc(78), FLOOR1_Y + 17, sc(47), sc(82), FLOOR1_Y + 25, sc(51), p.brassGold);
   // Hearth lounge bench & spice-vintage strongbox (16 slots)
-  g.box(34, FLOOR1_Y + 1, 37, 39, FLOOR1_Y + 4, 47, p.floorDeep);
-  g.box(84, FLOOR1_Y + 1, 29, 95, FLOOR1_Y + 8, 36, p.timberEbony);
-  g.box(84, FLOOR1_Y + 4, 29, 95, FLOOR1_Y + 4, 36, p.ironDark);
-  g.box(89, FLOOR1_Y + 6, 36, 91, FLOOR1_Y + 7, 36, p.brassGold);
+  g.box(sc(34), FLOOR1_Y + 1, sc(37), sc(39), FLOOR1_Y + 6, sc(47), p.floorDeep);
+  g.box(sc(84), FLOOR1_Y + 1, sc(29), sc(95), FLOOR1_Y + 13, sc(36), p.timberEbony);
+  g.box(sc(84), FLOOR1_Y + 6, sc(29), sc(95), FLOOR1_Y + 7, sc(36), p.ironDark);
+  g.box(sc(89), FLOOR1_Y + 9, sc(36), sc(91), FLOOR1_Y + 11, sc(36), p.brassGold);
 
-  // Floor 2 Crimson Guest Divan (x = 26..44, z = 22..34)
-  g.box(26, FLOOR2_Y + 1, 22, 44, FLOOR2_Y + 5, 34, p.timberEbony);
-  g.box(27, FLOOR2_Y + 5, 23, 43, FLOOR2_Y + 7, 33, p.crimsonTrim);
-  g.box(27, FLOOR2_Y + 7, 24, 32, FLOOR2_Y + 8, 32, p.creamSilk);
+  // Floor 2 Crimson Guest Divan
+  g.box(sc(26), FLOOR2_Y + 1, sc(22), sc(44), FLOOR2_Y + 8, sc(34), p.timberEbony);
+  g.box(sc(27), FLOOR2_Y + 8, sc(23), sc(43), FLOOR2_Y + 11, sc(33), p.crimsonTrim);
+  g.box(sc(27), FLOOR2_Y + 11, sc(24), sc(32), FLOOR2_Y + 13, sc(32), p.creamSilk);
 
   // 9. Twin 2F Front Banner Brackets for Crimson-Gold Tavern Banners
-  for (const bx of [26, 95]) {
-    g.box(bx - 2, FLOOR2_Y + 22, HZ1, bx + 2, FLOOR2_Y + 23, HZ1 + 3, p.ironDark);
+  for (const bx of [sc(26), sc(95)]) {
+    g.box(bx - 3, FLOOR2_Y + 35, HZ1, bx + 3, FLOOR2_Y + 37, HZ1 + 5, p.ironDark);
   }
 
   return g;
 }
 
 // ---------------------------------------------------------------------------
-// Separable Kinetic Sub-Meshes (localMinY = 0, zero double-offset)
+// Separable Kinetic Sub-Meshes (scaled to 0.0625m, localMinY = 0)
 // ---------------------------------------------------------------------------
 
 function buildTavernDoorGrid(p) {
-  const sg = new VoxelCraftGrid(15, 22, 3, { voxelSizeMeters: VS });
-  sg.box(0, 0, 0, 14, 21, 2, p.timberEbony);
-  sg.box(1, 1, 1, 13, 20, 1, p.shutterWine);
-  for (const sy of [3, 11, 18]) {
-    sg.box(0, sy, 0, 14, sy + 1, 2, p.ironDark);
-    sg.box(2, sy, 2, 3, sy + 1, 2, p.brassGold);
-    sg.box(11, sy, 2, 12, sy + 1, 2, p.brassGold);
+  const sg = new VoxelCraftGrid(24, 35, 4, { voxelSizeMeters: VS });
+  sg.box(0, 0, 0, 23, 34, 3, p.timberEbony);
+  sg.box(2, 2, 1, 21, 32, 2, p.shutterWine);
+  for (const sy of [5, 17, 29]) {
+    sg.box(0, sy, 0, 23, sy + 2, 3, p.ironDark);
+    sg.box(3, sy, 3, 5, sy + 2, 3, p.brassGold);
+    sg.box(18, sy, 3, 20, sy + 2, 3, p.brassGold);
   }
-  sg.box(11, 9, 2, 13, 12, 2, p.brassGold);
+  sg.box(18, 14, 3, 21, 19, 3, p.brassGold);
   return sg;
 }
 
 function buildChaliceSignGrid(p) {
-  // Hanging glowing ember-chalice tavern signboard (12 x 9 x 3)
-  const sg = new VoxelCraftGrid(12, 9, 3, { voxelSizeMeters: VS });
-  sg.box(2, 7, 1, 2, 8, 1, p.ironDark);
-  sg.box(9, 7, 1, 9, 8, 1, p.ironDark);
-  sg.box(1, 1, 0, 10, 6, 2, p.ironDark);
-  sg.box(2, 2, 0, 9, 5, 2, p.crimsonTrim);
-  // Glowing ember chalice emblem (2x2x2 emissive_rune, 6-connected)
-  sg.box(5, 3, 1, 6, 4, 2, p.runeCrimson, 'emissive_rune');
-  sg.box(4, 1, 1, 7, 2, 1, p.brassGold);
+  const sg = new VoxelCraftGrid(19, 14, 4, { voxelSizeMeters: VS });
+  sg.box(3, 11, 1, 4, 13, 2, p.ironDark);
+  sg.box(14, 11, 1, 15, 13, 2, p.ironDark);
+  sg.box(2, 2, 0, 16, 10, 3, p.ironDark);
+  sg.box(3, 3, 0, 15, 8, 3, p.crimsonTrim);
+  sg.box(8, 5, 1, 10, 7, 3, p.runeCrimson, 'emissive_rune');
+  sg.box(6, 2, 1, 12, 3, 2, p.brassGold);
   return sg;
 }
 
 function buildPorchLanternGrid(p) {
-  const sg = new VoxelCraftGrid(6, 9, 6, { voxelSizeMeters: VS });
-  sg.box(1, 0, 1, 4, 1, 4, p.brassGold);
-  sg.box(2, 2, 2, 3, 4, 3, p.lanternGlow, 'emissive_glow');
-  sg.box(1, 5, 1, 4, 5, 4, p.crimsonTrim);
-  sg.box(2, 6, 2, 3, 8, 3, p.ironDark);
+  const sg = new VoxelCraftGrid(10, 14, 10, { voxelSizeMeters: VS });
+  sg.box(2, 0, 2, 7, 2, 7, p.brassGold);
+  sg.box(3, 3, 3, 6, 7, 6, p.lanternGlow, 'emissive_glow');
+  sg.box(2, 8, 2, 7, 9, 7, p.crimsonTrim);
+  sg.box(4, 10, 4, 5, 13, 5, p.ironDark);
   return sg;
 }
 
@@ -635,29 +726,28 @@ export function build(id = entryId, ctx = {}) {
 
   // 12 Warm Amber Stained-Glass Windows across all 4 facades & rooftop lantern cupola
   const glassPanes = Object.freeze([
-    Object.freeze({ position: Object.freeze([toX(30), toY(18.5), toZ(HZ1 + 0.1)]), size: Object.freeze([0.85, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0xffb852, opacity: 0.48 }),
-    Object.freeze({ position: Object.freeze([toX(91), toY(18.5), toZ(HZ1 + 0.1)]), size: Object.freeze([0.85, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0xffb852, opacity: 0.48 }),
-    Object.freeze({ position: Object.freeze([toX(30), toY(48.5), toZ(HZ1 + 0.1)]), size: Object.freeze([0.85, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0xffb852, opacity: 0.48 }),
-    Object.freeze({ position: Object.freeze([toX(91), toY(48.5), toZ(HZ1 + 0.1)]), size: Object.freeze([0.85, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0xffb852, opacity: 0.48 }),
-    Object.freeze({ position: Object.freeze([toX(34), toY(48.5), toZ(HZ0 - 0.1)]), size: Object.freeze([0.85, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0xffb852, opacity: 0.48 }),
-    Object.freeze({ position: Object.freeze([toX(87), toY(48.5), toZ(HZ0 - 0.1)]), size: Object.freeze([0.85, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0xffb852, opacity: 0.48 }),
-    Object.freeze({ position: Object.freeze([toX(HX0 - 0.1), toY(48.5), toZ(26)]), size: Object.freeze([0.85, 1.1]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]), tint: 0xffb852, opacity: 0.48 }),
-    Object.freeze({ position: Object.freeze([toX(HX1 + 0.1), toY(18.5), toZ(41.5)]), size: Object.freeze([0.9, 1.1]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]), tint: 0xffb852, opacity: 0.48 }),
-    // Rooftop lantern cupola stained-glass panes
-    Object.freeze({ position: Object.freeze([toX(60.5), toY(86), toZ(49.1)]), size: Object.freeze([0.75, 0.48]), rotation: Object.freeze([0, 0, 0]), tint: 0xff9f45, opacity: 0.52 }),
-    Object.freeze({ position: Object.freeze([toX(60.5), toY(86), toZ(34.9)]), size: Object.freeze([0.75, 0.48]), rotation: Object.freeze([0, 0, 0]), tint: 0xff9f45, opacity: 0.52 }),
-    Object.freeze({ position: Object.freeze([toX(51.9), toY(86), toZ(42)]), size: Object.freeze([0.48, 0.48]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]), tint: 0xff9f45, opacity: 0.52 }),
-    Object.freeze({ position: Object.freeze([toX(69.1), toY(86), toZ(42)]), size: Object.freeze([0.48, 0.48]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]), tint: 0xff9f45, opacity: 0.52 }),
+    Object.freeze({ position: Object.freeze([toX(sc(30)), toY(sc(18.5)), toZ(HZ1 + 0.2)]), size: Object.freeze([0.85, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0xffb852, opacity: 0.48 }),
+    Object.freeze({ position: Object.freeze([toX(sc(91)), toY(sc(18.5)), toZ(HZ1 + 0.2)]), size: Object.freeze([0.85, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0xffb852, opacity: 0.48 }),
+    Object.freeze({ position: Object.freeze([toX(sc(30)), toY(sc(48.5)), toZ(HZ1 + 0.2)]), size: Object.freeze([0.85, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0xffb852, opacity: 0.48 }),
+    Object.freeze({ position: Object.freeze([toX(sc(91)), toY(sc(48.5)), toZ(HZ1 + 0.2)]), size: Object.freeze([0.85, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0xffb852, opacity: 0.48 }),
+    Object.freeze({ position: Object.freeze([toX(sc(34)), toY(sc(48.5)), toZ(HZ0 - 0.2)]), size: Object.freeze([0.85, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0xffb852, opacity: 0.48 }),
+    Object.freeze({ position: Object.freeze([toX(sc(87)), toY(sc(48.5)), toZ(HZ0 - 0.2)]), size: Object.freeze([0.85, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0xffb852, opacity: 0.48 }),
+    Object.freeze({ position: Object.freeze([toX(HX0 - 0.2), toY(sc(48.5)), toZ(sc(26))]), size: Object.freeze([0.85, 1.1]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]), tint: 0xffb852, opacity: 0.48 }),
+    Object.freeze({ position: Object.freeze([toX(HX1 + 0.2), toY(sc(18.5)), toZ(sc(41.5))]), size: Object.freeze([0.9, 1.1]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]), tint: 0xffb852, opacity: 0.48 }),
+    Object.freeze({ position: Object.freeze([toX(sc(60.5)), toY(sc(86)), toZ(sc(49.1))]), size: Object.freeze([0.75, 0.48]), rotation: Object.freeze([0, 0, 0]), tint: 0xff9f45, opacity: 0.52 }),
+    Object.freeze({ position: Object.freeze([toX(sc(60.5)), toY(sc(86)), toZ(sc(34.9))]), size: Object.freeze([0.75, 0.48]), rotation: Object.freeze([0, 0, 0]), tint: 0xff9f45, opacity: 0.52 }),
+    Object.freeze({ position: Object.freeze([toX(sc(51.9)), toY(sc(86)), toZ(sc(42))]), size: Object.freeze([0.48, 0.48]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]), tint: 0xff9f45, opacity: 0.52 }),
+    Object.freeze({ position: Object.freeze([toX(sc(69.1)), toY(sc(86)), toZ(sc(42))]), size: Object.freeze([0.48, 0.48]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]), tint: 0xff9f45, opacity: 0.52 }),
   ]);
 
   // 6 Crimson-and-Gold Tavern Porch Valances & 2F Banners (`clothParts`, pin: 'top')
   const clothParts = Object.freeze([
-    Object.freeze({ position: Object.freeze([toX(43.5), +(toY(FLOOR2_Y - 1) - 0.35).toFixed(4), toZ(81.1)]), size: Object.freeze([1.3, 0.7]), rotation: Object.freeze([0, 0, 0]), tint: 0x992b36, pin: 'top', amplitude: 0.11, phase: 0.1 }),
-    Object.freeze({ position: Object.freeze([toX(60), +(toY(FLOOR2_Y - 1) - 0.35).toFixed(4), toZ(81.1)]), size: Object.freeze([1.4, 0.7]), rotation: Object.freeze([0, 0, 0]), tint: 0xf0cf8d, pin: 'top', amplitude: 0.11, phase: 0.7 }),
-    Object.freeze({ position: Object.freeze([toX(76.5), +(toY(FLOOR2_Y - 1) - 0.35).toFixed(4), toZ(81.1)]), size: Object.freeze([1.3, 0.7]), rotation: Object.freeze([0, 0, 0]), tint: 0x992b36, pin: 'top', amplitude: 0.11, phase: 1.3 }),
-    Object.freeze({ position: Object.freeze([toX(34), +(toY(FLOOR2_Y - 1) - 0.85).toFixed(4), toZ(74)]), size: Object.freeze([1.1, 1.7]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]), tint: 0x992b36, pin: 'top', amplitude: 0.1, phase: 1.9 }),
-    Object.freeze({ position: Object.freeze([toX(26), +(toY(FLOOR2_Y + 22) - 0.6).toFixed(4), toZ(HZ1 + 3.2)]), size: Object.freeze([0.48, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0x992b36, pin: 'top', amplitude: 0.1, phase: 0.4 }),
-    Object.freeze({ position: Object.freeze([toX(95), +(toY(FLOOR2_Y + 22) - 0.6).toFixed(4), toZ(HZ1 + 3.2)]), size: Object.freeze([0.48, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0x992b36, pin: 'top', amplitude: 0.1, phase: 1.6 }),
+    Object.freeze({ position: Object.freeze([toX(sc(43.5)), +(toY(FLOOR2_Y - 2) - 0.35).toFixed(4), toZ(sc(81.1))]), size: Object.freeze([1.3, 0.7]), rotation: Object.freeze([0, 0, 0]), tint: 0x992b36, pin: 'top', amplitude: 0.11, phase: 0.1 }),
+    Object.freeze({ position: Object.freeze([toX(sc(60)), +(toY(FLOOR2_Y - 2) - 0.35).toFixed(4), toZ(sc(81.1))]), size: Object.freeze([1.4, 0.7]), rotation: Object.freeze([0, 0, 0]), tint: 0xf0cf8d, pin: 'top', amplitude: 0.11, phase: 0.7 }),
+    Object.freeze({ position: Object.freeze([toX(sc(76.5)), +(toY(FLOOR2_Y - 2) - 0.35).toFixed(4), toZ(sc(81.1))]), size: Object.freeze([1.3, 0.7]), rotation: Object.freeze([0, 0, 0]), tint: 0x992b36, pin: 'top', amplitude: 0.11, phase: 1.3 }),
+    Object.freeze({ position: Object.freeze([toX(sc(34)), +(toY(FLOOR2_Y - 2) - 0.85).toFixed(4), toZ(sc(74))]), size: Object.freeze([1.1, 1.7]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]), tint: 0x992b36, pin: 'top', amplitude: 0.1, phase: 1.9 }),
+    Object.freeze({ position: Object.freeze([toX(sc(26)), +(toY(FLOOR2_Y + 35) - 0.6).toFixed(4), toZ(HZ1 + 5.2)]), size: Object.freeze([0.48, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0x992b36, pin: 'top', amplitude: 0.1, phase: 0.4 }),
+    Object.freeze({ position: Object.freeze([toX(sc(95)), +(toY(FLOOR2_Y + 35) - 0.6).toFixed(4), toZ(HZ1 + 5.2)]), size: Object.freeze([0.48, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0x992b36, pin: 'top', amplitude: 0.1, phase: 1.6 }),
   ]);
 
   // Strict v2 waterLayout: east-terrace dry-masonry stone cup-rinse basin + brass spigot pour flow
@@ -667,10 +757,10 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'tiefling_cup_rinse_basin',
         outlineXZ: Object.freeze([
-          Object.freeze([toX(BASIN_X0 + 2), toZ(BASIN_Z0 + 2)]),
-          Object.freeze([toX(BASIN_X1 - 2), toZ(BASIN_Z0 + 2)]),
-          Object.freeze([toX(BASIN_X1 - 2), toZ(BASIN_Z1 - 2)]),
-          Object.freeze([toX(BASIN_X0 + 2), toZ(BASIN_Z1 - 2)]),
+          Object.freeze([toX(BASIN_X0 + 3), toZ(BASIN_Z0 + 3)]),
+          Object.freeze([toX(BASIN_X1 - 3), toZ(BASIN_Z0 + 3)]),
+          Object.freeze([toX(BASIN_X1 - 3), toZ(BASIN_Z1 - 3)]),
+          Object.freeze([toX(BASIN_X0 + 3), toZ(BASIN_Z1 - 3)]),
         ]),
         bottomY: toY(BASIN_FLOOR_Y),
         levelY: toY(BASIN_LEVEL_Y),
@@ -682,9 +772,9 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'brass_spigot_pour',
         kind: 'pour',
-        source: Object.freeze([toX(96), toY(18), toZ(BASIN_Z0 + 3.5)]),
+        source: Object.freeze([toX(sc(96)), toY(sc(18)), toZ(BASIN_Z0 + 5.5)]),
         receiver: 'tiefling_cup_rinse_basin',
-        landingXZ: Object.freeze([toX(96), toZ(BASIN_Z0 + 4.5)]),
+        landingXZ: Object.freeze([toX(sc(96)), toZ(BASIN_Z0 + 7)]),
         widthM: 0.12,
       }),
     ]),
@@ -692,9 +782,9 @@ export function build(id = entryId, ctx = {}) {
 
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
-  const doorPivot = Object.freeze([toX(60.5), toY(FLOOR1_Y + 1), toZ(HZ1 - 1)]);
-  const signPivot = Object.freeze([toX(33), toY(FLOOR2_Y - 11), toZ(83)]);
-  const lanternPivot = Object.freeze([toX(MID_X), toY(FLOOR2_Y - 10), toZ(78.5)]);
+  const doorPivot = Object.freeze([toX(MID_X), toY(FLOOR1_Y + 1), toZ(HZ1 - 2)]);
+  const signPivot = Object.freeze([toX(sc(33)), toY(FLOOR2_Y - 18), toZ(sc(83))]);
+  const lanternPivot = Object.freeze([toX(MID_X), toY(FLOOR2_Y - 16), toZ(sc(78.5))]);
 
   const resolvedKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: doorPivot }),

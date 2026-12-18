@@ -24,7 +24,7 @@
  * smooth Three.js primitives, zero fake `emissive_glass` voxels, zero baked water voxels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_str_livestock_trade_pen';
@@ -176,45 +176,45 @@ export const interiorMeta = Object.freeze({
 
 // Town-Street Livestock Market & Fodder Barn Palette (zero water colors)
 const PAL = Object.freeze({
-  stoneDeep: 0x42454a,
-  stoneMid: 0x64686f,
-  stoneLight: 0x868a91,
-  stoneCap: 0xa2a5ab,
-  paddockDirtA: 0x6b563e,
-  paddockDirtB: 0x5c4934,
-  strawGold: 0xd6b05c,
-  strawShade: 0xb89042,
-  plasterWarm: 0xd9cdb6,
-  barkDeep: 0x422d1c,
-  oakDark: 0x523722,
-  oakMid: 0x704d2f,
-  oakLight: 0x916740,
-  plankWarm: 0xae8152,
-  shingleA: 0x69462b,
-  shingleB: 0x563822,
-  shingleRidge: 0x3d2717,
+  stoneDeep: paint('ashlar', 0x42454a),
+  stoneMid: paint('ashlar', 0x64686f),
+  stoneLight: paint('ashlar', 0x868a91),
+  stoneCap: paint('ashlar', 0xa2a5ab),
+  paddockDirtA: paint('plaster', 0x6b563e),
+  paddockDirtB: paint('plaster', 0x5c4934),
+  strawGold: paint('thatch', 0xd6b05c),
+  strawShade: paint('thatch', 0xb89042),
+  plasterWarm: paint('plaster', 0xd9cdb6),
+  barkDeep: paint('timber', 0x422d1c),
+  oakDark: paint('timber', 0x523722),
+  oakMid: paint('timber', 0x704d2f),
+  oakLight: paint('timber', 0x916740),
+  plankWarm: paint('timber', 0xae8152),
+  shingleA: paint('tile', 0x69462b),
+  shingleB: paint('tile', 0x563822),
+  shingleRidge: paint('tile', 0x3d2717),
   guildRust: 0x9c422c,
   guildOchre: 0xc48c32,
   canvasCream: 0xd6c9ae,
-  ironDark: 0x2a2f37,
-  ironMid: 0x4c5460,
-  brassScale: 0xb88b3a,
+  ironDark: paint('metal', 0x2a2f37),
+  ironMid: paint('metal', 0x4c5460),
+  brassScale: paint('metal', 0xb88b3a),
   lampGlow: 0xfff0c2,
 });
 
 function fieldstone(x, y, z) {
   const h = ((x >> 2) + (y >> 1) + (z >> 2)) % 3;
-  if (h === 0) return PAL.stoneDeep;
-  if (h === 1) return PAL.stoneMid;
-  return PAL.stoneLight;
+  if (h === 0) return PAL.stoneDeep(x, y, z);
+  if (h === 1) return PAL.stoneMid(x, y, z);
+  return PAL.stoneLight(x, y, z);
 }
 
-function paddockEarth(x, _y, z) {
-  return (((x >> 2) + (z >> 2)) & 1) === 0 ? PAL.paddockDirtA : PAL.paddockDirtB;
+function paddockEarth(x, y, z) {
+  return (((x >> 2) + (z >> 2)) & 1) === 0 ? PAL.paddockDirtA(x, y, z) : PAL.paddockDirtB(x, y, z);
 }
 
-function woodShingle(x, y, _z) {
-  return (((y >> 1) + (x >> 3)) & 1) === 0 ? PAL.shingleA : PAL.shingleB;
+function woodShingle(x, y, z) {
+  return (((y >> 1) + (x >> 3)) & 1) === 0 ? PAL.shingleA(x, y, z) : PAL.shingleB(x, y, z);
 }
 
 /**

@@ -1,5 +1,10 @@
 import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+
+const qPaint = (kind, hex, step = 4) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+};
 
 export const entryId = 'c5_prem_emerald_retort_alchemy_apothecarion';
 
@@ -23,24 +28,24 @@ const FLOOR2_Y = 68;
 const PLATE = 120;
 
 const PALETTE = Object.freeze({
-  foundation: 0x4b4d50,
-  stone: 0xb5aea0,
-  stoneAlt: 0xa29b8d,
-  trim: 0xd6cfc0,
-  darkStone: 0x646568,
+  foundation: qPaint('ashlar', 0x4b4d50, 8),
+  stone: qPaint('ashlar', 0xb5aea0, 8),
+  stoneAlt: qPaint('ashlar', 0xa29b8d, 8),
+  trim: qPaint('ashlar', 0xd6cfc0, 8),
+  darkStone: qPaint('ashlar', 0x646568, 8),
   joint: 0x7d786e,
-  brick: 0x874b3e,
-  brickDark: 0x62342a,
-  woodOak: 0x764e2e,
-  woodDark: 0x3f2818,
-  emeraldRoof: 0x2c7864,
-  emeraldDark: 0x1e5648,
+  brick: qPaint('ashlar', 0x874b3e, 8),
+  brickDark: qPaint('ashlar', 0x62342a, 8),
+  woodOak: qPaint('timber', 0x764e2e, 8),
+  woodDark: qPaint('timber', 0x3f2818, 8),
+  emeraldRoof: qPaint('tile', 0x2c7864, 8),
+  emeraldDark: qPaint('tile', 0x1e5648, 8),
   emeraldBottle: 0x2ea67a,
   herbGreen: 0x4b7d42,
   herbSage: 0x6c9157,
-  copperPipe: 0xb86d3b,
-  iron: 0x2c3036,
-  gold: 0xd4a640,
+  copperPipe: qPaint('metal', 0xb86d3b, 8),
+  iron: qPaint('metal', 0x2c3036, 8),
+  gold: qPaint('metal', 0xd4a640, 8),
   lamp: 0xffd27a,
 });
 

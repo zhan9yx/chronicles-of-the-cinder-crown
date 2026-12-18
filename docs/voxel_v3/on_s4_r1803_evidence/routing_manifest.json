@@ -1,0 +1,30 @@
+{
+  "wave": "R1803",
+  "section": "B_R18",
+  "entries": [
+    {
+      "id": "c1_civic_dawn_crown_twin_belfry_sanctuary",
+      "relPath": "src/content/packs/buildings_civic/r18_c1_civic_dawn_crown_twin_belfry_sanctuary.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c1_civic_greyharbor_gantry_drydock_shipyard",
+      "relPath": "src/content/packs/buildings_civic/r18_c1_civic_greyharbor_gantry_drydock_shipyard.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c1_civic_ironthorn_bastion_magistrate_ward",
+      "relPath": "src/content/packs/buildings_civic/r18_c1_civic_ironthorn_bastion_magistrate_ward.js",
+      "packId": null,
+      "category": null
+    },
+    {
+      "id": "c1_civic_morningstar_stepped_vault_auction_hall",
+      "relPath": "src/content/packs/buildings_civic/r18_c1_civic_morningstar_stepped_vault_auction_hall.js",
+      "packId": null,
+      "category": null
+    }
+  ]
+}

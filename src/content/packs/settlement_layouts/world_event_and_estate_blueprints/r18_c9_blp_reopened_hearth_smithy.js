@@ -33,13 +33,42 @@ import {
   paint,
   finish,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_blp_reopened_hearth_smithy';
 
-const VS = 0.10; // 100mm voxel scale for heavy stone masonry, red-brick scar & forged-iron grates
-const GRID_W = 136; // 13.60m width (main stone smithy + East heavy-timber open forging shed)
-const GRID_H = 112; // 11.20m height (2-story smithy + slate roof + towering chimney + iron damper)
-const GRID_D = 112; // 11.20m depth (North chimney + main hall + South porch & swinging sign)
+const OLD_VS = 0.10; // 100mm baseline scale
+const VS = 0.0625; // 62.5mm unified fine-carve voxel scale
+const SCALE_S = OLD_VS / VS; // 1.6
+const GRID_W = 136; // 13.60m width (scaled -> 218 cells)
+const GRID_H = 112; // 11.20m height (scaled -> 179 cells)
+const GRID_D = 112; // 11.20m depth (scaled -> 179 cells)
+const SGRID_W = Math.round(GRID_W * SCALE_S);
+const SGRID_H = Math.round(GRID_H * SCALE_S);
+const SGRID_D = Math.round(GRID_D * SCALE_S);
+const sc0 = (v) => Math.round(v * SCALE_S);
+const sc1 = (v) => Math.round((v + 1) * SCALE_S) - 1;
+function makeScaledGrid(raw) {
+  return {
+    raw,
+    dimX: GRID_W,
+    dimY: GRID_H,
+    dimZ: GRID_D,
+    voxelSizeMeters: VS,
+    box(x0, y0, z0, x1, y1, z1, fill, opts) {
+      return raw.box(sc0(x0), sc0(y0), sc0(z0), sc1(x1), sc1(y1), sc1(z1), fill, opts);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      return raw.clearBox(sc0(x0), sc0(y0), sc0(z0), sc1(x1), sc1(y1), sc1(z1));
+    },
+    set(x, y, z, fill, opts) {
+      return raw.box(sc0(x), sc0(y), sc0(z), sc1(x), sc1(y), sc1(z), fill, opts);
+    },
+    clear(x, y, z) {
+      return raw.clearBox(sc0(x), sc0(y), sc0(z), sc1(x), sc1(y), sc1(z));
+    },
+  };
+}
 
 const GRADE = 0; // Flush ground seating at Y = 0
 const FLOOR2 = 34; // Story 1 height = 34 * 0.10 = 3.40m
@@ -74,17 +103,17 @@ const DAMPER_KEY = 'hearth_smithy_flue_damper';
 const SIGN_KEY = 'hearth_smithy_swing_sign';
 
 function toLocalX(gx) {
-  return +((gx - GRID_W * 0.5) * VS).toFixed(4);
+  return +((gx - GRID_W * 0.5) * OLD_VS).toFixed(4);
 }
 function toLocalY(gy) {
-  return +(gy * VS).toFixed(4);
+  return +(gy * OLD_VS).toFixed(4);
 }
 function toLocalZ(gz) {
-  return +((gz - GRID_D * 0.5) * VS).toFixed(4);
+  return +((gz - GRID_D * 0.5) * OLD_VS).toFixed(4);
 }
 
-const STORY1_M = +((FLOOR2 - GRADE) * VS).toFixed(4); // 3.40m
-const STORY2_M = +((PLATE - FLOOR2) * VS).toFixed(4); // 2.80m
+const STORY1_M = +((FLOOR2 - GRADE) * OLD_VS).toFixed(4); // 3.40m
+const STORY2_M = +((PLATE - FLOOR2) * OLD_VS).toFixed(4); // 2.80m
 
 export const facadePlan = Object.freeze({
   a: A,
@@ -369,17 +398,24 @@ function carveIronGrateWindowX(g, xWall, y0, cz, wHalf, h, sillCol, ironCol, wal
 }
 
 export function build(id = entryId, ctx = {}) {
-  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+  const rawGrid = new VoxelCraftGrid(SGRID_W, SGRID_H, SGRID_D, { voxelSizeMeters: VS });
+  const g = makeScaledGrid(rawGrid);
 
-  const plinthBasalt = makeMasonryCourse(0x41454a, 0x565b61);
-  const rubbleStone = makeMasonryCourse(0x696760, 0x827f77);
+  // semantic: basalt_forge_plinth (1-voxel fine paint)
+  const plinthBasalt = paint('ashlar', 0x4b5056);
+  // semantic: rubble_stone_smithy_wall (1-voxel fine paint)
+  const rubbleStone = paint('ashlar', 0x76736b);
   const quoinAshlar = paint('ashlar', 0xa7a195);
-  const rebuildBrick = makeMasonryCourse(0x7c392b, 0x994837);
-  const slateRoof = 0x2d343d;
+  // semantic: postwar_restored_red_brick (1-voxel fine paint)
+  const rebuildBrick = paint('ashlar', 0x8a4031);
+  // semantic: dark_slate_smithy_roof (1-voxel fine paint)
+  const slateRoof = paint('tile', 0x2d343d);
   const slateTrim = 0x20262d;
+  // semantic: charred_and_seasoned_oak_timber
   const oakDark = 0x452e1d;
-  const oakMain = 0x6b4b31;
+  const oakMain = paint('timber', 0x6b4b31);
   const oakPlank = 0x8a6a4a;
+  // semantic: forged_iron_and_copper_hardware
   const ironDark = 0x20252b;
   const copperAccent = paint('metal', 0xc26a3d);
   const hearthGlow = 0xbd5426;
@@ -718,9 +754,38 @@ export function build(id = entryId, ctx = {}) {
     }),
   ]);
 
-  ctx.inspectGrid?.(g, 'root');
+  // Native 0.0625m ArchitecturalRelief on South Smithy Portal
+  const wfSouth = wallFrame(rawGrid, 'front', sc1(D));
+  archRing(wfSouth, {
+    center: sc0(MAIN_DOOR_CX),
+    spring: sc0(16),
+    radius: Math.round(11 * SCALE_S),
+    thickness: Math.round(2 * SCALE_S),
+    depth: Math.round(2 * SCALE_S),
+    stone: quoinAshlar,
+    joint: plinthBasalt,
+    key: copperAccent,
+  });
+  steppedPier(wfSouth, {
+    center: sc0(MAIN_DOOR_CX - 15),
+    base: sc0(2),
+    spring: sc0(FLOOR2 - 4),
+    half: Math.round(2 * SCALE_S),
+    stone: quoinAshlar,
+    trim: plinthBasalt,
+  });
+  steppedPier(wfSouth, {
+    center: sc0(MAIN_DOOR_CX + 15),
+    base: sc0(2),
+    spring: sc0(FLOOR2 - 4),
+    half: Math.round(2 * SCALE_S),
+    stone: quoinAshlar,
+    trim: plinthBasalt,
+  });
+
+  ctx.inspectGrid?.(rawGrid, 'root');
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
-  const handle = finish(id, g, effectiveCtx, {
+  const handle = finish(id, rawGrid, effectiveCtx, {
     roughness: 0.84,
     metalness: 0.18,
     groundOffsetY: 0,

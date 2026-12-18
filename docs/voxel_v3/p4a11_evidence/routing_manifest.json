@@ -1,0 +1,30 @@
+{
+  "wave": "P4A11",
+  "session": "S4N_PHASE4",
+  "entries": [
+    {
+      "id": "c9_fpt_bounty_recruit_atrium",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_bounty_recruit_atrium.js"
+    },
+    {
+      "id": "c9_fpt_breakwater_angling_pier",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_breakwater_angling_pier.js"
+    },
+    {
+      "id": "c9_fpt_cypress_sea_belvedere",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_cypress_sea_belvedere.js"
+    },
+    {
+      "id": "c9_fpt_freeport_land_chancery",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_freeport_land_chancery.js"
+    }
+  ]
+}

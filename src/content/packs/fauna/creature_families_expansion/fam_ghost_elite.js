@@ -136,6 +136,26 @@ export const MOTION_PROFILE = Object.freeze({
   availableActions: AVAILABLE_ACTIONS,
 });
 
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'gel',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'base',
+      chain: Object.freeze(['pelvis']),
+      at: Object.freeze([0, -34 * VOXEL_SIZE, 0]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({ id: 'hand_r', bone: 'arm_R_lower', at: Object.freeze([0.06, -0.44, 0.14]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'hand_l', bone: 'arm_L_lower', at: Object.freeze([-0.06, -0.44, 0.14]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'back_high', bone: 'torso', at: Object.freeze([0, 0.48, -0.3]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, -1]) }),
+    Object.freeze({ id: 'head_top', bone: 'head', at: Object.freeze([0, 0.34, 0.04]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+  ]),
+});
+
 // Evaluated surface painters (always invoked with (x, y, z) to return concrete non-zero hex)
 const paintShroudDark = paint('plaster', 0x1a263b);
 const paintShroudMid = paint('plaster', 0x263957);
@@ -358,6 +378,7 @@ function buildGhostEliteRig(id = ASSET_ID, ctx = {}) {
 
   const rigHandle = rig(id, VOXEL_SIZE, 'slime_elemental', normalizedCtx, {
     motionProfile: MOTION_PROFILE,
+    motionFit: MOTION_FIT,
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     oral: mouth.meta,
@@ -814,7 +835,6 @@ function buildGhostEliteRig(id = ASSET_ID, ctx = {}) {
   }
 
   const handle = rigHandle.complete();
-  handle.sockets = CREATURE_SOCKETS;
   handle.groundOffsetY = 0;
 
   if (ctx.scope?.onDispose) {
@@ -933,6 +953,7 @@ export const ASSET_ENTRY = Object.freeze({
   creatureFamily: CREATURE_FAMILY,
   variantMatrix: VARIANT_MATRIX,
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   polymorphicInstance: CREATURE_ARCHETYPE_INSTANCE,
   buildVisual,

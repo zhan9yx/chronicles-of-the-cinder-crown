@@ -1,0 +1,83 @@
+{
+  "wave": "TH01",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c4_as_wep_astrolabe_censer_flail_mace",
+      "section": "C_TH",
+      "relPath": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p3w_wep_astrolabe_censer_flail_mace.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.006,
+      "vertsLod0": 27180,
+      "vertsLod1": 9268,
+      "uniqueColors": 1925,
+      "sizeM": [
+        0.372,
+        0.702,
+        0.234
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c3_ca_wep_mithril_inlaid_greataxe",
+      "section": "C_TH",
+      "relPath": "src/content/packs/cultures/commonwealth_copperanvil/p3w_wep_mithril_inlaid_greataxe.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.008,
+      "vertsLod0": 24960,
+      "vertsLod1": 8056,
+      "uniqueColors": 1338,
+      "sizeM": [
+        0.536,
+        1.536,
+        0.088
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c4_ca_wep_runic_forge_maul_hammer",
+      "section": "C_TH",
+      "relPath": "src/content/packs/cultures/copperanvil_deepforge_railworks/p3w_wep_runic_forge_maul_hammer.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.008,
+      "vertsLod0": 31004,
+      "vertsLod1": 8776,
+      "uniqueColors": 1289,
+      "sizeM": [
+        0.424,
+        1.44,
+        0.216
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    },
+    {
+      "id": "c4_gh_wep_brass_basket_naval_cutlass",
+      "section": "C_TH",
+      "relPath": "src/content/packs/cultures/greyharbor_shipyard_admiralty/p3w_wep_brass_basket_naval_cutlass.js",
+      "packId": null,
+      "category": null,
+      "voxelSizeMeters": 0.006,
+      "vertsLod0": 17440,
+      "vertsLod1": 5436,
+      "uniqueColors": 1237,
+      "sizeM": [
+        0.174,
+        0.876,
+        0.138
+      ],
+      "bboxDevPct": 0,
+      "pass": true,
+      "errs": []
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "wave": "LAB26",
+  "track": "D",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c9_blp_riverbank_amphibious_depot",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la16_riverbank_amphibious_depot.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la16_riverbank_amphibious_depot.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=1) |   WARN  [large_flat_color_box]: Found 8 large flat-color g.box() calls (71 total flat hex/PAL boxes)"
+    },
+    {
+      "id": "c9_blp_wheatsheaf_festive_hall",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la16_wheatsheaf_festive_hall.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "usesCoarsePaint": true,
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la16_wheatsheaf_festive_hall.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    }
+  ]
+}

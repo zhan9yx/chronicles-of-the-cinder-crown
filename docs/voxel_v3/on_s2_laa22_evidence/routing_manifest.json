@@ -1,0 +1,31 @@
+{
+  "wave": "LAA22",
+  "track": "D",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "c5_rur_hillside_shepherd_stonecroft",
+      "relPath": "src/content/packs/buildings_rural/la29_rur_hillside_shepherd_stonecroft.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c5_rur_lakeside_angler_net_boathouse",
+      "relPath": "src/content/packs/buildings_rural/la29_rur_lakeside_angler_net_boathouse.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c5_rur_orchard_cider_press_barn",
+      "relPath": "src/content/packs/buildings_rural/la29_rur_orchard_cider_press_barn.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    },
+    {
+      "entryId": "c5_rur_waterwheel_grain_mill",
+      "relPath": "src/content/packs/buildings_rural/la29_rur_waterwheel_grain_mill.js",
+      "kind": "building",
+      "action": "laa_upgrade"
+    }
+  ]
+}

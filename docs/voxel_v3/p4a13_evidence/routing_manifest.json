@@ -1,0 +1,30 @@
+{
+  "wave": "P4A13",
+  "session": "S4N_PHASE4",
+  "entries": [
+    {
+      "id": "c9_fpt_skylit_market_arcade",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_skylit_market_arcade.js"
+    },
+    {
+      "id": "c9_fpt_tiered_bard_theater",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_tiered_bard_theater.js"
+    },
+    {
+      "id": "c4_sk_inst_carved_stallion_morin_khuur",
+      "packId": "pack_c4_culture_steppe_naadam_caravan_bazaar",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/p4w_inst_carved_stallion_morin_khuur.js"
+    },
+    {
+      "id": "c4_sk_wep_horn_sinew_steppe_composite_bow",
+      "packId": "pack_c4_culture_steppe_naadam_caravan_bazaar",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/p4w_wep_horn_sinew_steppe_composite_bow.js"
+    }
+  ]
+}

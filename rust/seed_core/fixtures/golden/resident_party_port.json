@@ -1,0 +1,33 @@
+{
+  "baselineSha": "9be5610e20ac4fd4dc69bfbba74590eb731916d0",
+  "cases": [
+    {
+      "caseId": "party_recruit_reserve_contention_commit_and_rejects",
+      "expected": {
+        "commitAOk": true,
+        "crossScopeReject": {
+          "code": "SCOPE_MISMATCH",
+          "ok": false,
+          "reason": "cross_room_identity"
+        },
+        "prepAOk": true,
+        "protectedReject": {
+          "code": "PROTECTED",
+          "ok": false,
+          "reason": "quest_protected"
+        },
+        "rivalContention": {
+          "code": "ALREADY_RESERVED",
+          "ok": false,
+          "reason": "already_reserved"
+        }
+      },
+      "input": {
+        "maxCombatCapacity": 24,
+        "npcId": "npc_scout"
+      }
+    }
+  ],
+  "module": "resident_party_port",
+  "status": "recorded"
+}

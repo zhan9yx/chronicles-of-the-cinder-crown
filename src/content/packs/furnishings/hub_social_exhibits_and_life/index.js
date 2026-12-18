@@ -48,6 +48,10 @@ import * as _p45Mod14 from './p5f_tavern_tankard_signrack.js';
 import * as _p45Mod15 from './p5f_twin_pillar_lantern_arch.js';
 import * as _p45Mod16 from './p5f_wrought_seaview_bench.js';
 import * as _p45Mod17 from './p5f_wrought_shop_signpost.js';
+import * as _p6aMod0 from './p6a_c9_exh_brass_harbor_spyglass.js';
+import * as _p6bMod0 from './p6b_c9_exh_deepwell_record_stele.js';
+import * as _p6bMod1 from './p6b_c9_exh_quay_bronze_bollard.js';
+import * as _p6bMod2 from './p6b_c9_exh_rare_companion_paddock.js';
 
 const PACK_ID = 'pack_c9_hub_social_exhibits_and_life';
 const EXPECTED_DECLARED_DRAW_CALLS = 2;
@@ -662,6 +666,10 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c9_exh_twin_pillar_lantern_arch: Object.freeze({ mod: _p45Mod15, vs: 0.03, span: Object.freeze([114, 122, 38]), bounds: Object.freeze({ min: Object.freeze({ x: -1.605, y: 0.0, z: -0.345 }), max: Object.freeze({ x: 1.605, y: 3.66, z: 0.345 }) }) }),
   c9_exh_wrought_seaview_bench: Object.freeze({ mod: _p45Mod16, vs: 0.016, span: Object.freeze([124, 104, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.896, y: 0.0, z: -0.336 }), max: Object.freeze({ x: 0.896, y: 1.632, z: 0.336 }) }) }),
   c9_exh_wrought_shop_signpost: Object.freeze({ mod: _p45Mod17, vs: 0.02, span: Object.freeze([81, 136, 41]), bounds: Object.freeze({ min: Object.freeze({ x: -0.65, y: 0.0, z: -0.29 }), max: Object.freeze({ x: 0.65, y: 2.66, z: 0.29 }) }) }),
+  c9_exh_brass_harbor_spyglass: Object.freeze({ mod: _p6aMod0, vs: 0.018, span: Object.freeze([76, 112, 88]), bounds: Object.freeze({ min: Object.freeze({ x: -0.513, y: 0, z: -0.585 }), max: Object.freeze({ x: 0.513, y: 1.89, z: 0.585 }) }) }),
+  c9_exh_deepwell_record_stele: Object.freeze({ mod: _p6bMod0, vs: 0.018, span: Object.freeze([88, 130, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.729, y: 0, z: -0.477 }), max: Object.freeze({ x: 0.729, y: 2.304, z: 0.477 }) }) }),
+  c9_exh_quay_bronze_bollard: Object.freeze({ mod: _p6bMod1, vs: 0.015, span: Object.freeze([96, 68, 70]), bounds: Object.freeze({ min: Object.freeze({ x: -0.66, y: 0, z: -0.4875 }), max: Object.freeze({ x: 0.66, y: 0.96, z: 0.4875 }) }) }),
+  c9_exh_rare_companion_paddock: Object.freeze({ mod: _p6bMod2, vs: 0.02, span: Object.freeze([138, 72, 114]), bounds: Object.freeze({ min: Object.freeze({ x: -1.3, y: 0, z: -1.07 }), max: Object.freeze({ x: 1.3, y: 1.36, z: 1.07 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

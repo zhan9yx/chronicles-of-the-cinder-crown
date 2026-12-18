@@ -1,0 +1,31 @@
+{
+  "wave": "CX04",
+  "track": "B",
+  "itemCount": 4,
+  "entries": [
+    {
+      "entryId": "cx_palace_precinct_corner",
+      "relPath": "src/content/packs/complex_prototypes/cx_palace_precinct_corner.js",
+      "kind": "complex",
+      "action": "verify_fix_cx"
+    },
+    {
+      "entryId": "cx_palace_precinct_court",
+      "relPath": "src/content/packs/complex_prototypes/cx_palace_precinct_court.js",
+      "kind": "complex",
+      "action": "verify_fix_cx"
+    },
+    {
+      "entryId": "cx_palace_precinct_gate",
+      "relPath": "src/content/packs/complex_prototypes/cx_palace_precinct_gate.js",
+      "kind": "complex",
+      "action": "verify_fix_cx"
+    },
+    {
+      "entryId": "cx_palace_precinct_gatehouse",
+      "relPath": "src/content/packs/complex_prototypes/cx_palace_precinct_gatehouse.js",
+      "kind": "complex",
+      "action": "verify_fix_cx"
+    }
+  ]
+}

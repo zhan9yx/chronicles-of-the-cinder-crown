@@ -27,7 +27,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_market_depot_t2';
@@ -75,19 +75,19 @@ const PAL = Object.freeze({
   wallQuoin: 0x767d87,
   timberDark: 0x4a3423,
   timberLight: 0x6e4f37,
-  crateWood: 0x8a6646,
-  sackCloth: 0xc2b092,
+  crateWood: paint('timber', 0x8a6646),
+  sackCloth: paint('silk', 0xc2b092),
   roofMain: 0x8c4734,
   roofAlt: 0x733828,
   roofWeather: 0x495866,
-  roofRidge: 0x454e59,
+  roofRidge: paint('tile', 0x454e59),
   chimneyBrick: 0x824a3a,
   chimneyBrickAlt: 0x6b3a2d,
-  shutterHex: 0x3b596e,
+  shutterHex: paint('timber', 0x3b596e),
   awningA: 0x3f647a,
   awningB: 0xe3dccb,
   metalIron: 0x3d434d,
-  metalBronze: 0xb88f46,
+  metalBronze: paint('metal', 0xb88f46),
   windowGlow: 0xffca73,
   hearthGlow: 0xff621f,
 });

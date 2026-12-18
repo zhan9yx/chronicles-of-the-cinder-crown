@@ -30,13 +30,42 @@ import {
   paint,
   finish,
 } from '../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_rural_emeraldbough_apiary_curved_lodge';
 
-const VS = 0.10; // 100mm sylvan curved roof shingles, honeycomb trim & cedar joinery
-const GRID_W = 132; // 13.20m width
-const GRID_H = 112; // 11.20m height (2-story curved lodge + ridge louver cupola)
-const GRID_D = 112; // 11.20m depth (including South curved-brace veranda porch)
+const OLD_VS = 0.10; // 100mm baseline scale
+const VS = 0.0625; // 62.5mm unified fine-carve voxel scale
+const SCALE_S = OLD_VS / VS; // 1.6
+const GRID_W = 132; // 13.20m width (scaled -> 211 cells)
+const GRID_H = 112; // 11.20m height (scaled -> 179 cells)
+const GRID_D = 112; // 11.20m depth (scaled -> 179 cells)
+const SGRID_W = Math.round(GRID_W * SCALE_S);
+const SGRID_H = Math.round(GRID_H * SCALE_S);
+const SGRID_D = Math.round(GRID_D * SCALE_S);
+const sc0 = (v) => Math.round(v * SCALE_S);
+const sc1 = (v) => Math.round((v + 1) * SCALE_S) - 1;
+function makeScaledGrid(raw) {
+  return {
+    raw,
+    dimX: GRID_W,
+    dimY: GRID_H,
+    dimZ: GRID_D,
+    voxelSizeMeters: VS,
+    box(x0, y0, z0, x1, y1, z1, fill, opts) {
+      return raw.box(sc0(x0), sc0(y0), sc0(z0), sc1(x1), sc1(y1), sc1(z1), fill, opts);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      return raw.clearBox(sc0(x0), sc0(y0), sc0(z0), sc1(x1), sc1(y1), sc1(z1));
+    },
+    set(x, y, z, fill, opts) {
+      return raw.box(sc0(x), sc0(y), sc0(z), sc1(x), sc1(y), sc1(z), fill, opts);
+    },
+    clear(x, y, z) {
+      return raw.clearBox(sc0(x), sc0(y), sc0(z), sc1(x), sc1(y), sc1(z));
+    },
+  };
+}
 
 const GRADE = 0; // Flush ground seating at Y = 0
 const FLOOR2 = 34; // Story 1 height = 34 * 0.10 = 3.40m
@@ -55,17 +84,17 @@ const DOOR_W_CELLS = 16; // 1.60m clear width (>= 0.90m)
 const DOOR_H_CELLS = 24; // 2.40m clear height (>= 1.95m)
 
 function toLocalX(gx) {
-  return +((gx - GRID_W * 0.5) * VS).toFixed(4);
+  return +((gx - GRID_W * 0.5) * OLD_VS).toFixed(4);
 }
 function toLocalY(gy) {
-  return +(gy * VS).toFixed(4);
+  return +(gy * OLD_VS).toFixed(4);
 }
 function toLocalZ(gz) {
-  return +((gz - GRID_D * 0.5) * VS).toFixed(4);
+  return +((gz - GRID_D * 0.5) * OLD_VS).toFixed(4);
 }
 
-const STORY1_M = +((FLOOR2 - GRADE) * VS).toFixed(4); // 3.40m
-const STORY2_M = +((PLATE - FLOOR2) * VS).toFixed(4); // 3.00m
+const STORY1_M = +((FLOOR2 - GRADE) * OLD_VS).toFixed(4); // 3.40m
+const STORY2_M = +((PLATE - FLOOR2) * OLD_VS).toFixed(4); // 3.00m
 
 export const facadePlan = Object.freeze({
   a: A,
@@ -314,15 +343,22 @@ function carveRoundArchWindowX(g, xWall, y0, cz, wHalf, h, trimCol, honeyCol, wa
 }
 
 export function build(id = entryId, ctx = {}) {
-  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+  const rawGrid = new VoxelCraftGrid(SGRID_W, SGRID_H, SGRID_D, { voxelSizeMeters: VS });
+  const g = makeScaledGrid(rawGrid);
 
+  // semantic: mossy_forest_ashlar_plinth (1-voxel fine paint)
   const mossyStone = paint('ashlar', 0x56635a);
   const stoneCoping = 0x778379;
-  const cedarWall = makeCedarWall(0x8c6840, 0xa87f52);
-  const creamPlaster = 0xe0d6be;
+  // semantic: honey_cedar_timber_wall (1-voxel fine paint)
+  const cedarWall = paint('timber', 0x9a7349);
+  // semantic: sylvan_cream_plaster (1-voxel fine paint)
+  const creamPlaster = paint('plaster', 0xe0d6be);
+  // semantic: curved_walnut_framing
   const walnutCurved = 0x47301e;
-  const emeraldShingle = 0x2f5e45;
+  // semantic: emerald_curved_roof_shingle (1-voxel fine paint)
+  const emeraldShingle = paint('tile', 0x2f5e45);
   const emeraldDark = 0x204532;
+  // semantic: gilded_honeycomb_bronze (1-voxel fine paint)
   const honeyGold = paint('metal', 0xdca73e);
   const honeyDeep = 0x9c6e22;
   const ironDark = 0x23282e;
@@ -548,9 +584,38 @@ export function build(id = entryId, ctx = {}) {
     }),
   ]);
 
-  ctx.inspectGrid?.(g, 'root');
+  // Native 0.0625m ArchitecturalRelief on South Apiary Lodge Entrance
+  const wfSouth = wallFrame(rawGrid, 'front', sc1(D));
+  archRing(wfSouth, {
+    center: sc0(MID),
+    spring: sc0(18),
+    radius: Math.round(8 * SCALE_S),
+    thickness: Math.round(2 * SCALE_S),
+    depth: Math.round(2 * SCALE_S),
+    stone: cedarWall,
+    joint: walnutCurved,
+    key: honeyGold,
+  });
+  steppedPier(wfSouth, {
+    center: sc0(MID - 12),
+    base: sc0(2),
+    spring: sc0(FLOOR2 - 4),
+    half: Math.round(2 * SCALE_S),
+    stone: mossyStone,
+    trim: stoneCoping,
+  });
+  steppedPier(wfSouth, {
+    center: sc0(MID + 12),
+    base: sc0(2),
+    spring: sc0(FLOOR2 - 4),
+    half: Math.round(2 * SCALE_S),
+    stone: mossyStone,
+    trim: stoneCoping,
+  });
+
+  ctx.inspectGrid?.(rawGrid, 'root');
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
-  const handle = finish(id, g, effectiveCtx, {
+  const handle = finish(id, rawGrid, effectiveCtx, {
     roughness: 0.80,
     metalness: 0.14,
     groundOffsetY: 0,

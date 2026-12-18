@@ -1,0 +1,42 @@
+{
+  "wave": "LAB15",
+  "track": "D",
+  "ok": true,
+  "writeLockOk": true,
+  "illegalFiles": [],
+  "antiDriftOk": true,
+  "results": [
+    {
+      "id": "c8_str_fishmarket_boardwalk",
+      "relPath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/la21_str_fishmarket_boardwalk.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/living_town_streets_and_squares/la21_str_fishmarket_boardwalk.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c8_str_livestock_trade_pen",
+      "relPath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/la21_str_livestock_trade_pen.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/living_town_streets_and_squares/la21_str_livestock_trade_pen.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=1) |   WARN  [large_flat_color_box]: Found 10 large flat-color g.box() calls (89 total flat hex/PAL boxes)"
+    },
+    {
+      "id": "c8_str_open_smithy_shed",
+      "relPath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/la21_str_open_smithy_shed.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/living_town_streets_and_squares/la21_str_open_smithy_shed.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    },
+    {
+      "id": "c8_str_spice_driedfruit_arcade",
+      "relPath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/la21_str_spice_driedfruit_arcade.js",
+      "track": "D",
+      "ok": true,
+      "errors": [],
+      "regressionOut": "[PASS] src/content/packs/settlement_layouts/living_town_streets_and_squares/la21_str_spice_driedfruit_arcade.js (bucket=la, vs=0.0625, AR=true, paint=true, errors=0, warnings=0)"
+    }
+  ]
+}

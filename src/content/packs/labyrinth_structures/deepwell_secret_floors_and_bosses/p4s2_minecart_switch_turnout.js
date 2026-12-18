@@ -1,20 +1,19 @@
 /**
  * @file src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_minecart_switch_turnout.js
- * Phase 4 S2 Mastercraft upgrade module for `pack_c9_deepwell_secret_floors_and_bosses`:
+ * Unified Variant B (0.0625m) Mastercraft upgrade module for `pack_c9_deepwell_secret_floors_and_bosses`:
  * `c9_dws_str_minecart_switch_turnout` (矿车滑轨岔口 / Minecart Switch-Track Secret Turnout).
  *
  * Deepwell dwarven subterranean minecart switchyard and signal turnout station:
  * - Solid grounded crushed-basalt ballast roadbed and dressed-stone apron resting flush on y = 0
  *   (`groundOffsetY = 0`), with dual forged-iron main-line rails running from the +Z approach
- *   through a vaulted rear main-line tunnel portal (`archRing` via `wallFrame`) and a diverging
- *   curved branch spur entering the east-side crystal-mining portal (`archRing`).
+ *   through a vaulted rear main-line tunnel portal (`archRing` & `steppedPier` via `wallFrame`)
+ *   and a diverging curved branch spur entering the east-side crystal-mining portal (`archRing`).
  * - Walkable west-side dwarven switchman's cabin (`switchman_signal_cabin`) with arched +Z entry
- *   doorway, front stone steps, pitched copper-shingle gable roof, interior interlocking rune
- *   panel (`emissive_rune`), wall-mounted miner's lamp (`emissive_glow`), dispatch log desk, and
- *   spare rail-spike storage rack.
+ *   doorway, front stone steps, pitched copper-shingle gable roof with eaves rafters, interior
+ *   interlocking rune panel (`emissive_rune`), wall-mounted miner's lamp (`emissive_glow`),
+ *   dispatch log desk, and spare rail-spike storage rack.
  * - Overhead riveted-iron signal gantry straddling the +Z track approach with twin red/green
- *   semaphore signal lanterns (`emissive_glow` >= 2x2x2) and an illuminated turnout route rune
- *   plaque (`emissive_rune` >= 4x4x2).
+ *   semaphore signal lanterns (`emissive_glow`) and an illuminated turnout route rune plaque.
  * - East-side dry-carved trackside ballast drainage trough (`trackside_drainage_trough`) fed by a
  *   copper seepage drainpipe driven by strict v2 `waterLayout` (1 pool + 1 pour flow, zero static
  *   water voxels).
@@ -24,21 +23,24 @@
  *   and junction rail turntable (`rotate`).
  */
 
-import { archRing, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_dws_str_minecart_switch_turnout';
 
-const VS = 0.08; // 12.5 voxels/m
-const W = 128; // 10.24m
-const H = 104; // 8.32m
-const D = 128; // 10.24m
+const VS = 0.0625; // 16 voxels/m (scaled from 0.08m by S=1.28)
+const S = 1.28;
+const sc = (n) => Math.round(n * S);
 
-const CX = 64;
-const CZ = 64;
-const FLOOR_Y = 8;
-const PLATE_Y = 48;
+const W = sc(128); // 164 (10.25m)
+const H = sc(104); // 133 (8.3125m)
+const D = sc(128); // 164 (10.25m)
+
+const CX = sc(64); // 82
+const CZ = sc(64); // 82
+const FLOOR_Y = sc(8); // 10
+const PLATE_Y = sc(48); // 61
 
 const LEVER_NODE = 'turnout_throw_lever';
 const SIGNAL_ARM_NODE = 'turnout_signal_arm';
@@ -62,10 +64,10 @@ const staticVec3 = (vx, vy, vz) =>
   ]);
 
 export const facadePlan = Object.freeze({
-  a: 8,
-  b: 46,
-  c: 26,
-  d: 92,
+  a: sc(8),
+  b: sc(46),
+  c: sc(26),
+  d: sc(92),
   grade: FLOOR_Y,
   plate: PLATE_Y,
 });
@@ -79,7 +81,7 @@ export const interiorMeta = Object.freeze({
       name: '矮人道岔值班扳道棚',
       floor: 1,
       floorYMeters: r3(FLOOR_Y * VS),
-      boundsVoxels: Object.freeze({ x0: 12, x1: 42, y0: FLOOR_Y + 1, y1: PLATE_Y - 2, z0: 30, z1: 88 }),
+      boundsVoxels: Object.freeze({ x0: sc(12), x1: sc(42), y0: FLOOR_Y + 1, y1: PLATE_Y - 2, z0: sc(30), z1: sc(88) }),
       walkable: true,
     }),
   ]),
@@ -88,7 +90,7 @@ export const interiorMeta = Object.freeze({
       id: 'south_cabin_entry_steps',
       fromFloor: 0,
       toFloor: 1,
-      boundsVoxels: Object.freeze({ x0: 18, x1: 36, y0: 0, y1: FLOOR_Y, z0: 92, z1: 102 }),
+      boundsVoxels: Object.freeze({ x0: sc(18), x1: sc(36), y0: 0, y1: FLOOR_Y, z0: sc(92), z1: sc(102) }),
       direction: 'north',
     }),
   ]),
@@ -97,19 +99,19 @@ export const interiorMeta = Object.freeze({
       id: 'south_cabin_arched_door',
       face: 'front',
       floor: 1,
-      clearWidthMeters: r3(14 * VS),
-      clearHeightMeters: r3(26 * VS),
-      boundsVoxels: Object.freeze({ x0: 20, x1: 34, y0: FLOOR_Y + 1, y1: 35, z0: 88, z1: 93 }),
+      clearWidthMeters: r3((sc(34) - sc(20)) * VS),
+      clearHeightMeters: r3((sc(35) - (FLOOR_Y + 1)) * VS),
+      boundsVoxels: Object.freeze({ x0: sc(20), x1: sc(34), y0: FLOOR_Y + 1, y1: sc(35), z0: sc(88), z1: sc(93) }),
     }),
   ]),
   waterCavities: Object.freeze([
     Object.freeze({
       id: 'trackside_drainage_trough',
       kind: 'rail_ballast_drainage_trough',
-      bedYMeters: r4(4 * VS),
-      rimYMeters: r4(9 * VS),
-      surfaceYMeters: r4(8.0 * VS),
-      boundsVoxels: Object.freeze({ x0: 94, y0: 4, z0: 86, x1: 112, y1: 9, z1: 106 }),
+      bedYMeters: r4(sc(4) * VS),
+      rimYMeters: r4(sc(9) * VS),
+      surfaceYMeters: r4(sc(8) * VS),
+      boundsVoxels: Object.freeze({ x0: sc(94), y0: sc(4), z0: sc(86), x1: sc(112), y1: sc(9), z1: sc(106) }),
     }),
   ]),
 });
@@ -119,57 +121,57 @@ const INTERACTION_SOCKETS = Object.freeze([
     id: 'sock_throw_lever_control',
     role: 'control',
     label: '扳动配重铸铁道岔拉杆切换矿车支轨',
-    approachLocal: Object.freeze({ position: staticPos(50, FLOOR_Y, 84) }),
-    contactLocal: Object.freeze({ position: staticPos(50, FLOOR_Y + 8, 74) }),
-    exitLocal: Object.freeze({ position: staticPos(50, FLOOR_Y, 88) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(50), FLOOR_Y, sc(84)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(50), FLOOR_Y + sc(8), sc(74)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(50), FLOOR_Y, sc(88)) }),
   }),
   Object.freeze({
     id: 'sock_turntable_control',
     role: 'control',
     label: '转动道岔铁轨转盘对准采晶支巷',
-    approachLocal: Object.freeze({ position: staticPos(52, FLOOR_Y, 64) }),
-    contactLocal: Object.freeze({ position: staticPos(64, FLOOR_Y + 2, 54) }),
-    exitLocal: Object.freeze({ position: staticPos(52, FLOOR_Y, 68) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(52), FLOOR_Y, sc(64)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(64), FLOOR_Y + sc(2), sc(54)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(52), FLOOR_Y, sc(68)) }),
   }),
   Object.freeze({
     id: 'sock_interlock_rune_board',
     role: 'clue',
     label: '查阅值班棚道岔联锁符文线路图',
-    approachLocal: Object.freeze({ position: staticPos(26, FLOOR_Y, 44) }),
-    contactLocal: Object.freeze({ position: staticPos(26, FLOOR_Y + 16, 33) }),
-    exitLocal: Object.freeze({ position: staticPos(26, FLOOR_Y, 50) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(26), FLOOR_Y, sc(44)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(26), FLOOR_Y + sc(16), sc(33)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(26), FLOOR_Y, sc(50)) }),
   }),
   Object.freeze({
     id: 'sock_spike_oil_storage',
     role: 'storage',
     label: '取用备用道钉、润滑油壶与铁撬棍',
-    approachLocal: Object.freeze({ position: staticPos(22, FLOOR_Y, 62) }),
-    contactLocal: Object.freeze({ position: staticPos(15, FLOOR_Y + 9, 62) }),
-    exitLocal: Object.freeze({ position: staticPos(26, FLOOR_Y, 62) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(22), FLOOR_Y, sc(62)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(15), FLOOR_Y + sc(9), sc(62)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(26), FLOOR_Y, sc(62)) }),
   }),
   Object.freeze({
     id: 'sock_switchman_dispatch_log',
     role: 'text',
     label: '翻阅矮人矿车调度簿与采晶支巷封禁记录',
-    approachLocal: Object.freeze({ position: staticPos(32, FLOOR_Y, 68) }),
-    contactLocal: Object.freeze({ position: staticPos(38, FLOOR_Y + 9, 68) }),
-    exitLocal: Object.freeze({ position: staticPos(28, FLOOR_Y, 68) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(32), FLOOR_Y, sc(68)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(38), FLOOR_Y + sc(9), sc(68)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(28), FLOOR_Y, sc(68)) }),
   }),
   Object.freeze({
     id: 'sock_trackside_drainage_water',
     role: 'water',
     label: '检视轨旁石砌渗水排水槽与铜导水管',
-    approachLocal: Object.freeze({ position: staticPos(88, 2, 96) }),
-    contactLocal: Object.freeze({ position: staticPos(103, 8, 96) }),
-    exitLocal: Object.freeze({ position: staticPos(84, 2, 96) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(88), sc(2), sc(96)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(103), sc(8), sc(96)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(84), sc(2), sc(96)) }),
   }),
   Object.freeze({
     id: 'sock_signal_gantry_light',
     role: 'light',
     label: '检修道岔龙门架红绿信号灯与符文灯牌',
-    approachLocal: Object.freeze({ position: staticPos(82, 2, 100) }),
-    contactLocal: Object.freeze({ position: staticPos(80, 48, 91) }),
-    exitLocal: Object.freeze({ position: staticPos(82, 2, 106) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(82), sc(2), sc(100)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(80), sc(48), sc(91)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(82), sc(2), sc(106)) }),
   }),
 ]);
 
@@ -189,7 +191,7 @@ export const kineticParts = Object.freeze([
     amplitude: 0.48,
     speed: 0.65,
     phase: 0.0,
-    pivot: staticVec3(50, 12, 74),
+    pivot: staticVec3(sc(50), sc(12), sc(74)),
   }),
   Object.freeze({
     id: SIGNAL_ARM_NODE,
@@ -200,7 +202,7 @@ export const kineticParts = Object.freeze([
     amplitude: 0.36,
     speed: 0.9,
     phase: 0.5,
-    pivot: staticVec3(80, 58, 91),
+    pivot: staticVec3(sc(80), sc(58), sc(91)),
   }),
   Object.freeze({
     id: TURNTABLE_NODE,
@@ -211,7 +213,7 @@ export const kineticParts = Object.freeze([
     amplitude: 1.0,
     speed: 0.35,
     phase: 0.0,
-    pivot: staticVec3(64, 8, 54),
+    pivot: staticVec3(sc(64), sc(8), sc(54)),
   }),
 ]);
 
@@ -223,20 +225,20 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       socket: 'sock_throw_lever_control',
       node: LEVER_NODE,
-      at: staticVec3(50, FLOOR_Y + 8, 74),
+      at: staticVec3(sc(50), FLOOR_Y + sc(8), sc(74)),
     }),
     Object.freeze({
       id: 'port_turntable_control',
       kind: 'control',
       socket: 'sock_turntable_control',
       node: TURNTABLE_NODE,
-      at: staticVec3(64, FLOOR_Y + 2, 54),
+      at: staticVec3(sc(64), FLOOR_Y + sc(2), sc(54)),
     }),
     Object.freeze({
       id: 'port_interlock_rune_clue',
       kind: 'clue',
       socket: 'sock_interlock_rune_board',
-      at: staticVec3(26, FLOOR_Y + 16, 33),
+      at: staticVec3(sc(26), FLOOR_Y + sc(16), sc(33)),
     }),
     Object.freeze({
       id: 'port_spike_oil_storage',
@@ -244,25 +246,25 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_spike_oil_storage',
       slots: 12,
       accepts: Object.freeze(['rail_spike', 'oil_can', 'iron_crowbar', 'miner_lantern']),
-      at: staticVec3(15, FLOOR_Y + 9, 62),
+      at: staticVec3(sc(15), FLOOR_Y + sc(9), sc(62)),
     }),
     Object.freeze({
       id: 'port_dispatch_log_text',
       kind: 'text',
       socket: 'sock_switchman_dispatch_log',
-      at: staticVec3(38, FLOOR_Y + 9, 68),
+      at: staticVec3(sc(38), FLOOR_Y + sc(9), sc(68)),
     }),
     Object.freeze({
       id: 'port_drainage_trough_water',
       kind: 'water',
       socket: 'sock_trackside_drainage_water',
-      at: staticVec3(103, 8, 96),
+      at: staticVec3(sc(103), sc(8), sc(96)),
     }),
     Object.freeze({
       id: 'port_signal_gantry_light',
       kind: 'light',
       socket: 'sock_signal_gantry_light',
-      at: staticVec3(80, 48, 91),
+      at: staticVec3(sc(80), sc(48), sc(91)),
     }),
   ]),
 });
@@ -278,7 +280,7 @@ export const spec = Object.freeze({
   variantId: 'p4s2_minecart_switch_turnout',
   voxelSize: VS,
   dimensions: Object.freeze([W, H, D]),
-  doorClearWidthM: r3(14 * VS),
+  doorClearWidthM: r3((sc(34) - sc(20)) * VS),
   facadePlan,
   interiorMeta,
   furnishingMeta,
@@ -329,6 +331,7 @@ function setVoxel(g, x, y, z, col) {
 }
 
 function drawRailStrand(g, pts, colBase, colTop) {
+  const baseY = FLOOR_Y;
   for (let i = 0; i < pts.length - 1; i += 1) {
     const [x0, y0, z0] = pts[i];
     const [x1, y1, z1] = pts[i + 1];
@@ -338,8 +341,7 @@ function drawRailStrand(g, pts, colBase, colTop) {
       const px = Math.round(x0 + (x1 - x0) * t);
       const py = Math.round(y0 + (y1 - y0) * t);
       const pz = Math.round(z0 + (z1 - z0) * t);
-      // Anchor rail web solidly down to ballast/sleepers (y = 8..py+1)
-      g.box(px, 8, pz, px, py, pz, colBase);
+      g.box(px, baseY, pz, px, py, pz, colBase);
       setVoxel(g, px, py + 1, pz, colTop);
     }
   }
@@ -386,278 +388,380 @@ function buildKineticSubNode(name, subGrid, pivot, lodLevel) {
 export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const isLod1 = lodLevel >= 1;
 
-  // Material palette (evaluated immediately to integers, high richness across stone/timber/metal/copper)
+  // Material palette with expanded surface richness across stone/timber/metal/copper
   const basaltDark = paint('ashlar', 0x262324);
   const basaltMid = paint('ashlar', 0x3a3434);
+  const basaltMoss = paint('ashlar', 0x363d34);
   const ashlarWarm = paint('ashlar', 0x524944);
+  const ashlarCourse = paint('ashlar', 0x5f554e);
   const ashlarTrim = paint('ashlar', 0x6b6058);
   const ballastGravel = paint('ashlar', 0x4c4643);
   const plasterWall = paint('plaster', 0x7d7164);
   const oakDark = paint('timber', 0x432d1e);
   const oakBeam = paint('timber', 0x5f412a);
   const oakWarm = paint('timber', 0x7a5538);
+  const oakAged = paint('timber', 0x503826);
   const ironDark = paint('metal', 0x252a33);
   const ironCast = paint('metal', 0x424a58);
+  const ironRivet = paint('metal', 0x576172);
   const steelRail = paint('metal', 0x8d9aa9);
   const copperRoof = paint('tile', 0x3f6e66);
   const copperBright = paint('tile', 0x52887d);
+  const copperVerdi = paint('tile', 0x365c56);
   const bronzeTrim = paint('metal', 0x8f6430);
   const brassAccent = paint('metal', 0xdca53e);
   const signalRed = paint('plaster', 0xa63127);
   const signalCream = paint('plaster', 0xe5dcc8);
 
   // =========================================================================
-  // 1. GROUNDED BASALT BALLAST ROADBED & STATION PLINTH (y = 0..8, flush y=0)
+  // 1. GROUNDED BASALT BALLAST ROADBED & STATION PLINTH (y = 0..FLOOR_Y)
   // =========================================================================
-  g.box(4, 0, 6, 124, 4, 124, basaltDark);
-  g.box(6, 4, 8, 122, 7, 122, basaltMid);
+  g.box(sc(4), 0, sc(6), sc(124), sc(4), sc(124), basaltDark);
+  g.box(sc(6), sc(4), sc(8), sc(122), FLOOR_Y - 1, sc(122), basaltMid);
   // Crushed gravel ballast bed under main track & curved branch
-  g.box(48, 7, 10, 84, 8, 122, ballastGravel);
-  g.box(76, 7, 24, 120, 8, 74, ballastGravel);
-  // Raised dressed-stone plinth for west-side switchman's cabin (x=8..46, z=26..92, y=0..8)
-  g.box(8, 0, 26, 46, 8, 92, basaltMid);
-  g.box(7, 7, 25, 47, 8, 93, ashlarTrim);
-  // Cabin front stepped stone entrance stairs facing +Z (x=18..36, z=92..102)
-  g.box(18, 0, 92, 36, 6, 96, ashlarWarm);
-  g.box(18, 0, 96, 36, 4, 99, ashlarWarm);
-  g.box(18, 0, 99, 36, 2, 102, ashlarTrim);
-  g.box(16, 0, 92, 18, 9, 102, basaltMid);
-  g.box(36, 0, 92, 38, 9, 102, basaltMid);
+  g.box(sc(48), FLOOR_Y - 1, sc(10), sc(84), FLOOR_Y, sc(122), ballastGravel);
+  g.box(sc(76), FLOOR_Y - 1, sc(24), sc(120), FLOOR_Y, sc(74), ballastGravel);
+  // Raised dressed-stone plinth for west-side switchman's cabin
+  g.box(sc(8), 0, sc(26), sc(46), FLOOR_Y, sc(92), basaltMid);
+  g.box(sc(7), FLOOR_Y - 1, sc(25), sc(47), FLOOR_Y, sc(93), ashlarTrim);
+  // Cabin front stepped stone entrance stairs facing +Z
+  g.box(sc(18), 0, sc(92), sc(36), sc(6), sc(96), ashlarWarm);
+  g.box(sc(18), 0, sc(96), sc(36), sc(4), sc(99), ashlarCourse);
+  g.box(sc(18), 0, sc(99), sc(36), sc(2), sc(102), ashlarTrim);
+  g.box(sc(16), 0, sc(92), sc(18), FLOOR_Y + 1, sc(102), basaltMid);
+  g.box(sc(36), 0, sc(92), sc(38), FLOOR_Y + 1, sc(102), basaltMid);
 
   // =========================================================================
   // 2. REAR MAIN-LINE TUNNEL PORTAL (-Z) & EAST CRYSTAL-SPUR PORTAL (+X)
-  //    (Carved before rail laying so rails run seamlessly into both tunnels)
   // =========================================================================
-  g.box(44, 7, 8, 84, 46, 22, basaltMid);
-  g.box(42, 44, 7, 86, 48, 23, ashlarTrim);
-  g.clearBox(52, 9, 7, 76, 36, 23);
-  const rearPortalStamp = wallFrame(g, 'front', 22);
+  const rearPortalZ = sc(22);
+  g.box(sc(44), FLOOR_Y - 1, sc(8), sc(84), sc(46), rearPortalZ, basaltMid);
+  g.box(sc(42), sc(44), sc(7), sc(86), sc(48), rearPortalZ + 1, ashlarTrim);
+  g.clearBox(sc(52), FLOOR_Y + 1, sc(7), sc(76), sc(36), rearPortalZ + 1);
+  const rearPortalStamp = wallFrame(g, 'front', rearPortalZ);
   archRing(rearPortalStamp, {
-    center: 64,
-    spring: 26,
-    radius: 13,
-    thickness: 4,
+    center: sc(64),
+    spring: sc(26),
+    radius: sc(13),
+    thickness: sc(4),
     depth: 3,
     stone: ashlarTrim,
     joint: basaltDark,
     key: bronzeTrim,
   });
-  for (let px = 44; px <= 80; px += 8) {
-    g.box(px, 48, 8, px + 5, 52, 13, ashlarWarm);
+  if (!isLod1) {
+    steppedPier(rearPortalStamp, {
+      center: sc(47),
+      base: FLOOR_Y,
+      spring: sc(44),
+      half: 3,
+      stone: ashlarCourse,
+      trim: ashlarTrim,
+    });
+    steppedPier(rearPortalStamp, {
+      center: sc(81),
+      base: FLOOR_Y,
+      spring: sc(44),
+      half: 3,
+      stone: ashlarCourse,
+      trim: ashlarTrim,
+    });
+    rearPortalStamp(sc(43), sc(42), 0, sc(85), sc(44), 2, ashlarTrim);
+  }
+  for (let px = sc(44); px <= sc(80); px += sc(8)) {
+    g.box(px, sc(48), sc(8), px + sc(5), sc(52), sc(13), ashlarWarm);
   }
 
-  g.box(106, 7, 20, 122, 42, 68, basaltMid);
-  g.box(104, 40, 18, 123, 44, 70, ashlarTrim);
-  g.clearBox(104, 9, 30, 123, 32, 56);
-  const eastPortalStamp = wallFrame(g, 'left', 106);
+  const eastPortalX = sc(106);
+  g.box(eastPortalX, FLOOR_Y - 1, sc(20), sc(122), sc(42), sc(68), basaltMid);
+  g.box(eastPortalX - 2, sc(40), sc(18), sc(123), sc(44), sc(70), ashlarTrim);
+  g.clearBox(eastPortalX - 2, FLOOR_Y + 1, sc(30), sc(123), sc(32), sc(56));
+  const eastPortalStamp = wallFrame(g, 'left', eastPortalX);
   archRing(eastPortalStamp, {
-    center: 43,
-    spring: 22,
-    radius: 12,
-    thickness: 4,
+    center: sc(43),
+    spring: sc(22),
+    radius: sc(12),
+    thickness: sc(4),
     depth: 3,
     stone: ashlarTrim,
     joint: basaltDark,
     key: bronzeTrim,
   });
+  if (!isLod1) {
+    steppedPier(eastPortalStamp, {
+      center: sc(24),
+      base: FLOOR_Y,
+      spring: sc(40),
+      half: 3,
+      stone: ashlarCourse,
+      trim: ashlarTrim,
+    });
+    steppedPier(eastPortalStamp, {
+      center: sc(62),
+      base: FLOOR_Y,
+      spring: sc(40),
+      half: 3,
+      stone: ashlarCourse,
+      trim: ashlarTrim,
+    });
+  }
   // Spur portal warning lamp anchored on east masonry face
-  g.box(103, 28, 58, 106, 31, 62, ironDark);
-  g.box(102, 25, 59, 105, 28, 62, 0xff9a3c, 'emissive_glow'); // 3x3x3
+  g.box(sc(103), sc(28), sc(58), sc(106), sc(31), sc(62), ironDark);
+  g.box(sc(102), sc(25), sc(59), sc(105), sc(28), sc(62), 0xff9a3c, 'emissive_glow');
 
   // =========================================================================
   // 3. RAILWAYS: OAK SLEEPERS, MAIN-LINE RAILS, TURNTABLE PIT & CURVED BRANCH
   // =========================================================================
-  for (let z = 12; z <= 118; z += 5) {
-    if (z >= 40 && z <= 68) continue;
-    g.box(52, 7, z, 76, 9, z + 2, z % 10 === 2 ? oakDark : oakBeam);
-    for (const rx of [57, 71]) {
-      g.box(rx - 1, 9, z, rx + 2, 10, z + 2, ironDark);
-      setVoxel(g, rx - 1, 10, z + 1, brassAccent);
-      setVoxel(g, rx + 2, 10, z + 1, brassAccent);
+  const railX0 = sc(57);
+  const railX1 = sc(71);
+  for (let z = sc(12); z <= sc(118); z += 6) {
+    if (z >= sc(40) && z <= sc(68)) continue;
+    g.box(sc(52), FLOOR_Y - 1, z, sc(76), FLOOR_Y + 1, z + 2, (z % 12 === 0) ? oakDark : oakBeam);
+    for (const rx of [railX0, railX1]) {
+      g.box(rx - 1, FLOOR_Y + 1, z, rx + 2, FLOOR_Y + 2, z + 2, ironDark);
+      setVoxel(g, rx - 1, FLOOR_Y + 2, z + 1, brassAccent);
+      setVoxel(g, rx + 2, FLOOR_Y + 2, z + 1, brassAccent);
     }
   }
-  for (const rx of [57, 71]) {
-    // South approach (+Z: z=68..121)
-    g.box(rx - 1, 8, 68, rx + 1, 11, 121, ironCast);
-    g.box(rx, 11, 68, rx + 1, 12, 121, steelRail);
-    // North continuation (-Z: z=10..40) running cleanly into rear tunnel portal
-    g.box(rx - 1, 8, 10, rx + 1, 11, 40, ironCast);
-    g.box(rx, 11, 10, rx + 1, 12, 40, steelRail);
+  for (const rx of [railX0, railX1]) {
+    // South approach (+Z)
+    g.box(rx - 1, FLOOR_Y, sc(68), rx + 1, FLOOR_Y + 3, sc(121), ironCast);
+    g.box(rx, FLOOR_Y + 3, sc(68), rx + 1, FLOOR_Y + 4, sc(121), steelRail);
+    // North continuation (-Z) running cleanly into rear tunnel portal
+    g.box(rx - 1, FLOOR_Y, sc(10), rx + 1, FLOOR_Y + 3, sc(40), ironCast);
+    g.box(rx, FLOOR_Y + 3, sc(10), rx + 1, FLOOR_Y + 4, sc(40), steelRail);
     // Bolted fishplates
-    for (const fz of [82, 106, 24]) {
-      g.box(rx - 2, 10, fz, rx + 2, 12, fz + 4, ironDark);
-      setVoxel(g, rx - 2, 11, fz + 1, brassAccent);
-      setVoxel(g, rx + 2, 11, fz + 2, brassAccent);
+    for (const fz of [sc(82), sc(106), sc(24)]) {
+      g.box(rx - 2, FLOOR_Y + 2, fz, rx + 2, FLOOR_Y + 4, fz + sc(4), ironDark);
+      setVoxel(g, rx - 2, FLOOR_Y + 3, fz + 1, brassAccent);
+      setVoxel(g, rx + 2, FLOOR_Y + 3, fz + 3, brassAccent);
     }
   }
-  // Recessed circular stone-lined turntable pit centered at (64, 54)
-  for (let dz = -15; dz <= 15; dz += 1) {
-    for (let dx = -15; dx <= 15; dx += 1) {
+  // Recessed circular stone-lined turntable pit centered at (sc(64), sc(54))
+  const pitCx = sc(64);
+  const pitCz = sc(54);
+  const pitR = sc(15);
+  const pitInnerR = pitR - 2;
+  for (let dz = -pitR; dz <= pitR; dz += 1) {
+    for (let dx = -pitR; dx <= pitR; dx += 1) {
       const dist = Math.hypot(dx, dz);
-      if (dist <= 15.2 && dist >= 13.5) {
-        g.box(64 + dx, 7, 54 + dz, 65 + dx, 10, 55 + dz, ashlarTrim);
-      } else if (dist < 13.5) {
-        g.box(64 + dx, 6, 54 + dz, 65 + dx, 8, 55 + dz, basaltDark);
+      if (dist <= pitR + 0.3 && dist >= pitInnerR) {
+        g.box(pitCx + dx, FLOOR_Y - 1, pitCz + dz, pitCx + dx, FLOOR_Y + 2, pitCz + dz, ashlarTrim);
+      } else if (dist < pitInnerR) {
+        g.box(pitCx + dx, FLOOR_Y - 2, pitCz + dz, pitCx + dx, FLOOR_Y, pitCz + dz, basaltDark);
       }
     }
   }
-  // Curved branch spur sleepers & rails diverging east (+X) from turntable (78, 54) -> (118, 43)
+  // Curved branch spur sleepers & rails diverging east (+X) from turntable
   const branchInner = [];
   const branchOuter = [];
-  for (let s = 0; s <= 18; s += 1) {
-    const t = s / 18;
-    const bx = 78 + t * 40;
-    const bz = 54 - t * t * 11;
+  for (let s = 0; s <= 22; s += 1) {
+    const t = s / 22;
+    const bx = sc(78) + t * sc(40);
+    const bz = sc(54) - t * t * sc(11);
     if (s % 2 === 0) {
       const ix = Math.round(bx);
       const iz = Math.round(bz);
-      g.box(ix - 1, 7, iz - 9, ix + 1, 9, iz + 9, oakDark);
+      g.box(ix - 1, FLOOR_Y - 1, iz - sc(9), ix + 1, FLOOR_Y + 1, iz + sc(9), oakDark);
     }
-    branchInner.push([bx, 10, bz - 6]);
-    branchOuter.push([bx, 10, bz + 6]);
+    branchInner.push([bx, FLOOR_Y + 2, bz - sc(6)]);
+    branchOuter.push([bx, FLOOR_Y + 2, bz + sc(6)]);
   }
   drawRailStrand(g, branchInner, ironCast, steelRail);
   drawRailStrand(g, branchOuter, ironCast, steelRail);
 
-  // Switch throw-lever cast-iron quadrant pedestal at west trackside (x=47..53, z=71..77, y=8..12)
-  g.box(47, 8, 71, 53, 12, 77, ironDark);
-  g.box(48, 12, 72, 52, 13, 76, brassAccent);
-  g.box(52, 9, 73, 62, 11, 75, ironCast);
-  g.box(60, 9, 68, 62, 11, 75, ironCast);
+  // Switch throw-lever cast-iron quadrant pedestal at west trackside
+  g.box(sc(47), FLOOR_Y, sc(71), sc(53), sc(12), sc(77), ironDark);
+  g.box(sc(48), sc(12), sc(72), sc(52), sc(13), sc(76), brassAccent);
+  g.box(sc(52), FLOOR_Y + 1, sc(73), sc(62), FLOOR_Y + 3, sc(75), ironCast);
+  g.box(sc(60), FLOOR_Y + 1, sc(68), sc(62), FLOOR_Y + 3, sc(75), ironCast);
 
   // =========================================================================
-  // 4. WEST-SIDE WALKABLE DWARVEN SWITCHMAN'S CABIN (x=8..46, z=26..92)
+  // 4. WEST-SIDE WALKABLE DWARVEN SWITCHMAN'S CABIN (x=sc(8)..sc(46), z=sc(26)..sc(92))
   // =========================================================================
-  g.box(8, FLOOR_Y, 26, 46, PLATE_Y, 92, ashlarWarm);
-  g.clearBox(12, FLOOR_Y + 1, 30, 42, PLATE_Y - 2, 88);
-  for (let z = 30; z < 88; z += 4) {
-    g.box(12, FLOOR_Y, z, 42, FLOOR_Y + 1, z + 4, z % 8 === 0 ? oakDark : oakBeam);
+  const cabX0 = sc(8);
+  const cabX1 = sc(46);
+  const cabZ0 = sc(26);
+  const cabZ1 = sc(92);
+  g.box(cabX0, FLOOR_Y, cabZ0, cabX1, PLATE_Y, cabZ1, ashlarWarm);
+  g.clearBox(sc(12), FLOOR_Y + 1, sc(30), sc(42), PLATE_Y - 2, sc(88));
+  for (let z = sc(30); z < sc(88); z += 5) {
+    g.box(sc(12), FLOOR_Y, z, sc(42), FLOOR_Y + 1, Math.min(sc(88), z + 5), (z % 10 === 0) ? oakDark : oakBeam);
   }
-  for (const cx of [8, 43]) {
-    for (const cz of [26, 89]) {
-      g.box(cx, FLOOR_Y, cz, cx + 3, PLATE_Y, cz + 3, ashlarTrim);
+  for (const cx of [cabX0, cabX1 - 4]) {
+    for (const cz of [cabZ0, cabZ1 - 4]) {
+      g.box(cx, FLOOR_Y, cz, cx + 4, PLATE_Y, cz + 4, ashlarTrim);
     }
   }
-  g.box(7, 24, 25, 47, 26, 93, oakDark);
-  g.box(7, PLATE_Y - 2, 25, 47, PLATE_Y, 93, oakBeam);
-  g.clearBox(12, FLOOR_Y + 1, 30, 42, PLATE_Y - 2, 88);
+  g.box(cabX0 - 1, sc(24), cabZ0 - 1, cabX1 + 1, sc(26), cabZ1 + 1, oakDark);
+  g.box(cabX0 - 1, PLATE_Y - 2, cabZ0 - 1, cabX1 + 1, PLATE_Y, cabZ1 + 1, oakBeam);
+  g.clearBox(sc(12), FLOOR_Y + 1, sc(30), sc(42), PLATE_Y - 2, sc(88));
 
-  // Front (+Z) arched doorway into switchman's cabin (x=20..34, y=9..35, z=88..93)
-  g.clearBox(20, FLOOR_Y + 1, 87, 34, 34, 94);
-  const cabinFrontStamp = wallFrame(g, 'front', 92);
+  // Front (+Z) arched doorway into switchman's cabin
+  g.clearBox(sc(20), FLOOR_Y + 1, sc(87), sc(34), sc(34), sc(94));
+  const cabinFrontStamp = wallFrame(g, 'front', cabZ1);
   archRing(cabinFrontStamp, {
-    center: 27,
-    spring: 27,
-    radius: 8,
-    thickness: 3,
+    center: sc(27),
+    spring: sc(27),
+    radius: sc(8),
+    thickness: sc(3),
     depth: 3,
     stone: ashlarTrim,
     joint: basaltDark,
     key: bronzeTrim,
   });
-  g.box(19, FLOOR_Y + 1, 88, 20, 29, 93, ironDark);
-  g.box(34, FLOOR_Y + 1, 88, 35, 29, 93, ironDark);
-  g.box(20, FLOOR_Y, 88, 34, FLOOR_Y + 1, 93, ironCast);
+  if (!isLod1) {
+    // Corner stepped piers on cabin front, east, west, and rear facades
+    steppedPier(cabinFrontStamp, { center: cabX0 + 2, base: FLOOR_Y, spring: PLATE_Y - 2, half: 2, stone: ashlarCourse, trim: ashlarTrim });
+    steppedPier(cabinFrontStamp, { center: cabX1 - 2, base: FLOOR_Y, spring: PLATE_Y - 2, half: 2, stone: ashlarCourse, trim: ashlarTrim });
+    cabinFrontStamp(cabX0, sc(24), 0, cabX1, sc(26), 2, oakAged);
 
-  // Window openings with iron mullions (6 real glass panes)
-  g.clearBox(12, 20, 87, 17, 32, 94);
-  g.clearBox(37, 20, 87, 42, 32, 94);
-  g.box(11, 19, 91, 18, 20, 93, ashlarTrim);
-  g.box(36, 19, 91, 43, 20, 93, ashlarTrim);
-  g.clearBox(41, 20, 38, 48, 34, 52);
-  g.clearBox(41, 20, 64, 48, 34, 78);
-  g.box(45, 19, 37, 47, 20, 53, ashlarTrim);
-  g.box(45, 19, 63, 47, 20, 79, ashlarTrim);
-  g.box(44, 20, 44, 46, 34, 46, ironDark);
-  g.box(44, 20, 70, 46, 34, 72, ironDark);
-  g.clearBox(6, 22, 52, 13, 34, 66);
-  g.box(7, 21, 51, 9, 22, 67, ashlarTrim);
-  g.box(8, 22, 58, 10, 34, 60, ironDark);
-  g.clearBox(21, 22, 24, 33, 34, 31);
-  g.box(20, 21, 25, 34, 22, 27, ashlarTrim);
-  g.box(26, 22, 26, 28, 34, 28, ironDark);
+    const cabinEastStamp = wallFrame(g, 'right', cabX1);
+    steppedPier(cabinEastStamp, { center: cabZ0 + 2, base: FLOOR_Y, spring: PLATE_Y - 2, half: 2, stone: ashlarCourse, trim: ashlarTrim });
+    steppedPier(cabinEastStamp, { center: sc(58), base: FLOOR_Y, spring: PLATE_Y - 2, half: 2, stone: ashlarCourse, trim: bronzeTrim });
+    steppedPier(cabinEastStamp, { center: cabZ1 - 2, base: FLOOR_Y, spring: PLATE_Y - 2, half: 2, stone: ashlarCourse, trim: ashlarTrim });
+    archRing(cabinEastStamp, { center: sc(45), spring: sc(31), radius: sc(7), thickness: 2, depth: 2, stone: ashlarTrim, joint: basaltDark, key: bronzeTrim });
+    archRing(cabinEastStamp, { center: sc(71), spring: sc(31), radius: sc(7), thickness: 2, depth: 2, stone: ashlarTrim, joint: basaltDark, key: bronzeTrim });
 
-  // Pitched copper-shingle gabled roof over switchman's cabin (y=48..70)
-  for (let step = 0; step < 22; step += 1) {
+    const cabinWestStamp = wallFrame(g, 'left', cabX0);
+    steppedPier(cabinWestStamp, { center: cabZ0 + 2, base: FLOOR_Y, spring: PLATE_Y - 2, half: 2, stone: ashlarCourse, trim: ashlarTrim });
+    steppedPier(cabinWestStamp, { center: cabZ1 - 2, base: FLOOR_Y, spring: PLATE_Y - 2, half: 2, stone: ashlarCourse, trim: ashlarTrim });
+    archRing(cabinWestStamp, { center: sc(59), spring: sc(32), radius: sc(7), thickness: 2, depth: 2, stone: ashlarTrim, joint: basaltDark, key: bronzeTrim });
+
+    const cabinRearStamp = wallFrame(g, 'rear', cabZ0);
+    steppedPier(cabinRearStamp, { center: cabX0 + 2, base: FLOOR_Y, spring: PLATE_Y - 2, half: 2, stone: ashlarCourse, trim: ashlarTrim });
+    steppedPier(cabinRearStamp, { center: cabX1 - 2, base: FLOOR_Y, spring: PLATE_Y - 2, half: 2, stone: ashlarCourse, trim: ashlarTrim });
+  }
+  g.box(sc(19), FLOOR_Y + 1, sc(88), sc(20), sc(29), sc(93), ironDark);
+  g.box(sc(34), FLOOR_Y + 1, sc(88), sc(35), sc(29), sc(93), ironDark);
+  g.box(sc(20), FLOOR_Y, sc(88), sc(34), FLOOR_Y + 1, sc(93), ironCast);
+
+  // Window openings with deep recessed sills & iron mullions (6 real glass panes)
+  g.clearBox(sc(12), sc(20), sc(87), sc(17), sc(32), sc(94));
+  g.clearBox(sc(37), sc(20), sc(87), sc(42), sc(32), sc(94));
+  g.box(sc(11), sc(19), sc(91), sc(18), sc(20), sc(93), ashlarTrim);
+  g.box(sc(36), sc(19), sc(91), sc(43), sc(20), sc(93), ashlarTrim);
+  g.clearBox(sc(41), sc(20), sc(38), sc(48), sc(34), sc(52));
+  g.clearBox(sc(41), sc(20), sc(64), sc(48), sc(34), sc(78));
+  g.box(sc(45), sc(19), sc(37), sc(47), sc(20), sc(53), ashlarTrim);
+  g.box(sc(45), sc(19), sc(63), sc(47), sc(20), sc(79), ashlarTrim);
+  g.box(sc(44), sc(20), sc(44), sc(46), sc(34), sc(46), ironDark);
+  g.box(sc(44), sc(20), sc(70), sc(46), sc(34), sc(72), ironDark);
+  g.clearBox(sc(6), sc(22), sc(52), sc(13), sc(34), sc(66));
+  g.box(sc(7), sc(21), sc(51), sc(9), sc(22), sc(67), ashlarTrim);
+  g.box(sc(8), sc(22), sc(58), sc(10), sc(34), sc(60), ironDark);
+  g.clearBox(sc(21), sc(22), sc(24), sc(33), sc(34), sc(31));
+  g.box(sc(20), sc(21), sc(25), sc(34), sc(22), sc(27), ashlarTrim);
+  g.box(sc(26), sc(22), sc(26), sc(28), sc(34), sc(28), ironDark);
+  if (!isLod1) {
+    // Horizontal iron muntin bars across side & rear windows
+    g.box(sc(44), sc(27), sc(38), sc(46), sc(28), sc(52), ironRivet);
+    g.box(sc(44), sc(27), sc(64), sc(46), sc(28), sc(78), ironRivet);
+    g.box(sc(8), sc(28), sc(52), sc(10), sc(29), sc(66), ironRivet);
+    g.box(sc(21), sc(28), sc(26), sc(33), sc(29), sc(28), ironRivet);
+  }
+
+  // Pitched copper-shingle gabled roof over switchman's cabin
+  const roofSteps = sc(22);
+  for (let step = 0; step < roofSteps; step += 1) {
     const ry = PLATE_Y + step;
-    const x0 = 5 + step;
-    const x1 = 49 - step;
+    const x0 = sc(5) + step;
+    const x1 = sc(49) - step;
     if (x0 >= x1) break;
-    g.box(x0, ry, 23, x1, ry + 1, 95, step % 3 === 0 ? copperBright : copperRoof);
-    if (x0 + 3 < x1 - 3) {
-      g.box(x0 + 3, ry, 26, x1 - 3, ry + 1, 29, plasterWall);
-      g.box(x0 + 3, ry, 89, x1 - 3, ry + 1, 92, plasterWall);
+    const roofCol = step % 4 === 0 ? copperBright : step % 4 === 2 ? copperVerdi : copperRoof;
+    g.box(x0, ry, sc(23), x1, ry + 1, sc(95), roofCol);
+    if (x0 + 4 < x1 - 4) {
+      g.box(x0 + 4, ry, cabZ0, x1 - 4, ry + 1, cabZ0 + 3, plasterWall);
+      g.box(x0 + 4, ry, cabZ1 - 3, x1 - 4, ry + 1, cabZ1, plasterWall);
     }
   }
-  g.box(25, 69, 22, 29, 72, 96, bronzeTrim);
-  g.box(16, 56, 36, 22, 78, 42, basaltMid);
-  g.box(15, 76, 35, 23, 79, 43, ironDark);
+  if (!isLod1) {
+    // Exposed oak eaves rafters along east & west roof eaves
+    for (let rz = sc(25); rz <= sc(93); rz += 6) {
+      g.box(sc(5), PLATE_Y - 1, rz, sc(8), PLATE_Y, rz + 1, oakAged);
+      g.box(sc(46), PLATE_Y - 1, rz, sc(49), PLATE_Y, rz + 1, oakAged);
+    }
+  }
+  g.box(sc(25), PLATE_Y + roofSteps - 2, sc(22), sc(29), PLATE_Y + roofSteps + 1, sc(96), bronzeTrim);
+  g.box(sc(16), sc(56), sc(36), sc(22), sc(78), sc(42), basaltMid);
+  g.box(sc(15), sc(76), sc(35), sc(23), sc(79), sc(43), ironDark);
+  if (!isLod1) {
+    g.box(sc(16), sc(79), sc(36), sc(22), sc(81), sc(42), ashlarTrim);
+  }
 
   // Cabin interior furnishings (physically anchored)
-  g.box(18, FLOOR_Y + 1, 30, 34, FLOOR_Y + 10, 35, ironDark);
-  g.box(19, FLOOR_Y + 10, 30, 33, FLOOR_Y + 22, 33, bronzeTrim);
-  g.box(24, FLOOR_Y + 14, 32, 28, FLOOR_Y + 18, 34, 0x4ce8ff, 'emissive_rune'); // 4x4x2
-  g.box(12, FLOOR_Y + 1, 52, 18, FLOOR_Y + 2, 72, oakDark);
-  g.box(12, FLOOR_Y + 1, 52, 14, FLOOR_Y + 18, 54, oakBeam);
-  g.box(12, FLOOR_Y + 1, 70, 14, FLOOR_Y + 18, 72, oakBeam);
-  g.box(12, FLOOR_Y + 8, 52, 18, FLOOR_Y + 10, 72, oakWarm);
-  g.box(12, FLOOR_Y + 15, 52, 18, FLOOR_Y + 17, 72, oakWarm);
-  g.box(14, FLOOR_Y + 10, 56, 17, FLOOR_Y + 13, 60, brassAccent);
-  g.box(14, FLOOR_Y + 10, 64, 17, FLOOR_Y + 12, 68, ironCast);
-  g.box(34, FLOOR_Y + 1, 60, 36, FLOOR_Y + 9, 62, oakDark);
-  g.box(34, FLOOR_Y + 1, 74, 36, FLOOR_Y + 9, 76, oakDark);
-  g.box(39, FLOOR_Y + 1, 60, 41, FLOOR_Y + 9, 62, oakDark);
-  g.box(39, FLOOR_Y + 1, 74, 41, FLOOR_Y + 9, 76, oakDark);
-  g.box(33, FLOOR_Y + 8, 59, 41, FLOOR_Y + 10, 77, oakWarm);
-  g.box(35, FLOOR_Y + 10, 64, 39, FLOOR_Y + 11, 70, plasterWall);
+  g.box(sc(18), FLOOR_Y + 1, sc(30), sc(34), FLOOR_Y + sc(10), sc(35), ironDark);
+  g.box(sc(19), FLOOR_Y + sc(10), sc(30), sc(33), FLOOR_Y + sc(22), sc(33), bronzeTrim);
+  g.box(sc(24), FLOOR_Y + sc(14), sc(32), sc(28), FLOOR_Y + sc(18), sc(34), 0x4ce8ff, 'emissive_rune');
+  g.box(sc(12), FLOOR_Y + 1, sc(52), sc(18), FLOOR_Y + 3, sc(72), oakDark);
+  g.box(sc(12), FLOOR_Y + 1, sc(52), sc(14), FLOOR_Y + sc(18), sc(54), oakBeam);
+  g.box(sc(12), FLOOR_Y + 1, sc(70), sc(14), FLOOR_Y + sc(18), sc(72), oakBeam);
+  g.box(sc(12), FLOOR_Y + sc(8), sc(52), sc(18), FLOOR_Y + sc(10), sc(72), oakWarm);
+  g.box(sc(12), FLOOR_Y + sc(15), sc(52), sc(18), FLOOR_Y + sc(17), sc(72), oakWarm);
+  g.box(sc(14), FLOOR_Y + sc(10), sc(56), sc(17), FLOOR_Y + sc(13), sc(60), brassAccent);
+  g.box(sc(14), FLOOR_Y + sc(10), sc(64), sc(17), FLOOR_Y + sc(12), sc(68), ironCast);
+  g.box(sc(34), FLOOR_Y + 1, sc(60), sc(36), FLOOR_Y + sc(9), sc(62), oakDark);
+  g.box(sc(34), FLOOR_Y + 1, sc(74), sc(36), FLOOR_Y + sc(9), sc(76), oakDark);
+  g.box(sc(39), FLOOR_Y + 1, sc(60), sc(41), FLOOR_Y + sc(9), sc(62), oakDark);
+  g.box(sc(39), FLOOR_Y + 1, sc(74), sc(41), FLOOR_Y + sc(9), sc(76), oakDark);
+  g.box(sc(33), FLOOR_Y + sc(8), sc(59), sc(41), FLOOR_Y + sc(10), sc(77), oakWarm);
+  g.box(sc(35), FLOOR_Y + sc(10), sc(64), sc(39), FLOOR_Y + sc(11), sc(70), plasterWall);
   // Cabin interior wall-mounted miner's lamp
-  g.box(39, 32, 56, 42, 34, 60, ironDark);
-  g.box(37, 29, 57, 40, 32, 60, 0xffc966, 'emissive_glow'); // 3x3x3
+  g.box(sc(39), sc(32), sc(56), sc(42), sc(34), sc(60), ironDark);
+  g.box(sc(37), sc(29), sc(57), sc(40), sc(32), sc(60), 0xffc966, 'emissive_glow');
   // Cabin exterior front portal warning lamp
-  g.box(35, 30, 92, 39, 32, 95, ironDark);
-  g.box(36, 27, 93, 39, 30, 96, 0xffb84d, 'emissive_glow'); // 3x3x3
+  g.box(sc(35), sc(30), sc(92), sc(39), sc(32), sc(95), ironDark);
+  g.box(sc(36), sc(27), sc(93), sc(39), sc(30), sc(96), 0xffb84d, 'emissive_glow');
 
   // =========================================================================
-  // 5. OVERHEAD SIGNAL GANTRY ARCH (+Z TRACK APPROACH, z = 88..94)
+  // 5. OVERHEAD SIGNAL GANTRY ARCH (+Z TRACK APPROACH)
   // =========================================================================
-  g.box(46, 7, 88, 50, 56, 94, ironDark);
-  g.box(45, 7, 87, 51, 12, 95, basaltMid);
-  g.box(78, 7, 88, 83, 56, 94, ironDark);
-  g.box(77, 7, 87, 84, 12, 95, basaltMid);
-  g.box(79, 56, 89, 82, 82, 93, ironCast);
-  g.box(78, 82, 88, 83, 85, 94, brassAccent);
-  g.box(46, 46, 88, 83, 49, 94, ironDark);
-  g.box(46, 53, 88, 83, 56, 94, ironDark);
-  for (let gx = 48; gx <= 80; gx += 6) {
-    g.box(gx, 49, 89, gx + 2, 53, 93, ironCast);
+  g.box(sc(46), FLOOR_Y - 1, sc(88), sc(50), sc(56), sc(94), ironDark);
+  g.box(sc(45), FLOOR_Y - 1, sc(87), sc(51), sc(12), sc(95), basaltMid);
+  g.box(sc(78), FLOOR_Y - 1, sc(88), sc(83), sc(56), sc(94), ironDark);
+  g.box(sc(77), FLOOR_Y - 1, sc(87), sc(84), sc(12), sc(95), basaltMid);
+  g.box(sc(79), sc(56), sc(89), sc(82), sc(82), sc(93), ironCast);
+  g.box(sc(78), sc(82), sc(88), sc(83), sc(85), sc(94), brassAccent);
+  g.box(sc(46), sc(46), sc(88), sc(83), sc(49), sc(94), ironDark);
+  g.box(sc(46), sc(53), sc(88), sc(83), sc(56), sc(94), ironDark);
+  for (let gx = sc(48); gx <= sc(80); gx += sc(6)) {
+    g.box(gx, sc(49), sc(89), gx + 2, sc(53), sc(93), ironCast);
   }
-  // Central gantry turnout rune route plaque (6x4x2)
-  g.box(59, 46, 93, 69, 54, 95, bronzeTrim);
-  g.box(61, 48, 94, 67, 52, 96, 0x4ce8ff, 'emissive_rune');
-  // Red stop lantern (3x3x3)
-  g.box(51, 47, 93, 56, 53, 96, ironDark);
-  g.box(52, 49, 94, 55, 52, 97, 0xff4428, 'emissive_glow');
-  // Green clear lantern (3x3x3)
-  g.box(72, 47, 93, 77, 53, 96, ironDark);
-  g.box(73, 49, 94, 76, 52, 97, 0x38ff8c, 'emissive_glow');
+  if (!isLod1) {
+    // Riveted iron gusset plates & diagonal knee braces under gantry beam
+    for (let k = 0; k < 6; k += 1) {
+      g.box(sc(50) + k, sc(46) - 6 + k, sc(89), sc(51) + k, sc(47) - 6 + k, sc(93), ironRivet);
+      g.box(sc(78) - k - 1, sc(46) - 6 + k, sc(89), sc(78) - k, sc(47) - 6 + k, sc(93), ironRivet);
+    }
+  }
+  // Central gantry turnout rune route plaque
+  g.box(sc(59), sc(46), sc(93), sc(69), sc(54), sc(95), bronzeTrim);
+  g.box(sc(61), sc(48), sc(94), sc(67), sc(52), sc(96), 0x4ce8ff, 'emissive_rune');
+  // Red stop lantern
+  g.box(sc(51), sc(47), sc(93), sc(56), sc(53), sc(96), ironDark);
+  g.box(sc(52), sc(49), sc(94), sc(55), sc(52), sc(97), 0xff4428, 'emissive_glow');
+  // Green clear lantern
+  g.box(sc(72), sc(47), sc(93), sc(77), sc(53), sc(96), ironDark);
+  g.box(sc(73), sc(49), sc(94), sc(76), sc(52), sc(97), 0x38ff8c, 'emissive_glow');
 
   // =========================================================================
   // 6. EAST TRACKSIDE STONE DRAINAGE TROUGH & COPPER SEEPAGE PIPE (DRY CAVITY)
   // =========================================================================
-  g.box(92, 0, 84, 114, 9, 108, basaltMid);
-  g.box(91, 8, 83, 115, 10, 109, ashlarTrim);
-  g.clearBox(94, 4, 86, 112, 11, 106);
-  g.box(114, 0, 88, 122, 24, 104, basaltMid);
-  g.box(113, 22, 87, 123, 25, 105, ashlarTrim);
-  g.box(110, 15, 95, 116, 17, 97, bronzeTrim);
-  g.box(110, 14, 94, 112, 18, 98, brassAccent);
+  g.box(sc(92), 0, sc(84), sc(114), sc(9), sc(108), basaltMoss);
+  g.box(sc(91), sc(8), sc(83), sc(115), sc(10), sc(109), ashlarTrim);
+  g.clearBox(sc(94), sc(4), sc(86), sc(112), sc(11), sc(106));
+  g.box(sc(114), 0, sc(88), sc(122), sc(24), sc(104), basaltMid);
+  g.box(sc(113), sc(22), sc(87), sc(123), sc(25), sc(105), ashlarTrim);
+  g.box(sc(110), sc(15), sc(95), sc(116), sc(17), sc(97), bronzeTrim);
+  g.box(sc(110), sc(14), sc(94), sc(112), sc(18), sc(98), brassAccent);
 
   // Trackside tool-rack wooden awning posts
-  g.box(88, 7, 72, 90, 26, 74, oakDark);
-  g.box(88, 7, 80, 90, 26, 82, oakDark);
-  g.box(87, 25, 71, 95, 27, 83, oakBeam);
-  g.box(90, 7, 74, 94, 14, 80, signalRed);
+  g.box(sc(88), FLOOR_Y - 1, sc(72), sc(90), sc(26), sc(74), oakDark);
+  g.box(sc(88), FLOOR_Y - 1, sc(80), sc(90), sc(26), sc(82), oakDark);
+  g.box(sc(87), sc(25), sc(71), sc(95), sc(27), sc(83), oakBeam);
+  g.box(sc(90), FLOOR_Y - 1, sc(74), sc(94), sc(14), sc(80), signalRed);
 
   // Mandatory pre-AO grid inspection
   ctx?.inspectGrid?.(g, 'root');
@@ -672,48 +776,48 @@ export function build(id = entryId, ctx = {}) {
   const glassPanes = [
     {
       id: 'cabin_front_window_left',
-      position: [wx(14.5), wy(26), wz(90.5)],
-      size: [r3(5 * VS), r3(12 * VS)],
+      position: [wx(sc(14.5)), wy(sc(26)), wz(sc(90.5))],
+      size: [r3(sc(5) * VS), r3(sc(12) * VS)],
       rotation: [0, 0, 0],
       tint: 0x9fd0de,
       opacity: 0.42,
     },
     {
       id: 'cabin_front_window_right',
-      position: [wx(39.5), wy(26), wz(90.5)],
-      size: [r3(5 * VS), r3(12 * VS)],
+      position: [wx(sc(39.5)), wy(sc(26)), wz(sc(90.5))],
+      size: [r3(sc(5) * VS), r3(sc(12) * VS)],
       rotation: [0, 0, 0],
       tint: 0x9fd0de,
       opacity: 0.42,
     },
     {
       id: 'cabin_east_bay_north',
-      position: [wx(44.5), wy(27), wz(45)],
-      size: [r3(14 * VS), r3(14 * VS)],
+      position: [wx(sc(44.5)), wy(sc(27)), wz(sc(45))],
+      size: [r3(sc(14) * VS), r3(sc(14) * VS)],
       rotation: [0, Math.PI * 0.5, 0],
       tint: 0xa6d6e2,
       opacity: 0.4,
     },
     {
       id: 'cabin_east_bay_south',
-      position: [wx(44.5), wy(27), wz(71)],
-      size: [r3(14 * VS), r3(14 * VS)],
+      position: [wx(sc(44.5)), wy(sc(27)), wz(sc(71))],
+      size: [r3(sc(14) * VS), r3(sc(14) * VS)],
       rotation: [0, Math.PI * 0.5, 0],
       tint: 0xa6d6e2,
       opacity: 0.4,
     },
     {
       id: 'cabin_west_window',
-      position: [wx(9.5), wy(28), wz(59)],
-      size: [r3(14 * VS), r3(12 * VS)],
+      position: [wx(sc(9.5)), wy(sc(28)), wz(sc(59))],
+      size: [r3(sc(14) * VS), r3(sc(12) * VS)],
       rotation: [0, Math.PI * 0.5, 0],
       tint: 0x9bcad8,
       opacity: 0.42,
     },
     {
       id: 'cabin_rear_window',
-      position: [wx(27), wy(28), wz(27.5)],
-      size: [r3(12 * VS), r3(12 * VS)],
+      position: [wx(sc(27)), wy(sc(28)), wz(sc(27.5))],
+      size: [r3(sc(12) * VS), r3(sc(12) * VS)],
       rotation: [0, 0, 0],
       tint: 0x9bcad8,
       opacity: 0.42,
@@ -724,8 +828,8 @@ export function build(id = entryId, ctx = {}) {
   const clothParts = [
     {
       id: 'gantry_pennant_west',
-      position: [wx(55), wy(42), wz(91)],
-      size: [r3(4 * VS), r3(9 * VS)],
+      position: [wx(sc(55)), wy(sc(42)), wz(sc(91))],
+      size: [r3(sc(4) * VS), r3(sc(9) * VS)],
       rotation: [0, 0, 0],
       tint: 0xa83228,
       pin: 'top',
@@ -734,8 +838,8 @@ export function build(id = entryId, ctx = {}) {
     },
     {
       id: 'gantry_pennant_east',
-      position: [wx(73), wy(42), wz(91)],
-      size: [r3(4 * VS), r3(9 * VS)],
+      position: [wx(sc(73)), wy(sc(42)), wz(sc(91))],
+      size: [r3(sc(4) * VS), r3(sc(9) * VS)],
       rotation: [0, 0, 0],
       tint: 0xc88a2e,
       pin: 'top',
@@ -744,8 +848,8 @@ export function build(id = entryId, ctx = {}) {
     },
     {
       id: 'cabin_door_wind_curtain',
-      position: [wx(21.5), wy(22), wz(92.2)],
-      size: [r3(4 * VS), r3(14 * VS)],
+      position: [wx(sc(21.5)), wy(sc(22)), wz(sc(92.2))],
+      size: [r3(sc(4) * VS), r3(sc(14) * VS)],
       rotation: [0, 0, 0],
       tint: 0x6b5842,
       pin: 'top',
@@ -754,8 +858,8 @@ export function build(id = entryId, ctx = {}) {
     },
     {
       id: 'tool_awning_tarp',
-      position: [wx(88.5), wy(21), wz(77)],
-      size: [r3(10 * VS), r3(8 * VS)],
+      position: [wx(sc(88.5)), wy(sc(21)), wz(sc(77))],
+      size: [r3(sc(10) * VS), r3(sc(8) * VS)],
       rotation: [0, Math.PI * 0.5, 0],
       tint: 0x5c4f3d,
       pin: 'top',
@@ -771,14 +875,14 @@ export function build(id = entryId, ctx = {}) {
       {
         id: 'trackside_drainage_pool',
         outlineXZ: [
-          [wx(95), wz(87)],
-          [wx(111), wz(87)],
-          [wx(111), wz(105)],
-          [wx(95), wz(105)],
+          [wx(sc(95)), wz(sc(87))],
+          [wx(sc(111)), wz(sc(87))],
+          [wx(sc(111)), wz(sc(105))],
+          [wx(sc(95)), wz(sc(105))],
         ],
-        bottomY: wy(4.2),
-        levelY: wy(8.0),
-        rimY: wy(9.2),
+        bottomY: wy(sc(4.2)),
+        levelY: wy(sc(8.0)),
+        rimY: wy(sc(9.2)),
         waveM: 0.012,
       },
     ],
@@ -786,10 +890,10 @@ export function build(id = entryId, ctx = {}) {
       {
         id: 'trackside_seepage_pour',
         kind: 'pour',
-        source: [wx(110), wy(15.0), wz(96)],
+        source: [wx(sc(110)), wy(sc(15.0)), wz(sc(96))],
         receiver: 'trackside_drainage_pool',
-        landingXZ: [wx(107), wz(96)],
-        widthM: r3(1.6 * VS),
+        landingXZ: [wx(sc(107)), wz(sc(96))],
+        widthM: r3(1.6 * 0.08),
       },
     ],
   };
@@ -797,15 +901,15 @@ export function build(id = entryId, ctx = {}) {
   const resolvedKineticParts = [
     {
       ...kineticParts[0],
-      pivot: [wx(50), wy(12), wz(74)],
+      pivot: [wx(sc(50)), wy(sc(12)), wz(sc(74))],
     },
     {
       ...kineticParts[1],
-      pivot: [wx(80), wy(58), wz(91)],
+      pivot: [wx(sc(80)), wy(sc(58)), wz(sc(91))],
     },
     {
       ...kineticParts[2],
-      pivot: [wx(64), wy(8), wz(54)],
+      pivot: [wx(sc(64)), wy(FLOOR_Y), wz(sc(54))],
     },
   ];
 
@@ -825,16 +929,16 @@ export function build(id = entryId, ctx = {}) {
   });
 
   // Build 3 pivot-centered separable kinetic sub-meshes (`localMinY === 0`, zero double-offset)
-  // 1. Weighted-ball cast-iron throw lever (`12x26x12`)
-  const leverGrid = new VoxelCraftGrid(12, 26, 12, { voxelSizeMeters: VS });
-  leverGrid.box(4, 0, 4, 8, 4, 8, ironDark);
-  leverGrid.box(3, 1, 5, 9, 3, 7, brassAccent);
-  leverGrid.box(5, 4, 5, 7, 19, 7, ironCast);
-  leverGrid.box(3, 11, 4, 9, 16, 8, ironDark);
-  leverGrid.box(4, 10, 4, 8, 17, 8, signalRed);
-  leverGrid.box(4, 13, 3, 8, 14, 9, brassAccent);
-  leverGrid.box(4, 19, 4, 8, 24, 8, brassAccent);
-  leverGrid.box(5, 24, 5, 7, 25, 7, signalRed);
+  // 1. Weighted-ball cast-iron throw lever (`15x33x15`)
+  const leverGrid = new VoxelCraftGrid(sc(12), sc(26), sc(12), { voxelSizeMeters: VS });
+  leverGrid.box(sc(4), 0, sc(4), sc(8), sc(4), sc(8), ironDark);
+  leverGrid.box(sc(3), sc(1), sc(5), sc(9), sc(3), sc(7), brassAccent);
+  leverGrid.box(sc(5), sc(4), sc(5), sc(7), sc(19), sc(7), ironCast);
+  leverGrid.box(sc(3), sc(11), sc(4), sc(9), sc(16), sc(8), ironDark);
+  leverGrid.box(sc(4), sc(10), sc(4), sc(8), sc(17), sc(8), signalRed);
+  leverGrid.box(sc(4), sc(13), sc(3), sc(8), sc(14), sc(9), brassAccent);
+  leverGrid.box(sc(4), sc(19), sc(4), sc(8), sc(24), sc(8), brassAccent);
+  leverGrid.box(sc(5), sc(24), sc(5), sc(7), sc(25), sc(7), signalRed);
 
   const leverNode = buildKineticSubNode(
     LEVER_NODE,
@@ -843,15 +947,15 @@ export function build(id = entryId, ctx = {}) {
     lodLevel
   );
 
-  // 2. Mechanical semaphore signal arm (`24x10x6`)
-  const signalArmGrid = new VoxelCraftGrid(24, 10, 6, { voxelSizeMeters: VS });
-  signalArmGrid.box(1, 2, 1, 6, 8, 5, ironDark);
-  signalArmGrid.box(2, 3, 1, 5, 7, 5, brassAccent);
-  signalArmGrid.box(6, 3, 2, 23, 7, 4, signalRed);
-  signalArmGrid.box(10, 3, 2, 13, 7, 4, signalCream);
-  signalArmGrid.box(17, 3, 2, 20, 7, 4, signalCream);
-  signalArmGrid.box(6, 2, 2, 22, 3, 4, ironDark);
-  signalArmGrid.box(6, 7, 2, 22, 8, 4, ironDark);
+  // 2. Mechanical semaphore signal arm (`31x13x8`)
+  const signalArmGrid = new VoxelCraftGrid(sc(24), sc(10), sc(6), { voxelSizeMeters: VS });
+  signalArmGrid.box(sc(1), sc(2), sc(1), sc(6), sc(8), sc(5), ironDark);
+  signalArmGrid.box(sc(2), sc(3), sc(1), sc(5), sc(7), sc(5), brassAccent);
+  signalArmGrid.box(sc(6), sc(3), sc(2), sc(23), sc(7), sc(4), signalRed);
+  signalArmGrid.box(sc(10), sc(3), sc(2), sc(13), sc(7), sc(4), signalCream);
+  signalArmGrid.box(sc(17), sc(3), sc(2), sc(20), sc(7), sc(4), signalCream);
+  signalArmGrid.box(sc(6), sc(2), sc(2), sc(22), sc(3), sc(4), ironDark);
+  signalArmGrid.box(sc(6), sc(7), sc(2), sc(22), sc(8), sc(4), ironDark);
 
   const signalArmNode = buildKineticSubNode(
     SIGNAL_ARM_NODE,
@@ -860,14 +964,16 @@ export function build(id = entryId, ctx = {}) {
     lodLevel
   );
 
-  // 3. Circular forged-iron & oak-decked rail turntable (`28x6x28`)
-  const turntableGrid = new VoxelCraftGrid(28, 6, 28, { voxelSizeMeters: VS });
-  const tc = 14;
-  for (let dz = -13; dz <= 13; dz += 1) {
-    for (let dx = -13; dx <= 13; dx += 1) {
+  // 3. Circular forged-iron & oak-decked rail turntable (`36x8x36`)
+  const ttDim = sc(28);
+  const turntableGrid = new VoxelCraftGrid(ttDim, sc(6), ttDim, { voxelSizeMeters: VS });
+  const tc = Math.floor(ttDim * 0.5);
+  const ttRad = tc - 1;
+  for (let dz = -ttRad; dz <= ttRad; dz += 1) {
+    for (let dx = -ttRad; dx <= ttRad; dx += 1) {
       const dist = Math.hypot(dx, dz);
-      if (dist <= 13.2) {
-        const isRim = dist >= 11.4;
+      if (dist <= ttRad + 0.2) {
+        const isRim = dist >= ttRad - 2.0;
         turntableGrid.set(tc + dx, 0, tc + dz, ironDark);
         turntableGrid.set(tc + dx, 1, tc + dz, isRim ? ironDark : (dx + dz) % 2 === 0 ? oakDark : oakWarm);
         if (isRim) {
@@ -876,15 +982,15 @@ export function build(id = entryId, ctx = {}) {
       }
     }
   }
-  turntableGrid.box(tc - 2, 2, tc - 2, tc + 3, 4, tc + 3, brassAccent);
-  for (const rx of [tc - 5, tc + 5]) {
-    turntableGrid.box(rx - 1, 2, 2, rx + 1, 3, 26, ironDark);
-    turntableGrid.box(rx, 3, 2, rx + 1, 5, 26, steelRail);
+  turntableGrid.box(tc - 3, 2, tc - 3, tc + 3, 4, tc + 3, brassAccent);
+  for (const rx of [tc - sc(5), tc + sc(5)]) {
+    turntableGrid.box(rx - 1, 2, 2, rx + 1, 4, ttDim - 3, ironDark);
+    turntableGrid.box(rx, 4, 2, rx + 1, 6, ttDim - 3, steelRail);
   }
   turntableGrid.box(tc - 1, 2, 1, tc + 2, 4, 3, brassAccent);
-  turntableGrid.box(tc - 1, 2, 25, tc + 2, 4, 27, brassAccent);
+  turntableGrid.box(tc - 1, 2, ttDim - 4, tc + 2, 4, ttDim - 2, brassAccent);
   turntableGrid.box(1, 2, tc - 1, 3, 4, tc + 2, brassAccent);
-  turntableGrid.box(25, 2, tc - 1, 27, 4, tc + 2, brassAccent);
+  turntableGrid.box(ttDim - 4, 2, tc - 1, ttDim - 2, 4, tc + 2, brassAccent);
 
   const turntableNode = buildKineticSubNode(
     TURNTABLE_NODE,

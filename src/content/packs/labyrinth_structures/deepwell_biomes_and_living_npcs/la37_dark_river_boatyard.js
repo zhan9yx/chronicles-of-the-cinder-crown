@@ -1,5 +1,5 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c7_dw_camp_dark_river_boatyard';
 
@@ -45,6 +45,25 @@ const PALETTE = Object.freeze({
   flagTeal: 0x2e6b73,
   flagAmber: 0xd49435,
   lampBrass: 0xffd170,
+});
+
+// Semantic surface material shaders (1-voxel paint):
+// ashlar: stone quay/piers/wainscot | timber: oak frame/deck/skids/keel/benches
+// tile: pitched wood-shingle roof/monitor | metal: iron straps/hoist/brass trim
+const MAT = Object.freeze({
+  quayStoneDark: paint('ashlar', PALETTE.quayStoneDark),
+  quayStoneMid: paint('ashlar', PALETTE.quayStoneMid),
+  quayStoneLight: paint('ashlar', PALETTE.quayStoneLight),
+  oakDark: paint('timber', PALETTE.oakDark),
+  oakMid: paint('timber', PALETTE.oakMid),
+  oakWarm: paint('timber', PALETTE.oakWarm),
+  plankDeck: paint('timber', PALETTE.plankDeck),
+  keelWood: paint('timber', PALETTE.keelWood),
+  shingleDark: paint('tile', PALETTE.shingleDark),
+  shingleMid: paint('tile', PALETTE.shingleMid),
+  ironDark: paint('metal', PALETTE.ironDark),
+  brassTrim: paint('metal', PALETTE.brassTrim),
+  tarBarrel: paint('timber', PALETTE.tarBarrel),
 });
 
 export const facadePlan = Object.freeze({
@@ -184,18 +203,18 @@ function shiftHandleY(handle, shiftY) {
 }
 
 function buildQuayPier(g, cx, cz, y0, y1, halfW) {
-  g.box(cx - halfW - 1, y0, cz - halfW - 1, cx + halfW + 1, y0 + 5, cz + halfW + 1, PALETTE.quayStoneDark);
-  g.box(cx - halfW, y0 + 5, cz - halfW, cx + halfW, y1 - 2, cz + halfW, PALETTE.quayStoneMid);
-  g.box(cx - halfW - 1, y1 - 2, cz - halfW - 1, cx + halfW + 1, y1, cz + halfW + 1, PALETTE.quayStoneLight);
+  g.box(cx - halfW - 1, y0, cz - halfW - 1, cx + halfW + 1, y0 + 5, cz + halfW + 1, MAT.quayStoneDark);
+  g.box(cx - halfW, y0 + 5, cz - halfW, cx + halfW, y1 - 2, cz + halfW, MAT.quayStoneMid);
+  g.box(cx - halfW - 1, y1 - 2, cz - halfW - 1, cx + halfW + 1, y1, cz + halfW + 1, MAT.quayStoneLight);
 }
 
 function buildBrassLantern(g, cx, cy, cz) {
-  g.box(cx, cy + 5, cz, cx, cy + 8, cz, PALETTE.ironDark, 'metal');
-  g.box(cx - 2, cy + 4, cz - 2, cx + 2, cy + 4, cz + 2, PALETTE.brassTrim, 'metal');
-  g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 2, cz + 2, PALETTE.brassTrim, 'metal');
+  g.box(cx, cy + 5, cz, cx, cy + 8, cz, MAT.ironDark, 'metal');
+  g.box(cx - 2, cy + 4, cz - 2, cx + 2, cy + 4, cz + 2, MAT.brassTrim, 'metal');
+  g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 2, cz + 2, MAT.brassTrim, 'metal');
   for (const dx of [-2, 2]) {
     for (const dz of [-2, 2]) {
-      g.box(cx + dx, cy - 1, cz + dz, cx + dx, cy + 3, cz + dz, PALETTE.ironDark, 'metal');
+      g.box(cx + dx, cy - 1, cz + dz, cx + dx, cy + 3, cz + dz, MAT.ironDark, 'metal');
     }
   }
   g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 3, cz + 1, PALETTE.lampBrass, 'emissive_lamp');
@@ -203,16 +222,16 @@ function buildBrassLantern(g, cx, cy, cz) {
 
 function carveMullionedWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
   g.clear(wx - halfW, wy - halfH, wz - 4, wx + halfW, wy + halfH, wz + 4);
-  g.box(wx - halfW - 2, wy - halfH - 2, wz - 3, wx + halfW + 2, wy - halfH - 1, wz + 3, PALETTE.oakDark);
-  g.box(wx - halfW - 3, wy - halfH - 3, wz + outDir * 2, wx + halfW + 3, wy - halfH - 2, wz + outDir * 5, PALETTE.quayStoneLight);
-  g.box(wx - halfW - 2, wy + halfH + 1, wz - 3, wx + halfW + 2, wy + halfH + 3, wz + 3, PALETTE.oakDark);
-  g.box(wx - halfW - 3, wy + halfH + 2, wz + outDir * 2, wx + halfW + 3, wy + halfH + 4, wz + outDir * 4, PALETTE.oakMid);
-  g.box(wx - halfW - 2, wy - halfH, wz - 3, wx - halfW - 1, wy + halfH, wz + 3, PALETTE.oakDark);
-  g.box(wx + halfW + 1, wy - halfH, wz - 3, wx + halfW + 2, wy + halfH, wz + 3, PALETTE.oakDark);
-  g.box(wx - halfW - 2, wy + halfH + 1, wz + outDir * 3, wx - halfW, wy + halfH + 3, wz + outDir * 4, PALETTE.brassTrim, 'metal');
-  g.box(wx + halfW, wy + halfH + 1, wz + outDir * 3, wx + halfW + 2, wy + halfH + 3, wz + outDir * 4, PALETTE.brassTrim, 'metal');
-  g.box(wx, wy - halfH, wz - 1, wx, wy + halfH, wz + 1, PALETTE.oakMid);
-  g.box(wx - halfW, wy, wz - 1, wx + halfW, wy, wz + 1, PALETTE.oakMid);
+  g.box(wx - halfW - 2, wy - halfH - 2, wz - 3, wx + halfW + 2, wy - halfH - 1, wz + 3, MAT.oakDark);
+  g.box(wx - halfW - 3, wy - halfH - 3, wz + outDir * 2, wx + halfW + 3, wy - halfH - 2, wz + outDir * 5, MAT.quayStoneLight);
+  g.box(wx - halfW - 2, wy + halfH + 1, wz - 3, wx + halfW + 2, wy + halfH + 3, wz + 3, MAT.oakDark);
+  g.box(wx - halfW - 3, wy + halfH + 2, wz + outDir * 2, wx + halfW + 3, wy + halfH + 4, wz + outDir * 4, MAT.oakMid);
+  g.box(wx - halfW - 2, wy - halfH, wz - 3, wx - halfW - 1, wy + halfH, wz + 3, MAT.oakDark);
+  g.box(wx + halfW + 1, wy - halfH, wz - 3, wx + halfW + 2, wy + halfH, wz + 3, MAT.oakDark);
+  g.box(wx - halfW - 2, wy + halfH + 1, wz + outDir * 3, wx - halfW, wy + halfH + 3, wz + outDir * 4, MAT.brassTrim, 'metal');
+  g.box(wx + halfW, wy + halfH + 1, wz + outDir * 3, wx + halfW + 2, wy + halfH + 3, wz + outDir * 4, MAT.brassTrim, 'metal');
+  g.box(wx, wy - halfH, wz - 1, wx, wy + halfH, wz + 1, MAT.oakMid);
+  g.box(wx - halfW, wy, wz - 1, wx + halfW, wy, wz + 1, MAT.oakMid);
 
   paneRecords.push({
     x: wx,
@@ -227,16 +246,16 @@ function carveMullionedWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecords)
 
 function carveMullionedWindowX(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
   g.clear(wx - 4, wy - halfH, wz - halfW, wx + 4, wy + halfH, wz + halfW);
-  g.box(wx - 3, wy - halfH - 2, wz - halfW - 2, wx + 3, wy - halfH - 1, wz + halfW + 2, PALETTE.oakDark);
-  g.box(wx + outDir * 2, wy - halfH - 3, wz - halfW - 3, wx + outDir * 5, wy - halfH - 2, wz + halfW + 3, PALETTE.quayStoneLight);
-  g.box(wx - 3, wy + halfH + 1, wz - halfW - 2, wx + 3, wy + halfH + 3, wz + halfW + 2, PALETTE.oakDark);
-  g.box(wx + outDir * 2, wy + halfH + 2, wz - halfW - 3, wx + outDir * 4, wy + halfH + 4, wz + halfW + 3, PALETTE.oakMid);
-  g.box(wx - 3, wy - halfH, wz - halfW - 2, wx + 3, wy + halfH, wz - halfW - 1, PALETTE.oakDark);
-  g.box(wx - 3, wy - halfH, wz + halfW + 1, wx + 3, wy + halfH, wz + halfW + 2, PALETTE.oakDark);
-  g.box(wx + outDir * 3, wy + halfH + 1, wz - halfW - 2, wx + outDir * 4, wy + halfH + 3, wz - halfW, PALETTE.brassTrim, 'metal');
-  g.box(wx + outDir * 3, wy + halfH + 1, wz + halfW, wx + outDir * 4, wy + halfH + 3, wz + halfW + 2, PALETTE.brassTrim, 'metal');
-  g.box(wx - 1, wy - halfH, wz, wx + 1, wy + halfH, wz, PALETTE.oakMid);
-  g.box(wx - 1, wy, wz - halfW, wx + 1, wy, wz + halfW, PALETTE.oakMid);
+  g.box(wx - 3, wy - halfH - 2, wz - halfW - 2, wx + 3, wy - halfH - 1, wz + halfW + 2, MAT.oakDark);
+  g.box(wx + outDir * 2, wy - halfH - 3, wz - halfW - 3, wx + outDir * 5, wy - halfH - 2, wz + halfW + 3, MAT.quayStoneLight);
+  g.box(wx - 3, wy + halfH + 1, wz - halfW - 2, wx + 3, wy + halfH + 3, wz + halfW + 2, MAT.oakDark);
+  g.box(wx + outDir * 2, wy + halfH + 2, wz - halfW - 3, wx + outDir * 4, wy + halfH + 4, wz + halfW + 3, MAT.oakMid);
+  g.box(wx - 3, wy - halfH, wz - halfW - 2, wx + 3, wy + halfH, wz - halfW - 1, MAT.oakDark);
+  g.box(wx - 3, wy - halfH, wz + halfW + 1, wx + 3, wy + halfH, wz + halfW + 2, MAT.oakDark);
+  g.box(wx + outDir * 3, wy + halfH + 1, wz - halfW - 2, wx + outDir * 4, wy + halfH + 3, wz - halfW, MAT.brassTrim, 'metal');
+  g.box(wx + outDir * 3, wy + halfH + 1, wz + halfW, wx + outDir * 4, wy + halfH + 3, wz + halfW + 2, MAT.brassTrim, 'metal');
+  g.box(wx - 1, wy - halfH, wz, wx + 1, wy + halfH, wz, MAT.oakMid);
+  g.box(wx - 1, wy, wz - halfW, wx + 1, wy, wz + halfW, MAT.oakMid);
 
   paneRecords.push({
     x: wx,
@@ -257,15 +276,15 @@ export function build(id = entryId, ctx = {}) {
 
   // 1. Dark-River Stone Quay Revetment Foundation (100% solid down to gy = 0)
   const QUAY_Z1 = D_WALL + 24;
-  g.box(A - 4, 0, C - 4, B + 4, GRADE, QUAY_Z1, PALETTE.quayStoneDark);
-  g.box(A - 3, GRADE + 1, C - 3, B + 3, FLOOR_Y - 1, D_WALL + 3, PALETTE.quayStoneMid);
-  g.box(A - 5, FLOOR_Y - 2, C - 5, B + 5, FLOOR_Y, D_WALL + 5, PALETTE.quayStoneLight);
+  g.box(A - 4, 0, C - 4, B + 4, GRADE, QUAY_Z1, MAT.quayStoneDark);
+  g.box(A - 3, GRADE + 1, C - 3, B + 3, FLOOR_Y - 1, D_WALL + 3, MAT.quayStoneMid);
+  g.box(A - 5, FLOOR_Y - 2, C - 5, B + 5, FLOOR_Y, D_WALL + 5, MAT.quayStoneLight);
   // Front right quay apron & stone dock piers grounded to gy = 0
-  g.box(MID_X - 8, 0, D_WALL + 2, B + 2, FLOOR_Y, QUAY_Z1, PALETTE.quayStoneMid);
-  g.box(MID_X - 9, FLOOR_Y - 1, D_WALL + 2, B + 3, FLOOR_Y, QUAY_Z1 + 1, PALETTE.quayStoneLight);
+  g.box(MID_X - 8, 0, D_WALL + 2, B + 2, FLOOR_Y, QUAY_Z1, MAT.quayStoneMid);
+  g.box(MID_X - 9, FLOOR_Y - 1, D_WALL + 2, B + 3, FLOOR_Y, QUAY_Z1 + 1, MAT.quayStoneLight);
   // Front left quay flanking walls around the launch slipway basin
-  g.box(A - 3, 0, D_WALL + 2, SLIP_X0 + 2, FLOOR_Y, QUAY_Z1, PALETTE.quayStoneMid);
-  g.box(SLIP_X1 - 2, 0, D_WALL + 2, MID_X - 6, FLOOR_Y, QUAY_Z1, PALETTE.quayStoneMid);
+  g.box(A - 3, 0, D_WALL + 2, SLIP_X0 + 2, FLOOR_Y, QUAY_Z1, MAT.quayStoneMid);
+  g.box(SLIP_X1 - 2, 0, D_WALL + 2, MID_X - 6, FLOOR_Y, QUAY_Z1, MAT.quayStoneMid);
 
   // Carve Hollow Dry-Masonry Launch Slipway Basin Cavity (ZERO static water voxels!)
   g.clear(SLIP_X0 + 2, 10, D_WALL - 14, SLIP_X1 - 2, FLOOR_Y + 2, QUAY_Z1 + 2);
@@ -273,76 +292,76 @@ export function build(id = entryId, ctx = {}) {
   for (let i = 0; i < 36; i++) {
     const rz = D_WALL - 12 + i;
     const ry = Math.max(10, FLOOR_Y - 1 - Math.floor(i / 4));
-    g.box(SLIP_X0 + 8, ry, rz, SLIP_X0 + 11, ry + 1, rz, PALETTE.oakDark);
-    g.box(SLIP_X1 - 11, ry, rz, SLIP_X1 - 8, ry + 1, rz, PALETTE.oakDark);
+    g.box(SLIP_X0 + 8, ry, rz, SLIP_X0 + 11, ry + 1, rz, MAT.oakDark);
+    g.box(SLIP_X1 - 11, ry, rz, SLIP_X1 - 8, ry + 1, rz, MAT.oakDark);
     if (i % 5 === 0) {
-      g.box(SLIP_X0 + 6, ry, rz, SLIP_X1 - 6, ry, rz + 1, PALETTE.oakMid);
+      g.box(SLIP_X0 + 6, ry, rz, SLIP_X1 - 6, ry, rz + 1, MAT.oakMid);
     }
   }
 
   // Perimeter quay buttress ribs grounded to gy = 0
   for (let gx = A + 6; gx <= B - 6; gx += 14) {
-    g.box(gx - 2, 0, C - 6, gx + 2, FLOOR_Y - 2, C - 4, PALETTE.quayStoneMid);
+    g.box(gx - 2, 0, C - 6, gx + 2, FLOOR_Y - 2, C - 4, MAT.quayStoneMid);
   }
   for (let gz = C + 6; gz <= D_WALL - 6; gz += 14) {
-    g.box(A - 6, 0, gz - 2, A - 4, FLOOR_Y - 2, gz + 2, PALETTE.quayStoneMid);
-    g.box(B + 4, 0, gz - 2, B + 6, FLOOR_Y - 2, gz + 2, PALETTE.quayStoneMid);
+    g.box(A - 6, 0, gz - 2, A - 4, FLOOR_Y - 2, gz + 2, MAT.quayStoneMid);
+    g.box(B + 4, 0, gz - 2, B + 6, FLOOR_Y - 2, gz + 2, MAT.quayStoneMid);
   }
 
   // Interior timber plank floor deck (avoiding the slipway basin cutout)
-  g.box(A + 2, FLOOR_Y - 1, C + 2, B - 2, FLOOR_Y, D_WALL - 16, PALETTE.plankDeck);
-  g.box(MID_X - 8, FLOOR_Y - 1, D_WALL - 16, B - 2, FLOOR_Y, D_WALL - 2, PALETTE.plankDeck);
+  g.box(A + 2, FLOOR_Y - 1, C + 2, B - 2, FLOOR_Y, D_WALL - 16, MAT.plankDeck);
+  g.box(MID_X - 8, FLOOR_Y - 1, D_WALL - 16, B - 2, FLOOR_Y, D_WALL - 2, MAT.plankDeck);
 
   // 2. Front Quay Canopy Posts, Exterior Oar Rack & Tar/Pitch Barrel Platform
   for (const px of [A + 4, SLIP_X0 - 2, SLIP_X1 + 2, MID_X + 22, B - 4]) {
     buildQuayPier(g, px, QUAY_Z1 - 2, 0, FLOOR_Y, 3);
-    g.box(px - 2, FLOOR_Y, QUAY_Z1 - 3, px + 2, PLATE - 4, QUAY_Z1, PALETTE.oakDark);
+    g.box(px - 2, FLOOR_Y, QUAY_Z1 - 3, px + 2, PLATE - 4, QUAY_Z1, MAT.oakDark);
     for (let k = 0; k < 10; k++) {
-      g.box(px - 1, PLATE - 16 + k, QUAY_Z1 - 3 - k, px + 1, PLATE - 14 + k, QUAY_Z1 - 1 - k, PALETTE.oakMid);
+      g.box(px - 1, PLATE - 16 + k, QUAY_Z1 - 3 - k, px + 1, PLATE - 14 + k, QUAY_Z1 - 1 - k, MAT.oakMid);
     }
   }
-  g.box(A + 1, PLATE - 6, QUAY_Z1 - 4, B - 1, PLATE - 2, QUAY_Z1 + 1, PALETTE.oakDark);
+  g.box(A + 1, PLATE - 6, QUAY_Z1 - 4, B - 1, PLATE - 2, QUAY_Z1 + 1, MAT.oakDark);
 
   // Exterior Oar Rack on right front quay
   const ORX = MID_X + 8;
   const ORZ = D_WALL + 6;
-  g.box(ORX, FLOOR_Y + 1, ORZ, ORX + 2, FLOOR_Y + 20, ORZ + 2, PALETTE.oakDark);
-  g.box(ORX + 18, FLOOR_Y + 1, ORZ, ORX + 20, FLOOR_Y + 20, ORZ + 2, PALETTE.oakDark);
-  g.box(ORX, FLOOR_Y + 14, ORZ, ORX + 20, FLOOR_Y + 16, ORZ + 2, PALETTE.oakMid);
+  g.box(ORX, FLOOR_Y + 1, ORZ, ORX + 2, FLOOR_Y + 20, ORZ + 2, MAT.oakDark);
+  g.box(ORX + 18, FLOOR_Y + 1, ORZ, ORX + 20, FLOOR_Y + 20, ORZ + 2, MAT.oakDark);
+  g.box(ORX, FLOOR_Y + 14, ORZ, ORX + 20, FLOOR_Y + 16, ORZ + 2, MAT.oakMid);
   for (let ox = ORX + 4; ox <= ORX + 16; ox += 4) {
-    g.box(ox, FLOOR_Y + 1, ORZ + 2, ox, FLOOR_Y + 22, ORZ + 3, PALETTE.keelWood);
-    g.box(ox - 1, FLOOR_Y + 18, ORZ + 2, ox + 1, FLOOR_Y + 23, ORZ + 3, PALETTE.oakWarm);
+    g.box(ox, FLOOR_Y + 1, ORZ + 2, ox, FLOOR_Y + 22, ORZ + 3, MAT.keelWood);
+    g.box(ox - 1, FLOOR_Y + 18, ORZ + 2, ox + 1, FLOOR_Y + 23, ORZ + 3, MAT.oakWarm);
   }
   // Tar/Pitch Barrel Platform on far right quay
   const BPX = B - 28;
   const BPZ = D_WALL + 6;
-  g.box(BPX, FLOOR_Y + 1, BPZ, BPX + 20, FLOOR_Y + 3, BPZ + 14, PALETTE.oakDark);
+  g.box(BPX, FLOOR_Y + 1, BPZ, BPX + 20, FLOOR_Y + 3, BPZ + 14, MAT.oakDark);
   for (const [dx, dz] of [
     [3, 3],
     [12, 3],
     [7, 8],
   ]) {
-    g.box(BPX + dx, FLOOR_Y + 4, BPZ + dz, BPX + dx + 5, FLOOR_Y + 13, BPZ + dz + 5, PALETTE.tarBarrel);
-    g.box(BPX + dx, FLOOR_Y + 6, BPZ + dz, BPX + dx + 5, FLOOR_Y + 6, BPZ + dz + 5, PALETTE.ironDark, 'metal');
-    g.box(BPX + dx, FLOOR_Y + 11, BPZ + dz, BPX + dx + 5, FLOOR_Y + 11, BPZ + dz + 5, PALETTE.ironDark, 'metal');
+    g.box(BPX + dx, FLOOR_Y + 4, BPZ + dz, BPX + dx + 5, FLOOR_Y + 13, BPZ + dz + 5, MAT.tarBarrel);
+    g.box(BPX + dx, FLOOR_Y + 6, BPZ + dz, BPX + dx + 5, FLOOR_Y + 6, BPZ + dz + 5, MAT.ironDark, 'metal');
+    g.box(BPX + dx, FLOOR_Y + 11, BPZ + dz, BPX + dx + 5, FLOOR_Y + 11, BPZ + dz + 5, MAT.ironDark, 'metal');
   }
 
   // 3. Semi-Open Stone-Wainscot & Timber-Frame Boatyard Walls (FLOOR_Y..PLATE)
   const WAINSCOT_TOP = FLOOR_Y + 16;
-  g.box(A, FLOOR_Y, C, B, WAINSCOT_TOP, C + 3, PALETTE.quayStoneMid);
-  g.box(A, FLOOR_Y, D_WALL - 3, B, WAINSCOT_TOP, D_WALL, PALETTE.quayStoneMid);
-  g.box(A, FLOOR_Y, C, A + 3, WAINSCOT_TOP, D_WALL, PALETTE.quayStoneMid);
-  g.box(B - 3, FLOOR_Y, C, B, WAINSCOT_TOP, D_WALL, PALETTE.quayStoneMid);
+  g.box(A, FLOOR_Y, C, B, WAINSCOT_TOP, C + 3, MAT.quayStoneMid);
+  g.box(A, FLOOR_Y, D_WALL - 3, B, WAINSCOT_TOP, D_WALL, MAT.quayStoneMid);
+  g.box(A, FLOOR_Y, C, A + 3, WAINSCOT_TOP, D_WALL, MAT.quayStoneMid);
+  g.box(B - 3, FLOOR_Y, C, B, WAINSCOT_TOP, D_WALL, MAT.quayStoneMid);
 
-  g.box(A, WAINSCOT_TOP + 1, C, B, PLATE, C + 3, PALETTE.oakMid);
-  g.box(A, WAINSCOT_TOP + 1, D_WALL - 3, B, PLATE, D_WALL, PALETTE.oakMid);
-  g.box(A, WAINSCOT_TOP + 1, C, A + 3, PLATE, D_WALL, PALETTE.oakMid);
-  g.box(B - 3, WAINSCOT_TOP + 1, C, B, PLATE, D_WALL, PALETTE.oakMid);
+  g.box(A, WAINSCOT_TOP + 1, C, B, PLATE, C + 3, MAT.oakMid);
+  g.box(A, WAINSCOT_TOP + 1, D_WALL - 3, B, PLATE, D_WALL, MAT.oakMid);
+  g.box(A, WAINSCOT_TOP + 1, C, A + 3, PLATE, D_WALL, MAT.oakMid);
+  g.box(B - 3, WAINSCOT_TOP + 1, C, B, PLATE, D_WALL, MAT.oakMid);
 
   for (const [bandY, bandCol] of [
-    [WAINSCOT_TOP - 1, PALETTE.quayStoneLight],
-    [MID_Y - 1, PALETTE.oakDark],
-    [PLATE - 2, PALETTE.oakDark],
+    [WAINSCOT_TOP - 1, MAT.quayStoneLight],
+    [MID_Y - 1, MAT.oakDark],
+    [PLATE - 2, MAT.oakDark],
   ]) {
     g.box(A - 2, bandY, C - 2, B + 2, bandY + 2, C + 2, bandCol);
     g.box(A - 2, bandY, D_WALL - 2, B + 2, bandY + 2, D_WALL + 2, bandCol);
@@ -352,12 +371,12 @@ export function build(id = entryId, ctx = {}) {
 
   // Heavy oak pilasters & diagonal braces on all 4 facades
   for (const px of [A + 20, SLIP_X0 - 4, SLIP_X1 + 4, MID_X + 12, B - 38, B - 18]) {
-    g.box(px - 2, FLOOR_Y, C - 3, px + 2, PLATE, C + 1, PALETTE.oakDark);
-    g.box(px - 2, FLOOR_Y, D_WALL - 1, px + 2, PLATE, D_WALL + 3, PALETTE.oakDark);
+    g.box(px - 2, FLOOR_Y, C - 3, px + 2, PLATE, C + 1, MAT.oakDark);
+    g.box(px - 2, FLOOR_Y, D_WALL - 1, px + 2, PLATE, D_WALL + 3, MAT.oakDark);
   }
   for (const pz of [C + 20, C + 44, MID_Z, D_WALL - 44, D_WALL - 20]) {
-    g.box(A - 3, FLOOR_Y, pz - 2, A + 1, PLATE, pz + 2, PALETTE.oakDark);
-    g.box(B - 1, FLOOR_Y, pz - 2, B + 3, PLATE, pz + 2, PALETTE.oakDark);
+    g.box(A - 3, FLOOR_Y, pz - 2, A + 1, PLATE, pz + 2, MAT.oakDark);
+    g.box(B - 1, FLOOR_Y, pz - 2, B + 3, PLATE, pz + 2, MAT.oakDark);
   }
   for (const [cx, cz] of [
     [A, C],
@@ -366,19 +385,19 @@ export function build(id = entryId, ctx = {}) {
     [B, D_WALL],
   ]) {
     buildQuayPier(g, cx, cz, 0, FLOOR_Y + 4, 6);
-    g.box(cx - 4, FLOOR_Y + 4, cz - 4, cx + 4, PLATE + 2, cz + 4, PALETTE.oakDark);
+    g.box(cx - 4, FLOOR_Y + 4, cz - 4, cx + 4, PLATE + 2, cz + 4, MAT.oakDark);
     for (const ry of [WAINSCOT_TOP, MID_Y, PLATE - 8]) {
-      g.box(cx - 5, ry, cz - 5, cx + 5, ry + 2, cz + 5, PALETTE.ironDark, 'metal');
+      g.box(cx - 5, ry, cz - 5, cx + 5, ry + 2, cz + 5, MAT.ironDark, 'metal');
     }
   }
   for (let d = 0; d < 10; d++) {
-    g.box(A + 6 + d, WAINSCOT_TOP + 2 + d * 2, C - 2, A + 8 + d, WAINSCOT_TOP + 4 + d * 2, C - 1, PALETTE.oakWarm);
-    g.box(B - 8 - d, WAINSCOT_TOP + 2 + d * 2, C - 2, B - 6 - d, WAINSCOT_TOP + 4 + d * 2, C - 1, PALETTE.oakWarm);
-    g.box(B - 8 - d, WAINSCOT_TOP + 2 + d * 2, D_WALL + 1, B - 6 - d, WAINSCOT_TOP + 4 + d * 2, D_WALL + 2, PALETTE.oakWarm);
-    g.box(A - 2, WAINSCOT_TOP + 2 + d * 2, C + 6 + d, A - 1, WAINSCOT_TOP + 4 + d * 2, C + 8 + d, PALETTE.oakWarm);
-    g.box(A - 2, WAINSCOT_TOP + 2 + d * 2, D_WALL - 8 - d, A - 1, WAINSCOT_TOP + 4 + d * 2, D_WALL - 6 - d, PALETTE.oakWarm);
-    g.box(B + 1, WAINSCOT_TOP + 2 + d * 2, C + 6 + d, B + 2, WAINSCOT_TOP + 4 + d * 2, C + 8 + d, PALETTE.oakWarm);
-    g.box(B + 1, WAINSCOT_TOP + 2 + d * 2, D_WALL - 8 - d, B + 2, WAINSCOT_TOP + 4 + d * 2, D_WALL - 6 - d, PALETTE.oakWarm);
+    g.box(A + 6 + d, WAINSCOT_TOP + 2 + d * 2, C - 2, A + 8 + d, WAINSCOT_TOP + 4 + d * 2, C - 1, MAT.oakWarm);
+    g.box(B - 8 - d, WAINSCOT_TOP + 2 + d * 2, C - 2, B - 6 - d, WAINSCOT_TOP + 4 + d * 2, C - 1, MAT.oakWarm);
+    g.box(B - 8 - d, WAINSCOT_TOP + 2 + d * 2, D_WALL + 1, B - 6 - d, WAINSCOT_TOP + 4 + d * 2, D_WALL + 2, MAT.oakWarm);
+    g.box(A - 2, WAINSCOT_TOP + 2 + d * 2, C + 6 + d, A - 1, WAINSCOT_TOP + 4 + d * 2, C + 8 + d, MAT.oakWarm);
+    g.box(A - 2, WAINSCOT_TOP + 2 + d * 2, D_WALL - 8 - d, A - 1, WAINSCOT_TOP + 4 + d * 2, D_WALL - 6 - d, MAT.oakWarm);
+    g.box(B + 1, WAINSCOT_TOP + 2 + d * 2, C + 6 + d, B + 2, WAINSCOT_TOP + 4 + d * 2, C + 8 + d, MAT.oakWarm);
+    g.box(B + 1, WAINSCOT_TOP + 2 + d * 2, D_WALL - 8 - d, B + 2, WAINSCOT_TOP + 4 + d * 2, D_WALL - 6 - d, MAT.oakWarm);
   }
 
   // 4. Front Wide Arched Boat-Launch Portal using wallFrame + steppedPier + archRing
@@ -415,9 +434,9 @@ export function build(id = entryId, ctx = {}) {
   });
   // Secondary workshop personnel doorway on front right
   g.clear(MID_X + 18, FLOOR_Y + 1, D_WALL - 5, MID_X + 32, FLOOR_Y + 30, D_WALL + 5);
-  g.box(MID_X + 16, FLOOR_Y, D_WALL - 2, MID_X + 18, FLOOR_Y + 32, D_WALL + 4, PALETTE.oakDark);
-  g.box(MID_X + 32, FLOOR_Y, D_WALL - 2, MID_X + 34, FLOOR_Y + 32, D_WALL + 4, PALETTE.oakDark);
-  g.box(MID_X + 15, FLOOR_Y + 30, D_WALL - 2, MID_X + 35, FLOOR_Y + 33, D_WALL + 4, PALETTE.oakDark);
+  g.box(MID_X + 16, FLOOR_Y, D_WALL - 2, MID_X + 18, FLOOR_Y + 32, D_WALL + 4, MAT.oakDark);
+  g.box(MID_X + 32, FLOOR_Y, D_WALL - 2, MID_X + 34, FLOOR_Y + 32, D_WALL + 4, MAT.oakDark);
+  g.box(MID_X + 15, FLOOR_Y + 30, D_WALL - 2, MID_X + 35, FLOOR_Y + 33, D_WALL + 4, MAT.oakDark);
 
   // 5. Pass-Through Mullioned Real Glass Windows on All 4 Facades (18 glassPanes)
   // Front facade (4 windows: 2 upper above launch bay + 2 on right workshop wall)
@@ -450,12 +469,12 @@ export function build(id = entryId, ctx = {}) {
   const ROOF_STEPS = 40;
 
   for (let rz = ROOF_Z0 + 2; rz <= ROOF_Z1 - 2; rz += 8) {
-    g.box(A - 12, PLATE - 3, rz - 1, A + 2, PLATE, rz + 1, PALETTE.oakDark);
-    g.box(B - 2, PLATE - 3, rz - 1, B + 12, PLATE, rz + 1, PALETTE.oakDark);
+    g.box(A - 12, PLATE - 3, rz - 1, A + 2, PLATE, rz + 1, MAT.oakDark);
+    g.box(B - 2, PLATE - 3, rz - 1, B + 12, PLATE, rz + 1, MAT.oakDark);
     if (rz >= C && rz <= D_WALL) {
       for (let k = 0; k < 6; k++) {
-        g.box(A - 8 + k, PLATE - 9 + k, rz, A - 6 + k, PLATE - 8 + k, rz, PALETTE.oakMid);
-        g.box(B + 6 - k, PLATE - 9 + k, rz, B + 8 - k, PLATE - 8 + k, rz, PALETTE.oakMid);
+        g.box(A - 8 + k, PLATE - 9 + k, rz, A - 6 + k, PLATE - 8 + k, rz, MAT.oakMid);
+        g.box(B + 6 - k, PLATE - 9 + k, rz, B + 8 - k, PLATE - 8 + k, rz, MAT.oakMid);
       }
     }
   }
@@ -465,18 +484,18 @@ export function build(id = entryId, ctx = {}) {
     const inset = Math.round((step / ROOF_STEPS) * HALF_SPAN);
     const xL = MID_X - HALF_SPAN + inset;
     const xR = MID_X + HALF_SPAN - inset;
-    const roofCol = step % 3 === 0 ? PALETTE.shingleDark : PALETTE.shingleMid;
+    const roofCol = step % 3 === 0 ? MAT.shingleDark : MAT.shingleMid;
     g.box(xL, ry, ROOF_Z0, Math.min(xL + 4, MID_X), ry + 1, ROOF_Z1, roofCol);
     g.box(Math.max(xR - 4, MID_X), ry, ROOF_Z0, xR, ry + 1, ROOF_Z1, roofCol);
-    g.box(xL - 1, ry, ROOF_Z0, Math.min(xL + 3, MID_X), ry + 2, ROOF_Z0 + 2, PALETTE.oakDark);
-    g.box(Math.max(xR - 3, MID_X), ry, ROOF_Z0, xR + 1, ry + 2, ROOF_Z0 + 2, PALETTE.oakDark);
-    g.box(xL - 1, ry, ROOF_Z1 - 2, Math.min(xL + 3, MID_X), ry + 2, ROOF_Z1, PALETTE.oakDark);
-    g.box(Math.max(xR - 3, MID_X), ry, ROOF_Z1 - 2, xR + 1, ry + 2, ROOF_Z1, PALETTE.oakDark);
+    g.box(xL - 1, ry, ROOF_Z0, Math.min(xL + 3, MID_X), ry + 2, ROOF_Z0 + 2, MAT.oakDark);
+    g.box(Math.max(xR - 3, MID_X), ry, ROOF_Z0, xR + 1, ry + 2, ROOF_Z0 + 2, MAT.oakDark);
+    g.box(xL - 1, ry, ROOF_Z1 - 2, Math.min(xL + 3, MID_X), ry + 2, ROOF_Z1, MAT.oakDark);
+    g.box(Math.max(xR - 3, MID_X), ry, ROOF_Z1 - 2, xR + 1, ry + 2, ROOF_Z1, MAT.oakDark);
     if (xL + 4 < xR - 4) {
       const gxL = Math.max(A + 1, xL + 3);
       const gxR = Math.min(B - 1, xR - 3);
       if (gxL <= gxR) {
-        const gCol = step % 4 === 0 ? PALETTE.oakDark : PALETTE.oakWarm;
+        const gCol = step % 4 === 0 ? MAT.oakDark : MAT.oakWarm;
         g.box(gxL, ry, C, gxR, ry, C + 3, gCol);
         g.box(gxL, ry, D_WALL - 3, gxR, ry, D_WALL, gCol);
       }
@@ -488,28 +507,28 @@ export function build(id = entryId, ctx = {}) {
   const MON_Y1 = PLATE + 44;
   const MON_Z0 = C + 20;
   const MON_Z1 = D_WALL - 14;
-  g.box(MID_X - 18, MON_Y0, MON_Z0, MID_X + 18, MON_Y1, MON_Z1, PALETTE.oakDark);
+  g.box(MID_X - 18, MON_Y0, MON_Z0, MID_X + 18, MON_Y1, MON_Z1, MAT.oakDark);
   g.clear(MID_X - 15, MON_Y0 + 1, MON_Z0 + 2, MID_X + 15, MON_Y1 - 1, MON_Z1 - 2);
   // Clerestory vent louver slats on left & right monitor walls
   for (let mz = MON_Z0 + 4; mz <= MON_Z1 - 4; mz += 6) {
-    g.box(MID_X - 18, MON_Y0 + 3, mz, MID_X - 17, MON_Y1 - 3, mz + 2, PALETTE.oakWarm);
-    g.box(MID_X + 17, MON_Y0 + 3, mz, MID_X + 18, MON_Y1 - 3, mz + 2, PALETTE.oakWarm);
+    g.box(MID_X - 18, MON_Y0 + 3, mz, MID_X - 17, MON_Y1 - 3, mz + 2, MAT.oakWarm);
+    g.box(MID_X + 17, MON_Y0 + 3, mz, MID_X + 18, MON_Y1 - 3, mz + 2, MAT.oakWarm);
   }
   // Pitched shingle monitor roof cap
   for (let ms = 0; ms <= 12; ms++) {
     const my = MON_Y1 + ms;
     const mw = 21 - Math.round((ms / 12) * 20);
-    g.box(MID_X - mw, my, MON_Z0 - 3, MID_X + mw, my + 1, MON_Z1 + 3, ms % 2 === 0 ? PALETTE.shingleDark : PALETTE.shingleMid);
+    g.box(MID_X - mw, my, MON_Z0 - 3, MID_X + mw, my + 1, MON_Z1 + 3, ms % 2 === 0 ? MAT.shingleDark : MAT.shingleMid);
   }
 
   // 7. Interior Boatyard Furnishings: Timber Truss Hoist Beam, Boat Keel Cradle, Planing Bench & Lumber Rack
   for (const bz of [C + 28, MID_Z, D_WALL - 28]) {
-    g.box(A + 4, PLATE - 5, bz - 2, B - 4, PLATE - 1, bz + 2, PALETTE.oakDark);
+    g.box(A + 4, PLATE - 5, bz - 2, B - 4, PLATE - 1, bz + 2, MAT.oakDark);
   }
   // Overhead timber hoist beam & static pulley winch above slipway cradle
-  g.box(SLIP_CX - 2, PLATE - 10, C + 12, SLIP_CX + 2, PLATE - 4, D_WALL + 10, PALETTE.oakDark);
-  g.box(SLIP_CX - 3, PLATE - 15, MID_Z - 3, SLIP_CX + 3, PLATE - 10, MID_Z + 3, PALETTE.ironDark, 'metal');
-  g.box(SLIP_CX, PLATE - 32, MID_Z, SLIP_CX, PLATE - 15, MID_Z, PALETTE.ironDark, 'metal');
+  g.box(SLIP_CX - 2, PLATE - 10, C + 12, SLIP_CX + 2, PLATE - 4, D_WALL + 10, MAT.oakDark);
+  g.box(SLIP_CX - 3, PLATE - 15, MID_Z - 3, SLIP_CX + 3, PLATE - 10, MID_Z + 3, MAT.ironDark, 'metal');
+  g.box(SLIP_CX, PLATE - 32, MID_Z, SLIP_CX, PLATE - 15, MID_Z, MAT.ironDark, 'metal');
 
   // Boat-Repair Timber Keel & Rib Cradle in left workshop bay
   const KX = SLIP_CX;
@@ -517,16 +536,16 @@ export function build(id = entryId, ctx = {}) {
   const KZ1 = D_WALL - 24;
   // Keel timber blocks & main keel beam
   for (let kz = KZ0; kz <= KZ1; kz += 14) {
-    g.box(KX - 6, FLOOR_Y + 1, kz - 2, KX + 6, FLOOR_Y + 5, kz + 2, PALETTE.oakDark);
+    g.box(KX - 6, FLOOR_Y + 1, kz - 2, KX + 6, FLOOR_Y + 5, kz + 2, MAT.oakDark);
   }
-  g.box(KX - 2, FLOOR_Y + 5, KZ0 - 4, KX + 2, FLOOR_Y + 8, KZ1 + 4, PALETTE.keelWood);
+  g.box(KX - 2, FLOOR_Y + 5, KZ0 - 4, KX + 2, FLOOR_Y + 8, KZ1 + 4, MAT.keelWood);
   // Curved wooden hull ribs rising from the keel
   for (let kz = KZ0 + 4; kz <= KZ1 - 4; kz += 8) {
     const dist = Math.abs(kz - Math.floor((KZ0 + KZ1) * 0.5));
     const halfSpan = Math.max(5, 14 - Math.floor(dist / 3));
-    g.box(KX - halfSpan, FLOOR_Y + 7, kz, KX + halfSpan, FLOOR_Y + 9, kz + 1, PALETTE.keelWood);
-    g.box(KX - halfSpan - 1, FLOOR_Y + 9, kz, KX - halfSpan + 1, FLOOR_Y + 18, kz + 1, PALETTE.oakWarm);
-    g.box(KX + halfSpan - 1, FLOOR_Y + 9, kz, KX + halfSpan + 1, FLOOR_Y + 18, kz + 1, PALETTE.oakWarm);
+    g.box(KX - halfSpan, FLOOR_Y + 7, kz, KX + halfSpan, FLOOR_Y + 9, kz + 1, MAT.keelWood);
+    g.box(KX - halfSpan - 1, FLOOR_Y + 9, kz, KX - halfSpan + 1, FLOOR_Y + 18, kz + 1, MAT.oakWarm);
+    g.box(KX + halfSpan - 1, FLOOR_Y + 9, kz, KX + halfSpan + 1, FLOOR_Y + 18, kz + 1, MAT.oakWarm);
   }
 
   // Joiner's Planing Workbench along right interior wall
@@ -536,11 +555,11 @@ export function build(id = entryId, ctx = {}) {
   const WZ1 = MID_Z + 18;
   for (const dx of [0, WX1 - WX0 - 2]) {
     for (const dz of [0, WZ1 - WZ0 - 2]) {
-      g.box(WX0 + dx, FLOOR_Y + 1, WZ0 + dz, WX0 + dx + 2, FLOOR_Y + 12, WZ0 + dz + 2, PALETTE.oakDark);
+      g.box(WX0 + dx, FLOOR_Y + 1, WZ0 + dz, WX0 + dx + 2, FLOOR_Y + 12, WZ0 + dz + 2, MAT.oakDark);
     }
   }
-  g.box(WX0 - 1, FLOOR_Y + 12, WZ0 - 1, WX1 + 1, FLOOR_Y + 14, WZ1 + 1, PALETTE.oakWarm);
-  g.box(WX0 + 3, FLOOR_Y + 15, WZ0 + 4, WX0 + 9, FLOOR_Y + 16, WZ1 - 6, PALETTE.keelWood);
+  g.box(WX0 - 1, FLOOR_Y + 12, WZ0 - 1, WX1 + 1, FLOOR_Y + 14, WZ1 + 1, MAT.oakWarm);
+  g.box(WX0 + 3, FLOOR_Y + 15, WZ0 + 4, WX0 + 9, FLOOR_Y + 16, WZ1 - 6, MAT.keelWood);
 
   // Seasoned Boat-Lumber Rack along rear interior wall
   const LX0 = MID_X + 6;
@@ -548,11 +567,11 @@ export function build(id = entryId, ctx = {}) {
   const LZ0 = C + 7;
   const LZ1 = C + 19;
   for (const lx of [LX0, Math.floor((LX0 + LX1) * 0.5), LX1]) {
-    g.box(lx - 1, FLOOR_Y + 1, LZ0, lx + 1, FLOOR_Y + 32, LZ0 + 2, PALETTE.oakDark);
-    g.box(lx - 1, FLOOR_Y + 1, LZ1 - 2, lx + 1, FLOOR_Y + 32, LZ1, PALETTE.oakDark);
+    g.box(lx - 1, FLOOR_Y + 1, LZ0, lx + 1, FLOOR_Y + 32, LZ0 + 2, MAT.oakDark);
+    g.box(lx - 1, FLOOR_Y + 1, LZ1 - 2, lx + 1, FLOOR_Y + 32, LZ1, MAT.oakDark);
   }
   for (const sy of [FLOOR_Y + 10, FLOOR_Y + 20, FLOOR_Y + 30]) {
-    g.box(LX0 - 2, sy, LZ0, LX1 + 2, sy + 2, LZ1, PALETTE.keelWood);
+    g.box(LX0 - 2, sy, LZ0, LX1 + 2, sy + 2, LZ1, MAT.keelWood);
   }
 
   // 8. Brass Dark-River Pier Lanterns (emissive_lamp)
@@ -586,7 +605,7 @@ export function build(id = entryId, ctx = {}) {
     [A - 6, D_WALL - 12, PALETTE.flagAmber],
     [B + 6, D_WALL - 12, PALETTE.flagTeal],
   ]) {
-    g.box(bx - 1, PLATE - 8, bz - 1, bx + 1, PLATE - 7, bz + 1, PALETTE.ironDark, 'metal');
+    g.box(bx - 1, PLATE - 8, bz - 1, bx + 1, PLATE - 7, bz + 1, MAT.ironDark, 'metal');
     clothRecords.push({
       x: bx,
       y: PLATE - 20,

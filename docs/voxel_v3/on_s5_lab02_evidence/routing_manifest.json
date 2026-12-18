@@ -1,0 +1,31 @@
+{
+  "wave": "LAB02",
+  "track": "D",
+  "baselineRef": "2e846ab1bcd066e41c79bf5fa11d552bdb4d6d75",
+  "entries": [
+    {
+      "id": "c9_dws_enc_lost_miner_stonehut",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_lost_miner_stonehut.js",
+      "packDir": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses",
+      "note": "补paint"
+    },
+    {
+      "id": "c9_dws_enc_myconid_grove_bazaar",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_myconid_grove_bazaar.js",
+      "packDir": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses",
+      "note": "补paint"
+    },
+    {
+      "id": "c9_dws_str_biolume_moss_stair",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la39_biolume_moss_stair.js",
+      "packDir": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses",
+      "note": "补paint"
+    },
+    {
+      "id": "c9_dws_str_deep_vent_ladder_shaft",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la39_deep_vent_ladder_shaft.js",
+      "packDir": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses",
+      "note": "补paint"
+    }
+  ]
+}

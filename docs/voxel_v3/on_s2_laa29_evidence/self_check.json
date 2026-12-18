@@ -1,0 +1,114 @@
+{
+  "wave": "LAA29",
+  "track": "D",
+  "allPass": true,
+  "passCount": 4,
+  "totalCount": 4,
+  "antiDriftParity": true,
+  "results": [
+    {
+      "id": "c3_mf_bld_stilted_bamboo_apothecary_hall",
+      "wave": "LAA29",
+      "track": "D",
+      "relPath": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/la32_mf_bld_stilted_bamboo_apothecary_hall.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 78912,
+        "lod1Verts": 33728,
+        "colors": 2393,
+        "sizeM": [
+          10.375,
+          11.75,
+          8.6875
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c3_sk_bld_falconer_relay_horse_station",
+      "wave": "LAA29",
+      "track": "D",
+      "relPath": "src/content/packs/cultures/neutral_steppe_nomad_khanate/la32_sk_bld_falconer_relay_horse_station.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 279796,
+        "lod1Verts": 78412,
+        "colors": 3706,
+        "sizeM": [
+          11.8125,
+          11.6875,
+          9.0625
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c3_sk_bld_golden_horn_council_pavilion",
+      "wave": "LAA29",
+      "track": "D",
+      "relPath": "src/content/packs/cultures/neutral_steppe_nomad_khanate/la32_sk_bld_golden_horn_council_pavilion.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 253668,
+        "lod1Verts": 91316,
+        "colors": 1765,
+        "sizeM": [
+          9.5625,
+          12.4375,
+          10.1875
+        ],
+        "minY": -1
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c4_pi_bld_canoehouse_outrigger_boathall",
+      "wave": "LAA29",
+      "track": "D",
+      "relPath": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/la34_canoehouse_outrigger_boathall.js",
+      "pass": true,
+      "metrics": {
+        "devPct": [
+          0,
+          0,
+          0
+        ],
+        "vs": 0.0625,
+        "lod0Verts": 213824,
+        "lod1Verts": 111428,
+        "colors": 5314,
+        "sizeM": [
+          14,
+          9.5,
+          9.625
+        ],
+        "minY": -0.875
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

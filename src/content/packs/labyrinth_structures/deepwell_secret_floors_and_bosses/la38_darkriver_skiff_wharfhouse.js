@@ -1,5 +1,5 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_dws_enc_darkriver_skiff_wharfhouse';
 
@@ -26,20 +26,25 @@ const BERTH_X0 = A + 10;
 const BERTH_X1 = MID_X - 8;
 const BERTH_CX = Math.floor((BERTH_X0 + BERTH_X1) * 0.5);
 
+const qPaint = (kind, hex, step = 2) => {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(x - (x % step), y - (y % step), z - (z % step));
+};
+
 const PALETTE = Object.freeze({
-  wharfStoneDark: 0x323942,
-  wharfStoneMid: 0x4b5563,
-  wharfStoneLight: 0x6c798a,
-  timberDark: 0x3b291d,
-  timberMid: 0x5c412d,
-  timberWarm: 0x805b3e,
-  plankDeck: 0x6b4d35,
-  skiffWood: 0x99734c,
-  slateDark: 0x28313b,
-  slateMid: 0x3d4b59,
-  ironDark: 0x20242b,
-  brassTrim: 0xb88f46,
-  ropeHemp: 0xc4b082,
+  wharfStoneDark: qPaint('ashlar', 0x323942, 8),
+  wharfStoneMid: qPaint('ashlar', 0x4b5563, 8),
+  wharfStoneLight: qPaint('ashlar', 0x6c798a, 8),
+  timberDark: qPaint('timber', 0x3b291d, 4),
+  timberMid: qPaint('timber', 0x5c412d, 6),
+  timberWarm: qPaint('timber', 0x805b3e, 4),
+  plankDeck: qPaint('timber', 0x6b4d35, 8),
+  skiffWood: qPaint('timber', 0x99734c, 4),
+  slateDark: qPaint('tile', 0x28313b, 8),
+  slateMid: qPaint('tile', 0x3d4b59, 8),
+  ironDark: qPaint('metal', 0x20242b, 4),
+  brassTrim: paint('metal', 0xb88f46),
+  ropeHemp: paint('silk', 0xc4b082),
   oilclothFog: 0x5b6670,
   oilclothTan: 0x8c8169,
   pilotCyan: 0x2b7a8c,

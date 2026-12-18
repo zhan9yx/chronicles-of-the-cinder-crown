@@ -1,0 +1,98 @@
+{
+  "baselineSha": "9be5610e20ac4fd4dc69bfbba74590eb731916d0",
+  "cases": [
+    {
+      "caseId": "blueprint_108_seats_54_waves_summary",
+      "expected": {
+        "firstTicket": "201A",
+        "lastTicket": "R04B",
+        "seat201aAllowed": [
+          "rust/seed_core/build.rs",
+          "rust/seed_core/fixtures/native/201a.json",
+          "rust/seed_core/src/clock.rs",
+          "rust/seed_core/src/kernel.rs",
+          "rust/seed_core/src/lib.rs",
+          "rust/seed_core/src/rng.rs",
+          "rust/seed_core/tests/wp_201a.rs",
+          "rust/seed_gdext/build.rs",
+          "rust/seed_gdext/src/lib.rs",
+          "tests/seed-201a.test.js"
+        ],
+        "seat201bAllowed": [
+          "rust/seed_core/fixtures/native/201b.json",
+          "rust/seed_core/src/golden_replay.rs",
+          "rust/seed_core/tests/wp_201b.rs",
+          "scripts/engineering/check-seed-delivery.mjs",
+          "scripts/export/record-golden-traces.mjs",
+          "tests/seed-201b.test.js"
+        ],
+        "seatR04bAllowed": [
+          "docs/architecture_research/seed_release_review.md",
+          "rust/seed_core/fixtures/native/r04b.json",
+          "scripts/engineering/verify-release-receipt.mjs",
+          "tests/seed-r04b.test.js"
+        ],
+        "totalSeats": 108,
+        "totalWaves": 54
+      },
+      "input": {
+        "blueprintPath": "docs/architecture_research/12_astra_godot_seed_master_blueprint.md",
+        "prefixes": [
+          "C",
+          "D",
+          "E",
+          "G",
+          "L",
+          "P",
+          "S",
+          "V",
+          "X"
+        ]
+      }
+    },
+    {
+      "caseId": "unsafe_path_rejections",
+      "expected": {
+        "results": [
+          "ABSOLUTE_PATH",
+          "PARENT_TRAVERSAL",
+          "DIRECTORY_PREFIX",
+          "BACKSLASH_PATH"
+        ]
+      },
+      "input": {
+        "samples": [
+          "/etc/passwd",
+          "rust/seed_core/../Cargo.toml",
+          "rust/seed_core/src/",
+          "rust\\seed_core\\src\\lib.rs"
+        ]
+      }
+    },
+    {
+      "caseId": "path_collision_detection",
+      "expected": {
+        "caseCollisionCodes": [
+          "CASE_OR_UNICODE_COLLISION"
+        ],
+        "prefixCollisionCodes": [
+          "DIRECTORY_PREFIX_OVERLAP"
+        ]
+      },
+      "input": {
+        "casePair": [
+          "rust/seed_core/src/Lib.rs",
+          "rust/seed_core/src/lib.rs"
+        ],
+        "prefixPair": [
+          "rust/seed_core/src",
+          "rust/seed_core/src/lib.rs"
+        ]
+      }
+    }
+  ],
+  "module": "seed_delivery_201b",
+  "source": "scripts/engineering/check-seed-delivery.mjs",
+  "status": "recorded",
+  "version": "1.0"
+}

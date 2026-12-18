@@ -1,0 +1,97 @@
+{
+  "wave": "P4A04",
+  "session": "S4N_PHASE4",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c9_blp_pennant_guild_exchange",
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_pennant_guild_exchange.js",
+      "ok": true,
+      "lod0Vertices": 160100,
+      "lod1Vertices": 81284,
+      "groundOffsetY": 0,
+      "distinctColorCount": 109,
+      "atomicSpecOk": null,
+      "geo": {
+        "doors": 1,
+        "levels": [
+          0,
+          3
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_blp_pinebough_lantern_waystation",
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_pinebough_lantern_waystation.js",
+      "ok": true,
+      "lod0Vertices": 88144,
+      "lod1Vertices": 43728,
+      "groundOffsetY": 0,
+      "distinctColorCount": 24,
+      "atomicSpecOk": null,
+      "geo": {
+        "doors": 2,
+        "levels": [
+          0.75,
+          3.75
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_blp_redredged_canal_watermill",
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_redredged_canal_watermill.js",
+      "ok": true,
+      "lod0Vertices": 156540,
+      "lod1Vertices": 82568,
+      "groundOffsetY": 0,
+      "distinctColorCount": 113,
+      "atomicSpecOk": null,
+      "geo": {
+        "doors": 0,
+        "levels": [
+          0,
+          3.125
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_blp_renewed_stone_watchtower",
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_renewed_stone_watchtower.js",
+      "ok": true,
+      "lod0Vertices": 209068,
+      "lod1Vertices": 87864,
+      "groundOffsetY": 0,
+      "distinctColorCount": 104,
+      "atomicSpecOk": null,
+      "geo": {
+        "doors": 2,
+        "levels": [
+          0.8125,
+          3.4375,
+          6.0625,
+          8.6875
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

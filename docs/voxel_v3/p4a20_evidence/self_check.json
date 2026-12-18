@@ -1,0 +1,67 @@
+{
+  "wave": "P4A20",
+  "session": "S4N_PHASE4",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c7_apex_gear_avalanche_sabertooth",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p4w_gear_avalanche_sabertooth.js",
+      "ok": true,
+      "lod0Vertices": 9776,
+      "lod1Vertices": 3232,
+      "groundOffsetY": 0,
+      "distinctColorCount": 22,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c7_apex_gear_blacksteel_taildrake",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p4w_gear_blacksteel_taildrake.js",
+      "ok": true,
+      "lod0Vertices": 12844,
+      "lod1Vertices": 4232,
+      "groundOffsetY": 0,
+      "distinctColorCount": 18,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c7_apex_gear_brimstone_twinsalamander",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p4w_gear_brimstone_twinsalamander.js",
+      "ok": true,
+      "lod0Vertices": 12068,
+      "lod1Vertices": 3864,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c7_apex_gear_darkmagnet_armorrhino",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/monsters/mh_apex_monsters_and_gear/p4w_gear_darkmagnet_armorrhino.js",
+      "ok": true,
+      "lod0Vertices": 10816,
+      "lod1Vertices": 3592,
+      "groundOffsetY": 0,
+      "distinctColorCount": 20,
+      "atomicSpecOk": true,
+      "geo": null,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

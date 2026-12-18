@@ -1,0 +1,98 @@
+{
+  "wave": "P4A12",
+  "session": "S4N_PHASE4",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c9_fpt_glass_alchemy_orangery",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_glass_alchemy_orangery.js",
+      "ok": true,
+      "lod0Vertices": 173708,
+      "lod1Vertices": 73360,
+      "groundOffsetY": 0,
+      "distinctColorCount": 29,
+      "atomicSpecOk": null,
+      "geo": {
+        "doors": 0,
+        "levels": [
+          0,
+          3.625
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_fpt_harbor_beacon_lighthouse",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_harbor_beacon_lighthouse.js",
+      "ok": true,
+      "lod0Vertices": 213824,
+      "lod1Vertices": 98184,
+      "groundOffsetY": 0,
+      "distinctColorCount": 27,
+      "atomicSpecOk": null,
+      "geo": {
+        "doors": 1,
+        "levels": [
+          0.96,
+          3.52,
+          6.08,
+          8.64,
+          13.76
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_fpt_provenance_vault_hall",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_provenance_vault_hall.js",
+      "ok": true,
+      "lod0Vertices": 210124,
+      "lod1Vertices": 91724,
+      "groundOffsetY": 0,
+      "distinctColorCount": 26,
+      "atomicSpecOk": null,
+      "geo": {
+        "doors": 0,
+        "levels": [
+          0,
+          3.375
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_fpt_silk_dye_tailor_house",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_silk_dye_tailor_house.js",
+      "ok": true,
+      "lod0Vertices": 90604,
+      "lod1Vertices": 54212,
+      "groundOffsetY": 0,
+      "distinctColorCount": 19,
+      "atomicSpecOk": null,
+      "geo": {
+        "doors": 0,
+        "levels": [
+          0.9375,
+          3.5625
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

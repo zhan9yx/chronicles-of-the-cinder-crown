@@ -28,13 +28,20 @@ import {
   shadeColorHex,
 } from '../../../core/VoxelCraftKernel.js';
 import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../core/ArchitecturalRelief.js';
+import {
   paint,
   finish,
 } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c1_lab_enclave_sporelight_myconid_wharf';
 
-const VS = 0.08; // 80mm subterranean basalt quay, mycelium ribs & tiered fungal cap
+const VS = 0.0625; // Track B 0.0625m high-resolution voxel pitch (S = 1.28x from 0.08m)
+const OLD_VS = 0.08;
+const SCALE = OLD_VS / VS;
 const GRID_W = 148; // 11.84m width
 const GRID_H = 112; // 8.96m height
 const GRID_D = 144; // 11.52m depth (including South subterranean river quay & dry boat slip)
@@ -56,25 +63,25 @@ const DOOR_W_CELLS = 22; // 1.76m clear width (>= 1.20m)
 const DOOR_H_CELLS = 32; // 2.56m clear height (>= 2.20m)
 
 function toLocalX(gx) {
-  return +((gx - GRID_W * 0.5) * VS).toFixed(4);
+  return +((gx - GRID_W * 0.5) * OLD_VS).toFixed(4);
 }
 function toLocalY(gy) {
-  return +(gy * VS).toFixed(4);
+  return +(gy * OLD_VS).toFixed(4);
 }
 function toLocalZ(gz) {
-  return +((gz - GRID_D * 0.5) * VS).toFixed(4);
+  return +((gz - GRID_D * 0.5) * OLD_VS).toFixed(4);
 }
 
-const STORY1_M = +((PLATE - QUAY_Y) * VS).toFixed(4); // 3.84m
+const STORY1_M = +((PLATE - QUAY_Y) * OLD_VS).toFixed(4); // 3.84m
 
 export const facadePlan = Object.freeze({
-  a: A,
-  b: B,
-  c: C,
-  d: D,
-  mid: MID,
-  grade: GRADE,
-  plate: PLATE,
+  a: Math.round(A * SCALE),
+  b: Math.round(B * SCALE),
+  c: Math.round(C * SCALE),
+  d: Math.round(D * SCALE),
+  mid: Math.round(MID * SCALE),
+  grade: Math.round(GRADE * SCALE),
+  plate: Math.round(PLATE * SCALE),
   stories: 1,
   floors: 1,
 });
@@ -85,8 +92,8 @@ export const interiorMeta = Object.freeze({
   floors: 1,
   storyHeightsMeters: Object.freeze([STORY1_M]),
   doorClearanceMeters: Object.freeze({
-    width: +(DOOR_W_CELLS * VS).toFixed(4),
-    height: +(DOOR_H_CELLS * VS).toFixed(4),
+    width: +(DOOR_W_CELLS * OLD_VS).toFixed(4),
+    height: +(DOOR_H_CELLS * OLD_VS).toFixed(4),
   }),
   doorBaseY: toLocalY(QUAY_Y),
   door: Object.freeze({
@@ -97,8 +104,8 @@ export const interiorMeta = Object.freeze({
     heightCells: DOOR_H_CELLS,
   }),
   footprintMeters: Object.freeze([
-    +((B - A - 6) * VS).toFixed(4),
-    +((D - C - 6) * VS).toFixed(4),
+    +((B - A - 6) * OLD_VS).toFixed(4),
+    +((D - C - 6) * OLD_VS).toFixed(4),
   ]),
   rooms: Object.freeze([
     Object.freeze({
@@ -337,24 +344,65 @@ function carveFungalWindowX(g, xWall, y0, cz, wHalf, h, ribCol, sillCol, wallDir
   g.box(xWall, y0, cz, xWall + wallDir * 1, y0 + h - 2, cz, ribCol);
 }
 
-export function build(id = entryId, ctx = {}) {
-  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
 
-  const mossyBasalt = paint('ashlar', 0x3f4c4c);
-  const stoneCoping = 0x5c6d6c;
-  const fungalWall = makeMyceliumWall(0x6d685c, 0x878173);
-  const myceliumRib = 0x51465c;
-  const gillCream = 0xd2cbb8;
-  const capIndigo = 0x3b355e;
-  const capPlum = 0x4f3f72;
-  const sporeCyan = 0x4fd2c8;
-  const sporeGlow = 0x7df2e6;
-  const warmLamp = 0xffe48f;
-  const warmAmber = 0xffbd52;
-  const hallFloorShade = 0x3b3840;
-  const winGlow = makeWarmGlowGradient(QUAY_Y + 14, 18);
-  const bronzeDeep = 0x856430;
-  const bronzeGold = paint('metal', 0xc99c4a);
+function makeScaledGrid(realGrid, scale, oldW, oldH, oldD) {
+  const s0 = (v) => Math.round(v * scale);
+  const s1 = (v) => Math.round((v + 1) * scale) - 1;
+  return {
+    dimX: oldW,
+    dimY: oldH,
+    dimZ: oldD,
+    voxelSizeMeters: realGrid.voxelSizeMeters,
+    box(x0, y0, z0, x1, y1, z1, color, materialKey) {
+      const lx0 = Math.min(x0, x1);
+      const lx1 = Math.max(x0, x1);
+      const ly0 = Math.min(y0, y1);
+      const ly1 = Math.max(y0, y1);
+      const lz0 = Math.min(z0, z1);
+      const lz1 = Math.max(z0, z1);
+      return realGrid.box(s0(lx0), s0(ly0), s0(lz0), s1(lx1), s1(ly1), s1(lz1), color, materialKey);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const lx0 = Math.min(x0, x1);
+      const lx1 = Math.max(x0, x1);
+      const ly0 = Math.min(y0, y1);
+      const ly1 = Math.max(y0, y1);
+      const lz0 = Math.min(z0, z1);
+      const lz1 = Math.max(z0, z1);
+      return realGrid.clearBox(s0(lx0), s0(ly0), s0(lz0), s1(lx1), s1(ly1), s1(lz1));
+    },
+    set(x, y, z, color, materialKey) {
+      return realGrid.box(s0(x), s0(y), s0(z), s1(x), s1(y), s1(z), color, materialKey);
+    },
+    clear(x, y, z) {
+      return realGrid.clearBox(s0(x), s0(y), s0(z), s1(x), s1(y), s1(z));
+    },
+  };
+}
+
+export function build(id = entryId, ctx = {}) {
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const isHighDetail = lodLevel === 0;
+  const gReal = new VoxelCraftGrid(Math.round(GRID_W * SCALE), Math.round(GRID_H * SCALE), Math.round(GRID_D * SCALE), { voxelSizeMeters: VS });
+  const g = makeScaledGrid(gReal, SCALE, GRID_W, GRID_H, GRID_D);
+
+  // Semantic material palette aligned with docs/architecture_research/semantic_material_table.json
+  // 1-voxel (0.0625m) paint() sampling for subterranean mossy basalt, mycelium wall, fungal cap, spore glow, and bronze winch
+  const mossyBasalt = isHighDetail ? paint('ashlar', 0x3f4c4c) : 0x3f4c4c; // stone_basalt_mossy
+  const stoneCoping = isHighDetail ? paint('ashlar', 0x5c6d6c) : 0x5c6d6c; // stone_quay_coping
+  const fungalWall = isHighDetail ? paint('plaster', 0x7a7467) : 0x7a7467; // organic_mycelium_wall
+  const myceliumRib = isHighDetail ? paint('timber', 0x51465c) : 0x51465c; // organic_mycelium_rib
+  const gillCream = isHighDetail ? paint('plaster', 0xd2cbb8) : 0xd2cbb8; // organic_fungal_gill
+  const capIndigo = isHighDetail ? paint('scale', 0x3b355e) : 0x3b355e; // organic_fungal_cap_indigo
+  const capPlum = isHighDetail ? paint('scale', 0x4f3f72) : 0x4f3f72; // organic_fungal_cap_plum
+  const sporeCyan = isHighDetail ? paint('glaze', 0x4fd2c8) : 0x4fd2c8; // emissive_spore_cyan
+  const sporeGlow = 0x7df2e6; // emissive_spore_core
+  const warmLamp = 0xffe48f; // emissive_lantern_warm
+  const warmAmber = 0xffbd52; // emissive_lantern_amber
+  const hallFloorShade = isHighDetail ? paint('ashlar', 0x3b3840) : 0x3b3840; // stone_hall_floor
+  const winGlow = makeWarmGlowGradient(Math.round((QUAY_Y + 14) * SCALE), Math.round(18 * SCALE));
+  const bronzeDeep = isHighDetail ? paint('metal', 0x856430) : 0x856430; // metal_bronze_aged
+  const bronzeGold = isHighDetail ? paint('metal', 0xc99c4a) : 0xc99c4a; // metal_bronze_gear
 
   // =========================================================================
   // 1. SUBTERRANEAN MOSSY-BASALT WHARF APRON & DRY BOAT SLIP (flush on Y = 0)
@@ -479,7 +527,7 @@ export function build(id = entryId, ctx = {}) {
     carveFungalWindowZ(g, wx, QUAY_Y + 14, D, 6, 18, myceliumRib, sporeCyan, 1, winGlow);
     glassPanes.push(Object.freeze({
       position: Object.freeze([toLocalX(wx), toLocalY(QUAY_Y + 23), toLocalZ(D)]),
-      size: Object.freeze([+(12 * VS).toFixed(4), +(16 * VS).toFixed(4)]),
+      size: Object.freeze([+(12 * OLD_VS).toFixed(4), +(16 * OLD_VS).toFixed(4)]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0xffd27a,
       opacity: 0.2,
@@ -490,7 +538,7 @@ export function build(id = entryId, ctx = {}) {
     carveFungalWindowZ(g, wx, QUAY_Y + 14, C, hw, 18, myceliumRib, sporeCyan, -1, winGlow);
     glassPanes.push(Object.freeze({
       position: Object.freeze([toLocalX(wx), toLocalY(QUAY_Y + 23), toLocalZ(C)]),
-      size: Object.freeze([+(hw * 2 * VS).toFixed(4), +(16 * VS).toFixed(4)]),
+      size: Object.freeze([+(hw * 2 * OLD_VS).toFixed(4), +(16 * OLD_VS).toFixed(4)]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0xffd27a,
       opacity: 0.2,
@@ -501,7 +549,7 @@ export function build(id = entryId, ctx = {}) {
     carveFungalWindowX(g, A, QUAY_Y + 14, wz, 6, 18, myceliumRib, sporeCyan, -1, winGlow);
     glassPanes.push(Object.freeze({
       position: Object.freeze([toLocalX(A), toLocalY(QUAY_Y + 23), toLocalZ(wz)]),
-      size: Object.freeze([+(12 * VS).toFixed(4), +(16 * VS).toFixed(4)]),
+      size: Object.freeze([+(12 * OLD_VS).toFixed(4), +(16 * OLD_VS).toFixed(4)]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
       tint: 0xffd27a,
       opacity: 0.2,
@@ -509,7 +557,7 @@ export function build(id = entryId, ctx = {}) {
     carveFungalWindowX(g, B, QUAY_Y + 14, wz, 6, 18, myceliumRib, sporeCyan, 1, winGlow);
     glassPanes.push(Object.freeze({
       position: Object.freeze([toLocalX(B), toLocalY(QUAY_Y + 23), toLocalZ(wz)]),
-      size: Object.freeze([+(12 * VS).toFixed(4), +(16 * VS).toFixed(4)]),
+      size: Object.freeze([+(12 * OLD_VS).toFixed(4), +(16 * OLD_VS).toFixed(4)]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
       tint: 0xffd27a,
       opacity: 0.2,
@@ -614,9 +662,25 @@ export function build(id = entryId, ctx = {}) {
     }),
   ]);
 
-  ctx.inspectGrid?.(g, 'root');
-  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
-  const handle = finish(id, g, effectiveCtx, {
+  // Track B ArchitecturalRelief framing on South Fungal-Arch Portal (+Z = D) & North Rear Facade (-Z = C)
+  if (isHighDetail) {
+    const wfFront = wallFrame(gReal, 'front', Math.round(D * SCALE));
+    const wfRear = wallFrame(gReal, 'rear', Math.round(C * SCALE));
+    const midS = Math.round(MID * SCALE);
+    const doorHalfS = Math.round((DOOR_W_CELLS / 2) * SCALE);
+    const baseS = Math.round(QUAY_Y * SCALE);
+    const springS = Math.round((QUAY_Y + DOOR_H_CELLS - 4) * SCALE);
+    steppedPier(wfFront, { center: midS - doorHalfS - 3, base: baseS, spring: springS, half: 3, stone: mossyBasalt, trim: myceliumRib });
+    steppedPier(wfFront, { center: midS + doorHalfS + 3, base: baseS, spring: springS, half: 3, stone: mossyBasalt, trim: myceliumRib });
+    archRing(wfFront, { center: midS, spring: springS, radius: doorHalfS, thickness: 3, depth: 3, stone: myceliumRib, joint: capIndigo, key: bronzeGold });
+    steppedPier(wfRear, { center: midS - 18, base: baseS, spring: Math.round((PLATE - 6) * SCALE), half: 3, stone: mossyBasalt, trim: myceliumRib });
+    steppedPier(wfRear, { center: midS + 18, base: baseS, spring: Math.round((PLATE - 6) * SCALE), half: 3, stone: mossyBasalt, trim: myceliumRib });
+    archRing(wfRear, { center: midS, spring: Math.round((QUAY_Y + 26) * SCALE), radius: 12, thickness: 3, depth: 2, stone: myceliumRib, joint: capIndigo, key: sporeCyan });
+  }
+
+  ctx.inspectGrid?.(gReal, 'root');
+  const effectiveCtx = { ...ctx, lodLevel };
+  const handle = finish(id, gReal, effectiveCtx, {
     roughness: 0.82,
     metalness: 0.14,
     groundOffsetY: 0,
