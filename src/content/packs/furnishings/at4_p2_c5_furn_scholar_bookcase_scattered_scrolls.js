@@ -177,7 +177,7 @@ export const atomicSpec = Object.freeze({
       socket: 'scroll_rack_front',
       at: Object.freeze([0.6, 1.12, 0.02]),
       rotation: Object.freeze([0, 0, 0, 1]),
-      accepts: Object.freeze(['parchment_scroll', 'scroll_tube', 'map_roll', 'treatise_roll']),
+      accepts: Object.freeze(['parchment_scroll', 'scroll_tube', 'map_roll', 'treatise_roll', 'parchment_sheet', 'ledger_book']),
       clearanceM: Object.freeze([0.46, 1.1, 0.34]),
     }),
     Object.freeze({

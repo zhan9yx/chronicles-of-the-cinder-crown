@@ -98,7 +98,63 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Compound',
+  nocturnalDilate: false,
+  nightGlow: 0.44,
+  moodTint: Object.freeze([0.22, 0.74, 0.97]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.286, 0, 0.066], max: [-0.132, 0.132, 0.22] }, center: [-0.209, 0.066, 0.143], facing: [-1, 0, 0], voxelSize: 0.022, pupilShape: 'Compound', irisHex: '#38bdf8', eyelidHex: '#b45309', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.154, 0, 0.066], max: [0.308, 0.132, 0.22] }, center: [0.231, 0.066, 0.143], facing: [1, 0, 0], voxelSize: 0.022, pupilShape: 'Compound', irisHex: '#38bdf8', eyelidHex: '#b45309', nocturnal: false },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'plantigrade',
+  intelligenceTier: 'Instinct',
+  attackStyle: 'spider_fang_stab',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'crustacean_arachnid',
   idle: 'guard',
   strideHz: 1.72,
@@ -127,12 +183,12 @@ export const GOLDMANTIS_JOINT_LIMITS = Object.freeze({
   scythe_R_blade: jointLimits('scythe_R_blade', false, { rx: [-0.95, 0.65], ry: [-0.35, 0.35], rz: [-0.32, 0.32] }),
   leg_mid_L_upper: jointLimits('leg_mid_L_upper', false, { rx: [-0.42, 0.42], ry: [-0.36, 0.36], rz: [-0.42, 0.42] }),
   leg_mid_R_upper: jointLimits('leg_mid_R_upper', false, { rx: [-0.42, 0.42], ry: [-0.36, 0.36], rz: [-0.42, 0.42] }),
-  leg_mid_L_lower: jointLimits('leg_mid_L_lower', false, { rx: [-0.52, 0.52], ry: [-0.24, 0.24], rz: [-0.48, 0.48] }),
-  leg_mid_R_lower: jointLimits('leg_mid_R_lower', false, { rx: [-0.52, 0.52], ry: [-0.24, 0.24], rz: [-0.48, 0.48] }),
+  leg_mid_L_lower: jointLimits('leg_mid_L_lower', false, { rx: [-0.52, 0], ry: [-0.24, 0.24], rz: [-0.48, 0.48] }),
+  leg_mid_R_lower: jointLimits('leg_mid_R_lower', false, { rx: [-0.52, 0], ry: [-0.24, 0.24], rz: [-0.48, 0.48] }),
   leg_rear_L_upper: jointLimits('leg_rear_L_upper', false, { rx: [-0.42, 0.42], ry: [-0.36, 0.36], rz: [-0.42, 0.42] }),
   leg_rear_R_upper: jointLimits('leg_rear_R_upper', false, { rx: [-0.42, 0.42], ry: [-0.36, 0.36], rz: [-0.42, 0.42] }),
-  leg_rear_L_lower: jointLimits('leg_rear_L_lower', false, { rx: [-0.52, 0.52], ry: [-0.24, 0.24], rz: [-0.48, 0.48] }),
-  leg_rear_R_lower: jointLimits('leg_rear_R_lower', false, { rx: [-0.52, 0.52], ry: [-0.24, 0.24], rz: [-0.48, 0.48] }),
+  leg_rear_L_lower: jointLimits('leg_rear_L_lower', false, { rx: [-0.52, 0], ry: [-0.24, 0.24], rz: [-0.48, 0.48] }),
+  leg_rear_R_lower: jointLimits('leg_rear_R_lower', false, { rx: [-0.52, 0], ry: [-0.24, 0.24], rz: [-0.48, 0.48] }),
 });
 
 // Strictly ascending Z axial profile [z, centreY, rx, ry] from golden abdomen (-36) to mandible tip (+36)
@@ -162,25 +218,25 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'FL',
       chain: Object.freeze(['leg_mid_L_upper', 'leg_mid_L_lower']),
-      at: Object.freeze([-10 * VOXEL_SIZE, -20 * VOXEL_SIZE, 3 * VOXEL_SIZE]),
+      at: Object.freeze([-10 * VOXEL_SIZE, -22 * VOXEL_SIZE, 3 * VOXEL_SIZE]),
       ...FIT_FRAME,
     }),
     Object.freeze({
       id: 'FR',
       chain: Object.freeze(['leg_mid_R_upper', 'leg_mid_R_lower']),
-      at: Object.freeze([10 * VOXEL_SIZE, -20 * VOXEL_SIZE, 3 * VOXEL_SIZE]),
+      at: Object.freeze([10 * VOXEL_SIZE, -22 * VOXEL_SIZE, 3 * VOXEL_SIZE]),
       ...FIT_FRAME,
     }),
     Object.freeze({
       id: 'BL',
       chain: Object.freeze(['leg_rear_L_upper', 'leg_rear_L_lower']),
-      at: Object.freeze([-10 * VOXEL_SIZE, -20 * VOXEL_SIZE, -3 * VOXEL_SIZE]),
+      at: Object.freeze([-10 * VOXEL_SIZE, -22 * VOXEL_SIZE, -3 * VOXEL_SIZE]),
       ...FIT_FRAME,
     }),
     Object.freeze({
       id: 'BR',
       chain: Object.freeze(['leg_rear_R_upper', 'leg_rear_R_lower']),
-      at: Object.freeze([10 * VOXEL_SIZE, -20 * VOXEL_SIZE, -3 * VOXEL_SIZE]),
+      at: Object.freeze([10 * VOXEL_SIZE, -22 * VOXEL_SIZE, -3 * VOXEL_SIZE]),
       ...FIT_FRAME,
     }),
   ]),
@@ -422,13 +478,14 @@ export function buildVisual(ctx = {}) {
   // 2. HEAD: Triangular Golden Head, Glowing Cyan Compound Eyes & Long Antennae
   // --------------------------------------------------------------------------
   const headPlug = loftSocketPlug(GOLDMANTIS_SECTIONS, 19, -1, 0.34, 2);
-  part(
+  sculptMatBone(
+    rigHandle,
     'head',
     'torso',
     [0, 57, 19],
     [evenLo(-17), evenLo(48), evenLo(Math.min(13, headPlug.from))],
     [17, 79, 43],
-    ({ point, loft, rod }) => {
+    ({ point, clear, loft, rod }) => {
       headPlug.draw(loft, PAL.bronzeMid);
       // Sealed cranial throat housing behind jaw hinge
       fillEllipsoid(point, 0, 56.5, 17.5, 9.2, 8.6, 7.6, (x, y, z) =>
@@ -450,18 +507,43 @@ export function buildVisual(ctx = {}) {
         point(1, 65, z, PAL.goldBright);
       }
 
-      // Bulging faceted sky-cyan compound eyes + long sweeping sensory antennae
+      // Option B faceted sky-cyan compound eyes + golden brow shutter
       for (const s of [-1, 1]) {
-        fillEllipsoid(point, s * 9.8, 60.2, 25.0, 3.8, 4.0, 3.6, (x, y, z) => {
-          if (z >= 27 && Math.abs(x) >= 11 && y >= 61) return PAL.eyeGlint;
-          if (z >= 26 && Math.abs(x) >= 10 && y === 60) return PAL.eyeCore;
-          return ((x + y + z) & 1) === 0 ? PAL.eyeCyan : PAL.eyeDeep;
-        });
+        for (let z = 21; z <= 29; z++) {
+          for (let y = 56; y <= 65; y++) {
+            for (let x = 6; x <= 14; x++) {
+              const dx = (s * x - s * 9.8) / 3.8;
+              const dy = (y - 60.2) / 4.0;
+              const dz = (z - 25.0) / 3.6;
+              if (dx * dx + dy * dy + dz * dz <= 1) clear(s * x, y, z);
+            }
+          }
+        }
+        for (let z = 21; z <= 29; z++) {
+          for (let y = 56; y <= 64; y++) {
+            for (let x = 6; x <= 14; x++) {
+              const dx = (s * x - s * 9.8) / 3.8;
+              const dy = (y - 60.2) / 4.0;
+              const dz = (z - 25.0) / 3.6;
+              if (dx * dx + dy * dy + dz * dz <= 1) {
+                if (y >= 63) {
+                  point(s * x, y, z, 0xb45309, 'eyelid_skin');
+                } else {
+                  let col = ((x + y + z) & 1) === 0 ? PAL.eyeCyan : PAL.eyeDeep;
+                  if (z >= 27 && x >= 11 && y >= 61) col = PAL.eyeGlint;
+                  else if (z >= 26 && x >= 10 && y === 60) col = PAL.eyeCore;
+                  point(s * x, y, z, col, 'eye_cornea');
+                }
+              }
+            }
+          }
+        }
         // Armored golden brow hood over compound eye
         for (let bz = 22; bz <= 27; bz++) {
-          point(s * 8, 64, bz, PAL.goldSun);
+          point(s * 8, 64, bz, 0xb45309, 'eyelid_skin');
+          point(s * 9, 64, bz, 0xb45309, 'eyelid_skin');
+          point(s * 10, 64, bz, 0xb45309, 'eyelid_skin');
           point(s * 9, 65, bz, PAL.goldEdge);
-          point(s * 10, 64, bz, PAL.goldBright);
         }
         // Long sweeping segmented golden antennae
         rod(
@@ -489,7 +571,6 @@ export function buildVisual(ctx = {}) {
     [evenLo(-9), evenLo(48), evenLo(13)],
     [9, 61, 38],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
       loft(GOLDMANTIS_SECTIONS, jawHinge[2], 36, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -777,6 +858,8 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   polymorphicInstance: QUICKSAND_GOLDMANTIS_ARCHETYPE_INSTANCE,
   buildVisual,
   createInstance,

@@ -78,7 +78,63 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Heavy Colossus Contact Fit & Action Contracts
  * ========================================================================== */
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: false,
+  nightGlow: 0.36,
+  moodTint: Object.freeze([0.49, 0.83, 0.99]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.484, 0.044, 0.484], max: [-0.396, 0.132, 0.66] }, center: [-0.44, 0.088, 0.572], facing: [-1, 0, 0], voxelSize: 0.044, pupilShape: 'HorizontalRect', irisHex: '#7dd3fc', eyelidHex: '#334155', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.44, 0.044, 0.484], max: [0.528, 0.132, 0.66] }, center: [0.484, 0.088, 0.572], facing: [1, 0, 0], voxelSize: 0.044, pupilShape: 'HorizontalRect', irisHex: '#7dd3fc', eyelidHex: '#334155', nocturnal: false },
+]);
+
 export const MAMMOTH_MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'ungulate',
+  intelligenceTier: 'Medium',
+  attackStyle: 'horn_butt',
+  emergentActions: Object.freeze(['doze', 'sleep', 'graze', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 0.84,
@@ -137,7 +193,7 @@ const FIT_FRAME = Object.freeze({
 
 export const MAMMOTH_MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'heavy',
+  preset: 'ungulate',
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
@@ -360,13 +416,14 @@ export function buildVisual(ctx = {}) {
   // 2. HEAD: Domed Frostbone-Crowned Elder Mammoth Skull, Broad Ears & Glacial Eyes
   // --------------------------------------------------------------------------
   const headPlug = loftSocketPlug(MAMMOTH_SECTIONS, 16, -1, 0.38, 4);
-  part(
+  sculptMatBone(
+    rigHandle,
     'head',
     'torso',
     [0, 37, 16],
     [evenLo(-20), evenLo(24), evenLo(Math.min(10, headPlug.from))],
     [20, 56, 42],
-    ({ point, loft }) => {
+    ({ point, clear, loft }) => {
       headPlug.draw(loft, PAL.furDeep);
       // Generous solid cranial throat housing behind & below jaw hinge (zero throat leaks)
       fillEllipsoid(point, 0, 35.5, 18.0, 12.2, 11.4, 8.8, (x, y, z) =>
@@ -396,14 +453,32 @@ export function buildVisual(ctx = {}) {
             point(ex - s, ey, ez, PAL.furDeep);
           }
         }
-        // Glacial eyes under pale bone brow plates
-        point(s * 10, 39, 28, PAL.eyeIce);
-        point(s * 10, 39, 29, PAL.eyePupil);
-        point(s * 10, 40, 29, PAL.eyeGlint);
-        point(s * 11, 39, 28, PAL.eyeIce);
+        // Option B micro-recessed glacial eyes under bone brow plates
+        for (let ey = 38; ey <= 41; ey++) {
+          for (let ez = 27; ez <= 30; ez++) {
+            clear(s * 11, ey, ez);
+            clear(s * 10, ey, ez);
+          }
+        }
+        for (let ey = 38; ey <= 39; ey++) {
+          for (let ez = 27; ez <= 30; ez++) {
+            point(s * 9, ey, ez, 0x0c1929);
+            const isPupil = ey === 39 && (ez === 28 || ez === 29);
+            const isGlint = ey === 39 && ez === 30;
+            const col = isGlint ? PAL.eyeGlint : isPupil ? PAL.eyePupil : PAL.eyeIce;
+            point(s * 10, ey, ez, col, 'eye_cornea');
+            point(s * 11, ey, ez, col, 'eye_cornea');
+          }
+        }
+        for (let bz = 27; bz <= 30; bz++) {
+          point(s * 10, 40, bz, 0x334155, 'eyelid_skin');
+          point(s * 11, 40, bz, 0x334155, 'eyelid_skin');
+          point(s * 10, 41, bz, 0x334155, 'eyelid_skin');
+          point(s * 11, 41, bz, 0x334155, 'eyelid_skin');
+        }
         for (let bz = 26; bz <= 31; bz++) {
-          point(s * 10, 41, bz, PAL.boneIvory);
-          point(s * 11, 41, bz, PAL.iceBright);
+          point(s * 10, 42, bz, PAL.boneIvory);
+          point(s * 11, 42, bz, PAL.iceBright);
         }
       }
 
@@ -421,7 +496,6 @@ export function buildVisual(ctx = {}) {
     [evenLo(-11), evenLo(24), evenLo(14)],
     [11, 39, 39],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
       loft(MAMMOTH_SECTIONS, jawHinge[2], 38, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -625,6 +699,10 @@ export const ASSET_ENTRY = Object.freeze({
     'bone_mammoth',
     'creature_v3_2',
   ]),
+  motionProfile: MAMMOTH_MOTION_PROFILE,
+  motionFit: MAMMOTH_MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   buildVisual,
   createInstance,
 });

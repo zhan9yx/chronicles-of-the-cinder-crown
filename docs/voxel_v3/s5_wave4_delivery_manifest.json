@@ -1,0 +1,491 @@
+{
+  "version": 1,
+  "session": "session5-gemini-neon-wave4",
+  "baseCommit": "befe693",
+  "branch": "s5-wave4",
+  "generatedAt": "2026-12-18T10:43:13.102096+00:00",
+  "blocks": {
+    "CR5A": {
+      "waves": 10,
+      "completed": 151,
+      "pending": 0,
+      "verifyPass": "151/151",
+      "motionQuality": {
+        "evaluated": 151,
+        "clean": 151,
+        "failing": 0,
+        "issueCount": 0,
+        "collapsedPairCount": 0,
+        "rustParity": "127/127",
+        "godotParity": "45/45",
+        "additiveLeaks": 0
+      },
+      "creatureActionsProbe": {
+        "totalEntries": 151,
+        "passed": 151,
+        "failed": 0,
+        "probedEntries": 151,
+        "errorCount": 0
+      },
+      "visualQA": {
+        "inspected": 151,
+        "passed": 151,
+        "defectsFoundAndFixed": 16,
+        "notes": "CR5A-W03 (2 fixed), CR5A-W05 (1 fixed), CR5A-W06 (12 fixed & independently re-verified 12/12 PASS), CR5A-W08 (1 fixed & re-verified PASS)."
+      }
+    },
+    "PR5": {
+      "waves": 12,
+      "completedFiles": 226,
+      "pendingFiles": 0,
+      "verifyPass": "226/226",
+      "threeStrippedFilesTotal": 71,
+      "noNewPackThreeViolations": 0,
+      "atomsSummary": {
+        "packs": 107,
+        "assets": 2759,
+        "routed": 150,
+        "hosts": 769,
+        "items": 542,
+        "review": 30,
+        "signals": {
+          "station": 18,
+          "cargo": 1,
+          "surface": 4,
+          "review_storage_use": 4,
+          "display": 3,
+          "check_opening": 1
+        },
+        "creatures": 375,
+        "motionDeclarations": 375,
+        "articulatedStorage": 5,
+        "unmatchedPorts": 208,
+        "families": {
+          "familyModels": 72,
+          "missingLooks": 0,
+          "targets": 30,
+          "cards": 30,
+          "species": 30,
+          "references": 23,
+          "linkedModels": 22
+        }
+      },
+      "deferredPortsCount": 33,
+      "visualQA": {
+        "representativeSamplesInspected": 12,
+        "passed": 12
+      }
+    },
+    "PI5": {
+      "waves": 5,
+      "completedItems": 20,
+      "pendingItems": 0,
+      "verifyPass": "20/20",
+      "routingManifest": "src/content/packs/furnishings/portable_items/portable_items_routing_manifest.json",
+      "visualQA": {
+        "inspected": 20,
+        "passed": 20
+      }
+    }
+  },
+  "deferredPorts": [
+    {
+      "id": "c3_eb_furn_vine_inlaid_silk_display_rack",
+      "portId": "display_silk_bar_low",
+      "accepts": [
+        "silk_bolt",
+        "brocade_drape",
+        "velvet_scarf",
+        "ceremonial_robe",
+        "linen_sheet"
+      ],
+      "reason": "soft_goods_delay5"
+    },
+    {
+      "id": "c3_eb_furn_vine_inlaid_silk_display_rack",
+      "portId": "display_silk_bar_mid",
+      "accepts": [
+        "silk_bolt",
+        "brocade_drape",
+        "velvet_scarf",
+        "ceremonial_robe",
+        "linen_sheet"
+      ],
+      "reason": "soft_goods_delay5"
+    },
+    {
+      "id": "c3_eb_furn_vine_inlaid_silk_display_rack",
+      "portId": "display_silk_bar_high",
+      "accepts": [
+        "silk_bolt",
+        "brocade_drape",
+        "velvet_scarf",
+        "ceremonial_robe",
+        "linen_sheet"
+      ],
+      "reason": "soft_goods_delay5"
+    },
+    {
+      "id": "c8_fest_spring_flower_basket_stall",
+      "portId": "display_flower_tier_low",
+      "accepts": [
+        "flower_bouquet",
+        "flower_basket",
+        "potted_blossom",
+        "floral_wreath",
+        "herb_pot"
+      ],
+      "reason": "soft_goods_delay5"
+    },
+    {
+      "id": "c8_fest_spring_flower_basket_stall",
+      "portId": "display_flower_tier_high",
+      "accepts": [
+        "flower_bouquet",
+        "flower_basket",
+        "potted_blossom",
+        "floral_wreath",
+        "ceramic_vase"
+      ],
+      "reason": "soft_goods_delay5"
+    },
+    {
+      "id": "c5_furn_entryway_cloak_lantern_boot_bench",
+      "portId": "cloak_hook_left",
+      "accepts": [
+        "cloak",
+        "cape",
+        "coat",
+        "hat",
+        "scarf",
+        "satchel"
+      ],
+      "reason": "soft_goods_delay5_wardrobe"
+    },
+    {
+      "id": "c5_furn_entryway_cloak_lantern_boot_bench",
+      "portId": "cloak_hook_right",
+      "accepts": [
+        "cloak",
+        "cape",
+        "coat",
+        "hat",
+        "scarf",
+        "satchel"
+      ],
+      "reason": "soft_goods_delay5_wardrobe"
+    },
+    {
+      "id": "c9_exh_draped_cloak_mannequin",
+      "portId": "display_cloak_mantle",
+      "accepts": [
+        "cloak",
+        "cape",
+        "mantle",
+        "shawl",
+        "coat",
+        "robe"
+      ],
+      "reason": "soft_goods_delay5_wardrobe"
+    },
+    {
+      "id": "c9_exh_draped_cloak_mannequin",
+      "portId": "display_shoulder_hooks",
+      "accepts": [
+        "scarf",
+        "sash",
+        "belt",
+        "satchel",
+        "lantern_charm"
+      ],
+      "reason": "soft_goods_delay5_wardrobe"
+    },
+    {
+      "id": "c6_home_gabled_wood_beehive",
+      "portId": "landing_board_surface",
+      "accepts": [
+        "bee_feeder",
+        "flower_sprig"
+      ],
+      "reason": "flora_delay5"
+    },
+    {
+      "id": "c6_home_glass_greenhouse",
+      "portId": "display_west_upper_tier",
+      "accepts": [
+        "potted_plant",
+        "flower_pot",
+        "herb_pot",
+        "seedling_tray"
+      ],
+      "reason": "flora_delay5"
+    },
+    {
+      "id": "c6_home_glass_greenhouse",
+      "portId": "display_east_upper_tier",
+      "accepts": [
+        "potted_plant",
+        "flower_pot",
+        "herb_pot",
+        "seedling_tray"
+      ],
+      "reason": "flora_delay5"
+    },
+    {
+      "id": "c6_home_hemp_clothesline_rack",
+      "portId": "port_upper_line_display_left",
+      "accepts": [
+        "linen_shirt",
+        "apron",
+        "bath_towel",
+        "bedsheet",
+        "garment"
+      ],
+      "reason": "soft_goods_delay5_wardrobe"
+    },
+    {
+      "id": "c6_home_hemp_clothesline_rack",
+      "portId": "port_upper_line_display_center",
+      "accepts": [
+        "linen_shirt",
+        "apron",
+        "bath_towel",
+        "bedsheet",
+        "garment"
+      ],
+      "reason": "soft_goods_delay5_wardrobe"
+    },
+    {
+      "id": "c6_home_hemp_clothesline_rack",
+      "portId": "port_upper_line_display_right",
+      "accepts": [
+        "linen_shirt",
+        "apron",
+        "bath_towel",
+        "bedsheet",
+        "garment"
+      ],
+      "reason": "soft_goods_delay5_wardrobe"
+    },
+    {
+      "id": "c6_home_hide_stretching_frame",
+      "portId": "display_stretched_hide",
+      "accepts": [
+        "raw_hide",
+        "pelt",
+        "cured_leather",
+        "tanned_hide"
+      ],
+      "reason": "soft_goods_delay5"
+    },
+    {
+      "id": "c6_home_indigo_dye_stone_vat",
+      "portId": "drip_rail_display",
+      "accepts": [
+        "dyed_linen",
+        "dyed_wool",
+        "dyed_silk",
+        "indigo_fabric",
+        "cloth_bolt"
+      ],
+      "reason": "soft_goods_delay5"
+    },
+    {
+      "id": "c6_home_live_fish_tub",
+      "portId": "display_tub_water_surface",
+      "accepts": [
+        "live_fish",
+        "fresh_carp",
+        "river_trout",
+        "lotus_float"
+      ],
+      "reason": "water_flora_delay5"
+    },
+    {
+      "id": "c6_home_net_drying_rack",
+      "portId": "display_upper_net_beam",
+      "accepts": [
+        "fishing_net",
+        "hemp_rope",
+        "float_line",
+        "drying_kelp"
+      ],
+      "reason": "soft_goods_delay5"
+    },
+    {
+      "id": "c10_urb_cloth_bolt_upright_rack",
+      "portId": "display_bolt_rod_upper",
+      "accepts": [
+        "cloth_bolt",
+        "silk_bolt",
+        "linen_roll",
+        "fabric_bolt",
+        "tapestry_roll"
+      ],
+      "reason": "soft_goods_delay5_wardrobe"
+    },
+    {
+      "id": "c10_urb_cloth_bolt_upright_rack",
+      "portId": "display_bolt_rod_mid",
+      "accepts": [
+        "cloth_bolt",
+        "silk_bolt",
+        "linen_roll",
+        "fabric_bolt",
+        "tapestry_roll"
+      ],
+      "reason": "soft_goods_delay5_wardrobe"
+    },
+    {
+      "id": "c10_urb_cloth_bolt_upright_rack",
+      "portId": "display_bolt_rod_lower",
+      "accepts": [
+        "cloth_bolt",
+        "silk_bolt",
+        "linen_roll",
+        "fabric_bolt",
+        "tapestry_roll"
+      ],
+      "reason": "soft_goods_delay5_wardrobe"
+    },
+    {
+      "id": "c11_mch_leather_tanning_tumbler",
+      "portId": "hide_drape_surface",
+      "accepts": [
+        "raw_hide",
+        "tanned_leather",
+        "oak_bark_sack"
+      ],
+      "reason": "soft_goods_delay5"
+    },
+    {
+      "id": "c8_shop_furn_armor_fitting_stand",
+      "portId": "display_helmet_finial",
+      "accepts": [
+        "helmet",
+        "coif",
+        "headgear"
+      ],
+      "reason": "wardrobe_delay5"
+    },
+    {
+      "id": "c8_shop_furn_armor_fitting_stand",
+      "portId": "display_cuirass_shoulders",
+      "accepts": [
+        "chest_armor",
+        "cuirass",
+        "pauldron",
+        "surcoat"
+      ],
+      "reason": "wardrobe_delay5"
+    },
+    {
+      "id": "c8_shop_furn_armor_fitting_stand",
+      "portId": "display_greave_rests",
+      "accepts": [
+        "greaves",
+        "armored_boots",
+        "sabaton"
+      ],
+      "reason": "wardrobe_delay5"
+    },
+    {
+      "id": "c8_shop_furn_pelt_stretcher_frame",
+      "portId": "display_pelt_front",
+      "accepts": [
+        "graded_fur",
+        "cured_pelt",
+        "raw_pelt",
+        "wolf_pelt",
+        "fox_pelt"
+      ],
+      "reason": "soft_goods_delay5"
+    },
+    {
+      "id": "c8_shop_furn_pelt_stretcher_frame",
+      "portId": "display_pelt_rear",
+      "accepts": [
+        "graded_fur",
+        "cured_pelt",
+        "raw_pelt",
+        "wolf_pelt",
+        "fox_pelt"
+      ],
+      "reason": "soft_goods_delay5"
+    },
+    {
+      "id": "c8_shop_furn_silk_bolt_rack",
+      "portId": "bolt_display_low_left",
+      "accepts": [
+        "silk_bolt",
+        "fabric_roll",
+        "brocade_bolt",
+        "linen_bolt"
+      ],
+      "reason": "soft_goods_delay5_wardrobe"
+    },
+    {
+      "id": "c8_shop_furn_silk_bolt_rack",
+      "portId": "bolt_display_low_right",
+      "accepts": [
+        "silk_bolt",
+        "fabric_roll",
+        "brocade_bolt",
+        "linen_bolt"
+      ],
+      "reason": "soft_goods_delay5_wardrobe"
+    },
+    {
+      "id": "c8_shop_furn_silk_bolt_rack",
+      "portId": "bolt_display_mid_left",
+      "accepts": [
+        "silk_bolt",
+        "fabric_roll",
+        "brocade_bolt",
+        "velvet_bolt"
+      ],
+      "reason": "soft_goods_delay5_wardrobe"
+    },
+    {
+      "id": "c8_shop_furn_silk_bolt_rack",
+      "portId": "bolt_display_mid_right",
+      "accepts": [
+        "silk_bolt",
+        "fabric_roll",
+        "brocade_bolt",
+        "velvet_bolt"
+      ],
+      "reason": "soft_goods_delay5_wardrobe"
+    },
+    {
+      "id": "c8_shop_furn_silk_bolt_rack",
+      "portId": "bolt_display_high_center",
+      "accepts": [
+        "silk_bolt",
+        "fabric_roll",
+        "brocade_bolt",
+        "satin_bolt"
+      ],
+      "reason": "soft_goods_delay5_wardrobe"
+    }
+  ],
+  "interfaceProposals": [
+    {
+      "id": "proposal_rigkernel_subvoxel_eye_grid",
+      "target": "src/core/VoxelV3RigKernel.js",
+      "owner": "core-engine",
+      "status": "proposed_not_edited",
+      "summary": "Add optional per-attachment voxelSizeMeters override (e.g. eyeSubGrid / childGrid with vs=0.5*rigVs) to VoxelV3RigKernel.bone() so Option B eyeSockets can mount native 0.5x sub-voxel cornea/eyelid shutters alongside the main rig grid while preserving existing single-grid fallback and LOD1 modal-downsampling survival."
+    }
+  ],
+  "redLineCompliance": {
+    "manifestJsonEdited": false,
+    "packIndexJsEdited": false,
+    "descriptorMetricsEdited": false,
+    "allowlistJsonEdited": false,
+    "srcCoreEdited": false,
+    "srcContractsEdited": false,
+    "session2BuildingsEdited": false,
+    "delay5FloraOrWardrobeEdited": false
+  }
+}

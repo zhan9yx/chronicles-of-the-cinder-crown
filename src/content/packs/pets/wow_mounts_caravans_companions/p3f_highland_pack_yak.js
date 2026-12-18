@@ -47,7 +47,57 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      if (mat !== undefined) g.set(x - a, y - b, z - c, color, mat);
+      else g.set(x - a, y - b, z - c, color);
+    };
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: false,
+  nightGlow: 0.12,
+  moodTint: Object.freeze([0.24, 0.2, 0.16]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.126, 0, 0.105], max: [-0.105, 0.063, 0.168] }, center: [-0.1155, 0.0315, 0.1365], facing: [-1, 0, 0], voxelSize: 0.021, pupilShape: 'HorizontalRect', irisHex: '#2c2018', eyelidHex: '#3a2a20', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.126, 0, 0.105], max: [0.147, 0.063, 0.168] }, center: [0.1365, 0.0315, 0.1365], facing: [1, 0, 0], voxelSize: 0.021, pupilShape: 'HorizontalRect', irisHex: '#2c2018', eyelidHex: '#3a2a20', nocturnal: false },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'ungulate',
+  intelligenceTier: 'Low',
+  attackStyle: 'horn_butt',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   hearing: 'deer',
   idle: 'graze',
@@ -139,10 +189,10 @@ const YAK_JOINT_LIMITS = Object.freeze({
   tail_1: jointLimits('tail_1', false, { rx: [-0.38, 0.48], ry: [-0.5, 0.5], rz: [-0.38, 0.38] }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.42, 0.52], ry: [-0.55, 0.55], rz: [-0.42, 0.42] }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.62, 0.62], ry: [-0.16, 0.16], rz: [-0.18, 0.18] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.18, 0.92], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.92], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
   leg_FL_foot: jointLimits('leg_FL_foot', false, { rx: [-0.45, 0.45], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.62, 0.62], ry: [-0.16, 0.16], rz: [-0.18, 0.18] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.18, 0.92], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.92], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
   leg_FR_foot: jointLimits('leg_FR_foot', false, { rx: [-0.45, 0.45], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.62, 0.62], ry: [-0.16, 0.16], rz: [-0.18, 0.18] }),
   leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.18, 0.92], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
@@ -397,7 +447,7 @@ function buildHighlandPackYakRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 5. HEAD (broad shaggy forehead, sweeping outward-and-upward crescent horns, oralSculpt upper muzzle)
-  part('head', 'neck_1', [0, 42, 35], [-29, 31, 30], [29, 65, 54], (draw) => {
+  sculptMatBone(kernel, 'head', 'neck_1', [0, 42, 35], [-29, 31, 30], [29, 65, 54], (draw) => {
     plugHead.draw(draw.loft, PAL.coatDark);
     draw.loft(BODY_PROFILE, 35, 52, mouth.upper);
     mouth.dentition(draw, true);
@@ -418,11 +468,20 @@ function buildHighlandPackYakRig(id = ASSET_ID, ctx = {}) {
       draw.point(s * 3, 38, 51, PAL.nostril);
     }
 
-    // Dark expressive eyes with subtle sclera rim
+    // Option B micro-recessed bovine eyes with horizontal pupil & sliding eyelid shutter
     for (const s of [-1, 1]) {
-      fillBox(draw, s * 6, 42, 40, s * 7, 44, 42, (x, y, z) => (
-        z === 40 && y === 43 ? PAL.sclera : PAL.eye
-      ));
+      for (let y = 42; y <= 44; y++) {
+        for (let z = 40; z <= 42; z++) {
+          draw.clear(s * 7, y, z);
+          draw.point(s * 5, y, z, PAL.eye);
+          const col = z === 40 && y === 43 ? PAL.sclera : (y === 43 ? PAL.eye : 0x2c2018);
+          draw.point(s * 6, y, z, col, 'eye_cornea');
+        }
+      }
+      for (let z = 40; z <= 42; z++) {
+        draw.point(s * 6, 45, z, PAL.coatDark, 'eyelid_skin');
+        draw.point(s * 7, 45, z, PAL.coatDark, 'eyelid_skin');
+      }
     }
 
     // Wide sweeping crescent bull horns curving outward to +/- 26 and upward to y = 62
@@ -622,6 +681,8 @@ export const ASSET_ENTRY = Object.freeze({
   ]),
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   polymorphicInstance: YAK_ARCHETYPE_INSTANCE,
   buildVisual,

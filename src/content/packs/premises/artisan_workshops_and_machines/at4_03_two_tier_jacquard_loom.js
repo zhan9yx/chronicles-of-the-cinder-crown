@@ -73,7 +73,7 @@ export const atomicSpec = hostSpec(
     socket: 'sock_c11_mch_two_tier_jacquard_loom_assistant',
     at: [0.64, 0.82, 0],
     clearanceM: [0.4, 0.28, 0.42],
-    accepts: ['punch_card_chain', 'silk_spool', 'brocade_roll'],
+    accepts: ['punch_card_chain', 'silk_spool', 'brocade_roll', 'tailor_shears', 'parchment', 'scroll', 'ledger_book'],
   },
 );
 

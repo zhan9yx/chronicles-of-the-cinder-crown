@@ -115,8 +115,27 @@ function shadeDuckBody(x, y, z, v = 0) {
   return ((x + z) & 2) === 0 ? PAL.bodyLight : (n > 0.4 ? PAL.bodySilver : PAL.bodySlate);
 }
 
+export const DUCK_EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: false,
+  moodTint: 'amber_alert',
+});
+
+export const DUCK_EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.05705, 0.0285, 0.03795], max: [-0.03805, 0.0475, 0.05695] }, center: [-0.04755, 0.038, 0.04745], facing: [-1, 0, 0], voxelSize: 0.0095, pupilShape: 'Round', irisHex: '#3b2a1c', eyelidHex: '#157355', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.04745, 0.0285, 0.03795], max: [0.06645, 0.0475, 0.05695] }, center: [0.05695, 0.038, 0.04745], facing: [1, 0, 0], voxelSize: 0.0095, pupilShape: 'Round', irisHex: '#3b2a1c', eyelidHex: '#157355', nocturnal: false },
+]);
+
 export const DUCK_MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'folded',
+  attackStyle: 'beak_peck_spur',
+  intelligenceTier: 'Low',
+  eyeProfile: DUCK_EYE_PROFILE,
+  emergentActions: Object.freeze(['dabble_bob', 'tail_wag_shake', 'quack_call']),
   idle: 'forage',
   strideHz: 1.48,
   sway: 0.11,
@@ -155,14 +174,16 @@ export const DUCK_JOINT_LIMITS = Object.freeze({
   neck_0: jointLimits('neck_0', false, { rx: [-0.45, 0.58], ry: [-0.65, 0.65], rz: [-0.25, 0.25] }),
   head: jointLimits('head', false, { rx: [-0.4, 0.5], ry: [-0.55, 0.55], rz: [-0.24, 0.24] }),
   jaw: jointLimits('jaw', false, { rx: [0, 0.38], ry: [0, 0], rz: [0, 0] }),
-  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.18, 0.52] }),
-  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.52, 0.18] }),
-  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.85, 0.85] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.85, 0.85] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.45, 0.45] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.45, 0.45] }),
   wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.88, 0.02], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.88, 0.02], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
 });
 
 // Continuous plump ranch mallard drake profile [z, centreY, rx, ry] from curled tail (-28) to broad rounded head (+25)
@@ -187,7 +208,7 @@ const FIT_FRAME = Object.freeze({
 
 export const DUCK_MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -332,17 +353,31 @@ export function buildVisual(ctx = {}) {
 
   // 2. HEAD: Glossy rounded emerald-green head + broad flat butter-yellow spatulate upper bill
   const headPlug = loftSocketPlug(DUCK_SECTIONS, 18, -1, 0.36, 2);
-  part(
-    'head',
-    'neck_0',
-    [0, 32, 18],
-    [evenLo(-10), evenLo(24), evenLo(Math.min(11, headPlug.from))],
-    [10, 41, 36],
-    ({ point, loft }) => {
+  {
+    const lo = [evenLo(-10), evenLo(24), evenLo(Math.min(11, headPlug.from))];
+    const hi = [10, 41, 36];
+    const pivot = [0, 32, 18];
+    rigHandle.bone('head', 'neck_0', pivot, [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1], [pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2]], (g) => {
+      const point = (x, y, z, color, mat = 1) => {
+        if (color != null && color !== 0) g.set(Math.round(x) - lo[0], Math.round(y) - lo[1], Math.round(z) - lo[2], color, mat);
+      };
+      const clear = (x, y, z) => {
+        g.clear(Math.round(x) - lo[0], Math.round(y) - lo[1], Math.round(z) - lo[2]);
+      };
+      const loft = (profile, start, end, shade) => {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const col = typeof shade === 'function' ? shade(x, y, z, (y - cy) / ry, x / rx) : shade;
+              if (col != null) point(x, y, z, col, 1);
+            }
+          }
+        }
+      };
       headPlug.draw(loft, PAL.emeraldDark);
-      // Full rounded emerald-green cranium (no oversized protruding purple throat dome)
       fillEllipsoid(point, 0, 33, 20, 6.8, 6.5, 6.4, shadeEmeraldHead);
-      // Clean flat broad spatulate butter-yellow upper duck bill (z = 25..35, y = 31..33)
       for (let z = 25; z <= 35; z++) {
         const t = (z - 25) / 10;
         const halfW = t < 0.72 ? 4 : t < 0.9 ? 3 : 2;
@@ -356,15 +391,29 @@ export function buildVisual(ctx = {}) {
           }
         }
       }
-
-      // Glossy dark duck eyes with crisp white glint
+      // Option B Living Eyes at exact original coordinates
       for (const s of [-1, 1]) {
-        point(s * 6, 35, 22, PAL.eyeDark);
-        point(s * 6, 36, 22, PAL.eyeDark);
-        point(s * 6, 36, 23, PAL.eyeGlint);
+        for (const dx of [6, 7]) {
+          for (let y = 35; y <= 38; y++) {
+            for (let z = 22; z <= 23; z++) clear(s * dx, y, z);
+          }
+        }
+        for (const dx of [5, 6]) {
+          for (let y = 35; y <= 36; y++) {
+            for (let z = 22; z <= 23; z++) {
+              const col = (y === 36 && z === 23 && dx === 6) ? PAL.eyeGlint : (z === 23 ? PAL.eyeDark : 0x3b2a1c);
+              point(s * dx, y, z, col, 'eye_cornea');
+            }
+          }
+        }
+        for (const dx of [5, 6]) {
+          for (let y = 37; y <= 38; y++) {
+            for (let z = 22; z <= 23; z++) point(s * dx, y, z, 0x157355, 'eyelid_skin');
+          }
+        }
       }
-    }
-  );
+    });
+  }
 
   // 3. JAW: Independent hinged flat butter-yellow lower duck bill (no pink snout block)
   part(
@@ -538,7 +587,9 @@ export function buildVisual(ctx = {}) {
     );
   }
 
-  return rigHandle.complete();
+  const handle = rigHandle.complete();
+  handle.motionFit = ctx.motionFit ?? DUCK_MOTION_FIT;
+  return handle;
 }
 
 export function build(ctx = {}) {
@@ -582,7 +633,10 @@ export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   voxelSizeMeters: VOXEL_SIZE_M,
   tags: Object.freeze(['fauna', 'ranch', 'livestock', 'duck', 'mallard', 'waterfowl', 'avian']),
+  eyeProfile: DUCK_EYE_PROFILE,
+  eyeSockets: DUCK_EYE_SOCKETS,
   motionProfile: DUCK_MOTION_PROFILE,
+  motionFit: DUCK_MOTION_FIT,
   availableActions: DUCK_AVAILABLE_ACTIONS,
   createInstance,
   buildVisual(ctx = {}) {

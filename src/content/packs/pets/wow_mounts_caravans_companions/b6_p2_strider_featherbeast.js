@@ -38,17 +38,40 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.14,
+  moodTint: Object.freeze([0.18, 0.24, 0.30]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.08, 0.02, 0.08], max: [-0.06, 0.06, 0.14] }, center: [-0.07, 0.04, 0.11], facing: [-1, 0, 0], voxelSize: 0.02, pupilShape: 'Round', irisHex: '#1b2430', eyelidHex: '#e8edf2', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.08, 0.02, 0.08], max: [0.1, 0.06, 0.14] }, center: [0.09, 0.04, 0.11], facing: [1, 0, 0], voxelSize: 0.02, pupilShape: 'Round', irisHex: '#1b2430', eyelidHex: '#e8edf2', nocturnal: false },
+]);
+
+export const INTELLIGENCE_TIER = 'Low';
+export const ATTACK_STYLE = 'beak_peck_spur';
+export const EMERGENT_ACTIONS = Object.freeze(['doze', 'sleep', 'preen', 'tantrum', 'flee_panic']);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'graze',
   wingLag: 0.34,
   glideRatio: 0.14,
-  strideHz: 2.15,
+  strideHz: 1.95,
   sway: 0.042,
   bob: 0.024,
   headBob: 0.056,
   jawOpen: 0.38,
   tailLag: 0.36,
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'folded',
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
   availableActions: AVAILABLE_ACTIONS,
 });
 
@@ -380,7 +403,50 @@ function buildStriderRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. HEAD (sleek swift strider head, leather bridle, dramatic plumed crest, strong upper beak)
-  part('head', 'neck_1', [0, 81, 21], [-7, 74, plugHeadNeck1.from], [7, 98, 44], (draw) => {
+
+function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const point = (x, y, z, color, mat = 1) => {
+      if (color != null) g.set(x - a, y - b, z - c, color, mat);
+    };
+    const rod = (nodes, color, mat = 1) => {
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+    };
+    const loft = (profile, from, to, colorFn, mat = 1) => {
+      const z0 = Math.min(from, to);
+      const z1 = Math.max(from, to);
+      for (let z = z0; z <= z1; z++) {
+        const [cy, rx, ry] = profile(z);
+        const m = Math.ceil(rx);
+        const n = Math.ceil(ry);
+        for (let dy = -n; dy <= n; dy++) {
+          for (let dx = -m; dx <= m; dx++) {
+            const x = dx;
+            const y = Math.round(cy) + dy;
+            const d = Math.hypot(dx / Math.max(0.5, rx), dy / Math.max(0.5, ry));
+            if (d > 1) continue;
+            const res = typeof colorFn === 'function' ? colorFn(x, y, z, dy / Math.max(0.5, ry), dx / Math.max(0.5, rx), 1 - d) : colorFn;
+            if (res == null) continue;
+            if (Array.isArray(res)) g.set(x - a, y - b, z - c, res[0], res[1] ?? mat);
+            else g.set(x - a, y - b, z - c, res, mat);
+          }
+        }
+      }
+    };
+    draw({ point, rod, loft, clear });
+  });
+}
+
+  sculptBoneWithMat(kernel, 'head', 'neck_1', [0, 81, 21], [-7, 74, plugHeadNeck1.from], [7, 98, 44], (draw) => {
     plugHeadNeck1.draw(draw.loft, PAL.plumageMain);
     draw.loft(head, 20, 41, (x, y, z, ny, nx, depth) => {
       // Recessed orbital eye sockets
@@ -452,12 +518,19 @@ function buildStriderRig(id = ASSET_ID, ctx = {}) {
       draw.point(x, 84, 29, PAL.leatherDark);
     }
 
-    // Sharp alert eyes with pale sclera ring
+    // Option B micro-recessed alert eyes (eye_cornea) + upper eyelid shutter (eyelid_skin) + brow ridge
     for (const s of [-1, 1]) {
-      draw.rod([[s * 3.6, 83, 26, 1.1], [s * 4.4, 83, 26, 0.9]], PAL.eyeDark);
-      draw.point(s * 5, 83, 27, PAL.eyeGlint);
-      draw.point(s * 4, 84, 26, PAL.sclera);
-      draw.point(s * 4, 82, 26, PAL.sclera);
+      for (const dz of [25, 26, 27]) {
+        for (const dy of [82, 83]) {
+          draw.clear(s * 5, dy, dz);
+          draw.point(s * 3, dy, dz, PAL.eyeDark, 1);
+          const col = (dy === 83 && dz === 27) ? PAL.eyeGlint : PAL.eyeDark;
+          draw.point(s * 4, dy, dz, col, 'eye_cornea');
+        }
+        draw.point(s * 4, 84, dz, PAL.sclera, 'eyelid_skin');
+        draw.point(s * 5, 84, dz, PAL.sclera, 'eyelid_skin');
+        draw.point(s * 4, 85, dz, PAL.leatherDark, 1);
+      }
     }
   });
 
@@ -777,6 +850,11 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'strider_featherbeast',
   }),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,

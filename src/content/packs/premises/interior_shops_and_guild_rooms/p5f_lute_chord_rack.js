@@ -12,7 +12,6 @@
  * - Twin top-beam warm petal-glass sconces (`emissive_glow`) illuminating front, back, and side night angles
  */
 
-import { Vector3, Quaternion, Euler } from 'three';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
@@ -165,7 +164,7 @@ export const atomicSpec = Object.freeze({
             socket: 'sock_lute_rack_ledge',
             at: Object.freeze([wx(52), wy(35), wz(30)]),
             clearanceM: Object.freeze([1.1, 0.28, 0.24]),
-            accepts: Object.freeze(['lute', 'violin', 'rosin_box', 'sheet_music']),
+            accepts: Object.freeze(['lute', 'violin', 'rosin_box', 'sheet_music', 'instrument', 'musical_instrument', 'parchment', 'scroll']),
         }),
         Object.freeze({
             id: 'control_metronome_pendulum',
@@ -245,11 +244,11 @@ function attachKineticChild(handle, nodeName, subGrid, worldPos, pivotLocal, lod
         isBone: true,
         type: 'Group',
         name: nodeName,
-        position: new Vector3(px, py, pz),
+        position: { x: px, y: py, z: pz },
         pivot: Object.freeze([...pivotLocal]),
-        rotation: new Euler(0, 0, 0),
-        quaternion: new Quaternion(0, 0, 0, 1),
-        scale: new Vector3(1, 1, 1),
+        rotation: { x: 0, y: 0, z: 0 },
+        quaternion: { x: 0, y: 0, z: 0, w: 1 },
+        scale: { x: 1, y: 1, z: 1 },
         buffers,
         children: [],
         userData: Object.freeze({

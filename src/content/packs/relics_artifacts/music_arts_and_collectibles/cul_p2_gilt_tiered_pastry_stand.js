@@ -39,7 +39,7 @@ export const atomicSpec = hostSpec(
     'tier_bottom',
     'sock_gilt_pastry_stand_front',
     [0.072, 0.072, 0],
-    [0.09, 0.09, 0.09],
+    [0.3, 0.11, 0.24],
     ['pastry', 'cup', 'teacup', 'small_prop'],
     'surface'
   ),
@@ -47,7 +47,7 @@ export const atomicSpec = hostSpec(
     'tier_mid',
     'sock_gilt_pastry_stand_front',
     [-0.06, 0.192, 0],
-    [0.08, 0.09, 0.08],
+    [0.24, 0.11, 0.24],
     ['pastry', 'cup', 'teacup', 'small_prop'],
     'surface'
   ),
@@ -55,7 +55,7 @@ export const atomicSpec = hostSpec(
     'tier_top',
     'sock_gilt_pastry_stand_front',
     [0.048, 0.306, 0],
-    [0.06, 0.09, 0.06],
+    [0.18, 0.18, 0.18],
     ['pastry', 'curio', 'small_prop'],
     'surface'
   )

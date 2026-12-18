@@ -7,7 +7,6 @@
  * Pure deterministic hard-voxel module. Zero side effects at module top-level.
  */
 
-import { Vector3, Quaternion, Euler } from 'three';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
@@ -141,7 +140,7 @@ export const atomicSpec = Object.freeze({
             socket: 'sock_wine_press_assistant',
             at: Object.freeze([wx(65), wy(26), wz(32)]),
             clearanceM: Object.freeze([0.32, 0.34, 0.52]),
-            accepts: Object.freeze(['grape_basket', 'wine_jug', 'must_bucket']),
+            accepts: Object.freeze(['grape_basket', 'wine_jug', 'must_bucket', 'produce_basket', 'flagon', 'carafe', 'bottle']),
         }),
         Object.freeze({
             id: 'control_press_cross_bar',
@@ -530,11 +529,11 @@ function attachKineticChild(parentHandle, nodeName, subGrid, worldPivot, pivotLo
         isBone: true,
         type: 'Group',
         name: nodeName,
-        position: new Vector3(px, py, pz),
+        position: { x: px, y: py, z: pz },
         pivot: Object.freeze([px, py, pz]),
-        rotation: new Euler(0, 0, 0),
-        quaternion: new Quaternion(0, 0, 0, 1),
-        scale: new Vector3(1, 1, 1),
+        rotation: { x: 0, y: 0, z: 0 },
+        quaternion: { x: 0, y: 0, z: 0, w: 1 },
+        scale: { x: 1, y: 1, z: 1 },
         buffers,
         children: [],
     };

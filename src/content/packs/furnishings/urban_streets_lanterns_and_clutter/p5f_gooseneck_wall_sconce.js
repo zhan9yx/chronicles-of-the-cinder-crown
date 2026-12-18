@@ -13,7 +13,18 @@
  * - Two pivot-centered kinetic assemblies (brass oil shutoff valve actuator + oscillating finial drop)
  */
 
-import { Vector3, Quaternion, Euler } from 'three';
+function Vector3(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+Vector3.prototype.set = function (x, y, z) { this.x = x; this.y = y; this.z = z; return this; };
+Vector3.prototype.copy = function (v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; };
+Vector3.prototype.clone = function () { return new Vector3(this.x, this.y, this.z); };
+function Euler(x = 0, y = 0, z = 0, order = 'XYZ') { this.x = x; this.y = y; this.z = z; this.order = order; }
+Euler.prototype.set = function (x, y, z, order = this.order) { this.x = x; this.y = y; this.z = z; this.order = order; return this; };
+Euler.prototype.copy = function (e) { this.x = e.x; this.y = e.y; this.z = e.z; this.order = e.order ?? 'XYZ'; return this; };
+Euler.prototype.clone = function () { return new Euler(this.x, this.y, this.z, this.order); };
+function Quaternion(x = 0, y = 0, z = 0, w = 1) { this.x = x; this.y = y; this.z = z; this.w = w; }
+Quaternion.prototype.set = function (x, y, z, w) { this.x = x; this.y = y; this.z = z; this.w = w; return this; };
+Quaternion.prototype.copy = function (q) { this.x = q.x; this.y = q.y; this.z = q.z; this.w = q.w; return this; };
+Quaternion.prototype.clone = function () { return new Quaternion(this.x, this.y, this.z, this.w); };
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 

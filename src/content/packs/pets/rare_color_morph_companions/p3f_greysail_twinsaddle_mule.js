@@ -57,8 +57,59 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'HorizontalRect', nocturnalDilate: false, nightGlow: 0.14, moodTint: Object.freeze([0.32, 0.34, 0.40]) });
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.095, 0.019, 0.114], max: [-0.076, 0.057, 0.171] }, center: [-0.0855, 0.038, 0.1425], facing: [-1, 0, 0], voxelSize: 0.019, pupilShape: 'HorizontalRect', irisHex: '#191d24', eyelidHex: '#8b99a8', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.095, 0.019, 0.114], max: [0.114, 0.057, 0.171] }, center: [0.1045, 0.038, 0.1425], facing: [1, 0, 0], voxelSize: 0.019, pupilShape: 'HorizontalRect', irisHex: '#191d24', eyelidHex: '#8b99a8', nocturnal: false },
+]);
+
+function partMatOptB(boneFn, name, parent, pivot, lo, hi, draw, safeRodOffset = false) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  boneFn(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const ix = Math.round(x) - a, iy = Math.round(y) - b, iz = Math.round(z) - c;
+      if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
+      if (mat) g.set(ix, iy, iz, color, mat);
+      else g.set(ix, iy, iz, color);
+    };
+    const clear = (x, y, z) => {
+      const ix = Math.round(x) - a, iy = Math.round(y) - b, iz = Math.round(z) - c;
+      if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
+      g.clear(ix, iy, iz);
+    };
+    const rod = (nodes, color) => {
+      const colFn = safeRodOffset && typeof color === 'function'
+        ? (x, y, z) => color(x + a, y + b, z + c)
+        : color;
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color: colFn, stepsPerSeg: 44 }
+      );
+    };
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'quadruped',
+  attackStyle: 'hoof_kick',
+  intelligenceTier: 'Low',
+  emergentActions: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   strideHz: 1.66,
   sway: 0.044,
   lateral: 0.026,
@@ -417,7 +468,7 @@ export function buildVisual(ctx = {}) {
   });
 
   // 4. HEAD: Noble silver-grey mule head, pale silver-white muzzle, dark leather halter & brass rings
-  partMat('head', 'neck_0', [0, 49, 25], [-8, 40, 22], [8, 58, 45], ({ point, loft }) => {
+  partMatOptB(rigHandle.bone, 'head', 'neck_0', [0, 49, 25], [-8, 40, 22], [8, 58, 45], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeMuleCoat(x, y, z, 0));
     loft(MULE_PROFILE, 25, 43, (x, y, z, v, u, depth) => {
       if (z >= 33) {
@@ -448,12 +499,27 @@ export function buildVisual(ctx = {}) {
     point(-1, 43, 41, PAL.toothIvory);
     point(1, 43, 41, PAL.toothIvory);
 
-    // Alert dark mule eyes with crisp glints
+    // Option B locked living mule eyes at exact original coordinates (s*4..6, y=50..52, z=31..33)
     for (const s of [-1, 1]) {
-      fillBox(point, s * 5 - 1, 50, 31, s * 5 + 1, 52, 33, (x, y, z) => {
-        if (y === 52 && z === 33 && x === s * 5) return PAL.eyeGlint;
-        return PAL.eyeDark;
-      });
+      for (let dz = 31; dz <= 33; dz++) {
+        for (let dy = 50; dy <= 52; dy++) {
+          clear(s * 5, dy, dz);
+          clear(s * 6, dy, dz);
+        }
+      }
+      for (let dz = 31; dz <= 33; dz++) {
+        for (let dy = 50; dy <= 51; dy++) {
+          point(s * 3, dy, dz, 0x0e1016);
+          const isGlint = dy === 51 && dz === 33;
+          const isPupil = dy === 50 && dz === 32;
+          point(s * 4, dy, dz, isGlint ? PAL.eyeGlint : isPupil ? 0x090b10 : PAL.eyeDark, 'eye_cornea');
+          point(s * 5, dy, dz, isGlint ? PAL.eyeGlint : isPupil ? 0x090b10 : PAL.eyeDark, 'eye_cornea');
+        }
+        // Upper sliding eyelid shutter + 1-voxel brow ridge
+        point(s * 4, 52, dz, PAL.coatGrey, 'eyelid_skin');
+        point(s * 5, 52, dz, PAL.coatGrey, 'eyelid_skin');
+        point(s * 5, 53, dz, PAL.coatIron, 'eyelid_skin');
+      }
     }
   });
 
@@ -619,6 +685,8 @@ export const ASSET_ENTRY = Object.freeze({
   craftTier: MASTER,
   voxelSizeMeters: VOXEL_SIZE,
   tags: Object.freeze(['pet', 'mount', 'rare_morph', 'greysail_mule', 'twinsaddle']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

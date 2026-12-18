@@ -49,12 +49,18 @@ export const intelligenceTier = 'Low';
 
 export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
 
+export const eyeSockets = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.128, 0.08, 0.208], max: [-0.096, 0.112, 0.256] }, center: [-0.112, 0.096, 0.232], facing: [-1, 0, 0], voxelSize: 0.016, pupilShape: 'VerticalSlit', irisHex: '#d98a2b', eyelidHex: '#26222a', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.112, 0.08, 0.208], max: [0.144, 0.112, 0.256] }, center: [0.128, 0.096, 0.232], facing: [1, 0, 0], voxelSize: 0.016, pupilShape: 'VerticalSlit', irisHex: '#d98a2b', eyelidHex: '#26222a', nocturnal: true },
+]);
+
+
 const UP_VEC = Object.freeze([0, 1, 0]);
 const FWD_VEC = Object.freeze([0, 0, 1]);
 
 export const motionFit = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -150,8 +156,15 @@ export const CREATURE_FAMILY = Object.freeze({
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'spread',
+  attackStyle: 'raptor_talon_dive',
+  intelligenceTier,
+  eyeProfile,
+  emergentActions,
   idle: 'perch',
-  strideHz: 2.35,
+  strideHz: 1.85,
   sway: 0.055,
   lateral: 0.015,
   counter: 0.045,
@@ -789,7 +802,7 @@ export function buildGiantBatRig(id = ASSET_ID, ctx = {}) {
 
   // Head: chiropteran skull + vaulted oral palate + echolocation leaf-nose + fangs + eyes
   const headPivotY = Math.round(sections(30)[0]);
-  sculptBoneWithMat(r, 'head', 'neck_0', [0, headPivotY, 30], [-14, 34 + yOff, 22], [14, 66 + yOff, tipZ + 4], ({ loft, rod, point }) => {
+  sculptBoneWithMat(r, 'head', 'neck_0', [0, headPivotY, 30], [-14, 34 + yOff, 22], [14, 66 + yOff, tipZ + 4], ({ loft, rod, point, clear }) => {
     loftSocketPlug(sections, 30, -1, 0.46, 3).draw(loft, (x, y, z) => pal.dorsalFur(x, y, z));
     rod(
       [
@@ -831,22 +844,43 @@ export function buildGiantBatRig(id = ASSET_ID, ctx = {}) {
       point(s * 2, leafY, tipZ + 1, pal.eyePupil);
     }
 
-    // Nocturnal amber eyes & furrowed brow ridges
+    // Option B Living Nocturnal Eyes at exact original coordinates
     const eyeZ = 43;
     const [eyeCy, eyeRx] = sections(eyeZ);
     const ex = Math.max(5, Math.round(eyeRx) - 1);
     const ey = Math.round(eyeCy) + 3;
     for (const s of [-1, 1]) {
-      point(s * ex, ey, eyeZ, pal.eyeAmber, 'eye_cornea');
-      point(s * ex, ey, eyeZ + 1, pal.eyePupil, 'eye_cornea');
-      point(s * (ex - 1), ey + 2, eyeZ, pal.dorsalFur(s * (ex - 1), ey + 2, eyeZ), 'eyelid_skin');
-      point(s * ex, ey + 2, eyeZ, pal.dorsalFur(s * ex, ey + 2, eyeZ), 'eyelid_skin');
+      for (const dx of [0, 1, 2]) {
+        for (let dy = 0; dy <= 3; dy++) {
+          for (let dz = 0; dz <= 2; dz++) clear(s * (ex + dx), ey + dy, eyeZ + dz);
+        }
+      }
+      for (let dy = 0; dy <= 3; dy++) {
+        for (let dz = 0; dz <= 2; dz++) point(s * (ex - 2), ey + dy, eyeZ + dz, pal.eyePupil);
+      }
+      for (const dx of [-1, 0]) {
+        for (let dy = 0; dy <= 1; dy++) {
+          for (let dz = 0; dz <= 2; dz++) {
+            const col = (dy === 1 && dz === 2 && dx === 0) ? 0xfef5d8 : (dz === 1 ? pal.eyePupil : pal.eyeAmber);
+            point(s * (ex + dx), ey + dy, eyeZ + dz, col, 'eye_cornea');
+          }
+        }
+      }
+      for (const dx of [-1, 0]) {
+        for (let dy = 2; dy <= 3; dy++) {
+          for (let dz = 0; dz <= 2; dz++) {
+            point(s * (ex + dx), ey + dy, eyeZ + dz, pal.dorsalFur(s * (ex + dx), ey + dy, eyeZ + dz), 'eyelid_skin');
+          }
+        }
+      }
+      for (let dz = 0; dz <= 2; dz++) {
+        point(s * (ex + 1), ey + 4, eyeZ + dz, pal.dorsalFur(s * (ex + 1), ey + 4, eyeZ + dz));
+      }
     }
   });
 
   // Articulated lower jaw: condyle + vaulted floor/tongue trough + lower canines
   part('jaw', 'head', hinge, [-12, 34 + yOff, 29], [12, 52 + yOff, tipZ + 2], ({ loft, rod, point }) => {
-    mouth.condyle({ rod });
     loft(sections, 35, tipZ, mouth.lower);
     mouth.dentition({ point }, false);
 
@@ -871,7 +905,9 @@ export function buildGiantBatRig(id = ASSET_ID, ctx = {}) {
     sculptHindLeg(part, s, side, morph);
   }
 
-  return r.complete();
+  const handle = r.complete();
+  handle.motionFit = ctx.motionFit ?? motionFit;
+  return handle;
 }
 
 /* ==========================================================================
@@ -882,7 +918,8 @@ function sculptBoneWithMat(model, name, parent, pivot, lo, hi, draw) {
   const dims = lo.map((n, i) => hi[i] - n + 1);
   model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
     const [a, b, c] = lo;
-    const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+    const point = (x, y, z, color, matKey = 1) => g.set(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c, color, matKey);
+    const clear = (x, y, z) => g.clear(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c);
     const rod = (nodes, color, matKey = 1) => g.sculptTaperedSpine(
       nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
       { color, stepsPerSeg: 44, matKey },
@@ -899,7 +936,7 @@ function sculptBoneWithMat(model, name, parent, pivot, lo, hi, draw) {
         }
       }
     }
-    draw({ point, rod, loft });
+    draw({ point, rod, loft, clear });
   });
 }
 
@@ -1011,6 +1048,7 @@ export const ASSET_ENTRY = Object.freeze({
   motionFit,
   availableActions: AVAILABLE_ACTIONS,
   eyeProfile,
+  eyeSockets,
   intelligenceTier,
   emergentActions,
   creatureMeta: Object.freeze({

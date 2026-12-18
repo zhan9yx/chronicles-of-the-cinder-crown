@@ -57,7 +57,63 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: 0.44,
+  moodTint: Object.freeze([0.22, 0.88, 0.72]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.192, 0.032, 0.16], max: [-0.128, 0.096, 0.288] }, center: [-0.16, 0.064, 0.224], facing: [-1, 0, 0], voxelSize: 0.032, pupilShape: 'Round', irisHex: '#2dd4bf', eyelidHex: '#475569', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.16, 0.032, 0.16], max: [0.224, 0.096, 0.288] }, center: [0.192, 0.064, 0.224], facing: [1, 0, 0], voxelSize: 0.032, pupilShape: 'Round', irisHex: '#2dd4bf', eyelidHex: '#475569', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'heavy',
+  intelligenceTier: 'Low',
+  attackStyle: 'bear_maul',
+  emergentActions: Object.freeze(['doze', 'sleep', 'graze', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 0.92,
@@ -77,6 +133,10 @@ export const MOTION_PROFILE = Object.freeze({
 });
 
 const TORTOISE_JOINT_LIMITS = Object.freeze({
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.65, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.65, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.65, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.65, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
   torso: jointLimits('torso', false, { rx: [-0.14, 0.16], ry: [-0.12, 0.12], rz: [-0.1, 0.1] }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.36, 0.42], ry: [-0.4, 0.4], rz: [-0.18, 0.18], bend: 0.38 }),
   head: jointLimits('head', false, { rx: [-0.34, 0.4], ry: [-0.42, 0.42], rz: [-0.18, 0.18], bend: 0.36 }),
@@ -390,17 +450,36 @@ function buildAncientStalactiteTortoiseRig(assetId, options = {}) {
 
   // 5. Heavy craggy rock-armored tortoise head (`head`) with glowing fluorite eyes & hooked rock beak
   const headPlug = loftSocketPlug(head, 27, -1, 0.32, 2);
-  part('head', 'neck_0', [0, 19, 27], [-12, 12, 22], [12, 32, 44], (draw) => {
+  sculptMatBone(kernel, 'head', 'neck_0', [0, 19, 27], [-12, 12, 22], [12, 32, 44], (draw) => {
     draw.loft(head, 26, 42, mouth.upper);
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeTortoiseHide(x, y, z, ny));
 
     // Craggy mossy rock-crown plates & horned limestone brow ridges
     for (const sx of [-1, 1]) {
       paintStalagmiteSpire(draw, [sx * 4.2, 23.2, 29.0], [sx * 6.8, 28.4, 25.0], 1.8, false);
-      // Glowing fluorite cavern eyes
-      draw.point(sx * 5.2, 20.8, 33.4, PAL.eyeGlow);
-      draw.point(sx * 5.2, 20.8, 34.4, PAL.eyePupil);
-      draw.point(sx * 5.3, 21.4, 33.6, PAL.eyeGlint);
+      // Option B micro-recessed fluorite cavern eyes + limestone eyelid shutter
+      for (let ey = 20; ey <= 23; ey++) {
+        for (let ez = 32; ez <= 35; ez++) {
+          draw.clear(sx * 6, ey, ez);
+          draw.clear(sx * 5, ey, ez);
+        }
+      }
+      for (let ey = 20; ey <= 21; ey++) {
+        for (let ez = 32; ez <= 35; ez++) {
+          draw.point(sx * 4, ey, ez, 0x0f172a);
+          const isPupil = ey === 21 && ez === 34;
+          const isGlint = ey === 21 && ez === 33;
+          const col = isGlint ? PAL.eyeGlint : isPupil ? PAL.eyePupil : PAL.eyeGlow;
+          draw.point(sx * 5, ey, ez, col, 'eye_cornea');
+          draw.point(sx * 6, ey, ez, col, 'eye_cornea');
+        }
+      }
+      for (let ez = 32; ez <= 35; ez++) {
+        draw.point(sx * 5, 22, ez, 0x475569, 'eyelid_skin');
+        draw.point(sx * 6, 22, ez, 0x475569, 'eyelid_skin');
+        draw.point(sx * 5, 23, ez, 0x475569, 'eyelid_skin');
+        draw.point(sx * 6, 23, ez, 0x475569, 'eyelid_skin');
+      }
     }
     // Central moss-capped rock nose boss
     fillEllipsoid(draw, 0, 22.4, 36.0, 3.2, 2.2, 3.0, (x, y, z) =>
@@ -578,6 +657,8 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   polymorphicInstance: ANCIENT_STALACTITE_TORTOISE_ARCHETYPE_INSTANCE,
   buildVisual,
   createInstance,

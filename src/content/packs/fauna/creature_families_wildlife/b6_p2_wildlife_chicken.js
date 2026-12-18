@@ -69,6 +69,13 @@ const ORAL_TONGUE = 0xdc8288;
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'folded',
+  attackStyle: 'beak_peck_spur',
+  intelligenceTier: 'Low',
+  eyeProfile: Object.freeze({ pupilShape: 'Round', nocturnalDilate: false, nightGlow: 0.08, moodTint: Object.freeze([0.86, 0.56, 0.14]) }),
+  emergentActions: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
   idle: 'preen',
   strideHz: 1.52,
   sway: 0.085,
@@ -116,9 +123,15 @@ export const eyeProfile = Object.freeze({
 export const intelligenceTier = 'Low';
 export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
 
+export const eyeSockets = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.032, 0, 0.024], max: [-0.016, 0.016, 0.04] }, center: [-0.024, 0.008, 0.032], facing: [-1, 0, 0], voxelSize: 0.008, pupilShape: 'Round', irisHex: '#e89c24', eyelidHex: '#cc7e3c', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.024, 0, 0.024], max: [0.04, 0.016, 0.04] }, center: [0.032, 0.008, 0.032], facing: [1, 0, 0], voxelSize: 0.008, pupilShape: 'Round', irisHex: '#e89c24', eyelidHex: '#cc7e3c', nocturnal: false },
+]);
+
+
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -235,7 +248,8 @@ function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
   const dims = lo.map((n, i) => hi[i] - n + 1);
   model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
     const [a, b, c] = lo;
-    const point = (x, y, z, color, matKey) => g.set(x - a, y - b, z - c, color, matKey);
+    const point = (x, y, z, color, matKey) => g.set(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c, color, matKey);
+    const clear = (x, y, z) => g.clear(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c);
     const rod = (nodes, color) =>
       g.sculptTaperedSpine(nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })), { color, stepsPerSeg: 44 });
     function loft(profile, start, end, shade) {
@@ -250,7 +264,7 @@ function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
         }
       }
     }
-    drawFn({ point, rod, loft });
+    drawFn({ point, rod, loft, clear });
   });
 }
 
@@ -313,7 +327,7 @@ export function build(ctx = {}) {
   });
 
   // 3. Head: Scalloped Red Comb, Compact Red Wattles, Amber Eyes & Protruding Golden Conical Upper Beak
-  sculptBoneWithMat(builder, 'head', 'neck', [0, 36, 15], [-6, 29, 11], [6, 47, 28], ({ point, loft }) => {
+  sculptBoneWithMat(builder, 'head', 'neck', [0, 36, 15], [-6, 29, 11], [6, 47, 28], ({ point, loft, clear }) => {
     loft(BODY_PROFILE, 15, 26, (x, y, z, v, u) => {
       if (z >= 20 && y < MOUTH_LIP(z)) return null;
       return shadeChickenPlumage(x, y, z, v, u);
@@ -350,13 +364,31 @@ export function build(ctx = {}) {
           point(sx, y, z, WATTLE_RED);
         }
       }
-      // Bright amber eyes with dark pupils
-      const ex = sx * 4;
-      point(ex, 37, 18, EYE_AMBER, 'eye_cornea');
-      point(ex, 36, 18, EYE_AMBER, 'eye_cornea');
-      point(ex, 37, 19, EYE_PUPIL, 'eye_cornea');
-      point(ex, 38, 18, FEATHER_AMBER(ex, 38, 18), 'eyelid_skin');
-      point(ex, 38, 19, FEATHER_AMBER(ex, 38, 19), 'eyelid_skin');
+      // Option B Living Eyes at exact original coordinates
+      for (const dx of [4, 5]) {
+        for (let y = 36; y <= 39; y += 1) {
+          for (let z = 18; z <= 20; z += 1) clear(sx * dx, y, z);
+        }
+      }
+      for (let y = 36; y <= 39; y += 1) {
+        for (let z = 18; z <= 19; z += 1) point(sx * 2, y, z, EYE_PUPIL);
+      }
+      for (const dx of [3, 4]) {
+        for (let y = 36; y <= 37; y += 1) {
+          for (let z = 18; z <= 19; z += 1) {
+            const col = (y === 37 && z === 19 && dx === 4) ? 0xfaf5e8 : (z === 19 ? EYE_PUPIL : EYE_AMBER);
+            point(sx * dx, y, z, col, 'eye_cornea');
+          }
+        }
+      }
+      for (const dx of [3, 4]) {
+        for (let y = 38; y <= 39; y += 1) {
+          for (let z = 18; z <= 19; z += 1) {
+            point(sx * dx, y, z, FEATHER_AMBER(sx * dx, y, z), 'eyelid_skin');
+          }
+        }
+      }
+      for (let z = 18; z <= 19; z += 1) point(sx * 4, 40, z, FEATHER_RUSSET(sx * 4, 40, z));
     }
   });
 
@@ -570,6 +602,7 @@ export function build(ctx = {}) {
   }
 
   const handle = builder.complete();
+  handle.motionFit = ctx.motionFit ?? MOTION_FIT;
   handle.groundOffsetY = 0;
   return wrapChickenWalkGait(handle);
 }
@@ -702,6 +735,7 @@ const CREATURE_META = Object.freeze({
   colliders: COLLIDERS,
   animateStates: AVAILABLE_ACTIONS,
   eyeProfile,
+  eyeSockets,
   intelligenceTier,
   emergentActions,
 });

@@ -224,7 +224,7 @@ export const atomicSpec = Object.freeze({
       at: Object.freeze([wx(19), wy(13), wz(14)]),
       rotation: Object.freeze([0, 0, 0, 1]),
       accepts: POLEARM_TAGS,
-      clearanceM: Object.freeze([0.24, 1.85, 0.24]),
+      clearanceM: Object.freeze([0.44, 1.92, 0.28]),
     }),
     Object.freeze({
       id: 'polearm_slot_2',
@@ -233,7 +233,7 @@ export const atomicSpec = Object.freeze({
       at: Object.freeze([wx(36), wy(13), wz(14)]),
       rotation: Object.freeze([0, 0, 0, 1]),
       accepts: POLEARM_TAGS,
-      clearanceM: Object.freeze([0.24, 1.85, 0.24]),
+      clearanceM: Object.freeze([0.44, 1.92, 0.28]),
     }),
     Object.freeze({
       id: 'polearm_slot_3',
@@ -242,7 +242,7 @@ export const atomicSpec = Object.freeze({
       at: Object.freeze([wx(54), wy(13), wz(14)]),
       rotation: Object.freeze([0, 0, 0, 1]),
       accepts: POLEARM_TAGS,
-      clearanceM: Object.freeze([0.24, 1.85, 0.24]),
+      clearanceM: Object.freeze([0.44, 1.92, 0.28]),
     }),
     Object.freeze({
       id: 'polearm_slot_4',
@@ -251,7 +251,7 @@ export const atomicSpec = Object.freeze({
       at: Object.freeze([wx(71), wy(13), wz(14)]),
       rotation: Object.freeze([0, 0, 0, 1]),
       accepts: POLEARM_TAGS,
-      clearanceM: Object.freeze([0.24, 1.85, 0.24]),
+      clearanceM: Object.freeze([0.44, 1.92, 0.28]),
     }),
     Object.freeze({
       id: 'shield_hook_left',
@@ -288,6 +288,15 @@ export const atomicSpec = Object.freeze({
         'quiver',
         'mail_hauberk',
       ]),
+    }),
+    Object.freeze({
+      id: 'armory_base_shelf_surface',
+      kind: 'surface',
+      socket: 'socket_armory_front',
+      at: Object.freeze([wx(45), wy(13), wz(18)]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+      accepts: Object.freeze(['weapon', 'dagger', 'tool', 'lantern', 'lantern_small', 'coin_pouch']),
+      clearanceM: Object.freeze([0.56, 0.48, 0.28]),
     }),
     Object.freeze({
       id: 'ironthorn_regiment_plaque',

@@ -39,15 +39,60 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.14,
+  moodTint: Object.freeze([0.95, 0.79, 0.30]),
+});
+
+
+function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  const origin = pivot.map((v, i) => v - lo[i]);
+  rigHandle.bone(name, parent, pivot, dims, origin, (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 }
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.021, 0, 0.056], max: [-0.014, 0.014, 0.077] }, center: [-0.0175, 0.007, 0.0665], facing: [-1, 0, 0], voxelSize: 0.007, pupilShape: 'Round', irisHex: '#f2c94c', eyelidHex: '#c94258', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.021, 0, 0.056], max: [0.028, 0.014, 0.077] }, center: [0.0245, 0.007, 0.0665], facing: [1, 0, 0], voxelSize: 0.007, pupilShape: 'Round', irisHex: '#f2c94c', eyelidHex: '#c94258', nocturnal: false },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
   idle: 'coil',
   tailLag: 0.88,
-  strideHz: 2.35,
+  strideHz: 1.88,
   sway: 0.15,
-  bob: 0.016,
+  bob: 0.003,
   jawOpen: 0.38,
   availableActions: AVAILABLE_ACTIONS,
+  anatomicalPreset: 'gel',
+  attackStyle: 'tail_whip',
+  intelligenceTier: 'Instinct',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 const BREAM_JOINT_LIMITS = Object.freeze({
@@ -73,7 +118,7 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'base',
       chain: Object.freeze(['spine_0']),
-      at: Object.freeze([0, -16 * VOXEL_SIZE, 0]),
+      at: Object.freeze([0, -12 * VOXEL_SIZE, 0]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
@@ -194,7 +239,9 @@ function buildBreamRig(id = ASSET_ID, ctx = {}) {
     oral: mouth.meta,
     limits: BREAM_JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    motionProfile: MOTION_PROFILE,
+    eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  motionProfile: MOTION_PROFILE,
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
   });
@@ -202,12 +249,12 @@ function buildBreamRig(id = ASSET_ID, ctx = {}) {
   const part = sculptor(kernel);
 
   // 1. SPINE_0 (deep high-backed shoulder trunk behind gills, z = 6..15)
-  part('spine_0', 'root', [0, 17, 11], [-7, 5, 4], [7, 29, 17], (draw) => {
+  part('spine_0', 'root', [0, 12, 11], [-7, 5, 4], [7, 29, 17], (draw) => {
     draw.loft(profile, 6, 15, breamScaleShade);
   });
 
   // 2. HEAD (golden interorbital brow band, bright golden eyes, steep sea bream forehead & oralSculpt snout)
-  part('head', 'spine_0', [0, 16, 14], [-7, 6, plugHead.from], [7, 27, 34], (draw) => {
+  sculptHeadWithMat(kernel, 'head', 'spine_0', [0, 16, 14], [-7, 6, plugHead.from], [7, 27, 34], (draw) => {
     plugHead.draw(draw.loft, PAL.backCrimson);
     draw.loft(profile, 14, 31, (x, y, z, ny, nx, depth) => {
       if (Math.abs(x) >= 3 && (z - 23) ** 2 + (y - 17) ** 2 <= 2.4) return null;
@@ -215,15 +262,26 @@ function buildBreamRig(id = ASSET_ID, ctx = {}) {
     });
     mouth.dentition(draw, true);
 
-    // Bright golden-ringed marine eyes with dark pupil & crisp glint
+    // Option B micro-recessed golden-ringed marine eyes
     for (const s of [-1, 1]) {
-      for (let dz = -1; dz <= 1; dz++) {
-        for (let dy = -1; dy <= 1; dy++) {
-          const isPupil = dz === 0 && dy === 0;
-          const isGlint = dz === 1 && dy === 1;
+      for (let ey = 16; ey <= 19; ey++) {
+        for (let ez = 22; ez <= 25; ez++) {
+          draw.clear(s * 5, ey, ez);
+          draw.clear(s * 4, ey, ez);
+          draw.point(s * 2, ey, ez, 0x101218);
+        }
+      }
+      for (let ez = 22; ez <= 24; ez++) {
+        draw.point(s * 3, 19, ez, PAL.backCrimson);
+        draw.point(s * 3, 18, ez, PAL.backCrimson, 'eyelid_skin');
+        draw.point(s * 2, 18, ez, PAL.backCrimson, 'eyelid_skin');
+      }
+      for (let ey = 16; ey <= 17; ey++) {
+        for (let ez = 22; ez <= 24; ez++) {
+          const isPupil = ey === 17 && ez === 23;
+          const isGlint = ey === 17 && ez === 24;
           const col = isPupil ? PAL.eyePupil : isGlint ? PAL.eyeGlint : PAL.eyeGold;
-          draw.point(s * 3, 17 + dy, 23 + dz, col);
-          if (isPupil || isGlint) draw.point(s * 4, 17 + dy, 23 + dz, col);
+          draw.point(s * 3, ey, ez, col, 'eye_cornea');
         }
       }
     }
@@ -233,7 +291,6 @@ function buildBreamRig(id = ASSET_ID, ctx = {}) {
   part('jaw', 'head', hinge, [-4, 7, hinge[2] - 2], [4, 15, 32], (draw) => {
     draw.loft(profile, hinge[2], 30, mouth.lower);
     mouth.dentition(draw, false);
-    mouth.condyle(draw);
     for (let z = mouth.meta.back + 1; z <= 28; z++) {
       draw.point(0, 10, z, PAL.tongue);
     }

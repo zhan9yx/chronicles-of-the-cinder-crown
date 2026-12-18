@@ -46,6 +46,46 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: 0.22,
+  moodTint: Object.freeze([0.90, 0.75, 0.30]),
+});
+
+
+function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  const origin = pivot.map((v, i) => v - lo[i]);
+  rigHandle.bone(name, parent, pivot, dims, origin, (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 }
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.036, 0.03312, 0.036], max: [-0.0144, 0.04752, 0.0504] }, center: [-0.0252, 0.04032, 0.0432], facing: [0, 1, 0], voxelSize: 0.0072, pupilShape: 'Round', irisHex: '#e6be4c', eyelidHex: '#9c8662', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [-0.0144, 0.03312, 0.0144], max: [0.0072, 0.04752, 0.0288] }, center: [-0.0036, 0.04032, 0.0216], facing: [0, 1, 0], voxelSize: 0.0072, pupilShape: 'Round', irisHex: '#e6be4c', eyelidHex: '#9c8662', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
   idle: 'prowl',
@@ -61,6 +101,11 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.28,
   strike: 0.18,
   recovery: 0.34,
+  anatomicalPreset: 'gel',
+  attackStyle: 'tail_whip',
+  intelligenceTier: 'Instinct',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 const UP_VEC = Object.freeze([0, 1, 0]);
@@ -234,7 +279,9 @@ export function buildDeepseaFlatFlounderRig(id = ASSET_ID, ctx = {}) {
   const kernel = rig(id, vs, 'aquatic', rigCtx, {
     oral: mouth.meta,
     limits: FLOUNDER_JOINT_LIMITS,
-    motionProfile: MOTION_PROFILE,
+    eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  motionProfile: MOTION_PROFILE,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
@@ -279,20 +326,38 @@ export function buildDeepseaFlatFlounderRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 2. HEAD: Asymmetric dorsal-eyed flatfish head with paired protruding eyes on the upper side & oralSculpt
-  part('head', 'torso', [0, 4.4, 19], [-15, 0, 17], [15, 12, 33], (draw) => {
+  sculptHeadWithMat(kernel, 'head', 'torso', [0, 4.4, 19], [-15, 0, 17], [15, 12, 33], (draw) => {
     plugHead.draw(draw.loft, PAL.sandBase);
     draw.loft(BODY_PROFILE, 19, 31, shadeUpperHead);
 
-    // Signature flatfish eyes: BOTH eyes clustered on the dorsal upper surface near the left-front ridge
+    // Option B micro-recessed dorsal flatfish eyes on upper sandy eye turrets
     for (const [ex, ez] of [[-4, 24], [-1, 21]]) {
-      // Raised sandy eye turret
-      draw.rod([[ex, 7.6, ez, 2.0], [ex, 9.2, ez, 1.6]], PAL.sandLight);
-      // Golden iris & dark pupil looking upward/forward
-      fillBox(draw, ex - 1, 9, ez - 1, ex + 1, 10, ez + 1, (x, y, z) => {
-        if (x === ex && y === 10 && z === ez + 1) return PAL.eyeGlint;
-        if (x === ex && y === 10 && z === ez) return PAL.eyePupil;
-        return PAL.eyeGold;
-      });
+      draw.rod([[ex, 7.2, ez, 2.2], [ex, 8.6, ez, 1.8]], PAL.sandLight);
+      for (let x = ex - 1; x <= ex + 1; x++) {
+        for (let z = ez - 1; z <= ez + 1; z++) {
+          draw.clear(x, 11, z);
+          draw.clear(x, 10, z);
+          draw.point(x, 8, z, 0x161412);
+        }
+      }
+      // Upper/posterior sandy eyelid shutter hood & brow ridge
+      for (let x = ex - 1; x <= ex + 1; x++) {
+        draw.point(x, 11, ez - 3, PAL.sandBase);
+        draw.point(x, 10, ez - 2, 0x9c8662, 'eyelid_skin');
+        draw.point(x, 11, ez - 2, 0x9c8662, 'eyelid_skin');
+        draw.point(x, 10, ez - 1, 0x9c8662, 'eyelid_skin');
+        draw.point(x, 11, ez - 1, 0x9c8662, 'eyelid_skin');
+      }
+      // Recessed upward-looking golden cornea + pupil + glint (2-voxel thick in Y so LOD1 downsample(2) preserves cornea)
+      for (let x = ex - 1; x <= ex + 1; x++) {
+        for (let z = ez; z <= ez + 1; z++) {
+          const isPupil = x === ex && z === ez;
+          const isGlint = x === ex && z === ez + 1;
+          const col = isPupil ? PAL.eyePupil : isGlint ? PAL.eyeGlint : PAL.eyeGold;
+          draw.point(x, 9, z, col, 'eye_cornea');
+          draw.point(x, 10, z, col, 'eye_cornea');
+        }
+      }
     }
   });
 

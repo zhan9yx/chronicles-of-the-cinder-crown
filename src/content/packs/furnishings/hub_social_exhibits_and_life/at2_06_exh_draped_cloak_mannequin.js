@@ -214,7 +214,7 @@ export const atomicSpec = Object.freeze({
       socket: SOCK_FRONT,
       at: Object.freeze([0, toLocalY(88), toLocalZ(CZ + 8)]),
       accepts: Object.freeze(['brooch', 'clasp', 'amulet', 'necklace', 'medal']),
-      clearanceM: Object.freeze([0.22, 0.22, 0.14]),
+      clearanceM: Object.freeze([0.3, 0.44, 0.24]),
     }),
     Object.freeze({
       id: 'display_hat_finial',

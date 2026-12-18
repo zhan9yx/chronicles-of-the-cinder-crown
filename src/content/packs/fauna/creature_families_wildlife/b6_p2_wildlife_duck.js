@@ -16,7 +16,6 @@
  *   and full terrestrial, swimming, and avian flight animations.
  */
 
-import { Euler, Quaternion, Vector3 } from 'three';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { commitJoint } from '../../../../core/creature_motion/JointConstraints.js';
@@ -43,8 +42,21 @@ export const intelligenceTier = 'Low';
 
 export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
 
+export const eyeSockets = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.06, 0.024, 0.036], max: [-0.048, 0.048, 0.06] }, center: [-0.054, 0.036, 0.048], facing: [-1, 0, 0], voxelSize: 0.012, pupilShape: 'Round', irisHex: '#3b2a1c', eyelidHex: '#3f8f6b', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.06, 0.024, 0.036], max: [0.072, 0.048, 0.06] }, center: [0.066, 0.036, 0.048], facing: [1, 0, 0], voxelSize: 0.012, pupilShape: 'Round', irisHex: '#3b2a1c', eyelidHex: '#3f8f6b', nocturnal: false },
+]);
+
+
 export const motionProfile = Object.freeze({
   archetype: 'avian_winged',
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'folded',
+  attackStyle: 'beak_peck_spur',
+  intelligenceTier,
+  eyeProfile,
+  emergentActions,
   idle: 'preen',
   strideHz: 1.55,
   wingAsymmetry: 0.08,
@@ -87,7 +99,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 // Bipedal webbed foot pivots sit at y = 3 voxels (0.036m); broad webs rest flat at y = 0.
 export const motionFit = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -327,12 +339,36 @@ function sculptWebbedFoot(draw, cx, cz) {
   draw.point(cx, 1, cz - 2, PALETTE.footShade);
 }
 
-const _AX_Y = new Vector3(0, 1, 0);
-const _AX_Z = new Vector3(0, 0, 1);
-const _Q1 = new Quaternion();
-const _Q2 = new Quaternion();
-const _Q3 = new Quaternion();
-const _WING_EULER = new Euler(0, 0, 0, 'XYZ');
+function quatAxisAngle(ax, ay, az, rad) {
+  const h = rad * 0.5;
+  const s = Math.sin(h);
+  return [ax * s, ay * s, az * s, Math.cos(h)];
+}
+
+function quatMul(a, b) {
+  return [
+    a[0] * b[3] + a[3] * b[0] + a[1] * b[2] - a[2] * b[1],
+    a[1] * b[3] + a[3] * b[1] + a[2] * b[0] - a[0] * b[2],
+    a[2] * b[3] + a[3] * b[2] + a[0] * b[1] - a[1] * b[0],
+    a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+  ];
+}
+
+function eulerXYZFromQuat(q) {
+  const [x, y, z, w] = q;
+  const m11 = 1 - 2 * (y * y + z * z);
+  const m12 = 2 * (x * y - z * w);
+  const m13 = 2 * (x * z + y * w);
+  const m22 = 1 - 2 * (x * x + z * z);
+  const m23 = 2 * (y * z - x * w);
+  const m32 = 2 * (y * z + x * w);
+  const m33 = 1 - 2 * (x * x + y * y);
+  const ry = Math.asin(Math.max(-1, Math.min(1, m13)));
+  if (Math.abs(m13) < 0.9999999) {
+    return { x: Math.atan2(-m23, m33), y: ry, z: Math.atan2(-m12, m11) };
+  }
+  return { x: Math.atan2(m32, m22), y: ry, z: 0 };
+}
 
 function smoothstep(v) {
   return v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
@@ -363,6 +399,7 @@ function applyDuckMotion(joints, t, clip, params) {
   const hz = isRun ? 2.4 : motionProfile.strideHz;
   const phase = elapsed * Math.PI * 2 * hz;
   const waddle = isWalk ? (isRun ? 1.15 : 1.0) : 0;
+  if (clip === 'preen') return;
   const isAttack = clip === 'attack' || clip === 'special';
   const flare = isAttack ? 0.28 * Math.sin(Math.min(1, (elapsed % 1.0) / 0.85) * Math.PI) : 0;
   const spreadAmt = Math.max(air, flare);
@@ -410,13 +447,13 @@ function applyDuckMotion(joints, t, clip, params) {
         sh.rotation.y = 0;
         sh.rotation.z = s * (-0.03 + 0.03 * flap);
       } else {
-        _Q1.setFromAxisAngle(_AX_Z, s * (0.14 * air + flap * spreadAmt));
-        _Q2.setFromAxisAngle(_AX_Y, -s * 1.38 * spreadAmt);
-        _Q3.setFromAxisAngle(_AX_Z, s * 1.42 * air);
-        _WING_EULER.setFromQuaternion(_Q1.multiply(_Q2).multiply(_Q3), 'XYZ');
-        sh.rotation.x = _WING_EULER.x;
-        sh.rotation.y = _WING_EULER.y;
-        sh.rotation.z = _WING_EULER.z;
+        const q1 = quatAxisAngle(0, 0, 1, s * (0.14 * air + flap * spreadAmt));
+        const q2 = quatAxisAngle(0, 1, 0, -s * 1.38 * spreadAmt);
+        const q3 = quatAxisAngle(0, 0, 1, s * 1.42 * air);
+        const e = eulerXYZFromQuat(quatMul(quatMul(q1, q2), q3));
+        sh.rotation.x = e.x;
+        sh.rotation.y = e.y;
+        sh.rotation.z = e.z;
       }
       commitJoint(sh);
     }
@@ -526,11 +563,30 @@ export function buildVisual(ctx = {}) {
     // Nostrils near the upper bill base
     draw.point(-1, 33, 29, PALETTE.billNail);
     draw.point(1, 33, 29, PALETTE.billNail);
-    // Glossy dark duck eyes with subtle emerald eye-rim
+    // Option B Living Eyes at exact original coordinates
     for (const s of [-1, 1]) {
-      draw.point(s * 5, 34, 22, PALETTE.eyeDark, 'eye_cornea');
-      draw.point(s * 5, 34, 23, PALETTE.eyeDark, 'eye_cornea');
-      draw.point(s * 5, 35, 22, PALETTE.eyeRim, 'eyelid_skin');
+      for (const dx of [5, 6]) {
+        for (let y = 34; y <= 37; y++) {
+          for (let z = 22; z <= 24; z++) draw.clear(s * dx, y, z);
+        }
+      }
+      for (let y = 34; y <= 37; y++) {
+        for (let z = 22; z <= 23; z++) draw.point(s * 3, y, z, PALETTE.eyeDark);
+      }
+      for (const dx of [4, 5]) {
+        for (let y = 34; y <= 35; y++) {
+          for (let z = 22; z <= 23; z++) {
+            const col = (y === 35 && z === 23 && dx === 5) ? 0xe6eef6 : (z === 23 ? PALETTE.eyeDark : 0x3b2a1c);
+            draw.point(s * dx, y, z, col, 'eye_cornea');
+          }
+        }
+      }
+      for (const dx of [4, 5]) {
+        for (let y = 36; y <= 37; y++) {
+          for (let z = 22; z <= 23; z++) draw.point(s * dx, y, z, PALETTE.eyeRim, 'eyelid_skin');
+        }
+      }
+      for (let z = 22; z <= 23; z++) draw.point(s * 5, 38, z, PALETTE.headGreenDeep);
     }
   });
 
@@ -587,6 +643,7 @@ export function buildVisual(ctx = {}) {
   }
 
   const handle = model.complete();
+  handle.motionFit = motionFit;
   handle.availableActions = availableActions;
   handle.groundOffsetY = 0;
   if (ctx.scope?.onDispose) {
@@ -638,7 +695,8 @@ function sculptBoneWithMat(model, name, parent, pivot, lo, hi, draw) {
   const dims = lo.map((n, i) => hi[i] - n + 1);
   model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
     const [a, b, c] = lo;
-    const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+    const point = (x, y, z, color, matKey = 1) => g.set(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c, color, matKey);
+    const clear = (x, y, z) => g.clear(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c);
     const rod = (nodes, color, matKey = 1) => g.sculptTaperedSpine(
       nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
       { color, stepsPerSeg: 44, matKey },
@@ -655,7 +713,7 @@ function sculptBoneWithMat(model, name, parent, pivot, lo, hi, draw) {
         }
       }
     }
-    draw({ point, rod, loft });
+    draw({ point, rod, loft, clear });
   });
 }
 
@@ -698,6 +756,7 @@ export const ASSET_ENTRY = Object.freeze({
   motionFit,
   availableActions,
   eyeProfile,
+  eyeSockets,
   intelligenceTier,
   emergentActions,
   creatureMeta: Object.freeze({

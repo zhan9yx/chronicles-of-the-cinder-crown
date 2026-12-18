@@ -56,10 +56,60 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      if (mat !== undefined) g.set(x - a, y - b, z - c, color, mat);
+      else g.set(x - a, y - b, z - c, color);
+    };
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Compound',
+  nocturnalDilate: true,
+  nightGlow: 0.52,
+  moodTint: Object.freeze([0.22, 0.82, 1.0]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.11, 0.022, 0.11], max: [0, 0.088, 0.154] }, center: [-0.055, 0.055, 0.132], facing: [0, 0, 1], voxelSize: 0.022, pupilShape: 'Compound', irisHex: '#38d0ff', eyelidHex: '#1e1828', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.022, 0.022, 0.11], max: [0.132, 0.088, 0.154] }, center: [0.077, 0.055, 0.132], facing: [0, 0, 1], voxelSize: 0.022, pupilShape: 'Compound', irisHex: '#38d0ff', eyelidHex: '#1e1828', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'plantigrade',
+  intelligenceTier: 'Instinct',
+  attackStyle: 'spider_fang_stab',
+  emergentActions: Object.freeze(['doze', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   idle: 'guard',
-  strideHz: 2.35,
+  strideHz: 1.95,
   sway: 0.046,
   lateral: 0.028,
   counter: 0.036,
@@ -309,7 +359,7 @@ export function buildSilversilkSpiderRig(assetId = ASSET_ID, ctx = {}) {
   });
 
   // 4. Head (ocular turret with 8 spectral-blue eyes, twin pedipalps & upper venomous chelicerae)
-  part('head', 'torso', [0, 14, 12], [-11, 8, plugHeadTorso.from], [11, 22, 26], (draw) => {
+  sculptMatBone(kernel, 'head', 'torso', [0, 14, 12], [-11, 8, plugHeadTorso.from], [11, 22, 26], (draw) => {
     plugHeadTorso.draw(draw.loft, evalColor(PAL.chitinViolet, 0, 14, 12));
     draw.loft(head, 11, 20, (x, y, z, ny, nx, depth) => mouth.upper(x, y, z, ny, nx, depth));
 
@@ -322,17 +372,34 @@ export function buildSilversilkSpiderRig(assetId = ASSET_ID, ctx = {}) {
       }
     }
 
-    // Iconic 8-eye spectral-blue arachnid ocular cluster
+    // Option B micro-recessed 8-eye spectral-blue arachnid ocular cluster
     for (const s of [-1, 1]) {
-      // 2 large anterior median eyes (AME)
-      fillEllipsoid(draw, s * 1.8, 16.4, 18.8, 1.1, 1.15, 1.1, PAL.eyeBlue);
-      draw.point(s * 2, 17, 19, PAL.eyeGlint);
-      // 2 anterior lateral eyes (ALE)
-      fillEllipsoid(draw, s * 4.2, 15.8, 17.6, 0.85, 0.9, 0.85, PAL.eyeBlue);
-      // 2 posterior median eyes (PME)
-      fillEllipsoid(draw, s * 2.4, 18.0, 16.8, 0.8, 0.8, 0.8, PAL.eyeBlue);
-      // 2 posterior lateral eyes (PLE)
-      fillEllipsoid(draw, s * 4.8, 17.4, 15.4, 0.75, 0.75, 0.75, PAL.eyeCore);
+      for (let bx = 1; bx <= 5; bx++) {
+        for (let by = 15; by <= 18; by++) {
+          draw.clear(s * bx, by, 19);
+          draw.clear(s * bx, by, 20);
+          draw.point(s * bx, by, 16, PAL.chitinBlack);
+        }
+      }
+      // Anterior median eyes (AME) & anterior lateral eyes (ALE) in recessed ocular sockets
+      for (let bx = 1; bx <= 3; bx++) {
+        for (let by = 16; by <= 17; by++) {
+          draw.point(s * bx, by, 18, bx === 2 && by === 16 ? PAL.eyeCore : PAL.eyeBlue, 'eye_cornea');
+        }
+      }
+      draw.point(s * 2, 17, 18, PAL.eyeGlint, 'eye_cornea');
+      for (let bx = 4; bx <= 5; bx++) {
+        for (let by = 15; by <= 16; by++) {
+          draw.point(s * bx, by, 17, bx === 5 ? PAL.eyeCore : PAL.eyeBlue, 'eye_cornea');
+        }
+      }
+      // Chitinous upper eyelid shutter & brow ridge
+      for (let bx = 1; bx <= 5; bx++) {
+        draw.point(s * bx, 18, 18, evalColor(PAL.chitinDeep, s * bx, 18, 18), 'eyelid_skin');
+        draw.point(s * bx, 18, 19, evalColor(PAL.chitinDeep, s * bx, 18, 19), 'eyelid_skin');
+        draw.point(s * bx, 19, 17, evalColor(PAL.chitinBlack, s * bx, 19, 17));
+        draw.point(s * bx, 19, 18, evalColor(PAL.chitinBlack, s * bx, 19, 18));
+      }
 
       // Twin articulated sensory pedipalps curving forward & down
       fillCapsule(draw, [s * 5.2, 13.4, 15.6], [s * 8.4, 14.8, 20.6], 1.35, 1.1, PAL.chitinViolet, 10);
@@ -346,7 +413,6 @@ export function buildSilversilkSpiderRig(assetId = ASSET_ID, ctx = {}) {
   // 5. Jaw (lower chelicerae & curved venomous obsidian fangs via oralSculpt)
   part('jaw', 'head', hinge, [-5, 7, 15], [5, 13, 25], (draw) => {
     draw.loft(head, 15, 20, mouth.lower);
-    mouth.condyle(draw);
     // Curved venomous obsidian fangs with glowing venom tips
     for (const s of [-1, 1]) {
       fillCapsule(draw, [s * 2.4, 11.4, 20.2], [s * 1.8, 9.0, 23.4], 0.95, 0.65, PAL.fangObsidian, 8);
@@ -527,6 +593,8 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   polymorphicInstance: SPIDER_ARCHETYPE_INSTANCE,
   buildVisual,
   createInstance,

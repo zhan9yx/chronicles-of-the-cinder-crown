@@ -53,9 +53,27 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: true,
+  moodTint: 'desert_amber',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.03795, 0, 0.04755], max: [-0.02845, 0.019, 0.07605] }, center: [-0.0332, 0.0095, 0.0618], facing: [-1, 0, 0], voxelSize: 0.0095, pupilShape: 'VerticalSlit', irisHex: '#6b3a18', eyelidHex: '#dcb982', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.03805, 0, 0.04755], max: [0.04755, 0.019, 0.07605] }, center: [0.0428, 0.0095, 0.0618], facing: [1, 0, 0], voxelSize: 0.0095, pupilShape: 'VerticalSlit', irisHex: '#6b3a18', eyelidHex: '#dcb982', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
-  strideHz: 2.35,
+  anatomicalPreset: 'canid',
+  bendSign: 1,
+  attackStyle: 'feline_pounce_rake',
+  intelligenceTier: 'Medium',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['radar_ear_swivel', 'sand_dig', 'curl_nap']),
+  strideHz: 1.90,
   sway: 0.044,
   lateral: 0.028,
   counter: 0.048,
@@ -128,16 +146,16 @@ export const JOINT_LIMITS = Object.freeze({
   tail_1: jointLimits('tail_1', false, { rx: [-0.52, 0.52], ry: [-0.62, 0.62], rz: [-0.36, 0.36] }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.55, 0.55], ry: [-0.68, 0.68], rz: [-0.4, 0.4] }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.75, 0.72], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.9, 0.42], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.9, 0.02], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   leg_FL_paw: jointLimits('leg_FL_paw', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.75, 0.72], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.9, 0.42], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.9, 0.02], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   leg_FR_paw: jointLimits('leg_FR_paw', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.72, 0.78], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.42, 0.92], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.02, 0.92], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   leg_BL_paw: jointLimits('leg_BL_paw', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.72, 0.78], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.42, 0.92], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.02, 0.92], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   leg_BR_paw: jointLimits('leg_BR_paw', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
 });
 
@@ -200,6 +218,9 @@ function createMaterialPart(rigHandle) {
       const point = (x, y, z, color, mat = 1) => {
         if (color) g.set(x - a, y - b, z - c, color, mat);
       };
+      const clear = (x, y, z) => {
+        g.clear(x - a, y - b, z - c);
+      };
       const rod = (nodes, color, mat = 1) => {
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
@@ -220,7 +241,7 @@ function createMaterialPart(rigHandle) {
           }
         }
       };
-      draw({ point, rod, loft });
+      draw({ point, rod, loft, clear });
     });
   };
 }
@@ -309,7 +330,7 @@ export function buildVisual(ctx = {}) {
   });
 
   // 4. HEAD: Petite fennec skull, cream cheeks, dark button nose & expressive dark amber eyes
-  partMat('head', 'neck_0', [0, 27, 17], [-8, 21, 14], [8, 34, 32], ({ point, loft }) => {
+  partMat('head', 'neck_0', [0, 27, 17], [-8, 21, 14], [8, 34, 32], ({ point, loft, clear }) => {
     plugHead.draw(loft, (x, y, z) => shadeFennecCoat(x, y, z, 0));
     loft(FENNEC_PROFILE, 17, 30, (x, y, z, v, u, depth) => {
       if (z >= 22) {
@@ -326,13 +347,26 @@ export function buildVisual(ctx = {}) {
 
     mouth.dentition({ point }, true);
 
-    // Expressive large dark amber eyes with crisp white glints
+    // Option B Living Eyes at exact original coordinates
     for (const s of [-1, 1]) {
-      fillBox(point, s * 4 - 1, 27, 22, s * 4 + 1, 29, 24, (x, y, z) => {
-        if (y === 29 && z === 24 && x === s * 4) return PAL.eyeGlint;
-        if (y === 27 && z === 23) return PAL.eyeAmber;
-        return PAL.eyeDark;
-      });
+      for (const dx of [4, 5, 6]) {
+        for (let y = 27; y <= 30; y++) {
+          for (let z = 22; z <= 24; z++) clear(s * dx, y, z);
+        }
+      }
+      for (const dx of [3, 4]) {
+        for (let y = 27; y <= 28; y++) {
+          for (let z = 22; z <= 24; z++) {
+            const col = (y === 28 && z === 24 && dx === 4) ? PAL.eyeGlint : (z === 23 ? PAL.eyeDark : PAL.eyeAmber);
+            point(s * dx, y, z, col, 'eye_cornea');
+          }
+        }
+      }
+      for (const dx of [3, 4]) {
+        for (let y = 29; y <= 30; y++) {
+          for (let z = 22; z <= 24; z++) point(s * dx, y, z, PAL.sandMid, 'eyelid_skin');
+        }
+      }
     }
   });
 
@@ -472,6 +506,7 @@ export function buildVisual(ctx = {}) {
   }
 
   const handle = rigHandle.complete();
+  handle.motionFit = MOTION_FIT;
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
     const cancel = ctx.scope.onDispose(dispose);
@@ -508,6 +543,8 @@ export const ASSET_ENTRY = Object.freeze({
   craftTier: MASTER,
   voxelSizeMeters: VOXEL_SIZE,
   tags: Object.freeze(['fauna', 'ranch_pet', 'sand_fennec', 'desert_fox', 'companion']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

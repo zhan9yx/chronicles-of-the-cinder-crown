@@ -46,8 +46,26 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: false,
+  nightGlow: false,
+  moodTint: 0x3b2a1e,
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.108, 0.018, 0.072], max: [-0.09, 0.054, 0.126] }, center: [-0.099, 0.036, 0.099], facing: [-1, 0, 0], voxelSize: 0.018, pupilShape: 'HorizontalRect', irisHex: '#3b2a1e', eyelidHex: '#5e5954', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.108, 0.018, 0.072], max: [0.126, 0.054, 0.126] }, center: [0.117, 0.036, 0.099], facing: [1, 0, 0], voxelSize: 0.018, pupilShape: 'HorizontalRect', irisHex: '#3b2a1e', eyelidHex: '#5e5954', nocturnal: false },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'ungulate',
+  bendSign: 1,
+  attackStyle: 'hoof_kick',
+  intelligenceTier: 'Medium',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['ear_flick', 'pack_shift', 'hoof_stamp']),
   hearing: 'deer',
   idle: 'graze',
   strideHz: 1.72,
@@ -138,16 +156,16 @@ const MULE_JOINT_LIMITS = Object.freeze({
   tail_1: jointLimits('tail_1', false, { rx: [-0.38, 0.48], ry: [-0.52, 0.52], rz: [-0.38, 0.38] }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.42, 0.52], ry: [-0.56, 0.56], rz: [-0.42, 0.42] }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.68, 0.68], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.18, 0.96], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.02, 0.96], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
   leg_FL_foot: jointLimits('leg_FL_foot', false, { rx: [-0.46, 0.46], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.68, 0.68], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.18, 0.96], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.02, 0.96], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
   leg_FR_foot: jointLimits('leg_FR_foot', false, { rx: [-0.46, 0.46], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.68, 0.68], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.18, 0.96], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.02, 0.96], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
   leg_BL_foot: jointLimits('leg_BL_foot', false, { rx: [-0.46, 0.46], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.68, 0.68], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.18, 0.96], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.02, 0.96], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
   leg_BR_foot: jointLimits('leg_BR_foot', false, { rx: [-0.46, 0.46], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
 });
 
@@ -343,28 +361,70 @@ function buildHardyGreyPackMuleRig(id = ASSET_ID, ctx = {}) {
     draw.rod([[0, 63.5, 25.0, 1.8], [0, 69.0, 31.5, 1.6]], PAL.maneDark);
   });
 
-  // 5. HEAD (pale-muzzled equine skull, leather halter, dark eyes, oralSculpt upper muzzle)
-  part('head', 'neck_1', [0, 62, 32], [-9, 54, 29], [9, 72, 52], (draw) => {
-    plugHead.draw(draw.loft, PAL.coatMain);
-    draw.loft(BODY_PROFILE, 32, 50, mouth.upper);
-    mouth.dentition(draw, true);
+  // 5. HEAD (pale-muzzled equine skull, leather halter, Option B Living Eyes, oralSculpt upper muzzle)
+  {
+    const lo = [-9, 54, 29];
+    const hi = [9, 72, 52];
+    const pivot = [0, 62, 32];
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    const pivOff = pivot.map((v, i) => v - lo[i]);
+    kernel.bone('head', 'neck_1', pivot, dims, pivOff, (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, col, mat) => {
+        if (col != null) g.set(x - a, y - b, z - c, col, mat);
+      };
+      const rod = (nodes, color, steps = 40) => {
+        g.sculptTaperedSpine(
+          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+          { color: typeof color === 'function' ? (lx, ly, lz) => color(lx + a, ly + b, lz + c) : color, stepsPerSeg: steps },
+        );
+      };
+      const loft = (profile, start, end, shade) => {
+        for (let z = start; z <= end; z += 1) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x += 1) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+              const col = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (col != null) point(x, y, z, col);
+            }
+          }
+        }
+      };
+      const draw = { point, rod, loft };
+      plugHead.draw(loft, PAL.coatMain);
+      loft(BODY_PROFILE, 32, 50, mouth.upper);
+      mouth.dentition(draw, true);
+      rod([[0, 69.0, 34.0, 1.8], [0, 68.5, 37.0, 1.4]], PAL.maneDark);
 
-    // Forelock tuft between ears
-    draw.rod([[0, 69.0, 34.0, 1.8], [0, 68.5, 37.0, 1.4]], PAL.maneDark);
+      for (const s of [-1, 1]) {
+        rod([[s * 5.6, 64.0, 33.0, 0.9], [s * 4.5, 59.8, 45.0, 0.9]], PAL.leather);
+        point(Math.round(s * 5), 60, 44, PAL.brass);
+        point(s * 2, 59, 49, PAL.nostril);
 
-    // Dark expressive equine eyes & leather halter straps with brass cheek rings
-    for (const s of [-1, 1]) {
-      fillBox(draw, s * 5, 63, 36, s * 6, 65, 38, (x, y, z) => (
-        z === 38 && y === 65 ? PAL.eyeGlint : PAL.eyeDark
-      ));
-      draw.rod([[s * 5.6, 64.0, 33.0, 0.9], [s * 4.5, 59.8, 45.0, 0.9]], PAL.leather);
-      draw.point(Math.round(s * 5), 60, 44, PAL.brass);
-      // Flared dark nostrils on pale muzzle
-      draw.point(s * 2, 59, 49, PAL.nostril);
-    }
-    // Leather halter noseband
-    draw.rod([[-4.5, 60.0, 45.0, 0.9], [4.5, 60.0, 45.0, 0.9]], PAL.leatherDark);
-  });
+        // Option B Living Eyes at exact original coords (s*5..s*6, y=63..65, z=36..38)
+        for (let y = 63; y <= 66; y += 1) {
+          for (let z = 36; z <= 38; z += 1) {
+            for (let dx = 6; dx <= 7; dx += 1) g.clear(s * dx - a, y - b, z - c);
+          }
+        }
+        for (let y = 63; y <= 64; y += 1) {
+          for (let z = 36; z <= 38; z += 1) {
+            for (const dx of [5, 6]) {
+              const col = dx === 6 && y === 64 && z === 38 ? PAL.eyeGlint : y === 63 && z === 37 ? PAL.eyeDark : 0x3b2a1e;
+              g.set(s * dx - a, y - b, z - c, col, 'eye_cornea');
+            }
+          }
+        }
+        for (let y = 65; y <= 66; y += 1) {
+          for (let z = 36; z <= 38; z += 1) {
+            for (const dx of [5, 6]) g.set(s * dx - a, y - b, z - c, PAL.coatShade, 'eyelid_skin');
+          }
+        }
+      }
+      rod([[-4.5, 60.0, 45.0, 0.9], [4.5, 60.0, 45.0, 0.9]], PAL.leatherDark);
+    });
+  }
 
   // 6. JAW (articulated lower equine jaw carved by oralSculpt)
   part('jaw', 'head', [0, 57, 39], [-6, 53, 37], [6, 60, 50], (draw) => {
@@ -445,6 +505,7 @@ function buildHardyGreyPackMuleRig(id = ASSET_ID, ctx = {}) {
   }
 
   const handle = kernel.complete();
+  handle.motionFit = ctx.motionFit ?? MOTION_FIT;
   handle.groundOffsetY = 0;
   handle.lodLevel = lodLevel;
   handle.lodStep = lodLevel >= 1 ? 2 : 1;
@@ -540,6 +601,8 @@ export const ASSET_ENTRY = Object.freeze({
     shelterPreference: 'roofed_hitch_stable',
     tameDifficultyDc: 10,
   }),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

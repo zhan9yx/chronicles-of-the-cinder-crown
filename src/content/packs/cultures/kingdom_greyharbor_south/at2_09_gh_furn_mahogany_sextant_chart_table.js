@@ -193,8 +193,12 @@ export const atomicSpec = Object.freeze({
         'paperweight',
         'ships_logbook',
         'spyglass',
+        'parchment_sheet',
+        'compass',
+        'logbook',
+        'ledger_book',
       ]),
-      clearanceM: Object.freeze([1.18, 0.24, 0.86]),
+      clearanceM: Object.freeze([1.18, 0.34, 0.86]),
     }),
     Object.freeze({
       id: 'sextant_cradle_display',
@@ -210,7 +214,7 @@ export const atomicSpec = Object.freeze({
       kind: 'display',
       socket: 'sock_chart_cubby',
       at: Object.freeze([0.704, 0.608, 0.448]),
-      accepts: Object.freeze(['rolled_chart', 'scroll_tube', 'navigation_scroll', 'spyglass_case']),
+      accepts: Object.freeze(['rolled_chart', 'scroll_tube', 'navigation_scroll', 'spyglass_case', 'scroll', 'parchment_sheet']),
       clearanceM: Object.freeze([0.28, 0.34, 0.72]),
     }),
     Object.freeze({

@@ -58,7 +58,63 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.62,
+  moodTint: Object.freeze([0.38, 0.92, 0.98]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.168, 0.056, 0.14], max: [-0.112, 0.112, 0.252] }, center: [-0.14, 0.084, 0.196], facing: [-1, 0, 0], voxelSize: 0.028, pupilShape: 'VerticalSlit', irisHex: '#38bdf8', eyelidHex: '#1e293b', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.14, 0.056, 0.14], max: [0.196, 0.112, 0.252] }, center: [0.168, 0.084, 0.196], facing: [1, 0, 0], voxelSize: 0.028, pupilShape: 'VerticalSlit', irisHex: '#38bdf8', eyelidHex: '#1e293b', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'gel',
+  intelligenceTier: 'Instinct',
+  attackStyle: 'tail_whip',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'serpentine',
   idle: 'coil',
   strideHz: 1.45,
@@ -448,7 +504,7 @@ function buildDarkriverLureWyrmRig(assetId, options = {}) {
 
   // 6. Abyssal angler-wyrm skull (`head`, z = 32..52) with needle fangs & sweeping barbels
   const headPlug = loftSocketPlug(spine, 34, -1, 0.34, 2);
-  part('head', 'neck_0', [0, 24, 34], [-14, 16, 28], [14, 38, 56], (draw) => {
+  sculptMatBone(kernel, 'head', 'neck_0', [0, 24, 34], [-14, 16, 28], [14, 38, 56], (draw) => {
     draw.loft(spine, 32, 52, mouth.upper);
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeWyrmHead(x, y, z, ny));
 
@@ -463,10 +519,29 @@ function buildDarkriverLureWyrmRig(assetId, options = {}) {
         (x, y, z, t) => (t > 0.65 ? PAL.glowTeal(x, y, z) : PAL.scaleSteel(x, y, z)),
         8
       );
-      // Glowing deep-river pale-cyan eyes
-      draw.point(sx * 5.4, 26.6, 40.5, PAL.eyeGlow);
-      draw.point(sx * 5.4, 26.6, 41.5, PAL.eyePupil);
-      draw.point(sx * 5.5, 27.2, 40.7, PAL.eyeCore);
+      // Option B micro-recessed deep-river pale-cyan ambush eyes
+      for (let ey = 26; ey <= 29; ey++) {
+        for (let ez = 39; ez <= 42; ez++) {
+          draw.clear(sx * 6, ey, ez);
+          draw.clear(sx * 5, ey, ez);
+        }
+      }
+      for (let ey = 26; ey <= 27; ey++) {
+        for (let ez = 39; ez <= 42; ez++) {
+          draw.point(sx * 4, ey, ez, 0x0f172a);
+          const isPupil = ez === 41;
+          const isGlint = ey === 27 && ez === 40;
+          const col = isGlint ? PAL.eyeCore : isPupil ? PAL.eyePupil : PAL.eyeGlow;
+          draw.point(sx * 5, ey, ez, col, 'eye_cornea');
+          draw.point(sx * 6, ey, ez, col, 'eye_cornea');
+        }
+      }
+      for (let ez = 39; ez <= 42; ez++) {
+        draw.point(sx * 5, 28, ez, 0x1e293b, 'eyelid_skin');
+        draw.point(sx * 6, 28, ez, 0x1e293b, 'eyelid_skin');
+        draw.point(sx * 5, 29, ez, 0x1e293b, 'eyelid_skin');
+        draw.point(sx * 6, 29, ez, 0x1e293b, 'eyelid_skin');
+      }
 
       // Sweeping sensory catfish-like whisker barbels
       fillCapsule(
@@ -607,6 +682,8 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   polymorphicInstance: DARKRIVER_LURE_WYRM_ARCHETYPE_INSTANCE,
   buildVisual,
   createInstance,

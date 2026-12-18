@@ -134,7 +134,7 @@ export const atomicSpec = {
       kind: 'display',
       socket: 'front_viewing',
       node: 'vitrine_glass_hood',
-      accepts: ['royal_crown', 'sacred_chalice', 'relic_gem', 'ceremonial_scepter', 'ancient_codex'],
+      accepts: ['royal_crown', 'sacred_chalice', 'relic_gem', 'ceremonial_scepter', 'ancient_codex', 'relic', 'chalice', 'trophy'],
       clearanceM: [0.46, 0.48, 0.46],
       at: [0, toLocalY(74), 0],
     },

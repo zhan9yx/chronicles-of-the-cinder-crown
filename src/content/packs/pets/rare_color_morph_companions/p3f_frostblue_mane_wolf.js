@@ -26,8 +26,62 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: 0.46,
+  moodTint: Object.freeze([0.35, 0.88, 1.0]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.114, 0, 0.152], max: [-0.076, 0.038, 0.209] }, center: [-0.095, 0.019, 0.1805], facing: [-1, 0, 0], voxelSize: 0.019, pupilShape: 'Round', irisHex: '#5ae2ff', eyelidHex: '#1d4276', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.095, 0, 0.152], max: [0.133, 0.038, 0.209] }, center: [0.114, 0.019, 0.1805], facing: [1, 0, 0], voxelSize: 0.019, pupilShape: 'Round', irisHex: '#5ae2ff', eyelidHex: '#1d4276', nocturnal: true },
+]);
+
+function sculptHeadWithMat(rigHandle, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigHandle.bone('head', parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => {
+      if (color) g.set(x - a, y - b, z - c, color, mat);
+    };
+    const clear = (x, y, z) => {
+      g.clear(x - a, y - b, z - c);
+    };
+    const rod = (nodes, color, mat = 1) => {
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color, material: mat, stepsPerSeg: 44 }
+      );
+    };
+    const loft = (profile, start, end, shade) => {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const res = typeof shade === 'function'
+              ? shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy))
+              : shade;
+            if (res == null) continue;
+            if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
+            else point(x, y, z, res, 1);
+          }
+        }
+      }
+    };
+    draw({ point, clear, rod, loft });
+  });
+}
+
+
 const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'canid',
+  attackStyle: 'canid_lunge_bite',
+  intelligenceTier: 'High',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
   idle: 'guard',
   strideHz: 1.72,
   breathHz: 0.36,
@@ -109,13 +163,13 @@ function makeLimits() {
     tail_1: jointLimits('tail_1', false, { rx: [-0.58, 0.62], ry: [-0.66, 0.66], rz: [-0.34, 0.34] }),
     tail_2: jointLimits('tail_2', false, { rx: [-0.58, 0.62], ry: [-0.66, 0.66], rz: [-0.34, 0.34] }),
     leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.88, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
-    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.36, 0.94], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.94], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
     leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.88, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
-    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.36, 0.94], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.94], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
     leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.88, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
-    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.85, 0.46], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.85, 0], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
     leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.88, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
-    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.85, 0.46], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.85, 0], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
   };
 }
 
@@ -343,16 +397,43 @@ export function buildVisual(ctx = {}) {
 
   // 4. Head (noble boreal wolf skull, icy crystal-blue eyes, frost-white cheek ruffs, black wolf nose)
   const headPlug = loftSocketPlug(profile, 35, -1, 0.22, 2);
-  part('head', 'neck', [0, 55, 35], [-11, 45, headPlug.from - 2], [11, 65, 56], ({ point, rod, loft }) => {
+  sculptHeadWithMat(r, 'neck', [0, 55, 35], [-11, 45, headPlug.from - 2], [11, 65, 56], ({ point, clear, rod, loft }) => {
     // Cheek housing rod before headPlug & loft so jaw hinge stays sealed
     rod([[-5.6, 52.5, 39.0, 4.0], [5.6, 52.5, 39.0, 4.0]], pal.iceSilver);
     headPlug.draw(loft, pal.iceSilver);
     loft(profile, 35, 53, shadeUpperHead);
     for (const s of [-1, 1]) {
-      // Sharp ice-crystal blue wolf eyes flush on skull sides
-      box(point, s * 5, 55, 43, s * 5, 56, 45, pal.iceCrystalEye);
-      point(s * 6, 55, 43, pal.iceCrystalEye(s * 6, 55, 43));
-      point(s * 5, 56, 44, pal.eyePupil(s * 5, 56, 44));
+      // Option B recessed living ice-crystal wolf eyes (cleared first)
+      for (let ey = 54; ey <= 58; ey++) {
+        for (let ez = 42; ez <= 46; ez++) {
+          clear(s * 5, ey, ez);
+          clear(s * 6, ey, ez);
+        }
+      }
+      // Solid dark backing inside orbital socket
+      for (let ey = 55; ey <= 56; ey++) {
+        for (let ez = 43; ez <= 45; ez++) {
+          point(s * 4, ey, ez, 0x0b1420);
+        }
+      }
+      // Layered orthogonal eye_cornea (ice-crystal iris, dark pupil, bright glint)
+      for (let ey = 55; ey <= 56; ey++) {
+        for (let ez = 43; ez <= 45; ez++) {
+          const isPupil = ey === 56 && ez === 44;
+          const isGlint = ey === 56 && ez === 45;
+          const col = isGlint
+            ? 0xe8fbff
+            : (isPupil ? pal.eyePupil(s * 5, ey, ez) : pal.iceCrystalEye(s * 5, ey, ez));
+          point(s * 5, ey, ez, col, 'eye_cornea');
+          if (ez <= 44) point(s * 6, ey, ez, col, 'eye_cornea');
+        }
+      }
+      // Upper eyelid shutter & 1-voxel brow ridge
+      for (let ez = 42; ez <= 46; ez++) {
+        point(s * 5, 57, ez, pal.glacierDeep(s * 5, 57, ez), 'eyelid_skin');
+        point(s * 6, 57, ez, pal.frostBlue(s * 6, 57, ez), 'eyelid_skin');
+        point(s * 5, 58, ez, pal.silverWhite(s * 5, 58, ez), 'eyelid_skin');
+      }
       // Swept silver-white cheek fur ruffs
       rod([[s * 6.0, 53.5, 39.5, 2.2], [s * 8.6, 52.0, 36.5, 1.8]], pal.silverWhite);
     }
@@ -429,6 +510,8 @@ export function build(ctx = {}) {
   return buildVisual(ctx);
 }
 
+export const MOTION_FIT = Object.freeze(makeMotionFit());
+
 export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
   packId: PACK_ID,
@@ -443,8 +526,11 @@ export const ASSET_ENTRY = Object.freeze({
   habitatMedium: 'terrestrial',
   dietType: 'carnivore',
   voxelSize: VOXEL_SIZE,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
   buildVisual,
   createInstance,
   build,

@@ -12,7 +12,15 @@
  * - Front and rear hanging warm-glow brass travel lanterns (`emissive_glow`)
  */
 
-import { Vector3, Quaternion, Euler } from 'three';
+function _vec3(x = 0, y = 0, z = 0) {
+  return { x, y, z, set(nx, ny, nz) { this.x = nx; this.y = ny; this.z = nz; return this; }, clone() { return _vec3(this.x, this.y, this.z); } };
+}
+function _euler(x = 0, y = 0, z = 0, order = 'XYZ') {
+  return { x, y, z, order, set(nx, ny, nz, no = this.order) { this.x = nx; this.y = ny; this.z = nz; this.order = no; return this; }, clone() { return _euler(this.x, this.y, this.z, this.order); } };
+}
+function _quat(x = 0, y = 0, z = 0, w = 1) {
+  return { x, y, z, w, set(nx, ny, nz, nw) { this.x = nx; this.y = ny; this.z = nz; this.w = nw; return this; }, clone() { return _quat(this.x, this.y, this.z, this.w); } };
+}
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
@@ -805,11 +813,11 @@ function attachKineticChild(handle, nodeName, grid, posArr, pivotArr, lodLevel) 
     const childObj = childHandle.object3D;
     childObj.name = nodeName;
     childObj.isBone = true;
-    childObj.position = new Vector3(posArr[0], posArr[1], posArr[2]);
-    childObj.pivot = new Vector3(pivotArr[0], pivotArr[1], pivotArr[2]);
-    childObj.rotation = new Euler(0, 0, 0);
-    childObj.quaternion = new Quaternion();
-    childObj.scale = new Vector3(1, 1, 1);
+    childObj.position = _vec3(posArr[0], posArr[1], posArr[2]);
+    childObj.pivot = _vec3(pivotArr[0], pivotArr[1], pivotArr[2]);
+    childObj.rotation = _euler(0, 0, 0);
+    childObj.quaternion = _quat();
+    childObj.scale = _vec3(1, 1, 1);
 
     if (Array.isArray(childObj.buffers)) {
         for (const buf of childObj.buffers) {

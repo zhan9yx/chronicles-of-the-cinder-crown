@@ -46,11 +46,67 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: false,
+  nightGlow: 0.14,
+  moodTint: Object.freeze([0.28, 0.22, 0.18]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.063, 0.018, 0.045], max: [-0.045, 0.036, 0.072] }, center: [-0.054, 0.027, 0.0585], facing: [-1, 0, 0], voxelSize: 0.009, pupilShape: 'HorizontalRect', irisHex: '#292524', eyelidHex: '#44403c', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.054, 0.018, 0.045], max: [0.072, 0.036, 0.072] }, center: [0.063, 0.027, 0.0585], facing: [1, 0, 0], voxelSize: 0.009, pupilShape: 'HorizontalRect', irisHex: '#292524', eyelidHex: '#44403c', nocturnal: false },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'ungulate',
+  intelligenceTier: 'Medium',
+  attackStyle: 'tusk_gore',
+  emergentActions: Object.freeze(['doze', 'sleep', 'graze', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   idle: 'graze',
   hearing: 'hound',
-  strideHz: 2.05,
+  strideHz: 1.95,
   breathHz: 0.78,
   breath: 0.020,
   sway: 0.042,
@@ -129,14 +185,14 @@ const PIGLET_JOINT_LIMITS = Object.freeze({
   tail_1: jointLimits('tail', true, { rx: [-0.38, 0.42], ry: [-0.52, 0.52], rz: [-0.36, 0.36] }),
   leg_FL_upper: jointLimits('shoulder', true, { rx: [-0.65, 0.65], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   leg_FR_upper: jointLimits('shoulder', true, { rx: [-0.65, 0.65], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  leg_FL_lower: jointLimits('elbow', true, { rx: [-0.58, 0.72], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  leg_FR_lower: jointLimits('elbow', true, { rx: [-0.58, 0.72], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_FL_lower: jointLimits('elbow', true, { rx: [-0.58, 0], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_FR_lower: jointLimits('elbow', true, { rx: [-0.58, 0], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
   leg_FL_foot: jointLimits('ankle', true, { rx: [-0.40, 0.40], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
   leg_FR_foot: jointLimits('ankle', true, { rx: [-0.40, 0.40], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
   leg_BL_upper: jointLimits('hip', true, { rx: [-0.68, 0.68], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   leg_BR_upper: jointLimits('hip', true, { rx: [-0.68, 0.68], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  leg_BL_lower: jointLimits('knee', true, { rx: [-0.64, 0.76], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  leg_BR_lower: jointLimits('knee', true, { rx: [-0.64, 0.76], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_BL_lower: jointLimits('knee', true, { rx: [-0.64, 0], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_BR_lower: jointLimits('knee', true, { rx: [-0.64, 0], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
   leg_BL_foot: jointLimits('ankle', true, { rx: [-0.40, 0.40], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
   leg_BR_foot: jointLimits('ankle', true, { rx: [-0.40, 0.40], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
 });
@@ -314,7 +370,7 @@ export function buildTruffleBlackSnoutPigletRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. HEAD: Wedge-snouted head with distinctive damp black truffle-foraging disc snout
-  part('head', 'neck_0', [0, 21, 19], [-10, 13, 17], [10, 31, 38], (draw) => {
+  sculptMatBone(kernel, 'head', 'neck_0', [0, 21, 19], [-10, 13, 17], [10, 31, 38], (draw) => {
     plugHead.draw(draw.loft, PAL.coatCharcoal);
     draw.loft(HEAD_PROFILE, 19, 34, mouth.upper);
     mouth.dentition(draw, true);
@@ -337,12 +393,29 @@ export function buildTruffleBlackSnoutPigletRig(id = ASSET_ID, ctx = {}) {
     fillBox(draw, -2, 19, 36, -1, 20, 36, PAL.nostrilPit);
     fillBox(draw, 1, 19, 36, 2, 20, 36, PAL.nostrilPit);
 
-    // Bright alert dark eyes with subtle glint
+    // Option B micro-recessed alert piglet eyes + upper eyelid shutter
     for (const s of [-1, 1]) {
-      const ex = s * 6;
-      fillBox(draw, ex, 23, 24, ex + s, 24, 26, (x, y, z) => (
-        z === 26 && y === 24 ? PAL.eyeGlint : PAL.eyeDark
-      ));
+      for (let ey = 23; ey <= 26; ey++) {
+        for (let ez = 24; ez <= 26; ez++) {
+          draw.clear(s * 7, ey, ez);
+          draw.clear(s * 6, ey, ez);
+        }
+      }
+      for (let ey = 23; ey <= 24; ey++) {
+        for (let ez = 24; ez <= 26; ez++) {
+          draw.point(s * 5, ey, ez, 0x0f172a);
+          const isGlint = ey === 24 && ez === 26;
+          const col = isGlint ? PAL.eyeGlint : PAL.eyeDark;
+          draw.point(s * 6, ey, ez, col, 'eye_cornea');
+          draw.point(s * 7, ey, ez, col, 'eye_cornea');
+        }
+      }
+      for (let ez = 24; ez <= 26; ez++) {
+        draw.point(s * 6, 25, ez, 0x44403c, 'eyelid_skin');
+        draw.point(s * 7, 25, ez, 0x44403c, 'eyelid_skin');
+        draw.point(s * 6, 26, ez, 0x44403c, 'eyelid_skin');
+        draw.point(s * 7, 26, ez, 0x44403c, 'eyelid_skin');
+      }
     }
   });
 
@@ -534,6 +607,8 @@ export const ASSET_ENTRY = Object.freeze({
   }),
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   polymorphicInstance: PIGLET_ARCHETYPE_INSTANCE,
   buildVisual,

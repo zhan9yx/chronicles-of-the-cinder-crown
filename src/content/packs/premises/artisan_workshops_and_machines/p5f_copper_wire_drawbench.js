@@ -7,7 +7,6 @@
  * Pure deterministic hard-voxel module. Zero side effects at module top-level.
  */
 
-import { Vector3, Quaternion, Euler } from 'three';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
@@ -138,7 +137,7 @@ export const atomicSpec = Object.freeze({
             socket: 'sock_c11_mch_copper_wire_drawbench_assistant',
             at: Object.freeze([0.42, wy(44), 0]),
             clearanceM: Object.freeze([0.46, 0.28, 0.42]),
-            accepts: Object.freeze(['copper_rod', 'copper_wire_spool', 'draw_plate']),
+            accepts: Object.freeze(['copper_rod', 'copper_wire_spool', 'draw_plate', 'tool', 'smith_hammer', 'tongs', 'rope_coil']),
         }),
         Object.freeze({
             id: 'control_capstan_drum',
@@ -284,11 +283,11 @@ function attachKineticChild(handle, nodeName, subGrid, worldPos, pivotLocal, lod
         isBone: true,
         type: 'Group',
         name: nodeName,
-        position: new Vector3(px, py, pz),
+        position: { x: px, y: py, z: pz },
         pivot: Object.freeze([...pivotLocal]),
-        rotation: new Euler(0, 0, 0),
-        quaternion: new Quaternion(0, 0, 0, 1),
-        scale: new Vector3(1, 1, 1),
+        rotation: { x: 0, y: 0, z: 0 },
+        quaternion: { x: 0, y: 0, z: 0, w: 1 },
+        scale: { x: 1, y: 1, z: 1 },
         buffers,
         children: [],
         userData: Object.freeze({

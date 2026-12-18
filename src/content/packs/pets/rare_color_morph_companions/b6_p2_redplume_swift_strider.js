@@ -60,10 +60,62 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: false, nightGlow: 0.24, moodTint: Object.freeze([0.04, 0.56, 0.42]) });
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.16, 0.032, 0.096], max: [-0.096, 0.096, 0.192] }, center: [-0.128, 0.064, 0.144], facing: [-1, 0, 0], voxelSize: 0.032, pupilShape: 'Round', irisHex: '#065f46', eyelidHex: '#b91c1c', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.128, 0.032, 0.096], max: [0.192, 0.096, 0.192] }, center: [0.16, 0.064, 0.144], facing: [1, 0, 0], voxelSize: 0.032, pupilShape: 'Round', irisHex: '#065f46', eyelidHex: '#b91c1c', nocturnal: false },
+]);
+
+function partMatOptB(boneFn, name, parent, pivot, lo, hi, draw, safeRodOffset = false) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  boneFn(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const ix = Math.round(x) - a, iy = Math.round(y) - b, iz = Math.round(z) - c;
+      if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
+      if (mat) g.set(ix, iy, iz, color, mat);
+      else g.set(ix, iy, iz, color);
+    };
+    const clear = (x, y, z) => {
+      const ix = Math.round(x) - a, iy = Math.round(y) - b, iz = Math.round(z) - c;
+      if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
+      g.clear(ix, iy, iz);
+    };
+    const rod = (nodes, color) => {
+      const colFn = safeRodOffset && typeof color === 'function'
+        ? (x, y, z) => color(x + a, y + b, z + c)
+        : color;
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color: colFn, stepsPerSeg: 44 }
+      );
+    };
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
+  anatomicalPreset: 'avian',
+  wingBind: 'folded',
+  attackStyle: 'beak_peck_spur',
+  intelligenceTier: 'Low',
+  emergentActions: Object.freeze(['doze', 'sleep', 'preen', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   idle: 'guard',
-  strideHz: 2.15,
+  strideHz: 1.95,
   sway: 0.044,
   bob: 0.032,
   headBob: 0.055,
@@ -92,7 +144,7 @@ const STRIDER_JOINT_LIMITS = Object.freeze({
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -449,7 +501,7 @@ function buildRedplumeSwiftStriderRig(assetId, options = {}) {
 
   // 6. Crested avian strider head (`head`, z = 20..36) with golden crown crest & emerald eyes
   const headPlug = loftSocketPlug(head, 21, -1, 0.3, 2);
-  part('head', 'neck_0', [0, 51, 21], [-8, 44, 16], [8, 64, 38], (draw) => {
+  partMatOptB(kernel.bone, 'head', 'neck_0', [0, 51, 21], [-8, 44, 16], [8, 64, 38], (draw) => {
     draw.loft(head, 20, 36, mouth.upper);
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeStriderHead(x, y, z, ny));
 
@@ -466,11 +518,27 @@ function buildRedplumeSwiftStriderRig(assetId, options = {}) {
       );
     }
 
-    // Piercing emerald eyes with warm starlight highlight
+    // Option B locked living strider eyes at exact original coordinates (sx*4..5, y=52..54, z=24..26)
     for (const sx of [-1, 1]) {
-      draw.point(sx * 4.5, 52.8, 24.5, PAL.eyeEmerald);
-      draw.point(sx * 4.5, 52.8, 25.5, PAL.eyeEmerald);
-      draw.point(sx * 4.6, 53.5, 25.2, PAL.eyeGlint);
+      for (let dz = 24; dz <= 26; dz++) {
+        for (let dy = 52; dy <= 54; dy++) {
+          draw.clear(sx * 5, dy, dz);
+          draw.clear(sx * 6, dy, dz);
+        }
+      }
+      for (let dz = 24; dz <= 26; dz++) {
+        for (let dy = 52; dy <= 53; dy++) {
+          draw.point(sx * 3, dy, dz, 0x04241c);
+          const isGlint = dy === 53 && dz === 25;
+          const isPupil = dy === 52 && dz === 25;
+          const col = isGlint ? PAL.eyeGlint : isPupil ? 0x041812 : PAL.eyeEmerald;
+          draw.point(sx * 4, dy, dz, col, 'eye_cornea');
+          draw.point(sx * 5, dy, dz, col, 'eye_cornea');
+        }
+        draw.point(sx * 4, 54, dz, 0xb91c1c, 'eyelid_skin');
+        draw.point(sx * 5, 54, dz, 0xb91c1c, 'eyelid_skin');
+        draw.point(sx * 4, 55, dz, 0x991b1b, 'eyelid_skin');
+      }
     }
   });
 
@@ -647,6 +715,8 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'redplume_swift_strider',
   }),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,

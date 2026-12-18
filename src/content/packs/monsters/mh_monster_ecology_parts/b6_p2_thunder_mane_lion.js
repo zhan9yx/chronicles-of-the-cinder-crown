@@ -64,7 +64,57 @@ const ORAL_TONGUE = 0xd66a74;
  * 2. Apex Feline Predator Motion Profile, Canid/Feline Fit & Actions
  * ========================================================================== */
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      if (mat !== undefined) g.set(x - a, y - b, z - c, color, mat);
+      else g.set(x - a, y - b, z - c, color);
+    };
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.55,
+  moodTint: Object.freeze([0.38, 0.94, 1.0]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.105, 0.042, 0.168], max: [-0.084, 0.084, 0.231] }, center: [-0.0945, 0.063, 0.1995], facing: [-1, 0, 0], voxelSize: 0.021, pupilShape: 'VerticalSlit', irisHex: '#62f0ff', eyelidHex: '#2a2f3a', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.105, 0.042, 0.168], max: [0.126, 0.084, 0.231] }, center: [0.1155, 0.063, 0.1995], facing: [1, 0, 0], voxelSize: 0.021, pupilShape: 'VerticalSlit', irisHex: '#62f0ff', eyelidHex: '#2a2f3a', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'canid',
+  intelligenceTier: 'Medium',
+  attackStyle: 'feline_pounce_rake',
+  emergentActions: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   idle: 'prowl',
   hearing: 'cat',
@@ -359,19 +409,31 @@ export function build(ctx = {}) {
   });
 
   // 4. Head: Regal Lion Cranium, Glowing Electric-Blue Eyes, Cheek Ruffs & Upper Fangs
-  add('head', 'neck', [0, 36, 32], [-13, 27, 29], [13, 47, 51], ({ point, loft }) => {
+  sculptMatBone(builder, 'head', 'neck', [0, 36, 32], [-13, 27, 29], [13, 47, 51], ({ point, clear, loft }) => {
     loft(BODY_PROFILE, 32, 49, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, MANE_DEEP_GOLD);
 
-    // Fierce electric-cyan eyes, dark brow stripes & twin upper saber fangs
+    // Option B micro-recessed electric-cyan feline eyes with vertical slit & eyelid shutter
     for (const sx of [-1, 1]) {
-      for (let z = 39; z <= 43; z += 1) {
-        point(sx * 6, 40, z, FUR_DARK_SLATE(sx * 6, 40, z));
+      for (let z = 40; z <= 42; z += 1) {
+        for (let y = 38; y <= 39; y += 1) {
+          clear(sx * 6, y, z);
+          clear(sx * 7, y, z);
+          point(sx * 4, y, z, EYE_PUPIL);
+        }
       }
-      point(sx * 6, 39, 41, EYE_ELECTRIC);
-      point(sx * 6, 38, 41, EYE_ELECTRIC);
-      point(sx * 6, 39, 42, EYE_PUPIL);
+      for (let z = 40; z <= 42; z += 1) {
+        point(sx * 5, 38, z, z === 41 ? EYE_PUPIL : EYE_ELECTRIC, 'eye_cornea');
+        point(sx * 5, 39, z, z === 41 ? EYE_PUPIL : (z === 42 ? 0xe0ffff : EYE_ELECTRIC), 'eye_cornea');
+      }
+      for (let z = 40; z <= 42; z += 1) {
+        point(sx * 5, 40, z, FUR_DARK_SLATE(sx * 5, 40, z), 'eyelid_skin');
+        point(sx * 6, 40, z, FUR_DARK_SLATE(sx * 6, 40, z), 'eyelid_skin');
+      }
+      for (let z = 39; z <= 43; z += 1) {
+        point(sx * 6, 41, z, FUR_DARK_SLATE(sx * 6, 41, z));
+      }
 
       // Swept jagged electric cheek whiskers/ruffs
       fillTaperedTube(point, sx * 7, 35, 36, sx * 12, 34, 31, 1.8, 0.7, (x, y, z, t) =>
@@ -387,7 +449,6 @@ export function build(ctx = {}) {
 
   // 5. Jaw: Powerful Articulated Roaring Lower Mandible with Lower Canines
   add('jaw', 'head', [0, 33, 38], [-6, 28, 37], [6, 35, 49], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
     loft(BODY_PROFILE, 38, 48, mouth.lower);
     mouth.dentition({ point }, false);
     for (const sx of [-1, 1]) {
@@ -607,6 +668,8 @@ export const ASSET_ENTRY = Object.freeze({
   creatureMeta: CREATURE_META,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   createInstance,
   buildVisual,

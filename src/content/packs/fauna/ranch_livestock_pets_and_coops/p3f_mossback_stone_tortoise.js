@@ -45,8 +45,26 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: false,
+  moodTint: 'calm_olive',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.03405, 0.0085, 0.0425], max: [-0.02555, 0.0255, 0.068] }, center: [-0.0298, 0.017, 0.05525], facing: [-1, 0, 0], voxelSize: 0.0085, pupilShape: 'Round', irisHex: '#4d4628', eyelidHex: '#6b6e52', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.03395, 0.0085, 0.0425], max: [0.04245, 0.0255, 0.068] }, center: [0.0382, 0.017, 0.05525], facing: [1, 0, 0], voxelSize: 0.0085, pupilShape: 'Round', irisHex: '#4d4628', eyelidHex: '#6b6e52', nocturnal: false },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'plantigrade',
+  bendSign: 1,
+  attackStyle: 'tail_whip',
+  intelligenceTier: 'Low',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['sun_bask', 'shell_tuck', 'slow_munch']),
   idle: 'graze',
   strideHz: 0.95,
   breathHz: 0.36,
@@ -123,16 +141,16 @@ const TORTOISE_JOINT_LIMITS = Object.freeze({
   jaw: jointLimits('jaw', false, { rx: [0, 0.46], ry: [-0.06, 0.06], rz: [-0.04, 0.04] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.28, 0.32], ry: [-0.38, 0.38], rz: [-0.26, 0.26] }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.52, 0.52], ry: [-0.22, 0.22], rz: [-0.2, 0.2] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.18, 0.72], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.02, 0.72], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
   leg_FL_foot: jointLimits('leg_FL_foot', false, { rx: [-0.35, 0.35], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.52, 0.52], ry: [-0.22, 0.22], rz: [-0.2, 0.2] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.18, 0.72], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.02, 0.72], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
   leg_FR_foot: jointLimits('leg_FR_foot', false, { rx: [-0.35, 0.35], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.52, 0.52], ry: [-0.22, 0.22], rz: [-0.2, 0.2] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.18, 0.72], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.02, 0.72], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
   leg_BL_foot: jointLimits('leg_BL_foot', false, { rx: [-0.35, 0.35], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.52, 0.52], ry: [-0.22, 0.22], rz: [-0.2, 0.2] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.18, 0.72], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.02, 0.72], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
   leg_BR_foot: jointLimits('leg_BR_foot', false, { rx: [-0.35, 0.35], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
 });
 
@@ -303,20 +321,61 @@ function buildMossbackStoneTortoiseRig(id = ASSET_ID, ctx = {}) {
     draw.loft(HEAD_PROFILE, 19, 30, skinShade);
   });
 
-  // 3. HEAD (wrinkled olive tortoise head, hooked horn beak, calm dark eyes, oralSculpt upper jaw)
-  part('head', 'neck_0', [0, 15, 30], [-7, 10, 28], [7, 22, 44], (draw) => {
-    plugHead.draw(draw.loft, PAL.skinOlive);
-    draw.loft(HEAD_PROFILE, 30, 42, mouth.upper);
-    mouth.dentition(draw, true);
-    // Subtle downward-hooked keratin tortoise beak tip
-    draw.rod([[0, 14.2, 41.2, 1.4], [0, 12.8, 42.2, 1.1]], PAL.beakHorn);
-    // Calm dark bead eyes with subtle dew catchlight
-    for (const s of [-1, 1]) {
-      fillBox(draw, s * 4, 16, 35, s * 5, 17, 37, (x, y, z) => (
-        z === 37 && y === 17 ? PAL.eyeGlint : PAL.eyeDark
-      ));
-    }
-  });
+  // 3. HEAD (wrinkled olive tortoise head, hooked horn beak, Option B Living Eyes, oralSculpt upper jaw)
+  {
+    const lo = [-7, 10, 28];
+    const hi = [7, 22, 44];
+    const pivot = [0, 15, 30];
+    kernel.bone('head', 'neck_0', pivot, [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1], [pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2]], (g) => {
+      const point = (x, y, z, color, mat = 1) => {
+        if (color != null && color !== 0) g.set(Math.round(x) - lo[0], Math.round(y) - lo[1], Math.round(z) - lo[2], color, mat);
+      };
+      const clear = (x, y, z) => {
+        g.clear(Math.round(x) - lo[0], Math.round(y) - lo[1], Math.round(z) - lo[2]);
+      };
+      const rod = (nodes, color, mat = 1) => {
+        g.sculptTaperedSpine(nodes.map(([x, y, z, r]) => ({ x: x - lo[0], y: y - lo[1], z: z - lo[2], r })), { color, material: mat, stepsPerSeg: 44 });
+      };
+      const loft = (profile, start, end, shade) => {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const col = typeof shade === 'function' ? shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy)) : shade;
+              if (col != null) point(x, y, z, col, 1);
+            }
+          }
+        }
+      };
+      const draw = { point, rod, loft, clear };
+      plugHead.draw(draw.loft, PAL.skinOlive);
+      draw.loft(HEAD_PROFILE, 30, 42, mouth.upper);
+      mouth.dentition(draw, true);
+      draw.rod([[0, 14.2, 41.2, 1.4], [0, 12.8, 42.2, 1.1]], PAL.beakHorn);
+      // Option B Living Eyes at exact original coordinates
+      for (const s of [-1, 1]) {
+        for (const dx of [4, 5, 6]) {
+          for (let y = 16; y <= 19; y++) {
+            for (let z = 35; z <= 37; z++) clear(s * dx, y, z);
+          }
+        }
+        for (const dx of [3, 4]) {
+          for (let y = 16; y <= 17; y++) {
+            for (let z = 35; z <= 37; z++) {
+              const col = (y === 17 && z === 37 && dx === 4) ? PAL.eyeGlint : (z === 36 ? PAL.eyeDark : 0x4d4628);
+              point(s * dx, y, z, col, 'eye_cornea');
+            }
+          }
+        }
+        for (const dx of [3, 4]) {
+          for (let y = 18; y <= 19; y++) {
+            for (let z = 35; z <= 37; z++) point(s * dx, y, z, 0x6b6e52, 'eyelid_skin');
+          }
+        }
+      }
+    });
+  }
 
   // 4. JAW (articulated lower tortoise beak carved by oralSculpt)
   part('jaw', 'head', [0, 14, 34], [-5, 10, 32], [5, 16, 42], (draw) => {
@@ -370,6 +429,7 @@ function buildMossbackStoneTortoiseRig(id = ASSET_ID, ctx = {}) {
   }
 
   const handle = kernel.complete();
+  handle.motionFit = ctx.motionFit ?? MOTION_FIT;
   handle.groundOffsetY = 0;
   handle.lodLevel = lodLevel;
   handle.lodStep = lodLevel >= 1 ? 2 : 1;
@@ -457,6 +517,8 @@ export const ASSET_ENTRY = Object.freeze({
     speciesId: 'mossback_stone_tortoise',
     animateStates: AVAILABLE_ACTIONS,
   }),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

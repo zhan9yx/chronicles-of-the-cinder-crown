@@ -179,8 +179,7 @@ export const atomicSpec = Object.freeze({
         'buttermilk_jug',
         'butter_mold',
         'wooden_paddle',
-        'ceramic_crock',
-      ]),
+        'ceramic_crock', 'bowl', 'pitcher', 'bottle', 'cup']),
       clearanceM: Object.freeze([0.42, 0.36, 0.24]),
     }),
     Object.freeze({

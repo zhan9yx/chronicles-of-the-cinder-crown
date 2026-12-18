@@ -68,6 +68,46 @@ const ORAL_TONGUE = 0xbf5c7a;
  * 2. Pelagic Seawyrm Motion Profile, Coil Contact Fit & Action Repertoire
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.48,
+  moodTint: Object.freeze([1.0, 0.72, 0.22]),
+});
+
+
+function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  const origin = pivot.map((v, i) => v - lo[i]);
+  rigHandle.bone(name, parent, pivot, dims, origin, (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 }
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.14, 0.028, 0.196], max: [-0.112, 0.084, 0.28] }, center: [-0.126, 0.056, 0.238], facing: [-1, 0, 0], voxelSize: 0.028, pupilShape: 'VerticalSlit', irisHex: '#ffb838', eyelidHex: '#0e3b4c', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.14, 0.028, 0.196], max: [0.168, 0.084, 0.28] }, center: [0.154, 0.056, 0.238], facing: [1, 0, 0], voxelSize: 0.028, pupilShape: 'VerticalSlit', irisHex: '#ffb838', eyelidHex: '#0e3b4c', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'serpentine',
   idle: 'coil',
@@ -83,6 +123,11 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.36,
   strike: 0.2,
   recovery: 0.6,
+  anatomicalPreset: 'gel',
+  attackStyle: 'tail_whip',
+  intelligenceTier: 'Medium',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -375,7 +420,7 @@ export function build(ctx = {}) {
   });
 
   // 5. Head (Horned Abyssal Sea-Dragon Skull, Amber Eyes & Fanged Upper Jaw)
-  add('head', 'spine_2', [0, 32, 46], [-12, 25, 43], [12, 48, 69], ({ point, loft }) => {
+  sculptHeadWithMat(builder, 'head', 'spine_2', [0, 32, 46], [-12, 25, 43], [12, 48, 69], ({ point, clear, loft }) => {
     loft(BODY_PROFILE, 46, 67, mouth.upper);
     mouth.dentition({ point }, true);
     headToS2Plug.draw(loft, SCALE_CERULEAN);
@@ -389,11 +434,30 @@ export function build(ctx = {}) {
         t > 0.65 ? RIPTIDE_GLOW : FIN_AQUA(x, y, z),
       );
 
-      // Luminous golden-amber abyssal dragon eyes
-      point(sx * 6, 35, 54, SCALE_ABYSS(sx * 6, 35, 54));
-      point(sx * 6, 34, 54, EYE_AMBER);
-      point(sx * 6, 33, 54, EYE_AMBER);
-      point(sx * 6, 34, 55, EYE_PUPIL);
+      // Option B micro-recessed luminous golden-amber abyssal dragon eyes
+      for (let ey = 33; ey <= 36; ey++) {
+        for (let ez = 53; ez <= 56; ez++) {
+          clear(sx * 7, ey, ez);
+          clear(sx * 6, ey, ez);
+          point(sx * 4, ey, ez, 0x0a141c);
+        }
+      }
+      for (let ez = 53; ez <= 56; ez++) {
+        point(sx * 6, 37, ez, SCALE_ABYSS(sx * 6, 37, ez));
+        point(sx * 5, 37, ez, SCALE_ABYSS(sx * 5, 37, ez));
+        point(sx * 6, 35, ez, 0x0e3b4c, 'eyelid_skin');
+        point(sx * 6, 36, ez, 0x0e3b4c, 'eyelid_skin');
+        point(sx * 5, 35, ez, 0x0e3b4c, 'eyelid_skin');
+        point(sx * 5, 36, ez, 0x0e3b4c, 'eyelid_skin');
+      }
+      for (let ey = 33; ey <= 34; ey++) {
+        for (let ez = 53; ez <= 55; ez++) {
+          const isPupil = ez === 55;
+          const isGlint = ey === 34 && ez === 54;
+          const col = isPupil ? EYE_PUPIL : isGlint ? 0xfff4c2 : EYE_AMBER;
+          point(sx * 5, ey, ez, col, 'eye_cornea');
+        }
+      }
 
       // Long razor-sharp upper leviathan fangs
       for (const tz of [57, 61, 65]) {
@@ -425,7 +489,6 @@ export function build(ctx = {}) {
 
   // 7. Jaw (Wide Articulated Fanged Leviathan Mandible)
   add('jaw', 'head', [0, 30, 52], [-6, 25, 51], [6, 32, 67], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
     loft(BODY_PROFILE, 52, 66, mouth.lower);
     mouth.dentition({ point }, false);
     for (const sx of [-1, 1]) {
@@ -553,7 +616,9 @@ export function createInstance(config = {}) {
     buildRigFn() {
       return build({
         lodLevel: 0,
-        motionProfile: MOTION_PROFILE,
+        eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  motionProfile: MOTION_PROFILE,
         availableActions: AVAILABLE_ACTIONS,
         motionFit: MOTION_FIT,
       });

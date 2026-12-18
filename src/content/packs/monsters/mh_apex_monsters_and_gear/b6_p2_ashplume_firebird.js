@@ -60,17 +60,33 @@ export const availableActions = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: true,
+  nightGlow: 0.62,
+  moodTint: Object.freeze([1.0, 0.77, 0.14]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.128, 0.032, 0.16], max: [-0.096, 0.096, 0.224] }, center: [-0.112, 0.064, 0.192], facing: [-1, 0, 0], voxelSize: 0.032, pupilShape: 'GlowingCore', irisHex: '#ffc424', eyelidHex: '#2c2426', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.128, 0.032, 0.16], max: [0.16, 0.096, 0.224] }, center: [0.144, 0.064, 0.192], facing: [1, 0, 0], voxelSize: 0.032, pupilShape: 'GlowingCore', irisHex: '#ffc424', eyelidHex: '#2c2426', nocturnal: true },
+]);
+
+export const INTELLIGENCE_TIER = 'Medium';
+export const ATTACK_STYLE = 'raptor_talon_dive';
+export const EMERGENT_ACTIONS = Object.freeze(['doze', 'sleep', 'preen', 'tantrum', 'flee_panic']);
+
 export const motionProfile = Object.freeze({
   archetype: 'avian_winged',
   idle: 'preen',
-  strideHz: 2.15,
+  strideHz: 1.95,
   wingAsymmetry: 0.08,
   glideRatio: 0.45,
   wingLag: 0.56,
   tailLag: 0.72,
-  sway: 0.09,
-  lateral: 0.018,
-  counter: 0.06,
+  sway: 0.032,
+  lateral: 0.008,
+  counter: 0.03,
   crestLag: 0.40,
   breathHz: 0.48,
   breath: 0.010,
@@ -79,6 +95,13 @@ export const motionProfile = Object.freeze({
   windup: 0.34,
   strike: 0.16,
   recovery: 0.42,
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'spread',
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
   availableActions,
 });
 
@@ -88,7 +111,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 // Bipedal apex raptor talons: ankle pivots at y = 4 voxels, hooked claws flush at y = 0.
 export const motionFit = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -363,8 +386,51 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  // 5. HEAD (fierce apex firebird skull, tall blazing crown crest, hooked obsidian beak)
-  part('head', 'neck', [0, 35, 23], [-7, 29, 13], [7, 46, 38], (draw) => {
+
+function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const point = (x, y, z, color, mat = 1) => {
+      if (color != null) g.set(x - a, y - b, z - c, color, mat);
+    };
+    const rod = (nodes, color, mat = 1) => {
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+    };
+    const loft = (profile, from, to, colorFn, mat = 1) => {
+      const z0 = Math.min(from, to);
+      const z1 = Math.max(from, to);
+      for (let z = z0; z <= z1; z++) {
+        const [cy, rx, ry] = profile(z);
+        const m = Math.ceil(rx);
+        const n = Math.ceil(ry);
+        for (let dy = -n; dy <= n; dy++) {
+          for (let dx = -m; dx <= m; dx++) {
+            const x = dx;
+            const y = Math.round(cy) + dy;
+            const d = Math.hypot(dx / Math.max(0.5, rx), dy / Math.max(0.5, ry));
+            if (d > 1) continue;
+            const res = typeof colorFn === 'function' ? colorFn(x, y, z, dy / Math.max(0.5, ry), dx / Math.max(0.5, rx), 1 - d) : colorFn;
+            if (res == null) continue;
+            if (Array.isArray(res)) g.set(x - a, y - b, z - c, res[0], res[1] ?? mat);
+            else g.set(x - a, y - b, z - c, res, mat);
+          }
+        }
+      }
+    };
+    draw({ point, rod, loft, clear });
+  });
+}
+
+  // 5. HEAD (fierce apex firebird skull, tall blazing crown crest, Option B living eyes, hooked obsidian beak)
+  sculptBoneWithMat(model, 'head', 'neck', [0, 35, 23], [-7, 29, 13], [7, 46, 38], (draw) => {
     plugHead.draw(draw.loft, PAL.ashDark);
     draw.loft(firebirdProfile, 23, 34, mouth.upper);
     mouth.dentition(draw, true);
@@ -387,10 +453,19 @@ export function buildVisual(ctx = {}) {
         ],
         (x, y, z) => (z < 19 ? PAL.moltenGold : (z < 23 ? PAL.moltenOrange : PAL.ashMid)),
       );
-      // Fierce molten-gold apex raptor eyes
-      draw.point(s * 4, 36, 28, PAL.eyeGold);
-      draw.point(s * 4, 36, 29, PAL.eyePupil);
-      draw.point(s * 4, 37, 28, PAL.eyeGold);
+      // Option B micro-recessed molten-gold apex raptor eyes (eye_cornea) + ash brow shutter (eyelid_skin)
+      for (const dz of [28, 29]) {
+        for (const dy of [36, 37]) {
+          draw.clear(s * 5, dy, dz);
+          draw.point(s * 3, dy, dz, PAL.eyePupil, 1);
+          const col = (dy === 36 && dz === 29) ? PAL.eyePupil : PAL.eyeGold;
+          draw.point(s * 4, dy, dz, col, 'eye_cornea');
+        }
+        draw.point(s * 4, 38, dz, PAL.ashDark, 'eyelid_skin');
+        draw.point(s * 5, 38, dz, PAL.ashDark, 'eyelid_skin');
+        draw.point(s * 4, 39, dz, PAL.ashDark, 'eyelid_skin');
+        draw.point(s * 5, 39, dz, PAL.ashDark, 'eyelid_skin');
+      }
     }
 
     // Sharp downward-hooked obsidian raptor beak tip
@@ -637,6 +712,11 @@ export const ASSET_ENTRY = Object.freeze({
   rigCategory: 'avian',
   sizeTier: 'large_beast',
   voxelSizeMeters: VOXEL_SIZE_M,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
   availableActions,
   motionProfile,
   motionFit,

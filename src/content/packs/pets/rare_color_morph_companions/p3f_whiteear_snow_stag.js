@@ -37,8 +37,59 @@ export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_c9_rare_color_morph_companions';
 export const VOXEL_SIZE = 0.02;
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'HorizontalRect', nocturnalDilate: false, nightGlow: 0.28, moodTint: Object.freeze([0.22, 0.74, 0.97]) });
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.14, 0.04, 0.12], max: [-0.1, 0.08, 0.16] }, center: [-0.12, 0.06, 0.14], facing: [-1, 0, 0], voxelSize: 0.02, pupilShape: 'HorizontalRect', irisHex: '#38bdf8', eyelidHex: '#dce6f2', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.12, 0.04, 0.12], max: [0.16, 0.08, 0.16] }, center: [0.14, 0.06, 0.14], facing: [1, 0, 0], voxelSize: 0.02, pupilShape: 'HorizontalRect', irisHex: '#38bdf8', eyelidHex: '#dce6f2', nocturnal: false },
+]);
+
+function partMatOptB(boneFn, name, parent, pivot, lo, hi, draw, safeRodOffset = false) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  boneFn(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const ix = Math.round(x) - a, iy = Math.round(y) - b, iz = Math.round(z) - c;
+      if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
+      if (mat) g.set(ix, iy, iz, color, mat);
+      else g.set(ix, iy, iz, color);
+    };
+    const clear = (x, y, z) => {
+      const ix = Math.round(x) - a, iy = Math.round(y) - b, iz = Math.round(z) - c;
+      if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
+      g.clear(ix, iy, iz);
+    };
+    const rod = (nodes, color) => {
+      const colFn = safeRodOffset && typeof color === 'function'
+        ? (x, y, z) => color(x + a, y + b, z + c)
+        : color;
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color: colFn, stepsPerSeg: 44 }
+      );
+    };
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'quadruped',
+  attackStyle: 'antler_gore',
+  intelligenceTier: 'Low',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   idle: 'graze',
   strideHz: 1.4,
   breathHz: 0.28,
@@ -266,16 +317,16 @@ function buildJointLimits() {
     tail_1: jointLimits('tail_1', false, { rx: [-0.38, 0.38], ry: [-0.44, 0.44], rz: [-0.24, 0.24], bend: 0.4 }),
     tail_2: jointLimits('tail_2', false, { rx: [-0.42, 0.42], ry: [-0.48, 0.48], rz: [-0.26, 0.26], bend: 0.44 }),
     leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.56, 0.64], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.46 }),
-    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.18, 0.78], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.5 }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.78], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.5 }),
     hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.44, 0.44], ry: [-0.1, 0.1], rz: [-0.12, 0.12], bend: 0.38 }),
     leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.56, 0.64], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.46 }),
-    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.18, 0.78], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.5 }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.78], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.5 }),
     hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.44, 0.44], ry: [-0.1, 0.1], rz: [-0.12, 0.12], bend: 0.38 }),
     leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.54, 0.6], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.46 }),
-    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.74, 0.26], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.5 }),
+    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.74, 0], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.5 }),
     hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.44, 0.44], ry: [-0.1, 0.1], rz: [-0.12, 0.12], bend: 0.38 }),
     leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.54, 0.6], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.46 }),
-    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.74, 0.26], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.5 }),
+    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.74, 0], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.5 }),
     hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.44, 0.44], ry: [-0.1, 0.1], rz: [-0.12, 0.12], bend: 0.38 }),
   };
 }
@@ -412,18 +463,33 @@ function buildStagRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 5. HEAD (refined snow-stag skull + towering branching frost-white ice-crystal antlers)
-  part('head', 'neck_1', [0, 66, 42], [-26, 52, 24], [26, 106, 70], (draw) => {
+  partMatOptB(model.bone, 'head', 'neck_1', [0, 66, 42], [-26, 52, 24], [26, 106, 70], (draw) => {
     // Transverse cheek/jowl housing rod BEFORE headPlug & draw.loft(..., mouth.upper)
     draw.rod([[-6.6, 64.5, 44.0, 4.4], [6.6, 64.5, 44.0, 4.4]], () => PAL.coatSilver);
     headPlug.draw(draw.loft, () => PAL.coatSilver);
     draw.loft(HEAD_PROFILE, 38, 68, mouth.upper);
 
-    // Clear glacial-blue rimmed stag eyes
+    // Option B locked living stag eyes at exact original coordinates (s*6..7, y=68..70, z=48..49)
     for (const s of [-1, 1]) {
-      draw.point(s * 7, 68, 48, PAL.eyeDark);
-      draw.point(s * 7, 68, 49, PAL.eyeIce);
-      draw.point(s * 7, 69, 48, PAL.eyeDark);
-      draw.point(s * 7, 69, 49, PAL.eyeGlint);
+      for (let dz = 48; dz <= 49; dz++) {
+        for (let dy = 68; dy <= 70; dy++) {
+          draw.clear(s * 7, dy, dz);
+          draw.clear(s * 8, dy, dz);
+        }
+      }
+      for (let dz = 48; dz <= 49; dz++) {
+        for (let dy = 68; dy <= 69; dy++) {
+          draw.point(s * 5, dy, dz, 0x0a1220);
+          const isGlint = dy === 69 && dz === 49;
+          const isIris = dy === 68 && dz === 49;
+          const col = isGlint ? PAL.eyeGlint : isIris ? PAL.eyeIce : PAL.eyeDark;
+          draw.point(s * 6, dy, dz, col, 'eye_cornea');
+          draw.point(s * 7, dy, dz, col, 'eye_cornea');
+        }
+        draw.point(s * 6, 70, dz, 0xdce6f2, 'eyelid_skin');
+        draw.point(s * 7, 70, dz, 0xdce6f2, 'eyelid_skin');
+        draw.point(s * 6, 71, dz, 0xc4d4e8, 'eyelid_skin');
+      }
     }
 
     // Towering branching frost-white ice-crystal antlers with cool pale-blue crystal tips
@@ -675,6 +741,8 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'whiteear_snow_stag',
   }),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile,
   availableActions,
   motionFit,

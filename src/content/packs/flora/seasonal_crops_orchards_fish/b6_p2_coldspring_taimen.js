@@ -79,6 +79,46 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Aquatic MotionFit & Action Contracts
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.16,
+  moodTint: Object.freeze([0.90, 0.72, 0.26]),
+});
+
+
+function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  const origin = pivot.map((v, i) => v - lo[i]);
+  rigHandle.bone(name, parent, pivot, dims, origin, (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 }
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.0368, 0.0184, 0.0552], max: [-0.0276, 0.0368, 0.0828] }, center: [-0.0322, 0.0276, 0.069], facing: [-1, 0, 0], voxelSize: 0.0092, pupilShape: 'Round', irisHex: '#e5b842', eyelidHex: '#3b483d', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.0368, 0.0184, 0.0552], max: [0.046, 0.0368, 0.0828] }, center: [0.0414, 0.0276, 0.069], facing: [1, 0, 0], voxelSize: 0.0092, pupilShape: 'Round', irisHex: '#e5b842', eyelidHex: '#3b483d', nocturnal: false },
+]);
+
 export const TAIMEN_MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
   idle: 'guard',
@@ -97,6 +137,11 @@ export const TAIMEN_MOTION_PROFILE = Object.freeze({
   windup: 0.2,
   strike: 0.18,
   recovery: 0.32,
+  anatomicalPreset: 'gel',
+  attackStyle: 'tail_whip',
+  intelligenceTier: 'Instinct',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 export const TAIMEN_AVAILABLE_ACTIONS = Object.freeze([
@@ -428,13 +473,14 @@ export function buildVisual(ctx = {}) {
   // 3. PREDATORY HEAD & SLEEK STREAMLINED UPPER JAW (no protruding purple gill collar!)
   // --------------------------------------------------------------------------
   const headPlug = loftSocketPlug(TAIMEN_SECTIONS, 18, -1, 0.36, 2);
-  part(
+  sculptHeadWithMat(
+    rigHandle,
     'head',
     'spine_0',
     [0, 14, 18],
     [evenLo(-9), evenLo(5), evenLo(Math.min(13, headPlug.from))],
     [9, 24, 40],
-    ({ point, loft }) => {
+    ({ point, clear, loft }) => {
       headPlug.draw(loft, PAL.flankSilver);
 
       loft(TAIMEN_SECTIONS, 18, 38, (x, y, z) => {
@@ -459,12 +505,31 @@ export function buildVisual(ctx = {}) {
         }
       }
 
-      // Gold-ringed cold-water predator eyes set forward on upper cheek
+      // Option B micro-recessed gold-ringed cold-water predator eyes
       for (const s of [-1, 1]) {
-        point(s * 5, 17, 25, PAL.eyeDark);
-        point(s * 5, 18, 25, PAL.eyeGlint);
-        point(s * 5, 17, 26, PAL.eyeGold);
-        point(s * 5, 16, 25, PAL.eyeGold);
+        for (let ey = 16; ey <= 19; ey++) {
+          for (let ez = 24; ez <= 27; ez++) {
+            clear(s * 6, ey, ez);
+            clear(s * 5, ey, ez);
+            point(s * 3, ey, ez, 0x101315);
+          }
+        }
+        for (let ez = 24; ez <= 27; ez++) {
+          point(s * 5, 20, ez, 0x2d3a30);
+          point(s * 4, 20, ez, 0x2d3a30);
+          point(s * 5, 18, ez, 0x3b483d, 'eyelid_skin');
+          point(s * 5, 19, ez, 0x3b483d, 'eyelid_skin');
+          point(s * 4, 18, ez, 0x3b483d, 'eyelid_skin');
+          point(s * 4, 19, ez, 0x3b483d, 'eyelid_skin');
+        }
+        for (let ey = 16; ey <= 17; ey++) {
+          for (let ez = 24; ez <= 26; ez++) {
+            const isPupil = ey === 17 && ez === 25;
+            const isGlint = ey === 17 && ez === 26;
+            const col = isPupil ? PAL.eyeDark : isGlint ? PAL.eyeGlint : PAL.eyeGold;
+            point(s * 4, ey, ez, col, 'eye_cornea');
+          }
+        }
       }
     }
   );
@@ -714,7 +779,9 @@ export function createInstance() {
     buildRigFn(opts = {}) {
       return build({
         lodLevel: 0,
-        motionProfile: TAIMEN_MOTION_PROFILE,
+        eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  motionProfile: TAIMEN_MOTION_PROFILE,
         availableActions: TAIMEN_AVAILABLE_ACTIONS,
         motionFit: TAIMEN_MOTION_FIT,
         ...opts,

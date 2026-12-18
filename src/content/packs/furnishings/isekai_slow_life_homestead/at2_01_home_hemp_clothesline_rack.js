@@ -198,7 +198,7 @@ export const atomicSpec = Object.freeze({
       kind: 'surface',
       socket: 'sock_clothesline_front_center',
       at: Object.freeze([wx(74), SURFACE_TOP_Y, wz(24)]),
-      accepts: Object.freeze(['laundry_basket', 'wooden_peg_box', 'soap_tray', 'folded_linen']),
+      accepts: Object.freeze(['laundry_basket', 'wooden_peg_box', 'soap_tray', 'folded_linen', 'produce_basket', 'wooden_bucket', 'burlap_sack']),
       clearanceM: Object.freeze([1.36, 0.68, 0.38]),
     }),
     Object.freeze({
@@ -359,7 +359,6 @@ function buildClotheslineVoxels(lodLevel) {
       position: [wx(56), wy(113), wz(14)],
       size: [0.42, 0.56],
       color: 0xf5f2e9,
-      trimColor: 0x467eb3,
     },
     {
       id: 'rear_line_blue_linen_cloth',
@@ -367,7 +366,6 @@ function buildClotheslineVoxels(lodLevel) {
       position: [wx(94), wy(113), wz(14)],
       size: [0.38, 0.52],
       color: 0x467eb3,
-      trimColor: 0xf5f2e9,
     },
   );
 

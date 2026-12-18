@@ -33,7 +33,57 @@ export const ITEM_ID = 'c6_mnt_dapple_saddle_horse';
 export const PACK_ID = 'pack_c6_wow_mounts_caravans_companions';
 export const VOXEL_SIZE_M = 0.02;
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      if (mat !== undefined) g.set(x - a, y - b, z - c, color, mat);
+      else g.set(x - a, y - b, z - c, color);
+    };
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: false,
+  nightGlow: 0.14,
+  moodTint: Object.freeze([0.22, 0.24, 0.28]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.1, -0.04, 0.1], max: [-0.08, 0, 0.16] }, center: [-0.09, -0.02, 0.13], facing: [-1, 0, 0], voxelSize: 0.02, pupilShape: 'HorizontalRect', irisHex: '#2a241e', eyelidHex: '#4f5661', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.1, -0.04, 0.1], max: [0.12, 0, 0.16] }, center: [0.11, -0.02, 0.13], facing: [1, 0, 0], voxelSize: 0.02, pupilShape: 'HorizontalRect', irisHex: '#2a241e', eyelidHex: '#4f5661', nocturnal: false },
+]);
+
 export const motionProfile = Object.freeze({
+  anatomicalPreset: 'ungulate',
+  intelligenceTier: 'Low',
+  attackStyle: 'hoof_kick',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   idle: 'graze',
   strideHz: 1.48,
@@ -571,7 +621,7 @@ export function buildVisual(ctx = {}) {
 
   // 6. Head (long equine cranium, eyes, bridle brass cheekpieces, forelock, upper oral cavity)
   const headPlug = loftSocketPlug(headProfile, 55, -1, 0.44, 2);
-  part('head', 'neck_1', [0, 79, 55], [-10, 63, 47], [10, 88, 82], (draw) => {
+  sculptMatBone(model, 'head', 'neck_1', [0, 79, 55], [-10, 63, 47], [10, 88, 82], (draw) => {
     draw.loft(headProfile, 51, 81, shadeUpperMouth);
     headPlug.draw(draw.loft, PALETTE.coatBase);
     // Full equine cheek / jowl behind jaw hinge
@@ -580,12 +630,21 @@ export function buildVisual(ctx = {}) {
     draw.rod([[0, 84.5, 55.5, 1.8], [0, 83.8, 60.5, 1.5], [0, 81.8, 64.5, 1.1]], PALETTE.maneDark);
 
     for (const s of [-1, 1]) {
-      // Expressive equine eyes with sclera corner
-      draw.point(s * 6, 78, 61, PALETTE.eyeDark);
-      draw.point(s * 6, 78, 62, PALETTE.eyeDark);
-      draw.point(s * 6, 78, 60, PALETTE.eyeSclera);
-      draw.point(s * 6, 79, 61, PALETTE.eyeRim);
-      draw.point(s * 6, 79, 62, PALETTE.eyeRim);
+      // Option B micro-recessed equine eyes with horizontal pupil & sliding eyelid shutter
+      for (let y = 77; y <= 78; y++) {
+        for (let z = 60; z <= 62; z++) {
+          draw.clear(s * 6, y, z);
+          draw.clear(s * 7, y, z);
+          draw.point(s * 4, y, z, PALETTE.eyeDark);
+          const col = z === 60 ? PALETTE.eyeSclera : (y === 78 && z === 62 ? 0xe9e4da : PALETTE.eyeDark);
+          draw.point(s * 5, y, z, col, 'eye_cornea');
+        }
+      }
+      for (let z = 60; z <= 62; z++) {
+        draw.point(s * 5, 79, z, PALETTE.eyeRim, 'eyelid_skin');
+        draw.point(s * 6, 79, z, PALETTE.eyeRim, 'eyelid_skin');
+        draw.point(s * 6, 80, z, PALETTE.eyeRim);
+      }
       // Bridle cheek strap and brass bit ring at mouth corner
       draw.rod(
         [
@@ -805,6 +864,8 @@ export const ASSET_ENTRY = Object.freeze({
   colliders: Object.freeze([DEFAULT_COLLIDER]),
   motionProfile,
   motionFit,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions,
   creatureMeta: Object.freeze({
     rigCategory: 'quadruped',

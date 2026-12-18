@@ -26,10 +26,66 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: 0.24,
+  moodTint: Object.freeze([0.72, 0.16, 0.22]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.03005, 0, 0.045], max: [-0.02255, 0.015, 0.0675] }, center: [-0.0263, 0.0075, 0.05625], facing: [-1, 0, 0], voxelSize: 0.0075, pupilShape: 'Round', irisHex: '#991b1b', eyelidHex: '#e7e5e4', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.02995, 0, 0.045], max: [0.03745, 0.015, 0.0675] }, center: [0.0337, 0.0075, 0.05625], facing: [1, 0, 0], voxelSize: 0.0075, pupilShape: 'Round', irisHex: '#991b1b', eyelidHex: '#e7e5e4', nocturnal: true },
+]);
+
 const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'plantigrade',
+  intelligenceTier: 'Medium',
+  attackStyle: 'canid_lunge_bite',
+  emergentActions: Object.freeze(['doze', 'sleep', 'groom_face', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   idle: 'guard',
-  strideHz: 2.45,
+  strideHz: 1.95,
   breathHz: 0.54,
   breath: 0.015,
   sway: 0.072,
@@ -280,16 +336,36 @@ export function buildVisual(ctx = {}) {
 
   // 4. Head (pointed snow-white ferret cranium, rounded rosy-lined ears, ruby-amber eyes, rosy nose)
   const headPlug = loftSocketPlug(profile, 34, -1, 0.22, 2);
-  part('head', 'neck', [0, 24, 34], [-9, 17, headPlug.from - 2], [9, 34, 49], ({ point, rod, loft }) => {
+  sculptMatBone(r, 'head', 'neck', [0, 24, 34], [-9, 17, headPlug.from - 2], [9, 34, 49], ({ point, clear, rod, loft }) => {
     headPlug.draw(loft, pal.pearlCream);
     loft(profile, 34, 46, mouth.upper);
     // Rounded mustelid ears with warm rosy inner hollows
     for (const s of [-1, 1]) {
       rod([[s * 3.8, 27.2, 35.5, 2.2], [s * 5.6, 30.2, 35.0, 2.0], [s * 6.0, 31.6, 34.8, 1.4]], pal.snowWhite);
       box(point, s * 4, 28, 36, s * 5, 30, 36, pal.rosyEar);
-      // Ruby-amber dark eyes with crisp dark pupil glint
-      box(point, s * 3, 24, 40, s * 4, 25, 41, pal.rubyEye);
-      point(s * 4, 25, 41, pal.eyePupil(s * 4, 25, 41));
+      // Option B micro-recessed ruby-amber ferret eyes + snow eyelid shutter
+      for (let ey = 24; ey <= 27; ey++) {
+        for (let ez = 39; ez <= 42; ez++) {
+          clear(s * 4, ey, ez);
+          clear(s * 3, ey, ez);
+        }
+      }
+      for (let ey = 24; ey <= 25; ey++) {
+        for (let ez = 39; ez <= 42; ez++) {
+          point(s * 2, ey, ez, 0x0f172a);
+          const isPupil = ey === 25 && ez === 41;
+          const isGlint = ey === 25 && ez === 40;
+          const col = isGlint ? 0xffffff : isPupil ? pal.eyePupil(s * 4, ey, ez) : pal.rubyEye(s * 4, ey, ez);
+          point(s * 3, ey, ez, col, 'eye_cornea');
+          point(s * 4, ey, ez, col, 'eye_cornea');
+        }
+      }
+      for (let ez = 39; ez <= 42; ez++) {
+        point(s * 3, 26, ez, 0xe7e5e4, 'eyelid_skin');
+        point(s * 4, 26, ez, 0xe7e5e4, 'eyelid_skin');
+        point(s * 3, 27, ez, 0xe7e5e4, 'eyelid_skin');
+        point(s * 4, 27, ez, 0xe7e5e4, 'eyelid_skin');
+      }
       // Soft cheek fur tufts
       rod([[s * 4.2, 22.8, 37.5, 1.6], [s * 5.0, 22.0, 38.5, 1.3]], pal.pearlCream);
     }
@@ -372,6 +448,8 @@ export const ASSET_ENTRY = Object.freeze({
   availableActions: AVAILABLE_ACTIONS,
   motionProfile: MOTION_PROFILE,
   motionFit: makeMotionFit(),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   buildVisual,
   createInstance,
   build,

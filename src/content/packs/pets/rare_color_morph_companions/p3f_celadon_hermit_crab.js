@@ -52,9 +52,26 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Compound',
+  nocturnalDilate: false,
+  nightGlow: 0.14,
+  moodTint: Object.freeze([0.16, 0.24, 0.28]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.035, 0.042, 0.042], max: [-0.014, 0.056, 0.056] }, center: [-0.0245, 0.049, 0.049], facing: [0, 0, 1], voxelSize: 0.007, pupilShape: 'Compound', irisHex: '#161c24', eyelidHex: '#e86c36', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.021, 0.042, 0.042], max: [0.042, 0.056, 0.056] }, center: [0.0315, 0.049, 0.049], facing: [0, 0, 1], voxelSize: 0.007, pupilShape: 'Compound', irisHex: '#161c24', eyelidHex: '#e86c36', nocturnal: false },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'crustacean_arachnid',
-  strideHz: 2.15,
+  anatomicalPreset: 'heavy',
+  attackStyle: 'spider_fang_stab',
+  intelligenceTier: 'Instinct',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  strideHz: 1.92,
   sway: 0.055,
   lateral: 0.048,
   counter: 0.042,
@@ -129,22 +146,22 @@ export const JOINT_LIMITS = Object.freeze({
   arm_L: jointLimits('arm_L', false, { rx: [-0.6, 0.55], ry: [-0.5, 0.55], rz: [-0.45, 0.45] }),
   arm_R: jointLimits('arm_R', false, { rx: [-0.6, 0.55], ry: [-0.55, 0.5], rz: [-0.45, 0.45] }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.55, 0.55], ry: [-0.45, 0.45], rz: [-0.4, 0.4] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.7, 0.5], ry: [-0.25, 0.25], rz: [-0.35, 0.35] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.7, 0], ry: [-0.25, 0.25], rz: [-0.35, 0.35] }),
   leg_FL_paw: jointLimits('leg_FL_paw', false, { rx: [-0.45, 0.45], ry: [-0.2, 0.2], rz: [-0.25, 0.25] }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.55, 0.55], ry: [-0.45, 0.45], rz: [-0.4, 0.4] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.7, 0.5], ry: [-0.25, 0.25], rz: [-0.35, 0.35] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.7, 0], ry: [-0.25, 0.25], rz: [-0.35, 0.35] }),
   leg_FR_paw: jointLimits('leg_FR_paw', false, { rx: [-0.45, 0.45], ry: [-0.2, 0.2], rz: [-0.25, 0.25] }),
   leg_ML_upper: jointLimits('leg_ML_upper', false, { rx: [-0.55, 0.55], ry: [-0.45, 0.45], rz: [-0.4, 0.4] }),
-  leg_ML_lower: jointLimits('leg_ML_lower', false, { rx: [-0.7, 0.5], ry: [-0.25, 0.25], rz: [-0.35, 0.35] }),
+  leg_ML_lower: jointLimits('leg_ML_lower', false, { rx: [-0.7, 0], ry: [-0.25, 0.25], rz: [-0.35, 0.35] }),
   leg_ML_paw: jointLimits('leg_ML_paw', false, { rx: [-0.45, 0.45], ry: [-0.2, 0.2], rz: [-0.25, 0.25] }),
   leg_MR_upper: jointLimits('leg_MR_upper', false, { rx: [-0.55, 0.55], ry: [-0.45, 0.45], rz: [-0.4, 0.4] }),
-  leg_MR_lower: jointLimits('leg_MR_lower', false, { rx: [-0.7, 0.5], ry: [-0.25, 0.25], rz: [-0.35, 0.35] }),
+  leg_MR_lower: jointLimits('leg_MR_lower', false, { rx: [-0.7, 0], ry: [-0.25, 0.25], rz: [-0.35, 0.35] }),
   leg_MR_paw: jointLimits('leg_MR_paw', false, { rx: [-0.45, 0.45], ry: [-0.2, 0.2], rz: [-0.25, 0.25] }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.55, 0.55], ry: [-0.45, 0.45], rz: [-0.4, 0.4] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.7, 0.5], ry: [-0.25, 0.25], rz: [-0.35, 0.35] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.7, 0], ry: [-0.25, 0.25], rz: [-0.35, 0.35] }),
   leg_BL_paw: jointLimits('leg_BL_paw', false, { rx: [-0.45, 0.45], ry: [-0.2, 0.2], rz: [-0.25, 0.25] }),
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.55, 0.55], ry: [-0.45, 0.45], rz: [-0.4, 0.4] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.7, 0.5], ry: [-0.25, 0.25], rz: [-0.35, 0.35] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.7, 0], ry: [-0.25, 0.25], rz: [-0.35, 0.35] }),
   leg_BR_paw: jointLimits('leg_BR_paw', false, { rx: [-0.45, 0.45], ry: [-0.2, 0.2], rz: [-0.25, 0.25] }),
 });
 
@@ -202,6 +219,9 @@ function createMaterialPart(rigHandle) {
       const point = (x, y, z, color, mat = 1) => {
         if (color) g.set(x - a, y - b, z - c, color, mat);
       };
+      const clear = (x, y, z) => {
+        g.clear(x - a, y - b, z - c);
+      };
       const rod = (nodes, color, mat = 1) => {
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
@@ -222,7 +242,7 @@ function createMaterialPart(rigHandle) {
           }
         }
       };
-      draw({ point, rod, loft });
+      draw({ point, clear, rod, loft });
     });
   };
 }
@@ -326,7 +346,7 @@ export function buildVisual(ctx = {}) {
   });
 
   // 3. HEAD: Anterior carapace shield, banded orange-white eyestalks & sweeping antennae
-  partMat('head', 'torso', [0, 10, 8], [-12, 5, 6], [12, 20, 24], ({ point, loft }) => {
+  partMat('head', 'torso', [0, 10, 8], [-12, 5, 6], [12, 20, 24], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeCrabBody(x, y, z, 0));
     loft(CRAB_PROFILE, 8, 15, (x, y, z, v, u, depth) => {
       if (z >= 10) {
@@ -347,11 +367,35 @@ export function buildVisual(ctx = {}) {
         const ez = 13 + (h >= 2 ? 1 : 0);
         point(ex, ey, ez, h % 2 === 0 ? PAL.stalkOrange : PAL.stalkWhite);
       }
-      // Glossy dark compound eye bulb atop eyestalk
-      fillBox(point, s * 4 - 1, 16, 13, s * 4 + 1, 18, 15, (x, y, z) => {
-        if (y === 18 && z === 15 && x === s * 4) return PAL.eyeGlint;
-        return PAL.eyeDark;
-      });
+      // Option B recessed living compound eye atop eyestalk (cleared first)
+      for (let ex = s * 4 - 1; ex <= s * 4 + 1; ex++) {
+        for (let ey = 16; ey <= 19; ey++) {
+          for (let ez = 13; ez <= 16; ez++) clear(ex, ey, ez);
+        }
+      }
+      // Solid dark backing behind eye cornea
+      for (let ex = s * 4 - 1; ex <= s * 4 + 1; ex++) {
+        for (let ey = 16; ey <= 18; ey++) {
+          point(ex, ey, 13, 0x0b0e14);
+        }
+      }
+      // Layered orthogonal eye_cornea (iris, dark pupil, bright glint)
+      for (let ex = s * 4 - 1; ex <= s * 4 + 1; ex++) {
+        for (let ey = 16; ey <= 17; ey++) {
+          for (let ez = 14; ez <= 15; ez++) {
+            const isPupil = ex === s * 4 && ey === 17 && ez === 15;
+            const isGlint = ex === s * 4 + s && ey === 17 && ez === 15;
+            point(ex, ey, ez, isGlint ? PAL.eyeGlint : (isPupil ? 0x080a0f : PAL.eyeDark), 'eye_cornea');
+          }
+        }
+      }
+      // Upper eyelid shutter rim + 1-voxel brow overhang
+      for (let ex = s * 4 - 1; ex <= s * 4 + 1; ex++) {
+        point(ex, 18, 14, PAL.stalkOrange, 'eyelid_skin');
+        point(ex, 18, 15, PAL.stalkOrange, 'eyelid_skin');
+        point(ex, 19, 14, PAL.stalkWhite, 'eyelid_skin');
+        point(ex, 19, 15, PAL.stalkWhite, 'eyelid_skin');
+      }
       // Slender sweeping crimson-orange antennae curving outward-forward
       for (let k = 1; k <= 8; k++) {
         const ax = Math.round(s * (3 + k * 0.95));
@@ -529,6 +573,8 @@ export const ASSET_ENTRY = Object.freeze({
   craftTier: MASTER,
   voxelSizeMeters: VOXEL_SIZE,
   tags: Object.freeze(['pet', 'rare_morph', 'hermit_crab', 'celadon_porcelain', 'crustacean']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

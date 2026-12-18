@@ -154,7 +154,7 @@ export const atomicSpec = Object.freeze({
       socket: 'hamper_front',
       at: Object.freeze([-0.14, CAVITY_FLOOR_Y, 0.02]),
       rotation: Object.freeze([0, 0, 0, 1]),
-      accepts: Object.freeze(['baked_bread', 'baguette', 'round_loaf', 'pastry_roll', 'wheat_sheaf']),
+      accepts: Object.freeze(['baked_bread', 'baguette', 'round_loaf', 'pastry_roll', 'wheat_sheaf', 'bread', 'pastry', 'loaf', 'herb_bundle']),
       clearanceM: Object.freeze([0.24, 0.36, 0.3]),
     }),
     Object.freeze({
@@ -163,7 +163,7 @@ export const atomicSpec = Object.freeze({
       socket: 'hamper_front',
       at: Object.freeze([0.14, CAVITY_FLOOR_Y, 0.02]),
       rotation: Object.freeze([0, 0, 0, 1]),
-      accepts: Object.freeze(['baked_bread', 'baguette', 'round_loaf', 'pastry_roll', 'wheat_sheaf']),
+      accepts: Object.freeze(['baked_bread', 'baguette', 'round_loaf', 'pastry_roll', 'wheat_sheaf', 'bread', 'pastry', 'loaf', 'herb_bundle']),
       clearanceM: Object.freeze([0.24, 0.36, 0.3]),
     }),
     Object.freeze({
@@ -172,7 +172,7 @@ export const atomicSpec = Object.freeze({
       socket: 'hamper_front',
       at: Object.freeze([0, RIM_TOP_Y, 0.19]),
       rotation: Object.freeze([0, 0, 0, 1]),
-      accepts: Object.freeze(['bakery_tongs', 'jam_jar', 'linen_cloth', 'price_tag']),
+      accepts: Object.freeze(['bakery_tongs', 'jam_jar', 'linen_cloth', 'price_tag', 'cup', 'mug', 'small_prop']),
       clearanceM: Object.freeze([0.42, 0.22, 0.14]),
     }),
     Object.freeze({

@@ -53,6 +53,18 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: 0.24,
+  moodTint: Object.freeze([0.91, 0.58, 0.13]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.04245, 0.0085, 0.0595], max: [-0.03395, 0.0255, 0.085] }, center: [-0.0382, 0.017, 0.07225], facing: [-1, 0, 0], voxelSize: 0.0085, pupilShape: 'Round', irisHex: '#e89422', eyelidHex: '#383024', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.04255, 0.0085, 0.0595], max: [0.05105, 0.0255, 0.085] }, center: [0.0468, 0.017, 0.07225], facing: [1, 0, 0], voxelSize: 0.0085, pupilShape: 'Round', irisHex: '#e89422', eyelidHex: '#383024', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
   strideHz: 1.15,
@@ -69,6 +81,11 @@ export const MOTION_PROFILE = Object.freeze({
   strike: 0.12,
   recovery: 0.34,
   availableActions: AVAILABLE_ACTIONS,
+  anatomicalPreset: 'gel',
+  attackStyle: 'tongue_snap',
+  intelligenceTier: 'Instinct',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 // Python-patterned deep-pool snakehead palette (never 0)
@@ -187,6 +204,7 @@ function createMaterialPart(rigHandle) {
     const dims = lo.map((n, i) => hi[i] - n + 1);
     rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
       const point = (x, y, z, color, mat = 1) => {
         if (color) g.set(x - a, y - b, z - c, color, mat);
       };
@@ -210,7 +228,7 @@ function createMaterialPart(rigHandle) {
           }
         }
       };
-      draw({ point, rod, loft });
+      draw({ point, clear, rod, loft });
     });
   };
 }
@@ -285,7 +303,9 @@ export function buildVisual(ctx = {}) {
   });
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE, 'aquatic', normalizedCtx, {
-    motionProfile: MOTION_PROFILE,
+    eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  motionProfile: MOTION_PROFILE,
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
@@ -321,7 +341,7 @@ export function buildVisual(ctx = {}) {
   });
 
   // 2. HEAD: Flattened snake-like predatory skull, amber eyes & sharp upper teeth
-  partMat('head', 'torso', [0, 10, 22], [-9, 6, 19], [9, 19, 40], ({ point, loft }) => {
+  partMat('head', 'torso', [0, 10, 22], [-9, 6, 19], [9, 19, 40], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeSnakehead(x, y, z, 0));
     loft(SNAKEHEAD_PROFILE, 22, 38, (x, y, z, v, u, depth) => {
       if (z >= 27) {
@@ -335,13 +355,31 @@ export function buildVisual(ctx = {}) {
 
     mouth.dentition({ point }, true);
 
-    // Predatory amber-orange snakehead eyes perched high on flattened brow + tubular nostrils
+    // Option B micro-recessed amber-orange snakehead eyes perched on flattened brow
     for (const s of [-1, 1]) {
-      fillBox(point, s * 5 - 1, 11, 29, s * 5 + 1, 13, 31, (x, y, z) => {
-        if (y === 13 && z === 31 && x === s * 5) return PAL.eyeGlint;
-        if (y === 12 && z === 30) return PAL.eyePupil;
-        return [PAL.eyeAmber, 'iridescent_scale'];
-      });
+      for (let ey = 11; ey <= 14; ey++) {
+        for (let ez = 29; ez <= 32; ez++) {
+          clear(s * 7, ey, ez);
+          clear(s * 6, ey, ez);
+          point(s * 4, ey, ez, 0x161210);
+        }
+      }
+      for (let ez = 29; ez <= 32; ez++) {
+        point(s * 6, 15, ez, PAL.umberDeep);
+        point(s * 5, 15, ez, PAL.umberDeep);
+        point(s * 6, 13, ez, PAL.umberMid, 'eyelid_skin');
+        point(s * 6, 14, ez, PAL.umberMid, 'eyelid_skin');
+        point(s * 5, 13, ez, PAL.umberMid, 'eyelid_skin');
+        point(s * 5, 14, ez, PAL.umberMid, 'eyelid_skin');
+      }
+      for (let ey = 11; ey <= 12; ey++) {
+        for (let ez = 29; ez <= 31; ez++) {
+          const isPupil = ey === 12 && ez === 30;
+          const isGlint = ey === 12 && ez === 31;
+          const col = isPupil ? PAL.eyePupil : isGlint ? PAL.eyeGlint : PAL.eyeAmber;
+          point(s * 5, ey, ez, col, 'eye_cornea');
+        }
+      }
       // Tubular anterior sensory nostrils near snout tip
       point(s * 2, 12, 36, PAL.umberDeep);
     }

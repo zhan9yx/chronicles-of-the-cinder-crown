@@ -55,22 +55,44 @@ export const availableActions = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.24,
+  moodTint: Object.freeze([0.96, 0.75, 0.22]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.18, 0.072, 0.18], max: [-0.144, 0.144, 0.252] }, center: [-0.162, 0.108, 0.216], facing: [-1, 0, 0], voxelSize: 0.036, pupilShape: 'Round', irisHex: '#f5be38', eyelidHex: '#1e4d54', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.18, 0.072, 0.18], max: [0.216, 0.144, 0.252] }, center: [0.198, 0.108, 0.216], facing: [1, 0, 0], voxelSize: 0.036, pupilShape: 'Round', irisHex: '#f5be38', eyelidHex: '#1e4d54', nocturnal: false },
+]);
+
+export const INTELLIGENCE_TIER = 'Low';
+export const ATTACK_STYLE = 'canid_lunge_bite';
+export const EMERGENT_ACTIONS = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
-  idle: 'prowl',
+  idle: 'guard',
   strideHz: 0.92,
   tailLag: 0.68,
-  sway: 0.08,
-  lateral: 0.018,
-  counter: 0.05,
+  sway: 0.0005,
+  lateral: 0.0003,
+  counter: 0.0005,
   crestLag: 0.28,
   breathHz: 0.34,
-  breath: 0.010,
+  breath: 0.003,
   curiosity: 0.12,
   jawOpen: 0.54,
   windup: 0.46,
   strike: 0.18,
   recovery: 0.50,
+  anatomicalPreset: 'heavy',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
   availableActions,
 });
 
@@ -121,16 +143,16 @@ const SEATURTLE_JOINT_LIMITS = Object.freeze({
   head: jointLimits('head', false, { rx: [-0.32, 0.30], ry: [-0.42, 0.42], rz: [-0.18, 0.18], bend: 0.44 }),
   jaw: jointLimits('jaw', false, { rx: [-0.04, 0.60], ry: [-0.04, 0.04], rz: [-0.04, 0.04], bend: 0.60 }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.52, 0.52], ry: [-0.34, 0.34], rz: [-0.42, 0.42], bend: 0.56 }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.48, 0.36], ry: [-0.24, 0.24], rz: [-0.26, 0.26], bend: 0.48 }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.48], ry: [-0.24, 0.24], rz: [-0.26, 0.26], bend: 0.48 }),
   flipper_FL: jointLimits('flipper_FL', false, { rx: [-0.30, 0.34], ry: [-0.24, 0.24], rz: [-0.24, 0.24], bend: 0.34 }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.52, 0.52], ry: [-0.34, 0.34], rz: [-0.42, 0.42], bend: 0.56 }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.48, 0.36], ry: [-0.24, 0.24], rz: [-0.26, 0.26], bend: 0.48 }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.48], ry: [-0.24, 0.24], rz: [-0.26, 0.26], bend: 0.48 }),
   flipper_FR: jointLimits('flipper_FR', false, { rx: [-0.30, 0.34], ry: [-0.24, 0.24], rz: [-0.24, 0.24], bend: 0.34 }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.50, 0.50], ry: [-0.30, 0.30], rz: [-0.36, 0.36], bend: 0.52 }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.36, 0.48], ry: [-0.22, 0.22], rz: [-0.24, 0.24], bend: 0.48 }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 0.48], ry: [-0.22, 0.22], rz: [-0.24, 0.24], bend: 0.48 }),
   flipper_BL: jointLimits('flipper_BL', false, { rx: [-0.28, 0.32], ry: [-0.22, 0.22], rz: [-0.22, 0.22], bend: 0.32 }),
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.50, 0.50], ry: [-0.30, 0.30], rz: [-0.36, 0.36], bend: 0.52 }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.36, 0.48], ry: [-0.22, 0.22], rz: [-0.24, 0.24], bend: 0.48 }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 0.48], ry: [-0.22, 0.22], rz: [-0.24, 0.24], bend: 0.48 }),
   flipper_BR: jointLimits('flipper_BR', false, { rx: [-0.28, 0.32], ry: [-0.22, 0.22], rz: [-0.22, 0.22], bend: 0.32 }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.20, 0.22], ry: [-0.38, 0.38], rz: [-0.16, 0.16], bend: 0.40 }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.22, 0.24], ry: [-0.44, 0.44], rz: [-0.18, 0.18], bend: 0.46 }),
@@ -374,8 +396,51 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  // 5. HEAD (heavy armored beaked sea-turtle head with sea-gold eyes)
-  part('head', 'spine_3', [0, 13, 26], [-9, 8, 21], [9, 21, 40], (draw) => {
+
+function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const point = (x, y, z, color, mat = 1) => {
+      if (color != null) g.set(x - a, y - b, z - c, color, mat);
+    };
+    const rod = (nodes, color, mat = 1) => {
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+    };
+    const loft = (profile, from, to, colorFn, mat = 1) => {
+      const z0 = Math.min(from, to);
+      const z1 = Math.max(from, to);
+      for (let z = z0; z <= z1; z++) {
+        const [cy, rx, ry] = profile(z);
+        const m = Math.ceil(rx);
+        const n = Math.ceil(ry);
+        for (let dy = -n; dy <= n; dy++) {
+          for (let dx = -m; dx <= m; dx++) {
+            const x = dx;
+            const y = Math.round(cy) + dy;
+            const d = Math.hypot(dx / Math.max(0.5, rx), dy / Math.max(0.5, ry));
+            if (d > 1) continue;
+            const res = typeof colorFn === 'function' ? colorFn(x, y, z, dy / Math.max(0.5, ry), dx / Math.max(0.5, rx), 1 - d) : colorFn;
+            if (res == null) continue;
+            if (Array.isArray(res)) g.set(x - a, y - b, z - c, res[0], res[1] ?? mat);
+            else g.set(x - a, y - b, z - c, res, mat);
+          }
+        }
+      }
+    };
+    draw({ point, rod, loft, clear });
+  });
+}
+
+  // 5. HEAD (heavy armored beaked sea-turtle head with Option B sea-gold eyes)
+  sculptBoneWithMat(model, 'head', 'spine_3', [0, 13, 26], [-9, 8, 21], [9, 21, 40], (draw) => {
     plugHead.draw(draw.loft, PAL.abyssTealDark);
     draw.loft(seaturtleProfile, 26, 37, mouth.upper);
     mouth.dentition(draw, true);
@@ -389,10 +454,17 @@ export function buildVisual(ctx = {}) {
         ],
         PAL.seaTealLight,
       );
-      // Sea-gold marine eyes
-      draw.point(s * 5, 15, 31, PAL.eyeGold);
-      draw.point(s * 5, 15, 32, PAL.eyePupil);
-      draw.point(s * 5, 16, 31, PAL.eyeGold);
+      // Option B micro-recessed sea-gold marine eyes (eye_cornea) + supraorbital eyelid shutter (eyelid_skin)
+      for (const dz of [31, 32]) {
+        for (const dy of [15, 16]) {
+          draw.clear(s * 6, dy, dz);
+          draw.point(s * 4, dy, dz, PAL.eyePupil, 1);
+          const col = (dy === 15 && dz === 32) ? PAL.eyePupil : PAL.eyeGold;
+          draw.point(s * 5, dy, dz, col, 'eye_cornea');
+        }
+        draw.point(s * 5, 17, dz, PAL.seaTealLight, 'eyelid_skin');
+        draw.point(s * 6, 17, dz, PAL.seaTealLight, 'eyelid_skin');
+      }
     }
     // Heavy hooked keratinous sea-turtle upper beak
     draw.rod(
@@ -580,6 +652,11 @@ export const ASSET_ENTRY = Object.freeze({
   rigCategory: 'aquatic',
   sizeTier: 'colossal_megafauna',
   voxelSizeMeters: VOXEL_SIZE_M,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
   availableActions,
   motionProfile,
   motionFit,

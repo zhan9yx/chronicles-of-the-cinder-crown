@@ -7,7 +7,6 @@
  * Pure deterministic hard-voxel module. Zero side effects at module top-level.
  */
 
-import { Vector3, Quaternion, Euler } from 'three';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
@@ -160,7 +159,7 @@ export const atomicSpec = Object.freeze({
             socket: 'sock_dummy_weapon_rack',
             at: Object.freeze([wx(82), wy(16), wz(48)]),
             clearanceM: Object.freeze([0.36, 0.28, 0.34]),
-            accepts: Object.freeze(['sword', 'dagger', 'whetstone']),
+            accepts: Object.freeze(['sword', 'dagger', 'whetstone', 'tool', 'small_prop']),
         }),
         Object.freeze({
             id: 'control_dummy_sparring_arms',
@@ -254,11 +253,11 @@ function attachCenteredArmsChild(parentHandle, nodeName, childGrid, worldPos, wo
     const node = {
         name: nodeName,
         isBone: true,
-        position: new Vector3(worldPos[0], worldPos[1], worldPos[2]),
+        position: { x: worldPos[0], y: worldPos[1], z: worldPos[2] },
         pivot: [worldPivot[0], worldPivot[1], worldPivot[2]],
-        rotation: new Euler(0, 0, 0),
-        quaternion: new Quaternion(),
-        scale: new Vector3(1, 1, 1),
+        rotation: { x: 0, y: 0, z: 0 },
+        quaternion: { x: 0, y: 0, z: 0, w: 1 },
+        scale: { x: 1, y: 1, z: 1 },
         buffers,
         children: [],
     };

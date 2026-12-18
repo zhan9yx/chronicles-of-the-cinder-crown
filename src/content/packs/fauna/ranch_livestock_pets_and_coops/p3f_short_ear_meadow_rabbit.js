@@ -45,7 +45,63 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: 0.16,
+  moodTint: Object.freeze([0.36, 0.25, 0.18]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.056, 0.008, 0.04], max: [-0.04, 0.024, 0.064] }, center: [-0.048, 0.016, 0.052], facing: [-1, 0, 0], voxelSize: 0.008, pupilShape: 'Round', irisHex: '#3b2314', eyelidHex: '#c8a986', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.048, 0.008, 0.04], max: [0.064, 0.024, 0.064] }, center: [0.056, 0.016, 0.052], facing: [1, 0, 0], voxelSize: 0.008, pupilShape: 'Round', irisHex: '#3b2314', eyelidHex: '#c8a986', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'canid',
+  intelligenceTier: 'Low',
+  attackStyle: 'hoof_kick',
+  emergentActions: Object.freeze(['doze', 'sleep', 'groom_face', 'graze', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   idle: 'graze',
   hearing: 'hare',
@@ -128,14 +184,14 @@ const RABBIT_JOINT_LIMITS = Object.freeze({
   tail_1: jointLimits('tail', true, { rx: [-0.35, 0.40], ry: [-0.35, 0.35], rz: [-0.25, 0.25] }),
   leg_FL_upper: jointLimits('shoulder', true, { rx: [-0.75, 0.75], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
   leg_FR_upper: jointLimits('shoulder', true, { rx: [-0.75, 0.75], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
-  leg_FL_lower: jointLimits('elbow', true, { rx: [-0.65, 0.85], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  leg_FR_lower: jointLimits('elbow', true, { rx: [-0.65, 0.85], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_FL_lower: jointLimits('elbow', true, { rx: [-0.65, 0], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_FR_lower: jointLimits('elbow', true, { rx: [-0.65, 0], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
   leg_FL_foot: jointLimits('ankle', true, { rx: [-0.45, 0.45], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
   leg_FR_foot: jointLimits('ankle', true, { rx: [-0.45, 0.45], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
   leg_BL_upper: jointLimits('hip', true, { rx: [-0.85, 0.85], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
   leg_BR_upper: jointLimits('hip', true, { rx: [-0.85, 0.85], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
-  leg_BL_lower: jointLimits('knee', true, { rx: [-0.85, 0.90], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  leg_BR_lower: jointLimits('knee', true, { rx: [-0.85, 0.90], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_BL_lower: jointLimits('knee', true, { rx: [-0.85, 0], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_BR_lower: jointLimits('knee', true, { rx: [-0.85, 0], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
   leg_BL_foot: jointLimits('ankle', true, { rx: [-0.55, 0.55], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
   leg_BR_foot: jointLimits('ankle', true, { rx: [-0.55, 0.55], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
 });
@@ -303,7 +359,7 @@ export function buildShortEarMeadowRabbitRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. HEAD: Rounded dome cranium, chubby cream cheeks, bright eyes, pink nose & tucked oralSculpt upper muzzle
-  part('head', 'neck_0', [0, 26, 16], [-10, 20, 14], [10, 35, 32], (draw) => {
+  sculptMatBone(kernel, 'head', 'neck_0', [0, 26, 16], [-10, 20, 14], [10, 35, 32], (draw) => {
     plugHead.draw(draw.loft, PAL.fawnCoat);
     draw.loft(HEAD_PROFILE, 16, 30, shadeUpperHead);
 
@@ -318,13 +374,30 @@ export function buildShortEarMeadowRabbitRig(id = ASSET_ID, ctx = {}) {
       );
     }
 
-    // Bright dark eyes with subtle cream lower rim & white catchlight
+    // Option B micro-recessed bright rabbit eyes + upper eyelid shutter
     for (const s of [-1, 1]) {
-      const ex = s * 6;
-      fillBox(draw, ex, 27, 21, ex + s, 29, 23, (x, y, z) => (
-        z === 23 && y === 29 ? PAL.eyeGlint : PAL.eyeDark
-      ));
-      draw.point(ex, 26, 22, PAL.creamBelly);
+      for (let ey = 27; ey <= 30; ey++) {
+        for (let ez = 21; ez <= 24; ez++) {
+          draw.clear(s * 7, ey, ez);
+          draw.clear(s * 6, ey, ez);
+        }
+      }
+      for (let ey = 27; ey <= 28; ey++) {
+        for (let ez = 21; ez <= 23; ez++) {
+          draw.point(s * 5, ey, ez, 0x0f172a);
+          const isGlint = ey === 28 && ez === 23;
+          const col = isGlint ? PAL.eyeGlint : PAL.eyeDark;
+          draw.point(s * 6, ey, ez, col, 'eye_cornea');
+          draw.point(s * 7, ey, ez, col, 'eye_cornea');
+        }
+      }
+      for (let ez = 21; ez <= 23; ez++) {
+        draw.point(s * 6, 29, ez, 0xc8a986, 'eyelid_skin');
+        draw.point(s * 7, 29, ez, 0xc8a986, 'eyelid_skin');
+        draw.point(s * 6, 30, ez, 0xc8a986, 'eyelid_skin');
+        draw.point(s * 7, 30, ez, 0xc8a986, 'eyelid_skin');
+      }
+      draw.point(s * 6, 26, 22, PAL.creamBelly);
     }
 
     // Soft pink Y-shaped rabbit nose at snout tip & cream whisker pads
@@ -570,6 +643,8 @@ export const ASSET_ENTRY = Object.freeze({
   }),
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   polymorphicInstance: RABBIT_ARCHETYPE_INSTANCE,
   buildVisual,

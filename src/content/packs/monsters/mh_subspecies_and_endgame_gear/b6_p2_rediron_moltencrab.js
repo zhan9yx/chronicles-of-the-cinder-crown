@@ -56,7 +56,63 @@ export const availableActions = Object.freeze([
   'death',
 ]);
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Compound',
+  nocturnalDilate: true,
+  nightGlow: 0.56,
+  moodTint: Object.freeze([0.99, 0.72, 0.16]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.308, 0.264, 0.264], max: [-0.176, 0.352, 0.352] }, center: [-0.242, 0.308, 0.308], facing: [0, 0, 1], voxelSize: 0.044, pupilShape: 'Compound', irisHex: '#f59e0b', eyelidHex: '#3f2e2b', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.22, 0.264, 0.264], max: [0.352, 0.352, 0.352] }, center: [0.286, 0.308, 0.308], facing: [0, 0, 1], voxelSize: 0.044, pupilShape: 'Compound', irisHex: '#f59e0b', eyelidHex: '#3f2e2b', nocturnal: true },
+]);
+
 export const motionProfile = Object.freeze({
+  anatomicalPreset: 'heavy',
+  intelligenceTier: 'Instinct',
+  attackStyle: 'spider_fang_stab',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'crustacean_arachnid',
   idle: 'guard',
   strideHz: 1.32,
@@ -415,11 +471,10 @@ export function buildVisual(ctx = {}) {
   });
 
   // --- ARMORED CRAB ROSTRUM & MAXILLIPED ORAL SCULPT (head, jaw) ---
-  part('head', 'torso', [0, 12.0, 16], [-12, 6, 12], [12, 22, 28], (draw) => {
+  sculptMatBone(model, 'head', 'torso', [0, 12.0, 16], [-12, 6, 12], [12, 22, 28], (draw) => {
     plugHead.draw(draw.loft, PAL.SLAG_DARK);
     draw.loft(CRAB_PROFILE, 16, 26, mouth.upper);
     mouth.dentition(draw, true);
-    mouth.condyle(draw);
     // Twin stalked glowing hydrothermal eyes & serrated brow horns
     for (const side of [-1, 1]) {
       draw.rod(
@@ -429,9 +484,27 @@ export function buildVisual(ctx = {}) {
         ],
         PAL.IRON_DARK
       );
-      draw.point(Math.round(side * 6.0), 19, 23, PAL.MAGMA_WHITE);
-      draw.point(Math.round(side * 6.0), 19, 22, PAL.MAGMA_GOLD);
-      draw.point(Math.round(side * 6.0), 18, 23, PAL.SLAG_DARK);
+      // Option B stalked glowing hydrothermal compound eyes + iron upper hood
+      for (let ey = 18; ey <= 21; ey++) {
+        for (let ex = 5; ex <= 7; ex++) {
+          for (let ez = 22; ez <= 24; ez++) draw.clear(side * ex, ey, ez);
+        }
+      }
+      for (let ey = 18; ey <= 19; ey++) {
+        for (let ex = 5; ex <= 7; ex++) {
+          draw.point(side * ex, ey, 21, PAL.SLAG_DARK);
+          const isGlint = ey === 19 && ex === 6;
+          const col = isGlint ? PAL.MAGMA_WHITE : PAL.MAGMA_GOLD;
+          draw.point(side * ex, ey, 22, col, 'eye_cornea');
+          draw.point(side * ex, ey, 23, col, 'eye_cornea');
+        }
+      }
+      for (let ex = 5; ex <= 7; ex++) {
+        draw.point(side * ex, 20, 22, 0x3f2e2b, 'eyelid_skin');
+        draw.point(side * ex, 20, 23, 0x3f2e2b, 'eyelid_skin');
+        draw.point(side * ex, 21, 22, 0x3f2e2b, 'eyelid_skin');
+        draw.point(side * ex, 21, 23, 0x3f2e2b, 'eyelid_skin');
+      }
       // Frontal rostrum iron spikes
       draw.rod(
         [
@@ -633,6 +706,8 @@ export const ASSET_ENTRY = Object.freeze({
   availableActions,
   motionProfile,
   motionFit,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   buildVisual,
   build,
   createInstance,

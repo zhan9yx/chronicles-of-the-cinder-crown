@@ -85,7 +85,62 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Heavy Contact Fit & Action Contracts
  * ========================================================================== */
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Compound',
+  nocturnalDilate: true,
+  nightGlow: 0.62,
+  moodTint: Object.freeze([0.98, 0.80, 0.08]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'C', bone: 'head', bounds: { min: [-0.12, -0.04, 0.52], max: [0.16, 0.2, 0.68] }, center: [0.02, 0.08, 0.6], facing: [0, 0, 1], voxelSize: 0.04, pupilShape: 'Compound', irisHex: '#facc15', eyelidHex: '#334155', nocturnal: true },
+]);
+
 export const PRISM_MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'heavy',
+  intelligenceTier: 'Medium',
+  attackStyle: 'horn_butt',
+  emergentActions: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 0.96,
@@ -439,13 +494,14 @@ export function buildVisual(ctx = {}) {
   // 2. HEAD: Cyclopean Monocular Compound Eye, Towering 3-Pronged Prism Horn & Upper Jaw
   // --------------------------------------------------------------------------
   const headPlug = loftSocketPlug(PRISM_SECTIONS, 16, -1, 0.26, 4);
-  part(
+  sculptMatBone(
+    rigHandle,
     'head',
     'torso',
     [0, 26, 16],
     [evenLo(-12), evenLo(16), evenLo(headPlug.from - 2)],
     [12, 49, 40],
-    ({ loft, point }) => {
+    ({ loft, point, clear }) => {
       headPlug.draw(loft, PAL.underCore);
       // Solid cranial throat seal behind jaw hinge before oral carving
       fillEllipsoid(point, 0, 23.5, 17.0, 7.6, 6.6, 4.2, () => PAL.throat);
@@ -461,28 +517,39 @@ export function buildVisual(ctx = {}) {
       // Armored forehead brow socket housing the giant centered monocular compound eye
       fillEllipsoid(point, 0, 29.2, 28.2, 4.6, 3.8, 2.6, (x, y) => (y >= 26 ? PAL.armorDeep : null));
 
-      // Giant glowing faceted golden-amber monocular compound eye (centered at x = 0)
-      for (let y = 25; y <= 32; y++) {
+      // Option B micro-recessed giant cyclopean compound eye (clear -> backing -> cornea -> eyelid shutter)
+      for (let y = 25; y <= 33; y++) {
         for (let x = -4; x <= 4; x++) {
-          const r2 = (x * x) / 13.5 + ((y - 28.4) * (y - 28.4)) / 11.5;
+          for (let z = 29; z <= 32; z++) clear(x, y, z);
+        }
+      }
+      for (let y = 25; y <= 30; y++) {
+        for (let x = -4; x <= 4; x++) {
+          const r2 = (x * x) / 13.5 + ((y - 28.0) * (y - 28.0)) / 10.5;
           if (r2 <= 1.0) {
-            const zFront = Math.round(29.8 + Math.sqrt(Math.max(0, 1 - r2)) * 2.2);
+            point(x, y, 28, 0x0f172a);
+            const zFront = Math.round(29.6 + Math.sqrt(Math.max(0, 1 - r2)) * 2.0);
             let col = PAL.eyeGold;
             if (r2 > 0.72) col = PAL.eyeAmber;
             else if (((Math.abs(x) + Math.abs(y)) & 1) === 0) col = PAL.eyePale;
-            // Vertical dark crystalline slit core pupil
-            if (Math.abs(x) <= 0 && Math.abs(y - 28.4) <= 2.1) {
-              col = PAL.eyePupil;
-            }
+            if (Math.abs(x) <= 0 && Math.abs(y - 28.0) <= 2.0) col = PAL.eyePupil;
             for (let z = 29; z <= zFront; z++) {
-              point(x, y, z, col);
+              point(x, y, z, col, 'eye_cornea');
             }
           }
         }
       }
-      // Sharp specular glint on upper-left of the compound cyclops lens
-      point(-1, 30, 32, PAL.eyeGlint);
-      point(-2, 30, 31, PAL.eyeGlint);
+      point(-1, 29, 31, PAL.eyeGlint, 'eye_cornea');
+      point(-2, 29, 31, PAL.eyeGlint, 'eye_cornea');
+      // Heavy armored upper sliding voxel eyelid shutter across brow rim
+      for (let y = 31; y <= 32; y++) {
+        for (let x = -4; x <= 4; x++) {
+          if (x * x <= 14) {
+            point(x, y, 30, 0x334155, 'eyelid_skin');
+            point(x, y, 31, 0x334155, 'eyelid_skin');
+          }
+        }
+      }
 
       // Towering 3-pronged faceted cyan-violet refraction prism horn above the cyclops eye
       stampPrismCrystal(
@@ -531,7 +598,6 @@ export function buildVisual(ctx = {}) {
     [evenLo(-11), evenLo(12), evenLo(14)],
     [11, 28, 38],
     ({ loft, point, rod }) => {
-      mouth.condyle({ rod });
       loft(PRISM_SECTIONS, jawHinge[2], 36, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -693,6 +759,8 @@ export const ASSET_ENTRY = Object.freeze({
   surfacePaint: paint,
   motionProfile: PRISM_MOTION_PROFILE,
   motionFit: PRISM_MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: PRISM_AVAILABLE_ACTIONS,
   buildVisual,
   createInstance(ctx = {}) {

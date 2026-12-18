@@ -27,17 +27,39 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: 0.18,
+  moodTint: Object.freeze([0.48, 0.27, 0.12]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.05, 0.01, 0.05], max: [-0.04, 0.04, 0.09] }, center: [-0.045, 0.025, 0.07], facing: [-1, 0, 0], voxelSize: 0.01, pupilShape: 'Round', irisHex: '#7a441e', eyelidHex: '#8d5a34', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.05, 0.01, 0.05], max: [0.06, 0.04, 0.09] }, center: [0.055, 0.025, 0.07], facing: [1, 0, 0], voxelSize: 0.01, pupilShape: 'Round', irisHex: '#7a441e', eyelidHex: '#8d5a34', nocturnal: true },
+]);
+
+export const INTELLIGENCE_TIER = 'Medium';
+export const ATTACK_STYLE = 'canid_lunge_bite';
+export const EMERGENT_ACTIONS = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   hearing: 'hound',
   idle: 'prowl',
-  strideHz: 2.15,
+  strideHz: 1.95,
   sway: 0.036,
   stanceRoll: 0.022,
   bob: 0.014,
   headBob: 0.035,
   earTwitch: 0.34,
   jawOpen: 0.38,
+  anatomicalPreset: 'canid',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
   availableActions: AVAILABLE_ACTIONS,
 });
 
@@ -326,8 +348,51 @@ function buildShortLegHoundRig(id = ASSET_ID, ctx = {}) {
     fillBox(draw, -1, 18, 19, 1, 20, 21, PAL.brassBright);
   });
 
-  // 3. HEAD (continuous loft with oralSculpt upper cavity, tracking nose, expressive eyes, pet_head crown)
-  part('head', 'neck_0', [0, 29, 22], [-10, 22, 15], [10, 38, 40], (draw) => {
+
+function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const point = (x, y, z, color, mat = 1) => {
+      if (color != null) g.set(x - a, y - b, z - c, color, mat);
+    };
+    const rod = (nodes, color, mat = 1) => {
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+    };
+    const loft = (profile, from, to, colorFn, mat = 1) => {
+      const z0 = Math.min(from, to);
+      const z1 = Math.max(from, to);
+      for (let z = z0; z <= z1; z++) {
+        const [cy, rx, ry] = profile(z);
+        const m = Math.ceil(rx);
+        const n = Math.ceil(ry);
+        for (let dy = -n; dy <= n; dy++) {
+          for (let dx = -m; dx <= m; dx++) {
+            const x = dx;
+            const y = Math.round(cy) + dy;
+            const d = Math.hypot(dx / Math.max(0.5, rx), dy / Math.max(0.5, ry));
+            if (d > 1) continue;
+            const res = typeof colorFn === 'function' ? colorFn(x, y, z, dy / Math.max(0.5, ry), dx / Math.max(0.5, rx), 1 - d) : colorFn;
+            if (res == null) continue;
+            if (Array.isArray(res)) g.set(x - a, y - b, z - c, res[0], res[1] ?? mat);
+            else g.set(x - a, y - b, z - c, res, mat);
+          }
+        }
+      }
+    };
+    draw({ point, rod, loft, clear });
+  });
+}
+
+  // 3. HEAD (continuous loft with oralSculpt upper cavity, tracking nose, Option B living eyes, pet_head crown)
+  sculptBoneWithMat(kernel, 'head', 'neck_0', [0, 29, 22], [-10, 22, 15], [10, 38, 40], (draw) => {
     plugNeckHead.draw(draw.loft, PAL.tanShade);
     draw.loft(head, 19, 39, mouth.upper);
     mouth.dentition(draw, true);
@@ -335,15 +400,21 @@ function buildShortLegHoundRig(id = ASSET_ID, ctx = {}) {
     // Wet sculpted nose leather at snout tip
     fillEllipsoid(draw, 0, 28, 38, 2.4, 1.9, 1.9, PAL.nose);
 
-    // Expressive dark hound eyes with sclera glint & tan eyebrows
+    // Option B micro-recessed hound eyes (eye_cornea) + sliding upper eyelid shutter (eyelid_skin) + brow ridge
     for (const side of [-1, 1]) {
-      fillBox(draw, side * 5 - 1, 30, 27, side * 5 + 1, 32, 30, (x, y, z) => {
-        if (z === 30 && y === 31 && x === side * 5) return PAL.eyeDark;
-        if (z === 30 && y === 31) return PAL.sclera;
-        return PAL.eyeIris;
-      });
-      // Soft golden eyebrow dot
-      fillBox(draw, side * 4, 33, 28, side * 5, 33, 30, PAL.tanLight);
+      for (let z = 27; z <= 30; z++) {
+        for (let y = 30; y <= 32; y++) {
+          draw.clear(side * 6, y, z);
+          draw.point(side * 4, y, z, PAL.eyeDark, 1);
+          const col = (z === 30 && y === 31) ? PAL.sclera : (z === 29 && y === 31) ? PAL.eyeDark : PAL.eyeIris;
+          draw.point(side * 5, y, z, col, 'eye_cornea');
+        }
+        draw.point(side * 5, 33, z, PAL.tanLight, 'eyelid_skin');
+        draw.point(side * 6, 33, z, PAL.tanLight, 'eyelid_skin');
+      }
+      for (let z = 28; z <= 30; z++) {
+        draw.point(side * 5, 34, z, PAL.tanShade, 1);
+      }
     }
   });
 
@@ -351,7 +422,6 @@ function buildShortLegHoundRig(id = ASSET_ID, ctx = {}) {
   part('jaw', 'head', [0, 26, 25], [-7, 21, 23], [7, 29, 39], (draw) => {
     draw.loft(head, 24, 38, mouth.lower);
     mouth.dentition(draw, false);
-    mouth.condyle(draw);
   });
 
   // 5. EARS (ear_L and ear_R: independent velvety hound ears for hearing: 'hound' alert twitching)
@@ -537,6 +607,11 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'short_leg_hound',
   }),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,

@@ -12,7 +12,6 @@
  * - Sculpted spiral conch-shell soft-glow artisan desk lamp (`emissive_glow` + `emissive_rune`) visible from front, back, and side night angles
  */
 
-import { Vector3, Quaternion, Euler } from 'three';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
@@ -174,7 +173,7 @@ export const atomicSpec = Object.freeze({
             socket: 'sock_inlay_bench_slab',
             at: Object.freeze([wx(50), wy(52), wz(31)]),
             clearanceM: Object.freeze([0.54, 0.3, 0.36]),
-            accepts: Object.freeze(['obsidian_slab', 'pearl_shell', 'inlay_amulet']),
+            accepts: Object.freeze(['obsidian_slab', 'pearl_shell', 'inlay_amulet', 'pearl', 'shell_bowl', 'tool', 'pendant']),
         }),
         Object.freeze({
             id: 'control_grinding_wheel',
@@ -270,11 +269,11 @@ function attachKineticChild(handle, nodeName, subGrid, worldPos, pivotLocal, lod
         isBone: true,
         type: 'Group',
         name: nodeName,
-        position: new Vector3(px, py, pz),
+        position: { x: px, y: py, z: pz },
         pivot: Object.freeze([...pivotLocal]),
-        rotation: new Euler(0, 0, 0),
-        quaternion: new Quaternion(0, 0, 0, 1),
-        scale: new Vector3(1, 1, 1),
+        rotation: { x: 0, y: 0, z: 0 },
+        quaternion: { x: 0, y: 0, z: 0, w: 1 },
+        scale: { x: 1, y: 1, z: 1 },
         buffers,
         children: [],
         userData: Object.freeze({

@@ -80,7 +80,57 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Sprawling Plantigrade Fit & Action Contracts
  * ========================================================================== */
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      if (mat !== undefined) g.set(x - a, y - b, z - c, color, mat);
+      else g.set(x - a, y - b, z - c, color);
+    };
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.5,
+  moodTint: Object.freeze([0.75, 0.95, 0.39]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.168, 0.096, 0.168], max: [-0.144, 0.168, 0.24] }, center: [-0.156, 0.132, 0.204], facing: [-1, 0, 0], voxelSize: 0.024, pupilShape: 'VerticalSlit', irisHex: '#bef264', eyelidHex: '#262932', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.168, 0.096, 0.168], max: [0.192, 0.168, 0.24] }, center: [0.18, 0.132, 0.204], facing: [1, 0, 0], voxelSize: 0.024, pupilShape: 'VerticalSlit', irisHex: '#bef264', eyelidHex: '#262932', nocturnal: true },
+]);
+
 export const SALAMANDER_MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'plantigrade',
+  intelligenceTier: 'Low',
+  attackStyle: 'tongue_snap',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 1.56,
@@ -114,6 +164,10 @@ export const SALAMANDER_AVAILABLE_ACTIONS = Object.freeze([
 ]);
 
 export const SALAMANDER_JOINT_LIMITS = Object.freeze({
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 1.35], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 1.35], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 1.35], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 1.35], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
   torso: jointLimits('torso', false, { rx: [-0.22, 0.22], ry: [-0.36, 0.36], rz: [-0.16, 0.16] }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.28, 0.34], ry: [-0.36, 0.36], rz: [-0.18, 0.18] }),
   head: jointLimits('head', false, { rx: [-0.34, 0.38], ry: [-0.44, 0.44], rz: [-0.2, 0.2] }),
@@ -441,13 +495,14 @@ export function buildVisual(ctx = {}) {
   // 3. HEAD: Wide Venomous Salamander Skull, Acid-Green Eyes & Fanged Upper Jaw
   // --------------------------------------------------------------------------
   const headPlug = loftSocketPlug(SALAMANDER_SECTIONS, 22, -1, 0.34, 2);
-  part(
+  sculptMatBone(
+    rigHandle,
     'head',
     'neck_0',
     [0, 20, 22],
     [evenLo(-13), evenLo(10), evenLo(Math.min(16, headPlug.from))],
     [13, 33, 43],
-    ({ point, loft, rod }) => {
+    ({ point, clear, loft, rod }) => {
       headPlug.draw(loft, PAL.skinCharcoal);
       // Solid cranial throat housing behind & below jaw hinge (zero throat leaks/tears)
       fillEllipsoid(point, 0, 18.5, 21.0, 10.2, 8.8, 7.6, (x, y, z) =>
@@ -474,13 +529,26 @@ export function buildVisual(ctx = {}) {
         );
       }
 
-      // Bulging nocturnal chartreuse-green salamander eyes with vertical slits
+      // Option B micro-recessed nocturnal chartreuse-green salamander eyes with vertical slits
       for (const s of [-1, 1]) {
-        for (let dy = 0; dy <= 2; dy++) {
-          point(s * 8, 24 + dy, 30, PAL.eyeAcid);
-          point(s * 8, 24 + dy, 31, dy === 1 ? PAL.eyeSlit : PAL.eyeAcid);
+        for (let z = 29; z <= 31; z++) {
+          for (let y = 24; y <= 26; y++) {
+            clear(s * 8, y, z);
+            clear(s * 9, y, z);
+            point(s * 6, y, z, PAL.eyeSlit);
+          }
         }
-        point(s * 8, 26, 31, PAL.eyeGlint);
+        for (let dy = 0; dy <= 2; dy++) {
+          point(s * 7, 24 + dy, 29, PAL.eyeAcid, 'eye_cornea');
+          point(s * 7, 24 + dy, 30, PAL.eyeSlit, 'eye_cornea');
+          point(s * 7, 24 + dy, 31, PAL.eyeAcid, 'eye_cornea');
+        }
+        point(s * 7, 26, 31, PAL.eyeGlint, 'eye_cornea');
+        for (let z = 29; z <= 31; z++) {
+          point(s * 7, 27, z, PAL.skinCharcoal, 'eyelid_skin');
+          point(s * 8, 27, z, PAL.skinCharcoal, 'eyelid_skin');
+          point(s * 8, 28, z, PAL.skinCharcoal);
+        }
       }
     }
   );
@@ -495,7 +563,6 @@ export function buildVisual(ctx = {}) {
     [evenLo(-11), evenLo(10), evenLo(16)],
     [11, 24, 42],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
       loft(SALAMANDER_SECTIONS, jawHinge[2], 40, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -624,6 +691,10 @@ export const ASSET_ENTRY = Object.freeze({
     'poison_gland',
     'creature_v3_2',
   ]),
+  motionProfile: SALAMANDER_MOTION_PROFILE,
+  motionFit: SALAMANDER_MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   buildVisual,
   createInstance,
 });

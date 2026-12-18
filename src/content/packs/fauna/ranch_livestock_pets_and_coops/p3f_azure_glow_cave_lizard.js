@@ -26,10 +26,66 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.52,
+  moodTint: Object.freeze([0.38, 0.88, 0.98]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.04495, 0, 0.02255], max: [-0.02245, 0.015, 0.04505] }, center: [-0.0337, 0.0075, 0.0338], facing: [-1, 0, 0], voxelSize: 0.0075, pupilShape: 'VerticalSlit', irisHex: '#38bdf8', eyelidHex: '#1e3a8a', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.03005, 0, 0.02255], max: [0.05255, 0.015, 0.04505] }, center: [0.0413, 0.0075, 0.0338], facing: [1, 0, 0], voxelSize: 0.0075, pupilShape: 'VerticalSlit', irisHex: '#38bdf8', eyelidHex: '#1e3a8a', nocturnal: true },
+]);
+
 const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'plantigrade',
+  intelligenceTier: 'Low',
+  attackStyle: 'tail_whip',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   idle: 'guard',
-  strideHz: 2.15,
+  strideHz: 1.95,
   breathHz: 0.44,
   breath: 0.015,
   sway: 0.078,
@@ -126,13 +182,13 @@ function makeLimits() {
     tail_2: jointLimits('tail_2', 'y', { x: [-0.45, 0.45], y: [-0.78, 0.78], z: [-0.30, 0.30] }),
     tail_3: jointLimits('tail_3', 'y', { x: [-0.45, 0.45], y: [-0.80, 0.80], z: [-0.30, 0.30] }),
     leg_FL_upper: jointLimits('leg_FL_upper', 'y', { x: [-0.55, 0.55], y: [-0.65, 0.65], z: [-0.45, 0.45] }),
-    leg_FL_lower: jointLimits('leg_FL_lower', 'z', { x: [-0.55, 0.55], y: [-0.35, 0.35], z: [-0.55, 0.55] }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.65, 0], ry: [-0.35, 0.35], rz: [-0.55, 0.55] }),
     leg_FR_upper: jointLimits('leg_FR_upper', 'y', { x: [-0.55, 0.55], y: [-0.65, 0.65], z: [-0.45, 0.45] }),
-    leg_FR_lower: jointLimits('leg_FR_lower', 'z', { x: [-0.55, 0.55], y: [-0.35, 0.35], z: [-0.55, 0.55] }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.65, 0], ry: [-0.35, 0.35], rz: [-0.55, 0.55] }),
     leg_BL_upper: jointLimits('leg_BL_upper', 'y', { x: [-0.55, 0.55], y: [-0.65, 0.65], z: [-0.45, 0.45] }),
-    leg_BL_lower: jointLimits('leg_BL_lower', 'z', { x: [-0.55, 0.55], y: [-0.35, 0.35], z: [-0.55, 0.55] }),
+    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.65, 0], ry: [-0.35, 0.35], rz: [-0.55, 0.55] }),
     leg_BR_upper: jointLimits('leg_BR_upper', 'y', { x: [-0.55, 0.55], y: [-0.65, 0.65], z: [-0.45, 0.45] }),
-    leg_BR_lower: jointLimits('leg_BR_lower', 'z', { x: [-0.55, 0.55], y: [-0.35, 0.35], z: [-0.55, 0.55] }),
+    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.65, 0], ry: [-0.35, 0.35], rz: [-0.55, 0.55] }),
   };
 }
 
@@ -293,15 +349,39 @@ export function buildVisual(ctx = {}) {
 
   // 4. Head (triangular lizard skull, OralSculpt upper mouth, glowing cyan-gold eyes & brow crest)
   const headPlug = loftSocketPlug(profile, 22, -1, 0.20, 2);
-  part('head', 'neck', [0, 15, 22], [-8, 9, headPlug.from - 2], [8, 23, 36], ops => {
-    const { point, loft } = ops;
+  sculptMatBone(r, 'head', 'neck', [0, 15, 22], [-8, 9, headPlug.from - 2], [8, 23, 36], ops => {
+    const { point, clear, loft } = ops;
     loft(profile, 22, 34, mouth.upper);
     headPlug.draw(loft, pal.slateDark);
     mouth.dentition(ops, true);
-    // Glowing cyan-gold subterranean eyes & azure brow ridges
+    // Option B micro-recessed cyan-gold subterranean eyes & azure brow ridges
     for (const side of [-1, 1]) {
-      box(point, side * 4, 15, 25, side * 6, 17, 27, pal.eyeGoldCyan);
-      box(point, side * 3, 18, 23, side * 5, 19, 27, pal.azureDeep);
+      for (let ey = 15; ey <= 18; ey++) {
+        for (let ez = 25; ez <= 28; ez++) {
+          clear(side * 6, ey, ez);
+          clear(side * 5, ey, ez);
+          clear(side * 4, ey, ez);
+        }
+      }
+      for (let ey = 15; ey <= 16; ey++) {
+        for (let ez = 25; ez <= 27; ez++) {
+          point(side * 3, ey, ez, 0x0f172a);
+          const isPupil = ez === 26;
+          const isGlint = ey === 16 && ez === 27;
+          const col = isGlint ? 0xffffff : isPupil ? 0x09090b : pal.eyeGoldCyan;
+          point(side * 4, ey, ez, col, 'eye_cornea');
+          point(side * 5, ey, ez, col, 'eye_cornea');
+          point(side * 6, ey, ez, col, 'eye_cornea');
+        }
+      }
+      for (let ez = 25; ez <= 27; ez++) {
+        point(side * 4, 17, ez, 0x1e3a8a, 'eyelid_skin');
+        point(side * 5, 17, ez, 0x1e3a8a, 'eyelid_skin');
+        point(side * 6, 17, ez, 0x1e3a8a, 'eyelid_skin');
+        point(side * 4, 18, ez, 0x1e3a8a, 'eyelid_skin');
+        point(side * 5, 18, ez, 0x1e3a8a, 'eyelid_skin');
+      }
+      box(point, side * 3, 19, 23, side * 5, 19, 27, pal.azureDeep);
     }
     // Crown azure glow jewel scale
     box(point, -1, 19, 23, 1, 20, 25, pal.azureCore);
@@ -421,6 +501,9 @@ export const ASSET_ENTRY = Object.freeze({
   tags: Object.freeze(['fauna', 'pet', 'c8_ranch', 'cave_lizard', 'bioluminescent']),
   availableActions: AVAILABLE_ACTIONS,
   motionProfile: MOTION_PROFILE,
+  motionFit: Object.freeze(makeMotionFit()),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   buildVisual,
   createInstance,
   build,

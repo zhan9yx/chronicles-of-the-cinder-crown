@@ -69,10 +69,54 @@ const ORAL_TONGUE = 0xdea6ac;
  * 2. Coastal Pelagic Motion Profile, Ventral Contact Fit & Action Repertoire
  * ========================================================================== */
 
+
+function partMat(bone, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.14,
+  moodTint: Object.freeze([0.86, 0.89, 0.92]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.0304, 0.0152, 0.0532], max: [-0.0228, 0.0304, 0.0684] }, center: [-0.0266, 0.0228, 0.0608], facing: [-1, 0, 0], voxelSize: 0.0076, pupilShape: 'Round', irisHex: '#dce4ea', eyelidHex: '#3e5568', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.0304, 0.0152, 0.0532], max: [0.038, 0.0304, 0.0684] }, center: [0.0342, 0.0228, 0.0608], facing: [1, 0, 0], voxelSize: 0.0076, pupilShape: 'Round', irisHex: '#dce4ea', eyelidHex: '#3e5568', nocturnal: false },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
+  anatomicalPreset: 'aquatic',
+  intelligenceTier: 'Instinct',
+  attackStyle: 'canid_lunge_bite',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
   idle: 'coil',
-  strideHz: 2.18,
+  strideHz: 1.92,
   sway: 0.055,
   lateral: 0.018,
   counter: 0.044,
@@ -342,18 +386,29 @@ export function build(ctx = {}) {
   });
 
   // 2. Head: Streamlined Coastal Predator Skull, Silver Eyes & Upper Snout
-  add('head', 'spine_0', [0, 10, 19], [-7, 2, 16], [7, 19, 36], ({ point, loft }) => {
+  partMat(builder.bone, 'head', 'spine_0', [0, 10, 19], [-7, 2, 16], [7, 19, 36], ({ point, clear, loft }) => {
     loft(BODY_PROFILE, 19, 35, mouth.upper);
     mouth.dentition({ point }, true);
     headToS0Plug.draw(loft, BACK_STEEL_BLUE);
 
-    // Bright silvery coastal sea bass eyes with crisp dark pupils
+    // Option B micro-recessed silvery coastal sea bass eyes
     for (const sx of [-1, 1]) {
       const ex = sx * 4;
-      point(ex, 12, 26, EYE_SILVER);
-      point(ex, 13, 26, EYE_SILVER);
-      point(ex, 12, 27, EYE_PUPIL);
-      point(ex, 13, 27, EYE_SILVER);
+      for (const y of [12, 13]) {
+        for (const z of [26, 27]) {
+          clear(sx * 5, y, z);
+          clear(ex, y, z);
+          point(sx * 3, y, z, EYE_PUPIL);
+          const col = y === 12 && z === 27 ? EYE_PUPIL : y === 13 && z === 27 ? 0xfafcff : EYE_SILVER;
+          point(ex, y, z, col, 'eye_cornea');
+        }
+      }
+      for (const y of [14, 15]) {
+        for (const z of [25, 26, 27]) {
+          point(ex, y, z, 0x3e5568, 'eyelid_skin');
+          point(sx * 3, y, z, 0x3e5568, 'eyelid_skin');
+        }
+      }
       // Subtle dark opercular spot near upper gill edge
       point(sx * 6, 11, 20, SPOT_CHARCOAL(sx * 6, 11, 20));
     }
@@ -361,7 +416,6 @@ export function build(ctx = {}) {
 
   // 3. Jaw: Articulated Slightly Upturned Lower Mandible
   add('jaw', 'head', [0, 9.0, 25], [-4, 5, 24], [4, 12, 37], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
     loft(BODY_PROFILE, 25, 35, mouth.lower);
     mouth.dentition({ point }, false);
     // Signature subtly upturned lower sea bass chin tip at z = 36
@@ -624,6 +678,10 @@ export const ASSET_ENTRY = Object.freeze({
   creatureMeta: CREATURE_META,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Instinct',
+  attackStyle: 'canid_lunge_bite',
   availableActions: AVAILABLE_ACTIONS,
   createInstance,
   buildVisual,

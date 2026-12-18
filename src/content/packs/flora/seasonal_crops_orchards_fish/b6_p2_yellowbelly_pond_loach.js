@@ -39,14 +39,62 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+
+function partMat(bone, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: 0.18,
+  moodTint: Object.freeze([0.89, 0.74, 0.27]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.01655, 0.011, 0.0495], max: [-0.00555, 0.022, 0.0605] }, center: [-0.01105, 0.0165, 0.055], facing: [-1, 0, 0], voxelSize: 0.0055, pupilShape: 'Round', irisHex: '#e3bd44', eyelidHex: '#4c5436', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.01095, 0.011, 0.0495], max: [0.02195, 0.022, 0.0605] }, center: [0.01645, 0.0165, 0.055], facing: [1, 0, 0], voxelSize: 0.0055, pupilShape: 'Round', irisHex: '#e3bd44', eyelidHex: '#4c5436', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
+  anatomicalPreset: 'aquatic',
+  intelligenceTier: 'Instinct',
+  attackStyle: 'tail_whip',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
   idle: 'coil',
-  tailLag: 0.96,
-  strideHz: 2.55,
-  sway: 0.19,
-  bob: 0.014,
+  tailLag: 0.82,
+  strideHz: 1.9,
+  sway: 0.07,
+  breathHz: 0.7,
+  breath: 0.005,
   jawOpen: 0.34,
+  windup: 0.22,
+  strike: 0.12,
+  recovery: 0.28,
   availableActions: AVAILABLE_ACTIONS,
 });
 
@@ -206,16 +254,28 @@ function buildLoachRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 2. HEAD (blunt snout, small high-set golden eyes, 3 pairs of short sensory barbels, oralSculpt mouth)
-  part('head', 'spine_0', [0, 9, 20], [-7, 3, plugHead.from], [7, 15, 41], (draw) => {
+  partMat(kernel.bone, 'head', 'spine_0', [0, 9, 20], [-7, 3, plugHead.from], [7, 15, 41], (draw) => {
     plugHead.draw(draw.loft, PAL.backOlive);
     draw.loft(profile, 20, 36, mouth.upper);
 
-    // Small high-set golden-ringed eyes
+    // Option B micro-recessed high-set golden-ringed loach eyes
     for (const s of [-1, 1]) {
-      draw.point(s * 2, 11, 29, PAL.eyeGold);
-      draw.point(s * 2, 11, 30, PAL.eyeGold);
-      draw.point(s * 3, 11, 30, PAL.eyePupil);
-      draw.point(s * 3, 12, 30, PAL.eyeGlint);
+      for (const y of [11, 12]) {
+        for (const z of [29, 30]) {
+          draw.clear(s * 4, y, z);
+          draw.clear(s * 3, y, z);
+          draw.point(s * 1, y, z, PAL.eyePupil);
+          const col = y === 11 && z === 30 ? PAL.eyePupil : y === 12 && z === 30 ? PAL.eyeGlint : PAL.eyeGold;
+          draw.point(s * 2, y, z, col, 'eye_cornea');
+          draw.point(s * 3, y, z, col, 'eye_cornea');
+        }
+      }
+      for (const y of [13, 14]) {
+        for (const z of [28, 29, 30, 31]) {
+          draw.point(s * 2, y, z, 0x4c5436, 'eyelid_skin');
+          draw.point(s * 3, y, z, 0x4c5436, 'eyelid_skin');
+        }
+      }
     }
 
     // Three pairs of short sensory mud-foraging barbels around the snout & mouth corners
@@ -250,7 +310,6 @@ function buildLoachRig(id = ASSET_ID, ctx = {}) {
   // 3. JAW (articulated ventral mud-foraging lower jaw)
   part('jaw', 'head', hinge, [-4, 4, hinge[2] - 2], [4, 10, 37], (draw) => {
     draw.loft(profile, hinge[2], 35, mouth.lower);
-    mouth.condyle(draw);
     for (let z = mouth.meta.back + 1; z <= 33; z++) {
       draw.point(0, 6, z, PAL.tongue);
     }
@@ -468,6 +527,10 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Instinct',
+  attackStyle: 'tail_whip',
   polymorphicInstance: LOACH_ARCHETYPE_INSTANCE,
   buildVisual,
   createInstance,

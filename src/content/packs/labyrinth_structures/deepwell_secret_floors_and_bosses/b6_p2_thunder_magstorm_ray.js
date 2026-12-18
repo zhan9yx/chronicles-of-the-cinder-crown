@@ -63,6 +63,46 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: 0.65,
+  moodTint: Object.freeze([1.0, 0.89, 0.37]),
+});
+
+
+function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  const origin = pivot.map((v, i) => v - lo[i]);
+  rigHandle.bone(name, parent, pivot, dims, origin, (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 }
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.176, 0.022, 0.11], max: [-0.154, 0.066, 0.176] }, center: [-0.165, 0.044, 0.143], facing: [-1, 0, 0], voxelSize: 0.022, pupilShape: 'Round', irisHex: '#ffe45e', eyelidHex: '#3b5073', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.176, 0.022, 0.11], max: [0.198, 0.066, 0.176] }, center: [0.187, 0.044, 0.143], facing: [1, 0, 0], voxelSize: 0.022, pupilShape: 'Round', irisHex: '#ffe45e', eyelidHex: '#3b5073', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'guard',
@@ -79,6 +119,12 @@ export const MOTION_PROFILE = Object.freeze({
   strike: 0.14,
   recovery: 0.38,
   availableActions: AVAILABLE_ACTIONS,
+  anatomicalPreset: 'gel',
+  wingBind: 'spread',
+  attackStyle: 'tail_whip',
+  intelligenceTier: 'Low',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 const MAGSTORM_JOINT_LIMITS = Object.freeze({
@@ -106,7 +152,7 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'base',
       chain: Object.freeze(['pelvis']),
-      at: Object.freeze([0, -28 * VOXEL_SIZE, 0]),
+      at: Object.freeze([0, -36 * VOXEL_SIZE, 0]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
@@ -419,7 +465,7 @@ function buildThunderMagstormRayRig(assetId, options = {}) {
 
   // 4. Ray head (`head`, z = 20..34) with twin cephalic electro-receptor horns & glowing gold eyes
   const headPlug = loftSocketPlug(body, 21, -1, 0.3, 2);
-  part('head', 'torso', [0, 29, 21], [-14, 22, 16], [14, 38, 44], (draw) => {
+  sculptHeadWithMat(kernel, 'head', 'torso', [0, 29, 21], [-14, 22, 16], [14, 38, 44], (draw) => {
     draw.loft(body, 20, 34, mouth.upper);
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeRayHead(x, y, z, ny));
 
@@ -443,10 +489,35 @@ function buildThunderMagstormRayRig(assetId, options = {}) {
         (x, y, z, t) => (t > 0.55 ? PAL.voltCyan(x, y, z) : PAL.voltBlue(x, y, z)),
         7
       );
-      // Glowing thunder-gold eyes set on lateral brow stalks
-      draw.point(sx * 7.8, 31.6, 27.5, PAL.eyeGold);
-      draw.point(sx * 7.8, 31.6, 28.5, PAL.eyePupil);
-      draw.point(sx * 7.9, 32.2, 27.7, PAL.eyeCore);
+      // Option B recessed glowing thunder-gold eyes on natural lateral orbital brow (zero forehead piercing)
+      for (let ey = 30; ey <= 31; ey++) {
+        for (let ez = 26; ez <= 28; ez++) {
+          draw.clear(sx * 9, ey, ez);
+          draw.clear(sx * 8, ey, ez);
+        }
+      }
+      // Solid dark orbital backing strictly interior behind cornea (never pierces front forehead)
+      for (let ey = 30; ey <= 31; ey++) {
+        for (let ez = 26; ez <= 27; ez++) {
+          draw.point(sx * 6, ey, ez, 0x141e30);
+        }
+      }
+      // Layered eye_cornea (bright thunder-gold iris, dark pupil, crisp glint) visible from side & front-lateral
+      for (let ey = 30; ey <= 31; ey++) {
+        for (let ez = 26; ez <= 28; ez++) {
+          const isPupil = ey === 31 && ez === 28;
+          const isGlint = ey === 31 && ez === 27;
+          const col = isPupil ? PAL.eyePupil : isGlint ? PAL.eyeCore : PAL.eyeGold;
+          draw.point(sx * 7, ey, ez, col, 'eye_cornea');
+          draw.point(sx * 8, ey, ez, col, 'eye_cornea');
+        }
+      }
+      // Natural slate-blue eyelid shutter & 1-voxel brow ridge seamlessly matching head skin
+      for (let ez = 26; ez <= 28; ez++) {
+        draw.point(sx * 7, 32, ez, evalColor(PAL.stormMid, sx * 7, 32, ez), 'eyelid_skin');
+        draw.point(sx * 8, 32, ez, evalColor(PAL.stormBlue, sx * 8, 32, ez), 'eyelid_skin');
+        draw.point(sx * 7, 33, ez, evalColor(PAL.stormMid, sx * 7, 33, ez), 'eyelid_skin');
+      }
     }
   });
 
@@ -606,6 +677,8 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'thunder_magstorm_ray',
   }),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,

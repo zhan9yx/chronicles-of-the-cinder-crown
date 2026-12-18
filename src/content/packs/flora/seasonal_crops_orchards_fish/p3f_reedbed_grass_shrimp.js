@@ -19,20 +19,64 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+
+function partMat(bone, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Compound',
+  nocturnalDilate: false,
+  nightGlow: 0.14,
+  moodTint: Object.freeze([0.06, 0.08, 0.08]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'cephalothorax', bounds: { min: [-0.0406, 0.0116, 0.0812], max: [-0.0232, 0.029, 0.0986] }, center: [-0.0319, 0.0203, 0.0899], facing: [-1, 0, 0], voxelSize: 0.0058, pupilShape: 'Compound', irisHex: '#101414', eyelidHex: '#5c9a74', nocturnal: false },
+  { side: 'R', bone: 'cephalothorax', bounds: { min: [0.029, 0.0116, 0.0812], max: [0.0464, 0.029, 0.0986] }, center: [0.0377, 0.0203, 0.0899], facing: [1, 0, 0], voxelSize: 0.0058, pupilShape: 'Compound', irisHex: '#101414', eyelidHex: '#5c9a74', nocturnal: false },
+]);
+
 const MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
-  idle: 'prowl',
+  anatomicalPreset: 'aquatic',
+  intelligenceTier: 'Instinct',
+  attackStyle: 'tail_whip',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  idle: 'coil',
   strideHz: 1.55,
   breathHz: 0.50,
-  breath: 0.014,
-  sway: 0.17,
-  lateral: 0.036,
-  counter: 0.048,
-  tailLag: 0.84,
-  curiosity: 0.22,
+  breath: 0.0025,
+  sway: 0.05,
+  lateral: 0.016,
+  counter: 0.032,
+  tailLag: 0.80,
+  curiosity: 0.18,
   windup: 0.20,
   strike: 0.13,
-  recovery: 0.36,
+  recovery: 0.32,
 });
 
 const SPECIAL_MATERIAL_CHANNELS = Object.freeze({
@@ -131,7 +175,7 @@ function makeMotionFit() {
     version: 1,
     preset: 'gel',
     contacts: [
-      { id: 'base', chain: ['cephalothorax'], at: [0, -16 * vs, 0], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'base', chain: ['cephalothorax'], at: [0, -17 * vs, 0], up: [0, 1, 0], forward: [0, 0, 1] },
     ],
     anchors: [
       { id: 'rostrum_tip', bone: 'cephalothorax', at: [0, 3 * vs, 25 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
@@ -191,6 +235,10 @@ function applyGrassShrimpMotion(n, t, clip) {
     const leg = n[legs[i]];
     if (!leg) continue;
     leg.rotation.x += 0.20 * Math.sin(t * paddleFreq + i * 0.85);
+  }
+
+  if (n.cephalothorax && n.cephalothorax.position && n.cephalothorax.pivotLocal && n.cephalothorax.position.y < n.cephalothorax.pivotLocal.y - 0.018) {
+    n.cephalothorax.position.y = n.cephalothorax.pivotLocal.y - 0.018;
   }
 
   // Subtle foraging maxilliped movement
@@ -256,7 +304,7 @@ export function buildVisual(ctx = {}) {
 
   // 1. Cephalothorax (thin translucent reed-green carapace, finely serrated rostrum, glossy black stalked eyes)
   const cephaloBackPlug = loftSocketPlug(profile, 2, -1, 0.22, 2);
-  part('cephalothorax', 'root', [0, 17, 12], [-10, 10, cephaloBackPlug.from - 2], [10, 27, 42], ({ point, rod, loft }) => {
+  partMat(r.bone, 'cephalothorax', 'root', [0, 17, 12], [-10, 10, cephaloBackPlug.from - 2], [10, 27, 42], ({ point, clear, rod, loft }) => {
     loft(profile, 2, 21, reedShell);
     cephaloBackPlug.draw(loft, pal.jadeShell);
     loft(profile, 20, 32, mouth.upper);
@@ -265,11 +313,24 @@ export function buildVisual(ctx = {}) {
     for (let z = 24; z <= 37; z += 2) {
       point(0, Math.round(21.4 + (z - 24) * 0.22), z, pal.reedStripe(0, 22, z));
     }
-    // Glossy black stalked compound eyes with pale highlight
+    // Option B micro-recessed stalked compound shrimp eyes with dorsal orbital hood
     for (const s of [-1, 1]) {
-      rod([[s * 3.0, 19.2, 23.5, 1.1], [s * 5.6, 20.6, 26.5, 1.1]], pal.reedStripe);
-      box(point, s * 5, 19, 26, s * 7, 21, 28, pal.eyeBlack);
-      point(s * 6, 21, 28, pal.eyeGlint(s * 6, 21, 28));
+      rod([[s * 3.0, 19.2, 23.5, 1.1], [s * 5.6, 20.2, 26.5, 1.1]], pal.reedStripe);
+      for (const dx of [5, 6, 7]) {
+        for (const y of [19, 20, 21]) {
+          for (const z of [26, 27, 28]) {
+            clear(s * dx, y, z);
+            if (z === 28 && dx === 6 && y === 20) continue;
+            const col = z === 28 && y === 21 && dx === 6 ? 0xecfff2 : 0x101414;
+            point(s * dx, y, z, col, 'eye_cornea');
+          }
+        }
+        for (const y of [22, 23]) {
+          for (const z of [26, 27, 28]) {
+            point(s * dx, y, z, 0x5c9a74, 'eyelid_skin');
+          }
+        }
+      }
     }
   });
 
@@ -382,6 +443,15 @@ export function buildVisual(ctx = {}) {
   }
 
   const out = r.complete();
+  const baseShrimpAnimate = out.animate.bind(out);
+  out.animate = (t, clip = 'idle', params) => {
+    const res = baseShrimpAnimate(t, clip, params);
+    const c = out.joints?.cephalothorax;
+    if (c && c.position && c.pivotLocal && c.position.y < c.pivotLocal.y - 0.018) {
+      c.position.y = c.pivotLocal.y - 0.018;
+    }
+    return res;
+  };
   out.specialMaterialChannels = SPECIAL_MATERIAL_CHANNELS;
   return out;
 }
@@ -410,6 +480,11 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSize: VOXEL_SIZE,
   availableActions: AVAILABLE_ACTIONS,
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Instinct',
+  attackStyle: 'tail_whip',
   specialMaterialChannels: SPECIAL_MATERIAL_CHANNELS,
   buildVisual,
   createInstance,

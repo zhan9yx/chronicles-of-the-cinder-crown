@@ -7,7 +7,15 @@
  * Pure deterministic hard-voxel module. Zero side effects at module top-level.
  */
 
-import { Vector3, Quaternion, Euler } from 'three';
+function _vec3(x = 0, y = 0, z = 0) {
+  return { x, y, z, set(nx, ny, nz) { this.x = nx; this.y = ny; this.z = nz; return this; }, clone() { return _vec3(this.x, this.y, this.z); } };
+}
+function _euler(x = 0, y = 0, z = 0, order = 'XYZ') {
+  return { x, y, z, order, set(nx, ny, nz, no = this.order) { this.x = nx; this.y = ny; this.z = nz; this.order = no; return this; }, clone() { return _euler(this.x, this.y, this.z, this.order); } };
+}
+function _quat(x = 0, y = 0, z = 0, w = 1) {
+  return { x, y, z, w, set(nx, ny, nz, nw) { this.x = nx; this.y = ny; this.z = nz; this.w = nw; return this; }, clone() { return _quat(this.x, this.y, this.z, this.w); } };
+}
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
@@ -348,11 +356,11 @@ function attachSwayingLanternChild(parentHandle, nodeName, subGrid, worldPivot, 
         isBone: true,
         type: 'Group',
         name: nodeName,
-        position: new Vector3(px, py, pz),
+        position: _vec3(px, py, pz),
         pivot: Object.freeze([px, py, pz]),
-        rotation: new Euler(0, 0, 0),
-        quaternion: new Quaternion(0, 0, 0, 1),
-        scale: new Vector3(1, 1, 1),
+        rotation: _euler(0, 0, 0),
+        quaternion: _quat(0, 0, 0, 1),
+        scale: _vec3(1, 1, 1),
         buffers,
         children: [],
     };

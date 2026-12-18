@@ -128,7 +128,7 @@ export const atomicSpec = Object.freeze({
       at: Object.freeze([-0.368, SOCKET_FLOOR_Y, 0.096]),
       rotation: Object.freeze([0, 0, 0, 1]),
       accepts: Object.freeze(['polearm', 'halberd', 'spear', 'lance', 'warhammer', 'battleaxe', 'banner_staff']),
-      clearanceM: Object.freeze([0.22, 1.85, 0.24]),
+      clearanceM: Object.freeze([0.36, 1.86, 0.24]),
     }),
     Object.freeze({
       id: 'display_polearm_slot_2',
@@ -137,7 +137,7 @@ export const atomicSpec = Object.freeze({
       at: Object.freeze([-0.128, SOCKET_FLOOR_Y, 0.096]),
       rotation: Object.freeze([0, 0, 0, 1]),
       accepts: Object.freeze(['polearm', 'halberd', 'spear', 'lance', 'warhammer', 'battleaxe', 'banner_staff']),
-      clearanceM: Object.freeze([0.22, 1.85, 0.24]),
+      clearanceM: Object.freeze([0.36, 1.86, 0.24]),
     }),
     Object.freeze({
       id: 'display_polearm_slot_3',
@@ -146,7 +146,7 @@ export const atomicSpec = Object.freeze({
       at: Object.freeze([0.128, SOCKET_FLOOR_Y, 0.096]),
       rotation: Object.freeze([0, 0, 0, 1]),
       accepts: Object.freeze(['polearm', 'halberd', 'spear', 'lance', 'warhammer', 'battleaxe', 'banner_staff']),
-      clearanceM: Object.freeze([0.22, 1.85, 0.24]),
+      clearanceM: Object.freeze([0.36, 1.86, 0.24]),
     }),
     Object.freeze({
       id: 'display_polearm_slot_4',
@@ -155,7 +155,7 @@ export const atomicSpec = Object.freeze({
       at: Object.freeze([0.368, SOCKET_FLOOR_Y, 0.096]),
       rotation: Object.freeze([0, 0, 0, 1]),
       accepts: Object.freeze(['polearm', 'halberd', 'spear', 'lance', 'warhammer', 'battleaxe', 'banner_staff']),
-      clearanceM: Object.freeze([0.22, 1.85, 0.24]),
+      clearanceM: Object.freeze([0.36, 1.86, 0.24]),
     }),
     Object.freeze({
       id: 'storage_armory_rack',

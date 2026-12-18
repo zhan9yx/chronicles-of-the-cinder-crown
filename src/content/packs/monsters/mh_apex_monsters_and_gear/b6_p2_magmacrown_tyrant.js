@@ -59,6 +59,46 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.55,
+  moodTint: Object.freeze([0.98, 0.80, 0.08]),
+});
+
+
+function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  const origin = pivot.map((v, i) => v - lo[i]);
+  rigHandle.bone(name, parent, pivot, dims, origin, (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 }
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.21, 0.03, 0.27], max: [-0.18, 0.09, 0.36] }, center: [-0.195, 0.06, 0.315], facing: [-1, 0, 0], voxelSize: 0.03, pupilShape: 'VerticalSlit', irisHex: '#facc15', eyelidHex: '#262228', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.21, 0.03, 0.27], max: [0.24, 0.09, 0.36] }, center: [0.225, 0.06, 0.315], facing: [1, 0, 0], voxelSize: 0.03, pupilShape: 'VerticalSlit', irisHex: '#facc15', eyelidHex: '#262228', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
   idle: 'guard',
@@ -75,6 +115,11 @@ export const MOTION_PROFILE = Object.freeze({
   strike: 0.16,
   recovery: 0.44,
   availableActions: AVAILABLE_ACTIONS,
+  anatomicalPreset: 'digitigrade_biped',
+  attackStyle: 'canid_lunge_bite',
+  intelligenceTier: 'Medium',
+  emergentActions: Object.freeze(['doze', 'sleep', 'tantrum']),
+  eyeProfile: EYE_PROFILE,
 });
 
 const TYRANT_JOINT_LIMITS = Object.freeze({
@@ -92,7 +137,7 @@ const TYRANT_JOINT_LIMITS = Object.freeze({
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'digitigrade_biped',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -372,7 +417,7 @@ function buildMagmacrownTyrantRig(assetId, options = {}) {
 
   // 5. Colossal tyrant skull, 3-pronged molten-gold horn crown & upper flame jaw
   const headPlug = loftSocketPlug(head, 24, -1, 0.32, 2);
-  part('head', 'neck_0', [0, 39, 25], [-16, 26, 20], [16, 62, 52], (draw) => {
+  sculptHeadWithMat(kernel, 'head', 'neck_0', [0, 39, 25], [-16, 26, 20], [16, 62, 52], (draw) => {
     draw.loft(head, 23, 48, mouth.upper);
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeSkullHide(x, y, z, ny));
 
@@ -382,11 +427,31 @@ function buildMagmacrownTyrantRig(assetId, options = {}) {
     // Flanking twin swept molten-gold brow horns
     for (const sx of [-1, 1]) {
       paintMagmaSpine(draw, [sx * 5.2, 44.6, 30.2], [sx * 12.6, 55.2, 20.6], 2.3, true);
-      // Heavy overhanging basalt brow & blazing golden tyrant eyes
+      // Heavy overhanging basalt brow & Option B recessed blazing golden tyrant eyes
       fillEllipsoid(draw, sx * 7.2, 43.2, 34.4, 2.2, 1.8, 3.8, PAL.basaltBlack);
-      draw.point(sx * 7.4, 41.2, 35.0, PAL.eyeGold);
-      draw.point(sx * 7.4, 41.2, 36.2, PAL.eyePupil);
-      draw.point(sx * 7.5, 42.0, 35.2, PAL.eyeCore);
+      for (let ey = 40; ey <= 43; ey++) {
+        for (let ez = 34; ez <= 37; ez++) {
+          draw.clear(sx * 9, ey, ez);
+          draw.clear(sx * 8, ey, ez);
+          draw.point(sx * 6, ey, ez, 0x100c12);
+        }
+      }
+      for (let ez = 34; ez <= 37; ez++) {
+        draw.point(sx * 8, 44, ez, PAL.basaltBlack);
+        draw.point(sx * 7, 44, ez, PAL.basaltBlack);
+        draw.point(sx * 8, 42, ez, 0x262228, 'eyelid_skin');
+        draw.point(sx * 8, 43, ez, 0x262228, 'eyelid_skin');
+        draw.point(sx * 7, 42, ez, 0x262228, 'eyelid_skin');
+        draw.point(sx * 7, 43, ez, 0x262228, 'eyelid_skin');
+      }
+      for (let ey = 40; ey <= 41; ey++) {
+        for (let ez = 34; ez <= 36; ez++) {
+          const isPupil = ez === 36;
+          const isGlint = ey === 41 && ez === 35;
+          const col = isPupil ? PAL.eyePupil : isGlint ? PAL.eyeCore : PAL.eyeGold;
+          draw.point(sx * 7, ey, ez, col, 'eye_cornea');
+        }
+      }
 
       // Colossal bone-white upper tyrannosaur fangs
       for (const tz of [36.5, 40.5, 44.2]) {
@@ -548,7 +613,9 @@ function buildMagmacrownTyrantRig(assetId, options = {}) {
 export function buildVisual(options = {}) {
   return buildMagmacrownTyrantRig(ASSET_ID, {
     lodLevel: 0,
-    motionProfile: MOTION_PROFILE,
+    eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  motionProfile: MOTION_PROFILE,
     availableActions: AVAILABLE_ACTIONS,
     motionFit: MOTION_FIT,
     ...options,

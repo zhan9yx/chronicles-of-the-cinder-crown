@@ -59,8 +59,52 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+
+function partMat(bone, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: true,
+  nightGlow: 0.85,
+  moodTint: Object.freeze([0.22, 0.74, 0.97]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.33, 0.06, 0.27], max: [-0.3, 0.15, 0.39] }, center: [-0.315, 0.105, 0.33], facing: [-1, 0, 0], voxelSize: 0.03, pupilShape: 'GlowingCore', irisHex: '#38bdf8', eyelidHex: '#1a2238', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.33, 0.06, 0.27], max: [0.36, 0.15, 0.39] }, center: [0.345, 0.105, 0.33], facing: [1, 0, 0], voxelSize: 0.03, pupilShape: 'GlowingCore', irisHex: '#38bdf8', eyelidHex: '#1a2238', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
+  anatomicalPreset: 'aquatic',
+  intelligenceTier: 'Low',
+  attackStyle: 'canid_lunge_bite',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
   idle: 'prowl',
   strideHz: 0.92,
   sway: 0.16,
@@ -436,7 +480,7 @@ function buildAbyssjawLanternwhaleRig(assetId, options = {}) {
 
   // 5. Colossal abyssal whale cranium, glowing cyan eyes, dorsal lure esca & upper jaw
   const headPlug = loftSocketPlug(head, 20, -1, 0.3, 2);
-  part('head', 'torso', [0, 15, 20], [-16, 8, 16], [16, 34, 56], (draw) => {
+  partMat(kernel.bone, 'head', 'torso', [0, 15, 20], [-16, 8, 16], [16, 34, 56], (draw) => {
     draw.loft(head, 18, 52, mouth.upper);
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeHeadSkin(x, y, z, ny));
 
@@ -454,11 +498,27 @@ function buildAbyssjawLanternwhaleRig(assetId, options = {}) {
       y < 29.5 ? PAL.bioBulb(x, y, z) : PAL.bioCyan(x, y, z)
     );
 
-    // Glowing abyssal-cyan eyes & upper predatory whale fangs
+    // Option B micro-recessed glowing abyssal-cyan whale eyes & upper fangs
     for (const sx of [-1, 1]) {
-      draw.point(sx * 11.4, 17.8, 30.0, PAL.eyeCyan);
-      draw.point(sx * 11.4, 17.8, 31.2, PAL.eyePupil);
-      draw.point(sx * 11.5, 18.6, 30.2, PAL.eyeCore);
+      for (const y of [17, 18, 19]) {
+        for (const z of [29, 30, 31, 32]) {
+          draw.clear(sx * 12, y, z);
+          draw.clear(sx * 11, y, z);
+          draw.point(sx * 10, y, z, PAL.eyePupil);
+          const col = y === 18 && (z === 30 || z === 31)
+            ? PAL.eyeCore
+            : y === 17 && z === 31
+              ? PAL.eyePupil
+              : PAL.eyeCyan;
+          draw.point(sx * 11, y, z, col, 'eye_cornea');
+        }
+      }
+      for (const y of [20, 21]) {
+        for (const z of [29, 30, 31, 32]) {
+          draw.point(sx * 11, y, z, 0x1a2238, 'eyelid_skin');
+          draw.point(sx * 10, y, z, 0x1a2238, 'eyelid_skin');
+        }
+      }
 
       for (const tz of [31.0, 36.0, 41.0, 46.0]) {
         const fx = sx * (tz < 38 ? 8.2 : tz < 43 ? 6.8 : 4.8);
@@ -614,6 +674,10 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Low',
+  attackStyle: 'canid_lunge_bite',
   polymorphicInstance: ABYSSJAW_LANTERNWHALE_ARCHETYPE_INSTANCE,
   buildVisual,
   createInstance,

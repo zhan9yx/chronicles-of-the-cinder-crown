@@ -55,9 +55,26 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.44,
+  moodTint: Object.freeze([0.32, 0.68, 0.98]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.04745, 0, 0.05705], max: [-0.01895, 0.019, 0.07605] }, center: [-0.0332, 0.0095, 0.06655], facing: [0, 0, 1], voxelSize: 0.0095, pupilShape: 'VerticalSlit', irisHex: '#2e82e8', eyelidHex: '#8cc8f8', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.02855, 0, 0.05705], max: [0.05705, 0.019, 0.07605] }, center: [0.0428, 0.0095, 0.06655], facing: [0, 0, 1], voxelSize: 0.0095, pupilShape: 'VerticalSlit', irisHex: '#2e82e8', eyelidHex: '#8cc8f8', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
-  strideHz: 2.28,
+  anatomicalPreset: 'canid',
+  attackStyle: 'canid_lunge_bite',
+  intelligenceTier: 'High',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
+  strideHz: 1.92,
   sway: 0.044,
   lateral: 0.028,
   counter: 0.048,
@@ -198,6 +215,9 @@ function createMaterialPart(rigHandle) {
       const point = (x, y, z, color, mat = 1) => {
         if (color) g.set(x - a, y - b, z - c, color, mat);
       };
+      const clear = (x, y, z) => {
+        g.clear(x - a, y - b, z - c);
+      };
       const rod = (nodes, color, mat = 1) => {
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
@@ -218,7 +238,7 @@ function createMaterialPart(rigHandle) {
           }
         }
       };
-      draw({ point, rod, loft });
+      draw({ point, clear, rod, loft });
     });
   };
 }
@@ -306,7 +326,7 @@ export function buildVisual(ctx = {}) {
   });
 
   // 4. HEAD: Delicate snow fox skull, frost-blue tipped cheek ruffs, sapphire eyes & pointed muzzle
-  partMat('head', 'neck_0', [0, 28, 18], [-10, 22, 15], [10, 35, 33], ({ point, loft }) => {
+  partMat('head', 'neck_0', [0, 28, 18], [-10, 22, 15], [10, 35, 33], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeSnowFoxCoat(x, y, z, 0));
     loft(SNOW_FOX_PROFILE, 18, 31, (x, y, z, v, u, depth) => {
       if (z >= 23) {
@@ -327,12 +347,36 @@ export function buildVisual(ctx = {}) {
         if (Math.abs(x) === 8 && (z === 19 || z === 23)) return null;
         return Math.abs(x) >= 7 ? [PAL.frostSky, 'iridescent_scale'] : PAL.snowPure;
       });
-      // Expressive luminous sapphire eyes with dark pupil & bright glint
-      fillBox(point, s * 4 - 1, 28, 23, s * 4 + 1, 30, 25, (x, y, z) => {
-        if (y === 30 && z === 25 && x === s * 4) return PAL.eyeGlint;
-        if (y === 29 && z === 24) return PAL.eyePupil;
-        return [y === 28 ? PAL.eyeBright : PAL.eyeSapphire, 'emissive_rune'];
-      });
+      // Option B recessed living sapphire fox eyes (cleared first)
+      for (let ex = s * 4 - 1; ex <= s * 4 + 1; ex++) {
+        for (let ey = 28; ey <= 31; ey++) {
+          for (let ez = 23; ez <= 26; ez++) clear(ex, ey, ez);
+        }
+      }
+      // Solid dark orbital backing
+      for (let ex = s * 4 - 1; ex <= s * 4 + 1; ex++) {
+        for (let ey = 28; ey <= 29; ey++) {
+          point(ex, ey, 23, 0x0a1220);
+        }
+      }
+      // Layered orthogonal eye_cornea (sapphire iris, dark pupil, bright glint)
+      for (let ex = s * 4 - 1; ex <= s * 4 + 1; ex++) {
+        for (let ey = 28; ey <= 29; ey++) {
+          for (let ez = 24; ez <= 25; ez++) {
+            const isGlint = ey === 29 && ez === 25 && ex === s * 4 + s;
+            const isPupil = ey === 29 && ez === 25 && ex === s * 4;
+            const col = isGlint ? PAL.eyeGlint : (isPupil ? PAL.eyePupil : (ey === 28 ? PAL.eyeBright : PAL.eyeSapphire));
+            point(ex, ey, ez, col, 'eye_cornea');
+          }
+        }
+      }
+      // Upper eyelid shutter rim + 1-voxel snow-white brow ridge
+      for (let ex = s * 4 - 1; ex <= s * 4 + 1; ex++) {
+        point(ex, 30, 24, PAL.frostSky, 'eyelid_skin');
+        point(ex, 30, 25, PAL.frostSky, 'eyelid_skin');
+        point(ex, 31, 24, PAL.snowPure, 'eyelid_skin');
+        point(ex, 31, 25, PAL.snowPure, 'eyelid_skin');
+      }
     }
   });
 
@@ -497,6 +541,8 @@ export const ASSET_ENTRY = Object.freeze({
   craftTier: MASTER,
   voxelSizeMeters: VOXEL_SIZE,
   tags: Object.freeze(['pet', 'rare_morph', 'snow_fox', 'frostblue', 'companion']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

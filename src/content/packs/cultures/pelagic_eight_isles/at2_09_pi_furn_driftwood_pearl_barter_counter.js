@@ -182,7 +182,7 @@ export const atomicSpec = {
       id: 'pearl_velvet_display',
       kind: 'display',
       socket: 'customer_front',
-      accepts: ['sea_pearl', 'coral_branch', 'shell_necklace', 'nacre_charm'],
+      accepts: ['sea_pearl', 'coral_branch', 'shell_necklace', 'nacre_charm', 'pearl', 'red_coral', 'shell_bowl'],
       clearanceM: [0.82, 0.34, 0.36],
       at: [toLocalX(41), toLocalY(50), toLocalZ(26)],
     },
@@ -190,7 +190,7 @@ export const atomicSpec = {
       id: 'weighing_pad_surface',
       kind: 'surface',
       socket: 'merchant_rear',
-      accepts: ['pearl_scale', 'coin_pouch', 'barter_ledger', 'sea_pearl'],
+      accepts: ['pearl_scale', 'coin_pouch', 'barter_ledger', 'sea_pearl', 'ledger', 'ledger_book', 'pearl', 'shell_bowl'],
       clearanceM: [0.58, 0.42, 0.36],
       at: [toLocalX(88), toLocalY(51), toLocalZ(26)],
     },
@@ -454,7 +454,6 @@ export function build(id = entryId, ctx = {}) {
       rotation: [0, 0, 0],
       size: [1.88, 0.24],
       color: spec.palette.lagoonCloth,
-      trimColor: spec.palette.coralCream,
     },
     {
       id: 'west_canopy_net_drape',
@@ -463,7 +462,6 @@ export function build(id = entryId, ctx = {}) {
       rotation: [0, 0, 0],
       size: [0.28, 0.72],
       color: spec.palette.ropeHemp,
-      trimColor: spec.palette.nacreTeal,
     },
     {
       id: 'east_canopy_net_drape',
@@ -472,7 +470,6 @@ export function build(id = entryId, ctx = {}) {
       rotation: [0, 0, 0],
       size: [0.28, 0.72],
       color: spec.palette.ropeHemp,
-      trimColor: spec.palette.nacreTeal,
     },
   ];
 

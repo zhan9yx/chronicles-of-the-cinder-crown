@@ -27,7 +27,57 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      if (mat !== undefined) g.set(x - a, y - b, z - c, color, mat);
+      else g.set(x - a, y - b, z - c, color);
+    };
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: false,
+  nightGlow: 0.14,
+  moodTint: Object.freeze([0.24, 0.18, 0.14]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.105, 0, 0.126], max: [-0.084, 0.063, 0.189] }, center: [-0.0945, 0.0315, 0.1575], facing: [-1, 0, 0], voxelSize: 0.021, pupilShape: 'HorizontalRect', irisHex: '#3b2416', eyelidHex: '#2f1c12', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.105, 0, 0.126], max: [0.126, 0.063, 0.189] }, center: [0.1155, 0.0315, 0.1575], facing: [1, 0, 0], voxelSize: 0.021, pupilShape: 'HorizontalRect', irisHex: '#3b2416', eyelidHex: '#2f1c12', nocturnal: false },
+]);
+
 const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'ungulate',
+  intelligenceTier: 'Low',
+  attackStyle: 'hoof_kick',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 1.72,
@@ -346,8 +396,8 @@ export function buildVisual(ctx = {}) {
 
   // 5. Head (equine skull, riveted steel chanfron head-plate, OralSculpt upper mouth, bridle & ears)
   const headPlug = loftSocketPlug(headProfile, 34, -1, 0.20, 2);
-  part('head', 'neck_1', [0, 77, 34], [-9, 66, headPlug.from - 2], [9, 91, 56], ops => {
-    const { point, rod, loft } = ops;
+  sculptMatBone(r, 'head', 'neck_1', [0, 77, 34], [-9, 66, headPlug.from - 2], [9, 91, 56], ops => {
+    const { point, clear, rod, loft } = ops;
     loft(headProfile, 34, 54, mouth.upper);
     headPlug.draw(loft, pal.bayDark);
     mouth.dentition(ops, true);
@@ -360,7 +410,21 @@ export function buildVisual(ctx = {}) {
     for (const side of [-1, 1]) {
       rod([[side * 3.5, 82, 35, 1.5], [side * 4.2, 89, 36, 0.9]], pal.bayCoat);
       box(point, side * 3, 83, 36, side * 4, 87, 37, pal.steelPlate);
-      box(point, side * 5, 77, 40, side * 6, 79, 42, pal.eyeDark);
+      // Option B micro-recessed equine eye socket with horizontal rect pupil & sliding eyelid
+      for (let y = 77; y <= 79; y++) {
+        for (let z = 40; z <= 42; z++) {
+          clear(side * 6, y, z);
+          clear(side * 7, y, z);
+          point(side * 4, y, z, 0x100c0a);
+          const col = y === 78 ? 0x120e0c : (y === 79 && z === 42 ? 0xe8dfd0 : 0x3b2416);
+          point(side * 5, y, z, col, 'eye_cornea');
+        }
+      }
+      for (let z = 40; z <= 42; z++) {
+        point(side * 5, 80, z, pal.bayDark(side * 5, 80, z), 'eyelid_skin');
+        point(side * 6, 80, z, pal.bayDark(side * 6, 80, z), 'eyelid_skin');
+        point(side * 6, 81, z, pal.bayDark(side * 6, 81, z));
+      }
       // Bridle cheekstrap & brass bit ring
       rod([[side * 5.2, 80, 38, 0.8], [side * 4.4, 72, 48, 0.8]], pal.warLeather);
       box(point, side * 4, 70, 48, side * 5, 72, 50, pal.goldTrim);
@@ -473,6 +537,9 @@ export const ASSET_ENTRY = Object.freeze({
   combatStats: Object.freeze({ level: 5, maxHp: 68, ac: 17, speed: 10.5 }),
   availableActions: AVAILABLE_ACTIONS,
   motionProfile: MOTION_PROFILE,
+  motionFit: makeMotionFit(),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   buildVisual,
   createInstance,
   build,

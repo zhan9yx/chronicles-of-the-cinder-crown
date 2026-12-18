@@ -58,8 +58,59 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'HorizontalRect', nocturnalDilate: false, nightGlow: 0.24, moodTint: Object.freeze([0.95, 0.66, 0.11]) });
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.095, 0, 0.095], max: [-0.076, 0.038, 0.152] }, center: [-0.0855, 0.019, 0.1235], facing: [-1, 0, 0], voxelSize: 0.019, pupilShape: 'HorizontalRect', irisHex: '#f2a91b', eyelidHex: '#5f5954', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.095, 0, 0.095], max: [0.114, 0.038, 0.152] }, center: [0.1045, 0.019, 0.1235], facing: [1, 0, 0], voxelSize: 0.019, pupilShape: 'HorizontalRect', irisHex: '#f2a91b', eyelidHex: '#5f5954', nocturnal: false },
+]);
+
+function partMatOptB(boneFn, name, parent, pivot, lo, hi, draw, safeRodOffset = false) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  boneFn(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const ix = Math.round(x) - a, iy = Math.round(y) - b, iz = Math.round(z) - c;
+      if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
+      if (mat) g.set(ix, iy, iz, color, mat);
+      else g.set(ix, iy, iz, color);
+    };
+    const clear = (x, y, z) => {
+      const ix = Math.round(x) - a, iy = Math.round(y) - b, iz = Math.round(z) - c;
+      if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
+      g.clear(ix, iy, iz);
+    };
+    const rod = (nodes, color) => {
+      const colFn = safeRodOffset && typeof color === 'function'
+        ? (x, y, z) => color(x + a, y + b, z + c)
+        : color;
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color: colFn, stepsPerSeg: 44 }
+      );
+    };
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'quadruped',
+  attackStyle: 'horn_butt',
+  intelligenceTier: 'Low',
+  emergentActions: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   strideHz: 1.72,
   sway: 0.046,
   lateral: 0.028,
@@ -445,7 +496,7 @@ export function buildVisual(ctx = {}) {
   });
 
   // 4. HEAD: Broad crag ram head, golden-amber eyes, massive curling ridged bighorn spiral horns
-  part('head', 'neck_0', [0, 47, 23], [-19, 34, 12], [19, 66, 40], ({ point, loft }) => {
+  partMatOptB(rigHandle.bone, 'head', 'neck_0', [0, 47, 23], [-19, 34, 12], [19, 66, 40], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeFlameMane(x, y, z, 0));
     loft(RAM_PROFILE, 23, 38, (x, y, z, v, u, depth) => {
       if (z >= 29) {
@@ -468,13 +519,27 @@ export function buildVisual(ctx = {}) {
     point(-1, 42, 36, PAL.toothIvory);
     point(1, 42, 36, PAL.toothIvory);
 
-    // Golden-amber alpine ram eyes with crisp horizontal pupil & glint
+    // Option B locked living ram eyes at exact original coordinates (s*4..6, y=47..50, z=28..30)
     for (const s of [-1, 1]) {
-      fillBox(point, s * 5 - 1, 47, 28, s * 5 + 1, 49, 30, (x, y, z) => {
-        if (y === 49 && z === 30 && x === s * 5) return PAL.eyeGlint;
-        if (y === 48 && Math.abs(x) >= 5) return PAL.eyePupil;
-        return PAL.eyeAmber;
-      });
+      for (let dz = 28; dz <= 30; dz++) {
+        for (let dy = 47; dy <= 49; dy++) {
+          clear(s * 5, dy, dz);
+          clear(s * 6, dy, dz);
+        }
+      }
+      for (let dz = 28; dz <= 30; dz++) {
+        for (let dy = 47; dy <= 48; dy++) {
+          point(s * 3, dy, dz, 0x14100d);
+          const isGlint = dy === 48 && dz === 30;
+          const isPupil = dy === 48 && dz === 29;
+          const col = isGlint ? PAL.eyeGlint : isPupil ? PAL.eyePupil : PAL.eyeAmber;
+          point(s * 4, dy, dz, col, 'eye_cornea');
+          point(s * 5, dy, dz, col, 'eye_cornea');
+        }
+        point(s * 4, 49, dz, PAL.coatMid, 'eyelid_skin');
+        point(s * 5, 49, dz, PAL.coatMid, 'eyelid_skin');
+        point(s * 5, 50, dz, PAL.coatDark, 'eyelid_skin');
+      }
     }
 
     // MASSIVE CURLED BIGHORN SPIRAL HORNS WITH ANNUAL GROWTH-RING RIDGES
@@ -654,6 +719,8 @@ export const ASSET_ENTRY = Object.freeze({
   craftTier: MASTER,
   voxelSizeMeters: VOXEL_SIZE,
   tags: Object.freeze(['pet', 'mount', 'rare_morph', 'crag_bighorn_ram', 'saddle_mount']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

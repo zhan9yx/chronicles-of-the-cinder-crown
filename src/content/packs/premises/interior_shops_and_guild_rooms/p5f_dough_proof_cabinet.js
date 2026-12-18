@@ -7,7 +7,6 @@
  * Pure deterministic hard-voxel module. Zero side effects at module top-level.
  */
 
-import { Vector3, Quaternion, Euler } from 'three';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
@@ -173,11 +172,11 @@ export const atomicSpec = Object.freeze({
             socket: 'sock_c8_shop_dough_proofer_baker',
             at: Object.freeze([wx(42), wy(77), wz(32)]),
             clearanceM: Object.freeze([0.96, 0.28, 0.44]),
-            accepts: Object.freeze(['dough_basket', 'rolling_pin', 'bread_loaf', 'flour_bowl']),
+            accepts: Object.freeze(['dough_basket', 'rolling_pin', 'bread_loaf', 'flour_bowl', 'pastry', 'bread', 'loaf', 'bowl', 'basket']),
         }),
         Object.freeze({
             id: 'proofer_right_door_control',
-            kind: 'control',
+            kind: 'door',
             node: DOOR_NODE,
             socket: 'sock_c8_shop_dough_proofer_door',
             at: Object.freeze([wx(46), wy(46), wz(42)]),
@@ -352,11 +351,11 @@ function attachHingedDoorChild(parentHandle, nodeName, subGrid, worldPivot, hing
         isBone: true,
         type: 'Group',
         name: nodeName,
-        position: new Vector3(px, py, pz),
+        position: { x: px, y: py, z: pz },
         pivot: Object.freeze([px, py, pz]),
-        rotation: new Euler(0, 0, 0),
-        quaternion: new Quaternion(0, 0, 0, 1),
-        scale: new Vector3(1, 1, 1),
+        rotation: { x: 0, y: 0, z: 0 },
+        quaternion: { x: 0, y: 0, z: 0, w: 1 },
+        scale: { x: 1, y: 1, z: 1 },
         buffers,
         children: [],
     };

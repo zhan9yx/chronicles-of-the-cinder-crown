@@ -64,7 +64,7 @@ export const atomicSpec = hostSpec(
     socket: 'sock_c11_mch_treadle_shuttle_loom_assistant',
     at: [0.62, 0.78, 0],
     clearanceM: [0.38, 0.24, 0.42],
-    accepts: ['yarn_spool', 'wooden_shuttle', 'linen_bolt'],
+    accepts: ['yarn_spool', 'wooden_shuttle', 'linen_bolt', 'tailor_shears', 'tool'],
   },
 );
 

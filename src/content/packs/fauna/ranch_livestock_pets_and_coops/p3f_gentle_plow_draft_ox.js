@@ -25,8 +25,26 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: false,
+  nightGlow: false,
+  moodTint: 0x3b2618,
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.12, 0, 0.12], max: [-0.08, 0.04, 0.18] }, center: [-0.1, 0.02, 0.15], facing: [-1, 0, 0], voxelSize: 0.02, pupilShape: 'HorizontalRect', irisHex: '#3b2618', eyelidHex: '#4b2917', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.1, 0, 0.12], max: [0.14, 0.04, 0.18] }, center: [0.12, 0.02, 0.15], facing: [1, 0, 0], voxelSize: 0.02, pupilShape: 'HorizontalRect', irisHex: '#3b2618', eyelidHex: '#4b2917', nocturnal: false },
+]);
+
 const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'ungulate',
+  bendSign: 1,
+  attackStyle: 'horn_butt',
+  intelligenceTier: 'Low',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['yoke_pull', 'cud_chew', 'tail_swish']),
   idle: 'graze',
   strideHz: 1.32,
   breathHz: 0.28,
@@ -113,16 +131,16 @@ function makeLimits() {
     tail_1: jointLimits('tail_1', 'x', { x: [-0.50, 0.50], y: [-0.65, 0.65], z: [-0.35, 0.35] }),
     tail_2: jointLimits('tail_2', 'x', { x: [-0.50, 0.50], y: [-0.65, 0.65], z: [-0.35, 0.35] }),
     leg_FL_upper: jointLimits('leg_FL_upper', 'x', { x: [-0.75, 0.75], y: [-0.18, 0.18], z: [-0.18, 0.18] }),
-    leg_FL_lower: jointLimits('leg_FL_lower', 'x', { x: [-0.15, 1.00], y: [-0.14, 0.14], z: [-0.14, 0.14] }),
+    leg_FL_lower: jointLimits('leg_FL_lower', 'x', { x: [-0.02, 1.00], y: [-0.14, 0.14], z: [-0.14, 0.14] }),
     leg_FL_hoof: jointLimits('leg_FL_hoof', 'x', { x: [-0.45, 0.45], y: [-0.12, 0.12], z: [-0.12, 0.12] }),
     leg_FR_upper: jointLimits('leg_FR_upper', 'x', { x: [-0.75, 0.75], y: [-0.18, 0.18], z: [-0.18, 0.18] }),
-    leg_FR_lower: jointLimits('leg_FR_lower', 'x', { x: [-0.15, 1.00], y: [-0.14, 0.14], z: [-0.14, 0.14] }),
+    leg_FR_lower: jointLimits('leg_FR_lower', 'x', { x: [-0.02, 1.00], y: [-0.14, 0.14], z: [-0.14, 0.14] }),
     leg_FR_hoof: jointLimits('leg_FR_hoof', 'x', { x: [-0.45, 0.45], y: [-0.12, 0.12], z: [-0.12, 0.12] }),
     leg_BL_upper: jointLimits('leg_BL_upper', 'x', { x: [-0.75, 0.75], y: [-0.18, 0.18], z: [-0.18, 0.18] }),
-    leg_BL_lower: jointLimits('leg_BL_lower', 'x', { x: [-0.85, 0.35], y: [-0.14, 0.14], z: [-0.14, 0.14] }),
+    leg_BL_lower: jointLimits('leg_BL_lower', 'x', { x: [-0.85, 0.02], y: [-0.14, 0.14], z: [-0.14, 0.14] }),
     leg_BL_hoof: jointLimits('leg_BL_hoof', 'x', { x: [-0.45, 0.45], y: [-0.12, 0.12], z: [-0.12, 0.12] }),
     leg_BR_upper: jointLimits('leg_BR_upper', 'x', { x: [-0.75, 0.75], y: [-0.18, 0.18], z: [-0.18, 0.18] }),
-    leg_BR_lower: jointLimits('leg_BR_lower', 'x', { x: [-0.85, 0.35], y: [-0.14, 0.14], z: [-0.14, 0.14] }),
+    leg_BR_lower: jointLimits('leg_BR_lower', 'x', { x: [-0.85, 0.02], y: [-0.14, 0.14], z: [-0.14, 0.14] }),
     leg_BR_hoof: jointLimits('leg_BR_hoof', 'x', { x: [-0.45, 0.45], y: [-0.12, 0.12], z: [-0.12, 0.12] }),
   };
 }
@@ -131,7 +149,7 @@ function makeMotionFit() {
   const vs = VOXEL_SIZE;
   return {
     version: 1,
-    preset: 'heavy',
+    preset: 'ungulate',
     contacts: [
       { id: 'FL', chain: ['leg_FL_upper', 'leg_FL_lower', 'leg_FL_hoof'], at: [0, -6 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
       { id: 'FR', chain: ['leg_FR_upper', 'leg_FR_lower', 'leg_FR_hoof'], at: [0, -6 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
@@ -287,32 +305,80 @@ export function buildVisual(ctx = {}) {
     box(point, -2, 30, 20, 2, 33, 22, pal.yokeIron);
   });
 
-  // 4. Head (broad horned bovine skull, OralSculpt upper mouth, wide ivory curved horns & pink-grey muzzle)
+  // 4. Head (broad horned bovine skull, OralSculpt upper mouth, Option B Living Eyes, wide ivory curved horns)
   const headPlug = loftSocketPlug(headProfile, 29, -1, 0.20, 2);
-  part('head', 'neck', [0, 46, 29], [-21, 35, headPlug.from - 2], [21, 68, 47], ops => {
-    const { point, rod, loft } = ops;
-    loft(headProfile, 29, 45, mouth.upper);
-    headPlug.draw(loft, pal.coatDark);
-    mouth.dentition(ops, true);
+  {
+    const lo = [-21, 35, headPlug.from - 2];
+    const hi = [21, 68, 47];
+    const pivot = [0, 46, 29];
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    const pivOff = pivot.map((v, i) => v - lo[i]);
+    r.bone('head', 'neck', pivot, dims, pivOff, (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, col, mat) => {
+        if (col != null) g.set(x - a, y - b, z - c, col, mat);
+      };
+      const rod = (nodes, color, steps = 40) => {
+        g.sculptTaperedSpine(
+          nodes.map(([x, y, z, rad]) => ({ x: x - a, y: y - b, z: z - c, r: rad })),
+          { color: typeof color === 'function' ? (lx, ly, lz) => color(lx + a, ly + b, lz + c) : color, stepsPerSeg: steps },
+        );
+      };
+      const loft = (profile, start, end, shade) => {
+        for (let z = start; z <= end; z += 1) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x += 1) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+              const col = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (col != null) point(x, y, z, col);
+            }
+          }
+        }
+      };
+      const ops = { point, rod, loft };
+      loft(headProfile, 29, 45, mouth.upper);
+      headPlug.draw(loft, pal.coatDark);
+      mouth.dentition(ops, true);
 
-    // Wide sweeping ivory curved draft-ox horns with dark keratin tips
-    for (const side of [-1, 1]) {
-      rod([
-        [side * 5.0, 53.0, 30.0, 2.8],
-        [side * 12.0, 54.0, 31.5, 2.4],
-        [side * 18.0, 57.5, 33.5, 2.0],
-        [side * 17.5, 63.0, 36.0, 1.5],
-      ], pal.hornIvory);
-      rod([[side * 17.5, 62.5, 35.8, 1.5], [side * 15.5, 66.5, 37.5, 0.9]], pal.hornTip);
+      for (const side of [-1, 1]) {
+        rod([
+          [side * 5.0, 53.0, 30.0, 2.8],
+          [side * 12.0, 54.0, 31.5, 2.4],
+          [side * 18.0, 57.5, 33.5, 2.0],
+          [side * 17.5, 63.0, 36.0, 1.5],
+        ], pal.hornIvory);
+        rod([[side * 17.5, 62.5, 35.8, 1.5], [side * 15.5, 66.5, 37.5, 0.9]], pal.hornTip);
+        rod([[side * 6.5, 49.5, 29.5, 1.8], [side * 12.5, 48.5, 28.5, 1.2]], pal.coatRusset);
 
-      // Broad horizontal bovine ears tucked below horn bases
-      rod([[side * 6.5, 49.5, 29.5, 1.8], [side * 12.5, 48.5, 28.5, 1.2]], pal.coatRusset);
-      // Warm gentle dark bovine eyes
-      box(point, side * 6, 46, 35, side * 7, 48, 37, pal.eyeGentle);
-      // Wide bovine nostrils on pink-grey muzzle
-      box(point, side * 2, 41, 45, side * 3, 42, 46, pal.muzzleNostril);
-    }
-  });
+        // Option B Living Eyes at exact original coords (side*6..side*7, y=46..48, z=35..37)
+        for (let y = 46; y <= 49; y += 1) {
+          for (let z = 35; z <= 37; z += 1) {
+            for (let dx = 6; dx <= 8; dx += 1) g.clear(side * dx - a, y - b, z - c);
+          }
+        }
+        for (let y = 45; y <= 49; y += 1) {
+          for (let z = 34; z <= 38; z += 1) g.set(side * 4 - a, y - b, z - c, 0x161210);
+        }
+        for (let y = 46; y <= 47; y += 1) {
+          for (let z = 35; z <= 37; z += 1) {
+            for (const dx of [5, 6]) {
+              const col = dx === 6 && y === 47 && z === 37 ? 0xf6f0e4 : y === 46 && z === 36 ? 0x161210 : 0x3b2618;
+              g.set(side * dx - a, y - b, z - c, col, 'eye_cornea');
+            }
+          }
+        }
+        for (let y = 48; y <= 49; y += 1) {
+          for (let z = 35; z <= 37; z += 1) {
+            for (const dx of [5, 6]) g.set(side * dx - a, y - b, z - c, 0x4b2917, 'eyelid_skin');
+          }
+        }
+        for (let z = 35; z <= 37; z += 1) g.set(side * 7 - a, 50 - b, z - c, pal.coatDark(side * 7, 50, z));
+
+        box(point, side * 2, 41, 45, side * 3, 42, 46, pal.muzzleNostril);
+      }
+    });
+  }
 
   // 5. Jaw (OralSculpt lower jaw + solid broad bovine chin for LOD1 robustness)
   part('jaw', 'head', jawHinge, [-7, 34, 30], [7, 44, 46], ops => {
@@ -390,7 +456,9 @@ export function buildVisual(ctx = {}) {
     );
   }
 
-  return r.complete();
+  const handle = r.complete();
+  handle.motionFit = motionFit;
+  return handle;
 }
 
 export function createInstance(ctx = {}) {
@@ -415,6 +483,9 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VOXEL_SIZE,
   lore: '体格敦实肩峰宽厚，喂足切碎紫花苜蓿与麦秆便可稳健拉犁翻整春播荒地，从不尥蹶子。',
   tags: Object.freeze(['fauna', 'livestock', 'c8_ranch', 'draft_ox', 'bovine']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  motionFit: Object.freeze(makeMotionFit()),
   availableActions: AVAILABLE_ACTIONS,
   motionProfile: MOTION_PROFILE,
   buildVisual,

@@ -75,7 +75,65 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Canid Contact Fit & Action Contracts
  * ========================================================================== */
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.62,
+  moodTint: Object.freeze([0.99, 0.78, 0.12]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.216, 0.036, 0.252], max: [-0.144, 0.108, 0.396] }, center: [-0.18, 0.072, 0.324], facing: [-1, 0, 0], voxelSize: 0.036, pupilShape: 'VerticalSlit', irisHex: '#facc15', eyelidHex: '#292524', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.18, 0.036, 0.252], max: [0.252, 0.108, 0.396] }, center: [0.216, 0.072, 0.324], facing: [1, 0, 0], voxelSize: 0.036, pupilShape: 'VerticalSlit', irisHex: '#facc15', eyelidHex: '#292524', nocturnal: true },
+  { side: 'L', bone: 'head_R', bounds: { min: [-0.216, 0.036, 0.252], max: [-0.144, 0.108, 0.396] }, center: [-0.18, 0.072, 0.324], facing: [-1, 0, 0], voxelSize: 0.036, pupilShape: 'VerticalSlit', irisHex: '#facc15', eyelidHex: '#292524', nocturnal: true },
+  { side: 'R', bone: 'head_R', bounds: { min: [0.18, 0.036, 0.252], max: [0.252, 0.108, 0.396] }, center: [0.216, 0.072, 0.324], facing: [1, 0, 0], voxelSize: 0.036, pupilShape: 'VerticalSlit', irisHex: '#facc15', eyelidHex: '#292524', nocturnal: true },
+]);
+
 export const HOUND_MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'canid',
+  intelligenceTier: 'Medium',
+  attackStyle: 'canid_lunge_bite',
+  emergentActions: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 1.54,
@@ -414,13 +472,14 @@ export function buildVisual(ctx = {}) {
     );
 
     // Wolf-hound skull with pointed seared ears, blazing sulfur eyes & vaulted upper jaw
-    part(
+    sculptMatBone(
+      rigHandle,
       cfg.headName,
       cfg.neckName,
       [cfg.cx, 30, 19],
       [evenLo(cfg.cx - 9), evenLo(19), evenLo(12)],
       [cfg.cx + 9, 43, 41],
-      ({ point, rod }) => {
+      ({ point, clear, rod }) => {
         // Generous solid cranial throat housing behind jaw hinge (zero throat leaks/tears)
         fillEllipsoid(point, cfg.cx, 29.0, 18.5, 8.8, 8.8, 7.8, (x, y, z) =>
           z <= cfg.hinge[2] + 2 ? PAL.throat : null
@@ -459,11 +518,29 @@ export function buildVisual(ctx = {}) {
             ],
             (x, y) => (y >= 40 ? PAL.lavaOrange : PAL.charcoalDeep)
           );
-          // Blazing molten sulfur-gold predatory eyes
-          point(cfg.cx + es * 5, 32, 27, PAL.flameGold);
-          point(cfg.cx + es * 5, 32, 28, PAL.eyePupil);
-          point(cfg.cx + es * 5, 33, 28, PAL.sulfurCore);
-          point(cfg.cx + es * 6, 32, 27, PAL.lavaOrange);
+          // Option B micro-recessed blazing molten sulfur-gold hound eyes
+          for (let ey = 31; ey <= 34; ey++) {
+            for (let ez = 26; ez <= 29; ez++) {
+              clear(cfg.cx + es * 6, ey, ez);
+              clear(cfg.cx + es * 5, ey, ez);
+            }
+          }
+          for (let ey = 31; ey <= 32; ey++) {
+            for (let ez = 26; ez <= 29; ez++) {
+              point(cfg.cx + es * 4, ey, ez, 0x0f172a);
+              const isPupil = ez === 28;
+              const isGlint = ey === 32 && ez === 27;
+              const col = isGlint ? PAL.sulfurCore : isPupil ? PAL.eyePupil : PAL.flameGold;
+              point(cfg.cx + es * 5, ey, ez, col, 'eye_cornea');
+              point(cfg.cx + es * 6, ey, ez, col, 'eye_cornea');
+            }
+          }
+          for (let ez = 26; ez <= 29; ez++) {
+            point(cfg.cx + es * 5, 33, ez, 0x292524, 'eyelid_skin');
+            point(cfg.cx + es * 6, 33, ez, 0x292524, 'eyelid_skin');
+            point(cfg.cx + es * 5, 34, ez, 0x292524, 'eyelid_skin');
+            point(cfg.cx + es * 6, 34, ez, 0x292524, 'eyelid_skin');
+          }
         }
         // Dark volcanic hound nose pad
         for (let nx = -1; nx <= 1; nx++) {
@@ -481,14 +558,6 @@ export function buildVisual(ctx = {}) {
       [evenLo(cfg.cx - 8), evenLo(21), evenLo(15)],
       [cfg.cx + 8, 34, 40],
       ({ point, rod }) => {
-        // Condyle shifted cleanly to cfg.cx
-        cfg.oral.condyle({
-          rod: (pts, c) =>
-            rod(
-              pts.map(([x, y, z, r]) => [x, y, z, r]),
-              c
-            ),
-        });
         for (let z = cfg.hinge[2]; z <= 38; z++) {
           const [cy, rx, ry] = HEAD_SECTIONS(z);
           const rxCeil = Math.ceil(rx);
@@ -632,6 +701,8 @@ export const ASSET_ENTRY = Object.freeze({
   surfacePaint: paint,
   motionProfile: HOUND_MOTION_PROFILE,
   motionFit: HOUND_MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: HOUND_AVAILABLE_ACTIONS,
   buildVisual,
   createInstance(ctx = {}) {

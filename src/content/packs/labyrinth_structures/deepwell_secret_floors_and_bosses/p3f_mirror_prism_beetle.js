@@ -57,7 +57,63 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Compound',
+  nocturnalDilate: true,
+  nightGlow: 0.62,
+  moodTint: Object.freeze([0.22, 0.85, 0.98]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.144, 0, 0.126], max: [-0.09, 0.054, 0.216] }, center: [-0.117, 0.027, 0.171], facing: [-1, 0, 0], voxelSize: 0.018, pupilShape: 'Compound', irisHex: '#38bdf8', eyelidHex: '#334155', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.108, 0, 0.126], max: [0.162, 0.054, 0.216] }, center: [0.135, 0.027, 0.171], facing: [1, 0, 0], voxelSize: 0.018, pupilShape: 'Compound', irisHex: '#38bdf8', eyelidHex: '#334155', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'heavy',
+  intelligenceTier: 'Instinct',
+  attackStyle: 'horn_butt',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'crustacean_arachnid',
   strideHz: 1.18,
   sway: 0.036,
@@ -441,12 +497,31 @@ export function buildVisual(ctx = {}) {
       stampPrismSpire(point, s * 1.5, 31, 35, s * 0.42, 0.75, 0.52, 7, 1.6, s > 0 ? 0 : 1);
     }
 
-    // Faceted glowing compound eyes + segmented clubbed antennae
+    // Option B faceted glowing compound eyes (eye_cornea + eyelid_skin hood) + antennae
     for (const s of [-1, 1]) {
-      fillBox(point, s * 7 - 1, 15, 21, s * 7 + 1, 18, 25, (x, y, z) => {
-        if (y === 17 && z >= 22 && z <= 24) return [PAL.prismWhite, 'emissive_rune'];
-        return [PAL.prismCyan, 'emissive_rune'];
-      });
+      for (let ey = 15; ey <= 19; ey++) {
+        for (let ez = 21; ez <= 25; ez++) {
+          for (let ex = 6; ex <= 8; ex++) {
+            point(s * ex, ey, ez, 0);
+          }
+        }
+      }
+      for (let ey = 15; ey <= 17; ey++) {
+        for (let ez = 21; ez <= 25; ez++) {
+          point(s * 5, ey, ez, 0x0f172a);
+          const isGlint = ey === 17 && ez >= 22 && ez <= 24;
+          const col = isGlint ? PAL.prismWhite : PAL.prismCyan;
+          point(s * 6, ey, ez, col, 'eye_cornea');
+          point(s * 7, ey, ez, col, 'eye_cornea');
+          point(s * 8, ey, ez, col, 'eye_cornea');
+        }
+      }
+      for (let ez = 21; ez <= 25; ez++) {
+        for (let ex = 6; ex <= 8; ex++) {
+          point(s * ex, 18, ez, 0x334155, 'eyelid_skin');
+          point(s * ex, 19, ez, 0x334155, 'eyelid_skin');
+        }
+      }
       rod(
         [
           [s * 6, 15, 26, 0.9],
@@ -570,6 +645,8 @@ export const ASSET_ENTRY = Object.freeze({
   tags: Object.freeze(['labyrinth_structures', 'c9_secret_monster', 'prism_beetle', 'ray_deflect']),
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   buildVisual,
   createInstance,

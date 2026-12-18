@@ -55,8 +55,16 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({ eyeless: true });
+export const EYE_SOCKETS = Object.freeze([]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'floating_ethereal',
+  anatomicalPreset: 'floating_ethereal',
+  attackStyle: 'tail_whip',
+  intelligenceTier: 'Instinct',
+  emergentActions: Object.freeze(['doze', 'sleep']),
+  eyeProfile: EYE_PROFILE,
   strideHz: 0.72,
   sway: 0.068,
   lateral: 0.045,
@@ -139,7 +147,7 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'base',
       chain: Object.freeze(['torso']),
-      at: Object.freeze([0, 0, 0]),
+      at: Object.freeze([0, -14 * VOXEL_SIZE, 0]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
@@ -243,7 +251,7 @@ export function buildVisual(ctx = {}) {
   const plugOral = loftSocketPlug(ORAL_PROFILE, -1, -1, 0.3, 2);
 
   // 1. TORSO: Translucent domed astral jellyfish umbrella bell with starspot bioluminescence & radial veins
-  partMat('torso', 'root', [0, 44, 0], [-18, 32, -18], [18, 59, 18], ({ point, loft }) => {
+  partMat('torso', 'root', [0, 14, 0], [-18, 32, -18], [18, 59, 18], ({ point, loft }) => {
     loft(BELL_PROFILE, -15, 15, (x, y, z, v) => {
       // Sculpt hollow dome bell (keep upper umbrella dome y >= 37 and hollow inner cavity so glowing core shines through)
       const rXZ = Math.hypot(x, z);
@@ -485,6 +493,8 @@ export const ASSET_ENTRY = Object.freeze({
   craftTier: MASTER,
   voxelSizeMeters: VOXEL_SIZE,
   tags: Object.freeze(['pet', 'companion', 'rare_morph', 'starspot_jelly', 'bioluminescent']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

@@ -33,7 +33,63 @@ export const ASSET_ID = 'c8_rnch_amber_wall_gecko_pet';
 export const PACK_ID = 'pack_c8_ranch_livestock_pets_and_coops';
 export const VOXEL_SIZE = 0.0065;
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.42,
+  moodTint: Object.freeze([0.98, 0.80, 0.08]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.05205, 0.0065, 0.026], max: [-0.03255, 0.026, 0.052] }, center: [-0.0423, 0.01625, 0.039], facing: [-1, 0, 0], voxelSize: 0.0065, pupilShape: 'VerticalSlit', irisHex: '#facc15', eyelidHex: '#92400e', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.03895, 0.0065, 0.026], max: [0.05845, 0.026, 0.052] }, center: [0.0487, 0.01625, 0.039], facing: [1, 0, 0], voxelSize: 0.0065, pupilShape: 'VerticalSlit', irisHex: '#facc15', eyelidHex: '#92400e', nocturnal: true },
+]);
+
 export const motionProfile = Object.freeze({
+  anatomicalPreset: 'plantigrade',
+  intelligenceTier: 'Low',
+  attackStyle: 'tongue_snap',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   idle: 'graze',
   strideHz: 1.60,
@@ -328,7 +384,7 @@ export function buildVisual(ctx = {}) {
 
   // 7. Head (broad triangular gecko cranium, big glossy golden slit-pupil eyes, compact rounded snout)
   const headPlug = loftSocketPlug(headProfile, 16, -1, 0.44, 2);
-  part('head', 'neck_0', [0, 17, 16], [-10, 11, 10], [10, 26, 33], (draw) => {
+  sculptMatBone(model, 'head', 'neck_0', [0, 17, 16], [-10, 11, 10], [10, 26, 33], (draw) => {
     headPlug.draw(draw.loft, PALETTE.amberMain);
     draw.loft(headProfile, 13, 31, (x, y, z, v, u, depth) => {
       const c = mouth.upper(x, y, z, v, u, depth);
@@ -337,18 +393,33 @@ export function buildVisual(ctx = {}) {
       return c;
     });
 
-    // Big glossy golden bulging gecko eyes with crisp vertical dark slit pupil & catchlight
+    // Option B glossy golden gecko eyes with vertical dark slit pupil & upper eyelid shutter
     for (const s of [-1, 1]) {
-      draw.rod(
-        [
-          [s * 5.8, 19.6, 21.0, 2.2],
-          [s * 6.4, 19.8, 22.0, 1.9],
-        ],
-        PALETTE.eyeGold,
-      );
-      draw.point(s * 8, 19, 22, PALETTE.eyePupil);
-      draw.point(s * 8, 20, 22, PALETTE.eyePupil);
-      draw.point(s * 8, 21, 21, PALETTE.eyeGlint);
+      for (let ey = 18; ey <= 22; ey++) {
+        for (let ez = 20; ez <= 23; ez++) {
+          draw.clear(s * 8, ey, ez);
+          draw.clear(s * 7, ey, ez);
+          draw.clear(s * 6, ey, ez);
+        }
+      }
+      for (let ey = 18; ey <= 20; ey++) {
+        for (let ez = 20; ez <= 23; ez++) {
+          draw.point(s * 5, ey, ez, 0x0f172a);
+          const isPupil = ez === 22 && (ey === 19 || ey === 20);
+          const isGlint = ey === 20 && ez === 21;
+          const col = isGlint ? PALETTE.eyeGlint : isPupil ? PALETTE.eyePupil : PALETTE.eyeGold;
+          draw.point(s * 6, ey, ez, col, 'eye_cornea');
+          draw.point(s * 7, ey, ez, col, 'eye_cornea');
+          draw.point(s * 8, ey, ez, col, 'eye_cornea');
+        }
+      }
+      for (let ez = 20; ez <= 23; ez++) {
+        draw.point(s * 6, 21, ez, 0x92400e, 'eyelid_skin');
+        draw.point(s * 7, 21, ez, 0x92400e, 'eyelid_skin');
+        draw.point(s * 8, 21, ez, 0x92400e, 'eyelid_skin');
+        draw.point(s * 6, 22, ez, 0x92400e, 'eyelid_skin');
+        draw.point(s * 7, 22, ez, 0x92400e, 'eyelid_skin');
+      }
     }
   });
 
@@ -519,6 +590,8 @@ export const ASSET_ENTRY = Object.freeze({
   colliders: Object.freeze([DEFAULT_COLLIDER]),
   motionProfile,
   motionFit,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions,
   creatureMeta: Object.freeze({
     rigCategory: 'quadruped',

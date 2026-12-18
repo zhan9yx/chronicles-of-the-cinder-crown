@@ -96,7 +96,64 @@ function shadeCockatooHead(x, y, z) {
   return n > 0.3 ? PAL.whiteBright : PAL.whitePure;
 }
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.14,
+  moodTint: Object.freeze([0.18, 0.22, 0.28]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.056, 0.016, 0.04], max: [-0.04, 0.032, 0.064] }, center: [-0.048, 0.024, 0.052], facing: [-1, 0, 0], voxelSize: 0.008, pupilShape: 'Round', irisHex: '#0f172a', eyelidHex: '#bae6fd', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.048, 0.016, 0.04], max: [0.064, 0.032, 0.064] }, center: [0.056, 0.024, 0.052], facing: [1, 0, 0], voxelSize: 0.008, pupilShape: 'Round', irisHex: '#0f172a', eyelidHex: '#bae6fd', nocturnal: false },
+]);
+
 export const COCKATOO_MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'avian',
+  wingBind: 'folded',
+  intelligenceTier: 'High',
+  attackStyle: 'beak_peck_spur',
+  emergentActions: Object.freeze(['doze', 'sleep', 'preen', 'dance', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'avian_winged',
   idle: 'perch',
   strideHz: 1.54,
@@ -136,8 +193,10 @@ export const COCKATOO_JOINT_LIMITS = Object.freeze({
   head: jointLimits('head', false, { rx: [-0.45, 0.55], ry: [-0.65, 0.65], rz: [-0.28, 0.28] }),
   jaw: jointLimits('jaw', false, { rx: [0, 0.38], ry: [0, 0], rz: [0, 0] }),
   crest_0: jointLimits('crest_0', false, { rx: [-0.55, 0.45], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
-  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.18, 0.52] }),
-  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.52, 0.18] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.35, 0.95] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.95, 0.35] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.75, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.75, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
   wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
@@ -167,7 +226,7 @@ const FIT_FRAME = Object.freeze({
 
 export const COCKATOO_MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -311,13 +370,14 @@ export function buildVisual(ctx = {}) {
 
   // 2. HEAD: Plump snowy-white cockatoo head, sunlit cheek blush & compact hooked charcoal parrot beak
   const headPlug = loftSocketPlug(COCKATOO_SECTIONS, 15, -1, 0.36, 2);
-  part(
+  sculptMatBone(
+    rigHandle,
     'head',
     'neck_0',
     [0, 35, 15],
     [evenLo(-10), evenLo(26), evenLo(Math.min(10, headPlug.from))],
     [10, 45, 34],
-    ({ point, loft }) => {
+    ({ point, clear, loft }) => {
       headPlug.draw(loft, PAL.whiteCream);
       // Lush rounded snowy-white cranium & nape (no protruding purple throat sphere)
       fillEllipsoid(point, 0, 36.2, 18.5, 7.6, 7.4, 7.2, (x, y, z) => shadeCockatooHead(x, y, Math.min(z, 24)));
@@ -341,16 +401,29 @@ export function buildVisual(ctx = {}) {
       point(0, 29, 31, PAL.beakTip);
       point(0, 30, 32, PAL.beakTip);
 
-      // Glossy dark cockatoo eyes framed by pale powder-blue bare eye ring
+      // Option B micro-recessed glossy dark cockatoo eyes + powder-blue eyelid ring
       for (const s of [-1, 1]) {
-        point(s * 6, 37, 21, PAL.eyeRing);
-        point(s * 6, 38, 20, PAL.eyeRing);
-        point(s * 6, 38, 22, PAL.eyeRing);
-        point(s * 6, 38, 21, PAL.eyeDark);
-        point(s * 6, 39, 21, PAL.eyeDark);
-        point(s * 6, 39, 22, PAL.eyeGlint);
-        point(s * 7, 37, 21, PAL.eyeRing);
-        point(s * 7, 38, 21, PAL.eyeDark);
+        for (let ey = 37; ey <= 40; ey++) {
+          for (let ez = 20; ez <= 22; ez++) {
+            clear(s * 7, ey, ez);
+            clear(s * 6, ey, ez);
+          }
+        }
+        for (let ey = 37; ey <= 38; ey++) {
+          for (let ez = 20; ez <= 22; ez++) {
+            point(s * 5, ey, ez, 0x0f172a);
+            const isGlint = ey === 38 && ez === 22;
+            const col = isGlint ? PAL.eyeGlint : PAL.eyeDark;
+            point(s * 6, ey, ez, col, 'eye_cornea');
+            point(s * 7, ey, ez, col, 'eye_cornea');
+          }
+        }
+        for (let ez = 20; ez <= 22; ez++) {
+          point(s * 6, 39, ez, PAL.eyeRing, 'eyelid_skin');
+          point(s * 7, 39, ez, PAL.eyeRing, 'eyelid_skin');
+          point(s * 6, 40, ez, PAL.eyeRing, 'eyelid_skin');
+          point(s * 7, 40, ez, PAL.eyeRing, 'eyelid_skin');
+        }
       }
     }
   );
@@ -614,6 +687,9 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VOXEL_SIZE_M,
   tags: Object.freeze(['pet', 'ranch', 'companion', 'cockatoo', 'parrot', 'avian']),
   motionProfile: COCKATOO_MOTION_PROFILE,
+  motionFit: COCKATOO_MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: COCKATOO_AVAILABLE_ACTIONS,
   createInstance,
   buildVisual(ctx = {}) {

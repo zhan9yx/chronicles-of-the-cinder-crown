@@ -7,7 +7,6 @@
  * Pure deterministic hard-voxel module. Zero side effects at module top-level.
  */
 
-import { Vector3, Quaternion, Euler } from 'three';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
@@ -318,11 +317,11 @@ function attachHingedGateChild(parentHandle, nodeName, childGrid, worldPos, worl
     const node = {
         name: nodeName,
         isBone: true,
-        position: new Vector3(worldPos[0], worldPos[1], worldPos[2]),
+        position: { x: worldPos[0], y: worldPos[1], z: worldPos[2] },
         pivot: [worldPivot[0], worldPivot[1], worldPivot[2]],
-        rotation: new Euler(0, 0, 0),
-        quaternion: new Quaternion(),
-        scale: new Vector3(1, 1, 1),
+        rotation: { x: 0, y: 0, z: 0 },
+        quaternion: { x: 0, y: 0, z: 0, w: 1 },
+        scale: { x: 1, y: 1, z: 1 },
         buffers,
         children: [],
     };

@@ -36,8 +36,59 @@ export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_c9_rare_color_morph_companions';
 export const VOXEL_SIZE = 0.01;
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: false, nightGlow: 0.18, moodTint: Object.freeze([0.47, 0.21, 0.06]) });
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.07, 0.02, 0.04], max: [-0.05, 0.04, 0.07] }, center: [-0.06, 0.03, 0.055], facing: [-1, 0, 0], voxelSize: 0.01, pupilShape: 'Round', irisHex: '#78350f', eyelidHex: '#4b3a2e', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.06, 0.02, 0.04], max: [0.08, 0.04, 0.07] }, center: [0.07, 0.03, 0.055], facing: [1, 0, 0], voxelSize: 0.01, pupilShape: 'Round', irisHex: '#78350f', eyelidHex: '#4b3a2e', nocturnal: false },
+]);
+
+function partMatOptB(boneFn, name, parent, pivot, lo, hi, draw, safeRodOffset = false) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  boneFn(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const ix = Math.round(x) - a, iy = Math.round(y) - b, iz = Math.round(z) - c;
+      if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
+      if (mat) g.set(ix, iy, iz, color, mat);
+      else g.set(ix, iy, iz, color);
+    };
+    const clear = (x, y, z) => {
+      const ix = Math.round(x) - a, iy = Math.round(y) - b, iz = Math.round(z) - c;
+      if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
+      g.clear(ix, iy, iz);
+    };
+    const rod = (nodes, color) => {
+      const colFn = safeRodOffset && typeof color === 'function'
+        ? (x, y, z) => color(x + a, y + b, z + c)
+        : color;
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color: colFn, stepsPerSeg: 44 }
+      );
+    };
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'quadruped',
+  attackStyle: 'canid_lunge_bite',
+  intelligenceTier: 'Medium',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   idle: 'prowl',
   strideHz: 1.60,
   breathHz: 0.42,
@@ -280,16 +331,16 @@ function buildJointLimits() {
     tail_1: jointLimits('tail_1', false, { rx: [-0.24, 0.24], ry: [-0.46, 0.46], rz: [-0.16, 0.16], bend: 0.46 }),
     tail_2: jointLimits('tail_2', false, { rx: [-0.26, 0.26], ry: [-0.5, 0.5], rz: [-0.18, 0.18], bend: 0.5 }),
     leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.54, 0.6], ry: [-0.22, 0.22], rz: [-0.2, 0.2], bend: 0.48 }),
-    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.26, 0.7], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.5 }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.7], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.5 }),
     hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.42, 0.42], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.38 }),
     leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.54, 0.6], ry: [-0.22, 0.22], rz: [-0.2, 0.2], bend: 0.48 }),
-    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.26, 0.7], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.5 }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.7], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.5 }),
     hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.42, 0.42], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.38 }),
     leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.54, 0.58], ry: [-0.22, 0.22], rz: [-0.2, 0.2], bend: 0.48 }),
-    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.66, 0.3], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.5 }),
+    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.66, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.5 }),
     hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.42, 0.42], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.38 }),
     leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.54, 0.58], ry: [-0.22, 0.22], rz: [-0.2, 0.2], bend: 0.48 }),
-    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.66, 0.3], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.5 }),
+    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.66, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.5 }),
     hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.42, 0.42], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.38 }),
   };
 }
@@ -389,19 +440,33 @@ function buildOtterRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 5. HEAD (broad rounded otter skull, dark glossy eyes, blunt whiskered muzzle, tucked oral cavity)
-  part('head', 'neck_1', [0, 23, 30], [-11, 16, headPlug.from - 1], [11, 34, 46], (draw) => {
+  partMatOptB(model.bone, 'head', 'neck_1', [0, 23, 30], [-11, 16, headPlug.from - 1], [11, 34, 46], (draw) => {
     // Transverse cheek/jowl housing rod BEFORE headPlug & draw.loft
     draw.rod([[-6.2, 22.4, 31.5, 4.0], [6.2, 22.4, 31.5, 4.0]], () => PAL.furDark);
     headPlug.draw(draw.loft, () => PAL.furDeep);
     draw.loft(HEAD_PROFILE, 24, 44, shadeUpperHead);
 
-    // Bright dark river-otter eyes with crisp white glint + compact silver-white whisker tufts
+    // Option B locked living otter eyes at exact original coordinates (s*6..7, y=25..27, z=34..36)
     for (const s of [-1, 1]) {
-      draw.point(s * 7, 25, 34, PAL.eyeAmber);
-      draw.point(s * 7, 25, 35, PAL.eyeDark);
-      draw.point(s * 7, 26, 34, PAL.eyeDark);
-      draw.point(s * 6, 26, 36, PAL.eyeGlint);
-      draw.point(s * 6, 25, 36, PAL.eyeDark);
+      for (let dz = 34; dz <= 36; dz++) {
+        for (let dy = 25; dy <= 27; dy++) {
+          draw.clear(s * 7, dy, dz);
+          draw.clear(s * 8, dy, dz);
+        }
+      }
+      for (let dz = 34; dz <= 36; dz++) {
+        for (let dy = 25; dy <= 26; dy++) {
+          draw.point(s * 5, dy, dz, 0x0c0e14);
+          const isGlint = dy === 26 && dz === 36;
+          const isIris = dy === 25 && dz === 34;
+          const col = isGlint ? PAL.eyeGlint : isIris ? PAL.eyeAmber : PAL.eyeDark;
+          draw.point(s * 6, dy, dz, col, 'eye_cornea');
+          draw.point(s * 7, dy, dz, col, 'eye_cornea');
+        }
+        draw.point(s * 6, 27, dz, 0x4b3a2e, 'eyelid_skin');
+        draw.point(s * 7, 27, dz, 0x4b3a2e, 'eyelid_skin');
+        draw.point(s * 6, 28, dz, 0x3b2c22, 'eyelid_skin');
+      }
 
       // Compact silver-white whisker tufts attached cleanly to the blunt cheek pads
       draw.point(s * 5, 22, 40, PAL.whiskerWhite);
@@ -628,6 +693,8 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'silverspot_brook_otter',
   }),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile,
   availableActions,
   motionFit,

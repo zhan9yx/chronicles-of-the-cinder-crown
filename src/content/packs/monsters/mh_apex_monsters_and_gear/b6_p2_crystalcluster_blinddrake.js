@@ -72,6 +72,12 @@ const ORAL_TONGUE = 0xa65c9b;
  * 2. Apex Winged Cavern Drake Motion Profile, 4-Foot Fit & Action Repertoire
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({ eyeless: true });
+export const EYE_SOCKETS = Object.freeze([]);
+export const INTELLIGENCE_TIER = 'Medium';
+export const ATTACK_STYLE = 'canid_lunge_bite';
+export const EMERGENT_ACTIONS = Object.freeze(['doze', 'sleep', 'preen', 'tantrum', 'flee_panic']);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'guard',
@@ -87,6 +93,13 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.32,
   strike: 0.14,
   recovery: 0.4,
+  anatomicalPreset: 'heavy',
+  bendSign: 1,
+  wingBind: 'spread',
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -432,7 +445,6 @@ export function build(ctx = {}) {
 
   // 5. Jaw: Wide Articulated Gaping Lower Drake Mandible
   add('jaw', 'head', [0, 37, 44], [-7, 31, 43], [7, 39, 59], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
     loft(BODY_PROFILE, 44, 58, mouth.lower);
     mouth.dentition({ point }, false);
     for (const sx of [-1, 1]) {
@@ -690,6 +702,11 @@ export const ASSET_ENTRY = Object.freeze({
   budget: BUDGET,
   iconRecipe: ICON_RECIPE,
   creatureMeta: CREATURE_META,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

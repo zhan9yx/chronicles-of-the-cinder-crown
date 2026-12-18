@@ -37,11 +37,30 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: true,
+  moodTint: 'starlight_silver',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.04, 0, 0.032], max: [-0.024, 0.024, 0.056] }, center: [-0.032, 0.012, 0.044], facing: [-1, 0, 0], voxelSize: 0.008, pupilShape: 'Round', irisHex: '#2a2730', eyelidHex: '#454852', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.032, 0, 0.032], max: [0.048, 0.024, 0.056] }, center: [0.04, 0.012, 0.044], facing: [1, 0, 0], voxelSize: 0.008, pupilShape: 'Round', irisHex: '#2a2730', eyelidHex: '#454852', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'plantigrade',
+  bendSign: 1,
+  wingBind: 'spread',
+  attackStyle: 'nimble_stab',
+  intelligenceTier: 'Low',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['patagium_stretch', 'night_scan', 'branch_hop']),
   idle: 'graze',
   hearing: 'hound',
-  strideHz: 3.1,
+  strideHz: 1.85,
   sway: 0.04,
   stanceRoll: 0.025,
   bob: 0.018,
@@ -72,6 +91,10 @@ const GLIDER_JOINT_LIMITS = Object.freeze({
   wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.28, 0.28], ry: [-0.36, 0.36], rz: [-0.68, 0.68] }),
   wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.24, 0.24], ry: [-0.32, 0.32], rz: [-0.58, 0.58] }),
   wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.24, 0.24], ry: [-0.32, 0.32], rz: [-0.58, 0.58] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.85, 0.02], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.85, 0.02], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.02, 0.85], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.02, 0.85], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
 });
 
 export const MOTION_FIT = Object.freeze({
@@ -408,43 +431,75 @@ function buildGliderRig(id = ASSET_ID, ctx = {}) {
     draw.loft(body, 10, 15, shadeGliderBody);
   });
 
-  // 4. HEAD (large glossy dark nocturnal eyes, bandit mask stripes, rosy button nose, nibbling upper jaw)
-  part('head', 'neck_0', [0, 16, 14], [-8, 10, plugHeadNeck.from], [8, 24, 28], (draw) => {
-    plugHeadNeck.draw(draw.loft, PAL.furSilver);
-    draw.loft(head, 13, 25, (x, y, z, ny, nx, depth) => {
-      // Deep sockets for oversized glossy nocturnal eyes
-      if (Math.abs(x) >= 4 && (z - 19) ** 2 + (y - 17) ** 2 <= 4.2) return null;
-      return mouth.upper(x, y, z, ny, nx, depth);
-    });
-
-    // Solid throat seal enclosing jaw hinge
-    for (let z = hinge[2] - 3; z <= mouth.meta.back; z++) {
-      for (let x = -3; x <= 3; x++) {
-        for (let y = hinge[1] - 2; y <= hinge[1] + 2; y++) {
-          if (Math.abs(x) <= 1 && z >= hinge[2]) {
-            draw.point(x, y, z, PAL.throat);
-          } else if (z <= hinge[2]) {
-            draw.point(x, y, z, PAL.bellyCream);
+  // 4. HEAD (Option B Living Nocturnal Eyes, bandit mask stripes, rosy button nose, nibbling upper jaw)
+  {
+    const lo = [-8, 10, plugHeadNeck.from];
+    const hi = [8, 24, 28];
+    const pivot = [0, 16, 14];
+    kernel.bone('head', 'neck_0', pivot, [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1], [pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2]], (g) => {
+      const point = (x, y, z, color, mat = 1) => {
+        if (color != null && color !== 0) g.set(Math.round(x) - lo[0], Math.round(y) - lo[1], Math.round(z) - lo[2], color, mat);
+      };
+      const clear = (x, y, z) => {
+        g.clear(Math.round(x) - lo[0], Math.round(y) - lo[1], Math.round(z) - lo[2]);
+      };
+      const loft = (profile, start, end, shade) => {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const col = typeof shade === 'function' ? shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy)) : shade;
+              if (col != null) point(x, y, z, col, 1);
+            }
+          }
+        }
+      };
+      const draw = { point, loft, clear };
+      plugHeadNeck.draw(draw.loft, PAL.furSilver);
+      draw.loft(head, 13, 25, (x, y, z, ny, nx, depth) => {
+        if (Math.abs(x) >= 4 && (z - 19) ** 2 + (y - 17) ** 2 <= 4.2) return null;
+        return mouth.upper(x, y, z, ny, nx, depth);
+      });
+      for (let z = hinge[2] - 3; z <= mouth.meta.back; z++) {
+        for (let x = -3; x <= 3; x++) {
+          for (let y = hinge[1] - 2; y <= hinge[1] + 2; y++) {
+            if (Math.abs(x) <= 1 && z >= hinge[2]) {
+              draw.point(x, y, z, PAL.throat);
+            } else if (z <= hinge[2]) {
+              draw.point(x, y, z, PAL.bellyCream);
+            }
           }
         }
       }
-    }
-    mouth.dentition(draw, true);
-
-    // Large glossy bulbous nocturnal eyes with bright twin starlight specular glints
-    for (const s of [-1, 1]) {
-      fillEllipsoid(draw, s * 4.8, 17.2, 19.2, 1.9, 2.2, 2.2, PAL.eyeLarge);
-      draw.point(s * 6, 18, 20, PAL.eyeGlint);
-      draw.point(s * 6, 17, 21, PAL.eyeGlint);
-      draw.point(s * 5, 19, 19, PAL.eyeRim);
-    }
-
-    // Rosy pink button nose at snout tip
-    draw.point(0, 15, 26, PAL.nosePink);
-    draw.point(-1, 15, 26, PAL.nosePink);
-    draw.point(1, 15, 26, PAL.nosePink);
-    draw.point(0, 14, 26, PAL.nosePink);
-  });
+      mouth.dentition(draw, true);
+      // Option B Living Nocturnal Eyes at exact original coordinates
+      for (const s of [-1, 1]) {
+        for (const dx of [6, 7]) {
+          for (let y = 16; y <= 20; y++) {
+            for (let z = 18; z <= 20; z++) clear(s * dx, y, z);
+          }
+        }
+        for (const dx of [4, 5]) {
+          for (let y = 16; y <= 18; y++) {
+            for (let z = 18; z <= 20; z++) {
+              const col = (y === 18 && z === 20 && dx === 5) ? PAL.eyeGlint : (z === 19 ? PAL.eyeLarge : PAL.eyeRim);
+              point(s * dx, y, z, col, 'eye_cornea');
+            }
+          }
+        }
+        for (const dx of [4, 5]) {
+          for (let y = 19; y <= 20; y++) {
+            for (let z = 18; z <= 20; z++) point(s * dx, y, z, 0x454852, 'eyelid_skin');
+          }
+        }
+      }
+      draw.point(0, 15, 26, PAL.nosePink);
+      draw.point(-1, 15, 26, PAL.nosePink);
+      draw.point(1, 15, 26, PAL.nosePink);
+      draw.point(0, 14, 26, PAL.nosePink);
+    });
+  }
 
   // 5. JAW (articulated nibbling lower jaw with incisors & pink tongue)
   part('jaw', 'head', hinge, [-5, 10, hinge[2] - 2], [5, 16, 26], (draw) => {
@@ -583,6 +638,7 @@ function buildGliderRig(id = ASSET_ID, ctx = {}) {
   }
 
   const handle = kernel.complete();
+  handle.motionFit = MOTION_FIT;
   handle.lodLevel = ctx.lodLevel ?? 0;
   handle.lodStep = lodStep;
   return handle;
@@ -664,6 +720,8 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'nocturnal_glider_squirrel',
   }),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,

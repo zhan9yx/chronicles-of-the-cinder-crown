@@ -58,7 +58,57 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      if (mat !== undefined) g.set(x - a, y - b, z - c, color, mat);
+      else g.set(x - a, y - b, z - c, color);
+    };
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.56,
+  moodTint: Object.freeze([0.36, 0.78, 0.97]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.084, 0, 0.112], max: [-0.056, 0.028, 0.14] }, center: [-0.07, 0.014, 0.126], facing: [-1, 0, 0], voxelSize: 0.014, pupilShape: 'VerticalSlit', irisHex: '#5cc8f8', eyelidHex: '#1e2a38', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.07, 0, 0.112], max: [0.098, 0.028, 0.14] }, center: [0.084, 0.014, 0.126], facing: [1, 0, 0], voxelSize: 0.014, pupilShape: 'VerticalSlit', irisHex: '#5cc8f8', eyelidHex: '#1e2a38', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'canid',
+  intelligenceTier: 'Medium',
+  attackStyle: 'canid_lunge_bite',
+  emergentActions: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   strideHz: 1.52,
   sway: 0.042,
@@ -353,14 +403,15 @@ export function buildVisual(ctx = {}) {
 
     mouth.dentition({ point }, true);
 
-    // Piercing ice-blue northland wolf eyes (emissive_rune) + dark brow ridge
+    // Option B micro-recessed ice-blue northland wolf eyes with vertical slit & eyelid shutter
     for (const s of [-1, 1]) {
-      fillBox(point, s * 5 - 1, 46, 35, s * 5 + 1, 48, 38, (x, y, z) => {
-        if (y === 47 && z >= 36 && z <= 37) {
-          return [z === 37 ? PAL.eyeGlint : PAL.eyeIce, 'emissive_rune'];
-        }
-        return PAL.eyeRim;
+      fillBox(point, s * 5 - 1, 46, 35, s * 5 + 1, 47, 37, (x, y, z) => {
+        if (z === 35) return PAL.eyeRim;
+        if (x === s * 5 && z === 37) return [y === 47 ? PAL.eyeGlint : 0x0e1824, 'eye_cornea'];
+        return [PAL.eyeIce, 'eye_cornea'];
       });
+      fillBox(point, s * 5 - 1, 48, 35, s * 5 + 1, 48, 38, () => [PAL.eyeRim, 'eyelid_skin']);
+      fillBox(point, s * 5 - 1, 49, 36, s * 5 + 1, 49, 38, PAL.furDeep);
       // Fluffy frost-white cheek ruff flare
       fillBox(point, s * 8, 42, 30, s * 9, 45, 34, PAL.frostWhite);
     }
@@ -520,6 +571,8 @@ export const ASSET_ENTRY = Object.freeze({
   tags: Object.freeze(['pets', 'companion', 'pet', 'frost_wolf', 'camp_guard', 'northland']),
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   buildVisual,
   createInstance,

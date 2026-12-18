@@ -178,8 +178,10 @@ export const atomicSpec = Object.freeze({
         'crystal_orb',
         'astral_instrument',
         'lantern',
+        'lantern_small',
+        'censer',
       ]),
-      clearanceM: Object.freeze([0.24, 0.72, 0.24]),
+      clearanceM: Object.freeze([0.28, 0.72, 0.28]),
     }),
     Object.freeze({
       id: 'display_upper_ring_crown',
@@ -192,8 +194,10 @@ export const atomicSpec = Object.freeze({
         'crystal_orb',
         'sand_vessel',
         'astral_instrument',
+        'celestial_cube',
+        'orrery',
       ]),
-      clearanceM: Object.freeze([0.24, 0.34, 0.24]),
+      clearanceM: Object.freeze([0.3, 0.34, 0.3]),
     }),
     Object.freeze({
       id: 'surface_calibration_tray_front',
@@ -201,7 +205,7 @@ export const atomicSpec = Object.freeze({
       socket: 'clepsydra_front',
       at: Object.freeze([0, SURFACE_TOP_Y, toLocalZ(44)]),
       accepts: CALIBRATION_ACCEPTS,
-      clearanceM: Object.freeze([0.28, 0.24, 0.14]),
+      clearanceM: Object.freeze([0.28, 0.24, 0.24]),
     }),
     Object.freeze({
       id: 'surface_calibration_tray_east',
@@ -209,7 +213,7 @@ export const atomicSpec = Object.freeze({
       socket: 'clepsydra_side_east',
       at: Object.freeze([toLocalX(44), SURFACE_TOP_Y, 0]),
       accepts: CALIBRATION_ACCEPTS,
-      clearanceM: Object.freeze([0.14, 0.24, 0.28]),
+      clearanceM: Object.freeze([0.24, 0.24, 0.28]),
     }),
     Object.freeze({
       id: 'text_astral_inscription_plaque',

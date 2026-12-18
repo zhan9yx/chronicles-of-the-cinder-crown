@@ -247,6 +247,11 @@ const DISPENSER_SHELF_TAGS = Object.freeze([
   'syrup_bottle',
   'wooden_cup',
   'glass_jar',
+  'pitcher',
+  'bottle',
+  'potion_bottle',
+  'cup',
+  'mug',
 ]);
 
 const UNDER_BAY_STORAGE_TAGS = Object.freeze([
@@ -277,7 +282,7 @@ export const atomicSpec = Object.freeze({
       at: Object.freeze([wx(25), wy(40), wz(40)]),
       rotation: Object.freeze([0, 0, 0, 1]),
       accepts: ICE_TROUGH_TAGS,
-      clearanceM: Object.freeze([0.34, 0.36, 0.56]),
+      clearanceM: Object.freeze([0.36, 0.36, 0.56]),
     }),
     Object.freeze({
       id: 'ice_trough_bay_center',
@@ -286,7 +291,7 @@ export const atomicSpec = Object.freeze({
       at: Object.freeze([wx(46), wy(40), wz(40)]),
       rotation: Object.freeze([0, 0, 0, 1]),
       accepts: ICE_TROUGH_TAGS,
-      clearanceM: Object.freeze([0.34, 0.36, 0.56]),
+      clearanceM: Object.freeze([0.36, 0.36, 0.56]),
     }),
     Object.freeze({
       id: 'ice_trough_bay_right',
@@ -295,7 +300,7 @@ export const atomicSpec = Object.freeze({
       at: Object.freeze([wx(67), wy(40), wz(40)]),
       rotation: Object.freeze([0, 0, 0, 1]),
       accepts: ICE_TROUGH_TAGS,
-      clearanceM: Object.freeze([0.34, 0.36, 0.56]),
+      clearanceM: Object.freeze([0.36, 0.36, 0.56]),
     }),
     Object.freeze({
       id: 'upper_dispenser_shelf_display',

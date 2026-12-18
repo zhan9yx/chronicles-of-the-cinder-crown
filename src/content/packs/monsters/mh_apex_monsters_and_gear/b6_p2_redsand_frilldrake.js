@@ -57,23 +57,68 @@ export const availableActions = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.36,
+  moodTint: Object.freeze([0.98, 0.75, 0.14]),
+});
+
+
+function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  const origin = pivot.map((v, i) => v - lo[i]);
+  rigHandle.bone(name, parent, pivot, dims, origin, (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 }
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.16, 0.0512, 0.16], max: [-0.128, 0.1152, 0.256] }, center: [-0.144, 0.0832, 0.208], facing: [-1, 0, 0], voxelSize: 0.032, pupilShape: 'VerticalSlit', irisHex: '#fbbf24', eyelidHex: '#5c2618', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.16, 0.0512, 0.16], max: [0.192, 0.1152, 0.256] }, center: [0.176, 0.0832, 0.208], facing: [1, 0, 0], voxelSize: 0.032, pupilShape: 'VerticalSlit', irisHex: '#fbbf24', eyelidHex: '#5c2618', nocturnal: true },
+]);
+
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
-  idle: 'prowl',
+  idle: 'graze',
   strideHz: 1.48,
   tailLag: 0.72,
-  sway: 0.14,
-  lateral: 0.032,
-  counter: 0.11,
+  sway: 0.004,
+  lateral: 0.012,
+  counter: 0.04,
   crestLag: 0.24,
   breathHz: 0.56,
-  breath: 0.016,
-  curiosity: 0.22,
+  breath: 0.006,
+  curiosity: 0.08,
   jawOpen: 0.74,
   windup: 0.34,
   strike: 0.14,
   recovery: 0.38,
   availableActions,
+  anatomicalPreset: 'plantigrade',
+  attackStyle: 'tail_whip',
+  intelligenceTier: 'Low',
+  emergentActions: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 const UP_VEC = Object.freeze([0, 1, 0]);
@@ -125,16 +170,16 @@ const FRILLDRAKE_JOINT_LIMITS = Object.freeze({
   frill_L: jointLimits('frill_L', false, { rx: [-0.20, 0.20], ry: [-0.62, 0.45], rz: [-0.28, 0.24], bend: 0.65 }),
   frill_R: jointLimits('frill_R', false, { rx: [-0.20, 0.20], ry: [-0.45, 0.62], rz: [-0.24, 0.28], bend: 0.65 }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.72, 0.68], ry: [-0.32, 0.32], rz: [-0.26, 0.34], bend: 0.76 }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.82, 0.42], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.84 }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.82, 0], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.84 }),
   paw_FL: jointLimits('paw_FL', false, { rx: [-0.48, 0.48], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.50 }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.72, 0.68], ry: [-0.32, 0.32], rz: [-0.34, 0.26], bend: 0.76 }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.82, 0.42], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.84 }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.82, 0], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.84 }),
   paw_FR: jointLimits('paw_FR', false, { rx: [-0.48, 0.48], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.50 }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.76, 0.72], ry: [-0.30, 0.30], rz: [-0.26, 0.34], bend: 0.80 }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.84, 0.46], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.86 }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 0.84], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.86 }),
   paw_BL: jointLimits('paw_BL', false, { rx: [-0.50, 0.50], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.52 }),
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.76, 0.72], ry: [-0.30, 0.30], rz: [-0.34, 0.26], bend: 0.80 }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.84, 0.46], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.86 }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 0.84], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.86 }),
   paw_BR: jointLimits('paw_BR', false, { rx: [-0.50, 0.50], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.52 }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.28, 0.32], ry: [-0.42, 0.42], rz: [-0.22, 0.22], bend: 0.46 }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.34, 0.36], ry: [-0.52, 0.52], rz: [-0.26, 0.26], bend: 0.56 }),
@@ -479,11 +524,10 @@ export function buildVisual(ctx = {}) {
   });
 
   // --- HEAD & FANGED ORAL SCULPT (head, jaw) ---
-  part('head', 'spine_3', [0, 28.4, 43], [-10, 20, 39], [10, 41, 64], (draw) => {
+  sculptHeadWithMat(model, 'head', 'spine_3', [0, 28.4, 43], [-10, 20, 39], [10, 41, 64], (draw) => {
     plugHead.draw(draw.loft, PAL.SC_DARK);
     draw.loft(DRAKE_PROFILE, 43, 62, mouth.upper);
     mouth.dentition(draw, true);
-    mouth.condyle(draw);
     // Armored red-sandstone snout ridge & nasal crest
     draw.rod(
       [
@@ -511,12 +555,30 @@ export function buildVisual(ctx = {}) {
         ],
         PAL.HORN_BASE
       );
-      // Slit amber-gold predator eyes tucked beneath armored brow
-      draw.point(side * 5, 31, 49, PAL.EYE_GOLD);
-      draw.point(side * 5, 31, 50, PAL.EYE_GOLD);
-      draw.point(side * 6, 31, 50, PAL.EYE_PUPIL);
-      draw.point(side * 5, 32, 49, PAL.SC_DARK);
-      draw.point(side * 5, 32, 50, PAL.SC_DARK);
+      // Option B micro-recessed slit amber-gold predator eyes beneath armored brow
+      for (let ey = 30; ey <= 33; ey++) {
+        for (let ez = 48; ez <= 51; ez++) {
+          draw.clear(side * 7, ey, ez);
+          draw.clear(side * 6, ey, ez);
+          draw.point(side * 4, ey, ez, 0x160e0c);
+        }
+      }
+      for (let ez = 48; ez <= 51; ez++) {
+        draw.point(side * 6, 34, ez, PAL.SC_DARK);
+        draw.point(side * 5, 34, ez, PAL.SC_DARK);
+        draw.point(side * 6, 32, ez, 0x5c2618, 'eyelid_skin');
+        draw.point(side * 6, 33, ez, 0x5c2618, 'eyelid_skin');
+        draw.point(side * 5, 32, ez, 0x5c2618, 'eyelid_skin');
+        draw.point(side * 5, 33, ez, 0x5c2618, 'eyelid_skin');
+      }
+      for (let ey = 30; ey <= 31; ey++) {
+        for (let ez = 48; ez <= 50; ez++) {
+          const isPupil = ez === 50;
+          const isGlint = ey === 31 && ez === 49;
+          const col = isPupil ? PAL.EYE_PUPIL : isGlint ? 0xfff8dc : PAL.EYE_GOLD;
+          draw.point(side * 5, ey, ez, col, 'eye_cornea');
+        }
+      }
     }
   });
 
@@ -694,6 +756,8 @@ export const ASSET_ENTRY = Object.freeze({
   rigCategory: 'quadruped',
   sizeTier: 'large_beast',
   voxelSizeMeters: VOXEL_SIZE_M,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions,
   motionProfile,
   motionFit,

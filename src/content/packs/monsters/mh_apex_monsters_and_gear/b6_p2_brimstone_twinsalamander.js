@@ -60,6 +60,24 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.56,
+  moodTint: Object.freeze([0.98, 0.45, 0.09]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.13, 0.026, 0.156], max: [-0.104, 0.078, 0.208] }, center: [-0.117, 0.052, 0.182], facing: [-1, 0, 0], voxelSize: 0.026, pupilShape: 'VerticalSlit', irisHex: '#f97316', eyelidHex: '#3b2320', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.13, 0.026, 0.156], max: [0.156, 0.078, 0.208] }, center: [0.143, 0.052, 0.182], facing: [1, 0, 0], voxelSize: 0.026, pupilShape: 'VerticalSlit', irisHex: '#f97316', eyelidHex: '#3b2320', nocturnal: true },
+  { side: 'L', bone: 'head_R', bounds: { min: [-0.13, 0.026, 0.156], max: [-0.104, 0.078, 0.208] }, center: [-0.117, 0.052, 0.182], facing: [-1, 0, 0], voxelSize: 0.026, pupilShape: 'VerticalSlit', irisHex: '#fef08a', eyelidHex: '#3b244a', nocturnal: true },
+  { side: 'R', bone: 'head_R', bounds: { min: [0.13, 0.026, 0.156], max: [0.156, 0.078, 0.208] }, center: [0.143, 0.052, 0.182], facing: [1, 0, 0], voxelSize: 0.026, pupilShape: 'VerticalSlit', irisHex: '#fef08a', eyelidHex: '#3b244a', nocturnal: true },
+]);
+
+export const INTELLIGENCE_TIER = 'Low';
+export const ATTACK_STYLE = 'canid_lunge_bite';
+export const EMERGENT_ACTIONS = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'guard',
@@ -76,6 +94,12 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.36,
   strike: 0.16,
   recovery: 0.42,
+  anatomicalPreset: 'heavy',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
   availableActions: AVAILABLE_ACTIONS,
 });
 
@@ -528,7 +552,51 @@ function buildBrimstoneTwinsalamanderRig(assetId, options = {}) {
       }
     );
 
-    part(
+
+function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const point = (x, y, z, color, mat = 1) => {
+      if (color != null) g.set(x - a, y - b, z - c, color, mat);
+    };
+    const rod = (nodes, color, mat = 1) => {
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+    };
+    const loft = (profile, from, to, colorFn, mat = 1) => {
+      const z0 = Math.min(from, to);
+      const z1 = Math.max(from, to);
+      for (let z = z0; z <= z1; z++) {
+        const [cy, rx, ry] = profile(z);
+        const m = Math.ceil(rx);
+        const n = Math.ceil(ry);
+        for (let dy = -n; dy <= n; dy++) {
+          for (let dx = -m; dx <= m; dx++) {
+            const x = dx;
+            const y = Math.round(cy) + dy;
+            const d = Math.hypot(dx / Math.max(0.5, rx), dy / Math.max(0.5, ry));
+            if (d > 1) continue;
+            const res = typeof colorFn === 'function' ? colorFn(x, y, z, dy / Math.max(0.5, ry), dx / Math.max(0.5, rx), 1 - d) : colorFn;
+            if (res == null) continue;
+            if (Array.isArray(res)) g.set(x - a, y - b, z - c, res[0], res[1] ?? mat);
+            else g.set(x - a, y - b, z - c, res, mat);
+          }
+        }
+      }
+    };
+    draw({ point, rod, loft, clear });
+  });
+}
+
+    sculptBoneWithMat(
+      kernel,
       h.headName,
       h.neckName,
       [h.dx, 19, 27],
@@ -536,11 +604,19 @@ function buildBrimstoneTwinsalamanderRig(assetId, options = {}) {
       [Math.ceil(h.dx + 10), 30, 46],
       (draw) => {
         loftShifted(draw, head, 24, 44, h.dx, h.mouth.upper);
-        // Swept brow ridges, glowing eyes & volcanic gill-horns
+        // Option B micro-recessed twin-head glowing eyes (eye_cornea) + brow eyelid shutter (eyelid_skin)
         for (const esx of [-1, 1]) {
-          draw.point(h.dx + esx * 5.2, 20.4, 33.4, h.eyeColor);
-          draw.point(h.dx + esx * 5.2, 20.4, 34.4, PAL.eyePupil);
-          draw.point(h.dx + esx * 5.3, 21.0, 33.6, PAL.eyeGlint);
+          for (const dz of [33, 34]) {
+            for (const dy of [20, 21]) {
+              draw.clear(h.dx + esx * 6, dy, dz);
+              draw.point(h.dx + esx * 4, dy, dz, PAL.eyePupil, 1);
+              const col = (dy === 21 && dz === 34) ? PAL.eyeGlint : (dy === 20 && dz === 34) ? PAL.eyePupil : h.eyeColor;
+              draw.point(h.dx + esx * 5, dy, dz, col, 'eye_cornea');
+            }
+            const browCol = typeof h.neckShade === 'function' ? h.neckShade(h.dx + esx * 5, 22, dz) : h.neckShade;
+            draw.point(h.dx + esx * 5, 22, dz, browCol, 'eyelid_skin');
+            draw.point(h.dx + esx * 6, 22, dz, browCol, 'eyelid_skin');
+          }
 
           // Upper interlocking fangs
           for (const fz of [35.0, 38.2, 41.0]) {
@@ -767,6 +843,11 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'brimstone_twinsalamander',
   }),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,

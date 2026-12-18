@@ -58,16 +58,61 @@ export const availableActions = Object.freeze([
   'dash',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.12,
+  moodTint: Object.freeze([0.86, 0.90, 0.95]),
+});
+
+
+function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  const origin = pivot.map((v, i) => v - lo[i]);
+  rigHandle.bone(name, parent, pivot, dims, origin, (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 }
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.015, -0.005, 0.04], max: [-0.01, 0.005, 0.055] }, center: [-0.0125, 0, 0.0475], facing: [-1, 0, 0], voxelSize: 0.005, pupilShape: 'Round', irisHex: '#dbe6f2', eyelidHex: '#1a4385', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.015, -0.005, 0.04], max: [0.02, 0.005, 0.055] }, center: [0.0175, 0, 0.0475], facing: [1, 0, 0], voxelSize: 0.005, pupilShape: 'Round', irisHex: '#dbe6f2', eyelidHex: '#1a4385', nocturnal: false },
+]);
+
 export const motionProfile = Object.freeze({
   archetype: 'aquatic',
   idle: 'coil',
   tailLag: 0.84,
-  strideHz: 2.85,
+  strideHz: 1.92,
   sway: 0.14,
-  bob: 0.014,
+  bob: 0.003,
   jawOpen: 0.40,
   curiosity: 0.12,
   availableActions: RIG_ACTIONS,
+  anatomicalPreset: 'gel',
+  attackStyle: 'tail_whip',
+  intelligenceTier: 'Instinct',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 const UP_VEC = Object.freeze([0, 1, 0]);
@@ -80,7 +125,7 @@ export const motionFit = Object.freeze({
     Object.freeze({
       id: 'base',
       chain: Object.freeze(['spine_0']),
-      at: Object.freeze([0, -12 * VOXEL_SIZE_M, 0]),
+      at: Object.freeze([0, -9 * VOXEL_SIZE_M, 0]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -211,28 +256,36 @@ export function buildVisual(ctx = {}) {
   const part = sculptor(model);
 
   // 1. SPINE_0 (anterior muscular shoulder trunk, z = 6..16)
-  part('spine_0', 'root', [0, 13, 11], [-7, 4, 4], [7, 21, 18], (draw) => {
+  part('spine_0', 'root', [0, 9, 11], [-7, 4, 4], [7, 21, 18], (draw) => {
     draw.loft(mackerelProfile, 6, 16, shadeMackerelBody);
   });
 
   // 2. HEAD (pointed pelagic snout, silver-rimmed eyes, operculum, upper jaw)
-  part('head', 'spine_0', [0, 13, 16], [-7, 5, 10], [7, 20, 36], (draw) => {
+  sculptHeadWithMat(model, 'head', 'spine_0', [0, 13, 16], [-7, 5, 10], [7, 20, 36], (draw) => {
     plugHead.draw(draw.loft, PALETTE.indigoDeep);
     draw.loft(mackerelProfile, 16, 34, mouth.upper);
 
-    // Bright metallic silver-rimmed pelagic eyes
+    // Option B micro-recessed silver-rimmed pelagic eyes
     for (const s of [-1, 1]) {
-      const ex = s * 4;
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dz = -1; dz <= 1; dz++) {
-          const y = 13 + dy;
-          const z = 25 + dz;
-          const col = dy === 0 && dz === 0
-            ? PALETTE.eyePupil
-            : dy === 1 && dz === 0
-              ? PALETTE.eyeGlint
-              : PALETTE.eyeSilver;
-          draw.point(ex, y, z, col);
+      for (let ey = 12; ey <= 15; ey++) {
+        for (let ez = 24; ez <= 27; ez++) {
+          draw.clear(s * 6, ey, ez);
+          draw.clear(s * 5, ey, ez);
+          draw.clear(s * 4, ey, ez);
+          draw.point(s * 2, ey, ez, 0x0b1628);
+        }
+      }
+      for (let ez = 24; ez <= 26; ez++) {
+        draw.point(s * 3, 15, ez, PALETTE.indigoDeep, 'eyelid_skin');
+        draw.point(s * 3, 14, ez, PALETTE.indigoMain, 'eyelid_skin');
+        draw.point(s * 2, 14, ez, PALETTE.indigoMain, 'eyelid_skin');
+      }
+      for (let ey = 12; ey <= 13; ey++) {
+        for (let ez = 24; ez <= 26; ez++) {
+          const isPupil = ey === 13 && ez === 25;
+          const isGlint = ey === 13 && ez === 26;
+          const col = isPupil ? PALETTE.eyePupil : isGlint ? PALETTE.eyeGlint : PALETTE.eyeSilver;
+          draw.point(s * 3, ey, ez, col, 'eye_cornea');
         }
       }
     }
@@ -240,7 +293,6 @@ export function buildVisual(ctx = {}) {
 
   // 3. JAW (articulated pointed lower jaw via oralSculpt)
   part('jaw', 'head', hinge, [-4, 6, 22], [4, 14, 35], (draw) => {
-    mouth.condyle({ rod: draw.rod });
     draw.loft(mackerelProfile, 23, 33, mouth.lower);
   });
 
@@ -297,15 +349,16 @@ export function buildVisual(ctx = {}) {
     const xLo = s < 0 ? -8 : 1;
     const xHi = s < 0 ? -1 : 8;
     part(`pelvic_${tag}`, 'spine_1', [s * 2, 6, 2], [xLo, 0, -7], [xHi, 8, 4], (draw) => {
-      for (let i = 0; i <= 4; i++) {
-        const t = i / 4;
-        const x = s * Math.round(2.0 + t * 3.5);
-        const y = Math.max(0, Math.round(5.2 - t * 5.2));
-        const chord = Math.max(1, Math.round(3.8 - t * 1.8));
+      for (let i = 0; i <= 8; i++) {
+        const t = i / 8;
+        const x = s * Math.round(1.5 + t * 3.5);
+        const y = Math.max(0, Math.round(6.0 - t * 6.0));
+        const chord = Math.max(1, Math.round(4.0 - t * 1.8));
         for (let dz = 0; dz <= chord; dz++) {
           const z = 2 - Math.round(t * 2.5) - dz;
           const col = dz === 0 ? PALETTE.finDarkEdge : PALETTE.finSilver;
           draw.point(x, y, z, col);
+          if (y + 1 <= 7) draw.point(x, y + 1, z, PALETTE.finSilver);
         }
       }
     });
@@ -502,6 +555,8 @@ export const ASSET_ENTRY = Object.freeze({
   pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
   bounds: DEFAULT_BOUNDS,
   colliders: Object.freeze([DEFAULT_COLLIDER]),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile,
   motionFit,
   availableActions,

@@ -77,9 +77,49 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Cetacean Contact Fit & Action Contracts
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.34,
+  moodTint: Object.freeze([0.22, 0.74, 0.97]),
+});
+
+
+function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  const origin = pivot.map((v, i) => v - lo[i]);
+  rigHandle.bone(name, parent, pivot, dims, origin, (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 }
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.462, 0.084, 0.336], max: [-0.42, 0.168, 0.462] }, center: [-0.441, 0.126, 0.399], facing: [-1, 0, 0], voxelSize: 0.042, pupilShape: 'Round', irisHex: '#38bdf8', eyelidHex: '#5e2c0d', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.462, 0.084, 0.336], max: [0.504, 0.168, 0.462] }, center: [0.483, 0.126, 0.399], facing: [1, 0, 0], voxelSize: 0.042, pupilShape: 'Round', irisHex: '#38bdf8', eyelidHex: '#5e2c0d', nocturnal: false },
+]);
+
 export const WHALE_MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
-  idle: 'prowl',
+  idle: 'coil',
   strideHz: 0.86,
   sway: 0.16,
   lateral: 0.032,
@@ -92,6 +132,11 @@ export const WHALE_MOTION_PROFILE = Object.freeze({
   windup: 0.44,
   strike: 0.24,
   recovery: 0.72,
+  anatomicalPreset: 'gel',
+  attackStyle: 'horn_butt',
+  intelligenceTier: 'Medium',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 export const WHALE_AVAILABLE_ACTIONS = Object.freeze([
@@ -354,13 +399,14 @@ export function buildVisual(ctx = {}) {
   // 2. HEAD: Armored Whale Prow, Colossal Spiraled Sand-Drilling Horn & Azure Eyes
   // --------------------------------------------------------------------------
   const headPlug = loftSocketPlug(WHALE_SECTIONS, 20, -1, 0.4, 4);
-  part(
+  sculptHeadWithMat(
+    rigHandle,
     'head',
     'spine_0',
     [0, 19, 20],
     [evenLo(-16), evenLo(8), evenLo(Math.min(14, headPlug.from))],
     [16, 36, 74],
-    ({ point, loft, rod }) => {
+    ({ point, clear, loft, rod }) => {
       headPlug.draw(loft, PAL.sandDeep);
       // Generous solid cranial throat housing behind & below jaw hinge (zero throat leaks)
       fillEllipsoid(point, 0, 18.5, 22.0, 13.0, 11.2, 8.8, (x, y, z) =>
@@ -394,15 +440,33 @@ export function buildVisual(ctx = {}) {
         }
       );
 
-      // Armored sandstone brow shields & piercing azure desert-whale eyes
+      // Armored sandstone brow shields & Option B micro-recessed azure desert-whale eyes
       for (const s of [-1, 1]) {
-        point(s * 12, 22, 29, PAL.eyeAzure);
-        point(s * 12, 22, 30, PAL.eyePupil);
-        point(s * 12, 23, 30, PAL.eyeGlint);
-        point(s * 13, 22, 29, PAL.eyeAzure);
+        for (let ey = 21; ey <= 24; ey++) {
+          for (let ez = 28; ez <= 31; ez++) {
+            clear(s * 14, ey, ez);
+            clear(s * 13, ey, ez);
+            clear(s * 12, ey, ez);
+            point(s * 10, ey, ez, 0x0c1620);
+          }
+        }
         for (let bz = 27; bz <= 33; bz++) {
-          point(s * 11, 24, bz, PAL.sandDeep);
-          point(s * 12, 24, bz, PAL.sandGold);
+          point(s * 11, 25, bz, PAL.sandDeep);
+          point(s * 12, 25, bz, PAL.sandGold);
+        }
+        for (let ez = 28; ez <= 31; ez++) {
+          point(s * 12, 23, ez, PAL.sandDeep, 'eyelid_skin');
+          point(s * 12, 24, ez, PAL.sandDeep, 'eyelid_skin');
+          point(s * 11, 23, ez, PAL.sandDeep, 'eyelid_skin');
+          point(s * 11, 24, ez, PAL.sandDeep, 'eyelid_skin');
+        }
+        for (let ey = 21; ey <= 22; ey++) {
+          for (let ez = 28; ez <= 30; ez++) {
+            const isPupil = ey === 22 && ez === 30;
+            const isGlint = ey === 22 && ez === 29;
+            const col = isPupil ? PAL.eyePupil : isGlint ? PAL.eyeGlint : PAL.eyeAzure;
+            point(s * 11, ey, ez, col, 'eye_cornea');
+          }
         }
         // Ivory baleen filter plates along upper jaw rim
         for (let bz = 28; bz <= 39; bz += 2) {
@@ -425,7 +489,6 @@ export function buildVisual(ctx = {}) {
     [evenLo(-13), evenLo(8), evenLo(18)],
     [13, 22, 43],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
       loft(WHALE_SECTIONS, jawHinge[2], 42, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -509,6 +572,11 @@ export const ASSET_ENTRY = Object.freeze({
     'sand_whale',
     'creature_v3_2',
   ]),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  motionProfile: WHALE_MOTION_PROFILE,
+  motionFit: WHALE_MOTION_FIT,
+  availableActions: WHALE_AVAILABLE_ACTIONS,
   buildVisual,
   createInstance,
 });

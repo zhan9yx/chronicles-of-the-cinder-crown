@@ -33,8 +33,27 @@ export const ITEM_ID = 'c8_rnch_carrier_grey_homing_pigeon';
 export const PACK_ID = 'pack_c8_ranch_livestock_pets_and_coops';
 export const VOXEL_SIZE_M = 0.008;
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: false,
+  moodTint: 0xe07a24,
+});
+
+export const eyeSockets = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.032, 0, 0.016], max: [-0.024, 0.016, 0.032] }, center: [-0.028, 0.008, 0.024], facing: [-1, 0, 0], voxelSize: 0.008, pupilShape: 'Round', irisHex: '#e07a24', eyelidHex: '#535d6c', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.032, 0, 0.016], max: [0.04, 0.016, 0.032] }, center: [0.036, 0.008, 0.024], facing: [1, 0, 0], voxelSize: 0.008, pupilShape: 'Round', irisHex: '#e07a24', eyelidHex: '#535d6c', nocturnal: false },
+]);
+
 export const motionProfile = Object.freeze({
   archetype: 'avian_winged',
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'folded',
+  attackStyle: 'beak_peck_spur',
+  intelligenceTier: 'Medium',
+  eyeProfile,
+  emergentActions: Object.freeze(['head_bob_walk', 'coo_puff', 'scroll_preen']),
   idle: 'perch',
   strideHz: 1.58,
   wingAsymmetry: 0.06,
@@ -77,7 +96,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 // Perched avian foot pivots sit at y = 3 voxels (0.024m); toes rest flat at y = 0.
 export const motionFit = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -300,14 +319,16 @@ const PIGEON_JOINT_LIMITS = Object.freeze({
   neck_1: jointLimits('neck_1', false, { rx: [-0.44, 0.5], ry: [-0.34, 0.34], rz: [-0.1, 0.1], bend: 0.5 }),
   head: jointLimits('head', false, { rx: [-0.46, 0.52], ry: [-0.38, 0.38], rz: [-0.12, 0.12], bend: 0.52 }),
   jaw: jointLimits('jaw', false, { rx: [0, 0.24], ry: [0, 0], rz: [0, 0] }),
-  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.32, 0.32], ry: [-0.14, 0.14], rz: [-0.18, 0.55] }),
-  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.32, 0.32], ry: [-0.14, 0.14], rz: [-0.55, 0.18] }),
-  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.24, 0.24], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.24, 0.24], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.32, 0.32], ry: [-0.14, 0.14], rz: [-0.85, 0.85] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.32, 0.32], ry: [-0.14, 0.14], rz: [-0.85, 0.85] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.24, 0.24], ry: [-0.16, 0.16], rz: [-0.45, 0.45] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.24, 0.24], ry: [-0.16, 0.16], rz: [-0.45, 0.45] }),
   wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.88, 0.02], ry: [-0.1, 0.1], rz: [-0.1, 0.1] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.88, 0.02], ry: [-0.1, 0.1], rz: [-0.1, 0.1] }),
 });
 
 export function buildVisual(ctx = {}) {
@@ -385,45 +406,90 @@ export function buildVisual(ctx = {}) {
     neck1Plug.draw(draw.loft, PALETTE.collarTeal);
   });
 
-  // 6. Slate-Grey Pigeon Head + White Waxy Cere + Slender Dark Upper Beak + Orange-Amber Eyes
+  // 6. Slate-Grey Pigeon Head + White Waxy Cere + Slender Dark Upper Beak + Option B Living Eyes
   const headPlug = loftSocketPlug(headProfile, 14, -1, 0.40, 2);
-  part('head', 'neck_1', [0, 27, 14], [-6, 22, 9], [6, 33, 29], (draw) => {
-    draw.loft(headProfile, 11, 20, shadePigeonHead);
-    headPlug.draw(draw.loft, PALETTE.slateHead);
-    // Solid, thick, continuously tapered pigeon beak in dark slate keratin (3x3 -> 3x2 -> 2x2 -> 1x1, zero split gap)
-    for (let z = 19; z <= 26; z++) {
-      const col = z >= 25 ? PALETTE.beakTip : PALETTE.beakDark;
-      if (z <= 21) {
-        for (let y = 25; y <= 27; y++) {
-          for (let x = -1; x <= 1; x++) {
-            const isCere = z >= 20 && y === 27;
-            draw.point(x, y, z, isCere ? PALETTE.cereWhite : col);
+  {
+    const lo = [-6, 22, 9];
+    const hi = [6, 33, 29];
+    const pivot = [0, 27, 14];
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    const pivOff = pivot.map((v, i) => v - lo[i]);
+    model.bone('head', 'neck_1', pivot, dims, pivOff, (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, col, mat) => {
+        if (col != null) g.set(x - a, y - b, z - c, col, mat);
+      };
+      const loft = (profile, start, end, shade) => {
+        for (let z = start; z <= end; z += 1) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x += 1) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+              const col = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (col != null) point(x, y, z, col);
+            }
           }
         }
-      } else if (z <= 23) {
-        for (let y = 25; y <= 26; y++) {
-          for (let x = -1; x <= 1; x++) {
-            draw.point(x, y, z, col);
+      };
+      loft(headProfile, 11, 20, shadePigeonHead);
+      headPlug.draw(loft, PALETTE.slateHead);
+      // Solid, thick, continuously tapered pigeon beak in dark slate keratin
+      for (let z = 19; z <= 26; z++) {
+        const col = z >= 25 ? PALETTE.beakTip : PALETTE.beakDark;
+        if (z <= 21) {
+          for (let y = 25; y <= 27; y++) {
+            for (let x = -1; x <= 1; x++) {
+              const isCere = z >= 20 && y === 27;
+              point(x, y, z, isCere ? PALETTE.cereWhite : col);
+            }
           }
+        } else if (z <= 23) {
+          for (let y = 25; y <= 26; y++) {
+            for (let x = -1; x <= 1; x++) {
+              point(x, y, z, col);
+            }
+          }
+        } else if (z === 24) {
+          point(-1, 25, z, col);
+          point(0, 25, z, col);
+          point(1, 25, z, col);
+          point(0, 26, z, col);
+        } else if (z === 25) {
+          point(0, 25, z, PALETTE.beakTip);
+          point(0, 26, z, PALETTE.beakDark);
+        } else {
+          point(0, 25, z, PALETTE.beakTip);
         }
-      } else if (z === 24) {
-        draw.point(-1, 25, z, col);
-        draw.point(0, 25, z, col);
-        draw.point(1, 25, z, col);
-        draw.point(0, 26, z, col);
-      } else if (z === 25) {
-        draw.point(0, 25, z, PALETTE.beakTip);
-        draw.point(0, 26, z, PALETTE.beakDark);
-      } else {
-        draw.point(0, 25, z, PALETTE.beakTip);
       }
-    }
-    for (const s of [-1, 1]) {
-      draw.point(s * 4, 28, 16, PALETTE.eyeDark);
-      draw.point(s * 4, 28, 17, PALETTE.eyeDark);
-      draw.point(s * 4, 29, 16, PALETTE.eyeOrange);
-    }
-  });
+      // Option B Living Eyes at exact original eye coords (x=s*4, y=28..29, z=16..17)
+      for (const sx of [-1, 1]) {
+        // Clear outer eye cell recess
+        for (let y = 28; y <= 30; y += 1) {
+          for (let z = 16; z <= 17; z += 1) {
+            g.clear(sx * 4 - a, y - b, z - c);
+            g.clear(sx * 5 - a, y - b, z - c);
+          }
+        }
+        // Layered eye_cornea (iris + pupil + glint, 2x2x2 for LOD0 & LOD1 survival)
+        for (let y = 27; y <= 28; y += 1) {
+          for (let z = 16; z <= 17; z += 1) {
+            for (const dx of [3, 4]) {
+              const col = dx === 4 && y === 28 && z === 17 ? 0xfff8e6 : y === 28 && z === 16 ? PALETTE.eyeDark : PALETTE.eyeOrange;
+              g.set(sx * dx - a, y - b, z - c, col, 'eye_cornea');
+            }
+          }
+        }
+        // Upper eyelid shutter (eyelid_skin, 2x2x2 exposed)
+        for (let y = 29; y <= 30; y += 1) {
+          for (let z = 16; z <= 17; z += 1) {
+            for (const dx of [3, 4]) {
+              g.set(sx * dx - a, y - b, z - c, PALETTE.slateHead, 'eyelid_skin');
+            }
+          }
+        }
+      }
+    });
+  }
 
   // 7. Articulated Tucked Lower Beak (`jaw`) overlapping the solid closed beak base (zero air gap)
   part('jaw', 'head', hinge, [-2, 24, 18], [2, 27, 26], (draw) => {
@@ -497,6 +563,7 @@ export function buildVisual(ctx = {}) {
   }
 
   const handle = model.complete();
+  handle.motionFit = motionFit;
   handle.availableActions = availableActions;
   handle.groundOffsetY = 0;
   if (ctx.scope?.onDispose) {
@@ -623,6 +690,8 @@ export const ASSET_ENTRY = Object.freeze({
   pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
   bounds: DEFAULT_BOUNDS,
   colliders: Object.freeze([DEFAULT_COLLIDER]),
+  eyeProfile,
+  eyeSockets,
   motionProfile,
   motionFit,
   availableActions,

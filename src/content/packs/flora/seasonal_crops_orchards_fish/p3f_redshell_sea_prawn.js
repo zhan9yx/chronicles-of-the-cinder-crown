@@ -42,14 +42,62 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+
+function partMat(bone, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Compound',
+  nocturnalDilate: false,
+  nightGlow: 0.14,
+  moodTint: Object.freeze([0.07, 0.09, 0.15]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.0336, 0.0214, 0.1306], max: [-0.0186, 0.0364, 0.1456] }, center: [-0.0261, 0.0289, 0.1381], facing: [-1, 0, 0], voxelSize: 0.0042, pupilShape: 'Compound', irisHex: '#111827', eyelidHex: '#dc2626', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.0364, 0.0214, 0.1306], max: [0.0514, 0.0364, 0.1456] }, center: [0.0439, 0.0289, 0.1381], facing: [1, 0, 0], voxelSize: 0.0042, pupilShape: 'Compound', irisHex: '#111827', eyelidHex: '#dc2626', nocturnal: false },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
+  anatomicalPreset: 'aquatic',
+  intelligenceTier: 'Instinct',
+  attackStyle: 'tail_whip',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
   idle: 'coil',
-  tailLag: 0.94,
-  strideHz: 2.4,
-  sway: 0.16,
-  bob: 0.016,
+  tailLag: 0.84,
+  strideHz: 1.85,
+  sway: 0.07,
+  breathHz: 0.65,
+  breath: 0.005,
   jawOpen: 0.36,
+  windup: 0.22,
+  strike: 0.12,
+  recovery: 0.28,
   availableActions: AVAILABLE_ACTIONS,
 });
 
@@ -233,7 +281,7 @@ function buildPrawnRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 2. HEAD (anterior carapace, serrated dorsal rostrum, stalked jet-black compound eyes, oralSculpt upper mouth)
-  part('head', 'spine_0', [0, 8, 16], [-9, 0, plugHead.from - 1], [9, 20, 62], (draw) => {
+  partMat(kernel.bone, 'head', 'spine_0', [0, 8, 16], [-9, 0, plugHead.from - 1], [9, 20, 62], (draw) => {
     // Cheek carapace housing around jaw hinge to seal oral cavity cleanly
     for (const s of [-1, 1]) {
       draw.rod(
@@ -264,25 +312,27 @@ function buildPrawnRig(id = ASSET_ID, ctx = {}) {
       draw.point(0, yBase + 1, zTooth, PAL.shellDeep);
     }
 
-    // Stalked glossy jet-black compound eyes flanking the rostrum base
+    // Option B micro-recessed stalked compound prawn eyes with dorsal orbital hood
     for (const s of [-1, 1]) {
       draw.rod(
         [
           [s * 4.0, 11.2, 38, 0.9],
-          [s * 6.4, 12.2, 41, 1.1],
+          [s * 6.4, 12.0, 41, 1.1],
         ],
         () => PAL.eyeStalk,
       );
-      for (let dx = -1; dx <= 1; dx++) {
-        for (let dy = -1; dy <= 1; dy++) {
-          for (let dz = -1; dz <= 1; dz++) {
-            if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) <= 2) {
-              const ex = Math.round(s * 6.8) + dx;
-              const ey = 12 + dy;
-              const ez = 42 + dz;
-              const isGlint = dy === 1 && dz === 1 && dx === 0;
-              draw.point(ex, ey, ez, isGlint ? PAL.eyeGlint : PAL.eyeBlack);
-            }
+      for (const dx of [6, 7, 8]) {
+        for (const y of [11, 12, 13]) {
+          for (const z of [41, 42, 43]) {
+            draw.clear(s * dx, y, z);
+            if (z === 43 && dx === 7 && y === 12) continue;
+            const col = z === 43 && y === 13 && dx === 7 ? PAL.eyeGlint : PAL.eyeBlack;
+            draw.point(s * dx, y, z, col, 'eye_cornea');
+          }
+        }
+        for (const y of [14, 15]) {
+          for (const z of [41, 42, 43]) {
+            draw.point(s * dx, y, z, PAL.eyeStalk, 'eyelid_skin');
           }
         }
       }
@@ -495,6 +545,10 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Instinct',
+  attackStyle: 'tail_whip',
   polymorphicInstance: PRAWN_ARCHETYPE_INSTANCE,
   buildVisual,
   createInstance,

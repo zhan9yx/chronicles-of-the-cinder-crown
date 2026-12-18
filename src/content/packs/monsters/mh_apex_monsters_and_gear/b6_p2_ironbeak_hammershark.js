@@ -76,9 +76,49 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Aquatic Contact Fit & Action Contracts
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: 0.35,
+  moodTint: Object.freeze([0.96, 0.62, 0.04]),
+});
+
+
+function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  const origin = pivot.map((v, i) => v - lo[i]);
+  rigHandle.bone(name, parent, pivot, dims, origin, (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 }
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.864, 0.072, 0.504], max: [-0.828, 0.144, 0.612] }, center: [-0.846, 0.108, 0.558], facing: [-1, 0, 0], voxelSize: 0.036, pupilShape: 'Round', irisHex: '#f59e0b', eyelidHex: '#262c36', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.864, 0.072, 0.504], max: [0.9, 0.144, 0.612] }, center: [0.882, 0.108, 0.558], facing: [1, 0, 0], voxelSize: 0.036, pupilShape: 'Round', irisHex: '#f59e0b', eyelidHex: '#262c36', nocturnal: true },
+]);
+
 export const SHARK_MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
-  idle: 'prowl',
+  idle: 'coil',
   strideHz: 0.96,
   sway: 0.12,
   lateral: 0.018,
@@ -91,6 +131,11 @@ export const SHARK_MOTION_PROFILE = Object.freeze({
   windup: 0.36,
   strike: 0.21,
   recovery: 0.62,
+  anatomicalPreset: 'gel',
+  attackStyle: 'tail_whip',
+  intelligenceTier: 'Low',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 export const SHARK_AVAILABLE_ACTIONS = Object.freeze([
@@ -150,7 +195,7 @@ export const SHARK_MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'base',
       chain: Object.freeze(['spine_0']),
-      at: Object.freeze([0, -14 * VOXEL_SIZE_M, 0]),
+      at: Object.freeze([0, -22 * VOXEL_SIZE_M, 0]),
       ...FIT_FRAME,
     }),
   ]),
@@ -400,13 +445,14 @@ export function buildVisual(ctx = {}) {
   // 2. HEAD: Forged Iron-Beak Hammerhead Cephalofoil, Hammer-Tip Eyes & Serrated Jaws
   // --------------------------------------------------------------------------
   const headPlug = loftSocketPlug(SHARK_SECTIONS, 18, -1, 0.42, 4);
-  part(
+  sculptHeadWithMat(
+    rigHandle,
     'head',
     'spine_0',
     [0, 22, 18],
     [evenLo(-26), evenLo(12), evenLo(Math.min(12, headPlug.from))],
     [26, 35, 44],
-    ({ point, loft, rod }) => {
+    ({ point, clear, loft, rod }) => {
       headPlug.draw(loft, PAL.dorsalSlate);
       // Generous solid cranial throat housing behind & below jaw hinge (zero throat leaks)
       fillEllipsoid(point, 0, 21.5, 20.0, 10.6, 9.0, 8.2, (x, y, z) =>
@@ -441,11 +487,30 @@ export function buildVisual(ctx = {}) {
           point(hx, 24, 37, PAL.ironMid);
           if (i >= 18) point(hx, 25, 36, PAL.ironEdge);
         }
-        // Fierce golden predator eyes mounted on outer hammerhead tips
-        point(s * 25, 25, 33, PAL.eyeGold);
-        point(s * 25, 25, 34, PAL.eyePupil);
-        point(s * 25, 26, 34, PAL.eyeGlint);
-        point(s * 24, 26, 35, PAL.ironEdge);
+        // Option B micro-recessed living eyes on outer hammerhead tips
+        for (let ey = 24; ey <= 27; ey++) {
+          for (let ez = 32; ez <= 35; ez++) {
+            clear(s * 26, ey, ez);
+            clear(s * 25, ey, ez);
+            point(s * 23, ey, ez, 0x0b1018);
+          }
+        }
+        for (let ez = 32; ez <= 35; ez++) {
+          point(s * 25, 28, ez, PAL.ironEdge);
+          point(s * 24, 28, ez, PAL.ironEdge);
+          point(s * 25, 26, ez, PAL.ironDark, 'eyelid_skin');
+          point(s * 25, 27, ez, PAL.ironDark, 'eyelid_skin');
+          point(s * 24, 26, ez, PAL.ironDark, 'eyelid_skin');
+          point(s * 24, 27, ez, PAL.ironDark, 'eyelid_skin');
+        }
+        for (let ey = 24; ey <= 25; ey++) {
+          for (let ez = 32; ez <= 34; ez++) {
+            const isPupil = ey === 25 && ez === 34;
+            const isGlint = ey === 25 && ez === 33;
+            const col = isPupil ? PAL.eyePupil : isGlint ? PAL.eyeGlint : PAL.eyeGold;
+            point(s * 24, ey, ez, col, 'eye_cornea');
+          }
+        }
 
         // Razor serrated shark fangs along upper ironbeak jaw
         for (const [fx, fz] of [
@@ -473,7 +538,6 @@ export function buildVisual(ctx = {}) {
     [evenLo(-10), evenLo(13), evenLo(16)],
     [10, 26, 41],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
       loft(SHARK_SECTIONS, jawHinge[2], 40, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -591,6 +655,11 @@ export const ASSET_ENTRY = Object.freeze({
     'hammer_shark',
     'creature_v3_2',
   ]),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  motionProfile: SHARK_MOTION_PROFILE,
+  motionFit: SHARK_MOTION_FIT,
+  availableActions: SHARK_AVAILABLE_ACTIONS,
   buildVisual,
   createInstance,
 });

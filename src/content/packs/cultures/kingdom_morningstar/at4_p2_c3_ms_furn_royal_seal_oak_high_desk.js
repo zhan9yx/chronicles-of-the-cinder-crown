@@ -141,7 +141,7 @@ export const atomicSpec = Object.freeze({
       socket: 'scribe_rear',
       at: Object.freeze([0, DESK_TOP_Y, -0.08]),
       rotation: Object.freeze([0, 0, 0, 1]),
-      accepts: Object.freeze(['parchment_decree', 'royal_seal', 'wax_seal_kit', 'inkwell', 'quill_pen', 'ledger_book']),
+      accepts: Object.freeze(['parchment_decree', 'royal_seal', 'wax_seal_kit', 'inkwell', 'quill_pen', 'ledger_book', 'parchment_sheet', 'scroll', 'wax_seal', 'wax_stamp_kit']),
       clearanceM: Object.freeze([0.96, 0.36, 0.42]),
     }),
     Object.freeze({
@@ -150,8 +150,8 @@ export const atomicSpec = Object.freeze({
       socket: 'scribe_rear',
       at: Object.freeze([0.64, DESK_TOP_Y, -0.06]),
       rotation: Object.freeze([0, 0, 0, 1]),
-      accepts: Object.freeze(['candlestick', 'lantern_small', 'inkwell', 'hourglass', 'bell_desk']),
-      clearanceM: Object.freeze([0.28, 0.42, 0.36]),
+      accepts: Object.freeze(['candlestick', 'lantern_small', 'inkwell', 'hourglass', 'bell_desk', 'candle', 'lantern']),
+      clearanceM: Object.freeze([0.28, 0.48, 0.36]),
     }),
     Object.freeze({
       id: 'display_hutch_crown',
@@ -159,7 +159,7 @@ export const atomicSpec = Object.freeze({
       socket: 'patron_front',
       at: Object.freeze([0, 1.328, 0.24]),
       rotation: Object.freeze([0, 0, 0, 1]),
-      accepts: Object.freeze(['royal_seal', 'banner_mini', 'scroll_case', 'candlestick', 'curio_item']),
+      accepts: Object.freeze(['royal_seal', 'banner_mini', 'scroll_case', 'candlestick', 'curio_item', 'scroll', 'candle', 'crown']),
       clearanceM: Object.freeze([1.3, 0.36, 0.22]),
     }),
     Object.freeze({
@@ -168,7 +168,7 @@ export const atomicSpec = Object.freeze({
       socket: 'scribe_rear',
       at: Object.freeze([-0.64, DESK_TOP_Y, -0.06]),
       rotation: Object.freeze([0, 0, 0, 1]),
-      accepts: Object.freeze(['royal_seal', 'wax_seal_kit', 'scroll_case', 'book_tome']),
+      accepts: Object.freeze(['royal_seal', 'wax_seal_kit', 'scroll_case', 'book_tome', 'signet', 'wax_seal', 'scroll']),
       clearanceM: Object.freeze([0.28, 0.36, 0.36]),
     }),
     Object.freeze({

@@ -71,7 +71,63 @@ const ORAL_TONGUE = 0xd94f56;
  * 2. Endgame Embermane Lion Motion Profile, Canid Fit & Actions
  * ========================================================================== */
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.52,
+  moodTint: Object.freeze([0.99, 0.88, 0.28]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.175, 0.025, 0.15], max: [-0.125, 0.075, 0.225] }, center: [-0.15, 0.05, 0.1875], facing: [-1, 0, 0], voxelSize: 0.025, pupilShape: 'VerticalSlit', irisHex: '#fef08a', eyelidHex: '#3b1f14', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.15, 0.025, 0.15], max: [0.2, 0.075, 0.225] }, center: [0.175, 0.05, 0.1875], facing: [1, 0, 0], voxelSize: 0.025, pupilShape: 'VerticalSlit', irisHex: '#fef08a', eyelidHex: '#3b1f14', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'canid',
+  intelligenceTier: 'Medium',
+  attackStyle: 'feline_pounce_rake',
+  emergentActions: Object.freeze(['doze', 'sleep', 'groom_face', 'tantrum', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   idle: 'prowl',
   hearing: 'cat',
@@ -450,28 +506,44 @@ export function build(ctx = {}) {
   });
 
   // 4. Fierce Caldera Lion Head, Brow Crests, Solar Eyes & Upper Fangs (`head`, z = 35..50)
-  add('head', 'neck', [0, 37, 35], [-14, 27, 30], [14, 50, 52], ({ point, loft }) => {
+  sculptMatBone(builder, 'head', 'neck', [0, 37, 35], [-14, 27, 30], [14, 50, 52], ({ point, clear, loft }) => {
     loft(BODY_PROFILE, 35, 50, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, MANE_FLAME_ORANGE);
 
     // Swept obsidian-and-ember brow ridges + short volcanic crown horns
     for (const sx of [-1, 1]) {
-      fillTaperedTube(point, sx * 5, 42, 39, sx * 8, 45, 33, 2.0, 0.8, (x, y, z, t) =>
-        t > 0.7 ? MAGMA_CRACK : OBSIDIAN_BACK(x, y, z),
+      fillTaperedTube(point, sx * 6, 42, 38, sx * 8, 45, 33, 1.1, 0.6, (x, y, z, t) =>
+        t > 0.6 ? MANE_GOLD : MANE_FLAME_ORANGE(x, y, z),
       );
       // Cheek flame-ruff whiskers
       fillTaperedTube(point, sx * 7, 35, 39, sx * 12, 34, 33, 2.0, 0.7, (x, y, z, t) =>
         t > 0.6 ? MANE_GOLD : MANE_FLAME_ORANGE(x, y, z),
       );
-      // Recessed incandescent solar-gold feline eyes with obsidian slit pupil
-      for (let dy = 0; dy <= 2; dy += 1) {
+      // Option B micro-recessed feline living eyes (clear -> backing -> cornea -> eyelid shutter + brow)
+      for (let dy = -1; dy <= 3; dy += 1) {
         for (let dz = 0; dz <= 2; dz += 1) {
-          point(sx * 6, 38 + dy, 41 + dz, EYE_SOLAR_GOLD);
+          clear(sx * 7, 38 + dy, 41 + dz);
+          clear(sx * 6, 38 + dy, 41 + dz);
         }
       }
-      point(sx * 7, 39, 42, EYE_PUPIL);
-      point(sx * 7, 40, 42, EYE_PUPIL);
+      for (let dy = 0; dy <= 2; dy += 1) {
+        for (let dz = 0; dz <= 2; dz += 1) {
+          point(sx * 5, 38 + dy, 41 + dz, 0x120a08);
+          const isPupil = dz === 1 && dy >= 0 && dy <= 1;
+          const isGlint = dy === 1 && dz === 2;
+          const col = isGlint ? 0xffffff : isPupil ? EYE_PUPIL : EYE_SOLAR_GOLD;
+          point(sx * 6, 38 + dy, 41 + dz, col, 'eye_cornea');
+          if (dy <= 1) point(sx * 7, 38 + dy, 41 + dz, col, 'eye_cornea');
+        }
+      }
+      for (let dz = 0; dz <= 2; dz += 1) {
+        point(sx * 6, 40, 41 + dz, 0x3b1f14, 'eyelid_skin');
+        point(sx * 7, 40, 41 + dz, 0x3b1f14, 'eyelid_skin');
+        point(sx * 6, 41, 41 + dz, 0x3b1f14, 'eyelid_skin');
+        point(sx * 7, 41, 41 + dz, 0x3b1f14, 'eyelid_skin');
+        point(sx * 8, 41, 41 + dz, OBSIDIAN_BACK(sx * 8, 41, 41 + dz));
+      }
 
       // Prominent upper canine fangs
       point(sx * 3, 33, 47, FANG_IVORY);
@@ -483,7 +555,6 @@ export function build(ctx = {}) {
 
   // 5. Articulated Lower Jaw with Lower Fangs & Blazing Chin Beard (`jaw`)
   add('jaw', 'head', [0, 34, 38], [-8, 26, 37], [8, 37, 50], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
     loft(BODY_PROFILE, 38, 49, mouth.lower);
     mouth.dentition({ point }, false);
     for (const sx of [-1, 1]) {
@@ -723,6 +794,8 @@ export const ASSET_ENTRY = Object.freeze({
   creatureMeta: CREATURE_META,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   createInstance,
   buildVisual,

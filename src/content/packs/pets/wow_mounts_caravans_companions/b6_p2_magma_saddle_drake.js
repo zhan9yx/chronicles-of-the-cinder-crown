@@ -34,6 +34,7 @@ import {
   loftSocketPlug,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 export const ASSET_ID = 'c6_mnt_magma_saddle_drake';
 export const PACK_ID = 'pack_c6_wow_mounts_caravans_companions';
@@ -69,7 +70,58 @@ const ORAL_TONGUE = 0xe85a1c;
  * 2. Winged Drake Mount Motion Profile, Heavy Contact Fit & Action Repertoire
  * ========================================================================== */
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      if (mat !== undefined) g.set(x - a, y - b, z - c, color, mat);
+      else g.set(x - a, y - b, z - c, color);
+    };
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.58,
+  moodTint: Object.freeze([1.0, 0.72, 0.14]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.15, 0.05, 0.15], max: [-0.125, 0.1, 0.225] }, center: [-0.1375, 0.075, 0.1875], facing: [-1, 0, 0], voxelSize: 0.025, pupilShape: 'VerticalSlit', irisHex: '#ffb824', eyelidHex: '#1a181e', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.15, 0.05, 0.15], max: [0.175, 0.1, 0.225] }, center: [0.1625, 0.075, 0.1875], facing: [1, 0, 0], voxelSize: 0.025, pupilShape: 'VerticalSlit', irisHex: '#ffb824', eyelidHex: '#1a181e', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'heavy',
+  wingBind: 'spread',
+  intelligenceTier: 'Medium',
+  attackStyle: 'raptor_talon_dive',
+  emergentActions: Object.freeze(['doze', 'sleep', 'preen', 'tantrum', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'avian_winged',
   idle: 'guard',
   strideHz: 1.38,
@@ -288,52 +340,30 @@ export function build(ctx = {}) {
   const headToNeckPlug = loftSocketPlug(BODY_PROFILE, 31, -1, 0.24, 2);
   const tail1ToTorsoPlug = loftSocketPlug(BODY_PROFILE, -28, 1, 0.24, 2);
 
+  const DRAKE_WING_LIMITS = Object.freeze({
+    wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.45, 0.45], ry: [-0.72, 0.45], rz: [-0.95, 0.95] }),
+    wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.45, 0.45], ry: [-0.45, 0.72], rz: [-0.95, 0.95] }),
+    wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.35, 0.35], ry: [-0.45, 0.45], rz: [-0.85, 0.85] }),
+    wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.35, 0.35], ry: [-0.45, 0.45], rz: [-0.85, 0.85] }),
+    wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.35, 0.35], ry: [-0.55, 0.55], rz: [-0.95, 0.95] }),
+    wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.35, 0.35], ry: [-0.55, 0.55], rz: [-0.95, 0.95] }),
+    wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.30, 0.30], ry: [-0.45, 0.45], rz: [-0.70, 0.70] }),
+    wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.30, 0.30], ry: [-0.45, 0.45], rz: [-0.70, 0.70] }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-1.25, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-1.25, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-1.25, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-1.25, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  });
+
   const builder = rig(ASSET_ID, VOXEL_SIZE, 'winged_drake', ctx, {
+    limits: DRAKE_WING_LIMITS,
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     oral: mouth.meta,
     solve(n, t, clip) {
-      const isAir =
-        clip === 'fly' ||
-        clip === 'fly_flap' ||
-        clip === 'fly_glide' ||
-        clip === 'takeoff' ||
-        clip === 'bank';
       const isBreath = clip === 'attack_breath' || clip === 'roar' || clip === 'special';
-      const isGust = clip === 'attack_wing_gust';
-
-      if (n.name.startsWith('wing_')) {
-        const s = n.name.includes('_R_') ? 1 : -1;
-        if (isAir || isGust) {
-          const flap =
-            clip === 'fly_glide' || clip === 'bank'
-              ? 0.1 * Math.sin(t * 1.4)
-              : 0.46 * Math.sin(t * 5.2);
-          if (n.name.endsWith('_shoulder')) {
-            n.rotation.z += s * (0.14 + flap);
-          } else if (n.name.endsWith('_inner')) {
-            n.rotation.z += s * flap * 0.52;
-          } else if (n.name.endsWith('_wrist')) {
-            n.rotation.z += s * (flap * 0.42 - 0.08);
-          } else if (n.name.endsWith('_tip')) {
-            n.rotation.z += s * flap * 0.28;
-          }
-        } else {
-          // Powerful folded draconic mantle wings tucked clear of rider saddle
-          if (n.name.endsWith('_shoulder')) {
-            n.rotation.y -= s * 1.05;
-            n.rotation.z += s * 0.22;
-          } else if (n.name.endsWith('_inner')) {
-            n.rotation.z -= s * 0.32;
-          } else if (n.name.endsWith('_wrist')) {
-            n.rotation.y -= s * 0.48;
-            n.rotation.z -= s * 0.45;
-          } else if (n.name.endsWith('_tip')) {
-            n.rotation.y -= s * 0.22;
-          }
-        }
-      } else if (n.name === 'jaw' && (isBreath || clip === 'attack_bite')) {
+      if (n.name === 'jaw' && (isBreath || clip === 'attack_bite')) {
         n.rotation.x += (isBreath ? 0.56 : 0.44) * Math.max(0, Math.sin(t * 5.0));
       } else if (n.name === 'tail_1' || n.name === 'tail_2' || n.name === 'tail_3') {
         const phase = n.name === 'tail_1' ? 0 : n.name === 'tail_2' ? -0.7 : -1.4;
@@ -422,7 +452,7 @@ export function build(ctx = {}) {
   });
 
   // 3. Head: Horned Obsidian Drake Skull, Molten Eyes, Swept Horns & Upper Fire Jaw
-  add('head', 'neck', [0, 51, 31], [-12, 43, 18], [12, 68, 52], ({ point, loft }) => {
+  sculptMatBone(builder, 'head', 'neck', [0, 51, 31], [-12, 43, 18], [12, 68, 52], ({ point, clear, loft }) => {
     loft(BODY_PROFILE, 31, 50, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, SCALE_BASALT);
@@ -436,15 +466,23 @@ export function build(ctx = {}) {
       fillTaperedLimb(point, sx * 7, 51, 33, sx * 10, 52, 27, 1.6, 0.7, (x, y, z) =>
         HORN_BASALT(x, y, z),
       );
-      // Fiery molten-gold drake eyes under heavy obsidian brow ridge
-      const ex = sx * 7;
-      for (let z = 36; z <= 40; z += 1) {
-        point(ex, 55, z, SCALE_OBSIDIAN(ex, 55, z));
+      // Option B micro-recessed molten-gold drake eyes with vertical slit & obsidian eyelid
+      for (let y = 53; y <= 54; y += 1) {
+        for (let z = 37; z <= 39; z += 1) {
+          clear(sx * 7, y, z);
+          clear(sx * 8, y, z);
+          point(sx * 5, y, z, EYE_PUPIL);
+          const col = z === 38 ? EYE_PUPIL : (y === 54 && z === 39 ? 0xfff0b8 : EYE_EMBER);
+          point(sx * 6, y, z, col, 'eye_cornea');
+        }
       }
-      point(ex, 53, 38, EYE_EMBER);
-      point(ex, 54, 38, EYE_EMBER);
-      point(ex, 53, 39, EYE_PUPIL);
-      point(ex, 54, 39, EYE_EMBER);
+      for (let z = 37; z <= 39; z += 1) {
+        point(sx * 6, 55, z, SCALE_OBSIDIAN(sx * 6, 55, z), 'eyelid_skin');
+        point(sx * 7, 55, z, SCALE_OBSIDIAN(sx * 7, 55, z), 'eyelid_skin');
+      }
+      for (let z = 36; z <= 40; z += 1) {
+        point(sx * 7, 56, z, SCALE_OBSIDIAN(sx * 7, 56, z));
+      }
       // Glowing molten nostril flare
       point(sx * 3, 50, 49, EMBER_CORE);
     }
@@ -460,7 +498,6 @@ export function build(ctx = {}) {
 
   // 4. Jaw: Articulated Roaring & Fire-Breathing Lower Drake Jaw
   add('jaw', 'head', [0, 47, 34], [-8, 42, 32], [8, 49, 50], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
     loft(BODY_PROFILE, 34, 49, mouth.lower);
     mouth.dentition({ point }, false);
     for (const fz of [41, 45]) {
@@ -781,6 +818,8 @@ export const ASSET_ENTRY = Object.freeze({
   creatureMeta: CREATURE_META,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   createInstance,
   buildVisual,

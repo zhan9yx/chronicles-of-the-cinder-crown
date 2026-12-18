@@ -26,10 +26,28 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: true,
+  moodTint: 0x4a2c16,
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.056, 0, 0.07], max: [-0.042, 0.028, 0.112] }, center: [-0.049, 0.014, 0.091], facing: [-1, 0, 0], voxelSize: 0.014, pupilShape: 'Round', irisHex: '#4a2c16', eyelidHex: '#22201e', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.056, 0, 0.07], max: [0.07, 0.028, 0.112] }, center: [0.063, 0.014, 0.091], facing: [1, 0, 0], voxelSize: 0.014, pupilShape: 'Round', irisHex: '#4a2c16', eyelidHex: '#22201e', nocturnal: true },
+]);
+
 const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'canid',
+  bendSign: 1,
+  attackStyle: 'canid_lunge_bite',
+  intelligenceTier: 'Medium',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['flock_circle', 'tail_wag', 'alert_bark']),
   idle: 'guard',
-  strideHz: 2.02,
+  strideHz: 1.85,
   breathHz: 0.44,
   breath: 0.015,
   sway: 0.056,
@@ -103,16 +121,16 @@ function makeLimits() {
     tail_1: jointLimits('tail_1', 'y', { x: [-0.55, 0.65], y: [-0.75, 0.75], z: [-0.35, 0.35] }),
     tail_2: jointLimits('tail_2', 'y', { x: [-0.55, 0.65], y: [-0.75, 0.75], z: [-0.35, 0.35] }),
     leg_FL_upper: jointLimits('leg_FL_upper', 'x', { x: [-0.90, 0.90], y: [-0.22, 0.22], z: [-0.22, 0.22] }),
-    leg_FL_lower: jointLimits('leg_FL_lower', 'x', { x: [-0.22, 1.15], y: [-0.16, 0.16], z: [-0.16, 0.16] }),
+    leg_FL_lower: jointLimits('leg_FL_lower', 'x', { x: [-0.02, 1.15], y: [-0.16, 0.16], z: [-0.16, 0.16] }),
     leg_FL_paw: jointLimits('leg_FL_paw', 'x', { x: [-0.55, 0.55], y: [-0.14, 0.14], z: [-0.14, 0.14] }),
     leg_FR_upper: jointLimits('leg_FR_upper', 'x', { x: [-0.90, 0.90], y: [-0.22, 0.22], z: [-0.22, 0.22] }),
-    leg_FR_lower: jointLimits('leg_FR_lower', 'x', { x: [-0.22, 1.15], y: [-0.16, 0.16], z: [-0.16, 0.16] }),
+    leg_FR_lower: jointLimits('leg_FR_lower', 'x', { x: [-0.02, 1.15], y: [-0.16, 0.16], z: [-0.16, 0.16] }),
     leg_FR_paw: jointLimits('leg_FR_paw', 'x', { x: [-0.55, 0.55], y: [-0.14, 0.14], z: [-0.14, 0.14] }),
     leg_BL_upper: jointLimits('leg_BL_upper', 'x', { x: [-0.90, 0.90], y: [-0.22, 0.22], z: [-0.22, 0.22] }),
-    leg_BL_lower: jointLimits('leg_BL_lower', 'x', { x: [-1.00, 0.40], y: [-0.16, 0.16], z: [-0.16, 0.16] }),
+    leg_BL_lower: jointLimits('leg_BL_lower', 'x', { x: [-1.00, 0.02], y: [-0.16, 0.16], z: [-0.16, 0.16] }),
     leg_BL_paw: jointLimits('leg_BL_paw', 'x', { x: [-0.55, 0.55], y: [-0.14, 0.14], z: [-0.14, 0.14] }),
     leg_BR_upper: jointLimits('leg_BR_upper', 'x', { x: [-0.90, 0.90], y: [-0.22, 0.22], z: [-0.22, 0.22] }),
-    leg_BR_lower: jointLimits('leg_BR_lower', 'x', { x: [-1.00, 0.40], y: [-0.16, 0.16], z: [-0.16, 0.16] }),
+    leg_BR_lower: jointLimits('leg_BR_lower', 'x', { x: [-1.00, 0.02], y: [-0.16, 0.16], z: [-0.16, 0.16] }),
     leg_BR_paw: jointLimits('leg_BR_paw', 'x', { x: [-0.55, 0.55], y: [-0.14, 0.14], z: [-0.14, 0.14] }),
   };
 }
@@ -264,28 +282,77 @@ export function buildVisual(ctx = {}) {
     box(point, -2, 31, 24, 2, 34, 27, pal.tagBrass);
   });
 
-  // 4. Head (OralSculpt upper mouth, floppy dark ears, white blaze, warm eyes & glossy black nose)
+  // 4. Head (OralSculpt upper mouth, floppy dark ears, white blaze, Option B Living Eyes & glossy black nose)
   const headPlug = loftSocketPlug(profile, 30, -1, 0.20, 2);
-  part('head', 'neck', [0, 44, 30], [-10, 35, headPlug.from - 2], [10, 54, 46], ops => {
-    const { point, rod, loft } = ops;
-    loft(profile, 30, 44, mouth.upper);
-    headPlug.draw(loft, pal.coatCharcoal);
-    mouth.dentition(ops, true);
-    for (const side of [-1, 1]) {
-      // Floppy folded dark sheepdog ears rising then drooping softly at tips
-      rod([
-        [side * 4.5, 48.5, 31.0, 1.9],
-        [side * 7.2, 51.0, 32.0, 1.8],
-        [side * 8.4, 46.5, 33.5, 1.6],
-        [side * 8.2, 43.0, 34.5, 1.2],
-      ], pal.coatBlack);
-      // Warm chestnut-brown loyal eyes + sable eyebrow spots
-      box(point, side * 4, 44, 35, side * 5, 46, 37, pal.eyeWarm);
-      box(point, side * 3, 46, 35, side * 4, 47, 36, pal.coatSable);
-    }
-    // Glossy black wet dog nose
-    box(point, -1, 40, 44, 1, 42, 45, pal.noseWet);
-  });
+  {
+    const lo = [-10, 35, headPlug.from - 2];
+    const hi = [10, 54, 46];
+    const pivot = [0, 44, 30];
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    const pivOff = pivot.map((v, i) => v - lo[i]);
+    r.bone('head', 'neck', pivot, dims, pivOff, (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, col, mat) => {
+        if (col != null) g.set(x - a, y - b, z - c, col, mat);
+      };
+      const rod = (nodes, color, steps = 40) => {
+        g.sculptTaperedSpine(
+          nodes.map(([x, y, z, rad]) => ({ x: x - a, y: y - b, z: z - c, r: rad })),
+          { color: typeof color === 'function' ? (lx, ly, lz) => color(lx + a, ly + b, lz + c) : color, stepsPerSeg: steps },
+        );
+      };
+      const loft = (prof, start, end, shade) => {
+        for (let z = start; z <= end; z += 1) {
+          const [cy, rx, ry] = prof(z);
+          for (let x = -Math.floor(rx); x <= rx; x += 1) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+              const col = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (col != null) point(x, y, z, col);
+            }
+          }
+        }
+      };
+      const ops = { point, rod, loft };
+      loft(profile, 30, 44, mouth.upper);
+      headPlug.draw(loft, pal.coatCharcoal);
+      mouth.dentition(ops, true);
+      for (const side of [-1, 1]) {
+        rod([
+          [side * 4.5, 48.5, 31.0, 1.9],
+          [side * 7.2, 51.0, 32.0, 1.8],
+          [side * 8.4, 46.5, 33.5, 1.6],
+          [side * 8.2, 43.0, 34.5, 1.2],
+        ], pal.coatBlack);
+
+        // Option B Living Eyes at exact original coords (side*4..side*5, y=44..46, z=35..37)
+        for (let y = 44; y <= 47; y += 1) {
+          for (let z = 35; z <= 37; z += 1) {
+            for (let dx = 4; dx <= 6; dx += 1) g.clear(side * dx - a, y - b, z - c);
+          }
+        }
+        for (let y = 43; y <= 47; y += 1) {
+          for (let z = 34; z <= 38; z += 1) g.set(side * 2 - a, y - b, z - c, 0x161210);
+        }
+        for (let y = 44; y <= 45; y += 1) {
+          for (let z = 35; z <= 37; z += 1) {
+            for (const dx of [3, 4]) {
+              const col = dx === 4 && y === 45 && z === 37 ? 0xf6f2ea : y === 44 && z === 36 ? 0x161210 : 0x4a2c16;
+              g.set(side * dx - a, y - b, z - c, col, 'eye_cornea');
+            }
+          }
+        }
+        for (let y = 46; y <= 47; y += 1) {
+          for (let z = 35; z <= 37; z += 1) {
+            for (const dx of [3, 4]) g.set(side * dx - a, y - b, z - c, 0x22201e, 'eyelid_skin');
+          }
+        }
+        // Sable eyebrow ridge above socket
+        for (let z = 35; z <= 37; z += 1) g.set(side * 5 - a, 48 - b, z - c, pal.coatSable(side * 5, 48, z));
+      }
+      box(point, -1, 40, 44, 1, 42, 45, pal.noseWet);
+    });
+  }
 
   // 5. Jaw (OralSculpt lower jaw + solid white lower chin for LOD1 robustness)
   part('jaw', 'head', jawHinge, [-6, 34, 31], [6, 43, 45], ops => {
@@ -363,7 +430,9 @@ export function buildVisual(ctx = {}) {
     );
   }
 
-  return r.complete();
+  const handle = r.complete();
+  handle.motionFit = motionFit;
+  return handle;
 }
 
 export function createInstance(ctx = {}) {
@@ -388,6 +457,9 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VOXEL_SIZE,
   lore: '每日喂一碗骨汤燕麦粥便精神抖擞，傍晚能将散落草坡的绵羊聚拢归栏，夜间巡守禽舍驱赶野鼬。',
   tags: Object.freeze(['fauna', 'pet', 'c8_ranch', 'sheepdog', 'canid']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  motionFit: Object.freeze(makeMotionFit()),
   availableActions: AVAILABLE_ACTIONS,
   motionProfile: MOTION_PROFILE,
   buildVisual,

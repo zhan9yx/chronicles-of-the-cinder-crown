@@ -75,6 +75,46 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Mantis Contact Fit & Action Contracts
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Compound',
+  nocturnalDilate: true,
+  nightGlow: 0.62,
+  moodTint: Object.freeze([0.32, 0.90, 0.96]),
+});
+
+
+function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  const origin = pivot.map((v, i) => v - lo[i]);
+  rigHandle.bone(name, parent, pivot, dims, origin, (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 }
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.32, 0.032, 0.16], max: [-0.288, 0.16, 0.32] }, center: [-0.304, 0.096, 0.24], facing: [-1, 0, 0], voxelSize: 0.032, pupilShape: 'Compound', irisHex: '#38bdf8', eyelidHex: '#3b2a66', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.32, 0.032, 0.16], max: [0.352, 0.16, 0.32] }, center: [0.336, 0.096, 0.24], facing: [1, 0, 0], voxelSize: 0.032, pupilShape: 'Compound', irisHex: '#38bdf8', eyelidHex: '#3b2a66', nocturnal: true },
+]);
+
 export const STAR_MANTIS_MOTION_PROFILE = Object.freeze({
   archetype: 'crustacean_arachnid',
   idle: 'guard',
@@ -90,6 +130,11 @@ export const STAR_MANTIS_MOTION_PROFILE = Object.freeze({
   windup: 0.22,
   strike: 0.1,
   recovery: 0.28,
+  anatomicalPreset: 'plantigrade',
+  attackStyle: 'spider_fang_stab',
+  intelligenceTier: 'Low',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 export const STAR_MANTIS_AVAILABLE_ACTIONS = Object.freeze([
@@ -116,6 +161,10 @@ export const STAR_MANTIS_JOINT_LIMITS = Object.freeze({
   arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-0.65, 0.5], ry: [-0.45, 0.45], rz: [-0.4, 0.4] }),
   scythe_L: jointLimits('scythe_L', false, { rx: [-0.8, 0.55], ry: [-0.42, 0.42], rz: [-0.36, 0.36] }),
   scythe_R: jointLimits('scythe_R', false, { rx: [-0.8, 0.55], ry: [-0.42, 0.42], rz: [-0.36, 0.36] }),
+  leg_mid_L_lower: jointLimits('leg_mid_L_lower', false, { rx: [0, 0.72], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_mid_R_lower: jointLimits('leg_mid_R_lower', false, { rx: [0, 0.72], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_rear_L_lower: jointLimits('leg_rear_L_lower', false, { rx: [-0.72, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_rear_R_lower: jointLimits('leg_rear_R_lower', false, { rx: [-0.72, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
 });
 
 // Elongated crystalline star-mantis axial profile [z, centreY, rx, ry] from faceted abdomen (-34) to mandible tip (+36)
@@ -358,13 +407,14 @@ export function buildVisual(ctx = {}) {
   // 2. HEAD: Triangular Compound-Eye Mantis Head, Swept Crystal Antennae & Upper Mandibles
   // --------------------------------------------------------------------------
   const headPlug = loftSocketPlug(MANTIS_SECTIONS, 18, -1, 0.34, 4);
-  part(
+  sculptHeadWithMat(
+    rigHandle,
     'head',
     'torso',
     [0, 57, 18],
     [evenLo(-14), evenLo(47), evenLo(12)],
     [14, 76, 48],
-    ({ loft, point, rod }) => {
+    ({ loft, point, clear, rod }) => {
       headPlug.draw(loft, PAL.underCore);
       // Generous solid cranial throat housing behind jaw hinge (zero throat leaks/tears)
       fillEllipsoid(point, 0, 55.5, 16.5, 9.2, 8.8, 7.6, (x, y, z) =>
@@ -375,16 +425,33 @@ export function buildVisual(ctx = {}) {
         mouth.upper(x, y, z, v, u, depth)
       );
 
-      // Large faceted triangular compound eyes bulging laterally on left & right crown
+      // Option B micro-recessed faceted triangular compound eyes with crystalline eyelid hood
       for (const s of [-1, 1]) {
-        fillEllipsoid(point, s * 9.2, 60.5, 25.0, 3.6, 4.2, 4.0, (x, y, z) => {
-          const isFacet = ((x + y + z) & 1) === 0;
-          if (z >= 28 && Math.abs(y - 60.5) <= 1.2) return PAL.eyePupil;
-          if (y >= 63) return PAL.starWhite;
-          return isFacet ? PAL.refractCyan : PAL.prismViolet;
-        });
-        // Specular star-glint on compound eye
-        point(s * 11, 62, 27, PAL.starWhite);
+        fillEllipsoid(point, s * 8.4, 60.5, 25.0, 2.8, 3.8, 3.6, () => PAL.underCore);
+        for (let ey = 58; ey <= 63; ey++) {
+          for (let ez = 23; ez <= 28; ez++) {
+            clear(s * 12, ey, ez);
+            clear(s * 11, ey, ez);
+            point(s * 9, ey, ez, 0x0a0d1a);
+          }
+        }
+        for (let ez = 23; ez <= 28; ez++) {
+          point(s * 11, 64, ez, PAL.prismViolet);
+          point(s * 10, 64, ez, PAL.prismViolet);
+          point(s * 11, 62, ez, 0x3b2a66, 'eyelid_skin');
+          point(s * 11, 63, ez, 0x3b2a66, 'eyelid_skin');
+          point(s * 10, 62, ez, 0x3b2a66, 'eyelid_skin');
+          point(s * 10, 63, ez, 0x3b2a66, 'eyelid_skin');
+        }
+        for (let ey = 58; ey <= 61; ey++) {
+          for (let ez = 23; ez <= 27; ez++) {
+            const isPupil = ez >= 26 && Math.abs(ey - 60) <= 1;
+            const isGlint = ey === 61 && ez === 27;
+            const isFacet = ((ey + ez) & 1) === 0;
+            const col = isGlint ? PAL.starWhite : isPupil ? PAL.eyePupil : (isFacet ? PAL.refractCyan : PAL.prismViolet);
+            point(s * 10, ey, ez, col, 'eye_cornea');
+          }
+        }
 
         // Long swept translucent star-crystal antennae
         rod(
@@ -417,7 +484,6 @@ export function buildVisual(ctx = {}) {
     [evenLo(-9), evenLo(47), evenLo(12)],
     [9, 61, 38],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
       loft(MANTIS_SECTIONS, jawHinge[2], 36, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -600,6 +666,8 @@ export const ASSET_ENTRY = Object.freeze({
   canonicalCoordinates: CANONICAL_COORDINATES,
   surfaceMaster: MASTER,
   surfacePaint: paint,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: STAR_MANTIS_MOTION_PROFILE,
   motionFit: STAR_MANTIS_MOTION_FIT,
   availableActions: STAR_MANTIS_AVAILABLE_ACTIONS,

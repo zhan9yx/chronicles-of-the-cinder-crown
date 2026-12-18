@@ -171,7 +171,7 @@ export const atomicSpec = Object.freeze({
       node: 'blade_latch_lower',
       at: Object.freeze([0, 0.864, 0.048]),
       accepts: Object.freeze(['longsword', 'scimitar', 'twinblade', 'greatsword', 'polearm_short']),
-      clearanceM: Object.freeze([1.32, 0.22, 0.18]),
+      clearanceM: Object.freeze([1.32, 1.22, 0.22]),
     }),
     Object.freeze({
       id: 'upper_blade_display',
@@ -186,7 +186,7 @@ export const atomicSpec = Object.freeze({
         'greatsword',
         'ceremonial_blade',
       ]),
-      clearanceM: Object.freeze([1.32, 0.22, 0.18]),
+      clearanceM: Object.freeze([1.32, 1.22, 0.22]),
     }),
     Object.freeze({
       id: 'left_dagger_display',
@@ -194,7 +194,7 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_left_side_arm',
       at: Object.freeze([-0.48, SURFACE_TOP_Y, 0.04]),
       accepts: Object.freeze(['dagger', 'parrying_blade', 'scabbard', 'gauntlet']),
-      clearanceM: Object.freeze([0.32, 0.26, 0.24]),
+      clearanceM: Object.freeze([0.32, 0.5, 0.24]),
     }),
     Object.freeze({
       id: 'care_tray_surface',
@@ -206,8 +206,7 @@ export const atomicSpec = Object.freeze({
         'whetstone',
         'polishing_cloth',
         'weapon_brush',
-        'wax_tin',
-      ]),
+        'wax_tin', 'tailor_shears', 'wax_seal_kit', 'tool']),
       clearanceM: Object.freeze([0.64, 0.22, 0.32]),
     }),
     Object.freeze({

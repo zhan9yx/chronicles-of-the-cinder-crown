@@ -49,7 +49,57 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      if (mat !== undefined) g.set(x - a, y - b, z - c, color, mat);
+      else g.set(x - a, y - b, z - c, color);
+    };
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: false,
+  nightGlow: 0.42,
+  moodTint: Object.freeze([0.96, 0.68, 0.14]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'inclusions', bounds: { min: [-0.06895, 0, 0.161], max: [-0.03445, 0.0345, 0.184] }, center: [-0.0517, 0.01725, 0.1725], facing: [0, 0, 1], voxelSize: 0.0115, pupilShape: 'GlowingCore', irisHex: '#3b1806', eyelidHex: '#b86b1a', nocturnal: false },
+  { side: 'R', bone: 'inclusions', bounds: { min: [0.04605, 0, 0.161], max: [0.08055, 0.0345, 0.184] }, center: [0.0633, 0.01725, 0.1725], facing: [0, 0, 1], voxelSize: 0.0115, pupilShape: 'GlowingCore', irisHex: '#3b1806', eyelidHex: '#b86b1a', nocturnal: false },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'gel',
+  intelligenceTier: 'Instinct',
+  attackStyle: 'slime_body_slam',
+  emergentActions: Object.freeze(['doze', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'floating_ethereal',
   idle: 'coil',
   strideHz: 0.92,
@@ -248,6 +298,7 @@ function sculptSurfaceDroplets(draw) {
 function applyMaterialChannel(node, channelKey) {
   if (!node || !Array.isArray(node.buffers)) return;
   for (const buf of node.buffers) {
+    if (buf.materialKey === 'eye_cornea' || buf.materialKey === 'eyelid_skin') continue;
     buf.materialKey = channelKey;
   }
 }
@@ -291,7 +342,7 @@ function buildAmberOozeRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. INCLUSIONS: Fossilized autumn leaf inside core, expressive dark-amber eyes & suspended bubbles
-  part('inclusions', 'torso', [0, 22, 0], [-14, 15, -12], [14, 33, 18], (draw) => {
+  sculptMatBone(kernel, 'inclusions', 'torso', [0, 22, 0], [-14, 15, -12], [14, 33, 18], (draw) => {
     // Encapsulated fossilized autumn leaf silhouette across the nucleus center
     draw.rod(
       [
@@ -304,16 +355,26 @@ function buildAmberOozeRig(id = ASSET_ID, ctx = {}) {
     );
     draw.rod([[-2.2, 19.6, 0.4, 0.7], [2.4, 24.4, 0.4, 0.6]], PAL.fossilVein);
 
-    // Warm dark-resin bead eyes with bright sun-spark catchlights on front (+Z)
+    // Option B micro-recessed dark-resin bead eyes with glowing core & amber eyelid rim
     for (const s of [-1, 1]) {
-      draw.rod(
-        [
-          [s * 5.2, 23.2, 13.8, 1.7],
-          [s * 5.2, 23.2, 15.0, 1.3],
-        ],
-        PAL.eyeDark,
-      );
-      draw.point(Math.round(s * 5.6), 24, 16, PAL.bubbleGlint);
+      for (let bx = 4; bx <= 6; bx++) {
+        for (let by = 22; by <= 24; by++) {
+          draw.clear(s * bx, by, 16);
+          draw.clear(s * bx, by, 17);
+          draw.point(s * bx, by, 13, PAL.eyeDark);
+        }
+      }
+      for (let bx = 4; bx <= 6; bx++) {
+        for (let by = 22; by <= 24; by++) {
+          draw.point(s * bx, by, 14, PAL.eyeDark, 'eye_cornea');
+          draw.point(s * bx, by, 15, bx === 6 && by === 24 ? PAL.bubbleGlint : PAL.eyeDark, 'eye_cornea');
+        }
+      }
+      for (let bx = 4; bx <= 6; bx++) {
+        draw.point(s * bx, 25, 14, PAL.fossilLeaf, 'eyelid_skin');
+        draw.point(s * bx, 25, 15, PAL.fossilLeaf, 'eyelid_skin');
+        draw.point(s * bx, 25, 16, PAL.fossilLeaf, 'eyelid_skin');
+      }
     }
 
     // Suspended crisp air bubbles orbiting the nucleus inside the gel cavity
@@ -514,6 +575,8 @@ export const ASSET_ENTRY = Object.freeze({
   ]),
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   polymorphicInstance: AMBER_OOZE_ARCHETYPE_INSTANCE,
   buildVisual,

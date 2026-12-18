@@ -34,8 +34,27 @@ export const ASSET_ID = 'c8_rnch_nectar_honeybee_cluster';
 export const PACK_ID = 'pack_c8_ranch_livestock_pets_and_coops';
 export const VOXEL_SIZE = 0.0068;
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Compound',
+  nocturnalDilate: false,
+  nightGlow: false,
+  moodTint: 'honey_amber',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.034, -0.0068, 0.0204], max: [-0.0272, 0.0136, 0.0408] }, center: [-0.0306, 0.0034, 0.0306], facing: [-1, 0, 0], voxelSize: 0.0068, pupilShape: 'Compound', irisHex: '#2a2018', eyelidHex: '#221d1a', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.034, -0.0068, 0.0204], max: [0.0408, 0.0136, 0.0408] }, center: [0.0374, 0.0034, 0.0306], facing: [1, 0, 0], voxelSize: 0.0068, pupilShape: 'Compound', irisHex: '#2a2018', eyelidHex: '#221d1a', nocturnal: false },
+]);
+
 export const motionProfile = Object.freeze({
   archetype: 'avian_winged',
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'spread',
+  attackStyle: 'spider_fang_stab',
+  intelligenceTier: 'Instinct',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['waggle_dance', 'pollen_pack', 'hover_hum']),
   idle: 'perch',
   strideHz: 1.64,
   breathHz: 0.78,
@@ -77,7 +96,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 
 export const motionFit = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -136,10 +155,10 @@ const BEE_JOINT_LIMITS = Object.freeze({
   wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.24, 0.24], ry: [-0.22, 0.22], rz: [-0.64, 0.64] }),
   wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.20, 0.20], ry: [-0.20, 0.20], rz: [-0.54, 0.54] }),
   leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.52, 0.52], ry: [-0.18, 0.18], rz: [-0.20, 0.20] }),
-  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.20, 0.82], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.02, 0.82], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
   leg_L_foot: jointLimits('leg_L_foot', false, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
   leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.52, 0.52], ry: [-0.18, 0.18], rz: [-0.20, 0.20] }),
-  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.20, 0.82], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.02, 0.82], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
   leg_R_foot: jointLimits('leg_R_foot', false, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
 });
 
@@ -332,23 +351,64 @@ export function buildVisual(ctx = {}) {
 
   const isOral = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
 
-  // 2. HEAD: compact rounded honeybee head with large glossy compound eyes
-  part('head', 'torso', [0, 19, 11], [-8, 12, 5], [8, 26, 21], (draw) => {
-    plugHead.draw(draw.loft, PAL.beeBlack);
-    draw.loft(HEAD_PROFILE, 9, 19, (x, y, z, v, u, depth) => {
-      const c = mouth.upper(x, y, z, v, u, depth);
-      if (c == null) return null;
-      if (isOral(c) && (Math.abs(u) >= 0.68 || z >= 17)) return shadeHead(x, y, z, v);
-      return c;
+  // 2. HEAD: compact rounded honeybee head with Option B Living Compound Eyes
+  {
+    const lo = [-8, 12, 5];
+    const hi = [8, 26, 21];
+    const pivot = [0, 19, 11];
+    kernel.bone('head', 'torso', pivot, [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1], [pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2]], (g) => {
+      const point = (x, y, z, color, mat = 1) => {
+        if (color != null && color !== 0) g.set(Math.round(x) - lo[0], Math.round(y) - lo[1], Math.round(z) - lo[2], color, mat);
+      };
+      const clear = (x, y, z) => {
+        g.clear(Math.round(x) - lo[0], Math.round(y) - lo[1], Math.round(z) - lo[2]);
+      };
+      const loft = (profile, start, end, shade) => {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const col = typeof shade === 'function' ? shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy)) : shade;
+              if (col != null) point(x, y, z, col, 1);
+            }
+          }
+        }
+      };
+      plugHead.draw(loft, PAL.beeBlack);
+      loft(HEAD_PROFILE, 9, 19, (x, y, z, v, u, depth) => {
+        const c = mouth.upper(x, y, z, v, u, depth);
+        if (c == null) return null;
+        if (isOral(c) && (Math.abs(u) >= 0.68 || z >= 17)) return shadeHead(x, y, z, v);
+        return c;
+      });
+      // Option B Living Compound Eyes at exact original coordinates
+      for (const s of [-1, 1]) {
+        for (const dx of [5, 6, 7]) {
+          for (let y = 18; y <= 22; y++) {
+            for (let z = 14; z <= 16; z++) clear(s * dx, y, z);
+          }
+        }
+        for (let y = 18; y <= 22; y++) {
+          for (let z = 14; z <= 16; z++) point(s * 3, y, z, PAL.eyeDark);
+        }
+        for (const dx of [4, 5]) {
+          for (let y = 18; y <= 20; y++) {
+            for (let z = 14; z <= 16; z++) {
+              const col = (y === 20 && z >= 15 && dx === 5) ? PAL.eyeGlint : (((y + z) & 1) === 0 ? PAL.eyeDark : 0x2a2018);
+              point(s * dx, y, z, col, 'eye_cornea');
+            }
+          }
+        }
+        for (const dx of [4, 5]) {
+          for (let y = 21; y <= 22; y++) {
+            for (let z = 14; z <= 16; z++) point(s * dx, y, z, 0x221d1a, 'eyelid_skin');
+          }
+        }
+        for (let z = 14; z <= 16; z++) point(s * 6, 23, z, PAL.beeBlack);
+      }
     });
-
-    // Large dark glossy compound eyes with golden sunlit glint
-    for (const s of [-1, 1]) {
-      draw.rod([[s * 4.4, 19.2, 14.0, 2.2], [s * 4.6, 18.8, 15.8, 1.9]], PAL.eyeDark);
-      draw.point(Math.round(s * 6), 20, 15, PAL.eyeGlint);
-      draw.point(Math.round(s * 6), 20, 16, PAL.eyeGlint);
-    }
-  });
+  }
 
   // 3. JAW: compact rounded lower mandibles & short glossa tip
   part('jaw', 'head', [0, 17, 12], [-6, 12, 11], [6, 19, 20], (draw) => {
@@ -447,6 +507,7 @@ export function buildVisual(ctx = {}) {
   }
 
   const handle = kernel.complete();
+  handle.motionFit = ctx.motionFit ?? motionFit;
   handle.groundOffsetY = 0;
   handle.lodLevel = lodLevel;
   handle.lodStep = lodLevel >= 1 ? 2 : 1;
@@ -591,6 +652,8 @@ export const ASSET_ENTRY = Object.freeze({
   pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
   bounds: DEFAULT_BOUNDS,
   colliders: Object.freeze([DEFAULT_COLLIDER]),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile,
   motionFit,
   availableActions,

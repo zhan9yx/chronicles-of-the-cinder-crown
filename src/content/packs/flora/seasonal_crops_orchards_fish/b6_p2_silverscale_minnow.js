@@ -92,10 +92,54 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Aquatic MotionFit & Action Contracts
  * ========================================================================== */
 
+
+function partMat(bone, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.10,
+  moodTint: Object.freeze([0.92, 0.95, 0.97]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.0224, 0.0056, 0.0392], max: [-0.0168, 0.0168, 0.0504] }, center: [-0.0196, 0.0112, 0.0448], facing: [-1, 0, 0], voxelSize: 0.0056, pupilShape: 'Round', irisHex: '#eaf1f8', eyelidHex: '#526370', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.0224, 0.0056, 0.0392], max: [0.028, 0.0168, 0.0504] }, center: [0.0252, 0.0112, 0.0448], facing: [1, 0, 0], voxelSize: 0.0056, pupilShape: 'Round', irisHex: '#eaf1f8', eyelidHex: '#526370', nocturnal: false },
+]);
+
 export const MINNOW_MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
+  anatomicalPreset: 'aquatic',
+  intelligenceTier: 'Instinct',
+  attackStyle: 'tail_whip',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
   idle: 'forage',
-  strideHz: 2.86,
+  strideHz: 1.95,
   sway: 0.052,
   lateral: 0.016,
   counter: 0.04,
@@ -423,13 +467,14 @@ export function buildVisual(ctx = {}) {
   // 3. SLEEK HEAD, LARGE BRIGHT EYES & FORAGING MOUTH (`oralSculpt.upper`)
   // --------------------------------------------------------------------------
   const headPlug = loftSocketPlug(MINNOW_SECTIONS, 18, -1, 0.36, 2);
-  part(
+  partMat(
+    rigHandle.bone,
     'head',
     'spine_0',
     [0, 13, 18],
     [evenLo(-9), evenLo(4), evenLo(Math.min(13, headPlug.from))],
     [9, 24, 40],
-    ({ point, loft }) => {
+    ({ point, clear, loft }) => {
       headPlug.draw(loft, PAL.silverMirror);
 
       loft(MINNOW_SECTIONS, 18, 38, (x, y, z, v, u, depth) => {
@@ -463,16 +508,23 @@ export function buildVisual(ctx = {}) {
         }
       }
 
-      // Large round expressive black minnow eyes ringed in mirror silver
+      // Option B micro-recessed expressive minnow eyes ringed in mirror silver
       for (const s of [-1, 1]) {
-        point(s * 4, 14, 25, PAL.eyeDark);
-        point(s * 4, 15, 25, PAL.eyeDark);
-        point(s * 4, 15, 26, PAL.eyeDark);
-        point(s * 4, 16, 25, PAL.eyeGlint);
-        point(s * 5, 14, 25, PAL.eyeDark);
-        point(s * 5, 15, 25, PAL.eyeGlint);
-        point(s * 4, 13, 25, PAL.eyeSilverRing);
-        point(s * 4, 16, 26, PAL.eyeSilverRing);
+        for (const y of [14, 15]) {
+          for (const z of [25, 26]) {
+            clear(s * 5, y, z);
+            clear(s * 4, y, z);
+            point(s * 3, y, z, PAL.eyeDark);
+            const col = y === 15 && z === 25 ? PAL.eyeGlint : y === 14 && z === 25 ? PAL.eyeDark : PAL.eyeSilverRing;
+            point(s * 4, y, z, col, 'eye_cornea');
+          }
+        }
+        for (const y of [16, 17]) {
+          for (const z of [24, 25, 26]) {
+            point(s * 4, y, z, 0x526370, 'eyelid_skin');
+            point(s * 3, y, z, 0x526370, 'eyelid_skin');
+          }
+        }
       }
     }
   );
@@ -711,6 +763,10 @@ export const ASSET_ENTRY = Object.freeze({
   creatureMeta: CREATURE_META,
   motionProfile: MINNOW_MOTION_PROFILE,
   motionFit: MINNOW_MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Instinct',
+  attackStyle: 'tail_whip',
   availableActions: MINNOW_AVAILABLE_ACTIONS,
   createInstance,
   buildVisual,

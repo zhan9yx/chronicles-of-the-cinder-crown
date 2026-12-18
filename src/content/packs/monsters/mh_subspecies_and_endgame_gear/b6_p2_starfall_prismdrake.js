@@ -65,7 +65,64 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.56,
+  moodTint: Object.freeze([0.98, 0.80, 0.08]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.192, 0.064, 0.224], max: [-0.128, 0.128, 0.352] }, center: [-0.16, 0.096, 0.288], facing: [-1, 0, 0], voxelSize: 0.032, pupilShape: 'VerticalSlit', irisHex: '#facc15', eyelidHex: '#312e81', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.16, 0.064, 0.224], max: [0.224, 0.128, 0.352] }, center: [0.192, 0.096, 0.288], facing: [1, 0, 0], voxelSize: 0.032, pupilShape: 'VerticalSlit', irisHex: '#facc15', eyelidHex: '#312e81', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'avian',
+  wingBind: 'spread',
+  intelligenceTier: 'High',
+  attackStyle: 'raptor_talon_dive',
+  emergentActions: Object.freeze(['doze', 'sleep', 'preen', 'tantrum', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'avian_winged',
   idle: 'guard',
   wingLag: 0.38,
@@ -104,19 +161,19 @@ const PRISMDRAKE_JOINT_LIMITS = Object.freeze({
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
       chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
-      at: Object.freeze([0, -4 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
+      at: Object.freeze([0, -5 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'R',
       chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
-      at: Object.freeze([0, -4 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
+      at: Object.freeze([0, -5 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
@@ -455,7 +512,7 @@ function buildStarfallPrismdrakeRig(assetId, options = {}) {
 
   // 5. Starfall elder-drake head, swept indigo-cyan prism horns & mana-charged upper jaw
   const headPlug = loftSocketPlug(head, 19, -1, 0.32, 2);
-  part('head', 'neck_0', [0, 33, 20], [-16, 24, 16], [16, 50, 43], (draw) => {
+  sculptMatBone(kernel, 'head', 'neck_0', [0, 33, 20], [-16, 24, 16], [16, 50, 43], (draw) => {
     draw.loft(head, 18, 39, mouth.upper);
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeStarfallHead(x, y, z, ny));
 
@@ -483,10 +540,29 @@ function buildStarfallPrismdrakeRig(assetId, options = {}) {
       // Secondary lateral prism crown tine
       paintPrismSpire(draw, [sx * 8.4, 42.0, 18.4], [sx * 14.0, 44.6, 14.4], 1.3);
 
-      // Piercing starlight-gold elder eyes
-      draw.point(sx * 5.4, 36.0, 28.0, PAL.eyeGold);
-      draw.point(sx * 5.4, 36.0, 29.0, PAL.eyePupil);
-      draw.point(sx * 5.5, 36.6, 28.2, PAL.eyeAmber);
+      // Option B micro-recessed piercing starlight-gold elder eyes
+      for (let ey = 35; ey <= 38; ey++) {
+        for (let ez = 27; ez <= 30; ez++) {
+          draw.clear(sx * 6, ey, ez);
+          draw.clear(sx * 5, ey, ez);
+        }
+      }
+      for (let ey = 35; ey <= 36; ey++) {
+        for (let ez = 27; ez <= 30; ez++) {
+          draw.point(sx * 4, ey, ez, 0x0f172a);
+          const isPupil = ez === 29;
+          const isGlint = ey === 36 && ez === 28;
+          const col = isGlint ? 0xffffff : isPupil ? PAL.eyePupil : PAL.eyeGold;
+          draw.point(sx * 5, ey, ez, col, 'eye_cornea');
+          draw.point(sx * 6, ey, ez, col, 'eye_cornea');
+        }
+      }
+      for (let ez = 27; ez <= 30; ez++) {
+        draw.point(sx * 5, 37, ez, 0x312e81, 'eyelid_skin');
+        draw.point(sx * 6, 37, ez, 0x312e81, 'eyelid_skin');
+        draw.point(sx * 5, 38, ez, 0x312e81, 'eyelid_skin');
+        draw.point(sx * 6, 38, ez, 0x312e81, 'eyelid_skin');
+      }
 
       // Crystalline fangs along upper jaw
       for (const tz of [30.2, 33.4, 36.4]) {
@@ -808,6 +884,8 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   polymorphicInstance: STARFALL_PRISMDRAKE_ARCHETYPE_INSTANCE,
   buildVisual,
   createInstance,
