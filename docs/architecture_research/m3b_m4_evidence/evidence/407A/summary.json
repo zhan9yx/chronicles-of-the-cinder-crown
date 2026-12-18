@@ -1,0 +1,21 @@
+{
+  "ticket": "407A",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "rust/seed_core/src/city_grading.rs",
+    "rust/seed_core/src/terrain_blend.rs",
+    "rust/seed_core/src/drainage.rs",
+    "rust/seed_core/tests/wp_407a.rs",
+    "tests/seed-407a.test.js",
+    "rust/seed_core/fixtures/native/407a.json"
+  ],
+  "fileHashes": {
+    "rust/seed_core/src/city_grading.rs": "962111f8d33534f82aeedd97125bc2235ade5acaf3787c6275624651bb828560",
+    "rust/seed_core/src/terrain_blend.rs": "04af343f84c72d0ba457e67060b3c48c1d87392d1239843c7200d789589dcb1b",
+    "rust/seed_core/src/drainage.rs": "a4df6440bfbc57c39cc40b5686853c5454923692768c4c64f77c75db20a1c64c",
+    "rust/seed_core/tests/wp_407a.rs": "a73f338bf66440c9e2e291e0ff940b597e781f7811f355a12afefa2ddbdc9154",
+    "tests/seed-407a.test.js": "76d8a94ecf1728d60f6e723aa34ba6231d27c3d89ef034a5519a25cb1a087ddf",
+    "rust/seed_core/fixtures/native/407a.json": "6651344cb4d1054fb9ab333c15d8b3ebe5edae7e156a6d77d266530e93bd5dcc"
+  }
+}

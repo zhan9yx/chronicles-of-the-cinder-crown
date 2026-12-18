@@ -1,0 +1,54 @@
+{
+  "ticket": "407A",
+  "schemaVersion": "407a.v1",
+  "cityId": "pilot_port_hydro_megacity",
+  "tierDatumsMm": [0, 12000, 38000, 78000, 136000, 152000],
+  "invariants": {
+    "orderInvariantTerraces": true,
+    "avatarMaxStepUpMm": 300,
+    "harborBridgeNavClearanceMinMm": 8500,
+    "harborBridgeActualClearanceMm": 10000,
+    "maxLocalSlopeDeg": 26.57,
+    "heavyStormIntensityMmHr": 120.0,
+    "multiLevelSpanIndependent": true,
+    "zeroBakedStaticWater": true,
+    "allContainersStartDry": true,
+    "outerWildAvoidsReserves": true,
+    "maxWildGroundGapMm": 25
+  },
+  "multiLevelProbe": {
+    "coordXZMm": [220000, 750000],
+    "spans": [
+      { "spanId": "tier_2", "kind": "terrace", "floorYMm": 38000 },
+      { "spanId": "upper_acropolis_overpass", "kind": "upper_pass", "floorYMm": 78000 }
+    ]
+  },
+  "doorstepChecks": [
+    { "plotId": "L06_customs_arcade", "floorYMm": 12150, "approachYMm": 12000, "deltaMm": 150 },
+    { "plotId": "L17_civic_dome_hall", "floorYMm": 136200, "approachYMm": 136000, "deltaMm": 200 }
+  ],
+  "drainageBranches": [
+    {
+      "branchId": "east_acropolis_to_se_aqueduct",
+      "nodeCount": 5,
+      "headSequenceMm": [154000, 136000, 60000, 13000, 0],
+      "totalDropMm": 154000,
+      "terminalOutlet": "harbor_bay_open_sea_boundary"
+    },
+    {
+      "branchId": "west_gorge_aqueduct_and_mills",
+      "nodeCount": 6,
+      "headSequenceMm": [72000, 60000, 44000, 34000, 4000, 0],
+      "totalDropMm": 72000,
+      "terminalOutlet": "harbor_bay_open_sea_boundary"
+    }
+  ],
+  "reserveZone": {
+    "id": "pilot_core_urban_reserve",
+    "xMinMm": -900000,
+    "xMaxMm": 900000,
+    "zMinMm": 0,
+    "zMaxMm": 1400000,
+    "bufferMm": 25000
+  }
+}

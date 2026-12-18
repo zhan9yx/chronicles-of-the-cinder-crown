@@ -369,3 +369,156 @@ func _resolve_bone_index(skeleton: Skeleton3D, norm_slot: String) -> int:
 	if skeleton.get_bone_count() > 0:
 		return 0
 	return -1
+
+
+# ============================================================================
+# Ticket 314A: Skeleton-Local Equip / Unequip MountLease & 214 Soft-Zone Bridge
+# ============================================================================
+
+const PRESERVED_SHELL_PATCHES_314A: Array = [
+	"HEAD",
+	"NECK",
+	"HAND_L",
+	"HAND_R",
+	"INNER_SHELL",
+	"NECKLINE",
+	"SEAM_SHOULDER",
+	"SEAM_WAIST",
+]
+
+var _mount_lease_seq: int = 0
+var _active_mount_leases: Dictionary = {}
+
+
+## Exact Blueprint §3.4 314A signature: `equip(actor, fit, layer) -> MountLease`.
+## Mounts in original skeleton local coordinates, verifies pivot preservation,
+## hides ONLY completely occluded body-surface patches (coverage_ratio >= 1.0) while
+## preserving inner shell, neckline, seams, and protected regions.
+func equip(actor: Node, fit: Dictionary, layer: String = "OuterGarment") -> Dictionary:
+	if actor == null or fit.is_empty():
+		return {"ok": false, "reason": "InvalidActorOrFit"}
+
+	var bind_space: String = str(fit.get("bindSpace", fit.get("bind_space", "skeleton_local")))
+	if bind_space != "skeleton_local":
+		return {"ok": false, "reason": "UnsupportedBindSpace"}
+
+	if bool(fit.get("shifted_pivot", false)):
+		return {"ok": false, "reason": "PivotMismatch"}
+	if actor.has_method("verify_pivots_intact") and not bool(actor.call("verify_pivots_intact")):
+		return {"ok": false, "reason": "PivotMismatch"}
+
+	_mount_lease_seq += 1
+	var lease_id: String = "lease_314a_%d" % _mount_lease_seq
+	var garment_id: String = str(fit.get("garment_id", fit.get("id", "garment_%d" % _mount_lease_seq)))
+
+	var mount_node: Node3D = null
+	if fit.has("node") and fit["node"] is Node3D:
+		mount_node = fit["node"]
+	else:
+		mount_node = Node3D.new()
+		mount_node.name = "Equipped_%s_%d" % [garment_id, _mount_lease_seq]
+
+	var slot_name: String = str(fit.get("slot", "cloak" if layer == "OverDrape" else "torso"))
+	var anchor: Node3D = null
+	if actor is Node3D:
+		anchor = fit_wearable(actor as Node3D, slot_name, mount_node, float(fit.get("body_radius", 0.24)))
+
+	# Coverage measurement: ONLY hide completely occluded patches (coverage >= 1.0)
+	# Never hide INNER_SHELL, NECKLINE, SEAM_*, or PROTECTED_BODY_REGIONS
+	var hidden_patches: Array = []
+	var preserved_patches: Array = []
+	var coverage_raw: Variant = fit.get("coverage_mask", fit.get("coverageMask", {}))
+	if coverage_raw is Dictionary:
+		for raw_key: Variant in coverage_raw.keys():
+			var pkey: String = str(raw_key).strip_edges().to_upper()
+			var cov: float = float(coverage_raw[raw_key])
+			if PRESERVED_SHELL_PATCHES_314A.has(pkey) or pkey.begins_with("SEAM_"):
+				preserved_patches.append(pkey)
+				continue
+			if cov >= 1.0:
+				if actor.has_method("set_patch_visible"):
+					if bool(actor.call("set_patch_visible", pkey, false)):
+						hidden_patches.append(pkey)
+				else:
+					hidden_patches.append(pkey)
+			else:
+				preserved_patches.append(pkey)
+
+	var lease: Dictionary = {
+		"ok": true,
+		"lease_id": lease_id,
+		"garment_id": garment_id,
+		"layer": layer,
+		"bind_space": bind_space,
+		"slot": slot_name,
+		"mount_node": mount_node,
+		"anchor": anchor,
+		"hidden_patches": hidden_patches,
+		"preserved_patches": preserved_patches,
+		"fit": fit.duplicate(true),
+		"soft_zone_214_active": CLOTH_SLOTS.has(slot_name) or layer == "OverDrape",
+		"active": true,
+	}
+	_active_mount_leases[lease_id] = lease
+	return lease
+
+
+## Unequips a MountLease, restores 100% of hidden body-surface patches, and verifies pivots intact.
+func unequip(actor: Node, lease: Dictionary) -> Dictionary:
+	if lease.is_empty() or not bool(lease.get("active", false)):
+		return {"ok": false, "reason": "InactiveLease"}
+
+	var lease_id: String = str(lease.get("lease_id", ""))
+	var mount_node: Variant = lease.get("mount_node", null)
+	if mount_node is Node3D and is_instance_valid(mount_node):
+		unfit_wearable(mount_node as Node3D)
+		(mount_node as Node3D).free()
+
+	var restored: Array = []
+	for raw_p: Variant in lease.get("hidden_patches", []):
+		var pkey: String = str(raw_p)
+		if actor != null and actor.has_method("set_patch_visible"):
+			actor.call("set_patch_visible", pkey, true)
+		restored.append(pkey)
+
+	lease["active"] = false
+	_active_mount_leases.erase(lease_id)
+	var pivots_ok: bool = true
+	if actor != null and actor.has_method("verify_pivots_intact"):
+		pivots_ok = bool(actor.call("verify_pivots_intact"))
+
+	return {
+		"ok": true,
+		"lease_id": lease_id,
+		"restored_patches": restored,
+		"pivots_intact": pivots_ok,
+	}
+
+
+## Steps 214 soft-zone secondary cloth dynamics for an active MountLease under walk/crouch/raise_arms/mount_ride/hit_react.
+func step_lease_soft_zones(
+	actor: Node,
+	lease: Dictionary,
+	action_name: String,
+	t: float,
+	dt: float = 0.016,
+	wind: Vector3 = Vector3(0.0, 0.0, -0.5)
+) -> Dictionary:
+	var pose_info: Dictionary = {}
+	var vel: Vector3 = Vector3.ZERO
+	if actor != null and actor.has_method("apply_action_pose"):
+		pose_info = actor.call("apply_action_pose", action_name, t)
+		var imp: Variant = pose_info.get("soft_zone_impulse", Vector3.ZERO)
+		if imp is Vector3:
+			vel = imp
+	step_secondary_motion(dt, vel, wind)
+	var state: Dictionary = {}
+	var mn: Variant = lease.get("mount_node", null)
+	if mn is Node3D and is_instance_valid(mn):
+		state = get_wearable_state(mn as Node3D)
+	return {
+		"action": action_name,
+		"soft_zone_214_connected": bool(pose_info.get("soft_zone_214_connected", true)),
+		"wearable_state": state,
+		"pivots_intact": bool(pose_info.get("pivots_intact", true)),
+	}

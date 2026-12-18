@@ -1,0 +1,42 @@
+{
+  "ticket": "406A",
+  "schemaVersion": "406a.v1",
+  "cityId": "pilot_port_hydro_megacity",
+  "expectedStatus": "STAGE_1_QUANTITATIVE_DRAFT_PENDING_VISUAL_SIGNOFF",
+  "expectedBuildModeDraft": "neutral_greybox",
+  "coreDomainM": {
+    "widthM": 1800,
+    "depthM": 1400,
+    "seabedMinYM": -6,
+    "crownPeakYM": 184
+  },
+  "tierDatumsYM": [0, 12, 38, 78, 136, 152],
+  "districtIds": ["Zone A", "Zone B", "Zone C", "Zone D", "Zone E", "Zone F"],
+  "landmarkCount": 20,
+  "viewConeIds": ["V1", "V2", "V3", "V4", "V5", "V6", "V7"],
+  "entryClassTotals": {
+    "heroLandmarkCount": 20,
+    "heroFullInterior": 11,
+    "heroPartialInterior": 9,
+    "secondaryEnterablePlots": 98,
+    "coreFacadeShellPlots": 2112,
+    "amphitheaterFacadeShellPlots": 1670,
+    "outerRidgeAndFarmsteadShellPlots": 220,
+    "coreUrbanPlots": 2230,
+    "grandTotalStructureInstances": 2450
+  },
+  "ceremonialSpine": {
+    "harborToCivicHallWalkLengthM": 1150,
+    "harborToKeepWalkLengthM": 1380,
+    "waypointCount": 7
+  },
+  "portAndTaxFlow": {
+    "customsCheckpointId": "L06",
+    "treasurySinkId": "L17",
+    "totalNominalTariffPct": 12
+  },
+  "gravityBranchIds": [
+    "east_acropolis_to_se_aqueduct",
+    "west_gorge_aqueduct_and_mills"
+  ]
+}

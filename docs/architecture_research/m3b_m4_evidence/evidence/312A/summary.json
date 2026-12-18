@@ -1,0 +1,21 @@
+{
+  "ticket": "312A",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "godot/scripts/room_stream.gd",
+    "godot/scripts/fixture_controller.gd",
+    "godot/scripts/room_customizer.gd",
+    "godot/scenes/workshop_room.tscn",
+    "godot/tests/wp_312a.gd",
+    "godot/tests/live_312a.gd"
+  ],
+  "fileHashes": {
+    "godot/scripts/room_stream.gd": "1355d260bc62adc536c3c5345b10f999edc585db91cbd3846c86f5ab6bd48b14",
+    "godot/scripts/fixture_controller.gd": "fb5cf0a25ca026024aaae8a0f90a9413492304e9d09defe08a3f2b4be851288e",
+    "godot/scripts/room_customizer.gd": "302f83b3caeddea47520ed62d2fc673306f5afef802feb81a016e4110eba4901",
+    "godot/scenes/workshop_room.tscn": "84fd754fb20268e70f643a0f3981cf91c4b5db235cd05869f05e102189516f33",
+    "godot/tests/wp_312a.gd": "8ea1b890320848e406c108d65a53a948e9ca4b8a396c6c37cd1f418de2585722",
+    "godot/tests/live_312a.gd": "2db922a322d109f79177a2ecf90bddc42c63b0e0b915f6dcac0316322f1e71c8"
+  }
+}

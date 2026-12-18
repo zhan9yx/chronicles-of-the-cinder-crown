@@ -1,0 +1,2856 @@
+{
+  "ticket": "311B",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "vocabularyStats": {
+    "vocabularyKeyCount": 86,
+    "bodyChannelCount": 14,
+    "bodyChannels": [
+      "head",
+      "neck",
+      "jaw",
+      "ears",
+      "arm_L",
+      "arm_R",
+      "torso",
+      "spine",
+      "legs",
+      "wings",
+      "tail",
+      "core",
+      "appendages",
+      "shell"
+    ],
+    "emergentPrimitiveCount": 43,
+    "legacyWrapperCount": 7,
+    "legacyWrappers": [
+      "dash",
+      "curl",
+      "pulse",
+      "headbutt",
+      "stand",
+      "charge",
+      "rest"
+    ],
+    "familyCardCount": 49,
+    "archetypeBaselineCount": 8,
+    "bodyBindingsCompiled": true
+  },
+  "familyCards": [
+    {
+      "familyId": "antfolk",
+      "archetype": "biped",
+      "modelId": "antfolk",
+      "group": "wild",
+      "cohort": "expansion",
+      "weaponClasses": [
+        "bite",
+        "dagger",
+        "spear",
+        "unarmed"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 15,
+      "activities": [
+        "brace",
+        "confront",
+        "contest_food",
+        "dig",
+        "forage",
+        "guard",
+        "patrol",
+        "retreat",
+        "return",
+        "share_food",
+        "shelter",
+        "sleep",
+        "sound_alert",
+        "warn",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "humanoid",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "spider_fang_stab",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "humanoid",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "bandit",
+      "archetype": "biped",
+      "modelId": "bandit",
+      "group": "camp",
+      "cohort": "expansion",
+      "weaponClasses": [
+        "axe",
+        "bow",
+        "dagger",
+        "horn",
+        "shield",
+        "spear",
+        "staff",
+        "sword",
+        "unarmed"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 29,
+      "activities": [
+        "blocked",
+        "bow_draw",
+        "chat",
+        "command",
+        "contest_food",
+        "disguise_check",
+        "dispatch",
+        "dispute",
+        "evade",
+        "feed",
+        "forage",
+        "guard",
+        "guard_retreat",
+        "hold",
+        "horn",
+        "investigate",
+        "investigate_sound",
+        "investigate_track",
+        "offer_share",
+        "parley",
+        "parley_tell",
+        "patrol",
+        "regroup",
+        "return",
+        "scavenge",
+        "shelter",
+        "shield_guard",
+        "sleep",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "humanoid",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "nimble_stab",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "humanoid",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "bear",
+      "archetype": "quadruped",
+      "modelId": "mossback_bear",
+      "group": "wild",
+      "cohort": "legacy",
+      "weaponClasses": [
+        "bite",
+        "claw"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 27,
+      "activities": [
+        "alert",
+        "bask",
+        "chat",
+        "confront",
+        "contest_food",
+        "dormant",
+        "drift",
+        "drink",
+        "forage",
+        "gather",
+        "graze",
+        "guard",
+        "guard_cub",
+        "hide",
+        "hunt",
+        "patrol",
+        "retreat",
+        "return",
+        "scratch",
+        "share_food",
+        "shelter",
+        "sleep",
+        "sound_alert",
+        "wade",
+        "wake",
+        "warn",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "quadruped",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "bear_maul",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "quadruped",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "boarfolk",
+      "archetype": "biped",
+      "modelId": "boarfolk",
+      "group": "camp",
+      "cohort": "expansion",
+      "weaponClasses": [
+        "axe",
+        "bow",
+        "dagger",
+        "horn",
+        "shield",
+        "spear",
+        "staff",
+        "sword",
+        "unarmed"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 31,
+      "activities": [
+        "blocked",
+        "bow_draw",
+        "chat",
+        "command",
+        "contest_food",
+        "disguise_check",
+        "dispatch",
+        "dispute",
+        "evade",
+        "feed",
+        "forage",
+        "guard",
+        "guard_food",
+        "guard_retreat",
+        "hold",
+        "horn",
+        "investigate",
+        "investigate_sound",
+        "investigate_track",
+        "offer_share",
+        "parley",
+        "parley_tell",
+        "patrol",
+        "regroup",
+        "return",
+        "scavenge",
+        "shelter",
+        "shield_guard",
+        "sleep",
+        "startle",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "humanoid",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "tusk_gore",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "humanoid",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "brook_fish",
+      "archetype": "aquatic",
+      "modelId": "brook_fish",
+      "group": "wild",
+      "cohort": "legacy",
+      "weaponClasses": [],
+      "hearingHabit": null,
+      "orientedTorso": true,
+      "activityCount": 16,
+      "activities": [
+        "confront",
+        "contest_food",
+        "dive",
+        "feed",
+        "guard",
+        "rest",
+        "retreat",
+        "return",
+        "share_food",
+        "shelter",
+        "sleep",
+        "sound_alert",
+        "upstream",
+        "veer",
+        "warn",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "humanoid",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "tail_whip",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "humanoid",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "cat",
+      "archetype": "quadruped",
+      "modelId": "cat",
+      "group": "domestic",
+      "cohort": "legacy",
+      "weaponClasses": [],
+      "hearingHabit": "cat",
+      "orientedTorso": false,
+      "activityCount": 19,
+      "activities": [
+        "approach",
+        "avoid",
+        "bask",
+        "care",
+        "drink",
+        "follow",
+        "groom",
+        "guard",
+        "hide",
+        "listen",
+        "lost",
+        "mouse",
+        "patrol",
+        "return",
+        "shelter",
+        "sleep",
+        "soothe",
+        "startle",
+        "wait"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "quadruped",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "feline_pounce_rake",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "quadruped",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "cattle",
+      "archetype": "quadruped",
+      "modelId": "cattle",
+      "group": "domestic",
+      "cohort": "legacy",
+      "weaponClasses": [],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 16,
+      "activities": [
+        "avoid",
+        "care",
+        "drink",
+        "follow",
+        "graze",
+        "guard",
+        "lost",
+        "plow",
+        "return",
+        "ruminate",
+        "shelter",
+        "sleep",
+        "soothe",
+        "sound_alert",
+        "startle",
+        "wait"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "quadruped",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "horn_butt",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "quadruped",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "cave_spider",
+      "archetype": "crustacean_arachnid",
+      "modelId": "cave_spider",
+      "group": "wild",
+      "cohort": "legacy",
+      "weaponClasses": [
+        "bite"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": true,
+      "activityCount": 14,
+      "activities": [
+        "ambush",
+        "confront",
+        "contest_food",
+        "guard",
+        "retreat",
+        "return",
+        "share_food",
+        "shelter",
+        "sleep",
+        "sound_alert",
+        "warn",
+        "weave",
+        "web_vibration",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "arachnid",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "spider_fang_stab",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "arachnid",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "chicken",
+      "archetype": "avian_winged",
+      "modelId": "chicken",
+      "group": "domestic",
+      "cohort": "legacy",
+      "weaponClasses": [],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 17,
+      "activities": [
+        "avoid",
+        "care",
+        "drink",
+        "follow",
+        "guard",
+        "guard_nest",
+        "lay",
+        "lost",
+        "return",
+        "roost",
+        "scratch",
+        "shelter",
+        "sleep",
+        "soothe",
+        "sound_alert",
+        "startle",
+        "wait"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "avian",
+        "bendSign": -1,
+        "wingBind": "spread",
+        "attackStyle": "beak_peck_spur",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "avian",
+        "bendSign": -1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "deer",
+      "archetype": "quadruped",
+      "modelId": "deer",
+      "group": "wild",
+      "cohort": "legacy",
+      "weaponClasses": [],
+      "hearingHabit": "deer",
+      "orientedTorso": false,
+      "activityCount": 15,
+      "activities": [
+        "confront",
+        "contest_food",
+        "drink",
+        "graze",
+        "guard",
+        "listen",
+        "rest",
+        "retreat",
+        "return",
+        "scatter",
+        "share_food",
+        "shelter",
+        "sleep",
+        "warn",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "quadruped",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "antler_gore",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "quadruped",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "donkey",
+      "archetype": "quadruped",
+      "modelId": "donkey",
+      "group": "domestic",
+      "cohort": "legacy",
+      "weaponClasses": [],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 18,
+      "activities": [
+        "avoid",
+        "browse",
+        "care",
+        "carry",
+        "drink",
+        "follow",
+        "guard",
+        "lost",
+        "refuse",
+        "return",
+        "shelter",
+        "sleep",
+        "soothe",
+        "sound_alert",
+        "startle",
+        "unload",
+        "wait",
+        "walk"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "quadruped",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "hoof_kick",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "quadruped",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "dragonkin",
+      "archetype": "biped",
+      "modelId": "dragonkin",
+      "group": "camp",
+      "cohort": "expansion",
+      "weaponClasses": [
+        "axe",
+        "bow",
+        "dagger",
+        "horn",
+        "shield",
+        "spear",
+        "staff",
+        "sword",
+        "unarmed"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 31,
+      "activities": [
+        "bask",
+        "blocked",
+        "bow_draw",
+        "chat",
+        "command",
+        "contest_food",
+        "disguise_check",
+        "dispatch",
+        "dispute",
+        "evade",
+        "feed",
+        "forage",
+        "guard",
+        "guard_retreat",
+        "hold",
+        "horn",
+        "investigate",
+        "investigate_sound",
+        "investigate_track",
+        "muster",
+        "offer_share",
+        "parley",
+        "parley_tell",
+        "patrol",
+        "regroup",
+        "return",
+        "scavenge",
+        "shelter",
+        "shield_guard",
+        "sleep",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "humanoid",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "tail_whip",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "humanoid",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "dryad",
+      "archetype": "biped",
+      "modelId": "dryad",
+      "group": "wild",
+      "cohort": "expansion",
+      "weaponClasses": [
+        "staff",
+        "unarmed"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 11,
+      "activities": [
+        "bask",
+        "confront",
+        "greet",
+        "guard",
+        "rest",
+        "retreat",
+        "shelter",
+        "sleep",
+        "sound_alert",
+        "wake",
+        "warn"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "humanoid",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "shield_bash",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "humanoid",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "duck",
+      "archetype": "avian_winged",
+      "modelId": "duck",
+      "group": "domestic",
+      "cohort": "legacy",
+      "weaponClasses": [],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 17,
+      "activities": [
+        "avoid",
+        "care",
+        "dabble",
+        "drink",
+        "flock",
+        "follow",
+        "guard",
+        "lay",
+        "lost",
+        "return",
+        "shelter",
+        "sleep",
+        "soothe",
+        "sound_alert",
+        "startle",
+        "swim",
+        "wait"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "avian",
+        "bendSign": -1,
+        "wingBind": "spread",
+        "attackStyle": "beak_peck_spur",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "avian",
+        "bendSign": -1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "fire_elemental",
+      "archetype": "floating_ethereal",
+      "modelId": "fire_elemental",
+      "group": "wild",
+      "cohort": "expansion",
+      "weaponClasses": [
+        "unarmed"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": true,
+      "activityCount": 9,
+      "activities": [
+        "bask",
+        "brace",
+        "confront",
+        "drift",
+        "guard",
+        "retreat",
+        "shelter",
+        "sound_alert",
+        "warn"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "floating_ethereal",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "slime_body_slam",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "floating_ethereal",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "frog",
+      "archetype": "quadruped",
+      "modelId": "frog",
+      "group": "wild",
+      "cohort": "legacy",
+      "weaponClasses": [],
+      "hearingHabit": null,
+      "orientedTorso": true,
+      "activityCount": 16,
+      "activities": [
+        "confront",
+        "contest_food",
+        "dive",
+        "feed",
+        "guard",
+        "hide",
+        "jump",
+        "retreat",
+        "return",
+        "share_food",
+        "shelter",
+        "sleep",
+        "sound_alert",
+        "wait",
+        "warn",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "quadruped",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "tongue_snap",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "quadruped",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "ghost",
+      "archetype": "floating_ethereal",
+      "modelId": "ghost",
+      "group": "wild",
+      "cohort": "expansion",
+      "weaponClasses": [
+        "unarmed"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": true,
+      "activityCount": 9,
+      "activities": [
+        "avoid_light",
+        "confront",
+        "drift",
+        "guard",
+        "lurk",
+        "retreat",
+        "sound_alert",
+        "wander",
+        "warn"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "floating_ethereal",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "slime_body_slam",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "floating_ethereal",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "ghoul",
+      "archetype": "biped",
+      "modelId": "ghoul",
+      "group": "wild",
+      "cohort": "expansion",
+      "weaponClasses": [
+        "bite",
+        "claw",
+        "unarmed"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 16,
+      "activities": [
+        "confront",
+        "contest_food",
+        "feed",
+        "forage",
+        "guard",
+        "lurk",
+        "patrol",
+        "retreat",
+        "return",
+        "share_food",
+        "shelter",
+        "sleep",
+        "sound_alert",
+        "startle",
+        "warn",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "humanoid",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "shield_bash",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "humanoid",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "giant_bat",
+      "archetype": "avian_winged",
+      "modelId": "giant_bat",
+      "group": "wild",
+      "cohort": "legacy",
+      "weaponClasses": [
+        "bite"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 15,
+      "activities": [
+        "avoid_light",
+        "confront",
+        "contest_food",
+        "emerge",
+        "glide",
+        "guard",
+        "hang",
+        "retreat",
+        "return",
+        "share_food",
+        "shelter",
+        "sleep",
+        "sound_alert",
+        "warn",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "avian",
+        "bendSign": -1,
+        "wingBind": "spread",
+        "attackStyle": "raptor_talon_dive",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "avian",
+        "bendSign": -1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "giant_rat",
+      "archetype": "quadruped",
+      "modelId": "giant_rat",
+      "group": "wild",
+      "cohort": "expansion",
+      "weaponClasses": [
+        "bite"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 16,
+      "activities": [
+        "confront",
+        "contest_food",
+        "dig",
+        "feed",
+        "forage",
+        "guard",
+        "patrol",
+        "retreat",
+        "return",
+        "share_food",
+        "shelter",
+        "sleep",
+        "sound_alert",
+        "startle",
+        "warn",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "quadruped",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "shield_bash",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "quadruped",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "goat",
+      "archetype": "quadruped",
+      "modelId": "goat",
+      "group": "domestic",
+      "cohort": "legacy",
+      "weaponClasses": [],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 17,
+      "activities": [
+        "avoid",
+        "browse",
+        "care",
+        "climb",
+        "crowd",
+        "drink",
+        "follow",
+        "guard",
+        "lost",
+        "return",
+        "shelter",
+        "sleep",
+        "soothe",
+        "sound_alert",
+        "startle",
+        "wait",
+        "yield"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "quadruped",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "horn_butt",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "quadruped",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "goatman",
+      "archetype": "biped",
+      "modelId": "goatman",
+      "group": "camp",
+      "cohort": "expansion",
+      "weaponClasses": [
+        "axe",
+        "bow",
+        "dagger",
+        "horn",
+        "shield",
+        "spear",
+        "staff",
+        "sword",
+        "unarmed"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 30,
+      "activities": [
+        "blocked",
+        "bow_draw",
+        "chat",
+        "command",
+        "contest_food",
+        "disguise_check",
+        "dispatch",
+        "dispute",
+        "evade",
+        "feed",
+        "forage",
+        "guard",
+        "guard_retreat",
+        "hold",
+        "horn",
+        "investigate",
+        "investigate_sound",
+        "investigate_track",
+        "maintain_bell",
+        "offer_share",
+        "parley",
+        "parley_tell",
+        "patrol",
+        "regroup",
+        "return",
+        "scavenge",
+        "shelter",
+        "shield_guard",
+        "sleep",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "humanoid",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "horn_butt",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "humanoid",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "goblin",
+      "archetype": "biped",
+      "modelId": "goblin_scavenger",
+      "group": "camp",
+      "cohort": "legacy",
+      "weaponClasses": [
+        "axe",
+        "bow",
+        "dagger",
+        "horn",
+        "shield",
+        "spear",
+        "staff",
+        "sword",
+        "unarmed"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 41,
+      "activities": [
+        "alert",
+        "bask",
+        "blocked",
+        "bow_draw",
+        "chat",
+        "command",
+        "contest_food",
+        "disguise_check",
+        "dispatch",
+        "dispute",
+        "dormant",
+        "drift",
+        "drink",
+        "evade",
+        "feed",
+        "forage",
+        "gather",
+        "graze",
+        "guard",
+        "guard_retreat",
+        "hide",
+        "hold",
+        "horn",
+        "hunt",
+        "investigate",
+        "investigate_sound",
+        "investigate_track",
+        "offer_share",
+        "parley",
+        "parley_tell",
+        "patrol",
+        "regroup",
+        "return",
+        "scavenge",
+        "scratch",
+        "shelter",
+        "shield_guard",
+        "sleep",
+        "wade",
+        "wake",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "humanoid",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "nimble_stab",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "humanoid",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "griffin",
+      "archetype": "quadruped",
+      "modelId": "griffin",
+      "group": "wild",
+      "cohort": "expansion",
+      "weaponClasses": [
+        "bite",
+        "claw"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 15,
+      "activities": [
+        "confront",
+        "contest_food",
+        "groom",
+        "guard",
+        "guard_nest",
+        "patrol",
+        "retreat",
+        "return",
+        "share_food",
+        "shelter",
+        "sleep",
+        "sound_alert",
+        "threat_display",
+        "warn",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "quadruped",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "raptor_talon_dive",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "quadruped",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "hare",
+      "archetype": "quadruped",
+      "modelId": "hare",
+      "group": "wild",
+      "cohort": "legacy",
+      "weaponClasses": [],
+      "hearingHabit": "hare",
+      "orientedTorso": false,
+      "activityCount": 13,
+      "activities": [
+        "confront",
+        "contest_food",
+        "graze",
+        "guard",
+        "listen",
+        "retreat",
+        "return",
+        "share_food",
+        "shelter",
+        "sleep",
+        "veer",
+        "warn",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "quadruped",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "shield_bash",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "quadruped",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "harpy",
+      "archetype": "avian_winged",
+      "modelId": "harpy",
+      "group": "wild",
+      "cohort": "expansion",
+      "weaponClasses": [
+        "claw"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 16,
+      "activities": [
+        "confront",
+        "contest_food",
+        "glide",
+        "guard",
+        "inspect_bright",
+        "patrol",
+        "preen",
+        "rest",
+        "retreat",
+        "return",
+        "share_food",
+        "shelter",
+        "sleep",
+        "sound_alert",
+        "warn",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "avian",
+        "bendSign": -1,
+        "wingBind": "spread",
+        "attackStyle": "raptor_talon_dive",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "avian",
+        "bendSign": -1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "horse",
+      "archetype": "quadruped",
+      "modelId": "horse",
+      "group": "domestic",
+      "cohort": "legacy",
+      "weaponClasses": [],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 17,
+      "activities": [
+        "avoid",
+        "care",
+        "drink",
+        "follow",
+        "graze",
+        "guard",
+        "haul",
+        "lost",
+        "return",
+        "ridden",
+        "shelter",
+        "sleep",
+        "soothe",
+        "sound_alert",
+        "startle",
+        "trot",
+        "wait"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "quadruped",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "hoof_kick",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "quadruped",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "hound",
+      "archetype": "quadruped",
+      "modelId": "hound",
+      "group": "domestic",
+      "cohort": "legacy",
+      "weaponClasses": [],
+      "hearingHabit": "hound",
+      "orientedTorso": false,
+      "activityCount": 17,
+      "activities": [
+        "avoid",
+        "care",
+        "drink",
+        "follow",
+        "guard",
+        "lost",
+        "patrol",
+        "recall",
+        "return",
+        "shelter",
+        "sleep",
+        "sniff",
+        "soothe",
+        "sound_alert",
+        "startle",
+        "track",
+        "wait"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "quadruped",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "canid_lunge_bite",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "quadruped",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "ice_elemental",
+      "archetype": "floating_ethereal",
+      "modelId": "ice_elemental",
+      "group": "wild",
+      "cohort": "expansion",
+      "weaponClasses": [
+        "unarmed"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": true,
+      "activityCount": 9,
+      "activities": [
+        "avoid_heat",
+        "confront",
+        "drift",
+        "guard",
+        "rest",
+        "retreat",
+        "shelter",
+        "sound_alert",
+        "warn"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "floating_ethereal",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "slime_body_slam",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "floating_ethereal",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "kobold",
+      "archetype": "biped",
+      "modelId": "kobold",
+      "group": "camp",
+      "cohort": "legacy",
+      "weaponClasses": [
+        "bite",
+        "bow",
+        "dagger",
+        "horn",
+        "spear"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 34,
+      "activities": [
+        "alert",
+        "bite",
+        "blocked",
+        "bow_draw",
+        "command",
+        "contest_food",
+        "disguise_check",
+        "dispatch",
+        "dispute",
+        "evade",
+        "feed",
+        "forage",
+        "guard",
+        "guard_food",
+        "guard_retreat",
+        "hold",
+        "horn",
+        "investigate",
+        "investigate_sound",
+        "investigate_track",
+        "lurk",
+        "maintain_bell",
+        "muster",
+        "offer_share",
+        "parley",
+        "parley_tell",
+        "patrol",
+        "regroup",
+        "return",
+        "scavenge",
+        "shelter",
+        "sleep",
+        "wander",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "humanoid",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "nimble_stab",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "humanoid",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "lizardfolk",
+      "archetype": "biped",
+      "modelId": "lizardfolk_stalker",
+      "group": "camp",
+      "cohort": "legacy",
+      "weaponClasses": [
+        "axe",
+        "bite",
+        "bow",
+        "dagger",
+        "horn",
+        "shield",
+        "spear",
+        "staff",
+        "sword",
+        "tail",
+        "unarmed"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 41,
+      "activities": [
+        "alert",
+        "bask",
+        "blocked",
+        "bow_draw",
+        "chat",
+        "command",
+        "contest_food",
+        "disguise_check",
+        "dispatch",
+        "dispute",
+        "dormant",
+        "drift",
+        "drink",
+        "evade",
+        "feed",
+        "forage",
+        "gather",
+        "graze",
+        "guard",
+        "guard_retreat",
+        "hide",
+        "hold",
+        "horn",
+        "hunt",
+        "investigate",
+        "investigate_sound",
+        "investigate_track",
+        "offer_share",
+        "parley",
+        "parley_tell",
+        "patrol",
+        "regroup",
+        "return",
+        "scavenge",
+        "scratch",
+        "shelter",
+        "shield_guard",
+        "sleep",
+        "wade",
+        "wake",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "humanoid",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "tail_whip",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "humanoid",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "man_eating_plant",
+      "archetype": "serpentine",
+      "modelId": "man_eating_plant",
+      "group": "wild",
+      "cohort": "expansion",
+      "weaponClasses": [
+        "bite"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": true,
+      "activityCount": 7,
+      "activities": [
+        "ambush",
+        "bask",
+        "brace",
+        "dormant",
+        "guard",
+        "rest",
+        "sound_alert"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "serpentine",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "shield_bash",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "serpentine",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "ogre",
+      "archetype": "biped",
+      "modelId": "ogre",
+      "group": "camp",
+      "cohort": "legacy",
+      "weaponClasses": [
+        "unarmed"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 29,
+      "activities": [
+        "blocked",
+        "charge",
+        "contest_food",
+        "disguise_check",
+        "dispute",
+        "drive_off",
+        "evade",
+        "feed",
+        "forage",
+        "guard",
+        "guard_food",
+        "guard_retreat",
+        "hold",
+        "investigate",
+        "investigate_sound",
+        "investigate_track",
+        "lurk",
+        "maintain_bell",
+        "muster",
+        "offer_share",
+        "patrol",
+        "regroup",
+        "return",
+        "scavenge",
+        "shelter",
+        "sleep",
+        "wander",
+        "warn",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "humanoid",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "club_overhead",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "humanoid",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "orc",
+      "archetype": "biped",
+      "modelId": "orc",
+      "group": "camp",
+      "cohort": "legacy",
+      "weaponClasses": [
+        "axe",
+        "bow",
+        "horn",
+        "shield",
+        "spear",
+        "staff",
+        "unarmed"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 35,
+      "activities": [
+        "alert",
+        "blocked",
+        "bow_draw",
+        "charge",
+        "command",
+        "contest_food",
+        "disguise_check",
+        "dispatch",
+        "dispute",
+        "evade",
+        "feed",
+        "forage",
+        "guard",
+        "guard_food",
+        "guard_retreat",
+        "hold",
+        "horn",
+        "investigate",
+        "investigate_sound",
+        "investigate_track",
+        "lurk",
+        "maintain_bell",
+        "muster",
+        "offer_share",
+        "parley",
+        "parley_tell",
+        "patrol",
+        "regroup",
+        "return",
+        "scavenge",
+        "shelter",
+        "shield_guard",
+        "sleep",
+        "wander",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "humanoid",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "club_overhead",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "humanoid",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "pig",
+      "archetype": "quadruped",
+      "modelId": "pig",
+      "group": "domestic",
+      "cohort": "legacy",
+      "weaponClasses": [],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 17,
+      "activities": [
+        "avoid",
+        "care",
+        "compete",
+        "drink",
+        "feed",
+        "follow",
+        "guard",
+        "lost",
+        "return",
+        "root",
+        "shelter",
+        "sleep",
+        "soothe",
+        "sound_alert",
+        "startle",
+        "wait",
+        "wallow"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "quadruped",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "tusk_gore",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "quadruped",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "red_fox",
+      "archetype": "quadruped",
+      "modelId": "red_fox",
+      "group": "wild",
+      "cohort": "legacy",
+      "weaponClasses": [
+        "bite"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 14,
+      "activities": [
+        "confront",
+        "contest_food",
+        "detour",
+        "forage",
+        "guard",
+        "listen",
+        "retreat",
+        "return",
+        "share_food",
+        "shelter",
+        "sleep",
+        "startle",
+        "warn",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "quadruped",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "canid_lunge_bite",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "quadruped",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "sand_crab",
+      "archetype": "crustacean_arachnid",
+      "modelId": "sand_crab",
+      "group": "wild",
+      "cohort": "legacy",
+      "weaponClasses": [],
+      "hearingHabit": null,
+      "orientedTorso": true,
+      "activityCount": 16,
+      "activities": [
+        "brace",
+        "burrow",
+        "confront",
+        "contest_food",
+        "guard",
+        "molt",
+        "patrol",
+        "retreat",
+        "return",
+        "share_food",
+        "shelter",
+        "sift",
+        "sleep",
+        "sound_alert",
+        "warn",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "arachnid",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "spider_fang_stab",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "arachnid",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "sheep",
+      "archetype": "quadruped",
+      "modelId": "sheep",
+      "group": "domestic",
+      "cohort": "legacy",
+      "weaponClasses": [],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 16,
+      "activities": [
+        "avoid",
+        "care",
+        "drink",
+        "flock",
+        "follow",
+        "graze",
+        "guard",
+        "huddle",
+        "lost",
+        "return",
+        "shelter",
+        "sleep",
+        "soothe",
+        "sound_alert",
+        "startle",
+        "wait"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "quadruped",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "horn_butt",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "quadruped",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "skeleton",
+      "archetype": "biped",
+      "modelId": "skeleton_warden",
+      "group": "camp",
+      "cohort": "legacy",
+      "weaponClasses": [
+        "axe",
+        "bow",
+        "dagger",
+        "horn",
+        "shield",
+        "spear",
+        "staff",
+        "sword",
+        "unarmed"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 33,
+      "activities": [
+        "alert",
+        "bask",
+        "blocked",
+        "bow_draw",
+        "chat",
+        "command",
+        "disguise_check",
+        "dispatch",
+        "dormant",
+        "drift",
+        "drink",
+        "evade",
+        "forage",
+        "gather",
+        "graze",
+        "guard",
+        "guard_retreat",
+        "hide",
+        "hold",
+        "horn",
+        "hunt",
+        "investigate",
+        "investigate_track",
+        "patrol",
+        "regroup",
+        "return",
+        "scavenge",
+        "scratch",
+        "shelter",
+        "shield_guard",
+        "sleep",
+        "wade",
+        "wake"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "humanoid",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "shield_bash",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "humanoid",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "slime",
+      "archetype": "floating_ethereal",
+      "modelId": "mire_slime",
+      "group": "wild",
+      "cohort": "legacy",
+      "weaponClasses": [
+        "unarmed"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": true,
+      "activityCount": 25,
+      "activities": [
+        "adhere",
+        "alert",
+        "bask",
+        "chat",
+        "confront",
+        "dormant",
+        "drift",
+        "drink",
+        "forage",
+        "gather",
+        "graze",
+        "guard",
+        "hide",
+        "hunt",
+        "patrol",
+        "rebound",
+        "retreat",
+        "return",
+        "scratch",
+        "shelter",
+        "sleep",
+        "sound_alert",
+        "wade",
+        "wake",
+        "warn"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "floating_ethereal",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "slime_body_slam",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "floating_ethereal",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "snow_leopard",
+      "archetype": "quadruped",
+      "modelId": "snow_leopard",
+      "group": "wild",
+      "cohort": "expansion",
+      "weaponClasses": [
+        "bite",
+        "claw"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 15,
+      "activities": [
+        "confront",
+        "contest_food",
+        "guard",
+        "hide",
+        "patrol",
+        "retreat",
+        "return",
+        "search",
+        "share_food",
+        "shelter",
+        "sleep",
+        "sound_alert",
+        "stalk",
+        "warn",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "quadruped",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "feline_pounce_rake",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "quadruped",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "sparrow",
+      "archetype": "avian_winged",
+      "modelId": "sparrow",
+      "group": "wild",
+      "cohort": "legacy",
+      "weaponClasses": [],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 15,
+      "activities": [
+        "confront",
+        "contest_food",
+        "flush",
+        "guard",
+        "land",
+        "peck",
+        "rest",
+        "retreat",
+        "return",
+        "share_food",
+        "shelter",
+        "sleep",
+        "sound_alert",
+        "warn",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "avian",
+        "bendSign": -1,
+        "wingBind": "spread",
+        "attackStyle": "beak_peck_spur",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "avian",
+        "bendSign": -1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "treant",
+      "archetype": "biped",
+      "modelId": "treant",
+      "group": "wild",
+      "cohort": "expansion",
+      "weaponClasses": [
+        "unarmed"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 11,
+      "activities": [
+        "bask",
+        "confront",
+        "dormant",
+        "guard",
+        "listen",
+        "patrol",
+        "retreat",
+        "shelter",
+        "sound_alert",
+        "wake",
+        "warn"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "humanoid",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "club_overhead",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "humanoid",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "troll",
+      "archetype": "biped",
+      "modelId": "troll",
+      "group": "wild",
+      "cohort": "expansion",
+      "weaponClasses": [
+        "claw",
+        "unarmed"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 16,
+      "activities": [
+        "confront",
+        "contest_food",
+        "feed",
+        "forage",
+        "guard",
+        "guard_food",
+        "retreat",
+        "return",
+        "scratch",
+        "share_food",
+        "shelter",
+        "sleep",
+        "sound_alert",
+        "startle",
+        "warn",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "humanoid",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "club_overhead",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "humanoid",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "vampire",
+      "archetype": "biped",
+      "modelId": "vampire",
+      "group": "camp",
+      "cohort": "expansion",
+      "weaponClasses": [
+        "bite",
+        "dagger",
+        "horn",
+        "shield",
+        "sword",
+        "unarmed"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 25,
+      "activities": [
+        "avoid_light",
+        "blocked",
+        "chat",
+        "command",
+        "disguise_check",
+        "dispatch",
+        "evade",
+        "forage",
+        "guard",
+        "guard_retreat",
+        "hold",
+        "horn",
+        "investigate",
+        "investigate_sound",
+        "investigate_track",
+        "parley",
+        "parley_tell",
+        "patrol",
+        "regroup",
+        "rest",
+        "return",
+        "scavenge",
+        "shelter",
+        "shield_guard",
+        "sleep"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "humanoid",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "nimble_stab",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "humanoid",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "werewolf",
+      "archetype": "biped",
+      "modelId": "werewolf",
+      "group": "wild",
+      "cohort": "expansion",
+      "weaponClasses": [
+        "bite",
+        "claw",
+        "unarmed"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 15,
+      "activities": [
+        "alert",
+        "confront",
+        "contest_food",
+        "flank",
+        "guard",
+        "patrol",
+        "retreat",
+        "return",
+        "share_food",
+        "shelter",
+        "sleep",
+        "sound_alert",
+        "track",
+        "warn",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "humanoid",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "canid_lunge_bite",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "humanoid",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "wild_boar",
+      "archetype": "quadruped",
+      "modelId": "wild_boar",
+      "group": "wild",
+      "cohort": "legacy",
+      "weaponClasses": [
+        "unarmed"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 18,
+      "activities": [
+        "confront",
+        "contest_food",
+        "counter",
+        "drink",
+        "forage",
+        "guard",
+        "protect",
+        "retreat",
+        "return",
+        "root",
+        "share_food",
+        "shelter",
+        "sleep",
+        "startle",
+        "wallow",
+        "warn",
+        "yield",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "quadruped",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "tusk_gore",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "quadruped",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "wolf",
+      "archetype": "quadruped",
+      "modelId": "wolf",
+      "group": "wild",
+      "cohort": "legacy",
+      "weaponClasses": [
+        "bite"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": false,
+      "activityCount": 19,
+      "activities": [
+        "confront",
+        "contest_food",
+        "drink",
+        "flank",
+        "guard",
+        "guard_food",
+        "patrol",
+        "rest",
+        "retreat",
+        "return",
+        "search",
+        "share_food",
+        "shelter",
+        "sleep",
+        "sound_alert",
+        "stalk",
+        "track",
+        "warn",
+        "yield_food"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "quadruped",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "canid_lunge_bite",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "quadruped",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "familyId": "zombie",
+      "archetype": "biped",
+      "modelId": "zombie",
+      "group": "camp",
+      "cohort": "legacy",
+      "weaponClasses": [
+        "bite"
+      ],
+      "hearingHabit": null,
+      "orientedTorso": true,
+      "activityCount": 21,
+      "activities": [
+        "bite",
+        "blocked",
+        "disguise_check",
+        "evade",
+        "follow_sound",
+        "forage",
+        "guard",
+        "guard_food",
+        "guard_retreat",
+        "hold",
+        "investigate",
+        "investigate_track",
+        "lurk",
+        "maintain_bell",
+        "muster",
+        "patrol",
+        "regroup",
+        "return",
+        "shelter",
+        "sleep",
+        "wander"
+      ],
+      "motionProfile": {
+        "anatomicalPreset": "humanoid",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "shield_bash",
+        "idle": null
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "humanoid",
+        "bendSign": 1,
+        "contactIds": [],
+        "anchors": []
+      }
+    }
+  ],
+  "packMotionProfilesCount": 423,
+  "packMotionProfilesSample": [
+    {
+      "sourceFile": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p3f_tame_ferret_pocket_companion.js",
+      "entryHint": "p3f_tame_ferret_pocket_companion",
+      "archetype": "quadruped",
+      "motionProfile": {
+        "anatomicalPreset": "plantigrade",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "shield_bash",
+        "idle": "prowl"
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "plantigrade",
+        "bendSign": 1,
+        "contactIds": [
+          "BL",
+          "BR",
+          "FL",
+          "FR"
+        ],
+        "anchors": [
+          "muzzle"
+        ]
+      }
+    },
+    {
+      "sourceFile": "src/content/packs/cultures/concord_emerald_bough/b6_p2_silver_crest_songbird.js",
+      "entryHint": "b6_p2_silver_crest_songbird",
+      "archetype": "avian_winged",
+      "motionProfile": {
+        "anatomicalPreset": "humanoid",
+        "bendSign": -1,
+        "wingBind": "spread",
+        "attackStyle": "raptor_talon_dive",
+        "idle": "perch"
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "humanoid",
+        "bendSign": -1,
+        "contactIds": [
+          "L",
+          "R"
+        ],
+        "anchors": []
+      }
+    },
+    {
+      "sourceFile": "src/content/packs/cultures/concord_emerald_bough/mastercraftPart1.js",
+      "entryHint": "mastercraftPart1",
+      "archetype": "avian_winged",
+      "motionProfile": {
+        "anatomicalPreset": "avian",
+        "bendSign": -1,
+        "wingBind": "spread",
+        "attackStyle": "raptor_talon_dive",
+        "idle": "perch"
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "avian",
+        "bendSign": -1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "sourceFile": "src/content/packs/cultures/copperanvil_deepforge_railworks/p3f_steam_slag_furnace_golem.js",
+      "entryHint": "p3f_steam_slag_furnace_golem",
+      "archetype": "biped",
+      "motionProfile": {
+        "anatomicalPreset": "humanoid",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "shield_bash",
+        "idle": "guard"
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "humanoid",
+        "bendSign": 1,
+        "contactIds": [
+          "L",
+          "R"
+        ],
+        "anchors": []
+      }
+    },
+    {
+      "sourceFile": "src/content/packs/cultures/emerald_bough_starlight_sanctum/b6_p2_emerald_glade_fawn.js",
+      "entryHint": "b6_p2_emerald_glade_fawn",
+      "archetype": "quadruped",
+      "motionProfile": {
+        "anatomicalPreset": "ungulate",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "shield_bash",
+        "idle": "prowl"
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "ungulate",
+        "bendSign": 1,
+        "contactIds": [
+          "BL",
+          "BR",
+          "FL",
+          "FR"
+        ],
+        "anchors": [
+          "muzzle"
+        ]
+      }
+    },
+    {
+      "sourceFile": "src/content/packs/cultures/greyharbor_shipyard_admiralty/admiraltyVoxelMesher.js",
+      "entryHint": "admiraltyVoxelMesher",
+      "archetype": "avian_winged",
+      "motionProfile": {
+        "anatomicalPreset": "avian",
+        "bendSign": -1,
+        "wingBind": "spread",
+        "attackStyle": "raptor_talon_dive",
+        "idle": "preen"
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "avian",
+        "bendSign": -1,
+        "contactIds": [],
+        "anchors": []
+      }
+    },
+    {
+      "sourceFile": "src/content/packs/cultures/greyharbor_shipyard_admiralty/b6_p2_harbor_scarlet_macaw.js",
+      "entryHint": "b6_p2_harbor_scarlet_macaw",
+      "archetype": "avian_winged",
+      "motionProfile": {
+        "anatomicalPreset": "humanoid",
+        "bendSign": -1,
+        "wingBind": "spread",
+        "attackStyle": "raptor_talon_dive",
+        "idle": "perch"
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "humanoid",
+        "bendSign": -1,
+        "contactIds": [
+          "L",
+          "R"
+        ],
+        "anchors": [
+          "muzzle"
+        ]
+      }
+    },
+    {
+      "sourceFile": "src/content/packs/cultures/ironthorn_frostpass_garrison/p3f_rimehide_crag_wendigo_brute.js",
+      "entryHint": "p3f_rimehide_crag_wendigo_brute",
+      "archetype": "biped",
+      "motionProfile": {
+        "anatomicalPreset": "humanoid",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "shield_bash",
+        "idle": "guard"
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "humanoid",
+        "bendSign": 1,
+        "contactIds": [
+          "L",
+          "R"
+        ],
+        "anchors": []
+      }
+    },
+    {
+      "sourceFile": "src/content/packs/cultures/marches_ironthorn/p3f_frostspine_watch_mastiff.js",
+      "entryHint": "p3f_frostspine_watch_mastiff",
+      "archetype": "quadruped",
+      "motionProfile": {
+        "anatomicalPreset": "canid",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "shield_bash",
+        "idle": "guard"
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "canid",
+        "bendSign": 1,
+        "contactIds": [
+          "BL",
+          "BR",
+          "FL",
+          "FR"
+        ],
+        "anchors": []
+      }
+    },
+    {
+      "sourceFile": "src/content/packs/cultures/mistfen_spore_alchemists_market/p3f_lantern_spore_mire_toad.js",
+      "entryHint": "p3f_lantern_spore_mire_toad",
+      "archetype": "quadruped",
+      "motionProfile": {
+        "anatomicalPreset": "plantigrade",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "shield_bash",
+        "idle": "graze"
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "plantigrade",
+        "bendSign": 1,
+        "contactIds": [
+          "BL",
+          "BR",
+          "FL",
+          "FR"
+        ],
+        "anchors": [
+          "muzzle"
+        ]
+      }
+    },
+    {
+      "sourceFile": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p3f_ruin_clockwork_survey_automaton.js",
+      "entryHint": "p3f_ruin_clockwork_survey_automaton",
+      "archetype": "biped",
+      "motionProfile": {
+        "anatomicalPreset": "humanoid",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "shield_bash",
+        "idle": "guard"
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "humanoid",
+        "bendSign": 1,
+        "contactIds": [
+          "L",
+          "R"
+        ],
+        "anchors": []
+      }
+    },
+    {
+      "sourceFile": "src/content/packs/cultures/neutral_steppe_nomad_khanate/p3f_steppe_wild_mustang.js",
+      "entryHint": "p3f_steppe_wild_mustang",
+      "archetype": "quadruped",
+      "motionProfile": {
+        "anatomicalPreset": "ungulate",
+        "bendSign": 1,
+        "wingBind": "spread",
+        "attackStyle": "shield_bash",
+        "idle": "graze"
+      },
+      "motionFit": {
+        "version": 1,
+        "preset": "ungulate",
+        "bendSign": 1,
+        "contactIds": [
+          "BL",
+          "BR",
+          "FL",
+          "FR"
+        ],
+        "anchors": [
+          "muzzle"
+        ]
+      }
+    }
+  ],
+  "vectors": {
+    "goblinDrawBow": {
+      "kind": "cue",
+      "activity": "draw_bow",
+      "primitive": "draw_bow",
+      "baseClip": "idle",
+      "bodyChannels": [],
+      "bendSign": 1,
+      "wingBind": "spread",
+      "attackStyle": "nimble_stab",
+      "provenWrapper": null
+    },
+    "goblinProvenDashWrapper": {
+      "kind": "cue",
+      "activity": "dash",
+      "primitive": "run",
+      "baseClip": "run",
+      "bodyChannels": [
+        "legs",
+        "torso"
+      ],
+      "bendSign": 1,
+      "wingBind": "spread",
+      "attackStyle": "nimble_stab",
+      "provenWrapper": "dash"
+    },
+    "sparrowPreenFoldedWing": {
+      "kind": "cue",
+      "activity": "preen",
+      "primitive": "preen",
+      "baseClip": "idle",
+      "bodyChannels": [
+        "wings",
+        "neck"
+      ],
+      "bendSign": -1,
+      "wingBind": "folded",
+      "attackStyle": "beak_peck_spur",
+      "provenWrapper": null
+    }
+  },
+  "counterexamples": {
+    "missingChain": {
+      "kind": "gap",
+      "activity": "preen",
+      "reasonCode": "missing_chain",
+      "detail": "rig is missing required chain wings",
+      "fallbackPrimitive": "idle"
+    },
+    "limbBroken": {
+      "kind": "gap",
+      "activity": "draw_bow",
+      "reasonCode": "limb_broken",
+      "detail": "required limb/chain arm_L is severed or broken",
+      "fallbackPrimitive": "idle"
+    },
+    "missingJaw": {
+      "kind": "gap",
+      "activity": "speak",
+      "reasonCode": "missing_jaw",
+      "detail": "rig lacks intact jaw chain required for vocal/biting/chewing cue",
+      "fallbackPrimitive": "nod"
+    },
+    "missingAnchor": {
+      "kind": "gap",
+      "activity": "sip",
+      "reasonCode": "missing_anchor",
+      "detail": "activity requires anchor muzzle",
+      "fallbackPrimitive": "scan"
+    },
+    "missingSkill": {
+      "kind": "gap",
+      "activity": "draw_bow",
+      "reasonCode": "missing_skill",
+      "detail": "activity requires authorized skill bow_projectile",
+      "fallbackPrimitive": "idle"
+    },
+    "unprovenWrapper": {
+      "kind": "gap",
+      "activity": "rest",
+      "reasonCode": "unproven_wrapper",
+      "detail": "private legacy wrapper has no playback proof in MotionProof",
+      "fallbackPrimitive": "idle"
+    },
+    "serpentineSwimDenied": {
+      "kind": "gap",
+      "activity": "swim",
+      "reasonCode": "serpentine_swim_denied",
+      "detail": "serpentine archetype is not granted swim by default without explicitSwimProof",
+      "fallbackPrimitive": "coil"
+    },
+    "etherealChargeDenied": {
+      "kind": "gap",
+      "activity": "attack_charge",
+      "reasonCode": "ethereal_charge_denied",
+      "detail": "floating_ethereal archetype is not granted charge by default without explicitChargeProof",
+      "fallbackPrimitive": "drift"
+    },
+    "etherealChargeWrapperDenied": {
+      "kind": "gap",
+      "activity": "charge",
+      "reasonCode": "ethereal_charge_denied",
+      "detail": "floating_ethereal archetype is not granted charge by default",
+      "fallbackPrimitive": "drift"
+    }
+  },
+  "sha256": "98a627bf0af4faf58b59dc36689d14ca69e88b824575b4aceaad5d404838b257"
+}

@@ -1,0 +1,19 @@
+{
+  "ticket": "408B",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "scripts/export/bake-hlod.mjs",
+    "scripts/export/lib/visibility-cells.mjs",
+    "scripts/export/lib/skyline-proxy.mjs",
+    "tests/seed-408b.test.js",
+    "rust/seed_core/fixtures/native/408b.json"
+  ],
+  "fileHashes": {
+    "scripts/export/bake-hlod.mjs": "fcb9e1d749a4ee0602911ead8bd278b60e074cdc7256ee7689a745b5fa573747",
+    "scripts/export/lib/visibility-cells.mjs": "e8ead582357d437fdb917877ea16223564e299da7197af1c3f66fc8cf8d04085",
+    "scripts/export/lib/skyline-proxy.mjs": "792201592a3b06aa51daa85e71008664ffc26c86c406246b5a89c057edcd9ab6",
+    "tests/seed-408b.test.js": "74a03a79e89240de5cadaf0a99748a02b4b32341531b571a860e0d12da942a06",
+    "rust/seed_core/fixtures/native/408b.json": "ac24a38a6aa1137801a693ccbc401d499847fa81e7c5a41f7ebc6ed075421c0e"
+  }
+}

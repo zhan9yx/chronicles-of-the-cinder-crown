@@ -1,0 +1,17 @@
+{
+  "ticket": "320B",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "scripts/engineering/check-seed-coverage.mjs",
+    "scripts/export/lib/seed-consumers.mjs",
+    "tests/seed-320b.test.js",
+    "rust/seed_core/fixtures/native/320b.json"
+  ],
+  "fileHashes": {
+    "scripts/engineering/check-seed-coverage.mjs": "00402165b0f9829379868eca03696f6b2ee2a92c74009711db274b6dd9a88623",
+    "scripts/export/lib/seed-consumers.mjs": "ea83e93ba3abe5e13d4e67d1b56bb880e7a3cbf16ab9bd620f2d469082fc50ad",
+    "tests/seed-320b.test.js": "4dbed90c9f71dcde02e63ddc0a41e8e372d6b964114c1a2959b0e141a7dd030c",
+    "rust/seed_core/fixtures/native/320b.json": "f7c4f62bc01e41bac0bf49593df05cc79af88160ec90968534fcaddd7ff8837b"
+  }
+}

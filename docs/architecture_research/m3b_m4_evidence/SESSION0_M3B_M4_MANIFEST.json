@@ -1,0 +1,997 @@
+{
+  "schemaVersion": "seed-session0-m3b-m4-manifest/v1",
+  "generatedAtUtc": "2026-12-18T10:49:37Z",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "branch": "s0-m3b-m4",
+  "status": "partial_snapshot_requested_by_user",
+  "tickets": [
+    "307A",
+    "307B",
+    "308A",
+    "308B",
+    "309A",
+    "309B",
+    "310A",
+    "310B",
+    "311A",
+    "311B",
+    "312A",
+    "312B",
+    "313A",
+    "313B",
+    "314A",
+    "317A",
+    "318A",
+    "319B",
+    "320A",
+    "320B",
+    "401A",
+    "401B",
+    "402A",
+    "402B",
+    "403A",
+    "403B",
+    "404A",
+    "404B",
+    "405A",
+    "405B",
+    "406A",
+    "406B",
+    "407A",
+    "407B",
+    "408A",
+    "408B",
+    "409A",
+    "409B",
+    "410A",
+    "410B",
+    "411A",
+    "411B",
+    "412A",
+    "412B",
+    "413A",
+    "413B",
+    "414A",
+    "414B"
+  ],
+  "completed": [
+    "307A",
+    "307B",
+    "308A",
+    "308B",
+    "309A",
+    "309B",
+    "310A",
+    "310B",
+    "311A",
+    "311B",
+    "312A",
+    "312B",
+    "313A",
+    "313B",
+    "314A",
+    "317A",
+    "318A",
+    "319B",
+    "320A",
+    "320B",
+    "401A",
+    "401B",
+    "402A",
+    "402B",
+    "403A",
+    "403B",
+    "404A",
+    "404B",
+    "405A",
+    "405B",
+    "406A",
+    "406B",
+    "407A",
+    "407B",
+    "408A",
+    "408B"
+  ],
+  "pending": [
+    "409A",
+    "409B",
+    "410A",
+    "410B",
+    "411A",
+    "411B",
+    "412A",
+    "412B",
+    "413A",
+    "413B",
+    "414A",
+    "414B"
+  ],
+  "deferredMultiplayer": [
+    "314B",
+    "315A",
+    "315B",
+    "316A",
+    "316B",
+    "317B",
+    "318B",
+    "319A",
+    "R02B"
+  ],
+  "hardwareBaseline": {
+    "gpu": "NVIDIA RTX 30-series desktop baseline",
+    "qualityTiers": [
+      "Low",
+      "Med",
+      "High",
+      "Ultra"
+    ],
+    "ruleInvariance": "Switching quality tiers never changes world rules, collision, fluid mass conservation, command cadence, or author LOD0."
+  },
+  "verification": {
+    "nodeTests": "104/104 PASS across all 25 completed J-acceptance test suites (307A..408B)",
+    "packThreeGate": "PASS (scanned=2943, allowlisted=106/106, stale=0, violations=0)",
+    "m3CoverageGate": "PASS ([320B] ok=true verified=6/6 deferredMultiplayer=9 missingFiles=0)",
+    "rustStaticSafety": "PASS (zero .unwrap()/.expect(/unsafe/std::time in non-test rust/seed_core/src/*.rs)",
+    "gdscriptStaticSafety": "PASS (zero static Seed*Node type annotations)",
+    "untestedInCloudVm": [
+      "cargo test (cargo/rustc not installed in cloud VM)",
+      "godot --headless (godot 4.7 binary not installed in cloud VM)",
+      "Independent 2-seat cross-review and offline visual contact-sheet review (paused early because user requested immediate ZIP handoff; ready to run after remaining pending waves or on demand)"
+    ]
+  },
+  "fileCount": 213,
+  "files": {
+    "docs/architecture_research/pack_three_allowlist.json": {
+      "bytes": 24769,
+      "sha256": "73c08ff5ad8be594d5880afcafd173330070faddabea139a53f058c1428c7ce2"
+    },
+    "docs/city_bibles/pilot/spatial_contract.md": {
+      "bytes": 4846,
+      "sha256": "bd6dac620941219b242a212453f15a691ebc51aeb6380d643f5504ed3f5f325a"
+    },
+    "godot/scenes/campaign_check.tscn": {
+      "bytes": 758,
+      "sha256": "a97deeb4429162922e8e6349ca3dac94a3403138f4939704f16a5a2dd620be41"
+    },
+    "godot/scenes/encounter_hud.tscn": {
+      "bytes": 7903,
+      "sha256": "3ebcd177552f2780c3e8c5e9d937234b3e8e1e3ae9e21648180673ccd53d26c6"
+    },
+    "godot/scenes/journal.tscn": {
+      "bytes": 3571,
+      "sha256": "630179d60301999f710cccb3f26b1c70679bbef772a506e62395892e29016aa0"
+    },
+    "godot/scenes/outfit_lab.tscn": {
+      "bytes": 1170,
+      "sha256": "2fe248d42c97992839b610d0c7ff29b570f0594b920b5e20317d73e649eeff0f"
+    },
+    "godot/scenes/seed_game.tscn": {
+      "bytes": 1725,
+      "sha256": "b6e189c6c0029e91c75450d5408a658a004960c4cae2028837df7e2cf59324b1"
+    },
+    "godot/scenes/workshop_room.tscn": {
+      "bytes": 2760,
+      "sha256": "84fd754fb20268e70f643a0f3981cf91c4b5db235cd05869f05e102189516f33"
+    },
+    "godot/scripts/access_options.gd": {
+      "bytes": 9983,
+      "sha256": "234721d6af73997b29ab7892d6936f8b4c92cdceebbd366728100116b43031d2"
+    },
+    "godot/scripts/asset_residency.gd": {
+      "bytes": 7009,
+      "sha256": "6774bb06e12025cf11474bde4c778c11b113efdc5f71a7991b6bdc69975b9879"
+    },
+    "godot/scripts/avatar_rig.gd": {
+      "bytes": 8513,
+      "sha256": "e3f18018f0e76e4a81316de185be1cb30eff86e66354a2e90e390244ec138e5c"
+    },
+    "godot/scripts/catalog_loader.gd": {
+      "bytes": 10544,
+      "sha256": "5ee0552257f1646b2776e59c761c607e80e13b5ac13e213f5c2d689192384178"
+    },
+    "godot/scripts/city_navigation.gd": {
+      "bytes": 8060,
+      "sha256": "fbfc44d738721edf6745a7475b34cc2f3a59497cae823f72d7de3df7830b6f38"
+    },
+    "godot/scripts/combat_camera.gd": {
+      "bytes": 10302,
+      "sha256": "91ea9ebdb906af4499309780443dab2a9f3957bfded653985a0c68f4386f468b"
+    },
+    "godot/scripts/combat_feedback.gd": {
+      "bytes": 3293,
+      "sha256": "b7cda2ff0f4fd9bbe316be08b29255bbd2baf963b25961993c5fcad74c6a0348"
+    },
+    "godot/scripts/complex_assembler.gd": {
+      "bytes": 13044,
+      "sha256": "38fbda62233cd5fc244cb9ee84a7e6e9ef52cec233e50b2e7c6a667d5ddad6a5"
+    },
+    "godot/scripts/contact_ik.gd": {
+      "bytes": 2937,
+      "sha256": "8586c8cf7a5cfa31ea6dd4e903684b0180f60a31e3005a29784be7082ec84142"
+    },
+    "godot/scripts/content_diagnostics.gd": {
+      "bytes": 3590,
+      "sha256": "f23a7fdd1a5d054cddc8071cd4907457df65e9cce94b712c01fb2a11940f2e39"
+    },
+    "godot/scripts/content_resolver.gd": {
+      "bytes": 8026,
+      "sha256": "52a6e3a1c2bd3b43c596107855b647c24b9db8712b2e12d3d5bad3b75086ea23"
+    },
+    "godot/scripts/creature_animator.gd": {
+      "bytes": 91043,
+      "sha256": "df9a7ff7948c6a86338a7f37454a987c3dfa15d4c394d0b8739e55fbf55a9799"
+    },
+    "godot/scripts/dialogue_http.gd": {
+      "bytes": 11317,
+      "sha256": "7baaa070ded8d275f07e5906ed6fc104ed548916be8bcdeadd662523088f6903"
+    },
+    "godot/scripts/dialogue_settings.gd": {
+      "bytes": 5732,
+      "sha256": "a64b5fa13d7a7fcfef90f25a25480d9e0a45932b47f96d4d8c298f15819f32e1"
+    },
+    "godot/scripts/dialogue_view.gd": {
+      "bytes": 10339,
+      "sha256": "4e51750309078d9c252f8076c0f96dfeb26e6a76165e5b5aac6c9e5b9962cd07"
+    },
+    "godot/scripts/encounter_hud.gd": {
+      "bytes": 21202,
+      "sha256": "d3456956b58e71057c73572516d5237825862963d837b3800b66cf6dbb4b274f"
+    },
+    "godot/scripts/facial_channels.gd": {
+      "bytes": 5408,
+      "sha256": "f9ea288ee0dad36727bb0ddcafeeb9649dcc74c2dfde29619085d7e88ef5e710"
+    },
+    "godot/scripts/fixture_controller.gd": {
+      "bytes": 7829,
+      "sha256": "fb5cf0a25ca026024aaae8a0f90a9413492304e9d09defe08a3f2b4be851288e"
+    },
+    "godot/scripts/hud_controller.gd": {
+      "bytes": 14997,
+      "sha256": "caf3c542a72791f6c427f952f17827dccef671ee934385890a1cd508aae2bdd5"
+    },
+    "godot/scripts/interaction_ray.gd": {
+      "bytes": 7911,
+      "sha256": "bf1f9b68155f3f5b5f34ddc6ac9601d8dc97d2873668fea61a43ac59041ee6b2"
+    },
+    "godot/scripts/journal.gd": {
+      "bytes": 22607,
+      "sha256": "54626aba86454abd1e203a5a9f866a3a3652d09105e5a66f19dfd590032c0000"
+    },
+    "godot/scripts/life_panels.gd": {
+      "bytes": 8832,
+      "sha256": "0f88586bdb343cf3364505f5afd78b32f208ebb60943607721a8c0b63fca57dd"
+    },
+    "godot/scripts/outfit_probe.gd": {
+      "bytes": 4244,
+      "sha256": "c6900d0fef56ed30d71ec9009d5488537a0227e1a84ad1f38ceb079ee502bdef"
+    },
+    "godot/scripts/player_controller.gd": {
+      "bytes": 23839,
+      "sha256": "2d9896f28d645db7db45577d162daa6cc7b1c502e602400e2b6ab2f779a94caa"
+    },
+    "godot/scripts/player_input.gd": {
+      "bytes": 8790,
+      "sha256": "a9203af2d20eef08c08966a114648db46243a805f53d1fb1b1a649b38771acba"
+    },
+    "godot/scripts/playthrough.gd": {
+      "bytes": 10019,
+      "sha256": "24e0a125dd21ad89b7cfe4b3e00aa0414f49aba5fa5ab930e9914aa7b553c7ce"
+    },
+    "godot/scripts/room_customizer.gd": {
+      "bytes": 8755,
+      "sha256": "302f83b3caeddea47520ed62d2fc673306f5afef802feb81a016e4110eba4901"
+    },
+    "godot/scripts/room_stream.gd": {
+      "bytes": 11103,
+      "sha256": "1355d260bc62adc536c3c5345b10f999edc585db91cbd3846c86f5ab6bd48b14"
+    },
+    "godot/scripts/scene_transition.gd": {
+      "bytes": 4793,
+      "sha256": "c67910583b2d97cd6517d0b6c008c617a29bbb8ff677c3d73edc1510631e08cc"
+    },
+    "godot/scripts/seed_game.gd": {
+      "bytes": 10498,
+      "sha256": "2fd01c8580d1d5147ff44f7db1d0d768240c77207df7e0835212811b1be5b5a5"
+    },
+    "godot/scripts/session_composition.gd": {
+      "bytes": 7584,
+      "sha256": "8612a6fdf64b4a640cf16dd30a42913058f5e43bb066847ea4e509a15dbe29f4"
+    },
+    "godot/scripts/skeleton_pose.gd": {
+      "bytes": 12699,
+      "sha256": "e8f4a415a8a5781c84884253ae4b5fdf3134bdcae4515c341a84f49444704d11"
+    },
+    "godot/scripts/wearable_fitter.gd": {
+      "bytes": 18735,
+      "sha256": "6f02c334f4eef4b57202060158dc63104767efeb5e8924747d5ee57ffe695af0"
+    },
+    "godot/scripts/world_coordinates.gd": {
+      "bytes": 9708,
+      "sha256": "1fbb30e4a5ee9ddbc16ecc0ba3415741ccc5583b2ad97c80f605aba3870898fa"
+    },
+    "godot/shaders/seed_surface.gdshader": {
+      "bytes": 10881,
+      "sha256": "1aec91fcbe0313b7bd99da7ac5de9b2f7f0b2fb5cbf852bfad1028d7eb929622"
+    },
+    "godot/shaders/voxel_atlas.gdshader": {
+      "bytes": 6130,
+      "sha256": "b59c994c6077003b9534d66f22d7dbd4e7a15de00f35215f80db2afb4b56823c"
+    },
+    "godot/tests/live_310a.gd": {
+      "bytes": 6858,
+      "sha256": "a67453d3e31a61534efc21aee12bf1d639f4dede4c53bafb70fd7022b02e7856"
+    },
+    "godot/tests/live_310b.gd": {
+      "bytes": 4412,
+      "sha256": "92536ad56de946caa64892ffc0ad37f2a0efd8ea74a91904612e651419bb72ac"
+    },
+    "godot/tests/live_312a.gd": {
+      "bytes": 5974,
+      "sha256": "2db922a322d109f79177a2ecf90bddc42c63b0e0b915f6dcac0316322f1e71c8"
+    },
+    "godot/tests/live_312b.gd": {
+      "bytes": 4756,
+      "sha256": "bb213c3ec28ed32450b01607b70c5f40eb4f5e0b86b782d3fac7c21aee0ddf23"
+    },
+    "godot/tests/live_313b.gd": {
+      "bytes": 6832,
+      "sha256": "bc0c5633a455b2566661b290dd5ea9548ddbf51fdff6b66cf0d87a62441af3d4"
+    },
+    "godot/tests/live_314a.gd": {
+      "bytes": 3844,
+      "sha256": "e2d22cbae04722f05b3287cf68d12ba0641bf2124df6e625450dd03ad0a1ee03"
+    },
+    "godot/tests/live_318a.gd": {
+      "bytes": 4202,
+      "sha256": "baf2025fda35aa49b6c1424d29004d71674009fdf9ca0ec49c4bca1e089e91db"
+    },
+    "godot/tests/live_320a.gd": {
+      "bytes": 2936,
+      "sha256": "412f7668c84173d832951b0cb7a5ebdf95d11f76710a1af3a4dafd916a1a32c5"
+    },
+    "godot/tests/live_404b.gd": {
+      "bytes": 4584,
+      "sha256": "b99fd4126e7d7c487315ca18b3848f321ded2c21873845e6eb15f15e3ffbf55e"
+    },
+    "godot/tests/live_406b.gd": {
+      "bytes": 3672,
+      "sha256": "a6eb955c60ade550e5e3fdf8f21a64a5aec5bac6124a463bc0c7e2153f78a438"
+    },
+    "godot/tests/wp_309b.gd": {
+      "bytes": 8092,
+      "sha256": "5d12bca3f5d4cd835c84bc2431eb79a788287960a92aabecdfee4087a0f534e7"
+    },
+    "godot/tests/wp_310a.gd": {
+      "bytes": 13802,
+      "sha256": "25f3b4dad0285185b94c2ad9ef61b199433c471e8f7194c9625c633e74c7e54e"
+    },
+    "godot/tests/wp_310b.gd": {
+      "bytes": 10321,
+      "sha256": "9b263d9cda9dd0c83686d67ec667d781c4af4f75788b00347d97ce13539c0fe1"
+    },
+    "godot/tests/wp_312a.gd": {
+      "bytes": 10018,
+      "sha256": "8ea1b890320848e406c108d65a53a948e9ca4b8a396c6c37cd1f418de2585722"
+    },
+    "godot/tests/wp_312b.gd": {
+      "bytes": 10321,
+      "sha256": "de5a1135263b40fc0682767d5c71a9defd1a0d08d924425b7d8720dc81622b04"
+    },
+    "godot/tests/wp_313b.gd": {
+      "bytes": 15698,
+      "sha256": "185d3d325b64e3ddf1c5a24a06ca7c1faee3f5738f913697dfbc73ee1eb9c99d"
+    },
+    "godot/tests/wp_314a.gd": {
+      "bytes": 7055,
+      "sha256": "9109a3e1b45c2322ec00013c85cdb881062ecde9416039ba56f7a615039c8a2a"
+    },
+    "godot/tests/wp_318a.gd": {
+      "bytes": 7631,
+      "sha256": "2be29da658c097e1237cc701c348c13bc60c4dbad7fedf5d027aeab0d12cc025"
+    },
+    "godot/tests/wp_320a.gd": {
+      "bytes": 4903,
+      "sha256": "bf38b2a72b8847cbfc01d3082f3a45978753211adbe023cf1671d0f2221f4909"
+    },
+    "godot/tests/wp_403b.gd": {
+      "bytes": 5662,
+      "sha256": "2b7d7bb5def5fac35e50c1fa137973f84f9f1f11d83aa6a5ccc4cf709da297e3"
+    },
+    "godot/tests/wp_404b.gd": {
+      "bytes": 10510,
+      "sha256": "b190c5a585ff47bcbf2fb1596ed0e70384dbbb782bed72b20fa40fa7a274600e"
+    },
+    "godot/tests/wp_406b.gd": {
+      "bytes": 5903,
+      "sha256": "a7d10272248fb3587ba958971d1acd50609bb1978e516251045634db3abbb647"
+    },
+    "godot/tests/wp_407b.gd": {
+      "bytes": 4261,
+      "sha256": "d2e8e3ba2ff34fed56c055f6104100f8318ad575101e72bfaeda46101a7b8044"
+    },
+    "godot/tests/wp_408a.gd": {
+      "bytes": 3104,
+      "sha256": "0027c812586deb2141022bb0be6a40fec42d4e2f167ad95b7d6649e4d7ca0e45"
+    },
+    "rust/seed_core/fixtures/native/307a.json": {
+      "bytes": 15581,
+      "sha256": "f7e178d3d59339923da29cc071e72cb9e0a5bcca38d9db79e936700ae57a8c23"
+    },
+    "rust/seed_core/fixtures/native/307b.json": {
+      "bytes": 2494,
+      "sha256": "ce4e8df0a6b223daa331e690214c5ec0a6b80c1cbdc686ad22012a351c0f7c25"
+    },
+    "rust/seed_core/fixtures/native/308a.json": {
+      "bytes": 5974,
+      "sha256": "5b9d7570aa84ed2ffedcb65fcad11e6a8eac449e8e3aa95f763e9af46b809393"
+    },
+    "rust/seed_core/fixtures/native/308b.json": {
+      "bytes": 2207,
+      "sha256": "0029534b59a6ac201d5ba758de987f9c53fc2e688b026ad977509d6e2230ba6f"
+    },
+    "rust/seed_core/fixtures/native/309a.json": {
+      "bytes": 2538,
+      "sha256": "7a2ad85555098fbeffe59e45c80e85c3814f297c313a4e3afdf5f84380d4095b"
+    },
+    "rust/seed_core/fixtures/native/309b.json": {
+      "bytes": 2169,
+      "sha256": "6c315a606cf2d03a7e1b4becc3ea1d2f3ac105336aefc7c74043b14954e7585f"
+    },
+    "rust/seed_core/fixtures/native/311a.json": {
+      "bytes": 4082,
+      "sha256": "7895e5564e04fd80a28b2f795cb8897456e77bde97346c40010f36f9351450ab"
+    },
+    "rust/seed_core/fixtures/native/311b.json": {
+      "bytes": 62725,
+      "sha256": "b6f5a3e15c88cc8915c60045386c62df9d9964f6a7708b61508507b8174b16c2"
+    },
+    "rust/seed_core/fixtures/native/313a.json": {
+      "bytes": 3662,
+      "sha256": "d494ae2fda12c7fde44726db14f55bed2a233e37a43e27269cffd6fcd08b7c43"
+    },
+    "rust/seed_core/fixtures/native/317a.json": {
+      "bytes": 2015,
+      "sha256": "872fb2eee96a578a0af949e5079326bf7d91218aaa1cf5c38074a17faa2fd70a"
+    },
+    "rust/seed_core/fixtures/native/319b.json": {
+      "bytes": 49603,
+      "sha256": "82267b75b3f289d8cade749c43c75cb112a9ee774f42f0a48551690a4a1e39b6"
+    },
+    "rust/seed_core/fixtures/native/320b.json": {
+      "bytes": 1830,
+      "sha256": "f7c4f62bc01e41bac0bf49593df05cc79af88160ec90968534fcaddd7ff8837b"
+    },
+    "rust/seed_core/fixtures/native/401a.json": {
+      "bytes": 5469,
+      "sha256": "e00ed70a8604fc13687668dc4a0792777832f34327f03020cd6aeb737d90e923"
+    },
+    "rust/seed_core/fixtures/native/401b.json": {
+      "bytes": 2136,
+      "sha256": "8d2d5c6c0b61597ef0986c9e560062b44d4a93668ca760339aa7fc72c44ff725"
+    },
+    "rust/seed_core/fixtures/native/402a.json": {
+      "bytes": 1633,
+      "sha256": "fd49db4f43ffa1a2b566b5be97789af594302734d0da66a720dc16ff7fb2b176"
+    },
+    "rust/seed_core/fixtures/native/402b.json": {
+      "bytes": 2695,
+      "sha256": "d92b3b0523af3d8049611375e7ce30149dd8ab6979faf22686556fddb59831f7"
+    },
+    "rust/seed_core/fixtures/native/403a.json": {
+      "bytes": 1717,
+      "sha256": "043d1a1dc01e784e1319adc920b903ff956e06d0838880af4338f7366c807917"
+    },
+    "rust/seed_core/fixtures/native/403b.json": {
+      "bytes": 53027,
+      "sha256": "686b8e60640199f925da0aede3a2ebb6ac8b6c61e6cc88d057f2d6e14d5cdce9"
+    },
+    "rust/seed_core/fixtures/native/404a.json": {
+      "bytes": 782,
+      "sha256": "17dbeb47d712d543db706e96ca3a7a93bdcb706dd07a10a3604f4240db09e350"
+    },
+    "rust/seed_core/fixtures/native/405a.json": {
+      "bytes": 2177,
+      "sha256": "e88964e6683c5329552bd3c34f7a95a6a9da73d554f4d99f91607b54df398ac7"
+    },
+    "rust/seed_core/fixtures/native/405b.json": {
+      "bytes": 39261,
+      "sha256": "f382b9fb3658d0cabbfdab3791f2fa01dc18168bef6f93d71bba575e04d23a2f"
+    },
+    "rust/seed_core/fixtures/native/406a.json": {
+      "bytes": 1227,
+      "sha256": "100b70358e8ee7f693e90a617dfd63897a193cb09dc6b0ea99b9aebe8e42e3dd"
+    },
+    "rust/seed_core/fixtures/native/407a.json": {
+      "bytes": 1694,
+      "sha256": "6651344cb4d1054fb9ab333c15d8b3ebe5edae7e156a6d77d266530e93bd5dcc"
+    },
+    "rust/seed_core/fixtures/native/407b.json": {
+      "bytes": 15109,
+      "sha256": "9de51b413558ba6bc3574e9162cebc1ff5d0fb116299046db716210c9f7494ec"
+    },
+    "rust/seed_core/fixtures/native/408b.json": {
+      "bytes": 1222,
+      "sha256": "ac24a38a6aa1137801a693ccbc401d499847fa81e7c5a41f7ebc6ed075421c0e"
+    },
+    "rust/seed_core/src/action_timeline.rs": {
+      "bytes": 16166,
+      "sha256": "5265e898d803c0c21fe87f75c70099a5200b0d21fd32558b1876284ea21d7567"
+    },
+    "rust/seed_core/src/action_vocab.rs": {
+      "bytes": 90956,
+      "sha256": "b5b329aa969703cb8c41443b3d8f29036950bb754466e93e4f40af6fb8a1b483"
+    },
+    "rust/seed_core/src/apex.rs": {
+      "bytes": 18498,
+      "sha256": "d5f38fb916adfd99777c631462191166719187e14f4bc6b8487273017a7b9ac4"
+    },
+    "rust/seed_core/src/body_capability.rs": {
+      "bytes": 45064,
+      "sha256": "9d087ad73151b2d11a68bc775c45244ed6af33c7a0f509ed70cb2d38142a5f5a"
+    },
+    "rust/seed_core/src/campaign_replay.rs": {
+      "bytes": 21974,
+      "sha256": "dce425cdc8bf722ddcdb525320d35b64a0a1b6cdb32157ffd100fae427b628d6"
+    },
+    "rust/seed_core/src/campaign_rewards.rs": {
+      "bytes": 16048,
+      "sha256": "ac14a3f0fab00a3a789fd52fa6dd753414c5e997da7f36aa03f48deb7aa1fa33"
+    },
+    "rust/seed_core/src/city_grading.rs": {
+      "bytes": 31314,
+      "sha256": "962111f8d33534f82aeedd97125bc2235ade5acaf3787c6275624651bb828560"
+    },
+    "rust/seed_core/src/city_routes.rs": {
+      "bytes": 21327,
+      "sha256": "41c447480d5140129fe95b00f66f22cc0d649d84a034744500a7da16b47d0047"
+    },
+    "rust/seed_core/src/combat.rs": {
+      "bytes": 27823,
+      "sha256": "a2a65d4a01014b654e6563b87d2818f4a27cf78933230836e02c703eecfe4dcd"
+    },
+    "rust/seed_core/src/combat_rules.rs": {
+      "bytes": 16516,
+      "sha256": "257965a907813a5743df506f92b23327f39ae81f8247f65097a71362c549d4b4"
+    },
+    "rust/seed_core/src/combat_tactics.rs": {
+      "bytes": 54545,
+      "sha256": "ab4c418f7d51dd14f1b0f315c902beae368c12396c7c9de8984919b059b1d195"
+    },
+    "rust/seed_core/src/complex_fit.rs": {
+      "bytes": 12812,
+      "sha256": "a1171fdec2dd0208b91707726774a9a2a25ff77fa036350d631037abd94dbc66"
+    },
+    "rust/seed_core/src/deepwell.rs": {
+      "bytes": 19081,
+      "sha256": "3defd53d9aadb578b8150c739baf7b7bec807c20cf40832f1969b64f184e2ee6"
+    },
+    "rust/seed_core/src/dialogue_policy.rs": {
+      "bytes": 33917,
+      "sha256": "7c113dbcba55af6099682188007a06fb5806b1bc0cc49d8b741b17d266d71b89"
+    },
+    "rust/seed_core/src/drainage.rs": {
+      "bytes": 10105,
+      "sha256": "a4df6440bfbc57c39cc40b5686853c5454923692768c4c64f77c75db20a1c64c"
+    },
+    "rust/seed_core/src/encounter.rs": {
+      "bytes": 13041,
+      "sha256": "e941d8719fcf78c1613c43d3dfcb65acd88add6ac6e0d32a0ac1493831f4ee23"
+    },
+    "rust/seed_core/src/estate.rs": {
+      "bytes": 16023,
+      "sha256": "43493ed478979307558efb4bf63f2ce067599a2d2cb0922075dccbd75e5e4d10"
+    },
+    "rust/seed_core/src/formation.rs": {
+      "bytes": 11685,
+      "sha256": "0c52dbeeb7404eeaf052138444cda5dac8446f9f41681f94f0063ae7d482e0b0"
+    },
+    "rust/seed_core/src/harvest.rs": {
+      "bytes": 18251,
+      "sha256": "3f1b4698fb1a5ecf32692bde48a15dc4345ef3e71ddc09de17ee9755d6f8c4ea"
+    },
+    "rust/seed_core/src/loot.rs": {
+      "bytes": 14826,
+      "sha256": "a8d918f458fd54187c519dd0dd10d307c6118cfb0165e4b54d9af339d3a6ddf8"
+    },
+    "rust/seed_core/src/origin_shift.rs": {
+      "bytes": 9000,
+      "sha256": "566c77f286ffd70b6d2c05898d90f6bdb5a545336b9a45a37b94c545c6bc16d7"
+    },
+    "rust/seed_core/src/outfit.rs": {
+      "bytes": 33804,
+      "sha256": "0ecb863e90f08058d2ea361c34a1b3a59b48f3e9537ff7a061671475b6e411df"
+    },
+    "rust/seed_core/src/quest.rs": {
+      "bytes": 21303,
+      "sha256": "263fd416cd69439b422e1962b13b7622cdf8713d2fdde250e0a38c09aa9ed7d9"
+    },
+    "rust/seed_core/src/quest_graph.rs": {
+      "bytes": 59387,
+      "sha256": "4c2a9add6f0ac2437a411be82ec38df7e2acb53f6105d3212f31ef8d8e34c848"
+    },
+    "rust/seed_core/src/raid_planner.rs": {
+      "bytes": 14506,
+      "sha256": "ec02a0856d771e033f217318c6ec70ea9a5a08444de3f4c35dc010b216225bfc"
+    },
+    "rust/seed_core/src/region_transfer.rs": {
+      "bytes": 21387,
+      "sha256": "687451d8121671b9bc3e7effadfdb47acce7bcf88fd89ba0fe7b6c1efb96ed95"
+    },
+    "rust/seed_core/src/room_kit.rs": {
+      "bytes": 26084,
+      "sha256": "c4fd3c2922f417bf91e65ca46d39f4bb9b012956b8f8a35e59ba721d48ae4b76"
+    },
+    "rust/seed_core/src/room_layout.rs": {
+      "bytes": 12171,
+      "sha256": "e4f2b8d79b38df92aeb5ac646ddca543e78919346bbe67b0e8ba45e0c344575d"
+    },
+    "rust/seed_core/src/sim_log.rs": {
+      "bytes": 9868,
+      "sha256": "68a206740bd3461b6974f51438c68dbe0632311d7d93012aed4d9d13656c0a7b"
+    },
+    "rust/seed_core/src/terrain_blend.rs": {
+      "bytes": 4750,
+      "sha256": "04af343f84c72d0ba457e67060b3c48c1d87392d1239843c7200d789589dcb1b"
+    },
+    "rust/seed_core/src/trade_routes.rs": {
+      "bytes": 15169,
+      "sha256": "069e7b992d0450c86a9d29ccaf9e048ecf4c27461eb1774bed6885bb3a7d730c"
+    },
+    "rust/seed_core/src/urban_services.rs": {
+      "bytes": 9009,
+      "sha256": "b278c456e617e71dba10348fe4a947fa98d9a8d06f473eed6ef0c625a435786d"
+    },
+    "rust/seed_core/src/world_checkpoint.rs": {
+      "bytes": 10256,
+      "sha256": "229e904d14102f4c6553f8121dc1d6899a3e4d13b2b4e864415be22955708f48"
+    },
+    "rust/seed_core/src/world_life.rs": {
+      "bytes": 21310,
+      "sha256": "90a8074883ef9e4614fe83f9520df382ea224388c96bca537d4ed6877e4e6f5c"
+    },
+    "rust/seed_core/src/world_space.rs": {
+      "bytes": 10090,
+      "sha256": "644f3fc5e5d489d8313eb180e92609e2035a62952ac1fb52936bf31da66fd668"
+    },
+    "rust/seed_core/tests/wp_307a.rs": {
+      "bytes": 21058,
+      "sha256": "b7ae556245b6f3402b709ca447714d2a968f8bca86eed594792cb013b9515dec"
+    },
+    "rust/seed_core/tests/wp_307b.rs": {
+      "bytes": 28229,
+      "sha256": "5c9ee3c97bf1f7be2b099625acee45e522e668264153f64280a0534e3af05907"
+    },
+    "rust/seed_core/tests/wp_308a.rs": {
+      "bytes": 15198,
+      "sha256": "06c4b533411a2738c16fd1e35873fc7fedbe755018307a2cb87ce0622dfd3045"
+    },
+    "rust/seed_core/tests/wp_308b.rs": {
+      "bytes": 24122,
+      "sha256": "f109c7a4a762631d196de265624b9d300fd975e065cbe0b8e856571c0fa268ba"
+    },
+    "rust/seed_core/tests/wp_309a.rs": {
+      "bytes": 14292,
+      "sha256": "54d1ab6f9d7f36785a4d2913d420c60baa8cb3feaa98576e90554ac27d1c8bea"
+    },
+    "rust/seed_core/tests/wp_309b.rs": {
+      "bytes": 10722,
+      "sha256": "743ad3d7b0173be008aa5aba6f8f7b8a34ac17098d2d85f0ece1bba6fd0b94e5"
+    },
+    "rust/seed_core/tests/wp_311a.rs": {
+      "bytes": 12583,
+      "sha256": "50fc3e435ed4bcaf385cc49dc9887479f26e92621155a1b6389672cbfca0852f"
+    },
+    "rust/seed_core/tests/wp_311b.rs": {
+      "bytes": 16544,
+      "sha256": "bab37921f17dc540be32182637242f89e38d728e63229c808dfb3dc9484d2236"
+    },
+    "rust/seed_core/tests/wp_313a.rs": {
+      "bytes": 9775,
+      "sha256": "7306524fd94c11bf1db5f27ff3cc4b0c64fdc18bd456b1ead36473a4452c8b2f"
+    },
+    "rust/seed_core/tests/wp_317a.rs": {
+      "bytes": 18898,
+      "sha256": "450be7a79125a406a1c4fcc9980eba0e1533e0705a3c84abeac409e33f17387e"
+    },
+    "rust/seed_core/tests/wp_319b.rs": {
+      "bytes": 6551,
+      "sha256": "60b8c2909fac33db8d13cb18a85ac0add5ba899a56c4e69400342fdb2c06c8e7"
+    },
+    "rust/seed_core/tests/wp_406b.rs": {
+      "bytes": 8291,
+      "sha256": "00130c30be4e39ef4e02e4696b20a3b7564428eb4c1d470e9fcee2f9e5e61d17"
+    },
+    "rust/seed_core/tests/wp_407a.rs": {
+      "bytes": 6490,
+      "sha256": "a73f338bf66440c9e2e291e0ff940b597e781f7811f355a12afefa2ddbdc9154"
+    },
+    "rust/seed_core/tests/wp_407b.rs": {
+      "bytes": 6279,
+      "sha256": "a957ede06f728147ac306ca6b5eae282aaff162277d2c3b1e161afeefd957cef"
+    },
+    "rust/seed_core/tests/wp_408a.rs": {
+      "bytes": 5143,
+      "sha256": "476ab813c87aa8e39361bdb5e549a16fd6b3d3a2a1b02dfc8e2d1b3bf8a870ed"
+    },
+    "rust/seed_gdext/src/local_dialogue_node.rs": {
+      "bytes": 8085,
+      "sha256": "4ab286481635bda5e632359f112f0cdbb35bd361933f43dc42f2fda6b4298bd6"
+    },
+    "scripts/engineering/check-asset-quality-regression.mjs": {
+      "bytes": 52384,
+      "sha256": "f01766bae148a9028bc7e901de606a47f947cb23595b8c10b7c11fedc45b638c"
+    },
+    "scripts/engineering/check-gallery-parity.mjs": {
+      "bytes": 5962,
+      "sha256": "c24dd978eba2c669e4c54cd709317d22cee48a442549f8ef3be1f9a502a2de54"
+    },
+    "scripts/engineering/check-gallery-smoke.mjs": {
+      "bytes": 13357,
+      "sha256": "0bf33b60d217e0c4541c748381a201a88959f92580f4d14ec43e0453f297e83f"
+    },
+    "scripts/engineering/check-neutral-admission.mjs": {
+      "bytes": 11699,
+      "sha256": "b3828e3c1c1ac51a65e77e2593872daa0d69fed2589c22a19ec4e1f6258393f8"
+    },
+    "scripts/engineering/check-neutral-packs.mjs": {
+      "bytes": 9385,
+      "sha256": "169a1adc92aef73588acbd811a8b30b71be13ee5c6aa78397615fc930349ce93"
+    },
+    "scripts/engineering/check-seed-coverage.mjs": {
+      "bytes": 13215,
+      "sha256": "00402165b0f9829379868eca03696f6b2ee2a92c74009711db274b6dd9a88623"
+    },
+    "scripts/engineering/compare-seed-runs.mjs": {
+      "bytes": 5821,
+      "sha256": "a2cb39580399f99c8e04fb74d06c371ec8baf5609edde80f5e802925dd7a3928"
+    },
+    "scripts/export/bake-catalog.mjs": {
+      "bytes": 14531,
+      "sha256": "569e59dabd451629fb5b9246e6896dfe7b96081c02023f5b09a1907e04b3e90d"
+    },
+    "scripts/export/bake-hlod.mjs": {
+      "bytes": 8782,
+      "sha256": "fcb9e1d749a4ee0602911ead8bd278b60e074cdc7256ee7689a745b5fa573747"
+    },
+    "scripts/export/catalog-inventory.mjs": {
+      "bytes": 10925,
+      "sha256": "60299b14ed787b4dcfe014f6cc894affaa824e96d86f221e817844f5d688a12b"
+    },
+    "scripts/export/compile-city-plan.mjs": {
+      "bytes": 6660,
+      "sha256": "39331a0b1246ce61ef64923d204a6d962ba0af355515391c5d5f924a48fd4f8d"
+    },
+    "scripts/export/convert-water-layouts.mjs": {
+      "bytes": 16656,
+      "sha256": "f5c826c2da26e37aa36d799a5ab7cd91103d9ec59e24b915baa8ab20ec00df79"
+    },
+    "scripts/export/emit-migration-ledger.mjs": {
+      "bytes": 2970,
+      "sha256": "530524b342ee84dc4285a1ec9cb1e3864742d4df081f4d27ffab63a07aee705b"
+    },
+    "scripts/export/export-complexes.mjs": {
+      "bytes": 11872,
+      "sha256": "6fa72a94619efb0fa5e063bc966cf164cfcbf45062e886c12a27d04c0e30f8fb"
+    },
+    "scripts/export/export-gallery-index.mjs": {
+      "bytes": 12277,
+      "sha256": "c85eb2a648b69abd63c78b6da7679d8772eb34519ddcf17ad678a8aebe6fb117"
+    },
+    "scripts/export/export-motion.mjs": {
+      "bytes": 2239,
+      "sha256": "771ebaa9cb7658457415b63e049d246612c44e0d818c0582a028dcfe9be44810"
+    },
+    "scripts/export/export-nonphysical.mjs": {
+      "bytes": 4830,
+      "sha256": "42b81210fdcb5d6968489ad49463596d9fb7867e6574c45a4e41539a33f5f2d2"
+    },
+    "scripts/export/export-quests.mjs": {
+      "bytes": 27582,
+      "sha256": "f1679de5c648670d78d9220efe8121ed963bde7d563bb894ce911d8843ff8583"
+    },
+    "scripts/export/export-room-kits.mjs": {
+      "bytes": 11091,
+      "sha256": "fa1098411c61714af94598a89ef9a9bc29a123e169a5987ed5d8dc0516220098"
+    },
+    "scripts/export/fit-wearables.mjs": {
+      "bytes": 10430,
+      "sha256": "bf264b26a5e06fff2a2d9bd53d86faf21204c5fa5884e024430d223a458f4461"
+    },
+    "scripts/export/lib/asset-manifest.mjs": {
+      "bytes": 26572,
+      "sha256": "0c741602db530378825ee3ecdbef99d759c764e765a5b200ebb89b319bbb4b40"
+    },
+    "scripts/export/lib/atomic-publish.mjs": {
+      "bytes": 5584,
+      "sha256": "5d8919b1b5de986baf8ba45da869a4a121024df324b03c4db762d225ca07d01d"
+    },
+    "scripts/export/lib/body-cage.mjs": {
+      "bytes": 9017,
+      "sha256": "c1eb1ea487c12a8b2b7e43866245d398eb9aea469b341ba6ae77dced2bd0b0a8"
+    },
+    "scripts/export/lib/build-cache.mjs": {
+      "bytes": 5648,
+      "sha256": "c49df973b2e3ad9b6fb4c8e2b7c8482b441618bbadef2dbb882a0129616ce82c"
+    },
+    "scripts/export/lib/cavity-survey.mjs": {
+      "bytes": 11155,
+      "sha256": "d5eed8906553c4170ae1b40cc386e6aaccd3b3169d143f2ca25ea62535203eb6"
+    },
+    "scripts/export/lib/city-grammar.mjs": {
+      "bytes": 11507,
+      "sha256": "e154fdd7cee04a5e38bc14f129a3afac2dfc27fe74be3b4a66eb221ae9fe7dc9"
+    },
+    "scripts/export/lib/detail-metrics.mjs": {
+      "bytes": 36592,
+      "sha256": "9bb4ad5488d6553f727374f03dc94aff8329b4b9bcb833e7735084cd66f125fd"
+    },
+    "scripts/export/lib/fluid-ports.mjs": {
+      "bytes": 7650,
+      "sha256": "a1dd4b0c8c8fce28be4fe2c5404574ae1ec74d810133d3bfeebe8eff282b6dcc"
+    },
+    "scripts/export/lib/garment-validation.mjs": {
+      "bytes": 9551,
+      "sha256": "7bd0b0865f77bc47b4b53abeddfb495b6c11e408f19c4ace5ec7142ba4217fe9"
+    },
+    "scripts/export/lib/motion-contract.mjs": {
+      "bytes": 32013,
+      "sha256": "6dd729ef7897ff8908b20d117adc8a5c55ea5afb02696fc02379f523aa05f491"
+    },
+    "scripts/export/lib/neutral-bounds.mjs": {
+      "bytes": 7089,
+      "sha256": "7b6af8ed46430603e0166ed159ad5af7e384bd7154e1f869975dba6c966c4b0d"
+    },
+    "scripts/export/lib/neutral-geometry.mjs": {
+      "bytes": 21027,
+      "sha256": "d3d79bfe7b98984930bbded5a2a1149151cc524387f8e2c2bf237ee57bce1fec"
+    },
+    "scripts/export/lib/neutral-loader.mjs": {
+      "bytes": 6736,
+      "sha256": "3ab6d9513eb7c3c560dbb361201a72ab9665d9ffb471372fdee047294e4fe198"
+    },
+    "scripts/export/lib/preview-routes.mjs": {
+      "bytes": 7323,
+      "sha256": "6573b5f058a08900cf71d7fb08abc07ca38a57432a289271dd59383e55db3e4c"
+    },
+    "scripts/export/lib/room-survey.mjs": {
+      "bytes": 36135,
+      "sha256": "8b6b1021153256fdce1f331000fbbe37c2f0a765f20941971daa896e24773767"
+    },
+    "scripts/export/lib/seed-consumers.mjs": {
+      "bytes": 9961,
+      "sha256": "ea83e93ba3abe5e13d4e67d1b56bb880e7a3cbf16ab9bd620f2d469082fc50ad"
+    },
+    "scripts/export/lib/skyline-proxy.mjs": {
+      "bytes": 5955,
+      "sha256": "792201592a3b06aa51daa85e71008664ffc26c86c406246b5a89c057edcd9ab6"
+    },
+    "scripts/export/lib/source-graph.mjs": {
+      "bytes": 7591,
+      "sha256": "2d30993c0476842316774d25eae7df6b39e26e6973fe20fc2eb1b8e971450be3"
+    },
+    "scripts/export/lib/story-graph.mjs": {
+      "bytes": 35126,
+      "sha256": "22560166887627198efcb998f243129d11485f8261a30908c6485d1864d60ea6"
+    },
+    "scripts/export/lib/visibility-cells.mjs": {
+      "bytes": 6514,
+      "sha256": "e8ead582357d437fdb917877ea16223564e299da7197af1c3f66fc8cf8d04085"
+    },
+    "scripts/export/lib/web-lod.mjs": {
+      "bytes": 5862,
+      "sha256": "2549e642e2ad8a20302e710bb3083816114704c57b1b431af0eb007d29128d14"
+    },
+    "scripts/export/record-seed-campaign.mjs": {
+      "bytes": 17244,
+      "sha256": "a03bce54805cb2507261f05ac8ae5260453d7f6da477d136aad0cdc8e2d17dca"
+    },
+    "src/dev/assetViewerApp.js": {
+      "bytes": 177655,
+      "sha256": "1bd8829815026ea7967bd2ed1da68aeb30ab66b9850b951f15c4e15c74d3ed01"
+    },
+    "src/dev/showcase/NeutralAssetSource.js": {
+      "bytes": 24673,
+      "sha256": "2567d56bc458e09c42c4a8741c5b7dddbe40f1c285704bba764416ede9a21511"
+    },
+    "tests/seed-307a.test.js": {
+      "bytes": 8045,
+      "sha256": "ea76f7e1d42935f9af0a6da780762b75d6f2404c3c0674ebe4c8b07391650dae"
+    },
+    "tests/seed-307b.test.js": {
+      "bytes": 32358,
+      "sha256": "4244b48a604b1b6d8b3007cb0d1742a9379dfff8bd63fe3a4e582e21eef428bf"
+    },
+    "tests/seed-308a.test.js": {
+      "bytes": 12072,
+      "sha256": "0663ff812dc8d15fefd4afbe4b70f546d8d797137f05d576f61c9dccecd6fef6"
+    },
+    "tests/seed-308b.test.js": {
+      "bytes": 37130,
+      "sha256": "9e6bd7f4739634dd5ea7a2f8dedc1b00b143d87a51278daf39dda3d2194db75f"
+    },
+    "tests/seed-309a.test.js": {
+      "bytes": 18452,
+      "sha256": "da8d1984fe132e8cec3ee181f280e102aa049c05b8c732f779e20772329f473a"
+    },
+    "tests/seed-309b.test.js": {
+      "bytes": 15784,
+      "sha256": "79ec7b773ad89e4a68c3314bdd8a416228d2708410df8a321246365deb5cfc4f"
+    },
+    "tests/seed-311a.test.js": {
+      "bytes": 10370,
+      "sha256": "d10e874bb5fb0c850072d48a3dd436aa4e0cfef94a2f8be96ea712a7fe4650c2"
+    },
+    "tests/seed-311b.test.js": {
+      "bytes": 8260,
+      "sha256": "c6583372d020654985ceb8ef0dad2e963a7db9804ee60e7e3b7c83b6a91e0316"
+    },
+    "tests/seed-313a.test.js": {
+      "bytes": 8367,
+      "sha256": "6ed6a5fe2934953bb55ffe49cc19dea47e6da1a650d0af4f2e02e2a0c9a05675"
+    },
+    "tests/seed-317a.test.js": {
+      "bytes": 24853,
+      "sha256": "a9a8676331a4c2fd71d96870181f0555314d191f2d79e9c8fca9590f68ec61c0"
+    },
+    "tests/seed-319b.test.js": {
+      "bytes": 7575,
+      "sha256": "50e5ff024e69aa51c141226ddd70417071276273087b8d14e614de75c95d0409"
+    },
+    "tests/seed-320b.test.js": {
+      "bytes": 12986,
+      "sha256": "4dbed90c9f71dcde02e63ddc0a41e8e372d6b964114c1a2959b0e141a7dd030c"
+    },
+    "tests/seed-401a.test.js": {
+      "bytes": 7955,
+      "sha256": "e9271e0bb1a20fd3ba1a476f866dd3f4077fda342a625654c61911e42240ad61"
+    },
+    "tests/seed-401b.test.js": {
+      "bytes": 8193,
+      "sha256": "0b18f6d133daab88e501cceb501c7722a163ad92f914c04d73e064f12dda1eb1"
+    },
+    "tests/seed-402a.test.js": {
+      "bytes": 14219,
+      "sha256": "eb8cec7abf5a89ed36c40c48156f335aa2baca61b4ace25f5f416698688b8613"
+    },
+    "tests/seed-402b.test.js": {
+      "bytes": 17507,
+      "sha256": "0de844ad764e8094dcc67cbed8d89ad6b46b958339c600671b75ba7e15f6294f"
+    },
+    "tests/seed-403a.test.js": {
+      "bytes": 8584,
+      "sha256": "32c228babb989f670feb885b40126e1a6934e657f7228711f13b1a31c0105176"
+    },
+    "tests/seed-403b.test.js": {
+      "bytes": 6565,
+      "sha256": "a1f4f8224b7607091cc5ec0c65f6f763b0582033de0304ed879adddbc6bc9bc8"
+    },
+    "tests/seed-404a.test.js": {
+      "bytes": 8458,
+      "sha256": "accebb1a10c6d9e2dd53e4fa744baec87c5b459f3cac50c772d7b53638df299a"
+    },
+    "tests/seed-405a.test.js": {
+      "bytes": 8510,
+      "sha256": "705b19cf1b3b04d362993c06b22f589b30baf5d5baf5d9433b336514d9699415"
+    },
+    "tests/seed-405b.test.js": {
+      "bytes": 9256,
+      "sha256": "56fcacd844277a5aea582d87acb54bc529db30ab9efd366ef429313a998e9639"
+    },
+    "tests/seed-406a.test.js": {
+      "bytes": 8197,
+      "sha256": "0078f206708373894e248a07c15feb93bb6db597e353a8b4813248fd23504a51"
+    },
+    "tests/seed-407a.test.js": {
+      "bytes": 5636,
+      "sha256": "76d8a94ecf1728d60f6e723aa34ba6231d27c3d89ef034a5519a25cb1a087ddf"
+    },
+    "tests/seed-407b.test.js": {
+      "bytes": 6707,
+      "sha256": "b6374948efb6632ddb0e5f5b50498906c2fac8118c8c1208e8634c20fa689136"
+    },
+    "tests/seed-408b.test.js": {
+      "bytes": 7314,
+      "sha256": "74a03a79e89240de5cadaf0a99748a02b4b32341531b571a860e0d12da942a06"
+    }
+  }
+}

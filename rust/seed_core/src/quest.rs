@@ -1,7 +1,7 @@
 //! Four-layer deterministic quest topology, trigger consumption, and deadline expiration.
 
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use thiserror::Error;
 
 /// Default vertical-slice quest identifier: helping the blacksmith draw water for quenching.
@@ -40,7 +40,150 @@ pub enum QuestState {
     Expired,
 }
 
-/// Errors produced by quest registration, transitions, or JSON import.
+/// Eight verbatim discovery trigger IDs mirrored from `QuestDiscovery.js`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DiscoveryTriggerId {
+    BoardNotice,
+    RumorOverhear,
+    NpcHail,
+    ObjectInspect,
+    AmbushEncounter,
+    EnvironmentalEvent,
+    HiddenUniqueTrigger,
+    CourierFollowup,
+}
+
+impl DiscoveryTriggerId {
+    /// All eight canonical discovery trigger IDs in `QuestDiscovery.js` order.
+    pub const ALL: [DiscoveryTriggerId; 8] = [
+        DiscoveryTriggerId::BoardNotice,
+        DiscoveryTriggerId::RumorOverhear,
+        DiscoveryTriggerId::NpcHail,
+        DiscoveryTriggerId::ObjectInspect,
+        DiscoveryTriggerId::AmbushEncounter,
+        DiscoveryTriggerId::EnvironmentalEvent,
+        DiscoveryTriggerId::HiddenUniqueTrigger,
+        DiscoveryTriggerId::CourierFollowup,
+    ];
+
+    /// Canonical snake_case trigger identifier string.
+    pub fn as_id(self) -> &'static str {
+        match self {
+            DiscoveryTriggerId::BoardNotice => "board_notice",
+            DiscoveryTriggerId::RumorOverhear => "rumor_overhear",
+            DiscoveryTriggerId::NpcHail => "npc_hail",
+            DiscoveryTriggerId::ObjectInspect => "object_inspect",
+            DiscoveryTriggerId::AmbushEncounter => "ambush_encounter",
+            DiscoveryTriggerId::EnvironmentalEvent => "environmental_event",
+            DiscoveryTriggerId::HiddenUniqueTrigger => "hidden_unique_trigger",
+            DiscoveryTriggerId::CourierFollowup => "courier_followup",
+        }
+    }
+
+    /// Parse a canonical snake_case trigger identifier string.
+    pub fn from_id(id: &str) -> Option<Self> {
+        match id {
+            "board_notice" => Some(DiscoveryTriggerId::BoardNotice),
+            "rumor_overhear" => Some(DiscoveryTriggerId::RumorOverhear),
+            "npc_hail" => Some(DiscoveryTriggerId::NpcHail),
+            "object_inspect" => Some(DiscoveryTriggerId::ObjectInspect),
+            "ambush_encounter" => Some(DiscoveryTriggerId::AmbushEncounter),
+            "environmental_event" => Some(DiscoveryTriggerId::EnvironmentalEvent),
+            "hidden_unique_trigger" => Some(DiscoveryTriggerId::HiddenUniqueTrigger),
+            "courier_followup" => Some(DiscoveryTriggerId::CourierFollowup),
+            _ => None,
+        }
+    }
+
+    /// Default discovery policy matching `QuestDiscovery.js` `DISCOVERY_DEFAULTS`.
+    pub fn default_policy(self) -> DiscoveryPolicy {
+        match self {
+            DiscoveryTriggerId::BoardNotice => DiscoveryPolicy {
+                mode: self,
+                initial_status: DiscoveryStatus::Offered,
+                guidance_mode: GuidanceMode::ExactAnchor,
+                can_decline: true,
+                reoffer_hours: None,
+            },
+            DiscoveryTriggerId::RumorOverhear | DiscoveryTriggerId::ObjectInspect => {
+                DiscoveryPolicy {
+                    mode: self,
+                    initial_status: DiscoveryStatus::Lead,
+                    guidance_mode: GuidanceMode::RegionHint,
+                    can_decline: false,
+                    reoffer_hours: None,
+                }
+            }
+            DiscoveryTriggerId::NpcHail | DiscoveryTriggerId::CourierFollowup => DiscoveryPolicy {
+                mode: self,
+                initial_status: DiscoveryStatus::Offered,
+                guidance_mode: GuidanceMode::RegionHint,
+                can_decline: true,
+                reoffer_hours: None,
+            },
+            DiscoveryTriggerId::AmbushEncounter | DiscoveryTriggerId::EnvironmentalEvent => {
+                DiscoveryPolicy {
+                    mode: self,
+                    initial_status: DiscoveryStatus::Active,
+                    guidance_mode: GuidanceMode::RegionHint,
+                    can_decline: false,
+                    reoffer_hours: None,
+                }
+            }
+            DiscoveryTriggerId::HiddenUniqueTrigger => DiscoveryPolicy {
+                mode: self,
+                initial_status: DiscoveryStatus::Active,
+                guidance_mode: GuidanceMode::FuzzyMystery,
+                can_decline: false,
+                reoffer_hours: None,
+            },
+        }
+    }
+}
+
+/// Discovery and acquisition status for story-graph quests.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DiscoveryStatus {
+    Hidden,
+    Lead,
+    Offered,
+    Active,
+    Declined,
+    Completed,
+    Expired,
+}
+
+/// Map / HUD guidance precision mode from `QuestDiscovery.js`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GuidanceMode {
+    ExactAnchor,
+    RegionHint,
+    FuzzyMystery,
+}
+
+/// Policy describing how a quest enters the player's journal and whether it can be declined.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DiscoveryPolicy {
+    pub mode: DiscoveryTriggerId,
+    pub initial_status: DiscoveryStatus,
+    pub guidance_mode: GuidanceMode,
+    pub can_decline: bool,
+    #[serde(default)]
+    pub reoffer_hours: Option<u32>,
+}
+
+/// Separation between fixed authored content and reusable procedural quest generators.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ContentOrigin {
+    FixedAuthored,
+    ProceduralGenerator,
+}
+
+/// Errors produced by quest registration, transitions, reward claims, or JSON import.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum QuestError {
     #[error("quest id must not be empty")]
@@ -62,6 +205,8 @@ pub enum QuestError {
     },
     #[error("failed to parse quest json: {0}")]
     InvalidJson(String),
+    #[error("reward '{0}' has already been claimed")]
+    AlreadyClaimed(String),
 }
 
 /// Single node in the four-layer quest topology.
@@ -104,6 +249,12 @@ pub struct QuestTimeoutOutcome {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct QuestEngine {
     nodes: BTreeMap<String, QuestNode>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    tracked_quest_id: Option<String>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    claimed_rewards: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    recorded_endings: BTreeMap<String, String>,
 }
 
 impl Default for QuestEngine {
@@ -117,6 +268,9 @@ impl QuestEngine {
     pub fn new() -> Self {
         Self {
             nodes: BTreeMap::new(),
+            tracked_quest_id: None,
+            claimed_rewards: BTreeSet::new(),
+            recorded_endings: BTreeMap::new(),
         }
     }
 
@@ -360,6 +514,57 @@ impl QuestEngine {
             .values()
             .filter(|node| node.state == QuestState::Active)
             .collect()
+    }
+
+    /// Pin/track a registered quest in HUD view state without altering its lifecycle state.
+    pub fn track_quest(&mut self, quest_id: &str) -> Result<(), QuestError> {
+        if !self.nodes.contains_key(quest_id) {
+            return Err(QuestError::QuestNotFound(quest_id.to_string()));
+        }
+        self.tracked_quest_id = Some(quest_id.to_string());
+        Ok(())
+    }
+
+    /// Clear the currently tracked quest from view state.
+    pub fn untrack_quest(&mut self) {
+        self.tracked_quest_id = None;
+    }
+
+    /// Return the currently tracked quest ID, if any.
+    pub fn tracked_quest(&self) -> Option<&str> {
+        self.tracked_quest_id.as_deref()
+    }
+
+    /// Claim a unique reward key once; rejects duplicate claims with [`QuestError::AlreadyClaimed`].
+    pub fn claim_unique_reward(&mut self, reward_key: &str) -> Result<(), QuestError> {
+        let trimmed = reward_key.trim();
+        if trimmed.is_empty() {
+            return Err(QuestError::EmptyQuestId);
+        }
+        if !self.claimed_rewards.insert(trimmed.to_string()) {
+            return Err(QuestError::AlreadyClaimed(trimmed.to_string()));
+        }
+        Ok(())
+    }
+
+    /// Check whether a unique reward key has already been claimed.
+    pub fn has_claimed_reward(&self, reward_key: &str) -> bool {
+        self.claimed_rewards.contains(reward_key)
+    }
+
+    /// Record the resolved ending identifier for a registered quest.
+    pub fn record_ending(&mut self, quest_id: &str, ending_id: &str) -> Result<(), QuestError> {
+        if !self.nodes.contains_key(quest_id) {
+            return Err(QuestError::QuestNotFound(quest_id.to_string()));
+        }
+        self.recorded_endings
+            .insert(quest_id.to_string(), ending_id.to_string());
+        Ok(())
+    }
+
+    /// Look up the recorded ending identifier for a quest, if any.
+    pub fn ending_for(&self, quest_id: &str) -> Option<&str> {
+        self.recorded_endings.get(quest_id).map(String::as_str)
     }
 
     fn unlock_ready_quests(&mut self) {

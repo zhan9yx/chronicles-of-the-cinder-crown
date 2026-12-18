@@ -629,3 +629,118 @@ export function validateBundleIndex(index, options = {}) {
     errors,
   };
 }
+
+// ============================================================================
+// Ticket 312B: Option B Eye Pipeline Metadata Export (Backward-Compatible)
+// Recessed Orbital Socket + Layered Micro-Voxel + Integer-Stepped Voxel Shutter
+// ============================================================================
+
+export const OPTION_B_EYE_PIPELINE_SCHEMA = 'seed.eye_option_b.v1';
+export const OPTION_B_EYE_STATES = Object.freeze(['blink', 'nocturnal', 'hostile']);
+export const OPTION_B_EYE_UNIFORMS = Object.freeze([
+  'eye_shutter_steps',
+  'eye_shutter_step',
+  'eye_recess_depth_vox',
+  'eye_mood_tint',
+  'eye_blink_closed',
+  'eye_pupil_dilation',
+  'eye_night_glow',
+]);
+
+/**
+ * Builds and validates Option B micro-voxel eye pipeline metadata for creature bundles.
+ * Explicitly forbids smooth sphere / SphereMesh eyeballs.
+ *
+ * @param {object} [spec]
+ * @returns {object}
+ */
+export function buildOptionBEyeMetadata(spec = {}) {
+  if (spec && spec.usesSphereMesh === true) {
+    throw new Error('Option B eye pipeline forbids smooth SphereMesh eyeballs');
+  }
+  const depthVox = Number.isInteger(spec?.orbitalSocketDepthVox) && spec.orbitalSocketDepthVox >= 1
+    ? spec.orbitalSocketDepthVox
+    : 1;
+  const shutterSteps = Number.isInteger(spec?.shutterSteps) && spec.shutterSteps >= 2 && spec.shutterSteps <= 8
+    ? spec.shutterSteps
+    : 4;
+  const layers = Array.isArray(spec?.microVoxelLayers) && spec.microVoxelLayers.length >= 3
+    ? [...spec.microVoxelLayers]
+    : ['sclera', 'iris', 'pupil', 'cornea_catchlight'];
+
+  return Object.freeze({
+    schema: OPTION_B_EYE_PIPELINE_SCHEMA,
+    mode: 'option_b_recessed_micro_voxel',
+    usesSphereMesh: false,
+    recessedOrbitalSocket: Object.freeze({
+      enabled: true,
+      depthVox,
+    }),
+    microVoxelLayers: Object.freeze(layers),
+    eyelidShutter: Object.freeze({
+      hardEdged: true,
+      integerStepped: true,
+      steps: shutterSteps,
+    }),
+    states: OPTION_B_EYE_STATES,
+    shaderUniforms: OPTION_B_EYE_UNIFORMS,
+  });
+}
+
+/**
+ * Validates Option B eye pipeline metadata invariants.
+ *
+ * @param {object} meta
+ * @returns {{ valid: boolean, errors: string[] }}
+ */
+export function validateOptionBEyeMetadata(meta) {
+  const errors = [];
+  if (!meta || typeof meta !== 'object') {
+    return { valid: false, errors: ['Option B eye metadata must be an object'] };
+  }
+  if (meta.schema !== OPTION_B_EYE_PIPELINE_SCHEMA) {
+    errors.push(`Unexpected eye metadata schema "${meta.schema}"`);
+  }
+  if (meta.usesSphereMesh !== false) {
+    errors.push('Option B eye metadata must enforce usesSphereMesh === false');
+  }
+  if (!meta.recessedOrbitalSocket?.enabled || !(meta.recessedOrbitalSocket?.depthVox >= 1)) {
+    errors.push('Option B eye metadata requires recessedOrbitalSocket.depthVox >= 1');
+  }
+  if (!meta.eyelidShutter?.hardEdged || !meta.eyelidShutter?.integerStepped) {
+    errors.push('Option B eye metadata requires hard-edged integer-stepped eyelid shutter');
+  }
+  for (const reqState of OPTION_B_EYE_STATES) {
+    if (!Array.isArray(meta.states) || !meta.states.includes(reqState)) {
+      errors.push(`Option B eye metadata missing required state "${reqState}"`);
+    }
+  }
+  return { valid: errors.length === 0, errors };
+}
+
+/**
+ * Non-destructively attaches validated Option B eye metadata onto a BundleIndex copy
+ * and recomputes its canonical bundleHash.
+ *
+ * @param {object} bundleIndex
+ * @param {object} [eyeSpec]
+ * @returns {object}
+ */
+export function attachOptionBEyeMetadata(bundleIndex, eyeSpec = {}) {
+  const eyeMeta = buildOptionBEyeMetadata(eyeSpec);
+  const next = {
+    ...bundleIndex,
+    requirements: {
+      ...(bundleIndex.requirements ?? {}),
+      eyePipeline: eyeMeta,
+    },
+    entries: (bundleIndex.entries ?? []).map((e) => ({ ...e, ref: { ...e.ref } })),
+    hashes: { ...(bundleIndex.hashes ?? {}) },
+  };
+  const nextHash = computeCanonicalBundleHash(next);
+  next.hashes.bundleHash = nextHash;
+  for (const e of next.entries) {
+    e.ref = buildAssetRef({ ...e.ref, bundleHash: nextHash });
+  }
+  return next;
+}

@@ -1,0 +1,19 @@
+{
+  "ticket": "405A",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "src/dev/showcase/NeutralAssetSource.js",
+    "src/dev/assetViewerApp.js",
+    "scripts/engineering/check-gallery-smoke.mjs",
+    "tests/seed-405a.test.js",
+    "rust/seed_core/fixtures/native/405a.json"
+  ],
+  "fileHashes": {
+    "src/dev/showcase/NeutralAssetSource.js": "2567d56bc458e09c42c4a8741c5b7dddbe40f1c285704bba764416ede9a21511",
+    "src/dev/assetViewerApp.js": "1bd8829815026ea7967bd2ed1da68aeb30ab66b9850b951f15c4e15c74d3ed01",
+    "scripts/engineering/check-gallery-smoke.mjs": "0bf33b60d217e0c4541c748381a201a88959f92580f4d14ec43e0453f297e83f",
+    "tests/seed-405a.test.js": "705b19cf1b3b04d362993c06b22f589b30baf5d5baf5d9433b336514d9699415",
+    "rust/seed_core/fixtures/native/405a.json": "e88964e6683c5329552bd3c34f7a95a6a9da73d554f4d99f91607b54df398ac7"
+  }
+}

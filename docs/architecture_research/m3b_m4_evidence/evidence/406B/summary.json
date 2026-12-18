@@ -1,0 +1,21 @@
+{
+  "ticket": "406B",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "rust/seed_core/src/world_space.rs",
+    "rust/seed_core/src/origin_shift.rs",
+    "godot/scripts/world_coordinates.gd",
+    "rust/seed_core/tests/wp_406b.rs",
+    "godot/tests/wp_406b.gd",
+    "godot/tests/live_406b.gd"
+  ],
+  "fileHashes": {
+    "rust/seed_core/src/world_space.rs": "644f3fc5e5d489d8313eb180e92609e2035a62952ac1fb52936bf31da66fd668",
+    "rust/seed_core/src/origin_shift.rs": "566c77f286ffd70b6d2c05898d90f6bdb5a545336b9a45a37b94c545c6bc16d7",
+    "godot/scripts/world_coordinates.gd": "1fbb30e4a5ee9ddbc16ecc0ba3415741ccc5583b2ad97c80f605aba3870898fa",
+    "rust/seed_core/tests/wp_406b.rs": "00130c30be4e39ef4e02e4696b20a3b7564428eb4c1d470e9fcee2f9e5e61d17",
+    "godot/tests/wp_406b.gd": "a7d10272248fb3587ba958971d1acd50609bb1978e516251045634db3abbb647",
+    "godot/tests/live_406b.gd": "a6eb955c60ade550e5e3fdf8f21a64a5aec5bac6124a463bc0c7e2153f78a438"
+  }
+}

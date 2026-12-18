@@ -1,0 +1,119 @@
+{
+  "ticket": "311A",
+  "baselineSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "module": "room_kit+room_layout",
+  "source": "scripts/export/export-room-kits.mjs",
+  "version": 1,
+  "status": "verified",
+  "cases": [
+    {
+      "name": "census_393_legacy_buildings",
+      "total": 393,
+      "counts": {
+        "enterable": 0,
+        "shell": 383,
+        "ruin": 10,
+        "replaced": 0,
+        "missing": 0
+      },
+      "signedInteriorCount": 0,
+      "nonEnterableSignedCount": 0,
+      "strataOrder": [
+        "enterable",
+        "shell",
+        "ruin",
+        "replaced",
+        "missing"
+      ],
+      "censusDigest": "ac36361dfa87375effbf32be292ad195132b3c2cd880a83738c9bdd02dc5c688",
+      "sampleConclusions": [
+        {
+          "legacyId": "c1_civic_adventurer_guild_grand_headquarters",
+          "canonicalId": "c1_civic_adventurer_guild_grand_headquarters",
+          "packId": "pack_c1_buildings_civic_landmarks",
+          "stratum": "shell",
+          "signedInterior": false,
+          "reason": "shell_only_no_room_kit:story_count,missing_entrances,missing_targets"
+        },
+        {
+          "legacyId": "c1_civic_astral_orrery_alchemical_spire",
+          "canonicalId": "c1_civic_astral_orrery_alchemical_spire",
+          "packId": "pack_c1_buildings_civic_landmarks",
+          "stratum": "shell",
+          "signedInterior": false,
+          "reason": "shell_only_no_room_kit:story_count,missing_entrances,missing_targets"
+        },
+        {
+          "legacyId": "c1_civic_brocade_silk_couture_atelier",
+          "canonicalId": "c1_civic_brocade_silk_couture_atelier",
+          "packId": "pack_c1_buildings_civic_landmarks",
+          "stratum": "shell",
+          "signedInterior": false,
+          "reason": "shell_only_no_room_kit:story_count,missing_entrances,missing_targets"
+        },
+        {
+          "legacyId": "c1_civic_copperanvil_blast_mint_armory",
+          "canonicalId": "c1_civic_copperanvil_blast_mint_armory",
+          "packId": "pack_c1_buildings_civic_landmarks",
+          "stratum": "shell",
+          "signedInterior": false,
+          "reason": "shell_only_no_room_kit:missing_entrances,missing_targets,missing_contact"
+        },
+        {
+          "legacyId": "c1_civic_dawn_crown_twin_belfry_sanctuary",
+          "canonicalId": "c1_civic_dawn_crown_twin_belfry_sanctuary",
+          "packId": "pack_c1_buildings_civic_landmarks",
+          "stratum": "shell",
+          "signedInterior": false,
+          "reason": "shell_only_no_room_kit:story_count,missing_entrances,missing_targets"
+        }
+      ]
+    },
+    {
+      "name": "multi_story_room_kit_bridge",
+      "planKey": "tavern_two_story",
+      "floorCount": 2,
+      "openingCount": 1,
+      "stairCount": 1,
+      "slotCount": 2,
+      "approachCount": 1,
+      "placedFurnishings": 2,
+      "passageClear": true,
+      "revision": "d3660a4aacb64bc3"
+    },
+    {
+      "name": "irregular_polygon_seeded_furnishings",
+      "vertexCount": 6,
+      "areaM2": 41.5,
+      "clearanceZones": 3,
+      "placedFurnishings": 3,
+      "passageClear": true,
+      "revision": "95035a68ed315899"
+    },
+    {
+      "name": "counterexample_zero_doors",
+      "rejected": true,
+      "code": "ZERO_DOORS",
+      "message": "building has 0 entrance doors and cannot be certified as enterable"
+    },
+    {
+      "name": "counterexample_numeric_floor_count_masquerade",
+      "rejected": true,
+      "code": "NUMERIC_FLOOR_COUNT_MASQUERADE",
+      "message": "floors must be measured floor slabs, not bare numeric count (2)"
+    },
+    {
+      "name": "counterexample_final_passage_blocked",
+      "rejected": true,
+      "code": "FINAL_PASSAGE_BLOCKED",
+      "message": "final passage blocked between portals in room corridor"
+    },
+    {
+      "name": "counterexample_glass_in_passage",
+      "rejected": true,
+      "code": "GLASS_IN_PASSAGE",
+      "message": "door door_blocked_glass intersects a glass pane (ApertureSurvey glass_in_passage)"
+    }
+  ],
+  "sha256": "cf00fec427ebd8988b98efea6c10760a71badd75e90e76144a17e7a8167db173"
+}

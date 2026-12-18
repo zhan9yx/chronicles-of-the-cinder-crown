@@ -1,0 +1,93 @@
+{
+  "baselineSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "module": "combat_timeline_rules_encounter_309a",
+  "source": "src/combat/hybrid/{CombatClockController,ActionTimeline,CombatImpact}.js",
+  "status": "recorded",
+  "version": 1,
+  "cases": [
+    {
+      "caseId": "active_frame_barrier_mode_switch_no_double_judge",
+      "input": {
+        "windup_ms": 300,
+        "active_ms": 150,
+        "recovery_ms": 250,
+        "steps": [
+          250,
+          50,
+          1000
+        ]
+      },
+      "expected": {
+        "unauthorized_switch_rejected": true,
+        "step1_settled_count": 0,
+        "step2_switched_mode": "TURN_BASED",
+        "step2_settled_actions": [
+          1
+        ],
+        "step3_switched_mode": "ACTIVE_PAUSE",
+        "step3_sim_ms": 350,
+        "step3_settled_count": 0,
+        "total_settled_actions": 1,
+        "crossed_phases_full": [
+          "ACTIVE",
+          "RECOVERY",
+          "DONE"
+        ]
+      }
+    },
+    {
+      "caseId": "bow_projectile_cast_interrupt_long_rest_and_idempotent_end",
+      "input": {
+        "arrow_flight_ms": 400,
+        "spell_windup_ms": 500,
+        "long_rest_seconds": 28800
+      },
+      "expected": {
+        "step1_in_flight_projectiles": [
+          1
+        ],
+        "spell_interrupted_ok": true,
+        "spell_interrupted_phase": "CANCELLED",
+        "step2_settled_actions": [
+          1
+        ],
+        "step2_in_flight_after_impact": 0,
+        "late_interrupt_rejected": true,
+        "rest_restored_actors": 2,
+        "rest_preserved_unsettled_receipts": 1,
+        "archer_hp_after_rest": 80,
+        "end1_was_already_ended": false,
+        "end2_was_already_ended": true,
+        "end2_preserved_reason": "victory",
+        "end2_unsettled_receipt_count": 1
+      }
+    },
+    {
+      "caseId": "combat_impact_defense_windows_part_break_and_surface_chain",
+      "input": {
+        "guard_start_ms": 1000,
+        "dodge_start_ms": 2000,
+        "poise_damage": 30,
+        "part_damage": 35
+      },
+      "expected": {
+        "guard_at_1100": "parry",
+        "guard_at_1180": "guard",
+        "dodge_at_2279": "dodge",
+        "dodge_at_2280": "none",
+        "impact_staggered": true,
+        "impact_broken_parts": [
+          "horn"
+        ],
+        "impact_link_after": 100,
+        "impact_link_delta": 10,
+        "surface_chain": [
+          "tile_b",
+          "tile_c",
+          "tile_d"
+        ]
+      }
+    }
+  ],
+  "sha256": "c85f1df7f201ab607ec24d5ab47e9ee06fac9001036aae73555bdd2c99d66554"
+}

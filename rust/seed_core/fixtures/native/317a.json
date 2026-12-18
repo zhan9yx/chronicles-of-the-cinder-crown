@@ -1,0 +1,73 @@
+{
+  "ticket": "317A",
+  "module": "region_transfer_checkpoint_317a",
+  "baseline_sha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "results": {
+    "atomic_transfer": {
+      "staged_seq": 1,
+      "dup_stage_error": "AlreadyInFlight",
+      "transit_audit": {
+        "total_entities": 1,
+        "total_items": 2,
+        "total_item_qty": 4,
+        "total_weight_g": 1850,
+        "in_flight_count": 1
+      },
+      "committed_region": "cinder_pass",
+      "dup_commit_error": "DuplicateEnvelope",
+      "post_audit": {
+        "total_entities": 1,
+        "total_items": 2,
+        "total_item_qty": 4,
+        "total_weight_g": 1850,
+        "in_flight_count": 0
+      }
+    },
+    "paired_sequence": {
+      "out_of_order_error": "SequenceMismatch",
+      "expected_seq": 1,
+      "got_seq": 2
+    },
+    "power_loss_recovery": {
+      "summary": {
+        "rolled_back_pre_commit": 1,
+        "completed_post_commit": 1
+      },
+      "caravan_pre_region": "ember_hold",
+      "caravan_post_region": "iron_fen",
+      "audit": {
+        "total_entities": 2,
+        "total_items": 2,
+        "total_item_qty": 7,
+        "total_weight_g": 8200,
+        "in_flight_count": 0
+      }
+    },
+    "cross_day_ordering": {
+      "ordered_entities": [
+        "early_arriver@1438:d0",
+        "late_arriver@1445:d1"
+      ]
+    },
+    "checkpoint_barrier": {
+      "half_tx_error": "UncommittedTransferInFlight",
+      "clean_digest": "cp_v1_168168710908b53d2b5938fd",
+      "fluid_mass_mg": 250000,
+      "delayed_cast_tick": 1500,
+      "restored_mage_lane_kinds": [
+        "delayed_cast_primed"
+      ],
+      "tampered_error": "DigestMismatch"
+    },
+    "sim_log": {
+      "head_hash": "simlog_v1_6d5bac374790d335cdeab8fa",
+      "mage_visible_kinds": [
+        "outbox_staged",
+        "delayed_cast_primed"
+      ],
+      "missing_event_error": "MissingEvent",
+      "tampered_chain_error": "ChainHashMismatch"
+    }
+  },
+  "sha256": "a657ec8fceed92fd26d372a5d4a319e13e5654d9ea49f3c43065293a7c3d667c"
+}

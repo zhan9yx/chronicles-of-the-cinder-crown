@@ -1,0 +1,21 @@
+{
+  "ticket": "318A",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "godot/scenes/seed_game.tscn",
+    "godot/scripts/seed_game.gd",
+    "godot/scripts/session_composition.gd",
+    "godot/scripts/scene_transition.gd",
+    "godot/tests/wp_318a.gd",
+    "godot/tests/live_318a.gd"
+  ],
+  "fileHashes": {
+    "godot/scenes/seed_game.tscn": "b6e189c6c0029e91c75450d5408a658a004960c4cae2028837df7e2cf59324b1",
+    "godot/scripts/seed_game.gd": "2fd01c8580d1d5147ff44f7db1d0d768240c77207df7e0835212811b1be5b5a5",
+    "godot/scripts/session_composition.gd": "8612a6fdf64b4a640cf16dd30a42913058f5e43bb066847ea4e509a15dbe29f4",
+    "godot/scripts/scene_transition.gd": "c67910583b2d97cd6517d0b6c008c617a29bbb8ff677c3d73edc1510631e08cc",
+    "godot/tests/wp_318a.gd": "2be29da658c097e1237cc701c348c13bc60c4dbad7fedf5d027aeab0d12cc025",
+    "godot/tests/live_318a.gd": "baf2025fda35aa49b6c1424d29004d71674009fdf9ca0ec49c4bca1e089e91db"
+  }
+}

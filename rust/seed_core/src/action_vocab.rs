@@ -2200,3 +2200,59 @@ fn modulate_intensity(base: f32, variant_seed: u64) -> f32 {
 fn round3(v: f32) -> f32 {
     (v * 1000.0).round() / 1000.0
 }
+
+// ============================================================================
+// Ticket 311B: Backward-Compatible Body Capability & Turn 25 Bridge
+// ============================================================================
+
+/// Total vocabulary keys in `CreatureVocabulary.js` (31 base + 6 conditional + 6 variants + 43 emergent).
+pub const VOCABULARY_ENTRY_COUNT: usize = 86;
+
+/// Total anatomical body channels in `CreatureVocabulary.channels`.
+pub const BODY_CHANNEL_COUNT: usize = 14;
+
+/// Total creature family cards in `FamilyBindings.js` / `ActivityMatrix.js`.
+pub const FAMILY_CARD_COUNT: usize = 49;
+
+impl ActionVocabulary {
+    /// Parses a Turn 25 `motionProfile.attackStyle` token (snake_case or camelCase) into an `AttackStyle`.
+    pub fn parse_attack_style(raw: &str) -> Option<AttackStyle> {
+        match normalize_token(raw).as_str() {
+            "antler_gore" | "antlergore" => Some(AttackStyle::AntlerGore),
+            "horn_butt" | "hornbutt" => Some(AttackStyle::HornButt),
+            "hoof_kick" | "hoofkick" => Some(AttackStyle::HoofKick),
+            "bear_maul" | "bearmaul" => Some(AttackStyle::BearMaul),
+            "canid_lunge_bite" | "canidlungebite" => Some(AttackStyle::CanidLungeBite),
+            "feline_pounce_rake" | "felinepouncerake" => Some(AttackStyle::FelinePounceRake),
+            "tusk_gore" | "tuskgore" => Some(AttackStyle::TuskGore),
+            "beak_peck_spur" | "beakpeckspur" => Some(AttackStyle::BeakPeckSpur),
+            "raptor_talon_dive" | "raptortalondive" => Some(AttackStyle::RaptorTalonDive),
+            "spider_fang_stab" | "spiderfangstab" => Some(AttackStyle::SpiderFangStab),
+            "tongue_snap" | "tonguesnap" => Some(AttackStyle::TongueSnap),
+            "slime_body_slam" | "slimebodyslam" => Some(AttackStyle::SlimeBodySlam),
+            "tail_whip" | "tailwhip" => Some(AttackStyle::TailWhip),
+            "club_overhead" | "cluboverhead" => Some(AttackStyle::ClubOverhead),
+            "nimble_stab" | "nimblestab" => Some(AttackStyle::NimbleStab),
+            "shield_bash" | "shieldbash" => Some(AttackStyle::ShieldBash),
+            _ => None,
+        }
+    }
+
+    /// Compiles a 311B `FamilyCard`, `RigDescriptor`, and `MotionProof` into a `MotionSet`.
+    pub fn compile_family_motion(
+        family: &crate::body_capability::FamilyCard,
+        rig: &crate::body_capability::RigDescriptor,
+        proof: &crate::body_capability::MotionProof,
+    ) -> crate::body_capability::MotionSet {
+        crate::body_capability::compile_motion(family, rig, proof)
+    }
+
+    /// Resolves an activity against a compiled 311B `MotionSet` and runtime `ResolveContext`.
+    pub fn resolve_with_capabilities(
+        motion_set: &crate::body_capability::MotionSet,
+        activity: &str,
+        context: &crate::body_capability::ResolveContext,
+    ) -> crate::body_capability::MotionResolution {
+        crate::body_capability::resolve(motion_set, activity, context)
+    }
+}

@@ -1,0 +1,19 @@
+{
+  "ticket": "404A",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "scripts/export/export-gallery-index.mjs",
+    "scripts/export/lib/web-lod.mjs",
+    "scripts/engineering/check-gallery-parity.mjs",
+    "tests/seed-404a.test.js",
+    "rust/seed_core/fixtures/native/404a.json"
+  ],
+  "fileHashes": {
+    "scripts/export/export-gallery-index.mjs": "c85eb2a648b69abd63c78b6da7679d8772eb34519ddcf17ad678a8aebe6fb117",
+    "scripts/export/lib/web-lod.mjs": "2549e642e2ad8a20302e710bb3083816114704c57b1b431af0eb007d29128d14",
+    "scripts/engineering/check-gallery-parity.mjs": "c24dd978eba2c669e4c54cd709317d22cee48a442549f8ef3be1f9a502a2de54",
+    "tests/seed-404a.test.js": "accebb1a10c6d9e2dd53e4fa744baec87c5b459f3cac50c772d7b53638df299a",
+    "rust/seed_core/fixtures/native/404a.json": "17dbeb47d712d543db706e96ca3a7a93bdcb706dd07a10a3604f4240db09e350"
+  }
+}

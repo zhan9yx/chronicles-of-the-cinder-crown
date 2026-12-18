@@ -1,0 +1,77 @@
+{
+  "baselineSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "module": "combat_tactics_raid_planner_formation_308b",
+  "status": "recorded",
+  "version": 1,
+  "cases": [
+    {
+      "caseId": "blind_spot_anti_cheat_and_observation_separation",
+      "input": {
+        "hidden_target": "hidden_healer_in_blindspot",
+        "visible_target": "visible_warrior"
+      },
+      "expected": {
+        "observed_targets_count": 1,
+        "chosen_target": "visible_warrior",
+        "chosen_action": "bow_shot",
+        "excluded_blind_spot": true,
+        "blocked_blind_trap": true
+      }
+    },
+    {
+      "caseId": "broken_arm_archer_switches_move",
+      "input": {
+        "left_arm_intact": false,
+        "right_arm_intact": true,
+        "role": "Ranger"
+      },
+      "expected": {
+        "limb_fallback_triggered": true,
+        "chosen_action": "sidearm_dagger",
+        "chosen_action_kind": "MeleeStrike",
+        "bow_blocked": true
+      }
+    },
+    {
+      "caseId": "intelligence_habit_independence_and_env_trap_friendly_fire",
+      "input": {
+        "intelligence": 0.9,
+        "trap_id": "oil_barrel_01"
+      },
+      "expected": {
+        "trigger_tier": "Mastermind",
+        "trigger_order": "TriggerEnvTrap",
+        "trigger_action": "spark_oil_flask",
+        "fire_fear_tier": "Mastermind",
+        "fire_fear_order": "ChargeNearest",
+        "fire_fear_action": "bow_shot",
+        "ff_blocked": true,
+        "ff_order": "ChargeNearest"
+      }
+    },
+    {
+      "caseId": "four_squad_raid_absent_commander_player_override_and_line_of_fire",
+      "input": {
+        "squad_count": 4,
+        "seats_per_squad": 6
+      },
+      "expected": {
+        "absent_commander_active": false,
+        "absent_all_autonomous": true,
+        "present_commander_active": true,
+        "present_directives": [
+          "ProtectVip",
+          "FlankManeuver",
+          "EnvTrapSetup",
+          "RallyRegroup"
+        ],
+        "player_override_applied": true,
+        "player_override_action": "kite_step",
+        "line_of_fire_blockers": [
+          "ally_in_line"
+        ]
+      }
+    }
+  ],
+  "sha256": "e4b407e46f1c852d0598724ef34ab15b29b6b1dd0db0e4a504633c74eca83944"
+}

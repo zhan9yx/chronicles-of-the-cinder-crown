@@ -1,0 +1,17 @@
+{
+  "ticket": "402A",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "scripts/engineering/check-asset-quality-regression.mjs",
+    "scripts/export/lib/detail-metrics.mjs",
+    "tests/seed-402a.test.js",
+    "rust/seed_core/fixtures/native/402a.json"
+  ],
+  "fileHashes": {
+    "scripts/engineering/check-asset-quality-regression.mjs": "f01766bae148a9028bc7e901de606a47f947cb23595b8c10b7c11fedc45b638c",
+    "scripts/export/lib/detail-metrics.mjs": "9bb4ad5488d6553f727374f03dc94aff8329b4b9bcb833e7735084cd66f125fd",
+    "tests/seed-402a.test.js": "eb8cec7abf5a89ed36c40c48156f335aa2baca61b4ace25f5f416698688b8613",
+    "rust/seed_core/fixtures/native/402a.json": "fd49db4f43ffa1a2b566b5be97789af594302734d0da66a720dc16ff7fb2b176"
+  }
+}

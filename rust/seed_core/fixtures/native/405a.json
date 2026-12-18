@@ -1,0 +1,95 @@
+{
+  "ticket": "405A",
+  "schemaVersion": "405a.v1",
+  "sha256": "4842db43057049355dadca572f0146a49afbfd6e19907bcdc6fa4c1ceb6ee178",
+  "ok": true,
+  "passedCount": 9,
+  "totalChecks": 9,
+  "webRole": "presentation_only",
+  "physicsAuthority": "native_only",
+  "checks": [
+    {
+      "name": "web_presentation_only_boundary",
+      "ok": true,
+      "detail": {
+        "webRole": "presentation_only",
+        "physicsAuthority": "native_only",
+        "physicsSignOffAllowed": false
+      }
+    },
+    {
+      "name": "opt_in_source_url_params",
+      "ok": true,
+      "detail": {
+        "defaultSource": null,
+        "optInSource": "neutral",
+        "compareLegacy": true
+      }
+    },
+    {
+      "name": "viewer_preservation_audit",
+      "ok": true,
+      "detail": {
+        "checkedTokens": 8,
+        "missingTokens": []
+      }
+    },
+    {
+      "name": "neutral_index_load",
+      "ok": true,
+      "detail": {
+        "totalEntries": 3,
+        "eagerPackImportForbidden": true
+      }
+    },
+    {
+      "name": "host_profile_desktop",
+      "ok": true,
+      "detail": {
+        "defaultId": "la01_watchtower",
+        "secondId": "cr02_cinder_stag",
+        "returnedId": "la01_watchtower",
+        "annotationTarget": "la01_watchtower",
+        "offlineFallbackCode": "OFFLINE"
+      }
+    },
+    {
+      "name": "host_profile_mobile",
+      "ok": true,
+      "detail": {
+        "defaultId": "la01_watchtower",
+        "secondId": "cr02_cinder_stag",
+        "returnedId": "la01_watchtower",
+        "annotationTarget": "la01_watchtower",
+        "offlineFallbackCode": "OFFLINE"
+      }
+    },
+    {
+      "name": "synthetic_abort_cancellation",
+      "ok": true,
+      "detail": {
+        "abortedCleanly": true
+      }
+    },
+    {
+      "name": "idle_render_stop",
+      "ok": true,
+      "detail": {
+        "idleStaticActive": false,
+        "idlePausedActive": false
+      }
+    },
+    {
+      "name": "virtual_list_windowed_render",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "totalItems": 2700,
+        "renderedCount": 19,
+        "viewportHeightPx": 640,
+        "rowHeightPx": 58,
+        "overscan": 6
+      }
+    }
+  ]
+}

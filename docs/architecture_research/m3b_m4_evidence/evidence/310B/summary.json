@@ -1,0 +1,21 @@
+{
+  "ticket": "310B",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "godot/scenes/encounter_hud.tscn",
+    "godot/scripts/hud_controller.gd",
+    "godot/scripts/encounter_hud.gd",
+    "godot/scripts/combat_feedback.gd",
+    "godot/tests/wp_310b.gd",
+    "godot/tests/live_310b.gd"
+  ],
+  "fileHashes": {
+    "godot/scenes/encounter_hud.tscn": "3ebcd177552f2780c3e8c5e9d937234b3e8e1e3ae9e21648180673ccd53d26c6",
+    "godot/scripts/hud_controller.gd": "caf3c542a72791f6c427f952f17827dccef671ee934385890a1cd508aae2bdd5",
+    "godot/scripts/encounter_hud.gd": "d3456956b58e71057c73572516d5237825862963d837b3800b66cf6dbb4b274f",
+    "godot/scripts/combat_feedback.gd": "b7cda2ff0f4fd9bbe316be08b29255bbd2baf963b25961993c5fcad74c6a0348",
+    "godot/tests/wp_310b.gd": "9b263d9cda9dd0c83686d67ec667d781c4af4f75788b00347d97ce13539c0fe1",
+    "godot/tests/live_310b.gd": "92536ad56de946caa64892ffc0ad37f2a0efd8ea74a91904612e651419bb72ac"
+  }
+}

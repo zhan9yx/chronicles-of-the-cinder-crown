@@ -1,0 +1,19 @@
+{
+  "ticket": "401B",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "scripts/export/lib/neutral-geometry.mjs",
+    "scripts/export/lib/neutral-loader.mjs",
+    "scripts/engineering/check-neutral-packs.mjs",
+    "tests/seed-401b.test.js",
+    "rust/seed_core/fixtures/native/401b.json"
+  ],
+  "fileHashes": {
+    "scripts/export/lib/neutral-geometry.mjs": "d3d79bfe7b98984930bbded5a2a1149151cc524387f8e2c2bf237ee57bce1fec",
+    "scripts/export/lib/neutral-loader.mjs": "3ab6d9513eb7c3c560dbb361201a72ab9665d9ffb471372fdee047294e4fe198",
+    "scripts/engineering/check-neutral-packs.mjs": "169a1adc92aef73588acbd811a8b30b71be13ee5c6aa78397615fc930349ce93",
+    "tests/seed-401b.test.js": "0b18f6d133daab88e501cceb501c7722a163ad92f914c04d73e064f12dda1eb1",
+    "rust/seed_core/fixtures/native/401b.json": "8d2d5c6c0b61597ef0986c9e560062b44d4a93668ca760339aa7fc72c44ff725"
+  }
+}

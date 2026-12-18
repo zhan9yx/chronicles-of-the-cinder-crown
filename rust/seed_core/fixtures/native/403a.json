@@ -1,0 +1,64 @@
+{
+  "ticket": "403A",
+  "baselineSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "module": "bake-catalog+build-cache+atomic-publish",
+  "source": "scripts/export/bake-catalog.mjs",
+  "version": 1,
+  "status": "verified",
+  "cases": [
+    {
+      "name": "cold_bake_memory_bounded",
+      "concurrencyLimit": 3,
+      "totalAssets": 4,
+      "rebakedCount": 4,
+      "rootIndexDigest": "9ef83a1bca522235bf4c92862f5f18fec733883155457c118c24bbceae49ea57"
+    },
+    {
+      "name": "warm_zero_change_rebake_zero",
+      "rebakedCount": 0,
+      "cacheHits": 4,
+      "digestMatchesCold": true
+    },
+    {
+      "name": "shared_material_reverse_closure_only",
+      "changedMaterial": "mat_oak_timber",
+      "expectedClosure": [
+        "asset_oak_chair",
+        "asset_tavern_hall"
+      ],
+      "actualRebakedIds": [
+        "asset_oak_chair",
+        "asset_tavern_hall"
+      ],
+      "cacheHitIds": [
+        "asset_iron_anvil",
+        "asset_stone_well"
+      ]
+    },
+    {
+      "name": "corrupt_cache_eviction_and_digest_parity",
+      "corruptEvictions": 1,
+      "rebakedCount": 1,
+      "digestMatchesV2": true
+    },
+    {
+      "name": "interrupted_and_resumed_bake_parity",
+      "interruptedFlag": true,
+      "processedBeforeInterrupt": 2,
+      "resumedCount": 2,
+      "digestMatchesV2": true
+    },
+    {
+      "name": "insufficient_disk_preserves_previous_root_index",
+      "errorCode": "INSUFFICIENT_DISK_SPACE",
+      "previousDigestPreserved": true
+    },
+    {
+      "name": "orphan_manifest_cleanup",
+      "keptCount": 1,
+      "removedOrphansCount": 1,
+      "activeManifestPreserved": true
+    }
+  ],
+  "sha256": "9b089f3f92c814fa05c40eaec4c3a0bbb6e0c1a26d5ef11a274c3e87edb29e44"
+}

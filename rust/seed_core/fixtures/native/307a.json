@@ -1,0 +1,541 @@
+{
+  "baselineSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "module": "quest_story_graph_307a",
+  "source": "src/content/quest_packs/seed_*.js + src/domain/quests/seed/{QuestDiscovery,QuestTopology,SeedQuestSchema,WorldSeedQuestDirector}.js",
+  "version": 1,
+  "status": "recorded",
+  "generatedAt": "2026-12-18",
+  "layers": [
+    "quest",
+    "series",
+    "arc",
+    "storyline"
+  ],
+  "discoveryTriggerIds": [
+    "board_notice",
+    "rumor_overhear",
+    "npc_hail",
+    "object_inspect",
+    "ambush_encounter",
+    "environmental_event",
+    "hidden_unique_trigger",
+    "courier_followup"
+  ],
+  "realPackSummary": {
+    "packFiles": [
+      "seed_artisan_guilds_pack10.js",
+      "seed_caravan_routes_pack09.js",
+      "seed_dawncrest_court_pack03.js",
+      "seed_deepwell_surface_pack08.js",
+      "seed_followup_echoes_pack11.js",
+      "seed_freeport_harbor_pack02.js",
+      "seed_frostgate_watch_pack06.js",
+      "seed_ironvein_forge_pack05.js",
+      "seed_unique_scenarios_pack01.js",
+      "seed_v3_exemplars_pack12.js",
+      "seed_whitebirch_grove_pack04.js",
+      "seed_wilderness_luck_pack07.js"
+    ],
+    "packCount": 12,
+    "questCount": 49,
+    "seriesIds": [
+      "grey_reef"
+    ],
+    "worldQuestRefCount": 22,
+    "customAssetRequests": [
+      {
+        "assetId": "qst_splitjaw_overturned_cart",
+        "targetPackId": "pack_c12_quest_bespoke_props",
+        "fallbackAssetId": "c6_mnt_merchant_four_wheel_wagon",
+        "fallbackPackId": "pack_c6_wow_mounts_caravans_companions"
+      },
+      {
+        "assetId": "qst_white_falcon_dry_hold",
+        "targetPackId": "pack_c12_quest_bespoke_props",
+        "fallbackAssetId": "c8_str_sloped_cellar_hatch",
+        "fallbackPackId": "pack_c8_living_town_streets_and_squares"
+      }
+    ],
+    "compiledDigest": "3552b38bca126f6b2540b796d02fb53f5290c1343f22049f7fe092b0f4cafe4c",
+    "topoOrder": [
+      "ag_cloak_has_three_sleeves",
+      "ag_east_sea_celadon_crack",
+      "ag_lute_hummed_at_bid",
+      "ag_potion_turned_square",
+      "cv_empty_jars_weigh_more",
+      "cv_ferry_plank_auction",
+      "cv_pepper_or_firewood",
+      "cv_yak_signed_receipt",
+      "dc_carriage_double_crest",
+      "dc_gargoyle_faces_in",
+      "dc_missing_pendulum_bite",
+      "dc_scrub_statue_boots",
+      "dw_boots_for_floor_twenty",
+      "dw_plumb_bob_wont_sink",
+      "dw_wind_blows_upward",
+      "fg_empty_saddle_returns",
+      "fg_pick_bootprints_in_snow",
+      "fg_soup_froze_on_ladle",
+      "fg_third_beacon_blue",
+      "fp_corked_tide_chart",
+      "fp_fog_bell_halfbeat",
+      "fp_gull_fake_coin",
+      "fp_seventh_mooring",
+      "grey_reef_manifest",
+      "iv_bellows_cough_harmonics",
+      "iv_cold_anvil_sweat",
+      "iv_dragoncrystal_table_shim",
+      "iv_follow_squirrel_vein",
+      "left_stamp",
+      "milk_tooth",
+      "north_cut",
+      "royal_witness",
+      "salt_notches",
+      "splitjaw_contract",
+      "wb_bridge_wont_uncurl",
+      "wb_moss_antler_crown",
+      "wb_owl_stole_tuning_fork",
+      "wb_silent_cicada_ring",
+      "wet_flour",
+      "wl_anvil_under_waterfall",
+      "wl_camp_already_lit",
+      "wl_chest_walked_first",
+      "wl_crab_wearing_crown",
+      "fe_fawn_stole_blanket",
+      "fe_pearl_boats_jammed",
+      "fe_short_wick_lantern",
+      "fe_sluice_sings_offkey",
+      "reef_warrant",
+      "reef_white_wake"
+    ]
+  },
+  "chain12Summary": {
+    "questCount": 12,
+    "seriesCount": 2,
+    "arcCount": 3,
+    "storylineCount": 1,
+    "generatorTemplateCount": 1,
+    "maxChainDepth": 11,
+    "topoOrder": [
+      "q01_harbor_ledger",
+      "q04_gully_wagon",
+      "q02_quay_rumor",
+      "q03_customs_seal",
+      "q05_road_ambush",
+      "q06_ash_storm_sluice",
+      "q07_sunken_chronograph",
+      "q08_courier_summons",
+      "q09_deepforge_valve",
+      "q10_echo_wax_testimony",
+      "q11_beacon_ignition",
+      "q12_cinder_crown_oath"
+    ],
+    "contentDigest": "13cb380304c9d9725cfcaae3178eed631d1fe3dda251892dde63215c9e367def",
+    "traceEventCount": 46,
+    "finalState": {
+      "trackedQuestId": null,
+      "emittedHooks": [
+        "hook_ambush_broken",
+        "hook_chronograph_lit",
+        "hook_customs_cleared",
+        "hook_gate_open",
+        "hook_harbor_sealed",
+        "hook_sluice_flooded"
+      ],
+      "claimedRewards": [
+        "rew_q01_audit",
+        "rew_q02_traced",
+        "rew_q03_seized",
+        "rew_q04_saved",
+        "rew_q05_captured",
+        "rew_q06_held",
+        "rew_q07_unsealed",
+        "rew_q08_answered",
+        "rew_q09_vented",
+        "rew_q10_truth",
+        "rew_q11_lit",
+        "rew_q12_crowned"
+      ],
+      "claimedUniqueQuests": [
+        "q07_sunken_chronograph",
+        "q12_cinder_crown_oath"
+      ],
+      "unlockedFlags": [
+        "flag_q01_end_audit",
+        "flag_q02_end_traced",
+        "flag_q03_end_seized",
+        "flag_q04_end_saved",
+        "flag_q05_end_captured",
+        "flag_q06_end_held",
+        "flag_q07_end_unsealed",
+        "flag_q08_end_answered",
+        "flag_q09_end_vented",
+        "flag_q10_end_truth",
+        "flag_q11_end_lit",
+        "flag_q12_end_crowned"
+      ],
+      "factionRepDeltas": {
+        "kingdom_morningstar": 24
+      },
+      "priceDeltasBps": {},
+      "outcomes": {
+        "q01_harbor_ledger": {
+          "questId": "q01_harbor_ledger",
+          "endingId": "q01_end_audit",
+          "completedTick": 20,
+          "hook": "hook_harbor_sealed"
+        },
+        "q02_quay_rumor": {
+          "questId": "q02_quay_rumor",
+          "endingId": "q02_end_traced",
+          "completedTick": 25,
+          "hook": null
+        },
+        "q03_customs_seal": {
+          "questId": "q03_customs_seal",
+          "endingId": "q03_end_seized",
+          "completedTick": 29,
+          "hook": "hook_customs_cleared"
+        },
+        "q04_gully_wagon": {
+          "questId": "q04_gully_wagon",
+          "endingId": "q04_end_saved",
+          "completedTick": 33,
+          "hook": null
+        },
+        "q05_road_ambush": {
+          "questId": "q05_road_ambush",
+          "endingId": "q05_end_captured",
+          "completedTick": 36,
+          "hook": "hook_ambush_broken"
+        },
+        "q06_ash_storm_sluice": {
+          "questId": "q06_ash_storm_sluice",
+          "endingId": "q06_end_held",
+          "completedTick": 40,
+          "hook": "hook_sluice_flooded"
+        },
+        "q07_sunken_chronograph": {
+          "questId": "q07_sunken_chronograph",
+          "endingId": "q07_end_unsealed",
+          "completedTick": 43,
+          "hook": "hook_chronograph_lit"
+        },
+        "q08_courier_summons": {
+          "questId": "q08_courier_summons",
+          "endingId": "q08_end_answered",
+          "completedTick": 47,
+          "hook": null
+        },
+        "q09_deepforge_valve": {
+          "questId": "q09_deepforge_valve",
+          "endingId": "q09_end_vented",
+          "completedTick": 51,
+          "hook": null
+        },
+        "q10_echo_wax_testimony": {
+          "questId": "q10_echo_wax_testimony",
+          "endingId": "q10_end_truth",
+          "completedTick": 55,
+          "hook": null
+        },
+        "q11_beacon_ignition": {
+          "questId": "q11_beacon_ignition",
+          "endingId": "q11_end_lit",
+          "completedTick": 58,
+          "hook": "hook_gate_open"
+        },
+        "q12_cinder_crown_oath": {
+          "questId": "q12_cinder_crown_oath",
+          "endingId": "q12_end_crowned",
+          "completedTick": 61,
+          "hook": null
+        }
+      }
+    }
+  },
+  "negativeVectors": {
+    "sameTickDeadline": {
+      "expectedError": "DeadlineExpired",
+      "questId": "q06_ash_storm_sluice",
+      "discoverTick": 100,
+      "deadlineTick": 112,
+      "attemptCompleteTick": 112
+    },
+    "missingQuestAsset": {
+      "expectedError": "MissingQuestAsset",
+      "missingAssetId": "qst_white_falcon_dry_hold",
+      "requireBespokeAssets": true
+    },
+    "deadEndStage": {
+      "expectedError": "DeadEndStage",
+      "topology": {
+        "quests": [
+          {
+            "id": "q_dead_end",
+            "titleZh": "死路反例任务",
+            "layer": "quest",
+            "origin": "fixed_authored",
+            "discovery": {
+              "mode": "board_notice",
+              "initialStatus": "offered",
+              "guidanceMode": "exact_anchor",
+              "canDecline": true,
+              "reofferHours": null
+            },
+            "cooldownHours": 0,
+            "minDelayHours": 0,
+            "repeatable": false,
+            "allocationCap": 1,
+            "scarceUnique": false,
+            "afterHook": null,
+            "prereqQuests": [],
+            "prereqEndings": [],
+            "startStage": "s_start",
+            "stages": [
+              {
+                "id": "s_start",
+                "kind": "choice",
+                "nextStages": [
+                  "s_trap",
+                  "s_end"
+                ],
+                "rewardId": null,
+                "spawnFollowupHook": null,
+                "factionId": null,
+                "factionDelta": 0,
+                "unlockFlag": null
+              },
+              {
+                "id": "s_trap",
+                "kind": "investigation",
+                "nextStages": [],
+                "rewardId": null,
+                "spawnFollowupHook": null,
+                "factionId": null,
+                "factionDelta": 0,
+                "unlockFlag": null
+              },
+              {
+                "id": "s_end",
+                "kind": "ending",
+                "nextStages": [],
+                "rewardId": "rew_ok",
+                "spawnFollowupHook": null,
+                "factionId": null,
+                "factionDelta": 0,
+                "unlockFlag": null
+              }
+            ],
+            "declaredRewards": [
+              "rew_ok"
+            ],
+            "customAssetRequests": [],
+            "timeLimit": null
+          }
+        ]
+      }
+    },
+    "dependencyCycle": {
+      "expectedError": "DependencyCycle",
+      "topology": {
+        "quests": [
+          {
+            "id": "q_cyc_a",
+            "titleZh": "循环前置甲",
+            "layer": "quest",
+            "origin": "fixed_authored",
+            "discovery": {
+              "mode": "board_notice",
+              "initialStatus": "offered",
+              "guidanceMode": "exact_anchor",
+              "canDecline": true,
+              "reofferHours": null
+            },
+            "cooldownHours": 0,
+            "minDelayHours": 0,
+            "repeatable": false,
+            "allocationCap": 1,
+            "scarceUnique": false,
+            "afterHook": null,
+            "prereqQuests": [
+              "q_cyc_b"
+            ],
+            "prereqEndings": [],
+            "startStage": "a_start",
+            "stages": [
+              {
+                "id": "a_start",
+                "kind": "dialogue",
+                "nextStages": [
+                  "a_end"
+                ],
+                "rewardId": null,
+                "spawnFollowupHook": null,
+                "factionId": null,
+                "factionDelta": 0,
+                "unlockFlag": null
+              },
+              {
+                "id": "a_end",
+                "kind": "ending",
+                "nextStages": [],
+                "rewardId": "rew_a",
+                "spawnFollowupHook": null,
+                "factionId": null,
+                "factionDelta": 0,
+                "unlockFlag": null
+              }
+            ],
+            "declaredRewards": [
+              "rew_a"
+            ],
+            "customAssetRequests": [],
+            "timeLimit": null
+          },
+          {
+            "id": "q_cyc_b",
+            "titleZh": "循环前置乙",
+            "layer": "quest",
+            "origin": "fixed_authored",
+            "discovery": {
+              "mode": "npc_hail",
+              "initialStatus": "offered",
+              "guidanceMode": "region_hint",
+              "canDecline": true,
+              "reofferHours": null
+            },
+            "cooldownHours": 0,
+            "minDelayHours": 0,
+            "repeatable": false,
+            "allocationCap": 1,
+            "scarceUnique": false,
+            "afterHook": null,
+            "prereqQuests": [
+              "q_cyc_a"
+            ],
+            "prereqEndings": [],
+            "startStage": "b_start",
+            "stages": [
+              {
+                "id": "b_start",
+                "kind": "dialogue",
+                "nextStages": [
+                  "b_end"
+                ],
+                "rewardId": null,
+                "spawnFollowupHook": null,
+                "factionId": null,
+                "factionDelta": 0,
+                "unlockFlag": null
+              },
+              {
+                "id": "b_end",
+                "kind": "ending",
+                "nextStages": [],
+                "rewardId": "rew_b",
+                "spawnFollowupHook": null,
+                "factionId": null,
+                "factionDelta": 0,
+                "unlockFlag": null
+              }
+            ],
+            "declaredRewards": [
+              "rew_b"
+            ],
+            "customAssetRequests": [],
+            "timeLimit": null
+          }
+        ]
+      }
+    },
+    "duplicateRewardClaim": {
+      "expectedError": "DuplicateRewardClaim",
+      "questId": "q01_harbor_ledger",
+      "rewardId": "rew_q01_audit"
+    },
+    "invalidDiscoveryTrigger": {
+      "expectedError": "InvalidDiscoveryPolicy",
+      "badTrigger": "unregistered_trigger_id"
+    }
+  },
+  "cases": [
+    {
+      "caseId": "real_packs_enumeration_49",
+      "input": {
+        "packCount": 12,
+        "requireBespokeAssets": true
+      },
+      "expected": {
+        "questCount": 49,
+        "seriesCount": 1,
+        "customAssetRequestCount": 2,
+        "contentDigest": "3552b38bca126f6b2540b796d02fb53f5290c1343f22049f7fe092b0f4cafe4c"
+      }
+    },
+    {
+      "caseId": "chain_12_reachable_and_or",
+      "input": {
+        "questCount": 12,
+        "layers": [
+          "quest",
+          "series",
+          "arc",
+          "storyline"
+        ]
+      },
+      "expected": {
+        "maxChainDepth": 11,
+        "completedCount": 12,
+        "claimedRewardCount": 12,
+        "contentDigest": "13cb380304c9d9725cfcaae3178eed631d1fe3dda251892dde63215c9e367def"
+      }
+    },
+    {
+      "caseId": "same_tick_deadline_reject",
+      "input": {
+        "expectedError": "DeadlineExpired",
+        "questId": "q06_ash_storm_sluice",
+        "discoverTick": 100,
+        "deadlineTick": 112,
+        "attemptCompleteTick": 112
+      },
+      "expected": {
+        "errorCode": "DeadlineExpired",
+        "resultingStatus": "expired"
+      }
+    },
+    {
+      "caseId": "missing_bespoke_asset_reject",
+      "input": {
+        "expectedError": "MissingQuestAsset",
+        "missingAssetId": "qst_white_falcon_dry_hold",
+        "requireBespokeAssets": true
+      },
+      "expected": {
+        "errorCode": "MissingQuestAsset"
+      }
+    },
+    {
+      "caseId": "dead_end_stage_reject",
+      "input": {
+        "questId": "q_dead_end"
+      },
+      "expected": {
+        "errorCode": "DeadEndStage"
+      }
+    },
+    {
+      "caseId": "duplicate_reward_claim_reject",
+      "input": {
+        "expectedError": "DuplicateRewardClaim",
+        "questId": "q01_harbor_ledger",
+        "rewardId": "rew_q01_audit"
+      },
+      "expected": {
+        "errorCode": "DuplicateRewardClaim"
+      }
+    }
+  ],
+  "sha256": "afb5ac6359177867153230cfe34c00beb71a91b9a3805068c2b6379007951f60"
+}

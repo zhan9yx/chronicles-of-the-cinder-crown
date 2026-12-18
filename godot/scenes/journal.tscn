@@ -1,0 +1,122 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/journal.gd" id="1_journal"]
+[ext_resource type="Script" path="res://scripts/dialogue_view.gd" id="2_dialogue_view"]
+[ext_resource type="Script" path="res://scripts/life_panels.gd" id="3_life_panels"]
+
+[node name="Journal" type="CanvasLayer"]
+layer = 12
+script = ExtResource("1_journal")
+
+[node name="RootControl" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="JournalPanel" type="PanelContainer" parent="RootControl"]
+layout_mode = 1
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 460.0
+offset_bottom = 520.0
+
+[node name="JournalVBox" type="VBoxContainer" parent="RootControl/JournalPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="HeaderLabel" type="Label" parent="RootControl/JournalPanel/JournalVBox"]
+layout_mode = 2
+text = "传闻线索"
+
+[node name="TrackedLabel" type="Label" parent="RootControl/JournalPanel/JournalVBox"]
+layout_mode = 2
+text = "未追踪"
+
+[node name="ActionRow" type="HBoxContainer" parent="RootControl/JournalPanel/JournalVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="AcceptButton" type="Button" parent="RootControl/JournalPanel/JournalVBox/ActionRow"]
+layout_mode = 2
+text = "接受委托"
+
+[node name="DeclineButton" type="Button" parent="RootControl/JournalPanel/JournalVBox/ActionRow"]
+layout_mode = 2
+text = "婉拒"
+
+[node name="TrackButton" type="Button" parent="RootControl/JournalPanel/JournalVBox/ActionRow"]
+layout_mode = 2
+text = "置顶追踪"
+
+[node name="DialogueView" type="Control" parent="RootControl"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 20.0
+offset_top = -180.0
+offset_right = -20.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 0
+script = ExtResource("2_dialogue_view")
+
+[node name="DialogueVBox" type="VBoxContainer" parent="RootControl/DialogueView"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 4
+
+[node name="SpeakerLabel" type="Label" parent="RootControl/DialogueView/DialogueVBox"]
+layout_mode = 2
+text = "说话人 [规则对白]"
+
+[node name="LineLabel" type="Label" parent="RootControl/DialogueView/DialogueVBox"]
+layout_mode = 2
+text = "集市今日风大，请先看清货单。"
+autowrap_mode = 3
+
+[node name="ChoicesRow" type="HBoxContainer" parent="RootControl/DialogueView/DialogueVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LifePanels" type="Control" parent="RootControl"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -460.0
+offset_top = 20.0
+offset_right = -20.0
+offset_bottom = 520.0
+grow_horizontal = 0
+script = ExtResource("3_life_panels")
+
+[node name="LifeVBox" type="VBoxContainer" parent="RootControl/LifePanels"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 6
+
+[node name="PanelHeaderLabel" type="Label" parent="RootControl/LifePanels/LifeVBox"]
+layout_mode = 2
+text = "职业与技艺 (rev 0)"
+
+[node name="ReceiptSummaryLabel" type="Label" parent="RootControl/LifePanels/LifeVBox"]
+layout_mode = 2
+text = "Receipt: none"
+
+[node name="TabRow" type="HBoxContainer" parent="RootControl/LifePanels/LifeVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6

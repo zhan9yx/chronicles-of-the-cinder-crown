@@ -1,0 +1,23 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/playthrough.gd" id="1_playthrough"]
+[ext_resource type="Script" path="res://scripts/access_options.gd" id="2_access"]
+[ext_resource type="Script" path="res://scripts/seed_game.gd" id="3_seed_game"]
+
+[node name="CampaignCheck" type="Node"]
+script = ExtResource("1_playthrough")
+
+[node name="SeedGame" type="Node" parent="."]
+script = ExtResource("3_seed_game")
+
+[node name="AccessOptions" type="Node" parent="."]
+script = ExtResource("2_access")
+
+[node name="CheckHudLayer" type="CanvasLayer" parent="."]
+
+[node name="StatusLabel" type="Label" parent="CheckHudLayer"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 520.0
+offset_bottom = 48.0
+text = "Campaign Check Ready"

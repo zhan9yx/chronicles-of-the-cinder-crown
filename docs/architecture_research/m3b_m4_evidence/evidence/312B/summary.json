@@ -1,0 +1,27 @@
+{
+  "ticket": "312B",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "godot/scripts/creature_animator.gd",
+    "godot/scripts/skeleton_pose.gd",
+    "godot/scripts/contact_ik.gd",
+    "godot/scripts/facial_channels.gd",
+    "godot/shaders/voxel_atlas.gdshader",
+    "godot/shaders/seed_surface.gdshader",
+    "scripts/export/lib/asset-manifest.mjs",
+    "godot/tests/wp_312b.gd",
+    "godot/tests/live_312b.gd"
+  ],
+  "fileHashes": {
+    "godot/scripts/creature_animator.gd": "df9a7ff7948c6a86338a7f37454a987c3dfa15d4c394d0b8739e55fbf55a9799",
+    "godot/scripts/skeleton_pose.gd": "e8f4a415a8a5781c84884253ae4b5fdf3134bdcae4515c341a84f49444704d11",
+    "godot/scripts/contact_ik.gd": "8586c8cf7a5cfa31ea6dd4e903684b0180f60a31e3005a29784be7082ec84142",
+    "godot/scripts/facial_channels.gd": "f9ea288ee0dad36727bb0ddcafeeb9649dcc74c2dfde29619085d7e88ef5e710",
+    "godot/shaders/voxel_atlas.gdshader": "b59c994c6077003b9534d66f22d7dbd4e7a15de00f35215f80db2afb4b56823c",
+    "godot/shaders/seed_surface.gdshader": "1aec91fcbe0313b7bd99da7ac5de9b2f7f0b2fb5cbf852bfad1028d7eb929622",
+    "scripts/export/lib/asset-manifest.mjs": "0c741602db530378825ee3ecdbef99d759c764e765a5b200ebb89b319bbb4b40",
+    "godot/tests/wp_312b.gd": "de5a1135263b40fc0682767d5c71a9defd1a0d08d924425b7d8720dc81622b04",
+    "godot/tests/live_312b.gd": "bb213c3ec28ed32450b01607b70c5f40eb4f5e0b86b782d3fac7c21aee0ddf23"
+  }
+}

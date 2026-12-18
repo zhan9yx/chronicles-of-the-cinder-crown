@@ -1,0 +1,47 @@
+{
+  "ticket": "408B",
+  "module": "megacity_hlod_skyline_408b",
+  "baseline_sha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "pilot_city": {
+    "cityId": "pilot_port_hydro_megacity",
+    "ok": true,
+    "lod0Preserved": true,
+    "visibilityCellCount": 6,
+    "staticClusterCount": 6,
+    "dynamicGroupCount": 7,
+    "skylineProxyCount": 20,
+    "uniqueInteractiveIdentityCount": 20,
+    "viewConeCount": 7,
+    "l01ArchVoidPreserved": true,
+    "l01WindowBandCount": 4,
+    "distributions": {
+      "silhouetteErrorPct": {
+        "count": 20,
+        "min": 0,
+        "median": 0,
+        "p95": 0,
+        "max": 0,
+        "total": 0
+      },
+      "proxyBytes": {
+        "count": 20,
+        "min": 7038,
+        "median": 9821,
+        "p95": 14582,
+        "max": 15134,
+        "total": 211922
+      }
+    }
+  },
+  "negative_guards": {
+    "duplicate_identity_ok": false,
+    "duplicate_identity_codes": [
+      "DUPLICATE_INTERACTIVE_IDENTITY"
+    ],
+    "degraded_silhouette_ok": false,
+    "degraded_silhouette_negative_space": false,
+    "blocked_v1_visible": false,
+    "blocked_v1_occluder": "injected_blocker_wall"
+  },
+  "sha256": "6a69d38df96dbb0fd5e40af4c40fa093cd0ed7d74d630f7f6c088633c1049cd6"
+}

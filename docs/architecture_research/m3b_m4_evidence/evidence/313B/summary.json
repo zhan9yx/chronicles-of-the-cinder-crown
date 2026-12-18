@@ -1,0 +1,21 @@
+{
+  "ticket": "313B",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "godot/scenes/journal.tscn",
+    "godot/scripts/journal.gd",
+    "godot/scripts/dialogue_view.gd",
+    "godot/scripts/life_panels.gd",
+    "godot/tests/wp_313b.gd",
+    "godot/tests/live_313b.gd"
+  ],
+  "fileHashes": {
+    "godot/scenes/journal.tscn": "630179d60301999f710cccb3f26b1c70679bbef772a506e62395892e29016aa0",
+    "godot/scripts/journal.gd": "54626aba86454abd1e203a5a9f866a3a3652d09105e5a66f19dfd590032c0000",
+    "godot/scripts/dialogue_view.gd": "4e51750309078d9c252f8076c0f96dfeb26e6a76165e5b5aac6c9e5b9962cd07",
+    "godot/scripts/life_panels.gd": "0f88586bdb343cf3364505f5afd78b32f208ebb60943607721a8c0b63fca57dd",
+    "godot/tests/wp_313b.gd": "185d3d325b64e3ddf1c5a24a06ca7c1faee3f5738f913697dfbc73ee1eb9c99d",
+    "godot/tests/live_313b.gd": "bc0c5633a455b2566661b290dd5ea9548ddbf51fdff6b66cf0d87a62441af3d4"
+  }
+}

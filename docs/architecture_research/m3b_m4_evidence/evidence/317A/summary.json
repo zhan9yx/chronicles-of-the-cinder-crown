@@ -1,0 +1,21 @@
+{
+  "ticket": "317A",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "rust/seed_core/src/region_transfer.rs",
+    "rust/seed_core/src/world_checkpoint.rs",
+    "rust/seed_core/src/sim_log.rs",
+    "rust/seed_core/tests/wp_317a.rs",
+    "tests/seed-317a.test.js",
+    "rust/seed_core/fixtures/native/317a.json"
+  ],
+  "fileHashes": {
+    "rust/seed_core/src/region_transfer.rs": "687451d8121671b9bc3e7effadfdb47acce7bcf88fd89ba0fe7b6c1efb96ed95",
+    "rust/seed_core/src/world_checkpoint.rs": "229e904d14102f4c6553f8121dc1d6899a3e4d13b2b4e864415be22955708f48",
+    "rust/seed_core/src/sim_log.rs": "68a206740bd3461b6974f51438c68dbe0632311d7d93012aed4d9d13656c0a7b",
+    "rust/seed_core/tests/wp_317a.rs": "450be7a79125a406a1c4fcc9980eba0e1533e0705a3c84abeac409e33f17387e",
+    "tests/seed-317a.test.js": "a9a8676331a4c2fd71d96870181f0555314d191f2d79e9c8fca9590f68ec61c0",
+    "rust/seed_core/fixtures/native/317a.json": "872fb2eee96a578a0af949e5079326bf7d91218aaa1cf5c38074a17faa2fd70a"
+  }
+}

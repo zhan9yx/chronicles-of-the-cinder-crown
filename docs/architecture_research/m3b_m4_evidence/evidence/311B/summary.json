@@ -1,0 +1,23 @@
+{
+  "ticket": "311B",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "rust/seed_core/src/action_vocab.rs",
+    "rust/seed_core/src/body_capability.rs",
+    "scripts/export/export-motion.mjs",
+    "scripts/export/lib/motion-contract.mjs",
+    "rust/seed_core/tests/wp_311b.rs",
+    "tests/seed-311b.test.js",
+    "rust/seed_core/fixtures/native/311b.json"
+  ],
+  "fileHashes": {
+    "rust/seed_core/src/action_vocab.rs": "b5b329aa969703cb8c41443b3d8f29036950bb754466e93e4f40af6fb8a1b483",
+    "rust/seed_core/src/body_capability.rs": "9d087ad73151b2d11a68bc775c45244ed6af33c7a0f509ed70cb2d38142a5f5a",
+    "scripts/export/export-motion.mjs": "771ebaa9cb7658457415b63e049d246612c44e0d818c0582a028dcfe9be44810",
+    "scripts/export/lib/motion-contract.mjs": "6dd729ef7897ff8908b20d117adc8a5c55ea5afb02696fc02379f523aa05f491",
+    "rust/seed_core/tests/wp_311b.rs": "bab37921f17dc540be32182637242f89e38d728e63229c808dfb3dc9484d2236",
+    "tests/seed-311b.test.js": "c6583372d020654985ceb8ef0dad2e963a7db9804ee60e7e3b7c83b6a91e0316",
+    "rust/seed_core/fixtures/native/311b.json": "b6f5a3e15c88cc8915c60045386c62df9d9964f6a7708b61508507b8174b16c2"
+  }
+}

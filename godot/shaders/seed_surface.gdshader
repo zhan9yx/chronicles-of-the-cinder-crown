@@ -36,6 +36,12 @@ uniform float eye_night_glow : hint_range(0.0, 2.0) = 0.0;
 uniform float eye_catchlight_gain : hint_range(0.0, 1.5) = 0.92;
 uniform vec4 skin_subsurface_color : source_color = vec4(0.86, 0.42, 0.30, 1.0);
 
+// Ticket 312B Option B recessed micro-voxel eye + hard-edged integer-stepped sliding eyelid shutter.
+uniform int eye_shutter_steps : hint_range(1, 8) = 4;
+uniform int eye_shutter_step : hint_range(0, 8) = 0;
+uniform float eye_recess_depth_vox : hint_range(0.0, 4.0) = 1.0;
+uniform vec4 eye_mood_tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+
 // RTX 30-series runtime quality tier: 0=Low, 1=Medium, 2=High, 3=Ultra.
 uniform int quality_tier : hint_range(0, 3) = 2;
 
@@ -187,11 +193,16 @@ void fragment() {
 
 	// 6. Semantic material specializations (aligned with semantic_material_table.json & voxel_atlas.gdshader).
 	if (semantic_material_id == 30) {
-		// ID 30: eye_cornea - wet dual-glint clearcoat, pupil dilation, nocturnal eyeshine, eyelid blink.
-		float blink = clamp(eye_blink_closed, 0.0, 1.0);
+		// ID 30: Option B recessed micro-voxel eye + hard-edged integer-stepped sliding shutter.
+		float steps_f = float(max(eye_shutter_steps, 1));
+		float quantized_blink = (eye_shutter_step > 0)
+			? clamp(float(eye_shutter_step) / steps_f, 0.0, 1.0)
+			: floor(clamp(eye_blink_closed, 0.0, 1.0) * steps_f + 0.5) / steps_f;
+		float blink = quantized_blink;
 		float dil = clamp(eye_pupil_dilation, 0.0, 1.0);
 		float pupil_darken = mix(1.0, 0.42, dil);
-		vec3 live_eye = albedo * eye_tint_color.rgb * pupil_darken;
+		float socket_cavity_ao = clamp(1.0 - clamp(eye_recess_depth_vox, 0.0, 4.0) * 0.06, 0.76, 1.0);
+		vec3 live_eye = albedo * eye_tint_color.rgb * eye_mood_tint.rgb * pupil_darken * socket_cavity_ao;
 
 		float primary_glint = pow(ndotv, 18.0) * 0.45 * clamp(eye_catchlight_gain, 0.0, 1.5);
 		float secondary_glint = 0.0;
@@ -208,7 +219,7 @@ void fragment() {
 			clearcoat_val = mix(0.95, 0.0, blink);
 			clearcoat_rough = 0.04;
 		}
-		emission += eye_tint_color.rgb * max(eye_night_glow, 0.0) * (1.0 - blink);
+		emission += eye_tint_color.rgb * eye_mood_tint.rgb * max(eye_night_glow, 0.0) * (1.0 - blink);
 	} else if (semantic_material_id == 31) {
 		// ID 31: eyelid_skin - softer organic wrap roughness.
 		rough = clamp(mix(rough, 0.68, 0.5), 0.38, 0.85);

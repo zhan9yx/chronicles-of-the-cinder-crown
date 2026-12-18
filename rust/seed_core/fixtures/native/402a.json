@@ -1,0 +1,66 @@
+{
+  "ticket": "402A",
+  "schemaVersion": 1,
+  "measureVersion": "402a.v1",
+  "cases": {
+    "sharedArrayParentChild": {
+      "uniqueBuffers": 1,
+      "uniqueVertices": 3,
+      "instanceCount": 2,
+      "instancedVertices": 6,
+      "transformedBoundsMaxX": 5
+    },
+    "duplicateWrapperSameNode": {
+      "uniqueBuffers": 1,
+      "uniqueVertices": 3,
+      "instanceCount": 1
+    },
+    "twoRealInstances": {
+      "uniqueBuffers": 1,
+      "uniqueVertices": 3,
+      "instanceCount": 2,
+      "instancedVertices": 6,
+      "transformedBoundsSizeX": 11
+    },
+    "bufferSlices": {
+      "uniqueBuffers": 2,
+      "uniqueVertices": 6,
+      "distinctByteOffsets": [0, 36]
+    },
+    "indexedReuseCube": {
+      "uniqueBuffers": 1,
+      "uniqueVertices": 8,
+      "uniqueIndices": 36,
+      "uniqueTriangles": 12,
+      "indexReuseRatio": 4.5
+    },
+    "hangingDoor": {
+      "floating": false,
+      "groundPenetration": false,
+      "movableNegativeLocalYCount": 1,
+      "movableNegativeLocalYIgnored": true,
+      "staticMinY": 0
+    },
+    "trueGroundPenetration": {
+      "groundPenetration": true,
+      "penetrationDepth": 0.35
+    },
+    "legacyVsAtlas": {
+      "legacyMode": "legacy",
+      "atlasMode": "atlas",
+      "hybridMode": "hybrid",
+      "atlasUniqueColors": 4
+    },
+    "colorBandingLoss": {
+      "expectedLegacyError": "color_banding_loss",
+      "expectedDetailVerdict": "blocked"
+    },
+    "coarseningMaskedByVertexReduction": {
+      "expectedLegacyErrors": [
+        "voxel_coarsened",
+        "coarsening_masked_by_vertex_reduction"
+      ],
+      "expectedDetailVerdict": "blocked"
+    }
+  }
+}

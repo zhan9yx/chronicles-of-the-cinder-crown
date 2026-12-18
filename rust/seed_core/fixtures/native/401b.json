@@ -1,0 +1,92 @@
+{
+  "ticket": "401B",
+  "base_sha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "schema_version": "neutral_geometry_check_v1",
+  "allowlist_total": 105,
+  "allowlist_namespace_count": 3,
+  "allowlist_math_only_count": 102,
+  "zero_three_source_claimed": false,
+  "exact_three_mastercraft_match": true,
+  "mastercraft_surfaces": [
+    {
+      "path": "src/content/packs/buildings_civic/grand_freeport_landmarks/mastercraftPart1.js",
+      "usedSymbols": [
+        "BufferAttribute",
+        "BufferGeometry"
+      ],
+      "unsupportedSymbols": [],
+      "ok": true
+    },
+    {
+      "path": "src/content/packs/buildings_civic/mastercraftPart1.js",
+      "usedSymbols": [
+        "BufferAttribute",
+        "BufferGeometry"
+      ],
+      "unsupportedSymbols": [],
+      "ok": true
+    },
+    {
+      "path": "src/content/packs/settlement_layouts/mastercraftPart1.js",
+      "usedSymbols": [
+        "BufferAttribute",
+        "BufferGeometry"
+      ],
+      "unsupportedSymbols": [],
+      "ok": true
+    }
+  ],
+  "math_quaternion_check": {
+    "ok": true,
+    "ordersChecked": 6,
+    "results": {
+      "XYZ": {
+        "ok": true,
+        "qDeltaRounded": 0,
+        "mDeltaRounded": 0
+      },
+      "YXZ": {
+        "ok": true,
+        "qDeltaRounded": 0,
+        "mDeltaRounded": 0
+      },
+      "ZXY": {
+        "ok": true,
+        "qDeltaRounded": 0,
+        "mDeltaRounded": 1e-15
+      },
+      "ZYX": {
+        "ok": true,
+        "qDeltaRounded": 0,
+        "mDeltaRounded": 0
+      },
+      "YZX": {
+        "ok": true,
+        "qDeltaRounded": 0,
+        "mDeltaRounded": 0
+      },
+      "XZY": {
+        "ok": true,
+        "qDeltaRounded": 0,
+        "mDeltaRounded": 0
+      }
+    }
+  },
+  "geometry_and_unknown_api_check": {
+    "ok": true,
+    "parity": {
+      "ok": true,
+      "issues": []
+    },
+    "metaOk": true,
+    "disposedOk": true,
+    "unknownApiRejected": true,
+    "unknownApiError": {
+      "code": "UNKNOWN_THREE_API",
+      "entryId": "probe_unknown_entry",
+      "symbol": "Mesh"
+    }
+  },
+  "ok": true,
+  "fixture_sha256": "c8656864dbf0e5d9e76cab12f660703a3eb0280a474e50d3d15eb0b4a7bde1e8"
+}

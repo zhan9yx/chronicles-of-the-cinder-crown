@@ -1,0 +1,116 @@
+{
+  "ticket": "402B",
+  "module": "water_layout_cavity_survey_402b",
+  "baseline_sha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "results": {
+    "spike1_closed_fountain": {
+      "classification": "removable",
+      "closedShell": true,
+      "initialMass": 0,
+      "activatable": true,
+      "maxCapacityLiters": 750,
+      "stripMasksCount": 1,
+      "topologyOk": true
+    },
+    "spike2_aqueduct_mill": {
+      "classifications": [
+        "aqueduct_specus_channel:recipe",
+        "src_aqueduct_head:recipe"
+      ],
+      "fluidSourcesCount": 1,
+      "hydroRotorsCount": 1,
+      "topologyOk": true
+    },
+    "spike3_tidepools": {
+      "classifications": [
+        "west_tidepool_hollow:removable",
+        "dry_salt_shelf:dry"
+      ]
+    },
+    "multi_tier_stacked": {
+      "classification": "leak",
+      "closedShell": false,
+      "firstLeakPoint": [
+        7,
+        2,
+        3
+      ],
+      "firstLeakReason": "bottom_breach",
+      "autoPatchAuthorGap": false
+    },
+    "blue_glass_and_ambiguous": {
+      "classifications": [
+        "pane_blue_glass:dry",
+        "mystery_cyan_slab:ambiguous"
+      ],
+      "blueGlassStripMask": null,
+      "ambiguousIsolated": true
+    },
+    "oil_trough": {
+      "classification": "removable",
+      "allowedKinds": [
+        "oil"
+      ],
+      "maxCapacityLiters": 500,
+      "maxCapacityMg": 425000000,
+      "initialMass": 0,
+      "topologyOk": true
+    },
+    "drain_valve": {
+      "sealedClosedShell": true,
+      "sealedCapacityLiters": 500,
+      "openClosedShell": false,
+      "openFirstLeakPoint": [
+        7,
+        2,
+        3
+      ]
+    },
+    "linked_pools": {
+      "sealedConnected": [
+        "left_pool->[right_pool]",
+        "right_pool->[left_pool]"
+      ],
+      "sealedAllClosed": true,
+      "breachedClassifications": [
+        "dual_chamber:left_pool:leak",
+        "dual_chamber:right_pool:leak"
+      ],
+      "breachedFirstLeakPoints": [
+        [
+          10,
+          3,
+          3
+        ],
+        [
+          10,
+          3,
+          3
+        ]
+      ]
+    },
+    "wall_breach": {
+      "classification": "leak",
+      "closedShell": false,
+      "activatable": false,
+      "firstLeakPoint": [
+        7,
+        3,
+        3
+      ],
+      "firstLeakReason": "wall_or_corner_breach",
+      "safeLevelsBeforeLeak": 1
+    },
+    "topology_negative_guards": {
+      "ok": false,
+      "errorCodes": [
+        "NON_ZERO_INITIAL_MASS",
+        "UNCLOSED_SHELL_ACTIVATION_FORBIDDEN",
+        "MISSING_SOURCE_UPSTREAM",
+        "ZERO_ROTOR_AXIS",
+        "INVALID_ROTOR_INERTIA"
+      ]
+    }
+  },
+  "sha256": "cf90845899d01217f8b4a426a267c1148639f36bf9aaf8892162fc2fd38843a5"
+}

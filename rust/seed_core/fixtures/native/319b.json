@@ -1,0 +1,1217 @@
+{
+  "ticket": "319B",
+  "base_sha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "schema_version": "seed_campaign_replay_v1",
+  "checkpoint": {
+    "seed": 319007,
+    "start_tick": 0,
+    "day_length_ticks": 24,
+    "total_days": 7,
+    "expected_cross_region_events": 4,
+    "entities": {
+      "cr_harbor_to_citadel": {
+        "entity_id": "cr_harbor_to_citadel",
+        "system": "cross_region",
+        "region_id": "harbor_citadel_link",
+        "value_a": 0,
+        "value_b": 100,
+        "tag": "route_open",
+        "present": true
+      },
+      "npc_harbor_warden": {
+        "entity_id": "npc_harbor_warden",
+        "system": "npc_routine",
+        "region_id": "south_harbor",
+        "value_a": 100,
+        "value_b": 10,
+        "tag": "patrol",
+        "present": true
+      },
+      "player_presence_01": {
+        "entity_id": "player_presence_01",
+        "system": "presence",
+        "region_id": "south_harbor",
+        "value_a": 1,
+        "value_b": 0,
+        "tag": "in_world",
+        "present": true
+      },
+      "player_prof_01": {
+        "entity_id": "player_prof_01",
+        "system": "profession",
+        "region_id": "south_harbor",
+        "value_a": 1,
+        "value_b": 0,
+        "tag": "blacksmith",
+        "present": true
+      },
+      "sun_clock_01": {
+        "entity_id": "sun_clock_01",
+        "system": "day_night",
+        "region_id": "global",
+        "value_a": 600,
+        "value_b": 1,
+        "tag": "dawn",
+        "present": true
+      },
+      "trade_harbor_grain": {
+        "entity_id": "trade_harbor_grain",
+        "system": "trade",
+        "region_id": "south_harbor",
+        "value_a": 5000,
+        "value_b": 40,
+        "tag": "normal",
+        "present": true
+      },
+      "warfront_ash_border": {
+        "entity_id": "warfront_ash_border",
+        "system": "warfront",
+        "region_id": "ash_border",
+        "value_a": 500,
+        "value_b": 300,
+        "tag": "stalemate",
+        "present": true
+      }
+    }
+  },
+  "accepted_inputs": [
+    {
+      "seq": 1,
+      "tick": 6,
+      "day": 1,
+      "segment": "legacy_js_oracle",
+      "system": "day_night",
+      "entity_id": "sun_clock_01",
+      "op": "advance_sun",
+      "delta_a": 600,
+      "delta_b": 0,
+      "new_tag": "noon",
+      "requires_external_sample": null
+    },
+    {
+      "seq": 2,
+      "tick": 12,
+      "day": 1,
+      "segment": "legacy_js_oracle",
+      "system": "npc_routine",
+      "entity_id": "npc_harbor_warden",
+      "op": "npc_step",
+      "delta_a": -15,
+      "delta_b": 5,
+      "new_tag": "dock_check",
+      "requires_external_sample": null
+    },
+    {
+      "seq": 3,
+      "tick": 18,
+      "day": 1,
+      "segment": "legacy_js_oracle",
+      "system": "trade",
+      "entity_id": "trade_harbor_grain",
+      "op": "trade_fill",
+      "delta_a": 420,
+      "delta_b": -6,
+      "new_tag": "steady",
+      "requires_external_sample": null
+    },
+    {
+      "seq": 4,
+      "tick": 30,
+      "day": 2,
+      "segment": "legacy_js_oracle",
+      "system": "day_night",
+      "entity_id": "sun_clock_01",
+      "op": "advance_sun",
+      "delta_a": 200,
+      "delta_b": 1,
+      "new_tag": "gale_day",
+      "requires_external_sample": "ext_day2_wind"
+    },
+    {
+      "seq": 5,
+      "tick": 36,
+      "day": 2,
+      "segment": "legacy_js_oracle",
+      "system": "cross_region",
+      "entity_id": "cr_harbor_to_citadel",
+      "op": "cross_region_dispatch",
+      "delta_a": 1,
+      "delta_b": -10,
+      "new_tag": "convoy_sent",
+      "requires_external_sample": null
+    },
+    {
+      "seq": 6,
+      "tick": 54,
+      "day": 3,
+      "segment": "legacy_js_oracle",
+      "system": "warfront",
+      "entity_id": "warfront_ash_border",
+      "op": "shift_front",
+      "delta_a": -80,
+      "delta_b": 40,
+      "new_tag": "skirmish",
+      "requires_external_sample": null
+    },
+    {
+      "seq": 7,
+      "tick": 60,
+      "day": 3,
+      "segment": "legacy_js_oracle",
+      "system": "cross_region",
+      "entity_id": "cr_harbor_to_citadel",
+      "op": "cross_region_dispatch",
+      "delta_a": 1,
+      "delta_b": -15,
+      "new_tag": "reinforcement_sent",
+      "requires_external_sample": null
+    },
+    {
+      "seq": 8,
+      "tick": 84,
+      "day": 4,
+      "segment": "legacy_js_oracle",
+      "system": "trade",
+      "entity_id": "trade_harbor_grain",
+      "op": "trade_fill",
+      "delta_a": 100,
+      "delta_b": -4,
+      "new_tag": "strained",
+      "requires_external_sample": "ext_day4_market_shock"
+    },
+    {
+      "seq": 9,
+      "tick": 90,
+      "day": 4,
+      "segment": "legacy_js_oracle",
+      "system": "profession",
+      "entity_id": "player_prof_01",
+      "op": "swap_profession",
+      "delta_a": 1,
+      "delta_b": 2,
+      "new_tag": "alchemist",
+      "requires_external_sample": null
+    },
+    {
+      "seq": 10,
+      "tick": 108,
+      "day": 5,
+      "segment": "native_new",
+      "system": "presence",
+      "entity_id": "player_presence_01",
+      "op": "leave_region",
+      "delta_a": 0,
+      "delta_b": 1,
+      "new_tag": "offline_camp",
+      "requires_external_sample": null
+    },
+    {
+      "seq": 11,
+      "tick": 114,
+      "day": 5,
+      "segment": "native_new",
+      "system": "cross_region",
+      "entity_id": "cr_harbor_to_citadel",
+      "op": "cross_region_dispatch",
+      "delta_a": 1,
+      "delta_b": 25,
+      "new_tag": "supply_arrived",
+      "requires_external_sample": null
+    },
+    {
+      "seq": 12,
+      "tick": 132,
+      "day": 6,
+      "segment": "native_new",
+      "system": "warfront",
+      "entity_id": "warfront_ash_border",
+      "op": "shift_front",
+      "delta_a": 120,
+      "delta_b": -20,
+      "new_tag": "stabilized",
+      "requires_external_sample": "ext_day6_hydro_inflow"
+    },
+    {
+      "seq": 13,
+      "tick": 138,
+      "day": 6,
+      "segment": "native_new",
+      "system": "presence",
+      "entity_id": "player_presence_01",
+      "op": "reenter_region",
+      "delta_a": 1,
+      "delta_b": 0,
+      "new_tag": "in_world",
+      "requires_external_sample": null
+    },
+    {
+      "seq": 14,
+      "tick": 156,
+      "day": 7,
+      "segment": "native_new",
+      "system": "day_night",
+      "entity_id": "sun_clock_01",
+      "op": "advance_sun",
+      "delta_a": 400,
+      "delta_b": 1,
+      "new_tag": "dusk_day7",
+      "requires_external_sample": null
+    },
+    {
+      "seq": 15,
+      "tick": 162,
+      "day": 7,
+      "segment": "native_new",
+      "system": "npc_routine",
+      "entity_id": "npc_harbor_warden",
+      "op": "npc_step",
+      "delta_a": 25,
+      "delta_b": -5,
+      "new_tag": "lantern_watch",
+      "requires_external_sample": null
+    },
+    {
+      "seq": 16,
+      "tick": 166,
+      "day": 7,
+      "segment": "native_new",
+      "system": "cross_region",
+      "entity_id": "cr_harbor_to_citadel",
+      "op": "cross_region_dispatch",
+      "delta_a": 1,
+      "delta_b": 10,
+      "new_tag": "weekly_ledger_closed",
+      "requires_external_sample": null
+    },
+    {
+      "seq": 17,
+      "tick": 168,
+      "day": 7,
+      "segment": "native_new",
+      "system": "trade",
+      "entity_id": "trade_harbor_grain",
+      "op": "trade_fill",
+      "delta_a": 610,
+      "delta_b": 8,
+      "new_tag": "settled",
+      "requires_external_sample": null
+    }
+  ],
+  "external_samples": [
+    {
+      "sample_id": "ext_day2_wind",
+      "tick": 30,
+      "kind": "weather_wind_i64",
+      "value_i64": 18
+    },
+    {
+      "sample_id": "ext_day4_market_shock",
+      "tick": 84,
+      "kind": "market_external_shock_i64",
+      "value_i64": -250
+    },
+    {
+      "sample_id": "ext_day6_hydro_inflow",
+      "tick": 132,
+      "kind": "hydro_inflow_i64",
+      "value_i64": 45
+    }
+  ],
+  "expected_single_worker": {
+    "schema_version": "seed_campaign_replay_v1",
+    "worker_count": 1,
+    "total_days": 7,
+    "cross_region_event_count": 4,
+    "legacy_js_oracle_ticks": 9,
+    "native_new_ticks": 8,
+    "ticks": [
+      {
+        "tick": 6,
+        "day": 1,
+        "segment": "legacy_js_oracle",
+        "tick_digest": "33ab8e99ca654b2829c7f9fe5f89cf63db1dc6a9296e01c0033312df6c3beb5c",
+        "system_hashes": {
+          "cross_region": "b5b64308c66a94755906fd8c565b405b8406584dbd1445bb1df5a0554c915891",
+          "day_night": "1797b078425b85f58e472447efd0b6c37be29d618d1a05f30e941cd0e4d449d4",
+          "npc_routine": "a638dae4ce11b4ace11bc7d08f03fcc5b985d6a1ce4ddeb2aedc58e889bc4aab",
+          "presence": "4f0a45bc7d2e7725bed93dfc0ccc43ca5ee072eb47f170663eb55506b7f29d30",
+          "profession": "1f48e0e273a42a00b7b65a616b0caed1cade18fe79f98d4ed766e6cf140d3432",
+          "trade": "bf5d1ca3278a9ffc4761dd91366fd0e73f0bfb7f2361ce070009a3d5476d4165",
+          "warfront": "abb0b3c5495771868107d7a9277ec57002b992badcb0b716123f35f591d25ce9"
+        },
+        "entity_hashes": {
+          "cr_harbor_to_citadel": {
+            "entity_id": "cr_harbor_to_citadel",
+            "system": "cross_region",
+            "state_hash": "8402d5dc0db621f7e6068e742ea599579e25e9b51375d5c32bc94434c86984de"
+          },
+          "npc_harbor_warden": {
+            "entity_id": "npc_harbor_warden",
+            "system": "npc_routine",
+            "state_hash": "bf217d7f3dd96100e5a93313dd6117c96ad12c4485b070c8d5a49e3e1a1f3bfa"
+          },
+          "player_presence_01": {
+            "entity_id": "player_presence_01",
+            "system": "presence",
+            "state_hash": "75d104672157a9df59cf7daff5d7a946a9fa07e1e5a26232ad385f966944217f"
+          },
+          "player_prof_01": {
+            "entity_id": "player_prof_01",
+            "system": "profession",
+            "state_hash": "5350b96ae18bb3d4f9eaa28b55de514bb06d62ebec51e08839be40e44ec66daf"
+          },
+          "sun_clock_01": {
+            "entity_id": "sun_clock_01",
+            "system": "day_night",
+            "state_hash": "9aef81407f7ef0ea59b95e87d37f1218013825b310723df325176b6c7ec65bba"
+          },
+          "trade_harbor_grain": {
+            "entity_id": "trade_harbor_grain",
+            "system": "trade",
+            "state_hash": "fd6e5a53da8797d1f327fdbbadc5783dd605688dda5849c61c7dcbfd71206df7"
+          },
+          "warfront_ash_border": {
+            "entity_id": "warfront_ash_border",
+            "system": "warfront",
+            "state_hash": "e1ca7d4de97b167fa040c237f0f1909e83121b4f1e21bc993b2e8dbf190a1fda"
+          }
+        }
+      },
+      {
+        "tick": 12,
+        "day": 1,
+        "segment": "legacy_js_oracle",
+        "tick_digest": "4f02226cf506e8ae48e6aaa69feefd99fbdf35350cf3360b2009b0eba040c0cd",
+        "system_hashes": {
+          "cross_region": "b5b64308c66a94755906fd8c565b405b8406584dbd1445bb1df5a0554c915891",
+          "day_night": "1797b078425b85f58e472447efd0b6c37be29d618d1a05f30e941cd0e4d449d4",
+          "npc_routine": "6c0147d5c30346544f2a80998b2bd723c96c9e146d3d1bb6d4ecddf1b66df261",
+          "presence": "4f0a45bc7d2e7725bed93dfc0ccc43ca5ee072eb47f170663eb55506b7f29d30",
+          "profession": "1f48e0e273a42a00b7b65a616b0caed1cade18fe79f98d4ed766e6cf140d3432",
+          "trade": "bf5d1ca3278a9ffc4761dd91366fd0e73f0bfb7f2361ce070009a3d5476d4165",
+          "warfront": "abb0b3c5495771868107d7a9277ec57002b992badcb0b716123f35f591d25ce9"
+        },
+        "entity_hashes": {
+          "cr_harbor_to_citadel": {
+            "entity_id": "cr_harbor_to_citadel",
+            "system": "cross_region",
+            "state_hash": "8402d5dc0db621f7e6068e742ea599579e25e9b51375d5c32bc94434c86984de"
+          },
+          "npc_harbor_warden": {
+            "entity_id": "npc_harbor_warden",
+            "system": "npc_routine",
+            "state_hash": "ef577ae3a2bf7a65aa5c93dc491ddd239dc1ee80018112054fd90938c0a51356"
+          },
+          "player_presence_01": {
+            "entity_id": "player_presence_01",
+            "system": "presence",
+            "state_hash": "75d104672157a9df59cf7daff5d7a946a9fa07e1e5a26232ad385f966944217f"
+          },
+          "player_prof_01": {
+            "entity_id": "player_prof_01",
+            "system": "profession",
+            "state_hash": "5350b96ae18bb3d4f9eaa28b55de514bb06d62ebec51e08839be40e44ec66daf"
+          },
+          "sun_clock_01": {
+            "entity_id": "sun_clock_01",
+            "system": "day_night",
+            "state_hash": "9aef81407f7ef0ea59b95e87d37f1218013825b310723df325176b6c7ec65bba"
+          },
+          "trade_harbor_grain": {
+            "entity_id": "trade_harbor_grain",
+            "system": "trade",
+            "state_hash": "fd6e5a53da8797d1f327fdbbadc5783dd605688dda5849c61c7dcbfd71206df7"
+          },
+          "warfront_ash_border": {
+            "entity_id": "warfront_ash_border",
+            "system": "warfront",
+            "state_hash": "e1ca7d4de97b167fa040c237f0f1909e83121b4f1e21bc993b2e8dbf190a1fda"
+          }
+        }
+      },
+      {
+        "tick": 18,
+        "day": 1,
+        "segment": "legacy_js_oracle",
+        "tick_digest": "74f56d30a0d8cfa44714154ea34b16786261c37e063f0321e347604da0e1dea3",
+        "system_hashes": {
+          "cross_region": "b5b64308c66a94755906fd8c565b405b8406584dbd1445bb1df5a0554c915891",
+          "day_night": "1797b078425b85f58e472447efd0b6c37be29d618d1a05f30e941cd0e4d449d4",
+          "npc_routine": "6c0147d5c30346544f2a80998b2bd723c96c9e146d3d1bb6d4ecddf1b66df261",
+          "presence": "4f0a45bc7d2e7725bed93dfc0ccc43ca5ee072eb47f170663eb55506b7f29d30",
+          "profession": "1f48e0e273a42a00b7b65a616b0caed1cade18fe79f98d4ed766e6cf140d3432",
+          "trade": "6bc33fcbc2d9213be3688a6335a7138bbc77377d3f2faf0db75cc7c49760fce8",
+          "warfront": "abb0b3c5495771868107d7a9277ec57002b992badcb0b716123f35f591d25ce9"
+        },
+        "entity_hashes": {
+          "cr_harbor_to_citadel": {
+            "entity_id": "cr_harbor_to_citadel",
+            "system": "cross_region",
+            "state_hash": "8402d5dc0db621f7e6068e742ea599579e25e9b51375d5c32bc94434c86984de"
+          },
+          "npc_harbor_warden": {
+            "entity_id": "npc_harbor_warden",
+            "system": "npc_routine",
+            "state_hash": "ef577ae3a2bf7a65aa5c93dc491ddd239dc1ee80018112054fd90938c0a51356"
+          },
+          "player_presence_01": {
+            "entity_id": "player_presence_01",
+            "system": "presence",
+            "state_hash": "75d104672157a9df59cf7daff5d7a946a9fa07e1e5a26232ad385f966944217f"
+          },
+          "player_prof_01": {
+            "entity_id": "player_prof_01",
+            "system": "profession",
+            "state_hash": "5350b96ae18bb3d4f9eaa28b55de514bb06d62ebec51e08839be40e44ec66daf"
+          },
+          "sun_clock_01": {
+            "entity_id": "sun_clock_01",
+            "system": "day_night",
+            "state_hash": "9aef81407f7ef0ea59b95e87d37f1218013825b310723df325176b6c7ec65bba"
+          },
+          "trade_harbor_grain": {
+            "entity_id": "trade_harbor_grain",
+            "system": "trade",
+            "state_hash": "17fc7fcd8de5d6c37c9ae58acf88f881e0887186850935162a80e62bf058a0fc"
+          },
+          "warfront_ash_border": {
+            "entity_id": "warfront_ash_border",
+            "system": "warfront",
+            "state_hash": "e1ca7d4de97b167fa040c237f0f1909e83121b4f1e21bc993b2e8dbf190a1fda"
+          }
+        }
+      },
+      {
+        "tick": 30,
+        "day": 2,
+        "segment": "legacy_js_oracle",
+        "tick_digest": "10d134c8776ffa3705a2b3142d7073cfa7e9ff231a0c0dda580003472d534d5c",
+        "system_hashes": {
+          "cross_region": "b5b64308c66a94755906fd8c565b405b8406584dbd1445bb1df5a0554c915891",
+          "day_night": "0d1a2b2047e1498d37c8aefdbbb3a57f7291a9b11fd0e6429a699d5d5aaf1a66",
+          "npc_routine": "6c0147d5c30346544f2a80998b2bd723c96c9e146d3d1bb6d4ecddf1b66df261",
+          "presence": "4f0a45bc7d2e7725bed93dfc0ccc43ca5ee072eb47f170663eb55506b7f29d30",
+          "profession": "1f48e0e273a42a00b7b65a616b0caed1cade18fe79f98d4ed766e6cf140d3432",
+          "trade": "6bc33fcbc2d9213be3688a6335a7138bbc77377d3f2faf0db75cc7c49760fce8",
+          "warfront": "abb0b3c5495771868107d7a9277ec57002b992badcb0b716123f35f591d25ce9"
+        },
+        "entity_hashes": {
+          "cr_harbor_to_citadel": {
+            "entity_id": "cr_harbor_to_citadel",
+            "system": "cross_region",
+            "state_hash": "8402d5dc0db621f7e6068e742ea599579e25e9b51375d5c32bc94434c86984de"
+          },
+          "npc_harbor_warden": {
+            "entity_id": "npc_harbor_warden",
+            "system": "npc_routine",
+            "state_hash": "ef577ae3a2bf7a65aa5c93dc491ddd239dc1ee80018112054fd90938c0a51356"
+          },
+          "player_presence_01": {
+            "entity_id": "player_presence_01",
+            "system": "presence",
+            "state_hash": "75d104672157a9df59cf7daff5d7a946a9fa07e1e5a26232ad385f966944217f"
+          },
+          "player_prof_01": {
+            "entity_id": "player_prof_01",
+            "system": "profession",
+            "state_hash": "5350b96ae18bb3d4f9eaa28b55de514bb06d62ebec51e08839be40e44ec66daf"
+          },
+          "sun_clock_01": {
+            "entity_id": "sun_clock_01",
+            "system": "day_night",
+            "state_hash": "f361cef924a17fe4d88d9462fade7110280cc8a0b808b452848bf3f1f0134142"
+          },
+          "trade_harbor_grain": {
+            "entity_id": "trade_harbor_grain",
+            "system": "trade",
+            "state_hash": "17fc7fcd8de5d6c37c9ae58acf88f881e0887186850935162a80e62bf058a0fc"
+          },
+          "warfront_ash_border": {
+            "entity_id": "warfront_ash_border",
+            "system": "warfront",
+            "state_hash": "e1ca7d4de97b167fa040c237f0f1909e83121b4f1e21bc993b2e8dbf190a1fda"
+          }
+        }
+      },
+      {
+        "tick": 36,
+        "day": 2,
+        "segment": "legacy_js_oracle",
+        "tick_digest": "06a78d6de51212f3187b884088fcc64cefd4439fa1c57e8ad874d8e47ab01a90",
+        "system_hashes": {
+          "cross_region": "286e2cb57de430073bca31b795eb3eb827b52f6bda7797a4fc5c426b23e15230",
+          "day_night": "0d1a2b2047e1498d37c8aefdbbb3a57f7291a9b11fd0e6429a699d5d5aaf1a66",
+          "npc_routine": "6c0147d5c30346544f2a80998b2bd723c96c9e146d3d1bb6d4ecddf1b66df261",
+          "presence": "4f0a45bc7d2e7725bed93dfc0ccc43ca5ee072eb47f170663eb55506b7f29d30",
+          "profession": "1f48e0e273a42a00b7b65a616b0caed1cade18fe79f98d4ed766e6cf140d3432",
+          "trade": "6bc33fcbc2d9213be3688a6335a7138bbc77377d3f2faf0db75cc7c49760fce8",
+          "warfront": "abb0b3c5495771868107d7a9277ec57002b992badcb0b716123f35f591d25ce9"
+        },
+        "entity_hashes": {
+          "cr_harbor_to_citadel": {
+            "entity_id": "cr_harbor_to_citadel",
+            "system": "cross_region",
+            "state_hash": "eb5ed28ef61d61ca21f83eb361b2bfb5f33cc0088d1cf5b622829b7c508400ac"
+          },
+          "npc_harbor_warden": {
+            "entity_id": "npc_harbor_warden",
+            "system": "npc_routine",
+            "state_hash": "ef577ae3a2bf7a65aa5c93dc491ddd239dc1ee80018112054fd90938c0a51356"
+          },
+          "player_presence_01": {
+            "entity_id": "player_presence_01",
+            "system": "presence",
+            "state_hash": "75d104672157a9df59cf7daff5d7a946a9fa07e1e5a26232ad385f966944217f"
+          },
+          "player_prof_01": {
+            "entity_id": "player_prof_01",
+            "system": "profession",
+            "state_hash": "5350b96ae18bb3d4f9eaa28b55de514bb06d62ebec51e08839be40e44ec66daf"
+          },
+          "sun_clock_01": {
+            "entity_id": "sun_clock_01",
+            "system": "day_night",
+            "state_hash": "f361cef924a17fe4d88d9462fade7110280cc8a0b808b452848bf3f1f0134142"
+          },
+          "trade_harbor_grain": {
+            "entity_id": "trade_harbor_grain",
+            "system": "trade",
+            "state_hash": "17fc7fcd8de5d6c37c9ae58acf88f881e0887186850935162a80e62bf058a0fc"
+          },
+          "warfront_ash_border": {
+            "entity_id": "warfront_ash_border",
+            "system": "warfront",
+            "state_hash": "e1ca7d4de97b167fa040c237f0f1909e83121b4f1e21bc993b2e8dbf190a1fda"
+          }
+        }
+      },
+      {
+        "tick": 54,
+        "day": 3,
+        "segment": "legacy_js_oracle",
+        "tick_digest": "edbbcfce5debf683f98f8bde53e3d2ab205c728d3c60aad725bf5b1c452882a7",
+        "system_hashes": {
+          "cross_region": "286e2cb57de430073bca31b795eb3eb827b52f6bda7797a4fc5c426b23e15230",
+          "day_night": "0d1a2b2047e1498d37c8aefdbbb3a57f7291a9b11fd0e6429a699d5d5aaf1a66",
+          "npc_routine": "6c0147d5c30346544f2a80998b2bd723c96c9e146d3d1bb6d4ecddf1b66df261",
+          "presence": "4f0a45bc7d2e7725bed93dfc0ccc43ca5ee072eb47f170663eb55506b7f29d30",
+          "profession": "1f48e0e273a42a00b7b65a616b0caed1cade18fe79f98d4ed766e6cf140d3432",
+          "trade": "6bc33fcbc2d9213be3688a6335a7138bbc77377d3f2faf0db75cc7c49760fce8",
+          "warfront": "2445ee23fa8f34e6f8407aa9c0376b09655f1a5eac33edc6fe879fd42d08b353"
+        },
+        "entity_hashes": {
+          "cr_harbor_to_citadel": {
+            "entity_id": "cr_harbor_to_citadel",
+            "system": "cross_region",
+            "state_hash": "eb5ed28ef61d61ca21f83eb361b2bfb5f33cc0088d1cf5b622829b7c508400ac"
+          },
+          "npc_harbor_warden": {
+            "entity_id": "npc_harbor_warden",
+            "system": "npc_routine",
+            "state_hash": "ef577ae3a2bf7a65aa5c93dc491ddd239dc1ee80018112054fd90938c0a51356"
+          },
+          "player_presence_01": {
+            "entity_id": "player_presence_01",
+            "system": "presence",
+            "state_hash": "75d104672157a9df59cf7daff5d7a946a9fa07e1e5a26232ad385f966944217f"
+          },
+          "player_prof_01": {
+            "entity_id": "player_prof_01",
+            "system": "profession",
+            "state_hash": "5350b96ae18bb3d4f9eaa28b55de514bb06d62ebec51e08839be40e44ec66daf"
+          },
+          "sun_clock_01": {
+            "entity_id": "sun_clock_01",
+            "system": "day_night",
+            "state_hash": "f361cef924a17fe4d88d9462fade7110280cc8a0b808b452848bf3f1f0134142"
+          },
+          "trade_harbor_grain": {
+            "entity_id": "trade_harbor_grain",
+            "system": "trade",
+            "state_hash": "17fc7fcd8de5d6c37c9ae58acf88f881e0887186850935162a80e62bf058a0fc"
+          },
+          "warfront_ash_border": {
+            "entity_id": "warfront_ash_border",
+            "system": "warfront",
+            "state_hash": "7e4adf426ba21f7096c524c09d0767c4b5c57a96c0167fd807efa44a882fc471"
+          }
+        }
+      },
+      {
+        "tick": 60,
+        "day": 3,
+        "segment": "legacy_js_oracle",
+        "tick_digest": "3c7c73ae7b3d331dc2075810069d6e3f5549b580f4146c58a7f1ce4ef9db6849",
+        "system_hashes": {
+          "cross_region": "349f8f419770b6635cc8eee7db672b879f67f421e0cf46f11d32bfe3f864af22",
+          "day_night": "0d1a2b2047e1498d37c8aefdbbb3a57f7291a9b11fd0e6429a699d5d5aaf1a66",
+          "npc_routine": "6c0147d5c30346544f2a80998b2bd723c96c9e146d3d1bb6d4ecddf1b66df261",
+          "presence": "4f0a45bc7d2e7725bed93dfc0ccc43ca5ee072eb47f170663eb55506b7f29d30",
+          "profession": "1f48e0e273a42a00b7b65a616b0caed1cade18fe79f98d4ed766e6cf140d3432",
+          "trade": "6bc33fcbc2d9213be3688a6335a7138bbc77377d3f2faf0db75cc7c49760fce8",
+          "warfront": "2445ee23fa8f34e6f8407aa9c0376b09655f1a5eac33edc6fe879fd42d08b353"
+        },
+        "entity_hashes": {
+          "cr_harbor_to_citadel": {
+            "entity_id": "cr_harbor_to_citadel",
+            "system": "cross_region",
+            "state_hash": "999ee5bfd67568aa36336b981697b89502df97c20140a5b6281302b11d82a3a0"
+          },
+          "npc_harbor_warden": {
+            "entity_id": "npc_harbor_warden",
+            "system": "npc_routine",
+            "state_hash": "ef577ae3a2bf7a65aa5c93dc491ddd239dc1ee80018112054fd90938c0a51356"
+          },
+          "player_presence_01": {
+            "entity_id": "player_presence_01",
+            "system": "presence",
+            "state_hash": "75d104672157a9df59cf7daff5d7a946a9fa07e1e5a26232ad385f966944217f"
+          },
+          "player_prof_01": {
+            "entity_id": "player_prof_01",
+            "system": "profession",
+            "state_hash": "5350b96ae18bb3d4f9eaa28b55de514bb06d62ebec51e08839be40e44ec66daf"
+          },
+          "sun_clock_01": {
+            "entity_id": "sun_clock_01",
+            "system": "day_night",
+            "state_hash": "f361cef924a17fe4d88d9462fade7110280cc8a0b808b452848bf3f1f0134142"
+          },
+          "trade_harbor_grain": {
+            "entity_id": "trade_harbor_grain",
+            "system": "trade",
+            "state_hash": "17fc7fcd8de5d6c37c9ae58acf88f881e0887186850935162a80e62bf058a0fc"
+          },
+          "warfront_ash_border": {
+            "entity_id": "warfront_ash_border",
+            "system": "warfront",
+            "state_hash": "7e4adf426ba21f7096c524c09d0767c4b5c57a96c0167fd807efa44a882fc471"
+          }
+        }
+      },
+      {
+        "tick": 84,
+        "day": 4,
+        "segment": "legacy_js_oracle",
+        "tick_digest": "848eab39068d4a9f8b9b6194712ed9402ae361c214e3dc5ac5316bf15fb343b7",
+        "system_hashes": {
+          "cross_region": "349f8f419770b6635cc8eee7db672b879f67f421e0cf46f11d32bfe3f864af22",
+          "day_night": "0d1a2b2047e1498d37c8aefdbbb3a57f7291a9b11fd0e6429a699d5d5aaf1a66",
+          "npc_routine": "6c0147d5c30346544f2a80998b2bd723c96c9e146d3d1bb6d4ecddf1b66df261",
+          "presence": "4f0a45bc7d2e7725bed93dfc0ccc43ca5ee072eb47f170663eb55506b7f29d30",
+          "profession": "1f48e0e273a42a00b7b65a616b0caed1cade18fe79f98d4ed766e6cf140d3432",
+          "trade": "6802db5447f57d6bed2922b09ab7b18db1f3a1b61538dcc12f2b050f1d3cd742",
+          "warfront": "2445ee23fa8f34e6f8407aa9c0376b09655f1a5eac33edc6fe879fd42d08b353"
+        },
+        "entity_hashes": {
+          "cr_harbor_to_citadel": {
+            "entity_id": "cr_harbor_to_citadel",
+            "system": "cross_region",
+            "state_hash": "999ee5bfd67568aa36336b981697b89502df97c20140a5b6281302b11d82a3a0"
+          },
+          "npc_harbor_warden": {
+            "entity_id": "npc_harbor_warden",
+            "system": "npc_routine",
+            "state_hash": "ef577ae3a2bf7a65aa5c93dc491ddd239dc1ee80018112054fd90938c0a51356"
+          },
+          "player_presence_01": {
+            "entity_id": "player_presence_01",
+            "system": "presence",
+            "state_hash": "75d104672157a9df59cf7daff5d7a946a9fa07e1e5a26232ad385f966944217f"
+          },
+          "player_prof_01": {
+            "entity_id": "player_prof_01",
+            "system": "profession",
+            "state_hash": "5350b96ae18bb3d4f9eaa28b55de514bb06d62ebec51e08839be40e44ec66daf"
+          },
+          "sun_clock_01": {
+            "entity_id": "sun_clock_01",
+            "system": "day_night",
+            "state_hash": "f361cef924a17fe4d88d9462fade7110280cc8a0b808b452848bf3f1f0134142"
+          },
+          "trade_harbor_grain": {
+            "entity_id": "trade_harbor_grain",
+            "system": "trade",
+            "state_hash": "755555b0fe0309bbc33e2792c4cb6aed945d6d17db1e08d37513e35f9c5aeaec"
+          },
+          "warfront_ash_border": {
+            "entity_id": "warfront_ash_border",
+            "system": "warfront",
+            "state_hash": "7e4adf426ba21f7096c524c09d0767c4b5c57a96c0167fd807efa44a882fc471"
+          }
+        }
+      },
+      {
+        "tick": 90,
+        "day": 4,
+        "segment": "legacy_js_oracle",
+        "tick_digest": "8e6c7ea3817d74d5b16d9c28f84451c82490658e4baf2e05860075bda1502aa6",
+        "system_hashes": {
+          "cross_region": "349f8f419770b6635cc8eee7db672b879f67f421e0cf46f11d32bfe3f864af22",
+          "day_night": "0d1a2b2047e1498d37c8aefdbbb3a57f7291a9b11fd0e6429a699d5d5aaf1a66",
+          "npc_routine": "6c0147d5c30346544f2a80998b2bd723c96c9e146d3d1bb6d4ecddf1b66df261",
+          "presence": "4f0a45bc7d2e7725bed93dfc0ccc43ca5ee072eb47f170663eb55506b7f29d30",
+          "profession": "8f37272d93653225d768498361e85a3fbd2b295f4b50115c36f6c656a7f6107d",
+          "trade": "6802db5447f57d6bed2922b09ab7b18db1f3a1b61538dcc12f2b050f1d3cd742",
+          "warfront": "2445ee23fa8f34e6f8407aa9c0376b09655f1a5eac33edc6fe879fd42d08b353"
+        },
+        "entity_hashes": {
+          "cr_harbor_to_citadel": {
+            "entity_id": "cr_harbor_to_citadel",
+            "system": "cross_region",
+            "state_hash": "999ee5bfd67568aa36336b981697b89502df97c20140a5b6281302b11d82a3a0"
+          },
+          "npc_harbor_warden": {
+            "entity_id": "npc_harbor_warden",
+            "system": "npc_routine",
+            "state_hash": "ef577ae3a2bf7a65aa5c93dc491ddd239dc1ee80018112054fd90938c0a51356"
+          },
+          "player_presence_01": {
+            "entity_id": "player_presence_01",
+            "system": "presence",
+            "state_hash": "75d104672157a9df59cf7daff5d7a946a9fa07e1e5a26232ad385f966944217f"
+          },
+          "player_prof_01": {
+            "entity_id": "player_prof_01",
+            "system": "profession",
+            "state_hash": "90dd20496a122d346357a175396b385df2e9da20964027b8a600f4f332d395f2"
+          },
+          "sun_clock_01": {
+            "entity_id": "sun_clock_01",
+            "system": "day_night",
+            "state_hash": "f361cef924a17fe4d88d9462fade7110280cc8a0b808b452848bf3f1f0134142"
+          },
+          "trade_harbor_grain": {
+            "entity_id": "trade_harbor_grain",
+            "system": "trade",
+            "state_hash": "755555b0fe0309bbc33e2792c4cb6aed945d6d17db1e08d37513e35f9c5aeaec"
+          },
+          "warfront_ash_border": {
+            "entity_id": "warfront_ash_border",
+            "system": "warfront",
+            "state_hash": "7e4adf426ba21f7096c524c09d0767c4b5c57a96c0167fd807efa44a882fc471"
+          }
+        }
+      },
+      {
+        "tick": 108,
+        "day": 5,
+        "segment": "native_new",
+        "tick_digest": "ebd3073d45ce66a2baf2a73f9ac3a4f2c62d636a9297fc0028e46c7b2e2f46fe",
+        "system_hashes": {
+          "cross_region": "349f8f419770b6635cc8eee7db672b879f67f421e0cf46f11d32bfe3f864af22",
+          "day_night": "0d1a2b2047e1498d37c8aefdbbb3a57f7291a9b11fd0e6429a699d5d5aaf1a66",
+          "npc_routine": "6c0147d5c30346544f2a80998b2bd723c96c9e146d3d1bb6d4ecddf1b66df261",
+          "presence": "a0686feae314f78218c538eee5b4e1844f7ab9cad0f6da21cc673cf408afb0a2",
+          "profession": "8f37272d93653225d768498361e85a3fbd2b295f4b50115c36f6c656a7f6107d",
+          "trade": "6802db5447f57d6bed2922b09ab7b18db1f3a1b61538dcc12f2b050f1d3cd742",
+          "warfront": "2445ee23fa8f34e6f8407aa9c0376b09655f1a5eac33edc6fe879fd42d08b353"
+        },
+        "entity_hashes": {
+          "cr_harbor_to_citadel": {
+            "entity_id": "cr_harbor_to_citadel",
+            "system": "cross_region",
+            "state_hash": "999ee5bfd67568aa36336b981697b89502df97c20140a5b6281302b11d82a3a0"
+          },
+          "npc_harbor_warden": {
+            "entity_id": "npc_harbor_warden",
+            "system": "npc_routine",
+            "state_hash": "ef577ae3a2bf7a65aa5c93dc491ddd239dc1ee80018112054fd90938c0a51356"
+          },
+          "player_presence_01": {
+            "entity_id": "player_presence_01",
+            "system": "presence",
+            "state_hash": "84635974d660fa2dc7743cf81cdef6c2cb9c2786ac075afcbf4b601f5169853e"
+          },
+          "player_prof_01": {
+            "entity_id": "player_prof_01",
+            "system": "profession",
+            "state_hash": "90dd20496a122d346357a175396b385df2e9da20964027b8a600f4f332d395f2"
+          },
+          "sun_clock_01": {
+            "entity_id": "sun_clock_01",
+            "system": "day_night",
+            "state_hash": "f361cef924a17fe4d88d9462fade7110280cc8a0b808b452848bf3f1f0134142"
+          },
+          "trade_harbor_grain": {
+            "entity_id": "trade_harbor_grain",
+            "system": "trade",
+            "state_hash": "755555b0fe0309bbc33e2792c4cb6aed945d6d17db1e08d37513e35f9c5aeaec"
+          },
+          "warfront_ash_border": {
+            "entity_id": "warfront_ash_border",
+            "system": "warfront",
+            "state_hash": "7e4adf426ba21f7096c524c09d0767c4b5c57a96c0167fd807efa44a882fc471"
+          }
+        }
+      },
+      {
+        "tick": 114,
+        "day": 5,
+        "segment": "native_new",
+        "tick_digest": "61e78ae0762163d804817fbec76740c8b7e417fa5c236ac46a144c690c837301",
+        "system_hashes": {
+          "cross_region": "e10f481bdfa8ab1ca0719b4521a7c4fd4d81d94929f049789d509bde0f50c4f0",
+          "day_night": "0d1a2b2047e1498d37c8aefdbbb3a57f7291a9b11fd0e6429a699d5d5aaf1a66",
+          "npc_routine": "6c0147d5c30346544f2a80998b2bd723c96c9e146d3d1bb6d4ecddf1b66df261",
+          "presence": "a0686feae314f78218c538eee5b4e1844f7ab9cad0f6da21cc673cf408afb0a2",
+          "profession": "8f37272d93653225d768498361e85a3fbd2b295f4b50115c36f6c656a7f6107d",
+          "trade": "6802db5447f57d6bed2922b09ab7b18db1f3a1b61538dcc12f2b050f1d3cd742",
+          "warfront": "2445ee23fa8f34e6f8407aa9c0376b09655f1a5eac33edc6fe879fd42d08b353"
+        },
+        "entity_hashes": {
+          "cr_harbor_to_citadel": {
+            "entity_id": "cr_harbor_to_citadel",
+            "system": "cross_region",
+            "state_hash": "b62a5f12111e01a47c608dc1ae5e6158e16efcde78d3aee28faa81234b490348"
+          },
+          "npc_harbor_warden": {
+            "entity_id": "npc_harbor_warden",
+            "system": "npc_routine",
+            "state_hash": "ef577ae3a2bf7a65aa5c93dc491ddd239dc1ee80018112054fd90938c0a51356"
+          },
+          "player_presence_01": {
+            "entity_id": "player_presence_01",
+            "system": "presence",
+            "state_hash": "84635974d660fa2dc7743cf81cdef6c2cb9c2786ac075afcbf4b601f5169853e"
+          },
+          "player_prof_01": {
+            "entity_id": "player_prof_01",
+            "system": "profession",
+            "state_hash": "90dd20496a122d346357a175396b385df2e9da20964027b8a600f4f332d395f2"
+          },
+          "sun_clock_01": {
+            "entity_id": "sun_clock_01",
+            "system": "day_night",
+            "state_hash": "f361cef924a17fe4d88d9462fade7110280cc8a0b808b452848bf3f1f0134142"
+          },
+          "trade_harbor_grain": {
+            "entity_id": "trade_harbor_grain",
+            "system": "trade",
+            "state_hash": "755555b0fe0309bbc33e2792c4cb6aed945d6d17db1e08d37513e35f9c5aeaec"
+          },
+          "warfront_ash_border": {
+            "entity_id": "warfront_ash_border",
+            "system": "warfront",
+            "state_hash": "7e4adf426ba21f7096c524c09d0767c4b5c57a96c0167fd807efa44a882fc471"
+          }
+        }
+      },
+      {
+        "tick": 132,
+        "day": 6,
+        "segment": "native_new",
+        "tick_digest": "e002511eba04f2d97481ce088fb9df33677d4ebe1dcf3287880f326d47d69954",
+        "system_hashes": {
+          "cross_region": "e10f481bdfa8ab1ca0719b4521a7c4fd4d81d94929f049789d509bde0f50c4f0",
+          "day_night": "0d1a2b2047e1498d37c8aefdbbb3a57f7291a9b11fd0e6429a699d5d5aaf1a66",
+          "npc_routine": "6c0147d5c30346544f2a80998b2bd723c96c9e146d3d1bb6d4ecddf1b66df261",
+          "presence": "a0686feae314f78218c538eee5b4e1844f7ab9cad0f6da21cc673cf408afb0a2",
+          "profession": "8f37272d93653225d768498361e85a3fbd2b295f4b50115c36f6c656a7f6107d",
+          "trade": "6802db5447f57d6bed2922b09ab7b18db1f3a1b61538dcc12f2b050f1d3cd742",
+          "warfront": "61cb6bb0a4f23628445a9a06c671ede65f61aa077c9256d5fae19857e86a388d"
+        },
+        "entity_hashes": {
+          "cr_harbor_to_citadel": {
+            "entity_id": "cr_harbor_to_citadel",
+            "system": "cross_region",
+            "state_hash": "b62a5f12111e01a47c608dc1ae5e6158e16efcde78d3aee28faa81234b490348"
+          },
+          "npc_harbor_warden": {
+            "entity_id": "npc_harbor_warden",
+            "system": "npc_routine",
+            "state_hash": "ef577ae3a2bf7a65aa5c93dc491ddd239dc1ee80018112054fd90938c0a51356"
+          },
+          "player_presence_01": {
+            "entity_id": "player_presence_01",
+            "system": "presence",
+            "state_hash": "84635974d660fa2dc7743cf81cdef6c2cb9c2786ac075afcbf4b601f5169853e"
+          },
+          "player_prof_01": {
+            "entity_id": "player_prof_01",
+            "system": "profession",
+            "state_hash": "90dd20496a122d346357a175396b385df2e9da20964027b8a600f4f332d395f2"
+          },
+          "sun_clock_01": {
+            "entity_id": "sun_clock_01",
+            "system": "day_night",
+            "state_hash": "f361cef924a17fe4d88d9462fade7110280cc8a0b808b452848bf3f1f0134142"
+          },
+          "trade_harbor_grain": {
+            "entity_id": "trade_harbor_grain",
+            "system": "trade",
+            "state_hash": "755555b0fe0309bbc33e2792c4cb6aed945d6d17db1e08d37513e35f9c5aeaec"
+          },
+          "warfront_ash_border": {
+            "entity_id": "warfront_ash_border",
+            "system": "warfront",
+            "state_hash": "6917924e1b586e4751b8affe333f012098c6ee5d633886ebbd8ec6c307fdaca9"
+          }
+        }
+      },
+      {
+        "tick": 138,
+        "day": 6,
+        "segment": "native_new",
+        "tick_digest": "a90ef343d572988e97a766c39bff535ba2fb5da727d4c0d97ae358bb950a22e9",
+        "system_hashes": {
+          "cross_region": "e10f481bdfa8ab1ca0719b4521a7c4fd4d81d94929f049789d509bde0f50c4f0",
+          "day_night": "0d1a2b2047e1498d37c8aefdbbb3a57f7291a9b11fd0e6429a699d5d5aaf1a66",
+          "npc_routine": "6c0147d5c30346544f2a80998b2bd723c96c9e146d3d1bb6d4ecddf1b66df261",
+          "presence": "c97af4ee325be4e101db0559b4de01049a658c036148992e5f93ad3020f8bbce",
+          "profession": "8f37272d93653225d768498361e85a3fbd2b295f4b50115c36f6c656a7f6107d",
+          "trade": "6802db5447f57d6bed2922b09ab7b18db1f3a1b61538dcc12f2b050f1d3cd742",
+          "warfront": "61cb6bb0a4f23628445a9a06c671ede65f61aa077c9256d5fae19857e86a388d"
+        },
+        "entity_hashes": {
+          "cr_harbor_to_citadel": {
+            "entity_id": "cr_harbor_to_citadel",
+            "system": "cross_region",
+            "state_hash": "b62a5f12111e01a47c608dc1ae5e6158e16efcde78d3aee28faa81234b490348"
+          },
+          "npc_harbor_warden": {
+            "entity_id": "npc_harbor_warden",
+            "system": "npc_routine",
+            "state_hash": "ef577ae3a2bf7a65aa5c93dc491ddd239dc1ee80018112054fd90938c0a51356"
+          },
+          "player_presence_01": {
+            "entity_id": "player_presence_01",
+            "system": "presence",
+            "state_hash": "e238fe8b4a151f1d939261f537dc2471ead33d70aee849df35a0034fa1daedb8"
+          },
+          "player_prof_01": {
+            "entity_id": "player_prof_01",
+            "system": "profession",
+            "state_hash": "90dd20496a122d346357a175396b385df2e9da20964027b8a600f4f332d395f2"
+          },
+          "sun_clock_01": {
+            "entity_id": "sun_clock_01",
+            "system": "day_night",
+            "state_hash": "f361cef924a17fe4d88d9462fade7110280cc8a0b808b452848bf3f1f0134142"
+          },
+          "trade_harbor_grain": {
+            "entity_id": "trade_harbor_grain",
+            "system": "trade",
+            "state_hash": "755555b0fe0309bbc33e2792c4cb6aed945d6d17db1e08d37513e35f9c5aeaec"
+          },
+          "warfront_ash_border": {
+            "entity_id": "warfront_ash_border",
+            "system": "warfront",
+            "state_hash": "6917924e1b586e4751b8affe333f012098c6ee5d633886ebbd8ec6c307fdaca9"
+          }
+        }
+      },
+      {
+        "tick": 156,
+        "day": 7,
+        "segment": "native_new",
+        "tick_digest": "d41529326fbf0f8567c33444a6f640a52de42582321a452bfbe7e77501fe9b71",
+        "system_hashes": {
+          "cross_region": "e10f481bdfa8ab1ca0719b4521a7c4fd4d81d94929f049789d509bde0f50c4f0",
+          "day_night": "68a15dcf689c0125bf2950c659dddf2fb005b160a830de6d594900fd8d5a1821",
+          "npc_routine": "6c0147d5c30346544f2a80998b2bd723c96c9e146d3d1bb6d4ecddf1b66df261",
+          "presence": "c97af4ee325be4e101db0559b4de01049a658c036148992e5f93ad3020f8bbce",
+          "profession": "8f37272d93653225d768498361e85a3fbd2b295f4b50115c36f6c656a7f6107d",
+          "trade": "6802db5447f57d6bed2922b09ab7b18db1f3a1b61538dcc12f2b050f1d3cd742",
+          "warfront": "61cb6bb0a4f23628445a9a06c671ede65f61aa077c9256d5fae19857e86a388d"
+        },
+        "entity_hashes": {
+          "cr_harbor_to_citadel": {
+            "entity_id": "cr_harbor_to_citadel",
+            "system": "cross_region",
+            "state_hash": "b62a5f12111e01a47c608dc1ae5e6158e16efcde78d3aee28faa81234b490348"
+          },
+          "npc_harbor_warden": {
+            "entity_id": "npc_harbor_warden",
+            "system": "npc_routine",
+            "state_hash": "ef577ae3a2bf7a65aa5c93dc491ddd239dc1ee80018112054fd90938c0a51356"
+          },
+          "player_presence_01": {
+            "entity_id": "player_presence_01",
+            "system": "presence",
+            "state_hash": "e238fe8b4a151f1d939261f537dc2471ead33d70aee849df35a0034fa1daedb8"
+          },
+          "player_prof_01": {
+            "entity_id": "player_prof_01",
+            "system": "profession",
+            "state_hash": "90dd20496a122d346357a175396b385df2e9da20964027b8a600f4f332d395f2"
+          },
+          "sun_clock_01": {
+            "entity_id": "sun_clock_01",
+            "system": "day_night",
+            "state_hash": "37f8912ed5e391f41464ff4f01ddfdafe383ea9e13f2319bdb1d8f20a81cc055"
+          },
+          "trade_harbor_grain": {
+            "entity_id": "trade_harbor_grain",
+            "system": "trade",
+            "state_hash": "755555b0fe0309bbc33e2792c4cb6aed945d6d17db1e08d37513e35f9c5aeaec"
+          },
+          "warfront_ash_border": {
+            "entity_id": "warfront_ash_border",
+            "system": "warfront",
+            "state_hash": "6917924e1b586e4751b8affe333f012098c6ee5d633886ebbd8ec6c307fdaca9"
+          }
+        }
+      },
+      {
+        "tick": 162,
+        "day": 7,
+        "segment": "native_new",
+        "tick_digest": "a88e43d2a8c1d73f1fac1001647cf94bd10d142e996abd22c20ae0c17f3de957",
+        "system_hashes": {
+          "cross_region": "e10f481bdfa8ab1ca0719b4521a7c4fd4d81d94929f049789d509bde0f50c4f0",
+          "day_night": "68a15dcf689c0125bf2950c659dddf2fb005b160a830de6d594900fd8d5a1821",
+          "npc_routine": "57a68b45c2583d77e506b5959d1eed1398e00b1f9486b4d9b8b8894fc7c44310",
+          "presence": "c97af4ee325be4e101db0559b4de01049a658c036148992e5f93ad3020f8bbce",
+          "profession": "8f37272d93653225d768498361e85a3fbd2b295f4b50115c36f6c656a7f6107d",
+          "trade": "6802db5447f57d6bed2922b09ab7b18db1f3a1b61538dcc12f2b050f1d3cd742",
+          "warfront": "61cb6bb0a4f23628445a9a06c671ede65f61aa077c9256d5fae19857e86a388d"
+        },
+        "entity_hashes": {
+          "cr_harbor_to_citadel": {
+            "entity_id": "cr_harbor_to_citadel",
+            "system": "cross_region",
+            "state_hash": "b62a5f12111e01a47c608dc1ae5e6158e16efcde78d3aee28faa81234b490348"
+          },
+          "npc_harbor_warden": {
+            "entity_id": "npc_harbor_warden",
+            "system": "npc_routine",
+            "state_hash": "d17728fda84b3165ad347c5af513e43ac3b716c4d1f5610658879c600d6ca644"
+          },
+          "player_presence_01": {
+            "entity_id": "player_presence_01",
+            "system": "presence",
+            "state_hash": "e238fe8b4a151f1d939261f537dc2471ead33d70aee849df35a0034fa1daedb8"
+          },
+          "player_prof_01": {
+            "entity_id": "player_prof_01",
+            "system": "profession",
+            "state_hash": "90dd20496a122d346357a175396b385df2e9da20964027b8a600f4f332d395f2"
+          },
+          "sun_clock_01": {
+            "entity_id": "sun_clock_01",
+            "system": "day_night",
+            "state_hash": "37f8912ed5e391f41464ff4f01ddfdafe383ea9e13f2319bdb1d8f20a81cc055"
+          },
+          "trade_harbor_grain": {
+            "entity_id": "trade_harbor_grain",
+            "system": "trade",
+            "state_hash": "755555b0fe0309bbc33e2792c4cb6aed945d6d17db1e08d37513e35f9c5aeaec"
+          },
+          "warfront_ash_border": {
+            "entity_id": "warfront_ash_border",
+            "system": "warfront",
+            "state_hash": "6917924e1b586e4751b8affe333f012098c6ee5d633886ebbd8ec6c307fdaca9"
+          }
+        }
+      },
+      {
+        "tick": 166,
+        "day": 7,
+        "segment": "native_new",
+        "tick_digest": "94f08cda17167e39648ba6f92eda8ede88db566fbc4992436d0bba62e5bed66e",
+        "system_hashes": {
+          "cross_region": "37aae0ef546cdbdd9dcc517ed21b3bfa5b94135ca915d9a0057df2722834e594",
+          "day_night": "68a15dcf689c0125bf2950c659dddf2fb005b160a830de6d594900fd8d5a1821",
+          "npc_routine": "57a68b45c2583d77e506b5959d1eed1398e00b1f9486b4d9b8b8894fc7c44310",
+          "presence": "c97af4ee325be4e101db0559b4de01049a658c036148992e5f93ad3020f8bbce",
+          "profession": "8f37272d93653225d768498361e85a3fbd2b295f4b50115c36f6c656a7f6107d",
+          "trade": "6802db5447f57d6bed2922b09ab7b18db1f3a1b61538dcc12f2b050f1d3cd742",
+          "warfront": "61cb6bb0a4f23628445a9a06c671ede65f61aa077c9256d5fae19857e86a388d"
+        },
+        "entity_hashes": {
+          "cr_harbor_to_citadel": {
+            "entity_id": "cr_harbor_to_citadel",
+            "system": "cross_region",
+            "state_hash": "68adf5c9abde7c34d9771686d1a3e5ed333b625891ba0cbfd44d3404270e92ec"
+          },
+          "npc_harbor_warden": {
+            "entity_id": "npc_harbor_warden",
+            "system": "npc_routine",
+            "state_hash": "d17728fda84b3165ad347c5af513e43ac3b716c4d1f5610658879c600d6ca644"
+          },
+          "player_presence_01": {
+            "entity_id": "player_presence_01",
+            "system": "presence",
+            "state_hash": "e238fe8b4a151f1d939261f537dc2471ead33d70aee849df35a0034fa1daedb8"
+          },
+          "player_prof_01": {
+            "entity_id": "player_prof_01",
+            "system": "profession",
+            "state_hash": "90dd20496a122d346357a175396b385df2e9da20964027b8a600f4f332d395f2"
+          },
+          "sun_clock_01": {
+            "entity_id": "sun_clock_01",
+            "system": "day_night",
+            "state_hash": "37f8912ed5e391f41464ff4f01ddfdafe383ea9e13f2319bdb1d8f20a81cc055"
+          },
+          "trade_harbor_grain": {
+            "entity_id": "trade_harbor_grain",
+            "system": "trade",
+            "state_hash": "755555b0fe0309bbc33e2792c4cb6aed945d6d17db1e08d37513e35f9c5aeaec"
+          },
+          "warfront_ash_border": {
+            "entity_id": "warfront_ash_border",
+            "system": "warfront",
+            "state_hash": "6917924e1b586e4751b8affe333f012098c6ee5d633886ebbd8ec6c307fdaca9"
+          }
+        }
+      },
+      {
+        "tick": 168,
+        "day": 7,
+        "segment": "native_new",
+        "tick_digest": "c11d2ef35102bbe9f9740821d8ac468f3f1519a60fccac6d99fdf82929f0cff3",
+        "system_hashes": {
+          "cross_region": "37aae0ef546cdbdd9dcc517ed21b3bfa5b94135ca915d9a0057df2722834e594",
+          "day_night": "68a15dcf689c0125bf2950c659dddf2fb005b160a830de6d594900fd8d5a1821",
+          "npc_routine": "57a68b45c2583d77e506b5959d1eed1398e00b1f9486b4d9b8b8894fc7c44310",
+          "presence": "c97af4ee325be4e101db0559b4de01049a658c036148992e5f93ad3020f8bbce",
+          "profession": "8f37272d93653225d768498361e85a3fbd2b295f4b50115c36f6c656a7f6107d",
+          "trade": "7601cd2e3191baef7fda1939dcff8f8839daa2b4f2e8e382710458d3f9a6f36a",
+          "warfront": "61cb6bb0a4f23628445a9a06c671ede65f61aa077c9256d5fae19857e86a388d"
+        },
+        "entity_hashes": {
+          "cr_harbor_to_citadel": {
+            "entity_id": "cr_harbor_to_citadel",
+            "system": "cross_region",
+            "state_hash": "68adf5c9abde7c34d9771686d1a3e5ed333b625891ba0cbfd44d3404270e92ec"
+          },
+          "npc_harbor_warden": {
+            "entity_id": "npc_harbor_warden",
+            "system": "npc_routine",
+            "state_hash": "d17728fda84b3165ad347c5af513e43ac3b716c4d1f5610658879c600d6ca644"
+          },
+          "player_presence_01": {
+            "entity_id": "player_presence_01",
+            "system": "presence",
+            "state_hash": "e238fe8b4a151f1d939261f537dc2471ead33d70aee849df35a0034fa1daedb8"
+          },
+          "player_prof_01": {
+            "entity_id": "player_prof_01",
+            "system": "profession",
+            "state_hash": "90dd20496a122d346357a175396b385df2e9da20964027b8a600f4f332d395f2"
+          },
+          "sun_clock_01": {
+            "entity_id": "sun_clock_01",
+            "system": "day_night",
+            "state_hash": "37f8912ed5e391f41464ff4f01ddfdafe383ea9e13f2319bdb1d8f20a81cc055"
+          },
+          "trade_harbor_grain": {
+            "entity_id": "trade_harbor_grain",
+            "system": "trade",
+            "state_hash": "66e398449147153afd1932643cd2ce66b063893c6a31d92e632dddf8b90a4a40"
+          },
+          "warfront_ash_border": {
+            "entity_id": "warfront_ash_border",
+            "system": "warfront",
+            "state_hash": "6917924e1b586e4751b8affe333f012098c6ee5d633886ebbd8ec6c307fdaca9"
+          }
+        }
+      }
+    ],
+    "final_digest": "a683faf51a3db89987fed39cdfac998ece2878f7cdaeb541135f4218bef16b74"
+  },
+  "expected_multi_worker_digest": "a683faf51a3db89987fed39cdfac998ece2878f7cdaeb541135f4218bef16b74",
+  "fixture_sha256": "45de13c776088e963eb370624920eb62c28e797d5a899845a550de5e4691f7ad"
+}

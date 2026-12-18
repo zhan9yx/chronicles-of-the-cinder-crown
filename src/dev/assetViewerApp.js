@@ -49,6 +49,12 @@ import {
   attachLivingEyeController,
   getCladeShowcaseActions,
 } from './showcase/Turn24ShowcaseExtensions.js';
+import {
+  loadNeutral,
+  loadNeutralIndex,
+  normalizeSourceMode,
+  mapNeutralAnnotationTarget,
+} from './showcase/NeutralAssetSource.js';
 
 export const DOMAIN_LABELS_ZH = Object.freeze({
   all: '全部',
@@ -510,6 +516,17 @@ export function parseViewerUrlParams(search = '') {
   const rawShowTech = qs.get('showTech');
   const showTechnicalIds = rawShowTech === '1' ? true : rawShowTech === '0' ? false : null;
 
+  const rawSource = String(qs.get('source') || '').trim().toLowerCase();
+  const source = rawSource ? normalizeSourceMode(rawSource) : null;
+  const neutralIndex = qs.get('neutralIndex') ? String(qs.get('neutralIndex')).trim() : null;
+  const rawCompare = String(qs.get('compare') || '').trim().toLowerCase();
+  const compareLegacy =
+    rawCompare === '1' || rawCompare === 'legacy' || rawAdvanced === '1'
+      ? true
+      : rawCompare === '0'
+        ? false
+        : null;
+
   return {
     preset,
     auditIndex,
@@ -527,6 +544,9 @@ export function parseViewerUrlParams(search = '') {
     showReplaced,
     showNonStandard,
     showTechnicalIds,
+    source,
+    neutralIndex,
+    compareLegacy,
   };
 }
 
@@ -1270,6 +1290,11 @@ export class AssetMuseumViewer {
     this._lastStageBoxHtml = '';
     this._selectionToken = 0;
     this._usingPrebuiltIndex = false;
+    this.assetSourceMode = 'legacy';
+    this._neutralIndexUrl = null;
+    this._neutralAbortController = null;
+    this.compareLegacy = false;
+    this._lastNeutralError = null;
     this._inspectorDirty = false;
     this._lastInspectorArgs = null;
     this._virtualList = null;
@@ -1395,6 +1420,15 @@ export class AssetMuseumViewer {
     if (p.showTechnicalIds !== null) {
       this.showTechnicalIds = p.showTechnicalIds;
     }
+    if (p.source) {
+      this.assetSourceMode = normalizeSourceMode(p.source);
+    }
+    if (p.neutralIndex) {
+      this._neutralIndexUrl = p.neutralIndex;
+    }
+    if (p.compareLegacy !== null) {
+      this.compareLegacy = p.compareLegacy;
+    }
     if (p.capability) {
       this.selectedCapabilityFilter = p.capability;
       if (p.capability === 'replacement_stub') {
@@ -1406,6 +1440,42 @@ export class AssetMuseumViewer {
     this._requestedAssetId = p.asset;
     this._requestedAudit12 = p.preset === 'audit12';
     this._requestedAuditIndex = p.auditIndex;
+  }
+
+  setAssetSourceMode(mode, { neutralIndexUrl = null, compareLegacy = null } = {}) {
+    this.assetSourceMode = normalizeSourceMode(mode);
+    if (neutralIndexUrl !== null) {
+      this._neutralIndexUrl = neutralIndexUrl;
+    }
+    if (compareLegacy !== null) {
+      this.compareLegacy = Boolean(compareLegacy);
+    }
+    return this.assetSourceMode;
+  }
+
+  getAnnotationTargetForCurrent(selection = {}) {
+    const item = this.currentItem;
+    if (!item?.entry) return null;
+    if (item._sourceKind === 'neutral' || this.activeBuiltHandle?.source === 'neutral') {
+      return mapNeutralAnnotationTarget(item.neutralEntry || item.entry, this.activeBuiltHandle, {
+        ...selection,
+        sourceMode: this.assetSourceMode,
+        isMobile: Boolean(this._deviceProfile?.isMobile),
+      });
+    }
+    return Object.freeze({
+      targetType: 'asset',
+      assetId: String(item.entry.id || ''),
+      legacyAssetId: String(item.entry.id || ''),
+      displayName: String(item.entry.name || item.entry.id || ''),
+      sourceMode: 'legacy',
+      variant: 'default',
+      partId: selection.partId ? String(selection.partId) : null,
+      socketId: selection.socketId ? String(selection.socketId) : null,
+      canMapToLegacy: true,
+      deviceProfile: this._deviceProfile?.isMobile ? 'mobile' : 'desktop',
+      webRole: 'presentation_only',
+    });
   }
 
   setSidebarCollapsed(collapsed) {
@@ -2700,6 +2770,34 @@ export class AssetMuseumViewer {
       });
     }
 
+    // Opt-in neutral gallery index path (405A): disabled by default until cutover approval.
+    if ((this.assetSourceMode === 'neutral' || this.assetSourceMode === 'compare') && this._neutralIndexUrl) {
+      try {
+        const neutralCatalog = await loadNeutralIndex({ indexUrl: this._neutralIndexUrl });
+        if (neutralCatalog && neutralCatalog.items.length > 0) {
+          this._usingPrebuiltIndex = true;
+          this._lastNeutralError = null;
+          for (let i = 0; i < neutralCatalog.items.length; i += 1) {
+            this._registerCatalogItem(neutralCatalog.items[i]);
+          }
+          this.indexedPackCount = 1;
+          this._updateTotalSummary();
+          this._syncAdvancedSettingsUi();
+          this._setStatus('');
+          this._applyFilter(false);
+          const defaultIdx = this._pickDefaultInitialIndex();
+          if (defaultIdx >= 0) {
+            await this._selectFilteredIndex(defaultIdx);
+          }
+          this.showcaseExperience?.onCatalogReady();
+          return;
+        }
+      } catch (err) {
+        this._lastNeutralError = { code: err?.code || 'OFFLINE', message: err?.message || String(err) };
+        console.warn('[AssetMuseumViewer] Neutral gallery index unavailable, falling back to legacy catalog:', err);
+      }
+    }
+
     // Fast path: load compact content-hashed catalog index without importing any pack JS.
     let prebuilt = null;
     try {
@@ -3224,7 +3322,36 @@ export class AssetMuseumViewer {
           attachThermal = (await import('./showcase/ThermalPreview.js')).attachThermalPreview;
           if (stale()) return false;
         }
-        if (preview || typeof entry.buildVisual === 'function') {
+        if (item._sourceKind === 'neutral' || (this.assetSourceMode === 'neutral' && item.neutralEntry)) {
+          this._neutralAbortController?.abort?.();
+          const neutralCtrl = typeof AbortController === 'function' ? new AbortController() : null;
+          this._neutralAbortController = neutralCtrl;
+          try {
+            const neutralHandle = await loadNeutral(item.neutralEntry || entry, neutralCtrl?.signal || null);
+            if (stale()) {
+              neutralHandle?.dispose?.();
+              return false;
+            }
+            this._lastNeutralError = null;
+            this.activeBuiltHandle = neutralHandle;
+            converted = convertHandleToThreeGroup(this.activeBuiltHandle, this.wireframe, this.currentLod, entry);
+          } catch (neutralErr) {
+            if (stale() || neutralErr?.code === 'ABORTED' || neutralErr?.name === 'AbortError') {
+              return false;
+            }
+            this._lastNeutralError = {
+              code: neutralErr?.code || 'OFFLINE',
+              message: neutralErr?.message || String(neutralErr),
+              entryId: entry?.id || null,
+            };
+            if (typeof entry.buildVisual === 'function') {
+              this.activeBuiltHandle = entry.buildVisual(ctx);
+              converted = convertHandleToThreeGroup(this.activeBuiltHandle, this.wireframe, this.currentLod, entry);
+            } else {
+              throw neutralErr;
+            }
+          }
+        } else if (preview || typeof entry.buildVisual === 'function') {
           this.activeBuiltHandle = preview ? preview.handle : entry.buildVisual(ctx);
           converted = convertHandleToThreeGroup(this.activeBuiltHandle, this.wireframe, this.currentLod, entry);
           converted.previewNote = preview?.note;

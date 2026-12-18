@@ -1,0 +1,23 @@
+{
+  "ticket": "407B",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "rust/seed_core/src/complex_fit.rs",
+    "scripts/export/export-complexes.mjs",
+    "godot/scripts/complex_assembler.gd",
+    "rust/seed_core/tests/wp_407b.rs",
+    "tests/seed-407b.test.js",
+    "rust/seed_core/fixtures/native/407b.json",
+    "godot/tests/wp_407b.gd"
+  ],
+  "fileHashes": {
+    "rust/seed_core/src/complex_fit.rs": "a1171fdec2dd0208b91707726774a9a2a25ff77fa036350d631037abd94dbc66",
+    "scripts/export/export-complexes.mjs": "6fa72a94619efb0fa5e063bc966cf164cfcbf45062e886c12a27d04c0e30f8fb",
+    "godot/scripts/complex_assembler.gd": "38fbda62233cd5fc244cb9ee84a7e6e9ef52cec233e50b2e7c6a667d5ddad6a5",
+    "rust/seed_core/tests/wp_407b.rs": "a957ede06f728147ac306ca6b5eae282aaff162277d2c3b1e161afeefd957cef",
+    "tests/seed-407b.test.js": "b6374948efb6632ddb0e5f5b50498906c2fac8118c8c1208e8634c20fa689136",
+    "rust/seed_core/fixtures/native/407b.json": "9de51b413558ba6bc3574e9162cebc1ff5d0fb116299046db716210c9f7494ec",
+    "godot/tests/wp_407b.gd": "d2e8e3ba2ff34fed56c055f6104100f8318ad575101e72bfaeda46101a7b8044"
+  }
+}

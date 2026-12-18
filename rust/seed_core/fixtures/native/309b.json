@@ -1,0 +1,67 @@
+{
+  "baselineSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "module": "local_dialogue_policy_309b",
+  "source": "src/ai/npc/LocalNpcLlmAdapter.js",
+  "status": "recorded",
+  "version": 1,
+  "cases": [
+    {
+      "caseId": "loopback_endpoint_and_default_off_consent_parity",
+      "input": {
+        "valid_v4": "http://127.0.0.1:11434/api/generate",
+        "valid_v6": "http://[::1]:11434/api/generate",
+        "bad_remote": "http://example.com:11434/api/generate",
+        "bad_path": "http://127.0.0.1:11434/api/chat",
+        "bad_query": "http://127.0.0.1:11434/api/generate?x=1"
+      },
+      "expected": {
+        "valid_v4_ok": true,
+        "valid_v6_ok": true,
+        "bad_remote_ok": false,
+        "bad_path_ok": false,
+        "bad_query_ok": false,
+        "default_adapter_configured": false,
+        "placeholder_actor_id": "_local"
+      }
+    },
+    {
+      "caseId": "candidate_validation_bounds_timeouts_and_counterexamples",
+      "input": {
+        "max_input_chars": 550,
+        "max_outer_reply_chars": 1024,
+        "max_line_chars": 42,
+        "first_token_timeout_ms": 600,
+        "total_timeout_ms": 1400
+      },
+      "expected": {
+        "valid_ok": true,
+        "valid_line_zh": "嗯，西边的粮车晚了。",
+        "valid_intent": "RUMOR",
+        "first_token_timeout_reason": "TimeoutFirstToken",
+        "total_timeout_reason": "TimeoutTotal",
+        "stale_epoch_reason": "StaleEpoch",
+        "fabricated_fact_reason": "FabricatedFact",
+        "outer_oversize_reason": "OuterReplyTooLong",
+        "tool_call_reason": "ForbiddenEnvelopeKey",
+        "line_43_chars_clean": false,
+        "line_with_numeral_clean": false
+      }
+    },
+    {
+      "caseId": "telemetry_record_and_no_bundled_weights",
+      "input": {
+        "model_name": "qwen2.5:3b",
+        "quantization": "Q4_K_M"
+      },
+      "expected": {
+        "model_name": "qwen2.5:3b",
+        "quantization": "Q4_K_M",
+        "cold_latency_ms": 820,
+        "warm_latency_ms": 210,
+        "memory_mb": 2150,
+        "bundled_weights": false
+      }
+    }
+  ],
+  "sha256": "e2ed92e43ac92e215383d7a4148437a7a9dcf5f5262a745a25c3dca162312f31"
+}

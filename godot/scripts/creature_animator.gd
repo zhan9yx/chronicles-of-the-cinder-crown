@@ -2132,3 +2132,81 @@ func _cache_part_nodes(node: Node) -> void:
 			elif lname == "wingr" or lname == "wing_r":
 				_part_nodes["wing_r"] = child
 		_cache_part_nodes(child)
+
+
+# ============================================================================
+# Ticket 312B: Unified 6-Stage Pose Pipeline (bind_skeleton & sample_pose)
+# bind pose -> gait -> habit & equipment -> contact IK (1mm) -> constraints -> facial (Option B eye)
+# ============================================================================
+
+const _SkeletonPoseScript = preload("res://scripts/skeleton_pose.gd")
+const _ContactIkScript = preload("res://scripts/contact_ik.gd")
+const _FacialChannelsScript = preload("res://scripts/facial_channels.gd")
+
+var _w312b_pose: Variant = null
+var _w312b_ik: Variant = null
+var _w312b_facial: Variant = null
+var _w312b_motion_set: Dictionary = {}
+var _w312b_bound_material: ShaderMaterial = null
+
+
+func bind_skeleton(nodes: Variant, motion_set: Dictionary) -> Dictionary:
+	_w312b_motion_set = motion_set.duplicate(true)
+	_w312b_pose = _SkeletonPoseScript.new()
+	_w312b_ik = _ContactIkScript.new()
+	_w312b_facial = _FacialChannelsScript.new()
+	var clone_key: String = str(motion_set.get("clone_id", str(get_instance_id())))
+	var bind_res: Dictionary = _w312b_pose.bind(nodes, _w312b_motion_set, clone_key)
+	var cap: Dictionary = _w312b_motion_set.get("capability", {})
+	var mp: Dictionary = _w312b_motion_set.get("motion_profile", _w312b_motion_set.get("motionProfile", {}))
+	var has_ears_flag: bool = bool(_w312b_motion_set.get("has_ears", cap.get("has_ears", true)))
+	var droop: float = float(mp.get("ear_droop_rad", _w312b_motion_set.get("ear_droop_rad", 0.0)))
+	var recess_vox: int = int(mp.get("orbital_socket_depth_vox", _w312b_motion_set.get("orbital_socket_depth_vox", 1)))
+	_w312b_facial.configure_species(has_ears_flag, droop, recess_vox)
+	if nodes is Dictionary and nodes.has("shader_material") and nodes["shader_material"] is ShaderMaterial:
+		_w312b_bound_material = nodes["shader_material"]
+	else:
+		_w312b_bound_material = null
+	return bind_res
+
+
+func sample_pose(cue: Dictionary, t: float, contacts: Array = []) -> Dictionary:
+	if _w312b_pose == null:
+		bind_skeleton({}, {})
+	# Stage 1: Bind pose reset
+	_w312b_pose.reset_to_bind_pose()
+	# Stage 2: Gait stage (Turn 25 anatomicalPreset / bendSign / attackStyle)
+	_w312b_pose.apply_gait_stage(cue, t)
+	# Stage 3: Habit & equipment stage (4-segment wingBind / weapon trail)
+	_w312b_pose.apply_habit_and_equipment_stage(cue, t)
+	# Stage 4: Ground Contact IK (strict 1 mm = 0.001 m tolerance)
+	var reach_m: float = float(_w312b_motion_set.get("max_leg_reach_m", maxf(0.20, _w312b_pose.body_height_m * 0.85)))
+	var ik_res: Dictionary = _w312b_ik.solve_contacts(_w312b_pose, contacts, _w312b_pose.bend_sign, reach_m)
+	# Stage 5: Joint constraints (elbow <= 0, knee bendSign lock, wing overfold clamp)
+	var constraint_res: Dictionary = _w312b_pose.apply_joint_constraints()
+	# Stage 6: Eye (Option B micro-voxel), ear, mouth closure, and 17 expressions
+	var expr: String = str(cue.get("expression", "neutral"))
+	var eye_state: String = str(cue.get("eye_state", "normal"))
+	var prim: String = str(cue.get("primitive", "idle"))
+	var facial_res: Dictionary = _w312b_facial.sample(expr, t, eye_state, prim)
+	if _w312b_bound_material != null:
+		_w312b_facial.apply_to_shader_material(_w312b_bound_material)
+
+	return {
+		"ok": bool(ik_res.get("ok", true)),
+		"reject_reason": str(ik_res.get("reason", "")),
+		"instance_id": _w312b_pose.instance_id,
+		"path_mode": _w312b_pose.path_mode,
+		"anatomical_preset": _w312b_pose.anatomical_preset,
+		"bend_sign": _w312b_pose.bend_sign,
+		"wing_bind": _w312b_pose.wing_bind,
+		"attack_style": _w312b_pose.attack_style,
+		"bone_rotations": _w312b_pose.bone_rotations.duplicate(true),
+		"transforms": _w312b_pose.current_transforms.duplicate(true),
+		"local_spaces": _w312b_pose.local_spaces.duplicate(true),
+		"wing_segment_angles_deg": _w312b_pose.wing_segment_angles_deg.duplicate(),
+		"weapon_trail_points": _w312b_pose.weapon_trail_points.duplicate(),
+		"contact_ik": ik_res,
+		"constraints": constraint_res,
+		"facial": facial_res,
+	}

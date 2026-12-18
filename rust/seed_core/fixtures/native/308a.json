@@ -1,0 +1,225 @@
+{
+  "baselineSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "module": "deepwell_apex_loot_rewards_308a",
+  "source": "src/domain/deepwell/HundredFloorDeepwellService.js + src/domain/hunting/ApexMonsterEcologyService.js + src/core/WorldLootAvailability.js",
+  "version": 1,
+  "status": "recorded",
+  "generatedAt": "2026-12-18",
+  "deepwellSpec": {
+    "totalFloors": 100,
+    "relayCampFloors": [
+      10,
+      20,
+      30,
+      40,
+      50,
+      60,
+      70,
+      80,
+      90,
+      100
+    ],
+    "sideShaftCount": 14,
+    "sideShafts": [
+      {
+        "shaftId": "labyrinth_01_old_capital_sunken_necropolis",
+        "connectFloor": 4,
+        "stratumCode": "F01-10"
+      },
+      {
+        "shaftId": "labyrinth_02_emerald_giant_root_cavern",
+        "connectFloor": 8,
+        "stratumCode": "F01-10"
+      },
+      {
+        "shaftId": "labyrinth_03_sunken_bell_black_marsh_aqueduct",
+        "connectFloor": 14,
+        "stratumCode": "F11-20"
+      },
+      {
+        "shaftId": "labyrinth_04_greysail_sea_cave_smuggler_shaft",
+        "connectFloor": 18,
+        "stratumCode": "F11-20"
+      },
+      {
+        "shaftId": "labyrinth_05_mistfen_geothermal_glass_sinkhole",
+        "connectFloor": 24,
+        "stratumCode": "F21-30"
+      },
+      {
+        "shaftId": "labyrinth_06_frostspine_avalanche_ice_crevasse",
+        "connectFloor": 28,
+        "stratumCode": "F21-30"
+      },
+      {
+        "shaftId": "labyrinth_07_dwarven_geothermal_fissure",
+        "connectFloor": 35,
+        "stratumCode": "F31-40"
+      },
+      {
+        "shaftId": "labyrinth_08_ironthorn_border_sunken_redoubt",
+        "connectFloor": 43,
+        "stratumCode": "F41-50"
+      },
+      {
+        "shaftId": "labyrinth_09_faulted_plateau_golden_ancient_well",
+        "connectFloor": 52,
+        "stratumCode": "F51-60"
+      },
+      {
+        "shaftId": "labyrinth_10_ravencrown_sealed_bronze_catacomb",
+        "connectFloor": 58,
+        "stratumCode": "F51-60"
+      },
+      {
+        "shaftId": "labyrinth_11_starfall_mesa_astrolabe_chasm",
+        "connectFloor": 66,
+        "stratumCode": "F61-70"
+      },
+      {
+        "shaftId": "labyrinth_12_cindercrown_volcanic_mana_abyss",
+        "connectFloor": 76,
+        "stratumCode": "F71-80"
+      },
+      {
+        "shaftId": "labyrinth_13_saltflat_karst_swallowhole",
+        "connectFloor": 84,
+        "stratumCode": "F81-90"
+      },
+      {
+        "shaftId": "labyrinth_14_rimepeak_glacier_fumarole_well",
+        "connectFloor": 93,
+        "stratumCode": "F91-100"
+      }
+    ]
+  },
+  "apexSpec": {
+    "biomes": [
+      "temperate_woodland",
+      "alpine_snowline",
+      "coastal_reef_bay",
+      "dune_redrock",
+      "volcanic_scorch",
+      "swamp_mistwood",
+      "underworld_deep_cavern",
+      "steppe_canyon"
+    ],
+    "migrationStages": [
+      "foraging_grounds",
+      "watering_shoal",
+      "roosting_ledge",
+      "lair_sanctuary"
+    ],
+    "clueKinds": [
+      "footprint",
+      "clawed_bark",
+      "molted_husk",
+      "crystal_secretion"
+    ],
+    "breakablePartSlots": [
+      "head",
+      "horn",
+      "wing",
+      "tail",
+      "shell"
+    ],
+    "limpingRetreatHpRatioThreshold": 0.25
+  },
+  "worldLootSpec": {
+    "worldId": "world_cinder_01",
+    "originWorldDigest": "DDA7",
+    "isChecklistExposedToPlayer": false,
+    "subsetRatios": {
+      "T0": 1,
+      "T1": 1,
+      "T2": 0.42,
+      "T3": 0.28,
+      "T4": 0.22
+    },
+    "tradeEligibilityValues": [
+      "character_bound",
+      "tradeable_future"
+    ],
+    "availableCount": 12,
+    "availableRewardIds": [
+      "rew_app_t2_whitebirch_dyed_shawl",
+      "rew_lif_t0_stone_hearth_sourdough",
+      "rew_lif_t4_freeport_luthier_cedar_lute",
+      "rew_rel_t1_ferryman_oilskin_boots",
+      "rew_skl_t1_river_channel_masonry",
+      "rew_skl_t4_frostgate_breaker_stance",
+      "rew_ttl_t1_harbor_seasoned_captain",
+      "rew_ttl_t2_mill_accord_mediator",
+      "rew_ttl_t3_hundred_feast_chef",
+      "rew_wpn_t0_militia_billhook",
+      "rew_wpn_t2_marsh_reed_glaive",
+      "rew_wpn_t3_saltflat_glassray_spear"
+    ]
+  },
+  "publicPrivacySpec": {
+    "sampleEncounterId": "enc_dw_f010_63e9c43d",
+    "bannedIdentityPrefixes": [
+      "player_",
+      "passport_",
+      "peer_",
+      "acct_",
+      "user_",
+      "raw_seed_"
+    ],
+    "samplePublicRecord": {
+      "op": "custom.campaign.encounter.settled",
+      "entity": "enc_enc_dw_f010_63e9c43d",
+      "path": "/encounters/enc_dw_f010_63e9c43d/settlement",
+      "text": "Encounter enc_dw_f010_63e9c43d settled for [slot_0,slot_1] at tick 500",
+      "encounter_id": "enc_dw_f010_63e9c43d",
+      "slot_indices": [
+        0,
+        1
+      ],
+      "reward_ids": [
+        "rew_t4_relic_blade",
+        "rew_t2_a"
+      ],
+      "origin_world_digest": "DDA7",
+      "settled_at_tick": 500
+    }
+  },
+  "counterexamples": {
+    "crossFloorRetreat": {
+      "currentFloor": 11,
+      "illegalDeeperTarget": 20,
+      "expectedIllegalError": "InvalidRetreatTarget",
+      "legalSafeCampTarget": 10,
+      "sealsUnbankedLoot": true
+    },
+    "killSameTickDisconnect": {
+      "encounterId": "enc_dw_f010_63e9c43d",
+      "killTick": 500,
+      "disconnectedSlot": 1,
+      "disconnectedAtTick": 500,
+      "contributionPoints": 400,
+      "expectedDeliveryChannel": "claim_box_escrow",
+      "expectedDuplicateSettleError": "AlreadySettled",
+      "expectedDuplicateEscrowClaimError": "EscrowAlreadyClaimed"
+    },
+    "publicPageFullFieldPrivacy": {
+      "auditedFields": [
+        "op",
+        "entity",
+        "path",
+        "text",
+        "encounter_id",
+        "reward_ids",
+        "origin_world_digest"
+      ],
+      "expectedLeakError": "PrivacyLeak"
+    },
+    "chestReopen": {
+      "chestId": "chest_f11_bronze",
+      "firstOpenedTick": 110,
+      "reopenAttemptTick": 111,
+      "expectedError": "ChestAlreadyOpened"
+    }
+  },
+  "sha256": "dd0e46761847777200a7d08ea9476b7176b7f2dad0534f99139a3cb60fe3bc11"
+}

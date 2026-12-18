@@ -1,0 +1,755 @@
+{
+  "ticket": "407B",
+  "base_sha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "schema_version": "complex_fit_v1",
+  "site_plan_grounding": {
+    "city_id": "pilot_port_hydro_megacity",
+    "status": "STAGE_1_QUANTITATIVE_DRAFT_PENDING_VISUAL_SIGNOFF",
+    "origin_m": [
+      0,
+      0,
+      0
+    ],
+    "core_domain_m": {
+      "xMin": -900,
+      "xMax": 900,
+      "zMin": 0,
+      "zMax": 1400,
+      "widthM": 1800,
+      "depthM": 1400,
+      "seabedMinYM": -6,
+      "waterDatumYM": 0,
+      "crownPeakYM": 184
+    },
+    "godot_transform": {
+      "x": "+x",
+      "y": "+y",
+      "z": "-z",
+      "note": "Converts city-local blueprint (+Z North, +X East, +Y Up) to right-handed Godot 3D (-Z North, +X East, +Y Up) without mirroring East/West."
+    }
+  },
+  "prototype_count": 22,
+  "plan_counts": {
+    "courtyard_hotel": 11,
+    "palace_precinct": 11
+  },
+  "prototypes": [
+    {
+      "prototype_id": "cx_courtyard_hotel_accessible",
+      "source_path": "src/content/packs/complex_prototypes/cx_courtyard_hotel_accessible.js",
+      "plan_id": "courtyard_hotel",
+      "module_role": "accessible",
+      "size_m": [
+        8,
+        4,
+        8
+      ],
+      "size_mm": [
+        8000,
+        4000,
+        8000
+      ],
+      "portal_faces": [
+        "-Z"
+      ]
+    },
+    {
+      "prototype_id": "cx_courtyard_hotel_crown",
+      "source_path": "src/content/packs/complex_prototypes/cx_courtyard_hotel_crown.js",
+      "plan_id": "courtyard_hotel",
+      "module_role": "crown",
+      "size_m": [
+        8,
+        4,
+        8
+      ],
+      "size_mm": [
+        8000,
+        4000,
+        8000
+      ],
+      "portal_faces": [
+        "-Y"
+      ]
+    },
+    {
+      "prototype_id": "cx_courtyard_hotel_gallery",
+      "source_path": "src/content/packs/complex_prototypes/cx_courtyard_hotel_gallery.js",
+      "plan_id": "courtyard_hotel",
+      "module_role": "gallery",
+      "size_m": [
+        8,
+        4,
+        8
+      ],
+      "size_mm": [
+        8000,
+        4000,
+        8000
+      ],
+      "portal_faces": [
+        "-X",
+        "+X",
+        "+Z"
+      ]
+    },
+    {
+      "prototype_id": "cx_courtyard_hotel_landing",
+      "source_path": "src/content/packs/complex_prototypes/cx_courtyard_hotel_landing.js",
+      "plan_id": "courtyard_hotel",
+      "module_role": "landing",
+      "size_m": [
+        8,
+        4,
+        8
+      ],
+      "size_mm": [
+        8000,
+        4000,
+        8000
+      ],
+      "portal_faces": [
+        "-Z",
+        "+X",
+        "-X"
+      ]
+    },
+    {
+      "prototype_id": "cx_courtyard_hotel_lobby",
+      "source_path": "src/content/packs/complex_prototypes/cx_courtyard_hotel_lobby.js",
+      "plan_id": "courtyard_hotel",
+      "module_role": "lobby",
+      "size_m": [
+        8,
+        4,
+        8
+      ],
+      "size_mm": [
+        8000,
+        4000,
+        8000
+      ],
+      "portal_faces": [
+        "+Z",
+        "-Z"
+      ]
+    },
+    {
+      "prototype_id": "cx_courtyard_hotel_service",
+      "source_path": "src/content/packs/complex_prototypes/cx_courtyard_hotel_service.js",
+      "plan_id": "courtyard_hotel",
+      "module_role": "service",
+      "size_m": [
+        8,
+        4,
+        8
+      ],
+      "size_mm": [
+        8000,
+        4000,
+        8000
+      ],
+      "portal_faces": [
+        "+Z",
+        "-Z"
+      ]
+    },
+    {
+      "prototype_id": "cx_courtyard_hotel_shop",
+      "source_path": "src/content/packs/complex_prototypes/cx_courtyard_hotel_shop.js",
+      "plan_id": "courtyard_hotel",
+      "module_role": "shop",
+      "size_m": [
+        8,
+        4,
+        8
+      ],
+      "size_mm": [
+        8000,
+        4000,
+        8000
+      ],
+      "portal_faces": [
+        "+Z",
+        "-Z"
+      ]
+    },
+    {
+      "prototype_id": "cx_courtyard_hotel_stair",
+      "source_path": "src/content/packs/complex_prototypes/cx_courtyard_hotel_stair.js",
+      "plan_id": "courtyard_hotel",
+      "module_role": "stair",
+      "size_m": [
+        8,
+        4,
+        8
+      ],
+      "size_mm": [
+        8000,
+        4000,
+        8000
+      ],
+      "portal_faces": [
+        "+Z",
+        "+Y",
+        "-Y"
+      ]
+    },
+    {
+      "prototype_id": "cx_courtyard_hotel_suite",
+      "source_path": "src/content/packs/complex_prototypes/cx_courtyard_hotel_suite.js",
+      "plan_id": "courtyard_hotel",
+      "module_role": "suite",
+      "size_m": [
+        8,
+        4,
+        8
+      ],
+      "size_mm": [
+        8000,
+        4000,
+        8000
+      ],
+      "portal_faces": [
+        "-Z"
+      ]
+    },
+    {
+      "prototype_id": "cx_courtyard_hotel_turn",
+      "source_path": "src/content/packs/complex_prototypes/cx_courtyard_hotel_turn.js",
+      "plan_id": "courtyard_hotel",
+      "module_role": "turn",
+      "size_m": [
+        8,
+        4,
+        8
+      ],
+      "size_mm": [
+        8000,
+        4000,
+        8000
+      ],
+      "portal_faces": [
+        "+X",
+        "+Z",
+        "-X",
+        "-Z"
+      ]
+    },
+    {
+      "prototype_id": "cx_courtyard_hotel_twin",
+      "source_path": "src/content/packs/complex_prototypes/cx_courtyard_hotel_twin.js",
+      "plan_id": "courtyard_hotel",
+      "module_role": "twin",
+      "size_m": [
+        8,
+        4,
+        8
+      ],
+      "size_mm": [
+        8000,
+        4000,
+        8000
+      ],
+      "portal_faces": [
+        "-Z"
+      ]
+    },
+    {
+      "prototype_id": "cx_palace_precinct_arcade",
+      "source_path": "src/content/packs/complex_prototypes/cx_palace_precinct_arcade.js",
+      "plan_id": "palace_precinct",
+      "module_role": "arcade",
+      "size_m": [
+        8,
+        4,
+        8
+      ],
+      "size_mm": [
+        8000,
+        4000,
+        8000
+      ],
+      "portal_faces": [
+        "+Z",
+        "-Z",
+        "+X"
+      ]
+    },
+    {
+      "prototype_id": "cx_palace_precinct_corner",
+      "source_path": "src/content/packs/complex_prototypes/cx_palace_precinct_corner.js",
+      "plan_id": "palace_precinct",
+      "module_role": "corner",
+      "size_m": [
+        8,
+        4,
+        8
+      ],
+      "size_mm": [
+        8000,
+        4000,
+        8000
+      ],
+      "portal_faces": [
+        "+X",
+        "+Z",
+        "+Y"
+      ]
+    },
+    {
+      "prototype_id": "cx_palace_precinct_court",
+      "source_path": "src/content/packs/complex_prototypes/cx_palace_precinct_court.js",
+      "plan_id": "palace_precinct",
+      "module_role": "court",
+      "size_m": [
+        8,
+        4,
+        8
+      ],
+      "size_mm": [
+        8000,
+        4000,
+        8000
+      ],
+      "portal_faces": [
+        "+Z",
+        "-Z"
+      ]
+    },
+    {
+      "prototype_id": "cx_palace_precinct_gate",
+      "source_path": "src/content/packs/complex_prototypes/cx_palace_precinct_gate.js",
+      "plan_id": "palace_precinct",
+      "module_role": "gate",
+      "size_m": [
+        8,
+        4,
+        8
+      ],
+      "size_mm": [
+        8000,
+        4000,
+        8000
+      ],
+      "portal_faces": [
+        "+Z",
+        "-Z"
+      ]
+    },
+    {
+      "prototype_id": "cx_palace_precinct_gatehouse",
+      "source_path": "src/content/packs/complex_prototypes/cx_palace_precinct_gatehouse.js",
+      "plan_id": "palace_precinct",
+      "module_role": "gatehouse",
+      "size_m": [
+        8,
+        4,
+        8
+      ],
+      "size_mm": [
+        8000,
+        4000,
+        8000
+      ],
+      "portal_faces": [
+        "-X",
+        "+X",
+        "+Y"
+      ]
+    },
+    {
+      "prototype_id": "cx_palace_precinct_hall",
+      "source_path": "src/content/packs/complex_prototypes/cx_palace_precinct_hall.js",
+      "plan_id": "palace_precinct",
+      "module_role": "hall",
+      "size_m": [
+        8,
+        4,
+        8
+      ],
+      "size_mm": [
+        8000,
+        4000,
+        8000
+      ],
+      "portal_faces": [
+        "+X",
+        "-X",
+        "+Z",
+        "-Z"
+      ]
+    },
+    {
+      "prototype_id": "cx_palace_precinct_roof",
+      "source_path": "src/content/packs/complex_prototypes/cx_palace_precinct_roof.js",
+      "plan_id": "palace_precinct",
+      "module_role": "roof",
+      "size_m": [
+        8,
+        4,
+        8
+      ],
+      "size_mm": [
+        8000,
+        4000,
+        8000
+      ],
+      "portal_faces": [
+        "-Y"
+      ]
+    },
+    {
+      "prototype_id": "cx_palace_precinct_sanctum",
+      "source_path": "src/content/packs/complex_prototypes/cx_palace_precinct_sanctum.js",
+      "plan_id": "palace_precinct",
+      "module_role": "sanctum",
+      "size_m": [
+        8,
+        4,
+        8
+      ],
+      "size_mm": [
+        8000,
+        4000,
+        8000
+      ],
+      "portal_faces": [
+        "+X",
+        "-X",
+        "+Z",
+        "-Z"
+      ]
+    },
+    {
+      "prototype_id": "cx_palace_precinct_spire",
+      "source_path": "src/content/packs/complex_prototypes/cx_palace_precinct_spire.js",
+      "plan_id": "palace_precinct",
+      "module_role": "spire",
+      "size_m": [
+        8,
+        4,
+        8
+      ],
+      "size_mm": [
+        8000,
+        4000,
+        8000
+      ],
+      "portal_faces": [
+        "-Y"
+      ]
+    },
+    {
+      "prototype_id": "cx_palace_precinct_stair",
+      "source_path": "src/content/packs/complex_prototypes/cx_palace_precinct_stair.js",
+      "plan_id": "palace_precinct",
+      "module_role": "stair",
+      "size_m": [
+        8,
+        4,
+        8
+      ],
+      "size_mm": [
+        8000,
+        4000,
+        8000
+      ],
+      "portal_faces": [
+        "+Z",
+        "-Z"
+      ]
+    },
+    {
+      "prototype_id": "cx_palace_precinct_wall",
+      "source_path": "src/content/packs/complex_prototypes/cx_palace_precinct_wall.js",
+      "plan_id": "palace_precinct",
+      "module_role": "wall",
+      "size_m": [
+        8,
+        4,
+        4
+      ],
+      "size_mm": [
+        8000,
+        4000,
+        4000
+      ],
+      "portal_faces": [
+        "-X",
+        "+X"
+      ]
+    }
+  ],
+  "two_story_corner_cells": [
+    {
+      "id": "hotel_f0_lobby",
+      "prototype_id": "cx_courtyard_hotel_lobby",
+      "plan_id": "courtyard_hotel",
+      "position_mm": [
+        0,
+        0,
+        0
+      ],
+      "size_mm": [
+        8000,
+        4000,
+        8000
+      ],
+      "floor_index": 0,
+      "rot_y_deg": 0,
+      "repeat_params": {}
+    },
+    {
+      "id": "hotel_f0_turn",
+      "prototype_id": "cx_courtyard_hotel_turn",
+      "plan_id": "courtyard_hotel",
+      "position_mm": [
+        8000,
+        0,
+        0
+      ],
+      "size_mm": [
+        8000,
+        4000,
+        8000
+      ],
+      "floor_index": 0,
+      "rot_y_deg": 0,
+      "repeat_params": {}
+    },
+    {
+      "id": "hotel_f1_gallery",
+      "prototype_id": "cx_courtyard_hotel_gallery",
+      "plan_id": "courtyard_hotel",
+      "position_mm": [
+        0,
+        4000,
+        0
+      ],
+      "size_mm": [
+        8000,
+        4000,
+        8000
+      ],
+      "floor_index": 1,
+      "rot_y_deg": 0,
+      "repeat_params": {
+        "window_bay": "arched"
+      }
+    },
+    {
+      "id": "hotel_f1_suite",
+      "prototype_id": "cx_courtyard_hotel_suite",
+      "plan_id": "courtyard_hotel",
+      "position_mm": [
+        8000,
+        4000,
+        0
+      ],
+      "size_mm": [
+        8000,
+        4000,
+        8000
+      ],
+      "floor_index": 1,
+      "rot_y_deg": 0,
+      "repeat_params": {
+        "window_bay": "balcony"
+      }
+    }
+  ],
+  "two_story_corner_report": {
+    "ok": true,
+    "module_count": 4,
+    "joint_count": 4
+  },
+  "ten_module_array_cells": [
+    {
+      "id": "palace_arcade_00",
+      "prototype_id": "cx_palace_precinct_arcade",
+      "plan_id": "palace_precinct",
+      "position_mm": [
+        0,
+        0,
+        0
+      ],
+      "size_mm": [
+        8000,
+        6000,
+        8000
+      ],
+      "floor_index": 0,
+      "rot_y_deg": 0,
+      "repeat_params": {}
+    },
+    {
+      "id": "palace_arcade_01",
+      "prototype_id": "cx_palace_precinct_arcade",
+      "plan_id": "palace_precinct",
+      "position_mm": [
+        8000,
+        0,
+        0
+      ],
+      "size_mm": [
+        8000,
+        6000,
+        8000
+      ],
+      "floor_index": 0,
+      "rot_y_deg": 0,
+      "repeat_params": {}
+    },
+    {
+      "id": "palace_arcade_02",
+      "prototype_id": "cx_palace_precinct_arcade",
+      "plan_id": "palace_precinct",
+      "position_mm": [
+        16000,
+        0,
+        0
+      ],
+      "size_mm": [
+        8000,
+        6000,
+        8000
+      ],
+      "floor_index": 0,
+      "rot_y_deg": 0,
+      "repeat_params": {}
+    },
+    {
+      "id": "palace_arcade_03",
+      "prototype_id": "cx_palace_precinct_arcade",
+      "plan_id": "palace_precinct",
+      "position_mm": [
+        24000,
+        0,
+        0
+      ],
+      "size_mm": [
+        8000,
+        6000,
+        8000
+      ],
+      "floor_index": 0,
+      "rot_y_deg": 0,
+      "repeat_params": {}
+    },
+    {
+      "id": "palace_arcade_04",
+      "prototype_id": "cx_palace_precinct_arcade",
+      "plan_id": "palace_precinct",
+      "position_mm": [
+        32000,
+        0,
+        0
+      ],
+      "size_mm": [
+        8000,
+        6000,
+        8000
+      ],
+      "floor_index": 0,
+      "rot_y_deg": 0,
+      "repeat_params": {}
+    },
+    {
+      "id": "palace_arcade_05",
+      "prototype_id": "cx_palace_precinct_arcade",
+      "plan_id": "palace_precinct",
+      "position_mm": [
+        40000,
+        0,
+        0
+      ],
+      "size_mm": [
+        8000,
+        6000,
+        8000
+      ],
+      "floor_index": 0,
+      "rot_y_deg": 0,
+      "repeat_params": {}
+    },
+    {
+      "id": "palace_arcade_06",
+      "prototype_id": "cx_palace_precinct_arcade",
+      "plan_id": "palace_precinct",
+      "position_mm": [
+        48000,
+        0,
+        0
+      ],
+      "size_mm": [
+        8000,
+        6000,
+        8000
+      ],
+      "floor_index": 0,
+      "rot_y_deg": 0,
+      "repeat_params": {}
+    },
+    {
+      "id": "palace_arcade_07",
+      "prototype_id": "cx_palace_precinct_arcade",
+      "plan_id": "palace_precinct",
+      "position_mm": [
+        56000,
+        0,
+        0
+      ],
+      "size_mm": [
+        8000,
+        6000,
+        8000
+      ],
+      "floor_index": 0,
+      "rot_y_deg": 0,
+      "repeat_params": {}
+    },
+    {
+      "id": "palace_arcade_08",
+      "prototype_id": "cx_palace_precinct_arcade",
+      "plan_id": "palace_precinct",
+      "position_mm": [
+        64000,
+        0,
+        0
+      ],
+      "size_mm": [
+        8000,
+        6000,
+        8000
+      ],
+      "floor_index": 0,
+      "rot_y_deg": 0,
+      "repeat_params": {}
+    },
+    {
+      "id": "palace_arcade_09",
+      "prototype_id": "cx_palace_precinct_arcade",
+      "plan_id": "palace_precinct",
+      "position_mm": [
+        72000,
+        0,
+        0
+      ],
+      "size_mm": [
+        8000,
+        6000,
+        8000
+      ],
+      "floor_index": 0,
+      "rot_y_deg": 0,
+      "repeat_params": {}
+    }
+  ],
+  "ten_module_array_report": {
+    "ok": true,
+    "module_count": 10,
+    "joint_count": 9
+  },
+  "fixture_sha256": "cc3f4ed868f6fd3021695eec89faea04e384a2320f7d1b7028dcbab2ed36c302"
+}

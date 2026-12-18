@@ -1,0 +1,19 @@
+{
+  "ticket": "404B",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "godot/scripts/catalog_loader.gd",
+    "godot/scripts/asset_residency.gd",
+    "godot/scripts/content_diagnostics.gd",
+    "godot/tests/wp_404b.gd",
+    "godot/tests/live_404b.gd"
+  ],
+  "fileHashes": {
+    "godot/scripts/catalog_loader.gd": "5ee0552257f1646b2776e59c761c607e80e13b5ac13e213f5c2d689192384178",
+    "godot/scripts/asset_residency.gd": "6774bb06e12025cf11474bde4c778c11b113efdc5f71a7991b6bdc69975b9879",
+    "godot/scripts/content_diagnostics.gd": "f23a7fdd1a5d054cddc8071cd4907457df65e9cce94b712c01fb2a11940f2e39",
+    "godot/tests/wp_404b.gd": "b190c5a585ff47bcbf2fb1596ed0e70384dbbb782bed72b20fa40fa7a274600e",
+    "godot/tests/live_404b.gd": "b99fd4126e7d7c487315ca18b3848f321ded2c21873845e6eb15f15e3ffbf55e"
+  }
+}

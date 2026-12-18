@@ -1,0 +1,19 @@
+{
+  "ticket": "405B",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "scripts/engineering/check-neutral-admission.mjs",
+    "scripts/export/emit-migration-ledger.mjs",
+    "docs/architecture_research/pack_three_allowlist.json",
+    "tests/seed-405b.test.js",
+    "rust/seed_core/fixtures/native/405b.json"
+  ],
+  "fileHashes": {
+    "scripts/engineering/check-neutral-admission.mjs": "b3828e3c1c1ac51a65e77e2593872daa0d69fed2589c22a19ec4e1f6258393f8",
+    "scripts/export/emit-migration-ledger.mjs": "530524b342ee84dc4285a1ec9cb1e3864742d4df081f4d27ffab63a07aee705b",
+    "docs/architecture_research/pack_three_allowlist.json": "73c08ff5ad8be594d5880afcafd173330070faddabea139a53f058c1428c7ce2",
+    "tests/seed-405b.test.js": "56fcacd844277a5aea582d87acb54bc529db30ab9efd366ef429313a998e9639",
+    "rust/seed_core/fixtures/native/405b.json": "f382b9fb3658d0cabbfdab3791f2fa01dc18168bef6f93d71bba575e04d23a2f"
+  }
+}

@@ -159,6 +159,16 @@ struct SwingSchedule {
     recovery_ticks: u64,
 }
 
+/// Queued combat action record stored by `CombatEngine::queue_action` (M3 Wave 309A).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QueuedCombatAction {
+    pub action_id: u64,
+    pub actor_id: String,
+    pub skill_id: String,
+    pub target_id: String,
+    pub queued_tick: u64,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CombatEngine {
     encounter_id: String,
@@ -173,6 +183,12 @@ pub struct CombatEngine {
     swing_schedules: BTreeMap<String, SwingSchedule>,
     total_actions: u64,
     mode_switches: u64,
+    #[serde(default)]
+    queued_actions: BTreeMap<u64, QueuedCombatAction>,
+    #[serde(default)]
+    next_action_id: u64,
+    #[serde(default)]
+    last_end_summary: Option<EncounterSummary>,
 }
 
 impl Default for CombatEngine {
@@ -196,6 +212,9 @@ impl CombatEngine {
             swing_schedules: BTreeMap::new(),
             total_actions: 0,
             mode_switches: 0,
+            queued_actions: BTreeMap::new(),
+            next_action_id: 1,
+            last_end_summary: None,
         }
     }
 
@@ -219,6 +238,9 @@ impl CombatEngine {
         self.round_number = 1;
         self.total_actions = 0;
         self.mode_switches = 0;
+        self.queued_actions.clear();
+        self.next_action_id = 1;
+        self.last_end_summary = None;
 
         for mut participant in participants {
             if !participant.hp.is_finite() {
@@ -579,6 +601,8 @@ impl CombatEngine {
         self.swing_schedules.clear();
         self.total_actions = 0;
         self.mode_switches = 0;
+        self.queued_actions.clear();
+        self.last_end_summary = Some(summary.clone());
 
         Some(summary)
     }
@@ -635,6 +659,72 @@ impl CombatEngine {
 
     pub fn total_actions(&self) -> u64 {
         self.total_actions
+    }
+
+    /// Queue a combat action on the active encounter and return its monotonic `action_id` (M3 Wave 309A).
+    pub fn queue_action(
+        &mut self,
+        actor_id: &str,
+        skill_id: &str,
+        target_id: &str,
+        now_tick: u64,
+    ) -> Result<u64, CombatError> {
+        if !self.active {
+            return Err(CombatError::NoActiveEncounter);
+        }
+        let actor = self
+            .combatants
+            .get(actor_id)
+            .ok_or_else(|| CombatError::UnknownCombatant(actor_id.to_string()))?;
+        if !actor.alive {
+            return Err(CombatError::CombatantDead(actor_id.to_string()));
+        }
+        let target = self
+            .combatants
+            .get(target_id)
+            .ok_or_else(|| CombatError::UnknownCombatant(target_id.to_string()))?;
+        if !target.alive {
+            return Err(CombatError::CombatantDead(target_id.to_string()));
+        }
+        if self.next_action_id == 0 {
+            self.next_action_id = 1;
+        }
+        let action_id = self.next_action_id;
+        self.next_action_id = self.next_action_id.saturating_add(1);
+        self.queued_actions.insert(
+            action_id,
+            QueuedCombatAction {
+                action_id,
+                actor_id: actor_id.to_string(),
+                skill_id: skill_id.to_string(),
+                target_id: target_id.to_string(),
+                queued_tick: now_tick,
+            },
+        );
+        Ok(action_id)
+    }
+
+    /// Look up a queued combat action by `action_id`.
+    pub fn queued_action(&self, action_id: u64) -> Option<&QueuedCombatAction> {
+        self.queued_actions.get(&action_id)
+    }
+
+    /// Return the cached summary from the most recently ended encounter.
+    pub fn last_end_summary(&self) -> Option<&EncounterSummary> {
+        self.last_end_summary.as_ref()
+    }
+
+    /// Idempotent encounter termination returning the cached summary on repeat calls.
+    pub fn end_encounter_idempotent(
+        &mut self,
+        reason: &str,
+        now_tick: u64,
+    ) -> Option<EncounterSummary> {
+        if self.active {
+            self.end_encounter(reason, now_tick)
+        } else {
+            self.last_end_summary.clone()
+        }
     }
 }
 

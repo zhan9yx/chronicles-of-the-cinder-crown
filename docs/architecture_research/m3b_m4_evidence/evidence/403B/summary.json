@@ -1,0 +1,21 @@
+{
+  "ticket": "403B",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "scripts/export/export-nonphysical.mjs",
+    "scripts/export/lib/preview-routes.mjs",
+    "godot/scripts/content_resolver.gd",
+    "tests/seed-403b.test.js",
+    "rust/seed_core/fixtures/native/403b.json",
+    "godot/tests/wp_403b.gd"
+  ],
+  "fileHashes": {
+    "scripts/export/export-nonphysical.mjs": "42b81210fdcb5d6968489ad49463596d9fb7867e6574c45a4e41539a33f5f2d2",
+    "scripts/export/lib/preview-routes.mjs": "6573b5f058a08900cf71d7fb08abc07ca38a57432a289271dd59383e55db3e4c",
+    "godot/scripts/content_resolver.gd": "52a6e3a1c2bd3b43c596107855b647c24b9db8712b2e12d3d5bad3b75086ea23",
+    "tests/seed-403b.test.js": "a1f4f8224b7607091cc5ec0c65f6f763b0582033de0304ed879adddbc6bc9bc8",
+    "rust/seed_core/fixtures/native/403b.json": "686b8e60640199f925da0aede3a2ebb6ac8b6c61e6cc88d057f2d6e14d5cdce9",
+    "godot/tests/wp_403b.gd": "2b7d7bb5def5fac35e50c1fa137973f84f9f1f11d83aa6a5ccc4cf709da297e3"
+  }
+}

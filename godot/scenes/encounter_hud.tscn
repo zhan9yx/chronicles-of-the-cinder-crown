@@ -1,0 +1,268 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/encounter_hud.gd" id="1_encounter_hud"]
+[ext_resource type="Script" path="res://scripts/combat_feedback.gd" id="2_combat_feedback"]
+[ext_resource type="Script" path="res://scripts/hud_controller.gd" id="3_hud_controller"]
+
+[node name="EncounterHud" type="CanvasLayer"]
+layer = 10
+script = ExtResource("1_encounter_hud")
+
+[node name="CombatFeedback" type="Node" parent="."]
+script = ExtResource("2_combat_feedback")
+
+[node name="HudBridge" type="CanvasLayer" parent="."]
+layer = 9
+visible = false
+script = ExtResource("3_hud_controller")
+
+[node name="RootControl" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="TopTurnOrderPanel" type="PanelContainer" parent="RootControl"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -280.0
+offset_top = 12.0
+offset_right = 280.0
+offset_bottom = 60.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="TurnOrderRow" type="HBoxContainer" parent="RootControl/TopTurnOrderPanel"]
+layout_mode = 2
+alignment = 1
+
+[node name="TurnOrderLabel" type="Label" parent="RootControl/TopTurnOrderPanel/TurnOrderRow"]
+layout_mode = 2
+text = "回合排序: 待命"
+horizontal_alignment = 1
+
+[node name="PlayerVitalsPanel" type="PanelContainer" parent="RootControl"]
+layout_mode = 1
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 340.0
+offset_bottom = 220.0
+mouse_filter = 2
+
+[node name="VitalsBox" type="VBoxContainer" parent="RootControl/PlayerVitalsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="HpLabel" type="Label" parent="RootControl/PlayerVitalsPanel/VitalsBox"]
+layout_mode = 2
+text = "生命: 100 / 100 | 护盾: 0"
+
+[node name="HpBar" type="ProgressBar" parent="RootControl/PlayerVitalsPanel/VitalsBox"]
+layout_mode = 2
+value = 100.0
+show_percentage = false
+
+[node name="ShieldBar" type="ProgressBar" parent="RootControl/PlayerVitalsPanel/VitalsBox"]
+layout_mode = 2
+value = 0.0
+show_percentage = false
+
+[node name="PoiseBar" type="ProgressBar" parent="RootControl/PlayerVitalsPanel/VitalsBox"]
+layout_mode = 2
+value = 100.0
+show_percentage = false
+
+[node name="ApLabel" type="Label" parent="RootControl/PlayerVitalsPanel/VitalsBox"]
+layout_mode = 2
+text = "行动点: 2 / 2"
+
+[node name="ResourceLabel" type="Label" parent="RootControl/PlayerVitalsPanel/VitalsBox"]
+layout_mode = 2
+text = "资源: 精力 100 | 魔力 50"
+
+[node name="StatusChipsLabel" type="Label" parent="RootControl/PlayerVitalsPanel/VitalsBox"]
+layout_mode = 2
+text = "状态: 无"
+
+[node name="PartBreakLabel" type="Label" parent="RootControl/PlayerVitalsPanel/VitalsBox"]
+layout_mode = 2
+text = "部位: 完好"
+
+[node name="TargetPanel" type="PanelContainer" parent="RootControl"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -356.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = 200.0
+grow_horizontal = 0
+mouse_filter = 2
+
+[node name="TargetBox" type="VBoxContainer" parent="RootControl/TargetPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TargetHeaderRow" type="HBoxContainer" parent="RootControl/TargetPanel/TargetBox"]
+layout_mode = 2
+
+[node name="TargetSwitchPrevButton" type="Button" parent="RootControl/TargetPanel/TargetBox/TargetHeaderRow"]
+layout_mode = 2
+text = "<"
+
+[node name="TargetNameLabel" type="Label" parent="RootControl/TargetPanel/TargetBox/TargetHeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "目标: 未选中"
+horizontal_alignment = 1
+
+[node name="TargetSwitchNextButton" type="Button" parent="RootControl/TargetPanel/TargetBox/TargetHeaderRow"]
+layout_mode = 2
+text = ">"
+
+[node name="TargetHpBar" type="ProgressBar" parent="RootControl/TargetPanel/TargetBox"]
+layout_mode = 2
+value = 100.0
+show_percentage = false
+
+[node name="TargetShieldBar" type="ProgressBar" parent="RootControl/TargetPanel/TargetBox"]
+layout_mode = 2
+value = 0.0
+show_percentage = false
+
+[node name="TargetPoiseBar" type="ProgressBar" parent="RootControl/TargetPanel/TargetBox"]
+layout_mode = 2
+value = 100.0
+show_percentage = false
+
+[node name="TargetPartsLabel" type="Label" parent="RootControl/TargetPanel/TargetBox"]
+layout_mode = 2
+text = "目标部位: 完好"
+
+[node name="CastAndHazardPanel" type="PanelContainer" parent="RootControl"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -240.0
+offset_top = 72.0
+offset_right = 240.0
+offset_bottom = 178.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="CastHazardBox" type="VBoxContainer" parent="RootControl/CastAndHazardPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="CastLabel" type="Label" parent="RootControl/CastAndHazardPanel/CastHazardBox"]
+layout_mode = 2
+text = "施法条: 无"
+horizontal_alignment = 1
+
+[node name="CastBar" type="ProgressBar" parent="RootControl/CastAndHazardPanel/CastHazardBox"]
+layout_mode = 2
+value = 0.0
+show_percentage = false
+
+[node name="HazardWarningLabel" type="Label" parent="RootControl/CastAndHazardPanel/CastHazardBox"]
+layout_mode = 2
+text = "危险区: 安全"
+horizontal_alignment = 1
+
+[node name="HitPredictionLabel" type="Label" parent="RootControl/CastAndHazardPanel/CastHazardBox"]
+layout_mode = 2
+text = "命中预测: --"
+horizontal_alignment = 1
+
+[node name="PartyCommandPanel" type="PanelContainer" parent="RootControl"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -170.0
+offset_right = 340.0
+offset_bottom = -16.0
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="PartyBox" type="VBoxContainer" parent="RootControl/PartyCommandPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="PartyCommandLabel" type="Label" parent="RootControl/PartyCommandPanel/PartyBox"]
+layout_mode = 2
+text = "队友命令: 自由协同"
+
+[node name="SquadSummaryLabel" type="Label" parent="RootControl/PartyCommandPanel/PartyBox"]
+layout_mode = 2
+text = "四队状态: 待命"
+
+[node name="ActionBarPanel" type="PanelContainer" parent="RootControl"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -260.0
+offset_top = -132.0
+offset_right = 260.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="ActionBox" type="VBoxContainer" parent="RootControl/ActionBarPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ActionStateLabel" type="Label" parent="RootControl/ActionBarPanel/ActionBox"]
+layout_mode = 2
+text = "状态: Idle | 模式: realtime"
+horizontal_alignment = 1
+
+[node name="ActionSlotsRow" type="HBoxContainer" parent="RootControl/ActionBarPanel/ActionBox"]
+layout_mode = 2
+alignment = 1
+
+[node name="ConfirmActionButton" type="Button" parent="RootControl/ActionBarPanel/ActionBox/ActionSlotsRow"]
+layout_mode = 2
+text = "确认行动"
+
+[node name="CancelActionButton" type="Button" parent="RootControl/ActionBarPanel/ActionBox/ActionSlotsRow"]
+layout_mode = 2
+text = "取消"
+
+[node name="AccessibilityBanner" type="PanelContainer" parent="RootControl"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -356.0
+offset_top = -120.0
+offset_right = -16.0
+offset_bottom = -16.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="AccessibilityBox" type="VBoxContainer" parent="RootControl/AccessibilityBanner"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="AccessibilityCueLabel" type="Label" parent="RootControl/AccessibilityBanner/AccessibilityBox"]
+layout_mode = 2
+text = "无障碍提示: 就绪"
+
+[node name="FeedbackOverlayLabel" type="Label" parent="RootControl/AccessibilityBanner/AccessibilityBox"]
+layout_mode = 2
+text = "反馈延迟: 0 ms"

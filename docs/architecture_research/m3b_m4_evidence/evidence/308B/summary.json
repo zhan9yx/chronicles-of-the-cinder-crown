@@ -1,0 +1,21 @@
+{
+  "ticket": "308B",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "rust/seed_core/src/combat_tactics.rs",
+    "rust/seed_core/src/raid_planner.rs",
+    "rust/seed_core/src/formation.rs",
+    "rust/seed_core/tests/wp_308b.rs",
+    "tests/seed-308b.test.js",
+    "rust/seed_core/fixtures/native/308b.json"
+  ],
+  "fileHashes": {
+    "rust/seed_core/src/combat_tactics.rs": "ab4c418f7d51dd14f1b0f315c902beae368c12396c7c9de8984919b059b1d195",
+    "rust/seed_core/src/raid_planner.rs": "ec02a0856d771e033f217318c6ec70ea9a5a08444de3f4c35dc010b216225bfc",
+    "rust/seed_core/src/formation.rs": "0c52dbeeb7404eeaf052138444cda5dac8446f9f41681f94f0063ae7d482e0b0",
+    "rust/seed_core/tests/wp_308b.rs": "f109c7a4a762631d196de265624b9d300fd975e065cbe0b8e856571c0fa268ba",
+    "tests/seed-308b.test.js": "9e6bd7f4739634dd5ea7a2f8dedc1b00b143d87a51278daf39dda3d2194db75f",
+    "rust/seed_core/fixtures/native/308b.json": "0029534b59a6ac201d5ba758de987f9c53fc2e688b026ad977509d6e2230ba6f"
+  }
+}

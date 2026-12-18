@@ -354,3 +354,59 @@ func _make_panel_style(bg_color: Color, border_color: Color) -> StyleBoxFlat:
 	style.content_margin_top = 7.0
 	style.content_margin_bottom = 7.0
 	return style
+
+
+# ============================================================================
+# M3 Wave 310 Seat 310B: EncounterHud Bridge & Accessibility Scale
+# ============================================================================
+
+var _bound_encounter_hud: Node = null
+
+
+func bind_encounter_hud(p_encounter_hud: Node) -> void:
+	_bound_encounter_hud = p_encounter_hud
+
+
+func present_encounter(encounter_view: Dictionary, selection: Dictionary) -> Dictionary:
+	var player: Dictionary = encounter_view.get("player", {})
+	var hp: float = float(player.get("hp", 100.0))
+	var max_hp: float = float(player.get("max_hp", 100.0))
+	var stamina: float = float(player.get("stamina", 100.0))
+	var max_stamina: float = float(player.get("max_stamina", 100.0))
+	update_vitals(hp, max_hp, stamina, max_stamina)
+
+	var mode_str: String = str(encounter_view.get("mode", "realtime"))
+	if _mode_badge_label != null:
+		if mode_str == "turn_based":
+			_mode_badge_label.text = "战斗模式: 回合制 [Tab切换]"
+		else:
+			_mode_badge_label.text = "战斗模式: 实时制 [Tab切换]"
+
+	if _bound_encounter_hud != null and _bound_encounter_hud.has_method(&"present"):
+		var res: Variant = _bound_encounter_hud.call(&"present", encounter_view, selection)
+		if res is Dictionary:
+			return res as Dictionary
+	return {
+		"mode": mode_str,
+		"hp": hp,
+		"max_hp": max_hp,
+		"stamina": stamina,
+		"rng_calls": 0,
+	}
+
+
+func apply_accessibility_scale(high_contrast: bool, scale_val: float) -> Dictionary:
+	var clamped: float = clampf(scale_val, 1.0, 1.5)
+	var font_px: int = int(round(14.0 * clamped))
+	var fg: Color = Color(1.0, 1.0, 1.0, 1.0) if high_contrast else Color(0.94, 0.90, 0.82, 1.0)
+	for lbl in [_clock_weather_label, _mode_badge_label, _hp_value_label, _stamina_value_label, _quest_title_label]:
+		if lbl != null:
+			lbl.add_theme_font_size_override("font_size", font_px)
+			lbl.add_theme_color_override("font_color", fg)
+	if _bound_encounter_hud != null and _bound_encounter_hud.has_method(&"set_accessibility_options"):
+		_bound_encounter_hud.call(&"set_accessibility_options", high_contrast, clamped)
+	return {
+		"high_contrast": high_contrast,
+		"font_scale": clamped,
+		"font_size_px": font_px,
+	}

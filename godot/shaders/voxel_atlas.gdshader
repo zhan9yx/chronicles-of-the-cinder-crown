@@ -34,6 +34,12 @@ uniform vec4 eye_eyelid_color : source_color = vec4(0.45, 0.36, 0.30, 1.0);
 uniform float eye_night_glow : hint_range(0.0, 2.0) = 0.0;
 uniform float eye_catchlight_gain : hint_range(0.0, 1.5) = 0.92;
 
+// Ticket 312B Option B recessed micro-voxel eye + hard-edged integer-stepped sliding eyelid shutter.
+uniform int eye_shutter_steps : hint_range(1, 8) = 4;
+uniform int eye_shutter_step : hint_range(0, 8) = 0;
+uniform float eye_recess_depth_vox : hint_range(0.0, 4.0) = 1.0;
+uniform vec4 eye_mood_tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+
 void fragment() {
 	vec4 albedo_ao = texture(albedo_ao_tex, UV);
 	float texel_ao = clamp(albedo_ao.a, 0.0, 1.0);
@@ -80,14 +86,20 @@ void fragment() {
 	float id_specular_lift = (semantic_mat_id == 4) ? 0.10 : 0.0;
 	vec3 extra_emission = vec3(0.0);
 
-	// Living eye cornea (ID 30): glossy wet cornea, specular catchlight, nocturnal pupil dilation,
-	// mood/combat iris tint, nocturnal tapetum eyeshine, and smooth eyelid blink transition.
+	// Living eye cornea (ID 30): Option B recessed orbital socket + layered micro-voxel +
+	// hard-edged integer-stepped sliding voxel eyelid shutter + nocturnal glow + hostile mood tint.
 	if (semantic_mat_id == 30) {
-		float blink = clamp(eye_blink_closed, 0.0, 1.0);
+		float steps_f = float(max(eye_shutter_steps, 1));
+		float quantized_blink = (eye_shutter_step > 0)
+			? clamp(float(eye_shutter_step) / steps_f, 0.0, 1.0)
+			: floor(clamp(eye_blink_closed, 0.0, 1.0) * steps_f + 0.5) / steps_f;
+		float shutter_mask = step(1.0 - quantized_blink, fract(UV.y * steps_f) + quantized_blink * 0.001);
+		float blink = max(quantized_blink, shutter_mask * step(0.001, quantized_blink));
 		float dil = clamp(eye_pupil_dilation, 0.0, 1.0);
-		// Deepen pupil luminance as pupil dilates (especially nocturnal/predator dilation).
+		// Deepen pupil luminance as pupil dilates and apply recessed orbital socket cavity shadow.
 		float pupil_darken = mix(1.0, 0.42, dil);
-		vec3 live_eye = base_albedo * eye_tint_color.rgb * pupil_darken;
+		float socket_cavity_ao = clamp(1.0 - clamp(eye_recess_depth_vox, 0.0, 4.0) * 0.06, 0.76, 1.0);
+		vec3 live_eye = base_albedo * eye_tint_color.rgb * eye_mood_tint.rgb * pupil_darken * socket_cavity_ao;
 		// Sharp wet-cornea view-dependent catchlight glint.
 		float ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
 		float catchlight = pow(ndotv, 18.0) * 0.45 * clamp(eye_catchlight_gain, 0.0, 1.5);
@@ -96,7 +108,7 @@ void fragment() {
 		roughness_val = mix(0.05, 0.72, blink);
 		metallic_val = 0.0;
 		id_specular_lift = mix(0.46, 0.0, blink);
-		extra_emission = eye_tint_color.rgb * max(eye_night_glow, 0.0) * (1.0 - blink);
+		extra_emission = eye_tint_color.rgb * eye_mood_tint.rgb * max(eye_night_glow, 0.0) * (1.0 - blink);
 	} else if (semantic_mat_id == 31 || semantic_mat_id == 32) {
 		// Eyelid skin (31) and living avatar skin (32): softer organic wrap roughness.
 		roughness_val = clamp(mix(roughness_val, 0.66, 0.5), 0.35, 0.85);

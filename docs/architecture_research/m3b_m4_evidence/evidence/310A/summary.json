@@ -1,0 +1,21 @@
+{
+  "ticket": "310A",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "godot/scripts/player_controller.gd",
+    "godot/scripts/interaction_ray.gd",
+    "godot/scripts/combat_camera.gd",
+    "godot/scripts/player_input.gd",
+    "godot/tests/wp_310a.gd",
+    "godot/tests/live_310a.gd"
+  ],
+  "fileHashes": {
+    "godot/scripts/player_controller.gd": "2d9896f28d645db7db45577d162daa6cc7b1c502e602400e2b6ab2f779a94caa",
+    "godot/scripts/interaction_ray.gd": "bf1f9b68155f3f5b5f34ddc6ac9601d8dc97d2873668fea61a43ac59041ee6b2",
+    "godot/scripts/combat_camera.gd": "91ea9ebdb906af4499309780443dab2a9f3957bfded653985a0c68f4386f468b",
+    "godot/scripts/player_input.gd": "a9203af2d20eef08c08966a114648db46243a805f53d1fb1b1a649b38771acba",
+    "godot/tests/wp_310a.gd": "25f3b4dad0285185b94c2ad9ef61b199433c471e8f7194c9625c633e74c7e54e",
+    "godot/tests/live_310a.gd": "a67453d3e31a61534efc21aee12bf1d639f4dede4c53bafb70fd7022b02e7856"
+  }
+}

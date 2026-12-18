@@ -1,0 +1,23 @@
+{
+  "ticket": "313A",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "scripts/export/fit-wearables.mjs",
+    "scripts/export/lib/body-cage.mjs",
+    "scripts/export/lib/garment-validation.mjs",
+    "rust/seed_core/src/outfit.rs",
+    "rust/seed_core/tests/wp_313a.rs",
+    "tests/seed-313a.test.js",
+    "rust/seed_core/fixtures/native/313a.json"
+  ],
+  "fileHashes": {
+    "scripts/export/fit-wearables.mjs": "bf264b26a5e06fff2a2d9bd53d86faf21204c5fa5884e024430d223a458f4461",
+    "scripts/export/lib/body-cage.mjs": "c1eb1ea487c12a8b2b7e43866245d398eb9aea469b341ba6ae77dced2bd0b0a8",
+    "scripts/export/lib/garment-validation.mjs": "7bd0b0865f77bc47b4b53abeddfb495b6c11e408f19c4ace5ec7142ba4217fe9",
+    "rust/seed_core/src/outfit.rs": "0ecb863e90f08058d2ea361c34a1b3a59b48f3e9537ff7a061671475b6e411df",
+    "rust/seed_core/tests/wp_313a.rs": "7306524fd94c11bf1db5f27ff3cc4b0c64fdc18bd456b1ead36473a4452c8b2f",
+    "tests/seed-313a.test.js": "6ed6a5fe2934953bb55ffe49cc19dea47e6da1a650d0af4f2e02e2a0c9a05675",
+    "rust/seed_core/fixtures/native/313a.json": "d494ae2fda12c7fde44726db14f55bed2a233e37a43e27269cffd6fcd08b7c43"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "ticket": "307A",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "scripts/export/export-quests.mjs",
+    "scripts/export/lib/story-graph.mjs",
+    "rust/seed_core/src/quest.rs",
+    "rust/seed_core/src/quest_graph.rs",
+    "rust/seed_core/tests/wp_307a.rs",
+    "tests/seed-307a.test.js",
+    "rust/seed_core/fixtures/native/307a.json"
+  ],
+  "fileHashes": {
+    "scripts/export/export-quests.mjs": "f1679de5c648670d78d9220efe8121ed963bde7d563bb894ce911d8843ff8583",
+    "scripts/export/lib/story-graph.mjs": "22560166887627198efcb998f243129d11485f8261a30908c6485d1864d60ea6",
+    "rust/seed_core/src/quest.rs": "263fd416cd69439b422e1962b13b7622cdf8713d2fdde250e0a38c09aa9ed7d9",
+    "rust/seed_core/src/quest_graph.rs": "4c2a9add6f0ac2437a411be82ec38df7e2acb53f6105d3212f31ef8d8e34c848",
+    "rust/seed_core/tests/wp_307a.rs": "b7ae556245b6f3402b709ca447714d2a968f8bca86eed594792cb013b9515dec",
+    "tests/seed-307a.test.js": "ea76f7e1d42935f9af0a6da780762b75d6f2404c3c0674ebe4c8b07391650dae",
+    "rust/seed_core/fixtures/native/307a.json": "f7e178d3d59339923da29cc071e72cb9e0a5bcca38d9db79e936700ae57a8c23"
+  }
+}

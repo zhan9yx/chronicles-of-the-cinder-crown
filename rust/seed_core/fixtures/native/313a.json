@@ -1,0 +1,127 @@
+{
+  "ticket": "313A",
+  "baselineSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "module": "outfit+body-cage+garment-validation",
+  "source": "scripts/export/fit-wearables.mjs",
+  "version": 1,
+  "status": "verified",
+  "cases": [
+    {
+      "name": "synthetic_archetype_matrix_tall_short_stout_lean",
+      "profileCount": 4,
+      "matrix": [
+        {
+          "profileId": "tall",
+          "statureM": 2.0064,
+          "cloak": {
+            "revision": "3606feb3d3c98eae",
+            "clearanceM": 0.0576,
+            "pins": 2,
+            "pivotsPreserved": true
+          },
+          "armor": {
+            "revision": "2f56daff71dcac43",
+            "clearanceM": 0.03456,
+            "pivotsPreserved": true
+          },
+          "helm": {
+            "revision": "637e86f01276c61b",
+            "clearanceM": 0.0336,
+            "crownClosed": true
+          }
+        },
+        {
+          "profileId": "short",
+          "statureM": 1.5488,
+          "cloak": {
+            "revision": "a806422b59f0be96",
+            "clearanceM": 0.0564,
+            "pins": 2,
+            "pivotsPreserved": true
+          },
+          "armor": {
+            "revision": "22c4dec255fe82f7",
+            "clearanceM": 0.03384,
+            "pivotsPreserved": true
+          },
+          "helm": {
+            "revision": "b8e4d464335c7877",
+            "clearanceM": 0.0329,
+            "crownClosed": true
+          }
+        },
+        {
+          "profileId": "stout",
+          "statureM": 1.76,
+          "cloak": {
+            "revision": "7668d625be2ceb8d",
+            "clearanceM": 0.0732,
+            "pins": 2,
+            "pivotsPreserved": true
+          },
+          "armor": {
+            "revision": "7b8bf5d91374c191",
+            "clearanceM": 0.04392,
+            "pivotsPreserved": true
+          },
+          "helm": {
+            "revision": "e4fa810f9b746aee",
+            "clearanceM": 0.0427,
+            "crownClosed": true
+          }
+        },
+        {
+          "profileId": "lean",
+          "statureM": 1.7952,
+          "cloak": {
+            "revision": "0e46f61f7680aa76",
+            "clearanceM": 0.052,
+            "pins": 2,
+            "pivotsPreserved": true
+          },
+          "armor": {
+            "revision": "dddd86316bdc8754",
+            "clearanceM": 0.032,
+            "pivotsPreserved": true
+          },
+          "helm": {
+            "revision": "da8a1691d40a14d1",
+            "clearanceM": 0.032,
+            "crownClosed": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "legacy_wardrobe_287_non_modification_policy",
+      "totalLegacyGarments": 287,
+      "batchModificationAuthorized": false,
+      "modifiedCount": 0
+    },
+    {
+      "name": "counterexample_topless_hollow_tube",
+      "rejected": true,
+      "code": "TOPLESS_HOLLOW_TUBE",
+      "message": "headwear synth_closed_helm has an open/missing crown (topless hollow tube rejected)"
+    },
+    {
+      "name": "counterexample_per_face_misalignment",
+      "rejected": true,
+      "code": "PER_FACE_MISALIGNMENT",
+      "message": "garment synth_cuirass_armor exhibits per-face misalignment / seam drift"
+    },
+    {
+      "name": "counterexample_negative_weight",
+      "rejected": true,
+      "code": "NEGATIVE_WEIGHT",
+      "message": "garment synth_cloak_drape vertex 2 has negative/non-finite weight -0.2"
+    },
+    {
+      "name": "counterexample_wrong_pivot",
+      "rejected": true,
+      "code": "WRONG_PIVOT",
+      "message": "garment synth_cuirass_armor drifted protected pivot 'shoulder.L' by 0.08000m"
+    }
+  ],
+  "sha256": "21f1161ad777b14a018c94b1188f997c5193349369ec0edb94a6c0cc189871d3"
+}

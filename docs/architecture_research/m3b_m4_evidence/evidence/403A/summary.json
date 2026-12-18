@@ -1,0 +1,19 @@
+{
+  "ticket": "403A",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "scripts/export/bake-catalog.mjs",
+    "scripts/export/lib/build-cache.mjs",
+    "scripts/export/lib/atomic-publish.mjs",
+    "tests/seed-403a.test.js",
+    "rust/seed_core/fixtures/native/403a.json"
+  ],
+  "fileHashes": {
+    "scripts/export/bake-catalog.mjs": "569e59dabd451629fb5b9246e6896dfe7b96081c02023f5b09a1907e04b3e90d",
+    "scripts/export/lib/build-cache.mjs": "c49df973b2e3ad9b6fb4c8e2b7c8482b441618bbadef2dbb882a0129616ce82c",
+    "scripts/export/lib/atomic-publish.mjs": "5d8919b1b5de986baf8ba45da869a4a121024df324b03c4db762d225ca07d01d",
+    "tests/seed-403a.test.js": "32c228babb989f670feb885b40126e1a6934e657f7228711f13b1a31c0105176",
+    "rust/seed_core/fixtures/native/403a.json": "043d1a1dc01e784e1319adc920b903ff956e06d0838880af4338f7366c807917"
+  }
+}

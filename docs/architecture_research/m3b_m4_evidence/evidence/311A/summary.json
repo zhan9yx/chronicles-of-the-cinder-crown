@@ -1,0 +1,23 @@
+{
+  "ticket": "311A",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "scripts/export/export-room-kits.mjs",
+    "scripts/export/lib/room-survey.mjs",
+    "rust/seed_core/src/room_kit.rs",
+    "rust/seed_core/src/room_layout.rs",
+    "rust/seed_core/tests/wp_311a.rs",
+    "tests/seed-311a.test.js",
+    "rust/seed_core/fixtures/native/311a.json"
+  ],
+  "fileHashes": {
+    "scripts/export/export-room-kits.mjs": "fa1098411c61714af94598a89ef9a9bc29a123e169a5987ed5d8dc0516220098",
+    "scripts/export/lib/room-survey.mjs": "8b6b1021153256fdce1f331000fbbe37c2f0a765f20941971daa896e24773767",
+    "rust/seed_core/src/room_kit.rs": "c4fd3c2922f417bf91e65ca46d39f4bb9b012956b8f8a35e59ba721d48ae4b76",
+    "rust/seed_core/src/room_layout.rs": "e4f2b8d79b38df92aeb5ac646ddca543e78919346bbe67b0e8ba45e0c344575d",
+    "rust/seed_core/tests/wp_311a.rs": "50fc3e435ed4bcaf385cc49dc9887479f26e92621155a1b6389672cbfca0852f",
+    "tests/seed-311a.test.js": "d10e874bb5fb0c850072d48a3dd436aa4e0cfef94a2f8be96ea712a7fe4650c2",
+    "rust/seed_core/fixtures/native/311a.json": "7895e5564e04fd80a28b2f795cb8897456e77bde97346c40010f36f9351450ab"
+  }
+}

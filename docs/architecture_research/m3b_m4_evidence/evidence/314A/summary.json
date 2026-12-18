@@ -1,0 +1,21 @@
+{
+  "ticket": "314A",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "godot/scripts/wearable_fitter.gd",
+    "godot/scripts/avatar_rig.gd",
+    "godot/scenes/outfit_lab.tscn",
+    "godot/scripts/outfit_probe.gd",
+    "godot/tests/wp_314a.gd",
+    "godot/tests/live_314a.gd"
+  ],
+  "fileHashes": {
+    "godot/scripts/wearable_fitter.gd": "6f02c334f4eef4b57202060158dc63104767efeb5e8924747d5ee57ffe695af0",
+    "godot/scripts/avatar_rig.gd": "e3f18018f0e76e4a81316de185be1cb30eff86e66354a2e90e390244ec138e5c",
+    "godot/scenes/outfit_lab.tscn": "2fe248d42c97992839b610d0c7ff29b570f0594b920b5e20317d73e649eeff0f",
+    "godot/scripts/outfit_probe.gd": "c6900d0fef56ed30d71ec9009d5488537a0227e1a84ad1f38ceb079ee502bdef",
+    "godot/tests/wp_314a.gd": "9109a3e1b45c2322ec00013c85cdb881062ecde9416039ba56f7a615039c8a2a",
+    "godot/tests/live_314a.gd": "e2d22cbae04722f05b3287cf68d12ba0641bf2124df6e625450dd03ad0a1ee03"
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "ticket": "320B",
+  "module": "seed_coverage_audit_320b",
+  "baseline_sha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "live_repo_audit": {
+    "ok": true,
+    "single_player_seat_count": 31,
+    "missing_single_player_files": 0,
+    "deferred_multiplayer_seats": [
+      "314B",
+      "315A",
+      "315B",
+      "316A",
+      "316B",
+      "317B",
+      "318B",
+      "319A",
+      "R02B"
+    ],
+    "hud_bindings_verified": 6,
+    "legacy_semantic_count": 7,
+    "legacy_js_plan_started": false
+  },
+  "baseline_coverage": {
+    "ok": true,
+    "summary": {
+      "evaluatedBehaviors": 4,
+      "verifiedBehaviors": 4,
+      "rejectedBehaviors": 0,
+      "deferredMultiplayerSeatCount": 9,
+      "rejectionCount": 0
+    },
+    "deferred_multiplayer_counted_as_failures": 0,
+    "replay_covered_count": 3,
+    "reject_reasons_count": 10,
+    "save_fields_count": 6,
+    "privacy_boundaries_count": 3,
+    "disabled_capabilities_count": 2,
+    "m3_playable_ids": [
+      "launch_gate_and_flags",
+      "encounter_hud_receipt_loop",
+      "local_dialogue_fallback",
+      "cross_region_checkpoint_and_replay"
+    ],
+    "deferred_to_m4_count": 4
+  },
+  "negative_guards": {
+    "missing_entry": {
+      "ok": false,
+      "codes": [
+        "MISSING_PRODUCTION_ENTRY"
+      ]
+    },
+    "bot_as_human": {
+      "ok": false,
+      "codes": [
+        "BOT_MISREPORTED_AS_HUMAN"
+      ]
+    },
+    "missing_model_pass": {
+      "ok": false,
+      "codes": [
+        "MISSING_MODEL_REPORTED_PASS"
+      ]
+    },
+    "hud_without_receipt": {
+      "ok": false,
+      "codes": [
+        "HUD_WITHOUT_RECEIPT"
+      ]
+    },
+    "legacy_js_plan_forbidden": {
+      "ok": false,
+      "codes": [
+        "LEGACY_JS_PLAN_FORBIDDEN"
+      ]
+    }
+  },
+  "sha256": "e9033cf827813e0e41f51726d9e96af0c691db35291f90d8d11fa09e987e6ef4"
+}

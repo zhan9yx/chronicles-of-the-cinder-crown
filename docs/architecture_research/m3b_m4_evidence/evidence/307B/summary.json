@@ -1,0 +1,23 @@
+{
+  "ticket": "307B",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "rust/seed_core/src/world_life.rs",
+    "rust/seed_core/src/estate.rs",
+    "rust/seed_core/src/harvest.rs",
+    "rust/seed_core/src/trade_routes.rs",
+    "rust/seed_core/tests/wp_307b.rs",
+    "tests/seed-307b.test.js",
+    "rust/seed_core/fixtures/native/307b.json"
+  ],
+  "fileHashes": {
+    "rust/seed_core/src/world_life.rs": "90a8074883ef9e4614fe83f9520df382ea224388c96bca537d4ed6877e4e6f5c",
+    "rust/seed_core/src/estate.rs": "43493ed478979307558efb4bf63f2ce067599a2d2cb0922075dccbd75e5e4d10",
+    "rust/seed_core/src/harvest.rs": "3f1b4698fb1a5ecf32692bde48a15dc4345ef3e71ddc09de17ee9755d6f8c4ea",
+    "rust/seed_core/src/trade_routes.rs": "069e7b992d0450c86a9d29ccaf9e048ecf4c27461eb1774bed6885bb3a7d730c",
+    "rust/seed_core/tests/wp_307b.rs": "5c9ee3c97bf1f7be2b099625acee45e522e668264153f64280a0534e3af05907",
+    "tests/seed-307b.test.js": "4244b48a604b1b6d8b3007cb0d1742a9379dfff8bd63fe3a4e582e21eef428bf",
+    "rust/seed_core/fixtures/native/307b.json": "ce4e8df0a6b223daa331e690214c5ec0a6b80c1cbdc686ad22012a351c0f7c25"
+  }
+}

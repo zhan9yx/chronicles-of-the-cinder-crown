@@ -1,0 +1,25 @@
+{
+  "ticket": "309B",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "rust/seed_core/src/dialogue_policy.rs",
+    "rust/seed_gdext/src/local_dialogue_node.rs",
+    "godot/scripts/dialogue_settings.gd",
+    "godot/scripts/dialogue_http.gd",
+    "rust/seed_core/tests/wp_309b.rs",
+    "tests/seed-309b.test.js",
+    "rust/seed_core/fixtures/native/309b.json",
+    "godot/tests/wp_309b.gd"
+  ],
+  "fileHashes": {
+    "rust/seed_core/src/dialogue_policy.rs": "7c113dbcba55af6099682188007a06fb5806b1bc0cc49d8b741b17d266d71b89",
+    "rust/seed_gdext/src/local_dialogue_node.rs": "4ab286481635bda5e632359f112f0cdbb35bd361933f43dc42f2fda6b4298bd6",
+    "godot/scripts/dialogue_settings.gd": "a64b5fa13d7a7fcfef90f25a25480d9e0a45932b47f96d4d8c298f15819f32e1",
+    "godot/scripts/dialogue_http.gd": "7baaa070ded8d275f07e5906ed6fc104ed548916be8bcdeadd662523088f6903",
+    "rust/seed_core/tests/wp_309b.rs": "743ad3d7b0173be008aa5aba6f8f7b8a34ac17098d2d85f0ece1bba6fd0b94e5",
+    "tests/seed-309b.test.js": "79ec7b773ad89e4a68c3314bdd8a416228d2708410df8a321246365deb5cfc4f",
+    "rust/seed_core/fixtures/native/309b.json": "6c315a606cf2d03a7e1b4becc3ea1d2f3ac105336aefc7c74043b14954e7585f",
+    "godot/tests/wp_309b.gd": "5d12bca3f5d4cd835c84bc2431eb79a788287960a92aabecdfee4087a0f534e7"
+  }
+}

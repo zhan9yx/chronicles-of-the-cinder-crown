@@ -1,0 +1,35 @@
+{
+  "ticket": "404A",
+  "schemaVersion": "404a.v1",
+  "locale": "zh-CN",
+  "expectedEntryIds": [
+    "la01_watchtower",
+    "cr02_cinder_stag",
+    "pr03_hearth_kettle"
+  ],
+  "sharedDesktopIds": [
+    "la01_watchtower",
+    "pr03_hearth_kettle"
+  ],
+  "derivedWebIds": [
+    "cr02_cinder_stag"
+  ],
+  "chineseKeys": {
+    "烬望守望塔": "la01_watchtower",
+    "烬角鹿": "cr02_cinder_stag",
+    "铁炉铜壶": "pr03_hearth_kettle"
+  },
+  "basePaths": {
+    "offline": "./",
+    "nestedPages": "/chronicles-of-the-cinder-crown/gallery/"
+  },
+  "antiFallbackReasons": {
+    "missingPage": "missing_page",
+    "unknownVariant": "unknown_variant",
+    "missingEntry": "missing_entry"
+  },
+  "trafficBudget": {
+    "maxIndexBytes": 262144,
+    "maxFirstItemBytes": 1572864
+  }
+}

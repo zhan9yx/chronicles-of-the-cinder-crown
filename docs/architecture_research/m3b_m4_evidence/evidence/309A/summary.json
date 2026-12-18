@@ -1,0 +1,23 @@
+{
+  "ticket": "309A",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "rust/seed_core/src/combat.rs",
+    "rust/seed_core/src/action_timeline.rs",
+    "rust/seed_core/src/combat_rules.rs",
+    "rust/seed_core/src/encounter.rs",
+    "rust/seed_core/tests/wp_309a.rs",
+    "tests/seed-309a.test.js",
+    "rust/seed_core/fixtures/native/309a.json"
+  ],
+  "fileHashes": {
+    "rust/seed_core/src/combat.rs": "a2a65d4a01014b654e6563b87d2818f4a27cf78933230836e02c703eecfe4dcd",
+    "rust/seed_core/src/action_timeline.rs": "5265e898d803c0c21fe87f75c70099a5200b0d21fd32558b1876284ea21d7567",
+    "rust/seed_core/src/combat_rules.rs": "257965a907813a5743df506f92b23327f39ae81f8247f65097a71362c549d4b4",
+    "rust/seed_core/src/encounter.rs": "e941d8719fcf78c1613c43d3dfcb65acd88add6ac6e0d32a0ac1493831f4ee23",
+    "rust/seed_core/tests/wp_309a.rs": "54d1ab6f9d7f36785a4d2913d420c60baa8cb3feaa98576e90554ac27d1c8bea",
+    "tests/seed-309a.test.js": "da8d1984fe132e8cec3ee181f280e102aa049c05b8c732f779e20772329f473a",
+    "rust/seed_core/fixtures/native/309a.json": "7a2ad85555098fbeffe59e45c80e85c3814f297c313a4e3afdf5f84380d4095b"
+  }
+}

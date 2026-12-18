@@ -1,13 +1,14 @@
 class_name ComplexAssembler
 extends Node3D
 
-## Composite building complex assembler mirroring PrototypeLibrary.js.
-## Consumes deterministic module layout specs (Dictionary or JSON string with
-## `modules: [{ asset_path, pos, rot_y, scale }]`), loads GLB/PackedScene assets
-## or builds fallback voxel placeholder modules with LOD0/LOD1/LOD2 tiers,
-## and registers all assembled structures into MegacityHlod.
+## Composite building complex assembler mirroring PrototypeLibrary.js & complex_fit.rs
+## (Blueprint §3.5 407B).
+##
+## Preserves 100% of existing M1/M2 public API (`set_hlod_manager`, `assemble_from_json`,
+## `assemble_complex`, `get_last_assembly_report`) and adds 407B projection-basis mating
+## (`transverse_axes`, `mate`) and whole-site assembly validation (`validate_site_layout`).
 
-@export var hlod_manager: MegacityHlod = null
+@export var hlod_manager: Node = null
 @export var default_fallback_size: Vector3 = Vector3(4.0, 3.0, 4.0)
 
 var _last_report: Dictionary = {
@@ -19,11 +20,11 @@ var _last_report: Dictionary = {
 }
 
 
-func set_hlod_manager(hlod: MegacityHlod) -> void:
+func set_hlod_manager(hlod: Node) -> void:
 	hlod_manager = hlod
 
 
-func assemble_from_json(layout_json: String, hlod: MegacityHlod = null) -> Node3D:
+func assemble_from_json(layout_json: String, hlod: Node = null) -> Node3D:
 	var parsed: Variant = JSON.parse_string(layout_json)
 	if not (parsed is Dictionary):
 		push_error("ComplexAssembler: layout_json must decode to a Dictionary.")
@@ -32,8 +33,8 @@ func assemble_from_json(layout_json: String, hlod: MegacityHlod = null) -> Node3
 	return assemble_complex(layout_dict, hlod)
 
 
-func assemble_complex(layout: Dictionary, hlod: MegacityHlod = null) -> Node3D:
-	var target_hlod: MegacityHlod = hlod if hlod != null else hlod_manager
+func assemble_complex(layout: Dictionary, hlod: Node = null) -> Node3D:
+	var target_hlod: Node = hlod if hlod != null else hlod_manager
 	var complex_name: String = str(layout.get("name", layout.get("complex_id", "ComplexRoot")))
 	if complex_name.is_empty():
 		complex_name = "ComplexRoot"
@@ -82,8 +83,8 @@ func assemble_complex(layout: Dictionary, hlod: MegacityHlod = null) -> Node3D:
 		complex_root.add_child(module_node)
 		assembled_count += 1
 
-		if target_hlod != null:
-			target_hlod.register_building(module_node)
+		if target_hlod != null and target_hlod.has_method(&"register_building"):
+			target_hlod.call(&"register_building", module_node)
 			registered_hlod_count += 1
 
 	_last_report = {
@@ -98,6 +99,220 @@ func assemble_complex(layout: Dictionary, hlod: MegacityHlod = null) -> Node3D:
 
 func get_last_assembly_report() -> Dictionary:
 	return _last_report.duplicate(true)
+
+
+## Returns the exact transverse projection basis [u_axis, v_axis] for a normal axis.
+## Matches `BoundaryPairs.js:55` and `seed_core::complex_fit::Axis::transverse_axes`.
+func transverse_axes(axis: String) -> Array:
+	var ax: String = axis.strip_edges().to_upper()
+	if ax == "X":
+		return ["Y", "Z"]
+	if ax == "Y":
+		return ["X", "Z"]
+	return ["X", "Y"]
+
+
+func _axis_index(axis: String) -> int:
+	var ax: String = axis.strip_edges().to_upper()
+	if ax == "X":
+		return 0
+	if ax == "Y":
+		return 1
+	return 2
+
+
+func _cell_bounds_mm(cell: Dictionary) -> Dictionary:
+	var pos: Array = cell.get("position_mm", [0, 0, 0])
+	var sz: Array = cell.get("size_mm", [0, 0, 0])
+	if pos.size() < 3 or sz.size() < 3:
+		return {}
+	var sx: int = int(sz[0])
+	var sy: int = int(sz[1])
+	var sz_i: int = int(sz[2])
+	if sx <= 0 or sy <= 0 or sz_i <= 0:
+		return {}
+	var min_x: int = int(pos[0]) - int(sx / 2)
+	var min_y: int = int(pos[1])
+	var min_z: int = int(pos[2]) - int(sz_i / 2)
+	return {
+		"min_mm": [min_x, min_y, min_z],
+		"max_mm": [min_x + sx, min_y + sy, min_z + sz_i],
+	}
+
+
+func _aabb_strictly_overlaps(a: Dictionary, b: Dictionary) -> bool:
+	var amin: Array = a["min_mm"]
+	var amax: Array = a["max_mm"]
+	var bmin: Array = b["min_mm"]
+	var bmax: Array = b["max_mm"]
+	return (
+		int(amin[0]) < int(bmax[0]) and int(amax[0]) > int(bmin[0])
+		and int(amin[1]) < int(bmax[1]) and int(amax[1]) > int(bmin[1])
+		and int(amin[2]) < int(bmax[2]) and int(amax[2]) > int(bmin[2])
+	)
+
+
+## 407B `mate(a, b, axis) -> Joint | Gap` matching `seed_core::complex_fit::mate`.
+func mate(cell_a: Dictionary, cell_b: Dictionary, axis: String) -> Dictionary:
+	var ax_name: String = axis.strip_edges().to_upper()
+	var uv: Array = transverse_axes(ax_name)
+	var u_name: String = str(uv[0])
+	var v_name: String = str(uv[1])
+	var ax: int = _axis_index(ax_name)
+	var u: int = _axis_index(u_name)
+	var v: int = _axis_index(v_name)
+	var a_id: String = str(cell_a.get("id", ""))
+	var b_id: String = str(cell_b.get("id", ""))
+
+	var ba: Dictionary = _cell_bounds_mm(cell_a)
+	var bb: Dictionary = _cell_bounds_mm(cell_b)
+	if ba.is_empty() or bb.is_empty():
+		return {
+			"kind": "gap",
+			"a_id": a_id,
+			"b_id": b_id,
+			"axis": ax_name,
+			"reason": "invalid_bounds",
+			"delta_mm": 0,
+			"u_axis": u_name,
+			"v_axis": v_name,
+			"span_u_mm": [0, 0],
+			"span_v_mm": [0, 0],
+		}
+
+	var span_u: Array = [
+		maxi(int(ba["min_mm"][u]), int(bb["min_mm"][u])),
+		mini(int(ba["max_mm"][u]), int(bb["max_mm"][u])),
+	]
+	var span_v: Array = [
+		maxi(int(ba["min_mm"][v]), int(bb["min_mm"][v])),
+		mini(int(ba["max_mm"][v]), int(bb["max_mm"][v])),
+	]
+
+	var a_min: int = int(ba["min_mm"][ax])
+	var a_max: int = int(ba["max_mm"][ax])
+	var b_min: int = int(bb["min_mm"][ax])
+	var b_max: int = int(bb["max_mm"][ax])
+
+	if b_max == a_min or b_max < a_min:
+		return {
+			"kind": "gap",
+			"a_id": a_id,
+			"b_id": b_id,
+			"axis": ax_name,
+			"reason": "reversed_facing",
+			"delta_mm": b_min - a_max,
+			"u_axis": u_name,
+			"v_axis": v_name,
+			"span_u_mm": span_u,
+			"span_v_mm": span_v,
+		}
+	if a_max < b_min:
+		return {
+			"kind": "gap",
+			"a_id": a_id,
+			"b_id": b_id,
+			"axis": ax_name,
+			"reason": "disjoint_on_axis",
+			"delta_mm": b_min - a_max,
+			"u_axis": u_name,
+			"v_axis": v_name,
+			"span_u_mm": span_u,
+			"span_v_mm": span_v,
+		}
+	if a_max > b_min:
+		return {
+			"kind": "gap",
+			"a_id": a_id,
+			"b_id": b_id,
+			"axis": ax_name,
+			"reason": "overlap_on_axis",
+			"delta_mm": b_min - a_max,
+			"u_axis": u_name,
+			"v_axis": v_name,
+			"span_u_mm": span_u,
+			"span_v_mm": span_v,
+		}
+	if int(span_u[0]) >= int(span_u[1]) or int(span_v[0]) >= int(span_v[1]):
+		return {
+			"kind": "gap",
+			"a_id": a_id,
+			"b_id": b_id,
+			"axis": ax_name,
+			"reason": "transverse_span_disjoint",
+			"delta_mm": 0,
+			"u_axis": u_name,
+			"v_axis": v_name,
+			"span_u_mm": span_u,
+			"span_v_mm": span_v,
+		}
+
+	return {
+		"kind": "joint",
+		"a_id": a_id,
+		"b_id": b_id,
+		"axis": ax_name,
+		"plane_mm": a_max,
+		"u_axis": u_name,
+		"v_axis": v_name,
+		"span_u_mm": span_u,
+		"span_v_mm": span_v,
+	}
+
+
+## Whole-site validation across all cells (single-module pass never masks site overlap).
+func validate_site_layout(cells: Array, approved_repeat_keys: Array = []) -> Dictionary:
+	var errors: Array = []
+	var joints: Array = []
+	var seen: Dictionary = {}
+	var bounds: Array = []
+
+	for item in cells:
+		if not (item is Dictionary):
+			errors.append("non-dictionary cell entry")
+			bounds.append({})
+			continue
+		var c: Dictionary = item as Dictionary
+		var cid: String = str(c.get("id", "")).strip_edges()
+		if cid.is_empty() or seen.has(cid):
+			errors.append("duplicate or empty cell id '%s'" % cid)
+		seen[cid] = true
+		var b: Dictionary = _cell_bounds_mm(c)
+		if b.is_empty():
+			errors.append("invalid dimensions on cell '%s'" % cid)
+		if int(c.get("floor_index", 0)) > 0:
+			var rparams: Dictionary = c.get("repeat_params", {})
+			for k_var in rparams.keys():
+				var k: String = str(k_var)
+				if not approved_repeat_keys.has(k):
+					errors.append("unapproved repeat-floor parameter '%s' on cell '%s'" % [k, cid])
+		bounds.append(b)
+
+	for i in range(cells.size()):
+		for j in range(i + 1, cells.size()):
+			var ba: Dictionary = bounds[i]
+			var bb: Dictionary = bounds[j]
+			if not ba.is_empty() and not bb.is_empty() and _aabb_strictly_overlaps(ba, bb):
+				errors.append("site overlap between '%s' and '%s'" % [
+					str((cells[i] as Dictionary).get("id", "")),
+					str((cells[j] as Dictionary).get("id", "")),
+				])
+				continue
+			for ax in ["X", "Y", "Z"]:
+				var fwd: Dictionary = mate(cells[i], cells[j], ax)
+				if str(fwd.get("kind", "")) == "joint":
+					joints.append(fwd)
+				else:
+					var rev: Dictionary = mate(cells[j], cells[i], ax)
+					if str(rev.get("kind", "")) == "joint":
+						joints.append(rev)
+
+	return {
+		"ok": errors.is_empty(),
+		"module_count": cells.size(),
+		"joints": joints,
+		"errors": errors,
+	}
 
 
 func _load_asset_module(asset_path: String) -> Node3D:

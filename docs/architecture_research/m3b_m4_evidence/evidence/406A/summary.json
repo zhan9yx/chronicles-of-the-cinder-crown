@@ -1,0 +1,19 @@
+{
+  "ticket": "406A",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "scripts/export/compile-city-plan.mjs",
+    "scripts/export/lib/city-grammar.mjs",
+    "docs/city_bibles/pilot/spatial_contract.md",
+    "tests/seed-406a.test.js",
+    "rust/seed_core/fixtures/native/406a.json"
+  ],
+  "fileHashes": {
+    "scripts/export/compile-city-plan.mjs": "39331a0b1246ce61ef64923d204a6d962ba0af355515391c5d5f924a48fd4f8d",
+    "scripts/export/lib/city-grammar.mjs": "e154fdd7cee04a5e38bc14f129a3afac2dfc27fe74be3b4a66eb221ae9fe7dc9",
+    "docs/city_bibles/pilot/spatial_contract.md": "bd6dac620941219b242a212453f15a691ebc51aeb6380d643f5504ed3f5f325a",
+    "tests/seed-406a.test.js": "0078f206708373894e248a07c15feb93bb6db597e353a8b4813248fd23504a51",
+    "rust/seed_core/fixtures/native/406a.json": "100b70358e8ee7f693e90a617dfd63897a193cb09dc6b0ea99b9aebe8e42e3dd"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "ticket": "408A",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "rust/seed_core/src/city_routes.rs",
+    "rust/seed_core/src/urban_services.rs",
+    "godot/scripts/city_navigation.gd",
+    "rust/seed_core/tests/wp_408a.rs",
+    "godot/tests/wp_408a.gd"
+  ],
+  "fileHashes": {
+    "rust/seed_core/src/city_routes.rs": "41c447480d5140129fe95b00f66f22cc0d649d84a034744500a7da16b47d0047",
+    "rust/seed_core/src/urban_services.rs": "b278c456e617e71dba10348fe4a947fa98d9a8d06f473eed6ef0c625a435786d",
+    "godot/scripts/city_navigation.gd": "fbfc44d738721edf6745a7475b34cc2f3a59497cae823f72d7de3df7830b6f38",
+    "rust/seed_core/tests/wp_408a.rs": "476ab813c87aa8e39361bdb5e549a16fd6b3d3a2a1b02dfc8e2d1b3bf8a870ed",
+    "godot/tests/wp_408a.gd": "0027c812586deb2141022bb0be6a40fec42d4e2f167ad95b7d6649e4d7ca0e45"
+  }
+}

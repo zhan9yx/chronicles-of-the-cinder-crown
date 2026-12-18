@@ -20,6 +20,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import {
+  DETAIL_METRICS_VERSION,
+  measureBuiltHandleDetailed,
+  evaluateAssetQualityDualReport,
+} from '../export/lib/detail-metrics.mjs';
+
+export { DETAIL_METRICS_VERSION, evaluateAssetQualityDualReport };
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -874,137 +881,14 @@ export function scanBuildingModules(root = DEFAULT_REPO_ROOT, options = {}) {
   };
 }
 
-function quantizeColorTriplet(r, g, b, isFloat) {
-  const scale = isFloat ? 255 : 1;
-  const ri = Math.max(0, Math.min(255, Math.round(r * scale)));
-  const gi = Math.max(0, Math.min(255, Math.round(g * scale)));
-  const bi = Math.max(0, Math.min(255, Math.round(b * scale)));
-  return ((ri << 16) | (gi << 8) | bi) >>> 0;
-}
-
 /**
- * Measure vertices, unique quantized RGB colors, and bounds of a built asset handle.
+ * Measure unique storage, actual instances, transformed bounds, support surface,
+ * and legacy/atlas color metrics of a built asset handle (Seat 402A).
+ * Preserves 100% backward-compatible top-level fields (`vertices`, `uniqueColors`,
+ * `voxelSizeMeters`, `bounds`).
  */
-export function measureBuiltHandle(handle, inspectedGrid = null) {
-  let vertices = 0;
-  const colors = new Set();
-  const seenBuffers = new Set();
-  const seenObjects = new Set();
-  let minX = Infinity;
-  let minY = Infinity;
-  let minZ = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  let maxZ = -Infinity;
-
-  const consumePositions = (arr, count) => {
-    if (!arr || count <= 0) return;
-    vertices += count;
-    for (let i = 0; i < count * 3; i += 3) {
-      const x = arr[i];
-      const y = arr[i + 1];
-      const z = arr[i + 2];
-      if (x < minX) minX = x;
-      if (x > maxX) maxX = x;
-      if (y < minY) minY = y;
-      if (y > maxY) maxY = y;
-      if (z < minZ) minZ = z;
-      if (z > maxZ) maxZ = z;
-    }
-  };
-
-  const consumeColors = (arr, itemSize = 3) => {
-    if (!arr || arr.length === 0) return;
-    let maxVal = 0;
-    const sampleLen = Math.min(arr.length, 300);
-    for (let i = 0; i < sampleLen; i += 1) {
-      if (arr[i] > maxVal) maxVal = arr[i];
-    }
-    const isFloat = maxVal <= 1.01;
-    const stride = itemSize >= 4 ? 4 : 3;
-    for (let i = 0; i + 2 < arr.length; i += stride) {
-      colors.add(quantizeColorTriplet(arr[i], arr[i + 1], arr[i + 2], isFloat));
-    }
-  };
-
-  const visitBuffer = (buf) => {
-    if (!buf || typeof buf !== 'object' || seenBuffers.has(buf)) return;
-    seenBuffers.add(buf);
-    if (buf.positions && buf.positions.length) {
-      const count = Math.floor(buf.positions.length / 3);
-      consumePositions(buf.positions, count);
-      if (buf.colors) {
-        const stride = count > 0 && buf.colors.length === count * 4 ? 4 : 3;
-        consumeColors(buf.colors, stride);
-      }
-    }
-  };
-
-  const visitNode = (node) => {
-    if (!node || typeof node !== 'object' || seenObjects.has(node)) return;
-    seenObjects.add(node);
-    if (Array.isArray(node.buffers)) {
-      for (const buf of node.buffers) visitBuffer(buf);
-    }
-    const geom = node.geometry;
-    if (geom && typeof geom === 'object' && !seenBuffers.has(geom)) {
-      seenBuffers.add(geom);
-      const posAttr = geom.attributes?.position;
-      if (posAttr?.array && posAttr.count > 0) {
-        consumePositions(posAttr.array, posAttr.count);
-      }
-      const colAttr = geom.attributes?.color;
-      if (colAttr?.array) {
-        consumeColors(colAttr.array, colAttr.itemSize || 3);
-      }
-    }
-    if (Array.isArray(node.children)) {
-      for (const child of node.children) visitNode(child);
-    }
-  };
-
-  const root = handle?.object3D || handle?.root || handle?.group || handle;
-  visitNode(root);
-
-  let bounds = null;
-  const declaredBounds = handle?.bounds || root?.bounds || null;
-  if (Number.isFinite(minX) && Number.isFinite(maxX)) {
-    bounds = {
-      min: { x: +minX.toFixed(4), y: +minY.toFixed(4), z: +minZ.toFixed(4) },
-      max: { x: +maxX.toFixed(4), y: +maxY.toFixed(4), z: +maxZ.toFixed(4) },
-      size: {
-        x: +(maxX - minX).toFixed(4),
-        y: +(maxY - minY).toFixed(4),
-        z: +(maxZ - minZ).toFixed(4),
-      },
-    };
-  } else if (declaredBounds?.min && declaredBounds?.max) {
-    bounds = {
-      min: { ...declaredBounds.min },
-      max: { ...declaredBounds.max },
-      size: {
-        x: +(declaredBounds.max.x - declaredBounds.min.x).toFixed(4),
-        y: +(declaredBounds.max.y - declaredBounds.min.y).toFixed(4),
-        z: +(declaredBounds.max.z - declaredBounds.min.z).toFixed(4),
-      },
-    };
-  }
-
-  const voxelSizeMeters =
-    typeof inspectedGrid?.voxelSizeMeters === 'number'
-      ? inspectedGrid.voxelSizeMeters
-      : typeof handle?.stats?.voxelSizeMeters === 'number'
-        ? handle.stats.voxelSizeMeters
-        : typeof root?.stats?.voxelSizeMeters === 'number'
-          ? root.stats.voxelSizeMeters
-          : null;
-
-  return {
-    vertices,
-    uniqueColors: colors.size,
-    voxelSizeMeters,
-    bounds,
-  };
+export function measureBuiltHandle(handle, inspectedGrid = null, options = {}) {
+  return measureBuiltHandleDetailed(handle, inspectedGrid, options);
 }
 
 function collectMetadataIds(mod, handle) {
@@ -1095,10 +979,18 @@ export async function probeAssetModule(filePath, options = {}) {
     const meta = collectMetadataIds(targetEntry || mod, handle);
     return {
       entryId: buildId,
+      measureVersion: measured.measureVersion,
+      pipelineMode: measured.pipelineMode,
       voxelSizeMeters: measured.voxelSizeMeters ?? mod.spec?.voxelSizeMeters ?? null,
       vertices: measured.vertices,
       uniqueColors: measured.uniqueColors,
       bounds: measured.bounds,
+      uniqueStorage: measured.uniqueStorage,
+      actualInstances: measured.actualInstances,
+      transformedBounds: measured.transformedBounds,
+      supportSurface: measured.supportSurface,
+      legacy: measured.legacy,
+      atlas: measured.atlas,
       namedExports,
       ...meta,
     };
@@ -1142,6 +1034,18 @@ export function compareProbeMetrics(candidate, baseline = null, options = {}) {
       severity: 'error',
       message: `voxelSizeMeters coarsened from ${baseline.voxelSizeMeters}m to ${candidate.voxelSizeMeters}m`,
     });
+    if (
+      typeof baseline.vertices === 'number' &&
+      baseline.vertices > 0 &&
+      typeof candidate.vertices === 'number' &&
+      candidate.vertices < baseline.vertices
+    ) {
+      errors.push({
+        code: 'coarsening_masked_by_vertex_reduction',
+        severity: 'error',
+        message: `voxel coarsening (${baseline.voxelSizeMeters}m -> ${candidate.voxelSizeMeters}m) cannot be masked by vertex reduction (${baseline.vertices} -> ${candidate.vertices})`,
+      });
+    }
   }
 
   if (isBuilding && typeof candidate.vertices === 'number') {

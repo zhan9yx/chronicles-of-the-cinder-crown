@@ -1,0 +1,23 @@
+{
+  "ticket": "308A",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "rust/seed_core/src/deepwell.rs",
+    "rust/seed_core/src/apex.rs",
+    "rust/seed_core/src/loot.rs",
+    "rust/seed_core/src/campaign_rewards.rs",
+    "rust/seed_core/tests/wp_308a.rs",
+    "tests/seed-308a.test.js",
+    "rust/seed_core/fixtures/native/308a.json"
+  ],
+  "fileHashes": {
+    "rust/seed_core/src/deepwell.rs": "3defd53d9aadb578b8150c739baf7b7bec807c20cf40832f1969b64f184e2ee6",
+    "rust/seed_core/src/apex.rs": "d5f38fb916adfd99777c631462191166719187e14f4bc6b8487273017a7b9ac4",
+    "rust/seed_core/src/loot.rs": "a8d918f458fd54187c519dd0dd10d307c6118cfb0165e4b54d9af339d3a6ddf8",
+    "rust/seed_core/src/campaign_rewards.rs": "ac14a3f0fab00a3a789fd52fa6dd753414c5e997da7f36aa03f48deb7aa1fa33",
+    "rust/seed_core/tests/wp_308a.rs": "06c4b533411a2738c16fd1e35873fc7fedbe755018307a2cb87ce0622dfd3045",
+    "tests/seed-308a.test.js": "0663ff812dc8d15fefd4afbe4b70f546d8d797137f05d576f61c9dccecd6fef6",
+    "rust/seed_core/fixtures/native/308a.json": "5b9d7570aa84ed2ffedcb65fcad11e6a8eac449e8e3aa95f763e9af46b809393"
+  }
+}

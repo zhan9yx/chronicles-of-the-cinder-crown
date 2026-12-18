@@ -1,0 +1,69 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/room_stream.gd" id="1_room_stream"]
+[ext_resource type="Script" path="res://scripts/fixture_controller.gd" id="2_fixture_ctrl"]
+[ext_resource type="Script" path="res://scripts/room_customizer.gd" id="3_room_customizer"]
+
+[sub_resource type="BoxMesh" id="SubResource_floor_slab"]
+size = Vector3(8, 0.25, 8)
+
+[sub_resource type="BoxMesh" id="SubResource_loft_slab"]
+size = Vector3(8, 0.2, 4)
+
+[node name="WorkshopRoom" type="Node3D"]
+script = ExtResource("1_room_stream")
+
+[node name="FixtureController" type="Node3D" parent="."]
+script = ExtResource("2_fixture_ctrl")
+
+[node name="RoomCustomizer" type="Node3D" parent="."]
+script = ExtResource("3_room_customizer")
+
+[node name="Floor0_Workshop" type="Node3D" parent="."]
+
+[node name="FloorSlabMesh" type="MeshInstance3D" parent="Floor0_Workshop"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.125, 0)
+mesh = SubResource("SubResource_floor_slab")
+
+[node name="MainDoor" type="Node3D" parent="Floor0_Workshop"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 4)
+
+[node name="SouthWindow" type="Node3D" parent="Floor0_Workshop"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 1.4, 4)
+
+[node name="ToolCabinet" type="Node3D" parent="Floor0_Workshop"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, -2)
+
+[node name="ForgeHearth" type="Node3D" parent="Floor0_Workshop"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 0, -2.5)
+
+[node name="CraftBench" type="Node3D" parent="Floor0_Workshop"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2, 0, -2.8)
+
+[node name="RestCot" type="Node3D" parent="Floor0_Workshop"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.1, 0, 1.4)
+
+[node name="StairToLoft" type="Node3D" parent="Floor0_Workshop"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 0, 0.5)
+
+[node name="Floor1_Loft" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, -2)
+
+[node name="LoftSlabMesh" type="MeshInstance3D" parent="Floor1_Loft"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
+mesh = SubResource("SubResource_loft_slab")
+
+[node name="LoftRailing" type="Node3D" parent="Floor1_Loft"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 2)
+
+[node name="BannerMount" type="Node3D" parent="Floor1_Loft"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 1.6, -1.9)
+
+[node name="SignboardMount" type="Node3D" parent="Floor1_Loft"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 2.1)
+
+[node name="HearthLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 1.5, -2.2)
+light_color = Color(1, 0.72, 0.42, 1)
+light_energy = 1.6
+omni_range = 9.0

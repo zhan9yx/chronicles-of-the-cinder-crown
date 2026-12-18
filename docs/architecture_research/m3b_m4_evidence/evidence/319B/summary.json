@@ -1,0 +1,21 @@
+{
+  "ticket": "319B",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "scripts/export/record-seed-campaign.mjs",
+    "rust/seed_core/src/campaign_replay.rs",
+    "scripts/engineering/compare-seed-runs.mjs",
+    "rust/seed_core/tests/wp_319b.rs",
+    "tests/seed-319b.test.js",
+    "rust/seed_core/fixtures/native/319b.json"
+  ],
+  "fileHashes": {
+    "scripts/export/record-seed-campaign.mjs": "a03bce54805cb2507261f05ac8ae5260453d7f6da477d136aad0cdc8e2d17dca",
+    "rust/seed_core/src/campaign_replay.rs": "dce425cdc8bf722ddcdb525320d35b64a0a1b6cdb32157ffd100fae427b628d6",
+    "scripts/engineering/compare-seed-runs.mjs": "a2cb39580399f99c8e04fb74d06c371ec8baf5609edde80f5e802925dd7a3928",
+    "rust/seed_core/tests/wp_319b.rs": "60b8c2909fac33db8d13cb18a85ac0add5ba899a56c4e69400342fdb2c06c8e7",
+    "tests/seed-319b.test.js": "50e5ff024e69aa51c141226ddd70417071276273087b8d14e614de75c95d0409",
+    "rust/seed_core/fixtures/native/319b.json": "82267b75b3f289d8cade749c43c75cb112a9ee774f42f0a48551690a4a1e39b6"
+  }
+}

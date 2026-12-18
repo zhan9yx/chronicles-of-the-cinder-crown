@@ -1,0 +1,19 @@
+{
+  "ticket": "402B",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "scripts/export/convert-water-layouts.mjs",
+    "scripts/export/lib/cavity-survey.mjs",
+    "scripts/export/lib/fluid-ports.mjs",
+    "tests/seed-402b.test.js",
+    "rust/seed_core/fixtures/native/402b.json"
+  ],
+  "fileHashes": {
+    "scripts/export/convert-water-layouts.mjs": "f5c826c2da26e37aa36d799a5ab7cd91103d9ec59e24b915baa8ab20ec00df79",
+    "scripts/export/lib/cavity-survey.mjs": "d5eed8906553c4170ae1b40cc386e6aaccd3b3169d143f2ca25ea62535203eb6",
+    "scripts/export/lib/fluid-ports.mjs": "a1dd4b0c8c8fce28be4fe2c5404574ae1ec74d810133d3bfeebe8eff282b6dcc",
+    "tests/seed-402b.test.js": "0de844ad764e8094dcc67cbed8d89ad6b46b958339c600671b75ba7e15f6294f",
+    "rust/seed_core/fixtures/native/402b.json": "d92b3b0523af3d8049611375e7ce30149dd8ab6979faf22686556fddb59831f7"
+  }
+}

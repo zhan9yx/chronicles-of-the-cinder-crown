@@ -1,0 +1,184 @@
+{
+  "ticket": "401A",
+  "baselineSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "module": "catalog-inventory+source-graph+neutral-bounds",
+  "source": "scripts/export/catalog-inventory.mjs",
+  "version": 1,
+  "status": "verified",
+  "cases": [
+    {
+      "name": "source_graph_inventory_summary",
+      "packCount": 107,
+      "entryCount": 17,
+      "activeCount": 16,
+      "hiddenCount": 1,
+      "overrideCount": 1,
+      "variantCount": 1,
+      "edgeCount": 3,
+      "allowlistSummary": {
+        "totalCount": 105,
+        "mathOnlyCount": 102,
+        "namespaceCount": 3,
+        "namespacePaths": [
+          "src/content/packs/buildings_civic/grand_freeport_landmarks/mastercraftPart1.js",
+          "src/content/packs/buildings_civic/mastercraftPart1.js",
+          "src/content/packs/settlement_layouts/mastercraftPart1.js"
+        ]
+      },
+      "sourceGraphDigest": "e23f8b8fb4af191f76bf70708ff382ba2dfa383138be98f9fa18d5f6b625d164"
+    },
+    {
+      "name": "neutral_bounds_10_p3w_2_at4_parity",
+      "p3wCount": 10,
+      "at4Count": 2,
+      "allMatched": true,
+      "perIdDiffs": [
+        {
+          "id": "p3w_copperanvil_runic_warhammer",
+          "match": true,
+          "maxPositionDelta": 0,
+          "maxRotationDelta": 0,
+          "maxBoundsDelta": 0,
+          "maxSocketDelta": 0,
+          "maxPivotDelta": 0,
+          "diffs": []
+        },
+        {
+          "id": "p3w_emeraldbough_heartwood_longbow",
+          "match": true,
+          "maxPositionDelta": 0,
+          "maxRotationDelta": 0,
+          "maxBoundsDelta": 0,
+          "maxSocketDelta": 0,
+          "maxPivotDelta": 0,
+          "diffs": []
+        },
+        {
+          "id": "p3w_greyharbor_brass_guard_cutlass",
+          "match": true,
+          "maxPositionDelta": 0,
+          "maxRotationDelta": 0,
+          "maxBoundsDelta": 0,
+          "maxSocketDelta": 0,
+          "maxPivotDelta": 0,
+          "diffs": []
+        },
+        {
+          "id": "p3w_ironthorn_bastion_tower_pavise",
+          "match": true,
+          "maxPositionDelta": 0,
+          "maxRotationDelta": 0,
+          "maxBoundsDelta": 0,
+          "maxSocketDelta": 0,
+          "maxPivotDelta": 0,
+          "diffs": []
+        },
+        {
+          "id": "p3w_morningstar_fluted_longsword",
+          "match": true,
+          "maxPositionDelta": 0,
+          "maxRotationDelta": 0,
+          "maxBoundsDelta": 0,
+          "maxSocketDelta": 0,
+          "maxPivotDelta": 0,
+          "diffs": []
+        },
+        {
+          "id": "p3w_steppe_horn_cavalry_recurve_bow",
+          "match": true,
+          "maxPositionDelta": 0,
+          "maxRotationDelta": 0,
+          "maxBoundsDelta": 0,
+          "maxSocketDelta": 0,
+          "maxPivotDelta": 0,
+          "diffs": []
+        },
+        {
+          "id": "p3w_shd_greyharbor_compass_brass_buckler",
+          "match": true,
+          "maxPositionDelta": 0,
+          "maxRotationDelta": 0,
+          "maxBoundsDelta": 0,
+          "maxSocketDelta": 0,
+          "maxPivotDelta": 0,
+          "diffs": []
+        },
+        {
+          "id": "p3w_inst_clockwork_polyphonic_hurdy_gurdy",
+          "match": true,
+          "maxPositionDelta": 0,
+          "maxRotationDelta": 0,
+          "maxBoundsDelta": 0,
+          "maxSocketDelta": 0,
+          "maxPivotDelta": 0,
+          "diffs": []
+        },
+        {
+          "id": "p3w_inst_emeraldbough_willow_harp",
+          "match": true,
+          "maxPositionDelta": 0,
+          "maxRotationDelta": 0,
+          "maxBoundsDelta": 0,
+          "maxSocketDelta": 0,
+          "maxPivotDelta": 0,
+          "diffs": []
+        },
+        {
+          "id": "p3w_tool_blast_furnace_smith_hammer",
+          "match": true,
+          "maxPositionDelta": 0,
+          "maxRotationDelta": 0,
+          "maxBoundsDelta": 0,
+          "maxSocketDelta": 0,
+          "maxPivotDelta": 0,
+          "diffs": []
+        },
+        {
+          "id": "at4_01_bootblack_footrest",
+          "match": true,
+          "maxPositionDelta": 0,
+          "maxRotationDelta": 0,
+          "maxBoundsDelta": 0,
+          "maxSocketDelta": 0,
+          "maxPivotDelta": 0,
+          "diffs": []
+        },
+        {
+          "id": "at4_04_clockwork_alchemical_workbench",
+          "match": true,
+          "maxPositionDelta": 0,
+          "maxRotationDelta": 0,
+          "maxBoundsDelta": 0,
+          "maxSocketDelta": 0,
+          "maxPivotDelta": 0,
+          "diffs": []
+        }
+      ]
+    },
+    {
+      "name": "counterexample_empty_bounds_rejected",
+      "rejected": true,
+      "code": "EMPTY_BOUNDS",
+      "message": "bounds for 'empty_box_test' are empty; empty box cannot report zero-size success"
+    },
+    {
+      "name": "counterexample_spoofed_filename_rejected",
+      "rejected": true,
+      "code": "SPOOFED_FILENAME",
+      "message": "entry 'spoofed_entry' has spoofed or out-of-root source path '../../../etc/passwd.js'"
+    },
+    {
+      "name": "counterexample_case_collision_rejected",
+      "rejected": true,
+      "code": "CASE_COLLISION",
+      "message": "entry id case collision between 'Sword_Alpha' and 'sword_alpha'"
+    },
+    {
+      "name": "counterexample_orphan_master_id_rejected",
+      "rejected": true,
+      "code": "ORPHAN_MASTER_ID",
+      "message": "override 'orphan_override' references missing master id 'nonexistent_master_id_999'"
+    }
+  ],
+  "sha256": "8564a40dc5c2622896a6c9cf1c8dd926dbc12b8082fe91d4532e5e52325ceab5"
+}

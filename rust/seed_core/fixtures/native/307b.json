@@ -1,0 +1,83 @@
+{
+  "baselineSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "module": "world_life_estate_harvest_trade_routes_307b",
+  "status": "recorded",
+  "version": 1,
+  "cases": [
+    {
+      "caseId": "power_delivery_216a_ignores_waterwheel_animation_angle",
+      "input": {
+        "required_power_j": 400,
+        "fake_angle_deg": 720,
+        "real_work_j": 450
+      },
+      "expected": {
+        "fake_spin_rejected": true,
+        "fake_spin_error": "InsufficientPower",
+        "real_power_succeeded": true,
+        "power_consumed_j": 400,
+        "output_qty": 8,
+        "remaining_grain_qty": 10,
+        "completed_orders": 1
+      }
+    },
+    {
+      "caseId": "farm_to_table_single_order_tax_swap_weather_delay_buoyancy_and_helm",
+      "input": {
+        "order_id": "order_f2t_01",
+        "storm_wind_tenths": 180,
+        "tax_bps": 800,
+        "guild_fee_bps": 200
+      },
+      "expected": {
+        "harvest_weather_delay": 284,
+        "spoiled_lot_untouched_qty": 20,
+        "swap_failure_reason": "TemperatureTooHigh",
+        "swap_failed_lot_id": "lot_wheat_spoiled",
+        "tiny_raft_seaworthy": false,
+        "non_helm_port_rejected": true,
+        "voyage_buoyancy_n_int": 78480,
+        "voyage_weather_delay": 426,
+        "voyage_spoiled_qty": 1,
+        "voyage_delivered_qty": 9,
+        "sale_subtotal_minor": 900,
+        "sale_tax_minor": 72,
+        "sale_guild_fee_minor": 18,
+        "sale_freight_minor": 150,
+        "sale_total_paid_minor": 1140,
+        "cash_conserved": true
+      }
+    },
+    {
+      "caseId": "offline_settlement_once_only_across_harvest_work_voyage_and_estate",
+      "input": {
+        "cycle_id": 7,
+        "order_id": "off_catch_01",
+        "initial_stock": 50
+      },
+      "expected": {
+        "pass1_settled": true,
+        "pass1_was_duplicate": false,
+        "pass2_settled": false,
+        "pass2_was_duplicate": true,
+        "final_stock_remaining": 38,
+        "settled_key_count": 1
+      }
+    },
+    {
+      "caseId": "employed_worker_death_requires_reassignment",
+      "input": {
+        "worksite_id": "forge_ember_01",
+        "deceased_worker": "npc_smith_old",
+        "replacement_worker": "npc_smith_new"
+      },
+      "expected": {
+        "dead_worker_blocked": true,
+        "resumed_after_reassignment": true,
+        "resumed_lead_worker": "npc_smith_new",
+        "remaining_ore_qty": 6
+      }
+    }
+  ],
+  "sha256": "5ef1df9183df7aa8748e5ac9fc9235ea66c179597355fc766d5236f059f97308"
+}

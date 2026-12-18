@@ -1,0 +1,52 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/seed_game.gd" id="1_seed_game"]
+[ext_resource type="Script" path="res://scripts/session_composition.gd" id="2_session_composition"]
+[ext_resource type="Script" path="res://scripts/scene_transition.gd" id="3_scene_transition"]
+[ext_resource type="Script" path="res://scripts/session_frame.gd" id="4_session_frame"]
+
+[node name="SeedGame" type="Node"]
+script = ExtResource("1_seed_game")
+
+[node name="SessionComposition" type="Node" parent="."]
+script = ExtResource("2_session_composition")
+
+[node name="SceneTransition" type="Node" parent="."]
+script = ExtResource("3_scene_transition")
+
+[node name="SessionFrame" type="Node" parent="."]
+script = ExtResource("4_session_frame")
+
+[node name="WorldViewport" type="Node3D" parent="."]
+
+[node name="RegionContainer" type="Node3D" parent="WorldViewport"]
+
+[node name="RoomStreamAnchor" type="Node3D" parent="WorldViewport"]
+
+[node name="UiLayer" type="CanvasLayer" parent="."]
+
+[node name="HudRoot" type="VBoxContainer" parent="UiLayer"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 520.0
+offset_bottom = 140.0
+
+[node name="StatusLabel" type="Label" parent="UiLayer/HudRoot"]
+layout_mode = 2
+text = "Stage: Title | Zone: title_screen | Room: "
+
+[node name="CapabilityBanner" type="Label" parent="UiLayer/HudRoot"]
+layout_mode = 2
+text = "MP:multiplayer_tbd | Model:no_local_model | Quality:High"
+
+[node name="JournalDock" type="PanelContainer" parent="UiLayer"]
+offset_left = 16.0
+offset_top = 152.0
+offset_right = 320.0
+offset_bottom = 260.0
+
+[node name="DialogueDock" type="PanelContainer" parent="UiLayer"]
+offset_left = 336.0
+offset_top = 152.0
+offset_right = 680.0
+offset_bottom = 260.0

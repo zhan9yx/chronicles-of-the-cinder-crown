@@ -1,0 +1,19 @@
+{
+  "ticket": "320A",
+  "baseSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "status": "completed",
+  "files": [
+    "godot/scripts/playthrough.gd",
+    "godot/scenes/campaign_check.tscn",
+    "godot/scripts/access_options.gd",
+    "godot/tests/wp_320a.gd",
+    "godot/tests/live_320a.gd"
+  ],
+  "fileHashes": {
+    "godot/scripts/playthrough.gd": "24e0a125dd21ad89b7cfe4b3e00aa0414f49aba5fa5ab930e9914aa7b553c7ce",
+    "godot/scenes/campaign_check.tscn": "a97deeb4429162922e8e6349ca3dac94a3403138f4939704f16a5a2dd620be41",
+    "godot/scripts/access_options.gd": "234721d6af73997b29ab7892d6936f8b4c92cdceebbd366728100116b43031d2",
+    "godot/tests/wp_320a.gd": "bf38b2a72b8847cbfc01d3082f3a45978753211adbe023cf1671d0f2221f4909",
+    "godot/tests/live_320a.gd": "412f7668c84173d832951b0cb7a5ebdf95d11f76710a1af3a4dafd916a1a32c5"
+  }
+}
