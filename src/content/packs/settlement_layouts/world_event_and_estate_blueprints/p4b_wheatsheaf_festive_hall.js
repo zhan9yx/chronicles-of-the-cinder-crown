@@ -16,7 +16,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_blp_wheatsheaf_festive_hall';
@@ -119,34 +119,35 @@ function stoneBand(baseHex, altHex = null, stepY = 28, stepX = 38) {
   };
 }
 
+// Semantic material palette aligned with docs/architecture_research/semantic_material_table.json (1-voxel paint() sampling)
 function createPalette(lodLevel = 0) {
   const coarse = lodLevel >= 1;
   return {
-    stoneDark: coarse ? 0x5c5246 : stoneBand(0x5c5246, 0x4f463b, 30, 44),
-    stoneMid: coarse ? 0x736759 : stoneBand(0x736759, 0x655a4d, 30, 44),
-    stoneTrim: 0x998c7a,
-    flagStone: coarse ? 0x857868 : stoneBand(0x857868, 0x766a5b, 26, 36),
+    stoneDark: coarse ? 0x5c5246 : paint('ashlar', 0x5c5246), // stone_plinth_dark
+    stoneMid: coarse ? 0x736759 : paint('ashlar', 0x736759), // stone_ashlar_mid
+    stoneTrim: coarse ? 0x998c7a : paint('ashlar', 0x998c7a), // stone_limestone_trim
+    flagStone: coarse ? 0x857868 : paint('ashlar', 0x857868), // stone_flagstone
 
-    plasterWarm: coarse ? 0xede2ce : stoneBand(0xede2ce, 0xe0d4be, 36, 48),
-    plasterLower: coarse ? 0xd9ccb4 : stoneBand(0xd9ccb4, 0xcabca3, 36, 48),
-    oakDark: 0x543620,
-    oakMid: 0x70482b,
-    oakFloor: 0x996d44,
-    oakLight: 0xb58656,
+    plasterWarm: coarse ? 0xede2ce : paint('plaster', 0xede2ce), // plaster_lime_warm
+    plasterLower: coarse ? 0xd9ccb4 : paint('plaster', 0xd9ccb4), // plaster_lime_lower
+    oakDark: coarse ? 0x543620 : paint('timber', 0x543620), // wood_oak_dark
+    oakMid: coarse ? 0x70482b : paint('timber', 0x70482b), // wood_oak_mid
+    oakFloor: coarse ? 0x996d44 : paint('timber', 0x996d44), // wood_oak_floor
+    oakLight: coarse ? 0xb58656 : paint('timber', 0xb58656), // wood_oak_light
 
-    roofTerracotta: coarse ? 0xa64e32 : stoneBand(0xa64e32, 0x924229, 20, 32),
-    roofShade: 0x873b24,
-    ridgeOchre: 0xd4a145,
-    shutterBurgundy: 0x8a2e32,
+    roofTerracotta: coarse ? 0xa64e32 : paint('tile', 0xa64e32), // roof_tile_terracotta
+    roofShade: coarse ? 0x873b24 : paint('tile', 0x873b24), // roof_tile_shaded
+    ridgeOchre: coarse ? 0xd4a145 : paint('tile', 0xd4a145), // roof_ridge_ochre
+    shutterBurgundy: coarse ? 0x8a2e32 : paint('timber', 0x8a2e32), // wood_shutter_burgundy
 
-    wheatGold: 0xe6be4c,
-    wheatBright: 0xf4cf64,
-    festivalRed: 0xb0323a,
-    brassGold: 0xd9a73e,
-    ironDark: 0x3b4048,
-    hearthBrick: 0x7a4132,
-    emberGlow: 0xff9b38,
-    lanternWarm: 0xffdc85,
+    wheatGold: coarse ? 0xe6be4c : paint('thatch', 0xe6be4c), // organic_wheat_gold
+    wheatBright: coarse ? 0xf4cf64 : paint('thatch', 0xf4cf64), // organic_wheat_bright
+    festivalRed: coarse ? 0xb0323a : paint('silk', 0xb0323a), // fabric_banner_festival
+    brassGold: coarse ? 0xd9a73e : paint('metal', 0xd9a73e), // metal_brass_ornament
+    ironDark: coarse ? 0x3b4048 : paint('metal', 0x3b4048), // metal_iron_forged
+    hearthBrick: coarse ? 0x7a4132 : paint('ashlar', 0x7a4132), // masonry_hearth_brick
+    emberGlow: 0xff9b38, // emissive_lamp
+    lanternWarm: 0xffdc85, // emissive_lamp
   };
 }
 

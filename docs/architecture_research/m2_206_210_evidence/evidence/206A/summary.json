@@ -1,0 +1,33 @@
+{
+  "ticket": "206A",
+  "wave": 206,
+  "seat": "A",
+  "title": "Shallow Water Equations (HLL + Hydrostatic Reconstruction) & WaterGraph",
+  "status": "implemented_cloud_static_verified",
+  "writeLockVerified": true,
+  "zeroFakePhysicsSummary": "Lake-at-rest 60s zero self-excitation, dry-bed non-negativity, negative depth rejection, 0 mg closed-graph conservation, analytical Ritter dam-break convergence.",
+  "files": [
+    {
+      "path": "rust/seed_core/src/water_graph.rs",
+      "ticket": "206A",
+      "bytes": 28468,
+      "sha256": "f377cae93ec71610d0a97bea5174e3a4191ea39140739d57e8b7395492277f16"
+    },
+    {
+      "path": "rust/seed_core/src/shallow_water.rs",
+      "ticket": "206A",
+      "bytes": 29239,
+      "sha256": "f850af24d8dafd850d87c464712d102f7ca064670dd9497184bab288fc7d004f"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_206a.rs",
+      "ticket": "206A",
+      "bytes": 15278,
+      "sha256": "765f928a925db88c8c37d62b0cd88a56e04bcfd48ed083c6c4c9edb30cd9271b"
+    }
+  ],
+  "hostVerificationCommands": [
+    "cargo test --locked --manifest-path rust/Cargo.toml -p seed_core --test wp_206a"
+  ],
+  "hostExecutionStatus": "not_run_in_cloud_sandbox_missing_cargo_godot"
+}

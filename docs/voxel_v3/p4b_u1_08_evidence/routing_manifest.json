@@ -1,0 +1,22 @@
+{
+  "wave": "P4B08",
+  "baselineCommit": "f0efc97ab0ef3f776af8ffb4e2a9fb08a749aceb",
+  "entries": [
+    {
+      "id": "c9_cap_iv_veinsilver_assay_vault",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_iv_veinsilver_assay_vault.js"
+    },
+    {
+      "id": "c9_cap_wb_lattice_flora_conservatory",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_wb_lattice_flora_conservatory.js"
+    },
+    {
+      "id": "c9_cap_wb_living_bough_gatehouse",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_wb_living_bough_gatehouse.js"
+    },
+    {
+      "id": "c9_dws_enc_abyss_echo_organ_chapel",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4b_enc_abyss_echo_organ_chapel.js"
+    }
+  ]
+}

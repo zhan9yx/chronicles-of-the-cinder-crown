@@ -22,7 +22,8 @@
  *   veranda sun awnings & villa banners (`clothParts`).
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const id = 'c9_blp_whitebirch_spring_villa';
 export const entryId = id;
@@ -189,6 +190,41 @@ export const interiorMeta = Object.freeze({
       rimBoundsVoxels: Object.freeze({ x0: 125, x1: 176, y0: 0, y1: 12, z0: 5, z1: 28 }),
     }),
   ]),
+  fluidContainer: Object.freeze([
+    Object.freeze({
+      id: 'north_spring_upper_basin',
+      kind: 'dry_stone_basin',
+      hasBakedWaterVoxels: false,
+      bedYMeters: r4(12 * VS),
+      rimYMeters: r4(20 * VS),
+      boundsVoxels: Object.freeze({ x0: 32, x1: 68, y0: 12, y1: 19, z0: 10, z1: 23 }),
+    }),
+    Object.freeze({
+      id: 'north_spring_mid_channel',
+      kind: 'dry_stone_channel',
+      hasBakedWaterVoxels: false,
+      bedYMeters: r4(8 * VS),
+      rimYMeters: r4(15 * VS),
+      boundsVoxels: Object.freeze({ x0: 74, x1: 122, y0: 8, y1: 14, z0: 10, z1: 23 }),
+    }),
+    Object.freeze({
+      id: 'north_spring_lower_pool',
+      kind: 'dry_stone_basin',
+      hasBakedWaterVoxels: false,
+      bedYMeters: r4(4 * VS),
+      rimYMeters: r4(11 * VS),
+      boundsVoxels: Object.freeze({ x0: 128, x1: 170, y0: 4, y1: 10, z0: 10, z1: 23 }),
+    }),
+  ]),
+  fluidSource: Object.freeze([
+    Object.freeze({
+      id: 'north_mountain_spring_spout',
+      kind: 'stone_spout_inlet',
+      targetContainerId: 'north_spring_upper_basin',
+      positionVoxels: Object.freeze([31, 23, 16.5]),
+      flowDirection: Object.freeze([1, -0.35, 0]),
+    }),
+  ]),
   flueChannels: Object.freeze([
     Object.freeze({
       id: 'west_hearth_chimney_flue',
@@ -215,35 +251,44 @@ export const spec = Object.freeze({
   tags: Object.freeze(['villa', 'birch', 'spring', 'walkable', 'blueprint']),
 });
 
-function createPalette() {
+// Semantic material mapping: docs/architecture_research/semantic_material_table.json
+// stone_ashlar_river -> riverStone*, timber_birch_plank -> birch*, timber_aged_oak -> timber*,
+// roof_slate_emerald -> roofSlate*, metal_patinated_bronze -> bronze/roofRidge,
+// metal_forged_iron -> iron, brick_terracotta_chimney -> chimneyBrick, plaster_lime_pale -> birchWall
+function createPalette(isLod0 = true) {
+  const p = (kind, hex) => (isLod0 ? paint(kind, hex) : hex);
   return Object.freeze({
-    riverStone: 0x6c7377,
-    riverStoneDark: 0x52585c,
-    riverStoneLight: 0x858d91,
-    riverStoneTrim: 0x949ca0,
-    moss: 0x487447,
-    mossBright: 0x5ea158,
-    birchWall: 0xe3dfd4,
-    birchPlank: 0xd8d1c2,
-    birchPale: 0xede9df,
-    birchBark: 0xcfc9ba,
-    birchLenticel: 0x6c655c,
-    timberWarm: 0x9b7955,
-    timberHoney: 0xb49168,
-    timberDark: 0x5a4431,
-    timberDeep: 0x443223,
-    roofSlate: 0x355c4d,
-    roofSlateAlt: 0x467462,
-    roofSlateShade: 0x29463b,
-    roofRidge: 0xc8a55a,
-    bronze: 0xbd944a,
-    iron: 0x3b4147,
-    chimneyBrick: 0x795649,
-    shutterTeal: 0x3b6878,
-    shutterDark: 0x2b4f5c,
-    flowerBox: 0x965941,
-    foliageA: 0x35753c,
-    foliageB: 0x5ea158,
+    riverStone: p('ashlar', 0x6c7377), // stone_ashlar_river
+    riverStoneDark: p('ashlar', 0x52585c), // stone_ashlar_river_wet
+    riverStoneLight: p('ashlar', 0x858d91), // stone_ashlar_river_cut
+    riverStoneTrim: p('ashlar', 0x949ca0), // stone_trim_dressed
+    riverStoneHex: 0x6c7377,
+    riverStoneDarkHex: 0x52585c,
+    riverStoneTrimHex: 0x949ca0,
+    moss: p('thatch', 0x487447), // foliage_moss_deep
+    mossBright: p('thatch', 0x5ea158), // foliage_moss_bright
+    birchWall: p('plaster', 0xe3dfd4), // plaster_lime_birch
+    birchPlank: p('timber', 0xd8d1c2), // timber_birch_plank
+    birchPale: p('timber', 0xede9df), // timber_birch_pale
+    birchBark: p('timber', 0xcfc9ba), // timber_birch_bark
+    birchBarkHex: 0xcfc9ba,
+    birchLenticel: p('endgrain', 0x6c655c), // timber_birch_lenticel
+    timberWarm: p('timber', 0x9b7955), // timber_warm_beam
+    timberHoney: p('timber', 0xb49168), // timber_honey_joinery
+    timberDark: p('endgrain', 0x5a4431), // timber_dark_structural
+    timberDeep: p('endgrain', 0x443223), // timber_deep_joist
+    roofSlate: p('tile', 0x355c4d), // roof_slate_emerald
+    roofSlateAlt: p('tile', 0x467462), // roof_slate_emerald_alt
+    roofSlateShade: p('tile', 0x29463b), // roof_slate_emerald_shade
+    roofRidge: p('metal', 0xc8a55a), // metal_bronze_ridge
+    bronze: p('metal', 0xbd944a), // metal_patinated_bronze
+    iron: p('metal', 0x3b4147), // metal_forged_iron
+    chimneyBrick: p('ashlar', 0x795649), // brick_terracotta_chimney
+    shutterTeal: p('timber', 0x3b6878), // timber_painted_shutter_teal
+    shutterDark: p('timber', 0x2b4f5c), // timber_painted_shutter_dark
+    flowerBox: p('timber', 0x965941), // timber_planter_cedar
+    foliageA: p('thatch', 0x35753c), // foliage_hedge_deep
+    foliageB: p('thatch', 0x5ea158), // foliage_hedge_bright
     bloomPink: 0xe589a2,
     bloomGold: 0xf3d46b,
     bloomWhite: 0xf6f3ea,
@@ -252,8 +297,8 @@ function createPalette() {
     springLamp: 0x9ae6ec,
     awningGreen: 0x356c5a,
     awningCream: 0xf1ece0,
-    rugSage: 0x5f8572,
-    rugCream: 0xe4dcc9,
+    rugSage: p('silk', 0x5f8572), // textile_woven_rug_sage
+    rugCream: p('silk', 0xe4dcc9), // textile_woven_rug_cream
   });
 }
 
@@ -264,11 +309,13 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, col, mat) {
   const yb = Math.max(0, Math.min(DIM_Y - 1, Math.round(Math.max(y0, y1))));
   const za = Math.max(0, Math.min(DIM_Z - 1, Math.round(Math.min(z0, z1))));
   const zb = Math.max(0, Math.min(DIM_Z - 1, Math.round(Math.max(z0, z1))));
+  const isFn = typeof col === 'function';
   for (let x = xa; x <= xb; x += 1) {
     for (let y = ya; y <= yb; y += 1) {
       for (let z = za; z <= zb; z += 1) {
-        if (mat) g.set(x, y, z, col, mat);
-        else g.set(x, y, z, col);
+        const c = isFn ? col(x, y, z) : col;
+        if (mat) g.set(x, y, z, c, mat);
+        else g.set(x, y, z, c);
       }
     }
   }
@@ -411,7 +458,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   const finishOpts = { ...ctx, lodStep: lod >= 1 ? 2 : 1 };
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
-  const PAL = createPalette();
+  const PAL = createPalette(lod === 0);
   const rawPanes = [];
   const rawCloths = [];
 
@@ -534,13 +581,19 @@ export function build(idOrCtx = {}, maybeCtx) {
   fillBox(g, a - 2, PLATE_Y - 3, c - 2, b + 2, PLATE_Y, d + 2, PAL.timberDark);
   clearBox(g, a + wallT, PLATE_Y - 3, c + wallT, b - wallT, PLATE_Y, d - wallT);
 
-  // Corner & bay piers (riverstone 1F + birch timber 2F)
+  // Corner & bay piers (riverstone 1F + birch timber 2F) + ArchitecturalRelief stamps
+  const frontW = wallFrame(g, 'front', d);
+  const rearW = wallFrame(g, 'rear', c);
   for (const ux of [20, 62, 138, 180]) {
     fillBox(g, ux - 2, GRADE, d - 1, ux + 2, FLOOR2_Y - 2, d + 2, PAL.riverStoneTrim);
     fillBox(g, ux - 2, FLOOR2_Y + 1, d - 1, ux + 2, PLATE_Y - 2, d + 2, PAL.birchBark);
     fillBox(g, ux - 2, GRADE, c - 2, ux + 2, FLOOR2_Y - 2, c + 1, PAL.riverStoneTrim);
     fillBox(g, ux - 2, FLOOR2_Y + 1, c - 2, ux + 2, PLATE_Y - 2, c + 1, PAL.birchBark);
+    steppedPier(frontW, { center: ux, base: GRADE, spring: FLOOR2_Y - 2, half: 2, stone: PAL.riverStoneHex, trim: PAL.riverStoneTrimHex });
+    steppedPier(rearW, { center: ux, base: GRADE, spring: FLOOR2_Y - 2, half: 2, stone: PAL.riverStoneHex, trim: PAL.riverStoneTrimHex });
   }
+  archRing(frontW, { center: 100, spring: FLOOR1_Y + 38, radius: 16, thickness: 3, depth: 3, stone: PAL.riverStoneTrimHex, joint: PAL.riverStoneDarkHex, key: PAL.birchBarkHex });
+  archRing(rearW, { center: 97, spring: FLOOR1_Y + 34, radius: 11, thickness: 3, depth: 3, stone: PAL.riverStoneTrimHex, joint: PAL.riverStoneDarkHex, key: PAL.birchBarkHex });
 
   // 2F timber beam & pale birch floor slab (y = FLOOR2_Y-2 .. FLOOR2_Y)
   fillBox(g, a + wallT, FLOOR2_Y - 2, c + wallT, b - wallT, FLOOR2_Y - 1, d - wallT, PAL.timberWarm);
@@ -922,6 +975,8 @@ export function build(idOrCtx = {}, maybeCtx) {
     interiorMeta,
     interiorMode: 'procedural',
     facadePlan,
+    fluidContainer: interiorMeta.fluidContainer,
+    fluidSource: interiorMeta.fluidSource,
     groundOffsetY: 0,
     glassPanes,
     clothParts,

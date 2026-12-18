@@ -1,0 +1,53 @@
+{
+  "ticket": "209A",
+  "wave": 209,
+  "seat": "A",
+  "title": "Container Opening Ports, Bucket Controller & Unified Ledger Interaction",
+  "status": "implemented_cloud_static_verified",
+  "writeLockVerified": true,
+  "zeroFakePhysicsSummary": "Offset rim / inverted bucket / closed lid adds 0 mg; HUD reads identical WaterBudgetLedger receipt; missed pour routes to GroundSpill; split pour across two troughs; rain catch and bottom breach obey 0-mg conservation.",
+  "files": [
+    {
+      "path": "rust/seed_core/src/container_ports.rs",
+      "ticket": "209A",
+      "bytes": 50227,
+      "sha256": "d4281fd76f15c236f4c138fa7200cf222dfaf05f642532c29cc78ac8f2578a45"
+    },
+    {
+      "path": "godot/scripts/bucket_controller.gd",
+      "ticket": "209A",
+      "bytes": 14182,
+      "sha256": "dd44d015fa92f4a66874b3b291b447f5a9d8022dad6afb220ba7df800855e5ed"
+    },
+    {
+      "path": "godot/scripts/fluid_interaction.gd",
+      "ticket": "209A",
+      "bytes": 27195,
+      "sha256": "ab0e3df36d2208ba741ab9711ee18452b01288a7d6a563608f384c602ce58d5c"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_209a.rs",
+      "ticket": "209A",
+      "bytes": 15461,
+      "sha256": "26028a71748b920b9fc69eac7a60c8e8789e09f9706a3ae98939beb4d6bb5275"
+    },
+    {
+      "path": "godot/tests/wp_209a.gd",
+      "ticket": "209A",
+      "bytes": 12587,
+      "sha256": "918608a0476b0f03412d2b6f9b48a3ad5414d38be354b545599793547e7b8d12"
+    },
+    {
+      "path": "godot/tests/live_209a.gd",
+      "ticket": "209A",
+      "bytes": 6261,
+      "sha256": "a6d1bfb702ad8270ac67ef22003fda819104e429dcaf90e934713acbe9430e9d"
+    }
+  ],
+  "hostVerificationCommands": [
+    "cargo test --locked --manifest-path rust/Cargo.toml -p seed_core --test wp_209a",
+    "godot --headless --path godot --script res://tests/wp_209a.gd",
+    "godot --headless --path godot --script res://tests/live_209a.gd"
+  ],
+  "hostExecutionStatus": "not_run_in_cloud_sandbox_missing_cargo_godot"
+}

@@ -1,0 +1,22 @@
+{
+  "wave": "P4B02",
+  "baselineCommit": "f0efc97ab0ef3f776af8ffb4e2a9fb08a749aceb",
+  "entries": [
+    {
+      "id": "c9_blp_corner_horology_branch",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_corner_horology_branch.js"
+    },
+    {
+      "id": "c9_blp_deepwell_outpost_stockade",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_deepwell_outpost_stockade.js"
+    },
+    {
+      "id": "c9_blp_fountain_atrium_courtyard",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_fountain_atrium_courtyard.js"
+    },
+    {
+      "id": "c9_blp_lantern_gala_tavern",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_lantern_gala_tavern.js"
+    }
+  ]
+}

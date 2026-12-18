@@ -1,5 +1,5 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const id = 'c9_fpt_freeport_land_chancery';
 
@@ -19,24 +19,24 @@ const FLOOR2 = 62; // GRADE(14) + 24 steps * 2 = 62
 const PLATE = 122;
 
 const PAL = Object.freeze({
-  plinth: 0x7b8085,
-  stone: 0xd6cbb8,
-  stoneAlt: 0xc9beaa,
-  stoneDark: 0xaba08d,
-  trim: 0xeee5d5,
-  plaster: 0xe4dac8,
-  floorStone: 0xc2b9a9,
-  floorSlate: 0x8d959c,
-  timber: 0x5c3e28,
-  parquet: 0x996d45,
-  waxRed: 0x9e2b34,
-  navy: 0x243f66,
-  copperBlue: 0x3b7680,
-  copperLight: 0x5798a1,
-  bronze: 0x8f6b34,
-  gold: 0xdcb04c,
-  iron: 0x2e3238,
-  lamp: 0xffde8a,
+  plinth: paint('ashlar', 0x7b8085), // rough_stone
+  stone: paint('ashlar', 0xd6cbb8), // dressed_stone
+  stoneAlt: paint('ashlar', 0xc9beaa), // dressed_stone
+  stoneDark: paint('ashlar', 0xaba08d), // dressed_stone
+  trim: paint('ashlar', 0xeee5d5), // dressed_stone
+  plaster: paint('plaster', 0xe4dac8), // plaster_white
+  floorStone: paint('ashlar', 0xc2b9a9), // flagstone
+  floorSlate: paint('ashlar', 0x8d959c), // flagstone
+  timber: paint('timber', 0x5c3e28), // timber_beam
+  parquet: paint('timber', 0x996d45), // timber_plank
+  waxRed: paint('silk', 0x9e2b34), // banner_cloth
+  navy: paint('silk', 0x243f66), // banner_cloth
+  copperBlue: paint('metal', 0x3b7680), // forged_metal
+  copperLight: paint('metal', 0x5798a1), // forged_metal
+  bronze: paint('metal', 0x8f6b34), // brass
+  gold: paint('metal', 0xdcb04c), // brass
+  iron: paint('metal', 0x2e3238), // forged_metal
+  lamp: 0xffde8a, // emissive_lamp
 });
 
 function measureOccupiedBounds(g) {
@@ -354,7 +354,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   for (let dx = -7; dx <= 7; dx++) {
     for (let dy = -7; dy <= 7; dy++) {
       if (dx * dx + dy * dy <= 49) {
-        g.set(MID + dx, PLATE + 14 + dy, D_WALL + 14, PAL.waxRed);
+        g.set(MID + dx, PLATE + 14 + dy, D_WALL + 14, PAL.waxRed(MID + dx, PLATE + 14 + dy, D_WALL + 14));
       }
     }
   }

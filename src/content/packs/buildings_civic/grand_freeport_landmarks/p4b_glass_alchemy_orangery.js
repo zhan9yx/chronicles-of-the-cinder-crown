@@ -11,8 +11,7 @@
  * both LOD0 and LOD1.
  */
 
-import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_fpt_glass_alchemy_orangery';
@@ -60,38 +59,7 @@ export const spec = Object.freeze({
   minY: -(GRADE * VS),
 });
 
-function coursedStone(lowHex, highHex) {
-  const midHex = shadeColorHex(highHex, 0.95);
-  return (x, y, z) => {
-    const row = y >> 4;
-    const col = ((x >> 4) + (z >> 4) + (row & 1)) & 1;
-    return (row & 1) ? (col ? highHex : midHex) : (col ? midHex : lowHex);
-  };
-}
-
-function solidTone(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.93);
-  return (_x, y) => ((y >> 4) & 1 ? baseHex : lo);
-}
-
-function verdigrisTone(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.9);
-  return (_x, y) => ((y >> 3) & 1 ? baseHex : lo);
-}
-
-function floorTile(baseHex) {
-  const lo = shadeColorHex(baseHex, 0.92);
-  return (x) => ((x >> 4) & 1 ? baseHex : lo);
-}
-
-function foliageTone(baseHex) {
-  const hi = shadeColorHex(baseHex, 1.12);
-  const lo = shadeColorHex(baseHex, 0.86);
-  return (x, y, z) => {
-    const k = ((x >> 3) + (y >> 3) + (z >> 3)) & 3;
-    return k === 0 ? lo : k === 2 ? hi : baseHex;
-  };
-}
+// 1-voxel paint() materials initialized inside build() with semantic material annotations
 
 function measureOccupied(g) {
   const { cells, dimX, dimY, dimZ } = g;
@@ -323,20 +291,20 @@ export function build(idOrCtx = {}, maybeCtx) {
   const g = grid(W, H, D, VS);
   const glassSpecs = [];
 
-  const plinthStone = coursedStone(0x7c7970, 0x949085);
-  const dwarfStone = coursedStone(0xb9b09e, 0xcfc6b4);
-  const trimStone = solidTone(0xdfd8c8);
-  const jointStone = solidTone(0x8c867a);
-  const castIron = solidTone(0x2e3438);
-  const bronzeFrame = solidTone(0x8c6738);
-  const brightCopper = solidTone(0xb87342);
-  const verdigrisCopper = verdigrisTone(0x4b8779);
-  const deepCopper = verdigrisTone(0x36665b);
-  const timberDeck = floorTile(0x8f6b47);
-  const hallTile = floorTile(0xa9a292);
-  const richSoil = solidTone(0x4b3828);
-  const herbLeaf = foliageTone(0x397546);
-  const rareBloom = foliageTone(0x6fa85c);
+  const plinthStone = paint('ashlar', 0x88847a); // rough_stone
+  const dwarfStone = paint('ashlar', 0xc4bba9); // dressed_stone
+  const trimStone = paint('ashlar', 0xdfd8c8); // dressed_stone
+  const jointStone = paint('ashlar', 0x8c867a); // rough_stone
+  const castIron = paint('metal', 0x2e3438); // forged_metal
+  const bronzeFrame = paint('metal', 0x8c6738); // brass
+  const brightCopper = paint('metal', 0xb87342); // forged_metal
+  const verdigrisCopper = paint('metal', 0x4b8779); // forged_metal
+  const deepCopper = paint('metal', 0x36665b); // forged_metal
+  const timberDeck = paint('timber', 0x8f6b47); // timber_plank
+  const hallTile = paint('ashlar', 0xa9a292); // flagstone
+  const richSoil = paint('ashlar', 0x4b3828); // rough_stone (planter soil)
+  const herbLeaf = paint('thatch', 0x397546); // thatch (botanical herb foliage)
+  const rareBloom = paint('thatch', 0x6fa85c); // thatch (botanical rare bloom)
 
   // 1. Deep Grounded Plinth (y = 0..GRADE, 100% solid to gy = 0)
   g.box(A - 4, 0, C - 4, B + 4, GRADE, D_WALL + 4, plinthStone);
@@ -610,6 +578,11 @@ export function build(idOrCtx = {}, maybeCtx) {
   g.box(MID - 6, GRADE + 11, MIDZ - 6, MID + 6, GRADE + 18, MIDZ + 6, brightCopper);
   g.box(MID - 2, GRADE + 19, MIDZ - 2, MID + 2, GRADE + 23, MIDZ + 2, 0xffcd6e, 'emissive_lamp');
 
+  // Grounded empty dry-shell stone-and-bronze alchemy distillation cooling basin (zero static fake water voxels)
+  g.box(MID - 10, GRADE + 1, C + 12, MID + 10, GRADE + 7, C + 24, dwarfStone);
+  g.box(MID - 10, GRADE + 8, C + 12, MID + 10, GRADE + 8, C + 24, bronzeFrame, 'forged_metal');
+  g.clearBox(MID - 8, GRADE + 3, C + 14, MID + 8, GRADE + 8, C + 22);
+
   if (!isLod1) {
     for (const rx of [MID - 44, MID, MID + 44]) {
       g.box(rx - 10, FLOOR2 + 1, C + 9, rx + 10, FLOOR2 + 18, C + 15, castIron);
@@ -769,6 +742,24 @@ export function build(idOrCtx = {}, maybeCtx) {
     rooms: resolvedInteriorMeta.rooms,
   });
 
+  const fluidContainer = Object.freeze({
+    id: 'orangery_alchemy_cooling_basin',
+    kind: 'conservatory_distillation_basin',
+    dryShell: true,
+    liquidKind: 'distilled_spring_water',
+    capacityLiters: 320,
+    fillLevel: 0,
+    boundsVoxels: Object.freeze({
+      x0: MID - 8,
+      x1: MID + 8,
+      y0: GRADE + 3,
+      y1: GRADE + 8,
+      z0: C + 14,
+      z1: C + 22,
+    }),
+    positionLocal: Object.freeze([mapper.toX(MID), mapper.toY(GRADE + 3), mapper.toZ(C + 18)]),
+  });
+
   const yShift = -(GRADE * VS);
   const h = finish(resolvedId, g, { ...ctx, lodLevel, lodStep: isLod1 ? 2 : 1 }, {
     interiorMode: 'procedural',
@@ -776,6 +767,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     facadePlan,
     shellSpec,
     foundationMeta,
+    fluidContainer,
     glassPanes,
     clothParts,
     groundOffsetY: 0,

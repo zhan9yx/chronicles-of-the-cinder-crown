@@ -1,0 +1,46 @@
+{
+  "ticket": "208B",
+  "wave": 208,
+  "seat": "B",
+  "title": "Fluid-Rigid Coupling, Analytical Buoyancy & Waterwheel Signed Work",
+  "status": "implemented_cloud_static_verified",
+  "writeLockVerified": true,
+  "zeroFakePhysicsSummary": "Equal-and-opposite -J/+J and r x J; mutually exclusive submerged buoyancy quadrature; still water produces 0 spin/0 power; disconnected stream or zero inflow never fake-spins; signed work <= hydraulic energy input.",
+  "files": [
+    {
+      "path": "rust/seed_core/src/rigid_exchange.rs",
+      "ticket": "208B",
+      "bytes": 36263,
+      "sha256": "550e4548437b3df93b0597af53ecc5a6e1da4c7e20966f13a016a1171b1911f0"
+    },
+    {
+      "path": "godot/scripts/waterwheel_rig.gd",
+      "ticket": "208B",
+      "bytes": 14891,
+      "sha256": "559670dc1c799d8338e300017d953d8075d991f3c2d52a3966b3299f78fb3e32"
+    },
+    {
+      "path": "godot/scripts/buoyant_body.gd",
+      "ticket": "208B",
+      "bytes": 8164,
+      "sha256": "41392395854b03e26718e34ea24cfee4a877018551bfb18da49bfdf1625a7a1a"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_208b.rs",
+      "ticket": "208B",
+      "bytes": 14420,
+      "sha256": "73f4b0cd3d8d38313a972b75bc0069736991f34b39cf31c80b35358540d1d0bf"
+    },
+    {
+      "path": "godot/tests/live_208b.gd",
+      "ticket": "208B",
+      "bytes": 8791,
+      "sha256": "10ac55666947ba12062ff0e30639552240d0ef92260d7263b0242098ed0435cc"
+    }
+  ],
+  "hostVerificationCommands": [
+    "cargo test --locked --manifest-path rust/Cargo.toml -p seed_core --test wp_208b",
+    "godot --headless --path godot --script res://tests/live_208b.gd"
+  ],
+  "hostExecutionStatus": "not_run_in_cloud_sandbox_missing_cargo_godot"
+}

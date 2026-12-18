@@ -1,0 +1,47 @@
+{
+  "ticket": "207A",
+  "wave": 207,
+  "seat": "A",
+  "title": "Bidirectional SWE-MPM Flux Exchange, Deterministic CPU Reference & SeedFluidExchangeNode",
+  "status": "implemented_cloud_static_verified",
+  "writeLockVerified": true,
+  "zeroFakePhysicsSummary": "Frozen 48B Header + N*64B uvec4-ID contract; single cut-in deduction; duplicate/late/stale-epoch readback rejection; packet-loss CPU reference fallback; paused domain emits 0 resource patches.",
+  "files": [
+    {
+      "path": "rust/seed_core/src/fluid_exchange.rs",
+      "ticket": "207A",
+      "bytes": 41597,
+      "sha256": "8d536c81cac517a5fc3f58f513a322edd956cb9a8d68cba4d2fd42e1380203ab"
+    },
+    {
+      "path": "rust/seed_core/src/fluid_reference.rs",
+      "ticket": "207A",
+      "bytes": 12564,
+      "sha256": "b53b97c36ecc9d7b93da40df55089b15b0e7e32f770162503fd3b5f037b4cffe"
+    },
+    {
+      "path": "rust/seed_gdext/src/fluid_exchange_node.rs",
+      "ticket": "207A",
+      "bytes": 3148,
+      "sha256": "38c83649b59c7d230ff564e464fa83e76bba1f9a67eed07267dfb5295f65a0f2"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_207a.rs",
+      "ticket": "207A",
+      "bytes": 17862,
+      "sha256": "3dfef9ff2e9b38f3b69f5d77899003db7eb415ddcc006450d870aa645805e6aa"
+    },
+    {
+      "path": "godot/tests/wp_207a.gd",
+      "ticket": "207A",
+      "bytes": 6660,
+      "sha256": "7bc8c9b2fb69b05df0c0cbf17c9af134aaa18aa590022241aebdd1562ce6f127"
+    }
+  ],
+  "hostVerificationCommands": [
+    "cargo test --locked --manifest-path rust/Cargo.toml -p seed_core --test wp_207a",
+    "cargo build --locked --manifest-path rust/Cargo.toml -p seed_gdext",
+    "godot --headless --path godot --script res://tests/wp_207a.gd"
+  ],
+  "hostExecutionStatus": "not_run_in_cloud_sandbox_missing_cargo_godot"
+}

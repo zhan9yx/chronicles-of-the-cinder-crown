@@ -1,4 +1,4 @@
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const id = 'c9_cap_iv_granite_twin_causeway';
@@ -27,26 +27,26 @@ const PLATE = 112;
 const TOWER_TOP = 138;
 
 const PAL = Object.freeze({
-  plinth: 0x3a3d45,
-  plinthAlt: 0x2f323a,
-  granite: 0x646972,
-  graniteAlt: 0x555a63,
-  graniteLight: 0x888d96,
-  trim: 0xa8acb4,
-  basalt: 0x454952,
-  roadCobble: 0x585c64,
-  roadAlt: 0x4c5058,
-  floor2: 0x70757e,
-  timber: 0x4b3322,
-  plank: 0x6b4a31,
-  copper: 0x4a7d6d,
-  copperDark: 0x355c50,
-  bronze: 0xb87d3b,
-  iron: 0x2b3038,
-  ironLight: 0x424954,
-  flame: 0xff942e,
-  flameCore: 0xffda6b,
-  lantern: 0xffbe55,
+  plinth: paint('ashlar', 0x3a3d45), // rough_stone
+  plinthAlt: paint('ashlar', 0x2f323a), // rough_stone
+  granite: paint('ashlar', 0x646972), // dressed_stone
+  graniteAlt: paint('ashlar', 0x555a63), // dressed_stone
+  graniteLight: paint('ashlar', 0x888d96), // dressed_stone
+  trim: paint('ashlar', 0xa8acb4), // dressed_stone
+  basalt: paint('ashlar', 0x454952), // rough_stone
+  roadCobble: paint('ashlar', 0x585c64), // flagstone (dry under-bridge caravan roadbed, zero fake water)
+  roadAlt: paint('ashlar', 0x4c5058), // flagstone
+  floor2: paint('ashlar', 0x70757e), // flagstone
+  timber: paint('timber', 0x4b3322), // timber_beam
+  plank: paint('timber', 0x6b4a31), // timber_plank
+  copper: paint('metal', 0x4a7d6d), // forged_metal
+  copperDark: paint('metal', 0x355c50), // forged_metal
+  bronze: paint('metal', 0xb87d3b), // brass
+  iron: paint('metal', 0x2b3038), // forged_metal
+  ironLight: paint('metal', 0x424954), // forged_metal
+  flame: 0xff942e, // emissive_lamp
+  flameCore: 0xffda6b, // emissive_lamp
+  lantern: 0xffbe55, // emissive_lamp
 });
 
 function box(g, x0, y0, z0, x1, y1, z1, color, key = 'dressed_stone') {

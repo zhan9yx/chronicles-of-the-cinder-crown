@@ -1,0 +1,22 @@
+{
+  "wave": "P4B03",
+  "baselineCommit": "f0efc97ab0ef3f776af8ffb4e2a9fb08a749aceb",
+  "entries": [
+    {
+      "id": "c9_blp_pennant_guild_exchange",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_pennant_guild_exchange.js"
+    },
+    {
+      "id": "c9_blp_pinebough_lantern_waystation",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_pinebough_lantern_waystation.js"
+    },
+    {
+      "id": "c9_blp_redredged_canal_watermill",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_redredged_canal_watermill.js"
+    },
+    {
+      "id": "c9_blp_riverbank_amphibious_depot",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_riverbank_amphibious_depot.js"
+    }
+  ]
+}

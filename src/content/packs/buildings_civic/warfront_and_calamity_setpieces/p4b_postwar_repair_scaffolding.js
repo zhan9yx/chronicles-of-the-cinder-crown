@@ -10,7 +10,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, lockRoof } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_war_postwar_repair_scaffolding';
@@ -245,20 +245,22 @@ export function build(idOrCtx = {}, maybeCtx) {
   const g = grid(W, H, D, VS);
   const glassSpecs = [];
 
-  // Palette: weathered civic stone + fresh pale replacement stone + heavy scaffold pine/oak + forged iron + mortar
-  const plinthStone = coursedStone(0x73726c, 0x8a8880);
-  const agedAshlar = coursedStone(0x9b9588, 0xb2ab9d);
-  const freshAshlar = coursedStone(0xc9c2b2, 0xdcd6c6);
-  const trimStone = solidTone(0xdad4c6);
-  const jointStone = solidTone(0x837e73);
-  const scaffoldPole = solidTone(0x6d4f33);
-  const freshPlank = floorPlank(0xa88255);
-  const darkTimber = solidTone(0x4e3724);
-  const forgedIron = solidTone(0x2f3439);
-  const brassPulley = solidTone(0xb38a3d);
-  const slateRoof = roofSlate(0x4a5259);
-  const mortarGrey = solidTone(0xbdbcb4);
-  const flagStone = floorPlank(0x8e8a80);
+  // Semantic material palette aligned with docs/architecture_research/semantic_material_table.json
+  // 1-voxel (0.0625m) paint() sampling in LOD0; smooth tonal fallback in LOD1
+  const isLod0 = lod === 0;
+  const plinthStone = isLod0 ? paint('ashlar', 0x7e7d76) : coursedStone(0x73726c, 0x8a8880); // stone_plinth_civic
+  const agedAshlar = isLod0 ? paint('ashlar', 0xa6a092) : coursedStone(0x9b9588, 0xb2ab9d); // stone_ashlar_weathered
+  const freshAshlar = isLod0 ? paint('ashlar', 0xd2ccbc) : coursedStone(0xc9c2b2, 0xdcd6c6); // stone_ashlar_restored
+  const trimStone = isLod0 ? paint('ashlar', 0xdad4c6) : solidTone(0xdad4c6); // stone_limestone_trim
+  const jointStone = isLod0 ? paint('ashlar', 0x837e73) : solidTone(0x837e73); // stone_mortar_joint
+  const scaffoldPole = isLod0 ? paint('timber', 0x6d4f33) : solidTone(0x6d4f33); // timber_scaffold_pole
+  const freshPlank = isLod0 ? paint('timber', 0xa88255) : floorPlank(0xa88255); // timber_pine_plank
+  const darkTimber = isLod0 ? paint('timber', 0x4e3724) : solidTone(0x4e3724); // timber_beam_oak
+  const forgedIron = isLod0 ? paint('metal', 0x2f3439) : solidTone(0x2f3439); // metal_forged_iron
+  const brassPulley = isLod0 ? paint('metal', 0xb38a3d) : solidTone(0xb38a3d); // metal_pulley_brass
+  const slateRoof = isLod0 ? paint('tile', 0x4a5259) : roofSlate(0x4a5259); // roof_slate_civic
+  const mortarGrey = isLod0 ? paint('plaster', 0xbdbcb4) : solidTone(0xbdbcb4); // plaster_lime_mortar
+  const flagStone = isLod0 ? paint('ashlar', 0x8e8a80) : floorPlank(0x8e8a80); // stone_flagstone_floor
 
   // 1. Deep Grounded Plinth (y = 0..GRADE, 100% solid to gy = 0)
   g.box(A - 14, 0, C - 14, B + 14, GRADE, D_WALL + 14, plinthStone);

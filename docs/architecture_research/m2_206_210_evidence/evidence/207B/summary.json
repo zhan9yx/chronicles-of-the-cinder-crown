@@ -1,0 +1,51 @@
+{
+  "ticket": "207B",
+  "wave": 207,
+  "seat": "B",
+  "title": "APIC MPM Compute Shaders & Deterministic Tree Reduction",
+  "status": "implemented_cloud_static_verified",
+  "writeLockVerified": true,
+  "zeroFakePhysicsSummary": "Eliminated M0 MAX_PRESSURE silent clamping and 0.14L unit mixing; SI units; one-shot spawn consumption only on inject_target_substep; diagnostic overflow/CFL/NaN flags; 48B+64B*N uvec4 reduction output.",
+  "files": [
+    {
+      "path": "godot/shaders/mpm_clear_grid.glsl",
+      "ticket": "207B",
+      "bytes": 4629,
+      "sha256": "5625d9b67060f7aa9602bb7f5c0f22d1aa2bbcbde081b249ed093b372a3c0c88"
+    },
+    {
+      "path": "godot/shaders/mpm_p2g.glsl",
+      "ticket": "207B",
+      "bytes": 13866,
+      "sha256": "060bf9f79d17f2ab0d5ecb487c126e75782cb3db6528999e355a77ffc2e419bf"
+    },
+    {
+      "path": "godot/shaders/mpm_grid_update.glsl",
+      "ticket": "207B",
+      "bytes": 17273,
+      "sha256": "ef8a367ab535955bdc261a513f7bcd6e537f21c56b3930ba9a06e6134ef60318"
+    },
+    {
+      "path": "godot/shaders/mpm_g2p.glsl",
+      "ticket": "207B",
+      "bytes": 11058,
+      "sha256": "e65a7899081182c23db85981602c1530121a910c72a6be55de70164469e25835"
+    },
+    {
+      "path": "godot/shaders/mpm_reduce.glsl",
+      "ticket": "207B",
+      "bytes": 10734,
+      "sha256": "3d1e12c38d4d4189c26125632b15cfb5f5c8ed579d4cf80007f408b9d1166b47"
+    },
+    {
+      "path": "godot/tests/live_207b.gd",
+      "ticket": "207B",
+      "bytes": 23658,
+      "sha256": "fd272ed414c3b079021dd0fc0904ca6a00e6a094bcf3f0b9f6445b6a3e733f27"
+    }
+  ],
+  "hostVerificationCommands": [
+    "godot --headless --path godot --script res://tests/live_207b.gd -- --case 207b"
+  ],
+  "hostExecutionStatus": "not_run_in_cloud_sandbox_missing_cargo_godot"
+}

@@ -11,8 +11,7 @@
  * dual-signature build(), and clean rotation tuples.
  */
 
-import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_fpt_cypress_sea_belvedere';
@@ -86,61 +85,21 @@ export const interiorMeta = Object.freeze({
   ]),
 });
 
-function makeMicroVariants(baseHex) {
-  const base = baseHex & 0xf8f8f8;
-  return [
-    base | 0x010101,
-    base | 0x040403,
-    base | 0x060504,
-    base | 0x030302,
-  ];
-}
-
-function stoneBand(baseHex, altHex = null) {
-  const pA = makeMicroVariants(baseHex);
-  const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.92));
-  return (x, y, z) => {
-    const bandY = Math.floor(y / 18);
-    const blk = Math.floor((x + (bandY & 1) * 10) / 20) + Math.floor(z / 20);
-    const pal = bandY % 4 === 0 ? pB : pA;
-    return pal[(bandY + blk) & 1];
-  };
-}
-
-function tileBand(baseHex, altHex = null) {
-  const pA = makeMicroVariants(baseHex);
-  const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.87));
-  return (x, y, z) => {
-    const course = Math.floor(y / 14);
-    const pal = course % 3 === 0 ? pB : pA;
-    return pal[(Math.floor(x / 18) + Math.floor(z / 18) + course) & 1];
-  };
-}
-
-function foliageBand(baseHex, altHex = null) {
-  const pA = makeMicroVariants(baseHex);
-  const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.84));
-  return (x, y, z) => {
-    const n = (x * 7 + y * 13 + z * 11) & 3;
-    return (n === 0 ? pB : pA)[n & 1];
-  };
-}
-
 function makeMaterials() {
   return {
-    plinth: stoneBand(0x9a9386, 0x898275),
-    limestone: stoneBand(0xe6dccb, 0xd8cebc),
-    marble: stoneBand(0xf3eee4, 0xe5dfd3),
-    ochreTrim: stoneBand(0xd6b78a, 0xc3a376),
-    paving: stoneBand(0xdad1c1, 0xc9bfb0),
-    terracotta: tileBand(0xc75c36, 0xa84726),
-    terracottaDark: tileBand(0x9e3f21, 0x85341b),
-    cedar: tileBand(0x6d472a, 0x56371f),
-    soil: stoneBand(0x523c2c, 0x433023),
-    cypress: foliageBand(0x28563c, 0x1e432e),
-    cypressTip: foliageBand(0x366e4d, 0x2a5a3f),
-    brass: tileBand(0xd4a442, 0xb88b32),
-    iron: tileBand(0x363d46, 0x282e36),
+    plinth: paint('ashlar', 0x9a9386), // rough_stone
+    limestone: paint('ashlar', 0xe6dccb), // dressed_stone
+    marble: paint('ashlar', 0xf3eee4), // dressed_stone
+    ochreTrim: paint('ashlar', 0xd6b78a), // dressed_stone
+    paving: paint('ashlar', 0xdad1c1), // flagstone
+    terracotta: paint('tile', 0xc75c36), // clay_tile
+    terracottaDark: paint('tile', 0x9e3f21), // clay_tile
+    cedar: paint('timber', 0x6d472a), // timber_beam
+    soil: paint('ashlar', 0x523c2c), // rough_stone (planter soil)
+    cypress: paint('thatch', 0x28563c), // thatch (coastal cypress foliage)
+    cypressTip: paint('thatch', 0x366e4d), // thatch (coastal cypress crown)
+    brass: paint('metal', 0xd4a442), // brass
+    iron: paint('metal', 0x363d46), // forged_metal
   };
 }
 

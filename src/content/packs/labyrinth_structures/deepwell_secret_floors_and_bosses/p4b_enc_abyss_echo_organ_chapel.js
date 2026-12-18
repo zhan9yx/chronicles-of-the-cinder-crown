@@ -7,7 +7,7 @@
 // 29 real glass windows, timber-anchored bronze chandeliers & organ candelabra lamps.
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_dws_enc_abyss_echo_organ_chapel';
 export const id = entryId;
@@ -38,24 +38,25 @@ const RIDGE = 176; // +10.125m steep Gothic pitched roof ridge
 const TOWER_TOP = 180; // +10.375m twin bell-tower belfry eaves
 const SPIRE_TOP = 224; // +13.125m twin gothic spire tips
 
+// Semantic material palette aligned with docs/architecture_research/semantic_material_table.json (1-voxel paint() sampling)
 const PALETTE = Object.freeze({
-  basaltDark: 0x2b2d34,
-  basaltMid: 0x42454f,
-  basaltLight: 0x626672,
-  stoneTrim: 0x8a8d96,
-  stoneJoint: 0x23252b,
-  slateDark: 0x2a313c,
-  slateMid: 0x3c4654,
-  oakDark: 0x3b291f,
-  oakMid: 0x573d2d,
-  oakWarm: 0x73523b,
-  purpleRoyal: 0x522857,
-  crimsonAisle: 0x73272c,
-  bronzeDark: 0x614b2b,
-  bronzeMid: 0x94733d,
-  goldPipe: 0xd1ab54,
-  copperSpire: 0x456e65,
-  lanternGlow: 0xffd782,
+  basaltDark: paint('ashlar', 0x2b2d34), // stone_basalt_abyssal
+  basaltMid: paint('ashlar', 0x42454f), // stone_basalt_nave
+  basaltLight: paint('ashlar', 0x626672), // stone_basalt_buttress
+  stoneTrim: paint('ashlar', 0x8a8d96), // stone_gothic_trim
+  stoneJoint: paint('ashlar', 0x23252b), // stone_mortar_joint
+  slateDark: paint('tile', 0x2a313c), // roof_slate_dark
+  slateMid: paint('tile', 0x3c4654), // roof_slate_mid
+  oakDark: paint('timber', 0x3b291f), // wood_organ_oak_dark
+  oakMid: paint('timber', 0x573d2d), // wood_pew_oak_mid
+  oakWarm: paint('timber', 0x73523b), // wood_oak_warm
+  purpleRoyal: paint('silk', 0x522857), // fabric_tapestry_purple
+  crimsonAisle: paint('silk', 0x73272c), // fabric_carpet_crimson
+  bronzeDark: paint('metal', 0x614b2b), // metal_bronze_dark
+  bronzeMid: paint('metal', 0x94733d), // metal_bronze_organ
+  goldPipe: paint('metal', 0xd1ab54), // metal_gold_pipe
+  copperSpire: paint('metal', 0x456e65), // metal_copper_spire
+  lanternGlow: 0xffd782, // emissive_lamp
 });
 
 export const facadePlan = Object.freeze({

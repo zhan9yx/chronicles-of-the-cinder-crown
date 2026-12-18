@@ -1,0 +1,22 @@
+{
+  "wave": "P4B06",
+  "baselineCommit": "f0efc97ab0ef3f776af8ffb4e2a9fb08a749aceb",
+  "entries": [
+    {
+      "id": "c9_cap_dc_vaulted_grain_arcade",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_dc_vaulted_grain_arcade.js"
+    },
+    {
+      "id": "c9_cap_fg_basalt_muster_platform",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_basalt_muster_platform.js"
+    },
+    {
+      "id": "c9_cap_fg_heated_stone_stables",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_heated_stone_stables.js"
+    },
+    {
+      "id": "c9_cap_fg_heavy_timber_hunters_hall",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_heavy_timber_hunters_hall.js"
+    }
+  ]
+}

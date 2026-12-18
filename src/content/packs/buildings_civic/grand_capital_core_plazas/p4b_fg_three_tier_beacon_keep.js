@@ -23,8 +23,7 @@
  * zero smooth Three.js primitives, zero fake glowing glass voxels.
  */
 
-import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_cap_fg_three_tier_beacon_keep';
@@ -80,58 +79,22 @@ export const spec = Object.freeze({
   groundOffsetY: 0,
 });
 
-function makeMicroVariants(baseHex) {
-  const base = baseHex & 0xf8f8f8;
-  return [
-    base | 0x010101,
-    base | 0x040404,
-    base | 0x060605,
-    base | 0x020303,
-  ];
-}
-
-function stoneBand(baseHex, altHex = null) {
-  const pA = makeMicroVariants(baseHex);
-  const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.88));
-  return (x, y, z) => {
-    const bandY = Math.floor(y / 18);
-    const blk = Math.floor((x + (bandY & 1) * 10) / 20) + Math.floor(z / 20);
-    const pal = bandY % 4 === 0 ? pB : pA;
-    return pal[(bandY + blk) & 1];
-  };
-}
-
-function timberBand(baseHex) {
-  const pal = makeMicroVariants(baseHex);
-  return (x, y, z) => pal[(Math.floor(y / 18) + Math.floor(x / 20) + Math.floor(z / 20)) & 1];
-}
-
-function roofBand(baseHex, altHex = null) {
-  const pA = makeMicroVariants(baseHex);
-  const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.84));
-  return (x, y, z) => {
-    const course = Math.floor(y / 14);
-    const pal = course % 3 === 0 ? pB : pA;
-    return pal[(Math.floor(x / 20) + Math.floor(z / 18) + course) & 1];
-  };
-}
-
 function makeMaterials() {
   return {
-    basaltDeep: stoneBand(0x262b33, 0x1d2229),
-    basaltMid: stoneBand(0x39404b, 0x2f353f),
-    basaltLight: stoneBand(0x525b68, 0x454d59),
-    frostTrim: stoneBand(0x8894a4, 0x748090),
-    snowCap: stoneBand(0xdce6f0, 0xc8d6e4),
-    slateRoof: roofBand(0x242d39, 0x1b222c),
-    timberDark: timberBand(0x3a271c),
-    timberBeam: timberBand(0x543a29),
-    floorStone: stoneBand(0x454c57, 0x3b424c),
-    ironDark: timberBand(0x242931),
-    ironSteel: timberBand(0x5c6674),
-    bronzeBrass: timberBand(0xba8d3f),
-    crimsonTrim: stoneBand(0x8c1e2b, 0x701621),
-    emberGlow: () => 0xffaa38,
+    basaltDeep: paint('ashlar', 0x262b33), // rough_stone
+    basaltMid: paint('ashlar', 0x39404b), // dressed_stone
+    basaltLight: paint('ashlar', 0x525b68), // dressed_stone
+    frostTrim: paint('ashlar', 0x8894a4), // dressed_stone
+    snowCap: paint('plaster', 0xdce6f0), // plaster_white
+    slateRoof: paint('tile', 0x242d39), // slate_tile
+    timberDark: paint('timber', 0x3a271c), // timber_beam
+    timberBeam: paint('timber', 0x543a29), // timber_plank
+    floorStone: paint('ashlar', 0x454c57), // flagstone
+    ironDark: paint('metal', 0x242931), // forged_metal
+    ironSteel: paint('metal', 0x5c6674), // forged_metal
+    bronzeBrass: paint('metal', 0xba8d3f), // brass
+    crimsonTrim: paint('silk', 0x8c1e2b), // banner_cloth
+    emberGlow: () => 0xffaa38, // emissive_lamp
   };
 }
 

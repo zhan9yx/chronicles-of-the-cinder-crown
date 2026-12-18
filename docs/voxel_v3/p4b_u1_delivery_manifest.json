@@ -1,0 +1,165 @@
+{
+  "session": "session4_new",
+  "baselineCommit": "f0efc97ab0ef3f776af8ffb4e2a9fb08a749aceb",
+  "waves": {
+    "P4B01": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c8_war_calamity_observatory_pavilion",
+        "c8_war_patrol_watch_post",
+        "c8_war_postwar_repair_scaffolding",
+        "c9_blp_antiquarian_tome_branch"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4b_u1_01_evidence"
+    },
+    "P4B02": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c9_blp_corner_horology_branch",
+        "c9_blp_deepwell_outpost_stockade",
+        "c9_blp_fountain_atrium_courtyard",
+        "c9_blp_lantern_gala_tavern"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4b_u1_02_evidence"
+    },
+    "P4B03": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c9_blp_pennant_guild_exchange",
+        "c9_blp_pinebough_lantern_waystation",
+        "c9_blp_redredged_canal_watermill",
+        "c9_blp_riverbank_amphibious_depot"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4b_u1_03_evidence"
+    },
+    "P4B04": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c9_blp_seaview_tavern_branch",
+        "c9_blp_vineyard_estate_manor",
+        "c9_blp_waterwheel_smithy_branch",
+        "c9_blp_wheatsheaf_festive_hall"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4b_u1_04_evidence"
+    },
+    "P4B06": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c9_cap_dc_vaulted_grain_arcade",
+        "c9_cap_fg_basalt_muster_platform",
+        "c9_cap_fg_heated_stone_stables",
+        "c9_cap_fg_heavy_timber_hunters_hall"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4b_u1_06_evidence"
+    },
+    "P4B07": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c9_cap_fg_thickwall_supply_armory",
+        "c9_cap_fg_three_tier_beacon_keep",
+        "c9_cap_iv_granite_twin_causeway",
+        "c9_cap_iv_redanvil_prime_forge"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4b_u1_07_evidence"
+    },
+    "P4B08": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c9_cap_iv_veinsilver_assay_vault",
+        "c9_cap_wb_lattice_flora_conservatory",
+        "c9_cap_wb_living_bough_gatehouse",
+        "c9_dws_enc_abyss_echo_organ_chapel"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4b_u1_08_evidence"
+    },
+    "P4B05": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c9_blp_whitebirch_spring_villa",
+        "c9_blp_windmill_granary_estate",
+        "c9_cap_dc_belfry_tapestry_atelier",
+        "c9_cap_dc_twin_arch_rivergate"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4b_u1_05_evidence"
+    },
+    "P4B10": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c9_fpt_breakwater_angling_pier",
+        "c9_fpt_cypress_sea_belvedere",
+        "c9_fpt_freeport_land_chancery",
+        "c9_fpt_glass_alchemy_orangery"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4b_u1_10_evidence"
+    },
+    "P4B12": {
+      "status": "completed",
+      "count": 1,
+      "ids": [
+        "c9_fpt_tiered_bard_theater"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4b_u1_12_evidence"
+    },
+    "P4B09": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c9_dws_enc_cliffwall_cantilever_lodge",
+        "c9_dws_enc_geode_scriptorium_vault",
+        "c9_fpt_blueprint_model_wharf",
+        "c9_fpt_bounty_recruit_atrium"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4b_u1_09_evidence"
+    },
+    "P4B11": {
+      "status": "completed",
+      "count": 4,
+      "ids": [
+        "c9_fpt_harbor_beacon_lighthouse",
+        "c9_fpt_provenance_vault_hall",
+        "c9_fpt_silk_dye_tailor_house",
+        "c9_fpt_skylit_market_arcade"
+      ],
+      "evidenceDir": "docs/voxel_v3/p4b_u1_11_evidence"
+    }
+  },
+  "completedWaves": 12,
+  "totalWaves": 12,
+  "completedAssets": 45,
+  "totalAssets": 45,
+  "mergedZipName": "session4new-p4b-u1-45b-20261218.zip",
+  "status": "completed",
+  "globalGates": {
+    "nonStandardIdsRemaining": 0,
+    "nonStandardByBucket": {
+      "p3b": 0,
+      "p4s2": 0,
+      "p5b": 0,
+      "p4b": 0,
+      "r18": 0,
+      "other": 0
+    },
+    "checkNoNewPackThree": "PASS (scanned=2917, allowlisted=130/130, stale=0, violations=0)",
+    "checkCopyAndIpStrict": "PASS (scanned=3625, errors=0)",
+    "checkAstraStandardsStrict": "PASS (scanned=91, errors=0, warnings=0)",
+    "writeLockUnexpectedFiles": 0,
+    "coarsePaintCount": 0
+  },
+  "visualInspection": {
+    "shards": 4,
+    "contactSheetPngsReviewed": 8,
+    "assetsReviewed": 45,
+    "defectsFixed": 0,
+    "status": "PASS"
+  },
+  "incompleteWaves": []
+}

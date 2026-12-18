@@ -8,7 +8,7 @@
  * across both LOD0 and LOD1 with zero detached cells and zero portal obstructions.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_blp_corner_horology_branch';
@@ -221,40 +221,25 @@ function buildPalette() {
     toolSteel: 0x8d97a6,
   };
 
-  // Coarse course-banded masonry painters for crisp architectural look and lean vertex budgets (<= 220k)
-  const ashlarShades = [base.ashlarMain, base.ashlarWarm, base.ashlarCool];
-  const wallAshlar = (_x, y, _z) => {
-    const course = Math.floor(y / 12);
-    return ashlarShades[course % 3];
-  };
-
-  const upperShades = [base.plasterUpper, base.ashlarWarm, base.plasterShade];
-  const upperWall = (_x, y, _z) => {
-    const course = Math.floor(y / 14);
-    return upperShades[course % 3];
-  };
-
-  const plinthStone = (_x, y, _z) => {
-    if (y <= 1) return base.plinthDark;
-    if (y <= 3) return base.plinthMid;
-    return base.plinthLight;
-  };
-
-  const roofSlate = (_x, y, _z) => {
-    const band = Math.floor(y / 6) % 3;
-    return band === 0 ? base.slateMain : (band === 1 ? base.slateAlt : base.slateDark);
-  };
-
-  const floorChecker = (x, _y, z) => {
+  // 1-voxel fine paint() surface shaders aligned to docs/architecture_research/semantic_material_table.json
+  // semantic: ashlar (ground-floor horology shop dressed limestone ashlar)
+  const wallAshlar = paint('ashlar', base.ashlarMain);
+  // semantic: plaster (upper-story warm lime plaster facade)
+  const upperWall = paint('plaster', base.plasterUpper);
+  // semantic: stone (stepped dark granite street plinth)
+  const plinthStone = paint('ashlar', base.plinthMid);
+  // semantic: tile (mansard slate roof shingles)
+  const roofSlate = paint('tile', base.slateMain);
+  // semantic: stone (checkerboard showroom stone paving)
+  const floorStoneAPaint = paint('ashlar', base.floorStoneA);
+  const floorStoneBPaint = paint('ashlar', base.floorStoneB);
+  const floorChecker = (x, y, z) => {
     const tx = Math.floor(x / 16);
     const tz = Math.floor(z / 16);
-    return (tx + tz) % 2 === 0 ? base.floorStoneA : base.floorStoneB;
+    return (tx + tz) % 2 === 0 ? floorStoneAPaint(x, y, z) : floorStoneBPaint(x, y, z);
   };
-
-  const oakPlank = (x, _y, _z) => {
-    const lane = Math.floor(x / 12);
-    return lane % 2 === 0 ? base.timberMid : base.timberLight;
-  };
+  // semantic: timber (seasoned oak workshop floorboards)
+  const oakPlank = paint('timber', base.timberMid);
 
   return {
     ...base,

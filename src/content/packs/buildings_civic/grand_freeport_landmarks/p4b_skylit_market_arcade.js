@@ -13,17 +13,24 @@
  * 1F and 2F in both LOD0 and LOD1, and recessed bronze-grated rainwater drainage channels.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 import { FREEPORT_DISTRICT_PALETTES } from './freeportLandmarkSpecs.js';
 
 export const entryId = 'c9_fpt_skylit_market_arcade';
 export const id = entryId;
 
-const VS = 0.075;
+const VS = 1 / 16; // 0.0625m unified standard grain (upgraded from 0.075m)
+const OLD_VS = 0.075;
 const DIM_X = 224;
 const DIM_Y = 168;
 const DIM_Z = 176;
+const NEW_DIM_X = 256;
+const NEW_DIM_Y = 204;
+const NEW_DIM_Z = 212;
+const SCALE_X = NEW_DIM_X / DIM_X; // 1.142857 (-4.7% X span fits single 256-cell grid cleanly)
+const SCALE_Y = OLD_VS / VS;       // 1.2
+const SCALE_Z = OLD_VS / VS;       // 1.2
 
 const CX = 112;
 const CZ = 88;
@@ -267,47 +274,85 @@ function makePavingPainter(base, accent) {
   };
 }
 
+// Semantic material mapping (docs/architecture_research/semantic_material_table.json):
+//   stone_sandstone_promenade -> ashlar, timber_oak_shopfront -> timber, roof_terracotta_mansard -> tile,
+//   metal_iron_skylight / metal_bronze_gilt -> metal, foliage_flowerbox -> plaster, emissive_lantern_core -> glaze
 function createMaterials() {
   const pal = FREEPORT_DISTRICT_PALETTES.promenade_sandstone_gilt;
   return {
     pal,
-    plinthA: pal.foundationA,
-    plinthB: pal.foundationB,
-    plinthTrim: pal.foundationTrim,
-    mossA: pal.tideMossA,
-    mossB: pal.tideMossB,
-    wallMain: makeAshlarCoursePainter(pal.wallPrimary),
-    wallMainFlat: pal.wallPrimary,
-    wallWarm: pal.wallSecondary,
-    wallDeep: pal.wallTertiary,
-    wallShadow: pal.wallShadow,
-    quoinDark: pal.quoinDark,
-    quoinLight: pal.quoinLight,
-    pilaster: pal.pilasterStone,
-    cornice: pal.corniceTrim,
-    oakDark: pal.timberFrame,
-    oakPlank: pal.timberPlank,
-    oakLight: pal.timberLight,
-    shutter: pal.shutterHex,
-    roofMain: makeTerracottaPainter(pal.roofPrimary, pal.roofSecondary),
-    roofFlat: pal.roofPrimary,
-    roofSub: pal.roofSecondary,
-    roofLight: pal.roofLight,
-    roofDark: pal.roofDark,
-    ridge: pal.roofRidge,
-    iron: pal.metalDark,
-    bronze: pal.bronzeMid,
-    gilt: pal.bronzeBright,
-    verdigris: pal.verdigrisHex,
+    plinthA: paint('ashlar', pal.foundationA),
+    plinthB: paint('ashlar', pal.foundationB),
+    plinthTrim: paint('ashlar', pal.foundationTrim),
+    mossA: paint('plaster', pal.tideMossA),
+    mossB: paint('plaster', pal.tideMossB),
+    wallMain: paint('ashlar', pal.wallPrimary),
+    wallMainFlat: paint('ashlar', pal.wallPrimary),
+    wallWarm: paint('ashlar', pal.wallSecondary),
+    wallDeep: paint('ashlar', pal.wallTertiary),
+    wallShadow: paint('ashlar', pal.wallShadow),
+    quoinDark: paint('ashlar', pal.quoinDark),
+    quoinLight: paint('ashlar', pal.quoinLight),
+    pilaster: paint('ashlar', pal.pilasterStone),
+    cornice: paint('ashlar', pal.corniceTrim),
+    oakDark: paint('timber', pal.timberFrame),
+    oakPlank: paint('timber', pal.timberPlank),
+    oakLight: paint('timber', pal.timberLight),
+    shutter: paint('timber', pal.shutterHex),
+    roofMain: paint('tile', pal.roofPrimary),
+    roofFlat: paint('tile', pal.roofPrimary),
+    roofSub: paint('tile', pal.roofSecondary),
+    roofLight: paint('tile', pal.roofLight),
+    roofDark: paint('tile', pal.roofDark),
+    ridge: paint('metal', pal.roofRidge),
+    iron: paint('metal', pal.metalDark),
+    bronze: paint('metal', pal.bronzeMid),
+    gilt: paint('metal', pal.bronzeBright),
+    verdigris: paint('metal', pal.verdigrisHex),
     awningRed: pal.awningA,
     awningCream: pal.awningB,
     bannerBlue: pal.bannerAccent,
-    flowerRed: pal.flowerA,
-    flowerGold: pal.flowerB,
+    flowerRed: paint('plaster', pal.flowerA),
+    flowerGold: paint('plaster', pal.flowerB),
     windowGlow: pal.windowGlow,
     lanternCore: pal.lanternCore,
-    paving: makePavingPainter(pal.wallSecondary, pal.foundationTrim),
-    slateChannel: 0x45494d,
+    paving: paint('ashlar', pal.wallSecondary),
+    slateChannel: paint('ashlar', 0x45494d),
+  };
+}
+
+function makeScaledGridProxy(realGrid, sx, sy, sz) {
+  const mapLo = (v, s) => Math.round(v * s);
+  const mapHi = (v, lo, s) => Math.max(lo, Math.round((v + 1) * s) - 1);
+  return {
+    dimX: DIM_X,
+    dimY: DIM_Y,
+    dimZ: DIM_Z,
+    voxelSize: VS,
+    box(x0, y0, z0, x1, y1, z1, col, mat) {
+      const a0 = Math.min(x0, x1), a1 = Math.max(x0, x1);
+      const b0 = Math.min(y0, y1), b1 = Math.max(y0, y1);
+      const c0 = Math.min(z0, z1), c1 = Math.max(z0, z1);
+      const rx0 = mapLo(a0, sx), rx1 = mapHi(a1, rx0, sx);
+      const ry0 = mapLo(b0, sy), ry1 = mapHi(b1, ry0, sy);
+      const rz0 = mapLo(c0, sz), rz1 = mapHi(c1, rz0, sz);
+      realGrid.box(rx0, ry0, rz0, rx1, ry1, rz1, col, mat);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const a0 = Math.min(x0, x1), a1 = Math.max(x0, x1);
+      const b0 = Math.min(y0, y1), b1 = Math.max(y0, y1);
+      const c0 = Math.min(z0, z1), c1 = Math.max(z0, z1);
+      const rx0 = mapLo(a0, sx), rx1 = mapHi(a1, rx0, sx);
+      const ry0 = mapLo(b0, sy), ry1 = mapHi(b1, ry0, sy);
+      const rz0 = mapLo(c0, sz), rz1 = mapHi(c1, rz0, sz);
+      realGrid.clearBox(rx0, ry0, rz0, rx1, ry1, rz1);
+    },
+    set(x, y, z, col, mat) {
+      this.box(x, y, z, x, y, z, col, mat);
+    },
+    pruneFloatingVoxels(opts) {
+      realGrid.pruneFloatingVoxels(opts);
+    },
   };
 }
 
@@ -1061,7 +1106,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const isLod1 = lodLevel >= 1;
 
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const realGrid = grid(NEW_DIM_X, NEW_DIM_Y, NEW_DIM_Z, VS);
+  const g = makeScaledGridProxy(realGrid, SCALE_X, SCALE_Y, SCALE_Z);
   const m = createMaterials();
   const glassSpecs = [];
   const clothSpecs = [];
@@ -1074,18 +1120,18 @@ export function build(idOrCtx = {}, maybeCtx) {
   buildMansardAndSkylightRoof(g, m, glassSpecs, isLod1);
 
   g.pruneFloatingVoxels({ policy: 'ground' });
-  ctx.inspectGrid?.(g, 'root');
+  ctx.inspectGrid?.(realGrid, 'root');
 
-  const { offX, offY, offZ } = measureOffsets(g);
-  const mX = (vx) => r4((vx + 0.5) * VS + offX);
-  const mY = (vy) => r4(vy * VS + offY);
-  const mZ = (vz) => r4((vz + 0.5) * VS + offZ);
+  const { offX, offY, offZ } = measureOffsets(realGrid);
+  const mX = (vx) => r4((vx * SCALE_X + 0.5) * VS + offX);
+  const mY = (vy) => r4(vy * SCALE_Y * VS + offY);
+  const mZ = (vz) => r4((vz * SCALE_Z + 0.5) * VS + offZ);
 
   const glassPanes = Object.freeze(
     glassSpecs.map((p) =>
       Object.freeze({
         position: Object.freeze([mX(p.vx), mY(p.vy), mZ(p.vz)]),
-        size: Object.freeze([r4(p.wVox * VS), r4(p.hVox * VS)]),
+        size: Object.freeze([r4(p.wVox * OLD_VS), r4(p.hVox * OLD_VS)]),
         rotation: Object.freeze([r4(p.pitch || 0), r4(p.yaw || 0), r4(p.roll || 0)]),
         tint: p.tint,
       })
@@ -1105,11 +1151,34 @@ export function build(idOrCtx = {}, maybeCtx) {
     )
   );
 
-  return finish(resolvedId, g, { ...ctx, lodLevel, lodStep: isLod1 ? 2 : 1 }, {
+  // Pure-data fluidContainer sidecar for recessed dry rainwater drainage channels
+  const fluidContainer = Object.freeze([
+    Object.freeze({
+      id: 'arcade_north_rain_channel',
+      kind: 'drainage_channel',
+      dryShell: true,
+      bounds: {
+        min: [mX(A + 4), mY(GRADE - 2), mZ(C + 2)],
+        max: [mX(B - 4), mY(GRADE), mZ(C + 5)],
+      },
+    }),
+    Object.freeze({
+      id: 'arcade_south_rain_channel',
+      kind: 'drainage_channel',
+      dryShell: true,
+      bounds: {
+        min: [mX(A + 4), mY(GRADE - 2), mZ(D - 5)],
+        max: [mX(B - 4), mY(GRADE), mZ(D - 2)],
+      },
+    }),
+  ]);
+
+  return finish(resolvedId, realGrid, { ...ctx, lodLevel, lodStep: isLod1 ? 2 : 1 }, {
     facadePlan,
     interiorMeta,
     glassPanes,
     clothParts,
+    fluidContainer,
     groundOffsetY: 0,
   });
 }

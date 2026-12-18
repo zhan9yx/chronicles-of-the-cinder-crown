@@ -13,7 +13,7 @@
  */
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_dws_enc_geode_scriptorium_vault';
 export const id = entryId;
@@ -40,26 +40,47 @@ const DOME_TOP = 164; // +9.375m octagonal ribbed dome crown
 const CUPOLA_TOP = 190; // +11.0m skylight cupola eaves
 
 const PALETTE = Object.freeze({
-  stoneDark: 0x353840,
-  stoneMid: 0x4f545e,
-  stoneLight: 0x767c87,
-  stoneTrim: 0x9ea2ab,
-  stoneJoint: 0x282b31,
-  slateDark: 0x2b3340,
-  slateMid: 0x3f4b5c,
-  geodeAmethyst: 0x6f4396,
-  geodeViolet: 0x9362bd,
-  geodeSapphire: 0x3b65a6,
-  oakDark: 0x3d2a1f,
-  oakMid: 0x5c402e,
-  oakWarm: 0x7a563d,
-  parchment: 0xd9cea8,
-  bookCrimson: 0x852d30,
-  bookEmerald: 0x346652,
-  bronzeDark: 0x614b2b,
-  bronzeMid: 0x96753e,
-  bronzeBright: 0xc9a353,
-  verdigris: 0x467569,
+  // semantic: stone (deep foundation & geode socket stone)
+  stoneDark: paint('ashlar', 0x353840),
+  // semantic: ashlar (dressed archive vault masonry)
+  stoneMid: paint('ashlar', 0x4f545e),
+  // semantic: ashlar (carved vault pilasters & cornice)
+  stoneLight: paint('ashlar', 0x767c87),
+  // semantic: ashlar (light limestone entablature trim)
+  stoneTrim: paint('ashlar', 0x9ea2ab),
+  // semantic: stone (recessed ashlar joints)
+  stoneJoint: paint('ashlar', 0x282b31),
+  // semantic: tile (octagonal ribbed dome dark slate)
+  slateDark: paint('tile', 0x2b3340),
+  // semantic: tile (cupola & dome mid slate)
+  slateMid: paint('tile', 0x3f4b5c),
+  // semantic: glass (faceted amethyst geode crystal)
+  geodeAmethyst: paint('glaze', 0x6f4396),
+  // semantic: glass (bright violet crystal spires)
+  geodeViolet: paint('glaze', 0x9362bd),
+  // semantic: glass (sapphire crystal cluster)
+  geodeSapphire: paint('glaze', 0x3b65a6),
+  // semantic: timber (dark oak archive bookshelves)
+  oakDark: paint('timber', 0x3d2a1f),
+  // semantic: timber (ring mezzanine oak decking)
+  oakMid: paint('timber', 0x5c402e),
+  // semantic: timber (warm oak reading desks)
+  oakWarm: paint('timber', 0x7a563d),
+  // semantic: fabric (illuminated parchment scrolls)
+  parchment: paint('plaster', 0xd9cea8),
+  // semantic: fabric (crimson bound tomes)
+  bookCrimson: paint('silk', 0x852d30),
+  // semantic: fabric (emerald bound tomes)
+  bookEmerald: paint('silk', 0x346652),
+  // semantic: forged_metal (patinated bronze chandelier shaft)
+  bronzeDark: paint('metal', 0x614b2b),
+  // semantic: brass (cast-bronze window mullions & rings)
+  bronzeMid: paint('metal', 0x96753e),
+  // semantic: brass (gilded astronomical accents)
+  bronzeBright: paint('metal', 0xc9a353),
+  // semantic: forged_metal (verdigris copper cupola flashing)
+  verdigris: paint('metal', 0x467569),
+  // semantic: emissive_rune (crystal reading lamps & chandelier glow)
   lanternGlow: 0xffd888,
 });
 

@@ -1,0 +1,99 @@
+{
+  "wave": "P4B02",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c9_blp_corner_horology_branch",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_corner_horology_branch.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 261780,
+      "vertsLod1": 124232,
+      "uniqueColors": 4715,
+      "sizeM": [
+        12.688,
+        12.625,
+        9.125
+      ],
+      "baselineSizeM": [
+        12.688,
+        12.625,
+        9.125
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_blp_deepwell_outpost_stockade",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_deepwell_outpost_stockade.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 212192,
+      "vertsLod1": 93144,
+      "uniqueColors": 3487,
+      "sizeM": [
+        12.188,
+        11.25,
+        11.875
+      ],
+      "baselineSizeM": [
+        12.188,
+        11.25,
+        11.875
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_blp_fountain_atrium_courtyard",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_fountain_atrium_courtyard.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 268484,
+      "vertsLod1": 115132,
+      "uniqueColors": 7783,
+      "sizeM": [
+        11.938,
+        9.75,
+        15.188
+      ],
+      "baselineSizeM": [
+        11.938,
+        9.75,
+        15.188
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_blp_lantern_gala_tavern",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_lantern_gala_tavern.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 200496,
+      "vertsLod1": 93068,
+      "uniqueColors": 5617,
+      "sizeM": [
+        12.625,
+        12.813,
+        11.75
+      ],
+      "baselineSizeM": [
+        12.625,
+        12.813,
+        11.75
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    }
+  ]
+}

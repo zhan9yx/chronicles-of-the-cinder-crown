@@ -1,0 +1,22 @@
+{
+  "wave": "P4B01",
+  "baselineCommit": "f0efc97ab0ef3f776af8ffb4e2a9fb08a749aceb",
+  "entries": [
+    {
+      "id": "c8_war_calamity_observatory_pavilion",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p4b_calamity_observatory_pavilion.js"
+    },
+    {
+      "id": "c8_war_patrol_watch_post",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p4b_patrol_watch_post.js"
+    },
+    {
+      "id": "c8_war_postwar_repair_scaffolding",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p4b_postwar_repair_scaffolding.js"
+    },
+    {
+      "id": "c9_blp_antiquarian_tome_branch",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_antiquarian_tome_branch.js"
+    }
+  ]
+}

@@ -15,7 +15,7 @@
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { drape, finish, grid, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { drape, finish, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 const VS = 1 / 16;
 const GRADE = 14;
@@ -67,31 +67,63 @@ function roofBand(baseHex, altHex = null) {
   };
 }
 
-function makePalette() {
+// Semantic material mapping: docs/architecture_research/semantic_material_table.json
+// stone_ashlar_foundation -> plinth/wainscot/quoin/trim/cobble, plaster_lime_warm -> wall/wallAlt,
+// timber_aged_oak -> timber/plank/floor/louver, roof_terracotta_tile -> roof/roofAlt,
+// brick_kiln_red -> brick, metal_forged_iron -> iron, metal_cast_brass -> brass,
+// textile_sail_linen -> silkA/silkB
+function makePalette(isLod0 = true) {
+  if (!isLod0) {
+    return {
+      plinth: stoneBand(0x5a554d, 0x4b463f),
+      wainscot: stoneBand(0x7c7366, 0x6b6357),
+      quoin: stoneBand(0x9a8f7e, 0xa89d8b),
+      trim: stoneBand(0xc8bba3, 0xb5a78e),
+      wall: stoneBand(0xe6dcc6, 0xd8cdb5),
+      wallAlt: stoneBand(0xd6cab2, 0xc4b79e),
+      timber: timberBand(0x4e3522),
+      timberDark: timberBand(0x3b2718),
+      plank: timberBand(0x946b42),
+      plankWear: timberBand(0xa88258),
+      floor1: timberBand(0x7c5736),
+      floor2: timberBand(0x88613d),
+      roof: roofBand(0xa64e34, 0x873d27),
+      roofAlt: roofBand(0x843b25, 0x6e301d),
+      shutter: timberBand(0x395c4e),
+      louver: timberBand(0x63452c),
+      brick: stoneBand(0x8c4937, 0x753c2d),
+      cobble: stoneBand(0x6b655c, 0x5c564e),
+      cobbleWear: stoneBand(0x837b6f, 0x746c61),
+      iron: timberBand(0x363c45),
+      brass: timberBand(0xc69844),
+      silkA: timberBand(0xb85233),
+      silkB: timberBand(0xf0d699),
+    };
+  }
   return {
-    plinth: stoneBand(0x5a554d, 0x4b463f),
-    wainscot: stoneBand(0x7c7366, 0x6b6357),
-    quoin: stoneBand(0x9a8f7e, 0xa89d8b),
-    trim: stoneBand(0xc8bba3, 0xb5a78e),
-    wall: stoneBand(0xe6dcc6, 0xd8cdb5),
-    wallAlt: stoneBand(0xd6cab2, 0xc4b79e),
-    timber: timberBand(0x4e3522),
-    timberDark: timberBand(0x3b2718),
-    plank: timberBand(0x946b42),
-    plankWear: timberBand(0xa88258),
-    floor1: timberBand(0x7c5736),
-    floor2: timberBand(0x88613d),
-    roof: roofBand(0xa64e34, 0x873d27),
-    roofAlt: roofBand(0x843b25, 0x6e301d),
-    shutter: timberBand(0x395c4e),
-    louver: timberBand(0x63452c),
-    brick: stoneBand(0x8c4937, 0x753c2d),
-    cobble: stoneBand(0x6b655c, 0x5c564e),
-    cobbleWear: stoneBand(0x837b6f, 0x746c61),
-    iron: timberBand(0x363c45),
-    brass: timberBand(0xc69844),
-    silkA: timberBand(0xb85233),
-    silkB: timberBand(0xf0d699),
+    plinth: paint('ashlar', 0x5a554d), // stone_ashlar_foundation
+    wainscot: paint('ashlar', 0x7c7366), // stone_ashlar_wainscot
+    quoin: paint('ashlar', 0x9a8f7e), // stone_ashlar_quoin
+    trim: paint('ashlar', 0xc8bba3), // stone_trim_limestone
+    wall: paint('plaster', 0xe6dcc6), // plaster_lime_warm
+    wallAlt: paint('plaster', 0xd6cab2), // plaster_lime_aged
+    timber: paint('timber', 0x4e3522), // timber_aged_oak
+    timberDark: paint('endgrain', 0x3b2718), // timber_dark_beam
+    plank: paint('timber', 0x946b42), // timber_plank_warm
+    plankWear: paint('timber', 0xa88258), // timber_plank_worn
+    floor1: paint('timber', 0x7c5736), // timber_floor_oak
+    floor2: paint('timber', 0x88613d), // timber_floor_loft
+    roof: paint('tile', 0xa64e34), // roof_terracotta_tile
+    roofAlt: paint('tile', 0x843b25), // roof_terracotta_shade
+    shutter: paint('timber', 0x395c4e), // timber_painted_shutter
+    louver: paint('timber', 0x63452c), // timber_grain_louver
+    brick: paint('ashlar', 0x8c4937), // brick_kiln_red
+    cobble: paint('ashlar', 0x6b655c), // stone_cobble_yard
+    cobbleWear: paint('ashlar', 0x837b6f), // stone_cobble_worn
+    iron: paint('metal', 0x363c45), // metal_forged_iron
+    brass: paint('metal', 0xc69844), // metal_cast_brass
+    silkA: paint('silk', 0xb85233), // textile_sail_crimson
+    silkB: paint('silk', 0xf0d699), // textile_sail_linen
   };
 }
 
@@ -401,7 +433,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   const resolvedId = typeof idOrCtx === 'string' ? idOrCtx : (idOrCtx?.id ?? id);
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx ?? {}) : (idOrCtx ?? {});
   const g = grid(252, 224, 184, VS);
-  const m = makePalette();
+  const m = makePalette((ctx.lodLevel ?? ctx.lod ?? 0) === 0);
   const isDistant = Number(ctx.lodLevel) >= 1;
 
   const [a, b, c, d] = PLAN_BOUNDS;

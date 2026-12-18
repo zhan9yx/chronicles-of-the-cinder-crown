@@ -1,4 +1,4 @@
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const id = 'c9_cap_wb_living_bough_gatehouse';
@@ -21,27 +21,28 @@ const FLOOR2 = 58; // GRADE(14) + 22 steps * 2 = 58
 const PLATE = 112;
 const ARCH_HALF = 20;
 
+// Semantic material palette aligned with docs/architecture_research/semantic_material_table.json (1-voxel paint() sampling)
 const PAL = Object.freeze({
-  plinth: 0x556056,
-  plinthAlt: 0x475148,
-  socle: 0x6c776b,
-  paleStone: 0xe3ded0,
-  paleAlt: 0xd4cfc0,
-  trim: 0xf1ede2,
-  birchBark: 0xd9d2c3,
-  birchWood: 0x8a6b46,
-  timberDark: 0x583f27,
-  floor1: 0xc7c2b4,
-  floor2: 0x9a7952,
-  roof: 0x2a694f,
-  roofAlt: 0x1f523d,
-  vine: 0x3a8248,
-  vineBright: 0x56a35e,
-  blossom: 0xf4dda0,
-  bronze: 0xc99f44,
-  lamp: 0xffd972,
-  cobble: 0xb8b4a8,
-  cobbleAlt: 0xa8a498,
+  plinth: paint('ashlar', 0x556056), // stone_mossy_plinth
+  plinthAlt: paint('ashlar', 0x475148), // stone_mossy_dark
+  socle: paint('ashlar', 0x6c776b), // stone_mossy_socle
+  paleStone: paint('ashlar', 0xe3ded0), // stone_whitebirch_ashlar
+  paleAlt: paint('ashlar', 0xd4cfc0), // stone_whitebirch_course
+  trim: paint('ashlar', 0xf1ede2), // stone_limestone_trim
+  birchBark: paint('plaster', 0xd9d2c3), // wood_birch_bark
+  birchWood: paint('timber', 0x8a6b46), // wood_birch_timber
+  timberDark: paint('timber', 0x583f27), // wood_oak_dark
+  floor1: paint('ashlar', 0xc7c2b4), // stone_floor_guardhall
+  floor2: paint('timber', 0x9a7952), // wood_floor_bridge
+  roof: paint('tile', 0x2a694f), // roof_shingle_emerald
+  roofAlt: paint('tile', 0x1f523d), // roof_shingle_deep
+  vine: paint('thatch', 0x3a8248), // organic_vine_living
+  vineBright: paint('thatch', 0x56a35e), // organic_vine_sunlit
+  blossom: paint('silk', 0xf4dda0), // organic_blossom_cream
+  bronze: paint('metal', 0xc99f44), // metal_bronze_gilt
+  lamp: 0xffd972, // emissive_lamp
+  cobble: paint('ashlar', 0xb8b4a8), // stone_cobble_road
+  cobbleAlt: paint('ashlar', 0xa8a498), // stone_cobble_center
 });
 
 function box(g, x0, y0, z0, x1, y1, z1, color, key = 'dressed_stone') {

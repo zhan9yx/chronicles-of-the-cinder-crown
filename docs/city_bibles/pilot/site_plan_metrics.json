@@ -1,0 +1,1405 @@
+{
+  "schemaVersion": 1,
+  "cityId": "pilot_port_hydro_megacity",
+  "status": "STAGE_1_QUANTITATIVE_DRAFT_PENDING_VISUAL_SIGNOFF",
+  "updatedAt": "2026-12-18",
+  "alignmentNote": "Anchored to the asymmetric 1,800m x 1,400m coastal-gorge-amphitheater geography of megacity_01_masterplan_axonometric_1797564589960.jpg and megacity_blueprint_03_topdown_siteplan_v2_1797570243750.jpg (1:5000 scale, 0-250-500m bar). Replaces the earlier small symmetric v1 schematic.",
+  "referenceBlueprints": [
+    {
+      "id": "megacity_01_masterplan_axonometric",
+      "kind": "concept_masterplan_axonometric",
+      "filename": "megacity_01_masterplan_axonometric_1797564589960.jpg",
+      "role": "Primary asymmetric 1,800m x 1,400m spatial geography and massing baseline"
+    },
+    {
+      "id": "megacity_02_harbor_to_citadel_render",
+      "kind": "concept_ground_elevation_render",
+      "filename": "megacity_02_harbor_to_citadel_render_1797564517447.jpg",
+      "role": "Harbor-to-citadel human-scale verticality, waterwheel cascade and street material reference"
+    },
+    {
+      "id": "megacity_blueprint_01_elevation_section",
+      "kind": "orthographic_elevation_section",
+      "filename": "megacity_blueprint_01_elevation_section_1797567390229.jpg",
+      "role": "Tier 0..Tier 5 vertical datum ladder (0m / +12m / +38m / +78m / +136m / +184m)"
+    },
+    {
+      "id": "megacity_blueprint_02_module_kit_sheet",
+      "kind": "orthographic_module_kit_plates",
+      "filename": "megacity_blueprint_02_module_kit_sheet_1797567393457.jpg",
+      "role": "6-plate modular architectural kit elevations and street/aqueduct cross-sections"
+    },
+    {
+      "id": "megacity_blueprint_03_topdown_siteplan_v2",
+      "kind": "annotated_siteplan_masterplan",
+      "filename": "megacity_blueprint_03_topdown_siteplan_v2_1797570243750.jpg",
+      "scaleRatio": "1:5000",
+      "scaleBarM": [0, 250, 500],
+      "surveyAreaM": [1800, 1400],
+      "role": "Annotated 1.8km x 1.4km asymmetric zoning masterplan aligned to megacity_01; this JSON provides exact 90-degree orthographic city-local coordinates"
+    }
+  ],
+  "coordinateSystem": {
+    "units": "meters",
+    "originM": [0, 0, 0],
+    "originDescription": "Twin-Arch Sea Gate harbor centerline on the south fortified seawall baseline (y=0.0m Mean Sea Level)",
+    "axes": {
+      "east": "+X",
+      "west": "-X",
+      "up": "+Y",
+      "north": "+Z",
+      "south": "-Z"
+    },
+    "godotTransform": {
+      "x": "+x",
+      "y": "+y",
+      "z": "-z",
+      "note": "Converts city-local blueprint (+Z North, +X East, +Y Up) to right-handed Godot 3D (-Z North, +X East, +Y Up) without mirroring East/West."
+    },
+    "coreDomainM": {
+      "xMin": -900.0,
+      "xMax": 900.0,
+      "zMin": 0.0,
+      "zMax": 1400.0,
+      "widthM": 1800.0,
+      "depthM": 1400.0,
+      "seabedMinYM": -6.0,
+      "waterDatumYM": 0.0,
+      "crownPeakYM": 184.0
+    },
+    "outerHorizonExtentM": [3000.0, 5000.0]
+  },
+  "voxelAndModularGrid": {
+    "baseVoxelSizeM": 0.0625,
+    "voxelsPerMeter": 16,
+    "complexPrototypeLodVoxelsM": [0.1, 0.2, 0.25],
+    "structuralBayM": 4.0,
+    "voxelsPerBay": 64,
+    "halfBayM": 2.0,
+    "avatarReference": {
+      "heightM": 1.75,
+      "capsuleRadiusM": 0.3,
+      "maxStepUpM": 0.3
+    },
+    "clearancesM": {
+      "interiorDoorMinW": 1.5,
+      "interiorDoorMinH": 2.5,
+      "civicPortalWRange": [3.0, 4.0],
+      "civicPortalHRange": [3.75, 4.5],
+      "harborBridgeNavClearH": 8.5,
+      "seaGateSingleArchW": 12.0,
+      "seaGateSingleArchH": 14.0,
+      "shipLockChamberW": 6.0
+    },
+    "stairAndRampStandard": {
+      "riserM": 0.1875,
+      "riserVoxels": 3,
+      "landingTransitionCurbM": 0.125,
+      "landingTransitionCurbVoxels": 2,
+      "treadM": 0.375,
+      "treadVoxels": 6,
+      "maxLocalSlopeDeg": 26.57,
+      "maxUninterruptedRiseM": 3.0,
+      "maxStepsPerFlight": 16,
+      "minLandingDepthM": 2.0,
+      "minStairWidthM": 1.5,
+      "spineModuleId": "MC-09",
+      "spineModuleSizeM": {
+        "w": 14.0,
+        "l": 16.0,
+        "h": 4.0
+      },
+      "spineModuleSubFlights": 2,
+      "spineModuleEffectiveSlopeDeg": 14.04
+    }
+  },
+  "tiers": [
+    {
+      "tierId": "Tier 0",
+      "index": 0,
+      "nameEn": "Harbor Bay, Sea Gate and Ship Locks",
+      "nameZh": "深水港湾、双拱海门与西船闸",
+      "datumYM": 0.0,
+      "waterSurfaceRangeM": [-2.5, 0.0],
+      "seabedYM": -6.0,
+      "elevationRangeM": [0.0, 6.0],
+      "walkableDeckRangeM": [2.0, 6.0],
+      "subTerraceDeltaYM": [1.5, 2.0],
+      "interTierRetainingWallToNextM": [6.0, 10.0],
+      "stairTransitionToNext": {
+        "targetTierId": "Tier 1",
+        "directWallRiseRangeM": [6.0, 10.0],
+        "directWallFlightsRange": [2, 4],
+        "directWallLandingsRange": [1, 3],
+        "spineDatumRiseM": 12.0,
+        "spineWalkableStartYM": 4.0,
+        "spineEffectiveClimbM": 8.0,
+        "spineMc09Modules": 2,
+        "spineSubFlights": 4,
+        "spineLandings": 3,
+        "maxLocalSlopeDeg": 26.57,
+        "effectiveSpineSlopeDeg": 14.04
+      },
+      "buildingEnvelope": {
+        "typologySummary": "Harbor boathouses, lockmaster houses, crane winch sheds (1-2F); sea-gate & lighthouse towers up to 24-28m",
+        "storiesRange": [1, 2],
+        "groundClearHeightRangeM": [3.25, 4.25],
+        "groundFloorToFloorRangeM": [4.5, 5.5],
+        "upperFloorToFloorRangeM": [3.25, 3.75],
+        "eaveHeightRangeM": [5.0, 9.5],
+        "peakHeightRangeM": [7.5, 13.5],
+        "landmarkPeakMaxM": 28.0,
+        "footprintBaysW": [2, 4],
+        "footprintBaysD": [2, 3],
+        "footprintWidthRangeM": [8.0, 16.0],
+        "footprintDepthRangeM": [8.0, 12.0],
+        "roofPitchDegRange": [30.0, 35.0]
+      },
+      "materialProfile": {
+        "base": "stone",
+        "baseHexRange": ["0x464d56", "0x5e6670"],
+        "structure": "timber",
+        "structureHexRange": ["0x594230", "0x73563e"],
+        "roof": "tile",
+        "roofHexRange": ["0x4a525c", "0x7c5042"],
+        "hardware": ["iron", "brass"]
+      }
+    },
+    {
+      "tierId": "Tier 1",
+      "index": 1,
+      "nameEn": "Port Market, Harbor Bridge and Customs Quays",
+      "nameZh": "港埠商埠、税关拱廊与滨水大道",
+      "datumYM": 12.0,
+      "elevationRangeM": [10.0, 24.0],
+      "walkableDeckRangeM": [10.0, 24.0],
+      "subTerraceDeltaYM": [2.0, 4.0],
+      "interTierRetainingWallToNextM": [10.0, 18.0],
+      "stairTransitionToNext": {
+        "targetTierId": "Tier 2",
+        "directWallRiseRangeM": [10.0, 18.0],
+        "directWallFlightsRange": [4, 6],
+        "directWallLandingsRange": [3, 5],
+        "spineDatumRiseM": 26.0,
+        "spineMc09Modules": 6,
+        "spineExtraHalfFlights": 1,
+        "spineSubFlights": 13,
+        "spineLandings": 12,
+        "overlookPlatformsMc10": 2,
+        "maxLocalSlopeDeg": 26.57,
+        "effectiveSpineSlopeDeg": 14.04
+      },
+      "buildingEnvelope": {
+        "typologySummary": "Bonded port warehouses (1-2F), arcaded harbor shophouses and taverns (2-3F); customs arcade landmark 14-15m",
+        "storiesRange": [1, 3],
+        "subTypologies": {
+          "warehousesStories": [1, 2],
+          "shophousesAndTavernsStories": [2, 3]
+        },
+        "groundClearHeightRangeM": [3.25, 4.0],
+        "groundFloorToFloorRangeM": [4.5, 5.0],
+        "upperFloorToFloorRangeM": [3.25, 3.75],
+        "eaveHeightRangeM": [5.0, 12.5],
+        "peakHeightRangeM": [8.0, 16.5],
+        "landmarkPeakMaxM": 18.0,
+        "footprintBaysW": [2, 4],
+        "footprintBaysD": [2, 3],
+        "footprintWidthRangeM": [8.0, 16.0],
+        "footprintDepthRangeM": [8.0, 12.0],
+        "roofPitchDegRange": [32.0, 36.0]
+      },
+      "materialProfile": {
+        "base": "stone",
+        "baseHexRange": ["0x545c66", "0x7c766a"],
+        "walls": "plaster",
+        "wallsHexRange": ["0xd0c2ab", "0xe0d5c0"],
+        "trim": "timber",
+        "roof": "tile",
+        "roofHexRange": ["0x8f4936", "0xb3583f"],
+        "hardware": ["iron", "brass"]
+      }
+    },
+    {
+      "tierId": "Tier 2",
+      "index": 2,
+      "nameEn": "River Gorge Hydro-Mills, Aqueducts and Guild Town",
+      "nameZh": "水动力工坊带、双层引水渠与行会阶梯城",
+      "datumYM": 38.0,
+      "elevationRangeM": [32.0, 58.0],
+      "walkableDeckRangeM": [32.0, 58.0],
+      "subTerraceDeltaYM": [3.0, 6.0],
+      "interTierRetainingWallToNextM": [16.0, 24.0],
+      "stairTransitionToNext": {
+        "targetTierId": "Tier 3",
+        "directWallRiseRangeM": [16.0, 24.0],
+        "directWallFlightsRange": [6, 8],
+        "directWallLandingsRange": [5, 7],
+        "spineDatumRiseM": 40.0,
+        "spineMc09Modules": 10,
+        "spineSubFlights": 20,
+        "spineLandings": 19,
+        "overlookPlatformsMc10": 2,
+        "maxLocalSlopeDeg": 26.57,
+        "effectiveSpineSlopeDeg": 14.04
+      },
+      "buildingEnvelope": {
+        "typologySummary": "Terraced guild townhouses, artisan workshops and corner inns (2-4F); waterwheel mills 14-18m, aqueducts 22-24m",
+        "storiesRange": [2, 4],
+        "groundClearHeightRangeM": [3.25, 3.75],
+        "groundFloorToFloorRangeM": [4.25, 4.75],
+        "upperFloorToFloorRangeM": [3.25, 3.625],
+        "eaveHeightRangeM": [7.75, 15.5],
+        "peakHeightRangeM": [11.0, 20.0],
+        "landmarkPeakMaxM": 24.0,
+        "footprintBaysW": [2, 4],
+        "footprintBaysD": [2, 3],
+        "footprintWidthRangeM": [8.0, 16.0],
+        "footprintDepthRangeM": [8.0, 12.0],
+        "roofPitchDegRange": [35.0, 38.0]
+      },
+      "materialProfile": {
+        "base": "ashlar",
+        "baseHexRange": ["0x9c8e78", "0xb5a68e"],
+        "walls": "plaster",
+        "wallsHexRange": ["0xd8ccb8", "0xe6dcc9"],
+        "trim": "timber",
+        "roof": "tile",
+        "roofHexRange": ["0xa84f38", "0xc26346"],
+        "hardware": ["forged_metal", "iron"]
+      }
+    },
+    {
+      "tierId": "Tier 3",
+      "index": 3,
+      "nameEn": "Inner Rampart and Merchant Upper Terrace",
+      "nameZh": "内城盲拱挡墙、瓮城与商贾上台地",
+      "datumYM": 78.0,
+      "elevationRangeM": [74.0, 108.0],
+      "walkableDeckRangeM": [74.0, 108.0],
+      "subTerraceDeltaYM": [4.0, 6.0],
+      "interTierRetainingWallToNextM": [24.0, 32.0],
+      "stairTransitionToNext": {
+        "targetTierId": "Tier 4",
+        "directWallRiseRangeM": [24.0, 32.0],
+        "directWallFlightsRange": [8, 11],
+        "directWallLandingsRange": [7, 10],
+        "spineDatumRiseM": 58.0,
+        "spineMc09Modules": 14,
+        "spineExtraHalfFlights": 1,
+        "spineSubFlights": 29,
+        "spineLandings": 28,
+        "overlookPlatformsMc10": 3,
+        "finalApproachWidthM": 16.0,
+        "maxLocalSlopeDeg": 26.57,
+        "effectiveSpineSlopeDeg": 14.04
+      },
+      "buildingEnvelope": {
+        "typologySummary": "Tall crescent merchant residences, courtyard hotels and guild chapterhouses (3-5F); gatehouse 22m",
+        "storiesRange": [3, 5],
+        "groundClearHeightRangeM": [3.25, 3.75],
+        "groundFloorToFloorRangeM": [4.25, 4.75],
+        "upperFloorToFloorRangeM": [3.25, 3.5],
+        "eaveHeightRangeM": [11.0, 18.75],
+        "peakHeightRangeM": [14.5, 24.0],
+        "landmarkPeakMaxM": 28.0,
+        "footprintBaysW": [2, 4],
+        "footprintBaysD": [2, 4],
+        "footprintWidthRangeM": [8.0, 16.0],
+        "footprintDepthRangeM": [8.0, 16.0],
+        "roofPitchDegRange": [36.0, 42.0]
+      },
+      "materialProfile": {
+        "base": "ashlar",
+        "baseHexRange": ["0xb0a38e", "0xc8bba4"],
+        "walls": "plaster",
+        "wallsHexRange": ["0xdfd5c3", "0xebe3d3"],
+        "trim": "timber",
+        "roof": "tile",
+        "roofHexRange": ["0x964b3a", "0x5b6472"],
+        "hardware": ["forged_metal", "brass"]
+      }
+    },
+    {
+      "tierId": "Tier 4",
+      "index": 4,
+      "nameEn": "Acropolis Civic Plaza, Domed Hall and Observatory Spires",
+      "nameZh": "上城礼仪广场、议政穹顶主殿与双天文尖塔",
+      "datumYM": 136.0,
+      "elevationRangeM": [132.0, 144.0],
+      "walkableDeckRangeM": [132.0, 144.0],
+      "subTerraceDeltaYM": [2.0, 4.0],
+      "interTierRetainingWallToNextM": [8.0, 16.0],
+      "stairTransitionToNext": {
+        "targetTierId": "Tier 5",
+        "directWallRiseRangeM": [8.0, 16.0],
+        "directWallFlightsRange": [3, 6],
+        "directWallLandingsRange": [2, 5],
+        "spineDatumRiseM": 16.0,
+        "spineMc09Modules": 4,
+        "spineSubFlights": 8,
+        "spineLandings": 7,
+        "maxLocalSlopeDeg": 26.57,
+        "effectiveSpineSlopeDeg": 14.04
+      },
+      "buildingEnvelope": {
+        "typologySummary": "Monumental colonnaded civic halls and temple precincts (1-2 monumental bays) plus ribbed dome (36m) and twin spires (44m)",
+        "storiesRange": [1, 2],
+        "groundClearHeightRangeM": [7.5, 11.0],
+        "groundFloorToFloorRangeM": [9.0, 12.5],
+        "upperFloorToFloorRangeM": [6.0, 9.0],
+        "eaveHeightRangeM": [12.0, 22.0],
+        "peakHeightRangeM": [18.0, 44.0],
+        "domeInteriorClearRangeM": [24.0, 32.0],
+        "landmarkPeakMaxM": 44.0,
+        "footprintBaysW": [3, 10],
+        "footprintBaysD": [3, 8],
+        "footprintWidthRangeM": [12.0, 40.0],
+        "footprintDepthRangeM": [12.0, 32.0],
+        "roofPitchDegRange": [45.0, 52.0],
+        "spireConePitchDegRange": [65.0, 72.0]
+      },
+      "materialProfile": {
+        "base": "ashlar",
+        "baseHexRange": ["0xd2cab8", "0xe5dfd0"],
+        "walls": "ashlar",
+        "roof": "tile",
+        "roofHexRange": ["0x3b4d63", "0x50647d"],
+        "trim": "brass",
+        "glazing": "glass"
+      }
+    },
+    {
+      "tierId": "Tier 5",
+      "index": 5,
+      "nameEn": "Eastern Cliffside Keep and High Acropolis Reservoir",
+      "nameZh": "东悬崖主堡要塞与上城高位蓄水池",
+      "datumYM": 152.0,
+      "crownPeakYM": 184.0,
+      "elevationRangeM": [148.0, 160.0],
+      "walkableDeckRangeM": [148.0, 160.0],
+      "subTerraceDeltaYM": [4.0, 4.0],
+      "interTierRetainingWallToNextM": [0.0, 0.0],
+      "stairTransitionToNext": {
+        "targetTierId": "CROWN_SUMMIT",
+        "internalDonjonClimbM": 32.0,
+        "directWallRiseRangeM": [0.0, 0.0],
+        "directWallFlightsRange": [10, 12],
+        "directWallLandingsRange": [9, 11],
+        "maxLocalSlopeDeg": 26.57,
+        "effectiveSpineSlopeDeg": 20.56
+      },
+      "buildingEnvelope": {
+        "typologySummary": "Fortified cliffside citadel keep (1-2 monumental halls + 4-level 32m donjon tower peaking at +184m) and dry high reservoir (8m rim)",
+        "storiesRange": [1, 2],
+        "donjonInteriorLevels": 4,
+        "groundClearHeightRangeM": [6.0, 9.5],
+        "groundFloorToFloorRangeM": [7.5, 11.0],
+        "upperFloorToFloorRangeM": [5.5, 7.5],
+        "eaveHeightRangeM": [8.0, 24.0],
+        "peakHeightRangeM": [8.0, 32.0],
+        "landmarkPeakMaxM": 32.0,
+        "footprintBaysW": [4, 12],
+        "footprintBaysD": [4, 10],
+        "footprintWidthRangeM": [16.0, 48.0],
+        "footprintDepthRangeM": [16.0, 40.0],
+        "roofPitchDegRange": [45.0, 55.0]
+      },
+      "materialProfile": {
+        "base": "ashlar",
+        "baseHexRange": ["0xc4bca9", "0xdcd5c5"],
+        "walls": "ashlar",
+        "roof": "tile",
+        "roofHexRange": ["0x36475c", "0x495c74"],
+        "trim": "brass",
+        "hardware": ["iron", "forged_metal"]
+      }
+    }
+  ],
+  "streetHierarchy": [
+    {
+      "rank": 1,
+      "id": "spine_ceremonial",
+      "nameEn": "Grand Processional Stair Spine",
+      "nameZh": "中央仪仗阶梯主轴",
+      "clearWidthM": 14.0,
+      "widthRangeM": [12.0, 16.0],
+      "variants": {
+        "harborBridgeDeckM": 12.0,
+        "standardStairSpineM": 14.0,
+        "acropolisFinalApproachM": 16.0
+      },
+      "curbAndGutterEachSideM": 1.0,
+      "dryDrainageGutterWidthM": 0.5,
+      "dryDrainageGutterDepthM": 0.375,
+      "maxGradeDeg": 26.57,
+      "moduleRef": "MC-09"
+    },
+    {
+      "rank": 2,
+      "id": "ring_arterial",
+      "nameEn": "Terrace Ring Arterial and Waterfront Esplanade",
+      "nameZh": "台地环城干道与滨水大道",
+      "clearWidthM": 8.0,
+      "widthRangeM": [8.0, 10.0],
+      "variants": {
+        "tier1WaterfrontEsplanadeM": 10.0,
+        "tier2And3RingArterialM": 8.0
+      },
+      "curbAndGutterEachSideM": 0.625,
+      "dryDrainageGutterWidthM": 0.375,
+      "dryDrainageGutterDepthM": 0.25,
+      "maxGradeDeg": 8.5,
+      "supportsCartTraffic": true
+    },
+    {
+      "rank": 3,
+      "id": "cross_street",
+      "nameEn": "District Cross Street",
+      "nameZh": "街区联络横街",
+      "clearWidthM": 6.0,
+      "widthRangeM": [6.0, 6.0],
+      "curbAndGutterEachSideM": 0.5,
+      "dryDrainageGutterWidthM": 0.25,
+      "dryDrainageGutterDepthM": 0.1875,
+      "maxGradeDeg": 14.04,
+      "supportsCartTraffic": true
+    },
+    {
+      "rank": 4,
+      "id": "service_alley",
+      "nameEn": "Service, Drainage and Stepped Shortcut Alley",
+      "nameZh": "后勤巷道与步梯捷径",
+      "clearWidthM": 3.0,
+      "widthRangeM": [2.5, 3.5],
+      "curbAndGutterEachSideM": 0.25,
+      "dryDrainageGutterWidthM": 0.25,
+      "dryDrainageGutterDepthM": 0.1875,
+      "maxGradeDeg": 26.57,
+      "supportsCartTraffic": false
+    }
+  ],
+  "districts": [
+    {
+      "zoneId": "Zone A",
+      "nameEn": "Sea Gate, Harbor Bay and West Ship Locks",
+      "nameZh": "双拱海门、深水港湾与西侧船闸区",
+      "tiers": ["Tier 0"],
+      "elevationBandM": [0.0, 6.0],
+      "boundsM": {
+        "xMin": -750.0,
+        "xMax": 550.0,
+        "zMin": 0.0,
+        "zMax": 320.0
+      },
+      "subSectors": [
+        {
+          "id": "A1_west_ship_locks",
+          "nameEn": "SW Double-Chamber Ship Locks and West Wharves",
+          "boundsM": {
+            "xMin": -750.0,
+            "xMax": -350.0,
+            "zMin": 0.0,
+            "zMax": 260.0
+          }
+        },
+        {
+          "id": "A2_deep_harbor_bay",
+          "nameEn": "Deep-Water Harbor Bay, Fortified Seawall, Piers and Cranes",
+          "boundsM": {
+            "xMin": -350.0,
+            "xMax": 550.0,
+            "zMin": 0.0,
+            "zMax": 320.0
+          }
+        }
+      ],
+      "areaBreakdownM2": {
+        "grossBoxAreaM2": 416000.0,
+        "netZoneAreaM2": 392000.0,
+        "waterAndCliffAreaM2": 236000.0,
+        "buildableLandAreaM2": 156000.0
+      },
+      "landCoveragePct": {
+        "buildingCoveragePct": 24.0,
+        "plazaOpenSpacePct": 50.0,
+        "streetCorridorPct": 26.0
+      },
+      "plotDistribution": {
+        "totalPlots": 84,
+        "heroLandmarkPlots": 4,
+        "secondaryEnterablePlots": 8,
+        "facadeShellPlots": 72
+      },
+      "streetWidthsM": {
+        "primaryQuayWalkway": 10.0,
+        "pierDeck": 6.0,
+        "serviceAlley": 3.0
+      },
+      "dominantKits": ["MC-01", "MC-02", "MC-03", "MC-04"],
+      "landmarkIds": ["L01", "L02", "L03", "L04"]
+    },
+    {
+      "zoneId": "Zone B",
+      "nameEn": "Port Market and Customs Quays",
+      "nameZh": "港埠市集、税关拱廊与码头商区",
+      "tiers": ["Tier 1"],
+      "elevationBandM": [10.0, 24.0],
+      "boundsM": {
+        "xMin": -220.0,
+        "xMax": 780.0,
+        "zMin": 300.0,
+        "zMax": 520.0
+      },
+      "areaBreakdownM2": {
+        "grossBoxAreaM2": 220000.0,
+        "netZoneAreaM2": 220000.0,
+        "waterAndCliffAreaM2": 22000.0,
+        "buildableLandAreaM2": 198000.0
+      },
+      "landCoveragePct": {
+        "buildingCoveragePct": 50.0,
+        "plazaOpenSpacePct": 22.0,
+        "streetCorridorPct": 28.0
+      },
+      "plotDistribution": {
+        "totalPlots": 420,
+        "heroLandmarkPlots": 3,
+        "secondaryEnterablePlots": 17,
+        "facadeShellPlots": 400
+      },
+      "streetWidthsM": {
+        "harborBridge": 12.0,
+        "waterfrontEsplanade": 10.0,
+        "ringArterial": 8.0,
+        "crossStreet": 6.0,
+        "serviceAlley": 3.0
+      },
+      "dominantKits": ["MC-05", "MC-08", "MC-11", "MC-12"],
+      "landmarkIds": ["L05", "L06", "L07"]
+    },
+    {
+      "zoneId": "Zone C",
+      "nameEn": "West-NW River Gorge, Twin Aqueducts and Hydro-Mill Industrial Belt",
+      "nameZh": "西峡谷河道、双引水渠与水车工坊带",
+      "tiers": ["Tier 1", "Tier 2"],
+      "elevationBandM": [10.0, 58.0],
+      "boundsM": {
+        "xMin": -800.0,
+        "xMax": -220.0,
+        "zMin": 260.0,
+        "zMax": 1050.0
+      },
+      "areaBreakdownM2": {
+        "grossBoxAreaM2": 458200.0,
+        "netZoneAreaM2": 458200.0,
+        "waterAndCliffAreaM2": 238200.0,
+        "buildableLandAreaM2": 220000.0
+      },
+      "landCoveragePct": {
+        "buildingCoveragePct": 44.0,
+        "plazaOpenSpacePct": 24.0,
+        "streetCorridorPct": 32.0
+      },
+      "plotDistribution": {
+        "totalPlots": 360,
+        "heroLandmarkPlots": 4,
+        "secondaryEnterablePlots": 16,
+        "facadeShellPlots": 340
+      },
+      "streetWidthsM": {
+        "riverbankArterial": 8.0,
+        "crossStreet": 6.0,
+        "millServiceAlley": 3.0
+      },
+      "dominantKits": ["MC-05", "MC-06", "MC-07", "MC-11"],
+      "landmarkIds": ["L08", "L09", "L10", "L11"]
+    },
+    {
+      "zoneId": "Zone D",
+      "nameEn": "Terraced Artisan and Guild Town",
+      "nameZh": "中央半圆形阶梯手工业与行会城区",
+      "tiers": ["Tier 2"],
+      "elevationBandM": [32.0, 58.0],
+      "boundsM": {
+        "xMin": -220.0,
+        "xMax": 780.0,
+        "zMin": 520.0,
+        "zMax": 800.0
+      },
+      "areaBreakdownM2": {
+        "grossBoxAreaM2": 280000.0,
+        "netZoneAreaM2": 280000.0,
+        "waterAndCliffAreaM2": 28000.0,
+        "buildableLandAreaM2": 252000.0
+      },
+      "landCoveragePct": {
+        "buildingCoveragePct": 56.0,
+        "plazaOpenSpacePct": 16.0,
+        "streetCorridorPct": 28.0
+      },
+      "plotDistribution": {
+        "totalPlots": 780,
+        "heroLandmarkPlots": 3,
+        "secondaryEnterablePlots": 27,
+        "facadeShellPlots": 750
+      },
+      "streetWidthsM": {
+        "ceremonialSpine": 14.0,
+        "ringArterial": 8.0,
+        "crossStreet": 6.0,
+        "serviceAlley": 2.5
+      },
+      "dominantKits": ["MC-06", "MC-09", "MC-10", "MC-11", "MC-12", "MC-13"],
+      "landmarkIds": ["L12", "L13", "L14"]
+    },
+    {
+      "zoneId": "Zone E",
+      "nameEn": "Inner Rampart and Merchant Upper Terrace",
+      "nameZh": "内城盲拱防线与商贾上层弧形台地",
+      "tiers": ["Tier 3"],
+      "elevationBandM": [74.0, 108.0],
+      "boundsM": {
+        "xMin": -220.0,
+        "xMax": 780.0,
+        "zMin": 800.0,
+        "zMax": 1150.0
+      },
+      "exclusionZoneIds": ["Zone F"],
+      "areaBreakdownM2": {
+        "grossBoxAreaM2": 350000.0,
+        "netZoneAreaM2": 234000.0,
+        "waterAndCliffAreaM2": 44000.0,
+        "buildableLandAreaM2": 190000.0
+      },
+      "landCoveragePct": {
+        "buildingCoveragePct": 50.0,
+        "plazaOpenSpacePct": 22.0,
+        "streetCorridorPct": 28.0
+      },
+      "plotDistribution": {
+        "totalPlots": 540,
+        "heroLandmarkPlots": 2,
+        "secondaryEnterablePlots": 18,
+        "facadeShellPlots": 520
+      },
+      "streetWidthsM": {
+        "ceremonialSpine": 14.0,
+        "ringArterial": 8.0,
+        "crossStreet": 6.0,
+        "serviceAlley": 3.0
+      },
+      "dominantKits": ["MC-09", "MC-10", "MC-12", "MC-13", "MC-14"],
+      "landmarkIds": ["L15", "L16"]
+    },
+    {
+      "zoneId": "Zone F",
+      "nameEn": "NE Acropolis Civic Plaza, Domed Hall, Spires, Eastern Keep and High Reservoir",
+      "nameZh": "东北上城礼仪广场、议政穹顶殿、双尖塔、东悬崖主堡与高位蓄水池",
+      "tiers": ["Tier 4", "Tier 5"],
+      "elevationBandM": [132.0, 184.0],
+      "boundsM": {
+        "xMin": 80.0,
+        "xMax": 660.0,
+        "zMin": 950.0,
+        "zMax": 1380.0
+      },
+      "areaBreakdownM2": {
+        "grossBoxAreaM2": 249400.0,
+        "netZoneAreaM2": 249400.0,
+        "waterAndCliffAreaM2": 109400.0,
+        "buildableLandAreaM2": 140000.0
+      },
+      "landCoveragePct": {
+        "buildingCoveragePct": 30.0,
+        "plazaOpenSpacePct": 46.0,
+        "streetCorridorPct": 24.0
+      },
+      "plotDistribution": {
+        "totalPlots": 46,
+        "heroLandmarkPlots": 4,
+        "secondaryEnterablePlots": 12,
+        "facadeShellPlots": 30
+      },
+      "streetWidthsM": {
+        "acropolisGrandStair": 16.0,
+        "citadelRingWalk": 8.0,
+        "cloisterCrossWalk": 6.0,
+        "serviceAlley": 3.5
+      },
+      "dominantKits": ["MC-15", "MC-16", "MC-17", "MC-18", "MC-19", "MC-20"],
+      "landmarkIds": ["L17", "L18", "L19", "L20"]
+    }
+  ],
+  "cityTotals": {
+    "coreUrbanPlots": 2230,
+    "heroLandmarkPlots": 20,
+    "secondaryEnterablePlots": 98,
+    "coreFacadeShellPlots": 2112,
+    "amphitheaterZoneBDEFacadeShellPlots": 1670,
+    "outerRidgeAndFarmsteadShellPlotsMc20": 220,
+    "grandTotalStructureInstances": 2450
+  },
+  "ceremonialSpineRoute": {
+    "continuousWalkNoTeleport": true,
+    "harborToCivicHallWalkLengthM": 1150.0,
+    "harborToKeepWalkLengthM": 1380.0,
+    "estimatedWalkMinutes": [12, 16],
+    "waypoints": [
+      {
+        "seq": 1,
+        "label": "Harbor Bridge South-East Quay",
+        "nearLandmarkId": "L05",
+        "coordM": [-116.0, 12.0, 316.0]
+      },
+      {
+        "seq": 2,
+        "label": "Port Market Square and Customs Forecourt",
+        "nearLandmarkId": "L07",
+        "coordM": [68.0, 12.0, 440.0]
+      },
+      {
+        "seq": 3,
+        "label": "Tier 1-2 Grand Stair Foot",
+        "nearLandmarkId": "L06",
+        "coordM": [104.0, 16.0, 496.0]
+      },
+      {
+        "seq": 4,
+        "label": "Tier 2 Mid-Ascent Switchback Overlook",
+        "nearLandmarkId": "L12",
+        "coordM": [144.0, 44.0, 656.0]
+      },
+      {
+        "seq": 5,
+        "label": "Tier 3 Inner Rampart Check Gatehouse",
+        "nearLandmarkId": "L15",
+        "coordM": [216.0, 78.0, 864.0]
+      },
+      {
+        "seq": 6,
+        "label": "Tier 4 Acropolis Civic Plaza Threshold",
+        "nearLandmarkId": "L17",
+        "coordM": [344.0, 136.0, 1080.0]
+      },
+      {
+        "seq": 7,
+        "label": "Tier 5 Eastern Cliffside Keep Bailey",
+        "nearLandmarkId": "L20",
+        "coordM": [520.0, 152.0, 1172.0]
+      }
+    ]
+  },
+  "landmarks": [
+    {
+      "id": "L01",
+      "nameEn": "Twin-Arch Sea Gate",
+      "nameZh": "双拱海门",
+      "zoneId": "Zone A",
+      "subSectorId": "A2_deep_harbor_bay",
+      "tierId": "Tier 0",
+      "centerCoordM": { "x": 0.0, "y": 0.0, "z": 8.0 },
+      "originDatumAnchorM": { "x": 0.0, "y": 0.0, "z": 0.0 },
+      "envelopeM": { "w": 32.0, "d": 16.0, "h": 24.0 },
+      "footprintBoundsM": { "xMin": -16.0, "xMax": 16.0, "zMin": 0.0, "zMax": 16.0 },
+      "peakElevationYM": 24.0,
+      "kits": ["MC-01"],
+      "complexPrototypeRefs": [],
+      "interiorDepth": "PARTIAL_INTERIOR",
+      "viewpointAnchors": ["V1", "V6"],
+      "hydraulicSlots": {
+        "fluidContainers": [],
+        "fluidSources": [],
+        "hydroRotors": [],
+        "notes": "Open tidal sea channel boundary condition; twin 12m x 14m arches pass harbor water with zero baked static water voxels."
+      },
+      "kineticParts": [
+        { "id": "kp_seagate_portcullis_w", "mode": "actuator", "axis": [0, 1, 0], "travelM": 8.0 },
+        { "id": "kp_seagate_portcullis_e", "mode": "actuator", "axis": [0, 1, 0], "travelM": 8.0 }
+      ]
+    },
+    {
+      "id": "L02",
+      "nameEn": "West Double-Chamber Ship Locks",
+      "nameZh": "西侧双级船闸与闸房",
+      "zoneId": "Zone A",
+      "subSectorId": "A1_west_ship_locks",
+      "tierId": "Tier 0",
+      "centerCoordM": { "x": -560.0, "y": 0.0, "z": 128.0 },
+      "envelopeM": { "w": 32.0, "d": 120.0, "h": 10.0 },
+      "footprintBoundsM": { "xMin": -576.0, "xMax": -544.0, "zMin": 68.0, "zMax": 188.0 },
+      "peakElevationYM": 10.0,
+      "kits": ["MC-03"],
+      "complexPrototypeRefs": [],
+      "interiorDepth": "PARTIAL_INTERIOR",
+      "viewpointAnchors": ["V1"],
+      "hydraulicSlots": {
+        "fluidContainers": [
+          { "id": "fc_west_lock_chamber_south", "closedShell": true, "initialMass": 0, "chamberWidthM": 6.0, "allowedKinds": ["water"], "ports": ["south_miter_gate", "mid_culvert", "drain_valve"] },
+          { "id": "fc_west_lock_chamber_north", "closedShell": true, "initialMass": 0, "chamberWidthM": 6.0, "allowedKinds": ["water"], "ports": ["north_miter_gate", "head_culvert", "mid_culvert"] }
+        ],
+        "fluidSources": [
+          { "id": "fs_west_lock_river_head_culvert", "upstream": "west_gorge_lower_basin", "gate": "sluice_valve_north", "allowedKinds": ["water"] }
+        ],
+        "hydroRotors": []
+      },
+      "kineticParts": [
+        { "id": "kp_lock_miter_gates_south", "mode": "actuator", "axis": [0, 1, 0], "sweepDeg": 72.0 },
+        { "id": "kp_lock_miter_gates_mid", "mode": "actuator", "axis": [0, 1, 0], "sweepDeg": 72.0 },
+        { "id": "kp_lock_miter_gates_north", "mode": "actuator", "axis": [0, 1, 0], "sweepDeg": 72.0 }
+      ]
+    },
+    {
+      "id": "L03",
+      "nameEn": "East Seawall Crane Bastion and Harbor Watchtower",
+      "nameZh": "东海墙吊机棱堡与灯塔角楼",
+      "zoneId": "Zone A",
+      "subSectorId": "A2_deep_harbor_bay",
+      "tierId": "Tier 0",
+      "centerCoordM": { "x": 360.0, "y": 4.0, "z": 40.0 },
+      "envelopeM": { "w": 32.0, "d": 32.0, "h": 24.0 },
+      "footprintBoundsM": { "xMin": 344.0, "xMax": 376.0, "zMin": 24.0, "zMax": 56.0 },
+      "peakElevationYM": 28.0,
+      "kits": ["MC-02", "MC-04"],
+      "complexPrototypeRefs": [],
+      "interiorDepth": "FULL_INTERIOR",
+      "viewpointAnchors": ["V1", "V6"],
+      "hydraulicSlots": {
+        "fluidContainers": [
+          { "id": "fc_east_bastion_rain_cistern", "closedShell": true, "initialMass": 0, "allowedKinds": ["water"], "ports": ["roof_inlet", "rim", "draw_spout"] }
+        ],
+        "fluidSources": [],
+        "hydroRotors": []
+      },
+      "kineticParts": [
+        { "id": "kp_east_seawall_crane_boom", "mode": "actuator", "axis": [0, 1, 0], "sweepDeg": 240.0 }
+      ]
+    },
+    {
+      "id": "L04",
+      "nameEn": "West Wharf Crane Yard and Graving Drydock",
+      "nameZh": "西码头重型吊机与干船坞",
+      "zoneId": "Zone A",
+      "subSectorId": "A2_deep_harbor_bay",
+      "tierId": "Tier 0",
+      "centerCoordM": { "x": -240.0, "y": 2.0, "z": 184.0 },
+      "envelopeM": { "w": 64.0, "d": 48.0, "h": 14.0 },
+      "footprintBoundsM": { "xMin": -272.0, "xMax": -208.0, "zMin": 160.0, "zMax": 208.0 },
+      "peakElevationYM": 16.0,
+      "kits": ["MC-04"],
+      "complexPrototypeRefs": [],
+      "interiorDepth": "PARTIAL_INTERIOR",
+      "viewpointAnchors": ["V2", "V6"],
+      "hydraulicSlots": {
+        "fluidContainers": [
+          { "id": "fc_west_wharf_drydock_basin", "closedShell": true, "initialMass": 0, "allowedKinds": ["water"], "ports": ["caisson_gate", "flood_culvert", "pump_drain"] }
+        ],
+        "fluidSources": [],
+        "hydroRotors": []
+      },
+      "kineticParts": [
+        { "id": "kp_west_wharf_crane_jib", "mode": "actuator", "axis": [0, 1, 0], "sweepDeg": 270.0 }
+      ]
+    },
+    {
+      "id": "L05",
+      "nameEn": "Grand Harbor Three-Arch Bridge",
+      "nameZh": "跨港三拱主石桥",
+      "zoneId": "Zone B",
+      "tierId": "Tier 1",
+      "centerCoordM": { "x": -148.0, "y": 12.0, "z": 310.0 },
+      "envelopeM": { "w": 64.0, "d": 16.0, "h": 12.0 },
+      "substructurePierDepthM": 12.0,
+      "navClearanceYM": 8.5,
+      "footprintBoundsM": { "xMin": -180.0, "xMax": -116.0, "zMin": 302.0, "zMax": 318.0 },
+      "peakElevationYM": 24.0,
+      "kits": ["MC-05"],
+      "complexPrototypeRefs": [],
+      "interiorDepth": "PARTIAL_INTERIOR",
+      "viewpointAnchors": ["V2", "V6"],
+      "hydraulicSlots": {
+        "fluidContainers": [
+          { "id": "fc_harbor_bridge_scuppers", "closedShell": true, "initialMass": 0, "allowedKinds": ["water"], "ports": ["deck_gutter_inlet", "side_spout_out"] }
+        ],
+        "fluidSources": [],
+        "hydroRotors": []
+      },
+      "kineticParts": []
+    },
+    {
+      "id": "L06",
+      "nameEn": "Maritime Customs Arcade and Tax Hall",
+      "nameZh": "港务税关柱廊大厅",
+      "zoneId": "Zone B",
+      "tierId": "Tier 1",
+      "centerCoordM": { "x": 216.0, "y": 12.0, "z": 384.0 },
+      "envelopeM": { "w": 64.0, "d": 32.0, "h": 15.0 },
+      "footprintBoundsM": { "xMin": 184.0, "xMax": 248.0, "zMin": 368.0, "zMax": 400.0 },
+      "peakElevationYM": 27.0,
+      "kits": ["MC-08", "MC-12"],
+      "complexPrototypeRefs": ["cx_courtyard_hotel_lobby", "cx_courtyard_hotel_shop"],
+      "interiorDepth": "FULL_INTERIOR",
+      "viewpointAnchors": ["V2", "V3"],
+      "hydraulicSlots": {
+        "fluidContainers": [
+          { "id": "fc_customs_forecourt_fountain", "closedShell": true, "initialMass": 0, "allowedKinds": ["water"], "ports": ["pipe_inlet", "rim", "overflow_drain"] }
+        ],
+        "fluidSources": [
+          { "id": "fs_customs_fountain_valve", "upstream": "fc_se_aqueduct_flume", "gate": "brass_turn_valve", "allowedKinds": ["water"] }
+        ],
+        "hydroRotors": []
+      },
+      "kineticParts": []
+    },
+    {
+      "id": "L07",
+      "nameEn": "Grand Harbor Tavern and Bonded Cargo Exchange",
+      "nameZh": "总码头酒馆与保税货栈",
+      "zoneId": "Zone B",
+      "tierId": "Tier 1",
+      "centerCoordM": { "x": 48.0, "y": 12.0, "z": 424.0 },
+      "envelopeM": { "w": 32.0, "d": 24.0, "h": 15.0 },
+      "footprintBoundsM": { "xMin": 32.0, "xMax": 64.0, "zMin": 412.0, "zMax": 436.0 },
+      "peakElevationYM": 27.0,
+      "kits": ["MC-11", "MC-12"],
+      "complexPrototypeRefs": ["cx_courtyard_hotel_lobby", "cx_courtyard_hotel_stair"],
+      "interiorDepth": "FULL_INTERIOR",
+      "viewpointAnchors": ["V2", "V3"],
+      "hydraulicSlots": {
+        "fluidContainers": [
+          { "id": "fc_tavern_kitchen_trough", "closedShell": true, "initialMass": 0, "allowedKinds": ["water"], "ports": ["rim", "drain_plug"] },
+          { "id": "fc_market_draw_well", "closedShell": true, "initialMass": 0, "allowedKinds": ["water"], "ports": ["rim", "aquifer_base"] }
+        ],
+        "fluidSources": [
+          { "id": "fs_market_well_aquifer", "upstream": "coastal_groundwater_table", "gate": "passive_seep", "allowedKinds": ["water"] }
+        ],
+        "hydroRotors": []
+      },
+      "kineticParts": []
+    },
+    {
+      "id": "L08",
+      "nameEn": "Lower Gorge Waterwheel Millhouse Cluster",
+      "nameZh": "下峡谷阶梯水车总磨坊群",
+      "zoneId": "Zone C",
+      "tierId": "Tier 2",
+      "centerCoordM": { "x": -312.0, "y": 34.0, "z": 520.0 },
+      "envelopeM": { "w": 40.0, "d": 48.0, "h": 16.0 },
+      "footprintBoundsM": { "xMin": -332.0, "xMax": -292.0, "zMin": 496.0, "zMax": 544.0 },
+      "peakElevationYM": 50.0,
+      "kits": ["MC-07"],
+      "complexPrototypeRefs": [],
+      "interiorDepth": "FULL_INTERIOR",
+      "viewpointAnchors": ["V4", "V7"],
+      "hydraulicSlots": {
+        "fluidContainers": [
+          { "id": "fc_lower_mill_headrace", "closedShell": true, "initialMass": 0, "allowedKinds": ["water"], "ports": ["weir_inlet", "wheel_chute_1", "wheel_chute_2", "bypass_spillway"] },
+          { "id": "fc_lower_mill_wheel_pits", "closedShell": true, "initialMass": 0, "allowedKinds": ["water"], "ports": ["chute_in", "tailrace_out"] }
+        ],
+        "fluidSources": [
+          { "id": "fs_lower_mill_gorge_weir", "upstream": "west_gorge_river_mid", "gate": "timber_sluice_gate", "allowedKinds": ["water"] }
+        ],
+        "hydroRotors": [
+          { "id": "hr_lower_mill_wheel_1", "diameterM": 9.0, "axis": [1, 0, 0], "bladeCount": 16, "load": "main_millstone_pair" },
+          { "id": "hr_lower_mill_wheel_2", "diameterM": 9.0, "axis": [1, 0, 0], "bladeCount": 16, "load": "sawmill_frame" },
+          { "id": "hr_lower_mill_wheel_3", "diameterM": 6.0, "axis": [1, 0, 0], "bladeCount": 12, "load": "grain_sack_hoist" }
+        ]
+      },
+      "kineticParts": [
+        { "id": "kp_lower_mill_geartrain", "mode": "gear", "coupledRotorId": "hr_lower_mill_wheel_1" }
+      ]
+    },
+    {
+      "id": "L09",
+      "nameEn": "Lower Multi-Arch Gorge Aqueduct",
+      "nameZh": "下层多拱跨谷引水渠桥",
+      "zoneId": "Zone C",
+      "tierId": "Tier 2",
+      "centerCoordM": { "x": -448.0, "y": 38.0, "z": 624.0 },
+      "envelopeM": { "w": 288.0, "d": 16.0, "h": 24.0 },
+      "footprintBoundsM": { "xMin": -592.0, "xMax": -304.0, "zMin": 616.0, "zMax": 632.0 },
+      "peakElevationYM": 62.0,
+      "kits": ["MC-06"],
+      "complexPrototypeRefs": [],
+      "interiorDepth": "PARTIAL_INTERIOR",
+      "viewpointAnchors": ["V1", "V4", "V7"],
+      "hydraulicSlots": {
+        "fluidContainers": [
+          { "id": "fc_lower_aqueduct_flume", "closedShell": true, "initialMass": 0, "channelWidthM": 3.0, "channelDepthM": 2.0, "allowedKinds": ["water"], "ports": ["west_cliff_inlet", "mill_drop_gate", "east_terrace_out"] }
+        ],
+        "fluidSources": [
+          { "id": "fs_lower_aqueduct_drop_sluice", "upstream": "fc_lower_aqueduct_flume", "gate": "vertical_drop_sluice", "allowedKinds": ["water"] }
+        ],
+        "hydroRotors": []
+      },
+      "kineticParts": [
+        { "id": "kp_lower_aqueduct_sluice_gate", "mode": "actuator", "axis": [0, 1, 0], "travelM": 2.0 }
+      ]
+    },
+    {
+      "id": "L10",
+      "nameEn": "West Cliff Hydro-Hammer Forge and Foundry",
+      "nameZh": "西崖水力锻炉与铸造行会",
+      "zoneId": "Zone C",
+      "tierId": "Tier 2",
+      "centerCoordM": { "x": -648.0, "y": 44.0, "z": 688.0 },
+      "envelopeM": { "w": 64.0, "d": 40.0, "h": 18.0 },
+      "footprintBoundsM": { "xMin": -680.0, "xMax": -616.0, "zMin": 668.0, "zMax": 708.0 },
+      "peakElevationYM": 62.0,
+      "kits": ["MC-07", "MC-08"],
+      "complexPrototypeRefs": [],
+      "interiorDepth": "FULL_INTERIOR",
+      "viewpointAnchors": ["V4"],
+      "hydraulicSlots": {
+        "fluidContainers": [
+          { "id": "fc_west_forge_wheel_pit", "closedShell": true, "initialMass": 0, "allowedKinds": ["water"], "ports": ["overshot_flume_in", "gorge_tailrace_out"] },
+          { "id": "fc_west_forge_quench_water", "closedShell": true, "initialMass": 0, "allowedKinds": ["water"], "ports": ["rim", "drain_plug"] },
+          { "id": "fc_west_forge_quench_oil", "closedShell": true, "initialMass": 0, "allowedKinds": ["oil"], "ports": ["rim", "drain_plug"] }
+        ],
+        "fluidSources": [
+          { "id": "fs_upper_falls_millrace_inlet", "upstream": "west_gorge_upper_falls", "gate": "iron_sluice_plate", "allowedKinds": ["water"] }
+        ],
+        "hydroRotors": [
+          { "id": "hr_west_forge_overshot_a", "diameterM": 9.0, "axis": [1, 0, 0], "bladeCount": 16, "load": "trip_hammer_camshaft" },
+          { "id": "hr_west_forge_overshot_b", "diameterM": 6.0, "axis": [1, 0, 0], "bladeCount": 12, "load": "twin_furnace_bellows" }
+        ]
+      },
+      "kineticParts": [
+        { "id": "kp_forge_trip_hammer", "mode": "oscillate", "coupledRotorId": "hr_west_forge_overshot_a" }
+      ]
+    },
+    {
+      "id": "L11",
+      "nameEn": "Upper Valley Multi-Arch Aqueduct and Cascade Bridge",
+      "nameZh": "上谷高跨引水渠与瀑布闸桥",
+      "zoneId": "Zone C",
+      "tierId": "Tier 2",
+      "centerCoordM": { "x": -432.0, "y": 50.0, "z": 880.0 },
+      "envelopeM": { "w": 288.0, "d": 16.0, "h": 24.0 },
+      "footprintBoundsM": { "xMin": -576.0, "xMax": -288.0, "zMin": 872.0, "zMax": 888.0 },
+      "peakElevationYM": 74.0,
+      "kits": ["MC-06", "MC-05"],
+      "complexPrototypeRefs": [],
+      "interiorDepth": "PARTIAL_INTERIOR",
+      "viewpointAnchors": ["V1", "V4"],
+      "hydraulicSlots": {
+        "fluidContainers": [
+          { "id": "fc_upper_aqueduct_flume", "closedShell": true, "initialMass": 0, "channelWidthM": 3.0, "channelDepthM": 2.0, "allowedKinds": ["water"], "ports": ["nw_mountain_inlet", "west_foundry_branch", "east_terrace_conduit"] },
+          { "id": "fc_upper_gorge_still_basin", "closedShell": true, "initialMass": 0, "allowedKinds": ["water"], "ports": ["river_weir_in", "falls_spillway_out"] }
+        ],
+        "fluidSources": [
+          { "id": "fs_nw_valley_river_headworks", "upstream": "nw_mountain_watershed", "gate": "headworks_weir", "allowedKinds": ["water"] }
+        ],
+        "hydroRotors": []
+      },
+      "kineticParts": []
+    },
+    {
+      "id": "L12",
+      "nameEn": "Grand Processional Stairway and Mid-Tier Switchback Plaza",
+      "nameZh": "中央十四米仪仗阶梯与中层折返观景台",
+      "zoneId": "Zone D",
+      "tierId": "Tier 2",
+      "centerCoordM": { "x": 144.0, "y": 44.0, "z": 656.0 },
+      "envelopeM": { "w": 48.0, "d": 64.0, "h": 14.0 },
+      "footprintBoundsM": { "xMin": 120.0, "xMax": 168.0, "zMin": 624.0, "zMax": 688.0 },
+      "peakElevationYM": 58.0,
+      "kits": ["MC-09", "MC-10"],
+      "complexPrototypeRefs": [],
+      "interiorDepth": "PARTIAL_INTERIOR",
+      "viewpointAnchors": ["V2", "V4", "V5"],
+      "hydraulicSlots": {
+        "fluidContainers": [
+          { "id": "fc_spine_rain_gutters_tier2", "closedShell": true, "initialMass": 0, "allowedKinds": ["water"], "ports": ["step_runoff_in", "lower_culvert_out"] },
+          { "id": "fc_overlook_drinking_basin", "closedShell": true, "initialMass": 0, "allowedKinds": ["water"], "ports": ["rim", "spout_in", "overflow_out"] }
+        ],
+        "fluidSources": [],
+        "hydroRotors": []
+      },
+      "kineticParts": []
+    },
+    {
+      "id": "L13",
+      "nameEn": "Grand Artisan Guildhall and Courtyard Assay House",
+      "nameZh": "中城工匠总行会与度量合院",
+      "zoneId": "Zone D",
+      "tierId": "Tier 2",
+      "centerCoordM": { "x": -48.0, "y": 42.0, "z": 640.0 },
+      "envelopeM": { "w": 40.0, "d": 32.0, "h": 18.0 },
+      "footprintBoundsM": { "xMin": -68.0, "xMax": -28.0, "zMin": 624.0, "zMax": 656.0 },
+      "peakElevationYM": 60.0,
+      "kits": ["MC-12", "MC-08"],
+      "complexPrototypeRefs": ["cx_courtyard_hotel_lobby", "cx_courtyard_hotel_gallery", "cx_courtyard_hotel_turn"],
+      "interiorDepth": "FULL_INTERIOR",
+      "viewpointAnchors": ["V3", "V4"],
+      "hydraulicSlots": {
+        "fluidContainers": [
+          { "id": "fc_guildhall_assay_cistern", "closedShell": true, "initialMass": 0, "allowedKinds": ["water"], "ports": ["rim", "drain_valve"] }
+        ],
+        "fluidSources": [],
+        "hydroRotors": []
+      },
+      "kineticParts": []
+    },
+    {
+      "id": "L14",
+      "nameEn": "Southeast Hillside Aqueduct and East Cove Arch Bridge",
+      "nameZh": "东南山崖引水渠与东湾石拱桥",
+      "zoneId": "Zone D",
+      "tierId": "Tier 2",
+      "centerCoordM": { "x": 624.0, "y": 40.0, "z": 624.0 },
+      "envelopeM": { "w": 160.0, "d": 32.0, "h": 22.0 },
+      "footprintBoundsM": { "xMin": 544.0, "xMax": 704.0, "zMin": 608.0, "zMax": 640.0 },
+      "peakElevationYM": 62.0,
+      "kits": ["MC-06", "MC-05"],
+      "complexPrototypeRefs": [],
+      "interiorDepth": "PARTIAL_INTERIOR",
+      "viewpointAnchors": ["V1", "V4"],
+      "hydraulicSlots": {
+        "fluidContainers": [
+          { "id": "fc_se_aqueduct_flume", "closedShell": true, "initialMass": 0, "channelWidthM": 3.0, "channelDepthM": 2.0, "allowedKinds": ["water"], "ports": ["acropolis_spillway_in", "customs_branch_valve", "cove_waterfall_lip"] },
+          { "id": "fc_se_cove_catch_basin", "closedShell": true, "initialMass": 0, "allowedKinds": ["water"], "ports": ["falls_plunge_in", "east_sea_outflow"] }
+        ],
+        "fluidSources": [
+          { "id": "fs_se_aqueduct_acropolis_drop", "upstream": "fc_acropolis_high_reservoir", "gate": "east_cliff_sluice", "allowedKinds": ["water"] }
+        ],
+        "hydroRotors": []
+      },
+      "kineticParts": []
+    },
+    {
+      "id": "L15",
+      "nameEn": "Inner Rampart Check Gatehouse and Blind-Arcade Curtain",
+      "nameZh": "内城跨轴检查瓮城关楼",
+      "zoneId": "Zone E",
+      "tierId": "Tier 3",
+      "centerCoordM": { "x": 216.0, "y": 78.0, "z": 864.0 },
+      "envelopeM": { "w": 48.0, "d": 24.0, "h": 22.0 },
+      "footprintBoundsM": { "xMin": 192.0, "xMax": 240.0, "zMin": 852.0, "zMax": 876.0 },
+      "peakElevationYM": 100.0,
+      "kits": ["MC-14", "MC-13"],
+      "complexPrototypeRefs": [],
+      "interiorDepth": "FULL_INTERIOR",
+      "viewpointAnchors": ["V4", "V5"],
+      "hydraulicSlots": {
+        "fluidContainers": [
+          { "id": "fc_inner_gate_storm_culvert", "closedShell": true, "initialMass": 0, "allowedKinds": ["water"], "ports": ["upper_terrace_drain_in", "tier2_cascade_out"] }
+        ],
+        "fluidSources": [],
+        "hydroRotors": []
+      },
+      "kineticParts": [
+        { "id": "kp_inner_gate_portcullis", "mode": "actuator", "axis": [0, 1, 0], "travelM": 5.5 }
+      ]
+    },
+    {
+      "id": "L16",
+      "nameEn": "Northwest Crescent Merchant Courtyard Hotel",
+      "nameZh": "上台地商贾合院大旅馆",
+      "zoneId": "Zone E",
+      "tierId": "Tier 3",
+      "centerCoordM": { "x": -40.0, "y": 86.0, "z": 960.0 },
+      "envelopeM": { "w": 40.0, "d": 32.0, "h": 20.0 },
+      "footprintBoundsM": { "xMin": -60.0, "xMax": -20.0, "zMin": 944.0, "zMax": 976.0 },
+      "peakElevationYM": 106.0,
+      "kits": ["MC-12", "MC-13"],
+      "complexPrototypeRefs": [
+        "cx_courtyard_hotel_accessible",
+        "cx_courtyard_hotel_crown",
+        "cx_courtyard_hotel_gallery",
+        "cx_courtyard_hotel_landing",
+        "cx_courtyard_hotel_lobby",
+        "cx_courtyard_hotel_service",
+        "cx_courtyard_hotel_shop",
+        "cx_courtyard_hotel_stair",
+        "cx_courtyard_hotel_suite",
+        "cx_courtyard_hotel_turn",
+        "cx_courtyard_hotel_twin"
+      ],
+      "interiorDepth": "FULL_INTERIOR",
+      "viewpointAnchors": ["V4", "V5"],
+      "hydraulicSlots": {
+        "fluidContainers": [
+          { "id": "fc_merchant_hotel_fountain", "closedShell": true, "initialMass": 0, "allowedKinds": ["water"], "ports": ["rim", "pipe_inlet", "drain_valve"] },
+          { "id": "fc_merchant_hotel_bath_cistern", "closedShell": true, "initialMass": 0, "allowedKinds": ["water"], "ports": ["rim", "hot_fill_spout", "drain_plug"] }
+        ],
+        "fluidSources": [],
+        "hydroRotors": []
+      },
+      "kineticParts": []
+    },
+    {
+      "id": "L17",
+      "nameEn": "Acropolis Colonnaded Civic Plaza and Domed Civic Hall",
+      "nameZh": "上城柱廊礼仪广场与议政穹顶主殿",
+      "zoneId": "Zone F",
+      "tierId": "Tier 4",
+      "centerCoordM": { "x": 344.0, "y": 136.0, "z": 1120.0 },
+      "envelopeM": { "w": 64.0, "d": 88.0, "h": 36.0 },
+      "footprintBoundsM": { "xMin": 312.0, "xMax": 376.0, "zMin": 1076.0, "zMax": 1164.0 },
+      "peakElevationYM": 172.0,
+      "kits": ["MC-15", "MC-16"],
+      "complexPrototypeRefs": [
+        "cx_palace_precinct_court",
+        "cx_palace_precinct_arcade",
+        "cx_palace_precinct_stair",
+        "cx_palace_precinct_hall"
+      ],
+      "interiorDepth": "FULL_INTERIOR",
+      "viewpointAnchors": ["V1", "V5", "V6"],
+      "hydraulicSlots": {
+        "fluidContainers": [
+          { "id": "fc_civic_plaza_reflecting_basin_w", "closedShell": true, "initialMass": 0, "allowedKinds": ["water"], "ports": ["reservoir_pipe_in", "rim", "overflow_drain"] },
+          { "id": "fc_civic_plaza_reflecting_basin_e", "closedShell": true, "initialMass": 0, "allowedKinds": ["water"], "ports": ["reservoir_pipe_in", "rim", "overflow_drain"] }
+        ],
+        "fluidSources": [],
+        "hydroRotors": []
+      },
+      "kineticParts": []
+    },
+    {
+      "id": "L18",
+      "nameEn": "Twin Bell and Observatory Spires",
+      "nameZh": "上城双钟楼与天文观星尖塔",
+      "zoneId": "Zone F",
+      "tierId": "Tier 4",
+      "centerCoordM": { "x": 192.0, "y": 136.0, "z": 1144.0 },
+      "envelopeM": { "w": 48.0, "d": 32.0, "h": 44.0 },
+      "footprintBoundsM": { "xMin": 168.0, "xMax": 216.0, "zMin": 1128.0, "zMax": 1160.0 },
+      "peakElevationYM": 180.0,
+      "kits": ["MC-17"],
+      "complexPrototypeRefs": ["cx_palace_precinct_spire"],
+      "interiorDepth": "FULL_INTERIOR",
+      "viewpointAnchors": ["V1", "V5", "V6"],
+      "hydraulicSlots": {
+        "fluidContainers": [
+          { "id": "fc_observatory_clepsydra_basin", "closedShell": true, "initialMass": 0, "allowedKinds": ["water"], "ports": ["rim", "drip_inlet", "drain_valve"] }
+        ],
+        "fluidSources": [],
+        "hydroRotors": []
+      },
+      "kineticParts": [
+        { "id": "kp_observatory_armillary_ring", "mode": "rotate", "axis": [0, 1, 0], "speedRadPerSec": 0.12 },
+        { "id": "kp_belfry_bronze_bell", "mode": "oscillate", "axis": [1, 0, 0], "amplitudeRad": 0.45 }
+      ]
+    },
+    {
+      "id": "L19",
+      "nameEn": "High Acropolis Reservoir and Master Sluice House",
+      "nameZh": "上城高位蓄水池与总放水闸房",
+      "zoneId": "Zone F",
+      "tierId": "Tier 5",
+      "centerCoordM": { "x": 344.0, "y": 148.0, "z": 1280.0 },
+      "envelopeM": { "w": 48.0, "d": 48.0, "h": 8.0 },
+      "footprintBoundsM": { "xMin": 320.0, "xMax": 368.0, "zMin": 1256.0, "zMax": 1304.0 },
+      "peakElevationYM": 156.0,
+      "kits": ["MC-19"],
+      "complexPrototypeRefs": [],
+      "interiorDepth": "PARTIAL_INTERIOR",
+      "viewpointAnchors": ["V5"],
+      "hydraulicSlots": {
+        "fluidContainers": [
+          { "id": "fc_acropolis_high_reservoir", "closedShell": true, "initialMass": 0, "innerBasinSizeM": [20.0, 6.0, 20.0], "allowedKinds": ["water"], "ports": ["mountain_spring_in", "rim", "se_aqueduct_sluice_out", "plaza_branch_valve", "emergency_spillway"] }
+        ],
+        "fluidSources": [
+          { "id": "fs_acropolis_mountain_spring_intake", "upstream": "north_alpine_spring_head", "gate": "master_intake_sluice", "allowedKinds": ["water"] }
+        ],
+        "hydroRotors": [
+          { "id": "hr_reservoir_sluice_governor", "diameterM": 3.0, "axis": [0, 1, 0], "bladeCount": 8, "load": "outflow_meter_escapement" }
+        ]
+      },
+      "kineticParts": [
+        { "id": "kp_master_reservoir_sluice_gate", "mode": "actuator", "axis": [0, 1, 0], "travelM": 3.0 }
+      ]
+    },
+    {
+      "id": "L20",
+      "nameEn": "Eastern Cliffside Keep and Outer Ridge Wall Bastion",
+      "nameZh": "东悬崖主堡要塞与外山脊城防",
+      "zoneId": "Zone F",
+      "tierId": "Tier 5",
+      "centerCoordM": { "x": 544.0, "y": 152.0, "z": 1184.0 },
+      "envelopeM": { "w": 64.0, "d": 56.0, "h": 32.0 },
+      "footprintBoundsM": { "xMin": 512.0, "xMax": 576.0, "zMin": 1156.0, "zMax": 1212.0 },
+      "peakElevationYM": 184.0,
+      "kits": ["MC-18", "MC-20"],
+      "complexPrototypeRefs": [
+        "cx_palace_precinct_corner",
+        "cx_palace_precinct_gate",
+        "cx_palace_precinct_gatehouse",
+        "cx_palace_precinct_roof",
+        "cx_palace_precinct_sanctum",
+        "cx_palace_precinct_wall"
+      ],
+      "interiorDepth": "FULL_INTERIOR",
+      "viewpointAnchors": ["V1", "V5", "V6"],
+      "hydraulicSlots": {
+        "fluidContainers": [
+          { "id": "fc_keep_siege_cistern", "closedShell": true, "initialMass": 0, "allowedKinds": ["water"], "ports": ["courtyard_catch_in", "rim", "draw_well_mouth"] }
+        ],
+        "fluidSources": [],
+        "hydroRotors": []
+      },
+      "kineticParts": [
+        { "id": "kp_keep_gatehouse_portcullis", "mode": "actuator", "axis": [0, 1, 0], "travelM": 4.5 }
+      ]
+    }
+  ],
+  "hydraulicNetwork": {
+    "zeroBakedStaticWaterRule": true,
+    "allBuiltContainersStartDry": true,
+    "gravityCascadeBranches": [
+      {
+        "branchId": "east_acropolis_to_se_aqueduct",
+        "nodes": [
+          { "landmarkId": "L19", "slotId": "fc_acropolis_high_reservoir", "headElevationYM": 154.0 },
+          { "landmarkId": "L17", "slotId": "fc_civic_plaza_reflecting_basin_e", "headElevationYM": 136.0 },
+          { "landmarkId": "L14", "slotId": "fc_se_aqueduct_flume", "headElevationYM": 60.0 },
+          { "landmarkId": "L06", "slotId": "fc_customs_forecourt_fountain", "headElevationYM": 13.0 },
+          { "landmarkId": "L01", "slotId": "harbor_bay_open_sea_boundary", "headElevationYM": 0.0 }
+        ]
+      },
+      {
+        "branchId": "west_gorge_aqueduct_and_mills",
+        "nodes": [
+          { "landmarkId": "L11", "slotId": "fc_upper_aqueduct_flume", "headElevationYM": 72.0 },
+          { "landmarkId": "L09", "slotId": "fc_lower_aqueduct_flume", "headElevationYM": 60.0 },
+          { "landmarkId": "L10", "slotId": "fc_west_forge_wheel_pit", "headElevationYM": 44.0 },
+          { "landmarkId": "L08", "slotId": "fc_lower_mill_wheel_pits", "headElevationYM": 34.0 },
+          { "landmarkId": "L02", "slotId": "fc_west_lock_chamber_north", "headElevationYM": 4.0 },
+          { "landmarkId": "L01", "slotId": "harbor_bay_open_sea_boundary", "headElevationYM": 0.0 }
+        ]
+      }
+    ]
+  },
+  "moduleKitCatalog": [
+    { "kitId": "MC-01", "nameZh": "双拱海门与左右防卫箭塔", "tierRange": ["Tier 0"], "nominalSizeM": [32, 16, 24], "dryHydraulic": false, "hasKineticParts": true },
+    { "kitId": "MC-02", "nameZh": "外港防波石墙段", "tierRange": ["Tier 0"], "nominalSizeM": [16, 6, 12], "dryHydraulic": false, "hasKineticParts": false },
+    { "kitId": "MC-03", "nameZh": "单级船闸室与闸门房", "tierRange": ["Tier 0"], "nominalSizeM": [24, 12, 10], "dryHydraulic": true, "hasKineticParts": true },
+    { "kitId": "MC-04", "nameZh": "港湾木构吊机与干船坞泊位", "tierRange": ["Tier 0"], "nominalSizeM": [16, 12, 14], "dryHydraulic": true, "hasKineticParts": true },
+    { "kitId": "MC-05", "nameZh": "跨河三拱主石桥模块", "tierRange": ["Tier 1", "Tier 2"], "nominalSizeM": [16, 12, 12], "dryHydraulic": true, "hasKineticParts": false },
+    { "kitId": "MC-06", "nameZh": "双层半圆拱引水渠标准跨", "tierRange": ["Tier 2"], "nominalSizeM": [16, 6, 24], "dryHydraulic": true, "hasKineticParts": true },
+    { "kitId": "MC-07", "nameZh": "阶梯水车磨坊主体", "tierRange": ["Tier 2"], "nominalSizeM": [16, 16, 14], "dryHydraulic": true, "hasKineticParts": true },
+    { "kitId": "MC-08", "nameZh": "港务税关柱廊大厅", "tierRange": ["Tier 1", "Tier 2"], "nominalSizeM": [24, 16, 14], "dryHydraulic": true, "hasKineticParts": false },
+    { "kitId": "MC-09", "nameZh": "仪仗主轴十四米宽大阶梯模块", "tierRange": ["Tier 0", "Tier 1", "Tier 2", "Tier 3", "Tier 4"], "nominalSizeM": [14, 16, 4], "dryHydraulic": true, "hasKineticParts": false },
+    { "kitId": "MC-10", "nameZh": "仪仗折返观景平台与拱底通道", "tierRange": ["Tier 1", "Tier 2", "Tier 3"], "nominalSizeM": [16, 16, 8], "dryHydraulic": true, "hasKineticParts": false },
+    { "kitId": "MC-11", "nameZh": "四米模数下城商铺骑楼", "tierRange": ["Tier 1", "Tier 2"], "nominalSizeM": [12, 10, 12], "dryHydraulic": false, "hasKineticParts": false },
+    { "kitId": "MC-12", "nameZh": "屋海转角客栈与行会楼", "tierRange": ["Tier 1", "Tier 2", "Tier 3"], "nominalSizeM": [16, 16, 16], "dryHydraulic": true, "hasKineticParts": false },
+    { "kitId": "MC-13", "nameZh": "巨型台地盲拱挡墙", "tierRange": ["Tier 2", "Tier 3", "Tier 4"], "nominalSizeM": [16, 6, 24], "dryHydraulic": true, "hasKineticParts": false },
+    { "kitId": "MC-14", "nameZh": "内城跨轴检查瓮城关楼", "tierRange": ["Tier 3"], "nominalSizeM": [24, 16, 22], "dryHydraulic": true, "hasKineticParts": true },
+    { "kitId": "MC-15", "nameZh": "上城柱廊礼仪广场与阶梯前庭", "tierRange": ["Tier 4"], "nominalSizeM": [64, 48, 12], "dryHydraulic": true, "hasKineticParts": false },
+    { "kitId": "MC-16", "nameZh": "柱廊议政穹顶主殿", "tierRange": ["Tier 4"], "nominalSizeM": [40, 32, 36], "dryHydraulic": false, "hasKineticParts": false },
+    { "kitId": "MC-17", "nameZh": "双钟楼与天文观星尖塔", "tierRange": ["Tier 4"], "nominalSizeM": [16, 16, 44], "dryHydraulic": true, "hasKineticParts": true },
+    { "kitId": "MC-18", "nameZh": "东悬崖主堡要塞塔群", "tierRange": ["Tier 5"], "nominalSizeM": [48, 40, 32], "dryHydraulic": true, "hasKineticParts": true },
+    { "kitId": "MC-19", "nameZh": "上城高位蓄水池与放水总闸", "tierRange": ["Tier 5"], "nominalSizeM": [20, 20, 8], "dryHydraulic": true, "hasKineticParts": true },
+    { "kitId": "MC-20", "nameZh": "城周防线山脊墙段与远景农庄外郭壳体", "tierRange": ["Tier 0", "Tier 2", "Tier 3", "Tier 5"], "nominalSizeM": [32, 6, 14], "dryHydraulic": false, "hasKineticParts": false }
+  ],
+  "viewCones": [
+    { "id": "V1", "nameZh": "城外远眺", "cameraCoordM": [-420.0, 85.0, -480.0], "targetLandmarkId": "L17", "purpose": "Verify 1.8km x 1.4km skyline, asymmetric amphitheater, river gorge and +184m Keep crown" },
+    { "id": "V2", "nameZh": "桥头仰视", "cameraCoordM": [-148.0, 13.75, 292.0], "targetLandmarkId": "L12", "purpose": "Verify 1.75m human eye scale across Harbor Bridge up the 14m processional stair spine" },
+    { "id": "V3", "nameZh": "低城街巷", "cameraCoordM": [92.0, 13.75, 412.0], "targetLandmarkId": "L06", "purpose": "Verify Tier 1 port market street hierarchy, Customs Arcade and 2-3F shophouse texture" },
+    { "id": "V4", "nameZh": "跨层中景", "cameraCoordM": [-180.0, 62.0, 560.0], "targetLandmarkId": "L09", "purpose": "Verify Tier 2-3 vertical interlock, twin multi-arch aqueducts and blind-arcade retaining walls" },
+    { "id": "V5", "nameZh": "上城俯视", "cameraCoordM": [328.0, 137.75, 1072.0], "targetLandmarkId": "L01", "purpose": "Verify Acropolis plaza panorama down over 1,670 amphitheater roofs to Harbor Bay and open sea" },
+    { "id": "V6", "nameZh": "夜航", "cameraCoordM": [60.0, 8.0, -160.0], "targetLandmarkId": "L01", "purpose": "Verify night layered lighting: sea-gate beacon, warm harbor windows, cool-gold Acropolis crown" },
+    { "id": "V7", "nameZh": "水工坊室内回望", "cameraCoordM": [-312.0, 36.5, 518.0], "targetLandmarkId": "L09", "purpose": "Verify full-interior millhouse looking out past rotating 9m waterwheels toward Lower Gorge Aqueduct" }
+  ]
+}

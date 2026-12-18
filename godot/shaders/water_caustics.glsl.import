@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://d1kvm7qjcja6l"
+path="res://.godot/imported/water_caustics.glsl-af9eaf8fbeab79f973ea4518496ad4a9.res"
+
+[deps]
+
+source_file="res://shaders/water_caustics.glsl"
+dest_files=["res://.godot/imported/water_caustics.glsl-af9eaf8fbeab79f973ea4518496ad4a9.res"]
+
+[params]
+

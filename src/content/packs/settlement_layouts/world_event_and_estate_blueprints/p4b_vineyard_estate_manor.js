@@ -23,7 +23,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 const VS = 1 / 16;
@@ -109,25 +109,26 @@ function makeManorMaterials() {
   const shutterHex = 0x2e5747;
   const brickHex = 0x864737;
 
+  // Semantic material palette aligned with docs/architecture_research/semantic_material_table.json (1-voxel paint() sampling)
   return {
-    plinth: stoneBand(plinthHex, shadeColorHex(plinthHex, 0.86)),
-    rutStone: stoneBand(0x3f3b37, 0x33302c),
-    wainscot: stoneBand(wainscotHex, shadeColorHex(wainscotHex, 0.9)),
-    quoin: stoneBand(quoinHex, shadeColorHex(quoinHex, 1.07)),
-    wall: stoneBand(wallHex, shadeColorHex(wallHex, 0.93)),
-    timber: timberBand(timberHex),
-    plank: timberBand(plankHex),
-    floor1: timberBand(floor1Hex),
-    floor2: timberBand(shadeColorHex(floor1Hex, 1.07)),
-    roof: roofBand(roofHex, shadeColorHex(roofHex, 0.85)),
-    roofAlt: roofBand(shadeColorHex(roofHex, 0.84), shadeColorHex(roofHex, 0.76)),
-    shutter: timberBand(shutterHex),
-    brick: stoneBand(brickHex, shadeColorHex(brickHex, 0.88)),
-    cobble: stoneBand(shadeColorHex(plinthHex, 1.15), shadeColorHex(plinthHex, 1.04)),
-    iron: timberBand(0x353b44),
-    brass: timberBand(0xc79a45),
-    foliageA: timberBand(0x3c6f34),
-    foliageB: timberBand(0x5b8f46),
+    plinth: paint('ashlar', plinthHex), // stone_plinth_coarse
+    rutStone: paint('ashlar', 0x3f3b37), // stone_rut_basalt
+    wainscot: paint('ashlar', wainscotHex), // stone_ashlar_wainscot
+    quoin: paint('ashlar', quoinHex), // stone_limestone_quoin
+    wall: paint('plaster', wallHex), // plaster_lime_warm
+    timber: paint('timber', timberHex), // wood_oak_beam
+    plank: paint('timber', plankHex), // wood_oak_plank
+    floor1: paint('timber', floor1Hex), // wood_floor_dark
+    floor2: paint('timber', shadeColorHex(floor1Hex, 1.07)), // wood_floor_upper
+    roof: paint('tile', roofHex), // roof_slate_estate
+    roofAlt: paint('tile', shadeColorHex(roofHex, 0.84)), // roof_slate_ridge
+    shutter: paint('timber', shutterHex), // wood_shutter_green
+    brick: paint('ashlar', brickHex), // masonry_hearth_brick
+    cobble: paint('ashlar', shadeColorHex(plinthHex, 1.15)), // stone_cobble_court
+    iron: paint('metal', 0x353b44), // metal_iron_forged
+    brass: paint('metal', 0xc79a45), // metal_brass_lantern
+    foliageA: paint('thatch', 0x3c6f34), // organic_vine_canopy
+    foliageB: paint('thatch', 0x5b8f46), // organic_vine_sunlit
     grapeDark: 0x58183a,
     grapeRuby: 0x7b2450,
     herbBloom: 0xd85d72,

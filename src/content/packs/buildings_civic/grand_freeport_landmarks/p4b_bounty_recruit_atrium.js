@@ -245,41 +245,48 @@ function buildPalette() {
   const pal = FREEPORT_DISTRICT_PALETTES.citadel_granite_blackiron;
   return {
     pal,
-    plinthA: pal.foundationA,
-    plinthB: pal.foundationB,
-    plinthTrim: pal.foundationTrim,
-    mossA: pal.tideMossA,
-    mossB: pal.tideMossB,
+    // semantic_material: dressed_stone (citadel granite plinth & masonry)
+    plinthA: paint('ashlar', pal.foundationA),
+    plinthB: paint('ashlar', pal.foundationB),
+    plinthTrim: paint('ashlar', pal.foundationTrim),
+    // semantic_material: moss_foliage (courtyard tide moss & floral beds)
+    mossA: paint('thatch', pal.tideMossA),
+    mossB: paint('thatch', pal.tideMossB),
     wallExt: paintGraniteCourses(pal),
-    wallA: pal.wallPrimary,
-    wallB: pal.wallSecondary,
-    wallDeep: pal.wallTertiary,
-    wallShadow: pal.wallShadow,
-    quoinDark: pal.quoinDark,
-    quoinLight: pal.quoinLight,
-    pilaster: pal.pilasterStone,
-    cornice: pal.corniceTrim,
-    oakDark: pal.timberFrame,
-    oakPlank: pal.timberPlank,
-    oakLight: pal.timberLight,
+    wallA: paint('ashlar', pal.wallPrimary),
+    wallB: paint('ashlar', pal.wallSecondary),
+    wallDeep: paint('ashlar', pal.wallTertiary),
+    wallShadow: paint('ashlar', pal.wallShadow),
+    quoinDark: paint('ashlar', pal.quoinDark),
+    quoinLight: paint('ashlar', pal.quoinLight),
+    pilaster: paint('ashlar', pal.pilasterStone),
+    cornice: paint('ashlar', pal.corniceTrim),
+    // semantic_material: timber_wood (oak structural framing, shutters & joinery)
+    oakDark: paint('timber', pal.timberFrame),
+    oakPlank: paint('timber', pal.timberPlank),
+    oakLight: paint('timber', pal.timberLight),
     oakFloor: paintOakPlanks(pal),
     courtyardFlags: paintCourtyardFlags(pal),
-    shutter: pal.shutterHex,
-    roofSlate: pal.roofPrimary,
-    roofSub: pal.roofSecondary,
+    shutter: paint('timber', pal.shutterHex),
+    // semantic_material: roof_slate (hipped slate roof & kiosk roof tiles)
+    roofSlate: paint('tile', pal.roofPrimary),
+    roofSub: paint('tile', pal.roofSecondary),
     roofLight: pal.roofLight,
-    roofDark: pal.roofDark,
-    kioskTile: pal.roofPrimary,
+    roofDark: paint('tile', pal.roofDark),
+    kioskTile: paint('tile', pal.roofPrimary),
+    // semantic_material: forged_metal (blackiron, bronze hardware & verdigris trim)
     iron: pal.metalDark,
     bronze: pal.bronzeMid,
-    bronzeCraft: pal.bronzeMid,
+    bronzeCraft: paint('metal', pal.bronzeMid),
     gilt: pal.bronzeBright,
-    verdigris: pal.verdigrisHex,
+    verdigris: paint('metal', pal.verdigrisHex),
+    // semantic_material: woven_fabric (crimson notices, parchment & banners)
     crimson: pal.awningA,
-    parchment: pal.awningB,
+    parchment: paint('plaster', pal.awningB),
     bannerGold: pal.bannerAccent,
-    flowerA: pal.flowerA,
-    flowerB: pal.flowerB,
+    flowerA: paint('thatch', pal.flowerA),
+    flowerB: paint('thatch', pal.flowerB),
+    // semantic_material: emissive_lamp (atrium lanterns & hearth embers)
     lanternCore: pal.lanternCore,
     hearthEmber: 0xe86b2a,
   };
@@ -975,7 +982,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       const courseColor = Math.floor(rise / 6) % 2 === 0 ? P.roofSlate : P.roofSub;
 
       g.box(x, yTop - 2, z, x, yTop - 1, z, P.roofDark);
-      g.set(x, yTop, z, courseColor);
+      g.set(x, yTop, z, typeof courseColor === 'function' ? courseColor(x, yTop, z) : courseColor);
 
       if (false && !isLod1 && (x % 24 === 0 || z % 24 === 0) && rise > 2 && !isRidge) {
         g.set(x, yTop + 1, z, P.roofLight);
@@ -1136,11 +1143,42 @@ export function build(idOrCtx = {}, maybeCtx) {
     )
   );
 
+  const fluidContainer = Object.freeze([
+    Object.freeze({
+      id: 'tea_kiosk_water_basin',
+      kind: 'courtyard_stone_basin',
+      dryShell: true,
+      cavityBounds: Object.freeze({
+        min: local(BASIN_CAVITY_VOX.x0, BASIN_CAVITY_VOX.y0, BASIN_CAVITY_VOX.z0),
+        max: local(BASIN_CAVITY_VOX.x1 + 1, BASIN_CAVITY_VOX.y1 + 1, BASIN_CAVITY_VOX.z1 + 1),
+      }),
+      fillHeightMeters: +((BASIN_CAVITY_VOX.y1 - BASIN_CAVITY_VOX.y0) * VOXEL_SIZE).toFixed(4),
+    }),
+  ]);
+  const fluidSource = Object.freeze([
+    Object.freeze({
+      id: 'tea_kiosk_spout_west',
+      kind: 'bronze_spout',
+      position: local(89, 12, MID_Z),
+      direction: Object.freeze([1, -0.35, 0]),
+      targetContainerId: 'tea_kiosk_water_basin',
+    }),
+    Object.freeze({
+      id: 'tea_kiosk_spout_east',
+      kind: 'bronze_spout',
+      position: local(119, 12, MID_Z),
+      direction: Object.freeze([-1, -0.35, 0]),
+      targetContainerId: 'tea_kiosk_water_basin',
+    }),
+  ]);
+
   return finish(resolvedId, g, { ...ctx, lodLevel, lodStep: isLod1 ? 2 : 1 }, {
     facadePlan,
     interiorMeta,
     glassPanes,
     clothParts,
+    fluidContainer,
+    fluidSource,
     groundOffsetY: 0,
   });
 }

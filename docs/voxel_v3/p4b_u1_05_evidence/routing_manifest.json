@@ -1,0 +1,22 @@
+{
+  "wave": "P4B05",
+  "baselineCommit": "f0efc97ab0ef3f776af8ffb4e2a9fb08a749aceb",
+  "entries": [
+    {
+      "id": "c9_blp_whitebirch_spring_villa",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_whitebirch_spring_villa.js"
+    },
+    {
+      "id": "c9_blp_windmill_granary_estate",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_windmill_granary_estate.js"
+    },
+    {
+      "id": "c9_cap_dc_belfry_tapestry_atelier",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_dc_belfry_tapestry_atelier.js"
+    },
+    {
+      "id": "c9_cap_dc_twin_arch_rivergate",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_dc_twin_arch_rivergate.js"
+    }
+  ]
+}

@@ -17,7 +17,7 @@
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, lathe, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, lathe, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const id = 'c9_blp_fountain_atrium_courtyard';
 export const entryId = id;
@@ -150,33 +150,55 @@ function roofBand(baseHex, altHex = null) {
 
 function makeMaterials() {
   return {
-    plinth: stoneBand(0x55595e, 0x464a4f),
-    wetStone: stoneBand(0x3f464a, 0x343a3e),
-    wainscot: stoneBand(0x747982, 0x646971),
-    quoin: stoneBand(0x959aa3, 0xa7acb5),
+    // semantic: stone (stepped foundation plinth masonry)
+    plinth: paint('ashlar', 0x55595e),
+    // semantic: stone (dry closed-bottom fountain basin & drain lining)
+    wetStone: paint('ashlar', 0x3f464a),
+    // semantic: ashlar (cloister arcade wainscot masonry)
+    wainscot: paint('ashlar', 0x747982),
+    // semantic: ashlar (carved stone quoins & fountain tiers)
+    quoin: paint('ashlar', 0x959aa3),
     trimHex: 0xd9d0be,
     stoneHex: 0x9b9fa6,
     jointHex: 0x676b73,
-    wall: stoneBand(0xebe3d3, 0xdcd3c1),
-    wallAlt: stoneBand(0xd8cebc, 0xc8beab),
-    timber: timberBand(0x4b3524),
-    plank: timberBand(0x8c6440),
-    floor1: timberBand(0x785436),
-    floor2: timberBand(0x855e3d),
-    roof: roofBand(0x415266, 0x324050),
-    roofAlt: roofBand(0x324050, 0x27323f),
-    shutter: timberBand(0x2e5e63),
-    brick: stoneBand(0x824c3e, 0x6e3f33),
-    cobble: stoneBand(0x686d73, 0x595e64),
-    flagstone: stoneBand(0x83888f, 0x737880),
-    threshold: stoneBand(0xb3aba0, 0x9e968b),
-    iron: timberBand(0x363c45),
-    brass: timberBand(0xc99c47),
-    copper: timberBand(0x8d5a42),
-    soil: stoneBand(0x4a3728, 0x3d2d20),
-    foliageA: timberBand(0x3d6e38),
-    foliageB: timberBand(0x588a46),
-    foliageC: timberBand(0x6d9c52),
+    // semantic: plaster (warm atrium stucco walls)
+    wall: paint('plaster', 0xebe3d3),
+    // semantic: plaster (shaded courtyard plaster)
+    wallAlt: paint('plaster', 0xd8cebc),
+    // semantic: timber (dark structural oak beams)
+    timber: paint('timber', 0x4b3524),
+    // semantic: timber (gallery catwalk planking)
+    plank: paint('timber', 0x8c6440),
+    // semantic: timber (ground hall hardwood floorboards)
+    floor1: paint('timber', 0x785436),
+    // semantic: timber (upper gallery oak flooring)
+    floor2: paint('timber', 0x855e3d),
+    // semantic: tile (slate hip roof tiles)
+    roof: paint('tile', 0x415266),
+    // semantic: tile (shaded arcade & gallery roof tiles)
+    roofAlt: paint('tile', 0x324050),
+    // semantic: timber (painted teal-green timber shutters)
+    shutter: paint('timber', 0x2e5e63),
+    // semantic: ashlar (kiln-fired courtyard brickwork)
+    brick: paint('ashlar', 0x824c3e),
+    // semantic: stone (courtyard cobblestone paving)
+    cobble: paint('ashlar', 0x686d73),
+    // semantic: stone (dressed flagstone walkways)
+    flagstone: paint('ashlar', 0x83888f),
+    // semantic: ashlar (carved limestone thresholds & basin coping)
+    threshold: paint('ashlar', 0xb3aba0),
+    // semantic: iron (wrought-iron grates & sluice hardware)
+    iron: paint('metal', 0x363c45),
+    // semantic: brass (cast-brass fountain spouts & finial)
+    brass: paint('metal', 0xc99c47),
+    // semantic: forged_metal (patinated copper conduit & pipes)
+    copper: paint('metal', 0x8d5a42),
+    // semantic: stone (planter bed soil)
+    soil: paint('plaster', 0x4a3728),
+    // semantic: fabric (layered courtyard shade-tree foliage)
+    foliageA: paint('thatch', 0x3d6e38),
+    foliageB: paint('thatch', 0x588a46),
+    foliageC: paint('thatch', 0x6d9c52),
     bloomA: 0xe68fa0,
     bloomB: 0xf0c965,
   };
@@ -1277,6 +1299,74 @@ export function build(idOrCtx = {}, maybeCtx) {
     ]),
   });
 
+  // Pure-data fluid sidecar metadata (dry closed-bottom stone basins; zero static fake-water voxels)
+  const fluidContainer = Object.freeze([
+    Object.freeze({
+      id: 'atrium_lower_pool',
+      shape: 'octagon',
+      center: Object.freeze([lx(fx + 0.5), ly(GRADE + 2), lz(fz + 0.5)]),
+      radiusM: +(13.2 * VS).toFixed(4),
+      depthM: +(6.0 * VS).toFixed(4),
+      closedBottom: true,
+      dryShell: true,
+    }),
+    Object.freeze({
+      id: 'atrium_upper_bowl',
+      shape: 'circle',
+      center: Object.freeze([lx(fx + 0.5), ly(GRADE + 16.5), lz(fz + 0.5)]),
+      radiusM: +(7.6 * VS).toFixed(4),
+      depthM: +(2.5 * VS).toFixed(4),
+      closedBottom: true,
+      dryShell: true,
+    }),
+    Object.freeze({
+      id: 'rear_aqueduct_trough',
+      shape: 'rect',
+      center: Object.freeze([lx(151.5), ly(GRADE + 9), lz(17.5)]),
+      sizeM: Object.freeze([+(10.0 * VS).toFixed(4), +(17.0 * VS).toFixed(4)]),
+      depthM: +(5.0 * VS).toFixed(4),
+      closedBottom: true,
+      dryShell: true,
+    }),
+  ]);
+  const fluidSource = Object.freeze([
+    Object.freeze({
+      id: 'fountain_crown_jet',
+      kind: 'jet',
+      position: Object.freeze([lx(fx + 0.5), ly(GRADE + 29.0), lz(fz + 0.5)]),
+      direction: Object.freeze([0, 1, 0]),
+      radiusM: 0.07,
+    }),
+    Object.freeze({
+      id: 'fountain_cascade_south',
+      kind: 'spout',
+      position: Object.freeze([lx(fx + 0.5), ly(GRADE + 18.0), lz(fz + 10.5)]),
+      direction: Object.freeze([0, -0.8, 0.6]),
+      radiusM: 0.12,
+    }),
+    Object.freeze({
+      id: 'fountain_cascade_north',
+      kind: 'spout',
+      position: Object.freeze([lx(fx + 0.5), ly(GRADE + 18.0), lz(fz - 9.5)]),
+      direction: Object.freeze([0, -0.8, -0.6]),
+      radiusM: 0.12,
+    }),
+    Object.freeze({
+      id: 'fountain_cascade_east',
+      kind: 'spout',
+      position: Object.freeze([lx(fx + 10.5), ly(GRADE + 18.0), lz(fz + 0.5)]),
+      direction: Object.freeze([0.6, -0.8, 0]),
+      radiusM: 0.12,
+    }),
+    Object.freeze({
+      id: 'fountain_cascade_west',
+      kind: 'spout',
+      position: Object.freeze([lx(fx - 9.5), ly(GRADE + 18.0), lz(fz + 0.5)]),
+      direction: Object.freeze([-0.6, -0.8, 0]),
+      radiusM: 0.12,
+    }),
+  ]);
+
   const h = finish(assetId, g, { ...ctx, lodLevel: lod, lodStep: lod >= 1 ? 2 : 1 }, {
     spec,
     facadePlan,
@@ -1287,6 +1377,8 @@ export function build(idOrCtx = {}, maybeCtx) {
     groundOffsetY: 0,
     glassPanes,
     waterLayout,
+    fluidContainer,
+    fluidSource,
   });
 
   for (let bi = 0; bi < h.object3D.buffers.length; bi += 1) {

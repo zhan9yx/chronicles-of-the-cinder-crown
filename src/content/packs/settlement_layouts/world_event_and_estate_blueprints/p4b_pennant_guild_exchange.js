@@ -17,8 +17,7 @@
  */
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const id = 'c9_blp_pennant_guild_exchange';
 export const entryId = id;
@@ -106,65 +105,30 @@ export const interiorMeta = Object.freeze({
   ]),
 });
 
-function makeMicroVariants(baseHex) {
-  const base = baseHex & 0xf8f8f8;
-  return [
-    base | 0x010101,
-    base | 0x030302,
-    base | 0x050504,
-    base | 0x070605,
-  ];
-}
-
-function stoneBand(baseHex, altHex = null) {
-  const pA = makeMicroVariants(baseHex);
-  const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.91));
-  return (x, y, z) => {
-    const bandY = Math.floor(y / 16);
-    const blk = Math.floor((x + (bandY & 1) * 10) / 20) + Math.floor(z / 20);
-    const pal = bandY % 5 === 0 ? pB : pA;
-    return pal[(bandY + blk) & 3];
-  };
-}
-
-function timberBand(baseHex) {
-  const pal = makeMicroVariants(baseHex);
-  return (x, y, z) => pal[(Math.floor(y / 14) + Math.floor(x / 18) + Math.floor(z / 18)) & 3];
-}
-
-function roofBand(baseHex, altHex = null) {
-  const pA = makeMicroVariants(baseHex);
-  const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.86));
-  return (x, y, z) => {
-    const course = Math.floor(y / 12);
-    const pal = course % 5 === 0 ? pB : pA;
-    return pal[(Math.floor(x / 18) + Math.floor(z / 16) + course) & 3];
-  };
-}
-
+// Per-voxel 1-cell (0.0625m) surface craft shaders aligned to docs/architecture_research/semantic_material_table.json
 function makePalette() {
   return {
-    plinth: stoneBand(0x57544f, 0x484540),
-    wainscot: stoneBand(0x7c756a, 0x6c655b),
-    quoin: stoneBand(0x9a9182, 0xaba190),
-    trim: stoneBand(0xd9ceb9, 0xc7bba4),
-    wall: stoneBand(0xd8cfc0, 0xc9bfb0),
-    wallAlt: stoneBand(0xc6bcab, 0xb5ab9a),
-    timber: timberBand(0x523724),
-    timberDark: timberBand(0x3b2618),
-    plank: timberBand(0x8a6140),
-    plankWear: timberBand(0x9f7754),
-    floor1: timberBand(0x7d5739),
-    floor2: timberBand(0x8c6443),
-    roof: roofBand(0x2f4763, 0x23364d),
-    roofAlt: roofBand(0x3c5673, 0x2b4057),
-    shutter: timberBand(0x2c4c5e),
-    brick: stoneBand(0x7f483b, 0x6b3b30),
-    cobble: stoneBand(0x6d675e, 0x5d584f),
-    cobbleWear: stoneBand(0x878074, 0x766f64),
-    iron: timberBand(0x3e4550),
-    brass: timberBand(0xd4a446),
-    waxRed: timberBand(0xa82830),
+    plinth: paint('ashlar', 0x57544f), // semantic: stone
+    wainscot: paint('ashlar', 0x7c756a), // semantic: stone
+    quoin: paint('ashlar', 0x9a9182), // semantic: stone
+    trim: paint('ashlar', 0xd9ceb9), // semantic: stone
+    wall: paint('plaster', 0xd8cfc0), // semantic: plaster
+    wallAlt: paint('plaster', 0xc6bcab), // semantic: plaster
+    timber: paint('timber', 0x523724), // semantic: timber
+    timberDark: paint('timber', 0x3b2618), // semantic: timber
+    plank: paint('timber', 0x8a6140), // semantic: timber
+    plankWear: paint('timber', 0x9f7754), // semantic: timber
+    floor1: paint('timber', 0x7d5739), // semantic: timber
+    floor2: paint('timber', 0x8c6443), // semantic: timber
+    roof: paint('tile', 0x2f4763), // semantic: tile
+    roofAlt: paint('tile', 0x3c5673), // semantic: tile
+    shutter: paint('timber', 0x2c4c5e), // semantic: timber
+    brick: paint('ashlar', 0x7f483b), // semantic: brick
+    cobble: paint('ashlar', 0x6d675e), // semantic: stone
+    cobbleWear: paint('ashlar', 0x878074), // semantic: stone
+    iron: paint('metal', 0x3e4550), // semantic: forged_metal
+    brass: paint('metal', 0xd4a446), // semantic: brass
+    waxRed: paint('silk', 0xa82830), // semantic: fabric
   };
 }
 

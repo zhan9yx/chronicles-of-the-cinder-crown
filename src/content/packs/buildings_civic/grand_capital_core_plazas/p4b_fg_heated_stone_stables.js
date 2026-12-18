@@ -1,4 +1,4 @@
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const id = 'c9_cap_fg_heated_stone_stables';
@@ -18,34 +18,52 @@ const FLOOR2 = 58;
 const PLATE = 104;
 
 const PAL = Object.freeze({
-  plinth: 0x3a404b,
-  plinthAlt: 0x2e343e,
-  socle: 0x525a68,
-  socleAlt: 0x454c59,
-  wall: 0x747e8c,
-  wallAlt: 0x646e7c,
-  quoin: 0x9ca4b0,
-  quoinAlt: 0x89929f,
-  trim: 0xb6bcc4,
-  trimAlt: 0xa2a9b2,
-  frostRidge: 0xcfdbe6,
-  timber: 0x3b2618,
-  larch: 0x563924,
-  plank: 0x785235,
-  floor1: 0x5c626d,
-  floor1Alt: 0x4e545e,
-  floor2: 0x6e4b30,
-  roof: 0x283444,
-  roofAlt: 0x1f2937,
-  shutter: 0x27404e,
-  hearthBrick: 0x7c3d2d,
-  hearthAlt: 0x622f22,
-  soot: 0x241e1d,
-  hay: 0xc5a24a,
-  hayAlt: 0xb08d38,
-  water: 0x3b7694,
-  iron: 0x2f353d,
-  brass: 0xc49542,
+  // semantic: stone (northern granite stable plinth)
+  plinth: paint('ashlar', 0x3a404b),
+  plinthAlt: paint('ashlar', 0x2e343e),
+  // semantic: ashlar (dressed granite socle & dry watering trough shell)
+  socle: paint('ashlar', 0x525a68),
+  socleAlt: paint('ashlar', 0x454c59),
+  // semantic: ashlar (insulated Frostgate stone stable walls)
+  wall: paint('ashlar', 0x747e8c),
+  wallAlt: paint('ashlar', 0x646e7c),
+  // semantic: ashlar (corner limestone quoins)
+  quoin: paint('ashlar', 0x9ca4b0),
+  quoinAlt: paint('ashlar', 0x89929f),
+  // semantic: stone (carved window sills & chimney crown)
+  trim: paint('ashlar', 0xb6bcc4),
+  trimAlt: paint('ashlar', 0xa2a9b2),
+  // semantic: plaster (winter frost roof ridge)
+  frostRidge: paint('plaster', 0xcfdbe6),
+  // semantic: timber (heavy dark oak stall posts & joists)
+  timber: paint('timber', 0x3b2618),
+  // semantic: timber (seasoned larch stall dividers)
+  larch: paint('timber', 0x563924),
+  // semantic: timber (stable manger & rack planking)
+  plank: paint('timber', 0x785235),
+  // semantic: stone (cobblestone stable hall floor)
+  floor1: paint('ashlar', 0x5c626d),
+  floor1Alt: paint('ashlar', 0x4e545e),
+  // semantic: timber (upper hayloft floorboards)
+  floor2: paint('timber', 0x6e4b30),
+  // semantic: tile (double-pitched Frostgate slate roof)
+  roof: paint('tile', 0x283444),
+  roofAlt: paint('tile', 0x1f2937),
+  // semantic: timber (painted stable shutters)
+  shutter: paint('timber', 0x27404e),
+  // semantic: ashlar (radiant hearth & flue brickwork)
+  hearthBrick: paint('ashlar', 0x7c3d2d),
+  hearthAlt: paint('ashlar', 0x622f22),
+  // semantic: stone (firebox soot stone)
+  soot: paint('ashlar', 0x241e1d),
+  // semantic: fabric (bundled golden stable hay)
+  hay: paint('thatch', 0xc5a24a),
+  hayAlt: paint('thatch', 0xb08d38),
+  // semantic: forged_metal (wrought-iron grilles & chimney cap)
+  iron: paint('metal', 0x2f353d),
+  // semantic: brass (cast-brass watering trough spout)
+  brass: paint('metal', 0xc49542),
+  // semantic: emissive_rune (glowing hearth embers & lanterns)
   ember: 0xff8a2b,
   lamp: 0xffd27a,
 });
@@ -418,10 +436,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   box(g, a - 8, GRADE + 1, 79, a - 7, GRADE + 20, 80, PAL.timber, 'timber');
   box(g, a - 8, GRADE + 16, 66, a - 2, GRADE + 17, 80, PAL.larch, 'timber');
   box(g, a - 8, GRADE + 10, 66, a - 6, GRADE + 11, 80, PAL.plank, 'wood_planks');
-  // East exterior heated stone watering trough
+  // East exterior heated stone watering trough (dry closed-bottom shell; zero static fake-water voxels)
   box(g, b + 2, GRADE + 1, 62, b + 12, GRADE + 10, 82, PAL.socle, 'dressed_stone');
   g.clearBox(b + 4, GRADE + 4, 64, b + 10, GRADE + 10, 80);
-  box(g, b + 4, GRADE + 4, 64, b + 10, GRADE + 8, 80, PAL.water, 'water');
+  box(g, b + 4, GRADE + 3, 64, b + 10, GRADE + 3, 80, PAL.socleAlt, 'dressed_stone');
   box(g, b + 1, GRADE + 11, 71, b + 4, GRADE + 12, 73, PAL.brass, 'polished_metal');
 
   // 7. Rear (-z) radiant masonry heat ducts & central projecting through-flue warm-wall chimney
@@ -636,11 +654,35 @@ export function build(idOrCtx = {}, maybeCtx) {
     ],
   };
 
+  // Pure-data fluid sidecar metadata for the dry closed-bottom east watering trough
+  const fluidContainer = Object.freeze([
+    Object.freeze({
+      id: 'east_heated_watering_trough',
+      shape: 'rect',
+      center: Object.freeze([lx(b + 7), ly(GRADE + 4), lz(72)]),
+      sizeM: Object.freeze([+(7 * VS).toFixed(4), +(17 * VS).toFixed(4)]),
+      depthM: +(6 * VS).toFixed(4),
+      closedBottom: true,
+      dryShell: true,
+    }),
+  ]);
+  const fluidSource = Object.freeze([
+    Object.freeze({
+      id: 'east_trough_brass_spout',
+      kind: 'spout',
+      position: Object.freeze([lx(b + 4), ly(GRADE + 11.5), lz(72)]),
+      direction: Object.freeze([0.7, -0.7, 0]),
+      radiusM: 0.06,
+    }),
+  ]);
+
   return finish(entryId, g, ctx, {
     interiorMeta,
     facadePlan,
     glassPanes: builtGlassPanes,
     clothParts,
+    fluidContainer,
+    fluidSource,
     groundOffsetY: 0,
   });
 }

@@ -18,6 +18,7 @@
  *   solstice banners & windbreak curtains (`clothParts`).
  */
 
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const id = 'c9_blp_pinebough_lantern_waystation';
@@ -144,7 +145,7 @@ export const spec = Object.freeze({
 
 function setVox(g, x, y, z, color, mat = 1) {
   if (x < 0 || x >= DIM_X || y < 0 || y >= DIM_Y || z < 0 || z >= DIM_Z) return;
-  g.set(x, y, z, color, mat);
+  g.set(x, y, z, typeof color === 'function' ? color(x, y, z) : color, mat);
 }
 
 function fillBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
@@ -230,41 +231,36 @@ export function build(idOrCtx = {}, maybeCtx) {
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
 
-  // Immediately evaluate paint(...) helpers to integer hex colors
-  const foundFn = paint('ashlar', 0x5f6772);
-  const plasterFn = paint('plaster', 0xe6dfd0);
-  const plankFn = paint('timber', 0xa6835c);
-  const roofFn = paint('tile', 0x3b4552);
-
+  // Per-voxel 1-cell (0.0625m) surface craft shaders aligned to docs/architecture_research/semantic_material_table.json
   const PAL = {
-    foundDark: 0x484e57,
-    foundMid: foundFn(6, 6, 6),
-    foundLight: 0x7b8490,
-    stoneTrim: 0x9aa3ad,
-    plasterWarm: plasterFn(6, 10, 6),
-    plasterMid: 0xd1c8b6,
-    timberDark: 0x4c3422,
-    timberMid: 0x6b4b32,
-    timberLight: 0x8c6747,
-    floorOakA: plankFn(6, 6, 6),
-    floorOakB: 0x896a48,
-    roofSlateA: roofFn(6, 6, 6),
-    roofSlateB: 0x4e5b6b,
-    snowBright: 0xf2f6fa,
-    snowShade: 0xd7e2ed,
-    pineDark: 0x264d2c,
-    pineMid: 0x356e3c,
-    hollyRed: 0xc93434,
-    copperDark: 0x7d3d26,
-    copperMid: 0xb8623d,
-    copperBright: 0xd98456,
-    brassGold: 0xdba948,
-    ironDark: 0x2a2f36,
-    lampAmber: 0xffe094,
-    emberGlow: 0xff7b2e,
-    bannerRed: 0x9c2828,
-    bannerGold: 0xe0b553,
-    hayGold: 0xc9a857,
+    foundDark: paint('ashlar', 0x484e57), // semantic: stone
+    foundMid: paint('ashlar', 0x5f6772), // semantic: stone
+    foundLight: paint('ashlar', 0x7b8490), // semantic: stone
+    stoneTrim: paint('ashlar', 0x9aa3ad), // semantic: stone
+    plasterWarm: paint('plaster', 0xe6dfd0), // semantic: plaster
+    plasterMid: paint('plaster', 0xd1c8b6), // semantic: plaster
+    timberDark: paint('timber', 0x4c3422), // semantic: timber
+    timberMid: paint('timber', 0x6b4b32), // semantic: timber
+    timberLight: paint('timber', 0x8c6747), // semantic: timber
+    floorOakA: paint('timber', 0xa6835c), // semantic: timber
+    floorOakB: paint('timber', 0x896a48), // semantic: timber
+    roofSlateA: paint('tile', 0x3b4552), // semantic: tile
+    roofSlateB: paint('tile', 0x4e5b6b), // semantic: tile
+    snowBright: paint('plaster', 0xf2f6fa), // semantic: snow
+    snowShade: paint('plaster', 0xd7e2ed), // semantic: snow
+    pineDark: paint('fur', 0x264d2c), // semantic: foliage
+    pineMid: paint('fur', 0x356e3c), // semantic: foliage
+    hollyRed: paint('silk', 0xc93434), // semantic: foliage
+    copperDark: paint('metal', 0x7d3d26), // semantic: brass
+    copperMid: paint('metal', 0xb8623d), // semantic: brass
+    copperBright: paint('metal', 0xd98456), // semantic: brass
+    brassGold: paint('metal', 0xdba948), // semantic: brass
+    ironDark: paint('metal', 0x2a2f36), // semantic: forged_metal
+    lampAmber: 0xffe094, // semantic: emissive_rune
+    emberGlow: 0xff7b2e, // semantic: emissive_rune
+    bannerRed: 0x9c2828, // semantic: fabric
+    bannerGold: 0xe0b553, // semantic: fabric
+    hayGold: paint('thatch', 0xc9a857), // semantic: tile
   };
 
   const rawPanes = [];
@@ -346,7 +342,32 @@ export function build(idOrCtx = {}, maybeCtx) {
     fillBox(g, hx1 - 1, FLOOR1_Y + 1, pz - 1, hx1 + 1, FLOOR2_Y - 2, pz + 1, PAL.timberDark);
   }
 
+  // Four-face ArchitecturalRelief frames, stepped piers & arched South Tea Hall portal
+  const frontFace = wallFrame(g, 'front', hz1);
+  const rearFace = wallFrame(g, 'rear', hz0);
+  const rightFace = wallFrame(g, 'right', hx1);
+
+  for (const px of [76, 112]) {
+    steppedPier(frontFace, { center: px, base: FLOOR1_Y + 1, spring: FLOOR2_Y - 4, half: 2, stone: PAL.foundLight, trim: PAL.stoneTrim });
+  }
+  for (const px of [40, 68, 114, 140]) {
+    steppedPier(rearFace, { center: px, base: FLOOR1_Y + 1, spring: FLOOR2_Y - 4, half: 2, stone: PAL.foundLight, trim: PAL.stoneTrim });
+  }
+  for (const pz of [46, 82]) {
+    steppedPier(rightFace, { center: pz, base: FLOOR1_Y + 1, spring: FLOOR2_Y - 4, half: 2, stone: PAL.foundLight, trim: PAL.stoneTrim });
+  }
+
   // Wide arched South Tea Hall doorway (x = 80..108, y = FLOOR1_Y + 1 .. FLOOR1_Y + 38)
+  archRing(frontFace, {
+    center: CX,
+    spring: FLOOR1_Y + 30,
+    radius: 14,
+    thickness: 3,
+    depth: 3,
+    stone: PAL.stoneTrim,
+    joint: PAL.foundMid,
+    key: PAL.timberDark,
+  });
   clearBox(g, 80, FLOOR1_Y + 1, hz1 - 4, 108, FLOOR1_Y + 30, hz1 + 2);
   for (let dx = -14; dx <= 14; dx += 1) {
     const h = Math.round(Math.sqrt(Math.max(0, 196 - dx * dx)) * 0.6);
@@ -747,6 +768,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   clearBox(g, 80, FLOOR1_Y + 1, hz1 - 4, 108, FLOOR1_Y + 30, hz1 + 2);
   clearBox(g, 44, FLOOR1_Y + 1, hz0 - 2, 64, FLOOR1_Y + 34, hz0 + 4);
   g.pruneFloatingVoxels({ policy: 'ground' });
+  ctx.inspectGrid?.(g, 'root');
 
   const occ = computeOccupiedBounds(g);
   const toLocal = (gx, gy, gz) =>

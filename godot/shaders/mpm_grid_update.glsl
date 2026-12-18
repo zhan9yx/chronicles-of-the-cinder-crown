@@ -3,31 +3,61 @@
 
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
-const float FP_SCALE = 10000.0;
-const float INV_FP_SCALE = 0.0001;
-const float PI = 3.14159265359;
-const float TWO_PI = 6.28318530718;
+// Diagnostic flag bitmask (Frozen M2 Contract)
+const uint FLAG_OK = 0u;
+const uint FLAG_DENSITY_OVERFLOW_SUBDIVIDE = 1u << 0;
+const uint FLAG_VELOCITY_CFL_REJECT = 1u << 1;
+const uint FLAG_CAPACITY_EXCEEDED = 1u << 2;
+const uint FLAG_NAN_REJECT = 1u << 3;
 
-layout(set = 0, binding = 0, std140) uniform SimParams {
-    vec4 domain_min_dx;
-    vec4 domain_size_invdx;
-    vec4 sim_params;
-    vec4 rest_params;
-    uvec4 counts;
-    vec4 source_pos_rate;
-    vec4 source_vel_radius;
-    vec4 wheel_center_radius;
-    vec4 wheel_state;
-    vec4 wheel_blade_dims;
-    vec4 bucket_pos_radius;
-    vec4 bucket_vel_height;
-    vec4 bucket_axis_wall;
-    vec4 bucket_angvel_pad;
-    vec4 magic_origin_radius;
-    vec4 magic_vel_active;
-    vec4 trough_min;
-    vec4 trough_max;
+// Collider shape types
+const uint SHAPE_THIN_SHELL_PLANE = 0u;
+const uint SHAPE_BOX = 1u;
+const uint SHAPE_SPHERE = 2u;
+const uint SHAPE_HOLLOW_CYLINDER = 3u;
+const uint SHAPE_BOUNDARY_CROSSING_PLANE = 4u;
+
+// Shared 192-byte (12 x 16B) std140 UBO
+layout(set = 0, binding = 0, std140) uniform MpmSimParams {
+    vec4  domain_origin_dx;          // xyz = world origin (m), w = cell_size_m
+    vec4  step_phys;                 // x = substep_dt_s, y = inv_cell_size_m, z = gravity_y_m_s2, w = cfl_max
+    vec4  fluid_eos;                 // x = rest_density_kg_m3, y = bulk_modulus_pa, z = gamma_eos, w = viscosity_pa_s
+    vec4  particle_si;               // x = particle_mass_kg, y = particle_volume_m3, z = max_density_ratio, w = fp_scale
+    uvec4 epoch_tick;                // x = epochLo, y = epochHi, z = tickLo, w = tickHi
+    uvec4 step_meta;                 // x = seq, y = substep, z = inject_target_substep, w = active_tile_count
+    uvec4 counts;                    // x = particle_capacity, y = active_particle_count, z = collider_count, w = boundary_record_count
+    uvec4 tile_layout;               // x = tile_interior_dim, y = halo_cells, z = tile_dim_with_halo, w = cells_per_tile
+    uvec4 spawn_and_collider_range;  // x = spawn_range_start, y = spawn_range_count, z = collider_range_start, w = collider_range_count
+    uvec4 reduce_meta;               // x = output_record_capacity, y = total_grid_cells, z = flags_init, w = unit_code (1u = SI)
+    vec4  solver_limits;             // x = max_fp_abs, y = min_j_ratio, z = max_j_ratio, w = wall_friction
+    vec4  domain_extent_pad;         // xyz = domain_size_m, w = boundary_margin_cells
 } u_sim;
+
+// Tile descriptor (64 bytes = 4 x 16B)
+struct TileDescriptor {
+    ivec4 origin_cell_and_id;  // xyz = tile_origin_cell, w = int(tile_id)
+    uvec4 dims_and_halo;       // x = interior_dim, y = halo_cells, z = dim_with_halo, w = grid_cell_offset
+    uvec4 particle_and_spawn;  // x = particle_range_start, y = particle_range_count, z = spawn_range_start, w = spawn_range_count
+    uvec4 collider_and_flags;  // x = collider_range_start, y = collider_range_count, z = neighbor_mask, w = tile_flags
+};
+
+// Collider descriptor (96 bytes = 6 x 16B, strictly uvec4 for IDs)
+struct ColliderDesc {
+    uvec4 body_key_and_meta;   // x = bodyKeyLo, y = bodyKeyHi, z = boundaryId, w = record_slot
+    uvec4 shape_and_flags;     // x = shape_type, y = collider_flags, z = pad0, w = pad1
+    vec4  center_radius;       // xyz = world center/origin (m), w = radius (m)
+    vec4  half_extents_thick;  // xyz = half-extents or unit normal, w = shell half-thickness (m)
+    vec4  vel_friction;        // xyz = linear velocity (m/s), w = tangential friction [0..1]
+    vec4  angvel_restitution;  // xyz = angular velocity (rad/s), w = restitution [0..1]
+};
+
+// Per-body / per-boundary fixed-point impulse accumulator (64 bytes = 4 x 16B)
+struct BodyImpulseAccum {
+    uvec4 key_and_flags;   // x = bodyKeyLo, y = bodyKeyHi, z = boundaryId, w = flags
+    ivec4 impulse_and_cnt; // x = impulseX_fp, y = impulseY_fp, z = impulseZ_fp, w = contact_count
+    ivec4 ang_and_mass;    // x = angImpulseX_fp, y = angImpulseY_fp, z = angImpulseZ_fp, w = crossedMass_fp
+    ivec4 contact_energy;  // x = contactSumX_fp, y = contactSumY_fp, z = contactSumZ_fp, w = energy_fp
+};
 
 layout(set = 0, binding = 1, std430) buffer GridFixed {
     int data[];
@@ -37,241 +67,223 @@ layout(set = 0, binding = 2, std430) buffer GridFloat {
     vec4 data[];
 } b_grid_float;
 
-// 0 = air, 1 = static solid (cliff, channel walls, stone trough), 2 = sluice gate
-layout(set = 0, binding = 3, std430) readonly buffer SolidOccupancy {
-    uint solid[];
-} b_solid;
+layout(set = 0, binding = 3, std430) readonly buffer TileBuffer {
+    TileDescriptor tiles[];
+} b_tiles;
 
-layout(set = 0, binding = 4, std430) buffer TorqueReadback {
-    int wheel_torque_z_fp;
-    int wheel_impact_count;
-    int bucket_particle_count;
-    int trough_particle_count;
-    int active_particle_count;
-    int overflow_count;
-    int pad0;
-    int pad1;
-} b_readback;
+layout(set = 0, binding = 4, std430) readonly buffer ColliderBuffer {
+    ColliderDesc colliders[];
+} b_colliders;
 
-bool is_cell_solid(ivec3 c, int dim, uint sluice_open) {
-    if (c.x < 0 || c.x >= dim || c.y < 0 || c.y >= dim || c.z < 0 || c.z >= dim) {
-        return true;
-    }
-    uint idx = uint((c.z * dim + c.y) * dim + c.x);
-    uint v = b_solid.solid[idx];
-    if (v == 1u) {
-        return true;
-    }
-    if (v == 2u && sluice_open == 0u) {
-        return true;
-    }
-    return false;
-}
+layout(set = 0, binding = 5, std430) buffer BodyAccumBuffer {
+    BodyImpulseAccum items[];
+} b_body_accum;
 
-vec3 estimate_solid_normal(ivec3 c, int dim, uint sluice_open) {
-    float nx = float(is_cell_solid(c + ivec3(-1, 0, 0), dim, sluice_open)) -
-               float(is_cell_solid(c + ivec3(1, 0, 0), dim, sluice_open));
-    float ny = float(is_cell_solid(c + ivec3(0, -1, 0), dim, sluice_open)) -
-               float(is_cell_solid(c + ivec3(0, 1, 0), dim, sluice_open));
-    float nz = float(is_cell_solid(c + ivec3(0, 0, -1), dim, sluice_open)) -
-               float(is_cell_solid(c + ivec3(0, 0, 1), dim, sluice_open));
-    vec3 n = vec3(nx, ny, nz);
-    float len_n = length(n);
-    if (len_n < 1e-4) {
-        return vec3(0.0, 1.0, 0.0);
-    }
-    return n / len_n;
-}
+layout(set = 0, binding = 6, std430) buffer DiagnosticsBuffer {
+    uint flags;
+    uint density_overflow_count;
+    uint cfl_reject_count;
+    uint capacity_reject_count;
+    uint nan_reject_count;
+    uint active_particle_count;
+    uint tile_crossing_count;
+    int  max_speed_fp;
+} b_diag;
 
-void build_basis_from_up(vec3 up_axis, out vec3 right_axis, out vec3 fwd_axis) {
-    vec3 ref = (abs(up_axis.y) < 0.99) ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-    right_axis = normalize(cross(ref, up_axis));
-    fwd_axis = cross(up_axis, right_axis);
-}
-
-void collide_bucket_sdf(vec3 pos_w, float dx, inout vec3 vel) {
-    if (u_sim.bucket_angvel_pad.w < 0.5) {
+void accumulate_body_impulse(
+    uint record_slot,
+    uvec3 body_key_boundary,
+    vec3 contact_pos_m,
+    vec3 j_body_ns,
+    vec3 ang_j_body_nms,
+    float energy_j,
+    float fp_scale,
+    float max_fp_abs
+) {
+    if (record_slot >= u_sim.counts.w) {
+        atomicOr(b_diag.flags, FLAG_CAPACITY_EXCEEDED);
+        atomicAdd(b_diag.capacity_reject_count, 1u);
         return;
     }
 
-    vec3 b_pos = u_sim.bucket_pos_radius.xyz;
-    float r_in = u_sim.bucket_pos_radius.w;
-    vec3 b_vel = u_sim.bucket_vel_height.xyz;
-    float height = u_sim.bucket_vel_height.w;
-    vec3 up_axis = normalize(u_sim.bucket_axis_wall.xyz);
-    float wall = u_sim.bucket_axis_wall.w;
-    vec3 b_angvel = u_sim.bucket_angvel_pad.xyz;
-    float r_out = r_in + wall;
+    vec3 j_scaled = j_body_ns * fp_scale;
+    vec3 a_scaled = ang_j_body_nms * fp_scale;
+    vec3 c_scaled = contact_pos_m * fp_scale;
+    float e_scaled = energy_j * fp_scale;
 
-    vec3 rel = pos_w - b_pos;
-    // Quick bounding sphere reject
-    float bound_r = max(r_out, height) + dx * 2.0;
-    if (dot(rel, rel) > bound_r * bound_r) {
+    if (any(isnan(j_scaled)) || any(isinf(j_scaled)) ||
+        any(isnan(a_scaled)) || any(isinf(a_scaled)) ||
+        isnan(e_scaled) || isinf(e_scaled)) {
+        atomicOr(b_diag.flags, FLAG_NAN_REJECT);
+        atomicOr(b_body_accum.items[record_slot].key_and_flags.w, FLAG_NAN_REJECT);
+        atomicAdd(b_diag.nan_reject_count, 1u);
         return;
     }
 
-    vec3 right_axis;
-    vec3 fwd_axis;
-    build_basis_from_up(up_axis, right_axis, fwd_axis);
-
-    float lx = dot(rel, right_axis);
-    float ly = dot(rel, up_axis);
-    float lz = dot(rel, fwd_axis);
-    float radial = sqrt(lx * lx + lz * lz);
-
-    float margin = dx * 0.65;
-    bool hit = false;
-    vec3 normal_local = vec3(0.0, 1.0, 0.0);
-
-    // Bottom disk solid: ly in [-wall - margin, margin] and radial <= r_out + margin
-    if (ly >= -wall - margin && ly <= margin && radial <= r_out + margin) {
-        hit = true;
-        normal_local = (ly >= -0.5 * wall) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, -1.0, 0.0);
+    if (max(max(abs(j_scaled.x), abs(j_scaled.y)), abs(j_scaled.z)) > max_fp_abs ||
+        max(max(abs(a_scaled.x), abs(a_scaled.y)), abs(a_scaled.z)) > max_fp_abs) {
+        atomicOr(b_diag.flags, FLAG_VELOCITY_CFL_REJECT);
+        atomicOr(b_body_accum.items[record_slot].key_and_flags.w, FLAG_VELOCITY_CFL_REJECT);
+        atomicAdd(b_diag.cfl_reject_count, 1u);
+        return;
     }
 
-    // Hollow cylindrical wall: ly in [0, height] and radial in [r_in - margin, r_out + margin]
-    if (!hit && ly >= -margin && ly <= height + margin) {
-        if (radial >= r_in - margin && radial <= r_out + margin) {
-            hit = true;
-            vec2 r_dir = (radial > 1e-4) ? vec2(lx, lz) / radial : vec2(1.0, 0.0);
-            float mid_r = 0.5 * (r_in + r_out);
-            if (radial < mid_r) {
-                normal_local = vec3(-r_dir.x, 0.0, -r_dir.y);
-            } else {
-                normal_local = vec3(r_dir.x, 0.0, r_dir.y);
+    // Ensure key metadata is stamped (idempotent for same collider/body)
+    b_body_accum.items[record_slot].key_and_flags.x = body_key_boundary.x;
+    b_body_accum.items[record_slot].key_and_flags.y = body_key_boundary.y;
+    b_body_accum.items[record_slot].key_and_flags.z = body_key_boundary.z;
+
+    atomicAdd(b_body_accum.items[record_slot].impulse_and_cnt.x, int(round(j_scaled.x)));
+    atomicAdd(b_body_accum.items[record_slot].impulse_and_cnt.y, int(round(j_scaled.y)));
+    atomicAdd(b_body_accum.items[record_slot].impulse_and_cnt.z, int(round(j_scaled.z)));
+    atomicAdd(b_body_accum.items[record_slot].impulse_and_cnt.w, 1);
+
+    atomicAdd(b_body_accum.items[record_slot].ang_and_mass.x, int(round(a_scaled.x)));
+    atomicAdd(b_body_accum.items[record_slot].ang_and_mass.y, int(round(a_scaled.y)));
+    atomicAdd(b_body_accum.items[record_slot].ang_and_mass.z, int(round(a_scaled.z)));
+
+    atomicAdd(b_body_accum.items[record_slot].contact_energy.x, int(round(clamp(c_scaled.x, -max_fp_abs, max_fp_abs))));
+    atomicAdd(b_body_accum.items[record_slot].contact_energy.y, int(round(clamp(c_scaled.y, -max_fp_abs, max_fp_abs))));
+    atomicAdd(b_body_accum.items[record_slot].contact_energy.z, int(round(clamp(c_scaled.z, -max_fp_abs, max_fp_abs))));
+    atomicAdd(b_body_accum.items[record_slot].contact_energy.w, int(round(clamp(e_scaled, 0.0, max_fp_abs))));
+}
+
+void accumulate_crossed_mass(
+    uint record_slot,
+    uvec3 body_key_boundary,
+    vec3 contact_pos_m,
+    float crossed_mass_kg,
+    float fp_scale,
+    float max_fp_abs
+) {
+    if (record_slot >= u_sim.counts.w) {
+        atomicOr(b_diag.flags, FLAG_CAPACITY_EXCEEDED);
+        atomicAdd(b_diag.capacity_reject_count, 1u);
+        return;
+    }
+
+    float m_scaled = crossed_mass_kg * fp_scale;
+    if (isnan(m_scaled) || isinf(m_scaled)) {
+        atomicOr(b_diag.flags, FLAG_NAN_REJECT);
+        atomicOr(b_body_accum.items[record_slot].key_and_flags.w, FLAG_NAN_REJECT);
+        atomicAdd(b_diag.nan_reject_count, 1u);
+        return;
+    }
+    if (abs(m_scaled) > max_fp_abs) {
+        atomicOr(b_diag.flags, FLAG_DENSITY_OVERFLOW_SUBDIVIDE);
+        atomicOr(b_body_accum.items[record_slot].key_and_flags.w, FLAG_DENSITY_OVERFLOW_SUBDIVIDE);
+        atomicAdd(b_diag.density_overflow_count, 1u);
+        return;
+    }
+
+    b_body_accum.items[record_slot].key_and_flags.x = body_key_boundary.x;
+    b_body_accum.items[record_slot].key_and_flags.y = body_key_boundary.y;
+    b_body_accum.items[record_slot].key_and_flags.z = body_key_boundary.z;
+
+    atomicAdd(b_body_accum.items[record_slot].ang_and_mass.w, int(round(m_scaled)));
+    atomicAdd(b_body_accum.items[record_slot].impulse_and_cnt.w, 1);
+
+    vec3 c_scaled = contact_pos_m * fp_scale;
+    atomicAdd(b_body_accum.items[record_slot].contact_energy.x, int(round(clamp(c_scaled.x, -max_fp_abs, max_fp_abs))));
+    atomicAdd(b_body_accum.items[record_slot].contact_energy.y, int(round(clamp(c_scaled.y, -max_fp_abs, max_fp_abs))));
+    atomicAdd(b_body_accum.items[record_slot].contact_energy.z, int(round(clamp(c_scaled.z, -max_fp_abs, max_fp_abs))));
+}
+
+bool evaluate_collider_sdf(ColliderDesc col, vec3 pos_w, float margin, out float sdf_m, out vec3 normal_w) {
+    uint shape = col.shape_and_flags.x;
+    vec3 center = col.center_radius.xyz;
+    float radius = col.center_radius.w;
+    vec3 rel = pos_w - center;
+    sdf_m = 1e6;
+    normal_w = vec3(0.0, 1.0, 0.0);
+
+    if (shape == SHAPE_THIN_SHELL_PLANE) {
+        vec3 n = col.half_extents_thick.xyz;
+        float n_len = length(n);
+        if (n_len < 1e-6) {
+            return false;
+        }
+        n /= n_len;
+        float half_t = max(col.half_extents_thick.w, 0.0);
+        float signed_d = dot(rel, n);
+        // Optional radial extent bound if radius > 0
+        if (radius > 0.0) {
+            vec3 tan_rel = rel - signed_d * n;
+            if (length(tan_rel) > radius + margin) {
+                return false;
             }
-            if (ly > height - margin * 0.5 && radial > r_in && radial < r_out) {
-                normal_local = vec3(0.0, 1.0, 0.0);
-            }
         }
-    }
-
-    if (hit) {
-        vec3 n_w = normalize(
-            normal_local.x * right_axis +
-            normal_local.y * up_axis +
-            normal_local.z * fwd_axis
-        );
-        vec3 v_surf = b_vel + cross(b_angvel, rel);
-        vec3 v_rel = vel - v_surf;
-        float vn = dot(v_rel, n_w);
-        if (vn < 0.0) {
-            vec3 v_tan = v_rel - vn * n_w;
-            // Slight wall friction so water rides smoothly with moving bucket
-            vel = v_surf + v_tan * 0.92;
-        }
-    }
-}
-
-void collide_waterwheel_obb(vec3 pos_w, float mass, float dx, float dt, inout vec3 vel) {
-    vec3 w_center = u_sim.wheel_center_radius.xyz;
-    float w_outer_r = u_sim.wheel_center_radius.w;
-    float w_angle = u_sim.wheel_state.x;
-    float w_omega = u_sim.wheel_state.y;
-    float w_half_z = u_sim.wheel_state.z;
-    float w_hub_r = u_sim.wheel_state.w;
-
-    int blade_count = int(u_sim.wheel_blade_dims.x);
-    float blade_half_t = u_sim.wheel_blade_dims.y;
-    float blade_inner_r = u_sim.wheel_blade_dims.z;
-    float blade_outer_r = u_sim.wheel_blade_dims.w;
-
-    vec3 rel = pos_w - w_center;
-    float margin = dx * 0.75;
-    if (abs(rel.z) > w_half_z + margin) {
-        return;
-    }
-    float r_xy = length(rel.xy);
-    if (r_xy > w_outer_r + margin) {
-        return;
-    }
-
-    // Check central hub cylinder collision
-    if (r_xy <= w_hub_r + margin) {
-        vec2 n_xy = (r_xy > 1e-4) ? (rel.xy / r_xy) : vec2(0.0, 1.0);
-        vec3 n_w = vec3(n_xy.x, n_xy.y, 0.0);
-        vec3 v_hub = cross(vec3(0.0, 0.0, w_omega), rel);
-        vec3 v_rel = vel - v_hub;
-        float vn = dot(v_rel, n_w);
-        if (vn < 0.0) {
-            vel = v_hub + (v_rel - vn * n_w) * 0.9;
-        }
-        return;
-    }
-
-    // Rotate relative XY into wheel local frame (-w_angle)
-    float ca = cos(-w_angle);
-    float sa = sin(-w_angle);
-    vec2 p_rot = vec2(ca * rel.x - sa * rel.y, sa * rel.x + ca * rel.y);
-
-    // Find nearest radial blade index out of 8 blades
-    float theta = atan(p_rot.y, p_rot.x);
-    if (theta < 0.0) {
-        theta += TWO_PI;
-    }
-    float sector = TWO_PI / max(float(blade_count), 1.0);
-    float blade_idx = floor((theta + 0.5 * sector) / sector);
-    float blade_angle = blade_idx * sector;
-
-    // Transform into individual blade OBB frame (x along blade length, y perpendicular to blade face)
-    float cb = cos(-blade_angle);
-    float sb = sin(-blade_angle);
-    vec2 p_blade = vec2(cb * p_rot.x - sb * p_rot.y, sb * p_rot.x + cb * p_rot.y);
-
-    float half_len = 0.5 * (blade_outer_r - blade_inner_r);
-    float mid_r = 0.5 * (blade_outer_r + blade_inner_r);
-    float dx_b = abs(p_blade.x - mid_r) - half_len;
-    float dy_b = abs(p_blade.y) - blade_half_t;
-    float dz_b = abs(rel.z) - w_half_z;
-
-    float sdf = max(max(dx_b, dy_b), dz_b);
-    if (sdf <= margin) {
-        // Primary contact normal is perpendicular to the blade paddle face
-        vec2 n_blade_2d;
-        if (dy_b >= dx_b) {
-            n_blade_2d = vec2(0.0, (p_blade.y >= 0.0) ? 1.0 : -1.0);
+        if (half_t > 0.0) {
+            sdf_m = abs(signed_d) - half_t;
+            normal_w = (signed_d >= 0.0) ? n : -n;
         } else {
-            n_blade_2d = vec2((p_blade.x >= mid_r) ? 1.0 : -1.0, 0.0);
+            // Half-space solid on negative side of plane
+            sdf_m = signed_d;
+            normal_w = n;
         }
-
-        // Rotate blade normal back to world space (+blade_angle + w_angle)
-        float total_ang = w_angle + blade_angle;
-        float ct = cos(total_ang);
-        float st = sin(total_ang);
-        vec3 n_w = normalize(vec3(
-            ct * n_blade_2d.x - st * n_blade_2d.y,
-            st * n_blade_2d.x + ct * n_blade_2d.y,
-            0.0
-        ));
-
-        vec3 v_blade = cross(vec3(0.0, 0.0, w_omega), rel);
-        vec3 v_rel = vel - v_blade;
-        float vn = dot(v_rel, n_w);
-
-        if (vn < 0.0) {
-            // Fluid transfers momentum to the wooden paddle
-            float impulse_mag = -mass * vn;
-            vec3 impulse_on_blade = impulse_mag * (-n_w);
-            // Torque = r x F = r x (J / dt)
-            float inv_dt = 1.0 / max(dt, 1e-4);
-            float tau_z = (rel.x * impulse_on_blade.y - rel.y * impulse_on_blade.x) * inv_dt;
-            tau_z = clamp(tau_z, -120.0, 120.0);
-
-            int tau_fp = int(round(tau_z * FP_SCALE));
-            atomicAdd(b_readback.wheel_torque_z_fp, tau_fp);
-            atomicAdd(b_readback.wheel_impact_count, 1);
-
-            // Bounce/slide fluid velocity off blade surface
-            vec3 v_tan = v_rel - vn * n_w;
-            vel = v_blade + v_tan * 0.85;
-        }
+        return (sdf_m <= margin);
     }
+
+    if (shape == SHAPE_BOX) {
+        vec3 he = col.half_extents_thick.xyz;
+        vec3 q = abs(rel) - he;
+        float outside_d = length(max(q, vec3(0.0)));
+        float inside_d = min(max(q.x, max(q.y, q.z)), 0.0);
+        sdf_m = outside_d + inside_d;
+        if (sdf_m > margin) {
+            return false;
+        }
+        if (q.x >= q.y && q.x >= q.z) {
+            normal_w = vec3((rel.x >= 0.0) ? 1.0 : -1.0, 0.0, 0.0);
+        } else if (q.y >= q.x && q.y >= q.z) {
+            normal_w = vec3(0.0, (rel.y >= 0.0) ? 1.0 : -1.0, 0.0);
+        } else {
+            normal_w = vec3(0.0, 0.0, (rel.z >= 0.0) ? 1.0 : -1.0);
+        }
+        return true;
+    }
+
+    if (shape == SHAPE_SPHERE) {
+        float r_len = length(rel);
+        sdf_m = r_len - radius;
+        if (sdf_m > margin) {
+            return false;
+        }
+        normal_w = (r_len > 1e-6) ? (rel / r_len) : vec3(0.0, 1.0, 0.0);
+        return true;
+    }
+
+    if (shape == SHAPE_HOLLOW_CYLINDER) {
+        float r_in = radius;
+        float height = col.half_extents_thick.x;
+        float wall = max(col.half_extents_thick.y, 1e-4);
+        float r_out = r_in + wall;
+        float ly = rel.y;
+        float radial = length(rel.xz);
+
+        // Bottom disk
+        if (ly >= -wall - margin && ly <= margin && radial <= r_out + margin) {
+            sdf_m = ly;
+            normal_w = (ly >= -0.5 * wall) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, -1.0, 0.0);
+            return true;
+        }
+        // Cylindrical shell wall
+        if (ly >= -margin && ly <= height + margin && radial >= r_in - margin && radial <= r_out + margin) {
+            vec2 r_dir = (radial > 1e-5) ? (rel.xz / radial) : vec2(1.0, 0.0);
+            float mid_r = 0.5 * (r_in + r_out);
+            sdf_m = abs(radial - mid_r) - 0.5 * wall;
+            normal_w = (radial < mid_r) ? vec3(-r_dir.x, 0.0, -r_dir.y) : vec3(r_dir.x, 0.0, r_dir.y);
+            return true;
+        }
+        return false;
+    }
+
+    return false;
 }
 
 void main() {
     uint idx = gl_GlobalInvocationID.x;
-    int dim = int(u_sim.counts.y);
-    uint total_cells = uint(dim * dim * dim);
+    uint total_cells = u_sim.reduce_meta.y;
     if (idx >= total_cells) {
         return;
     }
@@ -283,65 +295,133 @@ void main() {
         return;
     }
 
-    float mass = float(m_fp) * INV_FP_SCALE;
-    vec3 momentum = vec3(
+    float fp_scale = max(u_sim.particle_si.w, 1.0);
+    float inv_fp_scale = 1.0 / fp_scale;
+    float max_fp_abs = u_sim.solver_limits.x;
+
+    float mass_kg = float(m_fp) * inv_fp_scale;
+    vec3 momentum_ns = vec3(
         float(b_grid_fixed.data[base + 1u]),
         float(b_grid_fixed.data[base + 2u]),
         float(b_grid_fixed.data[base + 3u])
-    ) * INV_FP_SCALE;
+    ) * inv_fp_scale;
 
-    vec3 vel = momentum / max(mass, 1e-6);
+    vec3 vel = momentum_ns / max(mass_kg, 1e-9);
 
-    float dt = u_sim.sim_params.x;
-    float gravity_y = u_sim.sim_params.y;
-    float dx = u_sim.domain_min_dx.w;
-    vec3 domain_min = u_sim.domain_min_dx.xyz;
-    uint sluice_open = u_sim.counts.z;
+    float dt = u_sim.step_phys.x;
+    float dx = u_sim.domain_origin_dx.w;
+    float gravity_y = u_sim.step_phys.z;
+    float cfl_max = u_sim.step_phys.w;
+    vec3 domain_origin = u_sim.domain_origin_dx.xyz;
 
-    // Decode 3D grid coordinate
-    int gx = int(idx % uint(dim));
-    int gy = int((idx / uint(dim)) % uint(dim));
-    int gz = int(idx / uint(dim * dim));
-    ivec3 cell = ivec3(gx, gy, gz);
-    vec3 pos_w = domain_min + (vec3(cell) + vec3(0.5)) * dx;
+    // Decode tile and 3D world cell coordinate
+    uint cells_per_tile = max(u_sim.tile_layout.w, 1u);
+    uint tile_slot = idx / cells_per_tile;
+    uint local_idx = idx % cells_per_tile;
+    if (tile_slot >= u_sim.step_meta.w) {
+        b_grid_float.data[idx] = vec4(0.0);
+        return;
+    }
 
-    // Gravity integration
+    TileDescriptor td = b_tiles.tiles[tile_slot];
+    uint dim_halo = max(td.dims_and_halo.z, 1u);
+    int halo = int(td.dims_and_halo.y);
+
+    int lx = int(local_idx % dim_halo);
+    int ly = int((local_idx / dim_halo) % dim_halo);
+    int lz = int(local_idx / (dim_halo * dim_halo));
+
+    ivec3 global_cell = td.origin_cell_and_id.xyz + ivec3(lx - halo, ly - halo, lz - halo);
+    vec3 pos_w = domain_origin + (vec3(global_cell) + vec3(0.5)) * dx;
+
+    // Gravity integration (SI m/s^2)
     vel.y += gravity_y * dt;
 
-    // Domain boundary slip/clamp (2-cell safety margin)
-    const int BOUND = 2;
-    if (gx < BOUND && vel.x < 0.0) vel.x = 0.0;
-    if (gx >= dim - BOUND && vel.x > 0.0) vel.x = 0.0;
-    if (gy < BOUND && vel.y < 0.0) {
-        vel.y = 0.0;
-        vel.xz *= 0.94;
+    // Evaluate tile-scoped collider range (fallback to global collider range if tile count == 0)
+    uint col_start = td.collider_and_flags.x;
+    uint col_count = td.collider_and_flags.y;
+    if (col_count == 0u) {
+        col_start = u_sim.spawn_and_collider_range.z;
+        col_count = u_sim.spawn_and_collider_range.w;
     }
-    if (gy >= dim - BOUND && vel.y > 0.0) vel.y = 0.0;
-    if (gz < BOUND && vel.z < 0.0) vel.z = 0.0;
-    if (gz >= dim - BOUND && vel.z > 0.0) vel.z = 0.0;
+    uint max_colliders = u_sim.counts.z;
+    float margin = dx * 0.55;
 
-    // Static voxel solid occupancy collision (cliff, sluice channel, stone trough, sluice gate)
-    if (is_cell_solid(cell, dim, sluice_open)) {
-        vec3 n = estimate_solid_normal(cell, dim, sluice_open);
-        float vn = dot(vel, n);
-        if (vn < 0.0) {
-            vel -= vn * n;
+    for (uint c = 0u; c < col_count; c++) {
+        uint c_idx = col_start + c;
+        if (c_idx >= max_colliders) {
+            atomicOr(b_diag.flags, FLAG_CAPACITY_EXCEEDED);
+            atomicAdd(b_diag.capacity_reject_count, 1u);
+            break;
         }
-        vel *= 0.88;
+
+        ColliderDesc col = b_colliders.colliders[c_idx];
+        uint shape = col.shape_and_flags.x;
+        uvec3 key_bnd = col.body_key_and_meta.xyz;
+        uint rec_slot = col.body_key_and_meta.w;
+
+        if (shape == SHAPE_BOUNDARY_CROSSING_PLANE) {
+            vec3 n = col.half_extents_thick.xyz;
+            float n_len = length(n);
+            if (n_len > 1e-6) {
+                n /= n_len;
+                vec3 rel = pos_w - col.center_radius.xyz;
+                float signed_d = dot(rel, n);
+                float vn_cross = dot(vel, n);
+                if (abs(signed_d) <= 0.5 * dx && vn_cross > 0.0) {
+                    float flux_frac = clamp((vn_cross * dt) / max(dx, 1e-5), 0.0, 1.0);
+                    accumulate_crossed_mass(rec_slot, key_bnd, pos_w, mass_kg * flux_frac, fp_scale, max_fp_abs);
+                }
+            }
+            continue;
+        }
+
+        float sdf_m;
+        vec3 n_w;
+        if (evaluate_collider_sdf(col, pos_w, margin, sdf_m, n_w)) {
+            vec3 r = pos_w - col.center_radius.xyz;
+            vec3 v_surf = col.vel_friction.xyz + cross(col.angvel_restitution.xyz, r);
+            vec3 v_rel = vel - v_surf;
+            float vn = dot(v_rel, n_w);
+
+            if (vn < 0.0) {
+                vec3 vel_before = vel;
+                float restitution = clamp(col.angvel_restitution.w, 0.0, 1.0);
+                float friction = clamp(col.vel_friction.w, 0.0, 1.0);
+
+                vec3 v_tan = v_rel - vn * n_w;
+                vec3 v_rel_after = (-restitution * vn) * n_w + v_tan * (1.0 - friction);
+                vel = v_surf + v_rel_after;
+
+                // Exact equal-and-opposite impulse transfer:
+                // J_fluid = m * (v_after - v_before), J_body = -J_fluid
+                vec3 j_fluid = mass_kg * (vel - vel_before);
+                vec3 j_body = -j_fluid;
+                vec3 ang_j_body = cross(r, j_body);
+                float d_energy = 0.5 * mass_kg * max(dot(vel_before, vel_before) - dot(vel, vel), 0.0);
+
+                accumulate_body_impulse(rec_slot, key_bnd, pos_w, j_body, ang_j_body, d_energy, fp_scale, max_fp_abs);
+            }
+        }
     }
 
-    // Dynamic kinematic wooden bucket SDF collision
-    collide_bucket_sdf(pos_w, dx, vel);
+    // Strict NaN / Inf guard
+    if (any(isnan(vel)) || any(isinf(vel))) {
+        atomicOr(b_diag.flags, FLAG_NAN_REJECT);
+        atomicAdd(b_diag.nan_reject_count, 1u);
+        b_grid_float.data[idx] = vec4(0.0);
+        return;
+    }
 
-    // Dynamic 8-blade RigidBody3D waterwheel OBB collision and torque accumulation
-    collide_waterwheel_obb(pos_w, mass, dx, dt, vel);
-
-    // Velocity safety clamp to satisfy CFL stability
+    // Overspeed CFL diagnostic detection (NO silent velocity clamping!)
     float speed = length(vel);
-    float max_speed = 18.0;
-    if (speed > max_speed) {
-        vel *= (max_speed / speed);
+    if (speed * dt > cfl_max * dx) {
+        atomicOr(b_diag.flags, FLAG_VELOCITY_CFL_REJECT);
+        atomicAdd(b_diag.cfl_reject_count, 1u);
     }
 
-    b_grid_float.data[idx] = vec4(vel, mass);
+    int speed_fp = int(round(min(speed * fp_scale, max_fp_abs)));
+    atomicMax(b_diag.max_speed_fp, speed_fp);
+
+    b_grid_float.data[idx] = vec4(vel, mass_kg);
 }

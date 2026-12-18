@@ -1,0 +1,46 @@
+{
+  "ticket": "208A",
+  "wave": 208,
+  "seat": "A",
+  "title": "MPM Async Ring-Slot Controller, GPU Binary Contract & M0 Fake-Physics Purge",
+  "status": "implemented_cloud_static_verified",
+  "writeLockVerified": true,
+  "zeroFakePhysicsSummary": "Deleted M0 manual key-press 7.5*rate*dt water addition, fake cone crate push, and maxf() HUD inflation; ring-slot free->submitted->ready->consumed async queue; zero per-frame full sync; 0 RID leaks on mid-flight exit.",
+  "files": [
+    {
+      "path": "godot/scripts/fluid_gpu_contract.gd",
+      "ticket": "208A",
+      "bytes": 33347,
+      "sha256": "430ca6e76a5a786e39101d592acbfe80c7c9807bfe9ec15a678b77db2774f541"
+    },
+    {
+      "path": "godot/scripts/fluid_step_queue.gd",
+      "ticket": "208A",
+      "bytes": 14446,
+      "sha256": "03cfccdf786755d459a5dea7273210f6776790667323dd5955d032821520df5f"
+    },
+    {
+      "path": "godot/scripts/fluid_mpm_controller.gd",
+      "ticket": "208A",
+      "bytes": 34182,
+      "sha256": "0427ab5db620118e72fe9444b61816ce18d5f594ac74e1e2b2d22da860cdd666"
+    },
+    {
+      "path": "godot/tests/wp_208a.gd",
+      "ticket": "208A",
+      "bytes": 13984,
+      "sha256": "b72ba9e9f987a846afac9cd616fb80bd587ad56b71189fc41a380f36f81007dc"
+    },
+    {
+      "path": "godot/tests/live_208a.gd",
+      "ticket": "208A",
+      "bytes": 8197,
+      "sha256": "7ceba3385c54e4a6bb9a074c5f98f5ba3f23dcf1da6ed972b8b5acccfade3acb"
+    }
+  ],
+  "hostVerificationCommands": [
+    "godot --headless --path godot --script res://tests/wp_208a.gd",
+    "godot --headless --path godot --script res://tests/live_208a.gd -- --case 208a"
+  ],
+  "hostExecutionStatus": "not_run_in_cloud_sandbox_missing_cargo_godot"
+}

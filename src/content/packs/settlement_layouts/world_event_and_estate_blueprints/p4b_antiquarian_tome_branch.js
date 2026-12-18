@@ -14,7 +14,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const id = 'c9_blp_antiquarian_tome_branch';
@@ -141,29 +141,56 @@ function roofBand(baseHex, altHex = null) {
   };
 }
 
-function makeMaterials() {
+// Semantic material palette aligned with docs/architecture_research/semantic_material_table.json
+// 1-voxel (0.0625m) paint() sampling in LOD0; banded fallback in LOD1
+function makeMaterials(isFar = false) {
+  if (isFar) {
+    return {
+      plinth: stoneBand(0x45464f, 0x383942),
+      socle: stoneBand(0x5b5963, 0x4d4b54),
+      quoin: stoneBand(0x7c7784, 0x8b8694),
+      trim: stoneBand(0xafa79b, 0x9c9488),
+      vaultWall: stoneBand(0xcfc6b6, 0xbeb4a3),
+      wall: stoneBand(0xe4dbc9, 0xd5cbb8),
+      timber: timberBand(0x3c2719),
+      walnut: timberBand(0x4f3320),
+      plank: timberBand(0x7a5335),
+      floor1: timberBand(0x614028),
+      floor2: timberBand(0x6e4a2f),
+      roof: roofBand(0x2f3948, 0x242c38),
+      roofAlt: roofBand(0x242c38, 0x1c232d),
+      shutter: timberBand(0x2b4854),
+      brick: stoneBand(0x764339, 0x61362d),
+      cobble: stoneBand(0x68656e, 0x58555e),
+      iron: timberBand(0x343a42),
+      brass: timberBand(0xc99c46),
+      copper: timberBand(0x4c786a),
+      copperDark: timberBand(0x395c51),
+      parchment: stoneBand(0xeaddc0, 0xd9cba9),
+    };
+  }
   return {
-    plinth: stoneBand(0x45464f, 0x383942),
-    socle: stoneBand(0x5b5963, 0x4d4b54),
-    quoin: stoneBand(0x7c7784, 0x8b8694),
-    trim: stoneBand(0xafa79b, 0x9c9488),
-    vaultWall: stoneBand(0xcfc6b6, 0xbeb4a3),
-    wall: stoneBand(0xe4dbc9, 0xd5cbb8),
-    timber: timberBand(0x3c2719),
-    walnut: timberBand(0x4f3320),
-    plank: timberBand(0x7a5335),
-    floor1: timberBand(0x614028),
-    floor2: timberBand(0x6e4a2f),
-    roof: roofBand(0x2f3948, 0x242c38),
-    roofAlt: roofBand(0x242c38, 0x1c232d),
-    shutter: timberBand(0x2b4854),
-    brick: stoneBand(0x764339, 0x61362d),
-    cobble: stoneBand(0x68656e, 0x58555e),
-    iron: timberBand(0x343a42),
-    brass: timberBand(0xc99c46),
-    copper: timberBand(0x4c786a),
-    copperDark: timberBand(0x395c51),
-    parchment: stoneBand(0xeaddc0, 0xd9cba9),
+    plinth: paint('ashlar', 0x3f4049), // stone_dry_plinth_dark
+    socle: paint('ashlar', 0x54525c), // stone_moisture_socle
+    quoin: paint('ashlar', 0x837e8c), // stone_granite_quoin
+    trim: paint('ashlar', 0xa69e92), // stone_limestone_trim
+    vaultWall: paint('ashlar', 0xc6bdad), // stone_archive_vault
+    wall: paint('plaster', 0xddd4c1), // plaster_scriptorium_cream
+    timber: paint('timber', 0x3c2719), // timber_oak_dark
+    walnut: paint('timber', 0x4f3320), // timber_walnut_library
+    plank: paint('timber', 0x7a5335), // timber_oak_plank
+    floor1: paint('timber', 0x614028), // timber_floor_1f
+    floor2: paint('timber', 0x6e4a2f), // timber_floor_2f
+    roof: paint('tile', 0x2a3340), // roof_slate_library
+    roofAlt: paint('tile', 0x202833), // roof_slate_ridge
+    shutter: paint('timber', 0x2b4854), // timber_shutter_teal
+    brick: paint('ashlar', 0x6c3d33), // brick_hearth_chimney
+    cobble: paint('ashlar', 0x605d66), // stone_loading_dock
+    iron: paint('metal', 0x343a42), // metal_forged_iron
+    brass: paint('metal', 0xc99c46), // metal_library_brass
+    copper: paint('metal', 0x4c786a), // metal_copper_verdigris
+    copperDark: paint('metal', 0x395c51), // metal_copper_patina_dark
+    parchment: paint('plaster', 0xe2d4b5), // paper_archival_parchment
   };
 }
 
@@ -600,7 +627,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   const isFar = lod >= 1;
 
   const g = grid(220, 184, 180, VS);
-  const m = makeMaterials();
+  const m = makeMaterials(isFar);
 
   const a = PLAN_A; // 24
   const b = PLAN_B; // 172

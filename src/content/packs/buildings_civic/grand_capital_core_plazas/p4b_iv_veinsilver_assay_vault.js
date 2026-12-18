@@ -19,7 +19,8 @@
  *   recessed iron-barred windows (`glassPanes`), and 4 Ironvein guild banners (`clothParts`).
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const id = 'c9_cap_iv_veinsilver_assay_vault';
 export const entryId = id;
@@ -123,27 +124,29 @@ export const spec = Object.freeze({
   tags: Object.freeze(['vault', 'assay', 'ironvein', 'veinsilver', 'walkable']),
 });
 
+// Semantic material palette aligned with docs/architecture_research/semantic_material_table.json (1-voxel paint() sampling)
 function createPalette() {
   return Object.freeze({
-    plinth: 0x31353e,
-    basalt: 0x4a505c,
-    granite: 0x6b7280,
-    trim: 0x9ca4b0,
-    silverStone: 0xb8c6d4,
-    floor1: 0x505662,
-    floor2: 0x636975,
-    treadStone: 0x7b8391,
-    hearthBrick: 0x743a2c,
-    soot: 0x211c1b,
-    copper: 0x467a6c,
-    copperDark: 0x325a50,
-    bronze: 0xba8240,
-    iron: 0x292e36,
-    ironLight: 0x434a56,
-    veinCyan: 0x62d9f2,
-    lanternCyan: 0x8ce8ff,
-    furnaceGlow: 0xff9233,
-    bannerBlue: 0x3b6f94,
+    plinth: paint('ashlar', 0x31353e), // stone_basalt_plinth
+    basalt: paint('ashlar', 0x4a505c), // stone_basalt_wall
+    granite: paint('ashlar', 0x6b7280), // stone_granite_dressed
+    trim: paint('ashlar', 0x9ca4b0), // stone_granite_trim
+    silverStone: paint('ashlar', 0xb8c6d4), // stone_veinsilver_ashlar
+    floor1: paint('ashlar', 0x505662), // stone_floor_vault
+    floor2: paint('ashlar', 0x636975), // stone_floor_gallery
+    treadStone: paint('ashlar', 0x7b8391), // stone_stair_tread
+    hearthBrick: paint('ashlar', 0x743a2c), // masonry_furnace_brick
+    soot: paint('plaster', 0x211c1b), // soot_furnace_flue
+    copper: paint('metal', 0x467a6c), // metal_copper_patina
+    copperDark: paint('metal', 0x325a50), // metal_copper_rib
+    bronze: paint('metal', 0xba8240), // metal_bronze_trim
+    iron: paint('metal', 0x292e36), // metal_iron_forged
+    ironLight: paint('metal', 0x434a56), // metal_iron_plate
+    veinCyan: 0x62d9f2, // emissive_lamp
+    lanternCyan: 0x8ce8ff, // emissive_lamp
+    furnaceGlow: 0xff9233, // emissive_lamp
+    bannerBlue: 0x3b6f94, // fabric_banner_cloth
+    rawPlinth: 0x31353e,
   });
 }
 
@@ -154,11 +157,13 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, col, mat) {
   const yb = Math.max(0, Math.min(DIM_Y - 1, Math.round(Math.max(y0, y1))));
   const za = Math.max(0, Math.min(DIM_Z - 1, Math.round(Math.min(z0, z1))));
   const zb = Math.max(0, Math.min(DIM_Z - 1, Math.round(Math.max(z0, z1))));
+  const isFn = typeof col === 'function';
   for (let x = xa; x <= xb; x += 1) {
     for (let y = ya; y <= yb; y += 1) {
       for (let z = za; z <= zb; z += 1) {
-        if (mat) g.set(x, y, z, col, mat);
-        else g.set(x, y, z, col);
+        const cVal = isFn ? col(x, y, z) : col;
+        if (mat) g.set(x, y, z, cVal, mat);
+        else g.set(x, y, z, cVal);
       }
     }
   }
@@ -479,6 +484,25 @@ export function build(idOrCtx = {}, maybeCtx) {
   fillBox(g, mid + portalHalfW + 1, FLOOR1_Y + 1, d - 1, mid + portalHalfW + 4, portalSpring, d + 4, PAL.granite);
   fillBox(g, mid - portalHalfW - 4, FLOOR1_Y + 43, d - 1, mid + portalHalfW + 4, FLOOR1_Y + 46, d + 5, PAL.trim);
   fillBox(g, mid - 3, FLOOR1_Y + 43, d + 1, mid + 3, FLOOR1_Y + 48, d + 6, PAL.silverStone);
+  // ArchitecturalRelief: stepped vault piers & radial granite-veinsilver arch ring
+  const frontFace = wallFrame(g, 'front', d);
+  const rearFace = wallFrame(g, 'rear', c);
+  for (const bx of [a + 2, 62, 126, b - 2]) {
+    steppedPier(frontFace, { center: bx, base: FLOOR1_Y + 1, spring: FLOOR2_Y - 2, half: 3, stone: PAL.granite, trim: PAL.trim });
+  }
+  for (const bx of [a + 2, 56, 114, b - 2]) {
+    steppedPier(rearFace, { center: bx, base: FLOOR1_Y + 1, spring: FLOOR2_Y - 2, half: 3, stone: PAL.granite, trim: PAL.trim });
+  }
+  archRing(frontFace, {
+    center: mid,
+    spring: portalSpring,
+    radius: portalHalfW,
+    thickness: 4,
+    depth: 4,
+    stone: PAL.trim,
+    joint: PAL.rawPlinth,
+    key: PAL.silverStone,
+  });
 
   // Swung-open armored cast-iron vault doors, lanterns & guild banners
   for (const s of [-1, 1]) {
@@ -568,7 +592,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       for (let dx = -13; dx <= 13; dx += 1) {
         const oct = Math.max(Math.abs(dx), Math.abs(dz), Math.round((Math.abs(dx) + Math.abs(dz)) * 0.72));
         if (oct <= 13 && oct >= 10) {
-          g.set(mid + dx, y, czi + dz, y === drumTop ? PAL.trim : PAL.granite);
+          const dc = y === drumTop ? PAL.trim : PAL.granite; g.set(mid + dx, y, czi + dz, typeof dc === 'function' ? dc(mid + dx, y, czi + dz) : dc);
         }
       }
     }
@@ -579,7 +603,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       for (let dx = -rad; dx <= rad; dx += 1) {
         const oct = Math.max(Math.abs(dx), Math.abs(dz), Math.round((Math.abs(dx) + Math.abs(dz)) * 0.72));
         if (oct <= rad && oct >= Math.max(0, rad - 2)) {
-          g.set(mid + dx, drumTop + dy, czi + dz, PAL.copper, MAT_METAL);
+          g.set(mid + dx, drumTop + dy, czi + dz, PAL.copper(mid + dx, drumTop + dy, czi + dz), MAT_METAL);
         }
       }
     }

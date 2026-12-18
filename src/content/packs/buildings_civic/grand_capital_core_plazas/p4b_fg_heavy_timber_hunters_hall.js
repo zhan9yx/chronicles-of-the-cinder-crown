@@ -14,7 +14,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_cap_fg_heavy_timber_hunters_hall';
@@ -131,28 +131,49 @@ function roofBand(baseHex, altHex = null) {
 
 function makeMaterials() {
   return {
-    plinth: stoneBand(0x3a4049, 0x2f343c),
-    socle: stoneBand(0x4d5460, 0x404650),
-    quoin: stoneBand(0x69727e, 0x59626e),
-    trim: stoneBand(0x8c95a0, 0x7b838e),
-    wall: stoneBand(0xc9c0b0, 0xbab09f),
-    wallDark: timberBand(0x5b3d28),
-    larch: timberBand(0x3a2517),
-    larchMid: timberBand(0x4f3320),
-    plank: timberBand(0x744e32),
-    floor1: timberBand(0x5d3d26),
-    floor2: timberBand(0x6b472d),
-    roof: roofBand(0x2d3a46, 0x222d37),
-    roofAlt: roofBand(0x212c36, 0x19222a),
-    snow: stoneBand(0xdce6f0, 0xcad7e5),
-    ivory: stoneBand(0xeae1cc, 0xd8ceb7),
-    hide: timberBand(0x8a5430),
-    iron: timberBand(0x31373f),
-    brass: timberBand(0xc49742),
-    ember: timberBand(0xff8424),
-    flame: timberBand(0xffd25a),
-    cobble: stoneBand(0x5c616a, 0x4d525a),
-    soot: stoneBand(0x222428, 0x1a1c20),
+    // semantic: stone (massive rough-stone Frostgate plinth)
+    plinth: paint('ashlar', 0x3a4049),
+    // semantic: ashlar (dressed granite socle & hearth chimney)
+    socle: paint('ashlar', 0x4d5460),
+    // semantic: ashlar (corner limestone quoins)
+    quoin: paint('ashlar', 0x69727e),
+    // semantic: stone (carved drip ledges & sill trim)
+    trim: paint('ashlar', 0x8c95a0),
+    // semantic: plaster (warm lodge infill plaster)
+    wall: paint('plaster', 0xc9c0b0),
+    // semantic: timber (dark seasoned timber wainscoting)
+    wallDark: paint('timber', 0x5b3d28),
+    // semantic: timber (heavy dark larch A-frame trusses)
+    larch: paint('timber', 0x3a2517),
+    // semantic: timber (mid-tone larch knee-braces)
+    larchMid: paint('timber', 0x4f3320),
+    // semantic: timber (gallery & loft planking)
+    plank: paint('timber', 0x744e32),
+    // semantic: timber (ground gathering hall floorboards)
+    floor1: paint('timber', 0x5d3d26),
+    // semantic: timber (upper trophy loft flooring)
+    floor2: paint('timber', 0x6b472d),
+    // semantic: tile (steep snow-slate double-gable roof)
+    roof: paint('tile', 0x2d3a46),
+    // semantic: tile (deep slate dormer & ridge tiles)
+    roofAlt: paint('tile', 0x212c36),
+    // semantic: plaster (winter snow drifts on roof eaves)
+    snow: paint('plaster', 0xdce6f0),
+    // semantic: ashlar (antler-crest ivory pediment)
+    ivory: paint('plaster', 0xeae1cc),
+    // semantic: fabric (tanned beast-hide wall hangings)
+    hide: paint('fur', 0x8a5430),
+    // semantic: forged_metal (wrought-iron hearth grates & brackets)
+    iron: paint('metal', 0x31373f),
+    // semantic: brass (cast-brass lodge medallions & hardware)
+    brass: paint('metal', 0xc49742),
+    // semantic: emissive_rune (hearth ember glow)
+    ember: () => 0xff8424,
+    flame: () => 0xffd25a,
+    // semantic: stone (entry apron cobblestone)
+    cobble: paint('ashlar', 0x5c616a),
+    // semantic: stone (hearth firebox soot stone)
+    soot: paint('ashlar', 0x222428),
   };
 }
 

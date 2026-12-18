@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://ba51l6xqaw6je"
+path="res://.godot/imported/mpm_reduce.glsl-14cbe5fd4f64a9006763ee7b6ccf12ab.res"
+
+[deps]
+
+source_file="res://shaders/mpm_reduce.glsl"
+dest_files=["res://.godot/imported/mpm_reduce.glsl-14cbe5fd4f64a9006763ee7b6ccf12ab.res"]
+
+[params]
+

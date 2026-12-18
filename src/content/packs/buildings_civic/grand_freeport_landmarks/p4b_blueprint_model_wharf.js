@@ -1,5 +1,5 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const id = 'c9_fpt_blueprint_model_wharf';
 
@@ -21,19 +21,33 @@ const FLOOR2_Y = 70; // 14 + 28 steps * 2 = 70
 const PLATE = 122;
 
 const PALETTE = Object.freeze({
-  foundation: 0x585754,
-  stone: 0xc2b9a7,
-  stoneAlt: 0xb1a795,
-  trim: 0xddd4c1,
-  darkStone: 0x736d64,
-  joint: 0x898174,
-  woodOak: 0x875c36,
-  woodDark: 0x533720,
-  iron: 0x2e3237,
-  copper: 0x458276,
-  copperDark: 0x326158,
-  gold: 0xcfa03e,
-  blueAccent: 0x2b557a,
+  // semantic: stone (coastal wharf stone foundation piers)
+  foundation: paint('ashlar', 0x585754),
+  // semantic: ashlar (warm Freeport limestone pavilion walls)
+  stone: paint('ashlar', 0xc2b9a7),
+  // semantic: ashlar (alternate limestone ashlar courses)
+  stoneAlt: paint('ashlar', 0xb1a795),
+  // semantic: ashlar (carved pale limestone cornices & quoins)
+  trim: paint('ashlar', 0xddd4c1),
+  // semantic: stone (salt-weathered plinth trim stone)
+  darkStone: paint('ashlar', 0x736d64),
+  // semantic: stone (mortar joint accent)
+  joint: paint('ashlar', 0x898174),
+  // semantic: timber (seasoned oak wharf deck & veranda)
+  woodOak: paint('timber', 0x875c36),
+  // semantic: timber (tarred dark oak eaves & mullions)
+  woodDark: paint('timber', 0x533720),
+  // semantic: forged_metal (forged-iron hoist chain & brackets)
+  iron: paint('metal', 0x2e3237),
+  // semantic: tile (verdigris copper maritime pavilion roof)
+  copper: paint('tile', 0x458276),
+  // semantic: tile (deep verdigris copper ridges & downspouts)
+  copperDark: paint('tile', 0x326158),
+  // semantic: brass (gilded maritime finial & keystones)
+  gold: paint('metal', 0xcfa03e),
+  // semantic: fabric (naval blueprint drafting cloth & pediment accent)
+  blueAccent: paint('silk', 0x2b557a),
+  // semantic: emissive_rune (harbor lantern glow)
   lamp: 0xffd27d,
 });
 

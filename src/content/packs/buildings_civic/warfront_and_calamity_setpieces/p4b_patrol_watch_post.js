@@ -1,5 +1,5 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c8_war_patrol_watch_post';
 export const id = entryId;
@@ -237,6 +237,28 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
   const isLod1 = lod >= 1;
 
+  // Semantic material palette aligned with docs/architecture_research/semantic_material_table.json
+  // 1-voxel (0.0625m) paint() sampling in LOD0; flat PALETTE hex fallback in LOD1
+  const P = isLod1 ? PALETTE : {
+    foundation: paint('ashlar', PALETTE.foundation), // stone_basalt_foundation
+    foundationLight: paint('ashlar', PALETTE.foundationLight), // stone_basalt_course
+    stone: paint('ashlar', PALETTE.stone), // stone_ashlar_watchpost
+    stoneAlt: paint('ashlar', PALETTE.stoneAlt), // stone_ashlar_weathered
+    stoneWarm: paint('ashlar', PALETTE.stoneWarm), // stone_limestone_warm
+    trim: paint('ashlar', PALETTE.trim), // stone_cornice_trim
+    darkStone: paint('ashlar', PALETTE.darkStone), // stone_plinth_dark
+    joint: paint('ashlar', PALETTE.joint), // stone_mortar_joint
+    woodOak: paint('timber', PALETTE.woodOak), // timber_oak_structural
+    woodPlank: paint('timber', PALETTE.woodPlank), // timber_oak_plank
+    woodDark: paint('timber', PALETTE.woodDark), // timber_beam_dark
+    iron: paint('metal', PALETTE.iron), // metal_forged_iron
+    ironTile: paint('tile', PALETTE.ironTile), // roof_iron_slate_tile
+    ironTileDark: paint('tile', PALETTE.ironTileDark), // roof_iron_slate_dark
+    crimson: paint('silk', PALETTE.crimson), // fabric_garrison_crimson
+    gold: paint('metal', PALETTE.gold), // metal_signal_brass
+    lamp: PALETTE.lamp, // emissive_watch_lantern
+  };
+
   const g = grid(W, H, D, VS);
   const paneRecords = [];
   const bannerRecords = [];
@@ -247,56 +269,56 @@ export function build(idOrCtx = {}, maybeCtx) {
   const rightStamp = wallFrame(g, 'right', B);
 
   // 1. Solid Grounded Fortified Stone Foundation, Courtyard Apron, Barricade Piers & Steps (gy = 0..14)
-  g.box(A - 5, 0, C - 5, B + 5, FLOOR1_Y, D_WALL + 5, PALETTE.foundation);
-  g.box(A - 5, 4, C - 5, B + 5, 6, D_WALL + 5, PALETTE.foundationLight);
+  g.box(A - 5, 0, C - 5, B + 5, FLOOR1_Y, D_WALL + 5, P.foundation);
+  g.box(A - 5, 4, C - 5, B + 5, 6, D_WALL + 5, P.foundationLight);
 
   // Battered stone base plinth rising around Story 1
-  g.box(A - 4, FLOOR1_Y + 1, C - 4, B + 4, FLOOR1_Y + 6, D_WALL + 4, PALETTE.darkStone);
-  g.box(A - 3, FLOOR1_Y + 7, C - 3, B + 3, FLOOR1_Y + 11, D_WALL + 3, PALETTE.trim);
+  g.box(A - 4, FLOOR1_Y + 1, C - 4, B + 4, FLOOR1_Y + 6, D_WALL + 4, P.darkStone);
+  g.box(A - 3, FLOOR1_Y + 7, C - 3, B + 3, FLOOR1_Y + 11, D_WALL + 3, P.trim);
 
   // Continuous fortified stone courtyard apron connecting main plinth to forward barricade piers (zero detached cells)
-  g.box(24, 0, D_WALL + 4, 52, FLOOR1_Y - 4, D_WALL + 24, PALETTE.foundation);
-  g.box(108, 0, D_WALL + 4, 136, FLOOR1_Y - 4, D_WALL + 24, PALETTE.foundation);
-  g.box(25, FLOOR1_Y - 3, D_WALL + 5, 51, FLOOR1_Y - 3, D_WALL + 23, PALETTE.foundationLight);
-  g.box(109, FLOOR1_Y - 3, D_WALL + 5, 135, FLOOR1_Y - 3, D_WALL + 23, PALETTE.foundationLight);
+  g.box(24, 0, D_WALL + 4, 52, FLOOR1_Y - 4, D_WALL + 24, P.foundation);
+  g.box(108, 0, D_WALL + 4, 136, FLOOR1_Y - 4, D_WALL + 24, P.foundation);
+  g.box(25, FLOOR1_Y - 3, D_WALL + 5, 51, FLOOR1_Y - 3, D_WALL + 23, P.foundationLight);
+  g.box(109, FLOOR1_Y - 3, D_WALL + 5, 135, FLOOR1_Y - 3, D_WALL + 23, P.foundationLight);
 
   // Front stone entry steps (grounded solidly to gy = 0, flush to FLOOR1_Y)
   for (let s = 0; s < 5; s++) {
     const sy = FLOOR1_Y - 4 + s;
     const z0 = D_WALL + 5 + (4 - s) * 2;
-    g.box(MID_X - 16, 0, z0, MID_X + 16, sy, z0 + 1, PALETTE.trim);
+    g.box(MID_X - 16, 0, z0, MID_X + 16, sy, z0 + 1, P.trim);
   }
 
   // Forward Outpost Shield-Wall Stone Piers, Cheval-de-Frise Stakes & Cantilevered Road Barrier Arm
   for (const [px0, px1] of [[24, 48], [112, 136]]) {
     const bz = D_WALL + 20;
-    g.box(px0, 0, bz - 4, px1, FLOOR1_Y + 12, bz + 4, PALETTE.foundation);
-    g.box(px0 - 1, FLOOR1_Y + 13, bz - 5, px1 + 1, FLOOR1_Y + 15, bz + 5, PALETTE.trim);
+    g.box(px0, 0, bz - 4, px1, FLOOR1_Y + 12, bz + 4, P.foundation);
+    g.box(px0 - 1, FLOOR1_Y + 13, bz - 5, px1 + 1, FLOOR1_Y + 15, bz + 5, P.trim);
     // Sharpened oak defensive stakes projecting forward (solidly embedded in pier face)
     for (let sx = px0 + 3; sx <= px1 - 3; sx += 6) {
       for (let i = 0; i < 6; i++) {
-        g.box(sx, FLOOR1_Y + 6 + i, bz + 3 + i, sx + 1, FLOOR1_Y + 8 + i, bz + 5 + i, PALETTE.woodDark);
+        g.box(sx, FLOOR1_Y + 6 + i, bz + 3 + i, sx + 1, FLOOR1_Y + 8 + i, bz + 5 + i, P.woodDark);
       }
     }
   }
   // Pivoted striped timber road-barrier gate arm + iron fulcrum post on left pier (leaves center passable underneath)
-  g.box(42, FLOOR1_Y + 15, D_WALL + 19, 46, FLOOR1_Y + 26, D_WALL + 21, PALETTE.iron, 'metal');
+  g.box(42, FLOOR1_Y + 15, D_WALL + 19, 46, FLOOR1_Y + 26, D_WALL + 21, P.iron, 'metal');
   for (let i = 0; i <= 42; i++) {
     const bx = 44 + i;
     const by = FLOOR1_Y + 24 + Math.floor(i * 0.45);
-    const col = Math.floor(i / 6) % 2 === 0 ? PALETTE.crimson : PALETTE.trim;
+    const col = Math.floor(i / 6) % 2 === 0 ? P.crimson : P.trim;
     g.box(bx, by, D_WALL + 19, bx, by + 2, D_WALL + 21, col);
   }
   // Outpost warning beacon lamps on front shield piers (emissive_lamp)
   for (const lx of [36, 124]) {
-    g.box(lx - 1, FLOOR1_Y + 16, D_WALL + 19, lx + 1, FLOOR1_Y + 24, D_WALL + 21, PALETTE.iron, 'metal');
-    g.box(lx - 2, FLOOR1_Y + 25, D_WALL + 18, lx + 2, FLOOR1_Y + 29, D_WALL + 22, PALETTE.lamp, 'emissive_lamp');
-    g.box(lx - 3, FLOOR1_Y + 30, D_WALL + 17, lx + 3, FLOOR1_Y + 31, D_WALL + 23, PALETTE.iron, 'metal');
+    g.box(lx - 1, FLOOR1_Y + 16, D_WALL + 19, lx + 1, FLOOR1_Y + 24, D_WALL + 21, P.iron, 'metal');
+    g.box(lx - 2, FLOOR1_Y + 25, D_WALL + 18, lx + 2, FLOOR1_Y + 29, D_WALL + 22, P.lamp, 'emissive_lamp');
+    g.box(lx - 3, FLOOR1_Y + 30, D_WALL + 17, lx + 3, FLOOR1_Y + 31, D_WALL + 23, P.iron, 'metal');
   }
 
   // 2. Story 1 Fortified Thick Dressed-Stone Guardhouse Shaft (gy = 14..FLOOR2_Y)
   for (let gy = FLOOR1_Y + 1; gy <= FLOOR2_Y; gy++) {
-    const col = gy % 7 === 0 ? PALETTE.stoneWarm : (gy % 11 === 0 ? PALETTE.stoneAlt : PALETTE.stone);
+    const col = gy % 7 === 0 ? P.stoneWarm : (gy % 11 === 0 ? P.stoneAlt : P.stone);
     g.box(A, gy, C, B, gy, C + 5, col);
     g.box(A, gy, D_WALL - 5, B, gy, D_WALL, col);
     g.box(A, gy, C, A + 5, gy, D_WALL, col);
@@ -305,7 +327,7 @@ export function build(idOrCtx = {}, maybeCtx) {
 
   // Carve Story 1 walkable interior & lay dressed stone floor
   g.clearBox(A + 6, FLOOR1_Y + 1, C + 6, B - 6, FLOOR2_Y - 3, D_WALL - 6);
-  g.box(A + 5, FLOOR1_Y, C + 5, B - 5, FLOOR1_Y, D_WALL - 5, PALETTE.trim);
+  g.box(A + 5, FLOOR1_Y, C + 5, B - 5, FLOOR1_Y, D_WALL - 5, P.trim);
 
   // Story 1 Graduated Stepped Buttresses on all 4 facades (grounded to gy = 0)
   for (const px of [34, 62, 98, 126]) {
@@ -314,16 +336,16 @@ export function build(idOrCtx = {}, maybeCtx) {
       base: 0,
       spring: FLOOR2_Y - 4,
       half: 3,
-      stone: PALETTE.stoneAlt,
-      trim: PALETTE.trim,
+      stone: P.stoneAlt,
+      trim: P.trim,
     });
     steppedPier(rearStamp, {
       center: px,
       base: 0,
       spring: FLOOR2_Y - 4,
       half: 3,
-      stone: PALETTE.stoneAlt,
-      trim: PALETTE.trim,
+      stone: P.stoneAlt,
+      trim: P.trim,
     });
   }
   for (const bz of [38, 66, 102, 130]) {
@@ -332,16 +354,16 @@ export function build(idOrCtx = {}, maybeCtx) {
       base: 0,
       spring: FLOOR2_Y - 4,
       half: 3,
-      stone: PALETTE.stoneAlt,
-      trim: PALETTE.trim,
+      stone: P.stoneAlt,
+      trim: P.trim,
     });
     steppedPier(rightStamp, {
       center: bz,
       base: 0,
       spring: FLOOR2_Y - 4,
       half: 3,
-      stone: PALETTE.stoneAlt,
-      trim: PALETTE.trim,
+      stone: P.stoneAlt,
+      trim: P.trim,
     });
   }
 
@@ -356,16 +378,16 @@ export function build(idOrCtx = {}, maybeCtx) {
     radius: 10,
     thickness: 3,
     depth: 2,
-    stone: PALETTE.trim,
-    joint: PALETTE.joint,
-    key: PALETTE.gold,
+    stone: P.trim,
+    joint: P.joint,
+    key: P.gold,
   });
   // Iron-banded heavy oak portal jambs outside clear 18-voxel portal width
-  g.box(MID_X - 10, FLOOR1_Y + 1, D_WALL - 2, MID_X - 10, FLOOR1_Y + 27, D_WALL - 1, PALETTE.woodDark);
-  g.box(MID_X + 10, FLOOR1_Y + 1, D_WALL - 2, MID_X + 10, FLOOR1_Y + 27, D_WALL - 1, PALETTE.woodDark);
+  g.box(MID_X - 10, FLOOR1_Y + 1, D_WALL - 2, MID_X - 10, FLOOR1_Y + 27, D_WALL - 1, P.woodDark);
+  g.box(MID_X + 10, FLOOR1_Y + 1, D_WALL - 2, MID_X + 10, FLOOR1_Y + 27, D_WALL - 1, P.woodDark);
   for (const hy of [FLOOR1_Y + 6, FLOOR1_Y + 18]) {
-    g.box(MID_X - 12, hy, D_WALL, MID_X - 10, hy + 1, D_WALL + 1, PALETTE.iron, 'metal');
-    g.box(MID_X + 10, hy, D_WALL, MID_X + 12, hy + 1, D_WALL + 1, PALETTE.iron, 'metal');
+    g.box(MID_X - 12, hy, D_WALL, MID_X - 10, hy + 1, D_WALL + 1, P.iron, 'metal');
+    g.box(MID_X + 10, hy, D_WALL, MID_X + 12, hy + 1, D_WALL + 1, P.iron, 'metal');
   }
 
   // Story 1 Recessed Embrasure Watch Windows on all 4 facades
@@ -437,25 +459,25 @@ export function build(idOrCtx = {}, maybeCtx) {
   // Heavy diagonal oak knee-brace brackets supporting cantilevered 2F deck on all 4 facades
   for (const bx of [34, 48, 64, 80, 96, 112, 126]) {
     for (let i = 0; i <= 5; i++) {
-      g.box(bx - 1, FLOOR2_Y - 9 + i, D_WALL + Math.min(i, 3), bx + 1, FLOOR2_Y - 7 + i, D_WALL + Math.min(i + 1, 4), PALETTE.woodDark);
-      g.box(bx - 1, FLOOR2_Y - 9 + i, C - Math.min(i + 1, 4), bx + 1, FLOOR2_Y - 7 + i, C - Math.min(i, 3), PALETTE.woodDark);
+      g.box(bx - 1, FLOOR2_Y - 9 + i, D_WALL + Math.min(i, 3), bx + 1, FLOOR2_Y - 7 + i, D_WALL + Math.min(i + 1, 4), P.woodDark);
+      g.box(bx - 1, FLOOR2_Y - 9 + i, C - Math.min(i + 1, 4), bx + 1, FLOOR2_Y - 7 + i, C - Math.min(i, 3), P.woodDark);
     }
   }
   for (const bz of [38, 52, 68, 84, 100, 116, 130]) {
     for (let i = 0; i <= 5; i++) {
-      g.box(A - Math.min(i + 1, 4), FLOOR2_Y - 9 + i, bz - 1, A - Math.min(i, 3), FLOOR2_Y - 7 + i, bz + 1, PALETTE.woodDark);
-      g.box(B + Math.min(i, 3), FLOOR2_Y - 9 + i, bz - 1, B + Math.min(i + 1, 4), FLOOR2_Y - 7 + i, bz + 1, PALETTE.woodDark);
+      g.box(A - Math.min(i + 1, 4), FLOOR2_Y - 9 + i, bz - 1, A - Math.min(i, 3), FLOOR2_Y - 7 + i, bz + 1, P.woodDark);
+      g.box(B + Math.min(i, 3), FLOOR2_Y - 9 + i, bz - 1, B + Math.min(i + 1, 4), FLOOR2_Y - 7 + i, bz + 1, P.woodDark);
     }
   }
 
   // Continuous 2F oak floor deck (gy = FLOOR2_Y - 2 .. FLOOR2_Y)
-  g.box(A2, FLOOR2_Y - 2, C2, B2, FLOOR2_Y, D2, PALETTE.woodDark);
-  g.box(A2 + 2, FLOOR2_Y, C2 + 2, B2 - 2, FLOOR2_Y, D2 - 2, PALETTE.woodPlank);
+  g.box(A2, FLOOR2_Y - 2, C2, B2, FLOOR2_Y, D2, P.woodDark);
+  g.box(A2 + 2, FLOOR2_Y, C2 + 2, B2 - 2, FLOOR2_Y, D2 - 2, P.woodPlank);
 
   // Story 2 armored oak outer walls (thickness 4) with horizontal iron armor bands
   for (let gy = FLOOR2_Y + 1; gy <= PLATE; gy++) {
     const isIronBand = gy === FLOOR2_Y + 4 || gy === FLOOR2_Y + 14 || gy === PLATE - 6 || gy === PLATE - 1;
-    const col = isIronBand ? PALETTE.iron : (gy % 5 === 0 ? PALETTE.woodDark : PALETTE.woodOak);
+    const col = isIronBand ? P.iron : (gy % 5 === 0 ? P.woodDark : P.woodOak);
     const mat = isIronBand ? 'metal' : undefined;
     g.box(A2, gy, C2, B2, gy, C2 + 3, col, mat);
     g.box(A2, gy, D2 - 3, B2, gy, D2, col, mat);
@@ -468,30 +490,30 @@ export function build(idOrCtx = {}, maybeCtx) {
   // Corner iron-plated timber watch posts & projecting upper eaves cornice
   for (const cx of [A2 - 1, B2 + 1]) {
     for (const cz of [C2 - 1, D2 + 1]) {
-      g.box(cx - 1, FLOOR2_Y - 2, cz - 1, cx + 1, PLATE + 1, cz + 1, PALETTE.woodDark);
-      g.box(cx - 1, FLOOR2_Y + 12, cz - 1, cx + 1, FLOOR2_Y + 15, cz + 1, PALETTE.iron, 'metal');
-      g.box(cx - 1, PLATE - 5, cz - 1, cx + 1, PLATE - 2, cz + 1, PALETTE.iron, 'metal');
+      g.box(cx - 1, FLOOR2_Y - 2, cz - 1, cx + 1, PLATE + 1, cz + 1, P.woodDark);
+      g.box(cx - 1, FLOOR2_Y + 12, cz - 1, cx + 1, FLOOR2_Y + 15, cz + 1, P.iron, 'metal');
+      g.box(cx - 1, PLATE - 5, cz - 1, cx + 1, PLATE - 2, cz + 1, P.iron, 'metal');
     }
   }
 
   // Projecting vertical armored timber pilasters & iron bolt plates between Story 2 bays on all 4 facades
   for (const px of [34, 64, 96, 126]) {
-    g.box(px - 2, FLOOR2_Y - 1, D2 + 1, px + 2, PLATE, D2 + 2, PALETTE.woodDark);
-    g.box(px - 2, FLOOR2_Y - 1, C2 - 2, px + 2, PLATE, C2 - 1, PALETTE.woodDark);
-    g.box(px - 2, FLOOR2_Y + 12, D2 + 2, px + 2, FLOOR2_Y + 14, D2 + 2, PALETTE.iron, 'metal');
-    g.box(px - 2, FLOOR2_Y + 12, C2 - 2, px + 2, FLOOR2_Y + 14, C2 - 2, PALETTE.iron, 'metal');
+    g.box(px - 2, FLOOR2_Y - 1, D2 + 1, px + 2, PLATE, D2 + 2, P.woodDark);
+    g.box(px - 2, FLOOR2_Y - 1, C2 - 2, px + 2, PLATE, C2 - 1, P.woodDark);
+    g.box(px - 2, FLOOR2_Y + 12, D2 + 2, px + 2, FLOOR2_Y + 14, D2 + 2, P.iron, 'metal');
+    g.box(px - 2, FLOOR2_Y + 12, C2 - 2, px + 2, FLOOR2_Y + 14, C2 - 2, P.iron, 'metal');
   }
   for (const pz of [38, 68, 100, 130]) {
-    g.box(A2 - 2, FLOOR2_Y - 1, pz - 2, A2 - 1, PLATE, pz + 2, PALETTE.woodDark);
-    g.box(B2 + 1, FLOOR2_Y - 1, pz - 2, B2 + 2, PLATE, pz + 2, PALETTE.woodDark);
-    g.box(A2 - 2, FLOOR2_Y + 12, pz - 2, A2 - 2, FLOOR2_Y + 14, pz + 2, PALETTE.iron, 'metal');
-    g.box(B2 + 2, FLOOR2_Y + 12, pz - 2, B2 + 2, FLOOR2_Y + 14, pz + 2, PALETTE.iron, 'metal');
+    g.box(A2 - 2, FLOOR2_Y - 1, pz - 2, A2 - 1, PLATE, pz + 2, P.woodDark);
+    g.box(B2 + 1, FLOOR2_Y - 1, pz - 2, B2 + 2, PLATE, pz + 2, P.woodDark);
+    g.box(A2 - 2, FLOOR2_Y + 12, pz - 2, A2 - 2, FLOOR2_Y + 14, pz + 2, P.iron, 'metal');
+    g.box(B2 + 2, FLOOR2_Y + 12, pz - 2, B2 + 2, FLOOR2_Y + 14, pz + 2, P.iron, 'metal');
   }
   // Projecting iron-trimmed cornice band & eaves corbels at PLATE on all 4 facades
-  g.box(A2 - 2, PLATE - 2, C2 - 2, B2 + 2, PLATE, C2 + 1, PALETTE.iron, 'metal');
-  g.box(A2 - 2, PLATE - 2, D2 - 1, B2 + 2, PLATE, D2 + 2, PALETTE.iron, 'metal');
-  g.box(A2 - 2, PLATE - 2, C2 - 2, A2 + 1, PLATE, D2 + 2, PALETTE.iron, 'metal');
-  g.box(B2 - 1, PLATE - 2, C2 - 2, B2 + 2, PLATE, D2 + 2, PALETTE.iron, 'metal');
+  g.box(A2 - 2, PLATE - 2, C2 - 2, B2 + 2, PLATE, C2 + 1, P.iron, 'metal');
+  g.box(A2 - 2, PLATE - 2, D2 - 1, B2 + 2, PLATE, D2 + 2, P.iron, 'metal');
+  g.box(A2 - 2, PLATE - 2, C2 - 2, A2 + 1, PLATE, D2 + 2, P.iron, 'metal');
+  g.box(B2 - 1, PLATE - 2, C2 - 2, B2 + 2, PLATE, D2 + 2, P.iron, 'metal');
 
   // Story 2 Panoramic Recessed Armored Watch Windows on all 4 facades (12 glassPanes)
   for (const wx of [48, 80, 112]) {
@@ -554,8 +576,8 @@ export function build(idOrCtx = {}, maybeCtx) {
     [B2 + 5, 60, 1, 0, 0xc99c3c],
     [B2 + 5, 108, 1, 0, 0xc99c3c],
   ]) {
-    safeBox(g, bx - dx * 5, PLATE - 5, bz - dz * 5, bx, PLATE - 4, bz, PALETTE.iron, 'metal');
-    g.box(bx + dx, PLATE - 4, bz + dz, bx + dx, PLATE - 4, bz + dz, PALETTE.gold, 'metal');
+    safeBox(g, bx - dx * 5, PLATE - 5, bz - dz * 5, bx, PLATE - 4, bz, P.iron, 'metal');
+    g.box(bx + dx, PLATE - 4, bz + dz, bx + dx, PLATE - 4, bz + dz, P.gold, 'metal');
     bannerRecords.push({
       x: bx,
       y: PLATE - 17,
@@ -573,9 +595,9 @@ export function build(idOrCtx = {}, maybeCtx) {
     [A2 - 3, C2 - 3, A2 - 1, C2 - 1],
     [B2 + 3, C2 - 3, B2 + 1, C2 - 1],
   ]) {
-    safeBox(g, lx, FLOOR2_Y + 14, lz, cx, FLOOR2_Y + 15, cz, PALETTE.iron, 'metal');
-    g.box(lx - 1, FLOOR2_Y + 10, lz - 1, lx + 1, FLOOR2_Y + 13, lz + 1, PALETTE.lamp, 'emissive_lamp');
-    g.box(lx - 1, FLOOR2_Y + 14, lz - 1, lx + 1, FLOOR2_Y + 15, lz + 1, PALETTE.iron, 'metal');
+    safeBox(g, lx, FLOOR2_Y + 14, lz, cx, FLOOR2_Y + 15, cz, P.iron, 'metal');
+    g.box(lx - 1, FLOOR2_Y + 10, lz - 1, lx + 1, FLOOR2_Y + 13, lz + 1, P.lamp, 'emissive_lamp');
+    g.box(lx - 1, FLOOR2_Y + 14, lz - 1, lx + 1, FLOOR2_Y + 15, lz + 1, P.iron, 'metal');
   }
 
   // 4. Double-Eaved Steep Pyramidal Iron-Tile Watch Roof (continuous shell, zero detached cells)
@@ -587,7 +609,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     const x1 = B2 + 6 - inset;
     const z0 = C2 - 6 + inset;
     const z1 = D2 + 6 - inset;
-    const col = dy % 4 === 0 ? PALETTE.ironTileDark : PALETTE.ironTile;
+    const col = dy % 4 === 0 ? P.ironTileDark : P.ironTile;
     g.box(x0, gy, z0, x1, gy, z1, col, 'metal');
     // Hollow strictly inside the sloped roof shell while keeping dy = 0..1 ceiling & dy = 14 cupola deck solid
     if (dy >= 2 && dy <= 13 && x0 + 4 < x1 - 4 && z0 + 4 < z1 - 4) {
@@ -595,10 +617,10 @@ export function build(idOrCtx = {}, maybeCtx) {
     }
   }
   // Solid cupola seating deck at PLATE + 14 connecting lower roof shell directly to cupola base
-  g.box(MID_X - cupR - 6, PLATE + 14, MID_Z - cupR - 6, MID_X + cupR + 6, PLATE + 14, MID_Z + cupR + 6, PALETTE.ironTileDark, 'metal');
+  g.box(MID_X - cupR - 6, PLATE + 14, MID_Z - cupR - 6, MID_X + cupR + 6, PLATE + 14, MID_Z + cupR + 6, P.ironTileDark, 'metal');
 
   // Upper clerestory signal cupola collar (gy = PLATE+15..PLATE+26)
-  g.box(MID_X - cupR, PLATE + 15, MID_Z - cupR, MID_X + cupR, PLATE + 26, MID_Z + cupR, PALETTE.woodDark);
+  g.box(MID_X - cupR, PLATE + 15, MID_Z - cupR, MID_X + cupR, PLATE + 26, MID_Z + cupR, P.woodDark);
   g.clearBox(MID_X - cupR + 4, PLATE + 15, MID_Z - cupR + 4, MID_X + cupR - 4, PLATE + 25, MID_Z + cupR - 4);
   for (const u of [-16, 0, 16]) {
     g.clearBox(MID_X + u - 4, PLATE + 17, MID_Z + cupR - 4, MID_X + u + 4, PLATE + 23, MID_Z + cupR + 1);
@@ -614,7 +636,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     const t = dy / spireH;
     const rx = Math.max(1, Math.round((cupR + 6) * (1 - t * 0.94)));
     const gy = spireBase + dy;
-    const col = dy % 6 === 0 ? PALETTE.gold : (dy % 3 === 0 ? PALETTE.ironTileDark : PALETTE.ironTile);
+    const col = dy % 6 === 0 ? P.gold : (dy % 3 === 0 ? P.ironTileDark : P.ironTile);
     g.box(MID_X - rx, gy, MID_Z - rx, MID_X + rx, gy, MID_Z + rx, col, 'metal');
     // Keep dy = 0..1 solid eaves deck bridging cupola collar (cupR=32) to spire overhang (cupR+6=38)
     if (dy >= 2 && rx > 4) {
@@ -622,19 +644,19 @@ export function build(idOrCtx = {}, maybeCtx) {
     }
   }
   // Gilded finial spear & patrol wind vane
-  g.box(MID_X - 1, spireBase + spireH, MID_Z - 1, MID_X + 1, spireBase + spireH + 10, MID_Z + 1, PALETTE.gold, 'metal');
-  g.box(MID_X - 6, spireBase + spireH + 5, MID_Z, MID_X + 6, spireBase + spireH + 6, MID_Z, PALETTE.iron, 'metal');
+  g.box(MID_X - 1, spireBase + spireH, MID_Z - 1, MID_X + 1, spireBase + spireH + 10, MID_Z + 1, P.gold, 'metal');
+  g.box(MID_X - 6, spireBase + spireH + 5, MID_Z, MID_X + 6, spireBase + spireH + 6, MID_Z, P.iron, 'metal');
 
   // 5. True 2-Story Walkable Interior with L-Shaped Even-Aligned Stairwell (rise=2, run=4, width=16)
   // Interior SE & SW oak structural columns (kept completely clear of West/North stairwell)
   for (const [cx, cz] of [[B - 8, D_WALL - 8], [A + 8, D_WALL - 8]]) {
-    g.box(cx - 1, FLOOR1_Y + 1, cz - 1, cx + 1, PLATE - 1, cz + 1, PALETTE.woodDark);
+    g.box(cx - 1, FLOOR1_Y + 1, cz - 1, cx + 1, PLATE - 1, cz + 1, P.woodDark);
   }
 
   // Story 1 Guard Duty Desk, Weapon Rack & Supply Chests on East bay (leaving central entry & L-stair completely clear)
-  g.box(B - 18, FLOOR1_Y + 1, 74, B - 8, FLOOR1_Y + 8, 96, PALETTE.woodOak);
-  g.box(B - 16, FLOOR1_Y + 1, 56, B - 8, FLOOR1_Y + 18, 70, PALETTE.woodDark);
-  g.box(B - 18, FLOOR1_Y + 1, 102, B - 8, FLOOR1_Y + 8, 114, PALETTE.woodOak);
+  g.box(B - 18, FLOOR1_Y + 1, 74, B - 8, FLOOR1_Y + 8, 96, P.woodOak);
+  g.box(B - 16, FLOOR1_Y + 1, 56, B - 8, FLOOR1_Y + 18, 70, P.woodDark);
+  g.box(B - 18, FLOOR1_Y + 1, 102, B - 8, FLOOR1_Y + 8, 114, P.woodOak);
 
   // L-Shaped Continuous Solid Even-Aligned Staircase (FLOOR1_Y=14 -> Mid-Landing Y=42 -> FLOOR2_Y=68)
   // Slope: rise=2, run=4 (26.6 deg, LOD1 2x downsampling -> rise=1, run=2, still 26.6 deg & unbroken!)
@@ -651,8 +673,8 @@ export function build(idOrCtx = {}, maybeCtx) {
     const syTop = FLOOR1_Y + (s + 1) * 2; // 16, 18, ..., 42
     const sz1 = 111 - s * 4;              // 111, 107, ..., 59
     const sz0 = sz1 - 3;                  // 108, 104, ..., 56
-    const treadCol = s % 2 === 0 ? PALETTE.woodOak : PALETTE.woodPlank;
-    g.box(f1X0, FLOOR1_Y + 1, sz0, f1X1, syTop, sz1, PALETTE.woodDark);
+    const treadCol = s % 2 === 0 ? P.woodOak : P.woodPlank;
+    g.box(f1X0, FLOOR1_Y + 1, sz0, f1X1, syTop, sz1, P.woodDark);
     g.box(f1X0, syTop - 1, sz0, f1X1, syTop, sz1, treadCol);
     // Clear >= 44 voxels (> 2.75m) headroom directly above every step
     g.clearBox(f1X0, syTop + 1, sz0, f1X1, Math.min(PLATE - 1, syTop + 46), sz1);
@@ -662,8 +684,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   g.clearBox(f1X0, FLOOR1_Y + 1, 112, f1X1 + 8, FLOOR2_Y - 3, D_WALL - 10);
 
   // NW Corner Mid-Landing (x = 36..53, z = 38..55, top surface at midY = 42)
-  g.box(f1X0, FLOOR1_Y + 1, midZ0, f1X1 + 2, midY, midZ1, PALETTE.woodDark);
-  g.box(f1X0, midY - 1, midZ0, f1X1 + 2, midY, midZ1, PALETTE.woodPlank);
+  g.box(f1X0, FLOOR1_Y + 1, midZ0, f1X1 + 2, midY, midZ1, P.woodDark);
+  g.box(f1X0, midY - 1, midZ0, f1X1 + 2, midY, midZ1, P.woodPlank);
   // Clear entire stairwell shaft above mid-landing through 2F floor up to ceiling (headroom = 75 voxels)
   g.clearBox(f1X0, midY + 1, midZ0, f1X1 + 2, PLATE - 1, midZ1);
 
@@ -675,8 +697,8 @@ export function build(idOrCtx = {}, maybeCtx) {
     const syTop = midY + (s + 1) * 2; // 44, 46, ..., 68
     const sx0 = 54 + s * 4;           // 54, 58, ..., 102
     const sx1 = sx0 + 3;              // 57, 61, ..., 105
-    const treadCol = s % 2 === 0 ? PALETTE.woodOak : PALETTE.woodPlank;
-    g.box(sx0, FLOOR1_Y + 1, f2Z0, sx1, syTop, f2Z1, PALETTE.woodDark);
+    const treadCol = s % 2 === 0 ? P.woodOak : P.woodPlank;
+    g.box(sx0, FLOOR1_Y + 1, f2Z0, sx1, syTop, f2Z1, P.woodDark);
     g.box(sx0, syTop - 1, f2Z0, sx1, syTop, f2Z1, treadCol);
     // Clear full stairwell shaft above every Flight 2 step up to PLATE - 1 (minimum 49 voxels headroom)
     g.clearBox(sx0, syTop + 1, f2Z0, sx1, PLATE - 1, f2Z1);
@@ -685,23 +707,23 @@ export function build(idOrCtx = {}, maybeCtx) {
   g.clearBox(106, FLOOR2_Y + 1, 38, B2 - 5, PLATE - 1, 66);
 
   // Protective 2F oak stairwell guardrail along open South edge of Flight 2 & East edge of Flight 1 cutout
-  g.box(f1X1 + 1, FLOOR2_Y + 1, midZ1 + 1, f1X1 + 2, FLOOR2_Y + 11, 87, PALETTE.woodDark);
-  g.box(f1X1 + 1, FLOOR2_Y + 12, midZ1 + 1, f1X1 + 2, FLOOR2_Y + 12, 87, PALETTE.woodOak);
-  g.box(f1X1 + 1, FLOOR2_Y + 1, f2Z1 + 1, 101, FLOOR2_Y + 11, f2Z1 + 2, PALETTE.woodDark);
-  g.box(f1X1 + 1, FLOOR2_Y + 12, f2Z1 + 1, 101, FLOOR2_Y + 12, f2Z1 + 2, PALETTE.woodOak);
+  g.box(f1X1 + 1, FLOOR2_Y + 1, midZ1 + 1, f1X1 + 2, FLOOR2_Y + 11, 87, P.woodDark);
+  g.box(f1X1 + 1, FLOOR2_Y + 12, midZ1 + 1, f1X1 + 2, FLOOR2_Y + 12, 87, P.woodOak);
+  g.box(f1X1 + 1, FLOOR2_Y + 1, f2Z1 + 1, 101, FLOOR2_Y + 11, f2Z1 + 2, P.woodDark);
+  g.box(f1X1 + 1, FLOOR2_Y + 12, f2Z1 + 1, 101, FLOOR2_Y + 12, f2Z1 + 2, P.woodOak);
 
   // Story 2 Central War-Map Table & Brass Signal Horn Rack (placed well clear of stairwell & upper landing)
-  g.box(MID_X - 6, FLOOR2_Y + 1, MID_Z - 6, MID_X + 10, FLOOR2_Y + 8, MID_Z + 10, PALETTE.woodDark);
-  g.box(MID_X - 4, FLOOR2_Y + 9, MID_Z - 4, MID_X + 8, FLOOR2_Y + 9, MID_Z + 8, PALETTE.trim);
+  g.box(MID_X - 6, FLOOR2_Y + 1, MID_Z - 6, MID_X + 10, FLOOR2_Y + 8, MID_Z + 10, P.woodDark);
+  g.box(MID_X - 4, FLOOR2_Y + 9, MID_Z - 4, MID_X + 8, FLOOR2_Y + 9, MID_Z + 8, P.trim);
   // Signal brass horn rack on East side of observation deck
-  g.box(B2 - 14, FLOOR2_Y + 1, MID_Z - 6, B2 - 8, FLOOR2_Y + 14, MID_Z + 14, PALETTE.woodDark);
-  g.box(B2 - 13, FLOOR2_Y + 8, MID_Z - 2, B2 - 9, FLOOR2_Y + 12, MID_Z + 10, PALETTE.gold, 'metal');
+  g.box(B2 - 14, FLOOR2_Y + 1, MID_Z - 6, B2 - 8, FLOOR2_Y + 14, MID_Z + 14, P.woodDark);
+  g.box(B2 - 13, FLOOR2_Y + 8, MID_Z - 2, B2 - 9, FLOOR2_Y + 12, MID_Z + 10, P.gold, 'metal');
 
   // Interior warm ceiling lamps on both stories (solidly anchored up to ceiling slabs)
-  g.box(MID_X, FLOOR2_Y - 10, MID_Z, MID_X, FLOOR2_Y - 2, MID_Z, PALETTE.iron, 'metal');
-  g.box(MID_X - 2, FLOOR2_Y - 12, MID_Z - 2, MID_X + 2, FLOOR2_Y - 10, MID_Z + 2, PALETTE.lamp, 'emissive_lamp');
-  g.box(MID_X, PLATE - 10, MID_Z, MID_X, PLATE, MID_Z, PALETTE.iron, 'metal');
-  g.box(MID_X - 2, PLATE - 12, MID_Z - 2, MID_X + 2, PLATE - 10, MID_Z + 2, PALETTE.lamp, 'emissive_lamp');
+  g.box(MID_X, FLOOR2_Y - 10, MID_Z, MID_X, FLOOR2_Y - 2, MID_Z, P.iron, 'metal');
+  g.box(MID_X - 2, FLOOR2_Y - 12, MID_Z - 2, MID_X + 2, FLOOR2_Y - 10, MID_Z + 2, P.lamp, 'emissive_lamp');
+  g.box(MID_X, PLATE - 10, MID_Z, MID_X, PLATE, MID_Z, P.iron, 'metal');
+  g.box(MID_X - 2, PLATE - 12, MID_Z - 2, MID_X + 2, PLATE - 10, MID_Z + 2, P.lamp, 'emissive_lamp');
 
   // Align glass panes & banners to exact occupied mesh center
   const { cx: occX, cz: occZ } = measureOccupiedCenter(g);

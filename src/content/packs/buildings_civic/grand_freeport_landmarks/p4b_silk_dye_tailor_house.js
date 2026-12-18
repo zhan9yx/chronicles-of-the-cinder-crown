@@ -1,4 +1,4 @@
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const id = 'c9_fpt_silk_dye_tailor_house';
@@ -29,24 +29,27 @@ const VAT_N_Z1 = 74;
 const VAT_S_Z0 = 86;
 const VAT_S_Z1 = 108;
 
+// Semantic material mapping (docs/architecture_research/semantic_material_table.json):
+//   stone_ashlar_harbor -> ashlar, plaster_lime_warm -> plaster, timber_oak_dark / timber_cedar -> timber,
+//   roof_terracotta_tile -> tile, metal_copper_teal / metal_brass_forged -> metal, fabric_silk_dyed -> silk
 const PAL = Object.freeze({
-  stoneWall: 0xb2aba0,
-  stoneAlt: 0x9f988d,
-  plinth: 0x60666e,
-  plinthDark: 0x4f545c,
-  quoin: 0xd0c9bc,
-  plaster: 0xe2d8c5,
-  darkOak: 0x4c3422,
-  warmCedar: 0x7c5534,
-  floorTimber: 0x6e4d31,
-  floorStone: 0xc2bbb0,
-  roofTile: 0x9a4636,
-  roofAlt: 0x82392b,
-  tealCopper: 0x2d747e,
-  brass: 0xd4a648,
-  indigoSilk: 0x224c8c,
-  crimsonSilk: 0xb02838,
-  goldSilk: 0xd9a838,
+  stoneWall: paint('ashlar', 0xb2aba0),
+  stoneAlt: paint('ashlar', 0x9f988d),
+  plinth: paint('ashlar', 0x60666e),
+  plinthDark: paint('ashlar', 0x4f545c),
+  quoin: paint('ashlar', 0xd0c9bc),
+  plaster: paint('plaster', 0xe2d8c5),
+  darkOak: paint('timber', 0x4c3422),
+  warmCedar: paint('timber', 0x7c5534),
+  floorTimber: paint('timber', 0x6e4d31),
+  floorStone: paint('ashlar', 0xc2bbb0),
+  roofTile: paint('tile', 0x9a4636),
+  roofAlt: paint('tile', 0x82392b),
+  tealCopper: paint('metal', 0x2d747e),
+  brass: paint('metal', 0xd4a648),
+  indigoSilk: paint('silk', 0x224c8c),
+  crimsonSilk: paint('silk', 0xb02838),
+  goldSilk: paint('silk', 0xd9a838),
   lamp: 0xffdfa0,
 });
 
@@ -638,12 +641,39 @@ export function build(idOrCtx = {}, maybeCtx) {
     ],
   };
 
+  // Pure-data fluidContainer sidecar for twin empty closed dry-shell stone dye basins
+  const fluidContainer = Object.freeze([
+    Object.freeze({
+      id: 'indigo_dye_vat',
+      kind: 'dye_basin',
+      dryShell: true,
+      bounds: {
+        min: [lx(VAT_X0), ly(VAT_Y0), lz(VAT_N_Z0)],
+        max: [lx(VAT_X1 + 1), ly(VAT_Y1 - 1), lz(VAT_N_Z1 + 1)],
+      },
+      surfaceY: ly(VAT_Y1 - 1),
+      tint: 0x1f4b8f,
+    }),
+    Object.freeze({
+      id: 'crimson_dye_vat',
+      kind: 'dye_basin',
+      dryShell: true,
+      bounds: {
+        min: [lx(VAT_X0), ly(VAT_Y0), lz(VAT_S_Z0)],
+        max: [lx(VAT_X1 + 1), ly(VAT_Y1 - 1), lz(VAT_S_Z1 + 1)],
+      },
+      surfaceY: ly(VAT_Y1 - 1),
+      tint: 0xa62639,
+    }),
+  ]);
+
   return finish(entryId, g, ctx, {
     interiorMeta,
     facadePlan,
     glassPanes,
     clothParts,
     waterLayout,
+    fluidContainer,
     groundOffsetY: 0,
   });
 }

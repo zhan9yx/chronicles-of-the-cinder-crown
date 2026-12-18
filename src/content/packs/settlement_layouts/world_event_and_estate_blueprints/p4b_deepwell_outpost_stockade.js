@@ -11,7 +11,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_blp_deepwell_outpost_stockade';
@@ -87,19 +87,33 @@ function roofBand(baseHex, altHex = null) {
 
 function makeMaterials() {
   return {
-    graniteDeep: stoneBand(0x363e4a, 0x2c333d),
-    graniteMid: stoneBand(0x495362, 0x3e4754),
-    graniteLight: stoneBand(0x6b7788, 0x5d6878),
-    courtyardGravel: stoneBand(0x6e6a62, 0x5f5b54),
-    plasterWarm: stoneBand(0xc9bfad, 0xb8ae9c),
-    pineDark: timberBand(0x4b3320),
-    pineMid: timberBand(0x64452b),
-    pineLight: timberBand(0x825d3c),
-    slateRoof: roofBand(0x2c3644, 0x212934),
-    slateDark: roofBand(0x1c232d, 0x151b23),
-    ironDark: timberBand(0x262b33),
-    ironSteel: timberBand(0x5b6675),
-    copperBronze: timberBand(0xb37c3b),
+    // semantic: stone (highland-granite deep foundation & dry shaft lining)
+    graniteDeep: paint('ashlar', 0x363e4a),
+    // semantic: ashlar (highland-granite stockade masonry base)
+    graniteMid: paint('ashlar', 0x495362),
+    // semantic: ashlar (dressed granite coping & quoins)
+    graniteLight: paint('ashlar', 0x6b7788),
+    // semantic: stone (compacted expedition courtyard gravel)
+    courtyardGravel: paint('ashlar', 0x6e6a62),
+    // semantic: plaster (command lodge warm lime plaster)
+    plasterWarm: paint('plaster', 0xc9bfad),
+    // semantic: timber (tarred pine palisade & structural beams)
+    pineDark: paint('timber', 0x4b3320),
+    // semantic: timber (seasoned pine palisade logs)
+    pineMid: paint('timber', 0x64452b),
+    // semantic: timber (hewed pine catwalk planks & sharpened tips)
+    pineLight: paint('timber', 0x825d3c),
+    // semantic: tile (slate watchtower & lodge roofing)
+    slateRoof: paint('tile', 0x2c3644),
+    // semantic: tile (dark slate ridge & eave trim)
+    slateDark: paint('tile', 0x1c232d),
+    // semantic: forged_metal (forged iron bands & gate hardware)
+    ironDark: paint('metal', 0x262b33),
+    // semantic: iron (winch cable & steel fittings)
+    ironSteel: paint('metal', 0x5b6675),
+    // semantic: brass (bronze pulley & survey instruments)
+    copperBronze: paint('metal', 0xb37c3b),
+    // semantic: emissive_rune (warm expedition lantern glow)
     lanternAmber: () => 0xffc254,
   };
 }

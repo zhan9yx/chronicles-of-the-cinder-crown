@@ -22,7 +22,8 @@
  *   (`clothParts`).
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const id = 'c9_cap_fg_thickwall_supply_armory';
 export const entryId = id;
@@ -145,25 +146,26 @@ export const spec = Object.freeze({
 
 function createPalette() {
   return Object.freeze({
-    basaltDeep: 0x262b33,
-    basaltMid: 0x39404b,
-    basaltLight: 0x525b69,
-    frostTrim: 0x8491a1,
-    snowCap: 0xdce6f0,
-    slateRoof: 0x242d39,
-    slateDark: 0x1a212b,
-    timberDark: 0x3a281d,
-    timberWarm: 0x5a3f2c,
-    timberPlank: 0x6e4f38,
-    timberLight: 0x866347,
-    floorStone: 0x454c57,
-    ironDark: 0x252a32,
-    ironSteel: 0x5b6675,
-    bronzeBrass: 0xb68a3d,
-    crimsonTrim: 0x881f2b,
-    bannerBlue: 0x2f4b6e,
-    emberGlow: 0xffb347,
-    crateWood: 0x7c5b3e,
+    basaltDeep: paint('ashlar', 0x262b33), // rough_stone
+    basaltMid: paint('ashlar', 0x39404b), // dressed_stone
+    basaltLight: paint('ashlar', 0x525b69), // dressed_stone
+    frostTrim: paint('ashlar', 0x8491a1), // dressed_stone
+    snowCap: paint('plaster', 0xdce6f0), // plaster_white
+    slateRoof: paint('tile', 0x242d39), // slate_tile
+    slateDark: paint('tile', 0x1a212b), // slate_tile
+    timberDark: paint('timber', 0x3a281d), // timber_beam
+    timberWarm: paint('timber', 0x5a3f2c), // timber_plank
+    timberPlank: paint('timber', 0x6e4f38), // timber_plank
+    timberLight: paint('timber', 0x866347), // timber_plank
+    floorStone: paint('ashlar', 0x454c57), // flagstone
+    ironDark: paint('metal', 0x252a32), // forged_metal
+    ironSteel: paint('metal', 0x5b6675), // forged_metal
+    bronzeBrass: paint('metal', 0xb68a3d), // brass
+    crimsonTrim: paint('silk', 0x881f2b), // banner_cloth
+    crimsonHex: 0x881f2b, // banner_cloth (numeric tint for clothParts)
+    bannerBlue: 0x2f4b6e, // banner_cloth (numeric tint for clothParts)
+    emberGlow: 0xffb347, // emissive_lamp
+    crateWood: paint('timber', 0x7c5b3e), // timber_plank
   });
 }
 
@@ -177,8 +179,9 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, col, mat) {
   for (let x = xa; x <= xb; x += 1) {
     for (let y = ya; y <= yb; y += 1) {
       for (let z = za; z <= zb; z += 1) {
-        if (mat) g.set(x, y, z, col, mat);
-        else g.set(x, y, z, col);
+        const cVal = typeof col === 'function' ? col(x, y, z) : col;
+        if (mat) g.set(x, y, z, cVal, mat);
+        else g.set(x, y, z, cVal);
       }
     }
   }
@@ -530,6 +533,62 @@ export function build(idOrCtx = {}, maybeCtx) {
   fillBox(g, mid + rearHalf + 1, FLOOR1_Y + 1, c - 5, mid + rearHalf + 4, FLOOR1_Y + 32, c - 1, PAL.basaltLight);
   fillBox(g, mid - rearHalf - 4, FLOOR1_Y + 41, c - 5, mid + rearHalf + 4, FLOOR1_Y + 44, c + 1, PAL.frostTrim);
 
+  // ArchitecturalRelief portal piers & arch rings (flush within existing portal depth)
+  const frontFace = wallFrame(g, 'front', d);
+  const rearFace = wallFrame(g, 'rear', c);
+  steppedPier(frontFace, {
+    center: mid - doorHalf - 3,
+    base: FLOOR1_Y + 1,
+    spring: FLOOR1_Y + 34,
+    half: 3,
+    stone: PAL.basaltLight,
+    trim: PAL.frostTrim,
+  });
+  steppedPier(frontFace, {
+    center: mid + doorHalf + 3,
+    base: FLOOR1_Y + 1,
+    spring: FLOOR1_Y + 34,
+    half: 3,
+    stone: PAL.basaltLight,
+    trim: PAL.frostTrim,
+  });
+  archRing(frontFace, {
+    center: mid,
+    spring: FLOOR1_Y + 20,
+    radius: 22,
+    thickness: 4,
+    depth: 5,
+    stone: PAL.basaltLight,
+    joint: PAL.basaltDeep,
+    key: PAL.frostTrim,
+  });
+  steppedPier(rearFace, {
+    center: mid - rearHalf - 3,
+    base: FLOOR1_Y + 1,
+    spring: FLOOR1_Y + 32,
+    half: 3,
+    stone: PAL.basaltLight,
+    trim: PAL.frostTrim,
+  });
+  steppedPier(rearFace, {
+    center: mid + rearHalf + 3,
+    base: FLOOR1_Y + 1,
+    spring: FLOOR1_Y + 32,
+    half: 3,
+    stone: PAL.basaltLight,
+    trim: PAL.frostTrim,
+  });
+  archRing(rearFace, {
+    center: mid,
+    spring: FLOOR1_Y + 21,
+    radius: 19,
+    thickness: 3,
+    depth: 4,
+    stone: PAL.basaltLight,
+    joint: PAL.basaltDeep,
+    key: PAL.frostTrim,
+  });
+
   // Front (+Z) & Rear (-Z) windows
   for (const wx of [a + 14, a + 34, b - 34, b - 14]) {
     stampArmoryWindowZ(g, wx, FLOOR1_Y + 16, 24, 4, d, 1, PAL, panes, false);
@@ -563,11 +622,11 @@ export function build(idOrCtx = {}, maybeCtx) {
   stampWallLanternZ(g, mid - rearHalf - 5, FLOOR1_Y + 26, c, -1, PAL);
   stampWallLanternZ(g, mid + rearHalf + 5, FLOOR1_Y + 26, c, -1, PAL);
 
-  stampWallBannerZ(g, a + 24, FLOOR2_Y + 40, d + 1, 1, PAL, clothRaw, 0.2, PAL.crimsonTrim);
-  stampWallBannerZ(g, b - 24, FLOOR2_Y + 40, d + 1, 1, PAL, clothRaw, 1.4, PAL.crimsonTrim);
+  stampWallBannerZ(g, a + 24, FLOOR2_Y + 40, d + 1, 1, PAL, clothRaw, 0.2, PAL.crimsonHex);
+  stampWallBannerZ(g, b - 24, FLOOR2_Y + 40, d + 1, 1, PAL, clothRaw, 1.4, PAL.crimsonHex);
   stampWallBannerZ(g, a + 24, FLOOR2_Y + 40, c - 1, -1, PAL, clothRaw, 2.3, PAL.bannerBlue);
   stampWallBannerZ(g, b - 24, FLOOR2_Y + 40, c - 1, -1, PAL, clothRaw, 3.1, PAL.bannerBlue);
-  stampWallBannerX(g, midZ, FLOOR2_Y + 40, a - 1, -1, PAL, clothRaw, 0.9, PAL.crimsonTrim);
+  stampWallBannerX(g, midZ, FLOOR2_Y + 40, a - 1, -1, PAL, clothRaw, 0.9, PAL.crimsonHex);
   stampWallBannerX(g, c + 44, FLOOR2_Y + 40, b + 1, 1, PAL, clothRaw, 2.0, PAL.bannerBlue);
 
   /* ==========================================================================
@@ -698,6 +757,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   clearBox(g, b - 6, dockTopY + 1, midZ - 14, b + 2, FLOOR1_Y + 40, midZ + 14);
 
   g.pruneFloatingVoxels({ policy: 'ground' });
+  ctx.inspectGrid?.(g, 'root');
   const occ = computeOccupiedBounds(g);
   const toLocal = (gx, gy, gz) =>
     Object.freeze([

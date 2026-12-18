@@ -1,4 +1,5 @@
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const id = 'c9_dws_enc_cliffwall_cantilever_lodge';
 export const entryId = id;
@@ -29,26 +30,46 @@ const MAT_METAL = 'metallic_forged';
 const MAT_LAMP = 'emissive_lamp';
 
 const PAL = Object.freeze({
-  cliffDark: 0x3b4046,
-  cliffMid: 0x555b62,
-  cliffLight: 0x777d84,
-  stoneJoint: 0x2e3238,
-  mossStone: 0x485a47,
-  plasterCliff: 0xbcb5a2,
-  plasterShade: 0xa39c89,
-  timberDark: 0x3d2a1e,
-  timberMid: 0x5c412d,
-  timberWarm: 0x7e5a3e,
-  timberLight: 0x966e4d,
-  slateDark: 0x2f3842,
-  slateMid: 0x43505e,
-  slateLight: 0x576675,
-  crateSand: 0x9c7d54,
-  blanketTeal: 0x3d6660,
-  blanketAccent: 0x54857d,
-  parchment: 0xd8cca8,
-  ironDark: 0x2b2f35,
-  copperLamp: 0xa66e3d,
+  // semantic: stone (cliff-anchored dark basalt plinth)
+  cliffDark: paint('ashlar', 0x3b4046),
+  // semantic: ashlar (cliffside granite masonry base)
+  cliffMid: paint('ashlar', 0x555b62),
+  // semantic: ashlar (dressed cliffside stone trim & lintels)
+  cliffLight: paint('ashlar', 0x777d84),
+  // semantic: stone (deep mortar joint stone)
+  stoneJoint: paint('ashlar', 0x2e3238),
+  // semantic: stone (moss-draped cliff base stone)
+  mossStone: paint('ashlar', 0x485a47),
+  // semantic: plaster (upper lodge lime plaster walls)
+  plasterCliff: paint('plaster', 0xbcb5a2),
+  // semantic: plaster (shaded plaster bays)
+  plasterShade: paint('plaster', 0xa39c89),
+  // semantic: timber (heavy dark structural cantilever beams)
+  timberDark: paint('timber', 0x3d2a1e),
+  // semantic: timber (seasoned lodge framing timber)
+  timberMid: paint('timber', 0x5c412d),
+  // semantic: timber (warm gallery & balcony planking)
+  timberWarm: paint('timber', 0x7e5a3e),
+  // semantic: timber (light stair treads & loft boards)
+  timberLight: paint('timber', 0x966e4d),
+  // semantic: tile (steep dark slate roof tiles)
+  slateDark: paint('tile', 0x2f3842),
+  // semantic: tile (mid-tone slate roof courses)
+  slateMid: paint('tile', 0x43505e),
+  // semantic: tile (weathered slate dormer tiles)
+  slateLight: paint('tile', 0x576675),
+  // semantic: timber (expedition supply crates)
+  crateSand: paint('timber', 0x9c7d54),
+  // semantic: fabric (expedition wool blankets)
+  blanketTeal: paint('silk', 0x3d6660),
+  blanketAccent: paint('silk', 0x54857d),
+  // semantic: fabric (parchment maps)
+  parchment: paint('plaster', 0xd8cca8),
+  // semantic: forged_metal (wrought-iron hoist & brackets)
+  ironDark: paint('metal', 0x2b2f35),
+  // semantic: brass (copper expedition lanterns)
+  copperLamp: paint('metal', 0xa66e3d),
+  // semantic: emissive_rune (lantern & hearth glow)
   lanternGlow: 0xffd57c,
   emberGlow: 0xff7a2f,
   curtainCanvas: 0xc9be9e,
@@ -68,8 +89,9 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, color, mat) {
   for (let y = ya; y <= yb; y += 1) {
     for (let z = za; z <= zb; z += 1) {
       for (let x = xa; x <= xb; x += 1) {
-        if (mat) g.set(x, y, z, color, mat);
-        else g.set(x, y, z, color);
+        const cVal = typeof color === 'function' ? color(x, y, z) : color;
+        if (mat) g.set(x, y, z, cVal, mat);
+        else g.set(x, y, z, cVal);
       }
     }
   }
@@ -440,7 +462,34 @@ export function build(idOrCtx = {}, maybeCtx) {
   fillBox(g, PLAN_B - 7, FLOOR2_Y + 1, 80, PLAN_B - 5, FLOOR2_Y + 18, 96, PAL.cliffDark);
   fillBox(g, PLAN_B - 9, FLOOR2_Y + 18, 79, PLAN_B - 5, FLOOR2_Y + 20, 97, PAL.timberDark);
 
-  // 10. Open Doorways & Panoramic Recessed Windows
+  // 10. Open Doorways, ArchitecturalRelief Portal Surround & Panoramic Recessed Windows
+  const frontPortalFrame = wallFrame(g, 'front', PLAN_D);
+  steppedPier(frontPortalFrame, {
+    center: 86,
+    base: FLOOR1_Y,
+    spring: FLOOR1_Y + 34,
+    half: 2,
+    stone: PAL.cliffLight,
+    trim: PAL.cliffMid,
+  });
+  steppedPier(frontPortalFrame, {
+    center: 114,
+    base: FLOOR1_Y,
+    spring: FLOOR1_Y + 34,
+    half: 2,
+    stone: PAL.cliffLight,
+    trim: PAL.cliffMid,
+  });
+  archRing(frontPortalFrame, {
+    center: PLAN_MID_X,
+    spring: FLOOR1_Y + 26,
+    radius: 10,
+    thickness: 2,
+    depth: 2,
+    stone: PAL.cliffLight,
+    joint: PAL.stoneJoint,
+    key: PAL.copperLamp,
+  });
   clearBox(g, 90, FLOOR1_Y + 1, PLAN_D - WALL_T, 110, FLOOR1_Y + 34, PLAN_D + 2);
   fillBox(g, 88, FLOOR1_Y + 35, PLAN_D - 1, 112, FLOOR1_Y + 38, PLAN_D + 1, PAL.cliffLight);
   fillBox(g, 88, FLOOR1_Y + 1, PLAN_D - 1, 89, FLOOR1_Y + 35, PLAN_D + 1, PAL.timberDark);

@@ -1,0 +1,99 @@
+{
+  "wave": "P4B04",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c9_blp_seaview_tavern_branch",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_seaview_tavern_branch.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 253448,
+      "vertsLod1": 123096,
+      "uniqueColors": 6452,
+      "sizeM": [
+        15.063,
+        10.063,
+        11.438
+      ],
+      "baselineSizeM": [
+        15.063,
+        10.063,
+        11.438
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_blp_vineyard_estate_manor",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_vineyard_estate_manor.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 247528,
+      "vertsLod1": 115796,
+      "uniqueColors": 5915,
+      "sizeM": [
+        14.563,
+        10.313,
+        11.063
+      ],
+      "baselineSizeM": [
+        14.563,
+        10.313,
+        11.063
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_blp_waterwheel_smithy_branch",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_waterwheel_smithy_branch.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 223380,
+      "vertsLod1": 100076,
+      "uniqueColors": 7960,
+      "sizeM": [
+        12.813,
+        10.5,
+        9.438
+      ],
+      "baselineSizeM": [
+        12.813,
+        10.5,
+        9.438
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_blp_wheatsheaf_festive_hall",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_wheatsheaf_festive_hall.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 209056,
+      "vertsLod1": 61352,
+      "uniqueColors": 6680,
+      "sizeM": [
+        11.313,
+        11.063,
+        10.375
+      ],
+      "baselineSizeM": [
+        11.313,
+        11.063,
+        10.375
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "wave": "P4B04",
+  "baselineCommit": "f0efc97ab0ef3f776af8ffb4e2a9fb08a749aceb",
+  "entries": [
+    {
+      "id": "c9_blp_seaview_tavern_branch",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_seaview_tavern_branch.js"
+    },
+    {
+      "id": "c9_blp_vineyard_estate_manor",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_vineyard_estate_manor.js"
+    },
+    {
+      "id": "c9_blp_waterwheel_smithy_branch",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_waterwheel_smithy_branch.js"
+    },
+    {
+      "id": "c9_blp_wheatsheaf_festive_hall",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_wheatsheaf_festive_hall.js"
+    }
+  ]
+}

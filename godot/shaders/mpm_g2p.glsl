@@ -3,35 +3,52 @@
 
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
+// Diagnostic flag bitmask (Frozen M2 Contract)
+const uint FLAG_OK = 0u;
+const uint FLAG_DENSITY_OVERFLOW_SUBDIVIDE = 1u << 0;
+const uint FLAG_VELOCITY_CFL_REJECT = 1u << 1;
+const uint FLAG_CAPACITY_EXCEEDED = 1u << 2;
+const uint FLAG_NAN_REJECT = 1u << 3;
+
+// Particle flag bits
+const uint PFLAG_ACTIVE = 1u << 0;
+const uint PFLAG_INJECTED = 1u << 1;
+const uint PFLAG_TILE_CROSSED = 1u << 2;
+
+// Shared 192-byte (12 x 16B) std140 UBO
+layout(set = 0, binding = 0, std140) uniform MpmSimParams {
+    vec4  domain_origin_dx;          // xyz = world origin (m), w = cell_size_m
+    vec4  step_phys;                 // x = substep_dt_s, y = inv_cell_size_m, z = gravity_y_m_s2, w = cfl_max
+    vec4  fluid_eos;                 // x = rest_density_kg_m3, y = bulk_modulus_pa, z = gamma_eos, w = viscosity_pa_s
+    vec4  particle_si;               // x = particle_mass_kg, y = particle_volume_m3, z = max_density_ratio, w = fp_scale
+    uvec4 epoch_tick;                // x = epochLo, y = epochHi, z = tickLo, w = tickHi
+    uvec4 step_meta;                 // x = seq, y = substep, z = inject_target_substep, w = active_tile_count
+    uvec4 counts;                    // x = particle_capacity, y = active_particle_count, z = collider_count, w = boundary_record_count
+    uvec4 tile_layout;               // x = tile_interior_dim, y = halo_cells, z = tile_dim_with_halo, w = cells_per_tile
+    uvec4 spawn_and_collider_range;  // x = spawn_range_start, y = spawn_range_count, z = collider_range_start, w = collider_range_count
+    uvec4 reduce_meta;               // x = output_record_capacity, y = total_grid_cells, z = flags_init, w = unit_code (1u = SI)
+    vec4  solver_limits;             // x = max_fp_abs, y = min_j_ratio, z = max_j_ratio, w = wall_friction
+    vec4  domain_extent_pad;         // xyz = domain_size_m, w = boundary_margin_cells
+} u_sim;
+
+// Particle record (112 bytes = 7 x 16B, strictly uvec4 for IDs/flags)
 struct Particle {
-    vec4 pos_mass;   // xyz = world position, w = mass (>0 active)
-    vec4 vel_foam;   // xyz = velocity, w = foam/spray weight
-    vec4 c0;         // APIC affine matrix C row 0 (xyz), w = vorticity magnitude
-    vec4 c1;         // APIC affine matrix C row 1 (xyz), w = container tag (0=free,1=bucket,2=trough)
-    vec4 c2;         // APIC affine matrix C row 2 (xyz), w = age
-    vec4 meta;       // x = density estimate, y = pressure, z = flags, w = pad
+    vec4  pos_mass;      // xyz = world position (m), w = mass (kg, >0 active)
+    vec4  vel_foam;      // xyz = velocity (m/s), w = foam/spray weight
+    vec4  c0;            // APIC affine matrix C row 0 (xyz), w = vorticity (1/s)
+    vec4  c1;            // APIC affine matrix C row 1 (xyz), w = deformation volume ratio J (rest = 1.0)
+    vec4  c2;            // APIC affine matrix C row 2 (xyz), w = age (s)
+    vec4  thermo;        // x = density (kg/m^3), y = pressure (Pa), z = kinetic_energy (J), w = max_lifetime (s, 0=inf)
+    uvec4 ids_and_flags; // x = tile_slot, y = particle_flags, z = body_or_container_id, w = crossed_boundary_id
 };
 
-layout(set = 0, binding = 0, std140) uniform SimParams {
-    vec4 domain_min_dx;
-    vec4 domain_size_invdx;
-    vec4 sim_params;
-    vec4 rest_params;
-    uvec4 counts;
-    vec4 source_pos_rate;
-    vec4 source_vel_radius;
-    vec4 wheel_center_radius;
-    vec4 wheel_state;
-    vec4 wheel_blade_dims;
-    vec4 bucket_pos_radius;
-    vec4 bucket_vel_height;
-    vec4 bucket_axis_wall;
-    vec4 bucket_angvel_pad;
-    vec4 magic_origin_radius;
-    vec4 magic_vel_active;
-    vec4 trough_min;
-    vec4 trough_max;
-} u_sim;
+// Tile descriptor (64 bytes = 4 x 16B)
+struct TileDescriptor {
+    ivec4 origin_cell_and_id;  // xyz = tile_origin_cell, w = int(tile_id)
+    uvec4 dims_and_halo;       // x = interior_dim, y = halo_cells, z = dim_with_halo, w = grid_cell_offset
+    uvec4 particle_and_spawn;  // x = particle_range_start, y = particle_range_count, z = spawn_range_start, w = spawn_range_count
+    uvec4 collider_and_flags;  // x = collider_range_start, y = collider_range_count, z = neighbor_mask, w = tile_flags
+};
 
 layout(set = 0, binding = 1, std430) buffer ParticleBuffer {
     Particle particles[];
@@ -41,129 +58,78 @@ layout(set = 0, binding = 2, std430) readonly buffer GridFloat {
     vec4 data[];
 } b_grid_float;
 
-layout(set = 0, binding = 3, std430) buffer TorqueReadback {
-    int wheel_torque_z_fp;
-    int wheel_impact_count;
-    int bucket_particle_count;
-    int trough_particle_count;
-    int active_particle_count;
-    int overflow_count;
-    int pad0;
-    int pad1;
-} b_readback;
+layout(set = 0, binding = 3, std430) readonly buffer TileBuffer {
+    TileDescriptor tiles[];
+} b_tiles;
 
-float hash11(uint n) {
-    n = (n << 13u) ^ n;
-    n = n * (n * n * 15731u + 789221u) + 1376312589u;
-    return float(n & 0x7fffffffu) / float(0x7fffffff);
-}
+layout(set = 0, binding = 4, std430) buffer DiagnosticsBuffer {
+    uint flags;
+    uint density_overflow_count;
+    uint cfl_reject_count;
+    uint capacity_reject_count;
+    uint nan_reject_count;
+    uint active_particle_count;
+    uint tile_crossing_count;
+    int  max_speed_fp;
+} b_diag;
 
-vec3 random_unit_sphere(uint seed) {
-    float u = hash11(seed * 3u + 1u);
-    float v = hash11(seed * 3u + 2u);
-    float w = hash11(seed * 3u + 3u);
-    float theta = u * 6.28318530718;
-    float phi = acos(clamp(2.0 * v - 1.0, -1.0, 1.0));
-    float r = pow(w, 0.3333333);
-    return r * vec3(sin(phi) * cos(theta), cos(phi), sin(phi) * sin(theta));
-}
-
-bool is_inside_bucket_interior(vec3 pos_w) {
-    if (u_sim.bucket_angvel_pad.w < 0.5) {
-        return false;
-    }
-    vec3 b_pos = u_sim.bucket_pos_radius.xyz;
-    float r_in = u_sim.bucket_pos_radius.w;
-    float height = u_sim.bucket_vel_height.w;
-    vec3 up_axis = normalize(u_sim.bucket_axis_wall.xyz);
-
-    vec3 rel = pos_w - b_pos;
-    float ly = dot(rel, up_axis);
-    if (ly < 0.0 || ly > height) {
-        return false;
-    }
-    vec3 radial_vec = rel - ly * up_axis;
-    return length(radial_vec) < r_in;
-}
-
-bool is_inside_trough_interior(vec3 pos_w) {
-    vec3 tmin = u_sim.trough_min.xyz;
-    vec3 tmax = u_sim.trough_max.xyz;
-    return all(greaterThanEqual(pos_w, tmin)) && all(lessThanEqual(pos_w, tmax));
+bool vec3_is_bad(vec3 v) {
+    return any(isnan(v)) || any(isinf(v));
 }
 
 void main() {
     uint p_idx = gl_GlobalInvocationID.x;
-    uint total_particles = u_sim.counts.x;
-    if (p_idx >= total_particles) {
+    if (p_idx >= u_sim.counts.x) {
         return;
     }
 
     Particle p = b_particles.particles[p_idx];
-    uint frame_idx = u_sim.counts.w;
-    float dt = u_sim.sim_params.x;
-    float rest_density = u_sim.rest_params.x;
-    vec3 domain_min = u_sim.domain_min_dx.xyz;
-    vec3 domain_size = u_sim.domain_size_invdx.xyz;
-    float dx = u_sim.domain_min_dx.w;
-    float inv_dx = u_sim.domain_size_invdx.w;
-    int dim = int(u_sim.counts.y);
-
-    // Water magic burst injection (reserves trailing 384 particles for on-demand water ball)
-    uint magic_slice_start = (total_particles > 384u) ? (total_particles - 384u) : 0u;
-    if (u_sim.magic_vel_active.w > 0.5 && p_idx >= magic_slice_start) {
-        vec3 offset = random_unit_sphere(p_idx + frame_idx * 97u) * u_sim.magic_origin_radius.w;
-        p.pos_mass = vec4(u_sim.magic_origin_radius.xyz + offset, 1.0);
-        p.vel_foam = vec4(u_sim.magic_vel_active.xyz + offset * 1.5, 0.85);
-        p.c0 = vec4(0.0);
-        p.c1 = vec4(0.0);
-        p.c2 = vec4(0.0);
-        p.meta = vec4(rest_density, 0.0, 2.0, 0.0);
-        b_particles.particles[p_idx] = p;
-        atomicAdd(b_readback.active_particle_count, 1);
+    float mass = p.pos_mass.w;
+    if (mass <= 0.0) {
         return;
     }
 
-    // Spring source injection and downstream drain recycling
-    float flow_rate = u_sim.source_pos_rate.w;
-    bool drained = (p.pos_mass.w > 0.0) &&
-                   (u_sim.trough_max.w > 0.5) &&
-                   (p.pos_mass.y < domain_min.y + 0.35) &&
-                   (p.pos_mass.x > 3.85 || p.pos_mass.x < -4.65 || abs(p.pos_mass.z) > 4.45);
-
-    if (drained) {
-        p.pos_mass.w = 0.0;
-    }
-
-    if (p.pos_mass.w <= 0.0) {
-        if (flow_rate > 0.0 && p_idx < magic_slice_start) {
-            // Deterministic rotating spawn window proportional to flow_rate
-            uint spawn_budget = uint(clamp(flow_rate * 48.0, 4.0, 160.0));
-            uint slot = (p_idx + frame_idx * 37u) % max(magic_slice_start, 1u);
-            if (slot < spawn_budget) {
-                vec3 jitter = random_unit_sphere(p_idx * 13u + frame_idx * 53u);
-                float sr = u_sim.source_vel_radius.w;
-                vec3 spawn_pos = u_sim.source_pos_rate.xyz + vec3(jitter.x * sr * 0.5, jitter.y * sr * 0.4, jitter.z * sr);
-                p.pos_mass = vec4(spawn_pos, 1.0);
-                p.vel_foam = vec4(u_sim.source_vel_radius.xyz + jitter * 0.25, 0.12);
-                p.c0 = vec4(0.0);
-                p.c1 = vec4(0.0);
-                p.c2 = vec4(0.0);
-                p.meta = vec4(rest_density, 0.0, 1.0, 0.0);
-                b_particles.particles[p_idx] = p;
-                atomicAdd(b_readback.active_particle_count, 1);
-                return;
-            }
-        }
-        b_particles.particles[p_idx] = p;
+    if (vec3_is_bad(p.pos_mass.xyz) || isnan(mass) || isinf(mass)) {
+        atomicOr(b_diag.flags, FLAG_NAN_REJECT);
+        atomicAdd(b_diag.nan_reject_count, 1u);
         return;
     }
 
-    // Gather velocity, APIC affine matrix C, and density estimate from 3x3x3 B-spline neighborhood
-    vec3 grid_pos = (p.pos_mass.xyz - domain_min) * inv_dx;
-    ivec3 base = ivec3(floor(grid_pos - vec3(0.5)));
-    vec3 fx = grid_pos - vec3(base);
+    uint tile_slot = p.ids_and_flags.x;
+    if (tile_slot >= u_sim.step_meta.w) {
+        atomicOr(b_diag.flags, FLAG_CAPACITY_EXCEEDED);
+        atomicAdd(b_diag.capacity_reject_count, 1u);
+        return;
+    }
 
+    TileDescriptor td = b_tiles.tiles[tile_slot];
+    int interior_dim = int(td.dims_and_halo.x);
+    int halo = int(td.dims_and_halo.y);
+    int dim_halo = int(td.dims_and_halo.z);
+    uint cell_offset = td.dims_and_halo.w;
+    uint cells_per_tile = uint(dim_halo * dim_halo * dim_halo);
+    if (cell_offset + cells_per_tile > u_sim.reduce_meta.y) {
+        atomicOr(b_diag.flags, FLAG_CAPACITY_EXCEEDED);
+        atomicAdd(b_diag.capacity_reject_count, 1u);
+        return;
+    }
+
+    vec3 domain_origin = u_sim.domain_origin_dx.xyz;
+    float dx = u_sim.domain_origin_dx.w;
+    float dt = u_sim.step_phys.x;
+    float inv_dx = u_sim.step_phys.y;
+    float cfl_max = u_sim.step_phys.w;
+    float rest_density = max(u_sim.fluid_eos.x, 1e-3);
+    float min_j_ratio = u_sim.solver_limits.y;
+    float max_j_ratio = u_sim.solver_limits.z;
+
+    // Tile-local coordinates with halo offset
+    vec3 global_grid_pos = (p.pos_mass.xyz - domain_origin) * inv_dx;
+    vec3 local_grid_pos = global_grid_pos - vec3(td.origin_cell_and_id.xyz) + vec3(float(halo));
+    ivec3 base = ivec3(floor(local_grid_pos - vec3(0.5)));
+    vec3 fx = local_grid_pos - vec3(base);
+
+    // Quadratic B-spline weights
     vec3 w[3];
     w[0] = 0.5 * (vec3(1.5) - fx) * (vec3(1.5) - fx);
     w[1] = vec3(0.75) - (fx - vec3(1.0)) * (fx - vec3(1.0));
@@ -176,26 +142,27 @@ void main() {
 
     for (int i = 0; i < 3; i++) {
         int gx = base.x + i;
-        if (gx < 0 || gx >= dim) {
+        if (gx < 0 || gx >= dim_halo) {
             continue;
         }
         for (int j = 0; j < 3; j++) {
             int gy = base.y + j;
-            if (gy < 0 || gy >= dim) {
+            if (gy < 0 || gy >= dim_halo) {
                 continue;
             }
             for (int k = 0; k < 3; k++) {
                 int gz = base.z + k;
-                if (gz < 0 || gz >= dim) {
-                    continue;
-                }
-                float weight = w[i].x * w[j].y * w[k].z;
-                if (weight <= 1e-6) {
+                if (gz < 0 || gz >= dim_halo) {
                     continue;
                 }
 
-                uint cell_idx = uint((gz * dim + gy) * dim + gx);
-                vec4 g_data = b_grid_float.data[cell_idx];
+                float weight = w[i].x * w[j].y * w[k].z;
+                if (weight <= 1e-7) {
+                    continue;
+                }
+
+                uint local_cell_idx = uint((gz * dim_halo + gy) * dim_halo + gx);
+                vec4 g_data = b_grid_float.data[cell_offset + local_cell_idx];
                 vec3 g_vel = g_data.xyz;
                 float g_mass = g_data.w;
 
@@ -207,49 +174,105 @@ void main() {
         }
     }
 
+    // Strict NaN / Inf guard before mutating particle state
+    if (vec3_is_bad(new_vel) ||
+        vec3_is_bad(new_C[0]) || vec3_is_bad(new_C[1]) || vec3_is_bad(new_C[2]) ||
+        isnan(gathered_mass) || isinf(gathered_mass)) {
+        atomicOr(b_diag.flags, FLAG_NAN_REJECT);
+        atomicAdd(b_diag.nan_reject_count, 1u);
+        return;
+    }
+
+    // CFL velocity diagnostic check (NO silent velocity clamping)
+    float speed = length(new_vel);
+    if (speed * dt > cfl_max * dx) {
+        atomicOr(b_diag.flags, FLAG_VELOCITY_CFL_REJECT);
+        atomicAdd(b_diag.cfl_reject_count, 1u);
+    }
+
+    // Update deformation volume ratio J via velocity divergence trace(C)
+    float div_v = new_C[0][0] + new_C[1][1] + new_C[2][2];
+    float J_prev = (p.c1.w > 0.0) ? p.c1.w : 1.0;
+    float J_new = J_prev * (1.0 + dt * div_v);
+
+    if (isnan(J_new) || isinf(J_new) || J_new <= 0.0) {
+        atomicOr(b_diag.flags, FLAG_NAN_REJECT);
+        atomicAdd(b_diag.nan_reject_count, 1u);
+        return;
+    }
+    if (J_new < min_j_ratio) {
+        atomicOr(b_diag.flags, FLAG_DENSITY_OVERFLOW_SUBDIVIDE);
+        atomicAdd(b_diag.density_overflow_count, 1u);
+    }
+    if (max_j_ratio > 1.0 && J_new > max_j_ratio) {
+        J_new = max_j_ratio;
+    }
+
     // Semi-implicit Euler advection
     vec3 new_pos = p.pos_mass.xyz + new_vel * dt;
+    if (vec3_is_bad(new_pos)) {
+        atomicOr(b_diag.flags, FLAG_NAN_REJECT);
+        atomicAdd(b_diag.nan_reject_count, 1u);
+        return;
+    }
 
-    // Clamp to safe inner domain
-    vec3 min_bound = domain_min + vec3(dx * 2.1);
-    vec3 max_bound = domain_min + domain_size - vec3(dx * 2.1);
-    new_pos = clamp(new_pos, min_bound, max_bound);
+    // Strict domain bounds check (diagnostic flag rather than silent teleportation)
+    vec3 domain_min = domain_origin;
+    vec3 domain_max = domain_origin + u_sim.domain_extent_pad.xyz;
+    if (any(lessThan(new_pos, domain_min)) || any(greaterThan(new_pos, domain_max))) {
+        atomicOr(b_diag.flags, FLAG_VELOCITY_CFL_REJECT);
+        atomicAdd(b_diag.cfl_reject_count, 1u);
+    }
 
-    // Vorticity from antisymmetric part of C
+    // Particle lifetime tracking
+    float new_age = p.c2.w + dt;
+    float max_life = p.thermo.w;
+    uint p_flags = p.ids_and_flags.y & ~PFLAG_INJECTED;
+    if (max_life > 0.0 && new_age >= max_life) {
+        p.pos_mass.w = 0.0;
+        p.ids_and_flags.y = p_flags & ~PFLAG_ACTIVE;
+        b_particles.particles[p_idx] = p;
+        return;
+    }
+
+    // Tile-crossing detection against tile interior [0, interior_dim)
+    ivec3 new_global_cell = ivec3(floor((new_pos - domain_origin) * inv_dx));
+    ivec3 new_local_interior = new_global_cell - td.origin_cell_and_id.xyz;
+    bool crossed_tile = any(lessThan(new_local_interior, ivec3(0))) ||
+                        any(greaterThanEqual(new_local_interior, ivec3(interior_dim)));
+    if (crossed_tile) {
+        p_flags |= PFLAG_TILE_CROSSED;
+        atomicAdd(b_diag.tile_crossing_count, 1u);
+    } else {
+        p_flags &= ~PFLAG_TILE_CROSSED;
+    }
+
+    // Vorticity and foam telemetry
     vec3 curl = vec3(
         new_C[1][2] - new_C[2][1],
         new_C[2][0] - new_C[0][2],
         new_C[0][1] - new_C[1][0]
     );
     float vorticity = length(curl);
-    float speed = length(new_vel);
     float target_foam = clamp((speed - 2.2) * 0.14 + vorticity * 0.045, 0.0, 1.0);
     float new_foam = mix(p.vel_foam.w * 0.985, target_foam, clamp(dt * 4.0, 0.0, 1.0));
 
-    // Estimate local mass density for next frame Tait EOS
-    float cell_vol = dx * dx * dx;
-    float rho_est = gathered_mass / max(cell_vol, 1e-6);
-
-    // Container tracking and overflow detection
-    float prev_tag = p.c1.w;
-    float new_tag = 0.0;
-    if (is_inside_bucket_interior(new_pos)) {
-        new_tag = 1.0;
-        atomicAdd(b_readback.bucket_particle_count, 1);
-    } else if (is_inside_trough_interior(new_pos)) {
-        new_tag = 2.0;
-        atomicAdd(b_readback.trough_particle_count, 1);
-    } else if (prev_tag > 1.5 && new_pos.x > u_sim.trough_max.x && new_pos.y >= u_sim.trough_min.w - 0.12) {
-        atomicAdd(b_readback.overflow_count, 1);
-    }
+    // SI density estimate (kg/m^3) and kinetic energy (J)
+    float cell_vol = max(dx * dx * dx, 1e-9);
+    float rho_grid = gathered_mass / cell_vol;
+    float rho_j = rest_density / J_new;
+    float rho_est = max(rho_grid, rho_j);
+    float ke_j = 0.5 * mass * dot(new_vel, new_vel);
 
     p.pos_mass.xyz = new_pos;
     p.vel_foam = vec4(new_vel, new_foam);
     p.c0 = vec4(new_C[0][0], new_C[1][0], new_C[2][0], vorticity);
-    p.c1 = vec4(new_C[0][1], new_C[1][1], new_C[2][1], new_tag);
-    p.c2 = vec4(new_C[0][2], new_C[1][2], new_C[2][2], p.c2.w + dt);
-    p.meta.x = rho_est;
+    p.c1 = vec4(new_C[0][1], new_C[1][1], new_C[2][1], J_new);
+    p.c2 = vec4(new_C[0][2], new_C[1][2], new_C[2][2], new_age);
+    p.thermo.x = rho_est;
+    p.thermo.z = ke_j;
+    p.ids_and_flags.y = p_flags | PFLAG_ACTIVE;
 
     b_particles.particles[p_idx] = p;
-    atomicAdd(b_readback.active_particle_count, 1);
+    atomicAdd(b_diag.active_particle_count, 1u);
 }

@@ -14,8 +14,7 @@
  * LOD0 and LOD1.
  */
 
-import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_cap_iv_redanvil_prime_forge';
@@ -97,61 +96,25 @@ export const interiorMeta = Object.freeze({
   ]),
 });
 
-function makeMicroVariants(baseHex) {
-  const base = baseHex & 0xf8f8f8;
-  return [
-    base | 0x010101,
-    base | 0x040403,
-    base | 0x060504,
-    base | 0x030302,
-  ];
-}
-
-function stoneBand(baseHex, altHex = null) {
-  const pA = makeMicroVariants(baseHex);
-  const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.88));
-  return (x, y, z) => {
-    const bandY = Math.floor(y / 18);
-    const blk = Math.floor((x + (bandY & 1) * 10) / 20) + Math.floor(z / 20);
-    const pal = bandY % 4 === 0 ? pB : pA;
-    return pal[(bandY + blk) & 1];
-  };
-}
-
-function metalBand(baseHex) {
-  const pal = makeMicroVariants(baseHex);
-  return (x, y, z) => pal[(Math.floor(y / 18) + Math.floor(x / 20) + Math.floor(z / 20)) & 1];
-}
-
-function copperRoofBand(baseHex, altHex = null) {
-  const pA = makeMicroVariants(baseHex);
-  const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.82));
-  return (x, y, z) => {
-    const seam = Math.floor(x / 14);
-    const pal = seam % 3 === 0 ? pB : pA;
-    return pal[(Math.floor(z / 18) + Math.floor(y / 16) + seam) & 1];
-  };
-}
-
 function makeMaterials() {
   return {
-    basalt: stoneBand(0x31343d, 0x262930),
-    socle: stoneBand(0x434650, 0x373a43),
-    granite: stoneBand(0x5e616b, 0x4f525b),
-    recessWall: stoneBand(0x4a4d56, 0x3f424a),
-    trim: stoneBand(0x8c8f96, 0x7b7e85),
-    floor1: stoneBand(0x464850, 0x3b3d44),
-    floor2: stoneBand(0x555862, 0x474a53),
-    iron: metalBand(0x2b3038),
-    ironLight: metalBand(0x3f4652),
-    redCopper: copperRoofBand(0xa2462e, 0x823522),
-    copperDark: metalBand(0x78301e),
-    brass: metalBand(0xc9963e),
-    veinsilver: metalBand(0x74d4e4),
-    ember: metalBand(0xff7d1e),
-    molten: metalBand(0xffd24c),
-    cobble: stoneBand(0x52555e, 0x44474f),
-    soot: stoneBand(0x1f1e22, 0x17161a),
+    basalt: paint('ashlar', 0x31343d), // rough_stone
+    socle: paint('ashlar', 0x434650), // rough_stone
+    granite: paint('ashlar', 0x5e616b), // dressed_stone
+    recessWall: paint('ashlar', 0x4a4d56), // dressed_stone
+    trim: paint('ashlar', 0x8c8f96), // dressed_stone
+    floor1: paint('ashlar', 0x464850), // flagstone
+    floor2: paint('ashlar', 0x555862), // flagstone
+    iron: paint('metal', 0x2b3038), // forged_metal
+    ironLight: paint('metal', 0x3f4652), // forged_metal
+    redCopper: paint('tile', 0xa2462e), // slate_tile (riveted red-copper roof & forge cap)
+    copperDark: paint('metal', 0x78301e), // forged_metal
+    brass: paint('metal', 0xc9963e), // brass
+    veinsilver: paint('metal', 0x74d4e4), // forged_metal (veinsilver crest inlay)
+    ember: () => 0xff7d1e, // emissive_lamp
+    molten: () => 0xffd24c, // emissive_lamp
+    cobble: paint('ashlar', 0x52555e), // flagstone
+    soot: paint('ashlar', 0x1f1e22), // rough_stone
   };
 }
 
@@ -709,6 +672,10 @@ export function build(idOrCtx = {}, maybeCtx) {
     fillRegion(g, mid - 5, GRADE + 4, zMid - 4, mid + 5, GRADE + 9, zMid + 4, m.iron, MAT_METAL);
     fillRegion(g, mid - 9, GRADE + 10, zMid - 4, mid + 9, GRADE + 13, zMid + 4, m.redCopper, MAT_METAL);
     fillRegion(g, mid - 1, GRADE + 11, zMid + 4, mid + 1, GRADE + 12, zMid + 4, m.veinsilver);
+    // Grounded empty dry-shell stone-and-iron forge quenching trough (zero static fake water voxels)
+    fillRegion(g, mid - 22, GRADE, zMid - 5, mid - 13, GRADE + 5, zMid + 5, m.basalt);
+    fillRegion(g, mid - 22, GRADE + 6, zMid - 5, mid - 13, GRADE + 6, zMid + 5, m.iron, MAT_METAL);
+    clearRegion(g, mid - 20, GRADE + 2, zMid - 3, mid - 15, GRADE + 6, zMid + 3);
   }
 
   // Even-aligned 26-tread solid stone-and-iron staircase on East gallery flank
@@ -877,12 +844,32 @@ export function build(idOrCtx = {}, maybeCtx) {
     )
   );
 
+  const fluidContainer = Object.freeze({
+    id: 'redanvil_quenching_trough',
+    kind: 'forge_quenching_trough',
+    dryShell: true,
+    liquidKind: 'quench_water',
+    capacityLiters: 180,
+    fillLevel: 0,
+    boundsVoxels: Object.freeze({
+      x0: mid - 20,
+      x1: mid - 15,
+      y0: GRADE + 2,
+      y1: GRADE + 6,
+      z0: zMid - 3,
+      z1: zMid + 3,
+    }),
+    positionLocal: Object.freeze([lx(mid - 17.5), ly(GRADE + 2), lz(zMid)]),
+  });
+
   const builtInteriorMeta = Object.freeze({
     ...interiorMeta,
     shellSpec,
     stairwell: stairs,
+    fluidContainers: Object.freeze([fluidContainer]),
     furnitureZones: Object.freeze([
       Object.freeze({ floor: 0, x: mid, z: zMid, tag: 'prime_redanvil_forging_dais', reservedOnly: true }),
+      Object.freeze({ floor: 0, x: mid - 17, z: zMid, tag: 'forge_quenching_trough_dry_shell', reservedOnly: true }),
       Object.freeze({ floor: 0, x: a + 14, z: zMid, tag: 'west_blast_furnace_hearth', reservedOnly: true }),
       Object.freeze({ floor: 0, x: b - 14, z: zMid, tag: 'east_blast_furnace_hearth', reservedOnly: true }),
       Object.freeze({ floor: 1, x: mid, z: c + 16, tag: 'upper_smith_inspection_bench', reservedOnly: true }),
@@ -895,6 +882,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     interiorMode: 'procedural',
     shellSpec,
     foundationMeta,
+    fluidContainer,
     groundOffsetY: 0,
     glassPanes,
     clothParts,

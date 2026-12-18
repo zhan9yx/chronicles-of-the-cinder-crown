@@ -1,0 +1,46 @@
+{
+  "ticket": "206B",
+  "wave": 206,
+  "seat": "B",
+  "title": "Active Fluid Tile Pool, Half-Open Bounds & Thin-Shell Swept Boundary",
+  "status": "implemented_cloud_static_verified",
+  "writeLockVerified": true,
+  "zeroFakePhysicsSummary": "Empty space produces 0 tiles; full pool preserves existing active domains without dropping mass; half-open Euclidean ownership across negative coords and stacked layers; thin-shell anti-tunneling.",
+  "files": [
+    {
+      "path": "rust/seed_core/src/fluid_tiles.rs",
+      "ticket": "206B",
+      "bytes": 37228,
+      "sha256": "db5e8ecf308fbe23745775bd6d63099369de29cc50a8f7fd10f2d6d2e3304451"
+    },
+    {
+      "path": "rust/seed_core/src/fluid_boundary.rs",
+      "ticket": "206B",
+      "bytes": 17378,
+      "sha256": "0a0e0c77f4914a1392e3e4edba47d1a7126f05a18a9abcf5b71af52011285f18"
+    },
+    {
+      "path": "godot/scripts/fluid_tile_pool.gd",
+      "ticket": "206B",
+      "bytes": 14014,
+      "sha256": "81f07b8ffd01028acaeaa914724821798f9921e75c3865b6559f6e5cf28b2a92"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_206b.rs",
+      "ticket": "206B",
+      "bytes": 18119,
+      "sha256": "838054926a8ab5109f05db4a5756e26127d0d9d09a82005e85533b1e9ff924ac"
+    },
+    {
+      "path": "godot/tests/wp_206b.gd",
+      "ticket": "206B",
+      "bytes": 7755,
+      "sha256": "50c28ca0d2935c98ed237ed09bf3c6cedba6fa1bb5321e6f89ba05499887a4b4"
+    }
+  ],
+  "hostVerificationCommands": [
+    "cargo test --locked --manifest-path rust/Cargo.toml -p seed_core --test wp_206b",
+    "godot --headless --path godot --script res://tests/wp_206b.gd"
+  ],
+  "hostExecutionStatus": "not_run_in_cloud_sandbox_missing_cargo_godot"
+}

@@ -279,6 +279,9 @@ test('repository static scan matches exact p3b/p4s2/p5b (285), p4b (50), and laX
   assert.equal(scan.buckets.p4s2.total, 140);
   assert.equal(scan.buckets.p5b.total, 5);
   assert.equal(scan.buckets.p4b.total, 50);
+  assert.equal(scan.buckets.p4b.fineVoxel, 50);
+  assert.equal(scan.buckets.p4b.hasArchitecturalRelief, 50);
+  assert.equal(scan.buckets.p4b.hasPaint, 50);
   assert.equal(scan.buckets.la.total, 393);
   assert.equal(scan.buckets.p3b.fail, 140);
   assert.equal(scan.buckets.p4s2.fail, 131);
@@ -292,8 +295,8 @@ test('repository static scan matches exact p3b/p4s2/p5b (285), p4b (50), and laX
   assert.equal(qIdx.byBucket.p4s2, 0);
   assert.equal(qIdx.byBucket.p5b, 0);
   assert.equal(qIdx.byBucket.r18, 0);
-  assert.equal(qIdx.byBucket.p4b, 45);
-  assert.equal(qIdx.nonStandardIds.size, 45);
+  assert.equal(qIdx.byBucket.p4b, 0);
+  assert.equal(qIdx.nonStandardIds.size, 0);
 });
 
 test('showcase index encodes/decodes nonStandard backward-compatibly and marks real pack overrides', async () => {

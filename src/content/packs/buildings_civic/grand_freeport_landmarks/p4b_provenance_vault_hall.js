@@ -13,7 +13,7 @@
  * and enforces groundOffsetY=0, dual-signature build(), and clean rotation tuples.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_fpt_provenance_vault_hall';
@@ -100,39 +100,42 @@ export const interiorMeta = Object.freeze({
   ]),
 });
 
+// Semantic material mapping (docs/architecture_research/semantic_material_table.json):
+//   stone_ashlar_limestone -> ashlar, stone_marble_travertine -> plaster, fabric_velvet_crimson -> silk,
+//   timber_walnut_dark -> timber, roof_copper_patina / metal_bronze_gilt -> metal, emissive_lamp_warm -> glaze
 function createPalette() {
   return {
-    plinthBase: 0x5c554b,
-    plinthMid: 0x70685c,
-    plinthTrim: 0x8a8072,
-    tideMoss: 0x496339,
+    plinthBase: paint('ashlar', 0x5c554b),
+    plinthMid: paint('ashlar', 0x70685c),
+    plinthTrim: paint('ashlar', 0x8a8072),
+    tideMoss: paint('plaster', 0x496339),
 
-    limestoneWall: 0xe3d6be,
-    limestoneShade: 0xcbbba0,
-    limestoneDeep: 0xa39478,
-    pilasterStone: 0xede2cd,
-    corniceTrim: 0xf5ecdc,
-    quoinDark: 0x7d7160,
-    quoinLight: 0x998b77,
+    limestoneWall: paint('ashlar', 0xe3d6be),
+    limestoneShade: paint('ashlar', 0xcbbba0),
+    limestoneDeep: paint('ashlar', 0xa39478),
+    pilasterStone: paint('ashlar', 0xede2cd),
+    corniceTrim: paint('ashlar', 0xf5ecdc),
+    quoinDark: paint('ashlar', 0x7d7160),
+    quoinLight: paint('ashlar', 0x998b77),
 
-    steleSlate: 0x3b4048,
-    steleEdge: 0x525863,
-    marbleLight: 0xeae2d2,
-    marbleVeined: 0xcfc3ae,
-    velvetCrimson: 0x7d2429,
-    velvetTrim: 0x9e3238,
-    walnutDark: 0x4d3320,
-    walnutPlank: 0x785337,
-    walnutLight: 0x966b49,
+    steleSlate: paint('ashlar', 0x3b4048),
+    steleEdge: paint('ashlar', 0x525863),
+    marbleLight: paint('plaster', 0xeae2d2),
+    marbleVeined: paint('plaster', 0xcfc3ae),
+    velvetCrimson: paint('silk', 0x7d2429),
+    velvetTrim: paint('silk', 0x9e3238),
+    walnutDark: paint('timber', 0x4d3320),
+    walnutPlank: paint('timber', 0x785337),
+    walnutLight: paint('timber', 0x966b49),
 
-    copperDome: 0x4b8779,
-    copperDark: 0x38695d,
-    copperLight: 0x62a191,
+    copperDome: paint('metal', 0x4b8779),
+    copperDark: paint('metal', 0x38695d),
+    copperLight: paint('metal', 0x62a191),
 
-    bronzeDark: 0x5c4327,
-    bronzeMid: 0x8c6738,
-    giltGold: 0xd4ad52,
-    giltBright: 0xe6c36a,
+    bronzeDark: paint('metal', 0x5c4327),
+    bronzeMid: paint('metal', 0x8c6738),
+    giltGold: paint('metal', 0xd4ad52),
+    giltBright: paint('metal', 0xe6c36a),
     lampWarm: 0xffe4a8,
     lampCore: 0xfff3cf,
   };
@@ -364,9 +367,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   // =========================================================================
   // 2. 1F CHECKERED TRAVERTINE FLOOR & CENTRAL APPRAISAL DAIS
   // =========================================================================
-  g.box(a + 3, GRADE - 1, c + 3, b - 3, GRADE, d - 3, (x, y, z) =>
-    (lodLevel >= 1 ? P.marbleLight : (((Math.floor(x / 24) + Math.floor(z / 24)) & 1) === 0 ? P.marbleLight : P.marbleVeined))
-  );
+  g.box(a + 3, GRADE - 1, c + 3, b - 3, GRADE, d - 3, (x, y, z) => {
+    const fn = lodLevel >= 1 ? P.marbleLight : (((Math.floor(x / 24) + Math.floor(z / 24)) & 1) === 0 ? P.marbleLight : P.marbleVeined);
+    return typeof fn === 'function' ? fn(x, y, z) : fn;
+  });
   // Bronze provenance ring inlaid into the rotunda floor
   for (let dx = -34; dx <= 34; dx += 2) {
     for (let dz = -34; dz <= 34; dz += 2) {

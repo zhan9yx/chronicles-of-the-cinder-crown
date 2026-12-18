@@ -1,0 +1,99 @@
+{
+  "wave": "P4B09",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c9_dws_enc_cliffwall_cantilever_lodge",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4b_enc_cliffwall_cantilever_lodge.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 216792,
+      "vertsLod1": 116720,
+      "uniqueColors": 4699,
+      "sizeM": [
+        10.625,
+        11.625,
+        10.375
+      ],
+      "baselineSizeM": [
+        10.625,
+        11.625,
+        10.375
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_dws_enc_geode_scriptorium_vault",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4b_enc_geode_scriptorium_vault.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 336064,
+      "vertsLod1": 136404,
+      "uniqueColors": 6478,
+      "sizeM": [
+        9.688,
+        13.063,
+        10.063
+      ],
+      "baselineSizeM": [
+        9.688,
+        13.063,
+        10.063
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_fpt_blueprint_model_wharf",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_blueprint_model_wharf.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 370556,
+      "vertsLod1": 164804,
+      "uniqueColors": 7108,
+      "sizeM": [
+        9.813,
+        11.25,
+        13.125
+      ],
+      "baselineSizeM": [
+        9.813,
+        11.25,
+        13.125
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_fpt_bounty_recruit_atrium",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_bounty_recruit_atrium.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 384264,
+      "vertsLod1": 147776,
+      "uniqueColors": 6111,
+      "sizeM": [
+        12.063,
+        10.75,
+        10.938
+      ],
+      "baselineSizeM": [
+        12.063,
+        10.75,
+        10.938
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    }
+  ]
+}

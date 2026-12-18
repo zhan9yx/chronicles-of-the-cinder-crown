@@ -18,17 +18,23 @@
  *   -> Story 5 (y=172) at both LOD0 and LOD1.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 import { FREEPORT_DISTRICT_PALETTES } from './freeportLandmarkSpecs.js';
 
 export const id = 'c9_fpt_harbor_beacon_lighthouse';
 export const entryId = id;
 
-const VS = 0.08;
+const VS = 1 / 16; // 0.0625m unified standard grain (upgraded from 0.08m via 2-tier vertical split)
+const OLD_VS = 0.08;
+const SCALE = OLD_VS / VS; // 1.28
 const DIM_X = 184;
 const DIM_Y = 256;
 const DIM_Z = 180;
+const NEW_DIM_X = 236;
+const NEW_DIM_Z = 232;
+const Y_SPLIT = 200;
+const HIGH_DIM_Y = 132;
 
 const GRADE = 12;
 const FLOOR1_Y = 12;
@@ -47,38 +53,113 @@ const MAT_LAMP = 'emissive_lamp';
 const r3 = (v) => Number(v.toFixed(3));
 const r4 = (v) => Number(v.toFixed(4));
 
+// Semantic material mapping (docs/architecture_research/semantic_material_table.json):
+//   stone_seawall_basalt -> ashlar, stone_ashlar_harbor -> ashlar, timber_oak_weathered -> timber,
+//   roof_slate_maritime -> tile, metal_iron_forged / metal_bronze_verdigris -> metal, emissive_lantern_core -> glaze
 function buildPalette() {
   const pal = FREEPORT_DISTRICT_PALETTES.harbor_limestone_bronze;
   return Object.freeze({
-    seawallDark: pal.foundationA,
-    seawallMid: pal.foundationB,
-    seawallTrim: pal.foundationTrim,
-    mossA: pal.tideMossA,
-    mossB: pal.tideMossB,
-    ashlarFlat: pal.wallPrimary,
-    ashlarMid: pal.wallSecondary,
-    ashlarDeep: pal.wallTertiary,
-    quoinDark: pal.quoinDark,
-    quoinLight: pal.quoinLight,
-    pilaster: pal.pilasterStone,
-    cornice: pal.corniceTrim,
-    oakDark: pal.timberFrame,
-    oakPlank: pal.timberPlank,
-    oakLight: pal.timberLight,
-    shutter: pal.shutterHex,
-    slate: pal.roofPrimary,
-    slateDeep: pal.roofSecondary,
-    slateLight: pal.roofLight,
-    ridgeGold: pal.roofRidge,
-    iron: pal.metalDark,
-    bronzeFlat: pal.bronzeMid,
-    brass: pal.bronzeBright,
-    verdigris: pal.verdigrisHex,
+    seawallDark: paint('ashlar', pal.foundationA),
+    seawallMid: paint('ashlar', pal.foundationB),
+    seawallTrim: paint('ashlar', pal.foundationTrim),
+    mossA: paint('plaster', pal.tideMossA),
+    mossB: paint('plaster', pal.tideMossB),
+    ashlarFlat: paint('ashlar', pal.wallPrimary),
+    ashlarMid: paint('ashlar', pal.wallSecondary),
+    ashlarDeep: paint('ashlar', pal.wallTertiary),
+    ashlarDark: paint('ashlar', pal.wallTertiary),
+    quoinDark: paint('ashlar', pal.quoinDark),
+    quoinLight: paint('ashlar', pal.quoinLight),
+    pilaster: paint('ashlar', pal.pilasterStone),
+    cornice: paint('ashlar', pal.corniceTrim),
+    oakDark: paint('timber', pal.timberFrame),
+    oakPlank: paint('timber', pal.timberPlank),
+    oakLight: paint('timber', pal.timberLight),
+    shutter: paint('timber', pal.shutterHex),
+    slate: paint('tile', pal.roofPrimary),
+    slateDeep: paint('tile', pal.roofSecondary),
+    slateLight: paint('tile', pal.roofLight),
+    ridgeGold: paint('metal', pal.roofRidge),
+    iron: paint('metal', pal.metalDark),
+    bronzeFlat: paint('metal', pal.bronzeMid),
+    brass: paint('metal', pal.bronzeBright),
+    verdigris: paint('metal', pal.verdigrisHex),
     hearthGlow: pal.windowGlow,
     lanternCore: pal.lanternCore,
     bannerAccent: pal.bannerAccent,
     awningA: pal.awningA,
   });
+}
+
+function makeSplitScaledGridProxy(gLow, gHigh, ySplit, s) {
+  const mapLo = (v) => Math.round(v * s);
+  const mapHi = (v, lo) => Math.max(lo, Math.round((v + 1) * s) - 1);
+  const maxY = ySplit + gHigh.dimY - 1;
+  return {
+    dimX: DIM_X,
+    dimY: DIM_Y,
+    dimZ: DIM_Z,
+    voxelSize: VS,
+    box(x0, y0, z0, x1, y1, z1, col, mat) {
+      const a0 = Math.min(x0, x1), a1 = Math.max(x0, x1);
+      const b0 = Math.min(y0, y1), b1 = Math.max(y0, y1);
+      const c0 = Math.min(z0, z1), c1 = Math.max(z0, z1);
+      const sx0 = mapLo(a0), sx1 = mapHi(a1, sx0);
+      const sy0 = mapLo(b0), sy1 = mapHi(b1, sy0);
+      const sz0 = mapLo(c0), sz1 = mapHi(c1, sz0);
+      if (sy0 < ySplit) {
+        const ly0 = Math.max(0, sy0);
+        const ly1 = Math.min(ySplit - 1, sy1);
+        if (ly0 <= ly1) gLow.box(sx0, ly0, sz0, sx1, ly1, sz1, col, mat);
+      }
+      if (sy1 >= ySplit) {
+        const hy0 = Math.max(ySplit, sy0) - ySplit;
+        const hy1 = Math.min(maxY, sy1) - ySplit;
+        if (hy0 <= hy1) {
+          const highCol = typeof col === 'function' ? (x, y, z) => col(x, y + ySplit, z) : col;
+          gHigh.box(sx0, hy0, sz0, sx1, hy1, sz1, highCol, mat);
+        }
+      }
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const a0 = Math.min(x0, x1), a1 = Math.max(x0, x1);
+      const b0 = Math.min(y0, y1), b1 = Math.max(y0, y1);
+      const c0 = Math.min(z0, z1), c1 = Math.max(z0, z1);
+      const sx0 = mapLo(a0), sx1 = mapHi(a1, sx0);
+      const sy0 = mapLo(b0), sy1 = mapHi(b1, sy0);
+      const sz0 = mapLo(c0), sz1 = mapHi(c1, sz0);
+      if (sy0 < ySplit) {
+        const ly0 = Math.max(0, sy0);
+        const ly1 = Math.min(ySplit - 1, sy1);
+        if (ly0 <= ly1) gLow.clearBox(sx0, ly0, sz0, sx1, ly1, sz1);
+      }
+      if (sy1 >= ySplit) {
+        const hy0 = Math.max(ySplit, sy0) - ySplit;
+        const hy1 = Math.min(maxY, sy1) - ySplit;
+        if (hy0 <= hy1) gHigh.clearBox(sx0, hy0, sz0, sx1, hy1, sz1);
+      }
+    },
+    set(x, y, z, col, mat) {
+      this.box(x, y, z, x, y, z, col, mat);
+    },
+    pruneFloatingVoxels(opts) {
+      gLow.pruneFloatingVoxels(opts);
+      gHigh.pruneFloatingVoxels(opts);
+    },
+  };
+}
+
+function shiftBuffers(buffers, dx, dy, dz) {
+  if (!Array.isArray(buffers)) return;
+  for (const buf of buffers) {
+    const pos = buf?.positions;
+    if (!pos) continue;
+    for (let i = 0; i < pos.length; i += 3) {
+      pos[i] += dx;
+      pos[i + 1] += dy;
+      pos[i + 2] += dz;
+    }
+  }
 }
 
 function inOctagon(dx, dz, r) {
@@ -369,7 +450,9 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lod = ctx.lod ?? 0;
   const finishOpts = { ...ctx, lodStep: lod >= 1 ? 2 : 1 };
 
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const gLow = grid(NEW_DIM_X, Y_SPLIT, NEW_DIM_Z, VS);
+  const gHigh = grid(NEW_DIM_X, HIGH_DIM_Y, NEW_DIM_Z, VS);
+  const g = makeSplitScaledGridProxy(gLow, gHigh, Y_SPLIT, SCALE);
   const P = buildPalette();
   const panesRaw = [];
   const clothRaw = [];
@@ -753,13 +836,25 @@ export function build(idOrCtx = {}, maybeCtx) {
   // 6. GROUNDING PRUNE & EXACT BOUNDS ALIGNMENT (groundOffsetY === 0)
   // =========================================================================
   g.pruneFloatingVoxels({ policy: 'ground' });
-  const occ = computeOccupiedBounds(g);
+  const occLow = computeOccupiedBounds(gLow);
+  const occHigh = computeOccupiedBounds(gHigh);
+  const hasHigh = occHigh.maxY >= occHigh.minY;
+  const occ = {
+    minX: hasHigh ? Math.min(occLow.minX, occHigh.minX) : occLow.minX,
+    maxX: hasHigh ? Math.max(occLow.maxX, occHigh.maxX) : occLow.maxX,
+    minY: occLow.minY,
+    maxY: hasHigh ? Y_SPLIT + occHigh.maxY : occLow.maxY,
+    minZ: hasHigh ? Math.min(occLow.minZ, occHigh.minZ) : occLow.minZ,
+    maxZ: hasHigh ? Math.max(occLow.maxZ, occHigh.maxZ) : occLow.maxZ,
+  };
+  occ.cx = (occ.minX + occ.maxX + 1) * 0.5;
+  occ.cz = (occ.minZ + occ.maxZ + 1) * 0.5;
 
   const toLocal = (gx, gy, gz) =>
     Object.freeze([
-      r4((gx - occ.cx) * VS),
-      r4((gy - occ.minY) * VS),
-      r4((gz - occ.cz) * VS),
+      r4((gx * SCALE - occ.cx) * VS),
+      r4((gy * SCALE - occ.minY) * VS),
+      r4((gz * SCALE - occ.cz) * VS),
     ]);
 
   const glassPanes = Object.freeze(
@@ -787,7 +882,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     ),
   );
 
-  return finish(entryId, g, finishOpts, {
+  const hLow = finish(entryId, gLow, finishOpts, {
     interiorMeta,
     interiorMode: 'procedural',
     facadePlan,
@@ -795,6 +890,43 @@ export function build(idOrCtx = {}, maybeCtx) {
     glassPanes,
     clothParts,
   });
+
+  if (hasHigh) {
+    const hHigh = finish(entryId, gHigh, { ...finishOpts, inspectGrid: undefined });
+    shiftBuffers(
+      hLow.object3D?.buffers,
+      (occLow.cx - occ.cx) * VS,
+      (occLow.minY - occ.minY) * VS,
+      (occLow.cz - occ.cz) * VS,
+    );
+    shiftBuffers(
+      hHigh.object3D?.buffers,
+      (occHigh.cx - occ.cx) * VS,
+      (Y_SPLIT + occHigh.minY - occ.minY) * VS,
+      (occHigh.cz - occ.cz) * VS,
+    );
+    if (Array.isArray(hLow.object3D?.buffers) && Array.isArray(hHigh.object3D?.buffers)) {
+      hLow.object3D.buffers.push(...hHigh.object3D.buffers);
+    }
+    const halfW = r4((occ.maxX - occ.minX + 1) * VS * 0.5);
+    const totalH = r4((occ.maxY - occ.minY + 1) * VS);
+    const halfD = r4((occ.maxZ - occ.minZ + 1) * VS * 0.5);
+    const mergedBounds = {
+      min: { x: -halfW, y: 0, z: -halfD },
+      max: { x: halfW, y: totalH, z: halfD },
+    };
+    hLow.bounds = mergedBounds;
+    if (hLow.object3D) {
+      hLow.object3D.bounds = mergedBounds;
+    }
+    if (typeof hLow.vertexCount === 'number' && typeof hHigh.vertexCount === 'number') {
+      hLow.vertexCount += hHigh.vertexCount;
+    }
+    if (typeof hLow.triCount === 'number' && typeof hHigh.triCount === 'number') {
+      hLow.triCount += hHigh.triCount;
+    }
+  }
+  return hLow;
 }
 
 export default Object.freeze({

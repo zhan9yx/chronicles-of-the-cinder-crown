@@ -1,0 +1,22 @@
+{
+  "wave": "P4B07",
+  "baselineCommit": "f0efc97ab0ef3f776af8ffb4e2a9fb08a749aceb",
+  "entries": [
+    {
+      "id": "c9_cap_fg_thickwall_supply_armory",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_thickwall_supply_armory.js"
+    },
+    {
+      "id": "c9_cap_fg_three_tier_beacon_keep",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_three_tier_beacon_keep.js"
+    },
+    {
+      "id": "c9_cap_iv_granite_twin_causeway",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_iv_granite_twin_causeway.js"
+    },
+    {
+      "id": "c9_cap_iv_redanvil_prime_forge",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_iv_redanvil_prime_forge.js"
+    }
+  ]
+}

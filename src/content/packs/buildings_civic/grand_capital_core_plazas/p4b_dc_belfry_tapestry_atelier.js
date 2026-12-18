@@ -14,7 +14,7 @@
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const id = 'c9_cap_dc_belfry_tapestry_atelier';
 export const entryId = id;
@@ -212,25 +212,32 @@ export function build(idOrCtx = {}, maybeCtx) {
 
   const g = grid(W, H, D, VS);
 
+  // Semantic material mapping: docs/architecture_research/semantic_material_table.json
+  // stone_ashlar_capital -> plinth/stone/stoneDark/trim/floorStone, plaster_lime_capital -> plaster,
+  // timber_oak_beam -> timber/parquet, roof_polychrome_tile -> tileRed/tileGold,
+  // metal_patinated_copper -> copper/copperLight, metal_bell_bronze -> bronze/gold, metal_forged_iron -> iron
+  const p = (kind, hex) => (!isFar ? paint(kind, hex) : hex);
   const pal = {
-    plinth: 0x6f6962,
-    stone: stoneBand(0xcbbca3, 0xb9aa90),
+    plinth: p('ashlar', 0x6f6962), // stone_ashlar_foundation
+    stone: !isFar ? paint('ashlar', 0xcbbca3) : stoneBand(0xcbbca3, 0xb9aa90), // stone_ashlar_capital
     stoneHex: 0xcbbca3,
-    stoneDark: stoneBand(0x9c8e78, 0x8a7d68),
+    stoneDark: !isFar ? paint('ashlar', 0x9c8e78) : stoneBand(0x9c8e78, 0x8a7d68), // stone_ashlar_dark
     stoneDarkHex: 0x9c8e78,
-    trim: 0xede0c7,
-    plaster: stoneBand(0xe5d7be, 0xd8c9ae),
-    floorStone: 0xb5aa98,
-    floorAlt: 0x998e7c,
-    timber: 0x5e3c26,
-    parquet: 0xa6784b,
-    tileRed: 0x9c4635,
-    tileGold: 0xc98c44,
-    copper: 0x3b796b,
-    copperLight: 0x529384,
-    bronze: 0x946d34,
-    gold: 0xd9aa44,
-    iron: 0x2a2d33,
+    trim: p('ashlar', 0xede0c7), // stone_trim_carved
+    trimHex: 0xede0c7,
+    plaster: !isFar ? paint('plaster', 0xe5d7be) : stoneBand(0xe5d7be, 0xd8c9ae), // plaster_lime_capital
+    floorStone: p('ashlar', 0xb5aa98), // stone_flagstone_light
+    floorAlt: p('ashlar', 0x998e7c), // stone_flagstone_alt
+    timber: p('timber', 0x5e3c26), // timber_oak_beam
+    parquet: p('timber', 0xa6784b), // timber_parquet_hall
+    tileRed: p('tile', 0x9c4635), // roof_polychrome_red
+    tileGold: p('tile', 0xc98c44), // roof_polychrome_gold
+    copper: p('metal', 0x3b796b), // metal_patinated_copper
+    copperLight: p('metal', 0x529384), // metal_patinated_copper_light
+    bronze: p('metal', 0x946d34), // metal_bell_bronze
+    gold: p('metal', 0xd9aa44), // metal_gilded_trim
+    goldHex: 0xd9aa44,
+    iron: p('metal', 0x2a2d33), // metal_forged_iron
     lamp: 0xffd782,
   };
 
@@ -327,8 +334,8 @@ export function build(idOrCtx = {}, maybeCtx) {
 
   // 5. FRONT FACADE (d = 130): arched guild portal, 2F tapestry exhibition loggia & 6 hanging tapestries
   for (const px of [22, 58, 95, 134, 178]) {
-    steppedPier(frontW, { center: px, base: GRADE + 1, spring: FLOOR2_Y - 3, half: 3, stone: pal.stoneHex, trim: pal.trim });
-    steppedPier(frontW, { center: px, base: FLOOR2_Y + 3, spring: 123, half: 3, stone: pal.stoneHex, trim: pal.trim });
+    steppedPier(frontW, { center: px, base: GRADE + 1, spring: FLOOR2_Y - 3, half: 3, stone: pal.stoneHex, trim: pal.trimHex });
+    steppedPier(frontW, { center: px, base: FLOOR2_Y + 3, spring: 123, half: 3, stone: pal.stoneHex, trim: pal.trimHex });
     if (!isFar) {
       buildLantern(frontW, px, 54, 5, pal);
       buildLantern(frontW, px, 117, 5, pal);
@@ -337,7 +344,7 @@ export function build(idOrCtx = {}, maybeCtx) {
 
   // Ornate stone arched guild main entrance (x = 63..89, y = 15..56) + even-aligned marble steps to gy = 0
   g.clearBox(63, GRADE + 1, D_WALL - 6, 89, 56, D_WALL + 4);
-  archRing(frontW, { center: 76, spring: 43, radius: 13, thickness: 4, depth: 5, stone: pal.stoneHex, joint: pal.stoneDarkHex, key: pal.gold });
+  archRing(frontW, { center: 76, spring: 43, radius: 13, thickness: 4, depth: 5, stone: pal.stoneHex, joint: pal.stoneDarkHex, key: pal.goldHex });
   g.box(58, 0, D_WALL + 1, 94, GRADE, D_WALL + 6, pal.plinth);
   g.box(60, GRADE, D_WALL + 1, 92, GRADE, D_WALL + 6, pal.trim);
   for (let s = 0; s < 6; s += 1) {
@@ -382,8 +389,8 @@ export function build(idOrCtx = {}, maybeCtx) {
 
   // 6. REAR FACADE (c = 22): silk-bolt service door, 2F yarn-drying rack & copper downspouts
   for (const px of [22, 58, 95, 134, 178]) {
-    steppedPier(rearW, { center: px, base: GRADE + 1, spring: FLOOR2_Y - 3, half: 3, stone: pal.stoneHex, trim: pal.trim });
-    steppedPier(rearW, { center: px, base: FLOOR2_Y + 3, spring: 123, half: 3, stone: pal.stoneHex, trim: pal.trim });
+    steppedPier(rearW, { center: px, base: GRADE + 1, spring: FLOOR2_Y - 3, half: 3, stone: pal.stoneHex, trim: pal.trimHex });
+    steppedPier(rearW, { center: px, base: FLOOR2_Y + 3, spring: 123, half: 3, stone: pal.stoneHex, trim: pal.trimHex });
     if (px === 22 || px === 134 || px === 178) {
       rearW(px + 3, GRADE + 1, 2, px + 4, 126, 4, pal.copper, 'forged_metal');
       rearW(px + 2, GRADE + 1, 2, px + 5, GRADE + 3, 6, pal.copper, 'forged_metal');
@@ -394,7 +401,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   }
   // Rear silk-bolt loading doorway (x = 66..84, strictly west of stairEndX = 87)
   g.clearBox(66, GRADE + 1, C - 4, 84, 52, C + 6);
-  archRing(rearW, { center: 75, spring: 40, radius: 10, thickness: 4, depth: 5, stone: pal.stoneHex, joint: pal.stoneDarkHex, key: pal.trim });
+  archRing(rearW, { center: 75, spring: 40, radius: 10, thickness: 4, depth: 5, stone: pal.stoneHex, joint: pal.stoneDarkHex, key: pal.trimHex });
   g.box(62, 0, C - 7, 88, GRADE, C - 1, pal.plinth);
 
   carveLoomArchWindow(g, 'rear', C, 30, 50, 24, 56, pal, rawPanes, pushPane, isFar);
@@ -421,8 +428,8 @@ export function build(idOrCtx = {}, maybeCtx) {
     ['right', B, rightW],
   ]) {
     for (const pz of [26, 59, 91, 124]) {
-      steppedPier(wf, { center: pz, base: GRADE + 1, spring: FLOOR2_Y - 3, half: 3, stone: pal.stoneHex, trim: pal.trim });
-      steppedPier(wf, { center: pz, base: FLOOR2_Y + 3, spring: 123, half: 3, stone: pal.stoneHex, trim: pal.trim });
+      steppedPier(wf, { center: pz, base: GRADE + 1, spring: FLOOR2_Y - 3, half: 3, stone: pal.stoneHex, trim: pal.trimHex });
+      steppedPier(wf, { center: pz, base: FLOOR2_Y + 3, spring: 123, half: 3, stone: pal.stoneHex, trim: pal.trimHex });
       if (!isFar) {
         buildLantern(wf, pz, 54, 5, pal);
         buildLantern(wf, pz, 117, 5, pal);
@@ -492,7 +499,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (inner > 0 && ax < inner && az < inner && ax + az < octIn) continue;
         const isRib = Math.abs(ax - az) <= 1;
         const col = isRib ? pal.gold : (y % 5 === 0 ? pal.copperLight : pal.copper);
-        g.set(x, y, z, col, 'forged_metal');
+        g.set(x, y, z, typeof col === 'function' ? col(x, y, z) : col, 'forged_metal');
       }
     }
   }

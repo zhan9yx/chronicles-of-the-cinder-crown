@@ -1,0 +1,30 @@
+{
+  "wave": "P4B12",
+  "pass": true,
+  "checkedCount": 1,
+  "results": [
+    {
+      "id": "c9_fpt_tiered_bard_theater",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_tiered_bard_theater.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 267516,
+      "vertsLod1": 74532,
+      "uniqueColors": 6511,
+      "sizeM": [
+        11.313,
+        10.125,
+        12.938
+      ],
+      "baselineSizeM": [
+        11.313,
+        10.125,
+        12.938
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    }
+  ]
+}

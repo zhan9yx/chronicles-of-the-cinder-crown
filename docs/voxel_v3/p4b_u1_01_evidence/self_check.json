@@ -1,0 +1,99 @@
+{
+  "wave": "P4B01",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c8_war_calamity_observatory_pavilion",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p4b_calamity_observatory_pavilion.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 261556,
+      "vertsLod1": 103896,
+      "uniqueColors": 4856,
+      "sizeM": [
+        7.813,
+        11.563,
+        7.813
+      ],
+      "baselineSizeM": [
+        7.813,
+        11.563,
+        7.813
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c8_war_patrol_watch_post",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p4b_patrol_watch_post.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 180072,
+      "vertsLod1": 41888,
+      "uniqueColors": 4002,
+      "sizeM": [
+        7.563,
+        12,
+        8.938
+      ],
+      "baselineSizeM": [
+        7.563,
+        12,
+        8.938
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c8_war_postwar_repair_scaffolding",
+      "relPath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p4b_postwar_repair_scaffolding.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 249240,
+      "vertsLod1": 97048,
+      "uniqueColors": 5195,
+      "sizeM": [
+        11.313,
+        9.5,
+        10.438
+      ],
+      "baselineSizeM": [
+        11.313,
+        9.5,
+        10.438
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_blp_antiquarian_tome_branch",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_antiquarian_tome_branch.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 284264,
+      "vertsLod1": 78568,
+      "uniqueColors": 7712,
+      "sizeM": [
+        12.625,
+        10.25,
+        9.25
+      ],
+      "baselineSizeM": [
+        12.625,
+        10.25,
+        9.25
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    }
+  ]
+}

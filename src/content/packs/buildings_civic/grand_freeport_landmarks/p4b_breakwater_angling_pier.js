@@ -19,7 +19,7 @@
  *   storm lantern (`glassPanes` + `emissive_lamp`).
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const id = 'c9_fpt_breakwater_angling_pier';
@@ -51,27 +51,27 @@ const MAT_METAL = 'metallic_forged';
 const MAT_LAMP = 'emissive_lamp';
 
 const PAL = Object.freeze({
-  graniteDeep: 0x4b5458,
-  graniteMid: 0x5c666b,
-  graniteLight: 0x768287,
-  tideMoss: 0x3b5e4c,
-  limestone: 0xd9d4c7,
-  limestoneWarm: 0xc7c0b0,
-  quoinDark: 0x687278,
-  corniceCream: 0xeae5da,
-  oakDark: 0x453222,
-  oakPlank: 0x6e5138,
-  oakLight: 0x8c694b,
-  slateBlue: 0x3b5463,
-  slateDark: 0x20303b,
-  ironDark: 0x2a2f36,
-  bronze: 0x9a7838,
-  verdigris: 0x4a7c70,
-  beaconGlow: 0xffcc66,
-  sailCream: 0xe8dcc4,
-  sailTeal: 0x2c637a,
-  pennantCrimson: 0xb8382c,
-  pennantNavy: 0x245d78,
+  graniteDeep: paint('ashlar', 0x4b5458), // rough_stone
+  graniteMid: paint('ashlar', 0x5c666b), // dressed_stone
+  graniteLight: paint('ashlar', 0x768287), // dressed_stone
+  tideMoss: paint('ashlar', 0x3b5e4c), // rough_stone (coastal tide moss banding)
+  limestone: paint('ashlar', 0xd9d4c7), // dressed_stone
+  limestoneWarm: paint('ashlar', 0xc7c0b0), // dressed_stone
+  quoinDark: paint('ashlar', 0x687278), // rough_stone
+  corniceCream: paint('plaster', 0xeae5da), // plaster_white
+  oakDark: paint('timber', 0x453222), // timber_beam
+  oakPlank: paint('timber', 0x6e5138), // timber_plank
+  oakLight: paint('timber', 0x8c694b), // timber_plank
+  slateBlue: paint('tile', 0x3b5463), // slate_tile
+  slateDark: paint('tile', 0x20303b), // slate_tile
+  ironDark: paint('metal', 0x2a2f36), // forged_metal
+  bronze: paint('metal', 0x9a7838), // brass
+  verdigris: paint('metal', 0x4a7c70), // forged_metal
+  beaconGlow: 0xffcc66, // emissive_lamp
+  sailCream: 0xe8dcc4, // banner_cloth (numeric tint for clothParts)
+  sailTeal: 0x2c637a, // banner_cloth (numeric tint for clothParts)
+  pennantCrimson: 0xb8382c, // banner_cloth (numeric tint for clothParts)
+  pennantNavy: 0x245d78, // banner_cloth (numeric tint for clothParts)
 });
 
 const r3 = (v) => Number(v.toFixed(3));
@@ -87,8 +87,9 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, color, mat) {
   for (let y = ya; y <= yb; y += 1) {
     for (let z = za; z <= zb; z += 1) {
       for (let x = xa; x <= xb; x += 1) {
-        if (mat) g.set(x, y, z, color, mat);
-        else g.set(x, y, z, color);
+        const cVal = typeof color === 'function' ? color(x, y, z) : color;
+        if (mat) g.set(x, y, z, cVal, mat);
+        else g.set(x, y, z, cVal);
       }
     }
   }
@@ -662,6 +663,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   // 9. GROUNDING PRUNE & EXACT BOUNDS ALIGNMENT (groundOffsetY === 0)
   // =========================================================================
   g.pruneFloatingVoxels({ policy: 'ground' });
+  ctx.inspectGrid?.(g, 'root');
   const occ = computeOccupiedBounds(g);
 
   const toLocal = (gx, gy, gz) =>
@@ -696,10 +698,29 @@ export function build(idOrCtx = {}, maybeCtx) {
     ),
   );
 
+  const fluidContainer = Object.freeze({
+    id: 'breakwater_live_fish_trough',
+    kind: 'coastal_live_fish_trough',
+    dryShell: true,
+    liquidKind: 'harbor_seawater',
+    capacityLiters: 240,
+    fillLevel: 0,
+    boundsVoxels: Object.freeze({
+      x0: PAV_X0 - 16,
+      x1: PAV_X0 - 10,
+      y0: DECK_Y + 3,
+      y1: DECK_Y + 10,
+      z0: c + 14,
+      z1: c + 26,
+    }),
+    positionLocal: toLocal(PAV_X0 - 13, DECK_Y + 3, c + 20),
+  });
+
   return finish(entryId, g, finishOpts, {
     interiorMeta,
     interiorMode: 'procedural',
     facadePlan,
+    fluidContainer,
     groundOffsetY: 0,
     glassPanes,
     clothParts,

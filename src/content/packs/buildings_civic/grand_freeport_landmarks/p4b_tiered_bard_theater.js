@@ -20,7 +20,7 @@
  */
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const id = 'c9_fpt_tiered_bard_theater';
 export const entryId = id;
@@ -48,6 +48,11 @@ const STAGE_Z_END = 72;
 const MAT_METAL = 'metallic_forged';
 const MAT_LAMP = 'emissive_lamp';
 
+// Semantic material mapping: docs/architecture_research/semantic_material_table.json
+// stone_ashlar_freeport -> foundation/stone/stoneAlt/trim/darkStone/joint,
+// timber_stage_oak -> woodOak/woodDark, textile_velvet_crimson -> crimson,
+// metal_forged_iron -> iron, metal_patinated_copper -> copper/copperDark,
+// metal_gilded_lyre -> gold
 const PALETTE = Object.freeze({
   foundation: 0x595753,
   stone: 0xc5bca9,
@@ -66,6 +71,36 @@ const PALETTE = Object.freeze({
   bannerRed: 0x992632,
   bannerBlue: 0x26587a,
 });
+
+function attachPaintShaders(g, isLod0) {
+  if (!isLod0) return g;
+  const paintMap = new Map([
+    [PALETTE.foundation, paint('ashlar', PALETTE.foundation)], // stone_ashlar_foundation
+    [PALETTE.stone, paint('ashlar', PALETTE.stone)], // stone_ashlar_freeport
+    [PALETTE.stoneAlt, paint('ashlar', PALETTE.stoneAlt)], // stone_ashlar_alt
+    [PALETTE.trim, paint('plaster', PALETTE.trim)], // stone_trim_classical
+    [PALETTE.darkStone, paint('ashlar', PALETTE.darkStone)], // stone_ashlar_dark
+    [PALETTE.joint, paint('ashlar', PALETTE.joint)], // stone_mortar_joint
+    [PALETTE.woodOak, paint('timber', PALETTE.woodOak)], // timber_stage_oak
+    [PALETTE.woodDark, paint('endgrain', PALETTE.woodDark)], // timber_dark_beam
+    [PALETTE.crimson, paint('silk', PALETTE.crimson)], // textile_velvet_crimson
+    [PALETTE.iron, paint('metal', PALETTE.iron)], // metal_forged_iron
+    [PALETTE.copper, paint('tile', PALETTE.copper)], // roof_patinated_copper
+    [PALETTE.copperDark, paint('tile', PALETTE.copperDark)], // roof_patinated_copper_shade
+    [PALETTE.gold, paint('metal', PALETTE.gold)], // metal_gilded_lyre
+  ]);
+  const origBox = g.box.bind(g);
+  const origSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, mat) => {
+    const resolved = typeof col === 'number' && paintMap.has(col) ? paintMap.get(col) : col;
+    return origBox(x0, y0, z0, x1, y1, z1, resolved, mat);
+  };
+  g.set = (x, y, z, col, mat) => {
+    const resolved = typeof col === 'number' && paintMap.has(col) ? paintMap.get(col)(x, y, z) : col;
+    return origSet(x, y, z, resolved, mat);
+  };
+  return g;
+}
 
 const r3 = (v) => Number(v.toFixed(3));
 const r4 = (v) => Number(v.toFixed(4));
@@ -248,7 +283,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lod = ctx.lod ?? 0;
   const finishOpts = { ...ctx, lodStep: lod >= 1 ? 2 : 1 };
 
-  const g = grid(W, H, D, VS);
+  const g = attachPaintShaders(grid(W, H, D, VS), (ctx.lodLevel ?? lod) === 0);
   const paneRecords = [];
   const bannerRecords = [];
 

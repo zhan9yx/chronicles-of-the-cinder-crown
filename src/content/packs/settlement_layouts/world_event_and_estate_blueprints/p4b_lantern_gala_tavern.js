@@ -13,7 +13,7 @@
 
 import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 const VS = 1 / 16;
 const GRADE = 14;
@@ -90,29 +90,50 @@ function roofBand(baseHex, altHex = null) {
 
 function makeMaterials() {
   return {
-    plinth: stoneBand(0x5a534c, 0x4b453f),
-    wainscot: stoneBand(0x7c6f62, 0x6b5f54),
-    quoin: stoneBand(0x988a7a, 0xaaa090),
+    // semantic: stone (warm rubble-stone tavern plinth)
+    plinth: paint('ashlar', 0x5a534c),
+    // semantic: ashlar (lower tavern stone wainscot)
+    wainscot: paint('ashlar', 0x7c6f62),
+    // semantic: ashlar (corner limestone quoins)
+    quoin: paint('ashlar', 0x988a7a),
     trimHex: 0xd8cab4,
     stoneHex: 0x928475,
-    wall: stoneBand(0xe6d8c3, 0xd8c8b0),
-    wallAlt: stoneBand(0xd5c4ac, 0xc4b39b),
-    oak: timberBand(0x5c3421),
-    plank: timberBand(0x8e5e3b),
-    floor1: timberBand(0x7a4f31),
-    floor2: timberBand(0x8a5b39),
-    roof: roofBand(0x7d2c33, 0x632127),
-    roofAlt: roofBand(0x5e2228, 0x4a1a1f),
-    shutter: timberBand(0x732a2a),
-    brick: stoneBand(0x854638, 0x6e392d),
-    cobble: stoneBand(0x6e6860, 0x5d5851),
-    threshold: stoneBand(0xb5a898, 0x9e9283),
-    iron: timberBand(0x3a4048),
-    brass: timberBand(0xd4a446),
-    crimsonSilk: timberBand(0xb82937),
-    goldSilk: timberBand(0xdfa83c),
-    garland: timberBand(0x346b3b),
-    caskOak: timberBand(0x75492b),
+    // semantic: plaster (half-timbered cream lime plaster)
+    wall: paint('plaster', 0xe6d8c3),
+    // semantic: plaster (warm shaded plaster bays)
+    wallAlt: paint('plaster', 0xd5c4ac),
+    // semantic: timber (heavy dark oak timber framing)
+    oak: paint('timber', 0x5c3421),
+    // semantic: timber (veranda & stair oak planking)
+    plank: paint('timber', 0x8e5e3b),
+    // semantic: timber (ground tavern floorboards)
+    floor1: paint('timber', 0x7a4f31),
+    // semantic: timber (second-floor gala hall planking)
+    floor2: paint('timber', 0x8a5b39),
+    // semantic: tile (crimson glazed gala roof tiles)
+    roof: paint('tile', 0x7d2c33),
+    // semantic: tile (deep crimson cupola & ridge tiles)
+    roofAlt: paint('tile', 0x5e2228),
+    // semantic: timber (lacquered crimson tavern shutters)
+    shutter: paint('timber', 0x732a2a),
+    // semantic: ashlar (hearth chimney brickwork)
+    brick: paint('ashlar', 0x854638),
+    // semantic: stone (side-alley cobblestone paving)
+    cobble: paint('ashlar', 0x6e6860),
+    // semantic: ashlar (dressed stone doorway thresholds)
+    threshold: paint('ashlar', 0xb5a898),
+    // semantic: iron (wrought-iron lantern brackets & hinges)
+    iron: paint('metal', 0x3a4048),
+    // semantic: brass (gilded festival lantern caps & trim)
+    brass: paint('metal', 0xd4a446),
+    // semantic: fabric (crimson festival silk drapery)
+    crimsonSilk: paint('silk', 0xb82937),
+    // semantic: fabric (gold festival silk banners)
+    goldSilk: paint('silk', 0xdfa83c),
+    // semantic: fabric (evergreen festival garlands)
+    garland: paint('thatch', 0x346b3b),
+    // semantic: timber (oak ale-cask staves)
+    caskOak: paint('timber', 0x75492b),
   };
 }
 

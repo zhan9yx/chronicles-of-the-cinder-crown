@@ -21,7 +21,8 @@
  *   banners (`clothParts`).
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const id = 'c9_blp_seaview_tavern_branch';
 export const entryId = id;
@@ -223,35 +224,40 @@ export const spec = Object.freeze({
   tags: Object.freeze(['tavern', 'coastal', 'harbor', 'walkable', 'blueprint']),
 });
 
+// Semantic material palette aligned with docs/architecture_research/semantic_material_table.json (1-voxel paint() sampling)
 function createPalette() {
   return Object.freeze({
-    slateDark: 0x4b535b,
-    wetStone: 0x303840,
-    wainscot: 0x68727b,
-    granite: 0x8a939c,
-    corbel: 0x9aa2a8,
-    cobble: 0x616970,
-    plaster: 0xe6dcc6,
-    plasterShade: 0xd7cbb2,
-    shipTimber: 0x3d291b,
-    timberMid: 0x4a3220,
-    cargoWood: 0x5c3d26,
-    oakPlank: 0x8c633c,
-    deckPlank: 0x7e5936,
-    oakLight: 0xa4794d,
-    roofSlate: 0x2b5b76,
-    roofDeep: 0x1f4358,
-    roofTrim: 0x3a6f8c,
-    shutterTeal: 0x2b6978,
-    brickRed: 0x864736,
-    brickDark: 0x6b3628,
-    ironForged: 0x333a42,
-    copperPatina: 0x49736b,
-    brassWarm: 0xc79a46,
-    lampAmber: 0xffd27a,
-    hearthGlow: 0xff7d32,
-    crimsonTrim: 0xa8382c,
-    caskOak: 0x704a2b,
+    slateDark: paint('ashlar', 0x4b535b), // stone_slate_dark
+    wetStone: paint('ashlar', 0x303840), // stone_coastal_wet
+    wainscot: paint('ashlar', 0x68727b), // stone_ashlar_wainscot
+    granite: paint('ashlar', 0x8a939c), // stone_granite_trim
+    corbel: paint('ashlar', 0x9aa2a8), // stone_granite_corbel
+    cobble: paint('ashlar', 0x616970), // stone_cobble
+    plaster: paint('plaster', 0xe6dcc6), // plaster_lime_warm
+    plasterShade: paint('plaster', 0xd7cbb2), // plaster_lime_shaded
+    shipTimber: paint('timber', 0x3d291b), // wood_ship_timber
+    timberMid: paint('timber', 0x4a3220), // wood_oak_structural
+    cargoWood: paint('timber', 0x5c3d26), // wood_cargo_plank
+    oakPlank: paint('timber', 0x8c633c), // wood_oak_plank
+    deckPlank: paint('timber', 0x7e5936), // wood_deck_weathered
+    oakLight: paint('timber', 0xa4794d), // wood_oak_tread
+    roofSlate: paint('tile', 0x2b5b76), // roof_slate_maritime
+    roofDeep: paint('tile', 0x1f4358), // roof_slate_deep
+    roofTrim: paint('tile', 0x3a6f8c), // roof_slate_trim
+    shutterTeal: paint('timber', 0x2b6978), // wood_shutter_painted
+    brickRed: paint('ashlar', 0x864736), // masonry_brick_red
+    brickDark: paint('ashlar', 0x6b3628), // masonry_brick_dark
+    ironForged: paint('metal', 0x333a42), // metal_iron_forged
+    copperPatina: paint('metal', 0x49736b), // metal_copper_patina
+    brassWarm: paint('metal', 0xc79a46), // metal_brass_warm
+    lampAmber: 0xffd27a, // emissive_lamp
+    hearthGlow: 0xff7d32, // emissive_lamp
+    crimsonTrim: paint('silk', 0xa8382c), // fabric_banner_crimson
+    caskOak: paint('timber', 0x704a2b), // wood_cask_oak
+    rawSlate: 0x4b535b,
+    rawWainscot: 0x68727b,
+    rawGranite: 0x8a939c,
+    rawCorbel: 0x9aa2a8,
   });
 }
 
@@ -262,11 +268,13 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, col, mat) {
   const yb = Math.max(0, Math.min(DIM_Y - 1, Math.max(y0, y1) | 0));
   const za = Math.max(0, Math.min(DIM_Z - 1, Math.min(z0, z1) | 0));
   const zb = Math.max(0, Math.min(DIM_Z - 1, Math.max(z0, z1) | 0));
+  const isFn = typeof col === 'function';
   for (let x = xa; x <= xb; x += 1) {
     for (let y = ya; y <= yb; y += 1) {
       for (let z = za; z <= zb; z += 1) {
-        if (mat) g.set(x, y, z, col, mat);
-        else g.set(x, y, z, col);
+        const cVal = isFn ? col(x, y, z) : col;
+        if (mat) g.set(x, y, z, cVal, mat);
+        else g.set(x, y, z, cVal);
       }
     }
   }
@@ -690,6 +698,50 @@ export function build(idOrCtx = {}, maybeCtx) {
    * 5. Front (South) Harbor Portal, Canopy, Windows, Awning Bar & Signpost
    * ======================================================================== */
   carveArchPortalZ(g, mid, FLOOR1_Y + 1, d, 15, 40, PAL);
+  // ArchitecturalRelief: stepped coastal granite piers & radial portal arch rings
+  const frontFace = wallFrame(g, 'front', d);
+  const rearFace = wallFrame(g, 'rear', c);
+  const rightFace = wallFrame(g, 'right', b);
+  for (const px of [48, 80, 124, 156]) {
+    steppedPier(frontFace, {
+      center: px,
+      base: FLOOR1_Y,
+      spring: FLOOR2_Y - 4,
+      half: 3,
+      stone: PAL.wainscot,
+      trim: PAL.granite,
+    });
+  }
+  archRing(frontFace, {
+    center: mid,
+    spring: FLOOR1_Y + 26,
+    radius: 15,
+    thickness: 4,
+    depth: 3,
+    stone: PAL.granite,
+    joint: PAL.rawSlate,
+    key: PAL.corbel,
+  });
+  archRing(rearFace, {
+    center: 64,
+    spring: FLOOR1_Y + 23,
+    radius: 9,
+    thickness: 3,
+    depth: 3,
+    stone: PAL.granite,
+    joint: PAL.rawSlate,
+    key: PAL.corbel,
+  });
+  archRing(rightFace, {
+    center: 96,
+    spring: FLOOR1_Y + 25,
+    radius: 9,
+    thickness: 3,
+    depth: 3,
+    stone: PAL.granite,
+    joint: PAL.rawSlate,
+    key: PAL.corbel,
+  });
   // Cantilevered slate entrance canopy & raking timber struts
   for (let r = 0; r <= 6; r += 1) {
     fillBox(g, mid - 22, FLOOR1_Y + 44 + r, d + 1, mid + 22, FLOOR1_Y + 44 + r, d + 13 - r * 2, PAL.roofSlate);
@@ -762,11 +814,12 @@ export function build(idOrCtx = {}, maybeCtx) {
   fillBox(g, 145, FLOOR1_Y + 21, c + 2, 163, FLOOR1_Y + 23, c + 12, PAL.shipTimber);
   fillBox(g, 149, FLOOR1_Y + 1, c + 4, 159, FLOOR1_Y + 4, c + 8, PAL.hearthGlow, MAT_LAMP);
 
-  // Coopered oak rainwater barrel & copper downspout (x = 123, z = c-6)
+  // Coopered oak rainwater barrel (dry closed container shell, zero fake water) & copper downspout (x = 123, z = c-6)
   fillBox(g, 123, 12, c - 2, 124, PLATE - 2, c - 1, PAL.copperPatina, MAT_METAL);
   fillBox(g, 120, 2, c - 9, 127, 14, c - 2, PAL.caskOak);
   fillBox(g, 120, 5, c - 9, 127, 5, c - 2, PAL.ironForged, MAT_METAL);
   fillBox(g, 120, 11, c - 9, 127, 11, c - 2, PAL.ironForged, MAT_METAL);
+  clearBox(g, 121, 5, c - 8, 126, 14, c - 3);
 
   // Rear 1F & 2F windows
   carveWindowZ(g, 102, FLOOR1_Y + 14, c, -1, 7, 16, PAL, rawPanes);

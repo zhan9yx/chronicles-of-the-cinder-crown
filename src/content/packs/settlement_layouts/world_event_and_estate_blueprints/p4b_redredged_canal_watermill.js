@@ -23,8 +23,7 @@
  *    portal & iron downspout, and 18 through-wall glazed windows with real glassPanes.
  */
 
-import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 const VS = 1 / 16;
@@ -63,78 +62,30 @@ export const spec = Object.freeze({
   groundOffsetY: 0,
 });
 
-function makeMicroVariants(baseHex) {
-  const base = baseHex & 0xf8f8f8;
-  return [
-    base | 0x010101,
-    base | 0x030302,
-    base | 0x050504,
-    base | 0x070605,
-  ];
-}
-
-function stoneBand(baseHex, altHex = null) {
-  const pA = makeMicroVariants(baseHex);
-  const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.9));
-  return (x, y, z) => {
-    const bandY = Math.floor(y / 16);
-    const blk = Math.floor((x + (bandY & 1) * 10) / 20) + Math.floor(z / 20);
-    const pal = bandY % 5 === 0 ? pB : pA;
-    return pal[(bandY + blk) & 3];
-  };
-}
-
-function timberBand(baseHex) {
-  const pal = makeMicroVariants(baseHex);
-  return (x, y, z) => pal[(Math.floor(y / 14) + Math.floor(x / 18) + Math.floor(z / 18)) & 3];
-}
-
-function roofBand(baseHex, altHex = null) {
-  const pA = makeMicroVariants(baseHex);
-  const pB = makeMicroVariants(altHex ?? shadeColorHex(baseHex, 0.88));
-  return (x, y, z) => {
-    const course = Math.floor(y / 12);
-    const pal = course % 5 === 0 ? pB : pA;
-    return pal[(Math.floor(x / 18) + Math.floor(z / 16) + course) & 3];
-  };
-}
-
+// Per-voxel 1-cell (0.0625m) surface craft shaders aligned to docs/architecture_research/semantic_material_table.json
 function makeWatermillMaterials() {
-  const oldStoneHex = 0x525c61;
-  const mossStoneHex = 0x425b46;
-  const newAshlarHex = 0xe0d9c8;
-  const newCopingHex = 0xede6d6;
-  const wallHex = 0xe2dacb;
-  const wainscotHex = 0x677075;
-  const quoinHex = 0x8a9194;
-  const darkOakHex = 0x523824;
-  const freshOakHex = 0xd2ae76;
-  const plankHex = 0x886140;
-  const roofHex = 0x384f61;
-  const shutterHex = 0x355c57;
-
   return {
-    canalBed: stoneBand(0x3a4347, 0x2f373b),
-    oldQuay: stoneBand(oldStoneHex, shadeColorHex(oldStoneHex, 0.86)),
-    mossQuay: stoneBand(mossStoneHex, shadeColorHex(mossStoneHex, 0.88)),
-    newAshlar: stoneBand(newAshlarHex, shadeColorHex(newAshlarHex, 0.92)),
-    newCoping: stoneBand(newCopingHex, shadeColorHex(newCopingHex, 0.94)),
-    plinth: stoneBand(0x4d5559, 0x3f464a),
-    wainscot: stoneBand(wainscotHex, shadeColorHex(wainscotHex, 0.9)),
-    quoin: stoneBand(quoinHex, shadeColorHex(quoinHex, 1.07)),
-    wall: stoneBand(wallHex, shadeColorHex(wallHex, 0.93)),
-    timber: timberBand(darkOakHex),
-    freshOak: timberBand(freshOakHex),
-    plank: timberBand(plankHex),
-    floor1: timberBand(0x755235),
-    floor2: timberBand(0x825c3c),
-    roof: roofBand(roofHex, shadeColorHex(roofHex, 0.85)),
-    roofAlt: roofBand(shadeColorHex(roofHex, 0.84), shadeColorHex(roofHex, 0.76)),
-    shutter: timberBand(shutterHex),
-    cobble: stoneBand(0x6e6960, 0x5e5951),
-    granite: stoneBand(0x9a958c, 0x827d75),
-    iron: timberBand(0x3a414a),
-    brass: timberBand(0xc79a44),
+    canalBed: paint('ashlar', 0x3a4347), // semantic: stone
+    oldQuay: paint('ashlar', 0x525c61), // semantic: stone
+    mossQuay: paint('ashlar', 0x425b46), // semantic: moss
+    newAshlar: paint('ashlar', 0xe0d9c8), // semantic: stone
+    newCoping: paint('ashlar', 0xede6d6), // semantic: stone
+    plinth: paint('ashlar', 0x4d5559), // semantic: stone
+    wainscot: paint('ashlar', 0x677075), // semantic: stone
+    quoin: paint('ashlar', 0x8a9194), // semantic: stone
+    wall: paint('plaster', 0xe2dacb), // semantic: plaster
+    timber: paint('timber', 0x523824), // semantic: timber
+    freshOak: paint('timber', 0xd2ae76), // semantic: timber
+    plank: paint('timber', 0x886140), // semantic: timber
+    floor1: paint('timber', 0x755235), // semantic: timber
+    floor2: paint('timber', 0x825c3c), // semantic: timber
+    roof: paint('tile', 0x384f61), // semantic: tile
+    roofAlt: paint('tile', 0x2f4352), // semantic: tile
+    shutter: paint('timber', 0x355c57), // semantic: timber
+    cobble: paint('ashlar', 0x6e6960), // semantic: stone
+    granite: paint('ashlar', 0x9a958c), // semantic: stone
+    iron: paint('metal', 0x3a414a), // semantic: forged_metal
+    brass: paint('metal', 0xc79a44), // semantic: brass
   };
 }
 
@@ -1025,6 +976,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   clearRegion(g, 148, floor2 + 1, 44, 176, PLATE - 1, 68);
 
   g.pruneFloatingVoxels({ policy: 'ground' });
+  ctx.inspectGrid?.(g, 'root');
   const occ = computeOccupiedBounds(g);
 
   const lx = (gx) => +(((gx - occ.cx) * VS).toFixed(4));
@@ -1152,6 +1104,33 @@ export function build(idOrCtx = {}, maybeCtx) {
     }),
   ]);
 
+  // Pure-data dry-shell hydraulic sidecars (zero static blue water voxels)
+  const fluidContainer = Object.freeze({
+    id: 'redredged_canal_race_shell',
+    kind: 'dry_canal_and_bypass_spillway',
+    staticWaterVoxels: 0,
+    wheelRaceBounds: Object.freeze({
+      min: Object.freeze([lx(37), ly(2), lz(12)]),
+      max: Object.freeze([lx(62), ly(24), lz(156)]),
+    }),
+    bypassSpillwayBounds: Object.freeze({
+      min: Object.freeze([lx(16), ly(2), lz(12)]),
+      max: Object.freeze([lx(28), ly(24), lz(156)]),
+    }),
+    designWaterLevelY: ly(14),
+    flowDirection: Object.freeze([0, 0, 1]),
+  });
+
+  const hydroRotor = Object.freeze({
+    node: 'canal_waterwheel',
+    kind: 'undershot_canal_waterwheel',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([lx(50.5), ly(wy + 0.5), lz(wz + 0.5)]),
+    radiusMeters: +(wr * VS).toFixed(4),
+    paddleWidthMeters: +(14 * VS).toFixed(4),
+    nominalAngularSpeedRadSec: 0.72,
+  });
+
   const interiorMeta = {
     interiorMode: 'procedural',
     shellSpec,
@@ -1181,6 +1160,8 @@ export function build(idOrCtx = {}, maybeCtx) {
     groundOffsetY: 0,
     glassPanes,
     kineticParts,
+    fluidContainer,
+    hydroRotor,
   });
 
   for (let bi = 0; bi < h.object3D.buffers.length; bi += 1) {

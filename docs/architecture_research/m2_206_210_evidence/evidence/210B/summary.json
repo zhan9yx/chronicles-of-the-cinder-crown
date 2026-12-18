@@ -1,0 +1,52 @@
+{
+  "ticket": "210B",
+  "wave": 210,
+  "seat": "B",
+  "title": "Energy-Conserving Water Caustics, SWE River Surface & Submersion Hysteresis",
+  "status": "implemented_cloud_static_verified",
+  "writeLockVerified": true,
+  "zeroFakePhysicsSummary": "Strictly 0.0 caustics on dry surfaces, at night, or under roof occlusion; SWE-driven far-field surface with MPM seam continuity; submersion hysteresis read-only; disabling optics never changes water mass or physics.",
+  "files": [
+    {
+      "path": "godot/shaders/water_caustics.glsl",
+      "ticket": "210B",
+      "bytes": 8866,
+      "sha256": "f6936fffb5b2e9ee80dbce9c1a170b273e286f7d9a808e000843d1e13a805690"
+    },
+    {
+      "path": "godot/shaders/river_surface.gdshader",
+      "ticket": "210B",
+      "bytes": 10062,
+      "sha256": "ac070c49353b7c8c72bae19b292be76aada95c3ce533b32d2ea8900120457e98"
+    },
+    {
+      "path": "godot/scripts/water_lighting.gd",
+      "ticket": "210B",
+      "bytes": 15203,
+      "sha256": "1d31e0bd0a368e8b82d07d4e43af9f251858afca3677685fe80076c82e31894a"
+    },
+    {
+      "path": "godot/scripts/submersion.gd",
+      "ticket": "210B",
+      "bytes": 8334,
+      "sha256": "12ec97224ce1c464433cff160082470de13f128acab809418211ab8b5c316d5a"
+    },
+    {
+      "path": "godot/tests/wp_210b.gd",
+      "ticket": "210B",
+      "bytes": 12366,
+      "sha256": "ca1530086723ec3b633d3b97ed9f62ee5d60171a1b9f137e21ebd28f43bcfaf3"
+    },
+    {
+      "path": "godot/tests/live_210b.gd",
+      "ticket": "210B",
+      "bytes": 10347,
+      "sha256": "f2eaed87f3aba60c4ff84f79e172dc5a9d36d2682e83c9f244b0b67aaa77c90e"
+    }
+  ],
+  "hostVerificationCommands": [
+    "godot --headless --path godot --script res://tests/wp_210b.gd",
+    "godot --headless --path godot --script res://tests/live_210b.gd"
+  ],
+  "hostExecutionStatus": "not_run_in_cloud_sandbox_missing_cargo_godot"
+}

@@ -1,0 +1,45 @@
+{
+  "ticket": "210A",
+  "wave": 210,
+  "seat": "A",
+  "title": "SSFR Depth Splat, Narrow-Range Bilateral Filter, Reverse-Z Composite & WaterOptics",
+  "status": "implemented_cloud_static_verified",
+  "writeLockVerified": true,
+  "zeroFakePhysicsSummary": "Zero fake curtain when particle_count == 0 or depth/thickness <= eps; foreground occluder depth rejection prevents refraction leak; monotonic Beer-Lambert absorption; quality tiers never alter simulation water mass.",
+  "files": [
+    {
+      "path": "godot/shaders/fluid_depth_splat.glsl",
+      "ticket": "210A",
+      "bytes": 11158,
+      "sha256": "4a324b7722db14985c429c376148a2684f76048682dbfe18b2d714e67df546aa"
+    },
+    {
+      "path": "godot/shaders/fluid_bilateral_blur.glsl",
+      "ticket": "210A",
+      "bytes": 3633,
+      "sha256": "9343457dc34d88f3f7a179ff60cb241f9e5f5c191b42afee3a94bc33d8c6a25f"
+    },
+    {
+      "path": "godot/shaders/fluid_composite.glsl",
+      "ticket": "210A",
+      "bytes": 9005,
+      "sha256": "6ecbf3e8969218fa1de1a7b32a0035fc680c7252df3296fa8e20a639f75494f3"
+    },
+    {
+      "path": "godot/scripts/water_optics.gd",
+      "ticket": "210A",
+      "bytes": 13021,
+      "sha256": "77367cb28b15a27f46d3762cc50f15e3f7965b71bc2810ea4797af40085ebdf5"
+    },
+    {
+      "path": "godot/tests/live_210a.gd",
+      "ticket": "210A",
+      "bytes": 25656,
+      "sha256": "beb8053b699b5bc6876666d734eb06277fc5082b6f993d761c3cee75f278cf67"
+    }
+  ],
+  "hostVerificationCommands": [
+    "godot --headless --path godot --script res://tests/live_210a.gd -- --case 210a"
+  ],
+  "hostExecutionStatus": "not_run_in_cloud_sandbox_missing_cargo_godot"
+}

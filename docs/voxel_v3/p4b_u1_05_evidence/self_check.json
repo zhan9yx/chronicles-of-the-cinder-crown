@@ -1,0 +1,99 @@
+{
+  "wave": "P4B05",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c9_blp_whitebirch_spring_villa",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_whitebirch_spring_villa.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 116356,
+      "vertsLod1": 66380,
+      "uniqueColors": 2502,
+      "sizeM": [
+        11.938,
+        9.188,
+        10.438
+      ],
+      "baselineSizeM": [
+        11.938,
+        9.188,
+        10.438
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_blp_windmill_granary_estate",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_windmill_granary_estate.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 272456,
+      "vertsLod1": 84876,
+      "uniqueColors": 7894,
+      "sizeM": [
+        14.625,
+        12.188,
+        9.438
+      ],
+      "baselineSizeM": [
+        14.625,
+        12.188,
+        9.438
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_cap_dc_belfry_tapestry_atelier",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_dc_belfry_tapestry_atelier.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 300748,
+      "vertsLod1": 72120,
+      "uniqueColors": 8499,
+      "sizeM": [
+        11.063,
+        15.125,
+        8.625
+      ],
+      "baselineSizeM": [
+        11.063,
+        15.125,
+        8.625
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_cap_dc_twin_arch_rivergate",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_dc_twin_arch_rivergate.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 590216,
+      "vertsLod1": 131300,
+      "uniqueColors": 8383,
+      "sizeM": [
+        17.563,
+        17.063,
+        11.313
+      ],
+      "baselineSizeM": [
+        17.578,
+        17.109,
+        11.328
+      ],
+      "maxBboxDevPct": 0.27,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "wave": "P4B06",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c9_cap_dc_vaulted_grain_arcade",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_dc_vaulted_grain_arcade.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 193868,
+      "vertsLod1": 97160,
+      "uniqueColors": 6276,
+      "sizeM": [
+        10.813,
+        9.125,
+        9.563
+      ],
+      "baselineSizeM": [
+        10.813,
+        9.125,
+        9.563
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_cap_fg_basalt_muster_platform",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_basalt_muster_platform.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 190264,
+      "vertsLod1": 92840,
+      "uniqueColors": 2989,
+      "sizeM": [
+        10.813,
+        11,
+        9.813
+      ],
+      "baselineSizeM": [
+        10.813,
+        11,
+        9.813
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_cap_fg_heated_stone_stables",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_heated_stone_stables.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 184992,
+      "vertsLod1": 82344,
+      "uniqueColors": 5650,
+      "sizeM": [
+        10.438,
+        9.938,
+        7.938
+      ],
+      "baselineSizeM": [
+        10.438,
+        9.938,
+        7.938
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_cap_fg_heavy_timber_hunters_hall",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_heavy_timber_hunters_hall.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 299264,
+      "vertsLod1": 117164,
+      "uniqueColors": 5500,
+      "sizeM": [
+        11.5,
+        11.313,
+        9.188
+      ],
+      "baselineSizeM": [
+        11.5,
+        11.313,
+        9.188
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    }
+  ]
+}

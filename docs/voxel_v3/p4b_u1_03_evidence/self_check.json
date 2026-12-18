@@ -1,0 +1,99 @@
+{
+  "wave": "P4B03",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c9_blp_pennant_guild_exchange",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_pennant_guild_exchange.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 284128,
+      "vertsLod1": 121636,
+      "uniqueColors": 6998,
+      "sizeM": [
+        14.125,
+        13.938,
+        9.875
+      ],
+      "baselineSizeM": [
+        14.125,
+        13.938,
+        9.875
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_blp_pinebough_lantern_waystation",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_pinebough_lantern_waystation.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 157988,
+      "vertsLod1": 73328,
+      "uniqueColors": 6082,
+      "sizeM": [
+        9.563,
+        10.25,
+        6.563
+      ],
+      "baselineSizeM": [
+        9.563,
+        10.25,
+        6.563
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_blp_redredged_canal_watermill",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_redredged_canal_watermill.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 225052,
+      "vertsLod1": 107396,
+      "uniqueColors": 7250,
+      "sizeM": [
+        14.563,
+        10.313,
+        9.375
+      ],
+      "baselineSizeM": [
+        14.563,
+        10.313,
+        9.375
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_blp_riverbank_amphibious_depot",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_riverbank_amphibious_depot.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 173976,
+      "vertsLod1": 75112,
+      "uniqueColors": 6234,
+      "sizeM": [
+        10.938,
+        11,
+        7.688
+      ],
+      "baselineSizeM": [
+        10.938,
+        11,
+        7.688
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    }
+  ]
+}

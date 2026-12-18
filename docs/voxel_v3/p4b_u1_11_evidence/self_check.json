@@ -1,0 +1,99 @@
+{
+  "wave": "P4B11",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c9_fpt_harbor_beacon_lighthouse",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_harbor_beacon_lighthouse.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 543456,
+      "vertsLod1": 235692,
+      "uniqueColors": 12447,
+      "sizeM": [
+        13.75,
+        18.813,
+        13.688
+      ],
+      "baselineSizeM": [
+        13.76,
+        18.8,
+        13.68
+      ],
+      "maxBboxDevPct": 0.07,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_fpt_provenance_vault_hall",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_provenance_vault_hall.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 453080,
+      "vertsLod1": 172652,
+      "uniqueColors": 11274,
+      "sizeM": [
+        11.188,
+        13.5,
+        11.75
+      ],
+      "baselineSizeM": [
+        11.188,
+        13.5,
+        11.75
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_fpt_silk_dye_tailor_house",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_silk_dye_tailor_house.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 172300,
+      "vertsLod1": 88832,
+      "uniqueColors": 5506,
+      "sizeM": [
+        9.25,
+        10.375,
+        8
+      ],
+      "baselineSizeM": [
+        9.25,
+        10.375,
+        8
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_fpt_skylit_market_arcade",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_skylit_market_arcade.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 476208,
+      "vertsLod1": 214344,
+      "uniqueColors": 11115,
+      "sizeM": [
+        15.875,
+        12.438,
+        13.063
+      ],
+      "baselineSizeM": [
+        16.65,
+        12.45,
+        13.05
+      ],
+      "maxBboxDevPct": 4.65,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    }
+  ]
+}

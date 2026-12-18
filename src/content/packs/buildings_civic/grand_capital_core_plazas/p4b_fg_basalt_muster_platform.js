@@ -25,7 +25,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_cap_fg_basalt_muster_platform';
@@ -116,20 +116,35 @@ function roofBand(baseHex, altHex = null) {
 
 function makeMaterials() {
   return {
-    basaltDeep: stoneBand(0x282d35, 0x1f242b),
-    basaltMid: stoneBand(0x3a414c, 0x303640),
-    basaltLight: stoneBand(0x525b69, 0x454d59),
-    frostTrim: stoneBand(0x8894a3, 0x74808f),
-    snowCap: stoneBand(0xdce6f0, 0xc7d5e4),
-    slateRoof: roofBand(0x252e3a, 0x1c232d),
-    slateDark: roofBand(0x1b222c, 0x151b23),
-    timberDark: timberBand(0x3a281d),
-    timberWarm: timberBand(0x563c2a),
-    floorStone: stoneBand(0x464d58, 0x3c434d),
-    ironDark: timberBand(0x262b33),
-    ironSteel: timberBand(0x5d6775),
-    bronzeBrass: timberBand(0xb88c3e),
-    crimsonTrim: stoneBand(0x8a202c, 0x701822),
+    // semantic: stone (deep Frostgate basalt plinth skirt)
+    basaltDeep: paint('ashlar', 0x282d35),
+    // semantic: ashlar (fortified basalt bastion masonry)
+    basaltMid: paint('ashlar', 0x3a414c),
+    // semantic: ashlar (dressed light basalt relief piers)
+    basaltLight: paint('ashlar', 0x525b69),
+    // semantic: stone (frost-rimed drip ledges & cornice trim)
+    frostTrim: paint('ashlar', 0x8894a3),
+    // semantic: plaster (packed winter snow eaves)
+    snowCap: paint('plaster', 0xdce6f0),
+    // semantic: tile (steep Frostgate slate gable tiles)
+    slateRoof: paint('tile', 0x252e3a),
+    // semantic: tile (dark slate ridge & parapet tiles)
+    slateDark: paint('tile', 0x1b222c),
+    // semantic: timber (heavy dark larch canopy beams)
+    timberDark: paint('timber', 0x3a281d),
+    // semantic: timber (seasoned larch decking & bracing)
+    timberWarm: paint('timber', 0x563c2a),
+    // semantic: stone (muster deck basalt paving)
+    floorStone: paint('ashlar', 0x464d58),
+    // semantic: forged_metal (iron-riveted strapping & watch spire)
+    ironDark: paint('metal', 0x262b33),
+    // semantic: iron (steel crenellation studs & fittings)
+    ironSteel: paint('metal', 0x5d6775),
+    // semantic: brass (bronze war-horn & heraldic bosses)
+    bronzeBrass: paint('metal', 0xb88c3e),
+    // semantic: fabric (crimson Ironthorn heraldic trim)
+    crimsonTrim: paint('silk', 0x8a202c),
+    // semantic: emissive_rune (corner beacon brazier embers)
     emberGlow: () => 0xffb347,
   };
 }

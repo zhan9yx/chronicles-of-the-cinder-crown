@@ -1,0 +1,99 @@
+{
+  "wave": "P4B07",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c9_cap_fg_thickwall_supply_armory",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_thickwall_supply_armory.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 242712,
+      "vertsLod1": 117348,
+      "uniqueColors": 4066,
+      "sizeM": [
+        12.313,
+        11.25,
+        11.313
+      ],
+      "baselineSizeM": [
+        12.313,
+        11.25,
+        11.313
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_cap_fg_three_tier_beacon_keep",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_three_tier_beacon_keep.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 299176,
+      "vertsLod1": 136752,
+      "uniqueColors": 3499,
+      "sizeM": [
+        10.688,
+        14.5,
+        10.25
+      ],
+      "baselineSizeM": [
+        10.688,
+        14.5,
+        10.25
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_cap_iv_granite_twin_causeway",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_iv_granite_twin_causeway.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 280504,
+      "vertsLod1": 117012,
+      "uniqueColors": 5490,
+      "sizeM": [
+        10.563,
+        9.813,
+        7.063
+      ],
+      "baselineSizeM": [
+        10.563,
+        9.813,
+        7.063
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_cap_iv_redanvil_prime_forge",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_iv_redanvil_prime_forge.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 306088,
+      "vertsLod1": 121996,
+      "uniqueColors": 3611,
+      "sizeM": [
+        11.813,
+        11.75,
+        8.813
+      ],
+      "baselineSizeM": [
+        11.813,
+        11.75,
+        8.813
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    }
+  ]
+}

@@ -11,15 +11,17 @@
  */
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_cap_wb_lattice_flora_conservatory';
 export const id = entryId;
 
-const VS = 5 / 64;
-const W = 200;
-const H = 224;
-const D = 160;
+const VS = 1 / 16; // Upgraded from 5/64 (0.078125m) to 0.0625m (S = 1.25x lattice)
+const OLD_VS = 5 / 64;
+const SCALE = 1.25;
+const W = 250;
+const H = 256;
+const D = 200;
 
 const A = 20;
 const B = 180;
@@ -31,14 +33,65 @@ const GRADE = 14;
 const FLOOR2 = 64;
 const PLATE = 114;
 
+const sc = (v) => Math.round(v * SCALE);
+const S_A = sc(A);
+const S_B = sc(B);
+const S_C = sc(C);
+const S_D_WALL = sc(D_WALL);
+const S_MID = sc(MID);
+const S_GRADE = sc(GRADE);
+const S_FLOOR2 = sc(FLOOR2);
+const S_PLATE = sc(PLATE);
+
+function makeScaledGridProxy(g) {
+  const clamp = (v, hi) => Math.max(0, Math.min(hi, v));
+  const lo = (v, hi) => clamp(Math.floor(v * SCALE), hi);
+  const hi = (v, maxDim) => clamp(Math.floor((v + 1) * SCALE) - 1, maxDim);
+  return {
+    dimX: 200,
+    dimY: 224,
+    dimZ: 160,
+    voxelSize: VS,
+    box(x0, y0, z0, x1, y1, z1, color, key) {
+      const ax = lo(Math.min(x0, x1), g.dimX - 1);
+      const bx = hi(Math.max(x0, x1), g.dimX - 1);
+      const ay = lo(Math.min(y0, y1), g.dimY - 1);
+      const by = hi(Math.max(y0, y1), g.dimY - 1);
+      const az = lo(Math.min(z0, z1), g.dimZ - 1);
+      const bz = hi(Math.max(z0, z1), g.dimZ - 1);
+      if (ax > bx || ay > by || az > bz) return;
+      g.box(ax, ay, az, bx, by, bz, color, key);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const ax = lo(Math.min(x0, x1), g.dimX - 1);
+      const bx = hi(Math.max(x0, x1), g.dimX - 1);
+      const ay = lo(Math.min(y0, y1), g.dimY - 1);
+      const by = hi(Math.max(y0, y1), g.dimY - 1);
+      const az = lo(Math.min(z0, z1), g.dimZ - 1);
+      const bz = hi(Math.max(z0, z1), g.dimZ - 1);
+      if (ax > bx || ay > by || az > bz) return;
+      g.clearBox(ax, ay, az, bx, by, bz);
+    },
+    set(x, y, z, color, key) {
+      this.box(x, y, z, x, y, z, color, key);
+    },
+    clear(x, y, z) {
+      this.clearBox(x, y, z, x, y, z);
+    },
+    pruneFloatingVoxels(opts) {
+      return g.pruneFloatingVoxels(opts);
+    },
+  };
+}
+
 export const facadePlan = Object.freeze({
-  a: A,
-  b: B,
-  c: C,
-  d: D_WALL,
-  mid: MID,
-  grade: GRADE,
-  plate: PLATE,
+  a: S_A,
+  b: S_B,
+  c: S_C,
+  d: S_D_WALL,
+  mid: S_MID,
+  grade: S_GRADE,
+  plate: S_PLATE,
 });
 
 export const spec = Object.freeze({
@@ -47,26 +100,26 @@ export const spec = Object.freeze({
   category: 'complex',
   stories: 2,
   voxelSizeMeters: VS,
-  grade: GRADE,
-  plate: PLATE,
-  plan: Object.freeze([A, B, C, D_WALL]),
-  minY: -(GRADE * VS),
+  grade: S_GRADE,
+  plate: S_PLATE,
+  plan: Object.freeze([S_A, S_B, S_C, S_D_WALL]),
+  minY: -(S_GRADE * VS),
   groundOffsetY: 0,
 });
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   storyHeightsMeters: Object.freeze([
-    (FLOOR2 - 2 - GRADE) * VS,
-    (PLATE - FLOOR2) * VS,
+    (FLOOR2 - 2 - GRADE) * OLD_VS,
+    (PLATE - FLOOR2) * OLD_VS,
   ]),
   door: Object.freeze({
     face: 'front',
     x: 0,
     y: 0,
-    z: (D_WALL - ZMID) * VS,
-    widthMeters: 24 * VS,
-    heightMeters: 40 * VS,
+    z: (D_WALL - ZMID) * OLD_VS,
+    widthMeters: 24 * OLD_VS,
+    heightMeters: 40 * OLD_VS,
   }),
   rooms: Object.freeze([
     Object.freeze({
@@ -74,25 +127,25 @@ export const interiorMeta = Object.freeze({
       name: '一层繁花温室展厅与中央石花坛步道',
       story: 1,
       floorY: 0,
-      ceilingY: (FLOOR2 - 2 - GRADE) * VS,
+      ceilingY: (FLOOR2 - 2 - GRADE) * OLD_VS,
       bounds: Object.freeze({
-        minX: (A + 5 - MID) * VS,
-        maxX: (B - 5 - MID) * VS,
-        minZ: (C + 5 - ZMID) * VS,
-        maxZ: (D_WALL - 5 - ZMID) * VS,
+        minX: (A + 5 - MID) * OLD_VS,
+        maxX: (B - 5 - MID) * OLD_VS,
+        minZ: (C + 5 - ZMID) * OLD_VS,
+        maxZ: (D_WALL - 5 - ZMID) * OLD_VS,
       }),
     }),
     Object.freeze({
       id: 'second_aerial_flora_gallery_breeding_loft',
       name: '二层环廊奇花标本与育种阁',
       story: 2,
-      floorY: (FLOOR2 - GRADE) * VS,
-      ceilingY: (PLATE - GRADE) * VS,
+      floorY: (FLOOR2 - GRADE) * OLD_VS,
+      ceilingY: (PLATE - GRADE) * OLD_VS,
       bounds: Object.freeze({
-        minX: (A + 5 - MID) * VS,
-        maxX: (B - 5 - MID) * VS,
-        minZ: (C + 5 - ZMID) * VS,
-        maxZ: (D_WALL - 5 - ZMID) * VS,
+        minX: (A + 5 - MID) * OLD_VS,
+        maxX: (B - 5 - MID) * OLD_VS,
+        minZ: (C + 5 - ZMID) * OLD_VS,
+        maxZ: (D_WALL - 5 - ZMID) * OLD_VS,
       }),
     }),
   ]),
@@ -180,8 +233,8 @@ function carveLatticeArchWindow(g, face, plane, u0, u1, v0, v1, pal, panes, push
 
   const uCenter = (u0 + u1) / 2;
   const vCenter = (v0 + springY + archR * 0.45) / 2;
-  const spanW = (u1 - u0 + 1) * VS;
-  const spanH = (springY + archR * 0.45 - v0 + 1) * VS;
+  const spanW = (u1 - u0 + 1) * OLD_VS;
+  const spanH = (springY + archR * 0.45 - v0 + 1) * OLD_VS;
   const depthPlane = plane - sign * 2;
   if (isSide) {
     pushPane(panes, depthPlane, vCenter, uCenter, spanW, spanH, Math.PI / 2, 0xb8e6e2);
@@ -211,32 +264,34 @@ function addClimbingVine(wf, uCenter, v0, v1, dOut, pal) {
 export function build(idOrCtx = {}, maybeCtx) {
   const resolvedId = typeof idOrCtx === 'string' && idOrCtx.length > 0 ? idOrCtx : entryId;
   const ctx = (typeof idOrCtx === 'object' && idOrCtx !== null) ? idOrCtx : (maybeCtx || {});
-  const g = grid(W, H, D, VS);
+  const realGrid = grid(W, H, D, VS);
+  const g = makeScaledGridProxy(realGrid);
 
+  // Semantic material palette aligned with docs/architecture_research/semantic_material_table.json (1-voxel paint() sampling)
   const pal = {
-    plinth: 0xd4cfc4,
-    stone: 0xe8e3d8,
-    stoneDark: 0xc5beb0,
-    trim: 0xf4f0e6,
-    plaster: 0xefeae0,
-    lattice: 0x5a4636,
-    timber: 0x73563c,
-    timberLight: 0x8c6b4b,
-    floorLight: 0xdad4c6,
-    floorMoss: 0x9fb096,
-    terracotta: 0xb5674b,
-    soil: 0x4b382a,
-    leaf: 0x3f7d47,
-    leafDark: 0x285630,
-    leafBright: 0x63a357,
-    flowerRose: 0xd95f76,
-    flowerGold: 0xe6b94c,
-    flowerLilac: 0x9e74c4,
-    bronze: 0x526b5e,
-    copper: 0x467a6c,
-    copperLight: 0x659e8e,
-    gold: 0xd9b35b,
-    lamp: 0xffe19c,
+    plinth: paint('ashlar', 0xd4cfc4), // stone_limestone_plinth
+    stone: paint('ashlar', 0xe8e3d8), // stone_limestone_dressed
+    stoneDark: paint('ashlar', 0xc5beb0), // stone_limestone_joint
+    trim: paint('ashlar', 0xf4f0e6), // stone_limestone_trim
+    plaster: paint('plaster', 0xefeae0), // plaster_conservatory_warm
+    lattice: paint('timber', 0x5a4636), // wood_filigree_lattice
+    timber: paint('timber', 0x73563c), // wood_oak_beam
+    timberLight: paint('timber', 0x8c6b4b), // wood_oak_tread
+    floorLight: paint('ashlar', 0xdad4c6), // stone_floor_limestone
+    floorMoss: paint('ashlar', 0x9fb096), // stone_floor_mossy
+    terracotta: paint('ashlar', 0xb5674b), // ceramic_terracotta_planter
+    soil: paint('plaster', 0x4b382a), // soil_planter_loam
+    leaf: paint('thatch', 0x3f7d47), // organic_foliage_mid
+    leafDark: paint('thatch', 0x285630), // organic_foliage_dark
+    leafBright: paint('thatch', 0x63a357), // organic_foliage_bright
+    flowerRose: paint('silk', 0xd95f76), // organic_blossom_rose
+    flowerGold: paint('silk', 0xe6b94c), // organic_blossom_gold
+    flowerLilac: paint('silk', 0x9e74c4), // organic_blossom_lilac
+    bronze: paint('metal', 0x526b5e), // metal_bronze_patina
+    copper: paint('metal', 0x467a6c), // metal_copper_roof
+    copperLight: paint('metal', 0x659e8e), // metal_copper_highlight
+    gold: paint('metal', 0xd9b35b), // metal_gilt_finial
+    lamp: 0xffe19c, // emissive_lamp
   };
 
   const rawPanes = [];
@@ -647,17 +702,17 @@ export function build(idOrCtx = {}, maybeCtx) {
   g.box(MID - 1, cupTop + 11, ZMID - 1, MID + 1, cupTop + 17, ZMID + 1, pal.gold, 'forged_metal');
 
   // Remove any residual detached voxels before computing bounds & finalizing.
-  g.pruneFloatingVoxels({ policy: 'ground' });
-  ctx.inspectGrid?.(g, 'root');
+  realGrid.pruneFloatingVoxels({ policy: 'ground' });
+  ctx.inspectGrid?.(realGrid, 'root');
 
-  // Compute exact occupied center for glassPanes & clothParts alignment.
-  const occ = measureOccupiedBounds(g);
+  // Compute exact occupied center on native 0.0625m grid for glassPanes & clothParts alignment.
+  const occ = measureOccupiedBounds(realGrid);
   const centerX = (occ.minX + occ.maxX + 1) / 2;
   const centerZ = (occ.minZ + occ.maxZ + 1) / 2;
   const toLocal = (gx, gy, gz) => [
-    (gx - centerX) * VS,
-    (gy - GRADE) * VS,
-    (gz - centerZ) * VS,
+    (gx * SCALE - centerX) * VS,
+    (gy * SCALE - S_GRADE) * VS,
+    (gz * SCALE - centerZ) * VS,
   ];
 
   const glassPanes = rawPanes.map((p) => ({
@@ -676,11 +731,11 @@ export function build(idOrCtx = {}, maybeCtx) {
     amplitude: c.amplitude,
   }));
 
-  const yShift = -(GRADE * VS);
+  const yShift = -(S_GRADE * VS);
   const foundationMeta = {
-    gradeCells: GRADE,
+    gradeCells: S_GRADE,
     minY: yShift,
-    depthMeters: GRADE * VS,
+    depthMeters: S_GRADE * VS,
     fullPerimeterGrounded: true,
   };
   const shellSpec = {
@@ -688,10 +743,10 @@ export function build(idOrCtx = {}, maybeCtx) {
     plan: facadePlan,
     glassPaneCount: glassPanes.length,
     clothPartCount: clothParts.length,
-    domeFinialHeightMeters: (cupTop + 17 - GRADE) * VS,
+    domeFinialHeightMeters: (cupTop + 17 - GRADE) * OLD_VS,
   };
 
-  const handle = finish(resolvedId, g, ctx, {
+  const handle = finish(resolvedId, realGrid, ctx, {
     interiorMode: 'procedural',
     interiorMeta,
     facadePlan,

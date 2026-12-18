@@ -1,0 +1,22 @@
+{
+  "wave": "P4B11",
+  "baselineCommit": "f0efc97ab0ef3f776af8ffb4e2a9fb08a749aceb",
+  "entries": [
+    {
+      "id": "c9_fpt_harbor_beacon_lighthouse",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_harbor_beacon_lighthouse.js"
+    },
+    {
+      "id": "c9_fpt_provenance_vault_hall",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_provenance_vault_hall.js"
+    },
+    {
+      "id": "c9_fpt_silk_dye_tailor_house",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_silk_dye_tailor_house.js"
+    },
+    {
+      "id": "c9_fpt_skylit_market_arcade",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_skylit_market_arcade.js"
+    }
+  ]
+}

@@ -21,7 +21,8 @@
  *   side arched 1F & timber-louvered 2F windows, and 24 recessed `glassPanes`.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const id = 'c9_cap_dc_vaulted_grain_arcade';
 export const entryId = id;
@@ -149,28 +150,47 @@ export const spec = Object.freeze({
 
 function createPalette() {
   return Object.freeze({
-    wall: 0xb8a68c,
-    wallShade: 0xa29076,
-    plinth: 0x6b6052,
-    plinthDark: 0x544b3f,
-    quoin: 0xd4c3a7,
-    quoinJoint: 0x7d7160,
-    oak: 0x755134,
-    darkOak: 0x4d331f,
-    plank: 0x8c6645,
-    plankLight: 0xa37b56,
-    roof: 0xa34b34,
-    roofDark: 0x883b27,
-    roofLight: 0xb95c43,
-    iron: 0x3a3f45,
-    brass: 0xcfa54a,
-    awningGold: 0xc98a2e,
-    awningCream: 0xefe3c8,
+    // semantic: ashlar (warm Dawn-Crown sandstone arcade walls)
+    wall: paint('ashlar', 0xb8a68c),
+    // semantic: ashlar (shaded sandstone recesses)
+    wallShade: paint('ashlar', 0xa29076),
+    // semantic: stone (grounded sandstone plinth)
+    plinth: paint('ashlar', 0x6b6052),
+    // semantic: stone (deep foundation base stone)
+    plinthDark: paint('ashlar', 0x544b3f),
+    // semantic: ashlar (carved limestone quoins & arch voussoirs)
+    quoin: paint('ashlar', 0xd4c3a7),
+    // semantic: stone (mortar joint accent)
+    quoinJoint: paint('ashlar', 0x7d7160),
+    // semantic: timber (structural oak beams & gallery posts)
+    oak: paint('timber', 0x755134),
+    // semantic: timber (dark seasoned oak braces & balustrades)
+    darkOak: paint('timber', 0x4d331f),
+    // semantic: timber (loft oak floorboards)
+    plank: paint('timber', 0x8c6645),
+    // semantic: timber (light oak stair treads)
+    plankLight: paint('timber', 0xa37b56),
+    // semantic: tile (warm terracotta arcade roof tiles)
+    roof: paint('tile', 0xa34b34),
+    // semantic: tile (shaded terracotta ridge & dormer tiles)
+    roofDark: paint('tile', 0x883b27),
+    // semantic: tile (sunlit terracotta roof courses)
+    roofLight: paint('tile', 0xb95c43),
+    // semantic: forged_metal (wrought-iron hoist & window grilles)
+    iron: paint('metal', 0x3a3f45),
+    // semantic: brass (gilded wheat-sheaf keystones & ridge crest)
+    brass: paint('metal', 0xcfa54a),
+    // semantic: fabric (gold striped market awning)
+    awningGold: paint('silk', 0xc98a2e),
+    // semantic: fabric (cream striped market awning)
+    awningCream: paint('silk', 0xefe3c8),
     bannerCrimson: 0x993028,
     bannerGold: 0xc2872b,
+    // semantic: emissive_rune (warm arcade lantern glow)
     lampAmber: 0xffd785,
-    grainSack: 0xc8b288,
-    grainSackDark: 0xa89268,
+    // semantic: fabric (burlap grain sacks)
+    grainSack: paint('thatch', 0xc8b288),
+    grainSackDark: paint('thatch', 0xa89268),
   });
 }
 
@@ -184,8 +204,9 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, col, mat) {
   for (let x = xa; x <= xb; x += 1) {
     for (let y = ya; y <= yb; y += 1) {
       for (let z = za; z <= zb; z += 1) {
-        if (mat) g.set(x, y, z, col, mat);
-        else g.set(x, y, z, col);
+        const cVal = typeof col === 'function' ? col(x, y, z) : col;
+        if (mat) g.set(x, y, z, cVal, mat);
+        else g.set(x, y, z, cVal);
       }
     }
   }
@@ -496,10 +517,32 @@ export function build(idOrCtx = {}, maybeCtx) {
     fillBox(g, px - 4, 0, d - 1, px + 4, FLOOR2_Y - 2, d + 3, PAL.quoin);
     fillBox(g, px - 3, FLOOR2_Y + 1, d - 1, px + 3, PLATE - 4, d + 2, PAL.quoin);
   }
+  // ArchitecturalRelief stepped piers & sculpted arch rings on Front Plaza Arcade (+Z)
+  const frontArcadeFrame = wallFrame(g, 'front', d);
+  for (const px of [a + 4, 76, 130, b - 4]) {
+    steppedPier(frontArcadeFrame, {
+      center: px,
+      base: 0,
+      spring: FLOOR2_Y - 2,
+      half: 4,
+      stone: PAL.quoin,
+      trim: PAL.plinth,
+    });
+  }
   // Triple vaulted stone trading arches (centers x = 52, 103, 154)
   carveVaultedArchZ(g, 52, FLOOR1_Y + 1, d, 13, 36, PAL);
   carveVaultedArchZ(g, mid, FLOOR1_Y + 1, d, 15, 36, PAL);
   carveVaultedArchZ(g, 154, FLOOR1_Y + 1, d, 13, 36, PAL);
+  archRing(frontArcadeFrame, {
+    center: mid,
+    spring: FLOOR1_Y + 22,
+    radius: 15,
+    thickness: 3,
+    depth: 2,
+    stone: PAL.quoin,
+    joint: PAL.quoinJoint,
+    key: PAL.brass,
+  });
 
   // Striped market awnings over left & right arcade bays
   buildStripedAwning(g, 34, 70, d, 1, FLOOR2_Y - 4, PAL);

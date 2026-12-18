@@ -12,7 +12,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const id = 'c9_blp_waterwheel_smithy_branch';
@@ -72,24 +72,25 @@ function roofBand(baseHex, altHex = null) {
   };
 }
 
+// Semantic material palette aligned with docs/architecture_research/semantic_material_table.json (1-voxel paint() sampling)
 function makeSmithyMaterials() {
-  const dryPlinth = stoneBand(0x4d4946, 0x3f3c39);
-  const dryWainscot = stoneBand(0x69615a, 0x57504a);
-  const dryWall = stoneBand(0xcbbca7, 0xb8a892);
-  const dryQuoin = stoneBand(0x857a6f, 0x94897d);
+  const dryPlinth = paint('ashlar', 0x4d4946); // stone_plinth_dry
+  const dryWainscot = paint('ashlar', 0x69615a); // stone_wainscot_dry
+  const dryWall = paint('plaster', 0xcbbca7); // plaster_smithy_warm
+  const dryQuoin = paint('ashlar', 0x857a6f); // stone_quoin_dry
 
-  const wetPlinth = stoneBand(0x333f42, 0x283336);
-  const wetMoss = stoneBand(0x2d463c, 0x243830);
-  const wetSplash = stoneBand(0x3d5154, 0x324542);
-  const wetAshlar = stoneBand(0x7c8b8f, 0x6b797d);
-  const wetTrim = stoneBand(0x93a1a4, 0x808e91);
+  const wetPlinth = paint('ashlar', 0x333f42); // stone_plinth_wet
+  const wetMoss = paint('ashlar', 0x2d463c); // stone_moss_damp
+  const wetSplash = paint('ashlar', 0x3d5154); // stone_splash_damp
+  const wetAshlar = paint('ashlar', 0x7c8b8f); // stone_aqueduct_ashlar
+  const wetTrim = paint('ashlar', 0x93a1a4); // stone_aqueduct_trim
 
-  const fireBrick = stoneBand(0x91402b, 0x7a3321);
-  const darkBrick = stoneBand(0x6b2e20, 0x572419);
-  const sootCore = stoneBand(0x252221, 0x1d1b1a);
-  const sootMid = stoneBand(0x403936, 0x332d2b);
-  const scorchedWall = stoneBand(0xa6917d, 0x8f7b69);
-  const roofSlate = roofBand(0x38414a, 0x2c343c);
+  const fireBrick = paint('ashlar', 0x91402b); // masonry_refractory_brick
+  const darkBrick = paint('ashlar', 0x6b2e20); // masonry_brick_scorched
+  const sootCore = paint('plaster', 0x252221); // soot_deposit_core
+  const sootMid = paint('plaster', 0x403936); // soot_deposit_mid
+  const scorchedWall = paint('plaster', 0xa6917d); // plaster_scorched
+  const roofSlate = paint('tile', 0x38414a); // roof_slate_smithy
 
   const sootSources = [
     { cx: 178, cy: 158, cz: 23, rx: 22, ry: 26, rz: 18 },
@@ -181,27 +182,27 @@ function makeSmithyMaterials() {
     darkBrick,
     sootCore,
     sootMid,
-    timber: timberBand(0x432d1f),
-    wetTimber: timberBand(0x363d3b),
-    plank: timberBand(0x845b3a),
-    wheelOak: timberBand(0x6e4c30),
-    wheelRim: timberBand(0x4b3321),
-    floor1: stoneBand(0x5e5650, 0x4f4843),
-    floor2: timberBand(0x785336),
-    cobble: stoneBand(0x5c5752, 0x4c4743),
-    shutter: timberBand(0x593a27),
+    timber: paint('timber', 0x432d1f), // wood_oak_beam
+    wetTimber: paint('timber', 0x363d3b), // wood_flume_wet
+    plank: paint('timber', 0x845b3a), // wood_plank_oak
+    wheelOak: paint('timber', 0x6e4c30), // wood_waterwheel_oak
+    wheelRim: paint('timber', 0x4b3321), // wood_waterwheel_rim
+    floor1: paint('ashlar', 0x5e5650), // stone_floor_smithy
+    floor2: paint('timber', 0x785336), // wood_floor_loft
+    cobble: paint('ashlar', 0x5c5752), // stone_cobble_yard
+    shutter: paint('timber', 0x593a27), // wood_shutter_oak
     roof: (x, y, z) => {
       const s = sootLevel(x, y, z);
       if (s > 0.35) return sootCore(x, y, z);
       if (s > 0.14) return sootMid(x, y, z);
       return roofSlate(x, y, z);
     },
-    roofAlt: roofBand(0x7a4936, 0x633a2a),
-    iron: timberBand(0x363c44),
-    darkIron: timberBand(0x262a30),
-    brass: timberBand(0xc49644),
-    ember: stoneBand(0xff6224, 0xe04814),
-    lanternGlow: timberBand(0xffcf73),
+    roofAlt: paint('tile', 0x7a4936), // roof_tile_canopy
+    iron: paint('metal', 0x363c44), // metal_iron_forged
+    darkIron: paint('metal', 0x262a30), // metal_iron_cast
+    brass: paint('metal', 0xc49644), // metal_brass_fitting
+    ember: paint('glaze', 0xff6224), // emissive_forge_ember
+    lanternGlow: paint('glaze', 0xffcf73), // emissive_lantern
     rawTrimWet: 0x8fa0a3,
     rawStoneWet: 0x738387,
     rawTrimDry: 0x9c8e7e,
@@ -1251,6 +1252,54 @@ export function build(idOrCtx = {}, maybeCtx) {
     footprintMeters: [+((b - a - 9) * VS).toFixed(4), +((d - c - 9) * VS).toFixed(4)],
   };
 
+  // Pure-data fluid sidecar metadata for dry closed wheel pit, headrace flume & overshot rotor
+  const fluidContainer = Object.freeze([
+    Object.freeze({
+      id: 'waterwheel_pit',
+      kind: 'stone_wheel_pit',
+      dryShell: true,
+      boundsLocal: Object.freeze({
+        min: Object.freeze([lx(29), ly(7), lz(57)]),
+        max: Object.freeze([lx(49), ly(GRADE + 5), lz(115)]),
+      }),
+    }),
+    Object.freeze({
+      id: 'tailrace_channel',
+      kind: 'stone_tailrace',
+      dryShell: true,
+      boundsLocal: Object.freeze({
+        min: Object.freeze([lx(32), ly(9), lz(116)]),
+        max: Object.freeze([lx(46), ly(GRADE + 5), lz(142)]),
+      }),
+    }),
+  ]);
+
+  const fluidSource = Object.freeze([
+    Object.freeze({
+      id: 'headrace_flume_spout',
+      kind: 'elevated_timber_flume',
+      dryShell: true,
+      boundsLocal: Object.freeze({
+        min: Object.freeze([lx(34), ly(flumeBotY + 2), lz(24)]),
+        max: Object.freeze([lx(44), ly(flumeBotY + 6), lz(84)]),
+      }),
+      dischargePoint: Object.freeze([lx(39.5), ly(flumeBotY + 2), lz(84.5)]),
+      flowDirection: Object.freeze([0, -0.35, 1]),
+    }),
+  ]);
+
+  const hydroRotor = Object.freeze([
+    Object.freeze({
+      id: 'smithy_waterwheel',
+      node: 'smithy_waterwheel',
+      kind: 'overshot_waterwheel',
+      axis: Object.freeze([1, 0, 0]),
+      pivot: Object.freeze([lx(39.5), ly(wy + 0.5), lz(wz + 0.5)]),
+      radiusMeters: +(wr * VS).toFixed(4),
+      nominalAngularSpeed: 0.78,
+    }),
+  ]);
+
   const h = finish(entryId, g, ctx, {
     interiorMeta,
     interiorMode: 'procedural',
@@ -1259,6 +1308,9 @@ export function build(idOrCtx = {}, maybeCtx) {
     groundOffsetY: 0,
     glassPanes,
     kineticParts,
+    fluidContainer,
+    fluidSource,
+    hydroRotor,
   });
 
   for (let bi = 0; bi < h.object3D.buffers.length; bi += 1) {

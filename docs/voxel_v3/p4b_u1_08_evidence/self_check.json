@@ -1,0 +1,99 @@
+{
+  "wave": "P4B08",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c9_cap_iv_veinsilver_assay_vault",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_iv_veinsilver_assay_vault.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 275468,
+      "vertsLod1": 120816,
+      "uniqueColors": 4517,
+      "sizeM": [
+        9.688,
+        10.25,
+        9.063
+      ],
+      "baselineSizeM": [
+        9.688,
+        10.25,
+        9.063
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_cap_wb_lattice_flora_conservatory",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_wb_lattice_flora_conservatory.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 454420,
+      "vertsLod1": 226852,
+      "uniqueColors": 9409,
+      "sizeM": [
+        13.813,
+        14.125,
+        10.688
+      ],
+      "baselineSizeM": [
+        13.828,
+        14.141,
+        10.703
+      ],
+      "maxBboxDevPct": 0.14,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_cap_wb_living_bough_gatehouse",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_wb_living_bough_gatehouse.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 260304,
+      "vertsLod1": 106448,
+      "uniqueColors": 6983,
+      "sizeM": [
+        10.438,
+        11.313,
+        7.313
+      ],
+      "baselineSizeM": [
+        10.438,
+        11.313,
+        7.313
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_dws_enc_abyss_echo_organ_chapel",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4b_enc_abyss_echo_organ_chapel.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 380112,
+      "vertsLod1": 169828,
+      "uniqueColors": 5232,
+      "sizeM": [
+        9.563,
+        14.438,
+        11.813
+      ],
+      "baselineSizeM": [
+        9.563,
+        14.438,
+        11.813
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    }
+  ]
+}

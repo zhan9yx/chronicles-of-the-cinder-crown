@@ -1,0 +1,99 @@
+{
+  "wave": "P4B10",
+  "pass": true,
+  "checkedCount": 4,
+  "results": [
+    {
+      "id": "c9_fpt_breakwater_angling_pier",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_breakwater_angling_pier.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 191416,
+      "vertsLod1": 94292,
+      "uniqueColors": 5783,
+      "sizeM": [
+        13.125,
+        11.688,
+        8.813
+      ],
+      "baselineSizeM": [
+        13.125,
+        11.688,
+        8.813
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_fpt_cypress_sea_belvedere",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_cypress_sea_belvedere.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 202720,
+      "vertsLod1": 75240,
+      "uniqueColors": 6015,
+      "sizeM": [
+        9.938,
+        9.688,
+        8
+      ],
+      "baselineSizeM": [
+        9.938,
+        9.688,
+        8
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_fpt_freeport_land_chancery",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_freeport_land_chancery.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 404316,
+      "vertsLod1": 179396,
+      "uniqueColors": 8513,
+      "sizeM": [
+        11.188,
+        12.375,
+        8.563
+      ],
+      "baselineSizeM": [
+        11.188,
+        12.375,
+        8.563
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    },
+    {
+      "id": "c9_fpt_glass_alchemy_orangery",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_glass_alchemy_orangery.js",
+      "pass": true,
+      "voxelSizeMeters": 0.0625,
+      "vertsLod0": 532216,
+      "vertsLod1": 209956,
+      "uniqueColors": 5540,
+      "sizeM": [
+        13.563,
+        9.938,
+        10.25
+      ],
+      "baselineSizeM": [
+        13.563,
+        9.938,
+        10.25
+      ],
+      "maxBboxDevPct": 0,
+      "hasArchitecturalRelief": true,
+      "hasPaint": true,
+      "errors": []
+    }
+  ]
+}

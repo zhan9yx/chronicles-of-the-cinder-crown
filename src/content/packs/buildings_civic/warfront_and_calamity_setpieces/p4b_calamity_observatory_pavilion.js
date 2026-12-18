@@ -20,6 +20,7 @@ import {
 } from '../../../../core/VoxelCraftKernel.js';
 import {
   finish,
+  paint,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   wallFrame,
@@ -733,17 +734,20 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
 
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+  // Semantic material palette aligned with docs/architecture_research/semantic_material_table.json
+  // 1-voxel (0.0625m) paint() sampling in LOD0; smooth hex fallback in LOD1
+  const isLod0 = lod === 0;
   const pal = {
-    stoneWall: makeAshlar(0x686e74, 0x9098a0),
-    plinth: makeAshlar(0x444950, 0x5d646d),
-    quoin: makeAshlar(0x969ea6, 0xb8c0c8),
-    darkOak: makeTimber(0x463222),
-    floorTimber: makeTimber(0x64472e),
-    castIron: makeMetal(0x3a4048),
-    bronzeDome: makeTile(0x346a6e),
-    brass: makeMetal(0xd4a442),
-    chartBlue: () => 0x264c72,
-    lamp: () => 0xff9e44,
+    stoneWall: isLod0 ? paint('ashlar', 0x7c838a) : makeAshlar(0x686e74, 0x9098a0), // stone_ashlar_fortress
+    plinth: isLod0 ? paint('ashlar', 0x50565f) : makeAshlar(0x444950, 0x5d646d), // stone_basalt_plinth
+    quoin: isLod0 ? paint('ashlar', 0xa7afb7) : makeAshlar(0x969ea6, 0xb8c0c8), // stone_granite_quoin
+    darkOak: isLod0 ? paint('timber', 0x463222) : makeTimber(0x463222), // timber_oak_dark
+    floorTimber: isLod0 ? paint('timber', 0x64472e) : makeTimber(0x64472e), // timber_oak_deck
+    castIron: isLod0 ? paint('metal', 0x3a4048) : makeMetal(0x3a4048), // metal_cast_iron
+    bronzeDome: isLod0 ? paint('tile', 0x346a6e) : makeTile(0x346a6e), // roof_copper_patina_dome
+    brass: isLod0 ? paint('metal', 0xd4a442) : makeMetal(0xd4a442), // metal_observatory_brass
+    chartBlue: isLod0 ? paint('glaze', 0x264c72) : () => 0x264c72, // glaze_celestial_chart
+    lamp: () => 0xff9e44, // emissive_beacon_amber
   };
 
   const glassSpecs = [];

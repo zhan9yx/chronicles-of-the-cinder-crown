@@ -1,0 +1,46 @@
+{
+  "ticket": "209B",
+  "wave": 209,
+  "seat": "B",
+  "title": "Hydro Magic Ticketed Spells, Swept Occlusion & Fluid Injection Shader",
+  "status": "implemented_cloud_static_verified",
+  "writeLockVerified": true,
+  "zeroFakePhysicsSummary": "Shares 205A WaterStore tickets or explicit mana/cooldown conjure; wall occlusion yields [0,0,0] impulse behind wall; oblique hit yields r x J; open fire consumes water mass; cancel refunds remaining mg; 30/60/120 Hz inject identical mass.",
+  "files": [
+    {
+      "path": "rust/seed_core/src/hydro_magic.rs",
+      "ticket": "209B",
+      "bytes": 33244,
+      "sha256": "2f2b9e79aae5fe3a5927c39b6dde7881622b5bee13f37c0456e3906d17129e71"
+    },
+    {
+      "path": "godot/scripts/water_spell.gd",
+      "ticket": "209B",
+      "bytes": 24016,
+      "sha256": "b8d6864ea794138cfcfbc33b63a1718c8541f52f41c8d56c6a68f51a911e4ece"
+    },
+    {
+      "path": "godot/shaders/fluid_inject.glsl",
+      "ticket": "209B",
+      "bytes": 6518,
+      "sha256": "5907ea1669595b8af98a55618a3b840c4b06d777cc122d9ea02f00346a5b18a5"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_209b.rs",
+      "ticket": "209B",
+      "bytes": 13003,
+      "sha256": "254221c312c8cbd4e86a8d2493d9dadc3c769acc1899e63d035f942387e49a58"
+    },
+    {
+      "path": "godot/tests/live_209b.gd",
+      "ticket": "209B",
+      "bytes": 12540,
+      "sha256": "dff53de05ec05e595a343c40122c354d8c0ed3f51feb0a8ea4f483cf08d7beb9"
+    }
+  ],
+  "hostVerificationCommands": [
+    "cargo test --locked --manifest-path rust/Cargo.toml -p seed_core --test wp_209b",
+    "godot --headless --path godot --script res://tests/live_209b.gd"
+  ],
+  "hostExecutionStatus": "not_run_in_cloud_sandbox_missing_cargo_godot"
+}

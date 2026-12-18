@@ -1,0 +1,396 @@
+{
+  "schemaVersion": "session0-m2b-v1",
+  "generatedAtUtc": "2026-12-18T04:49:57Z",
+  "project": "Chronicles of the Cinder Crown",
+  "session": "Session 0 (Godot 4.7 Forward+ & Rust gdext)",
+  "baselineSha": "f0efc97ab0ef3f776af8ffb4e2a9fb08a749aceb",
+  "branch": "s0-m2b",
+  "milestone": "M2",
+  "packetRange": "206A-210B",
+  "throughWave": 210,
+  "resumeFromWave": 211,
+  "completedTickets": [
+    "206A",
+    "206B",
+    "207A",
+    "207B",
+    "208A",
+    "208B",
+    "209A",
+    "209B",
+    "210A",
+    "210B"
+  ],
+  "pendingTickets": [
+    "211A",
+    "211B",
+    "212A",
+    "212B",
+    "213A",
+    "213B",
+    "214A",
+    "214B",
+    "215A",
+    "215B",
+    "216A",
+    "216B"
+  ],
+  "turn24Section5Compliance": {
+    "hardwareBaseline": "NVIDIA RTX 30-series desktop Forward+ (Vulkan / D3D12 / Metal)",
+    "qualityTierDecoupledFromSimulation": true,
+    "multiplayerDecoupledNonBlocking": true,
+    "pilotCityContentNotHardcoded": true
+  },
+  "cloudVerification": {
+    "nodeTests": "49/49 PASS",
+    "checkNoNewPackThree": "0 violations (2917 files scanned, 130 allowlist matched)",
+    "writeLockExactMatch": "51/51 files strictly within Blueprint 3.3 writePaths + acceptance paths",
+    "rustStaticAudit": "0 unwrap/expect/unsafe/std::time in non-test src/*.rs; all 9 seed_core + 1 seed_gdext modules pre-registered in build.rs; 0 missing cross-module symbols",
+    "glslStaticAudit": "All 9 compute shaders verified #[compute]+#version 450 + 16B alignment + 0 vendor extensions + 0 texture_copy; river_surface.gdshader verified shader_type spatial",
+    "gdscriptStaticAudit": "0 duplicate class_name, 0 static Seed*Node type annotations, 0 UniformSetCacheRD, 0 spike_main/fluid_compositor_effect compatibility breaks",
+    "zeroFakePhysicsAudit": "PASS (M0 7.5*rate*dt fill, cone crate push, maxf HUD inflation, fake waterwheel spin, off-stream bucket fill, empty-domain water curtain, and dry/night/occluded caustics all eliminated)",
+    "hygiene": "0 spaced middle dots, 0 Unicode emoji",
+    "sandboxToolchainMissing": [
+      "rustc",
+      "cargo",
+      "godot",
+      "glslangValidator"
+    ]
+  },
+  "hostRequiredCommands": [
+    "cargo test --locked --manifest-path rust/Cargo.toml -p seed_core",
+    "cargo build --locked --manifest-path rust/Cargo.toml -p seed_gdext",
+    "cargo build --release --locked --manifest-path rust/Cargo.toml -p seed_gdext",
+    "cargo test --locked --manifest-path rust/Cargo.toml -p seed_core --test wp_206a",
+    "cargo test --locked --manifest-path rust/Cargo.toml -p seed_core --test wp_206b",
+    "godot --headless --path godot --script res://tests/wp_206b.gd",
+    "cargo test --locked --manifest-path rust/Cargo.toml -p seed_core --test wp_207a",
+    "cargo build --locked --manifest-path rust/Cargo.toml -p seed_gdext",
+    "godot --headless --path godot --script res://tests/wp_207a.gd",
+    "godot --headless --path godot --script res://tests/live_207b.gd -- --case 207b",
+    "godot --headless --path godot --script res://tests/wp_208a.gd",
+    "godot --headless --path godot --script res://tests/live_208a.gd -- --case 208a",
+    "cargo test --locked --manifest-path rust/Cargo.toml -p seed_core --test wp_208b",
+    "godot --headless --path godot --script res://tests/live_208b.gd",
+    "cargo test --locked --manifest-path rust/Cargo.toml -p seed_core --test wp_209a",
+    "godot --headless --path godot --script res://tests/wp_209a.gd",
+    "godot --headless --path godot --script res://tests/live_209a.gd",
+    "cargo test --locked --manifest-path rust/Cargo.toml -p seed_core --test wp_209b",
+    "godot --headless --path godot --script res://tests/live_209b.gd",
+    "godot --headless --path godot --script res://tests/live_210a.gd -- --case 210a",
+    "godot --headless --path godot --script res://tests/wp_210b.gd",
+    "godot --headless --path godot --script res://tests/live_210b.gd",
+    "godot --headless --path godot --script res://tests/headless_spike_check.gd",
+    "godot --headless --path godot --script res://tests/headless_m1_check.gd",
+    "godot --headless --path godot --script res://tests/live_205b.gd"
+  ],
+  "fileCount": 51,
+  "files": [
+    {
+      "path": "rust/seed_core/src/water_graph.rs",
+      "ticket": "206A",
+      "bytes": 28468,
+      "sha256": "f377cae93ec71610d0a97bea5174e3a4191ea39140739d57e8b7395492277f16"
+    },
+    {
+      "path": "rust/seed_core/src/shallow_water.rs",
+      "ticket": "206A",
+      "bytes": 29239,
+      "sha256": "f850af24d8dafd850d87c464712d102f7ca064670dd9497184bab288fc7d004f"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_206a.rs",
+      "ticket": "206A",
+      "bytes": 15278,
+      "sha256": "765f928a925db88c8c37d62b0cd88a56e04bcfd48ed083c6c4c9edb30cd9271b"
+    },
+    {
+      "path": "rust/seed_core/src/fluid_tiles.rs",
+      "ticket": "206B",
+      "bytes": 37228,
+      "sha256": "db5e8ecf308fbe23745775bd6d63099369de29cc50a8f7fd10f2d6d2e3304451"
+    },
+    {
+      "path": "rust/seed_core/src/fluid_boundary.rs",
+      "ticket": "206B",
+      "bytes": 17378,
+      "sha256": "0a0e0c77f4914a1392e3e4edba47d1a7126f05a18a9abcf5b71af52011285f18"
+    },
+    {
+      "path": "godot/scripts/fluid_tile_pool.gd",
+      "ticket": "206B",
+      "bytes": 14014,
+      "sha256": "81f07b8ffd01028acaeaa914724821798f9921e75c3865b6559f6e5cf28b2a92"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_206b.rs",
+      "ticket": "206B",
+      "bytes": 18119,
+      "sha256": "838054926a8ab5109f05db4a5756e26127d0d9d09a82005e85533b1e9ff924ac"
+    },
+    {
+      "path": "godot/tests/wp_206b.gd",
+      "ticket": "206B",
+      "bytes": 7755,
+      "sha256": "50c28ca0d2935c98ed237ed09bf3c6cedba6fa1bb5321e6f89ba05499887a4b4"
+    },
+    {
+      "path": "rust/seed_core/src/fluid_exchange.rs",
+      "ticket": "207A",
+      "bytes": 41597,
+      "sha256": "8d536c81cac517a5fc3f58f513a322edd956cb9a8d68cba4d2fd42e1380203ab"
+    },
+    {
+      "path": "rust/seed_core/src/fluid_reference.rs",
+      "ticket": "207A",
+      "bytes": 12564,
+      "sha256": "b53b97c36ecc9d7b93da40df55089b15b0e7e32f770162503fd3b5f037b4cffe"
+    },
+    {
+      "path": "rust/seed_gdext/src/fluid_exchange_node.rs",
+      "ticket": "207A",
+      "bytes": 3148,
+      "sha256": "38c83649b59c7d230ff564e464fa83e76bba1f9a67eed07267dfb5295f65a0f2"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_207a.rs",
+      "ticket": "207A",
+      "bytes": 17862,
+      "sha256": "3dfef9ff2e9b38f3b69f5d77899003db7eb415ddcc006450d870aa645805e6aa"
+    },
+    {
+      "path": "godot/tests/wp_207a.gd",
+      "ticket": "207A",
+      "bytes": 6660,
+      "sha256": "7bc8c9b2fb69b05df0c0cbf17c9af134aaa18aa590022241aebdd1562ce6f127"
+    },
+    {
+      "path": "godot/shaders/mpm_clear_grid.glsl",
+      "ticket": "207B",
+      "bytes": 4629,
+      "sha256": "5625d9b67060f7aa9602bb7f5c0f22d1aa2bbcbde081b249ed093b372a3c0c88"
+    },
+    {
+      "path": "godot/shaders/mpm_p2g.glsl",
+      "ticket": "207B",
+      "bytes": 13866,
+      "sha256": "060bf9f79d17f2ab0d5ecb487c126e75782cb3db6528999e355a77ffc2e419bf"
+    },
+    {
+      "path": "godot/shaders/mpm_grid_update.glsl",
+      "ticket": "207B",
+      "bytes": 17273,
+      "sha256": "ef8a367ab535955bdc261a513f7bcd6e537f21c56b3930ba9a06e6134ef60318"
+    },
+    {
+      "path": "godot/shaders/mpm_g2p.glsl",
+      "ticket": "207B",
+      "bytes": 11058,
+      "sha256": "e65a7899081182c23db85981602c1530121a910c72a6be55de70164469e25835"
+    },
+    {
+      "path": "godot/shaders/mpm_reduce.glsl",
+      "ticket": "207B",
+      "bytes": 10734,
+      "sha256": "3d1e12c38d4d4189c26125632b15cfb5f5c8ed579d4cf80007f408b9d1166b47"
+    },
+    {
+      "path": "godot/tests/live_207b.gd",
+      "ticket": "207B",
+      "bytes": 23658,
+      "sha256": "fd272ed414c3b079021dd0fc0904ca6a00e6a094bcf3f0b9f6445b6a3e733f27"
+    },
+    {
+      "path": "godot/scripts/fluid_gpu_contract.gd",
+      "ticket": "208A",
+      "bytes": 33347,
+      "sha256": "430ca6e76a5a786e39101d592acbfe80c7c9807bfe9ec15a678b77db2774f541"
+    },
+    {
+      "path": "godot/scripts/fluid_step_queue.gd",
+      "ticket": "208A",
+      "bytes": 14446,
+      "sha256": "03cfccdf786755d459a5dea7273210f6776790667323dd5955d032821520df5f"
+    },
+    {
+      "path": "godot/scripts/fluid_mpm_controller.gd",
+      "ticket": "208A",
+      "bytes": 34182,
+      "sha256": "0427ab5db620118e72fe9444b61816ce18d5f594ac74e1e2b2d22da860cdd666"
+    },
+    {
+      "path": "godot/tests/wp_208a.gd",
+      "ticket": "208A",
+      "bytes": 13984,
+      "sha256": "b72ba9e9f987a846afac9cd616fb80bd587ad56b71189fc41a380f36f81007dc"
+    },
+    {
+      "path": "godot/tests/live_208a.gd",
+      "ticket": "208A",
+      "bytes": 8197,
+      "sha256": "7ceba3385c54e4a6bb9a074c5f98f5ba3f23dcf1da6ed972b8b5acccfade3acb"
+    },
+    {
+      "path": "rust/seed_core/src/rigid_exchange.rs",
+      "ticket": "208B",
+      "bytes": 36263,
+      "sha256": "550e4548437b3df93b0597af53ecc5a6e1da4c7e20966f13a016a1171b1911f0"
+    },
+    {
+      "path": "godot/scripts/waterwheel_rig.gd",
+      "ticket": "208B",
+      "bytes": 14891,
+      "sha256": "559670dc1c799d8338e300017d953d8075d991f3c2d52a3966b3299f78fb3e32"
+    },
+    {
+      "path": "godot/scripts/buoyant_body.gd",
+      "ticket": "208B",
+      "bytes": 8164,
+      "sha256": "41392395854b03e26718e34ea24cfee4a877018551bfb18da49bfdf1625a7a1a"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_208b.rs",
+      "ticket": "208B",
+      "bytes": 14420,
+      "sha256": "73f4b0cd3d8d38313a972b75bc0069736991f34b39cf31c80b35358540d1d0bf"
+    },
+    {
+      "path": "godot/tests/live_208b.gd",
+      "ticket": "208B",
+      "bytes": 8791,
+      "sha256": "10ac55666947ba12062ff0e30639552240d0ef92260d7263b0242098ed0435cc"
+    },
+    {
+      "path": "rust/seed_core/src/container_ports.rs",
+      "ticket": "209A",
+      "bytes": 50227,
+      "sha256": "d4281fd76f15c236f4c138fa7200cf222dfaf05f642532c29cc78ac8f2578a45"
+    },
+    {
+      "path": "godot/scripts/bucket_controller.gd",
+      "ticket": "209A",
+      "bytes": 14182,
+      "sha256": "dd44d015fa92f4a66874b3b291b447f5a9d8022dad6afb220ba7df800855e5ed"
+    },
+    {
+      "path": "godot/scripts/fluid_interaction.gd",
+      "ticket": "209A",
+      "bytes": 27195,
+      "sha256": "ab0e3df36d2208ba741ab9711ee18452b01288a7d6a563608f384c602ce58d5c"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_209a.rs",
+      "ticket": "209A",
+      "bytes": 15461,
+      "sha256": "26028a71748b920b9fc69eac7a60c8e8789e09f9706a3ae98939beb4d6bb5275"
+    },
+    {
+      "path": "godot/tests/wp_209a.gd",
+      "ticket": "209A",
+      "bytes": 12587,
+      "sha256": "918608a0476b0f03412d2b6f9b48a3ad5414d38be354b545599793547e7b8d12"
+    },
+    {
+      "path": "godot/tests/live_209a.gd",
+      "ticket": "209A",
+      "bytes": 6261,
+      "sha256": "a6d1bfb702ad8270ac67ef22003fda819104e429dcaf90e934713acbe9430e9d"
+    },
+    {
+      "path": "rust/seed_core/src/hydro_magic.rs",
+      "ticket": "209B",
+      "bytes": 33244,
+      "sha256": "2f2b9e79aae5fe3a5927c39b6dde7881622b5bee13f37c0456e3906d17129e71"
+    },
+    {
+      "path": "godot/scripts/water_spell.gd",
+      "ticket": "209B",
+      "bytes": 24016,
+      "sha256": "b8d6864ea794138cfcfbc33b63a1718c8541f52f41c8d56c6a68f51a911e4ece"
+    },
+    {
+      "path": "godot/shaders/fluid_inject.glsl",
+      "ticket": "209B",
+      "bytes": 6518,
+      "sha256": "5907ea1669595b8af98a55618a3b840c4b06d777cc122d9ea02f00346a5b18a5"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_209b.rs",
+      "ticket": "209B",
+      "bytes": 13003,
+      "sha256": "254221c312c8cbd4e86a8d2493d9dadc3c769acc1899e63d035f942387e49a58"
+    },
+    {
+      "path": "godot/tests/live_209b.gd",
+      "ticket": "209B",
+      "bytes": 12540,
+      "sha256": "dff53de05ec05e595a343c40122c354d8c0ed3f51feb0a8ea4f483cf08d7beb9"
+    },
+    {
+      "path": "godot/shaders/fluid_depth_splat.glsl",
+      "ticket": "210A",
+      "bytes": 11158,
+      "sha256": "4a324b7722db14985c429c376148a2684f76048682dbfe18b2d714e67df546aa"
+    },
+    {
+      "path": "godot/shaders/fluid_bilateral_blur.glsl",
+      "ticket": "210A",
+      "bytes": 3633,
+      "sha256": "9343457dc34d88f3f7a179ff60cb241f9e5f5c191b42afee3a94bc33d8c6a25f"
+    },
+    {
+      "path": "godot/shaders/fluid_composite.glsl",
+      "ticket": "210A",
+      "bytes": 9005,
+      "sha256": "6ecbf3e8969218fa1de1a7b32a0035fc680c7252df3296fa8e20a639f75494f3"
+    },
+    {
+      "path": "godot/scripts/water_optics.gd",
+      "ticket": "210A",
+      "bytes": 13021,
+      "sha256": "77367cb28b15a27f46d3762cc50f15e3f7965b71bc2810ea4797af40085ebdf5"
+    },
+    {
+      "path": "godot/tests/live_210a.gd",
+      "ticket": "210A",
+      "bytes": 25656,
+      "sha256": "beb8053b699b5bc6876666d734eb06277fc5082b6f993d761c3cee75f278cf67"
+    },
+    {
+      "path": "godot/shaders/water_caustics.glsl",
+      "ticket": "210B",
+      "bytes": 8866,
+      "sha256": "f6936fffb5b2e9ee80dbce9c1a170b273e286f7d9a808e000843d1e13a805690"
+    },
+    {
+      "path": "godot/shaders/river_surface.gdshader",
+      "ticket": "210B",
+      "bytes": 10062,
+      "sha256": "ac070c49353b7c8c72bae19b292be76aada95c3ce533b32d2ea8900120457e98"
+    },
+    {
+      "path": "godot/scripts/water_lighting.gd",
+      "ticket": "210B",
+      "bytes": 15203,
+      "sha256": "1d31e0bd0a368e8b82d07d4e43af9f251858afca3677685fe80076c82e31894a"
+    },
+    {
+      "path": "godot/scripts/submersion.gd",
+      "ticket": "210B",
+      "bytes": 8334,
+      "sha256": "12ec97224ce1c464433cff160082470de13f128acab809418211ab8b5c316d5a"
+    },
+    {
+      "path": "godot/tests/wp_210b.gd",
+      "ticket": "210B",
+      "bytes": 12366,
+      "sha256": "ca1530086723ec3b633d3b97ed9f62ee5d60171a1b9f137e21ebd28f43bcfaf3"
+    },
+    {
+      "path": "godot/tests/live_210b.gd",
+      "ticket": "210B",
+      "bytes": 10347,
+      "sha256": "f2eaed87f3aba60c4ff84f79e172dc5a9d36d2682e83c9f244b0b67aaa77c90e"
+    }
+  ]
+}

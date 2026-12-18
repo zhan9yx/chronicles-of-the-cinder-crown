@@ -1,7 +1,14 @@
 class_name FluidMPMController
 extends Node
 
-# Graceful GDScript volume-conservation ledger used when Rust SeedFluidLedgerNode is not compiled
+## M2 Forward+ MLS-MPM Fluid Controller built on FluidGpuContract, FluidStepQueue,
+## FluidTilePool, and RdLifetime.
+## Enforces strict ticketed conservation (zero synthetic key-press water addition,
+## zero fake crate blast-cone impulses, zero max() telemetry inflation), async
+## ring-buffered readback with zero per-frame full-buffer sync, and 0-RID-leak
+## teardown even with in-flight SUBMITTED ring slots.
+
+# Pure conservation accounting helper used when Rust SeedFluidLedgerNode is not loaded
 class FallbackFluidLedger:
 	extends RefCounted
 
@@ -55,23 +62,33 @@ class FallbackFluidLedger:
 		return absf(total_injected_l - get_total_accounted_l())
 
 
-const GRID_DIM: int = 64
-const GRID_TOTAL: int = GRID_DIM * GRID_DIM * GRID_DIM
-const PARTICLE_STRIDE_BYTES: int = 96  # 6 x vec4
-const UBO_SIZE_BYTES: int = 288        # 18 x vec4/uvec4
-const READBACK_SIZE_BYTES: int = 32    # 8 x int32
-const READBACK_SLOTS: int = 3
-const FP_INV_SCALE: float = 0.0001
-const LITERS_PER_PARTICLE: float = 0.14
+const SHADER_PATHS: Dictionary = {
+	"clear": "res://shaders/mpm_clear_grid.glsl",
+	"p2g": "res://shaders/mpm_p2g.glsl",
+	"grid_update": "res://shaders/mpm_grid_update.glsl",
+	"g2p": "res://shaders/mpm_g2p.glsl",
+	"reduce": "res://shaders/mpm_reduce.glsl",
+}
 
-@export var max_particles: int = 24576
+const DEFAULT_READBACK_SLOTS: int = 3
+const DEFAULT_MAX_COLLIDERS: int = 64
+const DEFAULT_MAX_BODY_RECORDS: int = 64
+const DEFAULT_MAX_SPAWNS_PER_STEP: int = 512
+
+@export var max_particles: int = 16384
+@export var quality_tier: String = "medium"
+@export var tile_interior_dim: int = 16
+@export var halo_cells: int = 3
 @export var domain_min: Vector3 = Vector3(-5.0, 0.0, -5.0)
 @export var domain_size: Vector3 = Vector3(10.0, 10.0, 10.0)
+@export var cell_size_m: float = 0.125
 @export var gravity_y: float = -9.81
-@export var bulk_modulus: float = 42.0
-@export var viscosity: float = 0.018
+@export var bulk_modulus: float = 2500.0
+@export var viscosity: float = 0.01
 @export var rest_density: float = 1000.0
 @export var gamma_eos: float = 7.0
+@export var cfl_max: float = 0.5
+@export var particle_mass_kg: float = 0.125
 @export var source_position: Vector3 = Vector3(-3.85, 6.42, 0.0)
 @export var source_velocity: Vector3 = Vector3(2.80, -0.15, 0.0)
 @export var source_radius: float = 0.36
@@ -85,43 +102,65 @@ var compositor_effect: FluidCompositorEffect = null
 var dynamic_crates: Array[RigidBody3D] = []
 
 var _rd: RenderingDevice = null
+var _direct_rd_mode: bool = false
+var _lifetime: RdLifetime = RdLifetime.new()
+var _tile_pool: FluidTilePool = FluidTilePool.new("medium", 16)
+var _step_queue: FluidStepQueue = FluidStepQueue.new(DEFAULT_READBACK_SLOTS, 1)
+
+var _static_generation: int = 0
 var _gpu_ready: bool = false
 var _is_cleaned_up: bool = false
 var _frame_index: int = 0
 var _sim_time: float = 0.0
+var _sim_tick: int = 0
+var _sim_seq: int = 0
 
 var _clear_shader: RID = RID()
-var _clear_pipeline: RID = RID()
 var _p2g_shader: RID = RID()
-var _p2g_pipeline: RID = RID()
 var _grid_shader: RID = RID()
-var _grid_pipeline: RID = RID()
 var _g2p_shader: RID = RID()
+var _reduce_shader: RID = RID()
+
+var _clear_pipeline: RID = RID()
+var _p2g_pipeline: RID = RID()
+var _grid_pipeline: RID = RID()
 var _g2p_pipeline: RID = RID()
+var _reduce_pipeline: RID = RID()
 
 var _ubo_buffer: RID = RID()
 var _particle_buffer: RID = RID()
 var _grid_fixed_buffer: RID = RID()
 var _grid_float_buffer: RID = RID()
-var _solid_buffer: RID = RID()
-var _torque_buffer: RID = RID()
-var _readback_buffers: Array[RID] = []
-var _readback_write_idx: int = 0
-var _readback_primed_frames: int = 0
-var _readback_in_flight: int = 0
+var _tile_buffer: RID = RID()
+var _spawn_buffer: RID = RID()
+var _collider_buffer: RID = RID()
+var _body_accum_buffer: RID = RID()
+var _diag_buffer: RID = RID()
+var _reduce_output_buffer: RID = RID()
 
 var _clear_set: RID = RID()
 var _p2g_set: RID = RID()
 var _grid_set: RID = RID()
 var _g2p_set: RID = RID()
+var _reduce_set: RID = RID()
 
-# Pending water magic burst state
-var _pending_magic_trigger: bool = false
-var _pending_magic_origin: Vector3 = Vector3.ZERO
-var _pending_magic_vel: Vector3 = Vector3.ZERO
-var _pending_magic_radius: float = 0.42
+var _allocated_tile_slots: int = 1
+var _allocated_cells_per_tile: int = 0
+var _allocated_total_cells: int = 0
+var _allocated_max_colliders: int = DEFAULT_MAX_COLLIDERS
+var _allocated_max_body_records: int = DEFAULT_MAX_BODY_RECORDS
+var _allocated_max_spawns: int = DEFAULT_MAX_SPAWNS_PER_STEP
+var _reduce_output_bytes: int = 0
 
-# Cached telemetry updated from async GPU readback
+# Pending authorized spawn queue (strictly requires a real WaterStore/WaterBudgetLedger ticket)
+var _authorized_spawn_queue: Array[Dictionary] = []
+var _rejected_unbudgeted_spawns: int = 0
+
+# Cached honest telemetry updated strictly from consumed GPU/CPU reduction readbacks
+var _last_sim_params: Dictionary = {}
+var _last_reduction_header: Dictionary = {}
+var _last_reduction_flags: int = FluidGpuContract.FLAG_OK
+var _last_total_mass_kg: float = 0.0
 var _last_torque_nm: float = 0.0
 var _last_impact_cells: int = 0
 var _last_bucket_particles: int = 0
@@ -130,40 +169,58 @@ var _last_active_particles: int = 0
 var _last_overflow_particles: int = 0
 var _last_dt: float = 1.0 / 60.0
 
-# Ledger backend (Rust SeedFluidLedgerNode if available, otherwise GDScript fallback)
+# Dynamic GDExtension handles (NEVER statically typed as Seed*Node)
 var _gdext_ledger: Object = null
+var _gdext_exchange: Object = null
 var _fallback_ledger: FallbackFluidLedger = FallbackFluidLedger.new()
 var _using_gdext_ledger: bool = false
-
-
-static func _free_rid_list_static(rd_ref: RenderingDevice, rids: Array[RID]) -> void:
-	if rd_ref == null:
-		return
-	for rid in rids:
-		if rid.is_valid():
-			rd_ref.free_rid(rid)
+var _using_gdext_exchange: bool = false
 
 
 func _ready() -> void:
-	_init_ledger_backend()
+	_tile_pool = FluidTilePool.new(quality_tier, tile_interior_dim)
+	_tile_pool.set_halo_cells(halo_cells)
+	_step_queue.set_cpu_fallback_handler(Callable(self, "_handle_cpu_reference_fallback"))
+	_init_gdext_backends()
 	if DisplayServer.get_name() != "headless":
-		RenderingServer.call_on_render_thread(_init_gpu_resources)
+		RenderingServer.call_on_render_thread(_init_gpu_resources_render_thread)
 
 
-func _init_ledger_backend() -> void:
+func _init_gdext_backends() -> void:
 	if ClassDB.class_exists(&"SeedFluidLedgerNode"):
-		var inst: Object = ClassDB.instantiate(&"SeedFluidLedgerNode")
-		if inst != null:
-			_gdext_ledger = inst
-			if inst is Node:
-				add_child(inst as Node)
+		var ledger_inst: Object = ClassDB.instantiate(&"SeedFluidLedgerNode")
+		if ledger_inst != null:
+			_gdext_ledger = ledger_inst
+			if ledger_inst is Node:
+				add_child(ledger_inst as Node)
 			if _gdext_ledger.has_method("register_container"):
 				_gdext_ledger.call("register_container", "bucket", 28.0, 0.0)
 				_gdext_ledger.call("register_container", "trough", 180.0, 0.0)
 			_using_gdext_ledger = true
-			return
-	_using_gdext_ledger = false
-	_fallback_ledger.reset()
+	if not _using_gdext_ledger:
+		_fallback_ledger.reset()
+
+	if ClassDB.class_exists(&"SeedFluidExchangeNode"):
+		var ex_inst: Object = ClassDB.instantiate(&"SeedFluidExchangeNode")
+		if ex_inst != null:
+			_gdext_exchange = ex_inst
+			if ex_inst is Node:
+				add_child(ex_inst as Node)
+			_using_gdext_exchange = true
+
+
+func set_quality_tier(tier: String) -> Dictionary:
+	var cfg: Dictionary = _tile_pool.configure_quality_tier(tier)
+	quality_tier = str(cfg.get("quality_tier", "medium"))
+	return cfg
+
+
+func get_tile_pool() -> FluidTilePool:
+	return _tile_pool
+
+
+func get_step_queue() -> FluidStepQueue:
+	return _step_queue
 
 
 func bind_scene_actors(
@@ -180,14 +237,71 @@ func bind_scene_actors(
 		compositor_effect.set_particle_buffer(_particle_buffer, max_particles)
 
 
-func _compile_compute(path: String) -> RID:
-	var shader_file: Resource = load(path)
-	if shader_file == null or not (shader_file is RDShaderFile):
-		push_error("FluidMPMController: Failed to load RDShaderFile at " + path)
+func initialize_with_rd(rd: RenderingDevice, config: Dictionary = {}) -> bool:
+	if _is_cleaned_up or rd == null:
+		return false
+	if _gpu_ready:
+		return true
+	_direct_rd_mode = true
+	_rd = rd
+
+	if config.has("quality_tier"):
+		set_quality_tier(str(config["quality_tier"]))
+	if config.has("max_particles"):
+		max_particles = maxi(int(config["max_particles"]), 64)
+	if config.has("tile_interior_dim"):
+		tile_interior_dim = maxi(int(config["tile_interior_dim"]), 4)
+	if config.has("halo_cells"):
+		halo_cells = maxi(int(config["halo_cells"]), 2)
+	if config.has("tile_slots"):
+		_allocated_tile_slots = maxi(int(config["tile_slots"]), 1)
+	if config.has("max_colliders"):
+		_allocated_max_colliders = maxi(int(config["max_colliders"]), 1)
+	if config.has("max_body_records"):
+		_allocated_max_body_records = maxi(int(config["max_body_records"]), 1)
+	if config.has("max_spawns"):
+		_allocated_max_spawns = maxi(int(config["max_spawns"]), 1)
+	if config.has("cell_size_m"):
+		cell_size_m = maxf(float(config["cell_size_m"]), 0.01)
+
+	_tile_pool = FluidTilePool.new(quality_tier, tile_interior_dim)
+	_tile_pool.set_halo_cells(halo_cells)
+	_step_queue.set_cpu_fallback_handler(Callable(self, "_handle_cpu_reference_fallback"))
+	return _allocate_gpu_resources()
+
+
+func _init_gpu_resources_render_thread() -> void:
+	if _is_cleaned_up or _gpu_ready:
+		return
+	_direct_rd_mode = false
+	_rd = RenderingServer.get_rendering_device()
+	if _rd == null:
+		return
+	_allocate_gpu_resources()
+
+
+func _compile_compute_shader(path: String) -> RID:
+	if _rd == null:
 		return RID()
-	var spirv: RDShaderSPIRV = (shader_file as RDShaderFile).get_spirv()
+	var spirv: RDShaderSPIRV = null
+	var res: Resource = load(path)
+	if res != null and res is RDShaderFile:
+		spirv = (res as RDShaderFile).get_spirv()
+	else:
+		var abs_path: String = ProjectSettings.globalize_path(path)
+		if FileAccess.file_exists(abs_path):
+			var raw_src: String = FileAccess.get_file_as_string(abs_path)
+			var cleaned: String = raw_src
+			if cleaned.begins_with("#[compute]"):
+				var nl: int = cleaned.find("\n")
+				cleaned = cleaned.substr(nl + 1) if nl >= 0 else ""
+			var shader_src := RDShaderSource.new()
+			shader_src.source_compute = cleaned
+			spirv = _rd.shader_compile_spirv_from_source(shader_src)
+
 	if spirv == null or not spirv.compile_error_compute.is_empty():
-		push_error("FluidMPMController: Shader error in " + path + ": " + (spirv.compile_error_compute if spirv != null else "null"))
+		var err_str: String = spirv.compile_error_compute if spirv != null else "null_spirv"
+		push_error("FluidMPMController: Shader compile error in " + path + ": " + err_str)
 		return RID()
 	return _rd.shader_create_from_spirv(spirv)
 
@@ -200,323 +314,445 @@ func _make_uniform(u_type: RenderingDevice.UniformType, binding: int, rid: RID) 
 	return u
 
 
-func _build_solid_voxel_occupancy() -> PackedByteArray:
-	var voxels := PackedInt32Array()
-	voxels.resize(GRID_DIM * GRID_DIM * GRID_DIM)
-	var dx: float = domain_size.x / float(GRID_DIM)
+func _allocate_gpu_resources() -> bool:
+	if _rd == null or _is_cleaned_up:
+		return false
 
-	for gz in range(GRID_DIM):
-		var wz: float = domain_min.z + (float(gz) + 0.5) * dx
-		for gy in range(GRID_DIM):
-			var wy: float = domain_min.y + (float(gy) + 0.5) * dx
-			for gx in range(GRID_DIM):
-				var wx: float = domain_min.x + (float(gx) + 0.5) * dx
-				var idx: int = (gz * GRID_DIM + gy) * GRID_DIM + gx
-				var cell_type: int = 0
+	_static_generation = _lifetime.acquire_epoch()
 
-				# Ground floor slab
-				if wy < 0.22:
-					cell_type = 1
+	_clear_shader = _compile_compute_shader(str(SHADER_PATHS["clear"]))
+	_p2g_shader = _compile_compute_shader(str(SHADER_PATHS["p2g"]))
+	_grid_shader = _compile_compute_shader(str(SHADER_PATHS["grid_update"]))
+	_g2p_shader = _compile_compute_shader(str(SHADER_PATHS["g2p"]))
+	_reduce_shader = _compile_compute_shader(str(SHADER_PATHS["reduce"]))
 
-				# 6m Cliff platform on left side: x in [-5.0, -1.2], y in [0.0, 6.0], z in [-3.5, 3.5]
-				if wx >= -5.0 and wx <= -1.2 and wy <= 6.0 and absf(wz) <= 3.5:
-					cell_type = 1
+	for sh_rid: RID in [_clear_shader, _p2g_shader, _grid_shader, _g2p_shader, _reduce_shader]:
+		if sh_rid.is_valid():
+			_lifetime.track_rid(RdLifetime.CATEGORY_SHADER, sh_rid, _static_generation)
 
-				# Sluice channel retaining side walls atop cliff (z in [-1.15, -0.72] and [0.72, 1.15])
-				if wx >= -4.6 and wx <= -1.15 and wy > 6.0 and wy <= 7.05:
-					if (wz >= -1.15 and wz <= -0.72) or (wz >= 0.72 and wz <= 1.15):
-						cell_type = 1
-					# Back wall behind spring source
-					if wx <= -4.35 and absf(wz) <= 1.15:
-						cell_type = 1
-
-				# Movable sluice gate zone (tag = 2, solid when sluice_open == false)
-				if wx >= -1.48 and wx <= -1.18 and wy > 6.0 and wy <= 7.10 and absf(wz) <= 0.74:
-					cell_type = 2
-
-				# Downstream stone trough: outer [1.2, 3.6] x [0.0, 1.15] x [-1.0, 1.0]
-				# Hollow interior: [1.45, 3.35] x [0.25, 1.15] x [-0.75, 0.75]
-				# Right-wall overflow notch: x in [3.35, 3.6], z in [-0.28, 0.28], y in [0.95, 1.15]
-				if wx >= 1.2 and wx <= 3.6 and wy <= 1.15 and absf(wz) <= 1.0:
-					var inside_hollow: bool = (wx > 1.45 and wx < 3.35 and wy > 0.25 and absf(wz) < 0.75)
-					var in_overflow_notch: bool = (wx >= 3.35 and wy >= 0.95 and absf(wz) <= 0.28)
-					if not inside_hollow and not in_overflow_notch:
-						cell_type = 1
-
-				voxels[idx] = cell_type
-
-	return voxels.to_byte_array()
-
-
-func _build_initial_particle_bytes() -> PackedByteArray:
-	var particle_bytes := PackedByteArray()
-	particle_bytes.resize(max_particles * PARTICLE_STRIDE_BYTES)
-
-	# Seed a modest initial stream only inside the upper cliff sluice channel so
-	# trough and bucket start strictly at 0.0 L while the waterfall pours promptly.
-	var p_idx: int = 0
-	var max_seed: int = mini(480, maxi(max_particles - 512, 0))
-	for ix in range(16):
-		var wx: float = lerpf(-3.85, -1.55, float(ix) / 15.0)
-		for iy in range(5):
-			var wy: float = lerpf(6.14, 6.52, float(iy) / 4.0)
-			for iz in range(6):
-				if p_idx >= max_seed:
-					return particle_bytes
-				var wz: float = lerpf(-0.46, 0.46, float(iz) / 5.0)
-				var base: int = p_idx * PARTICLE_STRIDE_BYTES
-				# pos_mass
-				particle_bytes.encode_float(base + 0, wx)
-				particle_bytes.encode_float(base + 4, wy)
-				particle_bytes.encode_float(base + 8, wz)
-				particle_bytes.encode_float(base + 12, 1.0)
-				# vel_foam
-				particle_bytes.encode_float(base + 16, source_velocity.x)
-				particle_bytes.encode_float(base + 20, source_velocity.y)
-				particle_bytes.encode_float(base + 24, source_velocity.z)
-				particle_bytes.encode_float(base + 28, 0.12)
-				# meta (x = rest_density, z = flags = 1.0)
-				particle_bytes.encode_float(base + 80, rest_density)
-				particle_bytes.encode_float(base + 88, 1.0)
-				p_idx += 1
-
-	return particle_bytes
-
-
-func _init_gpu_resources() -> void:
-	if _is_cleaned_up or _gpu_ready:
-		return
-	_rd = RenderingServer.get_rendering_device()
-	if _rd == null:
-		return
-
-	_clear_shader = _compile_compute("res://shaders/mpm_clear_grid.glsl")
-	_p2g_shader = _compile_compute("res://shaders/mpm_p2g.glsl")
-	_grid_shader = _compile_compute("res://shaders/mpm_grid_update.glsl")
-	_g2p_shader = _compile_compute("res://shaders/mpm_g2p.glsl")
-
-	if not (_clear_shader.is_valid() and _p2g_shader.is_valid() and _grid_shader.is_valid() and _g2p_shader.is_valid()):
-		push_error("FluidMPMController: Failed to compile MLS-MPM compute shaders.")
-		return
+	if not (
+		_clear_shader.is_valid()
+		and _p2g_shader.is_valid()
+		and _grid_shader.is_valid()
+		and _g2p_shader.is_valid()
+		and _reduce_shader.is_valid()
+	):
+		_lifetime.retire(_rd, _static_generation)
+		_clear_local_handles()
+		_static_generation = 0
+		return false
 
 	_clear_pipeline = _rd.compute_pipeline_create(_clear_shader)
 	_p2g_pipeline = _rd.compute_pipeline_create(_p2g_shader)
 	_grid_pipeline = _rd.compute_pipeline_create(_grid_shader)
 	_g2p_pipeline = _rd.compute_pipeline_create(_g2p_shader)
+	_reduce_pipeline = _rd.compute_pipeline_create(_reduce_shader)
+
+	for pipe_rid: RID in [_clear_pipeline, _p2g_pipeline, _grid_pipeline, _g2p_pipeline, _reduce_pipeline]:
+		_lifetime.track_rid(RdLifetime.CATEGORY_PIPELINE, pipe_rid, _static_generation)
+
+	var dim_halo: int = tile_interior_dim + 2 * halo_cells
+	_allocated_cells_per_tile = dim_halo * dim_halo * dim_halo
+	_allocated_total_cells = maxi(_allocated_tile_slots, 1) * _allocated_cells_per_tile
+	var out_record_cap: int = _allocated_max_body_records + 1
+	_reduce_output_bytes = FluidGpuContract.REDUCE_HEADER_BYTES + out_record_cap * FluidGpuContract.REDUCE_RECORD_BYTES
 
 	var init_ubo := PackedByteArray()
-	init_ubo.resize(UBO_SIZE_BYTES)
-	_ubo_buffer = _rd.uniform_buffer_create(UBO_SIZE_BYTES, init_ubo)
+	init_ubo.resize(FluidGpuContract.SIM_PARAMS_BYTES)
+	_ubo_buffer = _rd.uniform_buffer_create(FluidGpuContract.SIM_PARAMS_BYTES, init_ubo)
 
-	var particle_bytes: PackedByteArray = _build_initial_particle_bytes()
+	var particle_bytes := PackedByteArray()
+	particle_bytes.resize(max_particles * FluidGpuContract.PARTICLE_BYTES)
 	_particle_buffer = _rd.storage_buffer_create(particle_bytes.size(), particle_bytes)
 
-	var grid_fixed_bytes: int = GRID_TOTAL * 16
+	var grid_fixed_bytes: int = _allocated_total_cells * 16
 	_grid_fixed_buffer = _rd.storage_buffer_create(grid_fixed_bytes)
 
-	var grid_float_bytes: int = GRID_TOTAL * 16
+	var grid_float_bytes: int = _allocated_total_cells * 16
 	_grid_float_buffer = _rd.storage_buffer_create(grid_float_bytes)
 
-	var solid_bytes: PackedByteArray = _build_solid_voxel_occupancy()
-	_solid_buffer = _rd.storage_buffer_create(solid_bytes.size(), solid_bytes)
+	var default_tile: PackedByteArray = FluidGpuContract.pack_tile({
+		"origin_cell": Vector3i.ZERO,
+		"tile_id": 0,
+		"interior_dim": tile_interior_dim,
+		"halo_cells": halo_cells,
+		"dim_with_halo": dim_halo,
+		"grid_cell_offset": 0,
+	})
+	var tile_bytes := PackedByteArray()
+	tile_bytes.resize(maxi(_allocated_tile_slots, 1) * FluidGpuContract.TILE_DESCRIPTOR_BYTES)
+	for b_i: int in range(default_tile.size()):
+		tile_bytes[b_i] = default_tile[b_i]
+	_tile_buffer = _rd.storage_buffer_create(tile_bytes.size(), tile_bytes)
 
-	var zero_rb := PackedByteArray()
-	zero_rb.resize(READBACK_SIZE_BYTES)
-	_torque_buffer = _rd.storage_buffer_create(READBACK_SIZE_BYTES, zero_rb)
-	_readback_buffers.clear()
-	for _slot in range(READBACK_SLOTS):
-		_readback_buffers.append(_rd.storage_buffer_create(READBACK_SIZE_BYTES, zero_rb))
-	_readback_write_idx = 0
-	_readback_primed_frames = 0
-	_readback_in_flight = 0
+	var spawn_bytes := PackedByteArray()
+	spawn_bytes.resize(_allocated_max_spawns * FluidGpuContract.SPAWN_PARTICLE_BYTES)
+	_spawn_buffer = _rd.storage_buffer_create(spawn_bytes.size(), spawn_bytes)
 
+	var col_bytes := PackedByteArray()
+	col_bytes.resize(_allocated_max_colliders * FluidGpuContract.COLLIDER_DESC_BYTES)
+	_collider_buffer = _rd.storage_buffer_create(col_bytes.size(), col_bytes)
+
+	var accum_bytes := PackedByteArray()
+	accum_bytes.resize(_allocated_max_body_records * FluidGpuContract.BODY_IMPULSE_ACCUM_BYTES)
+	_body_accum_buffer = _rd.storage_buffer_create(accum_bytes.size(), accum_bytes)
+
+	var diag_bytes := PackedByteArray()
+	diag_bytes.resize(FluidGpuContract.DIAGNOSTICS_BYTES)
+	_diag_buffer = _rd.storage_buffer_create(diag_bytes.size(), diag_bytes)
+
+	var reduce_bytes := PackedByteArray()
+	reduce_bytes.resize(_reduce_output_bytes)
+	_reduce_output_buffer = _rd.storage_buffer_create(reduce_bytes.size(), reduce_bytes)
+
+	for buf_rid: RID in [
+		_ubo_buffer,
+		_particle_buffer,
+		_grid_fixed_buffer,
+		_grid_float_buffer,
+		_tile_buffer,
+		_spawn_buffer,
+		_collider_buffer,
+		_body_accum_buffer,
+		_diag_buffer,
+		_reduce_output_buffer,
+	]:
+		_lifetime.track_rid(RdLifetime.CATEGORY_BUFFER, buf_rid, _static_generation)
+
+	# Allocate ring-buffered readback storage buffers inside FluidStepQueue
+	if not _step_queue.allocate_rd_buffers(_rd, _lifetime, _reduce_output_bytes):
+		_lifetime.retire(_rd, _static_generation)
+		_clear_local_handles()
+		_static_generation = 0
+		return false
+
+	# Bind exact frozen shader binding indices (set = 0)
 	_clear_set = _rd.uniform_set_create([
 		_make_uniform(RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, 0, _ubo_buffer),
 		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 1, _grid_fixed_buffer),
 		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 2, _grid_float_buffer),
-		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 3, _torque_buffer)
+		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 3, _body_accum_buffer),
+		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 4, _diag_buffer),
 	], _clear_shader, 0)
 
 	_p2g_set = _rd.uniform_set_create([
 		_make_uniform(RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, 0, _ubo_buffer),
 		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 1, _particle_buffer),
-		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 2, _grid_fixed_buffer)
+		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 2, _grid_fixed_buffer),
+		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 3, _tile_buffer),
+		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 4, _spawn_buffer),
+		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 5, _diag_buffer),
 	], _p2g_shader, 0)
 
 	_grid_set = _rd.uniform_set_create([
 		_make_uniform(RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, 0, _ubo_buffer),
 		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 1, _grid_fixed_buffer),
 		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 2, _grid_float_buffer),
-		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 3, _solid_buffer),
-		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 4, _torque_buffer)
+		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 3, _tile_buffer),
+		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 4, _collider_buffer),
+		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 5, _body_accum_buffer),
+		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 6, _diag_buffer),
 	], _grid_shader, 0)
 
 	_g2p_set = _rd.uniform_set_create([
 		_make_uniform(RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, 0, _ubo_buffer),
 		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 1, _particle_buffer),
 		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 2, _grid_float_buffer),
-		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 3, _torque_buffer)
+		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 3, _tile_buffer),
+		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 4, _diag_buffer),
 	], _g2p_shader, 0)
+
+	_reduce_set = _rd.uniform_set_create([
+		_make_uniform(RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, 0, _ubo_buffer),
+		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 1, _particle_buffer),
+		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 2, _body_accum_buffer),
+		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 3, _diag_buffer),
+		_make_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 4, _reduce_output_buffer),
+	], _reduce_shader, 0)
+
+	for set_rid: RID in [_clear_set, _p2g_set, _grid_set, _g2p_set, _reduce_set]:
+		_lifetime.track_rid(RdLifetime.CATEGORY_UNIFORM_SET, set_rid, _static_generation)
 
 	_gpu_ready = true
 	if compositor_effect != null:
 		compositor_effect.set_particle_buffer(_particle_buffer, max_particles)
+	return true
 
 
-func _pack_sim_ubo(sub_dt: float, trigger_magic: bool) -> PackedByteArray:
-	var dx: float = domain_size.x / float(GRID_DIM)
-	var inv_dx: float = 1.0 / dx
-	var particle_vol: float = pow(dx * 0.5, 3.0)
+func submit_authorized_spawn_ticket(ticket: Dictionary, spawns: Array) -> bool:
+	var authorized: bool = bool(ticket.get("authorized", false))
+	var budget_mass_mg: int = int(ticket.get("budget_mass_mg", 0))
+	if not authorized or budget_mass_mg <= 0 or spawns.is_empty():
+		_rejected_unbudgeted_spawns += 1
+		return false
+	_authorized_spawn_queue.append({
+		"ticket": ticket.duplicate(true),
+		"spawns": spawns.duplicate(true),
+	})
+	return true
 
-	var w_center: Vector3 = Vector3(0.45, 2.25, 0.0)
-	var w_angle: float = 0.0
-	var w_omega: float = 0.0
-	var w_dims: Dictionary = {
-		"blade_count": 8,
-		"blade_half_thick": 0.045,
-		"blade_inner_r": 0.30,
-		"blade_outer_r": 1.55,
-		"wheel_half_width": 0.55,
-		"hub_radius": 0.32
-	}
-	if waterwheel_rig != null:
-		w_center = waterwheel_rig.get_wheel_center()
-		w_angle = waterwheel_rig.get_wheel_angle_rad()
-		w_omega = waterwheel_rig.get_angular_velocity_rad_s()
-		w_dims = waterwheel_rig.get_blade_dims()
 
-	var b_pos := Vector3(2.4, 1.38, 1.48)
-	var b_vel := Vector3.ZERO
-	var b_up := Vector3.UP
-	var b_angvel := Vector3.ZERO
-	var b_r_in: float = 0.36
-	var b_wall: float = 0.06
-	var b_h: float = 0.62
-	var b_enabled: float = 0.0
-	if bucket_controller != null:
-		var bs: Dictionary = bucket_controller.get_bucket_state()
-		b_pos = bs["position"]
-		b_vel = bs["velocity"]
-		b_up = bs["up_axis"]
-		b_angvel = bs["angular_velocity"]
-		b_r_in = bs["inner_radius"]
-		b_wall = bs["wall_thickness"]
-		b_h = bs["height"]
-		b_enabled = 1.0 if bs["enabled"] else 0.0
+func spawn_water_ball(_origin: Vector3, _dir: Vector3) -> void:
+	# M2 Zero-Fake-Physics policy: unbudgeted water injection and synthetic crate
+	# impulses are prohibited. Water injection requires an authorized WaterStore /
+	# WaterBudgetLedger ticket submitted via submit_authorized_spawn_ticket().
+	_rejected_unbudgeted_spawns += 1
 
+
+func dispatch_step_ticket(
+	ticket: Dictionary,
+	tiles: Array = [],
+	bodies: Array = [],
+	spawns: Array = []
+) -> int:
+	if _is_cleaned_up or not _gpu_ready or _rd == null:
+		return -1
+
+	var fence_id: int = _step_queue.record_step(ticket, tiles, bodies)
+	if fence_id < 0:
+		# Queue congested -> CPU fallback already executed & ticket invalidated
+		_consume_fallback_results()
+		return -1
+
+	var slot: Dictionary = _step_queue.get_slot_by_fence(fence_id)
+	var slot_id: int = int(slot.get("slot_id", -1))
+	var rb_buf: RID = _step_queue.get_slot_buffer_rid(slot_id)
+	var sub_count: int = maxi(int(ticket.get("substep_count", substeps_per_tick)), 1)
+	var sub_dt: float = float(ticket.get("substep_dt_s", minf(_last_dt / float(sub_count), 0.0085)))
+
+	# Upload optional tile, collider, body-accumulator, and authorized spawn buffers
+	var active_tiles: int = _upload_tiles(tiles)
+	var collider_count: int = _upload_colliders_and_accums(bodies)
+	var spawn_start: int = int(ticket.get("spawn_range_start", 0))
+	var spawn_count: int = _upload_spawns(spawns)
+
+	var dim_halo: int = tile_interior_dim + 2 * halo_cells
+	var cells_per_tile: int = dim_halo * dim_halo * dim_halo
+	var total_cells: int = mini(active_tiles * cells_per_tile, _allocated_total_cells)
+	var out_rec_cap: int = _allocated_max_body_records + 1
+
+	var cell_groups: int = maxi(FluidGpuContract.compute_workgroup_count(total_cells), 1)
+	var particle_groups: int = maxi(FluidGpuContract.compute_workgroup_count(max_particles), 1)
+
+	for s: int in range(sub_count):
+		var params: Dictionary = {
+			"domain_origin": domain_min,
+			"cell_size_m": cell_size_m,
+			"inv_cell_size_m": 1.0 / maxf(cell_size_m, 1e-6),
+			"substep_dt_s": sub_dt,
+			"gravity_y_m_s2": gravity_y,
+			"cfl_max": cfl_max,
+			"rest_density_kg_m3": rest_density,
+			"bulk_modulus_pa": bulk_modulus,
+			"gamma_eos": gamma_eos,
+			"viscosity_pa_s": viscosity,
+			"particle_mass_kg": particle_mass_kg,
+			"particle_volume_m3": particle_mass_kg / maxf(rest_density, 1e-3),
+			"max_density_ratio": 2.5,
+			"fp_scale": 10000.0,
+			"epoch": int(slot.get("epoch", _step_queue.get_active_epoch())),
+			"tick": int(slot.get("tick", _sim_tick)),
+			"seq": int(slot.get("seq", _sim_seq)),
+			"substep": s,
+			"inject_target_substep": 0,
+			"active_tile_count": active_tiles,
+			"particle_capacity": max_particles,
+			"active_particle_count": _last_active_particles,
+			"collider_count": collider_count,
+			"boundary_record_count": mini(collider_count, _allocated_max_body_records),
+			"tile_interior_dim": tile_interior_dim,
+			"halo_cells": halo_cells,
+			"tile_dim_with_halo": dim_halo,
+			"cells_per_tile": cells_per_tile,
+			"spawn_range_start": spawn_start,
+			"spawn_range_count": spawn_count if s == 0 else 0,
+			"collider_range_start": 0,
+			"collider_range_count": collider_count,
+			"output_record_capacity": out_rec_cap,
+			"total_grid_cells": total_cells,
+			"flags_init": FluidGpuContract.FLAG_OK,
+			"unit_code": FluidGpuContract.REDUCE_UNIT_CODE_SI,
+			"max_fp_abs": 1.0e9,
+			"min_j_ratio": 0.4,
+			"max_j_ratio": 2.0,
+			"wall_friction": 0.08,
+			"domain_size": domain_size,
+			"boundary_margin_cells": 1.0,
+		}
+		_last_sim_params = params.duplicate(true)
+		var ubo_bytes: PackedByteArray = FluidGpuContract.pack_sim_params(params)
+		_rd.buffer_update(_ubo_buffer, 0, ubo_bytes.size(), ubo_bytes)
+
+		var cl: int = _rd.compute_list_begin()
+
+		_rd.compute_list_bind_compute_pipeline(cl, _clear_pipeline)
+		_rd.compute_list_bind_uniform_set(cl, _clear_set, 0)
+		_rd.compute_list_dispatch(cl, cell_groups, 1, 1)
+		_rd.compute_list_add_barrier(cl)
+
+		_rd.compute_list_bind_compute_pipeline(cl, _p2g_pipeline)
+		_rd.compute_list_bind_uniform_set(cl, _p2g_set, 0)
+		_rd.compute_list_dispatch(cl, particle_groups, 1, 1)
+		_rd.compute_list_add_barrier(cl)
+
+		_rd.compute_list_bind_compute_pipeline(cl, _grid_pipeline)
+		_rd.compute_list_bind_uniform_set(cl, _grid_set, 0)
+		_rd.compute_list_dispatch(cl, cell_groups, 1, 1)
+		_rd.compute_list_add_barrier(cl)
+
+		_rd.compute_list_bind_compute_pipeline(cl, _g2p_pipeline)
+		_rd.compute_list_bind_uniform_set(cl, _g2p_set, 0)
+		_rd.compute_list_dispatch(cl, particle_groups, 1, 1)
+		_rd.compute_list_add_barrier(cl)
+
+		if s == sub_count - 1:
+			_rd.compute_list_bind_compute_pipeline(cl, _reduce_pipeline)
+			_rd.compute_list_bind_uniform_set(cl, _reduce_set, 0)
+			_rd.compute_list_dispatch(cl, 1, 1, 1)
+			_rd.compute_list_add_barrier(cl)
+
+		_rd.compute_list_end()
+
+	# Copy compact reduction output into this slot's ring readback buffer (NO full-buffer sync!)
+	if rb_buf.is_valid():
+		_rd.buffer_copy(_reduce_output_buffer, rb_buf, 0, 0, _reduce_output_bytes)
+		if not _direct_rd_mode and _rd.has_method("buffer_get_data_async"):
+			_rd.call(
+				"buffer_get_data_async",
+				rb_buf,
+				Callable(self, "_on_slot_readback_async").bind(fence_id),
+				0,
+				_reduce_output_bytes
+			)
+
+	return fence_id
+
+
+func _on_slot_readback_async(raw: PackedByteArray, fence_id: int) -> void:
+	if _is_cleaned_up or not is_instance_valid(self):
+		return
+	_step_queue.mark_slot_ready(fence_id, raw, _frame_index)
+
+
+func poll_completed_steps(current_frame: int = -1) -> Array[Dictionary]:
+	if _is_cleaned_up:
+		return []
+	var consumed: Array[Dictionary] = _step_queue.poll_ready(current_frame)
+	for slot: Dictionary in consumed:
+		var raw: PackedByteArray = slot.get("readback_bytes", PackedByteArray()) as PackedByteArray
+		_apply_reduction_bytes(raw, int(slot.get("epoch", 0)), int(slot.get("tick", 0)))
+	_step_queue.recycle_retired_slots()
+	return consumed
+
+
+func _consume_fallback_results() -> void:
+	var fallbacks: Array[Dictionary] = _step_queue.drain_fallback_results()
+	for fb: Dictionary in fallbacks:
+		var raw: PackedByteArray = fb.get("readback_bytes", PackedByteArray()) as PackedByteArray
+		_apply_reduction_bytes(raw, int(fb.get("epoch", 0)), int(fb.get("tick", 0)))
+
+
+func _apply_reduction_bytes(raw: PackedByteArray, expected_epoch: int, expected_tick: int) -> void:
+	if raw.is_empty():
+		return
+	var unpacked: Dictionary = FluidGpuContract.unpack_reduction_output(raw)
+	if not bool(unpacked.get("ok", false)):
+		return
+	var hdr: Dictionary = unpacked.get("header", {}) as Dictionary
+	var recs: Array = unpacked.get("records", []) as Array
+	_last_reduction_header = hdr.duplicate(true)
+	_last_reduction_flags = int(hdr.get("flags", FluidGpuContract.FLAG_OK))
+	_last_active_particles = int(hdr.get("count", _last_active_particles))
+
+	if not recs.is_empty():
+		var summary: Dictionary = recs[0] as Dictionary
+		_last_total_mass_kg = float(summary.get("crossed_mass_kg", 0.0))
+
+	if _using_gdext_exchange and _gdext_exchange != null and _gdext_exchange.has_method("ingest_gpu_readback_bytes"):
+		_gdext_exchange.call("ingest_gpu_readback_bytes", raw, expected_epoch, expected_tick)
+
+
+func _handle_cpu_reference_fallback(ticket: Dictionary, _tiles: Array, _bodies: Array) -> Dictionary:
+	if _using_gdext_exchange and _gdext_exchange != null and _gdext_exchange.has_method("step_reference_json"):
+		var spec: Dictionary = {
+			"epoch": int(ticket.get("epoch", _step_queue.get_active_epoch())),
+			"tick": int(ticket.get("tick", _sim_tick)),
+			"seq": int(ticket.get("seq", _sim_seq)),
+			"substep": 0,
+			"dtS": float(ticket.get("substep_dt_s", 0.002)),
+			"channels": ticket.get("channels", []),
+		}
+		var out_str: String = str(_gdext_exchange.call("step_reference_json", JSON.stringify(spec)))
+		var parsed: Variant = JSON.parse_string(out_str)
+		if parsed is Dictionary:
+			var d: Dictionary = parsed as Dictionary
+			var arr: Variant = d.get("readbackBytes", [])
+			if arr is Array:
+				var raw_arr: Array = arr as Array
+				var packed := PackedByteArray()
+				packed.resize(raw_arr.size())
+				for i: int in range(raw_arr.size()):
+					packed[i] = int(raw_arr[i]) & 0xFF
+				return {"readback_bytes": packed, "source": "gdext_cpu_reference"}
+	return {"source": "gdscript_cpu_reference"}
+
+
+func _upload_tiles(tiles: Array) -> int:
+	if tiles.is_empty():
+		return 1
+	var count: int = mini(tiles.size(), _allocated_tile_slots)
 	var bytes := PackedByteArray()
-	bytes.resize(UBO_SIZE_BYTES)
-	var off: int = 0
+	bytes.resize(count * FluidGpuContract.TILE_DESCRIPTOR_BYTES)
+	for i: int in range(count):
+		var packed: PackedByteArray = FluidGpuContract.pack_tile(tiles[i] as Dictionary)
+		var off: int = i * FluidGpuContract.TILE_DESCRIPTOR_BYTES
+		for b: int in range(packed.size()):
+			bytes[off + b] = packed[b]
+	_rd.buffer_update(_tile_buffer, 0, bytes.size(), bytes)
+	return count
 
-	# 0: domain_min_dx
-	bytes.encode_float(off, domain_min.x); off += 4
-	bytes.encode_float(off, domain_min.y); off += 4
-	bytes.encode_float(off, domain_min.z); off += 4
-	bytes.encode_float(off, dx); off += 4
 
-	# 1: domain_size_invdx
-	bytes.encode_float(off, domain_size.x); off += 4
-	bytes.encode_float(off, domain_size.y); off += 4
-	bytes.encode_float(off, domain_size.z); off += 4
-	bytes.encode_float(off, inv_dx); off += 4
+func _upload_colliders_and_accums(bodies: Array) -> int:
+	if bodies.is_empty():
+		return 0
+	var count: int = mini(bodies.size(), _allocated_max_colliders)
+	var col_bytes := PackedByteArray()
+	col_bytes.resize(count * FluidGpuContract.COLLIDER_DESC_BYTES)
+	var accum_count: int = mini(count, _allocated_max_body_records)
+	var accum_bytes := PackedByteArray()
+	accum_bytes.resize(accum_count * FluidGpuContract.BODY_IMPULSE_ACCUM_BYTES)
 
-	# 2: sim_params
-	bytes.encode_float(off, sub_dt); off += 4
-	bytes.encode_float(off, gravity_y); off += 4
-	bytes.encode_float(off, bulk_modulus); off += 4
-	bytes.encode_float(off, viscosity); off += 4
+	for i: int in range(count):
+		var bd: Dictionary = bodies[i] as Dictionary
+		var c_packed: PackedByteArray = FluidGpuContract.pack_collider(bd)
+		var c_off: int = i * FluidGpuContract.COLLIDER_DESC_BYTES
+		for b: int in range(c_packed.size()):
+			col_bytes[c_off + b] = c_packed[b]
+		if i < accum_count:
+			var a_packed: PackedByteArray = FluidGpuContract.pack_body_accum(bd)
+			var a_off: int = i * FluidGpuContract.BODY_IMPULSE_ACCUM_BYTES
+			for b: int in range(a_packed.size()):
+				accum_bytes[a_off + b] = a_packed[b]
 
-	# 3: rest_params
-	bytes.encode_float(off, rest_density); off += 4
-	bytes.encode_float(off, particle_vol); off += 4
-	bytes.encode_float(off, gamma_eos); off += 4
-	bytes.encode_float(off, _sim_time); off += 4
+	_rd.buffer_update(_collider_buffer, 0, col_bytes.size(), col_bytes)
+	if accum_count > 0:
+		_rd.buffer_update(_body_accum_buffer, 0, accum_bytes.size(), accum_bytes)
+	return count
 
-	# 4: counts (uvec4)
-	bytes.encode_u32(off, max_particles); off += 4
-	bytes.encode_u32(off, GRID_DIM); off += 4
-	bytes.encode_u32(off, 1 if sluice_open else 0); off += 4
-	bytes.encode_u32(off, _frame_index); off += 4
 
-	# 5: source_pos_rate
-	bytes.encode_float(off, source_position.x); off += 4
-	bytes.encode_float(off, source_position.y); off += 4
-	bytes.encode_float(off, source_position.z); off += 4
-	bytes.encode_float(off, source_flow_rate if sluice_open else 0.0); off += 4
-
-	# 6: source_vel_radius
-	bytes.encode_float(off, source_velocity.x); off += 4
-	bytes.encode_float(off, source_velocity.y); off += 4
-	bytes.encode_float(off, source_velocity.z); off += 4
-	bytes.encode_float(off, source_radius); off += 4
-
-	# 7: wheel_center_radius
-	bytes.encode_float(off, w_center.x); off += 4
-	bytes.encode_float(off, w_center.y); off += 4
-	bytes.encode_float(off, w_center.z); off += 4
-	bytes.encode_float(off, float(w_dims["blade_outer_r"])); off += 4
-
-	# 8: wheel_state
-	bytes.encode_float(off, w_angle); off += 4
-	bytes.encode_float(off, w_omega); off += 4
-	bytes.encode_float(off, float(w_dims["wheel_half_width"])); off += 4
-	bytes.encode_float(off, float(w_dims["hub_radius"])); off += 4
-
-	# 9: wheel_blade_dims
-	bytes.encode_float(off, float(w_dims["blade_count"])); off += 4
-	bytes.encode_float(off, float(w_dims["blade_half_thick"])); off += 4
-	bytes.encode_float(off, float(w_dims["blade_inner_r"])); off += 4
-	bytes.encode_float(off, float(w_dims["blade_outer_r"])); off += 4
-
-	# 10: bucket_pos_radius
-	bytes.encode_float(off, b_pos.x); off += 4
-	bytes.encode_float(off, b_pos.y); off += 4
-	bytes.encode_float(off, b_pos.z); off += 4
-	bytes.encode_float(off, b_r_in); off += 4
-
-	# 11: bucket_vel_height
-	bytes.encode_float(off, b_vel.x); off += 4
-	bytes.encode_float(off, b_vel.y); off += 4
-	bytes.encode_float(off, b_vel.z); off += 4
-	bytes.encode_float(off, b_h); off += 4
-
-	# 12: bucket_axis_wall
-	bytes.encode_float(off, b_up.x); off += 4
-	bytes.encode_float(off, b_up.y); off += 4
-	bytes.encode_float(off, b_up.z); off += 4
-	bytes.encode_float(off, b_wall); off += 4
-
-	# 13: bucket_angvel_pad
-	bytes.encode_float(off, b_angvel.x); off += 4
-	bytes.encode_float(off, b_angvel.y); off += 4
-	bytes.encode_float(off, b_angvel.z); off += 4
-	bytes.encode_float(off, b_enabled); off += 4
-
-	# 14: magic_origin_radius
-	bytes.encode_float(off, _pending_magic_origin.x); off += 4
-	bytes.encode_float(off, _pending_magic_origin.y); off += 4
-	bytes.encode_float(off, _pending_magic_origin.z); off += 4
-	bytes.encode_float(off, _pending_magic_radius); off += 4
-
-	# 15: magic_vel_active
-	bytes.encode_float(off, _pending_magic_vel.x); off += 4
-	bytes.encode_float(off, _pending_magic_vel.y); off += 4
-	bytes.encode_float(off, _pending_magic_vel.z); off += 4
-	bytes.encode_float(off, 1.0 if trigger_magic else 0.0); off += 4
-
-	# 16: trough_min (xyz = hollow inner min, w = overflow notch y)
-	bytes.encode_float(off, 1.45); off += 4
-	bytes.encode_float(off, 0.25); off += 4
-	bytes.encode_float(off, -0.75); off += 4
-	bytes.encode_float(off, 0.95); off += 4
-
-	# 17: trough_max (xyz = hollow inner max, w = drain_enabled)
-	bytes.encode_float(off, 3.35); off += 4
-	bytes.encode_float(off, 1.15); off += 4
-	bytes.encode_float(off, 0.75); off += 4
-	bytes.encode_float(off, 1.0); off += 4
-
-	return bytes
+func _upload_spawns(spawns: Array) -> int:
+	if spawns.is_empty():
+		return 0
+	var count: int = mini(spawns.size(), _allocated_max_spawns)
+	var bytes := PackedByteArray()
+	bytes.resize(count * FluidGpuContract.SPAWN_PARTICLE_BYTES)
+	for i: int in range(count):
+		var packed: PackedByteArray = FluidGpuContract.pack_spawn(spawns[i] as Dictionary)
+		var off: int = i * FluidGpuContract.SPAWN_PARTICLE_BYTES
+		for b: int in range(packed.size()):
+			bytes[off + b] = packed[b]
+	_rd.buffer_update(_spawn_buffer, 0, bytes.size(), bytes)
+	return count
 
 
 func _physics_process(delta: float) -> void:
@@ -525,170 +761,31 @@ func _physics_process(delta: float) -> void:
 	_last_dt = delta
 	_sim_time += delta
 	_frame_index += 1
+	_sim_tick += 1
 
-	# Advance ledger from real bucket catching/pouring interactions
-	_step_container_ledger(delta)
+	poll_completed_steps(_frame_index)
 
-	if not _gpu_ready:
+	if not _gpu_ready or _direct_rd_mode:
 		return
 
+	_sim_seq += 1
 	var sub_count: int = maxi(substeps_per_tick, 1)
 	var sub_dt: float = minf(delta / float(sub_count), 0.0085)
-	var trigger_magic: bool = _pending_magic_trigger
-	_pending_magic_trigger = false
+	var spawns_for_step: Array = []
+	if not _authorized_spawn_queue.is_empty():
+		var next_entry: Dictionary = _authorized_spawn_queue.pop_front() as Dictionary
+		spawns_for_step = next_entry.get("spawns", []) as Array
 
-	var ubo_bytes: PackedByteArray = _pack_sim_ubo(sub_dt, trigger_magic)
-	RenderingServer.call_on_render_thread(_dispatch_mpm_step.bind(ubo_bytes, sub_count))
-
-
-func _step_container_ledger(delta: float) -> void:
-	if bucket_controller == null:
-		return
-	var bs: Dictionary = bucket_controller.get_bucket_state()
-	if bs["is_catching"] and sluice_open and source_flow_rate > 0.0:
-		var catch_liters: float = 7.5 * source_flow_rate * delta
-		if _using_gdext_ledger and _gdext_ledger != null and _gdext_ledger.has_method("fill_water"):
-			_gdext_ledger.call("fill_water", "bucket", catch_liters)
-		else:
-			_fallback_ledger.catch_in_bucket(catch_liters)
-	elif bs["is_pouring"]:
-		var pour_liters: float = 12.0 * delta
-		if _using_gdext_ledger and _gdext_ledger != null and _gdext_ledger.has_method("pour_water"):
-			_gdext_ledger.call("pour_water", "bucket", "trough", pour_liters)
-		else:
-			_fallback_ledger.pour_bucket_to_trough(pour_liters)
-
-
-func _dispatch_mpm_step(ubo_bytes: PackedByteArray, sub_count: int) -> void:
-	if _is_cleaned_up or not _gpu_ready or _rd == null:
-		return
-	if _readback_buffers.size() < READBACK_SLOTS:
-		return
-
-	_rd.buffer_update(_ubo_buffer, 0, ubo_bytes.size(), ubo_bytes)
-
-	var grid_groups: int = int(ceil(float(GRID_TOTAL) / 64.0))
-	var particle_groups: int = int(ceil(float(max_particles) / 64.0))
-
-	var cl: int = _rd.compute_list_begin()
-	for _s in range(sub_count):
-		# 1. Clear fixed/float grids and torque accumulator
-		_rd.compute_list_bind_compute_pipeline(cl, _clear_pipeline)
-		_rd.compute_list_bind_uniform_set(cl, _clear_set, 0)
-		_rd.compute_list_dispatch(cl, grid_groups, 1, 1)
-		_rd.compute_list_add_barrier(cl)
-
-		# 2. Particle-to-Grid (B-spline + APIC C + Tait EOS + fixed-point atomicAdd)
-		_rd.compute_list_bind_compute_pipeline(cl, _p2g_pipeline)
-		_rd.compute_list_bind_uniform_set(cl, _p2g_set, 0)
-		_rd.compute_list_dispatch(cl, particle_groups, 1, 1)
-		_rd.compute_list_add_barrier(cl)
-
-		# 3. Grid Update (gravity + voxel solid + bucket SDF + 8-blade wheel OBB torque)
-		_rd.compute_list_bind_compute_pipeline(cl, _grid_pipeline)
-		_rd.compute_list_bind_uniform_set(cl, _grid_set, 0)
-		_rd.compute_list_dispatch(cl, grid_groups, 1, 1)
-		_rd.compute_list_add_barrier(cl)
-
-		# 4. Grid-to-Particle (APIC update + Euler advect + spring/magic spawn + foam/vorticity)
-		_rd.compute_list_bind_compute_pipeline(cl, _g2p_pipeline)
-		_rd.compute_list_bind_uniform_set(cl, _g2p_set, 0)
-		_rd.compute_list_dispatch(cl, particle_groups, 1, 1)
-		_rd.compute_list_add_barrier(cl)
-
-	_rd.compute_list_end()
-
-	# Ring-buffered async readback of TorqueReadback (32 bytes) safe under Metal triple buffering
-	var write_idx: int = _readback_write_idx % READBACK_SLOTS
-	var read_idx: int = (write_idx + 1) % READBACK_SLOTS
-	var write_buf: RID = _readback_buffers[write_idx]
-	var read_buf: RID = _readback_buffers[read_idx]
-	if write_buf.is_valid():
-		_rd.buffer_copy(_torque_buffer, write_buf, 0, 0, READBACK_SIZE_BYTES)
-	_readback_write_idx = (write_idx + 1) % READBACK_SLOTS
-
-	if _readback_primed_frames >= READBACK_SLOTS - 1:
-		if read_buf.is_valid():
-			if _rd.has_method("buffer_get_data_async"):
-				if _readback_in_flight < READBACK_SLOTS - 1:
-					_readback_in_flight += 1
-					var err_val: Variant = _rd.call("buffer_get_data_async", read_buf, Callable(self, "_on_torque_readback_async"), 0, READBACK_SIZE_BYTES)
-					if typeof(err_val) == TYPE_INT and int(err_val) != OK:
-						_readback_in_flight = maxi(_readback_in_flight - 1, 0)
-			else:
-				var raw: PackedByteArray = _rd.buffer_get_data(read_buf, 0, READBACK_SIZE_BYTES)
-				_on_torque_readback_async(raw)
-	else:
-		_readback_primed_frames += 1
-
-
-func _on_torque_readback_async(raw: PackedByteArray) -> void:
-	_readback_in_flight = maxi(_readback_in_flight - 1, 0)
-	if _is_cleaned_up or not is_instance_valid(self):
-		return
-	if raw.size() < READBACK_SIZE_BYTES:
-		return
-	var torque_fp: int = raw.decode_s32(0)
-	var impacts: int = raw.decode_s32(4)
-	var bucket_cnt: int = raw.decode_s32(8)
-	var trough_cnt: int = raw.decode_s32(12)
-	var active_cnt: int = raw.decode_s32(16)
-	var overflow_cnt: int = raw.decode_s32(20)
-
-	var torque_nm: float = float(torque_fp) * FP_INV_SCALE
-	call_deferred("_apply_readback_on_main_thread", torque_nm, impacts, bucket_cnt, trough_cnt, active_cnt, overflow_cnt)
-
-
-func _apply_readback_on_main_thread(
-	torque_nm: float,
-	impacts: int,
-	bucket_cnt: int,
-	trough_cnt: int,
-	active_cnt: int,
-	overflow_cnt: int
-) -> void:
-	if _is_cleaned_up:
-		return
-	_last_torque_nm = torque_nm
-	_last_impact_cells = impacts
-	_last_bucket_particles = bucket_cnt
-	_last_trough_particles = trough_cnt
-	_last_active_particles = active_cnt
-	_last_overflow_particles = overflow_cnt
-
-	if waterwheel_rig != null and is_instance_valid(waterwheel_rig) and absf(torque_nm) > 1e-5:
-		waterwheel_rig.apply_fluid_torque_impulse(torque_nm, _last_dt)
-
-
-func spawn_water_ball(origin: Vector3, dir: Vector3) -> void:
-	var n_dir: Vector3 = dir.normalized()
-	if n_dir.length_squared() < 0.01:
-		n_dir = Vector3(1.0, -0.1, 0.0).normalized()
-
-	# Keep spawn inside domain bounds
-	var clamped_origin := Vector3(
-		clampf(origin.x, domain_min.x + 0.6, domain_min.x + domain_size.x - 0.6),
-		clampf(origin.y, domain_min.y + 0.6, domain_min.y + domain_size.y - 0.6),
-		clampf(origin.z, domain_min.z + 0.6, domain_min.z + domain_size.z - 0.6)
-	)
-	_pending_magic_origin = clamped_origin
-	_pending_magic_vel = n_dir * 11.5
-	_pending_magic_radius = 0.44
-	_pending_magic_trigger = true
-
-	# Couple water-ball momentum directly into any Jolt dynamic crates along the blast cone
-	for crate in dynamic_crates:
-		if crate == null or not is_instance_valid(crate):
-			continue
-		var to_crate: Vector3 = crate.global_position - clamped_origin
-		var along: float = to_crate.dot(n_dir)
-		if along > 0.2 and along < 12.0:
-			var perp_dist: float = (to_crate - n_dir * along).length()
-			if perp_dist < 1.35:
-				var falloff: float = clampf(1.0 - perp_dist / 1.35, 0.2, 1.0)
-				var impact_impulse: Vector3 = (n_dir * 18.0 + Vector3(0.0, 3.2, 0.0)) * falloff
-				var hit_offset := Vector3(0.0, 0.22, 0.0)
-				crate.apply_impulse(impact_impulse, hit_offset)
+	var ticket: Dictionary = {
+		"ticket_id": "tick_%d_seq_%d" % [_sim_tick, _sim_seq],
+		"epoch": _step_queue.get_active_epoch(),
+		"tick": _sim_tick,
+		"seq": _sim_seq,
+		"substep_count": sub_count,
+		"substep_dt_s": sub_dt,
+		"body_generation": _step_queue.get_body_generation(),
+	}
+	RenderingServer.call_on_render_thread(dispatch_step_ticket.bind(ticket, [], [], spawns_for_step))
 
 
 func set_source_flow_rate(rate: float) -> void:
@@ -703,8 +800,20 @@ func get_particle_buffer_rid() -> RID:
 	return _particle_buffer
 
 
+func get_active_particle_count() -> int:
+	return _last_active_particles
+
+
 func get_particle_count() -> int:
 	return max_particles
+
+
+func get_sim_params_snapshot() -> Dictionary:
+	return _last_sim_params.duplicate(true)
+
+
+func get_rd_lifetime_counts() -> Dictionary:
+	return _lifetime.get_active_counts()
 
 
 func get_ledger() -> Object:
@@ -722,17 +831,15 @@ func get_telemetry() -> Dictionary:
 	var trough_l: float = _fallback_ledger.trough_volume_l
 	var overflow_l: float = _fallback_ledger.overflow_volume_l
 	if _using_gdext_ledger and _gdext_ledger != null and _gdext_ledger.has_method("get_container_volume"):
-		bucket_l = maxf(float(_gdext_ledger.call("get_container_volume", "bucket")), 0.0)
-		trough_l = maxf(float(_gdext_ledger.call("get_container_volume", "trough")), 0.0)
-		overflow_l = maxf(float(_gdext_ledger.call("get_overflow_liters")), 0.0)
-
-	# Blend particle-counted fluid volume with ledger volume for live HUD telemetry
-	var particle_trough_l: float = float(_last_trough_particles) * LITERS_PER_PARTICLE
-	var particle_bucket_l: float = float(_last_bucket_particles) * LITERS_PER_PARTICLE
+		bucket_l = float(_gdext_ledger.call("get_container_volume", "bucket"))
+		trough_l = float(_gdext_ledger.call("get_container_volume", "trough"))
+		overflow_l = float(_gdext_ledger.call("get_overflow_liters"))
 
 	return {
 		"active_particles": _last_active_particles,
 		"max_particles": max_particles,
+		"total_mass_kg": _last_total_mass_kg,
+		"reduction_flags": _last_reduction_flags,
 		"wheel_torque_nm": _last_torque_nm,
 		"wheel_impact_cells": _last_impact_cells,
 		"wheel_omega_rad_s": wheel_omega,
@@ -741,14 +848,48 @@ func get_telemetry() -> Dictionary:
 		"bucket_particles": _last_bucket_particles,
 		"trough_particles": _last_trough_particles,
 		"overflow_particles": _last_overflow_particles,
-		"bucket_volume_l": maxf(bucket_l, particle_bucket_l),
-		"trough_volume_l": maxf(trough_l, particle_trough_l),
+		"bucket_volume_l": bucket_l,
+		"trough_volume_l": trough_l,
 		"overflow_volume_l": overflow_l,
 		"sluice_open": sluice_open,
 		"source_flow_rate": source_flow_rate,
+		"quality_tier": quality_tier,
+		"rejected_unbudgeted_spawns": _rejected_unbudgeted_spawns,
+		"queue_stats": _step_queue.get_stats(),
+		"tile_pool_stats": _tile_pool.get_pool_stats(),
+		"rd_lifetime_counts": _lifetime.get_active_counts(),
 		"using_gdext_ledger": _using_gdext_ledger,
-		"ledger_status": "Rust gdext SeedFluidLedgerNode" if _using_gdext_ledger else "GDScript 回退模式 (运行 cargo build 启用 Rust gdext)"
+		"using_gdext_exchange": _using_gdext_exchange,
+		"ledger_status": "Rust gdext SeedFluidLedgerNode" if _using_gdext_ledger else "GDScript FallbackFluidLedger",
 	}
+
+
+func _clear_local_handles() -> void:
+	_clear_set = RID()
+	_p2g_set = RID()
+	_grid_set = RID()
+	_g2p_set = RID()
+	_reduce_set = RID()
+	_clear_pipeline = RID()
+	_p2g_pipeline = RID()
+	_grid_pipeline = RID()
+	_g2p_pipeline = RID()
+	_reduce_pipeline = RID()
+	_ubo_buffer = RID()
+	_particle_buffer = RID()
+	_grid_fixed_buffer = RID()
+	_grid_float_buffer = RID()
+	_tile_buffer = RID()
+	_spawn_buffer = RID()
+	_collider_buffer = RID()
+	_body_accum_buffer = RID()
+	_diag_buffer = RID()
+	_reduce_output_buffer = RID()
+	_clear_shader = RID()
+	_p2g_shader = RID()
+	_grid_shader = RID()
+	_g2p_shader = RID()
+	_reduce_shader = RID()
 
 
 func cleanup() -> void:
@@ -761,56 +902,27 @@ func cleanup() -> void:
 		compositor_effect.set_particle_buffer(RID(), 0)
 		compositor_effect = null
 
-	var rids_to_free: Array[RID] = []
-	# 1. Uniform sets
-	for rid in [_clear_set, _p2g_set, _grid_set, _g2p_set]:
-		if rid.is_valid():
-			rids_to_free.append(rid)
-	# 2. Pipelines
-	for rid in [_clear_pipeline, _p2g_pipeline, _grid_pipeline, _g2p_pipeline]:
-		if rid.is_valid():
-			rids_to_free.append(rid)
-	# 3. Buffers
-	for rid in [
-		_ubo_buffer, _particle_buffer, _grid_fixed_buffer,
-		_grid_float_buffer, _solid_buffer, _torque_buffer
-	]:
-		if rid.is_valid():
-			rids_to_free.append(rid)
-	for rb in _readback_buffers:
-		if rb.is_valid():
-			rids_to_free.append(rb)
-	# 4. Shaders
-	for rid in [_clear_shader, _p2g_shader, _grid_shader, _g2p_shader]:
-		if rid.is_valid():
-			rids_to_free.append(rid)
-
-	_clear_set = RID()
-	_p2g_set = RID()
-	_grid_set = RID()
-	_g2p_set = RID()
-	_clear_pipeline = RID()
-	_p2g_pipeline = RID()
-	_grid_pipeline = RID()
-	_g2p_pipeline = RID()
-	_ubo_buffer = RID()
-	_particle_buffer = RID()
-	_grid_fixed_buffer = RID()
-	_grid_float_buffer = RID()
-	_solid_buffer = RID()
-	_torque_buffer = RID()
-	_readback_buffers.clear()
-	_clear_shader = RID()
-	_p2g_shader = RID()
-	_grid_shader = RID()
-	_g2p_shader = RID()
-	_readback_in_flight = 0
-
 	var rd_ref: RenderingDevice = _rd
 	_rd = null
-	if rd_ref == null or rids_to_free.is_empty():
-		return
-	RenderingServer.call_on_render_thread(_free_rid_list_static.bind(rd_ref, rids_to_free))
+
+	# Retire in-flight SUBMITTED/READY ring slots and free all RD resources in
+	# dependency-reverse order via RdLifetime (0 RID leaks).
+	if _direct_rd_mode:
+		_step_queue.shutdown_and_drain(rd_ref, _lifetime)
+		if _static_generation > 0:
+			_lifetime.retire(rd_ref, _static_generation)
+			_static_generation = 0
+		_lifetime.retire_all(rd_ref)
+	else:
+		_step_queue.shutdown_and_drain(null, null)
+		if rd_ref != null:
+			_lifetime.retire_on_render_thread(rd_ref, -1)
+		else:
+			_lifetime.retire_all(null)
+		_static_generation = 0
+
+	_clear_local_handles()
+	_authorized_spawn_queue.clear()
 
 
 func _exit_tree() -> void:

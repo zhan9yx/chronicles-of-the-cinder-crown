@@ -20,7 +20,7 @@
  *     `ledger_accounting_office`.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_blp_riverbank_amphibious_depot';
@@ -201,49 +201,60 @@ export const interiorMeta = Object.freeze({
   ]),
 });
 
-// Whitebirch riverside timber-and-stone palette
+// Pure-data dry barge-slip fluid container sidecar (zero static blue water voxels)
+export const fluidContainer = Object.freeze({
+  id: 'west_river_barge_slip_shell',
+  kind: 'dry_river_barge_slip_basin',
+  staticWaterVoxels: 0,
+  bounds: BARGE_SLIP_BASIN.bounds,
+  floorY: BARGE_SLIP_BASIN.floorY,
+  rimY: BARGE_SLIP_BASIN.rimY,
+  designWaterLevelY: BARGE_SLIP_BASIN.waterLevelY,
+});
+
+// Per-voxel 1-cell (0.0625m) surface craft shaders aligned to docs/architecture_research/semantic_material_table.json
 const PAL = Object.freeze({
-  riverBedA: 0x3a434a,
-  riverBedB: 0x4c5861,
-  tideMossA: 0x2f5a44,
-  tideMossB: 0x417358,
-  quayDark: 0x5c6369,
-  quayMid: 0x767d82,
-  quayLight: 0x959ca1,
-  ashlarA: 0xc8c4b8,
-  ashlarB: 0xb7b2a4,
-  birchPlasterA: 0xe6dfd0,
-  birchPlasterB: 0xd6cebe,
-  timberDark: 0x4a3220,
-  timberMid: 0x6e4a2f,
-  timberLight: 0x8f6542,
-  plankDeck: 0x9c724c,
-  roofSlateA: 0x365269,
-  roofSlateB: 0x2b4357,
-  roofRidge: 0x516e85,
-  shutterEmerald: 0x355c4d,
-  ironDark: 0x323842,
-  ironMid: 0x49515e,
-  brassMid: 0xb88b3a,
-  brassBright: 0xd9ad4e,
-  crateWood: 0xb08452,
-  ropeHemp: 0xc9b07d,
-  lampGlow: 0xffebb8,
+  riverBedA: paint('ashlar', 0x3a434a), // semantic: stone
+  riverBedB: paint('ashlar', 0x4c5861), // semantic: stone
+  tideMossA: paint('ashlar', 0x2f5a44), // semantic: moss
+  tideMossB: paint('ashlar', 0x417358), // semantic: moss
+  quayDark: paint('ashlar', 0x5c6369), // semantic: stone
+  quayMid: paint('ashlar', 0x767d82), // semantic: stone
+  quayLight: paint('ashlar', 0x959ca1), // semantic: stone
+  ashlarA: paint('ashlar', 0xc8c4b8), // semantic: stone
+  ashlarB: paint('ashlar', 0xb7b2a4), // semantic: stone
+  birchPlasterA: paint('plaster', 0xe6dfd0), // semantic: plaster
+  birchPlasterB: paint('plaster', 0xd6cebe), // semantic: plaster
+  timberDark: paint('timber', 0x4a3220), // semantic: timber
+  timberMid: paint('timber', 0x6e4a2f), // semantic: timber
+  timberLight: paint('timber', 0x8f6542), // semantic: timber
+  plankDeck: paint('timber', 0x9c724c), // semantic: timber
+  roofSlateA: paint('tile', 0x365269), // semantic: tile
+  roofSlateB: paint('tile', 0x2b4357), // semantic: tile
+  roofRidge: paint('tile', 0x516e85), // semantic: tile
+  shutterEmerald: paint('timber', 0x355c4d), // semantic: timber
+  ironDark: paint('metal', 0x323842), // semantic: forged_metal
+  ironMid: paint('metal', 0x49515e), // semantic: forged_metal
+  brassMid: paint('metal', 0xb88b3a), // semantic: brass
+  brassBright: paint('metal', 0xd9ad4e), // semantic: brass
+  crateWood: paint('timber', 0xb08452), // semantic: timber
+  ropeHemp: paint('thatch', 0xc9b07d), // semantic: fabric
+  lampGlow: 0xffebb8, // semantic: emissive_rune
 });
 
 function quayStone(x, y, z) {
   const h = ((x >> 2) + (y >> 1) + (z >> 2)) % 3;
-  if (h === 0) return PAL.quayDark;
-  if (h === 1) return PAL.quayMid;
-  return PAL.quayLight;
+  if (h === 0) return PAL.quayDark(x, y, z);
+  if (h === 1) return PAL.quayMid(x, y, z);
+  return PAL.quayLight(x, y, z);
 }
 
-function ashlarWall(_x, y, _z) {
-  return Math.floor(y / 6) % 2 === 0 ? PAL.ashlarA : PAL.ashlarB;
+function ashlarWall(x, y, z) {
+  return Math.floor(y / 6) % 2 === 0 ? PAL.ashlarA(x, y, z) : PAL.ashlarB(x, y, z);
 }
 
-function slateRoof(_x, y, _z) {
-  return ((y >> 1) & 1) === 0 ? PAL.roofSlateA : PAL.roofSlateB;
+function slateRoof(x, y, z) {
+  return ((y >> 1) & 1) === 0 ? PAL.roofSlateA(x, y, z) : PAL.roofSlateB(x, y, z);
 }
 
 /**
@@ -268,7 +279,7 @@ function buildRiverQuayAndFoundation(g) {
   g.clearBox(8, 5, 36, 43, 24, 110);
   for (let gx = 10; gx <= 42; gx += 4) {
     for (let gz = 38; gz <= 108; gz += 4) {
-      if (((gx + gz) & 4) === 0) g.set(gx, 4, gz, PAL.riverBedB);
+      if (((gx + gz) & 4) === 0) g.set(gx, 4, gz, PAL.riverBedB(gx, 4, gz));
     }
   }
 
@@ -784,6 +795,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     glassPanes,
     clothParts,
     waterLayout,
+    fluidContainer,
   });
 
   // Shift vertex buffers directly in Y by ORIGIN_Y (`-grade * vs`) so bufMinY === bounds.min.y === -1.0m

@@ -1,0 +1,22 @@
+{
+  "wave": "P4B09",
+  "baselineCommit": "f0efc97ab0ef3f776af8ffb4e2a9fb08a749aceb",
+  "entries": [
+    {
+      "id": "c9_dws_enc_cliffwall_cantilever_lodge",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4b_enc_cliffwall_cantilever_lodge.js"
+    },
+    {
+      "id": "c9_dws_enc_geode_scriptorium_vault",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4b_enc_geode_scriptorium_vault.js"
+    },
+    {
+      "id": "c9_fpt_blueprint_model_wharf",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_blueprint_model_wharf.js"
+    },
+    {
+      "id": "c9_fpt_bounty_recruit_atrium",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_bounty_recruit_atrium.js"
+    }
+  ]
+}

@@ -13,14 +13,16 @@
  */
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_cap_dc_twin_arch_rivergate';
 export const id = entryId;
 
-const VS = 5 / 64; // 0.078125 m
+const VS = 0.0625; // 1/16 m unified standard (2x2 tiled subgrids at 0.0625m)
+const LAYOUT_UNIT_M = VS * 1.25; // layout coordinate unit scaled 1.25x into 0.0625m subgrids
+const SCALE = LAYOUT_UNIT_M / VS; // 1.25
 const GRADE = 14;
-const MIN_Y = -(GRADE * VS); // -1.09375 m
+const MIN_Y = -(GRADE * LAYOUT_UNIT_M); // -1.09375 m
 
 const W = 240;
 const H = 220;
@@ -48,6 +50,11 @@ const CANAL_BED_Y = 3;
 const QUAY_RIM_Y = 18;
 const WATER_LEVEL_Y = 11;
 
+// Semantic material mapping: docs/architecture_research/semantic_material_table.json
+// stone_ashlar_canal -> foundation/stone/stoneAlt/trim/darkStone/joint,
+// stone_moss_waterline -> mossStone, timber_oak_sluice -> woodOak/woodDark,
+// metal_forged_iron -> iron, metal_patinated_copper -> copper, metal_gilded_crest -> gold,
+// roof_slate_capital -> slate
 const PALETTE = Object.freeze({
   foundation: 0x5c5b58,
   stone: 0xb9b09f,
@@ -65,6 +72,25 @@ const PALETTE = Object.freeze({
   lamp: 0xffd17a,
 });
 
+function createPaintLookup(isLod0) {
+  if (!isLod0) return null;
+  return new Map([
+    [PALETTE.foundation, paint('ashlar', PALETTE.foundation)], // stone_ashlar_foundation
+    [PALETTE.stone, paint('ashlar', PALETTE.stone)], // stone_ashlar_canal
+    [PALETTE.stoneAlt, paint('ashlar', PALETTE.stoneAlt)], // stone_ashlar_alt
+    [PALETTE.trim, paint('plaster', PALETTE.trim)], // stone_trim_dressed
+    [PALETTE.darkStone, paint('ashlar', PALETTE.darkStone)], // stone_ashlar_dark
+    [PALETTE.mossStone, paint('ashlar', PALETTE.mossStone)], // stone_moss_waterline
+    [PALETTE.joint, paint('ashlar', PALETTE.joint)], // stone_mortar_joint
+    [PALETTE.woodOak, paint('timber', PALETTE.woodOak)], // timber_oak_sluice
+    [PALETTE.woodDark, paint('endgrain', PALETTE.woodDark)], // timber_dark_beam
+    [PALETTE.iron, paint('metal', PALETTE.iron)], // metal_forged_iron
+    [PALETTE.copper, paint('metal', PALETTE.copper)], // metal_patinated_copper
+    [PALETTE.gold, paint('metal', PALETTE.gold)], // metal_gilded_crest
+    [PALETTE.slate, paint('tile', PALETTE.slate)], // roof_slate_capital
+  ]);
+}
+
 export const facadePlan = Object.freeze({
   a: A,
   b: B,
@@ -76,30 +102,30 @@ export const facadePlan = Object.freeze({
 });
 
 const waterBasin = Object.freeze({
-  bedY: +((CANAL_BED_Y - GRADE) * VS).toFixed(4),
-  rimY: +((QUAY_RIM_Y - GRADE) * VS).toFixed(4),
-  reservedWaterLevelY: +((WATER_LEVEL_Y - GRADE) * VS).toFixed(4),
-  minZ: +((8 - MID_Z) * VS).toFixed(4),
-  maxZ: +((152 - MID_Z) * VS).toFixed(4),
+  bedY: +((CANAL_BED_Y - GRADE) * LAYOUT_UNIT_M).toFixed(4),
+  rimY: +((QUAY_RIM_Y - GRADE) * LAYOUT_UNIT_M).toFixed(4),
+  reservedWaterLevelY: +((WATER_LEVEL_Y - GRADE) * LAYOUT_UNIT_M).toFixed(4),
+  minZ: +((8 - MID_Z) * LAYOUT_UNIT_M).toFixed(4),
+  maxZ: +((152 - MID_Z) * LAYOUT_UNIT_M).toFixed(4),
   westChannel: Object.freeze({
-    centerX: +((WEST_ARCH_CX - MID_X) * VS).toFixed(4),
-    minX: +((CANAL_MIN_X - MID_X) * VS).toFixed(4),
-    maxX: +((MID_X - PIER_HALF_W - MID_X) * VS).toFixed(4),
-    archSpringY: +((42 - GRADE) * VS).toFixed(4),
-    archCrownY: +((65 - GRADE) * VS).toFixed(4),
+    centerX: +((WEST_ARCH_CX - MID_X) * LAYOUT_UNIT_M).toFixed(4),
+    minX: +((CANAL_MIN_X - MID_X) * LAYOUT_UNIT_M).toFixed(4),
+    maxX: +((MID_X - PIER_HALF_W - MID_X) * LAYOUT_UNIT_M).toFixed(4),
+    archSpringY: +((42 - GRADE) * LAYOUT_UNIT_M).toFixed(4),
+    archCrownY: +((65 - GRADE) * LAYOUT_UNIT_M).toFixed(4),
   }),
   eastChannel: Object.freeze({
-    centerX: +((EAST_ARCH_CX - MID_X) * VS).toFixed(4),
-    minX: +((MID_X + PIER_HALF_W - MID_X) * VS).toFixed(4),
-    maxX: +((CANAL_MAX_X - MID_X) * VS).toFixed(4),
-    archSpringY: +((42 - GRADE) * VS).toFixed(4),
-    archCrownY: +((65 - GRADE) * VS).toFixed(4),
+    centerX: +((EAST_ARCH_CX - MID_X) * LAYOUT_UNIT_M).toFixed(4),
+    minX: +((MID_X + PIER_HALF_W - MID_X) * LAYOUT_UNIT_M).toFixed(4),
+    maxX: +((CANAL_MAX_X - MID_X) * LAYOUT_UNIT_M).toFixed(4),
+    archSpringY: +((42 - GRADE) * LAYOUT_UNIT_M).toFixed(4),
+    archCrownY: +((65 - GRADE) * LAYOUT_UNIT_M).toFixed(4),
   }),
   cutwaterPier: Object.freeze({
     centerX: 0,
-    halfWidthMeters: +(PIER_HALF_W * VS).toFixed(4),
-    upstreamTipZ: +((14 - MID_Z) * VS).toFixed(4),
-    downstreamTipZ: +((146 - MID_Z) * VS).toFixed(4),
+    halfWidthMeters: +(PIER_HALF_W * LAYOUT_UNIT_M).toFixed(4),
+    upstreamTipZ: +((14 - MID_Z) * LAYOUT_UNIT_M).toFixed(4),
+    downstreamTipZ: +((146 - MID_Z) * LAYOUT_UNIT_M).toFixed(4),
   }),
   hasBakedWaterVoxels: false,
 });
@@ -109,17 +135,17 @@ export const waterLayout = Object.freeze({
   pools: Object.freeze([
     Object.freeze({
       id: 'west_canal_arch_channel',
-      center: Object.freeze([+((WEST_ARCH_CX - MID_X) * VS).toFixed(4), +((WATER_LEVEL_Y - GRADE) * VS).toFixed(4), 0]),
-      size: Object.freeze([+(48 * VS).toFixed(4), +(144 * VS).toFixed(4)]),
-      depthM: +((WATER_LEVEL_Y - CANAL_BED_Y) * VS).toFixed(4),
+      center: Object.freeze([+((WEST_ARCH_CX - MID_X) * LAYOUT_UNIT_M).toFixed(4), +((WATER_LEVEL_Y - GRADE) * LAYOUT_UNIT_M).toFixed(4), 0]),
+      size: Object.freeze([+(48 * LAYOUT_UNIT_M).toFixed(4), +(144 * LAYOUT_UNIT_M).toFixed(4)]),
+      depthM: +((WATER_LEVEL_Y - CANAL_BED_Y) * LAYOUT_UNIT_M).toFixed(4),
       waveM: 0.035,
       tint: 0x2c6070,
     }),
     Object.freeze({
       id: 'east_canal_arch_channel',
-      center: Object.freeze([+((EAST_ARCH_CX - MID_X) * VS).toFixed(4), +((WATER_LEVEL_Y - GRADE) * VS).toFixed(4), 0]),
-      size: Object.freeze([+(48 * VS).toFixed(4), +(144 * VS).toFixed(4)]),
-      depthM: +((WATER_LEVEL_Y - CANAL_BED_Y) * VS).toFixed(4),
+      center: Object.freeze([+((EAST_ARCH_CX - MID_X) * LAYOUT_UNIT_M).toFixed(4), +((WATER_LEVEL_Y - GRADE) * LAYOUT_UNIT_M).toFixed(4), 0]),
+      size: Object.freeze([+(48 * LAYOUT_UNIT_M).toFixed(4), +(144 * LAYOUT_UNIT_M).toFixed(4)]),
+      depthM: +((WATER_LEVEL_Y - CANAL_BED_Y) * LAYOUT_UNIT_M).toFixed(4),
       waveM: 0.035,
       tint: 0x2c6070,
     }),
@@ -140,18 +166,66 @@ export const spec = Object.freeze({
   waterBasin,
 });
 
+export const fluidContainer = Object.freeze([
+  Object.freeze({
+    id: 'west_canal_arch_channel',
+    kind: 'dry_masonry_canal_channel',
+    hasBakedWaterVoxels: false,
+    bedYMeters: waterBasin.bedY,
+    rimYMeters: waterBasin.rimY,
+    reservedWaterLevelY: waterBasin.reservedWaterLevelY,
+    centerX: waterBasin.westChannel.centerX,
+    minX: waterBasin.westChannel.minX,
+    maxX: waterBasin.westChannel.maxX,
+    minZ: waterBasin.minZ,
+    maxZ: waterBasin.maxZ,
+  }),
+  Object.freeze({
+    id: 'east_canal_arch_channel',
+    kind: 'dry_masonry_canal_channel',
+    hasBakedWaterVoxels: false,
+    bedYMeters: waterBasin.bedY,
+    rimYMeters: waterBasin.rimY,
+    reservedWaterLevelY: waterBasin.reservedWaterLevelY,
+    centerX: waterBasin.eastChannel.centerX,
+    minX: waterBasin.eastChannel.minX,
+    maxX: waterBasin.eastChannel.maxX,
+    minZ: waterBasin.minZ,
+    maxZ: waterBasin.maxZ,
+  }),
+]);
+
+export const fluidSource = Object.freeze([
+  Object.freeze({
+    id: 'north_canal_inflow_west',
+    kind: 'canal_sluice_inflow',
+    targetContainerId: 'west_canal_arch_channel',
+    positionMeters: Object.freeze([waterBasin.westChannel.centerX, waterBasin.reservedWaterLevelY, waterBasin.minZ]),
+    flowDirection: Object.freeze([0, 0, 1]),
+  }),
+  Object.freeze({
+    id: 'north_canal_inflow_east',
+    kind: 'canal_sluice_inflow',
+    targetContainerId: 'east_canal_arch_channel',
+    positionMeters: Object.freeze([waterBasin.eastChannel.centerX, waterBasin.reservedWaterLevelY, waterBasin.minZ]),
+    flowDirection: Object.freeze([0, 0, 1]),
+  }),
+]);
+
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
+  fluidContainer,
+  fluidSource,
   storyHeightsMeters: Object.freeze([
-    +((FLOOR2_Y - FLOOR1_Y) * VS).toFixed(4),
-    +((PLATE - FLOOR2_Y) * VS).toFixed(4),
+    +((FLOOR2_Y - FLOOR1_Y) * LAYOUT_UNIT_M).toFixed(4),
+    +((PLATE - FLOOR2_Y) * LAYOUT_UNIT_M).toFixed(4),
   ]),
   door: Object.freeze({
-    x: +((38 - MID_X) * VS).toFixed(4),
+    x: +((38 - MID_X) * LAYOUT_UNIT_M).toFixed(4),
     y: 0,
-    z: +((D_WALL - MID_Z) * VS).toFixed(4),
-    widthMeters: +(16 * VS).toFixed(4),
-    heightMeters: +(32 * VS).toFixed(4),
+    z: +((D_WALL - MID_Z) * LAYOUT_UNIT_M).toFixed(4),
+    widthMeters: +(16 * LAYOUT_UNIT_M).toFixed(4),
+    heightMeters: +(32 * LAYOUT_UNIT_M).toFixed(4),
   }),
   rooms: Object.freeze([
     Object.freeze({
@@ -160,10 +234,10 @@ export const interiorMeta = Object.freeze({
       story: 1,
       floorY: 0,
       bounds: Object.freeze({
-        minX: +((A + 5 - MID_X) * VS).toFixed(3),
-        maxX: +((CANAL_MIN_X - 4 - MID_X) * VS).toFixed(3),
-        minZ: +((C + 5 - MID_Z) * VS).toFixed(3),
-        maxZ: +((D_WALL - 5 - MID_Z) * VS).toFixed(3),
+        minX: +((A + 5 - MID_X) * LAYOUT_UNIT_M).toFixed(3),
+        maxX: +((CANAL_MIN_X - 4 - MID_X) * LAYOUT_UNIT_M).toFixed(3),
+        minZ: +((C + 5 - MID_Z) * LAYOUT_UNIT_M).toFixed(3),
+        maxZ: +((D_WALL - 5 - MID_Z) * LAYOUT_UNIT_M).toFixed(3),
       }),
     }),
     Object.freeze({
@@ -172,22 +246,22 @@ export const interiorMeta = Object.freeze({
       story: 1,
       floorY: 0,
       bounds: Object.freeze({
-        minX: +((CANAL_MAX_X + 4 - MID_X) * VS).toFixed(3),
-        maxX: +((B - 5 - MID_X) * VS).toFixed(3),
-        minZ: +((C + 5 - MID_Z) * VS).toFixed(3),
-        maxZ: +((D_WALL - 5 - MID_Z) * VS).toFixed(3),
+        minX: +((CANAL_MAX_X + 4 - MID_X) * LAYOUT_UNIT_M).toFixed(3),
+        maxX: +((B - 5 - MID_X) * LAYOUT_UNIT_M).toFixed(3),
+        minZ: +((C + 5 - MID_Z) * LAYOUT_UNIT_M).toFixed(3),
+        maxZ: +((D_WALL - 5 - MID_Z) * LAYOUT_UNIT_M).toFixed(3),
       }),
     }),
     Object.freeze({
       id: 'upper_winch_dispatch_hall',
       name: '二层跨河水闸绞盘与漕运调度大厅',
       story: 2,
-      floorY: +((FLOOR2_Y - FLOOR1_Y) * VS).toFixed(3),
+      floorY: +((FLOOR2_Y - FLOOR1_Y) * LAYOUT_UNIT_M).toFixed(3),
       bounds: Object.freeze({
-        minX: +((A + 5 - MID_X) * VS).toFixed(3),
-        maxX: +((B - 5 - MID_X) * VS).toFixed(3),
-        minZ: +((C + 5 - MID_Z) * VS).toFixed(3),
-        maxZ: +((D_WALL - 5 - MID_Z) * VS).toFixed(3),
+        minX: +((A + 5 - MID_X) * LAYOUT_UNIT_M).toFixed(3),
+        maxX: +((B - 5 - MID_X) * LAYOUT_UNIT_M).toFixed(3),
+        minZ: +((C + 5 - MID_Z) * LAYOUT_UNIT_M).toFixed(3),
+        maxZ: +((D_WALL - 5 - MID_Z) * LAYOUT_UNIT_M).toFixed(3),
       }),
     }),
   ]),
@@ -205,9 +279,11 @@ function shiftHandleY(h, dy) {
   return h;
 }
 
-function measureOccupiedCenter(g) {
+function measureTileBounds(g) {
   let minX = g.dimX;
   let maxX = -1;
+  let minY = g.dimY;
+  let maxY = -1;
   let minZ = g.dimZ;
   let maxZ = -1;
   const { dimX, dimY, dimZ, cells } = g;
@@ -219,16 +295,148 @@ function measureOccupiedCenter(g) {
         if (cells[zOff + x]) {
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
           if (z < minZ) minZ = z;
           if (z > maxZ) maxZ = z;
         }
       }
     }
   }
-  return {
-    cx: (minX + maxX + 1) * 0.5,
-    cz: (minZ + maxZ + 1) * 0.5,
+  return { empty: maxX < minX, minX, maxX, minY, maxY, minZ, maxZ };
+}
+
+function makeTiledScaledGrid(isLod0) {
+  const SW = Math.round(W * SCALE); // 300
+  const SH = Math.round(H * SCALE); // 275
+  const SD = Math.round(D * SCALE); // 200
+  const SX = 150;
+  const SY = 138;
+  const tiles = [
+    { ox: 0, oy: 0, w: SX, h: SY, g: grid(SX, SY, SD, VS) },
+    { ox: SX, oy: 0, w: SW - SX, h: SY, g: grid(SW - SX, SY, SD, VS) },
+    { ox: 0, oy: SY, w: SX, h: SH - SY, g: grid(SX, SH - SY, SD, VS) },
+    { ox: SX, oy: SY, w: SW - SX, h: SH - SY, g: grid(SW - SX, SH - SY, SD, VS) },
+  ];
+  const paintMap = createPaintLookup(isLod0);
+  const resolveShader = (col) => {
+    if (typeof col === 'function') return col;
+    if (paintMap && paintMap.has(col)) return paintMap.get(col);
+    return col;
   };
+  const mapSpan = (a, b, lim) => {
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    const s0 = Math.max(0, Math.floor(lo * SCALE));
+    const s1 = Math.min(lim - 1, Math.floor((hi + 1) * SCALE) - 1);
+    return [s0, s1];
+  };
+  const fillScaledBox = (sx0, sy0, sz0, sx1, sy1, sz1, col, mat) => {
+    if (sx0 > sx1 || sy0 > sy1 || sz0 > sz1) return;
+    const shader = resolveShader(col);
+    const isFn = typeof shader === 'function';
+    for (let ti = 0; ti < tiles.length; ti++) {
+      const t = tiles[ti];
+      const x0 = Math.max(sx0, t.ox);
+      const x1 = Math.min(sx1, t.ox + t.w - 1);
+      if (x0 > x1) continue;
+      const y0 = Math.max(sy0, t.oy);
+      const y1 = Math.min(sy1, t.oy + t.h - 1);
+      if (y0 > y1) continue;
+      const tg = t.g;
+      for (let sy = y0; sy <= y1; sy++) {
+        const ly = sy - t.oy;
+        for (let sz = sz0; sz <= sz1; sz++) {
+          for (let sx = x0; sx <= x1; sx++) {
+            const c = isFn ? shader(sx, sy, sz) : shader;
+            if (mat) tg.set(sx - t.ox, ly, sz, c, mat);
+            else tg.set(sx - t.ox, ly, sz, c);
+          }
+        }
+      }
+    }
+  };
+  const clearScaledBox = (sx0, sy0, sz0, sx1, sy1, sz1) => {
+    if (sx0 > sx1 || sy0 > sy1 || sz0 > sz1) return;
+    for (let ti = 0; ti < tiles.length; ti++) {
+      const t = tiles[ti];
+      const x0 = Math.max(sx0, t.ox);
+      const x1 = Math.min(sx1, t.ox + t.w - 1);
+      if (x0 > x1) continue;
+      const y0 = Math.max(sy0, t.oy);
+      const y1 = Math.min(sy1, t.oy + t.h - 1);
+      if (y0 > y1) continue;
+      t.g.clearBox(x0 - t.ox, y0 - t.oy, sz0, x1 - t.ox, y1 - t.oy, sz1);
+    }
+  };
+  return {
+    dimX: W,
+    dimY: H,
+    dimZ: D,
+    voxelSizeMeters: VS,
+    tiles,
+    box(x0, y0, z0, x1, y1, z1, col, mat) {
+      const [sx0, sx1] = mapSpan(x0, x1, SW);
+      const [sy0, sy1] = mapSpan(y0, y1, SH);
+      const [sz0, sz1] = mapSpan(z0, z1, SD);
+      fillScaledBox(sx0, sy0, sz0, sx1, sy1, sz1, col, mat);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const [sx0, sx1] = mapSpan(x0, x1, SW);
+      const [sy0, sy1] = mapSpan(y0, y1, SH);
+      const [sz0, sz1] = mapSpan(z0, z1, SD);
+      clearScaledBox(sx0, sy0, sz0, sx1, sy1, sz1);
+    },
+    set(x, y, z, col, mat) {
+      const [sx0, sx1] = mapSpan(x, x, SW);
+      const [sy0, sy1] = mapSpan(y, y, SH);
+      const [sz0, sz1] = mapSpan(z, z, SD);
+      fillScaledBox(sx0, sy0, sz0, sx1, sy1, sz1, col, mat);
+    },
+    clear(x, y, z) {
+      const [sx0, sx1] = mapSpan(x, x, SW);
+      const [sy0, sy1] = mapSpan(y, y, SH);
+      const [sz0, sz1] = mapSpan(z, z, SD);
+      clearScaledBox(sx0, sy0, sz0, sx1, sy1, sz1);
+    },
+    measureGlobalBounds() {
+      let minX = SW;
+      let maxX = -1;
+      let minY = SH;
+      let maxY = -1;
+      let minZ = SD;
+      let maxZ = -1;
+      const tileBounds = [];
+      for (const t of tiles) {
+        const tb = measureTileBounds(t.g);
+        tileBounds.push(tb);
+        if (!tb.empty) {
+          if (t.ox + tb.minX < minX) minX = t.ox + tb.minX;
+          if (t.ox + tb.maxX > maxX) maxX = t.ox + tb.maxX;
+          if (t.oy + tb.minY < minY) minY = t.oy + tb.minY;
+          if (t.oy + tb.maxY > maxY) maxY = t.oy + tb.maxY;
+          if (tb.minZ < minZ) minZ = tb.minZ;
+          if (tb.maxZ > maxZ) maxZ = tb.maxZ;
+        }
+      }
+      return {
+        tileBounds,
+        minX,
+        maxX,
+        minY,
+        maxY,
+        minZ,
+        maxZ,
+        cx: maxX >= minX ? (minX + maxX + 1) * 0.5 : SW * 0.5,
+        cz: maxZ >= minZ ? (minZ + maxZ + 1) * 0.5 : SD * 0.5,
+      };
+    },
+  };
+}
+
+function measureOccupiedCenter(g) {
+  const gb = g.measureGlobalBounds();
+  return { cx: gb.cx / SCALE, cz: gb.cz / SCALE };
 }
 
 function buildRecessedArchedWindow(g, opts) {
@@ -282,8 +490,8 @@ function buildRecessedArchedWindow(g, opts) {
       x: isSide ? paneP : centerU,
       y: paneY,
       z: isSide ? centerU : paneP,
-      w: +((halfW * 2 - 1) * VS).toFixed(4),
-      h: +((straightH + archR * 0.6) * VS).toFixed(4),
+      w: +((halfW * 2 - 1) * LAYOUT_UNIT_M).toFixed(4),
+      h: +((straightH + archR * 0.6) * LAYOUT_UNIT_M).toFixed(4),
       yaw: isSide ? Math.PI / 2 : 0,
       tint: tint || 0xa9cfe0,
     });
@@ -472,8 +680,8 @@ function buildCornerTower(g, x0, x1, z0, z1, paneRecords, bannerRecords, sideTag
       x: cx,
       y: 112,
       z: bz,
-      w: +(11 * VS).toFixed(4),
-      h: +(26 * VS).toFixed(4),
+      w: +(11 * LAYOUT_UNIT_M).toFixed(4),
+      h: +(26 * LAYOUT_UNIT_M).toFixed(4),
       tint: sideTag === 'west' ? 0x1e4d7b : 0x8f2828,
     });
   }
@@ -554,7 +762,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const isLod1 = lodLevel >= 1;
 
-  const g = grid(W, H, D, VS);
+  const g = makeTiledScaledGrid(!isLod1);
   const paneRecords = [];
   const bannerRecords = [];
 
@@ -878,8 +1086,8 @@ export function build(idOrCtx = {}, maybeCtx) {
         x: bx,
         y: PLATE - 14,
         z: bz,
-        w: +(10 * VS).toFixed(4),
-        h: +(24 * VS).toFixed(4),
+        w: +(10 * LAYOUT_UNIT_M).toFixed(4),
+        h: +(24 * LAYOUT_UNIT_M).toFixed(4),
         tint: 0xb88628,
       });
     }
@@ -897,8 +1105,8 @@ export function build(idOrCtx = {}, maybeCtx) {
         x: dx,
         y: roofStartY + 11,
         z: zPlane + outDir * 1.5,
-        w: +(7 * VS).toFixed(4),
-        h: +(9 * VS).toFixed(4),
+        w: +(7 * LAYOUT_UNIT_M).toFixed(4),
+        h: +(9 * LAYOUT_UNIT_M).toFixed(4),
         yaw: 0,
         tint: 0xb6d8ea,
       });
@@ -945,13 +1153,15 @@ export function build(idOrCtx = {}, maybeCtx) {
     g.box(lx - 2, PLATE - 16, MID_Z - 2, lx + 2, PLATE - 14, MID_Z + 2, PALETTE.lamp, 'emissive_lamp');
   }
 
-  ctx.inspectGrid?.(g, 'root');
+  ctx.inspectGrid?.(g.tiles[0].g, 'root');
 
-  const { cx: occX, cz: occZ } = measureOccupiedCenter(g);
+  const globalBounds = g.measureGlobalBounds();
+  const occX = globalBounds.cx / SCALE;
+  const occZ = globalBounds.cz / SCALE;
   const toLocal = (gx, gy, gz) => [
-    +((gx - occX) * VS).toFixed(4),
-    +((gy - GRADE) * VS).toFixed(4),
-    +((gz - occZ) * VS).toFixed(4),
+    +((gx - occX) * LAYOUT_UNIT_M).toFixed(4),
+    +((gy - GRADE) * LAYOUT_UNIT_M).toFixed(4),
+    +((gz - occZ) * LAYOUT_UNIT_M).toFixed(4),
   ];
 
   const glassPanes = isLod1
@@ -990,22 +1200,70 @@ export function build(idOrCtx = {}, maybeCtx) {
   const foundationMeta = Object.freeze({
     minY: MIN_Y,
     gradeCells: GRADE,
-    gradeMeters: +(GRADE * VS).toFixed(5),
+    gradeMeters: +(GRADE * LAYOUT_UNIT_M).toFixed(5),
     skirtStyle: 'twin_arch_canal_piers_and_cutwater_beak',
     recessedCanalWaterway: true,
   });
 
-  const handle = finish(resolvedId, g, { ...ctx, lodLevel, lodStep: isLod1 ? 2 : 1 }, {
+  const finishOpts = { ...ctx, lodLevel, lodStep: isLod1 ? 2 : 1 };
+  const extraMeta = {
     interiorMode: 'procedural',
     interiorMeta,
     facadePlan,
     shellSpec,
     foundationMeta,
+    fluidContainer,
+    fluidSource,
     glassPanes,
     clothParts,
     waterLayout,
     groundOffsetY: 0,
-  });
+  };
+
+  let handle = null;
+  const mergedBuffers = [];
+  let bMinX = Infinity;
+  let bMinY = Infinity;
+  let bMinZ = Infinity;
+  let bMaxX = -Infinity;
+  let bMaxY = -Infinity;
+  let bMaxZ = -Infinity;
+
+  for (let ti = 0; ti < g.tiles.length; ti++) {
+    const t = g.tiles[ti];
+    const tb = globalBounds.tileBounds[ti];
+    if (tb.empty) continue;
+    const subHandle = finish(resolvedId, t.g, finishOpts, handle ? {} : extraMeta);
+    if (!handle) handle = subHandle;
+    const dx = (t.ox + (tb.minX + tb.maxX + 1) * 0.5 - globalBounds.cx) * VS;
+    const dy = (t.oy + tb.minY - globalBounds.minY) * VS;
+    const dz = ((tb.minZ + tb.maxZ + 1) * 0.5 - globalBounds.cz) * VS;
+    for (const buf of subHandle.object3D.buffers ?? []) {
+      const pos = buf.positions;
+      for (let i = 0; i < pos.length; i += 3) {
+        const vx = pos[i] + dx;
+        const vy = pos[i + 1] + dy;
+        const vz = pos[i + 2] + dz;
+        pos[i] = vx;
+        pos[i + 1] = vy;
+        pos[i + 2] = vz;
+        if (vx < bMinX) bMinX = vx;
+        if (vx > bMaxX) bMaxX = vx;
+        if (vy < bMinY) bMinY = vy;
+        if (vy > bMaxY) bMaxY = vy;
+        if (vz < bMinZ) bMinZ = vz;
+        if (vz > bMaxZ) bMaxZ = vz;
+      }
+      mergedBuffers.push(buf);
+    }
+  }
+
+  handle.object3D.buffers = mergedBuffers;
+  handle.bounds = {
+    min: { x: +bMinX.toFixed(5), y: +bMinY.toFixed(5), z: +bMinZ.toFixed(5) },
+    max: { x: +bMaxX.toFixed(5), y: +bMaxY.toFixed(5), z: +bMaxZ.toFixed(5) },
+  };
+  handle.object3D.bounds = handle.bounds;
 
   return shiftHandleY(handle, MIN_Y);
 }
