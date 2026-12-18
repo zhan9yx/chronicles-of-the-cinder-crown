@@ -378,3 +378,69 @@ fn normalize_phase(day_phase01: f32) -> f32 {
         rem
     }
 }
+
+/// Append-only 304A personality helpers for rumor skepticism, gossip propensity,
+/// and memory retention scaling.
+impl PersonalityProfile {
+    /// Returns a normalized skepticism factor in `0.0..=1.0` used to resist
+    /// low-confidence secondhand rumors.
+    pub fn rumor_skepticism(&self) -> f64 {
+        let clamped = self.clamped();
+        let raw = (clamped.intelligence as f64) * 0.65 + (1.0 - clamped.sociability as f64) * 0.35;
+        raw.clamp(0.0, 1.0)
+    }
+
+    /// Returns a normalized propensity in `0.0..=1.0` for relaying rumors
+    /// during actor contact.
+    pub fn gossip_propensity(&self) -> f64 {
+        let clamped = self.clamped();
+        let raw = (clamped.sociability as f64) * 0.70 + (clamped.curiosity as f64) * 0.30;
+        raw.clamp(0.0, 1.0)
+    }
+
+    /// Returns a memory retention multiplier in `0.5..=1.0` scaling how slowly
+    /// witnessed events decay for this actor.
+    pub fn memory_retention_factor(&self) -> f64 {
+        let clamped = self.clamped();
+        (0.5 + 0.5 * (clamped.intelligence as f64)).clamp(0.5, 1.0)
+    }
+}
+
+/// World-scoped NPC personality and habit binding (304A append-only extension).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NpcPersonalityRecord {
+    pub world: String,
+    pub actor_id: String,
+    #[serde(default)]
+    pub profile: PersonalityProfile,
+    #[serde(default)]
+    pub habits: HabitFlags,
+    #[serde(default)]
+    pub trait_tags: Vec<String>,
+}
+
+impl NpcPersonalityRecord {
+    /// Constructs a new world-scoped NPC personality record with clamped axes.
+    pub fn new(
+        world: impl Into<String>,
+        actor_id: impl Into<String>,
+        profile: PersonalityProfile,
+        habits: HabitFlags,
+    ) -> Self {
+        Self {
+            world: world.into(),
+            actor_id: actor_id.into(),
+            profile: profile.clamped(),
+            habits,
+            trait_tags: Vec::new(),
+        }
+    }
+
+    /// Appends a unique non-empty trait tag.
+    pub fn push_trait_tag(&mut self, tag: &str) {
+        let trimmed = tag.trim();
+        if !trimmed.is_empty() && !self.trait_tags.iter().any(|existing| existing == trimmed) {
+            self.trait_tags.push(trimmed.to_string());
+        }
+    }
+}

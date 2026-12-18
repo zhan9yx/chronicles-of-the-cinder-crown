@@ -1,0 +1,112 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/session_frame.gd" id="1_session_frame"]
+[ext_resource type="Script" path="res://scripts/play_controls.gd" id="2_play_controls"]
+
+[node name="LaunchMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="SessionFrame" type="Node" parent="."]
+script = ExtResource("1_session_frame")
+
+[node name="PlayControls" type="Node" parent="."]
+script = ExtResource("2_play_controls")
+
+[node name="CenterContainer" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="MenuPanel" type="PanelContainer" parent="CenterContainer"]
+custom_minimum_size = Vector2(460, 520)
+layout_mode = 2
+
+[node name="RootLayout" type="VBoxContainer" parent="CenterContainer/MenuPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleLabel" type="Label" parent="CenterContainer/MenuPanel/RootLayout"]
+layout_mode = 2
+text = "Chronicles of the Cinder Crown"
+horizontal_alignment = 1
+
+[node name="MainActions" type="VBoxContainer" parent="CenterContainer/MenuPanel/RootLayout"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="NewGameButton" type="Button" parent="CenterContainer/MenuPanel/RootLayout/MainActions"]
+layout_mode = 2
+text = "New Game"
+
+[node name="LoadGameButton" type="Button" parent="CenterContainer/MenuPanel/RootLayout/MainActions"]
+layout_mode = 2
+text = "Load Game"
+
+[node name="CharacterSelectButton" type="Button" parent="CenterContainer/MenuPanel/RootLayout/MainActions"]
+layout_mode = 2
+text = "Character Select"
+
+[node name="SettingsButton" type="Button" parent="CenterContainer/MenuPanel/RootLayout/MainActions"]
+layout_mode = 2
+text = "Settings"
+
+[node name="ExitButton" type="Button" parent="CenterContainer/MenuPanel/RootLayout/MainActions"]
+layout_mode = 2
+text = "Exit"
+
+[node name="SettingsPanel" type="VBoxContainer" parent="CenterContainer/MenuPanel/RootLayout"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="SettingsHeader" type="Label" parent="CenterContainer/MenuPanel/RootLayout/SettingsPanel"]
+layout_mode = 2
+text = "Settings (RTX 30 Desktop Baseline)"
+
+[node name="QualityTierRow" type="HBoxContainer" parent="CenterContainer/MenuPanel/RootLayout/SettingsPanel"]
+layout_mode = 2
+
+[node name="QualityTierLabel" type="Label" parent="CenterContainer/MenuPanel/RootLayout/SettingsPanel/QualityTierRow"]
+layout_mode = 2
+text = "Quality Tier"
+
+[node name="QualityTierOption" type="OptionButton" parent="CenterContainer/MenuPanel/RootLayout/SettingsPanel/QualityTierRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+selected = 2
+item_count = 4
+popup/item_0/text = "Low"
+popup/item_0/id = 0
+popup/item_1/text = "Medium"
+popup/item_1/id = 1
+popup/item_2/text = "High"
+popup/item_2/id = 2
+popup/item_3/text = "Ultra"
+popup/item_3/id = 3
+
+[node name="MultiplayerToggle" type="CheckButton" parent="CenterContainer/MenuPanel/RootLayout/SettingsPanel"]
+layout_mode = 2
+button_pressed = false
+text = "Multiplayer (Default Off)"
+
+[node name="LocalModelToggle" type="CheckButton" parent="CenterContainer/MenuPanel/RootLayout/SettingsPanel"]
+layout_mode = 2
+button_pressed = false
+text = "Local Model (Default Off)"
+
+[node name="ExperimentalToggle" type="CheckButton" parent="CenterContainer/MenuPanel/RootLayout/SettingsPanel"]
+layout_mode = 2
+button_pressed = false
+text = "Experimental Features (Default Off)"
+
+[node name="StatusLabel" type="Label" parent="CenterContainer/MenuPanel/RootLayout"]
+layout_mode = 2
+text = "Ready"
+horizontal_alignment = 1

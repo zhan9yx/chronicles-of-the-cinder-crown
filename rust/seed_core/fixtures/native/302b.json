@@ -1,0 +1,168 @@
+{
+  "baselineSha": "65783083a067b7a82284d7e97d939f4ccb3e4e38",
+  "module": "region_nav_302b",
+  "status": "recorded",
+  "version": 1,
+  "cases": [
+    {
+      "caseId": "dormant_zero_day_idempotency",
+      "input": {
+        "region_id": "ash_outpost",
+        "initial_tick": 50,
+        "ticks_per_day": 100
+      },
+      "expected": {
+        "zeroRestDaysApplied": 0,
+        "zeroAdvanceDaysApplied": 0,
+        "zeroUnregisteredAllocated": false,
+        "zeroUnregisteredDaysApplied": 0,
+        "stateUnchangedOnZero": true,
+        "multiAdvanceDaysApplied": 3,
+        "multiAdvanceCrossedBoundaries": [
+          1,
+          2,
+          3
+        ],
+        "finalDaysElapsed": 3
+      }
+    },
+    {
+      "caseId": "multi_region_boundary_preserving_advancement",
+      "input": {
+        "target_tick": 200,
+        "ticks_per_day": 100,
+        "ticks_per_economic_cycle": 50
+      },
+      "expected": {
+        "zeroAdvanceEventCount": 0,
+        "strictCalendarOrder": true,
+        "nearDayTicks": [
+          100,
+          200
+        ],
+        "farDayTicks": [
+          100,
+          200
+        ],
+        "nearEconTicks": [
+          50,
+          100,
+          150,
+          200
+        ],
+        "farEconTicks": [
+          50,
+          100,
+          150,
+          200
+        ],
+        "nearFineCount": 8,
+        "farFineCount": 0,
+        "farAggCount": 4,
+        "farDormantDaysElapsed": 2
+      }
+    },
+    {
+      "caseId": "single_identity_two_phase_migration_and_dual_wake",
+      "input": {
+        "entity_id": "caravan_01",
+        "regions": [
+          "region_west",
+          "region_east"
+        ]
+      },
+      "expected": {
+        "dualWakeIdempotent": true,
+        "eastDualWakeIdempotent": true,
+        "staleWatermarkError": "StaleWatermark",
+        "reserveOk": true,
+        "concurrentAttemptError": "AlreadyMigrating",
+        "occurrenceCountDuringReserve": 1,
+        "commitOk": true,
+        "occurrenceCountAfterCommit": 1,
+        "lockedBoundaryError": "BoundaryLocked",
+        "alreadyInDestError": "EntityAlreadyInDest",
+        "returnMigrationOk": true,
+        "finalOwner": "region_west",
+        "finalOccurrenceCount": 1
+      }
+    },
+    {
+      "caseId": "multi_layer_same_xz_separation",
+      "input": {
+        "start": "0,0,0",
+        "goal": "1,0,1",
+        "shared_xz": [
+          1,
+          0
+        ]
+      },
+      "expected": {
+        "stackedLayersAt10": [
+          0,
+          1
+        ],
+        "pathNodes": [
+          "0,0,0",
+          "1,0,0",
+          "2,0,0",
+          "2,0,1",
+          "1,0,1"
+        ],
+        "totalCost": 5.5
+      }
+    },
+    {
+      "caseId": "mid_transit_door_collapse_invalidation",
+      "input": {
+        "door_node": "1,0,0",
+        "collapse_rev": 5
+      },
+      "expected": {
+        "initialPath": [
+          "0,0,0",
+          "1,0,0",
+          "2,0,0"
+        ],
+        "invalidatedAfterCollapse": true,
+        "invalidatedNode": "1,0,0",
+        "newRevision": 5,
+        "reroutedPath": [
+          "0,0,0",
+          "1,1,0",
+          "2,0,0"
+        ],
+        "abortedWhenAllBlocked": true
+      }
+    },
+    {
+      "caseId": "frozen_bridge_melt_rerouting",
+      "input": {
+        "bridge_node": "1,0,0",
+        "melt_rev": 4
+      },
+      "expected": {
+        "walkerPathBeforeMelt": [
+          "0,0,0",
+          "1,0,0",
+          "2,0,0"
+        ],
+        "mediumAfterMelt": "Water",
+        "revisionAfterMelt": 4,
+        "walkerInvalidated": true,
+        "walkerReroutedPath": [
+          "0,0,0",
+          "1,2,0",
+          "2,0,0"
+        ],
+        "swimmerPathAfterMelt": [
+          "0,0,0",
+          "1,0,0",
+          "2,0,0"
+        ],
+        "swimmerBridgeRevision": 4
+      }
+    }
+  ],
+  "sha256": "1fec79f206f29cdcb480765c3a220198d8a9883a5f18961907604f454b4f33e6"
+}

@@ -5,14 +5,23 @@ function smooth(t) {
   return u*u*(3-2*u);
 }
 
+/** S8: HeavyStrike rearing paw-swipe is restricted to bear/heavy-paw predators (never horned/tusked ungulates). */
+export function isHeavyPawEligible(fit, dna) {
+  if (fit?.preset !== 'heavy') return false;
+  if (dna?.hasHorns === true) return false;
+  if (dna?.attackStyle !== undefined) return dna.attackStyle === 'bear_maul';
+  if (dna?.idle === 'graze') return false;
+  return true;
+}
+
 /** One absolute action clock. The caller controls looping and game effects.
  * Use the stance topology for limb selection and mirror local yaw and roll.
  */
 export function sampleHeavyStrike({fit,side,elapsed,dna,pose,joints}) {
   const {windup:w,strike:s,recovery:r}=dna;
-  if (!['L','R'].includes(side) || fit.preset!=='heavy' ||
+  if (!['L','R'].includes(side) || !isHeavyPawEligible(fit, dna) ||
       !['FL','FR','BL','BR'].every(id=>fit.contacts.some(c=>c.id===id))) {
-    throw TypeError('Expected a heavy stance and a lead side');
+    throw TypeError('Expected a heavy-paw stance and a lead side');
   }
   if (![w,s,r].every(t=>Number.isFinite(t) && t>0) || !Number.isFinite(elapsed) || elapsed<0) {
     throw RangeError('Invalid strike time');

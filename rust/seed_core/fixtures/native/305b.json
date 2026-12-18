@@ -1,0 +1,103 @@
+{
+  "baselineSha": "65783083a067b7a82284d7e97d939f4ccb3e4e38",
+  "module": "party_raid_seats_companion_305b",
+  "status": "recorded",
+  "version": 1,
+  "cases": [
+    {
+      "caseId": "raid_24_shared_seats_and_25th_rejected",
+      "input": {
+        "squad_count": 4,
+        "seats_per_squad": 6,
+        "attempted_members": 25
+      },
+      "expected": {
+        "occupied_seats": 24,
+        "vacant_seats": 0,
+        "player_count": 1,
+        "npc_count": 23,
+        "overflow_25th_ok": false,
+        "overflow_25th_error": "RaidFull"
+      }
+    },
+    {
+      "caseId": "lifecycle_invite_decline_consent_downed_injured_dead_leave",
+      "input": {
+        "member_id": "npc_lyra",
+        "squad_hint": 1
+      },
+      "expected": {
+        "declined_seat_released": true,
+        "consent_refused_error": "ConsentRefused",
+        "lyra_seat_index": 6,
+        "commander_before_downed": "npc_lyra",
+        "commander_after_downed": null,
+        "injured_after_revive": true,
+        "revive_dead_error": "InvalidTransition",
+        "left_seat_index": 6,
+        "remaining_occupied": 0
+      }
+    },
+    {
+      "caseId": "short_disconnect_hold_and_ttl_expiry_sweep",
+      "input": {
+        "hold_ttl": 60,
+        "disconnect_tick": 210,
+        "expires_at_tick": 270
+      },
+      "expected": {
+        "hold_a_expires": 270,
+        "hold_b_expires": 270,
+        "duplicate_recruit_during_hold_error": "MemberAlreadySeated",
+        "reconnected_a_seat": 0,
+        "reconnected_a_preserved_exact_seat": true,
+        "swept_before_expiry_count": 0,
+        "swept_at_expiry_member": "player_b",
+        "swept_at_expiry_seat": 1,
+        "swept_seat_matches_b": true,
+        "player_b_present_after_sweep": false
+      }
+    },
+    {
+      "caseId": "companion_single_world_resident_identity",
+      "input": {
+        "resident_id": "res_blacksmith_kain",
+        "return_region_id": "region_ash_harbor"
+      },
+      "expected": {
+        "duplicate_register_error": "DuplicateResidentId",
+        "unwilling_recruit_error": "ConsentRefused",
+        "bound_resident_id": "res_blacksmith_kain",
+        "bound_seat_index": 0,
+        "audit_bound_total_unique": 2,
+        "audit_bound_party_count": 1,
+        "audit_bound_duplicate_clones": 0,
+        "dismissed_health_state": "Injured",
+        "audit_returned_world_pool_count": 2,
+        "audit_returned_party_count": 0,
+        "audit_returned_duplicate_clones": 0
+      }
+    },
+    {
+      "caseId": "idempotent_raid_reward_double_settlement_zero_payout",
+      "input": {
+        "settlement_id": "boss_cinder_drake_01",
+        "reward_units": 1000,
+        "participants": 3
+      },
+      "expected": {
+        "first_was_duplicate": false,
+        "first_total_awarded": 1000,
+        "first_per_member_units": {
+          "player_lead": 334,
+          "npc_archer": 333,
+          "npc_shield": 333
+        },
+        "second_was_duplicate": true,
+        "second_total_awarded": 0,
+        "cumulative_awarded_units": 1000
+      }
+    }
+  ],
+  "sha256": "271b4daf7038185bef3416bc1ba719deb3c22e36d723de440b7fede9d8b07eea"
+}

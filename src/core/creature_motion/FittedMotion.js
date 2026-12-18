@@ -143,7 +143,8 @@ function gelPass({fit,joints,main,pose,actorWorld,clip,heightM,t,sampleGround}) 
   const m=bind[main.name], origin=point(base.at,m);
   const floor=sampleGround?.(origin.toArray());
   const normal=floor?.normal??up;
-  const cycle=sampleGelCycle({phase:fraction(t*(clip==='run'?1.8:clip==='idle'?.52:1)),heightM,
+  const rate=clip==='run'?1.8:clip==='attack_charge'?1.55:clip==='attack'?1.2:clip==='idle'?.52:1;
+  const cycle=sampleGelCycle({phase:fraction(t*rate),heightM,
     clip,contact:!!floor,normal});
   const inv=new Matrix4().fromArray(m).invert();
   const target=point(floor?.at??origin.toArray(),identity).add(new Vector3().fromArray(cycle.offsetM)).applyMatrix4(inv);
@@ -176,6 +177,7 @@ export function createFittedMotion({fit,nodes,bounds,variants,anchorAliases:init
   const legM=limb.chain.slice(1).reduce((s,k)=>s+Math.hypot(...xyz(joints[k].pivotLocal)),Math.hypot(...limb.at));
   const standing=fit.contacts.map(({id})=>({id,stance:true,weight:1}));
   const humanoid=fit.preset==='humanoid';
+  const biped=humanoid || fit.preset==='avian' || fit.preset==='digitigrade_biped';
   const defaultMuzzle=fit.anchors.find(a=>a.id==='muzzle')??null;
   const footContacts=fit.preset==='gel'?emptyList:fit.contacts;
   const contactById=new Map(footContacts.map(c=>[c.id,c]));
@@ -273,12 +275,16 @@ export function createFittedMotion({fit,nodes,bounds,variants,anchorAliases:init
           }
         }
       } else {
-        const heavy=fit.preset==='heavy' && ['attack','attack_claw_l','attack_claw_r'].includes(clip);
+        // S8: Only heavy-paw predators (bear_maul, non-grazing, non-horned) may trigger HeavyStrike.
+        const allowHeavyPaw=fit.preset==='heavy' &&
+          (dna?.attackStyle ? dna.attackStyle==='bear_maul' : dna?.idle!=='graze') &&
+          !dna?.hasHorns;
+        const heavy=allowHeavyPaw && ['attack','attack_claw_l','attack_claw_r'].includes(clip);
         const browse=clip==='graze' && anchor && variants?.browseAt;
-        const planted=humanoid && (clip==='attack' || Object.hasOwn(variantNames,clip));
+        const planted=biped && (clip==='attack' || Object.hasOwn(variantNames,clip));
         let feet=resting.has(clip)||planted||(clip==='sleep' && variants?.hearing)?standing:null;
         if (moving.has(clip)) {
-          const step=humanoid?sampleBipedSwing({fit,phase,speedMps,legM,strideM,occupiedHands:safeParams.occupiedHands}):
+          const step=biped?sampleBipedSwing({fit,phase,speedMps,legM,strideM,occupiedHands:safeParams.occupiedHands}):
             sampleGait({fit,phase,speedMps,strideM,legM,clip,lead:safeParams.lead});
           for (const [key,angles] of Object.entries(step.pose.rotation)) {
             if (joints[key]) pose.rotation[key]=angles;
@@ -286,9 +292,10 @@ export function createFittedMotion({fit,nodes,bounds,variants,anchorAliases:init
           if (variants?.handAction) {
             // Integrated props follow the forearm. A free-running arm curl
             // would fold them through the head or the opposite shoulder.
+            // S2: Keep forearm elbow flexion strictly negative (<= 0).
             const swing=Math.sin(phase*2*Math.PI);
             pose.rotation.arm_R_upper=[-.15+.08*swing,0,.13];
-            pose.rotation.arm_R_lower=[.16-.05*swing,0,0];
+            pose.rotation.arm_R_lower=[-.24-.08*Math.abs(swing),0,0];
             if (variants.shield) {
               pose.rotation.arm_L_upper=[-.18-.07*swing,0,-.1];
               pose.rotation.arm_L_lower=[-.08,0,0];

@@ -1,0 +1,109 @@
+{
+  "baselineSha": "65783083a067b7a82284d7e97d939f4ccb3e4e38",
+  "module": "production_dining_profession_303a",
+  "status": "recorded",
+  "version": 1,
+  "legacyDefects": [
+    {
+      "sourceFile": "src/extensions/life/DiningSessionCoordinator.js",
+      "defectId": "LEGACY-DINING-COLD-RELOAD-DUAL-INDEX-CLEAR",
+      "description": "Legacy JS DiningSessionCoordinator.restore() cleared _receiptsByCommandId and _receiptsByServingId instead of persisting and restoring both indices atomically, enabling cold-reload duplicate feast replays and cross-load conflicting servings.",
+      "fixedIn": "rust/seed_core/src/dining.rs"
+    }
+  ],
+  "cases": [
+    {
+      "caseId": "production_7_field_receipt_and_atomic_deduction",
+      "input": {
+        "jobId": "job_smelt_001",
+        "tick": 420
+      },
+      "expected": {
+        "ok": true,
+        "receiptFieldKeys": [
+          "event_id",
+          "job_id",
+          "share_id",
+          "source_id",
+          "completed_tick",
+          "output_qty",
+          "waste_qty"
+        ],
+        "receipt": {
+          "event_id": "evt_prod_job_smelt_001_actor_smith_01_420",
+          "job_id": "job_smelt_001",
+          "share_id": "share_forge_001",
+          "source_id": "src_forge_station_a",
+          "completed_tick": 420,
+          "output_qty": 2,
+          "waste_qty": 1
+        },
+        "remainingOreQty": 2,
+        "remainingFuelQty": 2,
+        "remainingToolDurability": 45
+      }
+    },
+    {
+      "caseId": "production_guards_and_full_rollback",
+      "input": {
+        "checkedErrors": [
+          "FreeRecipeRejected",
+          "ConflictingSourceForSameId",
+          "InsufficientFuel",
+          "RollbackTriggered"
+        ]
+      },
+      "expected": {
+        "freeRecipeError": "FreeRecipeRejected",
+        "conflictLotError": "ConflictingSourceForSameId",
+        "conflictLedgerError": "ConflictingSourceForSameId",
+        "insufficientFuelError": "InsufficientFuel",
+        "rollbackTriggeredError": "RollbackTriggered",
+        "rbLotsUnchangedOre": 5,
+        "rbLotsUnchangedFuel": 4,
+        "rbToolUnchangedDurability": 50
+      }
+    },
+    {
+      "caseId": "dining_dual_index_cold_reload_and_cross_load_conflict",
+      "input": {
+        "commandId": "cmd_feast_01",
+        "servingId": "srv_feast_01",
+        "shares": 3
+      },
+      "expected": {
+        "servedOk": true,
+        "consume0Ok": true,
+        "snapshotRoundTripParity": true,
+        "dupCmdAfterReloadError": "DuplicateCommandId",
+        "dupShareAfterReloadError": "ShareAlreadyConsumed",
+        "crossConflictCmdError": "CrossLoadConflict",
+        "crossConflictSrvError": "CrossLoadConflict",
+        "tamperedImportError": "CrossLoadConflict",
+        "consume1AfterReloadOk": true
+      }
+    },
+    {
+      "caseId": "profession_switch_gate_and_monotonic_high_water_xp",
+      "input": {
+        "ownerId": "player_aria",
+        "initialBlacksmithXp": 450,
+        "addedCookXp": 200,
+        "staleReloadXp": 100
+      },
+      "expected": {
+        "notInSafeZoneError": "NotInSafeZone",
+        "activeProductionError": "ActiveProductionInProgress",
+        "notEligibleError": "NotEligible",
+        "passportTokenMismatchError": "PassportTokenMismatch",
+        "primaryUnchangedAfterRejects": "blacksmith",
+        "validSwitchOk": true,
+        "primaryAfterValidSwitch": "cook",
+        "highWaterAfterSwitch": 450,
+        "highWaterAfterCookXp": 650,
+        "highWaterAfterStaleReload": 650
+      }
+    }
+  ],
+  "sha256": "3cad6692c269a0c17b0296f509cd85ecdcd5316b23e9db540f998b781e95bbc9"
+}

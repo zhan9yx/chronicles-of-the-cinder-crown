@@ -1,0 +1,14 @@
+{
+  "seat": "303B",
+  "baseline_sha": "65783083a067b7a82284d7e97d939f4ccb3e4e38",
+  "status": "COMPLETED_AND_CROSS_REVIEWED",
+  "file_count": 6,
+  "files": [
+    "rust/seed_core/src/economy.rs",
+    "rust/seed_core/src/market.rs",
+    "rust/seed_core/src/logistics.rs",
+    "rust/seed_core/tests/wp_303b.rs",
+    "tests/seed-303b.test.js",
+    "rust/seed_core/fixtures/native/303b.json"
+  ]
+}

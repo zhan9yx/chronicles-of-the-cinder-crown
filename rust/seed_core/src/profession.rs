@@ -1,6 +1,6 @@
 //! Profession catalog, dual/multi-profession rosters, deterministic replayable
-//! XP progression, resident/employee queries, and cross-save high-water passport
-//! merging.
+//! XP progression, resident/employee queries, gated profession switching, and
+//! cross-save high-water passport merging.
 
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -17,6 +17,23 @@ pub enum ProfessionError {
     UnknownProfession(String),
     #[error("profession '{0}' is already set as primary profession")]
     AlreadyPrimary(String),
+    #[error("profession switch rejected: actor must be in a safe zone")]
+    NotInSafeZone,
+    #[error("profession switch rejected: active production job in progress")]
+    ActiveProductionInProgress,
+    #[error("profession switch rejected: actor is not eligible for '{0}'")]
+    NotEligible(String),
+    #[error("profession switch rejected: passport token mismatch")]
+    PassportTokenMismatch,
+}
+
+/// Precondition gate required by [`ProfessionRoster::switch_profession_checked`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProfessionSwitchGate {
+    pub in_safe_zone: bool,
+    pub has_active_production: bool,
+    pub eligible: bool,
+    pub passport_token: String,
 }
 
 /// Broad classification of a profession or title.
@@ -254,6 +271,10 @@ pub struct ProfessionRoster {
     pub active_secondary_professions: Vec<String>,
     #[serde(default)]
     pub progress: BTreeMap<String, ProfessionProgress>,
+    #[serde(default)]
+    pub passport_token: String,
+    #[serde(default)]
+    pub high_water_xp: u64,
 }
 
 impl ProfessionRoster {
@@ -264,6 +285,34 @@ impl ProfessionRoster {
             primary_profession: None,
             active_secondary_professions: Vec::new(),
             progress: BTreeMap::new(),
+            passport_token: String::new(),
+            high_water_xp: 0,
+        }
+    }
+
+    /// Bind or update the authoritative passport token used by [`Self::switch_profession_checked`].
+    pub fn set_passport_token(&mut self, token: impl Into<String>) {
+        self.passport_token = token.into();
+    }
+
+    /// Return the sum of XP currently recorded across all professions in `progress`.
+    pub fn total_xp(&self) -> u64 {
+        self.progress
+            .values()
+            .fold(0u64, |acc, prog| acc.saturating_add(prog.xp))
+    }
+
+    /// Return the cumulative XP high-water mark, guaranteed monotonically non-decreasing
+    /// across profession switches and reloads.
+    pub fn high_water_xp(&self) -> u64 {
+        self.high_water_xp.max(self.total_xp())
+    }
+
+    /// Refresh `high_water_xp` so it never decreases below `self.total_xp()`.
+    fn refresh_high_water_xp(&mut self) {
+        let current_total = self.total_xp();
+        if current_total > self.high_water_xp {
+            self.high_water_xp = current_total;
         }
     }
 
@@ -285,7 +334,75 @@ impl ProfessionRoster {
         self.progress
             .entry(profession_id.to_string())
             .or_insert_with(|| ProfessionProgress::new(profession_id));
+        self.refresh_high_water_xp();
         Ok(())
+    }
+
+    /// Strictly gated primary profession switch (Seat 303A).
+    ///
+    /// Requires:
+    /// - `gate.in_safe_zone == true`
+    /// - `gate.has_active_production == false`
+    /// - `gate.eligible == true`
+    /// - exact non-empty `gate.passport_token == self.passport_token`
+    /// - `target_profession_id` exists in `catalog`
+    ///
+    /// Rejects without mutating `self` if any precondition fails. Preserves all
+    /// prior profession XP and guarantees `high_water_xp` is monotonically non-decreasing.
+    pub fn switch_profession_checked(
+        &mut self,
+        catalog: &ProfessionCatalog,
+        target_profession_id: &str,
+        gate: &ProfessionSwitchGate,
+    ) -> Result<(), ProfessionError> {
+        if !gate.in_safe_zone {
+            return Err(ProfessionError::NotInSafeZone);
+        }
+        if gate.has_active_production {
+            return Err(ProfessionError::ActiveProductionInProgress);
+        }
+        if !gate.eligible {
+            return Err(ProfessionError::NotEligible(
+                target_profession_id.to_string(),
+            ));
+        }
+        if self.passport_token.trim().is_empty() || gate.passport_token != self.passport_token {
+            return Err(ProfessionError::PassportTokenMismatch);
+        }
+        if catalog.get(target_profession_id).is_none() {
+            return Err(ProfessionError::UnknownProfession(
+                target_profession_id.to_string(),
+            ));
+        }
+
+        let prev_high_water = self.high_water_xp();
+        self.active_secondary_professions
+            .retain(|id| id != target_profession_id);
+        self.primary_profession = Some(target_profession_id.to_string());
+        self.progress
+            .entry(target_profession_id.to_string())
+            .or_insert_with(|| ProfessionProgress::new(target_profession_id));
+        self.high_water_xp = prev_high_water.max(self.total_xp());
+        Ok(())
+    }
+
+    /// Reload a snapshot into `self` while enforcing strictly monotonically
+    /// non-decreasing cumulative `high_water_xp` and per-profession high-water progress.
+    pub fn reload_preserving_high_water(&mut self, reloaded: &ProfessionRoster) {
+        let prev_high_water = self.high_water_xp();
+        let merged = merge_passports_high_water(&[self.clone(), reloaded.clone()]);
+        self.primary_profession = reloaded
+            .primary_profession
+            .clone()
+            .or(merged.primary_profession);
+        self.active_secondary_professions = merged.active_secondary_professions;
+        self.progress = merged.progress;
+        if !reloaded.passport_token.trim().is_empty() {
+            self.passport_token = reloaded.passport_token.clone();
+        }
+        self.high_water_xp = prev_high_water
+            .max(reloaded.high_water_xp())
+            .max(self.total_xp());
     }
 
     /// Add an active secondary profession (concurrently usable with primary).
@@ -314,6 +431,7 @@ impl ProfessionRoster {
         self.progress
             .entry(profession_id.to_string())
             .or_insert_with(|| ProfessionProgress::new(profession_id));
+        self.refresh_high_water_xp();
         Ok(())
     }
 
@@ -339,6 +457,7 @@ impl ProfessionRoster {
         self.progress
             .entry(new_id.to_string())
             .or_insert_with(|| ProfessionProgress::new(new_id));
+        self.refresh_high_water_xp();
         Ok(())
     }
 
@@ -351,7 +470,7 @@ impl ProfessionRoster {
     }
 
     /// Deterministically accumulate replayable XP for a profession and update
-    /// its rank monotonically based on `xp_per_rank`.
+    /// its rank and cumulative `high_water_xp` monotonically based on `xp_per_rank`.
     pub fn add_xp(
         &mut self,
         profession_id: &str,
@@ -361,18 +480,23 @@ impl ProfessionRoster {
         if profession_id.trim().is_empty() {
             return Err(ProfessionError::EmptyProfessionId);
         }
-        let entry = self
-            .progress
-            .entry(profession_id.to_string())
-            .or_insert_with(|| ProfessionProgress::new(profession_id));
-        entry.xp = entry.xp.saturating_add(delta_xp);
-        if xp_per_rank > 0 {
-            let computed_rank = u32::try_from(entry.xp / xp_per_rank).unwrap_or(u32::MAX);
-            if computed_rank > entry.rank {
-                entry.rank = computed_rank;
+        {
+            let entry = self
+                .progress
+                .entry(profession_id.to_string())
+                .or_insert_with(|| ProfessionProgress::new(profession_id));
+            entry.xp = entry.xp.saturating_add(delta_xp);
+            if xp_per_rank > 0 {
+                let computed_rank = u32::try_from(entry.xp / xp_per_rank).unwrap_or(u32::MAX);
+                if computed_rank > entry.rank {
+                    entry.rank = computed_rank;
+                }
             }
         }
-        Ok(entry)
+        self.refresh_high_water_xp();
+        self.progress
+            .get(profession_id)
+            .ok_or_else(|| ProfessionError::UnknownProfession(profession_id.to_string()))
     }
 
     /// Record a mastery flag for `profession_id` in deterministic sorted order.
@@ -462,7 +586,8 @@ impl ProfessionRoster {
 /// For every `profession_id` present in any passport:
 /// - `rank` is the maximum across all passports;
 /// - `xp` is the maximum across all passports;
-/// - `mastery_flags` is the deduplicated sorted union across all passports.
+/// - `mastery_flags` is the deduplicated sorted union across all passports;
+/// - `high_water_xp` is the maximum across all passports and merged cumulative XP.
 ///
 /// Never falls back to returning `passports[0]`.
 pub fn merge_passports_high_water(passports: &[ProfessionRoster]) -> ProfessionRoster {
@@ -476,12 +601,20 @@ pub fn merge_passports_high_water(passports: &[ProfessionRoster]) -> ProfessionR
         .map(|p| p.owner_id.clone())
         .unwrap_or_default();
 
+    let passport_token = passports
+        .iter()
+        .find(|p| !p.passport_token.trim().is_empty())
+        .map(|p| p.passport_token.clone())
+        .unwrap_or_default();
+
     let mut merged_progress: BTreeMap<String, ProfessionProgress> = BTreeMap::new();
     let mut flag_sets: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut secondary_union: BTreeSet<String> = BTreeSet::new();
     let mut primary_candidates: BTreeSet<String> = BTreeSet::new();
+    let mut max_high_water_xp: u64 = 0;
 
     for passport in passports {
+        max_high_water_xp = max_high_water_xp.max(passport.high_water_xp());
         if let Some(primary) = &passport.primary_profession {
             if !primary.trim().is_empty() {
                 primary_candidates.insert(primary.clone());
@@ -517,6 +650,11 @@ pub fn merge_passports_high_water(passports: &[ProfessionRoster]) -> ProfessionR
         }
     }
 
+    let merged_total_xp = merged_progress
+        .values()
+        .fold(0u64, |acc, prog| acc.saturating_add(prog.xp));
+    let high_water_xp = max_high_water_xp.max(merged_total_xp);
+
     let primary_profession = primary_candidates
         .into_iter()
         .max_by(|a, b| {
@@ -540,6 +678,8 @@ pub fn merge_passports_high_water(passports: &[ProfessionRoster]) -> ProfessionR
         primary_profession,
         active_secondary_professions: secondary_union.into_iter().collect(),
         progress: merged_progress,
+        passport_token,
+        high_water_xp,
     }
 }
 

@@ -577,7 +577,7 @@ function classify(joint, index) {
     isDuplicate: false,
     baseLimits: null,
     tuck: fold === 0 ? 0.48 : 0,
-    rest: [0.82, -0.15, -2.48, 0.2][fold],
+    rest: [0.62, -0.15, -0.68, 0.16][fold],
     stroke: [0.58, 0.24, 0.24, 0.18][fold],
     main: false,
     front: !/_B[RL]/i.test(key),
@@ -589,11 +589,12 @@ function classify(joint, index) {
   };
 }
 
-function idlePose(joint, role, idle, pulse, beat, share) {
+function idlePose(joint, role, idle, pulse, beat, share, activePreen = false) {
   const r = joint.rotation;
-  if ((role === 'head' || role === 'neck') && idle === 'preen') {
-    r.y += pulse * 0.86 * share;
-    r.z += pulse * 0.36 * share;
+  if ((role === 'head' || role === 'neck') && idle === 'preen' && !activePreen) {
+    // Subtle idle head tilt only; full wing-lift preening runs only on explicit preen clip.
+    r.y += pulse * 0.14 * share;
+    r.z += pulse * 0.06 * share;
   }
   if (role === 'head') {
     switch (idle) {
@@ -607,6 +608,62 @@ function idlePose(joint, role, idle, pulse, beat, share) {
   if (idle === 'graze' && role === 'neck') r.x += 0.28 * pulse;
   if (idle === 'coil' && (role === 'tail' || role === 'segment')) r.y += 0.24 * pulse;
   if (idle === 'guard' && role === 'ear') r.z += 0.17 * pulse;
+}
+
+function applyPreenPose(bone, elapsed, beat) {
+  const { joint, role, side, fold, share } = bone;
+  const r = joint.rotation;
+  const cycleU = ((elapsed % 2.4) + 2.4) % 2.4 / 2.4;
+  const liftEnv = cycleU < 0.20 ? smooth(cycleU / 0.20) : cycleU > 0.84 ? 1 - smooth((cycleU - 0.84) / 0.16) : 1;
+  const reachEnv = cycleU < 0.18 ? 0 : cycleU < 0.34 ? smooth((cycleU - 0.18) / 0.16) : cycleU > 0.80 ? 1 - smooth((cycleU - 0.80) / 0.16) : 1;
+  const peckEnv = cycleU < 0.26 || cycleU > 0.78 ? 0 : Math.min(1, smooth((cycleU - 0.26) / 0.08) * (1 - smooth((cycleU - 0.70) / 0.08)));
+  const tremor = sin(4 * beat);
+  if (role === 'wing') {
+    if (side < 0) {
+      // Unilateral left wing lift & slight spread (>= 15 deg), distinct from idle and bilateral fan.
+      const liftZ = [0.46, 0.34, 0.40, 0.18][fold] ?? 0.34;
+      const tremorAmp = [0.05, 0.07, 0.09, 0.11][fold] ?? 0.07;
+      r.z += side * (liftZ * liftEnv + tremorAmp * tremor * reachEnv);
+      if (fold === 0) {
+        r.y += side * (-0.22 * liftEnv);
+        r.x += 0.12 * liftEnv;
+      }
+    } else {
+      // Opposite wing remains folded with only minimal counter-balance.
+      if (fold === 0) r.z += side * (0.03 * liftEnv);
+    }
+  } else if (role === 'head' || role === 'neck') {
+    // Neck/head dip & reach-back toward the lifted left wing (>= 20 deg).
+    r.x += 0.44 * reachEnv * share;
+    r.y += -0.78 * reachEnv * share;
+    r.z += 0.26 * reachEnv * share;
+  } else if (joint.name === 'jaw' || joint.name === 'beak_lower') {
+    // Gentle beak micro-peck (>= 6 deg).
+    r.x += (0.12 + 0.16 * Math.abs(tremor)) * Math.max(peckEnv, 0.55 * reachEnv);
+  }
+}
+
+function inferWingBind(profile, dna, handle, joints) {
+  const explicit = profile?.wingBind ?? dna?.wingBind ?? handle.motionProfile?.wingBind;
+  if (explicit === 'folded' || explicit === 'spread') return explicit;
+  const wings = joints.filter((b) => b.role === 'wing');
+  if (wings.length === 0) return 'spread';
+  const heightM = Math.max(0.05, Number(handle.bounds?.max?.y ?? 1) - Number(handle.bounds?.min?.y ?? 0));
+  let maxDistalSpan = 0;
+  for (const side of [-1, 1]) {
+    let sumX = 0;
+    let hasDistal = false;
+    for (const b of wings) {
+      if (b.side !== side || b.fold === 0) continue;
+      const px = b.joint.pivotLocal?.x ?? 0;
+      if (Number.isFinite(px)) {
+        sumX += px;
+        hasDistal = true;
+      }
+    }
+    if (hasDistal) maxDistalSpan = Math.max(maxDistalSpan, Math.abs(sumX));
+  }
+  return maxDistalSpan < 0.25 * heightM ? 'folded' : 'spread';
 }
 
 function clearPlain(obj) {
@@ -928,6 +985,27 @@ export class CreatureMotionDriver {
       b.sweepShare = (b.segment + 1) / (total || 1);
       j.limits ??= jointLimits(j.name, j.main);
       b.baseLimits = j.limits;
+    }
+    this._hasLegs = this.joints.some((b) => b.role === 'leg');
+    this._loadedBones = new Set();
+    for (const b of this.joints) {
+      if (b.role !== 'leg') continue;
+      let cur = handle.joints[b.joint.parentId];
+      while (cur && cur.name !== 'root') {
+        this._loadedBones.add(cur.name);
+        cur = handle.joints[cur.parentId];
+      }
+    }
+    this.wingBind = inferWingBind(this._profile, this.dna, handle, this.joints);
+    const wingRest = this.wingBind === 'folded' ? [0.06, 0.0, -0.22, 0.04] : [0.62, -0.15, -0.68, 0.16];
+    const wingTuck = this.wingBind === 'folded' ? 0.08 : 0.48;
+    const wingStroke = this.wingBind === 'folded' ? [0.68, 0.30, 0.28, 0.20] : [0.58, 0.24, 0.24, 0.18];
+    for (const b of this.joints) {
+      if (b.role === 'wing') {
+        b.tuck = b.fold === 0 ? wingTuck : 0;
+        b.rest = wingRest[b.fold] ?? wingRest[0];
+        b.stroke = wingStroke[b.fold] ?? wingStroke[0];
+      }
     }
     this.phase = phaseFor(instanceId);
     this.instanceId = instanceId;
@@ -2451,7 +2529,7 @@ export class CreatureMotionDriver {
       entryId: baseBindingFields.entryId ?? null,
       archetype: this.dna.archetype,
       rigArchetype,
-      preset: motionFit?.preset ?? null,
+      preset: this._profile?.anatomicalPreset ?? this.dna?.anatomicalPreset ?? motionFit?.preset ?? null,
       fitted: Boolean(handle.fitted),
       special: baseBindingFields.special ?? null,
       availableActions: availList ?? emptyArray,
@@ -3743,8 +3821,12 @@ export class CreatureMotionDriver {
         clip = isSafeKey(safeParams.baseClip) ? safeParams.baseClip : (entry?.baseClip ?? 'idle');
         basic = clip === 'attack';
       } else if (cat === 'conditional') {
-        const preset = this.handle.motionFit?.preset ?? null;
-        if ((requested === 'crouch' || requested === 'sit' || requested === 'lie_down') && this.handle.fitted && preset === 'humanoid') {
+        const preset = this._profile?.anatomicalPreset ?? this.dna?.anatomicalPreset ?? this.handle.motionFit?.preset ?? null;
+        const isAvianCreature = preset === 'avian' || this.dna.archetype === 'avian' || this.dna.archetype === 'avian_winged' || this.handle.archetype === 'avian';
+        if (requested === 'crouch' && isAvianCreature) {
+          clipRejected.push(Object.freeze({ id: null, key: requested, solver: 'posture_cycle', reason: 'unsupported_archetype', fallback: 'idle' }));
+          clip = 'idle';
+        } else if ((requested === 'crouch' || requested === 'sit' || requested === 'lie_down') && this.handle.fitted && preset === 'humanoid') {
           clip = requested;
         } else if ((requested === 'trot' || requested === 'gallop') && this.handle.fitted && preset === 'ungulate') {
           clip = requested;
@@ -3873,7 +3955,14 @@ export class CreatureMotionDriver {
         : effectiveParams;
     this.base(baseTime, heavy || windup ? 'idle' : clip === 'attack' ? 'attack' : baseClip, baseParams, true);
 
-    const motion = travelling ? 1 : 0.18;
+    const groundedIdle =
+      !travelling &&
+      (clip === 'idle' || clip === 'preen' || clip === 'graze' || clip === 'guard' || clip === 'forage') &&
+      this._hasLegs &&
+      type !== 'floating_ethereal' &&
+      type !== 'aquatic' &&
+      type !== 'serpentine';
+    const motion = travelling ? 1 : groundedIdle ? 0 : 0.18;
     const wave = sin(beat) * motion;
     for (let i = 0; i < this.joints.length; i += 1) {
       const bone = this.joints[i];
@@ -3892,8 +3981,10 @@ export class CreatureMotionDriver {
       }
       if (bone.main) {
         if (!isFixedRoot) {
-          p.y += d.breath * breath;
-          p.x += d.lateral * wave;
+          if (!groundedIdle) {
+            p.y += d.breath * breath;
+            p.x += d.lateral * wave;
+          }
           if (type === 'floating_ethereal') p.y += 0.09 * sin(beat);
           if (type === 'colossal_boss') p.y += 0.065 * motion * (1 - Math.abs(cos(beat)));
         }
@@ -3904,6 +3995,13 @@ export class CreatureMotionDriver {
       if (bone.body) {
         r.z += d.sway * wave * bone.share;
         r.y += (bone.rear ? -1 : 1) * d.counter * wave * bone.share;
+        if (groundedIdle) {
+          if (!bone.rear && !bone.main && !this._loadedBones.has(joint.name)) {
+            r.x += 0.028 * breath;
+          } else if (bone.rear || this._loadedBones.has(joint.name)) {
+            r.x = r.y = r.z = 0;
+          }
+        }
         if (clip === 'attack') r.x += (-0.29 * this.action.load + 0.16 * this.action.force) * bone.share;
       }
       if (bone.limb && type === 'crustacean_arachnid') {
@@ -3917,15 +4015,15 @@ export class CreatureMotionDriver {
         r.y += d.sway * motion * bend * (type === 'serpentine' ? 1.85 : 1);
         if (type === 'aquatic') r.z += 0.075 * bend;
       }
-      if ((!hearing && clip === 'idle') || clip === 'preen') {
-        idlePose(joint, role, clip === 'preen' ? 'preen' : d.idle, pulse, beat, bone.share);
+      if (!hearing && clip === 'idle') {
+        idlePose(joint, role, d.idle, pulse, beat, bone.share, false);
       }
       if (!(variants?.coffer && clip === 'attack_bite')) this.action.apply(bone);
+      if (clip === 'preen') applyPreenPose(bone, elapsed, beat);
       if (hearing) applyHearing(bone, hearing);
       if (hand) applyHandAction(bone, this.action, shield);
-      // A fused lower leg cannot flatten an ankle. On a level stance leave
-      // the pelvis in bind and shift breathing/rotation to the free trunk.
-      if (bone.main && bone.rear && variants?.handAction && !this.handle.fitted && (hand || clip === 'idle')) {
+      // Keep grounded pelvis planted in bind on idle/preen and fused-ankle stances.
+      if (bone.main && bone.rear && ((groundedIdle) || (variants?.handAction && !this.handle.fitted && (hand || clip === 'idle')))) {
         Object.assign(p, joint.pivotLocal);
         r.x = r.y = r.z = 0;
       }

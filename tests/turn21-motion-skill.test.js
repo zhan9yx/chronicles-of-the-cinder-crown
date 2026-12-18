@@ -830,7 +830,8 @@ test('Extracted frog exemplar parses cleanly, verifies override/family refs, and
   assert.ok(settleChanged.includes('torso') && settleChanged.includes('leg_BL_upper'));
   assertRootUnchanged(f0, rootPos);
 
-  // Legacy target [0, 0.09, 0.145] exceeds the rigid head->muzzle sphere by ~4.58 mm and must
+  // Legacy target [0, 0.09, 0.145] exceeds the rigid head->muzzle sphere by ~8.72 mm on the
+  // W300 S1 grounded idle pose (pelvis no longer carries breath p.y; was ~4.58 mm pre-S1) and must
   // be rejected under the strict default 1 mm tolerance (never relaxed to 3 cm).
   f0.clearOverlays();
   f0.animate(1.0, 'idle');
@@ -838,7 +839,7 @@ test('Extracted frog exemplar parses cleanly, verifies override/family refs, and
   const headPos = new Vector3().setFromMatrixPosition({ elements: f0.motionState.worldByBone.head });
   const radius = new Vector3(...muzzle.at).length();
   const excessM = headPos.distanceTo(new Vector3(0, 0.09, 0.145)) - radius;
-  assert.ok(excessM > 0.004 && excessM < 0.0055, `expected ~4.58 mm rigid sphere excess, got ${(excessM * 1000).toFixed(3)} mm`);
+  assert.ok(excessM > 0.008 && excessM < 0.0095, `expected ~8.72 mm rigid sphere excess, got ${(excessM * 1000).toFixed(3)} mm`);
 
   f0.animate(1.0, 'idle', {
     overlays: [{ key: 'peck', phase: 'hold', u: 0.5, weight: 1, targetLocal: [0, 0.09, 0.145], reachable: true }],

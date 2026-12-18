@@ -115,6 +115,8 @@ pub trait ResidentPartyPort {
 pub struct RaidRoster {
     seats: Vec<SeatState>,
     settlements: BTreeMap<String, SettlementReceipt>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    commander_seat_idx: Option<usize>,
 }
 
 impl Default for RaidRoster {
@@ -128,6 +130,7 @@ impl RaidRoster {
         Self {
             seats: vec![SeatState::Empty; MAX_RAID_SEATS],
             settlements: BTreeMap::new(),
+            commander_seat_idx: None,
         }
     }
 
@@ -259,7 +262,7 @@ impl RaidRoster {
         if member_id.trim().is_empty() {
             return Err(PartyError::EmptyIdentifier { field: "member_id" });
         }
-        for seat in &mut self.seats {
+        for (seat_idx, seat) in self.seats.iter_mut().enumerate() {
             if let SeatState::Occupied {
                 member_id: seated_id,
                 disconnected_until_tick,
@@ -268,6 +271,9 @@ impl RaidRoster {
             {
                 if seated_id == member_id {
                     *disconnected_until_tick = Some(now_tick.saturating_add(grace_ticks.max(1)));
+                    if self.commander_seat_idx == Some(seat_idx) {
+                        self.commander_seat_idx = None;
+                    }
                     return Ok(());
                 }
             }
@@ -297,6 +303,9 @@ impl RaidRoster {
                     };
                     if now_tick >= deadline {
                         *seat = SeatState::Empty;
+                        if self.commander_seat_idx == Some(seat_idx) {
+                            self.commander_seat_idx = None;
+                        }
                         return Err(PartyError::DisconnectGraceExpired {
                             member_id: member_id.to_string(),
                             expired_tick: deadline,
@@ -329,6 +338,9 @@ impl RaidRoster {
             };
             if expired {
                 *seat = SeatState::Empty;
+                if self.commander_seat_idx == Some(seat_idx) {
+                    self.commander_seat_idx = None;
+                }
                 released.push(seat_idx);
             }
         }
@@ -445,6 +457,9 @@ impl RaidRoster {
             if let Some(slot) = self.seats.get_mut(seat_idx) {
                 *slot = SeatState::Empty;
             }
+            if self.commander_seat_idx == Some(seat_idx) {
+                self.commander_seat_idx = None;
+            }
             return Ok(seat_idx);
         }
         Err(PartyError::MemberNotFound(member_id.to_string()))
@@ -456,6 +471,65 @@ impl RaidRoster {
 
     pub fn state_json(&self) -> Result<String, serde_json::Error> {
         serde_json::to_string(self)
+    }
+
+    /// Map a global seat index (`0..24`) to `(team_idx, slot_in_team)`.
+    pub fn squad_of_seat(seat_idx: usize) -> Option<(usize, usize)> {
+        if seat_idx >= MAX_RAID_SEATS {
+            return None;
+        }
+        Some((seat_idx / MAX_SEATS_PER_TEAM, seat_idx % MAX_SEATS_PER_TEAM))
+    }
+
+    /// Returns `true` when all 24 seats are either occupied or reserved.
+    pub fn is_full(&self) -> bool {
+        self.empty_count() == 0
+    }
+
+    /// Authorize a raid commander strictly from a real, active (non-disconnected) seat.
+    pub fn assign_commander(&mut self, member_id: &str) -> Result<usize, PartyError> {
+        if member_id.trim().is_empty() {
+            return Err(PartyError::EmptyIdentifier { field: "member_id" });
+        }
+        for (seat_idx, seat) in self.seats.iter().enumerate() {
+            if let SeatState::Occupied {
+                member_id: seated_id,
+                disconnected_until_tick: None,
+                ..
+            } = seat
+            {
+                if seated_id == member_id {
+                    self.commander_seat_idx = Some(seat_idx);
+                    return Ok(seat_idx);
+                }
+            }
+        }
+        Err(PartyError::MemberNotFound(member_id.to_string()))
+    }
+
+    /// Returns the currently authorized commander's seat index if still occupied and connected.
+    pub fn commander_seat(&self) -> Option<usize> {
+        let idx = self.commander_seat_idx?;
+        match self.seats.get(idx) {
+            Some(SeatState::Occupied {
+                disconnected_until_tick: None,
+                ..
+            }) => Some(idx),
+            _ => None,
+        }
+    }
+
+    /// Returns the currently authorized commander's member identifier if still seated and connected.
+    pub fn commander_id(&self) -> Option<&str> {
+        let idx = self.commander_seat()?;
+        match self.seats.get(idx) {
+            Some(SeatState::Occupied {
+                member_id,
+                disconnected_until_tick: None,
+                ..
+            }) => Some(member_id.as_str()),
+            _ => None,
+        }
     }
 
     fn find_holder_or_member_seat(&self, id: &str) -> Option<usize> {

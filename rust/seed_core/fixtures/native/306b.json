@@ -1,0 +1,94 @@
+{
+  "baselineSha": "65783083a067b7a82284d7e97d939f4ccb3e4e38",
+  "module": "factions_warfront_campaign_306b",
+  "status": "recorded",
+  "version": 1,
+  "cases": [
+    {
+      "caseId": "diplomacy_civil_war_truce_hysteresis_and_peace_supply_recovery",
+      "input": {
+        "polity_id": "polity_iron_crown",
+        "war_enter": 700,
+        "war_exit": 400
+      },
+      "expected": {
+        "invalid_band_rejected": true,
+        "entered_war": "War",
+        "war_hysteresis_no_chatter": "War",
+        "entered_truce_on_exhaustion": "Truce",
+        "truce_hysteresis_no_chatter": "Truce",
+        "entered_civil_war_on_split": "CivilWar",
+        "civil_war_hysteresis_no_chatter": "CivilWar",
+        "exited_civil_war_to_truce": "Truce",
+        "entered_peace": "Peace",
+        "peace_supply_recovered": 120,
+        "peace_disruption_decayed": true
+      }
+    },
+    {
+      "caseId": "plan_front_starvation_retreat_hold_hysteresis_and_border_order",
+      "input": {
+        "region_id": "region_ash_pass",
+        "initial_total_pop": 200
+      },
+      "expected": {
+        "retreat_triggered": true,
+        "retreat_first_order_kind": "SettleCaravanSupply",
+        "retreat_second_order_kind": "StarvationRetreat",
+        "retreat_garrison_after": 60,
+        "retreat_refugee_after": 90,
+        "retreat_total_conserved": 200,
+        "hold_triggered_retreat": false,
+        "hold_order_kind": "HoldLine",
+        "march_order_count": 2,
+        "march_order_independent_equal": true
+      }
+    },
+    {
+      "caseId": "conserved_pools_and_double_march_same_tile_settles_once",
+      "input": {
+        "cycle_id": 12,
+        "tile_id": "tile_bridge_east",
+        "initial_total": 175
+      },
+      "expected": {
+        "first_settled": true,
+        "first_was_duplicate": false,
+        "second_settled": false,
+        "second_was_duplicate": true,
+        "second_applied_casualties": 0,
+        "second_applied_refugees": 0,
+        "final_pools": {
+          "garrison": 70,
+          "caravan": 50,
+          "refugee": 47,
+          "casualty": 8
+        },
+        "total_conserved": 175,
+        "unique_settled_marches": 1
+      }
+    },
+    {
+      "caseId": "dormant_cross_region_zero_duplicate_capture_and_private_public_split",
+      "input": {
+        "campaign_id": "camp_cinder_01",
+        "cycle_id": 5,
+        "contributor_id": "player_warden"
+      },
+      "expected": {
+        "pass1_newly_annexed": 2,
+        "pass1_duplicates_skipped": 0,
+        "pass1_private_credits": 650,
+        "pass2_after_wake_newly_annexed": 0,
+        "pass2_after_wake_duplicates_skipped": 2,
+        "pass2_after_wake_private_credits": 0,
+        "public_owner_dormant_keep": "polity_ember_league",
+        "public_owner_border_gate": "polity_ember_league",
+        "private_credit_player_warden": 650,
+        "private_public_leak_count": 0,
+        "delta_op_count": 2
+      }
+    }
+  ],
+  "sha256": "f82831ecbf5b8a02a621d762a9bda5e5798a71df199b80a23971e9d8a18f3296"
+}

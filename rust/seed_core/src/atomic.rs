@@ -127,6 +127,105 @@ impl AtomicPortKind {
     pub fn supports_items(&self) -> bool {
         self.is_visible() || self.is_stock()
     }
+
+    /// Returns true if this port is a `seat` or `rest` actor anchor.
+    pub fn is_seat_or_rest_anchor(&self) -> bool {
+        matches!(self, Self::Seat | Self::Rest)
+    }
+
+    /// Returns true if this port accepts placing or depositing items.
+    /// Matches `AtomicSpec.js` `portVerbs` containing `"place"` or `"deposit"`.
+    pub fn accepts_item_placement(&self) -> bool {
+        matches!(
+            self,
+            Self::Display
+                | Self::Surface
+                | Self::Cargo
+                | Self::Storage
+                | Self::Input
+                | Self::Fuel
+        )
+    }
+
+    /// Returns true if item placement is forbidden on this port kind.
+    /// Explicitly marks `seat` and `rest` anchors (and all non-placement ports) as `true`.
+    pub fn forbids_item_placement(&self) -> bool {
+        self.is_seat_or_rest_anchor() || !self.accepts_item_placement()
+    }
+
+    /// Returns true if items can be harvested, taken, or withdrawn from this port kind.
+    /// Matches `AtomicSpec.js` `portVerbs` containing `"take"`, `"withdraw"`, or `"gather"`.
+    pub fn supports_harvest(&self) -> bool {
+        matches!(
+            self,
+            Self::Display
+                | Self::Surface
+                | Self::Cargo
+                | Self::Storage
+                | Self::Input
+                | Self::Output
+                | Self::Fuel
+                | Self::Resource
+        )
+    }
+
+    /// Canonical interaction verbs per port kind, matching `AtomicSpec.js` `portVerbs`.
+    pub fn canonical_verbs(&self) -> &'static [&'static str] {
+        match self {
+            Self::Display => &["place", "take"],
+            Self::Surface => &["place", "take"],
+            Self::Cargo => &["place", "take"],
+            Self::Storage => &["open", "close", "deposit", "withdraw"],
+            Self::Input => &["deposit", "withdraw"],
+            Self::Output => &["withdraw"],
+            Self::Fuel => &["deposit", "withdraw"],
+            Self::Seat => &["sit", "leave"],
+            Self::Rest => &["rest", "leave"],
+            Self::Station => &["begin", "craft", "leave"],
+            Self::Counter => &["trade", "leave"],
+            Self::Text => &["read"],
+            Self::Light => &["light", "extinguish"],
+            Self::Control => &["activate", "reset"],
+            Self::Door => &["open", "close"],
+            Self::Water => &["draw", "fill"],
+            Self::Resource => &["gather"],
+            Self::Passenger => &["board", "leave"],
+            Self::Helm => &["pilot", "leave"],
+            Self::Clue => &["inspect"],
+            Self::Custom(_) => &[],
+        }
+    }
+
+    /// Returns true if `verb` is one of the canonical verbs for this port kind.
+    pub fn supports_verb(&self, verb: &str) -> bool {
+        self.canonical_verbs().contains(&verb)
+    }
+
+    /// Returns the canonical 20-class `(kind_str, verbs)` table matching `AtomicSpec.js`.
+    pub fn standard_port_verb_table() -> [(&'static str, &'static [&'static str]); 20] {
+        [
+            ("display", &["place", "take"]),
+            ("surface", &["place", "take"]),
+            ("cargo", &["place", "take"]),
+            ("storage", &["open", "close", "deposit", "withdraw"]),
+            ("input", &["deposit", "withdraw"]),
+            ("output", &["withdraw"]),
+            ("fuel", &["deposit", "withdraw"]),
+            ("seat", &["sit", "leave"]),
+            ("rest", &["rest", "leave"]),
+            ("station", &["begin", "craft", "leave"]),
+            ("counter", &["trade", "leave"]),
+            ("text", &["read"]),
+            ("light", &["light", "extinguish"]),
+            ("control", &["activate", "reset"]),
+            ("door", &["open", "close"]),
+            ("water", &["draw", "fill"]),
+            ("resource", &["gather"]),
+            ("passenger", &["board", "leave"]),
+            ("helm", &["pilot", "leave"]),
+            ("clue", &["inspect"]),
+        ]
+    }
 }
 
 /// Errors produced by atomic world registration, interaction, and lease operations.

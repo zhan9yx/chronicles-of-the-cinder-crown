@@ -1,5 +1,5 @@
 //! Deterministic procedural terrain height, biome classification, stepped megacity terraces,
-//! cross-canal bridges, and semantic voxel chunk generation.
+//! cross-canal bridges, semantic voxel chunk generation, and deterministic region boundary hooks.
 
 use crate::rng::SeedRng;
 use crate::voxel_field::{VoxelCell, VoxelField};
@@ -7,6 +7,9 @@ use serde::{Deserialize, Serialize};
 
 /// Canonical water surface elevation in voxel coordinates.
 pub const WATER_LEVEL_Y: i32 = 4;
+
+/// Default horizontal span (in voxels) of a single simulation region for boundary hooks.
+pub const DEFAULT_REGION_SPAN_VOXELS: i32 = 64;
 
 /// Semantic material IDs aligned with `material.rs` builtin defaults plus terrain surface classes.
 pub const MAT_STONE: u16 = 1;
@@ -31,6 +34,38 @@ pub enum BiomeKind {
     Riverbank,
     MegacityTerrace,
     Ashlands,
+}
+
+/// Canonical 2D region grid coordinate derived from world voxel coordinates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct RegionCoord {
+    pub rx: i32,
+    pub rz: i32,
+}
+
+impl RegionCoord {
+    /// Construct a new region coordinate `(rx, rz)`.
+    pub const fn new(rx: i32, rz: i32) -> Self {
+        Self { rx, rz }
+    }
+
+    /// Canonical deterministic string identifier for this region coordinate.
+    pub fn canonical_id(self) -> String {
+        format!("region_{}_{}", self.rx, self.rz)
+    }
+}
+
+/// Deterministic region boundary descriptor used to anchor cross-region scheduling
+/// and entity migration handoffs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RegionBoundaryHook {
+    pub region_id: String,
+    pub coord: RegionCoord,
+    pub neighbor_ids: Vec<String>,
+    pub region_seed: u64,
+    pub anchor_height_y: i32,
+    pub anchor_biome: BiomeKind,
+    pub boundary_revision: u64,
 }
 
 /// Deterministic procedural world generator preserving a stepped megacity terrace zone
@@ -195,6 +230,54 @@ impl WorldGen {
         field
     }
 
+    /// Map a world voxel coordinate `(wx, wz)` to its containing [`RegionCoord`]
+    /// for a given `region_span` (clamped to at least 1).
+    pub fn region_coord_for_voxel(&self, wx: i32, wz: i32, region_span: i32) -> RegionCoord {
+        let span = region_span.max(1);
+        RegionCoord::new(wx.div_euclid(span), wz.div_euclid(span))
+    }
+
+    /// Return `true` when `(wx, wz)` lies on the outer 1-voxel perimeter of its region cell.
+    pub fn is_on_region_boundary(&self, wx: i32, wz: i32, region_span: i32) -> bool {
+        let span = region_span.max(1);
+        let lx = wx.rem_euclid(span);
+        let lz = wz.rem_euclid(span);
+        lx == 0 || lx == span - 1 || lz == 0 || lz == span - 1
+    }
+
+    /// Deterministically derive a [`RegionBoundaryHook`] for region `(rx, rz)`,
+    /// including sorted cardinal neighbor IDs, a stable region seed, and center terrain anchor.
+    pub fn region_boundary_hook(&self, rx: i32, rz: i32, region_span: i32) -> RegionBoundaryHook {
+        let span = region_span.max(1);
+        let coord = RegionCoord::new(rx, rz);
+        let region_id = coord.canonical_id();
+
+        let mut neighbor_ids = vec![
+            RegionCoord::new(rx.saturating_sub(1), rz).canonical_id(),
+            RegionCoord::new(rx.saturating_add(1), rz).canonical_id(),
+            RegionCoord::new(rx, rz.saturating_sub(1)).canonical_id(),
+            RegionCoord::new(rx, rz.saturating_add(1)).canonical_id(),
+        ];
+        neighbor_ids.sort();
+        neighbor_ids.dedup();
+
+        let center_x = rx.saturating_mul(span).saturating_add(span / 2);
+        let center_z = rz.saturating_mul(span).saturating_add(span / 2);
+        let anchor_height_y = self.sample_height(center_x, center_z);
+        let anchor_biome = self.sample_biome(center_x, center_z);
+        let region_seed = mix_region_seed(self.world_seed, rx, rz);
+
+        RegionBoundaryHook {
+            region_id,
+            coord,
+            neighbor_ids,
+            region_seed,
+            anchor_height_y,
+            anchor_biome,
+            boundary_revision: 1,
+        }
+    }
+
     fn sample_wilderness_elevation(&self, wx: i32, wz: i32) -> i32 {
         let broad = self.lattice_noise("terrain_broad", wx, wz, 24);
         let detail = self.lattice_noise("terrain_detail", wx, wz, 8);
@@ -240,4 +323,14 @@ impl WorldGen {
         let mut rng = SeedRng::from_seed(self.world_seed).fork(tag, salt);
         f64::from(rng.next_f32())
     }
+}
+
+fn mix_region_seed(world_seed: u64, rx: i32, rz: i32) -> u64 {
+    let coord_bits = ((u64::from(rx as u32)) << 32) | u64::from(rz as u32);
+    let mut z = world_seed
+        .wrapping_add(coord_bits.wrapping_mul(0x9E37_79B9_7F4A_7C15))
+        .wrapping_add(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
 }

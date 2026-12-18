@@ -1,4 +1,6 @@
 /** Extra pose names are independent of the five legacy slots. Times are in seconds. */
+import { ATTACK_STYLES } from './CreatureMotionDNA.js';
+
 export const actionNames = Object.freeze({
   idle:'待机',walk:'行走',run:'奔跑',attack:'攻击',special:'特技',
   prowl:'潜行',swim:'游动',dive:'下潜',surface:'浮升',bank:'侧滚',takeoff:'起飞',fly_flap:'振翅',fly_glide:'滑翔',
@@ -56,9 +58,14 @@ const extended=new Set(['dive','surface','bank','roar','hit_flinch','stagger','s
 const smooth=v=>v<=0?0:v>=1?1:v*v*(3-2*v);
 const {sin,PI}=Math;
 
-// The legacy attack loops at the viewer's cadence. Explicit action time samples a single strike.
-const bites=new Set(['attack','attack_bite','attack_breach_slam','attack_charge']);
+// S6: attack_charge is excluded from bites; herbivores and humanoids do not bite-gape on generic attack/charge.
+const bites=new Set(['attack','attack_bite','attack_breach_slam']);
+const nonBitingStyles=new Set([
+  'antler_gore','horn_butt','hoof_kick','tusk_gore','beak_peck_spur',
+  'club_overhead','nimble_stab','shield_bash','slime_body_slam','tail_whip',
+]);
 const legacy={windup:.48,strike:.19,recovery:.59};
+
 export function jawAngle(key,t,max,rest,dna=legacy) {
   const {windup:w,strike:s,recovery:r}=dna;
   if(dna===legacy) t%=w+s+r;
@@ -69,53 +76,224 @@ export function jawAngle(key,t,max,rest,dna=legacy) {
   } else if(key==='attack_breath') {
     open=smooth(t/w)*(1-smooth((t-w-s)/r));
   } else if(bites.has(key)) {
+    if (key==='attack' && (
+      (dna.attackStyle && nonBitingStyles.has(dna.attackStyle)) ||
+      dna.idle==='graze' ||
+      dna.archetype==='biped'
+    )) return rest;
     const u=(t-w)/s,v=(t-w-s)/r;
     open=smooth(Math.max(0,t/w)**.7)*(1-smooth(Math.max(0,u)**1.9));
     if(v>0 && v<1) open+=.09*sin(PI*v)**2*(1-v);
-    if(key==='attack_charge') open*=.65;
   } else return rest;
   return rest+(max-rest)*open;
 }
 
+/** S6: Biped leg_L/leg_R are hind-support legs, never forepaws. */
+export function isFrontLimb(b, dna) {
+  const name = b?.joint?.name ?? '';
+  if (/_B[RL](?:_|$)/i.test(name)) return false;
+  if (b?.role === 'leg' && !/_F[RL](?:_|$)/i.test(name)) {
+    const arch = dna?.archetype;
+    if (arch === 'biped' || arch === 'avian_winged' || arch === 'avian') return false;
+  }
+  return Boolean(b?.front);
+}
+
+const FOLDED_WING_REST = [0.06, 0.0, -0.22, 0.04];
+
+function resolveDims(b, dna, dims) {
+  const h = dims?.heightM ?? dna?.heightM ??
+    (b?.joint?.pivotLocal?.y > 0.02 ? Math.max(0.12, b.joint.pivotLocal.y * 1.9) : 1.0);
+  const l = dims?.lengthM ?? dna?.lengthM ?? h;
+  return { heightM: Math.max(0.05, h), lengthM: Math.max(0.05, l) };
+}
+
+function applyAttackStyle(style, b, d, load, f, dims) {
+  const { joint, role, side: s } = b;
+  const r = joint.rotation, p = joint.position;
+  const body = b.main;
+  const neck = role === 'neck' || role === 'head';
+  const tail = role === 'tail' || role === 'segment';
+  const arm = role === 'arm';
+  const leg = role === 'leg';
+  const wing = role === 'wing';
+  const front = isFrontLimb(b, d);
+  const share = b.share ?? 1;
+  const H = dims.heightM;
+  const L = dims.lengthM;
+  const kin = ATTACK_STYLES[style] ?? ATTACK_STYLES.nimble_stab;
+
+  switch (style) {
+    case 'antler_gore':
+      if (body) { p.z += kin.lungeFrac * L * f - 0.09 * L * load; p.y -= 0.06 * H * load; r.x += 0.18 * load + 0.12 * f; r.y += -0.22 * load + 0.36 * f; }
+      if (b.body && !body) { r.x += 0.14 * load; r.y += -0.18 * load + 0.30 * f; }
+      if (neck) { r.x += (0.55 * load - 0.65 * f) * share; r.y += (-0.45 * load + 0.72 * f) * share; r.z += -0.24 * f * share; }
+      if (leg) { r.x += (front ? -0.26 * load + 0.18 * f : 0.18 * load - 0.22 * f); }
+      if (tail) { r.y += 0.38 * f; r.x += 0.22 * f; }
+      break;
+    case 'horn_butt':
+      if (body) { p.z += kin.lungeFrac * L * f - 0.10 * L * load; p.y -= kin.dropFrac * H * load; r.x += 0.26 * load + 0.22 * f; }
+      if (b.body && !body) { r.x += 0.22 * load + 0.16 * f; }
+      if (neck) { r.x += (0.68 * load + 0.20 * f) * share; }
+      if (leg) { r.x += (front ? -0.25 * load + 0.20 * f : 0.22 * load - 0.14 * f); }
+      if (tail) { r.x -= 0.25 * load; }
+      break;
+    case 'hoof_kick':
+      if (body) { p.z += -0.12 * L * load + kin.lungeFrac * L * f; p.y += 0.04 * H * f - 0.05 * H * load; r.x += 0.42 * load + 0.28 * f; }
+      if (neck) { r.x += (0.25 * load + 0.10 * f) * share; r.y += -0.30 * f * share; }
+      if (leg) { r.x += front ? (-0.18 * load) : (-0.38 * load + 0.88 * f); }
+      if (tail) { r.x += 0.45 * f; r.y += 0.35 * f; }
+      break;
+    case 'bear_maul':
+      if (body) { p.y += 0.12 * H * load - 0.04 * H * f; p.z += kin.lungeFrac * L * f - 0.08 * L * load; r.x += -0.52 * load + 0.35 * f; r.y += -0.42 * load + 0.64 * f; }
+      if (b.body && !body) { r.x += -0.24 * load + 0.20 * f; r.y += -0.28 * load + 0.42 * f; }
+      if (neck) { r.x += (-0.30 * load + 0.22 * f) * share; r.y += 0.28 * f * share; }
+      if ((arm || (leg && front))) {
+        if (b.lower && arm) r.x = Math.min(r.x, -0.35 * load - 0.18 * f);
+        else r.x += (s < 0 ? -0.95 * load + 0.75 * f : -0.35 * load + 0.22 * f);
+      }
+      if (tail) { r.y -= 0.25 * f; }
+      break;
+    case 'canid_lunge_bite':
+      if (body) { p.y -= kin.dropFrac * H * load; p.z += kin.lungeFrac * L * f - 0.10 * L * load; r.x += 0.18 * load - 0.24 * f; }
+      if (neck) { r.x += (-0.28 * load + 0.38 * f) * share; }
+      if (leg) { r.x += (front ? 0.32 * load - 0.58 * f : -0.36 * load + 0.48 * f); }
+      if (tail) { r.y += -0.35 * load + 0.50 * f; }
+      break;
+    case 'feline_pounce_rake':
+      if (body) { p.y += 0.28 * H * f - kin.dropFrac * H * load; p.z += kin.lungeFrac * L * f - 0.11 * L * load; r.x += 0.28 * load - 0.36 * f; }
+      if (neck) { r.x += (-0.22 * load + 0.12 * f) * share; }
+      if (leg) { r.x += (front ? -0.75 * load + 0.65 * f : 0.45 * load - 0.72 * f); }
+      if (tail) { r.y += 0.65 * load - 0.80 * f; r.x += 0.32 * f; }
+      break;
+    case 'tusk_gore':
+      if (body) { p.y -= kin.dropFrac * H * load; p.z += kin.lungeFrac * L * f - 0.08 * L * load; r.x += 0.28 * load - 0.22 * f; r.y += 0.32 * load - 0.54 * f; r.z += 0.22 * f; }
+      if (neck) { r.x += (0.58 * load - 0.64 * f) * share; r.y += (0.36 * load - 0.68 * f) * share; r.z += 0.30 * f * share; }
+      if (leg) { r.x += (front ? 0.28 * load - 0.42 * f : -0.22 * load + 0.34 * f); }
+      if (tail) { r.y -= 0.48 * f; }
+      break;
+    case 'beak_peck_spur':
+      if (body) { p.z += kin.lungeFrac * L * f - 0.06 * L * load; p.y -= kin.dropFrac * H * load; r.x += -0.14 * load + 0.32 * f; }
+      if (neck) { r.x += (-0.22 * load + 0.85 * f) * share; }
+      if (wing) { r.z += s * (0.45 * f); }
+      if (leg) { r.x += -0.35 * load + 0.40 * f; }
+      if (tail) { r.x -= 0.40 * f; }
+      break;
+    case 'raptor_talon_dive':
+      if (body) { p.y += 0.26 * H * load + 0.16 * H * f; p.z += kin.lungeFrac * L * f; r.x += 0.22 * load - 0.48 * f; }
+      if (neck) { r.x += (0.30 * load + 0.24 * f) * share; }
+      if (wing) { r.z += s * (0.85 * load - 0.90 * f); }
+      if (leg) { r.x += 0.25 * load - 0.88 * f; }
+      if (tail) { r.x += 0.52 * f; }
+      break;
+    case 'spider_fang_stab':
+      if (body) { p.y += 0.14 * H * load - kin.dropFrac * H * f; p.z += -0.09 * L * load + kin.lungeFrac * L * f; r.x += -0.48 * load + 0.56 * f; r.y += 0.55 * load - 0.62 * f; }
+      if (b.body && !body) { r.x += -0.32 * load + 0.40 * f; r.y += 0.35 * load - 0.42 * f; }
+      if (neck) { r.x += (-0.28 * load + 0.58 * f) * share; r.y += (0.30 * load - 0.38 * f) * share; }
+      if (leg) { r.x += (front ? -0.85 * load + 0.65 * f : 0.28 * load - 0.22 * f); r.z += s * (0.34 * load - 0.40 * f); }
+      if (tail) { r.x += -0.42 * load + 0.30 * f; r.y -= 0.45 * f; }
+      break;
+    case 'tongue_snap':
+      if (body) { p.y -= kin.dropFrac * H * load; p.z += 0.14 * L * f; r.x += -0.22 * load + 0.16 * f; }
+      if (neck) { r.x += (-0.45 * load + 0.52 * f) * share; }
+      if (leg) { r.x += (front ? -0.18 * load + 0.12 * f : 0.35 * load - 0.25 * f); }
+      break;
+    case 'slime_body_slam':
+      if (body) { p.y += 0.26 * H * f - kin.dropFrac * H * load; p.z += kin.lungeFrac * L * f; r.x += -0.40 * load + 0.62 * f; }
+      break;
+    case 'tail_whip':
+      if (body) { p.z += kin.lungeFrac * L * f; r.y += 0.58 * load - 0.82 * f; r.z += -0.18 * f; }
+      if (neck) { r.y += (-0.35 * load + 0.45 * f) * share; }
+      if (tail) { r.y += (0.95 * load - 1.35 * f) * (b.sweepShare ?? 1); }
+      break;
+    case 'club_overhead':
+      if (body) { p.y += 0.08 * H * load - kin.dropFrac * H * f; p.z += kin.lungeFrac * L * f - 0.06 * L * load; r.x += -0.45 * load + 0.62 * f; }
+      if (b.body && !body) { r.x += -0.32 * load + 0.48 * f; }
+      if (neck) { r.x += (-0.28 * load + 0.36 * f) * share; }
+      if (arm) {
+        if (b.lower) r.x = Math.min(r.x, -0.45 * load - 0.15 * f);
+        else r.x += -1.45 * load + 0.95 * f;
+      }
+      if (leg) { r.x += 0.18 * f; }
+      break;
+    case 'shield_bash':
+      if (body) { p.y -= kin.dropFrac * H * load; p.z += kin.lungeFrac * L * f - 0.05 * L * load; r.y += -0.48 * load + 0.58 * f; r.z -= 0.22 * f; }
+      if (b.body && !body) { r.y += -0.30 * load + 0.40 * f; }
+      if (neck) { r.x += (0.28 * load + 0.18 * f) * share; r.y += 0.25 * load - 0.30 * f; }
+      if (arm) {
+        if (b.lower) r.x = Math.min(r.x, -0.55 * (load + f));
+        else r.x += s < 0 ? (-0.72 * load - 0.45 * f) : (0.25 * load - 0.35 * f);
+      }
+      if (leg) { r.x += s < 0 ? -0.32 * f : 0.24 * f; }
+      break;
+    case 'nimble_stab':
+    default:
+      if (body) { p.y -= kin.dropFrac * H * load; p.z += kin.lungeFrac * L * f - 0.06 * L * load; r.y += 0.52 * load - 0.68 * f; r.x += 0.16 * f; }
+      if (b.body && !body) { r.y += 0.34 * load - 0.48 * f; }
+      if (neck) { r.y += (-0.25 * load + 0.30 * f) * share; }
+      if (arm) {
+        if (b.lower) r.x = Math.min(r.x, -0.42 * load - 0.12 * f);
+        else r.x += s > 0 ? (-0.40 * load - 0.85 * f) : (0.30 * load + 0.22 * f);
+      }
+      if (leg) { r.x += s > 0 ? -0.45 * f : 0.32 * f; }
+      break;
+  }
+}
+
 /** One mutable sampler per driver. Poses never move the world entity or adjudicate hits. */
 export class ActionPose {
-  sample(key,elapsed,beat,dna) {
+  sample(key,elapsed,beat,dna,dims=null) {
     this.key=key;
     this.elapsed=elapsed;
     this.beat=beat;
     this.dna=dna;
+    this.dims=dims;
     const hit=key==='attack'||key.startsWith('attack_');
     const t=elapsed-dna.windup;
     const strike=hit?smooth(t/dna.strike):0;
     this.load=hit?smooth(elapsed/dna.windup)*(1-strike):0;
     this.force=strike*(1-smooth((t-dna.strike)/dna.recovery));
     this.travel=key==='prowl'||key==='backstep';
+    this.chargeTravel=key==='attack_charge';
     const rise=smooth(elapsed/.85);
     this.air=key==='takeoff'?rise:key==='land'?1-rise:
       key==='fly_flap'||key==='fly_glide'||key==='fly'?1:key==='attack_wing_gust'?this.load+this.force:0;
     this.extended=hit||extended.has(key);
     this.gape=jawAngle(key,elapsed,1,0,dna);
-    return this.travel?'walk':this.extended?'idle':key;
+    // S6: attack_charge uses 'run' base so running legs swing >= 35 deg instead of freezing in 'idle'.
+    return this.chargeTravel?'run':this.travel?'walk':this.extended?'idle':key;
   }
 
-  apply(b) {
+  apply(b, dims=null) {
     const {key:k,elapsed:t,beat,dna:d,load,force:f,air}=this;
     const {joint,role,segment:i,side:s}=b,r=joint.rotation,p=joint.position;
     const body=b.main,neck=role==='neck'||role==='head';
-    if(role==='wing') {
+    const resolvedDims = resolveDims(b, d, dims ?? this.dims);
+    const H = resolvedDims.heightM;
+    const L = resolvedDims.lengthM;
+    const front = isFrontLimb(b, d);
+
+    // S4 & S5: Do not overwrite preen wing articulation; honor wingBind folded/spread limits.
+    if(role==='wing' && k!=='preen') {
       const j=b.fold,phase=beat-j*d.wingLag+s*d.wingAsymmetry;
       const power=k==='fly_glide'?.045:k==='fly'?1-d.glideRatio:k==='attack_wing_gust'?1.28:1;
       const flap=sin(phase)*power;
-      // Fold back in plan, then concertina the distal joints against the flank.
-      r.y=s*((1-air)*b.tuck+(j===0?.055*air:0));
-      r.z=s*((1-air)*b.rest+air*((j===0?.18:-.07)+b.stroke*flap)-f*.28);
+      const isFolded = d.wingBind === 'folded';
+      const restZ = isFolded
+        ? (FOLDED_WING_REST[j] ?? 0)
+        : (j === 2 ? Math.max(-0.72, Math.min(0.72, b.rest)) : b.rest);
+      const tuckY = isFolded ? (j === 0 ? 0.12 : 0) : b.tuck;
+      const openLift = isFolded && air > 0 ? (j === 0 ? 0.42 : j === 2 ? 0.55 : 0.20) : 0;
+      r.y=s*((1-air)*tuckY+(j===0?.055*air:0));
+      r.z=s*((1-air)*restZ+air*((j===0?.18:-.07)+openLift+b.stroke*flap)-f*.28);
       r.x=j===0?air*.08*Math.cos(phase):0;
     }
+
     if(role==='spine'||role==='segment'||role==='tail') {
       const wave=sin(beat-i*d.tailLag);
       const aquatic=d.archetype==='aquatic';
       if(aquatic) {
-        r.x+=(k==='swim'||k==='dive'||k==='run'?.42:.15)*wave*b.share;
+        r.x+=(k==='swim'||k==='dive'||k==='run'||this.chargeTravel?.42:.15)*wave*b.share;
         r.y=.022*wave;
         if(k==='dive') r.x+=body?.48:.035*b.share;
       } else if(role==='spine') r.y+=d.sway*wave;
@@ -127,45 +305,79 @@ export class ActionPose {
       r.x+=body?(-0.16*load+0.22*f):(0.14*load-0.20*f);
     }
     if(neck) r.x+=.024*sin(beat-i*d.crestLag);
+
+    // S2 & S6: Separate arm (strictly <= 0 elbow flexion) vs leg (bendSign), and use isFrontLimb.
     if(b.limb || role==='paw' || role==='hoof') {
       const step=sin(beat+joint.phase);
-      if(k==='walk'||k==='run'||this.travel) {
-        if(b.lower) r.x+=.23*Math.max(0,-step);
+      if(k==='walk'||k==='run'||this.travel||this.chargeTravel) {
+        if(b.lower) {
+          if(role==='arm') {
+            r.x = Math.min(r.x, -0.23 * Math.max(0, step));
+          } else {
+            const bendSign = b.bendSign ?? ((d.archetype === 'avian_winged' || d.archetype === 'avian') ? -1 : 1);
+            r.x += bendSign * 0.23 * Math.max(0, -step);
+          }
+        }
         if(b.end) r.x-=.16*step;
       }
-      if(air) r.x+=air*(b.lower?.75:-.44);
-      if(k==='attack_stomp') r.x+=b.front?-.74*load+.4*f:.14*load;
-      if(k==='attack_pounce') r.x+=(b.front?1:-1)*(.36*load-.76*f);
-      if((k==='attack_claw_l' && s<0 || k==='attack_claw_r' && s>0) && b.front) {
-        r.x+=-.88*load+.62*f;
-        r.y+=s*(.55*load-.86*f);
+      if(air && role!=='arm') r.x+=air*(b.lower?.75:-.44);
+      if(k==='attack_stomp') r.x+=front?-.74*load+.4*f:.14*load;
+      if(k==='attack_pounce') r.x+=(front?1:-1)*(.36*load-.76*f);
+      if((k==='attack_claw_l' && s<0 || k==='attack_claw_r' && s>0) && front) {
+        if (role === 'arm' && b.lower) {
+          r.x = Math.min(r.x, -0.45 * load - 0.15 * f);
+        } else {
+          r.x+=-.88*load+.62*f;
+          r.y+=s*(.55*load-.86*f);
+        }
       }
     }
+
+    // S7: Clade-differentiated 16-AttackStyle dispatch for primary attack.
+    if (k === 'attack' && d.attackStyle) {
+      applyAttackStyle(d.attackStyle, b, d, load, f, resolvedDims);
+    }
+
     if(role==='jaw' && this.extended) r.x=.018+((joint.limits?.rx[1]??.72)-.018)*this.gape;
     if(neck && (k==='roar'||k==='attack_breath')) r.x-=.32*b.share*(k==='roar'?sin(t*PI)**2:load+f);
-    if(neck && (k==='attack_bite'||k==='attack')) r.x+=(-.19*load+.24*f)*b.share;
+    if(neck && (k==='attack_bite'||(k==='attack' && !d.attackStyle))) r.x+=(-.19*load+.24*f)*b.share;
     if(!body) return;
-    if(k==='surface') {p.y+=.58*smooth(t);r.x-=.31*smooth(t);}
+
+    // S6: All body p.y / p.z offsets are dimensionless heightM / lengthM ratios.
+    const pivotY = joint.pivotLocal?.y ?? 0;
+    const pivotZ = joint.pivotLocal?.z ?? 0;
+    if(k==='surface') {p.y+=.48*H*smooth(t);r.x-=.31*smooth(t);}
     if(k==='bank') r.z+=.78*sin(beat*.5);
     if(k==='takeoff'||k==='land'||k==='fly_flap'||k==='fly_glide') {
-      p.y+=.52*air;
+      p.y+=.45*H*air;
       r.x-=.24*air*(1-air)*4;
     }
-    if(k==='prowl') {p.y-=.055;r.x+=.12;}
-    if(k==='backstep') p.z-=.09*(1-Math.cos(beat));
-    if(k==='attack_bite') p.z+=.24*f-.08*load;
-    if(k==='attack_charge') {p.z+=.52*f-.17*load;r.x+=.3*load+.18*f;}
-    if(k==='attack_pounce') {p.y+=.44*f-.11*load;p.z+=.35*f;}
-    if(k==='attack_breach_slam') {p.y+=1.8*load+.53*f;r.x+=-.83*load+.7*f;}
-    if(k==='attack_stomp') p.y+=.19*load-.045*f;
+    if(k==='prowl') {p.y-=Math.min(.055,.06*H);r.x+=.12;}
+    if(k==='backstep') p.z-=.09*L*(1-Math.cos(beat));
+    if(k==='attack_bite') p.z+=.24*L*f-.08*L*load;
+    if(k==='attack_charge') {p.z+=.42*L*f-.12*L*load;r.x+=.22*load+.14*f;}
+    if(k==='attack_pounce') {p.y+=.36*H*f-.10*H*load;p.z+=.32*L*f;}
+    if(k==='attack_breach_slam') {p.y+=.90*H*load+.42*H*f;r.x+=-.83*load+.7*f;}
+    if(k==='attack_stomp') p.y+=.16*H*load-.04*H*f;
     if(k==='attack_tail_sweep') r.y+=.38*load-.65*f;
     if(k==='attack_claw_l'||k==='attack_claw_r') r.z+=(k==='attack_claw_l'?-1:1)*(.32*load-.42*f);
     if(k==='attack_wing_gust'||k==='attack_breath') r.x+=-.21*load+.16*f;
     if(k==='hit_flinch') r.x-=.38*sin(Math.min(1,t/.36)*PI);
-    if(k==='stagger') {r.z+=.36*sin(9*t)*Math.exp(-2*t);p.z-=.2*sin(Math.min(1,t)*PI);}
+    if(k==='stagger') {r.z+=.36*sin(9*t)*Math.exp(-2*t);p.z-=.16*L*sin(Math.min(1,t)*PI);}
     if(k==='roar') r.x-=.14*sin(t*3)**2;
-    if(k==='sleep') {r.x+=.16;p.y-=.08+.012*sin(2*t);}
-    if(k==='death') {r.z+=1.42*smooth(t/.9);p.y-=.2*smooth(t/.9);}
+    if(k==='sleep') {r.x+=.16;p.y-=Math.min(.14*H,(.08+.012*sin(2*t))*H);}
+    if(k==='death') {r.z+=1.42*smooth(t/.9);p.y-=.18*H*smooth(t/.9);}
+
+    // S6 hard clamp: prevent ground clipping (>= -0.14 * H for attacks, >= -0.20 * H for sleep/death) and lunge overflow (<= 0.55 * L).
+    const isAttack = k === 'attack' || k.startsWith('attack_');
+    if (isAttack) {
+      if (p.y - pivotY < -0.14 * H) p.y = pivotY - 0.14 * H;
+      const dz = p.z - pivotZ;
+      if (Math.abs(dz) > 0.55 * L) p.z = pivotZ + Math.sign(dz) * 0.55 * L;
+    } else if (k === 'sleep' || k === 'death') {
+      if (p.y - pivotY < -0.20 * H) p.y = pivotY - 0.20 * H;
+    }
+
     if(d.archetype==='serpentine' && d.rooted===true && joint.pivotLocal) {
       p.x=joint.pivotLocal.x;p.y=joint.pivotLocal.y;p.z=joint.pivotLocal.z;
     }

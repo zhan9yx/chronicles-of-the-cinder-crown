@@ -413,9 +413,29 @@ export function rig(id,vs,archetype,ctx={},options={}){
     Object.assign(root,{assetId:id,craftTier:MASTER,rigSchema:schema,bounds,stats,userData:{hasBakedAO:true}});
     let disposed=false;
     const {pace,special}=profile;
-    const input=ctx.motionFit!==undefined ? ctx.motionFit : options.motionFit!==undefined ?
+    const rawInput=ctx.motionFit!==undefined ? ctx.motionFit : options.motionFit!==undefined ?
       options.motionFit : reviewedMotionFit(id,joints,step);
-    const motionFit=input===undefined?undefined:readMotionFit(input,joints);
+    const input=rawInput && typeof rawInput==='object' && traits?.bendSign!==undefined && rawInput.bendSign===undefined
+      ? {...rawInput,bendSign:traits.bendSign}
+      : rawInput;
+    const motionFit=input===undefined?undefined:readMotionFit(input,joints,{archetype:traits?.archetype??archetype,idle:traits?.idle});
+    const hasLegBones=nodes.some(n=>/^leg_/.test(n.name));
+    const loadedBones=new Set();
+    for(const n of nodes){
+      if(!/^leg_/.test(n.name)) continue;
+      let cur=joints[n.parentId];
+      while(cur && cur.name!=='root'){
+        loadedBones.add(cur.name);
+        cur=joints[cur.parentId];
+      }
+    }
+    const isNonGroundedArchetype=archetype==='slime_elemental' || archetype==='floating_ethereal' ||
+      archetype==='serpentine_aquatic' || archetype==='serpentine' || archetype==='wagon';
+    const effectivePreset=traits?.anatomicalPreset ?? motionFit?.preset ?? null;
+    const defaultLegBendSign=(traits?.bendSign===-1 || traits?.bendSign===1) ? traits.bendSign :
+      (motionFit?.bendSign===-1 || motionFit?.bendSign===1) ? motionFit.bendSign :
+      (effectivePreset==='avian' || effectivePreset==='digitigrade_biped' ||
+        archetype==='avian' || archetype==='winged_drake') ? -1 : 1;
     const anchorAliases=ctx.anchorAliases!==undefined?ctx.anchorAliases:options.anchorAliases;
     const fitted=createFittedMotion({fit:motionFit,nodes,bounds,variants,anchorAliases});
     const baseDNA=fitted && motionDNA({},archetype);
@@ -591,33 +611,81 @@ export function rig(id,vs,archetype,ctx={},options={}){
       // Fitted gel appendages are lobes of the membrane, not walking limbs.
       const stride=motionFit?.preset==='gel'?0:run?.63:clip==='walk'||clip==='scuttle'?.36:0;
       const beat=t*pace*speed,breath=Math.sin(2*t),attack=!defer && clip==='attack'?Math.pow((1-Math.cos(5*t))*.5,3):0;
+      const groundedIdle=!isNonGroundedArchetype && hasLegBones && stride===0 &&
+        (clip==='idle' || clip==='preen' || clip==='graze' || clip==='guard' || clip==='forage');
       for(let i=0;i<pose.length;i++){
         const n=pose[i],key=n.name,r=n.rotation,p=n.position,b=n.pivotLocal;
         p.x=b.x;p.y=b.y;p.z=b.z;r.x=0;r.y=0;r.z=0;
         const swing=Math.sin(beat+n.phase);
         if(n.main && archetype!=='wagon'){
-          p.y+=vs*(.5*breath+stride*Math.abs(swing)*2+ (clip==='fly'?5*Math.sin(4*t):0));
-          r.x=.018*breath-.16*attack;
+          if(!groundedIdle){
+            p.y+=vs*(.5*breath+stride*Math.abs(swing)*2+(clip==='fly'?5*Math.sin(4*t):0));
+            r.x=.018*breath-.16*attack;
+          }else{
+            r.x=-.16*attack;
+          }
           if(archetype==='slime_elemental'||archetype==='serpentine_aquatic'){
             r.y=stride*.25*Math.sin(beat);
             if(clip===special)r.z=.2*Math.sin(beat);
           }
           if(clip==='pulse')p.y+=vs*4*Math.sin(beat);
-        }else if(key.startsWith('leg_')||key.startsWith('arm_')){
-          r.x=stride*(key.endsWith('lower')?Math.max(0,-swing)*1.18:swing);
+        }else if(!n.main && (key==='torso'||key==='chest') && groundedIdle && !loadedBones.has(key)){
+          r.x=.025*breath;
+        }else if(key.startsWith('arm_')){
+          if(key.endsWith('lower')){
+            r.x=-stride*(.35+.55*Math.max(0,swing));
+            if(clip==='fly')r.x=-.35;
+          }else{
+            r.x=stride*swing;
+            if(clip==='scuttle')r.z=n.side*.3*Math.cos(beat+n.phase);
+            if(clip==='fly')r.x=.45;
+          }
+        }else if(key.startsWith('leg_')){
+          const bendSign=(/^leg_F[LR](?:_|$)/.test(key) && defaultLegBendSign===1)?-1:defaultLegBendSign;
+          r.x=stride*(key.endsWith('lower')?bendSign*Math.max(0,-swing)*1.18:swing);
           if(clip==='scuttle')r.z=n.side*.3*Math.cos(beat+n.phase);
-          if(clip==='fly')r.x=.7;
+          if(clip==='fly')r.x=key.endsWith('lower')?bendSign*.7:.7;
         }else if(key.startsWith('neck')||key==='head'){
-          r.x=(.036*breath+.25*attack+(clip==='graze'?.68+.07*Math.sin(3*t):0)+(params?.headLook?.pitch??0))*n.neckShare;
-          r.y=(.05*Math.sin(t*1.5)+(params?.headLook?.yaw??0))*n.neckShare;
-        }else if(key==='jaw')r.x=jawAngle(clip,t,n.limits.rx[1],.04+.04*breath);
-        else if(key.startsWith('ear'))r.z=n.side*(.15+.12*Math.sin(4*t+n.side));
+          if(clip==='preen'){
+            const cu=((t%2.4)+2.4)%2.4/2.4;
+            const reach=cu<.18?0:cu<.34?(cu-.18)/.16:cu>.8?1-(cu-.8)/.2:1;
+            r.x=(.44*reach+(params?.headLook?.pitch??0))*n.neckShare;
+            r.y=(-.78*reach+(params?.headLook?.yaw??0))*n.neckShare;
+            r.z=.26*reach*n.neckShare;
+          }else{
+            r.x=(.036*breath+.25*attack+(clip==='graze'?.68+.07*Math.sin(3*t):0)+(params?.headLook?.pitch??0))*n.neckShare;
+            r.y=(.05*Math.sin(t*1.5)+(params?.headLook?.yaw??0))*n.neckShare;
+          }
+        }else if(key==='jaw'){
+          if(clip==='preen'){
+            const cu=((t%2.4)+2.4)%2.4/2.4;
+            const reach=cu<.18?0:cu<.34?(cu-.18)/.16:cu>.8?1-(cu-.8)/.2:1;
+            r.x=(.12+.16*Math.abs(Math.sin(4*beat)))*reach;
+          }else{
+            r.x=jawAngle(clip,t,n.limits.rx[1],.04+.04*breath);
+          }
+        }else if(key.startsWith('ear'))r.z=n.side*(.15+.12*Math.sin(4*t+n.side));
         else if(key.startsWith('tail')||key.startsWith('segment')){
           r.y=(clip==='swim'?.4:.14)*Math.sin(t*(2+stride*5)-i*.63);
           r.x=.05*Math.sin(3*t-i*.35);
         }else if(key.startsWith('wing')){
-          const outer=key.endsWith('outer');
-          r.z=n.side*((clip==='fly'?.62:.055)*Math.sin(t*(clip==='fly'?5:2)-(outer?.8:0))+.22*attack);
+          if(clip==='preen'){
+            const cu=((t%2.4)+2.4)%2.4/2.4;
+            const lift=cu<.2?cu/.2:cu>.84?1-(cu-.84)/.16:1;
+            const reach=cu<.18?0:cu<.34?(cu-.18)/.16:cu>.8?1-(cu-.8)/.2:1;
+            const fold=/(?:tip|outer)$/.test(key)?3:/(?:wrist|hand|mid)$/.test(key)?2:/(?:inner|lower)$/.test(key)?1:0;
+            if(n.side<0){
+              const liftZ=[.46,.34,.40,.18][fold];
+              const trem=[.05,.07,.09,.11][fold]*Math.sin(4*beat)*reach;
+              r.z=n.side*(liftZ*lift+trem);
+              if(fold===0){r.y=n.side*(-.22*lift);r.x=.12*lift;}
+            }else if(fold===0){
+              r.z=n.side*(.03*lift);
+            }
+          }else{
+            const outer=key.endsWith('outer');
+            r.z=n.side*((clip==='fly'?.62:.055)*Math.sin(t*(clip==='fly'?5:2)-(outer?.8:0))+.22*attack);
+          }
         }else if(key.startsWith('wheel'))r.x=t*(run?7:clip==='idle'?.65:clip==='roll'?5:3);
         profile.solve?.(n,t,clip,params);
         if(key==='root'){p.x=b.x;p.y=b.y;p.z=b.z;r.x=0;r.y=0;r.z=0;}

@@ -90,7 +90,15 @@ export function poseWorldByBone(input) {
   return world;
 }
 
-function limb(frame,c,row) {
+function resolveExplicitBendSign(c, fit) {
+  if (c.bendSign === -1 || c.bendSign === 1) return c.bendSign;
+  if (typeof fit?.bendSign === 'number' && (fit.bendSign === -1 || fit.bendSign === 1)) return fit.bendSign;
+  const byId = fit?.bendSign && typeof fit.bendSign === 'object' ? fit.bendSign[c.id] : undefined;
+  if (byId === -1 || byId === 1) return byId;
+  return null;
+}
+
+function limb(frame,c,row,fit) {
   const chain=c.chain.map(id=>frame.nodes[id]);
   if (chain.some((n,i)=>!n || (i && n.parent!==chain[i-1]))) throw TypeError('Broken support chain');
   const end=chain.at(-1), tip=point3(c.at), up=surfaceNormal(c.up);
@@ -103,15 +111,19 @@ function limb(frame,c,row) {
   const links=chain.slice(1).map(n=>n.pivot);
   if (!separate) links.push(tip);
   const lengths=links.map(v=>v.length());
-  return {chain,tip,up,target,normal,ankleQ,goal,links,lengths,separate,end,weight:row.weight,id:c.id};
+  const bendSign=resolveExplicitBendSign(c,fit);
+  const preset=fit?.preset??null;
+  const restLen=links.length===2 ? links[0].clone().add(links[1]).length() : lengths.reduce((a,b)=>a+b,0);
+  return {chain,tip,up,target,normal,ankleQ,goal,links,lengths,restLen,separate,end,weight:row.weight,id:c.id,bendSign,preset};
 }
 
 function lowerToReach(frame,legs) {
   if (!frame.main) return;
   const down=new Vector3();
   let correction=0;
-  for (const {chain,lengths,goal,normal,weight} of legs) {
-    const reach=lengths.reduce((a,b)=>a+b,0);
+  for (const {chain,lengths,restLen,goal,normal,weight} of legs) {
+    const fullReach=lengths.reduce((a,b)=>a+b,0);
+    const reach=(lengths.length===2 && restLen>eps && restLen<fullReach) ? restLen : fullReach;
     const offset=chain[0].at.clone().sub(goal);
     const height=offset.dot(normal);
     if (height<=0 || offset.lengthSq()<=reach*reach) continue;
@@ -126,10 +138,11 @@ function lowerToReach(frame,legs) {
   if (correction>eps) frame.move(down);
 }
 
-// Pick the legacy flexion sign in the proximal parent's frame. A pre-bent
-// bind pose (including an offset embedded pad) takes precedence unless an
-// exact zero limit fixes one side.
-function legacyPoleSign({chain,links,id}) {
+// Pick the anatomical flexion sign in the proximal parent's frame. Explicit
+// bendSign or avian/digitigrade preset takes precedence over geometry heuristics.
+function legacyPoleSign({chain,links,id,bendSign,preset}) {
+  if (bendSign===-1 || bendSign===1) return bendSign;
+  if (preset==='avian' || preset==='digitigrade_biped') return -1;
   const [a,b]=links;
   const rest=a.z*(-b.y)-b.z*(-a.y);
   let sign=Math.abs(rest)>eps ? Math.sign(rest) : id.startsWith('F') ? -1 : 1;
@@ -138,9 +151,9 @@ function legacyPoleSign({chain,links,id}) {
   return sign;
 }
 
-function poleVector(chain,axis,sign) {
+function poleVector(chain,axis,sign,archedUp=false) {
   const parent=chain[0].parent.q;
-  const pole=new Vector3(0,0,sign).applyQuaternion(parent);
+  const pole=(archedUp ? new Vector3(0,1,0) : new Vector3(0,0,sign)).applyQuaternion(parent);
   pole.addScaledVector(axis,-pole.dot(axis));
   if (pole.lengthSq()<eps) {
     pole.set(sign,0,0).applyQuaternion(parent);
@@ -155,7 +168,8 @@ function positions(leg,sign) {
   if (d>eps) axis.divideScalar(d);
   else axis.set(0,-1,0).applyQuaternion(chain[0].parent.q);
   if (lengths.length<=1) return [start,goal];
-  const pole=poleVector(chain,axis,sign);
+  const archedUp=leg.links.length===2 && leg.links[0].y>0.05;
+  const pole=poleVector(chain,axis,sign,archedUp);
   if (lengths.length===2) {
     const [a,b]=lengths;
     const span=Math.max(eps,Math.abs(a-b),Math.min(d,a+b));
@@ -229,6 +243,7 @@ function tryPole(frame,leg,sign,base) {
   const {chain,links,end,separate,ankleQ}=leg;
   const points=positions(leg,sign);
   let clamped=false;
+  let hingeClamped=false;
   for (let i=0;i<links.length;i++) {
     const n=chain[i];
     if (i) frame.update(n);
@@ -236,12 +251,25 @@ function tryPole(frame,leg,sign,base) {
     tmpB.copy(points[i+1]).sub(n.at);
     if (tmpA.lengthSq()>eps*eps && tmpB.lengthSq()>eps*eps) {
       tmpQ.setFromUnitVectors(tmpA.normalize(),tmpB.normalize()).multiply(n.q);
-      if (frame.orient(n,tmpQ)) clamped=true;
+      if (frame.orient(n,tmpQ)) {
+        clamped=true;
+        hingeClamped=true;
+      }
+      if (i===1 && links.length===2) {
+        const archedUp=links[0].y>0.05;
+        const a0=n.angles[0];
+        if (archedUp && a0<0) {
+          frame.set(n,0,n.angles[1],n.angles[2]);
+        } else if (leg.weight<0.5 && ((sign>0 && a0<0) || (sign<0 && a0>0))) {
+          frame.set(n,0,n.angles[1],n.angles[2]);
+        }
+      }
     }
   }
   if (separate && frame.orient(end,ankleQ)) clamped=true;
   return {
     clamped,
+    hingeClamped,
     distanceM:padDistance(leg),
     delta:base ? bendDelta(base,chain,links.length) : 0,
   };
@@ -258,23 +286,27 @@ function blendChain(frame,chain,before,weight) {
 }
 
 function solveLeg(frame,leg) {
-  const {chain,lengths,weight}=leg;
+  const {chain,lengths,weight,bendSign,preset}=leg;
   if (lengths.length<=1) {
     const before=weight<1 ? chain.map(n=>n.angles.slice()) : null;
     tryPole(frame,leg,1,null);
     if (before) blendChain(frame,chain,before,weight);
     return;
   }
-  // Evaluate the legacy pole first; leave unconstrained reachable solutions
-  // unchanged and only compare the opposite bend when limited or unconverged.
+  // Evaluate the anatomical primary pole first. Never flip to -primary when an
+  // explicit bendSign or avian/digitigrade preset locks polarity, and never flip
+  // on sub-millimeter (0.3 nm) residuals or ankle-only clamps.
   const base=snapshot(frame,chain);
   const primary=legacyPoleSign(leg);
   const first=tryPole(frame,leg,primary,base);
   const reach=lengths.reduce((a,b)=>a+b,0);
   const distTol=Math.max(eps,reach*1e-9);
-  const needsAlternate=!Number.isFinite(first.distanceM) ||
-    (first.clamped && first.distanceM>distTol) ||
-    (lengths.length>2 && first.distanceM>Math.max(distTol,1e-4));
+  const lockedPole=bendSign===-1 || bendSign===1 || preset==='avian' || preset==='digitigrade_biped';
+  const flipFloor=Math.max(distTol,1e-4);
+  const needsAlternate=!lockedPole && (
+    !Number.isFinite(first.distanceM) ||
+    (first.clamped && first.distanceM>flipFloor)
+  );
   if (needsAlternate) {
     const firstState=snapshot(frame,chain);
     restore(frame,chain,base);
@@ -306,7 +338,7 @@ export function solveGroundPose({fit,pose,joints,actorWorld,supports,allowMain=t
       missing.push({id:c.id,status:'unverified'});
       continue;
     }
-    legs.push(limb(frame,c,row));
+    legs.push(limb(frame,c,row,fit));
   }
   if (allowMain) lowerToReach(frame,legs);
   for (const leg of legs) solveLeg(frame,leg);
@@ -324,7 +356,7 @@ export function solveGroundPose({fit,pose,joints,actorWorld,supports,allowMain=t
     const depth=point3(row.at).sub(pad).dot(normal);
     if (depth<=eps) continue;
     const at=pad.addScaledVector(normal,depth).toArray();
-    solveLeg(frame,limb(frame,c,{...row,at,weight:1}));
+    solveLeg(frame,limb(frame,c,{...row,at,weight:1},fit));
   }
   return {pose:frame.result(),residuals:legs.map(measure).concat(missing)};
 }

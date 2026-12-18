@@ -1,0 +1,15 @@
+{
+  "seat": "302A",
+  "baseline_sha": "65783083a067b7a82284d7e97d939f4ccb3e4e38",
+  "status": "COMPLETED_AND_CROSS_REVIEWED",
+  "file_count": 7,
+  "files": [
+    "rust/seed_core/src/atomic.rs",
+    "rust/seed_core/src/inventory.rs",
+    "rust/seed_core/src/leases.rs",
+    "rust/seed_core/src/atomic_scene.rs",
+    "rust/seed_core/tests/wp_302a.rs",
+    "tests/seed-302a.test.js",
+    "rust/seed_core/fixtures/native/302a.json"
+  ]
+}

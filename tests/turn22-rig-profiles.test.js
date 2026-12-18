@@ -259,7 +259,14 @@ function withNoRandom(fn) {
 
 test('export budget, counts, aliases, and enabled expansion manifest are preserved', () => {
   assert.deepEqual(Object.keys(rigMod).sort(), ['profiles', 'rig']);
-  assert.deepEqual(Object.keys(dnaMod).sort(), ['locomotors', 'motionDNA', 'phaseFor']);
+  assert.deepEqual(Object.keys(dnaMod).sort(), [
+    'ATTACK_STYLES',
+    'computeMassScale',
+    'inferAttackStyle',
+    'locomotors',
+    'motionDNA',
+    'phaseFor',
+  ]);
   assert.deepEqual(Object.keys(actionsMod).sort(), [
     'ActionPose',
     'actionAliases',
@@ -267,6 +274,7 @@ test('export budget, counts, aliases, and enabled expansion manifest are preserv
     'actionKey',
     'actionNames',
     'actionsFor',
+    'isFrontLimb',
     'jawAngle',
   ]);
   assert.equal(Object.keys(actionNames).length, 31);

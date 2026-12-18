@@ -35,6 +35,15 @@ function footfall(phase,start,duty) {
   return {stance,weight,arc,flex:stance?0:Math.sin(Math.PI*u),since:q-duty,until:1-q};
 }
 
+function resolveLegBendSign(contact, fit) {
+  if (contact.bendSign === -1 || contact.bendSign === 1) return contact.bendSign;
+  if (typeof fit.bendSign === 'number' && (fit.bendSign === -1 || fit.bendSign === 1)) return fit.bendSign;
+  const byId = fit.bendSign && typeof fit.bendSign === 'object' ? fit.bendSign[contact.id] : undefined;
+  if (byId === -1 || byId === 1) return byId;
+  if (contact._restBendSign === -1 || contact._restBendSign === 1) return contact._restBendSign;
+  return contact.id[0] === 'F' ? -1 : 1;
+}
+
 /** Absolute bind-relative targets. Support solving and joint limits follow. */
 export function sampleGait({fit,clip,phase,speedMps,strideM,legM,lead='L'}) {
   if (!Object.hasOwn(duties,fit?.preset) || !Array.isArray(fit.contacts) ||
@@ -56,7 +65,8 @@ export function sampleGait({fit,clip,phase,speedMps,strideM,legM,lead='L'}) {
   const rotation = {}, feet = [];
   const seen = new Set();
   let sinceLift=1, untilLand=1;
-  for (const {id,chain,at} of fit.contacts) {
+  for (const contact of fit.contacts) {
+    const {id,chain,at} = contact;
     if (!Object.hasOwn(walk,id) || seen.has(id) || !Array.isArray(chain) || chain.length<2)
       throw TypeError('Invalid leg contact');
     seen.add(id);
@@ -70,8 +80,9 @@ export function sampleGait({fit,clip,phase,speedMps,strideM,legM,lead='L'}) {
     const span=legM && chain.length>2 && at ? legM-Math.hypot(...at) : legM;
     const ratio=span>0 ? strideM/span : slow?1.2:2.15;
     const reach=drive*Math.asin(Math.min(.52,ratio*duty/2));
-    // With +Z forward, the elbow travels back and the stifle forward.
-    const bend = tuck*flex*(id[0]==='F' ? -.95 : 1.14);
+    // Respect each leg's anatomical bendSign (explicit or sculpted bind-pose pole).
+    const bendSign = resolveLegBendSign(contact, fit);
+    const bend = tuck*flex*bendSign*(id[0]==='F' ? .95 : 1.14);
     const pitch = reach*arc-.49*bend;
     rotation[chain[0]]=[pitch,0,0];
     rotation[chain[1]]=[bend,0,0];

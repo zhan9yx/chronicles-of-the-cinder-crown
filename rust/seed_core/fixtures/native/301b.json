@@ -1,0 +1,4096 @@
+{
+  "module": "world_cards_registry_301b",
+  "version": 1,
+  "baselineSha": "65783083a067b7a82284d7e97d939f4ccb3e4e38",
+  "generatedAt": "2026-12-17",
+  "layers": [
+    "core",
+    "world_setting",
+    "biome_pack",
+    "expansion",
+    "mod_override"
+  ],
+  "tableNames": [
+    "world_cards",
+    "item_sources",
+    "materials",
+    "habits",
+    "recipes",
+    "archetypes",
+    "locales"
+  ],
+  "materialFixtureCount": 32,
+  "speciesFixtureCount": 70,
+  "primaryPacks": [
+    {
+      "namespace": "cinder_core",
+      "version": "1.0.0",
+      "layer": "core",
+      "dependencies": [],
+      "permissions": {
+        "readOnly": true,
+        "allowNetwork": false,
+        "allowFilesystem": false,
+        "allowForeignCode": false,
+        "allowedTables": [
+          "world_cards",
+          "item_sources",
+          "materials",
+          "habits",
+          "recipes",
+          "archetypes",
+          "locales"
+        ]
+      },
+      "tables": {
+        "world_cards": [
+          {
+            "id": "hearth_settlement_card",
+            "semanticKind": "world_card",
+            "schemaTag": "card.v1",
+            "refs": [
+              "cinder_core:stone",
+              "cinder_core:timber",
+              "cinder_core:resident_artisan"
+            ],
+            "data": {
+              "titleKey": "cinder_core:loc_hearth_settlement",
+              "biomeTag": "temperate_basin",
+              "hazardTier": 1
+            }
+          }
+        ],
+        "item_sources": [
+          {
+            "id": "quarry_vein",
+            "semanticKind": "item_source",
+            "schemaTag": "source.v1",
+            "refs": [
+              "cinder_core:stone",
+              "cinder_core:iron"
+            ],
+            "data": {
+              "yieldKgPerCycle": 12.5,
+              "renewable": false
+            }
+          }
+        ],
+        "materials": [
+          {
+            "id": "unknown_solid",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 1,
+              "densityKgM3": 1500,
+              "flammability01": 0,
+              "burnTempC": 9999,
+              "conductivity01": 0,
+              "thermalConductivity": 1,
+              "hardness01": 0.5,
+              "buoyancyFactor": 0,
+              "absorbency01": 0,
+              "fluidPermeable": false,
+              "soundGroup": "stone"
+            }
+          },
+          {
+            "id": "stone",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 2,
+              "densityKgM3": 2650,
+              "flammability01": 0,
+              "burnTempC": 9999,
+              "conductivity01": 0,
+              "thermalConductivity": 2.4,
+              "hardness01": 0.82,
+              "buoyancyFactor": 0,
+              "absorbency01": 0.05,
+              "fluidPermeable": false,
+              "soundGroup": "stone"
+            }
+          },
+          {
+            "id": "ashlar",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 3,
+              "densityKgM3": 2700,
+              "flammability01": 0,
+              "burnTempC": 9999,
+              "conductivity01": 0,
+              "thermalConductivity": 2.5,
+              "hardness01": 0.85,
+              "buoyancyFactor": 0,
+              "absorbency01": 0.04,
+              "fluidPermeable": false,
+              "soundGroup": "stone"
+            }
+          },
+          {
+            "id": "plaster",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 4,
+              "densityKgM3": 1450,
+              "flammability01": 0,
+              "burnTempC": 9999,
+              "conductivity01": 0,
+              "thermalConductivity": 0.65,
+              "hardness01": 0.42,
+              "buoyancyFactor": 0,
+              "absorbency01": 0.28,
+              "fluidPermeable": false,
+              "soundGroup": "stone"
+            }
+          },
+          {
+            "id": "timber",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 5,
+              "densityKgM3": 680,
+              "flammability01": 0.72,
+              "burnTempC": 290,
+              "conductivity01": 0.02,
+              "thermalConductivity": 0.16,
+              "hardness01": 0.48,
+              "buoyancyFactor": 0.65,
+              "absorbency01": 0.35,
+              "fluidPermeable": false,
+              "soundGroup": "wood"
+            }
+          },
+          {
+            "id": "tile",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 6,
+              "densityKgM3": 2100,
+              "flammability01": 0,
+              "burnTempC": 9999,
+              "conductivity01": 0,
+              "thermalConductivity": 1.3,
+              "hardness01": 0.68,
+              "buoyancyFactor": 0,
+              "absorbency01": 0.08,
+              "fluidPermeable": false,
+              "soundGroup": "ceramic"
+            }
+          },
+          {
+            "id": "thatch",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 7,
+              "densityKgM3": 220,
+              "flammability01": 0.94,
+              "burnTempC": 210,
+              "conductivity01": 0,
+              "thermalConductivity": 0.07,
+              "hardness01": 0.14,
+              "buoyancyFactor": 0.75,
+              "absorbency01": 0.72,
+              "fluidPermeable": true,
+              "soundGroup": "foliage"
+            }
+          },
+          {
+            "id": "metal",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 8,
+              "densityKgM3": 7800,
+              "flammability01": 0,
+              "burnTempC": 9999,
+              "conductivity01": 0.92,
+              "thermalConductivity": 55,
+              "hardness01": 0.9,
+              "buoyancyFactor": 0,
+              "absorbency01": 0,
+              "fluidPermeable": false,
+              "soundGroup": "metal"
+            }
+          },
+          {
+            "id": "forged_metal",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 9,
+              "densityKgM3": 7900,
+              "flammability01": 0,
+              "burnTempC": 9999,
+              "conductivity01": 0.94,
+              "thermalConductivity": 52,
+              "hardness01": 0.93,
+              "buoyancyFactor": 0,
+              "absorbency01": 0,
+              "fluidPermeable": false,
+              "soundGroup": "metal"
+            }
+          },
+          {
+            "id": "brass",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 10,
+              "densityKgM3": 8500,
+              "flammability01": 0,
+              "burnTempC": 9999,
+              "conductivity01": 0.88,
+              "thermalConductivity": 109,
+              "hardness01": 0.76,
+              "buoyancyFactor": 0,
+              "absorbency01": 0,
+              "fluidPermeable": false,
+              "soundGroup": "metal"
+            }
+          },
+          {
+            "id": "iron",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 11,
+              "densityKgM3": 7870,
+              "flammability01": 0,
+              "burnTempC": 9999,
+              "conductivity01": 0.91,
+              "thermalConductivity": 80,
+              "hardness01": 0.89,
+              "buoyancyFactor": 0,
+              "absorbency01": 0,
+              "fluidPermeable": false,
+              "soundGroup": "metal"
+            }
+          },
+          {
+            "id": "fabric",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 12,
+              "densityKgM3": 320,
+              "flammability01": 0.85,
+              "burnTempC": 235,
+              "conductivity01": 0,
+              "thermalConductivity": 0.06,
+              "hardness01": 0.1,
+              "buoyancyFactor": 0.35,
+              "absorbency01": 0.88,
+              "fluidPermeable": true,
+              "soundGroup": "cloth"
+            }
+          },
+          {
+            "id": "silk",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 13,
+              "densityKgM3": 260,
+              "flammability01": 0.82,
+              "burnTempC": 240,
+              "conductivity01": 0,
+              "thermalConductivity": 0.05,
+              "hardness01": 0.08,
+              "buoyancyFactor": 0.4,
+              "absorbency01": 0.76,
+              "fluidPermeable": true,
+              "soundGroup": "cloth"
+            }
+          },
+          {
+            "id": "fur",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 14,
+              "densityKgM3": 380,
+              "flammability01": 0.68,
+              "burnTempC": 260,
+              "conductivity01": 0,
+              "thermalConductivity": 0.04,
+              "hardness01": 0.16,
+              "buoyancyFactor": 0.45,
+              "absorbency01": 0.62,
+              "fluidPermeable": false,
+              "soundGroup": "organic"
+            }
+          },
+          {
+            "id": "feather",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 15,
+              "densityKgM3": 180,
+              "flammability01": 0.76,
+              "burnTempC": 245,
+              "conductivity01": 0,
+              "thermalConductivity": 0.035,
+              "hardness01": 0.12,
+              "buoyancyFactor": 0.7,
+              "absorbency01": 0.25,
+              "fluidPermeable": false,
+              "soundGroup": "organic"
+            }
+          },
+          {
+            "id": "scale",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 16,
+              "densityKgM3": 1350,
+              "flammability01": 0.12,
+              "burnTempC": 520,
+              "conductivity01": 0.02,
+              "thermalConductivity": 0.35,
+              "hardness01": 0.72,
+              "buoyancyFactor": 0.08,
+              "absorbency01": 0.04,
+              "fluidPermeable": false,
+              "soundGroup": "chitin"
+            }
+          },
+          {
+            "id": "glass",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 17,
+              "densityKgM3": 2500,
+              "flammability01": 0,
+              "burnTempC": 9999,
+              "conductivity01": 0,
+              "thermalConductivity": 1.05,
+              "hardness01": 0.62,
+              "buoyancyFactor": 0,
+              "absorbency01": 0,
+              "fluidPermeable": false,
+              "soundGroup": "glass"
+            }
+          },
+          {
+            "id": "emissive_rune",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 18,
+              "densityKgM3": 2400,
+              "flammability01": 0,
+              "burnTempC": 9999,
+              "conductivity01": 0.65,
+              "thermalConductivity": 4.2,
+              "hardness01": 0.78,
+              "buoyancyFactor": 0,
+              "absorbency01": 0,
+              "fluidPermeable": false,
+              "soundGroup": "crystal"
+            }
+          },
+          {
+            "id": "water",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 19,
+              "densityKgM3": 1000,
+              "flammability01": 0,
+              "burnTempC": 9999,
+              "conductivity01": 0.55,
+              "thermalConductivity": 0.6,
+              "hardness01": 0,
+              "buoyancyFactor": 1,
+              "absorbency01": 1,
+              "fluidPermeable": true,
+              "soundGroup": "water"
+            }
+          },
+          {
+            "id": "oil",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 20,
+              "densityKgM3": 880,
+              "flammability01": 0.96,
+              "burnTempC": 180,
+              "conductivity01": 0.02,
+              "thermalConductivity": 0.15,
+              "hardness01": 0,
+              "buoyancyFactor": 0.88,
+              "absorbency01": 0,
+              "fluidPermeable": true,
+              "soundGroup": "water"
+            }
+          },
+          {
+            "id": "magma",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 21,
+              "densityKgM3": 2800,
+              "flammability01": 0,
+              "burnTempC": 1150,
+              "conductivity01": 0.4,
+              "thermalConductivity": 3.5,
+              "hardness01": 0.1,
+              "buoyancyFactor": 0,
+              "absorbency01": 0,
+              "fluidPermeable": true,
+              "soundGroup": "lava"
+            }
+          },
+          {
+            "id": "foliage",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 22,
+              "densityKgM3": 360,
+              "flammability01": 0.78,
+              "burnTempC": 250,
+              "conductivity01": 0.02,
+              "thermalConductivity": 0.12,
+              "hardness01": 0.15,
+              "buoyancyFactor": 0.5,
+              "absorbency01": 0.45,
+              "fluidPermeable": true,
+              "soundGroup": "foliage"
+            }
+          },
+          {
+            "id": "soil",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 23,
+              "densityKgM3": 1550,
+              "flammability01": 0,
+              "burnTempC": 9999,
+              "conductivity01": 0.08,
+              "thermalConductivity": 0.9,
+              "hardness01": 0.28,
+              "buoyancyFactor": 0,
+              "absorbency01": 0.65,
+              "fluidPermeable": true,
+              "soundGroup": "dirt"
+            }
+          },
+          {
+            "id": "sand",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 24,
+              "densityKgM3": 1620,
+              "flammability01": 0,
+              "burnTempC": 9999,
+              "conductivity01": 0,
+              "thermalConductivity": 0.75,
+              "hardness01": 0.22,
+              "buoyancyFactor": 0,
+              "absorbency01": 0.55,
+              "fluidPermeable": true,
+              "soundGroup": "sand"
+            }
+          },
+          {
+            "id": "ice",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 25,
+              "densityKgM3": 917,
+              "flammability01": 0,
+              "burnTempC": 9999,
+              "conductivity01": 0.05,
+              "thermalConductivity": 2.22,
+              "hardness01": 0.52,
+              "buoyancyFactor": 0.92,
+              "absorbency01": 0,
+              "fluidPermeable": false,
+              "soundGroup": "glass"
+            }
+          },
+          {
+            "id": "snow",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 26,
+              "densityKgM3": 300,
+              "flammability01": 0,
+              "burnTempC": 9999,
+              "conductivity01": 0.02,
+              "thermalConductivity": 0.25,
+              "hardness01": 0.1,
+              "buoyancyFactor": 0.6,
+              "absorbency01": 0.8,
+              "fluidPermeable": true,
+              "soundGroup": "snow"
+            }
+          },
+          {
+            "id": "glaze",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 27,
+              "densityKgM3": 2350,
+              "flammability01": 0,
+              "burnTempC": 9999,
+              "conductivity01": 0,
+              "thermalConductivity": 1.4,
+              "hardness01": 0.74,
+              "buoyancyFactor": 0,
+              "absorbency01": 0.01,
+              "fluidPermeable": false,
+              "soundGroup": "ceramic"
+            }
+          },
+          {
+            "id": "endgrain",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 28,
+              "densityKgM3": 710,
+              "flammability01": 0.68,
+              "burnTempC": 295,
+              "conductivity01": 0.02,
+              "thermalConductivity": 0.19,
+              "hardness01": 0.54,
+              "buoyancyFactor": 0.62,
+              "absorbency01": 0.42,
+              "fluidPermeable": false,
+              "soundGroup": "wood"
+            }
+          },
+          {
+            "id": "matte_voxel",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 29,
+              "densityKgM3": 1650,
+              "flammability01": 0,
+              "burnTempC": 9999,
+              "conductivity01": 0,
+              "thermalConductivity": 1.1,
+              "hardness01": 0.55,
+              "buoyancyFactor": 0,
+              "absorbency01": 0.08,
+              "fluidPermeable": false,
+              "soundGroup": "stone"
+            }
+          },
+          {
+            "id": "eye_cornea",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 30,
+              "densityKgM3": 1060,
+              "flammability01": 0,
+              "burnTempC": 9999,
+              "conductivity01": 0.12,
+              "thermalConductivity": 0.58,
+              "hardness01": 0.25,
+              "buoyancyFactor": 0,
+              "absorbency01": 0,
+              "fluidPermeable": false,
+              "soundGroup": "organic"
+            }
+          },
+          {
+            "id": "eyelid_skin",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 31,
+              "densityKgM3": 1040,
+              "flammability01": 0.05,
+              "burnTempC": 450,
+              "conductivity01": 0.08,
+              "thermalConductivity": 0.42,
+              "hardness01": 0.2,
+              "buoyancyFactor": 0,
+              "absorbency01": 0.15,
+              "fluidPermeable": false,
+              "soundGroup": "organic"
+            }
+          },
+          {
+            "id": "skin_living",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "numericId": 32,
+              "densityKgM3": 1050,
+              "flammability01": 0.05,
+              "burnTempC": 450,
+              "conductivity01": 0.08,
+              "thermalConductivity": 0.45,
+              "hardness01": 0.22,
+              "buoyancyFactor": 0,
+              "absorbency01": 0.18,
+              "fluidPermeable": false,
+              "soundGroup": "organic"
+            }
+          }
+        ],
+        "habits": [
+          {
+            "id": "dawn_foraging",
+            "semanticKind": "habit",
+            "schemaTag": "habit.v1",
+            "refs": [],
+            "data": {
+              "activePhase": "dawn",
+              "energyCost": 8,
+              "socialWeight": 0.4
+            }
+          }
+        ],
+        "recipes": [
+          {
+            "id": "iron_hearth_grate",
+            "semanticKind": "recipe",
+            "schemaTag": "recipe.v1",
+            "refs": [
+              "cinder_core:iron",
+              "cinder_core:stone"
+            ],
+            "data": {
+              "inputCounts": {
+                "iron": 2,
+                "stone": 1
+              },
+              "outputCount": 1,
+              "station": "forge"
+            }
+          }
+        ],
+        "archetypes": [
+          {
+            "id": "resident_artisan",
+            "semanticKind": "archetype",
+            "schemaTag": "archetype.v1",
+            "refs": [
+              "cinder_core:dawn_foraging"
+            ],
+            "data": {
+              "role": "crafter",
+              "baseVitality": 100,
+              "carryCapKg": 35
+            }
+          }
+        ],
+        "locales": [
+          {
+            "id": "loc_hearth_settlement",
+            "semanticKind": "locale_entry",
+            "schemaTag": "locale.v1",
+            "refs": [],
+            "data": {
+              "enUS": "Hearth Settlement",
+              "zhCN": "炉火聚落"
+            }
+          }
+        ]
+      },
+      "rules": [
+        {
+          "id": "ignition_threshold_rule",
+          "semanticKind": "declarative_rule",
+          "trigger": "thermal_contact",
+          "condition": {
+            "minFlammability01": 0.5,
+            "minTempC": 210
+          },
+          "effect": {
+            "stateTransition": "ignited",
+            "emitEvent": "fire_started"
+          },
+          "refs": [
+            "cinder_core:timber",
+            "cinder_core:thatch"
+          ]
+        }
+      ],
+      "contentDigest": "0bc7074124257f91ec6594f4ef67498a8594a90fb3dd5856d8243bb6938ee8ba"
+    },
+    {
+      "namespace": "cinder_crown_world",
+      "version": "1.0.0",
+      "layer": "world_setting",
+      "dependencies": [
+        {
+          "namespace": "cinder_core",
+          "minVersion": "1.0.0",
+          "optional": false
+        }
+      ],
+      "permissions": {
+        "readOnly": true,
+        "allowNetwork": false,
+        "allowFilesystem": false,
+        "allowForeignCode": false,
+        "allowedTables": [
+          "world_cards",
+          "item_sources",
+          "materials",
+          "habits",
+          "recipes",
+          "archetypes",
+          "locales"
+        ]
+      },
+      "tables": {
+        "world_cards": [
+          {
+            "id": "cinder_gate_bastion",
+            "semanticKind": "world_card",
+            "schemaTag": "card.v1",
+            "refs": [
+              "cinder_core:ashlar",
+              "cinder_core:forged_metal",
+              "cinder_crown_world:gate_warden"
+            ],
+            "data": {
+              "titleKey": "cinder_crown_world:loc_cinder_gate",
+              "regionRole": "frontier_hub",
+              "hazardTier": 2
+            }
+          }
+        ],
+        "item_sources": [
+          {
+            "id": "cinder_kiln_salvage",
+            "semanticKind": "item_source",
+            "schemaTag": "source.v1",
+            "refs": [
+              "cinder_core:forged_metal",
+              "cinder_core:brass"
+            ],
+            "data": {
+              "yieldKgPerCycle": 6,
+              "renewable": false
+            }
+          }
+        ],
+        "materials": [],
+        "habits": [
+          {
+            "id": "ember_watch_patrol",
+            "semanticKind": "habit",
+            "schemaTag": "habit.v1",
+            "refs": [],
+            "data": {
+              "activePhase": "dusk",
+              "energyCost": 12,
+              "socialWeight": 0.7
+            }
+          }
+        ],
+        "recipes": [
+          {
+            "id": "brass_lantern_casing",
+            "semanticKind": "recipe",
+            "schemaTag": "recipe.v1",
+            "refs": [
+              "cinder_core:brass",
+              "cinder_core:iron"
+            ],
+            "data": {
+              "inputCounts": {
+                "brass": 2,
+                "iron": 1
+              },
+              "outputCount": 1,
+              "station": "tinker_bench"
+            }
+          }
+        ],
+        "archetypes": [
+          {
+            "id": "gate_warden",
+            "semanticKind": "archetype",
+            "schemaTag": "archetype.v1",
+            "refs": [
+              "cinder_crown_world:ember_watch_patrol"
+            ],
+            "data": {
+              "role": "warden",
+              "baseVitality": 140,
+              "carryCapKg": 45
+            }
+          }
+        ],
+        "locales": [
+          {
+            "id": "loc_cinder_gate",
+            "semanticKind": "locale_entry",
+            "schemaTag": "locale.v1",
+            "refs": [],
+            "data": {
+              "enUS": "Gate of the Cinder Crown",
+              "zhCN": "烬冠之门"
+            }
+          }
+        ]
+      },
+      "rules": [
+        {
+          "id": "cinder_gate_curfew_rule",
+          "semanticKind": "declarative_rule",
+          "trigger": "phase_change",
+          "condition": {
+            "phase": "dusk",
+            "zoneTag": "frontier_hub"
+          },
+          "effect": {
+            "activateHabit": "cinder_crown_world:ember_watch_patrol"
+          },
+          "refs": [
+            "cinder_crown_world:ember_watch_patrol",
+            "cinder_crown_world:cinder_gate_bastion"
+          ]
+        }
+      ],
+      "contentDigest": "d3024a6844ef639e2219c01e1468a01a120d1e5a75ef9f5e99f3041fc3149c34"
+    },
+    {
+      "namespace": "ashlands_biome",
+      "version": "1.0.0",
+      "layer": "biome_pack",
+      "dependencies": [
+        {
+          "namespace": "cinder_core",
+          "minVersion": "1.0.0",
+          "optional": false
+        },
+        {
+          "namespace": "cinder_crown_world",
+          "minVersion": "1.0.0",
+          "optional": false
+        }
+      ],
+      "permissions": {
+        "readOnly": true,
+        "allowNetwork": false,
+        "allowFilesystem": false,
+        "allowForeignCode": false,
+        "allowedTables": [
+          "world_cards",
+          "item_sources",
+          "materials",
+          "habits",
+          "recipes",
+          "archetypes",
+          "locales"
+        ]
+      },
+      "tables": {
+        "world_cards": [
+          {
+            "id": "ash_moss_card",
+            "semanticKind": "world_card",
+            "schemaTag": "card.v1",
+            "refs": [
+              "cinder_core:stone",
+              "ashlands_biome:ash_vent_source"
+            ],
+            "data": {
+              "titleKey": "ashlands_biome:loc_ash_moss_basin",
+              "biomeTag": "ashlands",
+              "hazardTier": 3
+            }
+          }
+        ],
+        "item_sources": [
+          {
+            "id": "ash_vent_source",
+            "semanticKind": "item_source",
+            "schemaTag": "source.v1",
+            "refs": [
+              "cinder_core:stone",
+              "cinder_core:metal"
+            ],
+            "data": {
+              "yieldKgPerCycle": 4.5,
+              "renewable": true
+            }
+          }
+        ],
+        "materials": [],
+        "habits": [
+          {
+            "id": "ash_shelter_huddle",
+            "semanticKind": "habit",
+            "schemaTag": "habit.v1",
+            "refs": [],
+            "data": {
+              "activePhase": "ashfall",
+              "energyCost": 4,
+              "socialWeight": 0.85
+            }
+          }
+        ],
+        "recipes": [
+          {
+            "id": "ash_filter_cloak",
+            "semanticKind": "recipe",
+            "schemaTag": "recipe.v1",
+            "refs": [
+              "cinder_core:fabric",
+              "cinder_core:silk"
+            ],
+            "data": {
+              "inputCounts": {
+                "fabric": 2,
+                "silk": 1
+              },
+              "outputCount": 1,
+              "station": "loom"
+            }
+          }
+        ],
+        "archetypes": [
+          {
+            "id": "ash_scout",
+            "semanticKind": "archetype",
+            "schemaTag": "archetype.v1",
+            "refs": [
+              "ashlands_biome:ash_shelter_huddle"
+            ],
+            "data": {
+              "role": "scout",
+              "baseVitality": 115,
+              "carryCapKg": 30
+            }
+          }
+        ],
+        "locales": [
+          {
+            "id": "loc_ash_moss_basin",
+            "semanticKind": "locale_entry",
+            "schemaTag": "locale.v1",
+            "refs": [],
+            "data": {
+              "enUS": "Ash Moss Basin",
+              "zhCN": "灰苔盆地"
+            }
+          }
+        ]
+      },
+      "rules": [
+        {
+          "id": "ashfall_shelter_rule",
+          "semanticKind": "declarative_rule",
+          "trigger": "weather_state",
+          "condition": {
+            "weather": "ashfall",
+            "visibilityBelowM": 25
+          },
+          "effect": {
+            "activateHabit": "ashlands_biome:ash_shelter_huddle"
+          },
+          "refs": [
+            "ashlands_biome:ash_shelter_huddle"
+          ]
+        }
+      ],
+      "contentDigest": "68f73b49ef193b386e938eb72611a943d23eb1713514bff665e3964ab4f6a171"
+    },
+    {
+      "namespace": "deepwell_chronicles",
+      "version": "1.0.0",
+      "layer": "expansion",
+      "dependencies": [
+        {
+          "namespace": "cinder_crown_world",
+          "minVersion": "1.0.0",
+          "optional": false
+        },
+        {
+          "namespace": "ashlands_biome",
+          "minVersion": "1.0.0",
+          "optional": false
+        }
+      ],
+      "permissions": {
+        "readOnly": true,
+        "allowNetwork": false,
+        "allowFilesystem": false,
+        "allowForeignCode": false,
+        "allowedTables": [
+          "world_cards",
+          "item_sources",
+          "materials",
+          "habits",
+          "recipes",
+          "archetypes",
+          "locales"
+        ]
+      },
+      "tables": {
+        "world_cards": [
+          {
+            "id": "deepwell_descent_card",
+            "semanticKind": "world_card",
+            "schemaTag": "card.v1",
+            "refs": [
+              "cinder_core:ashlar",
+              "deepwell_chronicles:deepwell_delver"
+            ],
+            "data": {
+              "titleKey": "deepwell_chronicles:loc_deepwell_shaft",
+              "biomeTag": "subterranean_deepwell",
+              "hazardTier": 4
+            }
+          }
+        ],
+        "item_sources": [
+          {
+            "id": "deepwell_relic_cache",
+            "semanticKind": "item_source",
+            "schemaTag": "source.v1",
+            "refs": [
+              "cinder_core:forged_metal"
+            ],
+            "data": {
+              "yieldKgPerCycle": 2,
+              "renewable": false
+            }
+          }
+        ],
+        "materials": [],
+        "habits": [
+          {
+            "id": "echo_probe_march",
+            "semanticKind": "habit",
+            "schemaTag": "habit.v1",
+            "refs": [],
+            "data": {
+              "activePhase": "any",
+              "energyCost": 15,
+              "socialWeight": 0.6
+            }
+          }
+        ],
+        "recipes": [
+          {
+            "id": "resonant_piton_set",
+            "semanticKind": "recipe",
+            "schemaTag": "recipe.v1",
+            "refs": [
+              "cinder_core:forged_metal",
+              "cinder_core:brass"
+            ],
+            "data": {
+              "inputCounts": {
+                "forged_metal": 2,
+                "brass": 1
+              },
+              "outputCount": 4,
+              "station": "forge"
+            }
+          }
+        ],
+        "archetypes": [
+          {
+            "id": "deepwell_delver",
+            "semanticKind": "archetype",
+            "schemaTag": "archetype.v1",
+            "refs": [
+              "deepwell_chronicles:echo_probe_march"
+            ],
+            "data": {
+              "role": "delver",
+              "baseVitality": 130,
+              "carryCapKg": 40
+            }
+          }
+        ],
+        "locales": [
+          {
+            "id": "loc_deepwell_shaft",
+            "semanticKind": "locale_entry",
+            "schemaTag": "locale.v1",
+            "refs": [],
+            "data": {
+              "enUS": "Deepwell Shaft",
+              "zhCN": "深井竖道"
+            }
+          }
+        ]
+      },
+      "rules": [
+        {
+          "id": "deepwell_pressure_rule",
+          "semanticKind": "declarative_rule",
+          "trigger": "depth_threshold",
+          "condition": {
+            "minDepthM": 120
+          },
+          "effect": {
+            "staminaDrainMultiplier": 1.15
+          },
+          "refs": [
+            "deepwell_chronicles:deepwell_descent_card"
+          ]
+        }
+      ],
+      "contentDigest": "99b9a07f079fcee4447223d7feb8afc52e72b553db169de546ceb35da94b5898"
+    },
+    {
+      "namespace": "hearth_balance_patch",
+      "version": "1.0.0",
+      "layer": "mod_override",
+      "dependencies": [
+        {
+          "namespace": "cinder_core",
+          "minVersion": "1.0.0",
+          "optional": false
+        },
+        {
+          "namespace": "ashlands_biome",
+          "minVersion": "1.0.0",
+          "optional": false
+        }
+      ],
+      "permissions": {
+        "readOnly": true,
+        "allowNetwork": false,
+        "allowFilesystem": false,
+        "allowForeignCode": false,
+        "allowedTables": [
+          "world_cards",
+          "item_sources",
+          "materials",
+          "habits",
+          "recipes",
+          "archetypes",
+          "locales"
+        ]
+      },
+      "tables": {
+        "world_cards": [],
+        "item_sources": [],
+        "materials": [],
+        "habits": [],
+        "recipes": [
+          {
+            "id": "ashlands_biome:ash_filter_cloak",
+            "semanticKind": "recipe",
+            "schemaTag": "recipe.v1",
+            "override": true,
+            "refs": [
+              "cinder_core:fabric",
+              "cinder_core:silk"
+            ],
+            "data": {
+              "inputCounts": {
+                "fabric": 1,
+                "silk": 1
+              },
+              "outputCount": 1,
+              "station": "loom"
+            }
+          }
+        ],
+        "archetypes": [],
+        "locales": []
+      },
+      "rules": [],
+      "contentDigest": "9cd12a739d3003b03a16d69409c1cee094de63bc1d6180457e434830d6aec0b8"
+    }
+  ],
+  "primaryBundle": {
+    "namespace": "cinder_core",
+    "version": "1.0.0",
+    "contentDigest": "043511e17932dc8ff4e2a290e17f3c3d6cf7a2fe4b6bd5aa29d7e7c20755886b",
+    "dependencies": [
+      {
+        "from": "ashlands_biome",
+        "namespace": "cinder_core",
+        "versionReq": "1.0.0",
+        "resolvedVersion": "1.0.0",
+        "optional": false
+      },
+      {
+        "from": "ashlands_biome",
+        "namespace": "cinder_crown_world",
+        "versionReq": "1.0.0",
+        "resolvedVersion": "1.0.0",
+        "optional": false
+      },
+      {
+        "from": "cinder_crown_world",
+        "namespace": "cinder_core",
+        "versionReq": "1.0.0",
+        "resolvedVersion": "1.0.0",
+        "optional": false
+      },
+      {
+        "from": "deepwell_chronicles",
+        "namespace": "ashlands_biome",
+        "versionReq": "1.0.0",
+        "resolvedVersion": "1.0.0",
+        "optional": false
+      },
+      {
+        "from": "deepwell_chronicles",
+        "namespace": "cinder_crown_world",
+        "versionReq": "1.0.0",
+        "resolvedVersion": "1.0.0",
+        "optional": false
+      },
+      {
+        "from": "hearth_balance_patch",
+        "namespace": "ashlands_biome",
+        "versionReq": "1.0.0",
+        "resolvedVersion": "1.0.0",
+        "optional": false
+      },
+      {
+        "from": "hearth_balance_patch",
+        "namespace": "cinder_core",
+        "versionReq": "1.0.0",
+        "resolvedVersion": "1.0.0",
+        "optional": false
+      }
+    ],
+    "layers": [
+      {
+        "layer": "core",
+        "order": 0,
+        "packs": [
+          {
+            "namespace": "cinder_core",
+            "version": "1.0.0",
+            "contentDigest": "0bc7074124257f91ec6594f4ef67498a8594a90fb3dd5856d8243bb6938ee8ba"
+          }
+        ]
+      },
+      {
+        "layer": "world_setting",
+        "order": 1,
+        "packs": [
+          {
+            "namespace": "cinder_crown_world",
+            "version": "1.0.0",
+            "contentDigest": "d3024a6844ef639e2219c01e1468a01a120d1e5a75ef9f5e99f3041fc3149c34"
+          }
+        ]
+      },
+      {
+        "layer": "biome_pack",
+        "order": 2,
+        "packs": [
+          {
+            "namespace": "ashlands_biome",
+            "version": "1.0.0",
+            "contentDigest": "68f73b49ef193b386e938eb72611a943d23eb1713514bff665e3964ab4f6a171"
+          }
+        ]
+      },
+      {
+        "layer": "expansion",
+        "order": 3,
+        "packs": [
+          {
+            "namespace": "deepwell_chronicles",
+            "version": "1.0.0",
+            "contentDigest": "99b9a07f079fcee4447223d7feb8afc52e72b553db169de546ceb35da94b5898"
+          }
+        ]
+      },
+      {
+        "layer": "mod_override",
+        "order": 4,
+        "packs": [
+          {
+            "namespace": "hearth_balance_patch",
+            "version": "1.0.0",
+            "contentDigest": "9cd12a739d3003b03a16d69409c1cee094de63bc1d6180457e434830d6aec0b8"
+          }
+        ]
+      }
+    ],
+    "tables": {
+      "world_cards": {
+        "ashlands_biome:ash_moss_card": {
+          "id": "ashlands_biome:ash_moss_card",
+          "namespace": "ashlands_biome",
+          "layer": "biome_pack",
+          "semanticKind": "world_card",
+          "unit": null,
+          "schemaTag": "card.v1",
+          "refs": [
+            "ashlands_biome:ash_vent_source",
+            "cinder_core:stone"
+          ],
+          "data": {
+            "titleKey": "ashlands_biome:loc_ash_moss_basin",
+            "biomeTag": "ashlands",
+            "hazardTier": 3
+          }
+        },
+        "cinder_core:hearth_settlement_card": {
+          "id": "cinder_core:hearth_settlement_card",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "world_card",
+          "unit": null,
+          "schemaTag": "card.v1",
+          "refs": [
+            "cinder_core:resident_artisan",
+            "cinder_core:stone",
+            "cinder_core:timber"
+          ],
+          "data": {
+            "titleKey": "cinder_core:loc_hearth_settlement",
+            "biomeTag": "temperate_basin",
+            "hazardTier": 1
+          }
+        },
+        "cinder_crown_world:cinder_gate_bastion": {
+          "id": "cinder_crown_world:cinder_gate_bastion",
+          "namespace": "cinder_crown_world",
+          "layer": "world_setting",
+          "semanticKind": "world_card",
+          "unit": null,
+          "schemaTag": "card.v1",
+          "refs": [
+            "cinder_core:ashlar",
+            "cinder_core:forged_metal",
+            "cinder_crown_world:gate_warden"
+          ],
+          "data": {
+            "titleKey": "cinder_crown_world:loc_cinder_gate",
+            "regionRole": "frontier_hub",
+            "hazardTier": 2
+          }
+        },
+        "deepwell_chronicles:deepwell_descent_card": {
+          "id": "deepwell_chronicles:deepwell_descent_card",
+          "namespace": "deepwell_chronicles",
+          "layer": "expansion",
+          "semanticKind": "world_card",
+          "unit": null,
+          "schemaTag": "card.v1",
+          "refs": [
+            "cinder_core:ashlar",
+            "deepwell_chronicles:deepwell_delver"
+          ],
+          "data": {
+            "titleKey": "deepwell_chronicles:loc_deepwell_shaft",
+            "biomeTag": "subterranean_deepwell",
+            "hazardTier": 4
+          }
+        }
+      },
+      "item_sources": {
+        "ashlands_biome:ash_vent_source": {
+          "id": "ashlands_biome:ash_vent_source",
+          "namespace": "ashlands_biome",
+          "layer": "biome_pack",
+          "semanticKind": "item_source",
+          "unit": null,
+          "schemaTag": "source.v1",
+          "refs": [
+            "cinder_core:metal",
+            "cinder_core:stone"
+          ],
+          "data": {
+            "yieldKgPerCycle": 4.5,
+            "renewable": true
+          }
+        },
+        "cinder_core:quarry_vein": {
+          "id": "cinder_core:quarry_vein",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "item_source",
+          "unit": null,
+          "schemaTag": "source.v1",
+          "refs": [
+            "cinder_core:iron",
+            "cinder_core:stone"
+          ],
+          "data": {
+            "yieldKgPerCycle": 12.5,
+            "renewable": false
+          }
+        },
+        "cinder_crown_world:cinder_kiln_salvage": {
+          "id": "cinder_crown_world:cinder_kiln_salvage",
+          "namespace": "cinder_crown_world",
+          "layer": "world_setting",
+          "semanticKind": "item_source",
+          "unit": null,
+          "schemaTag": "source.v1",
+          "refs": [
+            "cinder_core:brass",
+            "cinder_core:forged_metal"
+          ],
+          "data": {
+            "yieldKgPerCycle": 6,
+            "renewable": false
+          }
+        },
+        "deepwell_chronicles:deepwell_relic_cache": {
+          "id": "deepwell_chronicles:deepwell_relic_cache",
+          "namespace": "deepwell_chronicles",
+          "layer": "expansion",
+          "semanticKind": "item_source",
+          "unit": null,
+          "schemaTag": "source.v1",
+          "refs": [
+            "cinder_core:forged_metal"
+          ],
+          "data": {
+            "yieldKgPerCycle": 2,
+            "renewable": false
+          }
+        }
+      },
+      "materials": {
+        "cinder_core:ashlar": {
+          "id": "cinder_core:ashlar",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 3,
+            "densityKgM3": 2700,
+            "flammability01": 0,
+            "burnTempC": 9999,
+            "conductivity01": 0,
+            "thermalConductivity": 2.5,
+            "hardness01": 0.85,
+            "buoyancyFactor": 0,
+            "absorbency01": 0.04,
+            "fluidPermeable": false,
+            "soundGroup": "stone"
+          }
+        },
+        "cinder_core:brass": {
+          "id": "cinder_core:brass",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 10,
+            "densityKgM3": 8500,
+            "flammability01": 0,
+            "burnTempC": 9999,
+            "conductivity01": 0.88,
+            "thermalConductivity": 109,
+            "hardness01": 0.76,
+            "buoyancyFactor": 0,
+            "absorbency01": 0,
+            "fluidPermeable": false,
+            "soundGroup": "metal"
+          }
+        },
+        "cinder_core:emissive_rune": {
+          "id": "cinder_core:emissive_rune",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 18,
+            "densityKgM3": 2400,
+            "flammability01": 0,
+            "burnTempC": 9999,
+            "conductivity01": 0.65,
+            "thermalConductivity": 4.2,
+            "hardness01": 0.78,
+            "buoyancyFactor": 0,
+            "absorbency01": 0,
+            "fluidPermeable": false,
+            "soundGroup": "crystal"
+          }
+        },
+        "cinder_core:endgrain": {
+          "id": "cinder_core:endgrain",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 28,
+            "densityKgM3": 710,
+            "flammability01": 0.68,
+            "burnTempC": 295,
+            "conductivity01": 0.02,
+            "thermalConductivity": 0.19,
+            "hardness01": 0.54,
+            "buoyancyFactor": 0.62,
+            "absorbency01": 0.42,
+            "fluidPermeable": false,
+            "soundGroup": "wood"
+          }
+        },
+        "cinder_core:eye_cornea": {
+          "id": "cinder_core:eye_cornea",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 30,
+            "densityKgM3": 1060,
+            "flammability01": 0,
+            "burnTempC": 9999,
+            "conductivity01": 0.12,
+            "thermalConductivity": 0.58,
+            "hardness01": 0.25,
+            "buoyancyFactor": 0,
+            "absorbency01": 0,
+            "fluidPermeable": false,
+            "soundGroup": "organic"
+          }
+        },
+        "cinder_core:eyelid_skin": {
+          "id": "cinder_core:eyelid_skin",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 31,
+            "densityKgM3": 1040,
+            "flammability01": 0.05,
+            "burnTempC": 450,
+            "conductivity01": 0.08,
+            "thermalConductivity": 0.42,
+            "hardness01": 0.2,
+            "buoyancyFactor": 0,
+            "absorbency01": 0.15,
+            "fluidPermeable": false,
+            "soundGroup": "organic"
+          }
+        },
+        "cinder_core:fabric": {
+          "id": "cinder_core:fabric",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 12,
+            "densityKgM3": 320,
+            "flammability01": 0.85,
+            "burnTempC": 235,
+            "conductivity01": 0,
+            "thermalConductivity": 0.06,
+            "hardness01": 0.1,
+            "buoyancyFactor": 0.35,
+            "absorbency01": 0.88,
+            "fluidPermeable": true,
+            "soundGroup": "cloth"
+          }
+        },
+        "cinder_core:feather": {
+          "id": "cinder_core:feather",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 15,
+            "densityKgM3": 180,
+            "flammability01": 0.76,
+            "burnTempC": 245,
+            "conductivity01": 0,
+            "thermalConductivity": 0.035,
+            "hardness01": 0.12,
+            "buoyancyFactor": 0.7,
+            "absorbency01": 0.25,
+            "fluidPermeable": false,
+            "soundGroup": "organic"
+          }
+        },
+        "cinder_core:foliage": {
+          "id": "cinder_core:foliage",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 22,
+            "densityKgM3": 360,
+            "flammability01": 0.78,
+            "burnTempC": 250,
+            "conductivity01": 0.02,
+            "thermalConductivity": 0.12,
+            "hardness01": 0.15,
+            "buoyancyFactor": 0.5,
+            "absorbency01": 0.45,
+            "fluidPermeable": true,
+            "soundGroup": "foliage"
+          }
+        },
+        "cinder_core:forged_metal": {
+          "id": "cinder_core:forged_metal",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 9,
+            "densityKgM3": 7900,
+            "flammability01": 0,
+            "burnTempC": 9999,
+            "conductivity01": 0.94,
+            "thermalConductivity": 52,
+            "hardness01": 0.93,
+            "buoyancyFactor": 0,
+            "absorbency01": 0,
+            "fluidPermeable": false,
+            "soundGroup": "metal"
+          }
+        },
+        "cinder_core:fur": {
+          "id": "cinder_core:fur",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 14,
+            "densityKgM3": 380,
+            "flammability01": 0.68,
+            "burnTempC": 260,
+            "conductivity01": 0,
+            "thermalConductivity": 0.04,
+            "hardness01": 0.16,
+            "buoyancyFactor": 0.45,
+            "absorbency01": 0.62,
+            "fluidPermeable": false,
+            "soundGroup": "organic"
+          }
+        },
+        "cinder_core:glass": {
+          "id": "cinder_core:glass",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 17,
+            "densityKgM3": 2500,
+            "flammability01": 0,
+            "burnTempC": 9999,
+            "conductivity01": 0,
+            "thermalConductivity": 1.05,
+            "hardness01": 0.62,
+            "buoyancyFactor": 0,
+            "absorbency01": 0,
+            "fluidPermeable": false,
+            "soundGroup": "glass"
+          }
+        },
+        "cinder_core:glaze": {
+          "id": "cinder_core:glaze",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 27,
+            "densityKgM3": 2350,
+            "flammability01": 0,
+            "burnTempC": 9999,
+            "conductivity01": 0,
+            "thermalConductivity": 1.4,
+            "hardness01": 0.74,
+            "buoyancyFactor": 0,
+            "absorbency01": 0.01,
+            "fluidPermeable": false,
+            "soundGroup": "ceramic"
+          }
+        },
+        "cinder_core:ice": {
+          "id": "cinder_core:ice",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 25,
+            "densityKgM3": 917,
+            "flammability01": 0,
+            "burnTempC": 9999,
+            "conductivity01": 0.05,
+            "thermalConductivity": 2.22,
+            "hardness01": 0.52,
+            "buoyancyFactor": 0.92,
+            "absorbency01": 0,
+            "fluidPermeable": false,
+            "soundGroup": "glass"
+          }
+        },
+        "cinder_core:iron": {
+          "id": "cinder_core:iron",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 11,
+            "densityKgM3": 7870,
+            "flammability01": 0,
+            "burnTempC": 9999,
+            "conductivity01": 0.91,
+            "thermalConductivity": 80,
+            "hardness01": 0.89,
+            "buoyancyFactor": 0,
+            "absorbency01": 0,
+            "fluidPermeable": false,
+            "soundGroup": "metal"
+          }
+        },
+        "cinder_core:magma": {
+          "id": "cinder_core:magma",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 21,
+            "densityKgM3": 2800,
+            "flammability01": 0,
+            "burnTempC": 1150,
+            "conductivity01": 0.4,
+            "thermalConductivity": 3.5,
+            "hardness01": 0.1,
+            "buoyancyFactor": 0,
+            "absorbency01": 0,
+            "fluidPermeable": true,
+            "soundGroup": "lava"
+          }
+        },
+        "cinder_core:matte_voxel": {
+          "id": "cinder_core:matte_voxel",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 29,
+            "densityKgM3": 1650,
+            "flammability01": 0,
+            "burnTempC": 9999,
+            "conductivity01": 0,
+            "thermalConductivity": 1.1,
+            "hardness01": 0.55,
+            "buoyancyFactor": 0,
+            "absorbency01": 0.08,
+            "fluidPermeable": false,
+            "soundGroup": "stone"
+          }
+        },
+        "cinder_core:metal": {
+          "id": "cinder_core:metal",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 8,
+            "densityKgM3": 7800,
+            "flammability01": 0,
+            "burnTempC": 9999,
+            "conductivity01": 0.92,
+            "thermalConductivity": 55,
+            "hardness01": 0.9,
+            "buoyancyFactor": 0,
+            "absorbency01": 0,
+            "fluidPermeable": false,
+            "soundGroup": "metal"
+          }
+        },
+        "cinder_core:oil": {
+          "id": "cinder_core:oil",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 20,
+            "densityKgM3": 880,
+            "flammability01": 0.96,
+            "burnTempC": 180,
+            "conductivity01": 0.02,
+            "thermalConductivity": 0.15,
+            "hardness01": 0,
+            "buoyancyFactor": 0.88,
+            "absorbency01": 0,
+            "fluidPermeable": true,
+            "soundGroup": "water"
+          }
+        },
+        "cinder_core:plaster": {
+          "id": "cinder_core:plaster",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 4,
+            "densityKgM3": 1450,
+            "flammability01": 0,
+            "burnTempC": 9999,
+            "conductivity01": 0,
+            "thermalConductivity": 0.65,
+            "hardness01": 0.42,
+            "buoyancyFactor": 0,
+            "absorbency01": 0.28,
+            "fluidPermeable": false,
+            "soundGroup": "stone"
+          }
+        },
+        "cinder_core:sand": {
+          "id": "cinder_core:sand",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 24,
+            "densityKgM3": 1620,
+            "flammability01": 0,
+            "burnTempC": 9999,
+            "conductivity01": 0,
+            "thermalConductivity": 0.75,
+            "hardness01": 0.22,
+            "buoyancyFactor": 0,
+            "absorbency01": 0.55,
+            "fluidPermeable": true,
+            "soundGroup": "sand"
+          }
+        },
+        "cinder_core:scale": {
+          "id": "cinder_core:scale",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 16,
+            "densityKgM3": 1350,
+            "flammability01": 0.12,
+            "burnTempC": 520,
+            "conductivity01": 0.02,
+            "thermalConductivity": 0.35,
+            "hardness01": 0.72,
+            "buoyancyFactor": 0.08,
+            "absorbency01": 0.04,
+            "fluidPermeable": false,
+            "soundGroup": "chitin"
+          }
+        },
+        "cinder_core:silk": {
+          "id": "cinder_core:silk",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 13,
+            "densityKgM3": 260,
+            "flammability01": 0.82,
+            "burnTempC": 240,
+            "conductivity01": 0,
+            "thermalConductivity": 0.05,
+            "hardness01": 0.08,
+            "buoyancyFactor": 0.4,
+            "absorbency01": 0.76,
+            "fluidPermeable": true,
+            "soundGroup": "cloth"
+          }
+        },
+        "cinder_core:skin_living": {
+          "id": "cinder_core:skin_living",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 32,
+            "densityKgM3": 1050,
+            "flammability01": 0.05,
+            "burnTempC": 450,
+            "conductivity01": 0.08,
+            "thermalConductivity": 0.45,
+            "hardness01": 0.22,
+            "buoyancyFactor": 0,
+            "absorbency01": 0.18,
+            "fluidPermeable": false,
+            "soundGroup": "organic"
+          }
+        },
+        "cinder_core:snow": {
+          "id": "cinder_core:snow",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 26,
+            "densityKgM3": 300,
+            "flammability01": 0,
+            "burnTempC": 9999,
+            "conductivity01": 0.02,
+            "thermalConductivity": 0.25,
+            "hardness01": 0.1,
+            "buoyancyFactor": 0.6,
+            "absorbency01": 0.8,
+            "fluidPermeable": true,
+            "soundGroup": "snow"
+          }
+        },
+        "cinder_core:soil": {
+          "id": "cinder_core:soil",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 23,
+            "densityKgM3": 1550,
+            "flammability01": 0,
+            "burnTempC": 9999,
+            "conductivity01": 0.08,
+            "thermalConductivity": 0.9,
+            "hardness01": 0.28,
+            "buoyancyFactor": 0,
+            "absorbency01": 0.65,
+            "fluidPermeable": true,
+            "soundGroup": "dirt"
+          }
+        },
+        "cinder_core:stone": {
+          "id": "cinder_core:stone",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 2,
+            "densityKgM3": 2650,
+            "flammability01": 0,
+            "burnTempC": 9999,
+            "conductivity01": 0,
+            "thermalConductivity": 2.4,
+            "hardness01": 0.82,
+            "buoyancyFactor": 0,
+            "absorbency01": 0.05,
+            "fluidPermeable": false,
+            "soundGroup": "stone"
+          }
+        },
+        "cinder_core:thatch": {
+          "id": "cinder_core:thatch",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 7,
+            "densityKgM3": 220,
+            "flammability01": 0.94,
+            "burnTempC": 210,
+            "conductivity01": 0,
+            "thermalConductivity": 0.07,
+            "hardness01": 0.14,
+            "buoyancyFactor": 0.75,
+            "absorbency01": 0.72,
+            "fluidPermeable": true,
+            "soundGroup": "foliage"
+          }
+        },
+        "cinder_core:tile": {
+          "id": "cinder_core:tile",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 6,
+            "densityKgM3": 2100,
+            "flammability01": 0,
+            "burnTempC": 9999,
+            "conductivity01": 0,
+            "thermalConductivity": 1.3,
+            "hardness01": 0.68,
+            "buoyancyFactor": 0,
+            "absorbency01": 0.08,
+            "fluidPermeable": false,
+            "soundGroup": "ceramic"
+          }
+        },
+        "cinder_core:timber": {
+          "id": "cinder_core:timber",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 5,
+            "densityKgM3": 680,
+            "flammability01": 0.72,
+            "burnTempC": 290,
+            "conductivity01": 0.02,
+            "thermalConductivity": 0.16,
+            "hardness01": 0.48,
+            "buoyancyFactor": 0.65,
+            "absorbency01": 0.35,
+            "fluidPermeable": false,
+            "soundGroup": "wood"
+          }
+        },
+        "cinder_core:unknown_solid": {
+          "id": "cinder_core:unknown_solid",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 1,
+            "densityKgM3": 1500,
+            "flammability01": 0,
+            "burnTempC": 9999,
+            "conductivity01": 0,
+            "thermalConductivity": 1,
+            "hardness01": 0.5,
+            "buoyancyFactor": 0,
+            "absorbency01": 0,
+            "fluidPermeable": false,
+            "soundGroup": "stone"
+          }
+        },
+        "cinder_core:water": {
+          "id": "cinder_core:water",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "numericId": 19,
+            "densityKgM3": 1000,
+            "flammability01": 0,
+            "burnTempC": 9999,
+            "conductivity01": 0.55,
+            "thermalConductivity": 0.6,
+            "hardness01": 0,
+            "buoyancyFactor": 1,
+            "absorbency01": 1,
+            "fluidPermeable": true,
+            "soundGroup": "water"
+          }
+        }
+      },
+      "habits": {
+        "ashlands_biome:ash_shelter_huddle": {
+          "id": "ashlands_biome:ash_shelter_huddle",
+          "namespace": "ashlands_biome",
+          "layer": "biome_pack",
+          "semanticKind": "habit",
+          "unit": null,
+          "schemaTag": "habit.v1",
+          "refs": [],
+          "data": {
+            "activePhase": "ashfall",
+            "energyCost": 4,
+            "socialWeight": 0.85
+          }
+        },
+        "cinder_core:dawn_foraging": {
+          "id": "cinder_core:dawn_foraging",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "habit",
+          "unit": null,
+          "schemaTag": "habit.v1",
+          "refs": [],
+          "data": {
+            "activePhase": "dawn",
+            "energyCost": 8,
+            "socialWeight": 0.4
+          }
+        },
+        "cinder_crown_world:ember_watch_patrol": {
+          "id": "cinder_crown_world:ember_watch_patrol",
+          "namespace": "cinder_crown_world",
+          "layer": "world_setting",
+          "semanticKind": "habit",
+          "unit": null,
+          "schemaTag": "habit.v1",
+          "refs": [],
+          "data": {
+            "activePhase": "dusk",
+            "energyCost": 12,
+            "socialWeight": 0.7
+          }
+        },
+        "deepwell_chronicles:echo_probe_march": {
+          "id": "deepwell_chronicles:echo_probe_march",
+          "namespace": "deepwell_chronicles",
+          "layer": "expansion",
+          "semanticKind": "habit",
+          "unit": null,
+          "schemaTag": "habit.v1",
+          "refs": [],
+          "data": {
+            "activePhase": "any",
+            "energyCost": 15,
+            "socialWeight": 0.6
+          }
+        }
+      },
+      "recipes": {
+        "ashlands_biome:ash_filter_cloak": {
+          "id": "ashlands_biome:ash_filter_cloak",
+          "namespace": "ashlands_biome",
+          "layer": "mod_override",
+          "semanticKind": "recipe",
+          "unit": null,
+          "schemaTag": "recipe.v1",
+          "refs": [
+            "cinder_core:fabric",
+            "cinder_core:silk"
+          ],
+          "data": {
+            "inputCounts": {
+              "fabric": 1,
+              "silk": 1
+            },
+            "outputCount": 1,
+            "station": "loom"
+          },
+          "overriddenBy": "hearth_balance_patch"
+        },
+        "cinder_core:iron_hearth_grate": {
+          "id": "cinder_core:iron_hearth_grate",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "recipe",
+          "unit": null,
+          "schemaTag": "recipe.v1",
+          "refs": [
+            "cinder_core:iron",
+            "cinder_core:stone"
+          ],
+          "data": {
+            "inputCounts": {
+              "iron": 2,
+              "stone": 1
+            },
+            "outputCount": 1,
+            "station": "forge"
+          }
+        },
+        "cinder_crown_world:brass_lantern_casing": {
+          "id": "cinder_crown_world:brass_lantern_casing",
+          "namespace": "cinder_crown_world",
+          "layer": "world_setting",
+          "semanticKind": "recipe",
+          "unit": null,
+          "schemaTag": "recipe.v1",
+          "refs": [
+            "cinder_core:brass",
+            "cinder_core:iron"
+          ],
+          "data": {
+            "inputCounts": {
+              "brass": 2,
+              "iron": 1
+            },
+            "outputCount": 1,
+            "station": "tinker_bench"
+          }
+        },
+        "deepwell_chronicles:resonant_piton_set": {
+          "id": "deepwell_chronicles:resonant_piton_set",
+          "namespace": "deepwell_chronicles",
+          "layer": "expansion",
+          "semanticKind": "recipe",
+          "unit": null,
+          "schemaTag": "recipe.v1",
+          "refs": [
+            "cinder_core:brass",
+            "cinder_core:forged_metal"
+          ],
+          "data": {
+            "inputCounts": {
+              "forged_metal": 2,
+              "brass": 1
+            },
+            "outputCount": 4,
+            "station": "forge"
+          }
+        }
+      },
+      "archetypes": {
+        "ashlands_biome:ash_scout": {
+          "id": "ashlands_biome:ash_scout",
+          "namespace": "ashlands_biome",
+          "layer": "biome_pack",
+          "semanticKind": "archetype",
+          "unit": null,
+          "schemaTag": "archetype.v1",
+          "refs": [
+            "ashlands_biome:ash_shelter_huddle"
+          ],
+          "data": {
+            "role": "scout",
+            "baseVitality": 115,
+            "carryCapKg": 30
+          }
+        },
+        "cinder_core:resident_artisan": {
+          "id": "cinder_core:resident_artisan",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "archetype",
+          "unit": null,
+          "schemaTag": "archetype.v1",
+          "refs": [
+            "cinder_core:dawn_foraging"
+          ],
+          "data": {
+            "role": "crafter",
+            "baseVitality": 100,
+            "carryCapKg": 35
+          }
+        },
+        "cinder_crown_world:gate_warden": {
+          "id": "cinder_crown_world:gate_warden",
+          "namespace": "cinder_crown_world",
+          "layer": "world_setting",
+          "semanticKind": "archetype",
+          "unit": null,
+          "schemaTag": "archetype.v1",
+          "refs": [
+            "cinder_crown_world:ember_watch_patrol"
+          ],
+          "data": {
+            "role": "warden",
+            "baseVitality": 140,
+            "carryCapKg": 45
+          }
+        },
+        "deepwell_chronicles:deepwell_delver": {
+          "id": "deepwell_chronicles:deepwell_delver",
+          "namespace": "deepwell_chronicles",
+          "layer": "expansion",
+          "semanticKind": "archetype",
+          "unit": null,
+          "schemaTag": "archetype.v1",
+          "refs": [
+            "deepwell_chronicles:echo_probe_march"
+          ],
+          "data": {
+            "role": "delver",
+            "baseVitality": 130,
+            "carryCapKg": 40
+          }
+        }
+      },
+      "locales": {
+        "ashlands_biome:loc_ash_moss_basin": {
+          "id": "ashlands_biome:loc_ash_moss_basin",
+          "namespace": "ashlands_biome",
+          "layer": "biome_pack",
+          "semanticKind": "locale_entry",
+          "unit": null,
+          "schemaTag": "locale.v1",
+          "refs": [],
+          "data": {
+            "enUS": "Ash Moss Basin",
+            "zhCN": "灰苔盆地"
+          }
+        },
+        "cinder_core:loc_hearth_settlement": {
+          "id": "cinder_core:loc_hearth_settlement",
+          "namespace": "cinder_core",
+          "layer": "core",
+          "semanticKind": "locale_entry",
+          "unit": null,
+          "schemaTag": "locale.v1",
+          "refs": [],
+          "data": {
+            "enUS": "Hearth Settlement",
+            "zhCN": "炉火聚落"
+          }
+        },
+        "cinder_crown_world:loc_cinder_gate": {
+          "id": "cinder_crown_world:loc_cinder_gate",
+          "namespace": "cinder_crown_world",
+          "layer": "world_setting",
+          "semanticKind": "locale_entry",
+          "unit": null,
+          "schemaTag": "locale.v1",
+          "refs": [],
+          "data": {
+            "enUS": "Gate of the Cinder Crown",
+            "zhCN": "烬冠之门"
+          }
+        },
+        "deepwell_chronicles:loc_deepwell_shaft": {
+          "id": "deepwell_chronicles:loc_deepwell_shaft",
+          "namespace": "deepwell_chronicles",
+          "layer": "expansion",
+          "semanticKind": "locale_entry",
+          "unit": null,
+          "schemaTag": "locale.v1",
+          "refs": [],
+          "data": {
+            "enUS": "Deepwell Shaft",
+            "zhCN": "深井竖道"
+          }
+        }
+      }
+    },
+    "archetypes": {
+      "ashlands_biome:ash_scout": {
+        "id": "ashlands_biome:ash_scout",
+        "namespace": "ashlands_biome",
+        "layer": "biome_pack",
+        "semanticKind": "archetype",
+        "unit": null,
+        "schemaTag": "archetype.v1",
+        "refs": [
+          "ashlands_biome:ash_shelter_huddle"
+        ],
+        "data": {
+          "role": "scout",
+          "baseVitality": 115,
+          "carryCapKg": 30
+        }
+      },
+      "cinder_core:resident_artisan": {
+        "id": "cinder_core:resident_artisan",
+        "namespace": "cinder_core",
+        "layer": "core",
+        "semanticKind": "archetype",
+        "unit": null,
+        "schemaTag": "archetype.v1",
+        "refs": [
+          "cinder_core:dawn_foraging"
+        ],
+        "data": {
+          "role": "crafter",
+          "baseVitality": 100,
+          "carryCapKg": 35
+        }
+      },
+      "cinder_crown_world:gate_warden": {
+        "id": "cinder_crown_world:gate_warden",
+        "namespace": "cinder_crown_world",
+        "layer": "world_setting",
+        "semanticKind": "archetype",
+        "unit": null,
+        "schemaTag": "archetype.v1",
+        "refs": [
+          "cinder_crown_world:ember_watch_patrol"
+        ],
+        "data": {
+          "role": "warden",
+          "baseVitality": 140,
+          "carryCapKg": 45
+        }
+      },
+      "deepwell_chronicles:deepwell_delver": {
+        "id": "deepwell_chronicles:deepwell_delver",
+        "namespace": "deepwell_chronicles",
+        "layer": "expansion",
+        "semanticKind": "archetype",
+        "unit": null,
+        "schemaTag": "archetype.v1",
+        "refs": [
+          "deepwell_chronicles:echo_probe_march"
+        ],
+        "data": {
+          "role": "delver",
+          "baseVitality": 130,
+          "carryCapKg": 40
+        }
+      }
+    },
+    "rules": [
+      {
+        "id": "ashlands_biome:ashfall_shelter_rule",
+        "namespace": "ashlands_biome",
+        "layer": "biome_pack",
+        "semanticKind": "declarative_rule",
+        "trigger": "weather_state",
+        "condition": {
+          "weather": "ashfall",
+          "visibilityBelowM": 25
+        },
+        "effect": {
+          "activateHabit": "ashlands_biome:ash_shelter_huddle"
+        },
+        "refs": [
+          "ashlands_biome:ash_shelter_huddle"
+        ],
+        "readOnly": true
+      },
+      {
+        "id": "cinder_core:ignition_threshold_rule",
+        "namespace": "cinder_core",
+        "layer": "core",
+        "semanticKind": "declarative_rule",
+        "trigger": "thermal_contact",
+        "condition": {
+          "minFlammability01": 0.5,
+          "minTempC": 210
+        },
+        "effect": {
+          "stateTransition": "ignited",
+          "emitEvent": "fire_started"
+        },
+        "refs": [
+          "cinder_core:thatch",
+          "cinder_core:timber"
+        ],
+        "readOnly": true
+      },
+      {
+        "id": "cinder_crown_world:cinder_gate_curfew_rule",
+        "namespace": "cinder_crown_world",
+        "layer": "world_setting",
+        "semanticKind": "declarative_rule",
+        "trigger": "phase_change",
+        "condition": {
+          "phase": "dusk",
+          "zoneTag": "frontier_hub"
+        },
+        "effect": {
+          "activateHabit": "cinder_crown_world:ember_watch_patrol"
+        },
+        "refs": [
+          "cinder_crown_world:cinder_gate_bastion",
+          "cinder_crown_world:ember_watch_patrol"
+        ],
+        "readOnly": true
+      },
+      {
+        "id": "deepwell_chronicles:deepwell_pressure_rule",
+        "namespace": "deepwell_chronicles",
+        "layer": "expansion",
+        "semanticKind": "declarative_rule",
+        "trigger": "depth_threshold",
+        "condition": {
+          "minDepthM": 120
+        },
+        "effect": {
+          "staminaDrainMultiplier": 1.15
+        },
+        "refs": [
+          "deepwell_chronicles:deepwell_descent_card"
+        ],
+        "readOnly": true
+      }
+    ],
+    "locales": {
+      "ashlands_biome:loc_ash_moss_basin": {
+        "id": "ashlands_biome:loc_ash_moss_basin",
+        "namespace": "ashlands_biome",
+        "layer": "biome_pack",
+        "semanticKind": "locale_entry",
+        "unit": null,
+        "schemaTag": "locale.v1",
+        "refs": [],
+        "data": {
+          "enUS": "Ash Moss Basin",
+          "zhCN": "灰苔盆地"
+        }
+      },
+      "cinder_core:loc_hearth_settlement": {
+        "id": "cinder_core:loc_hearth_settlement",
+        "namespace": "cinder_core",
+        "layer": "core",
+        "semanticKind": "locale_entry",
+        "unit": null,
+        "schemaTag": "locale.v1",
+        "refs": [],
+        "data": {
+          "enUS": "Hearth Settlement",
+          "zhCN": "炉火聚落"
+        }
+      },
+      "cinder_crown_world:loc_cinder_gate": {
+        "id": "cinder_crown_world:loc_cinder_gate",
+        "namespace": "cinder_crown_world",
+        "layer": "world_setting",
+        "semanticKind": "locale_entry",
+        "unit": null,
+        "schemaTag": "locale.v1",
+        "refs": [],
+        "data": {
+          "enUS": "Gate of the Cinder Crown",
+          "zhCN": "烬冠之门"
+        }
+      },
+      "deepwell_chronicles:loc_deepwell_shaft": {
+        "id": "deepwell_chronicles:loc_deepwell_shaft",
+        "namespace": "deepwell_chronicles",
+        "layer": "expansion",
+        "semanticKind": "locale_entry",
+        "unit": null,
+        "schemaTag": "locale.v1",
+        "refs": [],
+        "data": {
+          "enUS": "Deepwell Shaft",
+          "zhCN": "深井竖道"
+        }
+      }
+    },
+    "sourceRefs": {
+      "archetypes:ashlands_biome:ash_scout": {
+        "packNamespace": "ashlands_biome",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "biome_pack",
+        "table": "archetypes",
+        "id": "ashlands_biome:ash_scout"
+      },
+      "archetypes:cinder_core:resident_artisan": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "archetypes",
+        "id": "cinder_core:resident_artisan"
+      },
+      "archetypes:cinder_crown_world:gate_warden": {
+        "packNamespace": "cinder_crown_world",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "world_setting",
+        "table": "archetypes",
+        "id": "cinder_crown_world:gate_warden"
+      },
+      "archetypes:deepwell_chronicles:deepwell_delver": {
+        "packNamespace": "deepwell_chronicles",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "expansion",
+        "table": "archetypes",
+        "id": "deepwell_chronicles:deepwell_delver"
+      },
+      "habits:ashlands_biome:ash_shelter_huddle": {
+        "packNamespace": "ashlands_biome",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "biome_pack",
+        "table": "habits",
+        "id": "ashlands_biome:ash_shelter_huddle"
+      },
+      "habits:cinder_core:dawn_foraging": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "habits",
+        "id": "cinder_core:dawn_foraging"
+      },
+      "habits:cinder_crown_world:ember_watch_patrol": {
+        "packNamespace": "cinder_crown_world",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "world_setting",
+        "table": "habits",
+        "id": "cinder_crown_world:ember_watch_patrol"
+      },
+      "habits:deepwell_chronicles:echo_probe_march": {
+        "packNamespace": "deepwell_chronicles",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "expansion",
+        "table": "habits",
+        "id": "deepwell_chronicles:echo_probe_march"
+      },
+      "item_sources:ashlands_biome:ash_vent_source": {
+        "packNamespace": "ashlands_biome",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "biome_pack",
+        "table": "item_sources",
+        "id": "ashlands_biome:ash_vent_source"
+      },
+      "item_sources:cinder_core:quarry_vein": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "item_sources",
+        "id": "cinder_core:quarry_vein"
+      },
+      "item_sources:cinder_crown_world:cinder_kiln_salvage": {
+        "packNamespace": "cinder_crown_world",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "world_setting",
+        "table": "item_sources",
+        "id": "cinder_crown_world:cinder_kiln_salvage"
+      },
+      "item_sources:deepwell_chronicles:deepwell_relic_cache": {
+        "packNamespace": "deepwell_chronicles",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "expansion",
+        "table": "item_sources",
+        "id": "deepwell_chronicles:deepwell_relic_cache"
+      },
+      "locales:ashlands_biome:loc_ash_moss_basin": {
+        "packNamespace": "ashlands_biome",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "biome_pack",
+        "table": "locales",
+        "id": "ashlands_biome:loc_ash_moss_basin"
+      },
+      "locales:cinder_core:loc_hearth_settlement": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "locales",
+        "id": "cinder_core:loc_hearth_settlement"
+      },
+      "locales:cinder_crown_world:loc_cinder_gate": {
+        "packNamespace": "cinder_crown_world",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "world_setting",
+        "table": "locales",
+        "id": "cinder_crown_world:loc_cinder_gate"
+      },
+      "locales:deepwell_chronicles:loc_deepwell_shaft": {
+        "packNamespace": "deepwell_chronicles",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "expansion",
+        "table": "locales",
+        "id": "deepwell_chronicles:loc_deepwell_shaft"
+      },
+      "materials:cinder_core:ashlar": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:ashlar"
+      },
+      "materials:cinder_core:brass": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:brass"
+      },
+      "materials:cinder_core:emissive_rune": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:emissive_rune"
+      },
+      "materials:cinder_core:endgrain": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:endgrain"
+      },
+      "materials:cinder_core:eye_cornea": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:eye_cornea"
+      },
+      "materials:cinder_core:eyelid_skin": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:eyelid_skin"
+      },
+      "materials:cinder_core:fabric": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:fabric"
+      },
+      "materials:cinder_core:feather": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:feather"
+      },
+      "materials:cinder_core:foliage": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:foliage"
+      },
+      "materials:cinder_core:forged_metal": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:forged_metal"
+      },
+      "materials:cinder_core:fur": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:fur"
+      },
+      "materials:cinder_core:glass": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:glass"
+      },
+      "materials:cinder_core:glaze": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:glaze"
+      },
+      "materials:cinder_core:ice": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:ice"
+      },
+      "materials:cinder_core:iron": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:iron"
+      },
+      "materials:cinder_core:magma": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:magma"
+      },
+      "materials:cinder_core:matte_voxel": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:matte_voxel"
+      },
+      "materials:cinder_core:metal": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:metal"
+      },
+      "materials:cinder_core:oil": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:oil"
+      },
+      "materials:cinder_core:plaster": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:plaster"
+      },
+      "materials:cinder_core:sand": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:sand"
+      },
+      "materials:cinder_core:scale": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:scale"
+      },
+      "materials:cinder_core:silk": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:silk"
+      },
+      "materials:cinder_core:skin_living": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:skin_living"
+      },
+      "materials:cinder_core:snow": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:snow"
+      },
+      "materials:cinder_core:soil": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:soil"
+      },
+      "materials:cinder_core:stone": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:stone"
+      },
+      "materials:cinder_core:thatch": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:thatch"
+      },
+      "materials:cinder_core:tile": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:tile"
+      },
+      "materials:cinder_core:timber": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:timber"
+      },
+      "materials:cinder_core:unknown_solid": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:unknown_solid"
+      },
+      "materials:cinder_core:water": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "cinder_core:water"
+      },
+      "recipes:ashlands_biome:ash_filter_cloak": {
+        "packNamespace": "ashlands_biome",
+        "overriddenBy": "hearth_balance_patch",
+        "packVersion": "1.0.0",
+        "layer": "mod_override",
+        "table": "recipes",
+        "id": "ashlands_biome:ash_filter_cloak"
+      },
+      "recipes:cinder_core:iron_hearth_grate": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "recipes",
+        "id": "cinder_core:iron_hearth_grate"
+      },
+      "recipes:cinder_crown_world:brass_lantern_casing": {
+        "packNamespace": "cinder_crown_world",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "world_setting",
+        "table": "recipes",
+        "id": "cinder_crown_world:brass_lantern_casing"
+      },
+      "recipes:deepwell_chronicles:resonant_piton_set": {
+        "packNamespace": "deepwell_chronicles",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "expansion",
+        "table": "recipes",
+        "id": "deepwell_chronicles:resonant_piton_set"
+      },
+      "world_cards:ashlands_biome:ash_moss_card": {
+        "packNamespace": "ashlands_biome",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "biome_pack",
+        "table": "world_cards",
+        "id": "ashlands_biome:ash_moss_card"
+      },
+      "world_cards:cinder_core:hearth_settlement_card": {
+        "packNamespace": "cinder_core",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "world_cards",
+        "id": "cinder_core:hearth_settlement_card"
+      },
+      "world_cards:cinder_crown_world:cinder_gate_bastion": {
+        "packNamespace": "cinder_crown_world",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "world_setting",
+        "table": "world_cards",
+        "id": "cinder_crown_world:cinder_gate_bastion"
+      },
+      "world_cards:deepwell_chronicles:deepwell_descent_card": {
+        "packNamespace": "deepwell_chronicles",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "expansion",
+        "table": "world_cards",
+        "id": "deepwell_chronicles:deepwell_descent_card"
+      }
+    },
+    "permissions": {
+      "readOnly": true,
+      "allowNetwork": false,
+      "allowFilesystem": false,
+      "allowForeignCode": false,
+      "allowedTables": [
+        "world_cards",
+        "item_sources",
+        "materials",
+        "habits",
+        "recipes",
+        "archetypes",
+        "locales"
+      ]
+    },
+    "limits": {
+      "maxPacks": 64,
+      "maxEntriesPerTable": 4096,
+      "maxTotalEntries": 16384,
+      "maxRules": 2048,
+      "maxDependencyDepth": 16
+    }
+  },
+  "primarySave": {
+    "saveId": "save_cinder_crown_001",
+    "requiredPacks": [
+      {
+        "namespace": "cinder_core",
+        "version": "1.0.0"
+      },
+      {
+        "namespace": "cinder_crown_world",
+        "version": "1.0.0"
+      },
+      {
+        "namespace": "ashlands_biome",
+        "version": "1.0.0"
+      },
+      {
+        "namespace": "deepwell_chronicles",
+        "version": "1.0.0"
+      }
+    ],
+    "referencedIds": [
+      "cinder_core:stone",
+      "cinder_crown_world:cinder_gate_bastion",
+      "ashlands_biome:ash_moss_card",
+      "deepwell_chronicles:deepwell_descent_card"
+    ],
+    "requiredFeatures": [
+      "declarative_world_cards",
+      "read_only_rules"
+    ]
+  },
+  "primaryFeatures": {
+    "declarative_world_cards": true,
+    "read_only_rules": true,
+    "second_genre_portable": true
+  },
+  "primaryAgreement": {
+    "compatible": true,
+    "bundleNamespace": "cinder_core",
+    "bundleVersion": "1.0.0",
+    "bundleDigest": "043511e17932dc8ff4e2a290e17f3c3d6cf7a2fe4b6bd5aa29d7e7c20755886b",
+    "checkedSaveId": "save_cinder_crown_001",
+    "activeLayers": [
+      "core",
+      "world_setting",
+      "biome_pack",
+      "expansion",
+      "mod_override"
+    ],
+    "activePacks": [
+      {
+        "namespace": "ashlands_biome",
+        "version": "1.0.0",
+        "layer": "biome_pack"
+      },
+      {
+        "namespace": "cinder_core",
+        "version": "1.0.0",
+        "layer": "core"
+      },
+      {
+        "namespace": "cinder_crown_world",
+        "version": "1.0.0",
+        "layer": "world_setting"
+      },
+      {
+        "namespace": "deepwell_chronicles",
+        "version": "1.0.0",
+        "layer": "expansion"
+      },
+      {
+        "namespace": "hearth_balance_patch",
+        "version": "1.0.0",
+        "layer": "mod_override"
+      }
+    ],
+    "activeFeatures": [
+      "declarative_world_cards",
+      "read_only_rules",
+      "second_genre_portable"
+    ],
+    "tableCounts": {
+      "world_cards": 4,
+      "item_sources": 4,
+      "materials": 32,
+      "habits": 4,
+      "recipes": 4,
+      "archetypes": 4,
+      "locales": 4
+    },
+    "readOnly": true,
+    "agreementDigest": "ba7d8f9d3710d0849ce1e3f9c13bce5ec6d4736110b9e1c96ba88ac963e53645"
+  },
+  "secondGenrePacks": [
+    {
+      "namespace": "sci_fi_orbital",
+      "version": "1.0.0",
+      "layer": "core",
+      "dependencies": [],
+      "permissions": {
+        "readOnly": true,
+        "allowNetwork": false,
+        "allowFilesystem": false,
+        "allowForeignCode": false,
+        "allowedTables": [
+          "world_cards",
+          "item_sources",
+          "materials",
+          "habits",
+          "recipes",
+          "archetypes",
+          "locales"
+        ]
+      },
+      "tables": {
+        "world_cards": [
+          {
+            "id": "ring_station_alpha",
+            "semanticKind": "world_card",
+            "schemaTag": "card.v1",
+            "refs": [
+              "sci_fi_orbital:titanium_foam",
+              "sci_fi_orbital:eva_technician"
+            ],
+            "data": {
+              "titleKey": "sci_fi_orbital:loc_ring_alpha",
+              "gravityG": 0.38,
+              "atmosphereKpa": 101.3
+            }
+          }
+        ],
+        "item_sources": [
+          {
+            "id": "asteroid_slag_hopper",
+            "semanticKind": "item_source",
+            "schemaTag": "source.v1",
+            "refs": [
+              "sci_fi_orbital:titanium_foam"
+            ],
+            "data": {
+              "yieldKgPerCycle": 18,
+              "renewable": false
+            }
+          }
+        ],
+        "materials": [
+          {
+            "id": "titanium_foam",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "densityKgM3": 1850,
+              "flammability01": 0,
+              "hardness01": 0.91
+            }
+          },
+          {
+            "id": "aerogel_insulator",
+            "semanticKind": "semantic_material",
+            "unit": "kg/m^3",
+            "schemaTag": "material.v1",
+            "refs": [],
+            "data": {
+              "densityKgM3": 120,
+              "flammability01": 0,
+              "hardness01": 0.25
+            }
+          }
+        ],
+        "habits": [
+          {
+            "id": "bulkhead_seal_check",
+            "semanticKind": "habit",
+            "schemaTag": "habit.v1",
+            "refs": [],
+            "data": {
+              "activePhase": "shift_start",
+              "energyCost": 6,
+              "socialWeight": 0.5
+            }
+          }
+        ],
+        "recipes": [
+          {
+            "id": "pressure_patch_kit",
+            "semanticKind": "recipe",
+            "schemaTag": "recipe.v1",
+            "refs": [
+              "sci_fi_orbital:titanium_foam",
+              "sci_fi_orbital:aerogel_insulator"
+            ],
+            "data": {
+              "inputCounts": {
+                "titanium_foam": 1,
+                "aerogel_insulator": 2
+              },
+              "outputCount": 1,
+              "station": "fab_bay"
+            }
+          }
+        ],
+        "archetypes": [
+          {
+            "id": "eva_technician",
+            "semanticKind": "archetype",
+            "schemaTag": "archetype.v1",
+            "refs": [
+              "sci_fi_orbital:bulkhead_seal_check"
+            ],
+            "data": {
+              "role": "engineer",
+              "baseVitality": 100,
+              "oxygenMinutes": 240
+            }
+          }
+        ],
+        "locales": [
+          {
+            "id": "loc_ring_alpha",
+            "semanticKind": "locale_entry",
+            "schemaTag": "locale.v1",
+            "refs": [],
+            "data": {
+              "enUS": "Orbital Ring Alpha",
+              "zhCN": "阿尔法轨道环站"
+            }
+          }
+        ]
+      },
+      "rules": [
+        {
+          "id": "hull_depressurization_alert",
+          "semanticKind": "declarative_rule",
+          "trigger": "pressure_drop",
+          "condition": {
+            "belowKpa": 60
+          },
+          "effect": {
+            "sealBulkheads": true,
+            "emitEvent": "depressurization_alarm"
+          },
+          "refs": [
+            "sci_fi_orbital:ring_station_alpha"
+          ]
+        }
+      ],
+      "contentDigest": "6bf46e9495736d30e72984bdc82099113747f881fd48311d44f76959df22ee0f"
+    },
+    {
+      "namespace": "sci_fi_hydroponics",
+      "version": "1.0.0",
+      "layer": "world_setting",
+      "dependencies": [
+        {
+          "namespace": "sci_fi_orbital",
+          "minVersion": "1.0.0",
+          "optional": false
+        }
+      ],
+      "permissions": {
+        "readOnly": true,
+        "allowNetwork": false,
+        "allowFilesystem": false,
+        "allowForeignCode": false,
+        "allowedTables": [
+          "world_cards",
+          "item_sources",
+          "materials",
+          "habits",
+          "recipes",
+          "archetypes",
+          "locales"
+        ]
+      },
+      "tables": {
+        "world_cards": [
+          {
+            "id": "kelp_carousel_bay",
+            "semanticKind": "world_card",
+            "schemaTag": "card.v1",
+            "refs": [
+              "sci_fi_orbital:aerogel_insulator"
+            ],
+            "data": {
+              "titleKey": "sci_fi_hydroponics:loc_kelp_bay",
+              "humidity01": 0.78
+            }
+          }
+        ],
+        "item_sources": [],
+        "materials": [],
+        "habits": [],
+        "recipes": [],
+        "archetypes": [],
+        "locales": [
+          {
+            "id": "loc_kelp_bay",
+            "semanticKind": "locale_entry",
+            "schemaTag": "locale.v1",
+            "refs": [],
+            "data": {
+              "enUS": "Hydroponic Kelp Bay",
+              "zhCN": "水培海藻舱"
+            }
+          }
+        ]
+      },
+      "rules": [],
+      "contentDigest": "5554ecef7e2e1a4fe14ed9fff1864bd1f03b78e8eec89556ae8302853c1e1fea"
+    }
+  ],
+  "secondGenreBundle": {
+    "namespace": "sci_fi_orbital",
+    "version": "1.0.0",
+    "contentDigest": "aa100140d44f431bb7be7280b9853656adcb823448353d2e48ecd77b6d655545",
+    "dependencies": [
+      {
+        "from": "sci_fi_hydroponics",
+        "namespace": "sci_fi_orbital",
+        "versionReq": "1.0.0",
+        "resolvedVersion": "1.0.0",
+        "optional": false
+      }
+    ],
+    "layers": [
+      {
+        "layer": "core",
+        "order": 0,
+        "packs": [
+          {
+            "namespace": "sci_fi_orbital",
+            "version": "1.0.0",
+            "contentDigest": "6bf46e9495736d30e72984bdc82099113747f881fd48311d44f76959df22ee0f"
+          }
+        ]
+      },
+      {
+        "layer": "world_setting",
+        "order": 1,
+        "packs": [
+          {
+            "namespace": "sci_fi_hydroponics",
+            "version": "1.0.0",
+            "contentDigest": "5554ecef7e2e1a4fe14ed9fff1864bd1f03b78e8eec89556ae8302853c1e1fea"
+          }
+        ]
+      },
+      {
+        "layer": "biome_pack",
+        "order": 2,
+        "packs": []
+      },
+      {
+        "layer": "expansion",
+        "order": 3,
+        "packs": []
+      },
+      {
+        "layer": "mod_override",
+        "order": 4,
+        "packs": []
+      }
+    ],
+    "tables": {
+      "world_cards": {
+        "sci_fi_hydroponics:kelp_carousel_bay": {
+          "id": "sci_fi_hydroponics:kelp_carousel_bay",
+          "namespace": "sci_fi_hydroponics",
+          "layer": "world_setting",
+          "semanticKind": "world_card",
+          "unit": null,
+          "schemaTag": "card.v1",
+          "refs": [
+            "sci_fi_orbital:aerogel_insulator"
+          ],
+          "data": {
+            "titleKey": "sci_fi_hydroponics:loc_kelp_bay",
+            "humidity01": 0.78
+          }
+        },
+        "sci_fi_orbital:ring_station_alpha": {
+          "id": "sci_fi_orbital:ring_station_alpha",
+          "namespace": "sci_fi_orbital",
+          "layer": "core",
+          "semanticKind": "world_card",
+          "unit": null,
+          "schemaTag": "card.v1",
+          "refs": [
+            "sci_fi_orbital:eva_technician",
+            "sci_fi_orbital:titanium_foam"
+          ],
+          "data": {
+            "titleKey": "sci_fi_orbital:loc_ring_alpha",
+            "gravityG": 0.38,
+            "atmosphereKpa": 101.3
+          }
+        }
+      },
+      "item_sources": {
+        "sci_fi_orbital:asteroid_slag_hopper": {
+          "id": "sci_fi_orbital:asteroid_slag_hopper",
+          "namespace": "sci_fi_orbital",
+          "layer": "core",
+          "semanticKind": "item_source",
+          "unit": null,
+          "schemaTag": "source.v1",
+          "refs": [
+            "sci_fi_orbital:titanium_foam"
+          ],
+          "data": {
+            "yieldKgPerCycle": 18,
+            "renewable": false
+          }
+        }
+      },
+      "materials": {
+        "sci_fi_orbital:aerogel_insulator": {
+          "id": "sci_fi_orbital:aerogel_insulator",
+          "namespace": "sci_fi_orbital",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "densityKgM3": 120,
+            "flammability01": 0,
+            "hardness01": 0.25
+          }
+        },
+        "sci_fi_orbital:titanium_foam": {
+          "id": "sci_fi_orbital:titanium_foam",
+          "namespace": "sci_fi_orbital",
+          "layer": "core",
+          "semanticKind": "semantic_material",
+          "unit": "kg/m^3",
+          "schemaTag": "material.v1",
+          "refs": [],
+          "data": {
+            "densityKgM3": 1850,
+            "flammability01": 0,
+            "hardness01": 0.91
+          }
+        }
+      },
+      "habits": {
+        "sci_fi_orbital:bulkhead_seal_check": {
+          "id": "sci_fi_orbital:bulkhead_seal_check",
+          "namespace": "sci_fi_orbital",
+          "layer": "core",
+          "semanticKind": "habit",
+          "unit": null,
+          "schemaTag": "habit.v1",
+          "refs": [],
+          "data": {
+            "activePhase": "shift_start",
+            "energyCost": 6,
+            "socialWeight": 0.5
+          }
+        }
+      },
+      "recipes": {
+        "sci_fi_orbital:pressure_patch_kit": {
+          "id": "sci_fi_orbital:pressure_patch_kit",
+          "namespace": "sci_fi_orbital",
+          "layer": "core",
+          "semanticKind": "recipe",
+          "unit": null,
+          "schemaTag": "recipe.v1",
+          "refs": [
+            "sci_fi_orbital:aerogel_insulator",
+            "sci_fi_orbital:titanium_foam"
+          ],
+          "data": {
+            "inputCounts": {
+              "titanium_foam": 1,
+              "aerogel_insulator": 2
+            },
+            "outputCount": 1,
+            "station": "fab_bay"
+          }
+        }
+      },
+      "archetypes": {
+        "sci_fi_orbital:eva_technician": {
+          "id": "sci_fi_orbital:eva_technician",
+          "namespace": "sci_fi_orbital",
+          "layer": "core",
+          "semanticKind": "archetype",
+          "unit": null,
+          "schemaTag": "archetype.v1",
+          "refs": [
+            "sci_fi_orbital:bulkhead_seal_check"
+          ],
+          "data": {
+            "role": "engineer",
+            "baseVitality": 100,
+            "oxygenMinutes": 240
+          }
+        }
+      },
+      "locales": {
+        "sci_fi_hydroponics:loc_kelp_bay": {
+          "id": "sci_fi_hydroponics:loc_kelp_bay",
+          "namespace": "sci_fi_hydroponics",
+          "layer": "world_setting",
+          "semanticKind": "locale_entry",
+          "unit": null,
+          "schemaTag": "locale.v1",
+          "refs": [],
+          "data": {
+            "enUS": "Hydroponic Kelp Bay",
+            "zhCN": "水培海藻舱"
+          }
+        },
+        "sci_fi_orbital:loc_ring_alpha": {
+          "id": "sci_fi_orbital:loc_ring_alpha",
+          "namespace": "sci_fi_orbital",
+          "layer": "core",
+          "semanticKind": "locale_entry",
+          "unit": null,
+          "schemaTag": "locale.v1",
+          "refs": [],
+          "data": {
+            "enUS": "Orbital Ring Alpha",
+            "zhCN": "阿尔法轨道环站"
+          }
+        }
+      }
+    },
+    "archetypes": {
+      "sci_fi_orbital:eva_technician": {
+        "id": "sci_fi_orbital:eva_technician",
+        "namespace": "sci_fi_orbital",
+        "layer": "core",
+        "semanticKind": "archetype",
+        "unit": null,
+        "schemaTag": "archetype.v1",
+        "refs": [
+          "sci_fi_orbital:bulkhead_seal_check"
+        ],
+        "data": {
+          "role": "engineer",
+          "baseVitality": 100,
+          "oxygenMinutes": 240
+        }
+      }
+    },
+    "rules": [
+      {
+        "id": "sci_fi_orbital:hull_depressurization_alert",
+        "namespace": "sci_fi_orbital",
+        "layer": "core",
+        "semanticKind": "declarative_rule",
+        "trigger": "pressure_drop",
+        "condition": {
+          "belowKpa": 60
+        },
+        "effect": {
+          "sealBulkheads": true,
+          "emitEvent": "depressurization_alarm"
+        },
+        "refs": [
+          "sci_fi_orbital:ring_station_alpha"
+        ],
+        "readOnly": true
+      }
+    ],
+    "locales": {
+      "sci_fi_hydroponics:loc_kelp_bay": {
+        "id": "sci_fi_hydroponics:loc_kelp_bay",
+        "namespace": "sci_fi_hydroponics",
+        "layer": "world_setting",
+        "semanticKind": "locale_entry",
+        "unit": null,
+        "schemaTag": "locale.v1",
+        "refs": [],
+        "data": {
+          "enUS": "Hydroponic Kelp Bay",
+          "zhCN": "水培海藻舱"
+        }
+      },
+      "sci_fi_orbital:loc_ring_alpha": {
+        "id": "sci_fi_orbital:loc_ring_alpha",
+        "namespace": "sci_fi_orbital",
+        "layer": "core",
+        "semanticKind": "locale_entry",
+        "unit": null,
+        "schemaTag": "locale.v1",
+        "refs": [],
+        "data": {
+          "enUS": "Orbital Ring Alpha",
+          "zhCN": "阿尔法轨道环站"
+        }
+      }
+    },
+    "sourceRefs": {
+      "archetypes:sci_fi_orbital:eva_technician": {
+        "packNamespace": "sci_fi_orbital",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "archetypes",
+        "id": "sci_fi_orbital:eva_technician"
+      },
+      "habits:sci_fi_orbital:bulkhead_seal_check": {
+        "packNamespace": "sci_fi_orbital",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "habits",
+        "id": "sci_fi_orbital:bulkhead_seal_check"
+      },
+      "item_sources:sci_fi_orbital:asteroid_slag_hopper": {
+        "packNamespace": "sci_fi_orbital",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "item_sources",
+        "id": "sci_fi_orbital:asteroid_slag_hopper"
+      },
+      "locales:sci_fi_hydroponics:loc_kelp_bay": {
+        "packNamespace": "sci_fi_hydroponics",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "world_setting",
+        "table": "locales",
+        "id": "sci_fi_hydroponics:loc_kelp_bay"
+      },
+      "locales:sci_fi_orbital:loc_ring_alpha": {
+        "packNamespace": "sci_fi_orbital",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "locales",
+        "id": "sci_fi_orbital:loc_ring_alpha"
+      },
+      "materials:sci_fi_orbital:aerogel_insulator": {
+        "packNamespace": "sci_fi_orbital",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "sci_fi_orbital:aerogel_insulator"
+      },
+      "materials:sci_fi_orbital:titanium_foam": {
+        "packNamespace": "sci_fi_orbital",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "materials",
+        "id": "sci_fi_orbital:titanium_foam"
+      },
+      "recipes:sci_fi_orbital:pressure_patch_kit": {
+        "packNamespace": "sci_fi_orbital",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "recipes",
+        "id": "sci_fi_orbital:pressure_patch_kit"
+      },
+      "world_cards:sci_fi_hydroponics:kelp_carousel_bay": {
+        "packNamespace": "sci_fi_hydroponics",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "world_setting",
+        "table": "world_cards",
+        "id": "sci_fi_hydroponics:kelp_carousel_bay"
+      },
+      "world_cards:sci_fi_orbital:ring_station_alpha": {
+        "packNamespace": "sci_fi_orbital",
+        "overriddenBy": null,
+        "packVersion": "1.0.0",
+        "layer": "core",
+        "table": "world_cards",
+        "id": "sci_fi_orbital:ring_station_alpha"
+      }
+    },
+    "permissions": {
+      "readOnly": true,
+      "allowNetwork": false,
+      "allowFilesystem": false,
+      "allowForeignCode": false,
+      "allowedTables": [
+        "world_cards",
+        "item_sources",
+        "materials",
+        "habits",
+        "recipes",
+        "archetypes",
+        "locales"
+      ]
+    },
+    "limits": {
+      "maxPacks": 64,
+      "maxEntriesPerTable": 4096,
+      "maxTotalEntries": 16384,
+      "maxRules": 2048,
+      "maxDependencyDepth": 16
+    }
+  },
+  "secondGenreSave": {
+    "saveId": "save_orbital_001",
+    "requiredPacks": [
+      {
+        "namespace": "sci_fi_orbital",
+        "version": "1.0.0"
+      },
+      {
+        "namespace": "sci_fi_hydroponics",
+        "version": "1.0.0"
+      }
+    ],
+    "referencedIds": [
+      "sci_fi_orbital:ring_station_alpha",
+      "sci_fi_orbital:titanium_foam",
+      "sci_fi_hydroponics:kelp_carousel_bay"
+    ],
+    "requiredFeatures": [
+      "declarative_world_cards"
+    ]
+  },
+  "secondGenreFeatures": {
+    "declarative_world_cards": true,
+    "read_only_rules": true
+  },
+  "secondGenreAgreement": {
+    "compatible": true,
+    "bundleNamespace": "sci_fi_orbital",
+    "bundleVersion": "1.0.0",
+    "bundleDigest": "aa100140d44f431bb7be7280b9853656adcb823448353d2e48ecd77b6d655545",
+    "checkedSaveId": "save_orbital_001",
+    "activeLayers": [
+      "core",
+      "world_setting",
+      "biome_pack",
+      "expansion",
+      "mod_override"
+    ],
+    "activePacks": [
+      {
+        "namespace": "sci_fi_hydroponics",
+        "version": "1.0.0",
+        "layer": "world_setting"
+      },
+      {
+        "namespace": "sci_fi_orbital",
+        "version": "1.0.0",
+        "layer": "core"
+      }
+    ],
+    "activeFeatures": [
+      "declarative_world_cards",
+      "read_only_rules"
+    ],
+    "tableCounts": {
+      "world_cards": 2,
+      "item_sources": 1,
+      "materials": 2,
+      "habits": 1,
+      "recipes": 1,
+      "archetypes": 1,
+      "locales": 2
+    },
+    "readOnly": true,
+    "agreementDigest": "2096b6b83fdc2258a45274c8be7e2ca395449dababffa41e84d78c425bb53d15"
+  },
+  "negativeVectors": {
+    "circularDependency": {
+      "expectedError": "CircularDependency",
+      "packs": [
+        {
+          "namespace": "cycle_alpha",
+          "version": "1.0.0",
+          "layer": "world_setting",
+          "dependencies": [
+            {
+              "namespace": "cycle_beta",
+              "minVersion": "1.0.0",
+              "optional": false
+            }
+          ],
+          "tables": {},
+          "rules": [],
+          "contentDigest": "6fcba18773a3d502002cca97f3ec4d14766376e1b00fd0d9880949427558b509"
+        },
+        {
+          "namespace": "cycle_beta",
+          "version": "1.0.0",
+          "layer": "biome_pack",
+          "dependencies": [
+            {
+              "namespace": "cycle_alpha",
+              "minVersion": "1.0.0",
+              "optional": false
+            }
+          ],
+          "tables": {},
+          "rules": [],
+          "contentDigest": "49bbaeedd16debaeaf4e64787a35920f45e12de9c1b4629e53df4962fefa0aee"
+        }
+      ]
+    },
+    "conflictingIdSemantics": {
+      "expectedError": "ConflictingIdSemantics",
+      "packs": [
+        {
+          "namespace": "conflict_base",
+          "version": "1.0.0",
+          "layer": "core",
+          "dependencies": [],
+          "tables": {
+            "materials": [
+              {
+                "id": "shared_core:ember_crystal",
+                "semanticKind": "semantic_material",
+                "unit": "kg/m^3",
+                "refs": [],
+                "data": {
+                  "densityKgM3": 3100
+                }
+              }
+            ]
+          },
+          "rules": [],
+          "contentDigest": "0942b65cc137022529f32f0f7268e6c6f1168ad3184d501e5812222a029f27cd"
+        },
+        {
+          "namespace": "conflict_rival",
+          "version": "1.0.0",
+          "layer": "expansion",
+          "dependencies": [
+            {
+              "namespace": "conflict_base",
+              "minVersion": "1.0.0",
+              "optional": false
+            }
+          ],
+          "tables": {
+            "materials": [
+              {
+                "id": "shared_core:ember_crystal",
+                "semanticKind": "consumable_currency",
+                "unit": "coins",
+                "refs": [],
+                "data": {
+                  "stackLimit": 99
+                }
+              }
+            ]
+          },
+          "rules": [],
+          "contentDigest": "948a1c750eb884f4827f5936ff426ade36a0545a4ef4195a96d121e21f7657f8"
+        }
+      ]
+    },
+    "executableCodeRejected": {
+      "expectedError": "ExecutableCodeRejected",
+      "packs": [
+        {
+          "namespace": "malicious_script_pack",
+          "version": "1.0.0",
+          "layer": "mod_override",
+          "dependencies": [],
+          "tables": {},
+          "rules": [
+            {
+              "id": "bad_rule",
+              "trigger": "tick",
+              "script": "return 1 + 1;"
+            }
+          ]
+        }
+      ]
+    },
+    "missingReferenceOnUnload": {
+      "expectedError": "UnloadBrokenReference",
+      "unloadNamespace": "ashlands_biome",
+      "save": {
+        "saveId": "save_cinder_slot_01",
+        "requiredPacks": [
+          {
+            "namespace": "cinder_core",
+            "version": "1.0.0"
+          },
+          {
+            "namespace": "ashlands_biome",
+            "version": "1.0.0"
+          }
+        ],
+        "referencedIds": [
+          "ashlands_biome:ash_moss_card",
+          "cinder_core:stone"
+        ],
+        "requiredFeatures": [
+          "declarative_world_cards"
+        ]
+      }
+    },
+    "versionDowngradeIncompatible": {
+      "expectedError": "VersionDowngradeIncompatible",
+      "save": {
+        "saveId": "save_future_slot_02",
+        "requiredPacks": [
+          {
+            "namespace": "cinder_core",
+            "version": "2.0.0"
+          }
+        ],
+        "referencedIds": [
+          "cinder_core:stone"
+        ],
+        "requiredFeatures": [
+          "declarative_world_cards"
+        ]
+      }
+    }
+  },
+  "sha256": "8abe12a607cfa39f47c85537588812694a7d92072d9a0c3197e3de20e3c398b7"
+}

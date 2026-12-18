@@ -1,5 +1,10 @@
 //! Deterministic species evolution DAG, naming-authority gate, temporary form
 //! separation, and LIFO atomic evolution transactions.
+//!
+//! M3 Wave 306A adds read-only `preview_evolution` and atomic 6-gate
+//! `commit_evolution` covering naming rights + jurisdiction, proximity,
+//! evidence/witness chains, catalyst consumption, T4 unique-seat contention,
+//! and body-fit / habitat clearance.
 
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -27,6 +32,74 @@ pub enum EvolutionError {
         "rollback state mismatch: expected current species '{expected}', found '{actual}'"
     )]
     RollbackStateMismatch { expected: String, actual: String },
+    #[error("entity '{entity_id}' not found in evolution world state")]
+    TargetNotFound { entity_id: String },
+    #[error(
+        "species mismatch for '{entity_id}': expected '{expected}', found '{actual}'"
+    )]
+    SpeciesMismatch {
+        entity_id: String,
+        expected: String,
+        actual: String,
+    },
+    #[error(
+        "namer '{namer_id}' jurisdiction '{actual_jurisdiction}' does not match required '{required_jurisdiction}'"
+    )]
+    NamingJurisdictionDenied {
+        namer_id: String,
+        required_jurisdiction: String,
+        actual_jurisdiction: String,
+    },
+    #[error(
+        "namer '{namer_id}' tier {actual_tier} is below required naming tier {required_tier}"
+    )]
+    NamingTierInsufficient {
+        namer_id: String,
+        required_tier: u8,
+        actual_tier: u8,
+    },
+    #[error(
+        "evolution ritual out of range: distance {distance_mm}mm exceeds max {max_distance_mm}mm"
+    )]
+    OutOfRange {
+        distance_mm: u32,
+        max_distance_mm: u32,
+    },
+    #[error(
+        "insufficient evidence/witnesses: {actual_witnesses}/{required_witnesses} witnesses, missing evidence {missing_evidence_ids:?}"
+    )]
+    InsufficientEvidence {
+        actual_witnesses: usize,
+        required_witnesses: usize,
+        missing_evidence_ids: Vec<String>,
+    },
+    #[error(
+        "catalyst '{catalyst_id}' unavailable: need {required_qty}, have {available_qty}"
+    )]
+    CatalystUnavailable {
+        catalyst_id: String,
+        required_qty: u32,
+        available_qty: u32,
+    },
+    #[error(
+        "T4 unique seat '{seat_key}' is already occupied by '{holder_entity_id}'"
+    )]
+    UniqueSeatOccupied {
+        seat_key: String,
+        holder_entity_id: String,
+    },
+    #[error(
+        "body-fit/habitat clearance denied: clearance {available_clearance_mm}mm < {required_clearance_mm}mm or habitat '{habitat}' unsuitable"
+    )]
+    BodyFitClearanceDenied {
+        required_clearance_mm: u32,
+        available_clearance_mm: u32,
+        habitat: String,
+    },
+    #[error(
+        "entity '{entity_id}' already committed an evolution on day {day_index}"
+    )]
+    DuplicateSameDayEvolution { entity_id: String, day_index: u64 },
 }
 
 /// Preconditions required to traverse an [`EvolutionEdge`].
@@ -498,4 +571,414 @@ fn check_condition<A: NamingAuthority>(
     }
 
     Ok(())
+}
+
+// ============================================================================
+// M3 Wave 306A: Atomic 6-Gate Preview & Commit Evolution Protocol
+// ============================================================================
+
+/// Precondition (a): high-tier naming rights and jurisdiction authority.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct NamingGateSpec {
+    pub namer_id: String,
+    pub namer_tier: u8,
+    pub required_tier: u8,
+    pub namer_jurisdiction: String,
+    pub required_jurisdiction: String,
+    #[serde(default)]
+    pub assigned_name: Option<String>,
+}
+
+/// Precondition (b): ritual distance / proximity check in millimeters.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct ProximityGateSpec {
+    pub distance_mm: u32,
+    pub max_distance_mm: u32,
+}
+
+/// Precondition (c): required evidence and distinct witness chain.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct EvidenceGateSpec {
+    pub required_witness_count: usize,
+    #[serde(default)]
+    pub witness_ids: Vec<String>,
+    #[serde(default)]
+    pub required_evidence_ids: Vec<String>,
+    #[serde(default)]
+    pub presented_evidence_ids: Vec<String>,
+}
+
+/// Precondition (d): catalyst item and quantity consumed atomically on commit.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct CatalystGateSpec {
+    pub catalyst_id: String,
+    pub required_qty: u32,
+}
+
+/// Precondition (e): optional T4 unique-seat key claimed atomically on commit.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct UniqueSeatGateSpec {
+    #[serde(default)]
+    pub seat_key: Option<String>,
+}
+
+/// Precondition (f): physical body-fit clearance and habitat suitability.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct BodyFitGateSpec {
+    pub required_clearance_mm: u32,
+    pub available_clearance_mm: u32,
+    #[serde(default)]
+    pub required_habitats: Vec<String>,
+    pub current_habitat: String,
+}
+
+/// Full atomic evolution request validated by [`preview_evolution`] and
+/// executed by [`commit_evolution`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EvolutionRequest {
+    pub entity_id: String,
+    pub from_species: String,
+    pub to_species: String,
+    pub day_index: u64,
+    pub tick: u64,
+    pub naming: NamingGateSpec,
+    pub proximity: ProximityGateSpec,
+    pub evidence: EvidenceGateSpec,
+    pub catalyst: CatalystGateSpec,
+    pub unique_seat: UniqueSeatGateSpec,
+    pub body_fit: BodyFitGateSpec,
+}
+
+/// Authoritative world state for atomic multi-contender evolution commits.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EvolutionWorldState {
+    pub targets: BTreeMap<String, EvolutionTarget>,
+    pub catalysts_by_entity: BTreeMap<String, BTreeMap<String, u32>>,
+    pub occupied_t4_seats: BTreeMap<String, String>,
+    pub last_evolution_day_by_entity: BTreeMap<String, u64>,
+    pub commit_seq: u64,
+}
+
+impl EvolutionWorldState {
+    /// Create an empty evolution world state.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Register a candidate entity target.
+    pub fn register_target(&mut self, target: EvolutionTarget) {
+        self.targets.insert(target.entity_id.clone(), target);
+    }
+
+    /// Grant catalyst stock to an entity.
+    pub fn grant_catalyst(
+        &mut self,
+        entity_id: impl Into<String>,
+        catalyst_id: impl Into<String>,
+        qty: u32,
+    ) {
+        let inv = self.catalysts_by_entity.entry(entity_id.into()).or_default();
+        let entry = inv.entry(catalyst_id.into()).or_insert(0);
+        *entry = entry.saturating_add(qty);
+    }
+
+    /// Read an entity's current catalyst quantity.
+    pub fn catalyst_qty(&self, entity_id: &str, catalyst_id: &str) -> u32 {
+        self.catalysts_by_entity
+            .get(entity_id)
+            .and_then(|inv| inv.get(catalyst_id))
+            .copied()
+            .unwrap_or(0)
+    }
+
+    /// Look up the current holder of a T4 unique seat, if any.
+    pub fn seat_holder(&self, seat_key: &str) -> Option<&str> {
+        self.occupied_t4_seats.get(seat_key).map(String::as_str)
+    }
+}
+
+/// Pure read-only dry-run output returned by [`preview_evolution`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EvolutionPreview {
+    pub entity_id: String,
+    pub from_species: String,
+    pub to_species: String,
+    pub catalyst_id: String,
+    pub catalyst_to_consume: u32,
+    pub seat_to_claim: Option<String>,
+    pub validated_gates: Vec<String>,
+}
+
+/// Immutable atomic commit receipt returned by [`commit_evolution`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EvolutionCommitReceipt {
+    pub receipt_id: String,
+    pub commit_seq: u64,
+    pub entity_id: String,
+    pub previous_species: String,
+    pub new_species: String,
+    pub assigned_name: Option<String>,
+    pub consumed_catalyst_id: String,
+    pub consumed_catalyst_qty: u32,
+    pub claimed_unique_seat: Option<String>,
+    pub day_index: u64,
+    pub tick: u64,
+}
+
+/// Pure read-only dry-run validation of ALL 6 evolution preconditions.
+///
+/// Mutates ZERO state. Succeeds only if the DAG is acyclic, the directed edge
+/// exists, the entity has not already evolved on `day_index`, and all 6 gates
+/// pass:
+/// (a) naming rights + jurisdiction,
+/// (b) distance / proximity,
+/// (c) evidence & witness chain,
+/// (d) catalyst availability,
+/// (e) T4 unique-seat contention,
+/// (f) body-fit & habitat clearance.
+pub fn preview_evolution<A: NamingAuthority>(
+    graph: &EvolutionGraph,
+    authority: &A,
+    state: &EvolutionWorldState,
+    request: &EvolutionRequest,
+) -> Result<EvolutionPreview, EvolutionError> {
+    graph.validate_dag()?;
+
+    let target = state
+        .targets
+        .get(&request.entity_id)
+        .ok_or_else(|| EvolutionError::TargetNotFound {
+            entity_id: request.entity_id.clone(),
+        })?;
+
+    if target.current_species != request.from_species {
+        return Err(EvolutionError::SpeciesMismatch {
+            entity_id: request.entity_id.clone(),
+            expected: request.from_species.clone(),
+            actual: target.current_species.clone(),
+        });
+    }
+
+    if state.last_evolution_day_by_entity.get(&request.entity_id) == Some(&request.day_index) {
+        return Err(EvolutionError::DuplicateSameDayEvolution {
+            entity_id: request.entity_id.clone(),
+            day_index: request.day_index,
+        });
+    }
+
+    let edge = graph
+        .find_edge(&request.from_species, &request.to_species)
+        .ok_or_else(|| EvolutionError::EdgeNotFound {
+            from: request.from_species.clone(),
+            to: request.to_species.clone(),
+        })?;
+
+    // Gate (a): High-tier naming rights + jurisdiction authority.
+    let requires_naming_gate = edge.condition.requires_naming
+        || request.naming.required_tier > 0
+        || !request.naming.required_jurisdiction.trim().is_empty();
+    if requires_naming_gate {
+        if !authority.can_name(&request.naming.namer_id, &request.to_species) {
+            return Err(EvolutionError::NamingUnauthorized {
+                namer_id: request.naming.namer_id.clone(),
+                target_species: request.to_species.clone(),
+            });
+        }
+        if request.naming.namer_tier < request.naming.required_tier {
+            return Err(EvolutionError::NamingTierInsufficient {
+                namer_id: request.naming.namer_id.clone(),
+                required_tier: request.naming.required_tier,
+                actual_tier: request.naming.namer_tier,
+            });
+        }
+        let req_jur = request.naming.required_jurisdiction.trim();
+        let act_jur = request.naming.namer_jurisdiction.trim();
+        if !req_jur.is_empty() && req_jur != act_jur {
+            return Err(EvolutionError::NamingJurisdictionDenied {
+                namer_id: request.naming.namer_id.clone(),
+                required_jurisdiction: req_jur.to_string(),
+                actual_jurisdiction: act_jur.to_string(),
+            });
+        }
+    }
+
+    // Gate (b): Distance / proximity.
+    if request.proximity.distance_mm > request.proximity.max_distance_mm {
+        return Err(EvolutionError::OutOfRange {
+            distance_mm: request.proximity.distance_mm,
+            max_distance_mm: request.proximity.max_distance_mm,
+        });
+    }
+
+    // Gate (c): Required evidence & distinct witness chain.
+    let unique_witnesses: BTreeSet<&str> = request
+        .evidence
+        .witness_ids
+        .iter()
+        .map(String::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect();
+    let presented_evidence: BTreeSet<&str> = request
+        .evidence
+        .presented_evidence_ids
+        .iter()
+        .map(String::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect();
+    let mut missing_evidence_ids: Vec<String> = request
+        .evidence
+        .required_evidence_ids
+        .iter()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty() && !presented_evidence.contains(*s))
+        .map(ToString::to_string)
+        .collect();
+    missing_evidence_ids.sort();
+    missing_evidence_ids.dedup();
+
+    if unique_witnesses.len() < request.evidence.required_witness_count
+        || !missing_evidence_ids.is_empty()
+    {
+        return Err(EvolutionError::InsufficientEvidence {
+            actual_witnesses: unique_witnesses.len(),
+            required_witnesses: request.evidence.required_witness_count,
+            missing_evidence_ids,
+        });
+    }
+
+    // Gate (d): Catalyst availability.
+    if request.catalyst.required_qty > 0 {
+        let available_qty =
+            state.catalyst_qty(&request.entity_id, &request.catalyst.catalyst_id);
+        if available_qty < request.catalyst.required_qty {
+            return Err(EvolutionError::CatalystUnavailable {
+                catalyst_id: request.catalyst.catalyst_id.clone(),
+                required_qty: request.catalyst.required_qty,
+                available_qty,
+            });
+        }
+    }
+
+    // Gate (e): T4 unique-seat contention.
+    let seat_to_claim = request
+        .unique_seat
+        .seat_key
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToString::to_string);
+    if let Some(seat_key) = &seat_to_claim {
+        if let Some(holder) = state.occupied_t4_seats.get(seat_key) {
+            return Err(EvolutionError::UniqueSeatOccupied {
+                seat_key: seat_key.clone(),
+                holder_entity_id: holder.clone(),
+            });
+        }
+    }
+
+    // Gate (f): Body-fit / habitat clearance.
+    let habitat_ok = request.body_fit.required_habitats.is_empty()
+        || request
+            .body_fit
+            .required_habitats
+            .iter()
+            .any(|h| h == &request.body_fit.current_habitat);
+    if request.body_fit.available_clearance_mm < request.body_fit.required_clearance_mm
+        || !habitat_ok
+    {
+        return Err(EvolutionError::BodyFitClearanceDenied {
+            required_clearance_mm: request.body_fit.required_clearance_mm,
+            available_clearance_mm: request.body_fit.available_clearance_mm,
+            habitat: request.body_fit.current_habitat.clone(),
+        });
+    }
+
+    Ok(EvolutionPreview {
+        entity_id: request.entity_id.clone(),
+        from_species: request.from_species.clone(),
+        to_species: request.to_species.clone(),
+        catalyst_id: request.catalyst.catalyst_id.clone(),
+        catalyst_to_consume: request.catalyst.required_qty,
+        seat_to_claim,
+        validated_gates: vec![
+            "naming_jurisdiction".to_string(),
+            "proximity".to_string(),
+            "evidence_witness".to_string(),
+            "catalyst".to_string(),
+            "t4_unique_seat".to_string(),
+            "body_fit_habitat".to_string(),
+        ],
+    })
+}
+
+/// Atomically validate all 6 preconditions via [`preview_evolution`] and commit
+/// the permanent evolution in a single all-or-nothing transition.
+///
+/// On any failure, ZERO state is mutated (catalyst stock, species, unique seat,
+/// and same-day ledger remain completely unchanged).
+pub fn commit_evolution<A: NamingAuthority>(
+    graph: &EvolutionGraph,
+    authority: &A,
+    state: &mut EvolutionWorldState,
+    request: &EvolutionRequest,
+) -> Result<EvolutionCommitReceipt, EvolutionError> {
+    let preview = preview_evolution(graph, authority, state, request)?;
+
+    // All 6 gates passed — apply mutations atomically.
+    if preview.catalyst_to_consume > 0 {
+        if let Some(inv) = state.catalysts_by_entity.get_mut(&request.entity_id) {
+            if let Some(qty) = inv.get_mut(&preview.catalyst_id) {
+                *qty = qty.saturating_sub(preview.catalyst_to_consume);
+            }
+        }
+    }
+
+    if let Some(seat_key) = &preview.seat_to_claim {
+        state
+            .occupied_t4_seats
+            .insert(seat_key.clone(), request.entity_id.clone());
+    }
+
+    let target = state
+        .targets
+        .get_mut(&request.entity_id)
+        .ok_or_else(|| EvolutionError::TargetNotFound {
+            entity_id: request.entity_id.clone(),
+        })?;
+
+    let previous_species = target.current_species.clone();
+    target.current_species = request.to_species.clone();
+    if let Some(name) = &request.naming.assigned_name {
+        let trimmed = name.trim();
+        if !trimmed.is_empty() {
+            target.given_name = Some(trimmed.to_string());
+        }
+    }
+    let assigned_name = target.given_name.clone();
+
+    state
+        .last_evolution_day_by_entity
+        .insert(request.entity_id.clone(), request.day_index);
+
+    state.commit_seq = state.commit_seq.saturating_add(1);
+    let receipt_id = format!(
+        "evo_{}_{}_{}",
+        state.commit_seq, request.entity_id, request.to_species
+    );
+
+    Ok(EvolutionCommitReceipt {
+        receipt_id,
+        commit_seq: state.commit_seq,
+        entity_id: request.entity_id.clone(),
+        previous_species,
+        new_species: request.to_species.clone(),
+        assigned_name,
+        consumed_catalyst_id: preview.catalyst_id,
+        consumed_catalyst_qty: preview.catalyst_to_consume,
+        claimed_unique_seat: preview.seat_to_claim,
+        day_index: request.day_index,
+        tick: request.tick,
+    })
 }

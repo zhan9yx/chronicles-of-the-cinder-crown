@@ -69,6 +69,7 @@ const HABIT_KEYS = new Set(
 );
 const DEFAULT_IMPLS_HABIT = Object.freeze(['habit']);
 const DEFAULT_IMPLS_POSTURE = Object.freeze(['habit', 'posture_cycle']);
+const DEFAULT_IMPLS_PREEN = Object.freeze(['habit', 'driver_idle']);
 const FOLD_BY_TOKEN = Object.freeze({
   shoulder: 0,
   upper: 0,
@@ -723,6 +724,7 @@ function compileBinding(binding) {
   const hasExplicitImpl = hasOwn(binding, 'implementations') || hasOwn(binding, 'solvers');
   const vocabBindingHabit = hasExplicitImpl ? binding : { ...binding, implementations: DEFAULT_IMPLS_HABIT };
   const vocabBindingPosture = hasExplicitImpl ? binding : { ...binding, implementations: DEFAULT_IMPLS_POSTURE };
+  const vocabBindingPreen = hasExplicitImpl ? binding : { ...binding, implementations: DEFAULT_IMPLS_PREEN };
 
   const compiled = {
     sig: buildBindingSignature(binding),
@@ -770,6 +772,7 @@ function compileBinding(binding) {
     tolerances: isPlainRecord(binding.tolerances) ? binding.tolerances : null,
     vocabBindingHabit,
     vocabBindingPosture,
+    vocabBindingPreen,
   };
 
   BINDING_CACHE.set(binding, compiled);
@@ -2154,6 +2157,55 @@ function stageProcedural({
     if (hasTorso) mark('torso', stageChainPitchYaw(compiled.torso, mask, weight, -0.14 * env, 0, 0, true));
     if (headNeck.length > 0) mark('head', stageChainPitchYaw(headNeck, mask, weight, -0.12 * env, 0, 0, true));
     if (hasTail) mark('tail', stageChainPitchYaw(compiled.tail, mask, weight, -0.18 * env, 0, 0, true));
+  } else if (key === 'preen') {
+    if (compiled.wingsOverlap) return { ok: false, reason: 'duplicate_bilateral_bone' };
+    if (!hasWings) return { ok: false, reason: 'missing_chain' };
+    const liftEnv = phase === 'enter' ? smooth(u) : phase === 'exit' ? 1 - smooth(u) : 1;
+    const reachEnv = phase === 'enter' ? smooth(Math.max(0, (u - 0.2) / 0.8)) : phase === 'exit' ? 1 - smooth(Math.min(1, u / 0.85)) : 1;
+    const tremor = phase === 'hold' ? Math.sin(TAU * 4 * u + phaseRad) : 0;
+    const liftSpecs = [
+      [0.12, -0.22, 0.46],
+      [0, 0, 0.34],
+      [0, 0, 0.40],
+      [0, 0, 0.18],
+    ];
+    let wingTouched = false;
+    for (let i = 0; i < compiled.wingL.length; i += 1) {
+      const j = compiled.wingL[i];
+      const mf = mask.factor(j);
+      if (mf <= 0) continue;
+      const side = j.side || -1;
+      const spec = liftSpecs[Math.min(j.fold, liftSpecs.length - 1)];
+      stageDelta(
+        j,
+        spec[0] * liftEnv,
+        side * spec[1] * liftEnv,
+        side * (spec[2] * liftEnv + 0.08 * tremor * reachEnv),
+        weight * mf,
+      );
+      wingTouched = true;
+    }
+    if (compiled.wingR.length > 0) {
+      const j = compiled.wingR[0];
+      const mf = mask.factor(j);
+      if (mf > 0) {
+        stageDelta(j, 0, 0, (j.side || 1) * 0.03 * liftEnv, weight * mf);
+        wingTouched = true;
+      }
+    }
+    mark('wings', wingTouched);
+    if (headNeck.length > 0) {
+      mark('head', stageChainPitchYaw(headNeck, mask, weight, 0.44 * reachEnv, -0.78 * reachEnv, 0.26 * reachEnv, true));
+    }
+    if (hasJaw) {
+      const peck = (0.12 + 0.16 * Math.abs(Math.sin(TAU * 4 * u + phaseRad))) * reachEnv;
+      for (const j of compiled.jaw) {
+        const mf = mask.factor(j);
+        if (mf > 0) stageDelta(j, peck, 0, 0, weight * mf);
+      }
+      usedChains.add('jaw');
+    }
+    stageName = phase === 'enter' ? 'wing_lift' : phase === 'exit' ? 'fold_return' : 'preen_peck';
   } else if (key === 'coil') {
     const chain = hasSpine && hasTail ? [...compiled.spine, ...compiled.tail] : hasSpine ? compiled.spine : compiled.tail;
     if (chain.length === 0) return { ok: false, reason: 'missing_chain' };
@@ -2355,7 +2407,8 @@ export function sampleHabitPose(input, out) {
 
   const isHabit = HABIT_KEYS.has(rawKey);
   const isPosture = POSTURE_KEYS.has(rawKey);
-  if (!isHabit && !isPosture) {
+  const isPreen = rawKey === 'preen';
+  if (!isHabit && !isPosture && !isPreen) {
     const known = creatureVocabulary.isKnown(rawKey);
     return makeReject(rawKey, known ? 'unsupported_key' : 'unknown_action', null);
   }
@@ -2454,8 +2507,15 @@ export function sampleHabitPose(input, out) {
     return makeReject(rawKey, 'invalid_tolerance', null);
   }
 
+  if (rawKey === 'crouch') {
+    const anatPreset = binding.motionProfile?.anatomicalPreset ?? compiled.rawFit?.preset ?? null;
+    if (anatPreset === 'avian' || compiled.archetype === 'avian_winged' || compiled.rawArchetype === 'avian') {
+      return makeReject(rawKey, 'unsupported_archetype', 'idle');
+    }
+  }
+
   const vocabCtx = buildVocabContext(input, ctx, phase, u, targetLocal, surfaceCheck);
-  const vocabBinding = isPosture ? compiled.vocabBindingPosture : compiled.vocabBindingHabit;
+  const vocabBinding = isPosture ? compiled.vocabBindingPosture : isPreen ? compiled.vocabBindingPreen : compiled.vocabBindingHabit;
   const vocabRes = creatureVocabulary.resolve({
     key: rawKey,
     baseClip: input.baseClip,
@@ -2501,7 +2561,7 @@ export function sampleHabitPose(input, out) {
       return makeReject(rawKey, 'missing_landing', fallback);
     }
   }
-  if (rawKey === 'fan' && (compiled.wingsOverlap || compiled.wingL.length === 0 || compiled.wingR.length === 0)) {
+  if ((rawKey === 'fan' || rawKey === 'preen') && (compiled.wingsOverlap || compiled.wingL.length === 0 || compiled.wingR.length === 0)) {
     return makeReject(rawKey, compiled.wingsOverlap ? 'duplicate_bilateral_bone' : 'missing_chain', fallback);
   }
 

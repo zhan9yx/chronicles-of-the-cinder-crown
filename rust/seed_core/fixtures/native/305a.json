@@ -1,0 +1,99 @@
+{
+  "baselineSha": "65783083a067b7a82284d7e97d939f4ccb3e4e38",
+  "module": "resident_protocol_authority_actions_305a",
+  "status": "recorded",
+  "version": 1,
+  "legacyDefects": [
+    {
+      "sourceFile": "src/app/ResidentAuthority.js",
+      "defectId": "LEGACY-RESIDENT-RECRUITED-CACHE-STALE-ON-DISCONNECT-DEATH",
+      "description": "Legacy JS ResidentAuthority retained stale recruited status/owner cache across disconnect, death, and sweep boundaries without immediate cache invalidation or isolated per-peer private receipt mailboxes.",
+      "fixedIn": "rust/seed_core/src/resident_authority.rs"
+    }
+  ],
+  "cases": [
+    {
+      "caseId": "admit_spoofed_nonce_expiry_guards",
+      "input": {
+        "peerId": "peer_alpha",
+        "lastAcceptedNonce": 10,
+        "nowTick": 100
+      },
+      "expected": {
+        "spoofedError": "SpoofedIdentity",
+        "replayError": "NonMonotonicNonce",
+        "expiredError": "QuoteExpired",
+        "validOk": true,
+        "validVerb": "talk"
+      }
+    },
+    {
+      "caseId": "actions_quote_vs_accept_split_and_five_verbs",
+      "input": {
+        "npcId": "npc_merchant_01",
+        "itemId": "item_bread",
+        "quantity": 2,
+        "unitPriceCp": 12
+      },
+      "expected": {
+        "quoteId": "q_1c56cef6c54eb1ef",
+        "quoteTotalPriceCp": 24,
+        "quoteExpiresAtTick": 135,
+        "balanceUnchangedAfterQuote": true,
+        "merchantStockUnchangedAfterQuote": true,
+        "expiredAcceptError": "QuoteExpired",
+        "nonOwnerAcceptError": "QuoteOwnerMismatch",
+        "validAcceptOk": true,
+        "balanceAfterAccept": 76,
+        "merchantStockAfterAccept": 3,
+        "recruitOk": true,
+        "leaveOk": true,
+        "supportedVerbs": [
+          "talk",
+          "trade",
+          "recruit",
+          "fight",
+          "leave"
+        ]
+      }
+    },
+    {
+      "caseId": "authority_immediate_recruited_cache_invalidation",
+      "input": {
+        "sessionTimeoutTicks": 50,
+        "recruitTick": 10,
+        "sweepTick": 60
+      },
+      "expected": {
+        "disconnectReleased": [
+          "npc_scout_1"
+        ],
+        "deathReleased": [
+          "npc_scout_2"
+        ],
+        "sweepExpiredActors": [
+          "actor_3"
+        ],
+        "sweepReleased": [
+          "npc_scout_3"
+        ],
+        "remainingRecruitedCacheSize": 0,
+        "deadNpcLifecycle": "Dead"
+      }
+    },
+    {
+      "caseId": "authority_private_receipt_isolation",
+      "input": {
+        "requesterPeer": "peer_a",
+        "bystanderPeer": "peer_b"
+      },
+      "expected": {
+        "requesterMailboxCount": 2,
+        "bystanderMailboxCount": 0,
+        "ownerResendOk": true,
+        "bystanderResendError": "UnauthorizedReceiptAccess"
+      }
+    }
+  ],
+  "sha256": "08b50ef1ca61363095569f3a44089ea7a520c01b5552371879a3a8bd96c73aeb"
+}

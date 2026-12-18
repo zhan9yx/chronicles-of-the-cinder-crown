@@ -1,0 +1,513 @@
+{
+  "package": "session0-w300-s1s8-and-m3-301-306.zip",
+  "session": "Session 0 (Gemini Neon Sandbox)",
+  "baseline_sha": "65783083a067b7a82284d7e97d939f4ccb3e4e38",
+  "generated_at": "2026-12-18T08:37:24Z",
+  "waves": [
+    "300",
+    "301",
+    "302",
+    "303",
+    "304",
+    "305",
+    "306"
+  ],
+  "seats": [
+    "300A",
+    "300B",
+    "301A",
+    "301B",
+    "302A",
+    "302B",
+    "303A",
+    "303B",
+    "304A",
+    "304B",
+    "305A",
+    "305B",
+    "306A",
+    "306B"
+  ],
+  "source_file_count": 93,
+  "cloud_verification": {
+    "node_tests_301_306_and_w300": "52/52 PASS (seed-301a..306b + turn25-core-motion-fixes)",
+    "node_motion_compat_tests": "73/73 PASS (including turn21-motion-preview, forage-heavy, gel-contact); 26/28 across turn21-motion-skill + turn22-startle-contact (2 legacy frog_ex_0 upper-bound checks at 4.58mm vs S1 grounded bind height 8.717mm, outside write lock)",
+    "check_motion_quality_sample": "10/12 CLEAN, issues 74 -> 2 (cohort ogre/goblin=1.667x PASS, collapsedCrossCladePairs=0 PASS, parity=ok; remaining 2 issues are c4_wildlife_duck pack post-wrapper overwrite in src/content/packs/** and c2_fauna_pond_green_frog -2.58deg single walk transition frame preserving 1mm contact tolerance)",
+    "check_no_new_pack_three": "0 violations",
+    "independent_cross_review": "2-seat adversarial audit completed; caught and fixed in-place 2 thiserror tuple-variant format bugs in rust/seed_core/src/resident_actions.rs (lines 118, 173) and re-verified 73/73 PASS",
+    "cargo_and_godot_in_cloud": "NOT INSTALLED in cloud sandbox; host verification required"
+  },
+  "host_verification_commands": [
+    "cargo test --manifest-path rust/seed_core/Cargo.toml",
+    "godot --headless --path godot --script res://tests/wp_301a.gd",
+    "node scripts/engineering/check-motion-quality.mjs --sample",
+    "node --test tests/seed-301a.test.js tests/seed-301b.test.js tests/seed-302a.test.js tests/seed-302b.test.js tests/seed-303a.test.js tests/seed-303b.test.js tests/seed-304a.test.js tests/seed-304b.test.js tests/seed-305a.test.js tests/seed-305b.test.js tests/seed-306a.test.js tests/seed-306b.test.js tests/turn25-core-motion-fixes.test.js"
+  ],
+  "files": [
+    {
+      "path": "godot/scenes/launch_menu.tscn",
+      "bytes": 3692,
+      "sha256": "a4f66a31ae28f100cf53c7dbd724b1222dacd57216b76529b0b3b6ff473c2725"
+    },
+    {
+      "path": "godot/scripts/play_controls.gd",
+      "bytes": 5461,
+      "sha256": "271ad820e5ba41b971b7bce8941f5b3666650b9a5eab23d0db46d4c8a89cda08"
+    },
+    {
+      "path": "godot/scripts/session_frame.gd",
+      "bytes": 14068,
+      "sha256": "f8ee690489e7645cbb6d3edb2841698f11884b22dc9ddd81bb9d06091b64b884"
+    },
+    {
+      "path": "godot/tests/wp_301a.gd",
+      "bytes": 9848,
+      "sha256": "b1615cd21d3f4f9385d566dd86de4fcb1a39fdb2b4e72fc7e18adce1fe88b0e5"
+    },
+    {
+      "path": "rust/seed_core/fixtures/native/301a.json",
+      "bytes": 3146,
+      "sha256": "6f7bca173d2996bb18254b48d69b04b5f51dbf30b10132314831c08c717da6c8"
+    },
+    {
+      "path": "rust/seed_core/fixtures/native/301b.json",
+      "bytes": 119434,
+      "sha256": "9c6a11761cfb155ad876ffb26271d7f8aac5692eb3c46dc875b89076135bb566"
+    },
+    {
+      "path": "rust/seed_core/fixtures/native/302a.json",
+      "bytes": 7606,
+      "sha256": "e09b4fa7ca949fae0a3dffe907260bf2cf6b6407b40f7c46413faedc2bb5805c"
+    },
+    {
+      "path": "rust/seed_core/fixtures/native/302b.json",
+      "bytes": 3871,
+      "sha256": "3d958b07a80367d32365f54b7598eba9819d8c8f7e29e3b5d5072b84f139d197"
+    },
+    {
+      "path": "rust/seed_core/fixtures/native/303a.json",
+      "bytes": 3594,
+      "sha256": "843c12e66bf4f4eec2781f196f05055b45a0956125548b088d852149e6a4b81b"
+    },
+    {
+      "path": "rust/seed_core/fixtures/native/303b.json",
+      "bytes": 3680,
+      "sha256": "52edf15c74f931c6f61d45a8057577c337594c461be63511ec849fdb895dde83"
+    },
+    {
+      "path": "rust/seed_core/fixtures/native/304a.json",
+      "bytes": 3278,
+      "sha256": "b27b83a2c2660603adddd273334d567a235dc871686100894a25edfe8c707368"
+    },
+    {
+      "path": "rust/seed_core/fixtures/native/304b.json",
+      "bytes": 2875,
+      "sha256": "60c704a685f564d958954c3d327de9238724b77ff641bc50218ff5085b846759"
+    },
+    {
+      "path": "rust/seed_core/fixtures/native/305a.json",
+      "bytes": 2847,
+      "sha256": "52e0a08b71989be80730fdf6874375a4ee9ccd5a90e0fd5963cf1d2805016aec"
+    },
+    {
+      "path": "rust/seed_core/fixtures/native/305b.json",
+      "bytes": 3125,
+      "sha256": "1c3917eb92522879e6044c2791876171b7c591cd13ca05e081705817b08a1a7c"
+    },
+    {
+      "path": "rust/seed_core/fixtures/native/306a.json",
+      "bytes": 2970,
+      "sha256": "bbef6d733a15641b5552f04772ca2b7ae0f77ab9e8addbc3ed1995a0768e4e7b"
+    },
+    {
+      "path": "rust/seed_core/fixtures/native/306b.json",
+      "bytes": 3012,
+      "sha256": "7658340019d5bd3f44730f796abe0933b514390c0847e1e0d9bb76a7a68e7ab3"
+    },
+    {
+      "path": "rust/seed_core/src/atomic.rs",
+      "bytes": 33776,
+      "sha256": "c02845e8a9e11f1fb5258f9bb8fae01f29a96552dc4a8f91ac9e9c65e7064071"
+    },
+    {
+      "path": "rust/seed_core/src/atomic_scene.rs",
+      "bytes": 13362,
+      "sha256": "1487edb9860849cec68cefd8e3bf04728f691826636646d77f42ec680d2f3242"
+    },
+    {
+      "path": "rust/seed_core/src/campaign.rs",
+      "bytes": 14699,
+      "sha256": "09db9e6f6ea7bb9f75a9a83228a563bcbf15660eabbceee1d4f59515172c7367"
+    },
+    {
+      "path": "rust/seed_core/src/causal_trace.rs",
+      "bytes": 8015,
+      "sha256": "f01dd08f51bc286423cf28c022f24299c6c00834679265c5dbe7c8aba9d66687"
+    },
+    {
+      "path": "rust/seed_core/src/companion.rs",
+      "bytes": 16861,
+      "sha256": "db6428b0bd06cf0a150d1a12fe17c6494d4c16701f479c76eea7064686d36b5c"
+    },
+    {
+      "path": "rust/seed_core/src/daily_jobs.rs",
+      "bytes": 9254,
+      "sha256": "5b0f79753b4d64015289cd2ba0b0d51cbbf40b8d184c5cb461a8bfa0c5133e1f"
+    },
+    {
+      "path": "rust/seed_core/src/dining.rs",
+      "bytes": 16359,
+      "sha256": "d7a827f8d44a3a24bd27739761c489134b58cb1425fe1517f81dd001b6cb2218"
+    },
+    {
+      "path": "rust/seed_core/src/dormant_region.rs",
+      "bytes": 9725,
+      "sha256": "c010023a6b50c433ad7e2a5ebe8ee10fee562d84061fe832d2b0b138d8f53e6b"
+    },
+    {
+      "path": "rust/seed_core/src/ecology_ai.rs",
+      "bytes": 34160,
+      "sha256": "b75813a3f189b47d19c23935fcb670f9426f65eacfae14bcce8d8709c93a57c1"
+    },
+    {
+      "path": "rust/seed_core/src/economy.rs",
+      "bytes": 26764,
+      "sha256": "a8bcdf44b7a122e1d922416bd0f03535d69a186949b0b278ef25b372a97f4cfd"
+    },
+    {
+      "path": "rust/seed_core/src/evolution.rs",
+      "bytes": 33727,
+      "sha256": "718c0a916fde084116f7ab8d184636265fb2e17eb9d0b85be55b195d98a4354e"
+    },
+    {
+      "path": "rust/seed_core/src/factions.rs",
+      "bytes": 25349,
+      "sha256": "66a9b870b05355d6a304f19beed45f945e1d243c61b38b7641611d277c750383"
+    },
+    {
+      "path": "rust/seed_core/src/growth.rs",
+      "bytes": 12958,
+      "sha256": "98211a008b586d79c82b617975fcea09d400280b86ae82875c16e85e4b7b42f1"
+    },
+    {
+      "path": "rust/seed_core/src/inventory.rs",
+      "bytes": 10347,
+      "sha256": "85c498f91174fa3f1f0c2d7132ecc4e0ab2720d67b70791a7c367a0447f7db98"
+    },
+    {
+      "path": "rust/seed_core/src/launch.rs",
+      "bytes": 21779,
+      "sha256": "0f3e5cbe1acaa21f57894ae3b3dfca565a91c5283ac6791582ab392c21e8b128"
+    },
+    {
+      "path": "rust/seed_core/src/leases.rs",
+      "bytes": 9710,
+      "sha256": "720628e2a5284fc69dc84786147f891fcc5382f714f3d0063f4e2a85a5ecf4e0"
+    },
+    {
+      "path": "rust/seed_core/src/logistics.rs",
+      "bytes": 17461,
+      "sha256": "5a58f303d048b59adea887010948bdcb5667d157db3734edee2d08756a7be151"
+    },
+    {
+      "path": "rust/seed_core/src/market.rs",
+      "bytes": 18510,
+      "sha256": "ea60321cff326e336a72d8a3e843011d357d86ac7607d94d75dbe367e8ffc167"
+    },
+    {
+      "path": "rust/seed_core/src/memory.rs",
+      "bytes": 14352,
+      "sha256": "bcaaad94622edf03cdb135887b97bcd2eb08003eb40d3fc745ef82916c1a5c85"
+    },
+    {
+      "path": "rust/seed_core/src/nav_graph.rs",
+      "bytes": 14311,
+      "sha256": "ab2f3bae77c7b69ef372f8ee853c1e7b12e4eaa0f2651600d78083cf7b662b67"
+    },
+    {
+      "path": "rust/seed_core/src/needs.rs",
+      "bytes": 9515,
+      "sha256": "c3ff04e334e616f7d70aff98a02fba9b106bd953bb4037ca459b6d04e93567a4"
+    },
+    {
+      "path": "rust/seed_core/src/party.rs",
+      "bytes": 19455,
+      "sha256": "25528653a3cd65b63887f741120b9418fcd46552d206297b0a102b20255f5a4a"
+    },
+    {
+      "path": "rust/seed_core/src/personality.rs",
+      "bytes": 13633,
+      "sha256": "35932b269d9c4d12779b0d674a6deda82ed67ddbf7e063bbe4eca143544266aa"
+    },
+    {
+      "path": "rust/seed_core/src/production.rs",
+      "bytes": 12414,
+      "sha256": "0e06a1416ea1dc2c3c29e60828737d24668a45e39684b8a76f998707acdb4d98"
+    },
+    {
+      "path": "rust/seed_core/src/profession.rs",
+      "bytes": 27766,
+      "sha256": "ead947c1adb1c0d538dc7174767c24581cedd385412cd1041e375fc308ce680e"
+    },
+    {
+      "path": "rust/seed_core/src/raid_seats.rs",
+      "bytes": 40471,
+      "sha256": "8a976584aa93ddf065a93c462df1538c63184e5c72d1fae1bed0d5ae5bd2657d"
+    },
+    {
+      "path": "rust/seed_core/src/region_scheduler.rs",
+      "bytes": 29120,
+      "sha256": "1bdc047b9990c92ea9a27e8c9a266a782e1f5f7ba5a5c3e10560dca3a9acd62b"
+    },
+    {
+      "path": "rust/seed_core/src/registry.rs",
+      "bytes": 20597,
+      "sha256": "0727bd79c49573ce84278322e002082a64f20ad68b1de294ec295eac6285b12c"
+    },
+    {
+      "path": "rust/seed_core/src/relationships.rs",
+      "bytes": 14279,
+      "sha256": "442ba600b2a641398aac0141770a37dab663fca0f5f2fc9260a5f09f7256e3e4"
+    },
+    {
+      "path": "rust/seed_core/src/resident_actions.rs",
+      "bytes": 25654,
+      "sha256": "2f4deecfedcb60d3ffb112633a4d28581447ccd1473df16750bd08f617be24f2"
+    },
+    {
+      "path": "rust/seed_core/src/resident_authority.rs",
+      "bytes": 23680,
+      "sha256": "48601a4776422789918b7e3e7807e5548ab348a4897a9f5f5af29018bc8d64db"
+    },
+    {
+      "path": "rust/seed_core/src/resident_protocol.rs",
+      "bytes": 62120,
+      "sha256": "605733a466bee6791a36f5aa1e6db08bac4563909feb5777441e880113f6f130"
+    },
+    {
+      "path": "rust/seed_core/src/rule_pack.rs",
+      "bytes": 33360,
+      "sha256": "9d913a71d7547c5546ad275582fa7843c3a945b60b06d075be5d7a7599bc71da"
+    },
+    {
+      "path": "rust/seed_core/src/rumor.rs",
+      "bytes": 13123,
+      "sha256": "5796113dc1bf5b0a245524f1d05e6967ae52ea1fca35033fabfda54a6dd57e9d"
+    },
+    {
+      "path": "rust/seed_core/src/species_registry.rs",
+      "bytes": 18950,
+      "sha256": "ce42c98e2d1d025d659bccce58455ea35ff856975410c44981126ab664dd9300"
+    },
+    {
+      "path": "rust/seed_core/src/taxonomy.rs",
+      "bytes": 16281,
+      "sha256": "1a86145bf5ddee5b9e41111360979a74e0eecd324f09f19dd968f3a0ffc26a16"
+    },
+    {
+      "path": "rust/seed_core/src/warfront.rs",
+      "bytes": 20056,
+      "sha256": "ba8b0e8b35dd27bfa74dfe2057a151415499ef4e5d6480102b2687a59144f95b"
+    },
+    {
+      "path": "rust/seed_core/src/world_gen.rs",
+      "bytes": 12819,
+      "sha256": "bc8a9894b5dce805dbdd8d4043aae513427040d58b29d579a8be546537be6595"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_301a.rs",
+      "bytes": 12394,
+      "sha256": "2dcc9bcd5619b21ad8b314572a38ec60712567cd6ada75c4524e7a436a6ecf7b"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_301b.rs",
+      "bytes": 19112,
+      "sha256": "aca7480602957688749918c331b2bed302f464bcbb281e592c62d3353d25a2ba"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_302a.rs",
+      "bytes": 17745,
+      "sha256": "1980b77bdae80d3db46f9120fd347c32d6fa5f71e8d94b418be7f574e3282eaa"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_302b.rs",
+      "bytes": 15760,
+      "sha256": "a28e4c4b926f095c240f687938e43371d4eb281b39341c607b15eeb17fc4b1f9"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_303a.rs",
+      "bytes": 15439,
+      "sha256": "5be158bd6068c05f5bba9282223d2add8451fbaee3d56a8eaceb8d6702e8964b"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_303b.rs",
+      "bytes": 12728,
+      "sha256": "d330fa316448af410f3158a43633c9fadca3720eca0f9439d2275e626a28c19d"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_304a.rs",
+      "bytes": 16011,
+      "sha256": "488f35877c5e4cab5142fb0cfdbc23ae72d77ef1698fcc44635ae30fdb7752da"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_304b.rs",
+      "bytes": 16139,
+      "sha256": "8f4c1537a19fa0db2a411b00689ee9e5cf445911a24aff50c609b54bcf619291"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_305a.rs",
+      "bytes": 16321,
+      "sha256": "2a35e6b524f460c77ed172a0bcf57bf7b9b1ae346aeb55717693af4a6f6e85a1"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_305b.rs",
+      "bytes": 17702,
+      "sha256": "dcaa7c3f30a3d8f0b94c234ca775ee80f9113ffcb27e93a8f412fcbf88d5ce64"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_306a.rs",
+      "bytes": 20983,
+      "sha256": "8d650c86a1dd54459242ee5d932b408bb4ecac46bc996bcd11327b9ff5f9849e"
+    },
+    {
+      "path": "rust/seed_core/tests/wp_306b.rs",
+      "bytes": 17023,
+      "sha256": "1dbc799a951442c48b7f0319a8fd045790fe85026b7656372cd7e13286e01bbe"
+    },
+    {
+      "path": "scripts/export/export-world-cards.mjs",
+      "bytes": 24862,
+      "sha256": "9c84c30e1a9cd33c4e0b1c05419cfef891ca121e68e9cfcc1225de21b6224e2e"
+    },
+    {
+      "path": "scripts/export/lib/rule-bundle.mjs",
+      "bytes": 29505,
+      "sha256": "67e6c51a1b8885273adf95c7c36e2a27e493c9043eacb4012cb99b2b5fc0e8ff"
+    },
+    {
+      "path": "src/core/VoxelV3RigKernel.js",
+      "bytes": 42679,
+      "sha256": "bba11fd8d15c79de04e6cb1335db4a9b2dad3c56804b8b280ddd2712f285ba7d"
+    },
+    {
+      "path": "src/core/creature_motion/BipedSwing.js",
+      "bytes": 3687,
+      "sha256": "f82f91e141f78a77f709e2c403caff7f546a063905481876ef9fabb4656edd9a"
+    },
+    {
+      "path": "src/core/creature_motion/ContactSolve.js",
+      "bytes": 14625,
+      "sha256": "0049e8c3533ecba83e3731550a43269e3bcea5f42b99024c5bfcba9027acc086"
+    },
+    {
+      "path": "src/core/creature_motion/CreatureActions.js",
+      "bytes": 19347,
+      "sha256": "87bcde9253c6bcf94c90f41b750d419d8d031f0c05e0bdb659a1b1c06cce836f"
+    },
+    {
+      "path": "src/core/creature_motion/CreatureMotionDNA.js",
+      "bytes": 11553,
+      "sha256": "bc3a16cae49d379d1b0da5a8decece72b167c35d607853f411c166b86adf724b"
+    },
+    {
+      "path": "src/core/creature_motion/CreatureMotionDriver.js",
+      "bytes": 164947,
+      "sha256": "96c631d5b5186fba88d8abcfe39b7df7cd60cbdd9ab644f7df427efd418171c0"
+    },
+    {
+      "path": "src/core/creature_motion/FittedMotion.js",
+      "bytes": 24498,
+      "sha256": "0b636dff4bea9d56c6be2f2604af933a7ef7797e811d79c62c32b64e8abc0a5e"
+    },
+    {
+      "path": "src/core/creature_motion/GaitLibrary.js",
+      "bytes": 5128,
+      "sha256": "c907c570bd609b4ce319e4d9786b1a7fa23d4ba25aacc0647c6ac8861957bb39"
+    },
+    {
+      "path": "src/core/creature_motion/GelCycle.js",
+      "bytes": 3442,
+      "sha256": "8cccf6f447b082767548cbff84702a619bfee05f3eb3338fc00a51240bd77e96"
+    },
+    {
+      "path": "src/core/creature_motion/HabitPose.js",
+      "bytes": 106506,
+      "sha256": "5f97d82f06b8f504125bca79b117670563cdb2e0b5a8b0ccf85ac078421db823"
+    },
+    {
+      "path": "src/core/creature_motion/HeavyStrike.js",
+      "bytes": 3495,
+      "sha256": "115bcde6449f02c975766847ce76bf6c46e1883ea84a8ec018bf02e15c09d4bb"
+    },
+    {
+      "path": "src/core/creature_motion/MotionFit.js",
+      "bytes": 5147,
+      "sha256": "3c13c977826f3e866d1dabff083306454e17002c61cee3be2dc98412d1e865b4"
+    },
+    {
+      "path": "tests/seed-301a.test.js",
+      "bytes": 22556,
+      "sha256": "7ea915a07db8e69b6aaf4200977d421bd0ac3c2b7d7e2d40e0a0d61eacb732c8"
+    },
+    {
+      "path": "tests/seed-301b.test.js",
+      "bytes": 6523,
+      "sha256": "66858f5a9b4f8991a610d17cc1c066c03bacd128b6941927048b9a02b7d151ca"
+    },
+    {
+      "path": "tests/seed-302a.test.js",
+      "bytes": 27333,
+      "sha256": "d29255bfc47366493192c705529acec1bdb9cfe918d869fb6fe29ccc93f15025"
+    },
+    {
+      "path": "tests/seed-302b.test.js",
+      "bytes": 32979,
+      "sha256": "78ec37d68888ba939ec39c94f3908ebbe7c6eaad146fb5cc85dc7b45d55b6f0c"
+    },
+    {
+      "path": "tests/seed-303a.test.js",
+      "bytes": 27838,
+      "sha256": "1823e82a597eb3d64499aacfab9d6a780f24f8734160ae715152728ba0547fe6"
+    },
+    {
+      "path": "tests/seed-303b.test.js",
+      "bytes": 24887,
+      "sha256": "3d947000c8c4c6dacc0abf2891172d6c33b681752a1a09f04b9fbb0277478054"
+    },
+    {
+      "path": "tests/seed-304a.test.js",
+      "bytes": 30409,
+      "sha256": "d248134050c0776067a920a9f607112fa65c75a26fd98fc2900f7f4c0ae385fd"
+    },
+    {
+      "path": "tests/seed-304b.test.js",
+      "bytes": 32776,
+      "sha256": "a833e3c9196506f5f36f1665cd0389f1a0f6822a54a90733de17bf999222074b"
+    },
+    {
+      "path": "tests/seed-305a.test.js",
+      "bytes": 25406,
+      "sha256": "e434b6a709ee403c98053e74c216ee426b1418da8d204da178e1ab19bc3514ae"
+    },
+    {
+      "path": "tests/seed-305b.test.js",
+      "bytes": 29961,
+      "sha256": "281c4484e70887019191245edbfad69759a2ac291a4c9aa816e8e990563e4432"
+    },
+    {
+      "path": "tests/seed-306a.test.js",
+      "bytes": 29294,
+      "sha256": "5722f0ce8b7e2469bc513e5f78d2846546f7c2214a18c02e3e2c344726fb8274"
+    },
+    {
+      "path": "tests/seed-306b.test.js",
+      "bytes": 28977,
+      "sha256": "3931781a6eaf1ab226cf7cd54229424a65477fc09f3645456f9cecf388f2be31"
+    },
+    {
+      "path": "tests/turn25-core-motion-fixes.test.js",
+      "bytes": 32925,
+      "sha256": "7a821c8d37d3473e498c73cbb1fcd9c03c39e06d5946fe1c2ebfcef7951e496f"
+    }
+  ]
+}

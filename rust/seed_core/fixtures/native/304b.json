@@ -1,0 +1,103 @@
+{
+  "baselineSha": "65783083a067b7a82284d7e97d939f4ccb3e4e38",
+  "module": "ecology_ai_needs_jobs_trace_304b",
+  "status": "recorded",
+  "version": 1,
+  "cases": [
+    {
+      "caseId": "campfire_meal_interrupted_by_alarm",
+      "input": {
+        "actor_id": "villager_mara",
+        "alarm_event_id": 9001,
+        "initial_lease_id": 1
+      },
+      "expected": {
+        "activity_id": "alert",
+        "reason": "acoustic_alarm_interrupt",
+        "interrupted_job": "meal_campfire_stew",
+        "released_lease_id": 1,
+        "active_leases_after_interrupt": 0,
+        "saved_remaining_ticks": 180,
+        "resumed_offer_id": "meal_campfire_stew",
+        "resumed_new_lease_id": 2,
+        "active_leases_after_resume": 1
+      }
+    },
+    {
+      "caseId": "severed_limb_retreat",
+      "input": {
+        "actor_id": "scout_bram",
+        "limb_intact": false,
+        "safety_01": 0.6
+      },
+      "expected": {
+        "injury_retreat_urgency": 0.892,
+        "activity_id": "retreat",
+        "action_primitive": "flee_panic",
+        "reason": "severed_limb_retreat",
+        "target": "infirmary_tent",
+        "haul_rejected_for_limb": true
+      }
+    },
+    {
+      "caseId": "deer_acoustic_alert_ear_perk",
+      "input": {
+        "actor_id": "forest_deer_01",
+        "family_id": "deer",
+        "sound_event_id": 4040
+      },
+      "expected": {
+        "clade": "cervid",
+        "activity_id": "investigate_sound",
+        "action_primitive": "glance",
+        "action_channel": "ear",
+        "reason": "acoustic_alert_ear_perk",
+        "target": "sound:4040"
+      }
+    },
+    {
+      "caseId": "frost_night_warmth_seeking",
+      "input": {
+        "actor_id": "wolf_frost_01",
+        "ambient_temp_c": -10
+      },
+      "expected": {
+        "warmth_after_1h_frost": 0,
+        "frost_warmth_urgency": 1,
+        "activity_id": "shelter",
+        "action_primitive": "huddle",
+        "reason": "frost_night_warmth_seeking",
+        "target": "campfire_north"
+      }
+    },
+    {
+      "caseId": "unseen_threat_non_omniscience",
+      "input": {
+        "actor_id": "guard_orin",
+        "occluded_threat": "ambush_stalker_behind_wall"
+      },
+      "expected": {
+        "activity_id": "patrol",
+        "target": "south_gate",
+        "leaked_unseen_threat": false,
+        "leaked_unseen_chest": false
+      }
+    },
+    {
+      "caseId": "hysteresis_and_causal_trace_zero_side_effect",
+      "input": {
+        "actor_id": "worker_talia",
+        "incumbent": "patrol",
+        "challenger_margin": 0.03
+      },
+      "expected": {
+        "chosen_activity_id": "patrol",
+        "chosen_target": "north_wall",
+        "quantized_score": 5500,
+        "trace_off_vs_on_bit_identical": true,
+        "trace_records_written": 1
+      }
+    }
+  ],
+  "sha256": "81919088c2bacb99ad8c78b94cad7b37f5726e0e3a072fd1a8bd62199d822450"
+}

@@ -1,0 +1,14 @@
+{
+  "seat": "300B",
+  "baseline_sha": "65783083a067b7a82284d7e97d939f4ccb3e4e38",
+  "status": "COMPLETED_AND_CROSS_REVIEWED",
+  "file_count": 6,
+  "files": [
+    "src/core/creature_motion/CreatureMotionDNA.js",
+    "src/core/creature_motion/CreatureActions.js",
+    "src/core/creature_motion/FittedMotion.js",
+    "src/core/creature_motion/HeavyStrike.js",
+    "src/core/creature_motion/GelCycle.js",
+    "tests/turn25-core-motion-fixes.test.js"
+  ]
+}

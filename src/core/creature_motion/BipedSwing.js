@@ -1,7 +1,9 @@
+const BIPED_PRESETS = new Set(['humanoid', 'avian', 'digitigrade_biped']);
+
 export function bipedLegs(fit) {
-  if (fit?.preset!=='humanoid' || !Array.isArray(fit.contacts) || fit.contacts.length!==2 ||
+  if (!BIPED_PRESETS.has(fit?.preset) || !Array.isArray(fit.contacts) || fit.contacts.length!==2 ||
       !['L','R'].every(side=>fit.contacts.some(c=>c.id===side && Array.isArray(c.chain) && c.chain.length>=2)))
-    throw TypeError('Expected left and right humanoid leg chains');
+    throw TypeError('Expected left and right biped leg chains');
   return fit.contacts;
 }
 
@@ -33,9 +35,12 @@ export function sampleBipedSwing({fit,phase,speedMps,occupiedHands=[],strideM,le
   const duty=.62-.22*running;
   if ([strideM,legM].some(x=>x!=null && (!Number.isFinite(x) || x<=0)))
     throw RangeError('Invalid biped stride or leg length');
+  const isAvian=fit.preset==='avian';
+  const isDigitigrade=fit.preset==='digitigrade_biped';
   const feet=[], rotation={};
   const lean=.06*running;
-  for (const {id,chain,at} of bipedLegs(fit)) {
+  for (const contact of bipedLegs(fit)) {
+    const {id,chain,at,bendSign}=contact;
     // Measure the hip-to-ankle span. The pad remains level and does not
     // contribute to the swinging arc when the ankle is articulated.
     const span=chain.length>2 && at ? legM-Math.hypot(...at) : legM;
@@ -45,16 +50,23 @@ export function sampleBipedSwing({fit,phase,speedMps,occupiedHands=[],strideM,le
     const weight=ease(Math.min(q,duty-q)/.08);
     feet.push({id,stance:!speed || stance,weight:speed?weight:1});
     const u=stance?q/duty:(q-duty)/(1-duty);
-    const knee=stance?0:amplitude*1.6*Math.sin(Math.PI*u);
+    const fitBend=typeof fit.bendSign==='number' ? fit.bendSign : fit.bendSign?.[id];
+    const explicitSign=bendSign===-1 || bendSign===1 ? bendSign : (fitBend===-1 || fitBend===1 ? fitBend : null);
+    const restSign=contact._restBendSign===-1 || contact._restBendSign===1 ? contact._restBendSign : null;
+    const kneeSign=explicitSign!==null ? explicitSign : (isAvian || isDigitigrade) ? -1 : restSign!==null ? restSign : 1;
+    const kneeGain=(isAvian || isDigitigrade) ? 1.5 : 1.6;
+    const knee=stance?0:kneeSign*amplitude*kneeGain*Math.sin(Math.PI*u);
     const arc=stance?2*u-1:1+2*((1-duty)*u-ease(u))/duty;
     const pitch=reach*arc-.5*knee-lean;
     rotation[chain[0]]=[pitch,0,0];
     rotation[chain[1]]=[knee,0,0];
     if (chain.length>2) rotation[chain.at(-1)]=[-pitch-knee-lean,0,0];
-    const fixed=occupied.has(id);
-    const arm='arm_'+id;
-    rotation[arm+'_upper']=[fixed?-.18:-.9*pitch,0,0];
-    rotation[arm+'_lower']=[fixed?-.92:-amplitude*(.42+.5*running),0,0];
+    if (!isAvian) {
+      const fixed=occupied.has(id);
+      const arm='arm_'+id;
+      rotation[arm+'_upper']=[fixed?-.18:-.9*pitch,0,0];
+      rotation[arm+'_lower']=[fixed?-.92:-amplitude*(.42+.5*running),0,0];
+    }
   }
   const twist=.16*amplitude*Math.cos(2*Math.PI*phase);
   const roll=.085*amplitude*Math.sin(2*Math.PI*(phase+.06));

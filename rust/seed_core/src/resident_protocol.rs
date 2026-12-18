@@ -1730,3 +1730,126 @@ pub fn sha256_hex(data: &[u8]) -> String {
     }
     hex
 }
+
+/// Authenticated peer context supplied by the host or local session boundary for `admit`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AuthenticatedPeer {
+    pub peer_id: String,
+    pub actor_id: String,
+    #[serde(default)]
+    pub authenticated: bool,
+    #[serde(default)]
+    pub last_accepted_nonce: u64,
+}
+
+impl AuthenticatedPeer {
+    /// Creates an authenticated peer identity with an initial monotonic nonce watermark.
+    pub fn new(
+        peer_id: impl Into<String>,
+        actor_id: impl Into<String>,
+        last_accepted_nonce: u64,
+    ) -> Self {
+        Self {
+            peer_id: peer_id.into(),
+            actor_id: actor_id.into(),
+            authenticated: true,
+            last_accepted_nonce,
+        }
+    }
+}
+
+/// Envelope wrapping a raw resident intent payload with claimed actor identity,
+/// monotonic nonce/sequence, current tick, and optional quote expiry tick.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ResidentEnvelope {
+    pub claimed_actor_id: String,
+    pub nonce: u64,
+    pub now_tick: u64,
+    #[serde(default)]
+    pub quote_expires_at_tick: Option<u64>,
+    pub payload: Value,
+}
+
+/// Admission error returned by [`admit`] when rejecting spoofed identities,
+/// non-monotonic nonces, expired quotes, or invalid wire payloads.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum AdmissionError {
+    #[error("peer is not authenticated: {0}")]
+    UnauthenticatedPeer(String),
+    #[error("spoofed identity: authenticated actor '{authenticated}' does not match claimed '{claimed}'")]
+    SpoofedIdentity {
+        authenticated: String,
+        claimed: String,
+    },
+    #[error("non-monotonic nonce: last accepted {last_accepted}, received {received}")]
+    NonMonotonicNonce { last_accepted: u64, received: u64 },
+    #[error("quote expired at tick {expires_at_tick} (now_tick {now_tick})")]
+    QuoteExpired { expires_at_tick: u64, now_tick: u64 },
+    #[error("protocol validation failed: {0}")]
+    Protocol(#[from] ResidentProtocolError),
+}
+
+impl AdmissionError {
+    /// Returns a stable canonical rejection reason code.
+    pub fn reason(&self) -> &'static str {
+        match self {
+            Self::UnauthenticatedPeer(_) => "unauthenticated_peer",
+            Self::SpoofedIdentity { .. } => "spoofed_identity",
+            Self::NonMonotonicNonce { .. } => "non_monotonic_nonce",
+            Self::QuoteExpired { .. } => "quote_expired",
+            Self::Protocol(err) => err.reason(),
+        }
+    }
+}
+
+/// Admits a resident envelope by validating authenticated peer identity against the
+/// envelope's claimed actor identity, verifying monotonic nonce progression, checking
+/// quote expiry ticks, and validating the inner wire payload via [`read_resident_intent`].
+pub fn admit(
+    peer: &AuthenticatedPeer,
+    envelope: &ResidentEnvelope,
+) -> Result<ResidentIntent, AdmissionError> {
+    if !peer.authenticated
+        || validate_token_id(&peer.peer_id, "peer_id").is_err()
+        || validate_token_id(&peer.actor_id, "actor_id").is_err()
+    {
+        return Err(AdmissionError::UnauthenticatedPeer(peer.peer_id.clone()));
+    }
+
+    if envelope.claimed_actor_id != peer.actor_id {
+        return Err(AdmissionError::SpoofedIdentity {
+            authenticated: peer.actor_id.clone(),
+            claimed: envelope.claimed_actor_id.clone(),
+        });
+    }
+
+    if envelope.nonce <= peer.last_accepted_nonce {
+        return Err(AdmissionError::NonMonotonicNonce {
+            last_accepted: peer.last_accepted_nonce,
+            received: envelope.nonce,
+        });
+    }
+
+    if let Some(expires_at_tick) = envelope.quote_expires_at_tick {
+        if envelope.now_tick >= expires_at_tick {
+            return Err(AdmissionError::QuoteExpired {
+                expires_at_tick,
+                now_tick: envelope.now_tick,
+            });
+        }
+    }
+
+    let intent = read_resident_intent(&envelope.payload)?;
+    Ok(intent)
+}
+
+/// Admits a resident envelope via [`admit`] and advances `peer.last_accepted_nonce`
+/// only when admission succeeds.
+pub fn admit_and_advance(
+    peer: &mut AuthenticatedPeer,
+    envelope: &ResidentEnvelope,
+) -> Result<ResidentIntent, AdmissionError> {
+    let intent = admit(peer, envelope)?;
+    peer.last_accepted_nonce = envelope.nonce;
+    Ok(intent)
+}

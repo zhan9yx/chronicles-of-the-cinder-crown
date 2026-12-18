@@ -1,0 +1,129 @@
+{
+  "baselineSha": "65783083a067b7a82284d7e97d939f4ccb3e4e38",
+  "module": "market_logistics_303b",
+  "status": "recorded",
+  "version": 1,
+  "cases": [
+    {
+      "caseId": "last_item_two_buyer_race",
+      "input": {
+        "offer_id": "offer_relic_whetstone",
+        "initial_stock": 1,
+        "tick": 100,
+        "accept_tick": 150
+      },
+      "expected": {
+        "firstBuyerOk": true,
+        "firstBuyerCashConserved": true,
+        "firstBuyerFinalWallet": 775,
+        "sellerFinalWallet": 700,
+        "taxVaultMinor": 10,
+        "freightVaultMinor": 15,
+        "secondBuyerError": "StockRevisionMismatch",
+        "secondBuyerWalletUnchanged": true,
+        "forgedRevisionZeroStockError": "InsufficientStock"
+      }
+    },
+    {
+      "caseId": "expired_quote_rejection",
+      "input": {
+        "issued_tick": 1000,
+        "expiry_tick": 1300,
+        "accept_tick": 1301
+      },
+      "expected": {
+        "error": "QuoteExpired",
+        "stockUnchanged": true,
+        "stockRevUnchanged": true,
+        "buyerWalletUnchanged": true
+      }
+    },
+    {
+      "caseId": "previous_cycle_pricing_invariant",
+      "input": {
+        "offer_id": "offer_ingot",
+        "whale_qty": 18,
+        "extra_demand": 30
+      },
+      "expected": {
+        "priceBeforeOrder": 100,
+        "whaleQuotePrice": 100,
+        "priceSameCycleAfterWhale": 100,
+        "sameCycleUnchanged": true,
+        "priceNextCycleAfterClose": 170,
+        "nextCycleRose": true
+      }
+    },
+    {
+      "caseId": "zero_wash_trade_arbitrage",
+      "input": {
+        "offer_id": "offer_flour",
+        "qty": 5,
+        "buyback_spread_bps": 800,
+        "tax_bps": 500
+      },
+      "expected": {
+        "roundTripNetProfitMinor": -127,
+        "nonPositiveProfit": true,
+        "traderActualDeltaMinor": -127,
+        "cashConserved": true,
+        "taxCollectedMinor": 57,
+        "freightCollectedMinor": 25
+      }
+    },
+    {
+      "caseId": "sluice_halt_shortage_price_rise_and_reroute",
+      "input": {
+        "primary_route": "route_river_mill",
+        "alternate_route": "route_wind_mill"
+      },
+      "expected": {
+        "day1RouteId": "route_river_mill",
+        "day1BakedUnits": 23,
+        "day1NextCyclePrice": 93,
+        "day2RouteIdAfterSluiceHalt": "route_wind_mill",
+        "day2BakedUnits": 14,
+        "day2NextCyclePrice": 118,
+        "priceRoseAfterShortage": true,
+        "cashConserved": true
+      }
+    },
+    {
+      "caseId": "seven_day_fine_vs_dormant_consistency",
+      "input": {
+        "days": 7,
+        "ticks_per_day": 24000,
+        "fine_steps_per_day": 24
+      },
+      "expected": {
+        "normalExactParity": true,
+        "normalSummary": {
+          "days_simulated": 7,
+          "ore_produced_g": 16800,
+          "tool_produced_g": 16800,
+          "crop_produced_g": 16800,
+          "flour_milled_g": 16464,
+          "bread_baked_units": 164,
+          "market_sold_units": 140,
+          "remaining_stock_units": 24,
+          "total_spoilage_g": 336,
+          "buyer_wallet_minor": 86217,
+          "seller_wallet_minor": 22180,
+          "tax_vault_minor": 623,
+          "freight_vault_minor": 980,
+          "total_system_cash_minor": 110000,
+          "cash_conserved": true,
+          "final_bread_price_minor": 85,
+          "active_mill_route_id": "route_river_mill",
+          "dispatches_count": 7
+        },
+        "haltExactParity": true,
+        "haltFinalBreadPrice": 141,
+        "haltTotalSpoilageG": 525,
+        "haltCashConserved": true,
+        "haltPriceHigherThanNormal": true
+      }
+    }
+  ],
+  "sha256": "0b0f0e0e24f0bc892ef6da7d934a2678a78345afb1a461c87f08fd8d8b98076d"
+}

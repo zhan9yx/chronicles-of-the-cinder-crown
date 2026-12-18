@@ -1,0 +1,127 @@
+{
+  "baselineSha": "65783083a067b7a82284d7e97d939f4ccb3e4e38",
+  "module": "launch_301a",
+  "status": "recorded",
+  "version": 1,
+  "cases": [
+    {
+      "caseId": "default_off_feature_gates",
+      "input": {
+        "mode": "Multiplayer",
+        "defaultFlags": [
+          false,
+          false,
+          false
+        ]
+      },
+      "expected": {
+        "mpDefaultReason": "DisabledFeature",
+        "mpOptedNoCapReason": "MissingCapability",
+        "mpOptedWithCapOk": true,
+        "localModelNoCapReason": "MissingCapability",
+        "experimentalNoCapReason": "MissingCapability"
+      }
+    },
+    {
+      "caseId": "missing_character_rejected",
+      "input": {
+        "modes": [
+          "NewGame",
+          "EnterDungeon"
+        ]
+      },
+      "expected": {
+        "newGameReason": "MissingCharacter",
+        "enterDungeonReason": "MissingCharacter",
+        "titleStateUntouched": true
+      }
+    },
+    {
+      "caseId": "invalid_transitions_rejected",
+      "input": {
+        "from": "Title",
+        "invalidTargets": [
+          "Pause",
+          "EnterDungeon"
+        ]
+      },
+      "expected": {
+        "pauseReason": "InvalidTransition",
+        "dungeonReason": "InvalidTransition"
+      }
+    },
+    {
+      "caseId": "full_mode_lifecycle_and_input_cancellation",
+      "input": {
+        "steps": 6,
+        "initialPendingInputs": 2
+      },
+      "expected": {
+        "cancelledOnFirstBind": 2,
+        "visitedModes": [
+          "Settings",
+          "CharacterSelect",
+          "NewGame",
+          "Pause",
+          "EnterDungeon",
+          "ExitToTitle"
+        ],
+        "finalFrameId": 6,
+        "finalEpoch": 7,
+        "finalWorldCleared": true
+      }
+    },
+    {
+      "caseId": "preflight_failure_preserves_old_session",
+      "input": {
+        "liveMode": "NewGame",
+        "failedChecks": [
+          "missing_save",
+          "bad_schema",
+          "missing_cap"
+        ]
+      },
+      "expected": {
+        "loadMissingSaveReason": "PreflightFailed",
+        "loadBadSchemaReason": "PreflightFailed",
+        "loadMissingCapReason": "MissingCapability",
+        "oldSessionPreservedExact": true
+      }
+    },
+    {
+      "caseId": "one_shot_finish_and_duplicate_input",
+      "input": {
+        "inputSeq": 10
+      },
+      "expected": {
+        "staleFrameReason": "StaleFrame",
+        "wrongEpochReason": "StaleFrame",
+        "oldSessionPreservedBeforeCommit": true,
+        "firstFinishOk": true,
+        "doubleFinishReason": "AlreadyFinished",
+        "duplicateInputReason": "DuplicateInput"
+      }
+    },
+    {
+      "caseId": "quality_tier_visual_invariance",
+      "input": {
+        "tiers": [
+          "Low",
+          "Medium",
+          "High",
+          "Ultra"
+        ]
+      },
+      "expected": {
+        "tierResults": [
+          "Low:2:1:world_000000000000002a",
+          "Medium:2:1:world_000000000000002a",
+          "High:2:1:world_000000000000002a",
+          "Ultra:2:1:world_000000000000002a"
+        ],
+        "worldUnchanged": true
+      }
+    }
+  ],
+  "sha256": "ca51d8fa16f7a15a2f67df95cb7b7bb5b677ea0d1f4f59efb6aa3c6542d40e78"
+}

@@ -1,0 +1,105 @@
+{
+  "baselineSha": "65783083a067b7a82284d7e97d939f4ccb3e4e38",
+  "module": "personality_memory_rumor_relationships_304a",
+  "status": "recorded",
+  "version": 1,
+  "legacyDefects": [
+    {
+      "sourceFile": "src/systems/HiddenAffinityAndNpcLifeAI.js",
+      "defectId": "LEGACY-AFFINITY-LOSSY-SNAPSHOT-AND-IDENTITY",
+      "description": "Legacy JS HiddenAffinityAndNpcLifeAI quantized trust/warmth into lossy opaque bond snapshots without lossless LIFO savepoints or world-scoped directional (world, owner) -> target identity and evidence indices.",
+      "fixedIn": "rust/seed_core/src/relationships.rs"
+    }
+  ],
+  "cases": [
+    {
+      "caseId": "memory_witness_rejection_and_decay_rollback",
+      "input": {
+        "world": "world_cinder",
+        "event": "vault_theft",
+        "decayTick": 200,
+        "halfLifeTicks": 100,
+        "threshold": 0.15
+      },
+      "expected": {
+        "occludedWallError": "OccludedWall",
+        "crossWorldError": "CrossWorld",
+        "secretSourceError": "SecretSource",
+        "deadObserverError": "DeadObserver",
+        "invalidConfidenceError": "InvalidConfidence",
+        "zeroFabricatedWitnesses": true,
+        "validWitnessOk": true,
+        "forgottenAfterDecay": 1,
+        "remainingAfterDecay": 1,
+        "rollbackBitForBitParity": true
+      }
+    },
+    {
+      "caseId": "rumor_abc_loop_zero_self_amplification_and_hop_attenuation",
+      "input": {
+        "decayFactor": 0.75,
+        "initialConfidence": 0.875,
+        "chain": [
+          "actor_a",
+          "actor_b",
+          "actor_c",
+          "actor_a"
+        ]
+      },
+      "expected": {
+        "abOutcome": "Propagated",
+        "abHop": 1,
+        "abConfidence": 0.65625,
+        "bcOutcome": "Propagated",
+        "bcHop": 2,
+        "bcConfidence": 0.4921875,
+        "caLoopOutcome": "DeduplicatedSameRoot",
+        "cbEchoOutcome": "DeduplicatedSameRoot",
+        "actorAConfidenceAfterLoop": 0.875,
+        "actorBConfidenceAfterEcho": 0.65625,
+        "actorCConfidence": 0.4921875
+      }
+    },
+    {
+      "caseId": "rumor_firsthand_eyewitness_correction",
+      "input": {
+        "holder": "actor_b",
+        "event": "merchant_theft",
+        "distortedOrigin": "gossip_x"
+      },
+      "expected": {
+        "secondhandCorrectionError": "NotFirsthandEvidence",
+        "firsthandCorrectionOk": true,
+        "overriddenSecondhandCount": 1,
+        "activeVisibility": "DirectSight",
+        "activeHop": 0,
+        "effectiveConfidenceAfterCorrection": 0.98
+      }
+    },
+    {
+      "caseId": "relationships_directional_asymmetry_and_nested_lifo_rollback",
+      "input": {
+        "world": "world_cinder",
+        "actors": [
+          "npc_a",
+          "npc_b",
+          "npc_c"
+        ]
+      },
+      "expected": {
+        "abAffinity": 0.65,
+        "baAffinity": -0.3,
+        "baFear": 0.7,
+        "directionalAsymmetryHolds": true,
+        "nestedSp1BitForBitRestored": true,
+        "outerSp0BitForBitRestored": true,
+        "emptyStackRollbackError": "NoActiveSavepoint",
+        "outgoingTargetsAfterFullRollback": [
+          "npc_b"
+        ],
+        "betrayalEvidenceIndexEmptyAfterRollback": true
+      }
+    }
+  ],
+  "sha256": "0d1fc7dc29502b4ec15c848990ba3f01962d2e51be077c296592f6964e08d27c"
+}

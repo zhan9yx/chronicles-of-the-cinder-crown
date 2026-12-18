@@ -586,3 +586,170 @@ impl ResidentTradePort for EconomyWorld {
         EconomyWorld::execute_trade(self, quote, buyer_copper)
     }
 }
+
+/// Integer minor-unit currency (1 minor unit = 1 copper coin; never floating-point).
+pub type MinorCurrency = i64;
+
+/// Basis-points denominator (10_000 bps = 100%).
+pub const BPS_DENOMINATOR: i64 = 10_000;
+
+/// Compute an integer basis-points share of a non-negative minor-unit amount.
+/// Uses `i128` intermediate math to prevent overflow and never returns a negative fee.
+pub fn compute_bps_minor(amount_minor: MinorCurrency, bps: u32) -> MinorCurrency {
+    if amount_minor <= 0 || bps == 0 {
+        return 0;
+    }
+    let scaled = (i128::from(amount_minor) * i128::from(bps)) / i128::from(BPS_DENOMINATOR);
+    i64::try_from(scaled).unwrap_or(i64::MAX)
+}
+
+/// Compute integer spoilage in grams from a payload in grams and basis-points rate `[0, 10_000]`.
+pub fn compute_spoilage_g(payload_g: u64, spoilage_bps: u32) -> u64 {
+    if payload_g == 0 || spoilage_bps == 0 {
+        return 0;
+    }
+    let clamped_bps = u128::from(spoilage_bps.min(10_000));
+    let spoiled = (u128::from(payload_g) * clamped_bps) / 10_000u128;
+    u64::try_from(spoiled).unwrap_or(payload_g)
+}
+
+/// Atomic minor-unit settlement record separating buyer cash, seller cash, tax, freight,
+/// and physical spoilage into distinct accounting buckets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct MinorSettlement {
+    pub buyer_delta: MinorCurrency,
+    pub seller_delta: MinorCurrency,
+    pub tax_delta: MinorCurrency,
+    pub freight_delta: MinorCurrency,
+    pub spoilage_g: u64,
+}
+
+impl MinorSettlement {
+    /// Construct a conserved trade settlement where the buyer pays `subtotal + tax + freight`,
+    /// the seller receives `subtotal`, and tax and freight go to their respective buckets.
+    pub fn for_trade(
+        subtotal_minor: MinorCurrency,
+        tax_minor: MinorCurrency,
+        freight_minor: MinorCurrency,
+        spoilage_g: u64,
+    ) -> Option<Self> {
+        if subtotal_minor < 0 || tax_minor < 0 || freight_minor < 0 {
+            return None;
+        }
+        let buyer_total = subtotal_minor
+            .checked_add(tax_minor)?
+            .checked_add(freight_minor)?;
+        let buyer_delta = buyer_total.checked_neg()?;
+        Some(Self {
+            buyer_delta,
+            seller_delta: subtotal_minor,
+            tax_delta: tax_minor,
+            freight_delta: freight_minor,
+            spoilage_g,
+        })
+    }
+
+    /// Construct a conserved freight-only settlement (for example, caravan crew wages).
+    pub fn for_freight(freight_minor: MinorCurrency, spoilage_g: u64) -> Option<Self> {
+        if freight_minor < 0 {
+            return None;
+        }
+        let buyer_delta = freight_minor.checked_neg()?;
+        Some(Self {
+            buyer_delta,
+            seller_delta: 0,
+            tax_delta: 0,
+            freight_delta: freight_minor,
+            spoilage_g,
+        })
+    }
+
+    /// Signed sum of all cash deltas; must equal `0` for exact cash conservation.
+    pub fn cash_conservation_sum(&self) -> MinorCurrency {
+        self.buyer_delta
+            .saturating_add(self.seller_delta)
+            .saturating_add(self.tax_delta)
+            .saturating_add(self.freight_delta)
+    }
+
+    /// Returns `true` iff `buyer_delta + seller_delta + tax_delta + freight_delta == 0`.
+    pub fn is_cash_conserved(&self) -> bool {
+        self.cash_conservation_sum() == 0
+    }
+}
+
+/// Integer minor-unit ledger tracking wallets, tax vault, freight vault, and spoilage bucket.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct MinorEconomyLedger {
+    pub wallets: BTreeMap<String, MinorCurrency>,
+    pub tax_bucket_minor: MinorCurrency,
+    pub freight_bucket_minor: MinorCurrency,
+    pub spoilage_bucket_g: u64,
+    pub entries: Vec<MinorSettlement>,
+}
+
+impl MinorEconomyLedger {
+    /// Create an empty minor-unit ledger.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Set the exact integer balance of a named wallet account.
+    pub fn set_wallet_balance(&mut self, account_id: impl Into<String>, balance: MinorCurrency) {
+        self.wallets.insert(account_id.into(), balance);
+    }
+
+    /// Read the integer balance of a named wallet account (defaults to `0`).
+    pub fn wallet_balance(&self, account_id: &str) -> MinorCurrency {
+        self.wallets.get(account_id).copied().unwrap_or(0)
+    }
+
+    /// Total minor-unit cash across all wallets plus tax and freight buckets.
+    pub fn total_system_cash(&self) -> MinorCurrency {
+        let mut total = self
+            .tax_bucket_minor
+            .saturating_add(self.freight_bucket_minor);
+        for &bal in self.wallets.values() {
+            total = total.saturating_add(bal);
+        }
+        total
+    }
+
+    /// Apply a conserved settlement between `buyer_id` and `seller_id`, routing tax, freight,
+    /// and spoilage into their separate buckets. Fails closed if cash is not conserved or if
+    /// the buyer lacks sufficient funds.
+    pub fn apply_settlement(
+        &mut self,
+        buyer_id: &str,
+        seller_id: &str,
+        settlement: MinorSettlement,
+    ) -> Result<(), EconomyError> {
+        if !settlement.is_cash_conserved() {
+            return Err(EconomyError::InvalidQuantity(0));
+        }
+        let buyer_bal = self.wallet_balance(buyer_id);
+        let next_buyer = buyer_bal.saturating_add(settlement.buyer_delta);
+        if next_buyer < 0 {
+            let required = settlement.buyer_delta.unsigned_abs();
+            let available = if buyer_bal > 0 { buyer_bal as u64 } else { 0 };
+            return Err(EconomyError::InsufficientFunds {
+                required,
+                available,
+            });
+        }
+        let seller_bal = self.wallet_balance(seller_id);
+        let next_seller = seller_bal.saturating_add(settlement.seller_delta);
+
+        self.wallets.insert(buyer_id.to_string(), next_buyer);
+        self.wallets.insert(seller_id.to_string(), next_seller);
+        self.tax_bucket_minor = self.tax_bucket_minor.saturating_add(settlement.tax_delta);
+        self.freight_bucket_minor = self
+            .freight_bucket_minor
+            .saturating_add(settlement.freight_delta);
+        self.spoilage_bucket_g = self
+            .spoilage_bucket_g
+            .saturating_add(settlement.spoilage_g);
+        self.entries.push(settlement);
+        Ok(())
+    }
+}

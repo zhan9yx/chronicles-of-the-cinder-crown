@@ -1,0 +1,310 @@
+{
+  "baselineSha": "65783083a067b7a82284d7e97d939f4ccb3e4e38",
+  "module": "atomic_302a",
+  "status": "recorded",
+  "version": 1,
+  "cases": [
+    {
+      "caseId": "all_20_port_classes_and_verbs",
+      "input": {
+        "expectedCount": 20
+      },
+      "expected": {
+        "count": 20,
+        "seatForbidsItem": true,
+        "restForbidsItem": true,
+        "portTable": [
+          {
+            "kind": "display",
+            "verbs": [
+              "place",
+              "take"
+            ],
+            "isVisible": true,
+            "isStock": false,
+            "forbidsItemPlacement": false
+          },
+          {
+            "kind": "surface",
+            "verbs": [
+              "place",
+              "take"
+            ],
+            "isVisible": true,
+            "isStock": false,
+            "forbidsItemPlacement": false
+          },
+          {
+            "kind": "cargo",
+            "verbs": [
+              "place",
+              "take"
+            ],
+            "isVisible": true,
+            "isStock": false,
+            "forbidsItemPlacement": false
+          },
+          {
+            "kind": "storage",
+            "verbs": [
+              "open",
+              "close",
+              "deposit",
+              "withdraw"
+            ],
+            "isVisible": false,
+            "isStock": true,
+            "forbidsItemPlacement": false
+          },
+          {
+            "kind": "input",
+            "verbs": [
+              "deposit",
+              "withdraw"
+            ],
+            "isVisible": false,
+            "isStock": true,
+            "forbidsItemPlacement": false
+          },
+          {
+            "kind": "output",
+            "verbs": [
+              "withdraw"
+            ],
+            "isVisible": false,
+            "isStock": true,
+            "forbidsItemPlacement": true
+          },
+          {
+            "kind": "fuel",
+            "verbs": [
+              "deposit",
+              "withdraw"
+            ],
+            "isVisible": false,
+            "isStock": true,
+            "forbidsItemPlacement": false
+          },
+          {
+            "kind": "seat",
+            "verbs": [
+              "sit",
+              "leave"
+            ],
+            "isVisible": false,
+            "isStock": false,
+            "forbidsItemPlacement": true
+          },
+          {
+            "kind": "rest",
+            "verbs": [
+              "rest",
+              "leave"
+            ],
+            "isVisible": false,
+            "isStock": false,
+            "forbidsItemPlacement": true
+          },
+          {
+            "kind": "station",
+            "verbs": [
+              "begin",
+              "craft",
+              "leave"
+            ],
+            "isVisible": false,
+            "isStock": false,
+            "forbidsItemPlacement": true
+          },
+          {
+            "kind": "counter",
+            "verbs": [
+              "trade",
+              "leave"
+            ],
+            "isVisible": false,
+            "isStock": false,
+            "forbidsItemPlacement": true
+          },
+          {
+            "kind": "text",
+            "verbs": [
+              "read"
+            ],
+            "isVisible": false,
+            "isStock": false,
+            "forbidsItemPlacement": true
+          },
+          {
+            "kind": "light",
+            "verbs": [
+              "light",
+              "extinguish"
+            ],
+            "isVisible": false,
+            "isStock": false,
+            "forbidsItemPlacement": true
+          },
+          {
+            "kind": "control",
+            "verbs": [
+              "activate",
+              "reset"
+            ],
+            "isVisible": false,
+            "isStock": false,
+            "forbidsItemPlacement": true
+          },
+          {
+            "kind": "door",
+            "verbs": [
+              "open",
+              "close"
+            ],
+            "isVisible": false,
+            "isStock": false,
+            "forbidsItemPlacement": true
+          },
+          {
+            "kind": "water",
+            "verbs": [
+              "draw",
+              "fill"
+            ],
+            "isVisible": false,
+            "isStock": false,
+            "forbidsItemPlacement": true
+          },
+          {
+            "kind": "resource",
+            "verbs": [
+              "gather"
+            ],
+            "isVisible": false,
+            "isStock": false,
+            "forbidsItemPlacement": true
+          },
+          {
+            "kind": "passenger",
+            "verbs": [
+              "board",
+              "leave"
+            ],
+            "isVisible": false,
+            "isStock": false,
+            "forbidsItemPlacement": true
+          },
+          {
+            "kind": "helm",
+            "verbs": [
+              "pilot",
+              "leave"
+            ],
+            "isVisible": false,
+            "isStock": false,
+            "forbidsItemPlacement": true
+          },
+          {
+            "kind": "clue",
+            "verbs": [
+              "inspect"
+            ],
+            "isVisible": false,
+            "isStock": false,
+            "forbidsItemPlacement": true
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "harvest_and_place_with_conservation",
+      "input": {
+        "initialQty": 5,
+        "harvestQty": 3,
+        "placeQty": 2
+      },
+      "expected": {
+        "harvestTransfer": {
+          "lot": "lot_cinder_herb_01",
+          "qty": 3,
+          "from": "port_herb_patch",
+          "to": "actor_aria",
+          "reason": "gather",
+          "rev": 3
+        },
+        "placeTransfer": {
+          "lot": "lot_cinder_herb_01",
+          "qty": 2,
+          "from": "actor_aria",
+          "to": "port_counter_shelf",
+          "reason": "place",
+          "rev": 2
+        },
+        "totalConserved": 5,
+        "activeLeasesAfter": 0
+      }
+    },
+    {
+      "caseId": "seat_and_rest_forbid_item_placement",
+      "input": {
+        "ports": [
+          "port_tavern_chair",
+          "port_inn_bed"
+        ]
+      },
+      "expected": {
+        "seatRejectReason": "SeatAnchorForbidsItem",
+        "restRejectReason": "SeatAnchorForbidsItem",
+        "actorStillHasLantern": 1,
+        "activeLeasesAfter": 0
+      }
+    },
+    {
+      "caseId": "last_item_contention_race",
+      "input": {
+        "initialQty": 1
+      },
+      "expected": {
+        "concurrentDenyReason": "AlreadyLeased",
+        "winnerOk": true,
+        "staleRevDenyReason": "RevisionMismatch",
+        "emptyStockDenyReason": "InsufficientStock",
+        "totalConserved": 1,
+        "firstQty": 1,
+        "secondQty": 0
+      }
+    },
+    {
+      "caseId": "disconnect_and_expired_lease",
+      "input": {
+        "disconnectTick": 105,
+        "expireTick": 120
+      },
+      "expected": {
+        "revokedCount": 1,
+        "commitAfterDisconnectReason": "Disconnected",
+        "commitExpiredReason": "LeaseExpired",
+        "totalConserved": 2
+      }
+    },
+    {
+      "caseId": "posture_range_sweep_weight_capacity",
+      "input": {
+        "actorMaxSlots": 1,
+        "actorMaxWeightG": 1500
+      },
+      "expected": {
+        "badPostureReason": "BadPosture",
+        "outOfRangeReason": "OutOfRange",
+        "sweepBlockedReason": "SweepBlocked",
+        "weightExceededReason": "WeightExceeded",
+        "okOneOre": true,
+        "capacityExceededReason": "CapacityExceeded",
+        "conservedOre": 2,
+        "conservedGem": 1,
+        "activeLeasesAfter": 0
+      }
+    }
+  ],
+  "sha256": "a0b5038a205a0a711ea10963536a8ab01eef49e40d64dec4e43f6d94f8d0f7c5"
+}

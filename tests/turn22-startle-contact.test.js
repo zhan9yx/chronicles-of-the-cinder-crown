@@ -777,7 +777,8 @@ test('both real frogs pass 5-phase hop on LOD0/1, reject unreachable peck [0,0.0
           exFrog.animate(1.0, 'idle');
           const exHead = new Vector3().setFromMatrixPosition({ elements: exFrog.motionState.worldByBone.head });
           const exExcess = exHead.distanceTo(new Vector3(0, 0.09, 0.145)) - radius;
-          assert.ok(exExcess > 0.004 && exExcess < 0.0055, `frog_ex_0 rigid sphere excess=${(exExcess * 1000).toFixed(3)} mm`);
+          // W300 S1 grounded idle keeps breath off the pelvis, so the head sits ~8.72 mm outside (was ~4.58 mm).
+          assert.ok(exExcess > 0.008 && exExcess < 0.0095, `frog_ex_0 rigid sphere excess=${(exExcess * 1000).toFixed(3)} mm`);
         } finally {
           exFrog.dispose();
         }
@@ -814,17 +815,21 @@ test('both real frogs pass 5-phase hop on LOD0/1, reject unreachable peck [0,0.0
       assert.equal(f.motionState.composition.rejected[0]?.reason, 'residual_exceeded');
       assert.equal(f.motionState.composition.rejected[0]?.maxResidualM, ONE_MM);
 
-      // 5) At peak idle-breath bob, wildlife frog hop push exceeds ContactSolve's 0.2 * reach cap and fails closed.
+      // 5) W300 S1: grounded idle no longer bobs the pelvis with breath, so the t=0.6 base matches t=1.0 and
+      // the wildlife frog hop push stays inside ContactSolve's 0.2 * reach cap (pre-S1 it failed closed here).
       if (label === 'wildlife' && lod === 0) {
         f.clearOverlays();
+        f.animate(1.0, 'idle');
+        const restIdle = snapHandlePose(f);
         f.animate(0.6, 'idle');
         const peakIdle = snapHandlePose(f);
+        assert.deepEqual(peakIdle.mainDelta, restIdle.mainDelta);
         f.animate(0.6, 'idle', {
           overlays: [{ key: 'hop', phase: 'hold', u: 0.45, weight: 1, landing: [0, 0, 0.4], grounded: true }],
         });
-        assert.equal(f.motionState.composition.contactCheck?.reverted, true);
-        assert.ok(f.motionState.composition.rejected.some((r) => r.reason === 'unplanted_foot'));
-        assert.deepEqual(snapHandlePose(f).mainDelta, peakIdle.mainDelta);
+        assert.equal(f.motionState.composition.contactCheck?.reverted, false);
+        assert.ok(f.motionState.composition.applied.some((a) => a.key === 'hop'));
+        assert.ok(!f.motionState.composition.rejected.some((r) => r.reason === 'unplanted_foot'));
       }
     }
   }

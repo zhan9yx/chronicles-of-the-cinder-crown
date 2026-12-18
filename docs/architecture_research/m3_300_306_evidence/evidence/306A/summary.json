@@ -1,0 +1,15 @@
+{
+  "seat": "306A",
+  "baseline_sha": "65783083a067b7a82284d7e97d939f4ccb3e4e38",
+  "status": "COMPLETED_AND_CROSS_REVIEWED",
+  "file_count": 7,
+  "files": [
+    "rust/seed_core/src/taxonomy.rs",
+    "rust/seed_core/src/species_registry.rs",
+    "rust/seed_core/src/evolution.rs",
+    "rust/seed_core/src/growth.rs",
+    "rust/seed_core/tests/wp_306a.rs",
+    "tests/seed-306a.test.js",
+    "rust/seed_core/fixtures/native/306a.json"
+  ]
+}

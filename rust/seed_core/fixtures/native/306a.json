@@ -1,0 +1,97 @@
+{
+  "baselineSha": "65783083a067b7a82284d7e97d939f4ccb3e4e38",
+  "module": "taxonomy_species_evolution_growth_306a",
+  "status": "recorded",
+  "version": 1,
+  "cases": [
+    {
+      "caseId": "taxonomy_resolve_role_injury_permanence_and_mixed_camp",
+      "input": {
+        "tier": "Tier2",
+        "injury": "bow_arm_fracture",
+        "campId": "camp_ashwatch"
+      },
+      "expected": {
+        "baselinePermanentRole": "Ranger",
+        "baselineEffectiveRole": "Ranger",
+        "injuredPermanentRole": "Ranger",
+        "injuredEffectiveRole": "Warrior",
+        "injuredEffectiveState": "Impaired",
+        "incapacitatedPermanentRole": "Ranger",
+        "incapacitatedEffectiveRole": "None",
+        "incapacitatedState": "Incapacitated",
+        "tier0PermanentRole": "None"
+      }
+    },
+    {
+      "caseId": "species_registry_acyclic_evolution_dag",
+      "input": {
+        "validEdges": 2,
+        "cyclicEdges": 3,
+        "selfLoopEdges": 1
+      },
+      "expected": {
+        "validDagOk": true,
+        "validTopoOrder": [
+          "lizardfolk",
+          "dragonkin",
+          "cinder_sovereign"
+        ],
+        "cyclicDagError": "CycleDetected",
+        "selfLoopError": "CycleDetected"
+      }
+    },
+    {
+      "caseId": "evolution_six_gate_atomic_commit_and_t4_contention",
+      "input": {
+        "seatKey": "seat_t4_cinder_sovereign",
+        "contenders": [
+          "contender_a",
+          "contender_b"
+        ]
+      },
+      "expected": {
+        "previewOk": true,
+        "validatedGateCount": 6,
+        "catalystUntouchedAfterPreview": true,
+        "badJurisdictionError": "NamingJurisdictionDenied",
+        "badProximityError": "OutOfRange",
+        "badEvidenceError": "InsufficientEvidence",
+        "badBodyFitError": "BodyFitClearanceDenied",
+        "winnerOk": true,
+        "winnerReceiptId": "evo_1_contender_a_cinder_sovereign",
+        "winnerCatalystRemaining": 0,
+        "loserError": "UniqueSeatOccupied",
+        "loserHolder": "contender_a",
+        "loserCatalystRemaining": 1,
+        "loserSpeciesUnchanged": "dragonkin"
+      }
+    },
+    {
+      "caseId": "growth_temporary_overlay_expiry_restore_and_injury_safety",
+      "input": {
+        "entityId": "wild_wolf_07",
+        "baseSpecies": "wolf",
+        "overlayForm": "lunar_berserk",
+        "expiresAtTick": 250
+      },
+      "expected": {
+        "tick200ActiveForm": "lunar_berserk",
+        "tick200XpGained": 100,
+        "tick200Stage": "Adolescent",
+        "tick200PermanentRole": "Ranger",
+        "tick250ActiveForm": "wolf",
+        "tick250RestoredFrom": "lunar_berserk",
+        "tick250BaseSpecies": "wolf",
+        "tick250PermanentRole": "Ranger",
+        "tick300ClearedInjuries": [
+          "leg_sprain"
+        ],
+        "tick300TotalXp": 350,
+        "tick300Stage": "Adult",
+        "tick300PermanentRole": "Ranger"
+      }
+    }
+  ],
+  "sha256": "daa360495f33cae3df63ae1f9054d6ad44c03d60b67cd4c42170f77e50bca838"
+}

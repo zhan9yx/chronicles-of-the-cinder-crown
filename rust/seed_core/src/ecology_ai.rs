@@ -1,10 +1,21 @@
 //! Utility-based non-combat ecology AI planner combining personality axes,
-//! species habits, circadian phase, weather, and local stimuli with causal trace logging.
+//! species habits, circadian phase, weather, and local stimuli with causal trace logging,
+//! plus M3 Wave 304 daily-job planning (`plan`), acoustic `Heard` alerts, non-omniscience
+//! perception filtering, `action_vocab` 127-activity & 17-clade integration, and
+//! zero-side-effect causal tracing.
 
-use crate::causal_trace::CausalTrace;
+use crate::acoustics::Heard;
+use crate::action_vocab::{ActionCue, ActionVocabulary, CreatureClade};
+use crate::causal_trace::{CausalTrace, CausalTraceCandidate, CausalTraceRecorder};
+use crate::daily_jobs::{
+    InterruptStack, JobOffer, SavedJobOrder, INTERRUPT_ALARM, INTERRUPT_FROST, INTERRUPT_INJURY,
+    INTERRUPT_THREAT,
+};
+use crate::leases::LeaseTable;
+use crate::needs::{quantize_bp, ActorNeeds, FROST_TEMP_THRESHOLD_C, NEEDS_QUANT_SCALE};
 use crate::personality::{HabitFlags, PersonalityProfile};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Environmental and physiological context sampled for a single ecology decision tick.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -358,4 +369,547 @@ fn clamp01(value: f32) -> f32 {
 
 fn round4(value: f32) -> f32 {
     (value * 10000.0).round() / 10000.0
+}
+
+// ============================================================================
+// Wave 304B (Blueprint §3.4): Needs + Daily Jobs + Acoustic/LOS Perception Plan
+// ============================================================================
+
+/// Default hysteresis margin on the 10,000-scale quantized score grid (`0.0600`),
+/// preventing rapid oscillation between nearly tied non-emergency activities.
+pub const DEFAULT_HYSTERESIS_MARGIN_Q: i64 = 600;
+/// Default duration (in simulation ticks) for emergency intents.
+pub const DEFAULT_EMERGENCY_UNTIL_TICKS: u64 = 120;
+/// Default duration (in simulation ticks) for standard daily jobs.
+pub const DEFAULT_JOB_UNTIL_TICKS: u64 = 300;
+
+/// Single world entity presented to the perception filter.
+///
+/// **Non-Omniscience Invariant**: Entities with `line_of_sight == false` are
+/// strictly filtered out before scoring, target selection, or evidence collection.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VisibleEntity {
+    pub entity_id: String,
+    pub kind: String,
+    pub distance_m: f64,
+    pub threat_level_01: f64,
+    pub line_of_sight: bool,
+    pub port_id: Option<String>,
+}
+
+/// Sensory snapshot consumed by [`plan`], combining line-of-sight visual entities
+/// and Wave 214B acoustic [`Heard`] events.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PerceptionSnapshot {
+    pub tick: u64,
+    pub visible_entities: Vec<VisibleEntity>,
+    pub heard_events: Vec<Heard>,
+}
+
+impl Default for PerceptionSnapshot {
+    fn default() -> Self {
+        Self {
+            tick: 0,
+            visible_entities: Vec::new(),
+            heard_events: Vec::new(),
+        }
+    }
+}
+
+/// Actor state passed to [`plan`], connecting to `action_vocab.rs` 17 clades,
+/// hysteresis tracking, and any currently active resumable job order.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PlannerActor {
+    pub actor_id: String,
+    pub family_id: String,
+    pub clade: CreatureClade,
+    pub current_activity_id: Option<String>,
+    pub current_target_id: Option<String>,
+    pub hysteresis_margin_q: i64,
+    pub active_job: Option<SavedJobOrder>,
+}
+
+impl PlannerActor {
+    /// Constructs a [`PlannerActor`] with its [`CreatureClade`] derived directly
+    /// from `ActionVocabulary::clade_profile(family_id)`.
+    pub fn new(actor_id: impl Into<String>, family_id: impl Into<String>) -> Self {
+        let family = family_id.into();
+        let clade = ActionVocabulary::clade_profile(&family).clade;
+        Self {
+            actor_id: actor_id.into(),
+            family_id: family,
+            clade,
+            current_activity_id: None,
+            current_target_id: None,
+            hysteresis_margin_q: DEFAULT_HYSTERESIS_MARGIN_Q,
+            active_job: None,
+        }
+    }
+}
+
+/// Finalized deterministic intent returned by [`plan`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PlannedIntent {
+    pub score: f64,
+    pub quantized_score: i64,
+    pub reason: String,
+    pub target: String,
+    pub until: u64,
+    pub activity_id: String,
+    pub action_cue: ActionCue,
+    pub clade: CreatureClade,
+    pub evidence_ids: Vec<String>,
+    pub interrupted_job: Option<String>,
+    pub released_lease_id: Option<u64>,
+}
+
+#[derive(Debug, Clone)]
+struct PlanCandidate {
+    candidate_id: String,
+    activity_id: String,
+    target_id: String,
+    quantized_score: i64,
+    effective_score_q: i64,
+    is_emergency: bool,
+    interrupt_mask: u32,
+    reason: String,
+    evidence_ids: Vec<String>,
+    until: u64,
+}
+
+/// Blueprint §3.4 deterministic ecology AI planner.
+///
+/// Consumes Wave 214B acoustic [`Heard`] alerts, line-of-sight visible entities
+/// (unseen entities NEVER grant omniscience), [`ActorNeeds`], and daily [`JobOffer`]s,
+/// resolves the winning activity through [`ActionVocabulary::resolve_activity`] (127
+/// activities & 17 clades), and optionally records a trace into `trace_opt`.
+///
+/// **Hard Zero-Side-Effect Trace Invariant**: Calling `plan` with `trace_opt = None`
+/// vs `Some(&mut recorder)` produces 100% bit-identical [`PlannedIntent`] outputs.
+pub fn plan(
+    actor: &PlannerActor,
+    perception: &PerceptionSnapshot,
+    needs: &ActorNeeds,
+    offers: &[JobOffer],
+    trace_opt: Option<&mut CausalTraceRecorder>,
+) -> PlannedIntent {
+    let clamped_needs = needs.clamped();
+    let tick = perception.tick;
+
+    // 1. Strict non-omniscience visual filter: ONLY entities with line_of_sight == true are visible.
+    let mut visible_entities: Vec<&VisibleEntity> = Vec::new();
+    let mut visible_ids: BTreeSet<&str> = BTreeSet::new();
+    let mut unseen_ids: BTreeSet<&str> = BTreeSet::new();
+
+    for entity in &perception.visible_entities {
+        if entity.line_of_sight {
+            visible_entities.push(entity);
+            visible_ids.insert(entity.entity_id.as_str());
+        } else {
+            unseen_ids.insert(entity.entity_id.as_str());
+        }
+    }
+    // An entity is strictly unseen only if no line-of-sight observation exists for it.
+    unseen_ids.retain(|id| !visible_ids.contains(id));
+
+    // Sort visible entities deterministically by (quantized distance asc, entity_id asc).
+    visible_entities.sort_by(|a, b| {
+        quantize_bp(sanitize_nonneg(a.distance_m))
+            .cmp(&quantize_bp(sanitize_nonneg(b.distance_m)))
+            .then_with(|| a.entity_id.cmp(&b.entity_id))
+    });
+
+    // 2. Collect alerting acoustic Heard events (Wave 214B), sorted deterministically.
+    let mut alerting_sounds: Vec<&Heard> = perception
+        .heard_events
+        .iter()
+        .filter(|h| h.alert_triggered)
+        .collect();
+    alerting_sounds.sort_by(|a, b| {
+        quantize_bp(b.perceived_db)
+            .cmp(&quantize_bp(a.perceived_db))
+            .then_with(|| a.event_id.cmp(&b.event_id))
+    });
+
+    let mut candidates: Vec<PlanCandidate> = Vec::new();
+    let mut rejected_trace: Vec<CausalTraceCandidate> = Vec::new();
+
+    // 3. Emergency Candidate A: Severed-limb retreat.
+    if !clamped_needs.limb_intact {
+        let injury_urg = clamped_needs.injury_retreat_urgency();
+        let raw_score = 1.20 + injury_urg * 0.25;
+        let target_id = find_nearest_visible_by_kind(&visible_entities, &["shelter", "safe_zone"])
+            .map(|e| e.entity_id.clone())
+            .unwrap_or_else(|| "safe_retreat_zone".to_string());
+        let mut evidence_ids = vec!["need:limb_severed".to_string()];
+        if target_id != "safe_retreat_zone" {
+            evidence_ids.push(format!("vis:{}", target_id));
+        }
+        candidates.push(PlanCandidate {
+            candidate_id: "emg:severed_limb_retreat".to_string(),
+            activity_id: "retreat".to_string(),
+            target_id,
+            quantized_score: quantize_bp(raw_score),
+            effective_score_q: quantize_bp(raw_score),
+            is_emergency: true,
+            interrupt_mask: INTERRUPT_INJURY,
+            reason: "severed_limb_retreat".to_string(),
+            evidence_ids,
+            until: tick.saturating_add(DEFAULT_EMERGENCY_UNTIL_TICKS),
+        });
+    }
+
+    // 4. Emergency Candidate B: Visible threat (strictly requires line_of_sight == true).
+    let mut top_visible_threat: Option<&VisibleEntity> = None;
+    for entity in &visible_entities {
+        if entity.kind == "threat" && entity.threat_level_01.is_finite() && entity.threat_level_01 > 0.0 {
+            let replace = match top_visible_threat {
+                None => true,
+                Some(prev) => {
+                    let q_new = quantize_bp(entity.threat_level_01);
+                    let q_prev = quantize_bp(prev.threat_level_01);
+                    q_new > q_prev || (q_new == q_prev && entity.entity_id < prev.entity_id)
+                }
+            };
+            if replace {
+                top_visible_threat = Some(entity);
+            }
+        }
+    }
+    if let Some(threat) = top_visible_threat {
+        let threat_level = threat.threat_level_01.clamp(0.0, 1.0);
+        let raw_score = 0.60 + threat_level * 0.60;
+        let activity_id = if !clamped_needs.limb_intact || threat_level >= 0.65 {
+            "retreat"
+        } else {
+            "warn"
+        };
+        candidates.push(PlanCandidate {
+            candidate_id: format!("emg:threat:{}", threat.entity_id),
+            activity_id: activity_id.to_string(),
+            target_id: threat.entity_id.clone(),
+            quantized_score: quantize_bp(raw_score),
+            effective_score_q: quantize_bp(raw_score),
+            is_emergency: true,
+            interrupt_mask: INTERRUPT_THREAT,
+            reason: "visible_threat_detected".to_string(),
+            evidence_ids: vec![format!("vis:{}", threat.entity_id)],
+            until: tick.saturating_add(DEFAULT_EMERGENCY_UNTIL_TICKS),
+        });
+    }
+
+    // 5. Emergency Candidate C: Acoustic Heard alert (Wave 214B).
+    if let Some(heard) = alerting_sounds.first() {
+        let db_norm = ((heard.perceived_db - 20.0).clamp(0.0, 80.0)) / 80.0;
+        let is_keen_prey = matches!(
+            actor.clade,
+            CreatureClade::Cervid
+                | CreatureClade::SmallMammal
+                | CreatureClade::Equine
+                | CreatureClade::BovidCaprine
+        );
+        let (activity_id, reason, raw_score) = if is_keen_prey {
+            // For deer ("deer"), ActionVocabulary::resolve_activity("deer", "investigate_sound", ...)
+            // maps to primitive "glance" on ActionChannel::Ear (ears perk up!).
+            (
+                "investigate_sound",
+                "acoustic_alert_ear_perk",
+                0.88 + db_norm * 0.22,
+            )
+        } else {
+            (
+                "alert",
+                "acoustic_alarm_interrupt",
+                0.85 + db_norm * 0.25,
+            )
+        };
+        let target_id = format!("sound:{}", heard.event_id);
+        candidates.push(PlanCandidate {
+            candidate_id: format!("emg:sound:{}", heard.event_id),
+            activity_id: activity_id.to_string(),
+            target_id: target_id.clone(),
+            quantized_score: quantize_bp(raw_score),
+            effective_score_q: quantize_bp(raw_score),
+            is_emergency: true,
+            interrupt_mask: INTERRUPT_ALARM,
+            reason: reason.to_string(),
+            evidence_ids: vec![target_id],
+            until: tick.saturating_add(DEFAULT_EMERGENCY_UNTIL_TICKS),
+        });
+    }
+
+    // 6. Emergency Candidate D: Frost-night warmth seeking.
+    let warmth_urg = clamped_needs.frost_night_warmth_urgency();
+    if clamped_needs.ambient_temp_c <= FROST_TEMP_THRESHOLD_C || warmth_urg >= 0.45 {
+        let raw_score = 0.55 + warmth_urg * 0.65;
+        let visible_heat =
+            find_nearest_visible_by_kind(&visible_entities, &["campfire", "heat_source", "hearth"]);
+        let target_id = visible_heat
+            .map(|e| e.entity_id.clone())
+            .unwrap_or_else(|| "nearest_hearth".to_string());
+        let mut evidence_ids = vec!["need:frost_warmth".to_string()];
+        if let Some(heat) = visible_heat {
+            evidence_ids.push(format!("vis:{}", heat.entity_id));
+        }
+        candidates.push(PlanCandidate {
+            candidate_id: format!("emg:warmth:{}", target_id),
+            activity_id: "shelter".to_string(),
+            target_id,
+            quantized_score: quantize_bp(raw_score),
+            effective_score_q: quantize_bp(raw_score),
+            is_emergency: true,
+            interrupt_mask: INTERRUPT_FROST,
+            reason: "frost_night_warmth_seeking".to_string(),
+            evidence_ids,
+            until: tick.saturating_add(DEFAULT_JOB_UNTIL_TICKS),
+        });
+    }
+
+    // 7. Daily Job Offers.
+    for offer in offers {
+        if offer.is_expired(tick) {
+            rejected_trace.push(CausalTraceCandidate {
+                candidate_id: format!("job:{}", offer.offer_id),
+                activity_id: offer.activity_id.clone(),
+                target_id: offer.target_id.clone(),
+                quantized_score: 0,
+                rejected_reason: Some("expired".to_string()),
+            });
+            continue;
+        }
+        if offer.required_limb_intact && !clamped_needs.limb_intact {
+            rejected_trace.push(CausalTraceCandidate {
+                candidate_id: format!("job:{}", offer.offer_id),
+                activity_id: offer.activity_id.clone(),
+                target_id: offer.target_id.clone(),
+                quantized_score: 0,
+                rejected_reason: Some("limb_not_intact".to_string()),
+            });
+            continue;
+        }
+        // Non-omniscience guard: an offer targeting an entity explicitly unseen in perception is rejected.
+        if unseen_ids.contains(offer.target_id.as_str()) {
+            rejected_trace.push(CausalTraceCandidate {
+                candidate_id: format!("job:{}", offer.offer_id),
+                activity_id: offer.activity_id.clone(),
+                target_id: offer.target_id.clone(),
+                quantized_score: 0,
+                rejected_reason: Some("target_not_in_line_of_sight".to_string()),
+            });
+            continue;
+        }
+
+        let need_boost = activity_need_boost(&offer.activity_id, &clamped_needs);
+        let raw_score = (offer.net_score() + need_boost).max(0.0);
+        let q_score = quantize_bp(raw_score);
+
+        let mut evidence_ids = vec![format!("offer:{}", offer.offer_id)];
+        if let Some(lease_id) = offer.port_lease_id {
+            evidence_ids.push(format!("lease:{}", lease_id));
+        }
+        if visible_ids.contains(offer.target_id.as_str()) {
+            evidence_ids.push(format!("vis:{}", offer.target_id));
+        }
+
+        let until = offer
+            .deadline_tick
+            .unwrap_or_else(|| tick.saturating_add(DEFAULT_JOB_UNTIL_TICKS));
+
+        candidates.push(PlanCandidate {
+            candidate_id: format!("job:{}", offer.offer_id),
+            activity_id: offer.activity_id.clone(),
+            target_id: offer.target_id.clone(),
+            quantized_score: q_score,
+            effective_score_q: q_score,
+            is_emergency: false,
+            interrupt_mask: offer.interrupt_mask,
+            reason: format!("job_offer:{}", offer.offer_id),
+            evidence_ids,
+            until,
+        });
+    }
+
+    // 8. Hysteresis continuity bonus for non-emergency incumbent activity.
+    let margin = actor.hysteresis_margin_q.max(0);
+    if let Some(ref current_act) = actor.current_activity_id {
+        for cand in &mut candidates {
+            if !cand.is_emergency && cand.activity_id == *current_act {
+                let target_matches = match &actor.current_target_id {
+                    Some(cur_target) => cur_target == &cand.target_id,
+                    None => true,
+                };
+                if target_matches {
+                    cand.effective_score_q = cand.quantized_score.saturating_add(margin);
+                }
+            }
+        }
+    }
+
+    // 9. Deterministic sort: effective quantized score desc, then stable candidate_id asc.
+    candidates.sort_by(|a, b| {
+        b.effective_score_q
+            .cmp(&a.effective_score_q)
+            .then_with(|| a.candidate_id.cmp(&b.candidate_id))
+    });
+
+    // 10. Select winner or deterministic fallback.
+    let winner = match candidates.first() {
+        Some(best) => best.clone(),
+        None => PlanCandidate {
+            candidate_id: "fallback:patrol".to_string(),
+            activity_id: "patrol".to_string(),
+            target_id: "self".to_string(),
+            quantized_score: 1_000,
+            effective_score_q: 1_000,
+            is_emergency: false,
+            interrupt_mask: 0,
+            reason: "idle_patrol_fallback".to_string(),
+            evidence_ids: vec!["fallback:patrol".to_string()],
+            until: tick.saturating_add(DEFAULT_JOB_UNTIL_TICKS),
+        },
+    };
+
+    // 11. Determine whether the active job is interrupted and its seat/food lease released.
+    let (interrupted_job, released_lease_id) = match &actor.active_job {
+        Some(active) => {
+            let same_offer = winner.candidate_id == format!("job:{}", active.offer_id);
+            let can_interrupt =
+                winner.is_emergency && (active.interrupt_mask & winner.interrupt_mask) != 0;
+            if !same_offer && can_interrupt {
+                (Some(active.offer_id.clone()), active.port_lease_id)
+            } else {
+                (None, None)
+            }
+        }
+        None => (None, None),
+    };
+
+    // 12. Resolve concrete 127-activity / 17-clade ActionCue via ActionVocabulary.
+    let cue_seed = tick ^ stable_str_hash(&actor.actor_id);
+    let action_cue =
+        ActionVocabulary::resolve_activity(&actor.family_id, &winner.activity_id, cue_seed);
+
+    let intent = PlannedIntent {
+        score: (winner.quantized_score as f64) / NEEDS_QUANT_SCALE,
+        quantized_score: winner.quantized_score,
+        reason: winner.reason.clone(),
+        target: winner.target_id.clone(),
+        until: winner.until,
+        activity_id: winner.activity_id.clone(),
+        action_cue,
+        clade: actor.clade,
+        evidence_ids: winner.evidence_ids.clone(),
+        interrupted_job: interrupted_job.clone(),
+        released_lease_id,
+    };
+
+    // 13. Zero-side-effect trace sink: strictly write-only AFTER intent is finalized.
+    if let Some(recorder) = trace_opt {
+        let mut trace_candidates: Vec<CausalTraceCandidate> =
+            Vec::with_capacity(candidates.len() + rejected_trace.len());
+        for c in &candidates {
+            trace_candidates.push(CausalTraceCandidate {
+                candidate_id: c.candidate_id.clone(),
+                activity_id: c.activity_id.clone(),
+                target_id: c.target_id.clone(),
+                quantized_score: c.quantized_score,
+                rejected_reason: None,
+            });
+        }
+        trace_candidates.extend(rejected_trace);
+
+        recorder.record_plan(
+            tick,
+            actor.actor_id.as_str(),
+            intent.activity_id.as_str(),
+            intent.target.as_str(),
+            intent.quantized_score,
+            intent.reason.as_str(),
+            intent.evidence_ids.clone(),
+            intent.interrupted_job.clone(),
+            trace_candidates,
+        );
+    }
+
+    intent
+}
+
+/// Executes [`plan`] and, if an active job in `interrupt_stack` is interrupted by
+/// the winning emergency intent, suspends it onto `interrupt_stack` and releases
+/// its contended seat/food port lease in `lease_table`.
+pub fn plan_with_interrupt_stack(
+    actor: &mut PlannerActor,
+    perception: &PerceptionSnapshot,
+    needs: &ActorNeeds,
+    offers: &[JobOffer],
+    interrupt_stack: &mut InterruptStack,
+    lease_table: &mut LeaseTable,
+    trace_opt: Option<&mut CausalTraceRecorder>,
+) -> PlannedIntent {
+    actor.active_job = interrupt_stack.active_job().cloned();
+    let intent = plan(actor, perception, needs, offers, trace_opt);
+
+    if intent.interrupted_job.is_some() {
+        let reason_mask = match intent.reason.as_str() {
+            "severed_limb_retreat" => INTERRUPT_INJURY,
+            "visible_threat_detected" => INTERRUPT_THREAT,
+            "frost_night_warmth_seeking" => INTERRUPT_FROST,
+            _ => INTERRUPT_ALARM,
+        };
+        let _ = interrupt_stack.interrupt_active(
+            &intent.reason,
+            reason_mask,
+            perception.tick,
+            Some(lease_table),
+        );
+        actor.active_job = interrupt_stack.active_job().cloned();
+    }
+
+    actor.current_activity_id = Some(intent.activity_id.clone());
+    actor.current_target_id = Some(intent.target.clone());
+    intent
+}
+
+fn find_nearest_visible_by_kind<'a>(
+    visible_sorted: &[&'a VisibleEntity],
+    kinds: &[&str],
+) -> Option<&'a VisibleEntity> {
+    visible_sorted
+        .iter()
+        .copied()
+        .find(|e| kinds.iter().any(|k| e.kind == *k))
+}
+
+fn activity_need_boost(activity_id: &str, needs: &ActorNeeds) -> f64 {
+    match activity_id {
+        "feed" | "forage" | "graze" | "browse" | "scavenge" | "contest_food" => {
+            needs.hunger_urgency() * 0.45
+        }
+        "rest" | "sleep" | "roost" | "dormant" => needs.fatigue_urgency() * 0.40,
+        "shelter" | "huddle" | "bask" => needs.frost_night_warmth_urgency() * 0.50,
+        "chat" | "greet" | "parley" | "offer_share" | "share_food" => {
+            needs.social_urgency() * 0.30
+        }
+        "investigate" | "inspect_bright" | "sniff" | "search" => {
+            needs.curiosity_urgency() * 0.25
+        }
+        _ => 0.0,
+    }
+}
+
+fn sanitize_nonneg(value: f64) -> f64 {
+    if value.is_finite() && value >= 0.0 {
+        value
+    } else {
+        0.0
+    }
+}
+
+fn stable_str_hash(input: &str) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in input.as_bytes() {
+        h ^= u64::from(*b);
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h
 }
