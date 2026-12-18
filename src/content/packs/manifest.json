@@ -2171,7 +2171,50 @@
         "neutral_mistfen_apothecary_coven",
         "neutral_clockwork_relic_expedition"
       ],
-      "enabled": false
+      "enabled": true
+    },
+    {
+      "packId": "pack_megacity_pilot_kit",
+      "domain": "buildings_civic",
+      "packVersion": "1.0.0",
+      "modulePath": "./buildings_civic/megacity_pilot_kit/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalComplexBase",
+        "ArchitecturalBuildingBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_hero_avatar_exemplars",
+      "domain": "fauna",
+      "packVersion": "1.0.0",
+      "modulePath": "./fauna/hero_avatar_exemplars/index.js",
+      "baseClassesUsed": [
+        "ArticulatedCreatureSculptBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
     }
   ]
 }

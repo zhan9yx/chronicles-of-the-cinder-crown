@@ -218,21 +218,26 @@ function makeSyntheticMigratedFloater() {
   };
 }
 
-test('disabled expansion pack gate, zero eager import meshes, no global proof slot, and AC2 export consumers', async () => {
+test('enabled expansion pack admission, disabled-pack rejection, zero eager import meshes, no global proof slot, and AC2 export consumers', async () => {
   const manifest = JSON.parse(readRepoFile('src/content/packs/manifest.json'));
   const mVal = validateManifest(manifest);
   assert.equal(mVal.ok, true, `manifest invalid: ${JSON.stringify(mVal.errors)}`);
   const rec = manifest.packs.find((p) => p.packId === TARGET_PACK_ID);
   assert.ok(rec, 'expansion pack must exist in manifest.json');
-  assert.equal(rec.enabled, false, 'expansion pack must remain disabled');
+  assert.equal(rec.enabled, true, 'expansion pack must be enabled after all blockers resolved');
 
   const registry = new PackRegistry();
   assert.equal(
     packSources(registry).some((r) => r.packId === TARGET_PACK_ID),
-    false,
-    'packSources() must exclude disabled expansion pack',
+    true,
+    'packSources() must include enabled expansion pack',
   );
-  const loader = new PackLoader({ registry });
+  // Preserve isolated disabled-pack rejection gate in PackLoader.
+  const disabledRegistry = new PackRegistry({
+    manifest: { ...manifest, packs: [{ ...rec, enabled: false }] },
+    baseUrl: pathToFileURL(path.join(PACKS_DIR, 'PackRegistry.js')).href,
+  });
+  const loader = new PackLoader({ registry: disabledRegistry });
   try {
     await assert.rejects(
       () => loader.loadPack(TARGET_PACK_ID),
@@ -258,24 +263,13 @@ test('disabled expansion pack gate, zero eager import meshes, no global proof sl
   assert.equal(meshCalls, 0);
   assert.equal(expMod.ENTRIES.length, 38);
 
-  // Confirm exact 10 expansion elite files still carry legacy handle.sockets array assignment.
+  // Confirm all 10 expansion elite files have removed legacy handle.sockets array assignment.
   const socketAssignFiles = fs
     .readdirSync(EXP_DIR)
     .filter((f) => f.startsWith('fam_') && f.endsWith('.js'))
     .filter((f) => /\bhandle\.sockets\s*=/.test(fs.readFileSync(path.join(EXP_DIR, f), 'utf8')))
     .sort();
-  assert.deepEqual(socketAssignFiles, [
-    'fam_boarfolk_elite.js',
-    'fam_ghost_elite.js',
-    'fam_goatman_elite.js',
-    'fam_harpy_elite.js',
-    'fam_ice_elemental_elite.js',
-    'fam_man_eating_plant_elite.js',
-    'fam_snow_leopard_elite.js',
-    'fam_treant_elite.js',
-    'fam_troll_elite.js',
-    'fam_werewolf_elite.js',
-  ]);
+  assert.deepEqual(socketAssignFiles, []);
 
   // expansionPackApproved remains default-false in WorldSystemBinding.js.
   const bindingSrc = readRepoFile('src/app/WorldSystemBinding.js');
@@ -341,12 +335,12 @@ test('real plant and floating-core samples plus migrated synthetic rigs align ac
   assert.equal(Object.keys(creatureVocabulary.entries).length, 86);
 
   // 2. Real cfam_ice_elemental_elite: 5th slot 'special' resolves and moves, preview exposes literal special (no pulse),
-  //    array sockets rejected without numeric '0', and v3-measure surfaces non-adjacent bone gaps instead of ['schema'].
+  //    legacy handle.sockets array removed, and v3-measure reports zero rig errors / zero P0 blockers.
   const hIce = iceEntry.buildVisual({ lodLevel: 0 });
   t.after(() => hIce.dispose());
   assert.deepEqual(hIce.clips, ['idle', 'walk', 'run', 'attack', 'special']);
   assert.equal(hIce.special, 'special');
-  assert.equal(Array.isArray(hIce.sockets), true);
+  assert.equal(Array.isArray(hIce.sockets), false);
   checkFamilyModel(families.byCard.ice_elemental, iceEntry, hIce);
 
   hIce.animate(0.35, 'idle');
@@ -368,24 +362,18 @@ test('real plant and floating-core samples plus migrated synthetic rigs align ac
   assert.equal(iceClone.update(0.4, 'special'), true);
   assert.deepEqual([iceRootNode.position.x, iceRootNode.position.y, iceRootNode.position.z], iceRootInit);
 
-  const iceLive = readSocketBindings({ sockets: hIce.sockets, disposed: false }, iceSkel.group);
-  assert.deepEqual(Object.keys(iceLive.live), []);
-  assert.equal(Object.hasOwn(iceLive.live, '0'), false);
-  assert.ok(iceLive.gaps.some((g) => g.reason === 'invalid_live_sockets'));
-  assert.equal(iceLive.gaps.some((g) => g.reason === 'detached_socket'), false);
-
   const iceRow = measure(iceEntry, TARGET_PACK_ID, true);
   assert.equal(iceRow.error, undefined);
-  assert.deepEqual(iceRow.rig.errors, ['gap:torso', 'gap:shard_L', 'gap:shard_R']);
-  assert.ok(iceRow.defects.some((d) => d.severity === 'P0_BLOCKER'));
+  assert.deepEqual(iceRow.rig.errors, []);
+  assert.equal(iceRow.defects.some((d) => d.severity === 'P0_BLOCKER'), false);
 
-  // 3. Real cfam_man_eating_plant_base: still serpentine_aquatic, strictly rejected by FamilyVisuals,
-  //    dead special clip, and v3-measure reports ['swim'].
+  // 3. Real cfam_man_eating_plant_base: migrated onto rooted serpentine, live special clip,
+  //    zero v3-measure rig errors, and clean FamilyVisuals mount.
   const hPlant = plantEntry.buildVisual({ lodLevel: 0 });
   t.after(() => hPlant.dispose());
-  assert.deepEqual(hPlant.clips, ['idle', 'walk', 'run', 'attack', 'swim']);
+  assert.deepEqual(hPlant.clips, ['idle', 'walk', 'run', 'attack', 'special']);
   const plantPreview = previewClips(hPlant);
-  assert.equal(plantPreview.primary[4].key, 'swim');
+  assert.equal(plantPreview.primary[4].key, 'special');
   const plantSpecDiff = Math.max(
     ...[0.1, 0.35, 0.65, 0.9].map((sec) => {
       hPlant.animate(sec, 'idle');
@@ -394,11 +382,11 @@ test('real plant and floating-core samples plus migrated synthetic rigs align ac
       return maxDiff(a, snapPose(hPlant));
     }),
   );
-  assert.ok(plantSpecDiff < 1e-6, 'unmigrated plant base special remains dead');
+  assert.ok(plantSpecDiff > 0.01, 'migrated plant base special must animate distinctly from idle');
   const plantRow = measure(plantEntry, TARGET_PACK_ID, true);
-  assert.deepEqual(plantRow.rig.errors, ['swim']);
+  assert.deepEqual(plantRow.rig.errors, []);
 
-  // FamilyVisuals strict mount check on both real samples.
+  // FamilyVisuals mount check on both migrated real samples + synthetic locomotor-mismatch rejection.
   const channels = new SpecialMaterialChannels();
   t.after(() => channels.dispose());
   const visuals = new FamilyVisuals({
@@ -411,11 +399,47 @@ test('real plant and floating-core samples plus migrated synthetic rigs align ac
   });
   const plantSpec = families.byCard.man_eating_plant;
   const plantTier = plantSpec.family.lookTable.tiers.find((row) => row && row.model === 'base').tier;
+  const mountedPlant = visuals.mount(
+    plantSpec,
+    appearance('ac2_plant', plantSpec.speciesId, plantSpec.biomes[0], plantTier, '00000001', []),
+    0,
+  );
+  try {
+    assert.equal(mountedPlant.animate(0.3, 'special'), true);
+  } finally {
+    mountedPlant.dispose();
+  }
+
+  // Synthetic mismatched locomotor fixture remains strictly rejected by FamilyVisuals.mount.
+  const badPlantEntry = {
+    ...plantEntry,
+    motionFit: undefined,
+    buildVisual: (ctx = {}) => {
+      const { motionFit: _ignored, ...cleanCtx } = ctx;
+      const r = rig(plantEntry.id, 0.05, 'serpentine_aquatic', cleanCtx, {
+        motionProfile: { ...plantEntry.motionProfile, archetype: 'aquatic' },
+        availableActions: plantEntry.availableActions,
+      });
+      r.bone('root', null, [0, 0, 0]);
+      r.bone('pelvis', 'root', [0, 0, 0], [2, 2, 2], [0, 0, 0], solidBox(0x3b6e3b));
+      r.bone('segment_0', 'pelvis', [0, 2, 0], [2, 2, 2], [0, 0, 0], solidBox(0x478047));
+      r.bone('segment_1', 'segment_0', [0, 4, 0], [2, 2, 2], [0, 0, 0], solidBox(0x529252));
+      r.bone('segment_2', 'segment_1', [0, 6, 0], [2, 2, 2], [0, 0, 0], solidBox(0x5ea45e));
+      r.bone('segment_3', 'segment_2', [0, 8, 0], [2, 2, 2], [0, 0, 0], solidBox(0x6ab66a));
+      r.bone('head', 'segment_3', [0, 10, 0], [2, 2, 2], [0, 0, 0], solidBox(0x9a3d52));
+      return r.complete();
+    },
+  };
+  const badVisuals = new FamilyVisuals({
+    resolveEntry: () => badPlantEntry,
+    channels,
+    bodyBindings: compiledBindings,
+  });
   assert.throws(
     () =>
-      visuals.mount(
+      badVisuals.mount(
         plantSpec,
-        appearance('ac2_plant', plantSpec.speciesId, plantSpec.biomes[0], plantTier, '00000001', []),
+        appearance('ac2_plant_bad', plantSpec.speciesId, plantSpec.biomes[0], plantTier, '00000001', []),
         0,
       ),
     /locomotor mismatch/,
@@ -429,7 +453,7 @@ test('real plant and floating-core samples plus migrated synthetic rigs align ac
     0,
   );
   try {
-    assert.ok(mountedIce.gaps.some((g) => g.reason === 'invalid_live_sockets'));
+    assert.equal(mountedIce.gaps.some((g) => g.reason === 'invalid_live_sockets'), false);
     assert.equal(mountedIce.gaps.some((g) => g.reason === 'detached_socket'), false);
     assert.equal(
       mountedIce.gaps.some((g) => typeof g.target === 'string' && /^\d+$/.test(g.target)),
@@ -569,15 +593,18 @@ test('socket bindings, appendage chain sets, legacy wrapper proofs, and boarfolk
   assert.ok(maxDiff(snapPose(hBoar), safePose) < 1e-12, 'unplanted_foot revert must restore safe base pose');
   assertRootLocked(hBoar, boarRoot, 'boar_revert');
 
-  // 3. Real boarfolk elite array sockets emit invalid_live_sockets without numeric targets.
+  // 3. Real boarfolk elite has removed legacy array sockets; synthetic array-socket fixture still rejected below.
   const hBoarE = boarElite.buildVisual({ lodLevel: 0 });
   t.after(() => hBoarE.dispose());
-  assert.equal(Array.isArray(hBoarE.sockets), true);
+  assert.equal(Array.isArray(hBoarE.sockets), false);
   const eliteRoot = new THREE.Group();
-  const eliteRes = readSocketBindings({ sockets: hBoarE.sockets, disposed: false }, eliteRoot);
-  assert.deepEqual(Object.keys(eliteRes.live), []);
-  assert.ok(eliteRes.gaps.some((g) => g.reason === 'invalid_live_sockets'));
-  assert.equal(eliteRes.gaps.some((g) => typeof g.target === 'string' && /^\d+$/.test(g.target)), false);
+  const synthEliteRes = readSocketBindings(
+    { sockets: [{ socketId: 'hand.R', parentBoneId: 'arm_R_lower' }], disposed: false },
+    eliteRoot,
+  );
+  assert.deepEqual(Object.keys(synthEliteRes.live), []);
+  assert.ok(synthEliteRes.gaps.some((g) => g.reason === 'invalid_live_sockets'));
+  assert.equal(synthEliteRes.gaps.some((g) => typeof g.target === 'string' && /^\d+$/.test(g.target)), false);
 
   // 4. SocketBindings strict container/accessor/key/detachment matrix.
   const sceneRoot = new THREE.Group();

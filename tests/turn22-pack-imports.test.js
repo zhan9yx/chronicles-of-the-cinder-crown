@@ -897,10 +897,16 @@ test('real repository pack smoke checks and text formatter hygiene', () => {
     assert.equal(xRes.counts.load, 0);
   }
 
-  // Disabled real expansion pack stays rejected (exact enabled-only selection).
-  const disRes = inspectPackImports('pack_fauna_creature_families_expansion');
-  assert.equal(disRes.ok, false);
-  assert.equal(disRes.reason, 'unknown_or_disabled_pack');
+  // Enabled real expansion pack passes cold three-phase check with zero eager meshes; unknown packs stay rejected.
+  const expRes = inspectPackImports('pack_fauna_creature_families_expansion');
+  assert.equal(expRes.ok, true);
+  assert.equal(expRes.isolated, true);
+  assert.equal(expRes.cold, true);
+  assert.equal(expRes.probeRestored, true);
+  assert.deepEqual(expRes.counts, { import: 0, register: 0, load: 0, total: 0 });
+  const unknownRealRes = inspectPackImports('pack_nonexistent_disabled_probe');
+  assert.equal(unknownRealRes.ok, false);
+  assert.equal(unknownRealRes.reason, 'unknown_or_disabled_pack');
 
   // Formatter output contains no spaced middle-dot or emoji.
   const text = formatPackImportsReport(yBody);

@@ -76,15 +76,7 @@ const EXPECTED_EXPORTS = Object.freeze([
   'pack',
 ]);
 
-const LOCOMOTOR_MISMATCH_BLOCKERS = Object.freeze([
-  'cfam_fire_elemental_base',
-  'cfam_ghost_base',
-  'cfam_harpy_base',
-  'cfam_ice_elemental_base',
-  'cfam_man_eating_plant_base',
-  'cfam_man_eating_plant_elite',
-]);
-
+// Retained for the isolated legacy failure fixture in the final test below.
 const ARRAY_SOCKET_ELITES = Object.freeze([
   'cfam_boarfolk_elite',
   'cfam_ghost_elite',
@@ -96,36 +88,6 @@ const ARRAY_SOCKET_ELITES = Object.freeze([
   'cfam_treant_elite',
   'cfam_troll_elite',
   'cfam_werewolf_elite',
-]);
-
-const PSEUDO_SOCKET_MODELS = Object.freeze([
-  'cfam_harpy_base',
-  'cfam_man_eating_plant_base',
-  'cfam_man_eating_plant_elite',
-  'cfam_snow_leopard_base',
-]);
-
-const CLEAN_MEASURE_IDS = Object.freeze([
-  'cfam_antfolk_elite',
-  'cfam_bandit_elite',
-  'cfam_dragonkin_elite',
-  'cfam_dryad_elite',
-  'cfam_fire_elemental_elite',
-  'cfam_ghoul_elite',
-  'cfam_giant_rat_elite',
-  'cfam_griffin_elite',
-  'cfam_vampire_elite',
-]);
-
-const EXPOSED_CONDYLE_COUNTS = Object.freeze({
-  cfam_ghost_base: 7,
-  cfam_man_eating_plant_base: 66,
-  cfam_troll_base: 28,
-});
-
-const DRAW_CALL_BLOAT_P0_IDS = Object.freeze([
-  'cfam_ghost_elite',
-  'cfam_harpy_elite',
 ]);
 
 function countMeshesDuring(fn) {
@@ -284,23 +246,33 @@ test('zero top-level mesh building, frozen export surface, static hygiene, and d
   }
 });
 
-test('manifest stays honestly disabled while in-memory enabled override supports lazy load, dedupe, and disposal', async () => {
+test('manifest enables expansion pack while isolated disabled override rejects PACK_DISABLED and live registry supports lazy load, dedupe, and disposal', async () => {
   const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'));
   const mVal = validateManifest(manifest);
   assert.equal(mVal.ok, true, `manifest invalid: ${JSON.stringify(mVal.errors)}`);
   const rec = manifest.packs.find((p) => p.packId === TARGET_PACK_ID);
   assert.ok(rec, 'expansion pack must be registered in manifest.json');
-  assert.equal(rec.enabled, false, 'expansion pack must stay disabled until all out-of-lock blockers are resolved');
+  assert.equal(rec.enabled, true, 'expansion pack must be enabled after resolving all admission blockers');
   assert.equal(rec.domain, pack.domain);
   assert.equal(rec.modulePath, './fauna/creature_families_expansion/index.js');
 
   const defaultRegistry = new PackRegistry();
   assert.equal(
     packSources(defaultRegistry).some((r) => r.packId === TARGET_PACK_ID),
-    false,
-    'packSources() must exclude disabled expansion pack'
+    true,
+    'packSources() must include enabled expansion pack'
   );
-  const disabledLoader = new PackLoader({ registry: defaultRegistry });
+
+  const disabledRegistry = new PackRegistry({
+    manifest: { ...manifest, packs: [{ ...rec, enabled: false }] },
+    baseUrl: pathToFileURL(path.join(PACKS_DIR, 'PackRegistry.js')).href,
+  });
+  assert.equal(
+    packSources(disabledRegistry).some((r) => r.packId === TARGET_PACK_ID),
+    false,
+    'packSources() must exclude disabled pack overrides'
+  );
+  const disabledLoader = new PackLoader({ registry: disabledRegistry });
   try {
     await assert.rejects(
       () => disabledLoader.loadPack(TARGET_PACK_ID),
@@ -310,11 +282,7 @@ test('manifest stays honestly disabled while in-memory enabled override supports
     disabledLoader.dispose();
   }
 
-  const overrideRegistry = new PackRegistry({
-    manifest: { ...manifest, packs: [{ ...rec, enabled: true }] },
-    baseUrl: pathToFileURL(path.join(PACKS_DIR, 'PackRegistry.js')).href,
-  });
-  const loader = new PackLoader({ registry: overrideRegistry });
+  const loader = new PackLoader({ registry: defaultRegistry });
   try {
     const { value: pair, count: loadMeshes } = await countMeshesDuring(() =>
       Promise.all([loader.loadPack(TARGET_PACK_ID), loader.loadPack(TARGET_PACK_ID)])
@@ -658,51 +626,61 @@ test('all 38 entries pass dual-LOD build, checkFamilyModel, bindMotion root inva
   assert.equal(totalLookBuilds, 920, 'all 460 reachable looks must build and dispose at both LOD0 and LOD1');
 });
 
-test('zero-build catalog delta confirms zero ID/recipeId collisions and exact 104->105 / 2697->2735 / 34->72 / 337->375 counts', async () => {
+test('zero-build catalog delta confirms zero ID/recipeId collisions and live 107-pack / 2759-asset / 72-family / 375-creature totals', async () => {
   const records = packSources();
-  assert.equal(records.length, 104);
+  assert.equal(records.length, 107);
+  assert.equal(records.some((r) => r.packId === TARGET_PACK_ID), true);
   const descriptors = [];
   for (const rec of records) {
     descriptors.push(await readDescriptor(rec));
   }
-  const baseIds = new Set();
-  const baseRecipes = new Set();
-  const baseRows = [];
-  let baseFamilyModels = 0;
-  for (const desc of descriptors) {
+  const otherDescriptors = descriptors.filter((d) => d.packId !== TARGET_PACK_ID);
+  assert.equal(otherDescriptors.length, 106);
+
+  const otherIds = new Set();
+  const otherRecipes = new Set();
+  const otherRows = [];
+  let otherFamilyModels = 0;
+  for (const desc of otherDescriptors) {
     for (const entry of desc.entries) {
-      baseIds.add(entry.id);
-      if (entry.iconRecipe?.recipeId) baseRecipes.add(entry.iconRecipe.recipeId);
-      if (entry.creatureFamily !== undefined) baseFamilyModels += 1;
-      baseRows.push(probeEntry(desc.packId, entry));
+      otherIds.add(entry.id);
+      if (entry.iconRecipe?.recipeId) otherRecipes.add(entry.iconRecipe.recipeId);
+      if (entry.creatureFamily !== undefined) otherFamilyModels += 1;
+      otherRows.push(probeEntry(desc.packId, entry));
     }
   }
-  const baseAudit = auditCatalog(baseRows, { requireFit: false });
-  assert.equal(baseAudit.summary.packs, 104);
-  assert.equal(baseAudit.summary.assets, 2697);
-  assert.equal(baseAudit.summary.creatures, 337);
-  assert.equal(baseFamilyModels, 34);
+  const otherAudit = auditCatalog(otherRows, { requireFit: false });
+  assert.equal(otherAudit.summary.packs, 106);
+  assert.equal(otherAudit.summary.assets, 2721);
+  assert.equal(otherAudit.summary.creatures, 337);
+  assert.equal(otherFamilyModels, 34);
 
   const collisions = ENTRIES.filter(
-    (e) => baseIds.has(e.id) || (e.iconRecipe?.recipeId && baseRecipes.has(e.iconRecipe.recipeId))
+    (e) => otherIds.has(e.id) || (e.iconRecipe?.recipeId && otherRecipes.has(e.iconRecipe.recipeId))
   ).map((e) => e.id);
   assert.deepEqual(collisions, []);
 
-  const routes = compileAssetRoutes([...descriptors, pack]);
-  assert.equal(routes.all.length, 2735);
-  assert.equal(routes.select('world').length, 2585);
+  const routes = compileAssetRoutes(descriptors);
+  assert.equal(routes.all.length, 2759);
+  assert.equal(routes.select('world').length, 2609);
 
-  const withExpAudit = auditCatalog(
-    [...baseRows, ...ENTRIES.map((e) => probeEntry(TARGET_PACK_ID, e))],
+  const allFamilyModels = descriptors.reduce(
+    (n, desc) => n + desc.entries.filter((e) => e.creatureFamily !== undefined).length,
+    0
+  );
+  assert.equal(allFamilyModels, 72);
+
+  const liveAudit = auditCatalog(
+    [...otherRows, ...ENTRIES.map((e) => probeEntry(TARGET_PACK_ID, e))],
     { requireFit: false }
   );
-  assert.equal(withExpAudit.summary.packs, 105);
-  assert.equal(withExpAudit.summary.assets, 2735);
-  assert.equal(withExpAudit.summary.creatures, 375);
-  assert.equal(withExpAudit.summary.unmatchedPorts, baseAudit.summary.unmatchedPorts);
+  assert.equal(liveAudit.summary.packs, 107);
+  assert.equal(liveAudit.summary.assets, 2759);
+  assert.equal(liveAudit.summary.creatures, 375);
+  assert.equal(liveAudit.summary.unmatchedPorts, otherAudit.summary.unmatchedPorts);
 });
 
-test('honest admission gate records all out-of-lock blockers and blocks enabling until resolved', () => {
+test('live admission gate confirms all 38 expansion models pass mount, socket, action, oral, and measure checks with zero blockers', () => {
   const channels = new SpecialMaterialChannels();
   const compiledBindings = compileBodyBindings(familyBindings);
   const visuals = new FamilyVisuals({
@@ -757,23 +735,6 @@ test('honest admission gate records all out-of-lock blockers and blocks enabling
         }
         if (Array.isArray(h.sockets)) {
           arraySocketIds.push(entry.id);
-          const probeRoot = new THREE.Group();
-          const liveCheck = readSocketBindings({ sockets: h.sockets, disposed: false }, probeRoot);
-          assert.deepEqual(Object.keys(liveCheck.live), [], `${entry.id} array sockets must not yield live sockets`);
-          assert.ok(
-            liveCheck.gaps.some((g) => g.reason === 'invalid_live_sockets'),
-            `${entry.id} array sockets must emit invalid_live_sockets`
-          );
-          assert.equal(
-            liveCheck.gaps.some((g) => g.reason === 'detached_socket'),
-            false,
-            `${entry.id} array sockets must not emit detached_socket`
-          );
-          assert.equal(
-            liveCheck.gaps.some((g) => typeof g.target === 'string' && /^\d+$/.test(g.target)),
-            false,
-            `${entry.id} array sockets must not synthesize numeric socket targets`
-          );
         }
         const resolved = compiledBindings.resolve({ entry, nodes: h.joints, lodStep: h.lodStep ?? 1 });
         if ((resolved.gaps ?? []).some((g) => g.reason === 'pseudo_socket_parent')) {
@@ -796,23 +757,25 @@ test('honest admission gate records all out-of-lock blockers and blocks enabling
       }
     }
 
-    // AC2 (WP-22B/N): handle.sockets array on elite is rejected as invalid_live_sockets
-    // without synthesizing numeric socket IDs ('0'..'3') or misreporting detached_socket.
+    // Equipped boarfolk elite now mounts cleanly without invalid_live_sockets or detached_socket
     const boarSpec = families.byCard.boarfolk;
     const equippedApp = appearance('adm_boar_eq', 'boarfolk', boarSpec.biomes[0], 3, '00000001', ['iron_sword']);
     const mountedEq = visuals.mount(boarSpec, equippedApp, 0);
     try {
-      const invalidLive = mountedEq.gaps.filter((g) => g.reason === 'invalid_live_sockets');
-      assert.ok(invalidLive.length >= 1, 'elite handle.sockets array must emit invalid_live_sockets');
+      assert.equal(
+        mountedEq.gaps.some((g) => g.reason === 'invalid_live_sockets'),
+        false,
+        'migrated elite live sockets must not emit invalid_live_sockets'
+      );
       assert.equal(
         mountedEq.gaps.some((g) => g.reason === 'detached_socket'),
         false,
-        'elite handle.sockets array must not emit detached_socket'
+        'migrated elite live sockets must not emit detached_socket'
       );
       assert.equal(
         mountedEq.gaps.some((g) => typeof g.target === 'string' && /^\d+$/.test(g.target)),
         false,
-        'elite handle.sockets array must not synthesize numeric socket targets'
+        'migrated elite live sockets must not synthesize numeric socket targets'
       );
     } finally {
       mountedEq.dispose();
@@ -821,24 +784,17 @@ test('honest admission gate records all out-of-lock blockers and blocks enabling
     channels.dispose();
   }
 
-  assert.deepEqual(
-    [...new Set(mountFailures.map((f) => f.id))].sort(),
-    [...LOCOMOTOR_MISMATCH_BLOCKERS].sort()
-  );
-  assert.equal(mountFailures.length, 12, 'all 6 locomotor mismatches fail at both LOD0 and LOD1');
+  assert.deepEqual(mountFailures, [], 'all 38 expansion entries must mount cleanly at LOD0 and LOD1');
   assert.deepEqual(
     invalidClipSlots,
     [],
-    'all 38 expansion entries now expose 5 defined string clip slots; any new failure is a regression'
+    'all 38 expansion entries must expose 5 defined string clip slots'
   );
   assert.deepEqual(iceEliteClips, ['idle', 'walk', 'run', 'attack', 'special']);
-  assert.deepEqual(arraySocketIds.sort(), [...ARRAY_SOCKET_ELITES].sort());
-  assert.deepEqual(
-    [...mountedInvalidLiveSocketIds].sort(),
-    ARRAY_SOCKET_ELITES.filter((id) => !LOCOMOTOR_MISMATCH_BLOCKERS.includes(id)).sort()
-  );
-  assert.deepEqual(pseudoSocketIds.sort(), [...PSEUDO_SOCKET_MODELS].sort());
-  assert.deepEqual(deadSpecialClips, ['cfam_man_eating_plant_base']);
+  assert.deepEqual(arraySocketIds, [], 'all expansion elites must expose live Map/dict sockets, not descriptor arrays');
+  assert.deepEqual([...mountedInvalidLiveSocketIds], []);
+  assert.deepEqual(pseudoSocketIds, [], 'zero expansion models may depend on pseudo_socket_parent');
+  assert.deepEqual(deadSpecialClips, [], 'every expansion model declaring special must animate distinctly from idle');
 
   const measureP0Entries = [];
   const cleanEntries = [];
@@ -861,37 +817,30 @@ test('honest admission gate records all out-of-lock blockers and blocks enabling
     if ((row.rig?.errors?.length ?? 0) > 0) rigErrorMap[entry.id] = row.rig.errors;
   }
 
-  assert.deepEqual(cleanEntries.sort(), [...CLEAN_MEASURE_IDS].sort());
-  assert.equal(measureP0Entries.length, 29);
-  assert.deepEqual(
-    measureP0Entries.sort(),
-    EXPECTED_IDS.filter((id) => !CLEAN_MEASURE_IDS.includes(id)).sort(),
-    'any new P0 entry or unexpected failure drift must fail admission'
-  );
-  assert.equal(oralIssueIds.length, 20);
-  assert.deepEqual(exposedCondyle, EXPOSED_CONDYLE_COUNTS);
-  assert.deepEqual(drawCallBloatP0.sort(), [...DRAW_CALL_BLOAT_P0_IDS].sort());
-  // Turn 22 (WP-22A) registered floating_ethereal, so cfam_ice_elemental_elite no longer
-  // early-returns ['schema'] (migrated to the isolated failure fixture test below).
-  // Full measure now surfaces its non-adjacent floating bone gaps.
-  assert.equal(rigErrorMap.cfam_ice_elemental_elite?.includes('schema') ?? false, false);
-  assert.deepEqual(rigErrorMap.cfam_ice_elemental_elite, ['gap:torso', 'gap:shard_L', 'gap:shard_R']);
-  assert.deepEqual(rigErrorMap.cfam_fire_elemental_base, ['count']);
-  assert.deepEqual(rigErrorMap.cfam_ice_elemental_base, ['count']);
-  assert.deepEqual(rigErrorMap.cfam_man_eating_plant_base, ['swim']);
+  assert.deepEqual(cleanEntries.sort(), [...EXPECTED_IDS].sort(), 'all 38 expansion entries must be defect-free');
+  assert.deepEqual(measureP0Entries, [], 'zero P0 blockers allowed on enabled expansion pack');
+  assert.deepEqual(oralIssueIds, [], 'zero oral integrity issues allowed on enabled expansion pack');
+  assert.deepEqual(exposedCondyle, {});
+  assert.deepEqual(drawCallBloatP0, []);
+  assert.deepEqual(rigErrorMap, {});
 
-  // Confirm pre-existing WP-21O core-pack action gaps remain observable (not masked)
-  for (const [id, missingAction] of [
+  // Core-pack slime & skeleton action gaps are now fixed; synthetic missing-action copies must still throw
+  for (const [id, requiredAction] of [
     ['cfam_slime_mire_gel', 'graze'],
     ['cfam_skeleton_crypt_warden', 'attack_charge'],
   ]) {
     const coreEntry = corePack.entries.find((e) => e.id === id);
     const coreSpec = families.byCard[coreEntry.creatureFamily.id];
-    assert.ok(coreSpec.availableActions.includes(missingAction));
-    assert.equal(coreEntry.availableActions.includes(missingAction), false);
+    assert.ok(coreSpec.availableActions.includes(requiredAction));
+    assert.equal(coreEntry.availableActions.includes(requiredAction), true);
     const ch = coreEntry.buildVisual({ lodLevel: 0 });
     try {
-      assert.throws(() => checkFamilyModel(coreSpec, coreEntry, ch), TypeError);
+      assert.doesNotThrow(() => checkFamilyModel(coreSpec, coreEntry, ch));
+      const syntheticMissing = {
+        ...coreEntry,
+        availableActions: coreEntry.availableActions.filter((a) => a !== requiredAction),
+      };
+      assert.throws(() => checkFamilyModel(coreSpec, syntheticMissing, ch), TypeError);
     } finally {
       ch.dispose();
     }
@@ -912,31 +861,8 @@ test('honest admission gate records all out-of-lock blockers and blocks enabling
     measureP0Entries,
     catalogCollisions: [],
   });
-  assert.equal(realVerdict.admitted, false);
-  assert.deepEqual(realVerdict.blockers, [
-    'family_visuals_mount:12',
-    'invalid_live_sockets:10',
-    'dead_special_clips:1',
-    'measure_p0_entries:29',
-  ]);
-
-  const syntheticClean = evaluateExpansionAdmission({
-    descriptorErrors: 0,
-    staticErrors: 0,
-    missingLooks: 0,
-    coverageGaps: 0,
-    checkFamilyModelFailures: [],
-    lookBuildFailures: [],
-    reversedOralCalls: [],
-    mountFailures: [],
-    invalidClipSlots: [],
-    invalidLiveSocketIds: [],
-    deadSpecialClips: [],
-    measureP0Entries: [],
-    catalogCollisions: [],
-  });
-  assert.equal(syntheticClean.admitted, true);
-  assert.deepEqual(syntheticClean.blockers, []);
+  assert.equal(realVerdict.admitted, true);
+  assert.deepEqual(realVerdict.blockers, []);
 });
 
 test('isolated failure fixtures preserve legacy schema, undefined 5th slot, array socket, detached socket, and admission-gate rejections', () => {

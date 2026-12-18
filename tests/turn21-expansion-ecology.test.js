@@ -118,7 +118,7 @@ function makeWildRoster(key, actorIds = [key], patch = {}) {
   };
 }
 
-test('export budget stays minimal, expansion pack stays disabled, and production AI never imports packs', () => {
+test('export budget stays minimal, expansion pack is enabled, and production AI never imports packs', () => {
   assert.deepEqual(Object.keys(expansionModule).sort(), ['buildExpansionFamilies', 'expansionDefinitions']);
   assert.deepEqual(Object.keys(catalogModule).sort(), ['compileFamilies', 'families']);
   assert.deepEqual(Object.keys(wildPopModule).sort(), ['WildPopulation']);
@@ -128,7 +128,7 @@ test('export budget stays minimal, expansion pack stays disabled, and production
   );
   const entry = manifest.packs.find((row) => row.packId === 'pack_fauna_creature_families_expansion');
   assert.ok(entry);
-  assert.equal(entry.enabled, false);
+  assert.equal(entry.enabled, true);
 
   const source = fs.readFileSync(path.join(REPO_ROOT, 'src/ai/ecology/families/ExpansionFamilies.js'), 'utf8');
   assert.equal(/content\/packs/.test(source), false);

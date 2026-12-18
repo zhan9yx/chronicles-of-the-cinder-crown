@@ -504,6 +504,8 @@ const PACK_DISPLAY_NAMES = Object.freeze({
   pack_fauna_creature_families_hostiles: '敌对生物族群',
   pack_fauna_creature_families_wildlife: '野生生物族群',
   pack_fauna_creature_families_expansion: '扩展生物族群',
+  pack_megacity_pilot_kit: '海港水力巨城模块套件',
+  pack_hero_avatar_exemplars: '英雄人形精雕样板',
 });
 
 function hasOwn(obj, key) {

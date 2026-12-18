@@ -257,7 +257,7 @@ function withNoRandom(fn) {
   }
 }
 
-test('export budget, counts, aliases, and disabled expansion manifest are preserved', () => {
+test('export budget, counts, aliases, and enabled expansion manifest are preserved', () => {
   assert.deepEqual(Object.keys(rigMod).sort(), ['profiles', 'rig']);
   assert.deepEqual(Object.keys(dnaMod).sort(), ['locomotors', 'motionDNA', 'phaseFor']);
   assert.deepEqual(Object.keys(actionsMod).sort(), [
@@ -315,7 +315,7 @@ test('export budget, counts, aliases, and disabled expansion manifest are preser
   const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'));
   const expPack = manifest.packs.find((p) => p.packId === 'pack_fauna_creature_families_expansion');
   assert.ok(expPack);
-  assert.equal(expPack.enabled, false);
+  assert.equal(expPack.enabled, true);
 });
 
 test('serpentine shares sampling across handle and two clones with segmented coil-unfurl special and no swim grant', (t) => {
@@ -791,7 +791,7 @@ test('strict rejection for missing bones, broken chains, fake bones, empty fifth
   }
 });
 
-test('legacy fish and slime stay intact, existing 6 mismatched expansion models remain rejected, and ice elite gets special slot', (t) => {
+test('legacy fish and slime stay intact, migrated 6 expansion models mount cleanly while synthetic mismatch stays rejected, and ice elite gets special slot', (t) => {
   // Legacy serpentine_aquatic fish keeps swim slot and tail undulation.
   const fish = makeFishRig('legacy_fish');
   // Legacy 2-bone slime_elemental keeps pulse slot and remains buildable.
@@ -817,10 +817,10 @@ test('legacy fish and slime stay intact, existing 6 mismatched expansion models 
   assert.deepEqual(slime.clips, ['idle', 'walk', 'run', 'attack', 'pulse']);
   assert.equal(slime.canPlay('pulse'), true);
 
-  // Existing 6 mismatched expansion models remain strictly rejected by FamilyVisuals.mount.
+  // The 6 previously mismatched expansion models have migrated onto matching rig profiles and mount cleanly.
   const channels = new SpecialMaterialChannels();
   const compiled = compileBodyBindings(familyBindings);
-  const mismatchedMods = [
+  const migratedMods = [
     fireBaseMod,
     ghostBaseMod,
     harpyBaseMod,
@@ -828,7 +828,7 @@ test('legacy fish and slime stay intact, existing 6 mismatched expansion models 
     plantBaseMod,
     plantEliteMod,
   ];
-  const entries = mismatchedMods.map((m) => m.ASSET_ENTRY);
+  const entries = migratedMods.map((m) => m.ASSET_ENTRY);
   const visuals = new FamilyVisuals({
     resolveEntry: (look) => entries.find(
       (e) => e.creatureFamily.id === look.familyId && e.creatureFamily.ranks.includes(look.rank)
@@ -842,12 +842,39 @@ test('legacy fish and slime stay intact, existing 6 mismatched expansion models 
     const side = entry.id.endsWith('_base') ? 'base' : 'elite';
     const slot = spec.family.lookTable.tiers.find((row) => row && row.model === side);
     const app = appearance(`t22_${entry.id}`, spec.speciesId, spec.biomes[0], slot.tier, '00000001', []);
-    assert.throws(
-      () => visuals.mount(spec, app, 0),
-      /Creature rig locomotor mismatch/,
-      `expected ${entry.id} to remain rejected`
-    );
+    const mounted = visuals.mount(spec, app, 0);
+    try {
+      assert.equal(mounted.animate(0.25, 'idle'), true, `expected migrated ${entry.id} to mount and animate`);
+    } finally {
+      mounted.dispose();
+    }
   }
+
+  // Synthetic mismatched locomotor fixture remains strictly rejected by FamilyVisuals.mount.
+  const plantSpec = families.byCard.man_eating_plant;
+  const mismatchedPlantEntry = {
+    ...plantBaseMod.ASSET_ENTRY,
+    motionFit: undefined,
+    buildVisual: (ctx = {}) => {
+      const { motionFit: _ignored, ...cleanCtx } = ctx;
+      return makeFishRig(plantBaseMod.ASSET_ENTRY.id, cleanCtx, {
+        motionProfile: { ...plantBaseMod.ASSET_ENTRY.motionProfile, archetype: 'aquatic' },
+        availableActions: plantBaseMod.ASSET_ENTRY.availableActions,
+      });
+    },
+  };
+  const badVisuals = new FamilyVisuals({
+    resolveEntry: () => mismatchedPlantEntry,
+    channels,
+    bodyBindings: compiled,
+  });
+  const plantSlot = plantSpec.family.lookTable.tiers.find((row) => row && row.model === 'base');
+  const plantApp = appearance('t22_mismatch_fixture', plantSpec.speciesId, plantSpec.biomes[0], plantSlot.tier, '00000001', []);
+  assert.throws(
+    () => badVisuals.mount(plantSpec, plantApp, 0),
+    /Creature rig locomotor mismatch/,
+    'synthetic locomotor mismatch must remain rejected'
+  );
 
   // Real ice elemental elite now resolves fifth slot `special` (not undefined or pulse).
   const iceEntry = iceEliteMod.ASSET_ENTRY;
@@ -860,18 +887,26 @@ test('legacy fish and slime stay intact, existing 6 mismatched expansion models 
   const iceTiming = previewTiming(iceHandle, 'special', 0.4);
   assert.notEqual(iceTiming.ok, false);
 
-  const iceCoreRx = [];
-  const iceShardLRx = [];
+  const icePelvisDy = [];
+  const iceShardLRz = [];
+  const iceShardRRz = [];
   for (let i = 0; i < 16; i += 1) {
     const sec = 0.05 + i * 0.1;
     iceHandle.animate(sec, 'special');
-    iceCoreRx.push(iceHandle.joints.pelvis.rotation.x);
-    iceShardLRx.push(iceHandle.joints.shard_L.rotation.x);
+    icePelvisDy.push(iceHandle.joints.pelvis.position.y - iceHandle.joints.pelvis.pivotLocal.y);
+    iceShardLRz.push(iceHandle.joints.shard_L.rotation.z);
+    iceShardRRz.push(iceHandle.joints.shard_R.rotation.z);
   }
-  assert.ok(cosineSim(iceCoreRx, iceShardLRx) < -0.95, 'ice elite shard_L must counter-phase pelvis core on special');
+  assert.ok(
+    Math.max(...icePelvisDy) - Math.min(...icePelvisDy) > 0.05,
+    'ice elite pelvis core must levitate on special'
+  );
+  assert.ok(
+    cosineSim(iceShardLRz, iceShardRRz) < -0.99,
+    'ice elite shard_L and shard_R must flare in bilateral anti-phase on special'
+  );
 
   const iceRow = measure(iceEntry, iceEntry.packId, true);
   assert.equal(iceRow.error, undefined);
-  assert.equal(iceRow.rig.errors.includes('schema'), false);
-  assert.equal(iceRow.rig.errors.includes('special'), false);
+  assert.deepEqual(iceRow.rig.errors, []);
 });

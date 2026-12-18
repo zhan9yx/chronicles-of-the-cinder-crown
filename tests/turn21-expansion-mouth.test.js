@@ -39,18 +39,14 @@ const SEVEN_MODELS = Object.freeze([
     lip: (z) => 72.0 - (z - 10) * 0.08,
     tip: 20,
     matKeyArg: null,
-    expectedThroat: 99,
-    expectedCarvedOpen: 73,
-    expectedJawLod0: 465,
-    expectedJawLod1: 83,
+    expectedThroat: 224,
+    expectedJawLod0: 417,
+    expectedJawLod1: 102,
     expectedJawAtHinge: 9,
-    expectedJawGum: 0,
-    expectedJawTongue: 0,
-    expectedLeaks: 2,
-    expectedExposed: 0,
+    expectedJawGum: 10,
+    expectedJawTongue: 50,
+    expectedOpenRays: 15,
     expectedSize: [0.855, 1.634, 0.779],
-    hasCavitySlice: true,
-    hasOralSurfaceWindow: true,
   },
   {
     name: 'ghost',
@@ -62,26 +58,22 @@ const SEVEN_MODELS = Object.freeze([
       [-1, 71.0, 5.6, 6.0],
       [3, 70.8, 5.4, 5.8],
       [7, 70.2, 4.6, 5.0],
-      [10, 69.8, 3.4, 3.8],
+      [11, 69.8, 3.4, 3.8],
     ],
-    headZ: [-5, 10],
-    hinge: [0, 65, 6],
+    headZ: [-5, 11],
+    hinge: [0, 65, 1],
     headOrigin: [0, 67, 2],
-    lip: (z) => 66.8 - (z - 6) * 0.08,
-    tip: 10,
+    lip: (z) => 66.8 - (z - 1) * 0.08,
+    tip: 11,
     matKeyArg: 'translucent_crystal',
-    expectedThroat: 1,
-    expectedCarvedOpen: 0,
-    expectedJawLod0: 140,
-    expectedJawLod1: 24,
-    expectedJawAtHinge: 28,
-    expectedJawGum: 0,
-    expectedJawTongue: 0,
-    expectedLeaks: 24,
-    expectedExposed: 7,
-    expectedSize: [0.665, 1.634, 0.418],
-    hasCavitySlice: false,
-    hasOralSurfaceWindow: false,
+    expectedThroat: 224,
+    expectedJawLod0: 187,
+    expectedJawLod1: 52,
+    expectedJawAtHinge: 7,
+    expectedJawGum: 10,
+    expectedJawTongue: 50,
+    expectedOpenRays: 15,
+    expectedSize: [0.741, 1.634, 0.418],
   },
   {
     name: 'goatman',
@@ -102,18 +94,14 @@ const SEVEN_MODELS = Object.freeze([
     lip: (z) => 77.2 - (z - 8) * 0.08,
     tip: 20,
     matKeyArg: null,
-    expectedThroat: 55,
-    expectedCarvedOpen: 63,
-    expectedJawLod0: 379,
-    expectedJawLod1: 63,
+    expectedThroat: 338,
+    expectedJawLod0: 324,
+    expectedJawLod1: 66,
     expectedJawAtHinge: 9,
-    expectedJawGum: 0,
-    expectedJawTongue: 0,
-    expectedLeaks: 13,
-    expectedExposed: 0,
+    expectedJawGum: 22,
+    expectedJawTongue: 29,
+    expectedOpenRays: 21,
     expectedSize: [0.702, 1.71, 0.666],
-    hasCavitySlice: true,
-    hasOralSurfaceWindow: true,
   },
   {
     name: 'harpy',
@@ -128,23 +116,19 @@ const SEVEN_MODELS = Object.freeze([
       [10, 77.2, 2.6, 3.2],
     ],
     headZ: [-4, 10],
-    hinge: [0, 73, 5],
+    hinge: [0, 77, 0],
     headOrigin: [0, 75, 2],
     lip: (z) => 74.6 - (z - 5) * 0.08,
-    tip: 10,
+    tip: 17.5,
     matKeyArg: null,
-    expectedThroat: 3,
-    expectedCarvedOpen: 0,
-    expectedJawLod0: 106,
-    expectedJawLod1: 23,
-    expectedJawAtHinge: 21,
-    expectedJawGum: 0,
-    expectedJawTongue: 0,
-    expectedLeaks: 23,
-    expectedExposed: 0,
-    expectedSize: [0.561, 1.547, 0.544],
-    hasCavitySlice: false,
-    hasOralSurfaceWindow: false,
+    expectedThroat: 268,
+    expectedJawLod0: 688,
+    expectedJawLod1: 131,
+    expectedJawAtHinge: 39,
+    expectedJawGum: 153,
+    expectedJawTongue: 162,
+    expectedOpenRays: 10,
+    expectedSize: [0.561, 1.547, 0.663],
   },
   {
     name: 'treant',
@@ -160,23 +144,19 @@ const SEVEN_MODELS = Object.freeze([
       [12, 72.2, 3.2, 3.6],
     ],
     headZ: [-6, 12],
-    hinge: [0, 69, 6],
+    hinge: [0, 69, 5],
     headOrigin: [0, 71, 2],
-    lip: (z) => 70.4 - (z - 6) * 0.08,
+    lip: (z) => 70.4 - (z - 5) * 0.08,
     tip: 12,
     matKeyArg: null,
-    expectedThroat: 54,
-    expectedCarvedOpen: 3,
-    expectedJawLod0: 305,
-    expectedJawLod1: 47,
-    expectedJawAtHinge: 38,
-    expectedJawGum: 2,
-    expectedJawTongue: 0,
-    expectedLeaks: 5,
-    expectedExposed: 0,
+    expectedThroat: 189,
+    expectedJawLod0: 235,
+    expectedJawLod1: 61,
+    expectedJawAtHinge: 21,
+    expectedJawGum: 33,
+    expectedJawTongue: 17,
+    expectedOpenRays: 17,
     expectedSize: [1.118, 2.366, 0.728],
-    hasCavitySlice: true,
-    hasOralSurfaceWindow: false,
   },
   {
     name: 'troll',
@@ -194,20 +174,16 @@ const SEVEN_MODELS = Object.freeze([
     hinge: [0, 68, 13],
     headOrigin: [0, 71, 11],
     lip: (z) => 69.8 - (z - 13) * 0.06,
-    tip: 21,
+    tip: 22,
     matKeyArg: null,
-    expectedThroat: 77,
-    expectedCarvedOpen: 42,
-    expectedJawLod0: 728,
-    expectedJawLod1: 119,
-    expectedJawAtHinge: 59,
-    expectedJawGum: 0,
-    expectedJawTongue: 0,
-    expectedLeaks: 9,
-    expectedExposed: 28,
+    expectedThroat: 112,
+    expectedJawLod0: 655,
+    expectedJawLod1: 107,
+    expectedJawAtHinge: 63,
+    expectedJawGum: 14,
+    expectedJawTongue: 21,
+    expectedOpenRays: 21,
     expectedSize: [1.225, 2.05, 1.05],
-    hasCavitySlice: true,
-    hasOralSurfaceWindow: false,
   },
   {
     name: 'werewolf',
@@ -223,23 +199,19 @@ const SEVEN_MODELS = Object.freeze([
       [22, 76.4, 2.3, 2.4],
     ],
     headZ: [-2, 22],
-    hinge: [0, 75, 10],
+    hinge: [0, 76, 5],
     headOrigin: [0, 77, 7],
-    lip: (z) => 76.2 - (z - 10) * 0.08,
-    tip: 22,
+    lip: (z) => 76.2 - (z - 5) * 0.08,
+    tip: 22.5,
     matKeyArg: null,
-    expectedThroat: 63,
-    expectedCarvedOpen: 61,
-    expectedJawLod0: 309,
-    expectedJawLod1: 49,
+    expectedThroat: 178,
+    expectedJawLod0: 293,
+    expectedJawLod1: 70,
     expectedJawAtHinge: 9,
-    expectedJawGum: 0,
-    expectedJawTongue: 2,
-    expectedLeaks: 13,
-    expectedExposed: 0,
+    expectedJawGum: 71,
+    expectedJawTongue: 32,
+    expectedOpenRays: 10,
     expectedSize: [0.9, 1.88, 1.06],
-    hasCavitySlice: true,
-    hasOralSurfaceWindow: true,
   },
 ]);
 
@@ -307,7 +279,7 @@ function partsTouch(partA, partB) {
   return false;
 }
 
-test('all 7 base files fix all 14 reversed mouth loft calls without stacking a solid upper skin loft', () => {
+test('all 7 base files keep zero reversed mouth loft calls, retain oralSculpt wiring, and pass pack source hygiene', () => {
   const allExpansionFiles = fs.readdirSync(EXPANSION_DIR).filter((f) => f.endsWith('.js')).sort();
   for (const file of allExpansionFiles) {
     const code = stripComments(fs.readFileSync(path.join(EXPANSION_DIR, file), 'utf8'));
@@ -324,19 +296,8 @@ test('all 7 base files fix all 14 reversed mouth loft calls without stacking a s
     const raw = fs.readFileSync(path.join(EXPANSION_DIR, spec.file), 'utf8');
     const code = stripComments(raw);
 
-    const matSuffix = spec.matKeyArg ? `, '${spec.matKeyArg}'` : '';
-    const expectedUpper = `loft(headProfile, ${spec.headZ[0]}, ${spec.headZ[1]}, mouth.upper${matSuffix});`;
-    const expectedLower = `loft(headProfile, ${spec.hinge[2]}, ${spec.tip}, mouth.lower${matSuffix});`;
-
-    assert.ok(code.includes(expectedUpper), `${spec.file} missing expected upper loft: ${expectedUpper}`);
-    assert.ok(code.includes(expectedLower), `${spec.file} missing expected lower loft: ${expectedLower}`);
-
-    const headProfileLofts = code.match(/\bloft\s*\(\s*headProfile\b/g) ?? [];
-    assert.equal(
-      headProfileLofts.length,
-      2,
-      `${spec.file} must have exactly 2 loft(headProfile, ...) calls (upper + lower), got ${headProfileLofts.length}`,
-    );
+    assert.ok(/\boralSculpt\b/.test(code), `${spec.file} must import and wire oralSculpt`);
+    assert.ok(/\bloft\s*\(\s*headProfile\b/.test(code), `${spec.file} must loft headProfile`);
 
     const packIssues = auditPackJsSource(raw, relFromPacks, { repoRoot: REPO_ROOT, repoRelPath: repoRel });
     assert.deepEqual(packIssues, [], `auditPackJsSource issues in ${spec.file}: ${JSON.stringify(packIssues)}`);
@@ -446,16 +407,18 @@ test('all 7 models build via expansion pack entry at LOD0 and LOD1 with real ora
       assert.equal(countSolid(jaw0), spec.expectedJawLod0, `${spec.name} jaw LOD0 solid count`);
       assert.equal(countSolid(jaw1), spec.expectedJawLod1, `${spec.name} jaw LOD1 solid count`);
 
-      // Verify mouth.upper actually wrote throat voxels and carved open z > back cavity (no stacked solid skin loft)
+      // Verify sealed throat wall plus sculpted jaw gum and tongue voxels
       assert.equal(countColor(head0, h0.oral.throat), spec.expectedThroat, `${spec.name} head throat count`);
       assert.equal(countColor(jaw0, h0.oral.gum), spec.expectedJawGum, `${spec.name} jaw gum count`);
       assert.equal(countColor(jaw0, h0.oral.tongue), spec.expectedJawTongue, `${spec.name} jaw tongue count`);
+      assert.ok(spec.expectedThroat > 0 && spec.expectedJawGum > 0 && spec.expectedJawTongue > 0);
 
-      const headOcc = occupancy(head0);
-      let carvedOpen = 0;
+      // Verify oralSculpt contract still cleanly separates upper/lower forward of back on the reference profile
+      const referenceUpperEnd = Math.min(spec.tip, spec.headZ[1]);
       let frontUpperLowerOverlap = 0;
       let lowerAboveLip = 0;
-      for (let z = spec.headZ[0]; z <= spec.headZ[1]; z += 1) {
+      for (let z = spec.hinge[2]; z <= referenceUpperEnd; z += 1) {
+        if (z < spec.headZ[0]) continue;
         const [cy, rx, ry] = profile(z);
         for (let x = -Math.floor(rx); x <= rx; x += 1) {
           const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
@@ -464,55 +427,49 @@ test('all 7 models build via expansion pack entry at LOD0 and LOD1 with real ora
             const u = x / rx;
             const depth = y - (cy - dy);
             const upperVal = referenceMouth.upper(x, y, z, v, u, depth);
-            if (upperVal === null && !headOcc(x, y, z)) carvedOpen += 1;
-            if (z >= spec.hinge[2] && z <= spec.tip) {
-              const lowerVal = referenceMouth.lower(x, y, z, v, u, depth);
-              if (lowerVal !== null && y >= spec.lip(z)) lowerAboveLip += 1;
-              if (z > referenceMouth.meta.back && upperVal !== null && lowerVal !== null) {
-                frontUpperLowerOverlap += 1;
-              }
+            const lowerVal = referenceMouth.lower(x, y, z, v, u, depth);
+            if (lowerVal !== null && y >= spec.lip(z)) lowerAboveLip += 1;
+            if (z > referenceMouth.meta.back && upperVal !== null && lowerVal !== null) {
+              frontUpperLowerOverlap += 1;
             }
           }
         }
       }
-      assert.equal(carvedOpen, spec.expectedCarvedOpen, `${spec.name} carved upper cavity voxels`);
       assert.equal(frontUpperLowerOverlap, 0, `${spec.name} zero mouth.upper/lower overlap forward of back`);
       assert.equal(lowerAboveLip, 0, `${spec.name} mouth.lower never emits at or above lip`);
 
-      // Boarfolk exemplar: confirm LOD1 keeps carved cavity separated from solid jaw
+      // Boarfolk exemplar: confirm LOD1 keeps carved palate cavity separated from solid lower jaw
       if (spec.name === 'boarfolk') {
         const hOcc1 = occupancy(head1);
         const jOcc1 = occupancy(jaw1);
         for (const z of [16, 17]) {
           assert.equal(hOcc1(0, 70, z), 0, `boarfolk LOD1 head must be carved at (0,70,${z})`);
           assert.ok(jOcc1(0, 70, z) !== 0, `boarfolk LOD1 jaw must be solid at (0,70,${z})`);
-          assert.ok(hOcc1(0, 73, z) !== 0, `boarfolk LOD1 head must remain solid at (0,73,${z})`);
-          assert.equal(jOcc1(0, 73, z), 0, `boarfolk LOD1 jaw must stay clear at (0,73,${z})`);
+          assert.ok(hOcc1(0, 76, z) !== 0, `boarfolk LOD1 upper palate roof must remain solid at (0,76,${z})`);
+          assert.equal(jOcc1(0, 76, z), 0, `boarfolk LOD1 jaw must stay clear at (0,76,${z})`);
         }
       }
 
-      // Ghost: confirm translucent_crystal and emissive_rune channels survive on head & jaw at both LODs
-      // and mouth.lower shading (ectoDeep, darker than primaryEcto) lands at y = 66
+      // Ghost: confirm translucent_crystal on head/jaw and emissive_rune on torso soul core at both LODs
       if (spec.name === 'ghost') {
         for (const [label, handle] of [['LOD0', h0], ['LOD1', h1]]) {
           const headMats = new Set(handle.joints.head.buffers.map((b) => voxelSurfaceChannel(b.materialKey) ?? 'opaque_voxel'));
           const jawMats = new Set(handle.joints.jaw.buffers.map((b) => voxelSurfaceChannel(b.materialKey) ?? 'opaque_voxel'));
-          assert.ok(headMats.has('opaque_voxel') && headMats.has('translucent_crystal') && headMats.has('emissive_rune'), `ghost ${label} head channels`);
-          assert.ok(jawMats.has('translucent_crystal') && jawMats.has('emissive_rune'), `ghost ${label} jaw channels`);
+          const torsoMats = new Set(handle.joints.torso.buffers.map((b) => voxelSurfaceChannel(b.materialKey) ?? 'opaque_voxel'));
+          assert.ok(headMats.has('opaque_voxel') && headMats.has('translucent_crystal'), `ghost ${label} head channels`);
+          assert.ok(jawMats.has('translucent_crystal'), `ghost ${label} jaw channels`);
+          assert.ok(torsoMats.has('translucent_crystal') && torsoMats.has('emissive_rune'), `ghost ${label} torso channels`);
         }
-        const jawOcc = occupancy(jaw0);
-        const col64 = jawOcc(0, 64, 8) & 0xffffff;
-        const col66 = jawOcc(0, 66, 8) & 0xffffff;
-        const luma = (c) => ((c >> 16) & 255) * 0.299 + ((c >> 8) & 255) * 0.587 + (c & 255) * 0.114;
-        assert.ok(luma(col66) < luma(col64) - 40, 'ghost jaw y=66 must reflect mouth.lower ectoDeep shading');
       }
 
-      // Check real oralCavityIntegrityAudit against authored-profile expectations (no fake green)
+      // Check real oralCavityIntegrityAudit passes cleanly with zero leaks, zero exposed condyles, and open oral cavity
       const audit = oralCavityIntegrityAudit(h0, grids0);
-      assert.equal(audit.leaks, spec.expectedLeaks, `${spec.name} oral audit leaks`);
-      assert.equal(audit.exposed, spec.expectedExposed, `${spec.name} oral audit exposed`);
-      assert.equal(h0.oral.tip > h0.oral.back, spec.hasCavitySlice, `${spec.name} tip > back`);
-      assert.equal(h0.oral.tip - 3 >= h0.oral.back + 2, spec.hasOralSurfaceWindow, `${spec.name} oralSurface window`);
+      assert.equal(audit.leaks, 0, `${spec.name} oral audit leaks`);
+      assert.equal(audit.exposed, 0, `${spec.name} oral audit exposed`);
+      assert.deepEqual(audit.issues, [], `${spec.name} oral audit issues`);
+      assert.equal(audit.openRays, spec.expectedOpenRays, `${spec.name} oral audit openRays`);
+      assert.equal(h0.oral.tip > h0.oral.back, true, `${spec.name} tip > back`);
+      assert.equal(h0.oral.tip - 3 >= h0.oral.back + 2, true, `${spec.name} oralSurface window`);
     } finally {
       h0.dispose();
       h1.dispose();
@@ -569,7 +526,7 @@ test('all 7 models build via expansion pack entry at LOD0 and LOD1 with real ora
   }
 });
 
-test('measure() confirms zero posed/distant joint regressions and records exact remaining oral audit gaps for asset handoff', async () => {
+test('measure() confirms zero posed/distant joint regressions and zero oral integrity issues across all 7 models', async () => {
   for (const spec of SEVEN_MODELS) {
     const mod = await import(pathToFileURL(path.join(EXPANSION_DIR, spec.file)).href);
     const row = measure(mod.ASSET_ENTRY, mod.PACK_ID, false);
@@ -578,17 +535,9 @@ test('measure() confirms zero posed/distant joint regressions and records exact 
     assert.deepEqual(row.size, spec.expectedSize, `${spec.name} size unchanged`);
     assert.deepEqual(row.rig?.posed?.issues ?? [], [], `${spec.name} LOD0 posed joint issues`);
     assert.deepEqual(row.rig?.distant?.issues ?? [], [], `${spec.name} LOD1 distant joint issues`);
-
-    const oralCodes = new Set((row.rig?.oral?.issues ?? []).map((i) => i.code));
-    // All 7 still have non-integer lip(z) (palate = 0) and leaks > 0 from authored profiles
-    assert.ok(oralCodes.has('flat_unsculpted_mouth_interior'), `${spec.name} records flat_unsculpted_mouth_interior honestly`);
-    assert.ok(oralCodes.has('hollow_mouth_see_through'), `${spec.name} records hollow_mouth_see_through honestly`);
-    assert.equal(row.rig.oral.leaks, spec.expectedLeaks, `${spec.name} measure leaks`);
-    assert.equal(row.rig.oral.exposed, spec.expectedExposed, `${spec.name} measure exposed`);
-    if (spec.expectedExposed > 0) {
-      assert.ok(oralCodes.has('jaw_hinge_throat_tear'), `${spec.name} records baseline jaw_hinge_throat_tear`);
-    } else {
-      assert.equal(oralCodes.has('jaw_hinge_throat_tear'), false, `${spec.name} has no jaw_hinge_throat_tear`);
-    }
+    assert.deepEqual(row.rig?.oral?.issues ?? [], [], `${spec.name} oral integrity issues`);
+    assert.equal(row.rig.oral.leaks, 0, `${spec.name} measure leaks`);
+    assert.equal(row.rig.oral.exposed, 0, `${spec.name} measure exposed`);
+    assert.equal(row.rig.oral.openRays, spec.expectedOpenRays, `${spec.name} measure openRays`);
   }
 });
