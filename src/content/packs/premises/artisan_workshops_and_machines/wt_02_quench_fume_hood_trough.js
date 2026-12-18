@@ -137,7 +137,54 @@ function coarsePaint(kind, base, step = 4) {
     fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
 }
 
-export function build(ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "mineral_oil_quench_cavity",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 272,
+    spillRimY: 0.768,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "mineral_oil_quench_cavity_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.768,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.2112,
+      }),
+      Object.freeze({
+        id: "mineral_oil_quench_cavity_outlet",
+        kind: "outlet",
+        localPos: Object.freeze({
+          x: 0.8,
+          y: 0.32,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 0,
+          z: 1,
+        }),
+        radiusM: 0.12,
+      }),
+    ]),
+  }),
+]);
+
+function _buildDryRaw(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
 
   const P = {
@@ -307,15 +354,7 @@ export function build(ctx = {}) {
       r4((z - cz) * VOXEL_SIZE),
     ]);
 
-  const waterFeatures = Object.freeze([
-    Object.freeze({
-      kind: 'surface',
-      position: local(55.5, WATER_VY, 37.5),
-      size: Object.freeze([r4(67 * VOXEL_SIZE), r4(33 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r4(-Math.PI / 2), 0, 0]),
-      tint: 0x2a241b,
-    }),
-  ]);
+  
 
   const kineticParts = Object.freeze([]);
 
@@ -323,7 +362,6 @@ export function build(ctx = {}) {
     spec,
     facadePlan,
     interiorMeta,
-    waterFeatures,
     kineticParts,
     groundOffsetY: 0,
   });
@@ -336,3 +374,14 @@ export default Object.freeze({
   spec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

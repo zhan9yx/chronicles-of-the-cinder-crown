@@ -1,0 +1,1018 @@
+{
+  "schemaVersion": 1,
+  "cityId": "pilot_port_hydro_megacity",
+  "baselineCommit": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "landmarkCount": 20,
+  "assertions": {
+    "count20": true,
+    "allMcKitsReferenced": true,
+    "missingMcKits": [],
+    "hydraulicBranchesMonotonic": true,
+    "unresolvedHydraulicSlots": [],
+    "overlapPairs": []
+  },
+  "hydraulicBranches": [
+    {
+      "branchId": "east_acropolis_to_se_aqueduct",
+      "nodes": [
+        {
+          "landmarkId": "L19",
+          "slotId": "fc_acropolis_high_reservoir",
+          "headElevationYM": 154
+        },
+        {
+          "landmarkId": "L17",
+          "slotId": "fc_civic_plaza_reflecting_basin_e",
+          "headElevationYM": 136
+        },
+        {
+          "landmarkId": "L14",
+          "slotId": "fc_se_aqueduct_flume",
+          "headElevationYM": 60
+        },
+        {
+          "landmarkId": "L06",
+          "slotId": "fc_customs_forecourt_fountain",
+          "headElevationYM": 13
+        },
+        {
+          "landmarkId": "L01",
+          "slotId": "harbor_bay_open_sea_boundary",
+          "headElevationYM": 0
+        }
+      ],
+      "monotonic": true,
+      "unresolvedSlots": []
+    },
+    {
+      "branchId": "west_gorge_aqueduct_and_mills",
+      "nodes": [
+        {
+          "landmarkId": "L11",
+          "slotId": "fc_upper_aqueduct_flume",
+          "headElevationYM": 72
+        },
+        {
+          "landmarkId": "L09",
+          "slotId": "fc_lower_aqueduct_flume",
+          "headElevationYM": 60
+        },
+        {
+          "landmarkId": "L10",
+          "slotId": "fc_west_forge_wheel_pit",
+          "headElevationYM": 44
+        },
+        {
+          "landmarkId": "L08",
+          "slotId": "fc_lower_mill_wheel_pits",
+          "headElevationYM": 34
+        },
+        {
+          "landmarkId": "L02",
+          "slotId": "fc_west_lock_chamber_north",
+          "headElevationYM": 4
+        },
+        {
+          "landmarkId": "L01",
+          "slotId": "harbor_bay_open_sea_boundary",
+          "headElevationYM": 0
+        }
+      ],
+      "monotonic": true,
+      "unresolvedSlots": []
+    }
+  ],
+  "landmarks": [
+    {
+      "landmarkId": "L01",
+      "entryId": "l01_twin_arch_sea_gate",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l01_twin_arch_sea_gate.js",
+      "nameEn": "Twin-Arch Sea Gate",
+      "nameZh": "双拱海门",
+      "zoneId": "Zone A",
+      "tierId": "Tier 0",
+      "kits": [
+        "MC-01"
+      ],
+      "complexPrototypeRefs": [],
+      "centerCoordM": {
+        "x": 0,
+        "y": 0,
+        "z": 8
+      },
+      "envelopeM": {
+        "w": 32,
+        "d": 16,
+        "h": 24
+      },
+      "footprintBoundsM": {
+        "xMin": -16,
+        "xMax": 16,
+        "zMin": 0,
+        "zMax": 16
+      },
+      "peakElevationYM": 24,
+      "interiorDepth": "PARTIAL_INTERIOR",
+      "viewpointAnchors": [
+        "V1",
+        "V6"
+      ],
+      "fluidContainers": [],
+      "fluidSources": [],
+      "hydroRotors": [],
+      "kineticParts": [
+        "kp_seagate_portcullis_w",
+        "kp_seagate_portcullis_e"
+      ]
+    },
+    {
+      "landmarkId": "L02",
+      "entryId": "l02_west_double_chamber_ship",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l02_west_double_chamber_ship.js",
+      "nameEn": "West Double-Chamber Ship Locks",
+      "nameZh": "西侧双级船闸与闸房",
+      "zoneId": "Zone A",
+      "tierId": "Tier 0",
+      "kits": [
+        "MC-03"
+      ],
+      "complexPrototypeRefs": [],
+      "centerCoordM": {
+        "x": -560,
+        "y": 0,
+        "z": 128
+      },
+      "envelopeM": {
+        "w": 32,
+        "d": 120,
+        "h": 10
+      },
+      "footprintBoundsM": {
+        "xMin": -576,
+        "xMax": -544,
+        "zMin": 68,
+        "zMax": 188
+      },
+      "peakElevationYM": 10,
+      "interiorDepth": "PARTIAL_INTERIOR",
+      "viewpointAnchors": [
+        "V1"
+      ],
+      "fluidContainers": [
+        "fc_west_lock_chamber_south",
+        "fc_west_lock_chamber_north"
+      ],
+      "fluidSources": [
+        "fs_west_lock_river_head_culvert"
+      ],
+      "hydroRotors": [],
+      "kineticParts": [
+        "kp_lock_miter_gates_south",
+        "kp_lock_miter_gates_mid",
+        "kp_lock_miter_gates_north"
+      ]
+    },
+    {
+      "landmarkId": "L03",
+      "entryId": "l03_east_seawall_crane_bastion",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l03_east_seawall_crane_bastion.js",
+      "nameEn": "East Seawall Crane Bastion and Harbor Watchtower",
+      "nameZh": "东海墙吊机棱堡与灯塔角楼",
+      "zoneId": "Zone A",
+      "tierId": "Tier 0",
+      "kits": [
+        "MC-02",
+        "MC-04"
+      ],
+      "complexPrototypeRefs": [],
+      "centerCoordM": {
+        "x": 360,
+        "y": 4,
+        "z": 40
+      },
+      "envelopeM": {
+        "w": 32,
+        "d": 32,
+        "h": 24
+      },
+      "footprintBoundsM": {
+        "xMin": 344,
+        "xMax": 376,
+        "zMin": 24,
+        "zMax": 56
+      },
+      "peakElevationYM": 28,
+      "interiorDepth": "FULL_INTERIOR",
+      "viewpointAnchors": [
+        "V1",
+        "V6"
+      ],
+      "fluidContainers": [
+        "fc_east_bastion_rain_cistern"
+      ],
+      "fluidSources": [],
+      "hydroRotors": [],
+      "kineticParts": [
+        "kp_east_seawall_crane_boom"
+      ]
+    },
+    {
+      "landmarkId": "L04",
+      "entryId": "l04_west_wharf_crane_yard",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l04_west_wharf_crane_yard.js",
+      "nameEn": "West Wharf Crane Yard and Graving Drydock",
+      "nameZh": "西码头重型吊机与干船坞",
+      "zoneId": "Zone A",
+      "tierId": "Tier 0",
+      "kits": [
+        "MC-04"
+      ],
+      "complexPrototypeRefs": [],
+      "centerCoordM": {
+        "x": -240,
+        "y": 2,
+        "z": 184
+      },
+      "envelopeM": {
+        "w": 64,
+        "d": 48,
+        "h": 14
+      },
+      "footprintBoundsM": {
+        "xMin": -272,
+        "xMax": -208,
+        "zMin": 160,
+        "zMax": 208
+      },
+      "peakElevationYM": 16,
+      "interiorDepth": "PARTIAL_INTERIOR",
+      "viewpointAnchors": [
+        "V2",
+        "V6"
+      ],
+      "fluidContainers": [
+        "fc_west_wharf_drydock_basin"
+      ],
+      "fluidSources": [],
+      "hydroRotors": [],
+      "kineticParts": [
+        "kp_west_wharf_crane_jib"
+      ]
+    },
+    {
+      "landmarkId": "L05",
+      "entryId": "l05_grand_harbor_three_arch",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l05_grand_harbor_three_arch.js",
+      "nameEn": "Grand Harbor Three-Arch Bridge",
+      "nameZh": "跨港三拱主石桥",
+      "zoneId": "Zone B",
+      "tierId": "Tier 1",
+      "kits": [
+        "MC-05"
+      ],
+      "complexPrototypeRefs": [],
+      "centerCoordM": {
+        "x": -148,
+        "y": 12,
+        "z": 310
+      },
+      "envelopeM": {
+        "w": 64,
+        "d": 16,
+        "h": 12
+      },
+      "footprintBoundsM": {
+        "xMin": -180,
+        "xMax": -116,
+        "zMin": 302,
+        "zMax": 318
+      },
+      "peakElevationYM": 24,
+      "interiorDepth": "PARTIAL_INTERIOR",
+      "viewpointAnchors": [
+        "V2",
+        "V6"
+      ],
+      "fluidContainers": [
+        "fc_harbor_bridge_scuppers"
+      ],
+      "fluidSources": [],
+      "hydroRotors": [],
+      "kineticParts": []
+    },
+    {
+      "landmarkId": "L06",
+      "entryId": "l06_maritime_customs_arcade_tax",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l06_maritime_customs_arcade_tax.js",
+      "nameEn": "Maritime Customs Arcade and Tax Hall",
+      "nameZh": "港务税关柱廊大厅",
+      "zoneId": "Zone B",
+      "tierId": "Tier 1",
+      "kits": [
+        "MC-08",
+        "MC-12"
+      ],
+      "complexPrototypeRefs": [
+        "cx_courtyard_hotel_lobby",
+        "cx_courtyard_hotel_shop"
+      ],
+      "centerCoordM": {
+        "x": 216,
+        "y": 12,
+        "z": 384
+      },
+      "envelopeM": {
+        "w": 64,
+        "d": 32,
+        "h": 15
+      },
+      "footprintBoundsM": {
+        "xMin": 184,
+        "xMax": 248,
+        "zMin": 368,
+        "zMax": 400
+      },
+      "peakElevationYM": 27,
+      "interiorDepth": "FULL_INTERIOR",
+      "viewpointAnchors": [
+        "V2",
+        "V3"
+      ],
+      "fluidContainers": [
+        "fc_customs_forecourt_fountain"
+      ],
+      "fluidSources": [
+        "fs_customs_fountain_valve"
+      ],
+      "hydroRotors": [],
+      "kineticParts": []
+    },
+    {
+      "landmarkId": "L07",
+      "entryId": "l07_grand_harbor_tavern_bonded",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l07_grand_harbor_tavern_bonded.js",
+      "nameEn": "Grand Harbor Tavern and Bonded Cargo Exchange",
+      "nameZh": "总码头酒馆与保税货栈",
+      "zoneId": "Zone B",
+      "tierId": "Tier 1",
+      "kits": [
+        "MC-11",
+        "MC-12"
+      ],
+      "complexPrototypeRefs": [
+        "cx_courtyard_hotel_lobby",
+        "cx_courtyard_hotel_stair"
+      ],
+      "centerCoordM": {
+        "x": 48,
+        "y": 12,
+        "z": 424
+      },
+      "envelopeM": {
+        "w": 32,
+        "d": 24,
+        "h": 15
+      },
+      "footprintBoundsM": {
+        "xMin": 32,
+        "xMax": 64,
+        "zMin": 412,
+        "zMax": 436
+      },
+      "peakElevationYM": 27,
+      "interiorDepth": "FULL_INTERIOR",
+      "viewpointAnchors": [
+        "V2",
+        "V3"
+      ],
+      "fluidContainers": [
+        "fc_tavern_kitchen_trough",
+        "fc_market_draw_well"
+      ],
+      "fluidSources": [
+        "fs_market_well_aquifer"
+      ],
+      "hydroRotors": [],
+      "kineticParts": []
+    },
+    {
+      "landmarkId": "L08",
+      "entryId": "l08_lower_gorge_waterwheel_millhouse",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l08_lower_gorge_waterwheel_millhouse.js",
+      "nameEn": "Lower Gorge Waterwheel Millhouse Cluster",
+      "nameZh": "下峡谷阶梯水车总磨坊群",
+      "zoneId": "Zone C",
+      "tierId": "Tier 2",
+      "kits": [
+        "MC-07"
+      ],
+      "complexPrototypeRefs": [],
+      "centerCoordM": {
+        "x": -312,
+        "y": 34,
+        "z": 520
+      },
+      "envelopeM": {
+        "w": 40,
+        "d": 48,
+        "h": 16
+      },
+      "footprintBoundsM": {
+        "xMin": -332,
+        "xMax": -292,
+        "zMin": 496,
+        "zMax": 544
+      },
+      "peakElevationYM": 50,
+      "interiorDepth": "FULL_INTERIOR",
+      "viewpointAnchors": [
+        "V4",
+        "V7"
+      ],
+      "fluidContainers": [
+        "fc_lower_mill_headrace",
+        "fc_lower_mill_wheel_pits"
+      ],
+      "fluidSources": [
+        "fs_lower_mill_gorge_weir"
+      ],
+      "hydroRotors": [
+        "hr_lower_mill_wheel_1",
+        "hr_lower_mill_wheel_2",
+        "hr_lower_mill_wheel_3"
+      ],
+      "kineticParts": [
+        "kp_lower_mill_geartrain"
+      ]
+    },
+    {
+      "landmarkId": "L09",
+      "entryId": "l09_lower_multi_arch_gorge",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l09_lower_multi_arch_gorge.js",
+      "nameEn": "Lower Multi-Arch Gorge Aqueduct",
+      "nameZh": "下层多拱跨谷引水渠桥",
+      "zoneId": "Zone C",
+      "tierId": "Tier 2",
+      "kits": [
+        "MC-06"
+      ],
+      "complexPrototypeRefs": [],
+      "centerCoordM": {
+        "x": -448,
+        "y": 38,
+        "z": 624
+      },
+      "envelopeM": {
+        "w": 288,
+        "d": 16,
+        "h": 24
+      },
+      "footprintBoundsM": {
+        "xMin": -592,
+        "xMax": -304,
+        "zMin": 616,
+        "zMax": 632
+      },
+      "peakElevationYM": 62,
+      "interiorDepth": "PARTIAL_INTERIOR",
+      "viewpointAnchors": [
+        "V1",
+        "V4",
+        "V7"
+      ],
+      "fluidContainers": [
+        "fc_lower_aqueduct_flume"
+      ],
+      "fluidSources": [
+        "fs_lower_aqueduct_drop_sluice"
+      ],
+      "hydroRotors": [],
+      "kineticParts": [
+        "kp_lower_aqueduct_sluice_gate"
+      ]
+    },
+    {
+      "landmarkId": "L10",
+      "entryId": "l10_west_cliff_hydro_hammer",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l10_west_cliff_hydro_hammer.js",
+      "nameEn": "West Cliff Hydro-Hammer Forge and Foundry",
+      "nameZh": "西崖水力锻炉与铸造行会",
+      "zoneId": "Zone C",
+      "tierId": "Tier 2",
+      "kits": [
+        "MC-07",
+        "MC-08"
+      ],
+      "complexPrototypeRefs": [],
+      "centerCoordM": {
+        "x": -648,
+        "y": 44,
+        "z": 688
+      },
+      "envelopeM": {
+        "w": 64,
+        "d": 40,
+        "h": 18
+      },
+      "footprintBoundsM": {
+        "xMin": -680,
+        "xMax": -616,
+        "zMin": 668,
+        "zMax": 708
+      },
+      "peakElevationYM": 62,
+      "interiorDepth": "FULL_INTERIOR",
+      "viewpointAnchors": [
+        "V4"
+      ],
+      "fluidContainers": [
+        "fc_west_forge_wheel_pit",
+        "fc_west_forge_quench_water",
+        "fc_west_forge_quench_oil"
+      ],
+      "fluidSources": [
+        "fs_upper_falls_millrace_inlet"
+      ],
+      "hydroRotors": [
+        "hr_west_forge_overshot_a",
+        "hr_west_forge_overshot_b"
+      ],
+      "kineticParts": [
+        "kp_forge_trip_hammer"
+      ]
+    },
+    {
+      "landmarkId": "L11",
+      "entryId": "l11_upper_valley_multi_arch",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l11_upper_valley_multi_arch.js",
+      "nameEn": "Upper Valley Multi-Arch Aqueduct and Cascade Bridge",
+      "nameZh": "上谷高跨引水渠与瀑布闸桥",
+      "zoneId": "Zone C",
+      "tierId": "Tier 2",
+      "kits": [
+        "MC-06",
+        "MC-05"
+      ],
+      "complexPrototypeRefs": [],
+      "centerCoordM": {
+        "x": -432,
+        "y": 50,
+        "z": 880
+      },
+      "envelopeM": {
+        "w": 288,
+        "d": 16,
+        "h": 24
+      },
+      "footprintBoundsM": {
+        "xMin": -576,
+        "xMax": -288,
+        "zMin": 872,
+        "zMax": 888
+      },
+      "peakElevationYM": 74,
+      "interiorDepth": "PARTIAL_INTERIOR",
+      "viewpointAnchors": [
+        "V1",
+        "V4"
+      ],
+      "fluidContainers": [
+        "fc_upper_aqueduct_flume",
+        "fc_upper_gorge_still_basin"
+      ],
+      "fluidSources": [
+        "fs_nw_valley_river_headworks"
+      ],
+      "hydroRotors": [],
+      "kineticParts": []
+    },
+    {
+      "landmarkId": "L12",
+      "entryId": "l12_grand_processional_stairway_mid",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l12_grand_processional_stairway_mid.js",
+      "nameEn": "Grand Processional Stairway and Mid-Tier Switchback Plaza",
+      "nameZh": "中央十四米仪仗阶梯与中层折返观景台",
+      "zoneId": "Zone D",
+      "tierId": "Tier 2",
+      "kits": [
+        "MC-09",
+        "MC-10"
+      ],
+      "complexPrototypeRefs": [],
+      "centerCoordM": {
+        "x": 144,
+        "y": 44,
+        "z": 656
+      },
+      "envelopeM": {
+        "w": 48,
+        "d": 64,
+        "h": 14
+      },
+      "footprintBoundsM": {
+        "xMin": 120,
+        "xMax": 168,
+        "zMin": 624,
+        "zMax": 688
+      },
+      "peakElevationYM": 58,
+      "interiorDepth": "PARTIAL_INTERIOR",
+      "viewpointAnchors": [
+        "V2",
+        "V4",
+        "V5"
+      ],
+      "fluidContainers": [
+        "fc_spine_rain_gutters_tier2",
+        "fc_overlook_drinking_basin"
+      ],
+      "fluidSources": [],
+      "hydroRotors": [],
+      "kineticParts": []
+    },
+    {
+      "landmarkId": "L13",
+      "entryId": "l13_grand_artisan_guildhall_courtyard",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l13_grand_artisan_guildhall_courtyard.js",
+      "nameEn": "Grand Artisan Guildhall and Courtyard Assay House",
+      "nameZh": "中城工匠总行会与度量合院",
+      "zoneId": "Zone D",
+      "tierId": "Tier 2",
+      "kits": [
+        "MC-12",
+        "MC-08"
+      ],
+      "complexPrototypeRefs": [
+        "cx_courtyard_hotel_lobby",
+        "cx_courtyard_hotel_gallery",
+        "cx_courtyard_hotel_turn"
+      ],
+      "centerCoordM": {
+        "x": -48,
+        "y": 42,
+        "z": 640
+      },
+      "envelopeM": {
+        "w": 40,
+        "d": 32,
+        "h": 18
+      },
+      "footprintBoundsM": {
+        "xMin": -68,
+        "xMax": -28,
+        "zMin": 624,
+        "zMax": 656
+      },
+      "peakElevationYM": 60,
+      "interiorDepth": "FULL_INTERIOR",
+      "viewpointAnchors": [
+        "V3",
+        "V4"
+      ],
+      "fluidContainers": [
+        "fc_guildhall_assay_cistern"
+      ],
+      "fluidSources": [],
+      "hydroRotors": [],
+      "kineticParts": []
+    },
+    {
+      "landmarkId": "L14",
+      "entryId": "l14_southeast_hillside_aqueduct_east",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l14_southeast_hillside_aqueduct_east.js",
+      "nameEn": "Southeast Hillside Aqueduct and East Cove Arch Bridge",
+      "nameZh": "东南山崖引水渠与东湾石拱桥",
+      "zoneId": "Zone D",
+      "tierId": "Tier 2",
+      "kits": [
+        "MC-06",
+        "MC-05"
+      ],
+      "complexPrototypeRefs": [],
+      "centerCoordM": {
+        "x": 624,
+        "y": 40,
+        "z": 624
+      },
+      "envelopeM": {
+        "w": 160,
+        "d": 32,
+        "h": 22
+      },
+      "footprintBoundsM": {
+        "xMin": 544,
+        "xMax": 704,
+        "zMin": 608,
+        "zMax": 640
+      },
+      "peakElevationYM": 62,
+      "interiorDepth": "PARTIAL_INTERIOR",
+      "viewpointAnchors": [
+        "V1",
+        "V4"
+      ],
+      "fluidContainers": [
+        "fc_se_aqueduct_flume",
+        "fc_se_cove_catch_basin"
+      ],
+      "fluidSources": [
+        "fs_se_aqueduct_acropolis_drop"
+      ],
+      "hydroRotors": [],
+      "kineticParts": []
+    },
+    {
+      "landmarkId": "L15",
+      "entryId": "l15_inner_rampart_check_gatehouse",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l15_inner_rampart_check_gatehouse.js",
+      "nameEn": "Inner Rampart Check Gatehouse and Blind-Arcade Curtain",
+      "nameZh": "内城跨轴检查瓮城关楼",
+      "zoneId": "Zone E",
+      "tierId": "Tier 3",
+      "kits": [
+        "MC-14",
+        "MC-13"
+      ],
+      "complexPrototypeRefs": [],
+      "centerCoordM": {
+        "x": 216,
+        "y": 78,
+        "z": 864
+      },
+      "envelopeM": {
+        "w": 48,
+        "d": 24,
+        "h": 22
+      },
+      "footprintBoundsM": {
+        "xMin": 192,
+        "xMax": 240,
+        "zMin": 852,
+        "zMax": 876
+      },
+      "peakElevationYM": 100,
+      "interiorDepth": "FULL_INTERIOR",
+      "viewpointAnchors": [
+        "V4",
+        "V5"
+      ],
+      "fluidContainers": [
+        "fc_inner_gate_storm_culvert"
+      ],
+      "fluidSources": [],
+      "hydroRotors": [],
+      "kineticParts": [
+        "kp_inner_gate_portcullis"
+      ]
+    },
+    {
+      "landmarkId": "L16",
+      "entryId": "l16_northwest_crescent_merchant_courtyard",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l16_northwest_crescent_merchant_courtyard.js",
+      "nameEn": "Northwest Crescent Merchant Courtyard Hotel",
+      "nameZh": "上台地商贾合院大旅馆",
+      "zoneId": "Zone E",
+      "tierId": "Tier 3",
+      "kits": [
+        "MC-12",
+        "MC-13"
+      ],
+      "complexPrototypeRefs": [
+        "cx_courtyard_hotel_accessible",
+        "cx_courtyard_hotel_crown",
+        "cx_courtyard_hotel_gallery",
+        "cx_courtyard_hotel_landing",
+        "cx_courtyard_hotel_lobby",
+        "cx_courtyard_hotel_service",
+        "cx_courtyard_hotel_shop",
+        "cx_courtyard_hotel_stair",
+        "cx_courtyard_hotel_suite",
+        "cx_courtyard_hotel_turn",
+        "cx_courtyard_hotel_twin"
+      ],
+      "centerCoordM": {
+        "x": -40,
+        "y": 86,
+        "z": 960
+      },
+      "envelopeM": {
+        "w": 40,
+        "d": 32,
+        "h": 20
+      },
+      "footprintBoundsM": {
+        "xMin": -60,
+        "xMax": -20,
+        "zMin": 944,
+        "zMax": 976
+      },
+      "peakElevationYM": 106,
+      "interiorDepth": "FULL_INTERIOR",
+      "viewpointAnchors": [
+        "V4",
+        "V5"
+      ],
+      "fluidContainers": [
+        "fc_merchant_hotel_fountain",
+        "fc_merchant_hotel_bath_cistern"
+      ],
+      "fluidSources": [],
+      "hydroRotors": [],
+      "kineticParts": []
+    },
+    {
+      "landmarkId": "L17",
+      "entryId": "l17_acropolis_colonnaded_civic_plaza",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l17_acropolis_colonnaded_civic_plaza.js",
+      "nameEn": "Acropolis Colonnaded Civic Plaza and Domed Civic Hall",
+      "nameZh": "上城柱廊礼仪广场与议政穹顶主殿",
+      "zoneId": "Zone F",
+      "tierId": "Tier 4",
+      "kits": [
+        "MC-15",
+        "MC-16"
+      ],
+      "complexPrototypeRefs": [
+        "cx_palace_precinct_court",
+        "cx_palace_precinct_arcade",
+        "cx_palace_precinct_stair",
+        "cx_palace_precinct_hall"
+      ],
+      "centerCoordM": {
+        "x": 344,
+        "y": 136,
+        "z": 1120
+      },
+      "envelopeM": {
+        "w": 64,
+        "d": 88,
+        "h": 36
+      },
+      "footprintBoundsM": {
+        "xMin": 312,
+        "xMax": 376,
+        "zMin": 1076,
+        "zMax": 1164
+      },
+      "peakElevationYM": 172,
+      "interiorDepth": "FULL_INTERIOR",
+      "viewpointAnchors": [
+        "V1",
+        "V5",
+        "V6"
+      ],
+      "fluidContainers": [
+        "fc_civic_plaza_reflecting_basin_w",
+        "fc_civic_plaza_reflecting_basin_e"
+      ],
+      "fluidSources": [],
+      "hydroRotors": [],
+      "kineticParts": []
+    },
+    {
+      "landmarkId": "L18",
+      "entryId": "l18_twin_bell_observatory_spires",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l18_twin_bell_observatory_spires.js",
+      "nameEn": "Twin Bell and Observatory Spires",
+      "nameZh": "上城双钟楼与天文观星尖塔",
+      "zoneId": "Zone F",
+      "tierId": "Tier 4",
+      "kits": [
+        "MC-17"
+      ],
+      "complexPrototypeRefs": [
+        "cx_palace_precinct_spire"
+      ],
+      "centerCoordM": {
+        "x": 192,
+        "y": 136,
+        "z": 1144
+      },
+      "envelopeM": {
+        "w": 48,
+        "d": 32,
+        "h": 44
+      },
+      "footprintBoundsM": {
+        "xMin": 168,
+        "xMax": 216,
+        "zMin": 1128,
+        "zMax": 1160
+      },
+      "peakElevationYM": 180,
+      "interiorDepth": "FULL_INTERIOR",
+      "viewpointAnchors": [
+        "V1",
+        "V5",
+        "V6"
+      ],
+      "fluidContainers": [
+        "fc_observatory_clepsydra_basin"
+      ],
+      "fluidSources": [],
+      "hydroRotors": [],
+      "kineticParts": [
+        "kp_observatory_armillary_ring",
+        "kp_belfry_bronze_bell"
+      ]
+    },
+    {
+      "landmarkId": "L19",
+      "entryId": "l19_high_acropolis_reservoir_master",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l19_high_acropolis_reservoir_master.js",
+      "nameEn": "High Acropolis Reservoir and Master Sluice House",
+      "nameZh": "上城高位蓄水池与总放水闸房",
+      "zoneId": "Zone F",
+      "tierId": "Tier 5",
+      "kits": [
+        "MC-19"
+      ],
+      "complexPrototypeRefs": [],
+      "centerCoordM": {
+        "x": 344,
+        "y": 148,
+        "z": 1280
+      },
+      "envelopeM": {
+        "w": 48,
+        "d": 48,
+        "h": 8
+      },
+      "footprintBoundsM": {
+        "xMin": 320,
+        "xMax": 368,
+        "zMin": 1256,
+        "zMax": 1304
+      },
+      "peakElevationYM": 156,
+      "interiorDepth": "PARTIAL_INTERIOR",
+      "viewpointAnchors": [
+        "V5"
+      ],
+      "fluidContainers": [
+        "fc_acropolis_high_reservoir"
+      ],
+      "fluidSources": [
+        "fs_acropolis_mountain_spring_intake"
+      ],
+      "hydroRotors": [
+        "hr_reservoir_sluice_governor"
+      ],
+      "kineticParts": [
+        "kp_master_reservoir_sluice_gate"
+      ]
+    },
+    {
+      "landmarkId": "L20",
+      "entryId": "l20_eastern_cliffside_keep_outer",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l20_eastern_cliffside_keep_outer.js",
+      "nameEn": "Eastern Cliffside Keep and Outer Ridge Wall Bastion",
+      "nameZh": "东悬崖主堡要塞与外山脊城防",
+      "zoneId": "Zone F",
+      "tierId": "Tier 5",
+      "kits": [
+        "MC-18",
+        "MC-20"
+      ],
+      "complexPrototypeRefs": [
+        "cx_palace_precinct_corner",
+        "cx_palace_precinct_gate",
+        "cx_palace_precinct_gatehouse",
+        "cx_palace_precinct_roof",
+        "cx_palace_precinct_sanctum",
+        "cx_palace_precinct_wall"
+      ],
+      "centerCoordM": {
+        "x": 544,
+        "y": 152,
+        "z": 1184
+      },
+      "envelopeM": {
+        "w": 64,
+        "d": 56,
+        "h": 32
+      },
+      "footprintBoundsM": {
+        "xMin": 512,
+        "xMax": 576,
+        "zMin": 1156,
+        "zMax": 1212
+      },
+      "peakElevationYM": 184,
+      "interiorDepth": "FULL_INTERIOR",
+      "viewpointAnchors": [
+        "V1",
+        "V5",
+        "V6"
+      ],
+      "fluidContainers": [
+        "fc_keep_siege_cistern"
+      ],
+      "fluidSources": [],
+      "hydroRotors": [],
+      "kineticParts": [
+        "kp_keep_gatehouse_portcullis"
+      ]
+    }
+  ]
+}

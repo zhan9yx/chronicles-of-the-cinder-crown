@@ -1,0 +1,76 @@
+{
+  "wave": "LM-W1",
+  "totalCount": 4,
+  "passCount": 4,
+  "failCount": 0,
+  "items": [
+    {
+      "wave": "LM-W1",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l01_twin_arch_sea_gate.js",
+      "landmarkId": "L01",
+      "status": "new",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": "partial",
+      "roomKitReason": "Stage-2 Hero Landmark L01 (PARTIAL_INTERIOR)",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "LM-W1",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l02_west_double_chamber_ship.js",
+      "landmarkId": "L02",
+      "status": "new",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": "partial",
+      "roomKitReason": "Stage-2 Hero Landmark L02 (PARTIAL_INTERIOR)",
+      "fluidContainerCount": 2,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "LM-W1",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l03_east_seawall_crane_bastion.js",
+      "landmarkId": "L03",
+      "status": "new",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Stage-2 Hero Landmark L03 (FULL_INTERIOR)",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "LM-W1",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l04_west_wharf_crane_yard.js",
+      "landmarkId": "L04",
+      "status": "new",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": "partial",
+      "roomKitReason": "Stage-2 Hero Landmark L04 (PARTIAL_INTERIOR)",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    }
+  ]
+}

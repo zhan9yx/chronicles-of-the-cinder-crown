@@ -1,0 +1,251 @@
+{
+  "wave": "RK-W01",
+  "totalCount": 16,
+  "passCount": 16,
+  "failCount": 0,
+  "items": [
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_castle_turret_ruin.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit",
+        "strip_three_math"
+      ],
+      "roomKitStatus": "ruin",
+      "roomKitReason": "Collapsed or ruined shell structure without sealed enterable rooms",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_moss_roof_prayer_pavilion.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "ruin",
+      "roomKitReason": "Collapsed or ruined shell structure without sealed enterable rooms",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_rusted_winch_gatehouse.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:1"
+      ],
+      "roomKitStatus": "ruin",
+      "roomKitReason": "Collapsed or ruined shell structure without sealed enterable rooms",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_sunken_stairwell_mouth.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "roomKitStatus": "ruin",
+      "roomKitReason": "Collapsed or ruined shell structure without sealed enterable rooms",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_dc_belfry_tapestry_atelier.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_dc_vaulted_grain_arcade.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_basalt_muster_platform.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_heated_stone_stables.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_heavy_timber_hunters_hall.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_thickwall_supply_armory.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_three_tier_beacon_keep.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_iv_granite_twin_causeway.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_iv_redanvil_prime_forge.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_iv_veinsilver_assay_vault.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_wb_lattice_flora_conservatory.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_wb_living_bough_gatehouse.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured partial interior chamber within open civic or infrastructure structure",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    }
+  ]
+}

@@ -1,0 +1,251 @@
+{
+  "wave": "RK-W15",
+  "totalCount": 16,
+  "passCount": 16,
+  "failCount": 0,
+  "items": [
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/cultures/neutral_steppe_nomad_khanate/p3b_c3_sk_bld_golden_horn_council_pavilion.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/la34_basalt_tidal_pearl_workshop.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit",
+        "rotationY_to_rotation:5"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/la34_canoehouse_outrigger_boathall.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 1-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/cultures/pelagic_eight_isles/p3b_c3_pi_bld_palm_thatch_pearl_diver_lodge.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit",
+        "strip_three_math"
+      ],
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured partial interior chamber within open civic or infrastructure structure",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/cultures/pelagic_eight_isles/p5b_obsidian_coral_navigator_shrine.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/cultures/seasonal_festivals_and_fairs/p3b_c8_fest_autumn_pumpkin_arcade.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/cultures/seasonal_festivals_and_fairs/p3b_c8_fest_spring_bunting_gate.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/cultures/seasonal_festivals_and_fairs/p3b_c8_fest_summer_lantern_pier.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/cultures/seasonal_festivals_and_fairs/p5b_winter_solstice_pavilion.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 1-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/la34_feltweaver_saddle_yurt_shop.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/p3b_c4_sk_bld_caravan_camel_wool_exchange.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_adit_supply_hearth.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_cliff_lee_shelter.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_dark_river_boatyard.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_glowmoss_apothecary.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_outpost_pavilion.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured partial interior chamber within open civic or infrastructure structure",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    }
+  ]
+}

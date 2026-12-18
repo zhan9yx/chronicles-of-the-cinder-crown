@@ -205,7 +205,114 @@ function stoneColor(x, y, z, wet = false, coping = false) {
   return PAL.STONE_LIGHT;
 }
 
-export function build(ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "stepped_bluestone_well_shaft",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 37,
+    spillRimY: 0.448,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "stepped_bluestone_well_shaft_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.448,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+      Object.freeze({
+        id: "stepped_bluestone_well_shaft_outlet",
+        kind: "outlet",
+        localPos: Object.freeze({
+          x: 0.144,
+          y: 0.0768,
+          z: 0.384,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 0,
+          z: 1,
+        }),
+        radiusM: 0.12,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "well_apron_drainage_gutter",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 25,
+    spillRimY: 0.088,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "well_apron_drainage_gutter_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.088,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+      Object.freeze({
+        id: "well_apron_drainage_gutter_outlet",
+        kind: "outlet",
+        localPos: Object.freeze({
+          x: 0.144,
+          y: 0.0768,
+          z: 0.384,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 0,
+          z: 1,
+        }),
+        radiusM: 0.12,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "stepped_bluestone_well_shaft_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 0,
+      y: 0.698,
+      z: 0,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
 
   const setMatte = (x, y, z, color) => {
@@ -536,28 +643,7 @@ export function build(ctx = {}) {
     setMetal(hx, hy, hz, PAL.IRON_DARK);
   }
 
-  const waterFeatures = Object.freeze([
-    Object.freeze({
-      kind: 'surface',
-      position: localPos(CX, WELL_WATER_VY, CZ),
-      size: Object.freeze([r4(35 * VOXEL_SIZE), r4(35 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r5(-Math.PI / 2), 0, 0]),
-      tint: 0x2a6c76,
-      amplitude: 0.0025,
-      pin: 'top',
-      phase: 0.4,
-    }),
-    Object.freeze({
-      kind: 'surface',
-      position: localPos(76, GUTTER_WATER_VY, 95),
-      size: Object.freeze([r4(8 * VOXEL_SIZE), r4(22 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r5(-Math.PI / 2), 0, 0]),
-      tint: 0x3b7b7f,
-      amplitude: 0.0018,
-      pin: 'top',
-      phase: 1.7,
-    }),
-  ]);
+  
 
   const kineticParts = Object.freeze([]);
   const kineticMetadata = Object.freeze([
@@ -574,7 +660,6 @@ export function build(ctx = {}) {
     spec,
     facadePlan,
     interiorMeta,
-    waterFeatures,
     kineticParts,
     kineticMetadata,
     groundOffsetY: 0,
@@ -588,3 +673,15 @@ export default Object.freeze({
   spec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

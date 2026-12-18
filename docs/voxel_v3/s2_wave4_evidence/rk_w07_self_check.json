@@ -1,0 +1,255 @@
+{
+  "wave": "RK-W07",
+  "totalCount": 16,
+  "passCount": 16,
+  "failCount": 0,
+  "items": [
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/p3b_c1_civic_copperanvil_blast_mint_armory.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/p3b_c1_civic_master_luthier_music_conservatory.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/p3b_c1_civic_royal_coaching_exchange_stables.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit",
+        "strip_three_math",
+        "rotate_amplitude_to_oscillate:1"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/p3b_c1_civic_three_story_banquet_grand_tavern.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/p3b_c5_civ_copper_eave_municipal_bulletin_kiosk.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured partial interior chamber within open civic or infrastructure structure",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/p3b_c5_civ_griffin_basin_fountain_plaza_pavilion.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured partial interior chamber within open civic or infrastructure structure",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/p3b_c5_civ_vaulted_colonnade_arcade_market.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/p3b_c5_civ_wrought_iron_merchant_sign_archway.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/r18_c1_civic_astral_orrery_alchemical_spire.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/r18_c1_civic_dawn_crown_twin_belfry_sanctuary.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/r18_c1_civic_emeraldbough_conservatory_herbarium.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/r18_c1_civic_greyharbor_gantry_drydock_shipyard.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit",
+        "atoms_unmatched_ports:1"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/r18_c1_civic_ironthorn_bastion_magistrate_ward.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:1"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/r18_c1_civic_morningstar_stepped_vault_auction_hall.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit",
+        "floors_scalar_to_measured_array"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/r18_c5_civ_bridgehead_customs_guardhouse.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/r18_c5_civ_carillon_astronomic_clocktower.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    }
+  ]
+}

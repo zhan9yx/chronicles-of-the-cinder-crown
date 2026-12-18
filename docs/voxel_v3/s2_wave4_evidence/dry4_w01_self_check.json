@@ -1,0 +1,263 @@
+{
+  "wave": "DRY4-W01",
+  "totalCount": 16,
+  "passCount": 16,
+  "failCount": 0,
+  "items": [
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_warden_refuge_sanctum.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "strip_three_math"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/secretFloorVoxelEngine.js",
+      "landmarkId": null,
+      "status": "helper",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": null,
+      "roomKitReason": "",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/wt_03_broken_chain_zipline_well.js",
+      "landmarkId": null,
+      "status": "helper",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": null,
+      "roomKitReason": "",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/wt_03_darkriver_siphon_sluice.js",
+      "landmarkId": null,
+      "status": "superseded",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": "superseded",
+      "roomKitReason": "",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_biolume_spore_safe_lodge.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "strip_three_math"
+      ],
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured partial interior chamber within open civic or infrastructure structure",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_geode_ward_timber_cabin.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 2,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_icecavern_stove_felt_tent.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 2,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_magma_shield_basalt_shelter.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_moss_stone_refuge_hut.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 2,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/wt_02_dual_level_sluice_lock.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": null,
+      "roomKitReason": "",
+      "fluidContainerCount": 2,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_boss_bronze_gate.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_campfire_supply_niche.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 2,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_portcullis_lift_gate.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "strip_three_math"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_relief_vault_corridor.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 1-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 2,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_safehouse_ward_stele.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/p4s2_aquifer_crystal_survey_shelter.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 1-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    }
+  ]
+}

@@ -1,0 +1,253 @@
+{
+  "wave": "RK-W13",
+  "totalCount": 16,
+  "passCount": 16,
+  "failCount": 0,
+  "items": [
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p3b_c4_as_lab_starfall_resonator_vault.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p3b_c4_cw_bld_grand_brass_orrery_rotunda.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p3b_c4_cw_prem_chronometer_lens_tinker_shop.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/commonwealth_copperanvil/p3b_c3_ca_bld_geothermal_malt_brewhouse.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/commonwealth_copperanvil/p3b_c3_ca_bld_stepped_gable_assay_guildhall.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/concord_emerald_bough/p3b_c3_eb_bld_canopy_herb_tea_house.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/concord_emerald_bough/p3b_c3_eb_bld_heartwood_moonwell_pavilion.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured partial interior chamber within open civic or infrastructure structure",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/copperanvil_deepforge_railworks/la33_ca_bld_blast_furnace_trip_hammer_foundry.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured primary interior envelope derived from built shell bounds and floor datum",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/copperanvil_deepforge_railworks/p5b_minecart_turntable_switchhouse.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:1"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/emerald_bough_starlight_sanctum/la33_eb_bld_silverloom_brocade_atelier.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/emerald_bough_starlight_sanctum/la33_eb_prem_moonpetal_perfumery_boutique.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/greyharbor_shipyard_admiralty/la33_gh_bld_drydock_gantry_ropewalk_shed.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/greyharbor_shipyard_admiralty/p3b_c4_gh_bld_maritime_prize_auction_rotunda.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/ironthorn_frostpass_garrison/p3b_c4_it_bld_frostpass_portcullis_tollgate.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/ironthorn_frostpass_garrison/r18_c4_it_bld_timber_hotspring_bath_barracks.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:1"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/kingdom_greyharbor_south/p3b_c3_gh_bld_coral_arcade_customs_house.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "protocol": "independent_vision_cross_review_5view_full_triangles",
+  "views": [
+    "FRONT",
+    "ISO34",
+    "SIDE",
+    "REAR",
+    "TOP"
+  ],
+  "totalInspected": 32,
+  "finalPassCount": 32,
+  "finalFailCount": 0,
+  "rounds": [
+    {
+      "round": 1,
+      "reviewers": [
+        "Vision-A (L01-L16)",
+        "Vision-B (L17-L20, RK4, DRY8)"
+      ],
+      "passCount": 16,
+      "failCount": 16,
+      "findings": [
+        "DRY8 (8/8) and RK4 (4/4) passed Round 1 with zero static water and intact closed shells.",
+        "L03, L05, L09, L19 passed Round 1.",
+        "Renderer triangle decimation (strideTri > 1 on >350k tris) caused false checkerboard holes on 9 large landmarks (L01, L02, L04, L11, L12, L14, L15, L16) - fixed by setting strideTri = 1 (100% full triangles).",
+        "Real geometry defects identified and fixed autonomously: L06/L07/L08/L10 missing upper gable end walls; L13 missing short-side center-bay end walls and courtyard side paving; L17 dome-to-colonnade vertical gap and side eave strip; L18 skybridge-to-spire gaps; L20 thin disconnected perimeter curtain walls."
+      ]
+    },
+    {
+      "round": 2,
+      "reviewers": [
+        "Vision-C (L01, L02, L04, L06, L07, L08, L10, L11)",
+        "Vision-C-Part2 (L12-L18, L20)"
+      ],
+      "passCount": 15,
+      "failCount": 1,
+      "findings": [
+        "15/16 passed; L13 flagged for missing short-side center-bay walls and courtyard side paving, immediately fixed in-place and re-rendered."
+      ]
+    },
+    {
+      "round": 3,
+      "reviewers": [
+        "Vision-C-Final (L13)"
+      ],
+      "passCount": 1,
+      "failCount": 0,
+      "findings": [
+        "L13 verified PASS across all 5 views: closed short-side walls and gables, full closed courtyard paving, zero static water."
+      ]
+    }
+  ],
+  "contactSheets": [
+    "docs/voxel_v3/s2_wave4_evidence/contact_sheets/sheet_01_L01_L08.png",
+    "docs/voxel_v3/s2_wave4_evidence/contact_sheets/sheet_02_L09_L16.png",
+    "docs/voxel_v3/s2_wave4_evidence/contact_sheets/sheet_03_L17_L20_RK4.png",
+    "docs/voxel_v3/s2_wave4_evidence/contact_sheets/sheet_04_DRY8.png"
+  ]
+}

@@ -2444,3 +2444,7 @@ export function createEstateOrRenewalDescriptor(spec) {
 }
 
 export { lerpColorHex, shadeColorHex };
+
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([]);

@@ -21,7 +21,43 @@
  *     voussoir arches, cornice coping, timber knee braces, and iron strapwork.
  */
 
-import { Vector3, Quaternion, Euler } from 'three';
+// Pure-data math helpers (zero three import)
+class Vector3 {
+  constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+  set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+  copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; }
+  clone() { return new Vector3(this.x, this.y, this.z); }
+  add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; }
+  sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; }
+  multiplyScalar(s) { this.x *= s; this.y *= s; this.z *= s; return this; }
+  length() { return Math.hypot(this.x, this.y, this.z); }
+  normalize() { const l = this.length() || 1; this.x /= l; this.y /= l; this.z /= l; return this; }
+  toArray() { return [this.x, this.y, this.z]; }
+}
+class Euler {
+  constructor(x = 0, y = 0, z = 0, order = 'XYZ') { this.x = x; this.y = y; this.z = z; this.order = order; }
+  set(x, y, z, order = this.order) { this.x = x; this.y = y; this.z = z; this.order = order; return this; }
+}
+class Quaternion {
+  constructor(x = 0, y = 0, z = 0, w = 1) { this.x = x; this.y = y; this.z = z; this.w = w; }
+  set(x, y, z, w) { this.x = x; this.y = y; this.z = z; this.w = w; return this; }
+  setFromAxisAngle(axis, angle) {
+    const h = angle * 0.5, s = Math.sin(h);
+    this.x = axis.x * s; this.y = axis.y * s; this.z = axis.z * s; this.w = Math.cos(h);
+    return this;
+  }
+  setFromEuler(e) {
+    const c1 = Math.cos(e.x * 0.5), c2 = Math.cos(e.y * 0.5), c3 = Math.cos(e.z * 0.5);
+    const s1 = Math.sin(e.x * 0.5), s2 = Math.sin(e.y * 0.5), s3 = Math.sin(e.z * 0.5);
+    this.x = s1 * c2 * c3 + c1 * s2 * s3;
+    this.y = c1 * s2 * c3 - s1 * c2 * s3;
+    this.z = c1 * c2 * s3 + s1 * s2 * c3;
+    this.w = c1 * c2 * c3 - s1 * s2 * s3;
+    return this;
+  }
+  clone() { return new Quaternion(this.x, this.y, this.z, this.w); }
+}
+
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
@@ -180,35 +216,7 @@ export const facadePlan = Object.freeze({
   }),
 });
 
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'subterranean_river_wharf_canal',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(CANAL_X0), toLocalZ(CANAL_Z0)]),
-        Object.freeze([toLocalX(CANAL_X1 + 1), toLocalZ(CANAL_Z0)]),
-        Object.freeze([toLocalX(CANAL_X1 + 1), toLocalZ(CANAL_Z1 + 1)]),
-        Object.freeze([toLocalX(CANAL_X0), toLocalZ(CANAL_Z1 + 1)]),
-      ]),
-      bottomY: toLocalY(2),
-      levelY: toLocalY(7),
-      rimY: toLocalY(10),
-      waveM: 0.02,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'east_spring_outfall_cascade',
-      kind: 'cascade',
-      source: Object.freeze([toLocalX(CANAL_X1), toLocalY(13.5), toLocalZ(205)]),
-      receiver: 'subterranean_river_wharf_canal',
-      landingXZ: Object.freeze([toLocalX(CANAL_X1 - 5), toLocalZ(205)]),
-      widthM: 0.45,
-      spanXZ: Object.freeze([0, 1]),
-    }),
-  ]),
-});
+
 
 const HEARTH_FACILITIES = Object.freeze({
   hearths: Object.freeze([
@@ -245,7 +253,6 @@ export const spec = Object.freeze({
   minY: 0,
   doorClearWidthM: 2.4,
   doorClearHeightM: 2.8,
-  waterLayout,
   facilities: HEARTH_FACILITIES,
   palette: PAL,
 });
@@ -1194,7 +1201,72 @@ function attachKineticChild(handle, nodeName, subGrid, worldPos, pivotLocal, lod
   }
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "subterranean_river_wharf_canal",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 9479,
+    spillRimY: 0.625,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "subterranean_river_wharf_canal_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -0.0313,
+          y: 0.625,
+          z: 5.3125,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.575,
+      }),
+      Object.freeze({
+        id: "subterranean_river_wharf_canal_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -0.0313,
+          y: 0.775,
+          z: 4.7438,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "subterranean_river_wharf_canal_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: -0.0313,
+      y: 0.875,
+      z: 5.3125,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
   const paneRecords = [];
   const g = buildVoxelGrid(paneRecords);
@@ -1315,7 +1387,6 @@ export function build(id = entryId, ctx = {}) {
     glassPanes,
     clothParts,
     kineticParts,
-    waterLayout,
   });
 
   // Attach real separable movable child submeshes (local vertices, ZERO double offset)
@@ -1331,3 +1402,51 @@ export function build(id = entryId, ctx = {}) {
 }
 
 export default build;
+
+function _buildRoomKitBase(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}
+
+// [roomKit] Measured pure-data architectural roomKit & deterministic ctx.layout consumer
+const _ROOMKIT_FLOORS = Object.freeze([0]);
+const _ROOMKIT_STATUS = "shell";
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[14,10.25,12.875],"options":["primary_plan"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"primary_plan","kind":"plan","use":"landmark","rooms":[{"roomId":"main_zone","floorId":0,"kind":"shell","x":0,"z":0,"hx":5.6,"hz":5.15,"floorY":0,"ceiling":8.7125}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"main_zone"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'finish_trim' && s?.variantId === 'trim_weathered');
+    if (altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          b.colors[0] = Math.max(0, b.colors[0] * 0.94);
+          b.colors[1] = Math.max(0, b.colors[1] * 0.96);
+          b.colors[2] = Math.min(1, b.colors[2] * 1.02);
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+  }
+  return handle;
+}
+export const buildVisual = build;

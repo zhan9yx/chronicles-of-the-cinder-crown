@@ -171,7 +171,156 @@ function coarsePaint(kind, base, step = 4) {
   return (x, y, z) => fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
 }
 
-export function build(ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "upstream_irrigation_intake_channel",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 25,
+    spillRimY: 0.192,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "upstream_irrigation_intake_channel_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.192,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+      Object.freeze({
+        id: "upstream_irrigation_intake_channel_outlet",
+        kind: "outlet",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.132,
+          z: 0.36,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 0,
+          z: 1,
+        }),
+        radiusM: 0.12,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "west_diversion_branch_canal",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 25,
+    spillRimY: 0.176,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "west_diversion_branch_canal_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.176,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+      Object.freeze({
+        id: "west_diversion_branch_canal_outlet",
+        kind: "outlet",
+        localPos: Object.freeze({
+          x: -0.208,
+          y: 0.132,
+          z: 0.368,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 0,
+          z: 1,
+        }),
+        radiusM: 0.12,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "east_diversion_branch_canal",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 25,
+    spillRimY: 0.176,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "east_diversion_branch_canal_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.176,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+      Object.freeze({
+        id: "east_diversion_branch_canal_outlet",
+        kind: "outlet",
+        localPos: Object.freeze({
+          x: 0.208,
+          y: 0.132,
+          z: 0.368,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 0,
+          z: 1,
+        }),
+        radiusM: 0.12,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "upstream_irrigation_intake_channel_source",
+    kind: "channel_inlet",
+    flowRateLs: 18,
+    localPos: Object.freeze({
+      x: 0,
+      y: 0.442,
+      z: 0,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
 
   const P = {
@@ -341,48 +490,7 @@ export function build(ctx = {}) {
       r5((z - cz) * VOXEL_SIZE),
     ]);
 
-  const waterFeatures = Object.freeze([
-    // 1. Upstream intake canal water surface
-    Object.freeze({
-      kind: 'surface',
-      position: toLocal(58, UPSTREAM_WATER_VY, 23),
-      size: Object.freeze([r4(43 * VOXEL_SIZE), r4(40 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r5(-Math.PI * 0.5), 0, 0]),
-      tint: 0x4fa6b8,
-      amplitude: 0.04,
-      phase: 0.0,
-    }),
-    // 2. Active under-sluice discharge cascade emerging below the timber paddle board
-    Object.freeze({
-      kind: 'cascade',
-      position: toLocal(58, 17.5, 47.5),
-      size: Object.freeze([r4(40 * VOXEL_SIZE), r4(9 * VOXEL_SIZE)]),
-      rotation: Object.freeze([0.36, 0, 0]),
-      tint: 0x7fd0e2,
-      amplitude: 0.08,
-      phase: 0.55,
-    }),
-    // 3. Downstream West field-diversion canal surface
-    Object.freeze({
-      kind: 'surface',
-      position: toLocal(32, BRANCH_WATER_VY, 76),
-      size: Object.freeze([r4(27 * VOXEL_SIZE), r4(41 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r5(-Math.PI * 0.5), 0, 0]),
-      tint: 0x4ca3b5,
-      amplitude: 0.045,
-      phase: 1.15,
-    }),
-    // 4. Downstream East field-diversion canal surface
-    Object.freeze({
-      kind: 'surface',
-      position: toLocal(84, BRANCH_WATER_VY, 76),
-      size: Object.freeze([r4(27 * VOXEL_SIZE), r4(41 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r5(-Math.PI * 0.5), 0, 0]),
-      tint: 0x4ca3b5,
-      amplitude: 0.045,
-      phase: 1.75,
-    }),
-  ]);
+  
 
   const kineticParts = Object.freeze([]);
   const kineticMetadata = Object.freeze([
@@ -407,7 +515,6 @@ export function build(ctx = {}) {
     spec,
     facadePlan,
     interiorMeta,
-    waterFeatures,
     kineticParts,
     kineticMetadata,
     groundOffsetY: 0,
@@ -421,3 +528,15 @@ export default Object.freeze({
   spec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

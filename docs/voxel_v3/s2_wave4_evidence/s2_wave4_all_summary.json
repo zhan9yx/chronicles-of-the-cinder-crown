@@ -1,0 +1,189 @@
+{
+  "baselineCommit": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "totalWaves": 33,
+  "totalItems": 461,
+  "passCount": 461,
+  "failCount": 0,
+  "gitDiffCount": 441,
+  "extraTrackedEdits": [],
+  "untouchedAssignedCount": 0,
+  "phaseCAssertions": {
+    "count20": true,
+    "allMcKitsReferenced": true,
+    "missingMcKits": [],
+    "hydraulicBranchesMonotonic": true,
+    "overlapPairs": []
+  },
+  "visionReview": {
+    "totalInspected": 32,
+    "passCount": 32,
+    "failCount": 0
+  },
+  "waves": {
+    "DRY4-W01": {
+      "total": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    "DRY4-W02": {
+      "total": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    "DRY4-W03": {
+      "total": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    "DRY4-W04": {
+      "total": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    "DRY4-W05": {
+      "total": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    "DRY4-W06": {
+      "total": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    "DRY4-W07": {
+      "total": 11,
+      "pass": 11,
+      "fail": 0
+    },
+    "RK-W01": {
+      "total": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    "RK-W02": {
+      "total": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    "RK-W03": {
+      "total": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    "RK-W04": {
+      "total": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    "RK-W05": {
+      "total": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    "RK-W06": {
+      "total": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    "RK-W07": {
+      "total": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    "RK-W08": {
+      "total": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    "RK-W09": {
+      "total": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    "RK-W10": {
+      "total": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    "RK-W11": {
+      "total": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    "RK-W12": {
+      "total": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    "RK-W13": {
+      "total": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    "RK-W14": {
+      "total": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    "RK-W15": {
+      "total": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    "RK-W16": {
+      "total": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    "RK-W17": {
+      "total": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    "RK-W18": {
+      "total": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    "RK-W19": {
+      "total": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    "RK-W20": {
+      "total": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    "RK-W21": {
+      "total": 14,
+      "pass": 14,
+      "fail": 0
+    },
+    "LM-W1": {
+      "total": 4,
+      "pass": 4,
+      "fail": 0
+    },
+    "LM-W2": {
+      "total": 4,
+      "pass": 4,
+      "fail": 0
+    },
+    "LM-W3": {
+      "total": 4,
+      "pass": 4,
+      "fail": 0
+    },
+    "LM-W4": {
+      "total": 4,
+      "pass": 4,
+      "fail": 0
+    },
+    "LM-W5": {
+      "total": 4,
+      "pass": 4,
+      "fail": 0
+    }
+  }
+}

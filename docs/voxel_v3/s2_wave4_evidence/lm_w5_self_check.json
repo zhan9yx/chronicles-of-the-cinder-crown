@@ -1,0 +1,76 @@
+{
+  "wave": "LM-W5",
+  "totalCount": 4,
+  "passCount": 4,
+  "failCount": 0,
+  "items": [
+    {
+      "wave": "LM-W5",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l17_acropolis_colonnaded_civic_plaza.js",
+      "landmarkId": "L17",
+      "status": "new",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Stage-2 Hero Landmark L17 (FULL_INTERIOR)",
+      "fluidContainerCount": 2,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "LM-W5",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l18_twin_bell_observatory_spires.js",
+      "landmarkId": "L18",
+      "status": "new",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Stage-2 Hero Landmark L18 (FULL_INTERIOR)",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "LM-W5",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l19_high_acropolis_reservoir_master.js",
+      "landmarkId": "L19",
+      "status": "new",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": "partial",
+      "roomKitReason": "Stage-2 Hero Landmark L19 (PARTIAL_INTERIOR)",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "LM-W5",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l20_eastern_cliffside_keep_outer.js",
+      "landmarkId": "L20",
+      "status": "new",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Stage-2 Hero Landmark L20 (FULL_INTERIOR)",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    }
+  ]
+}

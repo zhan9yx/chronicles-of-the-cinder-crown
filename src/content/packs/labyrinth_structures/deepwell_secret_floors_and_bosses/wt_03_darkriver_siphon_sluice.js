@@ -448,7 +448,57 @@ function buildDepthGaugeLanterns(g) {
   }
 }
 
-export function build(ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "darkriver_siphon_canal_channel",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 5143,
+    spillRimY: 1.015,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "darkriver_siphon_canal_channel_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0,
+          y: 1.015,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.672,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "darkriver_siphon_canal_channel_source",
+    kind: "channel_inlet",
+    flowRateLs: 18,
+    localPos: Object.freeze({
+      x: 0,
+      y: 1.265,
+      z: 0,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE, {
     centerX: CX,
     centerZ: CZ,
@@ -483,35 +533,7 @@ export function build(ctx = {}) {
   );
 
   // Live runtime procedural water surface + twin siphon discharge cascades
-  const waterFeatures = Object.freeze([
-    Object.freeze({
-      kind: 'surface',
-      position: localPos(CX, WATER_VY, CZ),
-      size: Object.freeze([r3(48 * VOXEL_SIZE), r3(120 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r4(-Math.PI / 2), 0, 0]),
-      tint: 0x164e63,
-      amplitude: 0.016,
-      phase: 0,
-    }),
-    Object.freeze({
-      kind: 'cascade',
-      position: localPos(41, 28, 100),
-      size: Object.freeze([r3(8 * VOXEL_SIZE), r3(13 * VOXEL_SIZE)]),
-      rotation: Object.freeze([0, r4(Math.PI / 2), 0]),
-      tint: 0x2b8599,
-      amplitude: 0.02,
-      phase: 0.4,
-    }),
-    Object.freeze({
-      kind: 'cascade',
-      position: localPos(83, 28, 100),
-      size: Object.freeze([r3(8 * VOXEL_SIZE), r3(13 * VOXEL_SIZE)]),
-      rotation: Object.freeze([0, r4(-Math.PI / 2), 0]),
-      tint: 0x2b8599,
-      amplitude: 0.02,
-      phase: 1.9,
-    }),
-  ]);
+  
 
   const kineticParts = Object.freeze([]);
 
@@ -554,7 +576,6 @@ export function build(ctx = {}) {
     spec,
     facadePlan,
     interiorMeta,
-    waterFeatures,
     kineticParts,
     kineticMetadata,
     groundOffsetY: 0,
@@ -568,3 +589,15 @@ export default {
   interiorMeta,
   build,
 };
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

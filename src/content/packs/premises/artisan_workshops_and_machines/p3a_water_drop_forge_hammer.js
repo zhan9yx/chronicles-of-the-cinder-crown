@@ -142,64 +142,7 @@ const WATER_BASIN = Object.freeze({
 });
 
 // Turn 14 3D waterLayout v2: live animated tailrace flume + quench trough + 3 active streams
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'waterwheel_tailrace_pool',
-      outlineXZ: Object.freeze([
-        Object.freeze([lx(6.2), lz(20.2)]),
-        Object.freeze([lx(17.8), lz(20.2)]),
-        Object.freeze([lx(17.8), lz(76.8)]),
-        Object.freeze([lx(6.2), lz(76.8)]),
-      ]),
-      bottomY: ly(TR_FLOOR_VY),
-      levelY: ly(TR_WATER_VY),
-      rimY: ly(TR_RIM_VY),
-      waveM: 0.034,
-    }),
-    Object.freeze({
-      id: 'forge_quench_trough_pool',
-      outlineXZ: Object.freeze([
-        Object.freeze([lx(99.2), lz(61.2)]),
-        Object.freeze([lx(115.8), lz(61.2)]),
-        Object.freeze([lx(115.8), lz(79.8)]),
-        Object.freeze([lx(99.2), lz(79.8)]),
-      ]),
-      bottomY: ly(Q_FLOOR_VY),
-      levelY: ly(Q_WATER_VY),
-      rimY: ly(Q_RIM_VY),
-      waveM: 0.032,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'headrace_wheel_cascade',
-      kind: 'cascade',
-      source: Object.freeze([lx(12), ly(56), lz(26.5)]),
-      receiver: 'waterwheel_tailrace_pool',
-      landingXZ: Object.freeze([lx(12), lz(30)]),
-      widthM: 0.12,
-      spanXZ: Object.freeze([1, 0]),
-    }),
-    Object.freeze({
-      id: 'wheel_paddle_splash_pour',
-      kind: 'pour',
-      source: Object.freeze([lx(12), ly(26), lz(62)]),
-      receiver: 'waterwheel_tailrace_pool',
-      landingXZ: Object.freeze([lx(12), lz(64)]),
-      widthM: 0.08,
-    }),
-    Object.freeze({
-      id: 'quench_trough_inlet_pour',
-      kind: 'pour',
-      source: Object.freeze([lx(107), ly(30), lz(63)]),
-      receiver: 'forge_quench_trough_pool',
-      landingXZ: Object.freeze([lx(107), lz(66)]),
-      widthM: 0.055,
-    }),
-  ]),
-});
+
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
@@ -638,7 +581,114 @@ function buildDryQuenchTrough(g) {
   boxSafe(g, 105, 31, 56, 109, 33, 59, PAL.brassBearing, 'metal');
 }
 
-export function build(idOrCtx = {}, maybeCtx) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "waterwheel_tailrace_pool",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 68,
+    spillRimY: 0.3,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "waterwheel_tailrace_pool_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -1.04,
+          y: 0.3,
+          z: 0.01,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+      Object.freeze({
+        id: "waterwheel_tailrace_pool_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -1.04,
+          y: 0.45,
+          z: -0.406,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "forge_quench_trough_pool",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 37,
+    spillRimY: 0.52,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "forge_quench_trough_pool_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0.87,
+          y: 0.52,
+          z: 0.45,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+      Object.freeze({
+        id: "forge_quench_trough_pool_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 0.87,
+          y: 0.67,
+          z: 0.414,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "waterwheel_tailrace_pool_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: -1.04,
+      y: 0.55,
+      z: 0.01,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   const ctx = (typeof idOrCtx === 'string' ? maybeCtx : idOrCtx) || {};
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
 
@@ -685,7 +735,6 @@ export function build(idOrCtx = {}, maybeCtx) {
     facadePlan,
     interiorMeta,
     facilities,
-    waterLayout,
     kineticParts,
     kineticMetadata,
     groundOffsetY: 0,
@@ -694,3 +743,15 @@ export function build(idOrCtx = {}, maybeCtx) {
 
 export const buildP3aWaterDropForgeHammer = build;
 export default build;
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

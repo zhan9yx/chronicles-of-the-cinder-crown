@@ -1,0 +1,5391 @@
+{
+  "session": "Session 2 Wave 4",
+  "baselineCommit": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "ancestorVerified": "1f5f43f76bef9787322976d3c3e60a032ef45e7f",
+  "totalWaves": 33,
+  "totalAssigned": 461,
+  "completedCount": 461,
+  "pendingCount": 0,
+  "existingModifiedCount": 441,
+  "newLandmarksCount": 20,
+  "roomKitCoverage": {
+    "activeBuildingsUpgraded": 423,
+    "newLandmarksWithRoomKit": 20,
+    "statusDistribution": {
+      "shell": 145,
+      "helper_or_superseded": 18,
+      "partial": 31,
+      "enterable": 257,
+      "ruin": 10
+    }
+  },
+  "gateResults": {
+    "verify_all_461": {
+      "exitCode": 0,
+      "passCount": 461,
+      "failCount": 0
+    },
+    "eng_packs": {
+      "exitCode": 0,
+      "packs": 107,
+      "entries": 2759,
+      "files": 3012,
+      "violations": 0
+    },
+    "check_no_new_pack_three": {
+      "exitCode": 0,
+      "ok": true,
+      "violationCount": 0,
+      "matchedAllowlistCount": 83,
+      "staleAllowlistCount": 23
+    },
+    "check_atomic_assets": {
+      "exitCode": 0,
+      "targetFilesClean": 7,
+      "unmatchedPorts": 0
+    },
+    "vision_cross_review": {
+      "exitCode": 0,
+      "totalInspected": 32,
+      "passCount": 32,
+      "failCount": 0
+    }
+  },
+  "phaseCAssertions": {
+    "count20": true,
+    "allMcKitsReferenced": true,
+    "missingMcKits": [],
+    "hydraulicBranchesMonotonic": true,
+    "overlapPairs": []
+  },
+  "interfaceProposals": [
+    {
+      "id": "PROP-S2W4-01",
+      "targetFile": "src/content/packs/phase2Wire.js",
+      "function": "wireCraftEntry",
+      "summary": "Forward mod.roomKit and mod.architecture onto the wired pack entry object alongside mod.buildingMeta and mod.interiorMeta so runtime RoomKit assembly can read exported roomKit directly from wired pack entries.",
+      "reason": "src/content/packs/phase2Wire.js is outside Session 2 write scope; all 423 active buildings and 20 landmarks now export compileRoomKit-verified roomKit and consume ctx.layout in their build functions."
+    },
+    {
+      "id": "PROP-S2W4-02",
+      "targetFile": "docs/architecture_research/pack_three_allowlist.json",
+      "summary": "Prune 23 stale entries cleared by Session 2 strip_three_math (staleAllowlistCount = 23 in check-no-new-pack-three.mjs).",
+      "reason": "pack_three_allowlist.json is reserved for host consolidation upon merge."
+    }
+  ],
+  "completed": [
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_warden_refuge_sanctum.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "strip_three_math"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/secretFloorVoxelEngine.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "roomKitStatus": "helper_or_superseded",
+      "roomKitReason": "non_standalone_or_superseded_dry_migration"
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/wt_03_broken_chain_zipline_well.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "roomKitStatus": "helper_or_superseded",
+      "roomKitReason": "non_standalone_or_superseded_dry_migration"
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/wt_03_darkriver_siphon_sluice.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "roomKitStatus": "helper_or_superseded",
+      "roomKitReason": "non_standalone_or_superseded_dry_migration"
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_biolume_spore_safe_lodge.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "strip_three_math"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured partial interior chamber within open civic or infrastructure structure"
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_geode_ward_timber_cabin.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_icecavern_stove_felt_tent.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_magma_shield_basalt_shelter.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_moss_stone_refuge_hut.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/wt_02_dual_level_sluice_lock.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "roomKitStatus": "helper_or_superseded",
+      "roomKitReason": "non_standalone_or_superseded_dry_migration"
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_boss_bronze_gate.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_campfire_supply_niche.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_portcullis_lift_gate.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "strip_three_math"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_relief_vault_corridor.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 1-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_safehouse_ward_stele.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W01",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/p4s2_aquifer_crystal_survey_shelter.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 1-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W02",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/p4s2_deep_forge_rail_outpost.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W02",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/p4s2_dwarven_runic_ward_stone_lodge.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "strip_three_math"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 1-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W02",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/p4s2_karst_river_stonewheel_watermill.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W02",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/p4s2_monster_chef_ironpot_safehouse.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured primary interior envelope derived from built shell bounds and floor datum"
+    },
+    {
+      "wave": "DRY4-W02",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/p4s2_obsidian_geothermal_forge_hut.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 1-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W02",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/p4s2_orcish_subterranean_granary_cabin.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 1-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W02",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/p4s2_shadow_caravan_delver_camp.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "strip_three_math"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W02",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/p4s2_sunken_crown_cistern_ward.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W02",
+      "phase": "A",
+      "file": "src/content/packs/labyrinth_structures/r18_c1_lab_enclave_sporelight_myconid_wharf.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W02",
+      "phase": "A",
+      "file": "src/content/packs/premises/artisan_workshops_and_machines/hm_01_water_drop_forge_hammer.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "roomKitStatus": "helper_or_superseded",
+      "roomKitReason": "non_standalone_or_superseded_dry_migration"
+    },
+    {
+      "wave": "DRY4-W02",
+      "phase": "A",
+      "file": "src/content/packs/premises/artisan_workshops_and_machines/p3a_quench_fume_hood_trough.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "atoms_review_signal:1"
+      ],
+      "ok": true,
+      "roomKitStatus": "helper_or_superseded",
+      "roomKitReason": "non_standalone_or_superseded_dry_migration"
+    },
+    {
+      "wave": "DRY4-W02",
+      "phase": "A",
+      "file": "src/content/packs/premises/artisan_workshops_and_machines/p3a_water_drop_forge_hammer.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "atoms_review_signal:1"
+      ],
+      "ok": true,
+      "roomKitStatus": "helper_or_superseded",
+      "roomKitReason": "non_standalone_or_superseded_dry_migration"
+    },
+    {
+      "wave": "DRY4-W02",
+      "phase": "A",
+      "file": "src/content/packs/premises/artisan_workshops_and_machines/p3b_c11_mch_twin_granite_stone_mill.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W02",
+      "phase": "A",
+      "file": "src/content/packs/premises/artisan_workshops_and_machines/wt_02_quench_fume_hood_trough.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "roomKitStatus": "helper_or_superseded",
+      "roomKitReason": "non_standalone_or_superseded_dry_migration"
+    },
+    {
+      "wave": "DRY4-W02",
+      "phase": "A",
+      "file": "src/content/packs/premises/interior_shops_and_guild_rooms/p3b_c8_shop_heavy_armor_fitting_hall.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W02",
+      "phase": "A",
+      "file": "src/content/packs/premises/interior_shops_and_guild_rooms/p3b_c8_shop_hundred_herb_apothecary.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/premises/p3b_c1_prem_copperanvil_blast_smithy_workshop.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/premises/p3b_c1_prem_karst_wharf_subterranean_post.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/premises/p3b_c1_prem_royal_road_coaching_inn_yard.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/premises/r18_c1_prem_astral_vellum_scriptorium_shop.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/premises/r18_c1_prem_canal_hearth_two_story_tavern.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/premises/r18_c1_prem_mistfen_skylight_apothecary_lab.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/premises/r18_c5_prem_indigo_loom_silk_dyeworks.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p3a_stepped_stone_well.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "roomKitStatus": "helper_or_superseded",
+      "roomKitReason": "non_standalone_or_superseded_dry_migration"
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p3b_c8_str_livestock_trade_pen.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_coach_relay_post.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured primary interior envelope derived from built shell bounds and floor datum"
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_fishmarket_boardwalk.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured primary interior envelope derived from built shell bounds and floor datum"
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_fountain_plaza.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_gate_bulletin_kiosk.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured partial interior chamber within open civic or infrastructure structure"
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_locust_shade_court.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured primary interior envelope derived from built shell bounds and floor datum"
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_nightwatch_booth.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured primary interior envelope derived from built shell bounds and floor datum"
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_open_smithy_shed.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/wt_03_stepped_stone_well.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "roomKitStatus": "helper_or_superseded",
+      "roomKitReason": "non_standalone_or_superseded_dry_migration"
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/p4s2_coastal_harbor_port.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/p4s2_concentric_royal_capital.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/p4s2_crossroad_market_town.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "strip_three_math"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/p4s2_deepwater_timber_jetty.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/p4s2_octagonal_coastal_lighthouse.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "strip_three_math"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/p4s2_pastoral_hamlet.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/p4s2_roadside_wayfarer_pavilion.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/p4s2_stepped_plaza_fountain_obelisk.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/p4s2_three_arch_stone_bridge.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/p4s2_twin_tower_barbican_gatehouse.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "strip_three_math"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured partial interior chamber within open civic or infrastructure structure"
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3a_field_diversion_sluice.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "roomKitStatus": "helper_or_superseded",
+      "roomKitReason": "non_standalone_or_superseded_dry_migration"
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_caravan_campfire_laager.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "strip_three_math"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_culvert_stone_causeway.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "strip_three_math"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_masonry_elevated_aqueduct.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_stream_timber_waterwheel.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "strip_three_math"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W05",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_bluestone_single_arch_bridge.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W05",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_cliff_cantilever_trestle.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W05",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_gorge_rope_plank_bridge.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W05",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_highway_relay_pavilion.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured partial interior chamber within open civic or infrastructure structure"
+    },
+    {
+      "wave": "DRY4-W05",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_ironchain_slab_bridge.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W05",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_redbrick_twin_arch_bridge.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W05",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_thatched_roadside_teashed.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W05",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_twinpier_covered_bridge.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W05",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/wt_01_field_diversion_sluice.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "roomKitStatus": "helper_or_superseded",
+      "roomKitReason": "non_standalone_or_superseded_dry_migration"
+    },
+    {
+      "wave": "DRY4-W05",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/wt_01_roadside_horse_trough.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "roomKitStatus": "helper_or_superseded",
+      "roomKitReason": "non_standalone_or_superseded_dry_migration"
+    },
+    {
+      "wave": "DRY4-W05",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_lord_manor_t3.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W05",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_lumber_t2.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W05",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_lumber_t3.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W05",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_market_arcade_t3.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W05",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_quarry_t3.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W05",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_tavern_t3.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W06",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_civic_well_pavilion.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured partial interior chamber within open civic or infrastructure structure"
+    },
+    {
+      "wave": "DRY4-W06",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_defense_stonewall_t2.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W06",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_granary_t2.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured primary interior envelope derived from built shell bounds and floor datum"
+    },
+    {
+      "wave": "DRY4-W06",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_guild_t1.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured primary interior envelope derived from built shell bounds and floor datum"
+    },
+    {
+      "wave": "DRY4-W06",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_lord_manor_t1.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W06",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_lumber_t1.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured primary interior envelope derived from built shell bounds and floor datum"
+    },
+    {
+      "wave": "DRY4-W06",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_market_stalls_t1.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W06",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_quarry_t1.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured primary interior envelope derived from built shell bounds and floor datum"
+    },
+    {
+      "wave": "DRY4-W06",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_quarry_t2.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W06",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/blueprintVoxelEngine.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "roomKitStatus": "helper_or_superseded",
+      "roomKitReason": "non_standalone_or_superseded_dry_migration"
+    },
+    {
+      "wave": "DRY4-W06",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_fountain_atrium_courtyard.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "roomKitStatus": "helper_or_superseded",
+      "roomKitReason": "non_standalone_or_superseded_dry_migration"
+    },
+    {
+      "wave": "DRY4-W06",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4s2_steppe_felt_trade_camp.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W06",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4s2_twin_wagon_caravan_camp.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W06",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/r18_c9_blp_baycliff_belvedere_villa.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W06",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/r18_c9_blp_rebraced_timber_granary.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W06",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/r18_c9_blp_reopened_hearth_smithy.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W07",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/r18_c9_blp_silk_dyehouse_branch.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "rotate_amplitude_to_oscillate:1"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W07",
+      "phase": "A",
+      "file": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_dwarven_furnace_ruin.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "ruin",
+      "roomKitReason": "Collapsed or ruined shell structure without sealed enterable rooms"
+    },
+    {
+      "wave": "DRY4-W07",
+      "phase": "A",
+      "file": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_summit_brass_observatory.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "ruin",
+      "roomKitReason": "Collapsed or ruined shell structure without sealed enterable rooms"
+    },
+    {
+      "wave": "DRY4-W07",
+      "phase": "A",
+      "file": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_vine_broken_belfry.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "ruin",
+      "roomKitReason": "Collapsed or ruined shell structure without sealed enterable rooms"
+    },
+    {
+      "wave": "DRY4-W07",
+      "phase": "A",
+      "file": "src/content/packs/biomes/ancient_ruins_and_shrines/p4s2_half_collapsed_cloister.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "strip_three_math"
+      ],
+      "ok": true,
+      "roomKitStatus": "ruin",
+      "roomKitReason": "Collapsed or ruined shell structure without sealed enterable rooms"
+    },
+    {
+      "wave": "DRY4-W07",
+      "phase": "A",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_dc_twin_arch_rivergate.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W07",
+      "phase": "A",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_silk_dye_tailor_house.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W07",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_fountain_atrium_courtyard.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "DRY4-W07",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_riverbank_amphibious_depot.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "DRY4-W07",
+      "phase": "A",
+      "file": "src/content/packs/biomes/rare_encounter_clue_sites/p3a_red_cord_sealed_well.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "roomKitStatus": "helper_or_superseded",
+      "roomKitReason": "non_standalone_or_superseded_dry_migration"
+    },
+    {
+      "wave": "DRY4-W07",
+      "phase": "A",
+      "file": "src/content/packs/flora/alpine_snow_and_highland_flora/p3a_frozen_cascade_brook_rock.js",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "roomKitStatus": "helper_or_superseded",
+      "roomKitReason": "non_standalone_or_superseded_dry_migration"
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_castle_turret_ruin.js",
+      "tasks": [
+        "roomKit",
+        "strip_three_math"
+      ],
+      "ok": true,
+      "roomKitStatus": "ruin",
+      "roomKitReason": "Collapsed or ruined shell structure without sealed enterable rooms"
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_moss_roof_prayer_pavilion.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "ruin",
+      "roomKitReason": "Collapsed or ruined shell structure without sealed enterable rooms"
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_rusted_winch_gatehouse.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:1"
+      ],
+      "ok": true,
+      "roomKitStatus": "ruin",
+      "roomKitReason": "Collapsed or ruined shell structure without sealed enterable rooms"
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_sunken_stairwell_mouth.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "ruin",
+      "roomKitReason": "Collapsed or ruined shell structure without sealed enterable rooms"
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_dc_belfry_tapestry_atelier.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_dc_vaulted_grain_arcade.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_basalt_muster_platform.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_heated_stone_stables.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_heavy_timber_hunters_hall.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_thickwall_supply_armory.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_fg_three_tier_beacon_keep.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_iv_granite_twin_causeway.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_iv_redanvil_prime_forge.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_iv_veinsilver_assay_vault.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_wb_lattice_flora_conservatory.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W01",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_wb_living_bough_gatehouse.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured partial interior chamber within open civic or infrastructure structure"
+    },
+    {
+      "wave": "RK-W02",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_beast_hunt_monument.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W02",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_brass_gear_clocktower.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W02",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_canopy_lantern_bridge.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W02",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_silvermirror_moon_pavilion.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W02",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_spring_lyric_stage.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W02",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_stone_vault_alehall.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W02",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_sundial_obelisk_fountain.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W02",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_waterwheel_furnace_arch.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W02",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/r18_c9_cap_dc_knights_concord_keep.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W02",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/r18_c9_cap_dc_sun_crown_chancery.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:1"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W02",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/r18_c9_cap_wb_rootwoven_council_spire.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W02",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_blueprint_model_wharf.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W02",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_bounty_recruit_atrium.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 6-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W02",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_breakwater_angling_pier.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W02",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_cypress_sea_belvedere.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W02",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_freeport_land_chancery.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W03",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_glass_alchemy_orangery.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W03",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_harbor_beacon_lighthouse.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 6-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W03",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_provenance_vault_hall.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W03",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_skylit_market_arcade.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 5-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W03",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_tiered_bard_theater.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W03",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_bronze_tide_clock_arch.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W03",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_estate_portal_pavilion.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 1-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W03",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_four_realms_exchange.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W03",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_open_flame_kitchen_stage.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W03",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_realms_compass_fountain.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W03",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_waterwheel_master_smithy.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W03",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_airship_mooring_bridge.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W03",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_counterweight_winch_tower.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W03",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_deepwell_collar_plaza.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W03",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_expedition_supply_vault.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:1"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W03",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_grand_adventurers_guild.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:1"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W04",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_octagonal_auction_hall.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W04",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/r18_c9_fpt_seafront_grand_tavern.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W04",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_adventurer_mess_hall.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W04",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_appraisal_counter_hall.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W04",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_belltower_sentry_post.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W04",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_bounty_board_hall.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W04",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_caravan_customs_hall.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W04",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_cellar_brewhouse_hall.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W04",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_herb_kiln_drying_house.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W04",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_hotspring_bathhouse_inn.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W04",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_loom_indigo_dyeworks.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W04",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_mana_crystal_watchtower.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W04",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_mercenary_drill_hall.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W04",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_ranger_timber_watchpost.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W04",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_tannery_drying_shed.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W04",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_alchemist_retort_workshop.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W05",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_beast_tamer_paddock.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W05",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_blacksmith_forge_yard.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W05",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_frontier_camp_cabin.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W05",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_homestead_timber_granary.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W05",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_stabled_waystation_inn.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W05",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_stonemason_ashlar_yard.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 1-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W05",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/r18_c6_guild_carpenter_sawmill_yard.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:1"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W05",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/r18_c6_guild_lord_council_chamber.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:1"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W05",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/r18_c6_guild_river_wharf_depot.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured partial interior chamber within open civic or infrastructure structure"
+    },
+    {
+      "wave": "RK-W05",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/guild_and_frontier_halls/r18_c6_guild_stone_windmill_gristmill.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W05",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_kit/mc01_module.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W05",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_kit/mc02_module.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W05",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_kit/mc03_module.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W05",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_kit/mc04_module.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W05",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_kit/mc05_module.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W05",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_kit/mc06_module.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W06",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_kit/mc07_module.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W06",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_kit/mc08_module.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W06",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_kit/mc09_module.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W06",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_kit/mc10_module.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W06",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_kit/mc11_module.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W06",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_kit/mc12_module.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W06",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_kit/mc13_module.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W06",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_kit/mc14_module.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W06",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_kit/mc15_module.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W06",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_kit/mc16_module.js",
+      "tasks": [
+        "roomKit",
+        "rotationY_to_rotation:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W06",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_kit/mc17_module.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W06",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_kit/mc18_module.js",
+      "tasks": [
+        "roomKit",
+        "rotationY_to_rotation:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W06",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_kit/mc19_module.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W06",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_kit/mc20_module.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W06",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/p3b_c1_civic_adventurer_guild_grand_headquarters.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W06",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/p3b_c1_civic_brocade_silk_couture_atelier.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/p3b_c1_civic_copperanvil_blast_mint_armory.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/p3b_c1_civic_master_luthier_music_conservatory.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/p3b_c1_civic_royal_coaching_exchange_stables.js",
+      "tasks": [
+        "roomKit",
+        "strip_three_math",
+        "rotate_amplitude_to_oscillate:1"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/p3b_c1_civic_three_story_banquet_grand_tavern.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/p3b_c5_civ_copper_eave_municipal_bulletin_kiosk.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured partial interior chamber within open civic or infrastructure structure"
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/p3b_c5_civ_griffin_basin_fountain_plaza_pavilion.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured partial interior chamber within open civic or infrastructure structure"
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/p3b_c5_civ_vaulted_colonnade_arcade_market.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/p3b_c5_civ_wrought_iron_merchant_sign_archway.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/r18_c1_civic_astral_orrery_alchemical_spire.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/r18_c1_civic_dawn_crown_twin_belfry_sanctuary.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/r18_c1_civic_emeraldbough_conservatory_herbarium.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/r18_c1_civic_greyharbor_gantry_drydock_shipyard.js",
+      "tasks": [
+        "roomKit",
+        "atoms_unmatched_ports:1"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/r18_c1_civic_ironthorn_bastion_magistrate_ward.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:1"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/r18_c1_civic_morningstar_stepped_vault_auction_hall.js",
+      "tasks": [
+        "roomKit",
+        "floors_scalar_to_measured_array"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/r18_c5_civ_bridgehead_customs_guardhouse.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W07",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/r18_c5_civ_carillon_astronomic_clocktower.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W08",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/r18_c5_civ_masonry_sewer_sluice_gate_vault.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:1"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W08",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/r18_c5_civ_twin_turret_portcullis_gatehouse.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured partial interior chamber within open civic or infrastructure structure"
+    },
+    {
+      "wave": "RK-W08",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_field_triage_pavilion.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 1-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W08",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_frontline_command_camp.js",
+      "tasks": [
+        "roomKit",
+        "rotationY_to_rotation:1"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W08",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_porridge_cauldron_shed.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 1-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W08",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p3b_c8_war_alarm_bronze_belfry.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W08",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p4b_calamity_observatory_pavilion.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W08",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p4b_donation_supply_depot.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W08",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p4b_patrol_watch_post.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W08",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p4b_postwar_repair_scaffolding.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W08",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/r18_c8_war_beacon_signal_tower.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W08",
+      "phase": "B",
+      "file": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/r18_c8_war_refugee_relief_shelter.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 1-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W08",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/p3b_c10_frm_timber_water_windmill.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W08",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/p3b_c10_frm_tool_thatch_shed.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W08",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_catfolk_canopy_walkway_house.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W08",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_catfolk_treetop_lookout_lodge.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_drow_fungal_stonehouse.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_drow_silk_weaving_shed.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_duergar_blackstone_kiln.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_duergar_rail_ore_depot.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_gnome_brass_pipe_organ_house.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_gnome_cogwheel_horology.js",
+      "tasks": [
+        "roomKit",
+        "strip_three_math",
+        "rotate_amplitude_to_oscillate:1"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_halfling_creek_grist_cot.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_lizardfolk_stilted_reed_lodge.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_tiefling_crimson_elixir_lab.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_tiefling_darkiron_spire_house.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_catfolk_rattan_fish_terrace.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_drow_glowcap_waypavilion.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured primary interior envelope derived from built shell bounds and floor datum"
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_duergar_quench_hammer_forge.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured primary interior envelope derived from built shell bounds and floor datum"
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_giantkin_cedar_longhall.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 1-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_giantkin_mossstone_sheepfold.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_gnome_clockdrive_test_shed.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 1-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W10",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_halfling_thatch_jam_kitchen.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W10",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_halfling_turf_archdoor_cot.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W10",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_lizardfolk_fen_dugout_landing.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 1-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W10",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_tiefling_cinder_spice_tavern.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured primary interior envelope derived from built shell bounds and floor datum"
+    },
+    {
+      "wave": "RK-W10",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/r18_c7_homeb_lizardfolk_smokefish_bamboo_hut.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 1-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W10",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/r18_c7_homeb_ridgeborn_boulder_windbreak_hall.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 1-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W10",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_spawns_villages/p3b_c6_homeland_demon_slate_cottage.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W10",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_spawns_villages/p3b_c6_homeland_elf_bough_cottage.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W10",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_spawns_villages/p3b_c6_homeland_human_birch_farmhouse.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W10",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_demon_crystal_sundry_stall.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W10",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dragon_magma_forge_shed.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W10",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dragon_obsidian_ware_stall.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W10",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dwarf_copperfurnace_smithy.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W10",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dwarf_greystone_house.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured primary interior envelope derived from built shell bounds and floor datum"
+    },
+    {
+      "wave": "RK-W10",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dwarf_ore_market_stall.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W10",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_elf_root_teapost.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W11",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_elf_vine_herb_stall.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W11",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_harbor_canvas_seafood_stall.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W11",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_harbor_shipwood_cot.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 1-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W11",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_human_postroad_stable.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W11",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_human_wheat_market_pavilion.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured primary interior envelope derived from built shell bounds and floor datum"
+    },
+    {
+      "wave": "RK-W11",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_orc_hide_yurt_lodge.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 1-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W11",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_orc_pelt_bazaar_stall.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W11",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_orc_rib_butcher_shed.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 1-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W11",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_spawns_villages/r18_c6_homeland_demon_ravine_watchpost.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W11",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_spawns_villages/r18_c6_homeland_dragon_basalt_dwelling.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W11",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_spawns_villages/r18_c6_homeland_harbor_hawser_waystation.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:1"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W11",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/la26_shanty_thatch_lean_to_hovel.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W11",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/la27_greyharbor_fisher_cot.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W11",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/la27_steppe_corral.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W11",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/p3b_c1_rural_mistfen_reed_herb_drying_yard.js",
+      "tasks": [
+        "roomKit",
+        "strip_three_math"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W11",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/p3b_c1_rural_ruined_watchpost_charred_cottage.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "ruin",
+      "roomKitReason": "Collapsed or ruined shell structure without sealed enterable rooms"
+    },
+    {
+      "wave": "RK-W12",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/p3b_c5_rur_beekeeper_lavender_apiary_cottage.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W12",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/p3b_c5_rur_carpenter_sawhorse_joinery.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W12",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/p3b_c5_rur_forester_antler_trophy_cabin.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W12",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/p3b_c5_rur_hillside_shepherd_stonecroft.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W12",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/p3b_c5_rur_lakeside_angler_net_boathouse.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W12",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/p3b_c5_rur_orchard_cider_press_barn.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W12",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/p3b_c5_rur_stilted_timber_granary.js",
+      "tasks": [
+        "roomKit",
+        "strip_three_math"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W12",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/p3b_c5_rur_waterwheel_grain_mill.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W12",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/r18_c1_rural_copperanvil_kiln_t_stonehouse.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W12",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/r18_c1_rural_creek_sawmill_lean_to_workshop.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W12",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/r18_c1_rural_crossroad_jettied_waystation_inn.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:1"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W12",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/r18_c1_rural_emeraldbough_apiary_curved_lodge.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W12",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/r18_c1_rural_ironthorn_larch_snowroof_cabin.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W12",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/r18_c1_rural_orchard_cider_courtyard_homestead.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W12",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/r18_c1_rural_windmill_granary_l_farmstead.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W12",
+      "phase": "B",
+      "file": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p3b_c4_as_bld_celestial_sundial_scriptorium.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p3b_c4_as_lab_starfall_resonator_vault.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p3b_c4_cw_bld_grand_brass_orrery_rotunda.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p3b_c4_cw_prem_chronometer_lens_tinker_shop.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/commonwealth_copperanvil/p3b_c3_ca_bld_geothermal_malt_brewhouse.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/commonwealth_copperanvil/p3b_c3_ca_bld_stepped_gable_assay_guildhall.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/concord_emerald_bough/p3b_c3_eb_bld_canopy_herb_tea_house.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/concord_emerald_bough/p3b_c3_eb_bld_heartwood_moonwell_pavilion.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured partial interior chamber within open civic or infrastructure structure"
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/copperanvil_deepforge_railworks/la33_ca_bld_blast_furnace_trip_hammer_foundry.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured primary interior envelope derived from built shell bounds and floor datum"
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/copperanvil_deepforge_railworks/p5b_minecart_turntable_switchhouse.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:1"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/emerald_bough_starlight_sanctum/la33_eb_bld_silverloom_brocade_atelier.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/emerald_bough_starlight_sanctum/la33_eb_prem_moonpetal_perfumery_boutique.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/greyharbor_shipyard_admiralty/la33_gh_bld_drydock_gantry_ropewalk_shed.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/greyharbor_shipyard_admiralty/p3b_c4_gh_bld_maritime_prize_auction_rotunda.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/ironthorn_frostpass_garrison/p3b_c4_it_bld_frostpass_portcullis_tollgate.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/ironthorn_frostpass_garrison/r18_c4_it_bld_timber_hotspring_bath_barracks.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:1"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W13",
+      "phase": "B",
+      "file": "src/content/packs/cultures/kingdom_greyharbor_south/p3b_c3_gh_bld_coral_arcade_customs_house.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W14",
+      "phase": "B",
+      "file": "src/content/packs/cultures/kingdom_greyharbor_south/p3b_c3_gh_bld_shiprib_cantilever_sailor_inn.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W14",
+      "phase": "B",
+      "file": "src/content/packs/cultures/kingdom_morningstar/p3b_c3_ms_bld_abbey_meadery_cloister.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W14",
+      "phase": "B",
+      "file": "src/content/packs/cultures/kingdom_morningstar/p3b_c3_ms_bld_griffin_chancery_manor.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W14",
+      "phase": "B",
+      "file": "src/content/packs/cultures/marches_ironthorn/p3b_c3_it_bld_crenellated_signal_watchhouse.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W14",
+      "phase": "B",
+      "file": "src/content/packs/cultures/marches_ironthorn/p5b_smoked_larch_pelt_storehouse.js",
+      "tasks": [
+        "roomKit",
+        "strip_three_math",
+        "atoms_unmatched_ports:1"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W14",
+      "phase": "B",
+      "file": "src/content/packs/cultures/mistfen_spore_alchemists_market/la34_floating_bamboo_herb_bazaar.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W14",
+      "phase": "B",
+      "file": "src/content/packs/cultures/mistfen_spore_alchemists_market/p3b_c4_mf_prem_alembic_elixir_apothecarion.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W14",
+      "phase": "B",
+      "file": "src/content/packs/cultures/morningstar_harvest_tourney/p3b_c4_ms_bld_royal_jousting_grandstand_pavilion.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W14",
+      "phase": "B",
+      "file": "src/content/packs/cultures/morningstar_harvest_tourney/p3b_c4_ms_prem_sunwheat_bakery_teahouse.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W14",
+      "phase": "B",
+      "file": "src/content/packs/cultures/neutral_astral_monastic_order/p3b_c3_as_bld_alabaster_zenith_observatory.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W14",
+      "phase": "B",
+      "file": "src/content/packs/cultures/neutral_astral_monastic_order/p3b_c3_as_bld_starfall_vellum_cloister_library.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W14",
+      "phase": "B",
+      "file": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p3b_c3_cw_bld_pendulum_chronometer_bellhouse.js",
+      "tasks": [
+        "roomKit",
+        "strip_three_math"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W14",
+      "phase": "B",
+      "file": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p3b_c3_cw_bld_skylight_truss_drafting_hall.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W14",
+      "phase": "B",
+      "file": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/p3b_c3_mf_bld_indigo_dyeworks_drying_pavilion.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W14",
+      "phase": "B",
+      "file": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/p3b_c3_mf_bld_stilted_bamboo_apothecary_hall.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W14",
+      "phase": "B",
+      "file": "src/content/packs/cultures/neutral_steppe_nomad_khanate/p3b_c3_sk_bld_falconer_relay_horse_station.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/cultures/neutral_steppe_nomad_khanate/p3b_c3_sk_bld_golden_horn_council_pavilion.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/la34_basalt_tidal_pearl_workshop.js",
+      "tasks": [
+        "roomKit",
+        "rotationY_to_rotation:5"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/la34_canoehouse_outrigger_boathall.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 1-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/cultures/pelagic_eight_isles/p3b_c3_pi_bld_palm_thatch_pearl_diver_lodge.js",
+      "tasks": [
+        "roomKit",
+        "strip_three_math"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured partial interior chamber within open civic or infrastructure structure"
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/cultures/pelagic_eight_isles/p5b_obsidian_coral_navigator_shrine.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/cultures/seasonal_festivals_and_fairs/p3b_c8_fest_autumn_pumpkin_arcade.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/cultures/seasonal_festivals_and_fairs/p3b_c8_fest_spring_bunting_gate.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/cultures/seasonal_festivals_and_fairs/p3b_c8_fest_summer_lantern_pier.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/cultures/seasonal_festivals_and_fairs/p5b_winter_solstice_pavilion.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 1-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/la34_feltweaver_saddle_yurt_shop.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/p3b_c4_sk_bld_caravan_camel_wool_exchange.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_adit_supply_hearth.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_cliff_lee_shelter.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_dark_river_boatyard.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_glowmoss_apothecary.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W15",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_outpost_pavilion.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured partial interior chamber within open civic or infrastructure structure"
+    },
+    {
+      "wave": "RK-W16",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_winch_cage_station.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W16",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p4s2_mech_cable_drawbridge_pier.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W16",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p4s2_mech_centennial_throne_dais.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:1"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W16",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p4s2_mech_hydro_floodgate_arch.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W16",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p3a_str_broken_chain_zipline_well.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "ruin",
+      "roomKitReason": "Collapsed or ruined shell structure without sealed enterable rooms"
+    },
+    {
+      "wave": "RK-W16",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4b_enc_abyss_echo_organ_chapel.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W16",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4b_enc_cliffwall_cantilever_lodge.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured partial interior chamber within open civic or infrastructure structure"
+    },
+    {
+      "wave": "RK-W16",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4b_enc_geode_scriptorium_vault.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W16",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_alchemist_hermetic_cellar.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W16",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_biolume_moss_stair.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W16",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_blind_smith_forgehut.js",
+      "tasks": [
+        "roomKit",
+        "atoms_unmatched_ports:1"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W16",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_bronze_hydro_hatch.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W16",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_counterweight_secret_lift.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W16",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_darkriver_siphon_sluice.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W16",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_darkriver_skiff_wharfhouse.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured partial interior chamber within open civic or infrastructure structure"
+    },
+    {
+      "wave": "RK-W16",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_deep_vent_ladder_shaft.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:1"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W17",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_echo_resonance_seal_pillar.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W17",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_expedition_memorial_camp.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W17",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_fissure_glimmer_door.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W17",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_glowspring_rest_pavilion.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured partial interior chamber within open civic or infrastructure structure"
+    },
+    {
+      "wave": "RK-W17",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_inverted_spire_span.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W17",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_lost_miner_stonehut.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W17",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_minecart_switch_turnout.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:1"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W17",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_myconid_grove_bazaar.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W17",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_precursor_wayfinder_stele.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W17",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_runic_pivot_stonewall.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W17",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_sanctum_bronze_vaulthouse.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W17",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_stalactite_curtain_arch.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W17",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_star_refraction_plinth.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W17",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_subterranean_moss_conservatory.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W17",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_thermal_steam_dryingshed.js",
+      "tasks": [
+        "roomKit",
+        "atoms_unmatched_ports:1"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W17",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/p3b_c1_lab_golden_country_hearth_farmhouse.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W18",
+      "phase": "B",
+      "file": "src/content/packs/labyrinth_structures/p3b_c1_lab_sunken_stone_timber_cottage.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W18",
+      "phase": "B",
+      "file": "src/content/packs/premises/artisan_workshops_and_machines/p3b_c11_mch_fruitwood_cured_smokehouse.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W18",
+      "phase": "B",
+      "file": "src/content/packs/premises/interior_shops_and_guild_rooms/p3b_c8_shop_brocade_tailor_atelier.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W18",
+      "phase": "B",
+      "file": "src/content/packs/premises/interior_shops_and_guild_rooms/p3b_c8_shop_chord_lute_atelier.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W18",
+      "phase": "B",
+      "file": "src/content/packs/premises/interior_shops_and_guild_rooms/p3b_c8_shop_hunter_taxidermy_lodge.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W18",
+      "phase": "B",
+      "file": "src/content/packs/premises/interior_shops_and_guild_rooms/p3b_c8_shop_irongrate_exchange_house.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W18",
+      "phase": "B",
+      "file": "src/content/packs/premises/interior_shops_and_guild_rooms/p3b_c8_shop_tiered_archive_bookhall.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W18",
+      "phase": "B",
+      "file": "src/content/packs/premises/interior_shops_and_guild_rooms/p4s2_redbrick_hearth_bakery.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W18",
+      "phase": "B",
+      "file": "src/content/packs/premises/p3b_c1_prem_bridgehead_stone_general_shop.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W18",
+      "phase": "B",
+      "file": "src/content/packs/premises/p3b_c1_prem_emeraldbough_silk_florist_pavilion.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W18",
+      "phase": "B",
+      "file": "src/content/packs/premises/p3b_c1_prem_greyharbor_teak_fish_warehouse.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2",
+        "atoms_unmatched_ports:1"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W18",
+      "phase": "B",
+      "file": "src/content/packs/premises/p3b_c1_prem_ironthorn_fur_armory_trading_hall.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W18",
+      "phase": "B",
+      "file": "src/content/packs/premises/p3b_c1_prem_sunmeadow_walled_courtyard_cottage.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W18",
+      "phase": "B",
+      "file": "src/content/packs/premises/p3b_c1_prem_vineyard_cellar_suburban_manor.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W18",
+      "phase": "B",
+      "file": "src/content/packs/premises/p3b_c5_prem_emerald_retort_alchemy_apothecarion.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W18",
+      "phase": "B",
+      "file": "src/content/packs/premises/p3b_c5_prem_golden_crust_brick_oven_bakery.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W19",
+      "phase": "B",
+      "file": "src/content/packs/premises/r18_c5_prem_antiquarian_vellum_bookshop.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W19",
+      "phase": "B",
+      "file": "src/content/packs/premises/r18_c5_prem_brass_pendulum_clockmaker_shop.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W19",
+      "phase": "B",
+      "file": "src/content/packs/premises/r18_c5_prem_sunlit_bay_florist_conservatory.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W19",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p3b_c8_str_bell_drum_platform.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W19",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p3b_c8_str_spice_driedfruit_arcade.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W19",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p3b_c8_str_stone_arch_skybridge.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W19",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_open_timber_stage.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W19",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/p4s2_mountain_bastion_citadel.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 5-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W19",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_roadwatch_timber_lookout.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W19",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_fork_twinpost_wood_arch.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W19",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_defense_barbican_t2.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W19",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_defense_beacontower_t2.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W19",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_defense_palisade_t1.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W19",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_defense_watchtower_t1.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W19",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_defense_woodgate_t1.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W19",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_granary_t1.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W20",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_granary_t3.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W20",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_guild_t2.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W20",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_guild_t3.js",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W20",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_housing_rowhouse_t2.js",
+      "tasks": [
+        "roomKit",
+        "strip_three_math"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W20",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_lord_manor_t2.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W20",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_market_depot_t2.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W20",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_tavern_t1.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W20",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_tavern_t2.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W20",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_housing_cottage_t1.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W20",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la16_garland_ribbon_belltower.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W20",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la16_peace_arbor_memorial_arch.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W20",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_antiquarian_tome_branch.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W20",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_brickoven_bakery_branch.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W20",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_corner_horology_branch.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W20",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_deepwell_outpost_stockade.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W20",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_glasshouse_tea_parlor.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_huntgear_tannery_branch.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_lantern_gala_tavern.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_pennant_guild_exchange.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_pinebough_lantern_waystation.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_redredged_canal_watermill.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_renewed_stone_watchtower.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_seaview_tavern_branch.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_vineyard_estate_manor.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_waterwheel_smithy_branch.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms"
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_wheatsheaf_festive_hall.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_whitebirch_spring_villa.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 5-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_windmill_granary_estate.js",
+      "tasks": [
+        "roomKit"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p5b_highland_hearth_manor.js",
+      "tasks": [
+        "roomKit",
+        "strip_three_math"
+      ],
+      "ok": true,
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway"
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/la22_homeb_gnome_cogwheel_horology.js",
+      "tasks": [
+        "strip_three_math"
+      ],
+      "ok": true,
+      "roomKitStatus": "helper_or_superseded",
+      "roomKitReason": "non_standalone_or_superseded_dry_migration"
+    },
+    {
+      "wave": "LM-W1",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l01_twin_arch_sea_gate.js",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "landmarkId": "L01",
+      "roomKitStatus": "enterable",
+      "roomKitReason": "stage2_hero_landmark_modular_roomkit"
+    },
+    {
+      "wave": "LM-W1",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l02_west_double_chamber_ship.js",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "landmarkId": "L02",
+      "roomKitStatus": "enterable",
+      "roomKitReason": "stage2_hero_landmark_modular_roomkit"
+    },
+    {
+      "wave": "LM-W1",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l03_east_seawall_crane_bastion.js",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "landmarkId": "L03",
+      "roomKitStatus": "enterable",
+      "roomKitReason": "stage2_hero_landmark_modular_roomkit"
+    },
+    {
+      "wave": "LM-W1",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l04_west_wharf_crane_yard.js",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "landmarkId": "L04",
+      "roomKitStatus": "enterable",
+      "roomKitReason": "stage2_hero_landmark_modular_roomkit"
+    },
+    {
+      "wave": "LM-W2",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l05_grand_harbor_three_arch.js",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "landmarkId": "L05",
+      "roomKitStatus": "enterable",
+      "roomKitReason": "stage2_hero_landmark_modular_roomkit"
+    },
+    {
+      "wave": "LM-W2",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l06_maritime_customs_arcade_tax.js",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "landmarkId": "L06",
+      "roomKitStatus": "enterable",
+      "roomKitReason": "stage2_hero_landmark_modular_roomkit"
+    },
+    {
+      "wave": "LM-W2",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l07_grand_harbor_tavern_bonded.js",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "landmarkId": "L07",
+      "roomKitStatus": "enterable",
+      "roomKitReason": "stage2_hero_landmark_modular_roomkit"
+    },
+    {
+      "wave": "LM-W2",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l08_lower_gorge_waterwheel_millhouse.js",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "landmarkId": "L08",
+      "roomKitStatus": "enterable",
+      "roomKitReason": "stage2_hero_landmark_modular_roomkit"
+    },
+    {
+      "wave": "LM-W3",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l09_lower_multi_arch_gorge.js",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "landmarkId": "L09",
+      "roomKitStatus": "enterable",
+      "roomKitReason": "stage2_hero_landmark_modular_roomkit"
+    },
+    {
+      "wave": "LM-W3",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l10_west_cliff_hydro_hammer.js",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "landmarkId": "L10",
+      "roomKitStatus": "enterable",
+      "roomKitReason": "stage2_hero_landmark_modular_roomkit"
+    },
+    {
+      "wave": "LM-W3",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l11_upper_valley_multi_arch.js",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "landmarkId": "L11",
+      "roomKitStatus": "enterable",
+      "roomKitReason": "stage2_hero_landmark_modular_roomkit"
+    },
+    {
+      "wave": "LM-W3",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l12_grand_processional_stairway_mid.js",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "landmarkId": "L12",
+      "roomKitStatus": "enterable",
+      "roomKitReason": "stage2_hero_landmark_modular_roomkit"
+    },
+    {
+      "wave": "LM-W4",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l13_grand_artisan_guildhall_courtyard.js",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "landmarkId": "L13",
+      "roomKitStatus": "enterable",
+      "roomKitReason": "stage2_hero_landmark_modular_roomkit"
+    },
+    {
+      "wave": "LM-W4",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l14_southeast_hillside_aqueduct_east.js",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "landmarkId": "L14",
+      "roomKitStatus": "enterable",
+      "roomKitReason": "stage2_hero_landmark_modular_roomkit"
+    },
+    {
+      "wave": "LM-W4",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l15_inner_rampart_check_gatehouse.js",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "landmarkId": "L15",
+      "roomKitStatus": "enterable",
+      "roomKitReason": "stage2_hero_landmark_modular_roomkit"
+    },
+    {
+      "wave": "LM-W4",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l16_northwest_crescent_merchant_courtyard.js",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "landmarkId": "L16",
+      "roomKitStatus": "enterable",
+      "roomKitReason": "stage2_hero_landmark_modular_roomkit"
+    },
+    {
+      "wave": "LM-W5",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l17_acropolis_colonnaded_civic_plaza.js",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "landmarkId": "L17",
+      "roomKitStatus": "enterable",
+      "roomKitReason": "stage2_hero_landmark_modular_roomkit"
+    },
+    {
+      "wave": "LM-W5",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l18_twin_bell_observatory_spires.js",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "landmarkId": "L18",
+      "roomKitStatus": "enterable",
+      "roomKitReason": "stage2_hero_landmark_modular_roomkit"
+    },
+    {
+      "wave": "LM-W5",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l19_high_acropolis_reservoir_master.js",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "landmarkId": "L19",
+      "roomKitStatus": "enterable",
+      "roomKitReason": "stage2_hero_landmark_modular_roomkit"
+    },
+    {
+      "wave": "LM-W5",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l20_eastern_cliffside_keep_outer.js",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "ok": true,
+      "landmarkId": "L20",
+      "roomKitStatus": "enterable",
+      "roomKitReason": "stage2_hero_landmark_modular_roomkit"
+    }
+  ],
+  "pending": []
+}

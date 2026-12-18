@@ -1,0 +1,76 @@
+{
+  "wave": "LM-W4",
+  "totalCount": 4,
+  "passCount": 4,
+  "failCount": 0,
+  "items": [
+    {
+      "wave": "LM-W4",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l13_grand_artisan_guildhall_courtyard.js",
+      "landmarkId": "L13",
+      "status": "new",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Stage-2 Hero Landmark L13 (FULL_INTERIOR)",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "LM-W4",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l14_southeast_hillside_aqueduct_east.js",
+      "landmarkId": "L14",
+      "status": "new",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": "partial",
+      "roomKitReason": "Stage-2 Hero Landmark L14 (PARTIAL_INTERIOR)",
+      "fluidContainerCount": 2,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "LM-W4",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l15_inner_rampart_check_gatehouse.js",
+      "landmarkId": "L15",
+      "status": "new",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Stage-2 Hero Landmark L15 (FULL_INTERIOR)",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "LM-W4",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l16_northwest_crescent_merchant_courtyard.js",
+      "landmarkId": "L16",
+      "status": "new",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Stage-2 Hero Landmark L16 (FULL_INTERIOR)",
+      "fluidContainerCount": 2,
+      "ok": true,
+      "errors": []
+    }
+  ]
+}

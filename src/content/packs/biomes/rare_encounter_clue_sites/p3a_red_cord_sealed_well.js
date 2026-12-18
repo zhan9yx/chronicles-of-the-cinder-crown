@@ -114,7 +114,7 @@ function buildWaterLayout(cx = NOMINAL_CX, cz = NOMINAL_CZ, minVY = 0) {
   });
 }
 
-export const waterLayout = buildWaterLayout(NOMINAL_CX, NOMINAL_CZ, 0);
+
 
 const WELL_SHAFT_CAVITY = Object.freeze({
   id: 'red_cord_ancient_well_shaft',
@@ -480,7 +480,72 @@ function buildChippedStoneLantern(g) {
   boxSafe(g, 6, 11, 53, 11, 13, 58, PAL.mossMid, 'matte');
 }
 
-export function build(idOrCtx = {}, maybeCtx) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "sealed_well_shaft_pool",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 43,
+    spillRimY: 0.512,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "sealed_well_shaft_pool_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.512,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+      Object.freeze({
+        id: "sealed_well_shaft_pool_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.662,
+          z: -0.0037,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "sealed_well_shaft_pool_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 0,
+      y: 0.762,
+      z: 0,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   const ctx = (typeof idOrCtx === 'string' ? maybeCtx : idOrCtx) || {};
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE, {
@@ -546,7 +611,6 @@ export function build(idOrCtx = {}, maybeCtx) {
       spec,
       facadePlan,
       interiorMeta,
-      waterLayout: runtimeWaterLayout,
       clothParts,
       kineticParts,
       groundOffsetY: 0,
@@ -559,6 +623,17 @@ export default Object.freeze({
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

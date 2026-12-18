@@ -1,0 +1,76 @@
+{
+  "wave": "LM-W3",
+  "totalCount": 4,
+  "passCount": 4,
+  "failCount": 0,
+  "items": [
+    {
+      "wave": "LM-W3",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l09_lower_multi_arch_gorge.js",
+      "landmarkId": "L09",
+      "status": "new",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": "partial",
+      "roomKitReason": "Stage-2 Hero Landmark L09 (PARTIAL_INTERIOR)",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "LM-W3",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l10_west_cliff_hydro_hammer.js",
+      "landmarkId": "L10",
+      "status": "new",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Stage-2 Hero Landmark L10 (FULL_INTERIOR)",
+      "fluidContainerCount": 3,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "LM-W3",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l11_upper_valley_multi_arch.js",
+      "landmarkId": "L11",
+      "status": "new",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": "partial",
+      "roomKitReason": "Stage-2 Hero Landmark L11 (PARTIAL_INTERIOR)",
+      "fluidContainerCount": 2,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "LM-W3",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l12_grand_processional_stairway_mid.js",
+      "landmarkId": "L12",
+      "status": "new",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": "partial",
+      "roomKitReason": "Stage-2 Hero Landmark L12 (PARTIAL_INTERIOR)",
+      "fluidContainerCount": 2,
+      "ok": true,
+      "errors": []
+    }
+  ]
+}

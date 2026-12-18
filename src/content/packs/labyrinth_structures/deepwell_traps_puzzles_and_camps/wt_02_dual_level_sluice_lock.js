@@ -184,7 +184,84 @@ function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
   g.box(ax, ay, az, bx, by, bz, color, mat);
 }
 
-export function build(ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "upper_intake_lock_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 25,
+    spillRimY: 0.368,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "upper_intake_lock_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.368,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "lower_discharge_lock_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 25,
+    spillRimY: 0.208,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "lower_discharge_lock_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.208,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "upper_intake_lock_basin_source",
+    kind: "channel_inlet",
+    flowRateLs: 18,
+    localPos: Object.freeze({
+      x: 0,
+      y: 0.618,
+      z: 0,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
 
   const P = {
@@ -401,42 +478,12 @@ export function build(ctx = {}) {
     ]);
 
   // 2 horizontal lock pool surfaces (upper & lower) + 1 equalizer culvert cascade curtain
-  const waterFeatures = Object.freeze([
-    Object.freeze({
-      kind: 'surface',
-      position: local(36, UP_WATER_V, CZ),
-      size: Object.freeze([r3(44 * VOXEL_SIZE), r3(60 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r4(-Math.PI * 0.5), 0, 0]),
-      tint: 0x358da3,
-      amplitude: 0.012,
-      phase: 0.0,
-    }),
-    Object.freeze({
-      kind: 'surface',
-      position: local(94, LOW_WATER_V, CZ),
-      size: Object.freeze([r3(44 * VOXEL_SIZE), r3(60 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r4(-Math.PI * 0.5), 0, 0]),
-      tint: 0x2d7d94,
-      amplitude: 0.016,
-      phase: 1.2,
-    }),
-    // Animated cascade pouring from the equalizer culvert port under the sluice gate down into the lower basin
-    Object.freeze({
-      kind: 'cascade',
-      position: local(72.5, 29.0, CZ),
-      size: Object.freeze([r3(26 * VOXEL_SIZE), r3(14 * VOXEL_SIZE)]),
-      rotation: Object.freeze([0, r4(Math.PI * 0.5), -0.24]),
-      tint: 0x80cee2,
-      amplitude: 0.02,
-      phase: 0.5,
-    }),
-  ]);
+  
 
   return finish(entryId, g, ctx, {
     spec,
     facadePlan,
     interiorMeta,
-    waterFeatures,
     kineticParts: Object.freeze([]),
     kineticMetadata,
     groundOffsetY: 0,
@@ -451,3 +498,15 @@ export default Object.freeze({
   kineticMetadata,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}
