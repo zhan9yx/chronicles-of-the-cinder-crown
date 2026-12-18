@@ -1395,7 +1395,7 @@ function _upgradeWtHmEntry(entry, cfg) {
 
 const _WT_HM_DELEGATES = Object.freeze({
   c9_dws_str_counterweight_secret_lift: Object.freeze({ mod: _wtHmMod1, vs: 0.04, span: Object.freeze([104, 137, 88]), bounds: Object.freeze({ min: Object.freeze({ x: -2.08, y: 0, z: -1.76 }), max: Object.freeze({ x: 2.08, y: 5.48, z: 1.76 }) }) }),
-  c9_dws_str_darkriver_siphon_sluice: Object.freeze({ mod: _wtHmMod2, vs: 0.035, span: Object.freeze([120, 100, 124]), bounds: Object.freeze({ min: Object.freeze({ x: -2.1, y: 0, z: -2.17 }), max: Object.freeze({ x: 2.1, y: 3.5, z: 2.17 }) }), waterLayout: Object.freeze({ version: 2, pools: Object.freeze([Object.freeze({ id: "darkriver_siphon_canal_pool", outlineXZ: Object.freeze([Object.freeze([-0.84, -2.1]), Object.freeze([0.84, -2.1]), Object.freeze([0.84, 2.1]), Object.freeze([-0.84, 2.1])]), bottomY: 0.28, levelY: 0.77, rimY: 1.05, waveM: 0.016 })]), flows: Object.freeze([Object.freeze({ id: "west_siphon_discharge_cascade", kind: "cascade", source: Object.freeze([-0.82, 1.205, 1.26]), receiver: "darkriver_siphon_canal_pool", landingXZ: Object.freeze([-0.7, 1.26]), widthM: 0.28, spanXZ: Object.freeze([0, 1]) }), Object.freeze({ id: "east_siphon_discharge_cascade", kind: "cascade", source: Object.freeze([0.82, 1.205, 1.26]), receiver: "darkriver_siphon_canal_pool", landingXZ: Object.freeze([0.7, 1.26]), widthM: 0.28, spanXZ: Object.freeze([0, 1]) })]) }) }),
+  c9_dws_str_darkriver_siphon_sluice: Object.freeze({ mod: _wtHmMod2, vs: 0.035, span: Object.freeze([120, 100, 124]), bounds: Object.freeze({ min: Object.freeze({ x: -2.1, y: 0, z: -2.17 }), max: Object.freeze({ x: 2.1, y: 3.5, z: 2.17 }) }) }),
 });
 
 export const SECRET_SHORTCUT_ENTRIES = Object.freeze(
