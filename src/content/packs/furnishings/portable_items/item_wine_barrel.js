@@ -64,6 +64,7 @@ export function buildVisual(ctx = {}) {
   // Brass bung stopper on front bilge
   grid.box(12, 15, 24, 13, 16, 25, 0xd4a134, 'brass');
 
+  ctx.inspectGrid?.(grid, 'root');
   return buildCraftAssetHandle(ASSET_ID, grid, {
     lodLevel: ctx.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',

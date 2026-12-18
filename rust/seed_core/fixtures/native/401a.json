@@ -8,7 +8,7 @@
   "cases": [
     {
       "name": "source_graph_inventory_summary",
-      "packCount": 107,
+      "packCount": 109,
       "entryCount": 17,
       "activeCount": 16,
       "hiddenCount": 1,
@@ -16,8 +16,8 @@
       "variantCount": 1,
       "edgeCount": 3,
       "allowlistSummary": {
-        "totalCount": 105,
-        "mathOnlyCount": 102,
+        "totalCount": 3,
+        "mathOnlyCount": 0,
         "namespaceCount": 3,
         "namespacePaths": [
           "src/content/packs/buildings_civic/grand_freeport_landmarks/mastercraftPart1.js",
@@ -25,7 +25,7 @@
           "src/content/packs/settlement_layouts/mastercraftPart1.js"
         ]
       },
-      "sourceGraphDigest": "e23f8b8fb4af191f76bf70708ff382ba2dfa383138be98f9fa18d5f6b625d164"
+      "sourceGraphDigest": "34b6c0ee15939036a5d9aff7b345f2c016c7639d43d64a7cfcfc4bc1223aedd7"
     },
     {
       "name": "neutral_bounds_10_p3w_2_at4_parity",
@@ -180,5 +180,5 @@
       "message": "override 'orphan_override' references missing master id 'nonexistent_master_id_999'"
     }
   ],
-  "sha256": "8564a40dc5c2622896a6c9cf1c8dd926dbc12b8082fe91d4532e5e52325ceab5"
+  "sha256": "bc0fbf3d485643b82a0f580797952fa659c1c05ded0f3a5ea48762024470399e"
 }

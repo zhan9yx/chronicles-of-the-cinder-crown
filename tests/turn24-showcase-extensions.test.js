@@ -245,14 +245,33 @@ test('LivingEyeController: explicit eye_cornea binding, zero fallback spheres, n
   const monPack = await readDescriptor(monRec);
   const petPack = await readDescriptor(petRec);
 
-  // 1. Wolf (explicit sculpted eye_cornea voxels) binds directly without synthesizing fallback spheres
+  // 1. Wolf (Option B eyeSockets with numeric 0xRRGGBB colors) mounts 2 pure voxel-box eyes, zero spheres
   const wolfEntry = corePack.entries.find((e) => e.id === 'cfam_wolf_grey_pack');
   const wolfHandle = wolfEntry.buildVisual({ lodLevel: 1 });
   const wolfCv = convertHandleToThreeGroup(wolfHandle, false, 1, wolfEntry);
   try {
     const eyes = attachLivingEyeController(wolfCv.group, { entry: wolfEntry, handle: wolfHandle });
-    assert.equal(eyes.mountedRoots.length, 0, 'must NEVER synthesize fallback SphereGeometry roots');
-    assert.equal(eyes.eyeAssemblies.length, 0, 'must NEVER synthesize 6-mesh smooth googly eyeballs');
+    assert.equal(eyes.optionB, true, 'wolf eyeSockets must mount Option B eyes');
+    assert.equal(eyes.mountedRoots.length, 2, 'wolf mounts exactly 2 Option B socket groups');
+    assert.equal(eyes.eyeAssemblies.length, 2);
+    for (const a of eyes.eyeAssemblies) {
+      assert.match(a.socket.irisHex, /^#[0-9a-f]{6}$/, 'numeric irisHex must normalize to #rrggbb');
+      assert.match(a.socket.eyelidHex, /^#[0-9a-f]{6}$/, 'numeric eyelidHex must normalize to #rrggbb');
+      assert.ok(a.irisColor, 'species iris color must be applied');
+      assert.equal(a.lidMat.color.getHexString(), a.socket.eyelidHex.slice(1));
+    }
+    const eyeGeoTypes = new Set();
+    for (const root of eyes.mountedRoots) {
+      root.traverse((n) => {
+        if (n.isMesh) eyeGeoTypes.add(n.geometry.type);
+      });
+    }
+    assert.deepEqual([...eyeGeoTypes], ['BoxGeometry'], 'Option B eyes are orthogonal voxel boxes only');
+    let sphereCount = 0;
+    wolfCv.group.traverse((n) => {
+      if (n.isMesh && /Sphere|Circle/.test(n.geometry?.type ?? '')) sphereCount += 1;
+    });
+    assert.equal(sphereCount, 0, 'must NEVER synthesize SphereGeometry / CircleGeometry eyeballs');
     assert.equal(wolfCv.group.getObjectByName('Turn24LivingEye_L'), undefined);
     assert.equal(wolfCv.group.getObjectByName('Turn24LivingEye_R'), undefined);
     if (eyes.explicitNodes.length > 0) {
@@ -309,7 +328,8 @@ test('LivingEyeController: explicit eye_cornea binding, zero fallback spheres, n
     wolfHandle.dispose?.();
   }
 
-  // 2. Pets without explicit eye_cornea (lop rabbit & carrier pigeon) NEVER receive duplicate snout/chin sphere eyes
+  // 2. Socketed pets mount exactly their Option B voxel eyes (never extra snout/chin spheres);
+  //    an un-socketed creature without eye_cornea mounts 0 fallback meshes
   for (const petId of ['c5_pet_clover_lop_rabbit', 'c5_pet_carrier_homing_pigeon']) {
     const petEntry = petPack?.entries?.find((e) => e.id === petId);
     if (!petEntry) continue;
@@ -317,8 +337,7 @@ test('LivingEyeController: explicit eye_cornea binding, zero fallback spheres, n
     const petCv = convertHandleToThreeGroup(petHandle, false, 1, petEntry);
     try {
       const petEyes = attachLivingEyeController(petCv.group, { entry: petEntry, handle: petHandle });
-      assert.equal(petEyes.mounted, false, `${petId} must stay unmounted until explicit eye_cornea upgrade`);
-      assert.equal(petEyes.mountedRoots.length, 0);
+      assert.equal(petEyes.mountedRoots.length, readOptionBEyeSockets({ entry: petEntry }).length, `${petId} mounts one group per socket`);
       assert.equal(petCv.group.getObjectByName('Turn24LivingEye_L'), undefined);
       assert.equal(petCv.group.getObjectByName('Turn24LivingEye_R'), undefined);
       petEyes.dispose();
@@ -326,6 +345,21 @@ test('LivingEyeController: explicit eye_cornea binding, zero fallback spheres, n
       petCv.dispose();
       petHandle.dispose?.();
     }
+  }
+  const expRec = packSources().find((p) => p.packId === 'pack_fauna_creature_families_expansion');
+  const expPack = await readDescriptor(expRec);
+  const bareEntry = expPack.entries.find((e) => e.id === 'cfam_man_eating_plant_base');
+  assert.equal(readOptionBEyeSockets({ entry: bareEntry }).length, 0, 'fixture must stay un-socketed');
+  const bareHandle = bareEntry.buildVisual({ lodLevel: 1 });
+  const bareCv = convertHandleToThreeGroup(bareHandle, false, 1, bareEntry);
+  try {
+    const bareEyes = attachLivingEyeController(bareCv.group, { entry: bareEntry, handle: bareHandle });
+    assert.equal(bareEyes.mounted, false, 'un-socketed creature must stay unmounted');
+    assert.equal(bareEyes.mountedRoots.length, 0, 'un-socketed creature must get 0 fallback meshes');
+    bareEyes.dispose();
+  } finally {
+    bareCv.dispose();
+    bareHandle.dispose?.();
   }
 
   // 3. Headless slime skips eye mounting cleanly without floating artifacts

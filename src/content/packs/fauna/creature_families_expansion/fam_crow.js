@@ -702,11 +702,15 @@ export const DEFAULT_BOUNDS = Object.freeze({
 
 export const COLLIDERS = Object.freeze([
   Object.freeze({
-    id: 'col_body',
-    type: 'capsule',
-    radius: 0.12,
-    height: 0.34,
-    offset: Object.freeze({ x: 0, y: 0.22, z: 0 }),
+    id: `col_${ASSET_ID}`,
+    kind: 'aabb',
+    layerMask: 4,
+    isTrigger: false,
+    ownerId: ASSET_ID,
+    floorId: 0,
+    revision: 1,
+    tag: 'monster_hitbox',
+    bounds: Object.freeze({ min: DEFAULT_BOUNDS.min, max: DEFAULT_BOUNDS.max }),
   }),
 ]);
 
@@ -719,7 +723,11 @@ export function createInstance(ctx = {}) {
   return new ArticulatedCreatureSculptBase({
     ...ASSET_ENTRY,
     ...ctx,
+    rigCategory: 'avian_winged',
+    voxelSize: VOXEL_SIZE,
     buildVisual,
+    buildRigFn: (_materials, _voxelSize, variantSeed = 0) => buildVisual({ lodLevel: 0, variantSeed }),
+    animateRigFn: (rigHandle, animState = 'idle', elapsed = 0) => rigHandle?.animate?.(elapsed, animState) ?? null,
   });
 }
 

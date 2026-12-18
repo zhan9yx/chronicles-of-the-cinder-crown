@@ -89,3 +89,9 @@
 - 补齐 105 个槽位的真实物件、哥布林精英族群的实例工厂、商车四轮运动和三件旧水景 v2。核对各新波的同类问题与移交锁。
 - 对全部生物、种族和服饰按 ID 走本地 Hydrogen。补箱怪舌根、菇卫足垫、装备独立件、人体全体型穿戴和动态布边实拍。测低端机、真实房间同屏、长时卸载、热雾实际着色和暂停。
 - 由素材集成席按 eager 栈移出包顶层构建。UI 专席在独立写锁下拆分 DiegeticHudController 的展示依赖，记录 uiPreview 前后字节和入口加载轨迹。保持展馆索引、虚拟列表、按需绘制与移动批注回归。
+
+## Wave 4 收官遗留：乌鸦与风灵族群卡注册（2026-12-18）
+
+- `wind_sprite`（`cfam_wind_sprite_base`）已接入 `pack_fauna_creature_families_expansion` 并在 `species.json` 挂上 `asset`。`src/ai/ecology/FamilyCatalog.js` 里还没有它的族群卡，所以包装层暂时把 `creatureFamily` 停放在 `pendingCreatureFamily` 上（见 expansion `index.js` 的 `FAMILY_CARDS_PENDING_ASTRA`），否则 `eng:atoms` 会报 `Unregistered family`。
+- `crow`（`fam_crow.js`）同样缺族群卡，而且模型本身未接线：14 个动作里有 10 个（idle、attack、sleep 等）在 `ContactSolve` 里因 `leg_L_upper` 旋转为 NaN 抛出 `Expected a finite point`。模型修复交给 Wave 5 素材席，族群卡注册留在本条。
+- 请在 `ExpansionFamilies` / `FamilyCatalog` 为 `crow`、`wind_sprite` 补卡（含 `speciesId`、生态与外观表），补完后从 `FAMILY_CARDS_PENDING_ASTRA` 删去对应 id，并把 `tests/turn21-expansion-*.test.js` 的 `PENDING_FAMILY_IDS` 一并清掉。

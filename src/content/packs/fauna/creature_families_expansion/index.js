@@ -45,6 +45,7 @@ import * as _vampireBaseMod from './fam_vampire_base.js';
 import * as _vampireEliteMod from './fam_vampire_elite.js';
 import * as _werewolfBaseMod from './fam_werewolf_base.js';
 import * as _werewolfEliteMod from './fam_werewolf_elite.js';
+import * as _windSpriteMod from './fam_wind_sprite.js';
 
 export const PACK_ID = 'pack_fauna_creature_families_expansion';
 
@@ -65,6 +66,11 @@ const DEFAULT_GEOMETRY_PRIMITIVES = Object.freeze(['greedy_voxel_quads', 'steppe
 const DEFAULT_MATERIAL_KEYS = Object.freeze(['opaque_voxel']);
 const DEFAULT_TINT_CHANNELS = Object.freeze(['primary', 'secondary', 'fixed']);
 const CREATURE_CAP = ASSET_BUDGETS.creature;
+// Family cards not yet registered in src/ai/ecology/FamilyCatalog.js (Astra-owned). Their
+// `creatureFamily` binding is parked on `pendingCreatureFamily` until Astra registers the card;
+// remove the id here once `families.byCard[id]` exists. `fam_crow.js` stays unwired until its
+// idle/attack clips stop producing non-finite leg rotations.
+const FAMILY_CARDS_PENDING_ASTRA = new Set(['crow', 'wind_sprite']);
 
 function normalizeBudget(raw) {
   const b = raw.budget && typeof raw.budget === "object" ? raw.budget : {};
@@ -297,8 +303,10 @@ function normalizeExpansionEntry(mod) {
       : ZERO_PIVOT;
   const createInstance = makeLazyCreateInstance(raw, proto, iconRecipe, budget);
   const { buildVisual, build } = makeNormalizedFactories(raw, mod);
+  const familyPending = FAMILY_CARDS_PENDING_ASTRA.has(raw.creatureFamily?.id);
+  const { creatureFamily, ...rawRest } = raw;
   return Object.freeze({
-    ...raw,
+    ...(familyPending ? { ...rawRest, pendingCreatureFamily: creatureFamily } : raw),
     packId: PACK_ID,
     pivot,
     budget,
@@ -351,6 +359,7 @@ const RAW_MODULES = Object.freeze([
   _vampireEliteMod,
   _werewolfBaseMod,
   _werewolfEliteMod,
+  _windSpriteMod,
 ]);
 
 export const ENTRIES = Object.freeze(RAW_MODULES.map((mod) => normalizeExpansionEntry(mod)));
@@ -395,6 +404,7 @@ export const VARIANT_MATRICES = Object.freeze({
   cfam_vampire_elite: _vampireEliteMod.VARIANT_MATRIX,
   cfam_werewolf_base: _werewolfBaseMod.VARIANT_MATRIX,
   cfam_werewolf_elite: _werewolfEliteMod.VARIANT_MATRIX,
+  cfam_wind_sprite_base: _windSpriteMod.VARIANT_MATRIX,
 });
 
 export const pack = Object.freeze({

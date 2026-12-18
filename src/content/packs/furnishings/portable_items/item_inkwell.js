@@ -78,6 +78,7 @@ export function buildVisual(ctx = {}) {
   // Tiny brass hinge tab on back
   grid.box(6, 14, 10, 7, 17, 11, 0xb88624, 'brass');
 
+  ctx.inspectGrid?.(grid, 'root');
   return buildCraftAssetHandle(ASSET_ID, grid, {
     lodLevel: ctx.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',

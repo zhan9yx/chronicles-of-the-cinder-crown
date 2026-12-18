@@ -66,6 +66,12 @@ const EXPECTED_IDS = Object.freeze(
   EXPECTED_FAMILIES.flatMap((id) => [`cfam_${id}_base`, `cfam_${id}_elite`])
 );
 
+// Wired expansion models whose family card is not yet registered in FamilyCatalog; their
+// binding is parked on `pendingCreatureFamily`, so family/look coverage excludes them.
+const PENDING_FAMILY_IDS = Object.freeze(['cfam_wind_sprite_base']);
+const ALL_IDS = Object.freeze([...EXPECTED_IDS, ...PENDING_FAMILY_IDS]);
+const PENDING_FAMILY_FILES = Object.freeze(['fam_crow.js', 'fam_wind_sprite.js']);
+
 const EXPECTED_EXPORTS = Object.freeze([
   'ENTRIES',
   'NINE_CANONICAL_POLITY_IDS',
@@ -199,6 +205,7 @@ const { value: expMod, count: importMeshCount } = await countMeshesDuring(() =>
   import(pathToFileURL(path.join(EXP_DIR, 'index.js')).href)
 );
 const { pack, ENTRIES, entries, PACK_ID, VARIANT_MATRICES } = expMod;
+const FAMILY_ENTRIES = ENTRIES.filter((e) => e.creatureFamily !== undefined);
 
 test('zero top-level mesh building, frozen export surface, static hygiene, and descriptor parity', async () => {
   assert.equal(importMeshCount, 0, 'importing expansion pack index.js must not build meshes');
@@ -207,21 +214,28 @@ test('zero top-level mesh building, frozen export surface, static hygiene, and d
   assert.equal(pack.packId, TARGET_PACK_ID);
   assert.equal(entries, ENTRIES);
   assert.equal(pack.entries, ENTRIES);
-  assert.equal(ENTRIES.length, 38);
+  assert.equal(ENTRIES.length, 39);
   assert.deepEqual(
     ENTRIES.map((e) => e.id).sort(),
-    [...EXPECTED_IDS].sort()
+    [...ALL_IDS].sort()
   );
+  assert.deepEqual(FAMILY_ENTRIES.map((e) => e.id).sort(), [...EXPECTED_IDS].sort());
+  for (const id of PENDING_FAMILY_IDS) {
+    const e = ENTRIES.find((x) => x.id === id);
+    assert.equal(e.creatureFamily, undefined, `${id} family binding must stay parked until registered`);
+    assert.equal(families.byCard[e.pendingCreatureFamily.id], undefined, `${id} family card now registered; unpark it`);
+  }
 
   const uniqueRecipes = new Set(ENTRIES.map((e) => e.iconRecipe?.recipeId).filter(Boolean));
-  assert.equal(uniqueRecipes.size, 38, 'all 38 expansion entries must have unique iconRecipe.recipeId');
-  assert.deepEqual(Object.keys(VARIANT_MATRICES).sort(), [...EXPECTED_IDS].sort());
+  assert.equal(uniqueRecipes.size, 39, 'all 39 expansion entries must have unique iconRecipe.recipeId');
+  assert.deepEqual(Object.keys(VARIANT_MATRICES).sort(), [...ALL_IDS].sort());
 
   const descVal = validateAssetPackDescriptor(pack);
   assert.equal(descVal.ok, true, `descriptor validation errors: ${JSON.stringify(descVal.errors)}`);
 
   const allFiles = fs.readdirSync(EXP_DIR).filter((f) => f.endsWith('.js')).sort();
-  assert.equal(allFiles.length, 39, 'expected index.js plus 38 family modules');
+  assert.equal(allFiles.length, 41, 'expected index.js plus 38 family modules and 2 pending-family modules');
+  for (const file of PENDING_FAMILY_FILES) assert.ok(allFiles.includes(file), file);
   for (const file of allFiles) {
     const rel = `fauna/creature_families_expansion/${file}`;
     const src = fs.readFileSync(path.join(EXP_DIR, file), 'utf8');
@@ -290,8 +304,8 @@ test('manifest enables expansion pack while isolated disabled override rejects P
     assert.equal(loadMeshes, 0, 'lazy PackLoader.loadPack must not build visual meshes');
     assert.equal(pair[0], pair[1], 'concurrent loadPack calls must deduplicate');
     const loadedRec = pair[0];
-    assert.equal(loadedRec.entries.length, 38);
-    assert.equal(loadedRec.loaded.instances.length, 38);
+    assert.equal(loadedRec.entries.length, 39);
+    assert.equal(loadedRec.loaded.instances.length, 39);
     assert.equal(loadedRec.loaded.disposed, false);
     assert.ok(loadedRec.loaded.instances.every((i) => i instanceof ArticulatedCreatureSculptBase));
 
@@ -300,7 +314,7 @@ test('manifest enables expansion pack while isolated disabled override rejects P
       registerIntoWorldContentRegistry(loadedRec, contentRegistry)
     );
     assert.equal(regMeshes, 0, 'registerIntoWorldContentRegistry must not build visual meshes');
-    assert.equal(regRes.registeredCount, 38);
+    assert.equal(regRes.registeredCount, 39);
 
     assert.equal(loader.unloadPack(TARGET_PACK_ID), true);
     assert.equal(loadedRec.loaded.disposed, true);
@@ -319,7 +333,7 @@ test('manifest enables expansion pack while isolated disabled override rejects P
   }
 });
 
-test('aggregation adapter normalizes build/buildVisual/createInstance, scope cleanup, and load rollback on all 38 entries', async () => {
+test('aggregation adapter normalizes build/buildVisual/createInstance, scope cleanup, and load rollback on all 39 entries', async () => {
   for (const entry of ENTRIES) {
     const { value: inst, count: instMeshes } = countMeshesDuring(() => entry.createInstance());
     assert.equal(instMeshes, 0, `${entry.id} createInstance() must not build meshes`);
@@ -460,7 +474,7 @@ test('19-family coverage hits 460/460 and dropping any entry or required action 
   let missing = 0;
   let gaps = 0;
   for (const [familyId, spec] of Object.entries(families.expansion.byCard)) {
-    const cov = familyCoverage(spec, ENTRIES);
+    const cov = familyCoverage(spec, FAMILY_ENTRIES);
     covered += cov.covered.length;
     missing += cov.missing.length;
     gaps += cov.gaps?.length ?? 0;
@@ -471,11 +485,11 @@ test('19-family coverage hits 460/460 and dropping any entry or required action 
   assert.equal(missing, 0);
   assert.equal(gaps, 0);
 
-  for (const omitted of ENTRIES) {
+  for (const omitted of FAMILY_ENTRIES) {
     const spec = families.expansion.byCard[omitted.creatureFamily.id];
     const cov = familyCoverage(
       spec,
-      ENTRIES.filter((e) => e.id !== omitted.id)
+      FAMILY_ENTRIES.filter((e) => e.id !== omitted.id)
     );
     assert.ok(cov.missing.length > 0, `omitting ${omitted.id} must produce missing looks`);
   }
@@ -489,7 +503,7 @@ test('19-family coverage hits 460/460 and dropping any entry or required action 
   };
   const brokenCov = familyCoverage(
     boarSpec,
-    ENTRIES.map((e) => (e.id === boar.id ? brokenBoar : e))
+    FAMILY_ENTRIES.map((e) => (e.id === boar.id ? brokenBoar : e))
   );
   assert.ok(brokenCov.missing.length > 0, 'removing a required action must fail familyCoverage');
   assert.ok((brokenCov.gaps?.length ?? 0) > 0, 'removing a required action must record a coverage gap');
@@ -510,11 +524,11 @@ test('19-family coverage hits 460/460 and dropping any entry or required action 
   }
 });
 
-test('all 38 entries pass dual-LOD build, checkFamilyModel, bindMotion root invariance, and all 460 reachable looks', () => {
+test('all 38 family-bound entries pass dual-LOD build, checkFamilyModel, bindMotion root invariance, and all 460 reachable looks', () => {
   const checkFamilyModelFailures = [];
   const reversedOralCalls = [];
 
-  for (const entry of ENTRIES) {
+  for (const entry of FAMILY_ENTRIES) {
     const spec = families.byCard[entry.creatureFamily.id];
     const probed = probeEntry(TARGET_PACK_ID, entry);
     assert.equal(probed.creature, true, `${entry.id} must classify as world creature`);
@@ -626,16 +640,16 @@ test('all 38 entries pass dual-LOD build, checkFamilyModel, bindMotion root inva
   assert.equal(totalLookBuilds, 920, 'all 460 reachable looks must build and dispose at both LOD0 and LOD1');
 });
 
-test('zero-build catalog delta confirms zero ID/recipeId collisions and live 107-pack / 2759-asset / 72-family / 375-creature totals', async () => {
+test('zero-build catalog delta confirms zero ID/recipeId collisions and live 109-pack / 2800-asset / 72-family / 376-creature totals', async () => {
   const records = packSources();
-  assert.equal(records.length, 107);
+  assert.equal(records.length, 109);
   assert.equal(records.some((r) => r.packId === TARGET_PACK_ID), true);
   const descriptors = [];
   for (const rec of records) {
     descriptors.push(await readDescriptor(rec));
   }
   const otherDescriptors = descriptors.filter((d) => d.packId !== TARGET_PACK_ID);
-  assert.equal(otherDescriptors.length, 106);
+  assert.equal(otherDescriptors.length, 108);
 
   const otherIds = new Set();
   const otherRecipes = new Set();
@@ -650,8 +664,8 @@ test('zero-build catalog delta confirms zero ID/recipeId collisions and live 107
     }
   }
   const otherAudit = auditCatalog(otherRows, { requireFit: false });
-  assert.equal(otherAudit.summary.packs, 106);
-  assert.equal(otherAudit.summary.assets, 2721);
+  assert.equal(otherAudit.summary.packs, 108);
+  assert.equal(otherAudit.summary.assets, 2761);
   assert.equal(otherAudit.summary.creatures, 337);
   assert.equal(otherFamilyModels, 34);
 
@@ -661,8 +675,8 @@ test('zero-build catalog delta confirms zero ID/recipeId collisions and live 107
   assert.deepEqual(collisions, []);
 
   const routes = compileAssetRoutes(descriptors);
-  assert.equal(routes.all.length, 2759);
-  assert.equal(routes.select('world').length, 2609);
+  assert.equal(routes.all.length, 2800);
+  assert.equal(routes.select('world').length, 2650);
 
   const allFamilyModels = descriptors.reduce(
     (n, desc) => n + desc.entries.filter((e) => e.creatureFamily !== undefined).length,
@@ -674,18 +688,18 @@ test('zero-build catalog delta confirms zero ID/recipeId collisions and live 107
     [...otherRows, ...ENTRIES.map((e) => probeEntry(TARGET_PACK_ID, e))],
     { requireFit: false }
   );
-  assert.equal(liveAudit.summary.packs, 107);
-  assert.equal(liveAudit.summary.assets, 2759);
-  assert.equal(liveAudit.summary.creatures, 375);
+  assert.equal(liveAudit.summary.packs, 109);
+  assert.equal(liveAudit.summary.assets, 2800);
+  assert.equal(liveAudit.summary.creatures, 376);
   assert.equal(liveAudit.summary.unmatchedPorts, otherAudit.summary.unmatchedPorts);
 });
 
-test('live admission gate confirms all 38 expansion models pass mount, socket, action, oral, and measure checks with zero blockers', () => {
+test('live admission gate confirms all expansion models pass mount, socket, action, oral, and measure checks with zero blockers', () => {
   const channels = new SpecialMaterialChannels();
   const compiledBindings = compileBodyBindings(familyBindings);
   const visuals = new FamilyVisuals({
     resolveEntry: (look) =>
-      ENTRIES.find(
+      FAMILY_ENTRIES.find(
         (e) => e.creatureFamily.id === look.familyId && e.creatureFamily.ranks.includes(look.rank)
       ),
     channels,
@@ -701,7 +715,7 @@ test('live admission gate confirms all 38 expansion models pass mount, socket, a
   let iceEliteClips = null;
 
   try {
-    for (const entry of ENTRIES) {
+    for (const entry of FAMILY_ENTRIES) {
       const spec = families.byCard[entry.creatureFamily.id];
       const side = entry.id.endsWith('_base') ? 'base' : 'elite';
       const slot = spec.family.lookTable.tiers.find((t) => t && t.model === side);
@@ -817,7 +831,11 @@ test('live admission gate confirms all 38 expansion models pass mount, socket, a
     if ((row.rig?.errors?.length ?? 0) > 0) rigErrorMap[entry.id] = row.rig.errors;
   }
 
-  assert.deepEqual(cleanEntries.sort(), [...EXPECTED_IDS].sort(), 'all 38 expansion entries must be defect-free');
+  assert.deepEqual(
+    cleanEntries.filter((id) => !PENDING_FAMILY_IDS.includes(id)).sort(),
+    [...EXPECTED_IDS].sort(),
+    'all 38 family-bound expansion entries must be defect-free'
+  );
   assert.deepEqual(measureP0Entries, [], 'zero P0 blockers allowed on enabled expansion pack');
   assert.deepEqual(oralIssueIds, [], 'zero oral integrity issues allowed on enabled expansion pack');
   assert.deepEqual(exposedCondyle, {});

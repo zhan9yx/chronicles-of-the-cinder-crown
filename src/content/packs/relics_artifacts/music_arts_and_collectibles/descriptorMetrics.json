@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c11_col_amber_butterfly_frame",
-      "inputDigest": "4ce80807f8f772553bfc08aabda5e0a2ad9ff23ec63edf9f295b7d82ecc2a2a3",
+      "inputDigest": "4ddbd2d736169de01ea3f0a9edf493b9ba200567073f22ab9d0daeec21545ed3",
       "metrics": {
         "bounds": {
           "min": {
@@ -70,7 +70,7 @@
     },
     {
       "id": "c11_col_bamboo_tally_chip_tray",
-      "inputDigest": "8a61e66eb02d9e900dcb63dc12a14d7a1bdc170762b497335708668bbc6acc62",
+      "inputDigest": "abbd93ca597494a08b14f9543d2f9dc34a42531c53380a7f9425d51d32e84b65",
       "metrics": {
         "bounds": {
           "min": {
@@ -136,7 +136,7 @@
     },
     {
       "id": "c11_col_birch_carved_panpipes",
-      "inputDigest": "a21220230046864930a515dc07fd368005baae0d87a5f418ab40a32d227b1911",
+      "inputDigest": "500bba130336aec7b620441f5f57dc59b11347ff5ed1e45e313eef099e156404",
       "metrics": {
         "bounds": {
           "min": {
@@ -202,7 +202,7 @@
     },
     {
       "id": "c11_col_bluewhite_floral_meiping",
-      "inputDigest": "efea854c10cbf561501b876a3a881294dc89686fedcce7c4633b8ae2a6501a89",
+      "inputDigest": "bf0e65f9c103f4dcb2593ffa74f68573001657b221457a1b280878abe681c95f",
       "metrics": {
         "bounds": {
           "min": {
@@ -268,7 +268,7 @@
     },
     {
       "id": "c11_col_bonecarved_backgammon",
-      "inputDigest": "4adda74c594cfb45bfc8437159a2f99414ef2beb8d1091bf54a0a0c20c68104f",
+      "inputDigest": "3435122f3174ca4f861abb2f277d6780f5bbbe7398e8ecb4fedb06890cf2481d",
       "metrics": {
         "bounds": {
           "min": {
@@ -334,7 +334,7 @@
     },
     {
       "id": "c11_col_brass_celestial_armillary",
-      "inputDigest": "2a84cde4c979e2a94d71f4f66cd8f2181d15ff085ac24b2f34a7fb7f3d5b1ddf",
+      "inputDigest": "b7fb7191087bbcc0e8aff18de897b97bd5a44e3870a4cf0c13c5a891ff0701ca",
       "metrics": {
         "bounds": {
           "min": {
@@ -400,7 +400,7 @@
     },
     {
       "id": "c11_col_brass_siphon_brewer",
-      "inputDigest": "7d2845238a0c75339237dd3e88ebb0aae9bf9ac573895deaa06548fc66c5e732",
+      "inputDigest": "4a20ad28d376238dde2d16c141ebe092fcba50077cb6dff353c1ec335896db8c",
       "metrics": {
         "bounds": {
           "min": {
@@ -466,7 +466,7 @@
     },
     {
       "id": "c11_col_bronze_chime_bellrack",
-      "inputDigest": "b3798c63d508858b7a9674005add9a3584098b3ef6f8ac46169a71aac6e9847b",
+      "inputDigest": "6ca3475dd2e43916854563730ce78dc67b40d3a7b064894cb34bee57c5e6f28b",
       "metrics": {
         "bounds": {
           "min": {
@@ -532,7 +532,7 @@
     },
     {
       "id": "c11_col_clockwork_hurdy_gurdy",
-      "inputDigest": "25bf9a86c24aee14c4701d60dfabd604bec045c3effd54c7f37dcc1b0fc0568b",
+      "inputDigest": "dc03356e50e03ba2b85a49c8dc0d802055082337a755ea2c0d01287f939936eb",
       "metrics": {
         "bounds": {
           "min": {
@@ -598,7 +598,7 @@
     },
     {
       "id": "c11_col_crown_reed_portative",
-      "inputDigest": "4ef5ff9e41e59f860f0f4cba11041baea991b8f5a0de423ad6d6e691bd9d3b61",
+      "inputDigest": "aaf8e96aff6474727f0bc9406eecee9a02dd7ccd06b03b4e40f3475e3a45ada4",
       "metrics": {
         "bounds": {
           "min": {
@@ -664,7 +664,7 @@
     },
     {
       "id": "c11_col_darkcrystal_string_harp",
-      "inputDigest": "6d14691b290712fc7bf2cb8992a1bcd6d0beef30f80e8988d8e5093d94d187d1",
+      "inputDigest": "af3c1372a8157fd54de52a0f097cb82b710c8804a1d0a312dc77169de1ee585c",
       "metrics": {
         "bounds": {
           "min": {
@@ -730,7 +730,7 @@
     },
     {
       "id": "c11_col_dualsand_hourglass_timer",
-      "inputDigest": "72f54b0b93c81f4cbccd0a282d14e5c2f35323067be7eca47ccd0e1023c0d74d",
+      "inputDigest": "88c3cc6306be4eac61ce47c8e03bc2639ef99d93ca638813e2e5491fd27a68c0",
       "metrics": {
         "bounds": {
           "min": {
@@ -796,7 +796,7 @@
     },
     {
       "id": "c11_col_dwarf_brass_basshorn",
-      "inputDigest": "bf1dda528a7cb103acba16799975e36fe41f0252fa15e109cf09bb58b4e79588",
+      "inputDigest": "959086cd5d6f7b06903391854f47eaa8f124540f27123c503082ca738f2887d8",
       "metrics": {
         "bounds": {
           "min": {
@@ -862,7 +862,7 @@
     },
     {
       "id": "c11_col_faceted_prism_kaleido",
-      "inputDigest": "94a3e1ff12ed95a05c36f379c53ecbdae8272a9198f17a42d7b92beaa0748173",
+      "inputDigest": "937c82891cebefac364e49cd30ca61fdb91092574ccb02902c526ce488a58a9e",
       "metrics": {
         "bounds": {
           "min": {
@@ -928,7 +928,7 @@
     },
     {
       "id": "c11_col_gilt_parchment_oracle",
-      "inputDigest": "87693007f19bccd4e81d2e81da75034b9a973fa546e0252b878849ef11867c00",
+      "inputDigest": "b5fa0f171d6c20869f25bebc0220ba529fe6395b128441a7d1ad2ded4d529118",
       "metrics": {
         "bounds": {
           "min": {
@@ -994,7 +994,7 @@
     },
     {
       "id": "c11_col_gilt_tiered_pastry_stand",
-      "inputDigest": "77c260844ea33caa992326043d824672dec0514f4e3d1676e79273428b719c68",
+      "inputDigest": "d229b179cbe27f8187eab76ee2c6359d27a184bdf9438364eaf0f96d05b6dfb6",
       "metrics": {
         "bounds": {
           "min": {
@@ -1060,7 +1060,7 @@
     },
     {
       "id": "c11_col_giltframe_seascape_oil",
-      "inputDigest": "7780c43a6fe719f1f82015af9025883acd3d7fee6ca7b82265ba5f9e00743148",
+      "inputDigest": "79dcf9f9612b77157cbeee975b36ad1e62379ef30e06de8b2600202a8278bda7",
       "metrics": {
         "bounds": {
           "min": {
@@ -1126,7 +1126,7 @@
     },
     {
       "id": "c11_col_halfling_merry_piccolo",
-      "inputDigest": "8f15b6847bb07f7823eaf1e765705cf6a4b67184019afa087d8eb53bac842378",
+      "inputDigest": "ecafa05ab6db303c2d255aa8a7b182c48dee508349a006913a42de3e9b7d8118",
       "metrics": {
         "bounds": {
           "min": {
@@ -1192,7 +1192,7 @@
     },
     {
       "id": "c11_col_ironthorn_oxhorn_bugle",
-      "inputDigest": "f9c13e41528eaa548d15d0f8195c56ac216d6c2f14cb757e84c12f9c5f6fb346",
+      "inputDigest": "9c9e33e4077576e879c0587ea9e6e05372447ee2258baba32b1c97d791dabbad",
       "metrics": {
         "bounds": {
           "min": {
@@ -1258,7 +1258,7 @@
     },
     {
       "id": "c11_col_island_cocoshell_lute",
-      "inputDigest": "4d4de8112dcc92d93938c3b77573ea2a7d41e4795d4341d8d6f094d2245caa98",
+      "inputDigest": "d914699b8fbfba4b4af613a561be08e514410368ab3b59508a2a854a09280d50",
       "metrics": {
         "bounds": {
           "min": {
@@ -1324,7 +1324,7 @@
     },
     {
       "id": "c11_col_marble_dualtone_chess",
-      "inputDigest": "c6a0c0766e8572c87d41cf3be0e29a71b1fa799e132aa43c60a1ee46c69844df",
+      "inputDigest": "84a8d57e4209cc47e9641f03f9c59caaca5f7b3845be3753e249d5b11438713d",
       "metrics": {
         "bounds": {
           "min": {
@@ -1390,7 +1390,7 @@
     },
     {
       "id": "c11_col_miniature_ship_bottle",
-      "inputDigest": "94e23cf1159ce8d9a860bab67aa46d9af3304f97d7b062aadf16a3df6452bafd",
+      "inputDigest": "692bccaa8191d42b76414a0e35bb2c588c7ce55d11f1db4ace01bb05b7ec4855",
       "metrics": {
         "bounds": {
           "min": {
@@ -1456,7 +1456,7 @@
     },
     {
       "id": "c11_col_obsidian_winged_lion",
-      "inputDigest": "9ead9d01afabc18744fb49722f8b89b4d455b18d5802f7500e6692daaa771c2c",
+      "inputDigest": "2085a61cc6662637288a2bd341d32f7805f964973346c93585d6adf3b5f374d3",
       "metrics": {
         "bounds": {
           "min": {
@@ -1522,7 +1522,7 @@
     },
     {
       "id": "c11_col_parchment_map_scrollcase",
-      "inputDigest": "69fbd9c2770d2e047b79bba4adb344588c8b5cbe53439b83fa316211678205ac",
+      "inputDigest": "f82fb826ce2db83386c725737be0c325885f859463061cf9a1e494189c5de239",
       "metrics": {
         "bounds": {
           "min": {
@@ -1588,7 +1588,7 @@
     },
     {
       "id": "c11_col_pearwood_bentneck_pipa",
-      "inputDigest": "cfc542f11b6353c733d962eb6b30c8f5810bafd5f3d730f9dd2c76577a47ffe2",
+      "inputDigest": "f32a704d3f4ae37121db798a00a52ffc24e46190bdd40b7d19d04926c24b1fe4",
       "metrics": {
         "bounds": {
           "min": {
@@ -1654,7 +1654,7 @@
     },
     {
       "id": "c11_col_porcelain_gaiwan_teaset",
-      "inputDigest": "f1f94e64b8b69d3274ff11bba394190aa0915b6e6b1fbc09cdd9956ca0f90107",
+      "inputDigest": "bbcd45147218babcaa05fcf6d5b2731e4c8114093e4cd45f7419307c74f107d4",
       "metrics": {
         "bounds": {
           "min": {
@@ -1720,7 +1720,7 @@
     },
     {
       "id": "c11_col_redcoral_jade_pedestal",
-      "inputDigest": "a4858ddaa5fc6c2510d938e6c511bee3292fc9b152bdc17a199194275dca4999",
+      "inputDigest": "f61419ea792de8915f4c0891e0a330f021cc5bbd4f0f624ae28a298f0cad0296",
       "metrics": {
         "bounds": {
           "min": {
@@ -1786,7 +1786,7 @@
     },
     {
       "id": "c11_col_silver_iced_tea_decanter",
-      "inputDigest": "234e3fa3419a7515550274a567a75e55ee77a75f0c1ff700474eaf95402f2c72",
+      "inputDigest": "6f8e565deaaec38317031a7b8ad5b8ce5f0003cb9c2fc7eff4dded5bea0e4d31",
       "metrics": {
         "bounds": {
           "min": {
@@ -1852,7 +1852,7 @@
     },
     {
       "id": "c11_col_silverbell_hand_tambour",
-      "inputDigest": "2735f3b322afe70cfbc72201f9a7f2a6bf6d13abbef6043f8c59604b8fd2690e",
+      "inputDigest": "1f93e20a1429b51711656a683321223f3f273785d600a9ed9eb1a56b33315799",
       "metrics": {
         "bounds": {
           "min": {
@@ -1918,7 +1918,7 @@
     },
     {
       "id": "c11_col_steppe_horsehead_fiddle",
-      "inputDigest": "5a54dd3189eb2958b67b2605899c869149e2d80a167c77ea9e78dd7e714f5d45",
+      "inputDigest": "103d1585549d19114e07835d829d5ebb407fd8b61207ec7f3c6aeb7986b04a75",
       "metrics": {
         "bounds": {
           "min": {
@@ -1984,7 +1984,7 @@
     },
     {
       "id": "c11_col_tavern_wood_siege_game",
-      "inputDigest": "9b3dd29885243174e22a0b11379f0d24f293aaba184bcee77e582ca3539f1486",
+      "inputDigest": "2cc3b045821b3c7c4701e74a637aac1ca8cd240dcce66db9ee56aed3a65cfa41",
       "metrics": {
         "bounds": {
           "min": {
@@ -2050,7 +2050,7 @@
     },
     {
       "id": "c11_col_tricolor_camel_figurine",
-      "inputDigest": "5657fe648fa34fa1d9bee2d3f916cf72a2a6b7f44fa8f21688805440c644f4a1",
+      "inputDigest": "d0475d1e8ea2341a749d23e70f830d4240860b60fefda79ecfa0951f434e85c3",
       "metrics": {
         "bounds": {
           "min": {
@@ -2116,7 +2116,7 @@
     },
     {
       "id": "c11_col_twinlug_copper_warmer",
-      "inputDigest": "91bed9acda7f4295305f723e04b594abbc31af3c9444169c681ccea223b72390",
+      "inputDigest": "b0254a6904b0bf805f36a1beebd620300aadd463b98fe81e6aa9c8bd52c05925",
       "metrics": {
         "bounds": {
           "min": {
@@ -2182,7 +2182,7 @@
     },
     {
       "id": "c11_col_veinsilver_star_planis",
-      "inputDigest": "c87f99c260aa81dace58f2795b4de9ddc7b30dbec42a8619eca70dd24b497b91",
+      "inputDigest": "da43e5864f572552517e86ed6404f195d392d66b88bd131140263ddb2f7405bc",
       "metrics": {
         "bounds": {
           "min": {
@@ -2248,7 +2248,7 @@
     },
     {
       "id": "c11_col_walnut_crank_grinder",
-      "inputDigest": "444ae7b9f013804aa9b74f0fe720544f0a016e2452ee7d754b7459efaad4b042",
+      "inputDigest": "beb5cc5972248af1ee9e345cb6cf790754d7423e0552009412115ecb75a2595a",
       "metrics": {
         "bounds": {
           "min": {
@@ -2314,7 +2314,7 @@
     },
     {
       "id": "c11_col_wroughtiron_incense_stove",
-      "inputDigest": "cbd95820d607a4bbc5343383a6e0a992b72ea1a985105d72423aea85f4c1cfe1",
+      "inputDigest": "35f404e54c8e20b957bfa5624529ed79d80b53d5e42a9076ce0575c0a1c818bc",
       "metrics": {
         "bounds": {
           "min": {

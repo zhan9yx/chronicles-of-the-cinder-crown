@@ -75,6 +75,7 @@ export function buildVisual(ctx = {}) {
     grid.set(hx, hy, 12, 0x303740, 'forged_metal');
   }
 
+  ctx.inspectGrid?.(grid, 'root');
   return buildCraftAssetHandle(ASSET_ID, grid, {
     lodLevel: ctx.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',

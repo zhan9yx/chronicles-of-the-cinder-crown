@@ -22,7 +22,11 @@ import { MASTER, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { entry as deerRaw } from './fam_deer.js';
 import { entry as hareRaw } from './fam_hare.js';
 import { entry as redFoxRaw } from './fam_red_fox.js';
-import { entry as sparrowRaw } from './fam_sparrow.js';
+import {
+  entry as sparrowRaw,
+  eyeProfile as SPARROW_EYE_PROFILE,
+  MOTION_FIT as SPARROW_MOTION_FIT,
+} from './fam_sparrow.js';
 import { entry as frogRaw } from './fam_frog.js';
 import { entry as brookFishRaw } from './fam_brook_fish.js';
 import { entry as sandCrabRaw } from './fam_sand_crab.js';
@@ -76,22 +80,16 @@ const EMPTY_SOCKETS = Object.freeze([]);
 const UP_VEC = Object.freeze([0, 1, 0]);
 const FWD_VEC = Object.freeze([0, 0, 1]);
 
-const SPARROW_EYE_PROFILE = Object.freeze({
-  pupilShape: 'Round',
-  nocturnalDilate: false,
-  nightGlow: 0.08,
-  moodTint: Object.freeze([0.18, 0.14, 0.12]),
-});
-
 const SPARROW_INTELLIGENCE_TIER = 'Low';
 const SPARROW_EMERGENT_ACTIONS = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
 
+// Young sparrows reuse the adult `fam_sparrow.js` MOTION_FIT layout at a smaller voxel size.
 function createSparrowMotionFit(vs) {
   const footY = +(-5 * vs).toFixed(5);
-  const footZ = +(2 * vs).toFixed(5);
+  const footZ = +(1 * vs).toFixed(5);
   return Object.freeze({
     version: 1,
-    preset: 'humanoid',
+    preset: 'avian',
     contacts: Object.freeze([
       Object.freeze({
         id: 'L',
@@ -120,7 +118,6 @@ function createSparrowMotionFit(vs) {
   });
 }
 
-const SPARROW_MOTION_FIT = createSparrowMotionFit(0.007);
 const SPARROW_YOUNG_MOTION_FIT = createSparrowMotionFit(0.0055);
 
 function attachSparrowLiveEyes(handle, ctx = {}) {

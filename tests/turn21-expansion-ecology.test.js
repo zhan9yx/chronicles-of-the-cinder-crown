@@ -323,7 +323,7 @@ test('buildExpansionFamilies separates card, habitat and species failures and on
 
 test('all 19 bound expansion families cover 460/460 real model looks and enforce special rules', () => {
   const byFamily = new Map();
-  for (const entry of EXPANSION_ENTRIES) {
+  for (const entry of EXPANSION_ENTRIES.filter((e) => e.creatureFamily !== undefined)) {
     const id = entry.creatureFamily.id;
     const list = byFamily.get(id) ?? [];
     list.push(entry);

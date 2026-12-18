@@ -3548,6 +3548,12 @@ const OPTION_B_AXIS_ROTATION = Object.freeze({
   '-y': Object.freeze([Math.PI / 2, 0, 0]),
 });
 
+// Socket colors arrive as numeric 0xRRGGBB or '#rrggbb' strings; both normalize to '#rrggbb'.
+function readOptionBHex(v) {
+  if (Number.isInteger(v) && v >= 0 && v <= 0xffffff) return `#${v.toString(16).padStart(6, '0')}`;
+  return typeof v === 'string' && OPTION_B_HEX_RE.test(v) ? v.toLowerCase() : null;
+}
+
 function readOptionBVec3(v) {
   return Array.isArray(v) && v.length === 3 && v.every(Number.isFinite) ? Object.freeze([v[0], v[1], v[2]]) : null;
 }
@@ -3594,8 +3600,8 @@ export function readOptionBEyeSockets(subject = {}) {
         axis,
         voxelSize: s.voxelSize,
         pupilShape: OPTION_B_PUPIL_SHAPES.has(s.pupilShape) ? s.pupilShape : null,
-        irisHex: OPTION_B_HEX_RE.test(s.irisHex ?? '') ? s.irisHex : null,
-        eyelidHex: OPTION_B_HEX_RE.test(s.eyelidHex ?? '') ? s.eyelidHex : null,
+        irisHex: readOptionBHex(s.irisHex),
+        eyelidHex: readOptionBHex(s.eyelidHex),
         nocturnal: s.nocturnal === true,
       })
     );

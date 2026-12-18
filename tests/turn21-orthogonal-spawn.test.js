@@ -696,7 +696,7 @@ test('non-camp legitimate capabilities bind without granting camp eligibility; u
 
 test('all 19 expansion families share expansionLooks reachability (460/460), reject cross-model tuples and handle bandit/boarfolk/snow_leopard/dragonkin', () => {
   const byFamily = new Map();
-  for (const entry of EXPANSION_ENTRIES) {
+  for (const entry of EXPANSION_ENTRIES.filter((e) => e.creatureFamily !== undefined)) {
     const id = entry.creatureFamily.id;
     const side = entry.id.endsWith('_base') ? 'base' : 'elite';
     if (!byFamily.has(id)) byFamily.set(id, {});

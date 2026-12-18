@@ -505,6 +505,8 @@ const PACK_DISPLAY_NAMES = Object.freeze({
   pack_fauna_creature_families_wildlife: '野生生物族群',
   pack_fauna_creature_families_expansion: '扩展生物族群',
   pack_megacity_pilot_kit: '海港水力巨城模块套件',
+  pack_megacity_pilot_landmarks: '海港水力巨城核心地标',
+  pack_portable_items: '通用硬质便携小件',
   pack_hero_avatar_exemplars: '英雄人形精雕样板',
 });
 

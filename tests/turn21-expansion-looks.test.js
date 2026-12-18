@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import * as expansionLooksModule from '../src/ai/ecology/families/ExpansionLooks.js';
 import { expansionLooks } from '../src/ai/ecology/families/ExpansionLooks.js';
-import { ENTRIES, PACK_ID } from '../src/content/packs/fauna/creature_families_expansion/index.js';
+import { ENTRIES as ALL_ENTRIES, PACK_ID } from '../src/content/packs/fauna/creature_families_expansion/index.js';
 import { actionNames } from '../src/core/creature_motion/CreatureActions.js';
 import { motionDNA } from '../src/core/creature_motion/CreatureMotionDNA.js';
 import { declaredLooks, familyCoverage } from '../src/core/creature_motion/FamilyCoverage.js';
@@ -18,6 +18,8 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 const PACK_DIR = path.join(REPO_ROOT, 'src/content/packs/fauna/creature_families_expansion');
 const SOURCE_PATH = path.join(REPO_ROOT, 'src/ai/ecology/families/ExpansionLooks.js');
 const TUPLE_FIELDS = ['familyId', 'rank', 'specialty', 'form', 'regional'];
+// Family-bound models only; entries with a parked `pendingCreatureFamily` have no expansionLooks row yet.
+const ENTRIES = ALL_ENTRIES.filter((e) => e.creatureFamily !== undefined);
 
 const tupleKey = (look) => JSON.stringify(TUPLE_FIELDS.map((field) => look[field]));
 
@@ -137,6 +139,10 @@ test('ExpansionLooks exports only pure, frozen, JSON-safe data with zero imports
 
 test('all 38 real expansion descriptors align 1-to-1 with expansionLooks without building meshes', () => {
   assert.equal(ENTRIES.length, 38);
+  assert.deepEqual(
+    ALL_ENTRIES.filter((e) => e.creatureFamily === undefined).map((e) => e.id),
+    ['cfam_wind_sprite_base']
+  );
   const byFamily = groupEntriesByFamily();
   assert.deepEqual([...byFamily.keys()].sort(), Object.keys(expansionLooks));
 

@@ -75,6 +75,7 @@ export function buildVisual(ctx = {}) {
   grid.box(27, 11, 12, 29, 12, 13, 0xd4a134, 'brass');
   grid.box(28, 9, 12, 29, 11, 13, 0xe8bc4c, 'brass');
 
+  ctx.inspectGrid?.(grid, 'root');
   return buildCraftAssetHandle(ASSET_ID, grid, {
     lodLevel: ctx.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',

@@ -103,6 +103,7 @@ export function buildVisual(ctx = {}) {
   // Connect shanks cleanly from bows to pivot
   grid.box(8, 0, 6, 10, 2, 10, 0x3e444d, 'iron');
 
+  ctx.inspectGrid?.(grid, 'root');
   return buildCraftAssetHandle(ASSET_ID, grid, {
     lodLevel: ctx.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',

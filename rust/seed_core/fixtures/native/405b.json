@@ -14,9 +14,9 @@
   },
   "counts": {
     "source_paths": 143,
-    "admitted_count": 38,
-    "rework_count": 105,
-    "remaining_source_three_count": 105,
+    "admitted_count": 140,
+    "rework_count": 3,
+    "remaining_source_three_count": 3,
     "original_source_paths": 143,
     "buildings_mapping": 393,
     "legacy_candidates": 303,
@@ -26,9 +26,9 @@
   },
   "live_scan_summary": {
     "ok": true,
-    "scannedFiles": 2943,
-    "allowlistTotal": 105,
-    "allowlistMathOnly": 102,
+    "scannedFiles": 2987,
+    "allowlistTotal": 3,
+    "allowlistMathOnly": 0,
     "allowlistNamespace": 3,
     "violationCount": 0
   },
@@ -261,45 +261,621 @@
       "category": "pure_neutral",
       "evidence": "pre_baseline_removed_and_verified",
       "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_039",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_040",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_041",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_042",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_043",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_044",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_045",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_046",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_047",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_048",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_049",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_050",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_051",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_052",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_053",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_054",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_055",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_056",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_057",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_058",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_059",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_060",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_061",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_062",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_063",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_064",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_065",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_066",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_067",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_068",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_069",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_070",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_071",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_072",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_073",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_074",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_075",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_076",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_077",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_078",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_079",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_080",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_081",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_082",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_083",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_084",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_085",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_086",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_087",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_088",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_089",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_090",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_091",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_092",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_093",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_094",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_095",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_096",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_097",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_098",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_099",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_100",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_101",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_102",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_103",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_104",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_105",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_106",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_107",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_108",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_109",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_110",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_111",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_112",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_113",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_114",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_115",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_116",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_117",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_118",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_119",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_120",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_121",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_122",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_123",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_124",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_125",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_126",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_127",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_128",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_129",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_130",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_131",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_132",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_133",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_134",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_135",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_136",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_137",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_138",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_139",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
+    },
+    {
+      "path": "historical/precleared_pack_three_path_140",
+      "category": "pure_neutral",
+      "evidence": "pre_baseline_removed_and_verified",
+      "activated": true
     }
   ],
   "rework": [
-    {
-      "path": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_castle_turret_ruin.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/biomes/ancient_ruins_and_shrines/p4s2_half_collapsed_cloister.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/biomes/desert_oasis_and_volcanic_landforms/p5p_bleached_bone_sand_mound.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/biomes/desert_oasis_and_volcanic_landforms/p5p_desert_rose_gypsum_cluster.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/biomes/desert_oasis_and_volcanic_landforms/p5p_hematite_vein_outcrop.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/biomes/desert_oasis_and_volcanic_landforms/p5p_oasis_terracotta_flume.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
     {
       "path": "src/content/packs/buildings_civic/grand_freeport_landmarks/mastercraftPart1.js",
       "category": "namespace_or_geometry",
@@ -313,587 +889,11 @@
       "reason": "Neutral shim verified; awaiting original pack write-lock removal of three import"
     },
     {
-      "path": "src/content/packs/buildings_civic/p3b_c1_civic_royal_coaching_exchange_stables.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/buildings_rural/homeland_micro_villages_b/la22_homeb_gnome_cogwheel_horology.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_gnome_cogwheel_horology.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/buildings_rural/p3b_c1_rural_mistfen_reed_herb_drying_yard.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/buildings_rural/p3b_c5_rur_stilted_timber_granary.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p5f_illuminated_vellum_copyist_desk.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p5f_punchcard_catalog_filing_chest.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/cultures/commonwealth_copperanvil/p5f_geothermal_slag_brazier_lamp.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/cultures/copperanvil_deepforge_railworks/p5f_double_horn_mithril_anvil_station.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/cultures/greyharbor_shipyard_admiralty/p5f_auctioneer_gavel_rostrum_podium.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/cultures/greyharbor_shipyard_admiralty/p5f_oak_rum_cask_cradle_rack.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/cultures/kingdom_morningstar/p5f_stained_heraldic_hearth.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/cultures/marches_ironthorn/p5b_smoked_larch_pelt_storehouse.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/cultures/marches_ironthorn/p5f_ironbound_pine_feast_bench_table.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/cultures/neutral_astral_monastic_order/p5f_celestial_scroll_pigeonhole_rack.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p3b_c3_cw_bld_pendulum_chronometer_bellhouse.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/cultures/neutral_steppe_nomad_khanate/p5f_carved_eagle_falcon_perch_chest.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/p5f_mother_of_pearl_inlay_bench.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/cultures/pelagic_eight_isles/p3b_c3_pi_bld_palm_thatch_pearl_diver_lodge.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/cultures/seasonal_festivals_and_fairs/p5f_autumn_strongman_bout_stage.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/cultures/seasonal_festivals_and_fairs/p5f_winter_newyear_bell_frame.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/fauna/b6_p2_pond_white_goose.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/fauna/b6_p2_reed_mallard_duck.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_duck.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/flora/alpine_snow_and_highland_flora/p5p_dwarven_boundary_cairn.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/flora/alpine_snow_and_highland_flora/p5p_wind_eroded_shale_outcrop.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_artisan_crest_casket.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_attire_turntable_dais.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_behemoth_skull_plinth.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_caravan_sample_wagon.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_castiron_promenade_lamp.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_grand_guild_bounty_board.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_miniature_estate_table.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_party_recruit_board.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_tavern_tankard_signrack.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_wrought_seaview_bench.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_wrought_shop_signpost.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_beeswax_candle_bench.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_brewing_oak_cask.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_carpenter_planing_bench.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_courtyard_wood_swing.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_gabled_wood_beehive.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_patio_tea_table.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_sloped_wood_henhouse.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_timber_livestock_pen.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_willow_fish_creel.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_wood_milking_stand.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/p5f_carved_guild_standing_signboard.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/p5f_dwarven_bellows_forge_anvil.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/p5f_pine_traveler_bunk_bed.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/p5f_wrought_iron_wagonwheel_chandelier_stand.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_alley_hitching_bollard.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_beam_paper_lantern_row.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_bootblack_footrest.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_cobbler_repair_kitbox.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_gooseneck_wall_sconce.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_warden_refuge_sanctum.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_biolume_spore_safe_lodge.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_portcullis_lift_gate.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/labyrinth_structures/p4s2_dwarven_runic_ward_stone_lodge.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/labyrinth_structures/p4s2_shadow_caravan_delver_camp.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/maritime/coastal_saltmarsh_and_reefs/p5p_burlap_salt_barrow.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/maritime/coastal_saltmarsh_and_reefs/p5p_hawser_wrapped_piling.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/maritime/coastal_saltmarsh_and_reefs/p5p_matted_white_saltmound.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/pets/b6_p2_carrier_homing_pigeon.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/pets/b6_p2_royal_homing_dove.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/pets/b6_p2_steppe_redtail_falcon.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/pets/wow_mounts_caravans_companions/b6_p2_ash_feather_wood_owl.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/premises/artisan_workshops_and_machines/p5f_cane_iron_roller_crusher.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/premises/artisan_workshops_and_machines/p5f_copper_wire_drawbench.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/premises/artisan_workshops_and_machines/p5f_leadscrew_precision_lathe.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/premises/artisan_workshops_and_machines/p5f_movable_lead_type_press.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/premises/artisan_workshops_and_machines/p5f_oak_screw_wine_press.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/premises/artisan_workshops_and_machines/p5f_olive_stone_edge_press.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/premises/artisan_workshops_and_machines/p5f_spice_wind_winnow_sifter.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_armor_fitting_stand.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_blade_test_dummy.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_bullion_grate_counter.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_dough_proof_cabinet.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_guild_dossier_cabinet.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_lute_chord_rack.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_movable_type_press.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_pawnbroker_high_desk.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_pelt_stretcher_frame.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_pitch_resonance_desk.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_tactical_sand_table.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_tailor_cutting_table.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p5f_eave_dovecote_stand.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
       "path": "src/content/packs/settlement_layouts/mastercraftPart1.js",
       "category": "namespace_or_geometry",
       "code": "SHIM_ONLY_PENDING_SOURCE_LOCK",
       "reason": "Neutral shim verified; awaiting original pack write-lock removal of three import"
-    },
-    {
-      "path": "src/content/packs/settlement_layouts/p4s2_crossroad_market_town.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/settlement_layouts/p4s2_octagonal_coastal_lighthouse.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/settlement_layouts/p4s2_twin_tower_barbican_gatehouse.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_caravan_campfire_laager.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_culvert_stone_causeway.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_stream_timber_waterwheel.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_housing_rowhouse_t2.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
-    },
-    {
-      "path": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p5b_highland_hearth_manor.js",
-      "category": "math_only",
-      "code": "SOURCE_THREE_IMPORT_PRESENT",
-      "reason": "Source file still imports three; remains in frozen allowlist until pack-lock migration"
     }
   ],
-  "fixture_sha256": "28fff998c0cfb5c35e2a435f3524b2f608e47e9b30b1789ef991798c8eb8d063"
+  "fixture_sha256": "149181f6637cc2a39bb43d470f850001370cad50147d3f4680fe4ff0089b8509"
 }

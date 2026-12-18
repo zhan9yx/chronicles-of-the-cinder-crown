@@ -2,9 +2,9 @@
   "ticket": "401B",
   "base_sha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
   "schema_version": "neutral_geometry_check_v1",
-  "allowlist_total": 105,
+  "allowlist_total": 3,
   "allowlist_namespace_count": 3,
-  "allowlist_math_only_count": 102,
+  "allowlist_math_only_count": 0,
   "zero_three_source_claimed": false,
   "exact_three_mastercraft_match": true,
   "mastercraft_surfaces": [
@@ -88,5 +88,5 @@
     }
   },
   "ok": true,
-  "fixture_sha256": "c8656864dbf0e5d9e76cab12f660703a3eb0280a474e50d3d15eb0b4a7bde1e8"
+  "fixture_sha256": "1c0710a11d504629c749d9f6752859f9731c9b875109b4aacbf70db282b602c6"
 }
