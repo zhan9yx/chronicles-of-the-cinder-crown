@@ -10,7 +10,7 @@
  *     (`bufMinY = 0`, `groundOffsetY = 0`), featuring white limestone stepped plinth, four symmetric
  *     corner watch turrets with crenellated battlements & slate spirelets, gilded shield-and-sword
  *     heraldic gable pediment, 2F review balcony, central rooftop belfry pavilion, four-sided tall
- *     Gothic pointed-arch lancet windows, royal crimson-and-gold legion banners, ZERO `waterFeatures`,
+ *     Gothic pointed-arch lancet windows, royal crimson-and-gold legion banners, dry `fluidContainers`,
  *     and zero baked tables, weapon racks, thrones, or interior clutter.
  *   - Two real named movable child meshes (`concord_keep_portcullis` raised forged-iron & gilded
  *     spiked portcullis grate and `concord_keep_war_bell` rooftop belfry bronze concord war bell)
@@ -46,6 +46,8 @@ const round4 = (v) => Math.round(v * 10000) / 10000;
 const wx = (vx) => round4((vx - CX) * VS);
 const wy = (vy) => round4(vy * VS);
 const wz = (vz) => round4((vz - CZ) * VS);
+
+export const fluidContainers = Object.freeze([]);
 
 export const facadePlan = Object.freeze({
   a: A,
@@ -90,6 +92,7 @@ export const spec = Object.freeze({
     'empty_shell',
     'r18_rework',
   ]),
+  fluidContainers,
 });
 
 const STORY1_H = round4((FLOOR2 - 2 - FLOOR1_TOP) * VS); // 3.2813m
@@ -141,6 +144,7 @@ export const interiorMeta = Object.freeze({
       halfExtents: Object.freeze({ x: ROOM_HX, z: ROOM_HZ }),
     }),
   ]),
+  fluidContainers,
 });
 
 function makePose(x, y, z, yawRad = 0) {
@@ -819,6 +823,7 @@ export function build(id = entryId, ctx = {}) {
     glassPanes,
     clothParts,
     kineticParts: KINETIC_PARTS,
+    fluidContainers,
   });
 
   // Ground root mesh buffers strictly to Y = 0
@@ -849,6 +854,7 @@ export function build(id = entryId, ctx = {}) {
   handle.glassPanes = glassPanes;
   handle.clothParts = clothParts;
   handle.kineticParts = KINETIC_PARTS;
+  handle.fluidContainers = fluidContainers;
 
   return handle;
 }

@@ -467,7 +467,114 @@ function carveStormWindowX(g, wz, wy, xWall, dirX, halfW, height, pal, windowDef
   });
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "cliff_drip_catchment_trough",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1055,
+    spillRimY: 1.1875,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "cliff_drip_catchment_trough_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -4.5938,
+          y: 1.1875,
+          z: -1.0938,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.225,
+      }),
+      Object.freeze({
+        id: "cliff_drip_catchment_trough_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -4.5938,
+          y: 1.3375,
+          z: -2.4438,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "eave_slate_gutter_spout",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 35,
+    spillRimY: 3.8125,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "eave_slate_gutter_spout_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -4.4219,
+          y: 3.8125,
+          z: -1.0001,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.175,
+      }),
+      Object.freeze({
+        id: "eave_slate_gutter_spout_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -4.4219,
+          y: 3.9625,
+          z: -1.0688,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "cliff_drip_catchment_trough_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: -4.5938,
+      y: 1.4375,
+      z: -1.0938,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   let assetId = id;
   let buildCtx = ctx;
   if (id && typeof id === 'object') {
@@ -857,47 +964,7 @@ export function build(id = entryId, ctx = {}) {
   );
 
   // 12. Strict v2 waterLayout inside the dry-carved West cliff-drip catchment trough & slate gutter
-  const waterLayout = Object.freeze({
-    version: 2,
-    pools: Object.freeze([
-      Object.freeze({
-        id: 'cliff_drip_catchment_trough',
-        outlineXZ: Object.freeze([
-          Object.freeze([toX(12.5), toZ(42.5)]),
-          Object.freeze([toX(21.5), toZ(42.5)]),
-          Object.freeze([toX(21.5), toZ(90.5)]),
-          Object.freeze([toX(12.5), toZ(90.5)]),
-        ]),
-        bottomY: toY(9),
-        levelY: toY(15.6),
-        rimY: toY(19),
-        waveM: 0.024,
-      }),
-      Object.freeze({
-        id: 'eave_slate_gutter_spout',
-        outlineXZ: Object.freeze([
-          Object.freeze([toX(15.5), toZ(64.5)]),
-          Object.freeze([toX(24.0), toZ(64.5)]),
-          Object.freeze([toX(24.0), toZ(71.5)]),
-          Object.freeze([toX(15.5), toZ(71.5)]),
-        ]),
-        bottomY: toY(59),
-        levelY: toY(60.4),
-        rimY: toY(61),
-        waveM: 0.015,
-      }),
-    ]),
-    flows: Object.freeze([
-      Object.freeze({
-        id: 'cliff_seep_drip_pour',
-        kind: 'pour',
-        source: Object.freeze([toX(15.5), toY(60.4), toZ(68.0)]),
-        receiver: 'cliff_drip_catchment_trough',
-        landingXZ: Object.freeze([toX(15.5), toZ(68.0)]),
-        widthM: 0.22,
-      }),
-    ]),
-  });
+  
 
   // 13. Build 3 Separable Kinetic Sub-Meshes (zero double-offset, worldMinY >= 0)
   // Sub-mesh A: Hinged Heavy Iron-Strapped Storm Door Leaf (pivoted at right jamb, localMinY === 0)
@@ -946,7 +1013,6 @@ export function build(id = entryId, ctx = {}) {
     atomicSpec,
     glassPanes,
     clothParts,
-    waterLayout,
     kineticParts: resolvedKineticParts,
   });
 
@@ -987,3 +1053,15 @@ export default Object.freeze({
   atomicSpec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

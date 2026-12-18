@@ -381,7 +381,11 @@ function carveShutteredWindowX(g, xWall, y0, cz, wHalf, h, frameCol, shutterCol,
   g.box(shX0, y0, cz + wHalf + 3, shX1, y0 + h, cz + wHalf + 7, shutterCol);
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const rawGrid = new VoxelCraftGrid(SGRID_W, SGRID_H, SGRID_D, { voxelSizeMeters: VS });
   const g = makeScaledGrid(rawGrid);
 
@@ -882,4 +886,15 @@ export function build(id = entryId, ctx = {}) {
   handle.furnishingMeta = furnishingMeta;
   handle.atomicSpec = atomicSpec;
   return handle;
+}
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
 }

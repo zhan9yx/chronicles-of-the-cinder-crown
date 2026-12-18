@@ -1,0 +1,87 @@
+{
+  "wave": "DRY-W10",
+  "timestamp": "2026-12-18T07:56:24.734Z",
+  "allPass": true,
+  "setExactMatch": true,
+  "passCount": 7,
+  "totalCount": 7,
+  "results": [
+    {
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_precursor_wayfinder_stele.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 2,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_runic_pivot_stonewall.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 2,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_sanctum_bronze_vaulthouse.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_stalactite_curtain_arch.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_star_refraction_plinth.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_subterranean_moss_conservatory.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_thermal_steam_dryingshed.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 3,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    }
+  ]
+}

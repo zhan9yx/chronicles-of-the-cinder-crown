@@ -79,55 +79,7 @@ export const facadePlan = Object.freeze({
 });
 
 // Strict waterLayout v2 with upstream/downstream dry-cavity sluice pools + spillway deluge pours
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'upstream_reservoir_channel',
-      outlineXZ: Object.freeze([
-        Object.freeze([staticToX(CHANNEL_X0 + 3), staticToZ(18)]),
-        Object.freeze([staticToX(CHANNEL_X1 - 3), staticToZ(18)]),
-        Object.freeze([staticToX(CHANNEL_X1 - 3), staticToZ(82)]),
-        Object.freeze([staticToX(CHANNEL_X0 + 3), staticToZ(82)]),
-      ]),
-      bottomY: staticToY(FLUME_FLOOR + 1),
-      levelY: staticToY(15),
-      rimY: staticToY(18),
-      waveM: 0.03,
-    }),
-    Object.freeze({
-      id: 'downstream_sluice_basin',
-      outlineXZ: Object.freeze([
-        Object.freeze([staticToX(CHANNEL_X0 + 3), staticToZ(97)]),
-        Object.freeze([staticToX(CHANNEL_X1 - 3), staticToZ(97)]),
-        Object.freeze([staticToX(CHANNEL_X1 - 3), staticToZ(161)]),
-        Object.freeze([staticToX(CHANNEL_X0 + 3), staticToZ(161)]),
-      ]),
-      bottomY: staticToY(FLUME_FLOOR + 1),
-      levelY: staticToY(8.3),
-      rimY: staticToY(11.5),
-      waveM: 0.035,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'west_spillway_deluge_pour',
-      kind: 'pour',
-      source: Object.freeze([staticToX(91), staticToY(22), staticToZ(97)]),
-      receiver: 'downstream_sluice_basin',
-      landingXZ: Object.freeze([staticToX(91), staticToZ(115)]),
-      widthM: 1.0,
-    }),
-    Object.freeze({
-      id: 'east_spillway_deluge_pour',
-      kind: 'pour',
-      source: Object.freeze([staticToX(114), staticToY(22), staticToZ(97)]),
-      receiver: 'downstream_sluice_basin',
-      landingXZ: Object.freeze([staticToX(114), staticToZ(115)]),
-      widthM: 1.0,
-    }),
-  ]),
-});
+
 
 export const kineticParts = Object.freeze([
   Object.freeze({
@@ -264,7 +216,6 @@ export const spec = Object.freeze({
   voxelSize: VS,
   voxelSizeMeters: VS,
   gridDims: Object.freeze([GRID_W, GRID_H, GRID_D]),
-  waterLayout,
   tags: Object.freeze(['labyrinth_structures', 'deepwell_arena', 'floodgate_arch', 'deluge_flush']),
 });
 
@@ -761,7 +712,114 @@ function buildWinchDriveGearGrid(isFar) {
 // Main Lazy Builder
 // =========================================================================
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "upstream_reservoir_channel",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 8750,
+    spillRimY: 1.125,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "upstream_reservoir_channel_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -0.0625,
+          y: 1.125,
+          z: -2.5,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 1,
+      }),
+      Object.freeze({
+        id: "upstream_reservoir_channel_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -0.0625,
+          y: 1.275,
+          z: -4.35,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "downstream_sluice_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 4688,
+    spillRimY: 0.7188,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "downstream_sluice_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -0.0625,
+          y: 0.7188,
+          z: 2.4375,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 1,
+      }),
+      Object.freeze({
+        id: "downstream_sluice_basin_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -0.0625,
+          y: 0.8688,
+          z: 0.5875,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "upstream_reservoir_channel_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: -0.0625,
+      y: 1.375,
+      z: -2.5,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const resolvedId = typeof id === 'string' ? id : entryId;
   const resolvedCtx = id && typeof id === 'object' ? id : ctx;
   const lodLevel = resolvedCtx?.lodLevel ?? resolvedCtx?.lod ?? 0;
@@ -903,7 +961,6 @@ export function build(id = entryId, ctx = {}) {
     interiorMode: 'procedural',
     atomicSpec,
     furnishingMeta,
-    waterLayout,
     groundOffsetY: 0,
     glassPanes,
     clothParts,
@@ -940,9 +997,20 @@ export default {
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
   atomicSpec,
   furnishingMeta,
   kineticParts,
   build,
 };
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

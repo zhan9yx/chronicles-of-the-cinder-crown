@@ -86,38 +86,7 @@ function makePose(gx, gy, gz, facingAngleRad = 0) {
 }
 
 // Canonical 3D waterLayout v2 for the twin East courtyard stone indigo dye & rinsing vats
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'dyeworks_north_indigo_vat',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(VAT_X0 + 3), toLocalZ(NORTH_VAT_Z0 + 3)]),
-        Object.freeze([toLocalX(VAT_X1 - 3), toLocalZ(NORTH_VAT_Z0 + 3)]),
-        Object.freeze([toLocalX(VAT_X1 - 3), toLocalZ(NORTH_VAT_Z1 - 3)]),
-        Object.freeze([toLocalX(VAT_X0 + 3), toLocalZ(NORTH_VAT_Z1 - 3)]),
-      ]),
-      bottomY: toLocalY(VAT_BED_Y),
-      levelY: toLocalY(VAT_WATER_Y),
-      rimY: toLocalY(VAT_RIM_Y),
-      waveM: 0.015,
-    }),
-    Object.freeze({
-      id: 'dyeworks_south_rinse_vat',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(VAT_X0 + 3), toLocalZ(SOUTH_VAT_Z0 + 3)]),
-        Object.freeze([toLocalX(VAT_X1 - 3), toLocalZ(SOUTH_VAT_Z0 + 3)]),
-        Object.freeze([toLocalX(VAT_X1 - 3), toLocalZ(SOUTH_VAT_Z1 - 3)]),
-        Object.freeze([toLocalX(VAT_X0 + 3), toLocalZ(SOUTH_VAT_Z1 - 3)]),
-      ]),
-      bottomY: toLocalY(VAT_BED_Y),
-      levelY: toLocalY(VAT_WATER_Y),
-      rimY: toLocalY(VAT_RIM_Y),
-      waveM: 0.015,
-    }),
-  ]),
-  flows: Object.freeze([]),
-});
+
 
 export const facadePlan = Object.freeze({
   a: A,
@@ -158,7 +127,6 @@ export const spec = Object.freeze({
     height: +(GRID_H * VS).toFixed(2),
   }),
   groundOffsetY: 0,
-  waterLayout,
 });
 
 export const interiorMeta = Object.freeze({
@@ -448,7 +416,84 @@ function buildDryingRackFrame(g, x0, x1, zPos, topY, isLod1) {
   }
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "dyeworks_north_indigo_vat",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 773,
+    spillRimY: 0.875,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "dyeworks_north_indigo_vat_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 4.6875,
+          y: 0.875,
+          z: -2.125,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.4,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "dyeworks_south_rinse_vat",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 809,
+    spillRimY: 0.875,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "dyeworks_south_rinse_vat_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 4.6875,
+          y: 0.875,
+          z: 1.4688,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.4,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "dyeworks_north_indigo_vat_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 4.6875,
+      y: 1.125,
+      z: -2.125,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
   const isLod1 = effectiveCtx.lodLevel >= 1;
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
@@ -813,11 +858,22 @@ export function build(id = entryId, ctx = {}) {
     furnishingMeta,
     kineticParts,
     atomicSpec,
-    waterLayout,
     glassPanes,
     clothParts,
     groundOffsetY: 0,
   });
 
   return handle;
+}
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
 }

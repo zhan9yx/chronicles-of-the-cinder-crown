@@ -7,7 +7,7 @@
  * - Grounded mossy river-pebble splash bed at y = 0 supporting twin carved bluestone
  *   sleeper plinth blocks and a hand-chiselled monolith bluestone watering trough.
  * - Deep hollow dry-stone trough cavity with ZERO baked static water voxels; spring water
- *   surface and bamboo spout stream are driven by live runtime `waterFeatures` and
+ *   trough cavity and bamboo spout source are declared via `fluidContainers` and `fluidSources`,
  *   registered in `spec.waterBasin` and `interiorMeta.waterCavities`.
  * - Segmented bamboo spring-water supply pipe lashed with woven hemp twine onto a forked
  *   timber support post, pouring cleanly into the west end of the trough.
@@ -64,12 +64,64 @@ const WATER_BASIN = Object.freeze({
   outlet: localPos(SPOUT_TIP_X, SPOUT_TIP_Y, SPOUT_TIP_Z),
   boundsVoxels: Object.freeze({ x0: 27, y0: FLOOR_VY, z0: 21, x1: 97, y1: RIM_VY, z1: 47 }),
   rimBoundsVoxels: Object.freeze({ x0: 20, y0: 14, z0: 14, x1: 104, y1: RIM_VY, z1: 54 }),
-  liveShaderWater: true,
+  liveShaderWater: false,
 });
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'bluestone_spring_trough_cavity',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 157,
+    spillRimY: r4((RIM_VY - 2) * VOXEL_SIZE),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'trough_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: r4((62 - NOMINAL_CX) * VOXEL_SIZE), y: r4(RIM_VY * VOXEL_SIZE), z: 0 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: r4(13.5 * VOXEL_SIZE),
+      }),
+      Object.freeze({
+        id: 'bamboo_spout_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: r4((SPOUT_TIP_X - NOMINAL_CX) * VOXEL_SIZE), y: r4(RIM_VY * VOXEL_SIZE), z: 0 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: r4(2.5 * VOXEL_SIZE),
+      }),
+      Object.freeze({
+        id: 'east_rim_overflow_notch',
+        kind: 'outlet',
+        localPos: Object.freeze({ x: r4((104 - NOMINAL_CX) * VOXEL_SIZE), y: r4((RIM_VY - 2) * VOXEL_SIZE), z: 0 }),
+        normal: Object.freeze({ x: 1, y: 0, z: 0 }),
+        radiusM: r4(2 * VOXEL_SIZE),
+      }),
+    ]),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'bluestone_trough_bamboo_spring_spout',
+    kind: 'water',
+    targetContainerId: 'bluestone_spring_trough_cavity',
+    flowRateLps: 0.35,
+    localPos: Object.freeze({
+      x: r4((SPOUT_TIP_X - NOMINAL_CX) * VOXEL_SIZE),
+      y: r4(SPOUT_TIP_Y * VOXEL_SIZE),
+      z: r4((SPOUT_TIP_Z - NOMINAL_CZ) * VOXEL_SIZE),
+    }),
+    direction: Object.freeze({ x: 0.18, y: -0.98, z: 0 }),
+    radiusM: r4(2.4 * VOXEL_SIZE),
+  }),
+]);
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   waterCavities: Object.freeze([WATER_BASIN]),
+  fluidContainers,
+  fluidSources,
 });
 
 export const spec = Object.freeze({
@@ -87,6 +139,8 @@ export const spec = Object.freeze({
   grade: facadePlan.grade,
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
   waterBasin: WATER_BASIN,
+  fluidContainers,
+  fluidSources,
   tags: Object.freeze(['furnishing', 'homestead', 'water_feature', 'bluestone', 'bamboo_spout']),
 });
 
@@ -271,43 +325,14 @@ export function build(ctx = {}) {
     1.2
   );
 
-  // =========================================================================
-  // 5. LIVE PROCEDURAL WATER FEATURES (ZERO BAKED WATER PLANES!)
-  // =========================================================================
-  const { minVX, minVY, minVZ, maxVX, maxVZ } = measureOccupiedBounds(g);
-  const cx = (minVX + maxVX + 1) * 0.5;
-  const cz = (minVZ + maxVZ + 1) * 0.5;
-  const local = (x, y, z) =>
-    Object.freeze([
-      r4((x - cx) * VOXEL_SIZE),
-      r4((y - minVY) * VOXEL_SIZE),
-      r4((z - cz) * VOXEL_SIZE),
-    ]);
-
-  const waterFeatures = Object.freeze([
-    Object.freeze({
-      kind: 'surface',
-      position: local(62, WATER_VY, 34),
-      size: Object.freeze([r4(70 * VOXEL_SIZE), r4(26 * VOXEL_SIZE)]),
-      rotation: Object.freeze([0, 0, 0]),
-      tint: 0x3c9ab0,
-    }),
-    Object.freeze({
-      kind: 'jet',
-      position: local(SPOUT_TIP_X, (SPOUT_TIP_Y + WATER_VY) * 0.5, SPOUT_TIP_Z),
-      size: Object.freeze([r4(2.4 * VOXEL_SIZE), r4((SPOUT_TIP_Y - WATER_VY) * VOXEL_SIZE)]),
-      rotation: Object.freeze([0, 0, 0]),
-      tint: 0x8ce2f5,
-    }),
-  ]);
-
   const kineticParts = Object.freeze([]);
 
   return finish(entryId, g, ctx, {
     spec,
     facadePlan,
     interiorMeta,
-    waterFeatures,
+    fluidContainers,
+    fluidSources,
     kineticParts,
     groundOffsetY: 0,
   });
@@ -318,5 +343,7 @@ export default Object.freeze({
   facadePlan,
   interiorMeta,
   spec,
+  fluidContainers,
+  fluidSources,
   build,
 });

@@ -11,9 +11,8 @@
  *   (zero baked flat water voxels!).
  * - Left-end timber inlet post with forged-iron gooseneck spout, wooden ball-float valve,
  *   and slatted protective float-guard baffle; right-end tapered oak drain bung plug.
- * - Clean recessed hollow trough cavity recorded in `spec.waterBasin` and
- *   `interiorMeta.waterCavities`, paired with runtime procedural `waterFeatures`
- *   (calm trough water surface + pouring inlet spout jet).
+ * - Clean recessed dry hollow trough cavity recorded in `fluidContainers` and
+ *   gooseneck inlet spout recorded in `fluidSources` (zero baked water voxels).
  */
 
 import { finish, grid, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -80,10 +79,74 @@ const WATER_BASIN = Object.freeze({
   liveShaderWater: true,
 });
 
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'long_timber_water_trough_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 42.1,
+    spillRimY: r4(RIM_V * VOXEL_SIZE),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'trough_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({
+          x: r4((73 - CX) * VOXEL_SIZE),
+          y: r4(RIM_V * VOXEL_SIZE),
+          z: 0,
+        }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: r4(29 * VOXEL_SIZE * 0.5),
+      }),
+      Object.freeze({
+        id: 'trough_gooseneck_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({
+          x: r4((21 - CX) * VOXEL_SIZE),
+          y: r4(51 * VOXEL_SIZE),
+          z: 0,
+        }),
+        normal: Object.freeze({ x: 0, y: -1, z: 0 }),
+        radiusM: r4(1.5 * VOXEL_SIZE),
+      }),
+      Object.freeze({
+        id: 'trough_drain_bung_outlet',
+        kind: 'outlet',
+        localPos: Object.freeze({
+          x: r4((134 - CX) * VOXEL_SIZE),
+          y: r4(20 * VOXEL_SIZE),
+          z: 0,
+        }),
+        normal: Object.freeze({ x: 1, y: 0, z: 0 }),
+        radiusM: r4(1.5 * VOXEL_SIZE),
+      }),
+    ]),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'trough_gooseneck_inlet_spout',
+    kind: 'water',
+    containerId: 'long_timber_water_trough_basin',
+    localPos: Object.freeze({
+      x: r4((21 - CX) * VOXEL_SIZE),
+      y: r4(51 * VOXEL_SIZE),
+      z: 0,
+    }),
+    normal: Object.freeze({ x: 0, y: -1, z: 0 }),
+    radiusM: r4(1.5 * VOXEL_SIZE),
+    flowRateLs: 0.35,
+  }),
+]);
+
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   rooms: Object.freeze([]),
   waterCavities: Object.freeze([TROUGH_BASIN_CAVITY]),
+  fluidContainers,
+  fluidSources,
 });
 
 export const spec = Object.freeze({
@@ -103,6 +166,8 @@ export const spec = Object.freeze({
   totalHeightM: r3(62 * VOXEL_SIZE),
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
   waterBasin: WATER_BASIN,
+  fluidContainers,
+  fluidSources,
   tags: Object.freeze(['ranch', 'prop', 'water_trough', 'timber', 'livestock', 'water_feature']),
 });
 
@@ -454,55 +519,21 @@ export function build(ctx = {}) {
   clampBox(g, 30, 41, 18, 31, 43, 44, P.oakLight);
 
   // ---------------------------------------------------------------------------
-  // 6. Compute exact occupied bounds & runtime procedural waterFeatures
+  // 6. Finalize dry watertight timber trough shell with pure fluidContainers & fluidSources
   // ---------------------------------------------------------------------------
-  const occ = measureOccupiedBounds(g);
-  const centerX = (occ.minVX + occ.maxVX + 1) * 0.5;
-  const centerZ = (occ.minVZ + occ.maxVZ + 1) * 0.5;
-  const toLocal = (vx, vy, vz) => [
-    r4((vx - centerX) * VOXEL_SIZE),
-    r4((vy - occ.minVY) * VOXEL_SIZE),
-    r4((vz - centerZ) * VOXEL_SIZE),
-  ];
-
-  // Calm water surface filling the entire hollow oak trough interior (x = 19..127, z = 17..45)
-  const surfWidth = r4((127 - 19) * VOXEL_SIZE);
-  const surfDepth = r4((45 - 17) * VOXEL_SIZE);
-  const surfPos = toLocal(73, WATER_V, CZ);
-
-  // Pouring inlet water jet from spout nozzle (x = 21, y = 51) down to trough water surface (y = 38)
-  const jetHeight = r4((51 - WATER_V) * VOXEL_SIZE);
-  const jetPos = toLocal(21.2, (51 + WATER_V) * 0.5, CZ);
-
-  const waterFeatures = [
-    {
-      kind: 'surface',
-      position: surfPos,
-      size: [surfWidth, surfDepth],
-      rotation: [-Math.PI / 2, 0, 0],
-      tint: 0x4c8e9c,
-      amplitude: 0.0018,
-      phase: 0.4,
-    },
-    {
-      kind: 'jet',
-      position: jetPos,
-      size: [r4(3.0 * VOXEL_SIZE), jetHeight],
-      rotation: [0, 0, -0.06],
-      tint: 0x8ccad8,
-      amplitude: 0.003,
-      phase: 1.1,
-    },
-  ];
-
-  return finish(entryId, g, ctx, {
+  measureOccupiedBounds(g);
+  const handle = finish(entryId, g, ctx, {
     spec,
     facadePlan,
     interiorMeta,
-    waterFeatures,
+    fluidContainers,
+    fluidSources,
     kineticParts: [],
     groundOffsetY: 0,
   });
+  handle.fluidContainers = fluidContainers;
+  handle.fluidSources = fluidSources;
+  return handle;
 }
 
 export default {
@@ -510,5 +541,7 @@ export default {
   spec,
   facadePlan,
   interiorMeta,
+  fluidContainers,
+  fluidSources,
   build,
 };

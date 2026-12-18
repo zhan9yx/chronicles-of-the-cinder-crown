@@ -132,7 +132,72 @@ function octDist(dx, dz) {
   return Math.max(ax, az, (ax + az) * 0.7071);
 }
 
-export function build(ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "pump_stone_catch_trough",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 25,
+    spillRimY: 0.16,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "pump_stone_catch_trough_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.16,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+      Object.freeze({
+        id: "pump_stone_catch_trough_outlet",
+        kind: "outlet",
+        localPos: Object.freeze({
+          x: 0.108,
+          y: 0.552,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 0,
+          z: 1,
+        }),
+        radiusM: 0.12,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "pump_stone_catch_trough_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 0,
+      y: 0.41,
+      z: 0,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
 
   const P = {
@@ -388,22 +453,7 @@ export function build(ctx = {}) {
       r4((z - cz) * VOXEL_SIZE),
     ]);
 
-  const waterFeatures = Object.freeze([
-    Object.freeze({
-      kind: 'surface',
-      position: local(78, WATER_VY, 48),
-      size: Object.freeze([r4(30 * VOXEL_SIZE), r4(38 * VOXEL_SIZE)]),
-      rotation: Object.freeze([0, 0, 0]),
-      tint: 0x3b8ea5,
-    }),
-    Object.freeze({
-      kind: 'jet',
-      position: local(69.5, 43, 48),
-      size: Object.freeze([r4(3.2 * VOXEL_SIZE), r4(51 * VOXEL_SIZE)]),
-      rotation: Object.freeze([0, 0, 0]),
-      tint: 0x8fd6ec,
-    }),
-  ]);
+  
 
   const kineticParts = Object.freeze([]);
   const kineticMetadata = Object.freeze([
@@ -421,7 +471,6 @@ export function build(ctx = {}) {
     spec,
     facadePlan,
     interiorMeta,
-    waterFeatures,
     kineticParts,
     kineticMetadata,
     groundOffsetY: 0,
@@ -435,3 +484,15 @@ export default Object.freeze({
   spec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

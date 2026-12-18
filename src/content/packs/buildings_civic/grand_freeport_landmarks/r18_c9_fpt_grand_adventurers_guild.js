@@ -897,7 +897,11 @@ function bindNamedKineticNodes(handle, kineticParts) {
   };
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const lod = ctx?.lod ?? ctx?.lodLevel ?? 0;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
   const glassSpecs = [];
@@ -1024,3 +1028,14 @@ export function build(id = entryId, ctx = {}) {
 }
 
 export default build;
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

@@ -80,38 +80,7 @@ export const facadePlan = Object.freeze({
 });
 
 // Strict waterLayout v2 for dry-cavity outpost watering trough & cistern basin (ZERO baked water)
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'outpost_stone_watering_trough',
-      outlineXZ: Object.freeze([
-        Object.freeze([staticToX(15), staticToZ(67)]),
-        Object.freeze([staticToX(26), staticToZ(67)]),
-        Object.freeze([staticToX(26), staticToZ(108)]),
-        Object.freeze([staticToX(15), staticToZ(108)]),
-      ]),
-      bottomY: staticToY(12),
-      levelY: staticToY(17.2),
-      rimY: staticToY(19),
-      waveM: 0.016,
-    }),
-    Object.freeze({
-      id: 'outpost_east_cistern_basin',
-      outlineXZ: Object.freeze([
-        Object.freeze([staticToX(159), staticToZ(77)]),
-        Object.freeze([staticToX(167), staticToZ(77)]),
-        Object.freeze([staticToX(167), staticToZ(97)]),
-        Object.freeze([staticToX(159), staticToZ(97)]),
-      ]),
-      bottomY: staticToY(12),
-      levelY: staticToY(17.2),
-      rimY: staticToY(19),
-      waveM: 0.014,
-    }),
-  ]),
-  flows: Object.freeze([]),
-});
+
 
 export const kineticParts = Object.freeze([
   Object.freeze({
@@ -245,7 +214,6 @@ export const spec = Object.freeze({
   voxelSize: VS,
   voxelSizeMeters: VS,
   gridDims: Object.freeze([GRID_W, GRID_H, GRID_D]),
-  waterLayout,
   tags: Object.freeze(['safe_camp', 'upper_deepwell', 'outpost_pavilion', 'hearth_rest']),
 });
 
@@ -754,7 +722,66 @@ function buildSpireVaneGrid() {
 // Main Lazy Builder
 // =========================================================================
 
-export function build(idOrCtx = entryId, maybeCtx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "outpost_stone_watering_trough",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 771,
+    spillRimY: 1.1875,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "outpost_stone_watering_trough_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -4.5,
+          y: 1.1875,
+          z: -0.3125,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.275,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "outpost_east_cistern_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 273,
+    spillRimY: 1.1875,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "outpost_east_cistern_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 4.4063,
+          y: 1.1875,
+          z: -0.3438,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.2,
+      }),
+    ]),
+  }),
+]);
+
+function _buildDryRaw(idOrCtx = entryId, maybeCtx = {}) {
   const isObj = typeof idOrCtx === 'object' && idOrCtx !== null;
   const id = isObj ? entryId : (idOrCtx || entryId);
   const ctx = isObj ? idOrCtx : (maybeCtx || {});
@@ -898,7 +925,6 @@ export function build(idOrCtx = entryId, maybeCtx = {}) {
     interiorMode: 'procedural',
     atomicSpec,
     furnishingMeta,
-    waterLayout,
     groundOffsetY: 0,
     glassPanes,
     clothParts,
@@ -934,9 +960,19 @@ export default {
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
   atomicSpec,
   furnishingMeta,
   kineticParts,
   build,
 };
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

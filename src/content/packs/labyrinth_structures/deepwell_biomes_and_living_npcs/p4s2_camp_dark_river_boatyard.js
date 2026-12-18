@@ -377,7 +377,114 @@ function buildKineticSubNode(name, subGrid, pivot, lodLevel) {
   };
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "west_boatyard_slipway_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 13971,
+    spillRimY: 0.95,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "west_boatyard_slipway_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -2.4406,
+          y: 0.95,
+          z: 0.3719,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 1.1475,
+      }),
+      Object.freeze({
+        id: "west_boatyard_slipway_basin_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -2.4406,
+          y: 1.1,
+          z: -3.4438,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "east_oakum_soaking_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 284,
+    spillRimY: 1.45,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "east_oakum_soaking_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 3.4657,
+          y: 1.45,
+          z: 3.7469,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.2725,
+      }),
+      Object.freeze({
+        id: "east_oakum_soaking_basin_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 3.4657,
+          y: 1.6,
+          z: 3.5563,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "west_boatyard_slipway_basin_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: -2.4406,
+      y: 1.2,
+      z: 0.3719,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const isLod1 = lodLevel >= 1;
@@ -738,55 +845,7 @@ export function build(id = entryId, ctx = {}) {
   ];
 
   // Strict v2 waterLayout for dry-carved mooring slipway canal + forecourt oakum-soaking trough
-  const waterLayout = {
-    version: 2,
-    pools: [
-      {
-        id: 'west_boatyard_slipway_basin',
-        outlineXZ: [
-          [wx(sc(24)), wz(sc(22))],
-          [wx(sc(59) + 0.9), wz(sc(22))],
-          [wx(sc(59) + 0.9), wz(sc(120) + 0.9)],
-          [wx(sc(24)), wz(sc(120) + 0.9)],
-        ],
-        bottomY: wy(4.2 * S),
-        levelY: wy(10.2 * S),
-        rimY: wy(FLOOR_Y + 0.2),
-        waveM: 0.024,
-      },
-      {
-        id: 'east_oakum_soaking_basin',
-        outlineXZ: [
-          [wx(sc(109)), wz(sc(109))],
-          [wx(sc(122) + 0.9), wz(sc(109))],
-          [wx(sc(122) + 0.9), wz(sc(117) + 0.9)],
-          [wx(sc(109)), wz(sc(117) + 0.9)],
-        ],
-        bottomY: wy(13.2 * S),
-        levelY: wy(16.8 * S),
-        rimY: wy(sc(18) + 0.2),
-        waveM: 0.01,
-      },
-    ],
-    flows: [
-      {
-        id: 'slipway_aquifer_sluice_pour',
-        kind: 'pour',
-        source: [wx(sc(42)), wy(17.5 * S), wz(23.5 * S)],
-        receiver: 'west_boatyard_slipway_basin',
-        landingXZ: [wx(sc(42)), wz(sc(26))],
-        widthM: r3(2.4 * 0.08),
-      },
-      {
-        id: 'oakum_trough_gutter_pour',
-        kind: 'pour',
-        source: [wx(sc(116)), wy(22.5 * S), wz(sc(110))],
-        receiver: 'east_oakum_soaking_basin',
-        landingXZ: [wx(sc(116)), wz(111.5 * S)],
-        widthM: r3(1.5 * 0.08),
-      },
-    ],
-  };
+  
 
   // Resolved kineticParts aligned to occupied bounds
   const resolvedKineticParts = [
@@ -819,7 +878,6 @@ export function build(id = entryId, ctx = {}) {
       atomicSpec,
       glassPanes,
       clothParts,
-      waterLayout,
       kineticParts: resolvedKineticParts,
     }
   );
@@ -885,3 +943,15 @@ export function build(id = entryId, ctx = {}) {
 
 export const buildVisual = build;
 export default build;
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

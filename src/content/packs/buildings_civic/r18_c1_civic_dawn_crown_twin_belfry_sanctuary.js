@@ -686,7 +686,11 @@ function alignFloorToZero(handle) {
   handle.groundOffsetY = 0;
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const lodLevel = ctx?.lodLevel ?? ctx?.lod ?? 0;
   const isHighDetail = lodLevel === 0;
   const OFF_X = 10;
@@ -1073,4 +1077,15 @@ export function build(id = entryId, ctx = {}) {
   handle.clothParts = clothParts;
   handle.kineticParts = kineticParts;
   return handle;
+}
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
 }

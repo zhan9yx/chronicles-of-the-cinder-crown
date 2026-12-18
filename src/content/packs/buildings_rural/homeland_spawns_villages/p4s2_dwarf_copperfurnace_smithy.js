@@ -74,25 +74,7 @@ export const facadePlan = Object.freeze({
 });
 
 // Strict waterLayout v2 for dry-cavity granite quenching trough (ZERO baked water voxels)
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'smithy_quenching_trough',
-      outlineXZ: Object.freeze([
-        Object.freeze([staticToX(sc(34)), staticToZ(sc(76))]),
-        Object.freeze([staticToX(sc(50)), staticToZ(sc(76))]),
-        Object.freeze([staticToX(sc(50)), staticToZ(sc(84))]),
-        Object.freeze([staticToX(sc(34)), staticToZ(sc(84))]),
-      ]),
-      bottomY: staticToY(sc(9)),
-      levelY: staticToY(sc(14.5)),
-      rimY: staticToY(sc(16)),
-      waveM: 0.018,
-    }),
-  ]),
-  flows: Object.freeze([]),
-});
+
 
 export const kineticParts = Object.freeze([
   Object.freeze({
@@ -230,7 +212,6 @@ export const spec = Object.freeze({
   voxelSize: VS,
   voxelSizeMeters: VS,
   gridDims: Object.freeze([GRID_W, GRID_H, GRID_D]),
-  waterLayout,
   tags: Object.freeze(['homeland', 'dwarf', 'smithy', 'forge', 'copperanvil', 'furnace']),
 });
 
@@ -523,7 +504,39 @@ function addDwarfWindowX(g, z0, z1, y0, y1, wallX, outDir, glassSpecs, isFar) {
 // Main Lazy Builder
 // =========================================================================
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "smithy_quenching_trough",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 430,
+    spillRimY: 1.25,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "smithy_quenching_trough_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -2.75,
+          y: 1.25,
+          z: 0.9376,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.275,
+      }),
+    ]),
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const effectiveId = typeof id === 'string' && id.trim() ? id : entryId;
   const rawCtx = typeof id === 'object' && id !== null ? id : (ctx || {});
   const lodLevel = rawCtx.lodLevel ?? rawCtx.lod ?? 0;
@@ -910,7 +923,6 @@ export function build(id = entryId, ctx = {}) {
     interiorMode: 'procedural',
     atomicSpec,
     furnishingMeta,
-    waterLayout,
     groundOffsetY: 0,
     glassPanes,
     clothParts,
@@ -943,9 +955,19 @@ export default {
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
   atomicSpec,
   furnishingMeta,
   kineticParts,
   build,
 };
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

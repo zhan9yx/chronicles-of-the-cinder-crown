@@ -66,9 +66,6 @@ const PAL = Object.freeze({
   bronze: 0xc99638,
   copperPatina: 0x4f7c74,
   slagStone: 0x6b6058,
-  waterDeep: 0x24748c,
-  waterBright: 0x44a6c0,
-  waterFoam: 0x92dfe8,
   forgeEmber: 0xff7828,
   forgeCore: 0xffd25a,
   bannerRed: 0xa63228,
@@ -96,9 +93,6 @@ const P_IRON = paint('metal', PAL.iron);
 const P_IRON_LT = paint('metal', PAL.ironLight);
 const P_BRONZE = paint('metal', PAL.bronze);
 const P_PATINA = paint('glaze', PAL.copperPatina);
-const P_WATER_DP = paint('silk', PAL.waterDeep);
-const P_WATER_BR = paint('silk', PAL.waterBright);
-const P_WATER_FM = paint('silk', PAL.waterFoam);
 const P_EMBER = paint('metal', PAL.forgeEmber);
 const P_CORE = paint('metal', PAL.forgeCore);
 
@@ -168,55 +162,7 @@ export const interiorMeta = Object.freeze({
 });
 
 // ---- Static top-level waterLayout v2 (West millrace canal + headrace flume pour + porch quench trough) ----
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'millrace_canal_pool',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLX(sc(8)), toLZ(sc(10))]),
-        Object.freeze([toLX(sc(22)), toLZ(sc(10))]),
-        Object.freeze([toLX(sc(22)), toLZ(sc(104))]),
-        Object.freeze([toLX(sc(8)), toLZ(sc(104))]),
-      ]),
-      bottomY: 0.2,
-      levelY: 0.55,
-      rimY: 0.8,
-      waveM: 0.03,
-    }),
-    Object.freeze({
-      id: 'quench_trough_pool',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLX(sc(92)), toLZ(sc(94))]),
-        Object.freeze([toLX(sc(104)), toLZ(sc(94))]),
-        Object.freeze([toLX(sc(104)), toLZ(sc(102))]),
-        Object.freeze([toLX(sc(92)), toLZ(sc(102))]),
-      ]),
-      bottomY: 0.7,
-      levelY: 1.05,
-      rimY: 1.2,
-      waveM: 0.015,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'headrace_flume_pour',
-      kind: 'pour',
-      source: Object.freeze([toLX(sc(15)), 5.35, toLZ(sc(38))]),
-      receiver: 'millrace_canal_pool',
-      landingXZ: Object.freeze([toLX(sc(15)), toLZ(sc(56))]),
-      widthM: 0.65,
-    }),
-    Object.freeze({
-      id: 'quench_tap_pour',
-      kind: 'pour',
-      source: Object.freeze([toLX(sc(98)), 1.45, toLZ(sc(92))]),
-      receiver: 'quench_trough_pool',
-      landingXZ: Object.freeze([toLX(sc(98)), toLZ(sc(97))]),
-      widthM: 0.16,
-    }),
-  ]),
-});
+
 
 // ---- Static top-level kineticParts (4 local-space mechanisms, ZERO double-offset!) ----
 export const kineticParts = Object.freeze([
@@ -544,14 +490,9 @@ function sculptWaterwheelSmithy(g) {
   const CAN_Z1 = sc(104);
   g.clearBox(CAN_X0, 3, CAN_Z0, CAN_X1, DECK1_Y + 2, CAN_Z1);
   g.box(CAN_X0, 3, CAN_Z0, CAN_X1, 3, CAN_Z1, P_BASALT_DK, 'stone_masonry');
-  const WATER_Y = sc(5);
-  for (let x = CAN_X0; x <= CAN_X1; x++) {
-    for (let z = CAN_Z0; z <= CAN_Z1; z++) {
-      const foam = (z >= sc(48) && z <= sc(64)) || x <= CAN_X0 + 2 || x >= CAN_X1 - 2;
-      const fn = foam ? P_WATER_FM : ((x + z) % 5 === 0 ? P_WATER_BR : P_WATER_DP);
-      g.set(x, WATER_Y, z, fn(x, WATER_Y, z), 'water_surface');
-    }
-  }
+  // Dry closed-shell millrace canal floor + north/south end weir bulkheads (zero static water voxels)
+  g.box(sc(5), 3, sc(8), sc(25), sc(8), sc(9), P_ASHLAR_LT, 'stone_masonry');
+  g.box(sc(5), 3, sc(105), sc(25), sc(8), sc(106), P_ASHLAR_LT, 'stone_masonry');
   // Stone canal curb walls
   g.box(sc(5), 3, sc(8), sc(7), sc(8), sc(106), P_ASHLAR_LT, 'stone_masonry');
   g.box(sc(23), 3, sc(8), sc(25), sc(8), sc(106), P_ASHLAR_LT, 'stone_masonry');
@@ -572,14 +513,8 @@ function sculptWaterwheelSmithy(g) {
     g.box(sc(22), sc(8), tz - 2, sc(24), sc(53), tz + 2, P_TIMBER_DK, 'timber_oak');
     g.box(sc(6), sc(51), tz - 2, sc(24), sc(52), tz + 2, P_OAK_WARM, 'timber_oak');
   }
-  // Flowing water inside headrace trough + cascading waterfall down onto waterwheel crown
-  g.box(sc(13), sc(54), sc(9), sc(17), sc(55), sc(46), P_WATER_BR, 'water_surface');
-  for (let t = 0; t <= 18; t++) {
-    const frac = t / 18;
-    const z = Math.round(sc(46) + frac * sc(8));
-    const y = Math.round(sc(54) - frac * frac * sc(14));
-    g.box(sc(13), Math.max(sc(40), y - 6), z, sc(17), y, z, P_WATER_FM, 'water_surface');
-  }
+  // Dry closed-shell headrace trough north end bulkhead (zero static water voxels)
+  g.box(sc(11), sc(54), sc(8), sc(19), sc(57), sc(9), P_TIMBER_DK, 'timber_oak');
 
   // 2. Main Two-Story Forge Building Shell (x = A_WALL..B_WALL, z = C_WALL..D_WALL)
   const IN_X0 = sc(30);
@@ -776,7 +711,7 @@ function sculptWaterwheelSmithy(g) {
   // Stone Quenching Water Trough on SE Porch matching waterLayout
   g.box(sc(90), DECK1_Y + 1, sc(92), sc(106), sc(12), sc(104), P_SLAG, 'stone_masonry');
   g.clearBox(sc(92), DECK1_Y + 2, sc(94), sc(104), sc(13) + 1, sc(102));
-  g.box(sc(92), DECK1_Y + 2, sc(94), sc(104), sc(10), sc(102), P_WATER_BR, 'water_surface');
+  // Dry closed-shell quenching trough cavity (zero static water voxels)
   // Bronze & patina water tap above quenching trough
   g.box(sc(97), sc(13), D_WALL, sc(99), sc(15), sc(94), P_BRONZE, 'forged_metal');
   g.box(sc(97), sc(15), sc(92), sc(99), sc(16), sc(93), P_PATINA, 'forged_metal');
@@ -830,7 +765,131 @@ function sculptWaterwheelSmithy(g) {
 }
 
 // ---- Main build / buildVisual entrypoints ----
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "millrace_canal_pool",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 7734,
+    spillRimY: 0.8,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "millrace_canal_pool_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -5.0625,
+          y: 0.8,
+          z: -0.0938,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.55,
+      }),
+      Object.freeze({
+        id: "millrace_canal_pool_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -5.0625,
+          y: 0.95,
+          z: -4.6313,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "quench_trough_pool",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 482,
+    spillRimY: 1.2,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "quench_trough_pool_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 3.2188,
+          y: 1.2,
+          z: 4,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.325,
+      }),
+      Object.freeze({
+        id: "quench_trough_pool_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 3.2188,
+          y: 1.35,
+          z: 3.7438,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "millrace_canal_pool_source",
+    kind: "channel_inlet",
+    flowRateLs: 18,
+    localPos: Object.freeze({
+      x: -5.0625,
+      y: 1.05,
+      z: -0.0938,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+export const hydroRotors = Object.freeze([
+  Object.freeze({
+    id: "p4s2_waterwheel_master_smithy_hydro_rotor",
+    pivot: Object.freeze({
+      x: -5.0625,
+      y: 3.1875,
+      z: -0.1563,
+    }),
+    axis: Object.freeze({
+      x: 1,
+      y: 0,
+      z: 0,
+    }),
+    bladeRadiusM: 1.8,
+    bucketCount: 12,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const effectiveId = typeof id === 'string' && id.trim() ? id : entryId;
   const effectiveCtx = typeof id === 'object' && id !== null ? id : (ctx || {});
   const lodLevel = effectiveCtx.lodLevel ?? effectiveCtx.lod ?? (effectiveCtx.detail === 'lod1' ? 1 : 0);
@@ -848,7 +907,6 @@ export function build(id = entryId, ctx = {}) {
     facadePlan,
     interiorMeta,
     interiorMode: 'procedural',
-    waterLayout,
     furnishingMeta,
     kineticParts,
     atomicSpec,
@@ -872,7 +930,6 @@ export default Object.freeze({
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
   furnishingMeta,
   kineticParts,
   atomicSpec,
@@ -881,3 +938,16 @@ export default Object.freeze({
   build,
   buildVisual,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    h.hydroRotors = hydroRotors;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

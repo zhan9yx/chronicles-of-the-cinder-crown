@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "baselineSha": "9be5610e20ac4fd4dc69bfbba74590eb731916d0",
   "policy": "Read-only baseline allowlist for src/content/packs/**/*.js three imports. New files in src/content/packs/** must not import three.",
-  "totalCount": 130,
-  "mathOnlyCount": 127,
+  "totalCount": 106,
+  "mathOnlyCount": 103,
   "namespaceCount": 3,
   "files": [
     {
@@ -60,64 +60,10 @@
       ]
     },
     {
-      "path": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_brass_gear_clocktower.js",
-      "category": "math_only",
-      "imports": [
-        "Euler",
-        "Quaternion",
-        "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_spring_lyric_stage.js",
-      "category": "math_only",
-      "imports": [
-        "Euler",
-        "Quaternion",
-        "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_waterwheel_furnace_arch.js",
-      "category": "math_only",
-      "imports": [
-        "Euler",
-        "Quaternion",
-        "Vector3"
-      ]
-    },
-    {
       "path": "src/content/packs/buildings_civic/grand_freeport_landmarks/mastercraftPart1.js",
       "category": "namespace_or_geometry",
       "imports": [
         "* as THREE"
-      ]
-    },
-    {
-      "path": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_open_flame_kitchen_stage.js",
-      "category": "math_only",
-      "imports": [
-        "Euler",
-        "Quaternion",
-        "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_blacksmith_forge_yard.js",
-      "category": "math_only",
-      "imports": [
-        "Euler",
-        "Quaternion",
-        "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_stonemason_ashlar_yard.js",
-      "category": "math_only",
-      "imports": [
-        "Euler",
-        "Quaternion",
-        "Vector3"
       ]
     },
     {
@@ -152,50 +98,7 @@
       ]
     },
     {
-      "path": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_giantkin_mossstone_sheepfold.js",
-      "category": "math_only",
-      "imports": [
-        "Euler",
-        "Quaternion",
-        "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dragon_magma_forge_shed.js",
-      "category": "math_only",
-      "imports": [
-        "Euler",
-        "Quaternion",
-        "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_orc_hide_yurt_lodge.js",
-      "category": "math_only",
-      "imports": [
-        "Euler",
-        "Quaternion",
-        "Vector3"
-      ]
-    },
-    {
       "path": "src/content/packs/buildings_rural/p3b_c1_rural_mistfen_reed_herb_drying_yard.js",
-      "category": "math_only",
-      "imports": [
-        "Quaternion",
-        "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/buildings_rural/p3b_c5_rur_beekeeper_lavender_apiary_cottage.js",
-      "category": "math_only",
-      "imports": [
-        "Quaternion",
-        "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/buildings_rural/p3b_c5_rur_orchard_cider_press_barn.js",
       "category": "math_only",
       "imports": [
         "Quaternion",
@@ -238,14 +141,6 @@
       ]
     },
     {
-      "path": "src/content/packs/cultures/concord_emerald_bough/p3b_c3_eb_bld_heartwood_moonwell_pavilion.js",
-      "category": "math_only",
-      "imports": [
-        "Quaternion",
-        "Vector3"
-      ]
-    },
-    {
       "path": "src/content/packs/cultures/copperanvil_deepforge_railworks/p5f_double_horn_mithril_anvil_station.js",
       "category": "math_only",
       "imports": [
@@ -268,14 +163,6 @@
       "category": "math_only",
       "imports": [
         "Euler",
-        "Quaternion",
-        "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/cultures/kingdom_morningstar/p3b_c3_ms_bld_abbey_meadery_cloister.js",
-      "category": "math_only",
-      "imports": [
         "Quaternion",
         "Vector3"
       ]
@@ -318,14 +205,6 @@
     },
     {
       "path": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p3b_c3_cw_bld_pendulum_chronometer_bellhouse.js",
-      "category": "math_only",
-      "imports": [
-        "Quaternion",
-        "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/cultures/neutral_steppe_nomad_khanate/p3b_c3_sk_bld_falconer_relay_horse_station.js",
       "category": "math_only",
       "imports": [
         "Quaternion",
@@ -684,96 +563,6 @@
     },
     {
       "path": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_gooseneck_wall_sconce.js",
-      "category": "math_only",
-      "imports": [
-        "Euler",
-        "Quaternion",
-        "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_glowmoss_apothecary.js",
-      "category": "math_only",
-      "imports": [
-        "Euler",
-        "Quaternion",
-        "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_alchemist_hermetic_cellar.js",
-      "category": "math_only",
-      "imports": [
-        "Euler",
-        "Quaternion",
-        "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_counterweight_secret_lift.js",
-      "category": "math_only",
-      "imports": [
-        "Euler",
-        "Quaternion",
-        "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_echo_resonance_seal_pillar.js",
-      "category": "math_only",
-      "imports": [
-        "Euler",
-        "Quaternion",
-        "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_glowspring_rest_pavilion.js",
-      "category": "math_only",
-      "imports": [
-        "Euler",
-        "Quaternion",
-        "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_inverted_spire_span.js",
-      "category": "math_only",
-      "imports": [
-        "Euler",
-        "Quaternion",
-        "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_myconid_grove_bazaar.js",
-      "category": "math_only",
-      "imports": [
-        "Euler",
-        "Quaternion",
-        "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_runic_pivot_stonewall.js",
-      "category": "math_only",
-      "imports": [
-        "Euler",
-        "Quaternion",
-        "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_stalactite_curtain_arch.js",
-      "category": "math_only",
-      "imports": [
-        "Euler",
-        "Quaternion",
-        "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_subterranean_moss_conservatory.js",
       "category": "math_only",
       "imports": [
         "Euler",

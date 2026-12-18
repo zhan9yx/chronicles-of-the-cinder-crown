@@ -17,7 +17,7 @@
  *     `zenith_refracting_telescope`) bound in `handle.object3D`, `kineticParts`, and
  *     `atomicSpec`, plus 100% preserved top-level static exports (`entryId`, `spec`,
  *     `facadePlan`, `interiorMeta`, `furnishingMeta`, `kineticParts`, `atomicSpec`,
- *     `waterLayout`) and flush ground seating (`bufMinY === 0`, `groundOffsetY = 0`).
+ *     `fluidContainers`) and flush ground seating (`bufMinY === 0`, `groundOffsetY = 0`).
  */
 
 import {
@@ -103,55 +103,40 @@ function toLocalZ(gz) {
   return +((gz - MID_Z) * VS).toFixed(4);
 }
 
-// Canonical 3D waterLayout v2 for the 1F dry-carved starlight reflecting basin (zero baked water voxels)
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'astral_starlight_reflecting_basin',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(BASIN_X0 + 3), toLocalZ(BASIN_Z0 + 3)]),
-        Object.freeze([toLocalX(BASIN_X1 - 3), toLocalZ(BASIN_Z0 + 3)]),
-        Object.freeze([toLocalX(BASIN_X1 - 3), toLocalZ(BASIN_Z1 - 3)]),
-        Object.freeze([toLocalX(BASIN_X0 + 3), toLocalZ(BASIN_Z1 - 3)]),
-      ]),
-      bottomY: toLocalY(BASIN_FLOOR_Y),
-      levelY: toLocalY(BASIN_RIM_Y - 2),
-      rimY: toLocalY(BASIN_RIM_Y),
-      waveM: 0.01,
-    }),
-  ]),
-  flows: Object.freeze([]),
-});
-
-const WATER_BASIN_SPEC = Object.freeze({
-  id: 'astral_starlight_reflecting_basin',
-  kind: 'starlight_reflecting_basin',
-  dryCarved: true,
-  floorY: toLocalY(BASIN_FLOOR_Y),
-  waterLevelY: toLocalY(BASIN_RIM_Y - 2),
-  rimY: toLocalY(BASIN_RIM_Y),
-  bounds: Object.freeze({
-    minX: toLocalX(BASIN_X0 + 3),
-    maxX: toLocalX(BASIN_X1 - 3),
-    minY: toLocalY(BASIN_FLOOR_Y),
-    maxY: toLocalY(BASIN_RIM_Y),
-    minZ: toLocalZ(BASIN_Z0 + 3),
-    maxZ: toLocalZ(BASIN_Z1 - 3),
+// Dry-carved 1F starlight reflecting basin fluid container contract (Blueprint 402B)
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'astral_starlight_reflecting_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1068,
+    spillRimY: toLocalY(BASIN_RIM_Y),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'astral_basin_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: toLocalX(MID), y: toLocalY(BASIN_RIM_Y), z: toLocalZ(MID_Z) }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.8438,
+      }),
+      Object.freeze({
+        id: 'astral_basin_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: toLocalX(BASIN_X0 + 3), y: toLocalY(BASIN_RIM_Y), z: toLocalZ(MID_Z) }),
+        normal: Object.freeze({ x: 1, y: 0, z: 0 }),
+        radiusM: 0.0938,
+      }),
+      Object.freeze({
+        id: 'astral_basin_outlet',
+        kind: 'outlet',
+        localPos: Object.freeze({ x: toLocalX(BASIN_X1 - 3), y: toLocalY(BASIN_FLOOR_Y + 1), z: toLocalZ(MID_Z) }),
+        normal: Object.freeze({ x: 0, y: -1, z: 0 }),
+        radiusM: 0.0625,
+      }),
+    ]),
   }),
-  inlet: Object.freeze({
-    x: toLocalX(BASIN_X0 + 3),
-    y: toLocalY(BASIN_RIM_Y),
-    z: toLocalZ(MID_Z),
-    source: 'alabaster_spout_channel',
-  }),
-  outlet: Object.freeze({
-    x: toLocalX(BASIN_X1 - 3),
-    y: toLocalY(BASIN_FLOOR_Y),
-    z: toLocalZ(MID_Z),
-    target: 'sanctuary_cistern_drain',
-  }),
-});
+]);
 
 const ASTRAL_HEARTH_SPEC = Object.freeze({
   id: 'astral_incense_brazier_hearth',
@@ -195,8 +180,7 @@ export const spec = Object.freeze({
   doorClearWidthM: +(DOOR_W * VS).toFixed(4),
   doorClearHeightM: +(DOOR_H * VS).toFixed(4),
   footprintMeters: Object.freeze({ width: 9.6875, depth: 8.8125 }),
-  waterLayout,
-  waterBasin: WATER_BASIN_SPEC,
+  fluidContainers,
   palette: Object.freeze({
     plinthDeep: 0x263142,
     plinthMid: 0x3b4a5e,
@@ -258,8 +242,7 @@ export const interiorMeta = Object.freeze({
   stories: 3,
   floors: Object.freeze([0, toLocalY(FLOOR2), toLocalY(FLOOR3)]),
   storyHeightsMeters: Object.freeze([3.1875, 3.1875, 3.0]),
-  waterLayout,
-  waterBasin: WATER_BASIN_SPEC,
+  fluidContainers,
   facilities: Object.freeze({
     hearths: Object.freeze([ASTRAL_HEARTH_SPEC]),
   }),
@@ -828,7 +811,7 @@ export function build(id = entryId, ctx = {}) {
     groundOffsetY: 0,
     facadePlan,
     interiorMeta,
-    waterLayout,
+    fluidContainers,
     glassPanes: Object.freeze(glassPanes),
     clothParts,
     kineticParts,
@@ -872,7 +855,7 @@ export function build(id = entryId, ctx = {}) {
   handle.furnishingMeta = furnishingMeta;
   handle.kineticParts = kineticParts;
   handle.atomicSpec = atomicSpec;
-  handle.waterLayout = waterLayout;
+  handle.fluidContainers = fluidContainers;
   return handle;
 }
 
@@ -884,6 +867,6 @@ export default Object.freeze({
   furnishingMeta,
   kineticParts,
   atomicSpec,
-  waterLayout,
+  fluidContainers,
   build,
 });

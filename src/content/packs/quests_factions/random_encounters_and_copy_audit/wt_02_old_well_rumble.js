@@ -12,8 +12,8 @@
  * - Leaning rot-grained timber winch posts, cracked windlass drum with rusted iron crank,
  *   coiled hemp rope with a snapped dangling end and rusted iron hook, and a crooked
  *   half-rotted timber shingle well hood.
- * - Clean recessed hollow well shaft cavity recorded in `spec.waterBasin` and
- *   `interiorMeta.waterCavities`, paired with runtime procedural `waterFeatures` surface.
+ * - Zero static water voxels or legacy waterFeatures/waterLayout; exports pure-data
+ *   `fluidContainers` (`closedShell: true, initialMass: 0`) and `fluidSources`.
  */
 
 import { finish, grid, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -30,7 +30,6 @@ const CZ = 54;
 
 const FLOOR_V = 5;
 const RIM_V = 44;
-const WATER_V = 18.0;
 
 export const facadePlan = Object.freeze({
   a: 14,
@@ -51,39 +50,79 @@ const localNominal = (x, y, z) =>
     r4((z - CZ) * VOXEL_SIZE),
   ]);
 
-// Clean recessed hollow well shaft cavity (100% open air inside x=40..68, z=40..68, y=6..44)
-const WELL_SHAFT_CAVITY = Object.freeze({
-  id: 'ancient_well_subterranean_shaft',
-  kind: 'well_shaft_basin',
-  floorY: r4(FLOOR_V * VOXEL_SIZE),
-  bedY: r4(FLOOR_V * VOXEL_SIZE),
-  rimY: r4(RIM_V * VOXEL_SIZE),
-  lipY: r4(RIM_V * VOXEL_SIZE),
-  waterY: r4(WATER_V * VOXEL_SIZE),
-  surfaceY: r4(WATER_V * VOXEL_SIZE),
-  freeboard: r4((RIM_V - WATER_V) * VOXEL_SIZE),
-  boundsVoxels: Object.freeze({ x0: 43, y0: FLOOR_V + 1, z0: 43, x1: 66, y1: RIM_V, z1: 66 }),
-  min: localNominal(43, FLOOR_V + 1, 43),
-  max: localNominal(67, RIM_V, 67),
-  liveShaderWater: true,
+// Regular convex octagon fitting snugly inside the hollow well shaft (inner radius 0.160m)
+const SHAFT_RADIUS_M = 0.152;
+const SHAFT_OUTLINE_XZ = Object.freeze(
+  Array.from({ length: 8 }, (_, i) => {
+    const ang = (i * Math.PI) / 4 + Math.PI / 8;
+    return Object.freeze([
+      r4(Math.cos(ang) * SHAFT_RADIUS_M),
+      r4(Math.sin(ang) * SHAFT_RADIUS_M),
+    ]);
+  }),
+);
+
+// Clean recessed hollow well shaft interior bounds (100% open air inside x=43..66, z=43..66, y=6..44)
+const WELL_SHAFT_CLEAR_BOUNDS = Object.freeze({
+  x0: 43,
+  y0: FLOOR_V + 1,
+  z0: 43,
+  x1: 66,
+  y1: RIM_V,
+  z1: 66,
 });
 
-const WATER_BASIN = Object.freeze({
-  id: 'old_well_rumble_water_basin',
-  kind: 'village_stone_well',
-  floorY: r4(FLOOR_V * VOXEL_SIZE),
-  rimY: r4(RIM_V * VOXEL_SIZE),
-  waterY: r4(WATER_V * VOXEL_SIZE),
-  freeboard: r4((RIM_V - WATER_V) * VOXEL_SIZE),
-  outlet: localNominal(CX, RIM_V, CZ + 31),
-  cavities: Object.freeze([WELL_SHAFT_CAVITY]),
-  liveShaderWater: true,
-});
+// Blueprint 402B pure-data dry closed-shell container and subterranean spring source
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'fc_ancient_well_subterranean_shaft',
+    kind: 'village_stone_well',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 25.09,
+    floorY: r4(FLOOR_V * VOXEL_SIZE),
+    spillRimY: r4(RIM_V * VOXEL_SIZE),
+    innerRadiusM: r4(20 * VOXEL_SIZE),
+    outlineXZ: SHAFT_OUTLINE_XZ,
+    boundsVoxels: Object.freeze({ x0: 34, y0: FLOOR_V + 1, z0: 34, x1: 74, y1: RIM_V, z1: 74 }),
+    min: localNominal(34, FLOOR_V + 1, 34),
+    max: localNominal(74, RIM_V, 74),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'well_subterranean_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: 0, y: r4((FLOOR_V + 1) * VOXEL_SIZE), z: 0 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.35,
+      }),
+      Object.freeze({
+        id: 'well_rim_overflow',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: 0, y: r4(RIM_V * VOXEL_SIZE), z: 0 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.85,
+      }),
+    ]),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'fs_well_subterranean_spring',
+    kind: 'subterranean_spring',
+    targetContainerId: 'fc_ancient_well_subterranean_shaft',
+    position: Object.freeze([0, r4((FLOOR_V + 1) * VOXEL_SIZE), 0]),
+    flowRateLps: 0.45,
+    allowedKinds: Object.freeze(['water']),
+  }),
+]);
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   rooms: Object.freeze([]),
-  waterCavities: Object.freeze([WELL_SHAFT_CAVITY]),
+  fluidContainers,
+  fluidSources,
 });
 
 export const spec = Object.freeze({
@@ -102,32 +141,10 @@ export const spec = Object.freeze({
   footprintD: r3(104 * VOXEL_SIZE),
   totalHeightM: r3(118 * VOXEL_SIZE),
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
-  waterBasin: WATER_BASIN,
-  tags: Object.freeze(['encounter', 'prop', 'village_well', 'mossy', 'rumble', 'water_feature']),
+  fluidContainers,
+  fluidSources,
+  tags: Object.freeze(['encounter', 'prop', 'village_well', 'mossy', 'rumble', 'dry_container']),
 });
-
-function measureOccupiedBounds(g) {
-  let minVX = g.dimX;
-  let minVY = g.dimY;
-  let minVZ = g.dimZ;
-  let maxVX = -1;
-  let maxVY = -1;
-  let maxVZ = -1;
-  for (let y = 0; y < g.dimY; y += 1) {
-    for (let z = 0; z < g.dimZ; z += 1) {
-      for (let x = 0; x < g.dimX; x += 1) {
-        if (!g.get(x, y, z)) continue;
-        if (x < minVX) minVX = x;
-        if (x > maxVX) maxVX = x;
-        if (y < minVY) minVY = y;
-        if (y > maxVY) maxVY = y;
-        if (z < minVZ) minVZ = z;
-        if (z > maxVZ) maxVZ = z;
-      }
-    }
-  }
-  return { minVX, minVY, minVZ, maxVX, maxVY, maxVZ };
-}
 
 function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
@@ -237,8 +254,8 @@ export function build(ctx = {}) {
         const dist = Math.hypot(dx, dz);
         if (dist > outerR || dist < innerR) continue;
         const ang = Math.atan2(dz, dx);
-        // Three weathered jagged crack notches in the coping stones (y = 41..44)
-        if (isCoping) {
+        // Three weathered jagged crack notches on outer coping rim (dist > 24 keeps inner well shell watertight to RIM_V)
+        if (isCoping && dist > 24) {
           if (
             (Math.abs(ang - 0.85) < 0.07 && y >= 42) ||
             (Math.abs(ang + 2.15) < 0.08 && y >= 43) ||
@@ -344,40 +361,15 @@ export function build(ctx = {}) {
   strand(g, [[34, 94, CZ + 23], [35, 86, CZ + 24], [34, 78, CZ + 23]], P.ivyLeaf, 0);
 
   // Re-assert clean open air inside the registered hollow well shaft cavity
-  const b = WELL_SHAFT_CAVITY.boundsVoxels;
+  const b = WELL_SHAFT_CLEAR_BOUNDS;
   g.clearBox(b.x0, b.y0, b.z0, b.x1, b.y1, b.z1);
-
-  // =========================================================================
-  // 5. LOCAL WORLD-SPACE MAPPING FOR RUNTIME PROCEDURAL `waterFeatures`
-  // =========================================================================
-  const { minVX, minVY, minVZ, maxVX, maxVZ } = measureOccupiedBounds(g);
-  const cx = (minVX + maxVX + 1) * 0.5;
-  const cz = (minVZ + maxVZ + 1) * 0.5;
-  const local = (x, y, z) =>
-    Object.freeze([
-      r4((x - cx) * VOXEL_SIZE),
-      r4((y - minVY) * VOXEL_SIZE),
-      r4((z - cz) * VOXEL_SIZE),
-    ]);
-
-  // Deep subterranean rumbling well water surface inside the hollow stone shaft
-  const waterFeatures = Object.freeze([
-    Object.freeze({
-      kind: 'surface',
-      position: local(CX, WATER_V, CZ),
-      size: Object.freeze([r3(38 * VOXEL_SIZE), r3(38 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r4(-Math.PI * 0.5), 0, 0]),
-      tint: 0x266270,
-      amplitude: 0.018,
-      phase: 0.0,
-    }),
-  ]);
 
   return finish(entryId, g, ctx, {
     spec,
     facadePlan,
     interiorMeta,
-    waterFeatures,
+    fluidContainers,
+    fluidSources,
     kineticParts: Object.freeze([]),
     groundOffsetY: 0,
   });
@@ -387,6 +379,8 @@ export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
+  fluidContainers,
+  fluidSources,
   spec,
   build,
 });

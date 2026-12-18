@@ -70,38 +70,7 @@ const POOL_OUTLINE_XZ = Object.freeze(
 );
 
 // Turn 14 3D WaterLayout v2: high-amplitude sump pool + seepage pour + upwelling jet
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'deepwell_bypass_sump_pool',
-      outlineXZ: POOL_OUTLINE_XZ,
-      bottomY: r4(FLOOR_V * VOXEL_SIZE), // 0.175m
-      levelY: r4(WATER_V * VOXEL_SIZE), // 0.945m
-      rimY: r4(RIM_V * VOXEL_SIZE), // 1.260m
-      waveM: 0.034, // High-amplitude wave (0.945 + 0.034 = 0.979 < 1.260 rimY)
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'shaft_wall_seepage',
-      kind: 'pour',
-      source: Object.freeze([0.24, 1.18, r4(SHAFT_LOCAL_Z - 0.52)]),
-      receiver: 'deepwell_bypass_sump_pool',
-      landingXZ: Object.freeze([0.16, r4(SHAFT_LOCAL_Z - 0.24)]),
-      widthM: 0.08,
-    }),
-    Object.freeze({
-      id: 'deepwell_sump_upwelling',
-      kind: 'jet',
-      source: Object.freeze([-0.08, 0.96, r4(SHAFT_LOCAL_Z + 0.06)]),
-      receiver: 'deepwell_bypass_sump_pool',
-      landingXZ: Object.freeze([0.08, r4(SHAFT_LOCAL_Z + 0.14)]),
-      widthM: 0.075,
-      apexY: 1.2,
-    }),
-  ]),
-});
+
 
 const SHAFT_SUMP_CAVITY = Object.freeze({
   id: 'deepwell_bypass_shaft_sump',
@@ -175,7 +144,6 @@ export const spec = Object.freeze({
   totalHeightM: r3(108 * VOXEL_SIZE),
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
   waterBasin: WATER_BASIN,
-  waterLayout,
   tags: Object.freeze(['labyrinth', 'deepwell', 'building', 'zipline', 'shaft', 'water_feature']),
 });
 
@@ -205,7 +173,72 @@ function octDist(dx, dz) {
   return Math.max(ax, az, (ax + az) * 0.70710678);
 }
 
-export function build(idOrCtx = {}, maybeCtx) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "deepwell_bypass_sump_pool",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1725,
+    spillRimY: 1.26,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "deepwell_bypass_sump_pool_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0,
+          y: 1.26,
+          z: -0.42,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.5044,
+      }),
+      Object.freeze({
+        id: "deepwell_bypass_sump_pool_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 0,
+          y: 1.41,
+          z: -0.9005,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "deepwell_bypass_sump_pool_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 0,
+      y: 1.51,
+      z: -0.42,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   const ctx = (typeof idOrCtx === 'string' ? maybeCtx : idOrCtx) || {};
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
@@ -521,7 +554,6 @@ export function build(idOrCtx = {}, maybeCtx) {
     spec,
     facadePlan,
     interiorMeta,
-    waterLayout,
     kineticParts,
     kineticMetadata,
     groundOffsetY: 0,
@@ -533,8 +565,19 @@ export default Object.freeze({
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
   kineticMetadata,
   kineticParts,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

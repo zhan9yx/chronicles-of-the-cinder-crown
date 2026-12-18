@@ -4,7 +4,43 @@
  * `c9_dws_str_runic_pivot_stonewall` (符文旋转石壁 / Runic Pivot Revolving Masonry Wall).
  */
 
-import { Vector3, Quaternion, Euler } from 'three';
+// Pure-data math helpers (zero three import)
+class Vector3 {
+  constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+  set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+  copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; }
+  clone() { return new Vector3(this.x, this.y, this.z); }
+  add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; }
+  sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; }
+  multiplyScalar(s) { this.x *= s; this.y *= s; this.z *= s; return this; }
+  length() { return Math.hypot(this.x, this.y, this.z); }
+  normalize() { const l = this.length() || 1; this.x /= l; this.y /= l; this.z /= l; return this; }
+  toArray() { return [this.x, this.y, this.z]; }
+}
+class Euler {
+  constructor(x = 0, y = 0, z = 0, order = 'XYZ') { this.x = x; this.y = y; this.z = z; this.order = order; }
+  set(x, y, z, order = this.order) { this.x = x; this.y = y; this.z = z; this.order = order; return this; }
+}
+class Quaternion {
+  constructor(x = 0, y = 0, z = 0, w = 1) { this.x = x; this.y = y; this.z = z; this.w = w; }
+  set(x, y, z, w) { this.x = x; this.y = y; this.z = z; this.w = w; return this; }
+  setFromAxisAngle(axis, angle) {
+    const h = angle * 0.5, s = Math.sin(h);
+    this.x = axis.x * s; this.y = axis.y * s; this.z = axis.z * s; this.w = Math.cos(h);
+    return this;
+  }
+  setFromEuler(e) {
+    const c1 = Math.cos(e.x * 0.5), c2 = Math.cos(e.y * 0.5), c3 = Math.cos(e.z * 0.5);
+    const s1 = Math.sin(e.x * 0.5), s2 = Math.sin(e.y * 0.5), s3 = Math.sin(e.z * 0.5);
+    this.x = s1 * c2 * c3 + c1 * s2 * s3;
+    this.y = c1 * s2 * c3 - s1 * c2 * s3;
+    this.z = c1 * c2 * s3 + s1 * s2 * c3;
+    this.w = c1 * c2 * c3 - s1 * s2 * s3;
+    return this;
+  }
+  clone() { return new Quaternion(this.x, this.y, this.z, this.w); }
+}
+
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
@@ -153,55 +189,7 @@ export const interiorMeta = Object.freeze({
   furnitureZones: Object.freeze([]),
 });
 
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'west_runic_moat',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(MOAT_W.inX0), toLocalZ(MOAT_W.inZ0)]),
-        Object.freeze([toLocalX(MOAT_W.inX1 + 1), toLocalZ(MOAT_W.inZ0)]),
-        Object.freeze([toLocalX(MOAT_W.inX1 + 1), toLocalZ(MOAT_W.inZ1 + 1)]),
-        Object.freeze([toLocalX(MOAT_W.inX0), toLocalZ(MOAT_W.inZ1 + 1)]),
-      ]),
-      bottomY: toLocalY(MOAT_W.bottomVox),
-      levelY: toLocalY(MOAT_W.rimVox - 1.5),
-      rimY: toLocalY(MOAT_W.rimVox),
-      waveM: 0.012,
-    }),
-    Object.freeze({
-      id: 'east_runic_moat',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(MOAT_E.inX0), toLocalZ(MOAT_E.inZ0)]),
-        Object.freeze([toLocalX(MOAT_E.inX1 + 1), toLocalZ(MOAT_E.inZ0)]),
-        Object.freeze([toLocalX(MOAT_E.inX1 + 1), toLocalZ(MOAT_E.inZ1 + 1)]),
-        Object.freeze([toLocalX(MOAT_E.inX0), toLocalZ(MOAT_E.inZ1 + 1)]),
-      ]),
-      bottomY: toLocalY(MOAT_E.bottomVox),
-      levelY: toLocalY(MOAT_E.rimVox - 1.5),
-      rimY: toLocalY(MOAT_E.rimVox),
-      waveM: 0.012,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'west_moat_spout',
-      kind: 'pour',
-      source: Object.freeze([toLocalX(sc(38)), toLocalY(sc(14)), toLocalZ(sc(105))]),
-      receiver: 'west_runic_moat',
-      landingXZ: Object.freeze([toLocalX(sc(38)), toLocalZ(sc(109))]),
-      widthM: 0.14,
-    }),
-    Object.freeze({
-      id: 'east_moat_spout',
-      kind: 'pour',
-      source: Object.freeze([toLocalX(sc(113)), toLocalY(sc(14)), toLocalZ(sc(105))]),
-      receiver: 'east_runic_moat',
-      landingXZ: Object.freeze([toLocalX(sc(113)), toLocalZ(sc(109))]),
-      widthM: 0.14,
-    }),
-  ]),
-});
+
 
 export const kineticParts = Object.freeze([
   Object.freeze({
@@ -351,7 +339,6 @@ export const spec = Object.freeze({
   furnishingMeta,
   kineticParts,
   atomicSpec,
-  waterLayout,
 });
 
 // =============================================================================
@@ -822,7 +809,114 @@ function attachKineticChild(handle, nodeName, subGrid, worldPos, pivotLocal, lod
 // EXPORTED LAZY BUILD ENTRYPOINT
 // =============================================================================
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "west_runic_moat",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 317,
+    spillRimY: 0.5,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "west_runic_moat_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -3,
+          y: 0.5,
+          z: 3.4063,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.25,
+      }),
+      Object.freeze({
+        id: "west_runic_moat_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -3,
+          y: 0.65,
+          z: 3.2438,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "east_runic_moat",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 317,
+    spillRimY: 0.5,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "east_runic_moat_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 3,
+          y: 0.5,
+          z: 3.4063,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.25,
+      }),
+      Object.freeze({
+        id: "east_runic_moat_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 3,
+          y: 0.65,
+          z: 3.2438,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "west_runic_moat_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: -3,
+      y: 0.75,
+      z: 3.4063,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
   const lodLevel = effectiveCtx.lodLevel;
   const paneRecords = [];
@@ -925,7 +1019,6 @@ export function build(id = entryId, ctx = {}) {
     glassPanes: Object.freeze(paneRecords),
     clothParts,
     kineticParts,
-    waterLayout,
   });
 
   attachKineticChild(
@@ -965,3 +1058,15 @@ export function build(id = entryId, ctx = {}) {
 }
 
 export default build;
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

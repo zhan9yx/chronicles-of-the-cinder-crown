@@ -1,0 +1,186 @@
+{
+  "wave": "DRY-W07",
+  "timestamp": "2026-12-18T07:56:02.916Z",
+  "allPass": true,
+  "setExactMatch": true,
+  "passCount": 16,
+  "totalCount": 16,
+  "results": [
+    {
+      "file": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_orc_rib_butcher_shed.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/homeland_spawns_villages/r18_c6_homeland_dragon_basalt_dwelling.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 0,
+      "hasFluidSources": false,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/homeland_spawns_villages/r18_c6_homeland_harbor_hawser_waystation.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 0,
+      "hasFluidSources": false,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/p3b_c5_rur_beekeeper_lavender_apiary_cottage.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": false,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/p3b_c5_rur_hillside_shepherd_stonecroft.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 0,
+      "hasFluidSources": false,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/p3b_c5_rur_lakeside_angler_net_boathouse.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": false,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/p3b_c5_rur_orchard_cider_press_barn.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": false,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/p3b_c5_rur_waterwheel_grain_mill.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 0,
+      "hasFluidSources": false,
+      "hasHydroRotors": true,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/r18_c1_rural_copperanvil_kiln_t_stonehouse.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 0,
+      "hasFluidSources": false,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/r18_c1_rural_creek_sawmill_lean_to_workshop.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 0,
+      "hasFluidSources": false,
+      "hasHydroRotors": true,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/r18_c1_rural_crossroad_jettied_waystation_inn.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 0,
+      "hasFluidSources": false,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/r18_c1_rural_emeraldbough_apiary_curved_lodge.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 0,
+      "hasFluidSources": false,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/r18_c1_rural_ironthorn_larch_snowroof_cabin.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 0,
+      "hasFluidSources": false,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/r18_c1_rural_orchard_cider_courtyard_homestead.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 0,
+      "hasFluidSources": false,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/r18_c1_rural_windmill_granary_l_farmstead.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 0,
+      "hasFluidSources": false,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/fw_02_dark_river_ferry.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": false,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    }
+  ]
+}

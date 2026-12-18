@@ -376,7 +376,114 @@ function buildKineticSubNode(name, subGrid, pivot, lodLevel) {
   };
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "forecourt_live_fish_pool",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 355,
+    spillRimY: 1.0625,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "forecourt_live_fish_pool_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -3.4063,
+          y: 1.0625,
+          z: 2.875,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.175,
+      }),
+      Object.freeze({
+        id: "forecourt_live_fish_pool_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -3.4063,
+          y: 1.2125,
+          z: 2.8063,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "terrace_shallow_creek_cove",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 6699,
+    spillRimY: 0.5,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "terrace_shallow_creek_cove_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 3.0938,
+          y: 0.5,
+          z: 0.1563,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 1.4,
+      }),
+      Object.freeze({
+        id: "terrace_shallow_creek_cove_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 3.0938,
+          y: 0.65,
+          z: -2.7563,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "forecourt_live_fish_pool_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: -3.4063,
+      y: 1.3125,
+      z: 2.875,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const isLod1 = lodLevel >= 1;
@@ -691,47 +798,7 @@ export function build(id = entryId, ctx = {}) {
   );
 
   // Strict v2 waterLayout: 2 pools + 1 bamboo spout pour
-  const waterLayout = Object.freeze({
-    version: 2,
-    pools: Object.freeze([
-      Object.freeze({
-        id: 'forecourt_live_fish_pool',
-        outlineXZ: Object.freeze([
-          Object.freeze([toX(24.5), toZ(109.5)]),
-          Object.freeze([toX(50.5), toZ(109.5)]),
-          Object.freeze([toX(50.5), toZ(116.5)]),
-          Object.freeze([toX(24.5), toZ(116.5)]),
-        ]),
-        bottomY: toY(9),
-        levelY: toY(15),
-        rimY: toY(17),
-        waveM: 0.02,
-      }),
-      Object.freeze({
-        id: 'terrace_shallow_creek_cove',
-        outlineXZ: Object.freeze([
-          Object.freeze([toX(113.5), toZ(20.5)]),
-          Object.freeze([toX(169.5), toZ(20.5)]),
-          Object.freeze([toX(169.5), toZ(118.5)]),
-          Object.freeze([toX(113.5), toZ(118.5)]),
-        ]),
-        bottomY: toY(3),
-        levelY: toY(6),
-        rimY: toY(8),
-        waveM: 0.035,
-      }),
-    ]),
-    flows: Object.freeze([
-      Object.freeze({
-        id: 'bamboo_chute_pour',
-        kind: 'pour',
-        source: Object.freeze([toX(37.5), toY(19), toZ(110)]),
-        receiver: 'forecourt_live_fish_pool',
-        landingXZ: Object.freeze([toX(37.5), toZ(112)]),
-        widthM: 0.14,
-      }),
-    ]),
-  });
+  
 
   // 8. Build 3 Real Separable Kinetic Sub-Meshes (scaled x1.28, `localMinY === 0`, zero double-offset)
   const garlandGrid = new VoxelCraftGrid(18, 13, 5, { voxelSizeMeters: VS });
@@ -773,7 +840,6 @@ export function build(id = entryId, ctx = {}) {
     atomicSpec,
     glassPanes,
     clothParts,
-    waterLayout,
     kineticParts: resolvedKineticParts,
   });
 
@@ -815,3 +881,15 @@ export default Object.freeze({
   atomicSpec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

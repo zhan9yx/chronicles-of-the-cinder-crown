@@ -153,34 +153,7 @@ export const interiorMeta = Object.freeze({
 });
 
 // ---- Water Layout v2 (strict schema: front dry-cavity abyssal moat channel + pier sluice spillway) ----
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'abyssal_moat_channel',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(23), toLocalZ(79)]),
-        Object.freeze([toLocalX(100), toLocalZ(79)]),
-        Object.freeze([toLocalX(100), toLocalZ(99)]),
-        Object.freeze([toLocalX(23), toLocalZ(99)]),
-      ]),
-      bottomY: toLocalY(2),
-      levelY: toLocalY(9),
-      rimY: toLocalY(12),
-      waveM: 0.024,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'pier_sluice_spillway',
-      kind: 'pour',
-      source: Object.freeze([toLocalX(34), toLocalY(11), toLocalZ(77)]),
-      receiver: 'abyssal_moat_channel',
-      landingXZ: Object.freeze([toLocalX(34), toLocalZ(83)]),
-      widthM: 0.36,
-    }),
-  ]),
-});
+
 
 // ---- Glass Panes (6 iron-mullioned watch-house windows across facades, 2-element positive size) ----
 export const glassPanes = Object.freeze([
@@ -607,7 +580,72 @@ function sculptCableDrawbridgePier(g) {
 }
 
 // ---- Main build / buildVisual entrypoints ----
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "abyssal_moat_channel",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 15400,
+    spillRimY: 1.2,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "abyssal_moat_channel_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -0.05,
+          y: 1.2,
+          z: 3.5,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.8,
+      }),
+      Object.freeze({
+        id: "abyssal_moat_channel_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -0.05,
+          y: 1.35,
+          z: 2.65,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "abyssal_moat_channel_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: -0.05,
+      y: 1.45,
+      z: 3.5,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const effectiveId = typeof id === 'string' && id.trim() ? id : entryId;
   const effectiveCtx = typeof id === 'object' && id !== null ? id : (ctx || {});
   const lodLevel = effectiveCtx.lodLevel ?? effectiveCtx.lod ?? (effectiveCtx.detail === 'lod1' ? 1 : 0);
@@ -647,7 +685,6 @@ export function build(id = entryId, ctx = {}) {
     facadePlan,
     interiorMeta,
     interiorMode: 'procedural',
-    waterLayout,
     furnishingMeta,
     kineticParts,
     atomicSpec,
@@ -671,7 +708,6 @@ export default Object.freeze({
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
   furnishingMeta,
   kineticParts,
   atomicSpec,
@@ -680,3 +716,15 @@ export default Object.freeze({
   build,
   buildVisual,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

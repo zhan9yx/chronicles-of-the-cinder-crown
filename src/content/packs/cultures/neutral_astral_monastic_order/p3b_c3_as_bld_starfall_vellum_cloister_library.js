@@ -6,7 +6,7 @@
  * Reworked Astral Monastic Order two-story scriptorium library at 0.0625m voxel resolution:
  *  1. Preserves deep-indigo slate masonry, white-alabaster pointed-arch South cloister colonnade,
  *     gilded bronze star-dial cupola crown, West vellum-drying hearth & hollow-flue chimney
- *     (`facilities.hearths`), SE dry-carved contemplation basin (`waterLayout` v2), and nocturnal
+ *     (`facilities.hearths`), SE dry-carved contemplation basin (`fluidContainers`), and nocturnal
  *     star-crystal & reading-lamp glow.
  *  2. Continuous two-flight L-shaped interior walnut staircase (0.0625m rise / 0.125m tread,
  *     1.25m clear width, flush stairwell landing edge) connecting 1F alabaster reading hall
@@ -81,24 +81,25 @@ export const facadePlan = Object.freeze({
   dimensionsVoxels: Object.freeze([W, H, D]),
 });
 
-const WATER_LAYOUT_V2 = Object.freeze({
-  version: 2,
-  basins: Object.freeze([
-    Object.freeze({
-      id: 'se_cloister_contemplation_basin',
-      kind: 'contemplation_ink_washing_pool',
-      dryCarved: true,
-      floorY: toLocalY(4),
-      rimY: toLocalY(10),
-      waterLevelY: toLocalY(8),
-      boundsMeters: Object.freeze({
-        min: Object.freeze({ x: toLocalX(148), y: toLocalY(4), z: toLocalZ(141) }),
-        max: Object.freeze({ x: toLocalX(172), y: toLocalY(10), z: toLocalZ(159) }),
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'se_cloister_contemplation_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 812,
+    spillRimY: toLocalY(10),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'se_cloister_basin_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: toLocalX(160), y: toLocalY(10), z: toLocalZ(150) }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.5938,
       }),
-    }),
-  ]),
-  channels: Object.freeze([]),
-});
+    ]),
+  }),
+]);
 
 const FACILITIES = Object.freeze({
   hearths: Object.freeze([
@@ -131,7 +132,7 @@ export const spec = Object.freeze({
   primaryWallHeightM: +(PLATE * VS).toFixed(4),
   doorClearWidthM: +(32 * VS).toFixed(4),
   doorClearHeightM: +(38 * VS).toFixed(4),
-  waterLayout: WATER_LAYOUT_V2,
+  fluidContainers,
   facilities: FACILITIES,
   tags: Object.freeze([
     'culture_astral_monastic_order',
@@ -224,7 +225,7 @@ export const interiorMeta = Object.freeze({
       treadM: +(2 * VS).toFixed(4),
     }),
   ]),
-  waterLayout: WATER_LAYOUT_V2,
+  fluidContainers,
   facilities: FACILITIES,
 });
 
@@ -848,6 +849,7 @@ export function build(idOrCtx = entryId, maybeCtx = {}) {
     interiorMeta,
     atomicSpec,
     furnishingMeta,
+    fluidContainers,
     interiorMode: 'procedural',
     groundOffsetY: 0,
     glassPanes: Object.freeze(glassPanes),
@@ -865,6 +867,7 @@ export function build(idOrCtx = entryId, maybeCtx = {}) {
   handle.atomicSpec = atomicSpec;
   handle.furnishingMeta = furnishingMeta;
   handle.kineticParts = kineticParts;
+  handle.fluidContainers = fluidContainers;
   handle.groundOffsetY = 0;
 
   return handle;

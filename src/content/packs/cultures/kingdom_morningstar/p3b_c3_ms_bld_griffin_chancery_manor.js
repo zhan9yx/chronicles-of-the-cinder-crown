@@ -15,7 +15,7 @@
  *     archive arcade wing & dry fountain basin on East) with zero flat back walls and zero
  *     `detached_cells`; all 4 royal banners (`pin: 'top'`) hang flush from forged-iron crossbars.
  *  3. West (-X) grand chancery hearth with true hollow vertical through-flue + SE forecourt
- *     dry-masonry courtyard fountain basin paired with `waterLayout` v2 (zero baked water voxels).
+ *     dry-masonry courtyard fountain basin paired with `fluidContainers` and `fluidSources` (zero baked water voxels).
  *  4. Top-level static exports (`entryId`, `spec`, `facadePlan`, `interiorMeta`, `atomicSpec`,
  *     `furnishingMeta`, `kineticParts`) passing `readAtomicSpec(entry)` without calling `build()`.
  *  5. Two real named movable child meshes (`chancery_griffin_weathervane`,
@@ -75,23 +75,44 @@ const lz = (gz) => r4((gz - NOMINAL_CZ) * OLD_VS);
 const VANE_NODE = 'chancery_griffin_weathervane';
 const LANTERN_NODE = 'chancery_portico_lantern';
 
-export const WATER_LAYOUT_V2 = Object.freeze({
-  version: 2,
-  coordinateSpace: 'local_meters',
-  dryCavityBaked: true,
-  basins: Object.freeze([
-    Object.freeze({
-      id: 'chancery_courtyard_fountain_basin',
-      shape: 'box',
-      min: Object.freeze([lx(140), ly(4), lz(92)]),
-      max: Object.freeze([lx(156), ly(10), lz(108)]),
-      floorY: ly(4),
-      rimY: ly(10),
-      surfaceY: ly(8.5),
-      tint: 0x3b7d9e,
-    }),
-  ]),
-});
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'chancery_courtyard_fountain_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 811,
+    spillRimY: ly(10),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'chancery_courtyard_fountain_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: lx(148), y: ly(10), z: lz(100) }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.68,
+      }),
+      Object.freeze({
+        id: 'chancery_courtyard_fountain_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: lx(148), y: ly(17), z: lz(100) }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.12,
+      }),
+    ]),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'chancery_courtyard_fountain_spout',
+    kind: 'fountain_spout',
+    fluidKind: 'water',
+    flowRateLs: 1.5,
+    localPos: Object.freeze({ x: lx(148), y: ly(17), z: lz(100) }),
+    direction: Object.freeze({ x: 0, y: 1, z: 0 }),
+    targetContainerId: 'chancery_courtyard_fountain_basin',
+  }),
+]);
 
 export const facadePlan = Object.freeze({
   a: A,
@@ -126,7 +147,8 @@ export const spec = Object.freeze({
   minY: 0,
   groundOffsetY: 0,
   doorClearWidthM: toM(DOOR_HALF * 2 + 1),
-  waterLayout: WATER_LAYOUT_V2,
+  fluidContainers,
+  fluidSources,
   tags: Object.freeze(['culture', 'morningstar', 'kingdom_morningstar', 'building', 'jettied_upper', 'chancery_manor']),
 });
 
@@ -222,6 +244,8 @@ export const interiorMeta = Object.freeze({
       hollow: true,
     }),
   ]),
+  fluidContainers,
+  fluidSources,
 });
 
 function makeSocket(id, approach, contact, exit, part) {
@@ -885,7 +909,8 @@ export function build(id = entryId, ctx = {}) {
     rooms: interiorMeta.rooms,
     glassPaneCount: glassPanes.length,
     clothPartCount: clothParts.length,
-    waterLayout: WATER_LAYOUT_V2,
+    fluidContainers,
+    fluidSources,
   });
 
   ctx.inspectGrid?.(fg, 'root');
@@ -897,7 +922,8 @@ export function build(id = entryId, ctx = {}) {
     shellSpec,
     furnishingMeta,
     atomicSpec,
-    waterLayout: WATER_LAYOUT_V2,
+    fluidContainers,
+    fluidSources,
     glassPanes,
     clothParts,
     kineticParts,
@@ -925,6 +951,8 @@ export function build(id = entryId, ctx = {}) {
   handle.furnishingMeta = furnishingMeta;
   handle.atomicSpec = atomicSpec;
   handle.kineticParts = kineticParts;
+  handle.fluidContainers = fluidContainers;
+  handle.fluidSources = fluidSources;
   handle.groundOffsetY = 0;
 
   if (handle.userData) {

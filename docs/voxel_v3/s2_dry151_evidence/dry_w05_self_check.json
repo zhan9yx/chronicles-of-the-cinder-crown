@@ -1,0 +1,186 @@
+{
+  "wave": "DRY-W05",
+  "timestamp": "2026-12-18T07:55:43.689Z",
+  "allPass": true,
+  "setExactMatch": true,
+  "passCount": 16,
+  "totalCount": 16,
+  "results": [
+    {
+      "file": "src/content/packs/buildings_civic/r18_c5_civ_masonry_sewer_sluice_gate_vault.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/p3a_clay_rainwater_cistern.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/p3b_c10_frm_timber_water_windmill.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 0,
+      "hasFluidSources": false,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/wt_01_castiron_pump_well.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/wt_01_clay_rainwater_cistern.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_duergar_blackstone_kiln.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": false,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_halfling_creek_grist_cot.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": false,
+      "hasHydroRotors": true,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_lizardfolk_stilted_reed_lodge.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 0,
+      "hasFluidSources": false,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_tiefling_crimson_elixir_lab.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 0,
+      "hasFluidSources": false,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_catfolk_rattan_fish_terrace.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 2,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_drow_glowcap_waypavilion.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_duergar_quench_hammer_forge.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_giantkin_cedar_longhall.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_giantkin_mossstone_sheepfold.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_gnome_clockdrive_test_shed.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": false,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_halfling_thatch_jam_kitchen.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    }
+  ]
+}

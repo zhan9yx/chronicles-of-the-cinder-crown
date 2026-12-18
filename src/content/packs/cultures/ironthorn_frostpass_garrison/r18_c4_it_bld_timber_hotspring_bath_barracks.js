@@ -19,7 +19,7 @@
  *     `floors: 2`, `storyHeightsMeters: [3.4, 3.0]`, 2 pure empty walkable halls).
  *  4. True hollowed unobstructed main entrance portal (`1.80m` wide x `2.40m` tall, zero blocking
  *     glass or colliders), flush ground contact (`bufMinY === 0`, `groundOffsetY = 0`),
- *     `waterLayout` v2 (zero legacy `waterFeatures`, zero baked water voxels), compliant
+ *     Blueprint 402B dry-shell `fluidContainers` + `fluidSources` (zero baked water voxels), compliant
  *     `glassPanes` (`rotation: [rx,ry,rz]` + numeric `tint`) and `clothParts` (`pin: 'top'`).
  */
 
@@ -87,6 +87,52 @@ export const facadePlan = Object.freeze({
   floors: 2,
 });
 
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'frostpass_hotspring_stone_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 12460,
+    spillRimY: 1.0,
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'hotspring_basin_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: toLocalX(43), y: 1.0, z: toLocalZ(46) }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 1.95,
+      }),
+      Object.freeze({
+        id: 'thermal_spring_inlet_spout',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: toLocalX(43), y: 1.05, z: toLocalZ(26) }),
+        normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+        radiusM: 0.15,
+      }),
+      Object.freeze({
+        id: 'hotspring_basin_drain',
+        kind: 'outlet',
+        localPos: Object.freeze({ x: toLocalX(60), y: 0.2, z: toLocalZ(26) }),
+        normal: Object.freeze({ x: 0, y: -1, z: 0 }),
+        radiusM: 0.08,
+      }),
+    ]),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'frostpass_thermal_spring_inlet',
+    kind: 'water',
+    flowRateLs: 12.0,
+    localPos: Object.freeze({ x: toLocalX(43), y: 1.05, z: toLocalZ(26) }),
+    normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+    radiusM: 0.15,
+    controlNode: 'hotspring_inlet_valve_wheel',
+  }),
+]);
+
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   stories: 2,
@@ -108,6 +154,8 @@ export const interiorMeta = Object.freeze({
     +((B - A - 6) * OLD_VS).toFixed(4),
     +((D - C - 6) * OLD_VS).toFixed(4),
   ]),
+  fluidContainers,
+  fluidSources,
   rooms: Object.freeze([
     Object.freeze({
       id: 'frostpass_hotspring_bath_hall',
@@ -128,27 +176,6 @@ export const interiorMeta = Object.freeze({
   ]),
 });
 
-const WATER_LAYOUT_V2 = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'frostpass_hotspring_stone_basin',
-      // Aligned to centered occupied voxel bounds (cx = 70.5, cz = 53.5) for inner basin x = 24..62, z = 24..68
-      outlineXZ: Object.freeze([
-        Object.freeze([-4.65, -2.95]),
-        Object.freeze([-0.75, -2.95]),
-        Object.freeze([-0.75, 1.55]),
-        Object.freeze([-4.65, 1.55]),
-      ]),
-      bottomY: 0.2,
-      levelY: 0.75,
-      rimY: 1.0,
-      waveM: 0.015,
-    }),
-  ]),
-  flows: Object.freeze([]),
-});
-
 export const spec = Object.freeze({
   id: entryId,
   shortName: 'timber_hotspring_bath_barracks',
@@ -163,7 +190,8 @@ export const spec = Object.freeze({
   grade: GRADE,
   plate: PLATE,
   plan: Object.freeze([A, B, C, D]),
-  waterLayout: WATER_LAYOUT_V2,
+  fluidContainers,
+  fluidSources,
   tags: Object.freeze([
     'building',
     'ironthorn_frostpass',
@@ -727,7 +755,8 @@ export function build(id = entryId, ctx = {}) {
     groundOffsetY: 0,
     facadePlan,
     interiorMeta,
-    waterLayout: WATER_LAYOUT_V2,
+    fluidContainers,
+    fluidSources,
     glassPanes: Object.freeze(glassPanes),
     clothParts,
     kineticParts,
@@ -785,5 +814,7 @@ export function build(id = entryId, ctx = {}) {
   handle.interiorMeta = interiorMeta;
   handle.furnishingMeta = furnishingMeta;
   handle.atomicSpec = atomicSpec;
+  handle.fluidContainers = fluidContainers;
+  handle.fluidSources = fluidSources;
   return handle;
 }

@@ -16,9 +16,9 @@
  *  3. Full `VoxelV3SurfaceCraft.js` `paint()` surface craft across all limestone, oak, cobble,
  *     sage/terracotta roof, and gilded bronze surfaces, plus 6.25cm `steppedPier` pilasters.
  *  4. Eight four-color spring prayer bunting flags (`clothParts`, strictly `pin: 'top'`) and
- *     twin front dry-carved limestone welcoming flower basins paired with `WATER_LAYOUT_V2`.
+ *     twin front dry-carved limestone welcoming flower basins declared via `fluidContainers`.
  *  5. Top-level static exports (`entryId`, `spec`, `facadePlan`, `interiorMeta`, `atomicSpec`,
- *     `furnishingMeta`, `kineticParts`, `WATER_LAYOUT_V2`) passing `readAtomicSpec(entry)` without
+ *     `furnishingMeta`, `kineticParts`, `fluidContainers`) passing `readAtomicSpec(entry)` without
  *     calling `build()`.
  */
 
@@ -71,33 +71,50 @@ const lz = (gz) => r4((gz - NOMINAL_CZ) * VS);
 const BELL_NODE = 'spring_festival_gate_bell';
 const SIGN_NODE = 'spring_bunting_crest_sign';
 
-export const WATER_LAYOUT_V2 = Object.freeze({
-  version: 2,
-  coordinateSpace: 'local_meters',
-  dryCavityBaked: true,
-  basins: Object.freeze([
-    Object.freeze({
-      id: 'spring_gate_west_welcoming_basin',
-      shape: 'box',
-      min: Object.freeze([lx(sc(32)), ly(sc(3)), lz(sc(90))]),
-      max: Object.freeze([lx(sc(52)), ly(sc(8)), lz(sc(98))]),
-      floorY: ly(sc(3)),
-      rimY: ly(sc(8)),
-      surfaceY: ly(sc(7) - 0.3),
-      tint: 0x4a8fc9,
-    }),
-    Object.freeze({
-      id: 'spring_gate_east_welcoming_basin',
-      shape: 'box',
-      min: Object.freeze([lx(sc(116)), ly(sc(3)), lz(sc(90))]),
-      max: Object.freeze([lx(sc(136)), ly(sc(8)), lz(sc(98))]),
-      floorY: ly(sc(3)),
-      rimY: ly(sc(8)),
-      surfaceY: ly(sc(7) - 0.3),
-      tint: 0x4a8fc9,
-    }),
-  ]),
-});
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'spring_gate_west_welcoming_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 419,
+    spillRimY: ly(sc(8)),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'spring_gate_west_basin_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({
+          x: lx((sc(30) + sc(54) + 1) * 0.5),
+          y: ly(sc(8)),
+          z: lz((sc(90) + sc(98) + 1) * 0.5),
+        }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: r4(toM(sc(98) - sc(90) + 1) * 0.5),
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: 'spring_gate_east_welcoming_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 419,
+    spillRimY: ly(sc(8)),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'spring_gate_east_basin_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({
+          x: lx((sc(114) + sc(138) + 1) * 0.5),
+          y: ly(sc(8)),
+          z: lz((sc(90) + sc(98) + 1) * 0.5),
+        }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: r4(toM(sc(98) - sc(90) + 1) * 0.5),
+      }),
+    ]),
+  }),
+]);
 
 export const facadePlan = Object.freeze({
   a: A,
@@ -132,7 +149,7 @@ export const spec = Object.freeze({
   minY: 0,
   groundOffsetY: 0,
   doorClearWidthM: toM(ARCH_HALF * 2 + 1),
-  waterLayout: WATER_LAYOUT_V2,
+  fluidContainers,
   tags: Object.freeze(['culture', 'festival', 'spring_fair', 'archway', 'c8']),
 });
 
@@ -207,6 +224,7 @@ export const interiorMeta = Object.freeze({
       }),
     }),
   ]),
+  fluidContainers,
 });
 
 function makeSocket(id, approach, contact, exit, part) {
@@ -728,7 +746,7 @@ export function build(idOrCtx = entryId, maybeCtx = {}) {
     rooms: interiorMeta.rooms,
     glassPaneCount: glassPanes.length,
     clothPartCount: clothParts.length,
-    waterLayout: WATER_LAYOUT_V2,
+    fluidContainers,
   });
 
   effectiveCtx.inspectGrid?.(g, 'root');
@@ -739,7 +757,7 @@ export function build(idOrCtx = entryId, maybeCtx = {}) {
     shellSpec,
     furnishingMeta,
     atomicSpec,
-    waterLayout: WATER_LAYOUT_V2,
+    fluidContainers,
     glassPanes,
     clothParts,
     kineticParts,
@@ -766,6 +784,7 @@ export function build(idOrCtx = entryId, maybeCtx = {}) {
   handle.interiorMeta = interiorMeta;
   handle.furnishingMeta = furnishingMeta;
   handle.atomicSpec = atomicSpec;
+  handle.fluidContainers = fluidContainers;
   handle.kineticParts = kineticParts;
   handle.groundOffsetY = 0;
 

@@ -71,7 +71,6 @@ const MAT_STONE = 'stone_masonry';
 const MAT_WOOD = 'timber_oak';
 const MAT_METAL = 'forged_metal';
 const MAT_GLOW = 'emissive_glow';
-const MAT_WATER = 'water_surface';
 
 // Immediate paint() calls with integer hex values (22 distinct frontier granary surfaces)
 const PAL = Object.freeze({
@@ -97,7 +96,6 @@ const PAL = Object.freeze({
   burlapSack: 0xc2a26b,
   wroughtIron: 0x383d44,
   brassWarm: 0xcfa044,
-  cisternWater: 0x2c7f99,
   lanternGlow: 0xffd273,
   bannerRed: 0xa33329,
   bannerGold: 0xd9a12b,
@@ -201,34 +199,7 @@ export const interiorMeta = Object.freeze({
 });
 
 // WaterLayout v2: West rainwater cistern trough (x = 11..21, z = 74..112) + eaves downspout pour
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'rainwater_cistern_trough',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLX(11), toLZ(74)]),
-        Object.freeze([toLX(21), toLZ(74)]),
-        Object.freeze([toLX(21), toLZ(112)]),
-        Object.freeze([toLX(11), toLZ(112)]),
-      ]),
-      bottomY: 0.2,
-      levelY: 0.55,
-      rimY: 0.8,
-      waveM: 0.02,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'eaves_downspout_pour',
-      kind: 'pour',
-      source: Object.freeze([toLX(22), 1.35, toLZ(93)]),
-      receiver: 'rainwater_cistern_trough',
-      landingXZ: Object.freeze([toLX(16), toLZ(93)]),
-      widthM: 0.2,
-    }),
-  ]),
-});
+
 
 // Static top-level kineticParts (4 real named movable submeshes, strict schema)
 export const kineticParts = Object.freeze([
@@ -410,8 +381,7 @@ function buildStaddlePlinthAndCistern(g) {
 
   // West Rainwater Cistern Trough (x = 8..22, z = 70..115, y = 3..11) + Downspout Pipe
   g.box(8, 3, 70, 22, 11, 115, PAINT_QUOIN, MAT_STONE);
-  g.clearBox(11, 3, 74, 21, 13, 112);
-  g.box(11, 3, 74, 21, 8, 112, PAL.cisternWater, MAT_WATER);
+  g.clearBox(11, 5, 74, 21, 13, 112); // Dry closed-shell cistern cavity with solid y=3..4 stone floor
   // Vertical forged-iron downspout along West wall (x = 22..24, z = 91..94, y = 21..EAVES2_Y)
   g.box(22, 21, 91, 24, EAVES2_Y, 94, PAINT_IRON, MAT_METAL);
   g.box(21, 21, 91, 24, 23, 94, PAINT_BRASS, MAT_METAL);
@@ -819,7 +789,72 @@ function fixInvertedWinding(node) {
   }
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "rainwater_cistern_trough",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 891,
+    spillRimY: 0.8,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "rainwater_cistern_trough_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -5.375,
+          y: 0.8,
+          z: -0.1563,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.25,
+      }),
+      Object.freeze({
+        id: "rainwater_cistern_trough_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -5.375,
+          y: 0.95,
+          z: -1.1938,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "rainwater_cistern_trough_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: -5.375,
+      y: 1.05,
+      z: -0.1563,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const effectiveId = typeof id === 'string' && id.trim() ? id : entryId;
   const effectiveCtx = typeof id === 'object' && id !== null ? id : (ctx || {});
   const lodLevel = effectiveCtx.lodLevel ?? effectiveCtx.lod ?? (effectiveCtx.detail === 'lod1' ? 1 : 0);
@@ -841,7 +876,6 @@ export function build(id = entryId, ctx = {}) {
     facadePlan,
     interiorMeta,
     interiorMode: 'procedural',
-    waterLayout,
     furnishingMeta,
     kineticParts,
     atomicSpec,
@@ -865,10 +899,21 @@ export default Object.freeze({
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
   furnishingMeta,
   kineticParts,
   atomicSpec,
   build,
   buildVisual,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

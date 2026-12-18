@@ -60,10 +60,6 @@ const PAL = Object.freeze({
   crestBlue: 0x2c629c,
   crestGreen: 0x387d4a,
   crestGold: 0xd8a234,
-  waterDeep: 0x24748c,
-  waterMid: 0x328ca6,
-  waterBright: 0x42a4be,
-  waterFoam: 0x90dce8,
   lanternWarm: 0xffd670,
   portalRune: 0x62e8ff,
   bannerAzure: 0x285f94,
@@ -97,10 +93,6 @@ const P_CREST_R = paint('timber', PAL.crestRed);
 const P_CREST_B = paint('timber', PAL.crestBlue);
 const P_CREST_G = paint('timber', PAL.crestGreen);
 const P_CREST_Y = paint('timber', PAL.crestGold);
-const P_WATER_DP = qPaint('silk', PAL.waterDeep);
-const P_WATER_MD = paint('silk', PAL.waterMid);
-const P_WATER_BR = paint('silk', PAL.waterBright);
-const P_WATER_FM = paint('silk', PAL.waterFoam);
 const P_GLOW_WARM = paint('metal', PAL.lanternWarm);
 const P_RUNE_CYAN = paint('metal', PAL.portalRune);
 
@@ -166,21 +158,7 @@ function rectXZ(x0, z0, x1, z1) {
   ]);
 }
 
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({ id: 'nw_tide_basin', outlineXZ: rectXZ(sc(8), sc(8), sc(30), sc(30)), bottomY: 0.2, levelY: 0.45, rimY: 0.6, waveM: 0.02 }),
-    Object.freeze({ id: 'ne_tide_basin', outlineXZ: rectXZ(sc(97), sc(8), sc(119), sc(30)), bottomY: 0.2, levelY: 0.45, rimY: 0.6, waveM: 0.02 }),
-    Object.freeze({ id: 'sw_tide_basin', outlineXZ: rectXZ(sc(8), sc(97), sc(30), sc(119)), bottomY: 0.2, levelY: 0.45, rimY: 0.6, waveM: 0.02 }),
-    Object.freeze({ id: 'se_tide_basin', outlineXZ: rectXZ(sc(97), sc(97), sc(119), sc(119)), bottomY: 0.2, levelY: 0.45, rimY: 0.6, waveM: 0.02 }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({ id: 'nw_spout_pour', kind: 'pour', source: Object.freeze([toLX(sc(30)), 0.82, toLZ(sc(30))]), receiver: 'nw_tide_basin', landingXZ: Object.freeze([toLX(sc(24)), toLZ(sc(24))]), widthM: 0.22 }),
-    Object.freeze({ id: 'ne_spout_pour', kind: 'pour', source: Object.freeze([toLX(sc(97)), 0.82, toLZ(sc(30))]), receiver: 'ne_tide_basin', landingXZ: Object.freeze([toLX(sc(103)), toLZ(sc(24))]), widthM: 0.22 }),
-    Object.freeze({ id: 'sw_spout_pour', kind: 'pour', source: Object.freeze([toLX(sc(30)), 0.82, toLZ(sc(97))]), receiver: 'sw_tide_basin', landingXZ: Object.freeze([toLX(sc(24)), toLZ(sc(103))]), widthM: 0.22 }),
-    Object.freeze({ id: 'se_spout_pour', kind: 'pour', source: Object.freeze([toLX(sc(97)), 0.82, toLZ(sc(97))]), receiver: 'se_tide_basin', landingXZ: Object.freeze([toLX(sc(103)), toLZ(sc(103))]), widthM: 0.22 }),
-  ]),
-});
+
 
 // ---- Static top-level kineticParts (4 local-space mechanisms, zero double-offset) ----
 export const kineticParts = Object.freeze([
@@ -488,13 +466,7 @@ function sculptEstatePortalPavilion(g) {
     g.box(x0, 3, z0, x1, 8, z1, P_LIME_SH, 'stone_masonry');
     g.clearBox(x0 + 3, 3, z0 + 3, x1 - 3, 9, z1 - 3);
     g.box(x0 + 3, 3, z0 + 3, x1 - 3, 3, z1 - 3, P_BASALT_DK, 'stone_masonry');
-    for (let x = x0 + 3; x <= x1 - 3; x++) {
-      for (let z = z0 + 3; z <= z1 - 3; z++) {
-        const edge = Math.min(x - x0 - 3, x1 - 3 - x, z - z0 - 3, z1 - 3 - z);
-        const fn = edge <= 2 ? P_WATER_FM : (edge <= 6 ? P_WATER_BR : (edge <= 10 ? P_WATER_MD : P_WATER_DP));
-        g.set(x, 6, z, fn(x, 6, z), 'water_surface');
-      }
-    }
+    // Dry closed-shell basin floor (zero static water voxels)
     // Bronze lion-spout projecting from octagonal plinth corner toward basin
     g.box(sx - 2, 9, sz - 2, sx + 2, 13, sz + 2, P_BRONZE_BR, 'forged_metal');
   }
@@ -733,7 +705,198 @@ function sculptEstatePortalPavilion(g) {
 }
 
 // ---- Main build / buildVisual entrypoints ----
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "nw_tide_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1914,
+    spillRimY: 0.6,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "nw_tide_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -4.4688,
+          y: 0.6,
+          z: -4.4688,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.875,
+      }),
+      Object.freeze({
+        id: "nw_tide_basin_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -4.4688,
+          y: 0.75,
+          z: -5.4125,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "ne_tide_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1914,
+    spillRimY: 0.6,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "ne_tide_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 4.4063,
+          y: 0.6,
+          z: -4.4688,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.875,
+      }),
+      Object.freeze({
+        id: "ne_tide_basin_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 4.4063,
+          y: 0.75,
+          z: -5.4125,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "sw_tide_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1914,
+    spillRimY: 0.6,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "sw_tide_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -4.4688,
+          y: 0.6,
+          z: 4.4063,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.875,
+      }),
+      Object.freeze({
+        id: "sw_tide_basin_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -4.4688,
+          y: 0.75,
+          z: 3.4625,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "se_tide_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1914,
+    spillRimY: 0.6,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "se_tide_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 4.4063,
+          y: 0.6,
+          z: 4.4063,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.875,
+      }),
+      Object.freeze({
+        id: "se_tide_basin_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 4.4063,
+          y: 0.75,
+          z: 3.4625,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "nw_tide_basin_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: -4.4688,
+      y: 0.85,
+      z: -4.4688,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const effectiveId = typeof id === 'string' && id.trim() ? id : entryId;
   const effectiveCtx = typeof id === 'object' && id !== null ? id : (ctx || {});
   const lodLevel = effectiveCtx.lodLevel ?? effectiveCtx.lod ?? (effectiveCtx.detail === 'lod1' ? 1 : 0);
@@ -751,7 +914,6 @@ export function build(id = entryId, ctx = {}) {
     facadePlan,
     interiorMeta,
     interiorMode: 'procedural',
-    waterLayout,
     furnishingMeta,
     kineticParts,
     atomicSpec,
@@ -775,7 +937,6 @@ export default Object.freeze({
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
   furnishingMeta,
   kineticParts,
   atomicSpec,
@@ -784,3 +945,15 @@ export default Object.freeze({
   build,
   buildVisual,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

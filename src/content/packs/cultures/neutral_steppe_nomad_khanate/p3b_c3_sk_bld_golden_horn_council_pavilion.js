@@ -76,24 +76,25 @@ export const facadePlan = Object.freeze({
   dimensionsVoxels: Object.freeze([W, H, D]),
 });
 
-const WATER_LAYOUT_V2 = Object.freeze({
-  version: 2,
-  basins: Object.freeze([
-    Object.freeze({
-      id: 'khanate_welcome_ablution_basin',
-      kind: 'ceremonial_ablution_cooling_basin',
-      dryCarved: true,
-      floorY: toLocalY(5),
-      rimY: toLocalY(12),
-      waterLevelY: toLocalY(9),
-      boundsMeters: Object.freeze({
-        min: Object.freeze({ x: toLocalX(146), y: toLocalY(5), z: toLocalZ(148) }),
-        max: Object.freeze({ x: toLocalX(161), y: toLocalY(12), z: toLocalZ(164) }),
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'khanate_welcome_ablution_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 531,
+    spillRimY: toLocalY(12),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'khanate_ablution_basin_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: toLocalX(153.5), y: toLocalY(12), z: toLocalZ(156) }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.5,
       }),
-    }),
-  ]),
-  channels: Object.freeze([]),
-});
+    ]),
+  }),
+]);
 
 const FACILITIES = Object.freeze({
   hearths: Object.freeze([
@@ -126,7 +127,7 @@ export const spec = Object.freeze({
   primaryWallHeightM: +(PLATE * VS).toFixed(4),
   doorClearWidthM: +(32 * VS).toFixed(4),
   doorClearHeightM: +(38 * VS).toFixed(4),
-  waterLayout: WATER_LAYOUT_V2,
+  fluidContainers,
   facilities: FACILITIES,
   tags: Object.freeze([
     'culture_steppe_nomad_khanate',
@@ -208,7 +209,7 @@ export const interiorMeta = Object.freeze({
       treadM: +(2 * VS).toFixed(4),
     }),
   ]),
-  waterLayout: WATER_LAYOUT_V2,
+  fluidContainers,
   facilities: FACILITIES,
 });
 
@@ -791,6 +792,7 @@ export function build(id = entryId, ctx = {}) {
     interiorMeta,
     atomicSpec,
     furnishingMeta,
+    fluidContainers,
     interiorMode: 'procedural',
     groundOffsetY: 0,
     glassPanes: Object.freeze(glassPanes),
@@ -808,6 +810,7 @@ export function build(id = entryId, ctx = {}) {
   handle.atomicSpec = atomicSpec;
   handle.furnishingMeta = furnishingMeta;
   handle.kineticParts = kineticParts;
+  handle.fluidContainers = fluidContainers;
   handle.groundOffsetY = 0;
 
   return handle;

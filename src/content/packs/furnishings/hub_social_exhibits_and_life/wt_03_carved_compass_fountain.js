@@ -7,10 +7,9 @@
  * - Grounded circular carved limestone-and-marble stepped plinth (y = 0) supporting a
  *   molded drum wall, overhanging seat-ledge coping, and 8 carved stone curb medallions
  *   with inlaid bronze compass-degree plaques.
- * - Clean recessed dry-stone basin cavity with an 8-point brass-inlaid wind-rose mosaic
- *   floor and ZERO baked static water voxels; live basin pool surface and 4 cardinal spout
- *   jets are driven by runtime `waterFeatures` and recorded in `spec.waterBasin` and
- *   `interiorMeta.waterCavities`.
+ * - Clean recessed dry-stone basin cavity and upper catch-bowl with an 8-point brass-inlaid
+ *   wind-rose mosaic floor and ZERO baked static water voxels; closed-shell dry basins are
+ *   declared in `fluidContainers` and 4 cardinal bronze spouts in `fluidSources`.
  * - Central fluted marble-and-limestone pedestal with scalloped catch-bowl tier, 4 cardinal
  *   bronze water spouts (`forged_metal`), and a crowning tiered bronze astrolabe-and-compass
  *   armillary finial enclosing a warm luminous glass compass jewel (`emissive_glass`).
@@ -80,9 +79,103 @@ const WATER_BASIN = Object.freeze({
   liveShaderWater: true,
 });
 
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'compass_plaza_fountain_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 615.6,
+    spillRimY: r4(RIM_VY * VOXEL_SIZE),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'compass_fountain_main_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: 0, y: r4(RIM_VY * VOXEL_SIZE), z: 0 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: r4(43 * VOXEL_SIZE),
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: 'compass_fountain_catch_bowl',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 9.1,
+    spillRimY: r4(50 * VOXEL_SIZE),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'compass_fountain_catch_bowl_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: 0, y: r4(50 * VOXEL_SIZE), z: 0 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: r4(14 * VOXEL_SIZE),
+      }),
+    ]),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'compass_fountain_spout_east',
+    kind: 'water',
+    containerId: 'compass_fountain_catch_bowl',
+    localPos: Object.freeze({
+      x: r4(14.5 * VOXEL_SIZE),
+      y: r4((SPOUT_VY - 1) * VOXEL_SIZE),
+      z: 0,
+    }),
+    normal: Object.freeze({ x: 0.7071, y: -0.7071, z: 0 }),
+    radiusM: r4(1.5 * VOXEL_SIZE),
+    flowRateLs: 0.45,
+  }),
+  Object.freeze({
+    id: 'compass_fountain_spout_west',
+    kind: 'water',
+    containerId: 'compass_fountain_catch_bowl',
+    localPos: Object.freeze({
+      x: r4(-14.5 * VOXEL_SIZE),
+      y: r4((SPOUT_VY - 1) * VOXEL_SIZE),
+      z: 0,
+    }),
+    normal: Object.freeze({ x: -0.7071, y: -0.7071, z: 0 }),
+    radiusM: r4(1.5 * VOXEL_SIZE),
+    flowRateLs: 0.45,
+  }),
+  Object.freeze({
+    id: 'compass_fountain_spout_south',
+    kind: 'water',
+    containerId: 'compass_fountain_catch_bowl',
+    localPos: Object.freeze({
+      x: 0,
+      y: r4((SPOUT_VY - 1) * VOXEL_SIZE),
+      z: r4(14.5 * VOXEL_SIZE),
+    }),
+    normal: Object.freeze({ x: 0, y: -0.7071, z: 0.7071 }),
+    radiusM: r4(1.5 * VOXEL_SIZE),
+    flowRateLs: 0.45,
+  }),
+  Object.freeze({
+    id: 'compass_fountain_spout_north',
+    kind: 'water',
+    containerId: 'compass_fountain_catch_bowl',
+    localPos: Object.freeze({
+      x: 0,
+      y: r4((SPOUT_VY - 1) * VOXEL_SIZE),
+      z: r4(-14.5 * VOXEL_SIZE),
+    }),
+    normal: Object.freeze({ x: 0, y: -0.7071, z: -0.7071 }),
+    radiusM: r4(1.5 * VOXEL_SIZE),
+    flowRateLs: 0.45,
+  }),
+]);
+
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   waterCavities: Object.freeze([WATER_BASIN]),
+  fluidContainers,
+  fluidSources,
 });
 
 export const spec = Object.freeze({
@@ -100,6 +193,8 @@ export const spec = Object.freeze({
   grade: 0,
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
   waterBasin: WATER_BASIN,
+  fluidContainers,
+  fluidSources,
   tags: Object.freeze([
     'plaza',
     'fountain',
@@ -431,58 +526,11 @@ export function build(ctx = {}) {
   //    with ZERO baked static water voxels!
   fillRing(g, CX, CZ, FLOOR_VY + 1, RIM_VY - 1, 17, 42.2, 0);
 
-  const bounds = measureOccupiedBounds(g);
-  const cx = (bounds.minVX + bounds.maxVX + 1) * 0.5;
-  const cz = (bounds.minVZ + bounds.maxVZ + 1) * 0.5;
-  const local = (x, y, z) => [
-    r4((x - cx) * VOXEL_SIZE),
-    r4((y - bounds.minVY) * VOXEL_SIZE),
-    r4((z - cz) * VOXEL_SIZE),
-  ];
-
-  // Runtime waterFeatures: 1 main circular basin surface + 4 cardinal spout jets
-  const jetHeight = r4((SPOUT_VY - WATER_VY) * VOXEL_SIZE);
-  const jetMidY = (SPOUT_VY + WATER_VY) * 0.5;
-  const waterFeatures = [
-    {
-      kind: 'surface',
-      position: local(CX, WATER_VY, CZ),
-      size: [r4(84 * VOXEL_SIZE), r4(84 * VOXEL_SIZE)],
-      rotation: [0, 0, 0],
-      tint: 0x3b8ea5,
-    },
-    {
-      kind: 'jet',
-      position: local(CX + 15.5, jetMidY, CZ),
-      size: [r4(3.2 * VOXEL_SIZE), jetHeight],
-      rotation: [0, 0, r4(-0.18)],
-      tint: 0x5ab8cf,
-    },
-    {
-      kind: 'jet',
-      position: local(CX - 15.5, jetMidY, CZ),
-      size: [r4(3.2 * VOXEL_SIZE), jetHeight],
-      rotation: [0, 0, r4(0.18)],
-      tint: 0x5ab8cf,
-    },
-    {
-      kind: 'jet',
-      position: local(CX, jetMidY, CZ + 15.5),
-      size: [r4(3.2 * VOXEL_SIZE), jetHeight],
-      rotation: [r4(0.18), 0, 0],
-      tint: 0x5ab8cf,
-    },
-    {
-      kind: 'jet',
-      position: local(CX, jetMidY, CZ - 15.5),
-      size: [r4(3.2 * VOXEL_SIZE), jetHeight],
-      rotation: [r4(-0.18), 0, 0],
-      tint: 0x5ab8cf,
-    },
-  ];
+  measureOccupiedBounds(g);
 
   const handle = finish(entryId, g, ctx, {
-    waterFeatures,
+    fluidContainers,
+    fluidSources,
     kineticParts: [],
     groundOffsetY: 0,
   });
@@ -490,6 +538,8 @@ export function build(ctx = {}) {
   handle.spec = spec;
   handle.facadePlan = facadePlan;
   handle.interiorMeta = interiorMeta;
+  handle.fluidContainers = fluidContainers;
+  handle.fluidSources = fluidSources;
   handle.kineticParts = [];
   handle.groundOffsetY = 0;
 
@@ -501,5 +551,7 @@ export default Object.freeze({
   facadePlan,
   interiorMeta,
   spec,
+  fluidContainers,
+  fluidSources,
   build,
 });

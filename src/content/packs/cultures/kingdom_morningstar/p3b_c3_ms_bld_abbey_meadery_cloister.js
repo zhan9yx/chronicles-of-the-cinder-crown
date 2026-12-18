@@ -7,7 +7,7 @@
  *
  * Variant B In-Place 0.0625m Fine-Carving Guarantees:
  *  1. Preserves original silhouette, 2-story layout, clear portals, color palette,
- *     all named exports, `kineticParts`, `atomicSpec`, `furnishingMeta`, `waterLayout`,
+ *     all named exports, `kineticParts`, `atomicSpec`, `furnishingMeta`, `fluidContainers`,
  *     `glassPanes`, and `clothParts` within <= 8% metric bounds tolerance.
  *  2. Upgraded to `VS = 0.0625` (1.6x voxel resolution) with `paint(kind, baseHex)`
  *     surface grain across all masonry, slate, timber, metal, copper, and herb planes,
@@ -19,7 +19,6 @@
  *     and separable movable child submesh `abbey_honeycomb_sign`.
  */
 
-import { Vector3, Quaternion } from 'three';
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
@@ -110,26 +109,26 @@ const CISTERN_MAX_X = toLocalX(CISTERN.x1 - 3);
 const CISTERN_MIN_Z = toLocalZ(CISTERN.z0 + 3);
 const CISTERN_MAX_Z = toLocalZ(CISTERN.z1 - 3);
 
-// Canonical 3D waterLayout v2 for the central dry-carved cloister cistern
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'abbey_meadery_cistern_pool',
-      outlineXZ: Object.freeze([
-        Object.freeze([CISTERN_MIN_X, CISTERN_MIN_Z]),
-        Object.freeze([CISTERN_MAX_X, CISTERN_MIN_Z]),
-        Object.freeze([CISTERN_MAX_X, CISTERN_MAX_Z]),
-        Object.freeze([CISTERN_MIN_X, CISTERN_MAX_Z]),
-      ]),
-      bottomY: toLocalY(CISTERN.floorY + 1),
-      levelY: toLocalY(CISTERN.rimY - 2),
-      rimY: toLocalY(CISTERN.rimY),
-      waveM: 0.012,
-    }),
-  ]),
-  flows: Object.freeze([]),
-});
+// Pure-data dry fluid container spec for the central dry-carved cloister cistern
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'abbey_meadery_cistern',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 789,
+    spillRimY: toLocalY(CISTERN.rimY),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'abbey_meadery_cistern_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: toLocalX(MID_X), y: toLocalY(CISTERN.rimY), z: toLocalZ(118.5) }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.62,
+      }),
+    ]),
+  }),
+]);
 
 const CENTRAL_CISTERN_BASIN = Object.freeze({
   id: 'abbey_meadery_cistern_basin',
@@ -200,7 +199,7 @@ export const interiorMeta = Object.freeze({
     heightCells: DOOR_H,
   }),
   waterBasins: Object.freeze([CENTRAL_CISTERN_BASIN]),
-  waterLayout,
+  fluidContainers,
   facilities: FACILITIES,
   rooms: Object.freeze([
     Object.freeze({
@@ -217,7 +216,7 @@ export const interiorMeta = Object.freeze({
       }),
       features: Object.freeze([
         '东西白石尖券回廊与陈酿橡木蜜酒桶阵',
-        '中央干雕八角石砌洗瓶池（3D waterLayout v2）',
+        '中央干雕八角石砌洗瓶池（干式流体容器）',
         '四隅修院药草与青苔花坛',
       ]),
     }),
@@ -276,13 +275,13 @@ export const spec = Object.freeze({
   doorClearWidthM: +(DOOR_W * VS).toFixed(4),
   doorClearHeightM: +(DOOR_H * VS).toFixed(4),
   waterBasin: CENTRAL_CISTERN_BASIN,
-  waterLayout,
+  fluidContainers,
   facilities: FACILITIES,
   tags: Object.freeze([
     'kingdom_morningstar',
     'abbey_meadery',
     'cloister_compound',
-    'water_layout_v2',
+    'dry_fluid_container',
     'night_glow',
     'p3b_rework',
   ]),
@@ -611,14 +610,19 @@ function buildVoxelGrid() {
   clampBox(g, CISTERN.x0, GRADE + 2, CISTERN.z0, CISTERN.x1, CISTERN.rimY, CISTERN.z1, limeLightMat);
   // Moulded projecting stone coping lip around cistern rim
   clampBox(g, CISTERN.x0 - 1, CISTERN.rimY - 1, CISTERN.z0 - 1, CISTERN.x1 + 1, CISTERN.rimY, CISTERN.z1 + 1, limeWarmMat);
-  // Chamfer outer corners to form crisp octagonal silhouette
-  g.clearBox(CISTERN.x0 - 1, GRADE + 3, CISTERN.z0 - 1, CISTERN.x0 + 3, CISTERN.rimY + 1, CISTERN.z0 + 3);
-  g.clearBox(CISTERN.x1 - 3, GRADE + 3, CISTERN.z0 - 1, CISTERN.x1 + 1, CISTERN.rimY + 1, CISTERN.z0 + 3);
-  g.clearBox(CISTERN.x0 - 1, GRADE + 3, CISTERN.z1 - 3, CISTERN.x0 + 3, CISTERN.rimY + 1, CISTERN.z1 + 1);
-  g.clearBox(CISTERN.x1 - 3, GRADE + 3, CISTERN.z1 - 3, CISTERN.x1 + 1, CISTERN.rimY + 1, CISTERN.z1 + 1);
+  // Chamfer outer corners cleanly without breaching interior cavity walls
+  g.clearBox(CISTERN.x0 - 1, GRADE + 3, CISTERN.z0 - 1, CISTERN.x0 + 2, CISTERN.rimY + 1, CISTERN.z0 + 2);
+  g.clearBox(CISTERN.x1 - 2, GRADE + 3, CISTERN.z0 - 1, CISTERN.x1 + 1, CISTERN.rimY + 1, CISTERN.z0 + 2);
+  g.clearBox(CISTERN.x0 - 1, GRADE + 3, CISTERN.z1 - 2, CISTERN.x0 + 2, CISTERN.rimY + 1, CISTERN.z1 + 1);
+  g.clearBox(CISTERN.x1 - 2, GRADE + 3, CISTERN.z1 - 2, CISTERN.x1 + 1, CISTERN.rimY + 1, CISTERN.z1 + 1);
   // Carve dry interior cistern cavity cleanly (floor at floorY = 5, zero baked water)
   g.clearBox(CISTERN.x0 + 3, CISTERN.floorY + 1, CISTERN.z0 + 3, CISTERN.x1 - 3, CISTERN.rimY + 2, CISTERN.z1 - 3);
   clampBox(g, CISTERN.x0 + 3, CISTERN.floorY, CISTERN.z0 + 3, CISTERN.x1 - 3, CISTERN.floorY, CISTERN.z1 - 3, plinthMat);
+  // Seal all 4 interior octagonal corner bevels for a fully watertight stone shell
+  clampBox(g, CISTERN.x0 + 3, CISTERN.floorY, CISTERN.z0 + 3, CISTERN.x0 + 4, CISTERN.rimY, CISTERN.z0 + 4, limeLightMat);
+  clampBox(g, CISTERN.x1 - 4, CISTERN.floorY, CISTERN.z0 + 3, CISTERN.x1 - 3, CISTERN.rimY, CISTERN.z0 + 4, limeLightMat);
+  clampBox(g, CISTERN.x0 + 3, CISTERN.floorY, CISTERN.z1 - 4, CISTERN.x0 + 4, CISTERN.rimY, CISTERN.z1 - 3, limeLightMat);
+  clampBox(g, CISTERN.x1 - 4, CISTERN.floorY, CISTERN.z1 - 4, CISTERN.x1 - 3, CISTERN.rimY, CISTERN.z1 - 3, limeLightMat);
 
   // =========================================================================
   // 2. TWO-STORY NORTH ABBEY MEADERY NAVE (x = A..B, z = C..NAVE_S)
@@ -989,6 +993,10 @@ function buildVoxelGrid() {
   g.clearBox(MID_X - 16, GRADE + 3, NAVE_S - 5, MID_X + 16, GRADE + 3 + DOOR_H - 1, NAVE_S + 5);
   g.clearBox(148, GRADE + 16, 25, 152, FLUE_TOP + 3, 29);
   g.clearBox(CISTERN.x0 + 3, CISTERN.floorY + 1, CISTERN.z0 + 3, CISTERN.x1 - 3, CISTERN.rimY + 2, CISTERN.z1 - 3);
+  clampBox(g, CISTERN.x0 + 3, CISTERN.floorY, CISTERN.z0 + 3, CISTERN.x0 + 4, CISTERN.rimY, CISTERN.z0 + 4, limeLightMat);
+  clampBox(g, CISTERN.x1 - 4, CISTERN.floorY, CISTERN.z0 + 3, CISTERN.x1 - 3, CISTERN.rimY, CISTERN.z0 + 4, limeLightMat);
+  clampBox(g, CISTERN.x0 + 3, CISTERN.floorY, CISTERN.z1 - 4, CISTERN.x0 + 4, CISTERN.rimY, CISTERN.z1 - 3, limeLightMat);
+  clampBox(g, CISTERN.x1 - 4, CISTERN.floorY, CISTERN.z1 - 4, CISTERN.x1 - 3, CISTERN.rimY, CISTERN.z1 - 3, limeLightMat);
 
   return g;
 }
@@ -1088,7 +1096,7 @@ export function build(id = entryId, ctx = {}) {
     glassPanes,
     clothParts,
     kineticParts,
-    waterLayout,
+    fluidContainers,
   });
 
   // Build & attach the real separable `abbey_honeycomb_sign` child mesh with real buffers
@@ -1112,9 +1120,9 @@ export function build(id = entryId, ctx = {}) {
     isGroup: true,
     type: 'Group',
     name: SIGN_NODE,
-    position: new Vector3(0, 0, 0),
-    quaternion: new Quaternion(0, 0, 0, 1),
-    scale: new Vector3(1, 1, 1),
+    position: { x: 0, y: 0, z: 0 },
+    quaternion: { x: 0, y: 0, z: 0, w: 1 },
+    scale: { x: 1, y: 1, z: 1 },
     buffers: signHandle.object3D?.buffers ?? [],
     children: [],
     userData: {
@@ -1152,6 +1160,6 @@ export function build(id = entryId, ctx = {}) {
   handle.furnishingMeta = furnishingMeta;
   handle.kineticParts = kineticParts;
   handle.atomicSpec = atomicSpec;
-  handle.waterLayout = waterLayout;
+  handle.fluidContainers = fluidContainers;
   return handle;
 }

@@ -5,14 +5,13 @@
  * (Ironvein Waterwheel Bellows Furnace Arch Complex).
  *
  * In-place 6.25cm upgrade preserving 100% of original silhouette, twin dry-carved
- * waterwheel raceways (`waterLayout` v2), 2-story through-carriageway & bellows
+ * waterwheel raceways (`fluidContainers`, `fluidSources`, `hydroRotors`), 2-story through-carriageway & bellows
  * gallery, continuous interior staircase, twin hollow-flue blast-furnace chimneys,
  * rooftop copper fire cauldron, 3 separable kinetic submeshes (`west_bellows_waterwheel`,
  * `east_bellows_waterwheel`, `furnace_sluice_gate`), 14 `glassPanes`, 4 `clothParts`,
  * and all top-level static exports.
  */
 
-import { Vector3, Quaternion, Euler } from 'three';
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
@@ -124,7 +123,7 @@ function lowFreqWeather(baseFn, dampH = 26) {
 }
 
 // =============================================================================
-// TOP-LEVEL STATIC EXPORTS (readAtomicSpec & readWaterLayout without build())
+// TOP-LEVEL STATIC EXPORTS (readAtomicSpec & dry hydraulic metadata without build())
 // =============================================================================
 
 export const facadePlan = Object.freeze({
@@ -137,55 +136,112 @@ export const facadePlan = Object.freeze({
   plate: EAVES,
 });
 
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'west_waterwheel_raceway',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(WEST_CANAL.x0), toLocalZ(WEST_CANAL.z0)]),
-        Object.freeze([toLocalX(WEST_CANAL.x1 + 1), toLocalZ(WEST_CANAL.z0)]),
-        Object.freeze([toLocalX(WEST_CANAL.x1 + 1), toLocalZ(WEST_CANAL.z1 + 1)]),
-        Object.freeze([toLocalX(WEST_CANAL.x0), toLocalZ(WEST_CANAL.z1 + 1)]),
-      ]),
-      bottomY: toLocalY(CANAL_FLOOR + 1),
-      levelY: 0.45,
-      rimY: toLocalY(FLOOR1),
-      waveM: 0.03,
-    }),
-    Object.freeze({
-      id: 'east_waterwheel_raceway',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(EAST_CANAL.x0), toLocalZ(EAST_CANAL.z0)]),
-        Object.freeze([toLocalX(EAST_CANAL.x1 + 1), toLocalZ(EAST_CANAL.z0)]),
-        Object.freeze([toLocalX(EAST_CANAL.x1 + 1), toLocalZ(EAST_CANAL.z1 + 1)]),
-        Object.freeze([toLocalX(EAST_CANAL.x0), toLocalZ(EAST_CANAL.z1 + 1)]),
-      ]),
-      bottomY: toLocalY(CANAL_FLOOR + 1),
-      levelY: 0.45,
-      rimY: toLocalY(FLOOR1),
-      waveM: 0.03,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'west_headrace_chute_pour',
-      kind: 'pour',
-      source: Object.freeze([toLocalX(WEST_WHEEL_X), 1.6, toLocalZ(sc(10))]),
-      receiver: 'west_waterwheel_raceway',
-      landingXZ: Object.freeze([toLocalX(WEST_WHEEL_X), toLocalZ(sc(18))]),
-      widthM: 0.8,
-    }),
-    Object.freeze({
-      id: 'east_headrace_chute_pour',
-      kind: 'pour',
-      source: Object.freeze([toLocalX(EAST_WHEEL_X), 1.6, toLocalZ(sc(10))]),
-      receiver: 'east_waterwheel_raceway',
-      landingXZ: Object.freeze([toLocalX(EAST_WHEEL_X), toLocalZ(sc(18))]),
-      widthM: 0.8,
-    }),
-  ]),
-});
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'fc_west_waterwheel_raceway',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 10450,
+    spillRimY: toLocalY(FLOOR1),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'port_west_raceway_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: toLocalX(WEST_WHEEL_X), y: toLocalY(FLOOR1), z: toLocalZ(sc(14)) }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.65,
+      }),
+      Object.freeze({
+        id: 'port_west_raceway_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: toLocalX(WEST_WHEEL_X), y: toLocalY(FLOOR1), z: toLocalZ(MID_Z) }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.875,
+      }),
+      Object.freeze({
+        id: 'port_west_raceway_outlet',
+        kind: 'outlet',
+        localPos: Object.freeze({ x: toLocalX(WEST_WHEEL_X), y: toLocalY(CANAL_FLOOR + 2), z: toLocalZ(WEST_CANAL.z1) }),
+        normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+        radiusM: 0.35,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: 'fc_east_waterwheel_raceway',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 10450,
+    spillRimY: toLocalY(FLOOR1),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'port_east_raceway_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: toLocalX(EAST_WHEEL_X), y: toLocalY(FLOOR1), z: toLocalZ(sc(14)) }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.65,
+      }),
+      Object.freeze({
+        id: 'port_east_raceway_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: toLocalX(EAST_WHEEL_X), y: toLocalY(FLOOR1), z: toLocalZ(MID_Z) }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.875,
+      }),
+      Object.freeze({
+        id: 'port_east_raceway_outlet',
+        kind: 'outlet',
+        localPos: Object.freeze({ x: toLocalX(EAST_WHEEL_X), y: toLocalY(CANAL_FLOOR + 2), z: toLocalZ(EAST_CANAL.z1) }),
+        normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+        radiusM: 0.35,
+      }),
+    ]),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'fs_west_headrace_chute',
+    kind: 'headrace_chute',
+    targetContainerId: 'fc_west_waterwheel_raceway',
+    localPos: Object.freeze({ x: toLocalX(WEST_WHEEL_X), y: 1.6, z: toLocalZ(sc(10)) }),
+    direction: Object.freeze({ x: 0, y: -0.35, z: 0.9367 }),
+    flowRateLs: 18.0,
+    allowedKinds: Object.freeze(['water']),
+  }),
+  Object.freeze({
+    id: 'fs_east_headrace_chute',
+    kind: 'headrace_chute',
+    targetContainerId: 'fc_east_waterwheel_raceway',
+    localPos: Object.freeze({ x: toLocalX(EAST_WHEEL_X), y: 1.6, z: toLocalZ(sc(10)) }),
+    direction: Object.freeze({ x: 0, y: -0.35, z: 0.9367 }),
+    flowRateLs: 18.0,
+    allowedKinds: Object.freeze(['water']),
+  }),
+]);
+
+export const hydroRotors = Object.freeze([
+  Object.freeze({
+    id: 'hr_west_bellows_waterwheel',
+    node: WEST_WHEEL_NODE,
+    containerId: 'fc_west_waterwheel_raceway',
+    pivot: Object.freeze({ x: toLocalX(WEST_WHEEL_X), y: toLocalY(WHEEL_Y), z: toLocalZ(MID_Z) }),
+    axis: Object.freeze({ x: 1, y: 0, z: 0 }),
+    bladeRadiusM: +(sc(14) * VS).toFixed(4),
+    bucketCount: 12,
+  }),
+  Object.freeze({
+    id: 'hr_east_bellows_waterwheel',
+    node: EAST_WHEEL_NODE,
+    containerId: 'fc_east_waterwheel_raceway',
+    pivot: Object.freeze({ x: toLocalX(EAST_WHEEL_X), y: toLocalY(WHEEL_Y), z: toLocalZ(MID_Z) }),
+    axis: Object.freeze({ x: 1, y: 0, z: 0 }),
+    bladeRadiusM: +(sc(14) * VS).toFixed(4),
+    bucketCount: 12,
+  }),
+]);
 
 export const spec = Object.freeze({
   id: entryId,
@@ -207,7 +263,9 @@ export const spec = Object.freeze({
   minY: 0,
   doorW: 3.2,
   doorH: 3.0,
-  waterLayout,
+  fluidContainers,
+  fluidSources,
+  hydroRotors,
 });
 
 export const interiorMeta = Object.freeze({
@@ -294,6 +352,9 @@ export const interiorMeta = Object.freeze({
     ]),
   }),
   furnitureZones: Object.freeze([]),
+  fluidContainers,
+  fluidSources,
+  hydroRotors,
 });
 
 export const kineticParts = Object.freeze([
@@ -888,11 +949,11 @@ function attachKineticChild(handle, nodeName, subGrid, worldPos, pivotLocal, lod
     isBone: true,
     type: 'Group',
     name: nodeName,
-    position: new Vector3(px, py, pz),
+    position: { x: px, y: py, z: pz },
     pivot: Object.freeze([...pivotLocal]),
-    rotation: new Euler(0, 0, 0),
-    quaternion: new Quaternion(0, 0, 0, 1),
-    scale: new Vector3(1, 1, 1),
+    rotation: { x: 0, y: 0, z: 0 },
+    quaternion: { x: 0, y: 0, z: 0, w: 1 },
+    scale: { x: 1, y: 1, z: 1 },
     buffers,
     children: [],
     userData: {
@@ -1004,7 +1065,9 @@ export function build(id = entryId, ctx = {}) {
     glassPanes,
     clothParts,
     kineticParts,
-    waterLayout,
+    fluidContainers,
+    fluidSources,
+    hydroRotors,
   });
 
   // Attach real separable movable child submeshes (local vertices, ZERO double offset)
@@ -1020,6 +1083,10 @@ export function build(id = entryId, ctx = {}) {
   const gateWorldPos = [lx(GATE_GX), ly(GATE_GY), lz(GATE_GZ)];
   const gatePivot = [lx(GATE_GX), ly(GATE_GY), lz(GATE_GZ)];
   attachKineticChild(handle, GATE_NODE, gateGrid, gateWorldPos, gatePivot, effectiveCtx.lodLevel);
+
+  handle.fluidContainers = fluidContainers;
+  handle.fluidSources = fluidSources;
+  handle.hydroRotors = hydroRotors;
 
   return handle;
 }

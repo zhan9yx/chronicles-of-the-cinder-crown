@@ -160,7 +160,7 @@ function buildWaterLayoutV2(cx, cz) {
   });
 }
 
-const WATER_LAYOUT_V2 = buildWaterLayoutV2(72.5, 54);
+
 
 export const spec = Object.freeze({
   id: entryId,
@@ -176,7 +176,6 @@ export const spec = Object.freeze({
   grade: GRADE,
   plate: PLATE,
   plan: Object.freeze([A, B, C, D]),
-  waterLayout: WATER_LAYOUT_V2,
   tags: Object.freeze([
     'building',
     'civic_landmark',
@@ -406,7 +405,39 @@ function makeScaledGrid(realGrid, scale, oldW, oldH, oldD, offX = 0) {
   };
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "greyharbor_drydock_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 39398,
+    spillRimY: 1.2,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "greyharbor_drydock_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -4.02,
+          y: 1.2,
+          z: -0.06,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 1.824,
+      }),
+    ]),
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const isHighDetail = lodLevel === 0;
   const OFF_X = 5;
@@ -836,7 +867,6 @@ export function build(id = entryId, ctx = {}) {
     groundOffsetY: 0,
     facadePlan,
     interiorMeta,
-    waterLayout: resolvedWaterLayout,
     glassPanes: Object.freeze(glassPanes),
     clothParts,
     kineticParts,
@@ -882,4 +912,15 @@ export function build(id = entryId, ctx = {}) {
   handle.furnishingMeta = furnishingMeta;
   handle.atomicSpec = atomicSpec;
   return handle;
+}
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
 }

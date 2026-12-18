@@ -10,8 +10,8 @@
  *      * Grounded bluestone lakeside terrace plinth (`bufMinY = 0`, `groundOffsetY = 0`) with
  *        four cardinal causeway approaches, openwork crescent-moon arches (`archRing`),
  *        stepped piers (`steppedPier`), leaf-scroll balustrades, and 3 recessed dry-laid
- *        moon-mirror water pools paired with strict v2 `waterLayout` (3 pools + 3 silver-spout
- *        `pour` flows, zero static water voxels).
+ *        moon-mirror reflecting basins paired with dry `fluidContainers` + `fluidSources`
+ *        (3 closed-shell basins + 3 silver-spout sources, zero static water voxels).
  *      * Walkable Floor 1 Moon-Viewing Court connected by a continuous 58-step smooth
  *        white-marble staircase (`levels_disconnected = false`) to Floor 2 Starlight Gallery
  *        and 24-slot moon-tea & incense archive chest.
@@ -263,6 +263,119 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'central_moon_mirror_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1225,
+    spillRimY: nToY(POOL_RIM_Y),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'central_moon_mirror_basin_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: nToX(MID), y: nToY(POOL_RIM_Y), z: nToZ(MID) }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.8125,
+      }),
+      Object.freeze({
+        id: 'central_lotus_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: nToX(MID), y: nToY(POOL_RIM_Y + sc(6)), z: nToZ(MID + 2) }),
+        normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+        radiusM: 0.08,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: 'west_lakeside_canal',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 2844,
+    spillRimY: nToY(POOL_RIM_Y),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'west_lakeside_canal_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({
+          x: nToX((WCANAL_X0 + WCANAL_X1) * 0.5),
+          y: nToY(POOL_RIM_Y),
+          z: nToZ((CANAL_Z0 + CANAL_Z1) * 0.5),
+        }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.4375,
+      }),
+      Object.freeze({
+        id: 'west_canal_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: nToX(sc(18)), y: nToY(POOL_RIM_Y + sc(4)), z: nToZ(CANAL_Z0 + 2) }),
+        normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+        radiusM: 0.08,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: 'east_lakeside_canal',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 2641,
+    spillRimY: nToY(POOL_RIM_Y),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'east_lakeside_canal_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({
+          x: nToX((ECANAL_X0 + ECANAL_X1) * 0.5),
+          y: nToY(POOL_RIM_Y),
+          z: nToZ((CANAL_Z0 + CANAL_Z1) * 0.5),
+        }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.4063,
+      }),
+      Object.freeze({
+        id: 'east_canal_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: nToX(sc(110)), y: nToY(POOL_RIM_Y + sc(4)), z: nToZ(CANAL_Z0 + 2) }),
+        normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+        radiusM: 0.08,
+      }),
+    ]),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'central_lotus_pour',
+    kind: 'water',
+    containerId: 'central_moon_mirror_basin',
+    localPos: Object.freeze({ x: nToX(MID), y: nToY(POOL_RIM_Y + sc(6)), z: nToZ(MID + 2) }),
+    direction: Object.freeze({ x: 0, y: -0.9, z: 0.4359 }),
+    flowRateLs: 1.5,
+    radiusM: 0.08,
+  }),
+  Object.freeze({
+    id: 'west_canal_pour',
+    kind: 'water',
+    containerId: 'west_lakeside_canal',
+    localPos: Object.freeze({ x: nToX(sc(18)), y: nToY(POOL_RIM_Y + sc(4)), z: nToZ(CANAL_Z0 + 2) }),
+    direction: Object.freeze({ x: 0, y: -0.85, z: 0.5268 }),
+    flowRateLs: 1.5,
+    radiusM: 0.08,
+  }),
+  Object.freeze({
+    id: 'east_canal_pour',
+    kind: 'water',
+    containerId: 'east_lakeside_canal',
+    localPos: Object.freeze({ x: nToX(sc(110)), y: nToY(POOL_RIM_Y + sc(4)), z: nToZ(CANAL_Z0 + 2) }),
+    direction: Object.freeze({ x: 0, y: -0.85, z: 0.5268 }),
+    flowRateLs: 1.5,
+    radiusM: 0.08,
+  }),
+]);
+
 export const spec = Object.freeze({
   id: entryId,
   shortName: 'silvermirror_moon_pavilion',
@@ -274,6 +387,8 @@ export const spec = Object.freeze({
   plan: Object.freeze([A, B, C, D_WALL]),
   minY: 0,
   levels: Object.freeze([0.1875, 3.8125]),
+  fluidContainers,
+  fluidSources,
 });
 
 export const interiorMeta = Object.freeze({
@@ -341,6 +456,8 @@ export const interiorMeta = Object.freeze({
       widthM: 1.1,
     }),
   ]),
+  fluidContainers,
+  fluidSources,
 });
 
 // ---- Helpers ----
@@ -645,7 +762,7 @@ export function build(id = entryId, ctx = {}) {
   const finTop = cupY1 + 1 + capH; // 182
   fillOctagon(g, MID, MID, finTop - 1, finTop, 5, 0, paleGold);
 
-  // 7. 3 Dry-Laid Moon-Mirror Reflecting Pools (Zero static water voxels -> strict v2 waterLayout)
+  // 7. 3 Dry-Laid Moon-Mirror Reflecting Basins (closed-shell dry fluidContainers, zero static water voxels)
   g.box(CPOOL_X0 - 3, 0, CPOOL_Z0 - 3, CPOOL_X1 + 3, POOL_RIM_Y, CPOOL_Z1 + 3, whiteMarble);
   g.clearBox(CPOOL_X0, POOL_FLOOR_Y, CPOOL_Z0, CPOOL_X1, POOL_RIM_Y + 3, CPOOL_Z1);
   // Central silver lotus fountain plinth rising out of the center of the moon-mirror basin
@@ -735,55 +852,6 @@ export function build(id = entryId, ctx = {}) {
     )
   );
 
-  // Strict v2 waterLayout (3 pools + 3 silver spout pour flows, zero extra fields)
-  const makePool = (pid, x0, x1, z0, z1) => Object.freeze({
-    id: pid,
-    outlineXZ: Object.freeze([
-      Object.freeze([toX(x0 + 0.5), toZ(z0 + 0.5)]),
-      Object.freeze([toX(x1 + 0.5), toZ(z0 + 0.5)]),
-      Object.freeze([toX(x1 + 0.5), toZ(z1 + 0.5)]),
-      Object.freeze([toX(x0 + 0.5), toZ(z1 + 0.5)]),
-    ]),
-    bottomY: toY(POOL_FLOOR_Y),
-    levelY: toY(POOL_LEVEL_Y),
-    rimY: toY(POOL_RIM_Y),
-    waveM: 0.02,
-  });
-  const waterLayout = Object.freeze({
-    version: 2,
-    pools: Object.freeze([
-      makePool('central_moon_mirror_basin', CPOOL_X0, CPOOL_X1, CPOOL_Z0, CPOOL_Z1),
-      makePool('west_lakeside_canal', WCANAL_X0, WCANAL_X1, CANAL_Z0, CANAL_Z1),
-      makePool('east_lakeside_canal', ECANAL_X0, ECANAL_X1, CANAL_Z0, CANAL_Z1),
-    ]),
-    flows: Object.freeze([
-      Object.freeze({
-        id: 'central_lotus_pour',
-        kind: 'pour',
-        source: Object.freeze([toX(MID), toY(POOL_RIM_Y + sc(6)), toZ(MID + 2)]),
-        receiver: 'central_moon_mirror_basin',
-        landingXZ: Object.freeze([toX(MID), toZ(MID + 5)]),
-        widthM: 0.16,
-      }),
-      Object.freeze({
-        id: 'west_canal_pour',
-        kind: 'pour',
-        source: Object.freeze([toX(sc(18)), toY(POOL_RIM_Y + sc(4)), toZ(CANAL_Z0 + 2)]),
-        receiver: 'west_lakeside_canal',
-        landingXZ: Object.freeze([toX(sc(18)), toZ(CANAL_Z0 + 5)]),
-        widthM: 0.16,
-      }),
-      Object.freeze({
-        id: 'east_canal_pour',
-        kind: 'pour',
-        source: Object.freeze([toX(sc(110)), toY(POOL_RIM_Y + sc(4)), toZ(CANAL_Z0 + 2)]),
-        receiver: 'east_lakeside_canal',
-        landingXZ: Object.freeze([toX(sc(110)), toZ(CANAL_Z0 + 5)]),
-        widthM: 0.16,
-      }),
-    ]),
-  });
-
   // 11. Build 3 Real Separable Kinetic Sub-Meshes (scaled S = 1.6)
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
@@ -833,7 +901,8 @@ export function build(id = entryId, ctx = {}) {
     atomicSpec,
     glassPanes,
     clothParts,
-    waterLayout,
+    fluidContainers,
+    fluidSources,
     kineticParts: resolvedKineticParts,
   });
 
@@ -873,5 +942,7 @@ export default Object.freeze({
   furnishingMeta,
   kineticParts,
   atomicSpec,
+  fluidContainers,
+  fluidSources,
   build,
 });

@@ -15,7 +15,7 @@
  *     `ArchitecturalRelief` sculpting (`wallFrame`, `steppedPier`, `archRing`), corbelled
  *     machicolation brackets, deep-recessed arrow-slit mullions, and stepped chimney coping.
  *  4. Preserves 100% of static exports, `kineticParts` nodes (`watchhouse_signal_lantern_arm`,
- *     `watchhouse_alarm_bell`, `watchhouse_ironthorn_vane`), `waterLayout`, `glassPanes`, and `clothParts`.
+ *     `watchhouse_alarm_bell`, `watchhouse_ironthorn_vane`), `fluidContainers`, `glassPanes`, and `clothParts`.
  */
 
 import {
@@ -85,24 +85,25 @@ export const facadePlan = Object.freeze({
   dimensionsVoxels: Object.freeze([W, H, D]),
 });
 
-const WATER_LAYOUT_V2 = Object.freeze({
-  version: 2,
-  basins: Object.freeze([
-    Object.freeze({
-      id: 'ironthorn_watchhouse_quench_cistern',
-      kind: 'fortified_fire_quench_cistern',
-      dryCarved: true,
-      floorY: toLocalY(sc(4)),
-      rimY: toLocalY(sc(10)),
-      waterLevelY: toLocalY(sc(8)),
-      boundsMeters: Object.freeze({
-        min: Object.freeze({ x: toLocalX(sc(116)), y: toLocalY(sc(4)), z: toLocalZ(sc(74)) }),
-        max: Object.freeze({ x: toLocalX(sc(132)), y: toLocalY(sc(10)), z: toLocalZ(sc(94)) }),
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'ironthorn_watchhouse_quench_cistern',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 965,
+    spillRimY: toLocalY(sc(10)),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'ironthorn_watchhouse_quench_cistern_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: toLocalX((sc(116) + sc(130)) * 0.5), y: toLocalY(sc(10)), z: toLocalZ((sc(74) + sc(94)) * 0.5) }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.59,
       }),
-    }),
-  ]),
-  channels: Object.freeze([]),
-});
+    ]),
+  }),
+]);
 
 const FACILITIES = Object.freeze({
   hearths: Object.freeze([
@@ -142,7 +143,7 @@ export const spec = Object.freeze({
   primaryWallHeightM: +(MERLON_TOP * VS).toFixed(4),
   doorClearWidthM: +(sc(25) * VS).toFixed(4),
   doorClearHeightM: +(sc(30) * VS).toFixed(4),
-  waterLayout: WATER_LAYOUT_V2,
+  fluidContainers,
   facilities: FACILITIES,
   tags: Object.freeze([
     'culture_marches_ironthorn',
@@ -254,7 +255,7 @@ export const interiorMeta = Object.freeze({
       treadM: +(2 * VS).toFixed(4),
     }),
   ]),
-  waterLayout: WATER_LAYOUT_V2,
+  fluidContainers,
   facilities: FACILITIES,
 });
 
@@ -872,6 +873,7 @@ export function build(id = entryId, ctx = {}) {
     glassPanes: Object.freeze(glassPanes),
     clothParts: buildClothParts(),
     kineticParts,
+    fluidContainers,
   });
 
   alignBuffersGroundZero(handle);
@@ -884,6 +886,7 @@ export function build(id = entryId, ctx = {}) {
   handle.atomicSpec = atomicSpec;
   handle.furnishingMeta = furnishingMeta;
   handle.kineticParts = kineticParts;
+  handle.fluidContainers = fluidContainers;
   handle.groundOffsetY = 0;
 
   return handle;

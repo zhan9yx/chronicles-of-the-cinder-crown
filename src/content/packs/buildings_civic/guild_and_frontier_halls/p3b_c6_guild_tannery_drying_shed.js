@@ -63,38 +63,7 @@ const STORY1_H = +((FLOOR2_TOP - FLOOR1_TOP) * VS).toFixed(4);
 const STORY2_H = +((PLATE - FLOOR2_TOP) * VS).toFixed(4);
 
 // 3D waterLayout v2: Twin dry-carved recessed stone tanning vats under East timber shed
-export const WATER_LAYOUT_V2 = Object.freeze({
-  version: 2,
-  bakedWaterVoxels: false,
-  basins: Object.freeze([
-    Object.freeze({
-      id: 'east_lime_soaking_vat',
-      shape: 'rect',
-      minX: toX(168),
-      maxX: toX(183),
-      minZ: toZ(40),
-      maxZ: toZ(68),
-      floorY: toY(4),
-      rimY: toY(14),
-      surfaceY: toY(12.2),
-      inlet: Object.freeze({ x: toX(175), y: toY(12.2), z: toZ(40) }),
-      outlet: Object.freeze({ x: toX(175), y: toY(12.2), z: toZ(68) }),
-    }),
-    Object.freeze({
-      id: 'east_bark_tannin_vat',
-      shape: 'rect',
-      minX: toX(168),
-      maxX: toX(183),
-      minZ: toZ(86),
-      maxZ: toZ(114),
-      floorY: toY(4),
-      rimY: toY(14),
-      surfaceY: toY(12.2),
-      inlet: Object.freeze({ x: toX(175), y: toY(12.2), z: toZ(86) }),
-      outlet: Object.freeze({ x: toX(175), y: toY(12.2), z: toZ(114) }),
-    }),
-  ]),
-});
+
 
 export const facadePlan = Object.freeze({
   a: PLAN_A,
@@ -120,7 +89,6 @@ export const spec = Object.freeze({
   minY: 0,
   doorW: +(29 * VS).toFixed(4),
   doorH: +(37 * VS).toFixed(4),
-  waterLayout: WATER_LAYOUT_V2,
 });
 
 export const interiorMeta = Object.freeze({
@@ -916,7 +884,82 @@ function buildClothParts() {
   ]);
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'east_lime_soaking_vat',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: +((toX(183) - toX(168)) * (toZ(68) - toZ(40)) * (toY(14) - toY(4)) * 1000).toFixed(2),
+    spillRimY: toY(14),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'east_lime_soaking_vat_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({
+          x: +((toX(168) + toX(183)) * 0.5).toFixed(4),
+          y: toY(14),
+          z: +((toZ(40) + toZ(68)) * 0.5).toFixed(4),
+        }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: +(Math.min(toX(183) - toX(168), toZ(68) - toZ(40)) * 0.5).toFixed(4),
+      }),
+      Object.freeze({
+        id: 'east_lime_soaking_vat_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: toX(175), y: toY(12.2), z: toZ(40) }),
+        normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+        radiusM: 0.08,
+      }),
+      Object.freeze({
+        id: 'east_lime_soaking_vat_outlet',
+        kind: 'outlet',
+        localPos: Object.freeze({ x: toX(175), y: toY(12.2), z: toZ(68) }),
+        normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+        radiusM: 0.08,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: 'east_bark_tannin_vat',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: +((toX(183) - toX(168)) * (toZ(114) - toZ(86)) * (toY(14) - toY(4)) * 1000).toFixed(2),
+    spillRimY: toY(14),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'east_bark_tannin_vat_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({
+          x: +((toX(168) + toX(183)) * 0.5).toFixed(4),
+          y: toY(14),
+          z: +((toZ(86) + toZ(114)) * 0.5).toFixed(4),
+        }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: +(Math.min(toX(183) - toX(168), toZ(114) - toZ(86)) * 0.5).toFixed(4),
+      }),
+      Object.freeze({
+        id: 'east_bark_tannin_vat_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: toX(175), y: toY(12.2), z: toZ(86) }),
+        normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+        radiusM: 0.08,
+      }),
+      Object.freeze({
+        id: 'east_bark_tannin_vat_outlet',
+        kind: 'outlet',
+        localPos: Object.freeze({ x: toX(175), y: toY(12.2), z: toZ(114) }),
+        normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+        radiusM: 0.08,
+      }),
+    ]),
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   let assetId = id;
   let buildCtx = ctx;
   if (id && typeof id === 'object') {
@@ -945,7 +988,6 @@ export function build(id = entryId, ctx = {}) {
     glassPanes: buildGlassPanes(),
     clothParts: buildClothParts(),
     kineticParts,
-    waterLayout: WATER_LAYOUT_V2,
   });
 
   if (handle.object3D && Array.isArray(handle.object3D.buffers)) {
@@ -974,7 +1016,6 @@ export function build(id = entryId, ctx = {}) {
   handle.atomicSpec = atomicSpec;
   handle.furnishingMeta = furnishingMeta;
   handle.kineticParts = kineticParts;
-  handle.waterLayout = WATER_LAYOUT_V2;
   handle.paletteAccentHex = shadeColorHex(PAL.leatherTan, 1.0);
 
   return handle;
@@ -988,6 +1029,16 @@ export default {
   furnishingMeta,
   atomicSpec,
   kineticParts,
-  WATER_LAYOUT_V2,
   build,
 };
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

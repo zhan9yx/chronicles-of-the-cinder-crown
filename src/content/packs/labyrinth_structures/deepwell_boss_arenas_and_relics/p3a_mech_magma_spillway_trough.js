@@ -110,57 +110,7 @@ const EAST_SPLASH_BASIN = Object.freeze({
   liveShaderWater: true,
 });
 
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'magma_conduit_pool',
-      outlineXZ: Object.freeze([
-        Object.freeze([-1.84, -0.56]),
-        Object.freeze([2.04, -0.56]),
-        Object.freeze([2.04, 0.56]),
-        Object.freeze([-1.84, 0.56]),
-      ]),
-      bottomY: r4(CONDUIT_FLOOR_VY * VOXEL_SIZE),
-      levelY: r4(CONDUIT_WATER_VY * VOXEL_SIZE),
-      rimY: r4(CONDUIT_RIM_VY * VOXEL_SIZE),
-      waveM: CONDUIT_WAVE_M,
-    }),
-    Object.freeze({
-      id: 'east_splash_pool',
-      outlineXZ: Object.freeze([
-        Object.freeze([2.28, -0.56]),
-        Object.freeze([2.6, -0.56]),
-        Object.freeze([2.6, 0.56]),
-        Object.freeze([2.28, 0.56]),
-      ]),
-      bottomY: r4(SPLASH_FLOOR_VY * VOXEL_SIZE),
-      levelY: r4(SPLASH_WATER_VY * VOXEL_SIZE),
-      rimY: r4(SPLASH_RIM_VY * VOXEL_SIZE),
-      waveM: SPLASH_WAVE_M,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'west_intake_cascade',
-      kind: 'cascade',
-      source: Object.freeze([-1.92, r4(INTAKE_SILL_VY * VOXEL_SIZE), 0]),
-      receiver: 'magma_conduit_pool',
-      landingXZ: Object.freeze([-1.56, 0]),
-      widthM: 0.96,
-      spanXZ: Object.freeze([0, 1]),
-    }),
-    Object.freeze({
-      id: 'east_discharge_cascade',
-      kind: 'cascade',
-      source: Object.freeze([2.2, r4(OUTLET_LIP_VY * VOXEL_SIZE), 0]),
-      receiver: 'east_splash_pool',
-      landingXZ: Object.freeze([2.44, 0]),
-      widthM: 0.92,
-      spanXZ: Object.freeze([0, 1]),
-    }),
-  ]),
-});
+
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
@@ -231,7 +181,114 @@ function coarsePaint(kind, base, block = 4) {
     fn(Math.floor(x / block) * block, Math.floor(y / block) * block, Math.floor(z / block) * block);
 }
 
-export function build(idOrCtx = {}, maybeCtx) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "magma_conduit_pool",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 4346,
+    spillRimY: 1.44,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "magma_conduit_pool_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0.1,
+          y: 1.44,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.448,
+      }),
+      Object.freeze({
+        id: "magma_conduit_pool_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 0.1,
+          y: 1.59,
+          z: -0.41,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "east_splash_pool",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 186,
+    spillRimY: 0.8,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "east_splash_pool_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 2.44,
+          y: 0.8,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+      Object.freeze({
+        id: "east_splash_pool_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 2.44,
+          y: 0.95,
+          z: -0.41,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "magma_conduit_pool_source",
+    kind: "channel_inlet",
+    flowRateLs: 18,
+    localPos: Object.freeze({
+      x: 0.1,
+      y: 1.69,
+      z: 0,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   const ctx = typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : (maybeCtx || {});
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
   const step = lod >= 1 ? 2 : 1;
@@ -475,7 +532,6 @@ export function build(idOrCtx = {}, maybeCtx) {
     spec,
     facadePlan,
     interiorMeta,
-    waterLayout,
     kineticParts,
     groundOffsetY: 0,
   });
@@ -485,8 +541,19 @@ export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
-  waterLayout,
   kineticParts,
   spec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

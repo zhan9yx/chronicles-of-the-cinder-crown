@@ -1,0 +1,186 @@
+{
+  "wave": "DRY-W02",
+  "timestamp": "2026-12-18T07:55:06.293Z",
+  "allPass": true,
+  "setExactMatch": true,
+  "passCount": 16,
+  "totalCount": 16,
+  "results": [
+    {
+      "file": "src/content/packs/cultures/seasonal_festivals_and_fairs/p3b_c8_fest_spring_bunting_gate.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 2,
+      "hasFluidSources": false,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/fauna/ranch_livestock_pets_and_coops/wt_03_long_timber_water_trough.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/furnishings/hm_01_dwarven_bellows_forge.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": false,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/furnishings/hub_social_exhibits_and_life/wt_03_carved_compass_fountain.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 2,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/furnishings/hub_social_exhibits_and_life/wt_03_stone_dove_water_basin.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": false,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/furnishings/isekai_slow_life_homestead/wt_02_bluestone_water_trough.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/furnishings/isekai_slow_life_homestead/wt_02_hay_feeding_trough.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": false,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/wt_01_octagonal_water_basin.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/wt_02_windlass_street_well.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/furnishings/wt_02_inn_copper_washbasin_vanity.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": false,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/maritime/coastal_saltmarsh_and_reefs/p3a_brine_lift_windwheel.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 2,
+      "hasFluidSources": true,
+      "hasHydroRotors": true,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/maritime/coastal_saltmarsh_and_reefs/wt_01_brine_settling_basin.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 2,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/phase2Wire.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 0,
+      "hasFluidSources": false,
+      "hasHydroRotors": false,
+      "hasThreeImport": true,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/quests_factions/random_encounters_and_copy_audit/p3a_old_well_rumble.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/quests_factions/random_encounters_and_copy_audit/wt_02_old_well_rumble.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_beast_hunt_monument.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 2,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    }
+  ]
+}

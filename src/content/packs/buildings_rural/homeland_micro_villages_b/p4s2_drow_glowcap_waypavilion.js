@@ -347,7 +347,72 @@ function addGlowcapLantern(g, cx, topY, cz, P) {
   clampBox(g, cx, topY - 12, cz, cx, topY - 11, cz, P.gillCyan);
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "drow_pavilion_drip_spring",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 528,
+    spillRimY: 1.063,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "drow_pavilion_drip_spring_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 1.281,
+          y: 1.063,
+          z: -1.4375,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.3748,
+      }),
+      Object.freeze({
+        id: "drow_pavilion_drip_spring_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 1.281,
+          y: 1.213,
+          z: -1.756,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "drow_pavilion_drip_spring_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 1.281,
+      y: 1.313,
+      z: -1.4375,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const effectiveId = typeof id === 'string' && id.trim() ? id : entryId;
   const rawCtx = typeof id === 'object' && id !== null ? id : (ctx || {});
   const lodLevel = rawCtx.lodLevel ?? rawCtx.lod ?? 0;
@@ -661,34 +726,7 @@ export function build(id = entryId, ctx = {}) {
   );
 
   // Strict v2 waterLayout (1 dry-carved subterranean drip-spring pool + 1 stalactite spout pour flow)
-  const waterLayout = Object.freeze({
-    version: 2,
-    pools: Object.freeze([
-      Object.freeze({
-        id: 'drow_pavilion_drip_spring',
-        outlineXZ: Object.freeze([
-          Object.freeze([toX(POOL_X0 + 0.5), toZ(POOL_Z0 + 0.5)]),
-          Object.freeze([toX(POOL_X1 + 0.5), toZ(POOL_Z0 + 0.5)]),
-          Object.freeze([toX(POOL_X1 + 0.5), toZ(POOL_Z1 + 0.5)]),
-          Object.freeze([toX(POOL_X0 + 0.5), toZ(POOL_Z1 + 0.5)]),
-        ]),
-        bottomY: toY(POOL_FLOOR_Y),
-        levelY: toY(POOL_LEVEL_Y),
-        rimY: toY(POOL_RIM_Y),
-        waveM: 0.014,
-      }),
-    ]),
-    flows: Object.freeze([
-      Object.freeze({
-        id: 'stalactite_veinsilver_drip',
-        kind: 'pour',
-        source: Object.freeze([toX(POOL_X1 - 3), toY(sc(17.5)), toZ(sc(38))]),
-        receiver: 'drow_pavilion_drip_spring',
-        landingXZ: Object.freeze([toX(POOL_X1 - 5), toZ(sc(38))]),
-        widthM: 0.09,
-      }),
-    ]),
-  });
+  
 
   // 9. Build 3 Real Separable Kinetic Sub-Meshes (scaled 1.28x to 0.0625m, localMinY === 0)
   // (a) Operable veinsilver spider-lattice south waygate leaf (`actuator` + `travel: 'rotate'`)
@@ -739,7 +777,6 @@ export function build(id = entryId, ctx = {}) {
     atomicSpec,
     glassPanes,
     clothParts,
-    waterLayout,
     kineticParts: resolvedKineticParts,
   });
 
@@ -781,3 +818,15 @@ export default Object.freeze({
   atomicSpec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

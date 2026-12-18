@@ -69,38 +69,7 @@ function lz(gz) {
 const WATERWHEEL_NODE = 'mill_overshot_waterwheel';
 
 // 3D waterLayout v2: Dry-carved West stone millrace channel & raised timber headrace flume
-export const WATER_LAYOUT_V2 = Object.freeze({
-  version: 2,
-  bakedWaterVoxels: false,
-  basins: Object.freeze([
-    Object.freeze({
-      id: 'west_stone_millrace_channel',
-      shape: 'rect',
-      minX: lx(20),
-      maxX: lx(49),
-      minZ: lz(15),
-      maxZ: lz(154),
-      floorY: ly(1),
-      rimY: ly(6),
-      surfaceY: ly(4.5),
-      inlet: Object.freeze({ x: lx(35), y: ly(4.5), z: lz(15) }),
-      outlet: Object.freeze({ x: lx(35), y: ly(4.5), z: lz(154) }),
-    }),
-    Object.freeze({
-      id: 'west_timber_headrace_flume',
-      shape: 'rect',
-      minX: lx(32),
-      maxX: lx(37),
-      minZ: lz(15),
-      maxZ: lz(61),
-      floorY: ly(54),
-      rimY: ly(59),
-      surfaceY: ly(57),
-      inlet: Object.freeze({ x: lx(35), y: ly(57), z: lz(15) }),
-      outlet: Object.freeze({ x: lx(35), y: ly(57), z: lz(61) }),
-    }),
-  ]),
-});
+
 
 const HEARTH_RECORD = Object.freeze({
   id: 'miller_warming_hearth',
@@ -133,7 +102,6 @@ export const spec = Object.freeze({
   span: Object.freeze([W, H, D]),
   doorClearWidthM: toM(30),
   doorClearHeightM: toM(38),
-  waterLayout: WATER_LAYOUT_V2,
   tags: Object.freeze(['rural_building', 'waterwheel_mill', 'grain_mill', 'half_timber']),
 });
 
@@ -156,7 +124,6 @@ export const interiorMeta = Object.freeze({
     plate: PLATE,
   }),
   storyHeightsMeters: Object.freeze([toM(LOFT_SLAB - FLOOR1_TOP), toM(PLATE - LOFT_TOP)]),
-  waterLayout: WATER_LAYOUT_V2,
   entrances: Object.freeze([
     Object.freeze({
       id: 'south_grain_loading_portal',
@@ -892,7 +859,99 @@ function buildMillRoofAndCarveFlue(g, isLod1) {
   g.clearBox(MILL_FLUE.x0, FLOOR1_TOP + 3, MILL_FLUE.z0, MILL_FLUE.x1, MILL_FLUE.topY + 4, MILL_FLUE.z1);
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'west_stone_millrace_channel',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: +((lx(49) - lx(20)) * (lz(154) - lz(15)) * (ly(6) - ly(1)) * 1000).toFixed(2),
+    spillRimY: ly(6),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'west_stone_millrace_channel_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({
+          x: +((lx(20) + lx(49)) * 0.5).toFixed(4),
+          y: ly(6),
+          z: +((lz(15) + lz(154)) * 0.5).toFixed(4),
+        }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: +(Math.min(lx(49) - lx(20), lz(154) - lz(15)) * 0.5).toFixed(4),
+      }),
+      Object.freeze({
+        id: 'west_stone_millrace_channel_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: lx(35), y: ly(4.5), z: lz(15) }),
+        normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+        radiusM: 0.45,
+      }),
+      Object.freeze({
+        id: 'west_stone_millrace_channel_outlet',
+        kind: 'outlet',
+        localPos: Object.freeze({ x: lx(35), y: ly(4.5), z: lz(154) }),
+        normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+        radiusM: 0.45,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: 'west_timber_headrace_flume',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: +((lx(37) - lx(32)) * (lz(61) - lz(15)) * (ly(59) - ly(54)) * 1000).toFixed(2),
+    spillRimY: ly(59),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'west_timber_headrace_flume_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({
+          x: +((lx(32) + lx(37)) * 0.5).toFixed(4),
+          y: ly(59),
+          z: +((lz(15) + lz(61)) * 0.5).toFixed(4),
+        }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: +(Math.min(lx(37) - lx(32), lz(61) - lz(15)) * 0.5).toFixed(4),
+      }),
+      Object.freeze({
+        id: 'west_timber_headrace_flume_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: lx(35), y: ly(57), z: lz(15) }),
+        normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+        radiusM: 0.14,
+      }),
+      Object.freeze({
+        id: 'west_timber_headrace_flume_outlet',
+        kind: 'outlet',
+        localPos: Object.freeze({ x: lx(35), y: ly(57), z: lz(61) }),
+        normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+        radiusM: 0.14,
+      }),
+    ]),
+  }),
+]);
+export const hydroRotors = Object.freeze([
+  Object.freeze({
+    id: "p3b_c5_rur_waterwheel_grain_mill_hydro_rotor",
+    pivot: Object.freeze({
+      x: -4.25,
+      y: 1.9375,
+      z: -0.625,
+    }),
+    axis: Object.freeze({
+      x: 1,
+      y: 0,
+      z: 0,
+    }),
+    bladeRadiusM: 1.8,
+    bucketCount: 12,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
   const isLod1 = effectiveCtx.lodLevel === 1;
   const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VS });
@@ -950,7 +1009,6 @@ export function build(id = entryId, ctx = {}) {
     glassPanes,
     clothParts,
     kineticParts,
-    waterLayout: WATER_LAYOUT_V2,
   });
 
   if (handle.object3D && Array.isArray(handle.object3D.buffers)) {
@@ -979,8 +1037,19 @@ export function build(id = entryId, ctx = {}) {
   handle.atomicSpec = atomicSpec;
   handle.furnishingMeta = furnishingMeta;
   handle.kineticParts = kineticParts;
-  handle.waterLayout = WATER_LAYOUT_V2;
   handle.paletteAccentHex = shadeColorHex(PAL.roofTerra, 1.0);
 
   return handle;
+}
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.hydroRotors = hydroRotors;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
 }

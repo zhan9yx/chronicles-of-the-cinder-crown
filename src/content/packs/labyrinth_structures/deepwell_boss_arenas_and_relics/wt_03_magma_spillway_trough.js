@@ -145,7 +145,72 @@ function coarsePaint(kind, base, step = 4) {
     fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
 }
 
-export function build(ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "magma_spillway_conduit_channel",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 4992,
+    spillRimY: 1.44,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "magma_spillway_conduit_channel_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0,
+          y: 1.44,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.48,
+      }),
+      Object.freeze({
+        id: "magma_spillway_conduit_channel_outlet",
+        kind: "outlet",
+        localPos: Object.freeze({
+          x: 2.4,
+          y: 1.04,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 0,
+          z: 1,
+        }),
+        radiusM: 0.12,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "magma_spillway_conduit_channel_source",
+    kind: "channel_inlet",
+    flowRateLs: 18,
+    localPos: Object.freeze({
+      x: 0,
+      y: 1.69,
+      z: 0,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
 
   // Volcanic stone, bronze baffle, forged iron, and ember rune palettes
@@ -387,32 +452,9 @@ export function build(ctx = {}) {
     r4((z - cz) * VOXEL_SIZE),
   ];
 
-  const waterFeatures = [
-    {
-      kind: 'surface',
-      position: local(74.5, WATER_VY, CZ),
-      size: [r4(99 * VOXEL_SIZE), r4(30 * VOXEL_SIZE)],
-      rotation: [0, 0, 0],
-      tint: 0xd94816,
-    },
-    {
-      kind: 'cascade',
-      position: local(25, 35.75, CZ),
-      size: [r4(25 * VOXEL_SIZE), r4(16.5 * VOXEL_SIZE)],
-      rotation: [0, r4(Math.PI / 2), 0],
-      tint: 0xd94816,
-    },
-    {
-      kind: 'cascade',
-      position: local(131.5, 18, CZ),
-      size: [r4(25 * VOXEL_SIZE), r4(16 * VOXEL_SIZE)],
-      rotation: [0, r4(Math.PI / 2), 0],
-      tint: 0xd94816,
-    },
-  ];
+  
 
   const handle = finish(entryId, g, ctx, {
-    waterFeatures,
     kineticParts: [],
     groundOffsetY: 0,
   });
@@ -433,3 +475,15 @@ export default Object.freeze({
   spec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

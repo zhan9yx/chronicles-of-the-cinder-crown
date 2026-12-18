@@ -352,7 +352,72 @@ function buildKineticSubNode(name, subGrid, pivot, lodLevel) {
   };
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "forecourt_memorial_lustration_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 368,
+    spillRimY: 0.825,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "forecourt_memorial_lustration_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -3.1906,
+          y: 0.825,
+          z: 3.1219,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.2975,
+      }),
+      Object.freeze({
+        id: "forecourt_memorial_lustration_basin_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -3.1906,
+          y: 0.975,
+          z: 2.9,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "forecourt_memorial_lustration_basin_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: -3.1906,
+      y: 1.075,
+      z: 3.1219,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
@@ -676,34 +741,7 @@ export function build(id = entryId, ctx = {}) {
   ];
 
   // Strict v2 waterLayout for forecourt dry-carved memorial lustration basin
-  const waterLayout = {
-    version: 2,
-    pools: [
-      {
-        id: 'forecourt_memorial_lustration_basin',
-        outlineXZ: [
-          [wx(27), wz(116)],
-          [wx(45.9), wz(116)],
-          [wx(45.9), wz(127.9)],
-          [wx(27), wz(127.9)],
-        ],
-        bottomY: wy(6.5),
-        levelY: wy(11.5),
-        rimY: wy(13.2),
-        waveM: 0.012,
-      },
-    ],
-    flows: [
-      {
-        id: 'memorial_basin_aquifer_spout',
-        kind: 'pour',
-        source: [wx(36), wy(17.5), wz(117)],
-        receiver: 'forecourt_memorial_lustration_basin',
-        landingXZ: [wx(36), wz(120)],
-        widthM: r3(2 * VS),
-      },
-    ],
-  };
+  
 
   // Resolved kineticParts aligned to occupied bounds
   const resolvedKineticParts = [
@@ -736,7 +774,6 @@ export function build(id = entryId, ctx = {}) {
       atomicSpec,
       glassPanes,
       clothParts,
-      waterLayout,
       kineticParts: resolvedKineticParts,
     }
   );
@@ -797,3 +834,15 @@ export function build(id = entryId, ctx = {}) {
 
 export const buildVisual = build;
 export default build;
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

@@ -7,7 +7,7 @@
  * - Heavy riveted granite square tower with stepped basalt plinth, 6.25cm ArchitecturalRelief
  *   (`wallFrame`, `archRing`, `steppedPier`) across all four facades, four chamfered corner copper
  *   steam exhaust risers, East counterweight freight hoist platform, and West boiler steam
- *   condensate cooling basin (`waterLayout` v2: `boiler_condensate_basin` + `steam_condensate_pour`).
+ *   condensate cooling basin (`fluidContainers` + `fluidSources`: `boiler_condensate_basin` + `steam_condensate_pour`).
  * - Three fully walkable interior stories (1F Boiler & Drive Hall `0.375m`, 2F Gearworks Chamber
  *   `3.25m`, 3F Four-Face Clock Belfry `6.125m`) connected by two continuous 18-step L-shaped
  *   iron-and-granite staircases (`levels_disconnected = false`).
@@ -19,10 +19,9 @@
  *   `front_secondary_gear` (`mode: 'gear'`), `west_drive_gear` (`mode: 'gear'`), and
  *   `boiler_hall_gate_leaf` (`mode: 'actuator'`, `travel: 'rotate'`).
  * - Full top-level static exports (`entryId`, `spec`, `facadePlan`, `interiorMeta`,
- *   `furnishingMeta`, `kineticParts`, `atomicSpec`, `waterLayout`, `build`).
+ *   `furnishingMeta`, `kineticParts`, `atomicSpec`, `fluidContainers`, `fluidSources`, `build`).
  */
 
-import { Vector3, Quaternion, Euler } from 'three';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
@@ -124,6 +123,57 @@ const PAL = Object.freeze({
 // TOP-LEVEL STATIC EXPORTS (NO TOP-LEVEL build() INVOCATION)
 // =============================================================================
 
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'boiler_condensate_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 781.25,
+    spillRimY: toLocalY(BASIN.rimVox),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'boiler_condensate_basin_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({
+          x: toLocalX((BASIN.x0 + BASIN.x1 + 1) * 0.5),
+          y: toLocalY(BASIN.rimVox),
+          z: toLocalZ((BASIN.z0 + BASIN.z1 + 1) * 0.5),
+        }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.3125,
+      }),
+      Object.freeze({
+        id: 'steam_condensate_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({
+          x: toLocalX(BASIN.x1 - 1),
+          y: toLocalY(BASIN.rimVox + 10),
+          z: toLocalZ(102),
+        }),
+        normal: Object.freeze({ x: -1, y: 0, z: 0 }),
+        radiusM: 0.08,
+      }),
+    ]),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'steam_condensate_pour',
+    kind: 'water',
+    containerId: 'boiler_condensate_basin',
+    localPos: Object.freeze({
+      x: toLocalX(BASIN.x1 - 1),
+      y: toLocalY(BASIN.rimVox + 10),
+      z: toLocalZ(102),
+    }),
+    direction: Object.freeze({ x: -0.4, y: -0.9165, z: 0 }),
+    flowRateLs: 1.2,
+    radiusM: 0.08,
+  }),
+]);
+
 export const spec = Object.freeze({
   id: entryId,
   name: '蒸汽齿轮楼',
@@ -141,6 +191,8 @@ export const spec = Object.freeze({
   minY: 0,
   doorW: 2.5625,
   doorH: 2.6875,
+  fluidContainers,
+  fluidSources,
 });
 
 export const facadePlan = Object.freeze({
@@ -223,6 +275,8 @@ export const interiorMeta = Object.freeze({
     }),
   ]),
   furnitureZones: Object.freeze([]),
+  fluidContainers,
+  fluidSources,
 });
 
 export const kineticParts = Object.freeze([
@@ -370,43 +424,6 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_primary_gear_clutch',
       node: PRIMARY_GEAR_NODE,
       at: Object.freeze([toLocalX(MID - 12), toLocalY(GEAR_CY), toLocalZ(TOWER_Z1 + 3)]),
-    }),
-  ]),
-});
-
-// Strict Turn 14 3D WaterLayout v2 (West boiler steam condensate cooling basin + copper overflow pour)
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'boiler_condensate_basin',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(BASIN.x0), toLocalZ(BASIN.z0)]),
-        Object.freeze([toLocalX(BASIN.x1 + 1), toLocalZ(BASIN.z0)]),
-        Object.freeze([toLocalX(BASIN.x1 + 1), toLocalZ(BASIN.z1 + 1)]),
-        Object.freeze([toLocalX(BASIN.x0), toLocalZ(BASIN.z1 + 1)]),
-      ]),
-      bottomY: toLocalY(BASIN.bottomVox),
-      levelY: toLocalY(BASIN.rimVox - 1),
-      rimY: toLocalY(BASIN.rimVox),
-      waveM: 0.012,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'steam_condensate_pour',
-      kind: 'pour',
-      source: Object.freeze([
-        toLocalX(BASIN.x1 - 1),
-        toLocalY(BASIN.rimVox + 10),
-        toLocalZ(102),
-      ]),
-      receiver: 'boiler_condensate_basin',
-      landingXZ: Object.freeze([
-        toLocalX(BASIN.x0 + 4),
-        toLocalZ(102),
-      ]),
-      widthM: 0.16,
     }),
   ]),
 });
@@ -719,7 +736,7 @@ function buildClocktowerGrid(paneRecords) {
   g.box(TOWER_X1 + 9, FLOOR1 + 6, 78, TOWER_X1 + 10, FLOOR2 + 31, 79, ironRiveted, 'metal');
   g.box(TOWER_X1 + 6, FLOOR2 + 10, 76, TOWER_X1 + 12, FLOOR2 + 20, 82, brassDark, 'metal');
 
-  // West (-X) Dry-Carved Boiler Steam Condensate Cooling Basin (`waterLayout` v2)
+  // West (-X) Dry-Carved Boiler Steam Condensate Cooling Basin (closed-shell dry fluidContainer)
   g.box(BASIN.x0 - 2, FLOOR1 + 1, BASIN.z0 - 2, BASIN.x1 + 2, BASIN.rimVox, BASIN.z1 + 2, quoinStone, 'ashlar');
   g.box(BASIN.x0 - 2, BASIN.rimVox - 1, BASIN.z0 - 2, BASIN.x1 + 2, BASIN.rimVox, BASIN.z1 + 2, ironRiveted, 'metal');
   g.clearBox(BASIN.x0, BASIN.bottomVox, BASIN.z0, BASIN.x1, BASIN.rimVox + 3, BASIN.z1);
@@ -962,11 +979,11 @@ function attachKineticChild(handle, nodeName, subGrid, worldPos, pivotLocal, lod
     isBone: true,
     type: 'Group',
     name: nodeName,
-    position: new Vector3(px, py, pz),
+    position: { x: px, y: py, z: pz },
     pivot: Object.freeze([...pivotLocal]),
-    rotation: new Euler(0, 0, 0),
-    quaternion: new Quaternion(0, 0, 0, 1),
-    scale: new Vector3(1, 1, 1),
+    rotation: { x: 0, y: 0, z: 0 },
+    quaternion: { x: 0, y: 0, z: 0, w: 1 },
+    scale: { x: 1, y: 1, z: 1 },
     buffers,
     children: [],
     userData: Object.freeze({
@@ -1056,7 +1073,8 @@ export function build(id = entryId, ctx = {}) {
     glassPanes: Object.freeze(paneRecords),
     clothParts,
     kineticParts,
-    waterLayout,
+    fluidContainers,
+    fluidSources,
   });
 
   // Attach 5 real separable kinetic child submeshes (centered cleanly on axles, ZERO double offset)

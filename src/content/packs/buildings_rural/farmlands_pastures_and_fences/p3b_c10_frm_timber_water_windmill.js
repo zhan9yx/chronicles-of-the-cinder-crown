@@ -83,37 +83,7 @@ export const facadePlan = Object.freeze({
   dimensionsVoxels: Object.freeze([W, H, D]),
 });
 
-const WATER_LAYOUT_V2 = Object.freeze({
-  version: 2,
-  basins: Object.freeze([
-    Object.freeze({
-      id: 'west_irrigation_cistern_basin',
-      kind: 'irrigation_cistern',
-      dryCarved: true,
-      floorY: toLocalY(5),
-      rimY: toLocalY(18),
-      waterLevelY: toLocalY(14),
-      boundsMeters: Object.freeze({
-        min: Object.freeze({ x: toLocalX(23), y: toLocalY(5), z: toLocalZ(64) }),
-        max: Object.freeze({ x: toLocalX(54), y: toLocalY(18), z: toLocalZ(120) }),
-      }),
-    }),
-  ]),
-  channels: Object.freeze([
-    Object.freeze({
-      id: 'south_wooden_aqueduct_flume',
-      kind: 'aqueduct_flume',
-      dryCarved: true,
-      floorY: toLocalY(19),
-      rimY: toLocalY(26),
-      waterLevelY: toLocalY(23),
-      boundsMeters: Object.freeze({
-        min: Object.freeze({ x: toLocalX(28), y: toLocalY(19), z: toLocalZ(120) }),
-        max: Object.freeze({ x: toLocalX(41), y: toLocalY(26), z: toLocalZ(161) }),
-      }),
-    }),
-  ]),
-});
+
 
 const FACILITIES = Object.freeze({
   hearths: Object.freeze([
@@ -147,7 +117,6 @@ export const spec = Object.freeze({
   primaryWallHeightM: +(PLATE * VS).toFixed(4),
   doorClearWidthM: +(29 * VS).toFixed(4),
   doorClearHeightM: +(38 * VS).toFixed(4),
-  waterLayout: WATER_LAYOUT_V2,
   facilities: FACILITIES,
   tags: Object.freeze([
     'farmlands_pastures_and_fences',
@@ -241,7 +210,6 @@ export const interiorMeta = Object.freeze({
       treadM: +(2 * VS).toFixed(4),
     }),
   ]),
-  waterLayout: WATER_LAYOUT_V2,
   facilities: FACILITIES,
 });
 
@@ -921,7 +889,54 @@ function bindNamedKineticNodes(handle) {
   };
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'west_irrigation_cistern_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: +((toLocalX(54) - toLocalX(23)) * (toLocalZ(120) - toLocalZ(64)) * (toLocalY(18) - toLocalY(5)) * 1000).toFixed(2),
+    spillRimY: toLocalY(18),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'west_irrigation_cistern_basin_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({
+          x: +((toLocalX(23) + toLocalX(54)) * 0.5).toFixed(4),
+          y: toLocalY(18),
+          z: +((toLocalZ(64) + toLocalZ(120)) * 0.5).toFixed(4),
+        }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: +(Math.min(toLocalX(54) - toLocalX(23), toLocalZ(120) - toLocalZ(64)) * 0.5).toFixed(4),
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: 'south_wooden_aqueduct_flume',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: +((toLocalX(41) - toLocalX(28)) * (toLocalZ(161) - toLocalZ(120)) * (toLocalY(26) - toLocalY(19)) * 1000).toFixed(2),
+    spillRimY: toLocalY(26),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'south_wooden_aqueduct_flume_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({
+          x: +((toLocalX(28) + toLocalX(41)) * 0.5).toFixed(4),
+          y: toLocalY(26),
+          z: +((toLocalZ(120) + toLocalZ(161)) * 0.5).toFixed(4),
+        }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: +(Math.min(toLocalX(41) - toLocalX(28), toLocalZ(161) - toLocalZ(120)) * 0.5).toFixed(4),
+      }),
+    ]),
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VS });
   const P = createPalette();
   const glassPanes = [];
@@ -956,4 +971,15 @@ export function build(id = entryId, ctx = {}) {
   handle.groundOffsetY = 0;
 
   return handle;
+}
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
 }

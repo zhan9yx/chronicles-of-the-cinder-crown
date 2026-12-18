@@ -1,14 +1,14 @@
 /**
  * @file src/content/packs/furnishings/urban_streets_lanterns_and_clutter/wt_02_windlass_street_well.js
- * Skill 15 Mastercraft Phase 1 procedural water feature module (WT-02 Seat 1):
+ * Skill 15 Mastercraft Phase 1 dry-container module (Blueprint 402B):
  * `c10_urb_windlass_street_well` (辘轳街石井 / Timber-Windlass Cobble Street Well).
  *
  * Urban cobblestone windlass street well architecture:
  * - Grounded mossy cobblestone splash apron at y = 0 with dressed stone curbing and a
  *   carved south drainage groove.
  * - Circular cobbled masonry street wellhead with overhanging bevelled bluestone coping
- *   and a deep recessed hollow stone shaft (zero baked water voxels; driven at runtime by
- *   `waterFeatures`).
+ *   and a deep recessed watertight hollow stone shaft (zero baked water voxels; declared
+ *   as dry-container pure data via `fluidContainers` and `fluidSources`).
  * - Twin mortised oak A-frame roof posts with diagonal braces supporting a steep clay-tile
  *   gable well-roof with exposed rafter tails and terracotta ridge tiles.
  * - Turned wooden windlass crank roller (`kineticMetadata`) with forged-iron hand crank,
@@ -51,6 +51,13 @@ const localPos = (x, y, z) =>
     r4((z - CZ) * VOXEL_SIZE),
   ]);
 
+const localVec = (x, y, z) =>
+  Object.freeze({
+    x: r4((x - CX) * VOXEL_SIZE),
+    y: r4(y * VOXEL_SIZE),
+    z: r4((z - CZ) * VOXEL_SIZE),
+  });
+
 const WELL_SHAFT_CAVITY = Object.freeze({
   id: 'cobble_street_well_shaft',
   kind: 'masonry_well_shaft',
@@ -60,7 +67,6 @@ const WELL_SHAFT_CAVITY = Object.freeze({
   boundsVoxels: Object.freeze({ x0: 40, y0: FLOOR_VY, z0: 40, x1: 64, y1: RIM_VY - 1, z1: 64 }),
   min: localPos(40, FLOOR_VY, 40),
   max: localPos(65, RIM_VY, 65),
-  liveShaderWater: true,
 });
 
 const WATER_BASIN = Object.freeze({
@@ -77,8 +83,47 @@ const WATER_BASIN = Object.freeze({
   boundsVoxels: WELL_SHAFT_CAVITY.boundsVoxels,
   min: WELL_SHAFT_CAVITY.min,
   max: WELL_SHAFT_CAVITY.max,
-  liveShaderWater: true,
 });
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'cobble_street_well_shaft',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 197,
+    spillRimY: r4(RIM_VY * VOXEL_SIZE),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'well_mouth_open_top',
+        kind: 'open_top',
+        localPos: localVec(CX, RIM_VY, CZ),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: r3(17.8 * VOXEL_SIZE),
+      }),
+      Object.freeze({
+        id: 'well_aquifer_inlet',
+        kind: 'inlet',
+        localPos: localVec(CX, FLOOR_VY, CZ),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: r3(13 * VOXEL_SIZE),
+      }),
+    ]),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'street_well_aquifer_spring',
+    kind: 'well_aquifer',
+    fluidKind: 'water',
+    targetContainerId: 'cobble_street_well_shaft',
+    localPos: localVec(CX, FLOOR_VY, CZ),
+    normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+    radiusM: r3(13 * VOXEL_SIZE),
+    flowRateLs: 0.35,
+  }),
+]);
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
@@ -89,6 +134,8 @@ export const interiorMeta = Object.freeze({
   stairs: Object.freeze([]),
   doors: Object.freeze([]),
   waterCavities: Object.freeze([WELL_SHAFT_CAVITY]),
+  fluidContainers,
+  fluidSources,
 });
 
 export const spec = Object.freeze({
@@ -109,6 +156,8 @@ export const spec = Object.freeze({
   voxelSizeMeters: VOXEL_SIZE,
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
   waterBasin: WATER_BASIN,
+  fluidContainers,
+  fluidSources,
   tags: Object.freeze(['urban_street', 'furnishing', 'well', 'windlass', 'water_feature']),
 });
 
@@ -324,7 +373,7 @@ export function build(ctx = {}) {
   g.clearBox(40, FLOOR_VY, 40, 64, RIM_VY - 1, 64);
 
   // =========================================================================
-  // 5. LOCAL WORLD-SPACE MAPPING FOR `waterFeatures` & `kineticMetadata`
+  // 5. LOCAL WORLD-SPACE MAPPING FOR `kineticMetadata`
   // =========================================================================
   const { minVX, minVY, minVZ, maxVX, maxVZ } = measureOccupiedBounds(g);
   const cx = (minVX + maxVX + 1) * 0.5;
@@ -335,18 +384,6 @@ export function build(ctx = {}) {
       r4((y - minVY) * VOXEL_SIZE),
       r4((z - cz) * VOXEL_SIZE),
     ]);
-
-  const waterFeatures = Object.freeze([
-    Object.freeze({
-      kind: 'surface',
-      position: local(CX, WATER_VY, CZ),
-      size: Object.freeze([r3(32 * VOXEL_SIZE), r3(32 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r4(-Math.PI * 0.5), 0, 0]),
-      tint: 0x2d7382,
-      amplitude: 0.012,
-      phase: 0,
-    }),
-  ]);
 
   const kineticParts = Object.freeze([]);
   const kineticMetadata = Object.freeze([
@@ -364,7 +401,8 @@ export function build(ctx = {}) {
     spec,
     facadePlan,
     interiorMeta,
-    waterFeatures,
+    fluidContainers,
+    fluidSources,
     kineticParts,
     kineticMetadata,
     groundOffsetY: 0,
@@ -375,6 +413,8 @@ export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
+  fluidContainers,
+  fluidSources,
   spec,
   build,
 });

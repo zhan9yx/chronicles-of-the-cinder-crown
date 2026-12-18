@@ -122,34 +122,7 @@ export const interiorMeta = Object.freeze({
   ]),
 });
 
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'sanctum_ablution_basin',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(sc(79)), toLocalZ(sc(85))]),
-        Object.freeze([toLocalX(sc(89)), toLocalZ(sc(85))]),
-        Object.freeze([toLocalX(sc(89)), toLocalZ(sc(91))]),
-        Object.freeze([toLocalX(sc(79)), toLocalZ(sc(91))]),
-      ]),
-      bottomY: toLocalY(sc(9)),
-      levelY: toLocalY(sc(12)),
-      rimY: toLocalY(sc(14)),
-      waveM: 0.014,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'ritual_bronze_spout',
-      kind: 'pour',
-      source: Object.freeze([toLocalX(sc(84)), toLocalY(sc(17)), toLocalZ(sc(84.5))]),
-      receiver: 'sanctum_ablution_basin',
-      landingXZ: Object.freeze([toLocalX(sc(84)), toLocalZ(sc(87.5))]),
-      widthM: 0.16,
-    }),
-  ]),
-});
+
 
 export const glassPanes = Object.freeze([
   Object.freeze({ position: Object.freeze([toLocalX(sc(33)), toLocalY(sc(40)), toLocalZ(sc(76.5))]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xffe49e, opacity: 0.46 }),
@@ -613,7 +586,72 @@ function sculptSanctumBronzeVaulthouse(g) {
   g.box(sc(58), sc(94), sc(47), sc(61), Math.min(DIM_Y - 1, sc(95)), sc(50), P_SEAL_RUNE, 'emissive_rune');
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "sanctum_ablution_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 313,
+    spillRimY: 1.375,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "sanctum_ablution_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 2.406,
+          y: 1.375,
+          z: 3.4375,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.25,
+      }),
+      Object.freeze({
+        id: "sanctum_ablution_basin_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 2.406,
+          y: 1.525,
+          z: 3.275,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "sanctum_ablution_basin_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 2.406,
+      y: 1.625,
+      z: 3.4375,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const effectiveId = typeof id === 'string' && id.trim() ? id : entryId;
   const effectiveCtx = typeof id === 'object' && id !== null ? id : (ctx || {});
   const lodLevel = effectiveCtx.lodLevel ?? effectiveCtx.lod ?? (effectiveCtx.detail === 'lod1' ? 1 : 0);
@@ -630,7 +668,6 @@ export function build(id = entryId, ctx = {}) {
     facadePlan,
     interiorMeta,
     interiorMode: 'procedural',
-    waterLayout,
     furnishingMeta,
     kineticParts,
     atomicSpec,
@@ -654,7 +691,6 @@ export default Object.freeze({
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
   furnishingMeta,
   kineticParts,
   atomicSpec,
@@ -663,3 +699,15 @@ export default Object.freeze({
   build,
   buildVisual,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

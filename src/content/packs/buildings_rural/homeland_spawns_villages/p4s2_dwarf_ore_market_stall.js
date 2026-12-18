@@ -426,7 +426,72 @@ function addOreCrystalSpecimen(g, cx, baseY, cz, P) {
   clampBox(g, cx + 2, baseY + 5, cz - 1, cx + 3, baseY + 8, cz, P.oreRuneGlow, 'emissive_rune');
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "dwarf_ore_washing_trough",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 711,
+    spillRimY: 0.875,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "dwarf_ore_washing_trough_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 3.0005,
+          y: 0.875,
+          z: 1.4065,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.45,
+      }),
+      Object.freeze({
+        id: "dwarf_ore_washing_trough_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 3.0005,
+          y: 1.025,
+          z: 0.994,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "dwarf_ore_washing_trough_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 3.0005,
+      y: 1.125,
+      z: 1.4065,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const lodLevel = ctx?.lodLevel ?? ctx?.lod ?? 0;
   const g = grid(W, H, D, VS);
 
@@ -766,34 +831,7 @@ export function build(id = entryId, ctx = {}) {
   );
 
   // Strict v2 waterLayout (1 dry-carved granite ore-washing panning trough + 1 copper flume pour flow)
-  const waterLayout = Object.freeze({
-    version: 2,
-    pools: Object.freeze([
-      Object.freeze({
-        id: 'dwarf_ore_washing_trough',
-        outlineXZ: Object.freeze([
-          Object.freeze([toX(POOL_X0 + 0.5), toZ(POOL_Z0 + 0.5)]),
-          Object.freeze([toX(POOL_X1 + 0.5), toZ(POOL_Z0 + 0.5)]),
-          Object.freeze([toX(POOL_X1 + 0.5), toZ(POOL_Z1 + 0.5)]),
-          Object.freeze([toX(POOL_X0 + 0.5), toZ(POOL_Z1 + 0.5)]),
-        ]),
-        bottomY: toY(POOL_FLOOR_Y),
-        levelY: toY(POOL_LEVEL_Y),
-        rimY: toY(POOL_RIM_Y),
-        waveM: 0.014,
-      }),
-    ]),
-    flows: Object.freeze([
-      Object.freeze({
-        id: 'copper_ore_flume_spout',
-        kind: 'pour',
-        source: Object.freeze([toX(POOL_X1 - 3), toY(sc(15.5)), toZ(sc(69))]),
-        receiver: 'dwarf_ore_washing_trough',
-        landingXZ: Object.freeze([toX(POOL_X1 - 5), toZ(sc(69))]),
-        widthM: 0.1,
-      }),
-    ]),
-  });
+  
 
   // 10. Build 3 Real Separable Kinetic Sub-Meshes (scaled to 0.0625m, localMinY === 0)
   // (a) Operable riveted iron-and-oak ore vault door (`actuator` + `travel: 'rotate'`)
@@ -842,7 +880,6 @@ export function build(id = entryId, ctx = {}) {
     atomicSpec,
     glassPanes,
     clothParts,
-    waterLayout,
     kineticParts: resolvedKineticParts,
   });
 
@@ -884,3 +921,15 @@ export default Object.freeze({
   atomicSpec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

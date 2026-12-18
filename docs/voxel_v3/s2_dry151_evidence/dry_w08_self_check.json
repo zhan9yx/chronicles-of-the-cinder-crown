@@ -1,0 +1,186 @@
+{
+  "wave": "DRY-W08",
+  "timestamp": "2026-12-18T07:56:10.234Z",
+  "allPass": true,
+  "setExactMatch": true,
+  "passCount": 16,
+  "totalCount": 16,
+  "results": [
+    {
+      "file": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p3a_clockwork_sluice_floodgate.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 2,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_adit_supply_hearth.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_cliff_lee_shelter.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 2,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_dark_river_boatyard.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 2,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_glowmoss_apothecary.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_outpost_pavilion.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 2,
+      "hasFluidSources": false,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_winch_cage_station.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 2,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/wt_02_clockwork_sluice_floodgate.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 2,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p3a_mech_magma_spillway_trough.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 2,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p3a_mech_miasma_exhaust_sluice.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p4s2_mech_cable_drawbridge_pier.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p4s2_mech_centennial_throne_dais.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 2,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p4s2_mech_hydro_floodgate_arch.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 2,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/wt_03_magma_spillway_trough.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/wt_03_miasma_exhaust_sluice.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    },
+    {
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p3a_str_broken_chain_zipline_well.js",
+      "pass": true,
+      "verts": 0,
+      "sizeM": null,
+      "fluidContainersCount": 1,
+      "hasFluidSources": true,
+      "hasHydroRotors": false,
+      "hasThreeImport": false,
+      "errors": []
+    }
+  ]
+}

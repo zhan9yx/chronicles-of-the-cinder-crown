@@ -126,34 +126,7 @@ export const interiorMeta = Object.freeze({
 });
 
 // ---- Water Layout v2 (strict schema: dry basalt rinse trough + keg spigot pour, ZERO baked water voxels) ----
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'butcher_rinse_trough',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(126), toLocalZ(117)]),
-        Object.freeze([toLocalX(150), toLocalZ(117)]),
-        Object.freeze([toLocalX(150), toLocalZ(134)]),
-        Object.freeze([toLocalX(126), toLocalZ(134)]),
-      ]),
-      bottomY: toLocalY(5),
-      levelY: toLocalY(10.5),
-      rimY: toLocalY(14),
-      waveM: 0.02,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'keg_spigot_pour',
-      kind: 'pour',
-      source: Object.freeze([toLocalX(138.5), toLocalY(19), toLocalZ(114.5)]),
-      receiver: 'butcher_rinse_trough',
-      landingXZ: Object.freeze([toLocalX(138.5), toLocalZ(120)]),
-      widthM: 0.18,
-    }),
-  ]),
-});
+
 
 // ---- Glass Panes (4 warm amber smokehouse & porch windows, 2-element positive size) ----
 export const glassPanes = Object.freeze([
@@ -643,7 +616,72 @@ function sculptOrcRibButcherShed(g) {
 }
 
 // ---- Main build / buildVisual entrypoints ----
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "butcher_rinse_trough",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 896,
+    spillRimY: 0.875,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "butcher_rinse_trough_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 3.063,
+          y: 0.875,
+          z: 3.0625,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.4252,
+      }),
+      Object.freeze({
+        id: "butcher_rinse_trough_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 3.063,
+          y: 1.025,
+          z: 2.681,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "butcher_rinse_trough_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 3.063,
+      y: 1.125,
+      z: 3.0625,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const effectiveId = typeof id === 'string' && id.trim() ? id : entryId;
   const effectiveCtx = typeof id === 'object' && id !== null ? id : (ctx || {});
   const lodLevel = effectiveCtx.lodLevel ?? effectiveCtx.lod ?? (effectiveCtx.detail === 'lod1' ? 1 : 0);
@@ -660,7 +698,6 @@ export function build(id = entryId, ctx = {}) {
     facadePlan,
     interiorMeta,
     interiorMode: 'procedural',
-    waterLayout,
     furnishingMeta,
     kineticParts,
     atomicSpec,
@@ -684,7 +721,6 @@ export default Object.freeze({
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
   furnishingMeta,
   kineticParts,
   atomicSpec,
@@ -693,3 +729,15 @@ export default Object.freeze({
   build,
   buildVisual,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

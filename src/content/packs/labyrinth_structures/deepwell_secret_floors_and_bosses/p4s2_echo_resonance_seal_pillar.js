@@ -7,7 +7,43 @@
  * Independent upgrade module. Zero side effects at module top-level.
  */
 
-import { Vector3, Quaternion, Euler } from 'three';
+// Pure-data math helpers (zero three import)
+class Vector3 {
+  constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+  set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+  copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; }
+  clone() { return new Vector3(this.x, this.y, this.z); }
+  add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; }
+  sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; }
+  multiplyScalar(s) { this.x *= s; this.y *= s; this.z *= s; return this; }
+  length() { return Math.hypot(this.x, this.y, this.z); }
+  normalize() { const l = this.length() || 1; this.x /= l; this.y /= l; this.z /= l; return this; }
+  toArray() { return [this.x, this.y, this.z]; }
+}
+class Euler {
+  constructor(x = 0, y = 0, z = 0, order = 'XYZ') { this.x = x; this.y = y; this.z = z; this.order = order; }
+  set(x, y, z, order = this.order) { this.x = x; this.y = y; this.z = z; this.order = order; return this; }
+}
+class Quaternion {
+  constructor(x = 0, y = 0, z = 0, w = 1) { this.x = x; this.y = y; this.z = z; this.w = w; }
+  set(x, y, z, w) { this.x = x; this.y = y; this.z = z; this.w = w; return this; }
+  setFromAxisAngle(axis, angle) {
+    const h = angle * 0.5, s = Math.sin(h);
+    this.x = axis.x * s; this.y = axis.y * s; this.z = axis.z * s; this.w = Math.cos(h);
+    return this;
+  }
+  setFromEuler(e) {
+    const c1 = Math.cos(e.x * 0.5), c2 = Math.cos(e.y * 0.5), c3 = Math.cos(e.z * 0.5);
+    const s1 = Math.sin(e.x * 0.5), s2 = Math.sin(e.y * 0.5), s3 = Math.sin(e.z * 0.5);
+    this.x = s1 * c2 * c3 + c1 * s2 * s3;
+    this.y = c1 * s2 * c3 - s1 * c2 * s3;
+    this.z = c1 * c2 * s3 + s1 * s2 * c3;
+    this.w = c1 * c2 * c3 - s1 * s2 * s3;
+    return this;
+  }
+  clone() { return new Quaternion(this.x, this.y, this.z, this.w); }
+}
+
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
@@ -264,55 +300,7 @@ export const clothParts = Object.freeze([
     Object.freeze({ position: Object.freeze([wx(135.0), wy(53), wz(110)]), size: Object.freeze([0.7, 1.5]), rotation: Object.freeze([0, Math.PI / 2, 0]), tint: PALETTE.clothIndigo, pin: 'top', amplitude: 0.06, phase: 3.4 }),
 ]);
 
-export const waterLayout = Object.freeze({
-    version: 2,
-    pools: Object.freeze([
-        Object.freeze({
-            id: 'west_resonance_pool',
-            outlineXZ: Object.freeze([
-                Object.freeze([Number((wx(21) - 0.05).toFixed(4)), Number((wz(56) - 0.05).toFixed(4))]),
-                Object.freeze([Number((wx(27) + 0.05).toFixed(4)), Number((wz(56) - 0.05).toFixed(4))]),
-                Object.freeze([Number((wx(27) + 0.05).toFixed(4)), Number((wz(109) + 0.05).toFixed(4))]),
-                Object.freeze([Number((wx(21) - 0.05).toFixed(4)), Number((wz(109) + 0.05).toFixed(4))]),
-            ]),
-            bottomY: 0.2,
-            levelY: 0.48,
-            rimY: 0.65,
-            waveM: 0.03,
-        }),
-        Object.freeze({
-            id: 'east_resonance_pool',
-            outlineXZ: Object.freeze([
-                Object.freeze([Number((wx(138) - 0.05).toFixed(4)), Number((wz(56) - 0.05).toFixed(4))]),
-                Object.freeze([Number((wx(144) + 0.05).toFixed(4)), Number((wz(56) - 0.05).toFixed(4))]),
-                Object.freeze([Number((wx(144) + 0.05).toFixed(4)), Number((wz(109) + 0.05).toFixed(4))]),
-                Object.freeze([Number((wx(138) - 0.05).toFixed(4)), Number((wz(109) + 0.05).toFixed(4))]),
-            ]),
-            bottomY: 0.2,
-            levelY: 0.48,
-            rimY: 0.65,
-            waveM: 0.03,
-        }),
-    ]),
-    flows: Object.freeze([
-        Object.freeze({
-            id: 'west_acoustic_spout_pour',
-            kind: 'pour',
-            source: Object.freeze([wx(27), wy(25), wz(82.5)]),
-            receiver: 'west_resonance_pool',
-            landingXZ: Object.freeze([wx(24), wz(82.5)]),
-            widthM: 0.16,
-        }),
-        Object.freeze({
-            id: 'east_acoustic_spout_pour',
-            kind: 'pour',
-            source: Object.freeze([wx(138), wy(25), wz(82.5)]),
-            receiver: 'east_resonance_pool',
-            landingXZ: Object.freeze([wx(141), wz(82.5)]),
-            widthM: 0.16,
-        }),
-    ]),
-});
+
 
 function hash3(x, y, z) {
     let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
@@ -660,7 +648,114 @@ function attachKineticChild(parentHandle, nodeName, subGrid, worldPivot, pivotLo
     parentHandle.object3D.children.push(childGroup);
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "west_resonance_pool",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 729,
+    spillRimY: 0.65,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "west_resonance_pool_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -3.6563,
+          y: 0.65,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.19,
+      }),
+      Object.freeze({
+        id: "west_resonance_pool_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -3.6563,
+          y: 0.8,
+          z: -1.5563,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "east_resonance_pool",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 729,
+    spillRimY: 0.65,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "east_resonance_pool_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 3.6563,
+          y: 0.65,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.19,
+      }),
+      Object.freeze({
+        id: "east_resonance_pool_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 3.6563,
+          y: 0.8,
+          z: -1.5563,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "west_resonance_pool_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: -3.6563,
+      y: 0.9,
+      z: 0,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
     const rawCtx = typeof id === 'object' && id !== null ? id : ctx;
     const resolvedId = typeof id === 'string' && id ? id : entryId;
     const effectiveCtx = { ...rawCtx, lodLevel: rawCtx.lodLevel ?? rawCtx.lod ?? 0 };
@@ -686,7 +781,6 @@ export function build(id = entryId, ctx = {}) {
         atomicSpec,
         glassPanes,
         clothParts,
-        waterLayout,
         kineticParts,
     });
 
@@ -700,3 +794,15 @@ export function build(id = entryId, ctx = {}) {
 
 export const buildVisual = build;
 export default build;
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

@@ -371,7 +371,114 @@ function buildKineticSubNode(name, subGrid, pivot, lodLevel) {
   };
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "west_ceremonial_lustration_canal",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1826,
+    spillRimY: 0.825,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "west_ceremonial_lustration_canal_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -3.5344,
+          y: 0.825,
+          z: -0.2844,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.2475,
+      }),
+      Object.freeze({
+        id: "west_ceremonial_lustration_canal_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -3.5344,
+          y: 0.975,
+          z: -3.5063,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "east_ceremonial_lustration_canal",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1825,
+    spillRimY: 0.825,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "east_ceremonial_lustration_canal_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 3.5907,
+          y: 0.825,
+          z: -0.2844,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.2475,
+      }),
+      Object.freeze({
+        id: "east_ceremonial_lustration_canal_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 3.5907,
+          y: 0.975,
+          z: -3.5063,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "west_ceremonial_lustration_canal_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: -3.5344,
+      y: 1.075,
+      z: -0.2844,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
@@ -696,55 +803,7 @@ export function build(id = entryId, ctx = {}) {
   ];
 
   // Strict v2 waterLayout for the two dry-carved ceremonial lustration canals
-  const waterLayout = {
-    version: 2,
-    pools: [
-      {
-        id: 'west_ceremonial_lustration_canal',
-        outlineXZ: [
-          [wx(sc(24)), wz(sc(28))],
-          [wx(sc(31) + 0.9), wz(sc(28))],
-          [wx(sc(31) + 0.9), wz(sc(112) + 0.9)],
-          [wx(sc(24)), wz(sc(112) + 0.9)],
-        ],
-        bottomY: wy(sc(5) + 0.2),
-        levelY: wy(sc(9)),
-        rimY: wy(FLOOR_Y + 0.2),
-        waveM: 0.012,
-      },
-      {
-        id: 'east_ceremonial_lustration_canal',
-        outlineXZ: [
-          [wx(sc(113)), wz(sc(28))],
-          [wx(sc(120) + 0.9), wz(sc(28))],
-          [wx(sc(120) + 0.9), wz(sc(112) + 0.9)],
-          [wx(sc(113)), wz(sc(112) + 0.9)],
-        ],
-        bottomY: wy(sc(5) + 0.2),
-        levelY: wy(sc(9)),
-        rimY: wy(FLOOR_Y + 0.2),
-        waveM: 0.012,
-      },
-    ],
-    flows: [
-      {
-        id: 'west_sanctum_lustration_spout',
-        kind: 'pour',
-        source: [wx(sc(28)), wy(sc(16.8)), wz(sc(48))],
-        receiver: 'west_ceremonial_lustration_canal',
-        landingXZ: [wx(sc(28.5)), wz(sc(48))],
-        widthM: r3(2.0 * VS),
-      },
-      {
-        id: 'east_sanctum_lustration_spout',
-        kind: 'pour',
-        source: [wx(sc(116)), wy(sc(16.8)), wz(sc(48))],
-        receiver: 'east_ceremonial_lustration_canal',
-        landingXZ: [wx(sc(115.5)), wz(sc(48))],
-        widthM: r3(2.0 * VS),
-      },
-    ],
-  };
+  
 
   const resolvedKineticParts = [
     { ...kineticParts[0], pivot: [wx(CX), wy(sc(25)), wz(sc(34))] },
@@ -767,7 +826,6 @@ export function build(id = entryId, ctx = {}) {
       atomicSpec,
       glassPanes,
       clothParts,
-      waterLayout,
       kineticParts: resolvedKineticParts,
     }
   );
@@ -850,3 +908,15 @@ export function build(id = entryId, ctx = {}) {
 
 export const buildVisual = build;
 export default build;
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

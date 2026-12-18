@@ -413,7 +413,11 @@ function carveWindowEW(g, wallX, y0, y1, cz, halfW, matTimber, matSill) {
 /**
  * Lazy builder for `c1_rural_windmill_granary_l_farmstead`.
  */
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const rawGrid = new VoxelCraftGrid(SGRID_W, SGRID_H, SGRID_D, {
     voxelSizeMeters: VS,
     defaultRoughness: 0.86,
@@ -941,3 +945,14 @@ export function build(id = entryId, ctx = {}) {
 }
 
 export default build;
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

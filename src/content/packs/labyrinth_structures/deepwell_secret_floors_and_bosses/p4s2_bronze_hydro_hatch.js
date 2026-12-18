@@ -167,34 +167,7 @@ export const interiorMeta = Object.freeze({
 });
 
 // ---- Water Layout v2 (strict schema: front-right dry-cavity hydraulic drainage basin + relief spout) ----
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'hydraulic_drainage_basin',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(77), toLocalZ(71)]),
-        Object.freeze([toLocalX(99), toLocalZ(71)]),
-        Object.freeze([toLocalX(99), toLocalZ(88)]),
-        Object.freeze([toLocalX(77), toLocalZ(88)]),
-      ]),
-      bottomY: toLocalY(2),
-      levelY: toLocalY(8),
-      rimY: toLocalY(11),
-      waveM: 0.02,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'reservoir_relief_spout',
-      kind: 'pour',
-      source: Object.freeze([toLocalX(88), toLocalY(19), toLocalZ(69)]),
-      receiver: 'hydraulic_drainage_basin',
-      landingXZ: Object.freeze([toLocalX(88), toLocalZ(75)]),
-      widthM: 0.24,
-    }),
-  ]),
-});
+
 
 // ---- Glass Panes (4 brass-framed hydraulic sight-glass viewports, 2-element positive size) ----
 export const glassPanes = Object.freeze([
@@ -604,7 +577,72 @@ function sculptBronzeHydroHatch(g) {
 }
 
 // ---- Main build / buildVisual entrypoints ----
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "hydraulic_drainage_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 3366,
+    spillRimY: 1.1,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "hydraulic_drainage_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 3.2,
+          y: 1.1,
+          z: 2.85,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.68,
+      }),
+      Object.freeze({
+        id: "hydraulic_drainage_basin_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 3.2,
+          y: 1.25,
+          z: 2.15,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "hydraulic_drainage_basin_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 3.2,
+      y: 1.35,
+      z: 2.85,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const effectiveId = typeof id === 'string' && id.trim() ? id : entryId;
   const effectiveCtx = typeof id === 'object' && id !== null ? id : (ctx || {});
   const lodLevel = effectiveCtx.lodLevel ?? effectiveCtx.lod ?? (effectiveCtx.detail === 'lod1' ? 1 : 0);
@@ -659,7 +697,6 @@ export function build(id = entryId, ctx = {}) {
     facadePlan,
     interiorMeta,
     interiorMode: 'procedural',
-    waterLayout,
     furnishingMeta,
     kineticParts,
     atomicSpec,
@@ -683,7 +720,6 @@ export default Object.freeze({
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
   furnishingMeta,
   kineticParts,
   atomicSpec,
@@ -692,3 +728,15 @@ export default Object.freeze({
   build,
   buildVisual,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

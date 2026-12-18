@@ -3873,6 +3873,8 @@ function scaleSubmergedColliderBounds(oldBounds, targetBounds, b, hasSubmergedOr
   });
 }
 
+export const fluidContainers = Object.freeze([]);
+
 export const GREYHARBOR_V3_SPECS = Object.freeze({
   c3_gh_bld_coral_arcade_customs_house: {
     build: buildCoralArcadeCustomsHouseV3,
@@ -3976,7 +3978,7 @@ function _collectAtFwChildNames(root, out = new Set()) {
   return out;
 }
 
-function _finalizeAtFwHandle(handle, mod, waterLayout = null) {
+function _finalizeAtFwHandle(handle, mod, containerOverride = null) {
   if (!handle) return handle;
   const targetMinY = handle.bounds?.min?.y;
   const allBufLists = [handle.buffers, handle.object3D?.buffers].filter(Array.isArray);
@@ -4103,10 +4105,10 @@ function _finalizeAtFwHandle(handle, mod, waterLayout = null) {
   if (!handle.kineticMetadata && mod?.kineticMetadata) handle.kineticMetadata = mod.kineticMetadata;
   if (!handle.atomicSpec && mod?.atomicSpec) handle.atomicSpec = mod.atomicSpec;
   if (!handle.furnishingMeta && mod?.furnishingMeta) handle.furnishingMeta = mod.furnishingMeta;
-  if (waterLayout) {
-    handle.waterLayout = waterLayout;
-    delete handle.waterFeatures;
-  }
+  const fc = containerOverride || mod?.fluidContainers || null;
+  if (fc) handle.fluidContainers = fc;
+  if (!handle.fluidSources && mod?.fluidSources) handle.fluidSources = mod.fluidSources;
+  if (!handle.hydroRotors && mod?.hydroRotors) handle.hydroRotors = mod.hydroRotors;
   return handle;
 }
 
@@ -4115,7 +4117,7 @@ function _buildAtFwDelegate(id, ctx, cfg) {
   const mergedCtx = { ...opts, lodLevel: opts.lodLevel ?? opts.lod ?? 0 };
   const targetId = typeof id === 'string' ? id : (cfg.mod.entryId || '');
   const raw = cfg.oneArg ? cfg.mod.build(mergedCtx) : cfg.mod.build(targetId, mergedCtx);
-  return _finalizeAtFwHandle(raw, cfg.mod, cfg.waterLayout || null);
+  return _finalizeAtFwHandle(raw, cfg.mod, cfg.fluidContainers || null);
 }
 
 function _upgradeAtFwEntry(entry, cfg) {
@@ -4145,9 +4147,10 @@ function _upgradeAtFwEntry(entry, cfg) {
     ...(cfg.mod.atomicSpec ? { atomicSpec: cfg.mod.atomicSpec } : {}),
     ...(mergedFm ? { furnishingMeta: mergedFm } : {}),
     ...(mergedFm?.interactionSockets ? { interactionSockets: mergedFm.interactionSockets } : {}),
-    ...(cfg.waterLayout ? { waterLayout: cfg.waterLayout } : {}),
+    ...(cfg.fluidContainers || cfg.mod.fluidContainers ? { fluidContainers: cfg.fluidContainers || cfg.mod.fluidContainers } : {}),
+    ...(cfg.mod.fluidSources ? { fluidSources: cfg.mod.fluidSources } : {}),
+    ...(cfg.mod.hydroRotors ? { hydroRotors: cfg.mod.hydroRotors } : {}),
   };
-  if (cfg.waterLayout) delete out.waterFeatures;
   const _rawArts = out.furnishingMeta?.articulations;
   if (Array.isArray(_rawArts) && _rawArts.length > 0 && _rawArts.some((a) => !a || !['slide', 'hinge', 'pivot'].includes(a.type) || !Number.isFinite(a.type === 'slide' ? a.distance : a.angle))) {
     const _dropNodes = new Set(_rawArts.map((a) => a?.node).filter(Boolean));
@@ -4259,6 +4262,7 @@ export function upgradeGreyharborEntry(entry) {
     ...(buildingMeta ? { buildingMeta } : {}),
     ...(spec.shellSpec ? { shellSpec: spec.shellSpec } : {}),
     ...(spec.interiorMode ? { interiorMode: spec.interiorMode } : {}),
+    ...(spec.fluidContainers ? { fluidContainers: spec.fluidContainers } : {}),
     ...(spec.glassPanes ? { glassPanes: spec.glassPanes } : {}),
     ...(spec.clothParts ? { clothParts: spec.clothParts } : {}),
     ...(spec.vehicleMeta ? { vehicleMeta: spec.vehicleMeta } : {}),

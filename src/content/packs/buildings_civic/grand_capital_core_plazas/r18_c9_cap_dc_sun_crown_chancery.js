@@ -15,7 +15,7 @@
  *   royal marble podium, six-column Corinthian portico, gilded sun-crown pediment relief, gilded-ribbed
  *   sapphire-slate dome, rooftop lantern, projecting north apse, and four-facade arched lancet windows
  * - Pure empty enterable 2-story royal chancery shell (zero baked desks, cabinets, chairs, or clutter)
- * - Grounded flush at Y = 0 (bufMinY = 0, groundOffsetY = 0), zero legacy waterFeatures
+ * - Grounded flush at Y = 0 (bufMinY = 0, groundOffsetY = 0), dry fluidContainers metadata
  */
 
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -47,6 +47,8 @@ const MAIN_DOOR_HW = 16; // 32 * 0.08 = 2.56m clear width (>= 1.8m)
 const MAIN_DOOR_H = 40;  // 40 * 0.08 = 3.20m clear height (>= 2.6m)
 const REAR_DOOR_HW = 12; // 24 * 0.08 = 1.92m clear width (>= 1.8m)
 const REAR_DOOR_H = 34;  // 34 * 0.08 = 2.72m clear height (>= 2.6m)
+
+export const fluidContainers = Object.freeze([]);
 
 export const facadePlan = Object.freeze({
   a: PLAN_A,
@@ -149,6 +151,7 @@ export const interiorMeta = Object.freeze({
       }),
     }),
   ]),
+  fluidContainers,
 });
 
 export const spec = Object.freeze({
@@ -178,6 +181,7 @@ export const spec = Object.freeze({
   doorClearWidthM: r4(MAIN_DOOR_HW * 2 * VS),
   doorClearHeightM: r4(MAIN_DOOR_H * VS),
   shellSpec: SHELL_SPEC,
+  fluidContainers,
   tags: Object.freeze(['grand_capital', 'dawncrest', 'polity_morningstar', 'royal_chancery', 'gilded_dome', 'r18_remaster']),
 });
 
@@ -1051,6 +1055,7 @@ export function build(id = entryId, ctx = {}) {
     glassPanes,
     clothParts,
     kineticParts,
+    fluidContainers,
     groundOffsetY: 0,
   });
 
@@ -1065,6 +1070,7 @@ export function build(id = entryId, ctx = {}) {
   handle.furnishingMeta = furnishingMeta;
   handle.atomicSpec = atomicSpec;
   handle.kineticParts = kineticParts;
+  handle.fluidContainers = fluidContainers;
   handle.groundOffsetY = 0;
 
   return handle;

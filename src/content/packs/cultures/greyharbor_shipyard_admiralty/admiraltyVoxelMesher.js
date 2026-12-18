@@ -2187,6 +2187,7 @@ function buildDrydockGantryRopewalkShedV3(id, ctx) {
   const interiorMeta = {
     interiorMode: 'procedural',
     shellSpec: ROPEWALK_SHELL_SPEC,
+    fluidContainers: DRYDOCK_FLUID_CONTAINERS,
     plan: { a, b, c, d, grade, mid, plate },
     floors: [0, +((floor - grade + 1) * ROPEWALK_VS).toFixed(4)],
     storyHeightsMeters: [
@@ -2221,6 +2222,7 @@ function buildDrydockGantryRopewalkShedV3(id, ctx) {
     interiorMeta,
     interiorMode: 'procedural',
     shellSpec: ROPEWALK_SHELL_SPEC,
+    fluidContainers: DRYDOCK_FLUID_CONTAINERS,
   });
 }
 
@@ -4121,6 +4123,42 @@ function scaleAdmiraltyColliderBounds(oldBounds, targetBounds, b, hasSubmergedOr
   });
 }
 
+const DRYDOCK_FLUID_CONTAINERS = Object.freeze([
+  Object.freeze({
+    id: 'greyharbor_drydock_caisson_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 17600,
+    spillRimY: 0,
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'drydock_slipway_hatch',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: -1.12, y: 0, z: 3.584 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 1.2,
+      }),
+      Object.freeze({
+        id: 'drydock_tidal_sluice_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: -1.12, y: -1.4, z: 5.88 }),
+        normal: Object.freeze({ x: 0, y: 0, z: -1 }),
+        radiusM: 0.45,
+      }),
+      Object.freeze({
+        id: 'drydock_caisson_drain',
+        kind: 'outlet',
+        localPos: Object.freeze({ x: -1.12, y: -2.464, z: 5.88 }),
+        normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+        radiusM: 0.3,
+      }),
+    ]),
+  }),
+]);
+
+export const fluidContainers = DRYDOCK_FLUID_CONTAINERS;
+
 export const ADMIRALTY_V3_SPECS = Object.freeze({
   c4_gh_bld_drydock_gantry_ropewalk_shed: {
     build: buildDrydockGantryRopewalkShedV3,
@@ -4131,6 +4169,7 @@ export const ADMIRALTY_V3_SPECS = Object.freeze({
     doorHeightCells: 45,
     shellSpec: ROPEWALK_SHELL_SPEC,
     interiorMode: 'procedural',
+    fluidContainers: DRYDOCK_FLUID_CONTAINERS,
     span: [196, 195, 212],
   },
   c4_gh_bld_maritime_prize_auction_rotunda: {
@@ -4225,7 +4264,7 @@ function _collectAtFwChildNames(root, out = new Set()) {
   return out;
 }
 
-function _finalizeAtFwHandle(handle, mod, waterLayout = null) {
+function _finalizeAtFwHandle(handle, mod, containerOverride = null) {
   if (!handle) return handle;
   const targetMinY = handle.bounds?.min?.y;
   const allBufLists = [handle.buffers, handle.object3D?.buffers].filter(Array.isArray);
@@ -4352,10 +4391,10 @@ function _finalizeAtFwHandle(handle, mod, waterLayout = null) {
   if (!handle.kineticMetadata && mod?.kineticMetadata) handle.kineticMetadata = mod.kineticMetadata;
   if (!handle.atomicSpec && mod?.atomicSpec) handle.atomicSpec = mod.atomicSpec;
   if (!handle.furnishingMeta && mod?.furnishingMeta) handle.furnishingMeta = mod.furnishingMeta;
-  if (waterLayout) {
-    handle.waterLayout = waterLayout;
-    delete handle.waterFeatures;
-  }
+  const fc = containerOverride || mod?.fluidContainers || null;
+  if (fc) handle.fluidContainers = fc;
+  if (!handle.fluidSources && mod?.fluidSources) handle.fluidSources = mod.fluidSources;
+  if (!handle.hydroRotors && mod?.hydroRotors) handle.hydroRotors = mod.hydroRotors;
   return handle;
 }
 
@@ -4364,7 +4403,7 @@ function _buildAtFwDelegate(id, ctx, cfg) {
   const mergedCtx = { ...opts, lodLevel: opts.lodLevel ?? opts.lod ?? 0 };
   const targetId = typeof id === 'string' ? id : (cfg.mod.entryId || '');
   const raw = cfg.oneArg ? cfg.mod.build(mergedCtx) : cfg.mod.build(targetId, mergedCtx);
-  return _finalizeAtFwHandle(raw, cfg.mod, cfg.waterLayout || null);
+  return _finalizeAtFwHandle(raw, cfg.mod, cfg.fluidContainers || null);
 }
 
 function _upgradeAtFwEntry(entry, cfg) {
@@ -4394,9 +4433,10 @@ function _upgradeAtFwEntry(entry, cfg) {
     ...(cfg.mod.atomicSpec ? { atomicSpec: cfg.mod.atomicSpec } : {}),
     ...(mergedFm ? { furnishingMeta: mergedFm } : {}),
     ...(mergedFm?.interactionSockets ? { interactionSockets: mergedFm.interactionSockets } : {}),
-    ...(cfg.waterLayout ? { waterLayout: cfg.waterLayout } : {}),
+    ...(cfg.fluidContainers || cfg.mod.fluidContainers ? { fluidContainers: cfg.fluidContainers || cfg.mod.fluidContainers } : {}),
+    ...(cfg.mod.fluidSources ? { fluidSources: cfg.mod.fluidSources } : {}),
+    ...(cfg.mod.hydroRotors ? { hydroRotors: cfg.mod.hydroRotors } : {}),
   };
-  if (cfg.waterLayout) delete out.waterFeatures;
   const _rawArts = out.furnishingMeta?.articulations;
   if (Array.isArray(_rawArts) && _rawArts.length > 0 && _rawArts.some((a) => !a || !['slide', 'hinge', 'pivot'].includes(a.type) || !Number.isFinite(a.type === 'slide' ? a.distance : a.angle))) {
     const _dropNodes = new Set(_rawArts.map((a) => a?.node).filter(Boolean));
@@ -4518,6 +4558,7 @@ export function upgradeAdmiraltyEntry(entry) {
     ...(buildingMeta ? { buildingMeta } : {}),
     ...(spec.shellSpec ? { shellSpec: spec.shellSpec } : {}),
     ...(spec.interiorMode ? { interiorMode: spec.interiorMode } : {}),
+    ...(spec.fluidContainers ? { fluidContainers: spec.fluidContainers } : {}),
     ...(spec.glassPanes ? { glassPanes: spec.glassPanes } : {}),
     ...(spec.clothParts ? { clothParts: spec.clothParts } : {}),
     ...(spec.vehicleMeta ? { vehicleMeta: spec.vehicleMeta } : {}),

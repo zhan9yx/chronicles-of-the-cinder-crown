@@ -18,9 +18,9 @@
  *     (`customs_harbor_signal_bell`, `hinge`) and spire gilded brass weathervane
  *     (`customs_clocktower_weathervane`, `spin`) resolvable via `handle.object3D.getObjectByName` with
  *     real geometry buffers; top-level static `entryId`, `spec`, `facadePlan`, `interiorMeta`,
- *     `atomicSpec`, `furnishingMeta`, `kineticParts`, `WATER_LAYOUT_V2`.
+ *     `atomicSpec`, `furnishingMeta`, `kineticParts`, `fluidContainers`.
  *  4. Grounded Flush at y=0 (`bufMinY === 0`, `groundOffsetY === 0`), East quay dry-masonry cargo
- *     quarantine basin (`WATER_LAYOUT_V2`, zero baked water voxels), 3 rod-anchored wind-swaying
+ *     quarantine basin (`fluidContainers`, zero baked water voxels), 3 rod-anchored wind-swaying
  *     port banners/pennants (`clothParts`), zero external IP names, zero emoji.
  */
 
@@ -127,25 +127,39 @@ function createScaledGrid(fg, s) {
 const BELL_NODE = 'customs_harbor_signal_bell';
 const VANE_NODE = 'customs_clocktower_weathervane';
 
-export const WATER_LAYOUT_V2 = Object.freeze({
-  version: 2,
-  bakedWaterVoxels: false,
-  basins: Object.freeze([
-    Object.freeze({
-      id: 'east_cargo_quarantine_basin',
-      shape: 'rect',
-      minX: lx(BASIN_X0 + 2),
-      maxX: lx(BASIN_X1 - 2),
-      minZ: lz(BASIN_Z0 + 2),
-      maxZ: lz(BASIN_Z1 - 2),
-      floorY: ly(BASIN_FLOOR_Y),
-      rimY: ly(BASIN_RIM_Y),
-      surfaceY: ly(BASIN_RIM_Y - 1.5),
-      inlet: Object.freeze({ x: lx(BASIN_X0 + 2), y: ly(BASIN_RIM_Y), z: lz(87) }),
-      outlet: Object.freeze({ x: lx(BASIN_X1 - 2), y: ly(BASIN_FLOOR_Y + 1), z: lz(87) }),
-    }),
-  ]),
-});
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'east_cargo_quarantine_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 759,
+    spillRimY: ly(BASIN_RIM_Y),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'east_cargo_quarantine_basin_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: lx((BASIN_X0 + BASIN_X1) * 0.5), y: ly(BASIN_RIM_Y), z: lz((BASIN_Z0 + BASIN_Z1) * 0.5) }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.52,
+      }),
+      Object.freeze({
+        id: 'east_cargo_quarantine_basin_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: lx(BASIN_X0 + 2), y: ly(BASIN_RIM_Y), z: lz(87) }),
+        normal: Object.freeze({ x: 1, y: 0, z: 0 }),
+        radiusM: 0.08,
+      }),
+      Object.freeze({
+        id: 'east_cargo_quarantine_basin_outlet',
+        kind: 'outlet',
+        localPos: Object.freeze({ x: lx(BASIN_X1 - 2), y: ly(BASIN_FLOOR_Y + 1), z: lz(87) }),
+        normal: Object.freeze({ x: 1, y: 0, z: 0 }),
+        radiusM: 0.08,
+      }),
+    ]),
+  }),
+]);
 
 export const facadePlan = Object.freeze({
   a: A,
@@ -177,7 +191,7 @@ export const spec = Object.freeze({
   primaryWallHeightM: toM(PLATE_Y),
   doorClearWidthM: toM(DOOR_X1 - DOOR_X0),
   doorClearHeightM: toM(DOOR_Y1 - FLOOR1_TOP),
-  waterLayout: WATER_LAYOUT_V2,
+  fluidContainers,
   tags: Object.freeze(['building', 'customs_house', 'coral_arcade', 'L_wing', 'kingdom_greyharbor_south']),
 });
 
@@ -239,7 +253,7 @@ export const interiorMeta = Object.freeze({
       passable: true,
     }),
   ]),
-  waterLayout: WATER_LAYOUT_V2,
+  fluidContainers,
   facilities: Object.freeze({
     hearths: Object.freeze([
       Object.freeze({
@@ -920,7 +934,7 @@ export function build(id = entryId, ctx = {}) {
     glassPanes,
     clothParts,
     kineticParts,
-    waterLayout: WATER_LAYOUT_V2,
+    fluidContainers,
   });
 
   if (handle.object3D && Array.isArray(handle.object3D.buffers)) {
@@ -949,7 +963,7 @@ export function build(id = entryId, ctx = {}) {
   handle.atomicSpec = atomicSpec;
   handle.furnishingMeta = furnishingMeta;
   handle.kineticParts = kineticParts;
-  handle.waterLayout = WATER_LAYOUT_V2;
+  handle.fluidContainers = fluidContainers;
   handle.paletteAccentHex = shadeColorHex(PAL.roofBlueA, 1.0);
 
   return handle;

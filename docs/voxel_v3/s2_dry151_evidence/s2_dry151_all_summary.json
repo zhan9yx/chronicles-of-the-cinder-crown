@@ -1,0 +1,60 @@
+{
+  "totalWaves": 10,
+  "totalFiles": 151,
+  "passCount": 151,
+  "lockViolationsCount": 0,
+  "threeRemainingCount": 1,
+  "totalFluidContainers": 164,
+  "waves": [
+    {
+      "wave": "DRY-W01",
+      "passCount": 16,
+      "totalCount": 16
+    },
+    {
+      "wave": "DRY-W02",
+      "passCount": 16,
+      "totalCount": 16
+    },
+    {
+      "wave": "DRY-W03",
+      "passCount": 16,
+      "totalCount": 16
+    },
+    {
+      "wave": "DRY-W04",
+      "passCount": 16,
+      "totalCount": 16
+    },
+    {
+      "wave": "DRY-W05",
+      "passCount": 16,
+      "totalCount": 16
+    },
+    {
+      "wave": "DRY-W06",
+      "passCount": 16,
+      "totalCount": 16
+    },
+    {
+      "wave": "DRY-W07",
+      "passCount": 16,
+      "totalCount": 16
+    },
+    {
+      "wave": "DRY-W08",
+      "passCount": 16,
+      "totalCount": 16
+    },
+    {
+      "wave": "DRY-W09",
+      "passCount": 16,
+      "totalCount": 16
+    },
+    {
+      "wave": "DRY-W10",
+      "passCount": 7,
+      "totalCount": 7
+    }
+  ]
+}

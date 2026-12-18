@@ -512,7 +512,114 @@ function addDentilBeltX(g, z0, z1, y, xWall, dirX, stone, trim) {
   }
 }
 
-export function build(idOrCtx = entryId, maybeCtx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "upstream_siphon_headbay",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 6768,
+    spillRimY: 1.25,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "upstream_siphon_headbay_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -0.0313,
+          y: 1.25,
+          z: -2.5,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 1.375,
+      }),
+      Object.freeze({
+        id: "upstream_siphon_headbay_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -0.0313,
+          y: 1.4,
+          z: -4.0688,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "downstream_siphon_tailbay",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 7971,
+    spillRimY: 0.9375,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "downstream_siphon_tailbay_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -0.0313,
+          y: 0.9375,
+          z: 1.5625,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 1.325,
+      }),
+      Object.freeze({
+        id: "downstream_siphon_tailbay_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -0.0313,
+          y: 1.0875,
+          z: 0.0562,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "upstream_siphon_headbay_source",
+    kind: "channel_inlet",
+    flowRateLs: 18,
+    localPos: Object.freeze({
+      x: -0.0313,
+      y: 1.5,
+      z: -2.5,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(idOrCtx = entryId, maybeCtx = {}) {
   const isObj = idOrCtx !== null && typeof idOrCtx === 'object';
   const id = isObj ? entryId : (idOrCtx || entryId);
   const ctx = isObj ? idOrCtx : (maybeCtx || {});
@@ -907,55 +1014,7 @@ export function build(idOrCtx = entryId, maybeCtx = {}) {
   );
 
   // 11. Strict v2 waterLayout: Upstream Headbay Pool + Downstream Tailbay Pool + 2 Siphon Pour Flows
-  const waterLayout = Object.freeze({
-    version: 2,
-    pools: Object.freeze([
-      Object.freeze({
-        id: 'upstream_siphon_headbay',
-        outlineXZ: Object.freeze([
-          Object.freeze([toX(CANAL_X0 + 0.5), toZ(C + 4.5)]),
-          Object.freeze([toX(CANAL_X1 - 0.5), toZ(C + 4.5)]),
-          Object.freeze([toX(CANAL_X1 - 0.5), toZ(MID_Z - 4.5)]),
-          Object.freeze([toX(CANAL_X0 + 0.5), toZ(MID_Z - 4.5)]),
-        ]),
-        bottomY: toY(11),
-        levelY: toY(18.5),
-        rimY: toY(20),
-        waveM: 0.028,
-      }),
-      Object.freeze({
-        id: 'downstream_siphon_tailbay',
-        outlineXZ: Object.freeze([
-          Object.freeze([toX(CANAL_X0 + 0.5), toZ(MID_Z + 6.5)]),
-          Object.freeze([toX(CANAL_X1 - 0.5), toZ(MID_Z + 6.5)]),
-          Object.freeze([toX(CANAL_X1 - 0.5), toZ(D_WALL - 4.5)]),
-          Object.freeze([toX(CANAL_X0 + 0.5), toZ(D_WALL - 4.5)]),
-        ]),
-        bottomY: toY(4),
-        levelY: toY(10.5),
-        rimY: toY(15),
-        waveM: 0.032,
-      }),
-    ]),
-    flows: Object.freeze([
-      Object.freeze({
-        id: 'west_siphon_cascade',
-        kind: 'pour',
-        source: Object.freeze([toX(69.0), toY(23.5), toZ(110.0)]),
-        receiver: 'downstream_siphon_tailbay',
-        landingXZ: Object.freeze([toX(69.0), toZ(118.0)]),
-        widthM: 0.34,
-      }),
-      Object.freeze({
-        id: 'east_siphon_cascade',
-        kind: 'pour',
-        source: Object.freeze([toX(110.0), toY(23.5), toZ(110.0)]),
-        receiver: 'downstream_siphon_tailbay',
-        landingXZ: Object.freeze([toX(110.0), toZ(118.0)]),
-        widthM: 0.34,
-      }),
-    ]),
-  });
+  
 
   // 12. Build 3 Separable Pivot-Centered Kinetic Sub-Meshes at 6.25cm (zero double-offset, worldMinY >= 0)
   // Sub-mesh A: Aged-Bronze Portcullis Siphon Sluice Gate Leaf (46x33x4 voxels, localMinY === 0 at y = 20)
@@ -1023,7 +1082,6 @@ export function build(idOrCtx = entryId, maybeCtx = {}) {
     atomicSpec,
     glassPanes,
     clothParts,
-    waterLayout,
     kineticParts: resolvedKineticParts,
   });
 
@@ -1063,3 +1121,15 @@ export default Object.freeze({
   atomicSpec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

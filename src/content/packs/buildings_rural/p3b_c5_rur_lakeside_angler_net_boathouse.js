@@ -101,25 +101,7 @@ function toLocalZ(gz) {
 }
 
 // Canonical 3D waterLayout v2 for the dry-carved West covered boat slip (zero baked water voxels)
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'boathouse_west_boat_slip',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(SLIP_X0 + 3), toLocalZ(SLIP_Z0 + 3)]),
-        Object.freeze([toLocalX(SLIP_X1 - 3), toLocalZ(SLIP_Z0 + 3)]),
-        Object.freeze([toLocalX(SLIP_X1 - 3), toLocalZ(SLIP_Z1 + 10)]),
-        Object.freeze([toLocalX(SLIP_X0 + 3), toLocalZ(SLIP_Z1 + 10)]),
-      ]),
-      bottomY: 0.1,
-      levelY: 0.5,
-      rimY: toLocalY(DECK),
-      waveM: 0.02,
-    }),
-  ]),
-  flows: Object.freeze([]),
-});
+
 
 const WATER_BASIN_SPEC = Object.freeze({
   id: 'boathouse_west_boat_slip',
@@ -192,7 +174,6 @@ export const spec = Object.freeze({
   doorClearHeightM: 2.625,
   footprintMeters: Object.freeze({ width: 9.625, depth: 7.25 }),
   waterBasin: WATER_BASIN_SPEC,
-  waterLayout,
   palette: Object.freeze({
     stoneDeep: 0x4c5259,
     plinthMid: 0x616870,
@@ -260,7 +241,6 @@ export const interiorMeta = Object.freeze({
   floors: Object.freeze([0, toLocalY(DECK), toLocalY(FLOOR2)]),
   storyHeightsMeters: Object.freeze([3.375, 3.1875]),
   waterBasin: WATER_BASIN_SPEC,
-  waterLayout,
   facilities: Object.freeze({
     hearths: Object.freeze([SMOKER_HEARTH_SPEC]),
   }),
@@ -522,7 +502,39 @@ function addStormLantern(g, lx, ly, lz, ironFn, brassFn, glowFn) {
   g.box(lx, ly + 9, lz, lx, ly + 10, lz, brassFn, 'metal');
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "boathouse_west_boat_slip",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 15411,
+    spillRimY: 0.8125,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "boathouse_west_boat_slip_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -2.9063,
+          y: 0.8125,
+          z: 0.5938,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 1.225,
+      }),
+    ]),
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
   const P = spec.palette;
 
@@ -917,7 +929,6 @@ export function build(id = entryId, ctx = {}) {
     groundOffsetY: 0,
     facadePlan,
     interiorMeta,
-    waterLayout,
     glassPanes: Object.freeze(glassPanes),
     clothParts,
     kineticParts,
@@ -961,7 +972,6 @@ export function build(id = entryId, ctx = {}) {
   handle.furnishingMeta = furnishingMeta;
   handle.kineticParts = kineticParts;
   handle.atomicSpec = atomicSpec;
-  handle.waterLayout = waterLayout;
   return handle;
 }
 
@@ -973,6 +983,16 @@ export default Object.freeze({
   furnishingMeta,
   kineticParts,
   atomicSpec,
-  waterLayout,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

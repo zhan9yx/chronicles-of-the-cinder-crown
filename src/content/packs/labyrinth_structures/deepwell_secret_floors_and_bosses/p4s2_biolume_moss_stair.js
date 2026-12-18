@@ -446,7 +446,114 @@ function addCornerQuoins(stamp, uEdge, inwardSign, y0, y1, lightStone, darkStone
   }
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "west_moss_stair_spring_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1192,
+    spillRimY: 0.816,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "west_moss_stair_spring_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -2.7844,
+          y: 0.816,
+          z: 2.0282,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.3475,
+      }),
+      Object.freeze({
+        id: "west_moss_stair_spring_basin_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -2.7844,
+          y: 0.966,
+          z: 0.4625,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "east_moss_stair_spring_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1192,
+    spillRimY: 0.816,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "east_moss_stair_spring_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 2.7782,
+          y: 0.816,
+          z: 2.0282,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.3475,
+      }),
+      Object.freeze({
+        id: "east_moss_stair_spring_basin_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 2.7782,
+          y: 0.966,
+          z: 0.4625,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "west_moss_stair_spring_basin_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: -2.7844,
+      y: 1.066,
+      z: 2.0282,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const actualId = typeof id === 'string' ? id : entryId;
   const actualCtx = typeof id === 'object' && id !== null ? id : ctx;
   const g = grid(W, H, D, VS);
@@ -910,55 +1017,7 @@ export function build(id = entryId, ctx = {}) {
   ];
 
   // Strict v2 waterLayout for west & east dry-carved cascading moss spring basins
-  const waterLayout = {
-    version: 2,
-    pools: [
-      {
-        id: 'west_moss_stair_spring_basin',
-        outlineXZ: [
-          [wx(sc(24)), wz(basinZ0)],
-          [wx(sc(34) + 0.9), wz(basinZ0)],
-          [wx(sc(34) + 0.9), wz(basinZ1 + 0.9)],
-          [wx(sc(24)), wz(basinZ1 + 0.9)],
-        ],
-        bottomY: wy(5.2 * S),
-        levelY: wy(9.0 * S),
-        rimY: wy(10.2 * S),
-        waveM: 0.014,
-      },
-      {
-        id: 'east_moss_stair_spring_basin',
-        outlineXZ: [
-          [wx(sc(94)), wz(basinZ0)],
-          [wx(sc(104) + 0.9), wz(basinZ0)],
-          [wx(sc(104) + 0.9), wz(basinZ1 + 0.9)],
-          [wx(sc(94)), wz(basinZ1 + 0.9)],
-        ],
-        bottomY: wy(5.2 * S),
-        levelY: wy(9.0 * S),
-        rimY: wy(10.2 * S),
-        waveM: 0.014,
-      },
-    ],
-    flows: [
-      {
-        id: 'west_moss_spring_spout',
-        kind: 'pour',
-        source: [wx(sc(29)), wy(17.8 * S), wz(79.5 * S)],
-        receiver: 'west_moss_stair_spring_basin',
-        landingXZ: [wx(sc(29)), wz(sc(82))],
-        widthM: r3(1.6 * S * VS),
-      },
-      {
-        id: 'east_moss_spring_spout',
-        kind: 'pour',
-        source: [wx(sc(99)), wy(17.8 * S), wz(79.5 * S)],
-        receiver: 'east_moss_stair_spring_basin',
-        landingXZ: [wx(sc(99)), wz(sc(82))],
-        widthM: r3(1.6 * S * VS),
-      },
-    ],
-  };
+  
 
   // Resolved kineticParts aligned to occupied bounds
   const resolvedKineticParts = [
@@ -992,7 +1051,6 @@ export function build(id = entryId, ctx = {}) {
       atomicSpec,
       glassPanes,
       clothParts,
-      waterLayout,
       kineticParts: resolvedKineticParts,
     }
   );
@@ -1056,3 +1114,15 @@ export function build(id = entryId, ctx = {}) {
 
 export const buildVisual = build;
 export default build;
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

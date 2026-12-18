@@ -135,34 +135,7 @@ export const interiorMeta = Object.freeze({
 });
 
 // ---- Water Layout v2 (strict schema: front-right dry-cavity star-mirror reflection pool + bronze spout) ----
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'star_mirror_pool',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(77), toLocalZ(81)]),
-        Object.freeze([toLocalX(87), toLocalZ(81)]),
-        Object.freeze([toLocalX(87), toLocalZ(89)]),
-        Object.freeze([toLocalX(77), toLocalZ(89)]),
-      ]),
-      bottomY: toLocalY(6),
-      levelY: toLocalY(11),
-      rimY: toLocalY(13),
-      waveM: 0.012,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'astral_mirror_spout',
-      kind: 'pour',
-      source: Object.freeze([toLocalX(82), toLocalY(16), toLocalZ(80.5)]),
-      receiver: 'star_mirror_pool',
-      landingXZ: Object.freeze([toLocalX(82), toLocalZ(84)]),
-      widthM: 0.16,
-    }),
-  ]),
-});
+
 
 // ---- Glass Panes (4 arched clerestory prism skylight windows, 2-element positive size) ----
 export const glassPanes = Object.freeze([
@@ -782,7 +755,72 @@ function sculptStarRefractionPlinth(g) {
 }
 
 // ---- Main build / buildVisual entrypoints ----
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "star_mirror_pool",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 560,
+    spillRimY: 1.3,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "star_mirror_pool_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 2.6,
+          y: 1.3,
+          z: 2.9,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.32,
+      }),
+      Object.freeze({
+        id: "star_mirror_pool_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 2.6,
+          y: 1.45,
+          z: 2.65,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "star_mirror_pool_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 2.6,
+      y: 1.55,
+      z: 2.9,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const effectiveId = typeof id === 'string' && id.trim() ? id : entryId;
   const effectiveCtx = typeof id === 'object' && id !== null ? id : (ctx || {});
   const lodLevel = effectiveCtx.lodLevel ?? effectiveCtx.lod ?? (effectiveCtx.detail === 'lod1' ? 1 : 0);
@@ -800,7 +838,6 @@ export function build(id = entryId, ctx = {}) {
     facadePlan,
     interiorMeta,
     interiorMode: 'procedural',
-    waterLayout,
     furnishingMeta,
     kineticParts,
     atomicSpec,
@@ -824,7 +861,6 @@ export default Object.freeze({
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
   furnishingMeta,
   kineticParts,
   atomicSpec,
@@ -833,3 +869,15 @@ export default Object.freeze({
   build,
   buildVisual,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

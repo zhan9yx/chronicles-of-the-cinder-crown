@@ -50,9 +50,6 @@ const PAL = Object.freeze({
   bronze: 0xc89a38,
   bronzeDark: 0x8a6520,
   iron: 0x363b42,
-  waterDeep: 0x247888,
-  waterMid: 0x3ba2b2,
-  waterFoam: 0x8ae0e8,
   seaGlassGlow: 0x70f0ff,
   warmRune: 0xffd670,
   bannerTeal: 0x25786c,
@@ -82,9 +79,6 @@ const P_LEAF_LT = coarsePaint('thatch', PAL.canopyLeafLt, 2);
 const P_BRONZE = coarsePaint('metal', PAL.bronze, 2);
 const P_BRONZE_DK = coarsePaint('metal', PAL.bronzeDark, 2);
 const P_IRON = coarsePaint('metal', PAL.iron, 2);
-const P_WATER_DP = coarsePaint('silk', PAL.waterDeep, 3);
-const P_WATER_MD = coarsePaint('silk', PAL.waterMid, 3);
-const P_WATER_FM = coarsePaint('silk', PAL.waterFoam, 2);
 const P_GLOW_SEA = paint('glaze', PAL.seaGlassGlow);
 const P_GLOW_WARM = paint('glaze', PAL.warmRune);
 
@@ -99,6 +93,61 @@ export const facadePlan = Object.freeze({
   plate: 93,
 });
 
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'canal_stream_pool',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 34939,
+    spillRimY: toLY(16),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'canal_stream_pool_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: toLX(CX), y: toLY(16), z: toLZ(CZ) }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 2.75,
+      }),
+      Object.freeze({
+        id: 'west_embankment_spring_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: toLX(26), y: 1.08, z: toLZ(74) }),
+        normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+        radiusM: 0.175,
+      }),
+      Object.freeze({
+        id: 'east_embankment_spring_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: toLX(134), y: 1.08, z: toLZ(162) }),
+        normal: Object.freeze({ x: 0, y: 0, z: -1 }),
+        radiusM: 0.175,
+      }),
+    ]),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'west_embankment_spring',
+    kind: 'water',
+    containerId: 'canal_stream_pool',
+    localPos: Object.freeze({ x: toLX(26), y: 1.08, z: toLZ(72) }),
+    direction: Object.freeze({ x: 0, y: -0.7, z: 0.7141 }),
+    flowRateLs: 2.5,
+    radiusM: 0.175,
+  }),
+  Object.freeze({
+    id: 'east_embankment_spring',
+    kind: 'water',
+    containerId: 'canal_stream_pool',
+    localPos: Object.freeze({ x: toLX(134), y: 1.08, z: toLZ(164) }),
+    direction: Object.freeze({ x: 0, y: -0.7, z: -0.7141 }),
+    flowRateLs: 2.5,
+    radiusM: 0.175,
+  }),
+]);
+
 export const spec = Object.freeze({
   id: entryId,
   shortName: 'canopy_lantern_bridge',
@@ -110,6 +159,8 @@ export const spec = Object.freeze({
   plan: Object.freeze([42, 118, 35, 200]),
   minY: 0,
   groundOffsetY: 0,
+  fluidContainers,
+  fluidSources,
 });
 
 export const interiorMeta = Object.freeze({
@@ -138,44 +189,8 @@ export const interiorMeta = Object.freeze({
       }),
     }),
   ]),
-});
-
-// ---- Static top-level waterLayout v2 (bridge canal stream underneath along X + 2 embankment spring pours) ----
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'canal_stream_pool',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLX(13), toLZ(74)]),
-        Object.freeze([toLX(146), toLZ(74)]),
-        Object.freeze([toLX(146), toLZ(162)]),
-        Object.freeze([toLX(13), toLZ(162)]),
-      ]),
-      bottomY: 0.1875,
-      levelY: 0.72,
-      rimY: 1.0,
-      waveM: 0.03,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'west_embankment_spring',
-      kind: 'pour',
-      source: Object.freeze([toLX(26), 1.08, toLZ(72)]),
-      receiver: 'canal_stream_pool',
-      landingXZ: Object.freeze([toLX(26), toLZ(80)]),
-      widthM: 0.35,
-    }),
-    Object.freeze({
-      id: 'east_embankment_spring',
-      kind: 'pour',
-      source: Object.freeze([toLX(134), 1.08, toLZ(164)]),
-      receiver: 'canal_stream_pool',
-      landingXZ: Object.freeze([toLX(134), toLZ(156)]),
-      widthM: 0.35,
-    }),
-  ]),
+  fluidContainers,
+  fluidSources,
 });
 
 // ---- Static top-level kineticParts (4 local-space mechanisms, zero double-offset) ----
@@ -458,22 +473,18 @@ function sculptCanopyLanternBridge(g, isLod1) {
   // 1. Base Riverbed & Stone Embankment Apron (y = 0..2 flush at y = 0, exact x = 10..149, z = 6..229)
   g.box(OCC_MIN_X, 0, OCC_MIN_Z, OCC_MAX_X, 2, OCC_MAX_Z, P_STONE_DK, 'stone_masonry');
 
-  // Canal water basin between z = 74..162 (water surface at y = 11, stone bed at y = 3)
+  // Dry closed-shell stone canal basin between z = 74..162 (solid stone bed at y = 3, zero static water voxels)
   g.box(OCC_MIN_X + 3, 3, 74, OCC_MAX_X - 3, 3, 162, P_STONE_DK, 'stone_masonry');
-  for (let x = OCC_MIN_X + 3; x <= OCC_MAX_X - 3; x++) {
-    for (let z = 74; z <= 162; z++) {
-      const distEdge = Math.min(z - 74, 162 - z);
-      const isStreak = (x + z * 2) % 17 === 0 && distEdge > 6;
-      const fn = (distEdge <= 3 || isStreak) ? P_WATER_FM : (distEdge < 18 ? P_WATER_MD : P_WATER_DP);
-      g.set(x, 11, z, fn(x, 11, z), 'water_surface');
-    }
-  }
 
-  // North & South Mossy Stone Quay Embankments flanking the canal (z = 6..73 and z = 163..229)
+  // North & South Mossy Stone Quay Embankments + West & East Closed Retaining Weir Walls sealing the canal
   g.box(OCC_MIN_X, 3, OCC_MIN_Z, OCC_MAX_X, 16, 73, P_STONE, 'stone_masonry');
   g.box(OCC_MIN_X, 3, 163, OCC_MAX_X, 16, OCC_MAX_Z, P_STONE, 'stone_masonry');
+  g.box(OCC_MIN_X, 3, 74, OCC_MIN_X + 2, 16, 162, P_STONE, 'stone_masonry');
+  g.box(OCC_MAX_X - 2, 3, 74, OCC_MAX_X, 16, 162, P_STONE, 'stone_masonry');
   g.box(OCC_MIN_X, 15, 69, OCC_MAX_X, 17, 73, P_MOSS, 'stone_masonry');
   g.box(OCC_MIN_X, 15, 163, OCC_MAX_X, 17, 167, P_MOSS, 'stone_masonry');
+  g.box(OCC_MIN_X, 15, 74, OCC_MIN_X + 2, 16, 162, P_MOSS, 'stone_masonry');
+  g.box(OCC_MAX_X - 2, 15, 74, OCC_MAX_X, 16, 162, P_MOSS, 'stone_masonry');
 
   // Embankment mooring bollards with bronze caps
   for (const bx of [19, 140]) {
@@ -482,7 +493,7 @@ function sculptCanopyLanternBridge(g, isLod1) {
       g.box(bx - 2, 28, bz - 2, bx + 2, 29, bz + 2, P_BRONZE, 'forged_metal');
     }
   }
-  // Carved bronze water spouts on North-West & South-East embankments matching waterLayout.flows
+  // Carved bronze water spouts on North-West & South-East embankments matching fluidSources
   g.box(24, 14, 71, 28, 17, 75, P_BRONZE, 'forged_metal');
   g.box(132, 14, 161, 136, 17, 165, P_BRONZE, 'forged_metal');
 
@@ -741,7 +752,8 @@ export function build(id = entryId, ctx = {}) {
     facadePlan,
     interiorMeta,
     interiorMode: 'procedural',
-    waterLayout,
+    fluidContainers,
+    fluidSources,
     furnishingMeta,
     kineticParts,
     atomicSpec,
@@ -765,7 +777,8 @@ export default Object.freeze({
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
+  fluidContainers,
+  fluidSources,
   furnishingMeta,
   kineticParts,
   atomicSpec,

@@ -129,25 +129,7 @@ export const interiorMeta = Object.freeze({
 });
 
 // ---- Water Layout v2 (strict schema: recessed dry fen mooring slip, ZERO baked water voxels) ----
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'fen_dugout_mooring_slip',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(s(76)), toLocalZ(s(22))]),
-        Object.freeze([toLocalX(s(113)), toLocalZ(s(22))]),
-        Object.freeze([toLocalX(s(113)), toLocalZ(s(98))]),
-        Object.freeze([toLocalX(s(76)), toLocalZ(s(98))]),
-      ]),
-      bottomY: toLocalY(s(2)),
-      levelY: toLocalY(s(10)),
-      rimY: toLocalY(s(14)),
-      waveM: 0.03,
-    }),
-  ]),
-  flows: Object.freeze([]),
-});
+
 
 // ---- Glass Panes (4 teal-tinted marsh boathouse windows, 2-element positive size) ----
 export const glassPanes = Object.freeze([
@@ -659,7 +641,39 @@ function sculptLizardfolkFenDugoutLanding(g) {
 }
 
 // ---- Main build / buildVisual entrypoints ----
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "fen_dugout_mooring_slip",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 33380,
+    spillRimY: 1.375,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "fen_dugout_mooring_slip_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 3.094,
+          y: 1.375,
+          z: 0.8435,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 1.4752,
+      }),
+    ]),
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const effectiveId = typeof id === 'string' && id.trim() ? id : entryId;
   const effectiveCtx = typeof id === 'object' && id !== null ? id : (ctx || {});
   const lodLevel = effectiveCtx.lodLevel ?? effectiveCtx.lod ?? (effectiveCtx.detail === 'lod1' ? 1 : 0);
@@ -677,7 +691,6 @@ export function build(id = entryId, ctx = {}) {
     facadePlan,
     interiorMeta,
     interiorMode: 'procedural',
-    waterLayout,
     furnishingMeta,
     kineticParts,
     atomicSpec,
@@ -701,7 +714,6 @@ export default Object.freeze({
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
   furnishingMeta,
   kineticParts,
   atomicSpec,
@@ -710,3 +722,14 @@ export default Object.freeze({
   build,
   buildVisual,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

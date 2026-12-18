@@ -145,7 +145,72 @@ function poly16Dist(dx, dz) {
   return Math.max(ax, az, (ax + az) * 0.7071);
 }
 
-export function build(ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "terracotta_cistern_interior_cavity",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 104,
+    spillRimY: 0.64,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "terracotta_cistern_interior_cavity_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.64,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.1792,
+      }),
+      Object.freeze({
+        id: "terracotta_cistern_interior_cavity_outlet",
+        kind: "outlet",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.56,
+          z: 0.304,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 0,
+          z: 1,
+        }),
+        radiusM: 0.12,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "terracotta_cistern_interior_cavity_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 0,
+      y: 0.89,
+      z: 0,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
 
   const P = {
@@ -305,34 +370,12 @@ export function build(ctx = {}) {
       r4((z - cz) * VOXEL_SIZE),
     ]);
 
-  const waterFeatures = Object.freeze([
-    // Rainwater surface inside the hollow terracotta cistern cavity
-    Object.freeze({
-      kind: 'surface',
-      position: local(CX, WATER_VY, CZ),
-      size: Object.freeze([r3(48 * VOXEL_SIZE), r3(48 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r4(-Math.PI * 0.5), 0, 0]),
-      tint: 0x6cb8cc,
-      amplitude: 0.008,
-      phase: 0,
-    }),
-    // Trickling rainwater stream falling from the bamboo downspout lip into the cistern
-    Object.freeze({
-      kind: 'jet',
-      position: local(37, 77, CZ),
-      size: Object.freeze([r3(4 * VOXEL_SIZE), r3(14 * VOXEL_SIZE)]),
-      rotation: Object.freeze([0, 0, r4(-0.14)]),
-      tint: 0x9ad8e8,
-      amplitude: 0.012,
-      phase: 0.4,
-    }),
-  ]);
+  
 
   return finish(entryId, g, ctx, {
     spec,
     facadePlan,
     interiorMeta,
-    waterFeatures,
     kineticParts: Object.freeze([]),
     groundOffsetY: 0,
   });
@@ -345,3 +388,15 @@ export default Object.freeze({
   spec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

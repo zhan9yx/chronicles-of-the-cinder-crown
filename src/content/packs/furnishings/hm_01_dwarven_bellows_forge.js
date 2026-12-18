@@ -13,8 +13,7 @@
  *   west flank, linked to cast-iron tuyeres feeding the firebox (`kineticMetadata`).
  * - Copper-plated twin-horn dwarven anvil seated on an iron-banded oak stump, side forged
  *   tool rack with tongs and hammers, and a carved hollow oak quenching tub (zero static
- *   water voxels, paired with `spec.waterBasin`, `interiorMeta.waterCavities`, and runtime
- *   `waterFeatures`).
+ *   water voxels, declared as a closed-shell dry container in `fluidContainers`).
  */
 
 import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
@@ -99,10 +98,35 @@ const QUENCH_TUB_BASIN = Object.freeze({
   liveShaderWater: true,
 });
 
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'dwarven_forge_quench_tub',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 65.4,
+    spillRimY: r4(TUB_RIM_VY * VOXEL_SIZE),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'quench_tub_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({
+          x: r4((TUB_CX - CX) * VOXEL_SIZE),
+          y: r4(TUB_RIM_VY * VOXEL_SIZE),
+          z: r4((TUB_CZ - CZ) * VOXEL_SIZE),
+        }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: r4(11.1 * VOXEL_SIZE),
+      }),
+    ]),
+  }),
+]);
+
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   flueChannels: Object.freeze([FLUE_CHANNEL]),
   waterCavities: Object.freeze([QUENCH_TUB_BASIN]),
+  fluidContainers,
 });
 
 export const spec = Object.freeze({
@@ -116,6 +140,7 @@ export const spec = Object.freeze({
   voxelSizeMeters: VOXEL_SIZE,
   grade: facadePlan.grade,
   waterBasin: QUENCH_TUB_BASIN,
+  fluidContainers,
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
   dimensionsMeters: Object.freeze([
     r4(120 * VOXEL_SIZE),
@@ -643,19 +668,6 @@ export function buildHm01DwarvenBellowsForge(options = {}) {
     }
   }
 
-  const waterFeatures = Object.freeze([
-    Object.freeze({
-      kind: 'surface',
-      position: localPos(TUB_CX, TUB_WATER_VY, TUB_CZ),
-      size: Object.freeze([r4(21 * VOXEL_SIZE), r4(21 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r5(-Math.PI / 2), 0, 0]),
-      tint: 0x2c4b52,
-      amplitude: 0.002,
-      pin: 'top',
-      phase: 0.9,
-    }),
-  ]);
-
   const kineticParts = Object.freeze([]);
   const kineticMetadata = Object.freeze([
     Object.freeze({
@@ -728,12 +740,13 @@ export function buildHm01DwarvenBellowsForge(options = {}) {
     spec,
     facadePlan,
     interiorMeta,
-    waterFeatures,
+    fluidContainers,
     kineticParts,
     kineticMetadata,
     groundOffsetY: 0,
   });
 
+  handle.fluidContainers = fluidContainers;
   handle.facilities = facilities;
   handle.atomicSpec = atomicSpec;
   return handle;

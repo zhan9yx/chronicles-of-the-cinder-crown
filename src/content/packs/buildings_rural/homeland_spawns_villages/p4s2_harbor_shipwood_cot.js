@@ -77,38 +77,7 @@ export const facadePlan = Object.freeze({
 });
 
 // Strict waterLayout v2 for dry-cavity fish-washing basin & coastal rainwater barrel (ZERO baked water)
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'harbor_fish_washing_basin',
-      outlineXZ: Object.freeze([
-        Object.freeze([staticToX(33), staticToZ(131)]),
-        Object.freeze([staticToX(56), staticToZ(131)]),
-        Object.freeze([staticToX(56), staticToZ(138)]),
-        Object.freeze([staticToX(33), staticToZ(138)]),
-      ]),
-      bottomY: staticToY(12),
-      levelY: staticToY(17.5),
-      rimY: staticToY(19),
-      waveM: 0.02,
-    }),
-    Object.freeze({
-      id: 'coastal_rainwater_barrel',
-      outlineXZ: Object.freeze([
-        Object.freeze([staticToX(169), staticToZ(59)]),
-        Object.freeze([staticToX(177), staticToZ(59)]),
-        Object.freeze([staticToX(177), staticToZ(67)]),
-        Object.freeze([staticToX(169), staticToZ(67)]),
-      ]),
-      bottomY: staticToY(6),
-      levelY: staticToY(17.5),
-      rimY: staticToY(19),
-      waveM: 0.015,
-    }),
-  ]),
-  flows: Object.freeze([]),
-});
+
 
 export const kineticParts = Object.freeze([
   Object.freeze({
@@ -250,7 +219,6 @@ export const spec = Object.freeze({
   voxelSize: VS,
   voxelSizeMeters: VS,
   gridDims: Object.freeze([GRID_W, GRID_H, GRID_D]),
-  waterLayout,
   tags: Object.freeze(['homeland', 'harbor', 'fisher', 'shipwood', 'greyharbor_south']),
 });
 
@@ -493,7 +461,66 @@ function addPortholeWindowX(g, z0, z1, y0, y1, wallX, outDir, glassSpecs, isFar)
 // Main Lazy Builder
 // =========================================================================
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "harbor_fish_washing_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 275,
+    spillRimY: 1.1875,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "harbor_fish_washing_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -3.3438,
+          y: 1.1875,
+          z: 2.9375,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.175,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "coastal_rainwater_barrel",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 203,
+    spillRimY: 1.1875,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "coastal_rainwater_barrel_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 4.6875,
+          y: 1.1875,
+          z: -1.5313,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.2,
+      }),
+    ]),
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const isOptsOnly = id && typeof id === 'object';
   const resolvedId = isOptsOnly ? entryId : (id || entryId);
   const resolvedCtx = isOptsOnly ? id : (ctx || {});
@@ -827,7 +854,6 @@ export function build(id = entryId, ctx = {}) {
     interiorMode: 'procedural',
     atomicSpec,
     furnishingMeta,
-    waterLayout,
     groundOffsetY: 0,
     voxelSizeMeters: VS,
     glassPanes,
@@ -859,9 +885,19 @@ export default {
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
   atomicSpec,
   furnishingMeta,
   kineticParts,
   build,
 };
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

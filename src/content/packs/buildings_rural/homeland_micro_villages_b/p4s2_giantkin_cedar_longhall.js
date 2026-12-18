@@ -121,34 +121,7 @@ export const interiorMeta = Object.freeze({
 });
 
 // ---- Water Layout v2 (strict schema: dry carved granite snowmelt trough + eave chute pour, ZERO baked water) ----
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'snowmelt_drinking_trough',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(sc(99)), toLocalZ(sc(86))]),
-        Object.freeze([toLocalX(sc(122)), toLocalZ(sc(86))]),
-        Object.freeze([toLocalX(sc(122)), toLocalZ(sc(93))]),
-        Object.freeze([toLocalX(sc(99)), toLocalZ(sc(93))]),
-      ]),
-      bottomY: toLocalY(sc(2)),
-      levelY: toLocalY(sc(6.5)),
-      rimY: toLocalY(sc(9)),
-      waveM: 0.02,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'eave_snowmelt_chute',
-      kind: 'pour',
-      source: Object.freeze([toLocalX(sc(111)), toLocalY(sc(14)), toLocalZ(sc(84.5))]),
-      receiver: 'snowmelt_drinking_trough',
-      landingXZ: Object.freeze([toLocalX(sc(111)), toLocalZ(sc(88))]),
-      widthM: 0.22,
-    }),
-  ]),
-});
+
 
 // ---- Glass Panes (6 warm amber mullioned highland windows, 2-element positive size) ----
 export const glassPanes = Object.freeze([
@@ -642,7 +615,72 @@ function sculptGiantkinCedarLonghall(g) {
 }
 
 // ---- Main build / buildVisual entrypoints ----
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "snowmelt_drinking_trough",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1092,
+    spillRimY: 0.875,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "snowmelt_drinking_trough_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 4.0625,
+          y: 0.875,
+          z: 3.8125,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.2748,
+      }),
+      Object.freeze({
+        id: "snowmelt_drinking_trough_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 4.0625,
+          y: 1.025,
+          z: 3.619,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "snowmelt_drinking_trough_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 4.0625,
+      y: 1.125,
+      z: 3.8125,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const effectiveId = typeof id === 'string' && id.trim() ? id : entryId;
   const effectiveCtx = typeof id === 'object' && id !== null ? id : (ctx || {});
   const lodLevel = effectiveCtx.lodLevel ?? effectiveCtx.lod ?? (effectiveCtx.detail === 'lod1' ? 1 : 0);
@@ -659,7 +697,6 @@ export function build(id = entryId, ctx = {}) {
     facadePlan,
     interiorMeta,
     interiorMode: 'procedural',
-    waterLayout,
     furnishingMeta,
     kineticParts,
     atomicSpec,
@@ -683,7 +720,6 @@ export default Object.freeze({
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
   furnishingMeta,
   kineticParts,
   atomicSpec,
@@ -692,3 +728,15 @@ export default Object.freeze({
   build,
   buildVisual,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

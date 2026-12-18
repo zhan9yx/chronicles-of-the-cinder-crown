@@ -715,7 +715,72 @@ function buildKineticSubNode(name, subGrid, pivot, lodLevel) {
 // Main Build Entry
 // ---------------------------------------------------------------------------
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "tiefling_cup_rinse_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 733,
+    spillRimY: 1.125,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "tiefling_cup_rinse_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 3.5625,
+          y: 1.125,
+          z: 2.5625,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.275,
+      }),
+      Object.freeze({
+        id: "tiefling_cup_rinse_basin_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 3.5625,
+          y: 1.275,
+          z: 2.3688,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "tiefling_cup_rinse_basin_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 3.5625,
+      y: 1.375,
+      z: 2.5625,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const p = makePalette();
   const g = buildTavernGrid(p);
 
@@ -751,34 +816,7 @@ export function build(id = entryId, ctx = {}) {
   ]);
 
   // Strict v2 waterLayout: east-terrace dry-masonry stone cup-rinse basin + brass spigot pour flow
-  const waterLayout = Object.freeze({
-    version: 2,
-    pools: Object.freeze([
-      Object.freeze({
-        id: 'tiefling_cup_rinse_basin',
-        outlineXZ: Object.freeze([
-          Object.freeze([toX(BASIN_X0 + 3), toZ(BASIN_Z0 + 3)]),
-          Object.freeze([toX(BASIN_X1 - 3), toZ(BASIN_Z0 + 3)]),
-          Object.freeze([toX(BASIN_X1 - 3), toZ(BASIN_Z1 - 3)]),
-          Object.freeze([toX(BASIN_X0 + 3), toZ(BASIN_Z1 - 3)]),
-        ]),
-        bottomY: toY(BASIN_FLOOR_Y),
-        levelY: toY(BASIN_LEVEL_Y),
-        rimY: toY(BASIN_RIM_Y),
-        waveM: 0.02,
-      }),
-    ]),
-    flows: Object.freeze([
-      Object.freeze({
-        id: 'brass_spigot_pour',
-        kind: 'pour',
-        source: Object.freeze([toX(sc(96)), toY(sc(18)), toZ(BASIN_Z0 + 5.5)]),
-        receiver: 'tiefling_cup_rinse_basin',
-        landingXZ: Object.freeze([toX(sc(96)), toZ(BASIN_Z0 + 7)]),
-        widthM: 0.12,
-      }),
-    ]),
-  });
+  
 
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
@@ -804,7 +842,6 @@ export function build(id = entryId, ctx = {}) {
     atomicSpec,
     glassPanes,
     clothParts,
-    waterLayout,
     kineticParts: resolvedKineticParts,
   });
 
@@ -846,3 +883,15 @@ export default Object.freeze({
   atomicSpec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

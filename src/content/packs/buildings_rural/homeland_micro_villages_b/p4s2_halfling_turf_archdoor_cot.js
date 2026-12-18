@@ -417,7 +417,72 @@ function addGardenLantern(g, cx, topY, cz, P) {
   clampBox(g, cx, topY - 12, cz, cx, topY - 11, cz, P.doorGreen);
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "halfling_garden_rain_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 508,
+    spillRimY: 0.75,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "halfling_garden_rain_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 2.938,
+          y: 0.75,
+          z: 2.5625,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.3252,
+      }),
+      Object.freeze({
+        id: "halfling_garden_rain_basin_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 2.938,
+          y: 0.9,
+          z: 2.306,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "halfling_garden_rain_basin_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 2.938,
+      y: 1,
+      z: 2.5625,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const isOptsOnly = id && typeof id === 'object';
   const resolvedId = isOptsOnly ? entryId : (id || entryId);
   const resolvedCtx = isOptsOnly ? id : (ctx || {});
@@ -753,34 +818,7 @@ export function build(id = entryId, ctx = {}) {
   );
 
   // Strict v2 waterLayout (1 dry-carved mossy garden rainwater basin + 1 carved oak eaves spout pour flow)
-  const waterLayout = Object.freeze({
-    version: 2,
-    pools: Object.freeze([
-      Object.freeze({
-        id: 'halfling_garden_rain_basin',
-        outlineXZ: Object.freeze([
-          Object.freeze([toX(POOL_X0 + 0.5), toZ(POOL_Z0 + 0.5)]),
-          Object.freeze([toX(POOL_X1 + 0.5), toZ(POOL_Z0 + 0.5)]),
-          Object.freeze([toX(POOL_X1 + 0.5), toZ(POOL_Z1 + 0.5)]),
-          Object.freeze([toX(POOL_X0 + 0.5), toZ(POOL_Z1 + 0.5)]),
-        ]),
-        bottomY: toY(POOL_FLOOR_Y),
-        levelY: toY(POOL_LEVEL_Y),
-        rimY: toY(POOL_RIM_Y),
-        waveM: 0.012,
-      }),
-    ]),
-    flows: Object.freeze([
-      Object.freeze({
-        id: 'oak_eaves_garden_spout',
-        kind: 'pour',
-        source: Object.freeze([toX(POOL_X1 - 4), toY(17.5), toZ(101)]),
-        receiver: 'halfling_garden_rain_basin',
-        landingXZ: Object.freeze([toX(POOL_X1 - 6), toZ(104)]),
-        widthM: 0.09,
-      }),
-    ]),
-  });
+  
 
   // 10. Build 3 Real Separable Kinetic Sub-Meshes (local coords relative to hinge pivot, localMinY === 0)
   // (a) Operable pine-green round-arch oak door leaf (`actuator` + `travel: 'rotate'`)
@@ -839,7 +877,6 @@ export function build(id = entryId, ctx = {}) {
     atomicSpec,
     glassPanes,
     clothParts,
-    waterLayout,
     kineticParts: resolvedKineticParts,
   });
 
@@ -881,3 +918,15 @@ export default Object.freeze({
   atomicSpec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

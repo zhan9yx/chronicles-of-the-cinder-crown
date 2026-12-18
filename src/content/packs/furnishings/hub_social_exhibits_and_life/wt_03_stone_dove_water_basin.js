@@ -11,7 +11,7 @@
  * - Scalloped octagonal dry-stone water bowl with carved dove perches around the rim,
  *   aged bronze overflow drainage spout, three perched ceramic and limestone dove
  *   ornaments, and a genuine hollow recessed bathing cavity (zero baked water voxels;
- *   driven at runtime by `waterFeatures`).
+ *   declared as a closed-shell dry container via `fluidContainers`).
  */
 
 import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -65,7 +65,7 @@ const BASIN_CAVITY = Object.freeze({
   }),
   min: localPos(25, FLOOR_VY, 25),
   max: localPos(64, RIM_VY, 64),
-  liveShaderWater: true,
+  liveShaderWater: false,
 });
 
 const WATER_CAVITIES = Object.freeze([BASIN_CAVITY]);
@@ -84,8 +84,35 @@ const WATER_BASIN = Object.freeze({
   boundsVoxels: BASIN_CAVITY.boundsVoxels,
   min: BASIN_CAVITY.min,
   max: BASIN_CAVITY.max,
-  liveShaderWater: true,
+  liveShaderWater: false,
 });
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'stone_dove_water_basin_bowl',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 128,
+    spillRimY: r4(WATER_VY * VOXEL_SIZE),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'basin_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: 0, y: r4(RIM_VY * VOXEL_SIZE), z: 0 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: r4(27 * VOXEL_SIZE),
+      }),
+      Object.freeze({
+        id: 'south_bronze_overflow_spout',
+        kind: 'outlet',
+        localPos: Object.freeze({ x: 0, y: r4(WATER_VY * VOXEL_SIZE), z: r4(38 * VOXEL_SIZE) }),
+        normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+        radiusM: r4(2 * VOXEL_SIZE),
+      }),
+    ]),
+  }),
+]);
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
@@ -95,6 +122,7 @@ export const interiorMeta = Object.freeze({
   rooms: Object.freeze([]),
   waterCavities: WATER_CAVITIES,
   hasHollowBasinBowl: true,
+  fluidContainers,
 });
 
 export const spec = Object.freeze({
@@ -107,6 +135,7 @@ export const spec = Object.freeze({
   grade: 0,
   standard: 'furnishings_and_interiors',
   waterBasin: WATER_BASIN,
+  fluidContainers,
   dimensionsMeters: Object.freeze({
     width: r3(80 * VOXEL_SIZE),
     height: r3(72 * VOXEL_SIZE),
@@ -323,7 +352,7 @@ function buildScallopedWaterBowl(g) {
   g.clearBox(CX - 2, WATER_VY, CZ + 26, CX + 2, RIM_VY, CZ + 37);
 
   // Ornamental aged-bronze drainage spout projecting from the south rim (`metal`)
-  boxSafe(g, CX - 2, WATER_VY - 1, CZ + 29, CX + 2, WATER_VY, CZ + 38, PAL.bronzeDark, 'metal');
+  boxSafe(g, CX - 2, WATER_VY - 1, CZ + 26, CX + 2, WATER_VY, CZ + 38, PAL.bronzeDark, 'metal');
   boxSafe(g, CX - 2, WATER_VY + 1, CZ + 29, CX - 2, WATER_VY + 2, CZ + 37, PAL.bronzeMid, 'metal');
   boxSafe(g, CX + 2, WATER_VY + 1, CZ + 29, CX + 2, WATER_VY + 2, CZ + 37, PAL.bronzeMid, 'metal');
   // Verdigris patina lip & collar flange
@@ -436,26 +465,13 @@ export function build(ctx = {}) {
     BASIN_CAVITY.boundsVoxels.z1
   );
 
-  // Live runtime procedural water surface inside the carved stone bowl
-  const waterFeatures = Object.freeze([
-    Object.freeze({
-      kind: 'surface',
-      position: localPos(CX, WATER_VY, CZ),
-      size: Object.freeze([r3(46 * VOXEL_SIZE), r3(46 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r4(-Math.PI / 2), 0, 0]),
-      tint: 0x4ba3b8,
-      amplitude: 0.008,
-      phase: 0,
-    }),
-  ]);
-
   const kineticParts = Object.freeze([]);
 
   return finish(entryId, g, ctx, {
     spec,
     facadePlan,
     interiorMeta,
-    waterFeatures,
+    fluidContainers,
     kineticParts,
     groundOffsetY: 0,
   });
@@ -466,5 +482,6 @@ export default {
   spec,
   facadePlan,
   interiorMeta,
+  fluidContainers,
   build,
 };

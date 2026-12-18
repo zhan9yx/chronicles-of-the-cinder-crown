@@ -503,7 +503,156 @@ function carveLouverWindowX(g, wz, wy, xWall, dirX, halfW, height, pal, windowDe
   });
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "condensate_return_pool",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 717,
+    spillRimY: 1.2,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "condensate_return_pool_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -4.5812,
+          y: 1.2,
+          z: -0.6138,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.224,
+      }),
+      Object.freeze({
+        id: "condensate_return_pool_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -4.5812,
+          y: 1.35,
+          z: -1.4638,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "copper_condensate_spout",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 25,
+    spillRimY: 2.08,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "copper_condensate_spout_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -4.2212,
+          y: 2.08,
+          z: -0.6137,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+      Object.freeze({
+        id: "copper_condensate_spout_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -4.2212,
+          y: 2.23,
+          z: -0.5837,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "thermal_spring_reservoir",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 819,
+    spillRimY: 1.2,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "thermal_spring_reservoir_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 4.4987,
+          y: 1.2,
+          z: -0.4537,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.256,
+      }),
+      Object.freeze({
+        id: "thermal_spring_reservoir_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 4.4987,
+          y: 1.35,
+          z: -1.3037,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "condensate_return_pool_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: -4.5812,
+      y: 1.45,
+      z: -0.6138,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const lodLevel = ctx?.lodLevel ?? ctx?.lod ?? 0;
   const fg = grid(Math.round(W * SCALE), Math.round(H * SCALE), Math.round(D * SCALE), VS);
   const g = createScaledGrid(fg, SCALE, W, H, D);
@@ -849,60 +998,7 @@ export function build(id = entryId, ctx = {}) {
   );
 
   // 12. Strict v2 waterLayout inside the dry-carved condensate pool, copper spout & thermal spring reservoir
-  const waterLayout = Object.freeze({
-    version: 2,
-    pools: Object.freeze([
-      Object.freeze({
-        id: 'condensate_return_pool',
-        outlineXZ: Object.freeze([
-          Object.freeze([toX(11.5), toZ(43.5)]),
-          Object.freeze([toX(A - 5.5), toZ(43.5)]),
-          Object.freeze([toX(A - 5.5), toZ(68.5)]),
-          Object.freeze([toX(11.5), toZ(68.5)]),
-        ]),
-        bottomY: toY(7),
-        levelY: toY(12.2),
-        rimY: toY(15),
-        waveM: 0.022,
-      }),
-      Object.freeze({
-        id: 'copper_condensate_spout',
-        outlineXZ: Object.freeze([
-          Object.freeze([toX(16.5), toZ(54.5)]),
-          Object.freeze([toX(A - 1.5), toZ(54.5)]),
-          Object.freeze([toX(A - 1.5), toZ(57.5)]),
-          Object.freeze([toX(16.5), toZ(57.5)]),
-        ]),
-        bottomY: toY(24),
-        levelY: toY(25.2),
-        rimY: toY(26),
-        waveM: 0.014,
-      }),
-      Object.freeze({
-        id: 'thermal_spring_reservoir',
-        outlineXZ: Object.freeze([
-          Object.freeze([toX(B + 4.5), toZ(45.5)]),
-          Object.freeze([toX(132.5), toZ(45.5)]),
-          Object.freeze([toX(132.5), toZ(70.5)]),
-          Object.freeze([toX(B + 4.5), toZ(70.5)]),
-        ]),
-        bottomY: toY(7),
-        levelY: toY(12.6),
-        rimY: toY(15),
-        waveM: 0.026,
-      }),
-    ]),
-    flows: Object.freeze([
-      Object.freeze({
-        id: 'condensate_drip_pour',
-        kind: 'pour',
-        source: Object.freeze([toX(16.5), toY(25.2), toZ(56.0)]),
-        receiver: 'condensate_return_pool',
-        landingXZ: Object.freeze([toX(14.5), toZ(56.0)]),
-        widthM: 0.22,
-      }),
-    ]),
-  });
+  
 
   // 13. Build 3 Separable Kinetic Sub-Meshes (pivot-centered, zero double-offset, worldMinY >= 0)
   // Sub-mesh A: Rotary Copper-and-Iron Exhaust Turbine Fan seated atop monitor roof at y = MONITOR_TOP + 1
@@ -963,7 +1059,6 @@ export function build(id = entryId, ctx = {}) {
     atomicSpec,
     glassPanes,
     clothParts,
-    waterLayout,
     kineticParts: resolvedKineticParts,
   });
 
@@ -1003,3 +1098,15 @@ export default Object.freeze({
   atomicSpec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

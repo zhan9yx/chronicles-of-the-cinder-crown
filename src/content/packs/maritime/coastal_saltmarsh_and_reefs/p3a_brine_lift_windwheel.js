@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/maritime/coastal_saltmarsh_and_reefs/p3a_brine_lift_windwheel.js
- * Phase 3 Wave P3A04 HM rework (neon01):
+ * Phase 3 Wave P3A04 HM dry-container rework (Blueprint 402B):
  * `c10_cst_brine_lift_windwheel` (提卤风车架 / Wind-Driven Brine Lift Wheel).
  *
  * Coastal saltmarsh wind-driven brine-lifting mechanism grounded at y = 0:
@@ -8,8 +8,8 @@
  * - Heavy braced driftwood A-frame tower bearing a 6-spar wooden wind-sail rotor hub with all
  *   6 canvas `clothParts` retained in BOTH LOD0 and LOD1 (`amplitude: 0.14..0.16` wind billow).
  * - Horizontal oak drive axle, wooden cogwheel gear train, and twin-chain bucket lift descending
- *   into a watertight dry-stone brine sump cavity feeding an elevated wooden brine flume trough
- *   with Turn 14 3D `waterLayout` v2 (`pools` + `flows`, `waveM: 0.032 / 0.030`).
+ *   into a watertight dry-stone brine sump cavity feeding an elevated wooden brine flume trough,
+ *   declared as pure-data `fluidContainers`, `fluidSources`, and `hydroRotors` (zero baked water).
  * - Storm-hooded coastal watchman lantern (`emissive_lamp`) mounted on the catwalk corner post
  *   for clear nocturnal silhouette readability.
  */
@@ -30,6 +30,7 @@ const SUMP_LIP_VY = 16; // 0.64m
 
 const FLUME_BED_VY = 48; // 1.92m
 const FLUME_SURFACE_VY = 51.5; // 2.06m
+const FLUME_WEIR_VY = 53; // 2.12m
 const FLUME_LIP_VY = 54; // 2.16m
 
 const HUB_X = 45;
@@ -47,6 +48,7 @@ const localX = (x) => r4((x - NOMINAL_CX) * VOXEL_SIZE);
 const localY = (y) => r4(y * VOXEL_SIZE);
 const localZ = (z) => r4((z - NOMINAL_CZ) * VOXEL_SIZE);
 const localNominal = (x, y, z) => Object.freeze([localX(x), localY(y), localZ(z)]);
+const localVec = (x, y, z) => Object.freeze({ x: localX(x), y: localY(y), z: localZ(z) });
 
 export const facadePlan = Object.freeze({
   a: 12,
@@ -66,7 +68,6 @@ const BRINE_SUMP_CAVITY = Object.freeze({
   boundsVoxels: Object.freeze({ x0: 23, y0: SUMP_BED_VY, z0: 39, x1: 47, y1: SUMP_LIP_VY - 1, z1: 57 }),
   min: localNominal(23, SUMP_BED_VY, 39),
   max: localNominal(48, SUMP_LIP_VY, 58),
-  liveShaderWater: true,
 });
 
 const FLUME_CHANNEL_CAVITY = Object.freeze({
@@ -78,51 +79,101 @@ const FLUME_CHANNEL_CAVITY = Object.freeze({
   boundsVoxels: Object.freeze({ x0: 44, y0: FLUME_BED_VY, z0: 46, x1: 109, y1: FLUME_LIP_VY - 1, z1: 52 }),
   min: localNominal(44, FLUME_BED_VY, 46),
   max: localNominal(110, FLUME_LIP_VY, 53),
-  liveShaderWater: true,
 });
 
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'brine_lift_stone_sump',
-      outlineXZ: Object.freeze([
-        Object.freeze([localX(23.5), localZ(39.5)]),
-        Object.freeze([localX(46.5), localZ(39.5)]),
-        Object.freeze([localX(46.5), localZ(56.5)]),
-        Object.freeze([localX(23.5), localZ(56.5)]),
-      ]),
-      bottomY: localY(SUMP_BED_VY),
-      levelY: localY(SUMP_SURFACE_VY),
-      rimY: localY(SUMP_LIP_VY),
-      waveM: 0.032,
-    }),
-    Object.freeze({
-      id: 'elevated_brine_flume_trough',
-      outlineXZ: Object.freeze([
-        Object.freeze([localX(44.5), localZ(46.4)]),
-        Object.freeze([localX(109.2), localZ(46.4)]),
-        Object.freeze([localX(109.2), localZ(51.6)]),
-        Object.freeze([localX(44.5), localZ(51.6)]),
-      ]),
-      bottomY: localY(FLUME_BED_VY),
-      levelY: localY(FLUME_SURFACE_VY),
-      rimY: localY(FLUME_LIP_VY),
-      waveM: 0.03,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'brine_bucket_discharge_cascade',
-      kind: 'cascade',
-      source: Object.freeze([localX(41.5), localY(56), localZ(49)]),
-      receiver: 'elevated_brine_flume_trough',
-      landingXZ: Object.freeze([localX(46.5), localZ(49)]),
-      widthM: r3(4.5 * VOXEL_SIZE),
-      spanXZ: Object.freeze([0, 1]),
-    }),
-  ]),
-});
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'brine_lift_stone_sump',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 334,
+    spillRimY: localY(SUMP_LIP_VY),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'sump_open_top',
+        kind: 'open_top',
+        localPos: localVec(35.5, SUMP_LIP_VY, 48.5),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: r3(9.5 * VOXEL_SIZE),
+      }),
+      Object.freeze({
+        id: 'sump_brine_seep_inlet',
+        kind: 'inlet',
+        localPos: localVec(35.5, SUMP_BED_VY, 48.5),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: r3(7 * VOXEL_SIZE),
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: 'elevated_brine_flume_trough',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 148,
+    spillRimY: localY(FLUME_WEIR_VY),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'flume_open_top',
+        kind: 'open_top',
+        localPos: localVec(76.5, FLUME_LIP_VY, 49),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: r3(3.5 * VOXEL_SIZE),
+      }),
+      Object.freeze({
+        id: 'hopper_bucket_inlet',
+        kind: 'inlet',
+        localPos: localVec(44, 55, 49),
+        normal: Object.freeze({ x: 0, y: -1, z: 0 }),
+        radiusM: r3(3.5 * VOXEL_SIZE),
+      }),
+      Object.freeze({
+        id: 'flume_east_weir_outlet',
+        kind: 'outlet',
+        localPos: localVec(110, FLUME_WEIR_VY, 49),
+        normal: Object.freeze({ x: 1, y: 0, z: 0 }),
+        radiusM: r3(3 * VOXEL_SIZE),
+      }),
+    ]),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'brine_sump_tidal_seep',
+    kind: 'brine_pump_intake',
+    fluidKind: 'water',
+    targetContainerId: 'brine_lift_stone_sump',
+    localPos: localVec(35.5, SUMP_BED_VY, 48.5),
+    normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+    radiusM: r3(7 * VOXEL_SIZE),
+    flowRateLs: 0.85,
+  }),
+  Object.freeze({
+    id: 'brine_bucket_lift_discharge',
+    kind: 'bucket_lift_discharge',
+    fluidKind: 'water',
+    targetContainerId: 'elevated_brine_flume_trough',
+    localPos: localVec(44, 55, 49),
+    normal: Object.freeze({ x: 0, y: -1, z: 0 }),
+    radiusM: r3(3.5 * VOXEL_SIZE),
+    flowRateLs: 0.65,
+  }),
+]);
+
+export const hydroRotors = Object.freeze([
+  Object.freeze({
+    id: 'brine_wind_rotor',
+    kind: 'wind_sail_rotor',
+    pivot: localVec(HUB_X, HUB_Y, HUB_Z),
+    axis: Object.freeze({ x: 0, y: 0, z: 1 }),
+    bladeRadiusM: r3(42 * VOXEL_SIZE),
+    bucketCount: 7,
+    bladeCount: 6,
+    nominalRpm: 14,
+  }),
+]);
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
@@ -148,6 +199,9 @@ export const interiorMeta = Object.freeze({
   ]),
   doors: Object.freeze([]),
   waterCavities: Object.freeze([BRINE_SUMP_CAVITY, FLUME_CHANNEL_CAVITY]),
+  fluidContainers,
+  fluidSources,
+  hydroRotors,
 });
 
 export const machineSpec = Object.freeze({
@@ -249,7 +303,9 @@ export const spec = Object.freeze({
   voxelSizeMeters: VOXEL_SIZE,
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
   waterBasin: BRINE_SUMP_CAVITY,
-  waterLayout,
+  fluidContainers,
+  fluidSources,
+  hydroRotors,
   tags: Object.freeze(['maritime', 'saltmarsh', 'windwheel', 'brine_lift', 'mechanism', 'coastal_industry']),
 });
 
@@ -726,7 +782,9 @@ export function build(idOrCtx = {}, maybeCtx) {
     furnishingMeta,
     facadePlan,
     interiorMeta,
-    waterLayout,
+    fluidContainers,
+    fluidSources,
+    hydroRotors,
     kineticMetadata,
     facilities: FACILITIES,
     kineticParts,
@@ -740,7 +798,9 @@ export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
-  waterLayout,
+  fluidContainers,
+  fluidSources,
+  hydroRotors,
   machineSpec,
   furnishingMeta,
   kineticMetadata,

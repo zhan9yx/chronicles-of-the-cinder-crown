@@ -22,7 +22,39 @@
  *     `furnishingMeta`, `kineticParts`, `atomicSpec`, `waterLayout`, `build`).
  */
 
-import { Vector3, Quaternion } from 'three';
+// Pure-data math helpers (zero three import)
+class Vector3 {
+  constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+  set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+  copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; }
+  clone() { return new Vector3(this.x, this.y, this.z); }
+  add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; }
+  sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; }
+  multiplyScalar(s) { this.x *= s; this.y *= s; this.z *= s; return this; }
+  length() { return Math.hypot(this.x, this.y, this.z); }
+  normalize() { const l = this.length() || 1; this.x /= l; this.y /= l; this.z /= l; return this; }
+  toArray() { return [this.x, this.y, this.z]; }
+}
+class Quaternion {
+  constructor(x = 0, y = 0, z = 0, w = 1) { this.x = x; this.y = y; this.z = z; this.w = w; }
+  set(x, y, z, w) { this.x = x; this.y = y; this.z = z; this.w = w; return this; }
+  setFromAxisAngle(axis, angle) {
+    const h = angle * 0.5, s = Math.sin(h);
+    this.x = axis.x * s; this.y = axis.y * s; this.z = axis.z * s; this.w = Math.cos(h);
+    return this;
+  }
+  setFromEuler(e) {
+    const c1 = Math.cos(e.x * 0.5), c2 = Math.cos(e.y * 0.5), c3 = Math.cos(e.z * 0.5);
+    const s1 = Math.sin(e.x * 0.5), s2 = Math.sin(e.y * 0.5), s3 = Math.sin(e.z * 0.5);
+    this.x = s1 * c2 * c3 + c1 * s2 * s3;
+    this.y = c1 * s2 * c3 - s1 * c2 * s3;
+    this.z = c1 * c2 * s3 + s1 * s2 * c3;
+    this.w = c1 * c2 * c3 - s1 * s2 * s3;
+    return this;
+  }
+  clone() { return new Quaternion(this.x, this.y, this.z, this.w); }
+}
+
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
@@ -114,25 +146,7 @@ const TROUGH_MIN_Z = toLocalZ(TROUGH.z0 + 3);
 const TROUGH_MAX_Z = toLocalZ(TROUGH.z1 - 3);
 
 // Canonical 3D waterLayout v2 for the SE dry-carved bee-drinking stone trough
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'bee_drinking_stone_trough_pool',
-      outlineXZ: Object.freeze([
-        Object.freeze([TROUGH_MIN_X, TROUGH_MIN_Z]),
-        Object.freeze([TROUGH_MAX_X, TROUGH_MIN_Z]),
-        Object.freeze([TROUGH_MAX_X, TROUGH_MAX_Z]),
-        Object.freeze([TROUGH_MIN_X, TROUGH_MAX_Z]),
-      ]),
-      bottomY: toLocalY(TROUGH.floorY + 1),
-      levelY: toLocalY(TROUGH.rimY - 2),
-      rimY: toLocalY(TROUGH.rimY),
-      waveM: 0.008,
-    }),
-  ]),
-  flows: Object.freeze([]),
-});
+
 
 const BEE_TROUGH_BASIN = Object.freeze({
   id: 'bee_drinking_stone_trough',
@@ -209,7 +223,6 @@ export const interiorMeta = Object.freeze({
     heightCells: DOOR_H,
   }),
   waterBasins: Object.freeze([BEE_TROUGH_BASIN]),
-  waterLayout,
   facilities: FACILITIES,
   rooms: Object.freeze([
     Object.freeze({
@@ -268,7 +281,6 @@ export const spec = Object.freeze({
   doorClearWidthM: +(DOOR_W * VS).toFixed(4),
   doorClearHeightM: +(DOOR_H * VS).toFixed(4),
   waterBasin: BEE_TROUGH_BASIN,
-  waterLayout,
   facilities: FACILITIES,
   tags: Object.freeze([
     'rural',
@@ -979,7 +991,39 @@ const clothParts = Object.freeze([
   }),
 ]);
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "bee_drinking_stone_trough_pool",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 305,
+    spillRimY: 0.625,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "bee_drinking_stone_trough_pool_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 4.0625,
+          y: 0.625,
+          z: 2.4063,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.325,
+      }),
+    ]),
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
   const g = buildVoxelGrid();
   const signGrid = buildHoneycombSignGrid();
@@ -996,7 +1040,6 @@ export function build(id = entryId, ctx = {}) {
     glassPanes,
     clothParts,
     kineticParts,
-    waterLayout,
   });
 
   // Build & attach the real separable `apiary_honeycomb_sign` child mesh with real buffers
@@ -1059,6 +1102,16 @@ export function build(id = entryId, ctx = {}) {
   handle.furnishingMeta = furnishingMeta;
   handle.kineticParts = kineticParts;
   handle.atomicSpec = atomicSpec;
-  handle.waterLayout = waterLayout;
   return handle;
+}
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
 }

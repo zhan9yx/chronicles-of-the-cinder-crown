@@ -3,17 +3,17 @@
  * Phase 3 Wave P3A01 (seat neon04):
  * `c6_enc_old_well_rumble` (古井异响 / Rumbling Mossy Village Well).
  *
- * Reworked ancient mossy stone village well with Turn 14 3D `waterLayout` v2:
+ * Reworked ancient mossy stone village well (Blueprint 402B dry closed-shell container):
  * - Grounded at y = 0 on an irregular cobblestone apron with stepped stone collar,
  *   thick creeping ivy tendrils, and woodland mushroom clusters.
  * - Coursed fieldstone well cylinder topped with weathered chipped coping stones,
- *   enclosing a deep hollow masonry shaft inlaid with matte teal mineral rune blocks.
+ *   enclosing a deep closed-shell hollow masonry shaft inlaid with matte teal mineral rune blocks.
  * - Solidly anchored leaning timber winch posts (embedded into the stone curb),
  *   cracked windlass drum with rusted iron crank, thick coiled hemp rope and
  *   stout snapped dangling rope with forged iron hook (LOD1-solid, zero floating fragments),
  *   and a weathered crooked timber shingle hood.
- * - High-amplitude subterranean rumbling water pool (`waveM: 0.034`, clearly visible
- *   at `levelY: 0.256 < rimY: 0.352`) paired with an active bubbling center spring `jet`.
+ * - Zero static water voxels or legacy waterLayout/waterFeatures; exports pure-data
+ *   `fluidContainers` (`closedShell: true, initialMass: 0`) and `fluidSources`.
  */
 
 import { finish, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -30,7 +30,6 @@ const CZ = 54;
 
 const FLOOR_V = 6; // 0.048m
 const RIM_V = 44; // 0.352m
-const WATER_V = 32; // 0.256m (clearly visible inside well mouth, 0.096m freeboard below rim)
 
 export const facadePlan = Object.freeze({
   a: 14,
@@ -52,76 +51,78 @@ const localNominal = (x, y, z) =>
   ]);
 
 // Regular convex octagon fitting snugly inside the hollow well shaft (inner radius 0.160m)
-const POOL_RADIUS_M = 0.152;
-const POOL_OUTLINE_XZ = Object.freeze(
+const SHAFT_RADIUS_M = 0.152;
+const SHAFT_OUTLINE_XZ = Object.freeze(
   Array.from({ length: 8 }, (_, i) => {
     const ang = (i * Math.PI) / 4 + Math.PI / 8;
     return Object.freeze([
-      r4(Math.cos(ang) * POOL_RADIUS_M),
-      r4(Math.sin(ang) * POOL_RADIUS_M),
+      r4(Math.cos(ang) * SHAFT_RADIUS_M),
+      r4(Math.sin(ang) * SHAFT_RADIUS_M),
     ]);
   }),
 );
 
-// Turn 14 3D WaterLayout v2: rumbling subterranean well pool + upward spring surge jet
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'ancient_well_rumble_pool',
-      outlineXZ: POOL_OUTLINE_XZ,
-      bottomY: r4(FLOOR_V * VOXEL_SIZE), // 0.048m
-      levelY: r4(WATER_V * VOXEL_SIZE), // 0.256m
-      rimY: r4(RIM_V * VOXEL_SIZE), // 0.352m
-      waveM: 0.034, // High-amplitude rumble ripple (0.256 + 0.034 = 0.290 < 0.352 rimY)
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'well_subterranean_surge',
-      kind: 'jet',
-      source: Object.freeze([0.0, 0.26, 0.0]),
-      receiver: 'ancient_well_rumble_pool',
-      landingXZ: Object.freeze([0.032, 0.018]),
-      widthM: 0.032,
-      apexY: 0.338,
-    }),
-  ]),
+// Clean recessed hollow well shaft interior bounds (open air inside x=41..67, z=41..67, y=7..44)
+const WELL_SHAFT_CLEAR_BOUNDS = Object.freeze({
+  x0: 41,
+  y0: FLOOR_V + 1,
+  z0: 41,
+  x1: 67,
+  y1: RIM_V,
+  z1: 67,
 });
 
-// Clean recessed hollow well shaft cavity (open air inside x=40..68, z=40..68, y=7..44)
-const WELL_SHAFT_CAVITY = Object.freeze({
-  id: 'ancient_well_subterranean_shaft',
-  kind: 'well_shaft_basin',
-  floorY: r4(FLOOR_V * VOXEL_SIZE),
-  bedY: r4(FLOOR_V * VOXEL_SIZE),
-  rimY: r4(RIM_V * VOXEL_SIZE),
-  lipY: r4(RIM_V * VOXEL_SIZE),
-  waterY: r4(WATER_V * VOXEL_SIZE),
-  surfaceY: r4(WATER_V * VOXEL_SIZE),
-  freeboard: r4((RIM_V - WATER_V) * VOXEL_SIZE),
-  boundsVoxels: Object.freeze({ x0: 41, y0: FLOOR_V + 1, z0: 41, x1: 67, y1: RIM_V, z1: 67 }),
-  min: localNominal(41, FLOOR_V + 1, 41),
-  max: localNominal(68, RIM_V, 68),
-  liveShaderWater: true,
-});
+// Blueprint 402B pure-data dry closed-shell container and subterranean spring source
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'fc_ancient_well_rumble_shaft',
+    kind: 'village_stone_well',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 24.45,
+    floorY: r4(FLOOR_V * VOXEL_SIZE),
+    spillRimY: r4(RIM_V * VOXEL_SIZE),
+    innerRadiusM: r4(20 * VOXEL_SIZE),
+    outlineXZ: SHAFT_OUTLINE_XZ,
+    boundsVoxels: Object.freeze({ x0: 34, y0: FLOOR_V + 1, z0: 34, x1: 74, y1: RIM_V, z1: 74 }),
+    min: localNominal(34, FLOOR_V + 1, 34),
+    max: localNominal(74, RIM_V, 74),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'well_subterranean_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: 0, y: r4((FLOOR_V + 1) * VOXEL_SIZE), z: 0 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.35,
+      }),
+      Object.freeze({
+        id: 'well_rim_overflow',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: 0, y: r4(RIM_V * VOXEL_SIZE), z: 0 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.85,
+      }),
+    ]),
+  }),
+]);
 
-const WATER_BASIN = Object.freeze({
-  id: 'old_well_rumble_water_basin',
-  kind: 'village_stone_well',
-  floorY: r4(FLOOR_V * VOXEL_SIZE),
-  rimY: r4(RIM_V * VOXEL_SIZE),
-  waterY: r4(WATER_V * VOXEL_SIZE),
-  freeboard: r4((RIM_V - WATER_V) * VOXEL_SIZE),
-  outlet: localNominal(CX, RIM_V, CZ + 31),
-  cavities: Object.freeze([WELL_SHAFT_CAVITY]),
-  liveShaderWater: true,
-});
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'fs_well_subterranean_surge',
+    kind: 'subterranean_spring',
+    targetContainerId: 'fc_ancient_well_rumble_shaft',
+    position: Object.freeze([0, r4((FLOOR_V + 1) * VOXEL_SIZE), 0]),
+    flowRateLps: 0.45,
+    allowedKinds: Object.freeze(['water']),
+  }),
+]);
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   rooms: Object.freeze([]),
-  waterCavities: Object.freeze([WELL_SHAFT_CAVITY]),
+  fluidContainers,
+  fluidSources,
 });
 
 export const kineticParts = Object.freeze([]);
@@ -131,7 +132,7 @@ export const spec = Object.freeze({
   name: '古井异响',
   nameZh: '古井异响',
   nameEn: 'Rumbling Mossy Village Well',
-  lore: '村郊荒废已久的青苔古石井，井栏石盖开裂生藓，井台缠绕常春藤与野菌，歪斜朽木辘轳架上悬着崩断的粗麻绳与锈铁钩，井口下方幽蓝井水剧烈震颤涌动，似有地底异响传来。',
+  lore: '村郊荒废已久的青苔古石井，井栏石盖开裂生藓，井台缠绕常春藤与野菌，歪斜朽木辘轳架上悬着崩断的粗麻绳与锈铁钩，幽深闭合石井筒内壁嵌有青绿符石，似有地底泉涌异响传来。',
   category: 'prop',
   archetype: 'InterconnectedSagaThreadNodeBase',
   baseClass: 'InterconnectedSagaThreadNodeBase',
@@ -142,9 +143,9 @@ export const spec = Object.freeze({
   footprintD: r3(104 * VOXEL_SIZE),
   totalHeightM: r3(118 * VOXEL_SIZE),
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
-  waterBasin: WATER_BASIN,
-  waterLayout,
-  tags: Object.freeze(['encounter', 'prop', 'village_well', 'mossy', 'rumble', 'water_feature']),
+  fluidContainers,
+  fluidSources,
+  tags: Object.freeze(['encounter', 'prop', 'village_well', 'mossy', 'rumble', 'dry_container']),
 });
 
 function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
@@ -255,8 +256,8 @@ export function build(idOrCtx = {}, maybeCtx) {
         const dist = Math.hypot(dx, dz);
         if (dist > outerR || dist < innerR) continue;
         const ang = Math.atan2(dz, dx);
-        // Three weathered jagged crack notches in the coping stones (y = 41..44)
-        if (isCoping) {
+        // Three weathered jagged crack notches on outer coping rim (dist > 24 keeps inner well shell watertight to RIM_V)
+        if (isCoping && dist > 24) {
           if (
             (Math.abs(ang - 0.85) < 0.07 && y >= 42) ||
             (Math.abs(ang + 2.15) < 0.08 && y >= 43) ||
@@ -369,14 +370,15 @@ export function build(idOrCtx = {}, maybeCtx) {
   strand(g, [[34, 95, CZ + 23], [35, 87, CZ + 23], [34, 80, CZ + 23]], P.ivyLeaf, 1.1);
 
   // Re-assert clean open air inside the hollow well shaft cavity (above well bed y = 7..44)
-  const b = WELL_SHAFT_CAVITY.boundsVoxels;
+  const b = WELL_SHAFT_CLEAR_BOUNDS;
   g.clearBox(b.x0, b.y0, b.z0, b.x1, b.y1, b.z1);
 
   return finish(entryId, g, { ...ctx, lodLevel: lod }, {
     spec,
     facadePlan,
     interiorMeta,
-    waterLayout,
+    fluidContainers,
+    fluidSources,
     kineticParts,
     groundOffsetY: 0,
   });
@@ -386,7 +388,8 @@ export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
-  waterLayout,
+  fluidContainers,
+  fluidSources,
   spec,
   kineticParts,
   build,

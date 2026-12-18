@@ -918,7 +918,114 @@ function buildCompassNeedleGrid() {
   return sg;
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "star_reflection_pool_west",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1025,
+    spillRimY: 0.875,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "star_reflection_pool_west_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -2.125,
+          y: 0.875,
+          z: -0.0313,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.5,
+      }),
+      Object.freeze({
+        id: "star_reflection_pool_west_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -2.125,
+          y: 1.025,
+          z: -0.975,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "star_reflection_pool_east",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1025,
+    spillRimY: 0.875,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "star_reflection_pool_east_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 2.0625,
+          y: 0.875,
+          z: -0.0313,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.5,
+      }),
+      Object.freeze({
+        id: "star_reflection_pool_east_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 2.0625,
+          y: 1.025,
+          z: -0.975,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "star_reflection_pool_west_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: -2.125,
+      y: 1.125,
+      z: -0.0313,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const realCtx = typeof id === 'object' && id !== null ? id : ctx;
   const realId = typeof id === 'string' ? id : entryId;
   const lodLevel = realCtx?.lodLevel ?? realCtx?.lod ?? 0;
@@ -993,55 +1100,7 @@ export function build(id = entryId, ctx = {}) {
   const bxE1 = MID_X + sc(34);
   const bz0 = MID_Z - sc(14);
   const bz1 = MID_Z + sc(14);
-  const waterLayout = Object.freeze({
-    version: 2,
-    pools: Object.freeze([
-      Object.freeze({
-        id: 'star_reflection_pool_west',
-        outlineXZ: Object.freeze([
-          Object.freeze([toX(bxW0 + 0.5), toZ(bz0 + 0.5)]),
-          Object.freeze([toX(bxW1 - 0.5), toZ(bz0 + 0.5)]),
-          Object.freeze([toX(bxW1 - 0.5), toZ(bz1 - 0.5)]),
-          Object.freeze([toX(bxW0 + 0.5), toZ(bz1 - 0.5)]),
-        ]),
-        bottomY: toY(8),
-        levelY: toY(FLOOR_Y - 0.8),
-        rimY: toY(FLOOR_Y + 1),
-        waveM: 0.014,
-      }),
-      Object.freeze({
-        id: 'star_reflection_pool_east',
-        outlineXZ: Object.freeze([
-          Object.freeze([toX(bxE0 + 0.5), toZ(bz0 + 0.5)]),
-          Object.freeze([toX(bxE1 - 0.5), toZ(bz0 + 0.5)]),
-          Object.freeze([toX(bxE1 - 0.5), toZ(bz1 - 0.5)]),
-          Object.freeze([toX(bxE0 + 0.5), toZ(bz1 - 0.5)]),
-        ]),
-        bottomY: toY(8),
-        levelY: toY(FLOOR_Y - 0.8),
-        rimY: toY(FLOOR_Y + 1),
-        waveM: 0.014,
-      }),
-    ]),
-    flows: Object.freeze([
-      Object.freeze({
-        id: 'stele_spring_pour_west',
-        kind: 'pour',
-        source: Object.freeze([toX(MID_X - sc(15)), toY(FLOOR_Y + sc(5) + 0.5), toZ(MID_Z)]),
-        receiver: 'star_reflection_pool_west',
-        landingXZ: Object.freeze([toX(MID_X - sc(22)), toZ(MID_Z)]),
-        widthM: 0.16,
-      }),
-      Object.freeze({
-        id: 'stele_spring_pour_east',
-        kind: 'pour',
-        source: Object.freeze([toX(MID_X + sc(15)), toY(FLOOR_Y + sc(5) + 0.5), toZ(MID_Z)]),
-        receiver: 'star_reflection_pool_east',
-        landingXZ: Object.freeze([toX(MID_X + sc(22)), toZ(MID_Z)]),
-        widthM: 0.16,
-      }),
-    ]),
-  });
+  
 
   const pivotRing = Object.freeze([toX(MID_X), toY(sc(71)), toZ(MID_Z)]);
   const pivotDial = Object.freeze([toX(MID_X), toY(sc(34)), toZ(MID_Z + sc(10))]);
@@ -1065,7 +1124,6 @@ export function build(id = entryId, ctx = {}) {
     atomicSpec,
     glassPanes,
     clothParts,
-    waterLayout,
     kineticParts: resolvedKineticParts,
   });
 
@@ -1105,3 +1163,15 @@ export default Object.freeze({
   atomicSpec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

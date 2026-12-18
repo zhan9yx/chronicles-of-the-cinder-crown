@@ -9,7 +9,7 @@
  *     stable layout, continuous solid larch-and-birch staircase (`1F -> 2F`),
  *     clear South & East portals (`g.clearBox`, zero blocking glass), central
  *     milk-tea hearth with unobstructed hollow smoke flue, dry-carved granite
- *     watering trough + canonical 3D `waterLayout` v2, separable `relay_dispatch_bell`
+ *     watering trough + dry `fluidContainers`, separable `relay_dispatch_bell`
  *     kinetic submesh, 2 `glassPanes`, 3 `clothParts`, and 100% of named exports
  *     & socket/port IDs.
  *  2. Surface craft via `paint()` from `VoxelV3SurfaceCraft.js` across granite
@@ -21,7 +21,6 @@
  *     T-bar falcon perches, wrought-iron braziers, and carved portal moldings.
  */
 
-import { Vector3, Quaternion } from 'three';
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
@@ -108,46 +107,26 @@ const BELL_PIVOT_WORLD = Object.freeze([
   toLocalZ(BELL_VZ),
 ]);
 
-const TROUGH_MIN_X = toLocalX(TROUGH.x0 + 3);
-const TROUGH_MAX_X = toLocalX(TROUGH.x1 - 3);
-const TROUGH_MIN_Z = toLocalZ(TROUGH.z0 + 3);
-const TROUGH_MAX_Z = toLocalZ(TROUGH.z1 - 3);
-
-// Canonical 3D waterLayout v2 for the East corral dry-carved horse watering trough
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'relay_horse_watering_trough_pool',
-      outlineXZ: Object.freeze([
-        Object.freeze([TROUGH_MIN_X, TROUGH_MIN_Z]),
-        Object.freeze([TROUGH_MAX_X, TROUGH_MIN_Z]),
-        Object.freeze([TROUGH_MAX_X, TROUGH_MAX_Z]),
-        Object.freeze([TROUGH_MIN_X, TROUGH_MAX_Z]),
-      ]),
-      bottomY: toLocalY(TROUGH.floorY + 1),
-      levelY: toLocalY(TROUGH.rimY - 1),
-      rimY: toLocalY(TROUGH.rimY),
-      waveM: 0.012,
-    }),
-  ]),
-  flows: Object.freeze([]),
-});
-
-const HORSE_TROUGH_BASIN = Object.freeze({
-  id: 'relay_corral_horse_watering_trough',
-  kind: 'horse_watering_trough',
-  boundsMeters: Object.freeze({
-    minX: TROUGH_MIN_X,
-    maxX: TROUGH_MAX_X,
-    minY: toLocalY(TROUGH.floorY + 1),
-    maxY: toLocalY(TROUGH.rimY),
-    minZ: TROUGH_MIN_Z,
-    maxZ: TROUGH_MAX_Z,
+// Dry-carved East corral horse watering trough fluid container contract (Blueprint 402B)
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'relay_horse_watering_trough',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 703,
+    spillRimY: toLocalY(TROUGH.rimY),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'relay_horse_trough_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: toLocalX(158.5), y: toLocalY(TROUGH.rimY), z: toLocalZ(112) }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.4688,
+      }),
+    ]),
   }),
-  waterLevelY: toLocalY(TROUGH.rimY - 1),
-  dryCarved: true,
-});
+]);
 
 const FACILITIES = Object.freeze([
   Object.freeze({
@@ -208,8 +187,7 @@ export const interiorMeta = Object.freeze({
     widthCells: DOOR_W,
     heightCells: DOOR_H,
   }),
-  waterBasins: Object.freeze([HORSE_TROUGH_BASIN]),
-  waterLayout,
+  fluidContainers,
   facilities: FACILITIES,
   rooms: Object.freeze([
     Object.freeze({
@@ -244,7 +222,7 @@ export const interiorMeta = Object.freeze({
       }),
       features: Object.freeze([
         '三间敞开驿马栓马槽与干草料架',
-        '干雕花岗岩饮马水槽（3D waterLayout v2）',
+        '干雕花岗岩饮马水槽（干式流体容器）',
       ]),
     }),
     Object.freeze({
@@ -284,14 +262,13 @@ export const spec = Object.freeze({
   groundOffsetY: 0,
   doorClearWidthM: +(DOOR_W * VS).toFixed(4),
   doorClearHeightM: +(DOOR_H * VS).toFixed(4),
-  waterBasin: HORSE_TROUGH_BASIN,
-  waterLayout,
+  fluidContainers,
   facilities: FACILITIES,
   tags: Object.freeze([
     'steppe_nomad_khanate',
     'falconer_relay_station',
     'horse_stable',
-    'water_layout_v2',
+    'dry_fluid_container',
     'night_glow',
     'p3b_rework',
   ]),
@@ -989,7 +966,7 @@ export function build(id = entryId, ctx = {}) {
     glassPanes,
     clothParts,
     kineticParts,
-    waterLayout,
+    fluidContainers,
   });
 
   // Build & attach the real separable `relay_dispatch_bell` child mesh with real buffers
@@ -1013,9 +990,9 @@ export function build(id = entryId, ctx = {}) {
     isGroup: true,
     type: 'Group',
     name: BELL_NODE,
-    position: new Vector3(0, 0, 0),
-    quaternion: new Quaternion(0, 0, 0, 1),
-    scale: new Vector3(1, 1, 1),
+    position: { x: 0, y: 0, z: 0 },
+    quaternion: { x: 0, y: 0, z: 0, w: 1 },
+    scale: { x: 1, y: 1, z: 1 },
     buffers: bellHandle.object3D?.buffers ?? [],
     children: [],
     userData: {
@@ -1052,6 +1029,6 @@ export function build(id = entryId, ctx = {}) {
   handle.furnishingMeta = furnishingMeta;
   handle.kineticParts = kineticParts;
   handle.atomicSpec = atomicSpec;
-  handle.waterLayout = waterLayout;
+  handle.fluidContainers = fluidContainers;
   return handle;
 }

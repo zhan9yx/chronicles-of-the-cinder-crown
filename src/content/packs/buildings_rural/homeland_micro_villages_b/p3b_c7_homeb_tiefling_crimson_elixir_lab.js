@@ -104,27 +104,7 @@ export const facadePlan = Object.freeze({
   plate: PLATE,
 });
 
-export const waterLayout = Object.freeze({
-  version: 2,
-  basins: Object.freeze([
-    Object.freeze({
-      id: 'west_basalt_condenser_cooling_trough',
-      kind: 'cooling_trough',
-      waterLevelY: toY(10),
-      floorY: toY(4),
-      rimY: toY(13),
-      bounds: Object.freeze({
-        minX: toX(13),
-        maxX: toX(23),
-        minZ: toZ(54),
-        maxZ: toZ(83),
-      }),
-      tint: 0x3b8c8a,
-      opacity: 0.72,
-      flowSpeed: 0.25,
-    }),
-  ]),
-});
+
 
 export const spec = Object.freeze({
   id: entryId,
@@ -136,7 +116,6 @@ export const spec = Object.freeze({
   plate: PLATE,
   plan: Object.freeze([A, B, C, D_WALL]),
   minY: 0,
-  waterLayout,
 });
 
 export const interiorMeta = Object.freeze({
@@ -158,7 +137,6 @@ export const interiorMeta = Object.freeze({
     +((B - A - WT * 2) * VS).toFixed(4),
     +((D_WALL - C - WT * 2) * VS).toFixed(4),
   ]),
-  waterLayout,
   rooms: Object.freeze([
     Object.freeze({
       id: 'crimson_distillation_hall_1f',
@@ -815,7 +793,33 @@ function bindNamedKineticNodes(handle) {
   };
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'west_basalt_condenser_cooling_trough',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: +((toX(23) - toX(13)) * (toZ(83) - toZ(54)) * (toY(13) - toY(4)) * 1000).toFixed(2),
+    spillRimY: toY(13),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'west_basalt_condenser_cooling_trough_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({
+          x: +((toX(13) + toX(23)) * 0.5).toFixed(4),
+          y: toY(13),
+          z: +((toZ(54) + toZ(83)) * 0.5).toFixed(4),
+        }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: +(Math.min(toX(23) - toX(13), toZ(83) - toZ(54)) * 0.5).toFixed(4),
+      }),
+    ]),
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
   const glassPanes = [];
 
@@ -869,7 +873,6 @@ export function build(id = entryId, ctx = {}) {
     interiorMeta,
     atomicSpec,
     furnishingMeta,
-    waterLayout,
     interiorMode: 'procedural',
     groundOffsetY: 0,
     glassPanes: Object.freeze(glassPanes),
@@ -886,7 +889,6 @@ export function build(id = entryId, ctx = {}) {
   handle.interiorMeta = interiorMeta;
   handle.atomicSpec = atomicSpec;
   handle.furnishingMeta = furnishingMeta;
-  handle.waterLayout = waterLayout;
   handle.kineticParts = kineticParts;
   handle.groundOffsetY = 0;
 
@@ -900,7 +902,17 @@ export default Object.freeze({
   interiorMeta,
   atomicSpec,
   furnishingMeta,
-  waterLayout,
   kineticParts,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

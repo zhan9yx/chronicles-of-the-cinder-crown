@@ -79,25 +79,7 @@ export const facadePlan = Object.freeze({
 });
 
 // Strict waterLayout v2 for dry-cavity cut-stone radiator cooling basin (ZERO baked voxel water)
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'gnome_radiator_cooling_basin',
-      outlineXZ: Object.freeze([
-        Object.freeze([staticToX(12), staticToZ(80)]),
-        Object.freeze([staticToX(22), staticToZ(80)]),
-        Object.freeze([staticToX(22), staticToZ(102)]),
-        Object.freeze([staticToX(12), staticToZ(102)]),
-      ]),
-      bottomY: staticToY(9),
-      levelY: staticToY(13.5),
-      rimY: staticToY(15),
-      waveM: 0.018,
-    }),
-  ]),
-  flows: Object.freeze([]),
-});
+
 
 export const kineticParts = Object.freeze([
   Object.freeze({
@@ -229,7 +211,6 @@ export const spec = Object.freeze({
   voxelSize: VS,
   voxelSizeMeters: VS,
   gridDims: Object.freeze([GRID_W, GRID_H, GRID_D]),
-  waterLayout,
   tags: Object.freeze(['gnome', 'clockdrive', 'workshop', 'test_shed', 'verdigris', 'brass', 'steam_boiler']),
 });
 
@@ -850,7 +831,39 @@ function buildRoofCowlGrid() {
 // Main Lazy Builder
 // =========================================================================
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "gnome_radiator_cooling_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 676,
+    spillRimY: 1.2,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "gnome_radiator_cooling_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -4.76,
+          y: 1.2,
+          z: 2.12,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.32,
+      }),
+    ]),
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const lodLevel = ctx?.lodLevel ?? ctx?.lod ?? 0;
   const isFar = lodLevel >= 1;
   const fg = new VoxelCraftGrid(FINE_W, FINE_H, FINE_D, { voxelSizeMeters: VS });
@@ -1036,7 +1049,6 @@ export function build(id = entryId, ctx = {}) {
     interiorMode: 'procedural',
     atomicSpec,
     furnishingMeta,
-    waterLayout,
     groundOffsetY: 0,
     glassPanes,
     clothParts,
@@ -1076,9 +1088,19 @@ export default {
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
   atomicSpec,
   furnishingMeta,
   kineticParts,
   build,
 };
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

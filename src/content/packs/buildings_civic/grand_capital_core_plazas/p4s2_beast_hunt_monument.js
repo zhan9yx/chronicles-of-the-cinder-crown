@@ -8,8 +8,9 @@
  *  - Two-story snow-laden basalt and slate memorial cloister pavilion (VS = 0.0625m, front +Z):
  *      * Grounded stepped basalt plinth (`bufMinY = 0`, `groundOffsetY = 0`) with four cardinal
  *        triumphal arches, stepped corner bastion piers, four blazing eternal fire braziers
- *        (`emissive_glow`), and twin South recessed snowmelt purification basins paired with
- *        strict v2 `waterLayout` (2 pools + 2 wolf-spout `pour` flows, zero static water voxels).
+ *        (`emissive_glow`), and twin South recessed closed-shell dry snowmelt purification basins
+ *        (`fluidContainers` with `closedShell: true, initialMass: 0` + twin wolf-spout `fluidSources`,
+ *        zero static water voxels or legacy `waterLayout`/`waterFeatures`).
  *      * Walkable Floor 1 Cruciform Memorial Hall encircling the central dark-iron & bronze
  *        expedition stele with oath lectern, connected by a continuous 58-step smooth basalt
  *        staircase (`levels_disconnected = false`) to the Floor 2 Upper Bone Trophy Gallery Ring
@@ -57,7 +58,7 @@ const F2_Y = sc(38);  // 61 (3.8125m)
 const PLATE = sc(66); // 106 (6.625m)
 const RISE = sc(26);  // 42 (peak at y=148)
 
-// Twin South recessed snowmelt purification basins (zero static water voxels)
+// Twin South recessed closed-shell dry snowmelt purification basins (zero static water voxels)
 const WBASIN_X0 = sc(24);
 const WBASIN_X1 = sc(44);
 const EBASIN_X0 = sc(84);
@@ -65,7 +66,6 @@ const EBASIN_X1 = sc(104);
 const BASIN_Z0 = sc(102);
 const BASIN_Z1 = sc(112);
 const BASIN_FLOOR_Y = 2;
-const BASIN_LEVEL_Y = sc(4);
 const BASIN_RIM_Y = sc(6);
 
 const CROWN_NODE = 'stele_runic_crown';
@@ -258,6 +258,94 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
+function buildBasinContainers(mapX, mapY, mapZ) {
+  const makeContainer = (id, x0, x1, spoutId, overflowId) => {
+    const spoutX = Math.round((x0 + x1) * 0.5);
+    return Object.freeze({
+      id,
+      kind: 'purification_basin',
+      closedShell: true,
+      initialMass: 0,
+      capacityL: 1096,
+      floorY: mapY(BASIN_FLOOR_Y),
+      spillRimY: mapY(BASIN_RIM_Y),
+      outlineXZ: Object.freeze([
+        Object.freeze([mapX(x0 + 0.5), mapZ(BASIN_Z0 + 0.5)]),
+        Object.freeze([mapX(x1 + 0.5), mapZ(BASIN_Z0 + 0.5)]),
+        Object.freeze([mapX(x1 + 0.5), mapZ(BASIN_Z1 + 0.5)]),
+        Object.freeze([mapX(x0 + 0.5), mapZ(BASIN_Z1 + 0.5)]),
+      ]),
+      boundsVoxels: Object.freeze({
+        x0,
+        y0: BASIN_FLOOR_Y,
+        z0: BASIN_Z0,
+        x1,
+        y1: BASIN_RIM_Y,
+        z1: BASIN_Z1,
+      }),
+      allowedKinds: Object.freeze(['water']),
+      ports: Object.freeze([
+        Object.freeze({
+          id: spoutId,
+          kind: 'inlet',
+          localPos: Object.freeze({ x: mapX(spoutX), y: mapY(BASIN_RIM_Y + sc(4)), z: mapZ(BASIN_Z0 + 2) }),
+          normal: Object.freeze({ x: 0, y: -1, z: 0 }),
+          radiusM: 0.25,
+        }),
+        Object.freeze({
+          id: overflowId,
+          kind: 'open_top',
+          localPos: Object.freeze({ x: mapX(spoutX), y: mapY(BASIN_RIM_Y), z: mapZ(BASIN_Z1 + 1) }),
+          normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+          radiusM: 0.65,
+        }),
+      ]),
+    });
+  };
+  return Object.freeze([
+    makeContainer(
+      'fc_west_purification_basin',
+      WBASIN_X0,
+      WBASIN_X1,
+      'west_wolf_spout_inlet',
+      'west_purification_basin_overflow',
+    ),
+    makeContainer(
+      'fc_east_purification_basin',
+      EBASIN_X0,
+      EBASIN_X1,
+      'east_wolf_spout_inlet',
+      'east_purification_basin_overflow',
+    ),
+  ]);
+}
+
+function buildBasinSources(mapX, mapY, mapZ) {
+  return Object.freeze([
+    Object.freeze({
+      id: 'fs_west_wolf_spout',
+      kind: 'wall_spout',
+      targetContainerId: 'fc_west_purification_basin',
+      position: Object.freeze([mapX(sc(34)), mapY(BASIN_RIM_Y + sc(4)), mapZ(BASIN_Z0 + 2)]),
+      landingXZ: Object.freeze([mapX(sc(34)), mapZ(BASIN_Z0 + sc(3))]),
+      flowRateLps: 1.2,
+      allowedKinds: Object.freeze(['water']),
+    }),
+    Object.freeze({
+      id: 'fs_east_wolf_spout',
+      kind: 'wall_spout',
+      targetContainerId: 'fc_east_purification_basin',
+      position: Object.freeze([mapX(sc(94)), mapY(BASIN_RIM_Y + sc(4)), mapZ(BASIN_Z0 + 2)]),
+      landingXZ: Object.freeze([mapX(sc(94)), mapZ(BASIN_Z0 + sc(3))]),
+      flowRateLps: 1.2,
+      allowedKinds: Object.freeze(['water']),
+    }),
+  ]);
+}
+
+export const fluidContainers = buildBasinContainers(nToX, nToY, nToZ);
+export const fluidSources = buildBasinSources(nToX, nToY, nToZ);
+
 export const spec = Object.freeze({
   id: entryId,
   shortName: 'beast_hunt_monument',
@@ -336,6 +424,8 @@ export const interiorMeta = Object.freeze({
       widthM: 1.3,
     }),
   ]),
+  fluidContainers,
+  fluidSources,
 });
 
 // ---- Helpers ----
@@ -728,44 +818,13 @@ export function build(id = entryId, ctx = {}) {
     )
   );
 
-  // Strict v2 waterLayout (2 snowmelt purification basins + 2 bronze wolf-spout pour flows)
-  const makeBasin = (pid, x0, x1) => Object.freeze({
-    id: pid,
-    outlineXZ: Object.freeze([
-      Object.freeze([toX(x0 + 0.5), toZ(BASIN_Z0 + 0.5)]),
-      Object.freeze([toX(x1 + 0.5), toZ(BASIN_Z0 + 0.5)]),
-      Object.freeze([toX(x1 + 0.5), toZ(BASIN_Z1 + 0.5)]),
-      Object.freeze([toX(x0 + 0.5), toZ(BASIN_Z1 + 0.5)]),
-    ]),
-    bottomY: toY(BASIN_FLOOR_Y),
-    levelY: toY(BASIN_LEVEL_Y),
-    rimY: toY(BASIN_RIM_Y),
-    waveM: 0.02,
-  });
-  const waterLayout = Object.freeze({
-    version: 2,
-    pools: Object.freeze([
-      makeBasin('west_purification_basin', WBASIN_X0, WBASIN_X1),
-      makeBasin('east_purification_basin', EBASIN_X0, EBASIN_X1),
-    ]),
-    flows: Object.freeze([
-      Object.freeze({
-        id: 'west_wolf_spout_pour',
-        kind: 'pour',
-        source: Object.freeze([toX(sc(34)), toY(BASIN_RIM_Y + sc(4)), toZ(BASIN_Z0 + 2)]),
-        receiver: 'west_purification_basin',
-        landingXZ: Object.freeze([toX(sc(34)), toZ(BASIN_Z0 + sc(3))]),
-        widthM: 0.16,
-      }),
-      Object.freeze({
-        id: 'east_wolf_spout_pour',
-        kind: 'pour',
-        source: Object.freeze([toX(sc(94)), toY(BASIN_RIM_Y + sc(4)), toZ(BASIN_Z0 + 2)]),
-        receiver: 'east_purification_basin',
-        landingXZ: Object.freeze([toX(sc(94)), toZ(BASIN_Z0 + sc(3))]),
-        widthM: 0.16,
-      }),
-    ]),
+  // Blueprint 402B pure-data dry closed-shell containers + twin bronze wolf-spout fluid sources
+  const builtFluidContainers = buildBasinContainers(toX, toY, toZ);
+  const builtFluidSources = buildBasinSources(toX, toY, toZ);
+  const builtInteriorMeta = Object.freeze({
+    ...interiorMeta,
+    fluidContainers: builtFluidContainers,
+    fluidSources: builtFluidSources,
   });
 
   // 11. Build 3 Real Separable Kinetic Sub-Meshes (local coords relative to pivot, minY === 0!)
@@ -808,12 +867,13 @@ export function build(id = entryId, ctx = {}) {
     groundOffsetY: 0,
     spec,
     facadePlan,
-    interiorMeta,
+    interiorMeta: builtInteriorMeta,
     furnishingMeta,
     atomicSpec,
     glassPanes,
     clothParts,
-    waterLayout,
+    fluidContainers: builtFluidContainers,
+    fluidSources: builtFluidSources,
     kineticParts: resolvedKineticParts,
   });
 
@@ -853,5 +913,7 @@ export default Object.freeze({
   furnishingMeta,
   kineticParts,
   atomicSpec,
+  fluidContainers,
+  fluidSources,
   build,
 });

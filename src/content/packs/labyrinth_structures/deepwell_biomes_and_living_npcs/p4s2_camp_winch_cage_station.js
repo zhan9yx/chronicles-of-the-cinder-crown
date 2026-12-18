@@ -461,7 +461,114 @@ function carveIronWindowX(g, wz, wy, xWall, dirX, halfW, height, pal, windowDefs
   });
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "brake_cooling_trough",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 830,
+    spillRimY: 1.1875,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "brake_cooling_trough_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 4.3438,
+          y: 1.1875,
+          z: -0.4063,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.25,
+      }),
+      Object.freeze({
+        id: "brake_cooling_trough_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 4.3438,
+          y: 1.3375,
+          z: -1.3188,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "condenser_spout_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 25,
+    spillRimY: 2.0625,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "condenser_spout_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 4.0313,
+          y: 2.0625,
+          z: -0.4063,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+      Object.freeze({
+        id: "condenser_spout_basin_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 4.0313,
+          y: 2.2125,
+          z: -0.3813,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "brake_cooling_trough_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 4.3438,
+      y: 1.4375,
+      z: -0.4063,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const lodLevel = ctx?.lodLevel ?? ctx?.lod ?? 0;
   const g = grid(W, H, D, VS);
 
@@ -848,47 +955,7 @@ export function build(id = entryId, ctx = {}) {
   );
 
   // 11. Strict v2 waterLayout inside the dry-carved East brake-cooling stone trough & condenser spout
-  const waterLayout = Object.freeze({
-    version: 2,
-    pools: Object.freeze([
-      Object.freeze({
-        id: 'brake_cooling_trough',
-        outlineXZ: Object.freeze([
-          Object.freeze([toX(B + sc(4.5)), toZ(sc(47.5))]),
-          Object.freeze([toX(sc(136.5)), toZ(sc(47.5))]),
-          Object.freeze([toX(sc(136.5)), toZ(sc(74.5))]),
-          Object.freeze([toX(B + sc(4.5)), toZ(sc(74.5))]),
-        ]),
-        bottomY: toY(sc(7)),
-        levelY: toY(sc(12.2)),
-        rimY: toY(sc(15)),
-        waveM: 0.022,
-      }),
-      Object.freeze({
-        id: 'condenser_spout_basin',
-        outlineXZ: Object.freeze([
-          Object.freeze([toX(B + sc(1.5)), toZ(sc(59.5))]),
-          Object.freeze([toX(B + sc(7.5)), toZ(sc(59.5))]),
-          Object.freeze([toX(B + sc(7.5)), toZ(sc(62.5))]),
-          Object.freeze([toX(B + sc(1.5)), toZ(sc(62.5))]),
-        ]),
-        bottomY: toY(sc(24)),
-        levelY: toY(sc(25.2)),
-        rimY: toY(sc(26)),
-        waveM: 0.014,
-      }),
-    ]),
-    flows: Object.freeze([
-      Object.freeze({
-        id: 'brake_coolant_pour',
-        kind: 'pour',
-        source: Object.freeze([toX(B + sc(7.5)), toY(sc(25.2)), toZ(sc(61.0))]),
-        receiver: 'brake_cooling_trough',
-        landingXZ: Object.freeze([toX(B + sc(10.0)), toZ(sc(61.0))]),
-        widthM: 0.22,
-      }),
-    ]),
-  });
+  
 
   // 12. Build 3 Separable Kinetic Sub-Meshes (scaled x1.28, axle-centered / hinge-aligned)
   const dW = sc(18);
@@ -965,7 +1032,6 @@ export function build(id = entryId, ctx = {}) {
     atomicSpec,
     glassPanes,
     clothParts,
-    waterLayout,
     kineticParts: resolvedKineticParts,
   });
 
@@ -1006,3 +1072,15 @@ export default Object.freeze({
   atomicSpec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

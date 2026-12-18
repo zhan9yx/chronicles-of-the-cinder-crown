@@ -474,7 +474,72 @@ function buildKineticSubNode(name, subGrid, pivotWorld, lodLevel) {
   };
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "west_rainwater_rinse_trough",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1238,
+    spillRimY: 0.8125,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "west_rainwater_rinse_trough_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -5.7813,
+          y: 0.8125,
+          z: -0.4063,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.325,
+      }),
+      Object.freeze({
+        id: "west_rainwater_rinse_trough_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -5.7813,
+          y: 0.9625,
+          z: -1.475,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "west_rainwater_rinse_trough_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: -5.7813,
+      y: 1.0625,
+      z: -0.4063,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
 
   // Immediately evaluated paint() shaders using Mistfen Apothecary palette
@@ -757,34 +822,7 @@ export function build(id = entryId, ctx = {}) {
   );
 
   // Strict v2 waterLayout (1 rainwater rinse trough + 1 copper downspout pour flow)
-  const waterLayout = Object.freeze({
-    version: 2,
-    pools: Object.freeze([
-      Object.freeze({
-        id: 'west_rainwater_rinse_trough',
-        outlineXZ: Object.freeze([
-          Object.freeze([toX(TROUGH_X0 + 0.5), toZ(TROUGH_Z0 + 0.5)]),
-          Object.freeze([toX(TROUGH_X1 + 0.5), toZ(TROUGH_Z0 + 0.5)]),
-          Object.freeze([toX(TROUGH_X1 + 0.5), toZ(TROUGH_Z1 + 0.5)]),
-          Object.freeze([toX(TROUGH_X0 + 0.5), toZ(TROUGH_Z1 + 0.5)]),
-        ]),
-        bottomY: toY(TROUGH_FLOOR_Y),
-        levelY: toY(TROUGH_LEVEL_Y),
-        rimY: toY(TROUGH_RIM_Y),
-        waveM: 0.02,
-      }),
-    ]),
-    flows: Object.freeze([
-      Object.freeze({
-        id: 'copper_downspout_pour',
-        kind: 'pour',
-        source: Object.freeze([toX(TROUGH_X1 - 2), toY(TROUGH_RIM_Y + 10), toZ(MAIN_CZ)]),
-        receiver: 'west_rainwater_rinse_trough',
-        landingXZ: Object.freeze([toX(TROUGH_X1 - 5), toZ(MAIN_CZ)]),
-        widthM: 0.14,
-      }),
-    ]),
-  });
+  
 
   // 12. Build 3 Real Separable Kinetic Sub-Meshes (local coords relative to pivot, minY === 0!)
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
@@ -831,7 +869,6 @@ export function build(id = entryId, ctx = {}) {
     atomicSpec,
     glassPanes,
     clothParts,
-    waterLayout,
     kineticParts: resolvedKineticParts,
   });
 
@@ -873,3 +910,15 @@ export default Object.freeze({
   atomicSpec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

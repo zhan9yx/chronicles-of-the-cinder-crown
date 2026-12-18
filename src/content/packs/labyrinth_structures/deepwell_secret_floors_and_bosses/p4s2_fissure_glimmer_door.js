@@ -132,34 +132,7 @@ export const interiorMeta = Object.freeze({
 });
 
 // ---- Water Layout v2 (strict schema: front-right dry-cavity fissure seepage pool + rock trickle) ----
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'fissure_seepage_pool',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(sc(79)), toLocalZ(sc(81))]),
-        Object.freeze([toLocalX(sc(92)), toLocalZ(sc(81))]),
-        Object.freeze([toLocalX(sc(92)), toLocalZ(sc(89))]),
-        Object.freeze([toLocalX(sc(79)), toLocalZ(sc(89))]),
-      ]),
-      bottomY: toLocalY(5),
-      levelY: toLocalY(13),
-      rimY: toLocalY(18),
-      waveM: 0.015,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'fissure_rock_trickle',
-      kind: 'pour',
-      source: Object.freeze([toLocalX(sc(85.5)), toLocalY(24), toLocalZ(sc(80.5))]),
-      receiver: 'fissure_seepage_pool',
-      landingXZ: Object.freeze([toLocalX(sc(85.5)), toLocalZ(sc(84))]),
-      widthM: 0.16,
-    }),
-  ]),
-});
+
 
 // ---- Glass Panes (6 iron-mullioned watch windows, 2-element positive size) ----
 export const glassPanes = Object.freeze([
@@ -702,7 +675,72 @@ function sculptFissureGlimmerDoor(g) {
 }
 
 // ---- Main build / buildVisual entrypoints ----
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "fissure_seepage_pool",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 800,
+    spillRimY: 1.125,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "fissure_seepage_pool_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 2.5315,
+          y: 1.125,
+          z: 3.313,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.3,
+      }),
+      Object.freeze({
+        id: "fissure_seepage_pool_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 2.5315,
+          y: 1.275,
+          z: 3.088,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "fissure_seepage_pool_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 2.5315,
+      y: 1.375,
+      z: 3.313,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const effectiveId = typeof id === 'string' && id.trim() ? id : entryId;
   const effectiveCtx = typeof id === 'object' && id !== null ? id : (ctx || {});
   const lodLevel = effectiveCtx.lodLevel ?? effectiveCtx.lod ?? (effectiveCtx.detail === 'lod1' ? 1 : 0);
@@ -720,7 +758,6 @@ export function build(id = entryId, ctx = {}) {
     facadePlan,
     interiorMeta,
     interiorMode: 'procedural',
-    waterLayout,
     furnishingMeta,
     kineticParts,
     atomicSpec,
@@ -744,7 +781,6 @@ export default Object.freeze({
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
   furnishingMeta,
   kineticParts,
   atomicSpec,
@@ -753,3 +789,15 @@ export default Object.freeze({
   build,
   buildVisual,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

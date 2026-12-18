@@ -12,7 +12,7 @@
  *     buttresses, corbelled South star-arch portal, and arched lancet window hoods.
  *  3. Preserved unobstructed South portal (zero glass), continuous 1:2 L-shaped walnut
  *     staircase (`1F -> 2F`, headroom >= 2.0m), twin dry-carved acoustic reflection basins
- *     with `WATER_LAYOUT_V2`, hollow North star-sand crucible flue, 16 `glassPanes`,
+ *     with `fluidContainers`, hollow North star-sand crucible flue, 16 `glassPanes`,
  *     4 active wind-sway `clothParts`, 2 named movable submeshes (`starfall_resonator_ring`,
  *     `starfall_dome_tuning_fork`), 5 `interactionSockets`, and all 9 named exports.
  */
@@ -59,33 +59,42 @@ const lz = (gz) => r4((gz - NOMINAL_CZ) * VS);
 const RING_NODE = 'starfall_resonator_ring';
 const FORK_NODE = 'starfall_dome_tuning_fork';
 
-export const WATER_LAYOUT_V2 = Object.freeze({
-  version: 2,
-  coordinateSpace: 'local_meters',
-  dryCavityBaked: true,
-  basins: Object.freeze([
-    Object.freeze({
-      id: 'starfall_vault_west_reflection_basin',
-      shape: 'box',
-      min: Object.freeze([lx(35), ly(4), lz(157)]),
-      max: Object.freeze([lx(70), ly(11), lz(175)]),
-      floorY: ly(4),
-      rimY: ly(11),
-      surfaceY: ly(9.5),
-      tint: 0x2d5aa8,
-    }),
-    Object.freeze({
-      id: 'starfall_vault_east_reflection_basin',
-      shape: 'box',
-      min: Object.freeze([lx(140), ly(4), lz(157)]),
-      max: Object.freeze([lx(175), ly(11), lz(175)]),
-      floorY: ly(4),
-      rimY: ly(11),
-      surfaceY: ly(9.5),
-      tint: 0x2d5aa8,
-    }),
-  ]),
-});
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'starfall_vault_west_reflection_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1336,
+    spillRimY: ly(11),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'starfall_vault_west_reflection_basin_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: lx(52.5), y: ly(11), z: lz(166) }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.5938,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: 'starfall_vault_east_reflection_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1336,
+    spillRimY: ly(11),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'starfall_vault_east_reflection_basin_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: lx(157.5), y: ly(11), z: lz(166) }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.5938,
+      }),
+    ]),
+  }),
+]);
 
 export const facadePlan = Object.freeze({
   a: A,
@@ -118,7 +127,7 @@ export const spec = Object.freeze({
   minY: 0,
   groundOffsetY: 0,
   doorClearWidthM: toM(DOOR_HALF * 2 + 1),
-  waterLayout: WATER_LAYOUT_V2,
+  fluidContainers,
   tags: Object.freeze(['culture', 'astral_order', 'resonator_vault', 'starfall', 'monastic']),
 });
 
@@ -186,6 +195,7 @@ export const interiorMeta = Object.freeze({
       hollow: true,
     }),
   ]),
+  fluidContainers,
 });
 
 function makeSocket(id, approach, contact, exit, part) {
@@ -811,7 +821,7 @@ export function build(id = entryId, ctx = {}) {
     rooms: interiorMeta.rooms,
     glassPaneCount: glassPanes.length,
     clothPartCount: clothParts.length,
-    waterLayout: WATER_LAYOUT_V2,
+    fluidContainers,
   });
 
   resolvedCtx.inspectGrid?.(g, 'root');
@@ -823,7 +833,7 @@ export function build(id = entryId, ctx = {}) {
     shellSpec,
     furnishingMeta,
     atomicSpec,
-    waterLayout: WATER_LAYOUT_V2,
+    fluidContainers,
     glassPanes,
     clothParts,
     kineticParts,
@@ -851,6 +861,7 @@ export function build(id = entryId, ctx = {}) {
   handle.furnishingMeta = furnishingMeta;
   handle.atomicSpec = atomicSpec;
   handle.kineticParts = kineticParts;
+  handle.fluidContainers = fluidContainers;
   handle.groundOffsetY = 0;
 
   if (handle.userData) {

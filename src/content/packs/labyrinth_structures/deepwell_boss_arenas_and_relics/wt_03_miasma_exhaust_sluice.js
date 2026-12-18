@@ -144,7 +144,72 @@ function coarsePaint(kind, base, step = 6) {
     fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
 }
 
-export function build(ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "miasma_sump_drain_cavity",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 43,
+    spillRimY: 0.256,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "miasma_sump_drain_cavity_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.256,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.1536,
+      }),
+      Object.freeze({
+        id: "miasma_sump_drain_cavity_outlet",
+        kind: "outlet",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.208,
+          z: 0.272,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 0,
+          z: 1,
+        }),
+        radiusM: 0.12,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "miasma_sump_drain_cavity_source",
+    kind: "channel_inlet",
+    flowRateLs: 18,
+    localPos: Object.freeze({
+      x: 0,
+      y: 0.506,
+      z: 0,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
 
   const P = {
@@ -303,23 +368,12 @@ export function build(ctx = {}) {
     ]);
 
   // Toxic green miasma brine surface inside the recessed dry-stone sump cavity
-  const waterFeatures = Object.freeze([
-    Object.freeze({
-      kind: 'surface',
-      position: local(56, WATER_VY, 44),
-      size: Object.freeze([r3(78 * VOXEL_SIZE), r3(46 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r4(-Math.PI * 0.5), 0, 0]),
-      tint: 0x3b6e42,
-      amplitude: 0.01,
-      phase: 0,
-    }),
-  ]);
+  
 
   return finish(entryId, g, ctx, {
     spec,
     facadePlan,
     interiorMeta,
-    waterFeatures,
     kineticParts: Object.freeze([]),
     kineticMetadata,
     groundOffsetY: 0,
@@ -334,3 +388,15 @@ export default Object.freeze({
   spec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

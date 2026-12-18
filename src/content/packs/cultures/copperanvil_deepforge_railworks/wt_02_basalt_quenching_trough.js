@@ -8,8 +8,8 @@
  *   bound with riveted brass tension hoops, forged-iron turnbuckles, geometric corner lugs,
  *   and a front brass drain spigot with valve wheel over a basalt drip catch-bowl.
  * - Deep recessed hollow dry-stone basalt oil cavity (ZERO baked flat fluid voxels) paired
- *   with exact `spec.waterBasin`, `interiorMeta.waterCavities`, and runtime `waterFeatures`
- *   dark quenching oil surface (`tint: 0x2c2419`).
+ *   with exact `spec.waterBasin`, `interiorMeta.waterCavities`, and Blueprint 402B dry-shell
+ *   `fluidContainers` metadata for runtime 3D fluid filling.
  * - East-side wrought-iron ingot and tongs cooling rack holding stacked cast copper ingots,
  *   forged steel bars, glowing hot billets, and hanging quenching tongs.
  */
@@ -24,7 +24,6 @@ const DIM_Y = 76; // 1.216m
 const DIM_Z = 72; // 1.152m
 
 const FLOOR_VY = 16; // 0.256m recessed basalt basin bed
-const WATER_VY = 40; // 0.640m runtime dark quenching oil surface
 const RIM_VY = 46; // 0.736m basalt trough rim crest
 
 const r3 = (n) => Number(n.toFixed(3));
@@ -44,22 +43,63 @@ const WATER_BASIN = Object.freeze({
   kind: 'quenching_oil_trough',
   floorY: r4(FLOOR_VY * VOXEL_SIZE),
   rimY: r4(RIM_VY * VOXEL_SIZE),
-  waterY: r4(WATER_VY * VOXEL_SIZE),
-  freeboard: r4((RIM_VY - WATER_VY) * VOXEL_SIZE),
   outlet: Object.freeze([r4(-34 * VOXEL_SIZE), r4(20 * VOXEL_SIZE), r4(31 * VOXEL_SIZE)]),
   boundsVoxels: Object.freeze({ x0: 14, x1: 74, y0: FLOOR_VY, y1: RIM_VY, z0: 18, z1: 54 }),
 });
 
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'basalt_quenching_oil_cavity',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 277.3,
+    spillRimY: r4(RIM_VY * VOXEL_SIZE),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'trough_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: -0.232, y: r4(RIM_VY * VOXEL_SIZE), z: -0.056 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.296,
+      }),
+      Object.freeze({
+        id: 'brass_drain_spigot',
+        kind: 'outlet',
+        localPos: Object.freeze({ x: -0.552, y: 0.288, z: 0.456 }),
+        normal: Object.freeze({ x: 0, y: -1, z: 0 }),
+        radiusM: 0.024,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: 'basalt_drip_catch_bowl',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 0.57,
+    spillRimY: r4(7 * VOXEL_SIZE),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'catch_bowl_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: -0.552, y: r4(7 * VOXEL_SIZE), z: 0.432 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.032,
+      }),
+    ]),
+  }),
+]);
+
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
+  fluidContainers,
   waterCavities: Object.freeze([
     Object.freeze({
       id: WATER_BASIN.id,
       kind: WATER_BASIN.kind,
       bedYMeters: WATER_BASIN.floorY,
       rimYMeters: WATER_BASIN.rimY,
-      surfaceYMeters: WATER_BASIN.waterY,
-      freeboardMeters: WATER_BASIN.freeboard,
       outlet: WATER_BASIN.outlet,
       boundsVoxels: WATER_BASIN.boundsVoxels,
     }),
@@ -83,6 +123,7 @@ export const spec = Object.freeze({
   voxelSize: VOXEL_SIZE,
   voxelSizeMeters: VOXEL_SIZE,
   waterBasin: WATER_BASIN,
+  fluidContainers,
 });
 
 function measureOccupiedBounds(g) {
@@ -291,36 +332,13 @@ export function build(ctx = {}) {
   clampBox(g, 102, 51, 33, 106, 55, 39, P.ironDark, 'forged_metal');
 
   // =========================================================================
-  // 5. LOCAL WORLD-SPACE MAPPING & RUNTIME `waterFeatures` (ZERO BAKED FLUID)
+  // 5. DRY-SHELL FLUID CONTAINER HANDLE FINALIZATION (ZERO BAKED FLUID)
   // =========================================================================
-  const { minVX, minVY, minVZ, maxVX, maxVZ } = measureOccupiedBounds(g);
-  const cx = (minVX + maxVX + 1) * 0.5;
-  const cz = (minVZ + maxVZ + 1) * 0.5;
-  const local = (x, y, z) =>
-    Object.freeze([
-      r4((x - cx) * VOXEL_SIZE),
-      r4((y - minVY) * VOXEL_SIZE),
-      r4((z - cz) * VOXEL_SIZE),
-    ]);
-
-  // Dark quenching oil surface inside the recessed basalt cavity at WATER_VY
-  const waterFeatures = Object.freeze([
-    Object.freeze({
-      kind: 'surface',
-      position: local(44, WATER_VY, 36),
-      size: Object.freeze([r3(58 * VOXEL_SIZE), r3(34 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r4(-Math.PI * 0.5), 0, 0]),
-      tint: 0x2c2419,
-      amplitude: 0.006,
-      phase: 0,
-    }),
-  ]);
-
   return finish(entryId, g, ctx, {
     spec,
     facadePlan,
     interiorMeta,
-    waterFeatures,
+    fluidContainers,
     kineticParts: Object.freeze([]),
     groundOffsetY: 0,
   });
@@ -331,5 +349,6 @@ export default Object.freeze({
   facadePlan,
   interiorMeta,
   spec,
+  fluidContainers,
   build,
 });

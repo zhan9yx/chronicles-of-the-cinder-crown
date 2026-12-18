@@ -83,24 +83,7 @@ export const facadePlan = Object.freeze({
   dimensionsVoxels: Object.freeze([W, H, D]),
 });
 
-const WATER_LAYOUT_V2 = Object.freeze({
-  version: 2,
-  basins: Object.freeze([
-    Object.freeze({
-      id: 'west_sheepfold_watering_trough',
-      kind: 'stone_watering_trough',
-      dryCarved: true,
-      floorY: toLocalY(6),
-      rimY: toLocalY(12),
-      waterLevelY: toLocalY(10),
-      boundsMeters: Object.freeze({
-        min: Object.freeze({ x: toLocalX(20), y: toLocalY(6), z: toLocalZ(95) }),
-        max: Object.freeze({ x: toLocalX(33), y: toLocalY(12), z: toLocalZ(118) }),
-      }),
-    }),
-  ]),
-  channels: Object.freeze([]),
-});
+
 
 const HEARTH_FACILITY = Object.freeze({
   id: 'north_shepherd_stone_hearth',
@@ -133,7 +116,6 @@ export const spec = Object.freeze({
   primaryWallHeightM: +(PLATE * VS).toFixed(4),
   doorClearWidthM: +(29 * VS).toFixed(4),
   doorClearHeightM: +(40 * VS).toFixed(4),
-  waterLayout: WATER_LAYOUT_V2,
   facilities: FACILITIES,
   tags: Object.freeze([
     'buildings_rural',
@@ -208,7 +190,6 @@ export const interiorMeta = Object.freeze({
     inlet: Object.freeze({ x: toLocalX(MID_X), y: toLocalY(8), z: toLocalZ(20) }),
     outlet: Object.freeze({ x: toLocalX(MID_X), y: toLocalY(FLUE.topY), z: toLocalZ(20) }),
   }),
-  waterLayout: WATER_LAYOUT_V2,
   facilities: FACILITIES,
   rooms: Object.freeze([
     Object.freeze({
@@ -1034,7 +1015,33 @@ function bindNamedKineticNodes(handle) {
   };
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'west_sheepfold_watering_trough',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: +((toLocalX(33) - toLocalX(20)) * (toLocalZ(118) - toLocalZ(95)) * (toLocalY(12) - toLocalY(6)) * 1000).toFixed(2),
+    spillRimY: toLocalY(12),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'west_sheepfold_watering_trough_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({
+          x: +((toLocalX(20) + toLocalX(33)) * 0.5).toFixed(4),
+          y: toLocalY(12),
+          z: +((toLocalZ(95) + toLocalZ(118)) * 0.5).toFixed(4),
+        }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: +(Math.min(toLocalX(33) - toLocalX(20), toLocalZ(118) - toLocalZ(95)) * 0.5).toFixed(4),
+      }),
+    ]),
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VS });
   const M = createSurfacePalette();
   const panesRaw = [];
@@ -1073,7 +1080,6 @@ export function build(id = entryId, ctx = {}) {
   handle.atomicSpec = atomicSpec;
   handle.furnishingMeta = furnishingMeta;
   handle.kineticParts = kineticParts;
-  handle.waterLayout = WATER_LAYOUT_V2;
   handle.groundOffsetY = 0;
 
   return handle;
@@ -1089,3 +1095,14 @@ export default Object.freeze({
   kineticParts,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

@@ -79,25 +79,7 @@ const STORY1_H = +((FLOOR2_TOP - FLOOR1_TOP) * VS).toFixed(4);
 const STORY2_H = +((PLATE - FLOOR2_TOP) * VS).toFixed(4);
 
 // 3D waterLayout v2: Dry-carved southeast marsh canoe slip lagoon (zero baked static water voxels)
-export const WATER_LAYOUT_V2 = Object.freeze({
-  version: 2,
-  bakedWaterVoxels: false,
-  basins: Object.freeze([
-    Object.freeze({
-      id: 'southeast_marsh_canoe_lagoon',
-      shape: 'rect',
-      minX: toX(s(104)),
-      maxX: toX(s(136)),
-      minZ: toZ(s(110)),
-      maxZ: toZ(s(138)),
-      floorY: toY(1),
-      rimY: toY(SHORE_TOP),
-      surfaceY: toY(2),
-      inlet: Object.freeze({ x: toX(s(120)), y: toY(2), z: toZ(s(110)) }),
-      outlet: Object.freeze({ x: toX(s(120)), y: toY(2), z: toZ(s(138)) }),
-    }),
-  ]),
-});
+
 
 export const facadePlan = Object.freeze({
   a: PLAN_A,
@@ -123,7 +105,6 @@ export const spec = Object.freeze({
   minY: 0,
   doorW: +(s(21) * VS).toFixed(4),
   doorH: +(s(28) * VS).toFixed(4),
-  waterLayout: WATER_LAYOUT_V2,
 });
 
 export const interiorMeta = Object.freeze({
@@ -810,7 +791,47 @@ function buildClothParts() {
   ]);
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'southeast_marsh_canoe_lagoon',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: +((toX(s(136)) - toX(s(104))) * (toZ(s(138)) - toZ(s(110))) * (toY(SHORE_TOP) - toY(1)) * 1000).toFixed(2),
+    spillRimY: toY(SHORE_TOP),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'southeast_marsh_canoe_lagoon_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({
+          x: +((toX(s(104)) + toX(s(136))) * 0.5).toFixed(4),
+          y: toY(SHORE_TOP),
+          z: +((toZ(s(110)) + toZ(s(138))) * 0.5).toFixed(4),
+        }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: +(Math.min(toX(s(136)) - toX(s(104)), toZ(s(138)) - toZ(s(110))) * 0.5).toFixed(4),
+      }),
+      Object.freeze({
+        id: 'southeast_marsh_canoe_lagoon_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: toX(s(120)), y: toY(2), z: toZ(s(110)) }),
+        normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+        radiusM: 0.25,
+      }),
+      Object.freeze({
+        id: 'southeast_marsh_canoe_lagoon_outlet',
+        kind: 'outlet',
+        localPos: Object.freeze({ x: toX(s(120)), y: toY(2), z: toZ(s(138)) }),
+        normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+        radiusM: 0.25,
+      }),
+    ]),
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
   const isLod1 = effectiveCtx.lodLevel >= 1;
 
@@ -831,7 +852,6 @@ export function build(id = entryId, ctx = {}) {
     glassPanes: buildGlassPanes(),
     clothParts: buildClothParts(),
     kineticParts,
-    waterLayout: WATER_LAYOUT_V2,
   });
 
   if (handle.object3D && Array.isArray(handle.object3D.buffers)) {
@@ -860,7 +880,6 @@ export function build(id = entryId, ctx = {}) {
   handle.atomicSpec = atomicSpec;
   handle.furnishingMeta = furnishingMeta;
   handle.kineticParts = kineticParts;
-  handle.waterLayout = WATER_LAYOUT_V2;
   handle.paletteAccentHex = shadeColorHex(PAL.thatchGold, 1.0);
 
   return handle;
@@ -874,6 +893,16 @@ export default {
   furnishingMeta,
   atomicSpec,
   kineticParts,
-  WATER_LAYOUT_V2,
   build,
 };
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

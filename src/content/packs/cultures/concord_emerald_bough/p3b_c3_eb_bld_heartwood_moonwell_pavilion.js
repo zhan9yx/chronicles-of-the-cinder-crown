@@ -13,16 +13,15 @@
  *     (`0.0m`) to 2F open-well Starlight Loom Gallery (`3.375m`) with unobstructed stairwell
  *     (`>= 2.60m` headroom) and wide clear portals (South `2.00m x 2.625m`, East & West
  *     `1.625m x 2.4375m`, zero glass in passages).
- *  3. 3D `waterLayout` v2 Moonwell & Nocturnal Moonlit Glow: central dry-carved moonwhite
- *     fluorite Moonwell basin with ZERO baked water voxels, paired with canonical 3D
- *     `waterLayout` v2 (`version: 2`, `pools`, `flows`), nocturnal moonlit/firefly pedestal
+ *  3. Dry-Carved Moonwell Container & Nocturnal Moonlit Glow: central dry-carved moonwhite
+ *     fluorite Moonwell basin with ZERO baked water voxels, paired with canonical pure-data
+ *     `fluidContainers` (closed shell, `initialMass: 0`), nocturnal moonlit/firefly pedestal
  *     lanterns, NE incense censer hearth with unobstructed vertical flue, and 3D orchid vines.
  *  4. Real separable named movable child submesh `moonwell_orchid_chime` built in its own
  *     `VoxelCraftGrid` with real voxel `buffers` and mounted on `handle.object3D`, with all
  *     top-level static exports passing `readAtomicSpec()` statically without calling `build()`.
  */
 
-import { Vector3, Quaternion } from 'three';
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
@@ -103,49 +102,30 @@ const CHIME_PIVOT_WORLD = Object.freeze([
   toLocalZ(CHIME_VZ),
 ]);
 
-const WELL_MIN_X = toLocalX(MOONWELL.x0 + 3);
-const WELL_MAX_X = toLocalX(MOONWELL.x1 - 3);
-const WELL_MIN_Z = toLocalZ(MOONWELL.z0 + 3);
-const WELL_MAX_Z = toLocalZ(MOONWELL.z1 - 3);
-
-// Canonical 3D waterLayout v2 for the central dry-carved Moonwell basin
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'heartwood_central_moonwell_pool',
-      outlineXZ: Object.freeze([
-        Object.freeze([WELL_MIN_X, WELL_MIN_Z]),
-        Object.freeze([WELL_MAX_X, WELL_MIN_Z]),
-        Object.freeze([WELL_MAX_X, WELL_MAX_Z]),
-        Object.freeze([WELL_MIN_X, WELL_MAX_Z]),
-      ]),
-      bottomY: toLocalY(MOONWELL.floorY),
-      levelY: 0.58,
-      rimY: toLocalY(MOONWELL.rimY),
-      waveM: 0.014,
-    }),
-  ]),
-  flows: Object.freeze([]),
-});
-
-const CENTRAL_MOONWELL_BASIN = Object.freeze({
-  id: 'heartwood_central_moonwell_basin',
-  kind: 'moonwell_sanctum_font',
-  dryCarved: true,
-  bakedWaterVoxels: 0,
-  floorY: toLocalY(MOONWELL.floorY),
-  rimY: toLocalY(MOONWELL.rimY),
-  waterLevelY: 0.58,
-  boundsMeters: Object.freeze({
-    minX: WELL_MIN_X,
-    maxX: WELL_MAX_X,
-    minY: toLocalY(MOONWELL.floorY),
-    maxY: toLocalY(MOONWELL.rimY),
-    minZ: WELL_MIN_Z,
-    maxZ: WELL_MAX_Z,
+// Canonical pure-data dry fluid container for the central dry-carved Moonwell basin
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'heartwood_central_moonwell_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1246,
+    spillRimY: toLocalY(MOONWELL.rimY + 1),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'heartwood_central_moonwell_basin_top',
+        kind: 'open_top',
+        localPos: Object.freeze({
+          x: toLocalX((MOONWELL.x0 + MOONWELL.x1) * 0.5),
+          y: toLocalY(MOONWELL.rimY + 1),
+          z: toLocalZ((MOONWELL.z0 + MOONWELL.z1) * 0.5),
+        }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.8438,
+      }),
+    ]),
   }),
-});
+]);
 
 const FACILITIES = Object.freeze({
   hearths: Object.freeze([
@@ -191,8 +171,7 @@ export const interiorMeta = Object.freeze({
     widthCells: DOOR_W,
     heightCells: DOOR_H,
   }),
-  waterBasins: Object.freeze([CENTRAL_MOONWELL_BASIN]),
-  waterLayout,
+  fluidContainers,
   facilities: FACILITIES,
   rooms: Object.freeze([
     Object.freeze({
@@ -208,7 +187,7 @@ export const interiorMeta = Object.freeze({
         maxZ: toLocalZ(D - 5),
       }),
       features: Object.freeze([
-        '中央干雕月白莹石月井圣泉池（3D waterLayout v2）',
+        '中央干雕月白莹石月井圣泉池（干式闭合容器）',
         '东北星辉焚香炉与直通塔顶竖向烟道',
         '27级活心木室内阶梯直通二层观星织锦环廊',
         '夜间月华石柱灯盏与北龛月纹圣碑',
@@ -251,14 +230,13 @@ export const spec = Object.freeze({
   groundOffsetY: 0,
   doorClearWidthM: +(DOOR_W * VS).toFixed(4),
   doorClearHeightM: +(DOOR_H * VS).toFixed(4),
-  waterBasin: CENTRAL_MOONWELL_BASIN,
-  waterLayout,
+  fluidContainers,
   facilities: FACILITIES,
   tags: Object.freeze([
     'concord_emerald_bough',
     'heartwood_moonwell',
     'pavilion',
-    'water_layout_v2',
+    'dry_fluid_container',
     'night_glow',
     'p3b_rework',
   ]),
@@ -663,7 +641,7 @@ function buildMoonwellPavilionVoxels() {
   g.box(ST_X1 + 1, FLOOR2 + 13, 42, ST_X1 + 3, FLOOR2 + 13, 118, mats.silverTrim);
 
   // =========================================================================
-  // 3. CENTRAL DRY-CARVED MOONWELL BASIN (3D waterLayout v2) & SANCTUM FEATURES
+  // 3. CENTRAL DRY-CARVED MOONWELL BASIN (fluidContainers) & SANCTUM FEATURES
   // =========================================================================
   // Dry-carved moonwhite fluorite Moonwell basin (ZERO baked water voxels!)
   g.box(MOONWELL.x0, 3, MOONWELL.z0, MOONWELL.x1, MOONWELL.rimY, MOONWELL.z1, mats.fluoriteLight);
@@ -787,7 +765,7 @@ export function build(id = entryId, ctx = {}) {
     glassPanes,
     clothParts,
     kineticParts,
-    waterLayout,
+    fluidContainers,
   });
 
   // Build & attach the real separable `moonwell_orchid_chime` child mesh with real buffers
@@ -811,9 +789,9 @@ export function build(id = entryId, ctx = {}) {
     isGroup: true,
     type: 'Group',
     name: CHIME_NODE,
-    position: new Vector3(0, 0, 0),
-    quaternion: new Quaternion(0, 0, 0, 1),
-    scale: new Vector3(1, 1, 1),
+    position: { x: 0, y: 0, z: 0 },
+    quaternion: { x: 0, y: 0, z: 0, w: 1 },
+    scale: { x: 1, y: 1, z: 1 },
     buffers: chimeHandle.object3D?.buffers ?? [],
     children: [],
     userData: {
@@ -850,6 +828,6 @@ export function build(id = entryId, ctx = {}) {
   handle.furnishingMeta = furnishingMeta;
   handle.kineticParts = kineticParts;
   handle.atomicSpec = atomicSpec;
-  handle.waterLayout = waterLayout;
+  handle.fluidContainers = fluidContainers;
   return handle;
 }

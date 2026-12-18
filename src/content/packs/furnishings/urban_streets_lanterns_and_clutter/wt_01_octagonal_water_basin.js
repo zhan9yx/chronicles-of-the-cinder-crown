@@ -13,7 +13,7 @@
  *   lion-mask spouts, upper lotus finial cap, and a chained burnished-copper drinking dipper
  *   resting on the beveled coping ledge.
  * - Clean recessed dry-stone cavities recorded in `spec.waterBasin` and `interiorMeta.waterCavities`,
- *   paired with runtime procedural `waterFeatures` (1 octagonal pool surface + 4 lion-spout jets).
+ *   paired with pure-data `fluidContainers` (closed octagonal dry shell) and 4 cardinal `fluidSources`.
  */
 
 import { finish, grid, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -66,7 +66,7 @@ const WATER_CAVITIES = Object.freeze([
     boundsVoxels: Object.freeze({ x0: 44, y0: 10, z0: 71, x1: 72, y1: 35, z1: 89 }),
     min: localNominal(44, 10, 71),
     max: localNominal(73, 35, 90),
-    liveShaderWater: true,
+    liveShaderWater: false,
   }),
   Object.freeze({
     id: 'basin_north_lobe',
@@ -81,7 +81,7 @@ const WATER_CAVITIES = Object.freeze([
     boundsVoxels: Object.freeze({ x0: 44, y0: 10, z0: 27, x1: 72, y1: 35, z1: 45 }),
     min: localNominal(44, 10, 27),
     max: localNominal(73, 35, 46),
-    liveShaderWater: true,
+    liveShaderWater: false,
   }),
   Object.freeze({
     id: 'basin_west_lobe',
@@ -96,7 +96,7 @@ const WATER_CAVITIES = Object.freeze([
     boundsVoxels: Object.freeze({ x0: 27, y0: 10, z0: 44, x1: 45, y1: 35, z1: 72 }),
     min: localNominal(27, 10, 44),
     max: localNominal(46, 35, 73),
-    liveShaderWater: true,
+    liveShaderWater: false,
   }),
   Object.freeze({
     id: 'basin_east_lobe',
@@ -111,7 +111,7 @@ const WATER_CAVITIES = Object.freeze([
     boundsVoxels: Object.freeze({ x0: 71, y0: 10, z0: 44, x1: 89, y1: 35, z1: 72 }),
     min: localNominal(71, 10, 44),
     max: localNominal(90, 35, 73),
-    liveShaderWater: true,
+    liveShaderWater: false,
   }),
 ]);
 
@@ -124,13 +124,85 @@ const WATER_BASIN = Object.freeze({
   freeboard: r4((RIM_V - WATER_V) * VOXEL_SIZE),
   outlet: localNominal(58, 31, 98),
   cavities: WATER_CAVITIES,
-  liveShaderWater: true,
+  liveShaderWater: false,
 });
+
+const SPOUT_NOZZLE_OFFSET_M = r4(12 * VOXEL_SIZE);
+const SPOUT_NOZZLE_Y_M = r4(55 * VOXEL_SIZE);
+const OVERFLOW_SILL_VY = 32;
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'octagonal_bluestone_drinking_basin_cavity',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 453.3,
+    spillRimY: r4(OVERFLOW_SILL_VY * VOXEL_SIZE),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'octagonal_basin_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: 0, y: r4(RIM_V * VOXEL_SIZE), z: 0 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: r4(34 * VOXEL_SIZE),
+      }),
+      Object.freeze({
+        id: 'south_brass_overflow_drain',
+        kind: 'outlet',
+        localPos: Object.freeze({ x: 0, y: r4(OVERFLOW_SILL_VY * VOXEL_SIZE), z: r4(44 * VOXEL_SIZE) }),
+        normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+        radiusM: r4(2 * VOXEL_SIZE),
+      }),
+    ]),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'lion_mask_spout_south',
+    kind: 'water',
+    targetContainerId: 'octagonal_bluestone_drinking_basin_cavity',
+    flowRateLps: 0.25,
+    localPos: Object.freeze({ x: 0, y: SPOUT_NOZZLE_Y_M, z: SPOUT_NOZZLE_OFFSET_M }),
+    direction: Object.freeze({ x: 0, y: -0.94, z: 0.34 }),
+    radiusM: r4(1.2 * VOXEL_SIZE),
+  }),
+  Object.freeze({
+    id: 'lion_mask_spout_north',
+    kind: 'water',
+    targetContainerId: 'octagonal_bluestone_drinking_basin_cavity',
+    flowRateLps: 0.25,
+    localPos: Object.freeze({ x: 0, y: SPOUT_NOZZLE_Y_M, z: r4(-SPOUT_NOZZLE_OFFSET_M) }),
+    direction: Object.freeze({ x: 0, y: -0.94, z: -0.34 }),
+    radiusM: r4(1.2 * VOXEL_SIZE),
+  }),
+  Object.freeze({
+    id: 'lion_mask_spout_east',
+    kind: 'water',
+    targetContainerId: 'octagonal_bluestone_drinking_basin_cavity',
+    flowRateLps: 0.25,
+    localPos: Object.freeze({ x: SPOUT_NOZZLE_OFFSET_M, y: SPOUT_NOZZLE_Y_M, z: 0 }),
+    direction: Object.freeze({ x: 0.34, y: -0.94, z: 0 }),
+    radiusM: r4(1.2 * VOXEL_SIZE),
+  }),
+  Object.freeze({
+    id: 'lion_mask_spout_west',
+    kind: 'water',
+    targetContainerId: 'octagonal_bluestone_drinking_basin_cavity',
+    flowRateLps: 0.25,
+    localPos: Object.freeze({ x: r4(-SPOUT_NOZZLE_OFFSET_M), y: SPOUT_NOZZLE_Y_M, z: 0 }),
+    direction: Object.freeze({ x: -0.34, y: -0.94, z: 0 }),
+    radiusM: r4(1.2 * VOXEL_SIZE),
+  }),
+]);
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   rooms: Object.freeze([]),
   waterCavities: WATER_CAVITIES,
+  fluidContainers,
+  fluidSources,
 });
 
 export const spec = Object.freeze({
@@ -150,6 +222,8 @@ export const spec = Object.freeze({
   totalHeightM: r3(88 * VOXEL_SIZE),
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
   waterBasin: WATER_BASIN,
+  fluidContainers,
+  fluidSources,
   tags: Object.freeze(['furnishing', 'urban', 'water_basin', 'fountain', 'bluestone', 'water_feature']),
 });
 
@@ -473,79 +547,12 @@ export function build(ctx = {}) {
     g.clearBox(b.x0, b.y0, b.z0, b.x1, b.y1, b.z1);
   }
 
-  // =========================================================================
-  // 5. LOCAL WORLD-SPACE MAPPING FOR RUNTIME PROCEDURAL `waterFeatures`
-  // =========================================================================
-  const { minVX, minVY, minVZ, maxVX, maxVZ } = measureOccupiedBounds(g);
-  const cx = (minVX + maxVX + 1) * 0.5;
-  const cz = (minVZ + maxVZ + 1) * 0.5;
-  const local = (x, y, z) =>
-    Object.freeze([
-      r4((x - cx) * VOXEL_SIZE),
-      r4((y - minVY) * VOXEL_SIZE),
-      r4((z - cz) * VOXEL_SIZE),
-    ]);
-
-  // 1 animated basin water surface + 4 cardinal lion-spout water jets arcing into the basin
-  const jetDiam = r3(2.4 * VOXEL_SIZE);
-  const jetLen = r3(26.5 * VOXEL_SIZE);
-  const waterFeatures = Object.freeze([
-    Object.freeze({
-      kind: 'surface',
-      position: local(CX, WATER_V, CZ),
-      size: Object.freeze([r3(66 * VOXEL_SIZE), r3(66 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r4(-Math.PI * 0.5), 0, 0]),
-      tint: 0x3b96ad,
-      amplitude: 0.015,
-      phase: 0.0,
-    }),
-    // South lion-spout water jet
-    Object.freeze({
-      kind: 'jet',
-      position: local(CX, 43.5, CZ + 15.5),
-      size: Object.freeze([jetDiam, jetLen]),
-      rotation: Object.freeze([-0.32, 0, 0]),
-      tint: 0x84d2e6,
-      amplitude: 0.025,
-      phase: 0.0,
-    }),
-    // North lion-spout water jet
-    Object.freeze({
-      kind: 'jet',
-      position: local(CX, 43.5, CZ - 15.5),
-      size: Object.freeze([jetDiam, jetLen]),
-      rotation: Object.freeze([0.32, 0, 0]),
-      tint: 0x84d2e6,
-      amplitude: 0.025,
-      phase: 0.8,
-    }),
-    // East lion-spout water jet
-    Object.freeze({
-      kind: 'jet',
-      position: local(CX + 15.5, 43.5, CZ),
-      size: Object.freeze([jetDiam, jetLen]),
-      rotation: Object.freeze([0, 0, 0.32]),
-      tint: 0x84d2e6,
-      amplitude: 0.025,
-      phase: 1.6,
-    }),
-    // West lion-spout water jet
-    Object.freeze({
-      kind: 'jet',
-      position: local(CX - 15.5, 43.5, CZ),
-      size: Object.freeze([jetDiam, jetLen]),
-      rotation: Object.freeze([0, 0, -0.32]),
-      tint: 0x84d2e6,
-      amplitude: 0.025,
-      phase: 2.4,
-    }),
-  ]);
-
   return finish(entryId, g, ctx, {
     spec,
     facadePlan,
     interiorMeta,
-    waterFeatures,
+    fluidContainers,
+    fluidSources,
     kineticParts: Object.freeze([]),
     groundOffsetY: 0,
   });
@@ -556,5 +563,7 @@ export default Object.freeze({
   facadePlan,
   interiorMeta,
   spec,
+  fluidContainers,
+  fluidSources,
   build,
 });

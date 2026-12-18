@@ -355,7 +355,72 @@ function buildKineticSubNode(name, subGrid, pivot, lodLevel) {
   };
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "forecourt_ore_wash_cistern",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 364,
+    spillRimY: 0.825,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "forecourt_ore_wash_cistern_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -2.8781,
+          y: 0.825,
+          z: 3.0282,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.2225,
+      }),
+      Object.freeze({
+        id: "forecourt_ore_wash_cistern_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -2.8781,
+          y: 0.975,
+          z: 2.9,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "forecourt_ore_wash_cistern_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: -2.8781,
+      y: 1.075,
+      z: 3.0282,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const resolvedId = typeof id === 'string' ? id : entryId;
   const resolvedCtx = id && typeof id === 'object' ? id : ctx;
   const lodLevel = resolvedCtx.lodLevel ?? resolvedCtx.lod ?? 0;
@@ -727,34 +792,7 @@ export function build(id = entryId, ctx = {}) {
   ];
 
   // Strict v2 waterLayout for forecourt dry-carved ore-washing cistern trough
-  const waterLayout = {
-    version: 2,
-    pools: [
-      {
-        id: 'forecourt_ore_wash_cistern',
-        outlineXZ: [
-          [wx(27), wz(116)],
-          [wx(50.9), wz(116)],
-          [wx(50.9), wz(124.9)],
-          [wx(27), wz(124.9)],
-        ],
-        bottomY: wy(6.2),
-        levelY: wy(11.5),
-        rimY: wy(13.2),
-        waveM: 0.012,
-      },
-    ],
-    flows: [
-      {
-        id: 'mine_seepage_launder_spout',
-        kind: 'pour',
-        source: [wx(38.5), wy(17.6), wz(117)],
-        receiver: 'forecourt_ore_wash_cistern',
-        landingXZ: [wx(38.5), wz(119.5)],
-        widthM: r3(2 * VS),
-      },
-    ],
-  };
+  
 
   // Resolved kineticParts aligned to occupied bounds
   const resolvedKineticParts = [
@@ -787,7 +825,6 @@ export function build(id = entryId, ctx = {}) {
       atomicSpec,
       glassPanes,
       clothParts,
-      waterLayout,
       kineticParts: resolvedKineticParts,
     }
   );
@@ -849,3 +886,15 @@ export function build(id = entryId, ctx = {}) {
 
 export const buildVisual = build;
 export default build;
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

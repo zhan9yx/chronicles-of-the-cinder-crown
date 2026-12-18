@@ -398,7 +398,72 @@ function buildKineticSubNode(name, subGrid, pivot, lodLevel) {
   };
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "forecourt_condensate_drain_trough",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 334,
+    spillRimY: 0.816,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "forecourt_condensate_drain_trough_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -2.7203,
+          y: 0.816,
+          z: 3.9198,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.2208,
+      }),
+      Object.freeze({
+        id: "forecourt_condensate_drain_trough_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -2.7203,
+          y: 0.966,
+          z: 3.7938,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "forecourt_condensate_drain_trough_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: -2.7203,
+      y: 1.066,
+      z: 3.9198,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const fg = grid(Math.round(W * SCALE), Math.round(H * SCALE), Math.round(D * SCALE), VS);
   const g = createScaledGrid(fg, SCALE, W, H, D);
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
@@ -700,34 +765,7 @@ export function build(id = entryId, ctx = {}) {
   ];
 
   // Strict v2 waterLayout for forecourt dry-carved condensate drainage trough
-  const waterLayout = {
-    version: 2,
-    pools: [
-      {
-        id: 'forecourt_condensate_drain_trough',
-        outlineXZ: [
-          [wx(21), wz(110)],
-          [wx(39.9), wz(110)],
-          [wx(39.9), wz(116.9)],
-          [wx(21), wz(116.9)],
-        ],
-        bottomY: wy(5.2),
-        levelY: wy(9.0),
-        rimY: wy(10.2),
-        waveM: 0.012,
-      },
-    ],
-    flows: [
-      {
-        id: 'shaft_condensate_drain_spout',
-        kind: 'pour',
-        source: [wx(30), wy(13.8), wz(110.5)],
-        receiver: 'forecourt_condensate_drain_trough',
-        landingXZ: [wx(30), wz(112.5)],
-        widthM: r3(1.5 * OLD_VS),
-      },
-    ],
-  };
+  
 
   // Resolved kineticParts aligned to occupied bounds
   const resolvedKineticParts = [
@@ -760,7 +798,6 @@ export function build(id = entryId, ctx = {}) {
       atomicSpec,
       glassPanes,
       clothParts,
-      waterLayout,
       kineticParts: resolvedKineticParts,
     }
   );
@@ -826,3 +863,15 @@ export function build(id = entryId, ctx = {}) {
 
 export const buildVisual = build;
 export default build;
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

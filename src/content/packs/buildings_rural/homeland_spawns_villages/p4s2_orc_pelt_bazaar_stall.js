@@ -583,7 +583,72 @@ function buildKineticSubNode(name, subGrid, pivot, lodLevel) {
 // Main Build Entry
 // ---------------------------------------------------------------------------
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "basalt_tanning_soak_vat",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 2212,
+    spillRimY: 1.5,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "basalt_tanning_soak_vat_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 2.1563,
+          y: 1.5,
+          z: 1.3126,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.425,
+      }),
+      Object.freeze({
+        id: "basalt_tanning_soak_vat_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 2.1563,
+          y: 1.65,
+          z: 0.9313,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "basalt_tanning_soak_vat_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 2.1563,
+      y: 1.75,
+      z: 1.3126,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const p = makePalette();
   const g = buildBazaarGrid(p);
 
@@ -617,34 +682,7 @@ export function build(id = entryId, ctx = {}) {
   ]);
 
   // Strict v2 waterLayout: dry-masonry basalt tanning trough + timber chute pour flow
-  const waterLayout = Object.freeze({
-    version: 2,
-    pools: Object.freeze([
-      Object.freeze({
-        id: 'basalt_tanning_soak_vat',
-        outlineXZ: Object.freeze([
-          Object.freeze([toX(VAT_X0 + 3), toZ(VAT_Z0 + 3)]),
-          Object.freeze([toX(VAT_X1 - 3), toZ(VAT_Z0 + 3)]),
-          Object.freeze([toX(VAT_X1 - 3), toZ(VAT_Z1 - 3)]),
-          Object.freeze([toX(VAT_X0 + 3), toZ(VAT_Z1 - 3)]),
-        ]),
-        bottomY: toY(VAT_FLOOR_Y),
-        levelY: toY(VAT_LEVEL_Y),
-        rimY: toY(VAT_RIM_Y),
-        waveM: 0.02,
-      }),
-    ]),
-    flows: Object.freeze([
-      Object.freeze({
-        id: 'tanning_chute_pour',
-        kind: 'pour',
-        source: Object.freeze([toX(s(88)), toY(s(22.5)), toZ(s(61))]),
-        receiver: 'basalt_tanning_soak_vat',
-        landingXZ: Object.freeze([toX(s(86)), toZ(s(61))]),
-        widthM: 0.12,
-      }),
-    ]),
-  });
+  
 
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
@@ -670,7 +708,6 @@ export function build(id = entryId, ctx = {}) {
     atomicSpec,
     glassPanes,
     clothParts,
-    waterLayout,
     kineticParts: resolvedKineticParts,
   });
 
@@ -712,3 +749,15 @@ export default Object.freeze({
   atomicSpec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

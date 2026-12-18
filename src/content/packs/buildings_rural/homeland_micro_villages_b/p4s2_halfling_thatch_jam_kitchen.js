@@ -371,7 +371,72 @@ function buildKineticSubNode(name, subGrid, pivot, lodLevel) {
   };
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "forecourt_berry_wash_pool",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 314,
+    spillRimY: 1.0625,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "forecourt_berry_wash_pool_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 3.0625,
+          y: 1.0625,
+          z: 2.9063,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.175,
+      }),
+      Object.freeze({
+        id: "forecourt_berry_wash_pool_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 3.0625,
+          y: 1.2125,
+          z: 2.8375,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "forecourt_berry_wash_pool_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 3.0625,
+      y: 1.3125,
+      z: 2.9063,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
@@ -677,34 +742,7 @@ export function build(id = entryId, ctx = {}) {
   );
 
   // Strict v2 waterLayout inside the dry-carved berry-washing stone trough
-  const waterLayout = Object.freeze({
-    version: 2,
-    pools: Object.freeze([
-      Object.freeze({
-        id: 'forecourt_berry_wash_pool',
-        outlineXZ: Object.freeze([
-          Object.freeze([toX(124.5), toZ(109.5)]),
-          Object.freeze([toX(147.5), toZ(109.5)]),
-          Object.freeze([toX(147.5), toZ(116.5)]),
-          Object.freeze([toX(124.5), toZ(116.5)]),
-        ]),
-        bottomY: toY(9),
-        levelY: toY(15.1),
-        rimY: toY(17),
-        waveM: 0.02,
-      }),
-    ]),
-    flows: Object.freeze([
-      Object.freeze({
-        id: 'garden_spring_copper_pour',
-        kind: 'pour',
-        source: Object.freeze([toX(sc(106.5)), toY(19), toZ(sc(86))]),
-        receiver: 'forecourt_berry_wash_pool',
-        landingXZ: Object.freeze([toX(sc(106.5)), toZ(sc(87.5))]),
-        widthM: 0.12,
-      }),
-    ]),
-  });
+  
 
   // 10. Build 3 Real Separable Kinetic Sub-Meshes (scaled to 0.0625m, `localMinY === 0`)
   const signGrid = new VoxelCraftGrid(13, 15, 5, { voxelSizeMeters: VS });
@@ -747,7 +785,6 @@ export function build(id = entryId, ctx = {}) {
     atomicSpec,
     glassPanes,
     clothParts,
-    waterLayout,
     kineticParts: resolvedKineticParts,
   });
 
@@ -789,3 +826,15 @@ export default Object.freeze({
   atomicSpec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

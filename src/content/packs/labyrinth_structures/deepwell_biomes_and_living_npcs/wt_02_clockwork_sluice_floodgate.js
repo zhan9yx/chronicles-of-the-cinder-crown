@@ -200,7 +200,114 @@ function addCrystalCluster(g, cx, cy, cz, height, P) {
   clampBox(g, cx + 2, cy + 1, cz - 1, cx + 2, cy + Math.max(2, height - 2), cz, P.crystalCyan, 'emissive_glass');
 }
 
-export function build(ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "deepwell_sluice_upstream_canal",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 3110,
+    spillRimY: 1.04,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "deepwell_sluice_upstream_canal_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0,
+          y: 1.04,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.72,
+      }),
+      Object.freeze({
+        id: "deepwell_sluice_upstream_canal_outlet",
+        kind: "outlet",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.58,
+          z: 1.84,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 0,
+          z: 1,
+        }),
+        radiusM: 0.12,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "deepwell_sluice_tailrace_canal",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 3110,
+    spillRimY: 0.96,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "deepwell_sluice_tailrace_canal_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.96,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.72,
+      }),
+      Object.freeze({
+        id: "deepwell_sluice_tailrace_canal_outlet",
+        kind: "outlet",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.58,
+          z: 1.88,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 0,
+          z: 1,
+        }),
+        radiusM: 0.12,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "deepwell_sluice_upstream_canal_source",
+    kind: "channel_inlet",
+    flowRateLs: 18,
+    localPos: Object.freeze({
+      x: 0,
+      y: 1.29,
+      z: 0,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
 
   const P = {
@@ -379,38 +486,7 @@ export function build(ctx = {}) {
       r5((z - cz) * VOXEL_SIZE),
     ]);
 
-  const waterFeatures = Object.freeze([
-    // 1. Upstream impounded subterranean canal water surface
-    Object.freeze({
-      kind: 'surface',
-      position: toLocal(66, UPSTREAM_WATER_VY, 24.5),
-      size: Object.freeze([r4(60 * VOXEL_SIZE), r4(45 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r5(-Math.PI * 0.5), 0, 0]),
-      tint: 0x3596a8,
-      amplitude: 0.06,
-      phase: 0.0,
-    }),
-    // 2. Pressurized under-gate sluiceway cascade emerging beneath the bronze bulkhead
-    Object.freeze({
-      kind: 'cascade',
-      position: toLocal(66, 17.5, 52.5),
-      size: Object.freeze([r4(58 * VOXEL_SIZE), r4(10 * VOXEL_SIZE)]),
-      rotation: Object.freeze([0.42, 0, 0]),
-      tint: 0x62d6e0,
-      amplitude: 0.11,
-      phase: 0.6,
-    }),
-    // 3. Downstream tailrace subterranean canal water surface
-    Object.freeze({
-      kind: 'surface',
-      position: toLocal(66, TAILRACE_WATER_VY, 75),
-      size: Object.freeze([r4(60 * VOXEL_SIZE), r4(45 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r5(-Math.PI * 0.5), 0, 0]),
-      tint: 0x2f8799,
-      amplitude: 0.07,
-      phase: 1.25,
-    }),
-  ]);
+  
 
   const kineticParts = Object.freeze([]);
   const kineticMetadata = Object.freeze([
@@ -448,7 +524,6 @@ export function build(ctx = {}) {
     spec,
     facadePlan,
     interiorMeta,
-    waterFeatures,
     kineticParts,
     kineticMetadata,
     groundOffsetY: 0,
@@ -462,3 +537,15 @@ export default Object.freeze({
   spec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

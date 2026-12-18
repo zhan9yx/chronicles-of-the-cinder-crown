@@ -816,7 +816,28 @@ function bindNamedKineticNodes(handle, kineticParts) {
   };
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([]);
+export const hydroRotors = Object.freeze([
+  Object.freeze({
+    id: "r18_c6_guild_carpenter_sawmill_yard_hydro_rotor",
+    pivot: Object.freeze({
+      x: -4.625,
+      y: 2.25,
+      z: -0.375,
+    }),
+    axis: Object.freeze({
+      x: 1,
+      y: 0,
+      z: 0,
+    }),
+    bladeRadiusM: 1.8,
+    bucketCount: 12,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const lod = ctx?.lod ?? ctx?.lodLevel ?? 0;
   const isHighDetail = lod === 0;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
@@ -915,4 +936,16 @@ export function build(id = entryId, ctx = {}) {
   handle.groundOffsetY = 0;
 
   return handle;
+}
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.hydroRotors = hydroRotors;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
 }

@@ -610,7 +610,15 @@ function wireCraftEntry(entry, cfg) {
   const useVs = vs > 0 ? vs : entry.budget?.voxelSizeMeters ?? 0.02;
   const useSpan = Array.isArray(span) && span.length === 3 ? span : validBounds(cfgBounds) ? spanFromBounds(cfgBounds, useVs) : [32, 32, 32];
 
-  const modWaterLayout = normalizeWaterLayout(mod.waterLayout ?? def?.waterLayout ?? null);
+  const rawFluidContainers = mod.fluidContainers ?? def?.fluidContainers ?? null;
+  const rawFluidSources = mod.fluidSources ?? def?.fluidSources ?? null;
+  const rawHydroRotors = mod.hydroRotors ?? def?.hydroRotors ?? null;
+  const modFluidContainers = Array.isArray(rawFluidContainers) ? rawFluidContainers : null;
+  const modFluidSources = Array.isArray(rawFluidSources) ? rawFluidSources : null;
+  const modHydroRotors = Array.isArray(rawHydroRotors) ? rawHydroRotors : null;
+  const modWaterLayout = modFluidContainers
+    ? null
+    : normalizeWaterLayout(mod.waterLayout ?? def?.waterLayout ?? null);
   const modClothParts = normalizeSheetParts(mod.clothParts ?? def?.clothParts ?? null, true);
   const modGlassPanes = normalizeSheetParts(mod.glassPanes ?? def?.glassPanes ?? null, false);
   const modAtomic = mod.atomicSpec ?? def?.atomicSpec ?? null;
@@ -631,14 +639,50 @@ function wireCraftEntry(entry, cfg) {
     if (handle) {
       handle.craftTier = MASTER;
       if (modAtomic && !handle.atomicSpec) handle.atomicSpec = modAtomic;
-      if (handle.waterLayout) {
-        const normWater = normalizeWaterLayout(handle.waterLayout);
-        if (normWater) handle.waterLayout = normWater;
-        else delete handle.waterLayout;
-      } else if (modWaterLayout) {
-        handle.waterLayout = modWaterLayout;
+      if (!handle.fluidContainers && modFluidContainers) {
+        handle.fluidContainers = modFluidContainers;
       }
-      if (handle.waterLayout && handle.waterFeatures) delete handle.waterFeatures;
+      if (!handle.fluidSources && modFluidSources) {
+        handle.fluidSources = modFluidSources;
+      }
+      if (!handle.hydroRotors && modHydroRotors) {
+        handle.hydroRotors = modHydroRotors;
+      }
+      const hasFluidContainers = Array.isArray(handle.fluidContainers);
+      if (hasFluidContainers) {
+        if (handle.waterFeatures) delete handle.waterFeatures;
+        if (handle.waterLayout) delete handle.waterLayout;
+      } else {
+        if (handle.waterLayout) {
+          const normWater = normalizeWaterLayout(handle.waterLayout);
+          if (normWater) handle.waterLayout = normWater;
+          else delete handle.waterLayout;
+        } else if (modWaterLayout) {
+          handle.waterLayout = modWaterLayout;
+        }
+        if (handle.waterLayout && handle.waterFeatures) delete handle.waterFeatures;
+      }
+      if (
+        handle.interiorMeta &&
+        typeof handle.interiorMeta === 'object' &&
+        (handle.fluidContainers || handle.fluidSources || handle.hydroRotors)
+      ) {
+        const nextInterior = {
+          ...handle.interiorMeta,
+          ...(handle.fluidContainers && !handle.interiorMeta.fluidContainers
+            ? { fluidContainers: handle.fluidContainers }
+            : {}),
+          ...(handle.fluidSources && !handle.interiorMeta.fluidSources
+            ? { fluidSources: handle.fluidSources }
+            : {}),
+          ...(handle.hydroRotors && !handle.interiorMeta.hydroRotors
+            ? { hydroRotors: handle.hydroRotors }
+            : {}),
+        };
+        handle.interiorMeta = Object.isFrozen(handle.interiorMeta)
+          ? Object.freeze(nextInterior)
+          : nextInterior;
+      }
       if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
         handle.clothParts = normalizeSheetParts(handle.clothParts, true);
       } else if (Array.isArray(modClothParts) && modClothParts.length) {
@@ -671,6 +715,16 @@ function wireCraftEntry(entry, cfg) {
         })
       : upgraded.furnishingMeta;
 
+  const syncedInterior =
+    modInterior && (modFluidContainers || modFluidSources || modHydroRotors)
+      ? Object.freeze({
+          ...modInterior,
+          ...(modFluidContainers && !modInterior.fluidContainers ? { fluidContainers: modFluidContainers } : {}),
+          ...(modFluidSources && !modInterior.fluidSources ? { fluidSources: modFluidSources } : {}),
+          ...(modHydroRotors && !modInterior.hydroRotors ? { hydroRotors: modHydroRotors } : {}),
+        })
+      : modInterior;
+
   const out = {
     ...upgraded,
     bounds: outBounds,
@@ -680,7 +734,7 @@ function wireCraftEntry(entry, cfg) {
     ...(modBuilding ? { buildingMeta: modBuilding } : {}),
     ...(modSpec ? { spec: modSpec } : {}),
     ...(modFacade ? { facadePlan: modFacade } : {}),
-    ...(modInterior ? { interiorMeta: modInterior } : {}),
+    ...(syncedInterior ? { interiorMeta: syncedInterior } : {}),
     ...(modFacilities ? { facilities: modFacilities } : {}),
     ...(modKinetic ? { kineticMetadata: modKinetic } : {}),
     ...(Array.isArray(modKineticParts) && modKineticParts.length
@@ -691,9 +745,17 @@ function wireCraftEntry(entry, cfg) {
     ...(mergedFurn?.interactionSockets ? { interactionSockets: mergedFurn.interactionSockets } : {}),
     ...(Array.isArray(modClothParts) && modClothParts.length ? { clothParts: modClothParts } : {}),
     ...(Array.isArray(modGlassPanes) && modGlassPanes.length ? { glassPanes: modGlassPanes } : {}),
-    ...(modWaterLayout ? { waterLayout: modWaterLayout } : {}),
+    ...(modFluidContainers ? { fluidContainers: modFluidContainers } : {}),
+    ...(modFluidSources ? { fluidSources: modFluidSources } : {}),
+    ...(modHydroRotors ? { hydroRotors: modHydroRotors } : {}),
+    ...(!modFluidContainers && modWaterLayout ? { waterLayout: modWaterLayout } : {}),
   };
-  if (out.waterLayout) delete out.waterFeatures;
+  if (out.fluidContainers) {
+    delete out.waterFeatures;
+    delete out.waterLayout;
+  } else if (out.waterLayout) {
+    delete out.waterFeatures;
+  }
   return Object.freeze(out);
 }
 

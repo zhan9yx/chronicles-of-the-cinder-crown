@@ -669,7 +669,114 @@ function buildKineticSubNode(name, subGrid, pivot, lodLevel) {
 // Main Build Entry
 // ---------------------------------------------------------------------------
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "harbor_live_fish_tank",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 2603,
+    spillRimY: 1.5,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "harbor_live_fish_tank_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 2.25,
+          y: 1.5,
+          z: 1.5,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.5,
+      }),
+      Object.freeze({
+        id: "harbor_live_fish_tank_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 2.25,
+          y: 1.65,
+          z: 1.025,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "shellfish_rinse_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 258,
+    spillRimY: 0.875,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "shellfish_rinse_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -3.2813,
+          y: 0.875,
+          z: 2.8125,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+      Object.freeze({
+        id: "shellfish_rinse_basin_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -3.2813,
+          y: 1.025,
+          z: 2.775,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "harbor_live_fish_tank_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 2.25,
+      y: 1.75,
+      z: 1.5,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const p = makePalette();
   const g = buildStallGrid(p);
 
@@ -703,55 +810,7 @@ export function build(id = entryId, ctx = {}) {
   ]);
 
   // Strict v2 waterLayout: live-fish holding tank + west shellfish rinse basin (2 pools + 2 pour flows)
-  const waterLayout = Object.freeze({
-    version: 2,
-    pools: Object.freeze([
-      Object.freeze({
-        id: 'harbor_live_fish_tank',
-        outlineXZ: Object.freeze([
-          Object.freeze([toX(TANK_X0 + 3), toZ(TANK_Z0 + 3)]),
-          Object.freeze([toX(TANK_X1 - 3), toZ(TANK_Z0 + 3)]),
-          Object.freeze([toX(TANK_X1 - 3), toZ(TANK_Z1 - 3)]),
-          Object.freeze([toX(TANK_X0 + 3), toZ(TANK_Z1 - 3)]),
-        ]),
-        bottomY: toY(TANK_FLOOR_Y),
-        levelY: toY(TANK_LEVEL_Y),
-        rimY: toY(TANK_RIM_Y),
-        waveM: 0.025,
-      }),
-      Object.freeze({
-        id: 'shellfish_rinse_basin',
-        outlineXZ: Object.freeze([
-          Object.freeze([toX(RINSE_X0 + 3), toZ(RINSE_Z0 + 3)]),
-          Object.freeze([toX(RINSE_X1 - 3), toZ(RINSE_Z0 + 3)]),
-          Object.freeze([toX(RINSE_X1 - 3), toZ(RINSE_Z1 - 3)]),
-          Object.freeze([toX(RINSE_X0 + 3), toZ(RINSE_Z1 - 3)]),
-        ]),
-        bottomY: toY(RINSE_FLOOR_Y),
-        levelY: toY(RINSE_LEVEL_Y),
-        rimY: toY(RINSE_RIM_Y),
-        waveM: 0.02,
-      }),
-    ]),
-    flows: Object.freeze([
-      Object.freeze({
-        id: 'aerator_pump_pour',
-        kind: 'pour',
-        source: Object.freeze([toX(sc(78.5)), toY(TANK_RIM_Y + 9), toZ(TANK_Z0 + 8)]),
-        receiver: 'harbor_live_fish_tank',
-        landingXZ: Object.freeze([toX(sc(78.5)), toZ(TANK_Z0 + 10)]),
-        widthM: 0.12,
-      }),
-      Object.freeze({
-        id: 'eave_rinse_spout_pour',
-        kind: 'pour',
-        source: Object.freeze([toX(sc(21)), toY(sc(22.5)), toZ(sc(74.5))]),
-        receiver: 'shellfish_rinse_basin',
-        landingXZ: Object.freeze([toX(sc(22)), toZ(sc(75))]),
-        widthM: 0.12,
-      }),
-    ]),
-  });
+  
 
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
@@ -777,7 +836,6 @@ export function build(id = entryId, ctx = {}) {
     atomicSpec,
     glassPanes,
     clothParts,
-    waterLayout,
     kineticParts: resolvedKineticParts,
   });
 
@@ -819,3 +877,15 @@ export default Object.freeze({
   atomicSpec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

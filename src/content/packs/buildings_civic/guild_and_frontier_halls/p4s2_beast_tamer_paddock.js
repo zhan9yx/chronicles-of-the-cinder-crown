@@ -495,7 +495,72 @@ function buildKineticSubNode(name, subGrid, pivotWorld, lodLevel) {
   };
 }
 
-export function build(idOrCtx = entryId, maybeCtx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "east_paddock_trough",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 2190,
+    spillRimY: 0.8125,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "east_paddock_trough_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 5.0938,
+          y: 0.8125,
+          z: 2.5313,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.575,
+      }),
+      Object.freeze({
+        id: "east_paddock_trough_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 5.0938,
+          y: 0.9625,
+          z: 1.4625,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "east_paddock_trough_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 5.0938,
+      y: 1.0625,
+      z: 2.5313,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(idOrCtx = entryId, maybeCtx = {}) {
   const isCtxFirst = idOrCtx && typeof idOrCtx === 'object';
   const id = isCtxFirst ? (idOrCtx.id || entryId) : (idOrCtx || entryId);
   const ctx = isCtxFirst ? idOrCtx : (maybeCtx || {});
@@ -810,34 +875,7 @@ export function build(idOrCtx = entryId, maybeCtx = {}) {
   );
 
   // Strict v2 waterLayout (1 pool + 1 pump-spout pour flow, no extra fields)
-  const waterLayout = Object.freeze({
-    version: 2,
-    pools: Object.freeze([
-      Object.freeze({
-        id: 'east_paddock_trough',
-        outlineXZ: Object.freeze([
-          Object.freeze([toX(TROUGH_X0 + 0.5), toZ(TROUGH_Z0 + 0.5)]),
-          Object.freeze([toX(TROUGH_X1 + 0.5), toZ(TROUGH_Z0 + 0.5)]),
-          Object.freeze([toX(TROUGH_X1 + 0.5), toZ(TROUGH_Z1 + 0.5)]),
-          Object.freeze([toX(TROUGH_X0 + 0.5), toZ(TROUGH_Z1 + 0.5)]),
-        ]),
-        bottomY: toY(TROUGH_FLOOR_Y),
-        levelY: toY(TROUGH_LEVEL_Y),
-        rimY: toY(TROUGH_RIM_Y),
-        waveM: 0.02,
-      }),
-    ]),
-    flows: Object.freeze([
-      Object.freeze({
-        id: 'trough_pump_spout_pour',
-        kind: 'pour',
-        source: Object.freeze([toX(pxPump), toY(TROUGH_RIM_Y + 10), toZ(TROUGH_Z0 + 3)]),
-        receiver: 'east_paddock_trough',
-        landingXZ: Object.freeze([toX(pxPump), toZ(TROUGH_Z0 + 6)]),
-        widthM: 0.16,
-      }),
-    ]),
-  });
+  
 
   // 13. Build 3 Real Separable Kinetic Sub-Meshes at 0.0625m (local coords relative to pivot, minY === 0!)
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
@@ -889,7 +927,6 @@ export function build(idOrCtx = entryId, maybeCtx = {}) {
     atomicSpec,
     glassPanes,
     clothParts,
-    waterLayout,
     kineticParts: resolvedKineticParts,
   });
 
@@ -931,3 +968,15 @@ export default Object.freeze({
   atomicSpec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

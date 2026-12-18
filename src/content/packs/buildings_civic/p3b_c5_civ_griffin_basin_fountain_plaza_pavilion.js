@@ -51,42 +51,7 @@ function hash3(x, y, z) {
   return ((n ^ (n >> 16)) >>> 0) & 255;
 }
 
-export const WATER_LAYOUT_V2 = Object.freeze({
-  version: 2,
-  coordinateSpace: 'local_meters',
-  dryCavityBaked: true,
-  basins: Object.freeze([
-    Object.freeze({
-      id: 'griffin_lower_basin',
-      shape: 'octagon',
-      center: Object.freeze([0, 0]),
-      innerRadiusMeters: toM(14),
-      outerRadiusMeters: toM(18),
-      floorY: ly(5),
-      rimY: ly(13),
-      surfaceY: ly(11),
-      tint: 0x4ca6c8,
-    }),
-    Object.freeze({
-      id: 'griffin_upper_basin',
-      shape: 'octagon',
-      center: Object.freeze([0, 0]),
-      innerRadiusMeters: toM(7),
-      outerRadiusMeters: toM(10),
-      floorY: ly(27),
-      rimY: ly(32),
-      surfaceY: ly(30),
-      tint: 0x5ab8d8,
-    }),
-  ]),
-  spouts: Object.freeze([
-    Object.freeze({ id: 'griffin_crown_spout', position: Object.freeze([0, ly(39), toM(2)]), target: 'griffin_upper_basin' }),
-    Object.freeze({ id: 'spout_north', position: Object.freeze([0, ly(24), -toM(6)]), target: 'griffin_lower_basin' }),
-    Object.freeze({ id: 'spout_south', position: Object.freeze([0, ly(24), toM(6)]), target: 'griffin_lower_basin' }),
-    Object.freeze({ id: 'spout_west', position: Object.freeze([-toM(6), ly(24), 0]), target: 'griffin_lower_basin' }),
-    Object.freeze({ id: 'spout_east', position: Object.freeze([toM(6), ly(24), 0]), target: 'griffin_lower_basin' }),
-  ]),
-});
+
 
 export const facadePlan = Object.freeze({
   a: A,
@@ -113,7 +78,6 @@ export const spec = Object.freeze({
   plan: Object.freeze([A, B, C, D_WALL]),
   minY: 0,
   groundOffsetY: 0,
-  waterLayout: WATER_LAYOUT_V2,
 });
 
 export const interiorMeta = Object.freeze({
@@ -425,7 +389,98 @@ function buildLantern(wf, u, v, d, P) {
   wf(u - 1, v - 2, d - 1, u + 1, v - 2, d + 1, P.bronze, 'forged_metal');
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container & source sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'griffin_lower_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: +(3.3137 * toM(14) * toM(14) * (ly(13) - ly(5)) * 1000).toFixed(2),
+    spillRimY: ly(13),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'griffin_lower_basin_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: 0, y: ly(13), z: 0 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: toM(14),
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: 'griffin_upper_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: +(3.3137 * toM(7) * toM(7) * (ly(32) - ly(27)) * 1000).toFixed(2),
+    spillRimY: ly(32),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'griffin_upper_basin_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: 0, y: ly(32), z: 0 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: toM(7),
+      }),
+    ]),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'griffin_crown_spout',
+    kind: 'spout',
+    targetContainerId: 'griffin_upper_basin',
+    localPos: Object.freeze({ x: 0, y: ly(39), z: toM(2) }),
+    direction: Object.freeze({ x: 0, y: -0.7071, z: 0.7071 }),
+    flowRateLs: 2.0,
+    allowedKinds: Object.freeze(['water']),
+  }),
+  Object.freeze({
+    id: 'spout_north',
+    kind: 'spout',
+    sourceContainerId: 'griffin_upper_basin',
+    targetContainerId: 'griffin_lower_basin',
+    localPos: Object.freeze({ x: 0, y: ly(24), z: -toM(6) }),
+    direction: Object.freeze({ x: 0, y: -0.3, z: -0.9539 }),
+    flowRateLs: 1.2,
+    allowedKinds: Object.freeze(['water']),
+  }),
+  Object.freeze({
+    id: 'spout_south',
+    kind: 'spout',
+    sourceContainerId: 'griffin_upper_basin',
+    targetContainerId: 'griffin_lower_basin',
+    localPos: Object.freeze({ x: 0, y: ly(24), z: toM(6) }),
+    direction: Object.freeze({ x: 0, y: -0.3, z: 0.9539 }),
+    flowRateLs: 1.2,
+    allowedKinds: Object.freeze(['water']),
+  }),
+  Object.freeze({
+    id: 'spout_west',
+    kind: 'spout',
+    sourceContainerId: 'griffin_upper_basin',
+    targetContainerId: 'griffin_lower_basin',
+    localPos: Object.freeze({ x: -toM(6), y: ly(24), z: 0 }),
+    direction: Object.freeze({ x: -0.9539, y: -0.3, z: 0 }),
+    flowRateLs: 1.2,
+    allowedKinds: Object.freeze(['water']),
+  }),
+  Object.freeze({
+    id: 'spout_east',
+    kind: 'spout',
+    sourceContainerId: 'griffin_upper_basin',
+    targetContainerId: 'griffin_lower_basin',
+    localPos: Object.freeze({ x: toM(6), y: ly(24), z: 0 }),
+    direction: Object.freeze({ x: 0.9539, y: -0.3, z: 0 }),
+    flowRateLs: 1.2,
+    allowedKinds: Object.freeze(['water']),
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const effectiveId = typeof id === 'string' && id.trim() ? id : entryId;
   const rawCtx = typeof id === 'object' && id !== null ? id : (ctx || {});
   const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VS });
@@ -697,7 +752,6 @@ export function build(id = entryId, ctx = {}) {
     rooms: interiorMeta.rooms,
     glassPaneCount: glassPanes.length,
     clothPartCount: clothParts.length,
-    waterLayout: WATER_LAYOUT_V2,
   });
 
   rawCtx.inspectGrid?.(g, 'root');
@@ -709,7 +763,6 @@ export function build(id = entryId, ctx = {}) {
     shellSpec,
     furnishingMeta,
     atomicSpec,
-    waterLayout: WATER_LAYOUT_V2,
     glassPanes,
     clothParts,
     kineticParts,
@@ -737,4 +790,17 @@ export function build(id = entryId, ctx = {}) {
   handle.furnishingMeta = furnishingMeta;
   handle.atomicSpec = atomicSpec;
   return handle;
+}
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+      h.interiorMeta.fluidSources = fluidSources;
+    }
+  }
+  return h;
 }

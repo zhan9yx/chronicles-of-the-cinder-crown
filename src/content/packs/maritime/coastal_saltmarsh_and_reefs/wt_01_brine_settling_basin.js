@@ -1,13 +1,14 @@
 /**
  * @file src/content/packs/maritime/coastal_saltmarsh_and_reefs/wt_01_brine_settling_basin.js
- * Skill 15 Mastercraft Phase 1 procedural water feature module (WT-01 Seat 4):
+ * Skill 15 Mastercraft Phase 1 dry-container module (Blueprint 402B):
  * `c10_cst_brine_settling_basin` (卤水沉淀池 / Masonry Brine Settling Cistern).
  *
  * Coastal saltmarsh brine-settling cistern architecture:
  * - Grounded coastal limestone and weathered-brick stepped plinth at y = 0 with reed tufts.
  * - Coral-stone and weathered-brick two-chamber settling cistern with white salt-encrusted
- *   coping rim, central perforated gravel-filter baffle weir, and deep recessed dry-stone
- *   settling cavities (zero baked water voxels; driven at runtime by `waterFeatures`).
+ *   coping rim, central perforated gravel-filter baffle weir, and deep recessed watertight
+ *   dry-stone settling cavities (zero baked water voxels; declared via pure-data
+ *   `fluidContainers` and `fluidSources`).
  * - West timber intake sluice flume on trestle bents with vertical lift-paddle gate frame,
  *   east carved limestone outflow spout, wooden salt-rake leaning against the south wall,
  *   and salt-harvest bucket and basket.
@@ -32,6 +33,7 @@ export const facadePlan = Object.freeze({
 });
 
 const FLOOR_VY = 11;
+const WEIR_VY = 26;
 const RIM_VY = 35;
 const WATER_VY = 29;
 
@@ -48,6 +50,13 @@ const localPos = (x, y, z) =>
     r4((z - NOMINAL_CZ) * VOXEL_SIZE),
   ]);
 
+const localVec = (x, y, z) =>
+  Object.freeze({
+    x: r4((x - NOMINAL_CX) * VOXEL_SIZE),
+    y: r4(y * VOXEL_SIZE),
+    z: r4((z - NOMINAL_CZ) * VOXEL_SIZE),
+  });
+
 const WEST_CHAMBER = Object.freeze({
   id: 'brine_raw_settling_chamber',
   kind: 'brine_settling_chamber',
@@ -57,7 +66,6 @@ const WEST_CHAMBER = Object.freeze({
   boundsVoxels: Object.freeze({ x0: 24, y0: FLOOR_VY, z0: 24, x1: 63, y1: RIM_VY - 1, z1: 96 }),
   min: localPos(24, FLOOR_VY, 24),
   max: localPos(64, RIM_VY, 97),
-  liveShaderWater: true,
 });
 
 const EAST_CHAMBER = Object.freeze({
@@ -69,7 +77,6 @@ const EAST_CHAMBER = Object.freeze({
   boundsVoxels: Object.freeze({ x0: 71, y0: FLOOR_VY, z0: 24, x1: 112, y1: RIM_VY - 1, z1: 96 }),
   min: localPos(71, FLOOR_VY, 24),
   max: localPos(113, RIM_VY, 97),
-  liveShaderWater: true,
 });
 
 const WATER_CAVITIES = Object.freeze([WEST_CHAMBER, EAST_CHAMBER]);
@@ -88,9 +95,86 @@ const WATER_BASIN = Object.freeze({
   boundsVoxels: Object.freeze({ x0: 24, y0: FLOOR_VY, z0: 24, x1: 112, y1: RIM_VY - 1, z1: 96 }),
   min: localPos(24, FLOOR_VY, 24),
   max: localPos(113, RIM_VY, 97),
-  liveShaderWater: true,
   chambers: WATER_CAVITIES,
 });
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'brine_raw_settling_chamber',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1878,
+    spillRimY: r4(WEIR_VY * VOXEL_SIZE),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'west_chamber_open_top',
+        kind: 'open_top',
+        localPos: localVec(43.5, RIM_VY, 60),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: r3(20 * VOXEL_SIZE),
+      }),
+      Object.freeze({
+        id: 'west_sluice_inlet',
+        kind: 'inlet',
+        localPos: localVec(27, 39, 60),
+        normal: Object.freeze({ x: 1, y: 0, z: 0 }),
+        radiusM: r3(4.5 * VOXEL_SIZE),
+      }),
+      Object.freeze({
+        id: 'baffle_weir_outlet',
+        kind: 'outlet',
+        localPos: localVec(67, WEIR_VY, 60),
+        normal: Object.freeze({ x: 1, y: 0, z: 0 }),
+        radiusM: r3(5 * VOXEL_SIZE),
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: 'brine_clarified_settling_chamber',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1972,
+    spillRimY: r4(WEIR_VY * VOXEL_SIZE),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'east_chamber_open_top',
+        kind: 'open_top',
+        localPos: localVec(91.5, RIM_VY, 60),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: r3(21 * VOXEL_SIZE),
+      }),
+      Object.freeze({
+        id: 'baffle_weir_inlet',
+        kind: 'inlet',
+        localPos: localVec(71, WEIR_VY, 60),
+        normal: Object.freeze({ x: 1, y: 0, z: 0 }),
+        radiusM: r3(5 * VOXEL_SIZE),
+      }),
+      Object.freeze({
+        id: 'east_spout_outlet',
+        kind: 'outlet',
+        localPos: localVec(126, WEIR_VY, 60),
+        normal: Object.freeze({ x: 1, y: 0, z: 0 }),
+        radiusM: r3(3.5 * VOXEL_SIZE),
+      }),
+    ]),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'brine_intake_sluice_source',
+    kind: 'sluice_intake',
+    fluidKind: 'water',
+    targetContainerId: 'brine_raw_settling_chamber',
+    localPos: localVec(27, 39, 60),
+    normal: Object.freeze({ x: 1, y: 0, z: 0 }),
+    radiusM: r3(4.5 * VOXEL_SIZE),
+    flowRateLs: 1.2,
+  }),
+]);
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
@@ -101,6 +185,8 @@ export const interiorMeta = Object.freeze({
   stairs: Object.freeze([]),
   doors: Object.freeze([]),
   waterCavities: WATER_CAVITIES,
+  fluidContainers,
+  fluidSources,
 });
 
 export const spec = Object.freeze({
@@ -108,7 +194,7 @@ export const spec = Object.freeze({
   name: '卤水沉淀池',
   nameZh: '卤水沉淀池',
   nameEn: 'Masonry Brine Settling Cistern',
-  lore: '滨海珊瑚石与旧红砖阶梯砌筑的双槽澄卤沉淀池，池沿凝结白霜盐壳，西侧架木制引卤水闸槽，池壁倚长柄木盐耙，池底保留干石凹槽以承接实时卤水水面。',
+  lore: '滨海珊瑚石与旧红砖阶梯砌筑的双槽澄卤沉淀池，池沿凝结白霜盐壳，西侧架木制引卤水闸槽，池壁倚长柄木盐耙，池底保留干石凹槽以承接实时卤水流体。',
   category: 'biome_wonder',
   archetype: 'BiomeAndLandformBase',
   baseClass: 'BiomeAndLandformBase',
@@ -121,31 +207,10 @@ export const spec = Object.freeze({
   voxelSizeMeters: VOXEL_SIZE,
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
   waterBasin: WATER_BASIN,
+  fluidContainers,
+  fluidSources,
   tags: Object.freeze(['maritime', 'saltmarsh', 'brine_cistern', 'water_feature', 'coastal_industry']),
 });
-
-function measureOccupiedBounds(g) {
-  let minVX = g.dimX;
-  let minVY = g.dimY;
-  let minVZ = g.dimZ;
-  let maxVX = -1;
-  let maxVY = -1;
-  let maxVZ = -1;
-  for (let y = 0; y < g.dimY; y += 1) {
-    for (let z = 0; z < g.dimZ; z += 1) {
-      for (let x = 0; x < g.dimX; x += 1) {
-        if (!g.get(x, y, z)) continue;
-        if (x < minVX) minVX = x;
-        if (x > maxVX) maxVX = x;
-        if (y < minVY) minVY = y;
-        if (y > maxVY) maxVY = y;
-        if (z < minVZ) minVZ = z;
-        if (z > maxVZ) maxVZ = z;
-      }
-    }
-  }
-  return { minVX, minVY, minVZ, maxVX, maxVY, maxVZ };
-}
 
 function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
@@ -328,55 +393,13 @@ export function build(ctx = {}) {
   g.clearBox(24, FLOOR_VY, 24, 63, RIM_VY + 2, 96);
   g.clearBox(71, FLOOR_VY, 24, 112, RIM_VY + 2, 96);
 
-  // =========================================================================
-  // 5. LOCAL WORLD-SPACE MAPPING FOR RUNTIME `waterFeatures`
-  // =========================================================================
-  const { minVX, minVY, minVZ, maxVX, maxVZ } = measureOccupiedBounds(g);
-  const cx = (minVX + maxVX + 1) * 0.5;
-  const cz = (minVZ + maxVZ + 1) * 0.5;
-  const local = (x, y, z) =>
-    Object.freeze([
-      r4((x - cx) * VOXEL_SIZE),
-      r4((y - minVY) * VOXEL_SIZE),
-      r4((z - cz) * VOXEL_SIZE),
-    ]);
-
-  const waterFeatures = Object.freeze([
-    Object.freeze({
-      kind: 'surface',
-      position: local(43.5, WATER_VY, 60),
-      size: Object.freeze([r3(40 * VOXEL_SIZE), r3(73 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r4(-Math.PI * 0.5), 0, 0]),
-      tint: 0x4b9aa3,
-      amplitude: 0.025,
-      phase: 0,
-    }),
-    Object.freeze({
-      kind: 'surface',
-      position: local(91.5, WATER_VY - 1, 60),
-      size: Object.freeze([r3(42 * VOXEL_SIZE), r3(73 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r4(-Math.PI * 0.5), 0, 0]),
-      tint: 0x62b8c2,
-      amplitude: 0.02,
-      phase: 1.1,
-    }),
-    Object.freeze({
-      kind: 'cascade',
-      position: local(24.5, 33.5, 60),
-      size: Object.freeze([r3(9 * VOXEL_SIZE), r3(10 * VOXEL_SIZE)]),
-      rotation: Object.freeze([0, r4(Math.PI * 0.5), 0]),
-      tint: 0x7bcad4,
-      amplitude: 0.04,
-      phase: 0.4,
-    }),
-  ]);
-
   return finish(entryId, g, ctx, {
     spec,
     facadePlan,
     interiorMeta,
+    fluidContainers,
+    fluidSources,
     kineticParts: Object.freeze([]),
-    waterFeatures,
     groundOffsetY: 0,
   });
 }
@@ -385,6 +408,8 @@ export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
+  fluidContainers,
+  fluidSources,
   spec,
   build,
 });

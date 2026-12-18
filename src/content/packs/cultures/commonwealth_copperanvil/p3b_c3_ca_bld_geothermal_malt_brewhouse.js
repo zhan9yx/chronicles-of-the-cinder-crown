@@ -10,7 +10,7 @@
  *  2. Continuous two-flight L-shaped interior oak staircase (0.125m rise / 0.1875m tread, 1.25m
  *     clear width, generous stairwell headroom) linking 1F geothermal mash hall to 2F malt-kilning loft.
  *  3. Two unobstructed true-carved arched portals (South main brewhouse entry & West cask-loading bay,
- *     zero glass in passage), dry-carved copper-rimmed malt cooling trough (`waterLayout` v2),
+ *     zero glass in passage), dry-carved copper-rimmed malt cooling trough (`fluidContainers`),
  *     12 recessed warm-amber mullioned windows (`glassPanes`), and 4 wind-swaying banners (`clothParts`).
  *  4. Three real named kinetic submeshes bound via `handle.object3D.getObjectByName`:
  *     `brewhouse_cooling_fan_wheel`, `brewhouse_steam_gauge_needle`, and
@@ -81,24 +81,25 @@ export const facadePlan = Object.freeze({
   dimensionsVoxels: Object.freeze([W, H, D]),
 });
 
-const WATER_LAYOUT_V2 = Object.freeze({
-  version: 2,
-  basins: Object.freeze([
-    Object.freeze({
-      id: 'brewhouse_malt_wort_cooling_trough',
-      kind: 'copper_malt_cooling_trough',
-      dryCarved: true,
-      floorY: toLocalY(sc(4)),
-      rimY: toLocalY(sc(10)),
-      waterLevelY: toLocalY(sc(8)),
-      boundsMeters: Object.freeze({
-        min: Object.freeze({ x: toLocalX(sc(28)), y: toLocalY(sc(4)), z: toLocalZ(sc(86)) }),
-        max: Object.freeze({ x: toLocalX(sc(44)), y: toLocalY(sc(10)), z: toLocalZ(sc(100)) }),
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'brewhouse_malt_wort_cooling_trough',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 974,
+    spillRimY: toLocalY(sc(10) + 1),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'brewhouse_malt_wort_cooling_trough_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: toLocalX((sc(28) + sc(44)) * 0.5), y: toLocalY(sc(10) + 1), z: toLocalZ((sc(86) + sc(100)) * 0.5) }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.5938,
       }),
-    }),
-  ]),
-  channels: Object.freeze([]),
-});
+    ]),
+  }),
+]);
 
 const FACILITIES = Object.freeze({
   hearths: Object.freeze([
@@ -131,7 +132,7 @@ export const spec = Object.freeze({
   primaryWallHeightM: +(PLATE * VS).toFixed(4),
   doorClearWidthM: +(sc(25) * VS).toFixed(4),
   doorClearHeightM: +(sc(30) * VS).toFixed(4),
-  waterLayout: WATER_LAYOUT_V2,
+  fluidContainers,
   facilities: FACILITIES,
   tags: Object.freeze([
     'culture_commonwealth_copperanvil',
@@ -224,7 +225,7 @@ export const interiorMeta = Object.freeze({
       treadM: +(3 * VS).toFixed(4),
     }),
   ]),
-  waterLayout: WATER_LAYOUT_V2,
+  fluidContainers,
   facilities: FACILITIES,
 });
 
@@ -886,6 +887,7 @@ export function build(idOrCtx = entryId, maybeCtx = {}) {
     glassPanes: Object.freeze(glassPanes),
     clothParts: buildClothParts(),
     kineticParts,
+    fluidContainers,
   });
 
   alignBuffersGroundZero(handle);
@@ -898,6 +900,7 @@ export function build(idOrCtx = entryId, maybeCtx = {}) {
   handle.atomicSpec = atomicSpec;
   handle.furnishingMeta = furnishingMeta;
   handle.kineticParts = kineticParts;
+  handle.fluidContainers = fluidContainers;
   handle.voxelSizeMeters = VS;
   handle.groundOffsetY = 0;
 

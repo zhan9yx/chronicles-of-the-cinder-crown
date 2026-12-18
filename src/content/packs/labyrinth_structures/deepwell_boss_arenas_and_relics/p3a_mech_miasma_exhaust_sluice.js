@@ -53,52 +53,7 @@ const WATER_BASIN = Object.freeze({
   boundsVoxels: Object.freeze({ x0: 16, x1: 97, y0: FLOOR_VY, y1: RIM_VY, z0: 20, z1: 67 }),
 });
 
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'miasma_sump_pool',
-      outlineXZ: Object.freeze([
-        Object.freeze([-0.32, -0.184]),
-        Object.freeze([0.32, -0.184]),
-        Object.freeze([0.32, 0.184]),
-        Object.freeze([-0.32, 0.184]),
-      ]),
-      bottomY: r4(FLOOR_VY * VOXEL_SIZE),
-      levelY: r4(WATER_VY * VOXEL_SIZE),
-      rimY: r4(RIM_VY * VOXEL_SIZE),
-      waveM: WAVE_M,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'west_condensate_cascade',
-      kind: 'cascade',
-      source: Object.freeze([-0.144, 0.28, 0.088]),
-      receiver: 'miasma_sump_pool',
-      landingXZ: Object.freeze([-0.144, 0.128]),
-      widthM: 0.088,
-      spanXZ: Object.freeze([1, 0]),
-    }),
-    Object.freeze({
-      id: 'east_condensate_cascade',
-      kind: 'cascade',
-      source: Object.freeze([0.144, 0.28, 0.088]),
-      receiver: 'miasma_sump_pool',
-      landingXZ: Object.freeze([0.144, 0.128]),
-      widthM: 0.088,
-      spanXZ: Object.freeze([1, 0]),
-    }),
-    Object.freeze({
-      id: 'central_sluice_pour',
-      kind: 'pour',
-      source: Object.freeze([0, 0.272, 0.088]),
-      receiver: 'miasma_sump_pool',
-      landingXZ: Object.freeze([0, 0.128]),
-      widthM: 0.044,
-    }),
-  ]),
-});
+
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
@@ -191,7 +146,72 @@ function coarsePaint(kind, base, block = 6) {
     fn(Math.floor(x / block) * block, Math.floor(y / block) * block, Math.floor(z / block) * block);
 }
 
-export function build(idOrCtx = {}, maybeCtx) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "miasma_sump_pool",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 45,
+    spillRimY: 0.256,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "miasma_sump_pool_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.256,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+      Object.freeze({
+        id: "miasma_sump_pool_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.406,
+          z: -0.034,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "miasma_sump_pool_source",
+    kind: "channel_inlet",
+    flowRateLs: 18,
+    localPos: Object.freeze({
+      x: 0,
+      y: 0.506,
+      z: 0,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   const ctx = typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : (maybeCtx || {});
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
   const step = lod >= 1 ? 2 : 1;
@@ -356,7 +376,6 @@ export function build(idOrCtx = {}, maybeCtx) {
     spec,
     facadePlan,
     interiorMeta,
-    waterLayout,
     kineticParts,
     kineticMetadata,
     groundOffsetY: 0,
@@ -367,9 +386,20 @@ export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
-  waterLayout,
   kineticParts,
   kineticMetadata,
   spec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

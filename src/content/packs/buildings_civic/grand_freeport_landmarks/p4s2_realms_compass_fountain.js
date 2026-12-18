@@ -260,7 +260,7 @@ function createWaterLayout(toX, toZ) {
   });
 }
 
-export const waterLayout = createWaterLayout(toStaticX, toStaticZ);
+
 
 // Top-level lazy static kineticParts (pivots re-synced in build() to tight bbox)
 export const kineticParts = Object.freeze([
@@ -394,7 +394,6 @@ export const spec = Object.freeze({
   plan: Object.freeze([PLAN_A, PLAN_B, PLAN_C, PLAN_D]),
   facadePlan,
   interiorMeta,
-  waterLayout,
   palette: PAL,
 });
 
@@ -526,7 +525,114 @@ function buildKineticChild(name, gChild, pivotGX, pivotGY, pivotGZ, worldPos, lo
 // Main Lazy Builder
 // =========================================================================
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "main_octagonal_compass_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 8818,
+    spillRimY: 1.12,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "main_octagonal_compass_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0.0313,
+          y: 1.12,
+          z: 0.0313,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 1.328,
+      }),
+      Object.freeze({
+        id: "main_octagonal_compass_basin_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 0.0313,
+          y: 1.27,
+          z: -1.4787,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "upper_compass_catch_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 941,
+    spillRimY: 3.2,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "upper_compass_catch_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0.0313,
+          y: 3.2,
+          z: 0.0313,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.56,
+      }),
+      Object.freeze({
+        id: "upper_compass_catch_basin_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 0.0313,
+          y: 3.35,
+          z: -0.5187,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "main_octagonal_compass_basin_source",
+    kind: "fountain_jet",
+    flowRateLs: 4.5,
+    localPos: Object.freeze({
+      x: 0.0313,
+      y: 1.37,
+      z: 0.0313,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const effectiveCtx = { ...ctx, lodLevel };
 
@@ -1027,7 +1133,6 @@ export function build(id = entryId, ctx = {}) {
     interiorMode: 'procedural',
     atomicSpec,
     furnishingMeta,
-    waterLayout: builtWaterLayout,
     groundOffsetY: 0,
     glassPanes,
     clothParts,
@@ -1055,9 +1160,20 @@ export function build(id = entryId, ctx = {}) {
   handle.spec = spec;
   handle.facadePlan = facadePlan;
   handle.interiorMeta = interiorMeta;
-  handle.waterLayout = builtWaterLayout;
   handle.atomicSpec = atomicSpec;
   handle.furnishingMeta = furnishingMeta;
   handle.kineticParts = builtKineticParts;
   return handle;
+}
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
 }

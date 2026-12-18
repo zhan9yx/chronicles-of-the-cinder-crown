@@ -6,7 +6,7 @@
  * Variant B In-Place Sculpting Upgrade (VS = 0.0625m, 1/16m):
  *  - Preserves the Astral Order alabaster & warm marble cloister courtyard, monumental bronze
  *    equatorial sundial with rotating astrolabe ring (`scriptorium_sundial_ring`), dry-carved
- *    ink-washing mirror basin (`WATER_LAYOUT_V2`), cobalt-blue & indigo-slate roof with central
+ *    ink-washing mirror basin (`fluidContainers`), cobalt-blue & indigo-slate roof with central
  *    glowing star-lantern cupola, cobalt star-stained lancet windows, indigo-gold scriptorium
  *    banners, walnut scribing desks, NW ink-drying hearth with unobstructed hollow vertical
  *    flue, and continuous 1:2 switchback alabaster-and-walnut staircase connecting 1F to 2F.
@@ -180,34 +180,25 @@ function makeSocket(id, approach, contact, exit, part) {
   return Object.freeze(rec);
 }
 
-const INK_BASIN_DESCRIPTOR = Object.freeze({
-  id: 'scriptorium_ink_washing_mirror_basin',
-  bakedWaterVoxels: false,
-  minX: toX(sc(112)),
-  maxX: toX(sc(128)),
-  minZ: toZ(sc(116)),
-  maxZ: toZ(sc(128)),
-  floorY: toY(4),
-  rimY: toY(10),
-  waterLevelY: toY(8.5),
-});
-
-export const WATER_LAYOUT_V2 = Object.freeze({
-  schemaVersion: 2,
-  basins: Object.freeze([
-    Object.freeze({
-      id: 'scriptorium_ink_washing_mirror_basin',
-      kind: 'reflection_basin',
-      shape: 'rect',
-      center: Object.freeze([toX(sc(120)), toY(8.5), toZ(sc(122))]),
-      halfExtents: Object.freeze([+(sc(8) * VS).toFixed(4), +(sc(6) * VS).toFixed(4)]),
-      waterSurfaceY: toY(8.5),
-      basinFloorY: toY(4),
-      rimTopY: toY(10),
-      clarity: 0.9,
-    }),
-  ]),
-});
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'scriptorium_ink_washing_mirror_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 639,
+    spillRimY: toY(10),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'scriptorium_ink_washing_mirror_basin_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: toX(sc(120)), y: toY(10), z: toZ(sc(122)) }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.5313,
+      }),
+    ]),
+  }),
+]);
 
 export const facadePlan = Object.freeze({
   a: PLAN_A,
@@ -238,7 +229,7 @@ export const spec = Object.freeze({
   doorW: +(sc(25) * VS).toFixed(4),
   doorH: +(sc(32) * VS).toFixed(4),
   voxelSizeMeters: VS,
-  waterBasin: INK_BASIN_DESCRIPTOR,
+  fluidContainers,
 });
 
 export const interiorMeta = Object.freeze({
@@ -307,7 +298,7 @@ export const interiorMeta = Object.freeze({
       }),
     }),
   ]),
-  waterBasins: Object.freeze([INK_BASIN_DESCRIPTOR]),
+  fluidContainers,
   rooms: Object.freeze([
     Object.freeze({
       id: 'main_scriptorium_hall_1f',
@@ -880,7 +871,7 @@ export function build(id = entryId, ctx = {}) {
     glassPanes,
     clothParts,
     kineticParts,
-    waterLayout: WATER_LAYOUT_V2,
+    fluidContainers,
   });
 
   if (handle.object3D && Array.isArray(handle.object3D.buffers)) {
@@ -909,7 +900,7 @@ export function build(id = entryId, ctx = {}) {
   handle.atomicSpec = atomicSpec;
   handle.furnishingMeta = furnishingMeta;
   handle.kineticParts = kineticParts;
-  handle.waterLayout = WATER_LAYOUT_V2;
+  handle.fluidContainers = fluidContainers;
   handle.paletteAccentHex = shadeColorHex(PAL.lapisBlue, 1.0);
 
   return handle;

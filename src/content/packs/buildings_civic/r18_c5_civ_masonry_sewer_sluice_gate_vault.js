@@ -173,7 +173,7 @@ function buildWaterLayoutV2(cx, cz) {
   });
 }
 
-const WATER_LAYOUT_V2 = buildWaterLayoutV2(sc(65), sc(59));
+
 
 export const spec = Object.freeze({
   id: entryId,
@@ -189,7 +189,6 @@ export const spec = Object.freeze({
   grade: sc(GRADE),
   plate: sc(PLATE),
   plan: Object.freeze([sc(A), sc(B), sc(C), sc(D)]),
-  waterLayout: WATER_LAYOUT_V2,
   tags: Object.freeze([
     'building',
     'civic_landmark',
@@ -355,7 +354,57 @@ function carveArchWindowX(g, xWall, y0, cz, wHalf, h, trimCol, sillCol, wallDir)
   g.box(xWall, y0, cz, xWall + 1, y0 + h - 1, cz + 1, trimCol);
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "sewer_culvert_drainage_channel",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 16008,
+    spillRimY: 0.8,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "sewer_culvert_drainage_channel_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -0.05,
+          y: 0.8,
+          z: -0.075,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 1.16,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "sewer_culvert_drainage_channel_source",
+    kind: "channel_inlet",
+    flowRateLs: 18,
+    localPos: Object.freeze({
+      x: -0.05,
+      y: 1.05,
+      z: -0.075,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const realG = new VoxelCraftGrid(sc(GRID_W), sc(GRID_H), sc(GRID_D), { voxelSizeMeters: VS });
   const g = makeScaledGrid(realG);
 
@@ -750,7 +799,6 @@ export function build(id = entryId, ctx = {}) {
     groundOffsetY: 0,
     facadePlan,
     interiorMeta,
-    waterLayout: resolvedWaterLayout,
     glassPanes: Object.freeze(glassPanes),
     clothParts,
     kineticParts,
@@ -796,4 +844,16 @@ export function build(id = entryId, ctx = {}) {
   handle.furnishingMeta = furnishingMeta;
   handle.atomicSpec = atomicSpec;
   return handle;
+}
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
 }

@@ -138,34 +138,7 @@ export const interiorMeta = Object.freeze({
 });
 
 // ---- Water Layout v2 (strict schema: front-left dry-cavity mooring slip + culvert inflow) ----
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'darkriver_mooring_slip',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(sc(14)), toLocalZ(sc(65))]),
-        Object.freeze([toLocalX(sc(52)), toLocalZ(sc(65))]),
-        Object.freeze([toLocalX(sc(52)), toLocalZ(sc(99))]),
-        Object.freeze([toLocalX(sc(14)), toLocalZ(sc(99))]),
-      ]),
-      bottomY: toLocalY(3),
-      levelY: toLocalY(13),
-      rimY: toLocalY(18),
-      waveM: 0.022,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'darkriver_culvert_inflow',
-      kind: 'pour',
-      source: Object.freeze([toLocalX(sc(33)), toLocalY(16), toLocalZ(sc(64))]),
-      receiver: 'darkriver_mooring_slip',
-      landingXZ: Object.freeze([toLocalX(sc(33)), toLocalZ(sc(69))]),
-      widthM: 0.34,
-    }),
-  ]),
-});
+
 
 // ---- Glass Panes (6 iron-mullioned wharf windows, 2-element positive size) ----
 export const glassPanes = Object.freeze([
@@ -830,7 +803,72 @@ function sculptDarkriverSkiffWharfhouse(g) {
 }
 
 // ---- Main build / buildVisual entrypoints ----
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "darkriver_mooring_slip",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 12055,
+    spillRimY: 1.125,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "darkriver_mooring_slip_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -2.719,
+          y: 1.125,
+          z: 2.8125,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 1.35,
+      }),
+      Object.freeze({
+        id: "darkriver_mooring_slip_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -2.719,
+          y: 1.275,
+          z: 1.275,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "darkriver_mooring_slip_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: -2.719,
+      y: 1.375,
+      z: 2.8125,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const effectiveId = typeof id === 'string' && id.trim() ? id : entryId;
   const effectiveCtx = typeof id === 'object' && id !== null ? id : (ctx || {});
   const lodLevel = effectiveCtx.lodLevel ?? effectiveCtx.lod ?? (effectiveCtx.detail === 'lod1' ? 1 : 0);
@@ -848,7 +886,6 @@ export function build(id = entryId, ctx = {}) {
     facadePlan,
     interiorMeta,
     interiorMode: 'procedural',
-    waterLayout,
     furnishingMeta,
     kineticParts,
     atomicSpec,
@@ -872,7 +909,6 @@ export default Object.freeze({
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
   furnishingMeta,
   kineticParts,
   atomicSpec,
@@ -881,3 +917,15 @@ export default Object.freeze({
   build,
   buildVisual,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

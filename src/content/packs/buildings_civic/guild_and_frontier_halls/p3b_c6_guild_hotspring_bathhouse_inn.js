@@ -64,35 +64,7 @@ const FRONT_DOOR_NODE = 'bathhouse_cedar_door';
 const SPOUT_SHISHI_NODE = 'bathhouse_spout_shishi';
 const RIDGE_VANE_NODE = 'bathhouse_ridge_vane';
 
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'east_open_air_thermal_pool',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(sc(128)), toLocalZ(sc(38))]),
-        Object.freeze([toLocalX(sc(146)), toLocalZ(sc(38))]),
-        Object.freeze([toLocalX(sc(146)), toLocalZ(sc(86))]),
-        Object.freeze([toLocalX(sc(128)), toLocalZ(sc(86))]),
-      ]),
-      bottomY: toLocalY(FLOOR1),
-      levelY: toLocalY(sc(8.5)),
-      rimY: toLocalY(sc(10)),
-      waveM: 0.025,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'thermal_bamboo_spout_cascade',
-      kind: 'cascade',
-      source: Object.freeze([toLocalX(sc(137)), toLocalY(sc(14)), toLocalZ(sc(38))]),
-      receiver: 'east_open_air_thermal_pool',
-      landingXZ: Object.freeze([toLocalX(sc(137)), toLocalZ(sc(42))]),
-      widthM: 0.32,
-      spanXZ: 0.36,
-    }),
-  ]),
-});
+
 
 export const facadePlan = Object.freeze({
   a: A,
@@ -147,7 +119,6 @@ export const spec = Object.freeze({
   primaryWallHeightM: +(PLATE * VS).toFixed(4),
   doorClearWidthM: +(DOOR_W_CELLS * VS).toFixed(4),
   doorClearHeightM: +(DOOR_H_CELLS * VS).toFixed(4),
-  waterLayout,
   facilities: FACILITIES,
   tags: Object.freeze([
     'buildings_civic',
@@ -218,7 +189,6 @@ export const interiorMeta = Object.freeze({
       treadM: +(2 * VS).toFixed(4),
     }),
   ]),
-  waterLayout,
   hearth: HEARTH_FACILITY,
   smokeFlue: Object.freeze({
     id: 'north_thermal_boiler_flue',
@@ -884,7 +854,72 @@ function bindNamedKineticNodes(handle) {
   };
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "east_open_air_thermal_pool",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 3425,
+    spillRimY: 0.8125,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "east_open_air_thermal_pool_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 4.2188,
+          y: 0.8125,
+          z: -0.1563,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.575,
+      }),
+      Object.freeze({
+        id: "east_open_air_thermal_pool_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 4.2188,
+          y: 0.9625,
+          z: -1.9125,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "east_open_air_thermal_pool_source",
+    kind: "spring_inlet",
+    flowRateLs: 4.5,
+    localPos: Object.freeze({
+      x: 4.2188,
+      y: 1.0625,
+      z: -0.1563,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VS });
   const P = makePalette();
   const panesRaw = [];
@@ -904,7 +939,6 @@ export function build(id = entryId, ctx = {}) {
     interiorMeta,
     atomicSpec,
     furnishingMeta,
-    waterLayout,
     interiorMode: 'procedural',
     groundOffsetY: 0,
     glassPanes: Object.freeze(panesRaw),
@@ -921,7 +955,6 @@ export function build(id = entryId, ctx = {}) {
   handle.interiorMeta = interiorMeta;
   handle.atomicSpec = atomicSpec;
   handle.furnishingMeta = furnishingMeta;
-  handle.waterLayout = waterLayout;
   handle.kineticParts = kineticParts;
   handle.groundOffsetY = 0;
 
@@ -935,7 +968,18 @@ export default Object.freeze({
   interiorMeta,
   atomicSpec,
   furnishingMeta,
-  waterLayout,
   kineticParts,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

@@ -97,25 +97,7 @@ function makePose(gx, gy, gz, facingAngleRad = 0) {
 }
 
 // Canonical 3D waterLayout v2 for the dry-carved East creek millrace channel
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'east_creek_millrace_channel',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(CREEK_X0 + 3), toLocalZ(CREEK_Z0 + 3)]),
-        Object.freeze([toLocalX(CREEK_X1 - 3), toLocalZ(CREEK_Z0 + 3)]),
-        Object.freeze([toLocalX(CREEK_X1 - 3), toLocalZ(CREEK_Z1 - 3)]),
-        Object.freeze([toLocalX(CREEK_X0 + 3), toLocalZ(CREEK_Z1 - 3)]),
-      ]),
-      bottomY: toLocalY(CREEK_BED_Y),
-      levelY: toLocalY(CREEK_WATER_Y),
-      rimY: toLocalY(CREEK_RIM_Y),
-      waveM: 0.02,
-    }),
-  ]),
-  flows: Object.freeze([]),
-});
+
 
 export const facadePlan = Object.freeze({
   a: A,
@@ -156,7 +138,6 @@ export const spec = Object.freeze({
     height: +(GRID_H * VS).toFixed(2),
   }),
   groundOffsetY: 0,
-  waterLayout,
 });
 
 export const interiorMeta = Object.freeze({
@@ -460,7 +441,56 @@ function buildOakWaterwheel(g, wheelX0, wheelX1, cy, cz, radius, isLod1) {
   }
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "east_creek_millrace_channel",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 10168,
+    spillRimY: 0.8125,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "east_creek_millrace_channel_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 4.4063,
+          y: 0.8125,
+          z: -0.0938,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.875,
+      }),
+    ]),
+  }),
+]);
+export const hydroRotors = Object.freeze([
+  Object.freeze({
+    id: "p3b_c7_homeb_halfling_creek_grist_cot_hydro_rotor",
+    pivot: Object.freeze({
+      x: 0,
+      y: 2,
+      z: 0,
+    }),
+    axis: Object.freeze({
+      x: 1,
+      y: 0,
+      z: 0,
+    }),
+    bladeRadiusM: 1.8,
+    bucketCount: 12,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const effectiveId = typeof id === 'string' && id.trim() ? id : entryId;
   const rawCtx = (typeof id === 'object' && id !== null) ? id : (ctx || {});
   const effectiveCtx = {
@@ -794,9 +824,20 @@ export function build(id = entryId, ctx = {}) {
     furnishingMeta,
     kineticParts,
     atomicSpec,
-    waterLayout,
     glassPanes,
     clothParts,
     groundOffsetY: 0,
   });
+}
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.hydroRotors = hydroRotors;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
 }

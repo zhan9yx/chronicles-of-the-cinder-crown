@@ -632,7 +632,54 @@ function buildBioluminescentClusters(g) {
   buildBioFungiCluster(g, 145, 9, 25, 3, 0.9);
 }
 
-export function build(options = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "deepwell_dark_river_crossing_channel",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 17077,
+    spillRimY: 0.9,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "deepwell_dark_river_crossing_channel_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.9,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 1.64,
+      }),
+      Object.freeze({
+        id: "deepwell_dark_river_crossing_channel_outlet",
+        kind: "outlet",
+        localPos: Object.freeze({
+          x: 1.7,
+          y: 0.575,
+          z: 2.9,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 0,
+          z: 1,
+        }),
+        radiusM: 0.12,
+      }),
+    ]),
+  }),
+]);
+
+function _buildDryRaw(options = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
 
   buildRiverbedAndCavernBank(g);
@@ -644,17 +691,7 @@ export function build(options = {}) {
   buildBioluminescentClusters(g);
 
   // Live shader subterranean river surface (strictly NO static flat water voxels)
-  const waterFeatures = Object.freeze([
-    Object.freeze({
-      kind: 'surface',
-      position: localPos(112, CHANNEL_WATER_VY, 62),
-      size: Object.freeze([r4(82 * VOXEL_SIZE), r4(118 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r4(-Math.PI * 0.5), 0, 0]),
-      tint: 0x164454,
-      amplitude: 0.022,
-      phase: 0,
-    }),
-  ]);
+  
 
   const kineticMetadata = Object.freeze({
     raftBob: Object.freeze({
@@ -684,9 +721,19 @@ export function build(options = {}) {
     interiorMeta,
     kineticParts: [],
     kineticMetadata,
-    waterFeatures,
     groundOffsetY: 0,
   });
 }
 
 export default build;
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

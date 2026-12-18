@@ -11,7 +11,7 @@
  * - Cantilevered timber arm holding a suspended mineral salt-lick block on braided rope.
  * - Integrated east-side dry-stone/timber drinking basin compartment (strictly hollow;
  *   ZERO baked flat water voxels) registered in `spec.waterBasin`, `interiorMeta.waterCavities`,
- *   and runtime `waterFeatures` (`kind: 'surface'`).
+ *   and pure-data `fluidContainers`.
  */
 
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -50,6 +50,44 @@ const WATER_BASIN = Object.freeze({
   boundsVoxels: Object.freeze({ x0: 76, x1: 104, y0: FLOOR_VY, y1: RIM_VY, z0: 16, z1: 52 }),
 });
 
+const NOMINAL_CX = 58.5;
+const NOMINAL_CZ = 34.5;
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'manger_side_drinking_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 74.7,
+    spillRimY: r4(RIM_VY * VOXEL_SIZE),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'drinking_basin_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({
+          x: r4((90 - NOMINAL_CX) * VOXEL_SIZE),
+          y: r4(RIM_VY * VOXEL_SIZE),
+          z: r4((34 - NOMINAL_CZ) * VOXEL_SIZE),
+        }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: r4(14.5 * VOXEL_SIZE),
+      }),
+      Object.freeze({
+        id: 'southeast_bronze_drain_plug',
+        kind: 'outlet',
+        localPos: Object.freeze({
+          x: r4((90 - NOMINAL_CX) * VOXEL_SIZE),
+          y: r4(26 * VOXEL_SIZE),
+          z: r4((57 - NOMINAL_CZ) * VOXEL_SIZE),
+        }),
+        normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+        radiusM: r4(1.5 * VOXEL_SIZE),
+      }),
+    ]),
+  }),
+]);
+
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   waterCavities: Object.freeze([
@@ -64,6 +102,7 @@ export const interiorMeta = Object.freeze({
       boundsVoxels: WATER_BASIN.boundsVoxels,
     }),
   ]),
+  fluidContainers,
 });
 
 export const spec = Object.freeze({
@@ -83,6 +122,7 @@ export const spec = Object.freeze({
   voxelSize: VOXEL_SIZE,
   voxelSizeMeters: VOXEL_SIZE,
   waterBasin: WATER_BASIN,
+  fluidContainers,
 });
 
 function measureOccupiedBounds(g) {
@@ -285,37 +325,11 @@ export function build(ctx = {}) {
   clampBox(g, 89, 53, 29, 95, 60, 39, P.saltPink);
   clampBox(g, 87, 54, 31, 97, 59, 37, P.saltWhite);
 
-  // =========================================================================
-  // 5. LOCAL WORLD-SPACE MAPPING & RUNTIME `waterFeatures` (ZERO BAKED WATER)
-  // =========================================================================
-  const { minVX, minVY, minVZ, maxVX, maxVZ } = measureOccupiedBounds(g);
-  const cx = (minVX + maxVX + 1) * 0.5;
-  const cz = (minVZ + maxVZ + 1) * 0.5;
-  const local = (x, y, z) =>
-    Object.freeze([
-      r4((x - cx) * VOXEL_SIZE),
-      r4((y - minVY) * VOXEL_SIZE),
-      r4((z - cz) * VOXEL_SIZE),
-    ]);
-
-  // Clear homestead drinking water surface inside the east basin compartment
-  const waterFeatures = Object.freeze([
-    Object.freeze({
-      kind: 'surface',
-      position: local(90, WATER_VY, 34),
-      size: Object.freeze([r3(27 * VOXEL_SIZE), r3(35 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r4(-Math.PI * 0.5), 0, 0]),
-      tint: 0x6ab4c9,
-      amplitude: 0.008,
-      phase: 0,
-    }),
-  ]);
-
   return finish(entryId, g, ctx, {
     spec,
     facadePlan,
     interiorMeta,
-    waterFeatures,
+    fluidContainers,
     kineticParts: Object.freeze([]),
     groundOffsetY: 0,
   });
@@ -326,5 +340,6 @@ export default Object.freeze({
   facadePlan,
   interiorMeta,
   spec,
+  fluidContainers,
   build,
 });

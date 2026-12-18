@@ -128,34 +128,7 @@ export const interiorMeta = Object.freeze({
 });
 
 // ---- Water Layout v2 (strict schema: front-right dry-cavity seepage wash trough + iron spout pour) ----
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'adit_wash_trough',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(139), toLocalZ(133)]),
-        Object.freeze([toLocalX(160), toLocalZ(133)]),
-        Object.freeze([toLocalX(160), toLocalZ(142)]),
-        Object.freeze([toLocalX(139), toLocalZ(142)]),
-      ]),
-      bottomY: toLocalY(11),
-      levelY: toLocalY(18),
-      rimY: toLocalY(21),
-      waveM: 0.015,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'seepage_pipe_spout',
-      kind: 'pour',
-      source: Object.freeze([toLocalX(150), toLocalY(24), toLocalZ(133)]),
-      receiver: 'adit_wash_trough',
-      landingXZ: Object.freeze([toLocalX(150), toLocalZ(137)]),
-      widthM: 0.18,
-    }),
-  ]),
-});
+
 
 // ---- Glass Panes (6 iron-mullioned through-wall glass windows, 2-element positive size) ----
 export const glassPanes = Object.freeze([
@@ -598,7 +571,72 @@ function sculptAditSupplyHearth(g, isLod1) {
 }
 
 // ---- Main build / buildVisual entrypoints ----
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "adit_wash_trough",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 462,
+    spillRimY: 1.313,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "adit_wash_trough_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 3.375,
+          y: 1.313,
+          z: 3.4375,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.2252,
+      }),
+      Object.freeze({
+        id: "adit_wash_trough_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 3.375,
+          y: 1.463,
+          z: 3.306,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "adit_wash_trough_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 3.375,
+      y: 1.563,
+      z: 3.4375,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const effectiveId = typeof id === 'string' && id.trim() ? id : entryId;
   const effectiveCtx = typeof id === 'object' && id !== null ? id : (ctx || {});
   const lodLevel = effectiveCtx.lodLevel ?? effectiveCtx.lod ?? (effectiveCtx.detail === 'lod1' ? 1 : 0);
@@ -615,7 +653,6 @@ export function build(id = entryId, ctx = {}) {
     facadePlan,
     interiorMeta,
     interiorMode: 'procedural',
-    waterLayout,
     furnishingMeta,
     kineticParts,
     atomicSpec,
@@ -639,7 +676,6 @@ export default Object.freeze({
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
   furnishingMeta,
   kineticParts,
   atomicSpec,
@@ -648,3 +684,15 @@ export default Object.freeze({
   build,
   buildVisual,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

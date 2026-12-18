@@ -385,7 +385,72 @@ function buildKineticSubNode(name, subGrid, pivot, lodLevel) {
   };
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "trackside_drainage_pool",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 786,
+    spillRimY: 0.75,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "trackside_drainage_pool_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 3.0938,
+          y: 0.75,
+          z: 2.4063,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.5,
+      }),
+      Object.freeze({
+        id: "trackside_drainage_pool_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 3.0938,
+          y: 0.9,
+          z: 1.8375,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "trackside_drainage_pool_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 3.0938,
+      y: 1,
+      z: 2.4063,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const isLod1 = lodLevel >= 1;
@@ -869,34 +934,7 @@ export function build(id = entryId, ctx = {}) {
   ];
 
   // Strict v2 waterLayout inside dry-carved trackside stone drainage trough
-  const waterLayout = {
-    version: 2,
-    pools: [
-      {
-        id: 'trackside_drainage_pool',
-        outlineXZ: [
-          [wx(sc(95)), wz(sc(87))],
-          [wx(sc(111)), wz(sc(87))],
-          [wx(sc(111)), wz(sc(105))],
-          [wx(sc(95)), wz(sc(105))],
-        ],
-        bottomY: wy(sc(4.2)),
-        levelY: wy(sc(8.0)),
-        rimY: wy(sc(9.2)),
-        waveM: 0.012,
-      },
-    ],
-    flows: [
-      {
-        id: 'trackside_seepage_pour',
-        kind: 'pour',
-        source: [wx(sc(110)), wy(sc(15.0)), wz(sc(96))],
-        receiver: 'trackside_drainage_pool',
-        landingXZ: [wx(sc(107)), wz(sc(96))],
-        widthM: r3(1.6 * 0.08),
-      },
-    ],
-  };
+  
 
   const resolvedKineticParts = [
     {
@@ -924,7 +962,6 @@ export function build(id = entryId, ctx = {}) {
     atomicSpec,
     glassPanes,
     clothParts,
-    waterLayout,
     kineticParts: resolvedKineticParts,
   });
 
@@ -1011,3 +1048,15 @@ export function build(id = entryId, ctx = {}) {
 
 export const buildVisual = build;
 export default build;
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

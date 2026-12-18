@@ -455,7 +455,114 @@ function buildKineticSubNode(name, subGrid, pivotWorld, lodLevel) {
   };
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "west_forecourt_fountain",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 906,
+    spillRimY: 0.625,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "west_forecourt_fountain_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -4.0938,
+          y: 0.625,
+          z: 3.8125,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.4,
+      }),
+      Object.freeze({
+        id: "west_forecourt_fountain_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -4.0938,
+          y: 0.775,
+          z: 3.4625,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "east_forecourt_fountain",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 906,
+    spillRimY: 0.625,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "east_forecourt_fountain_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 4.0938,
+          y: 0.625,
+          z: 3.8125,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.4,
+      }),
+      Object.freeze({
+        id: "east_forecourt_fountain_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 4.0938,
+          y: 0.775,
+          z: 3.4625,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "west_forecourt_fountain_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: -4.0938,
+      y: 0.875,
+      z: 3.8125,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
 
   // Immediately evaluated paint() shaders using Promenade Sandstone & Gilt palette
@@ -723,31 +830,7 @@ export function build(id = entryId, ctx = {}) {
     rimY: toY(POOL_RIM_Y),
     waveM: 0.02,
   });
-  const waterLayout = Object.freeze({
-    version: 2,
-    pools: Object.freeze([
-      makePool('west_forecourt_fountain', WPOOL_X0, WPOOL_X1),
-      makePool('east_forecourt_fountain', EPOOL_X0, EPOOL_X1),
-    ]),
-    flows: Object.freeze([
-      Object.freeze({
-        id: 'west_lion_spout_pour',
-        kind: 'pour',
-        source: Object.freeze([toX(sc(27)), toY(POOL_RIM_Y + sc(4)), toZ(POOL_Z0 + 2)]),
-        receiver: 'west_forecourt_fountain',
-        landingXZ: Object.freeze([toX(sc(27)), toZ(POOL_Z0 + 5)]),
-        widthM: 0.16,
-      }),
-      Object.freeze({
-        id: 'east_lion_spout_pour',
-        kind: 'pour',
-        source: Object.freeze([toX(sc(109)), toY(POOL_RIM_Y + sc(4)), toZ(POOL_Z0 + 2)]),
-        receiver: 'east_forecourt_fountain',
-        landingXZ: Object.freeze([toX(sc(109)), toZ(POOL_Z0 + 5)]),
-        widthM: 0.16,
-      }),
-    ]),
-  });
+  
 
   // 10. Build 3 Real Separable Kinetic Sub-Meshes scaled to 0.0625m (minY === 0)
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
@@ -797,7 +880,6 @@ export function build(id = entryId, ctx = {}) {
     atomicSpec,
     glassPanes,
     clothParts,
-    waterLayout,
     kineticParts: resolvedKineticParts,
   });
 
@@ -839,3 +921,15 @@ export default Object.freeze({
   atomicSpec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

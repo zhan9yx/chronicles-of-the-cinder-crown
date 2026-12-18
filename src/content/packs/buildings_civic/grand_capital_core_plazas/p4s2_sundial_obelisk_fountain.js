@@ -52,9 +52,6 @@ const PAL = Object.freeze({
   ironLight: 0x545a66,
   crimson: 0x9b2228,
   crimsonGold: 0xd9a734,
-  waterDeep: 0x2a88a8,
-  waterBright: 0x4db8d4,
-  waterFoam: 0x9de2ee,
   glowWarm: 0xffd46e,
   runeSolar: 0xffb840,
 });
@@ -77,11 +74,168 @@ const P_BRONZE_DK = paint('metal', PAL.bronzeDark);
 const P_BRONZE_PAT = paint('metal', PAL.bronzePatina);
 const P_IRON = paint('metal', PAL.iron);
 const P_IRON_LT = paint('metal', PAL.ironLight);
-const P_WATER_DP = paint('silk', PAL.waterDeep);
-const P_WATER_BR = paint('silk', PAL.waterBright);
-const P_WATER_FM = paint('silk', PAL.waterFoam);
 const P_GLOW = paint('metal', PAL.glowWarm);
 const P_RUNE = paint('metal', PAL.runeSolar);
+
+// ---- Static top-level dry fluidContainers & fluidSources (Blueprint 402B) ----
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'fc_lower_octagonal_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 9400,
+    spillRimY: 0.9375,
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'port_lower_basin_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: 0, y: 0.9375, z: 0 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 2.8125,
+      }),
+      Object.freeze({
+        id: 'port_lower_basin_inlet_north',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: 0, y: 0.9375, z: -2.35 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.24,
+      }),
+      Object.freeze({
+        id: 'port_lower_basin_inlet_south',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: 0, y: 0.9375, z: 2.35 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.24,
+      }),
+      Object.freeze({
+        id: 'port_lower_basin_inlet_west',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: -2.35, y: 0.9375, z: 0 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.24,
+      }),
+      Object.freeze({
+        id: 'port_lower_basin_inlet_east',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: 2.35, y: 0.9375, z: 0 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.24,
+      }),
+      Object.freeze({
+        id: 'port_lower_basin_drain',
+        kind: 'outlet',
+        localPos: Object.freeze({ x: 0, y: 0.4375, z: 2.1 }),
+        normal: Object.freeze({ x: 0, y: -1, z: 0 }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: 'fc_upper_octagonal_trough',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1480,
+    spillRimY: 1.9375,
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'port_upper_trough_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: 0, y: 1.9375, z: 0 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 1.375,
+      }),
+      Object.freeze({
+        id: 'port_upper_trough_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: 0, y: 1.5, z: 0 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.18,
+      }),
+      Object.freeze({
+        id: 'port_upper_trough_outlet_north',
+        kind: 'outlet',
+        localPos: Object.freeze({ x: 0, y: 1.78, z: -1.55 }),
+        normal: Object.freeze({ x: 0, y: 0, z: -1 }),
+        radiusM: 0.14,
+      }),
+      Object.freeze({
+        id: 'port_upper_trough_outlet_south',
+        kind: 'outlet',
+        localPos: Object.freeze({ x: 0, y: 1.78, z: 1.55 }),
+        normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+        radiusM: 0.14,
+      }),
+      Object.freeze({
+        id: 'port_upper_trough_outlet_west',
+        kind: 'outlet',
+        localPos: Object.freeze({ x: -1.55, y: 1.78, z: 0 }),
+        normal: Object.freeze({ x: -1, y: 0, z: 0 }),
+        radiusM: 0.14,
+      }),
+      Object.freeze({
+        id: 'port_upper_trough_outlet_east',
+        kind: 'outlet',
+        localPos: Object.freeze({ x: 1.55, y: 1.78, z: 0 }),
+        normal: Object.freeze({ x: 1, y: 0, z: 0 }),
+        radiusM: 0.14,
+      }),
+    ]),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'fs_upper_trough_riser',
+    kind: 'riser',
+    targetContainerId: 'fc_upper_octagonal_trough',
+    localPos: Object.freeze({ x: 0, y: 1.5, z: 0 }),
+    direction: Object.freeze({ x: 0, y: 1, z: 0 }),
+    flowRateLs: 6.0,
+    allowedKinds: Object.freeze(['water']),
+  }),
+  Object.freeze({
+    id: 'fs_spout_north',
+    kind: 'spout',
+    sourceContainerId: 'fc_upper_octagonal_trough',
+    targetContainerId: 'fc_lower_octagonal_basin',
+    localPos: Object.freeze({ x: 0.0, y: 1.78, z: -1.55 }),
+    direction: Object.freeze({ x: 0, y: -0.3, z: -0.9539 }),
+    flowRateLs: 1.5,
+    allowedKinds: Object.freeze(['water']),
+  }),
+  Object.freeze({
+    id: 'fs_spout_south',
+    kind: 'spout',
+    sourceContainerId: 'fc_upper_octagonal_trough',
+    targetContainerId: 'fc_lower_octagonal_basin',
+    localPos: Object.freeze({ x: 0.0, y: 1.78, z: 1.55 }),
+    direction: Object.freeze({ x: 0, y: -0.3, z: 0.9539 }),
+    flowRateLs: 1.5,
+    allowedKinds: Object.freeze(['water']),
+  }),
+  Object.freeze({
+    id: 'fs_spout_west',
+    kind: 'spout',
+    sourceContainerId: 'fc_upper_octagonal_trough',
+    targetContainerId: 'fc_lower_octagonal_basin',
+    localPos: Object.freeze({ x: -1.55, y: 1.78, z: 0.0 }),
+    direction: Object.freeze({ x: -0.9539, y: -0.3, z: 0 }),
+    flowRateLs: 1.5,
+    allowedKinds: Object.freeze(['water']),
+  }),
+  Object.freeze({
+    id: 'fs_spout_east',
+    kind: 'spout',
+    sourceContainerId: 'fc_upper_octagonal_trough',
+    targetContainerId: 'fc_lower_octagonal_basin',
+    localPos: Object.freeze({ x: 1.55, y: 1.78, z: 0.0 }),
+    direction: Object.freeze({ x: 0.9539, y: -0.3, z: 0 }),
+    flowRateLs: 1.5,
+    allowedKinds: Object.freeze(['water']),
+  }),
+]);
 
 // ---- Static top-level facadePlan, spec & interiorMeta ----
 export const facadePlan = Object.freeze({
@@ -105,6 +259,8 @@ export const spec = Object.freeze({
   plan: Object.freeze([sc(15), sc(125), sc(15), sc(125)]),
   minY: 0,
   groundOffsetY: 0,
+  fluidContainers,
+  fluidSources,
 });
 
 export const interiorMeta = Object.freeze({
@@ -133,78 +289,8 @@ export const interiorMeta = Object.freeze({
       }),
     }),
   ]),
-});
-
-// ---- Static top-level waterLayout v2 (strictly version: 2, pools, flows — zero extra fields) ----
-function octOutlineXZ(radiusM) {
-  const r = +radiusM.toFixed(3);
-  const k = +(radiusM * 0.4142).toFixed(3);
-  return Object.freeze([
-    Object.freeze([-k, -r]),
-    Object.freeze([k, -r]),
-    Object.freeze([r, -k]),
-    Object.freeze([r, k]),
-    Object.freeze([k, r]),
-    Object.freeze([-k, r]),
-    Object.freeze([-r, k]),
-    Object.freeze([-r, -k]),
-  ]);
-}
-
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'lower_octagonal_basin',
-      outlineXZ: octOutlineXZ(2.8),
-      bottomY: 0.3,
-      levelY: 0.82,
-      rimY: 1.0,
-      waveM: 0.025,
-    }),
-    Object.freeze({
-      id: 'upper_octagonal_trough',
-      outlineXZ: octOutlineXZ(1.4),
-      bottomY: 1.35,
-      levelY: 1.72,
-      rimY: 1.9,
-      waveM: 0.02,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'spout_north_cascade',
-      kind: 'pour',
-      source: Object.freeze([0.0, 1.78, -1.55]),
-      receiver: 'lower_octagonal_basin',
-      landingXZ: Object.freeze([0.0, -2.35]),
-      widthM: 0.24,
-    }),
-    Object.freeze({
-      id: 'spout_south_cascade',
-      kind: 'pour',
-      source: Object.freeze([0.0, 1.78, 1.55]),
-      receiver: 'lower_octagonal_basin',
-      landingXZ: Object.freeze([0.0, 2.35]),
-      widthM: 0.24,
-    }),
-    Object.freeze({
-      id: 'spout_west_cascade',
-      kind: 'pour',
-      source: Object.freeze([-1.55, 1.78, 0.0]),
-      receiver: 'lower_octagonal_basin',
-      landingXZ: Object.freeze([-2.35, 0.0]),
-      widthM: 0.24,
-    }),
-    Object.freeze({
-      id: 'spout_east_cascade',
-      kind: 'pour',
-      source: Object.freeze([1.55, 1.78, 0.0]),
-      receiver: 'lower_octagonal_basin',
-      landingXZ: Object.freeze([2.35, 0.0]),
-      widthM: 0.24,
-    }),
-  ]),
+  fluidContainers,
+  fluidSources,
 });
 
 // ---- Static top-level kineticParts (4 local-space mechanisms, zero double-offset) ----
@@ -559,14 +645,13 @@ function sculptSundialObeliskFountain(g) {
             g.set(x, y, z, fn(x, y, z), 'stone_masonry');
           }
           if (!inOctagon(dx, dz, r31)) {
-            g.set(x, sc(10), z, P_WHITE_LT(x, sc(10), z), 'stone_masonry');
+            for (let y = sc(9) + 1; y <= sc(10); y++) {
+              g.set(x, y, z, P_WHITE_LT(x, y, z), 'stone_masonry');
+            }
           }
         } else {
           const bedFn = ((Math.abs(dx) + Math.abs(dz)) % 9 === 0) ? P_SLATE : P_WHITE_DK;
           g.set(x, sc(3) + 1, z, bedFn(x, sc(3) + 1, z), 'stone_masonry');
-          const r = Math.hypot(dx, dz);
-          const wFn = (r > 24 * S || (r > 19 * S && r < 22 * S)) ? P_WATER_FM : (r < 17 * S ? P_WATER_DP : P_WATER_BR);
-          g.set(x, sc(8), z, wFn(x, sc(8), z), 'water_surface');
         }
       }
     }
@@ -609,27 +694,17 @@ function sculptSundialObeliskFountain(g) {
         } else {
           g.set(x, sc(13), z, P_WHITE_DK(x, sc(13), z), 'stone_masonry');
           g.set(x, sc(14), z, P_WHITE_DK(x, sc(14), z), 'stone_masonry');
-          g.set(x, sc(17), z, P_WATER_BR(x, sc(17), z), 'water_surface');
         }
       }
     }
   }
 
-  // 4 Cardinal Bronze Lion/Sun Spouts & Water Cascade Streams
+  // 4 Cardinal Bronze Lion/Sun Spouts (dry masonry/metal spouts; runtime fluidSources emit streams)
   for (const [sx, sz] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
     for (let r = sc(15); r <= sc(19); r++) {
       const px = CX + sx * r;
       const pz = CZ + sz * r;
       g.box(px - (sz !== 0 ? 2 : 0), sc(17), pz - (sx !== 0 ? 2 : 0), px + (sz !== 0 ? 2 : 0), sc(19), pz + (sx !== 0 ? 2 : 0), P_BRONZE_BR, 'forged_metal');
-    }
-    for (let t = 0; t <= 16; t++) {
-      const frac = t / 16;
-      const r = Math.round(sc(19) + frac * 5.5 * S);
-      const y = Math.round(sc(17) - frac * frac * sc(9));
-      const px = CX + sx * r;
-      const pz = CZ + sz * r;
-      g.set(px, y, pz, P_WATER_FM(px, y, pz), 'water_surface');
-      if (y > sc(8)) g.set(px, y - 1, pz, P_WATER_BR(px, y - 1, pz), 'water_surface');
     }
   }
 
@@ -888,7 +963,8 @@ export function build(id = entryId, ctx = {}) {
     facadePlan,
     interiorMeta,
     interiorMode: 'procedural',
-    waterLayout,
+    fluidContainers,
+    fluidSources,
     furnishingMeta,
     kineticParts,
     atomicSpec,
@@ -899,6 +975,8 @@ export function build(id = entryId, ctx = {}) {
 
   attachKineticChildren(handle, isLod1);
   fixInvertedWinding(handle?.object3D);
+  handle.fluidContainers = fluidContainers;
+  handle.fluidSources = fluidSources;
   return handle;
 }
 
@@ -912,7 +990,8 @@ export default Object.freeze({
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
+  fluidContainers,
+  fluidSources,
   furnishingMeta,
   kineticParts,
   atomicSpec,

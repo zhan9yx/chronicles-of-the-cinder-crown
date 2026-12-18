@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/furnishings/wt_02_inn_copper_washbasin_vanity.js
- * Phase 1 Procedural Water Features (WT-02 Seat 5) Mastercraft module:
+ * Phase 1 Dry-Container Mastercraft module (Blueprint 402B):
  * `c5_furn_inn_copper_washbasin_mirror_vanity`
  * (旅店客房铜脸盆水壶毛巾架与梳妆镜台 / Inn Guestroom Copper Washbasin Pitcher Towel-Rail and Mirror Vanity).
  *
@@ -9,8 +9,8 @@
  *   shelf, recessed paneled cabinet doors, twin upper drawers with brass ring pulls,
  *   and a veined cream marble slab countertop with backsplash.
  * - Recessed hollow hammered-copper washbasin bowl set into the marble deck (zero
- *   baked static flat water voxels), recorded in `spec.waterBasin` and
- *   `interiorMeta.waterCavities` with a live runtime `waterFeatures` surface plane.
+ *   baked static flat water voxels; watertight closed copper shell), declared via
+ *   pure-data `fluidContainers`.
  * - Curved hammered-copper water pitcher, ceramic soap dish with olive soap bar,
  *   side forged-brass towel-rails draped with linen hand-towels (`clothParts`,
  *   `pin: 'top'`), and an arched walnut-framed vanity mirror (`glassPanes`).
@@ -47,6 +47,13 @@ const localPos = (x, y, z) =>
     r4((z - NOMINAL_CZ) * VOXEL_SIZE),
   ]);
 
+const localVec = (x, y, z) =>
+  Object.freeze({
+    x: r4((x - NOMINAL_CX) * VOXEL_SIZE),
+    y: r4(y * VOXEL_SIZE),
+    z: r4((z - NOMINAL_CZ) * VOXEL_SIZE),
+  });
+
 const BASIN_FLOOR_VY = 46;
 const BASIN_RIM_VY = 56;
 const BASIN_WATER_VY = 52.5;
@@ -66,12 +73,39 @@ const COPPER_WASHBASIN = Object.freeze({
   rimBoundsVoxels: Object.freeze({ x0: 31, y0: 44, z0: 15, x1: 61, y1: 57, z1: 45 }),
   min: localPos(34, BASIN_FLOOR_VY, 18),
   max: localPos(59, BASIN_RIM_VY, 43),
-  liveShaderWater: true,
 });
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'recessed_hammered_copper_washbasin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 10,
+    spillRimY: r4(BASIN_RIM_VY * VOXEL_SIZE),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'washbasin_open_top',
+        kind: 'open_top',
+        localPos: localVec(NOMINAL_CX, BASIN_RIM_VY, NOMINAL_CZ),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: r4(12 * VOXEL_SIZE),
+      }),
+      Object.freeze({
+        id: 'washbasin_drain_outlet',
+        kind: 'outlet',
+        localPos: localVec(NOMINAL_CX, BASIN_FLOOR_VY, NOMINAL_CZ),
+        normal: Object.freeze({ x: 0, y: -1, z: 0 }),
+        radiusM: 0.025,
+      }),
+    ]),
+  }),
+]);
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   waterCavities: Object.freeze([COPPER_WASHBASIN]),
+  fluidContainers,
 });
 
 export const spec = Object.freeze({
@@ -91,6 +125,7 @@ export const spec = Object.freeze({
   totalHeightM: r4(112 * VOXEL_SIZE),
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
   waterBasin: COPPER_WASHBASIN,
+  fluidContainers,
   tags: Object.freeze(['furnishing', 'inn', 'vanity', 'washbasin', 'mirror', 'water_feature']),
 });
 
@@ -214,7 +249,7 @@ export function build(ctx = {}) {
 
   // =========================================================================
   // 2. VEINED MARBLE SLAB COUNTERTOP & HOLLOW HAMMERED-COPPER WASHBASIN
-  //    (STRICTLY HOLLOW waterCavities - ZERO BAKED STATIC WATER VOXELS!)
+  //    (STRICTLY HOLLOW WATERTIGHT SHELL - ZERO BAKED STATIC WATER VOXELS!)
   // =========================================================================
   // Beveled veined cream marble countertop slab (x = 12..80, z = 8..50, y = 52..55)
   clampBox(g, 12, 52, 8, 80, 55, 50, P.marbleCream);
@@ -229,7 +264,9 @@ export function build(ctx = {}) {
   // Recessed Hammered-Copper Washbasin Bowl centered at (x = 46, z = 30)
   // Carve cabinet & marble cavity first
   g.ellipsoid(46, 54, 30, 14, 11, 14, 0);
-  // Sculpt outer hammered-copper basin shell (radius 14, floor at y = 45, rim at y = 56)
+  // Reinforce watertight solid copper under-floor backing at y = 44
+  g.ellipsoid(46, 44, 30, 9, 0.7, 9, P.copperDeep, 'forged_metal');
+  // Sculpt outer hammered-copper basin shell (radius 14..15, floor at y = 44..45, rim at y = 56)
   for (let y = 45; y <= 56; y += 1) {
     const t = (y - 45) / 11;
     const outerR = Math.round(8 + 6.5 * Math.sqrt(t));
@@ -313,7 +350,7 @@ export function build(ctx = {}) {
   clampBox(g, 44, 108, 13, 48, 110, 14, P.brassBright, 'forged_metal');
 
   // =========================================================================
-  // 5. LOCAL WORLD-SPACE MAPPING FOR `waterFeatures`, `glassPanes`, `clothParts`
+  // 5. LOCAL WORLD-SPACE MAPPING FOR `glassPanes` & `clothParts`
   // =========================================================================
   const { minVX, minVY, minVZ, maxVX, maxVZ } = measureOccupiedBounds(g);
   const cx = (minVX + maxVX + 1) * 0.5;
@@ -324,19 +361,6 @@ export function build(ctx = {}) {
       r5((y - minVY) * VOXEL_SIZE),
       r5((z - cz) * VOXEL_SIZE),
     ]);
-
-  // Live runtime water surface sitting cleanly inside the hollow hammered-copper washbasin
-  const waterFeatures = Object.freeze([
-    Object.freeze({
-      kind: 'surface',
-      position: toLocal(46, BASIN_WATER_VY, 30),
-      size: Object.freeze([r4(20 * VOXEL_SIZE), r4(20 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r5(-Math.PI * 0.5), 0, 0]),
-      tint: 0x62bfd2,
-      amplitude: 0.025,
-      phase: 0.0,
-    }),
-  ]);
 
   // Reflective vanity mirror pane
   const glassPanes = Object.freeze([
@@ -373,7 +397,7 @@ export function build(ctx = {}) {
     spec,
     facadePlan,
     interiorMeta,
-    waterFeatures,
+    fluidContainers,
     glassPanes,
     clothParts,
     kineticParts: Object.freeze([]),
@@ -385,6 +409,7 @@ export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
+  fluidContainers,
   spec,
   build,
 });

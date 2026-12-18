@@ -682,7 +682,72 @@ function buildKineticSubNode(name, subGrid, pivot, lodLevel) {
 // Main Build Entry
 // ---------------------------------------------------------------------------
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "duergar_basalt_quench_trough",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1800,
+    spillRimY: 1.4,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "duergar_basalt_quench_trough_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 2.7375,
+          y: 1.4,
+          z: 2.8875,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.32,
+      }),
+      Object.freeze({
+        id: "duergar_basalt_quench_trough_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 2.7375,
+          y: 1.55,
+          z: 2.6375,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "duergar_basalt_quench_trough_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 2.7375,
+      y: 1.65,
+      z: 2.8875,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const p = makePalette();
   const g = buildForgeGrid(p);
 
@@ -718,34 +783,7 @@ export function build(id = entryId, ctx = {}) {
   ]);
 
   // Strict v2 waterLayout: dry-masonry black-basalt quenching trough + overhead pipe pour flow
-  const waterLayout = Object.freeze({
-    version: 2,
-    pools: Object.freeze([
-      Object.freeze({
-        id: 'duergar_basalt_quench_trough',
-        outlineXZ: Object.freeze([
-          Object.freeze([toX(QUENCH_X0 + 2), toZ(QUENCH_Z0 + 2)]),
-          Object.freeze([toX(QUENCH_X1 - 2), toZ(QUENCH_Z0 + 2)]),
-          Object.freeze([toX(QUENCH_X1 - 2), toZ(QUENCH_Z1 - 2)]),
-          Object.freeze([toX(QUENCH_X0 + 2), toZ(QUENCH_Z1 - 2)]),
-        ]),
-        bottomY: toY(QUENCH_FLOOR_Y),
-        levelY: toY(QUENCH_LEVEL_Y),
-        rimY: toY(QUENCH_RIM_Y),
-        waveM: 0.025,
-      }),
-    ]),
-    flows: Object.freeze([
-      Object.freeze({
-        id: 'quench_pipe_pour',
-        kind: 'pour',
-        source: Object.freeze([toX(91), toY(22), toZ(81.5)]),
-        receiver: 'duergar_basalt_quench_trough',
-        landingXZ: Object.freeze([toX(91), toZ(82)]),
-        widthM: 0.14,
-      }),
-    ]),
-  });
+  
 
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
@@ -771,7 +809,6 @@ export function build(id = entryId, ctx = {}) {
     atomicSpec,
     glassPanes,
     clothParts,
-    waterLayout,
     kineticParts: resolvedKineticParts,
   });
 
@@ -813,3 +850,15 @@ export default Object.freeze({
   atomicSpec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}
