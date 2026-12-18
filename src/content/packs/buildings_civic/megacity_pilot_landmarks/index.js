@@ -73,7 +73,9 @@ function round4(n) {
 function normalizeKineticPart(raw) {
   if (!raw || typeof raw !== 'object') return null;
   if (typeof raw.node !== 'string' || !raw.node.trim()) return null;
-  const mode = VALID_KINETIC_MODES.has(raw.mode) ? raw.mode : 'rotate';
+  let mode = VALID_KINETIC_MODES.has(raw.mode) ? raw.mode : 'rotate';
+  // A gear must name a preceding kinetic driver; gears coupled only to a hydroRotor spin on their own.
+  if (mode === 'gear' && (typeof raw.source !== 'string' || !raw.source)) mode = 'rotate';
   const axis =
     Array.isArray(raw.axis) && raw.axis.length === 3 && raw.axis.every(Number.isFinite)
       ? Object.freeze([...raw.axis])
@@ -91,7 +93,7 @@ function normalizeKineticPart(raw) {
     pivot = Object.freeze([raw.pivot.x, raw.pivot.y, raw.pivot.z]);
   }
 
-  const out = { node: raw.node, mode, axis, ...(pivot ? { pivot } : {}) };
+  const out = { node: raw.node, mode, axis, ...(pivot ? { pivot } : {}), ...(mode === 'gear' ? { source: raw.source } : {}) };
 
   if (mode === 'actuator') {
     if (Number.isFinite(raw.travelM) && raw.travelM > 0) {
