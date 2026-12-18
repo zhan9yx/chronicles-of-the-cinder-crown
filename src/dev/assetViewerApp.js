@@ -36,6 +36,7 @@ import { facadeSurvey } from '../core/FacadeSurvey.js';
 import {standard} from '../core/VoxelV3Standards.js';
 import { packSources, readDescriptor, selectSources } from '../core/asset_runtime/PackSources.js';
 import { GalleryExperienceController } from './showcase/GalleryExperienceController.js';
+import { installStaleDeployRecovery, isStaleChunkError } from './showcase/StaleDeployRecovery.js';
 import { GalleryBackdropDiorama } from './showcase/GalleryBackdropDiorama.js';
 import { StageActionBarController } from './showcase/StageActionBar.js';
 import { detectDeviceProfile } from './showcase/ShowcaseCacheManager.js';
@@ -1348,6 +1349,10 @@ export class AssetMuseumViewer {
     this._bindVisibilityListener();
     this._maybeLoadBackdropDiorama();
     window.__assetViewer = this;
+    this._staleDeploy = installStaleDeployRecovery({
+      getAssetId: () => this.currentItem?.entry?.id,
+      onReload: () => this._setStatus('展馆已更新，正在刷新到最新版本...'),
+    });
     this._bootCatalog();
     this.requestRender({ shadow: true });
   }
@@ -2789,6 +2794,7 @@ export class AssetMuseumViewer {
           this._loadPackByManifestRec(r).catch((error) => {
             failedPacks.push(r.packId);
             console.warn('Cannot load gallery pack', r.packId, error);
+            if (isStaleChunkError(error)) void this._staleDeploy?.recover(error);
             return null;
           })
         )
@@ -3087,10 +3093,23 @@ export class AssetMuseumViewer {
     }
   }
 
+  _setPackStatus(text) {
+    this._packStatusText = text;
+    this._setStatus(text);
+  }
+
+  // A pack banner belongs to the selection that set it; a newer selection must not inherit it.
+  _clearPackStatus() {
+    const el = typeof document !== 'undefined' ? document.getElementById('status-banner') : null;
+    if (this._packStatusText && el?.textContent === this._packStatusText) this._setStatus('');
+    this._packStatusText = '';
+  }
+
   _renderEntry(item) {
     if (!item) return false;
     const token = ++this._selectionToken;
     this.currentItem = item;
+    this._clearPackStatus();
 
     const nameEl = typeof document !== 'undefined' ? document.getElementById('insp-name') : null;
     if (nameEl && item.entry) {
@@ -3107,7 +3126,7 @@ export class AssetMuseumViewer {
     const needsLoad = !this.loadedPacks.has(item.packId);
     const packLabel = formatPackDisplayName(item.packId, { showTechnical: Boolean(this.showTechnicalIds) });
     if (needsLoad) {
-      this._setStatus(`正在加载素材包 ${packLabel}...`);
+      this._setPackStatus(`正在加载素材包 ${packLabel}...`);
       // Yield one macrotask so the active highlight, title, and status banner paint
       // before importing a pack module whose top-level evaluation may take seconds.
       await new Promise((r) => setTimeout(r, 0));
@@ -3119,12 +3138,14 @@ export class AssetMuseumViewer {
     } catch (err) {
       if (token !== this._selectionToken) return false;
       console.warn('Cannot load gallery pack', item.packId, err);
-      this._setStatus(`素材包未加载 ${packLabel}`);
+      this._setPackStatus(`素材包未加载 ${packLabel}`);
+      // A chunk missing after a redeploy reloads onto the new build instead of failing every pack.
+      if (isStaleChunkError(err)) void this._staleDeploy?.recover(err);
       return false;
     }
 
     if (token !== this._selectionToken) return false;
-    if (needsLoad) this._setStatus('');
+    if (needsLoad) this._clearPackStatus();
     return this._renderHydratedEntry(item, token);
   }
 

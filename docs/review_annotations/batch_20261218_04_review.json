@@ -1,0 +1,76 @@
+{
+  "version": 3,
+  "batchId": "batch_20261218_04",
+  "sourceBase": "befe693d",
+  "sourceExport": "cinder-crown-annotations-20261218-1702.json",
+  "sourceArchiveStatus": "pending_raw_export",
+  "deferral": "Delay 5 frozen (biome_wonder / vessel / large cloth). Triage only: no cloud dispatch and no ledger entry until the user unfreezes; see docs/architecture_research/14_diorama_worldgen_and_cloth_tiers_review.md.",
+  "items": [
+    {
+      "number": 1,
+      "annotationId": "ann_mxsqi32h_eijji",
+      "packId": "pack_c2_maritime_vessels_islands",
+      "targetId": "c2_sea_island_whitegull_freshwater_cove",
+      "severity": "P0",
+      "sourceLabel": "maritime mastercraftPart1 #1 (ISLAND_VS 0.040, 148x122x144) | Delay 5：`biome_wonder`",
+      "sourceRefs": [
+        "src/content/packs/maritime/islandsAndEncounters.js:95",
+        "src/content/packs/maritime/islandsAndEncounters.js:459",
+        "src/content/packs/maritime/mastercraftPart1.js:238",
+        "src/content/packs/maritime/mastercraftPart1.js:297",
+        "src/content/packs/maritime/mastercraftPart1.js:1658",
+        "src/content/packs/maritime/mastercraftPart1.js:1754"
+      ],
+      "route": "engine",
+      "seats": [
+        "seed_worldgen",
+        "showcase_label"
+      ],
+      "requiredChecks": [
+        "one_to_one_scale",
+        "landform_recipe",
+        "diorama_label"
+      ],
+      "process": true,
+      "diagnosis": "整座岛在 0.040 m 体素上只有约 5.6 m × 5.4 m，棕榈约 1 m，海鸥十几厘米，是缩微沙盘。The Seed 的 world_gen.rs 目前只有 6 类地貌和高度噪声，没有可调用的地形配方。",
+      "verify": "在 The Seed 中按配方生成 1:1 白鸥淡水湾，站在人物视角复测海滩、崖台、泉池与瀑布尺度。展馆同一条目标注“缩微预览”，并附比例尺和世界尺寸。",
+      "preReview": "local_hydrogen",
+      "assetAction": "engine_only"
+    },
+    {
+      "number": 2,
+      "annotationId": "ann_mxsqfkjz_0ui2l",
+      "packId": "pack_c2_maritime_vessels_islands",
+      "targetId": "c2_sea_vessel_ironthorn_icebreaker_longship",
+      "severity": "P0",
+      "sourceLabel": "maritime mastercraftPart1 #14 (vs 0.032, voxel drape + clothParts) | Delay 5：`vessel` + 大布料",
+      "sourceRefs": [
+        "src/content/packs/maritime/vessels.js:456",
+        "src/content/packs/maritime/vessels.js:628",
+        "src/content/packs/maritime/mastercraftPart1.js:1550",
+        "src/content/packs/maritime/mastercraftPart1.js:1606",
+        "src/content/packs/maritime/mastercraftPart1.js:1624",
+        "src/content/packs/maritime/mastercraftPart1.js:1628",
+        "src/content/packs/maritime/mastercraftPart1.js:1717"
+      ],
+      "route": "hybrid",
+      "seats": [
+        "cloth_prototype"
+      ],
+      "requiredChecks": [
+        "single_flag_source",
+        "mast_clearance",
+        "weight_tier"
+      ],
+      "process": true,
+      "diagnosis": "主帆和三角旗都是一份 drape() 体素布加一份同位 clothParts 面片，两套叠在一起。面片零厚度、统一 10×12 细分，靠正弦位移摆动，没有质量、硬度和碰撞，因此帆和小旗摆法一样，还会穿过桅杆和帆桁。",
+      "verify": "先在本船上并排比较几种布料方案：每处帆或旗只保留一套来源；风动全程看帆不穿桅杆与帆桁；粗帆布和细旗在摆幅、厚度和下垂上要看得出区别。用户选定后再解冻 Delay 5。",
+      "preReview": "local_hydrogen",
+      "assetAction": "locate_first",
+      "requiredSequences": [
+        "calm",
+        "gust"
+      ]
+    }
+  ]
+}
