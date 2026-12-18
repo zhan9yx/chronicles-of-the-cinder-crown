@@ -54,7 +54,56 @@ export const availableActions = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: 0.72,
+  nightGlow: 0.55,
+  moodTint: 'predator_gold',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.156, 0.026, 0.156]),
+      max: Object.freeze([-0.104, 0.13, 0.26]),
+    }),
+    center: Object.freeze([-0.13, 0.078, 0.208]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.026,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xf0a822,
+    eyelidHex: 0x7a5c2e,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.13, 0.026, 0.156]),
+      max: Object.freeze([0.182, 0.13, 0.26]),
+    }),
+    center: Object.freeze([0.156, 0.078, 0.208]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.026,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xf0a822,
+    eyelidHex: 0x7a5c2e,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+
 export const motionProfile = Object.freeze({
+  intelligenceTier: 'Low',
+  attackStyle: 'tail_whip',
+  emergentActions: Object.freeze(['sun_bask', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'gel',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
   archetype: 'serpentine',
   idle: 'coil',
   strideHz: 1.52,
@@ -241,7 +290,38 @@ export function buildVisual(ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(model);
+
+function sculptorWithHeadMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, draw) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      draw({ point, rod, loft, clear });
+    });
+  };
+}
+
+  const part = sculptorWithHeadMat(model);
 
   // 1. SPINE_0 (central grounded python trunk, z = -12..2, ventral scutes flush at y = 0)
   part('spine_0', 'root', [0, 7, -5], [-10, 0, -15], [10, 17, 5], (draw) => {
@@ -317,11 +397,34 @@ export function buildVisual(ctx = {}) {
         ],
         (x, y, z) => (z < 40 ? PAL.goldBright : PAL.goldMain),
       );
-      // Piercing amber serpent eyes with vertical dark slit pupil
-      draw.point(s * 6, 19, 45, PAL.eyeAmber);
-      draw.point(s * 6, 19, 46, PAL.eyeSlit);
-      draw.point(s * 6, 20, 45, PAL.eyeAmber);
-      draw.point(s * 6, 20, 46, PAL.eyeAmber);
+      // Option B recessed eye socket cavity + solid dark backing + 1-vox brow overhang
+      for (const _es of [s]) {
+        for (let _ey = 19; _ey <= 20; _ey++) {
+          for (let _ez = 45; _ez <= 46; _ez++) {
+            for (let _ex = 5; _ex <= 6; _ex++) draw.clear(_es * _ex, _ey, _ez);
+            draw.point(_es * 4, _ey, _ez, 0x111014);
+          }
+          draw.point(_es * 5, _ey, 44, 0x111014);
+        }
+        for (let _ex = 5; _ex <= 6; _ex++) {
+          for (let _ez = 45; _ez <= 46; _ez++) {
+            draw.point(_es * _ex, 21, _ez, 0x7a5c2e, 'eyelid_skin');
+          }
+        }
+      }
+      // Orbital eyelid rim ('eyelid_skin') & piercing amber serpent eyes ('eye_cornea')
+      for (let z = 44; z <= 47; z++) {
+        for (let dx = 5; dx <= 6; dx++) {
+          draw.point(s * dx, 21, z, PAL.bronzeMid, 'eyelid_skin');
+          draw.point(s * dx, 18, z, PAL.bronzeMid, 'eyelid_skin');
+        }
+      }
+      for (let dx = 5; dx <= 6; dx++) {
+        draw.point(s * dx, 19, 45, PAL.eyeAmber, 'eye_cornea');
+        draw.point(s * dx, 19, 46, dx === 6 ? PAL.eyeSlit : PAL.eyeAmber, 'eye_cornea');
+        draw.point(s * dx, 20, 45, PAL.eyeAmber, 'eye_cornea');
+        draw.point(s * dx, 20, 46, PAL.eyeAmber, 'eye_cornea');
+      }
       // Heat-sensing loreal pit & nostril near snout
       draw.point(s * 3, 18, 50, PAL.obsidianBorder);
 
@@ -539,6 +642,8 @@ export const ASSET_ENTRY = Object.freeze({
   availableActions,
   motionProfile,
   motionFit,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   buildVisual,
   build,
   createInstance,

@@ -81,7 +81,57 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Crustacean Contact Fit & Action Contracts
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: "Compound",
+  nocturnalDilate: 0.15,
+  nightGlow: 0.1,
+  moodTint: "amber_chitin",
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.252, 0.28, 0.336]),
+      max: Object.freeze([-0.14, 0.392, 0.392]),
+    }),
+    center: Object.freeze([-0.196, 0.336, 0.364]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.028,
+    pupilShape: 'Compound',
+    irisHex: 0x2b2430,
+    eyelidHex: 0xc97b54,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.168, 0.28, 0.336]),
+      max: Object.freeze([0.28, 0.392, 0.392]),
+    }),
+    center: Object.freeze([0.224, 0.336, 0.364]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.028,
+    pupilShape: 'Compound',
+    irisHex: 0x2b2430,
+    eyelidHex: 0xc97b54,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const CRAB_MOTION_PROFILE = Object.freeze({
+  intelligenceTier: "Instinct",
+  attackStyle: "spider_fang_stab",
+  emergentActions: Object.freeze(["doze", "sleep", "flee_panic"]),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  anatomicalPreset: 'plantigrade',
+  bendSign: 1,
+
   archetype: 'crustacean_arachnid',
   idle: 'guard',
   strideHz: 1.56,
@@ -146,25 +196,25 @@ export const CRAB_MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'FL',
       chain: Object.freeze(['leg_1_L_upper', 'leg_1_L_lower']),
-      at: Object.freeze([-10 * VOXEL_SIZE_M, -18 * VOXEL_SIZE_M, 2 * VOXEL_SIZE_M]),
+      at: Object.freeze([-10 * VOXEL_SIZE_M, -20 * VOXEL_SIZE_M, 2 * VOXEL_SIZE_M]),
       ...FIT_FRAME,
     }),
     Object.freeze({
       id: 'FR',
       chain: Object.freeze(['leg_1_R_upper', 'leg_1_R_lower']),
-      at: Object.freeze([10 * VOXEL_SIZE_M, -18 * VOXEL_SIZE_M, 2 * VOXEL_SIZE_M]),
+      at: Object.freeze([10 * VOXEL_SIZE_M, -20 * VOXEL_SIZE_M, 2 * VOXEL_SIZE_M]),
       ...FIT_FRAME,
     }),
     Object.freeze({
       id: 'BL',
       chain: Object.freeze(['leg_4_L_upper', 'leg_4_L_lower']),
-      at: Object.freeze([-10 * VOXEL_SIZE_M, -18 * VOXEL_SIZE_M, -2 * VOXEL_SIZE_M]),
+      at: Object.freeze([-10 * VOXEL_SIZE_M, -20 * VOXEL_SIZE_M, -2 * VOXEL_SIZE_M]),
       ...FIT_FRAME,
     }),
     Object.freeze({
       id: 'BR',
       chain: Object.freeze(['leg_4_R_upper', 'leg_4_R_lower']),
-      at: Object.freeze([10 * VOXEL_SIZE_M, -18 * VOXEL_SIZE_M, -2 * VOXEL_SIZE_M]),
+      at: Object.freeze([10 * VOXEL_SIZE_M, -20 * VOXEL_SIZE_M, -2 * VOXEL_SIZE_M]),
       ...FIT_FRAME,
     }),
   ]),
@@ -294,6 +344,71 @@ export function buildVisual(ctx = {}) {
     },
   });
 
+    const _origBone = rigHandle.bone.bind(rigHandle);
+  rigHandle.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (boneName !== 'head' || typeof drawFn !== 'function') {
+      return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+    }
+    return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+      drawFn(g);
+      {
+        const lx0 = pivot[0] - origin[0];
+        const ly0 = pivot[1] - origin[1];
+        const lz0 = pivot[2] - origin[2];
+        const clearSem = (wx, wy, wz) => {
+          const gx = Math.round(wx - lx0);
+          const gy = Math.round(wy - ly0);
+          const gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+            g.clear(gx, gy, gz);
+          }
+        };
+        const stampSem = (wx, wy, wz, col, mat) => {
+          const gx = Math.round(wx - lx0);
+          const gy = Math.round(wy - ly0);
+          const gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+            g.set(gx, gy, gz, col, mat);
+          }
+        };
+        // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
+        // place layered eye_cornea + 1-voxel brow overhang & hard-edge eyelid_skin shutter (LOD0 & LOD1)
+        for (const s of [-1, 1]) {
+          const ex = s * 7;
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oy = 0; oy <= 1; oy++) {
+              for (let oz = 0; oz <= 1; oz++) {
+                clearSem(ex + s * ox, 33 + oy, 22 + oz);
+              }
+            }
+          }
+          for (let oy = 0; oy <= 1; oy++) {
+            for (let oz = -1; oz <= 1; oz++) {
+              stampSem(ex - s, 33 + oy, 22 + oz, 0x0e0f12, 1);
+            }
+          }
+          for (let ox = 0; ox <= 1; ox++) {
+            for (let oy = 0; oy <= 1; oy++) {
+              for (let oz = 0; oz <= 1; oz++) {
+                const isGlint = ox === 1 && oy === 1 && oz === 1;
+                stampSem(ex + s * ox, 33 + oy, 22 + oz, isGlint ? 0xfff2cc : 0x2b2430, 'eye_cornea');
+              }
+            }
+          }
+          for (let ox = -1; ox <= 2; ox++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              stampSem(ex + s * ox, 33 + 2, 22 + oz, 0xc97b54, 'eyelid_skin');
+            }
+          }
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              stampSem(ex + s * ox, 33 - 1, 22 + oz, 0xc97b54, 'eyelid_skin');
+            }
+          }
+        }
+      }
+    });
+  };
   const part = sculptor(rigHandle);
 
   // --------------------------------------------------------------------------
@@ -415,7 +530,8 @@ export function buildVisual(ctx = {}) {
     [evenLo(-10), evenLo(13), evenLo(6)],
     [10, 26, 30],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
+      // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+      rod([[-5, 21, 10, 4], [5, 21, 10, 4]], mouth.meta.gum);
       loft(CRAB_SECTIONS, jawHinge[2], 28, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -599,7 +715,15 @@ export function buildVisual(ctx = {}) {
  * 5. Asset Registry Entry & Polymorphic Archetype Exports
  * ========================================================================== */
 
+export const MOTION_PROFILE = CRAB_MOTION_PROFILE;
+export const motionProfile = CRAB_MOTION_PROFILE;
+export const MOTION_FIT = CRAB_MOTION_FIT;
+export const motionFit = CRAB_MOTION_FIT;
+
 export const ASSET_ENTRY = Object.freeze({
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  motionFit: MOTION_FIT,
   id: ASSET_ID,
   packId: PACK_ID,
   name: '锯螯礁巨蟹',

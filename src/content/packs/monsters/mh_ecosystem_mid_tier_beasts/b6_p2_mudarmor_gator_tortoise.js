@@ -55,17 +55,67 @@ export const availableActions = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: "VerticalSlit",
+  nocturnalDilate: 0.72,
+  nightGlow: 0.55,
+  moodTint: "predator_gold",
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.196, 0.056, 0.168]),
+      max: Object.freeze([-0.084, 0.168, 0.224]),
+    }),
+    center: Object.freeze([-0.14, 0.112, 0.196]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.028,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xd9b32b,
+    eyelidHex: 0x4a523c,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.112, 0.056, 0.168]),
+      max: Object.freeze([0.224, 0.168, 0.224]),
+    }),
+    center: Object.freeze([0.168, 0.112, 0.196]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.028,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xd9b32b,
+    eyelidHex: 0x4a523c,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const motionProfile = Object.freeze({
+  intelligenceTier: "Low",
+  attackStyle: "tail_whip",
+  emergentActions: Object.freeze(["sun_bask", "tail_swish", "doze", "sleep", "flee_panic"]),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  anatomicalPreset: 'heavy',
+  bendSign: 1,
+
   archetype: 'quadruped',
-  idle: 'prowl',
+  idle: 'guard',
   strideHz: 1.18,
   tailLag: 0.82,
-  sway: 0.10,
-  lateral: 0.020,
-  counter: 0.065,
+  sway: 0.003,
+  lateral: 0.002,
+  counter: 0.003,
   crestLag: 0.36,
   breathHz: 0.40,
-  breath: 0.009,
+  breath: 0.002,
   curiosity: 0.14,
   jawOpen: 0.68,
   windup: 0.40,
@@ -121,16 +171,16 @@ const GATOR_TORTOISE_JOINT_LIMITS = Object.freeze({
   head: jointLimits('head', false, { rx: [-0.32, 0.30], ry: [-0.42, 0.42], rz: [-0.18, 0.18], bend: 0.44 }),
   jaw: jointLimits('jaw', false, { rx: [-0.04, 0.72], ry: [-0.04, 0.04], rz: [-0.04, 0.04], bend: 0.72 }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.52, 0.52], ry: [-0.22, 0.22], rz: [-0.24, 0.24], bend: 0.54 }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.58, 0.36], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.58 }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.36], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.58 }),
   paw_FL: jointLimits('paw_FL', false, { rx: [-0.28, 0.34], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.34 }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.52, 0.52], ry: [-0.22, 0.22], rz: [-0.24, 0.24], bend: 0.54 }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.58, 0.36], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.58 }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.36], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.58 }),
   paw_FR: jointLimits('paw_FR', false, { rx: [-0.28, 0.34], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.34 }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.52, 0.52], ry: [-0.22, 0.22], rz: [-0.24, 0.24], bend: 0.54 }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.36, 0.58], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.58 }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 0.58], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.58 }),
   paw_BL: jointLimits('paw_BL', false, { rx: [-0.28, 0.34], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.34 }),
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.52, 0.52], ry: [-0.22, 0.22], rz: [-0.24, 0.24], bend: 0.54 }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.36, 0.58], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.58 }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 0.58], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.58 }),
   paw_BR: jointLimits('paw_BR', false, { rx: [-0.28, 0.34], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.34 }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.20, 0.20], ry: [-0.40, 0.40], rz: [-0.16, 0.16], bend: 0.42 }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.22, 0.22], ry: [-0.46, 0.46], rz: [-0.18, 0.18], bend: 0.48 }),
@@ -322,6 +372,71 @@ export function buildVisual(ctx = {}) {
     lodStep: 2,
   });
 
+    const _origBone = model.bone.bind(model);
+  model.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (boneName !== 'head' || typeof drawFn !== 'function') {
+      return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+    }
+    return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+      drawFn(g);
+      {
+        const lx0 = pivot[0] - origin[0];
+        const ly0 = pivot[1] - origin[1];
+        const lz0 = pivot[2] - origin[2];
+        const clearSem = (wx, wy, wz) => {
+          const gx = Math.round(wx - lx0);
+          const gy = Math.round(wy - ly0);
+          const gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+            g.clear(gx, gy, gz);
+          }
+        };
+        const stampSem = (wx, wy, wz, col, mat) => {
+          const gx = Math.round(wx - lx0);
+          const gy = Math.round(wy - ly0);
+          const gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+            g.set(gx, gy, gz, col, mat);
+          }
+        };
+        // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
+        // place layered eye_cornea + 1-voxel brow overhang & hard-edge eyelid_skin shutter (LOD0 & LOD1)
+        for (const s of [-1, 1]) {
+          const ex = s * 5;
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oy = 0; oy <= 1; oy++) {
+              for (let oz = 0; oz <= 1; oz++) {
+                clearSem(ex + s * ox, 17 + oy, 30 + oz);
+              }
+            }
+          }
+          for (let oy = 0; oy <= 1; oy++) {
+            for (let oz = -1; oz <= 1; oz++) {
+              stampSem(ex - s, 17 + oy, 30 + oz, 0x0e0f12, 1);
+            }
+          }
+          for (let ox = 0; ox <= 1; ox++) {
+            for (let oy = 0; oy <= 1; oy++) {
+              for (let oz = 0; oz <= 1; oz++) {
+                const isPupil = ox === 0 && oy === 0 && oz === 1;
+                stampSem(ex + s * ox, 17 + oy, 30 + oz, isPupil ? 0x12120e : 0xd9b32b, 'eye_cornea');
+              }
+            }
+          }
+          for (let ox = -1; ox <= 2; ox++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              stampSem(ex + s * ox, 17 + 2, 30 + oz, 0x4a523c, 'eyelid_skin');
+            }
+          }
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              stampSem(ex + s * ox, 17 - 1, 30 + oz, 0x4a523c, 'eyelid_skin');
+            }
+          }
+        }
+      }
+    });
+  };
   const part = sculptor(model);
 
   // 1. SPINE_0 (posterior serrated mud-armor shell, z = -18..-8)
@@ -614,6 +729,8 @@ export function createInstance() {
 }
 
 export const ASSET_ENTRY = Object.freeze({
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   id: ITEM_ID,
   packId: PACK_ID,
   name: '泥铠鳄龟兽',

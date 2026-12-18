@@ -63,6 +63,49 @@ const ORAL_TONGUE = 0xc96c6e;
  * 2. Charging Ungulate Motion Profile, 4-Hoof Fit & Action Repertoire
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: 0.35,
+  nightGlow: 0.12,
+  moodTint: 'warm_amber',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.168, 0, 0.105]),
+      max: Object.freeze([-0.126, 0.084, 0.231]),
+    }),
+    center: Object.freeze([-0.147, 0.021, 0.189]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.021,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0xe85a1c,
+    eyelidHex: 0x222026,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.147, 0, 0.105]),
+      max: Object.freeze([0.189, 0.084, 0.231]),
+    }),
+    center: Object.freeze([0.168, 0.021, 0.189]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.021,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0xe85a1c,
+    eyelidHex: 0x222026,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'forage',
@@ -78,6 +121,13 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.26,
   strike: 0.12,
   recovery: 0.3,
+  intelligenceTier: 'Low',
+  attackStyle: 'tusk_gore',
+  emergentActions: Object.freeze(['snout_root_soil', 'dust_bathe', 'hoof_paw_ground', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'ungulate',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -332,7 +382,44 @@ export function build(ctx = {}) {
     },
   });
 
-  const add = sculptor(builder);
+
+function sculptorWithEyeMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, fn) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, fn);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => {
+        if (mat === 'eye_cornea' || mat === 'eyelid_skin') {
+          g.clear(x - a, y - b, z - c);
+          g.set(x - a, y - b, z - c, 0x161414, 1);
+        }
+        g.set(x - a, y - b, z - c, color, mat);
+      };
+      // Same rasterization as AnatomyLoft.sculptor, so the head keeps its canonical silhouette and shading.
+      const rod = (nodes, color) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      fn({ point, loft, rod });
+    });
+  };
+}
+
+  const add = sculptorWithEyeMat(builder);
 
   // 1. Pelvis: Compact Muscular Rear Haunches with Obsidian Plates
   add('pelvis', 'root', [0, 27, -15], [-14, 15, -30], [14, 42, -1], ({ point, loft }) => {
@@ -382,11 +469,18 @@ export function build(ctx = {}) {
     // Fiery molten eyes tucked beneath obsidian brow plates
     for (const sx of [-1, 1]) {
       for (let z = 36; z <= 41; z += 1) {
-        point(sx * 7, 31, z, OBSIDIAN_SHEEN(sx * 7, 31, z));
+        point(sx * 7, 31, z, OBSIDIAN_SHEEN(sx * 7, 31, z), 'eyelid_skin');
+        point(sx * 8, 31, z, OBSIDIAN_SHEEN(sx * 8, 31, z), 'eyelid_skin');
+        point(sx * 7, 30, z, OBSIDIAN_SHEEN(sx * 7, 30, z), 'eyelid_skin');
+        point(sx * 8, 30, z, OBSIDIAN_SHEEN(sx * 8, 30, z), 'eyelid_skin');
       }
-      point(sx * 7, 29, 39, EYE_FIERY);
-      point(sx * 7, 28, 39, EYE_FIERY);
-      point(sx * 7, 29, 40, EYE_PUPIL);
+      for (let dx = 7; dx <= 8; dx += 1) {
+        for (let dy = 28; dy <= 29; dy += 1) {
+          for (let dz = 39; dz <= 40; dz += 1) {
+            point(sx * dx, dy, dz, (dy === 29 && dz === 40) ? EYE_PUPIL : EYE_FIERY, 'eye_cornea');
+          }
+        }
+      }
 
       // Sweeping heavy upward-curved obsidian tusks emerging from cheek sides
       fillTaperedTube(point, sx * 5, 22, 43, sx * 10, 25, 47, 2.3, 1.8, (x, y, z) =>
@@ -400,7 +494,8 @@ export function build(ctx = {}) {
 
   // 5. Jaw: Heavy Articulated Lower Boar Mandible
   add('jaw', 'head', [0, 22, 36], [-6, 17, 35], [6, 24, 48], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    rod([[-2.134, 22.4, 36, 3.25], [2.134, 22.4, 36, 3.25]], mouth.meta.gum);
     loft(BODY_PROFILE, 36, 47, mouth.lower);
     mouth.dentition({ point }, false);
   });
@@ -593,7 +688,9 @@ export const ASSET_ENTRY = Object.freeze({
   budget: BUDGET,
   iconRecipe: ICON_RECIPE,
   creatureMeta: CREATURE_META,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
+  eyeProfile: EYE_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   createInstance,

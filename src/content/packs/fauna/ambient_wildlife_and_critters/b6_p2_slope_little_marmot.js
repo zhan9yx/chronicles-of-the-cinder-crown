@@ -75,8 +75,66 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Plantigrade Contact Fit & Action Contracts
  * ========================================================================== */
 
+function createEyeSculptor(r) {
+  let eyeG = null;
+  let eyeLo = null;
+  const origBone = r.bone.bind(r);
+  const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
+    if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
+    return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+      const prevG = eyeG;
+      const prevLo = eyeLo;
+      if (name === 'head') {
+        eyeG = g;
+        eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
+      }
+      fn(g);
+      eyeG = prevG;
+      eyeLo = prevLo;
+    });
+  };
+  const part = sculptor({ bone });
+  const eyeSet = (x, y, z, color, mat) => {
+    if (!eyeG || !eyeLo) return;
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    const lx = xi - eyeLo[0];
+    const ly = yi - eyeLo[1];
+    const lz = zi - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      const c = typeof color === 'function' ? color(xi, yi, zi) : color;
+      if (c != null) eyeG.set(lx, ly, lz, c, mat);
+    }
+  };
+  const eyeBox = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+    const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+    for (let z = za; z <= zb; z++) {
+      for (let y = ya; y <= yb; y++) {
+        for (let x = xa; x <= xb; x++) {
+          const c = typeof colorOrFn === 'function' ? colorOrFn(x, y, z) : colorOrFn;
+          if (c != null) eyeSet(x, y, z, c, mat);
+        }
+      }
+    }
+  };
+  return { part, eyeSet, eyeBox };
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+});
+export const eyeProfile = EYE_PROFILE;
+
 export const MARMOT_MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'plantigrade',
+  bendSign: -1,
   idle: 'guard',
   strideHz: 1.72,
   sway: 0.06,
@@ -90,6 +148,10 @@ export const MARMOT_MOTION_PROFILE = Object.freeze({
   windup: 0.22,
   strike: 0.16,
   recovery: 0.3,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: 'Low',
+  attackStyle: 'nimble_stab',
+  emergentActions: Object.freeze(['paw_lick_groom', 'dust_bathe', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
 });
 
 export const MARMOT_AVAILABLE_ACTIONS = Object.freeze([
@@ -113,6 +175,10 @@ export const MARMOT_JOINT_LIMITS = Object.freeze({
   ear_L: jointLimits('ear_L', false, { rx: [-0.25, 0.25], ry: [-0.22, 0.22], rz: [-0.25, 0.25] }),
   ear_R: jointLimits('ear_R', false, { rx: [-0.25, 0.25], ry: [-0.22, 0.22], rz: [-0.25, 0.25] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.42, 0.45], ry: [-0.36, 0.36], rz: [-0.2, 0.2] }),
+  leg_FL_lower: Object.freeze({ rx: Object.freeze([-1.25, 0]), ry: Object.freeze([-0.16, 0.16]), rz: Object.freeze([-0.16, 0.16]) }),
+  leg_FR_lower: Object.freeze({ rx: Object.freeze([-1.25, 0]), ry: Object.freeze([-0.16, 0.16]), rz: Object.freeze([-0.16, 0.16]) }),
+  leg_BL_lower: Object.freeze({ rx: Object.freeze([-1.25, 0]), ry: Object.freeze([-0.16, 0.16]), rz: Object.freeze([-0.16, 0.16]) }),
+  leg_BR_lower: Object.freeze({ rx: Object.freeze([-1.25, 0]), ry: Object.freeze([-0.16, 0.16]), rz: Object.freeze([-0.16, 0.16]) }),
 });
 
 // Stout chubby alpine marmot axial profile [z, centreY, rx, ry] from short stubby bushy tail (-26) to blunt rounded rodent muzzle (+29)
@@ -323,7 +389,7 @@ export function buildVisual(ctx = {}) {
     },
   });
 
-  const rawPart = sculptor(rigHandle);
+  const { part: rawPart, eyeBox } = createEyeSculptor(rigHandle);
   const part = (name, parent, pivot, lo, hi, drawFn) =>
     rawPart(name, parent, pivot, lo, hi, ({ point, rod, loft }) => {
       const [ox, oy, oz] = lo;
@@ -425,12 +491,13 @@ export function buildVisual(ctx = {}) {
       point(-1, 21, 28, PAL.incisorIvory);
       point(1, 21, 28, PAL.incisorIvory);
 
-      // Glossy dark alpine marmot eyes with bright specular glint
+      // Glossy dark alpine marmot eyes (`eye_cornea`) with orbital lids (`eyelid_skin`)
       for (const s of [-1, 1]) {
-        point(s * 6, 25, 22, PAL.eyeDark);
-        point(s * 6, 26, 22, PAL.eyeGlint);
-        point(s * 6, 25, 23, PAL.eyeDark);
-        point(s * 5, 25, 23, PAL.eyeDark);
+        eyeBox(s * 5, 27, 21, s * 6, 28, 24, PAL.coatTawny, 'eyelid_skin');
+        eyeBox(s * 5, 24, 21, s * 6, 24, 24, PAL.cheekBuff, 'eyelid_skin');
+        eyeBox(s * 5, 25, 22, s * 6, 26, 23, (x, y, z) => (
+          Math.abs(x) === 6 && y === 26 && z === 22 ? PAL.eyeGlint : PAL.eyeDark
+        ), 'eye_cornea');
       }
     }
   );
@@ -613,6 +680,40 @@ export function createInstance() {
   });
 }
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.054, 0.009, 0.045]),
+      max: Object.freeze([-0.036, 0.054, 0.081]),
+    }),
+    center: Object.freeze([-0.045, 0.027, 0.063]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.009,
+    pupilShape: 'Round',
+    irisHex: 0x221a14,
+    eyelidHex: 0x8e7254,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.045, 0.009, 0.045]),
+      max: Object.freeze([0.063, 0.054, 0.081]),
+    }),
+    center: Object.freeze([0.054, 0.027, 0.063]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.009,
+    pupilShape: 'Round',
+    irisHex: 0x221a14,
+    eyelidHex: 0x8e7254,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   id: ASSET_ID,
@@ -647,6 +748,7 @@ export const ASSET_ENTRY = Object.freeze({
   availableActions: MARMOT_AVAILABLE_ACTIONS,
   createInstance,
   buildVisual,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

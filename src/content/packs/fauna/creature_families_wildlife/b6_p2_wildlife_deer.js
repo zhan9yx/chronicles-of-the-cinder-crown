@@ -120,6 +120,48 @@ function shadeDeerHead(x, y, z) {
   return n > 0.45 ? PAL.coatLight : PAL.coatMid;
 }
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: true,
+  nightGlow: 0.22,
+  moodTint: Object.freeze([0.34, 0.22, 0.14]),
+});
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.108, 0.054, 0.108]),
+      max: Object.freeze([-0.09, 0.108, 0.144]),
+    }),
+    center: Object.freeze([-0.099, 0.072, 0.126]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.018,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x4b311e,
+    eyelidHex: 0x6b4b32,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.108, 0.054, 0.108]),
+      max: Object.freeze([0.126, 0.108, 0.144]),
+    }),
+    center: Object.freeze([0.117, 0.072, 0.126]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.018,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x4b311e,
+    eyelidHex: 0x6b4b32,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+export const intelligenceTier = 'Low';
+export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+
 export const DEER_MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'graze',
@@ -132,9 +174,16 @@ export const DEER_MOTION_PROFILE = Object.freeze({
   breathHz: 0.48,
   breath: 0.008,
   curiosity: 0.28,
-  windup: 0.28,
-  strike: 0.14,
-  recovery: 0.32,
+  anatomicalPreset: 'ungulate',
+  bendSign: -1,
+  attackStyle: 'antler_gore',
+  intelligenceTier: 'Low',
+  windup: 0.36,
+  strike: 0.18,
+  recovery: 0.42,
+  eyeProfile,
+  eyeSockets: EYE_SOCKETS,
+  emergentActions,
 });
 
 export const DEER_AVAILABLE_ACTIONS = Object.freeze([
@@ -180,15 +229,6 @@ const FIT_FRAME = Object.freeze({
   forward: Object.freeze([0, 0, 1]),
 });
 
-
-export const eyeProfile = Object.freeze({
-  pupilShape: 'HorizontalRect',
-  nocturnalDilate: true,
-  nightGlow: 0.22,
-  moodTint: Object.freeze([0.34, 0.22, 0.14]),
-});
-export const intelligenceTier = 'Low';
-export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
 
 export const DEER_MOTION_FIT = Object.freeze({
   version: 1,
@@ -246,10 +286,50 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
   }
 }
 
+
+/* Option B in-place recessed eye socket sculptor (LOD0 + LOD1 resilient) */
+function carveOptionBEyeSocket(draw, cfg) {
+  const { s, ex, ey, ez, irisHex, pupilHex, glintHex, eyelidHex } = cfg;
+  const backHex = 0x161214;
+  const xOuter = s * ex;
+  const xInner = s * Math.max(1, ex - 1);
+  const xBack = s * Math.max(0, ex - 2);
+  // 1. Clear outer eye recess 1 voxel inward
+  if (typeof draw.clear === 'function') {
+    for (let dy = 0; dy <= 1; dy += 1) {
+      for (let dz = -1; dz <= 1; dz += 1) {
+        draw.clear(xOuter, ey + dy, ez + dz);
+      }
+    }
+  }
+  // 2. Solid dark socket backing behind cornea
+  for (let dy = -1; dy <= 2; dy += 1) {
+    for (let dz = -1; dz <= 1; dz += 1) {
+      draw.point(xBack, ey + dy, ez + dz, backHex);
+    }
+  }
+  // 3. Layered eye_cornea (ID 30) 2x2x3 block for crisp LOD0 & LOD1 survival
+  for (let dy = 0; dy <= 1; dy += 1) {
+    for (let dz = -1; dz <= 1; dz += 1) {
+      const col = (dy === 1 && dz === 1) ? glintHex : (dy === 0 && dz === 0) ? pupilHex : irisHex;
+      draw.point(xInner, ey + dy, ez + dz, col, 'eye_cornea');
+      draw.point(xOuter, ey + dy, ez + dz, col, 'eye_cornea');
+    }
+  }
+  // 4. Sculpted brow overhang + lower shutter rim (eyelid_skin ID 31, 2x2+ for LOD1 survival)
+  for (let dz = -1; dz <= 1; dz += 1) {
+    draw.point(xOuter, ey + 2, ez + dz, eyelidHex, 'eyelid_skin');
+    draw.point(xInner, ey + 2, ez + dz, eyelidHex, 'eyelid_skin');
+    draw.point(xOuter, ey - 1, ez + dz, eyelidHex, 'eyelid_skin');
+    draw.point(xInner, ey - 1, ez + dz, eyelidHex, 'eyelid_skin');
+  }
+}
+
 function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
   const dims = lo.map((n, i) => hi[i] - n + 1);
   model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
     const [a, b, c] = lo;
+    const clear = (x, y, z) => g.clear(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c);
     const point = (x, y, z, color, matKey) => g.set(x - a, y - b, z - c, color, matKey);
     const rod = (nodes, color) =>
       g.sculptTaperedSpine(nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })), { color, stepsPerSeg: 44 });
@@ -265,7 +345,7 @@ function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
         }
       }
     }
-    drawFn({ point, rod, loft });
+    drawFn({ point, clear, rod, loft });
   });
 }
 
@@ -426,7 +506,8 @@ export function buildVisual(ctx = {}) {
     [evenLo(-9), evenLo(54), evenLo(21)],
     [9, 67, 45],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
+      // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+      rod([[-1.345, 62, 26, 3.5], [1.345, 62, 26, 3.5]], mouth.meta.gum);
       loft(DEER_SECTIONS, jawHinge[2], 43, (x, y, z, v, u, depth) => {
         const c = mouth.lower(x, y, z, v, u, depth);
         if (c === PAL.gum) {
@@ -676,3 +757,5 @@ export const ASSET_ENTRY = Object.freeze({
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 
 export default ASSET_ENTRY;
+
+export const MOTION_PROFILE = DEER_MOTION_PROFILE;

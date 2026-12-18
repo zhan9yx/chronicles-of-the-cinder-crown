@@ -62,7 +62,55 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: 0.75,
+  nightGlow: 0.42,
+  moodTint: 'glacial_jade',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.085, 0.017, 0.136]),
+      max: Object.freeze([-0.034, 0.085, 0.187]),
+    }),
+    center: Object.freeze([-0.0595, 0.051, 0.153]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.017,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0x70b8a8,
+    eyelidHex: 0x2a2d33,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.051, 0.017, 0.136]),
+      max: Object.freeze([0.102, 0.085, 0.187]),
+    }),
+    center: Object.freeze([0.0765, 0.051, 0.153]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.017,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0x70b8a8,
+    eyelidHex: 0x2a2d33,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'canid',
+  bendSign: -1,
+  attackStyle: 'feline_pounce_rake',
+  intelligenceTier: 'Medium',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'sleep', 'groom_paw', 'flee_panic']),
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 1.56,
@@ -403,6 +451,7 @@ export function buildSnowLeopardBaseRig(id = ASSET_ID, ctx = {}) {
     oral: ORAL_META,
     limits: LEOPARD_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
+  eyeSockets: EYE_SOCKETS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
@@ -539,19 +588,25 @@ export function buildSnowLeopardBaseRig(id = ASSET_ID, ctx = {}) {
       paintBox(point, sx, 34, 36, sx, 35, 37, ORAL_META.teeth);
     }
 
-    // Piercing snow-leopard eyes with semantic eye_cornea & eyelid_skin separation (L = -X, R = +X)
+    // Option B recessed snow-leopard eyes: dark backing, 1-voxel brow overhang,
+    // 2-voxel-tall layered eye_cornea (for LOD1 survival), and hard-edge eyelid_skin rim (L = -X, R = +X)
     for (const side of [-1, 1]) {
       for (let ax = 3; ax <= 5; ax += 1) {
         const x = side * ax;
-        for (let y = 39; y <= 41; y += 1) {
-          for (let z = 33; z <= 34; z += 1) {
-            if (y === 40) {
-              const col = ax === 4 ? PAL.pupilDark : eyeHex;
-              point(x, y, z, col, 'eye_cornea');
-            } else {
-              point(x, y, z, ringDark(x, y, z), 'eyelid_skin');
-            }
-          }
+        // Solid dark socket backing behind eyeball
+        point(x, 40, 32, 0x1b1e24);
+        point(x, 41, 32, 0x1b1e24);
+        // 1-voxel brow overhang above socket + lower eyelid rim
+        for (let z = 33; z <= 35; z += 1) {
+          point(x, 42, z, ringDark(x, 42, z), 'eyelid_skin');
+        }
+        for (let z = 33; z <= 34; z += 1) {
+          point(x, 39, z, ringDark(x, 39, z), 'eyelid_skin');
+          // Layered eye_cornea (2v tall x 3v wide x 2v deep for LOD1 survival)
+          const col40 = ax === 4 ? PAL.pupilDark : eyeHex;
+          const col41 = ax === 4 ? PAL.pupilDark : (ax === 3 && z === 34 ? 0xf6fbfa : eyeHex);
+          point(x, 40, z, col40, 'eye_cornea');
+          point(x, 41, z, col41, 'eye_cornea');
         }
       }
     }
@@ -881,6 +936,7 @@ export const ASSET_ENTRY = Object.freeze({
     nightGlow: 0.48,
     moodTint: 'glacial_green',
   }),
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier: 'Low',
   emergentPrimitives: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
   creatureMeta: Object.freeze({

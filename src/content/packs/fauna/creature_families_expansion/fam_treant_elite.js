@@ -117,16 +117,56 @@ export const AVAILABLE_ACTIONS = Object.freeze([
 ]);
 
 export const EYE_PROFILE = Object.freeze({
-  pupilShape: 'Round',
-  nocturnalDilate: 0.25,
-  nightGlow: 0.3,
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: 0.35,
+  nightGlow: 0.78,
   moodTint: 'moss_amber',
 });
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.144, 0, 0.192]),
+      max: Object.freeze([-0.072, 0.144, 0.264]),
+    }),
+    center: Object.freeze([-0.108, 0.06, 0.216]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.024,
+    pupilShape: 'GlowingCore',
+    irisHex: 0xfbbf24,
+    eyelidHex: 0x33251b,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.096, 0, 0.192]),
+      max: Object.freeze([0.168, 0.144, 0.264]),
+    }),
+    center: Object.freeze([0.132, 0.06, 0.216]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.024,
+    pupilShape: 'GlowingCore',
+    irisHex: 0xfbbf24,
+    eyelidHex: 0x33251b,
+    nocturnal: true,
+  }),
+]);
 export const INTELLIGENCE_TIER = 'Medium';
 export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']);
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  attackStyle: 'club_overhead',
+  intelligenceTier: INTELLIGENCE_TIER,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  eyeSockets: EYE_SOCKETS,
+  emergentActions: EMERGENT_PRIMITIVES,
   idle: 'guard',
   strideHz: 1.4,
   sway: 0.056,
@@ -135,11 +175,11 @@ export const MOTION_PROFILE = Object.freeze({
   tailLag: 0.42,
   crestLag: 0.28,
   breathHz: 0.36,
-  breath: 0.014,
+  breath: 0,
   curiosity: 0.14,
-  windup: 0.44,
-  strike: 0.2,
-  recovery: 0.5,
+  windup: 0.48,
+  strike: 0.24,
+  recovery: 0.56,
   availableActions: AVAILABLE_ACTIONS,
 });
 
@@ -196,10 +236,10 @@ export const JOINT_LIMITS = Object.freeze({
   arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.45, 0.92], ry: [-0.4, 0.4], rz: [-0.3, 0.52] }),
   arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.28, 0.24], ry: [-0.28, 0.28], rz: [-0.2, 0.2] }),
   leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.76, 0.68], ry: [-0.2, 0.2], rz: [-0.18, 0.18] }),
-  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.16, 0.9], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.9], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_L_foot: jointLimits('leg_L_foot', false, { rx: [-0.42, 0.42], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
   leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.76, 0.68], ry: [-0.2, 0.2], rz: [-0.18, 0.18] }),
-  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.16, 0.9], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 0.9], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_R_foot: jointLimits('leg_R_foot', false, { rx: [-0.42, 0.42], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
 });
 
@@ -211,14 +251,14 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'L',
       chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'leg_L_foot']),
-      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -5 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'R',
       chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'leg_R_foot']),
-      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -5 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
@@ -524,16 +564,24 @@ function buildTreantEliteRig(id = ASSET_ID, ctx = {}) {
     point(-1, 79, 12, PAL.runeTeal, 'emissive_rune');
     point(1, 79, 12, PAL.runeTeal, 'emissive_rune');
 
-    // Turn 24 ocular semantic separation: bark orbital rim ('eyelid_skin') & glowing amber eyes ('eye_cornea')
+    // Option B in-place recessed bark eye sockets: clear old region, dark backing, 2-tall brow shutter & recessed glowing amber cornea
     for (const s of [-1, 1]) {
       const ex = s * 5;
-      fillBox(point, ex - 1, 74, 9, ex + 1, 74, 11, (x, y, z) => paintBarkDeep(x, y, z), 'eyelid_skin');
-      fillBox(point, ex - 1, 78, 9, ex + 1, 78, 11, (x, y, z) => paintBarkDeep(x, y, z), 'eyelid_skin');
-      point(ex + s * 2, 76, 10, paintBarkDeep(ex + s * 2, 76, 10), 'eyelid_skin');
-      fillBox(point, ex - 1, 75, 9, ex + 1, 77, 11, (x, y, z) => [
+      for (let x = ex - 1; x <= ex + 1; x += 1) {
+        for (let y = 74; y <= 79; y += 1) {
+          for (let z = 9; z <= 12; z += 1) clear(x, y, z);
+        }
+      }
+      // Dark bark socket backing wall (z = 9)
+      fillBox(point, ex - 1, 74, 9, ex + 1, 78, 9, (x, y, z) => [paintBarkDeep(x, y, z), 1]);
+      // Recessed glowing amber core cornea (z = 10..11, y = 75..77)
+      fillBox(point, ex - 1, 75, 10, ex + 1, 77, 11, (x, y, z) => [
         z === 11 && x === ex && y === 76 ? PAL.eyeWhite : PAL.eyeAmber,
         'eye_cornea',
-      ], 'eye_cornea');
+      ]);
+      // Lower bark rim (y = 74) & 2-voxel overhanging upper brow shutter (y = 78..79, z = 10..12)
+      fillBox(point, ex - 1, 74, 10, ex + 1, 74, 11, (x, y, z) => [paintBarkDeep(x, y, z), 'eyelid_skin']);
+      fillBox(point, ex - 1, 78, 10, ex + 1, 79, 12, (x, y, z) => [paintBarkDeep(x, y, z), 'eyelid_skin']);
     }
 
     // STAG-ANTLER ANCIENT BRANCH CANOPY CROWN (sweeping twin boughs + lush emerald/autumn foliage)
@@ -809,6 +857,7 @@ export const ASSET_ENTRY = Object.freeze({
   colliders: COLLIDERS,
   tags: Object.freeze(['creature', 'fauna', 'treant', 'elite', 'biped', 'deep_forest', 'grove']),
   eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier: INTELLIGENCE_TIER,
   emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureMeta: Object.freeze({

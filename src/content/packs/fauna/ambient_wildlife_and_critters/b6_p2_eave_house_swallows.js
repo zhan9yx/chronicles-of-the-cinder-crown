@@ -30,6 +30,40 @@ export const ITEM_ID = 'c10_amb_eave_house_swallows';
 export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
 export const VOXEL_SIZE_M = 0.006;
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.3, nightGlow: 0.15, moodTint: 'natural_amber' });
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.024, 0, 0.006]),
+      max: Object.freeze([-0.012, 0.024, 0.03]),
+    }),
+    center: Object.freeze([-0.018, 0.012, 0.018]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.006,
+    pupilShape: 'Round',
+    irisHex: 0x181b22,
+    eyelidHex: 0x26324d,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.018, 0, 0.006]),
+      max: Object.freeze([0.03, 0.024, 0.03]),
+    }),
+    center: Object.freeze([0.024, 0.012, 0.018]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.006,
+    pupilShape: 'Round',
+    irisHex: 0x181b22,
+    eyelidHex: 0x26324d,
+    nocturnal: false,
+  }),
+]);
+
 export const motionProfile = Object.freeze({
   archetype: 'avian_winged',
   idle: 'perch',
@@ -47,6 +81,14 @@ export const motionProfile = Object.freeze({
   windup: 0.20,
   strike: 0.20,
   recovery: 0.34,
+  intelligenceTier: 'Low',
+  attackStyle: 'beak_peck_spur',
+  emergentActions: Object.freeze(['preen', 'dust_bathe', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'spread',
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const availableActions = Object.freeze([
@@ -74,7 +116,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 // Tiny perched passerine foot pivots sit at y = 3 voxels (0.018m); toes rest flat at y = 0.
 export const motionFit = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -275,12 +317,14 @@ const SWALLOW_JOINT_LIMITS = Object.freeze({
   tail_0: jointLimits('tail_0', false, { rx: [-0.48, 0.48], ry: [-0.35, 0.35], rz: [-0.22, 0.22], bend: 0.48 }),
   wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.32, 0.32], ry: [-0.14, 0.14], rz: [-0.18, 0.58] }),
   wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.32, 0.32], ry: [-0.14, 0.14], rz: [-0.58, 0.18] }),
-  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.24, 0.24], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.24, 0.24], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.28, 0.28], ry: [-0.22, 0.22], rz: [-0.85, 1.15] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.28, 0.28], ry: [-0.22, 0.22], rz: [-1.15, 0.85] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.24, 0.24], ry: [-0.20, 0.20], rz: [-0.85, 1.15] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.24, 0.24], ry: [-0.20, 0.20], rz: [-1.15, 0.85] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.22, 0.22], ry: [-0.18, 0.18], rz: [-0.85, 1.15] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.22, 0.22], ry: [-0.18, 0.18], rz: [-1.15, 0.85] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-1.05, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-1.05, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
 });
 
 export function buildVisual(ctx = {}) {
@@ -310,6 +354,28 @@ export function buildVisual(ctx = {}) {
     },
   });
   const part = sculptor(model);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    model.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      const clearMat = (x, y, z) => {
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.clear(ix, iy, iz);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat, clearMat));
+    });
 
   // 1. Sleek Tapered Rear / Pelvis
   part('pelvis', 'root', [0, 14, -5], [-8, 8, -15], [8, 21, 3], (draw) => {
@@ -360,7 +426,7 @@ export function buildVisual(ctx = {}) {
 
   // 5. Glossy Indigo Swallow Head + Chestnut Forehead/Throat + Crisp Short Pointed Black Beak
   const headPlug = loftSocketPlug(headProfile, 10, -1, 0.40, 2);
-  part('head', 'neck_0', [0, 19, 10], [-5, 15, 4], [5, 25, 22], (draw) => {
+  partEye('head', 'neck_0', [0, 19, 10], [-5, 15, 4], [5, 25, 22], (draw, setMat, clearMat) => {
     draw.loft(headProfile, 8, 15, shadeSwallowHead);
     headPlug.draw(draw.loft, PALETTE.indigoDeep);
     // Clean short pointed jet-black insect-catching upper swallow beak (no pink snout)
@@ -374,9 +440,21 @@ export function buildVisual(ctx = {}) {
       }
     }
     for (const s of [-1, 1]) {
-      draw.point(s * 4, 20, 12, PALETTE.eyeDark);
-      draw.point(s * 4, 20, 13, PALETTE.eyeDark);
-      draw.point(s * 4, 21, 12, PALETTE.eyeGlint);
+      for (let x = Math.min(s * 3, s * 4); x <= Math.max(s * 3, s * 4); x++) {
+        for (let y = 19; y <= 22; y++) {
+          for (let z = 11; z <= 14; z++) {
+            clearMat(x, y, z);
+            setMat(x, y, z, 0x161414, 1);
+            const isCore = y >= 20 && y <= 21 && z >= 12 && z <= 13;
+            if (isCore) {
+              const col = (y === 21 && z === 12 && Math.abs(x) === 4) ? PALETTE.eyeGlint : PALETTE.eyeDark;
+              setMat(x, y, z, col, 'eye_cornea');
+            } else if (y === 22 || y === 19 || z === 11 || z === 14) {
+              setMat(x, y, z, PALETTE.indigoDeep, 'eyelid_skin');
+            }
+          }
+        }
+      }
     }
   });
 
@@ -511,6 +589,8 @@ export const ASSET_ENTRY = Object.freeze({
   pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
   bounds: DEFAULT_BOUNDS,
   colliders: Object.freeze([DEFAULT_COLLIDER]),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile,
   motionFit,
   availableActions,

@@ -60,6 +60,49 @@ export const availableActions = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: 0.72,
+  nightGlow: 0.55,
+  moodTint: 'predator_gold',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.216, -0.036, 0.18]),
+      max: Object.freeze([-0.144, 0.144, 0.324]),
+    }),
+    center: Object.freeze([-0.18, 0.036, 0.252]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.036,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xf09c1a,
+    eyelidHex: 0x381c1a,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.18, -0.036, 0.18]),
+      max: Object.freeze([0.252, 0.144, 0.324]),
+    }),
+    center: Object.freeze([0.216, 0.036, 0.252]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.036,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xf09c1a,
+    eyelidHex: 0x381c1a,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+
 export const motionProfile = Object.freeze({
   archetype: 'avian_winged',
   idle: 'prowl',
@@ -79,6 +122,14 @@ export const motionProfile = Object.freeze({
   strike: 0.22,
   recovery: 0.44,
   availableActions,
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'spread',
+  intelligenceTier: 'Medium',
+  attackStyle: 'raptor_talon_dive',
+  emergentActions: Object.freeze(['preen', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
 });
 
 const UP_VEC = Object.freeze([0, 1, 0]);
@@ -87,7 +138,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 // Clawed bipedal wyvern feet have ankle pivots at y = 5 voxels; talons rest flush at y = 0.
 export const motionFit = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -117,6 +168,8 @@ const WYVERN_JOINT_LIMITS = Object.freeze({
   tail_1: jointLimits('tail_1', false, { rx: [-0.26, 0.26], ry: [-0.48, 0.48], rz: [-0.20, 0.20], bend: 0.50 }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.28, 0.28], ry: [-0.54, 0.54], rz: [-0.22, 0.22], bend: 0.56 }),
   tail_3: jointLimits('tail_3', false, { rx: [-0.30, 0.30], ry: [-0.58, 0.58], rz: [-0.24, 0.24], bend: 0.60 }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-1.35, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-1.35, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
 });
 
 const PALETTE = Object.freeze({
@@ -427,7 +480,44 @@ export function buildVisual(ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(model);
+
+function sculptorWithEyeMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, fn) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, fn);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => {
+        if (mat === 'eye_cornea' || mat === 'eyelid_skin') {
+          g.clear(x - a, y - b, z - c);
+          g.set(x - a, y - b, z - c, 0x161414, 1);
+        }
+        g.set(x - a, y - b, z - c, color, mat);
+      };
+      // Same rasterization as AnatomyLoft.sculptor, so the head keeps its canonical silhouette and shading.
+      const rod = (nodes, color) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      fn({ point, loft, rod });
+    });
+  };
+}
+
+  const part = sculptorWithEyeMat(model);
 
   // 1. PELVIS (armored wyvern hips, parented to root, z = -15..-2)
   part('pelvis', 'root', [0, 21, -8], [-11, 11, -17], [11, 31, 1], (draw) => {
@@ -495,9 +585,20 @@ export function buildVisual(ctx = {}) {
         PALETTE.hornCharcoal,
       );
       // Fierce amber slit wyvern eyes
-      draw.point(s * 5, 36, 29, PALETTE.eyeAmber);
-      draw.point(s * 5, 36, 30, PALETTE.eyeSlit);
-      draw.point(s * 5, 37, 29, PALETTE.charcoalSpine);
+      for (let dx = 5; dx <= 6; dx++) {
+        for (let dy = 35; dy <= 36; dy++) {
+          for (let dz = 29; dz <= 30; dz++) {
+            draw.point(s * dx, dy, dz, (dy === 36 && dz === 30) ? PALETTE.eyeSlit : PALETTE.eyeAmber, 'eye_cornea');
+          }
+        }
+      }
+      for (let dx = 5; dx <= 6; dx++) {
+        for (let dz = 28; dz <= 31; dz++) {
+          draw.point(s * dx, 37, dz, PALETTE.charcoalSpine, 'eyelid_skin');
+          draw.point(s * dx, 38, dz, PALETTE.charcoalSpine, 'eyelid_skin');
+          draw.point(s * dx, 34, dz, PALETTE.scaleDarkRed, 'eyelid_skin');
+        }
+      }
 
       // Protruding conical ivory upper wyvern fangs
       for (let z = 31; z <= 37; z += 2) {
@@ -512,7 +613,8 @@ export function buildVisual(ctx = {}) {
 
   // 6. ARTICULATED FANGED LOWER WYVERN JAW (`jaw`) + Chin Spike
   part('jaw', 'head', hinge, [-5, 28, 25], [5, 35, 39], (draw) => {
-    mouth.condyle({ rod: draw.rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    draw.rod([[-1.817, 33, 27, 1.25], [1.817, 33, 27, 1.25]], mouth.meta.gum);
     draw.loft(headProfile, 27, 37, mouth.lower);
     mouth.dentition(draw, false);
 
@@ -737,7 +839,9 @@ export const ASSET_ENTRY = Object.freeze({
   pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
   bounds: DEFAULT_BOUNDS,
   colliders: Object.freeze([DEFAULT_COLLIDER]),
+  eyeSockets: EYE_SOCKETS,
   motionProfile,
+  eyeProfile: EYE_PROFILE,
   motionFit,
   availableActions,
   creatureMeta: Object.freeze({

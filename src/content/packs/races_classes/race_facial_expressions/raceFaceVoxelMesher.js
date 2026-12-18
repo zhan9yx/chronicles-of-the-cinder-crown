@@ -28,6 +28,8 @@ export const FACE_BUST_VOXEL_M = 0.016;
 export const FACE_BUST_SHARED_MATERIALS = Object.freeze([
   'voxel_character_skin_shared',
   'voxel_character_attire_shared',
+  'eye_cornea',
+  'eyelid_skin',
 ]);
 
 function makeDistinctBustPalette(rawMap) {
@@ -85,7 +87,10 @@ export class FaceBustVoxelGrid extends VoxelCraftGrid {
     if (colorHex === 0 || colorHex === null || colorHex === undefined) {
       this.clear(vx, vy, vz);
     } else {
-      const matKey = FACE_BUST_SHARED_MATERIALS[matIdx & 1];
+      const matKey =
+        typeof matIdx === 'string'
+          ? matIdx
+          : FACE_BUST_SHARED_MATERIALS[matIdx % FACE_BUST_SHARED_MATERIALS.length];
       this.set(vx, vy, vz, colorHex, matKey);
     }
   }
@@ -94,7 +99,10 @@ export class FaceBustVoxelGrid extends VoxelCraftGrid {
     if (colorHex === 0 || colorHex === null || colorHex === undefined) {
       this.clearBox(x0, y0, z0, x1, y1, z1);
     } else {
-      const matKey = FACE_BUST_SHARED_MATERIALS[matIdx & 1];
+      const matKey =
+        typeof matIdx === 'string'
+          ? matIdx
+          : FACE_BUST_SHARED_MATERIALS[matIdx % FACE_BUST_SHARED_MATERIALS.length];
       this.box(x0, y0, z0, x1, y1, z1, colorHex, matKey);
     }
   }
@@ -213,6 +221,7 @@ export function sculptRacialExpressionBust(spec, emotionKey = 'calm', irisPreset
     pupil: rawPupilHex,
     specular: 0xfefeff,
     ivory: 0xf2ecdc,
+    socketBacking: shadeColorHex(morph.skinShadowHex, 0.36, -0.08),
   });
 
   const cx = 21;
@@ -283,37 +292,50 @@ export function sculptRacialExpressionBust(spec, emotionKey = 'calm', irisPreset
   const leftEyeX0 = cx - 6;
   const rightEyeX0 = cx + 2;
 
+  const upperLidSteps =
+    emo.upperLidOpenRatio < 0.45 && emo.lowerLidSquintRatio <= 0.35
+      ? 2
+      : emo.upperLidOpenRatio < 0.72
+        ? 1
+        : 0;
+  const lowerLidSteps = emo.lowerLidSquintRatio > 0.35 ? 1 : 0;
+
   for (const ex of [leftEyeX0, rightEyeX0]) {
-    // Carve 4x3 recessed orbital socket on front plane
-    vol.fillBox(ex, eyeY - 1, faceFrontZ, ex + 3, eyeY + 1, faceFrontZ, 0, 0);
-    // Sclera backdrop at faceFrontZ - 1
-    vol.fillBox(ex, eyeY - 1, faceFrontZ - 1, ex + 3, eyeY + 1, faceFrontZ - 1, pal.sclera, 0);
+    // Clear old static eye voxels on front plane with clearBox (never colorHex=0)
+    vol.clearBox(ex, eyeY - 1, faceFrontZ, ex + 3, eyeY + 1, faceFrontZ);
+    // Solid dark socket backing behind the eyeball (never hollows through skull)
+    vol.fillBox(ex - 1, eyeY - 2, faceFrontZ - 2, ex + 4, eyeY + 2, faceFrontZ - 2, pal.socketBacking, 0);
+    // 1-voxel brow ridge overhang above the orbital socket
+    vol.fillBox(ex, eyeY + 2, faceFrontZ, ex + 3, eyeY + 2, faceFrontZ + 1, pal.skinShadow, 0);
 
-    // Iris + Pupil morphology + crisp top-outer specular highlight
+    // Layered micro-voxel eye (eye_cornea semantic material) strictly inside socket bounds
+    vol.fillBox(ex, eyeY - 1, faceFrontZ - 1, ex + 3, eyeY + 1, faceFrontZ - 1, pal.sclera, 'eye_cornea');
     if (anat.pupilShape === 'vertical_slit') {
-      vol.fillBox(ex + 1, eyeY - 1, faceFrontZ - 1, ex + 2, eyeY + 1, faceFrontZ - 1, pal.iris, 0);
-      vol.fillBox(ex + 1, eyeY - 1, faceFrontZ - 1, ex + 1, eyeY + 1, faceFrontZ - 1, pal.pupil, 0);
-      vol.place(ex + 2, eyeY + 1, faceFrontZ - 1, pal.specular, 0);
+      vol.fillBox(ex + 1, eyeY - 1, faceFrontZ - 1, ex + 2, eyeY + 1, faceFrontZ - 1, pal.iris, 'eye_cornea');
+      vol.fillBox(ex + 1, eyeY - 1, faceFrontZ - 1, ex + 1, eyeY + 1, faceFrontZ - 1, pal.pupil, 'eye_cornea');
+      vol.place(ex + 2, eyeY + 1, faceFrontZ - 1, pal.specular, 'eye_cornea');
     } else if (anat.pupilShape === 'amber_horizontal') {
-      vol.fillBox(ex + 1, eyeY - 1, faceFrontZ - 1, ex + 2, eyeY + 1, faceFrontZ - 1, pal.iris, 0);
-      vol.fillBox(ex + 1, eyeY, faceFrontZ - 1, ex + 2, eyeY, faceFrontZ - 1, pal.pupil, 0);
-      vol.place(ex + 2, eyeY + 1, faceFrontZ - 1, pal.specular, 0);
+      vol.fillBox(ex + 1, eyeY - 1, faceFrontZ - 1, ex + 2, eyeY + 1, faceFrontZ - 1, pal.iris, 'eye_cornea');
+      vol.fillBox(ex + 1, eyeY, faceFrontZ - 1, ex + 2, eyeY, faceFrontZ - 1, pal.pupil, 'eye_cornea');
+      vol.place(ex + 2, eyeY + 1, faceFrontZ - 1, pal.specular, 'eye_cornea');
     } else if (anat.pupilShape === 'luminous_solid') {
-      vol.fillBox(ex, eyeY - 1, faceFrontZ - 1, ex + 3, eyeY + 1, faceFrontZ - 1, pal.iris, 0);
-      vol.fillBox(ex + 1, eyeY, faceFrontZ - 1, ex + 2, eyeY, faceFrontZ - 1, pal.pupil, 0);
-      vol.place(ex + 2, eyeY + 1, faceFrontZ - 1, pal.specular, 0);
+      vol.fillBox(ex, eyeY - 1, faceFrontZ - 1, ex + 3, eyeY + 1, faceFrontZ - 1, pal.iris, 'eye_cornea');
+      vol.fillBox(ex + 1, eyeY, faceFrontZ - 1, ex + 2, eyeY, faceFrontZ - 1, pal.pupil, 'eye_cornea');
+      vol.place(ex + 2, eyeY + 1, faceFrontZ - 1, pal.specular, 'eye_cornea');
     } else {
-      vol.fillBox(ex + 1, eyeY - 1, faceFrontZ - 1, ex + 2, eyeY + 1, faceFrontZ - 1, pal.iris, 0);
-      vol.place(ex + 1, eyeY, faceFrontZ - 1, pal.pupil, 0);
-      vol.place(ex + 2, eyeY + 1, faceFrontZ - 1, pal.specular, 0);
+      vol.fillBox(ex + 1, eyeY - 1, faceFrontZ - 1, ex + 2, eyeY + 1, faceFrontZ - 1, pal.iris, 'eye_cornea');
+      vol.place(ex + 1, eyeY, faceFrontZ - 1, pal.pupil, 'eye_cornea');
+      vol.place(ex + 2, eyeY + 1, faceFrontZ - 1, pal.specular, 'eye_cornea');
     }
 
-    // Dynamic upper & lower eyelids modulated by emotion state
-    if (emo.upperLidOpenRatio < 0.65) {
-      vol.fillBox(ex, eyeY + 1, faceFrontZ, ex + 3, eyeY + 1, faceFrontZ, pal.skinShadow, 0);
+    // Hard-edge voxel sliding eyelid rim & 8-emotion integer-stepped shutter (eyelid_skin)
+    vol.fillBox(ex, eyeY + 2, faceFrontZ, ex + 3, eyeY + 2, faceFrontZ, pal.skinShadow, 'eyelid_skin');
+    vol.fillBox(ex, eyeY - 2, faceFrontZ, ex + 3, eyeY - 2, faceFrontZ, pal.skinShadow, 'eyelid_skin');
+    for (let step = 0; step < upperLidSteps; step += 1) {
+      vol.fillBox(ex, eyeY + 1 - step, faceFrontZ, ex + 3, eyeY + 1 - step, faceFrontZ, pal.skinShadow, 'eyelid_skin');
     }
-    if (emo.lowerLidSquintRatio > 0.35) {
-      vol.fillBox(ex, eyeY - 1, faceFrontZ, ex + 3, eyeY - 1, faceFrontZ, pal.skinShadow, 0);
+    if (lowerLidSteps > 0) {
+      vol.fillBox(ex, eyeY - 1, faceFrontZ, ex + 3, eyeY - 1, faceFrontZ, pal.skinShadow, 'eyelid_skin');
     }
   }
 

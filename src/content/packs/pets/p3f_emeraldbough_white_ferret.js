@@ -47,7 +47,55 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.036, -0.0072, 0.0288]),
+      max: Object.freeze([-0.0144, 0.0288, 0.0648]),
+    }),
+    center: Object.freeze([-0.0288, 0.0072, 0.0468]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.0072,
+    pupilShape: 'Round',
+    irisHex: 0x1e1a18,
+    eyelidHex: 0xe8e2d8,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.0216, -0.0072, 0.0288]),
+      max: Object.freeze([0.0432, 0.0288, 0.0648]),
+    }),
+    center: Object.freeze([0.036, 0.0072, 0.0468]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.0072,
+    pupilShape: 'Round',
+    irisHex: 0x1e1a18,
+    eyelidHex: 0xe8e2d8,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: 'Low',
+  attackStyle: 'nimble_stab',
+  emergentActions: Object.freeze(['paw_lick_groom', 'dust_bathe', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  anatomicalPreset: 'canid',
+  bendSign: 1,
   archetype: 'quadruped',
   idle: 'graze',
   hearing: 'cat',
@@ -269,7 +317,38 @@ export function buildEmeraldboughWhiteFerretRig(id = ASSET_ID, ctx = {}) {
     },
   });
 
-  const part = sculptor(kernel);
+
+function sculptorWithEyeMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, draw) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      draw({ point, clear, rod, loft });
+    });
+  };
+}
+
+  const part = sculptorWithEyeMat(kernel);
 
   // 1. TORSO: Lithe arched mustelid body with ivory-white fur & warm cream undercoat
   part('torso', 'root', [0, 14, -4], [-9, 7, -26], [9, 24, 18], (draw) => {
@@ -305,12 +384,37 @@ export function buildEmeraldboughWhiteFerretRig(id = ASSET_ID, ctx = {}) {
     draw.loft(HEAD_PROFILE, 21, 34, mouth.upper);
     mouth.dentition(draw, true);
 
-    // Bright dark eyes with crisp white catchlight
+    // Option B in-place eye socket: clear old pocket & carve 1-voxel dark backing
+    for (const _es of [-1, 1]) {
+      for (let _ox = 0; _ox <= 1; _ox++) {
+        for (let _oy = 0; _oy <= 1; _oy++) {
+          for (let _oz = 0; _oz <= 1; _oz++) {
+            if (typeof draw.clear === 'function') draw.clear(_es * (4 + _ox), 20 + _oy, 27 + _oz);
+          }
+        }
+      }
+      for (let _oy = 0; _oy <= 1; _oy++) {
+        for (let _oz = -1; _oz <= 1; _oz++) {
+          draw.point(_es * (4 - 1), 20 + _oy, 27 + _oz, 0x0e0f12, 1);
+        }
+      }
+    }
+    // Bright dark eyes ('eye_cornea') & orbital lid ('eyelid_skin')
     for (const s of [-1, 1]) {
-      const ex = s * 4;
-      fillBox(draw, ex, 20, 26, ex + s, 21, 28, (x, y, z) => (
-        z === 28 && y === 21 ? PAL.eyeGlint : PAL.eyeDark
-      ));
+      for (let z = 25; z <= 29; z++) {
+        for (let dx = 3; dx <= 5; dx++) {
+          draw.point(s * dx, 22, z, PAL.ivoryMain, 'eyelid_skin');
+          draw.point(s * dx, 23, z, PAL.ivoryMain, 'eyelid_skin');
+          draw.point(s * dx, 19, z, PAL.ivoryMain, 'eyelid_skin');
+        }
+      }
+      for (let z = 26; z <= 28; z++) {
+        for (let y = 20; y <= 21; y++) {
+          for (let dx = 4; dx <= 5; dx++) {
+            draw.point(s * dx, y, z, z === 28 && y === 21 ? PAL.eyeGlint : PAL.eyeDark, 'eye_cornea');
+          }
+        }
+      }
     }
 
     // Rosy pink button nose at tip of snout
@@ -515,6 +619,8 @@ export const ASSET_ENTRY = Object.freeze({
   }),
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   polymorphicInstance: FERRET_ARCHETYPE_INSTANCE,
   buildVisual,

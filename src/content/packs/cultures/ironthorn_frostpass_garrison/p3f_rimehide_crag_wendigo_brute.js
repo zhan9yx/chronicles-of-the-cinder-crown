@@ -58,6 +58,42 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'GlowingCore', nocturnalDilate: 0.1, nightGlow: 0.85, moodTint: 'arcane_ember' });
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.15, 0.03, 0.18]),
+      max: Object.freeze([-0.06, 0.18, 0.3]),
+    }),
+    center: Object.freeze([-0.105, 0.09, 0.255]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.03,
+    pupilShape: 'GlowingCore',
+    irisHex: 0x5ae6ff,
+    eyelidHex: 0x2c343c,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.09, 0.03, 0.18]),
+      max: Object.freeze([0.18, 0.18, 0.3]),
+    }),
+    center: Object.freeze([0.135, 0.09, 0.255]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.03,
+    pupilShape: 'GlowingCore',
+    irisHex: 0x5ae6ff,
+    eyelidHex: 0x2c343c,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
   strideHz: 1.18,
@@ -74,6 +110,12 @@ export const MOTION_PROFILE = Object.freeze({
   strike: 0.16,
   recovery: 0.42,
   availableActions: AVAILABLE_ACTIONS,
+  intelligenceTier: 'Low',
+  attackStyle: 'club_overhead',
+  emergentActions: Object.freeze(['chest_beat_roar', 'doze', 'sleep', 'tantrum', 'flee_panic']),
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
 });
 
 // Pale frost-fur, permafrost crag rock, translucent glacier-ice & dark horn palette (never 0)
@@ -371,11 +413,14 @@ export function buildVisual(ctx = {}) {
       point(s * 2, 61, 16, PAL.fangIvory);
     }
 
-    // Sunken glowing icy-cyan wendigo eyes (`emissive_rune`) beneath heavy frost brow
+    // Sunken glowing icy-cyan wendigo eyes (semantic eyelid rim + exposed cornea) beneath heavy frost brow
     for (const s of [-1, 1]) {
-      fillBox(point, s * 4 - 1, 67, 10, s * 4 + 1, 68, 12, (x, y, z) => {
-        if (z === 12 && x === s * 4) return [PAL.eyeCore, 'emissive_rune'];
-        return [PAL.eyeGlow, 'emissive_rune'];
+      fillBox(point, s * 4 - 1, 66, 10, s * 4 + 1, 70, 13, (x, y, z) => {
+        const isCore = y >= 67 && y <= 68 && z >= 11 && z <= 13;
+        if (isCore) {
+          return [z >= 12 && x === s * 4 ? PAL.eyeCore : PAL.eyeGlow, 'eye_cornea'];
+        }
+        return [PAL.hideDark, 'eyelid_skin'];
       });
     }
 
@@ -571,6 +616,8 @@ export const ASSET_ENTRY = Object.freeze({
   craftTier: MASTER,
   voxelSizeMeters: VOXEL_SIZE,
   tags: Object.freeze(['monster', 'boss', 'ironthorn_frostpass', 'wendigo_brute', 'frost_armor']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

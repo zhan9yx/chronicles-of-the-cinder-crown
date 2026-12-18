@@ -155,8 +155,49 @@ export const MOTION_FIT = Object.freeze({
   ]),
 });
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.084, 0.112, 0.126]),
+      max: Object.freeze([-0.028, 0.182, 0.168]),
+    }),
+    center: Object.freeze([-0.056, 0.14, 0.14]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.014,
+    pupilShape: 'Round',
+    irisHex: 0xd99b26,
+    eyelidHex: 0x4b5c2b,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.042, 0.112, 0.126]),
+      max: Object.freeze([0.098, 0.182, 0.168]),
+    }),
+    center: Object.freeze([0.07, 0.14, 0.14]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.014,
+    pupilShape: 'Round',
+    irisHex: 0xd99b26,
+    eyelidHex: 0x4b5c2b,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  attackStyle: 'nimble_stab',
+  intelligenceTier,
+  eyeProfile,
+  eyeSockets: EYE_SOCKETS,
+  emergentActions,
   idle: 'forage',
   strideHz: 1.56,
   sway: 0.068,
@@ -571,11 +612,13 @@ function buildGoblinCampScavengerRig(id, ctx = {}) {
         ],
         goblinWartSkin
       );
-      clear(s * 3, 71, 11, s * 6, 72, 12);
-      box(s * 3, 73, 9, s * 6, 73, 10, goblinWartSkin, 'eyelid_skin');
-      box(s * 3, 70, 9, s * 6, 70, 10, goblinShadowSkin, 'eyelid_skin');
+      // Option B recessed goblin eye socket: clear outer recess, solid dark backing, 2x2+ cornea, 2-vox brow overhang & lower shutter
+      clear(s * 3, 71, 10, s * 6, 72, 12);
+      box(s * 3, 70, 8, s * 6, 73, 8, 0x141012);
       box(s * 3, 71, 9, s * 6, 72, 10, EYE_SCLERA_HEX, 'eye_cornea');
       box(s * 4, 71, 10, s * 5, 72, 10, EYE_PUPIL_HEX, 'eye_cornea');
+      box(s * 3, 73, 9, s * 6, 74, 11, goblinWartSkin, 'eyelid_skin');
+      box(s * 3, 70, 9, s * 6, 70, 11, goblinShadowSkin, 'eyelid_skin');
     }
 
     clear(-12, 56, 8, 12, 65, 19);
@@ -1112,6 +1155,7 @@ export const ASSET_ENTRY = Object.freeze({
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   eyeProfile,
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier,
   emergentActions,
   creatureMeta: Object.freeze({

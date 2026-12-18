@@ -120,8 +120,56 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: 0.9,
+  nightGlow: 0.56,
+  moodTint: 'lunar_gold',
+});
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.126, 0, 0.168]),
+      max: Object.freeze([-0.063, 0.126, 0.252]),
+    }),
+    center: Object.freeze([-0.0945, 0.0525, 0.1995]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.021,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xfbbf24,
+    eyelidHex: 0x252b34,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.084, 0, 0.168]),
+      max: Object.freeze([0.147, 0.126, 0.252]),
+    }),
+    center: Object.freeze([0.1155, 0.0525, 0.1995]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.021,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xfbbf24,
+    eyelidHex: 0x252b34,
+    nocturnal: true,
+  }),
+]);
+export const INTELLIGENCE_TIER = 'Medium';
+export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'prowl', 'tantrum', 'flee_panic']);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  attackStyle: 'bear_maul',
+  intelligenceTier: INTELLIGENCE_TIER,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  emergentActions: EMERGENT_PRIMITIVES,
   idle: 'guard',
   strideHz: 1.52,
   sway: 0.062,
@@ -130,11 +178,11 @@ export const MOTION_PROFILE = Object.freeze({
   tailLag: 0.68,
   crestLag: 0.24,
   breathHz: 0.44,
-  breath: 0.015,
+  breath: 0,
   curiosity: 0.2,
-  windup: 0.32,
-  strike: 0.14,
-  recovery: 0.38,
+  windup: 0.33,
+  strike: 0.15,
+  recovery: 0.39,
   availableActions: AVAILABLE_ACTIONS,
 });
 
@@ -200,10 +248,10 @@ export const JOINT_LIMITS = Object.freeze({
   arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.56, 1.0], ry: [-0.46, 0.46], rz: [-0.32, 0.58] }),
   arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.36, 0.26], ry: [-0.3, 0.3], rz: [-0.22, 0.22] }),
   leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.84, 0.74], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
-  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.18, 0.96], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.96], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_L_foot: jointLimits('leg_L_foot', false, { rx: [-0.48, 0.48], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
   leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.84, 0.74], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
-  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.18, 0.96], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 0.96], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_R_foot: jointLimits('leg_R_foot', false, { rx: [-0.48, 0.48], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
 });
 
@@ -215,14 +263,14 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'L',
       chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'leg_L_foot']),
-      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -5 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'R',
       chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'leg_R_foot']),
-      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -5 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
@@ -259,6 +307,9 @@ function createMaterialPart(rigHandle) {
         const hex = evalCol(color, x, y, z);
         if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, mat);
       };
+      const clear = (x, y, z) => {
+        g.clear(x - a, y - b, z - c);
+      };
       const rod = (nodes, color, mat = 1) => {
         const fn = typeof color === 'function'
           ? (lx, ly, lz) => evalCol(color, lx + a, ly + b, lz + c)
@@ -287,7 +338,7 @@ function createMaterialPart(rigHandle) {
           }
         }
       };
-      draw({ point, rod, loft });
+      draw({ point, clear, rod, loft });
     });
   };
 }
@@ -457,7 +508,7 @@ function buildWerewolfEliteRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. HEAD: Ferocious wolf alpha skull, blazing amber-gold moon eyes, wet black nose & upper fangs
-  partMat('head', 'neck_0', [0, 80, 3], [-12, 71, -6], [12, 93, 24], ({ point, loft, rod }) => {
+  partMat('head', 'neck_0', [0, 80, 3], [-12, 71, -6], [12, 93, 24], ({ point, clear, loft, rod }) => {
     // Transverse cheek/jowl housing rod BEFORE oralSculpt loft to seal rear throat cavity
     rod([[-5.6, 76.5, 5.0, 4.6], [5.6, 76.5, 5.0, 4.6]], (x, y, z) => shadeWolfFur(x, y, z, 0));
     plugHead.draw(loft, (x, y, z) => shadeWolfFur(x, y, z, 0));
@@ -482,18 +533,26 @@ function buildWerewolfEliteRig(id = ASSET_ID, ctx = {}) {
       point(s * 4, 75, 16, PAL.fangIvory);
     }
 
-    // Blazing amber-gold full-moon wolf eyes ('eye_cornea') framed by 'eyelid_skin' orbital rim
+    // Option B in-place recessed alpha-wolf sockets: clear old region, dark backing, 2-tall brow shutter & recessed moon-gold cornea
     for (const s of [-1, 1]) {
-      fillBox(point, s * 5 - 1, 84, 10, s * 5 + 1, 84, 13, (x, y, z) => [paintFurCharcoal(x, y, z), 'eyelid_skin']);
-      fillBox(point, s * 5 - 1, 80, 10, s * 5 + 1, 80, 13, (x, y, z) => [paintFurDarkSlate(x, y, z), 'eyelid_skin']);
-      for (const y of [81, 82, 83]) {
-        point(s * 3, y, 13, paintFurDarkSlate(s * 3, y, 13), 'eyelid_skin');
-        point(s * 7, y, 11, paintFurCharcoal(s * 7, y, 11), 'eyelid_skin');
+      const x0 = s * 5 - 1;
+      const x1 = s * 5 + 1;
+      for (let x = x0; x <= x1; x += 1) {
+        for (let y = 80; y <= 85; y += 1) {
+          for (let z = 10; z <= 14; z += 1) clear(x, y, z);
+        }
       }
-      fillBox(point, s * 5 - 1, 81, 10, s * 5 + 1, 83, 13, (x, y, z) => {
-        if (z === 13 && x === s * 5 && y === 82) return [PAL.eyeMoonBright, 'eye_cornea'];
+      // Solid dark orbital backing wall (z = 10)
+      fillBox(point, x0, 80, 10, x1, 84, 10, (x, y, z) => [paintFurCharcoal(x, y, z), 1]);
+      // Recessed moon-gold cornea with dark vertical slit pupil (z = 11..13, y = 81..83)
+      fillBox(point, x0, 81, 11, x1, 83, 13, (x, y, z) => {
+        if (z === 13 && x === s * 5 && (y === 81 || y === 82)) return [PAL.noseWet, 'eye_cornea'];
+        if (z === 13 && x === s * 5 && y === 83) return [PAL.eyeMoonBright, 'eye_cornea'];
         return [PAL.eyeMoonGold, 'eye_cornea'];
       });
+      // Lower eyelid rim (y = 80) & 2-voxel overhanging alpha brow shutter (y = 84..85, z = 11..14)
+      fillBox(point, x0, 80, 11, x1, 80, 13, (x, y, z) => [paintFurDarkSlate(x, y, z), 'eyelid_skin']);
+      fillBox(point, x0, 84, 11, x1, 85, 14, (x, y, z) => [paintFurCharcoal(x, y, z), 'eyelid_skin']);
     }
   });
 
@@ -814,6 +873,7 @@ export const ASSET_ENTRY = Object.freeze({
   }),
   creatureFamily: CREATURE_FAMILY,
   variantMatrix: VARIANT_MATRIX,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

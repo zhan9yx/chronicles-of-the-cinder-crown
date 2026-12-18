@@ -139,8 +139,49 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.22, 0.18, 0.04]),
+      max: Object.freeze([0.02, 0.34, 0.24]),
+    }),
+    center: Object.freeze([-0.09, 0.22, 0.18]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.02,
+    pupilShape: 'Round',
+    irisHex: 0xf44620,
+    eyelidHex: 0x344426,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.02, 0.18, 0.04]),
+      max: Object.freeze([0.24, 0.34, 0.24]),
+    }),
+    center: Object.freeze([0.11, 0.22, 0.18]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.02,
+    pupilShape: 'Round',
+    irisHex: 0xf44620,
+    eyelidHex: 0x344426,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  attackStyle: 'club_overhead',
+  intelligenceTier,
+  eyeProfile,
+  eyeSockets: EYE_SOCKETS,
+  emergentActions,
   idle: 'guard',
   strideHz: 1.18,
   sway: 0.058,
@@ -720,11 +761,13 @@ function buildOrcEliteRig(id, ctx = {}) {
         orcSkinDark,
         'eyelid_skin'
       );
+      // Option B recessed orc elite eye socket: clear outer recess, solid dark backing, 2x3x2 cornea, 2-vox brow overhang & lower shutter
       b.clearBox(s * 3, 91, 14, s * 7, 94, 17);
-      b.box(s * 3, 91, 13, s * 7, 91, 14, orcSkinDark, 'eyelid_skin');
-      b.box(s * 3, 94, 13, s * 7, 94, 14, orcSkinDark, 'eyelid_skin');
+      b.box(s * 3, 91, 12, s * 7, 94, 12, 0x141012);
       b.box(s * 4, 92, 13, s * 6, 93, 14, EYE_EMISSIVE_HEX, 'eye_cornea');
       b.box(s * 5, 92, 14, s * 5, 93, 14, 0x1a120d, 'eye_cornea');
+      b.box(s * 3, 94, 13, s * 7, 95, 15, orcSkinDark, 'eyelid_skin');
+      b.box(s * 3, 91, 13, s * 7, 91, 15, orcSkinDark, 'eyelid_skin');
     }
 
     // Regional high-plateau ridged_brow bony supraorbital shelf & steppe war-scar crest
@@ -1382,6 +1425,7 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   eyeProfile,
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier,
   emergentActions,
   polymorphicInstance: CREATURE_ARCHETYPE_INSTANCE,

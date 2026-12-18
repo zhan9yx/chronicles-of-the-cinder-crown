@@ -104,7 +104,55 @@ function shadeLimbScale(x, y, z) {
   return PAL.obsChar;
 }
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: 0.72,
+  nightGlow: 0.55,
+  moodTint: 'predator_gold',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.18, 0.054, 0.108]),
+      max: Object.freeze([-0.09, 0.108, 0.198]),
+    }),
+    center: Object.freeze([-0.144, 0.09, 0.162]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.018,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xff9424,
+    eyelidHex: 0x2a1a16,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.108, 0.054, 0.108]),
+      max: Object.freeze([0.198, 0.108, 0.198]),
+    }),
+    center: Object.freeze([0.162, 0.09, 0.162]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.018,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xff9424,
+    eyelidHex: 0x2a1a16,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const SALAMANDER_MOTION_PROFILE = Object.freeze({
+  intelligenceTier: 'Low',
+  attackStyle: 'tongue_snap',
+  emergentActions: Object.freeze(['throat_sac_croak', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  anatomicalPreset: 'heavy',
+  bendSign: 1,
   archetype: 'quadruped',
   idle: 'prowl',
   strideHz: 1.48,
@@ -202,7 +250,7 @@ export const SALAMANDER_MOTION_FIT = Object.freeze({
   ]),
 });
 
-function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
+function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn, mat = 1) {
   const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
   for (let z = Math.floor(cz - rz); z <= Math.ceil(cz + rz); z++) {
     const dz = (z - cz) / rz;
@@ -212,7 +260,7 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
         const dx = (x - cx) / rx;
         if (dx * dx + dy * dy + dz * dz <= 1) {
           const c = fn(x, y, z);
-          if (c != null) point(x, y, z, c);
+          if (c != null) point(x, y, z, c, mat);
         }
       }
     }
@@ -235,12 +283,44 @@ export function buildVisual(ctx = {}) {
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
     lodStep: 2,
     oral: mouth.meta,
+    limits: { leg_FL_lower: { rx: [0, 1.7], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }, leg_FR_lower: { rx: [0, 1.7], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }, leg_BL_lower: { rx: [-1.45, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }, leg_BR_lower: { rx: [-1.45, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] } },
     motionFit: ctx.motionFit ?? SALAMANDER_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? SALAMANDER_MOTION_PROFILE,
     availableActions: ctx.availableActions ?? SALAMANDER_AVAILABLE_ACTIONS,
   });
 
-  const part = sculptor(rigHandle);
+
+function sculptorWithEyeMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, draw) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      draw({ point, clear, rod, loft });
+    });
+  };
+}
+
+  const part = sculptorWithEyeMat(rigHandle);
 
   // 1. AXIAL SPINE & 4-SEGMENT FLAME TAIL: pelvis -> torso -> neck_0 + tail_0..3
   const axialChain = [
@@ -338,9 +418,13 @@ export function buildVisual(ctx = {}) {
           ],
           (x, y) => (y >= 36 ? PAL.magmaOrange : PAL.obsBlack)
         );
-        fillEllipsoid(point, s * 8, 30, 40, 1.8, 1.6, 1.8, PAL.eyeRim);
-        point(s * 9, 30, 41, PAL.eyeGlow);
-        point(s * 9, 31, 41, PAL.eyeCore);
+        fillEllipsoid(point, s * 8, 30, 40, 2.0, 1.8, 2.0, PAL.eyeRim, 'eyelid_skin');
+        for (let dx = 8; dx <= 9; dx++) {
+          for (let dz = 40; dz <= 41; dz++) {
+            point(s * dx, 30, dz, PAL.eyeGlow, 'eye_cornea');
+            point(s * dx, 31, dz, dx === 9 && dz === 41 ? PAL.eyeCore : PAL.eyeGlow, 'eye_cornea');
+          }
+        }
       }
       // Glowing nostril ember vents near snout tip
       for (const s of [-1, 1]) {
@@ -357,7 +441,8 @@ export function buildVisual(ctx = {}) {
     [evenLo(-12), evenLo(14), evenLo(30)],
     [12, 30, 54],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
+      // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+      rod([[-5, 24, 34, 4], [5, 24, 34, 4]], mouth.meta.gum);
       loft(SALAMANDER_SECTIONS, jawHinge[2], 52, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -511,7 +596,14 @@ export function createInstance() {
   return inst;
 }
 
+export const MOTION_PROFILE = SALAMANDER_MOTION_PROFILE;
+export const MOTION_FIT = SALAMANDER_MOTION_FIT;
+
 export const ASSET_ENTRY = Object.freeze({
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   id: ASSET_ID,
   packId: PACK_ID,
   name: '熔炉岩浆火蜥蜴',

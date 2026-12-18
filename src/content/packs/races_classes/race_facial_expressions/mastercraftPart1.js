@@ -23,11 +23,15 @@ import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import {
   EMOTION_STATE_KEYS,
   RACE_FACIAL_SPECS,
+  RACE_EYE_PROFILES,
+  buildRaceEyeProfile,
 } from './raceFacialSpecs.js';
 import { shadeColorHex, lerpColorHex } from '../../../../core/VoxelCraftKernel.js';
 
 const MAT_METAL = 'forged_metal';
 const MAT_GLOW = 'emissive_lamp';
+const MAT_EYE_CORNEA = 'eye_cornea';
+const MAT_EYELID_SKIN = 'eyelid_skin';
 
 const SPEC_BY_ID = new Map(RACE_FACIAL_SPECS.map((s) => [s.id, s]));
 
@@ -581,11 +585,21 @@ function buildPortraitBustRig(id, ctx, cfg) {
     // Ensure solid palatal/TMJ joint core at `[0, cy - 7, 2]` for `jaw` contact
     w.ellipsoid(0, cy - 6, 2, P.jawWidth - 1.5, 3.2, P.headRz - 3.5, M.skinShade);
 
-    // Supraorbital brow shelf backing (`y = cy + 3 .. cy + 5`)
-    w.box(-P.eyeX - P.eyeW, cy + 3, frontZ - 3, P.eyeX + P.eyeW, cy + 5, frontZ - 1, M.skinShade);
+    // Supraorbital brow shelf backing & 1-voxel brow ridge overhang (`y = cy + 3 .. cy + 5`)
+    w.box(-P.eyeX - P.eyeW, cy + 3, frontZ - 3, P.eyeX + P.eyeW, cy + 5, frontZ, M.skinShade);
 
-    // Recessed Orbital Eye Sockets & High-Definition Multi-Voxel Eyes (`y = cy - 1 .. cy + 3`)
+    // Option B Recessed Orbital Eye Sockets, Layered Cornea & Integer-Stepped Eyelid Shutter
     const ey = cy + P.eyeYOffset;
+    const emo = spec.emotions[requestedEmotion] || spec.emotions.calm;
+    const upperDropSteps =
+      emo.upperLidOpenRatio < 0.45 && emo.lowerLidSquintRatio <= 0.35
+        ? 2
+        : emo.upperLidOpenRatio < 0.72
+          ? 1
+          : 0;
+    const lowerRaiseSteps = emo.lowerLidSquintRatio > 0.35 ? 1 : 0;
+    const socketBackingHex = shadeColorHex(cfg.skinShadowHex ?? spec.bustMorph.skinShadowHex, 0.36);
+
     for (const s of [-1, 1]) {
       const exInner = s * Math.max(3, P.eyeX - 2);
       const exOuter = s * (P.eyeX + P.eyeW - 2);
@@ -593,38 +607,49 @@ function buildPortraitBustRig(id, ctx, cfg) {
       const xb = Math.max(exInner, exOuter);
       const ez = frontZ - 1;
 
-      // Clear frontmost skin layer in front of eye aperture so socket has real depth
-      w.clearBox(xa, ey - 1, frontZ, xb, ey + 1, frontZ + 2);
+      // 1. Clear old static eye voxels cleanly before sculpting socket recess
+      w.clearBox(xa, ey - 1, ez, xb, ey + 1, frontZ + 2);
 
-      // Sclera bed (`3` voxels tall: `ey - 1 .. ey + 1`)
-      w.box(xa, ey - 1, ez - 1, xb, ey + 1, ez, scleraHex);
+      // 2. Solid dark socket backing behind the eyeball (never hollowing through skull)
+      w.box(xa - 1, ey - 2, ez - 3, xb + 1, ey + 2, ez - 2, socketBackingHex);
 
-      // Iris 3x3 disc centered at `icx = s * (P.eyeX)`
+      // 3. 1-voxel brow ridge overhang above the eye socket
+      w.box(xa - (s < 0 ? 1 : 0), ey + 3, frontZ - 1, xb + (s > 0 ? 1 : 0), ey + 4, frontZ + 1, M.skinShade);
+
+      // 4. Layered micro-voxel eye (`eye_cornea` semantic material, 2v deep for LOD1 survival) strictly inside socket bounds
+      w.box(xa, ey - 1, ez - 1, xb, ey + 1, ez, scleraHex, MAT_EYE_CORNEA);
+
       const icx = s * P.eyeX;
-      w.box(icx - 1, ey - 1, ez, icx + 1, ey + 1, ez, irisDarkHex);
-      w.box(icx - 1, ey - 1, ez, icx + 1, ey, ez, irisBaseHex);
-      w.set(icx, ey - 1, ez, irisBrightHex);
+      w.box(icx - 1, ey - 1, ez, icx + 1, ey + 1, ez, irisDarkHex, MAT_EYE_CORNEA);
+      w.box(icx - 1, ey - 1, ez, icx + 1, ey, ez, irisBaseHex, MAT_EYE_CORNEA);
+      w.set(icx, ey - 1, ez, irisBrightHex, MAT_EYE_CORNEA);
 
       // Racial Pupil Morphology + Specular Catchlight
       if (pupilShape === 'vertical_slit') {
-        w.box(icx, ey - 1, ez, icx, ey + 1, ez, 0x101218);
-        w.set(icx - s, ey + 1, ez, 0xfafcff);
+        w.box(icx, ey - 1, ez, icx, ey + 1, ez, 0x101218, MAT_EYE_CORNEA);
+        w.set(icx - s, ey + 1, ez, 0xfafcff, MAT_EYE_CORNEA);
       } else if (pupilShape === 'amber_horizontal') {
-        w.box(icx - 1, ey, ez, icx + 1, ey, ez, 0x1b1610);
-        w.set(icx - s, ey + 1, ez, 0xfff8e6);
+        w.box(icx - 1, ey, ez, icx + 1, ey, ez, 0x1b1610, MAT_EYE_CORNEA);
+        w.set(icx - s, ey + 1, ez, 0xfff8e6, MAT_EYE_CORNEA);
       } else if (pupilShape === 'luminous_solid') {
-        w.box(icx - 1, ey - 1, ez, icx + 1, ey + 1, ez, irisBaseHex, MAT_GLOW);
-        w.set(icx, ey, ez, 0xfffbe6, MAT_GLOW);
+        w.box(icx - 1, ey - 1, ez, icx + 1, ey + 1, ez, irisBaseHex, MAT_EYE_CORNEA);
+        w.set(icx, ey, ez, 0xfffbe6, MAT_EYE_CORNEA);
       } else {
         // `round_voxel`
-        w.box(icx, ey - 1, ez, icx, ey, ez, 0x12131a);
-        w.set(icx + s, ey, ez, 0x12131a);
-        w.set(icx - s, ey + 1, ez, 0xffffff);
+        w.box(icx, ey - 1, ez, icx, ey, ez, 0x12131a, MAT_EYE_CORNEA);
+        w.set(icx + s, ey, ez, 0x12131a, MAT_EYE_CORNEA);
+        w.set(icx - s, ey + 1, ez, 0xffffff, MAT_EYE_CORNEA);
       }
 
-      // Sculpted Upper & Lower Eyelid Folds framing the eye
-      w.box(xa - (s < 0 ? 1 : 0), ey + 2, ez - 1, xb + (s > 0 ? 1 : 0), ey + 2, ez + 1, M.skinShade);
-      w.box(xa, ey - 2, ez - 1, xb, ey - 2, ez, M.skinShade);
+      // 5. Hard-edge voxel sliding eyelid rim & 8-emotion integer-stepped shutter (`eyelid_skin`)
+      w.box(xa - (s < 0 ? 1 : 0), ey + 2, ez, xb + (s > 0 ? 1 : 0), ey + 2, frontZ, M.skinShade, MAT_EYELID_SKIN);
+      w.box(xa, ey - 2, ez, xb, ey - 2, frontZ, M.skinShade, MAT_EYELID_SKIN);
+      for (let step = 0; step < upperDropSteps; step += 1) {
+        w.box(xa, ey + 1 - step, frontZ, xb, ey + 1 - step, frontZ, M.skinShade, MAT_EYELID_SKIN);
+      }
+      if (lowerRaiseSteps > 0) {
+        w.box(xa, ey - 1, frontZ, xb, ey - 1, frontZ, M.skinShade, MAT_EYELID_SKIN);
+      }
     }
 
     // Sculpted 3D Nose & Upper Mouth / Maxilla (`y = cy - 7 .. cy + 3`)
@@ -1802,24 +1827,66 @@ function buildFaceWoodlandGiant(id, ctx) {
  * ========================================================================== */
 
 export const RACE_FACIAL_V3_CONFIGS = Object.freeze({
-  c7_face_human: { vs: 0.0074, span: [59, 88, 41], build: buildFaceHuman },
-  c7_face_elf: { vs: 0.0072, span: [61, 88, 35], build: buildFaceElf },
-  c7_face_drow: { vs: 0.0072, span: [59, 88, 35], build: buildFaceDrow },
-  c7_face_dwarf: { vs: 0.0076, span: [67, 86, 38], build: buildFaceDwarf },
-  c7_face_duergar: { vs: 0.0076, span: [67, 86, 37], build: buildFaceGreyDwarf },
-  c7_face_halfling: { vs: 0.0065, span: [53, 83, 34], build: buildFaceHalfling },
-  c7_face_half_orc: { vs: 0.008, span: [69, 95, 41], build: buildFaceHalfOrc },
-  c7_face_half_elf: { vs: 0.0073, span: [57, 88, 40], build: buildFaceHalfElf },
-  c7_face_gnome: { vs: 0.0065, span: [53, 91, 36], build: buildFaceRockGnome },
-  c7_face_saltcave_gnome: { vs: 0.0065, span: [53, 84, 35], build: buildFaceSaltcaveGnome },
-  c7_face_tiefling: { vs: 0.0074, span: [57, 104, 40], build: buildFaceTiefling },
-  c7_face_dragonborn: { vs: 0.008, span: [65, 94, 50], build: buildFaceDragonborn },
-  c7_face_clifferry_folk: { vs: 0.0073, span: [57, 92, 40], build: buildFaceClifferryFolk },
-  c7_face_lampborn: { vs: 0.0073, span: [57, 94, 36], build: buildFaceLampborn },
-  c7_face_ridgeborn: { vs: 0.0082, span: [71, 90, 37], build: buildFaceRidgeborn },
-  c7_face_catfolk: { vs: 0.0073, span: [55, 96, 35], build: buildFaceCatfolk },
-  c7_face_woodland_giant: { vs: 0.0082, span: [71, 98, 38], build: buildFaceWoodlandGiant },
+  c7_face_human: { vs: 0.0074, span: [59, 88, 41], headRz: 13, eyeW: 5, build: buildFaceHuman },
+  c7_face_elf: { vs: 0.0072, span: [61, 88, 35], headRz: 13, eyeW: 5, build: buildFaceElf },
+  c7_face_drow: { vs: 0.0072, span: [59, 88, 35], headRz: 13, eyeW: 5, build: buildFaceDrow },
+  c7_face_dwarf: { vs: 0.0076, span: [67, 86, 38], headRz: 14, eyeW: 5, build: buildFaceDwarf },
+  c7_face_duergar: { vs: 0.0076, span: [67, 86, 37], headRz: 14, eyeW: 5, build: buildFaceGreyDwarf },
+  c7_face_halfling: { vs: 0.0065, span: [53, 83, 34], headRz: 13, eyeW: 5, build: buildFaceHalfling },
+  c7_face_half_orc: { vs: 0.008, span: [69, 95, 41], headRz: 14, eyeW: 5, build: buildFaceHalfOrc },
+  c7_face_half_elf: { vs: 0.0073, span: [57, 88, 40], headRz: 13, eyeW: 5, build: buildFaceHalfElf },
+  c7_face_gnome: { vs: 0.0065, span: [53, 91, 36], headRz: 13, eyeW: 6, build: buildFaceRockGnome },
+  c7_face_saltcave_gnome: { vs: 0.0065, span: [53, 84, 35], headRz: 13, eyeW: 6, build: buildFaceSaltcaveGnome },
+  c7_face_tiefling: { vs: 0.0074, span: [57, 104, 40], headRz: 13, eyeW: 5, build: buildFaceTiefling },
+  c7_face_dragonborn: { vs: 0.008, span: [65, 94, 50], headRz: 14, eyeW: 5, build: buildFaceDragonborn },
+  c7_face_clifferry_folk: { vs: 0.0073, span: [57, 92, 40], headRz: 13, eyeW: 5, build: buildFaceClifferryFolk },
+  c7_face_lampborn: { vs: 0.0073, span: [57, 94, 36], headRz: 13, eyeW: 5, build: buildFaceLampborn },
+  c7_face_ridgeborn: { vs: 0.0082, span: [71, 90, 37], headRz: 14, eyeW: 5, build: buildFaceRidgeborn },
+  c7_face_catfolk: { vs: 0.0073, span: [55, 96, 35], headRz: 13, eyeW: 5, build: buildFaceCatfolk },
+  c7_face_woodland_giant: { vs: 0.0082, span: [71, 98, 38], headRz: 14, eyeW: 5, build: buildFaceWoodlandGiant },
 });
+
+function buildRaceEyeSockets(id, cfg, eyeProfile) {
+  const eyeX = 5;
+  const eyeW = cfg.eyeW ?? 5;
+  const eyLocal = 16; // headCenterOffset (15) + eyeYOffset (1) relative to head pivot [0, P.headY, 0]
+  const ez = Math.round(cfg.headRz ?? 13) - 1;
+  return Object.freeze(
+    [-1, 1].map((s) => {
+      const exInner = s * Math.max(3, eyeX - 2);
+      const exOuter = s * (eyeX + eyeW - 2);
+      const xa = Math.min(exInner, exOuter);
+      const xb = Math.max(exInner, exOuter);
+      // Head-bone local metres: voxel index i spans [i, i + 1] * vs, so max edges add one voxel.
+      const toM = (v) => Number((v * cfg.vs).toFixed(6));
+      const min = Object.freeze([toM(xa), toM(eyLocal - 1), toM(ez - 1)]);
+      const max = Object.freeze([toM(xb + 1), toM(eyLocal + 2), toM(ez + 1)]);
+      return Object.freeze({
+        side: s < 0 ? 'L' : 'R',
+        bone: 'head',
+        bounds: Object.freeze({ min, max }),
+        center: Object.freeze(min.map((v, i) => Number(((v + max[i]) * 0.5).toFixed(6)))),
+        facing: Object.freeze([0, 0, 1]),
+        voxelSize: cfg.vs,
+        pupilShape: eyeProfile.pupilShape,
+        irisHex: eyeProfile.irisHex,
+        eyelidHex: eyeProfile.eyelidHex,
+        nocturnal: eyeProfile.nocturnal,
+      });
+    })
+  );
+}
+
+export const RACE_FACIAL_EYE_METADATA = Object.freeze(
+  Object.fromEntries(
+    Object.entries(RACE_FACIAL_V3_CONFIGS).map(([id, cfg]) => {
+      const spec = SPEC_BY_ID.get(id);
+      const eyeProfile = RACE_EYE_PROFILES[id] || buildRaceEyeProfile(spec);
+      const eyeSockets = buildRaceEyeSockets(id, cfg, eyeProfile);
+      return [id, Object.freeze({ eyeProfile, eyeSockets })];
+    })
+  )
+);
 
 export function buildRaceFacialBustV3(id, ctx = {}) {
   const cfg = RACE_FACIAL_V3_CONFIGS[id];
@@ -1832,5 +1899,22 @@ export function buildRaceFacialBustV3(id, ctx = {}) {
 export function upgradeRaceFacialEntry(entry) {
   const cfg = RACE_FACIAL_V3_CONFIGS[entry.id];
   if (!cfg) return entry;
-  return upgrade(entry, cfg.build, cfg.vs, cfg.span);
+  const upgraded = upgrade(entry, cfg.build, cfg.vs, cfg.span);
+  const eyeMeta = RACE_FACIAL_EYE_METADATA[entry.id];
+  if (!eyeMeta) return upgraded;
+  return Object.freeze({
+    ...upgraded,
+    eyeProfile: eyeMeta.eyeProfile,
+    eyeSockets: eyeMeta.eyeSockets,
+    creatureMeta: Object.freeze({
+      ...(upgraded.creatureMeta || {}),
+      eyeProfile: eyeMeta.eyeProfile,
+      eyeSockets: eyeMeta.eyeSockets,
+    }),
+    facialExpressionMeta: Object.freeze({
+      ...(upgraded.facialExpressionMeta || {}),
+      eyeProfile: eyeMeta.eyeProfile,
+      eyeSockets: eyeMeta.eyeSockets,
+    }),
+  });
 }

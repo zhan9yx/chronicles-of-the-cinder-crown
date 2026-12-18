@@ -54,7 +54,55 @@ const CORE_MINERAL = paint('metal', 0x8f561c);
  * 2. Slime Motion Profile, Gel Basal Contact Fit & Actions
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: 0.1,
+  nightGlow: 0.85,
+  moodTint: 'arcane_ember',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'core',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.064, -0.016, 0.064]),
+      max: Object.freeze([-0.016, 0.064, 0.112]),
+    }),
+    center: Object.freeze([-0.032, 0.024, 0.096]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.016,
+    pupilShape: 'GlowingCore',
+    irisHex: 0xffb833,
+    eyelidHex: 0x5c4226,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'core',
+    bounds: Object.freeze({
+      min: Object.freeze([0.032, -0.016, 0.064]),
+      max: Object.freeze([0.08, 0.064, 0.112]),
+    }),
+    center: Object.freeze([0.048, 0.024, 0.096]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.016,
+    pupilShape: 'GlowingCore',
+    irisHex: 0xffb833,
+    eyelidHex: 0x5c4226,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: 'Instinct',
+  attackStyle: 'slime_body_slam',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  anatomicalPreset: 'gel',
+  bendSign: 1,
   archetype: 'floating_ethereal',
   idle: 'coil',
   strideHz: 0.78,
@@ -189,7 +237,38 @@ export function build(ctx = {}) {
     },
   });
 
-  const add = sculptor(builder);
+
+function sculptorWithEyeMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, draw) => {
+    if (name !== 'core') return base(name, parent, pivot, lo, hi, draw);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      draw({ point, clear, rod, loft });
+    });
+  };
+}
+
+  const add = sculptorWithEyeMat(builder);
 
   // 1. Main Bone `torso`: Translucent Amber Gel Outer Membrane, Flat Skirt at y = 0
   add('torso', 'root', [0, 0, 0], [-25, 0, -25], [25, 36, 25], ({ point, loft }) => {
@@ -263,6 +342,36 @@ export function build(ctx = {}) {
     fillTaperedSpire(point, 0, 15, 0, -5, 19, -3, 1.8, 0.7, (x, y, z, t) =>
       t > 0.65 ? CORE_GLOW : CORE_CRYSTAL(x, y, z),
     );
+    // Option B in-place eye socket: clear old pocket & carve 1-voxel dark backing
+    for (const _es of [-1, 1]) {
+      for (let _ox = 0; _ox <= 1; _ox++) {
+        for (let _oy = 0; _oy <= 1; _oy++) {
+          for (let _oz = 0; _oz <= 1; _oz++) {
+            if (typeof clear === 'function') clear(_es * (3 + _ox), 15 + _oy, 5 + _oz);
+          }
+        }
+      }
+      for (let _oy = 0; _oy <= 1; _oy++) {
+        for (let _oz = -1; _oz <= 1; _oz++) {
+          point(_es * (3 - 1), 15 + _oy, 5 + _oz, 0x0e0f12, 1);
+        }
+      }
+    }
+    // Twin luminous amber core eye-nodes ('eye_cornea') with dark mineral sockets ('eyelid_skin')
+    for (const sx of [-1, 1]) {
+      for (let dx = 2; dx <= 4; dx += 1) {
+        for (let z = 4; z <= 6; z += 1) {
+          point(sx * dx, 18, z, CORE_MINERAL(sx * dx, 18, z), 'eyelid_skin');
+          point(sx * dx, 14, z, CORE_MINERAL(sx * dx, 14, z), 'eyelid_skin');
+        }
+      }
+      for (let dx = 2; dx <= 3; dx += 1) {
+        for (let dy = 15; dy <= 17; dy += 1) {
+          point(sx * dx, dy, 5, CORE_GLOW, 'eye_cornea');
+          point(sx * dx, dy, 6, CORE_GLOW, 'eye_cornea');
+        }
+      }
+    }
   });
 
   // 3. Top-Mounted Child Bone `crest`: Stalactite Calcite-Amber Drip Crown
@@ -427,6 +536,8 @@ export const ASSET_ENTRY = Object.freeze({
   creatureMeta: CREATURE_META,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   createInstance,
   buildVisual,

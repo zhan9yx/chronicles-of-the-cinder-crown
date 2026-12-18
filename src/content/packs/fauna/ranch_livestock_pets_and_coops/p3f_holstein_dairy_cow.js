@@ -34,8 +34,58 @@ export const ASSET_ID = 'c8_rnch_holstein_dairy_cow';
 export const PACK_ID = 'pack_c8_ranch_livestock_pets_and_coops';
 export const VOXEL_SIZE = 0.019;
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: false,
+  nightGlow: 0.12,
+  moodTint: Object.freeze([0.24, 0.18, 0.14]),
+});
+
+export const intelligenceTier = 'Low';
+
+export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+
+export const eyeSockets = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.133, 0, 0.114]),
+      max: Object.freeze([-0.076, 0.076, 0.171]),
+    }),
+    center: Object.freeze([-0.095, 0.038, 0.1425]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.019,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x1e1612,
+    eyelidHex: 0x2a2220,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.095, 0, 0.114]),
+      max: Object.freeze([0.152, 0.076, 0.171]),
+    }),
+    center: Object.freeze([0.114, 0.038, 0.1425]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.019,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x1e1612,
+    eyelidHex: 0x2a2220,
+    nocturnal: false,
+  }),
+]);
+
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'ungulate',
+  bendSign: -1,
+  attackStyle: 'horn_butt',
+  intelligenceTier,
+  eyeProfile,
+  emergentActions,
   idle: 'graze',
   strideHz: 1.24,
   breathHz: 0.30,
@@ -70,16 +120,6 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 
 // Cloven hoof pivot sits at y = 6 voxels (0.114m); sole rests flush at y = 0.
 // Head pivot sits at [0, 58, 42]; pink muzzle tip sits at [0, 48, 66] -> local [0, -10, 24] vox.
-export const eyeProfile = Object.freeze({
-  pupilShape: 'HorizontalRect',
-  nocturnalDilate: false,
-  nightGlow: 0.12,
-  moodTint: Object.freeze([0.24, 0.18, 0.14]),
-});
-
-export const intelligenceTier = 'Low';
-
-export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
 
 export const motionFit = Object.freeze({
   version: 1,
@@ -495,13 +535,29 @@ export function buildVisual(ctx = {}) {
         PALETTE.hornTip,
       );
 
-      // Glossy dark bovine eyes with sclera highlight
-      draw.point(s * 7, 59, 48, PALETTE.eyeDark, 'eye_cornea');
-      draw.point(s * 7, 59, 49, PALETTE.eyeDark, 'eye_cornea');
-      draw.point(s * 7, 60, 48, PALETTE.sclera, 'eye_cornea');
-      draw.point(s * 7, 60, 49, PALETTE.eyeDark, 'eye_cornea');
-      draw.point(s * 7, 61, 48, PALETTE.eyeRim, 'eyelid_skin');
-      draw.point(s * 7, 61, 49, PALETTE.eyeRim, 'eyelid_skin');
+      // Option B recessed bovine eye socket with dark backing, cornea, eyelid shutter & brow overhang
+      for (let y = 59; y <= 60; y++) {
+        for (let z = 48; z <= 50; z++) {
+          draw.clear(s * 7, y, z);
+          draw.clear(s * 8, y, z);
+          draw.point(s * 4, y, z, 0x141218);
+          const isPupil = y === 59 && (z === 48 || z === 49);
+          const isSclera = y === 60 && z === 48;
+          const col = isSclera ? PALETTE.sclera : isPupil ? 0x100c0a : PALETTE.eyeDark;
+          draw.point(s * 5, y, z, col, 'eye_cornea');
+          draw.point(s * 6, y, z, col, 'eye_cornea');
+        }
+      }
+      for (let z = 48; z <= 50; z++) {
+        for (const ox of [6, 7]) {
+          draw.point(s * ox, 61, z, PALETTE.eyeRim, 'eyelid_skin');
+          draw.point(s * ox, 58, z, PALETTE.eyeRim, 'eyelid_skin');
+        }
+      }
+      for (let z = 47; z <= 51; z++) {
+        draw.point(s * 7, 62, z, PALETTE.patchBlack);
+        draw.point(s * 8, 62, z, PALETTE.patchBlack);
+      }
     }
   });
 
@@ -658,7 +714,8 @@ function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
         }
       }
     }
-    draw({ point, rod, loft, grid: g });
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    draw({ point, rod, loft, clear, grid: g });
   });
 }
 
@@ -729,6 +786,7 @@ export const ASSET_ENTRY = Object.freeze({
   motionFit,
   availableActions,
   eyeProfile,
+  eyeSockets,
   intelligenceTier,
   emergentActions,
   creatureMeta: Object.freeze({

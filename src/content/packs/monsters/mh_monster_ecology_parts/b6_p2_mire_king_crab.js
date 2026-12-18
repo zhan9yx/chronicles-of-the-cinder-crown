@@ -85,6 +85,42 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Heavy Crustacean Contact Fit & Actions
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Compound', nocturnalDilate: 0.15, nightGlow: 0.1, moodTint: 'amber_chitin' });
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'eyestalk_L',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.096, 0.128, 0]),
+      max: Object.freeze([0, 0.32, 0.128]),
+    }),
+    center: Object.freeze([-0.048, 0.24, 0.08]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.032,
+    pupilShape: 'Compound',
+    irisHex: 0xd49630,
+    eyelidHex: 0x524638,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'eyestalk_R',
+    bounds: Object.freeze({
+      min: Object.freeze([0.032, 0.128, 0]),
+      max: Object.freeze([0.128, 0.32, 0.128]),
+    }),
+    center: Object.freeze([0.08, 0.24, 0.08]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.032,
+    pupilShape: 'Compound',
+    irisHex: 0xd49630,
+    eyelidHex: 0x524638,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MIRE_CRAB_MOTION_PROFILE = Object.freeze({
   archetype: 'crustacean_arachnid',
   idle: 'guard',
@@ -100,6 +136,12 @@ export const MIRE_CRAB_MOTION_PROFILE = Object.freeze({
   windup: 0.34,
   strike: 0.14,
   recovery: 0.38,
+  intelligenceTier: 'Instinct',
+  attackStyle: 'spider_fang_stab',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'heavy',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
 });
 
 export const MIRE_CRAB_AVAILABLE_ACTIONS = Object.freeze([
@@ -149,25 +191,25 @@ export const MIRE_CRAB_MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'FL',
       chain: Object.freeze(['leg_L1_upper', 'leg_L1_lower']),
-      at: Object.freeze([-5 * VOXEL_SIZE_M, -13 * VOXEL_SIZE_M, 0]),
+      at: Object.freeze([-5 * VOXEL_SIZE_M, -14 * VOXEL_SIZE_M, 0]),
       ...FIT_FRAME,
     }),
     Object.freeze({
       id: 'FR',
       chain: Object.freeze(['leg_R1_upper', 'leg_R1_lower']),
-      at: Object.freeze([5 * VOXEL_SIZE_M, -13 * VOXEL_SIZE_M, 0]),
+      at: Object.freeze([5 * VOXEL_SIZE_M, -14 * VOXEL_SIZE_M, 0]),
       ...FIT_FRAME,
     }),
     Object.freeze({
       id: 'BL',
       chain: Object.freeze(['leg_L4_upper', 'leg_L4_lower']),
-      at: Object.freeze([-5 * VOXEL_SIZE_M, -13 * VOXEL_SIZE_M, 0]),
+      at: Object.freeze([-5 * VOXEL_SIZE_M, -14 * VOXEL_SIZE_M, 0]),
       ...FIT_FRAME,
     }),
     Object.freeze({
       id: 'BR',
       chain: Object.freeze(['leg_R4_upper', 'leg_R4_lower']),
-      at: Object.freeze([5 * VOXEL_SIZE_M, -13 * VOXEL_SIZE_M, 0]),
+      at: Object.freeze([5 * VOXEL_SIZE_M, -14 * VOXEL_SIZE_M, 0]),
       ...FIT_FRAME,
     }),
   ]),
@@ -305,6 +347,20 @@ export function buildVisual(ctx = {}) {
   });
 
   const part = sculptor(rigHandle);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    rigHandle.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // --------------------------------------------------------------------------
   // 1. HIGH-DOMED SPINY MUD-CRUSTED CARAPACE (`body` on `root`)
@@ -413,7 +469,8 @@ export function buildVisual(ctx = {}) {
     [evenLo(-17), evenLo(4), evenLo(-4)],
     [17, 20, 22],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
+      // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+      rod([[-5, 13, 2, 4], [5, 13, 2, 4]], mouth.meta.gum);
       loft(MIRE_CRAB_SECTIONS, jawHinge[2], 20, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -427,13 +484,13 @@ export function buildVisual(ctx = {}) {
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const ex = s * 7;
-    part(
+    partEye(
       `eyestalk_${side}`,
       'head',
       [ex, 20, 12],
       [evenLo(ex - 4), evenLo(18), evenLo(9)],
       [ex + 4, 30, 17],
-      ({ point, rod }) => {
+      ({ point, rod }, setMat) => {
         rod(
           [
             [ex, 19.5, 12.0, 1.6],
@@ -441,15 +498,22 @@ export function buildVisual(ctx = {}) {
           ],
           PAL.stalkArmor
         );
-        // Glowing fiery-amber compound eye bulb atop tall stalk
-        const bx = Math.round(ex + s * 1.5);
-        for (let dy = 0; dy <= 2; dy++) {
-          for (let dx = -1; dx <= 1; dx++) {
-            point(bx + dx, 26 + dy, 13, PAL.eyeAmber);
-            point(bx + dx, 26 + dy, 14, dy === 1 && dx === 0 ? PAL.eyePupil : PAL.eyeAmber);
+        // Glowing fiery-amber compound eye bulb atop tall stalk (semantic eyelid rim + exposed cornea)
+        const bx = ex + s * 2;
+        for (let dx = -1; dx <= 1; dx++) {
+          for (let y = 24; y <= 29; y++) {
+            for (let z = 12; z <= 15; z++) {
+              const isCore = y >= 26 && y <= 28 && z >= 13 && z <= 15;
+              if (isCore) {
+                const col = (y === 28 && dx === 0 && z >= 14) ? PAL.eyeGlint
+                  : (y === 27 && dx === 0 && z >= 14 ? PAL.eyePupil : PAL.eyeAmber);
+                setMat(bx + dx, y, z, col, 'eye_cornea');
+              } else if (y <= 25 || y === 29 || z === 12) {
+                setMat(bx + dx, y, z, PAL.stalkArmor, 'eyelid_skin');
+              }
+            }
           }
         }
-        point(bx, 28, 14, PAL.eyeGlint);
       }
     );
   }
@@ -670,6 +734,10 @@ export const ASSET_ENTRY = Object.freeze({
     'giant_chela',
     'creature_v3_2',
   ]),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  motionProfile: MIRE_CRAB_MOTION_PROFILE,
+  motionFit: MIRE_CRAB_MOTION_FIT,
   buildVisual,
   createInstance,
 });

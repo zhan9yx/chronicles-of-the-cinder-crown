@@ -63,6 +63,100 @@ const ORAL_TONGUE = 0xcc6c78;
  * 2. Canid Motion Profile, Contact Fit & Action Repertoire
  * ========================================================================== */
 
+function createEyeSculptor(r) {
+  let eyeG = null;
+  let eyeLo = null;
+  const origBone = r.bone.bind(r);
+  const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
+    if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
+    return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+      const prevG = eyeG;
+      const prevLo = eyeLo;
+      if (name === 'head' || name === 'eye_L' || name === 'eye_R') {
+        eyeG = g;
+        eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
+      }
+      fn(g);
+      eyeG = prevG;
+      eyeLo = prevLo;
+    });
+  };
+  const part = sculptor({ bone });
+  const eyeSet = (x, y, z, color, mat) => {
+    if (!eyeG || !eyeLo) return;
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    const lx = xi - eyeLo[0];
+    const ly = yi - eyeLo[1];
+    const lz = zi - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      const c = typeof color === 'function' ? color(xi, yi, zi) : color;
+      if (c != null) {
+        eyeG.clear(lx, ly, lz);
+        eyeG.set(lx, ly, lz, 0x161414, 1);
+        eyeG.set(lx, ly, lz, c, mat);
+      }
+    }
+  };
+  const eyeBox = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+    const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+    for (let z = za; z <= zb; z++) {
+      for (let y = ya; y <= yb; y++) {
+        for (let x = xa; x <= xb; x++) {
+          const c = typeof colorOrFn === 'function' ? colorOrFn(x, y, z) : colorOrFn;
+          if (c != null) eyeSet(x, y, z, c, mat);
+        }
+      }
+    }
+  };
+  return { part, eyeSet, eyeBox };
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: 0.72,
+  nightGlow: 0.55,
+  moodTint: 'predator_gold',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.105, 0, 0.135]),
+      max: Object.freeze([-0.06, 0.075, 0.195]),
+    }),
+    center: Object.freeze([-0.09, 0.03, 0.165]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.015,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xd99b26,
+    eyelidHex: 0x545960,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.075, 0, 0.135]),
+      max: Object.freeze([0.12, 0.075, 0.195]),
+    }),
+    center: Object.freeze([0.105, 0.03, 0.165]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.015,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xd99b26,
+    eyelidHex: 0x545960,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'prowl',
@@ -79,6 +173,13 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.34,
   strike: 0.16,
   recovery: 0.4,
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'canid',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Low',
+  attackStyle: 'canid_lunge_bite',
+  emergentActions: Object.freeze(['pack_howl', 'play_bow', 'paw_lick_groom', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -272,7 +373,7 @@ export function build(ctx = {}) {
     },
   });
 
-  const add = sculptor(builder);
+  const { part: add, eyeBox } = createEyeSculptor(builder);
 
   // 1. Torso: Deep Athletic Chest & Thick Winter Shoulder Ruff
   add('torso', 'root', [0, 45, 6], [-15, 30, -18], [15, 62, 28], ({ loft }) => {
@@ -299,11 +400,20 @@ export function build(ctx = {}) {
     loft(BODY_PROFILE, 30, 52, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, FUR_RUFF);
+    // Cold amber wolf eyes (`eye_cornea`) framed beneath dark brow ridges (`eyelid_skin`)
+    for (const s of [-1, 1]) {
+      eyeBox(s * 5, 51, 39, s * 7, 52, 42, FUR_SADDLE, 'eyelid_skin');
+      eyeBox(s * 5, 48, 39, s * 7, 48, 42, FUR_SADDLE, 'eyelid_skin');
+      eyeBox(s * 6, 49, 40, s * 7, 50, 41, (x, y, z) => (
+        z === 41 && Math.abs(x) === 7 && y === 50 ? EYE_PUPIL : EYE_AMBER
+      ), 'eye_cornea');
+    }
   });
 
   // 5. Jaw: Articulated Fanged Lower Wolf Jaw
   add('jaw', 'head', [0, 44, 35], [-8, 38, 30], [8, 48, 52], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    rod([[-2.374, 44, 35, 3], [2.374, 44, 35, 3]], mouth.meta.gum);
     loft(BODY_PROFILE, 34, 51, mouth.lower);
     mouth.dentition({ point }, false);
   });
@@ -547,6 +657,7 @@ export const ASSET_ENTRY = Object.freeze({
   budget: BUDGET,
   iconRecipe: ICON_RECIPE,
   creatureMeta: CREATURE_META,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

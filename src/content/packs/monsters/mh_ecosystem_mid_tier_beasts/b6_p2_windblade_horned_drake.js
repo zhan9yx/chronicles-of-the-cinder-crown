@@ -63,7 +63,58 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: "VerticalSlit",
+  nocturnalDilate: 0.72,
+  nightGlow: 0.55,
+  moodTint: "predator_gold",
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.175, 0.025, 0.175]),
+      max: Object.freeze([-0.075, 0.125, 0.225]),
+    }),
+    center: Object.freeze([-0.125, 0.075, 0.2]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.025,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xf0a829,
+    eyelidHex: 0x416b63,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.1, 0.025, 0.175]),
+      max: Object.freeze([0.2, 0.125, 0.225]),
+    }),
+    center: Object.freeze([0.15, 0.075, 0.2]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.025,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xf0a829,
+    eyelidHex: 0x416b63,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: "Medium",
+  attackStyle: "raptor_talon_dive",
+  emergentActions: Object.freeze(["preen", "sun_bask", "doze", "sleep", "flee_panic"]),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  anatomicalPreset: "avian",
+  bendSign: -1,
+  wingBind: "spread",
+
   archetype: 'avian_winged',
   idle: 'guard',
   wingLag: 0.34,
@@ -101,7 +152,7 @@ const DRAKE_JOINT_LIMITS = Object.freeze({
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -327,6 +378,71 @@ function buildWindbladeHornedDrakeRig(assetId, options = {}) {
       lodStep: 2,
     }
   );
+    const _origBone = kernel.bone.bind(kernel);
+  kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (boneName !== 'head' || typeof drawFn !== 'function') {
+      return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+    }
+    return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+      drawFn(g);
+      {
+        const lx0 = pivot[0] - origin[0];
+        const ly0 = pivot[1] - origin[1];
+        const lz0 = pivot[2] - origin[2];
+        const clearSem = (wx, wy, wz) => {
+          const gx = Math.round(wx - lx0);
+          const gy = Math.round(wy - ly0);
+          const gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+            g.clear(gx, gy, gz);
+          }
+        };
+        const stampSem = (wx, wy, wz, col, mat) => {
+          const gx = Math.round(wx - lx0);
+          const gy = Math.round(wy - ly0);
+          const gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+            g.set(gx, gy, gz, col, mat);
+          }
+        };
+        // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
+        // place layered eye_cornea + 1-voxel brow overhang & hard-edge eyelid_skin shutter (LOD0 & LOD1)
+        for (const s of [-1, 1]) {
+          const ex = s * 5;
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oy = 0; oy <= 1; oy++) {
+              for (let oz = 0; oz <= 1; oz++) {
+                clearSem(ex + s * ox, 33 + oy, 25 + oz);
+              }
+            }
+          }
+          for (let oy = 0; oy <= 1; oy++) {
+            for (let oz = -1; oz <= 1; oz++) {
+              stampSem(ex - s, 33 + oy, 25 + oz, 0x0e0f12, 1);
+            }
+          }
+          for (let ox = 0; ox <= 1; ox++) {
+            for (let oy = 0; oy <= 1; oy++) {
+              for (let oz = 0; oz <= 1; oz++) {
+                const isPupil = ox === 0 && oy === 0 && oz === 1;
+                stampSem(ex + s * ox, 33 + oy, 25 + oz, isPupil ? 0x14181c : 0xf0a829, 'eye_cornea');
+              }
+            }
+          }
+          for (let ox = -1; ox <= 2; ox++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              stampSem(ex + s * ox, 33 + 2, 25 + oz, 0x416b63, 'eyelid_skin');
+            }
+          }
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              stampSem(ex + s * ox, 33 - 1, 25 + oz, 0x416b63, 'eyelid_skin');
+            }
+          }
+        }
+      }
+    });
+  };
   const part = sculptor(kernel);
 
   // 1. Muscular wyvern pelvis (z = -20..0)
@@ -442,7 +558,8 @@ function buildWindbladeHornedDrakeRig(assetId, options = {}) {
   // 6. Articulated bladed lower jaw via oralSculpt
   part('jaw', 'head', [0, 30, 22], [-8, 22, 18], [8, 34, 36], (draw) => {
     draw.loft(head, 22, 34, mouth.lower);
-    mouth.condyle(draw);
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    draw.rod([[-2.039, 30.2, 22, 2], [2.039, 30.2, 22, 2]], mouth.meta.gum);
     // Razor celadon lower jaw chin-blade (guarantees crisp LOD1 thickness)
     fillCapsule(
       draw,
@@ -725,6 +842,8 @@ export const WINDBLADE_DRAKE_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyArchet
 });
 
 export const ASSET_ENTRY = Object.freeze({
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   id: ASSET_ID,
   itemId: ITEM_ID,
   packId: PACK_ID,

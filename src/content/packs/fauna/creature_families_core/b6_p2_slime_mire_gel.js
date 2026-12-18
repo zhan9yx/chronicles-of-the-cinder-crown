@@ -47,8 +47,54 @@ export const creatureFamily = Object.freeze({
   forms: Object.freeze(['base', 'dense_core']),
 });
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'torso',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.105, 0.27, 0.285]),
+      max: Object.freeze([-0.075, 0.345, 0.315]),
+    }),
+    center: Object.freeze([-0.09, 0.3, 0.3]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.015,
+    pupilShape: 'GlowingCore',
+    irisHex: 0x66e85a,
+    eyelidHex: 0x2d6e36,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'torso',
+    bounds: Object.freeze({
+      min: Object.freeze([0.09, 0.27, 0.285]),
+      max: Object.freeze([0.12, 0.345, 0.315]),
+    }),
+    center: Object.freeze([0.105, 0.3, 0.3]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.015,
+    pupilShape: 'GlowingCore',
+    irisHex: 0x66e85a,
+    eyelidHex: 0x2d6e36,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+// Turn 25 sidecars forwarded by phase2Wire (the base entry keeps its own floating_ethereal motionProfile).
+export const anatomicalPreset = 'gel';
+export const bendSign = 1;
+export const attackStyle = 'slime_body_slam';
+
 export const motionProfile = Object.freeze({
   archetype: 'slime_elemental',
+  anatomicalPreset: 'gel',
+  bendSign: 1,
+  attackStyle: 'slime_body_slam',
+  intelligenceTier,
+  eyeProfile,
+  eyeSockets: EYE_SOCKETS,
+  emergentActions,
   idle: 'coil',
   strideHz: 0.82,
   breathHz: 0.54,
@@ -261,12 +307,22 @@ function sculptSurfaceDetails(draw, pal) {
   ]) {
     draw.rod([[bx, by, bz, 1.35], [bx, by + 1.0, bz, 0.95]], pal.dewDrop);
   }
-  // Subtle bioluminescent eyespots on the front membrane (+Z)
+  // Option B recessed bioluminescent eyespots on front membrane (+Z): clear outer recess, dark backing, 2x2+ cornea, 2-vox gel brow & lower rim
   for (const s of [-1, 1]) {
-    draw.rod([[s * 6.5, 19.5, 18.8, 1.6], [s * 6.5, 19.5, 19.8, 1.1]], pal.eyeDark, 'eye_cornea');
-    draw.point(s * 6, 20, 20, pal.eyeGlow, 'eye_cornea');
-    draw.point(s * 6, 21, 19, pal.gelRim, 'eyelid_skin');
-    draw.point(s * 7, 21, 19, pal.gelRim, 'eyelid_skin');
+    for (const dx of [6, 7]) {
+      for (const dy of [19, 20]) {
+        if (typeof draw.clear === 'function') draw.clear(s * dx, dy, 20);
+        draw.point(s * dx, dy, 17, 0x101812);
+        draw.point(s * dx, dy, 19, pal.eyeDark, 'eye_cornea');
+        draw.point(s * dx, dy, 20, (dy === 20 && dx === 6) ? pal.eyeGlow : pal.eyeDark, 'eye_cornea');
+      }
+      for (const by of [21, 22]) {
+        draw.point(s * dx, by, 19, pal.gelRim, 'eyelid_skin');
+        draw.point(s * dx, by, 20, pal.gelRim, 'eyelid_skin');
+      }
+      draw.point(s * dx, 18, 19, pal.gelRim, 'eyelid_skin');
+      draw.point(s * dx, 18, 20, pal.gelRim, 'eyelid_skin');
+    }
   }
 }
 

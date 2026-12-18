@@ -16,10 +16,9 @@
  *   displaying twin crisp dark rock-dove wing bars and charcoal primary pinions.
  * - Bipedal 3-toed coral-pink feet (`leg_L/R_upper -> lower -> foot_L/R`) grounded flush at y = 0
  *   on both LOD0 and LOD1, with a tiny leather-strapped brass scroll message tube bound to `leg_R_lower`,
- *   paired with `JointConstraints` (`jointLimits`) and bipedal `motionFit` (`preset: 'humanoid'`).
+ *   paired with `JointConstraints` (`jointLimits`) and bipedal `motionFit` (`preset: 'avian'`).
  */
 
-import { Euler, Quaternion, Vector3 } from 'three';
 import { rig } from '../../../core/VoxelV3RigKernel.js';
 import {
   axialProfile,
@@ -114,7 +113,59 @@ function shadePigeonHead(x, y, z) {
   return n > 0.45 ? PAL.slateMid : PAL.slateDeep;
 }
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: "Round",
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: "natural_amber",
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.048, 0, 0.04]),
+      max: Object.freeze([-0.024, 0.032, 0.056]),
+    }),
+    center: Object.freeze([-0.04, 0.016, 0.048]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.008,
+    pupilShape: 'Round',
+    irisHex: 0xe87a24,
+    eyelidHex: 0x7b8594,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.032, 0, 0.04]),
+      max: Object.freeze([0.056, 0.032, 0.056]),
+    }),
+    center: Object.freeze([0.048, 0.016, 0.048]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.008,
+    pupilShape: 'Round',
+    irisHex: 0xe87a24,
+    eyelidHex: 0x7b8594,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+export const eyeProfile = EYE_PROFILE;
+
 export const PIGEON_MOTION_PROFILE = Object.freeze({
+  intelligenceTier: "Low",
+  attackStyle: "beak_peck_spur",
+  emergentActions: Object.freeze(["preen", "dust_bathe", "doze", "sleep", "flee_panic"]),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  anatomicalPreset: "avian",
+  bendSign: -1,
+  wingBind: "folded",
+
   archetype: 'avian_winged',
   idle: 'perch',
   strideHz: 1.42,
@@ -171,7 +222,7 @@ const PIGEON_SECTIONS = axialProfile([
   [30, 30.2, 0.9, 0.9],
 ]);
 
-// Bipedal avian motionFit (`preset: 'humanoid'`, L/R 3-toed pink feet at y = 0 + beak anchor)
+// Bipedal avian motionFit (`preset: 'avian'`, L/R 3-toed pink feet at y = 0 + beak anchor)
 const FIT_FRAME = Object.freeze({
   up: Object.freeze([0, 1, 0]),
   forward: Object.freeze([0, 0, 1]),
@@ -179,7 +230,7 @@ const FIT_FRAME = Object.freeze({
 
 export const PIGEON_MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -221,12 +272,32 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
   }
 }
 
-const _AX_Y = new Vector3(0, 1, 0);
-const _AX_Z = new Vector3(0, 0, 1);
-const _Q1 = new Quaternion();
-const _Q2 = new Quaternion();
-const _Q3 = new Quaternion();
-const _WING_EULER = new Euler(0, 0, 0, 'XYZ');
+function _composeWingEulerXYZ(az1, ay, az2) {
+  const c1 = Math.cos(az1 * 0.5), s1 = Math.sin(az1 * 0.5);
+  const c2 = Math.cos(ay * 0.5), s2 = Math.sin(ay * 0.5);
+  const c3 = Math.cos(az2 * 0.5), s3 = Math.sin(az2 * 0.5);
+  const w12 = c1 * c2, x12 = -s1 * s2, y12 = c1 * s2, z12 = s1 * c2;
+  const x = x12 * c3 + y12 * s3;
+  const y = y12 * c3 - x12 * s3;
+  const z = z12 * c3 + w12 * s3;
+  const w = w12 * c3 - z12 * s3;
+  const m11 = 1 - 2 * (y * y + z * z);
+  const m12 = 2 * (x * y - z * w);
+  const m13 = 2 * (x * z + y * w);
+  const m22 = 1 - 2 * (x * x + z * z);
+  const m23 = 2 * (y * z - x * w);
+  const m33 = 1 - 2 * (x * x + y * y);
+  const ey = Math.asin(Math.max(-1, Math.min(1, m13)));
+  let ex, ez;
+  if (Math.abs(m13) < 0.9999999) {
+    ex = Math.atan2(-m23, m33);
+    ez = Math.atan2(-m12, m11);
+  } else {
+    ex = Math.atan2(2 * (y * z + x * w), m22);
+    ez = 0;
+  }
+  return { x: ex, y: ey, z: ez };
+}
 
 function smoothstep(v) {
   return v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
@@ -305,22 +376,24 @@ function applyPigeonMotion(joints, t, clip, params) {
   for (const [tag, s] of [['L', -1], ['R', 1]]) {
     const sh = byName[`wing_${tag}_shoulder`];
     if (sh) {
-      if (spreadAmt <= 0.01) {
+      if (clip === 'preen' && tag === 'L') {
+        const preenWave = 0.5 + 0.5 * Math.sin(elapsed * 4.2);
+        sh.rotation.x = 0.14 * preenWave;
+        sh.rotation.y = s * (0.28 + 0.12 * preenWave);
+        sh.rotation.z = s * (-0.36 - 0.18 * preenWave);
+      } else if (spreadAmt <= 0.01) {
         sh.rotation.x = 0.02 * Math.sin(phase) * strut;
         sh.rotation.y = 0;
         sh.rotation.z = s * (-0.02 + 0.025 * flap);
       } else {
-        _Q1.setFromAxisAngle(_AX_Z, s * (0.16 * air + flap * spreadAmt));
-        _Q2.setFromAxisAngle(_AX_Y, -s * 1.4 * spreadAmt);
-        _Q3.setFromAxisAngle(_AX_Z, s * 1.44 * air);
-        _WING_EULER.setFromQuaternion(_Q1.multiply(_Q2).multiply(_Q3), 'XYZ');
-        sh.rotation.x = _WING_EULER.x;
-        sh.rotation.y = _WING_EULER.y;
-        sh.rotation.z = _WING_EULER.z;
+        const _we = _composeWingEulerXYZ(s * (0.16 * air + flap * spreadAmt), -s * 1.4 * spreadAmt, s * 1.44 * air);
+        sh.rotation.x = _we.x;
+        sh.rotation.y = _we.y;
+        sh.rotation.z = _we.z;
       }
       commitJoint(sh);
     }
-    set(`wing_${tag}_inner`, 0, 0, spreadAmt > 0.01 ? s * 0.22 * flap * air : 0);
+    set(`wing_${tag}_inner`, 0, 0, clip === 'preen' && tag === 'L' ? s * (0.32 + 0.14 * Math.sin(elapsed * 4.2)) : spreadAmt > 0.01 ? s * 0.22 * flap * air : 0);
     set(`wing_${tag}_wrist`, 0, 0, spreadAmt > 0.01 ? s * 0.16 * flap * air : 0);
     set(`wing_${tag}_tip`, 0, 0, spreadAmt > 0.01 ? s * 0.12 * flap * air : 0);
   }
@@ -363,6 +436,62 @@ export function buildVisual(ctx = {}) {
     motionProfile: ctx.motionProfile ?? PIGEON_MOTION_PROFILE,
     availableActions: ctx.availableActions ?? PIGEON_AVAILABLE_ACTIONS,
   });
+  const _origBone = rigHandle.bone.bind(rigHandle);
+  rigHandle.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (boneName !== 'head' || typeof drawFn !== 'function') {
+      return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+    }
+    return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+      drawFn(g);
+      const lx0 = pivot[0] - origin[0];
+      const ly0 = pivot[1] - origin[1];
+      const lz0 = pivot[2] - origin[2];
+      const stampSem = (wx, wy, wz, col, mat) => {
+        const gx = Math.round(wx - lx0);
+        const gy = Math.round(wy - ly0);
+        const gz = Math.round(wz - lz0);
+        if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+          g.set(gx, gy, gz, col, mat);
+        }
+      };
+      const clearSem = (wx, wy, wz) => {
+        const gx = Math.round(wx - lx0);
+        const gy = Math.round(wy - ly0);
+        const gz = Math.round(wz - lz0);
+        if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+          g.clear(gx, gy, gz);
+        }
+      };
+      // Option B recessed eye socket cavity + solid dark backing
+      for (const _es of [-1, 1]) {
+        for (let _oy = 0; _oy <= 1; _oy++) {
+          for (let _oz = 0; _oz <= 1; _oz++) {
+            for (let _ox = 0; _ox <= 1; _ox++) clearSem(_es * (5 + _ox), 32 + _oy, 20 + _oz);
+            stampSem(_es * 4, 32 + _oy, 20 + _oz, 0x111014, 1);
+          }
+          stampSem(_es * 5, 32 + _oy, 19, 0x111014, 1);
+        }
+      }
+        for (const s of [-1, 1]) {
+          const ex = s * 5;
+          for (let ox = 0; ox <= 1; ox++) {
+            for (let oy = 0; oy <= 1; oy++) {
+              for (let oz = 0; oz <= 1; oz++) {
+                const isPupil = ox === 0 && oy === 0 && oz === 1;
+                stampSem(ex + s * ox, 32 + oy, 20 + oz, isPupil ? 0x141010 : 0xe87a24, 'eye_cornea');
+              }
+            }
+          }
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              stampSem(ex + ox, 32 + 2, 20 + oz, 0x7b8594, 'eyelid_skin');
+              stampSem(ex + ox, 32 - 1, 20 + oz, 0x7b8594, 'eyelid_skin');
+            }
+          }
+        }
+    });
+  };
+
 
   const part = sculptor(rigHandle);
 
@@ -735,7 +864,15 @@ export function createInstance() {
   });
 }
 
+export const MOTION_PROFILE = PIGEON_MOTION_PROFILE;
+export const motionProfile = PIGEON_MOTION_PROFILE;
+export const MOTION_FIT = PIGEON_MOTION_FIT;
+export const motionFit = PIGEON_MOTION_FIT;
+
 export const ASSET_ENTRY = Object.freeze({
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  motionFit: MOTION_FIT,
   id: ASSET_ID,
   packId: PACK_ID,
   name: '信鸽',

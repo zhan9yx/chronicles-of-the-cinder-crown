@@ -16,6 +16,7 @@
  */
 
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { commitJoint } from '../../../../core/creature_motion/JointConstraints.js';
@@ -31,6 +32,40 @@ export const ITEM_ID = 'c10_amb_plaza_white_doves';
 export const ASSET_ID = ITEM_ID;
 export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
 export const VOXEL_SIZE_M = 0.008;
+
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.3, nightGlow: 0.15, moodTint: 'natural_amber' });
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.04, 0, 0.016]),
+      max: Object.freeze([-0.024, 0.032, 0.048]),
+    }),
+    center: Object.freeze([-0.032, 0.016, 0.032]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.008,
+    pupilShape: 'Round',
+    irisHex: 0x1a1816,
+    eyelidHex: 0xd4a45a,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.032, 0, 0.016]),
+      max: Object.freeze([0.048, 0.032, 0.048]),
+    }),
+    center: Object.freeze([0.04, 0.016, 0.032]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.008,
+    pupilShape: 'Round',
+    irisHex: 0x1a1816,
+    eyelidHex: 0xd4a45a,
+    nocturnal: false,
+  }),
+]);
 
 export const motionProfile = Object.freeze({
   archetype: 'avian_winged',
@@ -49,6 +84,14 @@ export const motionProfile = Object.freeze({
   windup: 0.38,
   strike: 0.18,
   recovery: 0.40,
+  intelligenceTier: 'Low',
+  attackStyle: 'beak_peck_spur',
+  emergentActions: Object.freeze(['preen', 'dust_bathe', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'folded',
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const availableActions = Object.freeze([
@@ -75,7 +118,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 // Coral-pink avian foot pivots sit at y = 3 voxels (0.024m); toes rest flat at y = 0.
 export const motionFit = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -330,7 +373,12 @@ export function buildVisual(ctx = {}) {
     tongue: PALETTE.tongue,
   });
 
+  const doveLimits = {
+    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-1.05, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-1.05, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  };
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
+    limits: doveLimits,
     oral: mouth.meta,
     lodStep: 2,
     motionProfile,
@@ -339,6 +387,28 @@ export function buildVisual(ctx = {}) {
   });
 
   const part = sculptor(model);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    model.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      const clearMat = (x, y, z) => {
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.clear(ix, iy, iz);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat, clearMat));
+    });
 
   // 1. Pelvis / Rear Rump (parented to root, full ivory-pearl underside)
   part('pelvis', 'root', [0, 16, -6], [-10, 8, -17], [10, 24, 3], (draw) => {
@@ -368,7 +438,7 @@ export function buildVisual(ctx = {}) {
   // 5. Rounded Dove Head (`head`) with Glossy Eyes, Pale Cere & Slender Tapered Upper Beak
   const headPlug = loftSocketPlug(headProfile, 12, -1, 0.34, 2);
   const lipAt = (z) => 25.6 - Math.max(0, z - 20) * 0.08;
-  part('head', 'neck_0', [0, 26, 13], [-6, 21, 7], [6, 33, 29], (draw) => {
+  partEye('head', 'neck_0', [0, 26, 13], [-6, 21, 7], [6, 33, 29], (draw, setMat, clearMat) => {
     draw.loft(headProfile, 11, 27, (x, y, z, v, u) => {
       if (z >= 21 && y < lipAt(z)) return null;
       return shadeDoveHead(x, y, z, v, u);
@@ -379,12 +449,22 @@ export function buildVisual(ctx = {}) {
     draw.point(0, 26, 25, PALETTE.beakPale);
     draw.point(0, 25, 26, PALETTE.beakTip);
     draw.point(0, 25, 27, PALETTE.beakTip);
-    // Dark glossy dove eyes with subtle golden-amber iris rim
+    // Dark glossy dove eyes with subtle golden-amber iris rim (semantic eyelid + exposed cornea)
     for (const s of [-1, 1]) {
-      draw.point(s * 4, 27, 16, PALETTE.eyeDark);
-      draw.point(s * 4, 27, 17, PALETTE.eyeDark);
-      draw.point(s * 4, 28, 16, PALETTE.eyeRim);
-      draw.point(s * 4, 26, 16, PALETTE.eyeRim);
+      for (let x = Math.min(s * 4, s * 5); x <= Math.max(s * 4, s * 5); x++) {
+        for (let y = 26; y <= 29; y++) {
+          for (let z = 15; z <= 18; z++) {
+            clearMat(x, y, z);
+            setMat(x, y, z, 0x161414, 1);
+            const isCore = y >= 27 && y <= 28 && z >= 16 && z <= 17;
+            if (isCore) {
+              setMat(x, y, z, PALETTE.eyeDark, 'eye_cornea');
+            } else if (y === 29 || y === 26 || z === 15 || z === 18) {
+              setMat(x, y, z, PALETTE.eyeRim, 'eyelid_skin');
+            }
+          }
+        }
+      }
     }
   });
 
@@ -608,6 +688,8 @@ export const ASSET_ENTRY = Object.freeze({
   pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
   bounds: DEFAULT_BOUNDS,
   colliders: Object.freeze([DEFAULT_COLLIDER]),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile,
   motionFit,
   availableActions,

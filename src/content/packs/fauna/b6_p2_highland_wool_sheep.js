@@ -100,6 +100,100 @@ function shadeBlackFace(x, y, z) {
   return PAL.faceBlack;
 }
 
+function createEyeSculptor(r) {
+  let eyeG = null;
+  let eyeLo = null;
+  const origBone = r.bone.bind(r);
+  const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
+    if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
+    return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+      const prevG = eyeG;
+      const prevLo = eyeLo;
+      if (name === 'head' || name === 'eye_L' || name === 'eye_R') {
+        eyeG = g;
+        eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
+      }
+      fn(g);
+      eyeG = prevG;
+      eyeLo = prevLo;
+    });
+  };
+  const part = sculptor({ bone });
+  const eyeSet = (x, y, z, color, mat) => {
+    if (!eyeG || !eyeLo) return;
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    const lx = xi - eyeLo[0];
+    const ly = yi - eyeLo[1];
+    const lz = zi - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      const c = typeof color === 'function' ? color(xi, yi, zi) : color;
+      if (c != null) {
+        eyeG.clear(lx, ly, lz);
+        eyeG.set(lx, ly, lz, 0x161414, 1);
+        eyeG.set(lx, ly, lz, c, mat);
+      }
+    }
+  };
+  const eyeBox = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+    const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+    for (let z = za; z <= zb; z++) {
+      for (let y = ya; y <= yb; y++) {
+        for (let x = xa; x <= xb; x++) {
+          const c = typeof colorOrFn === 'function' ? colorOrFn(x, y, z) : colorOrFn;
+          if (c != null) eyeSet(x, y, z, c, mat);
+        }
+      }
+    }
+  };
+  return { part, eyeSet, eyeBox };
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: 0.35,
+  nightGlow: 0.12,
+  moodTint: 'warm_amber',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.105, 0, 0.105]),
+      max: Object.freeze([-0.075, 0.09, 0.165]),
+    }),
+    center: Object.freeze([-0.09, 0.0375, 0.135]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.015,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0xc89b3c,
+    eyelidHex: 0x7c7062,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.09, 0, 0.105]),
+      max: Object.freeze([0.12, 0.09, 0.165]),
+    }),
+    center: Object.freeze([0.105, 0.0375, 0.135]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.015,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0xc89b3c,
+    eyelidHex: 0x7c7062,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const SHEEP_MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'forage',
@@ -115,6 +209,13 @@ export const SHEEP_MOTION_PROFILE = Object.freeze({
   windup: 0.32,
   strike: 0.14,
   recovery: 0.38,
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'ungulate',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Low',
+  attackStyle: 'horn_butt',
+  emergentActions: Object.freeze(['ruminate_cud', 'hoof_paw_ground', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
 });
 
 // Valid CreatureActions.js keys (attack_charge covers headbutt lunge; special maps to graze)
@@ -198,6 +299,8 @@ export const SHEEP_MOTION_FIT = Object.freeze({
     }),
   ]),
 });
+export const MOTION_FIT = SHEEP_MOTION_FIT;
+export const motionFit = SHEEP_MOTION_FIT;
 
 function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
   const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
@@ -238,7 +341,7 @@ export function buildVisual(ctx = {}) {
     availableActions: ctx.availableActions ?? SHEEP_AVAILABLE_ACTIONS,
   });
 
-  const part = sculptor(rigHandle);
+  const { part, eyeBox } = createEyeSculptor(rigHandle);
 
   // 1. AXIAL WOOL FLEECE CHAIN: pelvis -> torso -> neck_0 + fluffy wool tail_0
   const axialSpecs = [
@@ -355,8 +458,11 @@ export function buildVisual(ctx = {}) {
       // Black muzzle nose leather & twin horizontal amber highland sheep eyes
       fillEllipsoid(point, 0, 42.5, 50.0, 2.8, 2.0, 1.4, PAL.nosePad);
       for (const s of [-1, 1]) {
-        fillEllipsoid(point, s * 6, 47, 37, 1.5, 1.4, 1.6, PAL.eyeRim);
-        point(s * 7, 47, 38, PAL.eyeAmber);
+        eyeBox(s * 6, 49, 36, s * 7, 50, 39, PAL.eyeRim, 'eyelid_skin');
+        eyeBox(s * 6, 45, 36, s * 7, 45, 39, PAL.eyeRim, 'eyelid_skin');
+        eyeBox(s * 6, 46, 37, s * 7, 48, 38, (x, y, z) => (
+          y === 47 && Math.abs(x) === 7 ? PAL.eyeAmber : PAL.eyeRim
+        ), 'eye_cornea');
       }
     }
   );
@@ -369,7 +475,8 @@ export function buildVisual(ctx = {}) {
     [evenLo(-10), evenLo(33), evenLo(27)],
     [10, 46, 51],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
+      // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+      rod([[-2.682, 41, 31, 3], [2.682, 41, 31, 3]], mouth.meta.gum);
       loft(SHEEP_SECTIONS, jawHinge[2], 49, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -553,6 +660,7 @@ export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   voxelSizeMeters: VOXEL_SIZE_M,
   tags: Object.freeze(['fauna', 'wildlife', 'sheep', 'highland', 'ungulate', 'grazer']),
+  eyeSockets: EYE_SOCKETS,
   motionProfile: SHEEP_MOTION_PROFILE,
   availableActions: SHEEP_AVAILABLE_ACTIONS,
   createInstance,

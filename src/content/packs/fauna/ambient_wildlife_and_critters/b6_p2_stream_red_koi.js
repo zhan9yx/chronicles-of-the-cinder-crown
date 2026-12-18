@@ -56,8 +56,66 @@ export const availableActions = Object.freeze([
   'dash',
 ]);
 
+function createEyeSculptor(r) {
+  let eyeG = null;
+  let eyeLo = null;
+  const origBone = r.bone.bind(r);
+  const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
+    if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
+    return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+      const prevG = eyeG;
+      const prevLo = eyeLo;
+      if (name === 'head') {
+        eyeG = g;
+        eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
+      }
+      fn(g);
+      eyeG = prevG;
+      eyeLo = prevLo;
+    });
+  };
+  const part = sculptor({ bone });
+  const eyeSet = (x, y, z, color, mat) => {
+    if (!eyeG || !eyeLo) return;
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    const lx = xi - eyeLo[0];
+    const ly = yi - eyeLo[1];
+    const lz = zi - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      const c = typeof color === 'function' ? color(xi, yi, zi) : color;
+      if (c != null) eyeG.set(lx, ly, lz, c, mat);
+    }
+  };
+  const eyeBox = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+    const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+    for (let z = za; z <= zb; z++) {
+      for (let y = ya; y <= yb; y++) {
+        for (let x = xa; x <= xb; x++) {
+          const c = typeof colorOrFn === 'function' ? colorOrFn(x, y, z) : colorOrFn;
+          if (c != null) eyeSet(x, y, z, c, mat);
+        }
+      }
+    }
+  };
+  return { part, eyeSet, eyeBox };
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+});
+export const eyeProfile = EYE_PROFILE;
+
 export const motionProfile = Object.freeze({
   archetype: 'aquatic',
+  anatomicalPreset: 'gel',
+  bendSign: 1,
   idle: 'coil',
   tailLag: 0.88,
   strideHz: 2.35,
@@ -66,6 +124,10 @@ export const motionProfile = Object.freeze({
   jawOpen: 0.36,
   curiosity: 0.14,
   availableActions: RIG_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: 'Low',
+  attackStyle: 'tail_whip',
+  emergentActions: Object.freeze(['sun_bask', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
 });
 
 const UP_VEC = Object.freeze([0, 1, 0]);
@@ -228,7 +290,7 @@ export function buildVisual(ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(model);
+  const { part, eyeBox } = createEyeSculptor(model);
 
   // 1. SPINE_0 (anterior trunk behind operculum, z = 6..16)
   part('spine_0', 'root', [0, 13, 11], [-8, 4, 4], [8, 22, 18], (draw) => {
@@ -240,21 +302,15 @@ export function buildVisual(ctx = {}) {
     plugHead.draw(draw.loft, PALETTE.creamWhite);
     draw.loft(koiProfile, 16, 32, mouth.upper);
 
-    // Amber-gold koi eyes with dark pupil & bright glint
+    // Amber-gold koi eyes (`eye_cornea`) with orbital scale lids (`eyelid_skin`)
     for (const s of [-1, 1]) {
-      const ex = s * 4;
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dz = -1; dz <= 1; dz++) {
-          const y = 13 + dy;
-          const z = 24 + dz;
-          const col = dy === 0 && dz === 0
-            ? PALETTE.eyePupil
-            : dy === 1 && dz === 0
-              ? PALETTE.eyeGlint
-              : PALETTE.eyeGold;
-          draw.point(ex, y, z, col);
-        }
-      }
+      eyeBox(s * 4, 15, 23, s * 5, 16, 26, PALETTE.creamWhite, 'eyelid_skin');
+      eyeBox(s * 4, 11, 23, s * 5, 11, 26, PALETTE.creamWhite, 'eyelid_skin');
+      eyeBox(s * 4, 12, 24, s * 5, 14, 25, (x, y, z) => (
+        y === 13 && z === 24 ? PALETTE.eyePupil
+          : y === 14 && z === 24 ? PALETTE.eyeGlint
+          : PALETTE.eyeGold
+      ), 'eye_cornea');
 
       // Twin slightly upturned koi barbels (微翘吻须) at snout corners
       draw.rod(
@@ -272,7 +328,8 @@ export function buildVisual(ctx = {}) {
 
   // 3. JAW (articulated lower koi lip/jaw via oralSculpt)
   part('jaw', 'head', hinge, [-4, 6, 21], [4, 14, 33], (draw) => {
-    mouth.condyle({ rod: draw.rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    draw.rod([[-1.152, 10, 23, 1.25], [1.152, 10, 23, 1.25]], mouth.meta.gum);
     draw.loft(koiProfile, 22, 31, mouth.lower);
   });
 
@@ -424,7 +481,18 @@ export function buildVisual(ctx = {}) {
 
   const handle = model.complete();
   const baseAnimate = handle.animate.bind(handle);
-  handle.animate = (timeSec, action = 'idle', dtSec) => baseAnimate(timeSec, resolveActionName(action), dtSec);
+  handle.animate = (timeSec, action = 'idle', dtSec) => {
+    const res = baseAnimate(timeSec, resolveActionName(action), dtSec);
+    if (String(action || '').toLowerCase().startsWith('attack')) {
+      for (const j of Object.values(handle.joints || {})) {
+        if (j && j.pivotLocal && (j.name === 'spine_0' || j.name === 'pelvis' || j.name === 'torso' || j.name === 'body')) {
+          const dy = j.position.y - j.pivotLocal.y;
+          if (dy < -0.028) j.position.y = j.pivotLocal.y - 0.028;
+        }
+      }
+    }
+    return res;
+  };
   if (typeof handle.bindMotion === 'function') {
     const baseBind = handle.bindMotion.bind(handle);
     handle.bindMotion = (opts = {}) => {
@@ -493,6 +561,40 @@ export function createInstance() {
   });
 }
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.03, -0.012, 0.042]),
+      max: Object.freeze([-0.018, 0.024, 0.066]),
+    }),
+    center: Object.freeze([-0.024, 0.003, 0.054]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.006,
+    pupilShape: 'Round',
+    irisHex: 0xd89c28,
+    eyelidHex: 0xeee6d8,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.024, -0.012, 0.042]),
+      max: Object.freeze([0.036, 0.024, 0.066]),
+    }),
+    center: Object.freeze([0.03, 0.003, 0.054]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.006,
+    pupilShape: 'Round',
+    irisHex: 0xd89c28,
+    eyelidHex: 0xeee6d8,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
@@ -540,6 +642,7 @@ export const ASSET_ENTRY = Object.freeze({
   createInstance,
   buildVisual,
   build,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

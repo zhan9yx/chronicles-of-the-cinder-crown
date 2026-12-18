@@ -118,7 +118,55 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: 0.0,
+  nightGlow: 0.88,
+  moodTint: 'spectral_cyan',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.147, 0.042, 0.168]),
+      max: Object.freeze([0, 0.147, 0.294]),
+    }),
+    center: Object.freeze([-0.084, 0.105, 0.231]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.021,
+    pupilShape: 'GlowingCore',
+    irisHex: 0x38e8ff,
+    eyelidHex: 0x141824,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.021, 0.042, 0.168]),
+      max: Object.freeze([0.168, 0.147, 0.294]),
+    }),
+    center: Object.freeze([0.105, 0.105, 0.231]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.021,
+    pupilShape: 'GlowingCore',
+    irisHex: 0x38e8ff,
+    eyelidHex: 0x141824,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'gel',
+  bendSign: 1,
+  attackStyle: 'slime_body_slam',
+  intelligenceTier: 'Medium',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'flee_panic', 'patrol_drift']),
   archetype: 'floating_ethereal',
   idle: 'perch',
   strideHz: 1.44,
@@ -156,12 +204,7 @@ export const MOTION_FIT = Object.freeze({
   ]),
 });
 
-const EYE_PROFILE = Object.freeze({
-  pupilShape: 'GlowingCore',
-  nocturnalDilate: 0.0,
-  nightGlow: 0.88,
-  moodTint: 'spectral_cyan',
-});
+
 const INTELLIGENCE_TIER = 'Instinct';
 const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'flee_panic']);
 
@@ -415,6 +458,7 @@ function buildGhostEliteRig(id = ASSET_ID, ctx = {}) {
 
   const rigHandle = rig(id, VOXEL_SIZE, 'floating_ethereal', normalizedCtx, {
     motionProfile: MOTION_PROFILE,
+  eyeSockets: EYE_SOCKETS,
     motionFit: MOTION_FIT,
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
@@ -1016,6 +1060,7 @@ export const ASSET_ENTRY = Object.freeze({
   colliders: COLLIDERS,
   tags: Object.freeze(['creature', 'fauna', 'ghost', 'elite', 'floating_ethereal', 'crypt', 'ruin', 'dungeon']),
   eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier: INTELLIGENCE_TIER,
   emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureMeta: Object.freeze({

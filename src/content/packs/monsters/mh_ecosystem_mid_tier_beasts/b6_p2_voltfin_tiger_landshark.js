@@ -80,7 +80,57 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Amphibious Contact Fit & Action Contracts
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: "VerticalSlit",
+  nocturnalDilate: 0.72,
+  nightGlow: 0.55,
+  moodTint: "predator_gold",
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.352, 0.064, 0.256]),
+      max: Object.freeze([-0.224, 0.192, 0.32]),
+    }),
+    center: Object.freeze([-0.288, 0.128, 0.288]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.032,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xf5c82e,
+    eyelidHex: 0x354b5e,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.256, 0.064, 0.256]),
+      max: Object.freeze([0.384, 0.192, 0.32]),
+    }),
+    center: Object.freeze([0.32, 0.128, 0.288]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.032,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xf5c82e,
+    eyelidHex: 0x354b5e,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const SHARK_MOTION_PROFILE = Object.freeze({
+  intelligenceTier: "Low",
+  attackStyle: "tail_whip",
+  emergentActions: Object.freeze(["sun_bask", "tail_swish", "doze", "sleep", "flee_panic"]),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  anatomicalPreset: 'plantigrade',
+  bendSign: 1,
+
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 1.48,
@@ -275,6 +325,71 @@ export function buildVisual(ctx = {}) {
     },
   });
 
+    const _origBone = rigHandle.bone.bind(rigHandle);
+  rigHandle.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (boneName !== 'head' || typeof drawFn !== 'function') {
+      return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+    }
+    return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+      drawFn(g);
+      {
+        const lx0 = pivot[0] - origin[0];
+        const ly0 = pivot[1] - origin[1];
+        const lz0 = pivot[2] - origin[2];
+        const clearSem = (wx, wy, wz) => {
+          const gx = Math.round(wx - lx0);
+          const gy = Math.round(wy - ly0);
+          const gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+            g.clear(gx, gy, gz);
+          }
+        };
+        const stampSem = (wx, wy, wz, col, mat) => {
+          const gx = Math.round(wx - lx0);
+          const gy = Math.round(wy - ly0);
+          const gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+            g.set(gx, gy, gz, col, mat);
+          }
+        };
+        // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
+        // place layered eye_cornea + 1-voxel brow overhang & hard-edge eyelid_skin shutter (LOD0 & LOD1)
+        for (const s of [-1, 1]) {
+          const ex = s * 9;
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oy = 0; oy <= 1; oy++) {
+              for (let oz = 0; oz <= 1; oz++) {
+                clearSem(ex + s * ox, 22 + oy, 26 + oz);
+              }
+            }
+          }
+          for (let oy = 0; oy <= 1; oy++) {
+            for (let oz = -1; oz <= 1; oz++) {
+              stampSem(ex - s, 22 + oy, 26 + oz, 0x0e0f12, 1);
+            }
+          }
+          for (let ox = 0; ox <= 1; ox++) {
+            for (let oy = 0; oy <= 1; oy++) {
+              for (let oz = 0; oz <= 1; oz++) {
+                const isPupil = ox === 0 && oy === 0 && oz === 1;
+                stampSem(ex + s * ox, 22 + oy, 26 + oz, isPupil ? 0x12161c : 0xf5c82e, 'eye_cornea');
+              }
+            }
+          }
+          for (let ox = -1; ox <= 2; ox++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              stampSem(ex + s * ox, 22 + 2, 26 + oz, 0x354b5e, 'eyelid_skin');
+            }
+          }
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              stampSem(ex + s * ox, 22 - 1, 26 + oz, 0x354b5e, 'eyelid_skin');
+            }
+          }
+        }
+      }
+    });
+  };
   const part = sculptor(rigHandle);
 
   // --------------------------------------------------------------------------
@@ -462,7 +577,8 @@ export function buildVisual(ctx = {}) {
     [evenLo(-10), evenLo(10), evenLo(16)],
     [10, 23, 41],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
+      // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+      rod([[-5, 18, 22, 4], [5, 18, 22, 4]], mouth.meta.gum);
       loft(SHARK_SECTIONS, jawHinge[2], 40, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -581,7 +697,15 @@ export function buildVisual(ctx = {}) {
  * 5. Asset Registry Entry & Polymorphic Archetype Exports
  * ========================================================================== */
 
+export const MOTION_PROFILE = SHARK_MOTION_PROFILE;
+export const motionProfile = SHARK_MOTION_PROFILE;
+export const MOTION_FIT = SHARK_MOTION_FIT;
+export const motionFit = SHARK_MOTION_FIT;
+
 export const ASSET_ENTRY = Object.freeze({
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  motionFit: MOTION_FIT,
   id: ASSET_ID,
   packId: PACK_ID,
   name: '电鳍虎纹鲨',

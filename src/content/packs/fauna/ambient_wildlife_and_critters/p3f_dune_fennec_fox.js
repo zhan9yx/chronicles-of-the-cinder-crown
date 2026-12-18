@@ -26,7 +26,41 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
-const MOTION_PROFILE = Object.freeze({
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'HorizontalRect', nocturnalDilate: 0.35, nightGlow: 0.12, moodTint: 'warm_amber' });
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.0425, -0.0085, 0.0255]),
+      max: Object.freeze([-0.0255, 0.034, 0.068]),
+    }),
+    center: Object.freeze([-0.034, 0.01275, 0.04675]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.0085,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x1d1614,
+    eyelidHex: 0xd9b382,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.034, -0.0085, 0.0255]),
+      max: Object.freeze([0.051, 0.034, 0.068]),
+    }),
+    center: Object.freeze([0.0425, 0.01275, 0.04675]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.0085,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x1d1614,
+    eyelidHex: 0xd9b382,
+    nocturnal: true,
+  }),
+]);
+
+export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 2.25,
@@ -40,6 +74,13 @@ const MOTION_PROFILE = Object.freeze({
   windup: 0.26,
   strike: 0.15,
   recovery: 0.44,
+  intelligenceTier: 'Low',
+  attackStyle: 'canid_lunge_bite',
+  emergentActions: Object.freeze(['pack_howl', 'play_bow', 'paw_lick_groom', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'canid',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
 });
 
 function makePalette() {
@@ -101,16 +142,16 @@ function makeLimits() {
     tail_1: jointLimits('tail_1', false, { rx: [-0.60, 0.60], ry: [-0.65, 0.65], rz: [-0.30, 0.30] }),
     tail_2: jointLimits('tail_2', false, { rx: [-0.60, 0.60], ry: [-0.65, 0.65], rz: [-0.30, 0.30] }),
     leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.90, 0.90], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
-    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.25, 1.15], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 1.15], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
     leg_FL_paw: jointLimits('leg_FL_paw', false, { rx: [-0.55, 0.55], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
     leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.90, 0.90], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
-    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.25, 1.15], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 1.15], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
     leg_FR_paw: jointLimits('leg_FR_paw', false, { rx: [-0.55, 0.55], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
     leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.90, 0.90], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
-    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-1.00, 0.40], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-1.00, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
     leg_BL_paw: jointLimits('leg_BL_paw', false, { rx: [-0.55, 0.55], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
     leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.90, 0.90], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
-    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-1.00, 0.40], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-1.00, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
     leg_BR_paw: jointLimits('leg_BR_paw', false, { rx: [-0.55, 0.55], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
   };
 }
@@ -132,6 +173,8 @@ function makeMotionFit() {
     ],
   };
 }
+
+export const MOTION_FIT = Object.freeze(makeMotionFit());
 
 function applyFennecMotion(n, t, clip) {
   const a = String(clip || 'idle').toLowerCase();
@@ -219,6 +262,28 @@ export function buildVisual(ctx = {}) {
 
   // sculptor() automatically registers virtual root at [0, 0, 0]
   const part = sculptor({ bone: r.bone });
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    r.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      const clearMat = (x, y, z) => {
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.clear(ix, iy, iz);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat, clearMat));
+    });
 
   // 1. Pelvis (slender sandy-buff desert fox hindquarters)
   const pelvisPlug = loftSocketPlug(profile, -2, 1, 0.22, 2);
@@ -247,7 +312,7 @@ export function buildVisual(ctx = {}) {
 
   // 4. Head (OralSculpt upper mouth, oversized pale-cream/peach bat-like ears, dark eyes & nose)
   const headPlug = loftSocketPlug(profile, 25, -1, 0.20, 2);
-  part('head', 'neck', [0, 28, 25], [-16, 21, 18], [16, 48, 38], ops => {
+  partEye('head', 'neck', [0, 28, 25], [-16, 21, 18], [16, 48, 38], (ops, setMat, clearMat) => {
     const { point, rod, loft } = ops;
     loft(profile, 25, 36, mouth.upper);
     headPlug.draw(loft, pal.sandWarm);
@@ -270,8 +335,18 @@ export function buildVisual(ctx = {}) {
       ], pal.earPeach);
       // Fluffy cream ear-base tufts
       box(point, side * 3, 31, 26, side * 5, 33, 27, pal.creamBelly);
-      // Large expressive dark fennec eyes
-      box(point, side * 4, 28, 29, side * 5, 30, 31, pal.eyeDark);
+      // Large expressive dark fennec eyes (semantic eyelid rim + exposed cornea)
+      for (let x = Math.min(side * 4, side * 5); x <= Math.max(side * 4, side * 5); x++) {
+        for (let y = 27; y <= 31; y++) {
+          for (let z = 28; z <= 32; z++) {
+            clearMat(x, y, z);
+            setMat(x, y, z, 0x161414, 1);
+            const isCore = y >= 28 && y <= 30 && z >= 29 && z <= 31;
+            if (isCore) setMat(x, y, z, pal.eyeDark, 'eye_cornea');
+            else if (y === 31 || y === 27 || z === 28 || z === 32) setMat(x, y, z, pal.sandWarm, 'eyelid_skin');
+          }
+        }
+      }
     }
     // Delicate dark button nose tip
     box(point, -1, 25, 36, 1, 26, 37, pal.noseDark);
@@ -380,7 +455,10 @@ export const ASSET_ENTRY = Object.freeze({
   lore: '白昼隐居沙丘背阴洞穴的浅沙色迷你小狐，一对宽大耳廓既能散热又能辨听沙层下蜥蜴与甲虫的细微爬动。',
   tags: Object.freeze(['fauna', 'c10_ambient_wildlife', 'alpine_arid_nocturnal', 'fennec_fox', 'desert_canid']),
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
   buildVisual,
   createInstance,
   build,

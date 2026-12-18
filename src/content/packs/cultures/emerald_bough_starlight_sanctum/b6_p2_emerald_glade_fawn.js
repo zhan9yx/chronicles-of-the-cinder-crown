@@ -70,6 +70,42 @@ const ORAL_TONGUE = 0xe89ca2;
  * 2. Gentle Woodland Fawn Motion Profile, Ungulate Fit & Actions
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'HorizontalRect', nocturnalDilate: 0.35, nightGlow: 0.12, moodTint: 'warm_amber' });
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.0575, 0, 0.069]),
+      max: Object.freeze([-0.0345, 0.046, 0.115]),
+    }),
+    center: Object.freeze([-0.046, 0.023, 0.092]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.0115,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x2b1d14,
+    eyelidHex: 0xe8dcc4,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.046, 0, 0.069]),
+      max: Object.freeze([0.069, 0.046, 0.115]),
+    }),
+    center: Object.freeze([0.0575, 0.023, 0.092]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.0115,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x2b1d14,
+    eyelidHex: 0xe8dcc4,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'prowl',
@@ -86,6 +122,12 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.2,
   strike: 0.1,
   recovery: 0.24,
+  intelligenceTier: 'Low',
+  attackStyle: 'antler_gore',
+  emergentActions: Object.freeze(['antler_display', 'ruminate_cud', 'hoof_paw_ground', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'ungulate',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -408,6 +450,20 @@ export function build(ctx = {}) {
   });
 
   const add = sculptor(builder);
+  const addEye = (name, parent, pivot, lo, hi, fn) =>
+    builder.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // 1. Slender Spotted Fawn Haunches (`pelvis`, z = -22..-6)
   add('pelvis', 'root', [0, 29, -14], [-11, 21, -24], [11, 39, -3], ({ loft }) => {
@@ -431,18 +487,26 @@ export function build(ctx = {}) {
   });
 
   // 4. Gentle Fawn Head, Glossy Doe Eyes & Soft Muzzle (`head`, z = 28..43)
-  add('head', 'neck', [0, 49, 28], [-9, 42, 25], [9, 56, 45], ({ point, loft }) => {
+  addEye('head', 'neck', [0, 49, 28], [-9, 42, 25], [9, 56, 45], ({ point, loft }, setMat) => {
     loft(BODY_PROFILE, 28, 43, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, FUR_FAWN_GOLD);
 
-    // Gentle glossy dark doe eyes with warm cream highlight & soft pale eye ring
+    // Gentle glossy dark doe eyes with warm cream highlight & soft pale eye ring (semantic eyelid + cornea)
     for (const sx of [-1, 1]) {
-      point(sx * 5, 50, 35, EYE_DOE);
-      point(sx * 5, 51, 35, EYE_DOE);
-      point(sx * 5, 50, 36, EYE_DOE);
-      point(sx * 5, 51, 36, EYE_SPARKLE);
-      point(sx * 5, 52, 35, BELLY_CREAM(sx * 5, 52, 35));
+      for (let x = Math.min(sx * 4, sx * 5); x <= Math.max(sx * 4, sx * 5); x++) {
+        for (let y = 49; y <= 52; y++) {
+          for (let z = 34; z <= 37; z++) {
+            const isCore = y >= 50 && y <= 51 && z >= 35 && z <= 36;
+            if (isCore) {
+              const col = (y === 51 && z === 36 && Math.abs(x) === 5) ? EYE_SPARKLE : EYE_DOE;
+              setMat(x, y, z, col, 'eye_cornea');
+            } else if (y === 52 || y === 49 || z === 34 || z === 37) {
+              setMat(x, y, z, BELLY_CREAM, 'eyelid_skin');
+            }
+          }
+        }
+      }
     }
     // Soft cream crown tuft between ears (no antlers yet on young fawn)
     point(0, 54, 33, SPOT_CREAM);
@@ -451,7 +515,6 @@ export function build(ctx = {}) {
 
   // 5. Delicate Lower Jaw (`jaw`)
   add('jaw', 'head', [0, 46, 34], [-4, 43, 33], [4, 47, 43], ({ rod, loft }) => {
-    mouth.condyle({ rod });
     loft(BODY_PROFILE, 34, 42, mouth.lower);
   });
 
@@ -642,6 +705,8 @@ export const ASSET_ENTRY = Object.freeze({
   budget: BUDGET,
   iconRecipe: ICON_RECIPE,
   creatureMeta: CREATURE_META,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

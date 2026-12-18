@@ -16,7 +16,7 @@
  *   (`oral: mouth.meta`) for screeching and prey tearing.
  * - Heavily feathered snow-boot legs (`leg_{L,R}_upper -> leg_{L,R}_lower -> foot_{L,R}`)
  *   ending in strong curved black raptor talons strictly grounded at `y = 0`
- *   (`groundOffsetY = 0`) and bipedal `motionFit` (`preset: 'humanoid'`).
+ *   (`groundOffsetY = 0`) and bipedal `motionFit` (`preset: 'avian'`).
  */
 
 import {
@@ -64,6 +64,62 @@ const ORAL_TONGUE = 0xe48892;
  * 2. Snowy Owl Motion Profile, Bipedal Contact Fit & Action Repertoire
  * ========================================================================== */
 
+function createEyeSculptor(r) {
+  let eyeG = null;
+  let eyeLo = null;
+  const origBone = r.bone.bind(r);
+  const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
+    if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
+    return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+      const prevG = eyeG;
+      const prevLo = eyeLo;
+      if (name === 'head') {
+        eyeG = g;
+        eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
+      }
+      fn(g);
+      eyeG = prevG;
+      eyeLo = prevLo;
+    });
+  };
+  const part = sculptor({ bone });
+  const eyeSet = (x, y, z, color, mat) => {
+    if (!eyeG || !eyeLo) return;
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    const lx = xi - eyeLo[0];
+    const ly = yi - eyeLo[1];
+    const lz = zi - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      const c = typeof color === 'function' ? color(xi, yi, zi) : color;
+      if (c != null) eyeG.set(lx, ly, lz, c, mat);
+    }
+  };
+  const eyeBox = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+    const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+    for (let z = za; z <= zb; z++) {
+      for (let y = ya; y <= yb; y++) {
+        for (let x = xa; x <= xb; x++) {
+          const c = typeof colorOrFn === 'function' ? colorOrFn(x, y, z) : colorOrFn;
+          if (c != null) eyeSet(x, y, z, c, mat);
+        }
+      }
+    }
+  };
+  return { part, eyeSet, eyeBox };
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: 0.72,
+  nightGlow: 0.55,
+  moodTint: 'predator_gold',
+});
+export const eyeProfile = EYE_PROFILE;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'perch',
@@ -79,6 +135,13 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.22,
   strike: 0.18,
   recovery: 0.32,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: 'Low',
+  attackStyle: 'raptor_talon_dive',
+  emergentActions: Object.freeze(['preen', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'folded',
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -105,7 +168,7 @@ const FWD_AXIS = Object.freeze([0, 0, 1]);
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -311,12 +374,12 @@ const OWL_JOINT_LIMITS = Object.freeze({
   jaw: jointLimits('jaw', false, { rx: [0, 0.34], ry: [0, 0], rz: [0, 0] }),
   wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.28, 0.28], ry: [-0.14, 0.14], rz: [-0.18, 0.5] }),
   wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.28, 0.28], ry: [-0.14, 0.14], rz: [-0.5, 0.18] }),
-  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.2, 0.2], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
-  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.2, 0.2], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
-  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.18, 0.18], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
-  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.18, 0.18], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
-  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.16, 0.16], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
-  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.16, 0.16], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.2, 0.2], ry: [-0.15, 0.15], rz: [-0.45, 0.45] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.2, 0.2], ry: [-0.15, 0.15], rz: [-0.45, 0.45] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.18, 0.18], ry: [-0.15, 0.15], rz: [-0.45, 0.45] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.18, 0.18], ry: [-0.15, 0.15], rz: [-0.45, 0.45] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.16, 0.16], ry: [-0.15, 0.15], rz: [-0.45, 0.45] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.16, 0.16], ry: [-0.15, 0.15], rz: [-0.45, 0.45] }),
 });
 
 export function build(ctx = {}) {
@@ -371,7 +434,7 @@ export function build(ctx = {}) {
     },
   });
 
-  const add = sculptor(builder);
+  const { part: add, eyeBox } = createEyeSculptor(builder);
 
   // 1. Torso: Plump Upright Arctic Owl Thorax & Thick Snow-White Breast
   add('torso', 'root', [0, 26, -1], [-12, 13, -17], [12, 41, 13], ({ loft }) => {
@@ -400,24 +463,23 @@ export function build(ctx = {}) {
         point(px, py, 16, DISC_RING(px, py, 16));
         point(px - sx, py, 17, PLUME_SNOW(px - sx, py, 17));
       }
-      // Prominent overhanging snow-white brow ridge above each golden eye
-      for (let bx = 2; bx <= 6; bx += 1) {
-        point(sx * bx, 48, 18, PLUME_SNOW(sx * bx, 48, 18));
-        point(sx * bx, 47, 18, PLUME_DOWN(sx * bx, 47, 18));
-      }
+      // Prominent overhanging snow-white brow ridge (`eyelid_skin`) above each golden eye
+      eyeBox(sx * 2, 47, 17, sx * 6, 48, 19, (x, y, z) => (
+        y === 48 ? PLUME_SNOW(x, y, z) : PLUME_DOWN(x, y, z)
+      ), 'eyelid_skin');
+      eyeBox(sx * 3, 43, 17, sx * 5, 43, 19, PLUME_DOWN, 'eyelid_skin');
       // Fluffy white rictal bristle feathers framing the small hooked owl beak
       for (let ry = 40; ry <= 43; ry += 1) {
         point(sx * 2, ry, 18, PLUME_SNOW(sx * 2, ry, 18));
         point(sx * 2, ry, 19, PLUME_SNOW(sx * 2, ry, 19));
       }
-      // Large piercing golden-yellow owl eyes with dark pupils
-      for (let ey = 44; ey <= 46; ey += 1) {
-        for (let ex = 3; ex <= 5; ex += 1) {
-          const isPupil = ex === 4 && ey === 45;
-          const isRim = ex === 5 && ey === 44;
-          point(sx * ex, ey, 18, isPupil ? EYE_PUPIL : isRim ? EYE_AMBER : EYE_GOLD);
-        }
-      }
+      // Large piercing golden-yellow owl eyes (`eye_cornea`) with dark pupils
+      eyeBox(sx * 3, 44, 17, sx * 5, 46, 19, (x, y, z) => {
+        const ax = Math.abs(x);
+        const isPupil = ax === 4 && y === 45 && z >= 18;
+        const isRim = ax === 5 && y === 44;
+        return isPupil ? EYE_PUPIL : isRim ? EYE_AMBER : EYE_GOLD;
+      }, 'eye_cornea');
       // Subtle dark-tipped crown flecks
       point(sx * 3, 52, 12, BAR_UMBER(sx * 3, 52, 12));
       point(sx * 5, 51, 10, BAR_CHARCOAL(sx * 5, 51, 10));
@@ -752,6 +814,40 @@ export function createInstance(config = {}) {
   });
 }
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.066, 0, 0.066]),
+      max: Object.freeze([-0.011, 0.066, 0.099]),
+    }),
+    center: Object.freeze([-0.0385, 0.0275, 0.0825]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.011,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xe8b422,
+    eyelidHex: 0xeeeef0,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.022, 0, 0.066]),
+      max: Object.freeze([0.077, 0.066, 0.099]),
+    }),
+    center: Object.freeze([0.0495, 0.0275, 0.0825]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.011,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xe8b422,
+    eyelidHex: 0xeeeef0,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   id: ASSET_ID,
@@ -787,6 +883,7 @@ export const ASSET_ENTRY = Object.freeze({
   availableActions: AVAILABLE_ACTIONS,
   createInstance,
   buildVisual,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

@@ -21,8 +21,57 @@ import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 const ASSET_ID = 'cfam_hound_domestic_companion';
 const VOXEL_SIZE_M = 0.012;
 
-const MOTION_PROFILE = Object.freeze({
+export const eyeProfile = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: 0.26,
+  moodTint: Object.freeze([0.54, 0.34, 0.16]),
+});
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.084, 0.036, 0.096]),
+      max: Object.freeze([-0.012, 0.108, 0.18]),
+    }),
+    center: Object.freeze([-0.066, 0.054, 0.156]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.012,
+    pupilShape: 'Round',
+    irisHex: 0x8e5620,
+    eyelidHex: 0xc29864,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.024, 0.036, 0.096]),
+      max: Object.freeze([0.096, 0.108, 0.18]),
+    }),
+    center: Object.freeze([0.078, 0.054, 0.156]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.012,
+    pupilShape: 'Round',
+    irisHex: 0x8e5620,
+    eyelidHex: 0xc29864,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+export const intelligenceTier = 'Low';
+export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+
+export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'digitigrade',
+  bendSign: -1,
+  attackStyle: 'canid_lunge_bite',
+  intelligenceTier,
+  eyeProfile,
+  eyeSockets: EYE_SOCKETS,
+  emergentActions,
   idle: 'forage',
   strideHz: 2.08,
   sway: 0.064,
@@ -37,15 +86,6 @@ const MOTION_PROFILE = Object.freeze({
   strike: 0.16,
   recovery: 0.42,
 });
-
-export const eyeProfile = Object.freeze({
-  pupilShape: 'Round',
-  nocturnalDilate: true,
-  nightGlow: 0.26,
-  moodTint: Object.freeze([0.54, 0.34, 0.16]),
-});
-export const intelligenceTier = 'Low';
-export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
 
 const HOUND_FIT_FRAME = Object.freeze({
   up: Object.freeze([0, 1, 0]),
@@ -102,6 +142,7 @@ function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
       else g.set(x - a, y - b, z - c, color);
     };
     const point = (x, y, z, color, matKey) => setMat(x, y, z, color, matKey);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
     const rod = (pts, colorOrFn, matKey) => {
       const col = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
       for (let i = 0; i < pts.length - 1; i++) {
@@ -157,7 +198,7 @@ function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
         }
       }
     };
-    drawFn({ point, rod, loft });
+    drawFn({ point, rod, loft , clear });
   });
 }
 
@@ -534,7 +575,7 @@ export function buildDomesticHoundVisual(ctx = {}) {
     [0, Math.round(HOUND_SECTIONS(31)[0]), 31],
     [-14, 38, Math.min(27, headPlug.from)],
     [14, 62, 57],
-    ({ loft, rod, point }) => {
+    ({ loft, rod, point, clear }) => {
       headPlug.draw(loft, furRusset);
       rod([[0, 48, 31, 7.6], [0, 47, 28, 6.6]], furRusset);
       for (const s of [-1, 1]) {
@@ -556,12 +597,31 @@ export function buildDomesticHoundVisual(ctx = {}) {
       point(1, 51, 55, eyeDark);
 
       for (const s of [-1, 1]) {
-        // Gentle domestic brow ridge and expressive amber eyes with white catchlight
-        rod([[s * 4, 54, 41, 2.2], [s * 6, 53, 44, 1.8]], furCream, 'eyelid_skin');
-        point(s * 6, 52, 43, eyeDark, 'eye_cornea');
-        point(s * 6, 52, 44, eyeAmber, 'eye_cornea');
-        point(s * 6, 53, 43, eyeSpark, 'eye_cornea');
-        point(s * 7, 52, 43, eyeAmber, 'eye_cornea');
+        // Option B recessed canine eye socket: clear outer recess, dark backing, 2x2x2 cornea, 2-vox brow overhang & lower shutter
+        for (let dy = 52; dy <= 53; dy += 1) {
+          for (let dz = 43; dz <= 44; dz += 1) {
+            clear(s * 7, dy, dz);
+            clear(s * 6, dy, dz);
+          }
+        }
+        for (let dy = 51; dy <= 54; dy += 1) {
+          for (let dz = 42; dz <= 44; dz += 1) {
+            point(s * 4, dy, dz, 0x141012);
+          }
+        }
+        for (let dy = 52; dy <= 53; dy += 1) {
+          for (let dz = 43; dz <= 44; dz += 1) {
+            const col = (dy === 53 && dz === 43) ? eyeSpark : (dy === 52 && dz === 43) ? eyeDark : eyeAmber;
+            point(s * 5, dy, dz, col, 'eye_cornea');
+            point(s * 6, dy, dz, col, 'eye_cornea');
+            point(s * 7, dy, dz, col, 'eye_cornea');
+          }
+        }
+        rod([[s * 4, 54, 41, 2.2], [s * 6, 54, 44, 1.8]], furCream, 'eyelid_skin');
+        for (let dz = 43; dz <= 44; dz += 1) {
+          point(s * 6, 51, dz, furCream(s * 6, 51, dz), 'eyelid_skin');
+          point(s * 7, 51, dz, furCream(s * 7, 51, dz), 'eyelid_skin');
+        }
 
         if (isFolded) {
           rod([[s * 8, 53, 36, 3.6], [s * 9, 52, 36, 3.2]], furRusset);
@@ -583,7 +643,8 @@ export function buildDomesticHoundVisual(ctx = {}) {
     [-11, 40, 31],
     [11, 52, 56],
     ({ loft, rod, point }) => {
-      mouth.condyle({ rod });
+      // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+      rod([[-4.721, 48, 35, 4], [4.721, 48, 35, 4]], mouth.meta.gum);
       const mandible = (z) => {
         const [cy, w, h] = HOUND_SECTIONS(z);
         return [cy - 2.0, w * 0.96, h + 1.8];
@@ -870,6 +931,7 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   eyeProfile,
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier,
   emergentActions,
   creatureMeta: Object.freeze({

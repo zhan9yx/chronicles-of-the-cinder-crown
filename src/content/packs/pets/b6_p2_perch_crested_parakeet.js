@@ -39,7 +39,59 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: "Round",
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: "natural_amber",
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.04, 0.008, 0.024]),
+      max: Object.freeze([-0.016, 0.04, 0.04]),
+    }),
+    center: Object.freeze([-0.032, 0.024, 0.032]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.008,
+    pupilShape: 'Round',
+    irisHex: 0x1c1816,
+    eyelidHex: 0xe6e0c8,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.024, 0.008, 0.024]),
+      max: Object.freeze([0.048, 0.04, 0.04]),
+    }),
+    center: Object.freeze([0.04, 0.024, 0.032]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.008,
+    pupilShape: 'Round',
+    irisHex: 0x1c1816,
+    eyelidHex: 0xe6e0c8,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+export const eyeProfile = EYE_PROFILE;
+
 export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: "Low",
+  attackStyle: "beak_peck_spur",
+  emergentActions: Object.freeze(["preen", "dust_bathe", "doze", "sleep", "flee_panic"]),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  anatomicalPreset: "avian",
+  bendSign: -1,
+  wingBind: "folded",
+
   archetype: 'avian_winged',
   idle: 'graze',
   wingLag: 0.36,
@@ -71,7 +123,7 @@ const PARAKEET_JOINT_LIMITS = Object.freeze({
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -269,6 +321,62 @@ function buildParakeetRig(id = ASSET_ID, ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
   });
+  const _origBone = kernel.bone.bind(kernel);
+  kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (boneName !== 'head' || typeof drawFn !== 'function') {
+      return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+    }
+    return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+      drawFn(g);
+      const lx0 = pivot[0] - origin[0];
+      const ly0 = pivot[1] - origin[1];
+      const lz0 = pivot[2] - origin[2];
+      const stampSem = (wx, wy, wz, col, mat) => {
+        const gx = Math.round(wx - lx0);
+        const gy = Math.round(wy - ly0);
+        const gz = Math.round(wz - lz0);
+        if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+          g.set(gx, gy, gz, col, mat);
+        }
+      };
+      const clearSem = (wx, wy, wz) => {
+        const gx = Math.round(wx - lx0);
+        const gy = Math.round(wy - ly0);
+        const gz = Math.round(wz - lz0);
+        if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+          g.clear(gx, gy, gz);
+        }
+      };
+      // Option B recessed eye socket cavity + solid dark backing
+      for (const _es of [-1, 1]) {
+        for (let _oy = 0; _oy <= 1; _oy++) {
+          for (let _oz = 0; _oz <= 1; _oz++) {
+            for (let _ox = 0; _ox <= 1; _ox++) clearSem(_es * (4 + _ox), 39 + _oy, 13 + _oz);
+            stampSem(_es * 3, 39 + _oy, 13 + _oz, 0x111014, 1);
+          }
+          stampSem(_es * 4, 39 + _oy, 12, 0x111014, 1);
+        }
+      }
+        for (const s of [-1, 1]) {
+          const ex = s * 4;
+          for (let ox = 0; ox <= 1; ox++) {
+            for (let oy = 0; oy <= 1; oy++) {
+              for (let oz = 0; oz <= 1; oz++) {
+                const isPupil = ox === 0 && oy === 0 && oz === 1;
+                stampSem(ex + s * ox, 39 + oy, 13 + oz, isPupil ? 0xf5f0e0 : 0x1c1816, 'eye_cornea');
+              }
+            }
+          }
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              stampSem(ex + ox, 39 + 2, 13 + oz, 0xe6e0c8, 'eyelid_skin');
+              stampSem(ex + ox, 39 - 1, 13 + oz, 0xe6e0c8, 'eyelid_skin');
+            }
+          }
+        }
+    });
+  };
+
 
   const part = sculptor(kernel);
 
@@ -707,6 +815,8 @@ const PARAKEET_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
 });
 
 export const ASSET_ENTRY = Object.freeze({
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   id: ASSET_ID,
   itemId: ITEM_ID,
   packId: PACK_ID,

@@ -63,8 +63,12 @@ const ORAL_TONGUE = 0x6978a6;
  * 2. Boss Motion Profile, Heavy Contact Fit & 16+ Action Repertoire
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.3, nightGlow: 0.15, moodTint: 'natural_amber' });
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'colossal_boss',
+  anatomicalPreset: 'heavy',
+  bendSign: -1,
   idle: 'guard',
   strideHz: 0.88,
   sway: 0.044,
@@ -78,6 +82,10 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.72,
   strike: 0.24,
   recovery: 0.74,
+  intelligenceTier: 'Low',
+  attackStyle: 'club_overhead',
+  emergentActions: Object.freeze(['chest_beat_roar', 'doze', 'sleep', 'tantrum', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -284,6 +292,20 @@ export function build(ctx = {}) {
   });
 
   const add = sculptor(builder);
+  const addEye = (name, parent, pivot, lo, hi, fn) =>
+    builder.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // 1. Torso: Colossal Ironclad Shoulder Hump & Glacier-Crystal Dorsal Spines
   add('torso', 'root', [0, 60, 10], [-30, 32, -26], [30, 106, 44], ({ point, loft }) => {
@@ -318,7 +340,7 @@ export function build(ctx = {}) {
   });
 
   // 4. Head: Ironclad War-Helm Skull, Oral Vault, Brow Horns & Giant Glacier Tusks
-  add('head', 'neck', [0, 53, 46], [-26, 35, 36], [26, 80, 90], ({ point, loft }) => {
+  addEye('head', 'neck', [0, 53, 46], [-26, 35, 36], [26, 80, 90], ({ point, loft }, setMat) => {
     loft(BODY_PROFILE, 46, 74, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, IRON_DARK);
@@ -340,12 +362,23 @@ export function build(ctx = {}) {
       }
       // Heavy swept-back ironclad brow horns
       addFrostSpine(point, sx * 10, 62, 52, sx * 19, 76, 44, 3.2);
+      // Glowing frost-behemoth eyes set beneath ironclad brow (semantic eyelid + cornea)
+      for (let x = Math.min(sx * 10, sx * 13); x <= Math.max(sx * 10, sx * 13); x++) {
+        for (let y = 53; y <= 58; y++) {
+          for (let z = 55; z <= 60; z++) {
+            const isCore = y >= 54 && y <= 56 && z >= 56 && z <= 59;
+            if (isCore) setMat(x, y, z, EYE_GLOW, 'eye_cornea');
+            else if (y >= 57 || y === 53 || z === 55 || z === 60) setMat(x, y, z, IRON_DARK, 'eyelid_skin');
+          }
+        }
+      }
     }
   });
 
   // 5. Jaw: Articulated Heavy Armored Lower Jaw & Mandible Fangs
   add('jaw', 'head', [0, 44, 52], [-18, 32, 45], [18, 52, 74], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    rod([[-5, 44, 52, 4], [5, 44, 52, 4]], mouth.meta.gum);
     loft(BODY_PROFILE, 50, 73, mouth.lower);
     mouth.dentition({ point }, false);
   });
@@ -562,6 +595,40 @@ export function createInstance() {
   });
 }
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.325, 0, 0.225]),
+      max: Object.freeze([-0.225, 0.15, 0.375]),
+    }),
+    center: Object.freeze([-0.275, 0.0625, 0.3]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.025,
+    pupilShape: 'Round',
+    irisHex: 0x72d8ff,
+    eyelidHex: 0x3a4856,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.25, 0, 0.225]),
+      max: Object.freeze([0.35, 0.15, 0.375]),
+    }),
+    center: Object.freeze([0.3, 0.0625, 0.3]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.025,
+    pupilShape: 'Round',
+    irisHex: 0x72d8ff,
+    eyelidHex: 0x3a4856,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   id: ASSET_ID,
@@ -591,11 +658,13 @@ export const ASSET_ENTRY = Object.freeze({
   budget: BUDGET,
   iconRecipe: ICON_RECIPE,
   creatureMeta: CREATURE_META,
+  eyeProfile: EYE_PROFILE,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   createInstance,
   buildVisual,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

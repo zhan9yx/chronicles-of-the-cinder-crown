@@ -109,7 +109,56 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.35,
+  nightGlow: 0.28,
+  moodTint: 'amber_raptor',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.132, 0.088, 0.132]),
+      max: Object.freeze([-0.088, 0.176, 0.22]),
+    }),
+    center: Object.freeze([-0.11, 0.132, 0.176]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.022,
+    pupilShape: 'Round',
+    irisHex: 0xf2b026,
+    eyelidHex: 0x3d3024,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.11, 0.088, 0.132]),
+      max: Object.freeze([0.154, 0.176, 0.22]),
+    }),
+    center: Object.freeze([0.132, 0.132, 0.176]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.022,
+    pupilShape: 'Round',
+    irisHex: 0xf2b026,
+    eyelidHex: 0x3d3024,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'plantigrade',
+  bendSign: 1,
+  attackStyle: 'raptor_talon_dive',
+  intelligenceTier: 'Medium',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['preen', 'doze', 'sleep', 'flee_panic']),
+  wingBind: 'folded',
   archetype: 'quadruped',
   idle: 'prowl',
   strideHz: 1.48,
@@ -283,23 +332,23 @@ function buildJointLimits() {
     neck_0: jointLimits('neck_0', false, { rx: [-0.26, 0.34], ry: [-0.36, 0.36], rz: [-0.16, 0.16], bend: 0.32 }),
     head: jointLimits('head', false, { rx: [-0.24, 0.34], ry: [-0.4, 0.4], rz: [-0.18, 0.18], bend: 0.34 }),
     // Solid `-Z` folded royal wings strictly capped at rz <= 0.18
-    wing_L: jointLimits('wing_L', false, { rx: [-0.14, 0.14], ry: [-0.16, 0.16], rz: [-0.14, 0.14], bend: 0.16 }),
-    wing_R: jointLimits('wing_R', false, { rx: [-0.14, 0.14], ry: [-0.16, 0.16], rz: [-0.14, 0.14], bend: 0.16 }),
+    wing_L: jointLimits('wing_L', false, { rx: [-0.65, 0.65], ry: [-0.55, 0.55], rz: [-0.65, 0.65], bend: 0.65 }),
+    wing_R: jointLimits('wing_R', false, { rx: [-0.65, 0.65], ry: [-0.55, 0.55], rz: [-0.65, 0.65], bend: 0.65 }),
     // Long gilded-ring lion tail
     tail_0: jointLimits('tail_0', false, { rx: [-0.24, 0.24], ry: [-0.3, 0.3], rz: [-0.16, 0.16], bend: 0.28 }),
     tail_1: jointLimits('tail_1', false, { rx: [-0.28, 0.28], ry: [-0.34, 0.34], rz: [-0.18, 0.18], bend: 0.32 }),
     tail_2: jointLimits('tail_2', false, { rx: [-0.32, 0.32], ry: [-0.38, 0.38], rz: [-0.18, 0.18], bend: 0.36 }),
     leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.58, 0.58], ry: [-0.16, 0.16], rz: [-0.14, 0.14], bend: 0.46 }),
-    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.62, 0.22], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.44 }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.62, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.44 }),
     foot_FL: jointLimits('foot_FL', false, { rx: [-0.36, 0.36], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.32 }),
     leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.58, 0.58], ry: [-0.16, 0.16], rz: [-0.14, 0.14], bend: 0.46 }),
-    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.62, 0.22], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.44 }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.62, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.44 }),
     foot_FR: jointLimits('foot_FR', false, { rx: [-0.36, 0.36], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.32 }),
     leg_RL_upper: jointLimits('leg_RL_upper', false, { rx: [-0.56, 0.58], ry: [-0.16, 0.16], rz: [-0.14, 0.14], bend: 0.46 }),
-    leg_RL_lower: jointLimits('leg_RL_lower', false, { rx: [-0.22, 0.64], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.46 }),
+    leg_RL_lower: jointLimits('leg_RL_lower', false, { rx: [0, 0.64], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.46 }),
     foot_RL: jointLimits('foot_RL', false, { rx: [-0.36, 0.36], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.32 }),
     leg_RR_upper: jointLimits('leg_RR_upper', false, { rx: [-0.56, 0.58], ry: [-0.16, 0.16], rz: [-0.14, 0.14], bend: 0.46 }),
-    leg_RR_lower: jointLimits('leg_RR_lower', false, { rx: [-0.22, 0.64], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.46 }),
+    leg_RR_lower: jointLimits('leg_RR_lower', false, { rx: [0, 0.64], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.46 }),
     foot_RR: jointLimits('foot_RR', false, { rx: [-0.36, 0.36], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.32 }),
   };
 }
@@ -321,6 +370,7 @@ function buildGriffinEliteRig(id = ASSET_ID, ctx = {}) {
     limits: buildJointLimits(),
     motionFit,
     motionProfile: MOTION_PROFILE,
+  eyeSockets: EYE_SOCKETS,
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
   });
@@ -474,16 +524,30 @@ function buildGriffinEliteRig(id = ASSET_ID, ctx = {}) {
       }
     }
 
-    // Piercing fierce amber-gold royal eagle eyes with brow ridge
+    // Option B recessed royal eagle eyes: dark backing inward, 1-voxel brow overhang,
+    // 2x2x2 layered eye_cornea (for LOD1 survival), and hard-edge eyelid_skin rim
     for (const s of [-1, 1]) {
-      draw.point(s * 6, 80, 34, PAL.eyeRim, 'eyelid_skin');
-      draw.point(s * 6, 80, 35, PAL.eyeRim, 'eyelid_skin');
-      draw.point(s * 6, 80, 36, PAL.eyeRim, 'eyelid_skin');
-      draw.point(s * 6, 78, 35, PAL.eyeRim, 'eyelid_skin');
-      draw.point(s * 6, 78, 36, PAL.eyeRim, 'eyelid_skin');
+      const exLo = Math.min(s * 5, s * 6);
+      const exHi = Math.max(s * 5, s * 6);
+      // Solid dark socket backing inward
+      for (let y = 79; y <= 80; y += 1) {
+        for (let z = 35; z <= 36; z += 1) draw.point(s * 4, y, z, 0x1e1814);
+      }
+      // 1-voxel brow ridge overhang & upper/lower eyelid rim
+      for (let x = exLo; x <= exHi; x += 1) {
+        for (let z = 34; z <= 37; z += 1) draw.point(x, 81, z, PAL.eyeRim, 'eyelid_skin');
+        for (let z = 35; z <= 36; z += 1) draw.point(x, 78, z, PAL.eyeRim, 'eyelid_skin');
+      }
       draw.point(s * 6, 79, 34, PAL.eyeRim, 'eyelid_skin');
-      draw.point(s * 6, 79, 35, PAL.eyeAmber, 'eye_cornea');
+      draw.point(s * 6, 80, 34, PAL.eyeRim, 'eyelid_skin');
+      // Layered eye_cornea (2x2x2 for LOD1 preservation)
+      for (let x = exLo; x <= exHi; x += 1) {
+        for (let y = 79; y <= 80; y += 1) {
+          for (let z = 35; z <= 36; z += 1) draw.point(x, y, z, PAL.eyeAmber, 'eye_cornea');
+        }
+      }
       draw.point(s * 6, 79, 36, PAL.eyeCore, 'eye_cornea');
+      draw.point(s * 6, 80, 35, PAL.eyeCore, 'eye_cornea');
       draw.point(s * 5, 81, 35, gildedGoldPaint(s * 5, 81, 35));
       // Towering swept-back platinum-gold ear-tuft crown plumes (y = 82..96, z = 14..32)
       draw.rod(
@@ -886,6 +950,7 @@ export const ASSET_ENTRY = Object.freeze({
     nightGlow: 0.2,
     moodTint: 'raptor_gold',
   }),
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier: 'Low',
   emergentPrimitives: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
   creatureMeta: Object.freeze({

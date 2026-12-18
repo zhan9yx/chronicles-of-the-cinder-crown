@@ -67,6 +67,49 @@ const ORAL_TONGUE = 0xd84654;
  * 2. Serpentine Boa Motion Profile, Ventral Contact Fit & Action Repertoire
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: 0.72,
+  nightGlow: 0.55,
+  moodTint: 'predator_gold',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.16, 0.04, 0.2]),
+      max: Object.freeze([-0.12, 0.12, 0.28]),
+    }),
+    center: Object.freeze([-0.14, 0.06, 0.24]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.02,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xe04820,
+    eyelidHex: 0x8b7355,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.14, 0.04, 0.2]),
+      max: Object.freeze([0.18, 0.12, 0.28]),
+    }),
+    center: Object.freeze([0.16, 0.06, 0.24]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.02,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xe04820,
+    eyelidHex: 0x8b7355,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'serpentine',
   idle: 'coil',
@@ -82,6 +125,13 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.28,
   strike: 0.1,
   recovery: 0.32,
+  intelligenceTier: 'Low',
+  attackStyle: 'tail_whip',
+  emergentActions: Object.freeze(['sun_bask', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'gel',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -292,7 +342,44 @@ export function build(ctx = {}) {
     },
   });
 
-  const add = sculptor(builder);
+
+function sculptorWithEyeMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, fn) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, fn);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => {
+        if (mat === 'eye_cornea' || mat === 'eyelid_skin') {
+          g.clear(x - a, y - b, z - c);
+          g.set(x - a, y - b, z - c, 0x161414, 1);
+        }
+        g.set(x - a, y - b, z - c, color, mat);
+      };
+      // Same rasterization as AnatomyLoft.sculptor, so the head keeps its canonical silhouette and shading.
+      const rod = (nodes, color) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      fn({ point, loft, rod });
+    });
+  };
+}
+
+  const add = sculptorWithEyeMat(builder);
 
   // 1. Spine 0 (Grounded Anterior Coil Base strictly touching y = 0)
   add('spine_0', 'root', [0, 8, 10], [-11, 0, -2], [11, 21, 22], ({ point, loft }) => {
@@ -334,10 +421,18 @@ export function build(ctx = {}) {
           i >= 3 ? SLAB_RIDGE(sx * 8, 28, 41 - i) : SLAB_STONE(sx * 8, 28, 41 - i));
       }
       // Glowing amber-red viper eyes with vertical slit pupils
-      point(sx * 7, 26, 47, EYE_AMBER_RED);
-      point(sx * 7, 25, 47, EYE_AMBER_RED);
-      point(sx * 7, 26, 48, EYE_PUPIL);
-      point(sx * 7, 25, 48, EYE_PUPIL);
+      for (let dx = 7; dx <= 8; dx += 1) {
+        for (let dy = 25; dy <= 26; dy += 1) {
+          point(sx * dx, dy, 47, EYE_AMBER_RED, 'eye_cornea');
+          point(sx * dx, dy, 48, EYE_PUPIL, 'eye_cornea');
+        }
+      }
+      for (let dx = 7; dx <= 8; dx += 1) {
+        for (let dz = 46; dz <= 49; dz += 1) {
+          point(sx * dx, 27, dz, SLAB_STONE(sx * dx, 27, dz), 'eyelid_skin');
+          point(sx * dx, 28, dz, SLAB_RIDGE(sx * dx, 28, dz), 'eyelid_skin');
+        }
+      }
 
       // Twin long curved ivory venom fangs hanging from anterior upper jaw
       point(sx * 2, 21, 55, FANG_IVORY);
@@ -348,7 +443,8 @@ export function build(ctx = {}) {
 
   // 4. Jaw: Wide-Gaping Lower Serpent Mandible with Flickering Forked Crimson Tongue
   add('jaw', 'head', [0, 21.5, 43], [-7, 17, 42], [7, 24, 62], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    rod([[-2.509, 21.8, 43, 1.75], [2.509, 21.8, 43, 1.75]], mouth.meta.gum);
     loft(BODY_PROFILE, 43, 57, mouth.lower);
     mouth.dentition({ point }, false);
 
@@ -570,7 +666,9 @@ export const ASSET_ENTRY = Object.freeze({
   budget: BUDGET,
   iconRecipe: ICON_RECIPE,
   creatureMeta: CREATURE_META,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
+  eyeProfile: EYE_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   createInstance,

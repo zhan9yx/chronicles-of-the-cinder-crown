@@ -59,7 +59,56 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.175, -0.025, 0.1]),
+      max: Object.freeze([-0.125, 0.1, 0.2]),
+    }),
+    center: Object.freeze([-0.15, 0.0375, 0.15]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.025,
+    pupilShape: 'Round',
+    irisHex: 0x5ae4ff,
+    eyelidHex: 0x3c4048,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.15, -0.025, 0.1]),
+      max: Object.freeze([0.2, 0.1, 0.2]),
+    }),
+    center: Object.freeze([0.175, 0.0375, 0.15]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.025,
+    pupilShape: 'Round',
+    irisHex: 0x5ae4ff,
+    eyelidHex: 0x3c4048,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+
 export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: 'Low',
+  attackStyle: 'raptor_talon_dive',
+  emergentActions: Object.freeze(['sun_bask', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'heavy',
+  bendSign: -1,
+  eyeSockets: EYE_SOCKETS,
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 1.36,
@@ -177,7 +226,7 @@ function shadeLodestoneHide(x, y, z, ny = 0) {
   return evalColor(ny > 0.45 ? PAL.rockDark : PAL.rockMid, x, y, z);
 }
 
-function fillEllipsoid(draw, cx, cy, cz, rx, ry, rz, shadeFn) {
+function fillEllipsoid(draw, cx, cy, cz, rx, ry, rz, shadeFn, mat = 1) {
   const x0 = Math.floor(cx - rx);
   const x1 = Math.ceil(cx + rx);
   const y0 = Math.floor(cy - ry);
@@ -198,7 +247,7 @@ function fillEllipsoid(draw, cx, cy, cz, rx, ry, rz, shadeFn) {
       for (let x = x0; x <= x1; x++) {
         const dx = (x - cx) * invX;
         if (dx * dx + dyz2 <= 1) {
-          draw.point(x, y, z, evalColor(shadeFn, x, y, z));
+          draw.point(x, y, z, evalColor(shadeFn, x, y, z), mat);
         }
       }
     }
@@ -306,7 +355,38 @@ export function buildLodestoneRockplateBeastRig(assetId = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(kernel);
+
+function sculptorWithHeadMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, draw) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      draw({ point, rod, loft, clear });
+    });
+  };
+}
+
+  const part = sculptorWithHeadMat(kernel);
 
   // 1. Pelvis (heavy armored hindquarters with magnetic ore slabs & hovering crystal spine)
   part('pelvis', 'root', [0, 20, -13], [-15, 10, -24], [15, 40, -4], (draw) => {
@@ -373,10 +453,31 @@ export function buildLodestoneRockplateBeastRig(assetId = ASSET_ID, ctx = {}) {
     for (const s of [-1, 1]) {
       // Swept magnetite cheek armor spikes
       fillCapsule(draw, [s * 7.2, 21.0, 21.5], [s * 10.6, 22.8, 16.5], 2.2, 1.1, PAL.rockLight, 8);
-      // Glowing magnetic-cyan eyes under brow overhang
-      fillEllipsoid(draw, s * 6.8, 20.0, 25.4, 1.1, 1.2, 1.3, PAL.eyeGlow);
-      draw.point(s * 7, 20, 26, PAL.eyePupil);
-      draw.point(s * 7, 21, 26, PAL.eyeGlint);
+      // Option B recessed eye socket cavity + solid dark backing + 1-vox brow overhang
+      for (const _es of [s]) {
+        for (let _ey = 19; _ey <= 21; _ey++) {
+          for (let _ez = 25; _ez <= 26; _ez++) {
+            for (let _ex = 6; _ex <= 7; _ex++) draw.clear(_es * _ex, _ey, _ez);
+            draw.point(_es * 5, _ey, _ez, 0x111014);
+          }
+          draw.point(_es * 6, _ey, 24, 0x111014);
+        }
+        for (let _ex = 6; _ex <= 7; _ex++) {
+          for (let _ez = 25; _ez <= 26; _ez++) {
+            draw.point(_es * _ex, 22, _ez, 0x3c4048, 'eyelid_skin');
+          }
+        }
+      }
+      // Orbital eyelid rim ('eyelid_skin') & glowing magnetic-cyan eyes ('eye_cornea')
+      for (let z = 24; z <= 27; z++) {
+        for (let dx = 6; dx <= 7; dx++) {
+          draw.point(s * dx, 22, z, PAL.rockDark, 'eyelid_skin');
+          draw.point(s * dx, 18, z, PAL.rockDark, 'eyelid_skin');
+        }
+      }
+      fillEllipsoid(draw, s * 6.8, 20.0, 25.4, 1.2, 1.2, 1.3, PAL.eyeGlow, 'eye_cornea');
+      draw.point(s * 7, 20, 26, PAL.eyePupil, 'eye_cornea');
+      draw.point(s * 7, 21, 26, PAL.eyeGlint, 'eye_cornea');
       // Heavy crushing upper rock-molars / tusks
       fillCapsule(draw, [s * 3.8, 16.4, 31.4], [s * 4.0, 14.4, 32.0], 0.9, 0.55, PAL.toothRock, 5);
     }
@@ -385,7 +486,8 @@ export function buildLodestoneRockplateBeastRig(assetId = ASSET_ID, ctx = {}) {
   // 5. Jaw (broad heavy crushing lower jaw via oralSculpt)
   part('jaw', 'head', hinge, [-7, 11, 21], [7, 18, 34], (draw) => {
     draw.loft(head, 22, 33, mouth.lower);
-    mouth.condyle(draw);
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    draw.rod([[-1.827, 16, 23, 3], [1.827, 16, 23, 3]], mouth.meta.gum);
     // Heavy armored stone chin block
     fillEllipsoid(draw, 0, 13.0, 29.0, 4.8, 2.0, 4.0, PAL.rockDark);
     for (const s of [-1, 1]) {
@@ -606,6 +708,8 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   polymorphicInstance: LODESTONE_ARCHETYPE_INSTANCE,
   buildVisual,
   createInstance,

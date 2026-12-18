@@ -116,7 +116,22 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  eyeless: true,
+  nocturnalDilate: 0.0,
+  nightGlow: 0.0,
+  moodTint: 'none',
+});
+export const eyeProfile = EYE_PROFILE;
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'gel',
+  bendSign: 1,
+  attackStyle: 'tongue_snap',
+  intelligenceTier: 'Instinct',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'sun_bask']),
   archetype: 'serpentine',
   idle: 'coil',
   strideHz: 1.43,
@@ -134,13 +149,7 @@ export const MOTION_PROFILE = Object.freeze({
   availableActions: AVAILABLE_ACTIONS,
 });
 
-export const EYE_PROFILE = Object.freeze({
-  pupilShape: 'Round',
-  eyeless: true,
-  nocturnalDilate: 0.0,
-  nightGlow: 0.0,
-  moodTint: 'none',
-});
+
 export const INTELLIGENCE_TIER = 'Instinct';
 export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'flee_panic']);
 

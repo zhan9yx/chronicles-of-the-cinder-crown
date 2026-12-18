@@ -70,7 +70,56 @@ const ORAL_TONGUE = 0x9e5d8c;
  * 2. Sprawling Amphibious Motion Profile, 4-Foot Fit & Action Repertoire
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: 0.72,
+  nightGlow: 0.55,
+  moodTint: 'predator_gold',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.154, 0.044, 0.176]),
+      max: Object.freeze([-0.11, 0.132, 0.264]),
+    }),
+    center: Object.freeze([-0.132, 0.088, 0.22]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.022,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0x6effa8,
+    eyelidHex: 0x2f3b36,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.132, 0.044, 0.176]),
+      max: Object.freeze([0.176, 0.132, 0.264]),
+    }),
+    center: Object.freeze([0.154, 0.088, 0.22]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.022,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0x6effa8,
+    eyelidHex: 0x2f3b36,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+
 export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: 'Low',
+  attackStyle: 'tongue_snap',
+  emergentActions: Object.freeze(['throat_sac_croak', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'heavy',
+  bendSign: -1,
+  eyeSockets: EYE_SOCKETS,
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 1.24,
@@ -318,6 +367,13 @@ function fillAmphibianFoot(point, footX, footZ, sx) {
  * 5. Articulated Miasma Bone-Spike Newt Rig Builder (Lazy)
  * ========================================================================== */
 
+const NEWT_JOINT_LIMITS = Object.freeze({
+  leg_FL_lower: Object.freeze({ rx: Object.freeze([-0.72, 0]), ry: Object.freeze([-0.14, 0.14]), rz: Object.freeze([-0.14, 0.14]) }),
+  leg_FR_lower: Object.freeze({ rx: Object.freeze([-0.72, 0]), ry: Object.freeze([-0.14, 0.14]), rz: Object.freeze([-0.14, 0.14]) }),
+  leg_BL_lower: Object.freeze({ rx: Object.freeze([0, 0.72]), ry: Object.freeze([-0.14, 0.14]), rz: Object.freeze([-0.14, 0.14]) }),
+  leg_BR_lower: Object.freeze({ rx: Object.freeze([0, 0.72]), ry: Object.freeze([-0.14, 0.14]), rz: Object.freeze([-0.14, 0.14]) }),
+});
+
 export function build(ctx = {}) {
   const mouth = oralSculpt(BODY_PROFILE, {
     hinge: [0, 15.6, 35],
@@ -342,6 +398,7 @@ export function build(ctx = {}) {
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     oral: mouth.meta,
+    limits: NEWT_JOINT_LIMITS,
     solve(n, t, clip) {
       const isSweep = clip === 'attack_tail_sweep' || clip === 'special';
       const isBite = clip === 'attack' || clip === 'attack_bite' || clip === 'roar';
@@ -363,7 +420,38 @@ export function build(ctx = {}) {
     },
   });
 
-  const add = sculptor(builder);
+
+function sculptorWithHeadMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, draw) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      draw({ point, rod, loft, clear });
+    });
+  };
+}
+
+  const add = sculptorWithHeadMat(builder);
 
   // 1. Pelvis: Low-Slung Marsh Newt Hips with Dorsal & Lateral Rib Bone-Spikes
   add('pelvis', 'root', [0, 16, -15], [-16, 8, -30], [16, 33, -1], ({ point, loft }) => {
@@ -420,17 +508,41 @@ export function build(ctx = {}) {
   });
 
   // 4. Head: Broad Flattened Newt Skull, Bulging Venom Eyes & Upper Fang Row
-  add('head', 'neck', [0, 17, 30], [-12, 11, 28], [12, 27, 51], ({ point, loft }) => {
+  add('head', 'neck', [0, 17, 30], [-12, 11, 28], [12, 27, 51], ({ point, loft, clear}) => {
     loft(BODY_PROFILE, 30, 49, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, SKIN_DARK);
 
+      // Option B recessed eye socket cavity + solid dark backing + 1-vox brow overhang
+      for (const _es of [-1, 1]) {
+        for (let _ey = 20; _ey <= 21; _ey++) {
+          for (let _ez = 39; _ez <= 40; _ez++) {
+            for (let _ex = 6; _ex <= 7; _ex++) clear(_es * _ex, _ey, _ez);
+            point(_es * 5, _ey, _ez, 0x111014);
+          }
+          point(_es * 6, _ey, 38, 0x111014);
+        }
+        for (let _ex = 6; _ex <= 7; _ex++) {
+          for (let _ez = 39; _ez <= 40; _ez++) {
+            point(_es * _ex, 22, _ez, 0x2f3b36, 'eyelid_skin');
+          }
+        }
+      }
     for (const sx of [-1, 1]) {
-      // Raised amphibian eye sockets with luminous venom-mint eyes
+      // Raised amphibian eye sockets ('eyelid_skin') with luminous venom-mint eyes ('eye_cornea')
       addMiasmaSac(point, sx * 6, 21, 37, 2.2, 1.8, 2.4);
-      point(sx * 7, 21, 39, EYE_TOXIN);
-      point(sx * 7, 20, 39, EYE_TOXIN);
-      point(sx * 7, 21, 40, EYE_PUPIL);
+      for (let z = 38; z <= 41; z += 1) {
+        for (let dx = 6; dx <= 7; dx += 1) {
+          point(sx * dx, 22, z, SKIN_DARK(sx * dx, 22, z), 'eyelid_skin');
+          point(sx * dx, 19, z, SKIN_DARK(sx * dx, 19, z), 'eyelid_skin');
+        }
+      }
+      for (let dx = 6; dx <= 7; dx += 1) {
+        point(sx * dx, 21, 39, EYE_TOXIN, 'eye_cornea');
+        point(sx * dx, 20, 39, EYE_TOXIN, 'eye_cornea');
+        point(sx * dx, 21, 40, dx === 7 ? EYE_PUPIL : EYE_TOXIN, 'eye_cornea');
+        point(sx * dx, 20, 40, EYE_TOXIN, 'eye_cornea');
+      }
 
       // Small swept rear skull bone horns
       addPaleBoneSpike(point, sx * 6, 21, 32, sx * 3, 3, -3, 1.2, false);
@@ -446,7 +558,8 @@ export function build(ctx = {}) {
 
   // 5. Jaw: Wide Articulated Toothy Lower Amphibian Mandible
   add('jaw', 'head', [0, 15, 35], [-9, 10, 34], [9, 17, 49], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    rod([[-3.099, 15.6, 35, 2.5], [3.099, 15.6, 35, 2.5]], mouth.meta.gum);
     loft(BODY_PROFILE, 35, 48, mouth.lower);
     mouth.dentition({ point }, false);
     for (const sx of [-1, 1]) {
@@ -679,6 +792,8 @@ export const ASSET_ENTRY = Object.freeze({
   creatureMeta: CREATURE_META,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   createInstance,
   buildVisual,

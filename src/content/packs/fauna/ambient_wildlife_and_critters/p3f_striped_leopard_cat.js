@@ -28,8 +28,66 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
-const MOTION_PROFILE = Object.freeze({
+function createEyeSculptor(r) {
+  let eyeG = null;
+  let eyeLo = null;
+  const origBone = r.bone.bind(r);
+  const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
+    if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
+    return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+      const prevG = eyeG;
+      const prevLo = eyeLo;
+      if (name === 'head') {
+        eyeG = g;
+        eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
+      }
+      fn(g);
+      eyeG = prevG;
+      eyeLo = prevLo;
+    });
+  };
+  const part = sculptor({ bone });
+  const eyeSet = (x, y, z, color, mat) => {
+    if (!eyeG || !eyeLo) return;
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    const lx = xi - eyeLo[0];
+    const ly = yi - eyeLo[1];
+    const lz = zi - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      const c = typeof color === 'function' ? color(xi, yi, zi) : color;
+      if (c != null) eyeG.set(lx, ly, lz, c, mat);
+    }
+  };
+  const eyeBox = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+    const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+    for (let z = za; z <= zb; z++) {
+      for (let y = ya; y <= yb; y++) {
+        for (let x = xa; x <= xb; x++) {
+          const c = typeof colorOrFn === 'function' ? colorOrFn(x, y, z) : colorOrFn;
+          if (c != null) eyeSet(x, y, z, c, mat);
+        }
+      }
+    }
+  };
+  return { part, eyeSet, eyeBox };
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: 0.72,
+  nightGlow: 0.55,
+  moodTint: 'predator_gold',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'canid',
+  bendSign: -1,
   idle: 'prowl',
   strideHz: 2.05,
   breathHz: 0.44,
@@ -42,6 +100,10 @@ const MOTION_PROFILE = Object.freeze({
   windup: 0.28,
   strike: 0.15,
   recovery: 0.45,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: 'Low',
+  attackStyle: 'feline_pounce_rake',
+  emergentActions: Object.freeze(['hiss_arch_back', 'paw_lick_groom', 'sun_bask', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
 });
 
 function makePalette() {
@@ -176,6 +238,9 @@ function applyWildcatMotion(n, t, clip) {
   }
 }
 
+export const MOTION_FIT = makeMotionFit();
+export const motionFit = MOTION_FIT;
+
 export function buildVisual(ctx = {}) {
   const pal = makePalette();
   const profile = makeBodyProfile();
@@ -219,7 +284,7 @@ export function buildVisual(ctx = {}) {
   });
 
   const limits = makeLimits();
-  const motionFit = makeMotionFit();
+  const motionFit = MOTION_FIT;
 
   const r = rig(
     ASSET_ID,
@@ -238,7 +303,7 @@ export function buildVisual(ctx = {}) {
   );
 
   // sculptor() automatically registers virtual root at [0, 0, 0]
-  const part = sculptor({ bone: r.bone });
+  const { part, eyeBox } = createEyeSculptor(r);
 
   // 1. Pelvis (agile tawny-ochre hindquarters with dark rosettes & dorsal stripes)
   const pelvisPlug = loftSocketPlug(profile, -1, 1, 0.22, 2);
@@ -277,8 +342,12 @@ export function buildVisual(ctx = {}) {
       rod([[side * 3.8, 36.5, 31, 1.8], [side * 4.6, 41.0, 31, 1.1]], pal.stripeDark);
       box(point, side * 4, 38, 30, side * 5, 39, 30, pal.earBackWhite);
       box(point, side * 4, 37, 32, side * 4, 39, 32, pal.creamBelly);
-      // Sharp nocturnal yellow-green cat eyes
-      box(point, side * 3, 32, 35, side * 5, 34, 37, pal.eyeAmberGreen);
+      // Sharp nocturnal yellow-green cat eyes (`eye_cornea`) + dark feline eyeliner lids (`eyelid_skin`)
+      eyeBox(side * 3, 35, 35, side * 5, 36, 38, pal.stripeDark, 'eyelid_skin');
+      eyeBox(side * 3, 31, 35, side * 5, 31, 38, pal.stripeDark, 'eyelid_skin');
+      eyeBox(side * 3, 32, 35, side * 5, 34, 37, (x, y, z) => (
+        Math.abs(x) === 4 && z === 37 ? pal.stripeDark(x, y, z) : pal.eyeAmberGreen(x, y, z)
+      ), 'eye_cornea');
       // Fine ivory upper fangs
       rod([[side * 2.0, 29.5, 38.5, 0.7], [side * 2.0, 27.5, 38.8, 0.5]], pal.clawIvory);
     }
@@ -380,6 +449,40 @@ export function build(ctx = {}) {
   return buildVisual(ctx);
 }
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.055, -0.011, 0.055]),
+      max: Object.freeze([-0.022, 0.055, 0.099]),
+    }),
+    center: Object.freeze([-0.0385, 0.0165, 0.0715]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.011,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xc8b434,
+    eyelidHex: 0x2e241c,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.033, -0.011, 0.055]),
+      max: Object.freeze([0.066, 0.055, 0.099]),
+    }),
+    center: Object.freeze([0.0495, 0.0165, 0.0715]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.011,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xc8b434,
+    eyelidHex: 0x2e241c,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
   packId: PACK_ID,
@@ -395,10 +498,13 @@ export const ASSET_ENTRY = Object.freeze({
   lore: '独居于山林溪涧与岩缝灌木间的矫健野猫，黄褐皮毛布满黑褐纵纹，擅长借夜色悄无声息伏击田鼠。',
   tags: Object.freeze(['fauna', 'c10_ambient_wildlife', 'leopard_cat', 'wildcat', 'feline']),
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
   buildVisual,
   createInstance,
   build,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

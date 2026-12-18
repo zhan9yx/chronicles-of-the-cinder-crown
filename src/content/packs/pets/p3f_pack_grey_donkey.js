@@ -54,7 +54,58 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: "HorizontalRect",
+  nocturnalDilate: 0.35,
+  nightGlow: 0.12,
+  moodTint: "warm_amber",
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.087, 0.0145, 0.1015]),
+      max: Object.freeze([-0.0435, 0.0725, 0.1305]),
+    }),
+    center: Object.freeze([-0.0725, 0.0435, 0.116]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.0145,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x2a221c,
+    eyelidHex: 0x7a746e,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.058, 0.0145, 0.1015]),
+      max: Object.freeze([0.1015, 0.0725, 0.1305]),
+    }),
+    center: Object.freeze([0.087, 0.0435, 0.116]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.0145,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x2a221c,
+    eyelidHex: 0x7a746e,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+export const eyeProfile = EYE_PROFILE;
+
 export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: "Low",
+  attackStyle: "hoof_kick",
+  emergentActions: Object.freeze(["hoof_paw_ground", "dust_bathe", "tail_swish", "doze", "sleep", "flee_panic"]),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'ungulate',
+  bendSign: -1,
+  eyeSockets: EYE_SOCKETS,
+
   archetype: 'quadruped',
   strideHz: 1.62,
   sway: 0.048,
@@ -269,6 +320,62 @@ export function buildVisual(ctx = {}) {
     oral: mouth.meta,
     lodStep: 2,
   });
+  const _origBone = rigHandle.bone.bind(rigHandle);
+  rigHandle.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (boneName !== 'head' || typeof drawFn !== 'function') {
+      return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+    }
+    return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+      drawFn(g);
+      const lx0 = pivot[0] - origin[0];
+      const ly0 = pivot[1] - origin[1];
+      const lz0 = pivot[2] - origin[2];
+      const stampSem = (wx, wy, wz, col, mat) => {
+        const gx = Math.round(wx - lx0);
+        const gy = Math.round(wy - ly0);
+        const gz = Math.round(wz - lz0);
+        if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+          g.set(gx, gy, gz, col, mat);
+        }
+      };
+      const clearSem = (wx, wy, wz) => {
+        const gx = Math.round(wx - lx0);
+        const gy = Math.round(wy - ly0);
+        const gz = Math.round(wz - lz0);
+        if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+          g.clear(gx, gy, gz);
+        }
+      };
+      // Option B recessed eye socket cavity + solid dark backing
+      for (const _es of [-1, 1]) {
+        for (let _oy = 0; _oy <= 1; _oy++) {
+          for (let _oz = 0; _oz <= 1; _oz++) {
+            for (let _ox = 0; _ox <= 1; _ox++) clearSem(_es * (5 + _ox), 49 + _oy, 31 + _oz);
+            stampSem(_es * 4, 49 + _oy, 31 + _oz, 0x111014, 1);
+          }
+          stampSem(_es * 5, 49 + _oy, 30, 0x111014, 1);
+        }
+      }
+        for (const s of [-1, 1]) {
+          const ex = s * 5;
+          for (let ox = 0; ox <= 1; ox++) {
+            for (let oy = 0; oy <= 1; oy++) {
+              for (let oz = 0; oz <= 1; oz++) {
+                const isPupil = ox === 0 && oy === 0 && oz === 1;
+                stampSem(ex + s * ox, 49 + oy, 31 + oz, isPupil ? 0xf5f2ea : 0x2a221c, 'eye_cornea');
+              }
+            }
+          }
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              stampSem(ex + ox, 49 + 2, 31 + oz, 0x7a746e, 'eyelid_skin');
+              stampSem(ex + ox, 49 - 1, 31 + oz, 0x7a746e, 'eyelid_skin');
+            }
+          }
+        }
+    });
+  };
+
 
   const part = sculptor(rigHandle);
   const partMat = createMaterialPart(rigHandle);
@@ -546,6 +653,8 @@ export function build(ctx = {}) {
 }
 
 export const ASSET_ENTRY = Object.freeze({
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   id: ASSET_ID,
   itemId: ASSET_ID,
   packId: PACK_ID,

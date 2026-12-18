@@ -55,6 +55,40 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'HorizontalRect', nocturnalDilate: 0.35, nightGlow: 0.12, moodTint: 'warm_amber' });
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.108, -0.018, 0.108]),
+      max: Object.freeze([-0.054, 0.054, 0.18]),
+    }),
+    center: Object.freeze([-0.081, 0.018, 0.144]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.018,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x1e1714,
+    eyelidHex: 0xe8d9be,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.072, -0.018, 0.108]),
+      max: Object.freeze([0.126, 0.054, 0.18]),
+    }),
+    center: Object.freeze([0.099, 0.018, 0.144]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.018,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x1e1714,
+    eyelidHex: 0xe8d9be,
+    nocturnal: false,
+  }),
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   strideHz: 1.48,
@@ -71,6 +105,13 @@ export const MOTION_PROFILE = Object.freeze({
   strike: 0.16,
   recovery: 0.42,
   availableActions: AVAILABLE_ACTIONS,
+  intelligenceTier: 'Low',
+  attackStyle: 'antler_gore',
+  emergentActions: Object.freeze(['antler_display', 'ruminate_cud', 'hoof_paw_ground', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'ungulate',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
 });
 
 // Grounded in PAL_SIKA_DEER (never 0)
@@ -149,16 +190,16 @@ export const JOINT_LIMITS = Object.freeze({
   ear_R: jointLimits('ear_R', false, { rx: [-0.36, 0.3], ry: [-0.42, 0.32], rz: [-0.46, 0.24] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.52, 0.58], ry: [-0.42, 0.42], rz: [-0.3, 0.3] }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.72, 0.68], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.95, 0.32], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.95, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
   leg_FL_paw: jointLimits('leg_FL_paw', false, { rx: [-0.55, 0.55], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.72, 0.68], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.95, 0.32], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.95, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
   leg_FR_paw: jointLimits('leg_FR_paw', false, { rx: [-0.55, 0.55], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.68, 0.72], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.35, 0.92], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 0.92], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
   leg_BL_paw: jointLimits('leg_BL_paw', false, { rx: [-0.55, 0.55], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.68, 0.72], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.35, 0.92], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 0.92], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
   leg_BR_paw: jointLimits('leg_BR_paw', false, { rx: [-0.55, 0.55], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
 });
 
@@ -250,6 +291,28 @@ export function buildVisual(ctx = {}) {
   });
 
   const part = sculptor(rigHandle);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    rigHandle.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      const clearMat = (x, y, z) => {
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.clear(ix, iy, iz);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat, clearMat));
+    });
 
   const plugTorso = loftSocketPlug(DEER_PROFILE, -6, -1, 0.26, 2);
   const plugNeck = loftSocketPlug(DEER_PROFILE, 17, -1, 0.34, 2);
@@ -277,7 +340,7 @@ export function buildVisual(ctx = {}) {
   });
 
   // 4. HEAD: Tapered deer head, dark nose leather, gentle eyes & slender 4-point branching antlers
-  part('head', 'neck_0', [0, 62, 29], [-16, 54, 23], [16, 86, 49], ({ point, rod, loft }) => {
+  partEye('head', 'neck_0', [0, 62, 29], [-16, 54, 23], [16, 86, 49], ({ point, rod, loft }, setMat, clearMat) => {
     plugHead.draw(loft, (x, y, z) => shadeDeerCoat(x, y, z, 0));
     loft(DEER_PROFILE, 29, 47, (x, y, z, v, u, depth) => {
       if (z >= 35) {
@@ -292,13 +355,23 @@ export function buildVisual(ctx = {}) {
 
     mouth.dentition({ point }, true);
 
-    // Gentle glossy dark deer eyes framed by soft cream eye-rings
+    // Gentle glossy dark deer eyes framed by soft cream eye-rings (semantic eyelid + cornea)
     for (const s of [-1, 1]) {
-      fillBox(point, s * 5 - 1, 61, 35, s * 5 + 1, 64, 38, (x, y, z) => {
-        if (y === 63 && z === 37 && x === s * 5 + s) return PAL.eyeGlint;
-        if (y >= 62 && y <= 63 && z >= 36 && z <= 37) return PAL.eyeDark;
-        return PAL.cream;
-      });
+      for (let x = s * 5 - 1; x <= s * 5 + 1; x++) {
+        for (let y = 61; y <= 64; y++) {
+          for (let z = 35; z <= 38; z++) {
+            clearMat(x, y, z);
+            setMat(x, y, z, 0x161414, 1);
+            const isCore = y >= 62 && y <= 63 && z >= 36 && z <= 37;
+            if (isCore) {
+              const col = (y === 63 && z === 37 && x === s * 5 + s) ? PAL.eyeGlint : PAL.eyeDark;
+              setMat(x, y, z, col, 'eye_cornea');
+            } else {
+              setMat(x, y, z, PAL.cream, 'eyelid_skin');
+            }
+          }
+        }
+      }
 
       // Slender branching 4-point sika antlers rising gracefully above the crown
       rod(
@@ -458,6 +531,8 @@ export const ASSET_ENTRY = Object.freeze({
   craftTier: MASTER,
   voxelSizeMeters: VOXEL_SIZE,
   tags: Object.freeze(['fauna', 'c10_ambient_wildlife', 'forest_meadow', 'sika_deer']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

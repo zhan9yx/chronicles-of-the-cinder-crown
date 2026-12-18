@@ -33,6 +33,7 @@ import {
   loftSocketPlug,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 export const ASSET_ID = 'c6_mhe_goldhorn_sandwyrm';
 export const PACK_ID = 'pack_c6_mh_monster_ecology_parts';
@@ -64,6 +65,42 @@ const ORAL_TONGUE = 0xcc7268;
  * 2. Serpentine Sandwyrm Motion Profile, Forelimb Contact Fit & Actions
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.72, nightGlow: 0.55, moodTint: 'predator_gold' });
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.161, 0.023, 0.207]),
+      max: Object.freeze([-0.115, 0.115, 0.299]),
+    }),
+    center: Object.freeze([-0.138, 0.069, 0.253]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.023,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xe8a428,
+    eyelidHex: 0x4e3c28,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.138, 0.023, 0.207]),
+      max: Object.freeze([0.184, 0.115, 0.299]),
+    }),
+    center: Object.freeze([0.161, 0.069, 0.253]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.023,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xe8a428,
+    eyelidHex: 0x4e3c28,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'serpentine',
   idle: 'coil',
@@ -79,6 +116,12 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.3,
   strike: 0.14,
   recovery: 0.34,
+  intelligenceTier: 'Low',
+  attackStyle: 'tail_whip',
+  emergentActions: Object.freeze(['sun_bask', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -312,6 +355,10 @@ export function build(ctx = {}) {
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     oral: mouth.meta,
+    limits: {
+      arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.35, 0], ry: [-0.25, 0.25], rz: [-0.25, 0.25] }),
+      arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.35, 0], ry: [-0.25, 0.25], rz: [-0.25, 0.25] }),
+    },
     solve(n, t, clip) {
       const isSurge =
         clip === 'run' ||
@@ -362,6 +409,20 @@ export function build(ctx = {}) {
   });
 
   const add = sculptor(builder);
+  const addEye = (name, parent, pivot, lo, hi, fn) =>
+    builder.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // 1. Spine 0 (Massive Armored Chest & Shoulder Segment, Ventral Scales Grounded at y = 0)
   add('spine_0', 'root', [0, 12, 26], [-14, 0, 12], [14, 27, 40], ({ point, loft }) => {
@@ -378,7 +439,7 @@ export function build(ctx = {}) {
   });
 
   // 2. Head: Armored Wedge Ramming Skull, Fierce Amber Eyes & Upper Jaw
-  add('head', 'spine_0', [0, 14, 36], [-11, 7, 33], [11, 25, 60], ({ point, loft }) => {
+  addEye('head', 'spine_0', [0, 14, 36], [-11, 7, 33], [11, 25, 60], ({ point, loft }, setMat) => {
     loft(BODY_PROFILE, 36, 58, mouth.upper);
     mouth.dentition({ point }, true);
     headToS0Plug.draw(loft, SCALE_BRONZE);
@@ -389,17 +450,26 @@ export function build(ctx = {}) {
         point(sx * 7, 19, z, SCALE_CREST(sx * 7, 19, z));
         point(sx * 8, 18, z, SCALE_UMBER(sx * 8, 18, z));
       }
-      point(sx * 7, 17, 46, EYE_AMBER);
-      point(sx * 7, 16, 46, EYE_AMBER);
-      point(sx * 7, 17, 47, EYE_PUPIL);
-      point(sx * 7, 16, 47, EYE_PUPIL);
+      for (let x = Math.min(sx * 6, sx * 7); x <= Math.max(sx * 6, sx * 7); x++) {
+        for (let y = 15; y <= 18; y++) {
+          for (let z = 45; z <= 48; z++) {
+            const isCore = y >= 16 && y <= 17 && z >= 46 && z <= 47;
+            if (isCore) {
+              setMat(x, y, z, z === 47 ? EYE_PUPIL : EYE_AMBER, 'eye_cornea');
+            } else if (y === 18 || y === 15 || z === 45 || z === 48) {
+              setMat(x, y, z, SCALE_UMBER, 'eyelid_skin');
+            }
+          }
+        }
+      }
     }
     addDorsalBronzeFin(point, 44, 55, 18, 3);
   });
 
   // 3. Jaw: Heavy Articulated Sand-Crushing Lower Mandible
   add('jaw', 'head', [0, 13, 43], [-8, 8, 42], [8, 15, 59], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    rod([[-1.769, 13.2, 43, 3.75], [1.769, 13.2, 43, 3.75]], mouth.meta.gum);
     loft(BODY_PROFILE, 43, 57, mouth.lower);
     mouth.dentition({ point }, false);
   });
@@ -652,6 +722,8 @@ export const ASSET_ENTRY = Object.freeze({
   budget: BUDGET,
   iconRecipe: ICON_RECIPE,
   creatureMeta: CREATURE_META,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

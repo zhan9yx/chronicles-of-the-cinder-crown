@@ -25,6 +25,185 @@ import {
   shadeColorHex,
 } from '../../../core/VoxelCraftKernel.js';
 
+
+const MAT_EYE_CORNEA = 'eye_cornea';
+const MAT_EYELID_SKIN = 'eyelid_skin';
+
+/**
+ * Option B recessed micro-voxel eye sculptor (front-facing `+Z` humanoid socket).
+ * Clears original static eye voxels first, carves a 1-voxel recessed socket with solid
+ * dark socket backing behind it, adds a 1-voxel brow overhang above, and places layered
+ * `eye_cornea` (ID 30) + hard-edge sliding `eyelid_skin` (ID 31) shutter voxels inside.
+ */
+export function sculptOptionBEyeFront(w, opts) {
+  const {
+    xInner,
+    xOuter,
+    eyeY,
+    faceZ,
+    irisHex,
+    eyelidHex,
+    browColor,
+    pupilShape = 'Round',
+    nocturnal = false,
+  } = opts;
+  const x0 = Math.min(xInner, xOuter);
+  const x1 = Math.max(xInner, xOuter);
+  const midX = Math.round((x0 + x1) * 0.5);
+  const outerX = Math.abs(x1) >= Math.abs(x0) ? x1 : x0;
+  const pupilHex = pupilShape === 'Core' ? 0xf8fafc : 0x0c0b10;
+  const specHex = 0xf8fafc;
+  const scleraHex = nocturnal ? shadeColorHex(irisHex, 0.55, -0.1) : 0xeef2f6;
+  const socketBackHex = 0x16141a;
+
+  // 1. Clear original static surface eye voxels first (1-voxel recessed socket opening)
+  for (let y = eyeY; y <= eyeY + 1; y += 1) {
+    for (let x = x0; x <= x1; x += 1) {
+      w.clear(x, y, faceZ);
+    }
+  }
+
+  // 2. Solid dark socket backing behind the recessed eye (never hollows through skull)
+  w.box(x0, eyeY - 1, faceZ - 3, x1, eyeY + 2, faceZ - 3, socketBackHex);
+
+  // 3. Layered micro-voxel eye (`eye_cornea`, semantic ID 30) recessed at `faceZ - 1` (depth 2 for LOD1)
+  for (let y = eyeY; y <= eyeY + 1; y += 1) {
+    for (let x = x0; x <= x1; x += 1) {
+      let col = irisHex;
+      if (pupilShape === 'VerticalSlit') {
+        if (x === midX) col = pupilHex;
+        else if (y === eyeY + 1 && x === outerX) col = specHex;
+      } else if (pupilShape === 'Core') {
+        if ((x === midX && y === eyeY) || (y === eyeY + 1 && x === outerX)) col = specHex;
+      } else {
+        if (x === midX && y === eyeY) col = pupilHex;
+        else if (y === eyeY + 1 && x === outerX) col = specHex;
+        else if (x === outerX && y === eyeY) col = scleraHex;
+      }
+      w.set(x, y, faceZ - 2, col, MAT_EYE_CORNEA);
+      w.set(x, y, faceZ - 1, col, MAT_EYE_CORNEA);
+    }
+  }
+
+  // 4. Hard-edge voxel sliding eyelid shutter (`eyelid_skin`, semantic ID 31)
+  w.box(x0, eyeY + 2, faceZ - 1, x1, eyeY + 2, faceZ, eyelidHex, MAT_EYELID_SKIN);
+  w.box(x0, eyeY - 1, faceZ - 1, x1, eyeY - 1, faceZ, eyelidHex, MAT_EYELID_SKIN);
+
+  // 5. 1-voxel brow ridge overhang above for real brow shadow
+  if (browColor != null) {
+    w.box(x0, eyeY + 3, faceZ, x1, eyeY + 3, faceZ + 1, browColor);
+  }
+}
+
+/**
+ * Option B recessed micro-voxel eye sculptor (lateral `+/-X` draconic/snout socket).
+ */
+export function sculptOptionBEyeLateral(w, opts) {
+  const {
+    sideSign,
+    surfaceX,
+    eyeY,
+    z0,
+    z1,
+    irisHex,
+    eyelidHex,
+    browColor,
+    pupilShape = 'VerticalSlit',
+    nocturnal = false,
+  } = opts;
+  const s = sideSign < 0 ? -1 : 1;
+  const midZ = Math.round((z0 + z1) * 0.5);
+  const frontZ = Math.max(z0, z1);
+  const pupilHex = pupilShape === 'Core' ? 0xf8fafc : 0x0c0b10;
+  const specHex = 0xf8fafc;
+  const scleraHex = nocturnal ? shadeColorHex(irisHex, 0.55, -0.1) : 0xeef2f6;
+  const socketBackHex = 0x16141a;
+
+  // 1. Clear original static surface eye voxels first
+  for (let y = eyeY; y <= eyeY + 1; y += 1) {
+    for (let z = z0; z <= z1; z += 1) {
+      w.clear(surfaceX, y, z);
+    }
+  }
+
+  // 2. Solid dark socket backing inward (never hollows through skull)
+  w.box(surfaceX - s * 3, eyeY - 1, z0, surfaceX - s * 3, eyeY + 2, z1, socketBackHex);
+
+  // 3. Recessed layered micro-voxel eye (`eye_cornea`, semantic ID 30)
+  for (let y = eyeY; y <= eyeY + 1; y += 1) {
+    for (let z = z0; z <= z1; z += 1) {
+      let col = irisHex;
+      if (pupilShape === 'VerticalSlit') {
+        if (z === midZ) col = pupilHex;
+        else if (y === eyeY + 1 && z === frontZ) col = specHex;
+      } else if (pupilShape === 'Core') {
+        if ((z === midZ && y === eyeY) || (y === eyeY + 1 && z === frontZ)) col = specHex;
+      } else {
+        if (z === midZ && y === eyeY) col = pupilHex;
+        else if (y === eyeY + 1 && z === frontZ) col = specHex;
+        else if (z === frontZ && y === eyeY) col = scleraHex;
+      }
+      w.set(surfaceX - s * 2, y, z, col, MAT_EYE_CORNEA);
+      w.set(surfaceX - s, y, z, col, MAT_EYE_CORNEA);
+    }
+  }
+
+  // 4. Hard-edge voxel sliding eyelid shutter (`eyelid_skin`, semantic ID 31)
+  w.box(surfaceX - s, eyeY + 2, z0, surfaceX, eyeY + 2, z1, eyelidHex, MAT_EYELID_SKIN);
+  w.box(surfaceX - s, eyeY - 1, z0, surfaceX, eyeY - 1, z1, eyelidHex, MAT_EYELID_SKIN);
+
+  // 5. 1-voxel brow ridge overhang above
+  if (browColor != null) {
+    w.box(surfaceX, eyeY + 3, z0, surfaceX + s, eyeY + 3, z1, browColor);
+  }
+}
+
+/**
+ * Computes frozen pure-data `eyeSockets` (L + R) in head-bone local meters for a race entry.
+ */
+export function buildRaceEyeSockets({
+  eyeProfile,
+  voxelSize,
+  headY,
+  leftMin,
+  leftMax,
+  rightMin,
+  rightMax,
+  facingL = { x: 0, y: 0, z: 1 },
+  facingR = { x: 0, y: 0, z: 1 },
+}) {
+  const toM = (v) => Number((v * voxelSize).toFixed(5));
+  const makeSide = (side, minV, maxV, facing) => {
+    const min = Object.freeze([
+      toM(Math.min(minV[0], maxV[0])),
+      toM(Math.min(minV[1], maxV[1]) - headY),
+      toM(Math.min(minV[2], maxV[2])),
+    ]);
+    const max = Object.freeze([
+      toM(Math.max(minV[0], maxV[0]) + 1),
+      toM(Math.max(minV[1], maxV[1]) + 1 - headY),
+      toM(Math.max(minV[2], maxV[2]) + 1),
+    ]);
+    const center = Object.freeze(min.map((v, i) => Number(((v + max[i]) * 0.5).toFixed(5))));
+    return Object.freeze({
+      side,
+      bone: 'head',
+      bounds: Object.freeze({ min, max }),
+      center,
+      facing: Object.freeze([facing.x, facing.y, facing.z]),
+      voxelSize,
+      pupilShape: eyeProfile.pupilShape,
+      irisHex: eyeProfile.irisHex,
+      eyelidHex: eyeProfile.eyelidHex,
+      nocturnal: Boolean(eyeProfile.nocturnal),
+    });
+  };
+  return Object.freeze([
+    makeSide('L', leftMin, leftMax, facingL),
+    makeSide('R', rightMin, rightMax, facingR),
+  ]);
+}
+
 function makeRolePalette(rawColors) {
   const seen = new Set();
   const out = {};
@@ -250,16 +429,28 @@ export function sculptRacialCharacterVolume(grid, morph, variantSeed = 0) {
   grid.box(cx - headHW, headY0 + 2, backZ, cx + headHW, headY1 - 1, faceZ, pal.skin, matSkin);
   grid.box(cx - headHW + 1, headY1, backZ + 1, cx + headHW - 1, headY1, faceZ - 1, pal.skinLight, matSkin);
 
-  // Nose bridge & brow ridge
+  // Nose bridge & Option B recessed micro-voxel eyes with brow overhang and eyelid shutters
   const eyeY = headY0 + Math.floor(headH * 0.48);
   grid.box(cx - 1, eyeY - 2, faceZ + 1, cx + 1, eyeY, faceZ + 1, pal.skinLight, matSkin);
-  grid.box(cx - headHW + 1, eyeY + 2, faceZ, cx + headHW - 1, eyeY + 2, faceZ + 1, pal.hairDark, matAttire);
-
-  // Recessed sclera + colored iris eyes
-  grid.set(cx - 3, eyeY, faceZ, pal.sclera, matSkin);
-  grid.set(cx - 2, eyeY, faceZ, pal.eye, matSkin);
-  grid.set(cx + 2, eyeY, faceZ, pal.eye, matSkin);
-  grid.set(cx + 3, eyeY, faceZ, pal.sclera, matSkin);
+  const v2PupilShape = morph.snoutType === 'dragonborn' || morph.hornType === 'tiefling_swept'
+    ? 'VerticalSlit'
+    : (morph.auraType === 'spore_glow' || morph.auraType === 'aasimar_halo' || morph.auraType === 'astral_psionic')
+      ? 'Core'
+      : 'Round';
+  const v2Nocturnal = morph.earType === 'drow_long' || morph.hornType === 'tiefling_swept' || morph.auraType === 'spore_glow';
+  for (const sgn of [-1, 1]) {
+    sculptOptionBEyeFront(grid, {
+      xInner: cx + sgn * 2,
+      xOuter: cx + sgn * Math.max(3, headHW - 1),
+      eyeY,
+      faceZ,
+      irisHex: pal.eye,
+      eyelidHex: pal.skinShade,
+      browColor: pal.hairDark,
+      pupilShape: v2PupilShape,
+      nocturnal: v2Nocturnal,
+    });
+  }
 
   // Hair / Crown / Sporelight Myconid Cap
   if (morph.auraType === 'spore_glow') {

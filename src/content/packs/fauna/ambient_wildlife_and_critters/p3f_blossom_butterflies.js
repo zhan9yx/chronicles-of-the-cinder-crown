@@ -49,6 +49,40 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Compound', nocturnalDilate: 0.15, nightGlow: 0.1, moodTint: 'amber_chitin' });
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.0232, -0.0058, 0.0116]),
+      max: Object.freeze([-0.0058, 0.0232, 0.0348]),
+    }),
+    center: Object.freeze([-0.0174, 0.0087, 0.0261]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.0058,
+    pupilShape: 'Compound',
+    irisHex: 0xd97706,
+    eyelidHex: 0x1f1c24,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.0116, -0.0058, 0.0116]),
+      max: Object.freeze([0.029, 0.0232, 0.0348]),
+    }),
+    center: Object.freeze([0.0232, 0.0087, 0.0261]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.0058,
+    pupilShape: 'Compound',
+    irisHex: 0xd97706,
+    eyelidHex: 0x1f1c24,
+    nocturnal: false,
+  }),
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'perch',
@@ -64,6 +98,14 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.28,
   strike: 0.16,
   recovery: 0.34,
+  intelligenceTier: 'Instinct',
+  attackStyle: 'nimble_stab',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'spread',
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
 });
 
 const UP_VEC = Object.freeze([0, 1, 0]);
@@ -71,7 +113,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -130,10 +172,10 @@ const BUTTERFLY_JOINT_LIMITS = Object.freeze({
   wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.25, 0.25], ry: [-0.22, 0.22], rz: [-0.65, 0.65] }),
   wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.22, 0.22], ry: [-0.2, 0.2], rz: [-0.55, 0.55] }),
   leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
-  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.2, 0.85], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.85], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
   leg_L_foot: jointLimits('leg_L_foot', false, { rx: [-0.45, 0.45], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
   leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
-  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.2, 0.85], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 0.85], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
   leg_R_foot: jointLimits('leg_R_foot', false, { rx: [-0.45, 0.45], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
 });
 
@@ -298,6 +340,28 @@ function buildBlossomButterfliesRig(id = ASSET_ID, ctx = {}) {
   });
 
   const part = sculptor(kernel);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    kernel.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      const clearMat = (x, y, z) => {
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.clear(ix, iy, iz);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat, clearMat));
+    });
 
   // 1. TORSO (velvety obsidian thorax with golden pollen tufts & tucked fore/hind insect legs, z = -4..8)
   part('torso', 'root', [0, 18, 2], [-7, 10, -7], [7, 23, 10], (draw) => {
@@ -310,14 +374,27 @@ function buildBlossomButterfliesRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 2. HEAD (large iridescent compound eyes & oralSculpt upper mouth)
-  part('head', 'torso', [0, 18, 8], [-6, 13, 6], [6, 23, 16], (draw) => {
+  partEye('head', 'torso', [0, 18, 8], [-6, 13, 6], [6, 23, 16], (draw, setMat, clearMat) => {
     plugHead.draw(draw.loft, PAL.obsidian);
     draw.loft(BODY_PROFILE, 8, 14, mouth.upper);
     mouth.dentition(draw, true);
-    // Large rounded compound eyes with sunlit glint
+    // Large rounded compound eyes with sunlit glint (semantic eyelid rim + exposed cornea)
     for (const s of [-1, 1]) {
-      draw.rod([[s * 2.6, 18.4, 11.2, 1.8], [s * 3.0, 18.6, 12.2, 1.5]], PAL.eyeAmber);
-      draw.point(Math.round(s * 3.2), 19, 13, PAL.eyeGlint);
+      for (let x = Math.min(s * 2, s * 4); x <= Math.max(s * 2, s * 4); x++) {
+        for (let y = 17; y <= 21; y++) {
+          for (let z = 10; z <= 13; z++) {
+            clearMat(x, y, z);
+            setMat(x, y, z, 0x161414, 1);
+            const isCore = Math.abs(x) >= 3 && y >= 18 && y <= 20 && z >= 11 && z <= 13;
+            if (isCore) {
+              const col = (Math.abs(x) === 4 && y === 19 && z === 13) ? PAL.eyeGlint : PAL.eyeAmber;
+              setMat(x, y, z, col, 'eye_cornea');
+            } else if (y === 21 || y === 17 || z === 10) {
+              setMat(x, y, z, PAL.obsidian, 'eyelid_skin');
+            }
+          }
+        }
+      }
     }
   });
 
@@ -561,6 +638,8 @@ export const ASSET_ENTRY = Object.freeze({
     speciesId: 'blossom_butterflies',
     animateStates: AVAILABLE_ACTIONS,
   }),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

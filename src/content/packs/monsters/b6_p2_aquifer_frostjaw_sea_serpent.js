@@ -31,8 +31,12 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.72, nightGlow: 0.55, moodTint: 'predator_gold' });
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
+  anatomicalPreset: 'gel',
+  bendSign: 1,
   idle: 'coil',
   tailLag: 0.92,
   strideHz: 1.25,
@@ -40,6 +44,10 @@ export const MOTION_PROFILE = Object.freeze({
   bob: 0.028,
   jawOpen: 0.62,
   availableActions: AVAILABLE_ACTIONS,
+  intelligenceTier: 'Low',
+  attackStyle: 'tail_whip',
+  emergentActions: Object.freeze(['sun_bask', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 export const JOINT_LIMITS = Object.freeze({
@@ -222,6 +230,20 @@ function buildFrostjawSeaSerpentRig(id = ASSET_ID, ctx = {}) {
   });
 
   const part = sculptor(kernel);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    kernel.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // 1. SPINE_0 (main anterior trunk + pectoral hydro-fins + dorsal fin crest)
   part('spine_0', 'root', [0, 18, 20], [-20, 4, 8], [20, 40, 32], (draw) => {
@@ -253,7 +275,7 @@ function buildFrostjawSeaSerpentRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. HEAD (oralSculpt upper frost-jaw cavity, crystalline brow horns, glowing cyan eyes, frost fangs)
-  part('head', 'neck_0', [0, 29, 44], [-15, 19, 34], [15, 47, 70], (draw) => {
+  partEye('head', 'neck_0', [0, 29, 44], [-15, 19, 34], [15, 47, 70], (draw, setMat) => {
     plugHead.draw(draw.loft, PAL.scaleDeep);
     draw.loft(profile, 44, 68, mouth.upper);
     mouth.dentition(draw, true);
@@ -276,11 +298,20 @@ function buildFrostjawSeaSerpentRig(id = ASSET_ID, ctx = {}) {
         ],
         PAL.iceDeep,
       );
-      // Piercing glowing frost eyes beneath armored brow
-      fillBox(draw, side * 7 - 1, 30, 54, side * 7 + 1, 32, 57, (x, y, z) => {
-        if (y === 31 && z >= 55 && z <= 56) return PAL.eyeGlow;
-        return PAL.eyeRim;
-      });
+      // Piercing glowing frost eyes beneath armored brow (semantic eyelid + cornea)
+      for (let x = side * 7 - 1; x <= side * 7 + 1; x++) {
+        for (let y = 29; y <= 33; y++) {
+          for (let z = 54; z <= 58; z++) {
+            const isCore = y >= 30 && y <= 32 && z >= 55 && z <= 57;
+            if (isCore) {
+              const col = (y === 31 && z >= 55 && z <= 56) ? PAL.eyeGlow : PAL.eyeRim;
+              setMat(x, y, z, col, 'eye_cornea');
+            } else if (y === 33 || y === 29 || z === 54 || z === 58) {
+              setMat(x, y, z, PAL.scaleDeep, 'eyelid_skin');
+            }
+          }
+        }
+      }
       // Twin elongated glacial ice fangs descending from upper jaw
       draw.rod(
         [
@@ -296,7 +327,8 @@ function buildFrostjawSeaSerpentRig(id = ASSET_ID, ctx = {}) {
   part('jaw', 'head', [0, 25, 50], [-10, 17, 48], [10, 29, 69], (draw) => {
     draw.loft(profile, 49, 67, mouth.lower);
     mouth.dentition(draw, false);
-    mouth.condyle(draw);
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    draw.rod([[-2.305, 25, 50, 1.75], [2.305, 25, 50, 1.75]], mouth.meta.gum);
     // Frosted chin ice-crest barbels
     draw.rod(
       [
@@ -409,6 +441,40 @@ const MONSTER_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyArchetypeBase({
   },
 });
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.192, 0, 0.24]),
+      max: Object.freeze([-0.12, 0.12, 0.36]),
+    }),
+    center: Object.freeze([-0.156, 0.06, 0.3]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.024,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0x58e2ff,
+    eyelidHex: 0x26485c,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.144, 0, 0.24]),
+      max: Object.freeze([0.216, 0.12, 0.36]),
+    }),
+    center: Object.freeze([0.18, 0.06, 0.3]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.024,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0x58e2ff,
+    eyelidHex: 0x26485c,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
   itemId: ASSET_ID,
@@ -441,6 +507,7 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'aquifer_frostjaw_sea_serpent',
   }),
+  eyeProfile: EYE_PROFILE,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
@@ -448,6 +515,7 @@ export const ASSET_ENTRY = Object.freeze({
   buildVisual,
   createInstance,
   build,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

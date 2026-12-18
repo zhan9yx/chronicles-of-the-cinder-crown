@@ -83,6 +83,49 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Heavy Hexapod Contact Fit & Actions
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Compound',
+  nocturnalDilate: 0.15,
+  nightGlow: 0.35,
+  moodTint: 'amber_chitin',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.234, 0, 0.13]),
+      max: Object.freeze([-0.156, 0.156, 0.234]),
+    }),
+    center: Object.freeze([-0.208, 0.065, 0.182]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.026,
+    pupilShape: 'Compound',
+    irisHex: 0xf2b824,
+    eyelidHex: 0x2a2438,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.182, 0, 0.13]),
+      max: Object.freeze([0.26, 0.156, 0.234]),
+    }),
+    center: Object.freeze([0.234, 0.065, 0.182]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.026,
+    pupilShape: 'Compound',
+    irisHex: 0xf2b824,
+    eyelidHex: 0x2a2438,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+
 export const BEETLE_MOTION_PROFILE = Object.freeze({
   archetype: 'crustacean_arachnid',
   idle: 'guard',
@@ -98,7 +141,15 @@ export const BEETLE_MOTION_PROFILE = Object.freeze({
   windup: 0.34,
   strike: 0.14,
   recovery: 0.36,
+  intelligenceTier: 'Instinct',
+  attackStyle: 'spider_fang_stab',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'heavy',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
 });
+export const MOTION_PROFILE = BEETLE_MOTION_PROFILE;
 
 export const BEETLE_AVAILABLE_ACTIONS = Object.freeze([
   'idle',
@@ -150,25 +201,25 @@ export const BEETLE_MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'FL',
       chain: Object.freeze(['leg_L1_upper', 'leg_L1_lower']),
-      at: Object.freeze([-4 * VOXEL_SIZE_M, -15 * VOXEL_SIZE_M, 0]),
+      at: Object.freeze([-4 * VOXEL_SIZE_M, -17 * VOXEL_SIZE_M, 0]),
       ...FIT_FRAME,
     }),
     Object.freeze({
       id: 'FR',
       chain: Object.freeze(['leg_R1_upper', 'leg_R1_lower']),
-      at: Object.freeze([4 * VOXEL_SIZE_M, -15 * VOXEL_SIZE_M, 0]),
+      at: Object.freeze([4 * VOXEL_SIZE_M, -17 * VOXEL_SIZE_M, 0]),
       ...FIT_FRAME,
     }),
     Object.freeze({
       id: 'BL',
       chain: Object.freeze(['leg_L3_upper', 'leg_L3_lower']),
-      at: Object.freeze([-4 * VOXEL_SIZE_M, -15 * VOXEL_SIZE_M, 0]),
+      at: Object.freeze([-4 * VOXEL_SIZE_M, -17 * VOXEL_SIZE_M, 0]),
       ...FIT_FRAME,
     }),
     Object.freeze({
       id: 'BR',
       chain: Object.freeze(['leg_R3_upper', 'leg_R3_lower']),
-      at: Object.freeze([4 * VOXEL_SIZE_M, -15 * VOXEL_SIZE_M, 0]),
+      at: Object.freeze([4 * VOXEL_SIZE_M, -17 * VOXEL_SIZE_M, 0]),
       ...FIT_FRAME,
     }),
   ]),
@@ -263,6 +314,10 @@ export function buildVisual(ctx = {}) {
     motionProfile: ctx.motionProfile ?? BEETLE_MOTION_PROFILE,
     availableActions: ctx.availableActions ?? BEETLE_AVAILABLE_ACTIONS,
     solve(n, t, clip) {
+      if ((n.name === 'pelvis' || n.name === 'main' || n.name === 'abdomen' || n.name === 'thorax') && clip === 'idle' && n.pivotLocal) {
+        const dy = n.position.y - n.pivotLocal.y;
+        if (Math.abs(dy) > 0.002) n.position.y = n.pivotLocal.y + Math.sign(dy) * 0.002;
+      }
       const isMove = clip === 'walk' || clip === 'run';
       const isFlare = clip === 'special' || clip === 'roar' || clip === 'attack_charge';
       const isHornToss = clip === 'attack' || clip === 'attack_charge' || clip === 'attack_bite';
@@ -308,7 +363,44 @@ export function buildVisual(ctx = {}) {
     },
   });
 
-  const part = sculptor(rigHandle);
+
+function sculptorWithEyeMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, fn) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, fn);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => {
+        if (mat === 'eye_cornea' || mat === 'eyelid_skin') {
+          g.clear(x - a, y - b, z - c);
+          g.set(x - a, y - b, z - c, 0x161414, 1);
+        }
+        g.set(x - a, y - b, z - c, color, mat);
+      };
+      // Same rasterization as AnatomyLoft.sculptor, so the head keeps its canonical silhouette and shading.
+      const rod = (nodes, color) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      fn({ point, loft, rod });
+    });
+  };
+}
+
+  const part = sculptorWithEyeMat(rigHandle);
 
   // --------------------------------------------------------------------------
   // 1. AXIAL BODY: Domed Prism-Inlaid Abdomen (`abdomen`) & Crested Pronotum (`thorax`)
@@ -469,11 +561,20 @@ export function buildVisual(ctx = {}) {
 
       // Luminous faceted amber-gold compound beetle eyes
       for (const s of [-1, 1]) {
-        for (let dy = 0; dy <= 2; dy++) {
-          point(s * 8, 21 + dy, 27, PAL.eyeGold);
-          point(s * 8, 21 + dy, 28, dy === 1 ? PAL.eyeCore : PAL.eyeGold);
+        for (let dx = 8; dx <= 9; dx++) {
+          for (let dy = 0; dy <= 2; dy++) {
+            point(s * dx, 21 + dy, 27, PAL.eyeGold, 'eye_cornea');
+            point(s * dx, 21 + dy, 28, dy === 1 ? PAL.eyeCore : PAL.eyeGold, 'eye_cornea');
+          }
+          point(s * dx, 23, 28, PAL.eyeGlint, 'eye_cornea');
         }
-        point(s * 8, 23, 28, PAL.eyeGlint);
+        for (let dx = 7; dx <= 9; dx++) {
+          for (let dz = 26; dz <= 29; dz++) {
+            point(s * dx, 24, dz, PAL.chitinDark, 'eyelid_skin');
+            point(s * dx, 25, dz, PAL.chitinDark, 'eyelid_skin');
+            point(s * dx, 20, dz, PAL.chitinDark, 'eyelid_skin');
+          }
+        }
       }
     }
   );
@@ -488,7 +589,8 @@ export function buildVisual(ctx = {}) {
     [evenLo(-11), evenLo(10), evenLo(16)],
     [11, 25, 40],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
+      // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+      rod([[-4.825, 19, 20, 4], [4.825, 19, 20, 4]], mouth.meta.gum);
       loft(BEETLE_SECTIONS, jawHinge[2], 38, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -674,9 +776,16 @@ export const ASSET_ENTRY = Object.freeze({
     'crystal_shell',
     'creature_v3_2',
   ]),
+  eyeSockets: EYE_SOCKETS,
+  motionProfile: BEETLE_MOTION_PROFILE,
+  motionFit: BEETLE_MOTION_FIT,
+  availableActions: BEETLE_AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
   buildVisual,
   createInstance,
 });
+
+export const MOTION_FIT = BEETLE_MOTION_FIT;
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 

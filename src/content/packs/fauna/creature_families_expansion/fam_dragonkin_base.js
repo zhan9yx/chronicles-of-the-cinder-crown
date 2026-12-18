@@ -84,6 +84,12 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.36,
   strike: 0.18,
   recovery: 0.42,
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  attackStyle: 'tail_whip',
+  intelligenceTier: 'High',
+  emergentActions: Object.freeze(['yawn', 'doze']),
+  eyeProfile: Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: true, nightGlow: 0.65, moodTint: 'amber_gold' }),
 });
 
 const UP_VEC = Object.freeze([0, 1, 0]);
@@ -96,14 +102,14 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'L',
       chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'leg_L_foot']),
-      at: Object.freeze([0, -5.0 * VOXEL_SIZE, 3.0 * VOXEL_SIZE]),
+      at: Object.freeze([0, -6.0 * VOXEL_SIZE, 3.0 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'R',
       chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'leg_R_foot']),
-      at: Object.freeze([0, -5.0 * VOXEL_SIZE, 3.0 * VOXEL_SIZE]),
+      at: Object.freeze([0, -6.0 * VOXEL_SIZE, 3.0 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -223,8 +229,8 @@ const DRAGONKIN_JOINT_LIMITS = Object.freeze({
   arm_R_lower: jointLimits('elbow', false, { rx: [-0.72, 0.22], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
   leg_L_upper: jointLimits('hip', false, { rx: [-0.58, 0.62], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
   leg_R_upper: jointLimits('hip', false, { rx: [-0.58, 0.62], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
-  leg_L_lower: jointLimits('knee', false, { rx: [-0.18, 0.72], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  leg_R_lower: jointLimits('knee', false, { rx: [-0.18, 0.72], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_L_lower: jointLimits('knee', false, { rx: [0, 0.72], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_R_lower: jointLimits('knee', false, { rx: [0, 0.72], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
   leg_L_foot: jointLimits('ankle', false, { rx: [-0.48, 0.48], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
   leg_R_foot: jointLimits('ankle', false, { rx: [-0.48, 0.48], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
 });
@@ -777,6 +783,46 @@ const DRAGONKIN_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
   },
 });
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.65,
+  moodTint: 'amber_gold',
+});
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.114, 0.057, 0.114]),
+      max: Object.freeze([-0.095, 0.133, 0.19]),
+    }),
+    center: Object.freeze([-0.1045, 0.095, 0.152]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.019,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xe8a828,
+    eyelidHex: 0x262024,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.114, 0.057, 0.114]),
+      max: Object.freeze([0.133, 0.133, 0.19]),
+    }),
+    center: Object.freeze([0.1235, 0.095, 0.152]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.019,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xe8a828,
+    eyelidHex: 0x262024,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   id: ASSET_ID,
@@ -868,6 +914,7 @@ export const ASSET_ENTRY = Object.freeze({
   build,
   buildVisual,
   createInstance,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

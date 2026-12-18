@@ -117,8 +117,56 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: 0.9,
+  nightGlow: 0.55,
+  moodTint: 'glacial_amber',
+});
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.1, 0.02, 0.24]),
+      max: Object.freeze([-0.04, 0.12, 0.3]),
+    }),
+    center: Object.freeze([-0.07, 0.06, 0.26]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.02,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0x67e8f9,
+    eyelidHex: 0x2c323a,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.06, 0.02, 0.24]),
+      max: Object.freeze([0.12, 0.12, 0.3]),
+    }),
+    center: Object.freeze([0.09, 0.06, 0.26]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.02,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0x67e8f9,
+    eyelidHex: 0x2c323a,
+    nocturnal: true,
+  }),
+]);
+export const INTELLIGENCE_TIER = 'Medium';
+export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'prowl', 'groom', 'flee_panic']);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'canid',
+  bendSign: 1,
+  attackStyle: 'feline_pounce_rake',
+  intelligenceTier: INTELLIGENCE_TIER,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  emergentActions: EMERGENT_PRIMITIVES,
   idle: 'prowl',
   strideHz: 1.54,
   sway: 0.056,
@@ -127,11 +175,11 @@ export const MOTION_PROFILE = Object.freeze({
   tailLag: 0.56,
   crestLag: 0.22,
   breathHz: 0.4,
-  breath: 0.015,
+  breath: 0,
   curiosity: 0.16,
-  windup: 0.32,
-  strike: 0.17,
-  recovery: 0.38,
+  windup: 0.31,
+  strike: 0.16,
+  recovery: 0.37,
   availableActions: AVAILABLE_ACTIONS,
 });
 
@@ -187,16 +235,16 @@ export const JOINT_LIMITS = Object.freeze({
   tail_1: jointLimits('tail_1', false, { rx: [-0.48, 0.52], ry: [-0.58, 0.58], rz: [-0.34, 0.34] }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.52, 0.56], ry: [-0.62, 0.62], rz: [-0.36, 0.36] }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.82, 0.72], ry: [-0.2, 0.2], rz: [-0.18, 0.18] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.22, 0.92], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.92], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_FL_paw: jointLimits('leg_FL_paw', false, { rx: [-0.44, 0.44], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.82, 0.72], ry: [-0.2, 0.2], rz: [-0.18, 0.18] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.22, 0.92], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.92], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_FR_paw: jointLimits('leg_FR_paw', false, { rx: [-0.44, 0.44], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.84, 0.74], ry: [-0.2, 0.2], rz: [-0.18, 0.18] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.24, 0.96], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 0.96], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_BL_paw: jointLimits('leg_BL_paw', false, { rx: [-0.44, 0.44], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.84, 0.74], ry: [-0.2, 0.2], rz: [-0.18, 0.18] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.24, 0.96], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 0.96], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_BR_paw: jointLimits('leg_BR_paw', false, { rx: [-0.44, 0.44], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
 });
 
@@ -267,6 +315,9 @@ function createMaterialPart(rigHandle) {
         const hex = evalCol(color, x, y, z);
         if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, mat);
       };
+      const clear = (x, y, z) => {
+        g.clear(x - a, y - b, z - c);
+      };
       const rod = (nodes, color, mat = 1) => {
         const fn = typeof color === 'function'
           ? (lx, ly, lz) => evalCol(color, lx + a, ly + b, lz + c)
@@ -295,7 +346,7 @@ function createMaterialPart(rigHandle) {
           }
         }
       };
-      draw({ point, rod, loft });
+      draw({ point, clear, rod, loft });
     });
   };
 }
@@ -511,7 +562,7 @@ function buildSnowLeopardEliteRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. HEAD: Broad regal snow leopard head, vaulted palate, sealed throat, semantic eyes, brow circlet & ears
-  partMat('head', 'neck_0', [0, 43, 26], [-11, 36, 19], [11, 56, 45], ({ point, loft }) => {
+  partMat('head', 'neck_0', [0, 43, 26], [-11, 36, 19], [11, 56, 45], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeLeopardFur(x, y, z, 0));
 
     loft(HEAD_PROFILE, 20, 43, (x, y, z, v) => {
@@ -537,18 +588,26 @@ function buildSnowLeopardEliteRig(id = ASSET_ID, ctx = {}) {
       fillBox(point, sx, 38, 40, sx, 39, 41, PAL.clawIvory, 1);
     }
 
-    // Piercing glacial-ice / amber feline predator eyes (`eye_cornea` + `eyelid_skin`) — L = -X, R = +X
+    // Option B in-place recessed feline sockets: clear old eye, dark backing, 2-tall brow shutter & recessed cornea
     for (const sx of [-1, 1]) {
       const x0 = Math.min(sx * 3, sx * 5);
       const x1 = Math.max(sx * 3, sx * 5);
-      fillBox(point, x0, 44, 37, x1, 47, 39, (x, y, z) => {
-        if ((y === 45 || y === 46) && z >= 38) {
-          if (z === 39 && Math.abs(x) === 4) return [PAL.noseDark, 'eye_cornea'];
-          const col = z === 39 && Math.abs(x) === 3 ? PAL.eyeBright : (isGlacier ? PAL.eyeIce : PAL.eyeAmber);
-          return [col, 'eye_cornea'];
+      for (let x = x0; x <= x1; x++) {
+        for (let y = 44; y <= 48; y++) {
+          for (let z = 37; z <= 40; z++) clear(x, y, z);
         }
-        return [paintRosetteDark(x, y, z), 'eyelid_skin'];
+      }
+      // Solid dark orbital backing wall (z = 37)
+      fillBox(point, x0, 44, 37, x1, 47, 37, (x, y, z) => [paintRosetteDark(x, y, z), 1]);
+      // Recessed glowing feline cornea with vertical slit pupil (z = 38..39, y = 45..46)
+      fillBox(point, x0, 45, 38, x1, 46, 39, (x, y, z) => {
+        if (z === 39 && Math.abs(x) === 4) return [PAL.noseDark, 'eye_cornea'];
+        const col = z === 39 && Math.abs(x) === 3 ? PAL.eyeBright : (isGlacier ? PAL.eyeIce : PAL.eyeAmber);
+        return [col, 'eye_cornea'];
       });
+      // Lower eyelid rim (y = 44) & 2-voxel overhanging upper brow shutter (y = 47..48, z = 38..40)
+      fillBox(point, x0, 44, 38, x1, 44, 39, (x, y, z) => [paintRosetteDark(x, y, z), 'eyelid_skin']);
+      fillBox(point, x0, 47, 38, x1, 48, 40, (x, y, z) => [paintRosetteDark(x, y, z), 'eyelid_skin']);
     }
 
     // Antique-bronze alpine brow circlet + glowing frost brow sigil
@@ -850,6 +909,7 @@ export const ASSET_ENTRY = Object.freeze({
   }),
   creatureFamily: CREATURE_FAMILY,
   variantMatrix: VARIANT_MATRIX,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

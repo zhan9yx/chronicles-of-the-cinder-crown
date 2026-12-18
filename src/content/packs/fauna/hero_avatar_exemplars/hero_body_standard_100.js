@@ -45,6 +45,39 @@ export const eyeProfile = Object.freeze({
   moodTint: Object.freeze([0.24, 0.44, 0.62]),
 });
 
+export const eyeSockets = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.054, 0.09, 0.09]),
+      max: Object.freeze([-0.018, 0.144, 0.108]),
+    }),
+    center: Object.freeze([-0.036, 0.126, 0.099]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.018,
+    pupilShape: 'Round',
+    irisHex: 0x3a6e8c,
+    eyelidHex: 0xc99474,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.036, 0.09, 0.09]),
+      max: Object.freeze([0.072, 0.144, 0.108]),
+    }),
+    center: Object.freeze([0.054, 0.126, 0.099]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.018,
+    pupilShape: 'Round',
+    irisHex: 0x3a6e8c,
+    eyelidHex: 0xc99474,
+    nocturnal: false,
+  }),
+]);
+
 export const intelligenceTier = 'High';
 
 export const emergentActions = Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']);
@@ -603,17 +636,26 @@ export function buildVisual(ctx = {}) {
       s.ellipsoid(side * 5.6, 89.8, -0.2, 1.1, 2.0, 1.4, skinWarm, 'skin_living');
       s.set(side * 6, 90, 0, skinShade, 'skin_living');
     }
-    // Recessed orbital eye sockets
+    // Option B recessed orbital eye sockets: solid dark backing, 1-voxel brow overhang,
+    // layered eye_cornea inside socket bounds, and hard-edge eyelid_skin rim
     for (const side of [-1, 1]) {
+      s.clear(side * 2, 90, 6);
+      s.clear(side * 3, 90, 6);
+      s.clear(side * 2, 91, 6);
+      s.clear(side * 3, 91, 6);
       s.clear(side * 2, 90, 5);
       s.clear(side * 3, 90, 5);
       s.clear(side * 2, 91, 5);
       s.clear(side * 3, 91, 5);
-      // Eyeball cornea (sclera + iris + dark pupil)
+      // Solid dark orbital backing behind eye plane
+      s.box(side * 2, 90, 4, side * 3, 91, 4, 0x261d1a, 'skin_living');
+      // 1-voxel brow overhang above socket
+      s.box(side * 2, 92, 5, side * 3, 92, 6, skinShade, 'skin_living');
+      // Eyeball cornea (sclera + iris + dark pupil + catchlight)
       s.set(side * 3, 90, 5, EYE_SCLERA_HEX, 'eye_cornea');
       s.set(side * 2, 90, 5, EYE_IRIS_HEX, 'eye_cornea');
       s.set(side * 2, 91, 5, EYE_PUPIL_HEX, 'eye_cornea');
-      s.set(side * 3, 91, 5, EYE_SCLERA_HEX, 'eye_cornea');
+      s.set(side * 3, 91, 5, 0xfefefe, 'eye_cornea');
       // Lower eyelid / orbital rim
       s.set(side * 2, 89, 5, EYELID_HEX, 'eyelid_skin');
       s.set(side * 3, 89, 5, EYELID_HEX, 'eyelid_skin');
@@ -1020,6 +1062,7 @@ export const ASSET_ENTRY = Object.freeze({
   motionFit,
   availableActions: AVAILABLE_ACTIONS,
   eyeProfile,
+  eyeSockets,
   intelligenceTier,
   emergentActions,
   wearableParts,
@@ -1033,6 +1076,7 @@ export const ASSET_ENTRY = Object.freeze({
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     eyeProfile,
+    eyeSockets,
     intelligenceTier,
     emergentActions,
     garmentMeta,

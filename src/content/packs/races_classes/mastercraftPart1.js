@@ -20,6 +20,11 @@ import {
   upgrade,
 } from '../../../core/VoxelV3SurfaceCraft.js';
 import { rig } from '../../../core/VoxelV3RigKernel.js';
+import { RACE_EYE_PROFILES } from './raceSpecs.js';
+import {
+  buildRaceEyeSockets,
+  sculptOptionBEyeFront,
+} from './voxelSculptEngine.js';
 
 export const VS_SHRINE = 0.007; // 7.0mm <= 0.008m small_props_culinary_relics ceiling
 export const VS_BIPED = 0.018;  // 18.0mm <= 0.025m creatures_fauna_and_pets ceiling (~1.76m-1.80m stature)
@@ -986,6 +991,9 @@ function makeGlobalBoneWriter(g, origin, anchor) {
     box(gx0, gy0, gz0, gx1, gy1, gz1, color, mat = 1) {
       g.box(gx0 - ox, gy0 - oy, gz0 - oz, gx1 - ox, gy1 - oy, gz1 - oz, color, mat);
     },
+    clear(gx, gy, gz) {
+      g.clear(gx - ox, gy - oy, gz - oz);
+    },
     clearBox(gx0, gy0, gz0, gx1, gy1, gz1) {
       g.clearBox(gx0 - ox, gy0 - oy, gz0 - oz, gx1 - ox, gy1 - oy, gz1 - oz);
     },
@@ -1091,14 +1099,21 @@ function buildHumanBipedRig(id, ctx, variant) {
     // Upper cranium & cheekbones (`y = 84..95, x = -5..5, z = -5..5`)
     w.ellipsoid(0, 90, 0, 5.8, 6.2, 5.8, skin);
     w.box(-4, 83, -4, 4, 86, 3, skinShade);
-    // Sculpted nose bridge (`z = 5..6, y = 87..90`) & brow ridge (`y = 91`)
+    // Sculpted nose bridge (`z = 5..6, y = 87..90`) & Option B recessed micro-voxel eyes
     w.box(-1, 87, 5, 1, 90, 6, skin);
-    w.box(-4, 91, 5, -2, 91, 5, hair);
-    w.box(2, 91, 5, 4, 91, 5, hair);
-    // White sclera + colored iris eyes (`y = 89..90, z = 5`)
+    const eyeProfile = RACE_EYE_PROFILES[id];
     for (const s of [-1, 1]) {
-      w.box(s * 4, 89, 5, s * 4, 90, 5, 0xf6f3ec);
-      w.box(s * 2, 89, 5, s * 3, 90, 5, eyeHex);
+      sculptOptionBEyeFront(w, {
+        xInner: s * 2,
+        xOuter: s * 4,
+        eyeY: 89,
+        faceZ: 5,
+        irisHex: eyeProfile?.irisHex ?? eyeHex,
+        eyelidHex: eyeProfile?.eyelidHex ?? (isNomad ? 0xb57b52 : 0xd19874),
+        browColor: hair,
+        pupilShape: eyeProfile?.pupilShape ?? 'Round',
+        nocturnal: Boolean(eyeProfile?.nocturnal),
+      });
       // Sculpted human ears (`x = +/- 6`)
       w.box(s * 6, 87, -1, s * 6, 90, 1, skinShade);
     }
@@ -1255,16 +1270,39 @@ export const RACES_CLASSES_PART1_CONFIGS = {
     vs: VS_BIPED,
     span: [35, 98, 24],
     build: (id, ctx) => buildHumanBipedRig(id, ctx, 'morningstar'),
+    eyeProfile: RACE_EYE_PROFILES.c2_rc_race_morningstar_human,
+    eyeSockets: buildRaceEyeSockets({
+      eyeProfile: RACE_EYE_PROFILES.c2_rc_race_morningstar_human,
+      voxelSize: VS_BIPED,
+      headY: 84,
+      leftMin: [-4, 88, 3],
+      leftMax: [-2, 91, 5],
+      rightMin: [2, 88, 3],
+      rightMax: [4, 91, 5],
+    }),
   },
   c2_rc_race_steppe_nomad_human: {
     vs: VS_BIPED,
     span: [35, 100, 25],
     build: (id, ctx) => buildHumanBipedRig(id, ctx, 'steppe_nomad'),
+    eyeProfile: RACE_EYE_PROFILES.c2_rc_race_steppe_nomad_human,
+    eyeSockets: buildRaceEyeSockets({
+      eyeProfile: RACE_EYE_PROFILES.c2_rc_race_steppe_nomad_human,
+      voxelSize: VS_BIPED,
+      headY: 84,
+      leftMin: [-4, 88, 3],
+      leftMax: [-2, 91, 5],
+      rightMin: [2, 88, 3],
+      rightMax: [4, 91, 5],
+    }),
   },
 };
 
 export function upgradeRacesClassesPart1Entry(entry) {
   const cfg = RACES_CLASSES_PART1_CONFIGS[entry.id];
   if (!cfg) return entry;
-  return upgrade(entry, cfg.build, cfg.vs, cfg.span);
+  const overrides = cfg.eyeProfile && cfg.eyeSockets
+    ? { eyeProfile: cfg.eyeProfile, eyeSockets: cfg.eyeSockets }
+    : {};
+  return upgrade(entry, cfg.build, cfg.vs, cfg.span, overrides);
 }

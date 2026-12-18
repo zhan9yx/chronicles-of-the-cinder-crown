@@ -59,6 +59,49 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Compound',
+  nocturnalDilate: 0.15,
+  nightGlow: 0.1,
+  moodTint: 'amber_chitin',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.198, 0.022, 0.044]),
+      max: Object.freeze([-0.11, 0.154, 0.132]),
+    }),
+    center: Object.freeze([-0.165, 0.077, 0.099]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.022,
+    pupilShape: 'Compound',
+    irisHex: 0xd99b26,
+    eyelidHex: 0x2d4a36,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.132, 0.022, 0.044]),
+      max: Object.freeze([0.22, 0.154, 0.132]),
+    }),
+    center: Object.freeze([0.187, 0.077, 0.099]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.022,
+    pupilShape: 'Compound',
+    irisHex: 0xd99b26,
+    eyelidHex: 0x2d4a36,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'guard',
@@ -76,6 +119,14 @@ export const MOTION_PROFILE = Object.freeze({
   strike: 0.1,
   recovery: 0.28,
   availableActions: AVAILABLE_ACTIONS,
+  wingBind: 'folded',
+  intelligenceTier: 'Instinct',
+  attackStyle: 'spider_fang_stab',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'plantigrade',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
 });
 
 const MANTIS_JOINT_LIMITS = Object.freeze({
@@ -306,7 +357,44 @@ export function buildMistScytheMantisRig(assetId = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(kernel);
+
+function sculptorWithEyeMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, fn) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, fn);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => {
+        if (mat === 'eye_cornea' || mat === 'eyelid_skin') {
+          g.clear(x - a, y - b, z - c);
+          g.set(x - a, y - b, z - c, 0x161414, 1);
+        }
+        g.set(x - a, y - b, z - c, color, mat);
+      };
+      // Same rasterization as AnatomyLoft.sculptor, so the head keeps its canonical silhouette and shading.
+      const rod = (nodes, color) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      fn({ point, loft, rod });
+    });
+  };
+}
+
+  const part = sculptorWithEyeMat(kernel);
 
   // 1. Pelvis (segmented broad mid-abdomen)
   part('pelvis', 'root', [0, 22, -16], [-10, 14, -29], [10, 32, -5], (draw) => {
@@ -370,8 +458,21 @@ export function buildMistScytheMantisRig(assetId = ASSET_ID, ctx = {}) {
       fillEllipsoid(draw, s * 6.4, 50.2, 19.6, 2.4, 2.6, 2.4, (x, y, z) =>
         y < 49.0 ? PAL.eyeRim : PAL.eyeAmber
       );
-      draw.point(s * 8, 50, 21, PAL.eyePseudo);
-      draw.point(s * 8, 51, 21, PAL.eyeGlint);
+      for (let dx = 7; dx <= 9; dx++) {
+        for (let dy = 49; dy <= 51; dy++) {
+          for (let dz = 19; dz <= 21; dz++) {
+            const c = (dx === 8 && dy === 50 && dz === 21) ? PAL.eyePseudo : (dx === 8 && dy === 51 && dz === 21) ? PAL.eyeGlint : PAL.eyeAmber;
+            draw.point(s * dx, dy, dz, c, 'eye_cornea');
+          }
+        }
+      }
+      for (let dx = 6; dx <= 8; dx++) {
+        for (let dz = 18; dz <= 21; dz++) {
+          draw.point(s * dx, 52, dz, PAL.eyeRim, 'eyelid_skin');
+          draw.point(s * dx, 53, dz, PAL.eyeRim, 'eyelid_skin');
+          draw.point(s * dx, 48, dz, PAL.eyeRim, 'eyelid_skin');
+        }
+      }
 
       // Swept-back slender sensory antennae
       fillCapsule(draw, [s * 2.4, 51.6, 21.0], [s * 6.5, 58.5, 16.0], 0.75, 0.55, PAL.chitinMist, 10);
@@ -382,7 +483,6 @@ export function buildMistScytheMantisRig(assetId = ASSET_ID, ctx = {}) {
   // 6. Jaw (articulated predatory lower mandibles via oralSculpt)
   part('jaw', 'head', hinge, [-4, 42, 18], [4, 46, 25], (draw) => {
     draw.loft(head, 19, 24, mouth.lower);
-    mouth.condyle(draw);
   });
 
   // 7. Strong Raptorial Scythe Forelimbs (multi-segment with serrated mist-ivory blade edges)
@@ -646,7 +746,9 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'mist_scythe_mantis',
   }),
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
+  eyeProfile: EYE_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,
   polymorphicInstance: MANTIS_ARCHETYPE_INSTANCE,

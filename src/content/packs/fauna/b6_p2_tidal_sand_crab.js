@@ -62,6 +62,100 @@ const ORAL_TONGUE = 0xd18a71;
  * 2. Crustacean Motion Profile, Contact Fit & Action Repertoire
  * ========================================================================== */
 
+function createEyeSculptor(r) {
+  let eyeG = null;
+  let eyeLo = null;
+  const origBone = r.bone.bind(r);
+  const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
+    if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
+    return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+      const prevG = eyeG;
+      const prevLo = eyeLo;
+      if (name === 'head' || name === 'eye_L' || name === 'eye_R') {
+        eyeG = g;
+        eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
+      }
+      fn(g);
+      eyeG = prevG;
+      eyeLo = prevLo;
+    });
+  };
+  const part = sculptor({ bone });
+  const eyeSet = (x, y, z, color, mat) => {
+    if (!eyeG || !eyeLo) return;
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    const lx = xi - eyeLo[0];
+    const ly = yi - eyeLo[1];
+    const lz = zi - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      const c = typeof color === 'function' ? color(xi, yi, zi) : color;
+      if (c != null) {
+        eyeG.clear(lx, ly, lz);
+        eyeG.set(lx, ly, lz, 0x161414, 1);
+        eyeG.set(lx, ly, lz, c, mat);
+      }
+    }
+  };
+  const eyeBox = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+    const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+    for (let z = za; z <= zb; z++) {
+      for (let y = ya; y <= yb; y++) {
+        for (let x = xa; x <= xb; x++) {
+          const c = typeof colorOrFn === 'function' ? colorOrFn(x, y, z) : colorOrFn;
+          if (c != null) eyeSet(x, y, z, c, mat);
+        }
+      }
+    }
+  };
+  return { part, eyeSet, eyeBox };
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Compound',
+  nocturnalDilate: 0.15,
+  nightGlow: 0.1,
+  moodTint: 'amber_chitin',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'eye_L',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.015, 0.035, -0.005]),
+      max: Object.freeze([0.01, 0.06, 0.02]),
+    }),
+    center: Object.freeze([-0.0025, 0.0475, 0.0125]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.005,
+    pupilShape: 'Compound',
+    irisHex: 0x181c22,
+    eyelidHex: 0xd8be94,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'eye_R',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.005, 0.035, -0.005]),
+      max: Object.freeze([0.02, 0.06, 0.02]),
+    }),
+    center: Object.freeze([0.0075, 0.0475, 0.0125]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.005,
+    pupilShape: 'Compound',
+    irisHex: 0x181c22,
+    eyelidHex: 0xd8be94,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'crustacean_arachnid',
   idle: 'forage',
@@ -77,6 +171,13 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.32,
   strike: 0.16,
   recovery: 0.38,
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'heavy',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Instinct',
+  attackStyle: 'spider_fang_stab',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -248,7 +349,7 @@ export function build(ctx = {}) {
     },
   });
 
-  const add = sculptor(builder);
+  const { part: add, eyeSet } = createEyeSculptor(builder);
 
   // 1. Torso: Broad Flattened Mottled Carapace with Scalloped Serrated Rim
   add('torso', 'root', [0, 14, 0], [-25, 7, -18], [25, 24, 19], ({ point, loft }) => {
@@ -288,7 +389,8 @@ export function build(ctx = {}) {
 
   // 3. Jaw: Articulated Crab Maxilliped Mouthparts
   add('jaw', 'head', [0, 11, 11], [-11, 7, 9], [11, 14, 18], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    rod([[-5, 11, 11, 1.5], [5, 11, 11, 1.5]], mouth.meta.gum);
     loft(CARAPACE_PROFILE, 11, 17, mouth.lower);
     mouth.dentition({ point }, false);
   });
@@ -315,7 +417,14 @@ export function build(ctx = {}) {
             for (let dx = -2; dx <= 2; dx += 1) {
               if (dx * dx + dy * dy + dz * dz <= 4.5) {
                 const isGlint = dz >= 1 && dy === 1 && dx === 0;
-                point(bx + dx, 26 + dy, 16 + dz, isGlint ? EYE_GLINT : EYE_CORNEA);
+                const isLid = dz <= -1;
+                eyeSet(
+                  bx + dx,
+                  26 + dy,
+                  16 + dz,
+                  isLid ? EYE_STALK(bx + dx, 26 + dy, 16 + dz) : (isGlint ? EYE_GLINT : EYE_CORNEA),
+                  isLid ? 'eyelid_skin' : 'eye_cornea',
+                );
               }
             }
           }
@@ -553,6 +662,7 @@ export const ASSET_ENTRY = Object.freeze({
   budget: BUDGET,
   iconRecipe: ICON_RECIPE,
   creatureMeta: CREATURE_META,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

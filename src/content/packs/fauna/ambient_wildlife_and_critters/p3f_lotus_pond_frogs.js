@@ -48,6 +48,40 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.3, nightGlow: 0.15, moodTint: 'natural_amber' });
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.068, 0.0425, 0.034]),
+      max: Object.freeze([-0.0425, 0.085, 0.068]),
+    }),
+    center: Object.freeze([-0.0595, 0.06375, 0.05525]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.0085,
+    pupilShape: 'Round',
+    irisHex: 0xeab308,
+    eyelidHex: 0x3b9c4a,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.051, 0.0425, 0.034]),
+      max: Object.freeze([0.0765, 0.085, 0.068]),
+    }),
+    center: Object.freeze([0.068, 0.06375, 0.05525]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.0085,
+    pupilShape: 'Round',
+    irisHex: 0xeab308,
+    eyelidHex: 0x3b9c4a,
+    nocturnal: false,
+  }),
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'perch',
@@ -63,6 +97,13 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.26,
   strike: 0.14,
   recovery: 0.34,
+  intelligenceTier: 'Low',
+  attackStyle: 'tongue_snap',
+  emergentActions: Object.freeze(['throat_sac_croak', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'canid',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
 });
 
 const UP_VEC = Object.freeze([0, 1, 0]);
@@ -125,16 +166,16 @@ const FROG_JOINT_LIMITS = Object.freeze({
   head: jointLimits('head', false, { rx: [-0.28, 0.38], ry: [-0.35, 0.35], rz: [-0.2, 0.2] }),
   jaw: jointLimits('jaw', false, { rx: [0, 0.65], ry: [-0.08, 0.08], rz: [-0.05, 0.05] }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.65, 0.65], ry: [-0.25, 0.25], rz: [-0.3, 0.3] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.25, 0.95], ry: [-0.15, 0.15], rz: [-0.2, 0.2] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.95], ry: [-0.15, 0.15], rz: [-0.2, 0.2] }),
   leg_FL_foot: jointLimits('leg_FL_foot', false, { rx: [-0.45, 0.45], ry: [-0.15, 0.15], rz: [-0.2, 0.2] }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.65, 0.65], ry: [-0.25, 0.25], rz: [-0.3, 0.3] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.25, 0.95], ry: [-0.15, 0.15], rz: [-0.2, 0.2] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.95], ry: [-0.15, 0.15], rz: [-0.2, 0.2] }),
   leg_FR_foot: jointLimits('leg_FR_foot', false, { rx: [-0.45, 0.45], ry: [-0.15, 0.15], rz: [-0.2, 0.2] }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.85, 0.85], ry: [-0.3, 0.3], rz: [-0.35, 0.35] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.25, 1.15], ry: [-0.15, 0.15], rz: [-0.2, 0.2] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 1.15], ry: [-0.15, 0.15], rz: [-0.2, 0.2] }),
   leg_BL_foot: jointLimits('leg_BL_foot', false, { rx: [-0.55, 0.55], ry: [-0.15, 0.15], rz: [-0.2, 0.2] }),
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.85, 0.85], ry: [-0.3, 0.3], rz: [-0.35, 0.35] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.25, 1.15], ry: [-0.15, 0.15], rz: [-0.2, 0.2] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 1.15], ry: [-0.15, 0.15], rz: [-0.2, 0.2] }),
   leg_BR_foot: jointLimits('leg_BR_foot', false, { rx: [-0.55, 0.55], ry: [-0.15, 0.15], rz: [-0.2, 0.2] }),
 });
 
@@ -247,6 +288,28 @@ function buildLotusPondFrogsRig(id = ASSET_ID, ctx = {}) {
   });
 
   const part = sculptor(kernel);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    kernel.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      const clearMat = (x, y, z) => {
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.clear(ix, iy, iz);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat, clearMat));
+    });
 
   // 1. PELVIS (rounded crouched frog hindquarters, z = -17..-5)
   part('pelvis', 'root', [0, 10, -10], [-12, 2, -19], [12, 19, -2], (draw) => {
@@ -260,21 +323,30 @@ function buildLotusPondFrogsRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. HEAD (broad frog skull, golden-rimmed bulging eyes, bronze tympanum discs, oralSculpt upper lip)
-  part('head', 'torso', [0, 14, 6], [-12, 9, 3], [12, 25, 20], (draw) => {
+  partEye('head', 'torso', [0, 14, 6], [-12, 9, 3], [12, 25, 20], (draw, setMat, clearMat) => {
     plugHead.draw(draw.loft, PAL.emeraldMain);
     draw.loft(FROG_PROFILE, 6, 18, mouth.upper);
     mouth.dentition(draw, true);
 
-    // Prominent bulging golden-rimmed frog eyes perched atop the skull
+    // Prominent bulging golden-rimmed frog eyes perched atop the skull (semantic eyelid + cornea)
     for (const s of [-1, 1]) {
-      draw.rod([[s * 5.8, 18.8, 10.0, 3.0], [s * 6.0, 21.2, 10.6, 2.8]], (x, y, z) => {
-        if (y >= 20 && z >= 11 && Math.abs(x) >= 6) {
-          if (y === 21 && z === 12) return PAL.eyeGlint;
-          if (y === 20 || Math.abs(y - 20.5) < 0.7) return PAL.eyePupil;
-          return PAL.eyeGold;
+      draw.rod([[s * 5.8, 18.8, 10.0, 3.0], [s * 6.0, 21.2, 10.6, 2.8]], (x, y, z) =>
+        (y >= 19.5 ? PAL.eyeGold : PAL.emeraldBright));
+      for (let x = Math.min(s * 6, s * 8); x <= Math.max(s * 6, s * 8); x++) {
+        for (let y = 19; y <= 23; y++) {
+          for (let z = 10; z <= 13; z++) {
+            clearMat(x, y, z);
+            setMat(x, y, z, 0x161414, 1);
+            const isCore = Math.abs(x) >= 7 && y >= 20 && y <= 22 && z >= 11 && z <= 13;
+            if (isCore) {
+              const col = (y === 21 && z === 12) ? PAL.eyeGlint : (y === 20 ? PAL.eyePupil : PAL.eyeGold);
+              setMat(x, y, z, col, 'eye_cornea');
+            } else if (y === 23 || y === 19 || z === 10) {
+              setMat(x, y, z, PAL.emeraldBright, 'eyelid_skin');
+            }
+          }
         }
-        return y >= 19.5 ? PAL.eyeGold : PAL.emeraldBright;
-      });
+      }
       // Bronze circular tympanum (eardrum) disc just behind eye
       fillBox(draw, s * 9, 14, 6, s * 10, 16, 8, PAL.tympanum);
       // Tiny dark nostrils on snout tip
@@ -452,6 +524,8 @@ export const ASSET_ENTRY = Object.freeze({
     speciesId: 'lotus_pond_frogs',
     animateStates: AVAILABLE_ACTIONS,
   }),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

@@ -124,10 +124,51 @@ export const EYE_PROFILE = Object.freeze({
   nightGlow: 0.18,
   moodTint: 'ochre_gold',
 });
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.12, 0, 0.1]),
+      max: Object.freeze([-0.06, 0.1, 0.2]),
+    }),
+    center: Object.freeze([-0.09, 0.05, 0.16]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.02,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0xf59e0b,
+    eyelidHex: 0x3b3029,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.08, 0, 0.1]),
+      max: Object.freeze([0.14, 0.1, 0.2]),
+    }),
+    center: Object.freeze([0.11, 0.05, 0.16]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.02,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0xf59e0b,
+    eyelidHex: 0x3b3029,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
 export const INTELLIGENCE_TIER = 'Medium';
 export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']);
 
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  attackStyle: 'horn_butt',
+  intelligenceTier: 'Medium',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']),
   archetype: 'biped',
   idle: 'guard',
   strideHz: 1.5,
@@ -210,10 +251,10 @@ export const JOINT_LIMITS = Object.freeze({
   arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.52, 0.96], ry: [-0.44, 0.44], rz: [-0.32, 0.54] }),
   arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.34, 0.24], ry: [-0.3, 0.3], rz: [-0.22, 0.22] }),
   leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.84, 0.72], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
-  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.18, 0.96], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.96], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_L_foot: jointLimits('leg_L_foot', false, { rx: [-0.48, 0.48], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
   leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.84, 0.72], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
-  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.18, 0.96], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 0.96], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_R_foot: jointLimits('leg_R_foot', false, { rx: [-0.48, 0.48], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
 });
 
@@ -225,14 +266,14 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'L',
       chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'leg_L_foot']),
-      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -5 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'R',
       chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'leg_R_foot']),
-      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -5 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
@@ -382,6 +423,7 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
 
   const rigHandle = rig(id, VOXEL_SIZE, 'biped', normalizedCtx, {
     motionProfile: MOTION_PROFILE,
+  eyeSockets: EYE_SOCKETS,
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
@@ -883,6 +925,7 @@ export const ASSET_ENTRY = Object.freeze({
   colliders: COLLIDERS,
   tags: Object.freeze(['creature', 'fauna', 'goatman', 'elite', 'biped', 'hills', 'highland', 'deep_forest', 'ruin']),
   eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier: INTELLIGENCE_TIER,
   emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureMeta: Object.freeze({

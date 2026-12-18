@@ -33,6 +33,39 @@ export const eyeProfile = Object.freeze({
   moodTint: Object.freeze([0.32, 0.24, 0.18]),
 });
 
+export const eyeSockets = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.072, 0.09, 0.054]),
+      max: Object.freeze([-0.018, 0.144, 0.09]),
+    }),
+    center: Object.freeze([-0.036, 0.126, 0.072]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.018,
+    pupilShape: 'Round',
+    irisHex: 0x5c422e,
+    eyelidHex: 0xd6a688,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.036, 0.09, 0.054]),
+      max: Object.freeze([0.09, 0.144, 0.09]),
+    }),
+    center: Object.freeze([0.054, 0.126, 0.072]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.018,
+    pupilShape: 'Round',
+    irisHex: 0x5c422e,
+    eyelidHex: 0xd6a688,
+    nocturnal: false,
+  }),
+]);
+
 export const intelligenceTier = 'High';
 
 export const emergentActions = Object.freeze([
@@ -534,20 +567,26 @@ export function buildVisual(ctx = {}) {
     // Upper lip tint
     b.box(-1, 76, 4, 1, 76, 5, PAL.lipTint, 'skin_living');
 
-    // Recessed orbital eye sockets + glossy living cornea/iris/pupil + lower eyelid rim
+    // Option B recessed orbital eye sockets: solid dark backing, 1-voxel brow overhang,
+    // layered eye_cornea inside socket bounds, and hard-edge eyelid_skin rim
     for (const s of [-1, 1]) {
-      // Carve subtle eye recess so eyeball sits naturally behind brow/cheekbone
+      // Clear front eye recess without hollowing through cranium
       b.clear(s * 2, 79, 5);
       b.clear(s * 3, 79, 5);
       b.clear(s * 2, 80, 5);
       b.clear(s * 3, 80, 5);
+      // Solid dark orbital backing behind eyeball (never hollows through skull)
+      b.box(s * 2, 79, 2, s * 3, 80, 2, 0x261d1a, 'skin_living');
+      // 1-voxel brow overhang above socket
+      b.box(s * 2, 81, 4, s * 3, 81, 5, PAL.skinShadow, 'skin_living');
 
       // Lower eyelid / orbital rim contour (`eyelid_skin`)
       b.set(s * 2, 78, 4, PAL.eyelidTone, 'eyelid_skin');
       b.set(s * 3, 78, 4, PAL.eyelidTone, 'eyelid_skin');
       b.set(s * 4, 79, 4, PAL.eyelidCrease, 'eyelid_skin');
 
-      // Eyeball sclera, warm iris, dark round pupil & specular catchlight (`eye_cornea`)
+      // Eyeball sclera, warm iris, dark round pupil & specular catchlight (`eye_cornea`, 2v deep for LOD1 survival)
+      b.box(s * 2, 79, 3, s * 3, 80, 3, PAL.irisWarm, 'eye_cornea');
       b.set(s * 3, 79, 4, PAL.sclera, 'eye_cornea');
       b.set(s * 2, 79, 4, PAL.irisWarm, 'eye_cornea');
       b.set(s * 2, 80, 4, PAL.pupilDark, 'eye_cornea');
@@ -854,6 +893,7 @@ export const ASSET_ENTRY = Object.freeze({
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   eyeProfile,
+  eyeSockets,
   intelligenceTier,
   emergentActions,
   creatureMeta: Object.freeze({
@@ -864,6 +904,7 @@ export const ASSET_ENTRY = Object.freeze({
     girthScale: GIRTH_SCALE,
     plainNamingVerified: true,
     eyeProfile,
+    eyeSockets,
     intelligenceTier,
     emergentActions,
   }),

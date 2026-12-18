@@ -39,6 +39,39 @@ export const eyeProfile = Object.freeze({
   moodTint: Object.freeze([0.34, 0.56, 0.86]),
 });
 
+export const eyeSockets = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.108, 0.126, 0.144]),
+      max: Object.freeze([-0.018, 0.18, 0.18]),
+    }),
+    center: Object.freeze([-0.063, 0.162, 0.162]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.018,
+    pupilShape: 'Round',
+    irisHex: 0x3e6f9e,
+    eyelidHex: 0xc9926f,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.036, 0.126, 0.144]),
+      max: Object.freeze([0.126, 0.18, 0.18]),
+    }),
+    center: Object.freeze([0.081, 0.162, 0.162]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.018,
+    pupilShape: 'Round',
+    irisHex: 0x3e6f9e,
+    eyelidHex: 0xc9926f,
+    nocturnal: false,
+  }),
+]);
+
 export const intelligenceTier = 'High';
 
 export const emergentActions = Object.freeze([
@@ -77,6 +110,7 @@ const EYE_IRIS_HEX = 0x3e6f9e;
 const EYE_PUPIL_HEX = 0x1b222c;
 const EYE_SPECULAR_HEX = 0xffffff;
 const LASH_LINE_HEX = 0x2a1c14;
+const EYE_SOCKET_BACKING_HEX = 0x261d1a;
 
 /* ==========================================================================
  * ARTICULATED FACIAL JOINT LIMITS & EXPRESSION POSE TABLE
@@ -287,22 +321,24 @@ export function buildHeroHeadStandardRig(id = ASSET_ID, ctx = {}) {
     // Clear lower chin/jaw pocket so independent articulated jaw bone sits cleanly
     clear(-6, 6, 2, 6, 10, 12);
 
-    // Supraorbital brow ridge foundation
-    box(-7, 18, 7, 7, 19, 9, heroSkinWarm, 'skin_living');
+    // Supraorbital brow ridge foundation with 1-voxel overhang above recessed eye sockets
+    box(-7, 18, 7, 7, 19, 10, heroSkinWarm, 'skin_living');
 
-    // Recessed bilateral eye sockets + live eye_cornea & orbital eyelid_skin rim
+    // Option B recessed bilateral eye sockets: clear old voxels, solid dark socket backing,
+    // layered micro-voxel eye_cornea inside socket bounds, and hard-edge eyelid_skin rim
     for (const s of [-1, 1]) {
-      // Carve socket recess in front of eye plane so cornea is never occluded
-      clear(s * 2, 14, 9, s * 6, 17, 12);
-      // Deep orbital backing wall so eye voxels are 6-connected to head
-      box(s * 2, 14, 7, s * 6, 17, 8, heroSkinShadow, 'skin_living');
-      // Lower eyelid & orbital rim (semantic 'eyelid_skin')
+      // Clear front orbital recess (never hollowing through skull)
+      clear(s * 2, 14, 8, s * 6, 17, 12);
+      // Solid dark socket backing wall directly behind eyeball
+      box(s * 2, 14, 7, s * 6, 17, 7, EYE_SOCKET_BACKING_HEX, 'skin_living');
+      box(s * 2, 14, 8, s * 6, 17, 8, EYE_SOCKET_BACKING_HEX, 'skin_living');
+      // Lower eyelid & lateral orbital rim (semantic 'eyelid_skin')
       box(s * 2, 14, 8, s * 6, 14, 9, heroEyelidTone, 'eyelid_skin');
-      set(s * 6, 15, 9, heroEyelidTone, 'eyelid_skin');
-      set(s * 2, 15, 9, heroEyelidTone, 'eyelid_skin');
-      // Sclera, iris, pupil & catchlight (semantic 'eye_cornea')
+      box(s * 6, 15, 8, s * 6, 16, 9, heroEyelidTone, 'eyelid_skin');
+      box(s * 2, 15, 8, s * 2, 16, 9, heroEyelidTone, 'eyelid_skin');
+      // Layered micro-voxel eye strictly inside socket bounds (sclera + iris + pupil + highlight)
       box(s * 3, 15, 8, s * 5, 16, 9, EYE_SCLERA_HEX, 'eye_cornea');
-      box(s * 4, 15, 9, s * 4, 16, 9, EYE_IRIS_HEX, 'eye_cornea');
+      box(s * 4, 15, 8, s * 4, 16, 9, EYE_IRIS_HEX, 'eye_cornea');
       set(s * 4, 15, 9, EYE_PUPIL_HEX, 'eye_cornea');
       set(s * 3, 16, 9, EYE_SPECULAR_HEX, 'eye_cornea');
     }
@@ -355,9 +391,9 @@ export function buildHeroHeadStandardRig(id = ASSET_ID, ctx = {}) {
     const loX = s < 0 ? -6 : 2;
     const hiX = s < 0 ? -2 : 6;
     part(`eyelid_${side}`, 'head', [s * 4, 17, 9], [loX, 15, 8], [hiX, 18, 11], ({ box }) => {
-      // Sculpted 2-vox thick upper eyelid hood (survives LOD1 downsample cleanly)
-      box(s * 2, 16, 9, s * 6, 17, 10, heroEyelidTone, 'eyelid_skin');
-      box(s * 3, 16, 10, s * 5, 16, 10, LASH_LINE_HEX, 'eyelid_skin');
+      // Hard-edge voxel sliding upper eyelid shutter (2-vox thick for clean LOD0/LOD1)
+      box(s * 2, 17, 9, s * 6, 18, 10, heroEyelidTone, 'eyelid_skin');
+      box(s * 3, 17, 10, s * 5, 17, 10, LASH_LINE_HEX, 'eyelid_skin');
     });
   }
 
@@ -526,6 +562,7 @@ export const ASSET_ENTRY = Object.freeze({
   availableActions: AVAILABLE_ACTIONS,
   facialExpressions: FACIAL_EXPRESSIONS,
   eyeProfile,
+  eyeSockets,
   intelligenceTier,
   emergentActions,
   creatureMeta: Object.freeze({
@@ -535,6 +572,7 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     facialExpressions: FACIAL_EXPRESSIONS,
     eyeProfile,
+    eyeSockets,
     intelligenceTier,
     emergentActions,
     colliders: COLLIDERS,

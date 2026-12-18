@@ -137,6 +137,12 @@ export const MOTION_PROFILE = Object.freeze({
   strike: 0.18,
   recovery: 0.44,
   availableActions: AVAILABLE_ACTIONS,
+  anatomicalPreset: 'gel',
+  bendSign: 1,
+  attackStyle: 'slime_body_slam',
+  intelligenceTier: 'Low',
+  emergentActions: Object.freeze(['doze']),
+  eyeProfile: Object.freeze({ pupilShape: 'GlowingCore', nocturnalDilate: 0.0, nightGlow: 0.95, moodTint: 'solar_flame' }),
 });
 
 const UP_VEC = Object.freeze([0, 1, 0]);
@@ -749,6 +755,40 @@ const FIRE_ELEMENTAL_ELITE_ARCHETYPE = new ArticulatedCreatureSculptBase({
   },
 });
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.11, 0.154, 0.11]),
+      max: Object.freeze([0, 0.264, 0.198]),
+    }),
+    center: Object.freeze([-0.055, 0.209, 0.165]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.022,
+    pupilShape: 'GlowingCore',
+    irisHex: 0xfff4d0,
+    eyelidHex: 0x2e2624,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.022, 0.154, 0.11]),
+      max: Object.freeze([0.132, 0.264, 0.198]),
+    }),
+    center: Object.freeze([0.077, 0.209, 0.165]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.022,
+    pupilShape: 'GlowingCore',
+    irisHex: 0xfff4d0,
+    eyelidHex: 0x2e2624,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   id: ASSET_ID,
@@ -799,6 +839,7 @@ export const ASSET_ENTRY = Object.freeze({
   dispose: (visual) => {
     visual?.dispose?.();
   },
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

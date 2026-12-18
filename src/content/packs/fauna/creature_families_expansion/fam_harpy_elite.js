@@ -121,7 +121,56 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.38,
+  nightGlow: 0.22,
+  moodTint: 'amber_raptor',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.1, 0.02, 0.2]),
+      max: Object.freeze([-0.02, 0.1, 0.28]),
+    }),
+    center: Object.freeze([-0.06, 0.06, 0.24]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.02,
+    pupilShape: 'Round',
+    irisHex: 0xf5b82e,
+    eyelidHex: 0x2d2430,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.04, 0.02, 0.2]),
+      max: Object.freeze([0.12, 0.1, 0.28]),
+    }),
+    center: Object.freeze([0.08, 0.06, 0.24]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.02,
+    pupilShape: 'Round',
+    irisHex: 0xf5b82e,
+    eyelidHex: 0x2d2430,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  attackStyle: 'raptor_talon_dive',
+  intelligenceTier: 'Medium',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['preen', 'doze', 'flee_panic']),
+  wingBind: 'folded',
   archetype: 'avian_winged',
   idle: 'preen',
   strideHz: 1.5,
@@ -195,12 +244,12 @@ export const JOINT_LIMITS = Object.freeze({
   arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.22, 0.22], ry: [-0.28, 0.28], rz: [-0.2, 0.2] }),
   arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.42, 0.88], ry: [-0.44, 0.44], rz: [-0.28, 0.54] }),
   arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.22, 0.22], ry: [-0.28, 0.28], rz: [-0.2, 0.2] }),
-  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.22, 0.28], ry: [-0.24, 0.24], rz: [-0.16, 0.16] }),
-  wing_L_outer: jointLimits('wing_L_outer', false, { rx: [-0.2, 0.24], ry: [-0.22, 0.22], rz: [-0.14, 0.14] }),
-  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.18, 0.22], ry: [-0.2, 0.2], rz: [-0.14, 0.14] }),
-  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.22, 0.28], ry: [-0.24, 0.24], rz: [-0.16, 0.16] }),
-  wing_R_outer: jointLimits('wing_R_outer', false, { rx: [-0.2, 0.24], ry: [-0.22, 0.22], rz: [-0.14, 0.14] }),
-  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.18, 0.22], ry: [-0.2, 0.2], rz: [-0.14, 0.14] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.65, 0.65], ry: [-0.55, 0.55], rz: [-0.65, 0.65] }),
+  wing_L_outer: jointLimits('wing_L_outer', false, { rx: [-0.60, 0.60], ry: [-0.50, 0.50], rz: [-0.60, 0.60] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.55, 0.55], ry: [-0.45, 0.45], rz: [-0.55, 0.55] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.65, 0.65], ry: [-0.55, 0.55], rz: [-0.65, 0.65] }),
+  wing_R_outer: jointLimits('wing_R_outer', false, { rx: [-0.60, 0.60], ry: [-0.50, 0.50], rz: [-0.60, 0.60] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.55, 0.55], ry: [-0.45, 0.45], rz: [-0.55, 0.55] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.28, 0.34], ry: [-0.32, 0.32], rz: [-0.22, 0.22] }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.32, 0.38], ry: [-0.36, 0.36], rz: [-0.24, 0.24] }),
   leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.76, 0.68], ry: [-0.2, 0.2], rz: [-0.16, 0.16] }),
@@ -212,7 +261,7 @@ export const JOINT_LIMITS = Object.freeze({
 // Bipedal raptor foot contacts flush at y = 0
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -388,6 +437,7 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
 
   const rigHandle = rig(id, VOXEL_SIZE, 'avian', normalizedCtx, {
     motionProfile: MOTION_PROFILE,
+  eyeSockets: EYE_SOCKETS,
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
@@ -974,6 +1024,7 @@ export const ASSET_ENTRY = Object.freeze({
   colliders: COLLIDERS,
   tags: Object.freeze(['creature', 'fauna', 'harpy', 'elite', 'avian_winged', 'cliff', 'coast', 'canyon']),
   eyeProfile: Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.38, nightGlow: 0.15, moodTint: 'amber_raptor' }),
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier: 'Medium',
   emergentPrimitives: Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']),
   creatureMeta: Object.freeze({

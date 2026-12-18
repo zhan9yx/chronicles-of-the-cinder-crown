@@ -60,7 +60,58 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: "Round",
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: "natural_amber",
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.144, 0.024, 0.12]),
+      max: Object.freeze([-0.048, 0.12, 0.168]),
+    }),
+    center: Object.freeze([-0.096, 0.072, 0.144]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.024,
+    pupilShape: 'Round',
+    irisHex: 0xd93829,
+    eyelidHex: 0x3b3533,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.072, 0.024, 0.12]),
+      max: Object.freeze([0.168, 0.12, 0.168]),
+    }),
+    center: Object.freeze([0.12, 0.072, 0.144]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.024,
+    pupilShape: 'Round',
+    irisHex: 0xd93829,
+    eyelidHex: 0x3b3533,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: "Low",
+  attackStyle: "raptor_talon_dive",
+  emergentActions: Object.freeze(["preen", "sun_bask", "doze", "sleep", "flee_panic"]),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  anatomicalPreset: "avian",
+  bendSign: -1,
+  wingBind: "spread",
+
   archetype: 'avian_winged',
   idle: 'guard',
   wingLag: 0.36,
@@ -97,7 +148,7 @@ const VULTURE_JOINT_LIMITS = Object.freeze({
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -326,6 +377,71 @@ function buildSnowpeakHooktalonVultureRig(assetId, options = {}) {
       lodStep: 2,
     }
   );
+    const _origBone = kernel.bone.bind(kernel);
+  kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (boneName !== 'head' || typeof drawFn !== 'function') {
+      return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+    }
+    return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+      drawFn(g);
+      {
+        const lx0 = pivot[0] - origin[0];
+        const ly0 = pivot[1] - origin[1];
+        const lz0 = pivot[2] - origin[2];
+        const clearSem = (wx, wy, wz) => {
+          const gx = Math.round(wx - lx0);
+          const gy = Math.round(wy - ly0);
+          const gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+            g.clear(gx, gy, gz);
+          }
+        };
+        const stampSem = (wx, wy, wz, col, mat) => {
+          const gx = Math.round(wx - lx0);
+          const gy = Math.round(wy - ly0);
+          const gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+            g.set(gx, gy, gz, col, mat);
+          }
+        };
+        // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
+        // place layered eye_cornea + 1-voxel brow overhang & hard-edge eyelid_skin shutter (LOD0 & LOD1)
+        for (const s of [-1, 1]) {
+          const ex = s * 4;
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oy = 0; oy <= 1; oy++) {
+              for (let oz = 0; oz <= 1; oz++) {
+                clearSem(ex + s * ox, 34 + oy, 21 + oz);
+              }
+            }
+          }
+          for (let oy = 0; oy <= 1; oy++) {
+            for (let oz = -1; oz <= 1; oz++) {
+              stampSem(ex - s, 34 + oy, 21 + oz, 0x0e0f12, 1);
+            }
+          }
+          for (let ox = 0; ox <= 1; ox++) {
+            for (let oy = 0; oy <= 1; oy++) {
+              for (let oz = 0; oz <= 1; oz++) {
+                const isPupil = ox === 0 && oy === 0 && oz === 1;
+                stampSem(ex + s * ox, 34 + oy, 21 + oz, isPupil ? 0x141010 : 0xd93829, 'eye_cornea');
+              }
+            }
+          }
+          for (let ox = -1; ox <= 2; ox++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              stampSem(ex + s * ox, 34 + 2, 21 + oz, 0x3b3533, 'eyelid_skin');
+            }
+          }
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              stampSem(ex + s * ox, 34 - 1, 21 + oz, 0x3b3533, 'eyelid_skin');
+            }
+          }
+        }
+      }
+    });
+  };
   const part = sculptor(kernel);
 
   // 1. Pelvis & lower feathered rump (z = -18..0)
@@ -434,10 +550,8 @@ function buildSnowpeakHooktalonVultureRig(assetId, options = {}) {
   // 6. Articulated lower beak mandible via oralSculpt
   part('jaw', 'head', [0, 30, 19], [-6, 24, 16], [6, 34, 32], (draw) => {
     draw.loft(head, 19, 30, mouth.lower);
-    mouth.condyle(draw, {
-      lodStep: lodLevel >= 1 ? 2 : 1,
-      bounds: { lo: [-6, 24, 16], hi: [6, 34, 32] },
-    });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    draw.rod([[-1.656, 31, 19, 1.75], [1.656, 31, 19, 1.75]], mouth.meta.gum);
     // Solid lower golden beak keel so LOD1 remains crisp and non-empty
     fillCapsule(
       draw,
@@ -716,6 +830,8 @@ export const HOOKTALON_VULTURE_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyArch
 });
 
 export const ASSET_ENTRY = Object.freeze({
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   id: ASSET_ID,
   itemId: ITEM_ID,
   packId: PACK_ID,

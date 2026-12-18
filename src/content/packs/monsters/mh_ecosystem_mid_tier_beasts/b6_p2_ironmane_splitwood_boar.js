@@ -68,7 +68,56 @@ const ORAL_TONGUE = 0xc96e70;
  * 2. Charging Woodland Ungulate Motion Profile, 4-Hoof Fit & Actions
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: 0.35,
+  nightGlow: 0.12,
+  moodTint: 'warm_amber',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.198, -0.044, 0.11]),
+      max: Object.freeze([-0.11, 0.088, 0.242]),
+    }),
+    center: Object.freeze([-0.165, 0.022, 0.198]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.022,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0xe89c28,
+    eyelidHex: 0x3a2e28,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.132, -0.044, 0.11]),
+      max: Object.freeze([0.22, 0.088, 0.242]),
+    }),
+    center: Object.freeze([0.187, 0.022, 0.198]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.022,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0xe89c28,
+    eyelidHex: 0x3a2e28,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+
 export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: 'Low',
+  attackStyle: 'tusk_gore',
+  emergentActions: Object.freeze(['snout_root_soil', 'dust_bathe', 'hoof_paw_ground', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'ungulate',
+  bendSign: -1,
+  eyeSockets: EYE_SOCKETS,
   archetype: 'quadruped',
   idle: 'forage',
   strideHz: 2.12,
@@ -371,7 +420,38 @@ export function build(ctx = {}) {
     },
   });
 
-  const add = sculptor(builder);
+
+function sculptorWithHeadMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, draw) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      draw({ point, rod, loft, clear });
+    });
+  };
+}
+
+  const add = sculptorWithHeadMat(builder);
 
   // 1. Pelvis: Compact Muscular Rear Haunches with Trailing Iron-Needle Spine
   add('pelvis', 'root', [0, 27, -15], [-14, 15, -30], [14, 46, -1], ({ point, loft }) => {
@@ -405,7 +485,7 @@ export function build(ctx = {}) {
   });
 
   // 4. Head: Broad Snout, Forehead Iron Crest & Massive Splitwood Axe-Blade Tusks
-  add('head', 'neck', [0, 28, 31], [-18, 18, 28], [18, 46, 56], ({ point, loft }) => {
+  add('head', 'neck', [0, 28, 31], [-18, 18, 28], [18, 46, 56], ({ point, loft, clear}) => {
     loft(BODY_PROFILE, 31, 49, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, HIDE_DARK);
@@ -425,14 +505,37 @@ export function build(ctx = {}) {
     point(-2, 24, 50, HOOF_DARK(-2, 24, 50));
     point(2, 24, 50, HOOF_DARK(2, 24, 50));
 
+      // Option B recessed eye socket cavity + solid dark backing + 1-vox brow overhang
+      for (const _es of [-1, 1]) {
+        for (let _ey = 28; _ey <= 29; _ey++) {
+          for (let _ez = 39; _ez <= 40; _ez++) {
+            for (let _ex = 7; _ex <= 9; _ex++) clear(_es * _ex, _ey, _ez);
+            point(_es * 6, _ey, _ez, 0x111014);
+          }
+          point(_es * 7, _ey, 38, 0x111014);
+        }
+        for (let _ex = 7; _ex <= 9; _ex++) {
+          for (let _ez = 39; _ez <= 40; _ez++) {
+            point(_es * _ex, 30, _ez, 0x3a2e28, 'eyelid_skin');
+          }
+        }
+      }
     // Fierce amber eyes tucked beneath bark-brown brow ridges & massive splitwood axe-tusks
     for (const sx of [-1, 1]) {
       for (let z = 36; z <= 41; z += 1) {
-        point(sx * 7, 31, z, SHOULDER_RIDGE(sx * 7, 31, z));
+        for (let dx = 6; dx <= 9; dx += 1) {
+          point(sx * dx, 31, z, SHOULDER_RIDGE(sx * dx, 31, z), 'eyelid_skin');
+          point(sx * dx, 30, z, SHOULDER_RIDGE(sx * dx, 30, z), 'eyelid_skin');
+          point(sx * dx, 27, z, SHOULDER_RIDGE(sx * dx, 27, z), 'eyelid_skin');
+          point(sx * dx, 26, z, SHOULDER_RIDGE(sx * dx, 26, z), 'eyelid_skin');
+        }
       }
-      point(sx * 7, 29, 39, EYE_AMBER);
-      point(sx * 7, 28, 39, EYE_AMBER);
-      point(sx * 7, 29, 40, EYE_PUPIL);
+      for (let dx = 7; dx <= 9; dx += 1) {
+        point(sx * dx, 29, 39, EYE_AMBER, 'eye_cornea');
+        point(sx * dx, 28, 39, EYE_AMBER, 'eye_cornea');
+        point(sx * dx, 29, 40, dx === 9 ? EYE_PUPIL : EYE_AMBER, 'eye_cornea');
+        point(sx * dx, 28, 40, EYE_AMBER, 'eye_cornea');
+      }
 
       // Pair of extra-broad axe-blade upward-curved ivory tusks
       addSplitwoodAxeTusk(point, sx);
@@ -441,7 +544,8 @@ export function build(ctx = {}) {
 
   // 5. Jaw: Heavy Articulated Lower Mandible
   add('jaw', 'head', [0, 22, 36], [-6, 17, 35], [6, 24, 48], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    rod([[-2.283, 22.6, 36, 3.25], [2.283, 22.6, 36, 3.25]], mouth.meta.gum);
     loft(BODY_PROFILE, 36, 47, mouth.lower);
     mouth.dentition({ point }, false);
   });
@@ -634,6 +738,8 @@ export const ASSET_ENTRY = Object.freeze({
   creatureMeta: CREATURE_META,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   createInstance,
   buildVisual,

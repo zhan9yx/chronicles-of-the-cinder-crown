@@ -47,8 +47,66 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+function createEyeSculptor(r) {
+  let eyeG = null;
+  let eyeLo = null;
+  const origBone = r.bone.bind(r);
+  const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
+    if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
+    return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+      const prevG = eyeG;
+      const prevLo = eyeLo;
+      if (name === 'head') {
+        eyeG = g;
+        eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
+      }
+      fn(g);
+      eyeG = prevG;
+      eyeLo = prevLo;
+    });
+  };
+  const part = sculptor({ bone });
+  const eyeSet = (x, y, z, color, mat) => {
+    if (!eyeG || !eyeLo) return;
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    const lx = xi - eyeLo[0];
+    const ly = yi - eyeLo[1];
+    const lz = zi - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      const c = typeof color === 'function' ? color(xi, yi, zi) : color;
+      if (c != null) eyeG.set(lx, ly, lz, c, mat);
+    }
+  };
+  const eyeBox = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+    const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+    for (let z = za; z <= zb; z++) {
+      for (let y = ya; y <= yb; y++) {
+        for (let x = xa; x <= xb; x++) {
+          const c = typeof colorOrFn === 'function' ? colorOrFn(x, y, z) : colorOrFn;
+          if (c != null) eyeSet(x, y, z, c, mat);
+        }
+      }
+    }
+  };
+  return { part, eyeSet, eyeBox };
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+});
+export const eyeProfile = EYE_PROFILE;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'canid',
+  bendSign: -1,
   hearing: 'cat',
   idle: 'prowl',
   strideHz: 2.95,
@@ -63,6 +121,10 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.22,
   strike: 0.14,
   recovery: 0.28,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: 'Low',
+  attackStyle: 'nimble_stab',
+  emergentActions: Object.freeze(['paw_lick_groom', 'dust_bathe', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
 });
 
 const UP_VEC = Object.freeze([0, 1, 0]);
@@ -131,16 +193,16 @@ const WEASEL_JOINT_LIMITS = Object.freeze({
   tail_1: jointLimits('tail_1', false, { rx: [-0.38, 0.48], ry: [-0.68, 0.68], rz: [-0.42, 0.42] }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.42, 0.52], ry: [-0.74, 0.74], rz: [-0.46, 0.46] }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.72, 0.72], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.2, 0.98], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.98], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
   leg_FL_foot: jointLimits('leg_FL_foot', false, { rx: [-0.48, 0.48], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.72, 0.72], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.2, 0.98], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.98], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
   leg_FR_foot: jointLimits('leg_FR_foot', false, { rx: [-0.48, 0.48], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.75, 0.75], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.2, 1.02], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 1.02], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
   leg_BL_foot: jointLimits('leg_BL_foot', false, { rx: [-0.48, 0.48], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.75, 0.75], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.2, 1.02], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 1.02], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
   leg_BR_foot: jointLimits('leg_BR_foot', false, { rx: [-0.48, 0.48], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
 });
 
@@ -267,7 +329,7 @@ function buildYellowbellyWeaselRig(id = ASSET_ID, ctx = {}) {
     },
   });
 
-  const part = sculptor(kernel);
+  const { part, eyeBox } = createEyeSculptor(kernel);
 
   // 1. PELVIS (slender hindquarters, z = -18..-5)
   part('pelvis', 'root', [0, 10, -11], [-7, 4, -20], [7, 17, -3], (draw) => {
@@ -295,11 +357,13 @@ function buildYellowbellyWeaselRig(id = ASSET_ID, ctx = {}) {
     // Glossy dark mustelid nose button
     draw.rod([[0, 15.6, 30.8, 1.1], [0, 15.8, 31.6, 0.9]], PAL.noseBlack);
 
-    // Bright dark predator eyes with crisp white glint
+    // Bright dark predator eyes (`eye_cornea`) framed by chestnut orbital lids (`eyelid_skin`)
     for (const s of [-1, 1]) {
-      fillBox(draw, s * 3, 16, 25, s * 4, 17, 27, (x, y, z) => (
+      eyeBox(s * 3, 18, 25, s * 4, 19, 28, PAL.chestnutDark, 'eyelid_skin');
+      eyeBox(s * 3, 15, 25, s * 4, 15, 28, PAL.chestnutDark, 'eyelid_skin');
+      eyeBox(s * 3, 16, 25, s * 4, 17, 27, (x, y, z) => (
         z === 27 && y === 17 ? PAL.eyeGlint : PAL.eyeDark
-      ));
+      ), 'eye_cornea');
     }
   });
 
@@ -411,6 +475,40 @@ const WEASEL_ARCHETYPE_INSTANCE = new NaturalFaunaSizeTierArchetypeBase({
   },
 });
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.032, -0.008, 0.032]),
+      max: Object.freeze([-0.016, 0.032, 0.064]),
+    }),
+    center: Object.freeze([-0.024, 0.008, 0.044]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.008,
+    pupilShape: 'Round',
+    irisHex: 0x221812,
+    eyelidHex: 0x6c4424,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.024, -0.008, 0.032]),
+      max: Object.freeze([0.04, 0.032, 0.064]),
+    }),
+    center: Object.freeze([0.032, 0.008, 0.044]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.008,
+    pupilShape: 'Round',
+    irisHex: 0x221812,
+    eyelidHex: 0x6c4424,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
   itemId: ASSET_ID,
@@ -456,6 +554,7 @@ export const ASSET_ENTRY = Object.freeze({
   buildVisual,
   createInstance,
   build,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

@@ -56,6 +56,14 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Compound',
+  nocturnalDilate: 0.15,
+  nightGlow: 0.1,
+  moodTint: 'amber_chitin',
+});
+export const eyeProfile = EYE_PROFILE;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'crustacean_arachnid',
   strideHz: 2.1,
@@ -72,6 +80,12 @@ export const MOTION_PROFILE = Object.freeze({
   strike: 0.14,
   recovery: 0.36,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: 'Instinct',
+  attackStyle: 'spider_fang_stab',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'heavy',
+  bendSign: -1,
 });
 
 // Grounded in PAL_FIDDLER_CRAB (never 0)
@@ -130,21 +144,21 @@ export const JOINT_LIMITS = Object.freeze({
   arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-0.72, 0.56], ry: [-0.45, 0.62], rz: [-0.48, 0.48] }),
   arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-0.62, 0.48], ry: [-0.42, 0.52], rz: [-0.4, 0.4] }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.48, 0.48], ry: [-0.44, 0.44], rz: [-0.38, 0.44] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.46, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.48, 0.48], ry: [-0.44, 0.44], rz: [-0.44, 0.38] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.46, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
   leg_mid1_L_upper: jointLimits('leg_mid1_L_upper', false, { rx: [-0.46, 0.46], ry: [-0.4, 0.4], rz: [-0.38, 0.44] }),
-  leg_mid1_L_lower: jointLimits('leg_mid1_L_lower', false, { rx: [-0.46, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
+  leg_mid1_L_lower: jointLimits('leg_mid1_L_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
   leg_mid1_R_upper: jointLimits('leg_mid1_R_upper', false, { rx: [-0.46, 0.46], ry: [-0.4, 0.4], rz: [-0.44, 0.38] }),
-  leg_mid1_R_lower: jointLimits('leg_mid1_R_lower', false, { rx: [-0.46, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
+  leg_mid1_R_lower: jointLimits('leg_mid1_R_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
   leg_mid2_L_upper: jointLimits('leg_mid2_L_upper', false, { rx: [-0.46, 0.46], ry: [-0.4, 0.4], rz: [-0.38, 0.44] }),
-  leg_mid2_L_lower: jointLimits('leg_mid2_L_lower', false, { rx: [-0.46, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
+  leg_mid2_L_lower: jointLimits('leg_mid2_L_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
   leg_mid2_R_upper: jointLimits('leg_mid2_R_upper', false, { rx: [-0.46, 0.46], ry: [-0.4, 0.4], rz: [-0.44, 0.38] }),
-  leg_mid2_R_lower: jointLimits('leg_mid2_R_lower', false, { rx: [-0.46, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
+  leg_mid2_R_lower: jointLimits('leg_mid2_R_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.48, 0.48], ry: [-0.44, 0.44], rz: [-0.38, 0.44] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.46, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.48, 0.48], ry: [-0.44, 0.44], rz: [-0.44, 0.38] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.46, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
 });
 
 // 4 corner decapod support contacts (FL/FR/BL/BR) matching heavy preset; all 8 legs grounded flush at y = 0
@@ -305,10 +319,12 @@ export function buildVisual(ctx = {}) {
         ],
         PAL.mudOchre
       );
-      fillBox(point, s * 5 - 1, 21, 13, s * 5 + 1, 24, 15, (x, y, z) => {
+      fillBox(point, s * 5 - 1, 20, 12, s * 5 + 1, 21, 15, PAL.mudOchre, 'eyelid_skin');
+      fillBox(point, s * 5 - 1, 24, 12, s * 5 + 1, 25, 15, PAL.mudOchre, 'eyelid_skin');
+      fillBox(point, s * 5 - 1, 22, 13, s * 5 + 1, 23, 15, (x, y, z) => {
         if (z === 15 && y === 23 && x === s * 5) return PAL.eyeGlint;
         return PAL.eyeBlack;
-      });
+      }, 'eye_cornea');
     }
   });
 
@@ -479,6 +495,40 @@ export function build(ctx = {}) {
   return buildVisual(ctx);
 }
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.039, 0.0585, 0.0195]),
+      max: Object.freeze([-0.0195, 0.0975, 0.0455]),
+    }),
+    center: Object.freeze([-0.02925, 0.078, 0.03575]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.0065,
+    pupilShape: 'Compound',
+    irisHex: 0x1c1412,
+    eyelidHex: 0x8e6b44,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.026, 0.0585, 0.0195]),
+      max: Object.freeze([0.0455, 0.0975, 0.0455]),
+    }),
+    center: Object.freeze([0.03575, 0.078, 0.03575]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.0065,
+    pupilShape: 'Compound',
+    irisHex: 0x1c1412,
+    eyelidHex: 0x8e6b44,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
   itemId: ASSET_ID,
@@ -502,6 +552,7 @@ export const ASSET_ENTRY = Object.freeze({
   buildVisual,
   createInstance,
   build,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

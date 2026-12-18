@@ -35,7 +35,55 @@ export const ASSET_ID = 'c2_pet_border_shepherd_dog';
 export const PACK_ID = 'pack_c2_pets_companions';
 export const VOXEL_SIZE = 0.011;
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: 0.72,
+  nightGlow: 0.55,
+  moodTint: 'predator_gold',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.066, -0.011, 0.044]),
+      max: Object.freeze([-0.044, 0.044, 0.088]),
+    }),
+    center: Object.freeze([-0.055, 0.011, 0.066]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.011,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xc97b2e,
+    eyelidHex: 0x222024,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.055, -0.011, 0.044]),
+      max: Object.freeze([0.077, 0.044, 0.088]),
+    }),
+    center: Object.freeze([0.066, 0.011, 0.066]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.011,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xc97b2e,
+    eyelidHex: 0x222024,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const motionProfile = Object.freeze({
+  intelligenceTier: 'Low',
+  attackStyle: 'canid_lunge_bite',
+  emergentActions: Object.freeze(['pack_howl', 'play_bow', 'paw_lick_groom', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  anatomicalPreset: 'plantigrade',
+  bendSign: 1,
   archetype: 'quadruped',
   idle: 'graze',
   strideHz: 1.58,
@@ -292,7 +340,38 @@ export function buildVisual(ctx = {}) {
     motionFit,
     availableActions,
   });
-  const part = sculptor(model);
+
+function sculptorWithEyeMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, draw) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      draw({ point, clear, rod, loft });
+    });
+  };
+}
+
+  const part = sculptorWithEyeMat(model);
 
   // 1. Pelvis / Sleek Muscular Hindquarters
   part('pelvis', 'root', [0, 36, -15], [-11, 25, -30], [11, 47, 2], (draw) => {
@@ -387,12 +466,36 @@ export function buildVisual(ctx = {}) {
       return c;
     });
 
-    // Expressive warm amber-brown border collie eyes with bright catchlight
+    // Option B in-place eye socket: clear old pocket & carve 1-voxel dark backing
+    for (const _es of [-1, 1]) {
+      for (let _ox = 0; _ox <= 1; _ox++) {
+        for (let _oy = 0; _oy <= 1; _oy++) {
+          for (let _oz = 0; _oz <= 1; _oz++) {
+            if (typeof draw.clear === 'function') draw.clear(_es * (5 + _ox), 51 + _oy, 37 + _oz);
+          }
+        }
+      }
+      for (let _oy = 0; _oy <= 1; _oy++) {
+        for (let _oz = -1; _oz <= 1; _oz++) {
+          draw.point(_es * (5 - 1), 51 + _oy, 37 + _oz, 0x0e0f12, 1);
+        }
+      }
+    }
+    // Expressive warm amber-brown border collie eyes ('eye_cornea') & orbital lid ('eyelid_skin')
     for (const s of [-1, 1]) {
-      draw.point(s * 6, 51, 37, PALETTE.eyeAmber);
-      draw.point(s * 6, 51, 38, PALETTE.eyeDark);
-      draw.point(s * 6, 52, 37, PALETTE.sclera);
-      draw.point(s * 6, 52, 38, PALETTE.eyeAmber);
+      for (let z = 36; z <= 39; z++) {
+        for (let dx = 5; dx <= 6; dx++) {
+          draw.point(s * dx, 53, z, PALETTE.coatBlack, 'eyelid_skin');
+          draw.point(s * dx, 54, z, PALETTE.coatBlack, 'eyelid_skin');
+          draw.point(s * dx, 50, z, PALETTE.coatBlack, 'eyelid_skin');
+        }
+      }
+      for (let dx = 5; dx <= 6; dx++) {
+        draw.point(s * dx, 51, 37, PALETTE.eyeAmber, 'eye_cornea');
+        draw.point(s * dx, 51, 38, dx === 6 ? PALETTE.eyeDark : PALETTE.eyeAmber, 'eye_cornea');
+        draw.point(s * dx, 52, 37, PALETTE.sclera, 'eye_cornea');
+        draw.point(s * dx, 52, 38, PALETTE.eyeAmber, 'eye_cornea');
+      }
     }
   });
 
@@ -612,6 +715,10 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     animateStates: availableActions,
   }),
+  motionProfile,
+  motionFit,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   createInstance,
   createArchetypeMeta,
   buildVisual,

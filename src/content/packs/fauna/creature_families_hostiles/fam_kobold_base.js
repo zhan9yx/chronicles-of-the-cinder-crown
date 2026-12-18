@@ -35,7 +35,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 
 export const motionFit = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'digitigrade_biped',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -138,8 +138,49 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.065, 0.117, 0.065]),
+      max: Object.freeze([-0.026, 0.182, 0.104]),
+    }),
+    center: Object.freeze([-0.0455, 0.143, 0.078]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.013,
+    pupilShape: 'Round',
+    irisHex: 0xf2b82e,
+    eyelidHex: 0x6b4a26,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.039, 0.117, 0.065]),
+      max: Object.freeze([0.078, 0.182, 0.104]),
+    }),
+    center: Object.freeze([0.0585, 0.143, 0.078]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.013,
+    pupilShape: 'Round',
+    irisHex: 0xf2b82e,
+    eyelidHex: 0x6b4a26,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
+  anatomicalPreset: 'digitigrade_biped',
+  bendSign: -1,
+  attackStyle: 'nimble_stab',
+  intelligenceTier,
+  eyeProfile,
+  eyeSockets: EYE_SOCKETS,
+  emergentActions,
   idle: 'forage',
   strideHz: 1.72,
   sway: 0.072,
@@ -579,9 +620,12 @@ function buildKoboldTunnelScoutRig(id, ctx = {}) {
         ],
         koboldRidgeScale
       );
+      // Option B recessed kobold eye socket: clear outer recess, solid dark backing, 2x3x2 cornea, 2-vox brow overhang & lower shutter
+      clear(s * 3, 73, 13, s * 5, 74, 15);
+      box(s * 3, 72, 11, s * 5, 75, 11, 0x141012);
       box(s * 3, 73, 12, s * 5, 74, 13, EYE_GLOW_HEX, 'eye_cornea');
-      box(s * 3, 75, 12, s * 5, 75, 13, koboldRidgeScale, 'eyelid_skin');
-      box(s * 3, 72, 12, s * 5, 72, 13, koboldShadowScale, 'eyelid_skin');
+      box(s * 3, 75, 12, s * 5, 76, 14, koboldRidgeScale, 'eyelid_skin');
+      box(s * 3, 72, 12, s * 5, 72, 14, koboldShadowScale, 'eyelid_skin');
     }
 
     // Sealed dark pharynx wall at z = 6..10 covering all 5x5 oral rays (x in [-4..4], y in [62..71])
@@ -1116,6 +1160,7 @@ export const ASSET_ENTRY = Object.freeze({
   motionFit,
   availableActions: AVAILABLE_ACTIONS,
   eyeProfile,
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier,
   emergentActions,
   creatureMeta: Object.freeze({

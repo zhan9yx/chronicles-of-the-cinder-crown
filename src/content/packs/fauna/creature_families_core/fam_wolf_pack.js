@@ -57,6 +57,12 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.42,
   strike: 0.18,
   recovery: 0.46,
+  anatomicalPreset: 'plantigrade',
+  bendSign: -1,
+  attackStyle: 'canid_lunge_bite',
+  intelligenceTier: 'Medium',
+  emergentActions: Object.freeze(['groom', 'doze', 'yawn', 'play_bow']),
+  eyeProfile: Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: true, nightGlow: 0.54, moodTint: Object.freeze([0.94, 0.76, 0.22]) }),
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -765,13 +771,21 @@ export function buildTimberlandGreyWolfVisual(ctx = {}) {
           ],
           pal.agoutiFlank
         );
-        // Amber wolf eye with dark orbital eyeliner and pupil
-        point(s * 6, 46, 52, pal.eyeRim, 'eyelid_skin');
-        point(s * 6, 47, 51, pal.eyeRim, 'eyelid_skin');
-        point(s * 6, 48, 52, pal.eyeRim, 'eyelid_skin');
-        point(s * 6, 47, 52, pal.eyeAmber, 'eye_cornea');
-        point(s * 6, 46, 51, pal.eyeAmber, 'eye_cornea');
-        point(s * 7, 47, 51, pal.eyePupil, 'eye_cornea');
+        // Amber wolf eye with dark orbital eyeliner and 2x2x2 cornea surviving LOD0 & LOD1
+        for (let dx = 5; dx <= 7; dx += 1) {
+          for (let dz = 51; dz <= 52; dz += 1) {
+            point(s * dx, 48, dz, pal.eyeRim, 'eyelid_skin');
+            point(s * dx, 45, dz, pal.eyeRim, 'eyelid_skin');
+          }
+        }
+        for (let dx = 6; dx <= 7; dx += 1) {
+          for (let dy = 46; dy <= 47; dy += 1) {
+            for (let dz = 51; dz <= 52; dz += 1) {
+              const col = dx === 7 && dy === 47 && dz === 51 ? pal.eyePupil : pal.eyeAmber;
+              point(s * dx, dy, dz, col, 'eye_cornea');
+            }
+          }
+        }
       }
 
       // Squared dark lupine rhinarium (strictly y >= 43 to preserve oral cavity aperture)
@@ -795,7 +809,8 @@ export function buildTimberlandGreyWolfVisual(ctx = {}) {
 
   // Sculpt articulated lower mandible with U-trough floor, grooved pink tongue, and canines
   part('jaw', 'head', hinge, [-14, 30, 40], [14, 48, 66], ({ loft, rod, point }) => {
-    mouth.condyle({ rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    rod([[-4.519, 42, 45, 4], [4.519, 42, 45, 4]], mouth.meta.gum);
     const mandible = (z) => {
       const [cy, w, h] = sections(z);
       return [cy - 2, w, h + 2];
@@ -985,6 +1000,40 @@ const CREATURE_META = Object.freeze({
   emergentActions: EMERGENT_ACTIONS,
 });
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.112, 0.048, 0.176]),
+      max: Object.freeze([-0.064, 0.112, 0.208]),
+    }),
+    center: Object.freeze([-0.096, 0.08, 0.192]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.016,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xd99b26,
+    eyelidHex: 0x2c2826,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.08, 0.048, 0.176]),
+      max: Object.freeze([0.128, 0.112, 0.208]),
+    }),
+    center: Object.freeze([0.112, 0.08, 0.192]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.016,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xd99b26,
+    eyelidHex: 0x2c2826,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   id: ASSET_ID,
@@ -1057,6 +1106,7 @@ export const ASSET_ENTRY = Object.freeze({
   buildVisual(ctx = {}) {
     return buildTimberlandGreyWolfVisual(ctx);
   },
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

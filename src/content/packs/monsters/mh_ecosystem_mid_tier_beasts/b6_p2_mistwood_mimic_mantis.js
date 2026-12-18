@@ -45,13 +45,13 @@ const evenLo = (v) => Math.floor(v / 2) * 2;
 
 function wrapPart(rawPart) {
   return (name, parent, pivot, lo, hi, draw) =>
-    rawPart(name, parent, pivot, lo, hi, ({ point, loft, rod }) => {
+    rawPart(name, parent, pivot, lo, hi, ({ point, loft, rod, clear }) => {
       const safeRod = (nodes, col) =>
         rod(
           nodes,
           typeof col === 'function' ? (x, y, z) => col(x + lo[0], y + lo[1], z + lo[2]) : col
         );
-      draw({ point, loft, rod: safeRod });
+      draw({ point, loft, rod: safeRod, clear });
     });
 }
 
@@ -94,7 +94,57 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Contact Fit & Action Contracts
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Compound',
+  nocturnalDilate: 0.15,
+  nightGlow: 0.1,
+  moodTint: 'amber_chitin',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.312, 0, 0.072]),
+      max: Object.freeze([-0.12, 0.216, 0.24]),
+    }),
+    center: Object.freeze([-0.216, 0.096, 0.168]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.024,
+    pupilShape: 'Compound',
+    irisHex: 0xf4c44e,
+    eyelidHex: 0xd888a4,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.144, 0, 0.072]),
+      max: Object.freeze([0.336, 0.216, 0.24]),
+    }),
+    center: Object.freeze([0.24, 0.096, 0.168]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.024,
+    pupilShape: 'Compound',
+    irisHex: 0xf4c44e,
+    eyelidHex: 0xd888a4,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+
 export const MANTIS_MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'plantigrade',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Instinct',
+  attackStyle: 'spider_fang_stab',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  wingBind: 'folded',
+  eyeProfile: EYE_PROFILE,
   archetype: 'crustacean_arachnid',
   idle: 'guard',
   strideHz: 1.65,
@@ -145,6 +195,10 @@ export const MANTIS_JOINT_LIMITS = Object.freeze({
   wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.28, 0.28], ry: [-0.36, 0.36], rz: [-0.75, 0.75] }),
   wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.28, 0.28], ry: [-0.36, 0.36], rz: [-0.75, 0.75] }),
   wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.24, 0.24], ry: [-0.3, 0.3], rz: [-0.65, 0.65] }),
+  leg_mid_L_lower: jointLimits('leg_mid_L_lower', false, { rx: [0, 0.85], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_mid_R_lower: jointLimits('leg_mid_R_lower', false, { rx: [0, 0.85], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_rear_L_lower: jointLimits('leg_rear_L_lower', false, { rx: [0, 0.85], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_rear_R_lower: jointLimits('leg_rear_R_lower', false, { rx: [0, 0.85], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.24, 0.24], ry: [-0.3, 0.3], rz: [-0.65, 0.65] }),
 });
 
@@ -175,25 +229,25 @@ export const MANTIS_MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'FL',
       chain: Object.freeze(['leg_mid_L_upper', 'leg_mid_L_lower']),
-      at: Object.freeze([-10 * VOXEL_SIZE_M, -18 * VOXEL_SIZE_M, 2 * VOXEL_SIZE_M]),
+      at: Object.freeze([-10 * VOXEL_SIZE_M, -22 * VOXEL_SIZE_M, 2 * VOXEL_SIZE_M]),
       ...FIT_FRAME,
     }),
     Object.freeze({
       id: 'FR',
       chain: Object.freeze(['leg_mid_R_upper', 'leg_mid_R_lower']),
-      at: Object.freeze([10 * VOXEL_SIZE_M, -18 * VOXEL_SIZE_M, 2 * VOXEL_SIZE_M]),
+      at: Object.freeze([10 * VOXEL_SIZE_M, -22 * VOXEL_SIZE_M, 2 * VOXEL_SIZE_M]),
       ...FIT_FRAME,
     }),
     Object.freeze({
       id: 'BL',
       chain: Object.freeze(['leg_rear_L_upper', 'leg_rear_L_lower']),
-      at: Object.freeze([-10 * VOXEL_SIZE_M, -18 * VOXEL_SIZE_M, -2 * VOXEL_SIZE_M]),
+      at: Object.freeze([-10 * VOXEL_SIZE_M, -22 * VOXEL_SIZE_M, -2 * VOXEL_SIZE_M]),
       ...FIT_FRAME,
     }),
     Object.freeze({
       id: 'BR',
       chain: Object.freeze(['leg_rear_R_upper', 'leg_rear_R_lower']),
-      at: Object.freeze([10 * VOXEL_SIZE_M, -18 * VOXEL_SIZE_M, -2 * VOXEL_SIZE_M]),
+      at: Object.freeze([10 * VOXEL_SIZE_M, -22 * VOXEL_SIZE_M, -2 * VOXEL_SIZE_M]),
       ...FIT_FRAME,
     }),
   ]),
@@ -237,7 +291,7 @@ function shadeMantisHead(x, y, z) {
   return n > 0.48 ? PAL.mossBright : PAL.mossMid;
 }
 
-function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
+function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn, mat = 1) {
   const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
   for (let z = Math.floor(cz - rz); z <= Math.ceil(cz + rz); z++) {
     const dz = (z - cz) / rz;
@@ -247,7 +301,7 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
         const dx = (x - cx) / rx;
         if (dx * dx + dy * dy + dz * dz <= 1) {
           const c = fn(x, y, z);
-          if (c != null) point(x, y, z, c);
+          if (c != null) point(x, y, z, c, mat);
         }
       }
     }
@@ -330,7 +384,38 @@ export function buildVisual(ctx = {}) {
     },
   });
 
-  const part = wrapPart(sculptor(rigHandle));
+
+function sculptorWithHeadMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, draw) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      draw({ point, rod, loft, clear });
+    });
+  };
+}
+
+  const part = wrapPart(sculptorWithHeadMat(rigHandle));
 
   // --------------------------------------------------------------------------
   // 1. AXIAL BODY: Mesothorax Pelvis, Upright Prothorax (`torso`) & Orchid-Skirt Abdomen (`tail_0`)
@@ -406,7 +491,7 @@ export function buildVisual(ctx = {}) {
     [0, 56, 18],
     [evenLo(-15), evenLo(47), evenLo(Math.min(12, headPlug.from))],
     [15, 76, 40],
-    ({ point, loft, rod }) => {
+    ({ point, loft, rod, clear}) => {
       headPlug.draw(loft, PAL.mossDeep);
       // Recessed cranial throat seal strictly inside the mantis head profile (no protruding maroon bulge)
       for (let z = 16; z <= jawHinge[2]; z++) {
@@ -427,16 +512,33 @@ export function buildVisual(ctx = {}) {
         return shadeMantisHead(x, y, z);
       });
 
-      // Signature wide bulging triangular mantis compound eyes + swept sensory antennae
+      // Option B recessed eye socket cavity + solid dark backing + 1-vox brow overhang
+      for (const _es of [-1, 1]) {
+        for (let _ey = 58; _ey <= 61; _ey++) {
+          for (let _ez = 23; _ez <= 26; _ez++) {
+            for (let _ex = 8; _ex <= 11; _ex++) clear(_es * _ex, _ey, _ez);
+            point(_es * 7, _ey, _ez, 0x111014);
+          }
+          point(_es * 8, _ey, 22, 0x111014);
+        }
+        for (let _ex = 8; _ex <= 11; _ex++) {
+          for (let _ez = 23; _ez <= 26; _ez++) {
+            point(_es * _ex, 62, _ez, 0xd888a4, 'eyelid_skin');
+          }
+        }
+      }
+      // Signature wide bulging triangular mantis compound eyes ('eye_cornea') & petal brow ('eyelid_skin')
       for (const s of [-1, 1]) {
         fillEllipsoid(point, s * 9.5, 59.5, 24.5, 3.6, 3.8, 3.4, (x, y, z) => {
           if (z >= 26 && Math.abs(x) >= 11 && y === 60) return PAL.eyeGlint;
           if (z >= 26 && Math.abs(x) >= 10 && y === 59) return PAL.eyeCore;
           return ((x + y + z) & 1) === 0 ? PAL.eyeFacet : PAL.mistPale;
-        });
-        for (let bz = 21; bz <= 26; bz++) {
-          point(s * 8, 63, bz, PAL.petalPink);
-          point(s * 9, 64, bz, PAL.petalBlush);
+        }, 'eye_cornea');
+        for (let bz = 21; bz <= 27; bz++) {
+          point(s * 8, 63, bz, PAL.petalPink, 'eyelid_skin');
+          point(s * 9, 64, bz, PAL.petalBlush, 'eyelid_skin');
+          point(s * 9, 63, bz, PAL.petalPink, 'eyelid_skin');
+          point(s * 8, 56, bz, PAL.mossDeep, 'eyelid_skin');
         }
         rod(
           [
@@ -462,7 +564,8 @@ export function buildVisual(ctx = {}) {
     [evenLo(-9), evenLo(47), evenLo(12)],
     [9, 61, 38],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
+      // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+      rod([[-3.919, 56, 18, 2], [3.919, 56, 18, 2]], mouth.meta.gum);
       loft(MANTIS_SECTIONS, jawHinge[2], 36, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -750,7 +853,14 @@ export function buildVisual(ctx = {}) {
  * 5. Asset Registry Entry & Polymorphic Archetype Exports
  * ========================================================================== */
 
+export const MOTION_PROFILE = MANTIS_MOTION_PROFILE;
+export const MOTION_FIT = MANTIS_MOTION_FIT;
+
 export const ASSET_ENTRY = Object.freeze({
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   id: ASSET_ID,
   packId: PACK_ID,
   name: '雾林拟态螳',

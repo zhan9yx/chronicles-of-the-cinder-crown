@@ -33,6 +33,40 @@ export const ASSET_ID = 'c10_amb_brook_little_beaver';
 export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
 export const VOXEL_SIZE = 0.0105;
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.3, nightGlow: 0.15, moodTint: 'natural_amber' });
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.063, 0, 0.042]),
+      max: Object.freeze([-0.042, 0.042, 0.084]),
+    }),
+    center: Object.freeze([-0.0525, 0.021, 0.063]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.0105,
+    pupilShape: 'Round',
+    irisHex: 0x1a1412,
+    eyelidHex: 0x4b3324,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.0525, 0, 0.042]),
+      max: Object.freeze([0.0735, 0.042, 0.084]),
+    }),
+    center: Object.freeze([0.063, 0.021, 0.063]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.0105,
+    pupilShape: 'Round',
+    irisHex: 0x1a1412,
+    eyelidHex: 0x4b3324,
+    nocturnal: false,
+  }),
+]);
+
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
   idle: 'graze',
@@ -44,6 +78,13 @@ export const motionProfile = Object.freeze({
   curiosity: 0.16,
   tailLag: 0.52,
   crestLag: 0.22,
+  intelligenceTier: 'Low',
+  attackStyle: 'nimble_stab',
+  emergentActions: Object.freeze(['paw_lick_groom', 'dust_bathe', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'plantigrade',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
 });
 
 // Strictly whitelisted from CreatureActions.actionNames (including swim, dive, surface)
@@ -124,6 +165,10 @@ const BEAVER_JOINT_LIMITS = Object.freeze({
   tail_0: jointLimits('tail_0', false, { rx: [-0.34, 0.34], ry: [-0.38, 0.38], rz: [-0.20, 0.20], bend: 0.40 }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.34, 0.34], ry: [-0.38, 0.38], rz: [-0.20, 0.20], bend: 0.40 }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.34, 0.34], ry: [-0.38, 0.38], rz: [-0.20, 0.20], bend: 0.40 }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.95], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.95], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 0.95], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 0.95], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
 });
 
 const PALETTE = Object.freeze({
@@ -292,6 +337,28 @@ export function buildVisual(ctx = {}) {
     availableActions,
   });
   const part = sculptor(model);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    model.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      const clearMat = (x, y, z) => {
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.clear(ix, iy, iz);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat, clearMat));
+    });
 
   // 1. Pelvis / Plump Hindquarters (main translating root child)
   part('pelvis', 'root', [0, 17, -12], [-15, 6, -26], [15, 31, 4], (draw) => {
@@ -351,7 +418,7 @@ export function buildVisual(ctx = {}) {
 
   // 7. Head (chubby beaver cranium, orange-enamel chisel incisors, glossy black nose, eyes, upper oral cavity)
   const headPlug = loftSocketPlug(headProfile, 20, -1, 0.44, 2);
-  part('head', 'neck_0', [0, 22, 20], [-10, 14, 14], [10, 31, 36], (draw) => {
+  partEye('head', 'neck_0', [0, 22, 20], [-10, 14, 14], [10, 31, 36], (draw, setMat, clearMat) => {
     headPlug.draw(draw.loft, PALETTE.furMain);
     draw.loft(headProfile, 17, 33, (x, y, z, v, u, depth) => {
       const c = mouth.upper(x, y, z, v, u, depth);
@@ -367,10 +434,22 @@ export function buildVisual(ctx = {}) {
     }
 
     for (const s of [-1, 1]) {
-      // Bright bead beaver eyes with catchlight
-      draw.point(s * 6, 23, 25, PALETTE.eye);
-      draw.point(s * 6, 23, 26, PALETTE.eye);
-      draw.point(s * 6, 24, 26, PALETTE.eyeGlint);
+      // Bright bead beaver eyes with catchlight (semantic eyelid rim + exposed cornea)
+      for (let x = Math.min(s * 5, s * 6); x <= Math.max(s * 5, s * 6); x++) {
+        for (let y = 22; y <= 25; y++) {
+          for (let z = 24; z <= 27; z++) {
+            clearMat(x, y, z);
+            setMat(x, y, z, 0x161414, 1);
+            const isCore = y >= 23 && y <= 24 && z >= 25 && z <= 26;
+            if (isCore) {
+              const col = (y === 24 && z === 26 && Math.abs(x) === 6) ? PALETTE.eyeGlint : PALETTE.eye;
+              setMat(x, y, z, col, 'eye_cornea');
+            } else if (y === 25 || y === 22 || z === 24 || z === 27) {
+              setMat(x, y, z, PALETTE.furDark, 'eyelid_skin');
+            }
+          }
+        }
+      }
     }
   });
 
@@ -557,6 +636,8 @@ export const ASSET_ENTRY = Object.freeze({
   pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
   bounds: DEFAULT_BOUNDS,
   colliders: Object.freeze([DEFAULT_COLLIDER]),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile,
   motionFit,
   availableActions,

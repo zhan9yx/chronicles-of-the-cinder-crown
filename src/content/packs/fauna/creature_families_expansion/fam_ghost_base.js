@@ -69,6 +69,12 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.34,
   strike: 0.18,
   recovery: 0.42,
+  anatomicalPreset: 'gel',
+  bendSign: 1,
+  attackStyle: 'slime_body_slam',
+  intelligenceTier: 'Low',
+  emergentActions: Object.freeze(['doze', 'flee_panic']),
+  eyeProfile: Object.freeze({ pupilShape: 'GlowingCore', nocturnalDilate: 0.0, nightGlow: 0.88, moodTint: 'spectral_cyan' }),
 });
 
 const SPECIAL_MATERIAL_CHANNELS = Object.freeze([
@@ -237,7 +243,7 @@ function makeMotionFit() {
 
 export const MOTION_FIT = Object.freeze(makeMotionFit());
 
-const EYE_PROFILE = Object.freeze({
+export const EYE_PROFILE = Object.freeze({
   pupilShape: 'GlowingCore',
   nocturnalDilate: 0.0,
   nightGlow: 0.88,
@@ -248,6 +254,10 @@ const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'flee_panic']);
 
 function applyGhostMotion(n, t, clip) {
   const a = String(clip || 'idle').toLowerCase();
+  if (n.name === 'pelvis' && (a === 'attack_charge' || a === 'attack') && n.pivotLocal) {
+    const dz = n.position.z - n.pivotLocal.z;
+    if (Math.abs(dz) > 0.40) n.position.z = n.pivotLocal.z + Math.sign(dz) * 0.40;
+  }
 
   // Continuous eerie ethereal drift & trailing mist-tail undulation
   const drift = a === 'death' ? 0 : 1.0;
@@ -636,6 +646,16 @@ function buildGhostRig(id, ctx = {}) {
   }
 
   const out = r.complete();
+  const baseAnimate = out.animate.bind(out);
+  out.animate = (t, clip, opts) => {
+    const res = baseAnimate(t, clip, opts);
+    const p = out.joints?.pelvis;
+    if (p && p.pivotLocal && String(clip || '').toLowerCase().startsWith('attack')) {
+      const dz = p.position.z - p.pivotLocal.z;
+      if (Math.abs(dz) > 0.40) p.position.z = p.pivotLocal.z + Math.sign(dz) * 0.40;
+    }
+    return res;
+  };
   out.specialMaterialChannels = SPECIAL_MATERIAL_CHANNELS;
   return out;
 }
@@ -731,6 +751,40 @@ export function createInstance(ctx = {}) {
   inst.sizeTier = 'medium';
   return inst;
 }
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.076, 0.057, 0.133]),
+      max: Object.freeze([-0.019, 0.133, 0.19]),
+    }),
+    center: Object.freeze([-0.0475, 0.1045, 0.1615]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.019,
+    pupilShape: 'GlowingCore',
+    irisHex: 0x7ef2ff,
+    eyelidHex: 0x263240,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.019, 0.057, 0.133]),
+      max: Object.freeze([0.114, 0.133, 0.19]),
+    }),
+    center: Object.freeze([0.0665, 0.1045, 0.1615]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.019,
+    pupilShape: 'GlowingCore',
+    irisHex: 0x7ef2ff,
+    eyelidHex: 0x263240,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
 
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
@@ -834,6 +888,7 @@ export const ASSET_ENTRY = Object.freeze({
   createInstance,
   buildVisual,
   build,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

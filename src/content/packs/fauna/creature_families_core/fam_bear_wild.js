@@ -43,8 +43,54 @@ export const CREATURE_FAMILY = Object.freeze({
   forms: Object.freeze(['base', 'broad_back']),
 });
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.16, 0.06, 0.24]),
+      max: Object.freeze([-0.1, 0.16, 0.3]),
+    }),
+    center: Object.freeze([-0.13, 0.1, 0.26]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.02,
+    pupilShape: 'Round',
+    irisHex: 0xa06424,
+    eyelidHex: 0x2c1d14,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.12, 0.06, 0.24]),
+      max: Object.freeze([0.18, 0.16, 0.3]),
+    }),
+    center: Object.freeze([0.15, 0.1, 0.26]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.02,
+    pupilShape: 'Round',
+    irisHex: 0xa06424,
+    eyelidHex: 0x2c1d14,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'plantigrade',
+  bendSign: 1,
+  attackStyle: 'bear_maul',
+  intelligenceTier: 'Low',
+  eyeProfile: Object.freeze({
+    pupilShape: 'Round',
+    nocturnalDilate: true,
+    nightGlow: 0.25,
+    moodTint: Object.freeze([0.42, 0.26, 0.14]),
+  }),
+  eyeSockets: EYE_SOCKETS,
+  emergentActions: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
   idle: 'forage',
   strideHz: 1.06,
   sway: 0.096,
@@ -97,6 +143,7 @@ export const EMERGENT_ACTIONS = Object.freeze([
   'tantrum',
   'flee_panic',
 ]);
+
 
 const UP_AXIS = Object.freeze([0, 1, 0]);
 const FWD_AXIS = Object.freeze([0, 0, 1]);
@@ -511,6 +558,7 @@ function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
   model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
     const [a, b, c] = lo;
     const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
     const rod = (nodes, color, matKey = 1) => g.sculptTaperedSpine(
       nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
       { color, matKey, stepsPerSeg: 44 }
@@ -527,7 +575,7 @@ function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
         }
       }
     }
-    draw({ point, rod, loft });
+    draw({ point, rod, loft, clear });
   });
 }
 
@@ -765,7 +813,7 @@ export function buildMossbackBearVisual(ctx = {}) {
     [0, Math.round(headPivotCy), 34],
     [evenLo(-22), evenLo(28), evenLo(Math.min(24, headPlug.from))],
     [22, 64, 60],
-    ({ loft, rod, point }) => {
+    ({ loft, rod, point, clear }) => {
       headPlug.draw(loft, pal.underCore);
       const [neckBackCy] = sections(29);
       rod(
@@ -804,13 +852,34 @@ export function buildMossbackBearVisual(ctx = {}) {
           ],
           elder ? pal.grizzleRuff : pal.cinnamonHump
         );
-        // Small forward-set amber bear eyes with dark orbital rim
-        point(s * 7, 49, 47, pal.eyeRim, 'eyelid_skin');
-        point(s * 7, 50, 46, pal.eyeRim, 'eyelid_skin');
-        point(s * 7, 51, 47, pal.eyeRim, 'eyelid_skin');
-        point(s * 7, 50, 47, pal.eyeAmber, 'eye_cornea');
-        point(s * 7, 49, 46, pal.eyeAmber, 'eye_cornea');
-        point(s * 8, 50, 47, pal.eyePupil, 'eye_cornea');
+        // Option B recessed ursine eye socket: clear outer recess, dark backing, 2x2x2 cornea, 2-vox brow overhang & lower shutter
+        for (let dy = 49; dy <= 50; dy += 1) {
+          for (let dz = 46; dz <= 47; dz += 1) {
+            clear(s * 8, dy, dz);
+            clear(s * 7, dy, dz);
+          }
+        }
+        for (let dy = 48; dy <= 51; dy += 1) {
+          for (let dz = 45; dz <= 47; dz += 1) {
+            point(s * 5, dy, dz, 0x141012);
+          }
+        }
+        for (let dy = 49; dy <= 50; dy += 1) {
+          for (let dz = 46; dz <= 47; dz += 1) {
+            const col = (dy === 50 && dz === 47) ? pal.eyePupil : pal.eyeAmber;
+            point(s * 6, dy, dz, col, 'eye_cornea');
+            point(s * 7, dy, dz, col, 'eye_cornea');
+            point(s * 8, dy, dz, col, 'eye_cornea');
+          }
+        }
+        for (let dz = 46; dz <= 48; dz += 1) {
+          for (let by = 51; by <= 52; by += 1) {
+            point(s * 7, by, dz, pal.eyeRim, 'eyelid_skin');
+            point(s * 8, by, dz, pal.eyeRim, 'eyelid_skin');
+          }
+          point(s * 7, 48, dz, pal.eyeRim, 'eyelid_skin');
+          point(s * 8, 48, dz, pal.eyeRim, 'eyelid_skin');
+        }
       }
 
       // Broad squared ursine wet black rhinarium (strictly y >= 45 so open oral rays stay unobstructed)
@@ -855,7 +924,8 @@ export function buildMossbackBearVisual(ctx = {}) {
     [evenLo(-16), evenLo(28), evenLo(32)],
     [16, 48, 60],
     ({ loft, rod, point }) => {
-      mouth.condyle({ rod });
+      // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+      rod([[-5, 44, 38, 4], [5, 44, 38, 4]], mouth.meta.gum);
       const mandible = (z) => {
         const [cy, w, h] = sections(z);
         return [cy - 2.2, w * 0.96, h + 2.2];
@@ -1088,6 +1158,7 @@ export const ASSET_ENTRY = Object.freeze({
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier: INTELLIGENCE_TIER,
   emergentActions: EMERGENT_ACTIONS,
 

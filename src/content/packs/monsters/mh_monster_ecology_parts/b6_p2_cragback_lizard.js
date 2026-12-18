@@ -33,6 +33,7 @@ import {
   loftSocketPlug,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 export const ASSET_ID = 'c6_mhe_cragback_lizard';
 export const PACK_ID = 'pack_c6_mh_monster_ecology_parts';
@@ -63,6 +64,42 @@ const ORAL_TONGUE = 0xc9585e;
  * 2. Heavy Quadruped Motion Profile, 4-Foot Contact Fit & Action Repertoire
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.72, nightGlow: 0.55, moodTint: 'predator_gold' });
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.176, 0, 0.154]),
+      max: Object.freeze([-0.11, 0.11, 0.242]),
+    }),
+    center: Object.freeze([-0.143, 0.044, 0.198]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.022,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xe8a428,
+    eyelidHex: 0x2e2c2a,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.132, 0, 0.154]),
+      max: Object.freeze([0.198, 0.11, 0.242]),
+    }),
+    center: Object.freeze([0.165, 0.044, 0.198]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.022,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xe8a428,
+    eyelidHex: 0x2e2c2a,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'guard',
@@ -78,6 +115,12 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.34,
   strike: 0.16,
   recovery: 0.38,
+  intelligenceTier: 'Low',
+  attackStyle: 'tail_whip',
+  emergentActions: Object.freeze(['sun_bask', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'heavy',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -323,6 +366,12 @@ export function build(ctx = {}) {
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     oral: mouth.meta,
+    limits: {
+      leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-1.1, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+      leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-1.1, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+      leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 1.25], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+      leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 1.25], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+    },
     solve(n, t, clip) {
       const isSweep = clip === 'attack_tail_sweep' || clip === 'special' || clip === 'attack';
       const isBite = clip === 'attack' || clip === 'attack_bite' || clip === 'roar';
@@ -352,6 +401,20 @@ export function build(ctx = {}) {
   });
 
   const add = sculptor(builder);
+  const addEye = (name, parent, pivot, lo, hi, fn) =>
+    builder.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // 1. Pelvis: Armored Rear Haunches & Dorsal Crag Plates
   add('pelvis', 'root', [0, 19, -15], [-14, 9, -29], [14, 34, -2], ({ point, loft }) => {
@@ -390,7 +453,7 @@ export function build(ctx = {}) {
   });
 
   // 4. Head: Armored Basalt Cranium, Heavy Brow Plates, Amber Slit Eyes & Upper Jaw
-  add('head', 'neck', [0, 22, 29], [-10, 15, 26], [10, 33, 50], ({ point, loft }) => {
+  addEye('head', 'neck', [0, 22, 29], [-10, 15, 26], [10, 33, 50], ({ point, loft }, setMat) => {
     loft(BODY_PROFILE, 29, 49, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, CRAG_BASALT);
@@ -403,11 +466,19 @@ export function build(ctx = {}) {
         point(sx * 6, 26, z, CRAG_HIGHLIGHT(sx * 6, 26, z));
         point(sx * 7, 25, z, CRAG_DARK(sx * 7, 25, z));
       }
-      // Fierce amber eyes with vertical slit pupils
-      point(sx * 7, 24, 37, EYE_AMBER);
-      point(sx * 7, 23, 37, EYE_AMBER);
-      point(sx * 7, 24, 38, EYE_PUPIL);
-      point(sx * 7, 23, 38, EYE_PUPIL);
+      // Fierce amber eyes with vertical slit pupils (semantic eyelid + cornea)
+      for (let x = Math.min(sx * 6, sx * 8); x <= Math.max(sx * 6, sx * 8); x++) {
+        for (let y = 22; y <= 26; y++) {
+          for (let z = 36; z <= 39; z++) {
+            const isCore = y >= 23 && y <= 24 && z >= 37 && z <= 38;
+            if (isCore) {
+              setMat(x, y, z, z === 38 ? EYE_PUPIL : EYE_AMBER, 'eye_cornea');
+            } else if (y >= 25 || y === 22 || z === 36 || z === 39) {
+              setMat(x, y, z, CRAG_DARK, 'eyelid_skin');
+            }
+          }
+        }
+      }
       // Nostril pits near armored snout tip
       point(sx * 3, 23, 46, CRAG_DARK(sx * 3, 23, 46));
     }
@@ -415,7 +486,8 @@ export function build(ctx = {}) {
 
   // 5. Jaw: Heavy Articulated Lower Mandible with Forked Rock-Red Lizard Tongue
   add('jaw', 'head', [0, 20, 35], [-7, 15, 34], [7, 22, 52], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    rod([[-2.756, 20, 35, 2], [2.756, 20, 35, 2]], mouth.meta.gum);
     loft(BODY_PROFILE, 35, 48, mouth.lower);
     mouth.dentition({ point }, false);
 
@@ -641,6 +713,8 @@ export const ASSET_ENTRY = Object.freeze({
   budget: BUDGET,
   iconRecipe: ICON_RECIPE,
   creatureMeta: CREATURE_META,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

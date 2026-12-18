@@ -29,6 +29,12 @@ import {
   strand,
   upgrade,
 } from '../../../core/VoxelV3SurfaceCraft.js';
+import { RACE_EYE_PROFILES } from './raceSpecs.js';
+import {
+  buildRaceEyeSockets,
+  sculptOptionBEyeFront,
+  sculptOptionBEyeLateral,
+} from './voxelSculptEngine.js';
 
 export const PART2_RACE_IDS = Object.freeze([
   'c2_rc_race_wood_elf',
@@ -132,6 +138,9 @@ function makeGlobalBoneWriter(g, origin, anchor) {
         color,
         mat
       );
+    },
+    clear(gx, gy, gz) {
+      g.clear(Math.round(gx) - ox, Math.round(gy) - oy, Math.round(gz) - oz);
     },
     clearBox(gx0, gy0, gz0, gx1, gy1, gz1) {
       g.clearBox(
@@ -394,31 +403,22 @@ function buildRaceBipedCharacter(id, ctx, cfg) {
     if (!hooks.replaceFace) {
       const fz = headRz;
       const eyeY = cy - 1;
-      // Nose bridge & eyebrows
+      const eyeProfile = RACE_EYE_PROFILES[id];
+      const outerMag = Math.min(5, Math.max(3, headRx - 2));
+      // Nose bridge & Option B recessed micro-voxel eyes with brow overhang and eyelid shutters
       w.box(-1, eyeY - 2, fz, 1, eyeY + 1, fz + 1, skin);
       for (const s of [-1, 1]) {
-        w.box(s * (headRx - 1), eyeY, fz, s * (headRx - 1), eyeY + 1, fz, 0xf6f4ee);
-        w.box(
-          Math.min(s * 2, s * Math.max(2, headRx - 2)),
+        sculptOptionBEyeFront(w, {
+          xInner: s * 2,
+          xOuter: s * outerMag,
           eyeY,
-          fz,
-          Math.max(s * 2, s * Math.max(2, headRx - 2)),
-          eyeY + 1,
-          fz,
-          eyeHex,
-          eyeGlow ? MAT_GLOW : 1
-        );
-        if (hair) {
-          w.box(
-            Math.min(s * 2, s * (headRx - 1)),
-            eyeY + 2,
-            fz,
-            Math.max(s * 2, s * (headRx - 1)),
-            eyeY + 2,
-            fz,
-            hair
-          );
-        }
+          faceZ: fz,
+          irisHex: eyeProfile?.irisHex ?? eyeHex,
+          eyelidHex: eyeProfile?.eyelidHex ?? skinShade,
+          browColor: hair || skinShade,
+          pupilShape: eyeProfile?.pupilShape ?? 'Round',
+          nocturnal: Boolean(eyeProfile?.nocturnal),
+        });
       }
     }
     hooks.head?.(w, prop, mats, cy);
@@ -1307,8 +1307,20 @@ function buildRaceAncientDragonborn(id, ctx) {
         w.box(-4, cy - 1, 8, 4, cy + 3, 17, bronzeScale);
         w.set(-2, cy + 2, 17, M.darkIron);
         w.set(2, cy + 2, 17, M.darkIron);
+        const dbEye = RACE_EYE_PROFILES.c2_rc_race_ancient_dragonborn;
         for (const s of [-1, 1]) {
-          w.box(s * 6, cy + 1, 5, s * 6, cy + 3, 7, 0x38bdf8, MAT_GLOW);
+          sculptOptionBEyeLateral(w, {
+            sideSign: s,
+            surfaceX: s * 6,
+            eyeY: cy + 1,
+            z0: 5,
+            z1: 7,
+            irisHex: dbEye.irisHex,
+            eyelidHex: dbEye.eyelidHex,
+            browColor: hornBone,
+            pupilShape: dbEye.pupilShape,
+            nocturnal: dbEye.nocturnal,
+          });
           // Upper fangs along snout
           w.set(s * 3, cy - 2, 12, M.ivoryBone);
           w.set(s * 3, cy - 2, 15, M.ivoryBone);
@@ -1636,8 +1648,60 @@ export function buildRacesClassesPart2V3(id, ctx = {}) {
   return cfg.build(id, ctx);
 }
 
+const PART2_HEAD_EYE_GEOM = Object.freeze({
+  c2_rc_race_wood_elf:                   { vs: 0.014,  headY: 106, headRx: 6, headRy: 8, headRz: 6 },
+  c2_rc_race_astral_high_elf:            { vs: 0.0145, headY: 108, headRx: 6, headRy: 8, headRz: 6 },
+  c2_rc_race_underdark_drow:             { vs: 0.014,  headY: 104, headRx: 6, headRy: 8, headRz: 6 },
+  c2_rc_race_copperanvil_shield_dwarf:   { vs: 0.012,  headY: 94,  headRx: 7, headRy: 9, headRz: 7 },
+  c2_rc_race_deepforge_gold_dwarf:       { vs: 0.012,  headY: 92,  headRx: 7, headRy: 9, headRz: 7 },
+  c2_rc_race_rivervale_lightfoot_halfling: { vs: 0.0105, headY: 80, headRx: 7, headRy: 8, headRz: 7 },
+  c2_rc_race_clockwork_rock_gnome:       { vs: 0.0105, headY: 79,  headRx: 7, headRy: 8, headRz: 7 },
+  c2_rc_race_diplomat_half_elf:          { vs: 0.014,  headY: 107, headRx: 6, headRy: 8, headRz: 6 },
+  c2_rc_race_ironthorn_half_orc:         { vs: 0.016,  headY: 109, headRx: 7, headRy: 8, headRz: 7 },
+  c2_rc_race_dawn_aasimar:               { vs: 0.0145, headY: 108, headRx: 6, headRy: 8, headRz: 6 },
+  c2_rc_race_cinder_tiefling:            { vs: 0.0145, headY: 107, headRx: 6, headRy: 8, headRz: 6 },
+  c2_rc_race_ancient_dragonborn:         { vs: 0.0165, headY: 112, headRx: 7, headRy: 8, headRz: 8, lateral: true },
+  c2_rc_race_frostspine_goliath:         { vs: 0.0175, headY: 115, headRx: 6, headRy: 8, headRz: 6 },
+  c2_rc_race_astral_bladekin:            { vs: 0.0145, headY: 108, headRx: 6, headRy: 8, headRz: 6 },
+  c2_rc_race_sporelight_myconid_kin:     { vs: 0.0145, headY: 101, headRx: 7, headRy: 7, headRz: 7 },
+});
+
+function buildPart2EyeMetadata(id) {
+  const eyeProfile = RACE_EYE_PROFILES[id];
+  const g = PART2_HEAD_EYE_GEOM[id];
+  if (!eyeProfile || !g) return {};
+  const cy = g.headY + Math.round(g.headRy);
+  if (g.lateral) {
+    const eyeY = cy + 1;
+    const eyeSockets = buildRaceEyeSockets({
+      eyeProfile,
+      voxelSize: g.vs,
+      headY: g.headY,
+      leftMin: [-6, eyeY - 1, 5],
+      leftMax: [-4, eyeY + 2, 7],
+      rightMin: [4, eyeY - 1, 5],
+      rightMax: [6, eyeY + 2, 7],
+      facingL: { x: -1, y: 0, z: 0 },
+      facingR: { x: 1, y: 0, z: 0 },
+    });
+    return { eyeProfile, eyeSockets };
+  }
+  const eyeY = cy - 1;
+  const outerMag = Math.min(5, Math.max(3, g.headRx - 2));
+  const eyeSockets = buildRaceEyeSockets({
+    eyeProfile,
+    voxelSize: g.vs,
+    headY: g.headY,
+    leftMin: [-outerMag, eyeY - 1, g.headRz - 2],
+    leftMax: [-2, eyeY + 2, g.headRz],
+    rightMin: [2, eyeY - 1, g.headRz - 2],
+    rightMax: [outerMag, eyeY + 2, g.headRz],
+  });
+  return { eyeProfile, eyeSockets };
+}
+
 export function upgradeRacesClassesPart2Entry(entry) {
   const cfg = RACES_CLASSES_PART2_CONFIGS[entry.id];
   if (!cfg) return entry;
-  return upgrade(entry, cfg.build, cfg.vs, cfg.span);
+  return upgrade(entry, cfg.build, cfg.vs, cfg.span, buildPart2EyeMetadata(entry.id));
 }

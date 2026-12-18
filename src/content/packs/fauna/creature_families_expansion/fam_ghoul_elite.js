@@ -109,7 +109,55 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: 0.7,
+  nightGlow: 0.68,
+  moodTint: 'blight_green',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.08, 0.18, 0.14]),
+      max: Object.freeze([-0.02, 0.24, 0.18]),
+    }),
+    center: Object.freeze([-0.04, 0.21, 0.16]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.02,
+    pupilShape: 'GlowingCore',
+    irisHex: 0x7ef24a,
+    eyelidHex: 0x222620,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.04, 0.18, 0.14]),
+      max: Object.freeze([0.1, 0.24, 0.18]),
+    }),
+    center: Object.freeze([0.06, 0.21, 0.16]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.02,
+    pupilShape: 'GlowingCore',
+    irisHex: 0x7ef24a,
+    eyelidHex: 0x222620,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  attackStyle: 'nimble_stab',
+  intelligenceTier: 'Low',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'forage_scavenge', 'flee_panic']),
   archetype: 'biped',
   idle: 'guard',
   strideHz: 1.56,
@@ -295,10 +343,10 @@ function buildJointLimits() {
     arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-0.72, 0.72], ry: [-0.34, 0.34], rz: [-0.28, 0.28], bend: 0.54 }),
     arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-0.74, 0.26], ry: [-0.18, 0.18], rz: [-0.16, 0.16], bend: 0.5 }),
     leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.58, 0.62], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.48 }),
-    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.18, 0.72], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.48 }),
+    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.72], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.48 }),
     foot_L: jointLimits('foot_L', false, { rx: [-0.38, 0.38], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.34 }),
     leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.58, 0.62], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.48 }),
-    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.18, 0.72], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.48 }),
+    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 0.72], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.48 }),
     foot_R: jointLimits('foot_R', false, { rx: [-0.38, 0.38], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.34 }),
   };
 }
@@ -319,6 +367,7 @@ function buildGhoulEliteRig(id = ASSET_ID, ctx = {}) {
     limits: buildJointLimits(),
     motionFit,
     motionProfile: MOTION_PROFILE,
+  eyeSockets: EYE_SOCKETS,
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
   });
@@ -871,6 +920,7 @@ export const ASSET_ENTRY = Object.freeze({
     nightGlow: 0.65,
     moodTint: 'sickly_jade',
   }),
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier: 'Instinct',
   emergentPrimitives: Object.freeze(['doze', 'sleep', 'flee_panic']),
   creatureMeta: Object.freeze({

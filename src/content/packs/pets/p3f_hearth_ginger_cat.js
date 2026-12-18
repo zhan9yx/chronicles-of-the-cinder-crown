@@ -28,7 +28,58 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: "VerticalSlit",
+  nocturnalDilate: 0.72,
+  nightGlow: 0.55,
+  moodTint: "predator_gold",
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.041, -0.0082, 0.0574]),
+      max: Object.freeze([-0.0082, 0.0328, 0.082]),
+    }),
+    center: Object.freeze([-0.0287, 0.0082, 0.0697]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.0082,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xf0a624,
+    eyelidHex: 0xc9732e,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.0164, -0.0082, 0.0574]),
+      max: Object.freeze([0.0492, 0.0328, 0.082]),
+    }),
+    center: Object.freeze([0.0369, 0.0082, 0.0697]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.0082,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xf0a624,
+    eyelidHex: 0xc9732e,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+export const eyeProfile = EYE_PROFILE;
+
 const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: "Low",
+  attackStyle: "feline_pounce_rake",
+  emergentActions: Object.freeze(["hiss_arch_back", "paw_lick_groom", "sun_bask", "tail_swish", "doze", "sleep", "flee_panic"]),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'canid',
+  bendSign: -1,
+  eyeSockets: EYE_SOCKETS,
+
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 1.95,
@@ -109,13 +160,13 @@ function makeLimits() {
     tail_2: jointLimits('tail_2', false, { rx: [-0.70, 0.70], ry: [-0.68, 0.68], rz: [-0.38, 0.38] }),
     tail_3: jointLimits('tail_3', false, { rx: [-0.70, 0.70], ry: [-0.68, 0.68], rz: [-0.38, 0.38] }),
     leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.90, 0.85], ry: [-0.26, 0.26], rz: [-0.26, 0.26] }),
-    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.38, 0.95], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.95], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
     leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.90, 0.85], ry: [-0.26, 0.26], rz: [-0.26, 0.26] }),
-    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.38, 0.95], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.95], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
     leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.85, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
-    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.85, 0.45], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.85, 0], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
     leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.85, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
-    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.85, 0.45], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.85, 0], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
   };
 }
 
@@ -248,6 +299,63 @@ export function buildVisual(ctx = {}) {
       solve: applyGingerCatMotion,
     },
   );
+  const _origBone = r.bone.bind(r);
+  r.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (boneName !== 'head' || typeof drawFn !== 'function') {
+      return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+    }
+    return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+      drawFn(g);
+      const lx0 = pivot[0] - origin[0];
+      const ly0 = pivot[1] - origin[1];
+      const lz0 = pivot[2] - origin[2];
+      const stampSem = (wx, wy, wz, col, mat) => {
+        const gx = Math.round(wx - lx0);
+        const gy = Math.round(wy - ly0);
+        const gz = Math.round(wz - lz0);
+        if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+          g.set(gx, gy, gz, col, mat);
+        }
+      };
+      const clearSem = (wx, wy, wz) => {
+        const gx = Math.round(wx - lx0);
+        const gy = Math.round(wy - ly0);
+        const gz = Math.round(wz - lz0);
+        if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+          g.clear(gx, gy, gz);
+        }
+      };
+      // Option B recessed eye socket cavity + solid dark backing
+      for (const _es of [-1, 1]) {
+        for (let _oy = 0; _oy <= 1; _oy++) {
+          for (let _oz = 0; _oz <= 1; _oz++) {
+            for (let _ox = 0; _ox <= 1; _ox++) clearSem(_es * (3 + _ox), 30 + _oy, 34 + _oz);
+            stampSem(_es * 2, 30 + _oy, 34 + _oz, 0x111014, 1);
+          }
+          stampSem(_es * 3, 30 + _oy, 33, 0x111014, 1);
+        }
+      }
+        for (const s of [-1, 1]) {
+          const ex = s * 3;
+          for (let ox = 0; ox <= 2; ox++) {
+            for (let oy = 0; oy <= 1; oy++) {
+              for (let oz = 0; oz <= 2; oz++) {
+                const isPupil = ox === 1 && oz === 2;
+                stampSem(ex + s * ox, 30 + oy, 34 + oz, isPupil ? 0x14120e : 0xf0a624, 'eye_cornea');
+              }
+            }
+          }
+          for (let ox = -1; ox <= 2; ox++) {
+            for (let oz = 0; oz <= 2; oz++) {
+              stampSem(ex + s * ox, 32, 34 + oz, 0xc9732e, 'eyelid_skin');
+              stampSem(ex + s * ox, 33, 34 + oz, 0xc9732e, 'eyelid_skin');
+              stampSem(ex + s * ox, 29, 34 + oz, 0xc9732e, 'eyelid_skin');
+            }
+          }
+        }
+    });
+  };
+
 
   const part = sculptor({ bone: r.bone });
 
@@ -375,6 +483,8 @@ export function build(ctx = {}) {
 }
 
 export const ASSET_ENTRY = Object.freeze({
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   id: ASSET_ID,
   packId: PACK_ID,
   name: '暖炉姜橘猫',

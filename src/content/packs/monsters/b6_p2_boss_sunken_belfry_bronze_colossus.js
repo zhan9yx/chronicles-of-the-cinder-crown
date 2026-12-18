@@ -30,8 +30,12 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'GlowingCore', nocturnalDilate: 0.1, nightGlow: 0.85, moodTint: 'arcane_ember' });
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'colossal_boss',
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
   handAction: 'hammer',
   shield: true,
   idle: 'guard',
@@ -45,6 +49,10 @@ export const MOTION_PROFILE = Object.freeze({
   headBob: 0.026,
   jawOpen: 0.48,
   availableActions: AVAILABLE_ACTIONS,
+  intelligenceTier: 'Instinct',
+  attackStyle: 'club_overhead',
+  emergentActions: Object.freeze(['doze', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 export const MOTION_FIT = Object.freeze({
@@ -219,6 +227,20 @@ function buildBronzeColossusRig(id = ASSET_ID, ctx = {}) {
   });
 
   const part = sculptor(kernel);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    kernel.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // 1. PELVIS (heavy cast-bronze armored hip ring + bell-skirt tassets)
   part('pelvis', 'root', [0, 34, -3], [-17, 23, -15], [17, 44, 7], (draw) => {
@@ -289,16 +311,24 @@ function buildBronzeColossusRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. HEAD (oralSculpt resonant bell-visor cavity + monumental cast-bronze belfry bell-helm)
-  part('head', 'neck', [0, 74, 8], [-14, 65, -4], [14, 96, 22], (draw) => {
+  partEye('head', 'neck', [0, 74, 8], [-14, 65, -4], [14, 96, 22], (draw, setMat) => {
     plugNeckHead.draw(draw.loft, PAL.ironDark);
     draw.loft(head, 5, 20, mouth.upper);
     mouth.dentition(draw, true);
 
-    // Glowing amber-gold recessed visor slit
-    fillBox(draw, -6, 74, 15, 6, 76, 19, (x, y, z) => {
-      if (y === 75 && z >= 18 && Math.abs(x) <= 5) return Math.abs(x) <= 2 ? PAL.coreHot : PAL.coreGlow;
-      return PAL.visorRim;
-    });
+    // Glowing amber-gold twin visor eyes (semantic visor rim eyelid + protruding glowing lenses)
+    for (let x = -6; x <= 6; x++) {
+      for (let y = 73; y <= 76; y++) {
+        for (let z = 16; z <= 21; z++) {
+          const isEye = y >= 74 && y <= 75 && z >= 18 && z <= 21 && Math.abs(x) >= 2 && Math.abs(x) <= 5;
+          if (isEye) {
+            setMat(x, y, z, Math.abs(x) === 3 || Math.abs(x) === 4 ? PAL.coreHot : PAL.coreGlow, 'eye_cornea');
+          } else if (z <= 20 && (y === 76 || y === 73 || Math.abs(x) === 6 || Math.abs(x) <= 1)) {
+            setMat(x, y, z, PAL.visorRim, 'eyelid_skin');
+          }
+        }
+      }
+    }
 
     // Monumental Cathedral Bell-Helm Dome (y = 76..94) with flared rim & top suspension ring
     const bellCx = 0;
@@ -328,7 +358,8 @@ function buildBronzeColossusRig(id = ASSET_ID, ctx = {}) {
   part('jaw', 'head', [0, 69, 9], [-9, 63, 7], [9, 72, 21], (draw) => {
     draw.loft(head, 8, 19, mouth.lower);
     mouth.dentition(draw, false);
-    mouth.condyle(draw);
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    draw.rod([[-2.132, 69, 9, 1.75], [2.132, 69, 9, 1.75]], mouth.meta.gum);
   });
 
   // 6. RIGHT GIANT BELL-HAMMER ARM CHAIN: arm_R_upper -> arm_R_lower -> weapon_R
@@ -593,6 +624,40 @@ const BOSS_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyArchetypeBase({
   },
 });
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.144, -0.024, 0.192]),
+      max: Object.freeze([0.024, 0.072, 0.336]),
+    }),
+    center: Object.freeze([-0.072, 0.024, 0.288]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.024,
+    pupilShape: 'GlowingCore',
+    irisHex: 0xffc852,
+    eyelidHex: 0x4c402c,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.024, -0.024, 0.192]),
+      max: Object.freeze([0.168, 0.072, 0.336]),
+    }),
+    center: Object.freeze([0.096, 0.024, 0.288]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.024,
+    pupilShape: 'GlowingCore',
+    irisHex: 0xffc852,
+    eyelidHex: 0x4c402c,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
   itemId: ASSET_ID,
@@ -625,6 +690,7 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'sunken_belfry_bronze_colossus',
   }),
+  eyeProfile: EYE_PROFILE,
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,
@@ -632,6 +698,7 @@ export const ASSET_ENTRY = Object.freeze({
   buildVisual,
   createInstance,
   build,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

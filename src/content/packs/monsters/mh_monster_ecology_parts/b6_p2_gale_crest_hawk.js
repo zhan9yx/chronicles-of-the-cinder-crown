@@ -15,7 +15,7 @@
  *   overlapping covert layers and slotted storm-slate/cyan primary pinions.
  * - Muscular feathered thighs, golden-scaled tarsi, and 4-toed obsidian raptor talons grounded
  *   strictly flush at `y = 0` on both LOD0 and LOD1, paired with `JointConstraints` and
- *   `motionFit` (`preset: 'humanoid'`).
+ *   `motionFit` (`preset: 'avian'`).
  */
 
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
@@ -61,6 +61,42 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.3, nightGlow: 0.15, moodTint: 'natural_amber' });
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.11, 0, 0.022]),
+      max: Object.freeze([-0.066, 0.11, 0.132]),
+    }),
+    center: Object.freeze([-0.088, 0.055, 0.077]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.022,
+    pupilShape: 'Round',
+    irisHex: 0xf0b828,
+    eyelidHex: 0x383c42,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.088, 0, 0.022]),
+      max: Object.freeze([0.132, 0.11, 0.132]),
+    }),
+    center: Object.freeze([0.11, 0.055, 0.077]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.022,
+    pupilShape: 'Round',
+    irisHex: 0xf0b828,
+    eyelidHex: 0x383c42,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'guard',
@@ -77,6 +113,13 @@ export const MOTION_PROFILE = Object.freeze({
   strike: 0.14,
   recovery: 0.34,
   availableActions: AVAILABLE_ACTIONS,
+  intelligenceTier: 'Low',
+  attackStyle: 'raptor_talon_dive',
+  emergentActions: Object.freeze(['preen', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'spread',
+  eyeProfile: EYE_PROFILE,
 });
 
 const HAWK_JOINT_LIMITS = Object.freeze({
@@ -98,7 +141,7 @@ const HAWK_JOINT_LIMITS = Object.freeze({
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -329,6 +372,20 @@ export function buildGaleCrestHawkRig(assetId = ASSET_ID, ctx = {}) {
   });
 
   const part = sculptor(kernel);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    kernel.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // 1. Pelvis (posterior torso & rump)
   part('pelvis', 'root', [0, 24, -6], [-12, 14, -22], [12, 34, 0], (draw) => {
@@ -377,7 +434,7 @@ export function buildGaleCrestHawkRig(assetId = ASSET_ID, ctx = {}) {
   });
 
   // 4. Head (raptor cranium, overhanging iron brow, amber eyes, hooked golden beak & cyan-gold gale crest)
-  part('head', 'neck_0', [0, 46, 20], [-11, 40, 4], [11, 62, 36], (draw) => {
+  partEye('head', 'neck_0', [0, 46, 20], [-11, 40, 4], [11, 62, 36], (draw, setMat) => {
     plugHeadNeck.draw(draw.loft, evalColor(PAL.plumeAzure, 0, 46, 19));
     draw.loft(head, 16, 33, (x, y, z, ny, nx, depth) => {
       // Recessed orbital eye sockets
@@ -405,9 +462,20 @@ export function buildGaleCrestHawkRig(assetId = ASSET_ID, ctx = {}) {
     // Fierce overhanging supraorbital brow ridges & piercing amber-gold raptor eyes
     for (const s of [-1, 1]) {
       fillCapsule(draw, [s * 4.0, 50.0, 25.0], [s * 5.2, 50.6, 20.4], 1.2, 1.1, PAL.browIron, 10);
-      fillEllipsoid(draw, s * 4.6, 48.2, 23.0, 1.15, 1.3, 1.45, PAL.eyeAmber);
-      draw.point(s * 5, 48, 23, PAL.eyePupil);
-      draw.point(s * 5, 49, 24, PAL.eyeGlint);
+      for (let x = Math.min(s * 4, s * 5); x <= Math.max(s * 4, s * 5); x++) {
+        for (let y = 46; y <= 50; y++) {
+          for (let z = 21; z <= 25; z++) {
+            const isCore = y >= 47 && y <= 49 && z >= 22 && z <= 24;
+            if (isCore) {
+              const col = (Math.abs(x) === 5 && y === 49 && z === 24) ? PAL.eyeGlint
+                : (Math.abs(x) === 5 && y === 48 && z === 23 ? PAL.eyePupil : PAL.eyeAmber);
+              setMat(x, y, z, col, 'eye_cornea');
+            } else if (y === 50 || y === 46 || z === 21 || z === 25) {
+              setMat(x, y, z, PAL.browIron, 'eyelid_skin');
+            }
+          }
+        }
+      }
     }
 
     // Flowing cyan-gold gale head crest (central razor plume + twin sweeping lateral plumes)
@@ -456,7 +524,8 @@ export function buildGaleCrestHawkRig(assetId = ASSET_ID, ctx = {}) {
   // 5. Jaw (articulated lower raptor mandible via oralSculpt)
   part('jaw', 'head', hinge, [-5, 41, 21], [5, 47, 33], (draw) => {
     draw.loft(head, 22, 32, mouth.lower);
-    mouth.condyle(draw);
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    draw.rod([[-1.207, 45, 24, 1.25], [1.207, 45, 24, 1.25]], mouth.meta.gum);
   });
 
   // 6. Forked Long Tail Plumes (tail_0 -> tail_1)
@@ -791,6 +860,8 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'gale_crest_hawk',
   }),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,

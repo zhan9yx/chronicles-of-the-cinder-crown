@@ -14,7 +14,7 @@
  *   fin-crested swimming tail (`tail_0..tail_3`) with seamless `loftSocketPlug`
  *   overlaps, plus four sturdy amphibious limbs ending in broad webbed clawed paws
  *   (`paw_{FL,FR,BL,BR}`) grounded flush at `y = 0`.
- * - Calibrated `JointConstraints`, `motionFit` (`preset: 'plantigrade'`), dual LOD
+ * - Calibrated `JointConstraints`, `motionFit` (`preset: 'heavy'`), dual LOD
  *   (`LOD0` / `LOD1`), and full terrestrial + aquatic animations (`idle`, `walk`, `run`,
  *   `swim`, `dive`, `surface`, `prowl`, `roar`, `attack`, `special`).
  */
@@ -57,9 +57,45 @@ export const availableActions = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.3, nightGlow: 0.15, moodTint: 'natural_amber' });
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.112, 0.028, 0.112]),
+      max: Object.freeze([-0.056, 0.14, 0.224]),
+    }),
+    center: Object.freeze([-0.084, 0.084, 0.168]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.028,
+    pupilShape: 'Round',
+    irisHex: 0xf0ad29,
+    eyelidHex: 0x36a37c,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.084, 0.028, 0.112]),
+      max: Object.freeze([0.14, 0.14, 0.224]),
+    }),
+    center: Object.freeze([0.112, 0.084, 0.168]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.028,
+    pupilShape: 'Round',
+    irisHex: 0xf0ad29,
+    eyelidHex: 0x36a37c,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
-  idle: 'prowl',
+  idle: 'guard',
   strideHz: 1.45,
   tailLag: 0.78,
   sway: 0.10,
@@ -69,6 +105,12 @@ export const motionProfile = Object.freeze({
   curiosity: 0.18,
   jawOpen: 0.56,
   availableActions,
+  intelligenceTier: 'Low',
+  attackStyle: 'tail_whip',
+  emergentActions: Object.freeze(['sun_bask', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'heavy',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
 });
 
 const UP_VEC = Object.freeze([0, 1, 0]);
@@ -77,7 +119,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 // Broad webbed amphibious paws have ankle/wrist pivots at y = 4 voxels; soles sit flush at y = 0.
 export const motionFit = Object.freeze({
   version: 1,
-  preset: 'plantigrade',
+  preset: 'heavy',
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
@@ -112,6 +154,10 @@ export const motionFit = Object.freeze({
 });
 
 const WATERBEAST_JOINT_LIMITS = Object.freeze({
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-1.1, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-1.1, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 1.25], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 1.25], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
   head: jointLimits('head', false, { rx: [-0.26, 0.26], ry: [-0.34, 0.34], rz: [-0.16, 0.16], bend: 0.32 }),
   jaw: jointLimits('jaw', false, { rx: [0, 0.58], ry: [0, 0], rz: [0, 0] }),
   spine_1: jointLimits('spine_1', false, { rx: [-0.18, 0.18], ry: [-0.28, 0.28], rz: [-0.14, 0.14], bend: 0.30 }),
@@ -278,6 +324,20 @@ export function buildVisual(ctx = {}) {
   });
 
   const part = sculptor(model);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    model.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // 1. SPINE_0 (posterior hip/pelvis trunk, parented to root, z = -14..-4)
   part('spine_0', 'root', [0, 14, -9], [-9, 6, -16], [9, 23, -2], (draw) => {
@@ -326,7 +386,7 @@ export function buildVisual(ctx = {}) {
   });
 
   // 5. HEAD (long crocodilian-leviathan fanged head, golden-slit eyes, armored jade brow)
-  part('head', 'spine_3', [0, 16, 26], [-7, 10, 20], [7, 24, 44], (draw) => {
+  partEye('head', 'spine_3', [0, 16, 26], [-7, 10, 20], [7, 24, 44], (draw, setMat) => {
     plugHead.draw(draw.loft, PALETTE.jadeDeep);
     draw.loft(beastProfile, 26, 42, mouth.upper);
     mouth.dentition(draw, true);
@@ -341,9 +401,19 @@ export function buildVisual(ctx = {}) {
         ],
         PALETTE.jadeBright,
       );
-      draw.point(s * 4, 18, 31, PALETTE.eyeAmber);
-      draw.point(s * 4, 18, 32, PALETTE.eyeSlit);
-      draw.point(s * 4, 19, 31, PALETTE.eyeAmber);
+      for (let x = Math.min(s * 3, s * 4); x <= Math.max(s * 3, s * 4); x++) {
+        for (let y = 17; y <= 20; y++) {
+          for (let z = 30; z <= 33; z++) {
+            const isCore = y >= 18 && y <= 19 && z >= 31 && z <= 32;
+            if (isCore) {
+              const col = (y === 18 && z === 32) ? PALETTE.eyeSlit : PALETTE.eyeAmber;
+              setMat(x, y, z, col, 'eye_cornea');
+            } else if (y === 20 || y === 17 || z === 30 || z === 33) {
+              setMat(x, y, z, PALETTE.jadeBright, 'eyelid_skin');
+            }
+          }
+        }
+      }
 
       // Conical ivory upper fangs protruding down along crocodilian snout
       for (let z = 32; z <= 40; z += 2) {
@@ -358,7 +428,8 @@ export function buildVisual(ctx = {}) {
 
   // 6. JAW (articulated crocodilian lower jaw with ivory fangs via oralSculpt)
   part('jaw', 'head', hinge, [-5, 10, 27], [5, 17, 43], (draw) => {
-    mouth.condyle({ rod: draw.rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    draw.rod([[-1.483, 15, 29, 1.75], [1.483, 15, 29, 1.75]], mouth.meta.gum);
     draw.loft(beastProfile, 29, 41, mouth.lower);
     mouth.dentition(draw, false);
 
@@ -495,6 +566,23 @@ export function buildVisual(ctx = {}) {
   }
 
   const handle = model.complete();
+  const baseAnimate = handle.animate.bind(handle);
+  handle.animate = (timeSec, action = 'idle', params) => {
+    const res = baseAnimate(timeSec, action, params);
+    if (action === 'idle') {
+      const sp0 = handle.joints.spine_0;
+      if (sp0?.position && sp0?.pivotLocal) {
+        sp0.position.y = sp0.pivotLocal.y;
+      }
+      for (const side of ['FL', 'FR', 'BL', 'BR']) {
+        const up = handle.joints[`leg_${side}_upper`];
+        const lo = handle.joints[`leg_${side}_lower`];
+        if (up?.rotation) { up.rotation.x = 0; up.rotation.z = 0; }
+        if (lo?.rotation) { lo.rotation.x = 0; lo.rotation.z = 0; }
+      }
+    }
+    return res;
+  };
   handle.availableActions = availableActions;
   handle.groundOffsetY = 0;
 
@@ -599,6 +687,8 @@ export const ASSET_ENTRY = Object.freeze({
   pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
   bounds: DEFAULT_BOUNDS,
   colliders: Object.freeze([DEFAULT_COLLIDER]),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile,
   motionFit,
   availableActions,

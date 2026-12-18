@@ -61,8 +61,12 @@ const PARASITE_TONGUE = 0x48d9f2;
  * 2. Motion Profile, Humanoid Contact Fit & Action Contracts
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'GlowingCore', nocturnalDilate: 0.1, nightGlow: 0.85, moodTint: 'arcane_ember' });
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
   handAction: 'sword',
   shield: true,
   idle: 'guard',
@@ -78,6 +82,10 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.42,
   strike: 0.19,
   recovery: 0.48,
+  intelligenceTier: 'Instinct',
+  attackStyle: 'shield_bash',
+  emergentActions: Object.freeze(['bone_rattle_idle', 'doze', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -289,6 +297,20 @@ export function build(ctx = {}) {
   });
 
   const add = sculptor(builder);
+  const addEye = (name, parent, pivot, lo, hi, fn) =>
+    builder.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // 1. Pelvis & Gothic Fauld / Tasset Skirt
   add('pelvis', 'root', [0, 48, 0], [-16, 36, -12], [16, 56, 12], ({ point, loft }) => {
@@ -384,7 +406,7 @@ export function build(ctx = {}) {
   });
 
   // 4. Head: Lofted Visored Gothic Greathelm with Oral Parasitic Soul-Core Cavity
-  add('head', 'neck', [0, 90, 0], [-12, 86, -12], [12, 114, 15], ({ point, rod, loft }) => {
+  addEye('head', 'neck', [0, 90, 0], [-12, 86, -12], [12, 114, 15], ({ point, rod, loft }, setMat) => {
     // Neck seating plug inside helm base
     rod(
       [
@@ -395,6 +417,20 @@ export function build(ctx = {}) {
     );
     loft(HELM_PROFILE, -11, 14, mouth.upper);
     mouth.dentition({ point }, true);
+
+    // Glowing parasitic ocular visor slit across brow (semantic visor rim eyelid + exposed glowing core)
+    for (let x = -6; x <= 6; x++) {
+      for (let y = 99; y <= 103; y++) {
+        for (let z = 9; z <= 13; z++) {
+          const isCore = Math.abs(x) >= 2 && Math.abs(x) <= 5 && y >= 100 && y <= 101 && z >= 10 && z <= 12;
+          if (isCore) {
+            setMat(x, y, z, Math.abs(x) <= 3 ? PARASITE_CORE : PARASITE_GLOW, 'eye_cornea');
+          } else if (y >= 102 || y === 99 || Math.abs(x) === 6) {
+            setMat(x, y, z, PLATE_DARK, 'eyelid_skin');
+          }
+        }
+      }
+    }
 
     // Fluted Gothic helmet comb crest crowning the skull (y = 106..113)
     for (let z = -8; z <= 8; z += 1) {
@@ -412,7 +448,8 @@ export function build(ctx = {}) {
 
   // 5. Jaw: Articulated Lower Visor / Bevor Hinge revealing Parasitic Core on Roar
   add('jaw', 'head', [0, 93, 2], [-10, 86, -4], [10, 98, 15], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    rod([[-2.276, 93, 2, 3], [2.276, 93, 2, 3]], mouth.meta.gum);
     loft(HELM_PROFILE, -2, 14, mouth.lower);
     mouth.dentition({ point }, false);
   });
@@ -778,6 +815,40 @@ export function createInstance() {
   });
 }
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.096, 0.144, 0.144]),
+      max: Object.freeze([0.016, 0.224, 0.224]),
+    }),
+    center: Object.freeze([-0.048, 0.176, 0.184]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.016,
+    pupilShape: 'GlowingCore',
+    irisHex: 0x72d6ff,
+    eyelidHex: 0x48505a,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.016, 0.144, 0.144]),
+      max: Object.freeze([0.112, 0.224, 0.224]),
+    }),
+    center: Object.freeze([0.064, 0.176, 0.184]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.016,
+    pupilShape: 'GlowingCore',
+    irisHex: 0x72d6ff,
+    eyelidHex: 0x48505a,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   id: ASSET_ID,
@@ -807,11 +878,13 @@ export const ASSET_ENTRY = Object.freeze({
   budget: BUDGET,
   iconRecipe: ICON_RECIPE,
   creatureMeta: CREATURE_META,
+  eyeProfile: EYE_PROFILE,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   createInstance,
   buildVisual,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

@@ -57,7 +57,55 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.05, 0, 0.05]),
+      max: Object.freeze([-0.02, 0.06, 0.1]),
+    }),
+    center: Object.freeze([-0.035, 0.025, 0.075]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.01,
+    pupilShape: 'Round',
+    irisHex: 0x241e1c,
+    eyelidHex: 0x1c1a1e,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.03, 0, 0.05]),
+      max: Object.freeze([0.06, 0.06, 0.1]),
+    }),
+    center: Object.freeze([0.045, 0.025, 0.075]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.01,
+    pupilShape: 'Round',
+    irisHex: 0x241e1c,
+    eyelidHex: 0x1c1a1e,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: 'Low',
+  attackStyle: 'nimble_stab',
+  emergentActions: Object.freeze(['paw_lick_groom', 'dust_bathe', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  anatomicalPreset: 'plantigrade',
+  bendSign: -1,
   archetype: 'quadruped',
   strideHz: 1.9,
   sway: 0.062,
@@ -145,16 +193,16 @@ export const JOINT_LIMITS = Object.freeze({
   tail_0: jointLimits('tail_0', false, { rx: [-0.38, 0.38], ry: [-0.48, 0.48], rz: [-0.28, 0.28] }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.4, 0.4], ry: [-0.52, 0.52], rz: [-0.3, 0.3] }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.72, 0.68], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.85, 0.42], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.85, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   leg_FL_paw: jointLimits('leg_FL_paw', false, { rx: [-0.52, 0.52], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.72, 0.68], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.85, 0.42], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.85, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   leg_FR_paw: jointLimits('leg_FR_paw', false, { rx: [-0.52, 0.52], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.68, 0.72], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.42, 0.88], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.42, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   leg_BL_paw: jointLimits('leg_BL_paw', false, { rx: [-0.52, 0.52], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.68, 0.72], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.42, 0.88], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.42, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   leg_BR_paw: jointLimits('leg_BR_paw', false, { rx: [-0.52, 0.52], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
 });
 
@@ -236,7 +284,8 @@ function createMaterialPart(rigHandle) {
           }
         }
       };
-      draw({ point, rod, loft });
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      draw({ point, clear, rod, loft });
     });
   };
 }
@@ -279,7 +328,38 @@ export function buildVisual(ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(rigHandle);
+
+function sculptorWithEyeMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, draw) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      draw({ point, clear, rod, loft });
+    });
+  };
+}
+
+  const part = sculptorWithEyeMat(rigHandle);
   const partMat = createMaterialPart(rigHandle);
 
   const plugTorso = loftSocketPlug(BADGER_PROFILE, -6, -1, 0.28, 2);
@@ -323,7 +403,7 @@ export function buildVisual(ctx = {}) {
   });
 
   // 4. HEAD: Wedge-shaped badger skull with bold black-and-white facial stripes & dark snout
-  part('head', 'neck_0', [0, 14, 18], [-8, 9, 15], [8, 22, 33], ({ point, loft }) => {
+  part('head', 'neck_0', [0, 14, 18], [-8, 9, 15], [8, 22, 33], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeBadgerFace(x, y, z, 0));
     loft(BADGER_PROFILE, 18, 31, (x, y, z, v, u, depth) => {
       if (z >= 23) {
@@ -338,12 +418,34 @@ export function buildVisual(ctx = {}) {
 
     mouth.dentition({ point }, true);
 
-    // Glossy dark badger eyes set inside the black eye masks
+    // Option B in-place eye socket: clear old pocket & carve 1-voxel dark backing
+    for (const _es of [-1, 1]) {
+      for (let _ox = 0; _ox <= 1; _ox++) {
+        for (let _oy = 0; _oy <= 1; _oy++) {
+          for (let _oz = 0; _oz <= 1; _oz++) {
+            if (typeof clear === 'function') clear(_es * (4 + _ox), 16 + _oy, 25 + _oz);
+          }
+        }
+      }
+      for (let _oy = 0; _oy <= 1; _oy++) {
+        for (let _oz = -1; _oz <= 1; _oz++) {
+          point(_es * (4 - 1), 16 + _oy, 25 + _oz, 0x0e0f12, 1);
+        }
+      }
+    }
+    // Glossy dark badger eyes ('eye_cornea') framed by black mask lids ('eyelid_skin')
     for (const s of [-1, 1]) {
+      for (let z = 23; z <= 27; z++) {
+        for (let dx = 3; dx <= 5; dx++) {
+          point(s * dx, 18, z, PAL.stripeBlack, 'eyelid_skin');
+          point(s * dx, 19, z, PAL.stripeBlack, 'eyelid_skin');
+          point(s * dx, 14, z, PAL.stripeBlack, 'eyelid_skin');
+        }
+      }
       fillBox(point, s * 4 - 1, 15, 24, s * 4 + 1, 17, 26, (x, y, z) => {
         if (y === 17 && z === 26 && x === s * 4) return PAL.eyeGlint;
         return PAL.eyeDark;
-      });
+      }, 'eye_cornea');
     }
   });
 
@@ -489,6 +591,8 @@ export const ASSET_ENTRY = Object.freeze({
   tags: Object.freeze(['pet', 'companion', 'mine_badger', 'mustelid', 'copperanvil']),
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   buildVisual,
   createInstance,

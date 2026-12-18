@@ -106,8 +106,12 @@ function shadeLimbScale(x, y, z) {
   return PAL.scaleAbyss;
 }
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.72, nightGlow: 0.55, moodTint: 'predator_gold' });
+
 export const HYDRA_MOTION_PROFILE = Object.freeze({
   archetype: 'colossal_boss',
+  anatomicalPreset: 'heavy',
+  bendSign: -1,
   idle: 'guard',
   strideHz: 1.24,
   sway: 0.048,
@@ -121,6 +125,10 @@ export const HYDRA_MOTION_PROFILE = Object.freeze({
   windup: 0.44,
   strike: 0.17,
   recovery: 0.5,
+  intelligenceTier: 'Low',
+  attackStyle: 'tail_whip',
+  emergentActions: Object.freeze(['sun_bask', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 // 19 valid CreatureActions.js action keys (>= 16 required)
@@ -244,9 +252,29 @@ export function buildVisual(ctx = {}) {
     motionFit: ctx.motionFit ?? HYDRA_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? HYDRA_MOTION_PROFILE,
     availableActions: ctx.availableActions ?? HYDRA_AVAILABLE_ACTIONS,
+    limits: {
+      leg_FL_lower: { rx: [-1.4, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
+      leg_FR_lower: { rx: [-1.4, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
+      leg_BL_lower: { rx: [-1.25, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
+      leg_BR_lower: { rx: [-1.25, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
+    },
   });
 
   const part = sculptor(rigHandle);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    rigHandle.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // 1. AXIAL SPINE & 4-SEGMENT WHIP TAIL: pelvis -> torso -> neck_0 -> neck_1 + tail_0..3
   const axialChain = [
@@ -326,13 +354,13 @@ export function buildVisual(ctx = {}) {
 
   // 2. HEAD: Central matriarch hydra skull with vaulted oral cavity (`oralSculpt.upper`), horn crown & glowing eyes
   const headPlug = loftSocketPlug(HYDRA_SECTIONS, 48, -1, 0.46, 2);
-  part(
+  partEye(
     'head',
     'neck_1',
     [0, 66, 48],
     [evenLo(-16), evenLo(52), evenLo(Math.min(44, headPlug.from))],
     [16, 92, 74],
-    ({ point, loft, rod }) => {
+    ({ point, loft, rod }, setMat) => {
       headPlug.draw(loft, PAL.underCore);
       // Solid cranial throat housing behind jaw hinge
       fillEllipsoid(point, 0, 64, 50, 8.2, 6.2, 5.4, PAL.throat);
@@ -357,10 +385,20 @@ export function buildVisual(ctx = {}) {
           ],
           (x, y) => (y >= 84 ? PAL.karstLight : PAL.karstMid)
         );
-        // Glowing abyssal aqua eyes
-        fillEllipsoid(point, s * 7, 70, 57, 1.8, 1.6, 1.8, PAL.eyeRim);
-        point(s * 8, 70, 58, PAL.eyeGlow);
-        point(s * 8, 71, 58, PAL.eyeCore);
+        // Glowing abyssal aqua eyes (semantic eyelid + cornea)
+        for (let x = Math.min(s * 6, s * 9); x <= Math.max(s * 6, s * 9); x++) {
+          for (let y = 68; y <= 73; y++) {
+            for (let z = 55; z <= 60; z++) {
+              const isCore = Math.abs(x) >= 7 && y >= 69 && y <= 71 && z >= 57 && z <= 59;
+              if (isCore) {
+                const col = (Math.abs(x) >= 8 && y === 71 && z === 58) ? PAL.eyeCore : PAL.eyeGlow;
+                setMat(x, y, z, col, 'eye_cornea');
+              } else if (y >= 72 || y === 68 || z === 55 || z === 60) {
+                setMat(x, y, z, PAL.eyeRim, 'eyelid_skin');
+              }
+            }
+          }
+        }
       }
       // Central dorsal crown fin
       for (let z = 48; z <= 64; z += 2) {
@@ -380,7 +418,8 @@ export function buildVisual(ctx = {}) {
     [evenLo(-12), evenLo(54), evenLo(48)],
     [12, 70, 72],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
+      // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+      rod([[-4.046, 64, 52, 4], [4.046, 64, 52, 4]], mouth.meta.gum);
       loft(HYDRA_SECTIONS, jawHinge[2], 70, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -567,7 +606,9 @@ export function createInstance() {
     buildRigFn() {
       return buildVisual({
         lodLevel: 0,
-        motionProfile: HYDRA_MOTION_PROFILE,
+        eyeProfile: EYE_PROFILE,
+  motionProfile: HYDRA_MOTION_PROFILE,
+  motionFit: HYDRA_MOTION_FIT,
         availableActions: HYDRA_AVAILABLE_ACTIONS,
       });
     },
@@ -580,6 +621,40 @@ export function createInstance() {
   inst.sizeTier = 'huge';
   return inst;
 }
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.225, 0.05, 0.175]),
+      max: Object.freeze([-0.125, 0.2, 0.325]),
+    }),
+    center: Object.freeze([-0.1875, 0.1125, 0.2625]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.025,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0x62f098,
+    eyelidHex: 0x243c32,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.15, 0.05, 0.175]),
+      max: Object.freeze([0.25, 0.2, 0.325]),
+    }),
+    center: Object.freeze([0.2125, 0.1125, 0.2625]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.025,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0x62f098,
+    eyelidHex: 0x243c32,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
 
 export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
@@ -608,8 +683,11 @@ export const ASSET_ENTRY = Object.freeze({
     }
     return handle;
   },
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 
 export default ASSET_ENTRY;
+
+export const MOTION_FIT = HYDRA_MOTION_FIT;

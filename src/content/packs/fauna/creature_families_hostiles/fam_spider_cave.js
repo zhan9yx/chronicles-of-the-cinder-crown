@@ -174,6 +174,12 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.34,
   strike: 0.16,
   recovery: 0.42,
+  anatomicalPreset: 'plantigrade',
+  bendSign: -1,
+  attackStyle: 'spider_fang_stab',
+  intelligenceTier: 'Instinct',
+  emergentActions: Object.freeze(['groom', 'flee_panic']),
+  eyeProfile: Object.freeze({ pupilShape: 'Round', nocturnalDilate: true, nightGlow: 0.62, moodTint: 'obsidian_red' }),
 });
 
 export const CREATURE_FAMILY = Object.freeze({
@@ -428,6 +434,14 @@ export function buildCaveSpiderRig(id = 'cfam_spider_cave_weaver', ctx = {}) {
       head: { rx: [-0.22, 0.24], ry: [-0.26, 0.26], rz: [-0.16, 0.16], bend: 0.28 },
       tail_0: { rx: [-0.22, 0.24], ry: [-0.26, 0.26], rz: [-0.16, 0.16], bend: 0.28 },
       jaw: { rx: [0, 0.56], ry: [0, 0], rz: [0, 0] },
+      leg_L_1_lower: { rx: [-1.1, 0], ry: [-0.25, 0.25], rz: [-0.25, 0.25] },
+      leg_R_1_lower: { rx: [-1.1, 0], ry: [-0.25, 0.25], rz: [-0.25, 0.25] },
+      leg_L_2_lower: { rx: [-1.1, 0], ry: [-0.25, 0.25], rz: [-0.25, 0.25] },
+      leg_R_2_lower: { rx: [-1.1, 0], ry: [-0.25, 0.25], rz: [-0.25, 0.25] },
+      leg_L_3_lower: { rx: [-1.1, 0], ry: [-0.25, 0.25], rz: [-0.25, 0.25] },
+      leg_R_3_lower: { rx: [-1.1, 0], ry: [-0.25, 0.25], rz: [-0.25, 0.25] },
+      leg_L_4_lower: { rx: [-1.1, 0], ry: [-0.25, 0.25], rz: [-0.25, 0.25] },
+      leg_R_4_lower: { rx: [-1.1, 0], ry: [-0.25, 0.25], rz: [-0.25, 0.25] },
     },
   });
 
@@ -745,8 +759,8 @@ export function buildCaveSpiderRig(id = 'cfam_spider_cave_weaver', ctx = {}) {
         const iz = Math.round(ez);
         if (large) {
           wg.box(ix - 1, iy - 1, iz - 1, ix + 1, iy + 1, iz, pal.eyeRim, 'eyelid_skin');
-          wg.set(ix, iy, iz + 1, pal.eyeGloss, 'eye_cornea');
-          wg.set(ix + (ex < 0 ? 1 : -1), iy, iz + 1, pal.eyeGloss, 'eye_cornea');
+          const cx0 = ex < 0 ? ix : ix - 1;
+          wg.box(cx0, iy, iz, cx0 + 1, iy + 1, iz + 1, pal.eyeGloss, 'eye_cornea');
           wg.set(ix, iy + 1, iz + 1, pal.eyeGlint, 'eye_cornea');
         } else {
           wg.set(ix, iy, iz, pal.eyeRim, 'eyelid_skin');
@@ -955,6 +969,46 @@ const SOCKETS = Object.freeze([
   }),
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: 0.62,
+  moodTint: 'obsidian_red',
+});
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.075, 0.03, 0.09]),
+      max: Object.freeze([0, 0.09, 0.165]),
+    }),
+    center: Object.freeze([-0.0375, 0.06, 0.135]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.015,
+    pupilShape: 'Round',
+    irisHex: 0x1e1820,
+    eyelidHex: 0x3a323e,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.015, 0.03, 0.09]),
+      max: Object.freeze([0.09, 0.09, 0.165]),
+    }),
+    center: Object.freeze([0.0525, 0.06, 0.135]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.015,
+    pupilShape: 'Round',
+    irisHex: 0x1e1820,
+    eyelidHex: 0x3a323e,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   id: 'cfam_spider_cave_weaver',
@@ -1087,6 +1141,7 @@ export const ASSET_ENTRY = Object.freeze({
     }
     return handle;
   },
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

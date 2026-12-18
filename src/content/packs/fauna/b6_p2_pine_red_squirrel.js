@@ -28,6 +28,100 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+function createEyeSculptor(r) {
+  let eyeG = null;
+  let eyeLo = null;
+  const origBone = r.bone.bind(r);
+  const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
+    if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
+    return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+      const prevG = eyeG;
+      const prevLo = eyeLo;
+      if (name === 'head' || name === 'eye_L' || name === 'eye_R') {
+        eyeG = g;
+        eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
+      }
+      fn(g);
+      eyeG = prevG;
+      eyeLo = prevLo;
+    });
+  };
+  const part = sculptor({ bone });
+  const eyeSet = (x, y, z, color, mat) => {
+    if (!eyeG || !eyeLo) return;
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    const lx = xi - eyeLo[0];
+    const ly = yi - eyeLo[1];
+    const lz = zi - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      const c = typeof color === 'function' ? color(xi, yi, zi) : color;
+      if (c != null) {
+        eyeG.clear(lx, ly, lz);
+        eyeG.set(lx, ly, lz, 0x161414, 1);
+        eyeG.set(lx, ly, lz, c, mat);
+      }
+    }
+  };
+  const eyeBox = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+    const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+    for (let z = za; z <= zb; z++) {
+      for (let y = ya; y <= yb; y++) {
+        for (let x = xa; x <= xb; x++) {
+          const c = typeof colorOrFn === 'function' ? colorOrFn(x, y, z) : colorOrFn;
+          if (c != null) eyeSet(x, y, z, c, mat);
+        }
+      }
+    }
+  };
+  return { part, eyeSet, eyeBox };
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.03, 0, 0.012]),
+      max: Object.freeze([-0.018, 0.03, 0.036]),
+    }),
+    center: Object.freeze([-0.024, 0.012, 0.024]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.006,
+    pupilShape: 'Round',
+    irisHex: 0x261a14,
+    eyelidHex: 0x9b4b24,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.024, 0, 0.012]),
+      max: Object.freeze([0.036, 0.03, 0.036]),
+    }),
+    center: Object.freeze([0.03, 0.012, 0.024]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.006,
+    pupilShape: 'Round',
+    irisHex: 0x261a14,
+    eyelidHex: 0x9b4b24,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   hearing: 'hound',
@@ -41,6 +135,13 @@ export const MOTION_PROFILE = Object.freeze({
   earTwitch: 0.36,
   jawOpen: 0.3,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'canid',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Low',
+  attackStyle: 'nimble_stab',
+  emergentActions: Object.freeze(['paw_lick_groom', 'dust_bathe', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
 });
 
 const SQUIRREL_JOINT_LIMITS = Object.freeze({
@@ -52,6 +153,10 @@ const SQUIRREL_JOINT_LIMITS = Object.freeze({
   tail_1: jointLimits('tail_1', false, { rx: [-0.42, 0.42], ry: [-0.36, 0.36], rz: [-0.24, 0.24], bend: 0.45 }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.46, 0.46], ry: [-0.4, 0.4], rz: [-0.28, 0.28], bend: 0.48 }),
   tail_3: jointLimits('tail_3', false, { rx: [-0.5, 0.5], ry: [-0.44, 0.44], rz: [-0.3, 0.3], bend: 0.52 }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 1.35], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 1.35], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 1.35], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 1.35], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
 });
 
 export const MOTION_FIT = Object.freeze({
@@ -243,7 +348,7 @@ function buildPineRedSquirrelRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(kernel);
+  const { part, eyeBox } = createEyeSculptor(kernel);
 
   // 1. TORSO (cinnamon-russet back + cream-white chest & belly)
   part('torso', 'root', [0, 14, 0], [-9, 8, -18], [9, 26, 13], (draw) => {
@@ -265,13 +370,13 @@ function buildPineRedSquirrelRig(id = ASSET_ID, ctx = {}) {
     // Cute dark-pink nose button
     fillBox(draw, -1, 22, 24, 1, 23, 26, PAL.noseDark);
 
-    // Glossy round jet-black eyes framed by pale cream eye-ring
-    for (const side of [-1, 1]) {
-      fillBox(draw, side * 5 - 1, 23, 17, side * 5 + 1, 26, 20, (x, y, z) => {
-        if (y === 25 && z === 19) return PAL.eyeGlint;
-        if (y >= 24 && y <= 25 && z >= 18 && z <= 19) return PAL.eyeBlack;
-        return PAL.eyeRing;
-      });
+    // Glossy round jet-black eyes (`eye_cornea`) framed by pale cream eye-ring (`eyelid_skin`)
+    for (const s of [-1, 1]) {
+      eyeBox(s * 4, 26, 17, s * 5, 27, 20, PAL.eyeRing, 'eyelid_skin');
+      eyeBox(s * 4, 23, 17, s * 5, 23, 20, PAL.eyeRing, 'eyelid_skin');
+      eyeBox(s * 4, 24, 18, s * 5, 25, 19, (x, y, z) => (
+        y === 25 && z === 19 ? PAL.eyeGlint : PAL.eyeBlack
+      ), 'eye_cornea');
     }
   });
 
@@ -279,7 +384,6 @@ function buildPineRedSquirrelRig(id = ASSET_ID, ctx = {}) {
   part('jaw', 'head', [0, 20, 17], [-5, 17, 16], [5, 23, 25], (draw) => {
     draw.loft(head, 16, 24, mouth.lower);
     mouth.dentition(draw, false);
-    mouth.condyle(draw);
   });
 
   // 5. ICONIC TUFTED POINTED EARS (`ear_L`, `ear_R`)
@@ -485,6 +589,7 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'pine_red_squirrel',
   }),
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,

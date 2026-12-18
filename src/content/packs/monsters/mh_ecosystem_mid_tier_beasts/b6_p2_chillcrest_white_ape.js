@@ -59,7 +59,56 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.1, 0, 0.175]),
+      max: Object.freeze([-0.025, 0.1, 0.25]),
+    }),
+    center: Object.freeze([-0.0625, 0.0625, 0.1875]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.025,
+    pupilShape: 'Round',
+    irisHex: 0x6ef0ff,
+    eyelidHex: 0x6c7c8e,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.05, 0, 0.175]),
+      max: Object.freeze([0.125, 0.1, 0.25]),
+    }),
+    center: Object.freeze([0.1, 0.05, 0.2125]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.025,
+    pupilShape: 'Round',
+    irisHex: 0x6ef0ff,
+    eyelidHex: 0x6c7c8e,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+
 export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: 'Medium',
+  attackStyle: 'club_overhead',
+  emergentActions: Object.freeze(['chest_beat_roar', 'doze', 'sleep', 'tantrum', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'plantigrade',
+  bendSign: -1,
+  eyeSockets: EYE_SOCKETS,
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 1.66,
@@ -83,6 +132,10 @@ const CHILLCREST_JOINT_LIMITS = Object.freeze({
   neck_0: jointLimits('neck_0', false, { rx: [-0.38, 0.44], ry: [-0.46, 0.46], rz: [-0.22, 0.22], bend: 0.44 }),
   head: jointLimits('head', false, { rx: [-0.44, 0.5], ry: [-0.54, 0.54], rz: [-0.24, 0.24], bend: 0.48 }),
   jaw: jointLimits('jaw', false, { rx: [0, 0.54], ry: [0, 0], rz: [0, 0] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.85, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.85, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 0.85], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 0.85], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.3, 0.34], ry: [-0.3, 0.3], rz: [-0.18, 0.18], bend: 0.32 }),
 });
 
@@ -180,7 +233,7 @@ function shadeChillcrestFur(x, y, z, ny = 0) {
   return evalColor(h > 0.55 ? PAL.furFrostBlue : PAL.furGlacierShade, x, y, z);
 }
 
-function fillEllipsoid(draw, cx, cy, cz, rx, ry, rz, shadeFn) {
+function fillEllipsoid(draw, cx, cy, cz, rx, ry, rz, shadeFn, mat = 1) {
   const x0 = Math.floor(cx - rx);
   const x1 = Math.ceil(cx + rx);
   const y0 = Math.floor(cy - ry);
@@ -201,7 +254,7 @@ function fillEllipsoid(draw, cx, cy, cz, rx, ry, rz, shadeFn) {
       for (let x = x0; x <= x1; x++) {
         const dx = (x - cx) * invX;
         if (dx * dx + dyz2 <= 1) {
-          draw.point(x, y, z, evalColor(shadeFn, x, y, z));
+          draw.point(x, y, z, evalColor(shadeFn, x, y, z), mat);
         }
       }
     }
@@ -294,7 +347,38 @@ export function buildChillcrestWhiteApeRig(assetId = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(kernel);
+
+function sculptorWithHeadMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, draw) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      draw({ point, rod, loft, clear });
+    });
+  };
+}
+
+  const part = sculptorWithHeadMat(kernel);
 
   // 1. Pelvis (compact muscular hindquarters with lower dorsal ice spines)
   part('pelvis', 'root', [0, 20, -11], [-12, 10, -21], [12, 36, -3], (draw) => {
@@ -360,10 +444,31 @@ export function buildChillcrestWhiteApeRig(assetId = ASSET_ID, ctx = {}) {
       // Shaggy frost-blue & silver cheek ruffs
       fillEllipsoid(draw, s * 6.8, 42.6, 18.8, 2.8, 4.2, 3.6, PAL.furSilverWhite);
       fillEllipsoid(draw, s * 7.8, 44.4, 17.5, 1.4, 2.0, 1.4, PAL.faceRock);
-      // Glowing cyan-ice eyes beneath overhanging rock-slate brow
-      fillEllipsoid(draw, s * 3.2, 44.0, 24.0, 1.0, 1.1, 1.1, PAL.eyeCyan);
-      draw.point(s * 3, 44, 25, PAL.eyePupil);
-      draw.point(s * 3, 44, 25, PAL.eyeGlint);
+      // Option B recessed eye socket cavity + solid dark backing + 1-vox brow overhang
+      for (const _es of [-1, 1]) {
+        for (let _ey = 43; _ey <= 44; _ey++) {
+          for (let _ez = 24; _ez <= 25; _ez++) {
+            for (let _ex = 2; _ex <= 4; _ex++) draw.clear(_es * _ex, _ey, _ez);
+            draw.point(_es * 1, _ey, _ez, 0x111014);
+          }
+          draw.point(_es * 2, _ey, 23, 0x111014);
+        }
+        for (let _ex = 2; _ex <= 4; _ex++) {
+          for (let _ez = 24; _ez <= 25; _ez++) {
+            draw.point(_es * _ex, 45, _ez, 0x6c7c8e, 'eyelid_skin');
+          }
+        }
+      }
+      // Orbital eyelid rim ('eyelid_skin') & glowing cyan-ice eyes ('eye_cornea')
+      for (let z = 23; z <= 25; z++) {
+        for (let dx = 2; dx <= 4; dx++) {
+          draw.point(s * dx, 45, z, PAL.faceShadow, 'eyelid_skin');
+          draw.point(s * dx, 42, z, PAL.faceShadow, 'eyelid_skin');
+        }
+      }
+      fillEllipsoid(draw, s * 3.2, 43.8, 24.0, 1.2, 1.2, 1.3, PAL.eyeCyan, 'eye_cornea');
+      draw.point(s * 3, 44, 25, PAL.eyePupil, 'eye_cornea');
+      draw.point(s * 3, 43, 25, PAL.eyeGlint, 'eye_cornea');
       // Long curved upper ivory fangs
       fillCapsule(draw, [s * 2.6, 40.4, 27.6], [s * 2.8, 37.2, 28.6], 0.95, 0.5, PAL.fangIvory, 6);
     }
@@ -374,7 +479,8 @@ export function buildChillcrestWhiteApeRig(assetId = ASSET_ID, ctx = {}) {
   // 6. Jaw (articulated heavy roaring lower jaw with lower tusks & silver beard)
   part('jaw', 'head', hinge, [-6, 34, 19], [6, 41, 30], (draw) => {
     draw.loft(head, 20, 28, mouth.lower);
-    mouth.condyle(draw);
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    draw.rod([[-1.997, 39, 20, 1.5], [1.997, 39, 20, 1.5]], mouth.meta.gum);
     for (const s of [-1, 1]) {
       fillCapsule(draw, [s * 2.3, 38.4, 26.8], [s * 2.5, 40.6, 27.8], 0.85, 0.45, PAL.fangIvory, 6);
     }
@@ -617,6 +723,8 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   polymorphicInstance: CHILLCREST_ARCHETYPE_INSTANCE,
   buildVisual,
   createInstance,

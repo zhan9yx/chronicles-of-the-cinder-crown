@@ -31,8 +31,12 @@ export const ITEM_ID = 'c5_fau_thicket_hedgehog';
 export const PACK_ID = 'pack_c2_fauna_natural_wildlife';
 export const VOXEL_SIZE_M = 0.006;
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.3, nightGlow: 0.15, moodTint: 'natural_amber' });
+
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'plantigrade',
+  bendSign: -1,
   idle: 'graze',
   strideHz: 2.42,
   breathHz: 0.58,
@@ -45,6 +49,10 @@ export const motionProfile = Object.freeze({
   windup: 0.40,
   strike: 0.18,
   recovery: 0.42,
+  intelligenceTier: 'Low',
+  attackStyle: 'nimble_stab',
+  emergentActions: Object.freeze(['paw_lick_groom', 'dust_bathe', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 // Actions validated by CreatureActions.actionNames; `curl` is exposed via wrapper.
@@ -334,8 +342,28 @@ export function buildVisual(ctx = {}) {
     motionProfile,
     motionFit,
     availableActions: RIG_DECLARED_ACTIONS,
+    limits: {
+      leg_FL_lower: { rx: [-1.45, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
+      leg_FR_lower: { rx: [-1.45, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
+      leg_BL_lower: { rx: [-1.25, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
+      leg_BR_lower: { rx: [-1.25, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
+    },
   });
   const part = sculptor(model);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    model.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // 1. Plump Smoky-Spined Rear Dome / Pelvis
   part('pelvis', 'root', [0, 15, -11], [-22, 4, -30], [22, 38, 4], (draw) => {
@@ -372,7 +400,7 @@ export function buildVisual(ctx = {}) {
 
   // 5. Pointed Sniffing Head with Pale Sandy Forehead Crown, Bright Black Eyes, and Upturned Nose
   const headPlug = loftSocketPlug(headProfile, 17, -1, 0.40, 2);
-  part('head', 'neck_0', [0, 15, 17], [-11, 6, 10], [11, 26, 36], (draw) => {
+  partEye('head', 'neck_0', [0, 15, 17], [-11, 6, 10], [11, 26, 36], (draw, setMat) => {
     draw.loft(headProfile, 14, 34, mouth.upper);
     headPlug.draw(draw.loft, PALETTE.faceSand);
     mouth.dentition({ point: draw.point }, true);
@@ -390,18 +418,28 @@ export function buildVisual(ctx = {}) {
       draw.point(dx, 22, 15, PALETTE.quillSmoke);
       draw.point(dx, 23, 14, PALETTE.quillFrostTip);
     }
-    // Glossy bright black eyes
+    // Glossy bright black eyes (semantic eyelid + cornea)
     for (const s of [-1, 1]) {
-      draw.point(s * 7, 15, 22, PALETTE.eyeBlack);
-      draw.point(s * 7, 15, 23, PALETTE.eyeBlack);
-      draw.point(s * 7, 16, 22, PALETTE.eyeBlack);
-      draw.point(s * 7, 16, 23, PALETTE.eyeGlint);
+      for (let x = Math.min(s * 6, s * 7); x <= Math.max(s * 6, s * 7); x++) {
+        for (let y = 14; y <= 17; y++) {
+          for (let z = 21; z <= 24; z++) {
+            const isCore = y >= 15 && y <= 16 && z >= 22 && z <= 23;
+            if (isCore) {
+              const col = (y === 16 && z === 23 && Math.abs(x) === 7) ? PALETTE.eyeGlint : PALETTE.eyeBlack;
+              setMat(x, y, z, col, 'eye_cornea');
+            } else if (y === 17 || y === 14 || z === 21 || z === 24) {
+              setMat(x, y, z, PALETTE.faceSand, 'eyelid_skin');
+            }
+          }
+        }
+      }
     }
   });
 
   // 6. Articulated Foraging Lower Jaw with Condyle Plug and Tongue
   part('jaw', 'head', hinge, [-7, 6, 18], [7, 14, 33], (draw) => {
-    mouth.condyle({ rod: draw.rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    draw.rod([[-1.856, 11, 21, 3], [1.856, 11, 21, 3]], mouth.meta.gum);
     draw.loft(headProfile, 20, 32, mouth.lower);
     mouth.dentition({ point: draw.point }, false);
   });
@@ -539,6 +577,40 @@ export function createInstance() {
   });
 }
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.042, -0.006, 0.024]),
+      max: Object.freeze([-0.03, 0.018, 0.048]),
+    }),
+    center: Object.freeze([-0.036, 0.006, 0.036]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.006,
+    pupilShape: 'Round',
+    irisHex: 0x1a1412,
+    eyelidHex: 0x7c6854,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.036, -0.006, 0.024]),
+      max: Object.freeze([0.048, 0.018, 0.048]),
+    }),
+    center: Object.freeze([0.042, 0.006, 0.036]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.006,
+    pupilShape: 'Round',
+    irisHex: 0x1a1412,
+    eyelidHex: 0x7c6854,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
@@ -567,6 +639,7 @@ export const ASSET_ENTRY = Object.freeze({
   pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
   bounds: DEFAULT_BOUNDS,
   colliders: Object.freeze([DEFAULT_COLLIDER]),
+  eyeProfile: EYE_PROFILE,
   motionProfile,
   motionFit,
   availableActions,
@@ -583,6 +656,7 @@ export const ASSET_ENTRY = Object.freeze({
   createInstance,
   buildVisual,
   build,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

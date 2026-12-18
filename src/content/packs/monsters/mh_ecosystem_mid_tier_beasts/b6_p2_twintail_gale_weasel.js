@@ -59,7 +59,57 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: "Round",
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: "natural_amber",
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.154, 0, 0.154]),
+      max: Object.freeze([-0.066, 0.088, 0.198]),
+    }),
+    center: Object.freeze([-0.11, 0.044, 0.176]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.022,
+    pupilShape: 'Round',
+    irisHex: 0xf0a629,
+    eyelidHex: 0x6b7c74,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.088, 0, 0.154]),
+      max: Object.freeze([0.176, 0.088, 0.198]),
+    }),
+    center: Object.freeze([0.132, 0.044, 0.176]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.022,
+    pupilShape: 'Round',
+    irisHex: 0xf0a629,
+    eyelidHex: 0x6b7c74,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: "Low",
+  attackStyle: "nimble_stab",
+  emergentActions: Object.freeze(["paw_lick_groom", "dust_bathe", "sun_bask", "doze", "sleep", "flee_panic"]),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  anatomicalPreset: 'canid',
+  bendSign: 1,
+
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 2.32,
@@ -316,6 +366,71 @@ function buildTwintailGaleWeaselRig(assetId, options = {}) {
       lodStep: 2,
     }
   );
+    const _origBone = kernel.bone.bind(kernel);
+  kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (boneName !== 'head' || typeof drawFn !== 'function') {
+      return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+    }
+    return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+      drawFn(g);
+      {
+        const lx0 = pivot[0] - origin[0];
+        const ly0 = pivot[1] - origin[1];
+        const lz0 = pivot[2] - origin[2];
+        const clearSem = (wx, wy, wz) => {
+          const gx = Math.round(wx - lx0);
+          const gy = Math.round(wy - ly0);
+          const gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+            g.clear(gx, gy, gz);
+          }
+        };
+        const stampSem = (wx, wy, wz, col, mat) => {
+          const gx = Math.round(wx - lx0);
+          const gy = Math.round(wy - ly0);
+          const gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+            g.set(gx, gy, gz, col, mat);
+          }
+        };
+        // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
+        // place layered eye_cornea + 1-voxel brow overhang & hard-edge eyelid_skin shutter (LOD0 & LOD1)
+        for (const s of [-1, 1]) {
+          const ex = s * 5;
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oy = 0; oy <= 1; oy++) {
+              for (let oz = 0; oz <= 1; oz++) {
+                clearSem(ex + s * ox, 22 + oy, 25 + oz);
+              }
+            }
+          }
+          for (let oy = 0; oy <= 1; oy++) {
+            for (let oz = -1; oz <= 1; oz++) {
+              stampSem(ex - s, 22 + oy, 25 + oz, 0x0e0f12, 1);
+            }
+          }
+          for (let ox = 0; ox <= 1; ox++) {
+            for (let oy = 0; oy <= 1; oy++) {
+              for (let oz = 0; oz <= 1; oz++) {
+                const isPupil = ox === 0 && oy === 0 && oz === 1;
+                stampSem(ex + s * ox, 22 + oy, 25 + oz, isPupil ? 0x181410 : 0xf0a629, 'eye_cornea');
+              }
+            }
+          }
+          for (let ox = -1; ox <= 2; ox++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              stampSem(ex + s * ox, 22 + 2, 25 + oz, 0x6b7c74, 'eyelid_skin');
+            }
+          }
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              stampSem(ex + s * ox, 22 - 1, 25 + oz, 0x6b7c74, 'eyelid_skin');
+            }
+          }
+        }
+      }
+    });
+  };
   const part = sculptor(kernel);
 
   // 1. Sleek pelvis & haunches (z = -22..0)
@@ -484,11 +599,8 @@ function buildTwintailGaleWeaselRig(assetId, options = {}) {
   // 6. Articulated lower jaw via oralSculpt
   part('jaw', 'head', [0, 19, 20], [-6, 12, 18], [6, 22, 35], (draw) => {
     draw.loft(head, 20, 34, mouth.lower);
-    mouth.condyle(draw, {
-      bounds: { lo: [-6, 12, 18], hi: [6, 22, 35] },
-      lodStep: 2,
-      voxelSize: VOXEL_SIZE,
-    });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    draw.rod([[-1.614, 19.8, 20, 1.25], [1.614, 19.8, 20, 1.25]], mouth.meta.gum);
     // Solid pale-white lower chin mandible for crisp LOD1 retention
     fillCapsule(draw, [0, 17.0, 22.5], [0, 16.8, 31.4], 2.2, 1.2, PAL.bellySnow, 8);
     for (const sx of [-1, 1]) {
@@ -673,6 +785,8 @@ export const TWINTAIL_GALE_WEASEL_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyA
 });
 
 export const ASSET_ENTRY = Object.freeze({
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   id: ASSET_ID,
   itemId: ITEM_ID,
   packId: PACK_ID,

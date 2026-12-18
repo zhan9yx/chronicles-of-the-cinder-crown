@@ -40,6 +40,62 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+function createEyeSculptor(r) {
+  let eyeG = null;
+  let eyeLo = null;
+  const origBone = r.bone.bind(r);
+  const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
+    if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
+    return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+      const prevG = eyeG;
+      const prevLo = eyeLo;
+      if (name === 'head') {
+        eyeG = g;
+        eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
+      }
+      fn(g);
+      eyeG = prevG;
+      eyeLo = prevLo;
+    });
+  };
+  const part = sculptor({ bone });
+  const eyeSet = (x, y, z, color, mat) => {
+    if (!eyeG || !eyeLo) return;
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    const lx = xi - eyeLo[0];
+    const ly = yi - eyeLo[1];
+    const lz = zi - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      const c = typeof color === 'function' ? color(xi, yi, zi) : color;
+      if (c != null) eyeG.set(lx, ly, lz, c, mat);
+    }
+  };
+  const eyeBox = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+    const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+    for (let z = za; z <= zb; z++) {
+      for (let y = ya; y <= yb; y++) {
+        for (let x = xa; x <= xb; x++) {
+          const c = typeof colorOrFn === 'function' ? colorOrFn(x, y, z) : colorOrFn;
+          if (c != null) eyeSet(x, y, z, c, mat);
+        }
+      }
+    }
+  };
+  return { part, eyeSet, eyeBox };
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+});
+export const eyeProfile = EYE_PROFILE;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'graze',
@@ -52,6 +108,13 @@ export const MOTION_PROFILE = Object.freeze({
   jawOpen: 0.34,
   tailLag: 0.3,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: 'Low',
+  attackStyle: 'beak_peck_spur',
+  emergentActions: Object.freeze(['preen', 'dust_bathe', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'folded',
 });
 
 const PTARMIGAN_JOINT_LIMITS = Object.freeze({
@@ -71,7 +134,7 @@ const PTARMIGAN_JOINT_LIMITS = Object.freeze({
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -241,7 +304,7 @@ function buildPtarmiganRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(kernel);
+  const { part, eyeBox } = createEyeSculptor(kernel);
 
   // 1. TORSO (plump winter-white alpine grouse barrel)
   part('torso', 'root', [0, 18, 0], [-12, 7, -19], [12, 29, 12], (draw) => {
@@ -294,9 +357,12 @@ function buildPtarmiganRig(id = ASSET_ID, ctx = {}) {
           draw.point(s * 3, 32, z, isCrest ? PAL.combBright : PAL.combDeep);
         }
       }
-      // Glossy dark alpine eye + crisp highlight
-      draw.rod([[s * 3.8, 29, 17, 1.15], [s * 4.5, 29, 17, 0.9]], PAL.eyePupil);
-      draw.point(s * 5, 29, 18, PAL.eyeGlint);
+      // Glossy dark alpine eye (`eye_cornea`) + crimson/lore orbital rim (`eyelid_skin`)
+      eyeBox(s * 4, 30, 16, s * 5, 31, 19, PAL.combCrimson, 'eyelid_skin');
+      eyeBox(s * 4, 27, 16, s * 5, 27, 19, PAL.loreBlack, 'eyelid_skin');
+      eyeBox(s * 4, 28, 17, s * 5, 29, 18, (x, y, z) => (
+        Math.abs(x) === 5 && y === 29 && z === 18 ? PAL.eyeGlint : PAL.eyePupil
+      ), 'eye_cornea');
       // Black lore stripe connecting eye to beak base
       draw.point(s * 4, 29, 19, PAL.loreBlack);
       draw.point(s * 3, 28, 20, PAL.loreBlack);
@@ -618,6 +684,40 @@ const PTARMIGAN_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
   },
 });
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.045, 0, 0.027]),
+      max: Object.freeze([-0.027, 0.045, 0.063]),
+    }),
+    center: Object.freeze([-0.036, 0.018, 0.045]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.009,
+    pupilShape: 'Round',
+    irisHex: 0x1c1816,
+    eyelidHex: 0xc42c24,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.036, 0, 0.027]),
+      max: Object.freeze([0.054, 0.045, 0.063]),
+    }),
+    center: Object.freeze([0.045, 0.018, 0.045]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.009,
+    pupilShape: 'Round',
+    irisHex: 0x1c1816,
+    eyelidHex: 0xc42c24,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
   itemId: ITEM_ID,
@@ -659,6 +759,7 @@ export const ASSET_ENTRY = Object.freeze({
   buildVisual,
   createInstance,
   build,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

@@ -16,7 +16,7 @@
  *   with articulated `jaw` hinge (`oral: mouth.meta`).
  * - Four massive shaggy columnar pillar legs (`leg_{FL,FR,BL,BR}_upper/lower -> paw_{FL,FR,BL,BR}`)
  *   with cushioned soles strictly grounded at `y = 0` (`groundOffsetY = 0`) and
- *   calibrated `motionFit` (`preset: 'heavy'`, `contacts: FL/FR/BL/BR`).
+ *   calibrated `motionFit` (`preset: 'ungulate'`, `contacts: FL/FR/BL/BR`).
  */
 
 import {
@@ -63,6 +63,100 @@ const ORAL_TONGUE = 0xb86c77;
  * 2. Mammoth Motion Profile, Heavy Contact Fit & Action Repertoire
  * ========================================================================== */
 
+function createEyeSculptor(r) {
+  let eyeG = null;
+  let eyeLo = null;
+  const origBone = r.bone.bind(r);
+  const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
+    if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
+    return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+      const prevG = eyeG;
+      const prevLo = eyeLo;
+      if (name === 'head' || name === 'eye_L' || name === 'eye_R') {
+        eyeG = g;
+        eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
+      }
+      fn(g);
+      eyeG = prevG;
+      eyeLo = prevLo;
+    });
+  };
+  const part = sculptor({ bone });
+  const eyeSet = (x, y, z, color, mat) => {
+    if (!eyeG || !eyeLo) return;
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    const lx = xi - eyeLo[0];
+    const ly = yi - eyeLo[1];
+    const lz = zi - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      const c = typeof color === 'function' ? color(xi, yi, zi) : color;
+      if (c != null) {
+        eyeG.clear(lx, ly, lz);
+        eyeG.set(lx, ly, lz, 0x161414, 1);
+        eyeG.set(lx, ly, lz, c, mat);
+      }
+    }
+  };
+  const eyeBox = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+    const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+    for (let z = za; z <= zb; z++) {
+      for (let y = ya; y <= yb; y++) {
+        for (let x = xa; x <= xb; x++) {
+          const c = typeof colorOrFn === 'function' ? colorOrFn(x, y, z) : colorOrFn;
+          if (c != null) eyeSet(x, y, z, c, mat);
+        }
+      }
+    }
+  };
+  return { part, eyeSet, eyeBox };
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: 0.35,
+  nightGlow: 0.12,
+  moodTint: 'warm_amber',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.375, -0.075, 0.275]),
+      max: Object.freeze([-0.275, 0.075, 0.4]),
+    }),
+    center: Object.freeze([-0.3375, -0.0125, 0.3375]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.025,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x5c3a1e,
+    eyelidHex: 0x4b382a,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.3, -0.075, 0.275]),
+      max: Object.freeze([0.4, 0.075, 0.4]),
+    }),
+    center: Object.freeze([0.3625, -0.0125, 0.3375]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.025,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x5c3a1e,
+    eyelidHex: 0x4b382a,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'colossal_boss',
   idle: 'graze',
@@ -78,6 +172,13 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.68,
   strike: 0.24,
   recovery: 0.72,
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'ungulate',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Low',
+  attackStyle: 'horn_butt',
+  emergentActions: Object.freeze(['ruminate_cud', 'hoof_paw_ground', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -104,7 +205,7 @@ const FWD_AXIS = Object.freeze([0, 0, 1]);
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'heavy',
+  preset: 'ungulate',
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
@@ -286,7 +387,7 @@ export function build(ctx = {}) {
     },
   });
 
-  const add = sculptor(builder);
+  const { part: add, eyeBox } = createEyeSculptor(builder);
 
   // 1. Torso: Towering Sloping Woolly Shoulder Hump + Layered Hanging Fur Skirt
   add('torso', 'root', [0, 68, 10], [-28, 28, -20], [28, 98, 40], ({ point, loft }) => {
@@ -350,6 +451,14 @@ export function build(ctx = {}) {
     loft(BODY_PROFILE, 38, 58, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, FUR_DARK);
+    // Expressive dark mammoth eyes (`eye_cornea`) framed beneath thick shaggy brow ridges (`eyelid_skin`)
+    for (const s of [-1, 1]) {
+      eyeBox(s * 12, 73, 49, s * 15, 74, 53, FUR_DARK, 'eyelid_skin');
+      eyeBox(s * 12, 69, 49, s * 15, 69, 53, FUR_DARK, 'eyelid_skin');
+      eyeBox(s * 13, 70, 50, s * 15, 72, 52, (x, y, z) => (
+        z === 52 && y === 72 && Math.abs(x) === 15 ? EYE_GLINT : EYE_DARK
+      ), 'eye_cornea');
+    }
 
     // Grand double-curved woolly mammoth ivory tusks with growth rings and frost-dusted tips
     for (const sx of [-1, 1]) {
@@ -374,7 +483,8 @@ export function build(ctx = {}) {
 
   // 5. Jaw: Articulated Lower Oral Cavity Beneath Trunk Base
   add('jaw', 'head', [0, 56, 44], [-13, 48, 40], [13, 60, 58], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    rod([[-1.884, 56, 44, 1.25], [1.884, 56, 44, 1.25]], mouth.meta.gum);
     loft(BODY_PROFILE, 43, 57, mouth.lower);
     mouth.dentition({ point }, false);
   });
@@ -644,6 +754,7 @@ export const ASSET_ENTRY = Object.freeze({
   budget: BUDGET,
   iconRecipe: ICON_RECIPE,
   creatureMeta: CREATURE_META,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

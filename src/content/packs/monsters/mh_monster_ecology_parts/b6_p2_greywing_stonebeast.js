@@ -108,6 +108,42 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Heavy Quadruped Contact Fit & Actions
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'GlowingCore', nocturnalDilate: 0.1, nightGlow: 0.85, moodTint: 'arcane_ember' });
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.216, 0.024, 0.12]),
+      max: Object.freeze([-0.168, 0.144, 0.264]),
+    }),
+    center: Object.freeze([-0.192, 0.072, 0.18]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.024,
+    pupilShape: 'GlowingCore',
+    irisHex: 0xf0a030,
+    eyelidHex: 0x4a4e54,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.192, 0.024, 0.12]),
+      max: Object.freeze([0.24, 0.144, 0.264]),
+    }),
+    center: Object.freeze([0.216, 0.072, 0.18]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.024,
+    pupilShape: 'GlowingCore',
+    irisHex: 0xf0a030,
+    eyelidHex: 0x4a4e54,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const GREYWING_MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'guard',
@@ -123,6 +159,13 @@ export const GREYWING_MOTION_PROFILE = Object.freeze({
   windup: 0.36,
   strike: 0.16,
   recovery: 0.4,
+  intelligenceTier: 'Instinct',
+  attackStyle: 'raptor_talon_dive',
+  emergentActions: Object.freeze(['sun_bask', 'doze', 'flee_panic']),
+  wingBind: 'spread',
+  anatomicalPreset: 'heavy',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
 });
 
 export const GREYWING_AVAILABLE_ACTIONS = Object.freeze([
@@ -357,6 +400,20 @@ export function buildVisual(ctx = {}) {
   });
 
   const part = wrapPart(sculptor(rigHandle));
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    rigHandle.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = wrapPart(sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } }));
+      const setMat = (x, y, z, col, mat) => {
+        const c = cAt(typeof col === 'function' ? col(x, y, z) : col, x, y, z);
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // --------------------------------------------------------------------------
   // 1. AXIAL BODY: Pelvis, Spined Granite Torso, Armored Neck & 3-Segment Mace Tail
@@ -484,13 +541,13 @@ export function buildVisual(ctx = {}) {
   // 2. HEAD: Heavy Leonine Gargoyle Skull, Glowing Amber Eyes & Upper Jaw
   // --------------------------------------------------------------------------
   const headPlug = loftSocketPlug(STONEBEAST_SECTIONS, 28, -1, 0.36, 2);
-  part(
+  partEye(
     'head',
     'neck_1',
     [0, 49, 28],
     [evenLo(-11), evenLo(38), evenLo(Math.min(22, headPlug.from))],
     [11, 62, 49],
-    ({ point, loft }) => {
+    ({ point, loft }, setMat) => {
       headPlug.draw(loft, PAL.graniteDark);
       // Recessed cranial throat seal strictly inside the skull profile (no protruding collar)
       for (let z = 26; z <= jawHinge[2]; z++) {
@@ -515,14 +572,19 @@ export function buildVisual(ctx = {}) {
 
       // Luminous amber-gold gargoyle eyes tucked under heavy granite brow plates
       for (const s of [-1, 1]) {
-        point(s * 6, 51, 34, PAL.eyeAmber);
-        point(s * 6, 51, 35, PAL.eyeAmber);
-        point(s * 6, 51, 36, PAL.eyePupil);
-        point(s * 6, 52, 35, PAL.eyeGlint);
-        // Heavy jutting granite supraorbital brow ridge
-        for (let bz = 33; bz <= 37; bz++) {
-          point(s * 6, 53, bz, PAL.graniteLight);
-          point(s * 7, 53, bz, PAL.graniteDark);
+        for (let x = Math.min(s * 8, s * 9); x <= Math.max(s * 8, s * 9); x++) {
+          for (let y = 50; y <= 54; y++) {
+            for (let z = 33; z <= 38; z++) {
+              const isCore = y >= 51 && y <= 52 && z >= 34 && z <= 36;
+              if (isCore) {
+                const col = (y === 52 && z === 35 && Math.abs(x) === 9) ? PAL.eyeGlint
+                  : (y === 51 && z === 36 ? PAL.eyePupil : PAL.eyeAmber);
+                setMat(x, y, z, col, 'eye_cornea');
+              } else if (y >= 53 || y === 50 || z === 33 || z >= 37) {
+                setMat(x, y, z, y >= 53 ? PAL.graniteLight : PAL.graniteDark, 'eyelid_skin');
+              }
+            }
+          }
         }
       }
     }
@@ -538,7 +600,8 @@ export function buildVisual(ctx = {}) {
     [evenLo(-9), evenLo(38), evenLo(24)],
     [9, 52, 48],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
+      // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+      rod([[-2.6, 47, 29, 4], [2.6, 47, 29, 4]], mouth.meta.gum);
       loft(STONEBEAST_SECTIONS, jawHinge[2], 46, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -864,6 +927,10 @@ export const ASSET_ENTRY = Object.freeze({
     'winged_wyvern',
     'creature_v3_2',
   ]),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  motionProfile: GREYWING_MOTION_PROFILE,
+  motionFit: GREYWING_MOTION_FIT,
   buildVisual,
   createInstance,
 });

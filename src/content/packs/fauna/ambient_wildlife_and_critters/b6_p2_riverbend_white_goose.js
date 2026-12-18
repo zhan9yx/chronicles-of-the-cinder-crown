@@ -11,7 +11,7 @@
  *   pale serrated tomia articulated via `oralSculpt` (`oral: mouth.meta`).
  * - Crisp upturned white tail feathers (`tail_0`) and broad webbed orange feet
  *   (`foot_L`, `foot_R`) grounded flat at `y = 0`.
- * - Calibrated `motionFit` (`preset: 'humanoid'`, L/R webbed foot contacts),
+ * - Calibrated `motionFit` (`preset: 'avian'`, L/R webbed foot contacts),
  *   dual LOD (`LOD0` / `LOD1`), and full amphibious wading, swimming, grazing,
  *   honking, and flight animations.
  */
@@ -33,6 +33,62 @@ export const ASSET_ID = ITEM_ID;
 export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
 export const VOXEL_SIZE_M = 0.015;
 
+function createEyeSculptor(r) {
+  let eyeG = null;
+  let eyeLo = null;
+  const origBone = r.bone.bind(r);
+  const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
+    if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
+    return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+      const prevG = eyeG;
+      const prevLo = eyeLo;
+      if (name === 'head') {
+        eyeG = g;
+        eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
+      }
+      fn(g);
+      eyeG = prevG;
+      eyeLo = prevLo;
+    });
+  };
+  const part = sculptor({ bone });
+  const eyeSet = (x, y, z, color, mat) => {
+    if (!eyeG || !eyeLo) return;
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    const lx = xi - eyeLo[0];
+    const ly = yi - eyeLo[1];
+    const lz = zi - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      const c = typeof color === 'function' ? color(xi, yi, zi) : color;
+      if (c != null) eyeG.set(lx, ly, lz, c, mat);
+    }
+  };
+  const eyeBox = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+    const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+    for (let z = za; z <= zb; z++) {
+      for (let y = ya; y <= yb; y++) {
+        for (let x = xa; x <= xb; x++) {
+          const c = typeof colorOrFn === 'function' ? colorOrFn(x, y, z) : colorOrFn;
+          if (c != null) eyeSet(x, y, z, c, mat);
+        }
+      }
+    }
+  };
+  return { part, eyeSet, eyeBox };
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+});
+export const eyeProfile = EYE_PROFILE;
+
 export const motionProfile = Object.freeze({
   archetype: 'avian_winged',
   idle: 'preen',
@@ -50,6 +106,13 @@ export const motionProfile = Object.freeze({
   windup: 0.42,
   strike: 0.20,
   recovery: 0.42,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: 'Low',
+  attackStyle: 'beak_peck_spur',
+  emergentActions: Object.freeze(['preen', 'dust_bathe', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'folded',
 });
 
 export const availableActions = Object.freeze([
@@ -79,7 +142,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 // Webbed orange foot pivots sit at y = 3 voxels (0.045m); webs rest flat at y = 0.
 export const motionFit = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -342,7 +405,7 @@ export function buildVisual(ctx = {}) {
     availableActions,
   });
 
-  const part = sculptor(model);
+  const { part, eyeBox } = createEyeSculptor(model);
 
   // 1. Pelvis / Buoyant Rear Rump (parented to root)
   part('pelvis', 'root', [0, 16, -7], [-11, 8, -19], [11, 25, 3], (draw) => {
@@ -398,12 +461,11 @@ export function buildVisual(ctx = {}) {
     draw.point(0, 41, 21, PALETTE.billHighlight);
     draw.point(0, 41, 22, PALETTE.billHighlight);
 
-    // Alert dark-blue goose eyes with warm orange-gold eye ring
+    // Alert dark-blue goose eyes (`eye_cornea`) with warm orange-gold eye ring (`eyelid_skin`)
     for (const s of [-1, 1]) {
-      draw.point(s * 4, 38, 18, PALETTE.eyeBlueDark);
-      draw.point(s * 4, 38, 19, PALETTE.eyeBlueDark);
-      draw.point(s * 4, 39, 18, PALETTE.eyeRing);
-      draw.point(s * 4, 37, 18, PALETTE.eyeRing);
+      eyeBox(s * 3, 40, 17, s * 4, 41, 20, PALETTE.eyeRing, 'eyelid_skin');
+      eyeBox(s * 3, 36, 17, s * 4, 37, 20, PALETTE.eyeRing, 'eyelid_skin');
+      eyeBox(s * 3, 38, 18, s * 4, 39, 19, PALETTE.eyeBlueDark, 'eye_cornea');
     }
   });
 
@@ -604,6 +666,40 @@ export function createInstance() {
   });
 }
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.06, -0.015, 0.015]),
+      max: Object.freeze([-0.03, 0.075, 0.075]),
+    }),
+    center: Object.freeze([-0.045, 0.03, 0.045]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.015,
+    pupilShape: 'Round',
+    irisHex: 0x264060,
+    eyelidHex: 0xd88e32,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.045, -0.015, 0.015]),
+      max: Object.freeze([0.075, 0.075, 0.075]),
+    }),
+    center: Object.freeze([0.06, 0.03, 0.045]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.015,
+    pupilShape: 'Round',
+    irisHex: 0x264060,
+    eyelidHex: 0xd88e32,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
@@ -649,6 +745,7 @@ export const ASSET_ENTRY = Object.freeze({
   createInstance,
   buildVisual,
   build,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

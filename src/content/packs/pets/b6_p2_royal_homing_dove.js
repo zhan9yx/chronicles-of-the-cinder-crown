@@ -12,11 +12,10 @@
  * - Broad fanned snow-white tail feathers (`tail_0`), perched coral-pink avian
  *   feet (`foot_L`, `foot_R`) grounded flat at `y = 0`, and a miniature crimson
  *   band with polished gold message capsule strapped to the right tarsus.
- * - Calibrated `motionFit` (`preset: 'humanoid'`, L/R perched foot contacts),
+ * - Calibrated `motionFit` (`preset: 'avian'`, L/R perched foot contacts),
  *   dual LOD (`LOD0` / `LOD1`), and full avian perch/flight animations.
  */
 
-import { Euler, Quaternion, Vector3 } from 'three';
 import { rig } from '../../../core/VoxelV3RigKernel.js';
 import { axialProfile, loftSocketPlug, sculptor } from '../../../core/creature_motion/AnatomyLoft.js';
 import { commitJoint } from '../../../core/creature_motion/JointConstraints.js';
@@ -32,7 +31,59 @@ export const ITEM_ID = 'c2_pet_royal_homing_dove';
 export const PACK_ID = 'pack_c2_pets_companions';
 export const VOXEL_SIZE_M = 0.008;
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: "Round",
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: "natural_amber",
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.04, 0, 0.016]),
+      max: Object.freeze([-0.016, 0.032, 0.032]),
+    }),
+    center: Object.freeze([-0.032, 0.016, 0.024]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.008,
+    pupilShape: 'Round',
+    irisHex: 0xe89b24,
+    eyelidHex: 0xd8dce2,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.024, 0, 0.016]),
+      max: Object.freeze([0.048, 0.032, 0.032]),
+    }),
+    center: Object.freeze([0.04, 0.016, 0.024]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.008,
+    pupilShape: 'Round',
+    irisHex: 0xe89b24,
+    eyelidHex: 0xd8dce2,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+export const eyeProfile = EYE_PROFILE;
+
 export const motionProfile = Object.freeze({
+  intelligenceTier: "Low",
+  attackStyle: "beak_peck_spur",
+  emergentActions: Object.freeze(["preen", "dust_bathe", "doze", "sleep", "flee_panic"]),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  anatomicalPreset: "avian",
+  bendSign: -1,
+  wingBind: "folded",
+
   archetype: 'avian_winged',
   idle: 'preen',
   strideHz: 1.38,
@@ -74,7 +125,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 // Perched avian foot pivots sit at y = 3 voxels (0.024m); toes rest flat at y = 0.
 export const motionFit = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -273,12 +324,32 @@ function sculptPerchedAvianFoot(draw, cx, cz) {
   draw.point(cx, 0, cz - 3, PALETTE.clawPale);
 }
 
-const _AX_Y = new Vector3(0, 1, 0);
-const _AX_Z = new Vector3(0, 0, 1);
-const _Q1 = new Quaternion();
-const _Q2 = new Quaternion();
-const _Q3 = new Quaternion();
-const _WING_EULER = new Euler(0, 0, 0, 'XYZ');
+function _composeWingEulerXYZ(az1, ay, az2) {
+  const c1 = Math.cos(az1 * 0.5), s1 = Math.sin(az1 * 0.5);
+  const c2 = Math.cos(ay * 0.5), s2 = Math.sin(ay * 0.5);
+  const c3 = Math.cos(az2 * 0.5), s3 = Math.sin(az2 * 0.5);
+  const w12 = c1 * c2, x12 = -s1 * s2, y12 = c1 * s2, z12 = s1 * c2;
+  const x = x12 * c3 + y12 * s3;
+  const y = y12 * c3 - x12 * s3;
+  const z = z12 * c3 + w12 * s3;
+  const w = w12 * c3 - z12 * s3;
+  const m11 = 1 - 2 * (y * y + z * z);
+  const m12 = 2 * (x * y - z * w);
+  const m13 = 2 * (x * z + y * w);
+  const m22 = 1 - 2 * (x * x + z * z);
+  const m23 = 2 * (y * z - x * w);
+  const m33 = 1 - 2 * (x * x + y * y);
+  const ey = Math.asin(Math.max(-1, Math.min(1, m13)));
+  let ex, ez;
+  if (Math.abs(m13) < 0.9999999) {
+    ex = Math.atan2(-m23, m33);
+    ez = Math.atan2(-m12, m11);
+  } else {
+    ex = Math.atan2(2 * (y * z + x * w), m22);
+    ez = 0;
+  }
+  return { x: ex, y: ey, z: ez };
+}
 
 function smoothstep(v) {
   return v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
@@ -351,22 +422,24 @@ function applyDoveMotion(joints, t, clip, params) {
   for (const [tag, s] of [['L', -1], ['R', 1]]) {
     const sh = byName[`wing_${tag}_shoulder`];
     if (sh) {
-      if (spreadAmt <= 0.01) {
+      if (clip === 'preen' && tag === 'L') {
+        const preenWave = 0.5 + 0.5 * Math.sin(elapsed * 4.2);
+        sh.rotation.x = 0.14 * preenWave;
+        sh.rotation.y = s * (0.28 + 0.12 * preenWave);
+        sh.rotation.z = s * (-0.36 - 0.18 * preenWave);
+      } else if (spreadAmt <= 0.01) {
         sh.rotation.x = 0.02 * Math.sin(phase) * strut;
         sh.rotation.y = 0;
         sh.rotation.z = s * (-0.02 + 0.025 * flap);
       } else {
-        _Q1.setFromAxisAngle(_AX_Z, s * (0.16 * air + flap * spreadAmt));
-        _Q2.setFromAxisAngle(_AX_Y, -s * 1.4 * spreadAmt);
-        _Q3.setFromAxisAngle(_AX_Z, s * 1.44 * air);
-        _WING_EULER.setFromQuaternion(_Q1.multiply(_Q2).multiply(_Q3), 'XYZ');
-        sh.rotation.x = _WING_EULER.x;
-        sh.rotation.y = _WING_EULER.y;
-        sh.rotation.z = _WING_EULER.z;
+        const _we = _composeWingEulerXYZ(s * (0.16 * air + flap * spreadAmt), -s * 1.4 * spreadAmt, s * 1.44 * air);
+        sh.rotation.x = _we.x;
+        sh.rotation.y = _we.y;
+        sh.rotation.z = _we.z;
       }
       commitJoint(sh);
     }
-    set(`wing_${tag}_inner`, 0, 0, spreadAmt > 0.01 ? s * 0.22 * flap * air : 0);
+    set(`wing_${tag}_inner`, 0, 0, clip === 'preen' && tag === 'L' ? s * (0.32 + 0.14 * Math.sin(elapsed * 4.2)) : spreadAmt > 0.01 ? s * 0.22 * flap * air : 0);
     set(`wing_${tag}_wrist`, 0, 0, spreadAmt > 0.01 ? s * 0.16 * flap * air : 0);
     set(`wing_${tag}_tip`, 0, 0, spreadAmt > 0.01 ? s * 0.12 * flap * air : 0);
   }
@@ -412,6 +485,62 @@ export function buildVisual(ctx = {}) {
       wing_R_shoulder: { rx: [-1.8, 1.8], ry: [-1.8, 1.8], rz: [-2.8, 2.8] },
     },
   });
+  const _origBone = model.bone.bind(model);
+  model.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (boneName !== 'head' || typeof drawFn !== 'function') {
+      return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+    }
+    return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+      drawFn(g);
+      const lx0 = pivot[0] - origin[0];
+      const ly0 = pivot[1] - origin[1];
+      const lz0 = pivot[2] - origin[2];
+      const stampSem = (wx, wy, wz, col, mat) => {
+        const gx = Math.round(wx - lx0);
+        const gy = Math.round(wy - ly0);
+        const gz = Math.round(wz - lz0);
+        if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+          g.set(gx, gy, gz, col, mat);
+        }
+      };
+      const clearSem = (wx, wy, wz) => {
+        const gx = Math.round(wx - lx0);
+        const gy = Math.round(wy - ly0);
+        const gz = Math.round(wz - lz0);
+        if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+          g.clear(gx, gy, gz);
+        }
+      };
+      // Option B recessed eye socket cavity + solid dark backing
+      for (const _es of [-1, 1]) {
+        for (let _oy = 0; _oy <= 1; _oy++) {
+          for (let _oz = 0; _oz <= 1; _oz++) {
+            for (let _ox = 0; _ox <= 1; _ox++) clearSem(_es * (4 + _ox), 28 + _oy, 16 + _oz);
+            stampSem(_es * 3, 28 + _oy, 16 + _oz, 0x111014, 1);
+          }
+          stampSem(_es * 4, 28 + _oy, 15, 0x111014, 1);
+        }
+      }
+        for (const s of [-1, 1]) {
+          const ex = s * 4;
+          for (let ox = 0; ox <= 1; ox++) {
+            for (let oy = 0; oy <= 1; oy++) {
+              for (let oz = 0; oz <= 1; oz++) {
+                const isPupil = ox === 0 && oy === 0 && oz === 1;
+                stampSem(ex + s * ox, 28 + oy, 16 + oz, isPupil ? 0x161210 : 0xe89b24, 'eye_cornea');
+              }
+            }
+          }
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              stampSem(ex + ox, 28 + 2, 16 + oz, 0xd8dce2, 'eyelid_skin');
+              stampSem(ex + ox, 28 - 1, 16 + oz, 0xd8dce2, 'eyelid_skin');
+            }
+          }
+        }
+    });
+  };
+
   const part = sculptor(model);
 
   // 1. Streamlined Rear Body / Pelvis
@@ -605,6 +734,8 @@ export function createInstance() {
 }
 
 export const ASSET_ENTRY = Object.freeze({
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   id: ITEM_ID,

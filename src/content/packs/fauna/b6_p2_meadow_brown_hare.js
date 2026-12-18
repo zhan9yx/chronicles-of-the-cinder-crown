@@ -65,8 +65,12 @@ const ORAL_TONGUE = 0xd9808a;
  * 2. Lagomorph Motion Profile, Contact Fit & Action Repertoire
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.3, nightGlow: 0.15, moodTint: 'natural_amber' });
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'canid',
+  bendSign: -1,
   idle: 'graze',
   hearing: 'hound',
   strideHz: 2.35,
@@ -81,6 +85,10 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.26,
   strike: 0.14,
   recovery: 0.32,
+  intelligenceTier: 'Low',
+  attackStyle: 'nimble_stab',
+  emergentActions: Object.freeze(['paw_lick_groom', 'dust_bathe', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -264,6 +272,12 @@ export function build(ctx = {}) {
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     oral: mouth.meta,
+    limits: {
+      leg_FL_lower: { rx: [-1.1, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
+      leg_FR_lower: { rx: [-1.1, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
+      leg_BL_lower: { rx: [0, 1.25], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
+      leg_BR_lower: { rx: [0, 1.25], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
+    },
     solve(n, t, clip) {
       const isHop = clip === 'hop' || clip === 'run' || clip === 'special' || clip === 'attack_pounce';
       const isAlert = clip === 'alert';
@@ -307,6 +321,20 @@ export function build(ctx = {}) {
   });
 
   const add = sculptor(builder);
+  const addEye = (name, parent, pivot, lo, hi, fn) =>
+    builder.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // 1. Torso: High-Arched Haunches -> Tucked Waist -> Deep Narrow Chest
   add('torso', 'root', [0, 26, -4], [-13, 14, -26], [13, 39, 20], ({ loft }) => {
@@ -322,25 +350,26 @@ export function build(ctx = {}) {
   });
 
   // 3. Head: Compact Alert Hare Skull, Golden Amber Eyes, Cleft Snout & Upper Oral Cavity
-  add('head', 'neck', [0, 38, 21], [-9, 31, 16], [9, 47, 35], ({ point, loft }) => {
+  addEye('head', 'neck', [0, 38, 21], [-9, 31, 16], [9, 47, 35], ({ point, loft }, setMat) => {
     loft(BODY_PROFILE, 21, 33, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, FUR_OCHRE);
 
-    // Large lateral amber-hazel hare eyes with pale cream eye-ring
+    // Large lateral amber-hazel hare eyes with pale cream eye-ring (semantic eyelid + cornea)
     for (const sx of [-1, 1]) {
-      const ex = sx * 6;
-      for (let dy = -1; dy <= 1; dy += 1) {
-        for (let dz = -1; dz <= 1; dz += 1) {
-          if (Math.abs(dy) + Math.abs(dz) === 2) {
-            point(ex, 40 + dy, 26 + dz, FUR_CREAM(ex, 40 + dy, 26 + dz));
-          } else {
-            point(ex, 40 + dy, 26 + dz, EYE_AMBER);
+      for (let x = Math.min(sx * 6, sx * 7); x <= Math.max(sx * 6, sx * 7); x++) {
+        for (let y = 38; y <= 42; y++) {
+          for (let z = 24; z <= 28; z++) {
+            const isCore = y >= 39 && y <= 41 && z >= 25 && z <= 27;
+            if (isCore) {
+              const col = (y === 40 && z === 27) ? EYE_PUPIL : EYE_AMBER;
+              setMat(x, y, z, col, 'eye_cornea');
+            } else if (y === 42 || y === 38 || z === 24 || z === 28) {
+              setMat(x, y, z, FUR_CREAM, 'eyelid_skin');
+            }
           }
         }
       }
-      point(ex + sx, 40, 27, EYE_PUPIL);
-      point(ex, 40, 27, EYE_PUPIL);
     }
 
     // Pink cleft hare nose & white upper chisel incisors
@@ -354,7 +383,6 @@ export function build(ctx = {}) {
 
   // 4. Jaw: Articulated Small Gnawing Lower Jaw
   add('jaw', 'head', [0, 34, 26], [-6, 31, 25], [6, 36, 33], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
     loft(BODY_PROFILE, 26, 32, mouth.lower);
     mouth.dentition({ point }, false);
     point(-1, 34, 31, INCISOR_WHITE);
@@ -613,6 +641,40 @@ export function createInstance() {
   });
 }
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.056, 0, 0.024]),
+      max: Object.freeze([-0.04, 0.04, 0.064]),
+    }),
+    center: Object.freeze([-0.048, 0.02, 0.044]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.008,
+    pupilShape: 'Round',
+    irisHex: 0x3a2818,
+    eyelidHex: 0x9c8264,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.048, 0, 0.024]),
+      max: Object.freeze([0.064, 0.04, 0.064]),
+    }),
+    center: Object.freeze([0.056, 0.02, 0.044]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.008,
+    pupilShape: 'Round',
+    irisHex: 0x3a2818,
+    eyelidHex: 0x9c8264,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   id: ASSET_ID,
@@ -642,11 +704,13 @@ export const ASSET_ENTRY = Object.freeze({
   budget: BUDGET,
   iconRecipe: ICON_RECIPE,
   creatureMeta: CREATURE_META,
+  eyeProfile: EYE_PROFILE,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   createInstance,
   buildVisual,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

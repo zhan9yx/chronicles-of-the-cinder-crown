@@ -28,8 +28,12 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'HorizontalRect', nocturnalDilate: 0.35, nightGlow: 0.12, moodTint: 'warm_amber' });
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'ungulate',
+  bendSign: -1,
   idle: 'graze',
   strideHz: 1.45,
   sway: 0.032,
@@ -38,6 +42,10 @@ export const MOTION_PROFILE = Object.freeze({
   headBob: 0.036,
   jawOpen: 0.34,
   availableActions: AVAILABLE_ACTIONS,
+  intelligenceTier: 'Low',
+  attackStyle: 'antler_gore',
+  emergentActions: Object.freeze(['antler_display', 'ruminate_cud', 'hoof_paw_ground', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 const ELK_JOINT_LIMITS = Object.freeze({
@@ -252,6 +260,20 @@ function buildTundraAntlerElkRig(id = ASSET_ID, ctx = {}) {
   });
 
   const part = sculptor(kernel);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    kernel.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // 1. TORSO (winter ash-taupe coat + cream rump patch + dark brisket mane transition)
   part('torso', 'root', [0, 44, 0], [-15, 31, -33], [15, 64, 24], (draw) => {
@@ -278,7 +300,7 @@ function buildTundraAntlerElkRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. HEAD (oralSculpt grazing muzzle + majestic broad palmate frost-ivory antlers with brow tines)
-  part('head', 'neck_0', [0, 62, 32], [-34, 54, 14], [34, 94, 56], (draw) => {
+  partEye('head', 'neck_0', [0, 62, 32], [-34, 54, 14], [34, 94, 56], (draw, setMat) => {
     plugNeckHead.draw(draw.loft, PAL.maneDeep);
     draw.loft(head, 29, 54, mouth.upper);
     mouth.dentition(draw, true);
@@ -286,13 +308,21 @@ function buildTundraAntlerElkRig(id = ASSET_ID, ctx = {}) {
     // Dark broad elk nose leather
     fillEllipsoid(draw, 0, 60, 53, 2.8, 2.2, 2.0, PAL.noseDark);
 
-    // Calm dark amber cervid eyes
+    // Calm dark amber cervid eyes (semantic eyelid + cornea)
     for (const side of [-1, 1]) {
-      fillBox(draw, side * 6 - 1, 63, 37, side * 6 + 1, 65, 40, (x, y, z) => {
-        if (y === 64 && z === 39) return PAL.eyeDark;
-        if (y === 65 && z === 39) return PAL.eyeGlint;
-        return PAL.eyeIris;
-      });
+      for (let x = side * 6 - 1; x <= side * 6 + 1; x++) {
+        for (let y = 62; y <= 66; y++) {
+          for (let z = 36; z <= 41; z++) {
+            const isCore = y >= 63 && y <= 65 && z >= 37 && z <= 40;
+            if (isCore) {
+              const col = (y === 65 && z === 39) ? PAL.eyeGlint : (y === 64 && z === 39 ? PAL.eyeDark : PAL.eyeIris);
+              setMat(x, y, z, col, 'eye_cornea');
+            } else if (y === 66 || y === 62 || z === 36 || z === 41) {
+              setMat(x, y, z, PAL.maneDeep, 'eyelid_skin');
+            }
+          }
+        }
+      }
     }
 
     // MAGNIFICENT PALMATE FROST-IVORY ANTLER RACK (both sides, brow tines + broad frost palms + crown tines)
@@ -366,7 +396,6 @@ function buildTundraAntlerElkRig(id = ASSET_ID, ctx = {}) {
   part('jaw', 'head', [0, 58, 36], [-6, 53, 34], [6, 61, 53], (draw) => {
     draw.loft(head, 35, 52, mouth.lower);
     mouth.dentition(draw, false);
-    mouth.condyle(draw);
   });
 
   // 5. ALERT FLARED EARS (`ear_L`, `ear_R`)
@@ -531,6 +560,40 @@ const ELK_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
   },
 });
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.175, 0, 0.1]),
+      max: Object.freeze([-0.1, 0.125, 0.25]),
+    }),
+    center: Object.freeze([-0.1375, 0.0625, 0.175]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.025,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x3a2614,
+    eyelidHex: 0x6b5642,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.125, 0, 0.1]),
+      max: Object.freeze([0.2, 0.125, 0.25]),
+    }),
+    center: Object.freeze([0.1625, 0.0625, 0.175]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.025,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x3a2614,
+    eyelidHex: 0x6b5642,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
   itemId: ASSET_ID,
@@ -563,6 +626,7 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'tundra_antler_elk',
   }),
+  eyeProfile: EYE_PROFILE,
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,
@@ -570,6 +634,7 @@ export const ASSET_ENTRY = Object.freeze({
   buildVisual,
   createInstance,
   build,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

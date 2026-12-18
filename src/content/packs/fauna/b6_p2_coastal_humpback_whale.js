@@ -32,6 +32,100 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+function createEyeSculptor(r) {
+  let eyeG = null;
+  let eyeLo = null;
+  const origBone = r.bone.bind(r);
+  const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
+    if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
+    return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+      const prevG = eyeG;
+      const prevLo = eyeLo;
+      if (name === 'head' || name === 'eye_L' || name === 'eye_R') {
+        eyeG = g;
+        eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
+      }
+      fn(g);
+      eyeG = prevG;
+      eyeLo = prevLo;
+    });
+  };
+  const part = sculptor({ bone });
+  const eyeSet = (x, y, z, color, mat) => {
+    if (!eyeG || !eyeLo) return;
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    const lx = xi - eyeLo[0];
+    const ly = yi - eyeLo[1];
+    const lz = zi - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      const c = typeof color === 'function' ? color(xi, yi, zi) : color;
+      if (c != null) {
+        eyeG.clear(lx, ly, lz);
+        eyeG.set(lx, ly, lz, 0x161414, 1);
+        eyeG.set(lx, ly, lz, c, mat);
+      }
+    }
+  };
+  const eyeBox = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+    const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+    for (let z = za; z <= zb; z++) {
+      for (let y = ya; y <= yb; y++) {
+        for (let x = xa; x <= xb; x++) {
+          const c = typeof colorOrFn === 'function' ? colorOrFn(x, y, z) : colorOrFn;
+          if (c != null) eyeSet(x, y, z, c, mat);
+        }
+      }
+    }
+  };
+  return { part, eyeSet, eyeBox };
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-1.056, -0.176, 0.616]),
+      max: Object.freeze([-0.792, 0.352, 0.968]),
+    }),
+    center: Object.freeze([-0.924, 0.044, 0.792]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.088,
+    pupilShape: 'Round',
+    irisHex: 0x26323c,
+    eyelidHex: 0x1d2630,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.88, -0.176, 0.616]),
+      max: Object.freeze([1.144, 0.352, 0.968]),
+    }),
+    center: Object.freeze([1.012, 0.044, 0.792]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.088,
+    pupilShape: 'Round',
+    irisHex: 0x26323c,
+    eyelidHex: 0x1d2630,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
   idle: 'prowl',
@@ -45,7 +139,31 @@ export const MOTION_PROFILE = Object.freeze({
   strike: 0.35,
   recovery: 0.9,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'gel',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Low',
+  attackStyle: 'tail_whip',
+  emergentActions: Object.freeze(['sun_bask', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
 });
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'gel',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'base',
+      chain: Object.freeze(['body']),
+      at: Object.freeze([0, -22 * VOXEL_SIZE, 0]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+  anchors: Object.freeze([]),
+});
+export const motionFit = MOTION_FIT;
+
 
 const WHALE_JOINT_LIMITS = Object.freeze({
   head: jointLimits('head', false, { rx: [-0.28, 0.3], ry: [-0.26, 0.26], rz: [-0.18, 0.18], bend: 0.34 }),
@@ -315,13 +433,15 @@ function buildHumpbackWhaleRig(id = ASSET_ID, ctx = {}) {
   const kernel = rig(id, VOXEL_SIZE, 'serpentine_aquatic', ctx, {
     oral: mouth.meta,
     limits: WHALE_JOINT_LIMITS,
-    motionProfile: MOTION_PROFILE,
-    ...(ctx.motionFit !== undefined ? { motionFit: ctx.motionFit } : {}),
+    eyeProfile: EYE_PROFILE,
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
   });
 
-  const part = sculptor(kernel);
+  const { part, eyeBox } = createEyeSculptor(kernel);
 
   // 1. BODY (main anterior thorax with pleated ventral throat sac)
   part('body', 'root', [0, 22, 20], [-18, 6, 6], [18, 38, 35], (draw) => {
@@ -362,12 +482,13 @@ function buildHumpbackWhaleRig(id = ASSET_ID, ctx = {}) {
       fillEllipsoid(draw, 0, topY, z + 2, 1.2, 1.0, 1.2, PAL.tubercleDark);
     }
 
-    // Expressive glowing lateral whale eyes set above jaw hinge
+    // Expressive glowing lateral whale eyes (`eye_cornea`) with orbital ridges (`eyelid_skin`)
     for (const side of [-1, 1]) {
-      fillBox(draw, side * 12 - 1, 21, 39, side * 12 + 1, 23, 42, (x, y, z) => {
-        if (y === 22 && z >= 40 && z <= 41) return PAL.eyeGlow;
-        return PAL.eyeRim;
-      });
+      eyeBox(side * 10, 24, 39, side * 12, 25, 42, PAL.eyeRim, 'eyelid_skin');
+      eyeBox(side * 10, 20, 39, side * 12, 20, 42, PAL.eyeRim, 'eyelid_skin');
+      eyeBox(side * 10, 21, 40, side * 12, 23, 41, (x, y, z) => (
+        y === 22 ? PAL.eyeGlow : PAL.eyeRim
+      ), 'eye_cornea');
     }
   });
 
@@ -582,7 +703,10 @@ export const ASSET_ENTRY = Object.freeze({
     speciesId: 'coastal_humpback_whale',
   }),
   bounds: DEFAULT_BOUNDS,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   polymorphicInstance: WHALE_ARCHETYPE_INSTANCE,
   buildVisual,

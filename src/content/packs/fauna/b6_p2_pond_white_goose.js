@@ -16,10 +16,9 @@
  *   sculpted in layered white coverts with subtle pearl-grey underside shading.
  * - Sturdy bipedal orange-red webbed feet (`leg_L/R_upper -> leg_L/R_lower -> foot_L/R`) resting
  *   flush at y = 0 on both LOD0 and LOD1, paired with `JointConstraints` (`jointLimits`)
- *   and bipedal `motionFit` (`preset: 'humanoid'`, L/R contacts + `muzzle` bill anchor).
+ *   and bipedal `motionFit` (`preset: 'avian'`, L/R contacts + `muzzle` bill anchor).
  */
 
-import { Euler, Quaternion, Vector3 } from 'three';
 import { rig } from '../../../core/VoxelV3RigKernel.js';
 import {
   axialProfile,
@@ -92,6 +91,8 @@ function shadeGooseHead(x, y, z) {
   return n > 0.3 ? PAL.whiteBright : PAL.whitePure;
 }
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.3, nightGlow: 0.15, moodTint: 'natural_amber' });
+
 export const GOOSE_MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'guard',
@@ -107,6 +108,13 @@ export const GOOSE_MOTION_PROFILE = Object.freeze({
   windup: 0.3,
   strike: 0.14,
   recovery: 0.34,
+  intelligenceTier: 'Low',
+  attackStyle: 'beak_peck_spur',
+  emergentActions: Object.freeze(['preen', 'dust_bathe', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'folded',
+  eyeProfile: EYE_PROFILE,
 });
 
 export const GOOSE_AVAILABLE_ACTIONS = Object.freeze([
@@ -162,7 +170,7 @@ const FIT_FRAME = Object.freeze({
 
 export const GOOSE_MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -204,12 +212,20 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
   }
 }
 
-const _AX_Y = new Vector3(0, 1, 0);
-const _AX_Z = new Vector3(0, 0, 1);
-const _Q1 = new Quaternion();
-const _Q2 = new Quaternion();
-const _Q3 = new Quaternion();
-const _WING_EULER = new Euler(0, 0, 0, 'XYZ');
+function zyzToEulerXYZ(a1, a2, a3) {
+  const c1 = Math.cos(a1), s1 = Math.sin(a1);
+  const c2 = Math.cos(a2), s2 = Math.sin(a2);
+  const c3 = Math.cos(a3), s3 = Math.sin(a3);
+  const m00 = c1 * c2 * c3 - s1 * s3;
+  const m01 = -c1 * c2 * s3 - s1 * c3;
+  const m02 = c1 * s2;
+  const m12 = s1 * s2;
+  const m22 = c2;
+  const ry = Math.asin(Math.max(-1, Math.min(1, m02)));
+  const rx = Math.atan2(-m12, m22);
+  const rz = Math.atan2(-m01, m00);
+  return { x: rx, y: ry, z: rz };
+}
 
 function smoothstep(v) {
   return v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
@@ -300,13 +316,10 @@ function applyGooseMotion(joints, t, clip, params) {
         sh.rotation.y = 0;
         sh.rotation.z = s * (-0.02 + 0.03 * flap);
       } else {
-        _Q1.setFromAxisAngle(_AX_Z, s * (0.16 * air + flap * spreadAmt));
-        _Q2.setFromAxisAngle(_AX_Y, -s * 1.42 * spreadAmt);
-        _Q3.setFromAxisAngle(_AX_Z, s * 1.42 * air);
-        _WING_EULER.setFromQuaternion(_Q1.multiply(_Q2).multiply(_Q3), 'XYZ');
-        sh.rotation.x = _WING_EULER.x;
-        sh.rotation.y = _WING_EULER.y;
-        sh.rotation.z = _WING_EULER.z;
+        const e = zyzToEulerXYZ(s * (0.16 * air + flap * spreadAmt), -s * 1.42 * spreadAmt, s * 1.42 * air);
+        sh.rotation.x = e.x;
+        sh.rotation.y = e.y;
+        sh.rotation.z = e.z;
       }
       commitJoint(sh);
     }
@@ -326,7 +339,7 @@ function wrapGooseHandle(handle) {
   const baseBindMotion = handle.bindMotion.bind(handle);
   handle.animate = function animateGoose(t, clip = 'idle', params) {
     const out = baseAnimate(t, clip, params);
-    if (out !== false) applyGooseMotion(handle.joints, t, clip, params);
+    if (out !== false && clip !== 'preen') applyGooseMotion(handle.joints, t, clip, params);
     return out;
   };
   handle.bindMotion = function bindGooseMotion(group, dna, instanceId) {
@@ -334,7 +347,7 @@ function wrapGooseHandle(handle) {
     const baseUpdate = driver.update.bind(driver);
     driver.update = function updateGoose(t, clip = 'idle', params) {
       const out = baseUpdate(t, clip, params);
-      if (out !== false) applyGooseMotion(driver.handle?.joints, t, clip, params);
+      if (out !== false && clip !== 'preen') applyGooseMotion(driver.handle?.joints, t, clip, params);
       return out;
     };
     return driver;
@@ -354,6 +367,20 @@ export function buildVisual(ctx = {}) {
   });
 
   const part = sculptor(rigHandle);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    rigHandle.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // 1. AXIAL WATERFOWL BODY + GRACEFUL MULTI-SEGMENT S-NECK:
   // pelvis -> torso -> neck_0 -> neck_1 -> neck_2 -> head + upturned tail_0
@@ -430,13 +457,13 @@ export function buildVisual(ctx = {}) {
 
   // 2. HEAD: Pure snow-white goose head, orange-red forehead knob, clean uniform orange upper bill
   const headPlug = loftSocketPlug(GOOSE_SECTIONS, 21, -1, 0.36, 2);
-  part(
+  partEye(
     'head',
     'neck_2',
     [0, 53, 21],
     [evenLo(-10), evenLo(44), evenLo(Math.min(15, headPlug.from))],
     [10, 64, 41],
-    ({ point, loft }) => {
+    ({ point, loft }, setMat) => {
       headPlug.draw(loft, PAL.whiteWarm);
       // Rounded pure snow-white cranium & nape (zero purple cap)
       fillEllipsoid(point, 0, 53.8, 22.8, 6.0, 6.2, 5.2, (x, y, z) =>
@@ -453,11 +480,22 @@ export function buildVisual(ctx = {}) {
         y >= 59 ? PAL.knobHighlight : PAL.knobOrange
       );
 
-      // Alert sky-blue eyes with dark pupil & crisp glint
+      // Alert sky-blue eyes with dark pupil & crisp glint (semantic eyelid + cornea)
       for (const s of [-1, 1]) {
-        point(s * 5, 56, 25, PAL.eyeBlue);
-        point(s * 5, 57, 25, PAL.eyePupil);
-        point(s * 5, 57, 26, PAL.eyeGlint);
+        for (let x = Math.min(s * 4, s * 5); x <= Math.max(s * 4, s * 5); x++) {
+          for (let y = 55; y <= 58; y++) {
+            for (let z = 24; z <= 27; z++) {
+              const isCore = y >= 56 && y <= 57 && z >= 25 && z <= 26;
+              if (isCore) {
+                const col = (y === 57 && z === 26 && Math.abs(x) === 5) ? PAL.eyeGlint
+                  : (y === 57 && z === 25 ? PAL.eyePupil : PAL.eyeBlue);
+                setMat(x, y, z, col, 'eye_cornea');
+              } else if (y === 58 || y === 55 || z === 24 || z === 27) {
+                setMat(x, y, z, PAL.whiteWarm, 'eyelid_skin');
+              }
+            }
+          }
+        }
       }
     }
   );
@@ -665,12 +703,48 @@ export function createInstance() {
     buildRigFn() {
       return buildVisual({
         lodLevel: 0,
-        motionProfile: GOOSE_MOTION_PROFILE,
+        eyeProfile: EYE_PROFILE,
+  motionProfile: GOOSE_MOTION_PROFILE,
+  motionFit: GOOSE_MOTION_FIT,
         availableActions: GOOSE_AVAILABLE_ACTIONS,
       });
     },
   });
 }
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.06, 0.024, 0.036]),
+      max: Object.freeze([-0.036, 0.072, 0.084]),
+    }),
+    center: Object.freeze([-0.048, 0.048, 0.06]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.012,
+    pupilShape: 'Round',
+    irisHex: 0x264060,
+    eyelidHex: 0xd88e32,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.048, 0.024, 0.036]),
+      max: Object.freeze([0.072, 0.072, 0.084]),
+    }),
+    center: Object.freeze([0.06, 0.048, 0.06]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.012,
+    pupilShape: 'Round',
+    irisHex: 0x264060,
+    eyelidHex: 0xd88e32,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
 
 export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
@@ -703,8 +777,11 @@ export const ASSET_ENTRY = Object.freeze({
     }
     return handle;
   },
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 
 export default ASSET_ENTRY;
+
+export const MOTION_FIT = GOOSE_MOTION_FIT;
