@@ -4191,7 +4191,9 @@ export class AssetMuseumViewer {
           });
           eyeLightBtn.setAttribute('aria-pressed', String(initNight));
           eyeLightBtn.classList.toggle('active', initNight);
-          eyeLightBtn.title = '切换生物昼夜瞳孔缩放与微弱反光';
+          eyeLightBtn.title = this._livingEyeController.optionB
+            ? '切换生物昼夜瞳孔缩放与微弱反光（微凹眼眶分层体素眼，体素眼睑逐格开合）'
+            : '切换生物昼夜瞳孔缩放与微弱反光';
           this._eyeLightingButton = eyeLightBtn;
           extraToggles.push({
             id: 't24_eye_lighting',

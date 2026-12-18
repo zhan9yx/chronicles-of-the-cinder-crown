@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "baselineSha": "9be5610e20ac4fd4dc69bfbba74590eb731916d0",
   "policy": "Read-only baseline allowlist for src/content/packs/**/*.js three imports. New files in src/content/packs/** must not import three.",
-  "totalCount": 106,
-  "mathOnlyCount": 103,
+  "totalCount": 105,
+  "mathOnlyCount": 102,
   "namespaceCount": 3,
   "files": [
     {
@@ -676,14 +676,6 @@
         "Euler",
         "Quaternion",
         "Vector3"
-      ]
-    },
-    {
-      "path": "src/content/packs/phase2Wire.js",
-      "category": "math_only",
-      "imports": [
-        "Euler",
-        "Quaternion"
       ]
     },
     {

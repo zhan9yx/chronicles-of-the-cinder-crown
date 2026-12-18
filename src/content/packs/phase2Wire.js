@@ -5,7 +5,6 @@
  * and lazy pack chunking.
  */
 
-import { Euler, Quaternion } from 'three';
 import { MASTER, upgrade } from '../../core/VoxelV3SurfaceCraft.js';
 import { locomotors, motionDNA } from '../../core/creature_motion/CreatureMotionDNA.js';
 import { creatureVocabulary } from '../../core/creature_motion/CreatureVocabulary.js';
@@ -72,6 +71,38 @@ const WRAPPED_PACKS = new WeakMap();
 const SCOPE_BOUND_HANDLES = new WeakMap();
 const HANDLE_PROVEN_WRAPPERS = new WeakMap();
 const ENTRY_PROVEN_WRAPPERS = new WeakMap();
+
+// Pure-data sidecars forwarded from Phase 2 modules onto wired entries. Each is read from the
+// camelCase export, the UPPER_SNAKE export, or the module default entry, in that order.
+const FORWARDED_SIDECARS = Object.freeze([
+  'eyeProfile',
+  'eyeSockets',
+  'intelligenceTier',
+  'emergentActions',
+  'emergentPrimitives',
+  'anatomicalPreset',
+  'bendSign',
+  'wingBind',
+  'attackStyle',
+  'fluidContainers',
+  'fluidSources',
+  'hydroRotors',
+  'roomKit',
+]);
+const FLUID_SIDECARS = new Set(['fluidContainers', 'fluidSources', 'hydroRotors']);
+const SIDECAR_UPPER_NAMES = Object.freeze(
+  Object.fromEntries(FORWARDED_SIDECARS.map((k) => [k, k.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase()]))
+);
+
+function readModSidecars(mod, def, { skipFluid = false } = {}) {
+  const out = {};
+  for (const key of FORWARDED_SIDECARS) {
+    if (skipFluid && FLUID_SIDECARS.has(key)) continue;
+    const value = mod?.[key] ?? mod?.[SIDECAR_UPPER_NAMES[key]] ?? def?.[key];
+    if (value !== undefined && value !== null) out[key] = value;
+  }
+  return out;
+}
 
 function readOwnDataDesc(obj, prop) {
   if (!obj || typeof obj !== 'object') return { present: false, ok: true, value: undefined };
@@ -322,10 +353,56 @@ function normalizeKineticParts(parts) {
 const SHEET_COMMON_KEYS = ['position', 'size', 'rotation', 'tint', 'id', 'name', 'axis', 'rotationY', 'rotY', 'color'];
 const GLASS_PANE_KEYS = new Set([...SHEET_COMMON_KEYS, 'opacity']);
 const CLOTH_PART_KEYS = new Set([...SHEET_COMMON_KEYS, 'pin', 'pinnedEdge', 'amplitude', 'phase', 'kind', 'continuous']);
-const _Q_ORIG = new Quaternion();
-const _Q_TURN_Y = new Quaternion().setFromAxisAngle({ x: 0, y: 1, z: 0 }, Math.PI / 2);
-const _Q_TURN_X = new Quaternion().setFromAxisAngle({ x: 1, y: 0, z: 0 }, -Math.PI / 2);
-const _E_TMP = new Euler(0, 0, 0, 'XYZ');
+
+// Pure-math quaternion helpers ([x, y, z, w]) matching three.js Euler 'XYZ' conventions.
+function quatFromAxisAngle(ax, ay, az, angle) {
+  const s = Math.sin(angle / 2);
+  return [ax * s, ay * s, az * s, Math.cos(angle / 2)];
+}
+
+function quatFromEulerXYZ(x, y, z) {
+  const c1 = Math.cos(x / 2);
+  const c2 = Math.cos(y / 2);
+  const c3 = Math.cos(z / 2);
+  const s1 = Math.sin(x / 2);
+  const s2 = Math.sin(y / 2);
+  const s3 = Math.sin(z / 2);
+  return [
+    s1 * c2 * c3 + c1 * s2 * s3,
+    c1 * s2 * c3 - s1 * c2 * s3,
+    c1 * c2 * s3 + s1 * s2 * c3,
+    c1 * c2 * c3 - s1 * s2 * s3,
+  ];
+}
+
+function quatMultiply(a, b) {
+  const [ax, ay, az, aw] = a;
+  const [bx, by, bz, bw] = b;
+  return [
+    ax * bw + aw * bx + ay * bz - az * by,
+    ay * bw + aw * by + az * bx - ax * bz,
+    az * bw + aw * bz + ax * by - ay * bx,
+    aw * bw - ax * bx - ay * by - az * bz,
+  ];
+}
+
+function eulerXYZFromQuat([x, y, z, w]) {
+  const m11 = 1 - 2 * (y * y + z * z);
+  const m12 = 2 * (x * y - w * z);
+  const m13 = 2 * (x * z + w * y);
+  const m22 = 1 - 2 * (x * x + z * z);
+  const m23 = 2 * (y * z - w * x);
+  const m32 = 2 * (y * z + w * x);
+  const m33 = 1 - 2 * (x * x + y * y);
+  const ey = Math.asin(Math.min(1, Math.max(-1, m13)));
+  if (Math.abs(m13) < 0.9999999) {
+    return [Math.atan2(-m23, m33), ey, Math.atan2(-m12, m11)];
+  }
+  return [Math.atan2(m32, m22), ey, 0];
+}
+
+const _Q_TURN_Y = Object.freeze(quatFromAxisAngle(0, 1, 0, Math.PI / 2));
+const _Q_TURN_X = Object.freeze(quatFromAxisAngle(1, 0, 0, -Math.PI / 2));
 
 function composeSheetRotation(p, turnQuat) {
   let rx = 0;
@@ -339,10 +416,8 @@ function composeSheetRotation(p, turnQuat) {
     ry = Math.PI / 2;
   }
   if (!turnQuat) return [rx, ry, rz];
-  _E_TMP.set(rx, ry, rz, 'XYZ');
-  _Q_ORIG.setFromEuler(_E_TMP).multiply(turnQuat);
-  _E_TMP.setFromQuaternion(_Q_ORIG, 'XYZ');
-  return [+_E_TMP.x.toFixed(6), +_E_TMP.y.toFixed(6), +_E_TMP.z.toFixed(6)];
+  const [ex, ey, ez] = eulerXYZFromQuat(quatMultiply(quatFromEulerXYZ(rx, ry, rz), turnQuat));
+  return [+ex.toFixed(6), +ey.toFixed(6), +ez.toFixed(6)];
 }
 
 function normalizeSheetParts(parts, isCloth) {
@@ -610,9 +685,9 @@ function wireCraftEntry(entry, cfg) {
   const useVs = vs > 0 ? vs : entry.budget?.voxelSizeMeters ?? 0.02;
   const useSpan = Array.isArray(span) && span.length === 3 ? span : validBounds(cfgBounds) ? spanFromBounds(cfgBounds, useVs) : [32, 32, 32];
 
-  const rawFluidContainers = mod.fluidContainers ?? def?.fluidContainers ?? null;
-  const rawFluidSources = mod.fluidSources ?? def?.fluidSources ?? null;
-  const rawHydroRotors = mod.hydroRotors ?? def?.hydroRotors ?? null;
+  const rawFluidContainers = mod.fluidContainers ?? mod.FLUID_CONTAINERS ?? def?.fluidContainers ?? null;
+  const rawFluidSources = mod.fluidSources ?? mod.FLUID_SOURCES ?? def?.fluidSources ?? null;
+  const rawHydroRotors = mod.hydroRotors ?? mod.HYDRO_ROTORS ?? def?.hydroRotors ?? null;
   const modFluidContainers = Array.isArray(rawFluidContainers) ? rawFluidContainers : null;
   const modFluidSources = Array.isArray(rawFluidSources) ? rawFluidSources : null;
   const modHydroRotors = Array.isArray(rawHydroRotors) ? rawHydroRotors : null;
@@ -630,6 +705,7 @@ function wireCraftEntry(entry, cfg) {
   const modKinetic = mod.kineticMetadata ?? def?.kineticMetadata ?? null;
   const modKineticParts = mod.kineticParts ?? def?.kineticParts ?? cfgKp ?? null;
   const modBuilding = mod.buildingMeta ?? def?.buildingMeta ?? null;
+  const modSidecars = readModSidecars(mod, def, { skipFluid: true });
 
   const buildFn = (id, ctx = {}) => {
     let handle = rawBuild(id, ctx);
@@ -745,6 +821,7 @@ function wireCraftEntry(entry, cfg) {
     ...(mergedFurn?.interactionSockets ? { interactionSockets: mergedFurn.interactionSockets } : {}),
     ...(Array.isArray(modClothParts) && modClothParts.length ? { clothParts: modClothParts } : {}),
     ...(Array.isArray(modGlassPanes) && modGlassPanes.length ? { glassPanes: modGlassPanes } : {}),
+    ...modSidecars,
     ...(modFluidContainers ? { fluidContainers: modFluidContainers } : {}),
     ...(modFluidSources ? { fluidSources: modFluidSources } : {}),
     ...(modHydroRotors ? { hydroRotors: modHydroRotors } : {}),
@@ -1375,6 +1452,7 @@ function wireCreatureEntry(entry, cfg) {
 
   const out = {
     ...entry,
+    ...readModSidecars(mod, def),
     craftTier: MASTER,
     bounds: useBounds,
     ...(useColliders ? { colliders: useColliders } : {}),

@@ -33,6 +33,7 @@ import {
   getCladeShowcaseActions,
   getCueTiming,
   getEligibleExtendedActions,
+  readOptionBEyeSockets,
   resolveCreatureClade,
   resolveCreaturePupilShape,
   resolveFamilyIntelligenceTier,
@@ -340,6 +341,112 @@ test('LivingEyeController: explicit eye_cornea binding, zero fallback spheres, n
     slimeCv.dispose();
     slimeHandle.dispose?.();
   }
+});
+
+test('LivingEyeController Option B: eyeSockets drive hard-edged micro-voxel eyelid, pupil aperture, eyeshine, and idempotent GPU disposal', () => {
+  const vs = 0.02;
+  const socket = (side, x) => ({
+    side,
+    bone: 'head',
+    bounds: { min: [x - 0.02, 0.06, 0.1], max: [x + 0.02, 0.1, 0.12] },
+    center: [x, 0.08, 0.11],
+    facing: [0, 0, 1],
+    voxelSize: vs,
+    pupilShape: PUPIL_SHAPES.VERTICAL_SLIT,
+    irisHex: '#d8a030',
+    eyelidHex: '#4a3a2c',
+    nocturnal: true,
+  });
+  const makeRig = () => {
+    const root = new THREE.Group();
+    const head = new THREE.Group();
+    head.name = 'head';
+    root.add(head);
+    return { root, head };
+  };
+  const countMeshes = (root) => {
+    let n = 0;
+    root.traverse((o) => {
+      if (o.isMesh) n += 1;
+    });
+    return n;
+  };
+  const isWholeSteps = (v, step) => Math.abs(v / step - Math.round(v / step)) < 1e-9;
+
+  // Neither eyeSockets[] nor eye_cornea: strictly unmounted, 0 added meshes.
+  const bare = makeRig();
+  const bareEyes = attachLivingEyeController(bare.root, { entry: { id: 'test_bare_beast' } });
+  assert.equal(bareEyes.mounted, false);
+  assert.equal(bareEyes.optionB, false);
+  assert.equal(countMeshes(bare.root), 0);
+  bareEyes.dispose();
+
+  // Invalid sockets (oblique facing, unknown bone, bad side) are dropped, never guessed.
+  const invalid = [
+    { ...socket('L', -0.03), facing: [0.5, 0, 0.5] },
+    { ...socket('R', 0.03), bone: 'missing_bone' },
+    { ...socket('X', 0.03) },
+  ];
+  assert.equal(readOptionBEyeSockets({ entry: { eyeSockets: invalid } }).length, 1);
+  const bad = makeRig();
+  const badEyes = attachLivingEyeController(bad.root, { entry: { id: 'test_bad_owl', eyeSockets: invalid } });
+  assert.equal(badEyes.mounted, false);
+  assert.equal(countMeshes(bad.root), 0);
+  badEyes.dispose();
+
+  // Valid L/R sockets mount pure orthogonal voxel layers under the socket bone.
+  const { root, head } = makeRig();
+  const eyes = attachLivingEyeController(root, { entry: { id: 'test_marsh_owl', eyeSockets: [socket('L', -0.03), socket('R', 0.03)] } });
+  assert.equal(eyes.mounted, true);
+  assert.equal(eyes.optionB, true);
+  assert.equal(eyes.eyeAssemblies.length, 2);
+  assert.equal(eyes.mountedRoots.length, 2);
+  assert.ok(eyes.mountedRoots.every((g) => g.parent === head));
+  const geoTypes = new Set();
+  root.traverse((o) => {
+    if (o.isMesh) geoTypes.add(o.geometry.type);
+  });
+  assert.deepEqual([...geoTypes], ['BoxGeometry']);
+
+  eyes.setAmbientOverride('day');
+  const dayState = eyes.update(0, { primitive: 'idle', paused: true });
+  const a = eyes.eyeAssemblies[0];
+  assert.equal(a.cols, 2);
+  assert.equal(a.rows, 2);
+  const dayPupilW = a.pupil.scale.x;
+  assert.ok(isWholeSteps(a.pupil.scale.x, a.pv) && isWholeSteps(a.pupil.scale.y, a.pv));
+  assert.equal(a.lid.visible, dayState.blinkClosed * a.rows >= 0.5);
+
+  eyes.setAmbientOverride('night');
+  const nightState = eyes.update(0, { primitive: 'idle', paused: true });
+  assert.ok(nightState.pupilDilation > dayState.pupilDilation);
+  assert.ok(a.pupil.scale.x > dayPupilW, 'slit aperture must widen by whole micro-voxels at night');
+  assert.ok(isWholeSteps(a.pupil.scale.x, a.pv));
+  assert.ok(a.pupilMat.emissiveIntensity >= 0.2, 'nocturnal socket must show subtle eyeshine');
+
+  // Eyelid shutter slides down in whole-voxel rows only.
+  const doze = eyes.update(0.2, { primitive: 'doze', paused: false });
+  assert.ok(doze.blinkClosed > 0.5);
+  assert.equal(a.lid.visible, true);
+  assert.ok(isWholeSteps(a.lid.scale.y, a.vs));
+  assert.equal(a.lid.scale.x, a.cols * a.vs);
+  eyes.update(0.2, { primitive: 'sleep', paused: false });
+  assert.equal(a.lid.scale.y, a.rows * a.vs);
+  assert.equal(a.catchlight.visible, false);
+
+  eyes.setHostileMood(true);
+  eyes.update(0, { primitive: 'idle', paused: true });
+  assert.ok(a.pupilMat.emissive.r > 0.9 && a.pupilMat.emissive.g < 0.3);
+
+  // Idempotent GPU disposal of every created geometry and material.
+  let disposed = 0;
+  for (const res of [...eyes._geos, ...eyes._mats]) res.addEventListener('dispose', () => (disposed += 1));
+  const expected = eyes._geos.length + eyes._mats.length;
+  eyes.dispose();
+  eyes.dispose();
+  assert.equal(disposed, expected);
+  assert.equal(head.children.length, 0);
+  assert.equal(countMeshes(root), 0);
 });
 
 test('AssetMuseumViewer integrates Turn-24 extended actions, eye chips, light-preset sync, and clean teardown', async (t) => {

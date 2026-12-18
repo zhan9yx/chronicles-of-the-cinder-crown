@@ -82,22 +82,26 @@ const _phase2BasePack = Object.freeze({
   baseClassesUsed: WARFRONT_BASE_CLASSES_USED,
   entries: WARFRONT_ALL_ENTRIES,
 
-  async load(resourceScope) {
-    const instances = WARFRONT_ALL_ENTRIES.map((entry) => {
-      const instance = entry.createInstance();
-      const visual = entry.buildVisual({ scope: resourceScope, variantSeed: 808 });
-      const vertexCount = (visual.object3D.userData.voxelStats || visual.stats).vertexCount;
-      visual.dispose();
-      return Object.freeze({
+  async load(resourceScope = null) {
+    // Lazy: no buildVisual() on load; geometry is built on demand per entry.
+    const instances = WARFRONT_ALL_ENTRIES.map((entry) =>
+      Object.freeze({
         id: entry.id,
         category: entry.category,
         baseClass: entry.baseClass,
         eventTrack: entry.worldEventStageMeta.eventTrack,
         escalationPhase: entry.worldEventStageMeta.escalationPhase,
-        instance,
-        verifiedVertexCount: vertexCount,
-      });
-    });
+        instance: entry.createInstance(),
+      })
+    );
+    let disposed = false;
+    const disposeLoaded = () => {
+      if (disposed) return;
+      disposed = true;
+    };
+    if (resourceScope && !resourceScope.disposed && typeof resourceScope.onDispose === 'function') {
+      resourceScope.onDispose(disposeLoaded);
+    }
 
     return Object.freeze({
       packId: 'pack_c8_warfront_and_calamity_setpieces',
@@ -105,6 +109,10 @@ const _phase2BasePack = Object.freeze({
       domain: 'buildings_civic',
       entryCount: WARFRONT_ALL_ENTRIES.length,
       instances: Object.freeze(instances),
+      get disposed() {
+        return disposed;
+      },
+      dispose: disposeLoaded,
     });
   },
 });

@@ -610,6 +610,7 @@ const motionFit = {
 3. **统一有神眼部材质与程序驱动（新增第 15 通道 `eye` + 语义材质 ID `30`/`31`）**：
    - 生物建模不再把眼睛混在普通哑光体素中：眼球/瞳孔表面统一赋语义材质 **`eye_cornea`（ID `30`）**，眼睑赋 **`eyelid_skin`（ID `31`）**（见 [`semantic_material_table.json`](../../docs/architecture_research/semantic_material_table.json)）。
    - `voxel_atlas.gdshader` 自动为 ID `30` 施加低粗糙度湿润角膜（`ROUGHNESS=0.05`）、视角高光眼神光（catchlight）、由 `eye_pupil_dilation` 控制的夜间瞳孔扩张（猫科/夜行捕食者显著放大）、由 `eye_tint_color` / `eye_night_glow` 驱动的夜间反光层或狂暴/气急败坏红瞳，以及由 `eye_blink_closed` 驱动的平滑眨眼/打盹/闭眼睡眠，无需为 337+35 个生物逐个手写眼睛动画。
+   - 眼部造型与眨眼口径已由下文 Turn 25 第 4 节 **Option B** 统一取代：眼睑必须按整格体素逐行开合，不再使用平滑缩放；Godot 端 `eye_blink_closed` 的平滑闭睑属于旧口径，待原生线按第 4 节改为逐格体素眼睑。
 
 ## Turn 25 动作物理稳定性、解剖极性、17 大类专属动作与云端建模-动作职责边界
 
@@ -696,3 +697,59 @@ const motionFit = {
 
 - `ActivityMatrix.js` 全部 49 族、**127** 种生态活动在 `rust/seed_core/src/action_vocab.rs` 中必须实现 **127/127** 确定性映射且 **0 项漏入通用 `ActionChannel::Additive`**。
 - `ActivityMatrix.js` 全部 **45** 种基础/条件原语（含此前缺失的 `check`、`chew`、`hang`、`ruminate`、`scratch`、`unload`、`wake`、`weave`、`yield`）、**25** 种大类生活/情绪原语与 **16** 种形态攻击曲线在 `godot/scripts/creature_animator.gd` 中必须实现 **100% 显式分支、0 通用回退泄漏**，由 `node scripts/engineering/check-motion-quality.mjs --parity-only` 与 `godot --headless --path godot --script res://tests/wp_eye_action_outfit_check.gd` 双门禁永久锁定。
+
+### 4. Option B 唯一眼部标准（微凹眼眶 + 分层微体素眼球 + 硬边体素眼睑）
+
+用户已正式批准 Option B 作为全部生物、宠物与人形的**唯一**眼部标准。旧的平滑球体眼、贴片圆眼和自动补眼方案一律作废；还没升级到 Option B 的资产保持原有静态雕刻眼，不由展馆或引擎替它补画。
+
+#### 4.1 原位替换铁律
+
+1. **先清后雕**：升级某只生物的眼睛时，必须先对原静态眼部体素执行 `g.clear()`，再在**同一坐标**上重新雕刻；严禁挪动原眼位，严禁在旧眼旁边另起一对新眼。
+2. **零重复眼**：升级后每侧只能有一只眼（多眼物种按真实眼数声明，例如蜘蛛 8 只），旧眼体素必须全部清除，不得残留在口鼻、下巴或额头。
+3. **零平滑几何**：眼球、瞳孔、眼神光和眼睑全部由正交体素构成，严禁 `SphereGeometry`、`CircleGeometry` 或任何圆形贴片。
+
+#### 4.2 雕刻要求
+
+1. **微凹眼眶**：在眉骨下方向内凹进 `0.5–1` 格体素，形成浅眼窝，让眼球落在眉骨阴影里，而不是贴在脸表面。
+2. **分层微体素眼球**：眼窝内按正交微体素（半格）依次铺虹膜、瞳孔和一格眼神光，统一赋语义材质 `eye_cornea`；瞳孔形状按物种取 `Round` / `VerticalSlit` / `HorizontalRect` / `GlowingCore`。
+3. **硬边上眼睑**：沿眼窝上缘雕一圈眼睑边，赋语义材质 `eyelid_skin`。眼睑只能整格存在，不做斜面或圆角。
+
+#### 4.3 `eyeSockets[]` 纯数据旁注
+
+每只已升级生物须在模块上导出 `eyeSockets`（或 `EYE_SOCKETS`，或写在默认条目上），`phase2Wire.js` 会把它原样转发到包内条目。坐标单位为米，均以 `bone` 的局部坐标系表示，与 `motionFit.anchors` 的口径一致。
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `side` | `'L' \| 'R' \| 'C'` | 左眼、右眼或居中单眼 |
+| `bone` | `string` | 眼窝所在骨骼，一般为 `head` |
+| `bounds` | `{ min: [x,y,z], max: [x,y,z] }` | 该眼雕刻体素的包围盒 |
+| `center` | `[x,y,z]` | 眼球体素块中心 |
+| `facing` | `[x,y,z]` | 眼睛朝向，必须是正交轴（如 `[0,0,1]`），斜向朝向会被拒收 |
+| `voxelSize` | `number` | 眼部所用整格体素边长 |
+| `pupilShape` | `string` | 同上四种瞳孔形状之一 |
+| `irisHex` | `'#rrggbb'` | 虹膜主色，夜间反光取此色 |
+| `eyelidHex` | `'#rrggbb'` | 眼睑皮色 |
+| `nocturnal` | `boolean` | 夜行物种为 `true`，夜里会显出微弱反光 |
+
+```js
+// 双眼朝前的夜行林鸮示例（头骨局部坐标，0.02 m 体素）
+export const eyeSockets = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.05, 0.06, 0.1], max: [-0.01, 0.1, 0.12] }, center: [-0.03, 0.08, 0.11], facing: [0, 0, 1], voxelSize: 0.02, pupilShape: 'Round', irisHex: '#d8a030', eyelidHex: '#4a3a2c', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.01, 0.06, 0.1], max: [0.05, 0.1, 0.12] }, center: [0.03, 0.08, 0.11], facing: [0, 0, 1], voxelSize: 0.02, pupilShape: 'Round', irisHex: '#d8a030', eyelidHex: '#4a3a2c', nocturnal: true },
+]);
+```
+
+#### 4.4 运行时行为（Web 展馆已落地）
+
+`src/dev/showcase/Turn24ShowcaseExtensions.js` 中的 `LivingEyeController` 只在资产提供有效 `eyeSockets[]` 或显式 `eye_cornea` 体素缓冲时挂载；两者都没有时保持未挂载，场景中不增加任何网格。挂载后：
+
+- 眨眼、打盹和睡眠时，眼睑按整格体素一行一行往下落，睡眠时完全盖住眼球，不做平滑缩放。
+- 瞳孔开口以整格微体素变化，夜里按物种明显放大（竖瞳横向加宽，横瞳纵向加高）。
+- `eye_cornea` 保持湿润低粗糙度，眼睛睁开时显示一格眼神光，闭眼时隐藏。
+- 夜行物种在暗光下显出微弱反光，狂暴情绪切换为深红瞳色。
+- 卸载时逐一释放自己创建的几何体与材质，重复调用 `dispose()` 不出错。
+
+#### 4.5 验收
+
+- 云端交付前，按第 6 节多角度渲染并识图复核：每侧只有一只眼、眼窝确实下凹、眼睑贴合眼窝上缘、口鼻与下巴没有残留旧眼。
+- `node --test tests/turn24-showcase-extensions.test.js` 必须通过，其中 Option B 用例锁定整格眼睑、整格瞳孔、零平滑几何与完整释放。

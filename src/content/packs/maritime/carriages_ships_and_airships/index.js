@@ -308,21 +308,24 @@ const _phase2BasePack = Object.freeze({
   entries: ALL_TRANSPORT_ENTRIES,
 
   async load(resourceScope = null) {
-    const instances = ALL_TRANSPORT_ENTRIES.map((entry) => {
-      const instance = entry.createInstance();
-      const visual = entry.buildVisual({ scope: resourceScope, contractBudget: true });
-      const stats = visual.object3D.userData.voxelStats;
-      visual.dispose();
-      return Object.freeze({
+    // Lazy: no buildVisual() on load; geometry is built on demand per entry.
+    const instances = ALL_TRANSPORT_ENTRIES.map((entry) =>
+      Object.freeze({
         id: entry.id,
         category: entry.category,
         baseClass: entry.baseClass,
         rarityTier: entry.discoveryMeta.rarityTier,
-        instance,
-        verifiedColors: stats.distinctColors,
-        verifiedVertices: stats.vertexCount,
-      });
-    });
+        instance: entry.createInstance(),
+      })
+    );
+    let disposed = false;
+    const disposeLoaded = () => {
+      if (disposed) return;
+      disposed = true;
+    };
+    if (resourceScope && !resourceScope.disposed && typeof resourceScope.onDispose === 'function') {
+      resourceScope.onDispose(disposeLoaded);
+    }
 
     return Object.freeze({
       packId: 'pack_c11_carriages_ships_and_airships',
@@ -330,6 +333,10 @@ const _phase2BasePack = Object.freeze({
       domain: 'maritime',
       entryCount: ALL_TRANSPORT_ENTRIES.length,
       instances: Object.freeze(instances),
+      get disposed() {
+        return disposed;
+      },
+      dispose: disposeLoaded,
     });
   },
 });

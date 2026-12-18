@@ -564,14 +564,8 @@ const _phase2BasePack = Object.freeze({
 
   async load(scope = null) {
     let disposed = false;
-    const instances = Object.freeze(
-      QUEST_BESPOKE_PROP_ENTRIES.map((entry) => {
-        const instance = entry.createInstance();
-        const visual = entry.buildVisual({ scope, contractBudget: true });
-        visual.dispose();
-        return instance;
-      })
-    );
+    // Lazy: no buildVisual() on load; geometry is built on demand per entry.
+    const instances = Object.freeze(QUEST_BESPOKE_PROP_ENTRIES.map((entry) => entry.createInstance()));
     const disposeLoaded = () => {
       if (disposed) return;
       disposed = true;

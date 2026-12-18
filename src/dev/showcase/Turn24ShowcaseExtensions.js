@@ -3535,14 +3535,106 @@ export class ExtendedCreatureCueDriver {
   }
 }
 
+const OPTION_B_SIDES = new Set(['L', 'R', 'C']);
+const OPTION_B_MAX_SOCKETS = 8;
+const OPTION_B_HEX_RE = /^#[0-9a-f]{6}$/i;
+const OPTION_B_PUPIL_SHAPES = new Set(Object.values(PUPIL_SHAPES));
+const OPTION_B_AXIS_ROTATION = Object.freeze({
+  z: Object.freeze([0, 0, 0]),
+  '-z': Object.freeze([0, Math.PI, 0]),
+  x: Object.freeze([0, Math.PI / 2, 0]),
+  '-x': Object.freeze([0, -Math.PI / 2, 0]),
+  y: Object.freeze([-Math.PI / 2, 0, 0]),
+  '-y': Object.freeze([Math.PI / 2, 0, 0]),
+});
+
+function readOptionBVec3(v) {
+  return Array.isArray(v) && v.length === 3 && v.every(Number.isFinite) ? Object.freeze([v[0], v[1], v[2]]) : null;
+}
+
+// Option B facings must be orthogonal grid axes; oblique facings are rejected, not rounded.
+function snapOptionBFacing(facing) {
+  const len = Math.hypot(facing[0], facing[1], facing[2]);
+  if (!(len > 1e-9)) return null;
+  for (let i = 0; i < 3; i += 1) {
+    if (Math.abs(facing[i]) >= 0.999 * len) {
+      return (facing[i] < 0 ? '-' : '') + 'xyz'[i];
+    }
+  }
+  return null;
+}
+
 /**
- * Living procedural creature eye controller (explicit sculpted eye channel only):
- * - Binds strictly to explicit real eye nodes (`eye_*`, `pupil_*`, `iris_*`, or
- *   `material.name === 'eye_cornea'` / `userData.materialKey === 'eye_cornea'`)
- * - NEVER synthesizes fallback `SphereGeometry` / `CircleGeometry` eyeballs or
- *   guesses bounding-box head landmarks (prevents duplicate snout/chin eyeballs)
- * - Drives nocturnal eyeshine glow, hostile crimson mood tint, and state telemetry
- * - Strict idempotent disposal
+ * Read and validate Option B `eyeSockets[]` pure-data sidecars (Skill 11 eye standard).
+ * Coordinates are meters in the local frame of `bone`. Invalid sockets are dropped.
+ * @returns {ReadonlyArray<object>}
+ */
+export function readOptionBEyeSockets(subject = {}) {
+  const raw = subject?.handle?.eyeSockets ?? subject?.entry?.eyeSockets ?? subject?.eyeSockets;
+  if (!Array.isArray(raw) || raw.length === 0) return Object.freeze([]);
+  const out = [];
+  for (const s of raw) {
+    if (out.length >= OPTION_B_MAX_SOCKETS) break;
+    if (!s || typeof s !== 'object') continue;
+    const center = readOptionBVec3(s.center);
+    const min = readOptionBVec3(s.bounds?.min);
+    const max = readOptionBVec3(s.bounds?.max);
+    const facing = readOptionBVec3(s.facing);
+    const axis = facing ? snapOptionBFacing(facing) : null;
+    if (!center || !min || !max || !axis) continue;
+    if (!OPTION_B_SIDES.has(s.side) || typeof s.bone !== 'string' || s.bone.length === 0) continue;
+    if (!(Number.isFinite(s.voxelSize) && s.voxelSize > 0)) continue;
+    if (!(max[0] > min[0] && max[1] > min[1] && max[2] > min[2])) continue;
+    out.push(
+      Object.freeze({
+        side: s.side,
+        bone: s.bone,
+        center,
+        bounds: Object.freeze({ min, max }),
+        axis,
+        voxelSize: s.voxelSize,
+        pupilShape: OPTION_B_PUPIL_SHAPES.has(s.pupilShape) ? s.pupilShape : null,
+        irisHex: OPTION_B_HEX_RE.test(s.irisHex ?? '') ? s.irisHex : null,
+        eyelidHex: OPTION_B_HEX_RE.test(s.eyelidHex ?? '') ? s.eyelidHex : null,
+        nocturnal: s.nocturnal === true,
+      })
+    );
+  }
+  return Object.freeze(out);
+}
+
+// Integer micro-voxel aperture [cols, rows] for a pupil shape and dilation inside the eye face grid.
+function optionBApertureMicro(shape, dilation, microCols, microRows) {
+  const d = clamp(Number.isFinite(dilation) ? dilation : 0.5, 0, 1);
+  const span = (n, lo) => clamp(Math.round(lo + d * (n - lo)), 1, n);
+  if (shape === PUPIL_SHAPES.VERTICAL_SLIT) {
+    return [clamp(Math.round(1 + d * d * (microCols - 1)), 1, microCols), microRows];
+  }
+  if (shape === PUPIL_SHAPES.HORIZONTAL_RECT) {
+    return [microCols, clamp(Math.round(1 + d * d * (microRows - 1)), 1, microRows)];
+  }
+  const side = Math.min(microCols, microRows);
+  const sq = span(side, 1);
+  return [sq, sq];
+}
+
+// Grid-aligned center offset for an integer span inside a grid of `total` cells of size `cell`.
+function optionBGridCenter(total, count, cell) {
+  const lead = Math.floor((total - count) / 2);
+  return -(total * cell) / 2 + (lead + count / 2) * cell;
+}
+
+/**
+ * Living procedural creature eye controller (Skill 11 Option B canonical eye standard):
+ * - Mounts ONLY when the asset provides validated `eyeSockets[]` sidecars or explicit
+ *   `eye_cornea` voxel buffers (`material.name` / `userData.materialKey`); otherwise it
+ *   stays unmounted and adds 0 meshes
+ * - Option B sockets get pure orthogonal micro-voxel layers parented to the socket bone:
+ *   a hard-edged eyelid shutter that slides down in whole-voxel steps on blink/doze/sleep,
+ *   an integer micro-voxel pupil aperture that widens at night, and a single catchlight voxel
+ * - NEVER synthesizes `SphereGeometry` / `CircleGeometry` eyeballs or guesses head landmarks
+ * - Drives glossy wet `eye_cornea`, nocturnal eyeshine glow, hostile crimson mood tint
+ * - Strict idempotent GPU disposal of every geometry and material it created
  */
 export class LivingEyeController {
   constructor(rootGroup, subject = {}) {
@@ -3554,9 +3646,11 @@ export class LivingEyeController {
     this.archetype = archetype;
     this.seed = deterministicHash(this.familyToken);
     this.pupilShape = resolveCreaturePupilShape(subject);
-    this.nocturnal = isNocturnalCreature(subject);
+    this.eyeSockets = readOptionBEyeSockets(subject);
+    this.nocturnal = isNocturnalCreature(subject) || this.eyeSockets.some((s) => s.nocturnal);
 
     this.mounted = false;
+    this.optionB = false;
     this.explicitNodes = [];
     this.mountedRoots = [];
     this.eyeAssemblies = [];
@@ -3588,27 +3682,145 @@ export class LivingEyeController {
     const foundExplicit = [];
     this.rootGroup.traverse((node) => {
       if (node.userData && node.userData.isTurn24EyeNode) return;
-      const n = String(node.name || '').toLowerCase();
+      if (!node.isMesh) return;
       const matName = String(node.material?.name || '').toLowerCase();
       const matKey = String(node.userData?.materialKey || '').toLowerCase();
-      if (
-        n.indexOf('eye_') === 0 ||
-        n.indexOf('pupil_') === 0 ||
-        n.indexOf('iris_') === 0 ||
-        matName === 'eye_cornea' ||
-        matKey === 'eye_cornea'
-      ) {
+      if (matName === 'eye_cornea' || matKey === 'eye_cornea') {
         foundExplicit.push(node);
       }
     });
-    if (foundExplicit.length > 0) {
-      this.explicitNodes = foundExplicit;
+    for (let i = 0; i < foundExplicit.length; i += 1) {
+      const mat = foundExplicit[i].material;
+      if (mat && Number.isFinite(mat.roughness) && mat.roughness > 0.08) mat.roughness = 0.06;
+    }
+    this.explicitNodes = foundExplicit;
+
+    for (let i = 0; i < this.eyeSockets.length; i += 1) {
+      this._mountOptionBSocket(this.eyeSockets[i], i);
+    }
+    this.optionB = this.eyeAssemblies.length > 0;
+
+    if (foundExplicit.length > 0 || this.optionB) {
       this.mounted = true;
       this.update(0, { primitive: 'idle', lightPresetId: this._lightPresetId, paused: false });
     }
     // Intentionally NO fallback SphereGeometry / bounding-box eyeball synthesis:
-    // creatures without an explicit sculpted `eye_cornea` channel keep their own
-    // static sculpted voxel eyes cleanly untouched until upgraded in-place.
+    // creatures without `eyeSockets[]` or an explicit `eye_cornea` channel keep their own
+    // static sculpted voxel eyes cleanly untouched until upgraded in-place (Skill 11 Option B).
+  }
+
+  _mountOptionBSocket(socket, index) {
+    const bone = this.rootGroup.getObjectByName(socket.bone);
+    if (!bone) return;
+    const vs = socket.voxelSize;
+    const pv = vs / 2;
+    const { min, max } = socket.bounds;
+    const dx = max[0] - min[0];
+    const dy = max[1] - min[1];
+    const dz = max[2] - min[2];
+    const ax = socket.axis.replace('-', '');
+    const [width, height, depth] = ax === 'x' ? [dz, dy, dx] : ax === 'y' ? [dx, dz, dy] : [dx, dy, dz];
+    const cols = Math.max(1, Math.round(width / vs));
+    const rows = Math.max(1, Math.round(height / vs));
+
+    if (!this._voxelGeo) {
+      this._voxelGeo = new THREE.BoxGeometry(1, 1, 1);
+      this._geos.push(this._voxelGeo);
+    }
+    const lidMat = new THREE.MeshStandardMaterial({
+      name: 'eyelid_skin',
+      color: socket.eyelidHex ?? '#5a4636',
+      roughness: 0.82,
+      metalness: 0,
+      flatShading: true,
+    });
+    const pupilMat = new THREE.MeshStandardMaterial({
+      name: 'eye_pupil_aperture',
+      color: '#0a0a0c',
+      roughness: 0.08,
+      metalness: 0.02,
+      emissive: '#000000',
+      flatShading: true,
+    });
+    const catchMat = new THREE.MeshBasicMaterial({ name: 'eye_catchlight', color: '#ffffff' });
+    this._mats.push(lidMat, pupilMat, catchMat);
+
+    const makeVoxel = (mat, name) => {
+      const mesh = new THREE.Mesh(this._voxelGeo, mat);
+      mesh.name = name;
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      mesh.userData.isTurn24EyeNode = true;
+      return mesh;
+    };
+    const group = new THREE.Group();
+    group.name = `Turn24OptionBEye_${socket.side}${index}`;
+    group.userData.isTurn24EyeNode = true;
+    group.position.set(socket.center[0], socket.center[1], socket.center[2]);
+    const rot = OPTION_B_AXIS_ROTATION[socket.axis];
+    group.rotation.set(rot[0], rot[1], rot[2]);
+    const lid = makeVoxel(lidMat, `${group.name}_eyelid`);
+    const pupil = makeVoxel(pupilMat, `${group.name}_pupil`);
+    const catchlight = makeVoxel(catchMat, `${group.name}_catchlight`);
+    group.add(pupil, catchlight, lid);
+    bone.add(group);
+    this.mountedRoots.push(group);
+
+    this.eyeAssemblies.push({
+      socket,
+      group,
+      lid,
+      pupil,
+      catchlight,
+      lidMat,
+      pupilMat,
+      irisColor: socket.irisHex ? new THREE.Color(socket.irisHex) : null,
+      vs,
+      pv,
+      cols,
+      rows,
+      microCols: cols * 2,
+      microRows: rows * 2,
+      front: depth / 2,
+    });
+  }
+
+  _updateOptionBAssembly(a, state) {
+    const { vs, pv, cols, rows, microCols, microRows, front } = a;
+    // Eyelid shutter: whole-voxel rows from the top, never a smooth scale.
+    const closedRows = Math.min(rows, Math.round(clamp(state.blinkClosed, 0, 1) * rows));
+    a.lid.visible = closedRows > 0;
+    if (closedRows > 0) {
+      a.lid.scale.set(cols * vs, closedRows * vs, vs / 2);
+      a.lid.position.set(0, (rows * vs) / 2 - (closedRows * vs) / 2, front + vs / 4);
+    }
+
+    const shape = a.socket.pupilShape ?? state.pupilShape ?? this.pupilShape;
+    const [pc, pr] = optionBApertureMicro(shape, state.pupilDilation, microCols, microRows);
+    a.pupil.scale.set(pc * pv, pr * pv, pv / 2);
+    a.pupil.position.set(optionBGridCenter(microCols, pc, pv), optionBGridCenter(microRows, pr, pv), front + pv / 4);
+
+    const catchCol = a.socket.side === 'R' ? Math.min(1, microCols - 1) : Math.max(0, microCols - 2);
+    const catchRow = Math.min(1, microRows - 1);
+    a.catchlight.visible = state.catchlightGain > 0.15 && catchRow >= closedRows * 2;
+    a.catchlight.scale.set(pv, pv, pv / 2);
+    a.catchlight.position.set(
+      -(microCols * pv) / 2 + (catchCol + 0.5) * pv,
+      (microRows * pv) / 2 - (catchRow + 0.5) * pv,
+      front + pv * 0.75
+    );
+
+    const darkNight = this.getEffectiveAmbientLight() < 0.45;
+    const openFactor = clamp(1 - state.blinkClosed, 0, 1);
+    let glow = Math.max(state.nightGlow * 1.1, this._hostileOverride ? 0.55 : 0);
+    if (a.socket.nocturnal && darkNight) glow = Math.max(glow, 0.4 * openFactor);
+    if (!this._hostileOverride && a.irisColor) {
+      a.pupilMat.emissive.copy(a.irisColor);
+    } else {
+      const [ir, ig, ib] = state.irisTintRgb;
+      a.pupilMat.emissive.setRGB(ir, ig, ib);
+    }
+    a.pupilMat.emissiveIntensity = glow;
   }
 
   setLightPresetId(presetId) {
@@ -3683,6 +3895,9 @@ export class LivingEyeController {
         }
       }
     }
+    for (let i = 0; i < this.eyeAssemblies.length; i += 1) {
+      this._updateOptionBAssembly(this.eyeAssemblies[i], state);
+    }
 
     return state;
   }
@@ -3704,10 +3919,12 @@ export class LivingEyeController {
       this._mats[i].dispose();
     }
     this._mats.length = 0;
+    this._voxelGeo = null;
     this._irisMat = null;
     this._pupilMat = null;
     this._catchMat = null;
     this.mounted = false;
+    this.optionB = false;
     this.rootGroup = null;
   }
 }
