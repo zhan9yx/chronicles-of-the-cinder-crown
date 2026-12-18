@@ -21,6 +21,7 @@ const SUPPORTED_CHANNELS: Array = [
 	"combat",
 	"forage",
 	"environment",
+	"eye",
 ]
 
 @export var auto_step: bool = true
@@ -41,6 +42,15 @@ var _has_target_pos: bool = false
 var _variant_seed: int = 0
 var _phase: float = 0.0
 var _last_pose: Dictionary = {}
+var _prev_pose: Dictionary = {}
+var _blend_duration: float = 0.0
+var _blend_elapsed: float = 0.0
+var _eye_clock: float = 0.0
+var _family_id: String = ""
+var _ambient_light: float = 0.75
+var _alertness: float = 0.20
+var _last_eye_state: Dictionary = {}
+var _bound_shader_materials: Array[ShaderMaterial] = []
 
 
 func _process(delta: float) -> void:
@@ -62,6 +72,22 @@ func bind_target(target_root: Node3D) -> void:
 	if _skeleton != null:
 		_cache_bone_indices(_skeleton)
 	_cache_part_nodes(_target_root)
+	_bound_shader_materials.clear()
+	_cache_shader_materials(_target_root)
+
+
+func set_creature_context(family_id: String, ambient_light: float = 0.75, alertness: float = 0.20) -> void:
+	_family_id = family_id.strip_edges().to_lower()
+	_ambient_light = clampf(ambient_light, 0.0, 1.0)
+	_alertness = clampf(alertness, 0.0, 1.0)
+
+
+func transition_to_cue(cue: Dictionary, blend_sec: float = 0.25) -> bool:
+	if not _last_pose.is_empty():
+		_prev_pose = _last_pose.duplicate(true)
+		_blend_duration = clampf(blend_sec, 0.0, 1.5)
+		_blend_elapsed = 0.0
+	return apply_action_cue(cue)
 
 
 func apply_action_cue_json(cue_json: String) -> bool:
@@ -107,6 +133,7 @@ func apply_action_cue(cue: Dictionary) -> bool:
 
 func step_animation(delta: float) -> Dictionary:
 	var dt: float = clampf(delta, 0.0, 0.1)
+	_eye_clock += dt
 	var freq: float = _resolve_frequency(_active_primitive, _active_channel)
 	if _active_loop_mode == "once":
 		_phase = minf(_phase + dt * freq, TAU)
@@ -115,10 +142,26 @@ func step_animation(delta: float) -> Dictionary:
 	else:
 		_phase = fmod(_phase + dt * freq, TAU * 64.0)
 
-	var pose: Dictionary = _evaluate_pose(_active_primitive, _active_channel, _active_intensity, _phase)
+	var target_pose: Dictionary = _evaluate_pose(_active_primitive, _active_channel, _active_intensity, _phase)
+	var pose: Dictionary = target_pose
+	if _blend_duration > 0.001 and not _prev_pose.is_empty():
+		_blend_elapsed = minf(_blend_elapsed + dt, _blend_duration)
+		var alpha: float = clampf(_blend_elapsed / _blend_duration, 0.0, 1.0)
+		var smooth: float = alpha * alpha * (3.0 - 2.0 * alpha)
+		pose = _lerp_pose(_prev_pose, target_pose, smooth)
+		if alpha >= 1.0:
+			_blend_duration = 0.0
+			_prev_pose.clear()
+
 	_last_pose = pose
 	_apply_pose_to_target(pose)
+	_last_eye_state = _evaluate_eye_state(_family_id, _active_primitive, _ambient_light, _alertness, _eye_clock, _variant_seed)
+	_apply_eye_state_to_materials(_last_eye_state)
 	return pose.duplicate(true)
+
+
+func get_eye_state() -> Dictionary:
+	return _last_eye_state.duplicate(true)
 
 
 func get_supported_channels() -> PackedStringArray:
@@ -222,6 +265,48 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 			root_euler = Vector3(0.04 * inten, 0.0, 0.03 * s * inten)
 			head_pitch = 0.10 * inten
 			tail_wag = 0.05 * s * inten
+		"doze", "nod_off":
+			root_offset = Vector3(0.0, -0.20 * inten + 0.008 * s * inten, 0.0)
+			root_euler = Vector3(0.06 * inten, 0.0, 0.04 * s * inten)
+			head_pitch = (0.36 + 0.18 * maxf(0.0, s)) * inten
+			head_yaw = 0.06 * c * inten
+			ear_twitch = -0.18 * inten
+			tail_wag = 0.03 * s * inten
+		"sleep", "deep_sleep":
+			root_offset = Vector3(0.0, -0.28 * inten + 0.012 * s * inten, 0.0)
+			root_euler = Vector3(0.10 * inten, 0.0, 0.22 * inten)
+			head_pitch = 0.44 * inten
+			ear_twitch = -0.28 * inten
+			tail_wag = 0.02 * s * inten
+		"dance", "celebrate_dance":
+			root_offset = Vector3(0.05 * s * inten, 0.11 * absf(s2) * inten, 0.0)
+			root_euler = Vector3(-0.06 * c * inten, 0.34 * s * inten, 0.16 * c * inten)
+			head_pitch = -0.14 * absf(s2) * inten
+			head_yaw = 0.28 * c * inten
+			jaw_open = 0.24 * maxf(0.0, s2) * inten
+			limb_stride = 0.52 * s2 * inten
+			tail_wag = 0.44 * s2 * inten
+			ear_twitch = 0.25 * absf(s) * inten
+		"tantrum", "frustrated_stomp":
+			var stomp: float = sin(ph * 3.0)
+			root_offset = Vector3(0.03 * stomp * inten, 0.08 * absf(stomp) * inten, 0.04 * c * inten)
+			root_euler = Vector3(0.16 * stomp * inten, 0.28 * s * inten, 0.18 * stomp * inten)
+			head_pitch = -0.24 * inten
+			head_yaw = 0.45 * stomp * inten
+			jaw_open = 0.56 * absf(stomp) * inten
+			limb_stride = 0.78 * stomp * inten
+			ear_twitch = -0.36 * inten
+			tail_wag = 0.52 * stomp * inten
+		"flee_panic", "rout":
+			var panic_wave: float = sin(ph * 2.5)
+			root_offset = Vector3(0.04 * panic_wave * inten, 0.14 * absf(s) * inten, 0.18 * s * inten)
+			root_euler = Vector3(0.24 * inten, 0.14 * panic_wave * inten, 0.12 * s * inten)
+			head_pitch = -0.12 * inten
+			head_yaw = 0.58 * s * inten
+			jaw_open = 0.34 * absf(s) * inten
+			limb_stride = 1.05 * s * inten
+			ear_twitch = -0.40 * inten
+			tail_wag = -0.28 * inten
 		"hop", "trot", "drift", "turn":
 			root_offset = Vector3(0.0, 0.14 * maxf(0.0, s) * inten, 0.0)
 			root_euler = Vector3(0.08 * c * inten, 0.18 * s * inten if prim == "turn" else 0.0, 0.0)
@@ -275,6 +360,8 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 			head_pitch += 0.18 * inten
 		"environment":
 			root_euler.z += 0.05 * c * inten
+		"eye":
+			head_yaw += 0.08 * s * inten
 
 	return {
 		"primitive": prim,
@@ -360,8 +447,16 @@ func _resolve_frequency(prim: String, chan: String) -> float:
 	match prim:
 		"shake_water", "groom_shake_water", "shed":
 			return 6.0
-		"charge", "gallop", "startle":
-			return 8.0
+		"charge", "gallop", "startle", "flee_panic", "rout":
+			return 8.5
+		"tantrum", "frustrated_stomp":
+			return 6.8
+		"dance", "celebrate_dance":
+			return 4.6
+		"doze", "nod_off":
+			return 1.1
+		"sleep", "deep_sleep":
+			return 0.75
 		"howl", "horn", "sound_alarm_howl":
 			return 2.2
 		"drink", "sip", "bask", "relax", "idle":
@@ -412,8 +507,109 @@ func _normalize_channel(raw_channel: String) -> String:
 			return "forage"
 		"Environment":
 			return "environment"
+		"Eye":
+			return "eye"
 		_:
 			return "additive"
+
+
+func _lerp_pose(a: Dictionary, b: Dictionary, w: float) -> Dictionary:
+	var out: Dictionary = b.duplicate(true)
+	out["root_offset"] = (a.get("root_offset", Vector3.ZERO) as Vector3).lerp(b.get("root_offset", Vector3.ZERO) as Vector3, w)
+	out["root_euler"] = (a.get("root_euler", Vector3.ZERO) as Vector3).lerp(b.get("root_euler", Vector3.ZERO) as Vector3, w)
+	for key: String in ["head_pitch", "head_yaw", "jaw_open", "tail_wag", "limb_stride", "wing_flap", "ear_twitch"]:
+		out[key] = lerpf(float(a.get(key, 0.0)), float(b.get(key, 0.0)), w)
+	return out
+
+
+func _evaluate_eye_state(family_id: String, prim: String, ambient: float, alert: float, t: float, seed_val: int) -> Dictionary:
+	var darkness: float = 1.0 - clampf(ambient, 0.0, 1.0)
+	var nocturnal: bool = family_id.contains("cat") or family_id.contains("wolf") or family_id.contains("fox") or family_id.contains("werewolf") or family_id.contains("vampire") or family_id.contains("bat")
+	var period: float = 3.4 + float(posmod(seed_val, 19)) * 0.1
+	var phase_off: float = float(posmod(seed_val * 37, 255)) / 255.0 * period
+	var cyc: float = fmod(t + phase_off, period)
+	var natural_blink: float = 0.0
+	if cyc < 0.07:
+		natural_blink = cyc / 0.07
+	elif cyc < 0.14:
+		natural_blink = 1.0 - (cyc - 0.07) / 0.07
+
+	var blink_closed: float = natural_blink
+	var mood: String = "calm"
+	var dilation: float = clampf((0.34 + 0.62 * darkness) if nocturnal else (0.38 + 0.42 * darkness), 0.24, 0.98)
+	var tint: Color = Color(0.82, 0.86, 0.84, 1.0)
+	var night_glow: float = 0.0
+
+	if prim == "sleep" or prim == "deep_sleep":
+		blink_closed = 1.0
+		mood = "sleeping"
+		dilation = 0.28
+	elif prim == "doze" or prim == "nod_off":
+		blink_closed = maxf(natural_blink, clampf(0.62 + 0.25 * absf(sin(t * 0.9)), 0.55, 0.92))
+		mood = "drowsy"
+		dilation *= 0.80
+	elif prim == "tantrum" or prim == "roar" or prim == "quarrel" or prim.begins_with("attack") or prim == "charge":
+		mood = "hostile_crimson"
+		dilation = clampf(dilation + 0.18, 0.45, 0.98)
+		tint = Color(0.96, 0.22, 0.14, 1.0)
+		night_glow = 0.42 + 0.35 * darkness if (nocturnal or darkness > 0.55) else 0.18
+	elif prim == "flee_panic" or prim == "rout" or prim == "startle":
+		mood = "fear_constricted"
+		dilation = 0.24
+		tint = Color(0.92, 0.86, 0.52, 1.0)
+		night_glow = 0.08 * darkness
+	elif darkness > 0.60:
+		mood = "nocturnal"
+		if family_id.contains("vampire") or family_id.contains("werewolf"):
+			tint = Color(0.94, 0.24, 0.18, 1.0)
+		elif nocturnal:
+			tint = Color(0.92, 0.76, 0.28, 1.0)
+		night_glow = 0.55 * clampf((darkness - 0.50) * 2.0, 0.0, 1.0) if nocturnal else 0.10 * darkness
+	elif alert > 0.65:
+		mood = "alert"
+		tint = Color(0.95, 0.72, 0.24, 1.0)
+		night_glow = 0.08
+
+	var open_factor: float = clampf(1.0 - blink_closed, 0.0, 1.0)
+	return {
+		"mood": mood,
+		"blink_closed": blink_closed,
+		"pupil_dilation": dilation,
+		"iris_tint": tint,
+		"catchlight_gain": 0.92 * open_factor,
+		"night_glow": night_glow * open_factor,
+	}
+
+
+func _cache_shader_materials(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.material_override is ShaderMaterial:
+			_bound_shader_materials.append(mi.material_override as ShaderMaterial)
+		if mi.mesh != null:
+			for s_idx: int in range(mi.mesh.get_surface_count()):
+				var sm: Material = mi.get_active_material(s_idx)
+				if sm is ShaderMaterial and not _bound_shader_materials.has(sm):
+					_bound_shader_materials.append(sm as ShaderMaterial)
+	for child: Node in node.get_children():
+		_cache_shader_materials(child)
+
+
+func _apply_eye_state_to_materials(eye_state: Dictionary) -> void:
+	if _bound_shader_materials.is_empty():
+		return
+	var blink: float = float(eye_state.get("blink_closed", 0.0))
+	var dilation: float = float(eye_state.get("pupil_dilation", 0.5))
+	var tint: Color = eye_state.get("iris_tint", Color(0.85, 0.88, 0.86, 1.0)) as Color
+	var glow: float = float(eye_state.get("night_glow", 0.0))
+	var catchlight: float = float(eye_state.get("catchlight_gain", 0.92))
+	for sm: ShaderMaterial in _bound_shader_materials:
+		if sm != null and is_instance_valid(sm):
+			sm.set_shader_parameter("eye_blink_closed", blink)
+			sm.set_shader_parameter("eye_pupil_dilation", dilation)
+			sm.set_shader_parameter("eye_tint_color", tint)
+			sm.set_shader_parameter("eye_night_glow", glow)
+			sm.set_shader_parameter("eye_catchlight_gain", catchlight)
 
 
 func _find_skeleton(node: Node) -> Skeleton3D:

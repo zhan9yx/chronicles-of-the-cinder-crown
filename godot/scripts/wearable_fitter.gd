@@ -7,21 +7,44 @@ extends Node
 ## with capsule anti-clipping constraints.
 
 const SLOT_BONE_CANDIDATES: Dictionary = {
-	"head": ["head", "Head", "neck_0"],
-	"helmet": ["head", "Head", "neck_0"],
+	"head": ["head", "Head", "neck_0", "neck"],
+	"head_crown": ["head", "Head", "neck_0", "neck"],
+	"head_face": ["head", "Head", "neck_0", "neck"],
+	"helmet": ["head", "Head", "neck_0", "neck"],
+	"neck": ["neck", "neck_0", "chest", "torso"],
 	"cape": ["torso", "chest", "Chest", "spine_upper", "spine", "neck_0"],
 	"cloak": ["torso", "chest", "Chest", "spine_upper", "spine", "neck_0"],
 	"back": ["torso", "chest", "Chest", "spine_upper", "spine"],
 	"torso": ["torso", "chest", "Chest", "spine"],
-	"chest": ["torso", "chest", "Chest", "spine"],
+	"chest": ["chest", "Chest", "torso", "spine"],
+	"spine": ["spine", "torso", "chest", "pelvis"],
+	"pelvis": ["pelvis", "Pelvis", "hips", "Hips", "root"],
 	"skirt": ["pelvis", "Pelvis", "hips", "Hips", "root"],
 	"waist": ["pelvis", "Pelvis", "hips", "Hips", "root"],
 	"belt": ["pelvis", "Pelvis", "hips", "Hips", "root"],
-	"shoulder_l": ["shoulder_L", "arm_L_upper", "leg_FL_upper", "torso"],
-	"shoulder_r": ["shoulder_R", "arm_R_upper", "leg_FR_upper", "torso"],
-	"hand_l": ["hand_L", "paw_FL", "arm_L_lower", "torso"],
-	"hand_r": ["hand_R", "paw_FR", "arm_R_lower", "torso"],
+	"shoulder_l": ["shoulder.L", "shoulder_L", "upperArm.L", "arm_L_upper", "torso"],
+	"shoulder_r": ["shoulder.R", "shoulder_R", "upperArm.R", "arm_R_upper", "torso"],
+	"upper_arm_l": ["upperArm.L", "arm_L_upper", "shoulder.L", "torso"],
+	"upper_arm_r": ["upperArm.R", "arm_R_upper", "shoulder.R", "torso"],
+	"forearm_l": ["forearm.L", "arm_L_lower", "upperArm.L", "torso"],
+	"forearm_r": ["forearm.R", "arm_R_lower", "upperArm.R", "torso"],
+	"hand_l": ["hand.L", "hand_L", "paw_FL", "forearm.L", "arm_L_lower", "torso"],
+	"hand_r": ["hand.R", "hand_R", "paw_FR", "forearm.R", "arm_R_lower", "torso"],
+	"thigh_l": ["thigh.L", "leg_L_upper", "leg_BL_upper", "pelvis"],
+	"thigh_r": ["thigh.R", "leg_R_upper", "leg_BR_upper", "pelvis"],
+	"shin_l": ["shin.L", "leg_L_lower", "leg_BL_lower", "thigh.L", "pelvis"],
+	"shin_r": ["shin.R", "leg_R_lower", "leg_BR_lower", "thigh.R", "pelvis"],
+	"foot_l": ["foot.L", "foot_L", "shin.L", "pelvis"],
+	"foot_r": ["foot.R", "foot_R", "shin.R", "pelvis"],
 }
+
+const BODY_ARCHETYPE_SCALES: Dictionary = {
+	"petite": Vector3(0.90, 0.88, 0.90),
+	"standard": Vector3(1.00, 1.00, 1.00),
+	"stout": Vector3(1.16, 1.14, 1.16),
+}
+
+const PROTECTED_BODY_REGIONS: Array = ["HEAD", "NECK", "HAND_L", "HAND_R"]
 
 const SLOT_FALLBACK_OFFSETS: Dictionary = {
 	"head": Vector3(0.0, 1.55, 0.0),
@@ -36,8 +59,23 @@ const SLOT_FALLBACK_OFFSETS: Dictionary = {
 	"belt": Vector3(0.0, 0.90, 0.0),
 	"shoulder_l": Vector3(-0.26, 1.34, 0.0),
 	"shoulder_r": Vector3(0.26, 1.34, 0.0),
+	"upper_arm_l": Vector3(-0.30, 1.22, 0.0),
+	"upper_arm_r": Vector3(0.30, 1.22, 0.0),
+	"forearm_l": Vector3(-0.34, 1.02, 0.06),
+	"forearm_r": Vector3(0.34, 1.02, 0.06),
 	"hand_l": Vector3(-0.38, 0.92, 0.14),
 	"hand_r": Vector3(0.38, 0.92, 0.14),
+	"pelvis": Vector3(0.0, 0.90, 0.0),
+	"spine": Vector3(0.0, 1.04, 0.0),
+	"neck": Vector3(0.0, 1.44, 0.0),
+	"head_crown": Vector3(0.0, 1.66, 0.0),
+	"head_face": Vector3(0.0, 1.56, 0.12),
+	"thigh_l": Vector3(-0.11, 0.68, 0.0),
+	"thigh_r": Vector3(0.11, 0.68, 0.0),
+	"shin_l": Vector3(-0.11, 0.34, 0.0),
+	"shin_r": Vector3(0.11, 0.34, 0.0),
+	"foot_l": Vector3(-0.11, 0.06, 0.04),
+	"foot_r": Vector3(0.11, 0.06, 0.04),
 }
 
 const CLOTH_SLOTS: Array = [
@@ -121,6 +159,76 @@ func fit_wearable(
 	}
 	_fitted_entries.append(entry)
 	return anchor
+
+
+## Mounts a multi-part rigid/semi-rigid segmented voxel garment directly onto the host
+## skeleton's canonical body bones (zero separate garment skeleton; pants/tunics/boots
+## directly inherit the character's exact limb animations at archetype-scaled clearance).
+func fit_segmented_voxel_garment(
+	target_root: Node3D,
+	archetype: String,
+	segment_nodes: Dictionary,
+	coverage_mask: Array = [],
+	clearance_m: float = 0.020
+) -> Dictionary:
+	var result: Dictionary = {
+		"ok": false,
+		"archetype": archetype.strip_edges().to_lower(),
+		"attached_segments": 0,
+		"hidden_regions": [],
+		"error": "",
+	}
+	if target_root == null or segment_nodes.is_empty():
+		result["error"] = "empty_target_or_segments"
+		return result
+
+	var norm_arch: String = str(result["archetype"])
+	if not BODY_ARCHETYPE_SCALES.has(norm_arch):
+		result["error"] = "unknown_body_archetype"
+		return result
+
+	for region_raw: Variant in coverage_mask:
+		var region_key: String = str(region_raw).strip_edges().to_upper()
+		if PROTECTED_BODY_REGIONS.has(region_key):
+			result["error"] = "forbidden_preserve_mask_cull:%s" % region_key
+			return result
+
+	var arch_scale: Vector3 = BODY_ARCHETYPE_SCALES[norm_arch] as Vector3
+	var radial_boost: float = clampf(1.0 + clearance_m * 2.5, 1.01, 1.25)
+	var attached: Array[Node3D] = []
+
+	for slot_raw: Variant in segment_nodes.keys():
+		var slot_key: String = str(slot_raw).strip_edges().to_lower().replace(".", "_")
+		var node_raw: Variant = segment_nodes[slot_raw]
+		if not (node_raw is Node3D):
+			continue
+		var seg_node: Node3D = node_raw as Node3D
+		seg_node.scale = Vector3(arch_scale.x * radial_boost, arch_scale.y, arch_scale.z * radial_boost)
+		var anchor: Node3D = fit_wearable(target_root, slot_key, seg_node, 0.22 * arch_scale.x)
+		if anchor != null:
+			attached.append(seg_node)
+
+	var hidden_regions: Array[String] = []
+	for region_raw: Variant in coverage_mask:
+		var region_key: String = str(region_raw).strip_edges().to_upper()
+		if region_key.is_empty():
+			continue
+		_set_body_region_visible(target_root, region_key, false)
+		hidden_regions.append(region_key)
+
+	result["ok"] = attached.size() > 0
+	result["attached_segments"] = attached.size()
+	result["hidden_regions"] = hidden_regions
+	return result
+
+
+func _set_body_region_visible(node: Node, region_key: String, vis: bool) -> void:
+	if node is Node3D:
+		var meta_region: String = str(node.get_meta("body_region", "")).strip_edges().to_upper()
+		if meta_region == region_key:
+			(node as Node3D).visible = vis
+	for child: Node in node.get_children():
+		_set_body_region_visible(child, region_key, vis)
 
 
 func unfit_wearable(wearable_node: Node3D) -> void:

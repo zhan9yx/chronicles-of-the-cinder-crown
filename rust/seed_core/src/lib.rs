@@ -22,6 +22,7 @@ pub mod golden_replay;
 pub mod hydro;
 pub mod kernel;
 pub mod material;
+pub mod outfit;
 pub mod party;
 pub mod personality;
 pub mod profession;
@@ -38,7 +39,11 @@ pub mod world_gen;
 
 pub use serde_json;
 
-pub use action_vocab::{ActionChannel, ActionCue, ActionVocabulary, EMERGENT_PRIMITIVES};
+pub use action_vocab::{
+    ActionChannel, ActionCue, ActionRejectReason, ActionTransitionSpec, ActionVocabulary,
+    CheckedActionResolution, EMERGENT_PRIMITIVES, EXTENDED_EMERGENT_PRIMITIVES, EyeMood, EyeState,
+    PupilShape,
+};
 pub use atlas_mesher::{
     AtlasChunkMesh, RenderBucket, build_chunk_atlas_mesh, classify_render_bucket,
     material_pbr_rgba, pack_rgb, unpack_rgb,
@@ -107,6 +112,12 @@ pub use kernel::{
     RegisterError, Reject, RejectCode, Scope, SeedSystem, SystemRegistry,
 };
 pub use material::{MaterialError, SemanticMaterial, SemanticMaterialTable};
+pub use outfit::{
+    ALLOWED_CLOTH_SOCKETS, BodyArchetype, CANONICAL_HUMANOID_BONES, CANONICAL_HUMANOID_SOCKETS,
+    ClothPanelSpec, FittedGarmentPlan, GarmentLayer, HeroHeadRigSpec, MAX_HERO_HEAD_VOXEL_M,
+    OutfitError, PROTECTED_PRESERVE_REGIONS, SegmentShellSpec, VoxelGarmentAsset,
+    VoxelGarmentBundle, fit_segmented_garment, validate_hero_head_spec,
+};
 pub use party::{
     MAX_RAID_SEATS, MAX_RAID_TEAMS, MAX_SEATS_PER_TEAM, PartyError, RaidRoster, ResidentPartyPort,
     SeatState, SettlementReceipt,

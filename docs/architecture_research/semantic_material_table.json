@@ -435,6 +435,51 @@
       "fluidPermeable": false,
       "isFluidPlaceholder": false,
       "soundGroup": "stone"
+    },
+    {
+      "id": 30,
+      "key": "eye_cornea",
+      "densityKgM3": 1060.0,
+      "flammability01": 0.0,
+      "burnTempC": 9999.0,
+      "conductivity01": 0.12,
+      "thermalConductivity": 0.58,
+      "hardness01": 0.25,
+      "buoyancyFactor": 0.0,
+      "absorbency01": 0.0,
+      "fluidPermeable": false,
+      "isFluidPlaceholder": false,
+      "soundGroup": "organic"
+    },
+    {
+      "id": 31,
+      "key": "eyelid_skin",
+      "densityKgM3": 1040.0,
+      "flammability01": 0.05,
+      "burnTempC": 450.0,
+      "conductivity01": 0.08,
+      "thermalConductivity": 0.42,
+      "hardness01": 0.2,
+      "buoyancyFactor": 0.0,
+      "absorbency01": 0.15,
+      "fluidPermeable": false,
+      "isFluidPlaceholder": false,
+      "soundGroup": "organic"
+    },
+    {
+      "id": 32,
+      "key": "skin_living",
+      "densityKgM3": 1050.0,
+      "flammability01": 0.05,
+      "burnTempC": 450.0,
+      "conductivity01": 0.08,
+      "thermalConductivity": 0.45,
+      "hardness01": 0.22,
+      "buoyancyFactor": 0.0,
+      "absorbency01": 0.18,
+      "fluidPermeable": false,
+      "isFluidPlaceholder": false,
+      "soundGroup": "organic"
     }
   ],
   "aliases": {
@@ -489,6 +534,15 @@
     "ice_crystal": "ice",
     "frost_web": "ice",
     "ceramic": "glaze",
-    "porcelain": "glaze"
+    "porcelain": "glaze",
+    "creature_eye": "eye_cornea",
+    "eye_iris": "eye_cornea",
+    "eye_pupil": "eye_cornea",
+    "cornea": "eye_cornea",
+    "eyelid": "eyelid_skin",
+    "eye_lid": "eyelid_skin",
+    "skin": "skin_living",
+    "flesh_living": "skin_living",
+    "avatar_skin": "skin_living"
   }
 }

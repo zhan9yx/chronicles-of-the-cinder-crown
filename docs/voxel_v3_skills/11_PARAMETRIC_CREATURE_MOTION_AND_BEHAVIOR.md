@@ -597,3 +597,16 @@ const motionFit = {
 - **精确 ID、反漂移与坏夹具优先**：放行后由宿主一次性提供精确 `packId` 与 `entry.id` 清单（含版本、体态、日常两段、刺激反应、链与局部轴、接触、可分离装备、退路、双档与至多两处招牌覆盖），云端会话严禁自行读取审计/待办文件挑 ID；整批与每波必须断言 `set(manifest_ids) == set(assigned_wave_ids)`，差 1 件即中止。仅写入全新独立模块（`fam_<id>.js` / 路由清单 / 证据目录），保持既有 tracked 文件 0 改动，禁顶层同步 `build()`。素材更新后须**先用独立坏夹具保留拒绝路径**，再在单独入库锁更新真实缺件快照（特别是 `tests/turn21-expansion-admission.test.js:823`）。宿主锁定基线期间不得边改目录边对比。
 - **交付前云端识图自检（替代本地看图）**：每轮全队列完成后、打最终单一整合 ZIP 前，云端会话必须离线渲染多角度预览 PNG，并单独执行云端识图逐张检查（叠加结构/语法/门禁/导出契约/反漂移）；发现问题**直接原地修复、重出图并再次识图复验通过**，不中断提问；最后合并为 **1 个整合大 ZIP**（仅展示 1 张下载卡片，附清单、文件数、字节数与 SHA-256），并将此规则永久写入该会话本地 memory。
 - **本地确定性验收**：收回云端 ZIP 后，本地仅运行确定性检查（`testzip`、SHA-256、路径/大小写碰撞、`--match`、`node --check`、`--assigned FILE --probe` 双档实建探针、合同/包/路由/原子/健康/文案双严检与 `node --test --test-concurrency=1 tests/turn21-motion-skill.test.js tests/turn22-ac2-review.test.js`），不跑本地 Playwright/Hydrogen 视觉复审。
+
+### 7. Turn 24 原生 Godot/Rust 涌现扩展（生活/情绪动作、状态衔接与有神眼部通道）
+
+严格沿用上述 43 基础涌现原语 + 6 条件动作（兼容零破坏），在 [`rust/seed_core/src/action_vocab.rs`](../../rust/seed_core/src/action_vocab.rs)、[`godot/scripts/creature_animator.gd`](../../godot/scripts/creature_animator.gd) 与 [`godot/shaders/voxel_atlas.gdshader`](../../godot/shaders/voxel_atlas.gdshader) 中补齐三项原生能力：
+
+1. **5 项扩展生活/情绪原语与智力门控（复用 `combat_tactics::IntelligenceTier`）**：
+   - `doze`（打盹，半闭眼睑 `0.62–0.92`、缓慢垂首呼吸）、`sleep`（深睡，完全闭睑 `1.0`、躯干舒缓起伏）、`dance`（围火/庆祝舞蹈）、`tantrum`（气急败坏跺脚咆哮）、`flee_panic`（丢盔弃甲落荒而逃，区分常规有序 `backstep`）。
+   - **智力分级门控（`resolve_activity_checked`）**：`dance` 要求 `>= IntelligenceTier::Medium`（哥布林、狗头人、兽人、猪人、蜥蜴人、狼人、人形等具备社会/群居智慧的族群放行；狼/野兽/史莱姆显式返回 `IneligibleIntelligence` 并确定性回退至 `huddle` / `coil`）；`tantrum` 要求 `>= IntelligenceTier::Low`（无智史莱姆/骷髅/僵尸拒绝并回退至 `startle`）。
+2. **AI 动作平滑衔接链（`resolve_transition` + `transition_to_cue`）**：
+   - 支持显式跨动作过渡时长与中间桥接动作（如 `forage/chew -> doze -> sleep`、`sleep/doze/lie_down -> wake -> walk/flee_panic`、`scan/huddle -> startle -> flee_panic`、`quarrel -> tantrum -> flee_panic`），`CreatureAnimator` 以三次平滑插值过渡姿态，禁止硬切跳帧。
+3. **统一有神眼部材质与程序驱动（新增第 15 通道 `eye` + 语义材质 ID `30`/`31`）**：
+   - 生物建模不再把眼睛混在普通哑光体素中：眼球/瞳孔表面统一赋语义材质 **`eye_cornea`（ID `30`）**，眼睑赋 **`eyelid_skin`（ID `31`）**（见 [`semantic_material_table.json`](../../docs/architecture_research/semantic_material_table.json)）。
+   - `voxel_atlas.gdshader` 自动为 ID `30` 施加低粗糙度湿润角膜（`ROUGHNESS=0.05`）、视角高光眼神光（catchlight）、由 `eye_pupil_dilation` 控制的夜间瞳孔扩张（猫科/夜行捕食者显著放大）、由 `eye_tint_color` / `eye_night_glow` 驱动的夜间反光层或狂暴/气急败坏红瞳，以及由 `eye_blink_closed` 驱动的平滑眨眼/打盹/闭眼睡眠，无需为 337+35 个生物逐个手写眼睛动画。

@@ -71,3 +71,14 @@ const jacket = {
    - [ExpansionLooks](../../src/ai/ecology/families/ExpansionLooks.js) 当前 `roleOutfits` 为空，**不得从武器名、职能名或形态名猜测外观**。
    - 在用户评审 `material-lab.html`（及水体原型）前，`garment`（287）及含大布料的建筑/装备道具保持延迟派发锁定。Turn 21 二审已解除生物专项核查、制作与返工前置锁（337 存量冻结基线 + 最新 **35** 件独立宿主新件清单，不沿用历史 52），但扩展包 `pack_fauna_creature_families_expansion` 保持 `enabled: false` 与 `expansionPackApproved: false`。本规范不执行任何实际派发。
    - 视觉贴合与动作穿插复核由云端素材会话在打包最终单一整合 ZIP 前通过离线多角度出图 + 识图完成并直接修复；**本地不跑 Playwright / Hydrogen 视觉看图**，仅执行确定性挂接、换装与释放验收。
+
+## Turn 24 原生 Godot/Rust 三体型复用壳体与精雕角色头部契约
+
+针对历史方块小人展台（`PlayableAvatarRig` + 36 三角面贴纸表情）观感差及单件服装重复绑骨复杂度高的问题，按 [`rust/seed_core/src/outfit.rs`](../../rust/seed_core/src/outfit.rs) 与 [`godot/scripts/wearable_fitter.gd`](../../godot/scripts/wearable_fitter.gd) 确立两项硬规范（严格沿用上文 20 根标准人形骨与 4 层净空带）：
+
+1. **三档标准体型 + 骨骼分段略大一圈体素壳直接复用人体动画（零独立服装骨骼）**：
+   - 所有标准人形服装统一面向 **`Petite`（`0.88x`）/ `Standard`（`1.00x`）/ `Stout`（`1.14x`）** 三档体型。
+   - 硬质与贴身类体素服装（裤装：`pelvis + thigh.L/R + shin.L/R`；上衣/夹克：`spine + chest + upperArm.L/R + forearm.L/R`；靴子：`shin.L/R + foot.L/R`；手套：`forearm.L/R + hand.L/R`）按对应肢体骨骼分段雕刻为**略大于肢体表面 `+1..+2` 体素**的硬壳（严格遵守 `8–15 / 18–30 / 32–50 mm` 分层净空），直接挂载到 `Skeleton3D` 对应同名骨骼并 100% 复用人体全部动作，通过 `coverageMask` 隐藏被完全覆盖的内层肢体体素（严禁剔除 `HEAD`、`NECK`、`HAND_L`、`HAND_R`）。
+   - **只有真正需要飘逸摆动的软布部件**（`cape`、`cloak`、`skirt`、`sash`、`scarf`、`banner`）才挂接软布求解器（`214A` XPBD / `WearableFitter` 次级摆动）。
+2. **废除粗方块头与 36 面悬浮表情贴纸（`validate_hero_head_spec`）**：
+   - 可玩角色与展示主角头部必须满足 `voxel_size_m <= 0.020 m`、具备真实内凹立体眼眶（赋 `eye_cornea` ID `30`、`eyelid_skin` ID `31`、`skin_living` ID `32`）以及独立可动 `eyelid_L/R`、`brow_L/R`、`jaw` 部位，配合 `voxel_atlas.gdshader` 眼神光与眨眼驱动；展馆禁止再以粗方块人台冒充正式角色。

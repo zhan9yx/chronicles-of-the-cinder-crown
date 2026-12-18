@@ -1,10 +1,13 @@
-//! 49-family emergent creature action vocabulary mapping 43+ emergent primitives
-//! and ecological activities onto 14 anatomical/behavioral action channels without
-//! collapsing them back to generic `idle` or `walk` placeholders.
+//! 49-family emergent creature action vocabulary mapping 43+ emergent primitives,
+//! extended life/emotion primitives (`doze`, `sleep`, `dance`, `tantrum`, `flee_panic`),
+//! intelligence-tier gating, AI action transition chaining, and procedural eye/pupil/blink
+//! state onto 15 orthogonal anatomical/behavioral action channels without collapsing
+//! back to generic `idle` or `walk` placeholders.
 
+use crate::combat_tactics::IntelligenceTier;
 use serde::{Deserialize, Serialize};
 
-/// Fourteen orthogonal creature animation and behavioral cue channels.
+/// Fifteen orthogonal creature animation and behavioral cue channels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ActionChannel {
     Locomotion,
@@ -21,6 +24,7 @@ pub enum ActionChannel {
     Combat,
     Forage,
     Environment,
+    Eye,
 }
 
 impl ActionChannel {
@@ -41,6 +45,7 @@ impl ActionChannel {
             Self::Combat => "combat",
             Self::Forage => "forage",
             Self::Environment => "environment",
+            Self::Eye => "eye",
         }
     }
 }
@@ -114,6 +119,81 @@ pub const EMERGENT_PRIMITIVES: [&str; 43] = [
     "guard_shield",
 ];
 
+/// Extended emergent life, sleep, culture, and emotion primitives built atop the
+/// canonical 43-key base dictionary (without breaking legacy 43-key cardinality).
+pub const EXTENDED_EMERGENT_PRIMITIVES: [&str; 5] = [
+    "doze",
+    "sleep",
+    "dance",
+    "tantrum",
+    "flee_panic",
+];
+
+/// Explicit capability rejection reason when an organism cannot legally perform
+/// a requested emergent primitive (e.g., mindless beast asked to dance).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ActionRejectReason {
+    IneligibleIntelligence {
+        required: IntelligenceTier,
+        actual: IntelligenceTier,
+    },
+    UnsupportedAnatomy {
+        missing_part: String,
+    },
+}
+
+/// Proof-gated resolution result carrying either the accepted cue or a deterministic
+/// fallback cue paired with the explicit rejection diagnostic.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CheckedActionResolution {
+    pub cue: ActionCue,
+    pub accepted: bool,
+    pub reject_reason: Option<ActionRejectReason>,
+    pub fallback_applied: bool,
+}
+
+/// Transition rule describing smooth crossfade duration and optional bridge primitive
+/// between two emergent primitives driven by AI state transitions.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct ActionTransitionSpec {
+    pub blend_sec: f32,
+    pub bridge_primitive: Option<&'static str>,
+    pub interruptible: bool,
+}
+
+/// Anatomical pupil geometry class for procedural creature eye rendering.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum PupilShape {
+    Round,
+    VerticalSlit,
+    HorizontalRect,
+    GlowingCore,
+}
+
+/// Emotional and lighting-driven iris/pupil state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum EyeMood {
+    Calm,
+    Alert,
+    Nocturnal,
+    HostileCrimson,
+    FearConstricted,
+    Drowsy,
+    Sleeping,
+}
+
+/// Deterministic per-frame eye, eyelid, pupil dilation, and cornea specular state.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct EyeState {
+    pub pupil_shape: PupilShape,
+    pub mood: EyeMood,
+    pub blink_closed: f32,
+    pub pupil_dilation: f32,
+    pub iris_tint_rgb: [f32; 3],
+    pub catchlight_gain: f32,
+    pub night_glow: f32,
+}
+
 /// Stateless resolver for emergent creature primitives and ecological activities.
 pub struct ActionVocabulary;
 
@@ -121,6 +201,316 @@ impl ActionVocabulary {
     /// Returns the list of all 43 canonical emergent primitives.
     pub fn emergent_primitives() -> &'static [&'static str] {
         &EMERGENT_PRIMITIVES
+    }
+
+    /// Returns the 5 extended life/emotion primitives (`doze`, `sleep`, `dance`, `tantrum`, `flee_panic`).
+    pub fn extended_emergent_primitives() -> &'static [&'static str] {
+        &EXTENDED_EMERGENT_PRIMITIVES
+    }
+
+    /// Returns all 48 emergent primitives (43 base + 5 extended).
+    pub fn all_emergent_primitives() -> Vec<&'static str> {
+        let mut all = Vec::with_capacity(EMERGENT_PRIMITIVES.len() + EXTENDED_EMERGENT_PRIMITIVES.len());
+        all.extend_from_slice(&EMERGENT_PRIMITIVES);
+        all.extend_from_slice(&EXTENDED_EMERGENT_PRIMITIVES);
+        all
+    }
+
+    /// Derives the default intelligence tier of a creature family for action gating.
+    pub fn family_intelligence_tier(family_id: &str) -> IntelligenceTier {
+        let f = normalize_token(family_id);
+        if f.contains("human")
+            || f.contains("elf")
+            || f.contains("dwarf")
+            || f.contains("vampire")
+            || f.contains("dryad")
+            || f.contains("dragonkin")
+            || f.contains("dragon")
+        {
+            IntelligenceTier::High
+        } else if f.contains("goblin")
+            || f.contains("kobold")
+            || f.contains("orc")
+            || f.contains("boarfolk")
+            || f.contains("lizardfolk")
+            || f.contains("werewolf")
+            || f.contains("antfolk")
+            || f.contains("gnoll")
+            || f.contains("ogre")
+            || f.contains("harpy")
+            || f.contains("treant")
+        {
+            IntelligenceTier::Medium
+        } else if f.contains("wolf")
+            || f.contains("warg")
+            || f.contains("fox")
+            || f.contains("cat")
+            || f.contains("hound")
+            || f.contains("dog")
+            || f.contains("bear")
+            || f.contains("horse")
+            || f.contains("donkey")
+            || f.contains("deer")
+            || f.contains("boar")
+            || f.contains("goat")
+            || f.contains("wyvern")
+            || f.contains("griffin")
+            || f.contains("drake")
+            || f.contains("raven")
+            || f.contains("crow")
+        {
+            IntelligenceTier::Low
+        } else {
+            IntelligenceTier::Instinct
+        }
+    }
+
+    /// Resolves an activity with strict intelligence-tier gating and explicit fallback,
+    /// mirroring Astra's capability-proof action architecture.
+    pub fn resolve_activity_checked(
+        family_id: &str,
+        activity: &str,
+        intelligence_override: Option<IntelligenceTier>,
+        seed: u64,
+        target_pos: Option<[f32; 3]>,
+    ) -> CheckedActionResolution {
+        let norm_family = normalize_token(family_id);
+        let norm_activity = normalize_token(activity);
+        let tier = intelligence_override.unwrap_or_else(|| Self::family_intelligence_tier(&norm_family));
+
+        let required_tier = match norm_activity.as_str() {
+            "dance" | "celebrate_dance" => Some(IntelligenceTier::Medium),
+            "tantrum" | "frustrated_stomp" => Some(IntelligenceTier::Low),
+            _ => None,
+        };
+
+        if let Some(required) = required_tier {
+            if tier < required {
+                let fallback_act = if norm_activity == "dance" || norm_activity == "celebrate_dance" {
+                    if norm_family.contains("slime") || norm_family.contains("snake") || norm_family.contains("serpent") {
+                        "coil"
+                    } else {
+                        "huddle"
+                    }
+                } else {
+                    "startle"
+                };
+                return CheckedActionResolution {
+                    cue: Self::resolve_activity_with_target(&norm_family, fallback_act, seed, target_pos),
+                    accepted: false,
+                    reject_reason: Some(ActionRejectReason::IneligibleIntelligence {
+                        required,
+                        actual: tier,
+                    }),
+                    fallback_applied: true,
+                };
+            }
+        }
+
+        CheckedActionResolution {
+            cue: Self::resolve_activity_with_target(&norm_family, &norm_activity, seed, target_pos),
+            accepted: true,
+            reject_reason: None,
+            fallback_applied: false,
+        }
+    }
+
+    /// Resolves smooth crossfade timing and intermediate bridge action between two primitives
+    /// so AI behavior transitions chain naturally instead of hard-snapping.
+    pub fn resolve_transition(from_primitive: &str, to_primitive: &str) -> ActionTransitionSpec {
+        let from = normalize_token(from_primitive);
+        let to = normalize_token(to_primitive);
+        if from == to {
+            return ActionTransitionSpec {
+                blend_sec: 0.12,
+                bridge_primitive: None,
+                interruptible: true,
+            };
+        }
+        match (from.as_str(), to.as_str()) {
+            ("sit" | "settle" | "bask" | "relax", "doze") => ActionTransitionSpec {
+                blend_sec: 0.38,
+                bridge_primitive: None,
+                interruptible: true,
+            },
+            ("doze", "sleep") => ActionTransitionSpec {
+                blend_sec: 0.52,
+                bridge_primitive: None,
+                interruptible: true,
+            },
+            ("idle" | "chew" | "sip" | "root" | "forage" | "scan", "sleep") => ActionTransitionSpec {
+                blend_sec: 0.45,
+                bridge_primitive: Some("doze"),
+                interruptible: true,
+            },
+            ("sleep" | "doze" | "lie_down", "flee_panic" | "gallop" | "brace") => ActionTransitionSpec {
+                blend_sec: 0.18,
+                bridge_primitive: Some("wake"),
+                interruptible: false,
+            },
+            ("sleep" | "doze" | "lie_down", "walk" | "trot" | "scan" | "patrol" | "dance") => ActionTransitionSpec {
+                blend_sec: 0.40,
+                bridge_primitive: Some("wake"),
+                interruptible: true,
+            },
+            ("scan" | "look" | "forage" | "root" | "huddle" | "dance", "flee_panic") => ActionTransitionSpec {
+                blend_sec: 0.16,
+                bridge_primitive: Some("startle"),
+                interruptible: false,
+            },
+            ("quarrel" | "refuse" | "claim", "tantrum") => ActionTransitionSpec {
+                blend_sec: 0.20,
+                bridge_primitive: None,
+                interruptible: true,
+            },
+            ("tantrum", "flee_panic") => ActionTransitionSpec {
+                blend_sec: 0.15,
+                bridge_primitive: None,
+                interruptible: false,
+            },
+            _ => ActionTransitionSpec {
+                blend_sec: 0.25,
+                bridge_primitive: None,
+                interruptible: true,
+            },
+        }
+    }
+
+    /// Deterministically evaluates procedural blinking, nocturnal pupil dilation, mood tinting,
+    /// and wet cornea specular catchlight for a creature family at `time_sec`.
+    pub fn sample_eye_state(
+        family_id: &str,
+        primitive: &str,
+        ambient_light_01: f32,
+        alertness_01: f32,
+        time_sec: f32,
+        seed: u64,
+    ) -> EyeState {
+        let f = normalize_token(family_id);
+        let p = normalize_token(primitive);
+        let light = if ambient_light_01.is_finite() { ambient_light_01.clamp(0.0, 1.0) } else { 0.7 };
+        let alert = if alertness_01.is_finite() { alertness_01.clamp(0.0, 1.0) } else { 0.2 };
+        let t = if time_sec.is_finite() && time_sec >= 0.0 { time_sec } else { 0.0 };
+
+        let pupil_shape = if f.contains("cat")
+            || f.contains("leopard")
+            || f.contains("fox")
+            || f.contains("lizard")
+            || f.contains("dragon")
+            || f.contains("wyvern")
+            || f.contains("drake")
+            || f.contains("snake")
+            || f.contains("serpent")
+            || f.contains("vampire")
+        {
+            PupilShape::VerticalSlit
+        } else if f.contains("goat")
+            || f.contains("sheep")
+            || f.contains("deer")
+            || f.contains("horse")
+            || f.contains("donkey")
+            || f.contains("cow")
+            || f.contains("cattle")
+        {
+            PupilShape::HorizontalRect
+        } else if f.contains("slime") || f.contains("skeleton") || f.contains("zombie") || f.contains("golem") {
+            PupilShape::GlowingCore
+        } else {
+            PupilShape::Round
+        };
+
+        let is_nocturnal_species = f.contains("cat")
+            || f.contains("leopard")
+            || f.contains("wolf")
+            || f.contains("warg")
+            || f.contains("werewolf")
+            || f.contains("fox")
+            || f.contains("vampire")
+            || f.contains("bat")
+            || f.contains("owl")
+            || f.contains("spider");
+
+        // Deterministic per-individual blink cycle (~3.4s to 5.2s period, 0.14s blink pulse).
+        let period = 3.4 + ((seed % 19) as f32) * 0.1;
+        let phase_offset = ((seed.wrapping_mul(2654435761) & 0xff) as f32 / 255.0) * period;
+        let cycle_pos = (t + phase_offset) % period;
+        let natural_blink = if pupil_shape == PupilShape::GlowingCore {
+            0.0
+        } else if cycle_pos < 0.07 {
+            cycle_pos / 0.07
+        } else if cycle_pos < 0.14 {
+            1.0 - (cycle_pos - 0.07) / 0.07
+        } else {
+            0.0
+        };
+
+        let is_sleep = p == "sleep";
+        let is_doze = p == "doze";
+        let is_hostile = p == "tantrum"
+            || p == "roar"
+            || p == "quarrel"
+            || p == "claim"
+            || p.starts_with("attack")
+            || p == "charge"
+            || p == "brace";
+        let is_fear = p == "flee_panic" || p == "startle";
+
+        let blink_closed = if is_sleep {
+            1.0
+        } else if is_doze {
+            (0.62 + 0.25 * (t * 0.9).sin().abs()).clamp(0.55, 0.92).max(natural_blink)
+        } else {
+            natural_blink.clamp(0.0, 1.0)
+        };
+
+        let darkness = 1.0 - light;
+        let base_dilation = if is_nocturnal_species {
+            0.34 + 0.62 * darkness
+        } else {
+            0.38 + 0.42 * darkness
+        };
+
+        let (mood, pupil_dilation, iris_tint_rgb, base_night_glow) = if is_sleep {
+            (EyeMood::Sleeping, 0.28, [0.42, 0.46, 0.50], 0.0)
+        } else if is_doze {
+            (EyeMood::Drowsy, (base_dilation * 0.80).clamp(0.25, 0.75), [0.58, 0.60, 0.56], 0.0)
+        } else if is_hostile {
+            let glow = if is_nocturnal_species || darkness > 0.55 { 0.42 + 0.35 * darkness } else { 0.18 };
+            (EyeMood::HostileCrimson, (base_dilation + 0.18).clamp(0.45, 0.98), [0.96, 0.22, 0.14], glow)
+        } else if is_fear {
+            (EyeMood::FearConstricted, 0.24, [0.92, 0.86, 0.52], 0.08 * darkness)
+        } else if darkness > 0.60 {
+            let glow = if is_nocturnal_species {
+                0.55 * ((darkness - 0.50) * 2.0).clamp(0.0, 1.0)
+            } else if pupil_shape == PupilShape::GlowingCore {
+                0.70
+            } else {
+                0.10 * darkness
+            };
+            let tint = if f.contains("vampire") || f.contains("werewolf") || f.contains("warg") {
+                [0.94, 0.24, 0.18]
+            } else if is_nocturnal_species {
+                [0.92, 0.76, 0.28]
+            } else {
+                [0.72, 0.80, 0.86]
+            };
+            (EyeMood::Nocturnal, base_dilation.clamp(0.55, 0.96), tint, glow)
+        } else if alert > 0.65 {
+            (EyeMood::Alert, (base_dilation + 0.10).clamp(0.35, 0.88), [0.95, 0.72, 0.24], 0.08)
+        } else {
+            (EyeMood::Calm, base_dilation.clamp(0.28, 0.82), [0.80, 0.84, 0.82], 0.0)
+        };
+
+        let open_factor = (1.0 - blink_closed).clamp(0.0, 1.0);
+        EyeState {
+            pupil_shape,
+            mood,
+            blink_closed: (blink_closed * 1000.0).round() / 1000.0,
+            pupil_dilation: (pupil_dilation * 1000.0).round() / 1000.0,
+            iris_tint_rgb,
+            catchlight_gain: ((0.92 * open_factor) * 1000.0).round() / 1000.0,
+            night_glow: ((base_night_glow * open_factor) * 1000.0).round() / 1000.0,
+        }
     }
 
     /// Resolves a `(family_id, activity, seed)` tuple into a deterministic [`ActionCue`].
@@ -230,6 +620,13 @@ fn lookup_primitive(key: &str) -> Option<PrimitiveSpec> {
         "sit" => PrimitiveSpec { primitive: "sit", channel: ActionChannel::Posture, intensity: 0.45, loop_mode: "hold" },
         "lie_down" => PrimitiveSpec { primitive: "lie_down", channel: ActionChannel::Posture, intensity: 0.40, loop_mode: "hold" },
         "preen" => PrimitiveSpec { primitive: "preen", channel: ActionChannel::Wing, intensity: 0.62, loop_mode: "loop" },
+
+        // 5 extended emergent life / emotion / culture primitives
+        "doze" | "nod_off" => PrimitiveSpec { primitive: "doze", channel: ActionChannel::Posture, intensity: 0.36, loop_mode: "loop" },
+        "sleep" | "deep_sleep" => PrimitiveSpec { primitive: "sleep", channel: ActionChannel::FullBody, intensity: 0.25, loop_mode: "loop" },
+        "dance" | "celebrate_dance" => PrimitiveSpec { primitive: "dance", channel: ActionChannel::Social, intensity: 0.86, loop_mode: "loop" },
+        "tantrum" | "frustrated_stomp" => PrimitiveSpec { primitive: "tantrum", channel: ActionChannel::Social, intensity: 0.94, loop_mode: "once" },
+        "flee_panic" | "rout" => PrimitiveSpec { primitive: "flee_panic", channel: ActionChannel::Locomotion, intensity: 0.98, loop_mode: "loop" },
 
         // EcologyIntent activity aliases mapped directly to emergent primitives
         "forage" => PrimitiveSpec { primitive: "root", channel: ActionChannel::Forage, intensity: 0.76, loop_mode: "loop" },

@@ -26,6 +26,14 @@ uniform float default_roughness : hint_range(0.0, 1.0) = 0.84;
 uniform float default_metallic : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 albedo_tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 
+// Procedural living eye / eyelid / skin channels (semantic IDs 30=eye_cornea, 31=eyelid_skin, 32=skin_living).
+uniform float eye_blink_closed : hint_range(0.0, 1.0) = 0.0;
+uniform float eye_pupil_dilation : hint_range(0.0, 1.0) = 0.5;
+uniform vec4 eye_tint_color : source_color = vec4(0.85, 0.88, 0.86, 1.0);
+uniform vec4 eye_eyelid_color : source_color = vec4(0.45, 0.36, 0.30, 1.0);
+uniform float eye_night_glow : hint_range(0.0, 2.0) = 0.0;
+uniform float eye_catchlight_gain : hint_range(0.0, 1.5) = 0.92;
+
 void fragment() {
 	vec4 albedo_ao = texture(albedo_ao_tex, UV);
 	float texel_ao = clamp(albedo_ao.a, 0.0, 1.0);
@@ -70,6 +78,29 @@ void fragment() {
 
 	// Water/fluid semantic ID (4) receives a slight specular lift on Forward+ Metal 4.0.
 	float id_specular_lift = (semantic_mat_id == 4) ? 0.10 : 0.0;
+	vec3 extra_emission = vec3(0.0);
+
+	// Living eye cornea (ID 30): glossy wet cornea, specular catchlight, nocturnal pupil dilation,
+	// mood/combat iris tint, nocturnal tapetum eyeshine, and smooth eyelid blink transition.
+	if (semantic_mat_id == 30) {
+		float blink = clamp(eye_blink_closed, 0.0, 1.0);
+		float dil = clamp(eye_pupil_dilation, 0.0, 1.0);
+		// Deepen pupil luminance as pupil dilates (especially nocturnal/predator dilation).
+		float pupil_darken = mix(1.0, 0.42, dil);
+		vec3 live_eye = base_albedo * eye_tint_color.rgb * pupil_darken;
+		// Sharp wet-cornea view-dependent catchlight glint.
+		float ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+		float catchlight = pow(ndotv, 18.0) * 0.45 * clamp(eye_catchlight_gain, 0.0, 1.5);
+		live_eye = min(live_eye + vec3(catchlight), vec3(1.0));
+		base_albedo = mix(live_eye, eye_eyelid_color.rgb, blink);
+		roughness_val = mix(0.05, 0.72, blink);
+		metallic_val = 0.0;
+		id_specular_lift = mix(0.46, 0.0, blink);
+		extra_emission = eye_tint_color.rgb * max(eye_night_glow, 0.0) * (1.0 - blink);
+	} else if (semantic_mat_id == 31 || semantic_mat_id == 32) {
+		// Eyelid skin (31) and living avatar skin (32): softer organic wrap roughness.
+		roughness_val = clamp(mix(roughness_val, 0.66, 0.5), 0.35, 0.85);
+	}
 
 	ALBEDO = base_albedo * baked_ao;
 	ROUGHNESS = roughness_val;
@@ -77,7 +108,7 @@ void fragment() {
 	SPECULAR = clamp(mix(0.5, 0.86, wet) + id_specular_lift, 0.0, 1.0);
 	AO = baked_ao;
 	AO_LIGHT_AFFECT = 0.45 * ao_weight;
-	EMISSION = base_albedo * emission_mask * emissive_strength;
+	EMISSION = base_albedo * emission_mask * emissive_strength + extra_emission;
 
 	if (is_translucent) {
 		ALPHA = coverage_val;
