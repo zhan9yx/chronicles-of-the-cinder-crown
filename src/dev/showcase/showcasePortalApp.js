@@ -86,9 +86,116 @@ function renderPortalMetrics(metrics, cachedCatalog) {
   }
 }
 
+function initMegacityLightbox() {
+  const dialog = document.getElementById('megacity-lightbox');
+  const grid = document.getElementById('megacity-blueprint-grid');
+  if (!dialog || !grid) return;
+
+  const cards = Array.from(grid.querySelectorAll('[data-blueprint-src]'));
+  if (!cards.length) return;
+
+  const titleEl = document.getElementById('megacity-lightbox-title');
+  const counterEl = document.getElementById('megacity-lightbox-counter');
+  const stageEl = document.getElementById('megacity-lightbox-stage');
+  const imgEl = document.getElementById('megacity-lightbox-img');
+  const captionEl = document.getElementById('megacity-lightbox-caption');
+  const prevBtn = document.getElementById('megacity-lightbox-prev');
+  const nextBtn = document.getElementById('megacity-lightbox-next');
+  const zoomBtn = document.getElementById('megacity-lightbox-zoom');
+
+  let activeIdx = 0;
+  let zoomed = false;
+
+  const setZoomed = (next) => {
+    zoomed = Boolean(next);
+    if (stageEl) {
+      stageEl.classList.toggle('is-zoomed', zoomed);
+      if (!zoomed) {
+        stageEl.scrollTop = 0;
+        stageEl.scrollLeft = 0;
+      }
+    }
+    if (zoomBtn) {
+      zoomBtn.textContent = zoomed ? '适应视口' : '放大检视';
+      zoomBtn.setAttribute('aria-pressed', String(zoomed));
+      zoomBtn.classList.toggle('lightbox-btn--active', zoomed);
+    }
+  };
+
+  const renderSlide = (idx) => {
+    const len = cards.length;
+    activeIdx = ((idx % len) + len) % len;
+    const card = cards[activeIdx];
+    const src = card.getAttribute('data-blueprint-src') || '';
+    const title = card.getAttribute('data-blueprint-title') || '';
+    const caption = card.getAttribute('data-blueprint-caption') || '';
+    if (titleEl) titleEl.textContent = title;
+    if (counterEl) counterEl.textContent = `${activeIdx + 1} / ${len}`;
+    if (imgEl) {
+      imgEl.src = src;
+      imgEl.alt = title;
+    }
+    if (captionEl) captionEl.textContent = caption;
+    setZoomed(false);
+  };
+
+  const openAt = (idx) => {
+    renderSlide(idx);
+    if (typeof dialog.showModal === 'function') {
+      if (!dialog.open) dialog.showModal();
+    } else {
+      dialog.setAttribute('open', '');
+    }
+  };
+
+  cards.forEach((card, idx) => {
+    card.addEventListener('click', () => openAt(idx));
+  });
+
+  prevBtn?.addEventListener('click', () => renderSlide(activeIdx - 1));
+  nextBtn?.addEventListener('click', () => renderSlide(activeIdx + 1));
+  zoomBtn?.addEventListener('click', () => setZoomed(!zoomed));
+  imgEl?.addEventListener('click', () => setZoomed(!zoomed));
+
+  dialog.addEventListener('keydown', (event) => {
+    if (!dialog.open) return;
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      renderSlide(activeIdx - 1);
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      renderSlide(activeIdx + 1);
+    }
+  });
+
+  dialog.addEventListener('close', () => {
+    dialog.returnValue = '';
+    setZoomed(false);
+  });
+
+  // Progressive fallback for browsers without native <dialog closedby="any">
+  if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
+    const isOutsideDialog = (e) => {
+      const r = dialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    let pressedOutside = false;
+    dialog.addEventListener('pointerdown', (e) => {
+      pressedOutside = isOutsideDialog(e);
+    });
+    dialog.addEventListener('pointerup', (e) => {
+      if (pressedOutside && isOutsideDialog(e)) {
+        dialog.close();
+      }
+      pressedOutside = false;
+    });
+  }
+}
+
 async function bootPortal() {
   const cache = getShowcaseCacheManager();
   initShowcaseHeader();
+  initMegacityLightbox();
 
   const cachedCatalog = cache.getCatalogSummary();
   const metrics = await resolvePortalMetrics();

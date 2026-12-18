@@ -41,6 +41,12 @@ import { StageActionBarController } from './showcase/StageActionBar.js';
 import { detectDeviceProfile } from './showcase/ShowcaseCacheManager.js';
 import { isNonStandardAsset, loadPrebuiltCatalogIndex } from './showcase/CatalogIndexClient.js';
 import { VirtualAssetList } from './showcase/VirtualAssetList.js';
+import {
+  CreaturePoseCrossfader,
+  ExtendedCreatureCueDriver,
+  attachLivingEyeController,
+  getEligibleExtendedActions,
+} from './showcase/Turn24ShowcaseExtensions.js';
 
 export const DOMAIN_LABELS_ZH = Object.freeze({
   all: '全部',
@@ -1281,6 +1287,12 @@ export class AssetMuseumViewer {
     this.activeMotionPlan = null;
     this._motionPreviewHandle = null;
     this._previewGaugeButton = null;
+    this._creatureCrossfader = null;
+    this._creatureCueDriver = null;
+    this._livingEyeController = null;
+    this._activeClipIsExtended = false;
+    this._eyeLightingButton = null;
+    this._eyeMoodButton = null;
 
     this.allEntries = [];
     this.filteredEntries = [];
@@ -1433,6 +1445,18 @@ export class AssetMuseumViewer {
       this._gridMaterials.axis.color.setHex(p.gridAxis);
     }
     this.backdropDiorama?.applyLightPreset(p, { respectUserOverride: false });
+    if (this._livingEyeController) {
+      this._livingEyeController.setAmbientOverride('auto');
+      this._livingEyeController.setLightPresetId(p.id);
+      const isNight = this._livingEyeController.getAmbientMode() === 'night';
+      const eyeLightLabel = isNight ? '夜瞳' : '昼瞳';
+      if (this._eyeLightingButton) {
+        this._eyeLightingButton.textContent = eyeLightLabel;
+        this._eyeLightingButton.setAttribute('aria-pressed', String(isNight));
+        this._eyeLightingButton.classList.toggle('active', isNight);
+      }
+      this.stageActionBar?.syncExtraToggle?.('t24_eye_lighting', { label: eyeLightLabel, pressed: isNight });
+    }
     this._syncNaturalSceneUi();
     this._syncShadowFloorVisibility();
     this._maybeLoadBackdropDiorama();
@@ -2284,6 +2308,7 @@ export class AssetMuseumViewer {
     this._contextLost = true;
     this._cancelScheduledFrame();
     this._disposePostureGauge();
+    this._disposeTurn24CreatureExtensions();
     this.postureGaugeMode = false;
   }
 
@@ -2992,14 +3017,39 @@ export class AssetMuseumViewer {
     gauge?.dispose?.();
   }
 
+  _disposeTurn24CreatureExtensions() {
+    const eyes = this._livingEyeController;
+    this._livingEyeController = null;
+    if (this.activeConverted && this.activeConverted._turn24ActiveEyes === eyes) {
+      this.activeConverted._turn24ActiveEyes = null;
+    }
+    eyes?.dispose?.();
+    const driver = this._creatureCueDriver;
+    this._creatureCueDriver = null;
+    driver?.dispose?.();
+    const cf = this._creatureCrossfader;
+    this._creatureCrossfader = null;
+    cf?.dispose?.();
+    this._activeClipIsExtended = false;
+    this._eyeLightingButton = null;
+    this._eyeMoodButton = null;
+  }
+
   _clearActiveVisual(forceDispose = false) {
     this._stageStatus?.remove?.();
     this._stageStatus = null;
     this._disposePostureGauge();
+    this._disposeTurn24CreatureExtensions();
     this.postureGaugeMode = false;
     this.activeMotionPlan = null;
     this._motionPreviewHandle = null;
     this._previewGaugeButton = null;
+    this._creatureCrossfader = null;
+    this._creatureCueDriver = null;
+    this._livingEyeController = null;
+    this._activeClipIsExtended = false;
+    this._eyeLightingButton = null;
+    this._eyeMoodButton = null;
     const isEphemeral = Boolean(this.activeBuiltHandle?.ephemeralPreview);
     if (isEphemeral) {
       this.activeConverted?.stage?.reset?.();
@@ -3623,11 +3673,13 @@ export class AssetMuseumViewer {
     } else if (insp?.kind === 'expression') {
       const stateLabel = insp.label || insp.expression || 'neutral';
       const pupilPart = insp.pupilShape ? ` | 瞳形 ${insp.pupilShape}` : '';
+      const archPart = insp.archetypeLabel ? ` | 体型 ${insp.archetypeLabel}` : '';
+      const outfitPart = insp.sculptedHeroRig ? (insp.outfitVisible ? ' | 分骨体素服装' : ' | 素体') : '';
       const modePart = insp.suspended ? '已暂停' : '实时状态机';
       blocks.push(`<div class="stat-box">
         <div class="k">角色表情绑定</div>
         <div class="v">${escapeHtml(stateLabel)}</div>
-        <div class="subv">${escapeHtml(modePart)} | 种族 ${escapeHtml(insp.raceKey || '-')}${escapeHtml(pupilPart)}</div>
+        <div class="subv">${escapeHtml(modePart)} | 种族 ${escapeHtml(insp.raceKey || '-')}${escapeHtml(pupilPart)}${escapeHtml(archPart)}${escapeHtml(outfitPart)}</div>
       </div>`);
     } else if (insp?.kind === 'wardrobe') {
       const slotInfo = insp.activeSlot ? insp.equippedSlots?.[insp.activeSlot] : null;
@@ -3715,6 +3767,7 @@ export class AssetMuseumViewer {
     this._stageStatus?.remove?.();
     this._stageStatus = null;
     this._disposePostureGauge();
+    this._disposeTurn24CreatureExtensions();
     if (this._motionPreviewHandle && this._motionPreviewHandle !== handle) {
       this.postureGaugeMode = false;
     }
@@ -3995,8 +4048,40 @@ export class AssetMuseumViewer {
         });
         this.activeMotionPlan = plan;
         if (plan.primary.length > 0) this.activeClip = plan.primary[0].key;
+        this._activeClipIsExtended = false;
+
+        const creatureGroup = this.activeConverted?.group || null;
+        const creatureSubject = { entry: this.currentItem?.entry, handle };
+        if (creatureGroup) {
+          this._creatureCrossfader = new CreaturePoseCrossfader(creatureGroup);
+          this._creatureCueDriver = new ExtendedCreatureCueDriver(creatureGroup, this._creatureCrossfader);
+          this._livingEyeController = attachLivingEyeController(creatureGroup, creatureSubject);
+          const presetId = STUDIO_LIGHT_PRESETS[this.lightPresetIdx ?? 0]?.id || 'daylight_workshop';
+          this._livingEyeController.setLightPresetId(presetId);
+
+          // Ensure direct converted.dispose() (e.g. LRU eviction or headless teardown) also frees eye GPU resources
+          const cvRef = this.activeConverted;
+          if (cvRef) {
+            cvRef._turn24ActiveEyes = this._livingEyeController;
+            if (!cvRef._turn24EyeDisposeHooked && typeof cvRef.dispose === 'function') {
+              const origDispose = cvRef.dispose.bind(cvRef);
+              cvRef._turn24EyeDisposeHooked = true;
+              cvRef.dispose = () => {
+                const activeEyes = cvRef._turn24ActiveEyes;
+                cvRef._turn24ActiveEyes = null;
+                activeEyes?.dispose?.();
+                if (this._livingEyeController === activeEyes) this._livingEyeController = null;
+                return origDispose();
+              };
+            }
+          }
+        }
+
         const selectClip = (choice) => () => {
           this._disposePostureGauge();
+          if (this.activeClip !== choice.key || this._activeClipIsExtended) {
+            this._creatureCrossfader?.beginTransition(0.22);
+          }
           if (choice.requiresGauge && this.postureGaugeMode && !this.previewSurface) {
             this.postureGauge = postureGauge(handle, this.activeConverted?.group, choice.key, () => {
               this.postureGauge = null;
@@ -4004,6 +4089,7 @@ export class AssetMuseumViewer {
             }) ?? null;
           }
           this.activeClip = choice.key;
+          this._activeClipIsExtended = false;
           this.clipTime = 0;
           this._applyPreviewPausedState(false);
           this._syncStageStatus();
@@ -4038,6 +4124,87 @@ export class AssetMuseumViewer {
             previewOnly: choice.previewOnly,
           });
           decorateChoiceButton(btn, choice);
+        }
+
+        // Turn-24 intelligence-gated extended emergent creature cues appended after native clips
+        const existingClipKeys = stageItems.map((it) => it.clipKey).filter(Boolean);
+        const extendedChoices = getEligibleExtendedActions(creatureSubject, existingClipKeys);
+        for (const ext of extendedChoices) {
+          const btn = addSelectable(
+            ext.label,
+            () => {
+              this._disposePostureGauge();
+              if (this.activeClip !== ext.key || !this._activeClipIsExtended) {
+                this._creatureCrossfader?.beginTransition(0.22);
+              }
+              this.activeClip = ext.key;
+              this._activeClipIsExtended = true;
+              this.clipTime = 0;
+              this._applyPreviewPausedState(false);
+              this._syncStageStatus();
+              this.requestRender?.({ shadow: true });
+            },
+            {
+              resumesPlayback: true,
+              clipKey: ext.key,
+            }
+          );
+          if (btn.dataset) {
+            btn.dataset.clipKey = ext.key;
+            btn.dataset.turn24Extended = 'true';
+          }
+        }
+
+        if (this._livingEyeController?.mounted) {
+          const initNight = this._livingEyeController.getAmbientMode() === 'night';
+          const eyeLightBtn = addToggleButton(initNight ? '夜瞳' : '昼瞳', (button) => {
+            if (!this._livingEyeController) return;
+            const nextNight = this._livingEyeController.getAmbientMode() !== 'night';
+            this._livingEyeController.setAmbientOverride(nextNight ? 'night' : 'day');
+            const label = nextNight ? '夜瞳' : '昼瞳';
+            button.textContent = label;
+            button.setAttribute('aria-pressed', String(nextNight));
+            button.classList.toggle('active', nextNight);
+            this.stageActionBar?.syncExtraToggle?.('t24_eye_lighting', { label, pressed: nextNight });
+            this.requestRender?.();
+          });
+          eyeLightBtn.setAttribute('aria-pressed', String(initNight));
+          eyeLightBtn.classList.toggle('active', initNight);
+          eyeLightBtn.title = '切换生物昼夜瞳孔缩放与微弱反光';
+          this._eyeLightingButton = eyeLightBtn;
+          extraToggles.push({
+            id: 't24_eye_lighting',
+            label: initNight ? '夜瞳' : '昼瞳',
+            pressed: initNight,
+            onToggle: () => {
+              if (typeof eyeLightBtn.click === 'function') eyeLightBtn.click();
+              else eyeLightBtn.onclick?.();
+            },
+          });
+
+          const eyeMoodBtn = addToggleButton('常态', (button) => {
+            if (!this._livingEyeController) return;
+            const nextHostile = !this._livingEyeController.isHostileMood();
+            this._livingEyeController.setHostileMood(nextHostile);
+            const label = nextHostile ? '狂暴红瞳' : '常态';
+            button.textContent = label;
+            button.setAttribute('aria-pressed', String(nextHostile));
+            button.classList.toggle('active', nextHostile);
+            this.stageActionBar?.syncExtraToggle?.('t24_eye_mood', { label, pressed: nextHostile });
+            this.requestRender?.();
+          });
+          eyeMoodBtn.setAttribute('aria-pressed', 'false');
+          eyeMoodBtn.title = '切换生物常态与狂暴红瞳情绪光';
+          this._eyeMoodButton = eyeMoodBtn;
+          extraToggles.push({
+            id: 't24_eye_mood',
+            label: '常态',
+            pressed: false,
+            onToggle: () => {
+              if (typeof eyeMoodBtn.click === 'function') eyeMoodBtn.click();
+              else eyeMoodBtn.onclick?.();
+            },
+          });
         }
 
         if (plan.gaugeOnly.length > 0 && !this.previewSurface) {
@@ -4165,25 +4332,35 @@ export class AssetMuseumViewer {
     }
     if (!this.paused && typeof handle?.animate === 'function' && !handle.disposed) {
       this.clipTime = (this.clipTime ?? 0) + dt;
-      if (!handle.nativePreview && handle.craftTier === 'v2_sculpted') handle.animate(this.activeClip, this.clipTime);
-      else if (handle.nativePreview) {
-        const once = /^(attack|hit_|stagger|cast|parry|dodge|special)/.test(this.activeClip);
-        handle.animate(this.clipTime, this.activeClip, {
-          actionElapsed: once ? this.clipTime % 1.55 : this.clipTime,
-          distanceM: this.distance,
-          hour: STUDIO_LIGHT_PRESETS[this.lightPresetIdx ?? 0].hour ?? 12,
-        });
+      if (this._activeClipIsExtended && this._creatureCueDriver && !handle.avatar) {
+        this._creatureCueDriver.apply(this.activeClip, this.clipTime);
       } else {
-        const activeSurface = this.postureGauge?.surface ?? this.previewSurface;
-        handle.animate(
-          this.clipTime,
-          this.activeClip,
-          previewTiming(handle, this.activeClip, this.clipTime, activeSurface, {
-            allowPreviewGauge: Boolean(this.postureGauge),
-          })
-        );
+        if (!handle.nativePreview && handle.craftTier === 'v2_sculpted') handle.animate(this.activeClip, this.clipTime);
+        else if (handle.nativePreview) {
+          const once = /^(attack|hit_|stagger|cast|parry|dodge|special)/.test(this.activeClip);
+          handle.animate(this.clipTime, this.activeClip, {
+            actionElapsed: once ? this.clipTime % 1.55 : this.clipTime,
+            distanceM: this.distance,
+            hour: STUDIO_LIGHT_PRESETS[this.lightPresetIdx ?? 0].hour ?? 12,
+          });
+        } else {
+          const activeSurface = this.postureGauge?.surface ?? this.previewSurface;
+          handle.animate(
+            this.clipTime,
+            this.activeClip,
+            previewTiming(handle, this.activeClip, this.clipTime, activeSurface, {
+              allowPreviewGauge: Boolean(this.postureGauge),
+            })
+          );
+        }
+        if (!handle.rigSchema) converted?.syncPose?.();
       }
-      if (!handle.rigSchema) converted?.syncPose?.();
+      this._creatureCrossfader?.applyBlend(dt);
+      this._livingEyeController?.update(dt, {
+        primitive: this.activeClip,
+        lightPresetId: STUDIO_LIGHT_PRESETS[this.lightPresetIdx ?? 0]?.id,
+        paused: false,
+      });
       moved = true;
       shadowDirty = true;
     }

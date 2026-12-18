@@ -15,6 +15,7 @@ import { createExpressionBinding } from '../../avatar/ExpressionBinding.js';
 import { createPlayableAvatar } from '../../avatar/PlayableAvatarRig.js';
 import { sampleAvatarPose } from '../../avatar/AvatarActions.js';
 import { hasLiveExpressionAdapter } from './PreviewCapabilities.js';
+import { attachSculptedHeroStageRig, BODY_ARCHETYPES } from './SculptedHeroStageRig.js';
 
 const EXPRESSION_CHOICES = Object.freeze([
   Object.freeze({ canonical: 'neutral', c7Key: 'calm', fallbackLabel: '平静' }),
@@ -89,15 +90,26 @@ function computePortraitFocus(avatar) {
     Array.isArray(frameScale) && frameScale.length >= 3
       ? (frameScale[0] + frameScale[1] + frameScale[2]) / 3
       : 1;
-  const focusSpanM = Math.max(0.28, 0.34 * (Number.isFinite(headFactor) && headFactor > 0 ? headFactor : 1));
+  const focusSpanM = Math.max(0.46, 0.56 * (Number.isFinite(headFactor) && headFactor > 0 ? headFactor : 1));
   if (head && size.y > 0.1) {
     const headPos = new Vector3();
     head.getWorldPosition(headPos);
-    const localY = headPos.y - box.min.y + focusSpanM * 0.46;
-    const ratio = Math.max(0.55, Math.min(0.95, localY / size.y));
+    const localY = headPos.y - box.min.y + focusSpanM * 0.18;
+    const ratio = Math.max(0.55, Math.min(0.92, localY / size.y));
     return { focusHeightRatio: ratio, focusSpanM };
   }
-  return { focusHeightRatio: 0.86, focusSpanM };
+  return { focusHeightRatio: 0.78, focusSpanM };
+}
+
+function findFacialRootOnHead(head) {
+  if (!head || !Array.isArray(head.children)) return null;
+  for (let i = 0; i < head.children.length; i += 1) {
+    const ch = head.children[i];
+    if (ch && ch.userData && ch.userData.expressionBindingOwner !== undefined) {
+      return ch;
+    }
+  }
+  return null;
 }
 
 /**
@@ -161,6 +173,7 @@ export async function buildExpressionPreview(entry, options = {}) {
   const seed = typeof opts.seed === 'number' && Number.isFinite(opts.seed) ? opts.seed : deterministicSeed(entryId);
   let avatar = null;
   let binding = null;
+  let sculptedRig = null;
   let aborted = false;
   const onAbort = () => {
     aborted = true;
@@ -212,7 +225,14 @@ export async function buildExpressionPreview(entry, options = {}) {
         prep?.detail ?? null
       );
     }
+
+    sculptedRig = attachSculptedHeroStageRig(avatar, entry, {
+      raceKey: prep.raceKey,
+      archetype: opts.archetype,
+      outfitVisible: opts.outfitVisible,
+    });
   } catch (err) {
+    sculptedRig?.dispose();
     binding?.dispose();
     avatar?.dispose();
     throw err;
@@ -247,6 +267,41 @@ export async function buildExpressionPreview(entry, options = {}) {
   };
   avatar.root.addEventListener('avatar-dispose', onAvatarDispose);
 
+  function syncSculptedFace() {
+    sculptedRig?.syncFromFacialRig(findFacialRootOnHead(avatar.bones?.head), currentState, elapsed);
+  }
+
+  function setArchetype(archetypeId) {
+    if (disposed || binding.getState().disposed) {
+      disposed = true;
+      return Object.freeze({ ok: false, reason: 'disposed' });
+    }
+    const ok = Boolean(sculptedRig?.setArchetype(archetypeId));
+    if (!ok) {
+      return Object.freeze({ ok: false, reason: 'invalid_archetype' });
+    }
+    const arch = sculptedRig.getArchetype();
+    return Object.freeze({ ok: true, archetype: arch.id, label: arch.labelZh });
+  }
+
+  function setOutfitVisible(visible) {
+    if (disposed || binding.getState().disposed) {
+      disposed = true;
+      return Object.freeze({ ok: false, reason: 'disposed' });
+    }
+    const next = Boolean(sculptedRig?.setOutfitVisible(visible));
+    return Object.freeze({ ok: true, outfitVisible: next });
+  }
+
+  function toggleOutfit() {
+    if (disposed || binding.getState().disposed) {
+      disposed = true;
+      return Object.freeze({ ok: false, reason: 'disposed' });
+    }
+    const next = Boolean(sculptedRig?.toggleOutfit());
+    return Object.freeze({ ok: true, outfitVisible: next });
+  }
+
   function setExpression(state, intensity = 1.0, exprOpts = {}) {
     if (disposed || binding.getState().disposed) {
       disposed = true;
@@ -261,6 +316,7 @@ export async function buildExpressionPreview(entry, options = {}) {
       currentLabel = labelFor(res.expression);
       frameOpts.triggerBlink = false;
       binding.update(0, frameOpts);
+      syncSculptedFace();
     }
     return res;
   }
@@ -273,6 +329,7 @@ export async function buildExpressionPreview(entry, options = {}) {
     frameOpts.triggerBlink = true;
     binding.update(0, frameOpts);
     frameOpts.triggerBlink = false;
+    syncSculptedFace();
     return Object.freeze({ ok: true });
   }
 
@@ -292,6 +349,7 @@ export async function buildExpressionPreview(entry, options = {}) {
     }
     frameOpts.triggerBlink = false;
     binding.update(0, frameOpts);
+    syncSculptedFace();
   }
 
   function advance(dt = 0) {
@@ -306,6 +364,7 @@ export async function buildExpressionPreview(entry, options = {}) {
     if (!borrowedChannels) avatar.channels.update(elapsed, 12);
     frameOpts.triggerBlink = false;
     binding.update(safeDt, frameOpts);
+    syncSculptedFace();
   }
 
   const stage = {
@@ -315,10 +374,13 @@ export async function buildExpressionPreview(entry, options = {}) {
       return !disposed && !suspended;
     },
     get status() {
-      return `神态：${currentLabel}${suspended ? '（已暂停）' : ''}`;
+      const arch = sculptedRig?.getArchetype() || BODY_ARCHETYPES.standard;
+      const outfitText = sculptedRig?.isOutfitVisible() ? '分骨体素服装' : '素体';
+      return `神态：${currentLabel} | 体型：${arch.labelZh} | ${outfitText}${suspended ? '（已暂停）' : ''}`;
     },
     get inspection() {
       const snap = binding.getState();
+      const arch = sculptedRig?.getArchetype() || BODY_ARCHETYPES.standard;
       return Object.freeze({
         kind: 'expression',
         entryId,
@@ -328,6 +390,11 @@ export async function buildExpressionPreview(entry, options = {}) {
         expression: currentState,
         label: currentLabel,
         intensity: currentIntensity,
+        archetype: arch.id,
+        archetypeLabel: arch.labelZh,
+        outfitVisible: Boolean(sculptedRig?.isOutfitVisible()),
+        headVoxelSizeM: sculptedRig?.headVoxelSizeM ?? null,
+        sculptedHeroRig: Boolean(sculptedRig),
         suspended,
         disposed,
         ready: !disposed && snap.ready,
@@ -340,9 +407,16 @@ export async function buildExpressionPreview(entry, options = {}) {
     commands: [
       ['眨眼', () => triggerBlink()],
       ['重置神态', () => reset()],
+      ['略矮 0.88', () => setArchetype('petite')],
+      ['标准 1.00', () => setArchetype('standard')],
+      ['高壮 1.14', () => setArchetype('stout')],
+      ['服装/素体', () => toggleOutfit()],
     ],
     setExpression,
     triggerBlink,
+    setArchetype,
+    setOutfitVisible,
+    toggleOutfit,
     setSuspended(next) {
       if (!disposed) suspended = Boolean(next);
     },
@@ -356,7 +430,7 @@ export async function buildExpressionPreview(entry, options = {}) {
   }
 
   return {
-    note: '角色表情实时状态机预览，支持切换神态与眨眼。',
+    note: '精雕微体素角色表情与三体型分骨服装实时预览，支持切换神态、眨眼、体型与穿戴。',
     handle: {
       assetId: entryId,
       nativePreview: true,
@@ -365,11 +439,13 @@ export async function buildExpressionPreview(entry, options = {}) {
       group: avatar.root,
       avatar,
       expressionBinding: binding,
+      sculptedStageRig: sculptedRig,
       stage,
       dispose() {
         if (disposed) return;
         disposed = true;
         avatar.root.removeEventListener('avatar-dispose', onAvatarDispose);
+        sculptedRig?.dispose();
         binding.dispose();
         avatar.dispose();
       },
