@@ -71,7 +71,7 @@ export const atomicSpec = hostSpec(
     socket: 'sock_c11_mch_four_vat_stepped_dyeworks_assistant',
     at: [0, 1.36, -0.18],
     clearanceM: [1.1, 0.36, 0.38],
-    accepts: ['cloth_bolt', 'dye_pigment', 'mordant_jar'],
+    accepts: ['cloth_bolt', 'dye_pigment', 'mordant_jar', 'apothecary_jar', 'bottle', 'bowl', 'wooden_bucket'],
   },
 );
 

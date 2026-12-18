@@ -58,6 +58,22 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.42,
+  moodTint: Object.freeze([0.46, 0.72, 0.16]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.045, -0.009, 0.081], max: [-0.027, 0.018, 0.09] }, center: [-0.036, 0.0045, 0.0855], facing: [0, 0, 1], voxelSize: 0.009, pupilShape: 'VerticalSlit', irisHex: '#76b82a', eyelidHex: '#d4a373', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.036, -0.009, 0.081], max: [0.054, 0.018, 0.09] }, center: [0.045, 0.0045, 0.0855], facing: [0, 0, 1], voxelSize: 0.009, pupilShape: 'VerticalSlit', irisHex: '#76b82a', eyelidHex: '#d4a373', nocturnal: true },
+]);
+
+export const INTELLIGENCE_TIER = 'Medium';
+export const ATTACK_STYLE = 'feline_pounce_rake';
+export const EMERGENT_ACTIONS = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   strideHz: 1.75,
@@ -73,6 +89,12 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.3,
   strike: 0.13,
   recovery: 0.38,
+  anatomicalPreset: 'canid',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
   availableActions: AVAILABLE_ACTIONS,
 });
 
@@ -334,13 +356,14 @@ export function buildVisual(ctx = {}) {
 
     mouth.dentition({ point }, true);
 
-    // Expressive amber-green feline eyes with dark vertical slit pupils & emissive catchlights
+    // Option B micro-recessed amber-green feline eyes (eye_cornea) + sliding upper eyelid shutter (eyelid_skin)
     for (const s of [-1, 1]) {
-      fillBox(point, s * 4 - 1, 34, 28, s * 4 + 1, 37, 30, (x, y, z) => {
-        if (x === s * 4 && y >= 35 && y <= 36 && z === 30) return PAL.eyePupil;
-        if (y === 37 && x === s * 4 + s && z === 30) return [PAL.eyeGlint, 'emissive_rune'];
-        return [PAL.eyeGreen, 'emissive_rune'];
+      fillBox(point, s * 4 - 1, 34, 28, s * 4 + 1, 36, 30, (x, y, z) => {
+        if (z === 30 && Math.abs(x) === 4 && y >= 35) return [PAL.eyePupil, 'eye_cornea'];
+        if (z === 30 && y === 36 && x === s * 4 + s) return [PAL.eyeGlint, 'eye_cornea'];
+        return [PAL.eyeGreen, 'eye_cornea'];
       });
+      fillBox(point, s * 4 - 1, 37, 28, s * 4 + 1, 38, 30, () => [PAL.cream, 'eyelid_skin']);
       // Cheek tabby stripes & delicate cream whiskers
       point(s * 8, 33, 28, PAL.cream);
       point(s * 9, 33, 29, PAL.cream);
@@ -499,6 +522,11 @@ export const ASSET_ENTRY = Object.freeze({
   craftTier: MASTER,
   voxelSizeMeters: VOXEL_SIZE,
   tags: Object.freeze(['pets', 'companion', 'pet', 'tabby_cat', 'mouser', 'caravan_mascot']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

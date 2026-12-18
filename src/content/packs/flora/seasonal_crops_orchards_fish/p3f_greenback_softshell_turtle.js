@@ -20,17 +20,61 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+
+function partMat(bone, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.14,
+  moodTint: Object.freeze([0.82, 0.77, 0.35]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.02255, 0.015, 0.0375], max: [-0.00755, 0.03, 0.06] }, center: [-0.01505, 0.0225, 0.04875], facing: [-1, 0, 0], voxelSize: 0.0075, pupilShape: 'Round', irisHex: '#d2c45a', eyelidHex: '#4b633c', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.01495, 0.015, 0.0375], max: [0.02995, 0.03, 0.06] }, center: [0.02245, 0.0225, 0.04875], facing: [1, 0, 0], voxelSize: 0.0075, pupilShape: 'Round', irisHex: '#d2c45a', eyelidHex: '#4b633c', nocturnal: false },
+]);
+
 const MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
-  idle: 'prowl',
+  anatomicalPreset: 'quadruped',
+  intelligenceTier: 'Low',
+  attackStyle: 'canid_lunge_bite',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  idle: 'guard',
   strideHz: 1.38,
   breathHz: 0.34,
-  breath: 0.012,
-  sway: 0.11,
-  lateral: 0.032,
-  counter: 0.042,
+  breath: 0.0025,
+  sway: 0.04,
+  lateral: 0.014,
+  counter: 0.032,
   tailLag: 0.72,
-  curiosity: 0.22,
+  curiosity: 0.18,
   windup: 0.26,
   strike: 0.12,
   recovery: 0.44,
@@ -129,6 +173,8 @@ function makeMotionFit() {
   };
 }
 
+export const MOTION_FIT = Object.freeze(makeMotionFit());
+
 const TURTLE_WALK_CLIPS = new Set(['walk', 'run', 'prowl', 'swim', 'dive', 'surface']);
 const TURTLE_ATTACK_CLIPS = new Set(['attack', 'attack_bite']);
 
@@ -185,6 +231,7 @@ function applySoftshellMotion(joints, t, clip, params) {
       flu.rotation.x = 0.20 * s * amp;
     }
     if (fll) {
+      fll.rotation.x = Math.max(0.08, 0.18 + 0.08 * c * amp);
       fll.rotation.y = -0.38 * c * amp;
       fll.rotation.z = -0.22 * s * amp;
     }
@@ -194,6 +241,7 @@ function applySoftshellMotion(joints, t, clip, params) {
       fru.rotation.x = -0.20 * s * amp;
     }
     if (frl) {
+      frl.rotation.x = Math.max(0.08, 0.18 - 0.08 * c * amp);
       frl.rotation.y = 0.38 * c * amp;
       frl.rotation.z = 0.22 * s * amp;
     }
@@ -203,6 +251,7 @@ function applySoftshellMotion(joints, t, clip, params) {
       blu.rotation.x = -0.18 * s * amp;
     }
     if (bll) {
+      bll.rotation.x = Math.max(0.08, 0.18 - 0.08 * c * amp);
       bll.rotation.y = 0.34 * c * amp;
       bll.rotation.z = 0.20 * s * amp;
     }
@@ -212,6 +261,7 @@ function applySoftshellMotion(joints, t, clip, params) {
       bru.rotation.x = 0.18 * s * amp;
     }
     if (brl) {
+      brl.rotation.x = Math.max(0.08, 0.18 + 0.08 * c * amp);
       brl.rotation.y = -0.34 * c * amp;
       brl.rotation.z = -0.20 * s * amp;
     }
@@ -248,6 +298,19 @@ function applySoftshellMotion(joints, t, clip, params) {
     if (n1) n1.rotation.x = 0.36 * load - 0.18 * snap;
     if (head) head.rotation.x = -0.12 * load + 0.12 * snap;
     if (jaw) jaw.rotation.x = 0.42 * load + 0.12 * snap;
+  } else if (a === 'idle' || a === 'guard') {
+    const pelvis = touch('pelvis');
+    if (pelvis) {
+      pelvis.position.y = pelvis.pivotLocal.y + 0.0012 * Math.sin(time * Math.PI * 2 * 0.34);
+    }
+    for (const lname of ['leg_FL_upper', 'leg_FR_upper', 'leg_BL_upper', 'leg_BR_upper']) {
+      const lj = touch(lname);
+      if (lj) { lj.rotation.x = 0; lj.rotation.y = 0; lj.rotation.z = 0; }
+    }
+    for (const lname of ['leg_FL_lower', 'leg_FR_lower', 'leg_BL_lower', 'leg_BR_lower']) {
+      const lj = touch(lname);
+      if (lj) { lj.rotation.x = 0.14; lj.rotation.y = 0; lj.rotation.z = 0; }
+    }
   } else if (a === 'graze') {
     const nibble = Math.sin(time * 4.2);
     const n0 = touch('neck_0');
@@ -396,17 +459,31 @@ export function buildVisual(ctx = {}) {
 
   // 4. Head (streamlined softshell skull, gold-ringed eyes embedded solidly, pointed tubular snorkel snout)
   const headPlug = loftSocketPlug(profile, 32, -1, 0.22, 2);
-  part('head', 'neck_1', [0, 10, 32], [-7, 5, headPlug.from - 2], [7, 16, 51], ({ point, rod, loft }) => {
+  partMat(r.bone, 'head', 'neck_1', [0, 10, 32], [-7, 5, headPlug.from - 2], [7, 16, 51], ({ point, clear, rod, loft }) => {
     // Cheek housing rod before headPlug & loft so jaw hinge seals solidly
     rod([[-2.8, 9.8, 34.0, 2.8], [2.8, 9.8, 34.0, 2.8]], pal.skinOlive);
     headPlug.draw(loft, pal.skinOlive);
     loft(profile, 32, 45, shadeUpperHead);
     // Signature softshell pointed tubular snorkel snout overlapped solidly into upper skull (LOD0 & LOD1)
     rod([[0, 10.0, 42.0, 2.1], [0, 10.2, 44.6, 1.8], [0, 10.4, 47.0, 1.4], [0, 10.6, 49.0, 1.15]], pal.snoutTip);
-    // Gold-ringed aquatic eyes seated solidly on the rounded dorsal-lateral skull
+    // Option B micro-recessed gold-ringed aquatic softshell eyes
     for (const s of [-1, 1]) {
-      box(point, s * 2, 12, 37, s * 3, 13, 39, pal.eyeGold);
-      point(s * 3, 13, 38, pal.eyePupil(s * 3, 13, 38));
+      for (const y of [12, 13]) {
+        for (const z of [37, 38, 39]) {
+          clear(s * 4, y, z);
+          clear(s * 3, y, z);
+          point(s * 1, y, z, 0x121610);
+          const col = y === 13 && z === 38 ? 0x121610 : y === 13 && z === 39 ? 0xfaf7e8 : 0xd2c45a;
+          point(s * 2, y, z, col, 'eye_cornea');
+          point(s * 3, y, z, col, 'eye_cornea');
+        }
+      }
+      for (const y of [14, 15]) {
+        for (const z of [37, 38, 39]) {
+          point(s * 2, y, z, 0x4b633c, 'eyelid_skin');
+          point(s * 3, y, z, 0x4b633c, 'eyelid_skin');
+        }
+      }
     }
   });
 
@@ -486,6 +563,11 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSize: VOXEL_SIZE,
   availableActions: AVAILABLE_ACTIONS,
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Low',
+  attackStyle: 'canid_lunge_bite',
   buildVisual,
   createInstance,
   build,

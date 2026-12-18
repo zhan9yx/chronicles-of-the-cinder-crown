@@ -39,6 +39,40 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.3, nightGlow: 0.15, moodTint: 'natural_amber' });
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.0425, 0, 0.0255]),
+      max: Object.freeze([-0.0255, 0.0425, 0.068]),
+    }),
+    center: Object.freeze([-0.034, 0.02125, 0.04675]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.0085,
+    pupilShape: 'Round',
+    irisHex: 0xe07a22,
+    eyelidHex: 0x64707d,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.034, 0, 0.0255]),
+      max: Object.freeze([0.051, 0.0425, 0.068]),
+    }),
+    center: Object.freeze([0.0425, 0.02125, 0.04675]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.0085,
+    pupilShape: 'Round',
+    irisHex: 0xe07a22,
+    eyelidHex: 0x64707d,
+    nocturnal: false,
+  }),
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'graze',
@@ -55,6 +89,14 @@ export const MOTION_PROFILE = Object.freeze({
   strike: 0.18,
   recovery: 0.34,
   availableActions: AVAILABLE_ACTIONS,
+  intelligenceTier: 'Low',
+  attackStyle: 'raptor_talon_dive',
+  emergentActions: Object.freeze(['preen', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'spread',
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
 });
 
 const ROCKDOVE_JOINT_LIMITS = Object.freeze({
@@ -64,17 +106,19 @@ const ROCKDOVE_JOINT_LIMITS = Object.freeze({
   tail_0: jointLimits('tail_0', false, { rx: [-0.36, 0.36], ry: [-0.28, 0.28], rz: [-0.18, 0.18], bend: 0.36 }),
   wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.18, 0.52] }),
   wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.52, 0.18] }),
-  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.28, 0.28], ry: [-0.22, 0.22], rz: [-0.85, 1.15] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.28, 0.28], ry: [-0.22, 0.22], rz: [-1.15, 0.85] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.24, 0.24], ry: [-0.20, 0.20], rz: [-0.85, 1.15] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.24, 0.24], ry: [-0.20, 0.20], rz: [-1.15, 0.85] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.22, 0.22], ry: [-0.18, 0.18], rz: [-0.85, 1.15] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.22, 0.22], ry: [-0.18, 0.18], rz: [-1.15, 0.85] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-1.05, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-1.05, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
 });
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -262,6 +306,28 @@ function buildRockdoveRig(id = ASSET_ID, ctx = {}) {
   });
 
   const part = sculptor(kernel);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    kernel.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      const clearMat = (x, y, z) => {
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.clear(ix, iy, iz);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat, clearMat));
+    });
 
   // 1. TORSO (slate-grey rockdove body with bright white rump patch)
   part('torso', 'root', [0, 19, 0], [-11, 10, -20], [11, 30, 12], (draw) => {
@@ -278,7 +344,7 @@ function buildRockdoveRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. HEAD (slate-grey dove head, white waxy cere, slender dark upper beak, amber-orange eyes)
-  part('head', 'neck_0', [0, 29, 13], [-7, 24, plugHeadNeck.from], [7, 37, 33], (draw) => {
+  partEye('head', 'neck_0', [0, 29, 13], [-7, 24, plugHeadNeck.from], [7, 37, 33], (draw, setMat, clearMat) => {
     plugHeadNeck.draw(draw.loft, (x, y, z) => (y <= 29 ? shadeIridescentNeck(x, y, z) : PAL.slateMain));
     draw.loft(head, 12, 31, (x, y, z, ny, nx) => {
       // Recessed orbital eye sockets
@@ -293,11 +359,24 @@ function buildRockdoveRig(id = ASSET_ID, ctx = {}) {
     draw.point(1, 32, 23, PAL.cereWhite);
     draw.point(0, 32, 24, PAL.cereWhite);
 
-    // Bright amber-orange rockdove eyes with dark pupil & crisp highlight
+    // Bright amber-orange rockdove eyes with dark pupil & crisp highlight (semantic eyelid + cornea)
     for (const s of [-1, 1]) {
-      draw.rod([[s * 3.8, 31, 18, 1.2], [s * 4.5, 31, 18, 0.95]], PAL.eyeAmber);
-      draw.point(s * 5, 31, 18, PAL.eyePupil);
-      draw.point(s * 5, 31, 19, PAL.eyeGlint);
+      for (let x = Math.min(s * 4, s * 5); x <= Math.max(s * 4, s * 5); x++) {
+        for (let y = 29; y <= 33; y++) {
+          for (let z = 16; z <= 20; z++) {
+            clearMat(x, y, z);
+            setMat(x, y, z, 0x161414, 1);
+            const isCore = y >= 30 && y <= 32 && z >= 17 && z <= 19;
+            if (isCore) {
+              const col = (Math.abs(x) === 5 && y === 31 && z === 19) ? PAL.eyeGlint
+                : (Math.abs(x) === 5 && y === 31 && z === 18) ? PAL.eyePupil : PAL.eyeAmber;
+              setMat(x, y, z, col, 'eye_cornea');
+            } else if (y === 33 || y === 29 || z === 16 || z === 20) {
+              setMat(x, y, z, PAL.slateMain, 'eyelid_skin');
+            }
+          }
+        }
+      }
     }
   });
 
@@ -565,6 +644,8 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'cliff_grey_rockdove',
   }),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,

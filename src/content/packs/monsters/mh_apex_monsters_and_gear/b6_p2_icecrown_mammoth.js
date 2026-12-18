@@ -69,6 +69,46 @@ const ORAL_TONGUE = 0xcc6e76;
  * 2. Colossal Heavy Quadruped Motion Profile, 4-Pillar Fit & Actions
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.42,
+  moodTint: Object.freeze([0.38, 0.93, 1.0]),
+});
+
+
+function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  const origin = pivot.map((v, i) => v - lo[i]);
+  rigHandle.bone(name, parent, pivot, dims, origin, (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 }
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.288, -0.064, 0.288], max: [-0.256, 0, 0.384] }, center: [-0.272, -0.032, 0.336], facing: [-1, 0, 0], voxelSize: 0.032, pupilShape: 'Round', irisHex: '#62eeff', eyelidHex: '#3b2d26', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.288, -0.064, 0.288], max: [0.32, 0, 0.384] }, center: [0.304, -0.032, 0.336], facing: [1, 0, 0], voxelSize: 0.032, pupilShape: 'Round', irisHex: '#62eeff', eyelidHex: '#3b2d26', nocturnal: false },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'graze',
@@ -84,6 +124,11 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.42,
   strike: 0.24,
   recovery: 0.68,
+  anatomicalPreset: 'ungulate',
+  attackStyle: 'tusk_gore',
+  intelligenceTier: 'Medium',
+  emergentActions: Object.freeze(['graze', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -109,7 +154,7 @@ const FWD_AXIS = Object.freeze([0, 0, 1]);
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'heavy',
+  preset: 'ungulate',
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
@@ -382,7 +427,7 @@ export function build(ctx = {}) {
   });
 
   // 4. Head: Towering Domed Cranium, Glacier Ice Crown Tiara & Colossal Curved Ivory Tusks
-  add('head', 'neck', [0, 50, 31], [-26, 26, 28], [26, 80, 76], ({ point, loft }) => {
+  sculptHeadWithMat(builder, 'head', 'neck', [0, 50, 31], [-26, 26, 28], [26, 80, 76], ({ point, clear, loft }) => {
     loft(BODY_PROFILE, 31, 47, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, WOOL_UMBER);
@@ -393,10 +438,30 @@ export function build(ctx = {}) {
       addIceCrownSpire(point, sx * 6, 61, 37, sx * 5, 13, 2, 2.4);
       addIceCrownSpire(point, sx * 10, 57, 36, sx * 7, 9, 0, 2.0);
 
-      // Deep-set glacier-cyan eyes tucked under frosty wool brows
-      point(sx * 10, 49, 41, EYE_ICE);
-      point(sx * 10, 48, 41, EYE_ICE);
-      point(sx * 10, 49, 42, EYE_PUPIL);
+      // Option B micro-recessed living eyes: clear outer eye cells first, dark backing, brow ridge, 2x2 cornea + 2x2 eyelid shutter
+      for (let ey = 48; ey <= 51; ey++) {
+        for (let ez = 40; ez <= 43; ez++) {
+          clear(sx * 11, ey, ez);
+          clear(sx * 10, ey, ez);
+          point(sx * 8, ey, ez, 0x161214);
+        }
+      }
+      for (let ez = 40; ez <= 43; ez++) {
+        point(sx * 10, 52, ez, WOOL_UMBER(sx * 10, 52, ez));
+        point(sx * 9, 52, ez, WOOL_UMBER(sx * 9, 52, ez));
+        point(sx * 10, 50, ez, 0x3b2d26, 'eyelid_skin');
+        point(sx * 10, 51, ez, 0x3b2d26, 'eyelid_skin');
+        point(sx * 9, 50, ez, 0x3b2d26, 'eyelid_skin');
+        point(sx * 9, 51, ez, 0x3b2d26, 'eyelid_skin');
+      }
+      for (let ey = 48; ey <= 49; ey++) {
+        for (let ez = 40; ez <= 42; ez++) {
+          const isPupil = ey === 49 && ez === 42;
+          const isGlint = ey === 49 && ez === 41;
+          const col = isPupil ? EYE_PUPIL : isGlint ? 0xe0fbff : EYE_ICE;
+          point(sx * 9, ey, ez, col, 'eye_cornea');
+        }
+      }
 
       // Colossal sweeping upward-curved ivory mammoth tusks
       addMammothTusk(point, sx);
@@ -405,7 +470,6 @@ export function build(ctx = {}) {
 
   // 5. Jaw: Heavy Articulated Lower Mammoth Mandible
   add('jaw', 'head', [0, 38, 35], [-8, 31, 34], [8, 40, 46], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
     loft(BODY_PROFILE, 35, 45, mouth.lower);
     mouth.dentition({ point }, false);
   });
@@ -586,7 +650,9 @@ export function createInstance(config = {}) {
     buildRigFn() {
       return build({
         lodLevel: 0,
-        motionProfile: MOTION_PROFILE,
+        eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  motionProfile: MOTION_PROFILE,
         availableActions: AVAILABLE_ACTIONS,
         motionFit: MOTION_FIT,
       });

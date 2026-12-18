@@ -57,8 +57,26 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: false,
+  moodTint: 0x3b2618,
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.03805, 0, 0.057], max: [-0.02855, 0.019, 0.0855] }, center: [-0.0333, 0.0095, 0.07125], facing: [-1, 0, 0], voxelSize: 0.0095, pupilShape: 'Round', irisHex: '#3b2618', eyelidHex: '#482e1e', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.03795, 0, 0.057], max: [0.04745, 0.019, 0.0855] }, center: [0.0427, 0.0095, 0.07125], facing: [1, 0, 0], voxelSize: 0.0095, pupilShape: 'Round', irisHex: '#3b2618', eyelidHex: '#482e1e', nocturnal: false },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'plantigrade',
+  bendSign: 1,
+  attackStyle: 'feline_pounce_rake',
+  intelligenceTier: 'Medium',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['pebble_juggle', 'whisker_twitch', 'creek_dive']),
   strideHz: 1.56,
   sway: 0.056,
   lateral: 0.036,
@@ -127,16 +145,16 @@ export const JOINT_LIMITS = Object.freeze({
   tail_1: jointLimits('tail_1', false, { rx: [-0.48, 0.48], ry: [-0.62, 0.62], rz: [-0.36, 0.36] }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.52, 0.52], ry: [-0.68, 0.68], rz: [-0.4, 0.4] }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.7, 0.68], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.85, 0.4], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.85, 0.02], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   leg_FL_paw: jointLimits('leg_FL_paw', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.7, 0.68], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.85, 0.4], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.85, 0.02], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   leg_FR_paw: jointLimits('leg_FR_paw', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.68, 0.72], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.4, 0.88], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.02, 0.88], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   leg_BL_paw: jointLimits('leg_BL_paw', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.68, 0.72], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.4, 0.88], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.02, 0.88], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   leg_BR_paw: jointLimits('leg_BR_paw', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
 });
 
@@ -174,6 +192,7 @@ export const MOTION_FIT = Object.freeze({
       forward: Object.freeze([0, 0, 1]),
     }),
   ]),
+  anchors: Object.freeze([]),
 });
 
 // Sleek streamlined semi-aquatic otter axial profile [z, centreY, rx, ry] (-24 to +35)
@@ -198,6 +217,9 @@ function createMaterialPart(rigHandle) {
       const point = (x, y, z, color, mat = 1) => {
         if (color) g.set(x - a, y - b, z - c, color, mat);
       };
+      const clear = (x, y, z) => {
+        g.clear(x - a, y - b, z - c);
+      };
       const rod = (nodes, color, mat = 1) => {
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
@@ -218,7 +240,7 @@ function createMaterialPart(rigHandle) {
           }
         }
       };
-      draw({ point, rod, loft });
+      draw({ point, clear, rod, loft });
     });
   };
 }
@@ -300,7 +322,7 @@ export function buildVisual(ctx = {}) {
   });
 
   // 4. HEAD: Broad flattened otter skull, dark wet nose, cream cheeks, glossy eyes & long whiskers
-  partMat('head', 'neck_0', [0, 18, 23], [-10, 12, 18], [10, 25, 38], ({ point, loft }) => {
+  partMat('head', 'neck_0', [0, 18, 23], [-10, 12, 18], [10, 25, 38], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeOtterCoat(x, y, z, 0));
     loft(OTTER_PROFILE, 23, 35, (x, y, z, v, u, depth) => {
       if (z >= 27) {
@@ -320,12 +342,29 @@ export function buildVisual(ctx = {}) {
 
     mouth.dentition({ point }, true);
 
-    // Glossy dark expressive otter eyes + crisp white tactile whiskers
+    // Option B Living Eyes at exact original coords (x=s*4-1..s*4+1, y=18..20, z=29..31)
     for (const s of [-1, 1]) {
-      fillBox(point, s * 4 - 1, 18, 29, s * 4 + 1, 20, 31, (x, y, z) => {
-        if (y === 20 && z === 31 && x === s * 4) return PAL.eyeGlint;
-        return PAL.eyeDark;
-      });
+      // 1) Clear old eye outer socket recess
+      for (let y = 18; y <= 21; y += 1) {
+        for (let z = 29; z <= 31; z += 1) {
+          for (let dx = 4; dx <= 6; dx += 1) clear(s * dx, y, z);
+        }
+      }
+      // 3) Layered eye_cornea (2x2x2 cluster for LOD0 & LOD1)
+      for (let y = 18; y <= 19; y += 1) {
+        for (let z = 29; z <= 31; z += 1) {
+          for (const dx of [3, 4]) {
+            const col = dx === 4 && y === 19 && z === 31 ? PAL.eyeGlint : y === 18 && z === 30 ? PAL.eyeDark : 0x3b2618;
+            point(s * dx, y, z, col, 'eye_cornea');
+          }
+        }
+      }
+      // 4) Upper eyelid shutter (eyelid_skin, 2x2x2 exposed)
+      for (let y = 20; y <= 21; y += 1) {
+        for (let z = 29; z <= 31; z += 1) {
+          for (const dx of [3, 4]) point(s * dx, y, z, PAL.furDeep, 'eyelid_skin');
+        }
+      }
       // Solidly attached cream-white whisker tufts flush against muzzle cheeks (no floating specks)
       point(s * 4, 16, 32, PAL.whisker);
       point(s * 5, 16, 32, PAL.whisker);
@@ -454,6 +493,7 @@ export function buildVisual(ctx = {}) {
   }
 
   const handle = rigHandle.complete();
+  handle.motionFit = MOTION_FIT;
   handle.groundOffsetY = 0;
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
@@ -491,6 +531,8 @@ export const ASSET_ENTRY = Object.freeze({
   craftTier: MASTER,
   voxelSizeMeters: VOXEL_SIZE,
   tags: Object.freeze(['fauna', 'ranch_pet', 'creek_otter', 'amphibious', 'companion']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

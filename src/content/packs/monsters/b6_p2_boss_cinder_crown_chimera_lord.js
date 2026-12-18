@@ -31,8 +31,13 @@ export const ITEM_ID = 'c2_mon_boss_cinder_crown_chimera_lord';
 export const PACK_ID = 'pack_c2_monsters_isekai_ecology';
 export const VOXEL_SIZE_M = 0.025;
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.72, nightGlow: 0.55, moodTint: 'predator_gold' });
+
 export const motionProfile = Object.freeze({
   archetype: 'avian_winged',
+  anatomicalPreset: 'heavy',
+  bendSign: -1,
+  wingBind: 'folded',
   idle: 'guard',
   strideHz: 1.12,
   wingLag: 0.66,
@@ -47,6 +52,11 @@ export const motionProfile = Object.freeze({
   windup: 0.62,
   strike: 0.22,
   recovery: 0.66,
+  intelligenceTier: 'Medium',
+  attackStyle: 'raptor_talon_dive',
+  emergentActions: Object.freeze(['preen', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
+  wingBind: 'spread',
+  eyeProfile: EYE_PROFILE,
 });
 
 export const availableActions = Object.freeze([
@@ -332,8 +342,28 @@ export function buildVisual(ctx = {}) {
     motionProfile,
     motionFit,
     availableActions,
+    limits: {
+      leg_FL_lower: { rx: [-1.1, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
+      leg_FR_lower: { rx: [-1.1, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
+      leg_BL_lower: { rx: [0, 1.25], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
+      leg_BR_lower: { rx: [0, 1.25], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
+    },
   });
   const part = sculptor(model);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    model.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // 1. Continuous Spine Chain (pelvis, torso, dual-segment neck, 4-segment venomous viper tail)
   const spineChain = [
@@ -393,7 +423,7 @@ export function buildVisual(ctx = {}) {
   }
 
   // 2. Lion-Lord Head with Cinder Crown, Twin Blazing Horns, Oral Upper Cavity and Fangs
-  part('head', 'neck_1', [0, 88, 63], [-22, 74, 45], [22, 122, 98], ({ loft, rod, point }) => {
+  partEye('head', 'neck_1', [0, 88, 63], [-22, 74, 45], [22, 122, 98], ({ loft, rod, point }, setMat) => {
     loftSocketPlug(spineProfile, 63, -1, 0.45).draw(loft, PALETTE.hideCharcoal);
     rod([[0, 88, 63, 9.0], [0, 87, 62, 8.2]], PALETTE.hideCharcoal);
     loft(spineProfile, 63, 96, mouth.upper);
@@ -431,9 +461,21 @@ export function buildVisual(ctx = {}) {
         ],
         PALETTE.hornTip,
       );
-      // Fierce brow ridge and glowing molten eyes
-      rod([[s * 9.0, 93.0, 82.0, 2.4], [s * 12.0, 94.0, 74.0, 1.8]], PALETTE.hideCharcoal);
-      rod([[s * 9.8, 91.2, 82.5, 1.8], [s * 10.8, 91.8, 78.5, 1.3]], PALETTE.eyeMolten);
+      // Fierce brow ridge and glowing molten eyes (semantic eyelid + cornea)
+      rod([[s * 9.0, 94.5, 82.0, 2.0], [s * 12.0, 95.0, 74.0, 1.6]], PALETTE.hideCharcoal);
+      for (let ax = 10; ax <= 13; ax++) {
+        const x = s * ax;
+        for (let y = 89; y <= 93; y++) {
+          for (let z = 79; z <= 85; z++) {
+            const isCore = y >= 90 && y <= 92 && z >= 80 && z <= 84 && ax >= 11;
+            if (isCore) {
+              setMat(x, y, z, PALETTE.eyeMolten, 'eye_cornea');
+            } else if (ax <= 12 && (y === 93 || y === 89 || z === 79 || z === 85)) {
+              setMat(x, y, z, PALETTE.hideCharcoal, 'eyelid_skin');
+            }
+          }
+        }
+      }
       // Flared nostrils
       rod([[s * 4.5, 90.0, 92.0, 2.0], [s * 5.2, 92.5, 93.5, 1.0]], PALETTE.hideObsidian);
     }
@@ -441,7 +483,8 @@ export function buildVisual(ctx = {}) {
 
   // 3. Articulated Lower Jaw with Oral Cavity, Tongue, Condyle Plug, and Lower Fangs
   part('jaw', 'head', hinge, [-14, 74, 64], [14, 91, 97], ({ loft, rod, point }) => {
-    mouth.condyle({ rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    rod([[-3.714, 85, 70, 4], [3.714, 85, 70, 4]], mouth.meta.gum);
     const mandible = (z) => {
       const [cy, w, h] = spineProfile(z);
       return [cy - 2, w, h + 2];
@@ -525,6 +568,40 @@ export function createInstance() {
   });
 }
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.325, 0.025, 0.4]),
+      max: Object.freeze([-0.225, 0.15, 0.575]),
+    }),
+    center: Object.freeze([-0.2875, 0.0875, 0.4875]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.025,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xff7a24,
+    eyelidHex: 0x3a241c,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.25, 0.025, 0.4]),
+      max: Object.freeze([0.35, 0.15, 0.575]),
+    }),
+    center: Object.freeze([0.3125, 0.0875, 0.4875]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.025,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xff7a24,
+    eyelidHex: 0x3a241c,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
@@ -553,6 +630,7 @@ export const ASSET_ENTRY = Object.freeze({
   pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
   bounds: DEFAULT_BOUNDS,
   colliders: Object.freeze([DEFAULT_COLLIDER]),
+  eyeProfile: EYE_PROFILE,
   motionProfile,
   motionFit,
   availableActions,
@@ -566,6 +644,7 @@ export const ASSET_ENTRY = Object.freeze({
   createInstance,
   buildVisual,
   build,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

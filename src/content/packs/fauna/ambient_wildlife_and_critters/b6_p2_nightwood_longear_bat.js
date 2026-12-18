@@ -40,6 +40,40 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.72, nightGlow: 0.55, moodTint: 'predator_gold' });
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.04, 0, 0.032]),
+      max: Object.freeze([-0.016, 0.032, 0.064]),
+    }),
+    center: Object.freeze([-0.032, 0.016, 0.048]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.008,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0x1a1518,
+    eyelidHex: 0x3b3330,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.024, 0, 0.032]),
+      max: Object.freeze([0.048, 0.032, 0.064]),
+    }),
+    center: Object.freeze([0.04, 0.016, 0.048]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.008,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0x1a1518,
+    eyelidHex: 0x3b3330,
+    nocturnal: true,
+  }),
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'prowl',
@@ -54,6 +88,14 @@ export const MOTION_PROFILE = Object.freeze({
   jawOpen: 0.48,
   tailLag: 0.28,
   availableActions: AVAILABLE_ACTIONS,
+  intelligenceTier: 'Low',
+  attackStyle: 'raptor_talon_dive',
+  emergentActions: Object.freeze(['preen', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'spread',
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
 });
 
 const BAT_JOINT_LIMITS = Object.freeze({
@@ -71,11 +113,13 @@ const BAT_JOINT_LIMITS = Object.freeze({
   wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.38, 0.38], ry: [-0.62, 0.62], rz: [-0.9, 0.9] }),
   wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.32, 0.32], ry: [-0.52, 0.52], rz: [-0.75, 0.75] }),
   wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.32, 0.32], ry: [-0.52, 0.52], rz: [-0.75, 0.75] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-1.05, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-1.05, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
 });
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -238,6 +282,28 @@ function buildBatRig(id = ASSET_ID, ctx = {}) {
   });
 
   const part = sculptor(kernel);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    kernel.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      const clearMat = (x, y, z) => {
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.clear(ix, iy, iz);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat, clearMat));
+    });
 
   // 1. TORSO (velvety charcoal-brown furry bat body)
   part('torso', 'root', [0, 16, 0], [-9, 8, -14], [9, 25, 10], (draw) => {
@@ -251,7 +317,7 @@ function buildBatRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. HEAD (tiny sculpted nose leaf, bright nocturnal bead eyes, upper fanged screeching jaw)
-  part('head', 'neck_0', [0, 24, 9], [-7, 18, plugHeadNeck.from], [7, 32, 22], (draw) => {
+  partEye('head', 'neck_0', [0, 24, 9], [-7, 18, plugHeadNeck.from], [7, 32, 22], (draw, setMat, clearMat) => {
     plugHeadNeck.draw(draw.loft, PAL.furMain);
     draw.loft(head, 8, 19, (x, y, z, ny, nx, depth) => {
       // Recessed eye sockets
@@ -286,10 +352,23 @@ function buildBatRig(id = ASSET_ID, ctx = {}) {
     draw.point(0, 25, 20, PAL.noseLeaf);
     draw.point(0, 26, 20, PAL.noseDark);
 
-    // Glossy dark nocturnal bead eyes with bright glint
+    // Glossy dark nocturnal bead eyes with bright glint (semantic eyelid + exposed cornea)
     for (const s of [-1, 1]) {
-      draw.rod([[s * 3.6, 25, 14, 1.1], [s * 4.2, 25, 14, 0.9]], PAL.eyeDark);
-      draw.point(s * 4, 25, 15, PAL.eyeGlint);
+      for (let x = Math.min(s * 3, s * 5); x <= Math.max(s * 3, s * 5); x++) {
+        for (let y = 24; y <= 27; y++) {
+          for (let z = 13; z <= 16; z++) {
+            clearMat(x, y, z);
+            setMat(x, y, z, 0x161414, 1);
+            const isCore = Math.abs(x) >= 4 && y >= 25 && y <= 26 && z >= 14 && z <= 15;
+            if (isCore) {
+              const col = (Math.abs(x) === 5 && y === 25 && z === 15) ? PAL.eyeGlint : PAL.eyeDark;
+              setMat(x, y, z, col, 'eye_cornea');
+            } else if (y === 27 || y === 24 || z === 13 || z === 16) {
+              setMat(x, y, z, PAL.furMain, 'eyelid_skin');
+            }
+          }
+        }
+      }
     }
   });
 
@@ -685,6 +764,8 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'nightwood_longear_bat',
   }),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,

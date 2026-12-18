@@ -69,7 +69,64 @@ const ORAL_TONGUE = 0x7c3a6e;
  * 2. Silent Night-Strigid Motion Profile, Heavy 4-Talon Fit & Actions
  * ========================================================================== */
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.58,
+  moodTint: Object.freeze([0.22, 0.85, 0.98]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.125, 0.025, 0.3], max: [-0.05, 0.075, 0.325] }, center: [-0.0875, 0.05, 0.3125], facing: [0, 0, 1], voxelSize: 0.025, pupilShape: 'VerticalSlit', irisHex: '#38bdf8', eyelidHex: '#334155', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.075, 0.025, 0.3], max: [0.15, 0.075, 0.325] }, center: [0.1125, 0.05, 0.3125], facing: [0, 0, 1], voxelSize: 0.025, pupilShape: 'VerticalSlit', irisHex: '#38bdf8', eyelidHex: '#334155', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'heavy',
+  wingBind: 'spread',
+  intelligenceTier: 'Medium',
+  attackStyle: 'raptor_talon_dive',
+  emergentActions: Object.freeze(['doze', 'sleep', 'preen', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'avian_winged',
   idle: 'prowl',
   strideHz: 1.52,
@@ -342,18 +399,7 @@ export function build(ctx = {}) {
       } else if (n.name === 'ear_L' || n.name === 'ear_R') {
         const s = n.name.endsWith('_R') ? 1 : -1;
         n.rotation.z += s * (isRoar ? 0.22 : 0.08 * Math.sin(t * 2.5 + (s > 0 ? 0.4 : 0)));
-      } else if (n.name.startsWith('wing_')) {
-        const s = n.name.includes('_R_') ? 1 : -1;
-        const flap = isFly ? Math.sin(t * 7.2) : isGlide ? 0.14 * Math.sin(t * 2.0) : 0.06 * Math.sin(t * 1.9);
-        if (n.name.endsWith('_shoulder')) {
-          n.rotation.z += s * (isFly ? 0.42 * flap : isGlide ? 0.08 : -0.18 + 0.05 * flap);
-        } else if (n.name.endsWith('_inner')) {
-          n.rotation.z += s * (isFly ? 0.34 * Math.sin(t * 7.2 - 0.35) : isGlide ? 0.04 : -0.22);
-        } else if (n.name.endsWith('_wrist')) {
-          n.rotation.z += s * (isFly ? 0.28 * Math.sin(t * 7.2 - 0.7) : isGlide ? 0.02 : -0.16);
-        } else if (n.name.endsWith('_tip')) {
-          n.rotation.z += s * (isFly ? 0.22 * Math.sin(t * 7.2 - 1.05) : 0.03 * flap);
-        }
+
       } else if (n.name === 'tail_0') {
         n.rotation.x += isGlide ? -0.1 : 0.05 * Math.sin(t * 2.2);
       } else if (n.name === 'tail_1') {
@@ -413,7 +459,7 @@ export function build(ctx = {}) {
   });
 
   // 4. Owl Head with Pale Facial Feather Disc, Night-Vision Cyan Eyes & Hooked Beak (`head`, z = 29..46)
-  add('head', 'neck', [0, 38, 29], [-14, 29, 26], [14, 49, 49], ({ point, loft }) => {
+  sculptMatBone(builder, 'head', 'neck', [0, 38, 29], [-14, 29, 26], [14, 49, 49], ({ point, clear, loft }) => {
     loft(BODY_PROFILE, 29, 46, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, FROST_SILVER);
@@ -433,15 +479,30 @@ export function build(ctx = {}) {
       }
     }
 
-    // Large luminous polar-cyan night-vision owl eyes set forward in the facial disc
+    // Option B micro-recessed luminous polar-cyan owl eyes in facial disc
     for (const sx of [-1, 1]) {
-      for (let dy = -1; dy <= 1; dy += 1) {
+      for (let dy = -1; dy <= 2; dy += 1) {
         for (let dx = -1; dx <= 1; dx += 1) {
-          point(sx * 4 + dx, 40 + dy, 41, EYE_CYAN);
+          clear(sx * 4 + dx, 40 + dy, 41);
+          clear(sx * 4 + dx, 40 + dy, 42);
         }
       }
-      point(sx * 4, 40, 42, EYE_PUPIL);
-      point(sx * 4, 41, 42, EYE_PUPIL);
+      for (let dy = -1; dy <= 0; dy += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) {
+          point(sx * 4 + dx, 40 + dy, 39, 0x0f172a);
+          const isPupil = dx === 0;
+          const isGlint = dy === 0 && dx === -sx;
+          const col = isGlint ? 0xffffff : isPupil ? EYE_PUPIL : EYE_CYAN;
+          point(sx * 4 + dx, 40 + dy, 40, col, 'eye_cornea');
+          point(sx * 4 + dx, 40 + dy, 41, col, 'eye_cornea');
+        }
+      }
+      for (let dx = -1; dx <= 1; dx += 1) {
+        point(sx * 4 + dx, 41, 41, 0x334155, 'eyelid_skin');
+        point(sx * 4 + dx, 41, 42, 0x334155, 'eyelid_skin');
+        point(sx * 4 + dx, 42, 41, 0x334155, 'eyelid_skin');
+        point(sx * 4 + dx, 42, 42, 0x334155, 'eyelid_skin');
+      }
     }
 
     // Razor hooked ice-black upper raptor beak curving down at tip
@@ -450,7 +511,6 @@ export function build(ctx = {}) {
 
   // 5. Articulated Lower Beak Mandible (`jaw`)
   add('jaw', 'head', [0, 36, 37], [-5, 31, 36], [5, 37, 46], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
     loft(BODY_PROFILE, 37, 45, mouth.lower);
     mouth.dentition({ point }, false);
     fillTaperedTube(point, 0, 34, 41, 0, 33, 45, 1.5, 0.6, (x, y, z) => BEAK_ICE_BLACK(x, y, z));
@@ -764,6 +824,8 @@ export const ASSET_ENTRY = Object.freeze({
   creatureMeta: CREATURE_META,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   createInstance,
   buildVisual,

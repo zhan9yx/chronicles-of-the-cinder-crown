@@ -95,8 +95,58 @@ export const CREATURE_FAMILY = Object.freeze({
   forms: Object.freeze(['base', 'cracked_rib']),
 });
 
+// Valid action keys verified against CreatureActions.js
+export const eyeProfile = Object.freeze({
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: false,
+  nightGlow: 0.88,
+  moodTint: Object.freeze([0.34, 0.86, 0.96]),
+});
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.096, 0.128, 0.096]),
+      max: Object.freeze([0.032, 0.224, 0.144]),
+    }),
+    center: Object.freeze([-0.04, 0.152, 0.112]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.016,
+    pupilShape: 'GlowingCore',
+    irisHex: 0x38d8f0,
+    eyelidHex: 0xcfc4aa,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.016, 0.096, 0.064]),
+      max: Object.freeze([0.128, 0.224, 0.144]),
+    }),
+    center: Object.freeze([0.056, 0.152, 0.112]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.016,
+    pupilShape: 'GlowingCore',
+    irisHex: 0x38d8f0,
+    eyelidHex: 0xcfc4aa,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+export const intelligenceTier = 'Instinct';
+export const emergentActions = Object.freeze(['doze', 'sleep', 'flee_panic']);
+
 export const SKELETON_MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  attackStyle: 'shield_bash',
+  intelligenceTier,
+  eyeProfile,
+  eyeSockets: EYE_SOCKETS,
+  emergentActions,
   idle: 'guard',
   strideHz: 1.52,
   sway: 0.036,
@@ -111,16 +161,7 @@ export const SKELETON_MOTION_PROFILE = Object.freeze({
   strike: 0.14,
   recovery: 0.42,
 });
-
-// Valid action keys verified against CreatureActions.js
-export const eyeProfile = Object.freeze({
-  pupilShape: 'GlowingCore',
-  nocturnalDilate: false,
-  nightGlow: 0.88,
-  moodTint: Object.freeze([0.34, 0.86, 0.96]),
-});
-export const intelligenceTier = 'Instinct';
-export const emergentActions = Object.freeze(['doze', 'sleep', 'flee_panic']);
+export const MOTION_PROFILE = SKELETON_MOTION_PROFILE;
 
 function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
   const [a, b, c] = lo;
@@ -133,6 +174,7 @@ function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
       else g.set(x - a, y - b, z - c, color);
     };
     const point = (x, y, z, color, matKey) => setMat(x, y, z, color, matKey);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
     const loft = (sections, zFrom, zTo, shadeFn, matKey) => {
       const z0 = Math.round(Math.min(zFrom, zTo));
       const z1 = Math.round(Math.max(zFrom, zTo));
@@ -157,7 +199,7 @@ function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
         }
       }
     };
-    drawFn({ point, loft });
+    drawFn({ point, loft , clear });
   });
 }
 
@@ -318,9 +360,24 @@ function wrapSkeletonHandle(handle) {
   const baseAnimate = handle.animate.bind(handle);
   const baseBindMotion = handle.bindMotion.bind(handle);
   handle.variants = Object.freeze({ ...(handle.variants ?? {}), attack: 'attack_claw_r' });
+  const clampAttackLunge = (joints, clip) => {
+    if (!String(clip || '').startsWith('attack')) return;
+    const byName = jointsMap(joints);
+    const main = byName?.pelvis || byName?.root;
+    if (!main || !main.position || !main.pivotLocal) return;
+    const dz = main.position.z - main.pivotLocal.z;
+    const maxLunge = 0.34;
+    if (Math.abs(dz) > maxLunge) {
+      main.position.z = main.pivotLocal.z + Math.sign(dz) * maxLunge;
+      commitJoint(main);
+    }
+  };
   handle.animate = function animateSkeleton(t, clip = 'idle', params) {
     const out = baseAnimate(t, clip, params);
-    if (out !== false) applySkeletonClawStrike(handle.joints, t, clip, params);
+    if (out !== false) {
+      applySkeletonClawStrike(handle.joints, t, clip, params);
+      clampAttackLunge(handle.joints, clip);
+    }
     return out;
   };
   handle.bindMotion = function bindSkeletonMotion(group, dna, instanceId) {
@@ -328,7 +385,10 @@ function wrapSkeletonHandle(handle) {
     const baseUpdate = driver.update.bind(driver);
     driver.update = function updateSkeleton(t, clip = 'idle', params) {
       const out = baseUpdate(t, clip, params);
-      if (out !== false) applySkeletonClawStrike(driver.handle?.joints, t, clip, params);
+      if (out !== false) {
+        applySkeletonClawStrike(driver.handle?.joints, t, clip, params);
+        clampAttackLunge(driver.handle?.joints, clip);
+      }
       return out;
     };
     return driver;
@@ -468,7 +528,7 @@ export function buildVisual(ctx = {}) {
   });
 
   // 4. HEAD: Compact rounded humanoid crypt skull with sunken soul-fire sockets & bronze brow circlet
-  sculptBoneWithMat(rigHandle, 'head', 'neck_0', [0, 92, 0], [evenLo(-11), evenLo(88), evenLo(-11)], [11, 113, 12], ({ point, loft }) => {
+  sculptBoneWithMat(rigHandle, 'head', 'neck_0', [0, 92, 0], [evenLo(-11), evenLo(88), evenLo(-11)], [11, 113, 12], ({ point, loft, clear }) => {
     skullPlug.draw(loft, PAL.boneShadow);
 
     // Compact interior cranial core strictly inside skull (zero purple protrusion)
@@ -510,14 +570,21 @@ export function buildVisual(ctx = {}) {
       point(tx, 95, tz, PAL.boneLight);
     }
 
-    // Spectral cyan soul-fire pinpoint glints inside the deep eye sockets
+    // Option B recessed spectral eye sockets: clear outer cavity, dark backing, 2x2x2 soul-fire cornea, 2-vox brow overhang
     for (const s of [-1, 1]) {
-      point(s * 3, 102, 6, PAL.soulCyan, 'eye_cornea');
-      point(s * 4, 102, 6, PAL.soulGlow, 'eye_cornea');
+      for (const dx of [2, 3, 4]) {
+        for (const dy of [100, 101, 102]) {
+          clear(s * dx, dy, 7);
+          clear(s * dx, dy, 8);
+          point(s * dx, dy, 5, 0x101014);
+          point(s * dx, dy, 6, dy === 102 && dx === 3 ? PAL.soulGlow : PAL.soulCyan, 'eye_cornea');
+          point(s * dx, dy, 7, dy === 102 && dx === 3 ? PAL.soulGlow : PAL.soulCyan, 'eye_cornea');
+        }
+      }
     }
 
     // Prominent brow ridge & zygomatic cheekbones framing the eye sockets
-    fillBox(point, -6, 104, 6, 6, 105, 8, PAL.boneLight, 'eyelid_skin');
+    fillBox(point, -6, 103, 6, 6, 105, 8, PAL.boneLight, 'eyelid_skin');
     for (const s of [-1, 1]) {
       fillBox(point, s * 5, 98, 4, s * 7, 100, 7, PAL.boneLight, 'eyelid_skin');
     }

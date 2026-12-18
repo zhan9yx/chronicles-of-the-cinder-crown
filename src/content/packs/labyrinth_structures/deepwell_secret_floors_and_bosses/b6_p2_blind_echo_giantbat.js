@@ -67,7 +67,19 @@ const ORAL_TONGUE = 0x8a656d;
  * 2. Blind Echo Chiroptera Motion Profile, Humanoid 2-Foot Fit & Actions
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  eyeless: true,
+});
+
+export const EYE_SOCKETS = Object.freeze([]);
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'avian',
+  wingBind: 'spread',
+  intelligenceTier: 'Medium',
+  attackStyle: 'raptor_talon_dive',
+  emergentActions: Object.freeze(['doze', 'sleep', 'preen', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'avian_winged',
   idle: 'prowl',
   strideHz: 1.56,
@@ -109,7 +121,7 @@ const FWD_AXIS = Object.freeze([0, 0, 1]);
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -351,18 +363,7 @@ export function build(ctx = {}) {
         const scan = isSonar ? 0.22 * Math.sin(t * 11.0) : 0.1 * Math.sin(t * 3.4 + (s > 0 ? 1.1 : 0));
         n.rotation.y += s * scan;
         n.rotation.z += s * (isSonar ? 0.12 : 0.04 * Math.sin(t * 2.5));
-      } else if (n.name.startsWith('wing_')) {
-        const s = n.name.includes('_R_') ? 1 : -1;
-        const flap = isFly ? Math.sin(t * 7.6) : isGlide ? 0.12 * Math.sin(t * 2.2) : 0.06 * Math.sin(t * 2.0);
-        if (n.name.endsWith('_shoulder')) {
-          n.rotation.z += s * (isFly ? 0.44 * flap : isGlide ? 0.06 : -0.16 + 0.05 * flap);
-        } else if (n.name.endsWith('_inner')) {
-          n.rotation.z += s * (isFly ? 0.36 * Math.sin(t * 7.6 - 0.35) : isGlide ? 0.03 : -0.2);
-        } else if (n.name.endsWith('_wrist')) {
-          n.rotation.z += s * (isFly ? 0.3 * Math.sin(t * 7.6 - 0.7) : isGlide ? 0.02 : -0.15);
-        } else if (n.name.endsWith('_tip')) {
-          n.rotation.z += s * (isFly ? 0.24 * Math.sin(t * 7.6 - 1.05) : 0.04 * flap);
-        }
+
       } else if (n.name === 'tail_0') {
         n.rotation.x += 0.08 * Math.sin(t * 2.6);
       } else if (n.name === 'tail_1') {
@@ -431,7 +432,6 @@ export function build(ctx = {}) {
 
   // 5. Articulated Shrieking Lower Jaw with Lower Fangs (`jaw`)
   add('jaw', 'head', [0, 43, 26], [-6, 37, 25], [6, 45, 37], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
     loft(BODY_PROFILE, 26, 36, mouth.lower);
     mouth.dentition({ point }, false);
     for (const sx of [-1, 1]) {
@@ -740,6 +740,8 @@ export const ASSET_ENTRY = Object.freeze({
   creatureMeta: CREATURE_META,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   createInstance,
   buildVisual,

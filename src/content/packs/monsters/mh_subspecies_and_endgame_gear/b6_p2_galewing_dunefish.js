@@ -62,7 +62,64 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.42,
+  moodTint: Object.freeze([0.22, 0.74, 0.97]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.144, 0.032, 0.16], max: [-0.112, 0.064, 0.224] }, center: [-0.128, 0.048, 0.192], facing: [-1, 0, 0], voxelSize: 0.016, pupilShape: 'Round', irisHex: '#38bdf8', eyelidHex: '#92623a', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.128, 0.032, 0.16], max: [0.16, 0.064, 0.224] }, center: [0.144, 0.048, 0.192], facing: [1, 0, 0], voxelSize: 0.016, pupilShape: 'Round', irisHex: '#38bdf8', eyelidHex: '#92623a', nocturnal: false },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'gel',
+  wingBind: 'spread',
+  intelligenceTier: 'Low',
+  attackStyle: 'tail_whip',
+  emergentActions: Object.freeze(['doze', 'sleep', 'preen', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'avian_winged',
   idle: 'guard',
   wingLag: 0.42,
@@ -417,7 +474,7 @@ function buildGalewingDunefishRig(assetId, options = {}) {
 
   // 4. Cephalic wind-scoop lobes, sky-cyan eyes & upper ray maw
   const headPlug = loftSocketPlug(head, 16, -1, 0.28, 2);
-  part('head', 'torso', [0, 8, 16], [-14, 4, 12], [14, 18, 44], (draw) => {
+  sculptMatBone(kernel, 'head', 'torso', [0, 8, 16], [-14, 4, 12], [14, 18, 44], (draw) => {
     draw.loft(head, 15, 34, mouth.upper);
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeRayHead(x, y, z, ny));
 
@@ -436,10 +493,29 @@ function buildGalewingDunefishRig(assetId, options = {}) {
       // Glowing turquoise inner scoop edge (thickened so LOD1 stays connected)
       fillCapsule(draw, [sx * 5.2, 9.0, 29.0], [sx * 7.8, 10.4, 40.5], 1.25, 0.95, PAL.aeroGlow, 10);
 
-      // Wide-set sky-cyan ray eyes on outer brow ridge
-      draw.point(sx * 8.4, 11.2, 27.0, PAL.eyeSky);
-      draw.point(sx * 8.4, 11.2, 28.0, PAL.eyePupil);
-      draw.point(sx * 8.5, 11.8, 27.2, PAL.eyeGlint);
+      // Option B micro-recessed wide-set sky-cyan ray eyes
+      for (let ey = 10; ey <= 13; ey++) {
+        for (let ez = 26; ez <= 29; ez++) {
+          draw.clear(sx * 9, ey, ez);
+          draw.clear(sx * 8, ey, ez);
+        }
+      }
+      for (let ey = 10; ey <= 11; ey++) {
+        for (let ez = 26; ez <= 29; ez++) {
+          draw.point(sx * 7, ey, ez, 0x0f172a);
+          const isPupil = ey === 11 && ez === 28;
+          const isGlint = ey === 11 && ez === 27;
+          const col = isGlint ? PAL.eyeGlint : isPupil ? PAL.eyePupil : PAL.eyeSky;
+          draw.point(sx * 8, ey, ez, col, 'eye_cornea');
+          draw.point(sx * 9, ey, ez, col, 'eye_cornea');
+        }
+      }
+      for (let ez = 26; ez <= 29; ez++) {
+        draw.point(sx * 8, 12, ez, 0x92623a, 'eyelid_skin');
+        draw.point(sx * 9, 12, ez, 0x92623a, 'eyelid_skin');
+        draw.point(sx * 8, 13, ez, 0x92623a, 'eyelid_skin');
+        draw.point(sx * 9, 13, ez, 0x92623a, 'eyelid_skin');
+      }
 
       // Fine upper jaw sand-teeth
       for (const tz of [25.0, 28.0, 31.0]) {
@@ -661,6 +737,8 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   polymorphicInstance: GALEWING_DUNEFISH_ARCHETYPE_INSTANCE,
   buildVisual,
   createInstance,

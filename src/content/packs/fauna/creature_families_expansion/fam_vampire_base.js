@@ -62,8 +62,57 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: 0.85,
+  nightGlow: 0.55,
+  moodTint: 'blood_crimson',
+});
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.072, 0.09, 0.09]),
+      max: Object.freeze([-0.018, 0.18, 0.144]),
+    }),
+    center: Object.freeze([-0.045, 0.126, 0.108]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.018,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xdc2626,
+    eyelidHex: 0x19171f,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.036, 0.09, 0.09]),
+      max: Object.freeze([0.09, 0.18, 0.144]),
+    }),
+    center: Object.freeze([0.063, 0.126, 0.108]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.018,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xdc2626,
+    eyelidHex: 0x19171f,
+    nocturnal: true,
+  }),
+]);
+export const INTELLIGENCE_TIER = 'High';
+export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  attackStyle: 'nimble_stab',
+  intelligenceTier: INTELLIGENCE_TIER,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  eyeSockets: EYE_SOCKETS,
+  emergentActions: EMERGENT_PRIMITIVES,
   idle: 'prowl',
   strideHz: 1.64,
   sway: 0.040,
@@ -72,21 +121,12 @@ export const MOTION_PROFILE = Object.freeze({
   tailLag: 0.42,
   crestLag: 0.24,
   breathHz: 0.44,
-  breath: 0.008,
+  breath: 0,
   curiosity: 0.28,
   windup: 0.26,
   strike: 0.14,
   recovery: 0.32,
 });
-
-export const EYE_PROFILE = Object.freeze({
-  pupilShape: 'VerticalSlit',
-  nocturnalDilate: 0.85,
-  nightGlow: 0.55,
-  moodTint: 'blood_crimson',
-});
-export const INTELLIGENCE_TIER = 'High';
-export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']);
 
 const UP_VEC = Object.freeze([0, 1, 0]);
 const FWD_VEC = Object.freeze([0, 0, 1]);
@@ -98,14 +138,14 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'L',
       chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'leg_L_foot']),
-      at: Object.freeze([0, -4.0 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      at: Object.freeze([0, -5.5 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'R',
       chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'leg_R_foot']),
-      at: Object.freeze([0, -4.0 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      at: Object.freeze([0, -5.5 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -231,8 +271,8 @@ const VAMPIRE_JOINT_LIMITS = Object.freeze({
   arm_R_lower: jointLimits('elbow', false, { rx: [-1.25, 0.16], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
   leg_L_upper: jointLimits('hip', false, { rx: [-0.84, 0.80], ry: [-0.20, 0.20], rz: [-0.22, 0.16] }),
   leg_R_upper: jointLimits('hip', false, { rx: [-0.84, 0.80], ry: [-0.20, 0.20], rz: [-0.16, 0.22] }),
-  leg_L_lower: jointLimits('knee', false, { rx: [-0.20, 1.05], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
-  leg_R_lower: jointLimits('knee', false, { rx: [-0.20, 1.05], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_L_lower: jointLimits('knee', false, { rx: [0, 1.05], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_R_lower: jointLimits('knee', false, { rx: [0, 1.05], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
   leg_L_foot: jointLimits('ankle', false, { rx: [-0.44, 0.44], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
   leg_R_foot: jointLimits('ankle', false, { rx: [-0.44, 0.44], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
 });
@@ -444,6 +484,9 @@ export function buildVampireBaseRig(id = ASSET_ID, ctx = {}) {
         const color = typeof col === 'function' ? col(Math.round(x), Math.round(y), Math.round(z)) : col;
         if (color) g.set(ix, iy, iz, color, mat);
       };
+      const clear = (x, y, z) => {
+        g.clear(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c);
+      };
       const rod = (pts, colFn, mat = 1) => {
         for (let i = 0; i < pts.length - 1; i++) {
           const [x0, y0, z0, r0] = pts[i];
@@ -468,7 +511,7 @@ export function buildVampireBaseRig(id = ASSET_ID, ctx = {}) {
           }
         }
       };
-      fn({ point, rod });
+      fn({ point, clear, rod });
     });
   };
 
@@ -489,22 +532,36 @@ export function buildVampireBaseRig(id = ASSET_ID, ctx = {}) {
       },
     );
 
-    // Glowing crimson eyes ('eye_cornea') framed by orbital eyelid rims ('eyelid_skin') (L = -X, R = +X)
+    // Option B in-place recessed vampire sockets: clear old region, dark backing, 2-tall brow shutter & recessed crimson cornea
     for (const s of [-1, 1]) {
       const ex = s * 3;
-      // Orbital eyelid rim ('eyelid_skin')
-      for (let dx = -1; dx <= 1; dx++) {
-        draw.point(ex + dx, 93, 7, hairRaven(ex + dx, 93, 7), 'eyelid_skin');
-        draw.point(ex + dx, 90, 7, skinShadow(ex + dx, 90, 7), 'eyelid_skin');
+      const x0 = Math.min(ex - 1, ex + 1);
+      const x1 = Math.max(ex - 1, ex + 1);
+      for (let x = x0; x <= x1; x++) {
+        for (let y = 90; y <= 94; y++) {
+          for (let z = 5; z <= 8; z++) draw.clear(x, y, z);
+        }
       }
-      draw.point(ex + s, 91, 7, skinShadow(ex + s, 91, 7), 'eyelid_skin');
-      draw.point(ex + s, 92, 7, skinShadow(ex + s, 92, 7), 'eyelid_skin');
-      draw.point(ex - s, 92, 7, skinShadow(ex - s, 92, 7), 'eyelid_skin');
-      // Glowing crimson cornea ('eye_cornea')
-      draw.point(ex, 91, 7, PAL.crimsonEye, 'eye_cornea');
-      draw.point(ex - s, 91, 7, PAL.crimsonBright, 'eye_cornea');
-      draw.point(ex, 92, 7, PAL.eyeGlint, 'eye_cornea');
-      draw.point(ex, 91, 6, PAL.crimsonEye, 'eye_cornea');
+      // Solid dark orbital backing wall (z = 5)
+      for (let x = x0; x <= x1; x++) {
+        for (let y = 90; y <= 93; y++) draw.point(x, y, 5, hairRaven(x, y, 5), 1);
+      }
+      // Recessed glowing crimson cornea with vertical slit pupil (z = 6..7, y = 91..92)
+      for (let x = x0; x <= x1; x++) {
+        for (let y = 91; y <= 92; y++) {
+          for (let z = 6; z <= 7; z++) {
+            const col = (z === 7 && x === ex) ? PAL.crimsonEye : (z === 7 && y === 92 ? PAL.eyeGlint : PAL.crimsonBright);
+            draw.point(x, y, z, col, 'eye_cornea');
+          }
+        }
+      }
+      // Lower eyelid rim (y = 90) & 2-voxel overhanging upper brow shutter (y = 93..94, z = 6..8)
+      for (let x = x0; x <= x1; x++) {
+        for (let z = 6; z <= 7; z++) draw.point(x, 90, z, skinShadow(x, 90, z), 'eyelid_skin');
+        for (let y = 93; y <= 94; y++) {
+          for (let z = 6; z <= 8; z++) draw.point(x, y, z, hairRaven(x, y, z), 'eyelid_skin');
+        }
+      }
     }
 
     // Directly voxel-sculpted snarling mouth with twin ivory vampire fangs
@@ -766,6 +823,7 @@ export const ASSET_ENTRY = Object.freeze({
     tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
   }),
   eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier: INTELLIGENCE_TIER,
   emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureFamily: CREATURE_FAMILY,

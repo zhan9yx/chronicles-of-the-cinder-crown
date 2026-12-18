@@ -134,6 +134,12 @@ export const MOTION_PROFILE = Object.freeze({
   strike: 0.18,
   recovery: 0.46,
   availableActions: AVAILABLE_ACTIONS,
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  attackStyle: 'tusk_gore',
+  intelligenceTier: 'Medium',
+  emergentActions: Object.freeze(['yawn', 'doze']),
+  eyeProfile: Object.freeze({ pupilShape: 'HorizontalRect', nocturnalDilate: 0.35, nightGlow: 0.1, moodTint: 'blood_amber' }),
 });
 
 // Evaluated surface painters (always invoked with (x, y, z) to return concrete non-zero hex)
@@ -196,15 +202,15 @@ export const JOINT_LIMITS = Object.freeze({
   arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.48, 0.96], ry: [-0.42, 0.42], rz: [-0.32, 0.54] }),
   arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.32, 0.24], ry: [-0.28, 0.28], rz: [-0.2, 0.2] }),
   leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.8, 0.72], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
-  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.16, 0.94], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.94], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_L_foot: jointLimits('leg_L_foot', false, { rx: [-0.45, 0.45], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
   leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.8, 0.72], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
-  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.16, 0.94], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 0.94], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_R_foot: jointLimits('leg_R_foot', false, { rx: [-0.45, 0.45], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
 });
 
 // Humanoid bipedal motionFit: 2 grounded studded war-boot chains strictly flush at y = 0
-const EYE_PROFILE = Object.freeze({
+export const EYE_PROFILE = Object.freeze({
   pupilShape: 'HorizontalRect',
   nocturnalDilate: 0.35,
   nightGlow: 0.1,
@@ -220,14 +226,14 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'L',
       chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'leg_L_foot']),
-      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -5 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'R',
       chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'leg_R_foot']),
-      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -5 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
@@ -864,6 +870,40 @@ const CREATURE_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
   },
 });
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.16, 0.02, 0.14]),
+      max: Object.freeze([-0.06, 0.12, 0.2]),
+    }),
+    center: Object.freeze([-0.11, 0.07, 0.17]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.02,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0xb85a24,
+    eyelidHex: 0x443228,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.08, 0.02, 0.14]),
+      max: Object.freeze([0.18, 0.12, 0.2]),
+    }),
+    center: Object.freeze([0.13, 0.07, 0.17]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.02,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0xb85a24,
+    eyelidHex: 0x443228,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   id: ASSET_ID,
@@ -913,6 +953,7 @@ export const ASSET_ENTRY = Object.freeze({
   buildVisual,
   build,
   createInstance,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

@@ -26,10 +26,26 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
-const MOTION_PROFILE = Object.freeze({
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: 0.16,
+  moodTint: Object.freeze([0.18, 0.15, 0.20]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.02995, 0, 0.045], max: [-0.02245, 0.0225, 0.0675] }, center: [-0.0262, 0.01125, 0.05625], facing: [-1, 0, 0], voxelSize: 0.0075, pupilShape: 'Round', irisHex: '#141218', eyelidHex: '#f6f8fc', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.03005, 0, 0.045], max: [0.03755, 0.0225, 0.0675] }, center: [0.0338, 0.01125, 0.05625], facing: [1, 0, 0], voxelSize: 0.0075, pupilShape: 'Round', irisHex: '#141218', eyelidHex: '#f6f8fc', nocturnal: true },
+]);
+
+export const INTELLIGENCE_TIER = 'Low';
+export const ATTACK_STYLE = 'feline_pounce_rake';
+export const EMERGENT_ACTIONS = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+
+export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
-  idle: 'alert',
-  strideHz: 2.35,
+  idle: 'guard',
+  strideHz: 1.95,
   breathHz: 0.52,
   breath: 0.016,
   sway: 0.070,
@@ -40,6 +56,12 @@ const MOTION_PROFILE = Object.freeze({
   windup: 0.24,
   strike: 0.14,
   recovery: 0.42,
+  anatomicalPreset: 'plantigrade',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
 });
 
 function makePalette() {
@@ -75,7 +97,7 @@ function makeBodyProfile() {
   ]);
 }
 
-function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
+function box(point, x0, y0, z0, x1, y1, z1, colorFn, mat = 1) {
   const sx = Math.floor(Math.min(x0, x1));
   const ex = Math.ceil(Math.max(x0, x1));
   const sy = Math.floor(Math.min(y0, y1));
@@ -85,7 +107,7 @@ function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
   for (let x = sx; x <= ex; x++) {
     for (let y = sy; y <= ey; y++) {
       for (let z = sz; z <= ez; z++) {
-        point(x, y, z, typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn);
+        point(x, y, z, typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn, mat);
       }
     }
   }
@@ -177,6 +199,8 @@ function applyErmineMotion(n, t, clip) {
   }
 }
 
+export const MOTION_FIT = Object.freeze(makeMotionFit());
+
 export function buildVisual(ctx = {}) {
   const pal = makePalette();
   const profile = makeBodyProfile();
@@ -257,10 +281,53 @@ export function buildVisual(ctx = {}) {
     box(point, -1, 16, 24, 1, 18, 26, pal.brassClasp);
   });
 
-  // 4. Head (OralSculpt upper mouth, rounded ears, glossy dark bead eyes, pink nose)
+
+function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const point = (x, y, z, color, mat = 1) => {
+      if (color != null) g.set(x - a, y - b, z - c, color, mat);
+    };
+    const rod = (nodes, color, mat = 1) => {
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+    };
+    const loft = (profile, from, to, colorFn, mat = 1) => {
+      const z0 = Math.min(from, to);
+      const z1 = Math.max(from, to);
+      for (let z = z0; z <= z1; z++) {
+        const [cy, rx, ry] = profile(z);
+        const m = Math.ceil(rx);
+        const n = Math.ceil(ry);
+        for (let dy = -n; dy <= n; dy++) {
+          for (let dx = -m; dx <= m; dx++) {
+            const x = dx;
+            const y = Math.round(cy) + dy;
+            const d = Math.hypot(dx / Math.max(0.5, rx), dy / Math.max(0.5, ry));
+            if (d > 1) continue;
+            const res = typeof colorFn === 'function' ? colorFn(x, y, z, dy / Math.max(0.5, ry), dx / Math.max(0.5, rx), 1 - d) : colorFn;
+            if (res == null) continue;
+            if (Array.isArray(res)) g.set(x - a, y - b, z - c, res[0], res[1] ?? mat);
+            else g.set(x - a, y - b, z - c, res, mat);
+          }
+        }
+      }
+    };
+    draw({ point, rod, loft, clear });
+  });
+}
+
+  // 4. Head (OralSculpt upper mouth, rounded ears, Option B living eyes, pink nose)
   const headPlug = loftSocketPlug(profile, 32, -1, 0.20, 2);
-  part('head', 'neck', [0, 25, 32], [-8, 18, headPlug.from - 2], [8, 35, 46], ops => {
-    const { point, rod, loft } = ops;
+  sculptBoneWithMat(r, 'head', 'neck', [0, 25, 32], [-8, 18, headPlug.from - 2], [8, 35, 46], ops => {
+    const { point, rod, loft, clear } = ops;
     loft(profile, 32, 44, mouth.upper);
     headPlug.draw(loft, pal.creamBelly);
     mouth.dentition(ops, true);
@@ -268,8 +335,18 @@ export function buildVisual(ctx = {}) {
     for (const side of [-1, 1]) {
       rod([[side * 3.8, 29.5, 34, 1.8], [side * 4.6, 32.5, 34, 1.4]], pal.snowWhite);
       box(point, side * 4, 30, 35, side * 5, 32, 35, pal.nosePink);
-      // Glossy dark bead eyes
-      box(point, side * 4, 25, 38, side * 5, 27, 40, pal.eyeBead);
+      // Option B micro-recessed glossy bead eyes (eye_cornea) + upper eyelid shutter (eyelid_skin) + brow ridge
+      for (let z = 38; z <= 40; z++) {
+        for (let y = 25; y <= 27; y++) {
+          clear(side * 5, y, z);
+          point(side * 3, y, z, 0x100e14, 1);
+          const col = (y === 27 && z === 40) ? 0xffffff : pal.eyeBead(side * 4, y, z);
+          point(side * 4, y, z, col, 'eye_cornea');
+        }
+        point(side * 4, 28, z, pal.snowWhite(side * 4, 28, z), 'eyelid_skin');
+        point(side * 5, 28, z, pal.snowWhite(side * 5, 28, z), 'eyelid_skin');
+        point(side * 4, 29, z, pal.snowWhite(side * 4, 29, z), 1);
+      }
     }
     // Cute rosy pink nose tip
     box(point, -1, 23, 44, 1, 24, 45, pal.nosePink);
@@ -361,8 +438,14 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VOXEL_SIZE,
   lore: '尾尖乌黑的灵巧雪原白貂，身系细皮背带与橡果小袋，喜欢钻进斗篷领口取暖，能替旅人拾回缝隙掉落物。',
   tags: Object.freeze(['pets', 'companion', 'pet', 'white_ermine', 'ferret_kin', 'agile_helper']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
   availableActions: AVAILABLE_ACTIONS,
-  motionProfile: Object.freeze({ ...MOTION_PROFILE, idle: 'guard' }),
+  motionFit: MOTION_FIT,
+  motionProfile: MOTION_PROFILE,
   buildVisual,
   createInstance,
   build,

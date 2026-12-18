@@ -1,0 +1,219 @@
+{
+  "wave": "RK-W21",
+  "totalCount": 14,
+  "passCount": 14,
+  "failCount": 0,
+  "items": [
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_huntgear_tannery_branch.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_lantern_gala_tavern.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_pennant_guild_exchange.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_pinebough_lantern_waystation.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_redredged_canal_watermill.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_renewed_stone_watchtower.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_seaview_tavern_branch.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_vineyard_estate_manor.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_waterwheel_smithy_branch.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_wheatsheaf_festive_hall.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_whitebirch_spring_villa.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 5-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_windmill_granary_estate.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p5b_highland_hearth_manor.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit",
+        "strip_three_math"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W21",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/la22_homeb_gnome_cogwheel_horology.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "strip_three_math"
+      ],
+      "roomKitStatus": null,
+      "roomKitReason": "",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    }
+  ]
+}

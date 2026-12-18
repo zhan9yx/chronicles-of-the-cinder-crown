@@ -557,7 +557,11 @@ function buildShellSpecAndFoundation(occ, stairs) {
   return { shellSpec, foundationMeta, lx, lz, ly };
 }
 
-export function build(id = spec.id, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([]);
+
+function _buildDryRaw(id = spec.id, ctx = {}) {
   const g = grid(224, 192, 254, VS);
   const m = makeMaterials();
   const isFar = (ctx.lodLevel ?? 0) >= 1;
@@ -1138,19 +1142,7 @@ export function build(id = spec.id, ctx = {}) {
     { kind: 'surface', gx: 151.5, gy: GRADE + 12.2, gz: 17.5, size: [0.56, 1.02], tint: 0x4eb3c9, amplitude: 0.02 },
   ];
 
-  const waterFeatures = Object.freeze(
-    rawWater.map((wf, idx) =>
-      Object.freeze({
-        kind: wf.kind,
-        position: Object.freeze([lx(wf.gx), ly(wf.gy), lz(wf.gz)]),
-        ...(wf.rot ? { rotation: Object.freeze([...wf.rot]) } : {}),
-        size: Object.freeze([...wf.size]),
-        tint: wf.tint,
-        amplitude: wf.amplitude,
-        phase: +(idx * 0.61).toFixed(2),
-      })
-    )
-  );
+  
 
   const interiorMeta = {
     interiorMode: 'procedural',
@@ -1177,7 +1169,6 @@ export function build(id = spec.id, ctx = {}) {
     foundationMeta,
     groundOffsetY: 0,
     glassPanes,
-    waterFeatures,
   });
 
   for (let bi = 0; bi < h.object3D.buffers.length; bi += 1) {
@@ -1189,5 +1180,17 @@ export function build(id = spec.id, ctx = {}) {
   h.bounds.min.y = ORIGIN_Y;
   h.bounds.max.y = +(h.bounds.max.y + ORIGIN_Y).toFixed(4);
   h.object3D.bounds = h.bounds;
+  return h;
+}
+
+export function build(...args) {
+  const ctxOnly = args[0] && typeof args[0] === 'object' && !Array.isArray(args[0]);
+  const h = ctxOnly ? _buildDryRaw(spec.id, args[0]) : _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
   return h;
 }

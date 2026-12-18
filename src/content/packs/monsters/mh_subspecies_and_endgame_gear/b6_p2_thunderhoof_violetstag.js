@@ -72,11 +72,67 @@ const ORAL_TONGUE = 0xa855f7;
  * 2. Ancient Thunder Stag Motion Profile, Ungulate Fit & Actions
  * ========================================================================== */
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: false,
+  nightGlow: 0.42,
+  moodTint: Object.freeze([0.98, 0.80, 0.08]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.12, 0, 0.144], max: [-0.072, 0.048, 0.24] }, center: [-0.096, 0.024, 0.192], facing: [-1, 0, 0], voxelSize: 0.024, pupilShape: 'HorizontalRect', irisHex: '#facc15', eyelidHex: '#3b0764', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.096, 0, 0.144], max: [0.144, 0.048, 0.24] }, center: [0.12, 0.024, 0.192], facing: [1, 0, 0], voxelSize: 0.024, pupilShape: 'HorizontalRect', irisHex: '#facc15', eyelidHex: '#3b0764', nocturnal: false },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'ungulate',
+  intelligenceTier: 'Medium',
+  attackStyle: 'antler_gore',
+  emergentActions: Object.freeze(['doze', 'sleep', 'graze', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   idle: 'prowl',
   hearing: 'deer',
-  strideHz: 2.08,
+  strideHz: 1.95,
   sway: 0.056,
   lateral: 0.024,
   counter: 0.052,
@@ -420,16 +476,35 @@ export function build(ctx = {}) {
   });
 
   // 4. Noble Stag Head, Glowing Gold Eyes & Towering Branched Lightning Antlers (`head`, z = 34..50)
-  add('head', 'neck', [0, 56, 34], [-27, 48, 20], [27, 87, 52], ({ point, loft }) => {
+  sculptMatBone(builder, 'head', 'neck', [0, 56, 34], [-27, 48, 20], [27, 87, 52], ({ point, clear, loft }) => {
     loft(BODY_PROFILE, 34, 50, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, FUR_VIOLET);
 
-    // Glowing gold deer eyes with dark pupils
+    // Option B micro-recessed glowing gold stag eyes with horizontal pupil
     for (const sx of [-1, 1]) {
-      point(sx * 5, 57, 41, EYE_GOLD);
-      point(sx * 5, 58, 41, EYE_GOLD);
-      point(sx * 5, 57, 42, EYE_PUPIL);
+      for (let ey = 56; ey <= 59; ey += 1) {
+        for (let ez = 40; ez <= 43; ez += 1) {
+          clear(sx * 5, ey, ez);
+          clear(sx * 4, ey, ez);
+        }
+      }
+      for (let ey = 56; ey <= 57; ey += 1) {
+        for (let ez = 40; ez <= 43; ez += 1) {
+          point(sx * 3, ey, ez, 0x0f172a);
+          const isPupil = ey === 57 && (ez === 41 || ez === 42);
+          const isGlint = ey === 57 && ez === 43;
+          const col = isGlint ? 0xffffff : isPupil ? EYE_PUPIL : EYE_GOLD;
+          point(sx * 4, ey, ez, col, 'eye_cornea');
+          point(sx * 5, ey, ez, col, 'eye_cornea');
+        }
+      }
+      for (let ez = 40; ez <= 43; ez += 1) {
+        point(sx * 4, 58, ez, 0x3b0764, 'eyelid_skin');
+        point(sx * 5, 58, ez, 0x3b0764, 'eyelid_skin');
+        point(sx * 4, 59, ez, 0x3b0764, 'eyelid_skin');
+        point(sx * 5, 59, ez, 0x3b0764, 'eyelid_skin');
+      }
       // Towering branched violet-crystal & gold-cyan lightning antlers
       addLightningAntler(point, sx);
     }
@@ -441,7 +516,6 @@ export function build(ctx = {}) {
 
   // 5. Articulated Slender Lower Jaw (`jaw`)
   add('jaw', 'head', [0, 53, 40], [-4, 49, 39], [4, 54, 50], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
     loft(BODY_PROFILE, 40, 49, mouth.lower);
     mouth.dentition({ point }, false);
     fillTaperedTube(point, 0, 51, 44, 0, 49, 42, 1.3, 0.6, (x, y, z) =>
@@ -646,6 +720,8 @@ export const ASSET_ENTRY = Object.freeze({
   creatureMeta: CREATURE_META,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   createInstance,
   buildVisual,

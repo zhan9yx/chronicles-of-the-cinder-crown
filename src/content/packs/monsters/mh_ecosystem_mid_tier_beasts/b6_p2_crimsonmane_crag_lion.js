@@ -69,7 +69,56 @@ const ORAL_TONGUE = 0xd46770;
  * 2. Canyon Crag Lion Motion Profile, Canid Fit & Actions
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: 0.72,
+  nightGlow: 0.55,
+  moodTint: 'predator_gold',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.132, 0.022, 0.154]),
+      max: Object.freeze([-0.088, 0.132, 0.286]),
+    }),
+    center: Object.freeze([-0.11, 0.066, 0.22]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.022,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xf4a62a,
+    eyelidHex: 0x423532,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.11, 0.022, 0.154]),
+      max: Object.freeze([0.154, 0.132, 0.286]),
+    }),
+    center: Object.freeze([0.132, 0.066, 0.22]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.022,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xf4a62a,
+    eyelidHex: 0x423532,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+
 export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: 'Low',
+  attackStyle: 'feline_pounce_rake',
+  emergentActions: Object.freeze(['hiss_arch_back', 'paw_lick_groom', 'sun_bask', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'canid',
+  bendSign: -1,
+  eyeSockets: EYE_SOCKETS,
   archetype: 'quadruped',
   idle: 'prowl',
   hearing: 'cat',
@@ -367,7 +416,38 @@ export function build(ctx = {}) {
     },
   });
 
-  const add = sculptor(builder);
+
+function sculptorWithHeadMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, draw) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      draw({ point, rod, loft, clear });
+    });
+  };
+}
+
+  const add = sculptorWithHeadMat(builder);
 
   // 1. Pelvis: Muscular Canyon Lion Haunches with Dorsal Crag Plates
   add('pelvis', 'root', [0, 29, -15], [-13, 18, -30], [13, 44, -1], ({ point, loft }) => {
@@ -412,7 +492,7 @@ export function build(ctx = {}) {
   });
 
   // 4. Head: Regal Crag-Armored Lion Cranium, Amber Eyes, Cheek Mane & Upper Fangs
-  add('head', 'neck', [0, 36, 32], [-14, 27, 29], [14, 48, 51], ({ point, loft }) => {
+  add('head', 'neck', [0, 36, 32], [-14, 27, 29], [14, 48, 51], ({ point, loft, clear}) => {
     loft(BODY_PROFILE, 32, 49, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, MANE_CRIMSON);
@@ -420,15 +500,34 @@ export function build(ctx = {}) {
     // Crag keratin nasal-brow crest plate
     addCragRidgePlate(point, 0, 44, 38, 3, 3, 4);
 
+      // Option B recessed eye socket cavity + solid dark backing + 1-vox brow overhang
+      for (const _es of [-1, 1]) {
+        for (let _ey = 38; _ey <= 39; _ey++) {
+          for (let _ez = 41; _ez <= 42; _ez++) {
+            for (let _ex = 5; _ex <= 6; _ex++) clear(_es * _ex, _ey, _ez);
+            point(_es * 4, _ey, _ez, 0x111014);
+          }
+          point(_es * 5, _ey, 40, 0x111014);
+        }
+        for (let _ex = 5; _ex <= 6; _ex++) {
+          for (let _ez = 41; _ez <= 42; _ez++) {
+            point(_es * _ex, 40, _ez, 0x423532, 'eyelid_skin');
+          }
+        }
+      }
     // Fierce amber eyes, crag brow ridges, crimson cheek ruffs & upper fangs
     for (const sx of [-1, 1]) {
       for (let z = 39; z <= 44; z += 1) {
-        point(sx * 6, 40, z, CRAG_PLATE_DARK(sx * 6, 40, z));
-        point(sx * 5, 41, z, CRAG_PLATE_MID(sx * 5, 41, z));
+        point(sx * 6, 40, z, CRAG_PLATE_DARK(sx * 6, 40, z), 'eyelid_skin');
+        point(sx * 5, 41, z, CRAG_PLATE_MID(sx * 5, 41, z), 'eyelid_skin');
+        point(sx * 6, 37, z, CRAG_PLATE_DARK(sx * 6, 37, z), 'eyelid_skin');
       }
-      point(sx * 6, 39, 41, EYE_AMBER);
-      point(sx * 6, 38, 41, EYE_AMBER);
-      point(sx * 6, 39, 42, EYE_PUPIL);
+      for (let dx = 5; dx <= 6; dx += 1) {
+        point(sx * dx, 39, 41, EYE_AMBER, 'eye_cornea');
+        point(sx * dx, 38, 41, EYE_AMBER, 'eye_cornea');
+        point(sx * dx, 39, 42, dx === 6 ? EYE_PUPIL : EYE_AMBER, 'eye_cornea');
+        point(sx * dx, 38, 42, EYE_AMBER, 'eye_cornea');
+      }
 
       // Swept dark-crimson cheek ruffs
       fillTaperedTube(point, sx * 7, 35, 36, sx * 13, 33, 30, 2.0, 0.8, (x, y, z, t) =>
@@ -444,7 +543,8 @@ export function build(ctx = {}) {
 
   // 5. Jaw: Articulated Roaring Lower Mandible with Lower Canines & Chin Beard
   add('jaw', 'head', [0, 33, 38], [-6, 27, 37], [6, 35, 49], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    rod([[-1.831, 33.2, 38, 3.75], [1.831, 33.2, 38, 3.75]], mouth.meta.gum);
     loft(BODY_PROFILE, 38, 48, mouth.lower);
     mouth.dentition({ point }, false);
     for (const sx of [-1, 1]) {
@@ -671,6 +771,8 @@ export const ASSET_ENTRY = Object.freeze({
   creatureMeta: CREATURE_META,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   createInstance,
   buildVisual,

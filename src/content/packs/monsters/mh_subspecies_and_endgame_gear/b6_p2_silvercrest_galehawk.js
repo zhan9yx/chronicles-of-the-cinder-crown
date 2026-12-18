@@ -93,7 +93,64 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Avian Contact Fit & Action Contracts
  * ========================================================================== */
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.40,
+  moodTint: Object.freeze([0.22, 0.85, 0.98]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.168, 0.024, 0.144], max: [-0.12, 0.072, 0.24] }, center: [-0.144, 0.048, 0.192], facing: [-1, 0, 0], voxelSize: 0.024, pupilShape: 'Round', irisHex: '#38bdf8', eyelidHex: '#334155', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.144, 0.024, 0.144], max: [0.192, 0.072, 0.24] }, center: [0.168, 0.048, 0.192], facing: [1, 0, 0], voxelSize: 0.024, pupilShape: 'Round', irisHex: '#38bdf8', eyelidHex: '#334155', nocturnal: false },
+]);
+
 export const GALEHAWK_MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'avian',
+  wingBind: 'spread',
+  intelligenceTier: 'Medium',
+  attackStyle: 'raptor_talon_dive',
+  emergentActions: Object.freeze(['doze', 'sleep', 'preen', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'avian_winged',
   idle: 'guard',
   strideHz: 1.42,
@@ -171,7 +228,7 @@ const FIT_FRAME = Object.freeze({
 
 export const GALEHAWK_MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -276,38 +333,7 @@ export function buildVisual(ctx = {}) {
       const isGlide = clip === 'fly_glide';
       const isStrike = clip === 'attack' || clip === 'roar' || clip === 'special';
 
-      if (n.name.startsWith('wing_')) {
-        const isL = n.name.startsWith('wing_L_');
-        const side = isL ? 1 : -1;
-        if (n.name.endsWith('_shoulder')) {
-          n.rotation.z = isFly
-            ? side * (0.14 + 0.54 * Math.sin(t * 7.2))
-            : isGlide
-              ? side * 0.08
-              : isStrike
-                ? side * (0.34 + 0.28 * Math.sin(t * 6.0))
-                : side * (-0.42 + 0.05 * Math.sin(t * 2.0));
-          n.rotation.y = isFly ? side * -0.1 : isGlide ? 0 : side * 0.24;
-        } else if (n.name.endsWith('_inner')) {
-          n.rotation.z = isFly
-            ? side * (0.34 * Math.sin(t * 7.2 - 0.45))
-            : isGlide
-              ? side * -0.05
-              : side * (0.28 + 0.04 * Math.sin(t * 2.0));
-        } else if (n.name.endsWith('_wrist')) {
-          n.rotation.z = isFly
-            ? side * (0.28 * Math.sin(t * 7.2 - 0.85))
-            : isGlide
-              ? side * -0.06
-              : side * -0.34;
-        } else if (n.name.endsWith('_tip')) {
-          n.rotation.z = isFly
-            ? side * (0.24 * Math.sin(t * 7.2 - 1.2))
-            : isGlide
-              ? side * 0.1
-              : side * -0.18;
-        }
-      }
+
       if (clip === 'walk' || clip === 'run') {
         if (n.name === 'neck_1' || n.name === 'head') {
           n.rotation.x += 0.08 * Math.sin(t * 8.8);
@@ -395,13 +421,14 @@ export function buildVisual(ctx = {}) {
   // 2. HEAD: Silver-White Aero-Blade Crown Crest, Gale-Cyan Eyes & Hooked Gold Beak
   // --------------------------------------------------------------------------
   const headPlug = loftSocketPlug(HAWK_SECTIONS, 17, -1, 0.34, 4);
-  part(
+  sculptMatBone(
+    rigHandle,
     'head',
     'neck_1',
     [0, 57, 17],
     [evenLo(-12), evenLo(48), evenLo(6)],
     [12, 77, 41],
-    ({ loft, point, rod }) => {
+    ({ loft, point, clear, rod }) => {
       headPlug.draw(loft, PAL.underCore);
       // Recessed cranial throat seal strictly inside the hawk skull profile (no burgundy hump)
       for (let z = 17; z <= jawHinge[2]; z++) {
@@ -460,16 +487,32 @@ export function buildVisual(ctx = {}) {
           ],
           (x, y, z) => (z <= 13 ? PAL.galeEdge : y >= 66 ? PAL.galeCyan : PAL.silverPale)
         );
-        // Fierce piercing gale-cyan hawk eyes under snow-white brow ridges
-        point(s * 6, 59, 23, PAL.eyeCyan);
-        point(s * 6, 59, 24, PAL.eyeCyan);
-        point(s * 6, 59, 25, PAL.eyePupil);
-        point(s * 6, 60, 24, PAL.eyeGlint);
-        point(s * 6, 60, 25, PAL.eyeCyan);
-        point(s * 7, 59, 24, PAL.eyeCyan);
+        // Option B micro-recessed piercing gale-cyan hawk eyes under brow ridge
+        for (let ey = 58; ey <= 61; ey++) {
+          for (let ez = 23; ez <= 26; ez++) {
+            clear(s * 7, ey, ez);
+            clear(s * 6, ey, ez);
+          }
+        }
+        for (let ey = 58; ey <= 59; ey++) {
+          for (let ez = 23; ez <= 26; ez++) {
+            point(s * 5, ey, ez, 0x0f172a);
+            const isPupil = ey === 59 && ez === 25;
+            const isGlint = ey === 59 && ez === 24;
+            const col = isGlint ? PAL.eyeGlint : isPupil ? PAL.eyePupil : PAL.eyeCyan;
+            point(s * 6, ey, ez, col, 'eye_cornea');
+            point(s * 7, ey, ez, col, 'eye_cornea');
+          }
+        }
+        for (let bz = 23; bz <= 26; bz++) {
+          point(s * 6, 60, bz, 0x334155, 'eyelid_skin');
+          point(s * 7, 60, bz, 0x334155, 'eyelid_skin');
+          point(s * 6, 61, bz, 0x334155, 'eyelid_skin');
+          point(s * 7, 61, bz, 0x334155, 'eyelid_skin');
+        }
         for (let bz = 22; bz <= 27; bz++) {
-          point(s * 6, 61, bz, PAL.slateDeep);
-          point(s * 7, 61, bz, PAL.snowWhite);
+          point(s * 6, 62, bz, PAL.slateDeep);
+          point(s * 7, 62, bz, PAL.snowWhite);
         }
       }
     }
@@ -746,6 +789,8 @@ export const ASSET_ENTRY = Object.freeze({
   surfacePaint: paint,
   motionProfile: GALEHAWK_MOTION_PROFILE,
   motionFit: GALEHAWK_MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: GALEHAWK_AVAILABLE_ACTIONS,
   buildVisual,
   createInstance(ctx = {}) {

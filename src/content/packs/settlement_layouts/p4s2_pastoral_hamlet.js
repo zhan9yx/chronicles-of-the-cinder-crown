@@ -47,7 +47,7 @@ const MAT_STONE = 'stone_masonry';
 const MAT_WOOD = 'timber_oak';
 const MAT_METAL = 'forged_metal';
 const MAT_GLOW = 'emissive_glow';
-const MAT_WATER = 'water_surface';
+// [dry-container] MAT_WATER removed
 
 const PAL = Object.freeze({
   sandstone: 0xd4be96,
@@ -159,34 +159,7 @@ export const interiorMeta = Object.freeze({
 });
 
 // WaterLayout v2: carved stone village spring well basin + pouring spout
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'village_spring_basin',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLX(s(24)), toLZ(s(104))]),
-        Object.freeze([toLX(s(42)), toLZ(s(104))]),
-        Object.freeze([toLX(s(42)), toLZ(s(122))]),
-        Object.freeze([toLX(s(24)), toLZ(s(122))]),
-      ]),
-      bottomY: 0.6,
-      levelY: 1.05,
-      rimY: 1.3,
-      waveM: 0.03,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'well_spout_pour',
-      kind: 'pour',
-      source: Object.freeze([toLX(s(33)), 1.65, toLZ(s(108))]),
-      receiver: 'village_spring_basin',
-      landingXZ: Object.freeze([toLX(s(33)), toLZ(s(113))]),
-      widthM: 0.25,
-    }),
-  ]),
-});
+
 
 // Static top-level kineticParts (4 real named movable submeshes, strict schema)
 export const kineticParts = Object.freeze([
@@ -358,7 +331,7 @@ function buildCourtyardWellAndCart(g) {
   // Forecourt West: Carved Stone Village Spring Well & Basin
   g.box(s(21), DECK_Y + 1, s(101), s(45), DECK_Y + s(8), s(125), PAINT_ASHLAR, MAT_STONE);
   g.clearBox(s(24), DECK_Y + 3, s(104), s(42), DECK_Y + s(9), s(122));
-  g.box(s(24), DECK_Y + 3, s(104), s(42), DECK_Y + s(5), s(122), PAL.springWater, MAT_WATER);
+  // [dry-container] static water_surface voxel removed
   // Well rim coping
   g.box(s(21), DECK_Y + s(8), s(101), s(45), DECK_Y + s(8), s(103), PAINT_MOSS, MAT_STONE);
   g.box(s(21), DECK_Y + s(8), s(123), s(45), DECK_Y + s(8), s(125), PAINT_MOSS, MAT_STONE);
@@ -544,7 +517,7 @@ function buildAssemblyBarnAndLoft(g, glassPanes) {
   g.box(s(68), DECK_Y + 1, s(40), s(92), DECK_Y + s(9), s(54), PAINT_CAMPHOR, MAT_WOOD);
   g.box(s(66), DECK_Y + s(10), s(38), s(94), DECK_Y + s(11), s(56), PAINT_PINE, MAT_WOOD);
   g.box(s(69), DECK_Y + s(12), s(41), s(91), DECK_Y + s(12), s(53), PAINT_MEADOW, MAT_STONE);
-  g.box(s(78), DECK_Y + s(12), s(41), s(82), DECK_Y + s(12), s(53), PAL.springWater, MAT_WATER);
+  // [dry-container] static water_surface voxel removed
   for (const [mx, mz, col] of [[s(72), s(44), PAL.goldenThatch], [s(86), s(44), PAL.bannerTerracotta], [s(73), s(49), PAL.paleAshlar], [s(85), s(49), PAL.goldenThatch]]) {
     g.box(mx, DECK_Y + s(13), mz, mx + 3, DECK_Y + s(15), mz + 3, col, MAT_WOOD);
   }
@@ -791,7 +764,72 @@ function fixInvertedWinding(node) {
   }
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "village_spring_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 2300,
+    spillRimY: 1.3,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "village_spring_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -4.6875,
+          y: 1.3,
+          z: 4.125,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.725,
+      }),
+      Object.freeze({
+        id: "village_spring_basin_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -4.6875,
+          y: 1.45,
+          z: 3.3688,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "village_spring_basin_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: -4.6875,
+      y: 1.55,
+      z: 4.125,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const effectiveId = typeof id === 'string' && id.trim() ? id : entryId;
   const effectiveCtx = typeof id === 'object' && id !== null ? id : (ctx || {});
   const lodLevel = effectiveCtx.lodLevel ?? effectiveCtx.lod ?? (effectiveCtx.detail === 'lod1' ? 1 : 0);
@@ -813,7 +851,6 @@ export function build(id = entryId, ctx = {}) {
     facadePlan,
     interiorMeta,
     interiorMode: 'procedural',
-    waterLayout,
     furnishingMeta,
     kineticParts,
     atomicSpec,
@@ -837,10 +874,56 @@ export default Object.freeze({
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
   furnishingMeta,
   kineticParts,
   atomicSpec,
   build,
   buildVisual,
 });
+
+function _buildRoomKitBase(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}
+
+// [roomKit] Measured pure-data architectural roomKit & deterministic ctx.layout consumer
+const _ROOMKIT_FLOORS = Object.freeze([0]);
+const _ROOMKIT_STATUS = "enterable";
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[15.25,11.25,13.625],"options":["primary_plan"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"primary_plan","kind":"plan","use":"landmark","rooms":[{"roomId":"main_zone","floorId":0,"kind":"hall","x":0,"z":0,"hx":6.1,"hz":5.45,"floorY":0,"ceiling":9.5625}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"main_zone"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'finish_trim' && s?.variantId === 'trim_weathered');
+    if (altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          b.colors[0] = Math.max(0, b.colors[0] * 0.94);
+          b.colors[1] = Math.max(0, b.colors[1] * 0.96);
+          b.colors[2] = Math.min(1, b.colors[2] * 1.02);
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+  }
+  return handle;
+}

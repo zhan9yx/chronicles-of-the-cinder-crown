@@ -77,38 +77,7 @@ export const facadePlan = Object.freeze({
 });
 
 // Strict waterLayout v2 for dry-cavity underground seepage cistern & purified water barrel (ZERO baked water)
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'labyrinth_seepage_cistern',
-      outlineXZ: Object.freeze([
-        Object.freeze([staticToX(sc(12)), staticToZ(sc(56))]),
-        Object.freeze([staticToX(sc(22)), staticToZ(sc(56))]),
-        Object.freeze([staticToX(sc(22)), staticToZ(sc(80))]),
-        Object.freeze([staticToX(sc(12)), staticToZ(sc(80))]),
-      ]),
-      bottomY: staticToY(sc(9)),
-      levelY: staticToY(13.5 * S),
-      rimY: staticToY(sc(15)),
-      waveM: 0.015,
-    }),
-    Object.freeze({
-      id: 'purified_water_barrel',
-      outlineXZ: Object.freeze([
-        Object.freeze([staticToX(sc(33)), staticToZ(sc(85))]),
-        Object.freeze([staticToX(sc(39)), staticToZ(sc(85))]),
-        Object.freeze([staticToX(sc(39)), staticToZ(sc(91))]),
-        Object.freeze([staticToX(sc(33)), staticToZ(sc(91))]),
-      ]),
-      bottomY: staticToY(sc(9)),
-      levelY: staticToY(14.5 * S),
-      rimY: staticToY(sc(16)),
-      waveM: 0.012,
-    }),
-  ]),
-  flows: Object.freeze([]),
-});
+
 
 export const kineticParts = Object.freeze([
   Object.freeze({
@@ -245,7 +214,6 @@ export const spec = Object.freeze({
   voxelSize: VS,
   voxelSizeMeters: VS,
   gridDims: Object.freeze([GRID_W, GRID_H, GRID_D]),
-  waterLayout,
   tags: Object.freeze(['labyrinth', 'campfire_niche', 'supply_cache', 'cooking_pot', 'sanctuary']),
 });
 
@@ -815,7 +783,66 @@ function buildPortalLanternGrid() {
 // Main Lazy Builder
 // =========================================================================
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "labyrinth_seepage_cistern",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 667,
+    spillRimY: 1.1875,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "labyrinth_seepage_cistern_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -4.4375,
+          y: 1.1875,
+          z: -0.3438,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.325,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "purified_water_barrel",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 109,
+    spillRimY: 1.25,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "purified_water_barrel_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -2.9063,
+          y: 1.25,
+          z: 1.2501,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.175,
+      }),
+    ]),
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const lodLevel = ctx?.lodLevel ?? ctx?.lod ?? 0;
   const isFar = lodLevel >= 1;
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
@@ -957,7 +984,6 @@ export function build(id = entryId, ctx = {}) {
     interiorMode: 'procedural',
     atomicSpec,
     furnishingMeta,
-    waterLayout,
     groundOffsetY: 0,
     glassPanes,
     clothParts,
@@ -994,9 +1020,55 @@ export default {
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
   atomicSpec,
   furnishingMeta,
   kineticParts,
   build,
 };
+
+function _buildRoomKitBase(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}
+
+// [roomKit] Measured pure-data architectural roomKit & deterministic ctx.layout consumer
+const _ROOMKIT_FLOORS = Object.freeze([0]);
+const _ROOMKIT_STATUS = "shell";
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.375,8.875,10.375],"options":["primary_plan"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"primary_plan","kind":"plan","use":"landmark","rooms":[{"roomId":"main_zone","floorId":0,"kind":"shell","x":0,"z":0,"hx":4.15,"hz":4.15,"floorY":0,"ceiling":7.5438}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"main_zone"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'finish_trim' && s?.variantId === 'trim_weathered');
+    if (altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          b.colors[0] = Math.max(0, b.colors[0] * 0.94);
+          b.colors[1] = Math.max(0, b.colors[1] * 0.96);
+          b.colors[2] = Math.min(1, b.colors[2] * 1.02);
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+  }
+  return handle;
+}
+export const buildVisual = build;

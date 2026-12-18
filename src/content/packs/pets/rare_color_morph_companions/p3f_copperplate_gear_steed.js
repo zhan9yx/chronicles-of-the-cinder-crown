@@ -52,13 +52,30 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: false,
+  nightGlow: 0.72,
+  moodTint: Object.freeze([0.96, 0.72, 0.22]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.1, 0, 0.04], max: [-0.06, 0.04, 0.08] }, center: [-0.08, 0.02, 0.06], facing: [-1, 0, 0], voxelSize: 0.02, pupilShape: 'GlowingCore', irisHex: '#f4a828', eyelidHex: '#b88636', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.08, 0, 0.04], max: [0.12, 0.04, 0.08] }, center: [0.1, 0.02, 0.06], facing: [1, 0, 0], voxelSize: 0.02, pupilShape: 'GlowingCore', irisHex: '#f4a828', eyelidHex: '#b88636', nocturnal: false },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'ungulate',
+  attackStyle: 'hoof_kick',
+  intelligenceTier: 'Medium',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
   idle: 'graze',
   hearing: 'deer',
   strideHz: 1.75,
   breathHz: 0.58,
-  breath: 0.016,
+  breath: 0.002,
   sway: 0.030,
   lateral: 0.020,
   counter: 0.022,
@@ -80,28 +97,28 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'FL',
       chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'leg_FL_foot']),
-      at: Object.freeze([0, -7.0 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -7.5 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'FR',
       chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'leg_FR_foot']),
-      at: Object.freeze([0, -7.0 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -7.5 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'BL',
       chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'leg_BL_foot']),
-      at: Object.freeze([0, -7.0 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -7.5 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'BR',
       chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'leg_BR_foot']),
-      at: Object.freeze([0, -7.0 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -7.5 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -145,10 +162,10 @@ const STEED_JOINT_LIMITS = Object.freeze({
   leg_FR_upper: jointLimits('shoulder', true, { rx: [-0.72, 0.78], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
   leg_BL_upper: jointLimits('hip', true, { rx: [-0.78, 0.72], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
   leg_BR_upper: jointLimits('hip', true, { rx: [-0.78, 0.72], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
-  leg_FL_lower: jointLimits('elbow', true, { rx: [-0.20, 0.95], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
-  leg_FR_lower: jointLimits('elbow', true, { rx: [-0.20, 0.95], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
-  leg_BL_lower: jointLimits('knee', true, { rx: [-0.90, 0.28], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
-  leg_BR_lower: jointLimits('knee', true, { rx: [-0.90, 0.28], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
+  leg_FL_lower: jointLimits('elbow', true, { rx: [0, 0.95], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
+  leg_FR_lower: jointLimits('elbow', true, { rx: [0, 0.95], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
+  leg_BL_lower: jointLimits('knee', true, { rx: [-0.90, 0], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
+  leg_BR_lower: jointLimits('knee', true, { rx: [-0.90, 0], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
   leg_FL_foot: jointLimits('ankle', true, { rx: [-0.45, 0.45], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
   leg_FR_foot: jointLimits('ankle', true, { rx: [-0.45, 0.45], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
   leg_BL_foot: jointLimits('ankle', true, { rx: [-0.45, 0.45], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
@@ -311,9 +328,47 @@ function drawGearDisc(draw, gx, cy, cz, rOuter, rInner) {
 function applyMaterialChannel(node, channelKey) {
   if (!node || !Array.isArray(node.buffers)) return;
   for (const buf of node.buffers) {
+    if (buf.materialKey === 'eye_cornea' || buf.materialKey === 'eyelid_skin') continue;
     buf.materialKey = channelKey;
   }
 }
+
+function sculptHeadWithMat(rigHandle, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigHandle.bone('head', parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => {
+      if (color) g.set(x - a, y - b, z - c, color, mat);
+    };
+    const clear = (x, y, z) => {
+      g.clear(x - a, y - b, z - c);
+    };
+    const rod = (nodes, color, mat = 1) => {
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color, material: mat, stepsPerSeg: 44 }
+      );
+    };
+    const loft = (profile, start, end, shade) => {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const res = typeof shade === 'function'
+              ? shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy))
+              : shade;
+            if (res == null) continue;
+            if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
+            else point(x, y, z, res, 1);
+          }
+        }
+      }
+    };
+    draw({ point, clear, rod, loft });
+  });
+}
+
 
 export function buildCopperplateGearSteedRig(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx.lodLevel ?? ctx.lod ?? 0) >= 1 ? 1 : 0;
@@ -437,17 +492,40 @@ export function buildCopperplateGearSteedRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 6. HEAD: Armored equine cranium, chanfron, glowing amber optics, bridle & upper jaw
-  part('head', 'neck_0', [0, 72, 33], [-7, 59, 28], [7, 81, 49], (draw) => {
+  sculptHeadWithMat(kernel, 'neck_0', [0, 72, 33], [-7, 59, 28], [7, 81, 49], (draw) => {
     HEAD_PLUG.draw(draw.loft, PAL.copperDark);
     draw.loft(HEAD_PROFILE, 29, 47, mouth.upper);
     mouth.dentition(draw, true);
 
-    // Warm amber optic eyes under riveted brass browplates + bridle bit rings + nostrils
+    // Option B recessed living amber optics under riveted brass browplates + bridle bit rings + nostrils
     for (const s of [-1, 1]) {
-      draw.point(s * 5, 73, 35, PAL.amberCore);
-      draw.point(s * 5, 73, 36, PAL.amberGlow);
-      draw.point(s * 5, 74, 35, PAL.brassMain);
-      draw.point(s * 5, 74, 36, PAL.brassMain);
+      for (let y = 72; y <= 76; y++) {
+        for (let z = 34; z <= 37; z++) {
+          draw.clear(s * 5, y, z);
+          draw.clear(s * 6, y, z);
+        }
+      }
+      // Solid dark backing inside orbital cavity
+      for (let y = 72; y <= 74; y++) {
+        for (let z = 35; z <= 36; z++) {
+          draw.point(s * 3, y, z, 0x100c08);
+          draw.point(s * 4, y, z, 0x18120c);
+        }
+      }
+      // Layered eye_cornea (recessed amber optic core + bright glint)
+      for (let y = 72; y <= 73; y++) {
+        for (let z = 35; z <= 36; z++) {
+          const col = (y === 73 && z === 36) ? 0xfff0b8 : (z === 36 ? PAL.amberGlow : PAL.amberCore);
+          draw.point(s * 4, y, z, col, 'eye_cornea');
+          draw.point(s * 5, y, z, col, 'eye_cornea');
+        }
+      }
+      // Upper riveted brass eyelid shutter + 1-voxel brow ridge
+      for (let z = 34; z <= 37; z++) {
+        draw.point(s * 5, 74, z, PAL.brassMain, 'eyelid_skin');
+        draw.point(s * 5, 75, z, PAL.brassBright, 'eyelid_skin');
+        draw.point(s * 6, 75, z, PAL.copperDark, 'eyelid_skin');
+      }
       draw.point(s * 4, 65, 42, PAL.brassBright);
       draw.point(s * 4, 64, 42, PAL.brassMain);
       draw.point(s * 2, 64, 47, PAL.steelFrame);
@@ -677,6 +755,8 @@ export const ASSET_ENTRY = Object.freeze({
     speciesId: 'copperplate_gear_steed',
     animateStates: AVAILABLE_ACTIONS,
   }),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

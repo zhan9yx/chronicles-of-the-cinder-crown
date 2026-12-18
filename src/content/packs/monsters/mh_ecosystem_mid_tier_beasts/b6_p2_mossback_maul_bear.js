@@ -58,7 +58,56 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.15, 0, 0.125]),
+      max: Object.freeze([-0.1, 0.125, 0.225]),
+    }),
+    center: Object.freeze([-0.125, 0.0625, 0.1625]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.025,
+    pupilShape: 'Round',
+    irisHex: 0xe89b2a,
+    eyelidHex: 0x4a382b,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.125, 0, 0.125]),
+      max: Object.freeze([0.175, 0.125, 0.225]),
+    }),
+    center: Object.freeze([0.15, 0.0625, 0.1625]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.025,
+    pupilShape: 'Round',
+    irisHex: 0xe89b2a,
+    eyelidHex: 0x4a382b,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+
 export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: 'Low',
+  attackStyle: 'bear_maul',
+  emergentActions: Object.freeze(['bipedal_stand_roar', 'paw_lick_groom', 'doze', 'sleep', 'tantrum', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'plantigrade',
+  bendSign: -1,
+  eyeSockets: EYE_SOCKETS,
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 1.56,
@@ -82,6 +131,10 @@ const BEAR_JOINT_LIMITS = Object.freeze({
   neck_0: jointLimits('neck_0', false, { rx: [-0.42, 0.48], ry: [-0.46, 0.46], rz: [-0.22, 0.22], bend: 0.44 }),
   head: jointLimits('head', false, { rx: [-0.44, 0.5], ry: [-0.52, 0.52], rz: [-0.24, 0.24], bend: 0.48 }),
   jaw: jointLimits('jaw', false, { rx: [0, 0.54], ry: [0, 0], rz: [0, 0] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.82, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.82, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 0.82], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 0.82], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.28, 0.32], ry: [-0.28, 0.28], rz: [-0.16, 0.16], bend: 0.28 }),
 });
 
@@ -181,7 +234,7 @@ function shadeBearCoat(x, y, z, ny = 0) {
   return evalColor(h > 0.65 ? PAL.furChestnut : PAL.furUmber, x, y, z);
 }
 
-function fillEllipsoid(draw, cx, cy, cz, rx, ry, rz, shadeFn) {
+function fillEllipsoid(draw, cx, cy, cz, rx, ry, rz, shadeFn, mat = 1) {
   const x0 = Math.floor(cx - rx);
   const x1 = Math.ceil(cx + rx);
   const y0 = Math.floor(cy - ry);
@@ -202,7 +255,7 @@ function fillEllipsoid(draw, cx, cy, cz, rx, ry, rz, shadeFn) {
       for (let x = x0; x <= x1; x++) {
         const dx = (x - cx) * invX;
         if (dx * dx + dyz2 <= 1) {
-          draw.point(x, y, z, evalColor(shadeFn, x, y, z));
+          draw.point(x, y, z, evalColor(shadeFn, x, y, z), mat);
         }
       }
     }
@@ -289,7 +342,38 @@ export function buildMossbackMaulBearRig(assetId = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(kernel);
+
+function sculptorWithHeadMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, draw) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      draw({ point, rod, loft, clear });
+    });
+  };
+}
+
+  const part = sculptorWithHeadMat(kernel);
 
   // 1. Pelvis (heavy hindquarters with trailing moss & deadwood ridge)
   part('pelvis', 'root', [0, 26, -14], [-14, 14, -25], [14, 42, -4], (draw) => {
@@ -353,10 +437,31 @@ export function buildMossbackMaulBearRig(assetId = ASSET_ID, ctx = {}) {
       fillEllipsoid(draw, s * 6.8, 37.8, 22.0, 2.4, 2.8, 1.8, PAL.furUmber);
       draw.point(s * 7, 38, 23, evalColor(PAL.earInner, s * 7, 38, 23));
 
-      // Fierce amber bear eyes
-      fillEllipsoid(draw, s * 5.2, 32.0, 28.2, 1.1, 1.15, 1.2, PAL.eyeAmber);
-      draw.point(s * 6, 32, 29, PAL.eyePupil);
-      draw.point(s * 6, 33, 29, PAL.eyeGlint);
+      // Option B recessed eye socket cavity + solid dark backing + 1-vox brow overhang
+      for (const _es of [s]) {
+        for (let _ey = 31; _ey <= 33; _ey++) {
+          for (let _ez = 28; _ez <= 29; _ez++) {
+            for (let _ex = 5; _ex <= 6; _ex++) draw.clear(_es * _ex, _ey, _ez);
+            draw.point(_es * 4, _ey, _ez, 0x111014);
+          }
+          draw.point(_es * 5, _ey, 27, 0x111014);
+        }
+        for (let _ex = 5; _ex <= 6; _ex++) {
+          for (let _ez = 28; _ez <= 29; _ez++) {
+            draw.point(_es * _ex, 34, _ez, 0x4a382b, 'eyelid_skin');
+          }
+        }
+      }
+      // Orbital eyelid rim ('eyelid_skin') & fierce amber bear eyes ('eye_cornea')
+      for (let z = 27; z <= 30; z++) {
+        for (let dx = 5; dx <= 6; dx++) {
+          draw.point(s * dx, 34, z, PAL.furUmber, 'eyelid_skin');
+          draw.point(s * dx, 30, z, PAL.furUmber, 'eyelid_skin');
+        }
+      }
+      fillEllipsoid(draw, s * 5.2, 32.0, 28.2, 1.2, 1.2, 1.3, PAL.eyeAmber, 'eye_cornea');
+      draw.point(s * 6, 32, 29, PAL.eyePupil, 'eye_cornea');
+      draw.point(s * 6, 33, 29, PAL.eyeGlint, 'eye_cornea');
 
       // Shaggy cheek ruffs
       fillEllipsoid(draw, s * 8.0, 30.2, 23.0, 2.4, 3.6, 3.4, PAL.furChestnut);
@@ -369,7 +474,8 @@ export function buildMossbackMaulBearRig(assetId = ASSET_ID, ctx = {}) {
   // 6. Jaw (articulated heavy roaring lower ursine jaw via oralSculpt)
   part('jaw', 'head', hinge, [-5, 22, 25], [5, 29, 38], (draw) => {
     draw.loft(head, 26, 37, mouth.lower);
-    mouth.condyle(draw);
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    draw.rod([[-1.661, 27, 27, 2], [1.661, 27, 27, 2]], mouth.meta.gum);
     for (const s of [-1, 1]) {
       fillCapsule(draw, [s * 2.4, 26.2, 34.8], [s * 2.6, 28.4, 35.6], 0.8, 0.45, PAL.fangIvory, 6);
     }
@@ -619,6 +725,8 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   polymorphicInstance: BEAR_ARCHETYPE_INSTANCE,
   buildVisual,
   createInstance,

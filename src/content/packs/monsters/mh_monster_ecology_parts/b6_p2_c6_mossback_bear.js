@@ -52,6 +52,49 @@ export const availableActions = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.224, 0, 0.192]),
+      max: Object.freeze([-0.128, 0.192, 0.32]),
+    }),
+    center: Object.freeze([-0.192, 0.08, 0.256]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.032,
+    pupilShape: 'Round',
+    irisHex: 0xd98a26,
+    eyelidHex: 0x3b2c20,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.16, 0, 0.192]),
+      max: Object.freeze([0.256, 0.192, 0.32]),
+    }),
+    center: Object.freeze([0.224, 0.08, 0.256]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.032,
+    pupilShape: 'Round',
+    irisHex: 0xd98a26,
+    eyelidHex: 0x3b2c20,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
   idle: 'prowl',
@@ -64,6 +107,13 @@ export const motionProfile = Object.freeze({
   curiosity: 0.16,
   jawOpen: 0.62,
   availableActions,
+  intelligenceTier: 'Low',
+  attackStyle: 'bear_maul',
+  emergentActions: Object.freeze(['bipedal_stand_roar', 'paw_lick_groom', 'doze', 'sleep', 'tantrum', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'plantigrade',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
 });
 
 const UP_VEC = Object.freeze([0, 1, 0]);
@@ -310,7 +360,44 @@ export function buildVisual(ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(model);
+
+function sculptorWithEyeMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, fn) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, fn);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => {
+        if (mat === 'eye_cornea' || mat === 'eyelid_skin') {
+          g.clear(x - a, y - b, z - c);
+          g.set(x - a, y - b, z - c, 0x161414, 1);
+        }
+        g.set(x - a, y - b, z - c, color, mat);
+      };
+      // Same rasterization as AnatomyLoft.sculptor, so the head keeps its canonical silhouette and shading.
+      const rod = (nodes, color) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      fn({ point, loft, rod });
+    });
+  };
+}
+
+  const part = sculptorWithEyeMat(model);
 
   // 1. PELVIS (heavy ursine hindquarters + rear mossy granite plate, parented to root)
   part('pelvis', 'root', [0, 22, -13], [-14, 11, -26], [14, 38, 1], (draw) => {
@@ -363,9 +450,20 @@ export function buildVisual(ctx = {}) {
 
     for (const s of [-1, 1]) {
       // Deep-set fierce amber bear eyes beneath heavy brow
-      draw.point(s * 6, 29, 30, PALETTE.eyeAmber);
-      draw.point(s * 6, 29, 31, PALETTE.eyeDark);
-      draw.point(s * 5, 31, 30, PALETTE.furDeep);
+      for (let dx = 6; dx <= 7; dx++) {
+        for (let dy = 28; dy <= 30; dy++) {
+          for (let dz = 30; dz <= 31; dz++) {
+            draw.point(s * dx, dy, dz, (dy === 29 && dz === 31) ? PALETTE.eyeDark : PALETTE.eyeAmber, 'eye_cornea');
+          }
+        }
+      }
+      for (let dx = 5; dx <= 7; dx++) {
+        for (let dz = 29; dz <= 32; dz++) {
+          draw.point(s * dx, 31, dz, PALETTE.furDeep, 'eyelid_skin');
+          draw.point(s * dx, 32, dz, PALETTE.furDeep, 'eyelid_skin');
+          draw.point(s * dx, 27, dz, PALETTE.furDeep, 'eyelid_skin');
+        }
+      }
 
       // Prominent upper canine tusks protruding from snout sides
       draw.point(s * 3, 25, 35, PALETTE.toothIvory);
@@ -386,7 +484,8 @@ export function buildVisual(ctx = {}) {
 
   // 8. ARTICULATED FANGED LOWER BEAR JAW (`jaw`, parented to `head`)
   part('jaw', 'head', hinge, [-6, 19, 27], [6, 27, 39], (draw) => {
-    mouth.condyle({ rod: draw.rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    draw.rod([[-1.66, 25, 29, 2.75], [1.66, 25, 29, 2.75]], mouth.meta.gum);
     draw.loft(headProfile, 28, 37, mouth.lower);
     mouth.dentition(draw, false);
 
@@ -570,7 +669,9 @@ export const ASSET_ENTRY = Object.freeze({
   pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
   bounds: DEFAULT_BOUNDS,
   colliders: Object.freeze([DEFAULT_COLLIDER]),
+  eyeSockets: EYE_SOCKETS,
   motionProfile,
+  eyeProfile: EYE_PROFILE,
   motionFit,
   availableActions,
   creatureMeta: Object.freeze({

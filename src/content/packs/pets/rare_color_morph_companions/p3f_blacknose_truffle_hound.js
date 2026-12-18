@@ -26,6 +26,46 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: 0.14,
+  moodTint: Object.freeze([0.42, 0.28, 0.18]),
+});
+
+
+function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  const origin = pivot.map((v, i) => v - lo[i]);
+  rigHandle.bone(name, parent, pivot, dims, origin, (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 }
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.04, -0.01, 0.07], max: [-0.03, 0.01, 0.1] }, center: [-0.035, 0, 0.085], facing: [-1, 0, 0], voxelSize: 0.01, pupilShape: 'Round', irisHex: '#3b2418', eyelidHex: '#6b4428', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.04, -0.01, 0.07], max: [0.05, 0.01, 0.1] }, center: [0.045, 0, 0.085], facing: [1, 0, 0], voxelSize: 0.01, pupilShape: 'Round', irisHex: '#3b2418', eyelidHex: '#6b4428', nocturnal: true },
+]);
+
 const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'guard',
@@ -40,6 +80,11 @@ const MOTION_PROFILE = Object.freeze({
   windup: 0.24,
   strike: 0.14,
   recovery: 0.42,
+  anatomicalPreset: 'canid',
+  attackStyle: 'canid_lunge_bite',
+  intelligenceTier: 'High',
+  emergentActions: Object.freeze(['doze', 'sleep', 'play_bounce', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 function makePalette() {
@@ -109,13 +154,13 @@ function makeLimits() {
     tail_1: jointLimits('tail_1', false, { rx: [-0.60, 0.65], ry: [-0.74, 0.74], rz: [-0.36, 0.36] }),
     tail_2: jointLimits('tail_2', false, { rx: [-0.60, 0.65], ry: [-0.74, 0.74], rz: [-0.36, 0.36] }),
     leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.85, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
-    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.35, 0.92], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.92], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
     leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.85, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
-    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.35, 0.92], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.92], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
     leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.85, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
-    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.85, 0.45], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.85, 0], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
     leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.85, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
-    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.85, 0.45], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.85, 0], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
   };
 }
 
@@ -261,7 +306,10 @@ export function buildVisual(ctx = {}) {
       oral: mouth.meta,
       limits,
       motionFit,
-      motionProfile: MOTION_PROFILE,
+      eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
       availableActions: AVAILABLE_ACTIONS,
       solve: applyTruffleHoundMotion,
     },
@@ -337,14 +385,34 @@ export function buildVisual(ctx = {}) {
 
   // 4. Head (curly plush forehead, dark warm eyes, signature big glossy wet black nose!)
   const headPlug = loftSocketPlug(profile, 30, -1, 0.22, 2);
-  part('head', 'neck', [0, 40, 30], [-10, 31, headPlug.from - 2], [10, 49, 48], ({ point, rod, loft }) => {
+  sculptHeadWithMat(r, 'head', 'neck', [0, 40, 30], [-10, 31, headPlug.from - 2], [10, 49, 48], ({ point, clear, rod, loft }) => {
     // Cheek housing rod before headPlug & loft so jaw hinge stays sealed
     rod([[-5.2, 37.5, 33.0, 3.8], [5.2, 37.5, 33.0, 3.8]], pal.chestnutCurl);
     headPlug.draw(loft, pal.chestnutCurl);
     loft(profile, 30, 44, shadeUpperHead);
     for (const s of [-1, 1]) {
-      // Warm dark eyes peeking out from under fluffy cream-curl eyebrows
-      box(point, s * 4, 40, 37, s * 5, 41, 39, pal.darkEye);
+      // Option B micro-recessed warm dark hound eyes under cream-curl eyebrows
+      for (let ey = 39; ey <= 42; ey++) {
+        for (let ez = 37; ez <= 40; ez++) {
+          clear(s * 6, ey, ez);
+          clear(s * 5, ey, ez);
+          point(s * 3, ey, ez, 0x140d0a);
+        }
+      }
+      for (let ez = 37; ez <= 40; ez++) {
+        point(s * 5, 41, ez, 0x6b4428, 'eyelid_skin');
+        point(s * 5, 42, ez, 0x6b4428, 'eyelid_skin');
+        point(s * 4, 41, ez, 0x6b4428, 'eyelid_skin');
+        point(s * 4, 42, ez, 0x6b4428, 'eyelid_skin');
+      }
+      for (let ey = 39; ey <= 40; ey++) {
+        for (let ez = 37; ez <= 39; ez++) {
+          const isGlint = ey === 40 && ez === 39;
+          const isIris = ey === 39 && ez === 38;
+          const col = isGlint ? 0xfaf7f2 : isIris ? 0x4a2e1e : 0x221612;
+          point(s * 4, ey, ez, col, 'eye_cornea');
+        }
+      }
       rod([[s * 3.0, 43.0, 37.2, 1.8], [s * 5.2, 42.4, 38.0, 1.5]], pal.creamCurl);
     }
     // Signature prominent glossy wet black truffle-sniffer nose embedded solidly into muzzle tip
@@ -421,6 +489,8 @@ export function createInstance(ctx = {}) {
 export function build(ctx = {}) {
   return buildVisual(ctx);
 }
+
+export const MOTION_FIT = Object.freeze(makeMotionFit());
 
 export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,

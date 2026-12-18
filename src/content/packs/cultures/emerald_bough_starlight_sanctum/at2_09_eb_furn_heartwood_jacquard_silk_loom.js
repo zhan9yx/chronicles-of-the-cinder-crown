@@ -333,8 +333,10 @@ export const atomicSpec = Object.freeze({
         'tailor_shears',
         'silk_spool',
         'measuring_tape',
+        'shears',
+        'tool',
       ]),
-      clearanceM: Object.freeze([0.24, 0.34, 0.42]),
+      clearanceM: Object.freeze([0.3, 0.34, 0.42]),
     }),
     Object.freeze({
       id: 'control_foot_treadles',

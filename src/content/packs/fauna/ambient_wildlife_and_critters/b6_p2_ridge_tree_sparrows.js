@@ -40,6 +40,62 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+function createEyeSculptor(r) {
+  let eyeG = null;
+  let eyeLo = null;
+  const origBone = r.bone.bind(r);
+  const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
+    if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
+    return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+      const prevG = eyeG;
+      const prevLo = eyeLo;
+      if (name === 'head') {
+        eyeG = g;
+        eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
+      }
+      fn(g);
+      eyeG = prevG;
+      eyeLo = prevLo;
+    });
+  };
+  const part = sculptor({ bone });
+  const eyeSet = (x, y, z, color, mat) => {
+    if (!eyeG || !eyeLo) return;
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    const lx = xi - eyeLo[0];
+    const ly = yi - eyeLo[1];
+    const lz = zi - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      const c = typeof color === 'function' ? color(xi, yi, zi) : color;
+      if (c != null) eyeG.set(lx, ly, lz, c, mat);
+    }
+  };
+  const eyeBox = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+    const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+    for (let z = za; z <= zb; z++) {
+      for (let y = ya; y <= yb; y++) {
+        for (let x = xa; x <= xb; x++) {
+          const c = typeof colorOrFn === 'function' ? colorOrFn(x, y, z) : colorOrFn;
+          if (c != null) eyeSet(x, y, z, c, mat);
+        }
+      }
+    }
+  };
+  return { part, eyeSet, eyeBox };
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+});
+export const eyeProfile = EYE_PROFILE;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'graze',
@@ -52,6 +108,13 @@ export const MOTION_PROFILE = Object.freeze({
   jawOpen: 0.32,
   tailLag: 0.34,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: 'Low',
+  attackStyle: 'beak_peck_spur',
+  emergentActions: Object.freeze(['preen', 'dust_bathe', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'folded',
 });
 
 const SPARROW_JOINT_LIMITS = Object.freeze({
@@ -71,7 +134,7 @@ const SPARROW_JOINT_LIMITS = Object.freeze({
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -276,7 +339,7 @@ function buildSparrowRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(kernel);
+  const { part, eyeBox } = createEyeSculptor(kernel);
 
   // 1. TORSO (plump streaked warm-brown back & pale buff breast)
   part('torso', 'root', [0, 17, 0], [-10, 9, -16], [10, 27, 11], (draw) => {
@@ -320,10 +383,13 @@ function buildSparrowRig(id = ASSET_ID, ctx = {}) {
       }
     }
 
-    // Crisp glossy dark bead eyes with starlight glint
+    // Crisp glossy dark bead eyes (`eye_cornea`) with chestnut/lore orbital lids (`eyelid_skin`)
     for (const s of [-1, 1]) {
-      draw.rod([[s * 3.8, 27, 15, 1.1], [s * 4.4, 27, 15, 0.9]], PAL.eyePupil);
-      draw.point(s * 5, 27, 16, PAL.eyeGlint);
+      eyeBox(s * 4, 28, 14, s * 5, 29, 17, PAL.chestnutDeep, 'eyelid_skin');
+      eyeBox(s * 4, 25, 14, s * 5, 25, 17, PAL.jetBlack, 'eyelid_skin');
+      eyeBox(s * 4, 26, 15, s * 5, 27, 16, (x, y, z) => (
+        Math.abs(x) === 5 && y === 27 && z === 16 ? PAL.eyeGlint : PAL.eyePupil
+      ), 'eye_cornea');
     }
   });
 
@@ -631,6 +697,40 @@ const SPARROW_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
   },
 });
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.035, -0.007, 0.021]),
+      max: Object.freeze([-0.021, 0.028, 0.049]),
+    }),
+    center: Object.freeze([-0.028, 0.007, 0.035]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.007,
+    pupilShape: 'Round',
+    irisHex: 0x1a1412,
+    eyelidHex: 0x5c3624,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.028, -0.007, 0.021]),
+      max: Object.freeze([0.042, 0.028, 0.049]),
+    }),
+    center: Object.freeze([0.035, 0.007, 0.035]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.007,
+    pupilShape: 'Round',
+    irisHex: 0x1a1412,
+    eyelidHex: 0x5c3624,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
   itemId: ITEM_ID,
@@ -672,6 +772,7 @@ export const ASSET_ENTRY = Object.freeze({
   buildVisual,
   createInstance,
   build,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

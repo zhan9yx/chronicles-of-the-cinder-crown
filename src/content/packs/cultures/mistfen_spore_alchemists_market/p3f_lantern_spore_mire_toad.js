@@ -53,6 +53,42 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.3, nightGlow: 0.15, moodTint: 'natural_amber' });
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.2, 0.156, 0.08]),
+      max: Object.freeze([-0.16, 0.296, 0.2]),
+    }),
+    center: Object.freeze([-0.18, 0.216, 0.14]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.02,
+    pupilShape: 'Round',
+    irisHex: 0xe8a828,
+    eyelidHex: 0x253220,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.18, 0.156, 0.08]),
+      max: Object.freeze([0.22, 0.296, 0.2]),
+    }),
+    center: Object.freeze([0.2, 0.216, 0.14]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.02,
+    pupilShape: 'Round',
+    irisHex: 0xe8a828,
+    eyelidHex: 0x253220,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'graze',
@@ -69,6 +105,12 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.28,
   strike: 0.16,
   recovery: 0.32,
+  intelligenceTier: 'Low',
+  attackStyle: 'tongue_snap',
+  emergentActions: Object.freeze(['throat_sac_croak', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'plantigrade',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
 });
 
 const UP_VEC = Object.freeze([0, 1, 0]);
@@ -81,28 +123,28 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'FL',
       chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'leg_FL_foot']),
-      at: Object.freeze([0, -2.5 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      at: Object.freeze([0, -3.5 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'FR',
       chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'leg_FR_foot']),
-      at: Object.freeze([0, -2.5 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      at: Object.freeze([0, -3.5 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'BL',
       chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'leg_BL_foot']),
-      at: Object.freeze([0, -2.5 * VOXEL_SIZE, 3.0 * VOXEL_SIZE]),
+      at: Object.freeze([0, -3.5 * VOXEL_SIZE, 3.0 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'BR',
       chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'leg_BR_foot']),
-      at: Object.freeze([0, -2.5 * VOXEL_SIZE, 3.0 * VOXEL_SIZE]),
+      at: Object.freeze([0, -3.5 * VOXEL_SIZE, 3.0 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -142,14 +184,14 @@ const TOAD_JOINT_LIMITS = Object.freeze({
   tail_2: jointLimits('tail', true, { rx: [-0.44, 0.46], ry: [-0.52, 0.52], rz: [-0.24, 0.24] }),
   leg_FL_upper: jointLimits('shoulder', true, { rx: [-0.95, 0.85], ry: [-0.45, 0.45], rz: [-0.45, 0.45] }),
   leg_FR_upper: jointLimits('shoulder', true, { rx: [-0.95, 0.85], ry: [-0.45, 0.45], rz: [-0.45, 0.45] }),
-  leg_FL_lower: jointLimits('elbow', true, { rx: [-0.85, 0.85], ry: [-0.35, 0.35], rz: [-0.35, 0.35] }),
-  leg_FR_lower: jointLimits('elbow', true, { rx: [-0.85, 0.85], ry: [-0.35, 0.35], rz: [-0.35, 0.35] }),
+  leg_FL_lower: jointLimits('elbow', true, { rx: [-0.85, 0], ry: [-0.35, 0.35], rz: [-0.35, 0.35] }),
+  leg_FR_lower: jointLimits('elbow', true, { rx: [-0.85, 0], ry: [-0.35, 0.35], rz: [-0.35, 0.35] }),
   leg_FL_foot: jointLimits('ankle', true, { rx: [-0.55, 0.55], ry: [-0.25, 0.25], rz: [-0.25, 0.25] }),
   leg_FR_foot: jointLimits('ankle', true, { rx: [-0.55, 0.55], ry: [-0.25, 0.25], rz: [-0.25, 0.25] }),
   leg_BL_upper: jointLimits('hip', true, { rx: [-1.05, 0.95], ry: [-0.92, 0.92], rz: [-0.45, 0.45] }),
   leg_BR_upper: jointLimits('hip', true, { rx: [-1.05, 0.95], ry: [-0.92, 0.92], rz: [-0.45, 0.45] }),
-  leg_BL_lower: jointLimits('knee', true, { rx: [-1.05, 0.95], ry: [-0.95, 0.95], rz: [-0.35, 0.35] }),
-  leg_BR_lower: jointLimits('knee', true, { rx: [-1.05, 0.95], ry: [-0.95, 0.95], rz: [-0.35, 0.35] }),
+  leg_BL_lower: jointLimits('knee', true, { rx: [0, 1.05], ry: [-0.95, 0.95], rz: [-0.35, 0.35] }),
+  leg_BR_lower: jointLimits('knee', true, { rx: [0, 1.05], ry: [-0.95, 0.95], rz: [-0.35, 0.35] }),
   leg_BL_foot: jointLimits('ankle', true, { rx: [-0.55, 0.55], ry: [-0.45, 0.45], rz: [-0.25, 0.25] }),
   leg_BR_foot: jointLimits('ankle', true, { rx: [-0.55, 0.55], ry: [-0.45, 0.45], rz: [-0.25, 0.25] }),
 });
@@ -338,6 +380,20 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
   });
 
   const part = sculptor(kernel);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    kernel.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // 1. TORSO: Broad squat-bellied warty moss-green toad body
   part('torso', 'root', [0, 17, 0], [-22, 6, -26], [22, 33, 23], (draw) => {
@@ -368,7 +424,7 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. HEAD: Massive wide toad head, bulging amber horizontal-pupil eye turrets & parotoid horn crests
-  part('head', 'neck_0', [0, 18.2, 21], [-18, 12, 17], [18, 35, 40], (draw) => {
+  partEye('head', 'neck_0', [0, 18.2, 21], [-18, 12, 17], [18, 35, 40], (draw, setMat) => {
     HEAD_PLUG.draw(draw.loft, PAL.mossDark);
     draw.loft(HEAD_PROFILE, 18, 38, shadeToadUpperHead);
     mouth.dentition(draw, true);
@@ -378,11 +434,21 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
       const ex = s * 8;
       fillBox(draw, ex - 2, 25, 25, ex + 2, 31, 29, PAL.mossLight);
       fillBox(draw, ex - 2, 31, 26, ex + 2, 32, 28, PAL.wartDark);
-      // Luminous golden-amber iris with horizontal dark toad pupil & white glint
-      fillBox(draw, ex + s * 2, 27, 26, ex + s * 2, 30, 29, PAL.eyeAmber);
-      fillBox(draw, ex + s * 2, 28, 26, ex + s * 2, 28, 29, PAL.pupilDark);
-      draw.point(ex + s * 2, 30, 28, PAL.eyeGlint);
-      draw.point(ex + s * 2, 29, 27, PAL.eyeBright);
+      // Luminous golden-amber iris with horizontal dark toad pupil & white glint (semantic eyelid + cornea)
+      for (let x = Math.min(ex + s, ex + s * 2); x <= Math.max(ex + s, ex + s * 2); x++) {
+        for (let y = 26; y <= 32; y++) {
+          for (let z = 25; z <= 30; z++) {
+            const isCore = y >= 27 && y <= 30 && z >= 26 && z <= 29;
+            if (isCore) {
+              const col = (y === 30 && z === 28 && x === ex + s * 2) ? PAL.eyeGlint
+                : (y === 28 ? PAL.pupilDark : (y === 29 && z === 27 ? PAL.eyeBright : PAL.eyeAmber));
+              setMat(x, y, z, col, 'eye_cornea');
+            } else if (y >= 31 || y === 26 || z === 25 || z === 30) {
+              setMat(x, y, z, PAL.wartDark, 'eyelid_skin');
+            }
+          }
+        }
+      }
 
       // Parotoid poison-gland horn crests behind eyes
       draw.rod(
@@ -607,7 +673,7 @@ function applyToadHopGait(joints, t, clip) {
       fu.rotation.z = sx * 0.30 * u * amp;
     }
     if (fl) {
-      fl.rotation.x = (-0.48 * arc + 0.30 * u * u) * amp;
+      fl.rotation.x = -0.48 * arc * amp;
       fl.rotation.y = 0;
       fl.rotation.z = 0;
     }
@@ -748,6 +814,8 @@ export const ASSET_ENTRY = Object.freeze({
     speciesId: 'lantern_spore_mire_toad',
     animateStates: AVAILABLE_ACTIONS,
   }),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

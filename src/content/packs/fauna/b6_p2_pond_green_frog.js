@@ -60,6 +60,100 @@ const ORAL_TONGUE = 0xe87b8e;
  * 2. Amphibian Motion Profile, Canid Contact Fit & Action Repertoire
  * ========================================================================== */
 
+function createEyeSculptor(r) {
+  let eyeG = null;
+  let eyeLo = null;
+  const origBone = r.bone.bind(r);
+  const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
+    if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
+    return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+      const prevG = eyeG;
+      const prevLo = eyeLo;
+      if (name === 'head' || name === 'eye_L' || name === 'eye_R') {
+        eyeG = g;
+        eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
+      }
+      fn(g);
+      eyeG = prevG;
+      eyeLo = prevLo;
+    });
+  };
+  const part = sculptor({ bone });
+  const eyeSet = (x, y, z, color, mat) => {
+    if (!eyeG || !eyeLo) return;
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    const lx = xi - eyeLo[0];
+    const ly = yi - eyeLo[1];
+    const lz = zi - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      const c = typeof color === 'function' ? color(xi, yi, zi) : color;
+      if (c != null) {
+        eyeG.clear(lx, ly, lz);
+        eyeG.set(lx, ly, lz, 0x161414, 1);
+        eyeG.set(lx, ly, lz, c, mat);
+      }
+    }
+  };
+  const eyeBox = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+    const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+    for (let z = za; z <= zb; z++) {
+      for (let y = ya; y <= yb; y++) {
+        for (let x = xa; x <= xb; x++) {
+          const c = typeof colorOrFn === 'function' ? colorOrFn(x, y, z) : colorOrFn;
+          if (c != null) eyeSet(x, y, z, c, mat);
+        }
+      }
+    }
+  };
+  return { part, eyeSet, eyeBox };
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.06, 0.036, 0.006]),
+      max: Object.freeze([-0.018, 0.078, 0.048]),
+    }),
+    center: Object.freeze([-0.045, 0.057, 0.039]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.006,
+    pupilShape: 'Round',
+    irisHex: 0xeab308,
+    eyelidHex: 0x3b9c4a,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.024, 0.036, 0.006]),
+      max: Object.freeze([0.066, 0.078, 0.048]),
+    }),
+    center: Object.freeze([0.051, 0.057, 0.039]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.006,
+    pupilShape: 'Round',
+    irisHex: 0xeab308,
+    eyelidHex: 0x3b9c4a,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'perch',
@@ -75,6 +169,13 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.28,
   strike: 0.16,
   recovery: 0.34,
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'canid',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Low',
+  attackStyle: 'tongue_snap',
+  emergentActions: Object.freeze(['throat_sac_croak', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -250,6 +351,12 @@ export function build(ctx = {}) {
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     oral: mouth.meta,
+    limits: {
+      leg_FL_lower: { rx: [0, 1.35], ry: [-0.15, 0.15], rz: [-0.15, 0.15] },
+      leg_FR_lower: { rx: [0, 1.35], ry: [-0.15, 0.15], rz: [-0.15, 0.15] },
+      leg_BL_lower: { rx: [0, 1.45], ry: [-0.15, 0.15], rz: [-0.15, 0.15] },
+      leg_BR_lower: { rx: [0, 1.45], ry: [-0.15, 0.15], rz: [-0.15, 0.15] },
+    },
     solve(n, t, clip) {
       // Vocal sac inflation pulse on croak (roar/special) and steady throat pulse on idle
       if (n.name === 'vocal_sac') {
@@ -261,7 +368,7 @@ export function build(ctx = {}) {
     },
   });
 
-  const add = sculptor(builder);
+  const { part: add, eyeSet, eyeBox } = createEyeSculptor(builder);
 
   // 1. Torso: Streamlined Emerald Frog Back & Cream Belly
   add('torso', 'root', [0, 18, 2], [-16, 7, -14], [16, 30, 18], ({ loft }) => {
@@ -304,7 +411,7 @@ export function build(ctx = {}) {
                     : dy > 1
                       ? SKIN_BRIGHT(ex + dx, ey + dy, ez + dz)
                       : SKIN_EMERALD(ex + dx, ey + dy, ez + dz);
-              point(ex + dx, ey + dy, ez + dz, col);
+              eyeSet(ex + dx, ey + dy, ez + dz, col, (isGlint || isPupil || isIris) ? 'eye_cornea' : 'eyelid_skin');
             }
           }
         }
@@ -314,7 +421,8 @@ export function build(ctx = {}) {
 
   // 4. Jaw: Wide Articulated Frog Lower Jaw & Tongue Floor
   add('jaw', 'head', [0, 17, 10], [-13, 10, 7], [13, 22, 26], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    rod([[-4.868, 17, 10, 2.75], [4.868, 17, 10, 2.75]], mouth.meta.gum);
     loft(BODY_PROFILE, 10, 25, mouth.lower);
     mouth.dentition({ point }, false);
   });
@@ -592,6 +700,7 @@ export const ASSET_ENTRY = Object.freeze({
   budget: BUDGET,
   iconRecipe: ICON_RECIPE,
   creatureMeta: CREATURE_META,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

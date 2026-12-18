@@ -60,6 +60,48 @@ const ORAL_TONGUE = 0xe27888;
  * 2. Amphibian Motion Profile, Plantigrade Contact Fit & Action Repertoire
  * ========================================================================== */
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: 0.20,
+  moodTint: Object.freeze([0.85, 0.72, 0.18]),
+});
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.04, 0.035, 0.01]),
+      max: Object.freeze([-0.015, 0.06, 0.04]),
+    }),
+    center: Object.freeze([-0.0275, 0.0475, 0.03]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.005,
+    pupilShape: 'Round',
+    irisHex: 0xd8b82e,
+    eyelidHex: 0x467a34,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.02, 0.035, 0.01]),
+      max: Object.freeze([0.045, 0.06, 0.04]),
+    }),
+    center: Object.freeze([0.0325, 0.0475, 0.03]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.005,
+    pupilShape: 'Round',
+    irisHex: 0xd8b82e,
+    eyelidHex: 0x467a34,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+export const intelligenceTier = 'Low';
+export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'forage',
@@ -72,9 +114,16 @@ export const MOTION_PROFILE = Object.freeze({
   breathHz: 1.15,
   breath: 0.018,
   curiosity: 0.24,
-  windup: 0.28,
-  strike: 0.14,
-  recovery: 0.34,
+  anatomicalPreset: 'canid',
+  bendSign: 1,
+  attackStyle: 'tongue_snap',
+  intelligenceTier: 'Low',
+  windup: 0.18,
+  strike: 0.1,
+  recovery: 0.26,
+  eyeProfile,
+  eyeSockets: EYE_SOCKETS,
+  emergentActions,
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -99,17 +148,6 @@ const FRONT_SOLE_Z_M = Number((3 * VOXEL_SIZE).toFixed(5));
 const HIND_SOLE_Z_M = Number((6 * VOXEL_SIZE).toFixed(5));
 const UP_AXIS = Object.freeze([0, 1, 0]);
 const FWD_AXIS = Object.freeze([0, 0, 1]);
-
-export const eyeProfile = Object.freeze({
-  pupilShape: 'Round',
-  nocturnalDilate: true,
-  nightGlow: 0.20,
-  moodTint: Object.freeze([0.85, 0.72, 0.18]),
-});
-
-export const intelligenceTier = 'Low';
-
-export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
@@ -189,10 +227,50 @@ function shadeFrogSkin(x, y, z, v, u) {
  * 4. Sculpt Helpers (Amphibian Limbs & Webbed Frog Feet)
  * ========================================================================== */
 
+
+/* Option B in-place recessed eye socket sculptor (LOD0 + LOD1 resilient) */
+function carveOptionBEyeSocket(draw, cfg) {
+  const { s, ex, ey, ez, irisHex, pupilHex, glintHex, eyelidHex } = cfg;
+  const backHex = 0x161214;
+  const xOuter = s * ex;
+  const xInner = s * Math.max(1, ex - 1);
+  const xBack = s * Math.max(0, ex - 2);
+  // 1. Clear outer eye recess 1 voxel inward
+  if (typeof draw.clear === 'function') {
+    for (let dy = 0; dy <= 1; dy += 1) {
+      for (let dz = -1; dz <= 1; dz += 1) {
+        draw.clear(xOuter, ey + dy, ez + dz);
+      }
+    }
+  }
+  // 2. Solid dark socket backing behind cornea
+  for (let dy = -1; dy <= 2; dy += 1) {
+    for (let dz = -1; dz <= 1; dz += 1) {
+      draw.point(xBack, ey + dy, ez + dz, backHex);
+    }
+  }
+  // 3. Layered eye_cornea (ID 30) 2x2x3 block for crisp LOD0 & LOD1 survival
+  for (let dy = 0; dy <= 1; dy += 1) {
+    for (let dz = -1; dz <= 1; dz += 1) {
+      const col = (dy === 1 && dz === 1) ? glintHex : (dy === 0 && dz === 0) ? pupilHex : irisHex;
+      draw.point(xInner, ey + dy, ez + dz, col, 'eye_cornea');
+      draw.point(xOuter, ey + dy, ez + dz, col, 'eye_cornea');
+    }
+  }
+  // 4. Sculpted brow overhang + lower shutter rim (eyelid_skin ID 31, 2x2+ for LOD1 survival)
+  for (let dz = -1; dz <= 1; dz += 1) {
+    draw.point(xOuter, ey + 2, ez + dz, eyelidHex, 'eyelid_skin');
+    draw.point(xInner, ey + 2, ez + dz, eyelidHex, 'eyelid_skin');
+    draw.point(xOuter, ey - 1, ez + dz, eyelidHex, 'eyelid_skin');
+    draw.point(xInner, ey - 1, ez + dz, eyelidHex, 'eyelid_skin');
+  }
+}
+
 function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
   const dims = lo.map((n, i) => hi[i] - n + 1);
   model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
     const [a, b, c] = lo;
+    const clear = (x, y, z) => g.clear(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c);
     const point = (x, y, z, color, matKey) => (
       matKey === undefined ? g.set(x - a, y - b, z - c, color) : g.set(x - a, y - b, z - c, color, matKey)
     );
@@ -212,7 +290,7 @@ function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
         }
       }
     }
-    draw({ point, rod, loft, grid: g });
+    draw({ point, clear, rod, loft, grid: g });
   });
 }
 
@@ -384,7 +462,8 @@ export function build(ctx = {}) {
 
   // 3. Jaw: Wide Articulated Lower Frog Mouth & Snap Tongue
   add('jaw', 'head', [0, 9, 13], [-10, 5, 11], [10, 12, 24], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    rod([[-3.446, 9.6, 13, 2.5], [3.446, 9.6, 13, 2.5]], mouth.meta.gum);
     loft(BODY_PROFILE, 13, 23, mouth.lower);
     mouth.dentition({ point }, false);
   });

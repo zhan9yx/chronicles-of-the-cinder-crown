@@ -46,7 +46,55 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.032, 0, 0.024]),
+      max: Object.freeze([-0.008, 0.04, 0.064]),
+    }),
+    center: Object.freeze([-0.024, 0.016, 0.044]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.008,
+    pupilShape: 'Round',
+    irisHex: 0xe6a629,
+    eyelidHex: 0x4b5c38,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.016, 0, 0.024]),
+      max: Object.freeze([0.04, 0.04, 0.064]),
+    }),
+    center: Object.freeze([0.032, 0.016, 0.044]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.008,
+    pupilShape: 'Round',
+    irisHex: 0xe6a629,
+    eyelidHex: 0x4b5c38,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: 'Low',
+  attackStyle: 'nimble_stab',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  anatomicalPreset: 'canid',
+  bendSign: 1,
   archetype: 'quadruped',
   idle: 'graze',
   strideHz: 1.25,
@@ -126,14 +174,14 @@ const TERRAPIN_JOINT_LIMITS = Object.freeze({
   tail_1: jointLimits('tail', true, { rx: [-0.25, 0.28], ry: [-0.52, 0.52], rz: [-0.24, 0.24] }),
   leg_FL_upper: jointLimits('shoulder', true, { rx: [-0.58, 0.58], ry: [-0.42, 0.42], rz: [-0.26, 0.26] }),
   leg_FR_upper: jointLimits('shoulder', true, { rx: [-0.58, 0.58], ry: [-0.42, 0.42], rz: [-0.26, 0.26] }),
-  leg_FL_lower: jointLimits('elbow', true, { rx: [-0.46, 0.58], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
-  leg_FR_lower: jointLimits('elbow', true, { rx: [-0.46, 0.58], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_FL_lower: jointLimits('elbow', true, { rx: [0, 0.58], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_FR_lower: jointLimits('elbow', true, { rx: [0, 0.58], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
   leg_FL_foot: jointLimits('ankle', true, { rx: [-0.36, 0.36], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   leg_FR_foot: jointLimits('ankle', true, { rx: [-0.36, 0.36], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   leg_BL_upper: jointLimits('hip', true, { rx: [-0.58, 0.58], ry: [-0.42, 0.42], rz: [-0.26, 0.26] }),
   leg_BR_upper: jointLimits('hip', true, { rx: [-0.58, 0.58], ry: [-0.42, 0.42], rz: [-0.26, 0.26] }),
-  leg_BL_lower: jointLimits('knee', true, { rx: [-0.46, 0.58], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
-  leg_BR_lower: jointLimits('knee', true, { rx: [-0.46, 0.58], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_BL_lower: jointLimits('knee', true, { rx: [0, 0.58], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_BR_lower: jointLimits('knee', true, { rx: [0, 0.58], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
   leg_BL_foot: jointLimits('ankle', true, { rx: [-0.36, 0.36], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   leg_BR_foot: jointLimits('ankle', true, { rx: [-0.36, 0.36], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
 });
@@ -284,7 +332,38 @@ export function buildMistfenMossbackTerrapinRig(id = ASSET_ID, ctx = {}) {
     },
   });
 
-  const part = sculptor(kernel);
+
+function sculptorWithEyeMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, draw) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      draw({ point, clear, rod, loft });
+    });
+  };
+}
+
+  const part = sculptorWithEyeMat(kernel);
 
   // 1. TORSO: Streamlined faceted dark-jade/slate carapace, fen moss tufts & warm ochre plastron
   part('torso', 'root', [0, 11, 0], [-18, 4, -22], [18, 25, 22], (draw) => {
@@ -325,12 +404,37 @@ export function buildMistfenMossbackTerrapinRig(id = ASSET_ID, ctx = {}) {
     draw.loft(HEAD_PROFILE, 27, 37, mouth.upper);
     mouth.dentition(draw, true);
 
-    // Amber eyes with dark vertical-centered pupil
+    // Option B in-place eye socket: clear old pocket & carve 1-voxel dark backing
+    for (const _es of [-1, 1]) {
+      for (let _ox = 0; _ox <= 1; _ox++) {
+        for (let _oy = 0; _oy <= 1; _oy++) {
+          for (let _oz = 0; _oz <= 1; _oz++) {
+            if (typeof draw.clear === 'function') draw.clear(_es * (3 + _ox), 13 + _oy, 31 + _oz);
+          }
+        }
+      }
+      for (let _oy = 0; _oy <= 1; _oy++) {
+        for (let _oz = -1; _oz <= 1; _oz++) {
+          draw.point(_es * (3 - 1), 13 + _oy, 31 + _oz, 0x0e0f12, 1);
+        }
+      }
+    }
+    // Amber eyes ('eye_cornea') & olive orbital lid ('eyelid_skin')
     for (const s of [-1, 1]) {
-      const ex = s * 3;
-      fillBox(draw, ex, 13, 31, ex + s, 14, 33, (x, y, z) => (
-        z === 32 && y === 13 ? PAL.eyePupil : PAL.eyeAmber
-      ));
+      for (let z = 30; z <= 34; z++) {
+        for (let dx = 2; dx <= 4; dx++) {
+          draw.point(s * dx, 15, z, PAL.skinOlive, 'eyelid_skin');
+          draw.point(s * dx, 16, z, PAL.skinOlive, 'eyelid_skin');
+          draw.point(s * dx, 12, z, PAL.skinOlive, 'eyelid_skin');
+        }
+      }
+      for (let z = 31; z <= 33; z++) {
+        for (let y = 13; y <= 14; y++) {
+          for (let dx = 3; dx <= 4; dx++) {
+            draw.point(s * dx, y, z, z === 32 && y === 13 ? PAL.eyePupil : PAL.eyeAmber, 'eye_cornea');
+          }
+        }
+      }
     }
   });
 
@@ -496,6 +600,8 @@ export const ASSET_ENTRY = Object.freeze({
   }),
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   polymorphicInstance: TERRAPIN_ARCHETYPE_INSTANCE,
   buildVisual,

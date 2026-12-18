@@ -22,8 +22,57 @@ import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 const ASSET_ID = 'cfam_horse_saddle_domestic';
 const VOXEL_SIZE_M = 0.020;
 
-const MOTION_PROFILE = Object.freeze({
+export const eyeProfile = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: false,
+  nightGlow: 0.14,
+  moodTint: Object.freeze([0.30, 0.20, 0.12]),
+});
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.16, 0.02, 0.12]),
+      max: Object.freeze([-0.08, 0.14, 0.24]),
+    }),
+    center: Object.freeze([-0.12, 0.06, 0.18]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.02,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x3b2214,
+    eyelidHex: 0x4c2818,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.1, 0.02, 0.12]),
+      max: Object.freeze([0.18, 0.14, 0.24]),
+    }),
+    center: Object.freeze([0.14, 0.06, 0.18]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.02,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x3b2214,
+    eyelidHex: 0x4c2818,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+export const intelligenceTier = 'Low';
+export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+
+export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'ungulate',
+  bendSign: -1,
+  attackStyle: 'hoof_kick',
+  intelligenceTier,
+  eyeProfile,
+  eyeSockets: EYE_SOCKETS,
+  emergentActions,
   idle: 'graze',
   strideHz: 1.46,
   sway: 0.045,
@@ -38,15 +87,6 @@ const MOTION_PROFILE = Object.freeze({
   strike: 0.19,
   recovery: 0.52,
 });
-
-export const eyeProfile = Object.freeze({
-  pupilShape: 'HorizontalRect',
-  nocturnalDilate: false,
-  nightGlow: 0.14,
-  moodTint: Object.freeze([0.30, 0.20, 0.12]),
-});
-export const intelligenceTier = 'Low';
-export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
 
 const HORSE_FIT_FRAME = Object.freeze({
   up: Object.freeze([0, 1, 0]),
@@ -103,6 +143,7 @@ function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
       else g.set(x - a, y - b, z - c, color);
     };
     const point = (x, y, z, color, matKey) => setMat(x, y, z, color, matKey);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
     const rod = (pts, colorOrFn, matKey) => {
       const col = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
       for (let i = 0; i < pts.length - 1; i++) {
@@ -158,7 +199,7 @@ function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
         }
       }
     };
-    drawFn({ point, rod, loft });
+    drawFn({ point, rod, loft , clear });
   });
 }
 
@@ -634,7 +675,7 @@ export function buildDomesticHorseVisual(ctx = {}) {
     [0, Math.round(sections(41)[0]), 41],
     [-13, 72, Math.min(36, headPlug.from)],
     [13, 96, 66],
-    ({ loft, rod, point }) => {
+    ({ loft, rod, point, clear }) => {
       headPlug.draw(loft, coatMahogany);
       rod([[0, 83, 41, 7.5], [0, 82, 38, 6.6]], coatMahogany);
       // Rounded equine masseter cheek jowls enveloping rear jaw condyle through full jaw gape
@@ -672,12 +713,29 @@ export function buildDomesticHorseVisual(ctx = {}) {
       }
 
       for (const s of [-1, 1]) {
-        // Equine supraorbital brow arch and large expressive dark lateral eyes
-        rod([[s * 6, 88, 48, 1.9], [s * 6, 87, 51, 1.7]], coatMahogany, 'eyelid_skin');
-        point(s * 7, 86, 49, eyeLiquidBrown, 'eye_cornea');
-        point(s * 7, 86, 50, eyePupilDark, 'eye_cornea');
-        point(s * 7, 87, 49, eyeCatchlight, 'eye_cornea');
-        point(s * 7, 85, 50, eyeLiquidBrown, 'eye_cornea');
+        // Option B recessed equine eye socket: clear outer recess, dark backing, 2x3x2 cornea, 2-vox brow overhang & lower shutter
+        for (let dy = 85; dy <= 87; dy += 1) {
+          for (let dz = 49; dz <= 50; dz += 1) {
+            clear(s * 7, dy, dz);
+          }
+        }
+        for (let dy = 84; dy <= 88; dy += 1) {
+          for (let dz = 48; dz <= 51; dz += 1) {
+            point(s * 5, dy, dz, 0x141012);
+          }
+        }
+        for (let dy = 85; dy <= 87; dy += 1) {
+          for (let dz = 49; dz <= 50; dz += 1) {
+            const col = (dy === 87 && dz === 49) ? eyeCatchlight : (dy === 86 && dz === 50) ? eyePupilDark : eyeLiquidBrown;
+            point(s * 6, dy, dz, col, 'eye_cornea');
+            point(s * 7, dy, dz, col, 'eye_cornea');
+          }
+        }
+        rod([[s * 6, 88, 48, 1.9], [s * 7, 88, 51, 1.7]], coatMahogany, 'eyelid_skin');
+        for (let dz = 49; dz <= 50; dz += 1) {
+          point(s * 6, 84, dz, coatMahogany(s * 6, 84, dz), 'eyelid_skin');
+          point(s * 7, 84, dz, coatMahogany(s * 7, 84, dz), 'eyelid_skin');
+        }
 
         // Flared comma-shaped equine nostrils strictly at y >= 83 (above lip line y = 82)
         point(s * 3, 84, 64, muzzleVelvet(s * 3, 84, 64));
@@ -697,7 +755,8 @@ export function buildDomesticHorseVisual(ctx = {}) {
     [-10, 72, 40],
     [10, 85, 66],
     ({ loft, rod, point }) => {
-      mouth.condyle({ rod });
+      // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+      rod([[-1.728, 80, 44, 3.5], [1.728, 80, 44, 3.5]], mouth.meta.gum);
       for (const s of [-1, 1]) {
         rod([[s * 4, 80, 44, 3.2], [s * 4, 78, 48, 3.0]], coatBay);
       }
@@ -1030,6 +1089,7 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   eyeProfile,
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier,
   emergentActions,
   creatureMeta: Object.freeze({

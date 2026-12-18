@@ -34,7 +34,56 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: 0.72,
+  nightGlow: 0.55,
+  moodTint: 'predator_gold',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.119, 0.017, 0.051]),
+      max: Object.freeze([-0.051, 0.085, 0.136]),
+    }),
+    center: Object.freeze([-0.0935, 0.051, 0.0935]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.017,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xe8d92e,
+    eyelidHex: 0x4a523c,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.068, 0.017, 0.051]),
+      max: Object.freeze([0.136, 0.085, 0.136]),
+    }),
+    center: Object.freeze([0.1105, 0.051, 0.0935]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.017,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xe8d92e,
+    eyelidHex: 0x4a523c,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: 'Low',
+  attackStyle: 'raptor_talon_dive',
+  emergentActions: Object.freeze(['preen', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'folded',
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   archetype: 'avian_winged',
   idle: 'prowl',
   wingLag: 0.56,
@@ -49,7 +98,7 @@ export const MOTION_PROFILE = Object.freeze({
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -277,7 +326,38 @@ function buildCockatriceRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(kernel);
+
+function sculptorWithEyeMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, draw) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      draw({ point, clear, rod, loft });
+    });
+  };
+}
+
+  const part = sculptorWithEyeMat(kernel);
 
   // 1. PELVIS (feathered-to-scaled transition rump)
   part('pelvis', 'root', [0, 30, -5], [-12, 20, -13], [12, 43, 3], (draw) => {
@@ -330,12 +410,36 @@ function buildCockatriceRig(id = ASSET_ID, ctx = {}) {
       }
     }
 
-    // Glowing petrifying eyes
+    // Option B in-place eye socket: clear old pocket & carve 1-voxel dark backing
+    for (const _es of [-1, 1]) {
+      for (let _ox = 0; _ox <= 1; _ox++) {
+        for (let _oy = 0; _oy <= 1; _oy++) {
+          for (let _oz = 0; _oz <= 1; _oz++) {
+            if (typeof draw.clear === 'function') draw.clear(_es * (5 + _ox), 65 + _oy, 30 + _oz);
+          }
+        }
+      }
+      for (let _oy = 0; _oy <= 1; _oy++) {
+        for (let _oz = -1; _oz <= 1; _oz++) {
+          draw.point(_es * (5 - 1), 65 + _oy, 30 + _oz, 0x0e0f12, 1);
+        }
+      }
+    }
+    // Glowing petrifying eyes ('eye_cornea') framed by orbital rim ('eyelid_skin')
     for (const side of [-1, 1]) {
-      fillBox(draw, side * 5 - 1, 64, 29, side * 5 + 1, 66, 32, (x, y, z) => {
-        if (y === 65 && z >= 30 && z <= 31) return PAL.eyeGlow;
-        return PAL.eyeRim;
-      });
+      for (let z = 29; z <= 33; z++) {
+        for (let y = 64; y <= 67; y++) {
+          for (let ax = 4; ax <= 7; ax++) {
+            const x = side * ax;
+            const isEye = y >= 65 && y <= 66 && z >= 30 && z <= 32 && ax >= 5;
+            if (isEye) {
+              draw.point(x, y, z, PAL.eyeGlow, 'eye_cornea');
+            } else if (ax <= 6) {
+              draw.point(x, y, z, PAL.eyeRim, 'eyelid_skin');
+            }
+          }
+        }
+      }
     }
   });
 
@@ -343,7 +447,8 @@ function buildCockatriceRig(id = ASSET_ID, ctx = {}) {
   part('jaw', 'head', [0, 61, 27], [-7, 52, 25], [7, 63, 42], (draw) => {
     draw.loft(head, 26, 41, mouth.lower);
     mouth.dentition(draw, false);
-    mouth.condyle(draw);
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    draw.rod([[-1.837, 61, 27, 1], [1.837, 61, 27, 1]], mouth.meta.gum);
     // Hanging crimson rooster wattles below throat
     for (const side of [-1, 1]) {
       fillBox(draw, side * 2, 54, 28, side * 2, 58, 31, (x, y) => (y <= 55 ? PAL.crestGlow : PAL.crestBright));
@@ -584,6 +689,8 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   polymorphicInstance: MONSTER_ARCHETYPE_INSTANCE,
   buildVisual,
   createInstance,

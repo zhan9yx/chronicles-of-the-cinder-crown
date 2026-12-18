@@ -31,6 +31,100 @@ export const ITEM_ID = 'c2_fauna_forest_sika_deer';
 export const PACK_ID = 'pack_c2_fauna_natural_wildlife';
 export const VOXEL_SIZE_M = 0.015;
 
+function createEyeSculptor(r) {
+  let eyeG = null;
+  let eyeLo = null;
+  const origBone = r.bone.bind(r);
+  const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
+    if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
+    return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+      const prevG = eyeG;
+      const prevLo = eyeLo;
+      if (name === 'head' || name === 'eye_L' || name === 'eye_R') {
+        eyeG = g;
+        eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
+      }
+      fn(g);
+      eyeG = prevG;
+      eyeLo = prevLo;
+    });
+  };
+  const part = sculptor({ bone });
+  const eyeSet = (x, y, z, color, mat) => {
+    if (!eyeG || !eyeLo) return;
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    const lx = xi - eyeLo[0];
+    const ly = yi - eyeLo[1];
+    const lz = zi - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      const c = typeof color === 'function' ? color(xi, yi, zi) : color;
+      if (c != null) {
+        eyeG.clear(lx, ly, lz);
+        eyeG.set(lx, ly, lz, 0x161414, 1);
+        eyeG.set(lx, ly, lz, c, mat);
+      }
+    }
+  };
+  const eyeBox = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+    const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+    for (let z = za; z <= zb; z++) {
+      for (let y = ya; y <= yb; y++) {
+        for (let x = xa; x <= xb; x++) {
+          const c = typeof colorOrFn === 'function' ? colorOrFn(x, y, z) : colorOrFn;
+          if (c != null) eyeSet(x, y, z, c, mat);
+        }
+      }
+    }
+  };
+  return { part, eyeSet, eyeBox };
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: 0.35,
+  nightGlow: 0.12,
+  moodTint: 'warm_amber',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.09, -0.015, 0.09]),
+      max: Object.freeze([-0.06, 0.075, 0.15]),
+    }),
+    center: Object.freeze([-0.075, 0.03, 0.12]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.015,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x4b2e1a,
+    eyelidHex: 0xa87648,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.075, -0.015, 0.09]),
+      max: Object.freeze([0.105, 0.075, 0.15]),
+    }),
+    center: Object.freeze([0.09, 0.03, 0.12]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.015,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x4b2e1a,
+    eyelidHex: 0xa87648,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
   hearing: 'deer',
@@ -43,6 +137,13 @@ export const motionProfile = Object.freeze({
   curiosity: 0.17,
   tailLag: 0.50,
   crestLag: 0.22,
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'ungulate',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Low',
+  attackStyle: 'antler_gore',
+  emergentActions: Object.freeze(['antler_display', 'ruminate_cud', 'hoof_paw_ground', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
 });
 
 // Core actions validated by CreatureActions.actionNames; `alert` is appended
@@ -517,7 +618,7 @@ export function buildVisual(ctx = {}) {
       jaw: { rx: [0, 0.14] },
     },
   });
-  const part = sculptor(model);
+  const { part, eyeBox } = createEyeSculptor(model);
 
   // 1. Pelvis / Hindquarters with white heart-shaped rump mirror
   part('pelvis', 'root', [0, 47, -13], [-13, 36, -31], [13, 61, 4], (draw) => {
@@ -590,11 +691,11 @@ export function buildVisual(ctx = {}) {
     draw.rod([[-6.2, 76.2, 37.5, 3.9], [6.2, 76.2, 37.5, 3.9]], PALETTE.coatBase);
 
     for (const s of [-1, 1]) {
-      draw.point(s * 6, 80, 44, PALETTE.eyeDark);
-      draw.point(s * 6, 80, 45, PALETTE.eyeDark);
-      draw.point(s * 6, 81, 44, PALETTE.eyeHighlight);
-      draw.point(s * 6, 81, 45, PALETTE.eyeRim);
-      draw.point(s * 6, 79, 44, PALETTE.eyeRim);
+      eyeBox(s * 5, 82, 43, s * 6, 83, 46, PALETTE.eyeRim, 'eyelid_skin');
+      eyeBox(s * 5, 78, 43, s * 6, 79, 46, PALETTE.eyeRim, 'eyelid_skin');
+      eyeBox(s * 5, 80, 44, s * 6, 81, 45, (x, y, z) => (
+        y === 81 && z === 44 ? PALETTE.eyeHighlight : PALETTE.eyeDark
+      ), 'eye_cornea');
     }
 
     sculptStagAntlers(draw, -1);
@@ -786,6 +887,7 @@ export const ASSET_ENTRY = Object.freeze({
   pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
   bounds: DEFAULT_BOUNDS,
   colliders: Object.freeze([DEFAULT_COLLIDER]),
+  eyeSockets: EYE_SOCKETS,
   motionProfile,
   motionFit,
   availableActions,

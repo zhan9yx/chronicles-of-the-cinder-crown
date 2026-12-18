@@ -21,7 +21,43 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: "GlowingCore",
+  nocturnalDilate: 0.1,
+  nightGlow: 0.85,
+  moodTint: "arcane_ember",
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'C',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.072, 0.072, 0.216]),
+      max: Object.freeze([0.096, 0.288, 0.264]),
+    }),
+    center: Object.freeze([0.012, 0.18, 0.24]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.024,
+    pupilShape: 'GlowingCore',
+    irisHex: 0xffaa2b,
+    eyelidHex: 0x6e5226,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+export const eyeProfile = EYE_PROFILE;
+
 const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: "Instinct",
+  attackStyle: "club_overhead",
+  emergentActions: Object.freeze(["doze", "flee_panic"]),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
+
   archetype: 'biped',
   idle: 'guard',
   strideHz: 1.40,
@@ -179,9 +215,9 @@ function makeLimits() {
     arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.45, 0.95], ry: [-0.58, 0.58], rz: [-0.65, 0.55] }),
     arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.35, 0.28], ry: [-0.34, 0.34], rz: [-0.24, 0.24] }),
     leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.82, 0.72], ry: [-0.22, 0.22], rz: [-0.20, 0.20] }),
-    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.16, 0.96], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.96], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
     leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.82, 0.72], ry: [-0.22, 0.22], rz: [-0.20, 0.20] }),
-    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.16, 0.96], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 0.96], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   };
 }
 
@@ -381,6 +417,58 @@ export function buildVisual(ctx = {}) {
       availableActions: AVAILABLE_ACTIONS,
     },
   );
+  const _origBone = r.bone.bind(r);
+  r.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (boneName !== 'head' || typeof drawFn !== 'function') {
+      return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+    }
+    return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+      drawFn(g);
+      const lx0 = pivot[0] - origin[0];
+      const ly0 = pivot[1] - origin[1];
+      const lz0 = pivot[2] - origin[2];
+      const stampSem = (wx, wy, wz, col, mat) => {
+        const gx = Math.round(wx - lx0);
+        const gy = Math.round(wy - ly0);
+        const gz = Math.round(wz - lz0);
+        if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+          g.set(gx, gy, gz, col, mat);
+        }
+      };
+      const clearSem = (wx, wy, wz) => {
+        const gx = Math.round(wx - lx0);
+        const gy = Math.round(wy - ly0);
+        const gz = Math.round(wz - lz0);
+        if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+          g.clear(gx, gy, gz);
+        }
+      };
+      // Option B recessed optic cavity + solid dark backing
+      for (let _ox = -1; _ox <= 1; _ox++) {
+        for (let _oy = -1; _oy <= 1; _oy++) {
+          for (let _oz = 0; _oz <= 1; _oz++) clearSem(_ox, 69 + _oy, 10 + _oz);
+          stampSem(_ox, 69 + _oy, 9, 0x111014, 1);
+        }
+      }
+        for (let ox = -1; ox <= 1; ox++) {
+          for (let oy = -1; oy <= 1; oy++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              const isCore = ox === 0 && oy === 0 && oz === 1;
+              stampSem(ox, 69 + oy, 10 + oz, isCore ? 0xffe89e : 0xffaa2b, 'eye_cornea');
+            }
+          }
+        }
+        for (let ox = -3; ox <= 3; ox++) {
+          for (let oz = 0; oz <= 1; oz++) {
+            stampSem(ox, 72, 10 + oz, 0x6e5226, 'eyelid_skin');
+            stampSem(ox, 73, 10 + oz, 0x6e5226, 'eyelid_skin');
+            stampSem(ox, 66, 10 + oz, 0x6e5226, 'eyelid_skin');
+            stampSem(ox, 65, 10 + oz, 0x6e5226, 'eyelid_skin');
+          }
+        }
+    });
+  };
+
 
   const part = createMaterialPart(r, 'metallic_forged');
 
@@ -627,7 +715,13 @@ export function build(ctx = {}) {
   return buildVisual(ctx);
 }
 
+export const MOTION_FIT = Object.freeze(makeMotionFit());
+export const motionFit = MOTION_FIT;
+
 export const ASSET_ENTRY = Object.freeze({
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  motionFit: MOTION_FIT,
   id: ASSET_ID,
   packId: PACK_ID,
   name: '遗迹发条勘测构装体',

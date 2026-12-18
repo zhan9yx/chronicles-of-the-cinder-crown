@@ -94,6 +94,100 @@ function shadeLegCoat(x, y, z) {
   return PAL.coatDark;
 }
 
+function createEyeSculptor(r) {
+  let eyeG = null;
+  let eyeLo = null;
+  const origBone = r.bone.bind(r);
+  const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
+    if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
+    return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+      const prevG = eyeG;
+      const prevLo = eyeLo;
+      if (name === 'head' || name === 'eye_L' || name === 'eye_R') {
+        eyeG = g;
+        eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
+      }
+      fn(g);
+      eyeG = prevG;
+      eyeLo = prevLo;
+    });
+  };
+  const part = sculptor({ bone });
+  const eyeSet = (x, y, z, color, mat) => {
+    if (!eyeG || !eyeLo) return;
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    const lx = xi - eyeLo[0];
+    const ly = yi - eyeLo[1];
+    const lz = zi - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      const c = typeof color === 'function' ? color(xi, yi, zi) : color;
+      if (c != null) {
+        eyeG.clear(lx, ly, lz);
+        eyeG.set(lx, ly, lz, 0x161414, 1);
+        eyeG.set(lx, ly, lz, c, mat);
+      }
+    }
+  };
+  const eyeBox = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+    const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+    for (let z = za; z <= zb; z++) {
+      for (let y = ya; y <= yb; y++) {
+        for (let x = xa; x <= xb; x++) {
+          const c = typeof colorOrFn === 'function' ? colorOrFn(x, y, z) : colorOrFn;
+          if (c != null) eyeSet(x, y, z, c, mat);
+        }
+      }
+    }
+  };
+  return { part, eyeSet, eyeBox };
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: 0.35,
+  nightGlow: 0.12,
+  moodTint: 'warm_amber',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.128, 0.016, 0.112]),
+      max: Object.freeze([-0.096, 0.112, 0.176]),
+    }),
+    center: Object.freeze([-0.112, 0.056, 0.144]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.016,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x6b3e1e,
+    eyelidHex: 0x3b2c22,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.112, 0.016, 0.112]),
+      max: Object.freeze([0.144, 0.112, 0.176]),
+    }),
+    center: Object.freeze([0.128, 0.056, 0.144]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.016,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x6b3e1e,
+    eyelidHex: 0x3b2c22,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const BOAR_MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'forage',
@@ -109,6 +203,13 @@ export const BOAR_MOTION_PROFILE = Object.freeze({
   windup: 0.34,
   strike: 0.14,
   recovery: 0.38,
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'ungulate',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Low',
+  attackStyle: 'tusk_gore',
+  emergentActions: Object.freeze(['snout_root_soil', 'dust_bathe', 'hoof_paw_ground', 'doze', 'sleep', 'flee_panic']),
 });
 
 export const BOAR_AVAILABLE_ACTIONS = Object.freeze([
@@ -186,6 +287,8 @@ export const BOAR_MOTION_FIT = Object.freeze({
     }),
   ]),
 });
+export const MOTION_FIT = BOAR_MOTION_FIT;
+export const motionFit = BOAR_MOTION_FIT;
 
 function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
   const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
@@ -225,7 +328,7 @@ export function buildVisual(ctx = {}) {
     availableActions: ctx.availableActions ?? BOAR_AVAILABLE_ACTIONS,
   });
 
-  const part = sculptor(rigHandle);
+  const { part, eyeBox } = createEyeSculptor(rigHandle);
 
   // 1. AXIAL SPINE CHAIN: pelvis -> torso -> neck_0 + tail_0 (continuous loft + socket plugs)
   const axialSpecs = [
@@ -335,10 +438,13 @@ export function buildVisual(ctx = {}) {
       point(-2, 31, 51, PAL.nostrilDark);
       point(2, 31, 51, PAL.nostrilDark);
 
-      // Fierce deep-set amber boar eyes under bristled brow
+      // Fierce deep-set amber boar eyes (`eye_cornea`) under bristled orbital brow (`eyelid_skin`)
       for (const s of [-1, 1]) {
-        fillEllipsoid(point, s * 7, 36, 36, 1.6, 1.5, 1.6, PAL.eyeRim);
-        point(s * 8, 36, 37, PAL.eyeAmber);
+        eyeBox(s * 7, 38, 35, s * 8, 39, 38, PAL.eyeRim, 'eyelid_skin');
+        eyeBox(s * 7, 34, 35, s * 8, 34, 38, PAL.eyeRim, 'eyelid_skin');
+        eyeBox(s * 7, 35, 36, s * 8, 37, 37, (x, y, z) => (
+          y === 36 && Math.abs(x) === 8 && z === 37 ? PAL.eyeAmber : PAL.eyeRim
+        ), 'eye_cornea');
       }
     }
   );
@@ -351,7 +457,8 @@ export function buildVisual(ctx = {}) {
     [evenLo(-12), evenLo(20), evenLo(28)],
     [12, 40, 50],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
+      // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+      rod([[-4.912, 30, 31, 4], [4.912, 30, 31, 4]], mouth.meta.gum);
       loft(BOAR_SECTIONS, jawHinge[2], 48, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -521,6 +628,7 @@ export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   voxelSizeMeters: VOXEL_SIZE_M,
   tags: Object.freeze(['fauna', 'wildlife', 'boar', 'ungulate', 'forager']),
+  eyeSockets: EYE_SOCKETS,
   motionProfile: BOAR_MOTION_PROFILE,
   availableActions: BOAR_AVAILABLE_ACTIONS,
   createInstance,

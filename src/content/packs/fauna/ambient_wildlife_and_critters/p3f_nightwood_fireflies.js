@@ -26,7 +26,41 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
-const MOTION_PROFILE = Object.freeze({
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Compound', nocturnalDilate: 0.15, nightGlow: 0.35, moodTint: 'amber_chitin' });
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.033, -0.011, 0.0055]),
+      max: Object.freeze([-0.0165, 0.0275, 0.044]),
+    }),
+    center: Object.freeze([-0.02475, 0.00825, 0.02475]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.0055,
+    pupilShape: 'Compound',
+    irisHex: 0x1a1c22,
+    eyelidHex: 0x4d3c28,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.022, -0.011, 0.0055]),
+      max: Object.freeze([0.0385, 0.0275, 0.044]),
+    }),
+    center: Object.freeze([0.03025, 0.00825, 0.02475]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.0055,
+    pupilShape: 'Compound',
+    irisHex: 0x1a1c22,
+    eyelidHex: 0x4d3c28,
+    nocturnal: true,
+  }),
+]);
+
+export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'guard',
   strideHz: 2.6,
@@ -40,6 +74,14 @@ const MOTION_PROFILE = Object.freeze({
   windup: 0.24,
   strike: 0.16,
   recovery: 0.42,
+  intelligenceTier: 'Instinct',
+  attackStyle: 'nimble_stab',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  wingBind: 'spread',
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'plantigrade',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
 });
 
 function makePalette() {
@@ -106,13 +148,13 @@ function makeLimits() {
     wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.40, 0.40], ry: [-0.45, 0.45], rz: [-0.85, 0.85] }),
     wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.35, 0.35], ry: [-0.40, 0.40], rz: [-0.75, 0.75] }),
     leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.65, 0.65], ry: [-0.35, 0.35], rz: [-0.40, 0.40] }),
-    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.65, 0.65], ry: [-0.25, 0.25], rz: [-0.45, 0.45] }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.65], ry: [-0.25, 0.25], rz: [-0.45, 0.45] }),
     leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.65, 0.65], ry: [-0.35, 0.35], rz: [-0.40, 0.40] }),
-    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.65, 0.65], ry: [-0.25, 0.25], rz: [-0.45, 0.45] }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.65], ry: [-0.25, 0.25], rz: [-0.45, 0.45] }),
     leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.65, 0.65], ry: [-0.35, 0.35], rz: [-0.40, 0.40] }),
-    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.65, 0.65], ry: [-0.25, 0.25], rz: [-0.45, 0.45] }),
+    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 0.65], ry: [-0.25, 0.25], rz: [-0.45, 0.45] }),
     leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.65, 0.65], ry: [-0.35, 0.35], rz: [-0.40, 0.40] }),
-    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.65, 0.65], ry: [-0.25, 0.25], rz: [-0.45, 0.45] }),
+    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 0.65], ry: [-0.25, 0.25], rz: [-0.45, 0.45] }),
   };
 }
 
@@ -133,6 +175,8 @@ function makeMotionFit() {
     ],
   };
 }
+
+export const MOTION_FIT = Object.freeze(makeMotionFit());
 
 function applyFireflyMotion(n, t, clip) {
   const a = String(clip || 'idle').toLowerCase();
@@ -247,6 +291,28 @@ export function buildVisual(ctx = {}) {
 
   // sculptor() automatically registers virtual root at [0, 0, 0]
   const part = sculptor({ bone: r.bone });
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    r.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      const clearMat = (x, y, z) => {
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.clear(ix, iy, iz);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat, clearMat));
+    });
 
   // 1. Pelvis (segmented bioluminescent yellow-green lantern abdomen)
   const pelvisPlug = loftSocketPlug(profile, -1, 1, 0.22, 2);
@@ -278,14 +344,24 @@ export function buildVisual(ctx = {}) {
 
   // 4. Head (OralSculpt upper insect mouthparts, glossy compound eyes & sweeping antennae)
   const headPlug = loftSocketPlug(profile, 12, -1, 0.20, 2);
-  part('head', 'torso', [0, 16, 12], [-10, 10, headPlug.from - 2], [10, 29, 32], ops => {
+  partEye('head', 'torso', [0, 16, 12], [-10, 10, headPlug.from - 2], [10, 29, 32], (ops, setMat, clearMat) => {
     const { point, rod, loft } = ops;
     loft(profile, 12, 24, mouth.upper);
     headPlug.draw(loft, pal.elytraWarm);
     mouth.dentition(ops, true);
     // Glossy dark compound eyes & sweeping segmented firefly antennae
     for (const side of [-1, 1]) {
-      box(point, side * 4, 15, 14, side * 6, 19, 18, pal.eyeGloss);
+      for (let x = Math.min(side * 4, side * 6); x <= Math.max(side * 4, side * 6); x++) {
+        for (let y = 14; y <= 20; y++) {
+          for (let z = 13; z <= 19; z++) {
+            clearMat(x, y, z);
+            setMat(x, y, z, 0x161414, 1);
+            const isCore = y >= 15 && y <= 19 && z >= 14 && z <= 18;
+            if (isCore) setMat(x, y, z, pal.eyeGloss, 'eye_cornea');
+            else if (y === 20 || y === 14 || z === 13 || z === 19) setMat(x, y, z, pal.elytraWarm, 'eyelid_skin');
+          }
+        }
+      }
       rod([
         [side * 2.2, 19.0, 19.0, 1.1],
         [side * 4.8, 23.0, 24.5, 0.9],
@@ -429,7 +505,10 @@ export const ASSET_ENTRY = Object.freeze({
   tags: Object.freeze(['fauna', 'c10_ambient_wildlife', 'fireflies', 'bioluminescent', 'winged_insect', 'emissive_rune', 'iridescent_scale']),
   sharedMaterialKeys: Object.freeze(['emissive_rune', 'iridescent_scale', 'opaque_voxel']),
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
   buildVisual,
   createInstance,
   build,

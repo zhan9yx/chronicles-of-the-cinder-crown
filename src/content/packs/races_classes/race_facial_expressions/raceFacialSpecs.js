@@ -172,7 +172,7 @@ function buildRacialEmotions(mod = {}) {
   });
 }
 
-export const RACE_FACIAL_SPECS = Object.freeze([
+const RAW_RACE_FACIAL_SPECS = [
   /* 1. Human (race.human) */
   Object.freeze({
     id: 'c7_face_human',
@@ -1435,4 +1435,59 @@ export const RACE_FACIAL_SPECS = Object.freeze([
       blendScale: 1.15,
     }),
   }),
-]);
+];
+
+
+const RACE_EYE_TUNING = Object.freeze({
+  drow: Object.freeze({ nocturnal: true, nocturnalDilate: true, nightGlow: 0.45 }),
+  catfolk: Object.freeze({ nocturnal: true, nocturnalDilate: true, nightGlow: 0.48 }),
+  tiefling: Object.freeze({ nocturnal: true, nocturnalDilate: true, nightGlow: 0.65 }),
+  duergar: Object.freeze({ nocturnal: true, nocturnalDilate: true, nightGlow: 0.35 }),
+  saltcave_gnome: Object.freeze({ nocturnal: true, nocturnalDilate: true, nightGlow: 0.28 }),
+  lampborn: Object.freeze({ nocturnal: false, nocturnalDilate: false, nightGlow: 0.85 }),
+  dragonborn: Object.freeze({ nocturnal: false, nocturnalDilate: false, nightGlow: 0.32 }),
+  clifferry_folk: Object.freeze({ nocturnal: false, nocturnalDilate: false, nightGlow: 0.22 }),
+});
+
+function mapPupilShapeToCanonical(rawShape) {
+  if (rawShape === 'vertical_slit') return 'VerticalSlit';
+  if (rawShape === 'amber_horizontal') return 'HorizontalSlit';
+  if (rawShape === 'luminous_solid') return 'GlowingCore';
+  return 'Round';
+}
+
+export function buildRaceEyeProfile(spec) {
+  const anat = spec.anatomyProfile;
+  const morph = spec.bustMorph;
+  const tuning = RACE_EYE_TUNING[spec.raceKey] || {
+    nocturnal: false,
+    nocturnalDilate: false,
+    nightGlow: 0.08,
+  };
+  const blink = anat.blinkCadence || {};
+  return Object.freeze({
+    pupilShape: mapPupilShapeToCanonical(anat.pupilShape),
+    irisHex: anat.irisPresetsHex[0],
+    scleraHex: anat.scleraHex,
+    eyelidHex: morph.skinShadowHex,
+    nocturnal: tuning.nocturnal,
+    nocturnalDilate: tuning.nocturnalDilate,
+    nightGlow: tuning.nightGlow,
+    blinkRatePerMin: round4(60 / Math.max(1.5, blink.meanIntervalSec ?? 4.2)),
+    saccadeAmp: 0.32,
+  });
+}
+
+export const RACE_FACIAL_SPECS = Object.freeze(
+  RAW_RACE_FACIAL_SPECS.map((spec) =>
+    Object.freeze({
+      ...spec,
+      eyeProfile: buildRaceEyeProfile(spec),
+    })
+  )
+);
+
+export const RACE_EYE_PROFILES = Object.freeze(
+  Object.fromEntries(RACE_FACIAL_SPECS.map((s) => [s.id, s.eyeProfile]))
+);
+

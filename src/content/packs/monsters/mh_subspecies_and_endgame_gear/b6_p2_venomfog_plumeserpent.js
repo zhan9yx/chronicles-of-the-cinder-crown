@@ -90,7 +90,64 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Serpentine Contact Fit & Action Contracts
  * ========================================================================== */
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.56,
+  moodTint: Object.freeze([0.64, 0.90, 0.21]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.256, 0.032, 0.224], max: [-0.192, 0.096, 0.352] }, center: [-0.224, 0.064, 0.288], facing: [-1, 0, 0], voxelSize: 0.032, pupilShape: 'VerticalSlit', irisHex: '#a3e635', eyelidHex: '#4c1d95', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.224, 0.032, 0.224], max: [0.288, 0.096, 0.352] }, center: [0.256, 0.064, 0.288], facing: [1, 0, 0], voxelSize: 0.032, pupilShape: 'VerticalSlit', irisHex: '#a3e635', eyelidHex: '#4c1d95', nocturnal: true },
+]);
+
 export const SERPENT_MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'gel',
+  wingBind: 'spread',
+  intelligenceTier: 'Medium',
+  attackStyle: 'tail_whip',
+  emergentActions: Object.freeze(['doze', 'sleep', 'preen', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'aquatic',
   idle: 'prowl',
   strideHz: 1.05,
@@ -273,37 +330,7 @@ export function buildVisual(ctx = {}) {
         n.rotation.y += amp * Math.sin(t * 3.0 - idx * 0.7);
       }
 
-      // 4-segment articulated feathered wing flapping & folding
-      if (n.name.startsWith('wing_')) {
-        const isL = n.name.startsWith('wing_L_');
-        const side = isL ? 1 : -1;
-        if (n.name.endsWith('_shoulder')) {
-          n.rotation.z = isFlap
-            ? side * (0.16 + 0.52 * Math.sin(t * 6.4))
-            : isGlide
-              ? side * 0.1
-              : side * (-0.3 + 0.08 * Math.sin(t * 2.1));
-          n.rotation.y = isFlap ? side * -0.12 : isGlide ? 0 : side * 0.18;
-        } else if (n.name.endsWith('_inner')) {
-          n.rotation.z = isFlap
-            ? side * (0.32 * Math.sin(t * 6.4 - 0.45))
-            : isGlide
-              ? side * -0.05
-              : side * (0.22 + 0.05 * Math.sin(t * 2.1));
-        } else if (n.name.endsWith('_wrist')) {
-          n.rotation.z = isFlap
-            ? side * (0.26 * Math.sin(t * 6.4 - 0.85))
-            : isGlide
-              ? side * -0.06
-              : side * -0.28;
-        } else if (n.name.endsWith('_tip')) {
-          n.rotation.z = isFlap
-            ? side * (0.22 * Math.sin(t * 6.4 - 1.2))
-            : isGlide
-              ? side * 0.08
-              : side * -0.16;
-        }
-      }
+
     },
   });
 
@@ -430,13 +457,14 @@ export function buildVisual(ctx = {}) {
   // 2. HEAD: Swept Violet-Emerald Plumed Crown Crest, Venom Eyes & Upper Jaw
   // --------------------------------------------------------------------------
   const headPlug = loftSocketPlug(SERPENT_SECTIONS, 26, -1, 0.34, 4);
-  part(
+  sculptMatBone(
+    rigHandle,
     'head',
     'neck_0',
     [0, 34, 26],
     [evenLo(-13), evenLo(24), evenLo(14)],
     [13, 52, 47],
-    ({ loft, point, rod }) => {
+    ({ loft, point, clear, rod }) => {
       headPlug.draw(loft, PAL.underCore);
       // Recessed cranial throat seal strictly inside the serpent skull profile
       for (let z = 24; z <= jawHinge[2]; z++) {
@@ -472,13 +500,31 @@ export function buildVisual(ctx = {}) {
           ],
           (x, y, z) => (z <= 19 ? PAL.emeraldRim : y >= 43 ? PAL.violetGlow : PAL.emeraldBright)
         );
-        // Glowing venom-lime serpent eyes with vertical slit pupil
-        point(s * 7, 36, 34, PAL.eyeLime);
-        point(s * 7, 36, 35, PAL.eyePupil);
-        point(s * 7, 37, 35, PAL.eyeGlint);
-        point(s * 8, 36, 34, PAL.venomCore);
+        // Option B micro-recessed venom-lime serpent eyes with vertical slit pupil
+        for (let ey = 35; ey <= 38; ey++) {
+          for (let ez = 33; ez <= 36; ez++) {
+            clear(s * 8, ey, ez);
+            clear(s * 7, ey, ez);
+          }
+        }
+        for (let ey = 35; ey <= 36; ey++) {
+          for (let ez = 33; ez <= 36; ez++) {
+            point(s * 6, ey, ez, 0x0f172a);
+            const isPupil = ez === 35;
+            const isGlint = ey === 36 && ez === 34;
+            const col = isGlint ? PAL.eyeGlint : isPupil ? PAL.eyePupil : PAL.eyeLime;
+            point(s * 7, ey, ez, col, 'eye_cornea');
+            point(s * 8, ey, ez, col, 'eye_cornea');
+          }
+        }
+        for (let bz = 33; bz <= 36; bz++) {
+          point(s * 7, 37, bz, 0x4c1d95, 'eyelid_skin');
+          point(s * 8, 37, bz, 0x4c1d95, 'eyelid_skin');
+          point(s * 7, 38, bz, 0x4c1d95, 'eyelid_skin');
+          point(s * 8, 38, bz, 0x4c1d95, 'eyelid_skin');
+        }
         for (let bz = 32; bz <= 36; bz++) {
-          point(s * 7, 38, bz, PAL.violetMid);
+          point(s * 7, 39, bz, PAL.violetMid);
         }
       }
 
@@ -496,7 +542,6 @@ export function buildVisual(ctx = {}) {
     [evenLo(-10), evenLo(22), evenLo(20)],
     [10, 38, 46],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
       loft(SERPENT_SECTIONS, jawHinge[2], 44, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -663,6 +708,8 @@ export const ASSET_ENTRY = Object.freeze({
   surfacePaint: paint,
   motionProfile: SERPENT_MOTION_PROFILE,
   motionFit: SERPENT_MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: SERPENT_AVAILABLE_ACTIONS,
   buildVisual,
   createInstance(ctx = {}) {

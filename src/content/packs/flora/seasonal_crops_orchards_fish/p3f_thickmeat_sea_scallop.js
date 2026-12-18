@@ -52,8 +52,16 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({ eyeless: true });
+export const EYE_SOCKETS = Object.freeze([]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
+  anatomicalPreset: 'aquatic',
+  intelligenceTier: 'Instinct',
+  attackStyle: 'slime_body_slam',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
   strideHz: 1.35,
   sway: 0.08,
   lateral: 0.05,
@@ -395,6 +403,10 @@ export const ASSET_ENTRY = Object.freeze({
   tags: Object.freeze(['flora', 'aquatic', 'shellfish', 'sea_scallop', 'gravel_seabed']),
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Instinct',
+  attackStyle: 'slime_body_slam',
   availableActions: AVAILABLE_ACTIONS,
   buildVisual,
   createInstance,

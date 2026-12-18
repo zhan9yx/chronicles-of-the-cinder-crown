@@ -74,7 +74,7 @@ export const atomicSpec = hostSpec(
     socket: 'sock_c11_mch_water_driven_rip_sawmill_assistant',
     at: [0, 0.86, -0.34],
     clearanceM: [0.96, 0.36, 0.44],
-    accepts: ['timber_log', 'sawn_plank', 'oak_beam'],
+    accepts: ['timber_log', 'sawn_plank', 'oak_beam', 'carpentry_tool', 'tool', 'cargo_crate'],
   },
 );
 

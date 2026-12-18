@@ -136,6 +136,22 @@ function shadeEagleHead(x, y, z) {
   return n > 0.35 ? PAL.featherWhite : PAL.silverLight;
 }
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.20,
+  moodTint: Object.freeze([1.0, 0.76, 0.20]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.132, 0.066, 0.154], max: [-0.11, 0.11, 0.198] }, center: [-0.121, 0.088, 0.176], facing: [-1, 0, 0], voxelSize: 0.022, pupilShape: 'Round', irisHex: '#ffc233', eyelidHex: '#2d3a4b', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.132, 0.066, 0.154], max: [0.154, 0.11, 0.198] }, center: [0.143, 0.088, 0.176], facing: [1, 0, 0], voxelSize: 0.022, pupilShape: 'Round', irisHex: '#ffc233', eyelidHex: '#2d3a4b', nocturnal: false },
+]);
+
+export const INTELLIGENCE_TIER = 'Medium';
+export const ATTACK_STYLE = 'raptor_talon_dive';
+export const EMERGENT_ACTIONS = Object.freeze(['doze', 'sleep', 'preen', 'tantrum', 'flee_panic']);
+
 export const HIPPOGRIFF_MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'guard',
@@ -151,6 +167,13 @@ export const HIPPOGRIFF_MOTION_PROFILE = Object.freeze({
   windup: 0.28,
   strike: 0.13,
   recovery: 0.32,
+  anatomicalPreset: 'ungulate',
+  bendSign: 1,
+  wingBind: 'spread',
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
 });
 
 export const HIPPOGRIFF_AVAILABLE_ACTIONS = Object.freeze([
@@ -426,14 +449,58 @@ export function buildVisual(ctx = {}) {
   }
 
   // 2. HEAD: Eagle skull, fierce golden eyes, hooked golden upper beak (`oralSculpt.upper`)
+
+function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const point = (x, y, z, color, mat = 1) => {
+      if (color != null) g.set(x - a, y - b, z - c, color, mat);
+    };
+    const rod = (nodes, color, mat = 1) => {
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+    };
+    const loft = (profile, from, to, colorFn, mat = 1) => {
+      const z0 = Math.min(from, to);
+      const z1 = Math.max(from, to);
+      for (let z = z0; z <= z1; z++) {
+        const [cy, rx, ry] = profile(z);
+        const m = Math.ceil(rx);
+        const n = Math.ceil(ry);
+        for (let dy = -n; dy <= n; dy++) {
+          for (let dx = -m; dx <= m; dx++) {
+            const x = dx;
+            const y = Math.round(cy) + dy;
+            const d = Math.hypot(dx / Math.max(0.5, rx), dy / Math.max(0.5, ry));
+            if (d > 1) continue;
+            const res = typeof colorFn === 'function' ? colorFn(x, y, z, dy / Math.max(0.5, ry), dx / Math.max(0.5, rx), 1 - d) : colorFn;
+            if (res == null) continue;
+            if (Array.isArray(res)) g.set(x - a, y - b, z - c, res[0], res[1] ?? mat);
+            else g.set(x - a, y - b, z - c, res, mat);
+          }
+        }
+      }
+    };
+    draw({ point, rod, loft, clear });
+  });
+}
+
   const headPlug = loftSocketPlug(HIPPOGRIFF_SECTIONS, 26, -1, 0.36, 2);
-  part(
+  sculptBoneWithMat(
+    rigHandle,
     'head',
     'neck_1',
     [0, 67, 26],
     [evenLo(-11), evenLo(57), evenLo(Math.min(18, headPlug.from))],
     [11, 78, 47],
-    ({ point, loft }) => {
+    ({ point, loft, clear }) => {
       headPlug.draw(loft, PAL.stormDeep);
       // Solid cranial throat housing behind jaw hinge (zero throat tear)
       fillEllipsoid(point, 0, 67, 25, 9.2, 7.8, 6.8, (x, y, z) => (z <= jawHinge[2] ? PAL.throat : null));
@@ -454,13 +521,19 @@ export function buildVisual(ctx = {}) {
 
       mouth.dentition({ point }, true);
 
-      // Fierce golden eagle eyes with dark brow ridge & crisp glint
+      // Option B micro-recessed fierce golden eagle eyes (eye_cornea) + upper eyelid shutter (eyelid_skin) + brow ridge
       for (const s of [-1, 1]) {
-        point(s * 6, 70, 33, PAL.eyeGold);
-        point(s * 6, 70, 34, PAL.eyePupil);
-        point(s * 6, 71, 34, PAL.eyeGlint);
-        point(s * 6, 72, 33, PAL.stormDeep);
-        point(s * 6, 72, 34, PAL.stormDeep);
+        for (const dz of [33, 34]) {
+          for (const dy of [70, 71]) {
+            clear(s * 7, dy, dz);
+            point(s * 5, dy, dz, PAL.eyePupil, 1);
+            const col = (dy === 71 && dz === 34) ? PAL.eyeGlint : (dy === 70 && dz === 34) ? PAL.eyePupil : PAL.eyeGold;
+            point(s * 6, dy, dz, col, 'eye_cornea');
+          }
+          point(s * 6, 72, dz, PAL.stormDeep, 'eyelid_skin');
+          point(s * 7, 72, dz, PAL.stormDeep, 'eyelid_skin');
+          point(s * 6, 73, dz, PAL.stormDeep, 1);
+        }
       }
     }
   );
@@ -473,7 +546,6 @@ export function buildVisual(ctx = {}) {
     [evenLo(-9), evenLo(57), evenLo(21)],
     [9, 71, 45],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
       loft(HIPPOGRIFF_SECTIONS, jawHinge[2], 43, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -818,7 +890,13 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VOXEL_SIZE_M,
   sockets: MOUNT_SOCKETS,
   tags: Object.freeze(['pets', 'mount', 'creature', 'hippogriff', 'winged_mount', 'glider']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
   motionProfile: HIPPOGRIFF_MOTION_PROFILE,
+  motionFit: HIPPOGRIFF_MOTION_FIT,
   availableActions: HIPPOGRIFF_AVAILABLE_ACTIONS,
   createInstance,
   buildVisual(ctx = {}) {

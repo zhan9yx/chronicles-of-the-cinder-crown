@@ -48,11 +48,61 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      if (mat !== undefined) g.set(x - a, y - b, z - c, color, mat);
+      else g.set(x - a, y - b, z - c, color);
+    };
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.48,
+  moodTint: Object.freeze([0.95, 0.71, 0.22]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.055, 0.022, 0.055], max: [-0.033, 0.044, 0.077] }, center: [-0.044, 0.033, 0.066], facing: [0, 0, 1], voxelSize: 0.011, pupilShape: 'VerticalSlit', irisHex: '#f2b538', eyelidHex: '#8b3a1a', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.044, 0.022, 0.055], max: [0.066, 0.044, 0.077] }, center: [0.055, 0.033, 0.066], facing: [0, 0, 1], voxelSize: 0.011, pupilShape: 'VerticalSlit', irisHex: '#f2b538', eyelidHex: '#8b3a1a', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'canid',
+  intelligenceTier: 'Low',
+  attackStyle: 'canid_lunge_bite',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   hearing: 'hound',
   idle: 'prowl',
-  strideHz: 2.35,
+  strideHz: 1.95,
   breathHz: 0.68,
   breath: 0.014,
   sway: 0.038,
@@ -140,10 +190,10 @@ const FOX_JOINT_LIMITS = Object.freeze({
   tail_1: jointLimits('tail_1', false, { rx: [-0.45, 0.55], ry: [-0.68, 0.68], rz: [-0.48, 0.48] }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.48, 0.58], ry: [-0.72, 0.72], rz: [-0.52, 0.52] }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.78, 0.78], ry: [-0.2, 0.2], rz: [-0.22, 0.22] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.2, 1.05], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 1.05], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
   leg_FL_foot: jointLimits('leg_FL_foot', false, { rx: [-0.52, 0.52], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.78, 0.78], ry: [-0.2, 0.2], rz: [-0.22, 0.22] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.2, 1.05], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 1.05], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
   leg_FR_foot: jointLimits('leg_FR_foot', false, { rx: [-0.52, 0.52], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.78, 0.78], ry: [-0.2, 0.2], rz: [-0.22, 0.22] }),
   leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.2, 1.05], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
@@ -347,7 +397,7 @@ function buildRussetBushFoxRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 5. HEAD (pointed fox skull, white cheek ruffs, golden eyes, black nose button, oralSculpt snout)
-  part('head', 'neck_1', [0, 32, 21], [-11, 26, 18], [11, 41, 38], (draw) => {
+  sculptMatBone(kernel, 'head', 'neck_1', [0, 32, 21], [-11, 26, 18], [11, 41, 38], (draw) => {
     plugHead.draw(draw.loft, PAL.furMain);
     draw.loft(BODY_PROFILE, 21, 36, mouth.upper);
     mouth.dentition(draw, true);
@@ -363,12 +413,23 @@ function buildRussetBushFoxRig(id = ASSET_ID, ctx = {}) {
         (x, y, z) => (hash3(x, y, z) > 0.68 ? PAL.creamShade : PAL.cream),
       );
 
-      // Expressive golden amber fox eyes with vertical dark pupil & catchlight
-      fillBox(draw, s * 4, 34, 26, s * 5, 35, 28, (x, y, z) => {
-        if (z === 28 && y === 34) return PAL.eyePupil;
-        if (z === 28 && y === 35) return PAL.eyeGlint;
-        return PAL.eyeGold;
-      });
+      // Option B micro-recessed golden amber fox eyes with vertical slit & eyelid shutter
+      for (let bx = 4; bx <= 5; bx++) {
+        for (let by = 34; by <= 35; by++) {
+          draw.clear(s * bx, by, 28);
+          draw.clear(s * bx, by, 29);
+          draw.point(s * bx, by, 25, PAL.eyePupil);
+          const col = bx === 4 ? (by === 35 ? PAL.eyeGlint : PAL.eyePupil) : PAL.eyeGold;
+          draw.point(s * bx, by, 26, col, 'eye_cornea');
+          draw.point(s * bx, by, 27, col, 'eye_cornea');
+        }
+      }
+      for (let bx = 4; bx <= 5; bx++) {
+        draw.point(s * bx, 36, 26, PAL.furMain, 'eyelid_skin');
+        draw.point(s * bx, 36, 27, PAL.furMain, 'eyelid_skin');
+        draw.point(s * bx, 36, 28, PAL.furMain, 'eyelid_skin');
+        draw.point(s * bx, 37, 27, PAL.furMain);
+      }
     }
 
     // Glossy black fox nose button at tip of snout
@@ -552,6 +613,8 @@ export const ASSET_ENTRY = Object.freeze({
   ]),
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   polymorphicInstance: FOX_ARCHETYPE_INSTANCE,
   buildVisual,

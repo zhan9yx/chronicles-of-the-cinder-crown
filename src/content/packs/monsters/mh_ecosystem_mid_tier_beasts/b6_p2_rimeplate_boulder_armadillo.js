@@ -60,7 +60,57 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: "Round",
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: "natural_amber",
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.2, -0.025, 0.175]),
+      max: Object.freeze([-0.1, 0.075, 0.225]),
+    }),
+    center: Object.freeze([-0.15, 0.025, 0.2]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.025,
+    pupilShape: 'Round',
+    irisHex: 0xf2a629,
+    eyelidHex: 0x4d6278,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.125, -0.025, 0.175]),
+      max: Object.freeze([0.225, 0.075, 0.225]),
+    }),
+    center: Object.freeze([0.175, 0.025, 0.2]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.025,
+    pupilShape: 'Round',
+    irisHex: 0xf2a629,
+    eyelidHex: 0x4d6278,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: "Low",
+  attackStyle: "nimble_stab",
+  emergentActions: Object.freeze(["paw_lick_groom", "dust_bathe", "sun_bask", "doze", "sleep", "flee_panic"]),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  anatomicalPreset: 'heavy',
+  bendSign: 1,
+
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 1.48,
@@ -87,6 +137,10 @@ const ARMADILLO_JOINT_LIMITS = Object.freeze({
   tail_0: jointLimits('tail_0', false, { rx: [-0.28, 0.34], ry: [-0.38, 0.38], rz: [-0.16, 0.16], bend: 0.34 }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.3, 0.36], ry: [-0.44, 0.44], rz: [-0.18, 0.18], bend: 0.38 }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.32, 0.38], ry: [-0.48, 0.48], rz: [-0.18, 0.18], bend: 0.42 }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 1.65], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 1.65], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 1.65], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 1.65], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
 });
 
 export const MOTION_FIT = Object.freeze({
@@ -343,6 +397,71 @@ function buildRimeplateBoulderArmadilloRig(assetId, options = {}) {
       lodStep: 2,
     }
   );
+    const _origBone = kernel.bone.bind(kernel);
+  kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (boneName !== 'head' || typeof drawFn !== 'function') {
+      return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+    }
+    return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+      drawFn(g);
+      {
+        const lx0 = pivot[0] - origin[0];
+        const ly0 = pivot[1] - origin[1];
+        const lz0 = pivot[2] - origin[2];
+        const clearSem = (wx, wy, wz) => {
+          const gx = Math.round(wx - lx0);
+          const gy = Math.round(wy - ly0);
+          const gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+            g.clear(gx, gy, gz);
+          }
+        };
+        const stampSem = (wx, wy, wz, col, mat) => {
+          const gx = Math.round(wx - lx0);
+          const gy = Math.round(wy - ly0);
+          const gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+            g.set(gx, gy, gz, col, mat);
+          }
+        };
+        // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
+        // place layered eye_cornea + 1-voxel brow overhang & hard-edge eyelid_skin shutter (LOD0 & LOD1)
+        for (const s of [-1, 1]) {
+          const ex = s * 6;
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oy = 0; oy <= 1; oy++) {
+              for (let oz = 0; oz <= 1; oz++) {
+                clearSem(ex + s * ox, 15 + oy, 23 + oz);
+              }
+            }
+          }
+          for (let oy = 0; oy <= 1; oy++) {
+            for (let oz = -1; oz <= 1; oz++) {
+              stampSem(ex - s, 15 + oy, 23 + oz, 0x0e0f12, 1);
+            }
+          }
+          for (let ox = 0; ox <= 1; ox++) {
+            for (let oy = 0; oy <= 1; oy++) {
+              for (let oz = 0; oz <= 1; oz++) {
+                const isPupil = ox === 0 && oy === 0 && oz === 1;
+                stampSem(ex + s * ox, 15 + oy, 23 + oz, isPupil ? 0x14171c : 0xf2a629, 'eye_cornea');
+              }
+            }
+          }
+          for (let ox = -1; ox <= 2; ox++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              stampSem(ex + s * ox, 15 + 2, 23 + oz, 0x4d6278, 'eyelid_skin');
+            }
+          }
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              stampSem(ex + s * ox, 15 - 1, 23 + oz, 0x4d6278, 'eyelid_skin');
+            }
+          }
+        }
+      }
+    });
+  };
   const part = sculptor(kernel);
 
   // 1. Pelvis & rear boulder carapace shield (z = -20..0)
@@ -469,11 +588,8 @@ function buildRimeplateBoulderArmadilloRig(assetId, options = {}) {
   // 6. Articulated lower jaw via oralSculpt
   part('jaw', 'head', [0, 12, 18], [-8, 6, 14], [8, 16, 32], (draw) => {
     draw.loft(head, 18, 30, mouth.lower);
-    mouth.condyle(draw, {
-      lodStep: 2,
-      voxelSize: VOXEL_SIZE,
-      bounds: { lo: [-8, 6, 14], hi: [8, 16, 32] },
-    });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    draw.rod([[-1.815, 12, 18, 1.25], [1.815, 12, 18, 1.25]], mouth.meta.gum);
     // Armored chin plate under lower mandible
     fillEllipsoid(draw, 0, 9.8, 22.8, 3.8, 1.8, 4.6, PAL.shellDark);
     // Lower crushing pegs
@@ -667,6 +783,8 @@ export const RIMEPLATE_ARMADILLO_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyAr
 });
 
 export const ASSET_ENTRY = Object.freeze({
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   id: ASSET_ID,
   itemId: ITEM_ID,
   packId: PACK_ID,

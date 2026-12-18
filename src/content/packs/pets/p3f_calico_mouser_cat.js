@@ -28,7 +28,55 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
-const MOTION_PROFILE = Object.freeze({
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: 0.72,
+  nightGlow: 0.55,
+  moodTint: 'predator_gold',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.0425, -0.0085, 0.0595]),
+      max: Object.freeze([-0.0085, 0.034, 0.0935]),
+    }),
+    center: Object.freeze([-0.0255, 0.0085, 0.08075]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.0085,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0x38d96b,
+    eyelidHex: 0x222024,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.017, -0.0085, 0.0595]),
+      max: Object.freeze([0.051, 0.034, 0.0935]),
+    }),
+    center: Object.freeze([0.034, 0.0085, 0.08075]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.0085,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0x38d96b,
+    eyelidHex: 0x222024,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: 'Low',
+  attackStyle: 'feline_pounce_rake',
+  emergentActions: Object.freeze(['hiss_arch_back', 'paw_lick_groom', 'sun_bask', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  anatomicalPreset: 'canid',
+  bendSign: 1,
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 2.05,
@@ -251,7 +299,38 @@ export function buildVisual(ctx = {}) {
     },
   );
 
-  const part = sculptor({ bone: r.bone });
+
+function sculptorWithEyeMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, draw) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      draw({ point, clear, rod, loft });
+    });
+  };
+}
+
+  const part = sculptorWithEyeMat(r);
 
   // 1. Pelvis (agile calico hindquarters)
   const pelvisPlug = loftSocketPlug(profile, -3, 1, 0.22, 2);
@@ -303,10 +382,37 @@ export function buildVisual(ctx = {}) {
       const earOuter = s < 0 ? pal.charcoalBlack : pal.gingerOrange;
       rod([[s * 3.6, 34.0, 29.0, 2.3], [s * 5.2, 38.2, 28.8, 1.8], [s * 5.6, 41.2, 28.6, 1.1]], earOuter);
       box(point, s * 4, 35, 30, s * 5, 38, 30, pal.pinkEar);
-      // Bright emerald feline eyes with crisp vertical slit pupil
-      box(point, s * 3, 30, 34, s * 4, 31, 35, pal.emeraldEye);
-      point(s * 3, 30, 35, pal.eyeSlit(s * 3, 30, 35));
-      point(s * 3, 31, 35, pal.eyeSlit(s * 3, 31, 35));
+      // Option B in-place eye socket: clear old pocket & carve 1-voxel dark backing
+      for (const _es of [-1, 1]) {
+        for (let _ox = 0; _ox <= 1; _ox++) {
+          for (let _oy = 0; _oy <= 1; _oy++) {
+            for (let _oz = 0; _oz <= 1; _oz++) {
+              if (typeof clear === 'function') clear(_es * (3 + _ox), 30 + _oy, 35 + _oz);
+            }
+          }
+        }
+        for (let _oy = 0; _oy <= 1; _oy++) {
+          for (let _oz = -1; _oz <= 1; _oz++) {
+            point(_es * (3 - 1), 30 + _oy, 35 + _oz, 0x0e0f12, 1);
+          }
+        }
+      }
+      // Orbital eyelid rim ('eyelid_skin') & bright emerald feline eyes ('eye_cornea')
+      for (let z = 34; z <= 37; z++) {
+        for (let dx = 2; dx <= 5; dx++) {
+          point(s * dx, 32, z, pal.charcoalBlack(s * dx, 32, z), 'eyelid_skin');
+          point(s * dx, 33, z, pal.charcoalBlack(s * dx, 33, z), 'eyelid_skin');
+          point(s * dx, 29, z, pal.creamWhite(s * dx, 29, z), 'eyelid_skin');
+        }
+      }
+      for (let z = 35; z <= 37; z++) {
+        for (let y = 30; y <= 31; y++) {
+          for (let dx = 3; dx <= 4; dx++) {
+            const isSlit = dx === 3 && z === 37;
+            point(s * dx, y, z, isSlit ? pal.eyeSlit(s * dx, y, z) : pal.emeraldEye(s * dx, y, z), 'eye_cornea');
+          }
+        }
+      }
       // Soft cream whisker pads
       rod([[s * 2.2, 27.8, 36.8, 1.4], [s * 3.4, 27.6, 36.2, 1.2]], pal.creamWhite);
     }
@@ -391,6 +497,8 @@ export const ASSET_ENTRY = Object.freeze({
   availableActions: AVAILABLE_ACTIONS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   buildVisual,
   createInstance,
   build,

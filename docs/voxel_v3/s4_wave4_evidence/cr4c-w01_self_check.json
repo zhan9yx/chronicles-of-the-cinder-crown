@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "session": "session4-new-wave4-partA",
+  "baselineSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "wave": "CR4C-W01",
+  "totalCount": 2,
+  "passedCount": 2,
+  "allPassed": true,
+  "actionsGate": null,
+  "motionQualityGate": null,
+  "results": [
+    {
+      "id": "cfam_crow_base",
+      "packId": "pack_fauna_creature_families_expansion",
+      "wave": "CR4C-W01",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/creature_families_expansion/fam_crow.js",
+      "ok": true,
+      "stats": {
+        "bones": 20,
+        "lod0Verts": 21156,
+        "lod1Verts": 6412,
+        "lod0Cornea": 88,
+        "lod1Cornea": 28,
+        "lod0Eyelid": 240,
+        "lod1Eyelid": 80,
+        "preset": "avian"
+      },
+      "issues": []
+    },
+    {
+      "id": "cfam_wind_sprite_base",
+      "packId": "pack_fauna_creature_families_expansion",
+      "wave": "CR4C-W01",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/creature_families_expansion/fam_wind_sprite.js",
+      "ok": true,
+      "stats": {
+        "bones": 19,
+        "lod0Verts": 16868,
+        "lod1Verts": 4960,
+        "lod0Cornea": 48,
+        "lod1Cornea": 16,
+        "lod0Eyelid": 160,
+        "lod1Eyelid": 60,
+        "preset": "gel"
+      },
+      "issues": []
+    }
+  ]
+}

@@ -76,6 +76,42 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Ungulate Contact Fit & Action Contracts
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'HorizontalRect', nocturnalDilate: 0.35, nightGlow: 0.12, moodTint: 'warm_amber' });
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.12, 0.024, 0.144]),
+      max: Object.freeze([-0.072, 0.144, 0.24]),
+    }),
+    center: Object.freeze([-0.096, 0.084, 0.192]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.024,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0xd49b38,
+    eyelidHex: 0x4c5866,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.096, 0.024, 0.144]),
+      max: Object.freeze([0.144, 0.144, 0.24]),
+    }),
+    center: Object.freeze([0.12, 0.084, 0.192]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.024,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0xd49b38,
+    eyelidHex: 0x4c5866,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const FROSTHORN_MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'guard',
@@ -91,6 +127,12 @@ export const FROSTHORN_MOTION_PROFILE = Object.freeze({
   windup: 0.34,
   strike: 0.16,
   recovery: 0.42,
+  intelligenceTier: 'Low',
+  attackStyle: 'antler_gore',
+  emergentActions: Object.freeze(['antler_display', 'ruminate_cud', 'hoof_paw_ground', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'ungulate',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
 });
 
 export const FROSTHORN_AVAILABLE_ACTIONS = Object.freeze([
@@ -335,6 +377,20 @@ export function buildVisual(ctx = {}) {
   });
 
   const part = sculptor(rigHandle);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    rigHandle.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // --------------------------------------------------------------------------
   // 1. AXIAL BODY CHAIN: tail_0 <- pelvis -> torso -> neck_0 -> neck_1
@@ -405,13 +461,13 @@ export function buildVisual(ctx = {}) {
   // 2. HEAD: Boreal Elder Stag Skull, Glowing Ice Eyes & Upper Muzzle
   // --------------------------------------------------------------------------
   const headPlug = loftSocketPlug(STAG_SECTIONS, 29, -1, 0.36, 2);
-  part(
+  partEye(
     'head',
     'neck_1',
     [0, 57, 29],
     [evenLo(-10), evenLo(48), evenLo(Math.min(24, headPlug.from))],
     [10, 68, 50],
-    ({ point, loft }) => {
+    ({ point, loft }, setMat) => {
       headPlug.draw(loft, PAL.coatSlate);
       // Solid cranial throat housing behind jaw hinge (zero throat leaks)
       fillEllipsoid(point, 0, 55.5, 29.5, 8.6, 8.6, 7.2, (x, y, z) =>
@@ -427,12 +483,22 @@ export function buildVisual(ctx = {}) {
 
       mouth.dentition({ point }, true);
 
-      // Luminous ice-blue boreal stag eyes with deep sapphire core & glint
+      // Luminous ice-blue boreal stag eyes with deep sapphire core & glint (semantic eyelid + cornea)
       for (const s of [-1, 1]) {
-        point(s * 5, 60, 36, PAL.eyeIceGlow);
-        point(s * 5, 61, 36, PAL.eyeGlint);
-        point(s * 5, 60, 37, PAL.eyeCore);
-        point(s * 5, 59, 36, PAL.eyeIceGlow);
+        for (let x = Math.min(s * 4, s * 5); x <= Math.max(s * 4, s * 5); x++) {
+          for (let y = 58; y <= 62; y++) {
+            for (let z = 35; z <= 38; z++) {
+              const isCore = y >= 59 && y <= 61 && z >= 36 && z <= 37;
+              if (isCore) {
+                const col = (y === 61 && z === 36 && Math.abs(x) === 5) ? PAL.eyeGlint
+                  : (y === 60 && z === 37 ? PAL.eyeCore : PAL.eyeIceGlow);
+                setMat(x, y, z, col, 'eye_cornea');
+              } else if (y === 62 || y === 58 || z === 35 || z === 38) {
+                setMat(x, y, z, PAL.coatSlate, 'eyelid_skin');
+              }
+            }
+          }
+        }
       }
     }
   );
@@ -447,7 +513,8 @@ export function buildVisual(ctx = {}) {
     [evenLo(-8), evenLo(50), evenLo(26)],
     [8, 60, 49],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
+      // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+      rod([[-1.491, 56, 30, 2.25], [1.491, 56, 30, 2.25]], mouth.meta.gum);
       loft(STAG_SECTIONS, jawHinge[2], 47, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -709,6 +776,8 @@ export const ASSET_ENTRY = Object.freeze({
   budget: BUDGET,
   iconRecipe: ICON_RECIPE,
   creatureMeta: CREATURE_META,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: FROSTHORN_MOTION_PROFILE,
   motionFit: FROSTHORN_MOTION_FIT,
   availableActions: FROSTHORN_AVAILABLE_ACTIONS,

@@ -57,8 +57,52 @@ export const availableActions = Object.freeze([
   'death',
 ]);
 
+
+function partMat(bone, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft });
+  });
+}
+
+export const eyeProfile = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.72,
+  moodTint: Object.freeze([0.28, 0.96, 0.45]),
+});
+
+export const eyeSockets = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.22, 0.0352, 0.22], max: [-0.176, 0.1672, 0.396] }, center: [-0.198, 0.1012, 0.308], facing: [-1, 0, 0], voxelSize: 0.044, pupilShape: 'VerticalSlit', irisHex: '#39ff14', eyelidHex: '#1d261e', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.22, 0.0352, 0.22], max: [0.264, 0.1672, 0.396] }, center: [0.242, 0.1012, 0.308], facing: [1, 0, 0], voxelSize: 0.044, pupilShape: 'VerticalSlit', irisHex: '#39ff14', eyelidHex: '#1d261e', nocturnal: true },
+]);
+
 export const motionProfile = Object.freeze({
   archetype: 'serpentine',
+  anatomicalPreset: 'serpentine',
+  intelligenceTier: 'Low',
+  attackStyle: 'canid_lunge_bite',
+  eyeProfile,
+  emergentActions: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
   idle: 'coil',
   strideHz: 1.18,
   tailLag: 0.90,
@@ -395,11 +439,10 @@ export function buildVisual(ctx = {}) {
   });
 
   // --- CENTRAL ALPHA HEAD & FANGED ORAL SCULPT (head, jaw) ---
-  part('head', 'spine_3', [0, 30.2, 44], [-10, 22, 40], [10, 42, 63], (draw) => {
+  partMat(model.bone, 'head', 'spine_3', [0, 30.2, 44], [-10, 22, 40], [10, 42, 63], (draw) => {
     plugHead.draw(draw.loft, PAL.TAR_DEEP);
     draw.loft(POLYBOA_PROFILE, 44, 60, mouth.upper);
     mouth.dentition(draw, true);
-    mouth.condyle(draw);
     // High emerald venom crown crest on alpha skull
     draw.rod(
       [
@@ -419,8 +462,26 @@ export function buildVisual(ctx = {}) {
         ],
         PAL.TAR_SHEEN
       );
-      draw.point(side * 5, 32, 50, PAL.VENOM_GLOW);
-      draw.point(side * 5, 32, 51, PAL.VENOM_NEON);
+      // Option B micro-recessed vertical-slit emerald viper eyes
+      for (const y of [31, 32, 33]) {
+        for (const z of [49, 50, 51, 52]) {
+          draw.clear(side * 6, y, z);
+          draw.clear(side * 5, y, z);
+          draw.point(side * 4, y, z, 0x0a0f0a);
+          const col = z === 50 && (y === 31 || y === 32 || y === 33)
+            ? 0x0a0f0a
+            : y === 33 && z === 51
+              ? PAL.VENOM_NEON
+              : PAL.VENOM_GLOW;
+          draw.point(side * 5, y, z, col, 'eye_cornea');
+        }
+      }
+      for (const y of [34, 35]) {
+        for (const z of [49, 50, 51, 52]) {
+          draw.point(side * 5, y, z, 0x1d261e, 'eyelid_skin');
+          draw.point(side * 4, y, z, 0x1d261e, 'eyelid_skin');
+        }
+      }
       // Long hollow alpha viper fangs
       draw.point(side * 3, 28, 56, PAL.FANG_IVORY);
       draw.point(side * 3, 27, 56, PAL.FANG_IVORY);
@@ -641,6 +702,10 @@ export const ASSET_ENTRY = Object.freeze({
   availableActions,
   motionProfile,
   motionFit,
+  eyeProfile,
+  eyeSockets,
+  intelligenceTier: 'Low',
+  attackStyle: 'canid_lunge_bite',
   buildVisual,
   build,
   createInstance,

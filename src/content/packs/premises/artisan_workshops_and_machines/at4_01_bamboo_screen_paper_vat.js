@@ -74,7 +74,7 @@ export const atomicSpec = hostSpec(
     socket: 'sock_c11_mch_bamboo_screen_paper_vat_assistant',
     at: [0.58, 0.84, 0],
     clearanceM: [0.46, 0.28, 0.52],
-    accepts: ['pulp_fiber', 'bamboo_screen', 'wet_paper_stack'],
+    accepts: ['pulp_fiber', 'bamboo_screen', 'wet_paper_stack', 'parchment', 'parchment_sheet', 'tray', 'scroll'],
   },
 );
 

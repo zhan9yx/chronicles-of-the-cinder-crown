@@ -176,7 +176,7 @@ export const atomicSpec = Object.freeze({
       socket: 'rack_left',
       at: Object.freeze([-0.42, LEDGE_TOP_Y, -0.02]),
       rotation: Object.freeze([0, 0, 0, 1]),
-      accepts: Object.freeze(['tin_mug', 'ale_tankard', 'wooden_mallet', 'copper_funnel', 'wine_bottle']),
+      accepts: Object.freeze(['tin_mug', 'ale_tankard', 'wooden_mallet', 'copper_funnel', 'wine_bottle', 'mug', 'cup', 'bottle', 'tankard']),
       clearanceM: Object.freeze([0.22, 0.28, 0.36]),
     }),
     Object.freeze({
@@ -185,7 +185,7 @@ export const atomicSpec = Object.freeze({
       socket: 'rack_right',
       at: Object.freeze([0.42, LEDGE_TOP_Y, -0.02]),
       rotation: Object.freeze([0, 0, 0, 1]),
-      accepts: Object.freeze(['tin_mug', 'ale_tankard', 'wooden_mallet', 'copper_funnel', 'wine_bottle']),
+      accepts: Object.freeze(['tin_mug', 'ale_tankard', 'wooden_mallet', 'copper_funnel', 'wine_bottle', 'mug', 'cup', 'bottle', 'tankard']),
       clearanceM: Object.freeze([0.22, 0.28, 0.36]),
     }),
     Object.freeze({

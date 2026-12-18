@@ -108,70 +108,7 @@ const EAST_BRANCH_CANAL = Object.freeze({
   liveShaderWater: true,
 });
 
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'upstream_intake_pool',
-      outlineXZ: Object.freeze([
-        Object.freeze([-0.172, -0.356]),
-        Object.freeze([0.172, -0.356]),
-        Object.freeze([0.172, -0.06]),
-        Object.freeze([-0.172, -0.06]),
-      ]),
-      bottomY: r4(UPSTREAM_FLOOR_VY * VOXEL_SIZE),
-      levelY: r4(UPSTREAM_WATER_VY * VOXEL_SIZE),
-      rimY: r4(UPSTREAM_RIM_VY * VOXEL_SIZE),
-      waveM: UPSTREAM_WAVE_M,
-    }),
-    Object.freeze({
-      id: 'west_branch_pool',
-      outlineXZ: Object.freeze([
-        Object.freeze([-0.316, 0.004]),
-        Object.freeze([-0.1, 0.004]),
-        Object.freeze([-0.1, 0.356]),
-        Object.freeze([-0.316, 0.356]),
-      ]),
-      bottomY: r4(BRANCH_FLOOR_VY * VOXEL_SIZE),
-      levelY: r4(BRANCH_WATER_VY * VOXEL_SIZE),
-      rimY: r4(BRANCH_RIM_VY * VOXEL_SIZE),
-      waveM: BRANCH_WAVE_M,
-    }),
-    Object.freeze({
-      id: 'east_branch_pool',
-      outlineXZ: Object.freeze([
-        Object.freeze([0.1, 0.004]),
-        Object.freeze([0.316, 0.004]),
-        Object.freeze([0.316, 0.356]),
-        Object.freeze([0.1, 0.356]),
-      ]),
-      bottomY: r4(BRANCH_FLOOR_VY * VOXEL_SIZE),
-      levelY: r4(BRANCH_WATER_VY * VOXEL_SIZE),
-      rimY: r4(BRANCH_RIM_VY * VOXEL_SIZE),
-      waveM: BRANCH_WAVE_M,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'west_diversion_cascade',
-      kind: 'cascade',
-      source: Object.freeze([-0.144, r4(UPSTREAM_WATER_VY * VOXEL_SIZE), -0.024]),
-      receiver: 'west_branch_pool',
-      landingXZ: Object.freeze([-0.208, 0.072]),
-      widthM: 0.152,
-      spanXZ: Object.freeze([1, 0]),
-    }),
-    Object.freeze({
-      id: 'east_diversion_cascade',
-      kind: 'cascade',
-      source: Object.freeze([0.144, r4(UPSTREAM_WATER_VY * VOXEL_SIZE), -0.024]),
-      receiver: 'east_branch_pool',
-      landingXZ: Object.freeze([0.208, 0.072]),
-      widthM: 0.152,
-      spanXZ: Object.freeze([1, 0]),
-    }),
-  ]),
-});
+
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
@@ -264,7 +201,156 @@ function coarsePaint(kind, base, block = 4) {
   return (x, y, z) => fn(Math.floor(x / block) * block, Math.floor(y / block) * block, Math.floor(z / block) * block);
 }
 
-export function build(idOrCtx = {}, maybeCtx) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "upstream_intake_pool",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 25,
+    spillRimY: 0.208,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "upstream_intake_pool_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.208,
+          z: -0.208,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+      Object.freeze({
+        id: "upstream_intake_pool_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.358,
+          z: -0.206,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "west_branch_pool",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 25,
+    spillRimY: 0.176,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "west_branch_pool_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -0.208,
+          y: 0.176,
+          z: 0.18,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+      Object.freeze({
+        id: "west_branch_pool_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -0.208,
+          y: 0.326,
+          z: 0.154,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "east_branch_pool",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 25,
+    spillRimY: 0.176,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "east_branch_pool_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0.208,
+          y: 0.176,
+          z: 0.18,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+      Object.freeze({
+        id: "east_branch_pool_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 0.208,
+          y: 0.326,
+          z: 0.154,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "upstream_intake_pool_source",
+    kind: "channel_inlet",
+    flowRateLs: 18,
+    localPos: Object.freeze({
+      x: 0,
+      y: 0.458,
+      z: -0.208,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   const ctx = typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : (maybeCtx || {});
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
   const step = lod >= 1 ? 2 : 1;
@@ -440,7 +526,6 @@ export function build(idOrCtx = {}, maybeCtx) {
     spec,
     facadePlan,
     interiorMeta,
-    waterLayout,
     kineticParts,
     kineticMetadata,
     groundOffsetY: 0,
@@ -452,8 +537,19 @@ export default Object.freeze({
   facadePlan,
   interiorMeta,
   spec,
-  waterLayout,
   kineticParts,
   kineticMetadata,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

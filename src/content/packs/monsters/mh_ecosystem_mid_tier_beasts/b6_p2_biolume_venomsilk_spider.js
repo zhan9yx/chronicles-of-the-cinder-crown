@@ -62,9 +62,58 @@ const ORAL_TONGUE = 0x26b888;
  * 2. Arachnid Motion Profile, 4-Corner Ground Fit & Action Repertoire
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Compound',
+  nocturnalDilate: 0.15,
+  nightGlow: 0.35,
+  moodTint: 'amber_chitin',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.1, 0.02, 0.12]),
+      max: Object.freeze([0, 0.1, 0.2]),
+    }),
+    center: Object.freeze([-0.06, 0.06, 0.16]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.02,
+    pupilShape: 'Compound',
+    irisHex: 0x56f59a,
+    eyelidHex: 0x23254a,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.02, 0.02, 0.12]),
+      max: Object.freeze([0.12, 0.1, 0.2]),
+    }),
+    center: Object.freeze([0.08, 0.06, 0.16]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.02,
+    pupilShape: 'Compound',
+    irisHex: 0x56f59a,
+    eyelidHex: 0x23254a,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+
 export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: 'Instinct',
+  attackStyle: 'spider_fang_stab',
+  emergentActions: Object.freeze(['web_weave', 'doze', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'heavy',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
   archetype: 'crustacean_arachnid',
-  idle: 'prowl',
+  idle: 'guard',
   strideHz: 1.94,
   sway: 0.04,
   lateral: 0.044,
@@ -103,28 +152,28 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'FL',
       chain: Object.freeze(['leg_L1_upper', 'leg_L1_lower']),
-      at: Object.freeze([Number((-16 * VOXEL_SIZE).toFixed(5)), Number((-26 * VOXEL_SIZE).toFixed(5)), Number((12 * VOXEL_SIZE).toFixed(5))]),
+      at: Object.freeze([Number((-16 * VOXEL_SIZE).toFixed(5)), Number((-29 * VOXEL_SIZE).toFixed(5)), Number((12 * VOXEL_SIZE).toFixed(5))]),
       up: UP_AXIS,
       forward: FWD_AXIS,
     }),
     Object.freeze({
       id: 'FR',
       chain: Object.freeze(['leg_R1_upper', 'leg_R1_lower']),
-      at: Object.freeze([Number((16 * VOXEL_SIZE).toFixed(5)), Number((-26 * VOXEL_SIZE).toFixed(5)), Number((12 * VOXEL_SIZE).toFixed(5))]),
+      at: Object.freeze([Number((16 * VOXEL_SIZE).toFixed(5)), Number((-29 * VOXEL_SIZE).toFixed(5)), Number((12 * VOXEL_SIZE).toFixed(5))]),
       up: UP_AXIS,
       forward: FWD_AXIS,
     }),
     Object.freeze({
       id: 'BL',
       chain: Object.freeze(['leg_L4_upper', 'leg_L4_lower']),
-      at: Object.freeze([Number((-16 * VOXEL_SIZE).toFixed(5)), Number((-26 * VOXEL_SIZE).toFixed(5)), Number((-14 * VOXEL_SIZE).toFixed(5))]),
+      at: Object.freeze([Number((-16 * VOXEL_SIZE).toFixed(5)), Number((-28 * VOXEL_SIZE).toFixed(5)), Number((-14 * VOXEL_SIZE).toFixed(5))]),
       up: UP_AXIS,
       forward: FWD_AXIS,
     }),
     Object.freeze({
       id: 'BR',
       chain: Object.freeze(['leg_R4_upper', 'leg_R4_lower']),
-      at: Object.freeze([Number((16 * VOXEL_SIZE).toFixed(5)), Number((-26 * VOXEL_SIZE).toFixed(5)), Number((-14 * VOXEL_SIZE).toFixed(5))]),
+      at: Object.freeze([Number((16 * VOXEL_SIZE).toFixed(5)), Number((-28 * VOXEL_SIZE).toFixed(5)), Number((-14 * VOXEL_SIZE).toFixed(5))]),
       up: UP_AXIS,
       forward: FWD_AXIS,
     }),
@@ -285,8 +334,6 @@ export function build(ctx = {}) {
           } else if (isScuttle) {
             n.rotation.y += s * 0.22 * Math.sin(phase);
             n.rotation.z -= s * 0.18 * Math.max(0, Math.cos(phase));
-          } else {
-            n.rotation.z -= s * 0.04 * Math.sin(t * 2.0 + idx);
           }
         } else if (n.name.endsWith('_lower') && isScuttle) {
           n.rotation.z += s * 0.16 * Math.max(0, Math.cos(phase));
@@ -295,7 +342,38 @@ export function build(ctx = {}) {
     },
   });
 
-  const add = sculptor(builder);
+
+function sculptorWithHeadMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, draw) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      draw({ point, rod, loft, clear });
+    });
+  };
+}
+
+  const add = sculptorWithHeadMat(builder);
 
   // 1. Cephalothorax (Root Hub Supporting All 8 Arachnid Legs)
   add('cephalothorax', 'root', [0, 19, 13], [-12, 11, 0], [12, 29, 25], ({ loft }) => {
@@ -335,20 +413,45 @@ export function build(ctx = {}) {
   });
 
   // 4. Head: 8-Eyed Glowing Ocelli Cluster, Venom Chelicerae & Pedipalps
-  add('head', 'cephalothorax', [0, 19, 22], [-10, 12, 20], [10, 26, 38], ({ point, loft }) => {
+  add('head', 'cephalothorax', [0, 19, 22], [-10, 12, 20], [10, 26, 38], ({ point, loft, clear}) => {
     loft(BODY_PROFILE, 22, 33, mouth.upper);
     mouth.dentition({ point }, true);
     headToCephPlug.draw(loft, CHITIN_INDIGO);
 
+      // Option B recessed eye socket cavity + solid dark backing + 1-vox brow overhang
+      for (const _es of [-1, 1]) {
+        for (let _ey = 20; _ey <= 22; _ey++) {
+          for (let _ez = 28; _ez <= 31; _ez++) {
+            for (let _ex = 2; _ex <= 5; _ex++) clear(_es * _ex, _ey, _ez);
+            point(_es * 1, _ey, _ez, 0x111014);
+          }
+          point(_es * 2, _ey, 27, 0x111014);
+        }
+        for (let _ex = 2; _ex <= 5; _ex++) {
+          for (let _ez = 28; _ez <= 31; _ez++) {
+            point(_es * _ex, 23, _ez, 0x23254a, 'eyelid_skin');
+          }
+        }
+      }
     // Eight glowing cyan-emerald spider ocelli arranged in twin arcs
     for (const sx of [-1, 1]) {
-      // Main anterior median eyes
-      point(sx * 2, 21, 31, EYE_CORE);
-      point(sx * 2, 20, 31, EYE_GLOW);
+      // Orbital chitin brow/socket rim ('eyelid_skin') & 8 glowing ocelli ('eye_cornea')
+      for (let z = 28; z <= 31; z++) {
+        for (let dx = 1; dx <= 5; dx++) {
+          point(sx * dx, 23, z, CHITIN_INDIGO(sx * dx, 23, z), 'eyelid_skin');
+        }
+      }
+      for (let dz = 30; dz <= 31; dz++) {
+        for (let dx = 2; dx <= 3; dx++) {
+          point(sx * dx, 21, dz, dx === 2 && dz === 31 ? EYE_CORE : EYE_GLOW, 'eye_cornea');
+          point(sx * dx, 20, dz, EYE_GLOW, 'eye_cornea');
+        }
+      }
       // Secondary lateral & posterior eyes
-      point(sx * 4, 21, 30, EYE_GLOW);
-      point(sx * 5, 22, 28, EYE_GLOW);
-      point(sx * 3, 23, 28, VENOM_EMERALD);
+      point(sx * 4, 21, 30, EYE_GLOW, 'eye_cornea');
+      point(sx * 4, 22, 30, EYE_GLOW, 'eye_cornea');
+      point(sx * 5, 22, 28, EYE_GLOW, 'eye_cornea');
+      point(sx * 3, 23, 28, VENOM_EMERALD, 'eye_cornea');
 
       // Curved venom-dripping obsidian chelicerae fangs
       fillTaperedTube(point, sx * 3, 18, 32, sx * 4, 14, 35, 1.8, 0.8, (x, y, z, t) =>
@@ -364,7 +467,8 @@ export function build(ctx = {}) {
 
   // 5. Jaw: Articulated Lower Labium & Venom Atrium
   add('jaw', 'head', [0, 17, 24], [-5, 13, 23], [5, 19, 33], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    rod([[-1.713, 17.4, 24, 3], [1.713, 17.4, 24, 3]], mouth.meta.gum);
     loft(BODY_PROFILE, 24, 32, mouth.lower);
     mouth.dentition({ point }, false);
   });
@@ -530,6 +634,8 @@ export const ASSET_ENTRY = Object.freeze({
   creatureMeta: CREATURE_META,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   createInstance,
   buildVisual,

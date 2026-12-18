@@ -10,7 +10,7 @@
  *   bovine ears (`ear_L`, `ear_R`), sweeping ringed crescent horns (`horn_L`,
  *   `horn_R`), broad ruminant muzzle (`oralSculpt`, `oral: mouth.meta`),
  *   heavy cloven hooves (`hoof_{FL,FR,BL,BR}`), and two-segment tufted tail.
- * - Calibrated `motionFit` (`preset: 'heavy'`, four hoof contacts) and full
+ * - Calibrated `motionFit` (`preset: 'ungulate'`, four hoof contacts) and full
  *   action support including `idle / walk / run / graze / attack / charge / special`.
  */
 
@@ -29,6 +29,100 @@ export const ITEM_ID = 'c2_fauna_plow_water_ox';
 export const PACK_ID = 'pack_c2_fauna_natural_wildlife';
 export const VOXEL_SIZE_M = 0.02;
 
+function createEyeSculptor(r) {
+  let eyeG = null;
+  let eyeLo = null;
+  const origBone = r.bone.bind(r);
+  const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
+    if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
+    return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+      const prevG = eyeG;
+      const prevLo = eyeLo;
+      if (name === 'head' || name === 'eye_L' || name === 'eye_R') {
+        eyeG = g;
+        eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
+      }
+      fn(g);
+      eyeG = prevG;
+      eyeLo = prevLo;
+    });
+  };
+  const part = sculptor({ bone });
+  const eyeSet = (x, y, z, color, mat) => {
+    if (!eyeG || !eyeLo) return;
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    const lx = xi - eyeLo[0];
+    const ly = yi - eyeLo[1];
+    const lz = zi - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      const c = typeof color === 'function' ? color(xi, yi, zi) : color;
+      if (c != null) {
+        eyeG.clear(lx, ly, lz);
+        eyeG.set(lx, ly, lz, 0x161414, 1);
+        eyeG.set(lx, ly, lz, c, mat);
+      }
+    }
+  };
+  const eyeBox = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+    const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+    for (let z = za; z <= zb; z++) {
+      for (let y = ya; y <= yb; y++) {
+        for (let x = xa; x <= xb; x++) {
+          const c = typeof colorOrFn === 'function' ? colorOrFn(x, y, z) : colorOrFn;
+          if (c != null) eyeSet(x, y, z, c, mat);
+        }
+      }
+    }
+  };
+  return { part, eyeSet, eyeBox };
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: 0.35,
+  nightGlow: 0.12,
+  moodTint: 'warm_amber',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.18, 0.04, 0.16]),
+      max: Object.freeze([-0.14, 0.14, 0.24]),
+    }),
+    center: Object.freeze([-0.16, 0.08, 0.2]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.02,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x382418,
+    eyelidHex: 0x2c2b2e,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.16, 0.04, 0.16]),
+      max: Object.freeze([0.2, 0.14, 0.24]),
+    }),
+    center: Object.freeze([0.18, 0.08, 0.2]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.02,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x382418,
+    eyelidHex: 0x2c2b2e,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
   idle: 'graze',
@@ -43,6 +137,13 @@ export const motionProfile = Object.freeze({
   windup: 0.60,
   strike: 0.24,
   recovery: 0.62,
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'ungulate',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Low',
+  attackStyle: 'horn_butt',
+  emergentActions: Object.freeze(['ruminate_cud', 'hoof_paw_ground', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
 });
 
 // Actions validated by CreatureActions.actionNames; `charge` is exposed via wrapper -> `attack_charge`.
@@ -91,7 +192,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 // Heavy cloven hoof pivots sit at y = 6 voxels (0.120m); broad soles rest flat at y = 0.
 export const motionFit = Object.freeze({
   version: 1,
-  preset: 'heavy',
+  preset: 'ungulate',
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
@@ -373,7 +474,7 @@ export function buildVisual(ctx = {}) {
     motionFit,
     availableActions: RIG_DECLARED_ACTIONS,
   });
-  const part = sculptor(model);
+  const { part, eyeBox } = createEyeSculptor(model);
 
   // 1. Broad Heavy Hindquarters / Pelvis
   part('pelvis', 'root', [0, 44, -18], [-19, 26, -39], [19, 64, 4], (draw) => {
@@ -506,17 +607,20 @@ export function buildVisual(ctx = {}) {
     for (const s of [-1, 1]) {
       draw.point(s * 3, 44, 75, PALETTE.hideCrease);
       draw.point(s * 3, 45, 75, PALETTE.hideCrease);
-      // Calm dark bovine eyes
-      draw.point(s * 9, 51, 59, PALETTE.eyeDark);
-      draw.point(s * 9, 51, 60, PALETTE.eyeDark);
-      draw.point(s * 9, 52, 59, PALETTE.eyeWarm);
+      // Calm dark bovine eyes (`eye_cornea`) with heavy brow lids (`eyelid_skin`)
+      eyeBox(s * 8, 53, 58, s * 9, 54, 61, PALETTE.hideDeep, 'eyelid_skin');
+      eyeBox(s * 8, 50, 58, s * 9, 50, 61, PALETTE.hideDeep, 'eyelid_skin');
+      eyeBox(s * 8, 51, 59, s * 9, 52, 60, (x, y, z) => (
+        y === 52 && z === 59 ? PALETTE.eyeWarm : PALETTE.eyeDark
+      ), 'eye_cornea');
       draw.point(s * 9, 52, 60, PALETTE.hideCrease);
     }
   });
 
   // 8. Articulated Lower Ruminant Jaw with Condyle Plug and Tongue
   part('jaw', 'head', hinge, [-10, 34, 52], [10, 49, 76], (draw) => {
-    mouth.condyle({ rod: draw.rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    draw.rod([[-3.529, 44, 56, 4], [3.529, 44, 56, 4]], mouth.meta.gum);
     draw.loft(headProfile, 55, 75, mouth.lower);
     mouth.dentition({ point: draw.point }, false);
   });
@@ -692,6 +796,7 @@ export const ASSET_ENTRY = Object.freeze({
   pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
   bounds: DEFAULT_BOUNDS,
   colliders: Object.freeze([DEFAULT_COLLIDER]),
+  eyeSockets: EYE_SOCKETS,
   motionProfile,
   motionFit,
   availableActions,

@@ -1,3 +1,4 @@
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 /**
  * @file src/content/packs/pets/rare_color_morph_companions/b6_p2_jadeplume_chickadee.js
  * Session 5 Phase 2 - Wave P2F52 Seat neon03:
@@ -72,10 +73,62 @@ const ORAL_TONGUE = 0xfda4af;
  * 2. Agile Mountain Tit Motion Profile, Humanoid Perch Fit & Actions
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: false, nightGlow: 0.14, moodTint: Object.freeze([0.22, 0.34, 0.30]) });
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.03855, 0.0055, 0.03295], max: [-0.02755, 0.0165, 0.04395] }, center: [-0.03305, 0.011, 0.03845], facing: [-1, 0, 0], voxelSize: 0.0055, pupilShape: 'Round', irisHex: '#1e293b', eyelidHex: '#262f34', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.03295, 0.0055, 0.03295], max: [0.04395, 0.0165, 0.04395] }, center: [0.03845, 0.011, 0.03845], facing: [1, 0, 0], voxelSize: 0.0055, pupilShape: 'Round', irisHex: '#1e293b', eyelidHex: '#262f34', nocturnal: false },
+]);
+
+function partMatOptB(boneFn, name, parent, pivot, lo, hi, draw, safeRodOffset = false) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  boneFn(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const ix = Math.round(x) - a, iy = Math.round(y) - b, iz = Math.round(z) - c;
+      if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
+      if (mat) g.set(ix, iy, iz, color, mat);
+      else g.set(ix, iy, iz, color);
+    };
+    const clear = (x, y, z) => {
+      const ix = Math.round(x) - a, iy = Math.round(y) - b, iz = Math.round(z) - c;
+      if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
+      g.clear(ix, iy, iz);
+    };
+    const rod = (nodes, color) => {
+      const colFn = safeRodOffset && typeof color === 'function'
+        ? (x, y, z) => color(x + a, y + b, z + c)
+        : color;
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color: colFn, stepsPerSeg: 44 }
+      );
+    };
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
-  idle: 'prowl',
-  strideHz: 2.8,
+  anatomicalPreset: 'avian',
+  wingBind: 'folded',
+  attackStyle: 'beak_peck_spur',
+  intelligenceTier: 'Low',
+  emergentActions: Object.freeze(['doze', 'sleep', 'preen', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  idle: 'preen',
+  strideHz: 1.95,
   sway: 0.048,
   lateral: 0.022,
   counter: 0.045,
@@ -111,9 +164,14 @@ const SOLE_Z_M = Number((1.5 * VOXEL_SIZE).toFixed(5));
 const UP_AXIS = Object.freeze([0, 1, 0]);
 const FWD_AXIS = Object.freeze([0, 0, 1]);
 
+const CHICKADEE_LEG_LIMITS = Object.freeze({
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.82, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.82, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+});
+
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -340,6 +398,7 @@ export function build(ctx = {}) {
   const builder = rig(ASSET_ID, VOXEL_SIZE, 'avian', ctx, {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
+    limits: CHICKADEE_LEG_LIMITS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     oral: mouth.meta,
     solve(n, t, clip) {
@@ -400,7 +459,7 @@ export function build(ctx = {}) {
   });
 
   // 4. Round Chickadee Head: Charcoal Cap, Snowy Cheeks, Sparkling Eyes & Upper Beak (`head`, z = 16..31)
-  add('head', 'neck', [0, 33, 16], [-10, 25, 13], [10, 43, 33], ({ point, loft }) => {
+  partMatOptB(builder.bone, 'head', 'neck', [0, 33, 16], [-10, 25, 13], [10, 43, 33], ({ point, clear, loft }) => {
     loft(BODY_PROFILE, 16, 31, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, SNOW_BELLY);
@@ -410,18 +469,32 @@ export function build(ctx = {}) {
       t > 0.65 ? JADE_MINT(x, y, z) : CAP_CHARCOAL(x, y, z),
     );
 
-    // Glossy dark button eyes with bright cream-yellow sparkle highlights
+    // Option B locked living chickadee eyes at exact original coordinates (sx*6..7, y=34..36, z=22..23)
     for (const sx of [-1, 1]) {
-      point(sx * 7, 34, 22, EYE_DARK);
-      point(sx * 7, 35, 22, EYE_DARK);
-      point(sx * 7, 34, 23, EYE_DARK);
-      point(sx * 7, 35, 23, EYE_SPARKLE);
+      for (let dz = 22; dz <= 23; dz++) {
+        for (let dy = 34; dy <= 36; dy++) {
+          clear(sx * 7, dy, dz);
+          clear(sx * 8, dy, dz);
+        }
+      }
+      for (let dz = 22; dz <= 23; dz++) {
+        for (let dy = 34; dy <= 35; dy++) {
+          point(sx * 5, dy, dz, 0x0c1018);
+          const isGlint = dy === 35 && dz === 23;
+          const isPupil = dy === 34 && dz === 22;
+          point(sx * 6, dy, dz, isGlint ? EYE_SPARKLE : isPupil ? 0x070a10 : EYE_DARK, 'eye_cornea');
+          point(sx * 7, dy, dz, isGlint ? EYE_SPARKLE : isPupil ? 0x070a10 : EYE_DARK, 'eye_cornea');
+        }
+        point(sx * 6, 36, dz, 0x262f34, 'eyelid_skin');
+        point(sx * 7, 36, dz, 0x262f34, 'eyelid_skin');
+        point(sx * 6, 37, dz, 0x1a2024, 'eyelid_skin');
+        point(sx * 7, 37, dz, 0x1a2024, 'eyelid_skin');
+      }
     }
   });
 
   // 5. Delicate Lower Songbird Beak (`jaw`)
-  add('jaw', 'head', [0, 32, 24], [-4, 29, 23], [4, 33, 31], ({ rod, loft }) => {
-    mouth.condyle({ rod });
+  add('jaw', 'head', [0, 32, 24], [-4, 29, 23], [4, 33, 31], ({ loft }) => {
     loft(BODY_PROFILE, 24, 30, mouth.lower);
   });
 
@@ -689,6 +762,8 @@ export const ASSET_ENTRY = Object.freeze({
   budget: BUDGET,
   iconRecipe: ICON_RECIPE,
   creatureMeta: CREATURE_META,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

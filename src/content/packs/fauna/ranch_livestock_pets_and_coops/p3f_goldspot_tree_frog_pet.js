@@ -55,9 +55,27 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: true,
+  nightGlow: false,
+  moodTint: 0xe89a1c,
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.0455, 0.026, 0.0325], max: [-0.039, 0.039, 0.052] }, center: [-0.04225, 0.0325, 0.04225], facing: [-1, 0, 0], voxelSize: 0.0065, pupilShape: 'HorizontalRect', irisHex: '#e89a1c', eyelidHex: '#3da142', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.0455, 0.026, 0.0325], max: [0.052, 0.039, 0.052] }, center: [0.04875, 0.0325, 0.04225], facing: [1, 0, 0], voxelSize: 0.0065, pupilShape: 'HorizontalRect', irisHex: '#e89a1c', eyelidHex: '#3da142', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
-  strideHz: 2.1,
+  anatomicalPreset: 'plantigrade',
+  bendSign: 1,
+  attackStyle: 'tongue_snap',
+  intelligenceTier: 'Instinct',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['throat_croak', 'leaf_cling', 'bug_snap']),
+  strideHz: 1.75,
   sway: 0.048,
   lateral: 0.032,
   counter: 0.044,
@@ -157,16 +175,16 @@ export const JOINT_LIMITS = Object.freeze({
   jaw: jointLimits('jaw', false, { rx: [-0.08, 0.65], ry: [-0.05, 0.05], rz: [-0.05, 0.05] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.15, 0.15], ry: [-0.15, 0.15], rz: [-0.12, 0.12] }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.65, 0.65], ry: [-0.3, 0.3], rz: [-0.35, 0.35] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.75, 0.5], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.75, 0.02], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
   leg_FL_paw: jointLimits('leg_FL_paw', false, { rx: [-0.45, 0.45], ry: [-0.25, 0.25], rz: [-0.2, 0.2] }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.65, 0.65], ry: [-0.3, 0.3], rz: [-0.35, 0.35] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.75, 0.5], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.75, 0.02], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
   leg_FR_paw: jointLimits('leg_FR_paw', false, { rx: [-0.45, 0.45], ry: [-0.25, 0.25], rz: [-0.2, 0.2] }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.85, 0.75], ry: [-0.35, 0.35], rz: [-0.35, 0.35] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.85, 0.7], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.85, 0.02], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
   leg_BL_paw: jointLimits('leg_BL_paw', false, { rx: [-0.55, 0.55], ry: [-0.25, 0.25], rz: [-0.22, 0.22] }),
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.85, 0.75], ry: [-0.35, 0.35], rz: [-0.35, 0.35] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.85, 0.7], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.85, 0.02], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
   leg_BR_paw: jointLimits('leg_BR_paw', false, { rx: [-0.55, 0.55], ry: [-0.25, 0.25], rz: [-0.22, 0.22] }),
 });
 
@@ -204,6 +222,7 @@ export const MOTION_FIT = Object.freeze({
       forward: Object.freeze([0, 0, 1]),
     }),
   ]),
+  anchors: Object.freeze([]),
 });
 
 // Continuous arched tree-frog axial profile [z, centreY, rx, ry] (-18 to +29)
@@ -229,6 +248,9 @@ function createMaterialPart(rigHandle) {
       const point = (x, y, z, color, mat = 1) => {
         if (color) g.set(x - a, y - b, z - c, color, mat);
       };
+      const clear = (x, y, z) => {
+        g.clear(x - a, y - b, z - c);
+      };
       const rod = (nodes, color, mat = 1) => {
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
@@ -249,7 +271,7 @@ function createMaterialPart(rigHandle) {
           }
         }
       };
-      draw({ point, rod, loft });
+      draw({ point, clear, rod, loft });
     });
   };
 }
@@ -348,7 +370,7 @@ export function buildVisual(ctx = {}) {
   });
 
   // 4. HEAD: Wide rounded frog head, high glossy amber eyes, tympanum eardrums & broad snout
-  partMat('head', 'neck_0', [0, 19, 15], [-13, 13, 12], [13, 30, 31], ({ point, loft }) => {
+  partMat('head', 'neck_0', [0, 19, 15], [-13, 13, 12], [13, 30, 31], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeFrogSkin(x, y, z, 0));
     loft(FROG_PROFILE, 15, 29, (x, y, z, v, u, depth) => {
       if (z >= 17) {
@@ -361,21 +383,41 @@ export function buildVisual(ctx = {}) {
       return shadeFrogSkin(x, y, z, v);
     });
 
-    // Prominent bulging glossy amber eyes perched on supraorbital ridges + tympanum discs
+    // Prominent supraorbital eye domes with Option B Living Eyes at exact original coords
     for (const s of [-1, 1]) {
       fillBox(point, s * 6 - 2, 22, 18, s * 6 + 2, 28, 24, (x, y, z) => {
         const dx = x - s * 6;
         const dy = y - 24.5;
         const dz = z - 21;
         if (dx * dx + dy * dy + dz * dz > 11.5) return null;
-        const isOuter = s < 0 ? x <= s * 6 - 1 : x >= s * 6 + 1;
-        if ((isOuter || z >= 22) && y <= 26 && y >= 23) {
-          if (y === 26 && z === 23 && Math.abs(x) >= 6) return PAL.eyeGlint;
-          if (y === 24 && z >= 21 && z <= 23 && isOuter) return PAL.eyePupil;
-          return [y >= 25 ? PAL.eyeGold : PAL.eyeAmber, 'iridescent_scale'];
-        }
         return [PAL.leafBright, 'iridescent_scale'];
       });
+      // 1) Clear recessed outer eye socket air cells
+      for (let y = 23; y <= 26; y += 1) {
+        for (let z = 20; z <= 22; z += 1) {
+          clear(s * 8, y, z);
+          clear(s * 9, y, z);
+        }
+      }
+      // 3) Layered eye_cornea (amber-gold iris + horizontal pupil + glint)
+      for (let y = 23; y <= 24; y += 1) {
+        for (let z = 20; z <= 22; z += 1) {
+          for (const dx of [6, 7]) {
+            const col = dx === 7 && y === 24 && z === 22
+              ? PAL.eyeGlint
+              : y === 24 && z >= 20 && z <= 21
+                ? PAL.eyePupil
+                : y === 24 ? PAL.eyeGold : PAL.eyeAmber;
+            point(s * dx, y, z, col, 'eye_cornea');
+          }
+        }
+      }
+      // 4) Upper eyelid shutter (eyelid_skin, 2x2x3 exposed)
+      for (let y = 25; y <= 26; y += 1) {
+        for (let z = 20; z <= 22; z += 1) {
+          for (const dx of [6, 7]) point(s * dx, y, z, PAL.leafEmerald, 'eyelid_skin');
+        }
+      }
 
       // Subtle circular tympanum (eardrum) behind each eye
       fillBox(point, s * 9, 18, 15, s * 10, 20, 17, (x, y, z) => {
@@ -527,6 +569,7 @@ export function buildVisual(ctx = {}) {
   }
 
   const handle = rigHandle.complete();
+  handle.motionFit = MOTION_FIT;
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
     const cancel = ctx.scope.onDispose(dispose);
@@ -563,6 +606,8 @@ export const ASSET_ENTRY = Object.freeze({
   craftTier: MASTER,
   voxelSizeMeters: VOXEL_SIZE,
   tags: Object.freeze(['fauna', 'ranch_pet', 'tree_frog', 'amphibious', 'companion']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

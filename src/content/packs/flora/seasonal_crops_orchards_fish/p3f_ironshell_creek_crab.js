@@ -46,8 +46,52 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+
+function partMat(bone, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Compound',
+  nocturnalDilate: false,
+  nightGlow: 0.14,
+  moodTint: Object.freeze([0.14, 0.14, 0.16]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.0476, 0.03672, 0.0136], max: [-0.0272, 0.05032, 0.034] }, center: [-0.0374, 0.04352, 0.0238], facing: [-1, 0, 0], voxelSize: 0.0068, pupilShape: 'Compound', irisHex: '#161618', eyelidHex: '#5e544a', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.034, 0.03672, 0.0136], max: [0.0544, 0.05032, 0.034] }, center: [0.0442, 0.04352, 0.0238], facing: [1, 0, 0], voxelSize: 0.0068, pupilShape: 'Compound', irisHex: '#161618', eyelidHex: '#5e544a', nocturnal: false },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'crustacean_arachnid',
+  anatomicalPreset: 'arachnid',
+  intelligenceTier: 'Instinct',
+  attackStyle: 'spider_fang_stab',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
   idle: 'forage',
   strideHz: 1.66,
   breathHz: 0.65,
@@ -293,18 +337,31 @@ export function buildIronshellCreekCrabRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 2. HEAD: Front epistome, oralSculpt mouthparts & raised glossy black stalked eyes
-  part('head', 'torso', [0, 10.6, 10], [-10, 7, 8], [10, 19, 17], (draw) => {
+  partMat(kernel.bone, 'head', 'torso', [0, 10.6, 10], [-10, 7, 8], [10, 19, 17], (draw) => {
     plugHead.draw(draw.loft, PAL.ironShell);
     draw.loft(HEAD_PROFILE, 10, 15, mouth.upper);
     mouth.dentition(draw, true);
 
-    // Pair of erect glossy black stalked eyes perched at front orbital notches
+    // Option B micro-recessed stalked compound crab eyes with dorsal orbital hood
     for (const s of [-1, 1]) {
       const ex = s * 5;
-      draw.rod([[ex, 13.0, 12.0, 1.1], [ex + s * 0.8, 16.5, 13.0, 1.0]], PAL.eyeStalk);
-      fillBox(draw, ex + s - 1, 16, 12, ex + s + 1, 18, 14, (x, y, z) => (
-        z === 14 && y === 18 && x === ex + s ? PAL.eyeGlint : PAL.eyeGloss
-      ));
+      draw.rod([[ex, 13.0, 12.0, 1.1], [ex + s * 0.8, 16.0, 13.0, 1.0]], PAL.eyeStalk);
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let y = 16; y <= 17; y++) {
+          for (let z = 12; z <= 14; z++) {
+            const x = ex + s + dx;
+            draw.clear(x, y, z);
+            if (z === 14 && dx === 0 && y === 16) continue;
+            const col = z === 14 && y === 17 && dx === 0 ? PAL.eyeGlint : PAL.eyeGloss;
+            draw.point(x, y, z, col, 'eye_cornea');
+          }
+        }
+        for (let y = 18; y <= 19; y++) {
+          for (let z = 12; z <= 14; z++) {
+            draw.point(ex + s + dx, y, z, PAL.eyeStalk, 'eyelid_skin');
+          }
+        }
+      }
     }
   });
 
@@ -616,6 +673,10 @@ export const ASSET_ENTRY = Object.freeze({
   }),
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Instinct',
+  attackStyle: 'spider_fang_stab',
   availableActions: AVAILABLE_ACTIONS,
   polymorphicInstance: CRAB_ARCHETYPE_INSTANCE,
   buildVisual,

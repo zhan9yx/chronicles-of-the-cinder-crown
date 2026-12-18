@@ -36,6 +36,39 @@ export const eyeProfile = Object.freeze({
   moodTint: Object.freeze([0.28, 0.34, 0.42]),
 });
 
+export const eyeSockets = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.072, 0.09, 0.072]),
+      max: Object.freeze([-0.018, 0.144, 0.108]),
+    }),
+    center: Object.freeze([-0.036, 0.126, 0.09]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.018,
+    pupilShape: 'Round',
+    irisHex: 0x4b5f70,
+    eyelidHex: 0xc89675,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.036, 0.09, 0.072]),
+      max: Object.freeze([0.09, 0.144, 0.108]),
+    }),
+    center: Object.freeze([0.054, 0.126, 0.09]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.018,
+    pupilShape: 'Round',
+    irisHex: 0x4b5f70,
+    eyelidHex: 0xc89675,
+    nocturnal: false,
+  }),
+]);
+
 export const intelligenceTier = 'High';
 
 export const emergentActions = Object.freeze([
@@ -971,19 +1004,25 @@ export function buildVisual(ctx = {}) {
     b.box(-2, 99, 5, 2, 99, 5, shadeStubble, 'skin_living');
     b.box(-1, 98, 5, 1, 98, 5, PAL.lipTint, 'skin_living');
 
-    // Deep-set 3D eye sockets + glossy cornea/iris/pupil (`eye_cornea`) + lower orbital rim (`eyelid_skin`)
+    // Option B deep-set 3D eye sockets: solid dark backing, 1-voxel brow overhang,
+    // layered eye_cornea inside socket bounds, and hard-edge eyelid_skin rim
     for (const s of [-1, 1]) {
       b.clear(s * 2, 102, 6);
       b.clear(s * 3, 102, 6);
       b.clear(s * 2, 103, 6);
       b.clear(s * 3, 103, 6);
+      // Solid dark orbital backing behind eyeball (never hollows through skull)
+      b.box(s * 2, 102, 3, s * 3, 103, 3, 0x261d1a, 'skin_living');
+      // 1-voxel brow overhang above socket
+      b.box(s * 2, 104, 5, s * 3, 104, 6, PAL.skinShadow, 'skin_living');
 
       // Lower eyelid / orbital crease (`eyelid_skin`)
       b.set(s * 2, 101, 5, PAL.eyelidTone, 'eyelid_skin');
       b.set(s * 3, 101, 5, PAL.eyelidTone, 'eyelid_skin');
       b.set(s * 4, 102, 5, PAL.eyelidCrease, 'eyelid_skin');
 
-      // Living glossy eyeball (`eye_cornea`)
+      // Living glossy eyeball (`eye_cornea`, 2v deep for LOD1 survival)
+      b.box(s * 2, 102, 4, s * 3, 103, 4, PAL.irisSteel, 'eye_cornea');
       b.set(s * 3, 102, 5, PAL.sclera, 'eye_cornea');
       b.set(s * 2, 102, 5, PAL.irisSteel, 'eye_cornea');
       b.set(s * 2, 103, 5, PAL.pupilDark, 'eye_cornea');
@@ -1283,6 +1322,7 @@ export const ASSET_ENTRY = Object.freeze({
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   eyeProfile,
+  eyeSockets,
   intelligenceTier,
   emergentActions,
   garmentMeta: GARMENT_META,
@@ -1295,6 +1335,7 @@ export const ASSET_ENTRY = Object.freeze({
     girthScale: GIRTH_SCALE,
     plainNamingVerified: true,
     eyeProfile,
+    eyeSockets,
     intelligenceTier,
     emergentActions,
     garmentMeta: GARMENT_META,

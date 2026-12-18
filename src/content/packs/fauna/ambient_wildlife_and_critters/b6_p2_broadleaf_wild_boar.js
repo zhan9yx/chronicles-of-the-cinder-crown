@@ -33,6 +33,7 @@ import {
   loftSocketPlug,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 export const ASSET_ID = 'c10_amb_broadleaf_wild_boar';
 export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
@@ -63,6 +64,40 @@ const ORAL_TONGUE = 0xc26e79;
  * 2. Motion Profile, Ungulate Contact Fit & Action Contracts
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'HorizontalRect', nocturnalDilate: 0.35, nightGlow: 0.12, moodTint: 'warm_amber' });
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.12, -0.015, 0.105]),
+      max: Object.freeze([-0.075, 0.06, 0.18]),
+    }),
+    center: Object.freeze([-0.0975, 0.015, 0.1425]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.015,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x221b18,
+    eyelidHex: 0x3b2c22,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.09, -0.015, 0.105]),
+      max: Object.freeze([0.135, 0.06, 0.18]),
+    }),
+    center: Object.freeze([0.1125, 0.015, 0.1425]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.015,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x221b18,
+    eyelidHex: 0x3b2c22,
+    nocturnal: false,
+  }),
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'forage',
@@ -78,6 +113,13 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.44,
   strike: 0.18,
   recovery: 0.48,
+  intelligenceTier: 'Low',
+  attackStyle: 'tusk_gore',
+  emergentActions: Object.freeze(['snout_root_soil', 'dust_bathe', 'hoof_paw_ground', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'ungulate',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -248,7 +290,14 @@ export function build(ctx = {}) {
   const neckToHeadPlug = loftSocketPlug(BODY_PROFILE, 28, 1, 0.34, 2);
   const headToNeckPlug = loftSocketPlug(BODY_PROFILE, 28, -1, 0.34, 2);
 
+  const boarLimits = {
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 1.05], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 1.05], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.95, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.95, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  };
   const builder = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
+    limits: boarLimits,
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -256,6 +305,28 @@ export function build(ctx = {}) {
   });
 
   const add = sculptor(builder);
+  const addEye = (name, parent, pivot, lo, hi, fn) =>
+    builder.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      const clearMat = (x, y, z) => {
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.clear(ix, iy, iz);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat, clearMat));
+    });
 
   // 1. Torso: Heavy Barrel Ribcage + High Bristled Shoulder Mane
   add('torso', 'root', [0, 42, 6], [-18, 25, -18], [18, 63, 28], ({ point, loft }) => {
@@ -302,10 +373,29 @@ export function build(ctx = {}) {
   });
 
   // 4. Head: Wedge Skull, Rooting Snout Disc, Upper Oral Vault & Upper Whetter Tusks
-  add('head', 'neck', [0, 39, 28], [-13, 27, 21], [13, 54, 54], ({ point, loft }) => {
+  addEye('head', 'neck', [0, 39, 28], [-13, 27, 21], [13, 54, 54], ({ point, loft }, setMat, clearMat) => {
     loft(BODY_PROFILE, 28, 52, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, HIDE_DARK);
+
+    // Fierce dark boar eyes set under bristled brow ridge (semantic eyelid + exposed cornea)
+    for (const sx of [-1, 1]) {
+      for (let x = Math.min(sx * 6, sx * 8); x <= Math.max(sx * 6, sx * 8); x++) {
+        for (let y = 38; y <= 42; y++) {
+          for (let z = 35; z <= 39; z++) {
+            clearMat(x, y, z);
+            setMat(x, y, z, 0x161414, 1);
+            const isCore = Math.abs(x) >= 6 && y >= 39 && y <= 40 && z >= 36 && z <= 38;
+            if (isCore) {
+              const col = (z === 38 && y === 40 && Math.abs(x) >= 7) ? EYE_GLINT : EYE_DARK;
+              setMat(x, y, z, col, 'eye_cornea');
+            } else if (y >= 41 || y === 38 || z === 35 || z === 39) {
+              setMat(x, y, z, HIDE_DARK, 'eyelid_skin');
+            }
+          }
+        }
+      }
+    }
 
     // Upper whetter tusks protruding slightly from upper lip flanks
     for (const sx of [-1, 1]) {
@@ -326,7 +416,8 @@ export function build(ctx = {}) {
 
   // 5. Jaw: Articulated Lower Jaw + Upturned Curved Ivory Boar Tusks
   add('jaw', 'head', [0, 32, 32], [-12, 26, 27], [12, 41, 52], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    rod([[-1.902, 32, 32, 2.5], [1.902, 32, 32, 2.5]], mouth.meta.gum);
     loft(BODY_PROFILE, 31, 51, mouth.lower);
     mouth.dentition({ point }, false);
 
@@ -584,6 +675,8 @@ export const ASSET_ENTRY = Object.freeze({
   budget: BUDGET,
   iconRecipe: ICON_RECIPE,
   creatureMeta: CREATURE_META,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

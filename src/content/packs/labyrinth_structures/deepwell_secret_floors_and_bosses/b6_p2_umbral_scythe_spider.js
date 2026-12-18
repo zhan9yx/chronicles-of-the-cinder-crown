@@ -53,6 +53,46 @@ export const availableActions = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Compound',
+  nocturnalDilate: true,
+  nightGlow: 0.72,
+  moodTint: Object.freeze([0.75, 0.52, 0.99]),
+});
+
+
+function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  const origin = pivot.map((v, i) => v - lo[i]);
+  rigHandle.bone(name, parent, pivot, dims, origin, (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 }
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.144, 0.0576, 0.216], max: [0, 0.1296, 0.288] }, center: [-0.072, 0.0936, 0.252], facing: [0, 0, 1], voxelSize: 0.036, pupilShape: 'Compound', irisHex: '#c084fc', eyelidHex: '#1b1528', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.036, 0.0576, 0.216], max: [0.18, 0.1296, 0.288] }, center: [0.108, 0.0936, 0.252], facing: [0, 0, 1], voxelSize: 0.036, pupilShape: 'Compound', irisHex: '#c084fc', eyelidHex: '#1b1528', nocturnal: true },
+]);
+
 export const motionProfile = Object.freeze({
   archetype: 'crustacean_arachnid',
   idle: 'prowl',
@@ -70,6 +110,11 @@ export const motionProfile = Object.freeze({
   strike: 0.14,
   recovery: 0.38,
   availableActions,
+  anatomicalPreset: 'heavy',
+  attackStyle: 'spider_fang_stab',
+  intelligenceTier: 'Instinct',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 const UP_VEC = Object.freeze([0, 1, 0]);
@@ -344,20 +389,37 @@ export function buildVisual(ctx = {}) {
   });
 
   // --- CLUSTERED LUMINOUS EYES & VENOMOUS CHELICERAE (head, jaw) ---
-  part('head', 'torso', [0, 11.4, 18], [-9, 6, 15], [9, 18, 28], (draw) => {
+  sculptHeadWithMat(model, 'head', 'torso', [0, 11.4, 18], [-9, 6, 15], [9, 18, 28], (draw) => {
     plugHead.draw(draw.loft, PAL.UMBRAL_ABYSS);
     draw.loft(SPIDER_PROFILE, 18, 26, mouth.upper);
     mouth.dentition(draw, true);
-    mouth.condyle(draw);
-    // Cluster of 6 glowing umbral-violet spider eyes across the front brow
-    draw.point(2, 14, 24, PAL.VIOLET_PALE);
-    draw.point(-2, 14, 24, PAL.VIOLET_PALE);
-    draw.point(2, 14, 25, PAL.BONE_WHITE);
-    draw.point(-2, 14, 25, PAL.BONE_WHITE);
-    draw.point(4, 13, 23, PAL.VIOLET_GLOW);
-    draw.point(-4, 13, 23, PAL.VIOLET_GLOW);
-    draw.point(5, 14, 21, PAL.VIOLET_GLOW);
-    draw.point(-5, 14, 21, PAL.VIOLET_GLOW);
+    // Option B micro-recessed cluster of glowing umbral-violet spider eyes across the front brow
+    for (const s of [-1, 1]) {
+      for (let ex = 1; ex <= 4; ex++) {
+        for (let ey = 13; ey <= 16; ey++) {
+          draw.clear(s * ex, ey, 26);
+          draw.clear(s * ex, ey, 25);
+          draw.point(s * ex, ey, 23, 0x0b0814);
+        }
+      }
+      for (let ex = 1; ex <= 4; ex++) {
+        draw.point(s * ex, 17, 25, PAL.UMBRAL_ABYSS);
+        draw.point(s * ex, 17, 24, PAL.UMBRAL_ABYSS);
+        draw.point(s * ex, 15, 25, 0x1b1528, 'eyelid_skin');
+        draw.point(s * ex, 16, 25, 0x1b1528, 'eyelid_skin');
+        draw.point(s * ex, 15, 24, 0x1b1528, 'eyelid_skin');
+        draw.point(s * ex, 16, 24, 0x1b1528, 'eyelid_skin');
+      }
+      for (let ex = 1; ex <= 4; ex++) {
+        for (let ey = 13; ey <= 14; ey++) {
+          const isGlint = ex === 2 && ey === 14;
+          const isCenter = ex === 2 || ex === 3;
+          const col = isGlint ? PAL.BONE_WHITE : isCenter ? PAL.VIOLET_PALE : PAL.VIOLET_GLOW;
+          draw.point(s * ex, ey, 24, col, 'eye_cornea');
+          draw.point(s * ex, ey, 25, col, 'eye_cornea');
+        }
+      }
+    }
     // Curved bone-white venomous chelicerae fangs
     for (const side of [-1, 1]) {
       draw.rod(
@@ -608,6 +670,8 @@ export const ASSET_ENTRY = Object.freeze({
   sizeTier: 'large_beast',
   voxelSizeMeters: VOXEL_SIZE_M,
   availableActions,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile,
   motionFit,
   buildVisual,

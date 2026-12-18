@@ -1,0 +1,253 @@
+{
+  "wave": "RK-W09",
+  "totalCount": 16,
+  "passCount": 16,
+  "failCount": 0,
+  "items": [
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_drow_fungal_stonehouse.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_drow_silk_weaving_shed.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_duergar_blackstone_kiln.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_duergar_rail_ore_depot.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_gnome_brass_pipe_organ_house.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_gnome_cogwheel_horology.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit",
+        "strip_three_math",
+        "rotate_amplitude_to_oscillate:1"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_halfling_creek_grist_cot.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_lizardfolk_stilted_reed_lodge.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_tiefling_crimson_elixir_lab.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_tiefling_darkiron_spire_house.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_catfolk_rattan_fish_terrace.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_drow_glowcap_waypavilion.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured primary interior envelope derived from built shell bounds and floor datum",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_duergar_quench_hammer_forge.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured primary interior envelope derived from built shell bounds and floor datum",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_giantkin_cedar_longhall.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 1-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_giantkin_mossstone_sheepfold.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "RK-W09",
+      "phase": "B",
+      "file": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_gnome_clockdrive_test_shed.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 1-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    }
+  ]
+}

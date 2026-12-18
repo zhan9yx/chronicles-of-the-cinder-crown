@@ -19,13 +19,53 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Compound',
+  nocturnalDilate: true,
+  nightGlow: 0.35,
+  moodTint: Object.freeze([0.62, 0.96, 1.0]),
+});
+
+
+function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  const origin = pivot.map((v, i) => v - lo[i]);
+  rigHandle.bone(name, parent, pivot, dims, origin, (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 }
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'cephalothorax', bounds: { min: [-0.0348, 0.0464, 0.0812], max: [-0.029, 0.058, 0.0986] }, center: [-0.0319, 0.0522, 0.0899], facing: [-1, 0, 0], voxelSize: 0.0058, pupilShape: 'Compound', irisHex: '#10141c', eyelidHex: '#8cc8e6', nocturnal: true },
+  { side: 'R', bone: 'cephalothorax', bounds: { min: [0.0348, 0.0464, 0.0812], max: [0.0406, 0.058, 0.0986] }, center: [0.0377, 0.0522, 0.0899], facing: [1, 0, 0], voxelSize: 0.0058, pupilShape: 'Compound', irisHex: '#10141c', eyelidHex: '#8cc8e6', nocturnal: true },
+]);
+
 const MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
-  idle: 'prowl',
+  idle: 'coil',
   strideHz: 1.45,
   breathHz: 0.48,
-  breath: 0.014,
-  sway: 0.16,
+  breath: 0.003,
+  sway: 0.08,
   lateral: 0.036,
   counter: 0.045,
   tailLag: 0.82,
@@ -33,6 +73,11 @@ const MOTION_PROFILE = Object.freeze({
   windup: 0.22,
   strike: 0.14,
   recovery: 0.38,
+  anatomicalPreset: 'gel',
+  attackStyle: 'tail_whip',
+  intelligenceTier: 'Instinct',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 const SPECIAL_MATERIAL_CHANNELS = Object.freeze({
@@ -136,7 +181,7 @@ function makeMotionFit() {
     version: 1,
     preset: 'gel',
     contacts: [
-      { id: 'base', chain: ['cephalothorax'], at: [0, -16 * vs, 0], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'base', chain: ['cephalothorax'], at: [0, -11 * vs, 0], up: [0, 1, 0], forward: [0, 0, 1] },
     ],
     anchors: [
       { id: 'spring_core', bone: 'cephalothorax', at: [0, 1 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
@@ -264,7 +309,7 @@ export function buildVisual(ctx = {}) {
 
   // 1. Cephalothorax (translucent crystal carapace, internal spring core, serrated rostrum, glossy black stalked eyes)
   const cephaloBackPlug = loftSocketPlug(profile, 3, -1, 0.22, 2);
-  part('cephalothorax', 'root', [0, 17, 13], [-10, 10, cephaloBackPlug.from - 2], [10, 27, 41], ({ point, rod, loft }) => {
+  sculptHeadWithMat(r, 'cephalothorax', 'root', [0, 11, 13], [-10, 10, cephaloBackPlug.from - 2], [10, 27, 41], ({ point, clear, rod, loft }) => {
     loft(profile, 3, 33, mouth.upper);
     cephaloBackPlug.draw(loft, pal.crystalIce);
     // Serrated translucent crystal rostrum horn projecting forward
@@ -272,11 +317,31 @@ export function buildVisual(ctx = {}) {
     for (let z = 25; z <= 35; z += 3) {
       point(0, 23, z, pal.crystalRim(0, 23, z));
     }
-    // Glossy black stalked compound eyes with bright crystal glint
+    // Option B micro-recessed stalked compound eyes with crystal eyelid hood
     for (const s of [-1, 1]) {
-      rod([[s * 3.0, 19.2, 24.5, 1.1], [s * 5.6, 20.6, 27.5, 1.1]], pal.crystalRim);
-      box(point, s * 5, 19, 27, s * 7, 21, 29, pal.eyeBlack);
-      point(s * 6, 21, 29, pal.eyeGlint(s * 6, 21, 29));
+      rod([[s * 3.0, 19.2, 24.5, 1.1], [s * 5.0, 20.2, 27.5, 1.1]], pal.crystalRim);
+      for (let ey = 19; ey <= 22; ey++) {
+        for (let ez = 27; ez <= 30; ez++) {
+          clear(s * 8, ey, ez);
+          clear(s * 7, ey, ez);
+          point(s * 5, ey, ez, 0x0a0d14);
+        }
+      }
+      for (let ez = 27; ez <= 30; ez++) {
+        point(s * 7, 23, ez, 0xa8dcf5);
+        point(s * 6, 23, ez, 0xa8dcf5);
+        point(s * 7, 21, ez, 0x8cc8e6, 'eyelid_skin');
+        point(s * 7, 22, ez, 0x8cc8e6, 'eyelid_skin');
+        point(s * 6, 21, ez, 0x8cc8e6, 'eyelid_skin');
+        point(s * 6, 22, ez, 0x8cc8e6, 'eyelid_skin');
+      }
+      for (let ey = 19; ey <= 20; ey++) {
+        for (let ez = 27; ez <= 29; ez++) {
+          const isGlint = ey === 20 && ez === 29;
+          const col = isGlint ? 0xe8fbff : 0x10141c;
+          point(s * 6, ey, ez, col, 'eye_cornea');
+        }
+      }
     }
   });
 
@@ -394,7 +459,10 @@ export function buildVisual(ctx = {}) {
   const out = r.complete();
   const applyMat = (node, key) => {
     if (!node || !Array.isArray(node.buffers)) return;
-    for (const buf of node.buffers) buf.materialKey = key;
+    for (const buf of node.buffers) {
+      if (buf.materialKey === 'eye_cornea' || buf.materialKey === 'eyelid_skin') continue;
+      buf.materialKey = key;
+    }
   };
   for (const boneName of ['cephalothorax', 'spine_01', 'spine_02', 'spine_03', 'tail_01', 'tail_02']) {
     applyMat(out.joints?.[boneName], 'translucent_gel');
@@ -429,6 +497,8 @@ export const ASSET_ENTRY = Object.freeze({
   dietType: 'omnivore',
   voxelSize: VOXEL_SIZE,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionFit: MOTION_FIT,
   motionProfile: MOTION_PROFILE,
   specialMaterialChannels: SPECIAL_MATERIAL_CHANNELS,

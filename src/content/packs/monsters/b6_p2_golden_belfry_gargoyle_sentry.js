@@ -14,7 +14,7 @@
  *   brow crown, and `oralSculpt` fanged maw with articulated `jaw` (`oral: mouth.meta`).
  * - Muscular clawed arms (`arm_L/R_upper/lower`) and crouched taloned stone legs
  *   (`leg_L/R_upper/lower -> foot_L/R`) strictly grounded at `y = 0` with calibrated
- *   `motionFit` (`preset: 'humanoid'`, `contacts: ['L', 'R']`).
+ *   `motionFit` (`preset: 'avian'`, `contacts: ['L', 'R']`).
  */
 
 import {
@@ -60,7 +60,56 @@ const ORAL_TONGUE = 0x874550;
  * 2. Winged Sentry Motion Profile, Humanoid Perch Fit & Actions
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: 0.1,
+  nightGlow: 0.85,
+  moodTint: 'arcane_ember',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.126, 0.09, 0.09]),
+      max: Object.freeze([-0.036, 0.18, 0.198]),
+    }),
+    center: Object.freeze([-0.099, 0.126, 0.162]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.018,
+    pupilShape: 'GlowingCore',
+    irisHex: 0xf5a623,
+    eyelidHex: 0x4c4842,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.054, 0.09, 0.09]),
+      max: Object.freeze([0.144, 0.18, 0.198]),
+    }),
+    center: Object.freeze([0.117, 0.126, 0.162]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.018,
+    pupilShape: 'GlowingCore',
+    irisHex: 0xf5a623,
+    eyelidHex: 0x4c4842,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: 'Instinct',
+  attackStyle: 'raptor_talon_dive',
+  emergentActions: Object.freeze(['sun_bask', 'doze', 'flee_panic']),
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'spread',
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   archetype: 'avian_winged',
   idle: 'perch',
   wingLag: 0.58,
@@ -105,7 +154,7 @@ const FWD_AXIS = Object.freeze([0, 0, 1]);
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -360,7 +409,38 @@ export function build(ctx = {}) {
     oral: mouth.meta,
   });
 
-  const add = sculptor(builder);
+
+function sculptorWithEyeMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, draw) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      draw({ point, clear, rod, loft });
+    });
+  };
+}
+
+  const add = sculptorWithEyeMat(builder);
 
   // 1. Pelvis: Chiseled Basalt Hips & Gilded Loin Plaque
   add('pelvis', 'root', [0, 44, 0], [-13, 36, -11], [13, 52, 11], ({ point, loft }) => {
@@ -452,6 +532,37 @@ export function build(ctx = {}) {
       }
       // Pointed swept stone ears
       fillTaperedLimb(point, sx * 7, 88, 2, sx * 13, 91, -4, 1.8, 0.7, (x, y, z) => STONE_LIGHT(x, y, z));
+    }
+    // Option B in-place eye socket: clear old pocket & carve 1-voxel dark backing
+    for (const _es of [-1, 1]) {
+      for (let _ox = 0; _ox <= 1; _ox++) {
+        for (let _oy = 0; _oy <= 1; _oy++) {
+          for (let _oz = 0; _oz <= 1; _oz++) {
+            if (typeof clear === 'function') clear(_es * (4 + _ox), 88 + _oy, 10 + _oz);
+          }
+        }
+      }
+      for (let _oy = 0; _oy <= 1; _oy++) {
+        for (let _oz = -1; _oz <= 1; _oz++) {
+          point(_es * (4 - 1), 88 + _oy, 10 + _oz, 0x0e0f12, 1);
+        }
+      }
+    }
+    // Glowing amber belfry sentry eyes ('eye_cornea') & stone brow socket ('eyelid_skin')
+    for (const sx of [-1, 1]) {
+      for (let z = 9; z <= 13; z += 1) {
+        for (let dx = 3; dx <= 6; dx += 1) {
+          point(sx * dx, 90, z, STONE_DARK(sx * dx, 90, z), 'eyelid_skin');
+          point(sx * dx, 91, z, STONE_DARK(sx * dx, 91, z), 'eyelid_skin');
+          point(sx * dx, 87, z, STONE_DARK(sx * dx, 87, z), 'eyelid_skin');
+        }
+      }
+      for (let z = 11; z <= 14; z += 1) {
+        for (let dx = 5; dx <= 7; dx += 1) {
+          point(sx * dx, 88, z, EYE_AMBER, 'eye_cornea');
+          point(sx * dx, 89, z, EYE_AMBER, 'eye_cornea');
+        }
+      }
     }
     // Gilded crown central spire
     fillTaperedLimb(point, 0, 94, 8, 0, 99, 9, 1.6, 0.6, (x, y, z) => GILDED_BRIGHT(x, y, z));
@@ -810,6 +921,8 @@ export const ASSET_ENTRY = Object.freeze({
   creatureMeta: CREATURE_META,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   createInstance,
   buildVisual,

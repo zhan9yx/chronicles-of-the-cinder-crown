@@ -80,7 +80,56 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Heavy Burrowing Hexapod Fit & Actions
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Compound',
+  nocturnalDilate: 0.15,
+  nightGlow: 0.1,
+  moodTint: 'amber_chitin',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.208, 0, 0.156]),
+      max: Object.freeze([-0.156, 0.182, 0.312]),
+    }),
+    center: Object.freeze([-0.182, 0.091, 0.234]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.026,
+    pupilShape: 'Compound',
+    irisHex: 0xffa828,
+    eyelidHex: 0x2d2b34,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.182, 0, 0.156]),
+      max: Object.freeze([0.234, 0.182, 0.312]),
+    }),
+    center: Object.freeze([0.208, 0.091, 0.234]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.026,
+    pupilShape: 'Compound',
+    irisHex: 0xffa828,
+    eyelidHex: 0x2d2b34,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+
 export const BURROW_BEETLE_MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'heavy',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Low',
+  attackStyle: 'hoof_kick',
+  emergentActions: Object.freeze(['hoof_paw_ground', 'dust_bathe', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'crustacean_arachnid',
   idle: 'guard',
   strideHz: 1.58,
@@ -147,25 +196,25 @@ export const BURROW_BEETLE_MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'FL',
       chain: Object.freeze(['leg_L1_upper', 'leg_L1_lower']),
-      at: Object.freeze([-4 * VOXEL_SIZE_M, -15 * VOXEL_SIZE_M, 0]),
+      at: Object.freeze([-4 * VOXEL_SIZE_M, -17 * VOXEL_SIZE_M, 0]),
       ...FIT_FRAME,
     }),
     Object.freeze({
       id: 'FR',
       chain: Object.freeze(['leg_R1_upper', 'leg_R1_lower']),
-      at: Object.freeze([4 * VOXEL_SIZE_M, -15 * VOXEL_SIZE_M, 0]),
+      at: Object.freeze([4 * VOXEL_SIZE_M, -17 * VOXEL_SIZE_M, 0]),
       ...FIT_FRAME,
     }),
     Object.freeze({
       id: 'BL',
       chain: Object.freeze(['leg_L3_upper', 'leg_L3_lower']),
-      at: Object.freeze([-4 * VOXEL_SIZE_M, -15 * VOXEL_SIZE_M, 0]),
+      at: Object.freeze([-4 * VOXEL_SIZE_M, -17 * VOXEL_SIZE_M, 0]),
       ...FIT_FRAME,
     }),
     Object.freeze({
       id: 'BR',
       chain: Object.freeze(['leg_R3_upper', 'leg_R3_lower']),
-      at: Object.freeze([4 * VOXEL_SIZE_M, -15 * VOXEL_SIZE_M, 0]),
+      at: Object.freeze([4 * VOXEL_SIZE_M, -17 * VOXEL_SIZE_M, 0]),
       ...FIT_FRAME,
     }),
   ]),
@@ -297,7 +346,38 @@ export function buildVisual(ctx = {}) {
     },
   });
 
-  const part = sculptor(rigHandle);
+
+function sculptorWithHeadMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, draw) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      draw({ point, rod, loft, clear });
+    });
+  };
+}
+
+  const part = sculptorWithHeadMat(rigHandle);
 
   // --------------------------------------------------------------------------
   // 1. AXIAL BODY: Heavy Domed Abdomen (`abdomen`) & Armored Pronotum (`thorax`)
@@ -415,7 +495,7 @@ export function buildVisual(ctx = {}) {
     [0, 20, 20],
     [evenLo(-13), evenLo(10), evenLo(Math.min(14, headPlug.from))],
     [13, 32, 43],
-    ({ point, loft, rod }) => {
+    ({ point, loft, rod, clear}) => {
       headPlug.draw(loft, PAL.shellBasalt);
       // Generous solid cranial throat housing behind & below jaw hinge (zero throat leaks/tears)
       fillEllipsoid(point, 0, 18.5, 19.0, 10.6, 9.0, 7.6, (x, y, z) =>
@@ -443,13 +523,38 @@ export function buildVisual(ctx = {}) {
         );
       }
 
-      // Luminous amber miner-lamp compound eyes
-      for (const s of [-1, 1]) {
-        for (let dy = 0; dy <= 2; dy++) {
-          point(s * 8, 22 + dy, 28, PAL.eyeAmber);
-          point(s * 8, 22 + dy, 29, dy === 1 ? PAL.eyeCore : PAL.eyeAmber);
+      // Option B recessed eye socket cavity + solid dark backing + 1-vox brow overhang
+      for (const _es of [-1, 1]) {
+        for (let _ey = 22; _ey <= 24; _ey++) {
+          for (let _ez = 28; _ez <= 29; _ez++) {
+            for (let _ex = 7; _ex <= 8; _ex++) clear(_es * _ex, _ey, _ez);
+            point(_es * 6, _ey, _ez, 0x111014);
+          }
+          point(_es * 7, _ey, 27, 0x111014);
         }
-        point(s * 8, 24, 29, PAL.eyeGlint);
+        for (let _ex = 7; _ex <= 8; _ex++) {
+          for (let _ez = 28; _ez <= 29; _ez++) {
+            point(_es * _ex, 25, _ez, 0x2d2b34, 'eyelid_skin');
+          }
+        }
+      }
+      // Orbital chitin brow/socket rim ('eyelid_skin') & luminous amber compound eyes ('eye_cornea')
+      for (const s of [-1, 1]) {
+        for (let bz = 26; bz <= 31; bz++) {
+          for (let dx = 7; dx <= 8; dx++) {
+            point(s * dx, 25, bz, PAL.shellBasalt, 'eyelid_skin');
+            point(s * dx, 26, bz, PAL.shellBasalt, 'eyelid_skin');
+            point(s * dx, 21, bz, PAL.shellBasalt, 'eyelid_skin');
+            point(s * dx, 20, bz, PAL.shellBasalt, 'eyelid_skin');
+          }
+        }
+        for (let dy = 0; dy <= 2; dy++) {
+          for (let dx = 7; dx <= 8; dx++) {
+            point(s * dx, 22 + dy, 28, PAL.eyeAmber, 'eye_cornea');
+            point(s * dx, 22 + dy, 29, dy === 1 && dx === 8 ? PAL.eyeCore : PAL.eyeAmber, 'eye_cornea');
+          }
+        }
+        point(s * 8, 24, 29, PAL.eyeGlint, 'eye_cornea');
       }
     }
   );
@@ -464,7 +569,8 @@ export function buildVisual(ctx = {}) {
     [evenLo(-11), evenLo(10), evenLo(14)],
     [11, 24, 40],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
+      // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+      rod([[-4.841, 18, 20, 4], [4.841, 18, 20, 4]], mouth.meta.gum);
       loft(BURROW_SECTIONS, jawHinge[2], 38, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -627,7 +733,14 @@ export function buildVisual(ctx = {}) {
  * 5. Asset Registry Entry & Polymorphic Archetype Exports
  * ========================================================================== */
 
+export const MOTION_PROFILE = BURROW_BEETLE_MOTION_PROFILE;
+export const MOTION_FIT = BURROW_BEETLE_MOTION_FIT;
+
 export const ASSET_ENTRY = Object.freeze({
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   id: ASSET_ID,
   packId: PACK_ID,
   name: '晶背掘地虫',

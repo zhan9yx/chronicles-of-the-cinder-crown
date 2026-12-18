@@ -62,7 +62,55 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: 0.65,
+  nightGlow: 0.52,
+  moodTint: 'carrion_pale',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.072, 0.072, 0.099]),
+      max: Object.freeze([0, 0.144, 0.153]),
+    }),
+    center: Object.freeze([-0.036, 0.108, 0.117]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.018,
+    pupilShape: 'GlowingCore',
+    irisHex: 0xdde8d6,
+    eyelidHex: 0x2a2d28,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.018, 0.072, 0.099]),
+      max: Object.freeze([0.09, 0.144, 0.153]),
+    }),
+    center: Object.freeze([0.054, 0.108, 0.117]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.018,
+    pupilShape: 'GlowingCore',
+    irisHex: 0xdde8d6,
+    eyelidHex: 0x2a2d28,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  attackStyle: 'nimble_stab',
+  intelligenceTier: 'Low',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'forage_scavenge', 'flee_panic']),
   archetype: 'biped',
   idle: 'prowl',
   strideHz: 1.66,
@@ -89,14 +137,14 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'L',
       chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'leg_L_foot']),
-      at: Object.freeze([0, -4.0 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      at: Object.freeze([0, -5.5 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'R',
       chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'leg_R_foot']),
-      at: Object.freeze([0, -4.0 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      at: Object.freeze([0, -5.5 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -301,6 +349,7 @@ export function buildGhoulBaseRig(id = ASSET_ID, ctx = {}) {
     oral: ORAL_META,
     limits: GHOUL_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
+  eyeSockets: EYE_SOCKETS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
@@ -457,12 +506,20 @@ export function buildGhoulBaseRig(id = ASSET_ID, ctx = {}) {
       },
     );
 
-    // Deep-set hollow eye sockets with eerie glowing pale-white eyes (L = -X, R = +X)
+    // Option B recessed eye sockets: dark orbital backing, 1-voxel brow overhang,
+    // 2x2x2 layered eye_cornea (for LOD1 survival), and hard-edge eyelid_skin rim (L = -X, R = +X)
     for (const s of [-1, 1]) {
       const ex = s * 3;
-      fillBox(draw, ex - 1, 83, 14, ex + 1, 84, 14, PAL.socketDark, 'eyelid_skin');
-      fillBox(draw, ex - 1, 85, 14, ex + 1, 85, 14, boneGrime, 'eyelid_skin');
-      draw.point(ex, 84, 15, PAL.eyeGhost, 'eye_cornea');
+      const exLo = Math.min(ex, ex - s);
+      const exHi = Math.max(ex, ex - s);
+      // Solid dark socket backing behind eyeball
+      fillBox(draw, exLo, 83, 13, exHi, 84, 13, PAL.socketDark);
+      // 1-voxel brow ridge overhang above socket
+      fillBox(draw, exLo - 1, 85, 14, exHi + 1, 85, 16, boneGrime, 'eyelid_skin');
+      // Lower eyelid orbital rim
+      fillBox(draw, exLo, 82, 14, exHi, 82, 15, PAL.socketDark, 'eyelid_skin');
+      // Layered eye_cornea strictly inside socket bounds (2x2x2 for LOD1 preservation)
+      fillBox(draw, exLo, 83, 14, exHi, 84, 15, PAL.eyeGhost, 'eye_cornea');
       draw.point(ex - s, 84, 15, PAL.eyeCore, 'eye_cornea');
     }
 
@@ -777,6 +834,7 @@ export const ASSET_ENTRY = Object.freeze({
     nightGlow: 0.65,
     moodTint: 'sickly_jade',
   }),
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier: 'Instinct',
   emergentPrimitives: Object.freeze(['doze', 'sleep', 'flee_panic']),
   creatureMeta: Object.freeze({

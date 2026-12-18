@@ -176,6 +176,9 @@ const COUNTER_GEAR_ACCEPTS = Object.freeze([
   'coin_pouch',
   'prize_token',
   'small_item',
+  'pouch',
+  'parlor_game',
+  'lantern_small',
 ]);
 
 export const atomicSpec = Object.freeze({
@@ -216,6 +219,9 @@ export const atomicSpec = Object.freeze({
         'trophy',
         'ribbon',
         'small_item',
+        'pouch',
+        'parlor_game',
+        'lantern_small',
       ]),
       clearanceM: Object.freeze([1.56, 0.34, 0.22]),
     }),
@@ -230,8 +236,11 @@ export const atomicSpec = Object.freeze({
         'festival_banner',
         'lantern',
         'prize_garland',
+        'lantern_small',
+        'collectible',
+        'ribbon',
       ]),
-      clearanceM: Object.freeze([1.44, 0.42, 0.16]),
+      clearanceM: Object.freeze([1.44, 0.48, 0.26]),
     }),
     Object.freeze({
       id: 'storage_counter_gear_chest',

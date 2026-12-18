@@ -32,6 +32,100 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+function createEyeSculptor(r) {
+  let eyeG = null;
+  let eyeLo = null;
+  const origBone = r.bone.bind(r);
+  const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
+    if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
+    return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+      const prevG = eyeG;
+      const prevLo = eyeLo;
+      if (name === 'head' || name === 'eye_L' || name === 'eye_R') {
+        eyeG = g;
+        eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
+      }
+      fn(g);
+      eyeG = prevG;
+      eyeLo = prevLo;
+    });
+  };
+  const part = sculptor({ bone });
+  const eyeSet = (x, y, z, color, mat) => {
+    if (!eyeG || !eyeLo) return;
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    const lx = xi - eyeLo[0];
+    const ly = yi - eyeLo[1];
+    const lz = zi - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      const c = typeof color === 'function' ? color(xi, yi, zi) : color;
+      if (c != null) {
+        eyeG.clear(lx, ly, lz);
+        eyeG.set(lx, ly, lz, 0x161414, 1);
+        eyeG.set(lx, ly, lz, c, mat);
+      }
+    }
+  };
+  const eyeBox = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+    const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+    for (let z = za; z <= zb; z++) {
+      for (let y = ya; y <= yb; y++) {
+        for (let x = xa; x <= xb; x++) {
+          const c = typeof colorOrFn === 'function' ? colorOrFn(x, y, z) : colorOrFn;
+          if (c != null) eyeSet(x, y, z, c, mat);
+        }
+      }
+    }
+  };
+  return { part, eyeSet, eyeBox };
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.04, -0.008, 0]),
+      max: Object.freeze([-0.016, 0.04, 0.04]),
+    }),
+    center: Object.freeze([-0.028, 0.012, 0.02]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.008,
+    pupilShape: 'Round',
+    irisHex: 0xd97706,
+    eyelidHex: 0x8b5a3c,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.024, -0.008, 0]),
+      max: Object.freeze([0.048, 0.04, 0.04]),
+    }),
+    center: Object.freeze([0.036, 0.012, 0.02]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.008,
+    pupilShape: 'Round',
+    irisHex: 0xd97706,
+    eyelidHex: 0x8b5a3c,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'graze',
@@ -43,6 +137,14 @@ export const MOTION_PROFILE = Object.freeze({
   headBob: 0.14,
   jawOpen: 0.34,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Low',
+  attackStyle: 'beak_peck_spur',
+  emergentActions: Object.freeze(['preen', 'dust_bathe', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'folded',
 });
 
 const HEN_JOINT_LIMITS = Object.freeze({
@@ -54,7 +156,7 @@ const HEN_JOINT_LIMITS = Object.freeze({
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -227,7 +329,7 @@ function buildSpeckledFarmHenRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(kernel);
+  const { part, eyeBox } = createEyeSculptor(kernel);
 
   // 1. TORSO (plump speckled barnyard hen body)
   part('torso', 'root', [0, 17, 0], [-12, 8, -17], [12, 28, 14], (draw) => {
@@ -266,13 +368,15 @@ function buildSpeckledFarmHenRig(id = ASSET_ID, ctx = {}) {
       }
     }
 
-    // Bright amber eyes with crisp white glint
+    // Bright amber eyes (`eye_cornea`) with orbital eyelids (`eyelid_skin`)
     for (const side of [-1, 1]) {
-      fillBox(draw, side * 4 - 1, 29, 17, side * 4 + 1, 31, 19, (x, y, z) => {
+      eyeBox(side * 4 - 1, 32, 16, side * 4 + 1, 33, 20, PAL.umberDeep, 'eyelid_skin');
+      eyeBox(side * 4 - 1, 28, 16, side * 4 + 1, 28, 20, PAL.umberDeep, 'eyelid_skin');
+      eyeBox(side * 4 - 1, 29, 17, side * 4 + 1, 31, 19, (x, y, z) => {
         if (y === 30 && z === 18) return PAL.eyePupil;
         if (y === 31 && z === 18) return PAL.eyeGlint;
         return PAL.eyeAmber;
-      });
+      }, 'eye_cornea');
     }
   });
 
@@ -570,6 +674,7 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'speckled_farm_hen',
   }),
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,

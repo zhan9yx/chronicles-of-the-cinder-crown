@@ -191,8 +191,7 @@ export const atomicSpec = Object.freeze({
         'bread_loaf',
         'serving_tongs',
         'bread_basket',
-        'flour_cloth',
-      ]),
+        'flour_cloth', 'produce_basket', 'basket']),
       clearanceM: Object.freeze([1.02, 0.28, 0.40]),
     }),
     Object.freeze({

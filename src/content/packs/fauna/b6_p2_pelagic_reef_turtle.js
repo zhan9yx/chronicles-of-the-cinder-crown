@@ -114,6 +114,100 @@ function shadeTurtleSkin(x, y, z, v = 0) {
   return PAL.skinDark;
 }
 
+function createEyeSculptor(r) {
+  let eyeG = null;
+  let eyeLo = null;
+  const origBone = r.bone.bind(r);
+  const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
+    if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
+    return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+      const prevG = eyeG;
+      const prevLo = eyeLo;
+      if (name === 'head' || name === 'eye_L' || name === 'eye_R') {
+        eyeG = g;
+        eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
+      }
+      fn(g);
+      eyeG = prevG;
+      eyeLo = prevLo;
+    });
+  };
+  const part = sculptor({ bone });
+  const eyeSet = (x, y, z, color, mat) => {
+    if (!eyeG || !eyeLo) return;
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    const lx = xi - eyeLo[0];
+    const ly = yi - eyeLo[1];
+    const lz = zi - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      const c = typeof color === 'function' ? color(xi, yi, zi) : color;
+      if (c != null) {
+        eyeG.clear(lx, ly, lz);
+        eyeG.set(lx, ly, lz, 0x161414, 1);
+        eyeG.set(lx, ly, lz, c, mat);
+      }
+    }
+  };
+  const eyeBox = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+    const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+    for (let z = za; z <= zb; z++) {
+      for (let y = ya; y <= yb; y++) {
+        for (let x = xa; x <= xb; x++) {
+          const c = typeof colorOrFn === 'function' ? colorOrFn(x, y, z) : colorOrFn;
+          if (c != null) eyeSet(x, y, z, c, mat);
+        }
+      }
+    }
+  };
+  return { part, eyeSet, eyeBox };
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.112, 0.016, 0.096]),
+      max: Object.freeze([-0.08, 0.112, 0.16]),
+    }),
+    center: Object.freeze([-0.096, 0.064, 0.128]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.016,
+    pupilShape: 'Round',
+    irisHex: 0x3a4d34,
+    eyelidHex: 0x5d7a4c,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.096, 0.016, 0.096]),
+      max: Object.freeze([0.128, 0.112, 0.16]),
+    }),
+    center: Object.freeze([0.112, 0.064, 0.128]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.016,
+    pupilShape: 'Round',
+    irisHex: 0x3a4d34,
+    eyelidHex: 0x5d7a4c,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const TURTLE_MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'guard',
@@ -129,6 +223,13 @@ export const TURTLE_MOTION_PROFILE = Object.freeze({
   windup: 0.36,
   strike: 0.16,
   recovery: 0.42,
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'heavy',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Low',
+  attackStyle: 'tail_whip',
+  emergentActions: Object.freeze(['sun_bask', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
 });
 
 export const TURTLE_AVAILABLE_ACTIONS = Object.freeze([
@@ -213,6 +314,8 @@ export const TURTLE_MOTION_FIT = Object.freeze({
     }),
   ]),
 });
+export const MOTION_FIT = TURTLE_MOTION_FIT;
+export const motionFit = TURTLE_MOTION_FIT;
 
 function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
   const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
@@ -270,7 +373,7 @@ export function buildVisual(ctx = {}) {
     },
   });
 
-  const part = sculptor(rigHandle);
+  const { part, eyeBox } = createEyeSculptor(rigHandle);
 
   // 1. AXIAL CARAPACE & RETRACTABLE NECK: pelvis -> torso -> neck_0 + tail_0
   const axialSpecs = [
@@ -375,11 +478,13 @@ export function buildVisual(ctx = {}) {
         point(x, 10, 53, PAL.beakEdge);
       }
 
-      // Glossy deep-sea turtle eyes with pale aqua glint
+      // Glossy deep-sea turtle eyes (`eye_cornea`) with orbital rims (`eyelid_skin`)
       for (const s of [-1, 1]) {
-        fillEllipsoid(point, s * 6, 15, 40, 1.8, 1.8, 1.8, PAL.eyeRim);
-        point(s * 7, 15, 41, PAL.eyeDark);
-        point(s * 7, 16, 41, PAL.eyeGlint);
+        eyeBox(s * 6, 17, 39, s * 7, 18, 42, PAL.eyeRim, 'eyelid_skin');
+        eyeBox(s * 6, 13, 39, s * 7, 14, 42, PAL.eyeRim, 'eyelid_skin');
+        eyeBox(s * 6, 15, 40, s * 7, 16, 41, (x, y, z) => (
+          y === 16 && z === 41 ? PAL.eyeGlint : PAL.eyeDark
+        ), 'eye_cornea');
       }
     }
   );
@@ -392,7 +497,8 @@ export function buildVisual(ctx = {}) {
     [evenLo(-10), evenLo(4), evenLo(29)],
     [10, 16, 53],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
+      // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+      rod([[-2.55, 11, 33, 4], [2.55, 11, 33, 4]], mouth.meta.gum);
       loft(TURTLE_SECTIONS, jawHinge[2], 51, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -573,6 +679,7 @@ export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   voxelSizeMeters: VOXEL_SIZE_M,
   tags: Object.freeze(['fauna', 'wildlife', 'turtle', 'aquatic', 'reef', 'pelagic']),
+  eyeSockets: EYE_SOCKETS,
   motionProfile: TURTLE_MOTION_PROFILE,
   availableActions: TURTLE_AVAILABLE_ACTIONS,
   createInstance,

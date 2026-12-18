@@ -1257,6 +1257,10 @@ const CREATURE_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
   },
 });
 
+export function createInstance() {
+  return CREATURE_ARCHETYPE_INSTANCE;
+}
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   id: ASSET_ID,
@@ -1335,6 +1339,7 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   polymorphicInstance: CREATURE_ARCHETYPE_INSTANCE,
+  createInstance,
   buildVisual(ctx = {}) {
     const handle = buildGoblinEliteRig(ASSET_ID, ctx);
     if (ctx.scope?.onDispose) {

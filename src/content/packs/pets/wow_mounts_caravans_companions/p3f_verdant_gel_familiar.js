@@ -39,6 +39,40 @@ export const eyeProfile = Object.freeze({
   nightGlow: 0.72,
   moodTint: Object.freeze([0.35, 0.92, 0.48]),
 });
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'inclusions',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.066, 0, 0.143]),
+      max: Object.freeze([-0.033, 0.066, 0.198]),
+    }),
+    center: Object.freeze([-0.0495, 0.022, 0.1705]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.011,
+    pupilShape: 'GlowingCore',
+    irisHex: 0x59eb7a,
+    eyelidHex: 0x2c6e3c,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'inclusions',
+    bounds: Object.freeze({
+      min: Object.freeze([0.044, 0, 0.143]),
+      max: Object.freeze([0.077, 0.066, 0.198]),
+    }),
+    center: Object.freeze([0.0605, 0.022, 0.1705]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.011,
+    pupilShape: 'GlowingCore',
+    irisHex: 0x59eb7a,
+    eyelidHex: 0x2c6e3c,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 
 export const intelligenceTier = 'Instinct';
 
@@ -56,9 +90,16 @@ export const motionProfile = Object.freeze({
   tailLag: 0.46,
   crestLag: 0.24,
   curiosity: 0.16,
-  windup: 0.32,
+  anatomicalPreset: 'gel',
+  bendSign: 1,
+  attackStyle: 'slime_body_slam',
+  intelligenceTier: 'Instinct',
+  windup: 0.34,
   strike: 0.18,
-  recovery: 0.40,
+  recovery: 0.42,
+  eyeProfile,
+  eyeSockets: EYE_SOCKETS,
+  emergentActions,
 });
 
 // Strictly whitelisted from CreatureActions.actionNames
@@ -353,6 +394,14 @@ export function buildVisual(ctx = {}) {
     ]) {
       draw.rod([[bx, by, bz, 1.15], [bx, by + 0.8, bz, 0.8]], PALETTE.bubble);
     }
+  
+    for (const s of [-1, 1]) {
+      carveOptionBEyeSocket(draw, {
+        s, ex: 5, ey: 24, ez: 16,
+        irisHex: 0x59eb7a, pupilHex: 0x102818,
+        glintHex: 0xf2fff8, eyelidHex: 0x2c6e3c,
+      });
+    }
   });
 
   // 4. COLLAR: Stitched leather companion hoop with engraved brass nameplate plaque on front
@@ -502,10 +551,52 @@ export function createArchetypeMeta() {
   });
 }
 
+
+/* Option B in-place recessed eye socket sculptor (LOD0 + LOD1 resilient) */
+function carveOptionBEyeSocket(draw, cfg) {
+  const { s, ex, ey, ez, irisHex, pupilHex, glintHex, eyelidHex } = cfg;
+  const backHex = 0x161214;
+  const xOuter = s * ex;
+  const xInner = s * Math.max(1, ex - 1);
+  const xBack = s * Math.max(0, ex - 2);
+  // 1. Clear outer eye recess 1 voxel inward
+  if (typeof draw.clear === 'function') {
+    for (let dy = 0; dy <= 1; dy += 1) {
+      for (let dz = -1; dz <= 1; dz += 1) {
+        draw.clear(xOuter, ey + dy, ez + dz);
+      }
+    }
+  }
+  // 2. Solid dark socket backing behind cornea
+  for (let dy = -1; dy <= 2; dy += 1) {
+    for (let dz = -1; dz <= 1; dz += 1) {
+      draw.point(xBack, ey + dy, ez + dz, backHex);
+    }
+  }
+  // 3. Layered eye_cornea (ID 30) 2x2x3 block for crisp LOD0 & LOD1 survival
+  for (let dy = 0; dy <= 1; dy += 1) {
+    for (let dz = -1; dz <= 1; dz += 1) {
+      const col = (dy === 1 && dz === 1) ? glintHex : (dy === 0 && dz === 0) ? pupilHex : irisHex;
+      draw.point(xInner, ey + dy, ez + dz, col, 'eye_cornea');
+      draw.point(xOuter, ey + dy, ez + dz, col, 'eye_cornea');
+    }
+  }
+  // 4. Sculpted brow overhang + lower shutter rim (eyelid_skin ID 31, 2x2+ for LOD1 survival)
+  for (let dz = -1; dz <= 1; dz += 1) {
+    for (let by = 2; by <= 3; by += 1) {
+      draw.point(xOuter, ey + by, ez + dz, eyelidHex, 'eyelid_skin');
+      draw.point(xInner, ey + by, ez + dz, eyelidHex, 'eyelid_skin');
+    }
+    draw.point(xOuter, ey - 1, ez + dz, eyelidHex, 'eyelid_skin');
+    draw.point(xInner, ey - 1, ez + dz, eyelidHex, 'eyelid_skin');
+  }
+}
+
 function sculptBoneWithMat(model, name, parent, pivot, lo, hi, draw) {
   const dims = lo.map((n, i) => hi[i] - n + 1);
   model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
     const [a, b, c] = lo;
+    const clear = (x, y, z) => g.clear(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c);
     const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
     const rod = (nodes, color, matKey = 1) => g.sculptTaperedSpine(
       nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
@@ -523,7 +614,7 @@ function sculptBoneWithMat(model, name, parent, pivot, lo, hi, draw) {
         }
       }
     }
-    draw({ point, rod, loft });
+    draw({ point, clear, rod, loft });
   });
 }
 

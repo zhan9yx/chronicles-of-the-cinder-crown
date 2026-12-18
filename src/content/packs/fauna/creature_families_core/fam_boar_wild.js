@@ -43,8 +43,54 @@ export const CREATURE_FAMILY = Object.freeze({
   forms: Object.freeze(['base', 'wide_snout']),
 });
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.12, 0.03, 0.12]),
+      max: Object.freeze([-0.075, 0.105, 0.165]),
+    }),
+    center: Object.freeze([-0.0975, 0.06, 0.135]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.015,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x9c5c20,
+    eyelidHex: 0x261d18,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.09, 0.03, 0.12]),
+      max: Object.freeze([0.135, 0.105, 0.165]),
+    }),
+    center: Object.freeze([0.1125, 0.06, 0.135]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.015,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x9c5c20,
+    eyelidHex: 0x261d18,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'ungulate',
+  bendSign: -1,
+  attackStyle: 'tusk_gore',
+  intelligenceTier: 'Low',
+  eyeProfile: Object.freeze({
+    pupilShape: 'HorizontalRect',
+    nocturnalDilate: false,
+    nightGlow: 0.18,
+    moodTint: Object.freeze([0.58, 0.28, 0.16]),
+  }),
+  eyeSockets: EYE_SOCKETS,
+  emergentActions: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
   idle: 'forage',
   strideHz: 1.96,
   sway: 0.052,
@@ -452,6 +498,7 @@ function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
   model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
     const [a, b, c] = lo;
     const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
     const rod = (nodes, color, matKey = 1) => g.sculptTaperedSpine(
       nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
       { color, matKey, stepsPerSeg: 44 }
@@ -468,7 +515,7 @@ function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
         }
       }
     }
-    draw({ point, rod, loft });
+    draw({ point, rod, loft, clear });
   });
 }
 
@@ -658,7 +705,7 @@ export function buildBrambleWildBoarVisual(ctx = {}) {
     [0, Math.round(headPivotCy), 38],
     [evenLo(-20), evenLo(24), evenLo(Math.min(28, headPlug.from))],
     [20, 56, 64],
-    ({ loft, rod, point }) => {
+    ({ loft, rod, point, clear }) => {
       headPlug.draw(loft, pal.underCore);
       const [neckBackCy] = sections(33);
       rod(
@@ -733,13 +780,35 @@ export function buildBrambleWildBoarVisual(ctx = {}) {
           ],
           pal.bristleBlack
         );
+        // Option B recessed boar eye socket: clear outer recess, dark backing, 2x2x2 cornea, 2-vox brow overhang & lower shutter
         const eyeX = s * (wideSnout ? 8 : 7);
-        point(eyeX, 40, 47, pal.eyeRim, 'eyelid_skin');
-        point(eyeX, 41, 46, pal.eyeRim, 'eyelid_skin');
-        point(eyeX, 42, 47, pal.eyeRim, 'eyelid_skin');
-        point(eyeX, 40, 46, pal.eyeAmber, 'eye_cornea');
-        point(eyeX, 41, 47, pal.eyeAmber, 'eye_cornea');
-        point(eyeX + s, 40, 46, pal.eyePupil, 'eye_cornea');
+        for (let dy = 40; dy <= 41; dy += 1) {
+          for (let dz = 46; dz <= 47; dz += 1) {
+            clear(eyeX + s, dy, dz);
+            clear(eyeX, dy, dz);
+          }
+        }
+        for (let dy = 39; dy <= 42; dy += 1) {
+          for (let dz = 45; dz <= 47; dz += 1) {
+            point(eyeX - 2 * s, dy, dz, 0x141012);
+          }
+        }
+        for (let dy = 40; dy <= 41; dy += 1) {
+          for (let dz = 46; dz <= 47; dz += 1) {
+            const col = (dy === 40 && dz === 46) ? pal.eyePupil : pal.eyeAmber;
+            point(eyeX - s, dy, dz, col, 'eye_cornea');
+            point(eyeX, dy, dz, col, 'eye_cornea');
+            point(eyeX + s, dy, dz, col, 'eye_cornea');
+          }
+        }
+        for (let dz = 46; dz <= 48; dz += 1) {
+          for (let by = 42; by <= 43; by += 1) {
+            point(eyeX, by, dz, pal.eyeRim, 'eyelid_skin');
+            point(eyeX + s, by, dz, pal.eyeRim, 'eyelid_skin');
+          }
+          point(eyeX, 39, dz, pal.eyeRim, 'eyelid_skin');
+          point(eyeX + s, 39, dz, pal.eyeRim, 'eyelid_skin');
+        }
       }
 
       // Flat oblique cartilaginous rooting-disc snout plate at z = 61..62 (strictly y >= 35)
@@ -781,7 +850,8 @@ export function buildBrambleWildBoarVisual(ctx = {}) {
     [evenLo(-18), evenLo(24), evenLo(36)],
     [18, 44, 62],
     ({ loft, rod, point }) => {
-      mouth.condyle({ rod });
+      // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+      rod([[-4.025, 34, 41, 4], [4.025, 34, 41, 4]], mouth.meta.gum);
       const mandible = (z) => {
         const [cy, w, h] = sections(z);
         return [cy - 2, w, h + 2];
@@ -1015,6 +1085,7 @@ export const ASSET_ENTRY = Object.freeze({
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier: INTELLIGENCE_TIER,
   emergentActions: EMERGENT_ACTIONS,
 

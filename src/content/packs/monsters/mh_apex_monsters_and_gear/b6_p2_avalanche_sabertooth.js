@@ -68,6 +68,22 @@ const ORAL_TONGUE = 0xd66370;
  * 2. Apex Tundra Sabertooth Motion Profile, Canid Fit & Action Repertoire
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.48,
+  moodTint: Object.freeze([0.36, 0.82, 0.98]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.15, 0.05, 0.225], max: [-0.125, 0.1, 0.275] }, center: [-0.1375, 0.075, 0.25], facing: [-1, 0, 0], voxelSize: 0.025, pupilShape: 'VerticalSlit', irisHex: '#5cd6ff', eyelidHex: '#4a5568', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.15, 0.05, 0.225], max: [0.175, 0.1, 0.275] }, center: [0.1625, 0.075, 0.25], facing: [1, 0, 0], voxelSize: 0.025, pupilShape: 'VerticalSlit', irisHex: '#5cd6ff', eyelidHex: '#4a5568', nocturnal: true },
+]);
+
+export const INTELLIGENCE_TIER = 'Medium';
+export const ATTACK_STYLE = 'feline_pounce_rake';
+export const EMERGENT_ACTIONS = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'prowl',
@@ -84,6 +100,12 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.34,
   strike: 0.18,
   recovery: 0.54,
+  anatomicalPreset: 'canid',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -408,8 +430,51 @@ export function build(ctx = {}) {
     addFrostManeCollar(point, 28, 35, 9.8, 9.0, 14);
   });
 
-  // 4. Head: Broad Apex Sabertooth Cranium, Iconic Mega-Long Saber Fangs & Glacier Eyes
-  add('head', 'neck', [0, 36, 32], [-14, 19, 29], [14, 49, 52], ({ point, loft }) => {
+
+function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const point = (x, y, z, color, mat = 1) => {
+      if (color != null) g.set(x - a, y - b, z - c, color, mat);
+    };
+    const rod = (nodes, color, mat = 1) => {
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+    };
+    const loft = (profile, from, to, colorFn, mat = 1) => {
+      const z0 = Math.min(from, to);
+      const z1 = Math.max(from, to);
+      for (let z = z0; z <= z1; z++) {
+        const [cy, rx, ry] = profile(z);
+        const m = Math.ceil(rx);
+        const n = Math.ceil(ry);
+        for (let dy = -n; dy <= n; dy++) {
+          for (let dx = -m; dx <= m; dx++) {
+            const x = dx;
+            const y = Math.round(cy) + dy;
+            const d = Math.hypot(dx / Math.max(0.5, rx), dy / Math.max(0.5, ry));
+            if (d > 1) continue;
+            const res = typeof colorFn === 'function' ? colorFn(x, y, z, dy / Math.max(0.5, ry), dx / Math.max(0.5, rx), 1 - d) : colorFn;
+            if (res == null) continue;
+            if (Array.isArray(res)) g.set(x - a, y - b, z - c, res[0], res[1] ?? mat);
+            else g.set(x - a, y - b, z - c, res, mat);
+          }
+        }
+      }
+    };
+    draw({ point, rod, loft, clear });
+  });
+}
+
+  // 4. Head: Broad Apex Sabertooth Cranium, Iconic Mega-Long Saber Fangs & Option B Glacier Eyes
+  sculptBoneWithMat(builder, 'head', 'neck', [0, 36, 32], [-14, 19, 29], [14, 49, 52], ({ point, loft, clear }) => {
     loft(BODY_PROFILE, 32, 49, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, MANE_FROST);
@@ -418,12 +483,20 @@ export function build(ctx = {}) {
     addGlacierIceCrystal(point, 0, 44, 37, 0, 4, -3, 1.4);
 
     for (const sx of [-1, 1]) {
+      // Option B micro-recessed glacier eyes (eye_cornea) + upper eyelid shutter (eyelid_skin) + brow ridge
       for (let z = 39; z <= 44; z += 1) {
-        point(sx * 6, 40, z, FUR_ROSETTE(sx * 6, 40, z));
+        point(sx * 6, 40, z, FUR_ROSETTE(sx * 6, 40, z), 'eyelid_skin');
+        point(sx * 7, 40, z, FUR_ROSETTE(sx * 7, 40, z), 'eyelid_skin');
+        point(sx * 6, 41, z, FUR_ROSETTE(sx * 6, 41, z), 1);
       }
-      point(sx * 6, 39, 41, EYE_GLACIER);
-      point(sx * 6, 38, 41, EYE_GLACIER);
-      point(sx * 6, 39, 42, EYE_PUPIL);
+      for (const dz of [41, 42]) {
+        for (const dy of [38, 39]) {
+          clear(sx * 7, dy, dz);
+          point(sx * 5, dy, dz, EYE_PUPIL, 1);
+          const col = (dz === 42 && dy === 39) ? EYE_PUPIL : EYE_GLACIER;
+          point(sx * 6, dy, dz, col, 'eye_cornea');
+        }
+      }
 
       // Swept frost-white cheek whiskers/ruffs
       fillTaperedTube(point, sx * 7, 35, 36, sx * 13, 33, 30, 2.0, 0.8, (x, y, z, t) =>
@@ -437,7 +510,6 @@ export function build(ctx = {}) {
 
   // 5. Jaw: Deeply Articulated Wide-Gaping Lower Mandible
   add('jaw', 'head', [0, 33, 38], [-6, 27, 37], [6, 35, 49], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
     loft(BODY_PROFILE, 38, 48, mouth.lower);
     mouth.dentition({ point }, false);
     for (const sx of [-1, 1]) {
@@ -648,6 +720,11 @@ export const ASSET_ENTRY = Object.freeze({
   budget: BUDGET,
   iconRecipe: ICON_RECIPE,
   creatureMeta: CREATURE_META,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

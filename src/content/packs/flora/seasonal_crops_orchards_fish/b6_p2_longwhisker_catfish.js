@@ -70,8 +70,52 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Aquatic MotionFit & Action Contracts
  * ========================================================================== */
 
+
+function partMat(bone, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: 0.24,
+  moodTint: Object.freeze([0.79, 0.66, 0.29]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.0504, 0.0336, 0.0672], max: [-0.042, 0.0504, 0.084] }, center: [-0.0462, 0.042, 0.0756], facing: [-1, 0, 0], voxelSize: 0.0084, pupilShape: 'Round', irisHex: '#c9a84a', eyelidHex: '#4b4a3c', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.0504, 0.0336, 0.0672], max: [0.0588, 0.0504, 0.084] }, center: [0.0546, 0.042, 0.0756], facing: [1, 0, 0], voxelSize: 0.0084, pupilShape: 'Round', irisHex: '#c9a84a', eyelidHex: '#4b4a3c', nocturnal: true },
+]);
+
 export const CATFISH_MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
+  anatomicalPreset: 'aquatic',
+  intelligenceTier: 'Instinct',
+  attackStyle: 'canid_lunge_bite',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
   idle: 'prowl',
   strideHz: 1.56,
   sway: 0.078,
@@ -415,13 +459,14 @@ export function buildVisual(ctx = {}) {
   // 3. BROAD FLAT CATFISH HEAD & WIDE UPPER MOUTH (`oralSculpt.upper`)
   // --------------------------------------------------------------------------
   const headPlug = loftSocketPlug(CATFISH_SECTIONS, 18, -1, 0.36, 2);
-  part(
+  partMat(
+    rigHandle.bone,
     'head',
     'spine_0',
     [0, 13, 18],
     [evenLo(-12), evenLo(4), evenLo(Math.min(13, headPlug.from))],
     [12, 23, 38],
-    ({ point, loft }) => {
+    ({ point, clear, loft }) => {
       headPlug.draw(loft, PAL.skinMud);
       // Solid cranial throat housing behind jaw hinge (zero throat leaks)
       fillEllipsoid(point, 0, 13, 17.5, 9.6, 8.2, 6.4, (x, y, z) =>
@@ -437,12 +482,23 @@ export function buildVisual(ctx = {}) {
 
       mouth.dentition({ point }, true);
 
-      // Small wide-set benthic catfish eyes on flat upper brow
+      // Option B micro-recessed wide-set benthic catfish eyes on flat upper brow
       for (const s of [-1, 1]) {
-        point(s * 6, 17, 26, PAL.eyeDark);
-        point(s * 6, 18, 26, PAL.eyeGlint);
-        point(s * 7, 17, 26, PAL.eyeGold);
-        point(s * 6, 17, 27, PAL.eyeGold);
+        for (const y of [17, 18]) {
+          for (const z of [26, 27]) {
+            clear(s * 7, y, z);
+            clear(s * 6, y, z);
+            point(s * 5, y, z, PAL.eyeDark);
+            const col = y === 17 && z === 26 ? PAL.eyeDark : y === 18 && z === 26 ? PAL.eyeGlint : PAL.eyeGold;
+            point(s * 6, y, z, col, 'eye_cornea');
+          }
+        }
+        for (const y of [19, 20]) {
+          for (const z of [25, 26, 27]) {
+            point(s * 6, y, z, 0x4b4a3c, 'eyelid_skin');
+            point(s * 5, y, z, 0x4b4a3c, 'eyelid_skin');
+          }
+        }
       }
     }
   );
@@ -457,7 +513,6 @@ export function buildVisual(ctx = {}) {
     [evenLo(-10), evenLo(4), evenLo(15)],
     [10, 17, 37],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
       loft(CATFISH_SECTIONS, jawHinge[2], 35, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -731,6 +786,10 @@ export const ASSET_ENTRY = Object.freeze({
   creatureMeta: CREATURE_META,
   motionProfile: CATFISH_MOTION_PROFILE,
   motionFit: CATFISH_MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Instinct',
+  attackStyle: 'canid_lunge_bite',
   availableActions: CATFISH_AVAILABLE_ACTIONS,
   createInstance,
   buildVisual,

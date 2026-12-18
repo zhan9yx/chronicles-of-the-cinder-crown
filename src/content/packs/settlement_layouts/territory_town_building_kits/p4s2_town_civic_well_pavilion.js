@@ -137,52 +137,7 @@ export const facadePlan = Object.freeze({
   plate: EAVES_PLATE,
 });
 
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'central_civic_well_shaft',
-      outlineXZ: Object.freeze([
-        Object.freeze([staticToX(PAV_CX - 10), staticToZ(PAV_CZ - 5)]),
-        Object.freeze([staticToX(PAV_CX - 5), staticToZ(PAV_CZ - 10)]),
-        Object.freeze([staticToX(PAV_CX + 5), staticToZ(PAV_CZ - 10)]),
-        Object.freeze([staticToX(PAV_CX + 10), staticToZ(PAV_CZ - 5)]),
-        Object.freeze([staticToX(PAV_CX + 10), staticToZ(PAV_CZ + 5)]),
-        Object.freeze([staticToX(PAV_CX + 5), staticToZ(PAV_CZ + 10)]),
-        Object.freeze([staticToX(PAV_CX - 5), staticToZ(PAV_CZ + 10)]),
-        Object.freeze([staticToX(PAV_CX - 10), staticToZ(PAV_CZ + 5)]),
-      ]),
-      bottomY: staticToY(WELL_FLOOR_Y + 1), // 0.25m
-      levelY: staticToY(15), // 0.9375m
-      rimY: staticToY(WELL_RIM_Y + 1), // 1.5625m
-      waveM: 0.03,
-    }),
-    Object.freeze({
-      id: 'east_horse_watering_trough',
-      outlineXZ: Object.freeze([
-        Object.freeze([staticToX(TROUGH_X0 + 3), staticToZ(TROUGH_Z0 + 3)]),
-        Object.freeze([staticToX(TROUGH_X1 - 2), staticToZ(TROUGH_Z0 + 3)]),
-        Object.freeze([staticToX(TROUGH_X1 - 2), staticToZ(TROUGH_Z1 - 2)]),
-        Object.freeze([staticToX(TROUGH_X0 + 3), staticToZ(TROUGH_Z1 - 2)]),
-      ]),
-      bottomY: staticToY(10), // 0.625m
-      levelY: staticToY(16), // 1.00m
-      rimY: staticToY(19), // 1.1875m
-      waveM: 0.025,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'trough_bronze_spout_cascade',
-      kind: 'cascade',
-      source: Object.freeze([staticToX(TROUGH_X0 + 2), staticToY(22), staticToZ(PAV_CZ + 0.5)]),
-      receiver: 'east_horse_watering_trough',
-      landingXZ: Object.freeze([staticToX(TROUGH_X0 + 6), staticToZ(PAV_CZ + 0.5)]),
-      widthM: 0.24,
-      spanXZ: Object.freeze([0, 1]),
-    }),
-  ]),
-});
+
 
 export const kineticParts = Object.freeze([
   Object.freeze({
@@ -325,7 +280,6 @@ export const spec = Object.freeze({
   minY: 0,
   doorW: +(36 * VS).toFixed(4),
   doorH: +(61 * VS).toFixed(4),
-  waterLayout,
 });
 
 export const interiorMeta = Object.freeze({
@@ -386,7 +340,6 @@ export const interiorMeta = Object.freeze({
       }),
     }),
   ]),
-  waterLayout,
 });
 
 // =========================================================================
@@ -546,7 +499,114 @@ function buildKineticChild(name, gChild, pivotGX, pivotGY, pivotGZ, worldPos, lo
 // Main Lazy Builder
 // =========================================================================
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "central_civic_well_shaft",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 2051,
+    spillRimY: 1.5625,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "central_civic_well_shaft_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -0.0313,
+          y: 1.5625,
+          z: -0.0313,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.5,
+      }),
+      Object.freeze({
+        id: "central_civic_well_shaft_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -0.0313,
+          y: 1.7125,
+          z: -0.5063,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "east_horse_watering_trough",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 879,
+    spillRimY: 1.1875,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "east_horse_watering_trough_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 3.0313,
+          y: 1.1875,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.4,
+      }),
+      Object.freeze({
+        id: "east_horse_watering_trough_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 3.0313,
+          y: 1.3375,
+          z: -0.6313,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "central_civic_well_shaft_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: -0.0313,
+      y: 1.8125,
+      z: -0.0313,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const isCtxOnly = id && typeof id === 'object';
   const resolvedId = isCtxOnly ? entryId : (id || entryId);
   const resolvedCtx = isCtxOnly ? id : (ctx || {});
@@ -962,7 +1022,6 @@ export function build(id = entryId, ctx = {}) {
     interiorMode: 'procedural',
     atomicSpec,
     furnishingMeta,
-    waterLayout,
     groundOffsetY: 0,
     glassPanes,
     clothParts,
@@ -1039,7 +1098,6 @@ export function build(id = entryId, ctx = {}) {
   res.spec = spec;
   res.facadePlan = facadePlan;
   res.interiorMeta = interiorMeta;
-  res.waterLayout = waterLayout;
   res.atomicSpec = atomicSpec;
   res.furnishingMeta = furnishingMeta;
   res.kineticParts = kineticParts;
@@ -1051,9 +1109,56 @@ export default {
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
   atomicSpec,
   furnishingMeta,
   kineticParts,
   build,
 };
+
+function _buildRoomKitBase(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}
+
+// [roomKit] Measured pure-data architectural roomKit & deterministic ctx.layout consumer
+const _ROOMKIT_FLOORS = Object.freeze([0]);
+const _ROOMKIT_STATUS = "partial";
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[9.75,9.25,9.75],"options":["primary_plan"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"primary_plan","kind":"plan","use":"landmark","rooms":[{"roomId":"main_zone","floorId":0,"kind":"chamber","x":0,"z":0,"hx":3.9,"hz":3.9,"floorY":0,"ceiling":7.8625}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"main_zone"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'finish_trim' && s?.variantId === 'trim_weathered');
+    if (altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          b.colors[0] = Math.max(0, b.colors[0] * 0.94);
+          b.colors[1] = Math.max(0, b.colors[1] * 0.96);
+          b.colors[2] = Math.min(1, b.colors[2] * 1.02);
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+  }
+  return handle;
+}
+export const buildVisual = build;

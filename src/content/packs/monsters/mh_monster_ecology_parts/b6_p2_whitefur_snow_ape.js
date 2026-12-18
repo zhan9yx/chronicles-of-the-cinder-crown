@@ -57,7 +57,57 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      if (mat !== undefined) g.set(x - a, y - b, z - c, color, mat);
+      else g.set(x - a, y - b, z - c, color);
+    };
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.25,
+  moodTint: Object.freeze([1.0, 0.71, 0.14]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.1, 0.025, 0.2], max: [-0.025, 0.075, 0.225] }, center: [-0.0625, 0.05, 0.2125], facing: [0, 0, 1], voxelSize: 0.025, pupilShape: 'Round', irisHex: '#ffb424', eyelidHex: '#3b485c', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.05, 0.025, 0.2], max: [0.125, 0.075, 0.225] }, center: [0.0875, 0.05, 0.2125], facing: [0, 0, 1], voxelSize: 0.025, pupilShape: 'Round', irisHex: '#ffb424', eyelidHex: '#3b485c', nocturnal: false },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'heavy',
+  intelligenceTier: 'Medium',
+  attackStyle: 'bear_maul',
+  emergentActions: Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 1.72,
@@ -77,6 +127,10 @@ export const MOTION_PROFILE = Object.freeze({
 });
 
 const APE_JOINT_LIMITS = Object.freeze({
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-1.35, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-1.35, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 1.25], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 1.25], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
   torso: jointLimits('torso', false, { rx: [-0.32, 0.36], ry: [-0.28, 0.28], rz: [-0.18, 0.18] }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.38, 0.44], ry: [-0.46, 0.46], rz: [-0.22, 0.22], bend: 0.42 }),
   head: jointLimits('head', false, { rx: [-0.42, 0.48], ry: [-0.54, 0.54], rz: [-0.24, 0.24], bend: 0.46 }),
@@ -329,7 +383,7 @@ export function buildWhitefurSnowApeRig(assetId = ASSET_ID, ctx = {}) {
   });
 
   // 5. Head (slate-blue primate face, heavy brow, amber eyes, roaring upper fangs & snow crown)
-  part('head', 'neck_0', [0, 41, 16], [-11, 35, plugHeadNeck.from], [11, 54, 31], (draw) => {
+  sculptMatBone(kernel, 'head', 'neck_0', [0, 41, 16], [-11, 35, plugHeadNeck.from], [11, 54, 31], (draw) => {
     plugHeadNeck.draw(draw.loft, evalColor(PAL.furSnow, 0, 41, 15));
     draw.loft(head, 14, 29, (x, y, z, ny, nx, depth) => {
       if (Math.abs(x) >= 3 && (z - 23) ** 2 + (y - 43) ** 2 <= 2.2) return null;
@@ -357,10 +411,25 @@ export function buildWhitefurSnowApeRig(assetId = ASSET_ID, ctx = {}) {
       fillEllipsoid(draw, s * 6.8, 41.4, 18.8, 2.8, 4.4, 3.6, PAL.furSnow);
       // Rounded weathered slate primate ears
       fillEllipsoid(draw, s * 7.8, 43.2, 17.5, 1.4, 2.0, 1.4, PAL.faceSlate);
-      // Piercing golden-amber ape eyes under brow
-      fillEllipsoid(draw, s * 3.2, 42.8, 24.0, 1.0, 1.1, 1.1, PAL.eyeAmber);
-      draw.point(s * 3, 43, 25, PAL.eyePupil);
-      draw.point(s * 3, 43, 25, PAL.eyeGlint);
+      // Option B micro-recessed golden-amber ape eyes under heavy brow ridge
+      for (let bx = 2; bx <= 4; bx++) {
+        for (let by = 42; by <= 43; by++) {
+          draw.clear(s * bx, by, 25);
+          draw.clear(s * bx, by, 26);
+          draw.point(s * bx, by, 22, PAL.eyePupil);
+          draw.point(s * bx, by, 23, PAL.eyePupil);
+        }
+      }
+      for (let bx = 2; bx <= 4; bx++) {
+        draw.point(s * bx, 42, 24, bx === 3 ? PAL.eyePupil : PAL.eyeAmber, 'eye_cornea');
+        draw.point(s * bx, 43, 24, bx === 3 ? PAL.eyeGlint : PAL.eyeAmber, 'eye_cornea');
+      }
+      for (let bx = 2; bx <= 4; bx++) {
+        for (let by = 44; by <= 45; by++) {
+          draw.point(s * bx, by, 24, evalColor(PAL.faceDark, s * bx, by, 24), 'eyelid_skin');
+          draw.point(s * bx, by, 25, evalColor(PAL.faceDark, s * bx, by, 25), 'eyelid_skin');
+        }
+      }
       // Protruding upper ivory canine fangs
       fillCapsule(draw, [s * 2.6, 39.2, 27.6], [s * 2.8, 36.4, 28.4], 0.9, 0.5, PAL.fangIvory, 6);
     }
@@ -369,7 +438,6 @@ export function buildWhitefurSnowApeRig(assetId = ASSET_ID, ctx = {}) {
   // 6. Jaw (articulated heavy roaring lower jaw with lower tusks & frost beard)
   part('jaw', 'head', hinge, [-6, 33, 19], [6, 40, 30], (draw) => {
     draw.loft(head, 20, 28, mouth.lower);
-    mouth.condyle(draw);
     // Lower canine tusks & shaggy snow-white chin beard
     for (const s of [-1, 1]) {
       fillCapsule(draw, [s * 2.3, 37.2, 26.8], [s * 2.5, 39.2, 27.8], 0.8, 0.45, PAL.fangIvory, 6);
@@ -618,6 +686,8 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   polymorphicInstance: APE_ARCHETYPE_INSTANCE,
   buildVisual,
   createInstance,

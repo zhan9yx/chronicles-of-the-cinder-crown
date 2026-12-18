@@ -31,8 +31,12 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.3, nightGlow: 0.15, moodTint: 'natural_amber' });
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'canid',
+  bendSign: -1,
   idle: 'prowl',
   tailLag: 0.78,
   strideHz: 2.2,
@@ -42,6 +46,10 @@ export const MOTION_PROFILE = Object.freeze({
   headBob: 0.034,
   jawOpen: 0.36,
   availableActions: AVAILABLE_ACTIONS,
+  intelligenceTier: 'Low',
+  attackStyle: 'nimble_stab',
+  emergentActions: Object.freeze(['paw_lick_groom', 'dust_bathe', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 const OTTER_JOINT_LIMITS = Object.freeze({
@@ -244,6 +252,20 @@ function buildRiverbankOtterRig(id = ASSET_ID, ctx = {}) {
   });
 
   const part = sculptor(kernel);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    kernel.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // 1. TORSO (supple cylindrical wet chestnut otter trunk + cream-ash belly)
   part('torso', 'root', [0, 14, 0], [-10, 5, -24], [10, 24, 19], (draw) => {
@@ -257,7 +279,7 @@ function buildRiverbankOtterRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. HEAD (oralSculpt fish-biting muzzle + glossy black nose + whiskered cheeks + dark bead eyes)
-  part('head', 'neck_0', [0, 19, 25], [-11, 14, 18], [11, 27, 41], (draw) => {
+  partEye('head', 'neck_0', [0, 19, 25], [-11, 14, 18], [11, 27, 41], (draw, setMat) => {
     plugNeckHead.draw(draw.loft, PAL.furDeep);
     draw.loft(head, 22, 39, mouth.upper);
     mouth.dentition(draw, true);
@@ -265,12 +287,21 @@ function buildRiverbankOtterRig(id = ASSET_ID, ctx = {}) {
     // Broad glossy black diamond nose
     fillEllipsoid(draw, 0, 19, 39, 2.2, 1.6, 1.4, PAL.noseBlack);
 
-    // Expressive dark bead eyes with bright catchlight
+    // Expressive dark bead eyes with bright catchlight (semantic eyelid + cornea)
     for (const side of [-1, 1]) {
-      fillBox(draw, side * 5 - 1, 20, 30, side * 5 + 1, 22, 32, (x, y, z) => {
-        if (y === 22 && z === 31) return PAL.eyeGlint;
-        return PAL.eyeDark;
-      });
+      for (let x = side * 5 - 1; x <= side * 5 + 1; x++) {
+        for (let y = 19; y <= 23; y++) {
+          for (let z = 29; z <= 33; z++) {
+            const isCore = y >= 20 && y <= 22 && z >= 30 && z <= 32;
+            if (isCore) {
+              const col = (y === 22 && z === 31) ? PAL.eyeGlint : PAL.eyeDark;
+              setMat(x, y, z, col, 'eye_cornea');
+            } else if (y === 23 || y === 19 || z === 29 || z === 33) {
+              setMat(x, y, z, PAL.furDeep, 'eyelid_skin');
+            }
+          }
+        }
+      }
       // Lively fanned pale whiskers projecting from muzzle pads
       draw.point(side * 6, 18, 36, PAL.whisker);
       draw.point(side * 8, 18, 35, PAL.whisker);
@@ -284,7 +315,8 @@ function buildRiverbankOtterRig(id = ASSET_ID, ctx = {}) {
   part('jaw', 'head', [0, 17, 27], [-6, 13, 25], [6, 19, 39], (draw) => {
     draw.loft(head, 26, 38, mouth.lower);
     mouth.dentition(draw, false);
-    mouth.condyle(draw);
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    draw.rod([[-2.352, 17, 27, 1.5], [2.352, 17, 27, 1.5]], mouth.meta.gum);
   });
 
   // 5. SMALL ROUNDED WATER-SHEDDING EARS (`ear_L`, `ear_R`)
@@ -431,6 +463,40 @@ const OTTER_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
   },
 });
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.06, 0, 0.04]),
+      max: Object.freeze([-0.03, 0.05, 0.09]),
+    }),
+    center: Object.freeze([-0.045, 0.025, 0.065]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.01,
+    pupilShape: 'Round',
+    irisHex: 0x1e1612,
+    eyelidHex: 0x5c4636,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.04, 0, 0.04]),
+      max: Object.freeze([0.07, 0.05, 0.09]),
+    }),
+    center: Object.freeze([0.055, 0.025, 0.065]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.01,
+    pupilShape: 'Round',
+    irisHex: 0x1e1612,
+    eyelidHex: 0x5c4636,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
   itemId: ASSET_ID,
@@ -463,6 +529,7 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'riverbank_otter',
   }),
+  eyeProfile: EYE_PROFILE,
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,
@@ -470,6 +537,7 @@ export const ASSET_ENTRY = Object.freeze({
   buildVisual,
   createInstance,
   build,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

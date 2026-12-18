@@ -119,10 +119,51 @@ export const EYE_PROFILE = Object.freeze({
   nightGlow: 0.92,
   moodTint: 'glacial_cyan',
 });
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.12, 0.048, 0.144]),
+      max: Object.freeze([0.024, 0.192, 0.264]),
+    }),
+    center: Object.freeze([-0.072, 0.132, 0.216]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.024,
+    pupilShape: 'GlowingCore',
+    irisHex: 0x7ee8ff,
+    eyelidHex: 0x244866,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.024, 0.048, 0.144]),
+      max: Object.freeze([0.144, 0.192, 0.264]),
+    }),
+    center: Object.freeze([0.096, 0.132, 0.216]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.024,
+    pupilShape: 'GlowingCore',
+    irisHex: 0x7ee8ff,
+    eyelidHex: 0x244866,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
 export const INTELLIGENCE_TIER = 'Instinct';
 export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'flee_panic']);
 
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'gel',
+  bendSign: 1,
+  attackStyle: 'slime_body_slam',
+  intelligenceTier: 'Instinct',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'flee_panic']),
   archetype: 'floating_ethereal',
   idle: 'perch',
   strideHz: 1.46,
@@ -420,6 +461,7 @@ function buildIceElementalEliteRig(id = ASSET_ID, ctx = {}) {
   const rigHandle = rig(id, VOXEL_SIZE, 'floating_ethereal', normalizedCtx, {
     motionFit: ctx.motionFit ?? MOTION_FIT,
     motionProfile: MOTION_PROFILE,
+  eyeSockets: EYE_SOCKETS,
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     lodStep: 2,
@@ -816,6 +858,7 @@ export const ASSET_ENTRY = Object.freeze({
   colliders: COLLIDERS,
   tags: Object.freeze(['creature', 'fauna', 'ice_elemental', 'elite', 'floating_ethereal', 'icefield', 'snow_pass', 'dungeon']),
   eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier: INTELLIGENCE_TIER,
   emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureMeta: Object.freeze({

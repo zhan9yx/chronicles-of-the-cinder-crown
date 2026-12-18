@@ -6416,7 +6416,6 @@ function buildW04DarkriverSiphonSluice(id, ctx) {
   }
 
   return finalizeW04MechanismHandle(id, g, ctx, {
-    waterFeatures: W04_SLUICE_WATER_FEATURES,
     waterlineY: 0,
     vehicleMeta: W04_SLUICE_VEHICLE_META,
     hullProfile: W04_SLUICE_HULL_PROFILE,
@@ -7196,7 +7195,6 @@ export const W04_DEEPWELL_SPECS = Object.freeze({
     kind: 'mechanism',
     build: buildW04DarkriverSiphonSluice,
     extraTag: 'rivercraft',
-    waterFeatures: W04_SLUICE_WATER_FEATURES,
     vehicleMeta: W04_SLUICE_VEHICLE_META,
     hullProfile: W04_SLUICE_HULL_PROFILE,
     bounds: Object.freeze({ min: Object.freeze({ x: -1.625, y: -2.5, z: -1.3125 }), max: Object.freeze({ x: 1.625, y: 3.375, z: 1.3125 }) }),
@@ -8511,3 +8509,7 @@ export function upgradeW13DeepwellEntry(entry) {
     },
   });
 }
+
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([]);

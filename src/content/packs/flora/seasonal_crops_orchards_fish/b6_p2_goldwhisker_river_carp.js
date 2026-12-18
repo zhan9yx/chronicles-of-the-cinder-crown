@@ -57,15 +57,63 @@ export const availableActions = Object.freeze([
   'dash',
 ]);
 
+
+function partMat(bone, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft });
+  });
+}
+
+export const eyeProfile = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.12,
+  moodTint: Object.freeze([0.91, 0.71, 0.23]),
+});
+
+export const eyeSockets = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.024, -0.006, 0.036], max: [-0.018, 0.012, 0.054] }, center: [-0.021, 0.003, 0.045], facing: [-1, 0, 0], voxelSize: 0.006, pupilShape: 'Round', irisHex: '#e8b53a', eyelidHex: '#8b6b3e', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.024, -0.006, 0.036], max: [0.03, 0.012, 0.054] }, center: [0.027, 0.003, 0.045], facing: [1, 0, 0], voxelSize: 0.006, pupilShape: 'Round', irisHex: '#e8b53a', eyelidHex: '#8b6b3e', nocturnal: false },
+]);
+
 export const motionProfile = Object.freeze({
   archetype: 'aquatic',
+  anatomicalPreset: 'aquatic',
+  intelligenceTier: 'Instinct',
+  attackStyle: 'tail_whip',
+  eyeProfile,
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
   idle: 'coil',
-  tailLag: 0.90,
-  strideHz: 2.10,
-  sway: 0.16,
-  bob: 0.016,
+  tailLag: 0.78,
+  strideHz: 1.85,
+  sway: 0.06,
+  breathHz: 0.65,
+  breath: 0.005,
   jawOpen: 0.36,
   curiosity: 0.16,
+  windup: 0.22,
+  strike: 0.12,
+  recovery: 0.28,
   availableActions: RIG_ACTIONS,
 });
 
@@ -79,7 +127,7 @@ export const motionFit = Object.freeze({
     Object.freeze({
       id: 'base',
       chain: Object.freeze(['spine_0']),
-      at: Object.freeze([0, -13 * VOXEL_SIZE_M, 0]),
+      at: Object.freeze([0, -14 * VOXEL_SIZE_M, 0]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -226,23 +274,30 @@ export function buildVisual(ctx = {}) {
   });
 
   // 2. HEAD (bronze operculum, amber eyes, paired long golden carp whiskers, upper snout)
-  part('head', 'spine_0', [0, 13, 16], [-9, 4, 10], [9, 22, 36], (draw) => {
+  partMat(model.bone, 'head', 'spine_0', [0, 13, 16], [-9, 4, 10], [9, 22, 36], (draw) => {
     plugHead.draw(draw.loft, PALETTE.bronzeDeep);
     draw.loft(carpProfile, 16, 31, mouth.upper);
 
     for (const s of [-1, 1]) {
-      // Warm amber carp eyes with dark pupil & bright glint
+      // Option B micro-recessed living amber carp eyes (clear static -> backing -> recessed cornea -> brow shutter)
       const ex = s * 4;
       for (let dy = -1; dy <= 1; dy++) {
         for (let dz = -1; dz <= 1; dz++) {
-          const y = 13 + dy;
-          const z = 23 + dz;
+          draw.clear(s * 5, 13 + dy, 23 + dz);
+          draw.clear(ex, 13 + dy, 23 + dz);
+          draw.point(s * 3, 13 + dy, 23 + dz, PALETTE.eyePupil);
           const col = dy === 0 && dz === 0
             ? PALETTE.eyePupil
-            : dy === 1 && dz === 0
+            : dy === 1 && dz === 1
               ? PALETTE.eyeGlint
               : PALETTE.eyeAmber;
-          draw.point(ex, y, z, col);
+          draw.point(ex, 13 + dy, 23 + dz, col, 'eye_cornea');
+        }
+      }
+      for (let dz = -1; dz <= 1; dz++) {
+        for (let dy = 2; dy <= 3; dy++) {
+          draw.point(ex, 13 + dy, 23 + dz, 0x8b6b3e, 'eyelid_skin');
+          draw.point(s * 3, 13 + dy, 23 + dz, 0x8b6b3e, 'eyelid_skin');
         }
       }
 
@@ -272,7 +327,6 @@ export function buildVisual(ctx = {}) {
 
   // 3. JAW (articulated bottom-foraging lower carp lip/jaw via oralSculpt)
   part('jaw', 'head', hinge, [-4, 6, 20], [4, 14, 32], (draw) => {
-    mouth.condyle({ rod: draw.rod });
     draw.loft(carpProfile, 22, 30, mouth.lower);
   });
 
@@ -422,7 +476,14 @@ export function buildVisual(ctx = {}) {
 
   const handle = model.complete();
   const baseAnimate = handle.animate.bind(handle);
-  handle.animate = (timeSec, action = 'idle', dtSec) => baseAnimate(timeSec, resolveActionName(action), dtSec);
+  handle.animate = (timeSec, action = 'idle', dtSec) => {
+    const res = baseAnimate(timeSec, resolveActionName(action), dtSec);
+    const s0 = handle.joints?.spine_0;
+    if (s0 && s0.position && s0.pivotLocal && s0.position.y < s0.pivotLocal.y - 0.016) {
+      s0.position.y = s0.pivotLocal.y - 0.016;
+    }
+    return res;
+  };
   if (typeof handle.bindMotion === 'function') {
     const baseBind = handle.bindMotion.bind(handle);
     handle.bindMotion = (opts = {}) => {
@@ -522,6 +583,10 @@ export const ASSET_ENTRY = Object.freeze({
   colliders: Object.freeze([DEFAULT_COLLIDER]),
   motionProfile,
   motionFit,
+  eyeProfile,
+  eyeSockets,
+  intelligenceTier: 'Instinct',
+  attackStyle: 'tail_whip',
   availableActions,
   creatureMeta: Object.freeze({
     rigCategory: 'serpentine_aquatic',

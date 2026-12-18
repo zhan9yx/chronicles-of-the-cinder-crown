@@ -81,6 +81,46 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Contact Fit & Action Contracts
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: 0.30,
+  moodTint: Object.freeze([0.96, 0.72, 0.25]),
+});
+
+
+function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  const origin = pivot.map((v, i) => v - lo[i]);
+  rigHandle.bone(name, parent, pivot, dims, origin, (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 }
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.18, 0.03, 0.24], max: [-0.15, 0.12, 0.33] }, center: [-0.165, 0.075, 0.285], facing: [-1, 0, 0], voxelSize: 0.03, pupilShape: 'Round', irisHex: '#1e293b', eyelidHex: '#9a5a20', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.18, 0.03, 0.24], max: [0.21, 0.12, 0.33] }, center: [0.195, 0.075, 0.285], facing: [1, 0, 0], voxelSize: 0.03, pupilShape: 'Round', irisHex: '#1e293b', eyelidHex: '#9a5a20', nocturnal: true },
+]);
+
 export const GLIDER_MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'graze',
@@ -96,6 +136,12 @@ export const GLIDER_MOTION_PROFILE = Object.freeze({
   windup: 0.28,
   strike: 0.14,
   recovery: 0.32,
+  anatomicalPreset: 'plantigrade',
+  wingBind: 'spread',
+  attackStyle: 'feline_pounce_rake',
+  intelligenceTier: 'Medium',
+  emergentActions: Object.freeze(['doze', 'sleep', 'play_bounce', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 export const GLIDER_AVAILABLE_ACTIONS = Object.freeze([
@@ -378,13 +424,14 @@ export function buildVisual(ctx = {}) {
   // 2. HEAD: Rounded Amber Ears, Bright Nocturnal Glider Eyes & Upper Jaw
   // --------------------------------------------------------------------------
   const headPlug = loftSocketPlug(GLIDER_SECTIONS, 16, -1, 0.3, 4);
-  part(
+  sculptHeadWithMat(
+    rigHandle,
     'head',
     'torso',
     [0, 27, 16],
     [evenLo(-13), evenLo(18), evenLo(10)],
     [13, 42, 38],
-    ({ loft, point }) => {
+    ({ loft, point, clear }) => {
       headPlug.draw(loft, PAL.underCore);
       // Generous solid cranial throat housing behind jaw hinge (zero throat leaks/tears)
       fillEllipsoid(point, 0, 26.5, 15.0, 8.8, 8.4, 7.2, (x, y, z) =>
@@ -402,10 +449,28 @@ export function buildVisual(ctx = {}) {
           if (isInner) return PAL.amberThin;
           return y >= 39 ? PAL.coatDorsal : PAL.coatBase;
         });
-        // Big dark expressive nocturnal glider eyes with crisp white highlight
-        fillEllipsoid(point, s * 6.2, 29.5, 25.5, 1.8, 2.0, 1.8, () => PAL.eyeDark);
-        point(s * 7, 30, 26, PAL.eyeGlint);
-        point(s * 6, 31, 26, PAL.eyeGlint);
+        // Option B micro-recessed nocturnal glider eyes with crisp white highlight & eyelid hood
+        for (let ey = 28; ey <= 32; ey++) {
+          for (let ez = 24; ez <= 27; ez++) {
+            clear(s * 8, ey, ez);
+            clear(s * 7, ey, ez);
+            point(s * 5, ey, ez, 0x0f1520);
+          }
+        }
+        for (let ez = 24; ez <= 27; ez++) {
+          point(s * 7, 33, ez, PAL.coatDorsal);
+          point(s * 6, 33, ez, PAL.coatDorsal);
+          point(s * 7, 31, ez, 0x9a5a20, 'eyelid_skin');
+          point(s * 7, 32, ez, 0x9a5a20, 'eyelid_skin');
+          point(s * 6, 31, ez, 0x9a5a20, 'eyelid_skin');
+          point(s * 6, 32, ez, 0x9a5a20, 'eyelid_skin');
+        }
+        for (let ey = 28; ey <= 30; ey++) {
+          for (let ez = 24; ez <= 26; ez++) {
+            const isGlint = ey === 30 && ez === 26;
+            point(s * 6, ey, ez, isGlint ? PAL.eyeGlint : PAL.eyeDark, 'eye_cornea');
+          }
+        }
       }
       // Cute dark button nose
       for (let nx = -1; nx <= 1; nx++) {
@@ -427,7 +492,6 @@ export function buildVisual(ctx = {}) {
     [evenLo(-9), evenLo(18), evenLo(12)],
     [9, 31, 36],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
       loft(GLIDER_SECTIONS, jawHinge[2], 34, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -646,6 +710,8 @@ export const ASSET_ENTRY = Object.freeze({
   canonicalCoordinates: CANONICAL_COORDINATES,
   surfaceMaster: MASTER,
   surfacePaint: paint,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: GLIDER_MOTION_PROFILE,
   motionFit: GLIDER_MOTION_FIT,
   availableActions: GLIDER_AVAILABLE_ACTIONS,

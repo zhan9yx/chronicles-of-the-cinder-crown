@@ -30,8 +30,12 @@ export const ITEM_ID = 'c5_fau_cliff_mountain_goat';
 export const PACK_ID = 'pack_c2_fauna_natural_wildlife';
 export const VOXEL_SIZE_M = 0.015;
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'HorizontalRect', nocturnalDilate: 0.35, nightGlow: 0.12, moodTint: 'warm_amber' });
+
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'ungulate',
+  bendSign: -1,
   idle: 'graze',
   strideHz: 1.52,
   breathHz: 0.34,
@@ -44,6 +48,10 @@ export const motionProfile = Object.freeze({
   windup: 0.46,
   strike: 0.20,
   recovery: 0.48,
+  intelligenceTier: 'Low',
+  attackStyle: 'horn_butt',
+  emergentActions: Object.freeze(['ruminate_cud', 'hoof_paw_ground', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 // Actions validated by CreatureActions.actionNames; `headbutt` is exposed via wrapper.
@@ -371,6 +379,20 @@ export function buildVisual(ctx = {}) {
     availableActions: RIG_DECLARED_ACTIONS,
   });
   const part = sculptor(model);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    model.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // 1. Fluffy Hindquarters / Pelvis
   part('pelvis', 'root', [0, 44, -14], [-15, 28, -32], [15, 62, 4], (draw) => {
@@ -459,22 +481,32 @@ export function buildVisual(ctx = {}) {
 
   // 6. Noble Alpine Goat Head with Grazing Muzzle and Amber Goat Eyes
   const headPlug = loftSocketPlug(headProfile, 40, -1, 0.42, 2);
-  part('head', 'neck_1', [0, 52, 40], [-10, 41, 33], [10, 62, 64], (draw) => {
+  partEye('head', 'neck_1', [0, 52, 40], [-10, 41, 33], [10, 62, 64], (draw, setMat) => {
     draw.loft(headProfile, 37, 62, mouth.upper);
     headPlug.draw(draw.loft, PALETTE.coatCream);
     mouth.dentition({ point: draw.point }, true);
-    // Horizontal-pupil amber goat eyes
+    // Horizontal-pupil amber goat eyes (semantic eyelid + cornea)
     for (const s of [-1, 1]) {
-      draw.point(s * 6, 53, 47, PALETTE.eyeAmber);
-      draw.point(s * 6, 53, 48, PALETTE.eyePupil);
-      draw.point(s * 6, 53, 49, PALETTE.eyeAmber);
-      draw.point(s * 6, 54, 48, PALETTE.coatShadow);
+      for (let x = Math.min(s * 5, s * 6); x <= Math.max(s * 5, s * 6); x++) {
+        for (let y = 51; y <= 55; y++) {
+          for (let z = 46; z <= 50; z++) {
+            const isCore = y >= 52 && y <= 53 && z >= 47 && z <= 49;
+            if (isCore) {
+              const col = (y === 53 && z === 48) ? PALETTE.eyePupil : PALETTE.eyeAmber;
+              setMat(x, y, z, col, 'eye_cornea');
+            } else if (y >= 54 || y === 51 || z === 46 || z === 50) {
+              setMat(x, y, z, PALETTE.coatShadow, 'eyelid_skin');
+            }
+          }
+        }
+      }
     }
   });
 
   // 7. Articulated Lower Grazing Jaw + Iconic Long Hanging Goat Beard
   part('jaw', 'head', hinge, [-7, 32, 42], [7, 51, 62], (draw) => {
-    mouth.condyle({ rod: draw.rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    draw.rod([[-1.784, 47, 46, 1], [1.784, 47, 46, 1]], mouth.meta.gum);
     draw.loft(headProfile, 45, 61, mouth.lower);
     mouth.dentition({ point: draw.point }, false);
     // Iconic long shaggy snow-cream goat beard hanging beneath the chin
@@ -630,6 +662,40 @@ export function createInstance() {
   });
 }
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.09, -0.015, 0.09]),
+      max: Object.freeze([-0.06, 0.06, 0.165]),
+    }),
+    center: Object.freeze([-0.075, 0.015, 0.1275]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.015,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0xc49c36,
+    eyelidHex: 0xd8d4cc,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.075, -0.015, 0.09]),
+      max: Object.freeze([0.105, 0.06, 0.165]),
+    }),
+    center: Object.freeze([0.09, 0.015, 0.1275]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.015,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0xc49c36,
+    eyelidHex: 0xd8d4cc,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
@@ -658,6 +724,7 @@ export const ASSET_ENTRY = Object.freeze({
   pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
   bounds: DEFAULT_BOUNDS,
   colliders: Object.freeze([DEFAULT_COLLIDER]),
+  eyeProfile: EYE_PROFILE,
   motionProfile,
   motionFit,
   availableActions,
@@ -674,6 +741,7 @@ export const ASSET_ENTRY = Object.freeze({
   createInstance,
   buildVisual,
   build,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

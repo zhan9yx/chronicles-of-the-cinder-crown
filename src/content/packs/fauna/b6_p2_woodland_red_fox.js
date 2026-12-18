@@ -121,8 +121,12 @@ function shadeFoxTail(x, y, z, v = 0) {
   return n > 0.35 ? PAL.foxBright : PAL.foxRusset;
 }
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'HorizontalRect', nocturnalDilate: 0.35, nightGlow: 0.12, moodTint: 'warm_amber' });
+
 export const FOX_MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'canid',
+  bendSign: -1,
   idle: 'prowl',
   strideHz: 2.55,
   sway: 0.055,
@@ -136,6 +140,10 @@ export const FOX_MOTION_PROFILE = Object.freeze({
   windup: 0.24,
   strike: 0.11,
   recovery: 0.28,
+  intelligenceTier: 'Low',
+  attackStyle: 'canid_lunge_bite',
+  emergentActions: Object.freeze(['pack_howl', 'play_bow', 'paw_lick_groom', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 export const FOX_AVAILABLE_ACTIONS = Object.freeze([
@@ -297,6 +305,20 @@ export function buildVisual(ctx = {}) {
   });
 
   const part = sculptor(rigHandle);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    rigHandle.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // 1. AXIAL BODY & PLUSH 4-SEGMENT BUSHY TAIL:
   // pelvis -> torso -> neck_0 + tail_0 -> tail_1 -> tail_2 -> tail_3
@@ -352,13 +374,13 @@ export function buildVisual(ctx = {}) {
 
   // 2. HEAD: Sleek pointed red fox skull, white cheek tufts, golden-amber eyes, upper muzzle (`oralSculpt.upper`)
   const headPlug = loftSocketPlug(FOX_SECTIONS, 26, -1, 0.36, 2);
-  part(
+  partEye(
     'head',
     'neck_0',
     [0, 33, 26],
     [evenLo(-11), evenLo(24), evenLo(Math.min(18, headPlug.from))],
     [11, 43, 47],
-    ({ point, loft }) => {
+    ({ point, loft }, setMat) => {
       headPlug.draw(loft, PAL.foxDeep);
       // Solid cranial throat housing behind jaw hinge (zero throat tear)
       fillEllipsoid(point, 0, 33, 26, 8.8, 7.6, 6.6, (x, y, z) => (z <= jawHinge[2] ? PAL.throat : null));
@@ -372,12 +394,22 @@ export function buildVisual(ctx = {}) {
 
       mouth.dentition({ point }, true);
 
-      // Slanted golden-amber fox eyes with sharp dark vertical pupil & crisp catchlight
+      // Slanted golden-amber fox eyes with sharp dark vertical pupil & crisp catchlight (semantic eyelid + cornea)
       for (const s of [-1, 1]) {
-        point(s * 6, 36, 33, PAL.eyeAmber);
-        point(s * 6, 37, 33, PAL.eyeGold);
-        point(s * 6, 36, 34, PAL.eyePupil);
-        point(s * 6, 37, 34, PAL.eyeGlint);
+        for (let x = Math.min(s * 5, s * 6); x <= Math.max(s * 5, s * 6); x++) {
+          for (let y = 35; y <= 38; y++) {
+            for (let z = 32; z <= 35; z++) {
+              const isCore = y >= 36 && y <= 37 && z >= 33 && z <= 34;
+              if (isCore) {
+                const col = (y === 37 && z === 34 && Math.abs(x) === 6) ? PAL.eyeGlint
+                  : (y === 36 && z === 34 ? PAL.eyePupil : (y === 37 ? PAL.eyeGold : PAL.eyeAmber));
+                setMat(x, y, z, col, 'eye_cornea');
+              } else if (y === 38 || y === 35 || z === 32 || z === 35) {
+                setMat(x, y, z, PAL.foxDeep, 'eyelid_skin');
+              }
+            }
+          }
+        }
       }
     }
   );
@@ -390,7 +422,8 @@ export function buildVisual(ctx = {}) {
     [evenLo(-9), evenLo(24), evenLo(22)],
     [9, 36, 46],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
+      // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+      rod([[-2.028, 32, 27, 4], [2.028, 32, 27, 4]], mouth.meta.gum);
       loft(FOX_SECTIONS, jawHinge[2], 44, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -531,12 +564,48 @@ export function createInstance() {
     buildRigFn() {
       return buildVisual({
         lodLevel: 0,
-        motionProfile: FOX_MOTION_PROFILE,
+        eyeProfile: EYE_PROFILE,
+  motionProfile: FOX_MOTION_PROFILE,
+  motionFit: FOX_MOTION_FIT,
         availableActions: FOX_AVAILABLE_ACTIONS,
       });
     },
   });
 }
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.072, 0.024, 0.072]),
+      max: Object.freeze([-0.048, 0.072, 0.12]),
+    }),
+    center: Object.freeze([-0.06, 0.048, 0.096]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.012,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0xd89822,
+    eyelidHex: 0xb85224,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.06, 0.024, 0.072]),
+      max: Object.freeze([0.084, 0.072, 0.12]),
+    }),
+    center: Object.freeze([0.072, 0.048, 0.096]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.012,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0xd89822,
+    eyelidHex: 0xb85224,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
 
 export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
@@ -565,8 +634,11 @@ export const ASSET_ENTRY = Object.freeze({
     }
     return handle;
   },
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 
 export default ASSET_ENTRY;
+
+export const MOTION_FIT = FOX_MOTION_FIT;

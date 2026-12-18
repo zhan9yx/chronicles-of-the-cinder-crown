@@ -224,6 +224,14 @@ export const atomicSpec = Object.freeze({
       clearanceM: Object.freeze([0.72, 0.72, 0.72]),
     }),
     Object.freeze({
+      id: 'station_winch_hoist',
+      kind: 'station',
+      domain: 'cargo_hoist',
+      socket: 'sock_winch_crank_south',
+      node: 'winch_ratchet_crank',
+      at: Object.freeze([toLocalX(MAST_CX), toLocalY(38), toLocalZ(MAST_CZ + 14)]),
+    }),
+    Object.freeze({
       id: 'control_winch_crank',
       kind: 'control',
       socket: 'sock_winch_crank_south',

@@ -176,34 +176,7 @@ export const interiorMeta = Object.freeze({
 });
 
 // ---- Water Layout v2 (strict schema: version, pools, flows only) ----
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'quench_polishing_trough',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(sx(6)), toLocalZ(sz(58))]),
-        Object.freeze([toLocalX(sx(15)), toLocalZ(sz(58))]),
-        Object.freeze([toLocalX(sx(15)), toLocalZ(sz(70))]),
-        Object.freeze([toLocalX(sx(6)), toLocalZ(sz(70))]),
-      ]),
-      bottomY: toLocalY(sy(2)),
-      levelY: toLocalY(Math.round(5.6 * S)),
-      rimY: toLocalY(Math.round(6.5 * S)),
-      waveM: 0.015,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'forge_eaves_spout',
-      kind: 'pour',
-      source: Object.freeze([toLocalX(sx(14)), toLocalY(sy(35)), toLocalZ(sz(64))]),
-      receiver: 'quench_polishing_trough',
-      landingXZ: Object.freeze([toLocalX(sx(10)), toLocalZ(sz(64))]),
-      widthM: 0.22,
-    }),
-  ]),
-});
+
 
 // ---- Glass Panes (6 iron-mullion workshop windows) ----
 export const glassPanes = Object.freeze([
@@ -924,8 +897,8 @@ function sculptQuarryT2(g) {
     for (let z = 94; z <= 111; z++) {
       for (let y = 5; y <= 10; y++) g.clear(x, y, z);
       const foam = Math.abs(x - sx(10)) <= 2 && Math.abs(z - sz(64)) <= 2;
-      g.set(x, 8, z, P_WATER_DEEP(x, 8, z), 'water_surface');
-      g.set(x, 9, z, (foam ? P_WATER_FM : P_WATER)(x, 9, z), 'water_surface');
+      // [dry-container] static water_surface voxel removed
+      // [dry-container] static water_surface voxel removed
     }
   }
   // Patinated bronze eaves gutter spout & continuous parabolic falling water stream into trough
@@ -935,7 +908,7 @@ function sculptQuarryT2(g) {
     const frac = t / 36;
     const x = Math.round(23 - frac * 6);
     const y = Math.round(56 - frac * frac * 47);
-    g.box(x, Math.max(9, y - 5), 102, x + 1, y, 103, (t & 1) === 0 ? P_WATER_FM : P_WATER, 'water_surface');
+    // [dry-container] static water_surface voxel removed
   }
 
   // 5. East (+X) Braced Heavy-Timber Stone-Hoist Crane Tower (x = 148..172, z = 70..93, y = 2..125)
@@ -966,7 +939,72 @@ function sculptQuarryT2(g) {
 }
 
 // ---- Main build / buildVisual entrypoints ----
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "quench_polishing_trough",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 487,
+    spillRimY: 0.625,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "quench_polishing_trough_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -5.344,
+          y: 0.625,
+          z: 1.219,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.3752,
+      }),
+      Object.freeze({
+        id: "quench_polishing_trough_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -5.344,
+          y: 0.775,
+          z: 0.775,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "quench_polishing_trough_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: -5.344,
+      y: 0.875,
+      z: 1.219,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const effectiveId = typeof id === 'string' && id.trim() ? id : entryId;
   const effectiveCtx = typeof id === 'object' && id !== null ? id : (ctx || {});
   const lodLevel = effectiveCtx.lodLevel ?? effectiveCtx.lod ?? (effectiveCtx.detail === 'lod1' ? 1 : 0);
@@ -984,7 +1022,6 @@ export function build(id = entryId, ctx = {}) {
     facadePlan,
     interiorMeta,
     interiorMode: 'procedural',
-    waterLayout,
     furnishingMeta,
     kineticParts,
     atomicSpec,
@@ -1008,7 +1045,6 @@ export default Object.freeze({
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
   furnishingMeta,
   kineticParts,
   atomicSpec,
@@ -1017,3 +1053,50 @@ export default Object.freeze({
   build,
   buildVisual,
 });
+
+function _buildRoomKitBase(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}
+
+// [roomKit] Measured pure-data architectural roomKit & deterministic ctx.layout consumer
+const _ROOMKIT_FLOORS = Object.freeze([0]);
+const _ROOMKIT_STATUS = "enterable";
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[12,9.125,9.625],"options":["primary_plan"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"primary_plan","kind":"plan","use":"landmark","rooms":[{"roomId":"main_zone","floorId":0,"kind":"hall","x":0,"z":0,"hx":4.8,"hz":3.85,"floorY":0,"ceiling":7.7562}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"main_zone"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'finish_trim' && s?.variantId === 'trim_weathered');
+    if (altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          b.colors[0] = Math.max(0, b.colors[0] * 0.94);
+          b.colors[1] = Math.max(0, b.colors[1] * 0.96);
+          b.colors[2] = Math.min(1, b.colors[2] * 1.02);
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+  }
+  return handle;
+}

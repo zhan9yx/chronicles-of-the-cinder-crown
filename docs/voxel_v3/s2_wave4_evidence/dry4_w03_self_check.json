@@ -1,0 +1,265 @@
+{
+  "wave": "DRY4-W03",
+  "totalCount": 16,
+  "passCount": 16,
+  "failCount": 0,
+  "items": [
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/premises/p3b_c1_prem_copperanvil_blast_smithy_workshop.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/premises/p3b_c1_prem_karst_wharf_subterranean_post.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/premises/p3b_c1_prem_royal_road_coaching_inn_yard.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 4-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/premises/r18_c1_prem_astral_vellum_scriptorium_shop.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "rotate_amplitude_to_oscillate:2"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/premises/r18_c1_prem_canal_hearth_two_story_tavern.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/premises/r18_c1_prem_mistfen_skylight_apothecary_lab.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/premises/r18_c5_prem_indigo_loom_silk_dyeworks.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p3a_stepped_stone_well.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": null,
+      "roomKitReason": "",
+      "fluidContainerCount": 2,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p3b_c8_str_livestock_trade_pen.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_coach_relay_post.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured primary interior envelope derived from built shell bounds and floor datum",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_fishmarket_boardwalk.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured primary interior envelope derived from built shell bounds and floor datum",
+      "fluidContainerCount": 2,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_fountain_plaza.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 3,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_gate_bulletin_kiosk.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured partial interior chamber within open civic or infrastructure structure",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_locust_shade_court.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured primary interior envelope derived from built shell bounds and floor datum",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_nightwatch_booth.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured primary interior envelope derived from built shell bounds and floor datum",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W03",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_open_smithy_shed.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    }
+  ]
+}

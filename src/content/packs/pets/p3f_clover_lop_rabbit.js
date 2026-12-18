@@ -45,7 +45,58 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: "Round",
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: "natural_amber",
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.056, 0.008, 0.056]),
+      max: Object.freeze([-0.032, 0.04, 0.072]),
+    }),
+    center: Object.freeze([-0.048, 0.024, 0.064]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.008,
+    pupilShape: 'Round',
+    irisHex: 0x261e1a,
+    eyelidHex: 0xd9cfc2,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.04, 0.008, 0.056]),
+      max: Object.freeze([0.064, 0.04, 0.072]),
+    }),
+    center: Object.freeze([0.056, 0.024, 0.064]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.008,
+    pupilShape: 'Round',
+    irisHex: 0x261e1a,
+    eyelidHex: 0xd9cfc2,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+export const eyeProfile = EYE_PROFILE;
+
 export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: "Low",
+  attackStyle: "nimble_stab",
+  emergentActions: Object.freeze(["paw_lick_groom", "dust_bathe", "sun_bask", "doze", "sleep", "flee_panic"]),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'canid',
+  bendSign: -1,
+  eyeSockets: EYE_SOCKETS,
+
   archetype: 'quadruped',
   idle: 'graze',
   hearing: 'hare',
@@ -266,6 +317,62 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
       }
     },
   });
+  const _origBone = kernel.bone.bind(kernel);
+  kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (boneName !== 'head' || typeof drawFn !== 'function') {
+      return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+    }
+    return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+      drawFn(g);
+      const lx0 = pivot[0] - origin[0];
+      const ly0 = pivot[1] - origin[1];
+      const lz0 = pivot[2] - origin[2];
+      const stampSem = (wx, wy, wz, col, mat) => {
+        const gx = Math.round(wx - lx0);
+        const gy = Math.round(wy - ly0);
+        const gz = Math.round(wz - lz0);
+        if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+          g.set(gx, gy, gz, col, mat);
+        }
+      };
+      const clearSem = (wx, wy, wz) => {
+        const gx = Math.round(wx - lx0);
+        const gy = Math.round(wy - ly0);
+        const gz = Math.round(wz - lz0);
+        if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+          g.clear(gx, gy, gz);
+        }
+      };
+      // Option B recessed eye socket cavity + solid dark backing
+      for (const _es of [-1, 1]) {
+        for (let _oy = 0; _oy <= 1; _oy++) {
+          for (let _oz = 0; _oz <= 1; _oz++) {
+            for (let _ox = 0; _ox <= 1; _ox++) clearSem(_es * (6 + _ox), 28 + _oy, 23 + _oz);
+            stampSem(_es * 5, 28 + _oy, 23 + _oz, 0x111014, 1);
+          }
+          stampSem(_es * 6, 28 + _oy, 22, 0x111014, 1);
+        }
+      }
+        for (const s of [-1, 1]) {
+          const ex = s * 6;
+          for (let ox = 0; ox <= 1; ox++) {
+            for (let oy = 0; oy <= 1; oy++) {
+              for (let oz = 0; oz <= 1; oz++) {
+                const isPupil = ox === 0 && oy === 1 && oz === 1;
+                stampSem(ex + s * ox, 28 + oy, 23 + oz, isPupil ? 0xf5f2ea : 0x261e1a, 'eye_cornea');
+              }
+            }
+          }
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              stampSem(ex + ox, 30, 23 + oz, 0xd9cfc2, 'eyelid_skin');
+              stampSem(ex + ox, 27, 23 + oz, 0xd9cfc2, 'eyelid_skin');
+            }
+          }
+        }
+    });
+  };
+
 
   const part = sculptor(kernel);
 
@@ -527,6 +634,8 @@ const LOP_ARCHETYPE_INSTANCE = new TameablePetArchetypeBase({
 });
 
 export const ASSET_ENTRY = Object.freeze({
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   id: ASSET_ID,
   itemId: ASSET_ID,
   packId: PACK_ID,

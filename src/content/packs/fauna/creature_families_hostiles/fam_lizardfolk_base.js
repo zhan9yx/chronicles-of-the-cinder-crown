@@ -166,8 +166,49 @@ export const MOTION_FIT = Object.freeze({
   ]),
 });
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.1232, 0.1232, 0.0704]),
+      max: Object.freeze([-0.0704, 0.2288, 0.1584]),
+    }),
+    center: Object.freeze([-0.0968, 0.1672, 0.1144]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.0176,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xdcb428,
+    eyelidHex: 0x3f5e36,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.088, 0.1232, 0.0704]),
+      max: Object.freeze([0.1408, 0.2288, 0.1584]),
+    }),
+    center: Object.freeze([0.1144, 0.1672, 0.1144]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.0176,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xdcb428,
+    eyelidHex: 0x3f5e36,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  attackStyle: 'tail_whip',
+  intelligenceTier: INTELLIGENCE_TIER,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  emergentActions: EMERGENT_ACTIONS,
   idle: 'forage',
   strideHz: 1.32,
   sway: 0.072,
@@ -663,10 +704,14 @@ function buildLizardfolkMarshStalkerRig(id, ctx = {}) {
         ],
         scaleRidgeMoss
       );
+      // Option B recessed reptilian eye socket: clear outer recess, solid dark backing, layered cornea + slit, 2-vox brow overhang & lower shutter
+      clear(s * 7, 92, 10, s * 7, 94, 12);
+      box(s * 4, 91, 9, s * 4, 95, 12, 0x141012);
       box(s * 5, 92, 10, s * 7, 94, 12, EYE_IRIS_HEX, 'eye_cornea');
-      box(s * 6, 92, 11, s * 6, 94, 11, EYE_SLIT_HEX, 'eye_cornea');
-      box(s * 5, 95, 10, s * 7, 95, 12, scaleRidgeMoss, 'eyelid_skin');
-      box(s * 7, 92, 9, s * 7, 94, 9, scaleRidgeMoss, 'eyelid_skin');
+      box(s * 6, 92, 11, s * 7, 94, 11, EYE_SLIT_HEX, 'eye_cornea');
+      box(s * 5, 95, 10, s * 7, 96, 13, scaleRidgeMoss, 'eyelid_skin');
+      box(s * 5, 91, 10, s * 7, 91, 12, scaleRidgeMoss, 'eyelid_skin');
+      box(s * 6, 92, 9, s * 7, 94, 9, scaleRidgeMoss, 'eyelid_skin');
     }
 
     // Clear below upper snout in front of pharynx
@@ -1180,6 +1225,7 @@ export const ASSET_ENTRY = Object.freeze({
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier: INTELLIGENCE_TIER,
   emergentActions: EMERGENT_ACTIONS,
   creatureMeta: Object.freeze({

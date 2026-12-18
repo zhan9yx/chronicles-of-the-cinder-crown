@@ -64,6 +64,22 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.58,
+  moodTint: Object.freeze([0.98, 0.80, 0.08]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.14, 0.056, 0.196], max: [-0.112, 0.112, 0.252] }, center: [-0.126, 0.084, 0.224], facing: [-1, 0, 0], voxelSize: 0.028, pupilShape: 'VerticalSlit', irisHex: '#facc15', eyelidHex: '#94a3b8', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.14, 0.056, 0.196], max: [0.168, 0.112, 0.252] }, center: [0.154, 0.084, 0.224], facing: [1, 0, 0], voxelSize: 0.028, pupilShape: 'VerticalSlit', irisHex: '#facc15', eyelidHex: '#94a3b8', nocturnal: true },
+]);
+
+export const INTELLIGENCE_TIER = 'High';
+export const ATTACK_STYLE = 'raptor_talon_dive';
+export const EMERGENT_ACTIONS = Object.freeze(['doze', 'sleep', 'preen', 'tantrum', 'flee_panic']);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'guard',
@@ -79,6 +95,13 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.34,
   strike: 0.16,
   recovery: 0.4,
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'spread',
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
   availableActions: AVAILABLE_ACTIONS,
 });
 
@@ -456,8 +479,51 @@ function buildFrostwingIcedrakeRig(assetId, options = {}) {
   });
 
   // 5. Ice-crowned wyvern head, swept bifurcated glacial horns & upper frost-breath jaw
+
+function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const point = (x, y, z, color, mat = 1) => {
+      if (color != null) g.set(x - a, y - b, z - c, color, mat);
+    };
+    const rod = (nodes, color, mat = 1) => {
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+    };
+    const loft = (profile, from, to, colorFn, mat = 1) => {
+      const z0 = Math.min(from, to);
+      const z1 = Math.max(from, to);
+      for (let z = z0; z <= z1; z++) {
+        const [cy, rx, ry] = profile(z);
+        const m = Math.ceil(rx);
+        const n = Math.ceil(ry);
+        for (let dy = -n; dy <= n; dy++) {
+          for (let dx = -m; dx <= m; dx++) {
+            const x = dx;
+            const y = Math.round(cy) + dy;
+            const d = Math.hypot(dx / Math.max(0.5, rx), dy / Math.max(0.5, ry));
+            if (d > 1) continue;
+            const res = typeof colorFn === 'function' ? colorFn(x, y, z, dy / Math.max(0.5, ry), dx / Math.max(0.5, rx), 1 - d) : colorFn;
+            if (res == null) continue;
+            if (Array.isArray(res)) g.set(x - a, y - b, z - c, res[0], res[1] ?? mat);
+            else g.set(x - a, y - b, z - c, res, mat);
+          }
+        }
+      }
+    };
+    draw({ point, rod, loft, clear });
+  });
+}
+
   const headPlug = loftSocketPlug(head, 19, -1, 0.32, 2);
-  part('head', 'neck_0', [0, 33, 20], [-16, 24, 16], [16, 48, 42], (draw) => {
+  sculptBoneWithMat(kernel, 'head', 'neck_0', [0, 33, 20], [-16, 24, 16], [16, 48, 42], (draw) => {
     draw.loft(head, 18, 38, mouth.upper);
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeHeadIce(x, y, z, ny));
 
@@ -486,10 +552,19 @@ function buildFrostwingIcedrakeRig(assetId, options = {}) {
       // Secondary outward glowing cyan ice-crown tine
       paintIceCrystal(draw, [sx * 8.2, 41.0, 18.2], [sx * 13.8, 43.2, 14.6], 1.25);
 
-      // Piercing golden-amber wyvern eyes
-      draw.point(sx * 5.2, 35.6, 27.6, PAL.eyeGold);
-      draw.point(sx * 5.2, 35.6, 28.6, PAL.eyePupil);
-      draw.point(sx * 5.3, 36.2, 27.8, PAL.eyeCore);
+      // Option B micro-recessed golden-amber wyvern eyes (eye_cornea) + frost brow shutter (eyelid_skin)
+      for (const dz of [27, 28]) {
+        for (const dy of [35, 36]) {
+          draw.clear(sx * 6, dy, dz);
+          draw.point(sx * 4, dy, dz, PAL.eyePupil, 1);
+          const col = (dy === 36 && dz === 28) ? PAL.eyeCore : (dy === 35 && dz === 28) ? PAL.eyePupil : PAL.eyeGold;
+          draw.point(sx * 5, dy, dz, col, 'eye_cornea');
+        }
+        draw.point(sx * 5, 37, dz, PAL.silverMid(sx * 5, 37, dz), 'eyelid_skin');
+        draw.point(sx * 6, 37, dz, PAL.silverMid(sx * 6, 37, dz), 'eyelid_skin');
+        draw.point(sx * 5, 38, dz, PAL.silverMid(sx * 5, 38, dz), 'eyelid_skin');
+        draw.point(sx * 6, 38, dz, PAL.silverMid(sx * 6, 38, dz), 'eyelid_skin');
+      }
 
       // Interlocking frost fangs along upper jaw
       for (const tz of [29.8, 32.8, 35.6]) {
@@ -808,6 +883,11 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'frostwing_icedrake',
   }),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,

@@ -121,8 +121,56 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.65,
+  nightGlow: 0.4,
+  moodTint: 'feral_amber',
+});
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.125, 0, 0.225]),
+      max: Object.freeze([-0.05, 0.125, 0.325]),
+    }),
+    center: Object.freeze([-0.0875, 0.05, 0.2625]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.025,
+    pupilShape: 'Round',
+    irisHex: 0xf59e0b,
+    eyelidHex: 0x354742,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.075, 0, 0.225]),
+      max: Object.freeze([0.15, 0.125, 0.325]),
+    }),
+    center: Object.freeze([0.1125, 0.05, 0.2625]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.025,
+    pupilShape: 'Round',
+    irisHex: 0xf59e0b,
+    eyelidHex: 0x354742,
+    nocturnal: true,
+  }),
+]);
+export const INTELLIGENCE_TIER = 'Low';
+export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'tantrum', 'forage', 'flee_panic']);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  attackStyle: 'bear_maul',
+  intelligenceTier: INTELLIGENCE_TIER,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  emergentActions: EMERGENT_PRIMITIVES,
   idle: 'guard',
   strideHz: 1.41,
   sway: 0.068,
@@ -131,11 +179,11 @@ export const MOTION_PROFILE = Object.freeze({
   tailLag: 0.35,
   crestLag: 0.22,
   breathHz: 0.36,
-  breath: 0.018,
+  breath: 0,
   curiosity: 0.14,
   windup: 0.44,
-  strike: 0.2,
-  recovery: 0.5,
+  strike: 0.21,
+  recovery: 0.52,
   availableActions: AVAILABLE_ACTIONS,
 });
 
@@ -196,10 +244,10 @@ export const JOINT_LIMITS = Object.freeze({
   arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.52, 0.96], ry: [-0.42, 0.42], rz: [-0.3, 0.56] }),
   arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.32, 0.24], ry: [-0.28, 0.28], rz: [-0.2, 0.2] }),
   leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.78, 0.7], ry: [-0.2, 0.2], rz: [-0.18, 0.18] }),
-  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.16, 0.92], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.92], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_L_foot: jointLimits('leg_L_foot', false, { rx: [-0.44, 0.44], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
   leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.78, 0.7], ry: [-0.2, 0.2], rz: [-0.18, 0.18] }),
-  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.16, 0.92], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 0.92], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_R_foot: jointLimits('leg_R_foot', false, { rx: [-0.44, 0.44], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
 });
 
@@ -211,14 +259,14 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'L',
       chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'leg_L_foot']),
-      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -5 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'R',
       chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'leg_R_foot']),
-      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -5 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
@@ -255,6 +303,9 @@ function createMaterialPart(rigHandle) {
         const hex = evalCol(color, x, y, z);
         if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, mat);
       };
+      const clear = (x, y, z) => {
+        g.clear(x - a, y - b, z - c);
+      };
       const rod = (nodes, color, mat = 1) => {
         const fn = typeof color === 'function'
           ? (lx, ly, lz) => evalCol(color, lx + a, ly + b, lz + c)
@@ -283,7 +334,7 @@ function createMaterialPart(rigHandle) {
           }
         }
       };
-      draw({ point, rod, loft });
+      draw({ point, clear, rod, loft });
     });
   };
 }
@@ -501,7 +552,7 @@ function buildTrollEliteRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. HEAD: Low-browed brutal troll head, vaulted palate, sealed throat, hooked nose & semantic amber eyes
-  partMat('head', 'neck_0', [0, 73, 5], [-14, 64, -5], [14, 82, 23], ({ point, loft }) => {
+  partMat('head', 'neck_0', [0, 73, 5], [-14, 64, -5], [14, 82, 23], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeTrollHide(x, y, z, 0));
     loft(HEAD_PROFILE, -4, 19, (x, y, z, v) => {
       if (z >= 10 && Math.abs(x) <= 2) {
@@ -522,14 +573,25 @@ function buildTrollEliteRig(id = ASSET_ID, ctx = {}) {
       return shadeTrollHide(x, y, z, 0.1);
     });
 
-    // Glowing amber-yellow troll predator eyes with semantic eye_cornea & eyelid_skin separation
+    // Option B in-place recessed troll sockets: clear old region, dark backing, 2-tall brow shutter & recessed amber eyes
     for (const s of [-1, 1]) {
-      fillBox(point, s * 4 - 1, 76, 13, s * 4 + 1, 76, 17, (x, y, z) => [paintHideDeep(x, y, z), 'eyelid_skin']);
-      fillBox(point, s * 4 - 1, 73, 13, s * 4 + 1, 73, 16, (x, y, z) => [paintHideDeep(x, y, z), 'eyelid_skin']);
-      fillBox(point, s * 4 - 1, 74, 13, s * 4 + 1, 75, 16, (x, y, z) => {
+      const x0 = s * 4 - 1;
+      const x1 = s * 4 + 1;
+      for (let x = x0; x <= x1; x += 1) {
+        for (let y = 73; y <= 77; y += 1) {
+          for (let z = 13; z <= 17; z += 1) clear(x, y, z);
+        }
+      }
+      // Solid dark orbital backing wall (z = 13)
+      fillBox(point, x0, 73, 13, x1, 76, 13, (x, y, z) => [paintHideDeep(x, y, z), 1]);
+      // Recessed glowing amber cornea (z = 14..16, y = 74..75)
+      fillBox(point, x0, 74, 14, x1, 75, 16, (x, y, z) => {
         if (z === 16 && x === s * 4) return [PAL.eyeBright, 'eye_cornea'];
         return [PAL.eyeAmber, 'eye_cornea'];
       });
+      // Lower eyelid rim (y = 73) & 2-voxel overhanging brow shutter (y = 76..77, z = 14..17)
+      fillBox(point, x0, 73, 14, x1, 73, 16, (x, y, z) => [paintHideDeep(x, y, z), 'eyelid_skin']);
+      fillBox(point, x0, 76, 14, x1, 77, 17, (x, y, z) => [paintHideDeep(x, y, z), 'eyelid_skin']);
     }
 
     // Small forehead bone-stud ridge
@@ -829,6 +891,7 @@ export const ASSET_ENTRY = Object.freeze({
   }),
   creatureFamily: CREATURE_FAMILY,
   variantMatrix: VARIANT_MATRIX,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

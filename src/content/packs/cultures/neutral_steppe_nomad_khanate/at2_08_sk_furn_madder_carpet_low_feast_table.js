@@ -191,7 +191,7 @@ export const atomicSpec = {
       kind: 'surface',
       socket: 'sock_seat_west',
       at: [toWorldX(47), toWorldY(TABLE_TOP_Y), toWorldZ(52)],
-      accepts: ['tea_bowl', 'kumis_cup', 'feast_dish', 'fruit_bowl', 'dagger_sheath'],
+      accepts: ['tea_bowl', 'kumis_cup', 'feast_dish', 'fruit_bowl', 'dagger_sheath', 'bowl', 'wooden_bowl', 'kumis', 'cup', 'mug'],
       clearanceM: [0.34, 0.32, 0.52],
     },
     {
@@ -199,7 +199,7 @@ export const atomicSpec = {
       kind: 'surface',
       socket: 'sock_seat_east',
       at: [toWorldX(93), toWorldY(TABLE_TOP_Y), toWorldZ(52)],
-      accepts: ['tea_bowl', 'kumis_cup', 'feast_dish', 'fruit_bowl', 'dagger_sheath'],
+      accepts: ['tea_bowl', 'kumis_cup', 'feast_dish', 'fruit_bowl', 'dagger_sheath', 'bowl', 'wooden_bowl', 'kumis', 'cup', 'mug'],
       clearanceM: [0.34, 0.32, 0.52],
     },
   ],

@@ -56,17 +56,73 @@ export const availableActions = Object.freeze([
   'death',
 ]);
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: 0.54,
+  moodTint: Object.freeze([0.49, 0.88, 0.99]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.18, 0.0144, 0.216], max: [-0.108, 0.0864, 0.36] }, center: [-0.144, 0.0504, 0.288], facing: [-1, 0, 0], voxelSize: 0.036, pupilShape: 'Round', irisHex: '#7dd3fc', eyelidHex: '#1e3a5f', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.144, 0.0144, 0.216], max: [0.216, 0.0864, 0.36] }, center: [0.18, 0.0504, 0.288], facing: [1, 0, 0], voxelSize: 0.036, pupilShape: 'Round', irisHex: '#7dd3fc', eyelidHex: '#1e3a5f', nocturnal: true },
+]);
+
 export const motionProfile = Object.freeze({
+  anatomicalPreset: 'heavy',
+  intelligenceTier: 'Medium',
+  attackStyle: 'tail_whip',
+  emergentActions: Object.freeze(['doze', 'sleep', 'graze', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
-  idle: 'forage',
+  idle: 'guard',
   strideHz: 1.12,
   tailLag: 0.72,
-  sway: 0.11,
-  lateral: 0.025,
-  counter: 0.08,
+  sway: 0.006,
+  lateral: 0.003,
+  counter: 0.006,
   crestLag: 0.28,
   breathHz: 0.42,
-  breath: 0.012,
+  breath: 0.002,
   curiosity: 0.16,
   jawOpen: 0.54,
   windup: 0.42,
@@ -122,16 +178,16 @@ const FROST_PANGO_JOINT_LIMITS = Object.freeze({
   head: jointLimits('head', false, { rx: [-0.34, 0.34], ry: [-0.40, 0.40], rz: [-0.20, 0.20], bend: 0.42 }),
   jaw: jointLimits('jaw', false, { rx: [-0.04, 0.66], ry: [-0.03, 0.03], rz: [-0.03, 0.03], bend: 0.66 }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.66, 0.62], ry: [-0.26, 0.26], rz: [-0.24, 0.30], bend: 0.70 }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.74, 0.38], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.76 }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.74, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.76 }),
   paw_FL: jointLimits('paw_FL', false, { rx: [-0.44, 0.44], ry: [-0.20, 0.20], rz: [-0.18, 0.18], bend: 0.46 }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.66, 0.62], ry: [-0.26, 0.26], rz: [-0.30, 0.24], bend: 0.70 }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.74, 0.38], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.76 }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.74, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.76 }),
   paw_FR: jointLimits('paw_FR', false, { rx: [-0.44, 0.44], ry: [-0.20, 0.20], rz: [-0.18, 0.18], bend: 0.46 }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.62, 0.58], ry: [-0.24, 0.24], rz: [-0.22, 0.28], bend: 0.66 }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.70, 0.36], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.72 }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.70, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.72 }),
   paw_BL: jointLimits('paw_BL', false, { rx: [-0.42, 0.42], ry: [-0.20, 0.20], rz: [-0.18, 0.18], bend: 0.44 }),
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.62, 0.58], ry: [-0.24, 0.24], rz: [-0.28, 0.22], bend: 0.66 }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.70, 0.36], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.72 }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.70, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.72 }),
   paw_BR: jointLimits('paw_BR', false, { rx: [-0.42, 0.42], ry: [-0.20, 0.20], rz: [-0.18, 0.18], bend: 0.44 }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.24, 0.28], ry: [-0.38, 0.38], rz: [-0.18, 0.18], bend: 0.42 }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.28, 0.32], ry: [-0.46, 0.46], rz: [-0.22, 0.22], bend: 0.50 }),
@@ -409,10 +465,9 @@ export function buildVisual(ctx = {}) {
   });
 
   // --- CONICAL FROST-PLATED SKULL & CRYO ORAL SCULPT (head, jaw) ---
-  part('head', 'spine_3', [0, 15.6, 36], [-9, 9, 32], [9, 26, 54], (draw) => {
+  sculptMatBone(model, 'head', 'spine_3', [0, 15.6, 36], [-9, 9, 32], [9, 26, 54], (draw) => {
     plugHead.draw(draw.loft, PAL.PERMA_ABYSS);
     draw.loft(FROST_PROFILE, 36, 52, mouth.upper);
-    mouth.condyle(draw);
     // Angular glacial cranial crest & snout ice-horn
     draw.rod(
       [
@@ -432,8 +487,29 @@ export function buildVisual(ctx = {}) {
         ],
         PAL.FROST_BRIGHT
       );
-      draw.point(side * 4, 17, 43, PAL.MARROW_GLOW);
-      draw.point(side * 5, 17, 44, PAL.RIME_WHITE);
+      // Option B micro-recessed frostmarrow glowing eyes + glacial eyelid shutter
+      for (let ey = 16; ey <= 19; ey++) {
+        for (let ez = 42; ez <= 45; ez++) {
+          draw.clear(side * 5, ey, ez);
+          draw.clear(side * 4, ey, ez);
+        }
+      }
+      for (let ey = 16; ey <= 17; ey++) {
+        for (let ez = 42; ez <= 45; ez++) {
+          draw.point(side * 3, ey, ez, 0x0c1929);
+          const isPupil = ey === 17 && ez === 44;
+          const isGlint = ey === 17 && ez === 43;
+          const col = isGlint ? PAL.RIME_WHITE : isPupil ? 0x0c1929 : PAL.MARROW_GLOW;
+          draw.point(side * 4, ey, ez, col, 'eye_cornea');
+          draw.point(side * 5, ey, ez, col, 'eye_cornea');
+        }
+      }
+      for (let ez = 42; ez <= 45; ez++) {
+        draw.point(side * 4, 18, ez, 0x1e3a5f, 'eyelid_skin');
+        draw.point(side * 5, 18, ez, 0x1e3a5f, 'eyelid_skin');
+        draw.point(side * 4, 19, ez, 0x1e3a5f, 'eyelid_skin');
+        draw.point(side * 5, 19, ez, 0x1e3a5f, 'eyelid_skin');
+      }
     }
   });
 
@@ -572,6 +648,8 @@ export const ASSET_ENTRY = Object.freeze({
   availableActions,
   motionProfile,
   motionFit,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   buildVisual,
   build,
   createInstance,

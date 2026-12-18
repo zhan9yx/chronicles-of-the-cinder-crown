@@ -48,14 +48,65 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: "HorizontalRect",
+  nocturnalDilate: 0.35,
+  nightGlow: 0.12,
+  moodTint: "warm_amber",
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.069, 0, 0.069]),
+      max: Object.freeze([-0.0345, 0.069, 0.1035]),
+    }),
+    center: Object.freeze([-0.0575, 0.02875, 0.08625]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.0115,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0xc97e24,
+    eyelidHex: 0x453d36,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.046, 0, 0.069]),
+      max: Object.freeze([0.0805, 0.069, 0.1035]),
+    }),
+    center: Object.freeze([0.069, 0.02875, 0.08625]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.0115,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0xc97e24,
+    eyelidHex: 0x453d36,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+export const eyeProfile = EYE_PROFILE;
+
 export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: "Low",
+  attackStyle: "canid_lunge_bite",
+  emergentActions: Object.freeze(["pack_howl", "play_bow", "paw_lick_groom", "tail_swish", "doze", "sleep", "flee_panic"]),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'canid',
+  bendSign: -1,
+  eyeSockets: EYE_SOCKETS,
+
   archetype: 'quadruped',
-  idle: 'graze',
+  idle: 'guard',
   hearing: 'hound',
   strideHz: 2.05,
   breathHz: 0.72,
-  breath: 0.022,
-  sway: 0.036,
+  breath: 0.008,
+  sway: 0.018,
   lateral: 0.022,
   counter: 0.026,
   tailLag: 0.48,
@@ -76,28 +127,28 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'FL',
       chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'leg_FL_foot']),
-      at: Object.freeze([0, -3.0 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -3.5 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'FR',
       chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'leg_FR_foot']),
-      at: Object.freeze([0, -3.0 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -3.5 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'BL',
       chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'leg_BL_foot']),
-      at: Object.freeze([0, -3.0 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -3.5 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'BR',
       chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'leg_BR_foot']),
-      at: Object.freeze([0, -3.0 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -3.5 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -132,14 +183,14 @@ const SHEEPDOG_JOINT_LIMITS = Object.freeze({
   tail_2: jointLimits('tail', true, { rx: [-0.45, 0.50], ry: [-0.65, 0.65], rz: [-0.34, 0.34] }),
   leg_FL_upper: jointLimits('shoulder', true, { rx: [-0.75, 0.75], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
   leg_FR_upper: jointLimits('shoulder', true, { rx: [-0.75, 0.75], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
-  leg_FL_lower: jointLimits('elbow', true, { rx: [-0.65, 0.85], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  leg_FR_lower: jointLimits('elbow', true, { rx: [-0.65, 0.85], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_FL_lower: jointLimits('elbow', true, { rx: [0, 0.85], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_FR_lower: jointLimits('elbow', true, { rx: [0, 0.85], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
   leg_FL_foot: jointLimits('ankle', true, { rx: [-0.45, 0.45], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
   leg_FR_foot: jointLimits('ankle', true, { rx: [-0.45, 0.45], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
   leg_BL_upper: jointLimits('hip', true, { rx: [-0.80, 0.80], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
   leg_BR_upper: jointLimits('hip', true, { rx: [-0.80, 0.80], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
-  leg_BL_lower: jointLimits('knee', true, { rx: [-0.75, 0.88], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  leg_BR_lower: jointLimits('knee', true, { rx: [-0.75, 0.88], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_BL_lower: jointLimits('knee', true, { rx: [-0.75, 0], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_BR_lower: jointLimits('knee', true, { rx: [-0.75, 0], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
   leg_BL_foot: jointLimits('ankle', true, { rx: [-0.45, 0.45], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
   leg_BR_foot: jointLimits('ankle', true, { rx: [-0.45, 0.45], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
 });
@@ -278,6 +329,63 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
       }
     },
   });
+  const _origBone = kernel.bone.bind(kernel);
+  kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (boneName !== 'head' || typeof drawFn !== 'function') {
+      return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+    }
+    return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+      drawFn(g);
+      const lx0 = pivot[0] - origin[0];
+      const ly0 = pivot[1] - origin[1];
+      const lz0 = pivot[2] - origin[2];
+      const stampSem = (wx, wy, wz, col, mat) => {
+        const gx = Math.round(wx - lx0);
+        const gy = Math.round(wy - ly0);
+        const gz = Math.round(wz - lz0);
+        if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+          g.set(gx, gy, gz, col, mat);
+        }
+      };
+      const clearSem = (wx, wy, wz) => {
+        const gx = Math.round(wx - lx0);
+        const gy = Math.round(wy - ly0);
+        const gz = Math.round(wz - lz0);
+        if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+          g.clear(gx, gy, gz);
+        }
+      };
+      // Option B recessed eye socket cavity + solid dark backing
+      for (const _es of [-1, 1]) {
+        for (let _oy = 0; _oy <= 1; _oy++) {
+          for (let _oz = 0; _oz <= 1; _oz++) {
+            for (let _ox = 0; _ox <= 1; _ox++) clearSem(_es * (5 + _ox), 49 + _oy, 30 + _oz);
+            stampSem(_es * 4, 49 + _oy, 30 + _oz, 0x111014, 1);
+          }
+          stampSem(_es * 5, 49 + _oy, 29, 0x111014, 1);
+        }
+      }
+        for (const s of [-1, 1]) {
+          const ex = s * 5;
+          for (let ox = 0; ox <= 1; ox++) {
+            for (let oy = 0; oy <= 2; oy++) {
+              for (let oz = 0; oz <= 2; oz++) {
+                const isPupil = oy === 1 && oz === 2;
+                stampSem(ex + s * ox, 49 + oy, 30 + oz, isPupil ? 0x181410 : 0xc97e24, 'eye_cornea');
+              }
+            }
+          }
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oz = 0; oz <= 2; oz++) {
+              stampSem(ex + s * ox, 52, 30 + oz, 0x453d36, 'eyelid_skin');
+              stampSem(ex + s * ox, 53, 30 + oz, 0x453d36, 'eyelid_skin');
+              stampSem(ex + s * ox, 48, 30 + oz, 0x453d36, 'eyelid_skin');
+            }
+          }
+        }
+    });
+  };
+
 
   const part = sculptor(kernel);
 
@@ -495,6 +603,8 @@ const SHEEPDOG_ARCHETYPE_INSTANCE = new TameablePetArchetypeBase({
 });
 
 export const ASSET_ENTRY = Object.freeze({
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   id: ASSET_ID,
   itemId: ASSET_ID,
   packId: PACK_ID,

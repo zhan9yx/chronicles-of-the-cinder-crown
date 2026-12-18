@@ -98,8 +98,60 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Avian Contact Fit & Action Contracts
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: true, nightGlow: 0.72, moodTint: Object.freeze([0.08, 0.56, 0.88]) });
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.072, 0.012, 0.132], max: [-0.024, 0.048, 0.144] }, center: [-0.048, 0.03, 0.138], facing: [0, 0, 1], voxelSize: 0.012, pupilShape: 'VerticalSlit', irisHex: '#0284c7', eyelidHex: '#d4a437', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.036, 0.012, 0.132], max: [0.084, 0.048, 0.144] }, center: [0.06, 0.03, 0.138], facing: [0, 0, 1], voxelSize: 0.012, pupilShape: 'VerticalSlit', irisHex: '#0284c7', eyelidHex: '#d4a437', nocturnal: true },
+]);
+
+function partMatOptB(boneFn, name, parent, pivot, lo, hi, draw, safeRodOffset = false) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  boneFn(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const ix = Math.round(x) - a, iy = Math.round(y) - b, iz = Math.round(z) - c;
+      if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
+      if (mat) g.set(ix, iy, iz, color, mat);
+      else g.set(ix, iy, iz, color);
+    };
+    const clear = (x, y, z) => {
+      const ix = Math.round(x) - a, iy = Math.round(y) - b, iz = Math.round(z) - c;
+      if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
+      g.clear(ix, iy, iz);
+    };
+    const rod = (nodes, color) => {
+      const colFn = safeRodOffset && typeof color === 'function'
+        ? (x, y, z) => color(x + a, y + b, z + c)
+        : color;
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color: colFn, stepsPerSeg: 44 }
+      );
+    };
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
 export const OWL_MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
+  anatomicalPreset: 'avian',
+  wingBind: 'folded',
+  attackStyle: 'raptor_talon_dive',
+  intelligenceTier: 'Medium',
+  emergentActions: Object.freeze(['doze', 'sleep', 'preen', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   idle: 'perch',
   strideHz: 1.48,
   sway: 0.045,
@@ -139,14 +191,16 @@ export const OWL_JOINT_LIMITS = Object.freeze({
   head: jointLimits('head', false, { rx: [-0.34, 0.38], ry: [-0.85, 0.85], rz: [-0.3, 0.3] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.26, 0.3], ry: [-0.26, 0.26], rz: [-0.14, 0.14] }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.24, 0.28], ry: [-0.24, 0.24], rz: [-0.14, 0.14] }),
-  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.2, 0.2], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
-  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.2, 0.2], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
-  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.16, 0.16], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
-  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.16, 0.16], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
-  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.16, 0.16], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
-  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.16, 0.16], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
-  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.14, 0.14], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
-  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.14, 0.14], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.45, 0.45], ry: [-0.45, 0.45], rz: [-0.95, 0.95] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.45, 0.45], ry: [-0.45, 0.45], rz: [-0.95, 0.95] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.32, 0.32], ry: [-0.32, 0.32], rz: [-0.65, 0.65] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.32, 0.32], ry: [-0.32, 0.32], rz: [-0.65, 0.65] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.28, 0.28], ry: [-0.28, 0.28], rz: [-0.55, 0.55] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.28, 0.28], ry: [-0.28, 0.28], rz: [-0.55, 0.55] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.24, 0.24], ry: [-0.24, 0.24], rz: [-0.45, 0.45] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.24, 0.24], ry: [-0.24, 0.24], rz: [-0.45, 0.45] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.82, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.82, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
 });
 
 // Upright plump golden wood-owl axial profile [z, centreY, rx, ry] from barred tail (-28) to beak (+28)
@@ -171,7 +225,7 @@ const FIT_FRAME = Object.freeze({
 
 export const OWL_MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -295,15 +349,15 @@ export function buildVisual(ctx = {}) {
         const side = isL ? -1 : 1;
         if (n.name.endsWith('_shoulder')) {
           n.rotation.z = isFly
-            ? side * (0.08 + 0.06 * Math.sin(t * 7.6))
+            ? side * (0.18 + 0.48 * Math.sin(t * 7.6))
             : isGlide
-              ? side * 0.08
+              ? side * 0.22
               : isAlert
-                ? side * (0.1 + 0.04 * Math.sin(t * 5.2))
+                ? side * (0.14 + 0.06 * Math.sin(t * 5.2))
                 : side * (-0.02 + 0.025 * Math.sin(t * 1.8));
-          n.rotation.y = isFly ? side * 0.06 : isGlide ? side * 0.05 : 0;
+          n.rotation.y = isFly ? side * 0.14 : isGlide ? side * 0.08 : 0;
         } else if (n.name.endsWith('_inner')) {
-          n.rotation.z = isFly ? side * 0.06 * Math.sin(t * 7.6 - 0.4) : 0;
+          n.rotation.z = isFly ? side * 0.22 * Math.sin(t * 7.6 - 0.4) : 0;
         } else if (n.name.endsWith('_wrist')) {
           n.rotation.z = isFly ? side * 0.05 * Math.sin(t * 7.6 - 0.8) : 0;
         } else if (n.name.endsWith('_tip')) {
@@ -381,13 +435,14 @@ export function buildVisual(ctx = {}) {
   // 2. HEAD: Rounded Heart-Shaped Facial Disc, Upright Ear Tufts & Short Hooked Owl Beak
   // --------------------------------------------------------------------------
   const headPlug = loftSocketPlug(OWL_SECTIONS, 12, -1, 0.34, 4);
-  part(
+  partMatOptB(
+    rigHandle.bone,
     'head',
     'neck_0',
     [0, 47, 12],
     [evenLo(-13), evenLo(36), evenLo(4)],
     [13, 64, 28],
-    ({ loft, point, rod }) => {
+    ({ loft, point, clear, rod }) => {
       headPlug.draw(loft, PAL.underCore);
       // Recessed internal throat seal strictly inside the owl head profile (no protruding neck bulge)
       for (let z = 12; z <= jawHinge[2]; z++) {
@@ -416,14 +471,39 @@ export function buildVisual(ctx = {}) {
           return PAL.faceDiscCream;
         });
 
-        // Large round luminous forward-facing sapphire-gold owl eyes
-        fillEllipsoid(point, s * 4.4, 49.4, 23.0, 2.5, 2.5, 1.5, (x, y) => {
-          const r = Math.hypot(x - s * 4.4, y - 49.4);
-          if (r < 1.1) return PAL.eyePupil;
-          return r < 1.9 ? PAL.eyeSapphire : PAL.starGlow;
-        });
-        point(s * 5, 50, 24, PAL.eyeGlint);
-        point(s * 4, 51, 24, PAL.eyeGlint);
+        // Option B locked living owl eyes at exact original coordinates (s*3..6, y=48..52, z=22..24)
+        for (let dx = 2; dx <= 6; dx++) {
+          for (let dy = 47; dy <= 52; dy++) {
+            clear(s * dx, dy, 24);
+            clear(s * dx, dy, 23);
+          }
+        }
+        // Solid dark orbital backing behind forward-facing owl socket
+        for (let dx = 3; dx <= 6; dx++) {
+          for (let dy = 48; dy <= 51; dy++) {
+            point(s * dx, dy, 21, 0x0a1020);
+          }
+        }
+        // Recessed luminous sapphire-gold cornea + vertical slit pupil + glint
+        for (let dx = 3; dx <= 6; dx++) {
+          for (let dy = 48; dy <= 50; dy++) {
+            const isPupil = dx === 4 && (dy === 48 || dy === 49 || dy === 50);
+            const isGlint = (dx === 5 && dy === 50);
+            const isRim = dx === 3 || dx === 6;
+            const col = isGlint ? PAL.eyeGlint : isPupil ? PAL.eyePupil : isRim ? PAL.starGlow : PAL.eyeSapphire;
+            point(s * dx, dy, 22, col, 'eye_cornea');
+            point(s * dx, dy, 23, col, 'eye_cornea');
+          }
+        }
+        // Upper sliding eyelid shutter + golden brow ridge (2x2x2 even-aligned for LOD1)
+        for (let dx = 3; dx <= 6; dx++) {
+          point(s * dx, 51, 22, PAL.goldBase, 'eyelid_skin');
+          point(s * dx, 51, 23, PAL.goldBase, 'eyelid_skin');
+          point(s * dx, 52, 22, PAL.goldBase, 'eyelid_skin');
+          point(s * dx, 52, 23, PAL.goldBase, 'eyelid_skin');
+          point(s * dx, 53, 22, PAL.indigoDeep, 'eyelid_skin');
+          point(s * dx, 53, 23, PAL.indigoDeep, 'eyelid_skin');
+        }
 
         // Swept upright golden-cobalt plumicorns (owl ear tufts) with starlight tips
         rod(
@@ -450,7 +530,8 @@ export function buildVisual(ctx = {}) {
         (x, y, z) => (y >= 46.8 ? PAL.beakCere : y <= 43.5 || z >= 25 ? PAL.beakTip : PAL.beakDark)
       );
       point(0, 41, 24, PAL.beakTip);
-    }
+    },
+    true
   );
 
   // --------------------------------------------------------------------------
@@ -719,6 +800,8 @@ export const ASSET_ENTRY = Object.freeze({
   canonicalCoordinates: CANONICAL_COORDINATES,
   surfaceMaster: MASTER,
   surfacePaint: paint,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: OWL_MOTION_PROFILE,
   motionFit: OWL_MOTION_FIT,
   availableActions: OWL_AVAILABLE_ACTIONS,

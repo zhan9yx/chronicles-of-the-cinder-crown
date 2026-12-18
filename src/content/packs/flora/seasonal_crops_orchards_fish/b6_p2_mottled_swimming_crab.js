@@ -39,14 +39,62 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+
+function partMat(bone, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Compound',
+  nocturnalDilate: false,
+  nightGlow: 0.14,
+  moodTint: Object.freeze([0.08, 0.09, 0.11]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.048, 0.032, 0.024], max: [-0.024, 0.056, 0.048] }, center: [-0.036, 0.044, 0.036], facing: [-1, 0, 0], voxelSize: 0.008, pupilShape: 'Compound', irisHex: '#13161c', eyelidHex: '#c9d6d0', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.032, 0.032, 0.024], max: [0.056, 0.056, 0.048] }, center: [0.044, 0.044, 0.036], facing: [1, 0, 0], voxelSize: 0.008, pupilShape: 'Compound', irisHex: '#13161c', eyelidHex: '#c9d6d0', nocturnal: false },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'crustacean_arachnid',
+  anatomicalPreset: 'arachnid',
+  intelligenceTier: 'Instinct',
+  attackStyle: 'spider_fang_stab',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
   idle: 'forage',
-  strideHz: 2.2,
-  lateral: 0.048,
-  sway: 0.036,
-  bob: 0.014,
+  strideHz: 1.75,
+  breathHz: 0.6,
+  breath: 0.004,
+  lateral: 0.044,
+  sway: 0.032,
   jawOpen: 0.32,
+  windup: 0.24,
+  strike: 0.14,
+  recovery: 0.28,
   availableActions: AVAILABLE_ACTIONS,
 });
 
@@ -67,33 +115,12 @@ const CRAB_JOINT_LIMITS = Object.freeze({
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'canid',
+  preset: 'gel',
   contacts: Object.freeze([
     Object.freeze({
-      id: 'FL',
-      chain: Object.freeze(['leg_L1_upper', 'leg_L1_lower']),
-      at: Object.freeze([-6 * VOXEL_SIZE, -8 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
-      up: Object.freeze([0, 1, 0]),
-      forward: Object.freeze([0, 0, 1]),
-    }),
-    Object.freeze({
-      id: 'FR',
-      chain: Object.freeze(['leg_R1_upper', 'leg_R1_lower']),
-      at: Object.freeze([6 * VOXEL_SIZE, -8 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
-      up: Object.freeze([0, 1, 0]),
-      forward: Object.freeze([0, 0, 1]),
-    }),
-    Object.freeze({
-      id: 'BL',
-      chain: Object.freeze(['leg_L3_upper', 'leg_L3_lower']),
-      at: Object.freeze([-6 * VOXEL_SIZE, -8 * VOXEL_SIZE, -2 * VOXEL_SIZE]),
-      up: Object.freeze([0, 1, 0]),
-      forward: Object.freeze([0, 0, 1]),
-    }),
-    Object.freeze({
-      id: 'BR',
-      chain: Object.freeze(['leg_R3_upper', 'leg_R3_lower']),
-      at: Object.freeze([6 * VOXEL_SIZE, -8 * VOXEL_SIZE, -2 * VOXEL_SIZE]),
+      id: 'base',
+      chain: Object.freeze(['torso']),
+      at: Object.freeze([0, -9 * VOXEL_SIZE, 0]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
@@ -262,21 +289,34 @@ function buildCrabRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 2. HEAD (frontal rostrum teeth, upright stalked compound eyes, antennae & upper mouthparts)
-  part('head', 'torso', [0, 9, 8], [-8, 5, plugFront.from], [8, 17, 17], (draw) => {
+  partMat(kernel.bone, 'head', 'torso', [0, 9, 8], [-8, 5, plugFront.from], [8, 17, 17], (draw) => {
     plugFront.draw(draw.loft, PAL.shellDeep);
     draw.loft(front, 8, 12, mouth.upper);
 
-    // Upright stalked compound eyes perched cleanly above the frontal sockets
+    // Option B micro-recessed stalked compound crab eyes with dorsal orbital hood
     for (const s of [-1, 1]) {
       draw.rod(
         [
           [s * 3.8, 10.8, 10.5, 0.9],
-          [s * 4.6, 13.6, 11.6, 0.85],
+          [s * 4.6, 13.2, 11.6, 0.85],
         ],
         PAL.eyeStalk,
       );
-      fillEllipsoid(draw, s * 4.8, 14.5, 12.0, 1.3, 1.3, 1.3, PAL.eyeDark);
-      draw.point(s * 5, 15, 13, PAL.eyeGlint);
+      for (const dx of [4, 5, 6]) {
+        for (const y of [13, 14, 15]) {
+          for (const z of [11, 12, 13]) {
+            draw.clear(s * dx, y, z);
+            if (z === 13 && dx === 5 && y === 14) continue;
+            const col = z === 13 && y === 15 && dx === 5 ? PAL.eyeGlint : PAL.eyeDark;
+            draw.point(s * dx, y, z, col, 'eye_cornea');
+          }
+        }
+        for (const y of [16, 17]) {
+          for (const z of [11, 12, 13]) {
+            draw.point(s * dx, y, z, PAL.eyeStalk, 'eyelid_skin');
+          }
+        }
+      }
 
       // Fine forward sensory antennae
       draw.rod(
@@ -297,7 +337,6 @@ function buildCrabRig(id = ASSET_ID, ctx = {}) {
   // 3. JAW (articulated lower crustacean mouthparts / maxillipeds)
   part('jaw', 'head', hinge, [-5, 5, hinge[2] - 2], [5, 10, 13], (draw) => {
     draw.loft(front, hinge[2] + 1, 12, mouth.lower);
-    mouth.condyle(draw);
   });
 
   // 4-9. PAIRED STRONG SERRATED CHELIPED CLAWS (arm_{L,R}_upper -> arm_{L,R}_lower -> claw_{L,R})
@@ -545,6 +584,10 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Instinct',
+  attackStyle: 'spider_fang_stab',
   polymorphicInstance: CRAB_ARCHETYPE_INSTANCE,
   buildVisual,
   createInstance,

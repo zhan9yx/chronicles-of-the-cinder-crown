@@ -79,7 +79,21 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Sprawling Plantigrade Fit & Action Contracts
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  eyeless: true,
+  pupilShape: 'None',
+  nocturnalDilate: 0,
+  nightGlow: 0,
+  moodTint: 'none',
+});
+
 export const OLM_MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'plantigrade',
+  bendSign: -1,
+  intelligenceTier: 'Low',
+  attackStyle: 'tongue_snap',
+  emergentActions: Object.freeze(['throat_sac_croak', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 1.62,
@@ -122,6 +136,10 @@ export const OLM_JOINT_LIMITS = Object.freeze({
   tail_0: jointLimits('tail_0', false, { rx: [-0.2, 0.24], ry: [-0.34, 0.34], rz: [-0.16, 0.16] }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.16, 0.18], ry: [-0.28, 0.28], rz: [-0.14, 0.14] }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.16, 0.18], ry: [-0.28, 0.28], rz: [-0.14, 0.14] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.78, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.78, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 0.78], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 0.78], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   tail_3: jointLimits('tail_3', false, { rx: [-0.16, 0.18], ry: [-0.28, 0.28], rz: [-0.14, 0.14] }),
 });
 
@@ -435,7 +453,8 @@ export function buildVisual(ctx = {}) {
     [evenLo(-10), evenLo(9), evenLo(16)],
     [10, 22, 42],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
+      // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+      rod([[-3.327, 16, 22, 4], [3.327, 16, 22, 4]], mouth.meta.gum);
       loft(OLM_SECTIONS, jawHinge[2], 40, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -616,7 +635,13 @@ export function buildVisual(ctx = {}) {
  * 5. Asset Registry Entry & Polymorphic Archetype Exports
  * ========================================================================== */
 
+export const MOTION_PROFILE = OLM_MOTION_PROFILE;
+export const MOTION_FIT = OLM_MOTION_FIT;
+
 export const ASSET_ENTRY = Object.freeze({
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
   id: ASSET_ID,
   packId: PACK_ID,
   name: '盲眼钩爪螈',

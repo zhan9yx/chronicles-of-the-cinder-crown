@@ -62,7 +62,55 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: 0.78,
+  nightGlow: 0.38,
+  moodTint: 'crimson_rodent',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.064, 0.016, 0.064]),
+      max: Object.freeze([-0.048, 0.08, 0.128]),
+    }),
+    center: Object.freeze([-0.056, 0.048, 0.096]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.016,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0x992020,
+    eyelidHex: 0x3b302a,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.064, 0.016, 0.064]),
+      max: Object.freeze([0.08, 0.08, 0.128]),
+    }),
+    center: Object.freeze([0.072, 0.048, 0.096]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.016,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0x992020,
+    eyelidHex: 0x3b302a,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'canid',
+  bendSign: -1,
+  attackStyle: 'canid_lunge_bite',
+  intelligenceTier: 'Low',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'forage_scavenge', 'flee_panic']),
   archetype: 'quadruped',
   idle: 'forage',
   strideHz: 1.66,
@@ -311,6 +359,7 @@ export function buildGiantRatBaseRig(id = ASSET_ID, ctx = {}) {
     oral: ORAL_META,
     limits: RAT_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
+  eyeSockets: EYE_SOCKETS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
@@ -748,6 +797,7 @@ export const ASSET_ENTRY = Object.freeze({
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   eyeProfile: Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.78, nightGlow: 0.38, moodTint: 'crimson_bead' }),
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier: 'Low',
   emergentPrimitives: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
   creatureMeta: Object.freeze({

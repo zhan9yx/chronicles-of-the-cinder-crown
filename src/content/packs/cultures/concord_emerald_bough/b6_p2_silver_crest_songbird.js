@@ -15,7 +15,7 @@
  *   and rear hallux grounded strictly flush at `y = 0`.
  * - Sleek 2-segment woodland warbler tail (`tail_0`, `tail_1`) with silver-edged outer feathers
  *   and seamless `loftSocketPlug` overlaps.
- * - Calibrated `JointConstraints`, `motionFit` (`preset: 'humanoid'`), dual LOD (`LOD0` / `LOD1`),
+ * - Calibrated `JointConstraints`, `motionFit` (`preset: 'avian'`), dual LOD (`LOD0` / `LOD1`),
  *   and full arboreal perch/sing/flight action support.
  */
 
@@ -72,7 +72,59 @@ export const availableActions = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: "Round",
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: "natural_amber",
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.084, 0.014, 0.056]),
+      max: Object.freeze([-0.042, 0.07, 0.084]),
+    }),
+    center: Object.freeze([-0.07, 0.042, 0.07]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.014,
+    pupilShape: 'Round',
+    irisHex: 0x1c1a1e,
+    eyelidHex: 0x9aa6b5,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.056, 0.014, 0.056]),
+      max: Object.freeze([0.098, 0.07, 0.084]),
+    }),
+    center: Object.freeze([0.084, 0.042, 0.07]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.014,
+    pupilShape: 'Round',
+    irisHex: 0x1c1a1e,
+    eyelidHex: 0x9aa6b5,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+export const eyeProfile = EYE_PROFILE;
+
 export const motionProfile = Object.freeze({
+  intelligenceTier: "Low",
+  attackStyle: "beak_peck_spur",
+  emergentActions: Object.freeze(["preen", "dust_bathe", "doze", "sleep", "flee_panic"]),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  anatomicalPreset: "avian",
+  bendSign: -1,
+  wingBind: "folded",
+
   archetype: 'avian_winged',
   idle: 'perch',
   strideHz: 1.62,
@@ -80,12 +132,12 @@ export const motionProfile = Object.freeze({
   glideRatio: 0.34,
   wingLag: 0.46,
   tailLag: 0.62,
-  sway: 0.08,
+  sway: 0.025,
   lateral: 0.015,
   counter: 0.05,
   crestLag: 0.32,
   breathHz: 0.90,
-  breath: 0.012,
+  breath: 0.005,
   curiosity: 0.40,
   jawOpen: 0.58,
   windup: 0.22,
@@ -100,7 +152,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 // Delicate perching warbler talons: ankle pivots at y = 4 voxels, toes flush at y = 0.
 export const motionFit = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -126,19 +178,19 @@ const WARBLER_JOINT_LIMITS = Object.freeze({
   neck: jointLimits('neck', false, { rx: [-0.4, 0.4], ry: [-0.36, 0.36], rz: [-0.14, 0.14], bend: 0.44 }),
   head: jointLimits('head', false, { rx: [-0.42, 0.4], ry: [-0.42, 0.42], rz: [-0.14, 0.14], bend: 0.48 }),
   jaw: jointLimits('jaw', false, { rx: [-0.04, 0.62], ry: [-0.04, 0.04], rz: [-0.04, 0.04], bend: 0.62 }),
-  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.2, 0.2], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.22 }),
-  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.16, 0.16], ry: [-0.12, 0.12], rz: [-0.14, 0.14], bend: 0.18 }),
-  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.16, 0.16], ry: [-0.12, 0.12], rz: [-0.14, 0.14], bend: 0.18 }),
-  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.14, 0.14], ry: [-0.12, 0.12], rz: [-0.14, 0.14], bend: 0.16 }),
-  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.2, 0.2], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.22 }),
-  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.16, 0.16], ry: [-0.12, 0.12], rz: [-0.14, 0.14], bend: 0.18 }),
-  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.16, 0.16], ry: [-0.12, 0.12], rz: [-0.14, 0.14], bend: 0.18 }),
-  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.14, 0.14], ry: [-0.12, 0.12], rz: [-0.14, 0.14], bend: 0.16 }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.52, 0.52], ry: [-0.54, 0.54], rz: [-1.18, 1.18], bend: 0.22 }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.4, 0.4], ry: [-0.5, 0.5], rz: [-0.94, 0.94], bend: 0.18 }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.4, 0.4], ry: [-0.5, 0.5], rz: [-0.94, 0.94], bend: 0.18 }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.32, 0.32], ry: [-0.5, 0.5], rz: [-0.74, 0.74], bend: 0.16 }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.52, 0.52], ry: [-0.54, 0.54], rz: [-1.18, 1.18], bend: 0.22 }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.4, 0.4], ry: [-0.5, 0.5], rz: [-0.94, 0.94], bend: 0.18 }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.4, 0.4], ry: [-0.5, 0.5], rz: [-0.94, 0.94], bend: 0.18 }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.32, 0.32], ry: [-0.5, 0.5], rz: [-0.74, 0.74], bend: 0.16 }),
   leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.74, 0.70], ry: [-0.26, 0.26], rz: [-0.22, 0.28], bend: 0.76 }),
-  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.82, 0.44], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.84 }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.82, 0], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.84 }),
   talon_L: jointLimits('talon_L', false, { rx: [-0.52, 0.52], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.54 }),
   leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.74, 0.70], ry: [-0.26, 0.26], rz: [-0.28, 0.22], bend: 0.76 }),
-  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.82, 0.44], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.84 }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.82, 0], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.84 }),
   talon_R: jointLimits('talon_R', false, { rx: [-0.52, 0.52], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.54 }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.36, 0.36], ry: [-0.44, 0.44], rz: [-0.22, 0.22], bend: 0.48 }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.42, 0.42], ry: [-0.54, 0.54], rz: [-0.26, 0.26], bend: 0.58 }),
@@ -303,6 +355,62 @@ export function buildVisual(ctx = {}) {
     availableActions,
     lodStep: 2,
   });
+  const _origBone = model.bone.bind(model);
+  model.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (boneName !== 'head' || typeof drawFn !== 'function') {
+      return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+    }
+    return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+      drawFn(g);
+      const lx0 = pivot[0] - origin[0];
+      const ly0 = pivot[1] - origin[1];
+      const lz0 = pivot[2] - origin[2];
+      const stampSem = (wx, wy, wz, col, mat) => {
+        const gx = Math.round(wx - lx0);
+        const gy = Math.round(wy - ly0);
+        const gz = Math.round(wz - lz0);
+        if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+          g.set(gx, gy, gz, col, mat);
+        }
+      };
+      const clearSem = (wx, wy, wz) => {
+        const gx = Math.round(wx - lx0);
+        const gy = Math.round(wy - ly0);
+        const gz = Math.round(wz - lz0);
+        if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+          g.clear(gx, gy, gz);
+        }
+      };
+      // Option B recessed eye socket cavity + solid dark backing
+      for (const _es of [-1, 1]) {
+        for (let _oy = 0; _oy <= 1; _oy++) {
+          for (let _oz = 0; _oz <= 1; _oz++) {
+            for (let _ox = 0; _ox <= 1; _ox++) clearSem(_es * (5 + _ox), 25 + _oy, 19 + _oz);
+            stampSem(_es * 4, 25 + _oy, 19 + _oz, 0x111014, 1);
+          }
+          stampSem(_es * 5, 25 + _oy, 18, 0x111014, 1);
+        }
+      }
+        for (const s of [-1, 1]) {
+          const ex = s * 5;
+          for (let ox = 0; ox <= 1; ox++) {
+            for (let oy = 0; oy <= 1; oy++) {
+              for (let oz = 0; oz <= 1; oz++) {
+                const isPupil = ox === 0 && oy === 0 && oz === 1;
+                stampSem(ex + s * ox, 25 + oy, 19 + oz, isPupil ? 0xf2f6fa : 0x1c1a1e, 'eye_cornea');
+              }
+            }
+          }
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              stampSem(ex + ox, 25 + 2, 19 + oz, 0x9aa6b5, 'eyelid_skin');
+              stampSem(ex + ox, 25 - 1, 19 + oz, 0x9aa6b5, 'eyelid_skin');
+            }
+          }
+        }
+    });
+  };
+
 
   const part = wrapPart(sculptor(model));
 
@@ -586,6 +694,8 @@ export function createInstance() {
 }
 
 export const ASSET_ENTRY = Object.freeze({
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   id: ITEM_ID,
   packId: PACK_ID,
   name: '银冠林莺',

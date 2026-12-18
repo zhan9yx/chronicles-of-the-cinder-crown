@@ -37,7 +37,58 @@ export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_c4_culture_clockwork_grand_orrery_foundry';
 export const VOXEL_SIZE = 0.01;
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: "Round",
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: "natural_amber",
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.06, 0.01, 0.04]),
+      max: Object.freeze([-0.03, 0.05, 0.06]),
+    }),
+    center: Object.freeze([-0.05, 0.03, 0.05]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.01,
+    pupilShape: 'Round',
+    irisHex: 0xb82430,
+    eyelidHex: 0xded4c3,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.04, 0.01, 0.04]),
+      max: Object.freeze([0.07, 0.05, 0.06]),
+    }),
+    center: Object.freeze([0.06, 0.03, 0.05]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.01,
+    pupilShape: 'Round',
+    irisHex: 0xb82430,
+    eyelidHex: 0xded4c3,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+export const eyeProfile = EYE_PROFILE;
+
 export const motionProfile = Object.freeze({
+  intelligenceTier: "Low",
+  attackStyle: "nimble_stab",
+  emergentActions: Object.freeze(["paw_lick_groom", "dust_bathe", "sun_bask", "doze", "sleep", "flee_panic"]),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'plantigrade',
+  bendSign: -1,
+  eyeSockets: EYE_SOCKETS,
+
   archetype: 'quadruped',
   idle: 'prowl',
   strideHz: 1.68,
@@ -255,16 +306,16 @@ function buildJointLimits() {
     tail_1: jointLimits('tail_1', false, { rx: [-0.3, 0.3], ry: [-0.48, 0.48], rz: [-0.18, 0.18], bend: 0.48 }),
     tail_2: jointLimits('tail_2', false, { rx: [-0.32, 0.32], ry: [-0.52, 0.52], rz: [-0.2, 0.2], bend: 0.52 }),
     leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.56, 0.62], ry: [-0.22, 0.22], rz: [-0.2, 0.2], bend: 0.48 }),
-    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.26, 0.72], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.5 }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.72], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.5 }),
     hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.42, 0.42], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.38 }),
     leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.56, 0.62], ry: [-0.22, 0.22], rz: [-0.2, 0.2], bend: 0.48 }),
-    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.26, 0.72], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.5 }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.72], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.5 }),
     hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.42, 0.42], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.38 }),
     leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.56, 0.6], ry: [-0.22, 0.22], rz: [-0.2, 0.2], bend: 0.48 }),
-    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.68, 0.3], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.5 }),
+    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.68, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.5 }),
     hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.42, 0.42], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.38 }),
     leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.56, 0.6], ry: [-0.22, 0.22], rz: [-0.2, 0.2], bend: 0.48 }),
-    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.68, 0.3], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.5 }),
+    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.68, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.5 }),
     hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.42, 0.42], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.38 }),
   };
 }
@@ -314,6 +365,62 @@ function buildFerretRig(id = ASSET_ID, ctx = {}) {
     availableActions,
     lodStep: 2,
   });
+  const _origBone = model.bone.bind(model);
+  model.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (boneName !== 'head' || typeof drawFn !== 'function') {
+      return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+    }
+    return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+      drawFn(g);
+      const lx0 = pivot[0] - origin[0];
+      const ly0 = pivot[1] - origin[1];
+      const lz0 = pivot[2] - origin[2];
+      const stampSem = (wx, wy, wz, col, mat) => {
+        const gx = Math.round(wx - lx0);
+        const gy = Math.round(wy - ly0);
+        const gz = Math.round(wz - lz0);
+        if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+          g.set(gx, gy, gz, col, mat);
+        }
+      };
+      const clearSem = (wx, wy, wz) => {
+        const gx = Math.round(wx - lx0);
+        const gy = Math.round(wy - ly0);
+        const gz = Math.round(wz - lz0);
+        if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+          g.clear(gx, gy, gz);
+        }
+      };
+      // Option B recessed eye socket cavity + solid dark backing
+      for (const _es of [-1, 1]) {
+        for (let _oy = 0; _oy <= 1; _oy++) {
+          for (let _oz = 0; _oz <= 1; _oz++) {
+            for (let _ox = 0; _ox <= 1; _ox++) clearSem(_es * (5 + _ox), 25 + _oy, 34 + _oz);
+            stampSem(_es * 4, 25 + _oy, 34 + _oz, 0x111014, 1);
+          }
+          stampSem(_es * 5, 25 + _oy, 33, 0x111014, 1);
+        }
+      }
+        for (const s of [-1, 1]) {
+          const ex = s * 5;
+          for (let ox = 0; ox <= 1; ox++) {
+            for (let oy = 0; oy <= 1; oy++) {
+              for (let oz = 0; oz <= 1; oz++) {
+                const isPupil = ox === 0 && oy === 0 && oz === 1;
+                stampSem(ex + s * ox, 25 + oy, 34 + oz, isPupil ? 0x181014 : 0xb82430, 'eye_cornea');
+              }
+            }
+          }
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              stampSem(ex + ox, 25 + 2, 34 + oz, 0xded4c3, 'eyelid_skin');
+              stampSem(ex + ox, 25 - 1, 34 + oz, 0xded4c3, 'eyelid_skin');
+            }
+          }
+        }
+    });
+  };
+
 
   const part = sculptor(model);
 
@@ -554,6 +661,8 @@ const FERRET_ARCHETYPE_INSTANCE = new NaturalFaunaSizeTierArchetypeBase({
 });
 
 export const ASSET_ENTRY = Object.freeze({
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   id: ASSET_ID,
   itemId: ITEM_ID,
   packId: PACK_ID,

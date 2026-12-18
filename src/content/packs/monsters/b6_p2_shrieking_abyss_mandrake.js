@@ -30,7 +30,55 @@ export const ITEM_ID = 'c2_mon_shrieking_abyss_mandrake';
 export const PACK_ID = 'pack_c2_monsters_isekai_ecology';
 export const VOXEL_SIZE_M = 0.015;
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: 0.72,
+  nightGlow: 0.55,
+  moodTint: 'predator_gold',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.105, 0.06, 0.18]),
+      max: Object.freeze([-0.045, 0.15, 0.24]),
+    }),
+    center: Object.freeze([-0.075, 0.105, 0.2175]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.015,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0x8ef538,
+    eyelidHex: 0x3b2c1e,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.06, 0.06, 0.18]),
+      max: Object.freeze([0.12, 0.15, 0.24]),
+    }),
+    center: Object.freeze([0.09, 0.105, 0.2175]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.015,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0x8ef538,
+    eyelidHex: 0x3b2c1e,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const motionProfile = Object.freeze({
+  intelligenceTier: 'Medium',
+  attackStyle: 'raptor_talon_dive',
+  emergentActions: Object.freeze(['sun_bask', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
   archetype: 'biped',
   idle: 'guard',
   strideHz: 1.38,
@@ -248,7 +296,38 @@ export function buildVisual(ctx = {}) {
     motionFit,
     availableActions,
   });
-  const part = sculptor(model);
+
+function sculptorWithEyeMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, draw) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      draw({ point, clear, rod, loft });
+    });
+  };
+}
+
+  const part = sculptorWithEyeMat(model);
 
   // 1. Bulbous Taproot Pelvis (main translating root child)
   part('pelvis', 'root', [0, 22, 0], [-14, 15, -13], [14, 33, 13], ({ loft, rod }) => {
@@ -279,15 +358,28 @@ export function buildVisual(ctx = {}) {
     // Gnarled furrowed brow and glowing violet-magenta abyssal eyes
     for (const s of [-1, 1]) {
       rod([[s * 5.0, 52.8, 12.0, 2.0], [s * 8.5, 51.6, 9.5, 1.6]], PALETTE.barkDark);
-      rod([[s * 5.5, 50.2, 13.0, 1.8], [s * 6.5, 50.2, 12.2, 1.5]], PALETTE.eyeHollow);
-      point(s * 6, 50, 14, PALETTE.eyeGlow);
-      point(s * 5, 50, 14, PALETTE.eyeGlow);
+      rod([[s * 5.5, 50.2, 13.0, 1.8], [s * 6.5, 50.2, 12.2, 1.5]], PALETTE.eyeHollow, 'eyelid_skin');
+      for (let dx = 4; dx <= 7; dx++) {
+        for (let dz = 14; dz <= 17; dz++) {
+          point(s * dx, 52, dz, PALETTE.barkDark, 'eyelid_skin');
+          point(s * dx, 53, dz, PALETTE.barkDark, 'eyelid_skin');
+          point(s * dx, 48, dz, PALETTE.eyeHollow, 'eyelid_skin');
+        }
+      }
+      for (let dx = 5; dx <= 6; dx++) {
+        for (let dy = 50; dy <= 51; dy++) {
+          point(s * dx, dy, 15, PALETTE.eyeGlow, 'eye_cornea');
+          point(s * dx, dy, 16, PALETTE.eyeGlow, 'eye_cornea');
+          point(s * dx, dy, 17, PALETTE.eyeGlow, 'eye_cornea');
+        }
+      }
     }
   });
 
   // 4. Articulated Lower Root-Jaw (`jaw`) with Condyle Plug, Tongue, and Woody Lower Teeth
   part('jaw', 'head', hinge, [-13, 37, 0], [13, 49, 18], ({ loft, rod, point }) => {
-    mouth.condyle({ rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    rod([[-3.432, 44, 4, 3.5], [3.432, 44, 4, 3.5]], mouth.meta.gum);
     const mandible = (z) => {
       const [cy, w, h] = headProfile(z);
       return [cy - 1.5, w * 0.96, h + 1.5];
@@ -419,6 +511,10 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     animateStates: availableActions,
   }),
+  motionProfile,
+  motionFit,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   createInstance,
   buildVisual,
   build,

@@ -64,6 +64,46 @@ const ORAL_TONGUE = 0x52b8ff;
  * 2. Lodestone Construct Motion Profile, Humanoid Fit & Actions
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: false,
+  nightGlow: 0.85,
+  moodTint: Object.freeze([0.24, 0.88, 1.0]),
+});
+
+
+function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  const origin = pivot.map((v, i) => v - lo[i]);
+  rigHandle.bone(name, parent, pivot, dims, origin, (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 }
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.168, 0.056, 0.308], max: [-0.056, 0.112, 0.336] }, center: [-0.112, 0.084, 0.322], facing: [0, 0, 1], voxelSize: 0.028, pupilShape: 'GlowingCore', irisHex: '#38bdf8', eyelidHex: '#2f5a52', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.084, 0.056, 0.308], max: [0.196, 0.112, 0.336] }, center: [0.14, 0.084, 0.322], facing: [0, 0, 1], voxelSize: 0.028, pupilShape: 'GlowingCore', irisHex: '#38bdf8', eyelidHex: '#2f5a52', nocturnal: false },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'colossal_boss',
   idle: 'guard',
@@ -78,6 +118,11 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.52,
   strike: 0.2,
   recovery: 0.56,
+  anatomicalPreset: 'humanoid',
+  attackStyle: 'club_overhead',
+  intelligenceTier: 'Instinct',
+  emergentActions: Object.freeze(['doze', 'sleep']),
+  eyeProfile: EYE_PROFILE,
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -456,7 +501,7 @@ export function build(ctx = {}) {
   });
 
   // 4. Iron-Grinder Golem Head with Visor Slit & Glowing Lodestone Eyes (`head`, z = 20..33)
-  add('head', 'neck', [0, 59, 20], [-11, 51, 17], [11, 70, 36], ({ point, loft }) => {
+  sculptHeadWithMat(builder, 'head', 'neck', [0, 59, 20], [-11, 51, 17], [11, 70, 36], ({ point, clear, loft }) => {
     loft(BODY_PROFILE, 20, 33, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, ROCK_DARK);
@@ -464,10 +509,28 @@ export function build(ctx = {}) {
     // Riveted verdigris helmet brow plate
     addRivetedScrapPlate(point, 0, 66, 26, 6, 2, 5);
     for (const sx of [-1, 1]) {
-      // Glowing cyan-blue lodestone ocular slits recessed under brow
-      point(sx * 4, 62, 31, CORE_BLUE);
-      point(sx * 5, 62, 31, CORE_WHITE);
-      point(sx * 4, 62, 32, CORE_BLUE);
+      // Option B micro-recessed glowing cyan-blue lodestone ocular visor slits
+      for (let ex = 3; ex <= 6; ex++) {
+        for (let ey = 61; ey <= 64; ey++) {
+          clear(sx * ex, ey, 33);
+          clear(sx * ex, ey, 32);
+          point(sx * ex, ey, 30, 0x0b1620);
+        }
+      }
+      for (let ex = 3; ex <= 6; ex++) {
+        point(sx * ex, 65, 32, ROCK_DARK(sx * ex, 65, 32));
+        point(sx * ex, 65, 31, ROCK_DARK(sx * ex, 65, 31));
+        point(sx * ex, 63, 32, 0x2f5a52, 'eyelid_skin');
+        point(sx * ex, 64, 32, 0x2f5a52, 'eyelid_skin');
+        point(sx * ex, 63, 31, 0x2f5a52, 'eyelid_skin');
+        point(sx * ex, 64, 31, 0x2f5a52, 'eyelid_skin');
+      }
+      for (let ex = 3; ex <= 6; ex++) {
+        for (let ey = 61; ey <= 62; ey++) {
+          const isCore = (ex === 4 || ex === 5) && ey === 62;
+          point(sx * ex, ey, 31, isCore ? CORE_WHITE : CORE_BLUE, 'eye_cornea');
+        }
+      }
       // Square iron crusher teeth along upper jaw
       point(sx * 3, 56, 32, RUST_BRIGHT(sx * 3, 56, 32));
       point(sx * 3, 55, 32, RUST_BRIGHT(sx * 3, 55, 32));
@@ -476,7 +539,6 @@ export function build(ctx = {}) {
 
   // 5. Heavy Iron-Crusher Lower Jaw (`jaw`)
   add('jaw', 'head', [0, 56, 24], [-7, 50, 23], [7, 58, 34], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
     loft(BODY_PROFILE, 24, 32, mouth.lower);
     mouth.dentition({ point }, false);
     for (const sx of [-1, 1]) {
@@ -665,7 +727,9 @@ export function createInstance(config = {}) {
     buildRigFn() {
       return build({
         lodLevel: 0,
-        motionProfile: MOTION_PROFILE,
+        eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  motionProfile: MOTION_PROFILE,
         availableActions: AVAILABLE_ACTIONS,
         motionFit: MOTION_FIT,
       });

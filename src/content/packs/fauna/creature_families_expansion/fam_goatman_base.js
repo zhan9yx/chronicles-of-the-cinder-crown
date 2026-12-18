@@ -62,10 +62,51 @@ export const EYE_PROFILE = Object.freeze({
   nightGlow: 0.18,
   moodTint: 'ochre_gold',
 });
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.09, 0.018, 0.072]),
+      max: Object.freeze([-0.054, 0.108, 0.162]),
+    }),
+    center: Object.freeze([-0.072, 0.063, 0.126]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.018,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0xe6a82e,
+    eyelidHex: 0x3b3029,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.072, 0.018, 0.072]),
+      max: Object.freeze([0.108, 0.108, 0.162]),
+    }),
+    center: Object.freeze([0.09, 0.063, 0.126]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.018,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0xe6a82e,
+    eyelidHex: 0x3b3029,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
 export const INTELLIGENCE_TIER = 'Medium';
 export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']);
 
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  attackStyle: 'horn_butt',
+  intelligenceTier: 'Medium',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']),
   archetype: 'biped',
   idle: 'forage',
   strideHz: 1.58,
@@ -314,6 +355,7 @@ function buildGoatmanRig(id, ctx = {}) {
       limits,
       motionFit,
       motionProfile: MOTION_PROFILE,
+  eyeSockets: EYE_SOCKETS,
       availableActions: AVAILABLE_ACTIONS,
       solve: applyGoatmanMotion,
     },
@@ -763,6 +805,7 @@ export const ASSET_ENTRY = Object.freeze({
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier: INTELLIGENCE_TIER,
   emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureMeta: Object.freeze({

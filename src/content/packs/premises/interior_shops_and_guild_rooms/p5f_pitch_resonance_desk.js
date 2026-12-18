@@ -12,7 +12,6 @@
  * - Unfinished spruce violin belly blank, amber/crimson varnish bottles, and a brass gooseneck green-shade desk lamp (`emissive_glow`)
  */
 
-import { Vector3, Quaternion, Euler } from 'three';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
@@ -163,7 +162,7 @@ export const atomicSpec = Object.freeze({
             socket: 'sock_resonance_bench_top',
             at: Object.freeze([wx(44), wy(56), wz(33)]),
             clearanceM: Object.freeze([0.64, 0.28, 0.34]),
-            accepts: Object.freeze(['violin_blank', 'tuning_fork', 'varnish_bottle']),
+            accepts: Object.freeze(['violin_blank', 'tuning_fork', 'varnish_bottle', 'instrument', 'musical_instrument', 'tool', 'bottle']),
         }),
         Object.freeze({
             id: 'control_resonance_pendulum',
@@ -251,11 +250,11 @@ function attachKineticChild(handle, nodeName, subGrid, worldPos, pivotLocal, lod
         isBone: true,
         type: 'Group',
         name: nodeName,
-        position: new Vector3(px, py, pz),
+        position: { x: px, y: py, z: pz },
         pivot: Object.freeze([...pivotLocal]),
-        rotation: new Euler(0, 0, 0),
-        quaternion: new Quaternion(0, 0, 0, 1),
-        scale: new Vector3(1, 1, 1),
+        rotation: { x: 0, y: 0, z: 0 },
+        quaternion: { x: 0, y: 0, z: 0, w: 1 },
+        scale: { x: 1, y: 1, z: 1 },
         buffers,
         children: [],
         userData: Object.freeze({

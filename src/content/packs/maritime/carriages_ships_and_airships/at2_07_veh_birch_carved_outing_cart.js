@@ -183,8 +183,8 @@ export const atomicSpec = {
       kind: 'cargo',
       socket: 'sock_rear_luggage',
       at: [toWorldX(42), toWorldY(LUGGAGE_TRAY_Y), toWorldZ(110)],
-      accepts: ['picnic_basket', 'luggage_trunk', 'travel_bag', 'flower_bouquet', 'parasol'],
-      clearanceM: [0.92, 0.58, 0.36],
+      accepts: ['picnic_basket', 'luggage_trunk', 'travel_bag', 'flower_bouquet', 'parasol', 'produce_basket', 'cargo_crate', 'crate', 'parcel', 'tied_parcel', 'burlap_sack'],
+      clearanceM: [0.92, 0.58, 0.4],
     },
     {
       id: 'rear_luggage_tray_surface',

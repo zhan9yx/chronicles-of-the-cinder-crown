@@ -49,14 +49,65 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: "HorizontalRect",
+  nocturnalDilate: 0.35,
+  nightGlow: 0.12,
+  moodTint: "warm_amber",
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.072, -0.018, 0.018]),
+      max: Object.freeze([-0.036, 0.054, 0.072]),
+    }),
+    center: Object.freeze([-0.054, 0.018, 0.054]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.018,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x261c16,
+    eyelidHex: 0x7a5233,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.054, -0.018, 0.018]),
+      max: Object.freeze([0.09, 0.054, 0.072]),
+    }),
+    center: Object.freeze([0.072, 0.018, 0.054]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.018,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x261c16,
+    eyelidHex: 0x7a5233,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+export const eyeProfile = EYE_PROFILE;
+
 export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: "Low",
+  attackStyle: "hoof_kick",
+  emergentActions: Object.freeze(["hoof_paw_ground", "dust_bathe", "tail_swish", "doze", "sleep", "flee_panic"]),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'ungulate',
+  bendSign: -1,
+  eyeSockets: EYE_SOCKETS,
+
   archetype: 'quadruped',
-  idle: 'graze',
+  idle: 'guard',
   hearing: 'deer',
   strideHz: 1.92,
   breathHz: 0.56,
-  breath: 0.016,
-  sway: 0.030,
+  breath: 0.006,
+  sway: 0.015,
   lateral: 0.020,
   counter: 0.024,
   tailLag: 0.46,
@@ -77,28 +128,28 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'FL',
       chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'leg_FL_foot']),
-      at: Object.freeze([0, -7.0 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -7.2 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'FR',
       chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'leg_FR_foot']),
-      at: Object.freeze([0, -7.0 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -7.2 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'BL',
       chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'leg_BL_foot']),
-      at: Object.freeze([0, -7.0 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -7.2 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'BR',
       chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'leg_BR_foot']),
-      at: Object.freeze([0, -7.0 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -7.2 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -142,10 +193,10 @@ const MUSTANG_JOINT_LIMITS = Object.freeze({
   leg_FR_upper: jointLimits('shoulder', true, { rx: [-0.78, 0.84], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
   leg_BL_upper: jointLimits('hip', true, { rx: [-0.82, 0.76], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
   leg_BR_upper: jointLimits('hip', true, { rx: [-0.82, 0.76], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
-  leg_FL_lower: jointLimits('elbow', true, { rx: [-0.20, 0.96], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
-  leg_FR_lower: jointLimits('elbow', true, { rx: [-0.20, 0.96], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
-  leg_BL_lower: jointLimits('knee', true, { rx: [-0.92, 0.28], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
-  leg_BR_lower: jointLimits('knee', true, { rx: [-0.92, 0.28], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
+  leg_FL_lower: jointLimits('elbow', true, { rx: [0, 0.96], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
+  leg_FR_lower: jointLimits('elbow', true, { rx: [0, 0.96], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
+  leg_BL_lower: jointLimits('knee', true, { rx: [-0.92, 0], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
+  leg_BR_lower: jointLimits('knee', true, { rx: [-0.92, 0], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
   leg_FL_foot: jointLimits('ankle', true, { rx: [-0.45, 0.45], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
   leg_FR_foot: jointLimits('ankle', true, { rx: [-0.45, 0.45], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
   leg_BL_foot: jointLimits('ankle', true, { rx: [-0.45, 0.45], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
@@ -293,6 +344,66 @@ export function buildSteppeWildMustangRig(id = ASSET_ID, ctx = {}) {
       }
     },
   });
+  const _origBone = kernel.bone.bind(kernel);
+  kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (boneName !== 'head' || typeof drawFn !== 'function') {
+      return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+    }
+    return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+      drawFn(g);
+      const lx0 = pivot[0] - origin[0];
+      const ly0 = pivot[1] - origin[1];
+      const lz0 = pivot[2] - origin[2];
+      const stampSem = (wx, wy, wz, col, mat) => {
+        const gx = Math.round(wx - lx0);
+        const gy = Math.round(wy - ly0);
+        const gz = Math.round(wz - lz0);
+        if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+          g.set(gx, gy, gz, col, mat);
+        }
+      };
+      const clearSem = (wx, wy, wz) => {
+        const gx = Math.round(wx - lx0);
+        const gy = Math.round(wy - ly0);
+        const gz = Math.round(wz - lz0);
+        if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+          g.clear(gx, gy, gz);
+        }
+      };
+      // Option B recessed eye socket cavity + solid dark backing flush with equine skull
+      for (const _es of [-1, 1]) {
+        for (let _oy = 0; _oy <= 1; _oy++) {
+          for (let _oz = 0; _oz <= 1; _oz++) {
+            clearSem(_es * 4, 74 + _oy, 35 + _oz);
+            clearSem(_es * 5, 74 + _oy, 35 + _oz);
+            stampSem(_es * 2, 74 + _oy, 35 + _oz, 0x111014, 1);
+          }
+          stampSem(_es * 3, 74 + _oy, 34, 0x111014, 1);
+        }
+      }
+      for (const s of [-1, 1]) {
+        for (let oy = 0; oy <= 1; oy++) {
+          for (let oz = 0; oz <= 1; oz++) {
+            const isGlint = oy === 1 && oz === 1;
+            stampSem(s * 3, 74 + oy, 35 + oz, isGlint ? 0xf5f0e6 : 0x261c16, 'eye_cornea');
+            if (oz === 0) {
+              stampSem(s * 4, 74 + oy, 35 + oz, isGlint ? 0xf5f0e6 : 0x261c16, 'eye_cornea');
+            }
+          }
+        }
+        for (let oz = 0; oz <= 1; oz++) {
+          const outerX = oz === 0 ? 4 : 3;
+          for (let ax = 3; ax <= outerX; ax++) {
+            stampSem(s * ax, 76, 35 + oz, 0x7a5233, 'eyelid_skin');
+            stampSem(s * ax, 73, 35 + oz, 0x7a5233, 'eyelid_skin');
+          }
+          stampSem(s * 3, 74, 34, 0x7a5233, 'eyelid_skin');
+          stampSem(s * 3, 75, 34, 0x7a5233, 'eyelid_skin');
+        }
+      }
+    });
+  };
+
 
   const part = sculptor(kernel);
 
@@ -404,23 +515,23 @@ export function buildSteppeWildMustangRig(id = ASSET_ID, ctx = {}) {
       const kneeZ = front ? lz - 0.5 : lz - 4.4;
       const fetlockZ = front ? lz + 0.5 : lz - 1.5;
 
-      part(`leg_${tag}_upper`, 'torso', [lx, 47, lz], [lx - 5, 23, kneeZ - 4], [lx + 5, 52, lz + 5], (draw) => {
+      part(`leg_${tag}_upper`, 'torso', [lx, 47, lz], [lx - 5, 22, kneeZ - 4], [lx + 5, 52, lz + 5], (draw) => {
         draw.rod(
           [
             [lx, 48.5, lz, front ? 3.5 : 4.2],
-            [lx, 36.5, (lz + kneeZ) * 0.5, front ? 2.8 : 3.2],
-            [lx, 25.0, kneeZ, 2.2],
+            [lx, 36.5, (lz + kneeZ) * 0.5, front ? 2.9 : 3.3],
+            [lx, 24.5, kneeZ, 2.5],
           ],
           (x, y) => (y <= 28 ? PAL.pointMid : bayTorsoShade(x, y, lz, 0)),
         );
       });
 
-      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 25.0, kneeZ], [lx - 4, 6, kneeZ - 3], [lx + 4, 27, fetlockZ + 4], (draw) => {
+      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 25.0, kneeZ], [lx - 4, 5, kneeZ - 4], [lx + 4, 28, fetlockZ + 4], (draw) => {
         draw.rod(
           [
-            [lx, 25.0, kneeZ, 2.1],
-            [lx, 15.5, (kneeZ + fetlockZ) * 0.5, 1.7],
-            [lx, 7.2, fetlockZ, 1.8],
+            [lx, 25.5, kneeZ, 2.4],
+            [lx, 15.5, (kneeZ + fetlockZ) * 0.5, 2.2],
+            [lx, 6.5, fetlockZ, 2.2],
           ],
           (x, y) => (y <= 17 ? PAL.pointDark : PAL.pointMid),
         );
@@ -430,8 +541,8 @@ export function buildSteppeWildMustangRig(id = ASSET_ID, ctx = {}) {
       part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 7.2, fetlockZ], [lx - 4, 0, fetlockZ - 4], [lx + 4, 9, fetlockZ + 5], (draw) => {
         const hx = Math.round(lx);
         const hz = Math.round(fetlockZ);
-        // Dark fetlock & pastern (y = 4..7)
-        fillBox(draw, hx - 2, 4, hz - 2, hx + 2, 7, hz + 2, PAL.pointDark);
+        // Dark fetlock & pastern (y = 4..8)
+        fillBox(draw, hx - 2, 4, hz - 2, hx + 2, 8, hz + 2, PAL.pointDark);
         // Hard black hoof wall & sole flush at y = 0 (y = 0..3)
         fillBox(draw, hx - 2, 1, hz - 2, hx + 2, 3, hz + 3, PAL.hoofBlack);
         fillBox(draw, hx - 2, 0, hz - 2, hx + 2, 0, hz + 3, PAL.hoofSole);
@@ -490,6 +601,8 @@ const MUSTANG_ARCHETYPE_INSTANCE = new NaturalFaunaSizeTierArchetypeBase({
 });
 
 export const ASSET_ENTRY = Object.freeze({
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   id: ASSET_ID,
   itemId: ASSET_ID,
   packId: PACK_ID,

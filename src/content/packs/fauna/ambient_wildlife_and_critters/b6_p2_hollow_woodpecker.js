@@ -78,6 +78,40 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Bipedal Contact Fit & Action Contracts
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.3, nightGlow: 0.15, moodTint: 'natural_amber' });
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.034, 0.0068, 0.0204]),
+      max: Object.freeze([-0.0204, 0.034, 0.0476]),
+    }),
+    center: Object.freeze([-0.0272, 0.0204, 0.034]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.0068,
+    pupilShape: 'Round',
+    irisHex: 0x17181c,
+    eyelidHex: 0xdcd6c8,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.0272, 0.0068, 0.0204]),
+      max: Object.freeze([0.0408, 0.034, 0.0476]),
+    }),
+    center: Object.freeze([0.034, 0.0204, 0.034]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.0068,
+    pupilShape: 'Round',
+    irisHex: 0x17181c,
+    eyelidHex: 0xdcd6c8,
+    nocturnal: false,
+  }),
+]);
+
 export const WOODPECKER_MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'perch',
@@ -96,6 +130,14 @@ export const WOODPECKER_MOTION_PROFILE = Object.freeze({
   windup: 0.2,
   strike: 0.18,
   recovery: 0.34,
+  intelligenceTier: 'Low',
+  attackStyle: 'beak_peck_spur',
+  emergentActions: Object.freeze(['preen', 'dust_bathe', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'folded',
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const WOODPECKER_AVAILABLE_ACTIONS = Object.freeze([
@@ -119,12 +161,14 @@ export const WOODPECKER_JOINT_LIMITS = Object.freeze({
   crest_0: jointLimits('crest_0', false, { rx: [-0.42, 0.38], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
   wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.18, 0.52] }),
   wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.52, 0.18] }),
-  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.18, 0.18], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.28, 0.28], ry: [-0.22, 0.22], rz: [-0.85, 1.15] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.28, 0.28], ry: [-0.22, 0.22], rz: [-1.15, 0.85] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.24, 0.24], ry: [-0.20, 0.20], rz: [-0.85, 1.15] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.24, 0.24], ry: [-0.20, 0.20], rz: [-1.15, 0.85] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.22, 0.22], ry: [-0.18, 0.18], rz: [-0.85, 1.15] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.22, 0.22], ry: [-0.18, 0.18], rz: [-1.15, 0.85] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-1.05, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-1.05, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
 });
 
 // Continuous upright woodpecker axial profile [z, centreY, rx, ry] from stiff pointed prop tail (-26) to straight chisel beak (+32)
@@ -153,7 +197,7 @@ const FIT_FRAME = Object.freeze({
 
 export const WOODPECKER_MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -362,6 +406,42 @@ export function buildVisual(ctx = {}) {
         });
       drawFn({ point: safePoint, rod: safeRod, loft: safeLoft });
     });
+  const partEye = (name, parent, pivot, lo, hi, drawFn) =>
+    rigHandle.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const localPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const hex = resolveColor(col, x, y, z);
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (hex != null && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, hex, mat);
+        }
+      };
+      const clearMat = (x, y, z) => {
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.clear(ix, iy, iz);
+        }
+      };
+      localPart(name, parent, pivot, lo, hi, ({ point, rod, loft }) => {
+        const [ox, oy, oz] = lo;
+        const safePoint = (x, y, z, color) => {
+          const hex = resolveColor(color, x, y, z);
+          if (hex != null) point(x, y, z, hex);
+        };
+        const safeRod = (nodes, color) =>
+          rod(nodes, typeof color === 'function' ? (lx, ly, lz) => resolveColor(color, lx + ox, ly + oy, lz + oz) : color);
+        const safeLoft = (profile, start, end, shade) =>
+          loft(profile, start, end, (x, y, z, v, u, depth) => {
+            const out = typeof shade === 'function' ? shade(x, y, z, v, u, depth) : shade;
+            return resolveColor(out, x, y, z);
+          });
+        drawFn({ point: safePoint, rod: safeRod, loft: safeLoft }, setMat, clearMat);
+      });
+    });
 
   // --------------------------------------------------------------------------
   // 1. AXIAL BODY CHAIN: tail_0 <- pelvis -> torso -> neck_0
@@ -419,13 +499,11 @@ export function buildVisual(ctx = {}) {
   // 2. HEAD & SLEEK STRAIGHT CHISEL DRUMMING BEAK (no protruding maroon throat or teeth)
   // --------------------------------------------------------------------------
   const headPlug = loftSocketPlug(WOODPECKER_SECTIONS, 15, -1, 0.36, 2);
-  part(
-    'head',
+  partEye('head',
     'neck_0',
     [0, 35, 15],
     [evenLo(-8), evenLo(28), evenLo(Math.min(10, headPlug.from))],
-    [8, 42, 35],
-    ({ point, loft }) => {
+    [8, 42, 35], ({ point, loft }, setMat, clearMat) => {
       headPlug.draw(loft, PAL.blackJet);
       // Clean rounded pied woodpecker head (z = 13..22)
       fillEllipsoid(point, 0, 35.8, 17.5, 5.1, 4.9, 5.2, (x, y, z) =>
@@ -467,12 +545,23 @@ export function buildVisual(ctx = {}) {
         }
       }
 
-      // Alert dark eyes with subtle pale eye-ring & bright specular glint
+      // Alert dark eyes with subtle pale eye-ring & bright specular glint (semantic eyelid + cornea)
       for (const s of [-1, 1]) {
-        point(s * 5, 36, 19, PAL.eyeRing);
-        point(s * 5, 37, 19, PAL.eyeDark);
-        point(s * 5, 38, 19, PAL.eyeGlint);
-        point(s * 5, 37, 20, PAL.eyeDark);
+        for (let x = Math.min(s * 4, s * 5); x <= Math.max(s * 4, s * 5); x++) {
+          for (let y = 36; y <= 39; y++) {
+            for (let z = 18; z <= 21; z++) {
+              clearMat(x, y, z);
+              setMat(x, y, z, 0x161414, 1);
+              const isCore = y >= 37 && y <= 38 && z >= 19 && z <= 20;
+              if (isCore) {
+                const col = (y === 38 && z === 19 && Math.abs(x) === 5) ? PAL.eyeGlint : PAL.eyeDark;
+                setMat(x, y, z, col, 'eye_cornea');
+              } else if (y === 39 || y === 36 || z === 18 || z === 21) {
+                setMat(x, y, z, PAL.eyeRing, 'eyelid_skin');
+              }
+            }
+          }
+        }
       }
     }
   );
@@ -811,6 +900,8 @@ export const ASSET_ENTRY = Object.freeze({
   budget: BUDGET,
   iconRecipe: ICON_RECIPE,
   creatureMeta: CREATURE_META,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: WOODPECKER_MOTION_PROFILE,
   motionFit: WOODPECKER_MOTION_FIT,
   availableActions: WOODPECKER_AVAILABLE_ACTIONS,

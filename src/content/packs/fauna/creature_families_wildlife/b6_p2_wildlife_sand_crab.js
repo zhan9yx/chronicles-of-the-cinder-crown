@@ -99,6 +99,48 @@ function shadeMouthpart(x, y, z) {
   return n > 0.4 ? PAL.shellOchre : PAL.shellCoral;
 }
 
+export const eyeProfile = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.08,
+  moodTint: Object.freeze([0.16, 0.14, 0.14]),
+});
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'eyestalk_L',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.016, 0.024, 0]),
+      max: Object.freeze([0.008, 0.048, 0.024]),
+    }),
+    center: Object.freeze([-0.004, 0.04, 0.016]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.008,
+    pupilShape: 'Round',
+    irisHex: 0x2a2424,
+    eyelidHex: 0xb8966c,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'eyestalk_R',
+    bounds: Object.freeze({
+      min: Object.freeze([0, 0.024, 0]),
+      max: Object.freeze([0.024, 0.048, 0.024]),
+    }),
+    center: Object.freeze([0.012, 0.04, 0.016]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.008,
+    pupilShape: 'Round',
+    irisHex: 0x2a2424,
+    eyelidHex: 0xb8966c,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+export const intelligenceTier = 'Instinct';
+export const emergentActions = Object.freeze(['doze', 'sleep', 'flee_panic']);
+
 export const CRAB_MOTION_PROFILE = Object.freeze({
   archetype: 'crustacean_arachnid',
   idle: 'forage',
@@ -111,22 +153,59 @@ export const CRAB_MOTION_PROFILE = Object.freeze({
   breathHz: 0.45,
   breath: 0.005,
   curiosity: 0.18,
-  windup: 0.24,
-  strike: 0.11,
-  recovery: 0.28,
+  anatomicalPreset: 'heavy',
+  bendSign: 1,
+  attackStyle: 'spider_fang_stab',
+  intelligenceTier: 'Instinct',
+  windup: 0.28,
+  strike: 0.14,
+  recovery: 0.34,
+  eyeProfile,
+  eyeSockets: EYE_SOCKETS,
+  emergentActions,
 });
 
-export const eyeProfile = Object.freeze({
-  pupilShape: 'Round',
-  nocturnalDilate: false,
-  nightGlow: 0.08,
-  moodTint: Object.freeze([0.16, 0.14, 0.14]),
-});
-export const intelligenceTier = 'Instinct';
-export const emergentActions = Object.freeze(['doze', 'sleep', 'flee_panic']);
+/* Option B in-place recessed eye socket sculptor (LOD0 + LOD1 resilient) */
+function carveOptionBEyeSocket(draw, cfg) {
+  const { s, ex, ey, ez, irisHex, pupilHex, glintHex, eyelidHex } = cfg;
+  const backHex = 0x161214;
+  const xOuter = s * ex;
+  const xInner = s * Math.max(1, ex - 1);
+  const xBack = s * Math.max(0, ex - 2);
+  // 1. Clear outer eye recess 1 voxel inward
+  if (typeof draw.clear === 'function') {
+    for (let dy = 0; dy <= 1; dy += 1) {
+      for (let dz = -1; dz <= 1; dz += 1) {
+        draw.clear(xOuter, ey + dy, ez + dz);
+      }
+    }
+  }
+  // 2. Solid dark socket backing behind cornea
+  for (let dy = -1; dy <= 2; dy += 1) {
+    for (let dz = -1; dz <= 1; dz += 1) {
+      draw.point(xBack, ey + dy, ez + dz, backHex);
+    }
+  }
+  // 3. Layered eye_cornea (ID 30) 2x2x3 block for crisp LOD0 & LOD1 survival
+  for (let dy = 0; dy <= 1; dy += 1) {
+    for (let dz = -1; dz <= 1; dz += 1) {
+      const col = (dy === 1 && dz === 1) ? glintHex : (dy === 0 && dz === 0) ? pupilHex : irisHex;
+      draw.point(xInner, ey + dy, ez + dz, col, 'eye_cornea');
+      draw.point(xOuter, ey + dy, ez + dz, col, 'eye_cornea');
+    }
+  }
+  // 4. Sculpted brow overhang + lower shutter rim (eyelid_skin ID 31, 2x2+ for LOD1 survival)
+  for (let dz = -1; dz <= 1; dz += 1) {
+    draw.point(xOuter, ey + 2, ez + dz, eyelidHex, 'eyelid_skin');
+    draw.point(xInner, ey + 2, ez + dz, eyelidHex, 'eyelid_skin');
+    draw.point(xOuter, ey - 1, ez + dz, eyelidHex, 'eyelid_skin');
+    draw.point(xInner, ey - 1, ez + dz, eyelidHex, 'eyelid_skin');
+  }
+}
 
 function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
   const [a, b, c] = lo;
+    const clear = (x, y, z) => g.clear(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c);
   const dims = [hi[0] - a + 1, hi[1] - b + 1, hi[2] - c + 1];
   const origin = [pivot[0] - a, pivot[1] - b, pivot[2] - c];
   model.bone(name, parent, pivot, dims, origin, (g) => {
@@ -191,7 +270,7 @@ function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
         }
       }
     };
-    drawFn({ point, rod, loft });
+    drawFn({ point, clear, rod, loft });
   });
 }
 
@@ -215,6 +294,14 @@ export const CRAB_JOINT_LIMITS = Object.freeze({
   eyestalk_R: jointLimits('eyestalk_R', false, { rx: [-0.35, 0.35], ry: [-0.4, 0.4], rz: [-0.3, 0.3] }),
   arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-0.5, 0.6], ry: [-0.65, 0.65], rz: [-0.45, 0.45] }),
   arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-0.5, 0.6], ry: [-0.65, 0.65], rz: [-0.45, 0.45] }),
+  leg_L1_lower: jointLimits('leg_L1_lower', false, { rx: [0, 0.85], ry: [-0.25, 0.25], rz: [-0.25, 0.25] }),
+  leg_L2_lower: jointLimits('leg_L2_lower', false, { rx: [0, 0.85], ry: [-0.25, 0.25], rz: [-0.25, 0.25] }),
+  leg_L3_lower: jointLimits('leg_L3_lower', false, { rx: [0, 0.85], ry: [-0.25, 0.25], rz: [-0.25, 0.25] }),
+  leg_L4_lower: jointLimits('leg_L4_lower', false, { rx: [0, 0.85], ry: [-0.25, 0.25], rz: [-0.25, 0.25] }),
+  leg_R1_lower: jointLimits('leg_R1_lower', false, { rx: [0, 0.85], ry: [-0.25, 0.25], rz: [-0.25, 0.25] }),
+  leg_R2_lower: jointLimits('leg_R2_lower', false, { rx: [0, 0.85], ry: [-0.25, 0.25], rz: [-0.25, 0.25] }),
+  leg_R3_lower: jointLimits('leg_R3_lower', false, { rx: [0, 0.85], ry: [-0.25, 0.25], rz: [-0.25, 0.25] }),
+  leg_R4_lower: jointLimits('leg_R4_lower', false, { rx: [0, 0.85], ry: [-0.25, 0.25], rz: [-0.25, 0.25] }),
 });
 
 // Wide domed crab carapace + anterior buccal frame [z, centreY, rx, ry] from rear rim (-15) to mandibles (+17)
@@ -418,7 +505,8 @@ export function buildVisual(ctx = {}) {
     [evenLo(-15), evenLo(4), evenLo(-5)],
     [15, 16, 19],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
+      // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+      rod([[-5, 10, 0, 3.5], [5, 10, 0, 3.5]], mouth.meta.gum);
       loft(CRAB_SECTIONS, jawHinge[2], 17, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -674,3 +762,5 @@ export const ASSET_ENTRY = Object.freeze({
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 
 export default ASSET_ENTRY;
+
+export const MOTION_PROFILE = CRAB_MOTION_PROFILE;

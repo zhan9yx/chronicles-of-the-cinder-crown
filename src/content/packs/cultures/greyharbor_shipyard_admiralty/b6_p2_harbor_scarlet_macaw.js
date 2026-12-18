@@ -19,7 +19,7 @@
  *   cobalt-blue primary flight feathers.
  * - Zygodactyl grey macaw gripping claws (2 toes forward, 2 toes backward) grounded strictly
  *   flush at `y = 0` on both LOD0 and LOD1, wired to `JointConstraints` (`jointLimits`) and
- *   `motionFit` (`preset: 'humanoid'`).
+ *   `motionFit` (`preset: 'avian'`).
  */
 
 import {
@@ -86,6 +86,42 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Avian Contact Fit & Action Contracts
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.3, nightGlow: 0.15, moodTint: 'natural_amber' });
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.088, 0.011, 0.077]),
+      max: Object.freeze([-0.066, 0.055, 0.121]),
+    }),
+    center: Object.freeze([-0.077, 0.033, 0.099]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.011,
+    pupilShape: 'Round',
+    irisHex: 0xf0c832,
+    eyelidHex: 0xf5f0e4,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.077, 0.011, 0.077]),
+      max: Object.freeze([0.099, 0.055, 0.121]),
+    }),
+    center: Object.freeze([0.088, 0.033, 0.099]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.011,
+    pupilShape: 'Round',
+    irisHex: 0xf0c832,
+    eyelidHex: 0xf5f0e4,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MACAW_MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'perch',
@@ -101,6 +137,13 @@ export const MACAW_MOTION_PROFILE = Object.freeze({
   windup: 0.22,
   strike: 0.11,
   recovery: 0.26,
+  intelligenceTier: 'Low',
+  attackStyle: 'beak_peck_spur',
+  emergentActions: Object.freeze(['preen', 'dust_bathe', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'folded',
+  eyeProfile: EYE_PROFILE,
 });
 
 export const MACAW_AVAILABLE_ACTIONS = Object.freeze([
@@ -158,7 +201,7 @@ const FIT_FRAME = Object.freeze({
 
 export const MACAW_MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -301,6 +344,20 @@ export function buildVisual(ctx = {}) {
   });
 
   const part = sculptor(rigHandle);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    rigHandle.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // --------------------------------------------------------------------------
   // 1. AXIAL BODY: Azure-Rumped Pelvis, Scarlet Torso, Neck & Long Sword Tail
@@ -363,13 +420,13 @@ export function buildVisual(ctx = {}) {
   // 2. HEAD: Bare Ivory Cheek Patches, Yellow-Ringed Eyes & Hooked Ivory Upper Beak
   // --------------------------------------------------------------------------
   const headPlug = loftSocketPlug(MACAW_SECTIONS, 14, -1, 0.34, 4);
-  part(
+  partEye(
     'head',
     'neck_0',
     [0, 48, 14],
     [evenLo(-11), evenLo(38), evenLo(6)],
     [11, 59, 34],
-    ({ loft, point }) => {
+    ({ loft, point }, setMat) => {
       headPlug.draw(loft, PAL.underCore);
       // Generous solid cranial throat housing behind jaw hinge (zero throat leaks/tears)
       fillEllipsoid(point, 0, 45.5, 12.0, 9.2, 8.8, 7.6, (x, y, z) =>
@@ -395,11 +452,21 @@ export function buildVisual(ctx = {}) {
         fillEllipsoid(point, s * 6.8, 49.0, 22.0, 1.8, 3.2, 3.8, (x, y, z) =>
           y >= 51 ? PAL.cheekWhite : PAL.cheekIvory
         );
-        // Bright yellow-ringed parrot eye centered in the bare ivory cheek patch
-        point(s * 8, 50, 22, PAL.eyeIris);
-        point(s * 8, 50, 23, PAL.eyePupil);
-        point(s * 8, 51, 23, PAL.eyeGlint);
-        point(s * 8, 51, 22, PAL.eyeIris);
+        // Bright yellow-ringed parrot eye centered in the bare ivory cheek patch (semantic eyelid + cornea)
+        for (let x = Math.min(s * 7, s * 8); x <= Math.max(s * 7, s * 8); x++) {
+          for (let y = 49; y <= 52; y++) {
+            for (let z = 21; z <= 24; z++) {
+              const isCore = y >= 50 && y <= 51 && z >= 22 && z <= 23;
+              if (isCore) {
+                const col = (y === 51 && z === 23 && Math.abs(x) === 8) ? PAL.eyeGlint
+                  : (y === 50 && z === 23 ? PAL.eyePupil : PAL.eyeIris);
+                setMat(x, y, z, col, 'eye_cornea');
+              } else if (y === 52 || y === 49 || z === 21 || z === 24) {
+                setMat(x, y, z, PAL.cheekWhite, 'eyelid_skin');
+              }
+            }
+          }
+        }
       }
 
       mouth.dentition({ point }, true);
@@ -416,7 +483,8 @@ export function buildVisual(ctx = {}) {
     [evenLo(-10), evenLo(38), evenLo(10)],
     [10, 51, 32],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
+      // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+      rod([[-2.662, 45, 13, 4], [2.662, 45, 13, 4]], mouth.meta.gum);
       loft(MACAW_SECTIONS, jawHinge[2], 30, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -668,6 +736,8 @@ export const ASSET_ENTRY = Object.freeze({
   canonicalCoordinates: CANONICAL_COORDINATES,
   surfaceMaster: MASTER,
   surfacePaint: paint,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MACAW_MOTION_PROFILE,
   motionFit: MACAW_MOTION_FIT,
   availableActions: MACAW_AVAILABLE_ACTIONS,

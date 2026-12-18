@@ -47,6 +47,22 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: false,
+  nightGlow: 0.08,
+  moodTint: Object.freeze([0.28, 0.22, 0.16]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.11, 0.044, 0.066], max: [-0.088, 0.11, 0.132] }, center: [-0.099, 0.077, 0.099], facing: [-1, 0, 0], voxelSize: 0.022, pupilShape: 'HorizontalRect', irisHex: '#1d1916', eyelidHex: '#7c5b3e', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.11, 0.044, 0.066], max: [0.132, 0.11, 0.132] }, center: [0.121, 0.077, 0.099], facing: [1, 0, 0], voxelSize: 0.022, pupilShape: 'HorizontalRect', irisHex: '#1d1916', eyelidHex: '#7c5b3e', nocturnal: false },
+]);
+
+export const INTELLIGENCE_TIER = 'Low';
+export const ATTACK_STYLE = 'horn_butt';
+export const EMERGENT_ACTIONS = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   hearing: 'deer',
@@ -63,6 +79,12 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.36,
   strike: 0.20,
   recovery: 0.44,
+  anatomicalPreset: 'ungulate',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
 });
 
 const UP_VEC = Object.freeze([0, 1, 0]);
@@ -392,20 +414,73 @@ function buildTwinHumpPackCamelRig(id = ASSET_ID, ctx = {}) {
     draw.rod([[0, 47.0, 39.0, 3.0], [0, 55.0, 42.0, 2.6], [0, 62.0, 43.0, 2.0]], PAL.woolDeep);
   });
 
-  // 5. HEAD (noble camel head, hooded brow ridges, dark eyes, crimson halter, oralSculpt muzzle)
-  part('head', 'neck_1', [0, 68, 41], [-11, 62, 36], [11, 78, 60], (draw) => {
+
+function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const point = (x, y, z, color, mat = 1) => {
+      if (color != null) g.set(x - a, y - b, z - c, color, mat);
+    };
+    const rod = (nodes, color, mat = 1) => {
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+    };
+    const loft = (profile, from, to, colorFn, mat = 1) => {
+      const z0 = Math.min(from, to);
+      const z1 = Math.max(from, to);
+      for (let z = z0; z <= z1; z++) {
+        const [cy, rx, ry] = profile(z);
+        const m = Math.ceil(rx);
+        const n = Math.ceil(ry);
+        for (let dy = -n; dy <= n; dy++) {
+          for (let dx = -m; dx <= m; dx++) {
+            const x = dx;
+            const y = Math.round(cy) + dy;
+            const d = Math.hypot(dx / Math.max(0.5, rx), dy / Math.max(0.5, ry));
+            if (d > 1) continue;
+            const res = typeof colorFn === 'function' ? colorFn(x, y, z, dy / Math.max(0.5, ry), dx / Math.max(0.5, rx), 1 - d) : colorFn;
+            if (res == null) continue;
+            if (Array.isArray(res)) g.set(x - a, y - b, z - c, res[0], res[1] ?? mat);
+            else g.set(x - a, y - b, z - c, res, mat);
+          }
+        }
+      }
+    };
+    draw({ point, rod, loft, clear });
+  });
+}
+
+  // 5. HEAD (noble camel head, hooded brow ridges, Option B living eyes, crimson halter, oralSculpt muzzle)
+  sculptBoneWithMat(kernel, 'head', 'neck_1', [0, 68, 41], [-11, 62, 36], [11, 78, 60], (draw) => {
     draw.loft(HEAD_PROFILE, 38, 58, mouth.upper);
     mouth.dentition(draw, true);
 
     // Woolly crown tuft between ears
     draw.rod([[0, 74.0, 40.5, 3.2], [0, 75.2, 42.5, 2.8]], PAL.wool);
 
-    // Hooded desert brow ridges & dark eyes with sclera accent
+    // Option B micro-recessed camel eyes (eye_cornea) + hooded desert upper eyelid shutter (eyelid_skin)
     for (const s of [-1, 1]) {
-      fillBox(draw, s * 5, 70, 44, s * 6, 72, 46, (x, y, z) => (
-        z === 44 && y === 71 ? PAL.sclera : PAL.eye
-      ));
-      fillBox(draw, s * 5, 73, 43, s * 6, 74, 47, PAL.coatDark);
+      for (let z = 44; z <= 46; z++) {
+        for (let y = 70; y <= 72; y++) {
+          draw.clear(s * 6, y, z);
+          draw.point(s * 4, y, z, PAL.eye, 1);
+          const col = (z === 44 && y === 71) ? PAL.sclera : PAL.eye;
+          draw.point(s * 5, y, z, col, 'eye_cornea');
+        }
+      }
+      for (let z = 43; z <= 47; z++) {
+        for (const y of [73, 74]) {
+          draw.point(s * 5, y, z, PAL.coatDark, 'eyelid_skin');
+          draw.point(s * 6, y, z, PAL.coatDark, 'eyelid_skin');
+        }
+      }
       // Crimson desert halter cheek straps
       draw.rod([[s * 5.2, 70.5, 41.0, 0.9], [s * 4.4, 67.2, 52.0, 0.9]], PAL.rug);
     }
@@ -587,6 +662,11 @@ export const ASSET_ENTRY = Object.freeze({
       localPosition: Object.freeze({ x: 0.36, y: 1.05, z: 0 }),
     }),
   ]),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

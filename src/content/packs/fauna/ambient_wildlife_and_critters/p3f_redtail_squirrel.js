@@ -33,8 +33,66 @@ export const ASSET_ID = 'c10_amb_redtail_squirrel';
 export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
 export const VOXEL_SIZE = 0.0065;
 
+function createEyeSculptor(r) {
+  let eyeG = null;
+  let eyeLo = null;
+  const origBone = r.bone.bind(r);
+  const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
+    if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
+    return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+      const prevG = eyeG;
+      const prevLo = eyeLo;
+      if (name === 'head') {
+        eyeG = g;
+        eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
+      }
+      fn(g);
+      eyeG = prevG;
+      eyeLo = prevLo;
+    });
+  };
+  const part = sculptor({ bone });
+  const eyeSet = (x, y, z, color, mat) => {
+    if (!eyeG || !eyeLo) return;
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    const lx = xi - eyeLo[0];
+    const ly = yi - eyeLo[1];
+    const lz = zi - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      const c = typeof color === 'function' ? color(xi, yi, zi) : color;
+      if (c != null) eyeG.set(lx, ly, lz, c, mat);
+    }
+  };
+  const eyeBox = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+    const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+    for (let z = za; z <= zb; z++) {
+      for (let y = ya; y <= yb; y++) {
+        for (let x = xa; x <= xb; x++) {
+          const c = typeof colorOrFn === 'function' ? colorOrFn(x, y, z) : colorOrFn;
+          if (c != null) eyeSet(x, y, z, c, mat);
+        }
+      }
+    }
+  };
+  return { part, eyeSet, eyeBox };
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+});
+export const eyeProfile = EYE_PROFILE;
+
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'plantigrade',
+  bendSign: -1,
   idle: 'graze',
   strideHz: 1.62,
   breathHz: 0.58,
@@ -44,6 +102,10 @@ export const motionProfile = Object.freeze({
   curiosity: 0.24,
   tailLag: 0.58,
   crestLag: 0.26,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: 'Low',
+  attackStyle: 'nimble_stab',
+  emergentActions: Object.freeze(['paw_lick_groom', 'dust_bathe', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
 });
 
 // Strictly whitelisted from CreatureActions.actionNames
@@ -121,6 +183,10 @@ const SQUIRREL_JOINT_LIMITS = Object.freeze({
   tail_0: jointLimits('tail_0', false, { rx: [-0.30, 0.32], ry: [-0.36, 0.36], rz: [-0.22, 0.22], bend: 0.38 }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.30, 0.32], ry: [-0.36, 0.36], rz: [-0.22, 0.22], bend: 0.38 }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.30, 0.32], ry: [-0.36, 0.36], rz: [-0.22, 0.22], bend: 0.38 }),
+  leg_FL_lower: Object.freeze({ rx: Object.freeze([-1.25, 0]), ry: Object.freeze([-0.16, 0.16]), rz: Object.freeze([-0.16, 0.16]) }),
+  leg_FR_lower: Object.freeze({ rx: Object.freeze([-1.25, 0]), ry: Object.freeze([-0.16, 0.16]), rz: Object.freeze([-0.16, 0.16]) }),
+  leg_BL_lower: Object.freeze({ rx: Object.freeze([0, 1.25]), ry: Object.freeze([-0.16, 0.16]), rz: Object.freeze([-0.16, 0.16]) }),
+  leg_BR_lower: Object.freeze({ rx: Object.freeze([0, 1.25]), ry: Object.freeze([-0.16, 0.16]), rz: Object.freeze([-0.16, 0.16]) }),
 });
 
 const PALETTE = Object.freeze({
@@ -260,7 +326,7 @@ export function buildVisual(ctx = {}) {
     motionFit,
     availableActions,
   });
-  const part = sculptor(model);
+  const { part, eyeBox } = createEyeSculptor(model);
 
   // 1. Pelvis / Springy Hindquarters (main translating root child)
   part('pelvis', 'root', [0, 16, -10], [-12, 7, -23], [12, 28, 4], (draw) => {
@@ -374,12 +440,12 @@ export function buildVisual(ctx = {}) {
     draw.point(1, 17, 29, PALETTE.incisor);
 
     for (const s of [-1, 1]) {
-      // Bright bead squirrel eyes ringed with soft cream fur on rounded cheeks
-      draw.point(s * 5, 22, 21, PALETTE.eye);
-      draw.point(s * 5, 22, 22, PALETTE.eye);
-      draw.point(s * 5, 23, 22, PALETTE.eyeGlint);
-      draw.point(s * 5, 21, 21, PALETTE.bellyCream);
-      draw.point(s * 5, 21, 22, PALETTE.bellyCream);
+      // Bright bead squirrel eyes (`eye_cornea`) ringed with soft cream eyelid fur (`eyelid_skin`)
+      eyeBox(s * 5, 24, 20, s * 6, 25, 23, PALETTE.bellyCream, 'eyelid_skin');
+      eyeBox(s * 5, 20, 20, s * 6, 21, 23, PALETTE.bellyCream, 'eyelid_skin');
+      eyeBox(s * 5, 22, 21, s * 6, 23, 22, (x, y, z) => (
+        y === 23 && z === 22 ? PALETTE.eyeGlint : PALETTE.eye
+      ), 'eye_cornea');
     }
   });
 
@@ -548,6 +614,40 @@ export function createArchetypeMeta() {
   });
 }
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.039, -0.0065, 0.026]),
+      max: Object.freeze([-0.026, 0.0325, 0.052]),
+    }),
+    center: Object.freeze([-0.0325, 0.013, 0.039]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.0065,
+    pupilShape: 'Round',
+    irisHex: 0x241812,
+    eyelidHex: 0xd9c7a8,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.0325, -0.0065, 0.026]),
+      max: Object.freeze([0.0455, 0.0325, 0.052]),
+    }),
+    center: Object.freeze([0.039, 0.013, 0.039]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.0065,
+    pupilShape: 'Round',
+    irisHex: 0x241812,
+    eyelidHex: 0xd9c7a8,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
@@ -596,6 +696,7 @@ export const ASSET_ENTRY = Object.freeze({
   createArchetypeMeta,
   buildVisual,
   build,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

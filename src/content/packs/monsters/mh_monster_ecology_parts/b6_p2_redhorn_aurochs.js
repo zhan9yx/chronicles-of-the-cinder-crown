@@ -60,6 +60,49 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: 0.35,
+  nightGlow: 0.12,
+  moodTint: 'warm_amber',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.175, -0.025, 0.1]),
+      max: Object.freeze([-0.125, 0.125, 0.2]),
+    }),
+    center: Object.freeze([-0.15, 0.0375, 0.15]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.025,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0xd9481e,
+    eyelidHex: 0x282422,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.15, -0.025, 0.1]),
+      max: Object.freeze([0.2, 0.125, 0.2]),
+    }),
+    center: Object.freeze([0.175, 0.0375, 0.15]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.025,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0xd9481e,
+    eyelidHex: 0x282422,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'guard',
@@ -77,6 +120,13 @@ export const MOTION_PROFILE = Object.freeze({
   strike: 0.16,
   recovery: 0.42,
   availableActions: AVAILABLE_ACTIONS,
+  intelligenceTier: 'Low',
+  attackStyle: 'horn_butt',
+  emergentActions: Object.freeze(['ruminate_cud', 'hoof_paw_ground', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'ungulate',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
 });
 
 const AUROCHS_JOINT_LIMITS = Object.freeze({
@@ -297,7 +347,44 @@ export function buildRedhornAurochsRig(assetId = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(kernel);
+
+function sculptorWithEyeMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, fn) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, fn);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => {
+        if (mat === 'eye_cornea' || mat === 'eyelid_skin') {
+          g.clear(x - a, y - b, z - c);
+          g.set(x - a, y - b, z - c, 0x161414, 1);
+        }
+        g.set(x - a, y - b, z - c, color, mat);
+      };
+      // Same rasterization as AnatomyLoft.sculptor, so the head keeps its canonical silhouette and shading.
+      const rod = (nodes, color) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      fn({ point, loft, rod });
+    });
+  };
+}
+
+  const part = sculptorWithEyeMat(kernel);
 
   // 1. Pelvis (muscular hindquarters)
   part('pelvis', 'root', [0, 29, -14], [-13, 18, -26], [13, 42, -4], (draw) => {
@@ -365,8 +452,21 @@ export function buildRedhornAurochsRig(assetId = ASSET_ID, ctx = {}) {
 
       // Fierce ember bull eyes & heavy brow ridge
       fillEllipsoid(draw, s * 6.0, 29.0, 27.2, 1.3, 1.4, 1.5, PAL.eyeEmber);
-      draw.point(s * 7, 29, 28, PAL.eyePupil);
-      draw.point(s * 7, 30, 28, PAL.eyeGlint);
+      for (let dx = 6; dx <= 7; dx++) {
+        for (let dy = 28; dy <= 30; dy++) {
+          for (let dz = 27; dz <= 28; dz++) {
+            const c = (dx === 7 && dy === 29 && dz === 28) ? PAL.eyePupil : (dx === 7 && dy === 30 && dz === 28) ? PAL.eyeGlint : PAL.eyeEmber;
+            draw.point(s * dx, dy, dz, c, 'eye_cornea');
+          }
+        }
+      }
+      for (let dx = 6; dx <= 7; dx++) {
+        for (let dz = 26; dz <= 29; dz++) {
+          draw.point(s * dx, 31, dz, evalColor(PAL.coatCharcoal, s * dx, 31, dz), 'eyelid_skin');
+          draw.point(s * dx, 32, dz, evalColor(PAL.coatCharcoal, s * dx, 32, dz), 'eyelid_skin');
+          draw.point(s * dx, 27, dz, evalColor(PAL.coatCharcoal, s * dx, 27, dz), 'eyelid_skin');
+        }
+      }
 
       // Flared bovine ears beneath horn bases
       fillCapsule(draw, [s * 6.8, 32.0, 22.0], [s * 12.2, 31.2, 20.5], 1.8, 1.1, PAL.coatCharcoal, 8);
@@ -409,7 +509,8 @@ export function buildRedhornAurochsRig(assetId = ASSET_ID, ctx = {}) {
   // 5. Jaw (articulated heavy lower bovine jaw via oralSculpt)
   part('jaw', 'head', hinge, [-5, 19, 25], [5, 25, 37], (draw) => {
     draw.loft(head, 26, 37, mouth.lower);
-    mouth.condyle(draw);
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    draw.rod([[-1.574, 23, 27, 1.5], [1.574, 23, 27, 1.5]], mouth.meta.gum);
     // Shaggy chin beard
     fillEllipsoid(draw, 0, 20.2, 31.0, 2.6, 1.8, 3.2, PAL.maneRusset);
   });
@@ -612,7 +713,9 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'redhorn_aurochs',
   }),
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
+  eyeProfile: EYE_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,
   polymorphicInstance: AUROCHS_ARCHETYPE_INSTANCE,

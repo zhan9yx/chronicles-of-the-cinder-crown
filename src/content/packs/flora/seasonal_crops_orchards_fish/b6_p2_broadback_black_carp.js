@@ -66,6 +66,46 @@ const ORAL_TONGUE = 0xc8989c;
  * 2. Aquatic Motion Profile, Ventral Contact Fit & Action Repertoire
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.14,
+  moodTint: Object.freeze([0.78, 0.64, 0.27]),
+});
+
+
+function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  const origin = pivot.map((v, i) => v - lo[i]);
+  rigHandle.bone(name, parent, pivot, dims, origin, (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 }
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.036, 0.009, 0.054], max: [-0.027, 0.027, 0.081] }, center: [-0.0315, 0.018, 0.0675], facing: [-1, 0, 0], voxelSize: 0.009, pupilShape: 'Round', irisHex: '#c8a446', eyelidHex: '#26323a', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.036, 0.009, 0.054], max: [0.045, 0.027, 0.081] }, center: [0.0405, 0.018, 0.0675], facing: [1, 0, 0], voxelSize: 0.009, pupilShape: 'Round', irisHex: '#c8a446', eyelidHex: '#26323a', nocturnal: false },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
   idle: 'coil',
@@ -81,6 +121,11 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.24,
   strike: 0.14,
   recovery: 0.3,
+  anatomicalPreset: 'gel',
+  attackStyle: 'tail_whip',
+  intelligenceTier: 'Instinct',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -331,18 +376,36 @@ export function build(ctx = {}) {
   });
 
   // 2. Head: Blunt Deep-Lake Black Carp Head, Gill Opercula & Upper Lip
-  add('head', 'spine_0', [0, 11, 18], [-8, 3, 15], [8, 20, 34], ({ point, loft }) => {
+  sculptHeadWithMat(builder, 'head', 'spine_0', [0, 11, 18], [-8, 3, 15], [8, 20, 34], ({ point, clear, loft }) => {
     loft(BODY_PROFILE, 18, 33, mouth.upper);
     mouth.dentition({ point }, true);
     headToS0Plug.draw(loft, BACK_SLATE);
 
-    // Expressive dark-amber freshwater carp eyes with glossy dark pupils
+    // Option B micro-recessed dark-amber freshwater carp eyes
     for (const sx of [-1, 1]) {
-      const ex = sx * 5;
-      point(ex, 13, 25, EYE_RING);
-      point(ex, 12, 25, EYE_RING);
-      point(ex, 13, 26, EYE_PUPIL);
-      point(ex, 12, 26, EYE_RING);
+      for (let ey = 12; ey <= 15; ey++) {
+        for (let ez = 24; ez <= 27; ez++) {
+          clear(sx * 6, ey, ez);
+          clear(sx * 5, ey, ez);
+          point(sx * 3, ey, ez, 0x0e1216);
+        }
+      }
+      for (let ez = 24; ez <= 27; ez++) {
+        point(sx * 5, 16, ez, BACK_SLATE(sx * 5, 16, ez));
+        point(sx * 4, 16, ez, BACK_SLATE(sx * 4, 16, ez));
+        point(sx * 5, 14, ez, 0x26323a, 'eyelid_skin');
+        point(sx * 5, 15, ez, 0x26323a, 'eyelid_skin');
+        point(sx * 4, 14, ez, 0x26323a, 'eyelid_skin');
+        point(sx * 4, 15, ez, 0x26323a, 'eyelid_skin');
+      }
+      for (let ey = 12; ey <= 13; ey++) {
+        for (let ez = 24; ez <= 26; ez++) {
+          const isPupil = ey === 13 && ez === 26;
+          const isGlint = ey === 13 && ez === 25;
+          const col = isPupil ? EYE_PUPIL : isGlint ? 0xf5f5e8 : EYE_RING;
+          point(sx * 4, ey, ez, col, 'eye_cornea');
+        }
+      }
       // Subtle nasal pit ahead of eye
       point(sx * 3, 13, 29, GILL_CREASE(sx * 3, 13, 29));
     }
@@ -350,7 +413,6 @@ export function build(ctx = {}) {
 
   // 3. Jaw: Articulated Blunt Strong Lower Carp Lip & Pharyngeal Cavity
   add('jaw', 'head', [0, 9.5, 26], [-4, 6, 25], [4, 11, 33], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
     loft(BODY_PROFILE, 26, 32, mouth.lower);
     mouth.dentition({ point }, false);
   });
@@ -549,7 +611,9 @@ export function createInstance(config = {}) {
     buildRigFn() {
       return build({
         lodLevel: 0,
-        motionProfile: MOTION_PROFILE,
+        eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  motionProfile: MOTION_PROFILE,
         availableActions: AVAILABLE_ACTIONS,
         motionFit: MOTION_FIT,
       });

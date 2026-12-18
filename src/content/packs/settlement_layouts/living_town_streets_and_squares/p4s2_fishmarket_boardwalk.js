@@ -359,7 +359,114 @@ function addBrineBarrel(g, cx, y0, cz, pineMid, pineLight, ironDark) {
   g.box(cx - 4, y0 + 8, cz - 4, cx + 4, y0 + 9, cz + 4, ironDark);
 }
 
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "live_fish_holding_pool",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1406,
+    spillRimY: 2.4375,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "live_fish_holding_pool_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0,
+          y: 2.4375,
+          z: -0.1875,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.4,
+      }),
+      Object.freeze({
+        id: "live_fish_holding_pool_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 0,
+          y: 2.5875,
+          z: -0.5375,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "canal_under_boardwalk_channel",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 31172,
+    spillRimY: 1.5,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "canal_under_boardwalk_channel_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0,
+          y: 1.5,
+          z: 2.9375,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.95,
+      }),
+      Object.freeze({
+        id: "canal_under_boardwalk_channel_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 0,
+          y: 1.65,
+          z: 1.9,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "live_fish_holding_pool_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 0,
+      y: 2.6875,
+      z: -0.1875,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const isCtxOnly = id && typeof id === 'object';
   const resolvedId = isCtxOnly ? entryId : (id || entryId);
   const resolvedCtx = isCtxOnly ? id : (ctx || {});
@@ -701,31 +808,7 @@ export function build(id = entryId, ctx = {}) {
     rimY: toY(ry),
     waveM,
   });
-  const waterLayout = Object.freeze({
-    version: 2,
-    pools: Object.freeze([
-      makePool('live_fish_holding_pool', LIVE_X0, LIVE_X1, LIVE_Z0, LIVE_Z1, LIVE_FLOOR_Y, LIVE_LEVEL_Y, LIVE_RIM_Y, 0.02),
-      makePool('canal_under_boardwalk_channel', CANAL_X0, CANAL_X1, CANAL_Z0, CANAL_Z1, CANAL_FLOOR_Y, CANAL_LEVEL_Y, CANAL_RIM_Y, 0.04),
-    ]),
-    flows: Object.freeze([
-      Object.freeze({
-        id: 'live_pool_aerator_pour',
-        kind: 'pour',
-        source: Object.freeze([toX(MID_X), toY(DECK_Y + 16), toZ(70)]),
-        receiver: 'live_fish_holding_pool',
-        landingXZ: Object.freeze([toX(MID_X), toZ(74)]),
-        widthM: 0.14,
-      }),
-      Object.freeze({
-        id: 'canal_sluice_pour',
-        kind: 'pour',
-        source: Object.freeze([toX(MID_X), toY(21), toZ(109)]),
-        receiver: 'canal_under_boardwalk_channel',
-        landingXZ: Object.freeze([toX(MID_X), toZ(115)]),
-        widthM: 0.24,
-      }),
-    ]),
-  });
+  
 
   // 9. Build 3 Real Separable Kinetic Sub-Meshes (local coords relative to pivot, localMinY === 0)
   // Sub-mesh A: Swinging Wrought-Iron Pulley Block & Catch Basket (13x22x13)
@@ -771,7 +854,6 @@ export function build(id = entryId, ctx = {}) {
     atomicSpec,
     glassPanes,
     clothParts,
-    waterLayout,
     kineticParts: resolvedKineticParts,
   });
 
@@ -813,3 +895,51 @@ export default Object.freeze({
   atomicSpec,
   build,
 });
+
+function _buildRoomKitBase(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}
+
+// [roomKit] Measured pure-data architectural roomKit & deterministic ctx.layout consumer
+const _ROOMKIT_FLOORS = Object.freeze([0]);
+const _ROOMKIT_STATUS = "partial";
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.875,6.125,8.875],"options":["primary_plan"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"primary_plan","kind":"plan","use":"landmark","rooms":[{"roomId":"main_zone","floorId":0,"kind":"chamber","x":0,"z":0,"hx":4.35,"hz":3.55,"floorY":0,"ceiling":5.2062}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"main_zone"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'finish_trim' && s?.variantId === 'trim_weathered');
+    if (altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          b.colors[0] = Math.max(0, b.colors[0] * 0.94);
+          b.colors[1] = Math.max(0, b.colors[1] * 0.96);
+          b.colors[2] = Math.min(1, b.colors[2] * 1.02);
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+  }
+  return handle;
+}
+export const buildVisual = build;

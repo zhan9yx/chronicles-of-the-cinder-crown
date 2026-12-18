@@ -82,7 +82,58 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Plantigrade Contact Fit & Action Contracts
  * ========================================================================== */
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      if (mat !== undefined) g.set(x - a, y - b, z - c, color, mat);
+      else g.set(x - a, y - b, z - c, color);
+    };
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.48,
+  moodTint: Object.freeze([0.96, 0.62, 0.04]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.175, 0.05, 0.225], max: [-0.1, 0.125, 0.25] }, center: [-0.1375, 0.0875, 0.2375], facing: [0, 0, 1], voxelSize: 0.025, pupilShape: 'VerticalSlit', irisHex: '#f59e0b', eyelidHex: '#1c202c', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.125, 0.05, 0.225], max: [0.2, 0.125, 0.25] }, center: [0.1625, 0.0875, 0.2375], facing: [0, 0, 1], voxelSize: 0.025, pupilShape: 'VerticalSlit', irisHex: '#f59e0b', eyelidHex: '#1c202c', nocturnal: true },
+]);
+
 export const STRIGIBEAR_MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'plantigrade',
+  wingBind: 'folded',
+  intelligenceTier: 'Medium',
+  attackStyle: 'bear_maul',
+  emergentActions: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 1.46,
@@ -123,6 +174,10 @@ export const STRIGIBEAR_JOINT_LIMITS = Object.freeze({
   tail_0: jointLimits('tail_0', false, { rx: [-0.36, 0.42], ry: [-0.35, 0.35], rz: [-0.18, 0.18] }),
   mantle_L: jointLimits('mantle_L', false, { rx: [-0.35, 0.35], ry: [-0.48, 0.32], rz: [-0.78, 0.38] }),
   mantle_R: jointLimits('mantle_R', false, { rx: [-0.35, 0.35], ry: [-0.32, 0.48], rz: [-0.38, 0.78] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-1.25, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-1.25, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-1.25, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-1.25, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
 });
 
 // Heavy hunched plantigrade owlbear axial profile [z, centreY, rx, ry] from tail (-32) to hooked beak (+42)
@@ -376,13 +431,14 @@ export function buildVisual(ctx = {}) {
   // 2. HEAD: Nocturnal Owl Facial Disc, Glowing Amber Eyes & Hooked Raptor Beak
   // --------------------------------------------------------------------------
   const headPlug = loftSocketPlug(STRIGIBEAR_SECTIONS, 24, -1, 0.34, 2);
-  part(
+  sculptMatBone(
+    rigHandle,
     'head',
     'neck_0',
     [0, 46, 24],
     [evenLo(-13), evenLo(35), evenLo(Math.min(18, headPlug.from))],
     [13, 59, 46],
-    ({ point, loft }) => {
+    ({ point, clear, loft }) => {
       headPlug.draw(loft, PAL.plumageInk);
       // Generous solid cranial throat housing behind & below jaw hinge (zero throat leaks/tears)
       fillEllipsoid(point, 0, 44.0, 23.0, 10.6, 9.6, 7.8, (x, y, z) =>
@@ -406,18 +462,32 @@ export function buildVisual(ctx = {}) {
 
       mouth.dentition({ point }, true);
 
-      // Large piercing nocturnal amber owl eyes set into silver facial discs
+      // Option B micro-recessed nocturnal amber owl eyes with sliding eyelid shutter
       for (const s of [-1, 1]) {
-        for (let dy = 0; dy <= 2; dy++) {
-          point(s * 6, 48 + dy, 33, PAL.eyeAmber);
-          point(s * 7, 48 + dy, 33, PAL.eyeAmber);
-          point(s * 6, 48 + dy, 34, dy === 1 ? PAL.eyeCore : PAL.eyeAmber);
+        for (let bx = 5; bx <= 7; bx++) {
+          for (let by = 48; by <= 50; by++) {
+            clear(s * bx, by, 34);
+            clear(s * bx, by, 35);
+            point(s * bx, by, 31, PAL.eyeCore);
+          }
         }
-        point(s * 6, 50, 34, PAL.eyeGlint);
-        // Dark feathered owl brow ridge above eyes
+        for (let dz = 32; dz <= 33; dz++) {
+          for (let dy = 0; dy <= 2; dy++) {
+            point(s * 5, 48 + dy, dz, PAL.eyeAmber, 'eye_cornea');
+            point(s * 6, 48 + dy, dz, PAL.eyeCore, 'eye_cornea');
+            point(s * 7, 48 + dy, dz, PAL.eyeAmber, 'eye_cornea');
+          }
+        }
+        point(s * 6, 50, 33, PAL.eyeGlint, 'eye_cornea');
+        // Hard-edge sliding upper eyelid shutter + dark brow ridge
+        for (let bx = 5; bx <= 7; bx++) {
+          point(s * bx, 51, 33, PAL.plumageInk, 'eyelid_skin');
+          point(s * bx, 51, 34, PAL.plumageInk, 'eyelid_skin');
+        }
         for (let bx = 4; bx <= 8; bx++) {
           point(s * bx, 52, 33, PAL.plumageInk);
           point(s * bx, 52, 34, PAL.plumageIndigo);
+          point(s * bx, 52, 35, PAL.plumageInk);
         }
       }
     }
@@ -433,7 +503,6 @@ export function buildVisual(ctx = {}) {
     [evenLo(-11), evenLo(35), evenLo(18)],
     [11, 50, 44],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
       loft(STRIGIBEAR_SECTIONS, jawHinge[2], 42, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -637,6 +706,10 @@ export const ASSET_ENTRY = Object.freeze({
     'nocturnal_predator',
     'creature_v3_2',
   ]),
+  motionProfile: STRIGIBEAR_MOTION_PROFILE,
+  motionFit: STRIGIBEAR_MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   buildVisual,
   createInstance,
 });

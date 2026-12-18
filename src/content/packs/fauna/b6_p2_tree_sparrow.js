@@ -15,7 +15,7 @@
  *   with warm chestnut coverts, crisp pale wing-bars, and dark sepia primary pinions.
  * - Slender perching legs and 4-toe gripping claws (`leg_L/R_upper -> leg_L/R_lower -> foot_L/R`)
  *   resting flush at y = 0 on both LOD0 and LOD1, paired with `JointConstraints` (`jointLimits`)
- *   and bipedal `motionFit` (`preset: 'humanoid'`, L/R contacts + `muzzle` beak anchor).
+ *   and bipedal `motionFit` (`preset: 'avian'`, L/R contacts + `muzzle` beak anchor).
  */
 
 import { rig } from '../../../core/VoxelV3RigKernel.js';
@@ -164,6 +164,8 @@ function shadeSparrowBody(x, y, z, v = 0) {
   return n > 0.35 ? PAL.breastBuff : PAL.bellyCream;
 }
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.3, nightGlow: 0.15, moodTint: 'natural_amber' });
+
 export const SPARROW_MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'perch',
@@ -179,6 +181,13 @@ export const SPARROW_MOTION_PROFILE = Object.freeze({
   windup: 0.22,
   strike: 0.1,
   recovery: 0.26,
+  intelligenceTier: 'Low',
+  attackStyle: 'beak_peck_spur',
+  emergentActions: Object.freeze(['preen', 'dust_bathe', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'folded',
+  eyeProfile: EYE_PROFILE,
 });
 
 export const SPARROW_AVAILABLE_ACTIONS = Object.freeze([
@@ -237,7 +246,7 @@ const FIT_FRAME = Object.freeze({
 
 export const SPARROW_MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -313,6 +322,20 @@ export function buildVisual(ctx = {}) {
   });
 
   const part = sculptor(rigHandle);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    rigHandle.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // 1. AXIAL SONGBIRD BODY: pelvis -> torso -> neck_0 + notched forked tail_0
   const axialSpecs = [
@@ -395,13 +418,13 @@ export function buildVisual(ctx = {}) {
 
   // 2. HEAD: Chestnut crown, white cheeks, jet-black ear spot, black bib + compact conical upper beak
   const headPlug = loftSocketPlug(SPARROW_SECTIONS, 14, -1, 0.36, 2);
-  part(
+  partEye(
     'head',
     'neck_0',
     [0, 26, 14],
     [evenLo(-9), evenLo(19), evenLo(Math.min(9, headPlug.from))],
     [9, 36, 29],
-    ({ point, loft }) => {
+    ({ point, loft }, setMat) => {
       headPlug.draw(loft, PAL.crownDark);
       // Compact internal throat core tucked strictly behind the beak base
       for (let z = 18; z <= jawHinge[2]; z++) {
@@ -421,11 +444,21 @@ export function buildVisual(ctx = {}) {
       point(0, 25, 27, PAL.beakDark);
       point(0, 26, 26, PAL.beakDark);
 
-      // Bright glossy black songbird eyes with crisp catchlight
+      // Bright glossy black songbird eyes with crisp catchlight (semantic eyelid + cornea)
       for (const s of [-1, 1]) {
-        point(s * 5, 28, 18, PAL.eyeDark);
-        point(s * 5, 29, 18, PAL.eyeDark);
-        point(s * 5, 29, 19, PAL.eyeGlint);
+        for (let x = Math.min(s * 4, s * 5); x <= Math.max(s * 4, s * 5); x++) {
+          for (let y = 27; y <= 30; y++) {
+            for (let z = 17; z <= 20; z++) {
+              const isCore = y >= 28 && y <= 29 && z >= 18 && z <= 19;
+              if (isCore) {
+                const col = (y === 29 && z === 19 && Math.abs(x) === 5) ? PAL.eyeGlint : PAL.eyeDark;
+                setMat(x, y, z, col, 'eye_cornea');
+              } else if (y === 30 || y === 27 || z === 17 || z === 20) {
+                setMat(x, y, z, PAL.crownDark, 'eyelid_skin');
+              }
+            }
+          }
+        }
       }
     }
   );
@@ -732,12 +765,48 @@ export function createInstance() {
     buildRigFn() {
       return buildVisual({
         lodLevel: 0,
-        motionProfile: SPARROW_MOTION_PROFILE,
+        eyeProfile: EYE_PROFILE,
+  motionProfile: SPARROW_MOTION_PROFILE,
+  motionFit: SPARROW_MOTION_FIT,
         availableActions: SPARROW_AVAILABLE_ACTIONS,
       });
     },
   });
 }
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.04, 0.008, 0.024]),
+      max: Object.freeze([-0.024, 0.04, 0.056]),
+    }),
+    center: Object.freeze([-0.032, 0.024, 0.04]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.008,
+    pupilShape: 'Round',
+    irisHex: 0x1a1412,
+    eyelidHex: 0x5a3c28,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.032, 0.008, 0.024]),
+      max: Object.freeze([0.048, 0.04, 0.056]),
+    }),
+    center: Object.freeze([0.04, 0.024, 0.04]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.008,
+    pupilShape: 'Round',
+    irisHex: 0x1a1412,
+    eyelidHex: 0x5a3c28,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
 
 export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
@@ -766,8 +835,11 @@ export const ASSET_ENTRY = Object.freeze({
     }
     return handle;
   },
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 
 export default ASSET_ENTRY;
+
+export const MOTION_FIT = SPARROW_MOTION_FIT;

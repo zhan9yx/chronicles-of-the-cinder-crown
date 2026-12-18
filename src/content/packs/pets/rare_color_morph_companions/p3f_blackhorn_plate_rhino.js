@@ -37,6 +37,46 @@ export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_c9_rare_color_morph_companions';
 export const VOXEL_SIZE = 0.023;
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.16,
+  moodTint: Object.freeze([0.85, 0.47, 0.02]),
+});
+
+
+function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  const origin = pivot.map((v, i) => v - lo[i]);
+  rigHandle.bone(name, parent, pivot, dims, origin, (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 }
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.184, -0.069, 0.23], max: [-0.161, -0.023, 0.299] }, center: [-0.1725, -0.046, 0.2645], facing: [-1, 0, 0], voxelSize: 0.023, pupilShape: 'Round', irisHex: '#d97706', eyelidHex: '#2d3238', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.184, -0.069, 0.23], max: [0.207, -0.023, 0.299] }, center: [0.1955, -0.046, 0.2645], facing: [1, 0, 0], voxelSize: 0.023, pupilShape: 'Round', irisHex: '#d97706', eyelidHex: '#2d3238', nocturnal: false },
+]);
+
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
   idle: 'graze',
@@ -48,6 +88,11 @@ export const motionProfile = Object.freeze({
   curiosity: 0.12,
   tailLag: 0.48,
   crestLag: 0.14,
+  anatomicalPreset: 'ungulate',
+  attackStyle: 'horn_butt',
+  intelligenceTier: 'Low',
+  emergentActions: Object.freeze(['graze', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 // Strictly whitelisted from CreatureActions.actionNames
@@ -75,7 +120,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 // Head pivot sits at [0, 44, 38]; broad muzzle tip sits at [0, 32, 66] -> local [0, -12, 28] vox.
 export const motionFit = Object.freeze({
   version: 1,
-  preset: 'heavy',
+  preset: 'ungulate',
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
@@ -284,16 +329,16 @@ function buildJointLimits() {
     tail_1: jointLimits('tail_1', false, { rx: [-0.36, 0.36], ry: [-0.42, 0.42], rz: [-0.24, 0.24], bend: 0.38 }),
     tail_2: jointLimits('tail_2', false, { rx: [-0.4, 0.4], ry: [-0.48, 0.48], rz: [-0.26, 0.26], bend: 0.42 }),
     leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.48, 0.56], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.44 }),
-    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.18, 0.72], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.48 }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.72], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.48 }),
     hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.12, 0.12], bend: 0.36 }),
     leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.48, 0.56], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.44 }),
-    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.18, 0.72], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.48 }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.72], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.48 }),
     hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.12, 0.12], bend: 0.36 }),
     leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.48, 0.54], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.44 }),
-    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.66, 0.24], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.48 }),
+    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.66, 0], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.48 }),
     hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.12, 0.12], bend: 0.36 }),
     leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.48, 0.54], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.44 }),
-    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.66, 0.24], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.48 }),
+    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.66, 0], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.48 }),
     hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.12, 0.12], bend: 0.36 }),
   };
 }
@@ -421,7 +466,7 @@ function buildRhinoRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 5. HEAD (low-slung heavy armored skull, twin curved obsidian horns, deep-set amber eyes, oralSculpt upper jaw)
-  part('head', 'neck_1', [0, 44, 38], [-12, 26, headPlug.from - 1], [12, 69, 71], (draw) => {
+  sculptHeadWithMat(model, 'head', 'neck_1', [0, 44, 38], [-12, 26, headPlug.from - 1], [12, 69, 71], (draw) => {
     // Transverse cheek/jowl housing rod behind jaw hinge BEFORE loft (OralSculpt zero-leak rule)
     draw.rod([[-6.6, 38.5, 44.0, 4.4], [6.6, 38.5, 44.0, 4.4]], () => PAL.hidePlate);
     headPlug.draw(draw.loft, () => PAL.hideDeep);
@@ -465,11 +510,30 @@ function buildRhinoRig(id = ASSET_ID, ctx = {}) {
         ],
         () => PAL.hideDeep,
       );
-      // Eye socket & amber iris
-      draw.point(s * 9, 42, 49, PAL.eyeIris);
-      draw.point(s * 9, 42, 50, PAL.eyePupil);
-      draw.point(s * 9, 43, 50, PAL.eyeGlint);
-      draw.point(s * 8, 42, 50, PAL.eyeIris);
+      // Option B micro-recessed fierce amber rhino eyes beneath armored brow
+      for (let ey = 41; ey <= 44; ey++) {
+        for (let ez = 48; ez <= 51; ez++) {
+          draw.clear(s * 10, ey, ez);
+          draw.clear(s * 9, ey, ez);
+          draw.point(s * 7, ey, ez, 0x0e1014);
+        }
+      }
+      for (let ez = 48; ez <= 51; ez++) {
+        draw.point(s * 9, 45, ez, PAL.hideDeep);
+        draw.point(s * 8, 45, ez, PAL.hideDeep);
+        draw.point(s * 9, 43, ez, 0x2d3238, 'eyelid_skin');
+        draw.point(s * 9, 44, ez, 0x2d3238, 'eyelid_skin');
+        draw.point(s * 8, 43, ez, 0x2d3238, 'eyelid_skin');
+        draw.point(s * 8, 44, ez, 0x2d3238, 'eyelid_skin');
+      }
+      for (let ey = 41; ey <= 42; ey++) {
+        for (let ez = 48; ez <= 50; ez++) {
+          const isPupil = ey === 42 && ez === 50;
+          const isGlint = ey === 42 && ez === 49;
+          const col = isPupil ? PAL.eyePupil : isGlint ? PAL.eyeGlint : PAL.eyeIris;
+          draw.point(s * 8, ey, ez, col, 'eye_cornea');
+        }
+      }
       // Wide flared nostrils at front muzzle
       draw.point(s * 3, 31, 66, PAL.foldCrease);
       draw.point(s * 4, 31, 65, PAL.foldCrease);
@@ -680,6 +744,8 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'blackhorn_plate_rhino',
   }),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile,
   availableActions,
   motionFit,

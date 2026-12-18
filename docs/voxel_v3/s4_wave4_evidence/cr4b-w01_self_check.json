@@ -1,0 +1,317 @@
+{
+  "schemaVersion": 1,
+  "session": "session4-new-wave4-partA",
+  "baselineSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "wave": "CR4B-W01",
+  "totalCount": 16,
+  "passedCount": 16,
+  "allPassed": true,
+  "actionsGate": null,
+  "motionQualityGate": null,
+  "results": [
+    {
+      "id": "c2_pet_orange_tabby_hearth_cat",
+      "packId": "pack_c2_pets_companions",
+      "wave": "CR4B-W01",
+      "kind": "creature",
+      "path": "src/content/packs/pets/p3f_orange_tabby_hearth_cat.js",
+      "ok": true,
+      "stats": {
+        "bones": 24,
+        "lod0Verts": 34408,
+        "lod1Verts": 10756,
+        "lod0Cornea": 80,
+        "lod1Cornea": 24,
+        "lod0Eyelid": 80,
+        "lod1Eyelid": 8,
+        "preset": "plantigrade"
+      },
+      "issues": []
+    },
+    {
+      "id": "c4_wildlife_brook_fish",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "wave": "CR4B-W01",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_brook_fish.js",
+      "ok": true,
+      "stats": {
+        "bones": 12,
+        "lod0Verts": 23004,
+        "lod1Verts": 7288,
+        "lod0Cornea": 152,
+        "lod1Cornea": 68,
+        "lod0Eyelid": 144,
+        "lod1Eyelid": 56,
+        "preset": "gel"
+      },
+      "issues": []
+    },
+    {
+      "id": "c4_wildlife_deer",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "wave": "CR4B-W01",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_deer.js",
+      "ok": true,
+      "stats": {
+        "bones": 24,
+        "lod0Verts": 38168,
+        "lod1Verts": 12452,
+        "lod0Cornea": 80,
+        "lod1Cornea": 16,
+        "lod0Eyelid": 48,
+        "lod1Eyelid": 36,
+        "preset": "ungulate"
+      },
+      "issues": []
+    },
+    {
+      "id": "c4_wildlife_donkey",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "wave": "CR4B-W01",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_donkey.js",
+      "ok": true,
+      "stats": {
+        "bones": 21,
+        "lod0Verts": 41000,
+        "lod1Verts": 12484,
+        "lod0Cornea": 32,
+        "lod1Cornea": 16,
+        "lod0Eyelid": 152,
+        "lod1Eyelid": 68,
+        "preset": "ungulate"
+      },
+      "issues": []
+    },
+    {
+      "id": "c4_wildlife_frog",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "wave": "CR4B-W01",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_frog.js",
+      "ok": true,
+      "stats": {
+        "bones": 17,
+        "lod0Verts": 26816,
+        "lod1Verts": 8784,
+        "lod0Cornea": 488,
+        "lod1Cornea": 160,
+        "lod0Eyelid": 372,
+        "lod1Eyelid": 48,
+        "preset": "plantigrade"
+      },
+      "issues": []
+    },
+    {
+      "id": "c4_wildlife_goat",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "wave": "CR4B-W01",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_goat.js",
+      "ok": true,
+      "stats": {
+        "bones": 23,
+        "lod0Verts": 37436,
+        "lod1Verts": 12432,
+        "lod0Cornea": 80,
+        "lod1Cornea": 20,
+        "lod0Eyelid": 112,
+        "lod1Eyelid": 36,
+        "preset": "ungulate"
+      },
+      "issues": []
+    },
+    {
+      "id": "c4_wildlife_hare",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "wave": "CR4B-W01",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_hare.js",
+      "ok": true,
+      "stats": {
+        "bones": 21,
+        "lod0Verts": 25152,
+        "lod1Verts": 8076,
+        "lod0Cornea": 104,
+        "lod1Cornea": 56,
+        "lod0Eyelid": 152,
+        "lod1Eyelid": 44,
+        "preset": "canid"
+      },
+      "issues": []
+    },
+    {
+      "id": "c4_wildlife_red_fox",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "wave": "CR4B-W01",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_red_fox.js",
+      "ok": true,
+      "stats": {
+        "bones": 21,
+        "lod0Verts": 28068,
+        "lod1Verts": 9516,
+        "lod0Cornea": 72,
+        "lod1Cornea": 12,
+        "lod0Eyelid": 160,
+        "lod1Eyelid": 72,
+        "preset": "canid"
+      },
+      "issues": []
+    },
+    {
+      "id": "c4_wildlife_sand_crab",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "wave": "CR4B-W01",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_sand_crab.js",
+      "ok": true,
+      "stats": {
+        "bones": 26,
+        "lod0Verts": 35728,
+        "lod1Verts": 11080,
+        "lod0Cornea": 120,
+        "lod1Cornea": 48,
+        "lod0Eyelid": 104,
+        "lod1Eyelid": 36,
+        "preset": "heavy"
+      },
+      "issues": []
+    },
+    {
+      "id": "c4_wildlife_sheep",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "wave": "CR4B-W01",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_sheep.js",
+      "ok": true,
+      "stats": {
+        "bones": 21,
+        "lod0Verts": 45524,
+        "lod1Verts": 12228,
+        "lod0Cornea": 152,
+        "lod1Cornea": 12,
+        "lod0Eyelid": 40,
+        "lod1Eyelid": 24,
+        "preset": "ungulate"
+      },
+      "issues": []
+    },
+    {
+      "id": "c5_pet_courtyard_yellow_hound",
+      "packId": "pack_c2_pets_companions",
+      "wave": "CR4B-W01",
+      "kind": "creature",
+      "path": "src/content/packs/pets/p3f_courtyard_yellow_hound.js",
+      "ok": true,
+      "stats": {
+        "bones": 24,
+        "lod0Verts": 43268,
+        "lod1Verts": 13168,
+        "lod0Cornea": 32,
+        "lod1Cornea": 12,
+        "lod0Eyelid": 40,
+        "lod1Eyelid": 32,
+        "preset": "plantigrade"
+      },
+      "issues": []
+    },
+    {
+      "id": "c6_mnt_antlered_stag_mount",
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "wave": "CR4B-W01",
+      "kind": "creature",
+      "path": "src/content/packs/pets/wow_mounts_caravans_companions/p3f_antlered_stag_mount.js",
+      "ok": true,
+      "stats": {
+        "bones": 22,
+        "lod0Verts": 68068,
+        "lod1Verts": 20436,
+        "lod0Cornea": 64,
+        "lod1Cornea": 24,
+        "lod0Eyelid": 112,
+        "lod1Eyelid": 48,
+        "preset": "ungulate"
+      },
+      "issues": []
+    },
+    {
+      "id": "c6_mnt_ironhorn_battle_ram",
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "wave": "CR4B-W01",
+      "kind": "creature",
+      "path": "src/content/packs/pets/wow_mounts_caravans_companions/p3f_ironhorn_battle_ram.js",
+      "ok": true,
+      "stats": {
+        "bones": 22,
+        "lod0Verts": 72852,
+        "lod1Verts": 21048,
+        "lod0Cornea": 48,
+        "lod1Cornea": 12,
+        "lod0Eyelid": 88,
+        "lod1Eyelid": 40,
+        "preset": "ungulate"
+      },
+      "issues": []
+    },
+    {
+      "id": "c6_mnt_sand_runner_lizard",
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "wave": "CR4B-W01",
+      "kind": "creature",
+      "path": "src/content/packs/pets/wow_mounts_caravans_companions/p3f_sand_runner_lizard.js",
+      "ok": true,
+      "stats": {
+        "bones": 23,
+        "lod0Verts": 55036,
+        "lod1Verts": 17392,
+        "lod0Cornea": 72,
+        "lod1Cornea": 16,
+        "lod0Eyelid": 96,
+        "lod1Eyelid": 48,
+        "preset": "plantigrade"
+      },
+      "issues": []
+    },
+    {
+      "id": "c6_mnt_verdant_gel_familiar",
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "wave": "CR4B-W01",
+      "kind": "creature",
+      "path": "src/content/packs/pets/wow_mounts_caravans_companions/p3f_verdant_gel_familiar.js",
+      "ok": true,
+      "stats": {
+        "bones": 9,
+        "lod0Verts": 34840,
+        "lod1Verts": 10080,
+        "lod0Cornea": 344,
+        "lod1Cornea": 124,
+        "lod0Eyelid": 120,
+        "lod1Eyelid": 76,
+        "preset": "gel"
+      },
+      "issues": []
+    },
+    {
+      "id": "c8_rnch_gentle_fleece_alpaca",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "wave": "CR4B-W01",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_gentle_fleece_alpaca.js",
+      "ok": true,
+      "stats": {
+        "bones": 23,
+        "lod0Verts": 57272,
+        "lod1Verts": 17828,
+        "lod0Cornea": 72,
+        "lod1Cornea": 16,
+        "lod0Eyelid": 96,
+        "lod1Eyelid": 32,
+        "preset": "ungulate"
+      },
+      "issues": []
+    }
+  ]
+}

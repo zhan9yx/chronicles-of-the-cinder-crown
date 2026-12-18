@@ -55,7 +55,56 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.38,
+  nightGlow: 0.15,
+  moodTint: 'amber_raptor',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.085, 0.068, 0.153]),
+      max: Object.freeze([-0.017, 0.136, 0.221]),
+    }),
+    center: Object.freeze([-0.051, 0.102, 0.187]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.017,
+    pupilShape: 'Round',
+    irisHex: 0xebb02a,
+    eyelidHex: 0x4a3428,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.034, 0.068, 0.153]),
+      max: Object.freeze([0.102, 0.136, 0.221]),
+    }),
+    center: Object.freeze([0.068, 0.102, 0.187]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.017,
+    pupilShape: 'Round',
+    irisHex: 0xebb02a,
+    eyelidHex: 0x4a3428,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  attackStyle: 'raptor_talon_dive',
+  intelligenceTier: 'Medium',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['preen', 'doze', 'flee_panic']),
+  wingBind: 'folded',
   archetype: 'avian_winged',
   idle: 'perch',
   strideHz: 1.60,
@@ -194,12 +243,12 @@ function makeLimits() {
     ear_L: jointLimits('ear_L', false, { rx: [-0.30, 0.30], ry: [-0.34, 0.34], rz: [-0.36, 0.36] }),
     ear_R: jointLimits('ear_R', false, { rx: [-0.30, 0.30], ry: [-0.34, 0.34], rz: [-0.36, 0.36] }),
     // Strict rz <= 0.18 on all folded -Z wing joints
-    wing_L_upper: jointLimits('wing_L_upper', false, { rx: [-0.52, 0.44], ry: [-0.34, 0.34], rz: [-0.18, 0.18] }),
-    wing_L_lower: jointLimits('wing_L_lower', false, { rx: [-0.48, 0.36], ry: [-0.28, 0.28], rz: [-0.18, 0.18] }),
-    wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.32, 0.28], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
-    wing_R_upper: jointLimits('wing_R_upper', false, { rx: [-0.52, 0.44], ry: [-0.34, 0.34], rz: [-0.18, 0.18] }),
-    wing_R_lower: jointLimits('wing_R_lower', false, { rx: [-0.48, 0.36], ry: [-0.28, 0.28], rz: [-0.18, 0.18] }),
-    wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.32, 0.28], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
+    wing_L_upper: jointLimits('wing_L_upper', false, { rx: [-0.65, 0.65], ry: [-0.55, 0.55], rz: [-0.65, 0.65] }),
+    wing_L_lower: jointLimits('wing_L_lower', false, { rx: [-0.60, 0.60], ry: [-0.50, 0.50], rz: [-0.60, 0.60] }),
+    wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.55, 0.55], ry: [-0.45, 0.45], rz: [-0.55, 0.55] }),
+    wing_R_upper: jointLimits('wing_R_upper', false, { rx: [-0.65, 0.65], ry: [-0.55, 0.55], rz: [-0.65, 0.65] }),
+    wing_R_lower: jointLimits('wing_R_lower', false, { rx: [-0.60, 0.60], ry: [-0.50, 0.50], rz: [-0.60, 0.60] }),
+    wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.55, 0.55], ry: [-0.45, 0.45], rz: [-0.55, 0.55] }),
     leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.90, 0.80], ry: [-0.26, 0.26], rz: [-0.20, 0.20] }),
     leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.22, 1.02], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
     leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.90, 0.80], ry: [-0.26, 0.26], rz: [-0.20, 0.20] }),
@@ -211,7 +260,7 @@ function makeMotionFit() {
   const vs = VOXEL_SIZE;
   return {
     version: 1,
-    preset: 'humanoid',
+    preset: 'avian',
     contacts: [
       { id: 'L', chain: ['leg_L_upper', 'leg_L_lower'], at: [0, -20 * vs, 5 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
       { id: 'R', chain: ['leg_R_upper', 'leg_R_lower'], at: [0, -20 * vs, 5 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
@@ -303,6 +352,7 @@ function buildHarpyRig(id, ctx = {}) {
       limits,
       motionFit,
       motionProfile: MOTION_PROFILE,
+  eyeSockets: EYE_SOCKETS,
       availableActions: AVAILABLE_ACTIONS,
       solve: applyHarpyMotion,
     },
@@ -727,6 +777,7 @@ export const ASSET_ENTRY = Object.freeze({
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   eyeProfile: Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.38, nightGlow: 0.15, moodTint: 'amber_raptor' }),
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier: 'Medium',
   emergentPrimitives: Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']),
   creatureMeta: Object.freeze({

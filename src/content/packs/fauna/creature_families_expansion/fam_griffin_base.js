@@ -65,7 +65,56 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.35,
+  nightGlow: 0.22,
+  moodTint: 'amber_raptor',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.08, 0.04, 0.06]),
+      max: Object.freeze([-0.04, 0.12, 0.14]),
+    }),
+    center: Object.freeze([-0.06, 0.08, 0.1]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.02,
+    pupilShape: 'Round',
+    irisHex: 0xe8a420,
+    eyelidHex: 0x4a3828,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.06, 0.04, 0.06]),
+      max: Object.freeze([0.1, 0.12, 0.14]),
+    }),
+    center: Object.freeze([0.08, 0.08, 0.1]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.02,
+    pupilShape: 'Round',
+    irisHex: 0xe8a420,
+    eyelidHex: 0x4a3828,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'canid',
+  bendSign: -1,
+  attackStyle: 'raptor_talon_dive',
+  intelligenceTier: 'Medium',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['preen', 'doze', 'sleep', 'flee_panic']),
+  wingBind: 'folded',
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 1.56,
@@ -220,12 +269,12 @@ const ORAL_META = Object.freeze({
 const GRIFFIN_JOINT_LIMITS = Object.freeze({
   pelvis: jointLimits('pelvis', true, { rx: [-0.20, 0.22], ry: [-0.24, 0.24], rz: [-0.16, 0.16] }),
   torso: jointLimits('torso', false, { rx: [-0.22, 0.24], ry: [-0.26, 0.26], rz: [-0.16, 0.16] }),
-  wing_L_shoulder: jointLimits('wing', false, { rx: [-0.20, 0.22], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
-  wing_L_mid: jointLimits('wing', false, { rx: [-0.18, 0.20], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  wing_L_tip: jointLimits('wing', false, { rx: [-0.18, 0.20], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  wing_R_shoulder: jointLimits('wing', false, { rx: [-0.20, 0.22], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
-  wing_R_mid: jointLimits('wing', false, { rx: [-0.18, 0.20], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  wing_R_tip: jointLimits('wing', false, { rx: [-0.18, 0.20], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  wing_L_shoulder: jointLimits('wing', false, { rx: [-0.65, 0.65], ry: [-0.55, 0.55], rz: [-0.65, 0.65] }),
+  wing_L_mid: jointLimits('wing', false, { rx: [-0.60, 0.60], ry: [-0.50, 0.50], rz: [-0.60, 0.60] }),
+  wing_L_tip: jointLimits('wing', false, { rx: [-0.55, 0.55], ry: [-0.45, 0.45], rz: [-0.55, 0.55] }),
+  wing_R_shoulder: jointLimits('wing', false, { rx: [-0.65, 0.65], ry: [-0.55, 0.55], rz: [-0.65, 0.65] }),
+  wing_R_mid: jointLimits('wing', false, { rx: [-0.60, 0.60], ry: [-0.50, 0.50], rz: [-0.60, 0.60] }),
+  wing_R_tip: jointLimits('wing', false, { rx: [-0.55, 0.55], ry: [-0.45, 0.45], rz: [-0.55, 0.55] }),
   neck_0: jointLimits('neck', false, { rx: [-0.36, 0.42], ry: [-0.46, 0.46], rz: [-0.22, 0.22] }),
   head: jointLimits('head', false, { rx: [-0.34, 0.38], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
   tail_0: jointLimits('tail', false, { rx: [-0.28, 0.34], ry: [-0.42, 0.42], rz: [-0.20, 0.20] }),
@@ -318,6 +367,7 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
     oral: ORAL_META,
     limits: GRIFFIN_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
+  eyeSockets: EYE_SOCKETS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
@@ -480,14 +530,22 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
       );
     }
 
-    // Fierce golden-amber raptor eyes under pronounced feathered brow ridge (L = -X, R = +X)
+    // Option B recessed raptor eyes: dark backing inward, 1-voxel feathered brow overhang,
+    // 2x2x2 layered eye_cornea (for LOD1 survival), and hard-edge eyelid_skin rim (L = -X, R = +X)
     for (const s of [-1, 1]) {
       const ex = s * 4;
-      fillBox(draw, ex - (s > 0 ? 1 : 0), 57, 26, ex + (s < 0 ? 1 : 0), 57, 29, wingMid, 'eyelid_skin');
-      draw.point(ex, 54, 27, wingMid(ex, 54, 27), 'eyelid_skin');
-      draw.point(ex, 54, 28, wingMid(ex, 54, 28), 'eyelid_skin');
+      const exIn = s * 3;
+      const exBack = s * 2;
+      // Solid dark orbital backing inward
+      fillBox(draw, exBack, 55, 27, exBack, 56, 28, 0x1e1814);
+      // 1-voxel brow ridge overhang above socket
+      fillBox(draw, Math.min(exIn, ex), 57, 26, Math.max(exIn, ex), 57, 29, wingMid, 'eyelid_skin');
+      // Lower & rear eyelid orbital rim
+      fillBox(draw, Math.min(exIn, ex), 54, 27, Math.max(exIn, ex), 54, 28, wingMid, 'eyelid_skin');
       draw.point(ex, 55, 26, wingMid(ex, 55, 26), 'eyelid_skin');
-      draw.point(ex, 55, 27, PAL.eyeAmber, 'eye_cornea');
+      draw.point(ex, 56, 26, wingMid(ex, 56, 26), 'eyelid_skin');
+      // Layered eye_cornea (2x2x2 for LOD1 preservation)
+      fillBox(draw, Math.min(exIn, ex), 55, 27, Math.max(exIn, ex), 56, 28, PAL.eyeAmber, 'eye_cornea');
       draw.point(ex, 55, 28, PAL.eyePupil, 'eye_cornea');
       draw.point(ex, 56, 27, PAL.eyeGlint, 'eye_cornea');
     }
@@ -812,6 +870,7 @@ export const ASSET_ENTRY = Object.freeze({
     nightGlow: 0.2,
     moodTint: 'raptor_gold',
   }),
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier: 'Low',
   emergentPrimitives: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
   creatureMeta: Object.freeze({

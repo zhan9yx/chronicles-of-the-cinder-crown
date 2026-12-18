@@ -58,6 +58,42 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.3, nightGlow: 0.15, moodTint: 'natural_amber' });
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.088, -0.044, 0.088]),
+      max: Object.freeze([-0.044, 0.044, 0.176]),
+    }),
+    center: Object.freeze([-0.066, 0, 0.132]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.022,
+    pupilShape: 'Round',
+    irisHex: 0xe89a2c,
+    eyelidHex: 0x6b7684,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.066, -0.044, 0.088]),
+      max: Object.freeze([0.11, 0.044, 0.176]),
+    }),
+    center: Object.freeze([0.088, 0, 0.132]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.022,
+    pupilShape: 'Round',
+    irisHex: 0xe89a2c,
+    eyelidHex: 0x6b7684,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'guard',
@@ -75,9 +111,19 @@ export const MOTION_PROFILE = Object.freeze({
   strike: 0.18,
   recovery: 0.44,
   availableActions: AVAILABLE_ACTIONS,
+  intelligenceTier: 'Low',
+  attackStyle: 'nimble_stab',
+  emergentActions: Object.freeze(['paw_lick_groom', 'dust_bathe', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'heavy',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
 });
 
 const PANGOLIN_JOINT_LIMITS = Object.freeze({
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-1.1, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-1.1, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 1.25], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 1.25], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
   torso: jointLimits('torso', false, { rx: [-0.26, 0.34], ry: [-0.22, 0.22], rz: [-0.14, 0.14] }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.36, 0.44], ry: [-0.42, 0.42], rz: [-0.2, 0.2], bend: 0.42 }),
   head: jointLimits('head', false, { rx: [-0.38, 0.46], ry: [-0.48, 0.48], rz: [-0.22, 0.22], bend: 0.44 }),
@@ -328,6 +374,20 @@ export function buildIronscalePangolinRig(assetId = ASSET_ID, ctx = {}) {
   });
 
   const part = sculptor(kernel);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    kernel.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // 1. Pelvis (heavy armored hindquarters)
   part('pelvis', 'root', [0, 18, -10], [-14, 7, -22], [14, 34, -2], (draw) => {
@@ -368,7 +428,7 @@ export function buildIronscalePangolinRig(assetId = ASSET_ID, ctx = {}) {
   });
 
   // 4. Head (armored brow shield, small rounded ears, amber eyes, tapered narrow snout)
-  part('head', 'neck_0', [0, 14, 18], [-8, 7, plugHeadNeck.from], [8, 22, 35], (draw) => {
+  partEye('head', 'neck_0', [0, 14, 18], [-8, 7, plugHeadNeck.from], [8, 22, 35], (draw, setMat) => {
     plugHeadNeck.draw(draw.loft, evalColor(PAL.ironScale, 0, 14, 17));
     draw.loft(head, 15, 34, (x, y, z, ny, nx, depth) => {
       if (Math.abs(x) >= 3 && (z - 23) ** 2 + (y - 14) ** 2 <= 1.8) return null;
@@ -389,9 +449,20 @@ export function buildIronscalePangolinRig(assetId = ASSET_ID, ctx = {}) {
     for (const s of [-1, 1]) {
       // Protective brow ridge & deep-set amber eyes
       fillCapsule(draw, [s * 3.4, 15.6, 25.0], [s * 4.4, 16.0, 21.0], 1.0, 1.0, PAL.ironRim, 8);
-      fillEllipsoid(draw, s * 3.8, 13.8, 23.2, 0.9, 1.0, 1.1, PAL.eyeAmber);
-      draw.point(s * 4, 14, 23, PAL.eyePupil);
-      draw.point(s * 4, 14, 24, PAL.eyeGlint);
+      for (let x = Math.min(s * 3, s * 4); x <= Math.max(s * 3, s * 4); x++) {
+        for (let y = 12; y <= 15; y++) {
+          for (let z = 22; z <= 25; z++) {
+            const isCore = y >= 13 && y <= 14 && z >= 23 && z <= 24;
+            if (isCore) {
+              const col = (Math.abs(x) === 4 && y === 14 && z === 24) ? PAL.eyeGlint
+                : (Math.abs(x) === 4 && y === 14 && z === 23 ? PAL.eyePupil : PAL.eyeAmber);
+              setMat(x, y, z, col, 'eye_cornea');
+            } else if (y === 15 || y === 12 || z === 22 || z === 25) {
+              setMat(x, y, z, PAL.ironRim, 'eyelid_skin');
+            }
+          }
+        }
+      }
       // Small thickened pangolin ear ridge
       fillEllipsoid(draw, s * 5.2, 15.2, 18.8, 1.1, 1.4, 1.2, PAL.ironDark);
     }
@@ -400,7 +471,8 @@ export function buildIronscalePangolinRig(assetId = ASSET_ID, ctx = {}) {
   // 5. Jaw (articulated lower narrow snout via oralSculpt)
   part('jaw', 'head', hinge, [-4, 7, 22], [4, 13, 34], (draw) => {
     draw.loft(head, 23, 33, mouth.lower);
-    mouth.condyle(draw);
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    draw.rod([[-0.515, 11, 24, 1.25], [0.515, 11, 24, 1.25]], mouth.meta.gum);
   });
 
   // 6. Broad Flat Heavy-Plated 4-Segment Tail (tail_0..tail_3)
@@ -644,6 +716,8 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'ironscale_pangolin',
   }),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,

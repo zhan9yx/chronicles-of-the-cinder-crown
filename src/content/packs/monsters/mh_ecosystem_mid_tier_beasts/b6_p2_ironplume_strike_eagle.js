@@ -17,7 +17,7 @@
  *   flight feathers.
  * - Heavy iron-scaled raptor legs (`leg_{L,R}_upper -> lower -> talon_{L,R}`) with splayed
  *   steel-black talons strictly flush at `y = 0` on both LOD0 and LOD1, wired to `JointConstraints`
- *   (`jointLimits`) and `motionFit` (`preset: 'humanoid'`, L/R contacts + `muzzle` anchor).
+ *   (`jointLimits`) and `motionFit` (`preset: 'avian'`, L/R contacts + `muzzle` anchor).
  */
 
 import {
@@ -45,9 +45,9 @@ const cAt = (c, x, y, z) => (typeof c === 'function' ? c(x, y, z) : c);
 
 function wrapPart(rawPart) {
   return (name, parent, pivot, lo, hi, draw) =>
-    rawPart(name, parent, pivot, lo, hi, ({ point, loft, rod }) => {
-      const safePoint = (x, y, z, col) => {
-        if (col != null) point(x, y, z, cAt(col, x, y, z));
+    rawPart(name, parent, pivot, lo, hi, ({ point, loft, rod, clear }) => {
+      const safePoint = (x, y, z, col, mat = 1) => {
+        if (col != null) point(x, y, z, cAt(col, x, y, z), mat);
       };
       const safeRod = (nodes, col) =>
         rod(nodes, (x, y, z) => {
@@ -62,7 +62,7 @@ function wrapPart(rawPart) {
           const res = typeof shade === 'function' ? shade(x, y, z, v, u, depth) : shade;
           return res == null ? null : cAt(res, x, y, z);
         });
-      draw({ point: safePoint, loft: safeLoft, rod: safeRod });
+      draw({ point: safePoint, loft: safeLoft, rod: safeRod, clear });
     });
 }
 
@@ -104,7 +104,57 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Avian Contact Fit & Action Contracts
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.168, 0.024, 0.096]),
+      max: Object.freeze([-0.12, 0.12, 0.24]),
+    }),
+    center: Object.freeze([-0.144, 0.072, 0.156]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.024,
+    pupilShape: 'Round',
+    irisHex: 0xffa018,
+    eyelidHex: 0x363d48,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.144, 0.024, 0.096]),
+      max: Object.freeze([0.192, 0.12, 0.24]),
+    }),
+    center: Object.freeze([0.168, 0.072, 0.156]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.024,
+    pupilShape: 'Round',
+    irisHex: 0xffa018,
+    eyelidHex: 0x363d48,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+
 export const IRONPLUME_MOTION_PROFILE = Object.freeze({
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Low',
+  attackStyle: 'raptor_talon_dive',
+  emergentActions: Object.freeze(['preen', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'spread',
+  eyeProfile: EYE_PROFILE,
   archetype: 'avian_winged',
   idle: 'guard',
   strideHz: 1.38,
@@ -182,7 +232,7 @@ const FIT_FRAME = Object.freeze({
 
 export const IRONPLUME_MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -332,7 +382,38 @@ export function buildVisual(ctx = {}) {
     },
   });
 
-  const part = wrapPart(sculptor(rigHandle));
+
+function sculptorWithHeadMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, draw) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      draw({ point, rod, loft, clear });
+    });
+  };
+}
+
+  const part = wrapPart(sculptorWithHeadMat(rigHandle));
 
   // --------------------------------------------------------------------------
   // 1. AXIAL BODY: Pelvis, Broad Armored Torso, 2-Segment Neck & Fanned Iron-Blade Tail
@@ -410,7 +491,7 @@ export function buildVisual(ctx = {}) {
     [0, 57, 18],
     [evenLo(-11), evenLo(47), evenLo(Math.min(12, headPlug.from))],
     [11, 69, 41],
-    ({ point, loft, rod }) => {
+    ({ point, loft, rod, clear}) => {
       headPlug.draw(loft, PAL.ironDeep);
       // Recessed internal throat seal strictly inside the raptor skull profile (no protruding collar)
       for (let z = 18; z <= jawHinge[2]; z++) {
@@ -453,17 +534,34 @@ export function buildVisual(ctx = {}) {
         point(0, ry, z, z >= 34 ? PAL.beakTip : PAL.beakBright);
       }
 
-      // Blazing fiery-amber raptor eyes under fierce steel-and-bronze brow ridge
+      // Option B recessed eye socket cavity + solid dark backing + 1-vox brow overhang
+      for (const _es of [-1, 1]) {
+        for (let _ey = 59; _ey <= 60; _ey++) {
+          for (let _ez = 23; _ez <= 25; _ez++) {
+            for (let _ex = 6; _ex <= 7; _ex++) clear(_es * _ex, _ey, _ez);
+            point(_es * 5, _ey, _ez, 0x111014);
+          }
+          point(_es * 6, _ey, 22, 0x111014);
+        }
+        for (let _ex = 6; _ex <= 7; _ex++) {
+          for (let _ez = 23; _ez <= 25; _ez++) {
+            point(_es * _ex, 61, _ez, 0x363d48, 'eyelid_skin');
+          }
+        }
+      }
+      // Blazing fiery-amber raptor eyes ('eye_cornea') under fierce steel-and-bronze brow ridge ('eyelid_skin')
       for (const s of [-1, 1]) {
-        point(s * 6, 59, 23, PAL.eyeAmber);
-        point(s * 6, 59, 24, PAL.eyeAmber);
-        point(s * 6, 59, 25, PAL.eyePupil);
-        point(s * 6, 60, 24, PAL.eyeGlint);
-        point(s * 6, 60, 25, PAL.eyeAmber);
-        point(s * 7, 59, 24, PAL.eyeAmber);
         for (let bz = 22; bz <= 27; bz++) {
-          point(s * 6, 61, bz, PAL.ironDeep);
-          point(s * 7, 61, bz, PAL.bronzeTrim);
+          point(s * 6, 61, bz, PAL.ironDeep, 'eyelid_skin');
+          point(s * 7, 61, bz, PAL.bronzeTrim, 'eyelid_skin');
+          point(s * 6, 58, bz, PAL.ironDeep, 'eyelid_skin');
+        }
+        for (let dx = 6; dx <= 7; dx++) {
+          point(s * dx, 59, 23, PAL.eyeAmber, 'eye_cornea');
+          point(s * dx, 59, 24, PAL.eyeAmber, 'eye_cornea');
+          point(s * dx, 59, 25, dx === 6 ? PAL.eyePupil : PAL.eyeAmber, 'eye_cornea');
+          point(s * dx, 60, 24, dx === 6 ? PAL.eyeGlint : PAL.eyeAmber, 'eye_cornea');
+          point(s * dx, 60, 25, PAL.eyeAmber, 'eye_cornea');
         }
       }
     }
@@ -733,7 +831,14 @@ export function buildVisual(ctx = {}) {
  * 5. Asset Registry Entry & Polymorphic Archetype Exports
  * ========================================================================== */
 
+export const MOTION_PROFILE = IRONPLUME_MOTION_PROFILE;
+export const MOTION_FIT = IRONPLUME_MOTION_FIT;
+
 export const ASSET_ENTRY = Object.freeze({
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   id: ASSET_ID,
   packId: PACK_ID,
   name: '铁羽扑击雕',

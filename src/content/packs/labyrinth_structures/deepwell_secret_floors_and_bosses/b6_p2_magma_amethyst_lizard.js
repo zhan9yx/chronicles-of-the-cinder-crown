@@ -71,7 +71,63 @@ const ORAL_TONGUE = 0xff6229;
  * 2. Colossal Geothermal Drake-Lizard Motion Profile, Heavy Fit & Actions
  * ========================================================================== */
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.56,
+  moodTint: Object.freeze([0.99, 0.72, 0.14]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.196, 0, 0.224], max: [-0.14, 0.056, 0.336] }, center: [-0.168, 0.028, 0.28], facing: [-1, 0, 0], voxelSize: 0.028, pupilShape: 'VerticalSlit', irisHex: '#f59e0b', eyelidHex: '#3b1f2b', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.168, 0, 0.224], max: [0.224, 0.056, 0.336] }, center: [0.196, 0.028, 0.28], facing: [1, 0, 0], voxelSize: 0.028, pupilShape: 'VerticalSlit', irisHex: '#f59e0b', eyelidHex: '#3b1f2b', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'heavy',
+  intelligenceTier: 'Medium',
+  attackStyle: 'tail_whip',
+  emergentActions: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   idle: 'prowl',
   strideHz: 1.24,
@@ -402,7 +458,7 @@ export function build(ctx = {}) {
   });
 
   // 4. Broad Armored Drake-Lizard Head, Amethyst Brow Horns & Molten Eyes (`head`, z = 33..51)
-  add('head', 'neck', [0, 25, 33], [-14, 17, 29], [14, 39, 53], ({ point, loft }) => {
+  sculptMatBone(builder, 'head', 'neck', [0, 25, 33], [-14, 17, 29], [14, 39, 53], ({ point, clear, loft }) => {
     loft(BODY_PROFILE, 33, 51, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, SCALE_DARK);
@@ -413,14 +469,30 @@ export function build(ctx = {}) {
     for (const sx of [-1, 1]) {
       // Swept amethyst crown horns curving back from brow
       addAmethystSpire(point, sx * 6, 29, 38, sx * 11, 37, 30, 2.0);
-      // Glowing molten-gold reptile eyes under heavy basalt brow ridge
-      for (let dz = 41; dz <= 44; dz += 1) {
-        point(sx * 7, 28, dz, SCALE_DARK(sx * 7, 28, dz));
+      // Option B micro-recessed molten-gold reptile eyes under heavy basalt brow ridge
+      for (let ey = 25; ey <= 28; ey += 1) {
+        for (let dz = 41; dz <= 44; dz += 1) {
+          clear(sx * 7, ey, dz);
+          clear(sx * 6, ey, dz);
+        }
       }
-      point(sx * 7, 26, 42, EYE_MOLTEN);
-      point(sx * 7, 27, 42, EYE_MOLTEN);
-      point(sx * 7, 26, 43, EYE_MOLTEN);
-      point(sx * 7, 27, 43, EYE_PUPIL);
+      for (let ey = 25; ey <= 26; ey += 1) {
+        for (let dz = 41; dz <= 44; dz += 1) {
+          point(sx * 5, ey, dz, 0x0f172a);
+          const isPupil = dz === 43;
+          const isGlint = ey === 26 && dz === 42;
+          const col = isGlint ? 0xffffff : isPupil ? EYE_PUPIL : EYE_MOLTEN;
+          point(sx * 6, ey, dz, col, 'eye_cornea');
+          point(sx * 7, ey, dz, col, 'eye_cornea');
+        }
+      }
+      for (let dz = 41; dz <= 44; dz += 1) {
+        point(sx * 6, 27, dz, 0x3b1f2b, 'eyelid_skin');
+        point(sx * 7, 27, dz, 0x3b1f2b, 'eyelid_skin');
+        point(sx * 6, 28, dz, 0x3b1f2b, 'eyelid_skin');
+        point(sx * 7, 28, dz, 0x3b1f2b, 'eyelid_skin');
+        point(sx * 7, 29, dz, SCALE_DARK(sx * 7, 29, dz));
+      }
 
       // Heavy conical lithovore upper fangs
       point(sx * 4, 22, 48, FANG_HEAT);
@@ -432,7 +504,6 @@ export function build(ctx = {}) {
 
   // 5. Articulated Heavy Lower Reptile Jaw (`jaw`)
   add('jaw', 'head', [0, 23, 39], [-7, 17, 38], [7, 25, 51], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
     loft(BODY_PROFILE, 39, 50, mouth.lower);
     mouth.dentition({ point }, false);
     for (const sx of [-1, 1]) {
@@ -641,6 +712,8 @@ export const ASSET_ENTRY = Object.freeze({
   creatureMeta: CREATURE_META,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   createInstance,
   buildVisual,

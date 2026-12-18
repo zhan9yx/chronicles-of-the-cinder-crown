@@ -499,17 +499,7 @@ export function buildHm01WaterDropForgeHammer(options = {}) {
   );
 
   // Live runtime procedural water surface inside the recessed quench trough
-  const waterFeatures = Object.freeze([
-    Object.freeze({
-      kind: 'surface',
-      position: localPos(107, Q_WATER_VY, 70),
-      size: Object.freeze([r3(17 * VOXEL_SIZE), r3(19 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r4(-Math.PI / 2), 0, 0]),
-      tint: 0x265463,
-      amplitude: 0.008,
-      phase: 0,
-    }),
-  ]);
+  
 
   const kineticParts = Object.freeze([]);
 
@@ -519,7 +509,6 @@ export function buildHm01WaterDropForgeHammer(options = {}) {
     facadePlan,
     interiorMeta,
     facilities,
-    waterFeatures,
     kineticParts,
     kineticMetadata,
     groundOffsetY: 0,
@@ -528,3 +517,35 @@ export function buildHm01WaterDropForgeHammer(options = {}) {
 
 export const build = buildHm01WaterDropForgeHammer;
 export default buildHm01WaterDropForgeHammer;
+
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "forge_stone_quench_trough_cavity",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 32,
+    spillRimY: 0.5,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "forge_stone_quench_trough_cavity_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.5,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);

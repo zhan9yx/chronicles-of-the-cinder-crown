@@ -53,7 +53,63 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: false,
+  nightGlow: 0.14,
+  moodTint: Object.freeze([0.92, 0.68, 0.18]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.084, 0.014, 0.07], max: [-0.042, 0.042, 0.112] }, center: [-0.063, 0.028, 0.091], facing: [-1, 0, 0], voxelSize: 0.014, pupilShape: 'HorizontalRect', irisHex: '#d97706', eyelidHex: '#3f3a36', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.056, 0.014, 0.07], max: [0.098, 0.042, 0.112] }, center: [0.077, 0.028, 0.091], facing: [1, 0, 0], voxelSize: 0.014, pupilShape: 'HorizontalRect', irisHex: '#d97706', eyelidHex: '#3f3a36', nocturnal: false },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'ungulate',
+  intelligenceTier: 'Low',
+  attackStyle: 'horn_butt',
+  emergentActions: Object.freeze(['doze', 'sleep', 'graze', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   strideHz: 1.72,
   sway: 0.052,
@@ -288,7 +344,7 @@ export function buildVisual(ctx = {}) {
   });
 
   // 4. HEAD: Dark charcoal-brown ovine face, tufted wool crown, amber eyes & dark muzzle
-  part('head', 'neck_0', [0, 40, 21], [-9, 33, 18], [9, 51, 37], ({ point, loft }) => {
+  sculptMatBone(rigHandle, 'head', 'neck_0', [0, 40, 21], [-9, 33, 18], [9, 51, 37], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeFace(x, y, z, 0));
     loft(SHEEP_PROFILE, 21, 35, (x, y, z, v, u, depth) => {
       if (z >= 27) {
@@ -306,13 +362,33 @@ export function buildVisual(ctx = {}) {
     addWoolPuff(point, -2.5, 46.2, 26, 2.8, 2.4, 2.6);
     addWoolPuff(point, 2.5, 46.2, 26, 2.8, 2.4, 2.6);
 
-    // Warm golden-amber eyes with dark horizontal pupils & specular glints
+    // Option B micro-recessed warm golden-amber sheep eyes with horizontal pupils
     for (const s of [-1, 1]) {
-      fillBox(point, s * 5 - 1, 41, 26, s * 5 + 1, 43, 28, (x, y, z) => {
-        if (y === 43 && z === 28 && x === s * 5) return PAL.eyeGlint;
-        if (y === 42 && z === 27) return PAL.eyePupil;
-        return PAL.eyeAmber;
-      });
+      for (let ey = 41; ey <= 44; ey++) {
+        for (let ez = 26; ez <= 29; ez++) {
+          clear(s * 6, ey, ez);
+          clear(s * 5, ey, ez);
+          clear(s * 4, ey, ez);
+        }
+      }
+      for (let ey = 41; ey <= 42; ey++) {
+        for (let ez = 26; ez <= 28; ez++) {
+          point(s * 3, ey, ez, 0x0f172a);
+          const isPupil = ey === 42 && (ez === 26 || ez === 27);
+          const isGlint = ey === 42 && ez === 28;
+          const col = isGlint ? PAL.eyeGlint : isPupil ? PAL.eyePupil : PAL.eyeAmber;
+          point(s * 4, ey, ez, col, 'eye_cornea');
+          point(s * 5, ey, ez, col, 'eye_cornea');
+          point(s * 6, ey, ez, col, 'eye_cornea');
+        }
+      }
+      for (let ez = 26; ez <= 28; ez++) {
+        point(s * 4, 43, ez, 0x3f3a36, 'eyelid_skin');
+        point(s * 5, 43, ez, 0x3f3a36, 'eyelid_skin');
+        point(s * 6, 43, ez, 0x3f3a36, 'eyelid_skin');
+        point(s * 4, 44, ez, 0x3f3a36, 'eyelid_skin');
+        point(s * 5, 44, ez, 0x3f3a36, 'eyelid_skin');
+      }
     }
   });
 
@@ -466,6 +542,8 @@ export const ASSET_ENTRY = Object.freeze({
   tags: Object.freeze(['fauna', 'ranch_livestock', 'fleece_sheep', 'ungulate']),
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   buildVisual,
   createInstance,

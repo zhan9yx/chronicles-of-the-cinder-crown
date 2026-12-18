@@ -110,7 +110,55 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: 0.78,
+  nightGlow: 0.55,
+  moodTint: 'plague_green',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.14, 0.02, 0.16]),
+      max: Object.freeze([-0.1, 0.1, 0.26]),
+    }),
+    center: Object.freeze([-0.12, 0.06, 0.21]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.02,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0x7ce62e,
+    eyelidHex: 0x2d2824,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.12, 0.02, 0.16]),
+      max: Object.freeze([0.16, 0.1, 0.26]),
+    }),
+    center: Object.freeze([0.14, 0.06, 0.21]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.02,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0x7ce62e,
+    eyelidHex: 0x2d2824,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'plantigrade',
+  bendSign: 1,
+  attackStyle: 'canid_lunge_bite',
+  intelligenceTier: 'Low',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'forage_scavenge', 'flee_panic']),
   archetype: 'quadruped',
   idle: 'prowl',
   strideHz: 1.56,
@@ -290,16 +338,16 @@ function buildJointLimits() {
     tail_1: jointLimits('tail_1', false, { rx: [-0.26, 0.26], ry: [-0.38, 0.38], rz: [-0.18, 0.18], bend: 0.34 }),
     tail_2: jointLimits('tail_2', false, { rx: [-0.3, 0.3], ry: [-0.42, 0.42], rz: [-0.18, 0.18], bend: 0.38 }),
     leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.56, 0.56], ry: [-0.16, 0.16], rz: [-0.14, 0.14], bend: 0.44 }),
-    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.6, 0.22], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.42 }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.6, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.42 }),
     foot_FL: jointLimits('foot_FL', false, { rx: [-0.34, 0.34], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.3 }),
     leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.56, 0.56], ry: [-0.16, 0.16], rz: [-0.14, 0.14], bend: 0.44 }),
-    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.6, 0.22], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.42 }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.6, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.42 }),
     foot_FR: jointLimits('foot_FR', false, { rx: [-0.34, 0.34], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.3 }),
     leg_RL_upper: jointLimits('leg_RL_upper', false, { rx: [-0.54, 0.58], ry: [-0.16, 0.16], rz: [-0.14, 0.14], bend: 0.46 }),
-    leg_RL_lower: jointLimits('leg_RL_lower', false, { rx: [-0.22, 0.62], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.44 }),
+    leg_RL_lower: jointLimits('leg_RL_lower', false, { rx: [0, 0.62], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.44 }),
     foot_RL: jointLimits('foot_RL', false, { rx: [-0.34, 0.34], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.3 }),
     leg_RR_upper: jointLimits('leg_RR_upper', false, { rx: [-0.54, 0.58], ry: [-0.16, 0.16], rz: [-0.14, 0.14], bend: 0.46 }),
-    leg_RR_lower: jointLimits('leg_RR_lower', false, { rx: [-0.22, 0.62], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.44 }),
+    leg_RR_lower: jointLimits('leg_RR_lower', false, { rx: [0, 0.62], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.44 }),
     foot_RR: jointLimits('foot_RR', false, { rx: [-0.34, 0.34], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.3 }),
   };
 }
@@ -321,6 +369,7 @@ function buildGiantRatEliteRig(id = ASSET_ID, ctx = {}) {
     limits: buildJointLimits(),
     motionFit,
     motionProfile: MOTION_PROFILE,
+  eyeSockets: EYE_SOCKETS,
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
   });
@@ -865,6 +914,7 @@ export const ASSET_ENTRY = Object.freeze({
   motionFit,
   availableActions: AVAILABLE_ACTIONS,
   eyeProfile: Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.78, nightGlow: 0.38, moodTint: 'crimson_bead' }),
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier: 'Low',
   emergentPrimitives: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
   creatureMeta: Object.freeze({

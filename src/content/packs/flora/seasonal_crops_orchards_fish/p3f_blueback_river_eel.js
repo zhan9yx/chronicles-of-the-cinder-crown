@@ -40,15 +40,60 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: 0.25,
+  moodTint: Object.freeze([0.98, 0.80, 0.08]),
+});
+
+
+function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  const origin = pivot.map((v, i) => v - lo[i]);
+  rigHandle.bone(name, parent, pivot, dims, origin, (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 }
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.0222, 0.0178, 0.0728], max: [-0.0172, 0.0278, 0.0878] }, center: [-0.0197, 0.0228, 0.0803], facing: [-1, 0, 0], voxelSize: 0.0046, pupilShape: 'Round', irisHex: '#facc15', eyelidHex: '#1e293b', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.0278, 0.0178, 0.0728], max: [0.0328, 0.0278, 0.0878] }, center: [0.0303, 0.0228, 0.0803], facing: [1, 0, 0], voxelSize: 0.0046, pupilShape: 'Round', irisHex: '#facc15', eyelidHex: '#1e293b', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
   idle: 'coil',
   tailLag: 0.96,
-  strideHz: 2.35,
+  strideHz: 1.92,
   sway: 0.22,
   bob: 0.015,
   jawOpen: 0.42,
   availableActions: AVAILABLE_ACTIONS,
+  anatomicalPreset: 'gel',
+  attackStyle: 'tail_whip',
+  intelligenceTier: 'Instinct',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 const EEL_JOINT_LIMITS = Object.freeze({
@@ -240,7 +285,9 @@ function buildEelRig(id = ASSET_ID, ctx = {}) {
     oral: mouth.meta,
     limits: EEL_JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    motionProfile: MOTION_PROFILE,
+    eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  motionProfile: MOTION_PROFILE,
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
   });
@@ -253,7 +300,7 @@ function buildEelRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 2. HEAD (slightly pointed flattened head, glossy amber eyes, tubular nostrils, oralSculpt upper jaw)
-  part('head', 'spine_0', [0, 7, 42], [-8, 0, plugHead.from - 1], [8, 17, 75], (draw) => {
+  sculptHeadWithMat(kernel, 'head', 'spine_0', [0, 7, 42], [-8, 0, plugHead.from - 1], [8, 17, 75], (draw) => {
     // Operculum cheek housing behind jaw hinge to enclose condyle completely at full gape
     for (const s of [-1, 1]) {
       draw.rod(
@@ -267,13 +314,31 @@ function buildEelRig(id = ASSET_ID, ctx = {}) {
     plugHead.draw(draw.loft, () => PAL.backMain);
     draw.loft(profile, 42, 72, mouth.upper);
 
-    // Glossy amber eyes set forward above the mouth line
+    // Option B micro-recessed glossy amber eyes set forward above the mouth line
     for (const s of [-1, 1]) {
-      draw.point(s * 5, 10, 57, PAL.eyeWarm);
-      draw.point(s * 5, 10, 58, PAL.eyeAmber);
-      draw.point(s * 6, 10, 58, PAL.eyeAmber);
-      draw.point(s * 6, 11, 58, PAL.eyePupil);
-      draw.point(s * 6, 11, 59, PAL.eyeGlint);
+      for (let ey = 10; ey <= 13; ey++) {
+        for (let ez = 56; ez <= 59; ez++) {
+          draw.clear(s * 7, ey, ez);
+          draw.clear(s * 6, ey, ez);
+          draw.point(s * 4, ey, ez, 0x101620);
+        }
+      }
+      for (let ez = 56; ez <= 59; ez++) {
+        draw.point(s * 6, 14, ez, PAL.backDeep);
+        draw.point(s * 5, 14, ez, PAL.backDeep);
+        draw.point(s * 6, 12, ez, PAL.backMain, 'eyelid_skin');
+        draw.point(s * 6, 13, ez, PAL.backMain, 'eyelid_skin');
+        draw.point(s * 5, 12, ez, PAL.backMain, 'eyelid_skin');
+        draw.point(s * 5, 13, ez, PAL.backMain, 'eyelid_skin');
+      }
+      for (let ey = 10; ey <= 11; ey++) {
+        for (let ez = 56; ez <= 58; ez++) {
+          const isPupil = ey === 11 && ez === 58;
+          const isGlint = ey === 11 && ez === 57;
+          const col = isPupil ? PAL.eyePupil : isGlint ? PAL.eyeGlint : PAL.eyeAmber;
+          draw.point(s * 5, ey, ez, col, 'eye_cornea');
+        }
+      }
       // Small tubular anterior nostrils near the tapered snout tip
       draw.point(s * 2, 7, 71, PAL.nostrilTip);
       // Fine upper jaw needle teeth along lip margin

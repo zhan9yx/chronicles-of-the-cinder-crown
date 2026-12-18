@@ -93,67 +93,7 @@ export const interiorMeta = Object.freeze({
 });
 
 // Turn 14 3D waterLayout v2 — bold waveM (0.028–0.032m) and dual 3D cascades
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'upper_ledge_trickle_channel',
-      outlineXZ: Object.freeze([
-        Object.freeze([-0.105, -0.255]),
-        Object.freeze([0.045, -0.2625]),
-        Object.freeze([0.1125, -0.18]),
-        Object.freeze([0.12, -0.045]),
-        Object.freeze([0.105, 0.015]),
-        Object.freeze([-0.06, 0.015]),
-        Object.freeze([-0.1125, -0.075]),
-        Object.freeze([-0.12, -0.1875]),
-      ]),
-      bottomY: r4(UPPER_FLOOR_VY * VOXEL_SIZE),
-      levelY: r4(UPPER_WATER_VY * VOXEL_SIZE),
-      rimY: r4(UPPER_RIM_VY * VOXEL_SIZE),
-      waveM: 0.028,
-    }),
-    Object.freeze({
-      id: 'lower_brook_catch_basin',
-      outlineXZ: Object.freeze([
-        Object.freeze([-0.21, 0.0525]),
-        Object.freeze([-0.03, 0.0375]),
-        Object.freeze([0.165, 0.045]),
-        Object.freeze([0.2325, 0.1125]),
-        Object.freeze([0.225, 0.21]),
-        Object.freeze([0.135, 0.27]),
-        Object.freeze([-0.0225, 0.2775]),
-        Object.freeze([-0.165, 0.255]),
-        Object.freeze([-0.24, 0.1875]),
-        Object.freeze([-0.24, 0.1125]),
-      ]),
-      bottomY: r4(FLOOR_VY * VOXEL_SIZE),
-      levelY: r4(WATER_VY * VOXEL_SIZE),
-      rimY: r4(RIM_VY * VOXEL_SIZE),
-      waveM: 0.032,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'alpine_main_cascade',
-      kind: 'cascade',
-      source: Object.freeze([0.015, 0.342, 0.01]),
-      receiver: 'lower_brook_catch_basin',
-      landingXZ: Object.freeze([0.015, 0.078]),
-      widthM: 0.21,
-      spanXZ: Object.freeze([1, 0]),
-    }),
-    Object.freeze({
-      id: 'alpine_side_trickle',
-      kind: 'cascade',
-      source: Object.freeze([0.165, 0.2625, 0.022]),
-      receiver: 'lower_brook_catch_basin',
-      landingXZ: Object.freeze([0.172, 0.09]),
-      widthM: 0.09,
-      spanXZ: Object.freeze([0.96, 0.28]),
-    }),
-  ]),
-});
+
 
 export const kineticParts = Object.freeze([]);
 
@@ -175,7 +115,6 @@ export const spec = Object.freeze({
   totalHeightM: r4(68 * VOXEL_SIZE),
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
   waterBasin: LOWER_CATCH_BASIN,
-  waterLayout,
   tags: Object.freeze(['alpine', 'highland', 'cascade_rock', 'water_feature', 'icicle']),
 });
 
@@ -314,7 +253,114 @@ function measureOccupiedBounds(g) {
   return { minVX, minVY, minVZ, maxVX, maxVY, maxVZ };
 }
 
-export function build(idOrCtx = {}, maybeCtx) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "upper_ledge_trickle_channel",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 25,
+    spillRimY: 0.375,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "upper_ledge_trickle_channel_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.375,
+          z: -0.1237,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+      Object.freeze({
+        id: "upper_ledge_trickle_channel_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 0,
+          y: 0.525,
+          z: -0.1125,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: "lower_brook_catch_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 25,
+    spillRimY: 0.165,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "lower_brook_catch_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: -0.0037,
+          y: 0.165,
+          z: 0.1575,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+      Object.freeze({
+        id: "lower_brook_catch_basin_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: -0.0037,
+          y: 0.315,
+          z: 0.1875,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "upper_ledge_trickle_channel_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 0,
+      y: 0.625,
+      z: -0.1237,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   const ctx = (typeof idOrCtx === 'string' ? maybeCtx : idOrCtx) || {};
   const isLod1 = (ctx.lodLevel ?? ctx.lod ?? 0) >= 1;
   const finishCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
@@ -581,7 +627,6 @@ export function build(idOrCtx = {}, maybeCtx) {
     spec,
     facadePlan,
     interiorMeta,
-    waterLayout,
     kineticParts,
     groundOffsetY: 0,
   });
@@ -591,8 +636,19 @@ export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
-  waterLayout,
   kineticParts,
   spec,
   build,
 });
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

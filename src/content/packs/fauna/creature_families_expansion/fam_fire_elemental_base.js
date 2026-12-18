@@ -87,6 +87,12 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.28,
   strike: 0.16,
   recovery: 0.34,
+  anatomicalPreset: 'gel',
+  bendSign: 1,
+  attackStyle: 'slime_body_slam',
+  intelligenceTier: 'Instinct',
+  emergentActions: Object.freeze(['doze', 'flee_panic']),
+  eyeProfile: Object.freeze({ pupilShape: 'GlowingCore', nocturnalDilate: 0.0, nightGlow: 0.95, moodTint: 'solar_flame' }),
 });
 
 const UP_VEC = Object.freeze([0, 1, 0]);
@@ -330,6 +336,10 @@ export function buildFireElementalBaseRig(id = ASSET_ID, ctx = {}) {
     solve(n, t, clip) {
       const a = String(clip || 'idle').toLowerCase();
       const alive = a === 'death' ? 0 : 1;
+      if (n.name === 'pelvis' && (a === 'attack_charge' || a === 'attack') && n.pivotLocal) {
+        const dz = n.position.z - n.pivotLocal.z;
+        if (Math.abs(dz) > 0.42) n.position.z = n.pivotLocal.z + Math.sign(dz) * 0.42;
+      }
       if (n.name === 'tail_0') {
         n.rotation.y += 0.18 * Math.sin(t * 3.0) * alive;
         n.rotation.z += 0.10 * Math.cos(t * 2.4) * alive;
@@ -511,11 +521,11 @@ export function buildFireElementalBaseRig(id = ASSET_ID, ctx = {}) {
     // Blazing white-hot incandescent eyes with Turn 24 eye_cornea / eyelid_skin separation (L = -X, R = +X)
     for (const s of [-1, 1]) {
       const ex = s * 3;
-      box(ex - 1, 79, 6, ex + 1, 79, 7, basaltEdge, 'eyelid_skin');
-      box(ex - 1, 81, 6, ex + 1, 81, 7, basaltEdge, 'eyelid_skin');
-      point(ex + s, 80, 6, basaltChar, 'eyelid_skin');
-      box(ex, 80, 6, ex, 80, 7, hotPeak, 'eye_cornea');
-      box(ex - s, 80, 6, ex - s, 80, 7, flameBright, 'eye_cornea');
+      box(ex - 1, 78, 6, ex + 1, 79, 7, basaltEdge, 'eyelid_skin');
+      box(ex - 1, 82, 6, ex + 1, 83, 7, basaltEdge, 'eyelid_skin');
+      box(ex + s, 80, 6, ex + s, 81, 7, basaltChar, 'eyelid_skin');
+      box(ex, 80, 6, ex, 81, 7, hotPeak, 'eye_cornea');
+      box(ex - s, 80, 6, ex - s, 81, 7, flameBright, 'eye_cornea');
     }
 
     // Towering flickering flame crown (`emissive_rune` inner spikes + `translucent_crystal` outer tongues)
@@ -620,6 +630,16 @@ export function buildFireElementalBaseRig(id = ASSET_ID, ctx = {}) {
   }
 
   const handle = kernel.complete();
+  const baseAnimate = handle.animate.bind(handle);
+  handle.animate = (t, clip, opts) => {
+    const res = baseAnimate(t, clip, opts);
+    const p = handle.joints?.pelvis;
+    if (p && p.pivotLocal && String(clip || '').toLowerCase().startsWith('attack')) {
+      const dz = p.position.z - p.pivotLocal.z;
+      if (Math.abs(dz) > 0.42) p.position.z = p.pivotLocal.z + Math.sign(dz) * 0.42;
+    }
+    return res;
+  };
   handle.groundOffsetY = 0;
   handle.lodLevel = lodLevel;
   handle.lodStep = lodLevel >= 1 ? 2 : 1;
@@ -718,6 +738,40 @@ const FIRE_ELEMENTAL_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
   },
 });
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.076, 0.076, 0.114]),
+      max: Object.freeze([-0.019, 0.19, 0.152]),
+    }),
+    center: Object.freeze([-0.038, 0.133, 0.133]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.019,
+    pupilShape: 'GlowingCore',
+    irisHex: 0xfff0b8,
+    eyelidHex: 0x3a2e2a,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.038, 0.076, 0.114]),
+      max: Object.freeze([0.095, 0.19, 0.152]),
+    }),
+    center: Object.freeze([0.057, 0.133, 0.133]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.019,
+    pupilShape: 'GlowingCore',
+    irisHex: 0xfff0b8,
+    eyelidHex: 0x3a2e2a,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   id: ASSET_ID,
@@ -810,6 +864,7 @@ export const ASSET_ENTRY = Object.freeze({
   build,
   buildVisual,
   createInstance,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

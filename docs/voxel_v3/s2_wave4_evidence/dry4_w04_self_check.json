@@ -1,0 +1,268 @@
+{
+  "wave": "DRY4-W04",
+  "totalCount": 16,
+  "passCount": 16,
+  "failCount": 0,
+  "items": [
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/wt_03_stepped_stone_well.js",
+      "landmarkId": null,
+      "status": "superseded",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": "superseded",
+      "roomKitReason": "",
+      "fluidContainerCount": 0,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/p4s2_coastal_harbor_port.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/p4s2_concentric_royal_capital.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 2,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/p4s2_crossroad_market_town.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "strip_three_math"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/p4s2_deepwater_timber_jetty.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 2,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/p4s2_octagonal_coastal_lighthouse.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "strip_three_math"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/p4s2_pastoral_hamlet.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/p4s2_roadside_wayfarer_pavilion.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/p4s2_stepped_plaza_fountain_obelisk.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 2,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/p4s2_three_arch_stone_bridge.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 3,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/p4s2_twin_tower_barbican_gatehouse.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "strip_three_math"
+      ],
+      "roomKitStatus": "partial",
+      "roomKitReason": "Measured partial interior chamber within open civic or infrastructure structure",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3a_field_diversion_sluice.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": null,
+      "roomKitReason": "",
+      "fluidContainerCount": 3,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_caravan_campfire_laager.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "strip_three_math"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_culvert_stone_causeway.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "strip_three_math"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_masonry_elevated_aqueduct.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W04",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_stream_timber_waterwheel.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "strip_three_math"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    }
+  ]
+}

@@ -22,8 +22,54 @@ import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 const ASSET_ID = 'cfam_cat_mouser_domestic';
 const VOXEL_SIZE_M = 0.008;
 
-const MOTION_PROFILE = Object.freeze({
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.04, 0.016, 0.136]),
+      max: Object.freeze([-0.016, 0.064, 0.152]),
+    }),
+    center: Object.freeze([-0.028, 0.036, 0.144]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.008,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0x62b846,
+    eyelidHex: 0x2c2420,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.024, 0.016, 0.136]),
+      max: Object.freeze([0.048, 0.064, 0.152]),
+    }),
+    center: Object.freeze([0.036, 0.036, 0.144]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.008,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0x62b846,
+    eyelidHex: 0x2c2420,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'digitigrade',
+  bendSign: -1,
+  attackStyle: 'feline_pounce_rake',
+  intelligenceTier: 'Low',
+  eyeProfile: Object.freeze({
+    pupilShape: 'VerticalSlit',
+    nocturnalDilate: true,
+    nightGlow: 0.48,
+    moodTint: Object.freeze([0.46, 0.86, 0.34]),
+  }),
+  eyeSockets: EYE_SOCKETS,
+  emergentActions: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
   idle: 'preen',
   strideHz: 2.26,
   sway: 0.094,
@@ -366,6 +412,7 @@ function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
   model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
     const [a, b, c] = lo;
     const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
     const rod = (nodes, color, matKey = 1) => g.sculptTaperedSpine(
       nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
       { color, matKey, stepsPerSeg: 44 }
@@ -382,7 +429,7 @@ function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
         }
       }
     }
-    draw({ point, rod, loft });
+    draw({ point, rod, loft, clear });
   });
 }
 
@@ -536,7 +583,7 @@ export function buildDomesticCatVisual(ctx = {}) {
     [0, Math.round(CAT_SECTIONS(18)[0]), 18],
     [-15, 24, Math.min(11, headPlug.from)],
     [15, 46, 42],
-    ({ loft, rod, point }) => {
+    ({ loft, rod, point, clear }) => {
       headPlug.draw(loft, coreFur);
       rod([[0, 32, 18, 6.8], [0, 29, 13, 6.0]], coreFur);
       // Lateral cheek bolsters kept strictly forward of z = 18 neck socket while enveloping jaw condyle
@@ -562,19 +609,34 @@ export function buildDomesticCatVisual(ctx = {}) {
         point(s * 5, 34, 37, furCream(s * 5, 34, 37));
         point(s * 6, 33, 35, furCream(s * 6, 33, 35));
 
-        // Large forward-facing luminous feline eyes with dark vertical slit pupil & catchlight
+        // Option B recessed forward-facing feline eye socket: clear outer recess, dark backing, 2x3x2 cornea, 2-vox brow overhang & lower shutter
         for (const dy of [-1, 0, 1]) {
-          point(s * 4, 36 + dy, 36, eyeSlitDark, 'eye_cornea');
-          point(s * 3, 36 + dy, 36, eyeColor, 'eye_cornea');
-          point(s * 5, 36 + dy, 35, eyeColor, 'eye_cornea');
+          for (const dx of [3, 4, 5]) {
+            clear(s * dx, 36 + dy, 36);
+          }
+        }
+        for (let dy = 34; dy <= 38; dy += 1) {
+          for (const dx of [3, 4, 5]) {
+            point(s * dx, dy, 34, 0x141012);
+          }
+        }
+        for (const dy of [-1, 0, 1]) {
+          for (const z of [35, 36]) {
+            point(s * 4, 36 + dy, z, eyeSlitDark, 'eye_cornea');
+            point(s * 3, 36 + dy, z, eyeColor, 'eye_cornea');
+            point(s * 5, 36 + dy, z, eyeColor, 'eye_cornea');
+          }
         }
         point(s * 4, 37, 36, eyeCatchlight, 'eye_cornea');
-        point(s * 5, 37, 35, eyeColor, 'eye_cornea');
         const lidRim = isTufted ? furSlate : furCalicoDark;
-        point(s * 4, 38, 35, lidRim(s * 4, 38, 35), 'eyelid_skin');
-        point(s * 3, 38, 35, lidRim(s * 3, 38, 35), 'eyelid_skin');
-        point(s * 5, 38, 34, lidRim(s * 5, 38, 34), 'eyelid_skin');
-        point(s * 4, 35, 36, furCream(s * 4, 35, 36), 'eyelid_skin');
+        for (const dx of [3, 4, 5]) {
+          for (const by of [38, 39]) {
+            point(s * dx, by, 35, lidRim(s * dx, by, 35), 'eyelid_skin');
+            point(s * dx, by, 36, lidRim(s * dx, by, 36), 'eyelid_skin');
+          }
+          point(s * dx, 34, 35, furCream(s * dx, 34, 35), 'eyelid_skin');
+          point(s * dx, 34, 36, furCream(s * dx, 34, 36), 'eyelid_skin');
+        }
 
         // Ear root cushion on upper cranium
         rod([[s * 6, 41, 25, 2.8], [s * 7, 40, 25, 2.5]], isTufted ? furSlate : furCalicoDark);
@@ -609,7 +671,8 @@ export function buildDomesticCatVisual(ctx = {}) {
     [-10, 24, 18],
     [10, 36, 41],
     ({ loft, rod, point }) => {
-      mouth.condyle({ rod });
+      // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+      rod([[-2.961, 31, 22, 3], [2.961, 31, 22, 3]], mouth.meta.gum);
       const mandible = (z) => {
         const [cy, w, h] = CAT_SECTIONS(z);
         return [cy - 1.8, w * 0.94, h + 1.6];
@@ -877,6 +940,7 @@ export const ASSET_ENTRY = Object.freeze({
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier: INTELLIGENCE_TIER,
   emergentActions: EMERGENT_ACTIONS,
   creatureMeta: Object.freeze({

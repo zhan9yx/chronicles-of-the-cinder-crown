@@ -12,7 +12,7 @@
  *   `oralSculpt` oral cavity and articulated lower beak `jaw` (`oral: mouth.meta`),
  *   plus 3-segment fanned tail plumage (`tail_0..2`).
  * - Bipedal raptor legs (`leg_{L,R}_upper` -> `_lower` -> `foot_{L,R}`) with
- *   calibrated `motionFit: { preset: 'humanoid', contacts: ['L', 'R'] }` grounded
+ *   calibrated `motionFit: { preset: 'avian', contacts: ['L', 'R'] }` grounded
  *   cleanly at `y = 0` on both LOD0 and LOD1.
  */
 
@@ -31,7 +31,56 @@ export const ITEM_ID = 'c2_mon_crimson_miasma_carrion_roc';
 export const PACK_ID = 'pack_c2_monsters_isekai_ecology';
 export const VOXEL_SIZE_M = 0.022;
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.176, 0.022, 0.198]),
+      max: Object.freeze([-0.132, 0.132, 0.33]),
+    }),
+    center: Object.freeze([-0.154, 0.066, 0.264]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.022,
+    pupilShape: 'Round',
+    irisHex: 0xf5a623,
+    eyelidHex: 0x4a3533,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.154, 0.022, 0.198]),
+      max: Object.freeze([0.198, 0.132, 0.33]),
+    }),
+    center: Object.freeze([0.176, 0.066, 0.264]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.022,
+    pupilShape: 'Round',
+    irisHex: 0xf5a623,
+    eyelidHex: 0x4a3533,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const motionProfile = Object.freeze({
+  intelligenceTier: 'Low',
+  attackStyle: 'raptor_talon_dive',
+  emergentActions: Object.freeze(['preen', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'spread',
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   archetype: 'avian_winged',
   idle: 'perch',
   strideHz: 1.24,
@@ -78,7 +127,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 // Foot pivots sit at y = 7 voxels (0.154m); flat raptor talon soles sit at global y = 0.
 export const motionFit = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -330,7 +379,38 @@ export function buildVisual(ctx = {}) {
     motionFit,
     availableActions,
   });
-  const part = sculptor(model);
+
+function sculptorWithEyeMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, draw) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      draw({ point, clear, rod, loft });
+    });
+  };
+}
+
+  const part = sculptorWithEyeMat(model);
 
   // 1. Continuous Raptor Spine (pelvis, keeled torso, dual-segment hunched neck, 3-segment fan tail)
   const spineChain = [
@@ -423,16 +503,26 @@ export function buildVisual(ctx = {}) {
     // Fierce overhanging brow ridge and piercing amber raptor eyes
     for (const s of [-1, 1]) {
       rod([[s * 7.0, 89.5, 74.0, 1.8], [s * 8.6, 89.0, 68.0, 1.5]], PALETTE.skinWrinkle);
-      point(s * 8, 87, 73, PALETTE.eyeAmber);
-      point(s * 8, 87, 74, PALETTE.eyeAmber);
-      point(s * 8, 86, 73, PALETTE.eyePupil);
-      point(s * 8, 88, 73, PALETTE.skinWrinkle);
+      for (let bz = 71; bz <= 76; bz++) {
+        for (let dx = 7; dx <= 8; dx++) {
+          point(s * dx, 88, bz, PALETTE.skinWrinkle, 'eyelid_skin');
+          point(s * dx, 89, bz, PALETTE.skinWrinkle, 'eyelid_skin');
+          point(s * dx, 85, bz, PALETTE.skinWrinkle, 'eyelid_skin');
+        }
+      }
+      for (let dx = 7; dx <= 8; dx++) {
+        point(s * dx, 87, 73, PALETTE.eyeAmber, 'eye_cornea');
+        point(s * dx, 87, 74, PALETTE.eyeAmber, 'eye_cornea');
+        point(s * dx, 86, 73, dx === 8 ? PALETTE.eyePupil : PALETTE.eyeAmber, 'eye_cornea');
+        point(s * dx, 86, 74, PALETTE.eyeAmber, 'eye_cornea');
+      }
     }
   });
 
   // 3. Articulated Lower Beak (`jaw`) with Oral Cavity, Tongue, and Condyle Plug
   part('jaw', 'head', hinge, [-10, 71, 64], [10, 85, 94], ({ loft, rod }) => {
-    mouth.condyle({ rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    rod([[-2.887, 81, 69, 3], [2.887, 81, 69, 3]], mouth.meta.gum);
     const mandible = (z) => {
       const [cy, w, h] = rocProfile(z);
       return [cy - 1.5, w * 0.92, h + 1.5];
@@ -535,6 +625,10 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     animateStates: availableActions,
   }),
+  motionProfile,
+  motionFit,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   createInstance,
   buildVisual,
   build,

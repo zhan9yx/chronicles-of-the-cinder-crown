@@ -27,7 +27,55 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.102, -0.017, 0.102]),
+      max: Object.freeze([-0.051, 0.051, 0.17]),
+    }),
+    center: Object.freeze([-0.0765, 0.017, 0.153]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.017,
+    pupilShape: 'Round',
+    irisHex: 0x38e8f5,
+    eyelidHex: 0x3a4c5e,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.068, -0.017, 0.102]),
+      max: Object.freeze([0.119, 0.051, 0.17]),
+    }),
+    center: Object.freeze([0.0935, 0.017, 0.153]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.017,
+    pupilShape: 'Round',
+    irisHex: 0x38e8f5,
+    eyelidHex: 0x3a4c5e,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: 'Low',
+  attackStyle: 'club_overhead',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
   archetype: 'biped',
   idle: 'guard',
   handAction: 'spear',
@@ -224,7 +272,38 @@ function buildMyconidGuardRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(kernel);
+
+function sculptorWithEyeMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, draw) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      draw({ point, clear, rod, loft });
+    });
+  };
+}
+
+  const part = sculptorWithEyeMat(kernel);
 
   // 1. PELVIS (lower stalk base + fibrous root-frill skirt)
   part('pelvis', 'root', [0, 31, -4], [-15, 22, -15], [15, 40, 6], (draw) => {
@@ -296,12 +375,31 @@ function buildMyconidGuardRig(id = ASSET_ID, ctx = {}) {
     draw.loft(head, 5, 23, mouth.upper);
     mouth.dentition(draw, true);
 
-    // Glowing cyan eye-nodes beneath the cap eaves
+    // Option B in-place eye socket: clear old pocket & carve 1-voxel dark backing
+    for (const _es of [-1, 1]) {
+      for (let _ox = 0; _ox <= 1; _ox++) {
+        for (let _oy = 0; _oy <= 1; _oy++) {
+          for (let _oz = 0; _oz <= 1; _oz++) {
+            if (typeof draw.clear === 'function') draw.clear(_es * (5 + _ox), 66 + _oy, 17 + _oz);
+          }
+        }
+      }
+      for (let _oy = 0; _oy <= 1; _oy++) {
+        for (let _oz = -1; _oz <= 1; _oz++) {
+          draw.point(_es * (5 - 1), 66 + _oy, 17 + _oz, 0x0e0f12, 1);
+        }
+      }
+    }
+    // Glowing cyan eye-nodes ('eye_cornea') & orbital rim ('eyelid_skin') beneath the cap eaves
     for (const side of [-1, 1]) {
-      fillBox(draw, side * 5 - 1, 65, 15, side * 5 + 1, 67, 18, (x, y, z) => {
-        if (z >= 17 && y === 66 && Math.abs(x - side * 5) <= 1) return PAL.eyeGlow;
-        return PAL.eyeRim;
-      });
+      for (let z = 15; z <= 18; z++) {
+        for (let y = 65; y <= 68; y++) {
+          for (let x = side * 5 - 1; x <= side * 5 + 1; x++) {
+            const isEye = z >= 17 && y >= 66 && y <= 67 && Math.abs(x - side * 5) <= 1;
+            draw.point(x, y, z, isEye ? PAL.eyeGlow : PAL.eyeRim, isEye ? 'eye_cornea' : 'eyelid_skin');
+          }
+        }
+      }
     }
 
     // Broad domed bioluminescent mushroom cap (y = 69..92) with sculpted under-cap radial gills
@@ -361,7 +459,8 @@ function buildMyconidGuardRig(id = ASSET_ID, ctx = {}) {
   part('jaw', 'head', [0, 61, 10], [-9, 55, 8], [9, 64, 24], (draw) => {
     draw.loft(head, 9, 22, mouth.lower);
     mouth.dentition(draw, false);
-    mouth.condyle(draw);
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    draw.rod([[-1.455, 61, 10, 1.5], [1.455, 61, 10, 1.5]], mouth.meta.gum);
   });
 
   // 6. RIGHT SPEAR ARM CHAIN: arm_R_upper -> arm_R_lower -> weapon_R (Independent Crystal Spear)
@@ -654,6 +753,8 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   polymorphicInstance: MONSTER_ARCHETYPE_INSTANCE,
   buildVisual,
   createInstance,

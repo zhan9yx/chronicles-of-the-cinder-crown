@@ -123,6 +123,12 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.44,
   strike: 0.19,
   recovery: 0.48,
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  attackStyle: 'club_overhead',
+  intelligenceTier: 'High',
+  emergentActions: Object.freeze(['doze', 'groom']),
+  eyeProfile: Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.3, nightGlow: 0.25, moodTint: 'emerald_dew' }),
 });
 
 const UP_VEC = Object.freeze([0, 1, 0]);
@@ -305,10 +311,10 @@ function buildJointLimits() {
     arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-0.66, 0.66], ry: [-0.32, 0.32], rz: [-0.28, 0.28], bend: 0.5 }),
     arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-0.7, 0.24], ry: [-0.18, 0.18], rz: [-0.16, 0.16], bend: 0.48 }),
     leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.56, 0.6], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.46 }),
-    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.18, 0.7], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.46 }),
+    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.7], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.46 }),
     foot_L: jointLimits('foot_L', false, { rx: [-0.38, 0.38], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.34 }),
     leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.56, 0.6], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.46 }),
-    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.18, 0.7], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.46 }),
+    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 0.7], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.46 }),
     foot_R: jointLimits('foot_R', false, { rx: [-0.38, 0.38], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.34 }),
   };
 }
@@ -818,6 +824,40 @@ const DRYAD_ELITE_ARCHETYPE = new ArticulatedCreatureSculptBase({
   },
 });
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.08, 0.12, 0.14]),
+      max: Object.freeze([-0.02, 0.18, 0.18]),
+    }),
+    center: Object.freeze([-0.04, 0.15, 0.16]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.02,
+    pupilShape: 'Round',
+    irisHex: 0x4ad68c,
+    eyelidHex: 0x4a6642,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.04, 0.12, 0.14]),
+      max: Object.freeze([0.1, 0.18, 0.18]),
+    }),
+    center: Object.freeze([0.06, 0.15, 0.16]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.02,
+    pupilShape: 'Round',
+    irisHex: 0x4ad68c,
+    eyelidHex: 0x4a6642,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   id: ASSET_ID,
@@ -874,6 +914,7 @@ export const ASSET_ENTRY = Object.freeze({
   buildVisual,
   build,
   createInstance,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

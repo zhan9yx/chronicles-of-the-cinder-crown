@@ -39,6 +39,40 @@ export const eyeProfile = Object.freeze({
   nightGlow: 0.10,
   moodTint: Object.freeze([0.87, 0.71, 0.24]),
 });
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.03, -0.005, 0.05]),
+      max: Object.freeze([-0.015, 0.02, 0.065]),
+    }),
+    center: Object.freeze([-0.0225, 0.0075, 0.0575]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.005,
+    pupilShape: 'Round',
+    irisHex: 0xdcb43e,
+    eyelidHex: 0x4b5c58,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.02, -0.005, 0.05]),
+      max: Object.freeze([0.035, 0.02, 0.065]),
+    }),
+    center: Object.freeze([0.0275, 0.0075, 0.0575]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.005,
+    pupilShape: 'Round',
+    irisHex: 0xdcb43e,
+    eyelidHex: 0x4b5c58,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 
 export const intelligenceTier = 'Instinct';
 
@@ -54,9 +88,19 @@ export const MOTION_PROFILE = Object.freeze({
   tailLag: 0.9,
   strideHz: 2.4,
   sway: 0.16,
-  bob: 0.018,
   jawOpen: 0.42,
   availableActions: AVAILABLE_ACTIONS,
+  anatomicalPreset: 'gel',
+  bendSign: 1,
+  attackStyle: 'tail_whip',
+  intelligenceTier: 'Low',
+  bob: 0.004,
+  windup: 0.22,
+  strike: 0.12,
+  recovery: 0.28,
+  eyeProfile,
+  eyeSockets: EYE_SOCKETS,
+  emergentActions,
 });
 
 const FISH_JOINT_LIMITS = Object.freeze({
@@ -200,10 +244,50 @@ function resolveLook(ctx = {}) {
   return { rank, form };
 }
 
+
+/* Option B in-place recessed eye socket sculptor (LOD0 + LOD1 resilient) */
+function carveOptionBEyeSocket(draw, cfg) {
+  const { s, ex, ey, ez, irisHex, pupilHex, glintHex, eyelidHex } = cfg;
+  const backHex = 0x161214;
+  const xOuter = s * ex;
+  const xInner = s * Math.max(1, ex - 1);
+  const xBack = s * Math.max(0, ex - 2);
+  // 1. Clear outer eye recess 1 voxel inward
+  if (typeof draw.clear === 'function') {
+    for (let dy = 0; dy <= 1; dy += 1) {
+      for (let dz = -1; dz <= 1; dz += 1) {
+        draw.clear(xOuter, ey + dy, ez + dz);
+      }
+    }
+  }
+  // 2. Solid dark socket backing behind cornea
+  for (let dy = -1; dy <= 2; dy += 1) {
+    for (let dz = -1; dz <= 1; dz += 1) {
+      draw.point(xBack, ey + dy, ez + dz, backHex);
+    }
+  }
+  // 3. Layered eye_cornea (ID 30) 2x2x3 block for crisp LOD0 & LOD1 survival
+  for (let dy = 0; dy <= 1; dy += 1) {
+    for (let dz = -1; dz <= 1; dz += 1) {
+      const col = (dy === 1 && dz === 1) ? glintHex : (dy === 0 && dz === 0) ? pupilHex : irisHex;
+      draw.point(xInner, ey + dy, ez + dz, col, 'eye_cornea');
+      draw.point(xOuter, ey + dy, ez + dz, col, 'eye_cornea');
+    }
+  }
+  // 4. Sculpted brow overhang + lower shutter rim (eyelid_skin ID 31, 2x2+ for LOD1 survival)
+  for (let dz = -1; dz <= 1; dz += 1) {
+    draw.point(xOuter, ey + 2, ez + dz, eyelidHex, 'eyelid_skin');
+    draw.point(xInner, ey + 2, ez + dz, eyelidHex, 'eyelid_skin');
+    draw.point(xOuter, ey - 1, ez + dz, eyelidHex, 'eyelid_skin');
+    draw.point(xInner, ey - 1, ez + dz, eyelidHex, 'eyelid_skin');
+  }
+}
+
 function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
   const dims = lo.map((n, i) => hi[i] - n + 1);
   model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
     const [a, b, c] = lo;
+    const clear = (x, y, z) => g.clear(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c);
     const point = (x, y, z, color, matKey) => (
       matKey === undefined ? g.set(x - a, y - b, z - c, color) : g.set(x - a, y - b, z - c, color, matKey)
     );
@@ -223,7 +307,7 @@ function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
         }
       }
     }
-    draw({ point, rod, loft, grid: g });
+    draw({ point, clear, rod, loft, grid: g });
   });
 }
 
@@ -301,7 +385,8 @@ function buildBrookFishRig(id = ASSET_ID, ctx = {}) {
   part('jaw', 'head', [0, 12, 23], [-5, 7, 22], [5, 15, 37], (draw) => {
     draw.loft(profile, 22, 36, mouth.lower);
     mouth.dentition(draw, false);
-    mouth.condyle(draw);
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    draw.rod([[-0.176, 12, 23, 3.5], [0.176, 12, 23, 3.5]], mouth.meta.gum);
   });
 
   // 4. PAIRED PECTORAL FINS (`fin_L`, `fin_R`) with brook trout white-and-black leading edge
@@ -429,6 +514,16 @@ function buildBrookFishRig(id = ASSET_ID, ctx = {}) {
   });
 
   const handle = kernel.complete();
+  if (typeof handle.animate === 'function' && handle.joints?.spine_0) {
+    const baseAnimate = handle.animate.bind(handle);
+    const mainJoint = handle.joints.spine_0;
+    handle.animate = (t, clip, params) => {
+      const out = baseAnimate(t, clip, params);
+      const minY = mainJoint.pivotLocal.y - 0.024;
+      if (mainJoint.position.y < minY) mainJoint.position.y = minY;
+      return out;
+    };
+  }
   handle.groundOffsetY = 0;
   handle.look = Object.freeze({ ...look });
   handle.lodLevel = ctx.lodLevel ?? 0;

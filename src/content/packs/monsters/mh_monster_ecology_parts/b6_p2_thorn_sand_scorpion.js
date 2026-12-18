@@ -53,7 +53,57 @@ export const availableActions = Object.freeze([
   'death',
 ]);
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      if (mat !== undefined) g.set(x - a, y - b, z - c, color, mat);
+      else g.set(x - a, y - b, z - c, color);
+    };
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Compound',
+  nocturnalDilate: true,
+  nightGlow: 0.28,
+  moodTint: Object.freeze([0.78, 0.56, 0.24]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.14, 0.028, 0.056], max: [-0.028, 0.112, 0.112] }, center: [-0.084, 0.07, 0.084], facing: [0, 0, 1], voxelSize: 0.028, pupilShape: 'Compound', irisHex: '#121010', eyelidHex: '#6b4c2a', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.056, 0.028, 0.056], max: [0.168, 0.112, 0.112] }, center: [0.112, 0.07, 0.084], facing: [0, 0, 1], voxelSize: 0.028, pupilShape: 'Compound', irisHex: '#121010', eyelidHex: '#6b4c2a', nocturnal: true },
+]);
+
 export const motionProfile = Object.freeze({
+  anatomicalPreset: 'plantigrade',
+  intelligenceTier: 'Instinct',
+  attackStyle: 'spider_fang_stab',
+  emergentActions: Object.freeze(['doze', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   idle: 'prowl',
   strideHz: 1.85,
@@ -329,17 +379,36 @@ export function buildVisual(ctx = {}) {
   });
 
   // 3. HEAD (anterior prosoma visor, median & lateral scorpion ocelli, upper chelicerae)
-  part('head', 'torso', [0, 13, 13], [-8, 7, 7], [8, 19, 23], (draw) => {
+  sculptMatBone(model, 'head', 'torso', [0, 13, 13], [-8, 7, 7], [8, 19, 23], (draw) => {
     plugHead.draw(draw.loft, PALETTE.ochreDark);
     draw.loft(headProfile, 11, 21, mouth.upper);
     mouth.dentition(draw, true);
 
-    // Glossy black median twin eyes + lateral eye clusters
+    // Option B micro-recessed median & lateral scorpion ocelli with chitinous brow rim
     for (const s of [-1, 1]) {
-      draw.point(s * 2, 16, 15, PALETTE.eyeBlack);
-      draw.point(s * 2, 17, 15, PALETTE.eyeGlint);
-      draw.point(s * 5, 14, 16, PALETTE.eyeBlack);
-      draw.point(s * 5, 14, 17, PALETTE.eyeBlack);
+      for (let bx = 2; bx <= 5; bx++) {
+        for (let by = 14; by <= 16; by++) {
+          draw.clear(s * bx, by, 17);
+          draw.clear(s * bx, by, 18);
+          draw.point(s * bx, by, 14, PALETTE.ochreDark);
+        }
+      }
+      for (let bx = 2; bx <= 3; bx++) {
+        for (let by = 15; by <= 16; by++) {
+          draw.point(s * bx, by, 15, by === 16 && bx === 2 ? PALETTE.eyeGlint : PALETTE.eyeBlack, 'eye_cornea');
+          draw.point(s * bx, by, 16, PALETTE.eyeBlack, 'eye_cornea');
+        }
+      }
+      for (let bx = 4; bx <= 5; bx++) {
+        for (let by = 14; by <= 15; by++) {
+          draw.point(s * bx, by, 16, PALETTE.eyeBlack, 'eye_cornea');
+        }
+      }
+      for (let bx = 2; bx <= 5; bx++) {
+        draw.point(s * bx, 17, 15, PALETTE.ochreDark, 'eyelid_skin');
+        draw.point(s * bx, 17, 16, PALETTE.ochreDark, 'eyelid_skin');
+        draw.point(s * bx, 18, 15, PALETTE.ochreDark);
+      }
       // Curved upper chelicerae fangs
       draw.point(s * 2, 11, 21, PALETTE.thornTip);
       draw.point(s * 2, 10, 22, PALETTE.thornTip);
@@ -348,7 +417,6 @@ export function buildVisual(ctx = {}) {
 
   // 4. JAW (articulated lower serrated chelicerae mandibles via oralSculpt)
   part('jaw', 'head', hinge, [-5, 7, 15], [5, 14, 23], (draw) => {
-    mouth.condyle({ rod: draw.rod });
     draw.loft(headProfile, 16, 21, mouth.lower);
     mouth.dentition(draw, false);
   });
@@ -670,6 +738,8 @@ export const ASSET_ENTRY = Object.freeze({
   colliders: Object.freeze([DEFAULT_COLLIDER]),
   motionProfile,
   motionFit,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions,
   creatureMeta: Object.freeze({
     rigCategory: 'quadruped',

@@ -13,7 +13,6 @@
  * - Headstock-mounted gooseneck brass workshop task lamp with warm emissive_glow core
  */
 
-import { Vector3, Quaternion, Euler } from 'three';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
@@ -178,7 +177,7 @@ export const atomicSpec = Object.freeze({
             socket: 'sock_lathe_tool_tray',
             at: Object.freeze([wx(103), wy(52), wz(15.5)]),
             clearanceM: Object.freeze([0.32, 0.22, 0.16]),
-            accepts: Object.freeze(['brass_rod', 'clockwork_gear', 'chisel_tool']),
+            accepts: Object.freeze(['brass_rod', 'clockwork_gear', 'chisel_tool', 'tool']),
         }),
         Object.freeze({
             id: 'control_carriage_handwheel',
@@ -327,11 +326,11 @@ function attachKineticChild(handle, nodeName, subGrid, worldPos, pivotLocal, lod
         isBone: true,
         type: 'Group',
         name: nodeName,
-        position: new Vector3(px, py, pz),
+        position: { x: px, y: py, z: pz },
         pivot: Object.freeze([...pivotLocal]),
-        rotation: new Euler(0, 0, 0),
-        quaternion: new Quaternion(0, 0, 0, 1),
-        scale: new Vector3(1, 1, 1),
+        rotation: { x: 0, y: 0, z: 0 },
+        quaternion: { x: 0, y: 0, z: 0, w: 1 },
+        scale: { x: 1, y: 1, z: 1 },
         buffers,
         children: [],
         userData: Object.freeze({

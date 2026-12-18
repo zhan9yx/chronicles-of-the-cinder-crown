@@ -18,7 +18,7 @@
  *   hinge for trumpeting calls and fish-pecking (`oral: mouth.meta`).
  * - Slender 3-segment wading legs (`leg_{L,R}_upper -> leg_{L,R}_lower -> foot_{L,R}`)
  *   with splayed 3-front + 1-hind wading toes strictly grounded at `y = 0`
- *   (`groundOffsetY = 0`) and bipedal `motionFit` (`preset: 'humanoid'`, L/R
+ *   (`groundOffsetY = 0`) and bipedal `motionFit` (`preset: 'avian'`, L/R
  *   contacts + `muzzle` beak anchor).
  */
 
@@ -67,6 +67,8 @@ const ORAL_TONGUE = 0xd28086;
  * 2. Avian Motion Profile, Bipedal Contact Fit & Action Repertoire
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.3, nightGlow: 0.15, moodTint: 'natural_amber' });
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'preen',
@@ -82,6 +84,13 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.3,
   strike: 0.14,
   recovery: 0.36,
+  intelligenceTier: 'Low',
+  attackStyle: 'beak_peck_spur',
+  emergentActions: Object.freeze(['preen', 'dust_bathe', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'folded',
+  eyeProfile: EYE_PROFILE,
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -108,7 +117,7 @@ const FWD_AXIS = Object.freeze([0, 0, 1]);
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -349,6 +358,20 @@ export function build(ctx = {}) {
   });
 
   const add = sculptor(builder);
+  const addEye = (name, parent, pivot, lo, hi, fn) =>
+    builder.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // 1. Torso: Rounded Silver-Grey Crane Thorax & Prominent Breast
   add('torso', 'root', [0, 59, -2], [-13, 47, -25], [13, 72, 20], ({ loft }) => {
@@ -382,23 +405,31 @@ export function build(ctx = {}) {
   });
 
   // 4. Head: Crimson Crown Patch, White Cheeks, Golden-Red Eyes & Upper Dagger Beak
-  add('head', 'neck_2', [0, 105, 25], [-6, 100, 21], [6, 112, 45], ({ point, loft }) => {
+  addEye('head', 'neck_2', [0, 105, 25], [-6, 100, 21], [6, 112, 45], ({ point, loft }, setMat) => {
     loft(BODY_PROFILE, 25, 44, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeck2Plug.draw(loft, FEATHER_DARK);
 
-    // Expressive crimson-gold crane eyes
+    // Expressive crimson-gold crane eyes (semantic eyelid + cornea)
     for (const sx of [-1, 1]) {
-      const ex = sx * 4;
-      point(ex, 107, 29, EYE_RED_GOLD);
-      point(ex, 106, 29, EYE_RED_GOLD);
-      point(ex, 107, 30, EYE_PUPIL);
+      for (let x = Math.min(sx * 3, sx * 4); x <= Math.max(sx * 3, sx * 4); x++) {
+        for (let y = 105; y <= 108; y++) {
+          for (let z = 28; z <= 31; z++) {
+            const isCore = y >= 106 && y <= 107 && z >= 29 && z <= 30;
+            if (isCore) {
+              const col = (y === 107 && z === 30 && Math.abs(x) === 4) ? EYE_PUPIL : EYE_RED_GOLD;
+              setMat(x, y, z, col, 'eye_cornea');
+            } else if (y === 108 || y === 105 || z === 28 || z === 31) {
+              setMat(x, y, z, FEATHER_DARK, 'eyelid_skin');
+            }
+          }
+        }
+      }
     }
   });
 
   // 5. Jaw: Articulated Lower Mandible of Dagger Beak
   add('jaw', 'head', [0, 104, 29], [-4, 101, 28], [4, 106, 44], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
     loft(BODY_PROFILE, 29, 43, mouth.lower);
     mouth.dentition({ point }, false);
   });
@@ -652,6 +683,40 @@ export function createInstance() {
   });
 }
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.048, 0, 0.036]),
+      max: Object.freeze([-0.024, 0.048, 0.084]),
+    }),
+    center: Object.freeze([-0.036, 0.024, 0.06]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.012,
+    pupilShape: 'Round',
+    irisHex: 0xd8a824,
+    eyelidHex: 0x9c2824,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.036, 0, 0.036]),
+      max: Object.freeze([0.06, 0.048, 0.084]),
+    }),
+    center: Object.freeze([0.048, 0.024, 0.06]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.012,
+    pupilShape: 'Round',
+    irisHex: 0xd8a824,
+    eyelidHex: 0x9c2824,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   id: ASSET_ID,
@@ -681,11 +746,13 @@ export const ASSET_ENTRY = Object.freeze({
   budget: BUDGET,
   iconRecipe: ICON_RECIPE,
   creatureMeta: CREATURE_META,
+  eyeProfile: EYE_PROFILE,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   createInstance,
   buildVisual,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

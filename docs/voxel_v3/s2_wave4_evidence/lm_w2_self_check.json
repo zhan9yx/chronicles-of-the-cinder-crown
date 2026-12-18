@@ -1,0 +1,76 @@
+{
+  "wave": "LM-W2",
+  "totalCount": 4,
+  "passCount": 4,
+  "failCount": 0,
+  "items": [
+    {
+      "wave": "LM-W2",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l05_grand_harbor_three_arch.js",
+      "landmarkId": "L05",
+      "status": "new",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": "partial",
+      "roomKitReason": "Stage-2 Hero Landmark L05 (PARTIAL_INTERIOR)",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "LM-W2",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l06_maritime_customs_arcade_tax.js",
+      "landmarkId": "L06",
+      "status": "new",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Stage-2 Hero Landmark L06 (FULL_INTERIOR)",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "LM-W2",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l07_grand_harbor_tavern_bonded.js",
+      "landmarkId": "L07",
+      "status": "new",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Stage-2 Hero Landmark L07 (FULL_INTERIOR)",
+      "fluidContainerCount": 2,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "LM-W2",
+      "phase": "C",
+      "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l08_lower_gorge_waterwheel_millhouse.js",
+      "landmarkId": "L08",
+      "status": "new",
+      "tasks": [
+        "landmark_hero",
+        "roomKit",
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Stage-2 Hero Landmark L08 (FULL_INTERIOR)",
+      "fluidContainerCount": 2,
+      "ok": true,
+      "errors": []
+    }
+  ]
+}

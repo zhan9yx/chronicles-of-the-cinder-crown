@@ -120,7 +120,70 @@ function shadeCrystal(x, y, z, tipBoost = false) {
 }
 
 // Coffer motion profile & actions (Batch 3 P1 spec: coffer + crustacean_arachnid + guard)
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: 0.1,
+  nightGlow: 0.85,
+  moodTint: 'arcane_ember',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'jaw',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.08, -0.032, -0.08]),
+      max: Object.freeze([0, 0.016, 0]),
+    }),
+    center: Object.freeze([-0.048, 0, -0.032]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.016,
+    pupilShape: 'GlowingCore',
+    irisHex: 0xf5c82e,
+    eyelidHex: 0x3a2618,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'C',
+    bone: 'jaw',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.032, -0.048, 0.016]),
+      max: Object.freeze([0.048, 0, 0.096]),
+    }),
+    center: Object.freeze([0, -0.008, 0.064]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.016,
+    pupilShape: 'GlowingCore',
+    irisHex: 0xf5c82e,
+    eyelidHex: 0x3a2618,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'jaw',
+    bounds: Object.freeze({
+      min: Object.freeze([0.016, -0.032, -0.032]),
+      max: Object.freeze([0.096, 0.016, 0.048]),
+    }),
+    center: Object.freeze([0.048, 0, 0.016]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.016,
+    pupilShape: 'GlowingCore',
+    irisHex: 0xf5c82e,
+    eyelidHex: 0x3a2618,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MIMIC_MOTION_PROFILE = Object.freeze({
+  intelligenceTier: 'Instinct',
+  attackStyle: 'shield_bash',
+  emergentActions: Object.freeze(['bone_rattle_idle', 'doze', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  anatomicalPreset: 'heavy',
+  bendSign: 1,
   coffer: true,
   archetype: 'crustacean_arachnid',
   idle: 'guard',
@@ -141,6 +204,10 @@ export const MIMIC_MOTION_PROFILE = Object.freeze({
 export const MIMIC_HINGE_LIMITS = Object.freeze({
   head: Object.freeze({ rx: [-0.78, 0], ry: [0, 0], rz: [0, 0], bend: 0.78 }),
   jaw: Object.freeze({ rx: [-1.28, 0], ry: [0, 0], rz: [0, 0] }),
+  leg_FL_lower: Object.freeze({ rx: [0, 1.35], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_FR_lower: Object.freeze({ rx: [0, 1.35], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_BL_lower: Object.freeze({ rx: [0, 1.35], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_BR_lower: Object.freeze({ rx: [0, 1.35], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
 });
 
 export const MIMIC_JOINT_LIMITS = Object.freeze({
@@ -153,13 +220,13 @@ export const MIMIC_JOINT_LIMITS = Object.freeze({
   arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-0.65, 0.55], ry: [-0.45, 0.55], rz: [-0.45, 0.45] }),
   arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-0.55, 0.45], ry: [-0.4, 0.5], rz: [-0.35, 0.35] }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.45, 0.45], ry: [-0.38, 0.38], rz: [-0.35, 0.42] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.45, 0.55], ry: [-0.22, 0.22], rz: [-0.35, 0.35] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.55], ry: [-0.22, 0.22], rz: [-0.35, 0.35] }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.45, 0.45], ry: [-0.38, 0.38], rz: [-0.42, 0.35] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.45, 0.55], ry: [-0.22, 0.22], rz: [-0.35, 0.35] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.55], ry: [-0.22, 0.22], rz: [-0.35, 0.35] }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.45, 0.45], ry: [-0.38, 0.38], rz: [-0.35, 0.42] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.45, 0.55], ry: [-0.22, 0.22], rz: [-0.35, 0.35] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 0.55], ry: [-0.22, 0.22], rz: [-0.35, 0.35] }),
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.45, 0.45], ry: [-0.38, 0.38], rz: [-0.42, 0.35] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.45, 0.55], ry: [-0.22, 0.22], rz: [-0.35, 0.35] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 0.55], ry: [-0.22, 0.22], rz: [-0.35, 0.35] }),
 });
 
 export const MIMIC_MOTION_FIT = Object.freeze({
@@ -294,7 +361,38 @@ export function buildVisual(ctx = {}) {
     oral: mouth.meta,
   });
 
-  const part = sculptor(rigHandle);
+
+function sculptorWithEyeMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, draw) => {
+    if (name !== 'jaw') return base(name, parent, pivot, lo, hi, draw);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      draw({ point, clear, rod, loft });
+    });
+  };
+}
+
+  const part = sculptorWithEyeMat(rigHandle);
   const HINGE_PLUG_PROFILE = axialProfile([
     [-18, 28.0, 11.0, 2.0],
     [-11, 28.0, 13.0, 2.4],
@@ -479,9 +577,21 @@ export function buildVisual(ctx = {}) {
       [0, 22.2, 7],
     ];
     for (const [ex, ey, ez] of eyeCenters) {
-      fillEllipsoid(point, ex, ey, ez, 1.4, 1.3, 1.4, PAL.eyeRim);
-      point(Math.round(ex), Math.round(ey + 0.6), Math.round(ez + 0.5), PAL.eyeGold);
-      point(Math.round(ex), Math.round(ey + 1), Math.round(ez), PAL.eyeGlint);
+      for (let dz = -2; dz <= 2; dz++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -2; dx <= 2; dx++) {
+            if (dx * dx + dy * dy + dz * dz <= 4) {
+              point(Math.round(ex) + dx, Math.round(ey) + dy, Math.round(ez) + dz, PAL.eyeRim, 'eyelid_skin');
+            }
+          }
+        }
+      }
+      for (let dx = -1; dx <= 0; dx++) {
+        for (let dz = 0; dz <= 1; dz++) {
+          point(Math.round(ex) + dx, Math.round(ey + 0.6), Math.round(ez) + dz, PAL.eyeGold, 'eye_cornea');
+          point(Math.round(ex) + dx, Math.round(ey + 1.2), Math.round(ez) + dz, dx === 0 && dz === 0 ? PAL.eyeGlint : PAL.eyeGold, 'eye_cornea');
+        }
+      }
     }
   });
 
@@ -649,7 +759,14 @@ export function createInstance() {
   return inst;
 }
 
+export const MOTION_PROFILE = MIMIC_MOTION_PROFILE;
+export const MOTION_FIT = MIMIC_MOTION_FIT;
+
 export const ASSET_ENTRY = Object.freeze({
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   id: ASSET_ID,
   packId: PACK_ID,
   name: '晶壳拟态宝箱寄居蟹',

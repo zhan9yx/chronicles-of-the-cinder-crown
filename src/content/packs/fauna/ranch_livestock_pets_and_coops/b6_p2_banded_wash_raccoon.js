@@ -63,8 +63,26 @@ const ORAL_TONGUE = 0xd17987;
  * 2. Motion Profile, Plantigrade Contact Fit & Action Contracts
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: true,
+  nightGlow: true,
+  moodTint: 0x3b2a1e,
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.04755, 0, 0.057], max: [-0.03805, 0.019, 0.0855] }, center: [-0.0428, 0.0095, 0.07125], facing: [-1, 0, 0], voxelSize: 0.0095, pupilShape: 'Round', irisHex: '#3b2a1e', eyelidHex: '#1e1d1f', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.04745, 0, 0.057], max: [0.05695, 0.019, 0.0855] }, center: [0.0522, 0.0095, 0.07125], facing: [1, 0, 0], voxelSize: 0.0095, pupilShape: 'Round', irisHex: '#3b2a1e', eyelidHex: '#1e1d1f', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'plantigrade',
+  bendSign: 1,
+  attackStyle: 'feline_pounce_rake',
+  intelligenceTier: 'Medium',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['wash_food', 'mask_peer', 'forage_sniff']),
   idle: 'forage',
   strideHz: 1.52,
   sway: 0.045,
@@ -195,10 +213,7 @@ function shadeHeadFur(x, y, z, v) {
     if (ax <= 1 && y >= 26) return MASK_BLACK(x, y, z); // dark forehead-to-nose stripe
     return FUR_CREAM(x, y, z);
   }
-  // Glossy dark eyes set inside the bandit mask
-  if (z >= 32 && z <= 34 && ax >= 4 && ax <= 5 && y >= 27 && y <= 28) {
-    return z === 34 && y === 28 && ax === 4 ? EYE_GLINT : EYE_DARK;
-  }
+  // Living eyes sculpted in recessed sockets on head bone below
   // Signature black bandit eye mask sweeping across cheeks (z = 29..35)
   if (z >= 29 && z <= 35 && y >= 24 && y <= 29 && ax >= 2 && ax <= 9) {
     return MASK_BLACK(x, y, z);
@@ -294,16 +309,69 @@ export function build(ctx = {}) {
     neckToHeadPlug.draw(loft, FUR_GRIZZLE);
   });
 
-  // 4. Head: Bandit Mask + Oral Cavity Upper Vault
-  add('head', 'neck', [0, 27, 26], [-12, 17, 20], [12, 38, 44], ({ point, loft }) => {
-    loft(BODY_PROFILE, 26, 42, mouth.upper);
-    mouth.dentition({ point }, true);
-    headToNeckPlug.draw(loft, FUR_GRIZZLE);
-  });
+  // 4. Head: Bandit Mask + Oral Cavity Upper Vault + Option B Living Eyes
+  {
+    const lo = [-12, 17, 20];
+    const hi = [12, 38, 44];
+    const pivot = [0, 27, 26];
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    const pivOff = pivot.map((v, i) => v - lo[i]);
+    builder.bone('head', 'neck', pivot, dims, pivOff, (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, col, mat) => {
+        if (col != null) g.set(x - a, y - b, z - c, col, mat);
+      };
+      const loft = (profile, start, end, shade) => {
+        for (let z = start; z <= end; z += 1) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x += 1) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+              const col = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (col != null) point(x, y, z, col);
+            }
+          }
+        }
+      };
+      loft(BODY_PROFILE, 26, 42, mouth.upper);
+      mouth.dentition({ point }, true);
+      headToNeckPlug.draw(loft, FUR_GRIZZLE);
+
+      // Option B Living Eyes at exact original coords (ax=4..5, y=27..28, z=32..34)
+      for (const sx of [-1, 1]) {
+        // 1) Clear recessed outer socket air cells
+        for (let y = 27; y <= 30; y += 1) {
+          for (let z = 32; z <= 34; z += 1) {
+            for (let dx = 5; dx <= 8; dx += 1) {
+              g.clear(sx * dx - a, y - b, z - c);
+            }
+          }
+        }
+        // 3) Layered eye_cornea (2x2x2 cluster so LOD0 & LOD1 both preserve it)
+        for (let y = 27; y <= 28; y += 1) {
+          for (let z = 32; z <= 34; z += 1) {
+            for (const dx of [4, 5]) {
+              const isGlint = dx === 5 && y === 28 && z === 34;
+              const isPupil = y === 27 && z === 33;
+              const col = isGlint ? EYE_GLINT : isPupil ? EYE_DARK : 0x3b2a1e;
+              g.set(sx * dx - a, y - b, z - c, col, 'eye_cornea');
+            }
+          }
+        }
+        // 4) Upper eyelid shutter (eyelid_skin, 2x2x2 exposed in socket recess)
+        for (let y = 29; y <= 30; y += 1) {
+          for (let z = 32; z <= 34; z += 1) {
+            for (const dx of [4, 5]) {
+              g.set(sx * dx - a, y - b, z - c, 0x1e1d1f, 'eyelid_skin');
+            }
+          }
+        }
+      }
+    });
+  }
 
   // 5. Jaw: Articulated Lower Snout & Oral Floor
-  add('jaw', 'head', [0, 23, 30], [-9, 17, 26], [9, 28, 43], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
+  add('jaw', 'head', [0, 23, 30], [-9, 17, 26], [9, 28, 43], ({ point, loft }) => {
     loft(BODY_PROFILE, 29, 42, mouth.lower);
     mouth.dentition({ point }, false);
   });
@@ -490,7 +558,9 @@ export function build(ctx = {}) {
     );
   }
 
-  return builder.complete();
+  const handle = builder.complete();
+  handle.motionFit = ctx.motionFit ?? MOTION_FIT;
+  return handle;
 }
 
 /* ============================================================================
@@ -614,6 +684,8 @@ export const ASSET_ENTRY = Object.freeze({
   budget: BUDGET,
   iconRecipe: ICON_RECIPE,
   creatureMeta: CREATURE_META,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

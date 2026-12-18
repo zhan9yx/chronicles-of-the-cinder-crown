@@ -55,16 +55,56 @@ export const AVAILABLE_ACTIONS = Object.freeze([
 ]);
 
 export const EYE_PROFILE = Object.freeze({
-  pupilShape: 'Round',
-  nocturnalDilate: 0.25,
-  nightGlow: 0.3,
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: 0.35,
+  nightGlow: 0.72,
   moodTint: 'moss_amber',
 });
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.13, 0.052, 0.208]),
+      max: Object.freeze([-0.052, 0.182, 0.286]),
+    }),
+    center: Object.freeze([-0.091, 0.104, 0.234]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.026,
+    pupilShape: 'GlowingCore',
+    irisHex: 0xf59e0b,
+    eyelidHex: 0x33251b,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.078, 0.052, 0.208]),
+      max: Object.freeze([0.156, 0.182, 0.286]),
+    }),
+    center: Object.freeze([0.117, 0.104, 0.234]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.026,
+    pupilShape: 'GlowingCore',
+    irisHex: 0xf59e0b,
+    eyelidHex: 0x33251b,
+    nocturnal: true,
+  }),
+]);
 export const INTELLIGENCE_TIER = 'Medium';
 export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']);
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  attackStyle: 'club_overhead',
+  intelligenceTier: INTELLIGENCE_TIER,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  eyeSockets: EYE_SOCKETS,
+  emergentActions: EMERGENT_PRIMITIVES,
   idle: 'guard',
   strideHz: 1.40,
   sway: 0.054,
@@ -72,7 +112,7 @@ export const MOTION_PROFILE = Object.freeze({
   counter: 0.072,
   crestLag: 0.30,
   breathHz: 0.36,
-  breath: 0.014,
+  breath: 0,
   curiosity: 0.16,
   windup: 0.42,
   strike: 0.22,
@@ -213,9 +253,9 @@ function makeLimits() {
     arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.42, 0.92], ry: [-0.44, 0.44], rz: [-0.34, 0.58] }),
     arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.32, 0.24], ry: [-0.28, 0.28], rz: [-0.20, 0.20] }),
     leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.78, 0.68], ry: [-0.20, 0.20], rz: [-0.18, 0.18] }),
-    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.16, 0.90], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.90], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
     leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.78, 0.68], ry: [-0.20, 0.20], rz: [-0.18, 0.18] }),
-    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.16, 0.90], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 0.90], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   };
 }
 
@@ -473,23 +513,34 @@ function buildTreantRig(id, ctx = {}) {
     box(point, -5, 79, 5, 5, 80, 11, pal.mossDeep);
     rod([[0, 76, 10, 1.8], [0, 73, 13, 1.5]], pal.barkHighlight);
 
-    // Turn 24 semantic ocular separation: bark orbital rim ('eyelid_skin') & glowing moss-amber eyes ('eye_cornea')
+    // Option B in-place recessed bark eye sockets: clear old region, dark wood backing, 2-tall brow shutter & recessed glowing sap core
     for (const s of [-1, 1]) {
       const ex = s * 4;
-      for (let dx = -1; dx <= 1; dx += 1) {
-        point(ex + dx, 73, 10, pal.barkDeep(ex + dx, 73, 10), 'eyelid_skin');
-        point(ex + dx, 73, 11, pal.barkDeep(ex + dx, 73, 11), 'eyelid_skin');
-        point(ex + dx, 76, 10, pal.barkDeep(ex + dx, 76, 10), 'eyelid_skin');
-        point(ex + dx, 76, 11, pal.barkDeep(ex + dx, 76, 11), 'eyelid_skin');
+      const x0 = Math.min(s * 3, s * 5);
+      const x1 = Math.max(s * 3, s * 5);
+      for (let x = x0; x <= x1; x += 1) {
+        for (let y = 73; y <= 77; y += 1) {
+          for (let z = 9; z <= 12; z += 1) clear(x, y, z);
+        }
       }
-      point(ex + s * 2, 74, 10, pal.barkDeep(ex + s * 2, 74, 10), 'eyelid_skin');
-      point(ex + s * 2, 75, 10, pal.barkDeep(ex + s * 2, 75, 10), 'eyelid_skin');
-      for (let x = Math.min(s * 3, s * 5); x <= Math.max(s * 3, s * 5); x += 1) {
+      // Dark bark socket backing wall (z = 9)
+      for (let x = x0; x <= x1; x += 1) {
+        for (let y = 73; y <= 76; y += 1) point(x, y, 9, pal.barkDeep(x, y, 9), 1);
+      }
+      // Recessed glowing moss-amber sap cornea (z = 10..11, y = 74..75)
+      for (let x = x0; x <= x1; x += 1) {
         for (let y = 74; y <= 75; y += 1) {
-          for (let z = 9; z <= 11; z += 1) {
+          for (let z = 10; z <= 11; z += 1) {
             const col = (x === ex && y === 75 && z === 11) ? pal.sapBright(x, y, z) : pal.sapGlow(x, y, z);
             point(x, y, z, col, 'eye_cornea');
           }
+        }
+      }
+      // Lower bark rim (y = 73) & 2-voxel overhanging upper brow shutter (y = 76..77, z = 10..12)
+      for (let x = x0; x <= x1; x += 1) {
+        for (let z = 10; z <= 11; z += 1) point(x, 73, z, pal.barkDeep(x, 73, z), 'eyelid_skin');
+        for (let y = 76; y <= 77; y += 1) {
+          for (let z = 10; z <= 12; z += 1) point(x, y, z, pal.barkDeep(x, y, z), 'eyelid_skin');
         }
       }
     }
@@ -766,6 +817,7 @@ export const ASSET_ENTRY = Object.freeze({
   availableActions: AVAILABLE_ACTIONS,
   specialMaterialChannels: SPECIAL_MATERIAL_CHANNELS,
   eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier: INTELLIGENCE_TIER,
   emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureMeta: Object.freeze({

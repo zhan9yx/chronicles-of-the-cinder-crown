@@ -69,20 +69,72 @@ export const availableActions = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: false, nightGlow: 0.14, moodTint: Object.freeze([0.22, 0.28, 0.36]) });
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.07, 0.014, 0.056], max: [-0.042, 0.042, 0.098] }, center: [-0.056, 0.028, 0.077], facing: [-1, 0, 0], voxelSize: 0.014, pupilShape: 'Round', irisHex: '#0f172a', eyelidHex: '#fff8e7', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.056, 0.014, 0.056], max: [0.084, 0.042, 0.098] }, center: [0.07, 0.028, 0.077], facing: [1, 0, 0], voxelSize: 0.014, pupilShape: 'Round', irisHex: '#0f172a', eyelidHex: '#fff8e7', nocturnal: false },
+]);
+
+function partMatOptB(boneFn, name, parent, pivot, lo, hi, draw, safeRodOffset = false) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  boneFn(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const ix = Math.round(x) - a, iy = Math.round(y) - b, iz = Math.round(z) - c;
+      if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
+      if (mat) g.set(ix, iy, iz, color, mat);
+      else g.set(ix, iy, iz, color);
+    };
+    const clear = (x, y, z) => {
+      const ix = Math.round(x) - a, iy = Math.round(y) - b, iz = Math.round(z) - c;
+      if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
+      g.clear(ix, iy, iz);
+    };
+    const rod = (nodes, color) => {
+      const colFn = safeRodOffset && typeof color === 'function'
+        ? (x, y, z) => color(x + a, y + b, z + c)
+        : color;
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color: colFn, stepsPerSeg: 44 }
+      );
+    };
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
 export const motionProfile = Object.freeze({
   archetype: 'avian_winged',
+  anatomicalPreset: 'avian',
+  wingBind: 'spread',
+  attackStyle: 'beak_peck_spur',
+  intelligenceTier: 'Low',
+  emergentActions: Object.freeze(['doze', 'sleep', 'preen', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   idle: 'preen',
-  strideHz: 2.85,
+  strideHz: 1.92,
   wingAsymmetry: 0.06,
   glideRatio: 0.36,
   wingLag: 0.48,
   tailLag: 0.64,
-  sway: 0.08,
-  lateral: 0.016,
-  counter: 0.05,
+  sway: 0.032,
+  lateral: 0.008,
+  counter: 0.025,
   crestLag: 0.34,
-  breathHz: 0.85,
-  breath: 0.012,
+  breathHz: 0.52,
+  breath: 0.008,
   curiosity: 0.38,
   jawOpen: 0.56,
   windup: 0.24,
@@ -97,7 +149,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 // Slender songbird perching feet: ankle pivots at y = 4 voxels, perching toes strictly flush at y = 0.
 export const motionFit = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -132,10 +184,10 @@ const FINCH_JOINT_LIMITS = Object.freeze({
   wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.35, 0.35], ry: [-0.50, 0.50], rz: [-1.45, 1.45], bend: 1.1 }),
   wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.30, 0.30], ry: [-0.40, 0.40], rz: [-0.75, 0.75], bend: 0.75 }),
   leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.74, 0.70], ry: [-0.26, 0.26], rz: [-0.22, 0.28], bend: 0.76 }),
-  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.82, 0.44], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.84 }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.82, 0], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.84 }),
   talon_L: jointLimits('talon_L', false, { rx: [-0.52, 0.52], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.54 }),
   leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.74, 0.70], ry: [-0.26, 0.26], rz: [-0.28, 0.22], bend: 0.76 }),
-  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.82, 0.44], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.84 }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.82, 0], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.84 }),
   talon_R: jointLimits('talon_R', false, { rx: [-0.52, 0.52], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.54 }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.34, 0.34], ry: [-0.42, 0.42], rz: [-0.22, 0.22], bend: 0.46 }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.40, 0.40], ry: [-0.52, 0.52], rz: [-0.26, 0.26], bend: 0.56 }),
@@ -381,7 +433,7 @@ export function buildVisual(ctx = {}) {
   });
 
   // --- SUNBURST GOLD-CRESTED FINCH HEAD & BEAK (head, jaw) ---
-  part('head', 'neck', [0, 23, 15], [-8, 18, 9], [8, 36, 30], (draw) => {
+  partMatOptB(model.bone, 'head', 'neck', [0, 23, 15], [-8, 18, 9], [8, 36, 30], (draw) => {
     plugHead.draw(draw.loft, PAL.CREST_GOLD);
     draw.loft(FINCH_PROFILE, 15, 22, (x, y, z) => {
       if (z >= 21 && y < 23 && Math.abs(x) <= 2) return null;
@@ -418,16 +470,38 @@ export function buildVisual(ctx = {}) {
       );
       draw.point(Math.round(x1), Math.round(y1 + 0.5), Math.round(z1), PAL.CREST_TIP);
     }
-    // Bright glossy dark songbird eyes set cleanly on the rounded cheeks with cream eye-rings
+    // Option B locked living songbird eyes at exact original coordinates (side*4..5, y=25..26, z=19..21)
     for (const side of [-1, 1]) {
-      draw.point(side * 5, 25, 19, PAL.EYE_DARK);
-      draw.point(side * 5, 25, 20, PAL.EYE_DARK);
-      draw.point(side * 5, 26, 20, PAL.EYE_GLINT);
-      draw.point(side * 4, 25, 21, PAL.EYE_DARK);
-      draw.point(side * 4, 24, 20, PAL.BELLY_CREAM);
-      draw.point(side * 4, 26, 19, PAL.BELLY_CREAM);
+      for (let dz = 19; dz <= 21; dz++) {
+        for (let dy = 24; dy <= 27; dy++) {
+          draw.clear(side * 5, dy, dz);
+          draw.clear(side * 6, dy, dz);
+        }
+      }
+      // Solid dark orbital backing behind eye
+      for (let dz = 19; dz <= 21; dz++) {
+        for (let dy = 24; dy <= 26; dy++) {
+          draw.point(side * 3, dy, dz, 0x0a0d14);
+        }
+      }
+      // Recessed layered cornea (iris + pupil + catchlight)
+      for (let dz = 19; dz <= 21; dz++) {
+        for (let dy = 24; dy <= 25; dy++) {
+          const isGlint = dy === 25 && dz === 20;
+          const isPupil = dy === 24 && dz === 20;
+          draw.point(side * 4, dy, dz, isGlint ? PAL.EYE_GLINT : isPupil ? 0x05070c : PAL.EYE_DARK, 'eye_cornea');
+        }
+      }
+      draw.point(side * 5, 25, 20, PAL.EYE_GLINT, 'eye_cornea');
+      draw.point(side * 5, 24, 20, PAL.EYE_DARK, 'eye_cornea');
+      // Upper sliding eyelid shutter + 1-voxel brow ridge
+      for (let dz = 19; dz <= 21; dz++) {
+        draw.point(side * 4, 26, dz, PAL.BELLY_CREAM, 'eyelid_skin');
+        draw.point(side * 5, 26, dz, PAL.BELLY_CREAM, 'eyelid_skin');
+        draw.point(side * 4, 27, dz, PAL.CREST_GOLD, 'eyelid_skin');
+      }
     }
-  });
+  }, true);
 
   part('jaw', 'head', hinge, [-4, 19, 19], [4, 25, 28], (draw) => {
     // Tucked conical lower finch mandible (compact & solid on both LOD0 and LOD1)
@@ -605,6 +679,8 @@ export const ASSET_ENTRY = Object.freeze({
   sizeTier: 'tiny_critter',
   voxelSizeMeters: VOXEL_SIZE_M,
   availableActions,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile,
   motionFit,
   buildVisual,

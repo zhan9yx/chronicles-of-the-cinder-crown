@@ -56,6 +56,40 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Compound', nocturnalDilate: 0.15, nightGlow: 0.1, moodTint: 'amber_chitin' });
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.042, 0.048, 0.018]),
+      max: Object.freeze([-0.024, 0.084, 0.042]),
+    }),
+    center: Object.freeze([-0.033, 0.069, 0.033]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.006,
+    pupilShape: 'Compound',
+    irisHex: 0x181c22,
+    eyelidHex: 0xd8be94,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.03, 0.048, 0.018]),
+      max: Object.freeze([0.048, 0.084, 0.042]),
+    }),
+    center: Object.freeze([0.039, 0.069, 0.033]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.006,
+    pupilShape: 'Compound',
+    irisHex: 0x181c22,
+    eyelidHex: 0xd8be94,
+    nocturnal: false,
+  }),
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'crustacean_arachnid',
   strideHz: 2.35,
@@ -72,6 +106,13 @@ export const MOTION_PROFILE = Object.freeze({
   strike: 0.12,
   recovery: 0.34,
   availableActions: AVAILABLE_ACTIONS,
+  intelligenceTier: 'Instinct',
+  attackStyle: 'spider_fang_stab',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'heavy',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
 });
 
 // Grounded in PAL_SAND_CRABS (never 0)
@@ -130,21 +171,21 @@ export const JOINT_LIMITS = Object.freeze({
   arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-0.62, 0.52], ry: [-0.45, 0.55], rz: [-0.42, 0.42] }),
   arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-0.55, 0.45], ry: [-0.4, 0.48], rz: [-0.36, 0.36] }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.48, 0.48], ry: [-0.44, 0.44], rz: [-0.38, 0.44] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.46, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.48, 0.48], ry: [-0.44, 0.44], rz: [-0.44, 0.38] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.46, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
   leg_mid1_L_upper: jointLimits('leg_mid1_L_upper', false, { rx: [-0.46, 0.46], ry: [-0.4, 0.4], rz: [-0.38, 0.44] }),
-  leg_mid1_L_lower: jointLimits('leg_mid1_L_lower', false, { rx: [-0.46, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
+  leg_mid1_L_lower: jointLimits('leg_mid1_L_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
   leg_mid1_R_upper: jointLimits('leg_mid1_R_upper', false, { rx: [-0.46, 0.46], ry: [-0.4, 0.4], rz: [-0.44, 0.38] }),
-  leg_mid1_R_lower: jointLimits('leg_mid1_R_lower', false, { rx: [-0.46, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
+  leg_mid1_R_lower: jointLimits('leg_mid1_R_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
   leg_mid2_L_upper: jointLimits('leg_mid2_L_upper', false, { rx: [-0.46, 0.46], ry: [-0.4, 0.4], rz: [-0.38, 0.44] }),
-  leg_mid2_L_lower: jointLimits('leg_mid2_L_lower', false, { rx: [-0.46, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
+  leg_mid2_L_lower: jointLimits('leg_mid2_L_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
   leg_mid2_R_upper: jointLimits('leg_mid2_R_upper', false, { rx: [-0.46, 0.46], ry: [-0.4, 0.4], rz: [-0.44, 0.38] }),
-  leg_mid2_R_lower: jointLimits('leg_mid2_R_lower', false, { rx: [-0.46, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
+  leg_mid2_R_lower: jointLimits('leg_mid2_R_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.48, 0.48], ry: [-0.44, 0.44], rz: [-0.38, 0.44] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.46, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.48, 0.48], ry: [-0.44, 0.44], rz: [-0.44, 0.38] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.46, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
 });
 
 // 4 corner decapod support contacts (FL/FR/BL/BR) matching heavy preset; all 8 legs grounded flush at y = 0
@@ -203,6 +244,9 @@ function createMaterialPart(rigHandle) {
       const point = (x, y, z, color, mat = 1) => {
         if (color) g.set(x - a, y - b, z - c, color, mat);
       };
+      const clear = (x, y, z) => {
+        g.clear(x - a, y - b, z - c);
+      };
       const rod = (nodes, color, mat = 1) => {
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
@@ -223,7 +267,7 @@ function createMaterialPart(rigHandle) {
           }
         }
       };
-      draw({ point, rod, loft });
+      draw({ point, clear, rod, loft });
     });
   };
 }
@@ -289,7 +333,7 @@ export function buildVisual(ctx = {}) {
   });
 
   // 2. HEAD: Anterior orbital brow + oralSculpt upper cavity + tall erect glossy black eyestalks
-  partMat('head', 'torso', [0, 11, 9], [-14, 7, 6], [14, 27, 20], ({ point, rod, loft }) => {
+  partMat('head', 'torso', [0, 11, 9], [-14, 7, 6], [14, 27, 20], ({ point, clear, rod, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeSandShell(x, y, z));
     loft(GHOST_CRAB_PROFILE, 9, 16, (x, y, z, v, u, depth) => {
       if (z >= 12) {
@@ -313,10 +357,19 @@ export function buildVisual(ctx = {}) {
         ],
         PAL.sandWarm
       );
-      fillBox(point, s * 6 - 1, 20, 13, s * 6 + 1, 24, 15, (x, y, z) => {
+      // Option B recessed eyestalk socket: clear old tip, dark backing, overhanging eyelid hood & recessed compound cornea
+      for (let x = s * 6 - 1; x <= s * 6 + 1; x++) {
+        for (let y = 19; y <= 24; y++) {
+          for (let z = 12; z <= 15; z++) clear(x, y, z);
+        }
+      }
+      fillBox(point, s * 6 - 1, 20, 12, s * 6 + 1, 23, 12, PAL.sandDark, 1);
+      fillBox(point, s * 6 - 1, 19, 12, s * 6 + 1, 20, 15, PAL.sandWarm, 'eyelid_skin');
+      fillBox(point, s * 6 - 1, 24, 12, s * 6 + 1, 24, 15, PAL.sandWarm, 'eyelid_skin');
+      fillBox(point, s * 6 - 1, 21, 13, s * 6 + 1, 23, 15, (x, y, z) => {
         if (z === 15 && y === 23 && x === s * 6) return PAL.eyeGlint;
         return PAL.eyeBlack;
-      });
+      }, 'eye_cornea');
       // Fine twitching sensory antennules
       rod(
         [
@@ -481,6 +534,8 @@ export const ASSET_ENTRY = Object.freeze({
   craftTier: MASTER,
   voxelSizeMeters: VOXEL_SIZE,
   tags: Object.freeze(['fauna', 'c10_ambient_wildlife', 'plaza_coast_wetland', 'sand_crabs']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

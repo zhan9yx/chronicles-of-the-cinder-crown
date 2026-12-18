@@ -188,6 +188,12 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.46,
   strike: 0.18,
   recovery: 0.52,
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  attackStyle: 'club_overhead',
+  intelligenceTier: 'Instinct',
+  emergentActions: Object.freeze(['doze', 'flee_panic']),
+  eyeProfile: Object.freeze({ pupilShape: 'GlowingCore', nocturnalDilate: false, nightGlow: 0.72, moodTint: Object.freeze([0.72, 0.88, 0.34]) }),
 });
 
 export const CREATURE_FAMILY = Object.freeze({
@@ -769,8 +775,9 @@ function buildZombieCryptShamblerRig(id, ctx = {}) {
       const x1 = s < 0 ? -2 : 5;
       clear(x0, 98, 11, x1, 99, 14);
       box(x0, 98, 10, x1, 99, 10, EYE_HOLLOW_HEX);
-      set(s * 3, 98, 11, EYE_CLOUD_HEX, 'eye_cornea');
-      set(s * 3, 99, 11, EYE_CLOUD_HEX, 'eye_cornea');
+      const cx0 = s < 0 ? -4 : 3;
+      const cx1 = s < 0 ? -3 : 4;
+      box(cx0, 98, 11, cx1, 99, 12, EYE_CLOUD_HEX, 'eye_cornea');
       box(x0, 100, 11, x1, 100, 12, fleshNecrotic, 'eyelid_skin');
       box(x0, 97, 11, x1, 97, 12, fleshNecrotic, 'eyelid_skin');
     }
@@ -1205,6 +1212,40 @@ const SOCKETS = Object.freeze([
   }),
 ]);
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.08, 0.096, 0.112]),
+      max: Object.freeze([-0.016, 0.16, 0.144]),
+    }),
+    center: Object.freeze([-0.048, 0.128, 0.128]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.016,
+    pupilShape: 'GlowingCore',
+    irisHex: 0xb8cf92,
+    eyelidHex: 0x4e5446,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.032, 0.096, 0.112]),
+      max: Object.freeze([0.096, 0.16, 0.144]),
+    }),
+    center: Object.freeze([0.064, 0.128, 0.128]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.016,
+    pupilShape: 'GlowingCore',
+    irisHex: 0xb8cf92,
+    eyelidHex: 0x4e5446,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   id: ASSET_ID,
@@ -1345,6 +1386,7 @@ export const ASSET_ENTRY = Object.freeze({
     }
     return handle;
   },
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

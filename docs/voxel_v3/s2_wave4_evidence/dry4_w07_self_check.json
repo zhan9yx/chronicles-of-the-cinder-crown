@@ -1,0 +1,184 @@
+{
+  "wave": "DRY4-W07",
+  "totalCount": 11,
+  "passCount": 11,
+  "failCount": 0,
+  "items": [
+    {
+      "wave": "DRY4-W07",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/r18_c9_blp_silk_dyehouse_branch.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "rotate_amplitude_to_oscillate:1"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W07",
+      "phase": "A",
+      "file": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_dwarven_furnace_ruin.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "ruin",
+      "roomKitReason": "Collapsed or ruined shell structure without sealed enterable rooms",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W07",
+      "phase": "A",
+      "file": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_summit_brass_observatory.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "ruin",
+      "roomKitReason": "Collapsed or ruined shell structure without sealed enterable rooms",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W07",
+      "phase": "A",
+      "file": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_vine_broken_belfry.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "ruin",
+      "roomKitReason": "Collapsed or ruined shell structure without sealed enterable rooms",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W07",
+      "phase": "A",
+      "file": "src/content/packs/biomes/ancient_ruins_and_shrines/p4s2_half_collapsed_cloister.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit",
+        "strip_three_math"
+      ],
+      "roomKitStatus": "ruin",
+      "roomKitReason": "Collapsed or ruined shell structure without sealed enterable rooms",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W07",
+      "phase": "A",
+      "file": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4b_dc_twin_arch_rivergate.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 2,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W07",
+      "phase": "A",
+      "file": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4b_silk_dye_tailor_house.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 2-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 2,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W07",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_fountain_atrium_courtyard.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "shell",
+      "roomKitReason": "Open infrastructure, monument, gate, bridge, or modular kit shell without enclosed rooms",
+      "fluidContainerCount": 3,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W07",
+      "phase": "A",
+      "file": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_riverbank_amphibious_depot.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars",
+        "roomKit"
+      ],
+      "roomKitStatus": "enterable",
+      "roomKitReason": "Measured 3-room enterable interior matching built slabs and doorway",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W07",
+      "phase": "A",
+      "file": "src/content/packs/biomes/rare_encounter_clue_sites/p3a_red_cord_sealed_well.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": null,
+      "roomKitReason": "",
+      "fluidContainerCount": 1,
+      "ok": true,
+      "errors": []
+    },
+    {
+      "wave": "DRY4-W07",
+      "phase": "A",
+      "file": "src/content/packs/flora/alpine_snow_and_highland_flora/p3a_frozen_cascade_brook_rock.js",
+      "landmarkId": null,
+      "status": "active",
+      "tasks": [
+        "dry_closed_shell_fluid_sidecars"
+      ],
+      "roomKitStatus": null,
+      "roomKitReason": "",
+      "fluidContainerCount": 2,
+      "ok": true,
+      "errors": []
+    }
+  ]
+}

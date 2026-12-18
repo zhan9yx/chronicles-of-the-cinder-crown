@@ -26,7 +26,41 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
-const MOTION_PROFILE = Object.freeze({
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'HorizontalRect', nocturnalDilate: 0.35, nightGlow: 0.12, moodTint: 'warm_amber' });
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.096, -0.016, 0.064]),
+      max: Object.freeze([-0.064, 0.064, 0.144]),
+    }),
+    center: Object.freeze([-0.08, 0.024, 0.104]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.016,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0xd99b26,
+    eyelidHex: 0x6f6253,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.08, -0.016, 0.064]),
+      max: Object.freeze([0.112, 0.064, 0.144]),
+    }),
+    center: Object.freeze([0.096, 0.024, 0.104]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.016,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0xd99b26,
+    eyelidHex: 0x6f6253,
+    nocturnal: false,
+  }),
+]);
+
+export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'graze',
   strideHz: 1.78,
@@ -40,6 +74,13 @@ const MOTION_PROFILE = Object.freeze({
   windup: 0.34,
   strike: 0.18,
   recovery: 0.52,
+  intelligenceTier: 'Low',
+  attackStyle: 'horn_butt',
+  emergentActions: Object.freeze(['ruminate_cud', 'hoof_paw_ground', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'ungulate',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
 });
 
 function makePalette() {
@@ -109,16 +150,16 @@ function makeLimits() {
     jaw: jointLimits('jaw', false, { rx: [-0.06, 0.45], ry: [-0.10, 0.10], rz: [-0.06, 0.06] }),
     tail_0: jointLimits('tail_0', false, { rx: [-0.45, 0.55], ry: [-0.45, 0.45], rz: [-0.25, 0.25] }),
     leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.85, 0.90], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
-    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.18, 1.15], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 1.15], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
     leg_FL_hoof: jointLimits('leg_FL_hoof', false, { rx: [-0.55, 0.55], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
     leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.85, 0.90], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
-    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.18, 1.15], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 1.15], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
     leg_FR_hoof: jointLimits('leg_FR_hoof', false, { rx: [-0.55, 0.55], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
     leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.85, 0.85], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
-    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.95, 0.35], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.95, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
     leg_BL_hoof: jointLimits('leg_BL_hoof', false, { rx: [-0.55, 0.55], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
     leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.85, 0.85], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
-    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.95, 0.35], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.95, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
     leg_BR_hoof: jointLimits('leg_BR_hoof', false, { rx: [-0.55, 0.55], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
   };
 }
@@ -140,6 +181,8 @@ function makeMotionFit() {
     ],
   };
 }
+
+export const MOTION_FIT = Object.freeze(makeMotionFit());
 
 function applyBighornMotion(n, t, clip) {
   const a = String(clip || 'idle').toLowerCase();
@@ -226,6 +269,28 @@ export function buildVisual(ctx = {}) {
 
   // sculptor() automatically registers virtual root at [0, 0, 0]
   const part = sculptor({ bone: r.bone });
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    r.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      const clearMat = (x, y, z) => {
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.clear(ix, iy, iz);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat, clearMat));
+    });
 
   // 1. Pelvis (muscular alpine hindquarters + bright cream rump patch)
   const pelvisPlug = loftSocketPlug(bodyProfile, -1, 1, 0.22, 2);
@@ -254,7 +319,7 @@ export function buildVisual(ctx = {}) {
 
   // 4. Head (ovine skull, OralSculpt upper mouth, massive ribbed spiral bighorn horns, ears & amber eyes)
   const headPlug = loftSocketPlug(headProfile, 29, -1, 0.20, 2);
-  part('head', 'neck', [0, 52, 29], [-18, 42, 16], [18, 67, 46], ops => {
+  partEye('head', 'neck', [0, 52, 29], [-18, 42, 16], [18, 67, 46], (ops, setMat, clearMat) => {
     const { point, rod, loft } = ops;
     loft(headProfile, 29, 44, mouth.upper);
     headPlug.draw(loft, pal.coatDark);
@@ -274,8 +339,18 @@ export function buildVisual(ctx = {}) {
 
       // Alert lateral ovine ears tucked beneath horn curve
       rod([[side * 5.2, 54.0, 29, 1.4], [side * 8.8, 53.5, 27, 1.0]], pal.coatGreyBrown);
-      // Golden-amber horizontal-pupil eyes
-      box(point, side * 5, 52, 34, side * 6, 54, 36, pal.eyeAmber);
+      // Golden-amber horizontal-pupil eyes (semantic eyelid rim + exposed cornea)
+      for (let x = Math.min(side * 5, side * 6); x <= Math.max(side * 5, side * 6); x++) {
+        for (let y = 51; y <= 55; y++) {
+          for (let z = 33; z <= 37; z++) {
+            clearMat(x, y, z);
+            setMat(x, y, z, 0x161414, 1);
+            const isCore = y >= 52 && y <= 54 && z >= 34 && z <= 36;
+            if (isCore) setMat(x, y, z, pal.eyeAmber, 'eye_cornea');
+            else if (y >= 54 || y <= 51 || z === 33 || z === 37) setMat(x, y, z, pal.coatGreyBrown, 'eyelid_skin');
+          }
+        }
+      }
     }
     // Dark velvety alpine nose
     box(point, -1, 47, 44, 1, 49, 45, pal.noseDark);
@@ -375,7 +450,10 @@ export const ASSET_ENTRY = Object.freeze({
   lore: '如履平地攀行于陡峭花岗岩壁与雪线碎石坡的灰褐岩羊，双蹄外缘坚硬防滑，头顶粗壮弯角啃食高山地衣。',
   tags: Object.freeze(['fauna', 'c10_ambient_wildlife', 'alpine_arid_nocturnal', 'bighorn_sheep', 'ungulate']),
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
   buildVisual,
   createInstance,
   build,

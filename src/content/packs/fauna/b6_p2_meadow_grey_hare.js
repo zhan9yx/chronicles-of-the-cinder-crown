@@ -28,6 +28,100 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+function createEyeSculptor(r) {
+  let eyeG = null;
+  let eyeLo = null;
+  const origBone = r.bone.bind(r);
+  const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
+    if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
+    return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+      const prevG = eyeG;
+      const prevLo = eyeLo;
+      if (name === 'head' || name === 'eye_L' || name === 'eye_R') {
+        eyeG = g;
+        eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
+      }
+      fn(g);
+      eyeG = prevG;
+      eyeLo = prevLo;
+    });
+  };
+  const part = sculptor({ bone });
+  const eyeSet = (x, y, z, color, mat) => {
+    if (!eyeG || !eyeLo) return;
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    const lx = xi - eyeLo[0];
+    const ly = yi - eyeLo[1];
+    const lz = zi - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      const c = typeof color === 'function' ? color(xi, yi, zi) : color;
+      if (c != null) {
+        eyeG.clear(lx, ly, lz);
+        eyeG.set(lx, ly, lz, 0x161414, 1);
+        eyeG.set(lx, ly, lz, c, mat);
+      }
+    }
+  };
+  const eyeBox = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+    const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+    for (let z = za; z <= zb; z++) {
+      for (let y = ya; y <= yb; y++) {
+        for (let x = xa; x <= xb; x++) {
+          const c = typeof colorOrFn === 'function' ? colorOrFn(x, y, z) : colorOrFn;
+          if (c != null) eyeSet(x, y, z, c, mat);
+        }
+      }
+    }
+  };
+  return { part, eyeSet, eyeBox };
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.04, 0, 0.024]),
+      max: Object.freeze([-0.024, 0.04, 0.048]),
+    }),
+    center: Object.freeze([-0.032, 0.016, 0.036]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.008,
+    pupilShape: 'Round',
+    irisHex: 0x6b4423,
+    eyelidHex: 0x8b7b6a,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.032, 0, 0.024]),
+      max: Object.freeze([0.048, 0.04, 0.048]),
+    }),
+    center: Object.freeze([0.04, 0.016, 0.036]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.008,
+    pupilShape: 'Round',
+    irisHex: 0x6b4423,
+    eyelidHex: 0x8b7b6a,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   hearing: 'hound',
@@ -40,6 +134,13 @@ export const MOTION_PROFILE = Object.freeze({
   earTwitch: 0.42,
   jawOpen: 0.28,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'canid',
+  bendSign: 1,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Low',
+  attackStyle: 'nimble_stab',
+  emergentActions: Object.freeze(['paw_lick_groom', 'dust_bathe', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
 });
 
 const HARE_JOINT_LIMITS = Object.freeze({
@@ -237,7 +338,7 @@ function buildMeadowGreyHareRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(kernel);
+  const { part, eyeBox } = createEyeSculptor(kernel);
 
   // 1. TORSO (arched streamlined agouti meadow hare back + cream chest)
   part('torso', 'root', [0, 17, 0], [-10, 10, -20], [10, 31, 15], (draw) => {
@@ -259,13 +360,15 @@ function buildMeadowGreyHareRig(id = ASSET_ID, ctx = {}) {
     // Twitching pink Y-nose at snout tip
     fillBox(draw, -1, 26, 27, 1, 27, 29, PAL.nosePink);
 
-    // Bright amber eyes with dark pupil & crisp sclera glint
-    for (const side of [-1, 1]) {
-      fillBox(draw, side * 5 - 1, 27, 19, side * 5 + 1, 29, 22, (x, y, z) => {
+    // Bright amber eyes (`eye_cornea`) with orbital lids (`eyelid_skin`)
+    for (const s of [-1, 1]) {
+      eyeBox(s * 4, 30, 20, s * 5, 31, 22, PAL.taupeDark, 'eyelid_skin');
+      eyeBox(s * 4, 27, 20, s * 5, 27, 22, PAL.taupeDark, 'eyelid_skin');
+      eyeBox(s * 4, 28, 20, s * 5, 29, 22, (x, y, z) => {
         if (y === 28 && z === 21) return PAL.eyePupil;
         if (y === 29 && z === 21) return PAL.eyeGlint;
         return PAL.eyeAmber;
-      });
+      }, 'eye_cornea');
     }
   });
 
@@ -273,7 +376,6 @@ function buildMeadowGreyHareRig(id = ASSET_ID, ctx = {}) {
   part('jaw', 'head', [0, 24, 19], [-6, 21, 18], [6, 27, 28], (draw) => {
     draw.loft(head, 18, 27, mouth.lower);
     mouth.dentition(draw, false);
-    mouth.condyle(draw);
   });
 
   // 5. TALL UPRIGHT BLACK-TIPPED EARS (`ear_L`, `ear_R`)
@@ -471,6 +573,7 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'meadow_grey_hare',
   }),
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,

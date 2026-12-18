@@ -1,0 +1,713 @@
+{
+  "version": 1,
+  "batch": "session5-wave4-pi5",
+  "pack": "furnishings/portable_items",
+  "generatedAt": "2026-12-18T10:25:25.893Z",
+  "count": 20,
+  "items": [
+    {
+      "id": "pi_item_wooden_bucket",
+      "name": "铁箍橡木水桶",
+      "wave": "PI5-W1",
+      "modulePath": "src/content/packs/furnishings/portable_items/item_wooden_bucket.js",
+      "category": "portable_item",
+      "tags": [
+        "wooden_bucket"
+      ],
+      "mounts": [
+        {
+          "kind": "surface",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.23,
+            0.24,
+            0.2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pi_item_coin_pouch",
+      "name": "压花铜扣钱袋",
+      "wave": "PI5-W1",
+      "modulePath": "src/content/packs/furnishings/portable_items/item_coin_pouch.js",
+      "category": "portable_item",
+      "tags": [
+        "coin_pouch"
+      ],
+      "mounts": [
+        {
+          "kind": "surface",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.128,
+            0.168,
+            0.12
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pi_item_grain_sack",
+      "name": "扎口粗麻粮袋",
+      "wave": "PI5-W1",
+      "modulePath": "src/content/packs/furnishings/portable_items/item_grain_sack.js",
+      "category": "portable_item",
+      "tags": [
+        "grain_sack"
+      ],
+      "mounts": [
+        {
+          "kind": "cargo",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.352,
+            0.448,
+            0.32
+          ]
+        },
+        {
+          "kind": "surface",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.352,
+            0.448,
+            0.32
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pi_item_cargo_crate",
+      "name": "铁角条板货箱",
+      "wave": "PI5-W1",
+      "modulePath": "src/content/packs/furnishings/portable_items/item_cargo_crate.js",
+      "category": "portable_item",
+      "tags": [
+        "cargo_crate",
+        "crate",
+        "supply_box"
+      ],
+      "mounts": [
+        {
+          "kind": "cargo",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.336,
+            0.312,
+            0.36
+          ]
+        },
+        {
+          "kind": "surface",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.336,
+            0.312,
+            0.36
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pi_item_herb_bundle",
+      "name": "麻绳捆扎干草药束",
+      "wave": "PI5-W2",
+      "modulePath": "src/content/packs/furnishings/portable_items/item_herb_bundle.js",
+      "category": "portable_item",
+      "tags": [
+        "herb_bundle"
+      ],
+      "mounts": [
+        {
+          "kind": "display",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.192,
+            0.104,
+            0.112
+          ]
+        },
+        {
+          "kind": "surface",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.192,
+            0.104,
+            0.112
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pi_item_inkwell",
+      "name": "黄铜盖玻璃墨水瓶",
+      "wave": "PI5-W2",
+      "modulePath": "src/content/packs/furnishings/portable_items/item_inkwell.js",
+      "category": "portable_item",
+      "tags": [
+        "inkwell"
+      ],
+      "mounts": [
+        {
+          "kind": "surface",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.096,
+            0.16,
+            0.096
+          ]
+        },
+        {
+          "kind": "display",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.096,
+            0.16,
+            0.096
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pi_item_ledger_book",
+      "name": "铜角硬皮商行账簿",
+      "wave": "PI5-W2",
+      "modulePath": "src/content/packs/furnishings/portable_items/item_ledger_book.js",
+      "category": "portable_item",
+      "tags": [
+        "ledger_book",
+        "ledger"
+      ],
+      "mounts": [
+        {
+          "kind": "surface",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.272,
+            0.08,
+            0.208
+          ]
+        },
+        {
+          "kind": "display",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.272,
+            0.08,
+            0.208
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pi_item_parchment_sheet",
+      "name": "漆封木轴羊皮卷",
+      "wave": "PI5-W2",
+      "modulePath": "src/content/packs/furnishings/portable_items/item_parchment_sheet.js",
+      "category": "portable_item",
+      "tags": [
+        "parchment_sheet"
+      ],
+      "mounts": [
+        {
+          "kind": "display",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.32,
+            0.08,
+            0.064
+          ]
+        },
+        {
+          "kind": "surface",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.32,
+            0.08,
+            0.064
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pi_item_produce_basket",
+      "name": "编藤果蔬提篮",
+      "wave": "PI5-W3",
+      "modulePath": "src/content/packs/furnishings/portable_items/item_produce_basket.js",
+      "category": "portable_item",
+      "tags": [
+        "produce_basket"
+      ],
+      "mounts": [
+        {
+          "kind": "display",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.22,
+            0.28,
+            0.3
+          ]
+        },
+        {
+          "kind": "surface",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.22,
+            0.28,
+            0.3
+          ]
+        },
+        {
+          "kind": "cargo",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.22,
+            0.28,
+            0.3
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pi_item_wine_barrel",
+      "name": "双箍橡木葡萄酒桶",
+      "wave": "PI5-W3",
+      "modulePath": "src/content/packs/furnishings/portable_items/item_wine_barrel.js",
+      "category": "portable_item",
+      "tags": [
+        "wine_barrel",
+        "barrel"
+      ],
+      "mounts": [
+        {
+          "kind": "cargo",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.312,
+            0.384,
+            0.312
+          ]
+        },
+        {
+          "kind": "display",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.312,
+            0.384,
+            0.312
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pi_item_ale_cask",
+      "name": "铜塞麦酒小桶",
+      "wave": "PI5-W3",
+      "modulePath": "src/content/packs/furnishings/portable_items/item_ale_cask.js",
+      "category": "portable_item",
+      "tags": [
+        "ale_cask"
+      ],
+      "mounts": [
+        {
+          "kind": "cargo",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.348,
+            0.312,
+            0.264
+          ]
+        },
+        {
+          "kind": "display",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.348,
+            0.312,
+            0.264
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pi_item_lantern_small",
+      "name": "锻铁琉璃手提小灯",
+      "wave": "PI5-W3",
+      "modulePath": "src/content/packs/furnishings/portable_items/item_lantern_small.js",
+      "category": "portable_item",
+      "tags": [
+        "lantern_small",
+        "lantern"
+      ],
+      "mounts": [
+        {
+          "kind": "surface",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.112,
+            0.256,
+            0.112
+          ]
+        },
+        {
+          "kind": "display",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.112,
+            0.256,
+            0.112
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pi_item_potion_bottle",
+      "name": "软木塞琥珀药剂瓶",
+      "wave": "PI5-W4",
+      "modulePath": "src/content/packs/furnishings/portable_items/item_potion_bottle.js",
+      "category": "portable_item",
+      "tags": [
+        "potion_bottle"
+      ],
+      "mounts": [
+        {
+          "kind": "display",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.112,
+            0.208,
+            0.112
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pi_item_apothecary_jar",
+      "name": "釉陶标签药材罐",
+      "wave": "PI5-W4",
+      "modulePath": "src/content/packs/furnishings/portable_items/item_apothecary_jar.js",
+      "category": "portable_item",
+      "tags": [
+        "apothecary_jar"
+      ],
+      "mounts": [
+        {
+          "kind": "display",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.16,
+            0.24,
+            0.16
+          ]
+        },
+        {
+          "kind": "surface",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.16,
+            0.24,
+            0.16
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pi_item_tailor_shears",
+      "name": "精钢裁缝大剪",
+      "wave": "PI5-W4",
+      "modulePath": "src/content/packs/furnishings/portable_items/item_tailor_shears.js",
+      "category": "portable_item",
+      "tags": [
+        "tailor_shears"
+      ],
+      "mounts": [
+        {
+          "kind": "surface",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.192,
+            0.048,
+            0.128
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pi_item_magnifying_glass",
+      "name": "黄铜木柄放大镜",
+      "wave": "PI5-W4",
+      "modulePath": "src/content/packs/furnishings/portable_items/item_magnifying_glass.js",
+      "category": "portable_item",
+      "tags": [
+        "magnifying_glass"
+      ],
+      "mounts": [
+        {
+          "kind": "surface",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.224,
+            0.048,
+            0.112
+          ]
+        },
+        {
+          "kind": "display",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.224,
+            0.048,
+            0.112
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pi_item_rope_coil",
+      "name": "盘扎麻绳卷",
+      "wave": "PI5-W5",
+      "modulePath": "src/content/packs/furnishings/portable_items/item_rope_coil.js",
+      "category": "portable_item",
+      "tags": [
+        "rope_coil"
+      ],
+      "mounts": [
+        {
+          "kind": "surface",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.208,
+            0.08,
+            0.128
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pi_item_watering_can",
+      "name": "铆铜长嘴浇水壶",
+      "wave": "PI5-W5",
+      "modulePath": "src/content/packs/furnishings/portable_items/item_watering_can.js",
+      "category": "portable_item",
+      "tags": [
+        "watering_can"
+      ],
+      "mounts": [
+        {
+          "kind": "surface",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.16,
+            0.22,
+            0.28
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pi_item_wax_seal_kit",
+      "name": "木盒火漆印章套件",
+      "wave": "PI5-W5",
+      "modulePath": "src/content/packs/furnishings/portable_items/item_wax_seal_kit.js",
+      "category": "portable_item",
+      "tags": [
+        "wax_seal_kit"
+      ],
+      "mounts": [
+        {
+          "kind": "surface",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.224,
+            0.112,
+            0.176
+          ]
+        },
+        {
+          "kind": "display",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.224,
+            0.112,
+            0.176
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pi_item_burlap_parcel_sack",
+      "name": "蜡封捆绳商运小包",
+      "wave": "PI5-W5",
+      "modulePath": "src/content/packs/furnishings/portable_items/item_burlap_parcel_sack.js",
+      "category": "portable_item",
+      "tags": [
+        "burlap_sack",
+        "parcel",
+        "tied_parcel",
+        "small_parcel",
+        "sack"
+      ],
+      "mounts": [
+        {
+          "kind": "cargo",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.26,
+            0.18,
+            0.16
+          ]
+        },
+        {
+          "kind": "surface",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "sizeM": [
+            0.26,
+            0.18,
+            0.16
+          ]
+        }
+      ]
+    }
+  ]
+}

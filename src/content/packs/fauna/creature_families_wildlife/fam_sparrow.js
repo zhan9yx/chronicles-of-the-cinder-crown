@@ -8,9 +8,60 @@
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 
-const MOTION_PROFILE = Object.freeze({
+const VOXEL_SIZE_ADULT = 0.007;
+
+export const eyeProfile = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: false,
+  moodTint: 'chestnut_alert',
+});
+
+export const eyeSockets = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.035, 0.021, 0.028], max: [-0.021, 0.035, 0.042] }, center: [-0.028, 0.028, 0.035], facing: [-1, 0, 0], voxelSize: 0.007, pupilShape: 'Round', irisHex: '#2b1e16', eyelidHex: '#7e3921', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.028, 0.021, 0.028], max: [0.042, 0.035, 0.042] }, center: [0.035, 0.028, 0.035], facing: [1, 0, 0], voxelSize: 0.007, pupilShape: 'Round', irisHex: '#2b1e16', eyelidHex: '#7e3921', nocturnal: false },
+]);
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'avian',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L', 'foot_L']),
+      at: Object.freeze([0, -5 * VOXEL_SIZE_ADULT, 1 * VOXEL_SIZE_ADULT]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R', 'foot_R']),
+      at: Object.freeze([0, -5 * VOXEL_SIZE_ADULT, 1 * VOXEL_SIZE_ADULT]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, 1.4 * VOXEL_SIZE_ADULT, 10 * VOXEL_SIZE_ADULT]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+});
+
+export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
-  strideHz: 2.6,
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'spread',
+  attackStyle: 'beak_peck_spur',
+  intelligenceTier: 'Low',
+  eyeProfile,
+  emergentActions: Object.freeze(['seed_peck', 'eaves_hop', 'dust_bathe']),
+  strideHz: 1.85,
   wingAsymmetry: 0.08,
   glideRatio: 0.35,
   idle: 'preen',
@@ -132,6 +183,9 @@ function createWorldRig(id, vs, ctx = {}, options = {}) {
           const iy = Math.round(y);
           const iz = Math.round(z);
           g.set(ix - wx0, iy - wy0, iz - wz0, typeof c === 'function' ? c(ix, iy, iz) : c, m);
+        },
+        clear(x, y, z) {
+          g.clear(Math.round(x) - wx0, Math.round(y) - wy0, Math.round(z) - wz0);
         },
         box(x0, y0, z0, x1, y1, z1, c, m = 1) {
           g.box(
@@ -286,6 +340,7 @@ export function buildVisual(ctx = {}) {
     ctx,
     {
       motionProfile: MOTION_PROFILE,
+      motionFit: ctx.motionFit ?? MOTION_FIT,
       availableActions: AVAILABLE_ACTIONS,
       solve(n, t, clip) {
         if (clip === 'walk' || clip === 'run') {
@@ -345,11 +400,31 @@ export function buildVisual(ctx = {}) {
     // Socket core into neck
     wg.ellipsoid(0, 21, 8, 3.6, 3.2, 3.2, crown);
 
-    // Iconic black cheek spots and glossy dark eyes with specular glint
+    // Iconic black cheek spots and Option B Living Eyes at exact original coordinates
     for (const s of [-1, 1]) {
       wg.ellipsoid(s * 4.5, 23, 11, 1.4, 1.5, 1.7, bibBlack);
-      wg.ellipsoid(s * 4.1, 25.5, 13.5, 1.35, 1.45, 1.45, 0x161416);
-      wg.set(s * 5, 26, 14, 0xffffff);
+      for (const dx of [5, 6]) {
+        for (let y = 25; y <= 28; y += 1) {
+          for (let z = 13; z <= 15; z += 1) wg.clear(s * dx, y, z);
+        }
+      }
+      for (let y = 25; y <= 28; y += 1) {
+        for (let z = 13; z <= 14; z += 1) wg.set(s * 3, y, z, 0x161416);
+      }
+      for (const dx of [4, 5]) {
+        for (let y = 25; y <= 26; y += 1) {
+          for (let z = 13; z <= 14; z += 1) {
+            const col = (y === 26 && z === 14 && dx === 5) ? 0xffffff : (z === 14 ? 0x161416 : 0x2b1e16);
+            wg.set(s * dx, y, z, col, 'eye_cornea');
+          }
+        }
+      }
+      for (const dx of [4, 5]) {
+        for (let y = 27; y <= 28; y += 1) {
+          for (let z = 13; z <= 14; z += 1) wg.set(s * dx, y, z, crown, 'eyelid_skin');
+        }
+      }
+      for (let z = 13; z <= 14; z += 1) wg.set(s * 5, 29, z, crown);
     }
 
     // Integral short conical seed-cracking beak (no separate jaw bone -> 0 oral cavity issues)
@@ -483,7 +558,9 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  return complete();
+  const handle = complete();
+  handle.motionFit = MOTION_FIT;
+  return handle;
 }
 
 export const entry = Object.freeze({
@@ -496,7 +573,10 @@ export const entry = Object.freeze({
     ranks: ['adult', 'young'],
     forms: ['base', 'round_wing'],
   },
+  eyeProfile,
+  eyeSockets,
   motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   buildVisual,
 });

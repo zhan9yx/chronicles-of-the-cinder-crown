@@ -66,7 +66,7 @@ export const atomicSpec = hostSpec(
     socket: 'c4_mf_furn_copper_gourd_alembic_still_sock_interact',
     at: [0.46, 0.84, 0],
     clearanceM: [0.44, 0.28, 0.4],
-    accepts: ['herb_bundle', 'oil_phial', 'spore_jar', 'copper_funnel'],
+    accepts: ['herb_bundle', 'oil_phial', 'spore_jar', 'copper_funnel', 'herb', 'potion_bottle', 'potion_vial', 'apothecary_jar', 'flask'],
   }
 );
 

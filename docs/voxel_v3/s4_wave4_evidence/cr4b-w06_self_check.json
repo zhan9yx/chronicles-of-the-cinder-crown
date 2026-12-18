@@ -1,0 +1,735 @@
+{
+  "schemaVersion": 1,
+  "session": "session4-new-wave4-partA",
+  "baselineSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "wave": "CR4B-W06",
+  "totalCount": 38,
+  "passedCount": 38,
+  "allPassed": true,
+  "actionsGate": null,
+  "motionQualityGate": null,
+  "results": [
+    {
+      "id": "hero_body_petite_088",
+      "packId": "pack_hero_avatar_exemplars",
+      "wave": "CR4B-W06",
+      "kind": "hero_exemplar",
+      "path": "src/content/packs/fauna/hero_avatar_exemplars/hero_body_petite_088.js",
+      "ok": true,
+      "stats": {
+        "bones": 25,
+        "lod0Verts": 22024,
+        "lod1Verts": 6748,
+        "lod0Cornea": 48,
+        "lod1Cornea": 8,
+        "lod0Eyelid": 160,
+        "lod1Eyelid": 48,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "hero_body_standard_100",
+      "packId": "pack_hero_avatar_exemplars",
+      "wave": "CR4B-W06",
+      "kind": "hero_exemplar",
+      "path": "src/content/packs/fauna/hero_avatar_exemplars/hero_body_standard_100.js",
+      "ok": true,
+      "stats": {
+        "bones": 25,
+        "lod0Verts": 57700,
+        "lod1Verts": 19468,
+        "lod0Cornea": 48,
+        "lod1Cornea": 16,
+        "lod0Eyelid": 72,
+        "lod1Eyelid": 68,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "hero_body_stout_114",
+      "packId": "pack_hero_avatar_exemplars",
+      "wave": "CR4B-W06",
+      "kind": "hero_exemplar",
+      "path": "src/content/packs/fauna/hero_avatar_exemplars/hero_body_stout_114.js",
+      "ok": true,
+      "stats": {
+        "bones": 25,
+        "lod0Verts": 83372,
+        "lod1Verts": 25888,
+        "lod0Cornea": 48,
+        "lod1Cornea": 12,
+        "lod0Eyelid": 144,
+        "lod1Eyelid": 48,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "hero_head_standard",
+      "packId": "pack_hero_avatar_exemplars",
+      "wave": "CR4B-W06",
+      "kind": "hero_exemplar",
+      "path": "src/content/packs/fauna/hero_avatar_exemplars/hero_head_standard.js",
+      "ok": true,
+      "stats": {
+        "bones": 8,
+        "lod0Verts": 8736,
+        "lod1Verts": 3132,
+        "lod0Cornea": 64,
+        "lod1Cornea": 8,
+        "lod0Eyelid": 240,
+        "lod1Eyelid": 144,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c2_rc_race_morningstar_human",
+      "packId": "pack_c2_races_classes_builds",
+      "wave": "CR4B-W06",
+      "kind": "race_character",
+      "path": "src/content/packs/races_classes/raceSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 16,
+        "lod0Verts": 12300,
+        "lod1Verts": 6024,
+        "lod0Cornea": 64,
+        "lod1Cornea": 20,
+        "lod0Eyelid": 152,
+        "lod1Eyelid": 28,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c2_rc_race_steppe_nomad_human",
+      "packId": "pack_c2_races_classes_builds",
+      "wave": "CR4B-W06",
+      "kind": "race_character",
+      "path": "src/content/packs/races_classes/raceSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 16,
+        "lod0Verts": 14708,
+        "lod1Verts": 6312,
+        "lod0Cornea": 80,
+        "lod1Cornea": 20,
+        "lod0Eyelid": 128,
+        "lod1Eyelid": 28,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c2_rc_race_wood_elf",
+      "packId": "pack_c2_races_classes_builds",
+      "wave": "CR4B-W06",
+      "kind": "race_character",
+      "path": "src/content/packs/races_classes/raceSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 16,
+        "lod0Verts": 20908,
+        "lod1Verts": 8484,
+        "lod0Cornea": 64,
+        "lod1Cornea": 8,
+        "lod0Eyelid": 152,
+        "lod1Eyelid": 36,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c2_rc_race_astral_high_elf",
+      "packId": "pack_c2_races_classes_builds",
+      "wave": "CR4B-W06",
+      "kind": "race_character",
+      "path": "src/content/packs/races_classes/raceSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 16,
+        "lod0Verts": 19728,
+        "lod1Verts": 8716,
+        "lod0Cornea": 64,
+        "lod1Cornea": 8,
+        "lod0Eyelid": 152,
+        "lod1Eyelid": 36,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c2_rc_race_underdark_drow",
+      "packId": "pack_c2_races_classes_builds",
+      "wave": "CR4B-W06",
+      "kind": "race_character",
+      "path": "src/content/packs/races_classes/raceSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 16,
+        "lod0Verts": 21200,
+        "lod1Verts": 8708,
+        "lod0Cornea": 64,
+        "lod1Cornea": 4,
+        "lod0Eyelid": 152,
+        "lod1Eyelid": 32,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c2_rc_race_copperanvil_shield_dwarf",
+      "packId": "pack_c2_races_classes_builds",
+      "wave": "CR4B-W06",
+      "kind": "race_character",
+      "path": "src/content/packs/races_classes/raceSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 16,
+        "lod0Verts": 31712,
+        "lod1Verts": 13128,
+        "lod0Cornea": 88,
+        "lod1Cornea": 24,
+        "lod0Eyelid": 168,
+        "lod1Eyelid": 20,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c2_rc_race_deepforge_gold_dwarf",
+      "packId": "pack_c2_races_classes_builds",
+      "wave": "CR4B-W06",
+      "kind": "race_character",
+      "path": "src/content/packs/races_classes/raceSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 16,
+        "lod0Verts": 32116,
+        "lod1Verts": 14308,
+        "lod0Cornea": 88,
+        "lod1Cornea": 24,
+        "lod0Eyelid": 168,
+        "lod1Eyelid": 28,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c2_rc_race_rivervale_lightfoot_halfling",
+      "packId": "pack_c2_races_classes_builds",
+      "wave": "CR4B-W06",
+      "kind": "race_character",
+      "path": "src/content/packs/races_classes/raceSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 16,
+        "lod0Verts": 17952,
+        "lod1Verts": 7860,
+        "lod0Cornea": 88,
+        "lod1Cornea": 32,
+        "lod0Eyelid": 160,
+        "lod1Eyelid": 32,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c2_rc_race_clockwork_rock_gnome",
+      "packId": "pack_c2_races_classes_builds",
+      "wave": "CR4B-W06",
+      "kind": "race_character",
+      "path": "src/content/packs/races_classes/raceSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 16,
+        "lod0Verts": 16908,
+        "lod1Verts": 7316,
+        "lod0Cornea": 88,
+        "lod1Cornea": 24,
+        "lod0Eyelid": 176,
+        "lod1Eyelid": 32,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c2_rc_race_diplomat_half_elf",
+      "packId": "pack_c2_races_classes_builds",
+      "wave": "CR4B-W06",
+      "kind": "race_character",
+      "path": "src/content/packs/races_classes/raceSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 16,
+        "lod0Verts": 19160,
+        "lod1Verts": 8176,
+        "lod0Cornea": 64,
+        "lod1Cornea": 8,
+        "lod0Eyelid": 152,
+        "lod1Eyelid": 36,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c2_rc_race_ironthorn_half_orc",
+      "packId": "pack_c2_races_classes_builds",
+      "wave": "CR4B-W06",
+      "kind": "race_character",
+      "path": "src/content/packs/races_classes/raceSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 16,
+        "lod0Verts": 31716,
+        "lod1Verts": 12596,
+        "lod0Cornea": 88,
+        "lod1Cornea": 28,
+        "lod0Eyelid": 160,
+        "lod1Eyelid": 32,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c2_rc_race_dawn_aasimar",
+      "packId": "pack_c2_races_classes_builds",
+      "wave": "CR4B-W06",
+      "kind": "race_character",
+      "path": "src/content/packs/races_classes/raceSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 16,
+        "lod0Verts": 23752,
+        "lod1Verts": 9928,
+        "lod0Cornea": 64,
+        "lod1Cornea": 8,
+        "lod0Eyelid": 152,
+        "lod1Eyelid": 36,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c2_rc_race_cinder_tiefling",
+      "packId": "pack_c2_races_classes_builds",
+      "wave": "CR4B-W06",
+      "kind": "race_character",
+      "path": "src/content/packs/races_classes/raceSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 18,
+        "lod0Verts": 24104,
+        "lod1Verts": 9380,
+        "lod0Cornea": 64,
+        "lod1Cornea": 8,
+        "lod0Eyelid": 152,
+        "lod1Eyelid": 36,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c2_rc_race_ancient_dragonborn",
+      "packId": "pack_c2_races_classes_builds",
+      "wave": "CR4B-W06",
+      "kind": "race_character",
+      "path": "src/content/packs/races_classes/raceSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 18,
+        "lod0Verts": 54348,
+        "lod1Verts": 19988,
+        "lod0Cornea": 48,
+        "lod1Cornea": 8,
+        "lod0Eyelid": 120,
+        "lod1Eyelid": 20,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c2_rc_race_frostspine_goliath",
+      "packId": "pack_c2_races_classes_builds",
+      "wave": "CR4B-W06",
+      "kind": "race_character",
+      "path": "src/content/packs/races_classes/raceSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 16,
+        "lod0Verts": 25736,
+        "lod1Verts": 10116,
+        "lod0Cornea": 64,
+        "lod1Cornea": 8,
+        "lod0Eyelid": 152,
+        "lod1Eyelid": 36,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c2_rc_race_astral_bladekin",
+      "packId": "pack_c2_races_classes_builds",
+      "wave": "CR4B-W06",
+      "kind": "race_character",
+      "path": "src/content/packs/races_classes/raceSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 16,
+        "lod0Verts": 27608,
+        "lod1Verts": 11268,
+        "lod0Cornea": 64,
+        "lod1Cornea": 8,
+        "lod0Eyelid": 152,
+        "lod1Eyelid": 36,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c2_rc_race_sporelight_myconid_kin",
+      "packId": "pack_c2_races_classes_builds",
+      "wave": "CR4B-W06",
+      "kind": "race_character",
+      "path": "src/content/packs/races_classes/raceSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 16,
+        "lod0Verts": 31232,
+        "lod1Verts": 11460,
+        "lod0Cornea": 88,
+        "lod1Cornea": 24,
+        "lod0Eyelid": 160,
+        "lod1Eyelid": 40,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c7_face_human",
+      "packId": "pack_c7_race_facial_expressions",
+      "wave": "CR4B-W06",
+      "kind": "race_facial",
+      "path": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 14,
+        "lod0Verts": 57048,
+        "lod1Verts": 18080,
+        "lod0Cornea": 152,
+        "lod1Cornea": 28,
+        "lod0Eyelid": 160,
+        "lod1Eyelid": 72,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c7_face_elf",
+      "packId": "pack_c7_race_facial_expressions",
+      "wave": "CR4B-W06",
+      "kind": "race_facial",
+      "path": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 14,
+        "lod0Verts": 54832,
+        "lod1Verts": 17468,
+        "lod0Cornea": 152,
+        "lod1Cornea": 32,
+        "lod0Eyelid": 152,
+        "lod1Eyelid": 92,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c7_face_drow",
+      "packId": "pack_c7_race_facial_expressions",
+      "wave": "CR4B-W06",
+      "kind": "race_facial",
+      "path": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 14,
+        "lod0Verts": 58408,
+        "lod1Verts": 18544,
+        "lod0Cornea": 168,
+        "lod1Cornea": 24,
+        "lod0Eyelid": 152,
+        "lod1Eyelid": 76,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c7_face_dwarf",
+      "packId": "pack_c7_race_facial_expressions",
+      "wave": "CR4B-W06",
+      "kind": "race_facial",
+      "path": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 14,
+        "lod0Verts": 64224,
+        "lod1Verts": 19868,
+        "lod0Cornea": 160,
+        "lod1Cornea": 36,
+        "lod0Eyelid": 168,
+        "lod1Eyelid": 108,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c7_face_duergar",
+      "packId": "pack_c7_race_facial_expressions",
+      "wave": "CR4B-W06",
+      "kind": "race_facial",
+      "path": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 14,
+        "lod0Verts": 62204,
+        "lod1Verts": 19388,
+        "lod0Cornea": 160,
+        "lod1Cornea": 36,
+        "lod0Eyelid": 168,
+        "lod1Eyelid": 108,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c7_face_halfling",
+      "packId": "pack_c7_race_facial_expressions",
+      "wave": "CR4B-W06",
+      "kind": "race_facial",
+      "path": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 14,
+        "lod0Verts": 52572,
+        "lod1Verts": 15796,
+        "lod0Cornea": 152,
+        "lod1Cornea": 28,
+        "lod0Eyelid": 160,
+        "lod1Eyelid": 72,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c7_face_half_orc",
+      "packId": "pack_c7_race_facial_expressions",
+      "wave": "CR4B-W06",
+      "kind": "race_facial",
+      "path": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 14,
+        "lod0Verts": 71512,
+        "lod1Verts": 21032,
+        "lod0Cornea": 160,
+        "lod1Cornea": 32,
+        "lod0Eyelid": 180,
+        "lod1Eyelid": 104,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c7_face_half_elf",
+      "packId": "pack_c7_race_facial_expressions",
+      "wave": "CR4B-W06",
+      "kind": "race_facial",
+      "path": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 14,
+        "lod0Verts": 57256,
+        "lod1Verts": 17776,
+        "lod0Cornea": 152,
+        "lod1Cornea": 28,
+        "lod0Eyelid": 152,
+        "lod1Eyelid": 72,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c7_face_gnome",
+      "packId": "pack_c7_race_facial_expressions",
+      "wave": "CR4B-W06",
+      "kind": "race_facial",
+      "path": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 14,
+        "lod0Verts": 56568,
+        "lod1Verts": 16760,
+        "lod0Cornea": 152,
+        "lod1Cornea": 32,
+        "lod0Eyelid": 184,
+        "lod1Eyelid": 96,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c7_face_saltcave_gnome",
+      "packId": "pack_c7_race_facial_expressions",
+      "wave": "CR4B-W06",
+      "kind": "race_facial",
+      "path": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 14,
+        "lod0Verts": 54608,
+        "lod1Verts": 16728,
+        "lod0Cornea": 152,
+        "lod1Cornea": 32,
+        "lod0Eyelid": 160,
+        "lod1Eyelid": 100,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c7_face_tiefling",
+      "packId": "pack_c7_race_facial_expressions",
+      "wave": "CR4B-W06",
+      "kind": "race_facial",
+      "path": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 14,
+        "lod0Verts": 65608,
+        "lod1Verts": 20296,
+        "lod0Cornea": 136,
+        "lod1Cornea": 28,
+        "lod0Eyelid": 152,
+        "lod1Eyelid": 72,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c7_face_dragonborn",
+      "packId": "pack_c7_race_facial_expressions",
+      "wave": "CR4B-W06",
+      "kind": "race_facial",
+      "path": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 14,
+        "lod0Verts": 78168,
+        "lod1Verts": 23500,
+        "lod0Cornea": 136,
+        "lod1Cornea": 36,
+        "lod0Eyelid": 128,
+        "lod1Eyelid": 64,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c7_face_clifferry_folk",
+      "packId": "pack_c7_race_facial_expressions",
+      "wave": "CR4B-W06",
+      "kind": "race_facial",
+      "path": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 14,
+        "lod0Verts": 56616,
+        "lod1Verts": 17844,
+        "lod0Cornea": 168,
+        "lod1Cornea": 28,
+        "lod0Eyelid": 152,
+        "lod1Eyelid": 72,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c7_face_lampborn",
+      "packId": "pack_c7_race_facial_expressions",
+      "wave": "CR4B-W06",
+      "kind": "race_facial",
+      "path": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 14,
+        "lod0Verts": 57928,
+        "lod1Verts": 18252,
+        "lod0Cornea": 136,
+        "lod1Cornea": 28,
+        "lod0Eyelid": 152,
+        "lod1Eyelid": 80,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c7_face_ridgeborn",
+      "packId": "pack_c7_race_facial_expressions",
+      "wave": "CR4B-W06",
+      "kind": "race_facial",
+      "path": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 14,
+        "lod0Verts": 65764,
+        "lod1Verts": 19600,
+        "lod0Cornea": 152,
+        "lod1Cornea": 28,
+        "lod0Eyelid": 136,
+        "lod1Eyelid": 96,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c7_face_catfolk",
+      "packId": "pack_c7_race_facial_expressions",
+      "wave": "CR4B-W06",
+      "kind": "race_facial",
+      "path": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 14,
+        "lod0Verts": 59012,
+        "lod1Verts": 18208,
+        "lod0Cornea": 168,
+        "lod1Cornea": 28,
+        "lod0Eyelid": 200,
+        "lod1Eyelid": 112,
+        "preset": null
+      },
+      "issues": []
+    },
+    {
+      "id": "c7_face_woodland_giant",
+      "packId": "pack_c7_race_facial_expressions",
+      "wave": "CR4B-W06",
+      "kind": "race_facial",
+      "path": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
+      "ok": true,
+      "stats": {
+        "bones": 14,
+        "lod0Verts": 68040,
+        "lod1Verts": 20516,
+        "lod0Cornea": 160,
+        "lod1Cornea": 32,
+        "lod0Eyelid": 168,
+        "lod1Eyelid": 88,
+        "preset": null
+      },
+      "issues": []
+    }
+  ]
+}

@@ -67,8 +67,27 @@ const ORAL_TONGUE = 0xe69098;
  * 2. Songbird Motion Profile, Bipedal Contact Fit & Action Repertoire
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: false,
+  moodTint: 'amber_alert',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.025, 0, 0.01], max: [-0.015, 0.01, 0.02] }, center: [-0.02, 0.005, 0.015], facing: [-1, 0, 0], voxelSize: 0.005, pupilShape: 'Round', irisHex: '#221d1a', eyelidHex: '#268e5e', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.02, 0, 0.01], max: [0.03, 0.01, 0.02] }, center: [0.025, 0.005, 0.015], facing: [1, 0, 0], voxelSize: 0.005, pupilShape: 'Round', irisHex: '#221d1a', eyelidHex: '#268e5e', nocturnal: false },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'folded',
+  attackStyle: 'beak_peck_spur',
+  intelligenceTier: 'Low',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['dawn_chirp', 'seed_crack', 'crest_bob']),
   idle: 'perch',
   strideHz: 1.56,
   sway: 0.068,
@@ -108,7 +127,7 @@ const FWD_AXIS = Object.freeze([0, 0, 1]);
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -153,6 +172,8 @@ const FINCH_JOINT_LIMITS = Object.freeze({
   wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.36, 0.36], ry: [-0.55, 0.55], rz: [-0.85, 0.85] }),
   wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.3, 0.3], ry: [-0.5, 0.5], rz: [-0.7, 0.7] }),
   wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.3, 0.3], ry: [-0.5, 0.5], rz: [-0.7, 0.7] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.88, 0.02], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.88, 0.02], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
 });
 
 const BODY_PROFILE = axialProfile([
@@ -288,37 +309,66 @@ export function build(ctx = {}) {
     neckToHeadPlug.draw(loft, FEATHER_JADE);
   });
 
-  // 3. Head: Vivid Jade Crown Crest, Glossy Ringed Eyes & Crisp Conical Ivory Upper Beak
-  add('head', 'neck', [0, 30, 12], [-7, 25, 8], [7, 38, 25], ({ point, loft }) => {
-    loft(BODY_PROFILE, 12, 23, (x, y, z, v, u) => {
-      if (z >= 17 && y < MOUTH_LIP(z)) return null;
-      return shadeFinchPlumage(x, y, z, v, u);
-    });
-    headToNeckPlug.draw(loft, FEATHER_JADE);
-    // Sharp pointed ivory-gold conical beak tip
-    point(0, 29, 23, BEAK_TIP(0, 29, 23));
-    point(0, 29, 24, BEAK_TIP(0, 29, 24));
-    point(0, 30, 22, BEAK_IVORY(0, 30, 22));
-
-    // Jaunty emerald crown crest plume on top of head
-    fillTaperedTube(point, 0, 35, 13, 0, 37, 10, 1.4, 0.7, (x, y, z) =>
-      FEATHER_EMERALD(x, y, z),
-    );
-
-    // Bright glossy black songbird eyes framed by pale cream eye-ring
-    for (const sx of [-1, 1]) {
-      const ex = sx * 5;
-      for (let dy = -1; dy <= 1; dy += 1) {
-        for (let dz = -1; dz <= 1; dz += 1) {
-          if (Math.abs(dy) + Math.abs(dz) === 1) {
-            point(ex, 31 + dy, 15 + dz, EYE_RING);
+  // 3. Head: Vivid Jade Crown Crest, Option B Living Eyes & Crisp Conical Ivory Upper Beak
+  {
+    const lo = [-7, 25, 8];
+    const hi = [7, 38, 25];
+    const pivot = [0, 30, 12];
+    builder.bone('head', 'neck', pivot, [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1], [pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2]], (g) => {
+      const point = (x, y, z, color, mat = 1) => {
+        if (color != null && color !== 0) g.set(Math.round(x) - lo[0], Math.round(y) - lo[1], Math.round(z) - lo[2], color, mat);
+      };
+      const clear = (x, y, z) => {
+        g.clear(Math.round(x) - lo[0], Math.round(y) - lo[1], Math.round(z) - lo[2]);
+      };
+      const loft = (profile, start, end, shade) => {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const col = shade(x, y, z, (y - cy) / ry, x / rx);
+              if (col != null) point(x, y, z, col, 1);
+            }
+          }
+        }
+      };
+      loft(BODY_PROFILE, 12, 23, (x, y, z, v, u) => {
+        if (z >= 17 && y < MOUTH_LIP(z)) return null;
+        return shadeFinchPlumage(x, y, z, v, u);
+      });
+      headToNeckPlug.draw(loft, FEATHER_JADE);
+      point(0, 29, 23, BEAK_TIP(0, 29, 23));
+      point(0, 29, 24, BEAK_TIP(0, 29, 24));
+      point(0, 30, 22, BEAK_IVORY(0, 30, 22));
+      fillTaperedTube(point, 0, 35, 13, 0, 37, 10, 1.4, 0.7, (x, y, z) =>
+        FEATHER_EMERALD(x, y, z),
+      );
+      // Option B Living Eyes at exact original coordinates
+      for (const sx of [-1, 1]) {
+        for (const dx of [5, 6]) {
+          for (let y = 30; y <= 33; y++) {
+            for (let z = 14; z <= 16; z++) clear(sx * dx, y, z);
+          }
+        }
+        for (const dx of [4, 5]) {
+          for (let y = 30; y <= 31; y++) {
+            for (let z = 14; z <= 15; z++) {
+              const col = (y === 31 && z === 15 && dx === 5) ? 0xf8f4e6 : (z === 15 ? 0x121214 : 0x221d1a);
+              point(sx * dx, y, z, col, 'eye_cornea');
+            }
+          }
+        }
+        for (const dx of [4, 5]) {
+          for (let y = 32; y <= 33; y++) {
+            for (let z = 14; z <= 15; z++) {
+              point(sx * dx, y, z, 0x268e5e, 'eyelid_skin');
+            }
           }
         }
       }
-      point(ex, 31, 15, EYE_BLACK);
-      point(ex + sx, 31, 15, EYE_BLACK);
-    }
-  });
+    });
+  }
 
   // 4. Jaw: Compact Tapered Lower Seed-Cracking Beak Mandible (no oversized condyle or teeth)
   add('jaw', 'head', [0, 29, 16], [-3, 27, 16], [3, 30, 23], ({ point, rod, loft }) => {
@@ -480,7 +530,7 @@ export function build(ctx = {}) {
       [lx - 2, 1, -4],
       [lx + 2, 8, 2],
       ({ point }) => {
-        fillTaperedTube(point, lx, 7, -2, lx, 2, 0, 0.95, 0.85, (x, y, z) =>
+        fillTaperedTube(point, lx, 7, -2, lx, 1, 0, 1.35, 1.25, (x, y, z) =>
           LEG_ROSE_TAN(x, y, z),
         );
       },
@@ -519,6 +569,7 @@ export function build(ctx = {}) {
   }
 
   const handle = builder.complete();
+  handle.motionFit = ctx.motionFit ?? MOTION_FIT;
   handle.groundOffsetY = 0;
   return wrapFinchHopGait(handle);
 }
@@ -720,6 +771,8 @@ export const ASSET_ENTRY = Object.freeze({
   budget: BUDGET,
   iconRecipe: ICON_RECIPE,
   creatureMeta: CREATURE_META,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

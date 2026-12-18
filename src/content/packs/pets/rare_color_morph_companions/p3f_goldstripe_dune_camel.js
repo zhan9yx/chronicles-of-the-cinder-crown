@@ -25,8 +25,59 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'HorizontalRect', nocturnalDilate: false, nightGlow: 0.12, moodTint: Object.freeze([0.36, 0.26, 0.16]) });
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.115, 0.023, 0.115], max: [-0.092, 0.069, 0.184] }, center: [-0.1035, 0.046, 0.1495], facing: [-1, 0, 0], voxelSize: 0.023, pupilShape: 'HorizontalRect', irisHex: '#2a1d14', eyelidHex: '#c8a464', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.115, 0.023, 0.115], max: [0.138, 0.069, 0.184] }, center: [0.1265, 0.046, 0.1495], facing: [1, 0, 0], voxelSize: 0.023, pupilShape: 'HorizontalRect', irisHex: '#2a1d14', eyelidHex: '#c8a464', nocturnal: false },
+]);
+
+function partMatOptB(boneFn, name, parent, pivot, lo, hi, draw, safeRodOffset = false) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  boneFn(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const ix = Math.round(x) - a, iy = Math.round(y) - b, iz = Math.round(z) - c;
+      if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
+      if (mat) g.set(ix, iy, iz, color, mat);
+      else g.set(ix, iy, iz, color);
+    };
+    const clear = (x, y, z) => {
+      const ix = Math.round(x) - a, iy = Math.round(y) - b, iz = Math.round(z) - c;
+      if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
+      g.clear(ix, iy, iz);
+    };
+    const rod = (nodes, color) => {
+      const colFn = safeRodOffset && typeof color === 'function'
+        ? (x, y, z) => color(x + a, y + b, z + c)
+        : color;
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color: colFn, stepsPerSeg: 44 }
+      );
+    };
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
 const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'quadruped',
+  attackStyle: 'hoof_kick',
+  intelligenceTier: 'Low',
+  emergentActions: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   idle: 'graze',
   strideHz: 1.28,
   breathHz: 0.30,
@@ -107,13 +158,13 @@ function makeLimits() {
     tail_0: jointLimits('tail_0', false, { rx: [-0.48, 0.54], ry: [-0.58, 0.58], rz: [-0.28, 0.28] }),
     tail_1: jointLimits('tail_1', false, { rx: [-0.48, 0.54], ry: [-0.58, 0.58], rz: [-0.28, 0.28] }),
     leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.82, 0.80], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
-    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.34, 0.90], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.90], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
     leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.82, 0.80], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
-    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.34, 0.90], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.90], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
     leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.80, 0.80], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
-    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.82, 0.42], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.82, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
     leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.80, 0.80], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
-    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.82, 0.42], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.82, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   };
 }
 
@@ -324,15 +375,34 @@ export function buildVisual(ctx = {}) {
 
   // 4. Head (proud camel skull, heavy lidded dark eyes, rounded desert ears, brass-studded bridle)
   const headPlug = loftSocketPlug(profile, 44, -1, 0.22, 2);
-  part('head', 'neck_1', [0, 70, 44], [-9, 60, headPlug.from - 2], [9, 79, 60], ({ point, rod, loft }) => {
+  partMatOptB(r.bone, 'head', 'neck_1', [0, 70, 44], [-9, 60, headPlug.from - 2], [9, 79, 60], ({ point, clear, rod, loft }) => {
     headPlug.draw(loft, pal.warmSand);
     loft(profile, 44, 57, mouth.upper);
     for (const s of [-1, 1]) {
       // Small rounded desert camel ears
       rod([[s * 4.5, 74.0, 45.5, 1.8], [s * 6.0, 76.5, 45.0, 1.4]], pal.warmSand);
-      // Heavy brow ridge shading calm dark eyes
-      box(point, s * 4, 71, 49, s * 5, 72, 51, pal.darkEye);
-      box(point, s * 4, 73, 49, s * 6, 73, 51, pal.goldStripe);
+      // Option B locked living camel eyes at exact original coordinates (s*4..5, y=71..73, z=49..51)
+      for (let dz = 49; dz <= 51; dz++) {
+        for (let dy = 71; dy <= 73; dy++) {
+          clear(s * 5, dy, dz);
+          clear(s * 6, dy, dz);
+        }
+      }
+      for (let dz = 49; dz <= 51; dz++) {
+        for (let dy = 71; dy <= 72; dy++) {
+          point(s * 3, dy, dz, 0x120c08);
+          const isGlint = dy === 72 && dz === 51;
+          const isPupil = dy === 71 && dz === 50;
+          point(s * 4, dy, dz, isGlint ? 0xf7f0e0 : isPupil ? 0x0b0806 : 0x2a1d14, 'eye_cornea');
+        }
+        point(s * 5, 71, dz, dz === 50 ? 0x0b0806 : 0x2a1d14, 'eye_cornea');
+        point(s * 5, 72, dz, dz === 51 ? 0xf7f0e0 : 0x2a1d14, 'eye_cornea');
+        // Heavy desert upper eyelid shutter + brow ridge
+        point(s * 4, 73, dz, 0xc8a464, 'eyelid_skin');
+        point(s * 5, 73, dz, 0xc8a464, 'eyelid_skin');
+        point(s * 6, 73, dz, 0xc68b2e, 'eyelid_skin');
+        point(s * 5, 74, dz, 0xc68b2e, 'eyelid_skin');
+      }
       // Slit desert nostrils
       point(s * 2, 68, 57, pal.clawDark(s * 2, 68, 57));
     }
@@ -413,6 +483,8 @@ export const ASSET_ENTRY = Object.freeze({
   dietType: 'herbivore',
   voxelSize: VOXEL_SIZE,
   availableActions: AVAILABLE_ACTIONS,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   buildVisual,

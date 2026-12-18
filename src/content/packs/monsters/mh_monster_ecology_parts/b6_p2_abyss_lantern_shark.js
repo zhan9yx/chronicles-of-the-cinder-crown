@@ -61,6 +61,42 @@ export const availableActions = Object.freeze([
   'dash',
 ]);
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.72, nightGlow: 0.55, moodTint: 'predator_gold' });
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.224, -0.032, 0.32]),
+      max: Object.freeze([-0.128, 0.16, 0.48]),
+    }),
+    center: Object.freeze([-0.176, 0.048, 0.4]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.032,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xe8b832,
+    eyelidHex: 0x10141c,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.16, -0.032, 0.32]),
+      max: Object.freeze([0.256, 0.16, 0.48]),
+    }),
+    center: Object.freeze([0.208, 0.048, 0.4]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.032,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xe8b832,
+    eyelidHex: 0x10141c,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const motionProfile = Object.freeze({
   archetype: 'aquatic',
   idle: 'coil',
@@ -71,6 +107,12 @@ export const motionProfile = Object.freeze({
   jawOpen: 0.62,
   curiosity: 0.16,
   availableActions: RIG_ACTIONS,
+  intelligenceTier: 'Low',
+  attackStyle: 'tail_whip',
+  emergentActions: Object.freeze(['sun_bask', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'gel',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
 });
 
 const UP_VEC = Object.freeze([0, 1, 0]);
@@ -219,6 +261,20 @@ export function buildVisual(ctx = {}) {
   });
 
   const part = sculptor(model);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    model.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // 1. SPINE_0 (massive muscular anterior shark trunk, z = 6..18)
   part('spine_0', 'root', [0, 15, 12], [-10, 4, 4], [10, 26, 20], (draw) => {
@@ -226,18 +282,24 @@ export function buildVisual(ctx = {}) {
   });
 
   // 2. HEAD (fierce broad shark head, 5 gill slits, glowing eyes, double-row upper fangs)
-  part('head', 'spine_0', [0, 15, 18], [-10, 5, 11], [10, 25, 42], (draw) => {
+  partEye('head', 'spine_0', [0, 15, 18], [-10, 5, 11], [10, 25, 42], (draw, setMat) => {
     plugHead.draw(draw.loft, PALETTE.abyssBlack);
     draw.loft(sharkProfile, 18, 40, mouth.upper);
     mouth.dentition(draw, true);
 
-    // Glowing cyan-slit abyssal predator eyes
+    // Glowing cyan-slit abyssal predator eyes (semantic eyelid + cornea)
     for (const s of [-1, 1]) {
-      const ex = s * 6;
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dz = -1; dz <= 1; dz++) {
-          const col = dz === 0 && dy === 0 ? PALETTE.eyeSlit : PALETTE.eyeGlow;
-          draw.point(ex, 16 + dy, 30 + dz, col);
+      for (let x = Math.min(s * 5, s * 7); x <= Math.max(s * 5, s * 7); x++) {
+        for (let y = 14; y <= 19; y++) {
+          for (let z = 28; z <= 32; z++) {
+            const isCore = y >= 15 && y <= 17 && z >= 29 && z <= 31;
+            if (isCore) {
+              const col = (y === 16 && z === 30) ? PALETTE.eyeSlit : PALETTE.eyeGlow;
+              setMat(x, y, z, col, 'eye_cornea');
+            } else if (y >= 18 || y === 14 || z === 28 || z === 32) {
+              setMat(x, y, z, PALETTE.abyssBlack, 'eyelid_skin');
+            }
+          }
         }
       }
       // Double-row serrated upper shark fangs along jaw rim
@@ -283,7 +345,8 @@ export function buildVisual(ctx = {}) {
 
   // 4. JAW (articulated fierce lower shark jaw with double-row serrated fangs via oralSculpt)
   part('jaw', 'head', hinge, [-7, 5, 23], [7, 15, 40], (draw) => {
-    mouth.condyle({ rod: draw.rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    draw.rod([[-1.847, 11, 25, 2.75], [1.847, 11, 25, 2.75]], mouth.meta.gum);
     draw.loft(sharkProfile, 24, 38, mouth.lower);
     mouth.dentition(draw, false);
 
@@ -585,6 +648,8 @@ export const ASSET_ENTRY = Object.freeze({
   pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
   bounds: DEFAULT_BOUNDS,
   colliders: Object.freeze([DEFAULT_COLLIDER]),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile,
   motionFit,
   availableActions,

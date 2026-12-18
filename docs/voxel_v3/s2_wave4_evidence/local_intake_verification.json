@@ -1,0 +1,49 @@
+{
+  "session": "S2_WAVE4",
+  "verifiedBy": "local intake (Claude Opus 5.5, worktree opus/w4-s2-buildings-megacity)",
+  "baseCommit": "a105305a",
+  "zip": {
+    "name": "session2-buildings-all-and-megacity-l01-l20.zip",
+    "sha256": "c46b62777d65214face37f924a042e3feeffe442c192f6657ea8bedb5a37e519",
+    "entries": 502,
+    "testzip": "ok",
+    "pathTraversal": 0,
+    "forbiddenPaths": 0,
+    "antiDrift": { "expected": 462, "missing": 0, "extraNonEvidence": 0 },
+    "evidencePngsNotCommitted": 4
+  },
+  "counts": { "existingFiles": 441, "newLandmarkFiles": 20, "routingManifest": 1, "evidenceJson": 36 },
+  "checks": {
+    "nodeCheck": "461/461 pass",
+    "dualLodProbe": {
+      "buildable": 459,
+      "helperNoBuild": 2,
+      "throws": 0,
+      "emptyBuffers": 0,
+      "dropsOver20PctVsHead": 0,
+      "gainsOver20PctVsHead": 0,
+      "identicalLodVertexCountsVsHead": "862/878",
+      "maxDropVsHead": "-6.4% (p4s2_stepped_plaza_fountain_obelisk lod1, static water fill removed)"
+    },
+    "water": {
+      "targets": 127,
+      "handleWaterLayoutOrFeatures": 0,
+      "waterMaterialBuffers": 0,
+      "filesWithFluidContainers": 123,
+      "fluidContainersNotDryClosedShell": 0
+    },
+    "roomKit": { "targets": 443, "compileRoomKitPass": 443, "layoutConsumed": 443 },
+    "threeImports": { "stripTargets": 23, "stillImporting": 0, "landmarksImporting": 0, "packThreeGateStale": 23 },
+    "landmarkBounds": { "landmarks": 20, "toleranceM": 0.0625, "failing": 0, "hydraulicSlotMismatch": 0 },
+    "hygiene": { "middot": 0, "emoji": 0 },
+    "engPacks": "PASS 107 packs / 2759 entries / 0 violations",
+    "copyAndIpStrict": "0 errors, 0 warnings in delivery files",
+    "engAtoms": "PASS (matches HEAD: review 36, unmatchedPorts 300)",
+    "turn14Architecture": "8/10, same 2 failures as HEAD"
+  },
+  "fixesApplied": [
+    "181 roomKit build(...args) wrappers forwarded a ctx-only call as the id argument, so build({lodLevel:1}) and the new buildVisual alias silently built LOD0; ctx-only calls now route to the base builder as (entryId, ctx).",
+    "Removed the atomicSpec added to p3a_water_drop_forge_hammer.js and p3a_quench_fume_hood_trough.js: station ports carried clearanceM/accepts and no port bound a furnishing socket, which made readAtomicSpec throw and crashed eng:atoms.",
+    "landmark_routing_manifest.json shipped empty (landmarkCount 0, all 20 MC kits missing); regenerated from the 20 landmark modules and site_plan_metrics.json."
+  ]
+}

@@ -234,7 +234,7 @@ export const atomicSpec = {
       socket: 'sock_vat_front',
       at: [toWorldX(12), toWorldY(SHELF_TOP_Y), toWorldZ(33)],
       clearanceM: [0.22, 0.36, 0.68],
-      accepts: ['dye_jar', 'stir_rod', 'cloth_bolt', 'bucket', 'basket'],
+      accepts: ['dye_jar', 'stir_rod', 'cloth_bolt', 'bucket', 'basket', 'inkwell', 'watering_can', 'tailor_shears'],
     },
     {
       id: 'right_shelf_surface',
@@ -242,7 +242,7 @@ export const atomicSpec = {
       socket: 'sock_vat_front',
       at: [toWorldX(97), toWorldY(SHELF_TOP_Y), toWorldZ(33)],
       clearanceM: [0.22, 0.36, 0.68],
-      accepts: ['dye_jar', 'stir_rod', 'cloth_bolt', 'bucket', 'basket'],
+      accepts: ['dye_jar', 'stir_rod', 'cloth_bolt', 'bucket', 'basket', 'inkwell', 'watering_can', 'tailor_shears'],
     },
   ],
 };

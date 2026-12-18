@@ -56,8 +56,56 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.65,
+  nightGlow: 0.35,
+  moodTint: 'feral_amber',
+});
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.125, 0.05, 0.2]),
+      max: Object.freeze([-0.05, 0.175, 0.3]),
+    }),
+    center: Object.freeze([-0.0875, 0.1, 0.2375]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.025,
+    pupilShape: 'Round',
+    irisHex: 0xf59e0b,
+    eyelidHex: 0x354742,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.075, 0.05, 0.2]),
+      max: Object.freeze([0.15, 0.175, 0.3]),
+    }),
+    center: Object.freeze([0.1125, 0.1, 0.2375]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.025,
+    pupilShape: 'Round',
+    irisHex: 0xf59e0b,
+    eyelidHex: 0x354742,
+    nocturnal: true,
+  }),
+]);
+export const INTELLIGENCE_TIER = 'Low';
+export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'tantrum', 'forage', 'flee_panic']);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  attackStyle: 'club_overhead',
+  intelligenceTier: INTELLIGENCE_TIER,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  emergentActions: EMERGENT_PRIMITIVES,
   idle: 'guard',
   strideHz: 1.42,
   sway: 0.072,
@@ -65,11 +113,11 @@ export const MOTION_PROFILE = Object.freeze({
   counter: 0.110,
   crestLag: 0.24,
   breathHz: 0.42,
-  breath: 0.016,
+  breath: 0,
   curiosity: 0.16,
-  windup: 0.40,
-  strike: 0.20,
-  recovery: 0.50,
+  windup: 0.38,
+  strike: 0.19,
+  recovery: 0.48,
 });
 
 export const CREATURE_FAMILY = Object.freeze({
@@ -199,9 +247,9 @@ function makeLimits() {
     arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.52, 0.96], ry: [-0.46, 0.46], rz: [-0.34, 0.60] }),
     arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.36, 0.26], ry: [-0.30, 0.30], rz: [-0.20, 0.20] }),
     leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.82, 0.72], ry: [-0.22, 0.22], rz: [-0.20, 0.20] }),
-    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.18, 0.94], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.94], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
     leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.82, 0.72], ry: [-0.22, 0.22], rz: [-0.20, 0.20] }),
-    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.18, 0.94], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 0.94], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   };
 }
 
@@ -316,6 +364,9 @@ function buildTrollRig(id, ctx = {}) {
       const point = (x, y, z, color, matKey = 1) => {
         if (color != null && color !== 0) g.set(x - a, y - b, z - c, color, matKey);
       };
+      const clear = (x, y, z) => {
+        g.clear(x - a, y - b, z - c);
+      };
       const rod = (nodes, color) =>
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
@@ -333,7 +384,7 @@ function buildTrollRig(id, ctx = {}) {
           }
         }
       };
-      draw({ point, rod, loft });
+      draw({ point, clear, rod, loft });
     });
   };
 
@@ -392,7 +443,7 @@ function buildTrollRig(id, ctx = {}) {
   });
 
   // 4. HEAD ([0, 71, 11]) - Low-Browed Troll Skull, Vaulted Palate, Sealed Throat, Hooked Nose & Semantic Amber Eyes
-  partMat('head', 'neck', [0, 71, 11], [-12, 64, 2], [12, 83, 27], ({ point, rod, loft }) => {
+  partMat('head', 'neck', [0, 71, 11], [-12, 64, 2], [12, 83, 27], ({ point, clear, rod, loft }) => {
     loft(headProfile, 3, 21, (x, y, z, v) => {
       if (z >= 15 && Math.abs(x) <= 2) {
         const vaultY = Math.abs(x) === 0 ? 72 : (Math.abs(x) === 1 ? 71 : 69);
@@ -417,14 +468,25 @@ function buildTrollRig(id, ctx = {}) {
       (x, y, z) => (y < 71.5 ? pal.hideWart(x, y, z) : primaryHide(x, y, z)),
     );
 
-    // Heavy warty overhanging brow & fierce amber eyes with clear eye_cornea / eyelid_skin separation (L = -X, R = +X)
-    box(point, -7, 77, 15, 7, 79, 20, pal.hideDark);
+    // Option B in-place recessed troll sockets: heavy overhanging brow shutter, dark backing & recessed fierce amber eyes
+    box(point, -7, 78, 15, 7, 79, 20, pal.hideDark);
     for (const s of [-1, 1]) {
-      box(point, s * 3, 76, 18, s * 6, 76, 21, pal.hideDark, 'eyelid_skin');
-      box(point, s * 3, 73, 18, s * 6, 73, 21, pal.hideDark, 'eyelid_skin');
-      box(point, s * 3, 74, 18, s * 5, 75, 21, pal.eyeAmber, 'eye_cornea');
+      const x0 = Math.min(s * 3, s * 5);
+      const x1 = Math.max(s * 3, s * 5);
+      for (let x = x0; x <= x1; x += 1) {
+        for (let y = 73; y <= 77; y += 1) {
+          for (let z = 18; z <= 22; z += 1) clear(x, y, z);
+        }
+      }
+      // Solid dark orbital backing wall (z = 18)
+      box(point, x0, 73, 18, x1, 76, 18, pal.hideDark, 1);
+      // Recessed amber cornea with round dark pupil (z = 19..21, y = 74..75)
+      box(point, x0, 74, 19, x1, 75, 21, pal.eyeAmber, 'eye_cornea');
       point(s * 4, 74, 21, pal.pupilDark(s * 4, 74, 21), 'eye_cornea');
       point(s * 4, 75, 21, pal.pupilDark(s * 4, 75, 21), 'eye_cornea');
+      // Lower eyelid rim (y = 73) & 2-voxel overhanging heavy brow shutter (y = 76..77, z = 19..22)
+      box(point, x0, 73, 19, x1, 73, 21, pal.hideDark, 'eyelid_skin');
+      box(point, x0, 76, 19, x1, 77, 22, pal.hideDark, 'eyelid_skin');
     }
 
     // Damp marsh-moss tufts sprouting on crown
@@ -693,6 +755,7 @@ export const ASSET_ENTRY = Object.freeze({
     tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
   }),
   creatureFamily: CREATURE_FAMILY,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

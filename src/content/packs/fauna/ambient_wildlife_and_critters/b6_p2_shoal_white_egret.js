@@ -18,7 +18,7 @@
  *   hinged `jaw` (`oral: mouth.meta`) for spear-fishing strikes.
  * - Tall slender charcoal-black wading legs (`leg_{L,R}_upper -> leg_{L,R}_lower -> foot_{L,R}`)
  *   ending in bright yellow spreading 4-toed feet strictly grounded at `y = 0`
- *   (`groundOffsetY = 0`) and bipedal `motionFit` (`preset: 'humanoid'`).
+ *   (`groundOffsetY = 0`) and bipedal `motionFit` (`preset: 'avian'`).
  */
 
 import {
@@ -68,6 +68,62 @@ const ORAL_TONGUE = 0xea9ca2;
  * 2. Wading Egret Motion Profile, Bipedal Contact Fit & Action Repertoire
  * ========================================================================== */
 
+function createEyeSculptor(r) {
+  let eyeG = null;
+  let eyeLo = null;
+  const origBone = r.bone.bind(r);
+  const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
+    if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
+    return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+      const prevG = eyeG;
+      const prevLo = eyeLo;
+      if (name === 'head') {
+        eyeG = g;
+        eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
+      }
+      fn(g);
+      eyeG = prevG;
+      eyeLo = prevLo;
+    });
+  };
+  const part = sculptor({ bone });
+  const eyeSet = (x, y, z, color, mat) => {
+    if (!eyeG || !eyeLo) return;
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    const lx = xi - eyeLo[0];
+    const ly = yi - eyeLo[1];
+    const lz = zi - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      const c = typeof color === 'function' ? color(xi, yi, zi) : color;
+      if (c != null) eyeG.set(lx, ly, lz, c, mat);
+    }
+  };
+  const eyeBox = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+    const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+    for (let z = za; z <= zb; z++) {
+      for (let y = ya; y <= yb; y++) {
+        for (let x = xa; x <= xb; x++) {
+          const c = typeof colorOrFn === 'function' ? colorOrFn(x, y, z) : colorOrFn;
+          if (c != null) eyeSet(x, y, z, c, mat);
+        }
+      }
+    }
+  };
+  return { part, eyeSet, eyeBox };
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+});
+export const eyeProfile = EYE_PROFILE;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'perch',
@@ -83,6 +139,13 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.22,
   strike: 0.12,
   recovery: 0.28,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: 'Low',
+  attackStyle: 'beak_peck_spur',
+  emergentActions: Object.freeze(['preen', 'dust_bathe', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'folded',
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -109,7 +172,7 @@ const FWD_AXIS = Object.freeze([0, 0, 1]);
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -393,7 +456,7 @@ export function build(ctx = {}) {
     },
   });
 
-  const add = sculptor(builder);
+  const { part: add, eyeBox } = createEyeSculptor(builder);
 
   // 1. Torso: Streamlined Snow-White Body + Cascading Scapular Aigrette Plumes
   add('torso', 'root', [0, 42, -1], [-10, 33, -24], [10, 52, 16], ({ point, loft }) => {
@@ -452,12 +515,13 @@ export function build(ctx = {}) {
     mouth.dentition({ point }, true);
     headToNeck2Plug.draw(loft, PLUME_SNOW);
 
-    // Vivid yellow-green lores & piercing golden eyes
+    // Vivid yellow-green lores (`eyelid_skin`) & piercing golden eyes (`eye_cornea`)
     for (const sx of [-1, 1]) {
-      point(sx * 2, 77, 24, LORE_LIME(sx * 2, 77, 24));
-      point(sx * 3, 78, 23, EYE_IRIS);
-      point(sx * 3, 77, 23, EYE_IRIS);
-      point(sx * 3, 78, 24, EYE_PUPIL);
+      eyeBox(sx * 2, 79, 22, sx * 3, 80, 25, LORE_LIME, 'eyelid_skin');
+      eyeBox(sx * 2, 76, 22, sx * 3, 76, 25, LORE_LIME, 'eyelid_skin');
+      eyeBox(sx * 2, 77, 23, sx * 3, 78, 24, (x, y, z) => (
+        Math.abs(x) === 3 && y === 78 && z === 24 ? EYE_PUPIL : EYE_IRIS
+      ), 'eye_cornea');
     }
 
     // Two delicate trailing occipital crown plumes (nape aigrettes) streaming backward
@@ -476,7 +540,7 @@ export function build(ctx = {}) {
 
   // 5. Jaw: Articulated Lower Mandible of Sharp Dagger Bill
   add('jaw', 'head', [0, 75.5, 25], [-3, 73, 24], [3, 77, 36], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
+    
     loft(BODY_PROFILE, 25, 35, mouth.lower);
     mouth.dentition({ point }, false);
   });
@@ -690,6 +754,40 @@ export function createInstance(config = {}) {
   });
 }
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.027, 0, 0.027]),
+      max: Object.freeze([-0.009, 0.045, 0.063]),
+    }),
+    center: Object.freeze([-0.018, 0.018, 0.045]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.009,
+    pupilShape: 'Round',
+    irisHex: 0xe8b824,
+    eyelidHex: 0xa8c83c,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.018, 0, 0.027]),
+      max: Object.freeze([0.036, 0.045, 0.063]),
+    }),
+    center: Object.freeze([0.027, 0.018, 0.045]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.009,
+    pupilShape: 'Round',
+    irisHex: 0xe8b824,
+    eyelidHex: 0xa8c83c,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   id: ASSET_ID,
@@ -725,6 +823,7 @@ export const ASSET_ENTRY = Object.freeze({
   availableActions: AVAILABLE_ACTIONS,
   createInstance,
   buildVisual,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

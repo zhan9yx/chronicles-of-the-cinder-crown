@@ -182,7 +182,7 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_dock_rod_rail_right',
       at: Object.freeze([wx(84), wy(36), wz(78)]),
       accepts: Object.freeze(['fishing_rod', 'bamboo_rod', 'landing_net']),
-      clearanceM: Object.freeze([0.18, 1.85, 0.24]),
+      clearanceM: Object.freeze([0.3, 1.85, 0.24]),
     }),
     Object.freeze({
       id: 'port_rod_holder_display_right',
@@ -190,7 +190,7 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_dock_rod_rail_right',
       at: Object.freeze([wx(100), wy(36), wz(78)]),
       accepts: Object.freeze(['fishing_rod', 'bamboo_rod', 'landing_net']),
-      clearanceM: Object.freeze([0.18, 1.85, 0.24]),
+      clearanceM: Object.freeze([0.3, 1.85, 0.24]),
     }),
     Object.freeze({
       id: 'port_deck_creel_surface',

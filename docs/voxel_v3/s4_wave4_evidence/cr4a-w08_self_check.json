@@ -1,0 +1,317 @@
+{
+  "schemaVersion": 1,
+  "session": "session4-new-wave4-partA",
+  "baselineSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "wave": "CR4A-W08",
+  "totalCount": 16,
+  "passedCount": 16,
+  "allPassed": true,
+  "actionsGate": null,
+  "motionQualityGate": null,
+  "results": [
+    {
+      "id": "c2_pet_pack_companion_burro",
+      "packId": "pack_c2_pets_companions",
+      "wave": "CR4A-W08",
+      "kind": "creature",
+      "path": "src/content/packs/pets/p3f_pack_companion_burro.js",
+      "ok": true,
+      "stats": {
+        "bones": 19,
+        "lod0Verts": 41116,
+        "lod1Verts": 13364,
+        "lod0Cornea": 40,
+        "lod1Cornea": 32,
+        "lod0Eyelid": 112,
+        "lod1Eyelid": 20,
+        "preset": "ungulate"
+      },
+      "issues": []
+    },
+    {
+      "id": "c2_pet_royal_homing_dove",
+      "packId": "pack_c2_pets_companions",
+      "wave": "CR4A-W08",
+      "kind": "creature",
+      "path": "src/content/packs/pets/b6_p2_royal_homing_dove.js",
+      "ok": true,
+      "stats": {
+        "bones": 22,
+        "lod0Verts": 18408,
+        "lod1Verts": 6216,
+        "lod0Cornea": 48,
+        "lod1Cornea": 36,
+        "lod0Eyelid": 128,
+        "lod1Eyelid": 48,
+        "preset": "avian"
+      },
+      "issues": []
+    },
+    {
+      "id": "c2_pet_steppe_redtail_falcon",
+      "packId": "pack_c2_pets_companions",
+      "wave": "CR4A-W08",
+      "kind": "creature",
+      "path": "src/content/packs/pets/b6_p2_steppe_redtail_falcon.js",
+      "ok": true,
+      "stats": {
+        "bones": 20,
+        "lod0Verts": 32744,
+        "lod1Verts": 9624,
+        "lod0Cornea": 48,
+        "lod1Cornea": 32,
+        "lod0Eyelid": 120,
+        "lod1Eyelid": 40,
+        "preset": "avian"
+      },
+      "issues": []
+    },
+    {
+      "id": "c5_pet_acorn_striped_chipmunk",
+      "packId": "pack_c2_pets_companions",
+      "wave": "CR4A-W08",
+      "kind": "creature",
+      "path": "src/content/packs/pets/p3f_acorn_striped_chipmunk.js",
+      "ok": true,
+      "stats": {
+        "bones": 23,
+        "lod0Verts": 19516,
+        "lod1Verts": 6600,
+        "lod0Cornea": 56,
+        "lod1Cornea": 20,
+        "lod0Eyelid": 88,
+        "lod1Eyelid": 32,
+        "preset": "plantigrade"
+      },
+      "issues": []
+    },
+    {
+      "id": "c5_pet_carrier_homing_pigeon",
+      "packId": "pack_c2_pets_companions",
+      "wave": "CR4A-W08",
+      "kind": "creature",
+      "path": "src/content/packs/pets/b6_p2_carrier_homing_pigeon.js",
+      "ok": true,
+      "stats": {
+        "bones": 21,
+        "lod0Verts": 30140,
+        "lod1Verts": 9660,
+        "lod0Cornea": 40,
+        "lod1Cornea": 24,
+        "lod0Eyelid": 128,
+        "lod1Eyelid": 52,
+        "preset": "avian"
+      },
+      "issues": []
+    },
+    {
+      "id": "c5_pet_clover_lop_rabbit",
+      "packId": "pack_c2_pets_companions",
+      "wave": "CR4A-W08",
+      "kind": "creature",
+      "path": "src/content/packs/pets/p3f_clover_lop_rabbit.js",
+      "ok": true,
+      "stats": {
+        "bones": 21,
+        "lod0Verts": 30352,
+        "lod1Verts": 9332,
+        "lod0Cornea": 32,
+        "lod1Cornea": 20,
+        "lod0Eyelid": 56,
+        "lod1Eyelid": 32,
+        "preset": "canid"
+      },
+      "issues": []
+    },
+    {
+      "id": "c5_pet_hearth_ginger_cat",
+      "packId": "pack_c2_pets_companions",
+      "wave": "CR4A-W08",
+      "kind": "creature",
+      "path": "src/content/packs/pets/p3f_hearth_ginger_cat.js",
+      "ok": true,
+      "stats": {
+        "bones": 18,
+        "lod0Verts": 28044,
+        "lod1Verts": 9612,
+        "lod0Cornea": 56,
+        "lod1Cornea": 16,
+        "lod0Eyelid": 208,
+        "lod1Eyelid": 52,
+        "preset": "canid"
+      },
+      "issues": []
+    },
+    {
+      "id": "c5_pet_pack_grey_donkey",
+      "packId": "pack_c2_pets_companions",
+      "wave": "CR4A-W08",
+      "kind": "creature",
+      "path": "src/content/packs/pets/p3f_pack_grey_donkey.js",
+      "ok": true,
+      "stats": {
+        "bones": 23,
+        "lod0Verts": 37736,
+        "lod1Verts": 11732,
+        "lod0Cornea": 32,
+        "lod1Cornea": 32,
+        "lod0Eyelid": 104,
+        "lod1Eyelid": 24,
+        "preset": "ungulate"
+      },
+      "issues": []
+    },
+    {
+      "id": "c5_pet_pasture_sheepdog",
+      "packId": "pack_c2_pets_companions",
+      "wave": "CR4A-W08",
+      "kind": "creature",
+      "path": "src/content/packs/pets/p3f_pasture_sheepdog.js",
+      "ok": true,
+      "stats": {
+        "bones": 22,
+        "lod0Verts": 35960,
+        "lod1Verts": 10924,
+        "lod0Cornea": 104,
+        "lod1Cornea": 40,
+        "lod0Eyelid": 112,
+        "lod1Eyelid": 60,
+        "preset": "canid"
+      },
+      "issues": []
+    },
+    {
+      "id": "c5_pet_perch_crested_parakeet",
+      "packId": "pack_c2_pets_companions",
+      "wave": "CR4A-W08",
+      "kind": "creature",
+      "path": "src/content/packs/pets/b6_p2_perch_crested_parakeet.js",
+      "ok": true,
+      "stats": {
+        "bones": 21,
+        "lod0Verts": 23336,
+        "lod1Verts": 7652,
+        "lod0Cornea": 32,
+        "lod1Cornea": 16,
+        "lod0Eyelid": 72,
+        "lod1Eyelid": 16,
+        "preset": "avian"
+      },
+      "issues": []
+    },
+    {
+      "id": "c3_cw_mon_ruin_clockwork_survey_automaton",
+      "packId": "pack_c3_culture_clockwork_relic_expedition",
+      "wave": "CR4A-W08",
+      "kind": "creature",
+      "path": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p3f_ruin_clockwork_survey_automaton.js",
+      "ok": true,
+      "stats": {
+        "bones": 15,
+        "lod0Verts": 33520,
+        "lod1Verts": 12640,
+        "lod0Cornea": 84,
+        "lod1Cornea": 4,
+        "lod0Eyelid": 168,
+        "lod1Eyelid": 40,
+        "preset": "humanoid"
+      },
+      "issues": []
+    },
+    {
+      "id": "c3_eb_fauna_silver_crest_songbird",
+      "packId": "pack_c3_culture_concord_emerald_bough",
+      "wave": "CR4A-W08",
+      "kind": "creature",
+      "path": "src/content/packs/cultures/concord_emerald_bough/b6_p2_silver_crest_songbird.js",
+      "ok": true,
+      "stats": {
+        "bones": 23,
+        "lod0Verts": 15984,
+        "lod1Verts": 5500,
+        "lod0Cornea": 48,
+        "lod1Cornea": 36,
+        "lod0Eyelid": 144,
+        "lod1Eyelid": 48,
+        "preset": "avian"
+      },
+      "issues": []
+    },
+    {
+      "id": "c3_it_pet_frostspine_watch_mastiff",
+      "packId": "pack_c3_culture_marches_ironthorn",
+      "wave": "CR4A-W08",
+      "kind": "creature",
+      "path": "src/content/packs/cultures/marches_ironthorn/p3f_frostspine_watch_mastiff.js",
+      "ok": true,
+      "stats": {
+        "bones": 23,
+        "lod0Verts": 43644,
+        "lod1Verts": 12288,
+        "lod0Cornea": 32,
+        "lod1Cornea": 16,
+        "lod0Eyelid": 88,
+        "lod1Eyelid": 52,
+        "preset": "canid"
+      },
+      "issues": []
+    },
+    {
+      "id": "c3_sk_fauna_steppe_wild_mustang",
+      "packId": "pack_c3_culture_steppe_nomad_khanate",
+      "wave": "CR4A-W08",
+      "kind": "creature",
+      "path": "src/content/packs/cultures/neutral_steppe_nomad_khanate/p3f_steppe_wild_mustang.js",
+      "ok": true,
+      "stats": {
+        "bones": 22,
+        "lod0Verts": 37892,
+        "lod1Verts": 10988,
+        "lod0Cornea": 48,
+        "lod1Cornea": 24,
+        "lod0Eyelid": 56,
+        "lod1Eyelid": 16,
+        "preset": "ungulate"
+      },
+      "issues": []
+    },
+    {
+      "id": "c4_cw_pet_tame_ferret_pocket_companion",
+      "packId": "pack_c4_culture_clockwork_grand_orrery_foundry",
+      "wave": "CR4A-W08",
+      "kind": "creature",
+      "path": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p3f_tame_ferret_pocket_companion.js",
+      "ok": true,
+      "stats": {
+        "bones": 24,
+        "lod0Verts": 30904,
+        "lod1Verts": 9932,
+        "lod0Cornea": 56,
+        "lod1Cornea": 40,
+        "lod0Eyelid": 112,
+        "lod1Eyelid": 20,
+        "preset": "plantigrade"
+      },
+      "issues": []
+    },
+    {
+      "id": "c4_ca_mon_steam_slag_furnace_golem",
+      "packId": "pack_c4_culture_copperanvil_deepforge_railworks",
+      "wave": "CR4A-W08",
+      "kind": "creature",
+      "path": "src/content/packs/cultures/copperanvil_deepforge_railworks/p3f_steam_slag_furnace_golem.js",
+      "ok": true,
+      "stats": {
+        "bones": 16,
+        "lod0Verts": 40596,
+        "lod1Verts": 15528,
+        "lod0Cornea": 24,
+        "lod1Cornea": 8,
+        "lod0Eyelid": 40,
+        "lod1Eyelid": 20,
+        "preset": "humanoid"
+      },
+      "issues": []
+    }
+  ]
+}

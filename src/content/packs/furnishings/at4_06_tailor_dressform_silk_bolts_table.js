@@ -62,7 +62,7 @@ export const atomicSpec = hostSpec(
     socket: 'sock_c5_furn_tailor_dressform_silk_bolts_table_cut_fabric_front',
     at: [-0.18, 0.86, 0],
     clearanceM: [0.68, 0.26, 0.44],
-    accepts: ['silk_bolt', 'linen_cloth', 'tailor_shears', 'garment_pattern'],
+    accepts: ['silk_bolt', 'linen_cloth', 'tailor_shears', 'garment_pattern', 'shears', 'tailor_tool'],
   },
 );
 

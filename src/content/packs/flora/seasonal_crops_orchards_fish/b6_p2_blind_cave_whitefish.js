@@ -39,15 +39,23 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({ eyeless: true });
+export const EYE_SOCKETS = Object.freeze([]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
   idle: 'coil',
   tailLag: 0.92,
-  strideHz: 2.15,
+  strideHz: 1.85,
   sway: 0.16,
   bob: 0.016,
   jawOpen: 0.36,
   availableActions: AVAILABLE_ACTIONS,
+  anatomicalPreset: 'gel',
+  attackStyle: 'tail_whip',
+  intelligenceTier: 'Instinct',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 const CAVEFISH_JOINT_LIMITS = Object.freeze({
@@ -187,7 +195,9 @@ function buildCavefishRig(id = ASSET_ID, ctx = {}) {
     oral: mouth.meta,
     limits: CAVEFISH_JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    motionProfile: MOTION_PROFILE,
+    eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  motionProfile: MOTION_PROFILE,
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
   });
@@ -241,7 +251,6 @@ function buildCavefishRig(id = ASSET_ID, ctx = {}) {
   // 3. JAW (articulated lower cavefish jaw carved by oralSculpt)
   part('jaw', 'head', hinge, [-5, 7, hinge[2] - 2], [5, 15, 35], (draw) => {
     draw.loft(profile, hinge[2], 33, mouth.lower);
-    mouth.condyle(draw);
     for (let z = mouth.meta.back + 1; z <= 31; z++) {
       draw.point(0, 11, z, PAL.tongue);
     }

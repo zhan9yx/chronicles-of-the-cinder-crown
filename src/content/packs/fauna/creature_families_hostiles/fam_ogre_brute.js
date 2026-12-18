@@ -109,6 +109,12 @@ export const emergentActions = Object.freeze([
   'flee_panic',
 ]);
 
+export const eyeSockets = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.15, 0.2, 0.275], max: [-0.05, 0.25, 0.3] }, center: [-0.1, 0.225, 0.2875], facing: [0, 0, 1], voxelSize: 0.025, pupilShape: 'Round', irisHex: '#df9f2b', eyelidHex: '#6f5e4a', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.075, 0.2, 0.275], max: [0.175, 0.25, 0.3] }, center: [0.125, 0.225, 0.2875], facing: [0, 0, 1], voxelSize: 0.025, pupilShape: 'Round', irisHex: '#df9f2b', eyelidHex: '#6f5e4a', nocturnal: false },
+]);
+
+
 const UP_AXIS = Object.freeze([0, 1, 0]);
 const FWD_AXIS = Object.freeze([0, 0, 1]);
 
@@ -159,6 +165,12 @@ export const MOTION_FIT = Object.freeze({
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  attackStyle: 'club_overhead',
+  intelligenceTier,
+  eyeProfile,
+  emergentActions,
   idle: 'guard',
   strideHz: 0.96,
   sway: 0.088,
@@ -609,10 +621,12 @@ function buildOgreBruteRig(id, ctx = {}) {
         ogreCallusSkin
       );
       clear(s * 3, 91, 14, s * 6, 94, 16);
+      box(s * 3, 91, 12, s * 6, 94, 12, EYE_PUPIL_HEX);
       box(s * 3, 91, 13, s * 6, 91, 14, ogreCallusSkin, 'eyelid_skin');
       box(s * 3, 94, 13, s * 6, 94, 14, ogreCallusSkin, 'eyelid_skin');
       box(s * 3, 92, 13, s * 6, 93, 14, EYE_SCLERA_HEX, 'eye_cornea');
       box(s * 4, 92, 14, s * 5, 93, 14, EYE_PUPIL_HEX, 'eye_cornea');
+      set(s * 5, 93, 14, 0xfaf5e4, 'eye_cornea');
     }
 
     // Carve lower aperture under upper jaw so open mouth rays clear cleanly
@@ -894,6 +908,7 @@ function buildOgreBruteRig(id, ctx = {}) {
   }
 
   const handle = r.complete();
+  handle.motionFit = MOTION_FIT;
   handle.object3D.userData.voxelStats = handle.stats;
   handle.object3D.userData.familyLook = look;
   return handle;
@@ -1114,6 +1129,7 @@ export const ASSET_ENTRY = Object.freeze({
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   eyeProfile,
+  eyeSockets,
   intelligenceTier,
   emergentActions,
   creatureMeta: Object.freeze({

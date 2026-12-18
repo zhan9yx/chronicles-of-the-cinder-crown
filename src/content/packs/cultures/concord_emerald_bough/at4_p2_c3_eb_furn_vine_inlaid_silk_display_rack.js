@@ -168,6 +168,8 @@ export const atomicSpec = Object.freeze({
         'tailor_shears',
         'measuring_rule',
         'thread_spool',
+        'shears',
+        'tailor_tool',
       ]),
       clearanceM: Object.freeze([0.96, 0.34, 0.22]),
     }),

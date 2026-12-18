@@ -31,6 +31,12 @@ export const VOXEL_SIZE_M = 0.016;
 
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'ungulate',
+  bendSign: 1,
+  attackStyle: 'tusk_gore',
+  intelligenceTier: 'Low',
+  eyeProfile: Object.freeze({ pupilShape: 'HorizontalRect', nocturnalDilate: false, nightGlow: 0.10, moodTint: Object.freeze([0.32, 0.22, 0.18]) }),
+  emergentActions: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
   idle: 'graze',
   strideHz: 1.56,
   breathHz: 0.36,
@@ -78,13 +84,19 @@ export const emergentActions = Object.freeze([
   'flee_panic',
 ]);
 
+export const eyeSockets = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.128, 0.016, 0.112], max: [-0.096, 0.048, 0.16] }, center: [-0.112, 0.032, 0.136], facing: [-1, 0, 0], voxelSize: 0.016, pupilShape: 'HorizontalRect', irisHex: '#422a22', eyelidHex: '#b88472', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.112, 0.016, 0.112], max: [0.144, 0.048, 0.16] }, center: [0.128, 0.032, 0.136], facing: [1, 0, 0], voxelSize: 0.016, pupilShape: 'HorizontalRect', irisHex: '#422a22', eyelidHex: '#b88472', nocturnal: false },
+]);
+
+
 const UP_VEC = Object.freeze([0, 1, 0]);
 const FWD_VEC = Object.freeze([0, 0, 1]);
 
 // Cloven trotter pivots sit at y = 5 voxels (0.080m); soles rest flat at y = 0.
 export const motionFit = Object.freeze({
   version: 1,
-  preset: 'heavy',
+  preset: 'ungulate',
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
@@ -246,8 +258,9 @@ function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
   model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
     const [a, b, c] = lo;
     const point = (x, y, z, color, matKey) => (
-      matKey === undefined ? g.set(x - a, y - b, z - c, color) : g.set(x - a, y - b, z - c, color, matKey)
+      matKey === undefined ? g.set(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c, color) : g.set(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c, color, matKey)
     );
+    const clear = (x, y, z) => g.clear(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c);
     const rod = (nodes, color) => g.sculptTaperedSpine(
       nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
       { color, stepsPerSeg: 44 },
@@ -264,7 +277,7 @@ function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
         }
       }
     }
-    draw({ point, rod, loft, grid: g });
+    draw({ point, rod, loft, clear, grid: g });
   });
 }
 
@@ -366,21 +379,34 @@ export function buildVisual(ctx = {}) {
       // Twin dark nostrils on the flat snout disc
       draw.point(s * 2, 26, 47, PALETTE.nostrilDark);
       draw.point(s * 2, 27, 47, PALETTE.nostrilDark);
-      // Small glossy eyes (eye_cornea) tucked under sculpted orbital rims (eyelid_skin)
-      draw.point(s * 8, 33, 33, PALETTE.skinShade, 'eyelid_skin');
-      draw.point(s * 8, 33, 34, PALETTE.skinShade, 'eyelid_skin');
-      draw.point(s * 8, 32, 34, PALETTE.skinShade, 'eyelid_skin');
-      draw.point(s * 8, 30, 33, PALETTE.skinWarm, 'eyelid_skin');
-      draw.point(s * 8, 30, 34, PALETTE.skinWarm, 'eyelid_skin');
-      draw.point(s * 8, 31, 33, PALETTE.eyeDark, 'eye_cornea');
-      draw.point(s * 8, 31, 34, PALETTE.eyeDark, 'eye_cornea');
-      draw.point(s * 8, 32, 33, PALETTE.eyeGlint, 'eye_cornea');
+      // Option B Living Eyes at exact original coordinates
+      for (const dx of [8, 9, 10]) {
+        for (let y = 30; y <= 33; y++) {
+          for (let z = 33; z <= 35; z++) draw.clear(s * dx, y, z);
+        }
+      }
+      for (let y = 30; y <= 33; y++) {
+        for (let z = 33; z <= 35; z++) draw.point(s * 6, y, z, PALETTE.eyeDark);
+      }
+      for (const dx of [7, 8]) {
+        for (let y = 30; y <= 31; y++) {
+          for (let z = 33; z <= 35; z++) {
+            const col = (y === 31 && z === 35 && dx === 8) ? 0xf5efe6 : (y === 31 && z === 34 ? PALETTE.eyeDark : 0x422a22);
+            draw.point(s * dx, y, z, col, 'eye_cornea');
+          }
+        }
+      }
+      for (const dx of [7, 8]) {
+        for (let y = 32; y <= 33; y++) {
+          for (let z = 33; z <= 35; z++) draw.point(s * dx, y, z, PALETTE.skinShade, 'eyelid_skin');
+        }
+      }
+      for (let z = 33; z <= 35; z++) draw.point(s * 9, 34, z, PALETTE.skinShade);
     }
   });
 
   // 6. Articulated Lower Rooting Jaw with Condyle Plug and Tongue
   part('jaw', 'head', hinge, [-8, 19, 30], [8, 29, 46], (draw) => {
-    mouth.condyle({ rod: draw.rod });
     draw.loft(headProfile, 32, 44, mouth.lower);
     mouth.dentition({ point: draw.point }, false);
   });
@@ -484,6 +510,7 @@ export function buildVisual(ctx = {}) {
   }
 
   const handle = model.complete();
+  handle.motionFit = motionFit;
   handle.availableActions = availableActions;
   handle.groundOffsetY = 0;
   if (ctx.scope?.onDispose) {
@@ -571,6 +598,7 @@ export const ASSET_ENTRY = Object.freeze({
   motionFit,
   availableActions,
   eyeProfile,
+  eyeSockets,
   intelligenceTier,
   emergentActions,
   creatureMeta: Object.freeze({

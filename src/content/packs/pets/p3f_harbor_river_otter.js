@@ -57,7 +57,55 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.0475, 0, 0.038]),
+      max: Object.freeze([-0.019, 0.057, 0.0855]),
+    }),
+    center: Object.freeze([-0.03325, 0.02375, 0.06175]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.0095,
+    pupilShape: 'Round',
+    irisHex: 0x241c18,
+    eyelidHex: 0x3e2f24,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.0285, 0, 0.038]),
+      max: Object.freeze([0.057, 0.057, 0.0855]),
+    }),
+    center: Object.freeze([0.04275, 0.02375, 0.06175]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.0095,
+    pupilShape: 'Round',
+    irisHex: 0x241c18,
+    eyelidHex: 0x3e2f24,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: 'Low',
+  attackStyle: 'nimble_stab',
+  emergentActions: Object.freeze(['paw_lick_groom', 'dust_bathe', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  anatomicalPreset: 'plantigrade',
+  bendSign: -1,
   archetype: 'quadruped',
   strideHz: 1.54,
   sway: 0.056,
@@ -128,16 +176,16 @@ export const JOINT_LIMITS = Object.freeze({
   tail_1: jointLimits('tail_1', false, { rx: [-0.48, 0.48], ry: [-0.62, 0.62], rz: [-0.36, 0.36] }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.52, 0.52], ry: [-0.68, 0.68], rz: [-0.4, 0.4] }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.7, 0.68], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.85, 0.4], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.85, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   leg_FL_paw: jointLimits('leg_FL_paw', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.7, 0.68], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.85, 0.4], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.85, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   leg_FR_paw: jointLimits('leg_FR_paw', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.68, 0.72], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.4, 0.88], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.4, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   leg_BL_paw: jointLimits('leg_BL_paw', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.68, 0.72], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.4, 0.88], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.4, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   leg_BR_paw: jointLimits('leg_BR_paw', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
 });
 
@@ -340,12 +388,19 @@ export function buildVisual(ctx = {}) {
 
     mouth.dentition({ point }, true);
 
-    // Bright expressive otter eyes & long white sensory whiskers
+    // Bright expressive otter eyes ('eye_cornea') & orbital lid ('eyelid_skin') + sensory whiskers
     for (const s of [-1, 1]) {
+      for (let z = 26; z <= 30; z++) {
+        for (let dx = 3; dx <= 5; dx++) {
+          point(s * dx, 22, z, PAL.furDeep, 'eyelid_skin');
+          point(s * dx, 23, z, PAL.furDeep, 'eyelid_skin');
+          point(s * dx, 18, z, PAL.furDeep, 'eyelid_skin');
+        }
+      }
       fillBox(point, s * 4 - 1, 19, 27, s * 4 + 1, 21, 29, (x, y, z) => {
         if (y === 21 && z === 29 && x === s * 4) return PAL.eyeGlint;
         return PAL.eyeDark;
-      });
+      }, 'eye_cornea');
       // Solidly attached cream-white whisker tufts flush against muzzle cheeks (no floating specks)
       point(s * 4, 17, 30, PAL.whisker);
       point(s * 5, 17, 30, PAL.whisker);
@@ -511,6 +566,8 @@ export const ASSET_ENTRY = Object.freeze({
   tags: Object.freeze(['pet', 'companion', 'harbor_otter', 'amphibious', 'mustelid']),
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   buildVisual,
   createInstance,

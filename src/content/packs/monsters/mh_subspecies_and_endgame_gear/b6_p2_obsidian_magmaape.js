@@ -69,7 +69,63 @@ const ORAL_TONGUE = 0xbe123c;
  * 2. SS-Tier Magma-Fist Ape Motion Profile, Humanoid Fit & Actions
  * ========================================================================== */
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.48,
+  moodTint: Object.freeze([0.98, 0.80, 0.08]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.196, 0, 0.252], max: [-0.112, 0.056, 0.308] }, center: [-0.154, 0.028, 0.28], facing: [0, 0, 1], voxelSize: 0.028, pupilShape: 'Round', irisHex: '#facc15', eyelidHex: '#292524', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.14, 0, 0.252], max: [0.224, 0.056, 0.308] }, center: [0.182, 0.028, 0.28], facing: [0, 0, 1], voxelSize: 0.028, pupilShape: 'Round', irisHex: '#facc15', eyelidHex: '#292524', nocturnal: false },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'humanoid',
+  intelligenceTier: 'High',
+  attackStyle: 'bear_maul',
+  emergentActions: Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'colossal_boss',
   idle: 'guard',
   strideHz: 1.18,
@@ -456,7 +512,7 @@ export function build(ctx = {}) {
   });
 
   // 4. Roaring Volcanic Ape Skull, Obsidian Sagittal Crest, Gold Eyes & Upper Fangs (`head`, z = 23..36)
-  add('head', 'neck', [0, 56, 23], [-13, 46, 20], [13, 68, 39], ({ point, loft }) => {
+  sculptMatBone(builder, 'head', 'neck', [0, 56, 23], [-13, 46, 20], [13, 68, 39], ({ point, clear, loft }) => {
     loft(BODY_PROFILE, 23, 36, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, FUR_DARK_ASH);
@@ -470,11 +526,29 @@ export function build(ctx = {}) {
         point(sx * 6, 59, z, OBSIDIAN_EDGE(sx * 6, 59, z));
         point(sx * 4, 60, z, OBSIDIAN_CORE(sx * 4, 60, z));
       }
-      // Blazing gold eyes recessed under brow
-      point(sx * 6, 57, 32, EYE_GOLD);
-      point(sx * 6, 58, 32, EYE_GOLD);
-      point(sx * 6, 57, 33, EYE_GOLD);
-      point(sx * 7, 57, 32, EYE_PUPIL);
+      // Option B micro-recessed blazing gold eyes under obsidian brow
+      for (let ey = 56; ey <= 58; ey += 1) {
+        for (let ex = 5; ex <= 7; ex += 1) {
+          clear(sx * ex, ey, 33);
+          clear(sx * ex, ey, 34);
+        }
+      }
+      for (let ey = 56; ey <= 57; ey += 1) {
+        for (let ex = 5; ex <= 7; ex += 1) {
+          point(sx * ex, ey, 31, 0x09090b);
+          const isPupil = ex === 6 && ey === 57;
+          const isGlint = ex === 5 && ey === 57;
+          const col = isGlint ? 0xffffff : isPupil ? EYE_PUPIL : EYE_GOLD;
+          point(sx * ex, ey, 32, col, 'eye_cornea');
+          point(sx * ex, ey, 33, col, 'eye_cornea');
+        }
+      }
+      for (let ex = 5; ex <= 7; ex += 1) {
+        point(sx * ex, 58, 32, 0x292524, 'eyelid_skin');
+        point(sx * ex, 58, 33, 0x292524, 'eyelid_skin');
+        point(sx * ex, 59, 33, 0x292524, 'eyelid_skin');
+        point(sx * ex, 59, 34, 0x292524, 'eyelid_skin');
+      }
 
       // Swept magma-ember cheek tufts
       fillTaperedTube(point, sx * 8, 54, 27, sx * 12, 53, 22, 1.8, 0.7, (x, y, z, t) =>
@@ -490,7 +564,6 @@ export function build(ctx = {}) {
 
   // 5. Articulated Heavy Lower Mandible with Lower Fangs & Charred Chin Beard (`jaw`)
   add('jaw', 'head', [0, 52, 25], [-7, 44, 24], [7, 54, 36], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
     loft(BODY_PROFILE, 25, 35, mouth.lower);
     mouth.dentition({ point }, false);
     for (const sx of [-1, 1]) {
@@ -753,6 +826,8 @@ export const ASSET_ENTRY = Object.freeze({
   creatureMeta: CREATURE_META,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   createInstance,
   buildVisual,

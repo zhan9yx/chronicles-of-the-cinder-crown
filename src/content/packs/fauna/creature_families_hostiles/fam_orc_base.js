@@ -158,8 +158,49 @@ export const MOTION_FIT = Object.freeze({
   ]),
 });
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.133, 0.171, 0.152]),
+      max: Object.freeze([-0.038, 0.266, 0.209]),
+    }),
+    center: Object.freeze([-0.0855, 0.209, 0.171]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.019,
+    pupilShape: 'Round',
+    irisHex: 0xe85a20,
+    eyelidHex: 0x3b4d2a,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.057, 0.171, 0.152]),
+      max: Object.freeze([0.152, 0.266, 0.209]),
+    }),
+    center: Object.freeze([0.1045, 0.209, 0.171]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.019,
+    pupilShape: 'Round',
+    irisHex: 0xe85a20,
+    eyelidHex: 0x3b4d2a,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  attackStyle: 'club_overhead',
+  intelligenceTier,
+  eyeProfile,
+  eyeSockets: EYE_SOCKETS,
+  emergentActions,
   idle: 'forage',
   strideHz: 1.24,
   sway: 0.062,
@@ -690,11 +731,13 @@ function buildOrcCampRaiderRig(id, ctx = {}) {
         ],
         orcCallusTone
       );
+      // Option B recessed orc eye socket: clear outer recess, solid dark backing, 2x3x2 cornea, 2-vox brow overhang & lower shutter
       clear(s * 3, 91, 14, s * 7, 94, 17);
-      box(s * 3, 91, 13, s * 7, 91, 14, orcCallusTone, 'eyelid_skin');
-      box(s * 3, 94, 13, s * 7, 94, 14, orcCallusTone, 'eyelid_skin');
+      box(s * 3, 91, 12, s * 7, 94, 12, 0x141012);
       box(s * 4, 92, 13, s * 6, 93, 14, EYE_GLOW_HEX, 'eye_cornea');
       box(s * 5, 92, 14, s * 5, 93, 14, EYE_PUPIL_HEX, 'eye_cornea');
+      box(s * 3, 94, 13, s * 7, 95, 15, orcCallusTone, 'eyelid_skin');
+      box(s * 3, 91, 13, s * 7, 91, 15, orcCallusTone, 'eyelid_skin');
     }
 
     // Coarse braided orc warrior scalp lock / bristle crest
@@ -1253,6 +1296,7 @@ export const ASSET_ENTRY = Object.freeze({
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   eyeProfile,
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier,
   emergentActions,
   creatureMeta: Object.freeze({

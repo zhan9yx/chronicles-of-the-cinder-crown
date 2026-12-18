@@ -42,6 +42,46 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Compound',
+  nocturnalDilate: true,
+  nightGlow: 0.45,
+  moodTint: Object.freeze([0.99, 0.94, 0.54]),
+});
+
+
+function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  const origin = pivot.map((v, i) => v - lo[i]);
+  rigHandle.bone(name, parent, pivot, dims, origin, (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 }
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.0265, 0.0035, 0.0335], max: [-0.022, 0.0235, 0.0635] }, center: [-0.02425, 0.0135, 0.0485], facing: [-1, 0, 0], voxelSize: 0.0045, pupilShape: 'Compound', irisHex: '#fef08a', eyelidHex: '#1e3a8a', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.034, 0.0035, 0.0335], max: [0.0385, 0.0235, 0.0635] }, center: [0.03625, 0.0135, 0.0485], facing: [1, 0, 0], voxelSize: 0.0045, pupilShape: 'Compound', irisHex: '#fef08a', eyelidHex: '#1e3a8a', nocturnal: true },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
   idle: 'coil',
@@ -51,6 +91,11 @@ export const MOTION_PROFILE = Object.freeze({
   bob: 0.018,
   jawOpen: 0.38,
   availableActions: AVAILABLE_ACTIONS,
+  anatomicalPreset: 'gel',
+  attackStyle: 'tail_whip',
+  intelligenceTier: 'Low',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 const SQUID_JOINT_LIMITS = Object.freeze({
@@ -242,7 +287,9 @@ function buildSquidRig(id = ASSET_ID, ctx = {}) {
     oral: mouth.meta,
     limits: SQUID_JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    motionProfile: MOTION_PROFILE,
+    eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  motionProfile: MOTION_PROFILE,
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
   });
@@ -255,7 +302,7 @@ function buildSquidRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 2. HEAD (buccal crown, large deep-ink compound eyes with golden rim, chitinous upper beak)
-  part('head', 'spine_0', [0, 8, 16], [-9, 0, plugHead.from - 1], [9, 17, 49], (draw) => {
+  sculptHeadWithMat(kernel, 'head', 'spine_0', [0, 8, 16], [-9, 0, plugHead.from - 1], [9, 17, 49], (draw) => {
     // Cheek housing around jaw hinge to seal oral cavity cleanly at full gape
     for (const s of [-1, 1]) {
       draw.rod(
@@ -269,20 +316,34 @@ function buildSquidRig(id = ASSET_ID, ctx = {}) {
     plugHead.draw(draw.loft, () => PAL.mantleDeep);
     draw.loft(profile, 16, 46, shadeUpperHead);
 
-    // Large glossy deep-ink compound eyes with golden-amber iris rim and crisp catchlight
+    // Option B micro-recessed deep-ink compound eyes with golden iris rim & upper eyelid shutter
     for (const s of [-1, 1]) {
+      for (let dy = 8; dy <= 13; dy++) {
+        for (let dz = 22; dz <= 27; dz++) {
+          draw.clear(s * 8, dy, dz);
+          draw.clear(s * 7, dy, dz);
+          draw.point(s * 5, dy, dz, 0x070a14);
+        }
+      }
       for (let dz = 22; dz <= 27; dz++) {
-        for (let dy = 8; dy <= 12; dy++) {
-          const dist = Math.hypot(dz - 24.5, dy - 10.0);
+        draw.point(s * 7, 14, dz, PAL.mantleDeep);
+        draw.point(s * 6, 14, dz, PAL.mantleDeep);
+        draw.point(s * 7, 12, dz, PAL.mantleDeep, 'eyelid_skin');
+        draw.point(s * 7, 13, dz, PAL.mantleDeep, 'eyelid_skin');
+        draw.point(s * 6, 12, dz, PAL.mantleDeep, 'eyelid_skin');
+        draw.point(s * 6, 13, dz, PAL.mantleDeep, 'eyelid_skin');
+      }
+      for (let dy = 8; dy <= 11; dy++) {
+        for (let dz = 22; dz <= 27; dz++) {
+          const dist = Math.hypot(dz - 24.5, dy - 9.5);
           if (dist <= 2.6) {
-            const xEye = dist <= 1.8 ? s * 7 : s * 6;
             const col =
               dz === 26 && dy === 11
                 ? PAL.eyeGlint
-                : dist > 1.9
+                : dist > 1.8
                   ? PAL.eyeRim
                   : PAL.eyeInk;
-            draw.point(xEye, dy, dz, col);
+            draw.point(s * 6, dy, dz, col, 'eye_cornea');
           }
         }
       }

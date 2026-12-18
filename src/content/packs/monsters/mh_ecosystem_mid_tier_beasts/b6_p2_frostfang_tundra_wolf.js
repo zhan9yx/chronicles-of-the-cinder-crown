@@ -58,7 +58,56 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: 0.72,
+  nightGlow: 0.55,
+  moodTint: 'predator_gold',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.115, -0.023, 0.138]),
+      max: Object.freeze([-0.069, 0.092, 0.207]),
+    }),
+    center: Object.freeze([-0.092, 0.046, 0.184]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.023,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0x7ceeff,
+    eyelidHex: 0x566474,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.092, -0.023, 0.138]),
+      max: Object.freeze([0.138, 0.092, 0.207]),
+    }),
+    center: Object.freeze([0.115, 0.046, 0.184]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.023,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0x7ceeff,
+    eyelidHex: 0x566474,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+
 export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: 'Low',
+  attackStyle: 'canid_lunge_bite',
+  emergentActions: Object.freeze(['pack_howl', 'play_bow', 'paw_lick_groom', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'canid',
+  bendSign: -1,
+  eyeSockets: EYE_SOCKETS,
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 2.18,
@@ -185,7 +234,7 @@ function shadeWolfCoat(x, y, z, ny = 0) {
   return evalColor(h > 0.7 ? PAL.maneFrostBlue : PAL.furSilverGrey, x, y, z);
 }
 
-function fillEllipsoid(draw, cx, cy, cz, rx, ry, rz, shadeFn) {
+function fillEllipsoid(draw, cx, cy, cz, rx, ry, rz, shadeFn, mat = 1) {
   const x0 = Math.floor(cx - rx);
   const x1 = Math.ceil(cx + rx);
   const y0 = Math.floor(cy - ry);
@@ -206,7 +255,7 @@ function fillEllipsoid(draw, cx, cy, cz, rx, ry, rz, shadeFn) {
       for (let x = x0; x <= x1; x++) {
         const dx = (x - cx) * invX;
         if (dx * dx + dyz2 <= 1) {
-          draw.point(x, y, z, evalColor(shadeFn, x, y, z));
+          draw.point(x, y, z, evalColor(shadeFn, x, y, z), mat);
         }
       }
     }
@@ -310,7 +359,38 @@ export function buildFrostfangTundraWolfRig(assetId = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(kernel);
+
+function sculptorWithHeadMat(r) {
+  const base = sculptor(r);
+  return (name, parent, pivot, lo, hi, draw) => {
+    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      draw({ point, rod, loft, clear });
+    });
+  };
+}
+
+  const part = sculptorWithHeadMat(kernel);
 
   // 1. Pelvis (lean muscular hindquarters & tucked loin)
   part('pelvis', 'root', [0, 26, -15], [-10, 17, -26], [10, 36, -4], (draw) => {
@@ -374,10 +454,31 @@ export function buildFrostfangTundraWolfRig(assetId = ASSET_ID, ctx = {}) {
       // Swept crystalline ice-blue frost brow ridges above eyes
       paintIceCrystal(draw, [s * 3.8, 41.2, 32.8], [s * 6.6, 44.6, 26.2], 1.25);
 
-      // Piercing glowing ice-cyan direwolf eyes
-      fillEllipsoid(draw, s * 4.5, 39.2, 31.2, 1.0, 1.1, 1.2, PAL.eyeIceCyan);
-      draw.point(s * 5, 39, 32, PAL.eyePupil);
-      draw.point(s * 5, 40, 32, PAL.eyeGlint);
+      // Option B recessed eye socket cavity + solid dark backing + 1-vox brow overhang
+      for (const _es of [s]) {
+        for (let _ey = 38; _ey <= 40; _ey++) {
+          for (let _ez = 30; _ez <= 32; _ez++) {
+            for (let _ex = 4; _ex <= 5; _ex++) draw.clear(_es * _ex, _ey, _ez);
+            draw.point(_es * 3, _ey, _ez, 0x111014);
+          }
+          draw.point(_es * 4, _ey, 29, 0x111014);
+        }
+        for (let _ex = 4; _ex <= 5; _ex++) {
+          for (let _ez = 30; _ez <= 32; _ez++) {
+            draw.point(_es * _ex, 41, _ez, 0x566474, 'eyelid_skin');
+          }
+        }
+      }
+      // Orbital eyelid rim ('eyelid_skin') & piercing glowing ice-cyan direwolf eyes ('eye_cornea')
+      for (let z = 30; z <= 32; z++) {
+        for (let dx = 4; dx <= 5; dx++) {
+          draw.point(s * dx, 41, z, PAL.furSlateBack, 'eyelid_skin');
+          draw.point(s * dx, 37, z, PAL.furSlateBack, 'eyelid_skin');
+        }
+      }
+      fillEllipsoid(draw, s * 4.5, 39.2, 31.2, 1.2, 1.2, 1.3, PAL.eyeIceCyan, 'eye_cornea');
+      draw.point(s * 5, 39, 32, PAL.eyePupil, 'eye_cornea');
+      draw.point(s * 5, 40, 32, PAL.eyeGlint, 'eye_cornea');
 
       // Shaggy white cheek ruffs
       fillCapsule(draw, [s * 5.2, 36.8, 26.5], [s * 8.2, 35.4, 21.5], 2.0, 0.9, PAL.furSnow, 8);
@@ -392,7 +493,6 @@ export function buildFrostfangTundraWolfRig(assetId = ASSET_ID, ctx = {}) {
   // 5. Jaw (articulated predatory lower lupine jaw with ice-blue lower canines via oralSculpt)
   part('jaw', 'head', hinge, [-4, 31, 27], [4, 37, 43], (draw) => {
     draw.loft(head, 28, 42, mouth.lower);
-    mouth.condyle(draw);
     for (const s of [-1, 1]) {
       paintIceCrystal(draw, [s * 1.9, 34.6, 37.6], [s * 2.2, 36.8, 38.6], 0.75);
     }
@@ -606,6 +706,8 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   polymorphicInstance: WOLF_ARCHETYPE_INSTANCE,
   buildVisual,
   createInstance,

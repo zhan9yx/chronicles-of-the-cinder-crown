@@ -7,7 +7,6 @@
  * Pure deterministic hard-voxel alpine waystone monument. Zero side effects at module top-level.
  */
 
-import { Vector3, Quaternion, Euler } from 'three';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
@@ -422,11 +421,11 @@ function attachCompassVaneChild(handle, nodeName, childGrid, posArr, pivotArr, l
     const childObj = childHandle.object3D;
     childObj.name = nodeName;
     childObj.isBone = true;
-    childObj.position = new Vector3(posArr[0], posArr[1], posArr[2]);
-    childObj.pivot = new Vector3(pivotArr[0], pivotArr[1], pivotArr[2]);
-    childObj.rotation = new Euler(0, 0, 0);
-    childObj.quaternion = new Quaternion();
-    childObj.scale = new Vector3(1, 1, 1);
+    childObj.position = { x: posArr[0], y: posArr[1], z: posArr[2] };
+    childObj.pivot = { x: pivotArr[0], y: pivotArr[1], z: pivotArr[2] };
+    childObj.rotation = { x: 0, y: 0, z: 0 };
+    childObj.quaternion = { x: 0, y: 0, z: 0, w: 1 };
+    childObj.scale = { x: 1, y: 1, z: 1 };
 
     if (Array.isArray(childObj.buffers)) {
         for (const buf of childObj.buffers) {

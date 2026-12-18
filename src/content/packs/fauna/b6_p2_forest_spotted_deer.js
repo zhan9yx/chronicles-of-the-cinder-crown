@@ -32,8 +32,12 @@ export const ITEM_ID = 'c5_fau_forest_spotted_deer';
 export const PACK_ID = 'pack_c2_fauna_natural_wildlife';
 export const VOXEL_SIZE_M = 0.015;
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'HorizontalRect', nocturnalDilate: 0.35, nightGlow: 0.12, moodTint: 'warm_amber' });
+
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'ungulate',
+  bendSign: -1,
   hearing: 'deer',
   idle: 'graze',
   strideHz: 1.54,
@@ -44,6 +48,10 @@ export const motionProfile = Object.freeze({
   curiosity: 0.16,
   tailLag: 0.52,
   crestLag: 0.24,
+  intelligenceTier: 'Low',
+  attackStyle: 'antler_gore',
+  emergentActions: Object.freeze(['antler_display', 'ruminate_cud', 'hoof_paw_ground', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
 });
 
 // Core actions validated by CreatureActions.actionNames; `alert` is appended
@@ -507,6 +515,20 @@ export function buildVisual(ctx = {}) {
     },
   });
   const part = sculptor(model);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    model.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // 1. Pelvis / Hindquarters (main translating root child)
   part('pelvis', 'root', [0, 46, -12], [-13, 35, -30], [13, 60, 4], (draw) => {
@@ -573,18 +595,26 @@ export function buildVisual(ctx = {}) {
 
   // 6. Head (cranium, dark eyes, tapered muzzle, upper oral cavity, branched antlers)
   const headPlug = loftSocketPlug(headProfile, 36, -1, 0.44, 2);
-  part('head', 'neck_1', [0, 77, 36], [-15, 66, 27], [15, 114, 62], (draw) => {
+  partEye('head', 'neck_1', [0, 77, 36], [-15, 66, 27], [15, 114, 62], (draw, setMat) => {
     draw.loft(headProfile, 33, 61, shadeUpperMouth);
     headPlug.draw(draw.loft, PALETTE.coatBase);
     // Cheekbone fullness behind jaw hinge
     draw.rod([[-6.4, 74.2, 36.5, 4.0], [6.4, 74.2, 36.5, 4.0]], PALETTE.coatBase);
 
     for (const s of [-1, 1]) {
-      draw.point(s * 6, 78, 43, PALETTE.eyeDark);
-      draw.point(s * 6, 78, 44, PALETTE.eyeDark);
-      draw.point(s * 6, 79, 43, PALETTE.eyeHighlight);
-      draw.point(s * 6, 79, 44, PALETTE.eyeRim);
-      draw.point(s * 6, 77, 43, PALETTE.eyeRim);
+      for (let x = Math.min(s * 5, s * 6); x <= Math.max(s * 5, s * 6); x++) {
+        for (let y = 76; y <= 80; y++) {
+          for (let z = 42; z <= 45; z++) {
+            const isCore = y >= 78 && y <= 79 && z >= 43 && z <= 44;
+            if (isCore) {
+              const col = (y === 79 && z === 43) ? PALETTE.eyeHighlight : PALETTE.eyeDark;
+              setMat(x, y, z, col, 'eye_cornea');
+            } else if (y === 80 || y <= 77 || z === 42 || z === 45) {
+              setMat(x, y, z, PALETTE.eyeRim, 'eyelid_skin');
+            }
+          }
+        }
+      }
     }
 
     sculptBranchedAntlers(draw, -1);
@@ -749,6 +779,40 @@ export function createInstance() {
   });
 }
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.09, -0.015, 0.09]),
+      max: Object.freeze([-0.06, 0.06, 0.15]),
+    }),
+    center: Object.freeze([-0.075, 0.03, 0.12]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.015,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x382414,
+    eyelidHex: 0x8e6844,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.075, -0.015, 0.09]),
+      max: Object.freeze([0.105, 0.06, 0.15]),
+    }),
+    center: Object.freeze([0.09, 0.03, 0.12]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.015,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x382414,
+    eyelidHex: 0x8e6844,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
@@ -778,6 +842,7 @@ export const ASSET_ENTRY = Object.freeze({
   pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
   bounds: DEFAULT_BOUNDS,
   colliders: Object.freeze([DEFAULT_COLLIDER]),
+  eyeProfile: EYE_PROFILE,
   motionProfile,
   motionFit,
   availableActions,
@@ -795,6 +860,7 @@ export const ASSET_ENTRY = Object.freeze({
   createInstance,
   buildVisual,
   build,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

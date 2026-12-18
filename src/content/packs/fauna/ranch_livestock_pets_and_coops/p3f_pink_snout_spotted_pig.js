@@ -53,8 +53,26 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: false,
+  moodTint: 'warm_earth',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.084, 0.014, 0.084], max: [-0.07, 0.042, 0.126] }, center: [-0.077, 0.028, 0.105], facing: [-1, 0, 0], voxelSize: 0.014, pupilShape: 'Round', irisHex: '#422a22', eyelidHex: '#dc9b93', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.084, 0.014, 0.084], max: [0.098, 0.042, 0.126] }, center: [0.091, 0.028, 0.105], facing: [1, 0, 0], voxelSize: 0.014, pupilShape: 'Round', irisHex: '#422a22', eyelidHex: '#dc9b93', nocturnal: false },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'ungulate',
+  bendSign: 1,
+  attackStyle: 'tusk_gore',
+  intelligenceTier: 'Medium',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['snout_root', 'mud_wallow', 'ear_flop']),
   strideHz: 1.75,
   sway: 0.055,
   lateral: 0.036,
@@ -145,16 +163,16 @@ export const JOINT_LIMITS = Object.freeze({
   tail_1: jointLimits('tail_1', false, { rx: [-0.42, 0.42], ry: [-0.52, 0.52], rz: [-0.35, 0.35] }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.45, 0.45], ry: [-0.55, 0.55], rz: [-0.38, 0.38] }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.68, 0.65], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.82, 0.38], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.82, 0.02], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_FL_paw: jointLimits('leg_FL_paw', false, { rx: [-0.5, 0.5], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.68, 0.65], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.82, 0.38], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.82, 0.02], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_FR_paw: jointLimits('leg_FR_paw', false, { rx: [-0.5, 0.5], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.65, 0.7], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.38, 0.85], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.02, 0.85], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_BL_paw: jointLimits('leg_BL_paw', false, { rx: [-0.5, 0.5], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.65, 0.7], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.38, 0.85], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.02, 0.85], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_BR_paw: jointLimits('leg_BR_paw', false, { rx: [-0.5, 0.5], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
 });
 
@@ -267,41 +285,74 @@ export function buildVisual(ctx = {}) {
     loft(PIG_PROFILE, 15, 22, (x, y, z, v) => shadePigHide(x, y, z, v));
   });
 
-  // 4. HEAD: Stout pig head, bright eyes, and iconic flat disc-shaped pink snout with dual nostrils
-  part('head', 'neck_0', [0, 26, 22], [-11, 18, 19], [11, 36, 41], ({ point, loft }) => {
-    plugHead.draw(loft, (x, y, z) => shadePigHide(x, y, z, 0));
-    loft(PIG_PROFILE, 22, 37, (x, y, z, v, u, depth) => {
-      if (z >= 27) {
-        const oral = mouth.upper(x, y, z, v, u, depth);
-        if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
-      }
-      if (z >= 35) return PAL.snoutRim;
-      return shadePigHide(x, y, z, v);
-    });
-
-    // Iconic flat oval upturned pink rooting snout disc at z = 37..39 with dual nostrils
-    fillBox(point, -5, 21, 37, 5, 28, 39, (x, y, z) => {
-      const dx = x / 4.8;
-      const dy = (y - 24.5) / 3.6;
-      if (dx * dx + dy * dy > 1.0) return null;
-      if (z === 39) {
-        // Dual deep rose-brown oval nostrils
-        if ((Math.abs(x) === 2) && (y === 24 || y === 25)) return PAL.nostrilDark;
-        if (dx * dx + dy * dy > 0.72) return PAL.snoutRim;
-        return PAL.snoutBright;
-      }
-      return PAL.snoutRim;
-    });
-
-    // Expressive dark pig eyes with bright glints
-    for (const s of [-1, 1]) {
-      fillBox(point, s * 6 - 1, 27, 28, s * 6 + 1, 29, 30, (x, y, z) => {
-        if (y === 29 && z === 30 && x === s * 6) return PAL.eyeGlint;
-        return PAL.eyeDark;
+  // 4. HEAD: Stout pig head, Option B Living Eyes, and iconic flat disc-shaped pink snout with dual nostrils
+  {
+    const lo = [-11, 18, 19];
+    const hi = [11, 36, 41];
+    const pivot = [0, 26, 22];
+    rigHandle.bone('head', 'neck_0', pivot, [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1], [pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2]], (g) => {
+      const point = (x, y, z, color, mat = 1) => {
+        if (color != null && color !== 0) g.set(Math.round(x) - lo[0], Math.round(y) - lo[1], Math.round(z) - lo[2], color, mat);
+      };
+      const clear = (x, y, z) => {
+        g.clear(Math.round(x) - lo[0], Math.round(y) - lo[1], Math.round(z) - lo[2]);
+      };
+      const loft = (profile, start, end, shade) => {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const col = typeof shade === 'function' ? shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy)) : shade;
+              if (col != null) point(x, y, z, col, 1);
+            }
+          }
+        }
+      };
+      plugHead.draw(loft, (x, y, z) => shadePigHide(x, y, z, 0));
+      loft(PIG_PROFILE, 22, 37, (x, y, z, v, u, depth) => {
+        if (z >= 27) {
+          const oral = mouth.upper(x, y, z, v, u, depth);
+          if (oral === null) return null;
+          if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+        }
+        if (z >= 35) return PAL.snoutRim;
+        return shadePigHide(x, y, z, v);
       });
-    }
-  });
+      fillBox(point, -5, 21, 37, 5, 28, 39, (x, y, z) => {
+        const dx = x / 4.8;
+        const dy = (y - 24.5) / 3.6;
+        if (dx * dx + dy * dy > 1.0) return null;
+        if (z === 39) {
+          if ((Math.abs(x) === 2) && (y === 24 || y === 25)) return PAL.nostrilDark;
+          if (dx * dx + dy * dy > 0.72) return PAL.snoutRim;
+          return PAL.snoutBright;
+        }
+        return PAL.snoutRim;
+      });
+      // Option B Living Eyes at exact original coordinates
+      for (const s of [-1, 1]) {
+        for (const dx of [6, 7, 8]) {
+          for (let y = 27; y <= 30; y++) {
+            for (let z = 28; z <= 30; z++) clear(s * dx, y, z);
+          }
+        }
+        for (const dx of [5, 6]) {
+          for (let y = 27; y <= 28; y++) {
+            for (let z = 28; z <= 30; z++) {
+              const col = (y === 28 && z === 30 && dx === 6) ? PAL.eyeGlint : (z === 29 ? PAL.eyeDark : 0x422a22);
+              point(s * dx, y, z, col, 'eye_cornea');
+            }
+          }
+        }
+        for (const dx of [5, 6]) {
+          for (let y = 29; y <= 30; y++) {
+            for (let z = 28; z <= 30; z++) point(s * dx, y, z, PAL.skinWarm, 'eyelid_skin');
+          }
+        }
+      }
+    });
+  }
 
   // 5. JAW: Articulated lower porcine jaw via oralSculpt
   part('jaw', 'head', [0, 21.2, 27], [-6, 17, 26], [6, 23, 36], ({ point, rod, loft }) => {
@@ -436,6 +487,7 @@ export function buildVisual(ctx = {}) {
   }
 
   const handle = rigHandle.complete();
+  handle.motionFit = MOTION_FIT;
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
     const cancel = ctx.scope.onDispose(dispose);
@@ -472,6 +524,8 @@ export const ASSET_ENTRY = Object.freeze({
   craftTier: MASTER,
   voxelSizeMeters: VOXEL_SIZE,
   tags: Object.freeze(['fauna', 'ranch_livestock', 'spotted_pig', 'ungulate']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

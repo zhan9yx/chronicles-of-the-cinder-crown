@@ -60,7 +60,64 @@ export const availableActions = Object.freeze([
   'death',
 ]);
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.56,
+  moodTint: Object.freeze([0.99, 0.85, 0.22]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.22, 0.044, 0.264], max: [-0.132, 0.132, 0.44] }, center: [-0.176, 0.088, 0.352], facing: [-1, 0, 0], voxelSize: 0.044, pupilShape: 'VerticalSlit', irisHex: '#facc15', eyelidHex: '#1e3a8a', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.176, 0.044, 0.264], max: [0.264, 0.132, 0.44] }, center: [0.22, 0.088, 0.352], facing: [1, 0, 0], voxelSize: 0.044, pupilShape: 'VerticalSlit', irisHex: '#facc15', eyelidHex: '#1e3a8a', nocturnal: true },
+]);
+
 export const motionProfile = Object.freeze({
+  anatomicalPreset: 'avian',
+  wingBind: 'spread',
+  intelligenceTier: 'Medium',
+  attackStyle: 'raptor_talon_dive',
+  emergentActions: Object.freeze(['doze', 'sleep', 'preen', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'avian_winged',
   idle: 'guard',
   strideHz: 1.65,
@@ -68,9 +125,9 @@ export const motionProfile = Object.freeze({
   glideRatio: 0.52,
   wingLag: 0.58,
   tailLag: 0.78,
-  sway: 0.10,
-  lateral: 0.022,
-  counter: 0.08,
+  sway: 0.025,
+  lateral: 0.006,
+  counter: 0.025,
   crestLag: 0.36,
   breathHz: 0.42,
   breath: 0.012,
@@ -88,7 +145,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 // Bipedal wyvern talons: ankle pivots at y = 4 voxels, hooked claws strictly flush at y = 0.
 export const motionFit = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -401,11 +458,10 @@ export function buildVisual(ctx = {}) {
   });
 
   // --- HORNED STORM-WYVERN SKULL & ORAL SCULPT (head, jaw) ---
-  part('head', 'neck', [0, 35.0, 37], [-10, 28, 33], [10, 48, 54], (draw) => {
+  sculptMatBone(model, 'head', 'neck', [0, 35.0, 37], [-10, 28, 33], [10, 48, 54], (draw) => {
     plugHead.draw(draw.loft, PAL.AZURE_ABYSS);
     draw.loft(WYVERN_PROFILE, 37, 52, mouth.upper);
     mouth.dentition(draw, true);
-    mouth.condyle(draw);
     // Swept golden storm-horns & nasal thunder crest
     draw.rod(
       [
@@ -425,9 +481,29 @@ export function buildVisual(ctx = {}) {
         PAL.SPAR_AMBER
       );
       draw.point(Math.round(side * 8.0), 46, 30, PAL.LIGHTNING_GLOW);
-      // Luminous storm-gold predator eyes
-      draw.point(side * 4, 37, 44, PAL.LIGHTNING_GLOW);
-      draw.point(side * 5, 37, 45, PAL.SPAR_GOLD);
+      // Option B micro-recessed luminous storm-gold wyvern eyes
+      for (let ey = 36; ey <= 39; ey++) {
+        for (let ez = 43; ez <= 46; ez++) {
+          draw.clear(side * 5, ey, ez);
+          draw.clear(side * 4, ey, ez);
+        }
+      }
+      for (let ey = 36; ey <= 37; ey++) {
+        for (let ez = 43; ez <= 46; ez++) {
+          draw.point(side * 3, ey, ez, 0x0f172a);
+          const isPupil = ez === 45;
+          const isGlint = ey === 37 && ez === 44;
+          const col = isGlint ? PAL.LIGHTNING_GLOW : isPupil ? 0x09090b : PAL.SPAR_GOLD;
+          draw.point(side * 4, ey, ez, col, 'eye_cornea');
+          draw.point(side * 5, ey, ez, col, 'eye_cornea');
+        }
+      }
+      for (let ez = 43; ez <= 46; ez++) {
+        draw.point(side * 4, 38, ez, 0x1e3a8a, 'eyelid_skin');
+        draw.point(side * 5, 38, ez, 0x1e3a8a, 'eyelid_skin');
+        draw.point(side * 4, 39, ez, 0x1e3a8a, 'eyelid_skin');
+        draw.point(side * 5, 39, ez, 0x1e3a8a, 'eyelid_skin');
+      }
     }
   });
 
@@ -627,6 +703,8 @@ export const ASSET_ENTRY = Object.freeze({
   availableActions,
   motionProfile,
   motionFit,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   buildVisual,
   build,
   createInstance,

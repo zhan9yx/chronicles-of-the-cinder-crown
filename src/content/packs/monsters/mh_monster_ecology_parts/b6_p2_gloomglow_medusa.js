@@ -57,6 +57,8 @@ export const availableActions = Object.freeze([
   'pulse',
 ]);
 
+export const EYE_PROFILE = Object.freeze({ eyeless: true, pupilShape: 'None', nocturnalDilate: 0.0, nightGlow: 0.0, moodTint: 'none' });
+
 export const motionProfile = Object.freeze({
   archetype: 'aquatic',
   idle: 'coil',
@@ -67,6 +69,12 @@ export const motionProfile = Object.freeze({
   jawOpen: 0.34,
   curiosity: 0.10,
   availableActions: RIG_ACTIONS,
+  intelligenceTier: 'Instinct',
+  attackStyle: 'slime_body_slam',
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'gel',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
 });
 
 const UP_VEC = Object.freeze([0, 1, 0]);
@@ -279,7 +287,8 @@ export function buildVisual(ctx = {}) {
 
   // 4. ARTICULATED LOWER ORAL FEEDING LOBE (`jaw`, parented to `oral_stalk`)
   part('jaw', 'oral_stalk', hinge, [-5, 13, 0], [5, 20, 11], (draw) => {
-    mouth.condyle({ rod: draw.rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    draw.rod([[-1.141, 17, 2, 1.75], [1.141, 17, 2, 1.75]], mouth.meta.gum);
     draw.loft(oralProfile, 2, 9, mouth.lower);
   });
 
@@ -375,6 +384,11 @@ export function buildVisual(ctx = {}) {
     const freq = resolved === 'run' || resolved === 'attack' || resolved === 'special' ? 3.2 : 1.7;
     const pulse = Math.sin(t * freq);
 
+    const dome = handle.joints.bell_dome;
+    if (dome?.position && dome?.pivotLocal && (resolved === 'attack' || resolved === 'special')) {
+      const minY = dome.pivotLocal.y - 0.16;
+      if (dome.position.y < minY) dome.position.y = minY;
+    }
     const rim = handle.joints.bell_rim;
     const rimNode = rim?.group ?? rim;
     if (rimNode?.scale?.set) {
@@ -520,6 +534,7 @@ export const ASSET_ENTRY = Object.freeze({
   pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
   bounds: DEFAULT_BOUNDS,
   colliders: Object.freeze([DEFAULT_COLLIDER]),
+  eyeProfile: EYE_PROFILE,
   motionProfile,
   motionFit,
   availableActions,

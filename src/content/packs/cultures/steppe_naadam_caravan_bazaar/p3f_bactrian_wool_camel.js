@@ -39,6 +39,42 @@ export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_c4_culture_steppe_naadam_caravan_bazaar';
 export const VOXEL_SIZE = 0.022;
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'HorizontalRect', nocturnalDilate: 0.35, nightGlow: 0.12, moodTint: 'warm_amber' });
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.154, 0.022, 0.11]),
+      max: Object.freeze([-0.11, 0.11, 0.198]),
+    }),
+    center: Object.freeze([-0.132, 0.066, 0.154]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.022,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x1a1310,
+    eyelidHex: 0x3b281e,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.132, 0.022, 0.11]),
+      max: Object.freeze([0.176, 0.11, 0.198]),
+    }),
+    center: Object.freeze([0.154, 0.066, 0.154]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.022,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0x1a1310,
+    eyelidHex: 0x3b281e,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
   idle: 'graze',
@@ -50,6 +86,12 @@ export const motionProfile = Object.freeze({
   curiosity: 0.15,
   tailLag: 0.56,
   crestLag: 0.2,
+  intelligenceTier: 'Low',
+  attackStyle: 'hoof_kick',
+  emergentActions: Object.freeze(['hoof_paw_ground', 'dust_bathe', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'ungulate',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
 });
 
 // Strictly whitelisted from CreatureActions.actionNames
@@ -258,16 +300,16 @@ function buildJointLimits() {
     tail_1: jointLimits('tail_1', false, { rx: [-0.4, 0.4], ry: [-0.46, 0.46], rz: [-0.26, 0.26], bend: 0.42 }),
     tail_2: jointLimits('tail_2', false, { rx: [-0.44, 0.44], ry: [-0.5, 0.5], rz: [-0.28, 0.28], bend: 0.46 }),
     leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.52, 0.6], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.44 }),
-    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.18, 0.74], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.48 }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.74], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.48 }),
     hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.12, 0.12], bend: 0.36 }),
     leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.52, 0.6], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.44 }),
-    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.18, 0.74], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.48 }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.74], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.48 }),
     hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.12, 0.12], bend: 0.36 }),
     leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.5, 0.56], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.44 }),
-    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.7, 0.24], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.48 }),
+    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.7, 0], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.48 }),
     hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.12, 0.12], bend: 0.36 }),
     leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.5, 0.56], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.44 }),
-    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.7, 0.24], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.48 }),
+    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.7, 0], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.48 }),
     hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.12, 0.12], bend: 0.36 }),
   };
 }
@@ -339,6 +381,20 @@ function buildBactrianCamelRig(id = ASSET_ID, ctx = {}) {
   });
 
   const part = sculptor(model);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    model.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+    });
 
   // 1. PELVIS (shaggy sandy-brown hindquarters + tall upright REAR Bactrian hump, z = -32..0)
   part('pelvis', 'root', [0, 51, -16], [-15, 36, -34], [15, 81, 2], (draw) => {
@@ -384,21 +440,27 @@ function buildBactrianCamelRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 5. HEAD (desert-adapted Bactrian head, shaggy brow wool, long-lashed eyes, split-lip muzzle)
-  part('head', 'neck_1', [0, 66, 42], [-10, 52, headPlug.from - 1], [10, 79, 70], (draw) => {
+  partEye('head', 'neck_1', [0, 66, 42], [-10, 52, headPlug.from - 1], [10, 79, 70], (draw, setMat) => {
     // Transverse cheek/jowl housing rod BEFORE headPlug & draw.loft(..., mouth.upper)
     draw.rod([[-6.6, 64.5, 44.0, 4.4], [6.6, 64.5, 44.0, 4.4]], () => PAL.woolMain);
     headPlug.draw(draw.loft, () => PAL.woolMain);
     draw.loft(HEAD_PROFILE, 38, 68, mouth.upper);
 
-    // Gentle desert camel eyes shielded by heavy shaggy brow & long protective lashes
+    // Gentle desert camel eyes shielded by heavy shaggy brow & long protective lashes (semantic eyelid + cornea)
     for (const s of [-1, 1]) {
-      draw.point(s * 7, 68, 48, PAL.eyeDark);
-      draw.point(s * 7, 68, 49, PAL.eyeDark);
-      draw.point(s * 7, 69, 48, PAL.eyeDark);
-      draw.point(s * 7, 69, 49, PAL.eyeGlint);
-      draw.point(s * 7, 70, 47, PAL.eyeLash);
-      draw.point(s * 7, 70, 48, PAL.eyeLash);
-      draw.point(s * 7, 70, 49, PAL.eyeLash);
+      for (let x = Math.min(s * 6, s * 7); x <= Math.max(s * 6, s * 7); x++) {
+        for (let y = 67; y <= 70; y++) {
+          for (let z = 47; z <= 50; z++) {
+            const isCore = y >= 68 && y <= 69 && z >= 48 && z <= 49;
+            if (isCore) {
+              const col = (y === 69 && z === 49 && Math.abs(x) === 7) ? PAL.eyeGlint : PAL.eyeDark;
+              setMat(x, y, z, col, 'eye_cornea');
+            } else if (y === 70 || y === 67 || z === 47 || z === 50) {
+              setMat(x, y, z, PAL.eyeLash, 'eyelid_skin');
+            }
+          }
+        }
+      }
     }
     // Natural shaggy winter forelock tuft atop the crown (z = 42..46, y = 74..77)
     draw.rod(
@@ -619,6 +681,8 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'bactrian_wool_camel',
   }),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile,
   availableActions,
   motionFit,

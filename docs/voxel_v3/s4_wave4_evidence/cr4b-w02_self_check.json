@@ -1,0 +1,317 @@
+{
+  "schemaVersion": 1,
+  "session": "session4-new-wave4-partA",
+  "baselineSha": "befe693d8189ef45479a8b4b3a014020cbc8e0f8",
+  "wave": "CR4B-W02",
+  "totalCount": 16,
+  "passedCount": 16,
+  "allPassed": true,
+  "actionsGate": null,
+  "motionQualityGate": null,
+  "results": [
+    {
+      "id": "c8_rnch_holstein_dairy_cow",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "wave": "CR4B-W02",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_holstein_dairy_cow.js",
+      "ok": true,
+      "stats": {
+        "bones": 24,
+        "lod0Verts": 72288,
+        "lod1Verts": 21168,
+        "lod0Cornea": 64,
+        "lod1Cornea": 16,
+        "lod0Eyelid": 144,
+        "lod1Eyelid": 28,
+        "preset": "ungulate"
+      },
+      "issues": []
+    },
+    {
+      "id": "cfam_bear_mossback_wild",
+      "packId": "pack_fauna_creature_families_core",
+      "wave": "CR4B-W02",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/creature_families_core/fam_bear_wild.js",
+      "ok": true,
+      "stats": {
+        "bones": 23,
+        "lod0Verts": 101964,
+        "lod1Verts": 30636,
+        "lod0Cornea": 72,
+        "lod1Cornea": 16,
+        "lod0Eyelid": 128,
+        "lod1Eyelid": 76,
+        "preset": "plantigrade"
+      },
+      "issues": []
+    },
+    {
+      "id": "cfam_boar_bramble_wild",
+      "packId": "pack_fauna_creature_families_core",
+      "wave": "CR4B-W02",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/creature_families_core/fam_boar_wild.js",
+      "ok": true,
+      "stats": {
+        "bones": 23,
+        "lod0Verts": 72756,
+        "lod1Verts": 22616,
+        "lod0Cornea": 40,
+        "lod1Cornea": 12,
+        "lod0Eyelid": 104,
+        "lod1Eyelid": 44,
+        "preset": "ungulate"
+      },
+      "issues": []
+    },
+    {
+      "id": "cfam_cat_mouser_domestic",
+      "packId": "pack_fauna_creature_families_core",
+      "wave": "CR4B-W02",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/creature_families_core/fam_cat_domestic.js",
+      "ok": true,
+      "stats": {
+        "bones": 23,
+        "lod0Verts": 46868,
+        "lod1Verts": 15440,
+        "lod0Cornea": 48,
+        "lod1Cornea": 8,
+        "lod0Eyelid": 120,
+        "lod1Eyelid": 32,
+        "preset": "plantigrade"
+      },
+      "issues": []
+    },
+    {
+      "id": "cfam_goblin_camp_scavenger",
+      "packId": "pack_fauna_creature_families_core",
+      "wave": "CR4B-W02",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/creature_families_core/fam_goblin_base.js",
+      "ok": true,
+      "stats": {
+        "bones": 18,
+        "lod0Verts": 55496,
+        "lod1Verts": 16716,
+        "lod0Cornea": 80,
+        "lod1Cornea": 24,
+        "lod0Eyelid": 148,
+        "lod1Eyelid": 48,
+        "preset": "humanoid"
+      },
+      "issues": []
+    },
+    {
+      "id": "cfam_goblin_elite_hierarchy",
+      "packId": "pack_fauna_creature_families_core",
+      "wave": "CR4B-W02",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/creature_families_core/b6_p2_goblin_elite_hierarchy.js",
+      "ok": true,
+      "stats": {
+        "bones": 18,
+        "lod0Verts": 43464,
+        "lod1Verts": 13292,
+        "lod0Cornea": 72,
+        "lod1Cornea": 20,
+        "lod0Eyelid": 120,
+        "lod1Eyelid": 8,
+        "preset": "humanoid"
+      },
+      "issues": []
+    },
+    {
+      "id": "cfam_horse_saddle_domestic",
+      "packId": "pack_fauna_creature_families_core",
+      "wave": "CR4B-W02",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/creature_families_core/fam_horse_domestic.js",
+      "ok": true,
+      "stats": {
+        "bones": 23,
+        "lod0Verts": 92720,
+        "lod1Verts": 28532,
+        "lod0Cornea": 40,
+        "lod1Cornea": 4,
+        "lod0Eyelid": 344,
+        "lod1Eyelid": 100,
+        "preset": "ungulate"
+      },
+      "issues": []
+    },
+    {
+      "id": "cfam_hound_domestic_companion",
+      "packId": "pack_fauna_creature_families_core",
+      "wave": "CR4B-W02",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/creature_families_core/fam_dog_domestic.js",
+      "ok": true,
+      "stats": {
+        "bones": 23,
+        "lod0Verts": 64512,
+        "lod1Verts": 19680,
+        "lod0Cornea": 24,
+        "lod1Cornea": 16,
+        "lod0Eyelid": 368,
+        "lod1Eyelid": 88,
+        "preset": "plantigrade"
+      },
+      "issues": []
+    },
+    {
+      "id": "cfam_kobold_tunnel_scout",
+      "packId": "pack_fauna_creature_families_hostiles",
+      "wave": "CR4B-W02",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/creature_families_hostiles/fam_kobold_base.js",
+      "ok": true,
+      "stats": {
+        "bones": 21,
+        "lod0Verts": 58360,
+        "lod1Verts": 17832,
+        "lod0Cornea": 56,
+        "lod1Cornea": 8,
+        "lod0Eyelid": 136,
+        "lod1Eyelid": 80,
+        "preset": "digitigrade_biped"
+      },
+      "issues": []
+    },
+    {
+      "id": "cfam_kobold_warren_hierarchy",
+      "packId": "pack_fauna_creature_families_hostiles",
+      "wave": "CR4B-W02",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/creature_families_hostiles/fam_kobold_elite.js",
+      "ok": true,
+      "stats": {
+        "bones": 21,
+        "lod0Verts": 65308,
+        "lod1Verts": 20116,
+        "lod0Cornea": 56,
+        "lod1Cornea": 8,
+        "lod0Eyelid": 128,
+        "lod1Eyelid": 40,
+        "preset": "digitigrade_biped"
+      },
+      "issues": []
+    },
+    {
+      "id": "cfam_lizardfolk_marsh_hierarchy",
+      "packId": "pack_fauna_creature_families_hostiles",
+      "wave": "CR4B-W02",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/creature_families_hostiles/fam_lizardfolk_elite.js",
+      "ok": true,
+      "stats": {
+        "bones": 19,
+        "lod0Verts": 92384,
+        "lod1Verts": 27296,
+        "lod0Cornea": 40,
+        "lod1Cornea": 24,
+        "lod0Eyelid": 140,
+        "lod1Eyelid": 64,
+        "preset": "humanoid"
+      },
+      "issues": []
+    },
+    {
+      "id": "cfam_lizardfolk_marsh_stalker",
+      "packId": "pack_fauna_creature_families_hostiles",
+      "wave": "CR4B-W02",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/creature_families_hostiles/fam_lizardfolk_base.js",
+      "ok": true,
+      "stats": {
+        "bones": 19,
+        "lod0Verts": 80880,
+        "lod1Verts": 23628,
+        "lod0Cornea": 56,
+        "lod1Cornea": 24,
+        "lod0Eyelid": 172,
+        "lod1Eyelid": 48,
+        "preset": "humanoid"
+      },
+      "issues": []
+    },
+    {
+      "id": "cfam_orc_camp_raider",
+      "packId": "pack_fauna_creature_families_hostiles",
+      "wave": "CR4B-W02",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/creature_families_hostiles/fam_orc_base.js",
+      "ok": true,
+      "stats": {
+        "bones": 18,
+        "lod0Verts": 87180,
+        "lod1Verts": 25976,
+        "lod0Cornea": 80,
+        "lod1Cornea": 20,
+        "lod0Eyelid": 272,
+        "lod1Eyelid": 68,
+        "preset": "humanoid"
+      },
+      "issues": []
+    },
+    {
+      "id": "cfam_orc_warband_hierarchy",
+      "packId": "pack_fauna_creature_families_hostiles",
+      "wave": "CR4B-W02",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/creature_families_hostiles/fam_orc_elite.js",
+      "ok": true,
+      "stats": {
+        "bones": 18,
+        "lod0Verts": 91796,
+        "lod1Verts": 27704,
+        "lod0Cornea": 80,
+        "lod1Cornea": 20,
+        "lod0Eyelid": 1192,
+        "lod1Eyelid": 276,
+        "preset": "humanoid"
+      },
+      "issues": []
+    },
+    {
+      "id": "cfam_skeleton_crypt_warden",
+      "packId": "pack_fauna_creature_families_core",
+      "wave": "CR4B-W02",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/creature_families_core/b6_p2_skeleton_crypt_warden.js",
+      "ok": true,
+      "stats": {
+        "bones": 16,
+        "lod0Verts": 36548,
+        "lod1Verts": 12164,
+        "lod0Cornea": 76,
+        "lod1Cornea": 8,
+        "lod0Eyelid": 228,
+        "lod1Eyelid": 116,
+        "preset": "humanoid"
+      },
+      "issues": []
+    },
+    {
+      "id": "cfam_slime_mire_gel",
+      "packId": "pack_fauna_creature_families_core",
+      "wave": "CR4B-W02",
+      "kind": "creature",
+      "path": "src/content/packs/fauna/creature_families_core/b6_p2_slime_mire_gel.js",
+      "ok": true,
+      "stats": {
+        "bones": 4,
+        "lod0Verts": 31524,
+        "lod1Verts": 8712,
+        "lod0Cornea": 88,
+        "lod1Cornea": 60,
+        "lod0Eyelid": 112,
+        "lod1Eyelid": 68,
+        "preset": "gel"
+      },
+      "issues": []
+    }
+  ]
+}

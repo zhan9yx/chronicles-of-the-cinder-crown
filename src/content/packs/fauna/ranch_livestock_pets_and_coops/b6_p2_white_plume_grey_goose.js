@@ -65,7 +65,64 @@ const ORAL_TONGUE = 0xe88c92;
  * 2. Waterfowl Motion Profile, Bipedal Contact Fit & Action Repertoire
  * ========================================================================== */
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
+      else g.set(rx, ry, rz, color);
+    };
+    const clear = (x, y, z) => {
+      const rx = Math.round(x) - a;
+      const ry = Math.round(y) - b;
+      const rz = Math.round(z) - c;
+      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
+      else g.set(rx, ry, rz, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.14,
+  moodTint: Object.freeze([0.24, 0.24, 0.28]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.055, 0, 0.022], max: [-0.033, 0.022, 0.055] }, center: [-0.044, 0.011, 0.0385], facing: [-1, 0, 0], voxelSize: 0.011, pupilShape: 'Round', irisHex: '#1e293b', eyelidHex: '#ea580c', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.044, 0, 0.022], max: [0.066, 0.022, 0.055] }, center: [0.055, 0.011, 0.0385], facing: [1, 0, 0], voxelSize: 0.011, pupilShape: 'Round', irisHex: '#1e293b', eyelidHex: '#ea580c', nocturnal: false },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'avian',
+  wingBind: 'folded',
+  intelligenceTier: 'Medium',
+  attackStyle: 'beak_peck_spur',
+  emergentActions: Object.freeze(['doze', 'sleep', 'preen', 'graze', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'avian_winged',
   idle: 'preen',
   strideHz: 1.38,
@@ -109,7 +166,7 @@ const FWD_AXIS = Object.freeze([0, 0, 1]);
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -297,8 +354,10 @@ const GOOSE_JOINT_LIMITS = Object.freeze({
   neck_2: jointLimits('neck_2', false, { rx: [-0.48, 0.58], ry: [-0.58, 0.58], rz: [-0.24, 0.24], bend: 0.58 }),
   head: jointLimits('head', false, { rx: [-0.45, 0.52], ry: [-0.62, 0.62], rz: [-0.24, 0.24], bend: 0.62 }),
   jaw: jointLimits('jaw', false, { rx: [0, 0.38], ry: [0, 0], rz: [0, 0] }),
-  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.18, 0.52] }),
-  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.52, 0.18] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.35, 0.95] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.3, 0.3], ry: [-0.14, 0.14], rz: [-0.95, 0.35] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.75, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.75, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
   wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.2, 0.2], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
@@ -393,7 +452,7 @@ export function build(ctx = {}) {
   });
 
   // 4. Head: Rounded Slate-Grey Crown, White Cheeks, Ringed Eyes & Clean Orange Upper Goose Bill
-  add('head', 'neck_2', [0, 59, 25], [-6, 54, 20], [6, 65, 39], ({ point, loft }) => {
+  sculptMatBone(builder, 'head', 'neck_2', [0, 59, 25], [-6, 54, 20], [6, 65, 39], ({ point, clear, loft }) => {
     loft(BODY_PROFILE, 25, 30, shadeGoosePlumage);
     headToNeck2Plug.draw(loft, FEATHER_SLATE);
 
@@ -417,13 +476,29 @@ export function build(ctx = {}) {
       point(dx, 60, 29, BILL_ORANGE_PINK(dx, 60, 29));
     }
 
-    // Expressive dark goose eyes with warm orange eye-ring
+    // Option B micro-recessed dark goose eyes with warm orange eyelid shutter
     for (const sx of [-1, 1]) {
-      const ex = sx * 4;
-      point(ex, 61, 28, EYE_RING);
-      point(ex, 60, 27, EYE_RING);
-      point(ex, 60, 28, EYE_DARK);
-      point(ex + sx, 60, 28, EYE_DARK);
+      for (let ey = 59; ey <= 62; ey += 1) {
+        for (let ez = 27; ez <= 29; ez += 1) {
+          clear(sx * 5, ey, ez);
+          clear(sx * 4, ey, ez);
+        }
+      }
+      for (let ey = 59; ey <= 60; ey += 1) {
+        for (let ez = 27; ez <= 29; ez += 1) {
+          point(sx * 3, ey, ez, 0x0f172a);
+          const isGlint = ey === 60 && ez === 29;
+          const col = isGlint ? 0xffffff : EYE_DARK;
+          point(sx * 4, ey, ez, col, 'eye_cornea');
+          point(sx * 5, ey, ez, col, 'eye_cornea');
+        }
+      }
+      for (let ez = 27; ez <= 29; ez += 1) {
+        point(sx * 4, 61, ez, EYE_RING, 'eyelid_skin');
+        point(sx * 5, 61, ez, EYE_RING, 'eyelid_skin');
+        point(sx * 4, 62, ez, EYE_RING, 'eyelid_skin');
+        point(sx * 5, 62, ez, EYE_RING, 'eyelid_skin');
+      }
     }
   });
 
@@ -726,6 +801,8 @@ export const ASSET_ENTRY = Object.freeze({
   creatureMeta: CREATURE_META,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   createInstance,
   buildVisual,

@@ -7,7 +7,6 @@
  * Pure deterministic hard-voxel module. Zero side effects at module top-level.
  */
 
-import { Vector3, Quaternion, Euler } from 'three';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
@@ -174,7 +173,7 @@ export const atomicSpec = Object.freeze({
             socket: 'sock_c8_shop_pelt_stretcher_curer',
             at: Object.freeze([wx(51), wy(25), wz(34)]),
             clearanceM: Object.freeze([1.56, 0.28, 0.36]),
-            accepts: Object.freeze(['rolled_pelt', 'fleshing_knife', 'tanning_jar']),
+            accepts: Object.freeze(['rolled_pelt', 'fleshing_knife', 'tanning_jar', 'tool', 'tailor_shears', 'jar', 'apothecary_jar']),
         }),
         Object.freeze({
             id: 'pelt_inspection_boom_control',
@@ -431,11 +430,11 @@ function attachSwivelChild(parentHandle, nodeName, subGrid, worldPivot, pivotVox
         isBone: true,
         type: 'Group',
         name: nodeName,
-        position: new Vector3(px, py, pz),
+        position: { x: px, y: py, z: pz },
         pivot: Object.freeze([px, py, pz]),
-        rotation: new Euler(0, 0, 0),
-        quaternion: new Quaternion(0, 0, 0, 1),
-        scale: new Vector3(1, 1, 1),
+        rotation: { x: 0, y: 0, z: 0 },
+        quaternion: { x: 0, y: 0, z: 0, w: 1 },
+        scale: { x: 1, y: 1, z: 1 },
         buffers,
         children: [],
     };

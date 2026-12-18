@@ -84,8 +84,49 @@ export const emergentActions = Object.freeze([
   'flee_panic',
 ]);
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.075, 0, 0.12]),
+      max: Object.freeze([-0.03, 0.075, 0.18]),
+    }),
+    center: Object.freeze([-0.0525, 0.03, 0.1425]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.015,
+    pupilShape: 'Round',
+    irisHex: 0xf48c1e,
+    eyelidHex: 0x3b4826,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.045, 0, 0.12]),
+      max: Object.freeze([0.09, 0.075, 0.18]),
+    }),
+    center: Object.freeze([0.0675, 0.03, 0.1425]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.015,
+    pupilShape: 'Round',
+    irisHex: 0xf48c1e,
+    eyelidHex: 0x3b4826,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  attackStyle: 'nimble_stab',
+  intelligenceTier,
+  eyeProfile,
+  eyeSockets: EYE_SOCKETS,
+  emergentActions,
   idle: 'guard',
   handAction: 'sword',
   shield: true,
@@ -395,6 +436,7 @@ function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
     const point = (x, y, z, color, matKey) => (
       matKey === undefined ? g.set(x - a, y - b, z - c, color) : g.set(x - a, y - b, z - c, color, matKey)
     );
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
     const rod = (nodes, color) => g.sculptTaperedSpine(
       nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
       { color, stepsPerSeg: 44 },
@@ -411,7 +453,7 @@ function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
         }
       }
     }
-    draw({ point, rod, loft, grid: g });
+    draw({ point, rod, loft, grid: g , clear });
   });
 }
 
@@ -612,14 +654,25 @@ function buildGoblinEliteRig(id = ASSET_ID, ctx = {}) {
     );
     fillBox(draw, -7, 64, 16, 7, 66, 20, (x, y, z) => (Math.abs(x) <= 1 && y === 64 ? pal.skinDark : pal.skinBase));
 
-    // Deep-set glowing eyes (eye_cornea) with sculpted orbital rims (eyelid_skin) under heavy brow
+    // Option B recessed goblin elite eye socket: clear outer recess, solid dark backing, 2x2+ cornea, 2-vox brow overhang & lower shutter
     for (const side of [-1, 1]) {
-      for (let z = 17; z <= 20; z++) {
-        for (let y = 61; y <= 63; y++) {
-          for (let x = side * 4 - 1; x <= side * 4 + 1; x++) {
-            const isCornea = z >= 19 && y === 62 && Math.abs(x - side * 4) <= 1;
-            draw.point(x, y, z, isCornea ? pal.eyeGlow : pal.eyeRim, isCornea ? 'eye_cornea' : 'eyelid_skin');
+      for (let x = side * 4 - 1; x <= side * 4 + 1; x++) {
+        for (let y = 62; y <= 63; y++) {
+          draw.clear(x, y, 20);
+          draw.clear(x, y, 21);
+        }
+        for (let y = 61; y <= 65; y++) {
+          draw.point(x, y, 17, 0x141012);
+        }
+        for (let y = 62; y <= 63; y++) {
+          for (let z = 18; z <= 20; z++) {
+            draw.point(x, y, z, pal.eyeGlow, 'eye_cornea');
           }
+        }
+        for (let z = 18; z <= 21; z++) {
+          draw.point(x, 64, z, pal.eyeRim, 'eyelid_skin');
+          draw.point(x, 65, z, pal.eyeRim, 'eyelid_skin');
+          draw.point(x, 61, z, pal.eyeRim, 'eyelid_skin');
         }
       }
     }

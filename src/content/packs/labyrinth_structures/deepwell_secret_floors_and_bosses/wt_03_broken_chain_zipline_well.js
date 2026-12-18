@@ -172,7 +172,57 @@ function octDist(dx, dz) {
   return Math.max(ax, az, (ax + az) * 0.70710678);
 }
 
-export function build(ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "deepwell_bypass_shaft_sump",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 702,
+    spillRimY: 1.26,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "deepwell_bypass_shaft_sump_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 0,
+          y: 1.26,
+          z: 0,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.308,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "deepwell_bypass_shaft_sump_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 0,
+      y: 1.51,
+      z: 0,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
 
   // Rich 26-color subterranean stone, timber, steel, brass, moss, and amber lantern palette
@@ -523,23 +573,12 @@ export function build(ctx = {}) {
 
   // Calm dark subterranean sump water plane inside the hollow octagonal shaft
   const sumpSpan = r4((R_IN * 2 - 2) * VOXEL_SIZE);
-  const waterFeatures = [
-    {
-      kind: 'surface',
-      position: toLocal(SHAFT_CX, WATER_V, SHAFT_CZ),
-      size: [sumpSpan, sumpSpan],
-      rotation: [-Math.PI / 2, 0, 0],
-      tint: 0x1e4a56,
-      amplitude: 0.004,
-      phase: 0.65,
-    },
-  ];
+  
 
   return finish(entryId, g, ctx, {
     spec,
     facadePlan,
     interiorMeta,
-    waterFeatures,
     kineticParts: [],
     kineticMetadata,
     groundOffsetY: 0,
@@ -554,3 +593,15 @@ export default {
   kineticMetadata,
   build,
 };
+
+export function build(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}

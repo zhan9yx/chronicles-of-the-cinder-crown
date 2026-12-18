@@ -18,7 +18,6 @@
  *   LOD (`LOD0` / `LOD1`), and full perch/flight/watch animations.
  */
 
-import { Euler, Quaternion, Vector3 } from 'three';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { commitJoint } from '../../../../core/creature_motion/JointConstraints.js';
@@ -34,7 +33,58 @@ export const ITEM_ID = 'c6_mnt_ash_feather_wood_owl';
 export const PACK_ID = 'pack_c6_wow_mounts_caravans_companions';
 export const VOXEL_SIZE_M = 0.011;
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      if (mat !== undefined) g.set(x - a, y - b, z - c, color, mat);
+      else g.set(x - a, y - b, z - c, color);
+    };
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.52,
+  moodTint: Object.freeze([0.95, 0.72, 0.14]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.044, 0, 0.088], max: [-0.011, 0.033, 0.099] }, center: [-0.0275, 0.0165, 0.0935], facing: [0, 0, 1], voxelSize: 0.011, pupilShape: 'VerticalSlit', irisHex: '#f2b724', eyelidHex: '#463d35', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.022, 0, 0.088], max: [0.055, 0.033, 0.099] }, center: [0.0385, 0.0165, 0.0935], facing: [0, 0, 1], voxelSize: 0.011, pupilShape: 'VerticalSlit', irisHex: '#f2b724', eyelidHex: '#463d35', nocturnal: true },
+]);
+
 export const motionProfile = Object.freeze({
+  anatomicalPreset: 'avian',
+  wingBind: 'folded',
+  intelligenceTier: 'Low',
+  attackStyle: 'raptor_talon_dive',
+  emergentActions: Object.freeze(['doze', 'sleep', 'preen', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'avian_winged',
   idle: 'perch',
   strideHz: 1.5,
@@ -77,7 +127,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 // Raptor talon foot pivots sit at y = 3 voxels (0.033m); talons rest flat at y = 0.
 export const motionFit = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -291,12 +341,33 @@ function sculptOwlTalonFoot(draw, cx, cz) {
   draw.point(cx, 0, cz - 3, PALETTE.talonDark);
 }
 
-const _AX_Y = new Vector3(0, 1, 0);
-const _AX_Z = new Vector3(0, 0, 1);
-const _Q1 = new Quaternion();
-const _Q2 = new Quaternion();
-const _Q3 = new Quaternion();
-const _WING_EULER = new Euler(0, 0, 0, 'XYZ');
+function qMul(a, b) {
+  return [
+    a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+    a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+    a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+    a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+  ];
+}
+function composeZYZToEulerXYZ(az1, ay, az2) {
+  const q1 = [0, 0, Math.sin(az1 * 0.5), Math.cos(az1 * 0.5)];
+  const q2 = [0, Math.sin(ay * 0.5), 0, Math.cos(ay * 0.5)];
+  const q3 = [0, 0, Math.sin(az2 * 0.5), Math.cos(az2 * 0.5)];
+  const [x, y, z, w] = qMul(qMul(q1, q2), q3);
+  const m11 = 1 - 2 * (y * y + z * z), m12 = 2 * (x * y - z * w), m13 = 2 * (x * z + y * w);
+  const m22 = 1 - 2 * (x * x + z * z), m23 = 2 * (y * z - x * w);
+  const m32 = 2 * (y * z + x * w), m33 = 1 - 2 * (x * x + y * y);
+  const ey = Math.asin(Math.max(-1, Math.min(1, m13)));
+  let ex, ez;
+  if (Math.abs(m13) < 0.9999999) {
+    ex = Math.atan2(-m23, m33);
+    ez = Math.atan2(-m12, m11);
+  } else {
+    ex = Math.atan2(m32, m22);
+    ez = 0;
+  }
+  return { x: ex, y: ey, z: ez };
+}
 
 function smoothstep(v) {
   return v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
@@ -308,6 +379,7 @@ function jointsMap(joints) {
 }
 
 function applyOwlMotion(joints, t, clip, params) {
+  if (clip === 'preen' || clip === 'doze' || clip === 'sleep' || clip === 'tantrum' || clip === 'flee_panic') return;
   const byName = jointsMap(joints);
   if (!byName) return;
   const elapsed = Math.max(0, params?.actionElapsed ?? params?.attackElapsed ?? t);
@@ -373,13 +445,10 @@ function applyOwlMotion(joints, t, clip, params) {
         sh.rotation.y = 0;
         sh.rotation.z = s * (-0.02 + 0.02 * flap);
       } else {
-        _Q1.setFromAxisAngle(_AX_Z, s * (0.14 * air + flap * spreadAmt));
-        _Q2.setFromAxisAngle(_AX_Y, -s * 1.42 * spreadAmt);
-        _Q3.setFromAxisAngle(_AX_Z, s * 1.42 * air);
-        _WING_EULER.setFromQuaternion(_Q1.multiply(_Q2).multiply(_Q3), 'XYZ');
-        sh.rotation.x = _WING_EULER.x;
-        sh.rotation.y = _WING_EULER.y;
-        sh.rotation.z = _WING_EULER.z;
+        const e = composeZYZToEulerXYZ(s * (0.14 * air + flap * spreadAmt), -s * 1.42 * spreadAmt, s * 1.42 * air);
+        sh.rotation.x = e.x;
+        sh.rotation.y = e.y;
+        sh.rotation.z = e.z;
       }
       commitJoint(sh);
     }
@@ -467,26 +536,34 @@ export function buildVisual(ctx = {}) {
 
   // 5. Broad Rounded Owl Head with Sculpted Facial Disc, Large Golden-Amber Eyes, and Hooked Upper Beak
   const headPlug = loftSocketPlug(headProfile, 8, -1, 0.40, 2);
-  part('head', 'neck_0', [0, 31, 8], [-10, 24, 1], [10, 41, 24], (draw) => {
+  sculptMatBone(model, 'head', 'neck_0', [0, 31, 8], [-10, 24, 1], [10, 41, 24], (draw) => {
     draw.loft(headProfile, 5, 17, shadeOwlHead);
     headPlug.draw(draw.loft, PALETTE.ashDark);
-    // Large forward-facing golden-amber owl eyes inside the sculpted facial disc
+    // Option B micro-recessed forward-facing golden-amber owl eyes inside sculpted facial disc
     for (const s of [-1, 1]) {
       for (let dx = -1; dx <= 1; dx++) {
         for (let dy = -1; dy <= 1; dy++) {
-          const isPupil = dx === 0 && dy === 0;
-          const isInner = Math.abs(dx) + Math.abs(dy) === 1;
-          const col = isPupil ? PALETTE.eyePupil : isInner ? PALETTE.eyeGold : PALETTE.eyeAmber;
-          draw.point(s * 3 + dx, 32 + dy, 16, col);
-          if (Math.abs(dx) + Math.abs(dy) <= 1) {
-            draw.point(s * 3 + dx, 32 + dy, 17, col);
-          }
+          draw.clear(s * 3 + dx, 32 + dy, 17);
+          draw.clear(s * 3 + dx, 32 + dy, 18);
+          draw.point(s * 3 + dx, 32 + dy, 14, PALETTE.eyePupil);
         }
       }
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          const isSlit = dx === 0;
+          const col = isSlit ? (dy === 1 ? 0xfff8d6 : PALETTE.eyePupil) : (dy === 0 ? PALETTE.eyeGold : PALETTE.eyeAmber);
+          draw.point(s * 3 + dx, 32 + dy, 15, col, 'eye_cornea');
+          draw.point(s * 3 + dx, 32 + dy, 16, col, 'eye_cornea');
+        }
+      }
+      for (let dx = -1; dx <= 1; dx++) {
+        draw.point(s * 3 + dx, 34, 16, PALETTE.ashDark, 'eyelid_skin');
+        draw.point(s * 3 + dx, 34, 17, PALETTE.ashDark, 'eyelid_skin');
+      }
       // Subtle dark facial eyebrow V-ridge framing the golden eyes
-      draw.point(s * 2, 34, 16, PALETTE.discRim);
-      draw.point(s * 4, 34, 16, PALETTE.discRim);
-      draw.point(s * 5, 33, 15, PALETTE.discRim);
+      draw.point(s * 2, 35, 16, PALETTE.discRim);
+      draw.point(s * 4, 35, 16, PALETTE.discRim);
+      draw.point(s * 5, 34, 15, PALETTE.discRim);
     }
     // Sharp compact downward-hooked dark horn/amber owl beak (zero pink)
     for (let x = -1; x <= 1; x++) {
@@ -664,6 +741,8 @@ export const ASSET_ENTRY = Object.freeze({
   colliders: Object.freeze([DEFAULT_COLLIDER]),
   motionProfile,
   motionFit,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions,
   creatureMeta: Object.freeze({
     rigCategory: 'avian',

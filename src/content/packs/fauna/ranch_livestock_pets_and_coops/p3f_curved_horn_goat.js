@@ -47,11 +47,29 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: false,
+  nightGlow: false,
+  moodTint: 0xe2ae3b,
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.07, 0.014, 0.056], max: [-0.042, 0.042, 0.112] }, center: [-0.056, 0.028, 0.084], facing: [-1, 0, 0], voxelSize: 0.014, pupilShape: 'HorizontalRect', irisHex: '#e2ae3b', eyelidHex: '#453d3a', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.056, 0.014, 0.056], max: [0.084, 0.042, 0.112] }, center: [0.07, 0.028, 0.084], facing: [1, 0, 0], voxelSize: 0.014, pupilShape: 'HorizontalRect', irisHex: '#e2ae3b', eyelidHex: '#453d3a', nocturnal: false },
+]);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'ungulate',
+  bendSign: 1,
+  attackStyle: 'horn_butt',
+  intelligenceTier: 'Low',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['salt_lick', 'crag_hop', 'beard_chew']),
   hearing: 'deer',
   idle: 'graze',
-  strideHz: 2.05,
+  strideHz: 1.85,
   breathHz: 0.56,
   breath: 0.014,
   sway: 0.034,
@@ -138,16 +156,16 @@ const GOAT_JOINT_LIMITS = Object.freeze({
   tail_0: jointLimits('tail_0', false, { rx: [-0.35, 0.42], ry: [-0.48, 0.48], rz: [-0.35, 0.35] }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.38, 0.45], ry: [-0.52, 0.52], rz: [-0.38, 0.38] }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.72, 0.72], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.18, 0.98], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.02, 0.98], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
   leg_FL_foot: jointLimits('leg_FL_foot', false, { rx: [-0.48, 0.48], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.72, 0.72], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.18, 0.98], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.02, 0.98], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
   leg_FR_foot: jointLimits('leg_FR_foot', false, { rx: [-0.48, 0.48], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.72, 0.72], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.18, 0.98], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.02, 0.98], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
   leg_BL_foot: jointLimits('leg_BL_foot', false, { rx: [-0.48, 0.48], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.72, 0.72], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.18, 0.98], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.02, 0.98], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
   leg_BR_foot: jointLimits('leg_BR_foot', false, { rx: [-0.48, 0.48], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
 });
 
@@ -306,40 +324,96 @@ function buildCurvedHornGoatRig(id = ASSET_ID, ctx = {}) {
     draw.loft(BODY_PROFILE, 22, 28, goatCoatShade);
   });
 
-  // 5. HEAD (narrow goat skull, rectangular-pupil amber eyes, swept-back ringed curved horns)
-  part('head', 'neck_1', [0, 54, 28], [-16, 46, 10], [16, 78, 46], (draw) => {
-    plugHead.draw(draw.loft, PAL.taupeCoat);
-    draw.loft(BODY_PROFILE, 28, 44, mouth.upper);
-    mouth.dentition(draw, true);
+  // 5. HEAD (narrow goat skull, Option B living amber eyes, swept-back ringed curved horns)
+  {
+    const lo = [-16, 46, 10];
+    const hi = [16, 78, 46];
+    const pivot = [0, 54, 28];
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    const pivOff = pivot.map((v, i) => v - lo[i]);
+    kernel.bone('head', 'neck_1', pivot, dims, pivOff, (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, col, mat) => {
+        if (col != null) g.set(x - a, y - b, z - c, col, mat);
+      };
+      const rod = (nodes, color, steps = 40) => {
+        g.sculptTaperedSpine(
+          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+          { color: typeof color === 'function' ? (lx, ly, lz) => color(lx + a, ly + b, lz + c) : color, stepsPerSeg: steps },
+        );
+      };
+      const loft = (profile, start, end, shade) => {
+        for (let z = start; z <= end; z += 1) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x += 1) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+              const col = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (col != null) point(x, y, z, col);
+            }
+          }
+        }
+      };
+      const draw = { point, rod, loft };
+      plugHead.draw(loft, PAL.taupeCoat);
+      loft(BODY_PROFILE, 28, 44, mouth.upper);
+      mouth.dentition(draw, true);
 
-    // Expressive golden-amber goat eyes with signature horizontal rectangular pupils
-    for (const s of [-1, 1]) {
-      fillBox(draw, s * 5, 55, 32, s * 6, 57, 35, (x, y, z) => {
-        if (y === 56 && z >= 33 && z <= 34) return PAL.eyePupil; // horizontal rectangular pupil
-        if (y === 57 && z === 35) return PAL.eyeGlint;
-        return PAL.eyeAmber;
-      });
-      // Dark caprid nostrils on narrow snout
-      draw.point(s * 2, 52, 43, PAL.nostril);
+      // Option B Living Eyes at exact original coords (x=s*5..s*6, y=55..57, z=32..35)
+      for (const s of [-1, 1]) {
+        // 1) Clear outer eye socket air recess
+        for (let y = 55; y <= 58; y += 1) {
+          for (let z = 32; z <= 35; z += 1) {
+            for (let dx = 5; dx <= 7; dx += 1) g.clear(s * dx - a, y - b, z - c);
+          }
+        }
+        // 2) Solid dark socket backing behind eye
+        for (let y = 54; y <= 58; y += 1) {
+          for (let z = 31; z <= 36; z += 1) g.set(s * 3 - a, y - b, z - c, PAL.eyePupil);
+        }
+        // 3) Layered eye_cornea (golden-amber iris + horizontal rectangular pupil + glint)
+        for (let y = 55; y <= 56; y += 1) {
+          for (let z = 32; z <= 35; z += 1) {
+            for (const dx of [4, 5]) {
+              const col = y === 56 && z >= 33 && z <= 34
+                ? PAL.eyePupil
+                : dx === 5 && y === 56 && z === 35
+                  ? PAL.eyeGlint
+                  : PAL.eyeAmber;
+              g.set(s * dx - a, y - b, z - c, col, 'eye_cornea');
+            }
+          }
+        }
+        // 4) Upper eyelid shutter (eyelid_skin, 2x2x4 exposed in socket recess)
+        for (let y = 57; y <= 58; y += 1) {
+          for (let z = 32; z <= 35; z += 1) {
+            for (const dx of [4, 5]) g.set(s * dx - a, y - b, z - c, PAL.espresso, 'eyelid_skin');
+          }
+        }
+        // 5) 1-voxel overhanging brow ridge above socket
+        for (let z = 32; z <= 35; z += 1) g.set(s * 6 - a, 59 - b, z - c, PAL.taupeDeep);
 
-      // Dramatic swept-back ringed curved scimitar horns rising to y = 76 and arcing to z = 14
-      draw.rod(
-        [
-          [s * 3.0, 59.5, 31.0, 2.6],
-          [s * 5.8, 67.0, 28.0, 2.3],
-          [s * 8.6, 73.5, 22.5, 1.9],
-          [s * 10.6, 74.0, 16.5, 1.5],
-          [s * 11.4, 69.5, 12.2, 1.0],
-        ],
-        (x, y, z) => {
-          if (z < 15) return PAL.hornTip;
-          // Alternating keratin growth rings along the horn arc
-          const ringIdx = Math.floor((y + Math.abs(z)) * 0.65);
-          return ringIdx % 2 === 0 ? PAL.hornRing : PAL.hornBase;
-        },
-      );
-    }
-  });
+        // Dark caprid nostrils on narrow snout
+        point(s * 2, 52, 43, PAL.nostril);
+
+        // Dramatic swept-back ringed curved scimitar horns rising to y = 76 and arcing to z = 14
+        rod(
+          [
+            [s * 3.0, 59.5, 31.0, 2.6],
+            [s * 5.8, 67.0, 28.0, 2.3],
+            [s * 8.6, 73.5, 22.5, 1.9],
+            [s * 10.6, 74.0, 16.5, 1.5],
+            [s * 11.4, 69.5, 12.2, 1.0],
+          ],
+          (x, y, z) => {
+            if (z < 15) return PAL.hornTip;
+            const ringIdx = Math.floor((y + Math.abs(z)) * 0.65);
+            return ringIdx % 2 === 0 ? PAL.hornRing : PAL.hornBase;
+          },
+        );
+      }
+    });
+  }
 
   // 6. JAW (articulated caprid lower jaw + signature hanging silver-ivory chin goatee beard!)
   part('jaw', 'head', [0, 51, 34], [-5, 39, 32], [5, 53, 44], (draw) => {
@@ -425,6 +499,7 @@ function buildCurvedHornGoatRig(id = ASSET_ID, ctx = {}) {
   }
 
   const handle = kernel.complete();
+  handle.motionFit = ctx.motionFit ?? MOTION_FIT;
   handle.groundOffsetY = 0;
   handle.lodLevel = lodLevel;
   handle.lodStep = lodLevel >= 1 ? 2 : 1;
@@ -520,6 +595,8 @@ export const ASSET_ENTRY = Object.freeze({
     shelterPreference: 'sloped_timber_pen',
     tameDifficultyDc: 10,
   }),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

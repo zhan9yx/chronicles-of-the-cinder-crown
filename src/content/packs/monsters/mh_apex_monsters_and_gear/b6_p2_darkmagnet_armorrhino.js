@@ -81,6 +81,22 @@ const PAL = Object.freeze({
  * 2. Motion Profile, Joint Limits, Heavy Quadruped Contact Fit & Action Contracts
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: true,
+  nightGlow: 0.54,
+  moodTint: Object.freeze([0.65, 0.47, 1.0]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.378, 0.042, 0.378], max: [-0.336, 0.126, 0.462] }, center: [-0.357, 0.084, 0.42], facing: [-1, 0, 0], voxelSize: 0.042, pupilShape: 'HorizontalRect', irisHex: '#a678ff', eyelidHex: '#252834', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.378, 0.042, 0.378], max: [0.42, 0.126, 0.462] }, center: [0.399, 0.084, 0.42], facing: [1, 0, 0], voxelSize: 0.042, pupilShape: 'HorizontalRect', irisHex: '#a678ff', eyelidHex: '#252834', nocturnal: true },
+]);
+
+export const INTELLIGENCE_TIER = 'Low';
+export const ATTACK_STYLE = 'horn_butt';
+export const EMERGENT_ACTIONS = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+
 export const RHINO_MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'guard',
@@ -96,6 +112,12 @@ export const RHINO_MOTION_PROFILE = Object.freeze({
   windup: 0.36,
   strike: 0.14,
   recovery: 0.4,
+  anatomicalPreset: 'ungulate',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
 });
 
 export const RHINO_AVAILABLE_ACTIONS = Object.freeze([
@@ -140,7 +162,7 @@ const FIT_FRAME = Object.freeze({
 
 export const RHINO_MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'heavy',
+  preset: 'ungulate',
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
@@ -351,14 +373,58 @@ export function buildVisual(ctx = {}) {
   // --------------------------------------------------------------------------
   // 2. HEAD: Heavy Magnetite Rhino Skull, Colossal Double-Layered Magnet-Steel Horns & Violet Eyes
   // --------------------------------------------------------------------------
+
+function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const point = (x, y, z, color, mat = 1) => {
+      if (color != null) g.set(x - a, y - b, z - c, color, mat);
+    };
+    const rod = (nodes, color, mat = 1) => {
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+    };
+    const loft = (profile, from, to, colorFn, mat = 1) => {
+      const z0 = Math.min(from, to);
+      const z1 = Math.max(from, to);
+      for (let z = z0; z <= z1; z++) {
+        const [cy, rx, ry] = profile(z);
+        const m = Math.ceil(rx);
+        const n = Math.ceil(ry);
+        for (let dy = -n; dy <= n; dy++) {
+          for (let dx = -m; dx <= m; dx++) {
+            const x = dx;
+            const y = Math.round(cy) + dy;
+            const d = Math.hypot(dx / Math.max(0.5, rx), dy / Math.max(0.5, ry));
+            if (d > 1) continue;
+            const res = typeof colorFn === 'function' ? colorFn(x, y, z, dy / Math.max(0.5, ry), dx / Math.max(0.5, rx), 1 - d) : colorFn;
+            if (res == null) continue;
+            if (Array.isArray(res)) g.set(x - a, y - b, z - c, res[0], res[1] ?? mat);
+            else g.set(x - a, y - b, z - c, res, mat);
+          }
+        }
+      }
+    };
+    draw({ point, rod, loft, clear });
+  });
+}
+
   const headPlug = loftSocketPlug(RHINO_SECTIONS, 23, -1, 0.38, 4);
-  part(
+  sculptBoneWithMat(
+    rigHandle,
     'head',
     'neck',
     [0, 31, 23],
     [evenLo(-13), evenLo(21), evenLo(Math.min(16, headPlug.from))],
     [13, 56, 54],
-    ({ point, loft, rod }) => {
+    ({ point, loft, rod, clear }) => {
       headPlug.draw(loft, PAL.magBlack);
       // Generous solid cranial throat housing behind & below jaw hinge (zero throat leaks)
       fillEllipsoid(point, 0, 30.0, 23.0, 10.6, 9.6, 8.4, (x, y, z) =>
@@ -406,14 +472,19 @@ export function buildVisual(ctx = {}) {
           ],
           (x, y) => (y >= 40 ? PAL.magBevel : PAL.magBlack)
         );
-        // Blazing violet eyes under heavy magnetite brow guard
-        point(s * 9, 32, 32, PAL.eyeViolet);
-        point(s * 9, 32, 33, PAL.eyePupil);
-        point(s * 9, 33, 33, PAL.eyeGlint);
-        point(s * 10, 32, 32, PAL.eyeViolet);
+        // Option B micro-recessed violet eyes (eye_cornea) + heavy magnetite brow eyelid shutter (eyelid_skin)
+        for (const dz of [32, 33]) {
+          for (const dy of [32, 33]) {
+            clear(s * 10, dy, dz);
+            point(s * 8, dy, dz, PAL.eyePupil, 1);
+            const col = (dy === 33 && dz === 33) ? PAL.eyeGlint : (dy === 32 && dz === 33) ? PAL.eyePupil : PAL.eyeViolet;
+            point(s * 9, dy, dz, col, 'eye_cornea');
+          }
+        }
         for (let bz = 30; bz <= 35; bz++) {
-          point(s * 9, 34, bz, PAL.magBlack);
-          point(s * 10, 34, bz, bz === 33 ? PAL.arcBlue : PAL.magBevel);
+          point(s * 9, 34, bz, PAL.magBlack, 'eyelid_skin');
+          point(s * 10, 34, bz, bz === 33 ? PAL.arcBlue : PAL.magBevel, 'eyelid_skin');
+          point(s * 9, 35, bz, PAL.magBlack, 1);
         }
       }
 
@@ -431,7 +502,6 @@ export function buildVisual(ctx = {}) {
     [evenLo(-10), evenLo(21), evenLo(19)],
     [10, 35, 44],
     ({ point, loft, rod }) => {
-      mouth.condyle({ rod });
       loft(RHINO_SECTIONS, jawHinge[2], 43, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -560,6 +630,14 @@ export const ASSET_ENTRY = Object.freeze({
     'magnet_rhino',
     'creature_v3_2',
   ]),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
+  motionProfile: RHINO_MOTION_PROFILE,
+  motionFit: RHINO_MOTION_FIT,
+  availableActions: RHINO_AVAILABLE_ACTIONS,
   buildVisual,
   createInstance,
 });

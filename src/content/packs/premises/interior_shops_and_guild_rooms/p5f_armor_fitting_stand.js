@@ -11,7 +11,6 @@
  * - Tall wrought-iron gooseneck workshop standing floor lamp (`emissive_glow`) illuminating front, back, and side night angles
  */
 
-import { Vector3, Quaternion, Euler } from 'three';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
@@ -169,7 +168,7 @@ export const atomicSpec = Object.freeze({
             socket: 'sock_armor_helmet_tray',
             at: Object.freeze([wx(65), wy(46), wz(41)]),
             clearanceM: Object.freeze([0.34, 0.24, 0.28]),
-            accepts: Object.freeze(['steel_helmet', 'plate_gauntlet', 'armor_mallet']),
+            accepts: Object.freeze(['steel_helmet', 'plate_gauntlet', 'armor_mallet', 'tool', 'small_prop']),
         }),
         Object.freeze({
             id: 'control_mannequin_rotate',
@@ -364,11 +363,11 @@ function attachKineticChild(handle, nodeName, subGrid, worldPos, pivotLocal, lod
         isBone: true,
         type: 'Group',
         name: nodeName,
-        position: new Vector3(px, py, pz),
+        position: { x: px, y: py, z: pz },
         pivot: Object.freeze([...pivotLocal]),
-        rotation: new Euler(0, 0, 0),
-        quaternion: new Quaternion(0, 0, 0, 1),
-        scale: new Vector3(1, 1, 1),
+        rotation: { x: 0, y: 0, z: 0 },
+        quaternion: { x: 0, y: 0, z: 0, w: 1 },
+        scale: { x: 1, y: 1, z: 1 },
         buffers,
         children: [],
         userData: Object.freeze({

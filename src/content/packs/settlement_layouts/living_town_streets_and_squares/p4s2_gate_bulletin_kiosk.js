@@ -121,34 +121,7 @@ export const interiorMeta = Object.freeze({
 });
 
 // ---- Water Layout v2 (strict schema: version, pools, flows only) ----
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'kiosk_wash_basin',
-      outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(122), toLocalZ(26)]),
-        Object.freeze([toLocalX(131), toLocalZ(26)]),
-        Object.freeze([toLocalX(131), toLocalZ(38)]),
-        Object.freeze([toLocalX(122), toLocalZ(38)]),
-      ]),
-      bottomY: toLocalY(10),
-      levelY: toLocalY(14.7),
-      rimY: toLocalY(16.0),
-      waveM: 0.012,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'kiosk_bronze_spout',
-      kind: 'pour',
-      source: Object.freeze([toLocalX(122), toLocalY(21.6), toLocalZ(32)]),
-      receiver: 'kiosk_wash_basin',
-      landingXZ: Object.freeze([toLocalX(126), toLocalZ(32)]),
-      widthM: 0.16,
-    }),
-  ]),
-});
+
 
 // ---- Glass Panes (4 protective notice-cabinet glass fronts) ----
 export const glassPanes = Object.freeze([
@@ -466,11 +439,11 @@ function sculptGateBulletinKiosk(g, isLod1) {
   // East Ink-Wash Stone Basin & Bronze Spout (x = 122..131, z = 26..38, y = 11..22)
   g.box(120, 11, 24, 133, 16, 40, P_LIMESTONE, 'stone_masonry');
   g.clearBox(123, 13, 27, 130, 16, 37);
-  g.box(123, 14, 27, 130, 14, 37, P_WATER, 'water_surface');
-  g.box(126, 14, 31, 127, 14, 33, P_WATER_FM, 'water_surface');
+  // [dry-container] static water_surface voxel removed
+  // [dry-container] static water_surface voxel removed
   g.box(120, 16, 30, 123, 22, 34, P_GRANITE_LT, 'stone_masonry');
   g.box(122, 21, 32, 125, 22, 32, P_BRONZE, 'forged_metal');
-  g.box(126, 14, 32, 127, 21, 32, P_WATER_FM, 'water_surface');
+  // [dry-container] static water_surface voxel removed
 
   // 3. Four Mortised Cedar Columns on Carved Drum-Stone Plinths (y = 11..69)
   for (const colX of [35, 118]) {
@@ -595,7 +568,72 @@ function sculptGateBulletinKiosk(g, isLod1) {
 }
 
 // ---- Main build / buildVisual entrypoints ----
-export function build(id = entryId, ctx = {}) {
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: "kiosk_wash_basin",
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 158,
+    spillRimY: 1,
+    allowedKinds: Object.freeze([
+      "water",
+    ]),
+    ports: Object.freeze([
+      Object.freeze({
+        id: "kiosk_wash_basin_open_top",
+        kind: "open_top",
+        localPos: Object.freeze({
+          x: 3.125,
+          y: 1,
+          z: -1.969,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: 1,
+          z: 0,
+        }),
+        radiusM: 0.2248,
+      }),
+      Object.freeze({
+        id: "kiosk_wash_basin_inlet",
+        kind: "inlet",
+        localPos: Object.freeze({
+          x: 3.125,
+          y: 1.15,
+          z: -2.194,
+        }),
+        normal: Object.freeze({
+          x: 0,
+          y: -1,
+          z: 0,
+        }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "kiosk_wash_basin_source",
+    kind: "spout_inlet",
+    flowRateLs: 1.5,
+    localPos: Object.freeze({
+      x: 3.125,
+      y: 1.25,
+      z: -1.969,
+    }),
+    normal: Object.freeze({
+      x: 0,
+      y: -1,
+      z: 0,
+    }),
+    radiusM: 0.15,
+  }),
+]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
   const effectiveId = typeof id === 'string' && id.trim() ? id : entryId;
   const effectiveCtx = typeof id === 'object' && id !== null ? id : (ctx || {});
   const lodLevel = effectiveCtx.lodLevel ?? effectiveCtx.lod ?? (effectiveCtx.detail === 'lod1' ? 1 : 0);
@@ -612,7 +650,6 @@ export function build(id = entryId, ctx = {}) {
     facadePlan,
     interiorMeta,
     interiorMode: 'procedural',
-    waterLayout,
     furnishingMeta,
     kineticParts,
     atomicSpec,
@@ -636,7 +673,6 @@ export default Object.freeze({
   spec,
   facadePlan,
   interiorMeta,
-  waterLayout,
   furnishingMeta,
   kineticParts,
   atomicSpec,
@@ -645,3 +681,50 @@ export default Object.freeze({
   build,
   buildVisual,
 });
+
+function _buildRoomKitBase(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}
+
+// [roomKit] Measured pure-data architectural roomKit & deterministic ctx.layout consumer
+const _ROOMKIT_FLOORS = Object.freeze([0]);
+const _ROOMKIT_STATUS = "partial";
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[8.875,7.25,7.25],"options":["primary_plan"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"primary_plan","kind":"plan","use":"landmark","rooms":[{"roomId":"main_zone","floorId":0,"kind":"chamber","x":0,"z":0,"hx":3.55,"hz":2.9,"floorY":0,"ceiling":6.1625}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"main_zone"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'finish_trim' && s?.variantId === 'trim_weathered');
+    if (altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          b.colors[0] = Math.max(0, b.colors[0] * 0.94);
+          b.colors[1] = Math.max(0, b.colors[1] * 0.96);
+          b.colors[2] = Math.min(1, b.colors[2] * 1.02);
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+  }
+  return handle;
+}

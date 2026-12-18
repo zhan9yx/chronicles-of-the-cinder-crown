@@ -52,9 +52,8 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'backstep',
   'attack_claw_l',
   'attack_claw_r',
-  'attack_charge',
   'attack_breath',
-  'attack_stomp',
+  'attack_charge', 'attack_stomp',
   'hit_flinch',
   'stagger',
   'roar',
@@ -67,10 +66,51 @@ export const EYE_PROFILE = Object.freeze({
   nightGlow: 0.92,
   moodTint: 'glacial_cyan',
 });
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.076, 0.095, 0.076]),
+      max: Object.freeze([-0.019, 0.19, 0.152]),
+    }),
+    center: Object.freeze([-0.0475, 0.1425, 0.1235]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.019,
+    pupilShape: 'GlowingCore',
+    irisHex: 0x99f6ff,
+    eyelidHex: 0x2b506e,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.038, 0.095, 0.076]),
+      max: Object.freeze([0.095, 0.19, 0.152]),
+    }),
+    center: Object.freeze([0.0665, 0.1425, 0.1235]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.019,
+    pupilShape: 'GlowingCore',
+    irisHex: 0x99f6ff,
+    eyelidHex: 0x2b506e,
+    nocturnal: true,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
 export const INTELLIGENCE_TIER = 'Instinct';
 export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'flee_panic']);
 
 export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'gel',
+  bendSign: 1,
+  attackStyle: 'slime_body_slam',
+  intelligenceTier: 'Instinct',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'flee_panic']),
   archetype: 'floating_ethereal',
   idle: 'perch',
   strideHz: 1.50,
@@ -363,6 +403,7 @@ export function buildIceElementalBaseRig(id = ASSET_ID, ctx = {}) {
     oral: ORAL_META,
     limits: ICE_ELEMENTAL_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
+  eyeSockets: EYE_SOCKETS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
@@ -645,6 +686,22 @@ export function buildIceElementalBaseRig(id = ASSET_ID, ctx = {}) {
   handle.lodLevel = lodLevel;
   handle.lodStep = lodLevel >= 1 ? 2 : 1;
   handle.availableActions = AVAILABLE_ACTIONS;
+  const origAnimate = handle.animate;
+  if (typeof origAnimate === 'function') {
+    const bodyLenZ = Math.max(0.1, (handle.bounds?.max?.z ?? 0.22) - (handle.bounds?.min?.z ?? -0.22));
+    const maxLungeZ = bodyLenZ * 1.05;
+    handle.animate = function animateCapped(t, clip, opts) {
+      const out = origAnimate.call(this, t, clip, opts);
+      const main = this.joints?.pelvis;
+      if (main && typeof clip === 'string' && clip.startsWith('attack')) {
+        const dz = main.position.z - main.pivotLocal.z;
+        if (Math.abs(dz) > maxLungeZ) {
+          main.position.z = main.pivotLocal.z + Math.sign(dz) * maxLungeZ;
+        }
+      }
+      return out;
+    };
+  }
   return handle;
 }
 
@@ -804,6 +861,7 @@ export const ASSET_ENTRY = Object.freeze({
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
   eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   intelligenceTier: INTELLIGENCE_TIER,
   emergentPrimitives: EMERGENT_PRIMITIVES,
   creatureMeta: Object.freeze({

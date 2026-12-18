@@ -61,7 +61,7 @@ export const atomicSpec = hostSpec(
     socket: 'c3_mf_furn_thirty_six_dye_vat_workbench_sock_interact',
     at: [0.46, 0.84, 0],
     clearanceM: [0.48, 0.28, 0.42],
-    accepts: ['linen_bolt', 'indigo_paste_jar', 'dyed_silk'],
+    accepts: ['linen_bolt', 'indigo_paste_jar', 'dyed_silk', 'apothecary_jar', 'jar', 'wooden_bucket'],
   },
 );
 

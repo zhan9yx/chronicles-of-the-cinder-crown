@@ -26,10 +26,28 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: false,
+  moodTint: 'russet_alert',
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.035, 0, 0.014], max: [-0.021, 0.014, 0.035] }, center: [-0.028, 0.007, 0.0245], facing: [-1, 0, 0], voxelSize: 0.007, pupilShape: 'Round', irisHex: '#3b2214', eyelidHex: '#7d2e14', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.028, 0, 0.014], max: [0.042, 0.014, 0.035] }, center: [0.035, 0.007, 0.0245], facing: [1, 0, 0], voxelSize: 0.007, pupilShape: 'Round', irisHex: '#3b2214', eyelidHex: '#7d2e14', nocturnal: false },
+]);
+
 const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'plantigrade',
+  bendSign: 1,
+  attackStyle: 'nimble_stab',
+  intelligenceTier: 'Low',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['pinecone_shell', 'tail_flick', 'acorn_stash']),
   idle: 'guard',
-  strideHz: 2.55,
+  strideHz: 1.85,
   breathHz: 0.56,
   breath: 0.016,
   sway: 0.068,
@@ -100,13 +118,13 @@ function makeLimits() {
     tail_2: jointLimits('tail_2', 'x', { x: [-0.65, 0.65], y: [-0.55, 0.55], z: [-0.30, 0.30] }),
     tail_3: jointLimits('tail_3', 'x', { x: [-0.65, 0.65], y: [-0.55, 0.55], z: [-0.30, 0.30] }),
     leg_FL_upper: jointLimits('leg_FL_upper', 'x', { x: [-0.85, 0.85], y: [-0.24, 0.24], z: [-0.24, 0.24] }),
-    leg_FL_lower: jointLimits('leg_FL_lower', 'x', { x: [-0.35, 0.95], y: [-0.18, 0.18], z: [-0.18, 0.18] }),
+    leg_FL_lower: jointLimits('leg_FL_lower', 'x', { x: [-0.02, 0.95], y: [-0.18, 0.18], z: [-0.18, 0.18] }),
     leg_FR_upper: jointLimits('leg_FR_upper', 'x', { x: [-0.85, 0.85], y: [-0.24, 0.24], z: [-0.24, 0.24] }),
-    leg_FR_lower: jointLimits('leg_FR_lower', 'x', { x: [-0.35, 0.95], y: [-0.18, 0.18], z: [-0.18, 0.18] }),
+    leg_FR_lower: jointLimits('leg_FR_lower', 'x', { x: [-0.02, 0.95], y: [-0.18, 0.18], z: [-0.18, 0.18] }),
     leg_BL_upper: jointLimits('leg_BL_upper', 'x', { x: [-0.90, 0.90], y: [-0.24, 0.24], z: [-0.24, 0.24] }),
-    leg_BL_lower: jointLimits('leg_BL_lower', 'x', { x: [-0.90, 0.45], y: [-0.18, 0.18], z: [-0.18, 0.18] }),
+    leg_BL_lower: jointLimits('leg_BL_lower', 'x', { x: [-0.90, 0.02], y: [-0.18, 0.18], z: [-0.18, 0.18] }),
     leg_BR_upper: jointLimits('leg_BR_upper', 'x', { x: [-0.90, 0.90], y: [-0.24, 0.24], z: [-0.24, 0.24] }),
-    leg_BR_lower: jointLimits('leg_BR_lower', 'x', { x: [-0.90, 0.45], y: [-0.18, 0.18], z: [-0.18, 0.18] }),
+    leg_BR_lower: jointLimits('leg_BR_lower', 'x', { x: [-0.90, 0.02], y: [-0.18, 0.18], z: [-0.18, 0.18] }),
   };
 }
 
@@ -237,25 +255,67 @@ export function buildVisual(ctx = {}) {
     neckFrontPlug.draw(loft, pal.russetDeep);
   });
 
-  // 4. Head (OralSculpt upper mouth, tufted red squirrel ears, bright dark eyes, cream eye-rings & incisors)
+  // 4. Head (OralSculpt upper mouth, tufted red squirrel ears, Option B Living Eyes, cream eye-rings & incisors)
   const headPlug = loftSocketPlug(profile, 20, -1, 0.18, 2);
-  part('head', 'neck', [0, 24, 20], [-8, 17, headPlug.from - 2], [8, 37, 30], ops => {
-    const { point, rod, loft } = ops;
-    loft(profile, 20, 28, mouth.upper);
-    headPlug.draw(loft, pal.russetDeep);
-    mouth.dentition(ops, true);
-    for (const side of [-1, 1]) {
-      // Iconic tall tufted Eurasian red squirrel ears
-      rod([[side * 3.8, 28.0, 20.5, 1.7], [side * 4.5, 32.5, 20.0, 1.2]], pal.russetMain);
-      rod([[side * 4.5, 32.0, 20.0, 1.1], [side * 4.8, 35.5, 19.5, 0.7]], pal.russetDeep);
-      // Bright glossy dark eyes with soft cream eye-ring highlight
-      box(point, side * 4, 24, 22, side * 6, 26, 24, pal.eyeBright);
-      box(point, side * 4, 23, 22, side * 5, 23, 24, pal.creamBelly);
-    }
-    // Rosy pink nose & front rodent incisors
-    box(point, -1, 22, 28, 1, 23, 29, pal.nosePink);
-    box(point, -1, 20, 27, 1, 21, 28, pal.toothIvory);
-  });
+  {
+    const lo = [-8, 17, headPlug.from - 2];
+    const hi = [8, 37, 30];
+    const pivot = [0, 24, 20];
+    r.bone('head', 'neck', pivot, [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1], [pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2]], (g) => {
+      const point = (x, y, z, color, mat = 1) => {
+        const c = typeof color === 'function' ? color(x, y, z) : color;
+        if (c != null && c !== 0) g.set(Math.round(x) - lo[0], Math.round(y) - lo[1], Math.round(z) - lo[2], c, mat);
+      };
+      const clear = (x, y, z) => {
+        g.clear(Math.round(x) - lo[0], Math.round(y) - lo[1], Math.round(z) - lo[2]);
+      };
+      const rod = (nodes, color, mat = 1) => {
+        g.sculptTaperedSpine(nodes.map(([x, y, z, rad]) => ({ x: x - lo[0], y: y - lo[1], z: z - lo[2], r: rad })), { color, material: mat, stepsPerSeg: 44 });
+      };
+      const loft = (prof, start, end, shade) => {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = prof(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const col = typeof shade === 'function' ? shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy)) : shade;
+              if (col != null) point(x, y, z, col, 1);
+            }
+          }
+        }
+      };
+      const ops = { point, rod, loft, clear };
+      loft(profile, 20, 28, mouth.upper);
+      headPlug.draw(loft, pal.russetDeep);
+      mouth.dentition(ops, true);
+      for (const side of [-1, 1]) {
+        rod([[side * 3.8, 28.0, 20.5, 1.7], [side * 4.5, 32.5, 20.0, 1.2]], pal.russetMain);
+        rod([[side * 4.5, 32.0, 20.0, 1.1], [side * 4.8, 35.5, 19.5, 0.7]], pal.russetDeep);
+        box(point, side * 4, 23, 22, side * 5, 23, 24, pal.creamBelly);
+        // Option B Living Eyes at exact original coordinates
+        for (const dx of [5, 6, 7]) {
+          for (let y = 24; y <= 27; y++) {
+            for (let z = 22; z <= 24; z++) clear(side * dx, y, z);
+          }
+        }
+        for (const dx of [4, 5]) {
+          for (let y = 24; y <= 25; y++) {
+            for (let z = 22; z <= 24; z++) {
+              const col = (y === 25 && z === 24 && dx === 5) ? 0xf6ebd4 : (z === 23 ? 0x161210 : 0x3b2214);
+              point(side * dx, y, z, col, 'eye_cornea');
+            }
+          }
+        }
+        for (const dx of [4, 5]) {
+          for (let y = 26; y <= 27; y++) {
+            for (let z = 22; z <= 24; z++) point(side * dx, y, z, 0x7d2e14, 'eyelid_skin');
+          }
+        }
+      }
+      box(point, -1, 22, 28, 1, 23, 29, pal.nosePink);
+      box(point, -1, 20, 27, 1, 21, 28, pal.toothIvory);
+    });
+  }
 
   // 5. Jaw (OralSculpt lower jaw + solid cream chin for LOD1 robustness)
   part('jaw', 'head', jawHinge, [-5, 16, 17], [5, 24, 29], ops => {
@@ -327,7 +387,9 @@ export function buildVisual(ctx = {}) {
     );
   }
 
-  return r.complete();
+  const handle = r.complete();
+  handle.motionFit = motionFit;
+  return handle;
 }
 
 export function createInstance(ctx = {}) {
@@ -352,8 +414,11 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VOXEL_SIZE,
   lore: '蓬松大尾高翘过背，最爱剥食冷杉松子与榛果，熟悉后会替主人在果林草丛里捡回遗落坚果。',
   tags: Object.freeze(['fauna', 'pet', 'c8_ranch', 'red_squirrel', 'rodent']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
   motionProfile: MOTION_PROFILE,
+  motionFit: Object.freeze(makeMotionFit()),
   buildVisual,
   createInstance,
   build,

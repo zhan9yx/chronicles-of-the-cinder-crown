@@ -61,19 +61,74 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.42,
+  moodTint: Object.freeze([0.88, 0.72, 0.34]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.056, 0.008, 0.032], max: [-0.04, 0.04, 0.064] }, center: [-0.048, 0.024, 0.048], facing: [-1, 0, 0], voxelSize: 0.008, pupilShape: 'VerticalSlit', irisHex: '#261d14', eyelidHex: '#d67e38', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.048, 0.008, 0.032], max: [0.064, 0.04, 0.064] }, center: [0.056, 0.024, 0.048], facing: [1, 0, 0], voxelSize: 0.008, pupilShape: 'VerticalSlit', irisHex: '#261d14', eyelidHex: '#d67e38', nocturnal: true },
+]);
+
+function sculptHeadWithMat(rigHandle, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigHandle.bone('head', parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => {
+      if (color) g.set(x - a, y - b, z - c, color, mat);
+    };
+    const clear = (x, y, z) => {
+      g.clear(x - a, y - b, z - c);
+    };
+    const rod = (nodes, color, mat = 1) => {
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color, material: mat, stepsPerSeg: 44 }
+      );
+    };
+    const loft = (profile, start, end, shade) => {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const res = typeof shade === 'function'
+              ? shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy))
+              : shade;
+            if (res == null) continue;
+            if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
+            else point(x, y, z, res, 1);
+          }
+        }
+      }
+    };
+    draw({ point, clear, rod, loft });
+  });
+}
+
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'plantigrade',
+  wingBind: 'spread',
+  attackStyle: 'tongue_snap',
+  intelligenceTier: 'Low',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
   idle: 'guard',
-  strideHz: 2.35,
+  strideHz: 1.92,
   sway: 0.068,
   lateral: 0.052,
-  bob: 0.016,
+  bob: 0.002,
   headBob: 0.032,
   jawOpen: 0.42,
   tailLag: 0.48,
   crestLag: 0.24,
   breathHz: 0.62,
-  breath: 0.014,
+  breath: 0.002,
   curiosity: 0.52,
   windup: 0.2,
   strike: 0.1,
@@ -96,6 +151,10 @@ const GECKO_JOINT_LIMITS = Object.freeze({
   wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.28, 0.28], ry: [-0.36, 0.36], rz: [-0.68, 0.68] }),
   wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.24, 0.24], ry: [-0.3, 0.3], rz: [-0.58, 0.58] }),
   wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.24, 0.24], ry: [-0.3, 0.3], rz: [-0.58, 0.58] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.72], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.72], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.72, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.72, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
 });
 
 export const MOTION_FIT = Object.freeze({
@@ -105,28 +164,28 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'FL',
       chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'paw_FL']),
-      at: Object.freeze([0, -2 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'FR',
       chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'paw_FR']),
-      at: Object.freeze([0, -2 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'BL',
       chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'paw_BL']),
-      at: Object.freeze([0, -2 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'BR',
       chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'paw_BR']),
-      at: Object.freeze([0, -2 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
@@ -416,16 +475,41 @@ function buildCrystalwingRockGeckoRig(assetId, options = {}) {
 
   // 5. Expressive wide-eyed gecko head (`head`, z = 18..34)
   const headPlug = loftSocketPlug(body, 19, -1, 0.3, 2);
-  part('head', 'neck_0', [0, 16, 19], [-12, 10, 15], [12, 26, 36], (draw) => {
+  sculptHeadWithMat(kernel, 'neck_0', [0, 16, 19], [-12, 10, 15], [12, 26, 36], (draw) => {
     draw.loft(body, 18, 34, mouth.upper);
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeGeckoHead(x, y, z, ny));
 
     for (const sx of [-1, 1]) {
-      // Big adorable glossy dark gecko eyes with bright golden-cream star glint
-      fillEllipsoid(draw, sx * 6.4, 18.8, 24.5, 2.4, 2.5, 2.3, (x, y, z) => {
-        if (z >= 26 && y >= 19) return PAL.eyeGlint;
-        return PAL.eyeDark;
-      });
+      // Option B recessed living gecko eyes at exact original coordinates (cleared first)
+      for (let ex = 5; ex <= 9; ex++) {
+        for (let ey = 17; ey <= 22; ey++) {
+          for (let ez = 22; ez <= 27; ez++) draw.clear(sx * ex, ey, ez);
+        }
+      }
+      // Solid dark orbital backing behind eye
+      for (let ey = 17; ey <= 20; ey++) {
+        for (let ez = 23; ez <= 26; ez++) {
+          draw.point(sx * 5, ey, ez, 0x100c14);
+        }
+      }
+      // Layered orthogonal eye_cornea (amber-dark iris, vertical slit pupil, bright star glint)
+      for (let ex = 6; ex <= 7; ex++) {
+        for (let ey = 17; ey <= 20; ey++) {
+          for (let ez = 23; ez <= 26; ez++) {
+            const isGlint = ez === 26 && ey >= 19;
+            const isSlit = ez === 24 && ey >= 18 && ey <= 19;
+            const col = isGlint ? PAL.eyeGlint : (isSlit ? 0x07060a : PAL.eyeDark);
+            draw.point(sx * ex, ey, ez, col, 'eye_cornea');
+          }
+        }
+      }
+      // Upper eyelid shutter rim + 1-voxel brow ridge overhang
+      for (let ez = 22; ez <= 27; ez++) {
+        draw.point(sx * 6, 21, ez, shadeGeckoHead(sx * 6, 21, ez, 0.6), 'eyelid_skin');
+        draw.point(sx * 7, 21, ez, shadeGeckoHead(sx * 7, 21, ez, 0.6), 'eyelid_skin');
+        draw.point(sx * 8, 21, ez, shadeGeckoHead(sx * 8, 21, ez, 0.7), 'eyelid_skin');
+        draw.point(sx * 7, 22, ez, shadeGeckoHead(sx * 7, 22, ez, 0.8), 'eyelid_skin');
+      }
       // Small amethyst crystal brow hornlets
       fillCapsule(
         draw,
@@ -664,6 +748,8 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'crystalwing_rock_gecko',
   }),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,

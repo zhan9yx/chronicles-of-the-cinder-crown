@@ -29,7 +29,57 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      if (mat !== undefined) g.set(x - a, y - b, z - c, color, mat);
+      else g.set(x - a, y - b, z - c, color);
+    };
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 44 },
+    );
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.58,
+  moodTint: Object.freeze([0.7, 0.4, 1.0]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.114, 0, 0.133], max: [-0.057, 0.057, 0.171] }, center: [-0.0855, 0.0285, 0.152], facing: [0, 0, 1], voxelSize: 0.019, pupilShape: 'VerticalSlit', irisHex: '#b366ff', eyelidHex: '#191a21', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.076, 0, 0.133], max: [0.133, 0.057, 0.171] }, center: [0.1045, 0.0285, 0.152], facing: [0, 0, 1], voxelSize: 0.019, pupilShape: 'VerticalSlit', irisHex: '#b366ff', eyelidHex: '#191a21', nocturnal: true },
+]);
+
 const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'canid',
+  intelligenceTier: 'Medium',
+  attackStyle: 'feline_pounce_rake',
+  emergentActions: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   idle: 'prowl',
   strideHz: 1.54,
@@ -109,10 +159,10 @@ function makeLimits() {
     tail_2: jointLimits('tail_2', false, { rx: [-0.65, 0.65], ry: [-0.70, 0.70], rz: [-0.35, 0.35] }),
     tail_3: jointLimits('tail_3', false, { rx: [-0.65, 0.65], ry: [-0.70, 0.70], rz: [-0.35, 0.35] }),
     leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.95, 0.95], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
-    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.25, 1.20], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 1.20], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
     leg_FL_paw: jointLimits('leg_FL_paw', false, { rx: [-0.60, 0.60], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
     leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.95, 0.95], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
-    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.25, 1.20], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 1.20], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
     leg_FR_paw: jointLimits('leg_FR_paw', false, { rx: [-0.60, 0.60], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
     leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.95, 0.95], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
     leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-1.05, 0.40], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
@@ -373,8 +423,8 @@ export function buildVisual(ctx = {}) {
 
   // 4. Head (broad feline skull, OralSculpt upper mouth, luminous violet eyes, ears & upper fangs)
   const headPlug = loftSocketPlug(profile, 34, -1, 0.20, 2);
-  part('head', 'neck', [0, 46, 34], [-9, 38, headPlug.from - 2], [9, 58, 50], ops => {
-    const { point, rod, loft } = ops;
+  sculptMatBone(r, 'head', 'neck', [0, 46, 34], [-9, 38, headPlug.from - 2], [9, 58, 50], ops => {
+    const { point, clear, rod, loft } = ops;
     const isOralHex = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
     loft(profile, 34, 48, (x, y, z, v, u, depth) => {
       const c = mouth.upper(x, y, z, v, u, depth);
@@ -391,8 +441,24 @@ export function buildVisual(ctx = {}) {
     for (const side of [-1, 1]) {
       rod([[side * 4.2, 50.5, 36, 1.8], [side * 5.2, 56.5, 35, 0.9]], pal.peltObsidian);
       box(point, side * 4, 52, 36, side * 5, 55, 37, pal.peltSlate);
-      // Luminous violet predator eyes
-      box(point, side * 4, 46, 41, side * 6, 48, 43, pal.eyeViolet);
+      // Option B micro-recessed luminous violet predator eyes with vertical slit & eyelid shutter
+      for (let bx = 4; bx <= 6; bx++) {
+        for (let by = 46; by <= 48; by++) {
+          clear(side * bx, by, 43);
+          clear(side * bx, by, 44);
+          point(side * bx, by, 40, 0x100c18);
+          const col = bx === 5 ? (by === 48 ? 0xf0e0ff : 0x140d20) : pal.eyeViolet(side * bx, by, 42);
+          point(side * bx, by, 41, col, 'eye_cornea');
+          point(side * bx, by, 42, col, 'eye_cornea');
+        }
+      }
+      for (let bx = 4; bx <= 6; bx++) {
+        for (let by = 49; by <= 50; by++) {
+          point(side * bx, by, 41, pal.peltObsidian(side * bx, by, 41), 'eyelid_skin');
+          point(side * bx, by, 42, pal.peltObsidian(side * bx, by, 42), 'eyelid_skin');
+          point(side * bx, by, 43, pal.peltObsidian(side * bx, by, 43), 'eyelid_skin');
+        }
+      }
       // Prominent ivory upper saber fangs
       rod([[side * 2.5, 42, 46, 0.9], [side * 2.5, 39, 46.5, 0.6]], pal.clawIvory);
     }
@@ -524,6 +590,9 @@ export const ASSET_ENTRY = Object.freeze({
   combatStats: Object.freeze({ level: 5, maxHp: 58, ac: 16, speed: 11.6 }),
   availableActions: AVAILABLE_ACTIONS,
   motionProfile: MOTION_PROFILE,
+  motionFit: makeMotionFit(),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   buildVisual,
   createInstance,
   build,

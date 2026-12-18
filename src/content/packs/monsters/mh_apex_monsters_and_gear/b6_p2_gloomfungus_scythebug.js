@@ -53,6 +53,22 @@ export const availableActions = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Compound',
+  nocturnalDilate: false,
+  nightGlow: 0.64,
+  moodTint: Object.freeze([0.48, 1.0, 0.28]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.21, 0, 0.09], max: [-0.09, 0.12, 0.21] }, center: [-0.15, 0.06, 0.15], facing: [-1, 0, 0], voxelSize: 0.03, pupilShape: 'Compound', irisHex: '#7aff47', eyelidHex: '#2d3338', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.12, 0, 0.09], max: [0.24, 0.12, 0.21] }, center: [0.18, 0.06, 0.15], facing: [1, 0, 0], voxelSize: 0.03, pupilShape: 'Compound', irisHex: '#7aff47', eyelidHex: '#2d3338', nocturnal: true },
+]);
+
+export const INTELLIGENCE_TIER = 'Instinct';
+export const ATTACK_STYLE = 'spider_fang_stab';
+export const EMERGENT_ACTIONS = Object.freeze(['doze', 'sleep', 'flee_panic']);
+
 export const motionProfile = Object.freeze({
   archetype: 'crustacean_arachnid',
   idle: 'forage',
@@ -69,6 +85,12 @@ export const motionProfile = Object.freeze({
   windup: 0.34,
   strike: 0.14,
   recovery: 0.40,
+  anatomicalPreset: 'heavy',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
   availableActions,
 });
 
@@ -340,17 +362,67 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  // 5. HEAD (triangular mantis-beetle head, glowing lime compound eyes, swept antennae, upper mandibles)
-  part('head', 'torso', [0, 24, 21], [-12, 18, 12], [12, 36, 36], (draw) => {
+
+function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const point = (x, y, z, color, mat = 1) => {
+      if (color != null) g.set(x - a, y - b, z - c, color, mat);
+    };
+    const rod = (nodes, color, mat = 1) => {
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+    };
+    const loft = (profile, from, to, colorFn, mat = 1) => {
+      const z0 = Math.min(from, to);
+      const z1 = Math.max(from, to);
+      for (let z = z0; z <= z1; z++) {
+        const [cy, rx, ry] = profile(z);
+        const m = Math.ceil(rx);
+        const n = Math.ceil(ry);
+        for (let dy = -n; dy <= n; dy++) {
+          for (let dx = -m; dx <= m; dx++) {
+            const x = dx;
+            const y = Math.round(cy) + dy;
+            const d = Math.hypot(dx / Math.max(0.5, rx), dy / Math.max(0.5, ry));
+            if (d > 1) continue;
+            const res = typeof colorFn === 'function' ? colorFn(x, y, z, dy / Math.max(0.5, ry), dx / Math.max(0.5, rx), 1 - d) : colorFn;
+            if (res == null) continue;
+            if (Array.isArray(res)) g.set(x - a, y - b, z - c, res[0], res[1] ?? mat);
+            else g.set(x - a, y - b, z - c, res, mat);
+          }
+        }
+      }
+    };
+    draw({ point, rod, loft, clear });
+  });
+}
+
+  // 5. HEAD (triangular mantis-beetle head, Option B glowing lime compound eyes, swept antennae, upper mandibles)
+  sculptBoneWithMat(model, 'head', 'torso', [0, 24, 21], [-12, 18, 12], [12, 36, 36], (draw) => {
     plugHead.draw(draw.loft, PAL.chitinDark);
     draw.loft(bugProfile, 21, 31, mouth.upper);
     mouth.dentition(draw, true);
 
     for (const s of [-1, 1]) {
-      // Large bulging phosphorescent lime-green compound insect eyes
-      fillEllipsoid(draw, s * 5.6, 25.4, 25.6, 2.2, 2.4, 2.4, (x, y, z) =>
+      // Option B phosphorescent lime-green compound eyes (eye_cornea) + chitin orbital rim (eyelid_skin)
+      const eyeDraw = { point: (x, y, z, col) => draw.point(x, y, z, col, 'eye_cornea') };
+      fillEllipsoid(eyeDraw, s * 5.6, 25.4, 25.6, 2.2, 2.4, 2.4, (x, y, z) =>
         (x + y + z) % 3 === 0 ? PAL.fungusCoreBright : PAL.eyeLime,
       );
+      for (let dz = 24; dz <= 27; dz++) {
+        for (const dx of [4, 5, 6]) {
+          draw.point(s * dx, 28, dz, PAL.chitinDark, 'eyelid_skin');
+          draw.point(s * dx, 29, dz, PAL.chitinRidge, 'eyelid_skin');
+        }
+      }
       // Long swept-back segmented sensory antennae
       draw.rod(
         [
@@ -604,6 +676,11 @@ export const ASSET_ENTRY = Object.freeze({
   rigCategory: 'arachnid',
   sizeTier: 'large_beast',
   voxelSizeMeters: VOXEL_SIZE_M,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
   availableActions,
   motionProfile,
   motionFit,

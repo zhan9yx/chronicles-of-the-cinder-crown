@@ -18,7 +18,6 @@
  *   and bipedal `motionFit` (`preset: 'humanoid'`, L/R contacts + `muzzle` bill anchor).
  */
 
-import { Euler, Quaternion, Vector3 } from 'three';
 import { rig } from '../../../core/VoxelV3RigKernel.js';
 import {
   axialProfile,
@@ -112,6 +111,100 @@ function shadeMallardBody(x, y, z, v = 0) {
   return ((x + z) & 2) === 0 ? PAL.bodyLight : (n > 0.4 ? PAL.bodySilver : PAL.bodySlate);
 }
 
+function createEyeSculptor(r) {
+  let eyeG = null;
+  let eyeLo = null;
+  const origBone = r.bone.bind(r);
+  const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
+    if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
+    return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+      const prevG = eyeG;
+      const prevLo = eyeLo;
+      if (name === 'head' || name === 'eye_L' || name === 'eye_R') {
+        eyeG = g;
+        eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
+      }
+      fn(g);
+      eyeG = prevG;
+      eyeLo = prevLo;
+    });
+  };
+  const part = sculptor({ bone });
+  const eyeSet = (x, y, z, color, mat) => {
+    if (!eyeG || !eyeLo) return;
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    const lx = xi - eyeLo[0];
+    const ly = yi - eyeLo[1];
+    const lz = zi - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      const c = typeof color === 'function' ? color(xi, yi, zi) : color;
+      if (c != null) {
+        eyeG.clear(lx, ly, lz);
+        eyeG.set(lx, ly, lz, 0x161414, 1);
+        eyeG.set(lx, ly, lz, c, mat);
+      }
+    }
+  };
+  const eyeBox = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+    const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+    for (let z = za; z <= zb; z++) {
+      for (let y = ya; y <= yb; y++) {
+        for (let x = xa; x <= xb; x++) {
+          const c = typeof colorOrFn === 'function' ? colorOrFn(x, y, z) : colorOrFn;
+          if (c != null) eyeSet(x, y, z, c, mat);
+        }
+      }
+    }
+  };
+  return { part, eyeSet, eyeBox };
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.06, 0.01, 0.04]),
+      max: Object.freeze([-0.03, 0.06, 0.06]),
+    }),
+    center: Object.freeze([-0.05, 0.03, 0.05]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: 0.01,
+    pupilShape: 'Round',
+    irisHex: 0x281e16,
+    eyelidHex: 0x1b5e3c,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.04, 0.01, 0.04]),
+      max: Object.freeze([0.07, 0.06, 0.06]),
+    }),
+    center: Object.freeze([0.06, 0.03, 0.05]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: 0.01,
+    pupilShape: 'Round',
+    irisHex: 0x281e16,
+    eyelidHex: 0x1b5e3c,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const DUCK_MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'forage',
@@ -127,6 +220,14 @@ export const DUCK_MOTION_PROFILE = Object.freeze({
   windup: 0.28,
   strike: 0.13,
   recovery: 0.34,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: 'Low',
+  attackStyle: 'beak_peck_spur',
+  emergentActions: Object.freeze(['preen', 'dust_bathe', 'doze', 'sleep', 'flee_panic']),
+  anatomicalPreset: 'avian',
+  bendSign: -1,
+  wingBind: 'folded',
 });
 
 export const DUCK_AVAILABLE_ACTIONS = Object.freeze([
@@ -179,7 +280,7 @@ const FIT_FRAME = Object.freeze({
 
 export const DUCK_MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'humanoid',
+  preset: 'avian',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -203,6 +304,8 @@ export const DUCK_MOTION_FIT = Object.freeze({
     }),
   ]),
 });
+export const MOTION_FIT = DUCK_MOTION_FIT;
+export const motionFit = DUCK_MOTION_FIT;
 
 function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
   const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
@@ -221,12 +324,23 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
   }
 }
 
-const _AX_Y = new Vector3(0, 1, 0);
-const _AX_Z = new Vector3(0, 0, 1);
-const _Q1 = new Quaternion();
-const _Q2 = new Quaternion();
-const _Q3 = new Quaternion();
-const _WING_EULER = new Euler(0, 0, 0, 'XYZ');
+function zyzToXyzEuler(a1, a2, a3) {
+  const c1 = Math.cos(a1), s1 = Math.sin(a1);
+  const c2 = Math.cos(a2), s2 = Math.sin(a2);
+  const c3 = Math.cos(a3), s3 = Math.sin(a3);
+  const m00 = c1 * c2 * c3 - s1 * s3;
+  const m01 = -c1 * c2 * s3 - s1 * c3;
+  const m02 = c1 * s2;
+  const m11 = -s1 * c2 * s3 + c1 * c3;
+  const m12 = s1 * s2;
+  const m21 = s2 * s3;
+  const m22 = c2;
+  const ry = Math.asin(Math.max(-1, Math.min(1, m02)));
+  if (Math.abs(m02) < 0.9999999) {
+    return { x: Math.atan2(-m12, m22), y: ry, z: Math.atan2(-m01, m00) };
+  }
+  return { x: Math.atan2(m21, m11), y: ry, z: 0 };
+}
 
 function smoothstep(v) {
   return v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
@@ -302,7 +416,7 @@ function applyMallardMotion(joints, t, clip, params) {
       : air > 0.01
         ? 0.58 * Math.sin(elapsed * 10.2)
         : 0.03 * Math.sin(phase);
-  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+  if (clip !== 'preen') for (const [tag, s] of [['L', -1], ['R', 1]]) {
     const sh = byName[`wing_${tag}_shoulder`];
     if (sh) {
       if (spreadAmt <= 0.01) {
@@ -310,13 +424,14 @@ function applyMallardMotion(joints, t, clip, params) {
         sh.rotation.y = 0;
         sh.rotation.z = s * (-0.02 + 0.03 * flap);
       } else {
-        _Q1.setFromAxisAngle(_AX_Z, s * (0.14 * air + flap * spreadAmt));
-        _Q2.setFromAxisAngle(_AX_Y, -s * 1.4 * spreadAmt);
-        _Q3.setFromAxisAngle(_AX_Z, s * 1.42 * air);
-        _WING_EULER.setFromQuaternion(_Q1.multiply(_Q2).multiply(_Q3), 'XYZ');
-        sh.rotation.x = _WING_EULER.x;
-        sh.rotation.y = _WING_EULER.y;
-        sh.rotation.z = _WING_EULER.z;
+        const _eu = zyzToXyzEuler(
+          s * (0.14 * air + flap * spreadAmt),
+          -s * 1.4 * spreadAmt,
+          s * 1.42 * air,
+        );
+        sh.rotation.x = _eu.x;
+        sh.rotation.y = _eu.y;
+        sh.rotation.z = _eu.z;
       }
       commitJoint(sh);
     }
@@ -363,7 +478,7 @@ export function buildVisual(ctx = {}) {
     availableActions: ctx.availableActions ?? DUCK_AVAILABLE_ACTIONS,
   });
 
-  const part = sculptor(rigHandle);
+  const { part, eyeBox } = createEyeSculptor(rigHandle);
 
   // 1. AXIAL WATERFOWL BODY: pelvis -> torso -> neck_0 + curled drake tail_0
   const axialSpecs = [
@@ -461,11 +576,13 @@ export function buildVisual(ctx = {}) {
       point(-1, 33, 29, PAL.billNail);
       point(1, 33, 29, PAL.billNail);
 
-      // Glossy dark mallard eyes with crisp white glint
+      // Glossy dark mallard eyes (`eye_cornea`) with orbital lids (`eyelid_skin`)
       for (const s of [-1, 1]) {
-        point(s * 6, 35, 22, PAL.eyeDark);
-        point(s * 6, 36, 22, PAL.eyeDark);
-        point(s * 6, 36, 23, PAL.eyeGlint);
+        eyeBox(s * 4, 36, 22, s * 6, 37, 23, PAL.emeraldDark, 'eyelid_skin');
+        eyeBox(s * 4, 33, 22, s * 6, 33, 23, PAL.emeraldDark, 'eyelid_skin');
+        eyeBox(s * 5, 34, 22, s * 6, 35, 23, (x, y, z) => (
+          y === 35 && z === 23 ? PAL.eyeGlint : PAL.eyeDark
+        ), 'eye_cornea');
       }
     }
   );
@@ -703,6 +820,7 @@ export const ASSET_ENTRY = Object.freeze({
     max: Object.freeze({ x: 0.135, y: 0.4, z: 0.325 }),
   }),
   tags: Object.freeze(['fauna', 'wildlife', 'duck', 'mallard', 'avian', 'waterfowl']),
+  eyeSockets: EYE_SOCKETS,
   motionProfile: DUCK_MOTION_PROFILE,
   availableActions: DUCK_AVAILABLE_ACTIONS,
   createInstance,

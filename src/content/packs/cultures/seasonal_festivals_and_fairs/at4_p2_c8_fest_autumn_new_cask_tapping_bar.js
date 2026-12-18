@@ -150,7 +150,7 @@ export const atomicSpec = Object.freeze({
       socket: 'bartender_rear',
       at: Object.freeze([0, CRADLE_REST_Y, -0.144]),
       rotation: Object.freeze([0, 0, 0, 1]),
-      accepts: Object.freeze(['ale_cask', 'wine_barrel', 'keg', 'vintage_cask']),
+      accepts: Object.freeze(['ale_cask', 'wine_barrel', 'keg', 'vintage_cask', 'barrel', 'wooden_bucket', 'crystal_pitcher']),
       clearanceM: Object.freeze([0.92, 0.72, 0.62]),
     }),
     Object.freeze({

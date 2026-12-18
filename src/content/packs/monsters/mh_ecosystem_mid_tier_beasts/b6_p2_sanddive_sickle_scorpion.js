@@ -63,7 +63,57 @@ const ORAL_TONGUE = 0x9e5c40;
  * 2. Arachnid Scorpion Motion Profile, 4-Corner Ground Fit & Actions
  * ========================================================================== */
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: "Compound",
+  nocturnalDilate: 0.15,
+  nightGlow: 0.1,
+  moodTint: "amber_chitin",
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.14, 0.04, 0.1]),
+      max: Object.freeze([-0.06, 0.12, 0.14]),
+    }),
+    center: Object.freeze([-0.1, 0.08, 0.12]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.02,
+    pupilShape: 'Compound',
+    irisHex: 0xd92e2e,
+    eyelidHex: 0x8a6b42,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.08, 0.04, 0.1]),
+      max: Object.freeze([0.16, 0.12, 0.14]),
+    }),
+    center: Object.freeze([0.12, 0.08, 0.12]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.02,
+    pupilShape: 'Compound',
+    irisHex: 0xd92e2e,
+    eyelidHex: 0x8a6b42,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: "Instinct",
+  attackStyle: "spider_fang_stab",
+  emergentActions: Object.freeze(["doze", "sleep", "flee_panic"]),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  anatomicalPreset: 'heavy',
+  bendSign: 1,
+
   archetype: 'crustacean_arachnid',
   idle: 'guard',
   strideHz: 1.72,
@@ -304,6 +354,71 @@ export function build(ctx = {}) {
     },
   });
 
+    const _origBone = builder.bone.bind(builder);
+  builder.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (boneName !== 'head' || typeof drawFn !== 'function') {
+      return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+    }
+    return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+      drawFn(g);
+      {
+        const lx0 = pivot[0] - origin[0];
+        const ly0 = pivot[1] - origin[1];
+        const lz0 = pivot[2] - origin[2];
+        const clearSem = (wx, wy, wz) => {
+          const gx = Math.round(wx - lx0);
+          const gy = Math.round(wy - ly0);
+          const gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+            g.clear(gx, gy, gz);
+          }
+        };
+        const stampSem = (wx, wy, wz, col, mat) => {
+          const gx = Math.round(wx - lx0);
+          const gy = Math.round(wy - ly0);
+          const gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+            g.set(gx, gy, gz, col, mat);
+          }
+        };
+        // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
+        // place layered eye_cornea + 1-voxel brow overhang & hard-edge eyelid_skin shutter (LOD0 & LOD1)
+        for (const s of [-1, 1]) {
+          const ex = s * 5;
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oy = 0; oy <= 1; oy++) {
+              for (let oz = 0; oz <= 1; oz++) {
+                clearSem(ex + s * ox, 19 + oy, 25 + oz);
+              }
+            }
+          }
+          for (let oy = 0; oy <= 1; oy++) {
+            for (let oz = -1; oz <= 1; oz++) {
+              stampSem(ex - s, 19 + oy, 25 + oz, 0x0e0f12, 1);
+            }
+          }
+          for (let ox = 0; ox <= 1; ox++) {
+            for (let oy = 0; oy <= 1; oy++) {
+              for (let oz = 0; oz <= 1; oz++) {
+                const isPupil = ox === 0 && oy === 0 && oz === 1;
+                stampSem(ex + s * ox, 19 + oy, 25 + oz, isPupil ? 0x180c0c : 0xd92e2e, 'eye_cornea');
+              }
+            }
+          }
+          for (let ox = -1; ox <= 2; ox++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              stampSem(ex + s * ox, 19 + 2, 25 + oz, 0x8a6b42, 'eyelid_skin');
+            }
+          }
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              stampSem(ex + s * ox, 19 - 1, 25 + oz, 0x8a6b42, 'eyelid_skin');
+            }
+          }
+        }
+      }
+    });
+  };
   const add = sculptor(builder);
 
   // 1. Cephalothorax (Root Armored Prosoma Shield)
@@ -347,7 +462,8 @@ export function build(ctx = {}) {
 
   // 4. Jaw (Articulated Lower Chelicerae & Oral Plate)
   add('jaw', 'head', [0, 14, 23], [-6, 10, 22], [6, 16, 31], ({ point, rod, loft }) => {
-    mouth.condyle({ rod });
+    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
+    rod([[-3.523, 14.6, 23, 2.25], [3.523, 14.6, 23, 2.25]], mouth.meta.gum);
     loft(BODY_PROFILE, 23, 30, mouth.lower);
     mouth.dentition({ point }, false);
   });
@@ -572,6 +688,8 @@ export function createInstance(config = {}) {
 }
 
 export const ASSET_ENTRY = Object.freeze({
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   contractVersion: CONTRACT_VERSION,
   id: ASSET_ID,
   packId: PACK_ID,

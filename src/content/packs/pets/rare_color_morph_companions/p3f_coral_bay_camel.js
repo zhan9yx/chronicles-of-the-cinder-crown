@@ -36,8 +36,62 @@ export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_c9_rare_color_morph_companions';
 export const VOXEL_SIZE = 0.022;
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: false,
+  nightGlow: 0.08,
+  moodTint: Object.freeze([0.36, 0.24, 0.16]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.154, 0.044, 0.132], max: [-0.11, 0.088, 0.176] }, center: [-0.132, 0.066, 0.154], facing: [-1, 0, 0], voxelSize: 0.022, pupilShape: 'HorizontalRect', irisHex: '#2a1d14', eyelidHex: '#1e1612', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.132, 0.044, 0.132], max: [0.176, 0.088, 0.176] }, center: [0.154, 0.066, 0.154], facing: [1, 0, 0], voxelSize: 0.022, pupilShape: 'HorizontalRect', irisHex: '#2a1d14', eyelidHex: '#1e1612', nocturnal: false },
+]);
+
+function sculptHeadWithMat(rigHandle, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigHandle.bone('head', parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => {
+      if (color) g.set(x - a, y - b, z - c, color, mat);
+    };
+    const clear = (x, y, z) => {
+      g.clear(x - a, y - b, z - c);
+    };
+    const rod = (nodes, color, mat = 1) => {
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color, material: mat, stepsPerSeg: 44 }
+      );
+    };
+    const loft = (profile, start, end, shade) => {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const res = typeof shade === 'function'
+              ? shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy))
+              : shade;
+            if (res == null) continue;
+            if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
+            else point(x, y, z, res, 1);
+          }
+        }
+      }
+    };
+    draw({ point, clear, rod, loft });
+  });
+}
+
+
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'ungulate',
+  attackStyle: 'hoof_kick',
+  intelligenceTier: 'Medium',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
   idle: 'graze',
   strideHz: 1.18,
   breathHz: 0.28,
@@ -263,16 +317,16 @@ function buildJointLimits() {
     tail_1: jointLimits('tail_1', false, { rx: [-0.38, 0.38], ry: [-0.44, 0.44], rz: [-0.24, 0.24], bend: 0.4 }),
     tail_2: jointLimits('tail_2', false, { rx: [-0.42, 0.42], ry: [-0.48, 0.48], rz: [-0.26, 0.26], bend: 0.44 }),
     leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.54, 0.62], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.46 }),
-    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.18, 0.78], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.5 }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.78], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.5 }),
     hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.44, 0.44], ry: [-0.1, 0.1], rz: [-0.12, 0.12], bend: 0.38 }),
     leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.54, 0.62], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.46 }),
-    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.18, 0.78], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.5 }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.78], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.5 }),
     hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.44, 0.44], ry: [-0.1, 0.1], rz: [-0.12, 0.12], bend: 0.38 }),
     leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.52, 0.58], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.46 }),
-    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.72, 0.26], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.5 }),
+    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.72, 0], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.5 }),
     hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.44, 0.44], ry: [-0.1, 0.1], rz: [-0.12, 0.12], bend: 0.38 }),
     leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.52, 0.58], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.46 }),
-    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.72, 0.26], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.5 }),
+    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.72, 0], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.5 }),
     hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.44, 0.44], ry: [-0.1, 0.1], rz: [-0.12, 0.12], bend: 0.38 }),
   };
 }
@@ -427,24 +481,41 @@ function buildCamelRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 5. HEAD (gentle camel head, long-lashed eyes, coastal halter, oralSculpt upper jaw)
-  part('head', 'neck_1', [0, 66, 42], [-10, 52, headPlug.from - 1], [10, 78, 70], (draw) => {
+  sculptHeadWithMat(model, 'neck_1', [0, 66, 42], [-10, 52, headPlug.from - 1], [10, 78, 70], (draw) => {
     // Transverse cheek/jowl housing rod BEFORE headPlug & draw.loft(..., mouth.upper)
     draw.rod([[-6.6, 64.5, 44.0, 4.4], [6.6, 64.5, 44.0, 4.4]], () => PAL.sandCream);
     headPlug.draw(draw.loft, () => PAL.coralBlush);
     draw.loft(HEAD_PROFILE, 38, 68, mouth.upper);
 
-    // Gentle long-lashed dark camel eyes beneath soft supraorbital brow arches
+    // Option B recessed living camel eyes beneath soft supraorbital brow arches
     for (const s of [-1, 1]) {
-      // Soft brow arch & long dark eyelashes
-      draw.point(s * 7, 70, 47, PAL.eyeLash);
-      draw.point(s * 7, 70, 48, PAL.eyeLash);
-      draw.point(s * 7, 70, 49, PAL.eyeLash);
-      draw.point(s * 8, 70, 48, PAL.eyeLash);
-      // Warm glossy dark camel eye with white catchlight
-      draw.point(s * 7, 68, 48, PAL.eyeDark);
-      draw.point(s * 7, 68, 49, PAL.eyeDark);
-      draw.point(s * 7, 69, 48, PAL.eyeDark);
-      draw.point(s * 7, 69, 49, PAL.eyeGlint);
+      for (let y = 68; y <= 71; y++) {
+        for (let z = 47; z <= 50; z++) {
+          draw.clear(s * 7, y, z);
+          draw.clear(s * 8, y, z);
+        }
+      }
+      // Solid dark orbital backing
+      for (let y = 68; y <= 69; y++) {
+        for (let z = 48; z <= 49; z++) {
+          draw.point(s * 5, y, z, 0x16100c);
+          draw.point(s * 6, y, z, 0x1c140e);
+        }
+      }
+      // Layered eye_cornea (warm dark iris, horizontal pupil, white catchlight)
+      for (let y = 68; y <= 69; y++) {
+        for (let z = 48; z <= 49; z++) {
+          const col = (y === 69 && z === 49) ? PAL.eyeGlint : (y === 68 ? 0x140e0a : PAL.eyeDark);
+          draw.point(s * 6, y, z, col, 'eye_cornea');
+          draw.point(s * 7, y, z, col, 'eye_cornea');
+        }
+      }
+      // Upper eyelid shutter & long-lashed brow ridge
+      for (let z = 47; z <= 50; z++) {
+        draw.point(s * 7, 70, z, PAL.eyeLash, 'eyelid_skin');
+        draw.point(s * 7, 71, z, PAL.coralBlush, 'eyelid_skin');
+        draw.point(s * 8, 70, z, PAL.eyeLash, 'eyelid_skin');
+      }
     }
   });
 
@@ -657,6 +728,8 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'coral_bay_camel',
   }),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile,
   availableActions,
   motionFit,

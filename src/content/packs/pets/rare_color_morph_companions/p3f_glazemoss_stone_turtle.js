@@ -46,8 +46,62 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: false,
+  nightGlow: 0.12,
+  moodTint: Object.freeze([0.46, 0.56, 0.34]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.03395, 0.0068, 0.04255], max: [-0.01695, 0.0238, 0.05955] }, center: [-0.02545, 0.0153, 0.05105], facing: [-1, 0, 0], voxelSize: 0.0085, pupilShape: 'Round', irisHex: '#4d5e3b', eyelidHex: '#3b4834', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.02555, 0.0068, 0.04255], max: [0.04255, 0.0238, 0.05955] }, center: [0.03405, 0.0153, 0.05105], facing: [1, 0, 0], voxelSize: 0.0085, pupilShape: 'Round', irisHex: '#4d5e3b', eyelidHex: '#3b4834', nocturnal: false },
+]);
+
+function sculptHeadWithMat(rigHandle, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigHandle.bone('head', parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat = 1) => {
+      if (color) g.set(x - a, y - b, z - c, color, mat);
+    };
+    const clear = (x, y, z) => {
+      g.clear(x - a, y - b, z - c);
+    };
+    const rod = (nodes, color, mat = 1) => {
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color, material: mat, stepsPerSeg: 44 }
+      );
+    };
+    const loft = (profile, start, end, shade) => {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const res = typeof shade === 'function'
+              ? shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy))
+              : shade;
+            if (res == null) continue;
+            if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
+            else point(x, y, z, res, 1);
+          }
+        }
+      }
+    };
+    draw({ point, clear, rod, loft });
+  });
+}
+
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'plantigrade',
+  attackStyle: 'tail_whip',
+  intelligenceTier: 'Low',
+  eyeProfile: EYE_PROFILE,
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
   idle: 'graze',
   hearing: 'deer',
   strideHz: 1.35,
@@ -134,14 +188,14 @@ const TURTLE_JOINT_LIMITS = Object.freeze({
   tail_1: jointLimits('tail', true, { rx: [-0.26, 0.28], ry: [-0.42, 0.42], rz: [-0.20, 0.20] }),
   leg_FL_upper: jointLimits('shoulder', true, { rx: [-0.52, 0.54], ry: [-0.24, 0.24], rz: [-0.20, 0.20] }),
   leg_FR_upper: jointLimits('shoulder', true, { rx: [-0.52, 0.54], ry: [-0.24, 0.24], rz: [-0.20, 0.20] }),
-  leg_FL_lower: jointLimits('elbow', true, { rx: [-0.45, 0.55], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
-  leg_FR_lower: jointLimits('elbow', true, { rx: [-0.45, 0.55], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_FL_lower: jointLimits('elbow', true, { rx: [0, 0.55], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_FR_lower: jointLimits('elbow', true, { rx: [0, 0.55], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
   leg_FL_foot: jointLimits('ankle', true, { rx: [-0.32, 0.32], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
   leg_FR_foot: jointLimits('ankle', true, { rx: [-0.32, 0.32], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
   leg_BL_upper: jointLimits('hip', true, { rx: [-0.50, 0.50], ry: [-0.22, 0.22], rz: [-0.18, 0.18] }),
   leg_BR_upper: jointLimits('hip', true, { rx: [-0.50, 0.50], ry: [-0.22, 0.22], rz: [-0.18, 0.18] }),
-  leg_BL_lower: jointLimits('knee', true, { rx: [-0.45, 0.52], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  leg_BR_lower: jointLimits('knee', true, { rx: [-0.45, 0.52], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_BL_lower: jointLimits('knee', true, { rx: [-0.45, 0], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_BR_lower: jointLimits('knee', true, { rx: [-0.45, 0], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
   leg_BL_foot: jointLimits('ankle', true, { rx: [-0.30, 0.30], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
   leg_BR_foot: jointLimits('ankle', true, { rx: [-0.30, 0.30], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
 });
@@ -376,18 +430,41 @@ export function buildGlazemossStoneTurtleRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. HEAD: Gentle rounded turtle head, round eyes, keratinous upper beak
-  part('head', 'neck_0', [0, 14.2, 23], [-6, 10, 20], [6, 20, 36], (draw) => {
+  sculptHeadWithMat(kernel, 'neck_0', [0, 14.2, 23], [-6, 10, 20], [6, 20, 36], (draw) => {
     HEAD_PLUG.draw(draw.loft, PAL.skinDark);
     draw.loft(HEAD_PROFILE, 21, 35, mouth.upper);
     mouth.dentition(draw, true);
 
-    // Gentle round dark eyes with soft olive-sage iris ring & crisp glint
+    // Option B recessed living turtle eyes with olive-sage iris ring & crisp glint
     for (const s of [-1, 1]) {
       const ex = s * 4;
-      draw.point(ex, 16, 28, PAL.eyeDark);
-      draw.point(ex, 16, 29, PAL.eyeDark);
-      draw.point(ex, 17, 28, PAL.eyeGlint);
-      draw.point(ex, 15, 28, PAL.eyeRing);
+      for (let ey = 15; ey <= 18; ey++) {
+        for (let ez = 27; ez <= 30; ez++) {
+          draw.clear(ex, ey, ez);
+          draw.clear(s * 5, ey, ez);
+        }
+      }
+      // Solid dark orbital backing
+      for (let ey = 15; ey <= 16; ey++) {
+        for (let ez = 28; ez <= 29; ez++) {
+          draw.point(s * 2, ey, ez, 0x10140e);
+          draw.point(s * 3, ey, ez, 0x141a12);
+        }
+      }
+      // Layered orthogonal eye_cornea (olive iris ring, dark pupil, bright glint)
+      for (let ey = 15; ey <= 16; ey++) {
+        for (let ez = 28; ez <= 29; ez++) {
+          const col = (ey === 16 && ez === 29) ? PAL.eyeGlint : (ey === 15 ? PAL.eyeRing : PAL.eyeDark);
+          draw.point(s * 3, ey, ez, col, 'eye_cornea');
+          draw.point(ex, ey, ez, col, 'eye_cornea');
+        }
+      }
+      // Upper eyelid shutter & 1-voxel brow ridge overhang
+      for (let ez = 27; ez <= 30; ez++) {
+        draw.point(ex, 17, ez, PAL.skinDark, 'eyelid_skin');
+        draw.point(ex, 18, ez, PAL.skinDark, 'eyelid_skin');
+        draw.point(s * 5, 17, ez, PAL.skinDark, 'eyelid_skin');
+      }
       // Small nostrils on beak bridge
       draw.point(s * 1, 15, 34, PAL.skinDark);
     }
@@ -557,6 +634,8 @@ export const ASSET_ENTRY = Object.freeze({
     speciesId: 'glazemoss_stone_turtle',
     animateStates: AVAILABLE_ACTIONS,
   }),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

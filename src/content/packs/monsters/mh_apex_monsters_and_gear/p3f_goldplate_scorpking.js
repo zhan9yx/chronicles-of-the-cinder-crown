@@ -30,7 +30,25 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
-const MOTION_PROFILE = Object.freeze({
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Compound',
+  nocturnalDilate: false,
+  nightGlow: 0.60,
+  moodTint: Object.freeze([0.96, 0.56, 0.12]),
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.24, 0.06, 0.24], max: [-0.18, 0.15, 0.33] }, center: [-0.21, 0.105, 0.285], facing: [-1, 0, 0], voxelSize: 0.03, pupilShape: 'Compound', irisHex: '#f59e0b', eyelidHex: '#ebb028', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.21, 0.06, 0.24], max: [0.27, 0.15, 0.33] }, center: [0.24, 0.105, 0.285], facing: [1, 0, 0], voxelSize: 0.03, pupilShape: 'Compound', irisHex: '#f59e0b', eyelidHex: '#ebb028', nocturnal: true },
+  { side: 'L', bone: 'head', bounds: { min: [-0.12, 0.18, 0.15], max: [-0.03, 0.27, 0.24] }, center: [-0.075, 0.225, 0.195], facing: [0, 0, 1], voxelSize: 0.03, pupilShape: 'Compound', irisHex: '#f59e0b', eyelidHex: '#ebb028', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.06, 0.18, 0.15], max: [0.15, 0.27, 0.24] }, center: [0.105, 0.225, 0.195], facing: [0, 0, 1], voxelSize: 0.03, pupilShape: 'Compound', irisHex: '#f59e0b', eyelidHex: '#ebb028', nocturnal: true },
+]);
+
+export const INTELLIGENCE_TIER = 'Instinct';
+export const ATTACK_STYLE = 'tail_whip';
+export const EMERGENT_ACTIONS = Object.freeze(['doze', 'sleep', 'flee_panic']);
+
+export const MOTION_PROFILE = Object.freeze({
   archetype: 'crustacean_arachnid',
   idle: 'guard',
   strideHz: 1.48,
@@ -44,6 +62,12 @@ const MOTION_PROFILE = Object.freeze({
   windup: 0.38,
   strike: 0.2,
   recovery: 0.62,
+  anatomicalPreset: 'heavy',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
 });
 
 function makePalette() {
@@ -78,7 +102,7 @@ function makeBodyProfile() {
   ]);
 }
 
-function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
+function box(point, x0, y0, z0, x1, y1, z1, colorFn, mat = 1) {
   const sx = Math.floor(Math.min(x0, x1));
   const ex = Math.ceil(Math.max(x0, x1));
   const sy = Math.floor(Math.min(y0, y1));
@@ -88,7 +112,7 @@ function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
   for (let x = sx; x <= ex; x++) {
     for (let y = sy; y <= ey; y++) {
       for (let z = sz; z <= ez; z++) {
-        point(x, y, z, typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn);
+        point(x, y, z, typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn, mat);
       }
     }
   }
@@ -233,6 +257,8 @@ function applyScorpkingMotion(n, t, clip) {
   }
 }
 
+export const MOTION_FIT = Object.freeze(makeMotionFit());
+
 export function buildVisual(ctx = {}) {
   const pal = makePalette();
   const profile = makeBodyProfile();
@@ -336,20 +362,69 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  // 3. Head (anterior ocular carapace + OralSculpt upper mouth + glowing amber eyes)
+
+function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const clear = (x, y, z) => {
+      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+      else g.set(x - a, y - b, z - c, 0);
+    };
+    const point = (x, y, z, color, mat = 1) => {
+      if (color != null) g.set(x - a, y - b, z - c, color, mat);
+    };
+    const rod = (nodes, color, mat = 1) => {
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color, material: mat, stepsPerSeg: 44 },
+      );
+    };
+    const loft = (profile, from, to, colorFn, mat = 1) => {
+      const z0 = Math.min(from, to);
+      const z1 = Math.max(from, to);
+      for (let z = z0; z <= z1; z++) {
+        const [cy, rx, ry] = profile(z);
+        const m = Math.ceil(rx);
+        const n = Math.ceil(ry);
+        for (let dy = -n; dy <= n; dy++) {
+          for (let dx = -m; dx <= m; dx++) {
+            const x = dx;
+            const y = Math.round(cy) + dy;
+            const d = Math.hypot(dx / Math.max(0.5, rx), dy / Math.max(0.5, ry));
+            if (d > 1) continue;
+            const res = typeof colorFn === 'function' ? colorFn(x, y, z, dy / Math.max(0.5, ry), dx / Math.max(0.5, rx), 1 - d) : colorFn;
+            if (res == null) continue;
+            if (Array.isArray(res)) g.set(x - a, y - b, z - c, res[0], res[1] ?? mat);
+            else g.set(x - a, y - b, z - c, res, mat);
+          }
+        }
+      }
+    };
+    draw({ point, rod, loft, clear });
+  });
+}
+
+  // 3. Head (anterior ocular carapace + OralSculpt upper mouth + Option B glowing amber eyes)
   const headPlug = loftSocketPlug(profile, 14, -1, 0.22, 2);
-  part('head', 'torso', [0, 21, 14], [-16, 13, headPlug.from - 2], [16, 33, 30], ops => {
-    const { point, rod, loft } = ops;
+  sculptBoneWithMat(r, 'head', 'torso', [0, 21, 14], [-16, 13, headPlug.from - 2], [16, 33, 30], ops => {
+    const { point, rod, loft, clear } = ops;
     loft(profile, 14, 28, mouth.upper);
     headPlug.draw(loft, pal.darkChitin);
     mouth.dentition(ops, true);
-    // Horned gilded brow plate
-    box(point, -7, 27, 15, 7, 29, 21, pal.goldPlate);
+    // Horned gilded brow plate (eyelid_skin orbital rim)
+    box(point, -7, 27, 15, 7, 29, 21, pal.goldPlate, 'eyelid_skin');
     box(point, -2, 29, 16, 2, 31, 20, pal.goldTrim);
-    // Median twin glowing amber-crimson eyes + lateral ocelli + upper cheliceral fangs
+    // Option B median twin glowing amber-crimson eyes + lateral ocelli (eye_cornea) + upper cheliceral fangs
     for (const side of [-1, 1]) {
-      box(point, side * 2, 27, 19, side * 4, 29, 21, pal.venomAmber);
-      box(point, side * 7, 23, 22, side * 9, 25, 24, pal.venomCore);
+      box(point, side * 2, 27, 19, side * 4, 29, 21, pal.venomAmber, 'eye_cornea');
+      for (let dz = 22; dz <= 24; dz++) {
+        for (let dy = 23; dy <= 25; dy++) {
+          clear(side * 9, dy, dz);
+        }
+      }
+      box(point, side * 7, 23, 22, side * 8, 25, 24, pal.venomCore, 'eye_cornea');
+      box(point, side * 7, 26, 22, side * 9, 27, 24, pal.goldPlate, 'eyelid_skin');
       rod([[side * 3.5, 20, 25, 1.8], [side * 2.5, 17, 29, 1.0]], pal.mandibleTip);
     }
   });
@@ -532,7 +607,13 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VOXEL_SIZE,
   lore: '霸占沙漠绿洲古废墟，高举双螯叩响金甲即砸地横扫前兆，雷属性锤击螯节脆弱铰链可卸下厚重鎏金螯。',
   tags: Object.freeze(['monster', 'apex', 'great_sand_sea', 'goldplate_scorpking', 'scorpion']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  intelligenceTier: INTELLIGENCE_TIER,
+  attackStyle: ATTACK_STYLE,
+  emergentActions: EMERGENT_ACTIONS,
   availableActions: AVAILABLE_ACTIONS,
+  motionFit: MOTION_FIT,
   motionProfile: MOTION_PROFILE,
   buildVisual,
   createInstance,

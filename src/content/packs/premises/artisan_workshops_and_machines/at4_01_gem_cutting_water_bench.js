@@ -79,7 +79,7 @@ export const atomicSpec = hostSpec(
     socket: 'sock_c11_mch_gem_cutting_water_bench_assistant',
     at: [0.46, 0.84, 0],
     clearanceM: [0.42, 0.24, 0.38],
-    accepts: ['rough_gemstone', 'cut_gem', 'polishing_powder'],
+    accepts: ['rough_gemstone', 'cut_gem', 'polishing_powder', 'crystal', 'jade', 'amethyst', 'ruby', 'magnifying_glass'],
   },
 );
 

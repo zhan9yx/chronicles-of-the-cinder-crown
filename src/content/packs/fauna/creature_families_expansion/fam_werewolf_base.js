@@ -56,8 +56,56 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: 0.9,
+  nightGlow: 0.52,
+  moodTint: 'lunar_gold',
+});
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.12, 0.04, 0.12]),
+      max: Object.freeze([-0.04, 0.14, 0.2]),
+    }),
+    center: Object.freeze([-0.08, 0.08, 0.15]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.02,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xfbbf24,
+    eyelidHex: 0x252b34,
+    nocturnal: true,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.06, 0.04, 0.12]),
+      max: Object.freeze([0.14, 0.14, 0.2]),
+    }),
+    center: Object.freeze([0.1, 0.08, 0.15]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.02,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xfbbf24,
+    eyelidHex: 0x252b34,
+    nocturnal: true,
+  }),
+]);
+export const INTELLIGENCE_TIER = 'Medium';
+export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'prowl', 'tantrum', 'flee_panic']);
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  attackStyle: 'feline_pounce_rake',
+  intelligenceTier: INTELLIGENCE_TIER,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  emergentActions: EMERGENT_PRIMITIVES,
   idle: 'prowl',
   strideHz: 1.56,
   sway: 0.062,
@@ -66,7 +114,7 @@ export const MOTION_PROFILE = Object.freeze({
   crestLag: 0.26,
   tailLag: 0.42,
   breathHz: 0.54,
-  breath: 0.013,
+  breath: 0,
   curiosity: 0.24,
   windup: 0.30,
   strike: 0.16,
@@ -199,9 +247,9 @@ function makeLimits() {
     arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.52, 0.96], ry: [-0.52, 0.52], rz: [-0.38, 0.66] }),
     arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.42, 0.26], ry: [-0.32, 0.32], rz: [-0.22, 0.22] }),
     leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.94, 0.84], ry: [-0.26, 0.26], rz: [-0.22, 0.22] }),
-    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.24, 1.06], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 1.06], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
     leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.94, 0.84], ry: [-0.26, 0.26], rz: [-0.22, 0.22] }),
-    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.24, 1.06], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 1.06], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
   };
 }
 
@@ -314,6 +362,7 @@ function buildWerewolfRig(id, ctx = {}) {
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
       const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
       const rod = (nodes, color) => g.sculptTaperedSpine(
         nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
         { color, stepsPerSeg: 44 },
@@ -330,7 +379,7 @@ function buildWerewolfRig(id, ctx = {}) {
           }
         }
       }
-      drawFn({ point, rod, loft });
+      drawFn({ point, clear, rod, loft });
     });
   };
 
@@ -414,7 +463,7 @@ function buildWerewolfRig(id, ctx = {}) {
   });
 
   // 5. HEAD ([0, 77, 7]) - Snarling Wolf Skull, Long Muzzle, Piercing Amber Eyes & Upper Fangs
-  partMat('head', 'neck', [0, 77, 7], [-11, 71, -3], [11, 88, 24], ({ point, rod, loft }) => {
+  partMat('head', 'neck', [0, 77, 7], [-11, 71, -3], [11, 88, 24], ({ point, clear, rod, loft }) => {
     // Transverse cheek/jowl housing rod BEFORE oralSculpt loft to seal rear throat cavity
     rod([[-5.4, 76.5, 5.0, 4.4], [5.4, 76.5, 5.0, 4.4]], headSkin);
     loft(headProfile, -2, 22, mouth.upper);
@@ -422,30 +471,39 @@ function buildWerewolfRig(id, ctx = {}) {
     // Wet black canine nose tip at end of elongated wolf muzzle
     box(point, -2, 76, 21, 2, 79, 23, pal.noseBlack);
 
-    // Furrowed dark lupine brow & piercing golden-amber eyes ('eye_cornea' + 'eyelid_skin', L = -X, R = +X)
-    box(point, -6, 82, 10, 6, 84, 14, pal.peltDark);
+    // Option B in-place recessed lupine sockets: clear old region, dark backing, 2-tall brow shutter & recessed amber eyes
+    box(point, -6, 84, 10, 6, 84, 14, pal.peltDark);
     for (const s of [-1, 1]) {
-      // Eyelid / orbital rim
-      for (let x = 3; x <= 6; x += 1) {
-        for (let z = 12; z <= 15; z += 1) {
-          point(s * x, 82, z, pal.peltDark(s * x, 82, z), 'eyelid_skin');
-          point(s * x, 79, z, pal.peltDark(s * x, 79, z), 'eyelid_skin');
+      const x0 = Math.min(s * 3, s * 6);
+      const x1 = Math.max(s * 3, s * 6);
+      for (let x = x0; x <= x1; x += 1) {
+        for (let y = 79; y <= 83; y += 1) {
+          for (let z = 12; z <= 16; z += 1) clear(x, y, z);
         }
       }
-      for (const y of [80, 81]) {
-        point(s * 3, y, 15, pal.peltDark(s * 3, y, 15), 'eyelid_skin');
-        point(s * 6, y, 13, pal.peltDark(s * 6, y, 13), 'eyelid_skin');
-      }
-      // Eye cornea + dark vertical slit pupil
+      // Solid dark orbital backing wall (z = 12)
+      box(point, x0, 79, 12, x1, 82, 12, pal.peltDark, 1);
+      // Recessed golden-amber cornea + dark vertical slit pupil (z = 13..15, y = 80..81)
       for (let x = 4; x <= 5; x += 1) {
         for (let y = 80; y <= 81; y += 1) {
-          for (let z = 12; z <= 15; z += 1) {
+          for (let z = 13; z <= 15; z += 1) {
             point(s * x, y, z, pal.eyeAmber(s * x, y, z), 'eye_cornea');
           }
         }
       }
       point(s * 4, 80, 15, pal.noseBlack(s * 4, 80, 15), 'eye_cornea');
       point(s * 4, 81, 15, pal.noseBlack(s * 4, 81, 15), 'eye_cornea');
+      // Lower eyelid rim (y = 79) & 2-voxel overhanging lupine brow shutter (y = 82..83, z = 13..16)
+      for (let x = x0; x <= x1; x += 1) {
+        for (let z = 13; z <= 15; z += 1) {
+          point(x, 79, z, pal.peltDark(x, 79, z), 'eyelid_skin');
+        }
+        for (let y = 82; y <= 83; y += 1) {
+          for (let z = 13; z <= 16; z += 1) {
+            point(x, y, z, pal.peltDark(x, y, z), 'eyelid_skin');
+          }
+        }
+      }
       // Shaggy cheek ruff flares
       rod([[s * 6, 77, 6, 2.4], [s * 9, 76, 4, 1.8]], maneTone);
       // Prominent upper canine wolf fangs
@@ -705,6 +763,7 @@ export const ASSET_ENTRY = Object.freeze({
     tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
   }),
   creatureFamily: CREATURE_FAMILY,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

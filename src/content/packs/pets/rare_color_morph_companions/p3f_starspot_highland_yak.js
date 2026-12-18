@@ -51,8 +51,59 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'HorizontalRect', nocturnalDilate: false, nightGlow: 0.14, moodTint: Object.freeze([0.32, 0.24, 0.18]) });
+export const EYE_SOCKETS = Object.freeze([
+  { side: 'L', bone: 'head', bounds: { min: [-0.132, 0, 0.088], max: [-0.11, 0.044, 0.132] }, center: [-0.121, 0.022, 0.11], facing: [-1, 0, 0], voxelSize: 0.022, pupilShape: 'HorizontalRect', irisHex: '#141218', eyelidHex: '#3b2c24', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.132, 0, 0.088], max: [0.154, 0.044, 0.132] }, center: [0.143, 0.022, 0.11], facing: [1, 0, 0], voxelSize: 0.022, pupilShape: 'HorizontalRect', irisHex: '#141218', eyelidHex: '#3b2c24', nocturnal: false },
+]);
+
+function partMatOptB(boneFn, name, parent, pivot, lo, hi, draw, safeRodOffset = false) {
+  const dims = lo.map((n, i) => hi[i] - n + 1);
+  boneFn(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    const [a, b, c] = lo;
+    const point = (x, y, z, color, mat) => {
+      const ix = Math.round(x) - a, iy = Math.round(y) - b, iz = Math.round(z) - c;
+      if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
+      if (mat) g.set(ix, iy, iz, color, mat);
+      else g.set(ix, iy, iz, color);
+    };
+    const clear = (x, y, z) => {
+      const ix = Math.round(x) - a, iy = Math.round(y) - b, iz = Math.round(z) - c;
+      if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
+      g.clear(ix, iy, iz);
+    };
+    const rod = (nodes, color) => {
+      const colFn = safeRodOffset && typeof color === 'function'
+        ? (x, y, z) => color(x + a, y + b, z + c)
+        : color;
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color: colFn, stepsPerSeg: 44 }
+      );
+    };
+    function loft(profile, start, end, shade) {
+      for (let z = start; z <= end; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let x = -Math.floor(rx); x <= rx; x++) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+            if (color != null) point(x, y, z, color);
+          }
+        }
+      }
+    }
+    draw({ point, clear, rod, loft, g });
+  });
+}
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
+  anatomicalPreset: 'quadruped',
+  attackStyle: 'horn_butt',
+  intelligenceTier: 'Low',
+  emergentActions: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
   idle: 'graze',
   hearing: 'deer',
   strideHz: 1.45,
@@ -74,33 +125,33 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'heavy',
+  preset: 'ungulate',
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
       chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'leg_FL_foot']),
-      at: Object.freeze([0, -5.0 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -6.0 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'FR',
       chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'leg_FR_foot']),
-      at: Object.freeze([0, -5.0 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -6.0 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'BL',
       chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'leg_BL_foot']),
-      at: Object.freeze([0, -5.0 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -6.0 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'BR',
       chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'leg_BR_foot']),
-      at: Object.freeze([0, -5.0 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -6.0 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -143,10 +194,10 @@ const YAK_JOINT_LIMITS = Object.freeze({
   leg_FR_upper: jointLimits('shoulder', true, { rx: [-0.62, 0.64], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
   leg_BL_upper: jointLimits('hip', true, { rx: [-0.64, 0.60], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
   leg_BR_upper: jointLimits('hip', true, { rx: [-0.64, 0.60], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
-  leg_FL_lower: jointLimits('elbow', true, { rx: [-0.22, 0.80], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
-  leg_FR_lower: jointLimits('elbow', true, { rx: [-0.22, 0.80], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
-  leg_BL_lower: jointLimits('knee', true, { rx: [-0.78, 0.26], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
-  leg_BR_lower: jointLimits('knee', true, { rx: [-0.78, 0.26], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
+  leg_FL_lower: jointLimits('elbow', true, { rx: [0, 0.80], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
+  leg_FR_lower: jointLimits('elbow', true, { rx: [0, 0.80], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
+  leg_BL_lower: jointLimits('knee', true, { rx: [-0.78, 0], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
+  leg_BR_lower: jointLimits('knee', true, { rx: [-0.78, 0], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
   leg_FL_foot: jointLimits('ankle', true, { rx: [-0.38, 0.38], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
   leg_FR_foot: jointLimits('ankle', true, { rx: [-0.38, 0.38], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
   leg_BL_foot: jointLimits('ankle', true, { rx: [-0.38, 0.38], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
@@ -391,15 +442,30 @@ export function buildStarspotHighlandYakRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 5. HEAD: Broad shaggy highland yak head with forehead fringe & upper jaw
-  part('head', 'neck_0', [0, 44, 30], [-9, 32, 27], [9, 54, 46], (draw) => {
+  partMatOptB(kernel.bone, 'head', 'neck_0', [0, 44, 30], [-9, 32, 27], [9, 54, 46], (draw) => {
     HEAD_PLUG.draw(draw.loft, PAL.coatDark);
     draw.loft(HEAD_PROFILE, 28, 44, mouth.upper);
     mouth.dentition(draw, true);
 
-    // Warm dark bovine eyes set beneath shaggy brow ridge + wide nostrils
+    // Option B locked living yak eyes at exact original coordinates (s*5..6, y=44..47, z=34..35)
     for (const s of [-1, 1]) {
-      draw.point(s * 6, 44, 34, PAL.eyeDark);
-      draw.point(s * 6, 45, 34, PAL.eyeGlint);
+      for (let dz = 34; dz <= 35; dz++) {
+        for (let dy = 44; dy <= 46; dy++) {
+          draw.clear(s * 6, dy, dz);
+          draw.clear(s * 7, dy, dz);
+        }
+      }
+      for (let dz = 34; dz <= 35; dz++) {
+        for (let dy = 44; dy <= 45; dy++) {
+          draw.point(s * 4, dy, dz, 0x0a090d);
+          const isGlint = dy === 45 && dz === 35;
+          draw.point(s * 5, dy, dz, isGlint ? PAL.eyeGlint : PAL.eyeDark, 'eye_cornea');
+          draw.point(s * 6, dy, dz, isGlint ? PAL.eyeGlint : PAL.eyeDark, 'eye_cornea');
+        }
+        draw.point(s * 5, 46, dz, 0x3b2c24, 'eyelid_skin');
+        draw.point(s * 6, 46, dz, 0x3b2c24, 'eyelid_skin');
+        draw.point(s * 5, 47, dz, 0x2c201a, 'eyelid_skin');
+      }
       draw.point(s * 2, 38, 44, PAL.coatDark);
     }
 
@@ -609,6 +675,8 @@ export const ASSET_ENTRY = Object.freeze({
     speciesId: 'starspot_highland_yak',
     animateStates: AVAILABLE_ACTIONS,
   }),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

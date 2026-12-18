@@ -52,17 +52,67 @@ export const availableActions = Object.freeze([
   'death',
 ]);
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: "HorizontalRect",
+  nocturnalDilate: 0.35,
+  nightGlow: 0.12,
+  moodTint: "warm_amber",
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.224, 0, 0.14]),
+      max: Object.freeze([-0.112, 0.112, 0.196]),
+    }),
+    center: Object.freeze([-0.168, 0.056, 0.168]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.028,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0xe69c24,
+    eyelidHex: 0x5c4f38,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.14, 0, 0.14]),
+      max: Object.freeze([0.252, 0.112, 0.196]),
+    }),
+    center: Object.freeze([0.196, 0.056, 0.168]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.028,
+    pupilShape: 'HorizontalRect',
+    irisHex: 0xe69c24,
+    eyelidHex: 0x5c4f38,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const motionProfile = Object.freeze({
+  intelligenceTier: "Low",
+  attackStyle: "horn_butt",
+  emergentActions: Object.freeze(["ruminate_cud", "hoof_paw_ground", "tail_swish", "doze", "sleep", "flee_panic"]),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  anatomicalPreset: 'ungulate',
+  bendSign: 1,
+
   archetype: 'quadruped',
   idle: 'graze',
   strideHz: 1.54,
   tailLag: 0.72,
-  sway: 0.09,
-  lateral: 0.020,
-  counter: 0.075,
+  sway: 0.014,
+  lateral: 0.006,
+  counter: 0.012,
   crestLag: 0.34,
   breathHz: 0.44,
-  breath: 0.011,
+  breath: 0.005,
   curiosity: 0.14,
   jawOpen: 0.50,
   windup: 0.38,
@@ -274,6 +324,71 @@ export function buildVisual(ctx = {}) {
     lodStep: 2,
   });
 
+    const _origBone = model.bone.bind(model);
+  model.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (boneName !== 'head' || typeof drawFn !== 'function') {
+      return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+    }
+    return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+      drawFn(g);
+      {
+        const lx0 = pivot[0] - origin[0];
+        const ly0 = pivot[1] - origin[1];
+        const lz0 = pivot[2] - origin[2];
+        const clearSem = (wx, wy, wz) => {
+          const gx = Math.round(wx - lx0);
+          const gy = Math.round(wy - ly0);
+          const gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+            g.clear(gx, gy, gz);
+          }
+        };
+        const stampSem = (wx, wy, wz, col, mat) => {
+          const gx = Math.round(wx - lx0);
+          const gy = Math.round(wy - ly0);
+          const gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
+            g.set(gx, gy, gz, col, mat);
+          }
+        };
+        // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
+        // place layered eye_cornea + 1-voxel brow overhang & hard-edge eyelid_skin shutter (LOD0 & LOD1)
+        for (const s of [-1, 1]) {
+          const ex = s * 6;
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oy = 0; oy <= 1; oy++) {
+              for (let oz = 0; oz <= 1; oz++) {
+                clearSem(ex + s * ox, 25 + oy, 30 + oz);
+              }
+            }
+          }
+          for (let oy = 0; oy <= 1; oy++) {
+            for (let oz = -1; oz <= 1; oz++) {
+              stampSem(ex - s, 25 + oy, 30 + oz, 0x0e0f12, 1);
+            }
+          }
+          for (let ox = 0; ox <= 1; ox++) {
+            for (let oy = 0; oy <= 1; oy++) {
+              for (let oz = 0; oz <= 1; oz++) {
+                const isPupil = ox === 0 && oy === 0 && oz === 1;
+                stampSem(ex + s * ox, 25 + oy, 30 + oz, isPupil ? 0x181410 : 0xe69c24, 'eye_cornea');
+              }
+            }
+          }
+          for (let ox = -1; ox <= 2; ox++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              stampSem(ex + s * ox, 25 + 2, 30 + oz, 0x5c4f38, 'eyelid_skin');
+            }
+          }
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              stampSem(ex + s * ox, 25 - 1, 30 + oz, 0x5c4f38, 'eyelid_skin');
+            }
+          }
+        }
+      }
+    });
+  };
   const part = sculptor(model);
 
   // 1. SPINE_0 (muscular hindquarters / rump, z = -20..-8)
@@ -536,6 +651,8 @@ export function createInstance() {
 }
 
 export const ASSET_ENTRY = Object.freeze({
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   id: ITEM_ID,
   packId: PACK_ID,
   name: '硫烟双角牛',

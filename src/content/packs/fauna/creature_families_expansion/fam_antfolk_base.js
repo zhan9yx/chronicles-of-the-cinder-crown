@@ -79,6 +79,12 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.30,
   strike: 0.16,
   recovery: 0.36,
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  attackStyle: 'nimble_stab',
+  intelligenceTier: 'Medium',
+  emergentActions: Object.freeze(['groom', 'doze', 'flee_panic']),
+  eyeProfile: Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.25, nightGlow: 0.0, moodTint: 'amber' }),
 });
 
 const UP_VEC = Object.freeze([0, 1, 0]);
@@ -91,14 +97,14 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'L',
       chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'leg_L_foot']),
-      at: Object.freeze([0, -4.0 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      at: Object.freeze([0, -5.0 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'R',
       chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'leg_R_foot']),
-      at: Object.freeze([0, -4.0 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      at: Object.freeze([0, -5.0 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -243,8 +249,8 @@ const ANTFOLK_JOINT_LIMITS = Object.freeze({
   arm_R_lower: jointLimits('elbow', false, { rx: [-1.20, 0.18], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
   leg_L_upper: jointLimits('hip', false, { rx: [-0.80, 0.78], ry: [-0.22, 0.22], rz: [-0.24, 0.18] }),
   leg_R_upper: jointLimits('hip', false, { rx: [-0.80, 0.78], ry: [-0.22, 0.22], rz: [-0.18, 0.24] }),
-  leg_L_lower: jointLimits('knee', false, { rx: [-0.26, 1.00], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  leg_R_lower: jointLimits('knee', false, { rx: [-0.26, 1.00], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_L_lower: jointLimits('knee', false, { rx: [0, 1.00], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_R_lower: jointLimits('knee', false, { rx: [0, 1.00], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
   leg_L_foot: jointLimits('ankle', false, { rx: [-0.44, 0.44], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
   leg_R_foot: jointLimits('ankle', false, { rx: [-0.44, 0.44], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
 });
@@ -726,6 +732,40 @@ const ANTFOLK_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
   },
 });
 
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.136, 0, 0]),
+      max: Object.freeze([-0.085, 0.136, 0.136]),
+    }),
+    center: Object.freeze([-0.1105, 0.068, 0.068]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.017,
+    pupilShape: 'Round',
+    irisHex: 0xd48b28,
+    eyelidHex: 0x2a1814,
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.102, 0, 0]),
+      max: Object.freeze([0.153, 0.136, 0.136]),
+    }),
+    center: Object.freeze([0.1275, 0.068, 0.068]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: 0.017,
+    pupilShape: 'Round',
+    irisHex: 0xd48b28,
+    eyelidHex: 0x2a1814,
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   id: ASSET_ID,
@@ -819,6 +859,7 @@ export const ASSET_ENTRY = Object.freeze({
   build,
   buildVisual,
   createInstance,
+  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
