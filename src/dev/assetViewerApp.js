@@ -957,6 +957,9 @@ function makeMaterialForKey(materialKey = '', hasVertexColors = true, wireframe 
     metalness = 0.05;
     transparent = true;
     opacity = 0.86;
+  } else if (key === 'eye_cornea') {
+    roughness = 0.06;
+    metalness = 0.04;
   } else if (
     key.includes('cloth') ||
     key.includes('fabric') ||
@@ -969,6 +972,7 @@ function makeMaterialForKey(materialKey = '', hasVertexColors = true, wireframe 
   }
 
   return new THREE.MeshStandardMaterial({
+    name: key,
     color: hasVertexColors ? 0xffffff : 0xc7bba6,
     vertexColors: hasVertexColors,
     roughness,
@@ -1073,6 +1077,7 @@ export function convertHandleToThreeGroup(builtHandle, wireframe = false, lodLev
       mesh.receiveShadow = true;
     }
     mesh.name = rawGeo.name || transformNode?.name || '';
+    if (materialKey) mesh.userData.materialKey = String(materialKey).toLowerCase();
     if (transformNode) applyNodeTransform(mesh, transformNode);
     parent.add(mesh);
     createdGeos.push(geo);

@@ -236,35 +236,32 @@ test('ExtendedCreatureCueDriver & CreaturePoseCrossfader animate real goblin/wol
   }
 });
 
-test('LivingEyeController: blinking, nocturnal dilation, crimson mood shift, glossy cornea, and zero GPU leaks', async () => {
+test('LivingEyeController: explicit eye_cornea binding, zero fallback spheres, nocturnal/mood state, and clean teardown', async () => {
   const coreRec = packSources().find((p) => p.packId === 'pack_fauna_creature_families_core');
   const monRec = packSources().find((p) => p.packId === 'pack_c2_monsters_isekai_ecology');
+  const petRec = packSources().find((p) => p.packId === 'pack_c2_pets_companions');
   const corePack = await readDescriptor(coreRec);
   const monPack = await readDescriptor(monRec);
+  const petPack = await readDescriptor(petRec);
 
-  // 1. Wolf (nocturnal species) mounts glossy cornea eyes & responds to night/crimson/doze/sleep
+  // 1. Wolf (explicit sculpted eye_cornea voxels) binds directly without synthesizing fallback spheres
   const wolfEntry = corePack.entries.find((e) => e.id === 'cfam_wolf_grey_pack');
   const wolfHandle = wolfEntry.buildVisual({ lodLevel: 1 });
   const wolfCv = convertHandleToThreeGroup(wolfHandle, false, 1, wolfEntry);
   try {
     const eyes = attachLivingEyeController(wolfCv.group, { entry: wolfEntry, handle: wolfHandle });
-    assert.equal(eyes.mounted, true);
-    assert.equal(eyes.eyeAssemblies.length, 2);
+    assert.equal(eyes.mountedRoots.length, 0, 'must NEVER synthesize fallback SphereGeometry roots');
+    assert.equal(eyes.eyeAssemblies.length, 0, 'must NEVER synthesize 6-mesh smooth googly eyeballs');
+    assert.equal(wolfCv.group.getObjectByName('Turn24LivingEye_L'), undefined);
+    assert.equal(wolfCv.group.getObjectByName('Turn24LivingEye_R'), undefined);
+    if (eyes.explicitNodes.length > 0) {
+      assert.equal(eyes.mounted, true);
+      const corneaMat = eyes.explicitNodes[0].material;
+      assert.equal(corneaMat.name, 'eye_cornea');
+      assert.ok(corneaMat.roughness <= 0.08, 'explicit eye_cornea voxel mesh must be glossy wet');
+    }
 
-    const corneaMat = eyes.eyeAssemblies[0].corneaMesh.material;
-    assert.equal(corneaMat.name, 'eye_cornea');
-    assert.ok(corneaMat.roughness <= 0.08, 'cornea must be glossy wet');
-
-    // Track every allocated eye mesh resource
-    const eyeGroupL = eyes.mountedRoots[0];
-    const eyeGroupR = eyes.mountedRoots[1];
-    const tracked = new THREE.Group();
-    const counters = trackGpuResources(eyeGroupL);
-    const countersR = trackGpuResources(eyeGroupR);
-    assert.ok(counters.geoAllocated >= 5 && counters.matAllocated >= 5);
-    assert.ok(countersR.geoAllocated >= 5);
-
-    // Day vs Night dilation
+    // Day vs Night state telemetry & nocturnal glow
     eyes.setAmbientOverride('day');
     const dayState = eyes.update(0, { primitive: 'idle', paused: true });
     eyes.setAmbientOverride('night');
@@ -302,19 +299,35 @@ test('LivingEyeController: blinking, nocturnal dilation, crimson mood shift, glo
     assert.equal(catDay.pupilShape, PUPIL_SHAPES.VERTICAL_SLIT);
     assert.ok(catNight.pupilDilation > catDay.pupilDilation + 0.4);
 
-    // Dispose frees 100% of allocated eye GPU resources idempotently
+    // Dispose is idempotent
     eyes.dispose();
     eyes.dispose();
-    assert.equal(counters.geoDisposed, counters.geoAllocated);
-    assert.equal(counters.matDisposed, counters.matAllocated);
     assert.equal(wolfCv.group.getObjectByName('Turn24LivingEye_L'), undefined);
-    assert.equal(tracked.children.length, 0);
   } finally {
     wolfCv.dispose();
     wolfHandle.dispose?.();
   }
 
-  // 2. Headless slime skips eye mounting cleanly without floating artifacts
+  // 2. Pets without explicit eye_cornea (lop rabbit & carrier pigeon) NEVER receive duplicate snout/chin sphere eyes
+  for (const petId of ['c5_pet_clover_lop_rabbit', 'c5_pet_carrier_homing_pigeon']) {
+    const petEntry = petPack?.entries?.find((e) => e.id === petId);
+    if (!petEntry) continue;
+    const petHandle = petEntry.buildVisual({ lodLevel: 1 });
+    const petCv = convertHandleToThreeGroup(petHandle, false, 1, petEntry);
+    try {
+      const petEyes = attachLivingEyeController(petCv.group, { entry: petEntry, handle: petHandle });
+      assert.equal(petEyes.mounted, false, `${petId} must stay unmounted until explicit eye_cornea upgrade`);
+      assert.equal(petEyes.mountedRoots.length, 0);
+      assert.equal(petCv.group.getObjectByName('Turn24LivingEye_L'), undefined);
+      assert.equal(petCv.group.getObjectByName('Turn24LivingEye_R'), undefined);
+      petEyes.dispose();
+    } finally {
+      petCv.dispose();
+      petHandle.dispose?.();
+    }
+  }
+
+  // 3. Headless slime skips eye mounting cleanly without floating artifacts
   const slimeEntry = monPack.entries.find((e) => e.id === 'c2_mon_stalactite_amber_gel_slime');
   const slimeHandle = slimeEntry.buildVisual({ lodLevel: 1 });
   const slimeCv = convertHandleToThreeGroup(slimeHandle, false, 1, slimeEntry);

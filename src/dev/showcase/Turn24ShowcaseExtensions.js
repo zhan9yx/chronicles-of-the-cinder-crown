@@ -3535,149 +3535,14 @@ export class ExtendedCreatureCueDriver {
   }
 }
 
-function percentile(sortedArr, p) {
-  if (!sortedArr.length) return 0;
-  const idx = clamp(Math.floor((sortedArr.length - 1) * p), 0, sortedArr.length - 1);
-  return sortedArr[idx];
-}
-
-function sampleHeadSkinColor(headNode) {
-  let rSum = 0;
-  let gSum = 0;
-  let bSum = 0;
-  let count = 0;
-  for (let c = 0; c < headNode.children.length; c += 1) {
-    const ch = headNode.children[c];
-    if (!ch.isMesh || !ch.geometry) continue;
-    const col = ch.geometry.getAttribute('color');
-    if (!col || col.count === 0) continue;
-    const step = Math.max(1, Math.floor(col.count / 96));
-    for (let i = 0; i < col.count; i += step) {
-      rSum += col.getX(i);
-      gSum += col.getY(i);
-      bSum += col.getZ(i);
-      count += 1;
-    }
-  }
-  if (count === 0) return new THREE.Color(0x5b5046);
-  return new THREE.Color(
-    clamp(rSum / count, 0.08, 0.95),
-    clamp(gSum / count, 0.08, 0.95),
-    clamp(bSum / count, 0.08, 0.95)
-  );
-}
-
-function computeHeadEyeLandmarks(headNode) {
-  const verts = [];
-  for (let c = 0; c < headNode.children.length; c += 1) {
-    const ch = headNode.children[c];
-    if (!ch.isMesh || !ch.geometry || ch.userData?.isTurn24EyeNode) continue;
-    const pos = ch.geometry.getAttribute('position');
-    if (!pos || pos.count < 6) continue;
-    for (let i = 0; i < pos.count; i += 1) {
-      verts.push([pos.getX(i), pos.getY(i), pos.getZ(i)]);
-    }
-  }
-  if (verts.length < 12) return null;
-
-  const xs = verts.map((v) => v[0]).sort((a, b) => a - b);
-  const ys = verts.map((v) => v[1]).sort((a, b) => a - b);
-  const zs = verts.map((v) => v[2]).sort((a, b) => a - b);
-
-  const minX = percentile(xs, 0.14);
-  const maxX = percentile(xs, 0.86);
-  const minY = percentile(ys, 0.12);
-  const maxY = percentile(ys, 0.78);
-  const minZ = percentile(zs, 0.12);
-  const maxZ = percentile(zs, 0.9);
-
-  const width = Math.max(0.06, maxX - minX);
-  const height = Math.max(0.06, maxY - minY);
-  const depth = Math.max(0.06, maxZ - minZ);
-  const centerX = (minX + maxX) * 0.5;
-  const eyeY = minY + height * 0.58;
-
-  const lateralFace = depth > width * 1.42;
-  const eyeRadius = clamp(Math.min(width, height) * 0.125, 0.011, 0.042);
-
-  if (lateralFace) {
-    const targetZ = minZ + depth * 0.56;
-    const bandY = Math.max(eyeRadius * 2.2, height * 0.24);
-    const bandZ = Math.max(eyeRadius * 2.4, depth * 0.18);
-    let leftX = minX;
-    let rightX = maxX;
-    let foundL = false;
-    let foundR = false;
-    for (let i = 0; i < verts.length; i += 1) {
-      const [vx, vy, vz] = verts[i];
-      if (Math.abs(vy - eyeY) <= bandY && Math.abs(vz - targetZ) <= bandZ) {
-        if (vx < centerX && (!foundL || vx < leftX)) {
-          leftX = vx;
-          foundL = true;
-        }
-        if (vx >= centerX && (!foundR || vx > rightX)) {
-          rightX = vx;
-          foundR = true;
-        }
-      }
-    }
-    const halfSpan = Math.min(width * 0.55, Math.max(width * 0.28, (rightX - leftX) * 0.5));
-    return {
-      radius: eyeRadius,
-      lateral: true,
-      left: {
-        pos: new THREE.Vector3(centerX - halfSpan - eyeRadius * 0.12, eyeY, targetZ),
-        yaw: -Math.PI * 0.36,
-      },
-      right: {
-        pos: new THREE.Vector3(centerX + halfSpan + eyeRadius * 0.12, eyeY, targetZ),
-        yaw: Math.PI * 0.36,
-      },
-    };
-  }
-
-  const eyeOffsetX = Math.max(eyeRadius * 1.65, width * 0.27);
-  const bandX = Math.max(eyeRadius * 1.9, width * 0.18);
-  const bandY = Math.max(eyeRadius * 1.9, height * 0.22);
-  let frontZL = -Infinity;
-  let frontZR = -Infinity;
-  for (let i = 0; i < verts.length; i += 1) {
-    const [vx, vy, vz] = verts[i];
-    if (Math.abs(vy - eyeY) > bandY) continue;
-    if (Math.abs(vx - (centerX - eyeOffsetX)) <= bandX && vz > frontZL) {
-      frontZL = vz;
-    }
-    if (Math.abs(vx - (centerX + eyeOffsetX)) <= bandX && vz > frontZR) {
-      frontZR = vz;
-    }
-  }
-  const fallbackZ = minZ + depth * 0.84;
-  const clampedZ = Math.min(
-    maxZ,
-    Math.max(minZ + depth * 0.45, Number.isFinite(frontZL) && Number.isFinite(frontZR) ? Math.min(frontZL, frontZR) : fallbackZ)
-  );
-
-  return {
-    radius: eyeRadius,
-    lateral: false,
-    left: {
-      pos: new THREE.Vector3(centerX - eyeOffsetX, eyeY, clampedZ + eyeRadius * 0.1),
-      yaw: -0.14,
-    },
-    right: {
-      pos: new THREE.Vector3(centerX + eyeOffsetX, eyeY, clampedZ + eyeRadius * 0.1),
-      yaw: 0.14,
-    },
-  };
-}
-
 /**
- * Living procedural creature eye controller:
- * - Natural irregular blinking + `doze` half-droop + `sleep` full close
- * - Nocturnal pupil dilation (`VerticalSlit` widens into reflective pool at night)
- * - Hostile crimson mood shift (combat / `tantrum` / manual toggle)
- * - Glossy wet cornea lens + specular catchlight dot
- * - Strict idempotent disposal of all allocated geometries and materials
+ * Living procedural creature eye controller (explicit sculpted eye channel only):
+ * - Binds strictly to explicit real eye nodes (`eye_*`, `pupil_*`, `iris_*`, or
+ *   `material.name === 'eye_cornea'` / `userData.materialKey === 'eye_cornea'`)
+ * - NEVER synthesizes fallback `SphereGeometry` / `CircleGeometry` eyeballs or
+ *   guesses bounding-box head landmarks (prevents duplicate snout/chin eyeballs)
+ * - Drives nocturnal eyeshine glow, hostile crimson mood tint, and state telemetry
+ * - Strict idempotent disposal
  */
 export class LivingEyeController {
   constructor(rootGroup, subject = {}) {
@@ -3716,17 +3581,22 @@ export class LivingEyeController {
 
   _mount() {
     if (!this.rootGroup) return;
+    if (hasWordToken(this.familyToken, this._familyWords, EYELESS_TOKENS) && this.archetype === 'slime_elemental') {
+      return;
+    }
 
     const foundExplicit = [];
     this.rootGroup.traverse((node) => {
       if (node.userData && node.userData.isTurn24EyeNode) return;
       const n = String(node.name || '').toLowerCase();
       const matName = String(node.material?.name || '').toLowerCase();
+      const matKey = String(node.userData?.materialKey || '').toLowerCase();
       if (
         n.indexOf('eye_') === 0 ||
         n.indexOf('pupil_') === 0 ||
         n.indexOf('iris_') === 0 ||
-        matName === 'eye_cornea'
+        matName === 'eye_cornea' ||
+        matKey === 'eye_cornea'
       ) {
         foundExplicit.push(node);
       }
@@ -3734,163 +3604,11 @@ export class LivingEyeController {
     if (foundExplicit.length > 0) {
       this.explicitNodes = foundExplicit;
       this.mounted = true;
-      return;
+      this.update(0, { primitive: 'idle', lightPresetId: this._lightPresetId, paused: false });
     }
-
-    if (hasWordToken(this.familyToken, this._familyWords, EYELESS_TOKENS) && this.archetype === 'slime_elemental') {
-      return;
-    }
-
-    let headNode = null;
-    this.rootGroup.traverse((node) => {
-      if (headNode || node.isMesh) return;
-      const n = String(node.name || '').toLowerCase();
-      if (n === 'head' || n === 'head_0') headNode = node;
-    });
-    if (!headNode) return;
-
-    const landmarks = computeHeadEyeLandmarks(headNode);
-    if (!landmarks) return;
-
-    const r = landmarks.radius;
-    const skinColor = sampleHeadSkinColor(headNode);
-    const isGlowing = this.pupilShape === PUPIL_SHAPES.GLOWING_CORE;
-
-    const scleraGeo = new THREE.SphereGeometry(r, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55);
-    scleraGeo.rotateX(Math.PI * 0.5);
-    scleraGeo.scale(1.0, 0.88, 0.45);
-
-    const irisGeo = new THREE.CircleGeometry(r * 0.72, 12);
-    const pupilGeo =
-      this.pupilShape === PUPIL_SHAPES.HORIZONTAL_RECT
-        ? new THREE.PlaneGeometry(r * 0.88, r * 0.42)
-        : new THREE.CircleGeometry(r * 0.48, 12);
-    const corneaGeo = new THREE.SphereGeometry(r * 1.04, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.52);
-    corneaGeo.rotateX(Math.PI * 0.5);
-    corneaGeo.scale(1.0, 0.9, 0.52);
-    const catchGeo = new THREE.CircleGeometry(r * 0.19, 8);
-    const lidGeo = new THREE.SphereGeometry(r * 1.14, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.5);
-    lidGeo.scale(1.04, 0.96, 0.62);
-
-    this._geos.push(scleraGeo, irisGeo, pupilGeo, corneaGeo, catchGeo, lidGeo);
-
-    const scleraMat = new THREE.MeshStandardMaterial({
-      color: isGlowing ? 0x161214 : 0xf4eee0,
-      roughness: isGlowing ? 0.65 : 0.25,
-      metalness: 0.0,
-    });
-    const irisMat = new THREE.MeshStandardMaterial({
-      color: isGlowing ? 0xf59e0b : 0xd9a83c,
-      emissive: new THREE.Color(isGlowing ? 0xf59e0b : 0x000000),
-      emissiveIntensity: isGlowing ? 0.85 : 0.0,
-      roughness: 0.18,
-      metalness: 0.05,
-    });
-    const pupilMat = new THREE.MeshStandardMaterial({
-      color: isGlowing ? 0xfff3c4 : 0x0b0e12,
-      emissive: new THREE.Color(isGlowing ? 0xffc864 : 0x000000),
-      emissiveIntensity: isGlowing ? 1.1 : 0.0,
-      roughness: 0.08,
-      metalness: 0.02,
-    });
-    const corneaMat = new THREE.MeshPhysicalMaterial({
-      name: 'eye_cornea',
-      color: 0xffffff,
-      roughness: 0.04,
-      metalness: 0.02,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.03,
-      transparent: true,
-      opacity: 0.36,
-      depthWrite: false,
-    });
-    const catchMat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      transparent: true,
-      opacity: 0.94,
-      depthWrite: false,
-    });
-    const lidMat = new THREE.MeshStandardMaterial({
-      color: skinColor,
-      roughness: 0.84,
-      metalness: 0.02,
-      flatShading: true,
-    });
-
-    this._mats.push(scleraMat, irisMat, pupilMat, corneaMat, catchMat, lidMat);
-
-    const sides = [
-      ['L', landmarks.left],
-      ['R', landmarks.right],
-    ];
-    for (let i = 0; i < sides.length; i += 1) {
-      const [sideKey, cfg] = sides[i];
-      const eyeGroup = new THREE.Group();
-      eyeGroup.name = `Turn24LivingEye_${sideKey}`;
-      eyeGroup.userData.isTurn24EyeNode = true;
-      eyeGroup.position.copy(cfg.pos);
-      eyeGroup.rotation.y = cfg.yaw;
-
-      const scleraMesh = new THREE.Mesh(scleraGeo, scleraMat);
-      scleraMesh.name = `Turn24Sclera_${sideKey}`;
-      scleraMesh.userData.isTurn24EyeNode = true;
-      eyeGroup.add(scleraMesh);
-
-      const irisMesh = new THREE.Mesh(irisGeo, irisMat);
-      irisMesh.name = `Turn24Iris_${sideKey}`;
-      irisMesh.userData.isTurn24EyeNode = true;
-      irisMesh.position.z = r * 0.44;
-      eyeGroup.add(irisMesh);
-
-      const pupilMesh = new THREE.Mesh(pupilGeo, pupilMat);
-      pupilMesh.name = `Turn24Pupil_${sideKey}`;
-      pupilMesh.userData.isTurn24EyeNode = true;
-      pupilMesh.position.z = r * 0.48;
-      eyeGroup.add(pupilMesh);
-
-      const corneaMesh = new THREE.Mesh(corneaGeo, corneaMat);
-      corneaMesh.name = `Turn24Cornea_${sideKey}`;
-      corneaMesh.userData.isTurn24EyeNode = true;
-      corneaMesh.position.z = r * 0.06;
-      eyeGroup.add(corneaMesh);
-
-      const catchMesh = new THREE.Mesh(catchGeo, catchMat);
-      catchMesh.name = `Turn24Catchlight_${sideKey}`;
-      catchMesh.userData.isTurn24EyeNode = true;
-      catchMesh.position.set(-r * 0.24, r * 0.24, r * 0.56);
-      eyeGroup.add(catchMesh);
-
-      const lidPivot = new THREE.Group();
-      lidPivot.name = `Turn24EyelidUpper_${sideKey}`;
-      lidPivot.userData.isTurn24EyeNode = true;
-      lidPivot.position.set(0, 0, r * 0.05);
-      const lidMesh = new THREE.Mesh(lidGeo, lidMat);
-      lidMesh.userData.isTurn24EyeNode = true;
-      lidPivot.add(lidMesh);
-      if (isGlowing) {
-        lidPivot.visible = false;
-      }
-      eyeGroup.add(lidPivot);
-
-      headNode.add(eyeGroup);
-      this.mountedRoots.push(eyeGroup);
-      this.eyeAssemblies.push({
-        side: sideKey,
-        root: eyeGroup,
-        scleraMesh,
-        irisMesh,
-        pupilMesh,
-        corneaMesh,
-        catchMesh,
-        lidPivot,
-      });
-    }
-
-    this._irisMat = irisMat;
-    this._pupilMat = pupilMat;
-    this._catchMat = catchMat;
-    this.mounted = true;
-    this.update(0, { primitive: 'idle', lightPresetId: this._lightPresetId, paused: false });
+    // Intentionally NO fallback SphereGeometry / bounding-box eyeball synthesis:
+    // creatures without an explicit sculpted `eye_cornea` channel keep their own
+    // static sculpted voxel eyes cleanly untouched until upgraded in-place.
   }
 
   setLightPresetId(presetId) {
@@ -3955,51 +3673,14 @@ export class LivingEyeController {
 
     if (this.explicitNodes.length > 0) {
       const [ir, ig, ib] = state.irisTintRgb;
+      const hostileBoost = this._hostileOverride ? 0.55 : 0;
+      const intensity = Math.max(state.nightGlow * 1.1, hostileBoost);
       for (let i = 0; i < this.explicitNodes.length; i += 1) {
         const node = this.explicitNodes[i];
         if (node.material && node.material.emissive) {
           node.material.emissive.setRGB(ir, ig, ib);
-          node.material.emissiveIntensity = state.nightGlow * 1.1;
+          node.material.emissiveIntensity = intensity;
         }
-      }
-      return state;
-    }
-
-    const [ir, ig, ib] = state.irisTintRgb;
-    if (this._irisMat) {
-      this._irisMat.color.setRGB(ir, ig, ib);
-      this._irisMat.emissive.setRGB(ir, ig, ib);
-      this._irisMat.emissiveIntensity = state.nightGlow * 1.15;
-    }
-    if (this._pupilMat && this.pupilShape === PUPIL_SHAPES.GLOWING_CORE) {
-      const glowPulse = 0.85 + 0.15 * Math.sin(this._clock * 3.4);
-      this._pupilMat.emissive.setRGB(ir, ig, ib);
-      this._pupilMat.emissiveIntensity = Math.max(0.45, state.nightGlow * 1.35) * glowPulse;
-    }
-    if (this._catchMat) {
-      this._catchMat.opacity = state.catchlightGain;
-    }
-
-    const dil = state.pupilDilation;
-    const blink = state.blinkClosed;
-    for (let i = 0; i < this.eyeAssemblies.length; i += 1) {
-      const asm = this.eyeAssemblies[i];
-      if (this.pupilShape === PUPIL_SHAPES.VERTICAL_SLIT) {
-        const slitWidth = 0.24 + 0.72 * dil;
-        const slitHeight = 0.92 + 0.16 * dil;
-        asm.pupilMesh.scale.set(slitWidth, slitHeight, 1);
-      } else if (this.pupilShape === PUPIL_SHAPES.HORIZONTAL_RECT) {
-        const rectW = 0.72 + 0.28 * dil;
-        const rectH = 0.34 + 0.56 * dil;
-        asm.pupilMesh.scale.set(rectW, rectH, 1);
-      } else {
-        const rad = 0.44 + 0.56 * dil;
-        asm.pupilMesh.scale.set(rad, rad, 1);
-      }
-
-      asm.catchMesh.visible = state.catchlightGain > 0.08;
-      if (asm.lidPivot.visible) {
-        asm.lidPivot.rotation.x = -0.78 + blink * 1.18;
       }
     }
 
