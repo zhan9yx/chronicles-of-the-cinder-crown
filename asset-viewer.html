@@ -1,317 +1,60 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-glass-tone="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
   <title>烬冠之门 | 3D 素材画廊</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23135e66'/%3E%3Cpath d='M16 5L26 11V21L16 27L6 21V11Z' fill='none' stroke='%23f2c37e' stroke-width='2.4'/%3E%3C/svg%3E" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230066dc'/%3E%3Cpath d='M16 5L26 11V21L16 27L6 21V11Z' fill='none' stroke='%23ffffff' stroke-width='2.4'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/src/dev/showcase/showcaseShared.css" />
   <link rel="stylesheet" href="/src/dev/showcase/annotationDock.css" />
+  <link rel="stylesheet" href="/src/dev/showcase/liquidGlass.css" />
   <style>
     html,
     body {
       width: 100%;
       height: 100dvh;
       overflow: hidden;
-      background-color: var(--mg-bg);
-      color: var(--mg-ink);
-      font-family: var(--mg-font-sans);
       font-size: var(--mg-text-sm);
       line-height: 1.5;
     }
 
     #app {
       position: relative;
-      display: grid;
-      grid-template-columns: 272px minmax(0, 1fr);
       width: 100%;
       height: 100dvh;
       overflow: hidden;
     }
 
-    #app.sidebar-collapsed {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    #app.sidebar-collapsed aside#sidebar {
-      display: none;
-    }
-
-    /* Slim Archival Catalog Sidebar */
-    aside#sidebar {
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-      background-color: var(--mg-surface);
-      border-right: 1px solid var(--mg-border);
-      z-index: 360;
-      padding-top: var(--mg-safe-top);
-      padding-bottom: var(--mg-safe-bottom);
-      padding-left: var(--mg-safe-left);
-    }
-
-    .brand {
-      padding: 12px 14px;
-      border-bottom: 1px solid var(--mg-border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      min-height: 56px;
-    }
-
-    .brand-copy {
-      min-width: 0;
-      flex: 1;
-    }
-
-    .brand h1 {
-      margin: 0;
-      font-family: var(--mg-font-display);
-      font-size: var(--mg-text-body);
-      font-weight: 700;
-      color: var(--mg-ink);
-      letter-spacing: 0.02em;
-      white-space: nowrap;
+    main {
+      position: relative;
+      width: 100%;
+      height: 100%;
       overflow: hidden;
-      text-overflow: ellipsis;
     }
 
-    .brand .sub {
-      margin-top: 2px;
-      font-size: var(--mg-text-sm);
-      color: var(--mg-ink-muted);
-      font-variant-numeric: tabular-nums;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .coverage-pill {
-      display: none;
-    }
-
-    #app.details-open .coverage-pill {
-      display: inline;
-      color: var(--mg-accent);
-      font-size: var(--mg-text-sm);
-    }
-
-    .icon-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 40px;
-      min-height: 40px;
-      padding: 0 10px;
-      border: 1px solid var(--mg-border);
-      border-radius: 4px;
-      background-color: var(--mg-paper);
-      color: var(--mg-ink);
-      cursor: pointer;
-      flex-shrink: 0;
-      transition:
-        background-color var(--mg-dur-fast) var(--mg-ease),
-        border-color var(--mg-dur-fast) var(--mg-ease),
-        color var(--mg-dur-fast) var(--mg-ease);
-    }
-
-    .icon-btn:hover {
-      border-color: var(--mg-accent);
-      color: var(--mg-accent);
-    }
-
-    .controls {
-      padding: 12px 14px;
-      border-bottom: 1px solid var(--mg-border);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .controls input[type="search"],
-    .controls select {
+    #canvas-host {
       width: 100%;
-      min-height: 40px;
-      padding: 6px 10px;
-      background-color: var(--mg-bg);
-      color: var(--mg-ink);
-      border: 1px solid var(--mg-border);
-      border-radius: 4px;
-      font-size: var(--mg-text-sm);
-      outline: none;
-      transition: border-color var(--mg-dur-fast) var(--mg-ease);
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
     }
 
-    .controls input::placeholder {
-      color: var(--mg-ink-muted);
+    #canvas-host:active {
+      cursor: grabbing;
     }
 
-    .controls input:focus,
-    .controls select:focus {
-      border-color: var(--mg-accent);
-    }
-
-    /* Advanced filters tucked cleanly inside disclosure (closed by default) */
-    .adv-filters {
-      border-top: 1px solid var(--mg-border);
-      padding-top: 8px;
-    }
-
-    .adv-filters summary {
-      min-height: 36px;
-      font-size: var(--mg-text-sm);
-      color: var(--mg-ink-muted);
-      cursor: pointer;
-      user-select: none;
-      list-style: none;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      transition: color var(--mg-dur-fast) var(--mg-ease);
-    }
-
-    .adv-filters summary::-webkit-details-marker {
-      display: none;
-    }
-
-    .adv-filters summary:hover {
-      color: var(--mg-ink);
-    }
-
-    .adv-filters-body {
-      margin-top: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .audit12-btn {
-      width: 100%;
-      min-height: 40px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 10px;
-      background-color: var(--mg-paper);
-      border: 1px solid var(--mg-border);
-      border-radius: 4px;
-      color: var(--mg-ink);
-      cursor: pointer;
-      font-size: var(--mg-text-sm);
-      font-weight: 600;
-      transition:
-        background-color var(--mg-dur-fast) var(--mg-ease),
-        border-color var(--mg-dur-fast) var(--mg-ease),
-        color var(--mg-dur-fast) var(--mg-ease);
-    }
-
-    .audit12-btn:hover {
-      border-color: var(--mg-seal);
-    }
-
-    .audit12-btn.active {
-      background-color: var(--mg-seal);
-      border-color: var(--mg-seal);
-      color: var(--mg-seal-ink);
-    }
-
-    .audit12-btn .audit-tag {
-      font-size: var(--mg-text-sm);
-      font-weight: 500;
-      opacity: 0.85;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .craft-filter-bar {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 2px;
-      padding: 2px;
-      background-color: var(--mg-bg);
-      border: 1px solid var(--mg-border);
-      border-radius: 4px;
-    }
-
-    .craft-filter-btn {
-      min-height: 36px;
-      padding: 0 6px;
-      border: none;
-      border-radius: 3px;
-      background-color: transparent;
-      color: var(--mg-ink-muted);
-      cursor: pointer;
-      font-size: var(--mg-text-sm);
-      text-align: center;
-      transition:
-        background-color var(--mg-dur-fast) var(--mg-ease),
-        color var(--mg-dur-fast) var(--mg-ease);
-    }
-
-    .craft-filter-btn:hover {
-      color: var(--mg-ink);
-    }
-
-    .craft-filter-btn.active {
-      background-color: var(--mg-paper);
-      color: var(--mg-accent);
-      font-weight: 600;
-    }
-
-    .domain-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
-      max-height: 112px;
-      overflow-y: auto;
-    }
-
-    .chip {
-      min-height: 32px;
-      padding: 2px 8px;
-      border-radius: 3px;
-      background-color: var(--mg-bg);
-      color: var(--mg-ink-muted);
-      border: 1px solid var(--mg-border);
-      cursor: pointer;
-      font-size: var(--mg-text-sm);
-      transition:
-        border-color var(--mg-dur-fast) var(--mg-ease),
-        color var(--mg-dur-fast) var(--mg-ease),
-        background-color var(--mg-dur-fast) var(--mg-ease);
-    }
-
-    .chip:hover {
-      color: var(--mg-ink);
-      border-color: var(--mg-border-strong);
-    }
-
-    .chip.active {
-      background-color: var(--mg-accent-soft);
-      color: var(--mg-accent);
-      border-color: var(--mg-accent);
-      font-weight: 600;
-    }
-
-    .list-header {
-      padding: 8px 14px;
-      font-size: var(--mg-text-sm);
-      color: var(--mg-ink-muted);
-      border-bottom: 1px solid var(--mg-border);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-variant-numeric: tabular-nums;
+    #canvas-host canvas {
+      display: block;
+      touch-action: none;
     }
 
     #asset-list {
       flex: 1;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
-      padding: 6px 8px;
       display: flex;
       flex-direction: column;
-      gap: 2px;
       contain: strict;
     }
 
@@ -322,11 +65,10 @@
     .asset-list-viewport {
       display: flex;
       flex-direction: column;
-      gap: 2px;
     }
 
     .asset-list-empty {
-      padding: 18px 12px;
+      padding: 20px 12px;
       text-align: center;
       color: var(--mg-ink-muted);
       font-size: var(--mg-text-sm);
@@ -334,26 +76,45 @@
 
     .asset-item {
       width: 100%;
-      height: 44px;
-      min-height: 40px;
-      padding: 8px 10px;
-      border-radius: 4px;
-      background-color: transparent;
-      border: 1px solid transparent;
-      cursor: pointer;
-      text-align: left;
-      color: var(--mg-ink);
       display: flex;
       flex-direction: column;
       justify-content: center;
+      text-align: left;
+      cursor: pointer;
       flex-shrink: 0;
-      transition:
-        background-color var(--mg-dur-fast) var(--mg-ease),
-        border-color var(--mg-dur-fast) var(--mg-ease);
     }
 
-    #app.details-open .asset-item {
-      height: 66px;
+    .asset-item .row1 {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .asset-item .row1-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .asset-item .name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .asset-item .audit-idx {
+      font-size: 0.75rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--mg-seal);
+      flex-shrink: 0;
+    }
+
+    .asset-item--replaced {
+      opacity: 0.72;
     }
 
     .ann-badge {
@@ -376,6 +137,12 @@
       color: var(--mg-seal-ink);
     }
 
+    .ann-badge--dispatched {
+      background-color: var(--mg-accent-soft);
+      color: var(--mg-accent);
+      border: 1px solid var(--mg-accent);
+    }
+
     .asset-list-empty[hidden],
     .asset-item[hidden],
     .ann-badge[hidden],
@@ -385,417 +152,29 @@
     .hidden-entry-banner[hidden],
     .style-variant-bar[hidden],
     .style-variant-toggle[hidden],
-    .list-header[hidden] {
+    .list-header[hidden],
+    #stage-action-bar[hidden],
+    .sab-step-btn[hidden],
+    .sab-readout[hidden],
+    .sab-pause-btn[hidden],
+    .sab-sep[hidden],
+    .sab-chips[hidden],
+    .sheet-panel[hidden],
+    #preview-controls[hidden] {
       display: none;
     }
 
-    .variant-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      height: 18px;
-      padding: 0 5px;
-      border-radius: 3px;
-      font-size: 11px;
-      font-weight: 700;
-      line-height: 1;
-      letter-spacing: 0.02em;
-      background-color: var(--mg-accent-soft);
-      color: var(--mg-accent);
-      border: 1px solid rgba(56, 189, 248, 0.38);
-      flex-shrink: 0;
-    }
-
-    .quick-filter-row {
+    .list-header {
       display: flex;
-      gap: 6px;
-    }
-
-    .quick-filter-btn {
-      width: 100%;
-      min-height: 36px;
-      display: flex;
-      align-items: center;
       justify-content: space-between;
-      padding: 0 10px;
-      background-color: var(--mg-paper);
-      border: 1px solid var(--mg-border);
-      border-radius: 4px;
-      color: var(--mg-ink);
-      cursor: pointer;
-      font-size: var(--mg-text-sm);
-      font-weight: 600;
-      transition:
-        background-color var(--mg-dur-fast) var(--mg-ease),
-        border-color var(--mg-dur-fast) var(--mg-ease),
-        color var(--mg-dur-fast) var(--mg-ease);
-    }
-
-    .quick-filter-btn:hover {
-      border-color: var(--mg-accent);
-      color: var(--mg-accent);
-    }
-
-    .quick-filter-btn.active {
-      background-color: var(--mg-accent-soft);
-      border-color: var(--mg-accent);
-      color: var(--mg-accent);
-    }
-
-    .quick-filter-count {
-      font-size: 12px;
-      font-weight: 700;
+      align-items: center;
       font-variant-numeric: tabular-nums;
-      opacity: 0.9;
-    }
-
-    .asset-item--replaced {
-      opacity: 0.72;
-    }
-
-    .ann-badge--dispatched {
-      background-color: var(--mg-accent-soft);
-      color: var(--mg-accent);
-      border: 1px solid var(--mg-accent);
-    }
-
-    .asset-item:hover {
-      background-color: var(--mg-paper);
-    }
-
-    .asset-item.active {
-      background-color: var(--mg-accent-soft);
-      border-color: var(--mg-accent);
-    }
-
-    .asset-item .row1 {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .asset-item .row1-left {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      min-width: 0;
-      flex: 1;
-    }
-
-    .asset-item .audit-idx {
-      font-size: var(--mg-text-sm);
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      color: var(--mg-seal);
-      flex-shrink: 0;
-    }
-
-    .asset-item .name {
-      font-weight: 500;
-      font-size: var(--mg-text-sm);
-      color: var(--mg-ink);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .asset-item.active .name {
-      font-weight: 600;
-      color: var(--mg-accent);
-    }
-
-    /* Hide technical row metadata by default for calm browsing */
-    .asset-item .row1-right,
-    .asset-item .meta {
-      display: none;
-    }
-
-    #app.details-open .asset-item .row1-right {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
-      font-size: var(--mg-text-sm);
-      color: var(--mg-ink-muted);
-    }
-
-    #app.details-open .asset-item .meta {
-      display: block;
-      margin-top: 2px;
-      font-size: var(--mg-text-sm);
-      color: var(--mg-ink-muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .tier-pill {
-      font-size: var(--mg-text-sm);
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .tier-pill--v2 {
-      color: var(--mg-accent);
-    }
-
-    .tier-pill--v1 {
-      color: var(--mg-ink-muted);
-    }
-
-    .sidebar-nav-footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 10px 14px;
-      border-top: 1px solid var(--mg-border);
-      background-color: var(--mg-bg);
-    }
-
-    .sidebar-nav-footer a {
-      display: inline-flex;
-      align-items: center;
-      min-height: 40px;
-      font-size: var(--mg-text-sm);
-      color: var(--mg-ink-muted);
-      text-decoration: none;
-      transition: color var(--mg-dur-fast) var(--mg-ease);
-    }
-
-    .sidebar-nav-footer a:hover {
-      color: var(--mg-accent);
-    }
-
-    /* Pure Unobstructed 3D Viewport */
-    main {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background-color: #c7e4fb;
-    }
-
-    #canvas-host {
-      width: 100%;
-      height: 100%;
-      cursor: grab;
-      touch-action: none;
-    }
-
-    #canvas-host:active {
-      cursor: grabbing;
-    }
-
-    #canvas-host canvas {
-      display: block;
-      touch-action: none;
-    }
-
-    /* Minimal Floating Top Bar — single calm row */
-    .gallery-topbar {
-      position: absolute;
-      top: calc(12px + var(--mg-safe-top));
-      left: max(12px, var(--mg-safe-left));
-      right: max(12px, var(--mg-safe-right));
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      z-index: 300;
-      pointer-events: none;
-    }
-
-    .topbar-group {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px;
-      background-color: rgba(16, 25, 32, 0.92);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      border-radius: 8px;
-      box-shadow: 0 6px 18px rgba(10, 24, 34, 0.24);
-      pointer-events: auto;
-      min-width: 0;
-    }
-
-    .topbar-center {
-      max-width: min(460px, 46vw);
-    }
-
-    .dock-title {
-      font-family: var(--mg-font-display);
-      font-size: var(--mg-text-body);
-      font-weight: 700;
-      color: var(--mg-ink);
-      padding: 0 8px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      min-width: 0;
-    }
-
-    .btn,
-    .topbar-link {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      min-height: 36px;
-      padding: 0 10px;
-      border-radius: 4px;
-      background-color: transparent;
-      color: var(--mg-ink);
-      border: 1px solid transparent;
-      cursor: pointer;
-      font-size: var(--mg-text-sm);
-      font-weight: 500;
-      text-decoration: none;
-      white-space: nowrap;
-      transition:
-        background-color var(--mg-dur-fast) var(--mg-ease),
-        border-color var(--mg-dur-fast) var(--mg-ease),
-        color var(--mg-dur-fast) var(--mg-ease);
-    }
-
-    .btn:hover,
-    .topbar-link:hover {
-      background-color: var(--mg-paper);
-      border-color: var(--mg-border-strong);
-      color: #ffffff;
-    }
-
-    .btn.active {
-      background-color: var(--mg-accent-soft);
-      color: var(--mg-accent);
-      border-color: var(--mg-accent);
-      font-weight: 600;
-    }
-
-    .btn-reopen {
-      display: none;
-    }
-
-    #app.sidebar-collapsed .btn-reopen {
-      display: inline-flex;
-    }
-
-    .topbar-sep {
-      width: 1px;
-      height: 18px;
-      background-color: var(--mg-border);
-      flex-shrink: 0;
-    }
-
-    /* Audit-12 floating pill, dual-variant bar & status banner */
-    .floating-status-row {
-      position: absolute;
-      top: calc(64px + var(--mg-safe-top));
-      left: 50%;
-      transform: translateX(-50%);
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      z-index: 310;
-      pointer-events: none;
-      max-width: calc(100% - 28px);
-    }
-
-    .style-variant-bar {
-      display: inline-flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 4px 6px;
-      background-color: rgba(16, 25, 32, 0.94);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      border-radius: 8px;
-      box-shadow: 0 6px 18px rgba(10, 24, 34, 0.28);
-      pointer-events: auto;
-      max-width: 100%;
-    }
-
-    .style-variant-toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: 3px;
-      padding: 2px;
-      border-radius: 5px;
-      background-color: rgba(8, 14, 19, 0.72);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-    }
-
-    .style-variant-btn {
-      min-height: 30px;
-      padding: 0 10px;
-      border-radius: 4px;
-      border: 1px solid transparent;
-      background-color: transparent;
-      color: var(--mg-ink-muted);
-      cursor: pointer;
-      font-size: var(--mg-text-sm);
-      font-weight: 500;
-      white-space: nowrap;
-      transition:
-        background-color var(--mg-dur-fast) var(--mg-ease),
-        border-color var(--mg-dur-fast) var(--mg-ease),
-        color var(--mg-dur-fast) var(--mg-ease);
-    }
-
-    .style-variant-btn:hover {
-      color: #ffffff;
-      background-color: rgba(255, 255, 255, 0.06);
-    }
-
-    .style-variant-btn.active {
-      background-color: var(--mg-accent-soft);
-      color: var(--mg-accent);
-      border-color: var(--mg-accent);
-      font-weight: 600;
-    }
-
-    .style-variant-pill {
-      display: inline-flex;
-      align-items: center;
-      min-height: 26px;
-      padding: 2px 9px;
-      border-radius: 4px;
-      font-size: 12px;
-      font-weight: 600;
-      white-space: nowrap;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      background-color: rgba(255, 255, 255, 0.06);
-      color: var(--mg-ink);
-    }
-
-    .style-variant-pill[data-tone="standard"] {
-      background-color: rgba(16, 185, 129, 0.16);
-      border-color: rgba(16, 185, 129, 0.45);
-      color: #6ee7b7;
-    }
-
-    .style-variant-pill[data-tone="pending"] {
-      background-color: rgba(245, 158, 11, 0.16);
-      border-color: rgba(245, 158, 11, 0.45);
-      color: #fcd34d;
-    }
-
-    .style-variant-pill[data-tone="variant-b"] {
-      background-color: rgba(56, 189, 248, 0.16);
-      border-color: rgba(56, 189, 248, 0.45);
-      color: #7dd3fc;
     }
 
     .audit-status-pill {
       display: none;
       align-items: center;
       gap: 8px;
-      padding: 6px 12px;
-      border-radius: 4px;
       background-color: var(--mg-seal);
       color: var(--mg-seal-ink);
       font-size: var(--mg-text-sm);
@@ -813,9 +192,9 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 24px;
-      height: 24px;
-      border-radius: 3px;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
       background-color: rgba(15, 22, 27, 0.25);
       border: none;
       color: inherit;
@@ -824,12 +203,6 @@
 
     .status-banner {
       display: none;
-      padding: 6px 14px;
-      border-radius: 4px;
-      background-color: rgba(15, 22, 27, 0.92);
-      border: 1px solid var(--mg-border-strong);
-      color: var(--mg-ink);
-      font-size: var(--mg-text-sm);
       pointer-events: none;
       white-space: nowrap;
       overflow: hidden;
@@ -842,78 +215,14 @@
       flex-wrap: wrap;
       align-items: center;
       gap: 8px;
-      padding: 6px 12px;
-      border-radius: 4px;
-      background-color: rgba(16, 25, 32, 0.95);
-      border: 1px solid var(--mg-seal);
-      color: var(--mg-ink);
-      font-size: var(--mg-text-sm);
       pointer-events: auto;
-      max-width: min(680px, 100%);
+      max-width: min(640px, 100%);
     }
 
-    .hidden-entry-btn {
-      min-height: 30px;
-      padding: 0 10px;
-      border-radius: 4px;
-      border: 1px solid var(--mg-border-strong);
-      background-color: var(--mg-paper);
-      color: var(--mg-ink);
-      font-size: var(--mg-text-sm);
-      cursor: pointer;
-      white-space: nowrap;
-    }
-
-    .hidden-entry-btn:hover {
-      border-color: var(--mg-accent);
-      color: var(--mg-accent);
-    }
-
-    .adv-toggle-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .adv-toggle-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-height: 34px;
-      font-size: var(--mg-text-sm);
-      color: var(--mg-ink);
-      cursor: pointer;
-    }
-
-    .adv-toggle-row input[type="checkbox"] {
-      width: 16px;
-      height: 16px;
-      accent-color: var(--mg-accent);
-      flex-shrink: 0;
-    }
-
-    /* External Always-Visible Stage Action & View Switcher Bar */
     #stage-action-bar {
-      position: absolute;
-      left: 50%;
-      bottom: calc(76px + var(--mg-safe-bottom));
-      transform: translateX(-50%);
-      z-index: 315;
-      max-width: min(760px, calc(100% - 24px));
       display: flex;
       align-items: center;
       gap: 6px;
-      padding: 5px 6px;
-      background-color: rgba(16, 25, 32, 0.93);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      border-radius: 12px;
-      box-shadow: 0 10px 26px rgba(10, 24, 34, 0.28);
-      color: var(--mg-ink);
-      pointer-events: auto;
-    }
-
-    #stage-action-bar[hidden] {
-      display: none;
     }
 
     .sab-stepper {
@@ -923,90 +232,24 @@
       flex-shrink: 0;
     }
 
-    .sab-step-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 44px;
-      min-height: 44px;
-      padding: 0;
-      border-radius: 8px;
-      background-color: var(--mg-paper);
-      border: 1px solid var(--mg-border-strong);
-      color: var(--mg-ink);
-      cursor: pointer;
-      flex-shrink: 0;
-      transition:
-        background-color var(--mg-dur-fast) var(--mg-ease),
-        border-color var(--mg-dur-fast) var(--mg-ease),
-        color var(--mg-dur-fast) var(--mg-ease);
-    }
-
-    .sab-step-btn[hidden] {
-      display: none;
-    }
-
+    .sab-step-btn,
+    .sab-pause-btn,
     .sab-readout {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      min-height: 44px;
-      padding: 0 11px;
-      border-radius: 8px;
-      background-color: var(--mg-bg);
-      border: 1px solid var(--mg-border);
-      font-size: var(--mg-text-sm);
-      line-height: 1.2;
-      white-space: nowrap;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .sab-readout[hidden] {
-      display: none;
-    }
-
-    .sab-readout-label {
-      font-weight: 600;
-      color: var(--mg-ink);
-    }
-
-    .sab-readout-count {
-      font-weight: 600;
-      color: var(--mg-accent);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .sab-pause-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 58px;
-      min-height: 44px;
-      padding: 0 12px;
-      border-radius: 8px;
-      background-color: var(--mg-paper);
-      border: 1px solid var(--mg-border-strong);
-      color: var(--mg-ink);
-      font-size: var(--mg-text-sm);
-      font-weight: 600;
-      white-space: nowrap;
-      cursor: pointer;
       flex-shrink: 0;
-      transition:
-        background-color var(--mg-dur-fast) var(--mg-ease),
-        border-color var(--mg-dur-fast) var(--mg-ease),
-        color var(--mg-dur-fast) var(--mg-ease);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
     }
 
-    .sab-pause-btn[hidden] {
-      display: none;
+    .sab-step-btn,
+    .sab-pause-btn {
+      cursor: pointer;
     }
 
-    .sab-pause-btn.is-paused {
-      background-color: var(--mg-seal);
-      border-color: var(--mg-seal);
-      color: var(--mg-seal-ink);
+    .sab-readout {
+      gap: 6px;
     }
 
     .sab-sep {
@@ -1015,10 +258,6 @@
       margin: 6px 2px;
       border-left: 1px solid var(--mg-border-strong);
       flex-shrink: 0;
-    }
-
-    .sab-sep[hidden] {
-      display: none;
     }
 
     .sab-chips {
@@ -1034,10 +273,6 @@
       padding: 2px;
     }
 
-    .sab-chips[hidden] {
-      display: none;
-    }
-
     .sab-chips::-webkit-scrollbar {
       display: none;
     }
@@ -1048,96 +283,16 @@
       justify-content: center;
       flex-shrink: 0;
       scroll-snap-align: center;
-      min-height: 36px;
-      padding: 0 11px;
-      border-radius: 7px;
-      border: 1px solid var(--mg-border);
-      background-color: var(--mg-bg);
-      color: var(--mg-ink-muted);
-      font-size: var(--mg-text-sm);
-      font-weight: 500;
       white-space: nowrap;
       cursor: pointer;
-      transition:
-        background-color var(--mg-dur-fast) var(--mg-ease),
-        border-color var(--mg-dur-fast) var(--mg-ease),
-        color var(--mg-dur-fast) var(--mg-ease);
     }
 
-    .sab-chip.is-active,
-    .sab-chip[aria-pressed="true"] {
-      background-color: var(--mg-accent-soft);
-      border-color: var(--mg-accent);
-      color: var(--mg-accent);
-      font-weight: 600;
-    }
-
-    .sab-chip--toggle {
-      border-color: var(--mg-border-strong);
-      color: var(--mg-seal);
-    }
-
-    .sab-chip--toggle[aria-pressed="true"] {
-      background-color: var(--mg-seal);
-      border-color: var(--mg-seal);
-      color: var(--mg-seal-ink);
-    }
-
-    @media (hover: hover) {
-      .sab-step-btn:hover,
-      .sab-pause-btn:hover {
-        border-color: var(--mg-accent);
-        color: var(--mg-accent);
-      }
-
-      .sab-pause-btn.is-paused:hover {
-        background-color: var(--mg-seal-hover);
-        border-color: var(--mg-seal-hover);
-        color: var(--mg-seal-ink);
-      }
-
-      .sab-chip:hover {
-        border-color: var(--mg-border-strong);
-        color: var(--mg-ink);
-      }
-    }
-
-    /* Backdrop scrim for mobile drawer/sheet */
     .gallery-backdrop {
       display: none;
       position: fixed;
       inset: 0;
-      background-color: rgba(8, 13, 17, 0.56);
-      z-index: 340;
-    }
-
-    /* Collapsible Control & Inspector Drawer (Desktop right floating panel, Mobile bottom sheet) */
-    #gallery-control-sheet {
-      position: absolute;
-      top: calc(64px + var(--mg-safe-top));
-      right: max(12px, var(--mg-safe-right));
-      bottom: calc(84px + var(--mg-safe-bottom));
-      width: 360px;
-      max-width: calc(100% - 24px);
-      display: flex;
-      flex-direction: column;
-      background-color: var(--mg-surface);
-      border: 1px solid var(--mg-border-strong);
-      border-radius: 6px;
-      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.5);
-      z-index: 350;
-      opacity: 0;
-      pointer-events: none;
-      transform: translateX(16px);
-      transition:
-        opacity var(--mg-dur-mid) var(--mg-ease),
-        transform var(--mg-dur-mid) var(--mg-ease);
-    }
-
-    #app.details-open #gallery-control-sheet {
-      opacity: 1;
-      pointer-events: auto;
-      transform: translateX(0);
+      background-color: rgba(8, 13, 17, 0.36);
+      z-index: 320;
     }
 
     .sheet-head {
@@ -1145,8 +300,6 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 12px 14px;
-      border-bottom: 1px solid var(--mg-border);
       flex-shrink: 0;
     }
 
@@ -1154,34 +307,13 @@
       flex: 1;
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      padding: 2px;
-      background-color: var(--mg-bg);
-      border: 1px solid var(--mg-border);
-      border-radius: 4px;
     }
 
     .sheet-tab-btn {
-      min-height: 36px;
       border: none;
-      border-radius: 3px;
       background-color: transparent;
-      color: var(--mg-ink-muted);
-      font-size: var(--mg-text-sm);
       font-weight: 500;
       cursor: pointer;
-      transition:
-        background-color var(--mg-dur-fast) var(--mg-ease),
-        color var(--mg-dur-fast) var(--mg-ease);
-    }
-
-    .sheet-tab-btn:hover {
-      color: var(--mg-ink);
-    }
-
-    .sheet-tab-btn.is-active {
-      background-color: var(--mg-paper);
-      color: var(--mg-accent);
-      font-weight: 600;
     }
 
     .sheet-body {
@@ -1189,11 +321,6 @@
       min-height: 0;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
-      padding: 14px;
-    }
-
-    .sheet-panel[hidden] {
-      display: none;
     }
 
     .sheet-section {
@@ -1213,62 +340,32 @@
     }
 
     .sheet-section-title {
-      margin: 0 0 10px;
-      font-size: var(--mg-text-sm);
+      margin: 0 0 8px;
       font-weight: 600;
-      color: var(--mg-ink-muted);
     }
 
-    /* Controls inside sheet */
-    #preview-controls {
+    #preview-controls,
+    .sheet-links-grid,
+    .domain-chips {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
     }
 
-    #preview-controls[hidden] {
-      display: none;
+    .domain-chips {
+      max-height: 112px;
+      overflow-y: auto;
     }
 
-    #preview-controls .btn,
-    .sheet-controls-grid .btn,
-    .sheet-links-grid .btn {
-      background-color: var(--mg-paper);
-      border-color: var(--mg-border);
-    }
-
-    #preview-controls .btn.active,
-    .sheet-controls-grid .btn.active {
-      background-color: var(--mg-accent-soft);
-      border-color: var(--mg-accent);
-      color: var(--mg-accent);
-    }
-
-    .segmented-row {
+    .segmented-row,
+    .craft-filter-bar {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 2px;
-      padding: 2px;
-      background-color: var(--mg-bg);
-      border: 1px solid var(--mg-border);
-      border-radius: 4px;
+      gap: 3px;
     }
 
     .segmented-row--3 {
       grid-template-columns: repeat(3, 1fr);
-    }
-
-    .segmented-row .btn {
-      border: none;
-      border-radius: 3px;
-      background-color: transparent;
-      color: var(--mg-ink-muted);
-    }
-
-    .segmented-row .btn.active {
-      background-color: var(--mg-paper);
-      color: var(--mg-accent);
-      border: none;
     }
 
     .sheet-controls-grid {
@@ -1277,15 +374,70 @@
       gap: 6px;
     }
 
-    .sheet-links-grid {
-      display: flex;
-      flex-wrap: wrap;
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       gap: 6px;
+      padding: 0 10px;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
     }
 
-    /* Inspector panel inside sheet */
-    .inspector {
-      display: block;
+    .quick-filter-btn,
+    .audit12-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .quick-filter-count,
+    .audit-tag {
+      font-variant-numeric: tabular-nums;
+      opacity: 0.88;
+    }
+
+    .adv-filters summary {
+      min-height: 32px;
+      font-size: 0.8125rem;
+      color: var(--mg-ink-muted);
+      cursor: pointer;
+      user-select: none;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .adv-filters summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .adv-filters-body {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .adv-toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 30px;
+      font-size: 0.8125rem;
+      cursor: pointer;
+    }
+
+    .adv-toggle-row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
     }
 
     .insp-head {
@@ -1299,14 +451,12 @@
 
     .inspector h2 {
       margin: 0;
-      font-family: var(--mg-font-display);
       font-size: var(--mg-text-body);
       font-weight: 700;
-      color: var(--mg-ink);
     }
 
     .inspector .en {
-      font-size: var(--mg-text-sm);
+      font-size: 0.8125rem;
       color: var(--mg-ink-muted);
       margin-top: 2px;
       word-break: break-all;
@@ -1316,16 +466,10 @@
       display: inline-flex;
       flex-direction: column;
       align-items: flex-end;
-      font-size: var(--mg-text-sm);
+      font-size: 0.8125rem;
       font-weight: 600;
       white-space: nowrap;
       flex-shrink: 0;
-    }
-
-    .craft-seal .seal-code {
-      font-size: var(--mg-text-sm);
-      font-weight: 400;
-      color: var(--mg-ink-muted);
     }
 
     .craft-seal--v2 {
@@ -1340,10 +484,8 @@
       display: none;
       margin-top: 10px;
       padding: 8px 10px;
-      background-color: var(--mg-bg);
       border-left: 3px solid var(--mg-seal);
-      font-size: var(--mg-text-sm);
-      color: var(--mg-ink);
+      font-size: 0.8125rem;
       line-height: 1.55;
     }
 
@@ -1353,7 +495,7 @@
 
     .inspector .lore {
       margin-top: 10px;
-      font-size: var(--mg-text-sm);
+      font-size: 0.8125rem;
       color: var(--mg-ink-muted);
       line-height: 1.6;
     }
@@ -1365,28 +507,29 @@
       gap: 8px;
     }
 
-    .stat-box {
-      padding: 8px 10px;
-      background-color: var(--mg-bg);
-      border: 1px solid var(--mg-border);
-      border-radius: 4px;
+    .stat-box,
+    .cache-kv {
+      padding: 9px 11px;
       font-variant-numeric: tabular-nums;
     }
 
-    .stat-box .k {
-      font-size: var(--mg-text-sm);
+    .stat-box .k,
+    .cache-kv-label {
+      display: block;
+      font-size: 0.75rem;
       color: var(--mg-ink-muted);
     }
 
-    .stat-box .v {
-      font-size: var(--mg-text-sm);
-      color: var(--mg-ink);
-      font-weight: 600;
+    .stat-box .v,
+    .cache-kv-val {
+      display: block;
       margin-top: 2px;
+      font-size: 0.875rem;
+      font-weight: 600;
     }
 
     .stat-box .subv {
-      font-size: var(--mg-text-sm);
+      font-size: 0.75rem;
       color: var(--mg-ink-muted);
       margin-top: 2px;
     }
@@ -1400,14 +543,15 @@
     }
 
     .stat-v--bad {
-      color: #f08a7e;
+      color: #e05245;
     }
 
     .budget-bar {
       margin-top: 6px;
       width: 100%;
       height: 3px;
-      background-color: var(--mg-surface);
+      background-color: var(--mg-border);
+      border-radius: 999px;
       overflow: hidden;
     }
 
@@ -1424,7 +568,7 @@
     }
 
     .budget-fill--over {
-      background-color: #f08a7e;
+      background-color: #e05245;
     }
 
     .tags {
@@ -1432,11 +576,7 @@
       display: flex;
       flex-wrap: wrap;
       gap: 6px 10px;
-      color: var(--mg-ink-muted);
-      font-size: var(--mg-text-sm);
-    }
-
-    .tag {
+      font-size: 0.75rem;
       color: var(--mg-ink-muted);
     }
 
@@ -1448,314 +588,141 @@
       color: var(--mg-accent);
     }
 
-    /* Cache & Memory Tab */
     .cache-kv-list {
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-
-    .cache-kv {
-      padding: 10px 12px;
-      background-color: var(--mg-bg);
-      border: 1px solid var(--mg-border);
-      border-radius: 4px;
-    }
-
-    .cache-kv-label {
-      display: block;
-      font-size: var(--mg-text-sm);
-      color: var(--mg-ink-muted);
-    }
-
-    .cache-kv-val {
-      display: block;
-      margin-top: 2px;
-      font-size: var(--mg-text-body);
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      color: var(--mg-ink);
+      gap: 8px;
+      margin-bottom: 12px;
     }
 
     .cache-clear-primary {
       width: 100%;
-      min-height: 44px;
+      min-height: 40px;
       padding: 0 14px;
       border: 1px solid var(--mg-seal);
-      border-radius: 4px;
       background-color: var(--mg-seal);
       color: var(--mg-seal-ink);
       font-size: var(--mg-text-sm);
       font-weight: 600;
       cursor: pointer;
-      transition:
-        background-color var(--mg-dur-fast) var(--mg-ease),
-        border-color var(--mg-dur-fast) var(--mg-ease);
-    }
-
-    .cache-clear-primary:hover {
-      background-color: var(--mg-seal-hover);
-      border-color: var(--mg-seal-hover);
     }
 
     .cache-feedback-msg {
       margin: 10px 0 0;
-      font-size: var(--mg-text-sm);
+      font-size: 0.8125rem;
       color: var(--mg-accent);
-      line-height: 1.55;
       min-height: 1.4em;
     }
 
-    /* Mobile Adaptation (<= 768px) */
     @media (max-width: 768px) {
-      #app,
-      #app.sidebar-collapsed {
-        grid-template-columns: minmax(0, 1fr);
-      }
-
-      aside#sidebar {
-        position: fixed;
-        top: 0;
-        left: 0;
-        bottom: 0;
-        width: min(88vw, 340px);
-        max-width: 100%;
-        box-shadow: 8px 0 28px rgba(0, 0, 0, 0.55);
-      }
-
-      #app:not(.sidebar-collapsed) .gallery-backdrop,
-      #app.details-open .gallery-backdrop {
+      #app:not(.sidebar-collapsed) .gallery-backdrop {
         display: block;
-      }
-
-      .controls input[type="search"],
-      .controls select {
-        font-size: 16px;
-        min-height: 44px;
-      }
-
-      .asset-item {
-        height: 48px;
-        min-height: 46px;
-        padding: 10px 12px;
-      }
-
-      #app.details-open .asset-item {
-        height: 72px;
-      }
-
-      .btn,
-      .topbar-link,
-      .icon-btn {
-        min-height: 44px;
-      }
-
-      .gallery-topbar {
-        gap: 6px;
-      }
-
-      .floating-status-row {
-        top: calc(74px + var(--mg-safe-top));
-      }
-
-      .topbar-desktop-only {
-        display: none;
-      }
-
-      .topbar-center {
-        flex: 1;
-        max-width: none;
-        justify-content: center;
-      }
-
-      .topbar-center #btn-prev,
-      .topbar-center #btn-next {
-        display: none;
-      }
-
-      .dock-title {
-        font-size: var(--mg-text-sm);
-        padding: 0 6px;
-      }
-
-      /* Mobile Bottom Sheet for Control & Inspector */
-      #gallery-control-sheet {
-        position: fixed;
-        top: auto;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        width: 100%;
-        max-width: 100%;
-        max-height: 70dvh;
-        border-radius: 12px 12px 0 0;
-        border-left: none;
-        border-right: none;
-        border-bottom: none;
-        padding-bottom: var(--mg-safe-bottom);
-        transform: translateY(100%);
-      }
-
-      #app.details-open #gallery-control-sheet {
-        transform: translateY(0);
-      }
-
-      .sheet-tab-btn {
-        min-height: 44px;
-      }
-
-      #stage-action-bar {
-        left: max(10px, var(--mg-safe-left));
-        right: max(10px, var(--mg-safe-right));
-        bottom: calc(74px + var(--mg-safe-bottom));
-        transform: none;
-        width: auto;
-        max-width: none;
-        flex-direction: column-reverse;
-        align-items: stretch;
-        gap: 5px;
-        padding: 6px;
-      }
-
-      .sab-stepper {
-        width: 100%;
-        justify-content: space-between;
-      }
-
-      .sab-readout {
-        flex: 1 1 auto;
-        min-width: 0;
-        overflow: hidden;
-      }
-
-      .sab-readout-label {
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-
-      .sab-sep {
-        display: none;
-      }
-
-      .sab-chips {
-        width: 100%;
-      }
-
-      .sab-chip {
-        min-height: 38px;
-        padding: 0 12px;
       }
     }
   </style>
 </head>
-<body class="mg-theme-dark">
+<body class="lg-showcase-page" data-glass-tone="light">
   <div id="app">
-    <aside id="sidebar" aria-label="素材目录">
-      <div class="brand">
-        <div class="brand-copy">
-          <h1>3D 素材画廊</h1>
-          <div class="sub">
-            <span id="total-summary">读取目录中...</span>
-            <span id="v2-coverage-pill" class="coverage-pill">高精 0 | 光影 0</span>
-          </div>
-        </div>
-        <button id="btn-sidebar-close" class="icon-btn" type="button" title="收起目录" aria-label="收起目录">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-          </svg>
-        </button>
-      </div>
-
-      <div class="controls">
-        <input id="search-input" type="search" placeholder="搜索展品名称或关键词..." aria-label="搜索展品" />
-        <select id="capability-select" aria-label="按预览能力筛选">
-          <option value="all">全部预览能力</option>
-        </select>
-
-        <div class="quick-filter-row">
-          <button id="btn-filter-dual-variant" class="quick-filter-btn" type="button" aria-pressed="false">
-            <span>双变体建筑</span>
-            <span id="dual-variant-count" class="quick-filter-count">0</span>
-          </button>
-        </div>
-
-        <details class="adv-filters">
-          <summary><span>按素材包、能力与分类筛选</span><span aria-hidden="true">▾</span></summary>
-          <div class="adv-filters-body">
-            <select id="pack-select" aria-label="按素材包筛选"></select>
-
-            <button id="btn-audit12" class="audit12-btn" type="button" data-preset="audit12">
-              <span>12 件精雕抽检</span>
-              <span id="audit12-badge" class="audit-tag">重点对比</span>
-            </button>
-
-            <div id="craft-filter-bar" class="craft-filter-bar" role="group" aria-label="精修程度">
-              <button class="craft-filter-btn active" type="button" data-craft-filter="all">全部</button>
-              <button class="craft-filter-btn" type="button" data-craft-filter="v3_mastercraft">高精雕琢</button>
-              <button class="craft-filter-btn" type="button" data-craft-filter="v2_sculpted">烘焙光影</button>
-              <button class="craft-filter-btn" type="button" data-craft-filter="v1_legacy">基础待修</button>
-            </div>
-
-            <div id="domain-chips" class="domain-chips" role="group" aria-label="展品分类"></div>
-
-            <button id="btn-open-advanced" class="btn" type="button">设置 / 高级</button>
-          </div>
-        </details>
-      </div>
-
-      <div class="list-header">
-        <span id="list-count">0 项</span>
-        <span>← / → 切换</span>
-      </div>
-      <div id="standard-filter-note" class="list-header" hidden>
-        <span>仅显示最新标准素材</span>
-        <span id="standard-filter-count"></span>
-      </div>
-      <div id="asset-list"></div>
-
-      <div class="sidebar-nav-footer">
-        <a href="./preview-portal.html">返回展馆首页</a>
-        <a href="./world-chronicle.html">故事与世界典藏</a>
-        <a href="./material-lab.html">材质气象室</a>
-      </div>
-    </aside>
-
     <main>
       <div id="canvas-host" aria-label="3D 展品视口"></div>
 
       <div id="gallery-backdrop" class="gallery-backdrop" aria-hidden="true"></div>
 
-      <header class="gallery-topbar" aria-label="画廊导航与快捷栏">
-        <div class="topbar-group">
-          <a class="topbar-link" href="./preview-portal.html" title="返回展馆首页">展馆</a>
-          <button id="btn-sidebar-open" class="btn btn-reopen" type="button" aria-label="展开素材目录">目录</button>
+      <!-- Compact Floating Top Glass Pill Bar -->
+      <header class="gallery-topbar" aria-label="画廊导航与分类筛选">
+        <div class="lg-topbar-capsule lg-glass lg-topbar-left">
+          <button
+            id="btn-sidebar-open"
+            class="lg-pill-btn"
+            type="button"
+            aria-label="切换素材目录"
+            aria-controls="sidebar"
+            aria-expanded="true"
+            title="展开或收起目录"
+          >
+            <svg class="lg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+              <rect x="2" y="2.5" width="12" height="11" rx="2.2" />
+              <path d="M6 2.5v11" />
+            </svg>
+            <span>目录</span>
+          </button>
+          <span class="lg-sep" aria-hidden="true"></span>
+          <label class="lg-search-shell">
+            <svg class="lg-icon lg-search-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+              <circle cx="7" cy="7" r="4.5" />
+              <path d="M10.5 10.5L13.8 13.8" />
+            </svg>
+            <input
+              id="search-input"
+              class="lg-search-input"
+              type="search"
+              placeholder="搜索展品..."
+              aria-label="搜索展品"
+            />
+          </label>
         </div>
 
-        <div class="topbar-group topbar-center" role="toolbar" aria-label="展品切换">
-          <button id="btn-prev" class="btn" type="button" title="上一项" aria-label="上一项">←</button>
-          <span id="dock-asset-title" class="dock-title">选择展品预览</span>
-          <button id="btn-next" class="btn" type="button" title="下一项" aria-label="下一项">→</button>
-        </div>
+        <nav id="top-category-bar" class="lg-topbar-capsule lg-glass lg-topbar-categories" role="group" aria-label="展品分类">
+          <button class="lg-cat-pill active" type="button" data-top-category="all" aria-pressed="true">全部</button>
+          <button class="lg-cat-pill" type="button" data-top-category="buildings" aria-pressed="false">建筑与主城</button>
+          <button class="lg-cat-pill" type="button" data-top-category="characters" aria-pressed="false">角色与生物</button>
+          <button class="lg-cat-pill" type="button" data-top-category="props" aria-pressed="false">家具与道具</button>
+          <button class="lg-cat-pill" type="button" data-top-category="gear" aria-pressed="false">武器与装备</button>
+          <button class="lg-cat-pill" type="button" data-top-category="nature" aria-pressed="false">自然与奇观</button>
+        </nav>
 
-        <div class="topbar-group">
-          <a class="topbar-link topbar-desktop-only" href="./world-chronicle.html">典藏</a>
-          <a class="topbar-link topbar-desktop-only" href="./material-lab.html">材质</a>
-          <span class="topbar-sep topbar-desktop-only" aria-hidden="true"></span>
-          <button id="btn-toggle-details" class="btn" type="button" aria-expanded="false" aria-controls="gallery-control-sheet">
-            控制与详情
+        <div class="lg-topbar-capsule lg-glass lg-topbar-right">
+          <button id="btn-prev" class="lg-pill-btn lg-pill-btn--icon lg-topbar-nav-arrows" type="button" title="上一项" aria-label="上一项">
+            <svg class="lg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9.8 3.5L5.2 8l4.6 4.5" />
+            </svg>
+          </button>
+          <span id="dock-asset-title" class="lg-dock-title-chip">选择展品预览</span>
+          <button id="btn-next" class="lg-pill-btn lg-pill-btn--icon lg-topbar-nav-arrows" type="button" title="下一项" aria-label="下一项">
+            <svg class="lg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6.2 3.5L10.8 8l-4.6 4.5" />
+            </svg>
+          </button>
+          <span class="lg-sep" aria-hidden="true"></span>
+          <button
+            id="btn-toggle-details"
+            class="lg-pill-btn lg-pill-btn--settings"
+            type="button"
+            aria-expanded="false"
+            aria-controls="gallery-control-sheet"
+            title="打开高级设置与参数面板"
+          >
+            <svg class="lg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="8" cy="8" r="2.2" />
+              <path d="M8 1.8v1.5M8 12.7v1.5M1.8 8h1.5M12.7 8h1.5M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1" />
+            </svg>
+            <span>设置</span>
           </button>
         </div>
       </header>
 
-      <div class="floating-status-row">
-        <div id="style-variant-bar" class="style-variant-bar" role="group" aria-label="建筑风格版本切换" hidden>
-          <div id="style-variant-toggle" class="style-variant-toggle">
-            <button id="btn-style-v1" class="style-variant-btn active" type="button" data-style-variant="v1" aria-pressed="true">版本 1 (主风格)</button>
-            <button id="btn-style-v2" class="style-variant-btn" type="button" data-style-variant="v2" aria-pressed="false">版本 2 (变体 B)</button>
+      <!-- Sleek Collapsible Left Floating Glass Drawer -->
+      <aside id="sidebar" class="lg-glass" aria-label="素材目录">
+        <div class="drawer-head">
+          <div class="drawer-title-group">
+            <h1 class="drawer-title">展品目录</h1>
+            <span id="list-count" class="drawer-count">0 项</span>
           </div>
-          <span id="style-variant-pill" class="style-variant-pill" aria-live="polite"></span>
+          <button id="btn-sidebar-close" class="drawer-close-btn" type="button" title="收起目录" aria-label="收起目录">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+          </button>
         </div>
+        <div id="standard-filter-note" class="list-header" hidden>
+          <span>仅显示最新标准素材</span>
+          <span id="standard-filter-count"></span>
+        </div>
+        <div id="asset-list"></div>
+      </aside>
+
+      <!-- Floating Status Row (only visible during active notices) -->
+      <div class="floating-status-row">
         <div id="audit12-pill" class="audit-status-pill" aria-live="polite">
           <span id="audit12-pill-text">抽检 01/12</span>
           <button id="btn-audit12-exit" class="audit-exit-btn" type="button" title="退出抽检" aria-label="退出抽检">
@@ -1767,49 +734,101 @@
         <div id="hidden-entry-banner" class="hidden-entry-banner" role="status" aria-live="polite" hidden>
           <span id="hidden-entry-text"></span>
           <button id="btn-hidden-enable-replaced" class="hidden-entry-btn" type="button">在目录中显示</button>
-          <button id="btn-hidden-open-advanced" class="hidden-entry-btn" type="button">设置 / 高级</button>
+          <button id="btn-hidden-open-advanced" class="hidden-entry-btn" type="button">高级设置</button>
         </div>
         <div id="status-banner" class="status-banner" role="status" aria-live="polite"></div>
       </div>
 
-      <section
-        id="stage-action-bar"
-        role="toolbar"
-        focusgroup="toolbar wrap"
-        aria-label="动作与视角快捷切换"
-        aria-controls="canvas-host"
-        hidden
-      >
-        <div id="stage-action-stepper" class="sab-stepper" role="group" aria-label="顺序切换">
-          <button id="btn-action-prev" class="sab-step-btn" type="button" title="上一动作 ([)" aria-label="上一动作">
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-              <path d="M11 4L6 9L11 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </button>
-          <span id="stage-action-current" class="sab-readout" aria-live="polite">
-            <span class="sab-readout-label">待机</span>
-            <span class="sab-readout-count">1/1</span>
-          </span>
-          <button id="btn-action-next" class="sab-step-btn" type="button" title="下一动作 (])" aria-label="下一动作">
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-              <path d="M7 4L12 9L7 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </button>
-          <button id="btn-action-playpause" class="sab-pause-btn" type="button" aria-pressed="false" title="暂停或播放 (Space)">暂停</button>
-        </div>
-        <span class="sab-sep" role="separator" aria-orientation="vertical"></span>
-        <div id="stage-action-chips" class="sab-chips" role="group" aria-label="快捷直选"></div>
-      </section>
-
-      <section id="gallery-control-sheet" aria-label="展品控制与参数抽屉" aria-hidden="true">
-        <div class="sheet-head">
-          <div class="sheet-tabs" role="tablist" aria-label="面板切换">
-            <button class="sheet-tab-btn is-active" type="button" role="tab" aria-selected="true" data-sheet-tab="controls">控制</button>
-            <button class="sheet-tab-btn" type="button" role="tab" aria-selected="false" data-sheet-tab="inspector">参数</button>
-            <button class="sheet-tab-btn" type="button" role="tab" aria-selected="false" data-sheet-tab="cache">缓存</button>
+      <!-- Compact Floating Bottom Glass Action Dock -->
+      <div class="lg-bottom-dock" aria-label="展台操作栏">
+        <div class="lg-context-row">
+          <!-- Dual-Variant Building 2-Segment Switcher -->
+          <div id="style-variant-bar" class="style-variant-bar" role="group" aria-label="建筑风格切换" hidden>
+            <div id="style-variant-toggle" class="style-variant-toggle">
+              <button id="btn-style-v1" class="style-variant-btn active" type="button" data-style-variant="v1" aria-pressed="true">主风格</button>
+              <button id="btn-style-v2" class="style-variant-btn" type="button" data-style-variant="v2" aria-pressed="false">风格变体</button>
+            </div>
+            <span id="style-variant-pill" class="style-variant-pill" aria-live="polite"></span>
           </div>
-          <button id="btn-sheet-close" class="icon-btn" type="button" title="关闭面板" aria-label="关闭面板">
-            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+
+          <!-- Standalone expressionSpec Expression Switcher -->
+          <div id="expression-spec-bar" class="lg-expression-bar lg-glass" role="group" aria-label="角色神态切换" hidden>
+            <span class="lg-expression-label">神态</span>
+            <div id="expression-spec-chips" class="lg-expression-chips"></div>
+          </div>
+
+          <!-- Contextual Action / Cutaway View Bar (external, outside #gallery-control-sheet) -->
+          <section
+            id="stage-action-bar"
+            role="toolbar"
+            focusgroup="toolbar wrap"
+            aria-label="动作与视角快捷切换"
+            aria-controls="canvas-host"
+            hidden
+          >
+            <div id="stage-action-stepper" class="sab-stepper" role="group" aria-label="顺序切换">
+              <button id="btn-action-prev" class="sab-step-btn" type="button" title="上一动作 ([)" aria-label="上一动作">
+                <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                  <path d="M11 4L6 9L11 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+              <span id="stage-action-current" class="sab-readout" aria-live="polite">
+                <span class="sab-readout-label">待机</span>
+                <span class="sab-readout-count">1/1</span>
+              </span>
+              <button id="btn-action-next" class="sab-step-btn" type="button" title="下一动作 (])" aria-label="下一动作">
+                <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                  <path d="M7 4L12 9L7 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+              <button id="btn-action-playpause" class="sab-pause-btn" type="button" aria-pressed="false" title="暂停或播放 (Space)">暂停</button>
+            </div>
+            <span class="sab-sep" role="separator" aria-orientation="vertical"></span>
+            <div id="stage-action-chips" class="sab-chips" role="group" aria-label="快捷直选"></div>
+          </section>
+        </div>
+
+        <!-- Global Lighting, Camera Reset & Annotation Capsule -->
+        <div id="bottom-utility-dock" class="lg-utility-dock lg-glass" role="toolbar" aria-label="光照与快捷工具">
+          <div id="quick-light-group" class="lg-light-segment" role="group" aria-label="光照氛围">
+            <button class="lg-light-btn active" type="button" data-quick-light="daylight_workshop" aria-pressed="true">日间</button>
+            <button class="lg-light-btn" type="button" data-quick-light="golden_dusk" aria-pressed="false">黄昏</button>
+            <button class="lg-light-btn" type="button" data-quick-light="moonlight" aria-pressed="false">夜间</button>
+          </div>
+          <span class="lg-sep" aria-hidden="true"></span>
+          <button id="btn-dock-reset" class="lg-pill-btn" type="button" title="复位镜头" aria-label="复位镜头">
+            <svg class="lg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 8a5 5 0 1 0 1.4-3.5L3 6" />
+              <path d="M3 2.8V6h3.2" />
+            </svg>
+            <span>复位</span>
+          </button>
+          <button id="btn-dock-annotate" class="lg-pill-btn" type="button" title="给当前展品写批注" aria-label="写批注">
+            <svg class="lg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M11.3 2.3a1.6 1.6 0 0 1 2.3 2.3L5.4 12.8l-3.1.8.8-3.1 8.2-8.2z" />
+            </svg>
+            <span>批注</span>
+            <span id="dock-annotate-count" class="lg-ann-pill-count" hidden>0</span>
+          </button>
+          <button id="btn-dock-ledger" class="lg-pill-btn lg-pill-btn--icon" type="button" title="查看全部批注本" aria-label="批注本">
+            <svg class="lg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 2.5h8.5a1.5 1.5 0 0 1 1.5 1.5v9.5H4.5A1.5 1.5 0 0 1 3 12V2.5z" />
+              <path d="M5.5 5.5h5M5.5 8.5h4" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Single Collapsible Advanced Settings Glass Popover -->
+      <section id="gallery-control-sheet" popover="auto" aria-label="高级设置与展品参数" aria-hidden="true">
+        <div class="sheet-head">
+          <div class="sheet-tabs" role="tablist" aria-label="设置面板切换">
+            <button class="sheet-tab-btn is-active" type="button" role="tab" aria-selected="true" data-sheet-tab="controls">高级设置</button>
+            <button class="sheet-tab-btn" type="button" role="tab" aria-selected="false" data-sheet-tab="inspector">模型参数</button>
+            <button class="sheet-tab-btn" type="button" role="tab" aria-selected="false" data-sheet-tab="cache">缓存管理</button>
+          </div>
+          <button id="btn-sheet-close" class="drawer-close-btn" type="button" title="关闭设置" aria-label="关闭设置">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
             </svg>
           </button>
@@ -1817,6 +836,13 @@
 
         <div class="sheet-body">
           <div class="sheet-panel" data-sheet-panel="controls">
+            <div class="sheet-section">
+              <div class="lg-summary-strip">
+                <span id="total-summary">读取目录中...</span>
+                <span id="v2-coverage-pill" class="coverage-pill">高精 0 | 光影 0</span>
+              </div>
+            </div>
+
             <div class="sheet-section">
               <p class="sheet-section-title">视角、剖切与动作</p>
               <div id="preview-controls" role="toolbar" aria-label="模型专属预览控制" hidden></div>
@@ -1846,6 +872,30 @@
             </div>
 
             <div class="sheet-section">
+              <p class="sheet-section-title">筛选与专题</p>
+              <div class="lg-field-stack">
+                <select id="capability-select" class="lg-select" aria-label="按预览能力筛选">
+                  <option value="all">全部预览能力</option>
+                </select>
+                <select id="pack-select" class="lg-select" aria-label="按素材包筛选"></select>
+                <button id="btn-filter-dual-variant" class="quick-filter-btn" type="button" aria-pressed="false">
+                  <span>双风格建筑</span>
+                  <span id="dual-variant-count" class="quick-filter-count">0</span>
+                </button>
+                <button id="btn-audit12" class="audit12-btn" type="button" data-preset="audit12">
+                  <span>12 件精雕抽检</span>
+                  <span id="audit12-badge" class="audit-tag">重点对比</span>
+                </button>
+                <div id="craft-filter-bar" class="craft-filter-bar" role="group" aria-label="精修程度">
+                  <button class="craft-filter-btn active" type="button" data-craft-filter="all">全部</button>
+                  <button class="craft-filter-btn" type="button" data-craft-filter="v3_mastercraft">高精雕琢</button>
+                  <button class="craft-filter-btn" type="button" data-craft-filter="v2_sculpted">烘焙光影</button>
+                  <button class="craft-filter-btn" type="button" data-craft-filter="v1_legacy">基础待修</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="sheet-section">
               <p class="sheet-section-title">模型细节层级</p>
               <div class="segmented-row segmented-row--3" role="group" aria-label="细节层级">
                 <button id="btn-lod0" class="btn active" type="button">LOD 0</button>
@@ -1867,8 +917,9 @@
 
             <div class="sheet-section">
               <details id="advanced-settings" class="adv-filters">
-                <summary><span>设置 / 高级</span><span aria-hidden="true">▾</span></summary>
-                <div class="adv-filters-body adv-toggle-list">
+                <summary><span>工程筛选与诊断</span><span aria-hidden="true">▾</span></summary>
+                <div class="adv-filters-body">
+                  <div id="domain-chips" class="domain-chips" role="group" aria-label="细分素材域"></div>
                   <label class="adv-toggle-row">
                     <input id="toggle-show-nonstandard" type="checkbox" />
                     <span id="toggle-show-nonstandard-label">显示待升级/早期素材</span>
@@ -1881,9 +932,19 @@
                     <input id="toggle-show-tech-ids" type="checkbox" />
                     <span>显示技术编号与原始包名</span>
                   </label>
+                  <button id="btn-open-advanced" class="btn" type="button" hidden>展开高级设置</button>
                   <a class="btn" href="?asset=exemplar_wearable_avatar&amp;craft=v3&amp;spin=0" title="早期骨骼挂点与布料接口工程测试桩，非正式雕塑服饰">港灯巡守（内部测试桩）</a>
                 </div>
               </details>
+            </div>
+
+            <div class="sheet-section">
+              <p class="sheet-section-title">展馆导航</p>
+              <div class="lg-portal-links">
+                <a class="btn" href="./preview-portal.html">展馆首页</a>
+                <a class="btn" href="./world-chronicle.html">故事典藏</a>
+                <a class="btn" href="./material-lab.html">材质气象室</a>
+              </div>
             </div>
           </div>
 

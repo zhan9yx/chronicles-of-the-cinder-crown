@@ -333,12 +333,12 @@ test('URL deep-link, catalog index DUAL_VARIANT flag, status pills, live swap di
   const stV1 = describeStyleVariantStatus(stall, 'v1');
   assert.equal(stV1.isDualVariant, true);
   assert.equal(stV1.activeVariant, 'v1');
-  assert.equal(stV1.pillText, '版本 1 原精雕 | 交互接口待补全');
+  assert.equal(stV1.pillText, '主风格精雕 | 交互接口待补全');
 
   const stV2 = describeStyleVariantStatus(stall, 'v2');
   assert.equal(stV2.isDualVariant, true);
   assert.equal(stV2.activeVariant, 'v2');
-  assert.ok(stV2.pillText.startsWith('版本 2 变体 B'));
+  assert.ok(stV2.pillText.startsWith('风格变体'));
   assert.ok(stV2.pillText.includes('含房间套件'));
 
   const upgradedV1Sim = {
@@ -348,7 +348,7 @@ test('URL deep-link, catalog index DUAL_VARIANT flag, status pills, live swap di
       v2: stall.styleVariants.v2,
     },
   };
-  assert.equal(describeStyleVariantStatus(upgradedV1Sim, 'v1').pillText, '版本 1 原精雕 | 全标准');
+  assert.equal(describeStyleVariantStatus(upgradedV1Sim, 'v1').pillText, '主风格精雕 | 全标准');
 
   assert.equal(resolveStyleVariantEntry(stall, 'v1'), stall.styleVariants.v1);
   assert.equal(resolveStyleVariantEntry(stall, 'v2'), stall.styleVariants.v2);
@@ -427,7 +427,7 @@ test('URL deep-link, catalog index DUAL_VARIANT flag, status pills, live swap di
     assert.equal(byId.get('style-variant-bar').hidden, false);
     assert.equal(byId.get('btn-style-v1').classList.contains('active'), true);
     assert.equal(byId.get('btn-style-v2').classList.contains('active'), false);
-    assert.equal(byId.get('style-variant-pill').textContent, '版本 1 原精雕 | 交互接口待补全');
+    assert.equal(byId.get('style-variant-pill').textContent, '主风格精雕 | 交互接口待补全');
     const v1Verts = viewer.activeConverted.stats.totalVertices;
     const v1Gpu = trackGpuResources(viewer.activeConverted.group);
     assert.ok(v1Gpu.geoAllocated > 0 && v1Gpu.matAllocated > 0);
@@ -439,7 +439,7 @@ test('URL deep-link, catalog index DUAL_VARIANT flag, status pills, live swap di
     assert.equal(v1Gpu.matDisposed, v1Gpu.matAllocated, 'Switching V1 -> V2 must dispose all V1 materials');
     assert.equal(byId.get('btn-style-v1').classList.contains('active'), false);
     assert.equal(byId.get('btn-style-v2').classList.contains('active'), true);
-    assert.ok(byId.get('style-variant-pill').textContent.startsWith('版本 2 变体 B'));
+    assert.ok(byId.get('style-variant-pill').textContent.startsWith('风格变体'));
     const v2Verts = viewer.activeConverted.stats.totalVertices;
     assert.notEqual(v1Verts, v2Verts, `V1 (${v1Verts}v) and V2 (${v2Verts}v) live viewer meshes must differ`);
 
@@ -460,8 +460,8 @@ test('URL deep-link, catalog index DUAL_VARIANT flag, status pills, live swap di
   assert.ok(html.includes('id="style-variant-pill"'));
   assert.ok(html.includes('id="btn-filter-dual-variant"'));
   assert.ok(html.includes('id="dual-variant-count"'));
-  assert.ok(html.includes('版本 1 (主风格)'));
-  assert.ok(html.includes('版本 2 (变体 B)'));
+  assert.ok(html.includes('>主风格<'));
+  assert.ok(html.includes('>风格变体<'));
 
   const body = html.slice(html.indexOf('<body'), html.indexOf('</body>'));
   const visibleText = body.replace(/<[^>]+>/g, ' ');

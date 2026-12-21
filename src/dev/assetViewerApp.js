@@ -56,6 +56,33 @@ import {
   normalizeSourceMode,
   mapNeutralAnnotationTarget,
 } from './showcase/NeutralAssetSource.js';
+import {
+  BOTTOM_LIGHT_PRESET_OPTIONS,
+  SHOWCASE_TOP_CATEGORIES,
+  SHOWCASE_TOP_CATEGORY_IDS,
+  classifyTopCategory,
+  getCleanAssetTag,
+  matchesTopCategory,
+  normalizeTopCategoryId,
+  resolveGlassToneForPreset,
+} from './showcase/ShowcaseTaxonomy.js';
+import {
+  ExpressionSpecController,
+  resolveAssetExpressionSpec,
+} from './showcase/ExpressionSpecController.js';
+
+export {
+  BOTTOM_LIGHT_PRESET_OPTIONS,
+  ExpressionSpecController,
+  SHOWCASE_TOP_CATEGORIES,
+  SHOWCASE_TOP_CATEGORY_IDS,
+  classifyTopCategory,
+  getCleanAssetTag,
+  matchesTopCategory,
+  normalizeTopCategoryId,
+  resolveAssetExpressionSpec,
+  resolveGlassToneForPreset,
+};
 
 export const DOMAIN_LABELS_ZH = Object.freeze({
   all: '全部',
@@ -536,6 +563,9 @@ export function parseViewerUrlParams(search = '') {
         ? 'v2'
         : null;
 
+  const rawCategory = String(qs.get('category') || '').trim().toLowerCase();
+  const category = rawCategory && SHOWCASE_TOP_CATEGORY_IDS.includes(rawCategory) ? rawCategory : null;
+
   return {
     preset,
     auditIndex,
@@ -549,6 +579,7 @@ export function parseViewerUrlParams(search = '') {
     scene,
     light,
     craft,
+    category,
     capability,
     showReplaced,
     showNonStandard,
@@ -584,8 +615,8 @@ export function describeStyleVariantStatus(entry, styleVariant = 'v1') {
         activeVariant: 'v1',
         fullStandard,
         pillTone: fullStandard ? 'standard' : 'pending',
-        pillText: fullStandard ? '版本 1 原精雕 | 全标准' : '版本 1 原精雕 | 交互接口待补全',
-        detailLabel: '版本 1 (主风格)',
+        pillText: fullStandard ? '主风格精雕 | 全标准' : '主风格精雕 | 交互接口待补全',
+        detailLabel: '主风格',
       });
     }
     const v2 = sv.v2;
@@ -604,8 +635,8 @@ export function describeStyleVariantStatus(entry, styleVariant = 'v1') {
       activeVariant: 'v2',
       fullStandard: true,
       pillTone: 'variant-b',
-      pillText: parts.length ? `版本 2 变体 B | ${parts.join('、')}` : '版本 2 变体 B',
-      detailLabel: '版本 2 (变体 B)',
+      pillText: parts.length ? `风格变体 | ${parts.join('、')}` : '风格变体',
+      detailLabel: '风格变体',
     });
   }
 
@@ -624,8 +655,8 @@ export function describeStyleVariantStatus(entry, styleVariant = 'v1') {
     activeVariant: 'v1',
     fullStandard,
     pillTone: fullStandard ? 'standard' : 'pending',
-    pillText: fullStandard ? '版本 1 原精雕 | 全标准' : '版本 1 原精雕 | 交互接口待补全',
-    detailLabel: '版本 1 (主风格)',
+    pillText: fullStandard ? '主风格精雕 | 全标准' : '主风格精雕 | 交互接口待补全',
+    detailLabel: '主风格',
   });
 }
 
@@ -941,6 +972,7 @@ export function filterCatalogItems(allEntries, options = {}) {
     capabilityFilter = 'all',
     showHiddenReplacements = false,
     showNonStandard = false,
+    topCategory = 'all',
     domain = 'all',
     packId = 'all',
     searchQuery = '',
@@ -972,9 +1004,11 @@ export function filterCatalogItems(allEntries, options = {}) {
   const hasCapability = capabilityFilter !== 'all' && Boolean(capabilityFilter);
   const includeHidden = Boolean(showHiddenReplacements || capabilityFilter === 'replacement_stub');
   const includeNonStandard = Boolean(showNonStandard);
+  const normalizedTopCategory = normalizeTopCategoryId(topCategory);
+  const hasTopCategory = !audit12Mode && normalizedTopCategory !== 'all';
   const hasDomain = !audit12Mode && domain !== 'all';
   const hasPack = !audit12Mode && packId !== 'all';
-  if (!hasCraft && !hasCapability && includeHidden && includeNonStandard && !hasDomain && !hasPack && !query) {
+  if (!hasCraft && !hasCapability && includeHidden && includeNonStandard && !hasTopCategory && !hasDomain && !hasPack && !query) {
     return baseList.slice();
   }
 
@@ -985,6 +1019,7 @@ export function filterCatalogItems(allEntries, options = {}) {
     if (!includeNonStandard && isNonStandardAsset(item)) continue;
     if (hasCraft && (item.craftTier || 'v1_legacy') !== craftFilter) continue;
     if (hasCapability && !matchesCapabilityFilter(item, capabilityFilter)) continue;
+    if (hasTopCategory && !matchesTopCategory(item, normalizedTopCategory)) continue;
     if (hasDomain && item.domain !== domain) continue;
     if (hasPack && item.packId !== packId) continue;
     if (query) {
@@ -1408,12 +1443,14 @@ export class AssetMuseumViewer {
     this._anatomicalStabilizer = null;
     this._curatedClipOverrides = null;
     this._livingEyeController = null;
+    this._expressionSpecController = null;
     this._activeClipIsExtended = false;
     this._eyeLightingButton = null;
     this._eyeMoodButton = null;
 
     this.allEntries = [];
     this.filteredEntries = [];
+    this.selectedTopCategory = 'all';
     this.selectedDomain = 'all';
     this.selectedPackId = 'all';
     this.selectedCraftFilter = 'all';
@@ -1495,6 +1532,10 @@ export class AssetMuseumViewer {
       this.selectedCraftFilter = p.craft;
       this._syncCraftFilterUi();
     }
+    if (p.category) {
+      this.selectedTopCategory = normalizeTopCategoryId(p.category);
+      this._syncTopCategoryUi();
+    }
     if (p.showReplaced !== null) {
       this.showHiddenReplacements = p.showReplaced;
     }
@@ -1572,6 +1613,11 @@ export class AssetMuseumViewer {
     if (app) {
       app.classList.toggle('sidebar-collapsed', this.sidebarCollapsed);
     }
+    const toggleBtn = document.getElementById('btn-sidebar-open');
+    if (toggleBtn) {
+      toggleBtn.setAttribute('aria-expanded', String(!this.sidebarCollapsed));
+      toggleBtn.classList.toggle('active', !this.sidebarCollapsed);
+    }
     this._handleResize();
     if (!this.sidebarCollapsed) {
       this._virtualList?.refreshLayout();
@@ -1579,6 +1625,13 @@ export class AssetMuseumViewer {
         this._virtualList?.scrollToIndex(this.currentIndex, { block: 'nearest' });
       }
     }
+  }
+
+  _syncGlassToneForPreset(presetId) {
+    if (typeof document === 'undefined') return;
+    const tone = resolveGlassToneForPreset(presetId);
+    document.documentElement?.setAttribute?.('data-glass-tone', tone);
+    document.body?.setAttribute?.('data-glass-tone', tone);
   }
 
   setLightPreset(presetIdOrIdx) {
@@ -1633,8 +1686,14 @@ export class AssetMuseumViewer {
     this._maybeLoadBackdropDiorama();
     this.requestRender?.({ shadow: true });
 
+    this._syncGlassToneForPreset(p.id);
     document.querySelectorAll('#light-preset-group [data-light-preset]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.lightPreset === p.id);
+    });
+    document.querySelectorAll('#quick-light-group [data-quick-light]').forEach((btn) => {
+      const active = btn.dataset.quickLight === p.id;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
     });
     this.showcaseExperience?.onViewerContextChanged?.();
   }
@@ -1684,6 +1743,7 @@ export class AssetMuseumViewer {
     this.audit12Mode = true;
     this.selectedCraftFilter = 'all';
     this.selectedCapabilityFilter = 'all';
+    this.selectedTopCategory = 'all';
     this.selectedDomain = 'all';
     this.selectedPackId = 'all';
     this.searchQuery = '';
@@ -1696,6 +1756,7 @@ export class AssetMuseumViewer {
     document.querySelectorAll('#domain-chips .chip').forEach((c) => {
       c.classList.toggle('active', c.dataset.domain === 'all');
     });
+    this._syncTopCategoryUi();
     this._syncCraftFilterUi();
     this._syncAudit12Ui();
     this._applyFilter(false);
@@ -1847,10 +1908,37 @@ export class AssetMuseumViewer {
     this._updateHiddenEntryBanner(this.currentItem);
   }
 
+  setTopCategory(categoryId) {
+    const next = normalizeTopCategoryId(categoryId);
+    this.selectedTopCategory = next;
+    if (this.audit12Mode && next !== 'all') {
+      this.audit12Mode = false;
+      this._syncAudit12Ui();
+    }
+    this._syncTopCategoryUi();
+    this._applyFilter(true);
+    if (this.filteredEntries.length > 0 && (this.currentIndex < 0 || this.currentIndex >= this.filteredEntries.length)) {
+      this._selectFilteredIndex(0);
+    }
+  }
+
+  _syncTopCategoryUi() {
+    if (typeof document === 'undefined') return;
+    document.querySelectorAll('#top-category-bar [data-top-category]').forEach((btn) => {
+      const active = btn.dataset.topCategory === this.selectedTopCategory;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+  }
+
   setShowTechnicalIds(enabled) {
     this.showTechnicalIds = Boolean(enabled);
+    if (typeof document !== 'undefined') {
+      document.getElementById('app')?.classList.toggle('show-tech-ids', this.showTechnicalIds);
+    }
     this._syncAdvancedSettingsUi();
     this._refreshPackSelectOptions();
+    this._virtualList?.refreshLayout();
     this._virtualList?.refreshVisibleRows();
     if (this._lastInspectorArgs) {
       const { item, telemetry, buildError } = this._lastInspectorArgs;
@@ -2152,7 +2240,19 @@ export class AssetMuseumViewer {
       this.setSidebarCollapsed(true);
     });
     document.getElementById('btn-sidebar-open')?.addEventListener('click', () => {
-      this.setSidebarCollapsed(false);
+      this.setSidebarCollapsed(!this.sidebarCollapsed);
+    });
+
+    document.querySelectorAll('#top-category-bar [data-top-category]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.setTopCategory(btn.dataset.topCategory || 'all');
+      });
+    });
+
+    document.querySelectorAll('#quick-light-group [data-quick-light]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.setLightPreset(btn.dataset.quickLight || 'daylight_workshop');
+      });
     });
 
     document.getElementById('btn-audit12')?.addEventListener('click', () => {
@@ -2310,14 +2410,17 @@ export class AssetMuseumViewer {
       });
     }
 
-    document.getElementById('btn-reset')?.addEventListener('click', () => {
+    const resetCamera = () => {
       this.elevation = null;
       this.yaw = this.defaultView.yaw;
       this.pitch = this.defaultView.pitch;
       this.distance = this.defaultView.distance;
       this.target.copy(this.defaultView.target);
       this.requestRender?.();
-    });
+    };
+    document.getElementById('btn-reset')?.addEventListener('click', resetCamera);
+    document.getElementById('btn-dock-reset')?.addEventListener('click', resetCamera);
+    this._syncGlassToneForPreset(STUDIO_LIGHT_PRESETS[this.lightPresetIdx]?.id || 'daylight_workshop');
 
     this.stageActionBar = new StageActionBarController({
       onPauseToggle: (nextPaused) => {
@@ -2526,24 +2629,23 @@ export class AssetMuseumViewer {
     const listEl = document.getElementById('asset-list');
     if (!listEl || this._virtualList) return;
     this._virtualList = new VirtualAssetList(listEl, {
-      isDetailsMode: () => Boolean(this.showcaseExperience?.detailsOpen),
+      isDetailsMode: () => Boolean(this.showTechnicalIds),
       isMobileMode: () => Boolean(this.showcaseExperience?.isMobileViewport?.()),
       formatRow: (item) => {
         const assetId = item.entry.id;
         const auditMeta = this.audit12Mode ? AUDIT_12_BY_ID[assetId] || null : null;
-        const badge = formatPrimaryCapabilityBadge(item);
         const annStore = this.showcaseExperience?.annotationDock?.store || null;
         const annSummary = annStore ? annStore.getTargetStatusSummary('asset', assetId) : null;
         const packLabel = formatPackDisplayName(item.packId, { showTechnical: Boolean(this.showTechnicalIds) });
-        const domainLabel = DOMAIN_LABELS_ZH[item.domain] || item.domain;
+        const domainLabel = getCleanAssetTag(item);
         return {
           assetId,
           name: item.entry.name || assetId,
           auditLabel: auditMeta ? `#${String(auditMeta.index + 1).padStart(2, '0')}` : '',
-          variantBadgeLabel: isDualVariantAsset(item) ? 'V1+V2' : '',
-          variantBadgeTitle: '双变体建筑：默认版本 1 原精雕，可切换版本 2 变体 B',
-          tierClass: badge.cls,
-          tierLabel: badge.label,
+          variantBadgeLabel: isDualVariantAsset(item) ? '双风格' : '',
+          variantBadgeTitle: '双风格建筑：默认主风格精雕，可切换风格变体',
+          tierClass: '',
+          tierLabel: '',
           domainLabel,
           isHiddenReplacement: isHiddenReplacement(item),
           metaSub: auditMeta
@@ -3226,6 +3328,7 @@ export class AssetMuseumViewer {
       capabilityFilter: this.selectedCapabilityFilter,
       showHiddenReplacements: this.showHiddenReplacements,
       showNonStandard: Boolean(this.showNonStandard),
+      topCategory: this.selectedTopCategory,
       domain: this.selectedDomain,
       packId: this.selectedPackId,
       searchQuery: this.searchQuery,
@@ -3362,11 +3465,72 @@ export class AssetMuseumViewer {
     this._eyeMoodButton = null;
   }
 
+  _disposeExpressionSpecController() {
+    const ctrl = this._expressionSpecController;
+    this._expressionSpecController = null;
+    ctrl?.dispose?.();
+    if (typeof document !== 'undefined') {
+      const exprBar = document.getElementById('expression-spec-bar');
+      const exprChips = document.getElementById('expression-spec-chips');
+      if (exprChips) exprChips.replaceChildren();
+      if (exprBar) exprBar.hidden = true;
+    }
+  }
+
+  _configureExpressionSpecSwitcher(handle) {
+    this._disposeExpressionSpecController();
+    const rawEntry = this.currentItem?.entry || null;
+    const activeEntry = resolveStyleVariantEntry(rawEntry, this.activeStyleVariant);
+    const ctrl = new ExpressionSpecController({
+      entry: activeEntry,
+      handle,
+      converted: this.activeConverted,
+    });
+    if (!ctrl.isSupported()) return null;
+    this._expressionSpecController = ctrl;
+
+    if (typeof document === 'undefined') return ctrl;
+    const exprBar = document.getElementById('expression-spec-bar');
+    const exprChips = document.getElementById('expression-spec-chips');
+    if (!exprBar || !exprChips) return ctrl;
+
+    const choices = ctrl.getChoices();
+    const activeKey = ctrl.getActiveExpression();
+    const buttons = [];
+    exprChips.replaceChildren();
+    for (let i = 0; i < choices.length; i += 1) {
+      const ch = choices[i];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'lg-expr-chip';
+      btn.dataset.expressionKey = ch.key;
+      btn.textContent = ch.label;
+      const isCurrent = ch.key === activeKey;
+      btn.classList.toggle('is-active', isCurrent);
+      btn.setAttribute('aria-pressed', String(isCurrent));
+      btn.addEventListener('click', () => {
+        const res = ctrl.setExpression(ch.key);
+        if (!res.ok) return;
+        for (let j = 0; j < buttons.length; j += 1) {
+          const on = buttons[j].dataset.expressionKey === ch.key;
+          buttons[j].classList.toggle('is-active', on);
+          buttons[j].setAttribute('aria-pressed', String(on));
+        }
+        this.requestRender?.({ shadow: true });
+      });
+      exprChips.appendChild(btn);
+      buttons.push(btn);
+    }
+    exprBar.hidden = buttons.length === 0;
+    return ctrl;
+  }
+
   _clearActiveVisual(forceDispose = false) {
     this._stageStatus?.remove?.();
     this._stageStatus = null;
     this._disposePostureGauge();
     this._disposeTurn24CreatureExtensions();
+    this._disposeExpressionSpecController();
     this.postureGaugeMode = false;
     this.activeMotionPlan = null;
     this._motionPreviewHandle = null;
@@ -4174,6 +4338,7 @@ export class AssetMuseumViewer {
     this._stageStatus = null;
     this._disposePostureGauge();
     this._disposeTurn24CreatureExtensions();
+    this._configureExpressionSpecSwitcher(handle);
     if (this._motionPreviewHandle && this._motionPreviewHandle !== handle) {
       this.postureGaugeMode = false;
     }
@@ -4620,6 +4785,22 @@ export class AssetMuseumViewer {
               else eyeMoodBtn.onclick?.();
             },
           });
+
+          const eyeBlinkBtn = addToggleButton('眨眼', () => {
+            this._livingEyeController?.triggerBlink?.(0.24);
+            this.requestRender?.();
+          });
+          eyeBlinkBtn.removeAttribute('aria-pressed');
+          eyeBlinkBtn.title = '触发一次自然眨眼';
+          extraToggles.push({
+            id: 't24_eye_blink',
+            label: '眨眼',
+            command: true,
+            onToggle: () => {
+              if (typeof eyeBlinkBtn.click === 'function') eyeBlinkBtn.click();
+              else eyeBlinkBtn.onclick?.();
+            },
+          });
         }
 
         if (plan.gaugeOnly.length > 0 && !this.previewSurface) {
@@ -4776,6 +4957,7 @@ export class AssetMuseumViewer {
         this._anatomicalStabilizer?.stabilize(effectiveClipKey, dt, this.clipTime);
       }
       this._creatureCrossfader?.applyBlend(dt);
+      this._expressionSpecController?.applyOverlay?.();
       this._livingEyeController?.update(dt, {
         primitive: effectiveClipKey,
         lightPresetId: STUDIO_LIGHT_PRESETS[this.lightPresetIdx ?? 0]?.id,

@@ -45,6 +45,24 @@ export {
   createShowcaseRegistry,
 } from './ShowcaseManifest.js';
 
+export {
+  BOTTOM_LIGHT_PRESET_OPTIONS,
+  SHOWCASE_TOP_CATEGORIES,
+  SHOWCASE_TOP_CATEGORY_IDS,
+  TOP_CATEGORY_BY_ID,
+  classifyTopCategory,
+  getCleanAssetTag,
+  matchesTopCategory,
+  normalizeTopCategoryId,
+  resolveGlassToneForPreset,
+} from './ShowcaseTaxonomy.js';
+
+export {
+  ExpressionSpecController,
+  formatExpressionLabelZh,
+  resolveAssetExpressionSpec,
+} from './ExpressionSpecController.js';
+
 import {
   SHOWCASE_DEBUG_GLOBALS,
   resolveShowcaseGate,
