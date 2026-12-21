@@ -1,0 +1,1125 @@
+class_name SeedPerfTelemetryV2
+extends Node
+
+## V04-PERF-REGRESSION (Astra V03-X + V03-Z):
+## 4-Tier 1080p60 Performance Profiler (`Low / Medium / High / Ultra`) & Visual Budget Governor.
+##
+## Hardware Baseline:
+## - NVIDIA RTX 3060 / RTX 3070 @ 1920x1080, targeting High >= 60 FPS (p95 <= 16.67 ms).
+##
+## Strict Invariants:
+## - Scales ONLY visual/rendering budgets (shadow resolution & cascades, horizon ring density,
+##   foliage draw distance, water reflection detail, volumetric fog samples, prop visibility
+##   range, HLOD thresholds, particle ratios).
+## - NEVER modifies Rust `SeedRuntimeNode` physics, simulation tick rate (sim_hz = 60),
+##   hydro-mill mechanical power ledger, fluid mass conservation, collision shapes, or
+##   authored LOD0 rules.
+## - Zero per-frame heap allocation in `_process()` (pre-allocated rolling frame-time ring buffer).
+## - Zero orphan node leaks on detach / teardown.
+
+signal quality_tier_changed(tier: String, visual_budget: Dictionary)
+signal telemetry_sampled(snapshot: Dictionary)
+
+const TELEMETRY_SCHEMA: String = "seed_perf_telemetry_v2"
+const HARDWARE_BASELINE: String = "nvidia_rtx_3060_3070_1080p60"
+const TARGET_RESOLUTION: String = "1920x1080"
+const TARGET_FPS: float = 60.0
+const TARGET_FRAME_MS: float = 16.67
+const RING_BUFFER_CAPACITY: int = 180
+
+const QUALITY_TIERS: Array[String] = ["Low", "Medium", "High", "Ultra"]
+
+const SIM_INVARIANTS: Dictionary = {
+	"sim_hz": 60,
+	"rust_physics_invariant": true,
+	"world_rules_locked": true,
+	"collision_geometry_locked": true,
+	"fluid_mass_conserved": true,
+	"power_ledger_invariant": true,
+	"authored_lod0_preserved": true,
+}
+
+## Strictly monotonic visual budgets across Low -> Medium -> High -> Ultra.
+## High is calibrated for NVIDIA RTX 3060/3070 1080p >= 60 FPS (p95 <= 16.67 ms).
+const TIER_PROFILES: Dictionary = {
+	"Low": {
+		"tier_index": 0,
+		"shadow_atlas_size": 1024,
+		"directional_shadow_size": 1024,
+		"directional_shadow_max_distance_m": 90.0,
+		"directional_shadow_splits": 1,
+		"shadow_soft_quality": 0,
+		"shadow_small_prop_cutoff_m": 18.0,
+		"horizon_ring_density": 0.40,
+		"horizon_max_distance_m": 1600.0,
+		"camera_far_m": 650.0,
+		"hlod_distances_m": [40.0, 110.0, 280.0],
+		"monumental_horizon_m": 950.0,
+		"terrain_stream_radius_chunks": 4,
+		"foliage_draw_distance_m": 65.0,
+		"foliage_density_scale": 0.45,
+		"water_reflection_detail": 0,
+		"water_ssr_enabled": false,
+		"water_caustic_strength_scale": 0.35,
+		"water_refraction_strength_scale": 0.0,
+		"volumetric_fog_enabled": false,
+		"volumetric_fog_samples": 0,
+		"volumetric_fog_length_m": 0.0,
+		"volumetric_fog_detail_spread": 1.0,
+		"ssao_enabled": false,
+		"ssil_enabled": false,
+		"sdfgi_enabled": false,
+		"glow_enabled": false,
+		"msaa_3d": 0,
+		"particle_budget_scale": 0.35,
+		"prop_visibility_range_m": 110.0,
+		"prop_visibility_margin_m": 12.0,
+		"prop_scale_mult": 0.58,
+		"max_draw_calls_budget": 550,
+		"max_active_triangles_budget": 700000,
+		"p95_budget_ms": 14.5,
+	},
+	"Medium": {
+		"tier_index": 1,
+		"shadow_atlas_size": 2048,
+		"directional_shadow_size": 2048,
+		"directional_shadow_max_distance_m": 175.0,
+		"directional_shadow_splits": 2,
+		"shadow_soft_quality": 1,
+		"shadow_small_prop_cutoff_m": 28.0,
+		"horizon_ring_density": 0.68,
+		"horizon_max_distance_m": 2600.0,
+		"camera_far_m": 1350.0,
+		"hlod_distances_m": [56.0, 160.0, 420.0],
+		"monumental_horizon_m": 1300.0,
+		"terrain_stream_radius_chunks": 6,
+		"foliage_draw_distance_m": 115.0,
+		"foliage_density_scale": 0.72,
+		"water_reflection_detail": 1,
+		"water_ssr_enabled": false,
+		"water_caustic_strength_scale": 0.70,
+		"water_refraction_strength_scale": 0.65,
+		"volumetric_fog_enabled": true,
+		"volumetric_fog_samples": 64,
+		"volumetric_fog_length_m": 96.0,
+		"volumetric_fog_detail_spread": 1.5,
+		"ssao_enabled": true,
+		"ssil_enabled": false,
+		"sdfgi_enabled": false,
+		"glow_enabled": true,
+		"msaa_3d": 1,
+		"particle_budget_scale": 0.65,
+		"prop_visibility_range_m": 175.0,
+		"prop_visibility_margin_m": 18.0,
+		"prop_scale_mult": 0.80,
+		"max_draw_calls_budget": 950,
+		"max_active_triangles_budget": 1050000,
+		"p95_budget_ms": 16.0,
+	},
+	"High": {
+		"tier_index": 2,
+		"shadow_atlas_size": 2048,
+		"directional_shadow_size": 4096,
+		"directional_shadow_max_distance_m": 300.0,
+		"directional_shadow_splits": 4,
+		"shadow_soft_quality": 2,
+		"shadow_small_prop_cutoff_m": 42.0,
+		"horizon_ring_density": 1.00,
+		"horizon_max_distance_m": 3800.0,
+		"camera_far_m": 2400.0,
+		"hlod_distances_m": [72.0, 220.0, 650.0],
+		"monumental_horizon_m": 1650.0,
+		"terrain_stream_radius_chunks": 8,
+		"foliage_draw_distance_m": 180.0,
+		"foliage_density_scale": 1.00,
+		"water_reflection_detail": 2,
+		"water_ssr_enabled": false,
+		"water_caustic_strength_scale": 1.00,
+		"water_refraction_strength_scale": 1.00,
+		"volumetric_fog_enabled": true,
+		"volumetric_fog_samples": 128,
+		"volumetric_fog_length_m": 144.0,
+		"volumetric_fog_detail_spread": 2.0,
+		"ssao_enabled": true,
+		"ssil_enabled": true,
+		"sdfgi_enabled": false,
+		"glow_enabled": true,
+		"msaa_3d": 1,
+		"particle_budget_scale": 1.00,
+		"prop_visibility_range_m": 250.0,
+		"prop_visibility_margin_m": 24.0,
+		"prop_scale_mult": 1.00,
+		"max_draw_calls_budget": 1500,
+		"max_active_triangles_budget": 1500000,
+		"p95_budget_ms": 16.67,
+	},
+	"Ultra": {
+		"tier_index": 3,
+		"shadow_atlas_size": 4096,
+		"directional_shadow_size": 4096,
+		"directional_shadow_max_distance_m": 480.0,
+		"directional_shadow_splits": 4,
+		"shadow_soft_quality": 3,
+		"shadow_small_prop_cutoff_m": 64.0,
+		"horizon_ring_density": 1.35,
+		"horizon_max_distance_m": 4500.0,
+		"camera_far_m": 4500.0,
+		"hlod_distances_m": [110.0, 320.0, 1100.0],
+		"monumental_horizon_m": 2200.0,
+		"terrain_stream_radius_chunks": 10,
+		"foliage_draw_distance_m": 280.0,
+		"foliage_density_scale": 1.25,
+		"water_reflection_detail": 3,
+		"water_ssr_enabled": true,
+		"water_caustic_strength_scale": 1.20,
+		"water_refraction_strength_scale": 1.15,
+		"volumetric_fog_enabled": true,
+		"volumetric_fog_samples": 192,
+		"volumetric_fog_length_m": 220.0,
+		"volumetric_fog_detail_spread": 2.6,
+		"ssao_enabled": true,
+		"ssil_enabled": true,
+		"sdfgi_enabled": true,
+		"glow_enabled": true,
+		"msaa_3d": 2,
+		"particle_budget_scale": 1.25,
+		"prop_visibility_range_m": 360.0,
+		"prop_visibility_margin_m": 32.0,
+		"prop_scale_mult": 1.35,
+		"max_draw_calls_budget": 2600,
+		"max_active_triangles_budget": 2600000,
+		"p95_budget_ms": 22.0,
+	},
+}
+
+@export var auto_sample_enabled: bool = true
+@export var enable_f2_hotkey: bool = true
+@export var hud_push_interval_sec: float = 0.25
+
+var _attached: bool = false
+var _is_headless: bool = false
+var _active_tier: String = "High"
+var _orphan_baseline: int = 0
+var _tier_switch_count: int = 0
+
+# Borrowed scene/subsystem references (never owned or freed by SeedPerfTelemetryV2)
+var _world_root: Node = null
+var _world_stream: Node = null
+var _terrain_streamer: Node = null
+var _atmosphere_weather: Node = null
+var _hud: Node = null
+var _sun_light: DirectionalLight3D = null
+var _world_env: WorldEnvironment = null
+var _camera: Camera3D = null
+var _water_materials: Array[ShaderMaterial] = []
+
+# Pre-allocated rolling ring buffer for zero-GC per-frame timing capture
+var _frame_ring_ms: PackedFloat64Array = PackedFloat64Array()
+var _ring_write_idx: int = 0
+var _ring_sample_count: int = 0
+var _hud_push_accum_s: float = 0.0
+var _last_snapshot: Dictionary = {}
+var _last_apply_report: Dictionary = {}
+var _mesh_tri_cache: Dictionary = {}
+
+
+func _init() -> void:
+	_frame_ring_ms.resize(RING_BUFFER_CAPACITY)
+	_frame_ring_ms.fill(0.0)
+
+
+func _ready() -> void:
+	_is_headless = OS.has_feature("headless") or DisplayServer.get_name() == "headless"
+
+
+func _process(delta: float) -> void:
+	if not _attached or not auto_sample_enabled:
+		return
+	record_frame_sample(delta)
+	_hud_push_accum_s += maxf(delta, 0.0)
+	if _hud != null and is_instance_valid(_hud) and _hud_push_accum_s >= maxf(hud_push_interval_sec, 0.05):
+		_hud_push_accum_s = 0.0
+		_push_lightweight_hud_fps()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _attached or not enable_f2_hotkey:
+		return
+	if event is InputEventKey:
+		var kev: InputEventKey = event as InputEventKey
+		if kev.pressed and not kev.echo and kev.physical_keycode == KEY_F2:
+			if handle_hotkey(KEY_F2):
+				var vp: Viewport = get_viewport()
+				if vp != null:
+					vp.set_input_as_handled()
+
+
+func _exit_tree() -> void:
+	detach_and_cleanup()
+
+
+## Cleanly attach telemetry & 4-tier visual budget controller to live world subsystems.
+func attach_to_world(
+	world_root: Node,
+	world_stream: Node = null,
+	terrain_streamer: Node = null,
+	atmosphere_weather: Node = null,
+	hud: Node = null,
+	initial_tier: String = "High"
+) -> Dictionary:
+	_is_headless = OS.has_feature("headless") or DisplayServer.get_name() == "headless"
+	_orphan_baseline = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+
+	_world_root = world_root
+	_world_stream = world_stream
+	_terrain_streamer = terrain_streamer
+	_atmosphere_weather = atmosphere_weather
+	_hud = hud
+	_water_materials.clear()
+
+	if _world_root != null and is_instance_valid(_world_root) and get_parent() != _world_root:
+		if get_parent() != null:
+			get_parent().remove_child(self)
+		_world_root.add_child(self)
+
+	_discover_visual_targets()
+	reset_frame_samples()
+	_attached = true
+
+	var apply_res: Dictionary = apply_quality_tier(initial_tier, false)
+	return {
+		"ok": true,
+		"attached": true,
+		"quality_tier": _active_tier,
+		"hardware_baseline": HARDWARE_BASELINE,
+		"target_resolution": TARGET_RESOLUTION,
+		"target_fps": TARGET_FPS,
+		"has_world_stream": _world_stream != null and is_instance_valid(_world_stream),
+		"has_terrain_streamer": _terrain_streamer != null and is_instance_valid(_terrain_streamer),
+		"has_atmosphere_weather": _atmosphere_weather != null and is_instance_valid(_atmosphere_weather),
+		"has_hud": _hud != null and is_instance_valid(_hud),
+		"has_sun_light": _sun_light != null and is_instance_valid(_sun_light),
+		"has_world_env": _world_env != null and is_instance_valid(_world_env),
+		"has_camera": _camera != null and is_instance_valid(_camera),
+		"registered_water_materials": _water_materials.size(),
+		"visual_budget": get_tier_profile(_active_tier),
+		"sim_invariants": SIM_INVARIANTS.duplicate(true),
+		"apply_report": apply_res,
+	}
+
+
+func detach_and_cleanup() -> Dictionary:
+	_attached = false
+	_world_root = null
+	_world_stream = null
+	_terrain_streamer = null
+	_atmosphere_weather = null
+	_hud = null
+	_sun_light = null
+	_world_env = null
+	_camera = null
+	_water_materials.clear()
+	_last_snapshot.clear()
+	_last_apply_report.clear()
+	_mesh_tri_cache.clear()
+	reset_frame_samples()
+	return {
+		"ok": true,
+		"detached": true,
+		"orphan_nodes": int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),
+	}
+
+
+func register_water_material(mat: ShaderMaterial) -> void:
+	if mat == null:
+		return
+	if not _water_materials.has(mat):
+		_water_materials.append(mat)
+		_apply_water_material_tier(mat, get_tier_profile(_active_tier))
+
+
+func bind_camera(cam: Camera3D) -> void:
+	_camera = cam
+	if _camera != null and is_instance_valid(_camera):
+		var profile: Dictionary = get_tier_profile(_active_tier)
+		_camera.far = float(profile["camera_far_m"])
+
+
+func reset_frame_samples() -> void:
+	_frame_ring_ms.fill(0.0)
+	_ring_write_idx = 0
+	_ring_sample_count = 0
+	_hud_push_accum_s = 0.0
+
+
+## Zero-allocation ring buffer sample insertion (safe for hot `_process` path).
+func record_frame_sample(delta_s: float) -> void:
+	var dt_ms: float = clampf(delta_s * 1000.0, 0.05, 500.0)
+	_frame_ring_ms[_ring_write_idx] = dt_ms
+	_ring_write_idx = (_ring_write_idx + 1) % RING_BUFFER_CAPACITY
+	if _ring_sample_count < RING_BUFFER_CAPACITY:
+		_ring_sample_count += 1
+
+
+func handle_hotkey(keycode: int) -> bool:
+	if keycode == KEY_F2:
+		cycle_quality_tier()
+		return true
+	return false
+
+
+func cycle_quality_tier() -> Dictionary:
+	var idx: int = QUALITY_TIERS.find(_active_tier)
+	if idx < 0:
+		idx = 2
+	var next_tier: String = QUALITY_TIERS[(idx + 1) % QUALITY_TIERS.size()]
+	return apply_quality_tier(next_tier, true)
+
+
+func get_quality_tier() -> String:
+	return _active_tier
+
+
+func get_tier_switch_count() -> int:
+	return _tier_switch_count
+
+
+static func normalize_quality_tier(tier: String) -> String:
+	var clean: String = tier.strip_edges().to_lower()
+	match clean:
+		"low":
+			return "Low"
+		"med", "medium":
+			return "Medium"
+		"high":
+			return "High"
+		"ultra":
+			return "Ultra"
+		_:
+			return "High"
+
+
+static func get_tier_profile(tier: String) -> Dictionary:
+	var norm: String = normalize_quality_tier(tier)
+	return (TIER_PROFILES[norm] as Dictionary).duplicate(true)
+
+
+static func get_all_tier_profiles() -> Dictionary:
+	var out: Dictionary = {}
+	for t: String in QUALITY_TIERS:
+		out[t] = get_tier_profile(t)
+	return out
+
+
+## Verifies that every visual quality budget scales monotonically from Low -> Medium -> High -> Ultra.
+static func verify_tier_budget_monotonicity() -> Dictionary:
+	var strict_increasing_keys: Array[String] = [
+		"directional_shadow_max_distance_m",
+		"shadow_small_prop_cutoff_m",
+		"horizon_ring_density",
+		"horizon_max_distance_m",
+		"camera_far_m",
+		"monumental_horizon_m",
+		"terrain_stream_radius_chunks",
+		"foliage_draw_distance_m",
+		"foliage_density_scale",
+		"water_reflection_detail",
+		"water_caustic_strength_scale",
+		"volumetric_fog_samples",
+		"volumetric_fog_length_m",
+		"volumetric_fog_detail_spread",
+		"particle_budget_scale",
+		"prop_visibility_range_m",
+		"prop_visibility_margin_m",
+		"prop_scale_mult",
+		"max_draw_calls_budget",
+		"max_active_triangles_budget",
+	]
+	var non_decreasing_keys: Array[String] = [
+		"shadow_atlas_size",
+		"directional_shadow_size",
+		"directional_shadow_splits",
+		"shadow_soft_quality",
+		"water_refraction_strength_scale",
+		"msaa_3d",
+	]
+
+	var violations: Array[String] = []
+	for key: String in strict_increasing_keys:
+		for i: int in range(QUALITY_TIERS.size() - 1):
+			var ta: String = QUALITY_TIERS[i]
+			var tb: String = QUALITY_TIERS[i + 1]
+			var va: float = float((TIER_PROFILES[ta] as Dictionary)[key])
+			var vb: float = float((TIER_PROFILES[tb] as Dictionary)[key])
+			if not (vb > va):
+				violations.append("%s not strictly increasing: %s(%.3f) -> %s(%.3f)" % [key, ta, va, tb, vb])
+
+	for key: String in non_decreasing_keys:
+		var v_low: float = float((TIER_PROFILES["Low"] as Dictionary)[key])
+		var v_ultra: float = float((TIER_PROFILES["Ultra"] as Dictionary)[key])
+		if not (v_ultra > v_low):
+			violations.append("%s Ultra(%.3f) must exceed Low(%.3f)" % [key, v_ultra, v_low])
+		for i: int in range(QUALITY_TIERS.size() - 1):
+			var ta: String = QUALITY_TIERS[i]
+			var tb: String = QUALITY_TIERS[i + 1]
+			var va: float = float((TIER_PROFILES[ta] as Dictionary)[key])
+			var vb: float = float((TIER_PROFILES[tb] as Dictionary)[key])
+			if vb < va:
+				violations.append("%s decreased: %s(%.3f) -> %s(%.3f)" % [key, ta, va, tb, vb])
+
+	# Verify HLOD distance triplets strictly increase at every ring index
+	for ring_i: int in range(3):
+		for i: int in range(QUALITY_TIERS.size() - 1):
+			var ta: String = QUALITY_TIERS[i]
+			var tb: String = QUALITY_TIERS[i + 1]
+			var da: float = float(((TIER_PROFILES[ta] as Dictionary)["hlod_distances_m"] as Array)[ring_i])
+			var db: float = float(((TIER_PROFILES[tb] as Dictionary)["hlod_distances_m"] as Array)[ring_i])
+			if not (db > da):
+				violations.append("hlod_distances_m[%d] not strictly increasing: %s(%.1f) -> %s(%.1f)" % [ring_i, ta, da, tb, db])
+
+	return {
+		"ok": violations.is_empty(),
+		"violations": violations,
+		"checked_strict_keys": strict_increasing_keys.size() + 3,
+		"checked_non_decreasing_keys": non_decreasing_keys.size(),
+	}
+
+
+## Applies strictly visual budgets for `tier` across all attached subsystems while
+## guaranteeing Rust physics & deterministic gameplay remain 100% untouched.
+func apply_quality_tier(tier: String, notify_hud: bool = true) -> Dictionary:
+	var norm: String = normalize_quality_tier(tier)
+	var changed: bool = (norm != _active_tier)
+	_active_tier = norm
+	if changed:
+		_tier_switch_count += 1
+
+	var profile: Dictionary = get_tier_profile(norm)
+	var applied_targets: Dictionary = {
+		"sun_light": false,
+		"world_env": false,
+		"camera": false,
+		"world_stream": false,
+		"terrain_streamer": false,
+		"horizon": false,
+		"atmosphere_weather": false,
+		"water_materials_updated": 0,
+		"foliage_nodes_updated": 0,
+		"prop_nodes_updated": 0,
+		"particle_nodes_updated": 0,
+		"hud_updated": false,
+	}
+
+	# 1. Shadow resolution, cascade split mode & soft shadow filter quality
+	if _sun_light != null and is_instance_valid(_sun_light):
+		_sun_light.directional_shadow_max_distance = float(profile["directional_shadow_max_distance_m"])
+		var splits: int = int(profile["directional_shadow_splits"])
+		if splits <= 1:
+			_sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		elif splits == 2:
+			_sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		else:
+			_sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		applied_targets["sun_light"] = true
+
+	if not _is_headless:
+		var soft_q: int = int(profile["shadow_soft_quality"])
+		RenderingServer.directional_soft_shadow_filter_set_quality(soft_q)
+		RenderingServer.positional_soft_shadow_filter_set_quality(soft_q)
+		RenderingServer.directional_shadow_atlas_set_size(int(profile["directional_shadow_size"]), true)
+		var vp: Viewport = get_viewport()
+		if vp != null:
+			vp.positional_shadow_atlas_size = int(profile["shadow_atlas_size"])
+			var msaa_idx: int = int(profile["msaa_3d"])
+			vp.msaa_3d = Viewport.MSAA_4X if msaa_idx >= 2 else (Viewport.MSAA_2X if msaa_idx == 1 else Viewport.MSAA_DISABLED)
+
+	# 2. Volumetric fog samples / length, SSAO/SSIL/SDFGI, glow, water SSR
+	if _world_env != null and is_instance_valid(_world_env) and _world_env.environment != null:
+		var env: Environment = _world_env.environment
+		var vf_enabled: bool = bool(profile["volumetric_fog_enabled"])
+		env.volumetric_fog_enabled = vf_enabled
+		if vf_enabled:
+			env.volumetric_fog_length = float(profile["volumetric_fog_length_m"])
+			env.volumetric_fog_detail_spread = float(profile["volumetric_fog_detail_spread"])
+			env.volumetric_fog_temporal_reprojection_enabled = (norm != "Low")
+		env.ssao_enabled = bool(profile["ssao_enabled"])
+		env.ssil_enabled = bool(profile["ssil_enabled"])
+		env.sdfgi_enabled = bool(profile["sdfgi_enabled"]) and not _is_headless
+		env.glow_enabled = bool(profile["glow_enabled"])
+		env.ssr_enabled = bool(profile["water_ssr_enabled"]) and not _is_headless
+		if env.ssr_enabled:
+			env.ssr_max_steps = 48 if norm == "Ultra" else 24
+		applied_targets["world_env"] = true
+
+	# 3. Camera far clip plane
+	if _camera != null and is_instance_valid(_camera):
+		_camera.far = float(profile["camera_far_m"])
+		applied_targets["camera"] = true
+
+	# 4. WorldStream HLOD thresholds & CityDresser prop visibility range
+	if _world_stream != null and is_instance_valid(_world_stream):
+		var cam_pos: Vector3 = _get_reference_camera_pos()
+		if _world_stream.has_method("update_streaming"):
+			_world_stream.call("update_streaming", cam_pos, norm, 0.0)
+		if _world_stream.has_method("get_hlod"):
+			var hlod_v: Variant = _world_stream.call("get_hlod")
+			if hlod_v is Node and is_instance_valid(hlod_v):
+				var dists: Array = profile["hlod_distances_m"] as Array
+				hlod_v.set("lod0_max_distance", float(dists[0]))
+				hlod_v.set("lod1_max_distance", float(dists[1]))
+				hlod_v.set("lod2_max_distance", float(dists[2]))
+				hlod_v.set("monumental_lod2_max_distance", float(profile["monumental_horizon_m"]))
+				if hlod_v.has_method("update_for_camera"):
+					hlod_v.call("update_for_camera", cam_pos)
+		if _world_stream.has_method("get_city_dresser"):
+			var dresser_v: Variant = _world_stream.call("get_city_dresser")
+			if dresser_v is Node and is_instance_valid(dresser_v):
+				if dresser_v.has_method("apply_quality_tier"):
+					dresser_v.call("apply_quality_tier", norm)
+				applied_targets["prop_nodes_updated"] = _apply_prop_visibility_range(dresser_v as Node, profile)
+		applied_targets["world_stream"] = true
+
+	# 5. TerrainStreamer chunk stream radius, foliage draw distance & 4-Ring Horizon density
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
+		var cam_pos_t: Vector3 = _get_reference_camera_pos()
+		if _terrain_streamer.has_method("update_around"):
+			_terrain_streamer.call("update_around", cam_pos_t, norm)
+		applied_targets["foliage_nodes_updated"] = _apply_foliage_draw_distance(_terrain_streamer, profile)
+		if _terrain_streamer.has_method("get_horizon"):
+			var hor_v: Variant = _terrain_streamer.call("get_horizon")
+			if hor_v is Node and is_instance_valid(hor_v):
+				_apply_horizon_visual_budget(hor_v as Node, profile)
+				applied_targets["horizon"] = true
+		applied_targets["terrain_streamer"] = true
+
+	# 6. Atmosphere / Weather controller volumetric fog & precipitation particle ratio
+	if _atmosphere_weather != null and is_instance_valid(_atmosphere_weather):
+		if _atmosphere_weather.has_method("set_quality_tier"):
+			_atmosphere_weather.call("set_quality_tier", norm.to_lower())
+		else:
+			_atmosphere_weather.set("quality_tier", norm.to_lower())
+		applied_targets["particle_nodes_updated"] = _apply_particle_budget_scale(_atmosphere_weather, profile)
+		# Re-assert Low volumetric_fog_enabled = false if atmosphere controller toggled it
+		if _world_env != null and is_instance_valid(_world_env) and _world_env.environment != null:
+			var env2: Environment = _world_env.environment
+			env2.volumetric_fog_enabled = bool(profile["volumetric_fog_enabled"])
+			if env2.volumetric_fog_enabled:
+				env2.volumetric_fog_length = float(profile["volumetric_fog_length_m"])
+				env2.volumetric_fog_detail_spread = float(profile["volumetric_fog_detail_spread"])
+		applied_targets["atmosphere_weather"] = true
+
+	# 7. Water reflection / caustic / refraction shader detail
+	var water_updated: int = 0
+	for wmat: ShaderMaterial in _water_materials:
+		if wmat != null:
+			_apply_water_material_tier(wmat, profile)
+			water_updated += 1
+	applied_targets["water_materials_updated"] = water_updated
+
+	# 8. Optional HUD readout refresh
+	if _hud != null and is_instance_valid(_hud):
+		_push_lightweight_hud_fps()
+		if notify_hud and _hud.has_method("show_toast"):
+			_hud.call("show_toast", "Quality Tier: %s (1080p60 Visual Budget, Physics Invariant)" % norm, 1.8)
+		applied_targets["hud_updated"] = true
+
+	_last_apply_report = {
+		"ok": true,
+		"quality_tier": norm,
+		"changed": changed,
+		"tier_switch_count": _tier_switch_count,
+		"visual_budget": profile,
+		"sim_invariants": SIM_INVARIANTS.duplicate(true),
+		"applied_targets": applied_targets,
+	}
+	quality_tier_changed.emit(norm, profile)
+	return _last_apply_report.duplicate(true)
+
+
+## Samples structured telemetry across engine monitors + live attached scene subsystems.
+func sample_telemetry(opts: Dictionary = {}) -> Dictionary:
+	var profile: Dictionary = get_tier_profile(_active_tier)
+	var frame_stats: Dictionary = _summarize_frame_ring()
+
+	var p50_ms: float = float(frame_stats["p50_ms"])
+	var p95_ms: float = float(frame_stats["p95_ms"])
+	var p99_ms: float = float(frame_stats["p99_ms"])
+	var max_ms: float = float(frame_stats["max_ms"])
+	var sample_count: int = int(frame_stats["sample_count"])
+
+	var engine_fps: float = float(Engine.get_frames_per_second())
+	var fps_est: float = 0.0
+	if p50_ms > 0.001:
+		fps_est = 1000.0 / p50_ms
+	elif engine_fps > 0.0:
+		fps_est = engine_fps
+	else:
+		fps_est = TARGET_FPS
+
+	var engine_draw_calls: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	var engine_triangles: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	var orphan_nodes: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var orphan_delta: int = orphan_nodes - _orphan_baseline
+	var static_mem_mb: float = float(OS.get_static_memory_usage()) / (1024.0 * 1024.0)
+
+	var scene_counts: Dictionary = _collect_scene_accounting(profile)
+	var est_draw_calls: int = int(scene_counts["estimated_draw_calls"])
+	var est_triangles: int = int(scene_counts["estimated_triangles"])
+	var use_live_gpu: bool = (not _is_headless) and (engine_draw_calls > 0)
+
+	var effective_draw_calls: int = engine_draw_calls if use_live_gpu else est_draw_calls
+	var effective_triangles: int = engine_triangles if use_live_gpu else est_triangles
+
+	var max_draws: int = int(profile["max_draw_calls_budget"])
+	var max_tris: int = int(profile["max_active_triangles_budget"])
+	var p95_budget_ms: float = float(profile["p95_budget_ms"])
+	var enforce_frame_budget: bool = bool(opts.get("enforce_frame_budget", not _is_headless or sample_count > 0))
+
+	var draws_ok: bool = effective_draw_calls <= max_draws
+	var tris_ok: bool = effective_triangles <= max_tris
+	var orphans_ok: bool = orphan_delta <= 0
+	var frame_ok: bool = (not enforce_frame_budget) or (sample_count == 0) or (p95_ms <= p95_budget_ms)
+	var budget_pass: bool = draws_ok and tris_ok and orphans_ok and frame_ok
+
+	var snapshot: Dictionary = {
+		"schema": TELEMETRY_SCHEMA,
+		"hardware_baseline": HARDWARE_BASELINE,
+		"target_resolution": TARGET_RESOLUTION,
+		"target_fps": TARGET_FPS,
+		"target_frame_ms": TARGET_FRAME_MS,
+		"provenance": "live_gpu_monitors" if use_live_gpu else "headless_scene_accounting",
+		"is_headless": _is_headless,
+		"quality_tier": _active_tier,
+		"tier_switch_count": _tier_switch_count,
+		"fps_est": snappedf(fps_est, 0.01),
+		"frame_ms_p50": snappedf(p50_ms, 0.001),
+		"frame_ms_p95": snappedf(p95_ms, 0.001),
+		"frame_ms_p99": snappedf(p99_ms, 0.001),
+		"frame_ms_max": snappedf(max_ms, 0.001),
+		"frame_sample_count": sample_count,
+		"draw_calls": effective_draw_calls,
+		"active_triangles": effective_triangles,
+		"engine_render_draw_calls": engine_draw_calls,
+		"engine_render_triangles": engine_triangles,
+		"scene_estimated_draw_calls": est_draw_calls,
+		"scene_estimated_triangles": est_triangles,
+		"active_chunks": int(scene_counts["active_chunks"]),
+		"hydrated_glbs": int(scene_counts["hydrated_glbs"]),
+		"multimesh_instances": int(scene_counts["multimesh_instances"]),
+		"multimesh_batches": int(scene_counts["multimesh_batches"]),
+		"orphan_nodes": orphan_nodes,
+		"orphan_delta_since_attach": orphan_delta,
+		"static_memory_mb": snappedf(static_mem_mb, 0.01),
+		"budget_pass": budget_pass,
+		"budget_checks": {
+			"draw_calls_ok": draws_ok,
+			"draw_calls_limit": max_draws,
+			"active_triangles_ok": tris_ok,
+			"active_triangles_limit": max_tris,
+			"frame_ms_p95_ok": frame_ok,
+			"frame_ms_p95_limit": p95_budget_ms,
+			"orphan_delta_ok": orphans_ok,
+		},
+		"visual_budget": profile,
+		"sim_invariants": SIM_INVARIANTS.duplicate(true),
+	}
+
+	_last_snapshot = snapshot.duplicate(true)
+	telemetry_sampled.emit(_last_snapshot)
+	return snapshot
+
+
+## Serializes structured telemetry to JSON (and optionally writes to disk).
+func export_telemetry_json(out_path: String = "", opts: Dictionary = {}) -> Dictionary:
+	var snap: Dictionary = sample_telemetry(opts)
+	var pretty: bool = bool(opts.get("pretty", true))
+	var json_text: String = JSON.stringify(snap, "  " if pretty else "")
+	var wrote_file: bool = false
+	var resolved_path: String = ""
+
+	var clean_path: String = out_path.strip_edges()
+	if not clean_path.is_empty():
+		resolved_path = (
+			ProjectSettings.globalize_path(clean_path)
+			if (clean_path.begins_with("res://") or clean_path.begins_with("user://"))
+			else clean_path
+		)
+		var base_dir: String = resolved_path.get_base_dir()
+		if not base_dir.is_empty():
+			DirAccess.make_dir_recursive_absolute(base_dir)
+		var f: FileAccess = FileAccess.open(resolved_path, FileAccess.WRITE)
+		if f == null:
+			return {
+				"ok": false,
+				"error": "file_open_failed:%d" % FileAccess.get_open_error(),
+				"path": resolved_path,
+				"json": json_text,
+				"snapshot": snap,
+			}
+		f.store_string(json_text)
+		f.close()
+		wrote_file = true
+
+	return {
+		"ok": true,
+		"wrote_file": wrote_file,
+		"path": resolved_path,
+		"bytes": json_text.to_utf8_buffer().size(),
+		"json": json_text,
+		"snapshot": snap,
+	}
+
+
+func push_to_hud(
+	runtime_text: String = "Rust SeedRuntimeNode",
+	hydro_text: String = "",
+	bucket_liters: float = 0.0
+) -> Dictionary:
+	var snap: Dictionary = sample_telemetry()
+	if _hud != null and is_instance_valid(_hud) and _hud.has_method("update_telemetry"):
+		var fps_int: int = maxi(1, int(round(float(snap.get("fps_est", TARGET_FPS)))))
+		_hud.call("update_telemetry", fps_int, _active_tier, runtime_text, hydro_text, bucket_liters)
+		return {"ok": true, "pushed": true, "fps": fps_int, "quality_tier": _active_tier}
+	return {"ok": false, "pushed": false, "quality_tier": _active_tier}
+
+
+func get_last_snapshot() -> Dictionary:
+	return _last_snapshot.duplicate(true)
+
+
+## Deterministic SHA-256 helper for simulation-invariance proofs across quality tiers.
+static func compute_simulation_digest(payload: Variant) -> String:
+	var text: String = payload if payload is String else JSON.stringify(payload)
+	var ctx: HashingContext = HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(text.to_utf8_buffer())
+	return ctx.finish().hex_encode()
+
+
+# ------------------------------------------------------------------------------
+# Internal Visual Discovery, Tier Application & Scene Accounting
+# ------------------------------------------------------------------------------
+
+func _discover_visual_targets() -> void:
+	_sun_light = null
+	_world_env = null
+	_camera = null
+	if _world_root == null or not is_instance_valid(_world_root):
+		return
+
+	var stack: Array[Node] = [_world_root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur == null or not is_instance_valid(cur):
+			continue
+		if _sun_light == null and cur is DirectionalLight3D:
+			_sun_light = cur as DirectionalLight3D
+		if _world_env == null and cur is WorldEnvironment:
+			_world_env = cur as WorldEnvironment
+		if _camera == null and cur is Camera3D:
+			var cam: Camera3D = cur as Camera3D
+			if cam.current or _camera == null:
+				_camera = cam
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			_maybe_capture_water_material(mi.material_override)
+			if mi.mesh != null:
+				for si: int in range(mi.mesh.get_surface_count()):
+					_maybe_capture_water_material(mi.get_surface_override_material(si))
+					_maybe_capture_water_material(mi.mesh.surface_get_material(si))
+		for child: Node in cur.get_children():
+			stack.append(child)
+
+	# Also inspect AtmosphereWeather / Horizon registered water materials if exposed
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("get_horizon"):
+		var hor_v: Variant = _terrain_streamer.call("get_horizon")
+		if hor_v is Node and is_instance_valid(hor_v) and hor_v.has_method("get_water_material"):
+			_maybe_capture_water_material(hor_v.call("get_water_material"))
+
+
+func _maybe_capture_water_material(mat_v: Variant) -> void:
+	if not (mat_v is ShaderMaterial):
+		return
+	var sm: ShaderMaterial = mat_v as ShaderMaterial
+	if sm.shader == null:
+		return
+	var spath: String = sm.shader.resource_path.to_lower()
+	if spath.contains("water") and not _water_materials.has(sm):
+		_water_materials.append(sm)
+
+
+func _apply_water_material_tier(sm: ShaderMaterial, profile: Dictionary) -> void:
+	if sm == null:
+		return
+	if not sm.has_meta("v04_base_caustic_strength"):
+		var c_raw: Variant = sm.get_shader_parameter("caustic_strength")
+		sm.set_meta("v04_base_caustic_strength", float(c_raw) if (typeof(c_raw) == TYPE_FLOAT or typeof(c_raw) == TYPE_INT) else 0.85)
+	if not sm.has_meta("v04_base_refraction_strength"):
+		var r_raw: Variant = sm.get_shader_parameter("refraction_strength")
+		sm.set_meta("v04_base_refraction_strength", float(r_raw) if (typeof(r_raw) == TYPE_FLOAT or typeof(r_raw) == TYPE_INT) else 0.032)
+
+	var base_caustic: float = float(sm.get_meta("v04_base_caustic_strength", 0.85))
+	var base_refract: float = float(sm.get_meta("v04_base_refraction_strength", 0.032))
+	var caustic_scale: float = float(profile["water_caustic_strength_scale"])
+	var refract_scale: float = float(profile["water_refraction_strength_scale"])
+
+	sm.set_shader_parameter("caustic_strength", clampf(base_caustic * caustic_scale, 0.0, 2.0))
+	sm.set_shader_parameter("refraction_strength", clampf(base_refract * refract_scale, 0.0, 0.12))
+
+
+func _apply_foliage_draw_distance(terrain_node: Node, profile: Dictionary) -> int:
+	var updated: int = 0
+	var foliage_end_m: float = float(profile["foliage_draw_distance_m"])
+	var foliage_margin_m: float = maxf(8.0, foliage_end_m * 0.12)
+	var density_ratio: float = clampf(float(profile["foliage_density_scale"]), 0.25, 1.0)
+	var shadow_cutoff_m: float = float(profile["shadow_small_prop_cutoff_m"])
+	var allow_tree_shadows: bool = (_active_tier != "Low")
+
+	var stack: Array[Node] = [terrain_node]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur == null or not is_instance_valid(cur):
+			continue
+		if cur is MultiMeshInstance3D:
+			var mmi: MultiMeshInstance3D = cur as MultiMeshInstance3D
+			var lname: String = mmi.name.to_lower()
+			var is_grass: bool = lname.contains("grass") or lname.contains("tuft") or lname.contains("shrub")
+			var dist_cap: float = foliage_end_m * (0.55 if is_grass else 1.0)
+			mmi.visibility_range_end = dist_cap
+			mmi.visibility_range_end_margin = foliage_margin_m
+			if mmi.multimesh != null and is_grass and mmi.multimesh.instance_count > 0:
+				var total_inst: int = mmi.multimesh.instance_count
+				if density_ratio >= 0.999:
+					mmi.multimesh.visible_instance_count = -1
+				else:
+					mmi.multimesh.visible_instance_count = maxi(1, int(round(float(total_inst) * density_ratio)))
+			if is_grass:
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			elif lname.contains("tree") or lname.contains("flora") or lname.contains("pine") or lname.contains("oak"):
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if allow_tree_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			elif shadow_cutoff_m < 24.0:
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			updated += 1
+		for child: Node in cur.get_children():
+			stack.append(child)
+	return updated
+
+
+func _apply_prop_visibility_range(dresser_node: Node, profile: Dictionary) -> int:
+	var updated: int = 0
+	var max_prop_vis: float = float(profile["prop_visibility_range_m"])
+	var margin_m: float = float(profile["prop_visibility_margin_m"])
+	var scale_mult: float = float(profile["prop_scale_mult"])
+
+	var stack: Array[Node] = [dresser_node]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur == null or not is_instance_valid(cur):
+			continue
+		if cur is MultiMeshInstance3D:
+			var mmi: MultiMeshInstance3D = cur as MultiMeshInstance3D
+			var base_vis: float = float(mmi.get_meta("base_vis_end_m", 240.0))
+			mmi.visibility_range_end = minf(base_vis * scale_mult, max_prop_vis)
+			mmi.visibility_range_end_margin = margin_m
+			updated += 1
+		elif cur is GeometryInstance3D:
+			var gi: GeometryInstance3D = cur as GeometryInstance3D
+			gi.visibility_range_end = max_prop_vis
+			gi.visibility_range_end_margin = margin_m
+			updated += 1
+		for child: Node in cur.get_children():
+			stack.append(child)
+	return updated
+
+
+func _apply_horizon_visual_budget(horizon_node: Node, profile: Dictionary) -> void:
+	var h_max_m: float = float(profile["horizon_max_distance_m"])
+	var h_root_v: Variant = horizon_node.call("get_horizon_root") if horizon_node.has_method("get_horizon_root") else horizon_node
+	if not (h_root_v is Node) or not is_instance_valid(h_root_v):
+		return
+	var stack: Array[Node] = [h_root_v as Node]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur == null or not is_instance_valid(cur):
+			continue
+		if cur is GeometryInstance3D:
+			var gi: GeometryInstance3D = cur as GeometryInstance3D
+			gi.visibility_range_end = h_max_m
+			gi.visibility_range_end_margin = 96.0
+			# Ring 3 is ultra-far alpine range (1600m..4500m); toggle cleanly if beyond Low budget
+			if cur.name.contains("Ring3") or (cur.get_parent() != null and cur.get_parent().name.contains("Ring3")):
+				gi.visible = (h_max_m > 1600.0)
+		for child: Node in cur.get_children():
+			stack.append(child)
+
+
+func _apply_particle_budget_scale(atmo_node: Node, profile: Dictionary) -> int:
+	var updated: int = 0
+	var ratio: float = clampf(float(profile["particle_budget_scale"]), 0.2, 1.0)
+	var stack: Array[Node] = [atmo_node]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur == null or not is_instance_valid(cur):
+			continue
+		if cur is GPUParticles3D:
+			var gp: GPUParticles3D = cur as GPUParticles3D
+			gp.amount_ratio = ratio
+			updated += 1
+		for child: Node in cur.get_children():
+			stack.append(child)
+	return updated
+
+
+func _get_reference_camera_pos() -> Vector3:
+	if _camera != null and is_instance_valid(_camera):
+		return _camera.global_position if _camera.is_inside_tree() else _camera.position
+	return Vector3(-324.0, 35.62, -468.0)
+
+
+func _push_lightweight_hud_fps() -> void:
+	if _hud == null or not is_instance_valid(_hud) or not _hud.has_method("update_telemetry"):
+		return
+	var fps_val: int = int(Engine.get_frames_per_second())
+	if fps_val <= 0 and _ring_sample_count > 0:
+		var last_idx: int = (_ring_write_idx - 1 + RING_BUFFER_CAPACITY) % RING_BUFFER_CAPACITY
+		var last_ms: float = maxf(_frame_ring_ms[last_idx], 0.1)
+		fps_val = clampi(int(round(1000.0 / last_ms)), 1, 240)
+	if fps_val <= 0:
+		fps_val = int(TARGET_FPS)
+	_hud.call("update_telemetry", fps_val, _active_tier, "Rust SeedRuntimeNode", "", 0.0)
+
+
+func _summarize_frame_ring() -> Dictionary:
+	if _ring_sample_count <= 0:
+		return {
+			"sample_count": 0,
+			"p50_ms": 0.0,
+			"p95_ms": 0.0,
+			"p99_ms": 0.0,
+			"max_ms": 0.0,
+		}
+	var vals: Array[float] = []
+	vals.resize(_ring_sample_count)
+	for i: int in range(_ring_sample_count):
+		vals[i] = _frame_ring_ms[i]
+	vals.sort()
+
+	var n: int = vals.size()
+	var p50: float = vals[(n - 1) / 2] if (n % 2 == 1) else ((vals[n / 2 - 1] + vals[n / 2]) * 0.5)
+	return {
+		"sample_count": n,
+		"p50_ms": p50,
+		"p95_ms": _percentile_sorted(vals, 95.0),
+		"p99_ms": _percentile_sorted(vals, 99.0),
+		"max_ms": vals[n - 1],
+	}
+
+
+static func _percentile_sorted(sorted_vals: Array[float], p: float) -> float:
+	if sorted_vals.is_empty():
+		return 0.0
+	var clamped: float = clampf(p, 0.0, 100.0)
+	if clamped <= 0.0:
+		return sorted_vals[0]
+	if clamped >= 100.0:
+		return sorted_vals[sorted_vals.size() - 1]
+	var idx: int = int(ceil((clamped / 100.0) * float(sorted_vals.size()))) - 1
+	idx = clampi(idx, 0, sorted_vals.size() - 1)
+	return sorted_vals[idx]
+
+
+func _collect_scene_accounting(profile: Dictionary) -> Dictionary:
+	var active_chunks: int = 0
+	var hydrated_glbs: int = 0
+	var mm_batches: int = 0
+	var mm_instances: int = 0
+	var est_draw_calls: int = 0
+	var est_triangles: int = 0
+
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
+		if _terrain_streamer.has_method("get_chunk_count"):
+			active_chunks = int(_terrain_streamer.call("get_chunk_count"))
+		elif _terrain_streamer.has_method("get_stats"):
+			var ts: Dictionary = _terrain_streamer.call("get_stats") as Dictionary
+			active_chunks = int(ts.get("chunk_count", 0))
+
+	var cam_pos: Vector3 = _get_reference_camera_pos()
+	var far_clip_m: float = float(profile["camera_far_m"])
+
+	if _world_root != null and is_instance_valid(_world_root):
+		var stack: Array[Node] = [_world_root]
+		while not stack.is_empty():
+			var cur: Node = stack.pop_back()
+			if cur == null or not is_instance_valid(cur):
+				continue
+			if cur is Node3D and not (cur as Node3D).visible:
+				continue
+
+			if cur.has_meta("hydrated_from"):
+				var src: String = str(cur.get_meta("hydrated_from", ""))
+				if src == "catalog" or src == "m1_samples" or src == "spike":
+					hydrated_glbs += 1
+
+			if cur is MultiMeshInstance3D:
+				var mmi: MultiMeshInstance3D = cur as MultiMeshInstance3D
+				var mm: MultiMesh = mmi.multimesh
+				if mm != null and mm.mesh != null:
+					var inst_cnt: int = mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
+					if inst_cnt > 0:
+						var vis_end: float = mmi.visibility_range_end
+						var dist_m: float = cam_pos.distance_to(mmi.global_position if mmi.is_inside_tree() else mmi.position)
+						if vis_end <= 0.0 or dist_m <= vis_end + mmi.visibility_range_end_margin + 120.0:
+							mm_batches += 1
+							mm_instances += inst_cnt
+							var sc: int = maxi(1, mm.mesh.get_surface_count())
+							est_draw_calls += sc
+							var mesh_tris: int = _get_cached_mesh_triangles(mm.mesh)
+							# Distance-culled effective triangle contribution scaled by visibility range fraction
+							var effective_ratio: float = 1.0 if vis_end <= 0.0 else clampf(vis_end / 320.0, 0.25, 1.0)
+							est_triangles += int(round(float(mesh_tris * inst_cnt) * effective_ratio))
+			elif cur is MeshInstance3D:
+				var mi: MeshInstance3D = cur as MeshInstance3D
+				if mi.mesh != null:
+					var pos_m: Vector3 = mi.global_position if mi.is_inside_tree() else mi.position
+					var dist_mi: float = cam_pos.distance_to(pos_m)
+					var vis_limit: float = mi.visibility_range_end if mi.visibility_range_end > 0.0 else far_clip_m
+					if dist_mi <= vis_limit + 96.0:
+						var sc_mi: int = maxi(1, mi.mesh.get_surface_count())
+						est_draw_calls += sc_mi
+						est_triangles += _get_cached_mesh_triangles(mi.mesh)
+
+			for child: Node in cur.get_children():
+				stack.append(child)
+
+	return {
+		"active_chunks": active_chunks,
+		"hydrated_glbs": hydrated_glbs,
+		"multimesh_batches": mm_batches,
+		"multimesh_instances": mm_instances,
+		"estimated_draw_calls": est_draw_calls,
+		"estimated_triangles": est_triangles,
+	}
+
+
+func _get_cached_mesh_triangles(mesh: Mesh) -> int:
+	if mesh == null:
+		return 0
+	var mid: int = mesh.get_instance_id()
+	if _mesh_tri_cache.has(mid):
+		return int(_mesh_tri_cache[mid])
+	var tris: int = _estimate_mesh_triangles(mesh)
+	_mesh_tri_cache[mid] = tris
+	return tris
+
+
+static func _estimate_mesh_triangles(mesh: Mesh) -> int:
+	if mesh == null:
+		return 0
+	var total_tris: int = 0
+	for si: int in range(mesh.get_surface_count()):
+		var arrs: Array = mesh.surface_get_arrays(si)
+		if arrs.size() > Mesh.ARRAY_INDEX and arrs[Mesh.ARRAY_INDEX] != null and (arrs[Mesh.ARRAY_INDEX] as PackedInt32Array).size() > 0:
+			total_tris += (arrs[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+		elif arrs.size() > Mesh.ARRAY_VERTEX and arrs[Mesh.ARRAY_VERTEX] != null:
+			total_tris += (arrs[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	return total_tris
