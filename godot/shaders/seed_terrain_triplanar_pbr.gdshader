@@ -1,23 +1,27 @@
 shader_type spatial;
 render_mode cull_back, depth_draw_opaque, blend_mix;
 
-// WP-V03-TERRAIN-PBR: Surpass-Minecraft Procedural Triplanar Voxel-Strata PBR Terrain Shader
+// WP-050-L + WP-V03-TERRAIN-PBR: Surpass-Minecraft Triplanar Geological-Strata PBR Terrain Shader
 // Shared seamlessly across:
-//   - SeedTerrainStreamer Ring 0 (1.0m near / 2.0m mid stepped voxel chunks + overhangs)
+//   - v0.5.0 multi-span relief terrain chunks (CUSTOM0/CUSTOM1 semantic material channels)
+//   - Legacy v0.4 SeedTerrainStreamer Ring 0 chunks (vertex-color fallback, 100% compatible)
 //   - Horizon Rings 1-3 (4m / 16m / 48m continuous foothills, coastline, alpine mountains -> 4500m)
 //   - SeedMicroLandscapeRuntime (stepped stratified voxel-rock ledges & carved rock ruins)
 //
-// Features:
-// - Pure world-space triplanar evaluation (zero UV dependency, zero stretched triangles).
-// - Top faces (normal.y > 0.65): multi-scale micro-voxel turf/grass blade speckle, subtle meadow
-//   wildflower flecks, tide/wind sandy beach ripple grain, or alpine crisp snow sastrugi & sparkle,
-//   paired with voxel-step edge chamfer shading and recessed cavity darkening at block corners.
-// - Steep/vertical cliff faces (normal.y <= 0.65): horizontally stratified rock beds, mortar &
-//   tectonic fracture crevices, hanging top-lip turf/moss overhang shadow, vertical basalt fissures,
-//   and world-space finite-difference normal perturbation.
-// - Biome-aware PBR roughness + wet-shoreline specular sheen & clearcoat near sea level (y < 2.2m).
-// - Elevation- and sun-aware atmospheric aerial perspective blending Rings 1-3 smoothly into sky.
+// v0.5.0 Semantic Vertex Channel Contract (WP-050-J + WP-050-L):
+//   CUSTOM0 = [lithology_norm, wetness, macro_slope_norm, soil_depth_norm] (all in [0, 1])
+//     lithology_code = round(CUSTOM0.x * 7.0):
+//       0 = Limestone, 1 = Basalt, 2 = Granite, 3 = Shale/Slate,
+//       4 = Sandstone, 5 = Alluvium, 6 = Scree, 7 = CoastalCliff
+//   CUSTOM1 = normalized [grass_turf, rock_strata, damp_earth_moss, cobble_sand_snow]
+//   COLOR.a = baked 4-corner micro-voxel contact AO; COLOR.rgb = premultiplied artistic tint.
+//
+// Unified Aerial-Perspective Contract (Astra Section 6.2 for WP-050-O):
+//   When `aerial_fog_enabled == true`, applies exact height-exponential transmittance
+//   T(d, h) = exp(-integral_{d0}^{d} beta0 * exp(-h(s) / H_a) ds) and completely skips
+//   legacy `aerial_haze_*` so terrain & horizon share one atmospheric pass with zero double fog.
 
+// Core procedural voxel-strata & micro-detail uniforms (v0.4 + v0.5 shared)
 uniform float voxel_grid_size_m : hint_range(0.0625, 2.0) = 0.25;
 uniform float voxel_step_edge_m : hint_range(0.25, 2.0) = 1.0;
 uniform float relief_strength : hint_range(0.0, 2.0) = 1.08;
@@ -31,7 +35,15 @@ uniform float wetness_global : hint_range(0.0, 1.0) = 0.0;
 uniform float detail_fade_start_m : hint_range(16.0, 400.0) = 72.0;
 uniform float detail_fade_end_m : hint_range(96.0, 1800.0) = 480.0;
 
-// Atmospheric aerial perspective synced to sky horizon (night-safe via daylight_factor)
+// v0.5.0 Semantic Material Channel controls (backward-compatible: auto-activates if dot(CUSTOM1, 1) > 0.01)
+uniform bool use_relief_semantic_channels = false;
+uniform float semantic_strata_scale_m : hint_range(0.5, 6.0) = 2.6;
+uniform float semantic_fault_warp : hint_range(0.0, 2.0) = 0.85;
+uniform float semantic_moss_strength : hint_range(0.0, 1.5) = 1.0;
+uniform float semantic_contact_ao_strength : hint_range(0.0, 1.0) = 0.78;
+uniform float alpine_snowline_m : hint_range(80.0, 320.0) = 178.0;
+
+// Legacy v0.4 atmospheric haze uniforms (active ONLY when `aerial_fog_enabled == false`)
 uniform float aerial_haze_start_m : hint_range(120.0, 2400.0) = 360.0;
 uniform float aerial_haze_end_m : hint_range(800.0, 6000.0) = 4500.0;
 uniform float aerial_haze_strength : hint_range(0.0, 0.88) = 0.62;
@@ -42,9 +54,21 @@ uniform vec3 sun_direction = vec3(0.35, 0.80, 0.48);
 uniform float daylight_factor : hint_range(0.0, 1.0) = 1.0;
 uniform float is_horizon_ring : hint_range(0.0, 1.0) = 0.0;
 
+// Unified v0.5.0 Aerial-Perspective Contract (Astra Section 6.2, wired by WP-050-O)
+// Exact optical depth integral over [aerial_near_start_m, d] partitions cleanly with near VolumetricFog.
+uniform bool aerial_fog_enabled = false;
+uniform float aerial_beta0 : hint_range(0.0, 0.01) = 0.00042;
+uniform float aerial_scale_height_m : hint_range(10.0, 4000.0) = 320.0;
+uniform float aerial_near_start_m : hint_range(0.0, 2000.0) = 180.0;
+uniform vec3 aerial_sun_dir = vec3(0.35, 0.80, 0.48);
+uniform vec3 aerial_air_color : source_color = vec3(0.62, 0.74, 0.88);
+uniform vec3 aerial_sun_inscatter_color : source_color = vec3(0.98, 0.86, 0.68);
+
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
 varying vec4 v_vert_color;
+varying vec4 v_custom0;
+varying vec4 v_custom1;
 
 float hash21(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
@@ -111,7 +135,6 @@ float eval_top_relief_height(
 	float corner_cav = (1.0 - smoothstep(0.0, 0.14, min_edge)) * (1.0 - smoothstep(0.0, 0.18, max_edge));
 	float edge_groove = 1.0 - smoothstep(0.004, 0.042, min_edge);
 
-	// Sub-voxel tactile height per surface material family
 	// 1. Turf/grass blades: fine directional micro-tufts + organic moss hummocks
 	float turf_blades = value_noise(vec2(xz.x * 7.5 + xz.y * 2.1, xz.y * 7.5 - xz.x * 2.1));
 	float turf_h = turf_blades * 0.50 + micro_vox * 0.35 + value_noise(xz * 2.2) * 0.15;
@@ -132,7 +155,6 @@ float eval_top_relief_height(
 	float w_sum = max(grass_w + sand_w + snow_w + rock_w, 0.001);
 	float mat_h = (turf_h * grass_w + sand_h * sand_w + snow_h * snow_w + rock_h * rock_w) / w_sum;
 
-	// Voxel step edge chamfer lowers slightly into crisp seams without artificial wireframe lines
 	float chamfer_depth = mix(0.16, 0.34, rock_w);
 	float final_h = mat_h * (1.0 - chamfer_depth * 0.35) + chamfer * chamfer_depth - edge_groove * 0.14;
 
@@ -142,7 +164,7 @@ float eval_top_relief_height(
 }
 
 // Vertical / steep cliff face procedural strata, masonry fractures & basalt fissures:
-// uv.x = horizontal run along cliff wall, uv.y = world Y elevation.
+// uv.x = horizontal run along cliff wall, uv.y = world Y elevation (with optional geological warp).
 float eval_cliff_strata_height(
 	vec2 wall_uv,
 	float basalt_w,
@@ -198,10 +220,162 @@ float eval_cliff_strata_height(
 	return h;
 }
 
+// Decode 8-class v0.5 geological lithology palette, bed thickness (1.5-5.0 m), and dry roughness.
+void decode_lithology_palette(
+	int lith_id,
+	out vec3 out_col_light,
+	out vec3 out_col_dark,
+	out vec3 out_col_vein,
+	out float out_bed_thick_m,
+	out float out_basalt_fiss,
+	out float out_sandstone_w,
+	out float out_dry_rough
+) {
+	// Default: 0 = Limestone (warm buff-cream & cool dove-grey marine bedding)
+	out_col_light = vec3(0.67, 0.63, 0.55);
+	out_col_dark = vec3(0.41, 0.41, 0.39);
+	out_col_vein = vec3(0.54, 0.51, 0.44);
+	out_bed_thick_m = 2.5;
+	out_basalt_fiss = 0.14;
+	out_sandstone_w = 0.15;
+	out_dry_rough = 0.86;
+
+	if (lith_id == 1) {
+		// 1 = Basalt (deep volcanic charcoal-blue columnar crags)
+		out_col_light = vec3(0.32, 0.35, 0.39);
+		out_col_dark = vec3(0.14, 0.16, 0.20);
+		out_col_vein = vec3(0.24, 0.27, 0.31);
+		out_bed_thick_m = 4.0;
+		out_basalt_fiss = 0.96;
+		out_sandstone_w = 0.0;
+		out_dry_rough = 0.80;
+	} else if (lith_id == 2) {
+		// 2 = Granite (cool alpine silver-grey speckled crystalline massif)
+		out_col_light = vec3(0.60, 0.61, 0.64);
+		out_col_dark = vec3(0.35, 0.37, 0.42);
+		out_col_vein = vec3(0.71, 0.70, 0.72);
+		out_bed_thick_m = 5.0;
+		out_basalt_fiss = 0.32;
+		out_sandstone_w = 0.0;
+		out_dry_rough = 0.84;
+	} else if (lith_id == 3) {
+		// 3 = Shale / Slate (finely laminated blue-slate & olive-charcoal cleavage)
+		out_col_light = vec3(0.44, 0.46, 0.49);
+		out_col_dark = vec3(0.22, 0.24, 0.28);
+		out_col_vein = vec3(0.34, 0.36, 0.35);
+		out_bed_thick_m = 1.5;
+		out_basalt_fiss = 0.48;
+		out_sandstone_w = 0.12;
+		out_dry_rough = 0.83;
+	} else if (lith_id == 4) {
+		// 4 = Sandstone (warm ochre, terracotta & honey cross-bedded strata)
+		out_col_light = vec3(0.76, 0.59, 0.39);
+		out_col_dark = vec3(0.49, 0.31, 0.20);
+		out_col_vein = vec3(0.68, 0.44, 0.27);
+		out_bed_thick_m = 2.0;
+		out_basalt_fiss = 0.12;
+		out_sandstone_w = 0.95;
+		out_dry_rough = 0.88;
+	} else if (lith_id == 5) {
+		// 5 = Alluvium (warm river-stone cobble & damp valley silt conglomerate)
+		out_col_light = vec3(0.56, 0.51, 0.43);
+		out_col_dark = vec3(0.34, 0.31, 0.26);
+		out_col_vein = vec3(0.46, 0.42, 0.35);
+		out_bed_thick_m = 1.5;
+		out_basalt_fiss = 0.08;
+		out_sandstone_w = 0.25;
+		out_dry_rough = 0.89;
+	} else if (lith_id == 6) {
+		// 6 = Scree (fractured angular cliff-toe limestone/slate talus rubble)
+		out_col_light = vec3(0.55, 0.53, 0.49);
+		out_col_dark = vec3(0.30, 0.30, 0.29);
+		out_col_vein = vec3(0.45, 0.43, 0.39);
+		out_bed_thick_m = 1.5;
+		out_basalt_fiss = 0.42;
+		out_sandstone_w = 0.10;
+		out_dry_rough = 0.88;
+	} else if (lith_id == 7) {
+		// 7 = CoastalCliff (salt-bleached sea limestone + dark iron-stained wave-cut ledges)
+		out_col_light = vec3(0.64, 0.60, 0.53);
+		out_col_dark = vec3(0.28, 0.30, 0.32);
+		out_col_vein = vec3(0.49, 0.43, 0.36);
+		out_bed_thick_m = 3.0;
+		out_basalt_fiss = 0.52;
+		out_sandstone_w = 0.28;
+		out_dry_rough = 0.85;
+	}
+}
+
+// Architectural cobble / ashlar masonry relief for paved roads, plazas, retaining walls & bridges.
+float eval_masonry_cobble_pattern(vec2 uv, float grid_m, out float out_mortar, out float out_stone_var) {
+	vec2 scaled = uv * vec2(1.45, 2.20);
+	float row = floor(scaled.y);
+	float row_shift = mod(row, 2.0) * 0.50 + (hash21(vec2(row, 31.7)) - 0.5) * 0.18;
+	vec2 cell = vec2(scaled.x + row_shift, scaled.y);
+	vec2 id = floor(cell);
+	vec2 f = fract(cell);
+	vec2 edge = min(f, 1.0 - f);
+	float mortar_x = 1.0 - smoothstep(0.035, 0.095, edge.x);
+	float mortar_y = 1.0 - smoothstep(0.045, 0.115, edge.y);
+	out_mortar = clamp(max(mortar_x, mortar_y), 0.0, 1.0);
+	out_stone_var = hash21(id + vec2(11.3, 57.1));
+	float micro = eval_micro_voxel_grain(uv, grid_m);
+	return (1.0 - out_mortar * 0.72) * (0.78 + 0.22 * out_stone_var) * 0.78 + micro * 0.22;
+}
+
+// Exact Astra Section 6.2 height-exponential atmospheric aerial perspective integral:
+//   T(d, h) = exp(-integral_{d0}^{d} beta0 * exp(-h(s) / H_a) ds)
+//   C = T * C_surface + (1 - T) * C_air
+// Shared uniform contract for WP-050-O (`seed_horizon_aerial.gdshaderinc`).
+vec3 eval_aerial_perspective(
+	vec3 surface_col,
+	vec3 cam_pos,
+	vec3 frag_pos,
+	float day,
+	out float out_transmittance
+) {
+	vec3 delta = frag_pos - cam_pos;
+	float dist = length(delta);
+	float d0 = max(aerial_near_start_m, 0.0);
+	float d_eff = max(dist - d0, 0.0);
+	if (d_eff <= 0.01 || aerial_beta0 <= 1e-7) {
+		out_transmittance = 1.0;
+		return surface_col;
+	}
+
+	float h_scale = max(aerial_scale_height_m, 10.0);
+	float start_t = clamp(d0 / max(dist, 0.001), 0.0, 1.0);
+	float h0 = max(mix(cam_pos.y, frag_pos.y, start_t), -24.0);
+	float h1 = max(frag_pos.y, -24.0);
+	float dh = h1 - h0;
+	float u = dh / h_scale;
+
+	// Analytical average factor `(1 - exp(-u)) / u` with Taylor-safe small-u branch
+	float avg_exp_factor = (abs(u) > 0.001)
+		? ((1.0 - exp(-u)) / u)
+		: (1.0 - 0.5 * u + (u * u) * 0.1666667);
+
+	float optical_depth = max(aerial_beta0 * d_eff * exp(-h0 / h_scale) * avg_exp_factor, 0.0);
+	float T = clamp(exp(-optical_depth), 0.0, 1.0);
+	out_transmittance = T;
+
+	vec3 view_dir = delta / max(dist, 0.0001);
+	vec3 sun_n = (length(aerial_sun_dir) > 1e-4) ? normalize(aerial_sun_dir) : vec3(0.0, 1.0, 0.0);
+	float sun_cos = max(dot(view_dir, sun_n), 0.0);
+	float mie = pow(sun_cos, 5.0) * 0.42 * day;
+	vec3 air_day = mix(aerial_air_color, aerial_sun_inscatter_color, mie);
+	vec3 air_col = mix(night_sky_color, air_day, day);
+
+	vec3 grounded_surf = surface_col * mix(0.55, 1.0, day);
+	return mix(air_col, grounded_surf, T);
+}
+
 void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	v_vert_color = COLOR;
+	v_custom0 = CUSTOM0;
+	v_custom1 = CUSTOM1;
 }
 
 void fragment() {
@@ -210,300 +384,657 @@ void fragment() {
 	float detail_fade = 1.0 - smoothstep(detail_fade_start_m, max(detail_fade_end_m, detail_fade_start_m + 1.0), cam_dist);
 	float micro_fade = 1.0 - smoothstep(22.0, 130.0, cam_dist);
 
-	vec3 base_col = v_vert_color.rgb;
-	if (dot(base_col, vec3(1.0)) < 0.005) {
-		base_col = vec3(0.42, 0.48, 0.38);
-	}
-
-	// Infer biome surface affinity smoothly from vertex albedo + world altitude
-	float luma = dot(base_col, vec3(0.299, 0.587, 0.114));
-	float max_c = max(base_col.r, max(base_col.g, base_col.b));
-	float min_c = min(base_col.r, min(base_col.g, base_col.b));
-	float sat = (max_c > 0.001) ? ((max_c - min_c) / max_c) : 0.0;
-
-	float snow_w = clamp(
-		smoothstep(126.0, 156.0, v_world_pos.y) * 0.85
-		+ smoothstep(0.64, 0.82, luma) * (1.0 - smoothstep(0.10, 0.28, sat)) * smoothstep(55.0, 125.0, v_world_pos.y),
-		0.0, 1.0
-	);
-	float green_excess = base_col.g - max(base_col.r * 0.94, base_col.b * 1.04);
-	float grass_w = clamp(smoothstep(-0.01, 0.10, green_excess) * (1.0 - snow_w) * smoothstep(0.4, 2.4, v_world_pos.y), 0.0, 1.0);
-	float warm_sand = clamp(
-		smoothstep(0.44, 0.68, base_col.r)
-		* smoothstep(0.06, 0.22, base_col.r - base_col.b)
-		* (1.0 - smoothstep(0.14, 0.32, base_col.r - base_col.g))
-		* (1.0 - smoothstep(2.2, 6.2, v_world_pos.y))
-		* smoothstep(-1.2, 0.4, v_world_pos.y),
-		0.0, 1.0
-	);
-	float canyon_w = clamp(
-		smoothstep(0.10, 0.28, base_col.r - base_col.g)
-		* smoothstep(0.18, 0.42, base_col.r - base_col.b),
-		0.0, 1.0
-	);
-	float basalt_w = clamp(
-		(1.0 - smoothstep(0.22, 0.42, luma)) * (1.0 - smoothstep(0.14, 0.32, sat)),
-		0.0, 1.0
-	);
-	float rock_w = clamp(1.0 - clamp(grass_w + warm_sand + snow_w, 0.0, 1.0), 0.0, 1.0);
-
-	// Macro organic earth/biome variation preventing flat tiled plastic color blocks
-	float macro_a = fbm3(v_world_pos.xz * 0.042);
-	float macro_b = fbm3(v_world_pos.xz * 0.135 + vec2(31.4, -19.2));
-	float macro_mod = mix(0.89, 1.11, macro_a * 0.65 + macro_b * 0.35);
-
-	// Smooth blend between top surfaces (normal.y > 0.65) and steep/vertical cliff faces (normal.y <= 0.65)
-	float top_mask = smoothstep(0.56, 0.74, wn.y);
-
 	// Effective micro-voxel grid scales gently on far horizon rings to avoid aliasing shimmer
 	float eff_grid = voxel_grid_size_m * mix(1.0, 2.5, is_horizon_ring);
 	float eff_step = voxel_step_edge_m * mix(1.0, 2.0, is_horizon_ring);
 
-	// =========================================================================
-	// 1. TOP FACES (normal.y > 0.65)
-	// =========================================================================
-	float chamfer_shade = 1.0;
-	float top_cavity_ao = 1.0;
-	float top_micro = 0.5;
-	float top_h_c = eval_top_relief_height(
-		v_world_pos.xz, grass_w, warm_sand, snow_w, rock_w, eff_grid, eff_step,
-		chamfer_shade, top_cavity_ao, top_micro
-	);
+	// Macro organic variation shared across legacy & semantic modes
+	float macro_a = fbm3(v_world_pos.xz * 0.042);
+	float macro_b = fbm3(v_world_pos.xz * 0.135 + vec2(31.4, -19.2));
+	float macro_mod = mix(0.89, 1.11, macro_a * 0.65 + macro_b * 0.35);
 
-	vec3 top_world_n = wn;
-	if (top_mask > 0.02 && detail_fade > 0.01) {
-		float eps = mix(0.042, 0.14, is_horizon_ring);
-		float d1 = 0.0;
-		float d2 = 0.0;
-		float d3 = 0.0;
-		float top_h_x = eval_top_relief_height(
-			v_world_pos.xz + vec2(eps, 0.0), grass_w, warm_sand, snow_w, rock_w, eff_grid, eff_step, d1, d2, d3
-		);
-		float top_h_z = eval_top_relief_height(
-			v_world_pos.xz + vec2(0.0, eps), grass_w, warm_sand, snow_w, rock_w, eff_grid, eff_step, d1, d2, d3
-		);
-		float dh_dx = (top_h_x - top_h_c) / eps;
-		float dh_dz = (top_h_z - top_h_c) / eps;
-		float top_bump = 0.052 * relief_strength * detail_fade * mix(1.0, 0.55, is_horizon_ring);
-		top_world_n = normalize(wn + vec3(-dh_dx * top_bump, 0.0, -dh_dz * top_bump));
-	}
+	// Detect v0.5 semantic channels (`use_relief_semantic_channels` OR non-zero `CUSTOM1` weights)
+	vec4 c1_pos = max(v_custom1, vec4(0.0));
+	float c1_sum = dot(c1_pos, vec4(1.0));
+	bool semantic_active = use_relief_semantic_channels || (c1_sum > 0.01);
 
-	vec3 top_albedo = base_col * macro_mod;
-
-	// Turf/grass blade micro-voxel speckle & sunlit meadow wildflower flecks
-	if (grass_w > 0.01) {
-		float blade_cell = eval_micro_voxel_grain(v_world_pos.xz * 1.45, eff_grid);
-		float lush_patch = smoothstep(0.28, 0.78, macro_b);
-		vec3 deep_turf = top_albedo * vec3(0.76, 0.86, 0.74);
-		vec3 sunlit_blade = top_albedo * vec3(1.16, 1.18, 0.90) + vec3(0.02, 0.035, 0.0);
-		vec3 soil_peep = vec3(0.27, 0.22, 0.16);
-		vec3 turf_col = mix(deep_turf, sunlit_blade, clamp(blade_cell * 0.78 + lush_patch * 0.26, 0.0, 1.0));
-		float soil_mask = (1.0 - smoothstep(0.14, 0.34, top_h_c)) * 0.32 * detail_fade;
-		turf_col = mix(turf_col, soil_peep, soil_mask);
-
-		// Subtle handcrafted wildflower flecks on flatter sunlit grass cells
-		vec2 wf_cell = floor(v_world_pos.xz / max(eff_grid * 0.85, 0.125));
-		float wf_roll = hash21(wf_cell + vec2(91.3, 47.1));
-		float wf_cluster = smoothstep(0.46, 0.82, value_noise(v_world_pos.xz * 0.24 + vec2(12.0, -7.0)));
-		float wf_thresh = mix(0.996, 0.962, clamp(wildflower_density * wf_cluster, 0.0, 1.0));
-		float wf_mask = step(wf_thresh, wf_roll) * grass_w * micro_fade * smoothstep(0.84, 0.96, wn.y);
-		if (wf_mask > 0.01) {
-			float wf_hue = hash21(wf_cell + vec2(13.1, 107.7));
-			vec3 petal_col = (wf_hue < 0.38)
-				? vec3(0.95, 0.84, 0.30) // meadow buttercup
-				: ((wf_hue < 0.72) ? vec3(0.95, 0.94, 0.86) : vec3(0.74, 0.62, 0.92)); // clover white / wild lavender
-			turf_col = mix(turf_col, petal_col, wf_mask * 0.88);
-		}
-		top_albedo = mix(top_albedo, turf_col, grass_w * clamp(turf_speckle_strength, 0.0, 1.0));
-	}
-
-	// Sandy beach ripple grain & fine quartz speckle
-	if (warm_sand > 0.01) {
-		float ripple_crest = smoothstep(0.32, 0.78, top_h_c);
-		vec3 sand_trough = top_albedo * vec3(0.84, 0.80, 0.75);
-		vec3 sand_crest = top_albedo * vec3(1.10, 1.08, 1.02);
-		vec3 sand_col = mix(sand_trough, sand_crest, ripple_crest);
-		float quartz = smoothstep(0.82, 0.98, top_micro) * 0.09 * micro_fade;
-		sand_col += vec3(quartz, quartz * 0.96, quartz * 0.88);
-		top_albedo = mix(top_albedo, sand_col, warm_sand);
-	}
-
-	// Alpine crisp snow sastrugi cool shadow tint + view-dependent diamond sparkle
-	float snow_sparkle_spec = 0.0;
-	if (snow_w > 0.01) {
-		vec3 snow_shadow = vec3(0.74, 0.83, 0.94);
-		vec3 snow_lit = vec3(0.95, 0.97, 0.99);
-		vec3 snow_col = mix(snow_shadow, snow_lit, smoothstep(0.22, 0.78, top_h_c));
-		vec2 sp_cell = floor(v_world_pos.xz * 7.5);
-		float sp_rnd = hash21(sp_cell + vec2(17.9, 63.4));
-		vec3 to_cam = CAMERA_POSITION_WORLD - v_world_pos;
-		vec3 view_dir_w = length(to_cam) > 1e-4 ? normalize(to_cam) : vec3(0.0, 1.0, 0.0);
-		vec3 sun_n = length(sun_direction) > 1e-4 ? normalize(sun_direction) : vec3(0.0, 1.0, 0.0);
-		vec3 half_v = normalize(view_dir_w + sun_n);
-		float glint_align = pow(max(dot(top_world_n, half_v), 0.0), 10.0);
-		float glint = smoothstep(0.91, 0.995, sp_rnd) * (0.35 + 0.65 * glint_align) * snow_sparkle_strength * clamp(daylight_factor, 0.0, 1.0) * micro_fade;
-		snow_col = min(snow_col + vec3(glint * 0.42), vec3(1.0));
-		snow_sparkle_spec = glint * snow_w;
-		top_albedo = mix(top_albedo, snow_col, snow_w * 0.78);
-	}
-
-	// Exposed stone/canyon top micro-grain & weathered lichen
-	if (rock_w > 0.01) {
-		float rock_var = mix(0.86, 1.12, top_micro);
-		top_albedo = mix(top_albedo, top_albedo * rock_var, rock_w * 0.75 * detail_fade);
-	}
-
-	// Apply subtle voxel-step edge chamfer & corner cavity darkening on top faces
-	float edge_weight = detail_fade * mix(1.0, 0.35, is_horizon_ring);
-	top_albedo *= mix(1.0, chamfer_shade, 0.65 * edge_weight);
-	top_albedo *= mix(1.0, top_cavity_ao, 0.75 * edge_weight);
-	top_albedo += (top_micro - 0.5) * 0.055 * micro_fade;
-
-	// =========================================================================
-	// 2. STEEP / VERTICAL CLIFF FACES (normal.y <= 0.65) — True Triplanar Strata
-	// =========================================================================
-	vec3 tri_w = pow(abs(wn), vec3(4.0));
-	float horiz_sum = max(tri_w.x + tri_w.z, 0.0001);
-	float wx_proj = tri_w.x / horiz_sum;
-	float wz_proj = tri_w.z / horiz_sum;
-
-	vec2 uv_x = vec2(v_world_pos.z, v_world_pos.y);
-	vec2 uv_z = vec2(v_world_pos.x, v_world_pos.y);
-
-	float st_x = 0.5;
-	float cr_x = 0.0;
-	float fi_x = 0.0;
-	float id_x = 0.5;
-	float h_cx = eval_cliff_strata_height(uv_x, basalt_w, canyon_w, eff_grid, st_x, cr_x, fi_x, id_x);
-
-	float st_z = 0.5;
-	float cr_z = 0.0;
-	float fi_z = 0.0;
-	float id_z = 0.5;
-	float h_cz = eval_cliff_strata_height(uv_z, basalt_w, canyon_w, eff_grid, st_z, cr_z, fi_z, id_z);
-
-	float strata_band = st_x * wx_proj + st_z * wz_proj;
-	float crevice_mask = cr_x * wx_proj + cr_z * wz_proj;
-	float fissure_mask = fi_x * wx_proj + fi_z * wz_proj;
-	float block_id = id_x * wx_proj + id_z * wz_proj;
-
-	vec3 cliff_world_n = wn;
-	if (top_mask < 0.98 && detail_fade > 0.01) {
-		float ceps = mix(0.045, 0.16, is_horizon_ring);
-		float s0 = 0.0;
-		float c0 = 0.0;
-		float f0 = 0.0;
-		float i0 = 0.0;
-		// Perturb along dominant horizontal triplanar axis for clean crisp strata ledges
-		if (wx_proj >= wz_proj) {
-			float hx_u = eval_cliff_strata_height(uv_x + vec2(ceps, 0.0), basalt_w, canyon_w, eff_grid, s0, c0, f0, i0);
-			float hx_v = eval_cliff_strata_height(uv_x + vec2(0.0, ceps), basalt_w, canyon_w, eff_grid, s0, c0, f0, i0);
-			float du = (hx_u - h_cx) / ceps;
-			float dv = (hx_v - h_cx) / ceps;
-			float cbump = 0.068 * relief_strength * detail_fade * mix(1.0, 0.60, is_horizon_ring);
-			cliff_world_n = normalize(wn - vec3(0.0, dv * cbump, du * cbump));
-		} else {
-			float hz_u = eval_cliff_strata_height(uv_z + vec2(ceps, 0.0), basalt_w, canyon_w, eff_grid, s0, c0, f0, i0);
-			float hz_v = eval_cliff_strata_height(uv_z + vec2(0.0, ceps), basalt_w, canyon_w, eff_grid, s0, c0, f0, i0);
-			float du = (hz_u - h_cz) / ceps;
-			float dv = (hz_v - h_cz) / ceps;
-			float cbump = 0.068 * relief_strength * detail_fade * mix(1.0, 0.60, is_horizon_ring);
-			cliff_world_n = normalize(wn - vec3(du * cbump, dv * cbump, 0.0));
-		}
-	}
-
-	// Stratified horizontal rock palette shifts (sandstone, shale, limestone, terracotta, basalt)
-	vec3 strata_warm = mix(vec3(0.56, 0.49, 0.41), vec3(0.78, 0.43, 0.24), canyon_w);
-	vec3 strata_cool = mix(vec3(0.36, 0.38, 0.40), vec3(0.18, 0.20, 0.24), basalt_w);
-	vec3 strata_tint = mix(strata_cool, strata_warm, strata_band);
-	vec3 cliff_albedo = mix(base_col, base_col * 0.52 + strata_tint * 0.56, clamp(0.45 + strata_contrast * 0.38, 0.0, 0.88));
-	cliff_albedo *= mix(0.86, 1.12, block_id) * mix(0.92, 1.08, macro_a);
-
-	// Recessed mortar / tectonic fracture crevices & vertical basalt fissures
-	float eff_crevice = crevice_mask * clamp(strata_contrast, 0.0, 1.2) * detail_fade;
-	float eff_fissure = fissure_mask * detail_fade;
-	vec3 crevice_col = cliff_albedo * 0.34;
-	vec3 fissure_col = vec3(0.07, 0.08, 0.10);
-	cliff_albedo = mix(cliff_albedo, crevice_col, clamp(eff_crevice * 0.82, 0.0, 0.88));
-	cliff_albedo = mix(cliff_albedo, fissure_col, clamp(eff_fissure * 0.72, 0.0, 0.82));
-
-	// Hanging top-lip turf/moss overhang shadow along upper edge of stepped voxel risers
-	float step_phase = fract(v_world_pos.y / max(eff_step, 0.5));
-	float drip_noise = value_noise(vec2(v_world_pos.x * 2.2 + v_world_pos.z * 2.2, floor(v_world_pos.y)));
-	float dist_below_lip = 1.0 - step_phase;
-	float lip_turf_reach = 0.11 + drip_noise * 0.16;
-	float is_vegetated_elev = smoothstep(1.8, 5.0, v_world_pos.y) * (1.0 - smoothstep(118.0, 148.0, v_world_pos.y)) * (1.0 - canyon_w * 0.75);
-	float lip_fringe = (1.0 - smoothstep(0.0, lip_turf_reach, dist_below_lip)) * is_vegetated_elev * overhang_lip_shadow * detail_fade;
-	float lip_shadow_band = smoothstep(lip_turf_reach * 0.45, lip_turf_reach + 0.06, dist_below_lip)
-		* (1.0 - smoothstep(lip_turf_reach + 0.06, lip_turf_reach + 0.30, dist_below_lip))
-		* overhang_lip_shadow * detail_fade;
-
-	vec3 overhang_moss_col = mix(vec3(0.22, 0.37, 0.18), vec3(0.32, 0.48, 0.22), drip_noise);
-	if (snow_w > 0.35) {
-		overhang_moss_col = vec3(0.86, 0.91, 0.96);
-		lip_fringe = (1.0 - smoothstep(0.0, 0.16 + drip_noise * 0.14, dist_below_lip)) * snow_w * overhang_lip_shadow * detail_fade;
-	}
-	cliff_albedo = mix(cliff_albedo, overhang_moss_col, clamp(lip_fringe * 0.85, 0.0, 0.88));
-	cliff_albedo *= (1.0 - lip_shadow_band * 0.36);
-
-	float cliff_ao = clamp(1.0 - eff_crevice * 0.44 - eff_fissure * 0.38 - lip_shadow_band * 0.28, 0.34, 1.0);
-
-	// =========================================================================
-	// 3. BLEND TOP & CLIFF + BIOME PBR ROUGHNESS + WET SHORELINE SHEEN
-	// =========================================================================
-	vec3 final_albedo = mix(cliff_albedo, top_albedo, top_mask);
-	vec3 final_world_n = normalize(mix(cliff_world_n, top_world_n, top_mask));
-	float final_ao = mix(cliff_ao, mix(1.0, top_cavity_ao, edge_weight), top_mask);
-
-	// Biome-aware dry roughness
-	float top_rough = mix(0.84, 0.93, grass_w);
-	top_rough = mix(top_rough, 0.86, warm_sand);
-	top_rough = mix(top_rough, 0.66, snow_w);
-	float cliff_rough = mix(0.87, 0.78, basalt_w) + eff_crevice * 0.08;
-	float final_rough = mix(cliff_rough, top_rough, top_mask);
-	float final_spec = mix(0.42, 0.56, snow_w * top_mask) + snow_sparkle_spec * 0.35;
+	vec3 final_albedo = vec3(0.45);
+	vec3 final_world_n = wn;
+	float final_ao = 1.0;
+	float final_rough = 0.85;
+	float final_spec = 0.42;
 	float final_clearcoat = 0.0;
 	float final_clearcoat_rough = 0.18;
+	float top_micro_for_rough = 0.5;
+	float day = clamp(daylight_factor, 0.0, 1.0);
 
-	// Subtle wet-shoreline darkening, glossy specular sheen & clearcoat near sea level (y < 2.2m)
-	float shore_band = 1.0 - smoothstep(wet_shore_height_m * 0.15, max(wet_shore_height_m, 0.25), v_world_pos.y);
-	float tide_wave = 0.82 + 0.18 * value_noise(v_world_pos.xz * 0.45);
-	float local_wet = clamp(max(shore_band * tide_wave, wetness_global * (0.45 + 0.55 * top_mask)), 0.0, 1.0);
-	if (local_wet > 0.01) {
-		final_albedo *= mix(1.0, 0.62, local_wet * 0.78);
-		final_rough = mix(final_rough, 0.16, local_wet * 0.82);
-		final_spec = mix(final_spec, 0.86, local_wet * 0.78);
-		final_clearcoat = local_wet * 0.58;
-		final_clearcoat_rough = mix(0.24, 0.06, local_wet);
+	if (semantic_active) {
+		// =====================================================================
+		// v0.5.0 SEMANTIC GEOLOGICAL-STRATA TRIPLANAR PBR PATH (WP-050-L)
+		// Never infers grass from vertex RGB green! Driven strictly by CUSTOM0/1.
+		// =====================================================================
+		vec4 sem_w = (c1_sum > 0.01) ? (c1_pos / c1_sum) : vec4(0.0, 1.0, 0.0, 0.0);
+		float lith_code_f = clamp(v_custom0.x * 7.0, 0.0, 7.0);
+		int lith_id = int(clamp(floor(lith_code_f + 0.5), 0.0, 7.0));
+		float sem_wetness = clamp(v_custom0.y, 0.0, 1.0);
+		float sem_macro_slope = clamp(v_custom0.z, 0.0, 1.0);
+		float sem_soil_depth = clamp(v_custom0.w, 0.0, 1.0);
+
+		// Recover baked per-vertex contact AO (`COLOR.a`) and un-darkened artistic tint (`COLOR.rgb / ao`)
+		float baked_ao = (v_vert_color.a > 0.005) ? clamp(v_vert_color.a, 0.25, 1.0) : 1.0;
+		vec3 art_tint = (dot(v_vert_color.rgb, vec3(1.0)) > 0.005)
+			? clamp(v_vert_color.rgb / max(baked_ao, 0.25), vec3(0.08), vec3(1.25))
+			: vec3(0.55, 0.54, 0.51);
+		float art_luma = dot(art_tint, vec3(0.299, 0.587, 0.114));
+		float art_max = max(art_tint.r, max(art_tint.g, art_tint.b));
+		float art_min = min(art_tint.r, min(art_tint.g, art_tint.b));
+		float art_sat = (art_max > 0.001) ? ((art_max - art_min) / art_max) : 0.0;
+
+		float w_grass = sem_w.x;
+		float w_rock = sem_w.y;
+		float w_moss_duff = sem_w.z;
+		float w_special = sem_w.w;
+
+		// Steep vertical walls and arch/cave undersides NEVER render meadow grass blades
+		float wall_or_ceiling = 1.0 - smoothstep(0.45, 0.72, wn.y);
+		if (wall_or_ceiling > 0.001 && w_grass > 0.001) {
+			float shifted = w_grass * wall_or_ceiling;
+			w_grass -= shifted;
+			w_rock += shifted * (0.78 - 0.28 * sem_wetness);
+			w_moss_duff += shifted * (0.22 + 0.28 * sem_wetness);
+		}
+
+		// Disambiguate `w_special` (`cobble_sand_snow`) cleanly into alpine snow, coastal sand, or masonry:
+		// Godot `-Z` is North -> high north-facing slopes gather snow lower than sunlit south slopes.
+		float north_aspect = clamp(-wn.z, 0.0, 1.0);
+		float eff_snowline = alpine_snowline_m - north_aspect * 24.0 + sem_macro_slope * 36.0;
+		float alt_snow_sel = smoothstep(eff_snowline - 18.0, eff_snowline + 26.0, v_world_pos.y)
+			* smoothstep(0.03, 0.14, sem_soil_depth + smoothstep(200.0, 240.0, v_world_pos.y));
+		float explicit_snow_sel = smoothstep(0.78, 0.88, art_luma)
+			* (1.0 - smoothstep(0.08, 0.18, art_sat))
+			* smoothstep(75.0, 118.0, v_world_pos.y);
+		float snow_sel = clamp(max(alt_snow_sel, explicit_snow_sel), 0.0, 1.0);
+		float sand_sel = (1.0 - smoothstep(2.6, 7.2, v_world_pos.y))
+			* smoothstep(0.10, 0.26, sem_soil_depth)
+			* (1.0 - snow_sel);
+		float cobble_sel = clamp(1.0 - snow_sel - sand_sel, 0.0, 1.0);
+
+		float w_snow = w_special * snow_sel;
+		float w_sand = w_special * sand_sel;
+		float w_cobble = w_special * cobble_sel;
+
+		// Normalized |normal|^4 triplanar projection weights (Astra Section 3.4)
+		vec3 tri_w4 = pow(abs(wn), vec3(4.0));
+		tri_w4 /= max(tri_w4.x + tri_w4.y + tri_w4.z, 0.0001);
+		float horiz_sum = max(tri_w4.x + tri_w4.z, 0.0001);
+		float wx_proj = tri_w4.x / horiz_sum;
+		float wz_proj = tri_w4.z / horiz_sum;
+
+		// Decode geological lithology rock palette & bedding scale (1.5 - 5.0 m)
+		vec3 lith_light = vec3(0.60);
+		vec3 lith_dark = vec3(0.35);
+		vec3 lith_vein = vec3(0.48);
+		float lith_bed_m = 2.5;
+		float lith_basalt = 0.2;
+		float lith_sandstone = 0.1;
+		float lith_dry_rough = 0.85;
+		decode_lithology_palette(
+			lith_id, lith_light, lith_dark, lith_vein,
+			lith_bed_m, lith_basalt, lith_sandstone, lith_dry_rough
+		);
+
+		// Geological bedding-plane tilt + coherent tectonic fault step + sedimentary warp
+		float bed_scale = clamp(lith_bed_m * (semantic_strata_scale_m / 2.6), 1.5, 5.0);
+		float regional_dip = dot(v_world_pos.xz, vec2(0.024, 0.016));
+		float fault_noise = fbm3(v_world_pos.xz * 0.0048 + vec2(9.1, -13.7)) - 0.5;
+		float fault_shift = (smoothstep(-0.07, 0.07, fault_noise) - 0.5) * 4.2 * semantic_fault_warp;
+		float sed_wave = (fbm3(v_world_pos.xz * 0.038 + vec2(-5.2, 14.3)) - 0.5) * 1.25;
+		float geo_y = v_world_pos.y - regional_dip - fault_shift + sed_wave;
+		float bed_coord = geo_y / bed_scale;
+		float bed_idx = floor(bed_coord);
+		float bed_frac = fract(bed_coord);
+		float bed_tone = hash21(vec2(bed_idx, float(lith_id) * 17.3 + 4.1));
+		float major_bed_seam = 1.0 - smoothstep(0.018, 0.095, min(bed_frac, 1.0 - bed_frac));
+
+		// Evaluate world-space triplanar cliff strata on X/Z walls AND exposed rocky Y shelves
+		vec2 uv_x = vec2(v_world_pos.z, geo_y * (2.6 / bed_scale));
+		vec2 uv_z = vec2(v_world_pos.x, geo_y * (2.6 / bed_scale));
+		float st_x = 0.5;
+		float cr_x = 0.0;
+		float fi_x = 0.0;
+		float id_x = 0.5;
+		float h_cx = eval_cliff_strata_height(uv_x, lith_basalt, lith_sandstone, eff_grid, st_x, cr_x, fi_x, id_x);
+
+		float st_z = 0.5;
+		float cr_z = 0.0;
+		float fi_z = 0.0;
+		float id_z = 0.5;
+		float h_cz = eval_cliff_strata_height(uv_z, lith_basalt, lith_sandstone, eff_grid, st_z, cr_z, fi_z, id_z);
+
+		float strata_band = mix(st_x * wx_proj + st_z * wz_proj, bed_tone, 0.45);
+		float crevice_mask = max(cr_x * wx_proj + cr_z * wz_proj, major_bed_seam * 0.85);
+		float fissure_mask = fi_x * wx_proj + fi_z * wz_proj;
+		float block_id = id_x * wx_proj + id_z * wz_proj;
+
+		// Top-surface micro-voxel relief height & normal perturbation (grass, sand, snow, rock)
+		float chamfer_shade = 1.0;
+		float top_cavity_ao = 1.0;
+		float top_micro = 0.5;
+		float rock_and_cobble = clamp(w_rock + w_cobble + w_moss_duff * 0.45, 0.0, 1.0);
+		float top_h_c = eval_top_relief_height(
+			v_world_pos.xz, w_grass, w_sand, w_snow, rock_and_cobble, eff_grid, eff_step,
+			chamfer_shade, top_cavity_ao, top_micro
+		);
+		top_micro_for_rough = top_micro;
+
+		// Horizontal exposed-rock strata projection (prevents flat horizontal cliff ledges from looking flat!)
+		float ledge_grain = eval_micro_voxel_grain(v_world_pos.xz, eff_grid);
+		float ledge_crack_n = abs(value_noise(v_world_pos.xz * 1.45 + vec2(bed_idx * 3.1, -bed_idx * 1.9)) - 0.5);
+		float ledge_crack = (1.0 - smoothstep(0.015, 0.068, ledge_crack_n)) * (0.45 + 0.55 * lith_basalt);
+		float tri_crevice = mix(crevice_mask, max(major_bed_seam * 0.72, ledge_crack * 0.85), tri_w4.y);
+		float tri_fissure = mix(fissure_mask, ledge_crack * lith_basalt * 0.75, tri_w4.y);
+
+		// Compute triplanar world normal perturbation
+		vec3 top_world_n = wn;
+		if (tri_w4.y > 0.02 && detail_fade > 0.01) {
+			float eps = mix(0.042, 0.14, is_horizon_ring);
+			float d1 = 0.0;
+			float d2 = 0.0;
+			float d3 = 0.0;
+			float top_h_x = eval_top_relief_height(
+				v_world_pos.xz + vec2(eps, 0.0), w_grass, w_sand, w_snow, rock_and_cobble, eff_grid, eff_step, d1, d2, d3
+			);
+			float top_h_z = eval_top_relief_height(
+				v_world_pos.xz + vec2(0.0, eps), w_grass, w_sand, w_snow, rock_and_cobble, eff_grid, eff_step, d1, d2, d3
+			);
+			float dh_dx = (top_h_x - top_h_c) / eps;
+			float dh_dz = (top_h_z - top_h_c) / eps;
+			float top_bump = 0.055 * relief_strength * detail_fade * mix(1.0, 0.55, is_horizon_ring);
+			top_world_n = normalize(wn + vec3(-dh_dx * top_bump, 0.0, -dh_dz * top_bump));
+		}
+
+		vec3 cliff_world_n = wn;
+		if (tri_w4.y < 0.98 && detail_fade > 0.01) {
+			float ceps = mix(0.045, 0.16, is_horizon_ring);
+			float s0 = 0.0;
+			float c0 = 0.0;
+			float f0 = 0.0;
+			float i0 = 0.0;
+			float cbump = 0.072 * relief_strength * detail_fade * mix(1.0, 0.60, is_horizon_ring);
+			if (wx_proj >= wz_proj) {
+				float hx_u = eval_cliff_strata_height(uv_x + vec2(ceps, 0.0), lith_basalt, lith_sandstone, eff_grid, s0, c0, f0, i0);
+				float hx_v = eval_cliff_strata_height(uv_x + vec2(0.0, ceps), lith_basalt, lith_sandstone, eff_grid, s0, c0, f0, i0);
+				float du = (hx_u - h_cx) / ceps;
+				float dv = (hx_v - h_cx) / ceps;
+				cliff_world_n = normalize(wn - vec3(0.0, dv * cbump, du * cbump));
+			} else {
+				float hz_u = eval_cliff_strata_height(uv_z + vec2(ceps, 0.0), lith_basalt, lith_sandstone, eff_grid, s0, c0, f0, i0);
+				float hz_v = eval_cliff_strata_height(uv_z + vec2(0.0, ceps), lith_basalt, lith_sandstone, eff_grid, s0, c0, f0, i0);
+				float du = (hz_u - h_cz) / ceps;
+				float dv = (hz_v - h_cz) / ceps;
+				cliff_world_n = normalize(wn - vec3(du * cbump, dv * cbump, 0.0));
+			}
+		}
+		final_world_n = normalize(mix(cliff_world_n, top_world_n, tri_w4.y));
+
+		// --- Material Layer 1: Stratified Geological Rock (`w_rock`) ---
+		vec3 rock_col = mix(lith_dark, lith_light, clamp(strata_band * 0.72 + macro_a * 0.28, 0.0, 1.0));
+		float vein_band = smoothstep(0.38, 0.64, sin(bed_coord * 6.28318 + bed_tone * 4.0) * 0.5 + 0.5);
+		rock_col = mix(rock_col, lith_vein, vein_band * clamp(strata_contrast * 0.45, 0.0, 0.60));
+		// Granite crystalline feldspar speckle
+		if (lith_id == 2) {
+			float speck = step(0.76, ledge_grain) * 0.14 - step(ledge_grain, 0.20) * 0.10;
+			rock_col += vec3(speck) * micro_fade;
+		}
+		// Scree fractured clast angular variation
+		if (lith_id == 6) {
+			rock_col *= mix(0.78, 1.18, eval_micro_voxel_grain(v_world_pos.xz + vec2(v_world_pos.y * 0.7), eff_grid * 0.85));
+		}
+		rock_col *= mix(0.86, 1.12, mix(block_id, ledge_grain, tri_w4.y));
+		rock_col *= mix(vec3(1.0), clamp(art_tint * 1.45, vec3(0.65), vec3(1.25)), 0.18);
+
+		float eff_crevice = tri_crevice * clamp(strata_contrast, 0.0, 1.25) * detail_fade;
+		float eff_fissure = tri_fissure * detail_fade;
+		rock_col = mix(rock_col, rock_col * 0.30, clamp(eff_crevice * 0.84, 0.0, 0.88));
+		rock_col = mix(rock_col, vec3(0.06, 0.07, 0.09), clamp(eff_fissure * 0.72, 0.0, 0.82));
+
+		// --- Material Layer 2: Dry & Lush Meadow Turf (`w_grass`) ---
+		float blade_cell = eval_micro_voxel_grain(v_world_pos.xz * 1.45, eff_grid);
+		float lush_patch = smoothstep(0.24, 0.80, macro_b);
+		float dry_upland = smoothstep(0.22, 0.55, sem_macro_slope) * (1.0 - sem_wetness * 0.65);
+		vec3 deep_meadow = mix(vec3(0.18, 0.31, 0.14), vec3(0.25, 0.36, 0.17), lush_patch);
+		vec3 sunlit_meadow = mix(vec3(0.32, 0.46, 0.21), vec3(0.45, 0.44, 0.23), dry_upland);
+		vec3 grass_col = mix(deep_meadow, sunlit_meadow, clamp(blade_cell * 0.76 + lush_patch * 0.24, 0.0, 1.0));
+		grass_col *= macro_mod;
+		// Thin soil shows warm earth through turf crevices
+		float soil_peep_mask = (1.0 - smoothstep(0.14, 0.34, top_h_c)) * (0.20 + 0.42 * (1.0 - sem_soil_depth)) * detail_fade;
+		grass_col = mix(grass_col, vec3(0.28, 0.22, 0.16), clamp(soil_peep_mask, 0.0, 0.65));
+		// Handcrafted meadow wildflowers on gentle sunlit grass
+		if (w_grass > 0.25 && micro_fade > 0.01) {
+			vec2 wf_cell = floor(v_world_pos.xz / max(eff_grid * 0.85, 0.125));
+			float wf_roll = hash21(wf_cell + vec2(91.3, 47.1));
+			float wf_cluster = smoothstep(0.46, 0.82, value_noise(v_world_pos.xz * 0.24 + vec2(12.0, -7.0)));
+			float wf_thresh = mix(0.996, 0.964, clamp(wildflower_density * wf_cluster, 0.0, 1.0));
+			float wf_mask = step(wf_thresh, wf_roll) * w_grass * micro_fade * smoothstep(0.84, 0.96, wn.y) * (1.0 - smoothstep(0.28, 0.42, sem_macro_slope));
+			if (wf_mask > 0.01) {
+				float wf_hue = hash21(wf_cell + vec2(13.1, 107.7));
+				vec3 petal_col = (wf_hue < 0.38)
+					? vec3(0.95, 0.84, 0.30)
+					: ((wf_hue < 0.72) ? vec3(0.95, 0.94, 0.86) : vec3(0.74, 0.62, 0.92));
+				grass_col = mix(grass_col, petal_col, wf_mask * 0.85);
+			}
+		}
+
+		// --- Material Layer 3: Damp Earth, Forest Duff & Mossy Wet Rock (`w_moss_duff`) ---
+		float moss_blend = clamp(smoothstep(0.25, 0.78, sem_wetness) * semantic_moss_strength, 0.0, 1.0);
+		vec3 forest_duff = mix(vec3(0.23, 0.19, 0.13), vec3(0.35, 0.29, 0.19), top_micro * 0.65 + macro_b * 0.35);
+		vec3 velvet_moss = mix(vec3(0.14, 0.26, 0.12), vec3(0.26, 0.39, 0.17), blade_cell * 0.60 + macro_a * 0.40);
+		vec3 moss_duff_col = mix(forest_duff, velvet_moss, moss_blend);
+		// Subtle wet crevice moss overlay on rock faces when wetness is high
+		if (sem_wetness > 0.35 && w_rock > 0.20) {
+			float crevice_moss = clamp(eff_crevice * smoothstep(0.35, 0.85, sem_wetness) * semantic_moss_strength * 0.55, 0.0, 0.60);
+			rock_col = mix(rock_col, velvet_moss * 0.78, crevice_moss);
+		}
+
+		// --- Material Layer 4: Alpine Snow, Coastal Sand, or Architectural Cobble/Ashlar (`w_special`) ---
+		float snow_sparkle_spec = 0.0;
+		vec3 snow_col = vec3(0.90, 0.93, 0.97);
+		if (w_snow > 0.01) {
+			vec3 sun_n_snow = (length(aerial_fog_enabled ? aerial_sun_dir : sun_direction) > 1e-4)
+				? normalize(aerial_fog_enabled ? aerial_sun_dir : sun_direction)
+				: vec3(0.0, 1.0, 0.0);
+			float snow_sun = clamp(dot(final_world_n, sun_n_snow) * 0.5 + 0.5, 0.0, 1.0);
+			vec3 snow_cool_shadow = vec3(0.68, 0.79, 0.94);
+			vec3 snow_warm_lit = vec3(0.97, 0.96, 0.95);
+			snow_col = mix(snow_cool_shadow, snow_warm_lit, clamp(smoothstep(0.20, 0.80, top_h_c) * 0.55 + snow_sun * 0.45, 0.0, 1.0));
+			vec2 sp_cell = floor(v_world_pos.xz * 7.5);
+			float sp_rnd = hash21(sp_cell + vec2(17.9, 63.4));
+			vec3 to_cam = CAMERA_POSITION_WORLD - v_world_pos;
+			vec3 view_dir_w = (length(to_cam) > 1e-4) ? normalize(to_cam) : vec3(0.0, 1.0, 0.0);
+			vec3 half_v = normalize(view_dir_w + sun_n_snow);
+			float glint_align = pow(max(dot(final_world_n, half_v), 0.0), 10.0);
+			float glint = smoothstep(0.91, 0.995, sp_rnd) * (0.35 + 0.65 * glint_align) * snow_sparkle_strength * day * micro_fade;
+			snow_col = min(snow_col + vec3(glint * 0.42), vec3(1.0));
+			snow_sparkle_spec = glint * w_snow;
+		}
+
+		vec3 sand_col = vec3(0.70, 0.63, 0.49);
+		if (w_sand > 0.01) {
+			float ripple_crest = smoothstep(0.30, 0.78, top_h_c);
+			sand_col = mix(vec3(0.58, 0.52, 0.41), vec3(0.77, 0.70, 0.55), ripple_crest) * macro_mod;
+			float quartz = smoothstep(0.82, 0.98, top_micro) * 0.09 * micro_fade;
+			sand_col += vec3(quartz, quartz * 0.96, quartz * 0.88);
+		}
+
+		vec3 cobble_col = vec3(0.54, 0.52, 0.48);
+		float cobble_mortar = 0.0;
+		if (w_cobble > 0.01) {
+			vec2 cob_uv_y = v_world_pos.xz;
+			vec2 cob_uv_x = vec2(v_world_pos.z, v_world_pos.y);
+			vec2 cob_uv_z = vec2(v_world_pos.x, v_world_pos.y);
+			float my = 0.0;
+			float vy = 0.5;
+			float mx = 0.0;
+			float vx = 0.5;
+			float mz = 0.0;
+			float vz = 0.5;
+			float _hy = eval_masonry_cobble_pattern(cob_uv_y, eff_grid, my, vy);
+			float _hx = eval_masonry_cobble_pattern(cob_uv_x, eff_grid, mx, vx);
+			float _hz = eval_masonry_cobble_pattern(cob_uv_z, eff_grid, mz, vz);
+			cobble_mortar = (my * tri_w4.y + mx * tri_w4.x + mz * tri_w4.z) * detail_fade;
+			float stone_v = vy * tri_w4.y + vx * tri_w4.x + vz * tri_w4.z;
+			vec3 dressed_stone = mix(art_tint * 0.88, mix(lith_dark, lith_light, 0.65), 0.35);
+			dressed_stone *= mix(0.85, 1.12, stone_v) * mix(0.94, 1.06, macro_a);
+			cobble_col = mix(dressed_stone, dressed_stone * 0.36, clamp(cobble_mortar * 0.82, 0.0, 0.86));
+		}
+
+		// Combine all semantic material layers cleanly (weights sum to 1.0)
+		final_albedo = grass_col * w_grass
+			+ rock_col * w_rock
+			+ moss_duff_col * w_moss_duff
+			+ snow_col * w_snow
+			+ sand_col * w_sand
+			+ cobble_col * w_cobble;
+
+		// Subtle voxel-step edge chamfer & top-lip shadow ONLY on non-cliff vegetated risers
+		float edge_weight = detail_fade * mix(1.0, 0.35, is_horizon_ring);
+		final_albedo *= mix(1.0, chamfer_shade, 0.50 * edge_weight * tri_w4.y);
+
+		// Hanging top-lip moss/turf fringe on stepped risers (gated by low macro slope / snow)
+		if (tri_w4.y < 0.85 && detail_fade > 0.01) {
+			float step_phase = fract(v_world_pos.y / max(eff_step, 0.5));
+			float drip_noise = value_noise(vec2(v_world_pos.x * 2.2 + v_world_pos.z * 2.2, floor(v_world_pos.y)));
+			float dist_below_lip = 1.0 - step_phase;
+			float lip_reach = 0.10 + drip_noise * 0.14;
+			float lip_shadow_band = smoothstep(lip_reach * 0.45, lip_reach + 0.06, dist_below_lip)
+				* (1.0 - smoothstep(lip_reach + 0.06, lip_reach + 0.28, dist_below_lip))
+				* overhang_lip_shadow * detail_fade * (1.0 - tri_w4.y);
+			float turf_lip_ok = (1.0 - smoothstep(0.32, 0.48, sem_macro_slope)) * smoothstep(2.0, 5.5, v_world_pos.y);
+			float lip_fringe = (1.0 - smoothstep(0.0, lip_reach, dist_below_lip)) * turf_lip_ok * overhang_lip_shadow * detail_fade * (1.0 - tri_w4.y);
+			final_albedo = mix(final_albedo, mix(velvet_moss, grass_col, 0.5), clamp(lip_fringe * 0.65 * (1.0 - w_cobble), 0.0, 0.65));
+			final_albedo *= (1.0 - lip_shadow_band * 0.30);
+		}
+
+		// Subtle underside arch/cave darkening
+		float underside_mask = smoothstep(-0.15, -0.75, wn.y);
+		final_albedo *= mix(1.0, 0.78, underside_mask);
+
+		// Sun-angle warm/cool bounce light modulation (daylight-aware)
+		vec3 active_sun = aerial_fog_enabled ? aerial_sun_dir : sun_direction;
+		vec3 sun_n = (length(active_sun) > 1e-4) ? normalize(active_sun) : vec3(0.0, 1.0, 0.0);
+		float sun_align = clamp(dot(final_world_n, sun_n) * 0.5 + 0.5, 0.0, 1.0);
+		vec3 bounce_tint = mix(vec3(0.92, 0.95, 1.04), vec3(1.04, 1.01, 0.96), sun_align);
+		final_albedo *= mix(vec3(1.0), bounce_tint, 0.55 * day);
+
+		// Dry PBR roughness & specular per semantic material layer
+		float dry_rough = 0.92 * w_grass
+			+ (lith_dry_rough + eff_crevice * 0.07) * w_rock
+			+ mix(0.90, 0.84, moss_blend) * w_moss_duff
+			+ 0.66 * w_snow
+			+ 0.86 * w_sand
+			+ (0.81 + cobble_mortar * 0.11) * w_cobble;
+		final_rough = clamp(dry_rough, 0.22, 0.96);
+		final_spec = mix(0.42, 0.56, w_snow) + snow_sparkle_spec * 0.35;
+
+		// Physically grounded wetness darkening & glossy roughness response (`0.85 -> 0.22`)
+		float shore_band = 1.0 - smoothstep(wet_shore_height_m * 0.15, max(wet_shore_height_m, 0.25), v_world_pos.y);
+		float tide_wave = 0.82 + 0.18 * value_noise(v_world_pos.xz * 0.45);
+		float eff_wet = clamp(
+			max(sem_wetness, max(shore_band * tide_wave, wetness_global * (0.45 + 0.55 * tri_w4.y)))
+			* (1.0 - w_snow * 0.85),
+			0.0, 1.0
+		);
+		if (eff_wet > 0.01) {
+			final_albedo *= mix(1.0, 0.56, eff_wet * 0.82);
+			final_rough = mix(final_rough, 0.22, eff_wet * 0.88);
+			final_spec = mix(final_spec, 0.84, eff_wet * 0.78);
+			final_clearcoat = eff_wet * 0.56;
+			final_clearcoat_rough = mix(0.24, 0.07, eff_wet);
+		}
+
+		// Combine baked micro-voxel contact AO (`COLOR.a`) with procedural cavity/crevice AO
+		float proc_cliff_ao = clamp(1.0 - eff_crevice * 0.42 - eff_fissure * 0.36 - cobble_mortar * 0.30, 0.36, 1.0);
+		float proc_top_ao = mix(1.0, top_cavity_ao, edge_weight);
+		float proc_ao = mix(proc_cliff_ao, proc_top_ao, tri_w4.y);
+		float contact_ao = mix(1.0, baked_ao, semantic_contact_ao_strength);
+		final_ao = clamp(proc_ao * contact_ao, 0.25, 1.0);
+		final_albedo *= mix(1.0, contact_ao, 0.40);
+	} else {
+		// =====================================================================
+		// LEGACY v0.4 BACKWARD-COMPATIBLE PATH (Meshes without CUSTOM0/CUSTOM1)
+		// =====================================================================
+		vec3 base_col = v_vert_color.rgb;
+		if (dot(base_col, vec3(1.0)) < 0.005) {
+			base_col = vec3(0.42, 0.48, 0.38);
+		}
+
+		float luma = dot(base_col, vec3(0.299, 0.587, 0.114));
+		float max_c = max(base_col.r, max(base_col.g, base_col.b));
+		float min_c = min(base_col.r, min(base_col.g, base_col.b));
+		float sat = (max_c > 0.001) ? ((max_c - min_c) / max_c) : 0.0;
+
+		float snow_w = clamp(
+			smoothstep(126.0, 156.0, v_world_pos.y) * 0.85
+			+ smoothstep(0.64, 0.82, luma) * (1.0 - smoothstep(0.10, 0.28, sat)) * smoothstep(55.0, 125.0, v_world_pos.y),
+			0.0, 1.0
+		);
+		float green_excess = base_col.g - max(base_col.r * 0.94, base_col.b * 1.04);
+		float grass_w = clamp(smoothstep(-0.01, 0.10, green_excess) * (1.0 - snow_w) * smoothstep(0.4, 2.4, v_world_pos.y), 0.0, 1.0);
+		float warm_sand = clamp(
+			smoothstep(0.44, 0.68, base_col.r)
+			* smoothstep(0.06, 0.22, base_col.r - base_col.b)
+			* (1.0 - smoothstep(0.14, 0.32, base_col.r - base_col.g))
+			* (1.0 - smoothstep(2.2, 6.2, v_world_pos.y))
+			* smoothstep(-1.2, 0.4, v_world_pos.y),
+			0.0, 1.0
+		);
+		float canyon_w = clamp(
+			smoothstep(0.10, 0.28, base_col.r - base_col.g)
+			* smoothstep(0.18, 0.42, base_col.r - base_col.b),
+			0.0, 1.0
+		);
+		float basalt_w = clamp(
+			(1.0 - smoothstep(0.22, 0.42, luma)) * (1.0 - smoothstep(0.14, 0.32, sat)),
+			0.0, 1.0
+		);
+		float rock_w = clamp(1.0 - clamp(grass_w + warm_sand + snow_w, 0.0, 1.0), 0.0, 1.0);
+
+		float top_mask = smoothstep(0.56, 0.74, wn.y);
+
+		// 1. Top faces
+		float chamfer_shade = 1.0;
+		float top_cavity_ao = 1.0;
+		float top_micro = 0.5;
+		float top_h_c = eval_top_relief_height(
+			v_world_pos.xz, grass_w, warm_sand, snow_w, rock_w, eff_grid, eff_step,
+			chamfer_shade, top_cavity_ao, top_micro
+		);
+		top_micro_for_rough = top_micro;
+
+		vec3 top_world_n = wn;
+		if (top_mask > 0.02 && detail_fade > 0.01) {
+			float eps = mix(0.042, 0.14, is_horizon_ring);
+			float d1 = 0.0;
+			float d2 = 0.0;
+			float d3 = 0.0;
+			float top_h_x = eval_top_relief_height(
+				v_world_pos.xz + vec2(eps, 0.0), grass_w, warm_sand, snow_w, rock_w, eff_grid, eff_step, d1, d2, d3
+			);
+			float top_h_z = eval_top_relief_height(
+				v_world_pos.xz + vec2(0.0, eps), grass_w, warm_sand, snow_w, rock_w, eff_grid, eff_step, d1, d2, d3
+			);
+			float dh_dx = (top_h_x - top_h_c) / eps;
+			float dh_dz = (top_h_z - top_h_c) / eps;
+			float top_bump = 0.052 * relief_strength * detail_fade * mix(1.0, 0.55, is_horizon_ring);
+			top_world_n = normalize(wn + vec3(-dh_dx * top_bump, 0.0, -dh_dz * top_bump));
+		}
+
+		vec3 top_albedo = base_col * macro_mod;
+
+		if (grass_w > 0.01) {
+			float blade_cell = eval_micro_voxel_grain(v_world_pos.xz * 1.45, eff_grid);
+			float lush_patch = smoothstep(0.28, 0.78, macro_b);
+			vec3 deep_turf = top_albedo * vec3(0.76, 0.86, 0.74);
+			vec3 sunlit_blade = top_albedo * vec3(1.16, 1.18, 0.90) + vec3(0.02, 0.035, 0.0);
+			vec3 soil_peep = vec3(0.27, 0.22, 0.16);
+			vec3 turf_col = mix(deep_turf, sunlit_blade, clamp(blade_cell * 0.78 + lush_patch * 0.26, 0.0, 1.0));
+			float soil_mask = (1.0 - smoothstep(0.14, 0.34, top_h_c)) * 0.32 * detail_fade;
+			turf_col = mix(turf_col, soil_peep, soil_mask);
+
+			vec2 wf_cell = floor(v_world_pos.xz / max(eff_grid * 0.85, 0.125));
+			float wf_roll = hash21(wf_cell + vec2(91.3, 47.1));
+			float wf_cluster = smoothstep(0.46, 0.82, value_noise(v_world_pos.xz * 0.24 + vec2(12.0, -7.0)));
+			float wf_thresh = mix(0.996, 0.962, clamp(wildflower_density * wf_cluster, 0.0, 1.0));
+			float wf_mask = step(wf_thresh, wf_roll) * grass_w * micro_fade * smoothstep(0.84, 0.96, wn.y);
+			if (wf_mask > 0.01) {
+				float wf_hue = hash21(wf_cell + vec2(13.1, 107.7));
+				vec3 petal_col = (wf_hue < 0.38)
+					? vec3(0.95, 0.84, 0.30)
+					: ((wf_hue < 0.72) ? vec3(0.95, 0.94, 0.86) : vec3(0.74, 0.62, 0.92));
+				turf_col = mix(turf_col, petal_col, wf_mask * 0.88);
+			}
+			top_albedo = mix(top_albedo, turf_col, grass_w * clamp(turf_speckle_strength, 0.0, 1.0));
+		}
+
+		if (warm_sand > 0.01) {
+			float ripple_crest = smoothstep(0.32, 0.78, top_h_c);
+			vec3 sand_trough = top_albedo * vec3(0.84, 0.80, 0.75);
+			vec3 sand_crest = top_albedo * vec3(1.10, 1.08, 1.02);
+			vec3 sand_col = mix(sand_trough, sand_crest, ripple_crest);
+			float quartz = smoothstep(0.82, 0.98, top_micro) * 0.09 * micro_fade;
+			sand_col += vec3(quartz, quartz * 0.96, quartz * 0.88);
+			top_albedo = mix(top_albedo, sand_col, warm_sand);
+		}
+
+		float snow_sparkle_spec = 0.0;
+		if (snow_w > 0.01) {
+			vec3 snow_shadow = vec3(0.74, 0.83, 0.94);
+			vec3 snow_lit = vec3(0.95, 0.97, 0.99);
+			vec3 snow_col = mix(snow_shadow, snow_lit, smoothstep(0.22, 0.78, top_h_c));
+			vec2 sp_cell = floor(v_world_pos.xz * 7.5);
+			float sp_rnd = hash21(sp_cell + vec2(17.9, 63.4));
+			vec3 to_cam = CAMERA_POSITION_WORLD - v_world_pos;
+			vec3 view_dir_w = (length(to_cam) > 1e-4) ? normalize(to_cam) : vec3(0.0, 1.0, 0.0);
+			vec3 sun_n = (length(sun_direction) > 1e-4) ? normalize(sun_direction) : vec3(0.0, 1.0, 0.0);
+			vec3 half_v = normalize(view_dir_w + sun_n);
+			float glint_align = pow(max(dot(top_world_n, half_v), 0.0), 10.0);
+			float glint = smoothstep(0.91, 0.995, sp_rnd) * (0.35 + 0.65 * glint_align) * snow_sparkle_strength * day * micro_fade;
+			snow_col = min(snow_col + vec3(glint * 0.42), vec3(1.0));
+			snow_sparkle_spec = glint * snow_w;
+			top_albedo = mix(top_albedo, snow_col, snow_w * 0.78);
+		}
+
+		if (rock_w > 0.01) {
+			float rock_var = mix(0.86, 1.12, top_micro);
+			top_albedo = mix(top_albedo, top_albedo * rock_var, rock_w * 0.75 * detail_fade);
+		}
+
+		float edge_weight = detail_fade * mix(1.0, 0.35, is_horizon_ring);
+		top_albedo *= mix(1.0, chamfer_shade, 0.65 * edge_weight);
+		top_albedo *= mix(1.0, top_cavity_ao, 0.75 * edge_weight);
+		top_albedo += (top_micro - 0.5) * 0.055 * micro_fade;
+
+		// 2. Steep / vertical cliff faces
+		vec3 tri_w = pow(abs(wn), vec3(4.0));
+		float horiz_sum = max(tri_w.x + tri_w.z, 0.0001);
+		float wx_proj = tri_w.x / horiz_sum;
+		float wz_proj = tri_w.z / horiz_sum;
+
+		vec2 uv_x = vec2(v_world_pos.z, v_world_pos.y);
+		vec2 uv_z = vec2(v_world_pos.x, v_world_pos.y);
+
+		float st_x = 0.5;
+		float cr_x = 0.0;
+		float fi_x = 0.0;
+		float id_x = 0.5;
+		float h_cx = eval_cliff_strata_height(uv_x, basalt_w, canyon_w, eff_grid, st_x, cr_x, fi_x, id_x);
+
+		float st_z = 0.5;
+		float cr_z = 0.0;
+		float fi_z = 0.0;
+		float id_z = 0.5;
+		float h_cz = eval_cliff_strata_height(uv_z, basalt_w, canyon_w, eff_grid, st_z, cr_z, fi_z, id_z);
+
+		float strata_band = st_x * wx_proj + st_z * wz_proj;
+		float crevice_mask = cr_x * wx_proj + cr_z * wz_proj;
+		float fissure_mask = fi_x * wx_proj + fi_z * wz_proj;
+		float block_id = id_x * wx_proj + id_z * wz_proj;
+
+		vec3 cliff_world_n = wn;
+		if (top_mask < 0.98 && detail_fade > 0.01) {
+			float ceps = mix(0.045, 0.16, is_horizon_ring);
+			float s0 = 0.0;
+			float c0 = 0.0;
+			float f0 = 0.0;
+			float i0 = 0.0;
+			if (wx_proj >= wz_proj) {
+				float hx_u = eval_cliff_strata_height(uv_x + vec2(ceps, 0.0), basalt_w, canyon_w, eff_grid, s0, c0, f0, i0);
+				float hx_v = eval_cliff_strata_height(uv_x + vec2(0.0, ceps), basalt_w, canyon_w, eff_grid, s0, c0, f0, i0);
+				float du = (hx_u - h_cx) / ceps;
+				float dv = (hx_v - h_cx) / ceps;
+				float cbump = 0.068 * relief_strength * detail_fade * mix(1.0, 0.60, is_horizon_ring);
+				cliff_world_n = normalize(wn - vec3(0.0, dv * cbump, du * cbump));
+			} else {
+				float hz_u = eval_cliff_strata_height(uv_z + vec2(ceps, 0.0), basalt_w, canyon_w, eff_grid, s0, c0, f0, i0);
+				float hz_v = eval_cliff_strata_height(uv_z + vec2(0.0, ceps), basalt_w, canyon_w, eff_grid, s0, c0, f0, i0);
+				float du = (hz_u - h_cz) / ceps;
+				float dv = (hz_v - h_cz) / ceps;
+				float cbump = 0.068 * relief_strength * detail_fade * mix(1.0, 0.60, is_horizon_ring);
+				cliff_world_n = normalize(wn - vec3(du * cbump, dv * cbump, 0.0));
+			}
+		}
+
+		vec3 strata_warm = mix(vec3(0.56, 0.49, 0.41), vec3(0.78, 0.43, 0.24), canyon_w);
+		vec3 strata_cool = mix(vec3(0.36, 0.38, 0.40), vec3(0.18, 0.20, 0.24), basalt_w);
+		vec3 strata_tint = mix(strata_cool, strata_warm, strata_band);
+		vec3 cliff_albedo = mix(base_col, base_col * 0.52 + strata_tint * 0.56, clamp(0.45 + strata_contrast * 0.38, 0.0, 0.88));
+		cliff_albedo *= mix(0.86, 1.12, block_id) * mix(0.92, 1.08, macro_a);
+
+		float eff_crevice = crevice_mask * clamp(strata_contrast, 0.0, 1.2) * detail_fade;
+		float eff_fissure = fissure_mask * detail_fade;
+		vec3 crevice_col = cliff_albedo * 0.34;
+		vec3 fissure_col = vec3(0.07, 0.08, 0.10);
+		cliff_albedo = mix(cliff_albedo, crevice_col, clamp(eff_crevice * 0.82, 0.0, 0.88));
+		cliff_albedo = mix(cliff_albedo, fissure_col, clamp(eff_fissure * 0.72, 0.0, 0.82));
+
+		float step_phase = fract(v_world_pos.y / max(eff_step, 0.5));
+		float drip_noise = value_noise(vec2(v_world_pos.x * 2.2 + v_world_pos.z * 2.2, floor(v_world_pos.y)));
+		float dist_below_lip = 1.0 - step_phase;
+		float lip_turf_reach = 0.11 + drip_noise * 0.16;
+		float is_vegetated_elev = smoothstep(1.8, 5.0, v_world_pos.y) * (1.0 - smoothstep(118.0, 148.0, v_world_pos.y)) * (1.0 - canyon_w * 0.75);
+		float lip_fringe = (1.0 - smoothstep(0.0, lip_turf_reach, dist_below_lip)) * is_vegetated_elev * overhang_lip_shadow * detail_fade;
+		float lip_shadow_band = smoothstep(lip_turf_reach * 0.45, lip_turf_reach + 0.06, dist_below_lip)
+			* (1.0 - smoothstep(lip_turf_reach + 0.06, lip_turf_reach + 0.30, dist_below_lip))
+			* overhang_lip_shadow * detail_fade;
+
+		vec3 overhang_moss_col = mix(vec3(0.22, 0.37, 0.18), vec3(0.32, 0.48, 0.22), drip_noise);
+		if (snow_w > 0.35) {
+			overhang_moss_col = vec3(0.86, 0.91, 0.96);
+			lip_fringe = (1.0 - smoothstep(0.0, 0.16 + drip_noise * 0.14, dist_below_lip)) * snow_w * overhang_lip_shadow * detail_fade;
+		}
+		cliff_albedo = mix(cliff_albedo, overhang_moss_col, clamp(lip_fringe * 0.85, 0.0, 0.88));
+		cliff_albedo *= (1.0 - lip_shadow_band * 0.36);
+
+		float cliff_ao = clamp(1.0 - eff_crevice * 0.44 - eff_fissure * 0.38 - lip_shadow_band * 0.28, 0.34, 1.0);
+
+		final_albedo = mix(cliff_albedo, top_albedo, top_mask);
+		final_world_n = normalize(mix(cliff_world_n, top_world_n, top_mask));
+		final_ao = mix(cliff_ao, mix(1.0, top_cavity_ao, edge_weight), top_mask);
+
+		float top_rough = mix(0.84, 0.93, grass_w);
+		top_rough = mix(top_rough, 0.86, warm_sand);
+		top_rough = mix(top_rough, 0.66, snow_w);
+		float cliff_rough = mix(0.87, 0.78, basalt_w) + eff_crevice * 0.08;
+		final_rough = mix(cliff_rough, top_rough, top_mask);
+		final_spec = mix(0.42, 0.56, snow_w * top_mask) + snow_sparkle_spec * 0.35;
+
+		float shore_band = 1.0 - smoothstep(wet_shore_height_m * 0.15, max(wet_shore_height_m, 0.25), v_world_pos.y);
+		float tide_wave = 0.82 + 0.18 * value_noise(v_world_pos.xz * 0.45);
+		float local_wet = clamp(max(shore_band * tide_wave, wetness_global * (0.45 + 0.55 * top_mask)), 0.0, 1.0);
+		if (local_wet > 0.01) {
+			final_albedo *= mix(1.0, 0.62, local_wet * 0.78);
+			final_rough = mix(final_rough, 0.16, local_wet * 0.82);
+			final_spec = mix(final_spec, 0.86, local_wet * 0.78);
+			final_clearcoat = local_wet * 0.58;
+			final_clearcoat_rough = mix(0.24, 0.06, local_wet);
+		}
 	}
 
 	// =========================================================================
-	// 4. SOFT ATMOSPHERIC DISTANCE AERIAL PERSPECTIVE (Horizon Rings 1-3 Blend)
+	// ATMOSPHERIC AERIAL PERSPECTIVE (Single-Pass: Unified v0.5 OR Legacy v0.4)
+	// Strictly mutually exclusive -> ZERO double fog baking!
 	// =========================================================================
-	float haze_t = smoothstep(aerial_haze_start_m, max(aerial_haze_end_m, aerial_haze_start_m + 100.0), cam_dist);
-	// Low valleys gather slightly richer mist; alpine peaks keep bold distant silhouettes
-	float elev_clarity = 1.0 - smoothstep(45.0, 210.0, v_world_pos.y) * 0.32;
-	float haze_max = aerial_haze_strength * mix(1.0, 0.82, is_horizon_ring);
-	float haze_w = clamp(haze_t * haze_t * (3.0 - 2.0 * haze_t) * haze_max * elev_clarity, 0.0, 0.82);
+	if (aerial_fog_enabled) {
+		float transmittance = 1.0;
+		final_albedo = eval_aerial_perspective(
+			final_albedo, CAMERA_POSITION_WORLD, v_world_pos, day, transmittance
+		);
+		float fog_w = 1.0 - transmittance;
+		final_rough = mix(final_rough, 0.94, fog_w * 0.65);
+		final_spec = mix(final_spec, 0.25, fog_w * 0.65);
+	} else {
+		float haze_t = smoothstep(aerial_haze_start_m, max(aerial_haze_end_m, aerial_haze_start_m + 100.0), cam_dist);
+		float elev_clarity = 1.0 - smoothstep(45.0, 210.0, v_world_pos.y) * 0.32;
+		float haze_max = aerial_haze_strength * mix(1.0, 0.82, is_horizon_ring);
+		float haze_w = clamp(haze_t * haze_t * (3.0 - 2.0 * haze_t) * haze_max * elev_clarity, 0.0, 0.82);
 
-	if (haze_w > 0.002) {
-		float day = clamp(daylight_factor, 0.0, 1.0);
-		vec3 cam_to_frag = v_world_pos - CAMERA_POSITION_WORLD;
-		vec3 view_dir = length(cam_to_frag) > 1e-4 ? normalize(cam_to_frag) : vec3(0.0, 0.0, -1.0);
-		vec3 sun_n = length(sun_direction) > 1e-4 ? normalize(sun_direction) : vec3(0.0, 1.0, 0.0);
-		float sun_mie = pow(max(dot(view_dir, sun_n), 0.0), 4.0) * 0.35 * day;
-		vec3 sky_col = mix(night_sky_color, horizon_sky_color, day);
-		vec3 aerial_col = mix(sky_col, sun_haze_color, sun_mie);
-		// Prevent night-time static bright haze baked into far horizon vertices from glowing
-		vec3 night_grounded = final_albedo * mix(0.45, 1.0, day);
-		final_albedo = mix(night_grounded, aerial_col, haze_w);
-		final_rough = mix(final_rough, 0.94, haze_w * 0.65);
-		final_spec = mix(final_spec, 0.25, haze_w * 0.65);
+		if (haze_w > 0.002) {
+			vec3 cam_to_frag = v_world_pos - CAMERA_POSITION_WORLD;
+			vec3 view_dir = (length(cam_to_frag) > 1e-4) ? normalize(cam_to_frag) : vec3(0.0, 0.0, -1.0);
+			vec3 sun_n = (length(sun_direction) > 1e-4) ? normalize(sun_direction) : vec3(0.0, 1.0, 0.0);
+			float sun_mie = pow(max(dot(view_dir, sun_n), 0.0), 4.0) * 0.35 * day;
+			vec3 sky_col = mix(night_sky_color, horizon_sky_color, day);
+			vec3 aerial_col = mix(sky_col, sun_haze_color, sun_mie);
+			vec3 night_grounded = final_albedo * mix(0.45, 1.0, day);
+			final_albedo = mix(night_grounded, aerial_col, haze_w);
+			final_rough = mix(final_rough, 0.94, haze_w * 0.65);
+			final_spec = mix(final_spec, 0.25, haze_w * 0.65);
+		}
 	}
 
 	NORMAL = normalize((VIEW_MATRIX * vec4(final_world_n, 0.0)).xyz);
 	ALBEDO = clamp(final_albedo, vec3(0.015), vec3(0.985));
-	ROUGHNESS = clamp(final_rough + (top_micro - 0.5) * 0.05 * micro_fade, 0.06, 0.98);
+	ROUGHNESS = clamp(final_rough + (top_micro_for_rough - 0.5) * 0.05 * micro_fade, 0.06, 0.98);
 	METALLIC = 0.0;
 	SPECULAR = clamp(final_spec, 0.12, 0.96);
 	AO = clamp(final_ao, 0.25, 1.0);
