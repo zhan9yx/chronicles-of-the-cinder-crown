@@ -616,6 +616,89 @@ function computeAssembledBounds(parts) {
   };
 }
 
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_door_tavern_front',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -8.0, y: 0.0, z: 11.75 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -8.0, y: 0.0, z: 10.5 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -8.0, y: 0.0, z: 11.75 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_taproom_bar',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -8.0, y: 0.0, z: 6.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -8.0, y: 0.0, z: 4.75 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -8.0, y: 0.0, z: 6.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_kitchen_trough',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -10.5, y: 0.0, z: -5.75 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -10.5, y: 0.0, z: -6.75 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -10.5, y: 0.0, z: -5.75 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_bonded_cargo_pad',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 7.0, y: 0.0, z: 2.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 7.0, y: 0.0, z: 0.75 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 7.0, y: 0.0, z: 2.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_market_draw_well',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 12.0, y: 0.0, z: 11.25 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 12.0, y: 0.0, z: 10.25 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 12.0, y: 0.0, z: 11.25 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_kitchen_hearth',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -11.5, y: 0.0, z: -4.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -11.5, y: 0.0, z: -4.75 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -11.5, y: 0.0, z: -4.0 }), yaw: 0 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'door_tavern_front',
+      kind: 'door',
+      socket: 'sock_door_tavern_front',
+      at: Object.freeze([-8.0, 0.0, 10.0]),
+    }),
+    Object.freeze({
+      id: 'taproom_bar_counter',
+      kind: 'counter',
+      socket: 'sock_taproom_bar',
+      at: Object.freeze([-8.0, 1.0, 4.0]),
+    }),
+    Object.freeze({
+      id: 'tavern_kitchen_trough',
+      kind: 'water',
+      socket: 'sock_kitchen_trough',
+      at: Object.freeze([-10.5, 1.0, -7.5]),
+    }),
+    Object.freeze({
+      id: 'bonded_exchange_cargo',
+      kind: 'cargo',
+      socket: 'sock_bonded_cargo_pad',
+      at: Object.freeze([7.0, 0.25, 0.0]),
+      accepts: Object.freeze(['cargo', 'crate', 'parcel']),
+      clearanceM: Object.freeze([2.0, 1.5, 2.0]),
+    }),
+    Object.freeze({
+      id: 'market_draw_well',
+      kind: 'water',
+      socket: 'sock_market_draw_well',
+      at: Object.freeze([12.0, 1.125, 9.0]),
+    }),
+    Object.freeze({
+      id: 'kitchen_hearth_light',
+      kind: 'light',
+      socket: 'sock_kitchen_hearth',
+      at: Object.freeze([-11.5, 1.0, -5.5]),
+    }),
+  ]),
+});
+
 export function buildVisual(ctx = {}) {
   const options = (typeof ctx === 'object' && ctx !== null) ? ctx : {};
   const layout = options.layout ?? null;
@@ -718,6 +801,8 @@ export function buildVisual(ctx = {}) {
     fluidSources,
     hydroRotors,
     kineticParts,
+    interactionSockets,
+    atomicSpec,
     megacity,
     get disposed() { return disposed; },
     dispose() {
@@ -742,6 +827,8 @@ export const entry = Object.freeze({
   fluidSources,
   hydroRotors,
   kineticParts,
+  interactionSockets,
+  atomicSpec,
   megacity,
   buildVisual,
   build,

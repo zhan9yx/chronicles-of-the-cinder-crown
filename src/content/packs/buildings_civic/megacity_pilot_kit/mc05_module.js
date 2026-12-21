@@ -59,7 +59,7 @@ export const hydraulicSlots = Object.freeze({
 
 export const kineticParts = Object.freeze([]);
 
-export const atomicSpec = Object.freeze({
+export const megacitySpec = Object.freeze({
   kitId,
   entryId,
   zones: Object.freeze(['Zone B', 'Zone C', 'Zone D']),
@@ -78,7 +78,53 @@ export const atomicSpec = Object.freeze({
   lanternTopY: 12.0,
   subParts: Object.freeze(['bridge_main_structure']),
   dryHydraulic: true,
+  hasKineticParts: false,
   hasStaticWaterVoxels: false,
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_deck_gutter_inlet',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 10.25, z: -3.25 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 10.25, z: -4.25 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 10.25, z: -3.25 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_side_spout_out',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 10.25, z: 3.25 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 10.25, z: 4.25 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 10.25, z: 3.25 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_bridge_lantern_control',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -4.0625, y: 10.25, z: -4.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -4.0625, y: 11.5, z: -5.125 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -4.0625, y: 10.25, z: -4.0 }), yaw: 0 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'deck_gutter_inlet',
+      kind: 'water',
+      socket: 'sock_deck_gutter_inlet',
+      at: Object.freeze([0.0, 10.25, -4.25]),
+    }),
+    Object.freeze({
+      id: 'side_spout_out',
+      kind: 'water',
+      socket: 'sock_side_spout_out',
+      at: Object.freeze([0.0, 10.25, 4.25]),
+    }),
+    Object.freeze({
+      id: 'bridge_lantern_control',
+      kind: 'light',
+      socket: 'sock_bridge_lantern_control',
+      at: Object.freeze([-4.0625, 11.5, -5.125]),
+    }),
+  ]),
 });
 
 export const moduleMeta = Object.freeze({
@@ -107,6 +153,8 @@ export const moduleMeta = Object.freeze({
   ]),
   hydraulicSlots,
   kineticParts,
+  interactionSockets,
+  megacitySpec,
   atomicSpec,
 });
 
@@ -461,6 +509,8 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
     metadata: moduleMeta,
     hydraulicSlots,
     kineticParts,
+    interactionSockets,
+    megacitySpec,
     atomicSpec,
     glassPanes: [],
     clothParts: [],

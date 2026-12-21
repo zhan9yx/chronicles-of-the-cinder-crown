@@ -1,115 +1,63 @@
 /**
  * @file src/content/packs/maritime/hm_02_copperanvil_paddlewheel_ironclad.js
- * Skill 15 Mastercraft vessel module (HM-02 Seat 5):
- * `c2_sea_vessel_copperanvil_paddlewheel_ironclad`
+ * Phase 2 Unlocked Vessel (V-MED): `c2_sea_vessel_copperanvil_paddlewheel_ironclad`
  * (铜砧考工明轮蒸汽铁甲工作船 / Copperanvil Artificer Stepped-Paddlewheel Steam Ironclad).
  *
- * Heavy dwarven Copperanvil artificer ironclad steam workboat:
- * - Grounded at y = 0 on an armored flat-keel dark-iron hull with chamfered copper-spined ram bow,
- *   riveted iron hull plating, horizontal copper armor strakes, and stern bronze-hinged rudder.
- * - Stepped terraced armored side paddlewheel housings enclosing twin forged-iron paddlewheels on
- *   a transverse drive shaft.
- * - High-pressure copper-banded cylindrical boiler drum with clean recessed unlit firebox and a
- *   tall ringed iron funnel smokestack containing a TRUE unobstructed hollow vertical chimney flue
- *   (zero static fire or smoke voxels).
- * - Forward turntabled grappling crane boom with hanging 3-prong claw and foredeck winch drum,
- *   beveled armored conning wheelhouse with recessed vision slits (`glassPanes`), and an open
- *   stern iron coal bunker heaped with anthracite fuel.
+ * Scaled up in-place to real-world human (1.76m) scale at VS = 0.0625m (zero `three` imports):
+ * Segmented 3-node riveted ironclad hull (`bow`, `mid`, `stern`) totaling:
+ * L = 30.0m (target 25-34m), beam = 8.0m (target 6.5-8.5m), cabin headroom >= 2.35m.
+ * Multi-deck `roomKit`, 100% dry hollow hull with `fluidContainers`, twin paddlewheel + rudder
+ * `kineticParts`, pure-data XPBD pennants/awnings `clothParts` + `riggingLines`, physical
+ * `windPropulsion`, `interactionSockets`, and strict v1 `atomicSpec`.
  */
 
-import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../core/VoxelCraftKernel.js';
+import { paint } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const ITEM_ID = 'c2_sea_vessel_copperanvil_paddlewheel_ironclad';
 export const entryId = ITEM_ID;
 
-const VOXEL_SIZE = 0.04; // <= 0.04m vehicles_ships_and_mechanisms V3 standard
-const DIM_X = 96; // 3.84m beam across stepped armored paddlewheel housings
-const DIM_Y = 120; // 4.80m keel to ringed iron funnel crown
-const DIM_Z = 184; // 7.36m bow to stern
-
-const CX = 48;
-const CZ = 92;
-const SHAFT_Y = 21;
-const SHAFT_Z = 96;
-const STACK_X = 48;
-const STACK_Z = 82;
+const VS = 0.0625;
+const SEG_X = 128; // 8.00m beam (target 6.5-8.5m)
+const SEG_Y = 128; // 8.00m height (keel to ringed iron funnel crown)
+const SEG_Z = 160; // 10.00m x 3 = 30.00m length (target 25-34m)
 
 export const facadePlan = Object.freeze({
-  a: 10,
-  b: 86,
-  c: 14,
-  d: 170,
+  a: 12,
+  b: 116,
+  c: 16,
+  d: 464,
   grade: 0,
-  plate: 80,
+  plate: 88,
 });
-
-const r3 = (n) => Number(n.toFixed(3));
-const r4 = (n) => Number(n.toFixed(4));
-
-// Occupied bounds span x = 4..92 (cx = 48.5), z = 6..179 (cz = 93), y = 0..114 (minY = 0)
-const NOMINAL_CX = 48;
-const NOMINAL_CZ = 92;
-const localNominal = (x, y, z) =>
-  Object.freeze([
-    r4((x - NOMINAL_CX) * VOXEL_SIZE),
-    r4(y * VOXEL_SIZE),
-    r4((z - NOMINAL_CZ) * VOXEL_SIZE),
-  ]);
-
-const FLUE_CHANNELS = Object.freeze([
-  Object.freeze({
-    id: 'ironclad_main_funnel_flue',
-    kind: 'boiler_chimney_flue',
-    axis: Object.freeze([0, 1, 0]),
-    boundsVoxels: Object.freeze({ x0: STACK_X - 1, y0: 32, z0: STACK_Z - 1, x1: STACK_X + 1, y1: 114, z1: STACK_Z + 1 }),
-    base: localNominal(STACK_X, 32, STACK_Z),
-    outlet: localNominal(STACK_X, 114, STACK_Z),
-    clearDiameterMeters: r3(3 * VOXEL_SIZE),
-    unobstructed: true,
-  }),
-]);
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
-  storyHeightsMeters: Object.freeze([r3(28 * VOXEL_SIZE), r3(22 * VOXEL_SIZE)]),
+  storyHeightsMeters: Object.freeze([2.6, 2.5]),
   rooms: Object.freeze([
     Object.freeze({
-      id: 'ironclad_work_deck',
-      name: '铁甲工作船主作业甲板',
-      floor: 1,
-      floorYMeters: r3(22 * VOXEL_SIZE),
-      boundsVoxels: Object.freeze({ x0: 24, x1: 72, y0: 22, y1: 49, z0: 24, z1: 168 }),
+      id: 'lower_engine_hold',
+      name: '铁甲动力底舱',
+      floor: 0,
+      floorYMeters: 0.75,
       walkable: true,
     }),
     Object.freeze({
-      id: 'armored_wheelhouse_citadel',
+      id: 'wheelhouse_citadel',
       name: '装甲驾驶舵室',
-      floor: 2,
-      floorYMeters: r3(50 * VOXEL_SIZE),
-      boundsVoxels: Object.freeze({ x0: 38, x1: 58, y0: 50, y1: 70, z0: 110, z1: 132 }),
+      floor: 1,
+      floorYMeters: 3.6,
       walkable: true,
     }),
   ]),
   stairs: Object.freeze([
     Object.freeze({
-      id: 'wheelhouse_iron_ladder',
-      fromFloor: 1,
-      toFloor: 2,
-      boundsVoxels: Object.freeze({ x0: 44, x1: 52, y0: 22, y1: 50, z0: 135, z1: 141 }),
-      direction: 'north',
+      id: 'iron_companionway_ladder',
+      fromFloor: 0,
+      toFloor: 1,
+      direction: 'aft',
     }),
   ]),
-  doors: Object.freeze([
-    Object.freeze({
-      id: 'engine_casemate_hatch',
-      face: 'front',
-      floor: 1,
-      clearWidthMeters: r3(10 * VOXEL_SIZE),
-      clearHeightMeters: r3(18 * VOXEL_SIZE),
-      boundsVoxels: Object.freeze({ x0: 43, x1: 53, y0: 22, y1: 40, z0: 135, z1: 139 }),
-    }),
-  ]),
-  flueChannels: FLUE_CHANNELS,
 });
 
 export const spec = Object.freeze({
@@ -118,595 +66,453 @@ export const spec = Object.freeze({
   name: '铜砧考工明轮蒸汽铁甲工作船',
   nameZh: '铜砧考工明轮蒸汽铁甲工作船',
   nameEn: 'Copperanvil Artificer Stepped-Paddlewheel Steam Ironclad',
-  lore: '铜砧矮人考工锻造的重型铁甲明轮蒸汽工作船，深色铆接铁甲船壳镶嵌紫铜装甲带，两侧筑阶梯状装甲明轮罩，舯部立铜箍高压锅炉与带环铁烟囱，船艏配起重抓钩吊臂与绞盘，船艉设敞口煤仓。',
   category: 'vessel',
+  tier: 'V-MED',
   archetype: 'SeafaringVesselArchetypeBase',
   baseClass: 'SeafaringVesselArchetypeBase',
   polityId: 'copperanvil_artificer_guild',
   grade: 0,
-  footprintW: r3(88 * VOXEL_SIZE),
-  footprintD: r3(174 * VOXEL_SIZE),
-  totalHeightM: r3(115 * VOXEL_SIZE),
-  voxelSize: VOXEL_SIZE,
-  voxelSizeMeters: VOXEL_SIZE,
-  gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
-  tags: Object.freeze(['maritime', 'ironclad', 'dwarven', 'copperanvil', 'paddlewheel', 'steam', 'vessel']),
+  dryHull: true,
+  headroomM: 2.5,
+  nominalLengthM: 30.0,
+  nominalWidthM: 8.0,
+  nominalHeightM: 8.0,
+  voxelSize: VS,
+  voxelSizeMeters: VS,
+  segments: Object.freeze(['bow', 'mid', 'stern']),
+  tags: Object.freeze(['maritime', 'ironclad', 'dwarven', 'copperanvil', 'paddlewheel', 'steam', 'vessel', 'dry_hull']),
 });
 
-const ATOMIC_SPEC = Object.freeze({
-  itemId: ITEM_ID,
-  archetype: 'SeafaringVesselArchetypeBase',
-  category: 'vessel',
-  voxelSizeMeters: VOXEL_SIZE,
-  grade: 0,
-  flueChannels: FLUE_CHANNELS,
-  mechanisms: Object.freeze([
+export const windPropulsion = Object.freeze({
+  sailAreaM2: 140,
+  mastAxis: Object.freeze([0, 1, 0]),
+  windCatchEfficiency: 0.52,
+  rudderTorqueNm: 195000,
+  maxHullSpeedMps: 11.2,
+  draftM: 2.1,
+  displacementTons: 310,
+  propulsionMode: 'steam_paddle_hybrid',
+});
+
+export const kineticParts = Object.freeze([
+  Object.freeze({ id: 'port_paddlewheel', node: 'port_paddlewheel', kind: 'paddlewheel', axis: 'x', pivot: Object.freeze([-3.6, 2.2, 0.0]) }),
+  Object.freeze({ id: 'starboard_paddlewheel', node: 'starboard_paddlewheel', kind: 'paddlewheel', axis: 'x', pivot: Object.freeze([3.6, 2.2, 0.0]) }),
+  Object.freeze({ id: 'stern_rudder', node: 'stern_rudder', kind: 'rudder', axis: 'y', pivot: Object.freeze([0.0, 1.4, 14.2]) }),
+]);
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'ironclad_dry_bilge',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 18000,
+    spillRimY: 3.4,
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'ironclad_bilge_hatch_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: 0, y: 3.4, z: -2.0 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.85,
+      }),
+    ]),
+  }),
+]);
+
+export const clothParts = Object.freeze([
+  Object.freeze({
+    id: 'ironclad_stern_ensign',
+    kind: 'pennant',
+    material: 'silk',
+    color: 0x9e3b24,
+    anchors: Object.freeze([
+      Object.freeze([0.0, 7.6, 13.8]),
+      Object.freeze([0.0, 7.2, 16.0]),
+    ]),
+    thicknessM: 0.015,
+    windResponse: 0.88,
+  }),
+  Object.freeze({
+    id: 'ironclad_bow_jack',
+    kind: 'pennant',
+    material: 'silk',
+    color: 0xd9a441,
+    anchors: Object.freeze([
+      Object.freeze([0.0, 5.2, -14.2]),
+      Object.freeze([0.0, 5.0, -12.6]),
+    ]),
+    thicknessM: 0.014,
+    windResponse: 0.85,
+  }),
+  Object.freeze({
+    id: 'ironclad_wheelhouse_awning',
+    kind: 'awning',
+    material: 'silk',
+    color: 0x6e5434,
+    anchors: Object.freeze([
+      Object.freeze([-2.2, 6.4, 6.8]),
+      Object.freeze([2.2, 6.4, 6.8]),
+      Object.freeze([-2.2, 6.2, 9.6]),
+      Object.freeze([2.2, 6.2, 9.6]),
+    ]),
+    thicknessM: 0.018,
+    windResponse: 0.56,
+  }),
+]);
+
+export const riggingLines = Object.freeze([
+  Object.freeze({
+    id: 'rig_stack_stay_port_fore',
+    material: 'iron',
+    radiusM: 0.024,
+    points: Object.freeze([
+      Object.freeze([-2.8, 3.8, -5.0]),
+      Object.freeze([-0.8, 7.4, -1.5]),
+    ]),
+  }),
+  Object.freeze({
+    id: 'rig_stack_stay_stbd_fore',
+    material: 'iron',
+    radiusM: 0.024,
+    points: Object.freeze([
+      Object.freeze([2.8, 3.8, -5.0]),
+      Object.freeze([0.8, 7.4, -1.5]),
+    ]),
+  }),
+  Object.freeze({
+    id: 'rig_stack_stay_port_aft',
+    material: 'iron',
+    radiusM: 0.024,
+    points: Object.freeze([
+      Object.freeze([-2.8, 3.8, 2.5]),
+      Object.freeze([-0.8, 7.4, -1.5]),
+    ]),
+  }),
+  Object.freeze({
+    id: 'rig_stack_stay_stbd_aft',
+    material: 'iron',
+    radiusM: 0.024,
+    points: Object.freeze([
+      Object.freeze([2.8, 3.8, 2.5]),
+      Object.freeze([0.8, 7.4, -1.5]),
+    ]),
+  }),
+  Object.freeze({
+    id: 'rig_ensign_halyard',
+    material: 'silk',
+    radiusM: 0.016,
+    points: Object.freeze([
+      Object.freeze([0.0, 3.8, 13.8]),
+      Object.freeze([0.0, 7.6, 13.8]),
+    ]),
+  }),
+]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_ironclad_helm',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 3.6, z: 8.6 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 3.6, z: 9.2 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 3.6, z: 8.2 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_ironclad_coal_bunker',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 3.6, z: 11.4 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 3.6, z: 12.2 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 3.6, z: 10.8 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_ironclad_casemate_door',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 3.6, z: 5.4 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 3.6, z: 6.1 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 3.6, z: 4.9 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_ironclad_fore_winch',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -1.1, y: 3.6, z: -8.6 }), yaw: Math.PI * 0.5 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -0.7, y: 3.6, z: -8.6 }), yaw: Math.PI * 0.5 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -1.4, y: 3.6, z: -8.6 }), yaw: -Math.PI * 0.5 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'port_ironclad_helm', kind: 'helm', socket: 'sock_ironclad_helm', at: Object.freeze([0.0, 4.6, 9.6]) }),
     Object.freeze({
-      id: 'stepped_armored_paddlewheels',
-      kind: 'side_paddlewheel_shaft',
-      axis: Object.freeze([1, 0, 0]),
-      pivot: localNominal(CX, SHAFT_Y, SHAFT_Z),
-      radiusMeters: r3(16 * VOXEL_SIZE),
-      bladeCount: 10,
-      nominalRpm: 18,
+      id: 'port_ironclad_coal_bunker',
+      kind: 'storage',
+      socket: 'sock_ironclad_coal_bunker',
+      at: Object.freeze([0.0, 4.2, 12.6]),
+      accepts: Object.freeze(['coal', 'fuel', 'ore']),
+      slots: 12,
     }),
+    Object.freeze({ id: 'port_ironclad_casemate_door', kind: 'door', socket: 'sock_ironclad_casemate_door', at: Object.freeze([0.0, 4.5, 6.4]) }),
+    Object.freeze({ id: 'port_ironclad_fore_winch', kind: 'control', socket: 'sock_ironclad_fore_winch', at: Object.freeze([0.0, 4.3, -8.6]) }),
+  ]),
+});
+
+export const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({ id: 'plan', kind: 'plan', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([8.0, 8.0, 30.0]), options: Object.freeze(['primary_plan']) }),
+    Object.freeze({ id: 'armor_bulkhead', kind: 'wall', at: Object.freeze([0, 0.75, 0]), yaw: 0, sizeM: Object.freeze([0.25, 2.5, 8.0]), options: Object.freeze(['riveted_iron']) }),
+    Object.freeze({ id: 'iron_companionway_ladder', kind: 'stair', at: Object.freeze([0, 0.75, 6.2]), yaw: 0, sizeM: Object.freeze([1.4, 2.85, 3.2]), options: Object.freeze(['iron_ladder']) }),
+  ]),
+  variants: Object.freeze([
     Object.freeze({
-      id: 'foredeck_grappling_winch',
-      kind: 'crane_winch_drum',
-      axis: Object.freeze([1, 0, 0]),
-      pivot: localNominal(CX, 27, 49),
-      craneBoomPivot: localNominal(CX, 38, 40),
-      gearRatio: 0.35,
+      id: 'primary_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({ roomId: 'lower_engine_hold', floorId: 0, kind: 'hall', x: 0, z: -1.0, hx: 3.0, hz: 7.5, floorY: 0.75, ceiling: 2.6 }),
+        Object.freeze({ roomId: 'wheelhouse_citadel', floorId: 1, kind: 'hall', x: 0, z: 9.2, hx: 2.6, hz: 3.2, floorY: 3.6, ceiling: 2.5 }),
+      ]),
+      connectors: Object.freeze([
+        Object.freeze({ id: 'iron_companionway_ladder', kind: 'stair', from: 'lower_engine_hold', to: 'wheelhouse_citadel' }),
+      ]),
+      targets: Object.freeze([
+        Object.freeze({ id: 'hold_center', kind: 'room', at: Object.freeze([0, 0.75, -1.0]) }),
+        Object.freeze({ id: 'helm_station', kind: 'room', at: Object.freeze([0, 3.6, 9.2]) }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'armor_bulkhead', roomId: 'lower_engine_hold' }),
+      ]),
+    }),
+    Object.freeze({ id: 'riveted_iron', kind: 'wall', material: 'timber' }),
+    Object.freeze({
+      id: 'iron_ladder',
+      kind: 'stair',
+      widthM: 1.0,
+      points: Object.freeze([
+        Object.freeze([0, 0, -1.0]),
+        Object.freeze([0, 2.85, 1.0]),
+      ]),
     }),
   ]),
 });
 
-const KINETIC_METADATA = Object.freeze({
-  paddlewheelAxis: Object.freeze([1, 0, 0]),
-  paddlewheelPivot: localNominal(CX, SHAFT_Y, SHAFT_Z),
-  portWheelCenter: localNominal(14, SHAFT_Y, SHAFT_Z),
-  starboardWheelCenter: localNominal(82, SHAFT_Y, SHAFT_Z),
-  wheelRadiusMeters: r3(16 * VOXEL_SIZE),
-  bladeCount: 10,
-  winchAxis: Object.freeze([1, 0, 0]),
-  winchPivot: localNominal(CX, 27, 49),
-  craneBoomPivot: localNominal(CX, 38, 40),
-  winchGearRatio: 0.35,
-  steamDriven: true,
-});
+function hullHalfWidthM(globalZ) {
+  // globalZ in [-15, +15]; dwarven faceted ram bow (-15) & squared armored stern (+15)
+  if (globalZ < -5.5) {
+    const t = Math.max(0, Math.min(1, (globalZ + 15.0) / 9.5));
+    return 0.45 + 3.55 * Math.pow(t, 0.85);
+  }
+  if (globalZ > 9.5) {
+    const t = Math.max(0, Math.min(1, (15.0 - globalZ) / 5.5));
+    return 2.4 + 1.6 * Math.pow(t, 0.72);
+  }
+  return 4.0; // 8.0m beam
+}
 
-const FACILITIES = Object.freeze({
-  hearths: Object.freeze([
-    Object.freeze({
-      id: 'copper_banded_boiler_firebox',
-      type: 'steam_boiler_hearth',
-      position: localNominal(CX, 27, 74),
-      flueChannelIds: Object.freeze(['ironclad_main_funnel_flue']),
-      unlitStaticGeometry: true,
-    }),
-  ]),
-  mechanisms: Object.freeze([
-    Object.freeze({
-      id: 'stepped_armored_paddlewheels',
-      type: 'paddlewheel_drive',
-      axis: Object.freeze([1, 0, 0]),
-      pivot: localNominal(CX, SHAFT_Y, SHAFT_Z),
-      gearRatio: 1.0,
-    }),
-    Object.freeze({
-      id: 'foredeck_grappling_winch',
-      type: 'grappling_crane_winch',
-      axis: Object.freeze([1, 0, 0]),
-      pivot: localNominal(CX, 27, 49),
-      gearRatio: 0.35,
-    }),
-  ]),
-});
+function buildIroncladSegment(segName, zCenterM, options = {}) {
+  const g = new VoxelCraftGrid(SEG_X, SEG_Y, SEG_Z, { voxelSizeMeters: VS });
+  const ironDark = paint('metal', 0x262c33);
+  const ironMid = paint('metal', 0x3f4752);
+  const copper = paint('metal', 0xb86238);
+  const brass = paint('metal', 0xd6ad4b);
+  const deckOak = paint('timber', 0x61442c);
+  const coalDark = paint('ashlar', 0x1e2124);
 
-function measureOccupiedBounds(g) {
-  let minVX = g.dimX;
-  let minVY = g.dimY;
-  let minVZ = g.dimZ;
-  let maxVX = -1;
-  let maxVY = -1;
-  let maxVZ = -1;
-  for (let y = 0; y < g.dimY; y += 1) {
-    for (let z = 0; z < g.dimZ; z += 1) {
-      for (let x = 0; x < g.dimX; x += 1) {
-        if (!g.get(x, y, z)) continue;
-        if (x < minVX) minVX = x;
-        if (x > maxVX) maxVX = x;
-        if (y < minVY) minVY = y;
-        if (y > maxVY) maxVY = y;
-        if (z < minVZ) minVZ = z;
-        if (z > maxVZ) maxVZ = z;
-      }
+  const cx = Math.floor(SEG_X / 2);
+  const halfSegM = (SEG_Z * VS) * 0.5;
+
+  for (let z = 0; z < SEG_Z; z++) {
+    const globalZ = zCenterM - halfSegM + z * VS;
+    const hwM = hullHalfWidthM(globalZ);
+    const halfV = Math.max(3, Math.min(cx - 2, Math.floor(hwM / VS)));
+
+    // Heavy flat-keel bottom (y = 0..4)
+    g.box(cx - halfV, 0, z, cx + halfV, 4, z, ironDark, 'forged_metal');
+
+    // Riveted dark-iron outer hull walls & copper armor strakes (dry hollow interior y = 5..55)
+    for (let y = 5; y <= 55; y++) {
+      const isCopperStrake = (y >= 20 && y <= 23) || (y >= 44 && y <= 47);
+      const col = isCopperStrake ? copper : y < 20 ? ironDark : ironMid;
+      g.box(cx - halfV, y, z, cx - halfV + 2, y, z, col, 'forged_metal');
+      g.box(cx + halfV - 2, y, z, cx + halfV, y, z, col, 'forged_metal');
     }
+
+    // Armored main work deck (y = 56..58) with brass-riveted bulwark coping (y = 59..64)
+    const isForeOak = globalZ < -4.0;
+    g.box(cx - halfV, 56, z, cx + halfV, 58, z, isForeOak ? deckOak : ironMid, isForeOak ? 1 : 'forged_metal');
+    const isRivet = z % 12 === 0;
+    g.box(cx - halfV, 59, z, cx - halfV + 2, 64, z, isRivet ? brass : ironDark, 'forged_metal');
+    g.box(cx + halfV - 2, 59, z, cx + halfV, 64, z, isRivet ? brass : ironDark, 'forged_metal');
   }
-  return { minVX, minVY, minVZ, maxVX, maxVY, maxVZ };
-}
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
-  const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
-  const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
-  const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
-  const by = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.max(y0, y1))));
-  const az = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.min(z0, z1))));
-  const bz = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.max(z0, z1))));
-  g.box(ax, ay, az, bx, by, bz, color, mat);
-}
-
-function coarsePaint(kind, base, step = 4) {
-  const fn = paint(kind, base);
-  return (x, y, z) =>
-    fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
-}
-
-function addBeam(g, p0, p1, r, color, mat = 1) {
-  const [x0, y0, z0] = p0;
-  const [x1, y1, z1] = p1;
-  const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0));
-  for (let i = 0; i <= steps; i += 1) {
-    const t = i / Math.max(1, steps);
-    const x = Math.round(x0 + (x1 - x0) * t);
-    const y = Math.round(y0 + (y1 - y0) * t);
-    const z = Math.round(z0 + (z1 - z0) * t);
-    clampBox(g, x - r, y - r, z - r, x + r, y + r, z + r, color, mat);
-  }
-}
-
-// Angular dwarven armored ironclad hull half-beam profile (z = 6 bow -> z = 178 stern)
-function hullHalfBeam(z, y) {
-  let baseHalf = 25;
-  if (z < 46) {
-    // Angular faceted dwarven wedge bow
-    const t = Math.max(0, (z - 6) / 40);
-    baseHalf = 2 + 23 * Math.pow(t, 0.85);
-  } else if (z > 148) {
-    // Squared armored stern taper
-    const t = Math.max(0, (178 - z) / 30);
-    baseHalf = 13 + 12 * Math.pow(t, 0.72);
-  }
-  // Slight tumblehome armor slope above y = 14
-  const bevel = y < 6 ? -Math.round((6 - y) * 0.5) : y > 16 ? -Math.round((y - 16) * 0.25) : 0;
-  return Math.max(1, Math.round(baseHalf + bevel));
-}
-
-// Heavy forged-iron paddlewheel with copper-shod blades
-function addIronPaddlewheel(g, x0, x1, P) {
-  const wheelR = 16;
-  const xMid = Math.round((x0 + x1) * 0.5);
-  for (const rx of [x0 + 1, x1 - 1]) {
-    for (let dy = -wheelR; dy <= wheelR; dy += 1) {
-      for (let dz = -wheelR; dz <= wheelR; dz += 1) {
-        const dist = Math.hypot(dy, dz);
-        const isRim = dist >= wheelR - 1.6 && dist <= wheelR;
-        const isHub = dist <= 3.5;
-        const isSpoke =
-          !isHub &&
-          dist < wheelR - 1 &&
-          (Math.abs(dy) <= 0.8 || Math.abs(dz) <= 0.8 || Math.abs(Math.abs(dy) - Math.abs(dz)) <= 0.8);
-        if (!isRim && !isHub && !isSpoke) continue;
-        clampBox(g, rx, SHAFT_Y + dy, SHAFT_Z + dz, rx, SHAFT_Y + dy, SHAFT_Z + dz, isHub ? P.copperBright : P.ironDark, 'forged_metal');
-      }
+  if (segName === 'bow') {
+    // Copper-spined armored ram prow & foredeck winch pedestal
+    g.box(cx - 6, 6, 0, cx + 6, 36, 18, copper, 'forged_metal');
+    g.box(cx - 3, 18, 0, cx + 3, 46, 10, brass, 'forged_metal');
+    g.box(cx - 10, 59, 68, cx + 10, 72, 86, ironDark, 'forged_metal');
+    g.box(cx - 12, 64, 74, cx + 12, 68, 80, brass, 'forged_metal');
+    // Bow jack mast
+    g.box(cx - 1, 59, 12, cx + 1, 86, 14, ironMid, 'forged_metal');
+  } else if (segName === 'mid') {
+    // Stepped armored side paddlewheel housings (port & starboard) + transverse shaft
+    for (const side of [-1, 1]) {
+      const px = side < 0 ? 4 : SEG_X - 22;
+      g.box(px, 24, 52, px + 18, 66, 108, ironMid, 'forged_metal');
+      g.box(px + 2, 67, 60, px + 16, 78, 100, ironDark, 'forged_metal');
+      g.box(px + 4, 79, 68, px + 14, 86, 92, copper, 'forged_metal');
+      g.box(px, 65, 52, px + 18, 66, 108, brass, 'forged_metal');
     }
+    // Copper-banded boiler drum & tall hollow ringed iron funnel smokestack (y = 59..124)
+    g.box(cx - 14, 59, 36, cx + 14, 78, 72, ironDark, 'forged_metal');
+    g.box(cx - 15, 62, 42, cx + 15, 65, 45, copper, 'forged_metal');
+    g.box(cx - 15, 62, 62, cx + 15, 65, 65, copper, 'forged_metal');
+    // Hollow chimney flue: clearBox inside funnel
+    g.box(cx - 9, 78, 45, cx + 9, 124, 63, ironDark, 'forged_metal');
+    g.clearBox(cx - 5, 78, 49, cx + 5, 125, 59);
+    g.box(cx - 10, 120, 44, cx + 10, 124, 64, copper, 'forged_metal');
+  } else {
+    // Armored wheelhouse citadel with >= 2.5m clear interior headroom (y = 59..100 -> 2.56m)
+    const wh = 28;
+    g.box(cx - wh, 59, 16, cx + wh, 100, 68, ironMid, 'forged_metal');
+    g.clearBox(cx - wh + 3, 59, 19, cx + wh - 3, 98, 65);
+    g.box(cx - wh - 2, 101, 14, cx + wh + 2, 104, 70, brass, 'forged_metal');
+    // Stern open coal bunker heaped with dark anthracite
+    g.box(cx - 24, 59, 86, cx + 24, 72, 134, ironDark, 'forged_metal');
+    g.clearBox(cx - 21, 61, 89, cx + 21, 73, 131);
+    g.box(cx - 19, 61, 91, cx + 19, 69, 129, coalDark, 1);
+    // Ensign mast & stern rudder post
+    g.box(cx - 1, 59, 140, cx + 1, 122, 142, ironMid, 'forged_metal');
+    g.box(cx - 2, 8, 150, cx + 2, 48, 157, copper, 'forged_metal');
   }
-  const BLADES = 10;
-  for (let b = 0; b < BLADES; b += 1) {
-    const ang = (b * Math.PI * 2) / BLADES;
-    const cosA = Math.cos(ang);
-    const sinA = Math.sin(ang);
-    for (let r = wheelR - 4; r <= wheelR; r += 1) {
-      const py = Math.round(SHAFT_Y + sinA * r);
-      const pz = Math.round(SHAFT_Z + cosA * r);
-      clampBox(g, x0, py, pz, x1, py, pz, r >= wheelR - 1 ? P.copperMid : P.ironMid, 'forged_metal');
-    }
-  }
-  clampBox(g, xMid - 2, SHAFT_Y - 2, SHAFT_Z - 2, xMid + 2, SHAFT_Y + 2, SHAFT_Z + 2, P.brass, 'forged_metal');
+
+  return buildCraftAssetHandle(`${ITEM_ID}_${segName}`, g, {
+    materialKey: 'forged_metal',
+    groundOffsetY: 0,
+    lodLevel: options.lodLevel ?? 0,
+  });
 }
 
-// Dwarven STEPPED armored paddlewheel casemate housing (3 geometric terraced armor tiers!)
-function addSteppedPaddleHousing(g, x0, x1, isPort, P) {
-  const xOuter = isPort ? x0 - 1 : x1 + 1;
-  const xInner = isPort ? x1 + 1 : x0 - 1;
-  const tiers = [
-    { y0: SHAFT_Y + 1, y1: SHAFT_Y + 10, halfZ: 20, col: P.ironHullMid },
-    { y0: SHAFT_Y + 11, y1: SHAFT_Y + 18, halfZ: 15, col: P.ironHullDark },
-    { y0: SHAFT_Y + 19, y1: SHAFT_Y + 24, halfZ: 9, col: P.ironHullMid },
+export function buildHm02CopperanvilPaddlewheelIronclad(idOrCtx = {}, maybeCtx = {}) {
+  const options =
+    idOrCtx && typeof idOrCtx === 'object' && !Array.isArray(idOrCtx)
+      ? idOrCtx
+      : maybeCtx && typeof maybeCtx === 'object'
+        ? maybeCtx
+        : {};
+  const bowHandle = buildIroncladSegment('bow', -10.0, options);
+  const midHandle = buildIroncladSegment('mid', 0.0, options);
+  const sternHandle = buildIroncladSegment('stern', 10.0, options);
+
+  const halfWidthM = (SEG_X * VS) * 0.5;
+  const halfLenM = 15.0; // 30.0m total
+  const maxHeightM = SEG_Y * VS; // 8.0m
+
+  const placedSegments = [
+    { name: 'bow', position: [0, 0, -10.0], handle: bowHandle },
+    { name: 'mid', position: [0, 0, 0.0], handle: midHandle },
+    { name: 'stern', position: [0, 0, 10.0], handle: sternHandle },
   ];
 
-  for (let i = 0; i < tiers.length; i += 1) {
-    const t = tiers[i];
-    const z0 = SHAFT_Z - t.halfZ;
-    const z1 = SHAFT_Z + t.halfZ;
-    // Outer & inner armored cheek plates + fore/aft bulkheads + top deck plate
-    clampBox(g, xOuter, t.y0, z0, xOuter, t.y1, z1, t.col, 'forged_metal');
-    clampBox(g, xInner, t.y0, z0, xInner, t.y1, z1, t.col, 'forged_metal');
-    clampBox(g, x0 - 1, t.y0, z0, x1 + 1, t.y1, z0 + 1, P.ironDark, 'forged_metal');
-    clampBox(g, x0 - 1, t.y0, z1 - 1, x1 + 1, t.y1, z1, P.ironDark, 'forged_metal');
-    clampBox(g, x0 - 1, t.y1, z0, x1 + 1, t.y1, z1, P.ironHullDark, 'forged_metal');
-    // Copper beveled cornice rib crowning each stepped tier!
-    clampBox(g, xOuter, t.y1, z0 - 1, xOuter, t.y1, z1 + 1, P.copperMid, 'forged_metal');
-    clampBox(g, x0 - 1, t.y1 + 1, z0, x1 + 1, t.y1 + 1, z0, P.copperBright, 'forged_metal');
-    clampBox(g, x0 - 1, t.y1 + 1, z1, x1 + 1, t.y1 + 1, z1, P.copperBright, 'forged_metal');
+  const children = [];
+  let vertexCount = 0;
+  let triangleCount = 0;
+  let quadCount = 0;
+  let drawCalls = 0;
+  let solidVoxels = 0;
+
+  for (const seg of placedSegments) {
+    const obj = seg.handle.object3D;
+    children.push({
+      isObject3D: true,
+      type: 'Group',
+      name: seg.name,
+      position: seg.position,
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1],
+      bounds: obj.bounds,
+      buffers: obj.buffers,
+      children: obj.children || [],
+      stats: seg.handle.stats,
+    });
+    const st = seg.handle.stats || {};
+    vertexCount += st.vertexCount || 0;
+    triangleCount += st.triangleCount || 0;
+    quadCount += st.quadCount || 0;
+    drawCalls += st.drawCalls || 0;
+    solidVoxels += st.solidVoxels || 0;
   }
-  // Copperanvil chevron emblem & bronze rivet bosses on outer stepped armor face
-  clampBox(g, xOuter, SHAFT_Y + 4, SHAFT_Z - 6, xOuter, SHAFT_Y + 14, SHAFT_Z + 6, P.copperDark, 'forged_metal');
-  clampBox(g, xOuter, SHAFT_Y + 6, SHAFT_Z - 4, xOuter, SHAFT_Y + 12, SHAFT_Z + 4, P.brass, 'forged_metal');
-  clampBox(g, xOuter, SHAFT_Y + 8, SHAFT_Z - 2, xOuter, SHAFT_Y + 10, SHAFT_Z + 2, P.ironDark, 'forged_metal');
-  // Top bronze steam relief exhaust louver on tier 3 crown
-  clampBox(g, x0 + 2, SHAFT_Y + 25, SHAFT_Z - 3, x1 - 2, SHAFT_Y + 26, SHAFT_Z + 3, P.copperBright, 'forged_metal');
-}
 
-export function buildHm02CopperanvilPaddlewheelIronclad(options = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
-
-  const P = {
-    ironHullDark: coarsePaint('metal', 0x2b3138, 4),
-    ironHullMid: coarsePaint('metal', 0x3d454e, 4),
-    ironDark: 0x23282e,
-    ironMid: 0x4b545e,
-    ironLight: 0x67717c,
-    copperDark: 0x874529,
-    copperMid: coarsePaint('metal', 0xb86238, 4),
-    copperMidFlat: 0xb86238,
-    copperBright: 0xd9804e,
-    brass: 0xc99c45,
-    brassBright: 0xe3ba5d,
-    deckOak: coarsePaint('timber', 0x634934, 4),
-    deckOakDark: 0x4a3525,
-    deckSteel: coarsePaint('metal', 0x454d56, 4),
-    coalDark: coarsePaint('ashlar', 0x1e2124, 4),
-    coalGloss: 0x343a40,
-    hempCable: 0xb89b6a,
-    slitGlow: 0xffd378,
-    bannerCopper: 0x9e3b24,
+  const bounds = {
+    min: { x: -halfWidthM, y: 0, z: -halfLenM },
+    max: { x: halfWidthM, y: maxHeightM, z: halfLenM },
   };
 
-  const glassSpecs = [];
-  const clothSpecs = [];
+  const stats = {
+    vertexCount,
+    triangleCount,
+    quadCount,
+    drawCalls,
+    solidVoxels,
+    voxelSizeMeters: VS,
+  };
 
-  // =========================================================================
-  // 1. RIVETED DARK-IRON HULL PLATING, COPPER STRAKES & RAM PROW (y = 0..27)
-  // =========================================================================
-  for (let z = 6; z <= 178; z += 1) {
-    for (let y = 0; y <= 21; y += 1) {
-      if (z < 16 && y < Math.floor((16 - z) * 0.4)) continue;
-      if (z > 170 && y < Math.floor((z - 170) * 0.5)) continue;
-      const hb = hullHalfBeam(z, y);
-      const isCopperStrake = y === 9 || y === 10 || y === 17 || y === 18;
-      const isDeck = y === 21;
-      if (isDeck) {
-        const useOak = z >= 22 && z <= 64 && Math.abs(CX) > 0;
-        const deckCol = useOak ? (z % 4 === 0 ? P.deckOakDark : P.deckOak) : P.deckSteel;
-        clampBox(g, CX - hb, y, z, CX + hb, y, z, deckCol, useOak ? 1 : 'forged_metal');
-      } else if (y <= 3 || z < 16 || z > 168) {
-        clampBox(g, CX - hb, y, z, CX + hb, y, z, isCopperStrake ? P.copperMid : P.ironHullDark, 'forged_metal');
-      } else {
-        const wallCol = isCopperStrake ? P.copperMid : y < 9 ? P.ironHullDark : P.ironHullMid;
-        clampBox(g, CX - hb, y, z, CX - hb + 2, y, z, wallCol, 'forged_metal');
-        clampBox(g, CX + hb - 2, y, z, CX + hb, y, z, wallCol, 'forged_metal');
-      }
-    }
+  const object3D = {
+    isObject3D: true,
+    type: 'Group',
+    name: ITEM_ID,
+    assetId: ITEM_ID,
+    bounds,
+    children,
+    stats,
+    userData: { entryId: ITEM_ID, tier: 'V-MED', dryHull: true },
+    disposed: false,
+    dispose() {
+      this.disposed = true;
+      for (const seg of placedSegments) seg.handle.dispose?.();
+    },
+  };
 
-    // Sloped armored gunwale bulwarks with brass rivet bosses (y = 22..27)
-    const hbTop = hullHalfBeam(z, 21);
-    const inSponsonGap = z >= 76 && z <= 118;
-    if (!inSponsonGap) {
-      const isRivet = z % 8 === 0;
-      clampBox(g, CX - hbTop, 22, z, CX - hbTop + 1, 26, z, P.ironHullDark, 'forged_metal');
-      clampBox(g, CX + hbTop - 1, 22, z, CX + hbTop, 26, z, P.ironHullDark, 'forged_metal');
-      clampBox(g, CX - hbTop, 27, z, CX - hbTop + 1, 27, z, isRivet ? P.brass : P.copperMidFlat, 'forged_metal');
-      clampBox(g, CX + hbTop - 1, 27, z, CX + hbTop, 27, z, isRivet ? P.brass : P.copperMidFlat, 'forged_metal');
-    }
-  }
-  // Reinforced forged-copper ram prow spine along bow stem (z = 5..14, y = 4..26)
-  clampBox(g, CX - 1, 4, 5, CX + 1, 26, 9, P.copperBright, 'forged_metal');
-  clampBox(g, CX - 2, 10, 8, CX + 2, 24, 12, P.copperDark, 'forged_metal');
-
-  // Armored stern transom & bronze-hinged iron rudder (z = 177..180)
-  clampBox(g, CX - 13, 22, 177, CX + 13, 27, 178, P.ironHullDark, 'forged_metal');
-  clampBox(g, CX - 13, 27, 177, CX + 13, 27, 178, P.copperMidFlat, 'forged_metal');
-  clampBox(g, CX - 1, 2, 176, CX + 1, 19, 180, P.ironDark, 'forged_metal');
-  clampBox(g, CX - 1, 6, 176, CX + 1, 8, 179, P.brass, 'forged_metal');
-  clampBox(g, CX - 1, 14, 176, CX + 1, 16, 179, P.brass, 'forged_metal');
-
-  // Heavy armored sponson guards framing the stepped paddlewheel housings (z = 64..128, y = 16..21)
-  for (let z = 64; z <= 128; z += 1) {
-    const dist = Math.abs(z - SHAFT_Z);
-    const proj = dist <= 20 ? 18 : Math.max(0, Math.round(18 * (1 - (dist - 20) / 13)));
-    if (proj <= 0) continue;
-    clampBox(g, CX - 26 - proj, 17, z, CX - 25, 20, z, P.ironHullDark, 'forged_metal');
-    clampBox(g, CX - 26 - proj, 21, z, CX - 25, 21, z, P.copperMidFlat, 'forged_metal');
-    clampBox(g, CX + 25, 17, z, CX + 26 + proj, 20, z, P.ironHullDark, 'forged_metal');
-    clampBox(g, CX + 25, 21, z, CX + 26 + proj, 21, z, P.copperMidFlat, 'forged_metal');
-  }
-  // Open wheel wells under port & starboard sponsons
-  g.clearBox(6, 16, 77, 22, 22, 115);
-  g.clearBox(74, 16, 77, 90, 22, 115);
-
-  // =========================================================================
-  // 2. TWIN FORGED-IRON PADDLEWHEELS & STEPPED ARMORED HOUSINGS
-  // =========================================================================
-  clampBox(g, 5, SHAFT_Y - 1, SHAFT_Z - 1, 91, SHAFT_Y + 1, SHAFT_Z + 1, P.ironDark, 'forged_metal');
-  addIronPaddlewheel(g, 9, 20, P);
-  addIronPaddlewheel(g, 76, 87, P);
-  addSteppedPaddleHousing(g, 9, 20, true, P);
-  addSteppedPaddleHousing(g, 76, 87, false, P);
-
-  // =========================================================================
-  // 3. HIGH-PRESSURE COPPER-BANDED BOILER DRUM & TALL RINGED IRON FUNNEL
-  // =========================================================================
-  // Horizontal cylindrical high-pressure iron boiler drum (x = 35..61, z = 68..102, y = 22..48)
-  for (let dx = -13; dx <= 13; dx += 1) {
-    const h = Math.round(Math.sqrt(Math.max(0, 13 * 13 - dx * dx)));
-    const yTop = 35 + h;
-    const yBot = Math.max(22, 35 - h);
-    clampBox(g, CX + dx, yBot, 68, CX + dx, yTop, 102, P.ironHullDark, 'forged_metal');
-  }
-  // Thick forged-copper pressure bands wrapping the boiler drum
-  for (const bz of [71, 79, 87, 95, 101]) {
-    for (let dx = -14; dx <= 14; dx += 1) {
-      const h = Math.round(Math.sqrt(Math.max(0, 14 * 14 - dx * dx)));
-      const yTop = 35 + h;
-      const yBot = Math.max(22, 35 - h);
-      clampBox(g, CX + dx, yBot, bz, CX + dx, yTop, bz + 1, P.copperBright, 'forged_metal');
-    }
-  }
-  // Clean recessed unlit boiler firebox chamber on front face (z = 68..80, y = 23..33) — ZERO fire/smoke!
-  g.clearBox(41, 23, 68, 55, 33, 81);
-  clampBox(g, 40, 22, 67, 56, 23, 68, P.brass, 'forged_metal');
-  clampBox(g, 40, 33, 67, 56, 34, 68, P.brass, 'forged_metal');
-  for (const gx of [44, 48, 52]) {
-    clampBox(g, gx, 23, 69, gx, 32, 69, P.ironDark, 'forged_metal');
-  }
-  // Twin curved copper high-pressure steam pipes routing from boiler top aft to engine room
-  for (const px of [40, 56]) {
-    clampBox(g, px - 1, 47, 94, px + 1, 53, 96, P.copperBright, 'forged_metal');
-    clampBox(g, px - 1, 51, 95, px + 1, 53, 108, P.copperBright, 'forged_metal');
-  }
-  // Brass pressure dome & gauge dial on forward boiler crown
-  clampBox(g, CX - 3, 48, 92, CX + 3, 53, 98, P.brass, 'forged_metal');
-  clampBox(g, CX - 2, 54, 93, CX + 2, 55, 97, P.brassBright, 'forged_metal');
-
-  // Tall ringed iron funnel smokestack (center STACK_X = 48, STACK_Z = 82, y = 46..114)
-  // Carves TRUE unobstructed hollow vertical chimney flue (x = 47..49, z = 81..83, y = 32..118)!
-  for (let y = 46; y <= 114; y += 1) {
-    let rOut = 6;
-    if (y >= 76 && y <= 105) rOut = 5;
-    if (y >= 106 && y <= 110) rOut = 6;
-    if (y >= 111) rOut = 7;
-    const isCopperRing = y === 54 || y === 66 || y === 78 || y === 90 || y === 102 || y === 109;
-    const isCrown = y >= 112;
-
-    for (let dx = -rOut; dx <= rOut; dx += 1) {
-      for (let dz = -rOut; dz <= rOut; dz += 1) {
-        if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) continue; // Keep central flue 100% open air!
-        const dist = Math.hypot(dx, dz);
-        if (dist > rOut + 0.25) continue;
-        if (y >= 113 && (Math.abs(dx) + Math.abs(dz)) % 2 === 1) continue;
-        const col = isCrown ? P.brass : isCopperRing ? P.copperBright : P.ironHullDark;
-        clampBox(g, STACK_X + dx, y, STACK_Z + dz, STACK_X + dx, y, STACK_Z + dz, col, 'forged_metal');
-      }
-    }
-  }
-
-  // =========================================================================
-  // 4. FORWARD GRAPPLING CRANE BOOM & FOREDECK WINCH DRUM (z = 12..56)
-  // =========================================================================
-  // Heavy riveted iron winch drum frame bolted to foredeck (x = 37..59, z = 45..54, y = 22..33)
-  clampBox(g, 37, 22, 46, 40, 32, 53, P.ironHullDark, 'forged_metal');
-  clampBox(g, 56, 22, 46, 59, 32, 53, P.ironHullDark, 'forged_metal');
-  // Coiled hawser winch drum cylinder & bronze ratchet gear
-  clampBox(g, 41, 24, 47, 55, 30, 51, P.hempCable);
-  clampBox(g, 40, 23, 46, 41, 31, 52, P.brass, 'forged_metal');
-  clampBox(g, 55, 23, 46, 56, 31, 52, P.brass, 'forged_metal');
-  clampBox(g, 35, 26, 48, 61, 28, 50, P.ironDark, 'forged_metal');
-
-  // Turntabled copper-ringed crane kingpost pedestal (x = 43..53, z = 35..44, y = 22..44)
-  clampBox(g, 43, 22, 35, 53, 28, 44, P.ironHullMid, 'forged_metal');
-  clampBox(g, 42, 28, 34, 54, 30, 45, P.copperBright, 'forged_metal');
-  clampBox(g, 45, 31, 37, 51, 44, 42, P.ironHullDark, 'forged_metal');
-
-  // Twin-truss angled grappling crane boom reaching out over the bow (z = 40, y = 37 -> z = 12, y = 66)
-  addBeam(g, [45, 37, 40], [46, 66, 12], 1, P.ironHullMid, 'forged_metal');
-  addBeam(g, [51, 37, 40], [50, 66, 12], 1, P.ironHullMid, 'forged_metal');
-  // Copper cross-rungs along the crane boom lattice
-  for (let s = 1; s <= 5; s += 1) {
-    const t = s / 6;
-    const by = Math.round(37 + 29 * t);
-    const bz = Math.round(40 - 28 * t);
-    clampBox(g, 45, by, bz, 51, by + 1, bz, P.copperMidFlat, 'forged_metal');
-  }
-  // Upper tension stay cable from winch frame up to crane boom tip
-  addBeam(g, [CX, 44, 40], [CX, 66, 14], 0, P.hempCable);
-  // Boom tip bronze pulley sheave & vertical hoist chain descending to 3-prong grappling claw
-  clampBox(g, 46, 64, 11, 50, 68, 14, P.brass, 'forged_metal');
-  clampBox(g, CX, 43, 13, CX, 64, 13, P.ironDark, 'forged_metal');
-  // 3-prong forged-iron grappling claw suspended cleanly above bow (y = 36..43, z = 11..15)
-  clampBox(g, CX - 1, 40, 12, CX + 1, 43, 14, P.brass, 'forged_metal');
-  for (const [dx, dz] of [[-3, 0], [3, 0], [0, -3]]) {
-    clampBox(g, CX + dx, 37, 13 + dz, CX + Math.sign(dx), 40, 13 + Math.sign(dz), P.ironLight, 'forged_metal');
-    clampBox(g, CX + dx, 36, 13 + dz, CX + dx, 38, 13 + dz, P.copperBright, 'forged_metal');
-  }
-
-  // =========================================================================
-  // 5. ARMORED ENGINE CASEMATE & CONNING WHEELHOUSE WITH VISION SLITS
-  // =========================================================================
-  // Lower beveled armored engine casemate (x = 30..66, z = 104..138, y = 22..49)
-  clampBox(g, 30, 22, 104, 66, 48, 138, P.ironHullMid, 'forged_metal');
-  g.clearBox(33, 23, 107, 63, 46, 135);
-  // Copper armor belt & corner pilasters on lower casemate
-  clampBox(g, 29, 47, 103, 67, 49, 139, P.copperMidFlat, 'forged_metal');
-  for (const px of [30, 65]) {
-    for (const pz of [104, 137]) {
-      clampBox(g, px, 22, pz, px + 1, 49, pz + 1, P.ironDark, 'forged_metal');
-    }
-  }
-  // Armored portholes on port & starboard casemate walls
-  for (const wz of [114, 128]) {
-    for (const [wx, face, sign] of [[30, 'left', -1], [66, 'right', 1]]) {
-      g.clearBox(wx - 1, 32, wz - 3, wx + 1, 38, wz + 3);
-      clampBox(g, wx - sign * 2, 32, wz - 3, wx - sign * 2, 38, wz + 3, P.slitGlow, 'emissive_glass');
-      clampBox(g, wx, 31, wz - 4, wx, 31, wz + 4, P.brass, 'forged_metal');
-      clampBox(g, wx, 39, wz - 4, wx, 39, wz + 4, P.brass, 'forged_metal');
-      glassSpecs.push({
-        face,
-        plane: wx,
-        u: wz,
-        v: 35,
-        d: -0.5,
-        size: [r3(6 * VOXEL_SIZE), r3(6 * VOXEL_SIZE)],
-        tint: 0xffd580,
-      });
-    }
-  }
-  // Aft armored engine hatchway (z = 138) + iron ladder ascending to conning wheelhouse
-  g.clearBox(43, 22, 135, 53, 40, 139);
-  clampBox(g, 42, 22, 138, 42, 41, 139, P.brass, 'forged_metal');
-  clampBox(g, 54, 22, 138, 54, 41, 139, P.brass, 'forged_metal');
-  clampBox(g, 42, 41, 138, 54, 42, 139, P.copperBright, 'forged_metal');
-
-  // Upper Armored Conning Wheelhouse with Narrow Vision Slits (x = 35..61, z = 107..134, y = 50..72)
-  clampBox(g, 35, 50, 107, 61, 71, 134, P.ironHullDark, 'forged_metal');
-  g.clearBox(38, 51, 110, 58, 69, 131);
-  // Narrow armored horizontal viewing slits (y = 60..64) with projecting iron brow visors & warm amber glow!
-  // Front (-Z) vision slit
-  g.clearBox(38, 60, 106, 58, 64, 110);
-  clampBox(g, 38, 60, 110, 58, 64, 110, P.slitGlow, 'emissive_glass');
-  clampBox(g, 36, 65, 105, 60, 66, 108, P.copperBright, 'forged_metal');
-  clampBox(g, 36, 59, 106, 60, 59, 108, P.brass, 'forged_metal');
-  for (const mx of [45, 51]) clampBox(g, mx, 60, 107, mx, 64, 108, P.ironDark, 'forged_metal');
-  glassSpecs.push({
-    face: 'rear',
-    plane: 107,
-    u: CX,
-    v: 62,
-    d: -0.5,
-    size: [r3(20 * VOXEL_SIZE), r3(4 * VOXEL_SIZE)],
-    tint: 0xffd580,
-  });
-  // Port & Starboard armored vision slits
-  for (const [wx, face, sign] of [[35, 'left', -1], [61, 'right', 1]]) {
-    g.clearBox(wx - 1, 60, 111, wx + 1, 64, 129);
-    clampBox(g, wx - sign * 2, 60, 111, wx - sign * 2, 64, 129, P.slitGlow, 'emissive_glass');
-    clampBox(g, wx + sign, 65, 110, wx, 66, 130, P.copperBright, 'forged_metal');
-    glassSpecs.push({
-      face,
-      plane: wx,
-      u: 120,
-      v: 62,
-      d: -0.5,
-      size: [r3(18 * VOXEL_SIZE), r3(4 * VOXEL_SIZE)],
-      tint: 0xffd580,
-    });
-  }
-  // Stepped beveled iron wheelhouse roof & bronze signal searchlight (y = 71..80)
-  clampBox(g, 33, 71, 105, 63, 72, 136, P.copperMidFlat, 'forged_metal');
-  clampBox(g, 36, 73, 108, 60, 74, 133, P.ironHullMid, 'forged_metal');
-  clampBox(g, 40, 75, 112, 56, 76, 129, P.ironHullDark, 'forged_metal');
-  // Roof-mounted bronze signal lantern
-  clampBox(g, CX - 2, 77, 113, CX + 2, 80, 117, P.slitGlow, 'emissive_glass');
-  clampBox(g, CX - 3, 81, 112, CX + 3, 81, 118, P.brass, 'forged_metal');
-
-  // =========================================================================
-  // 6. OPEN STERN IRON COAL BUNKER & GUILD ENSIGN PENNANT (z = 140..176)
-  // =========================================================================
-  // Heavy riveted iron coal bunker walls (x = 31..65, z = 142..168, y = 22..34)
-  clampBox(g, 31, 22, 142, 65, 34, 168, P.ironHullDark, 'forged_metal');
-  g.clearBox(33, 24, 144, 63, 35, 166);
-  // Copper rim & vertical bracing ribs around the coal bunker
-  clampBox(g, 30, 34, 141, 66, 35, 143, P.copperMidFlat, 'forged_metal');
-  clampBox(g, 30, 34, 167, 66, 35, 169, P.copperMidFlat, 'forged_metal');
-  clampBox(g, 30, 34, 141, 32, 35, 169, P.copperMidFlat, 'forged_metal');
-  clampBox(g, 64, 34, 141, 66, 35, 169, P.copperMidFlat, 'forged_metal');
-  for (const rz of [148, 155, 162]) {
-    clampBox(g, 30, 22, rz, 31, 34, rz + 1, P.brass, 'forged_metal');
-    clampBox(g, 65, 22, rz, 66, 34, rz + 1, P.brass, 'forged_metal');
-  }
-  // Sculpted heaped anthracite coal mound filling the stern bunker (y = 24..39)
-  for (let z = 144; z <= 166; z += 1) {
-    for (let x = 33; x <= 63; x += 1) {
-      const dx = (x - CX) / 15;
-      const dz = (z - 155) / 11;
-      const dome = Math.max(0, 1 - (dx * dx + dz * dz) * 0.72);
-      const lump = ((x * 5 + z * 7) % 3) - 1;
-      const topY = Math.min(40, Math.max(25, Math.round(28 + dome * 11 + lump)));
-      const col = (x + z) % 4 === 0 ? P.coalGloss : P.coalDark;
-      clampBox(g, x, 24, z, x, topY, z, col);
-    }
-  }
-
-  // Stern Copperanvil guild ensign mast & pennant (`clothParts`, `pin: 'left'`)
-  clampBox(g, CX, 27, 174, CX, 58, 174, P.ironLight, 'forged_metal');
-  clampBox(g, CX, 59, 174, CX, 60, 174, P.brassBright, 'forged_metal');
-  clothSpecs.push({
-    pos: [CX + 0.5, 53, 178],
-    size: [0.68, 0.42],
-    rotation: [0, Math.PI * 0.5, 0],
-    tint: P.bannerCopper,
-    pin: 'left',
-    amplitude: 0.05,
-  });
-
-  // Re-assert 100% unobstructed hollow vertical chimney flue inside the ringed iron funnel!
-  g.clearBox(STACK_X - 1, 32, STACK_Z - 1, STACK_X + 1, 118, STACK_Z + 1);
-
-  // =========================================================================
-  // 7. LOCAL WORLD-SPACE MAPPING FOR `glassPanes` & `clothParts`
-  // =========================================================================
-  const { minVX, minVY, minVZ, maxVX, maxVZ } = measureOccupiedBounds(g);
-  const cx = (minVX + maxVX + 1) * 0.5;
-  const cz = (minVZ + maxVZ + 1) * 0.5;
-  const local = (x, y, z) =>
-    Object.freeze([
-      r4((x - cx) * VOXEL_SIZE),
-      r4((y - minVY) * VOXEL_SIZE),
-      r4((z - cz) * VOXEL_SIZE),
-    ]);
-
-  const glassPanes = Object.freeze(
-    glassSpecs.map((gs) => {
-      const side = gs.face === 'left' || gs.face === 'right';
-      const sign = gs.face === 'left' || gs.face === 'rear' ? -1 : 1;
-      const vx = side ? gs.plane + sign * gs.d : gs.u;
-      const vz = side ? gs.u : gs.plane + sign * gs.d;
-      return Object.freeze({
-        position: local(vx, gs.v, vz),
-        size: Object.freeze(gs.size),
-        rotation: Object.freeze([0, side ? r4(Math.PI * 0.5) : 0, 0]),
-        tint: gs.tint,
-      });
-    })
-  );
-
-  const clothParts = Object.freeze(
-    clothSpecs.map((cs, idx) =>
-      Object.freeze({
-        position: local(cs.pos[0], cs.pos[1], cs.pos[2]),
-        size: Object.freeze(cs.size),
-        rotation: Object.freeze(cs.rotation.map((v) => r4(v))),
-        tint: cs.tint,
-        pin: cs.pin,
-        amplitude: cs.amplitude,
-        phase: r3(idx * 0.87),
-      })
-    )
-  );
-
-  return finish(ITEM_ID, g, options, {
+  return {
+    assetId: ITEM_ID,
+    entryId: ITEM_ID,
     spec,
-    atomicSpec: ATOMIC_SPEC,
+    object3D,
+    bounds,
+    stats,
     facadePlan,
     interiorMeta,
-    kineticMetadata: KINETIC_METADATA,
-    facilities: FACILITIES,
-    kineticParts: Object.freeze([]),
-    glassPanes,
+    windPropulsion,
+    kineticParts,
+    fluidContainers,
     clothParts,
+    riggingLines,
+    interactionSockets,
+    atomicSpec,
+    roomKit,
     groundOffsetY: 0,
-  });
+    disposed: false,
+    isDisposed: false,
+    dispose() {
+      this.disposed = true;
+      this.isDisposed = true;
+      object3D.dispose();
+    },
+  };
 }
 
 export const build = buildHm02CopperanvilPaddlewheelIronclad;
-export default buildHm02CopperanvilPaddlewheelIronclad;
+export const buildVisual = buildHm02CopperanvilPaddlewheelIronclad;
+
+export default Object.freeze({
+  ITEM_ID,
+  entryId,
+  spec,
+  facadePlan,
+  interiorMeta,
+  windPropulsion,
+  kineticParts,
+  fluidContainers,
+  clothParts,
+  riggingLines,
+  interactionSockets,
+  atomicSpec,
+  roomKit,
+  build,
+  buildVisual,
+});

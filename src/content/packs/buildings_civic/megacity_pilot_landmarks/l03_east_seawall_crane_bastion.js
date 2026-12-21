@@ -723,6 +723,65 @@ function computeAssembledBounds(parts) {
   };
 }
 
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_casemate_entry_door',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 8.0, y: 0.5, z: 2.2 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 8.0, y: 0.5, z: 0.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 8.0, y: 0.5, z: 2.5 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_crane_boom_control',
+    part: 'kp_east_seawall_crane_boom',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -6.0, y: 8.0, z: -6.0 }), yaw: -Math.PI * 0.75 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -8.0, y: 8.0, z: -8.0 }), yaw: -Math.PI * 0.75 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -5.8, y: 8.0, z: -5.8 }), yaw: Math.PI * 0.25 }),
+  }),
+  Object.freeze({
+    id: 'sock_cistern_water_draw',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -4.2, y: 1.0, z: 8.0 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -5.5, y: 1.5, z: 8.0 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -4.0, y: 1.0, z: 8.0 }), yaw: Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_armory_supply_storage',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 8.0, y: 0.5, z: 6.2 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 8.0, y: 0.5, z: 8.0 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 8.0, y: 0.5, z: 6.0 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_chart_room_station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 8.0, y: 5.0, z: -6.2 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 8.0, y: 5.0, z: -8.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 8.0, y: 5.0, z: -6.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_signal_deck_clue',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 8.0, y: 9.5, z: -6.4 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 8.0, y: 9.5, z: -8.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 8.0, y: 9.5, z: -6.2 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_beacon_gallery_light',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 8.0, y: 16.0, z: -5.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 8.0, y: 17.5, z: -8.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 8.0, y: 16.0, z: -5.2 }), yaw: 0 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'casemate_entry_door', kind: 'door', socket: 'sock_casemate_entry_door', at: Object.freeze([8.0, 0.5, 0.0]) }),
+    Object.freeze({ id: 'crane_boom_control', kind: 'control', socket: 'sock_crane_boom_control', node: 'kp_east_seawall_crane_boom', at: Object.freeze([-8.0, 8.0, -8.0]) }),
+    Object.freeze({ id: 'cistern_water_draw', kind: 'water', socket: 'sock_cistern_water_draw', at: Object.freeze([-5.5, 1.5, 8.0]) }),
+    Object.freeze({ id: 'armory_supply_storage', kind: 'storage', socket: 'sock_armory_supply_storage', at: Object.freeze([8.0, 0.5, 8.0]), accepts: Object.freeze(['supplies', 'goods']), slots: 12 }),
+    Object.freeze({ id: 'chart_room_station', kind: 'station', socket: 'sock_chart_room_station', at: Object.freeze([8.0, 5.0, -8.0]), domain: 'navigation' }),
+    Object.freeze({ id: 'signal_deck_clue', kind: 'clue', socket: 'sock_signal_deck_clue', at: Object.freeze([8.0, 9.5, -8.0]) }),
+    Object.freeze({ id: 'beacon_gallery_light', kind: 'light', socket: 'sock_beacon_gallery_light', at: Object.freeze([8.0, 17.5, -8.0]) }),
+  ]),
+});
+
 export function buildVisual(ctx = {}) {
   const options = (typeof ctx === 'object' && ctx !== null) ? ctx : {};
   const useAlt = isAlternateFinish(options.layout);
@@ -812,6 +871,8 @@ export function buildVisual(ctx = {}) {
     fluidSources,
     hydroRotors,
     kineticParts,
+    interactionSockets,
+    atomicSpec,
     megacity,
     glassPanes: [],
     clothParts: [],
@@ -838,6 +899,8 @@ export const entry = Object.freeze({
   fluidSources,
   hydroRotors,
   kineticParts,
+  interactionSockets,
+  atomicSpec,
   megacity,
   buildVisual,
 });

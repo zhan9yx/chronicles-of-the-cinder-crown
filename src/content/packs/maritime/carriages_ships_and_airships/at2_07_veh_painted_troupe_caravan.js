@@ -83,6 +83,220 @@ const KINETIC_METADATA = [
   },
 ];
 
+export const clothParts = Object.freeze([
+  Object.freeze({
+    id: 'stage_proscenium_curtain_front',
+    pin: 'top',
+    position: Object.freeze([toLocalX(51), toLocalY(55), toLocalZ(43)]),
+    rotation: Object.freeze([0, Math.PI * 0.5, 0]),
+    size: Object.freeze([0.34, 0.96]),
+    color: spec.palette.bannerRed,
+    trimColor: spec.palette.metalAccent,
+  }),
+  Object.freeze({
+    id: 'stage_proscenium_curtain_rear',
+    pin: 'top',
+    position: Object.freeze([toLocalX(51), toLocalY(55), toLocalZ(83)]),
+    rotation: Object.freeze([0, Math.PI * 0.5, 0]),
+    size: Object.freeze([0.34, 0.96]),
+    color: spec.palette.bannerRed,
+    trimColor: spec.palette.metalAccent,
+  }),
+  Object.freeze({
+    id: 'caravan_canopy_valance',
+    pin: 'top',
+    position: Object.freeze([toLocalX(50), toLocalY(68), toLocalZ(63)]),
+    rotation: Object.freeze([0, Math.PI * 0.5, 0]),
+    size: Object.freeze([1.48, 0.28]),
+    color: spec.palette.canopyA,
+    trimColor: spec.palette.trimB,
+  }),
+]);
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'troupe_caravan_dry_bed',
+    closedShell: true,
+    initialMass: 0,
+    capacityLiters: 65,
+    note: 'Dry sealed timber wagon deck bilge/rain runoff void.',
+  }),
+]);
+
+export const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({
+      id: 'plan',
+      kind: 'plan',
+      at: Object.freeze([0, 0, 0]),
+      yaw: 0,
+      sizeM: Object.freeze([2.496, 2.752, 3.904]),
+      options: Object.freeze(['troupe_caravan_plan']),
+    }),
+    Object.freeze({
+      id: 'stage_proscenium_slot',
+      kind: 'wall',
+      at: Object.freeze([0, 0, 0.1]),
+      yaw: 0,
+      sizeM: Object.freeze([1.0, 1.8, 0.2]),
+      options: Object.freeze(['painted_proscenium']),
+    }),
+  ]),
+  variants: Object.freeze([
+    Object.freeze({
+      id: 'troupe_caravan_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({
+          roomId: 'caravan_stage_deck',
+          floorId: 0,
+          floorY: 0,
+          ceiling: 2.0,
+          kind: 'stage',
+          x: 0,
+          z: 0.2,
+          hx: 0.85,
+          hz: 1.0,
+        }),
+        Object.freeze({
+          roomId: 'caravan_driver_bench',
+          floorId: 0,
+          floorY: 0,
+          ceiling: 2.0,
+          kind: 'cab',
+          x: 0,
+          z: -1.15,
+          hx: 0.75,
+          hz: 0.35,
+        }),
+      ]),
+      connectors: Object.freeze([
+        Object.freeze({
+          id: 'cab_to_stage',
+          kind: 'doorway',
+          from: 'caravan_driver_bench',
+          to: 'caravan_stage_deck',
+          points: Object.freeze([
+            Object.freeze([0, 0, -0.95]),
+            Object.freeze([0, 0, -0.55]),
+          ]),
+        }),
+      ]),
+      targets: Object.freeze([
+        Object.freeze({
+          id: 't_stage_deck',
+          kind: 'display',
+          at: Object.freeze([0, 0, 0.2]),
+        }),
+        Object.freeze({
+          id: 't_driver_bench',
+          kind: 'seat',
+          at: Object.freeze([0, 0, -1.15]),
+        }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'stage_proscenium_slot', roomId: 'caravan_stage_deck' }),
+      ]),
+    }),
+    Object.freeze({
+      id: 'painted_proscenium',
+      kind: 'wall',
+      material: 'painted_timber',
+    }),
+  ]),
+});
+
+export const kineticParts = Object.freeze([
+  Object.freeze({
+    node: 'rear_axle_wheels',
+    kind: 'rotary_wheel',
+    pivotLocal: Object.freeze({ x: toLocalX(33), y: toLocalY(13), z: toLocalZ(88) }),
+    axis: Object.freeze([1, 0, 0]),
+    rangeRad: Object.freeze([0, 6.283]),
+    restRad: 0,
+  }),
+]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'driver_bench',
+    label: 'Driver Bench Seat',
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(8), y: 0, z: toLocalZ(26) }),
+      facingYaw: Math.PI * 0.5,
+      yaw: Math.PI * 0.5,
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(33), y: toLocalY(29), z: toLocalZ(28) }),
+      facingYaw: Math.PI,
+      yaw: Math.PI,
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(6), y: 0, z: toLocalZ(26) }),
+      facingYaw: -Math.PI * 0.5,
+      yaw: -Math.PI * 0.5,
+    }),
+  }),
+  Object.freeze({
+    id: 'stage_front',
+    label: 'Street Stage Proscenium Stance',
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(84), y: 0, z: toLocalZ(63) }),
+      facingYaw: -Math.PI * 0.5,
+      yaw: -Math.PI * 0.5,
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(72), y: toLocalY(24), z: toLocalZ(63) }),
+      facingYaw: -Math.PI * 0.5,
+      yaw: -Math.PI * 0.5,
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(88), y: 0, z: toLocalZ(63) }),
+      facingYaw: Math.PI * 0.5,
+      yaw: Math.PI * 0.5,
+    }),
+  }),
+  Object.freeze({
+    id: 'locker_access',
+    label: 'Underbody Prop Locker Stance',
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(4), y: 0, z: toLocalZ(61) }),
+      facingYaw: Math.PI * 0.5,
+      yaw: Math.PI * 0.5,
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(18), y: toLocalY(16), z: toLocalZ(61) }),
+      facingYaw: Math.PI * 0.5,
+      yaw: Math.PI * 0.5,
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(0), y: 0, z: toLocalZ(61) }),
+      facingYaw: -Math.PI * 0.5,
+      yaw: -Math.PI * 0.5,
+    }),
+  }),
+  Object.freeze({
+    id: 'rear_ladder',
+    label: 'Rear Boarding Ladder Stance',
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(33), y: 0, z: toLocalZ(124) }),
+      facingYaw: 0,
+      yaw: 0,
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(33), y: toLocalY(24), z: toLocalZ(98) }),
+      facingYaw: 0,
+      yaw: 0,
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(33), y: 0, z: toLocalZ(128) }),
+      facingYaw: Math.PI,
+      yaw: Math.PI,
+    }),
+  }),
+]);
+
 export const furnishingMeta = {
   id: entryId,
   category: 'travelling_troupe_caravan',
@@ -113,80 +327,8 @@ export const furnishingMeta = {
       pivotLocal: { x: toLocalX(46), y: toLocalY(24), z: toLocalZ(26) },
       range: [-0.45, 0.45],
     },
-    {
-      node: 'rear_axle_wheels',
-      kind: 'rotary_wheel',
-      axis: 'x',
-      pivotLocal: { x: toLocalX(33), y: toLocalY(13), z: toLocalZ(88) },
-      range: [0, 6.283],
-    },
   ],
-  interactionSockets: [
-    {
-      id: 'driver_bench',
-      label: 'Driver Bench Seat',
-      approachLocal: {
-        position: { x: toLocalX(8), y: 0, z: toLocalZ(26) },
-        facingYaw: Math.PI * 0.5,
-      },
-      contactLocal: {
-        position: { x: toLocalX(33), y: toLocalY(29), z: toLocalZ(28) },
-        facingYaw: Math.PI,
-      },
-      exitLocal: {
-        position: { x: toLocalX(6), y: 0, z: toLocalZ(26) },
-        facingYaw: -Math.PI * 0.5,
-      },
-    },
-    {
-      id: 'stage_front',
-      label: 'Street Stage Proscenium Stance',
-      approachLocal: {
-        position: { x: toLocalX(84), y: 0, z: toLocalZ(63) },
-        facingYaw: -Math.PI * 0.5,
-      },
-      contactLocal: {
-        position: { x: toLocalX(72), y: toLocalY(24), z: toLocalZ(63) },
-        facingYaw: -Math.PI * 0.5,
-      },
-      exitLocal: {
-        position: { x: toLocalX(88), y: 0, z: toLocalZ(63) },
-        facingYaw: Math.PI * 0.5,
-      },
-    },
-    {
-      id: 'locker_access',
-      label: 'Underbody Prop Locker Stance',
-      approachLocal: {
-        position: { x: toLocalX(4), y: 0, z: toLocalZ(61) },
-        facingYaw: Math.PI * 0.5,
-      },
-      contactLocal: {
-        position: { x: toLocalX(18), y: toLocalY(16), z: toLocalZ(61) },
-        facingYaw: Math.PI * 0.5,
-      },
-      exitLocal: {
-        position: { x: toLocalX(0), y: 0, z: toLocalZ(61) },
-        facingYaw: -Math.PI * 0.5,
-      },
-    },
-    {
-      id: 'rear_ladder',
-      label: 'Rear Boarding Ladder Stance',
-      approachLocal: {
-        position: { x: toLocalX(33), y: 0, z: toLocalZ(124) },
-        facingYaw: 0,
-      },
-      contactLocal: {
-        position: { x: toLocalX(33), y: toLocalY(24), z: toLocalZ(98) },
-        facingYaw: 0,
-      },
-      exitLocal: {
-        position: { x: toLocalX(33), y: 0, z: toLocalZ(128) },
-        facingYaw: Math.PI,
-      },
-    },
-  ],
+  interactionSockets,
 };
 
 export const atomicSpec = {
@@ -550,34 +692,16 @@ export function build(id = entryId, ctx = {}) {
     },
   ];
 
-  const clothParts = [
-    {
-      id: 'stage_proscenium_curtain_front',
-      pin: 'top',
-      position: [toLocalX(51), toLocalY(55), toLocalZ(43)],
-      rotation: [0, Math.PI * 0.5, 0],
-      size: [0.34, 0.96],
-      color: spec.palette.bannerRed,
-      trimColor: spec.palette.metalAccent,
-    },
-    {
-      id: 'stage_proscenium_curtain_rear',
-      pin: 'top',
-      position: [toLocalX(51), toLocalY(55), toLocalZ(83)],
-      rotation: [0, Math.PI * 0.5, 0],
-      size: [0.34, 0.96],
-      color: spec.palette.bannerRed,
-      trimColor: spec.palette.metalAccent,
-    },
-  ];
-
   const handle = finish(id, g, ctx, {
     furnishingMeta,
     atomicSpec,
+    interactionSockets,
+    roomKit,
+    fluidContainers,
     groundOffsetY: 0,
     glassPanes,
     clothParts,
-    kineticParts: [],
+    kineticParts,
   });
 
   // Normalize vertex buffer Y so minY === bounds.min.y === 0
@@ -621,9 +745,15 @@ export function build(id = entryId, ctx = {}) {
   handle.spec = spec;
   handle.furnishingMeta = furnishingMeta;
   handle.atomicSpec = atomicSpec;
+  handle.interactionSockets = interactionSockets;
+  handle.roomKit = roomKit;
+  handle.fluidContainers = fluidContainers;
   handle.glassPanes = glassPanes;
   handle.clothParts = clothParts;
-  handle.kineticParts = [];
+  handle.kineticParts = kineticParts;
   handle.kineticMetadata = KINETIC_METADATA;
   return handle;
 }
+
+export const buildVisual = build;
+export default build;

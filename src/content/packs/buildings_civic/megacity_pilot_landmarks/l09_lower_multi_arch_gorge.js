@@ -218,6 +218,77 @@ export const roomKit = Object.freeze({
   ],
 });
 
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sluice_house_door_sock',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 8.0, y: 20.5, z: 0.0 }), yaw: Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 6.0, y: 20.5, z: 0.0 }), yaw: Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 4.5, y: 20.5, z: 0.0 }), yaw: Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sluice_gate_control_sock',
+    part: 'kp_lower_aqueduct_sluice_gate',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 20.5, z: -2.5 }), yaw: 0.0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 21.5, z: -1.5 }), yaw: 0.0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 20.5, z: -2.5 }), yaw: 0.0 }),
+  }),
+  Object.freeze({
+    id: 'flume_water_sock',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 20.5, z: 2.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 22.0, z: 1.5 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 20.5, z: 2.5 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'west_inlet_sock',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -141.5, y: 20.5, z: 2.0 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -143.5, y: 22.0, z: 1.0 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -141.5, y: 20.5, z: 2.0 }), yaw: -Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'east_outlet_sock',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 141.5, y: 20.5, z: 2.0 }), yaw: Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 143.5, y: 22.0, z: 1.0 }), yaw: Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 141.5, y: 20.5, z: 2.0 }), yaw: Math.PI / 2 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'door_sluice_house',
+      kind: 'door',
+      socket: 'sluice_house_door_sock',
+      at: Object.freeze([6.0, 20.5, 0.0]),
+    }),
+    Object.freeze({
+      id: 'sluice_gate_control',
+      kind: 'control',
+      socket: 'sluice_gate_control_sock',
+      node: 'kp_lower_aqueduct_sluice_gate',
+      at: Object.freeze([0.0, 22.5, 0.0]),
+    }),
+    Object.freeze({
+      id: 'flume_water_draw',
+      kind: 'water',
+      socket: 'flume_water_sock',
+      at: Object.freeze([0.0, 23.75, 0.0]),
+    }),
+    Object.freeze({
+      id: 'west_inlet_control',
+      kind: 'control',
+      socket: 'west_inlet_sock',
+      at: Object.freeze([-144.0, 22.0, 0.0]),
+    }),
+    Object.freeze({
+      id: 'east_outlet_clue',
+      kind: 'clue',
+      socket: 'east_outlet_sock',
+      at: Object.freeze([144.0, 22.0, 0.0]),
+    }),
+  ]),
+});
+
 const coursePaint = (kind, hex) => {
   const fn = paint(kind, hex);
   return (_x, y, _z) => fn(0, (y >> 3) << 3, 0);
@@ -614,6 +685,8 @@ export function buildVisual(ctx = {}) {
     fluidSources,
     hydroRotors,
     kineticParts,
+    interactionSockets,
+    atomicSpec,
     megacity,
     get disposed() { return disposed; },
     dispose() {
@@ -638,6 +711,8 @@ export const entry = Object.freeze({
   fluidSources,
   hydroRotors,
   kineticParts,
+  interactionSockets,
+  atomicSpec,
   megacity,
   buildVisual,
   build,

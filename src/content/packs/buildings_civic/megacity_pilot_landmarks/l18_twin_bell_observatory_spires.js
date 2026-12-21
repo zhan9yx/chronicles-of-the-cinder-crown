@@ -692,6 +692,52 @@ function computeAssembledBounds(parts) {
   };
 }
 
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_south_arch_portal',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 9.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 7.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 9.5 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_clepsydra_basin_water',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 2.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.5, z: 1.5 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 3.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_armillary_control',
+    part: 'kp_observatory_armillary_ring',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 16.0, y: 32.0, z: 3.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 16.0, y: 34.5, z: 1.5 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 16.0, y: 32.0, z: 3.2 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_belfry_bell_control',
+    part: 'kp_belfry_bronze_bell',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -16.0, y: 16.0, z: 3.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -16.0, y: 16.0, z: 1.5 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -16.0, y: 16.0, z: 3.2 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_observatory_star_chart',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 16.0, y: 32.0, z: 3.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 16.0, y: 32.0, z: 2.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 16.0, y: 32.0, z: 4.0 }), yaw: 0 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'south_arch_portal', kind: 'door', socket: 'sock_south_arch_portal', at: Object.freeze([0.0, 0.0, 7.0]) }),
+    Object.freeze({ id: 'clepsydra_basin_water', kind: 'water', socket: 'sock_clepsydra_basin_water', at: Object.freeze([0.0, 1.5, 0.0]) }),
+    Object.freeze({ id: 'armillary_control', kind: 'control', socket: 'sock_armillary_control', node: 'kp_observatory_armillary_ring', at: Object.freeze([16.0, 34.5, 0.0]) }),
+    Object.freeze({ id: 'belfry_bell_control', kind: 'control', socket: 'sock_belfry_bell_control', node: 'kp_belfry_bronze_bell', at: Object.freeze([-16.0, 27.5, 0.0]) }),
+    Object.freeze({ id: 'observatory_star_chart', kind: 'text', socket: 'sock_observatory_star_chart', at: Object.freeze([16.0, 32.0, 2.0]) }),
+  ]),
+});
+
 export function buildVisual(ctx = {}) {
   const options = (ctx && typeof ctx === 'object') ? { ...ctx, _rootInspected: false } : { _rootInspected: false };
   const layout = options.layout ?? null;
@@ -809,6 +855,8 @@ export function buildVisual(ctx = {}) {
     fluidSources,
     hydroRotors,
     kineticParts,
+    interactionSockets,
+    atomicSpec,
     glassPanes: [],
     clothParts: [],
     get disposed() { return disposed; },
@@ -833,6 +881,8 @@ export const entry = Object.freeze({
   fluidSources,
   hydroRotors,
   kineticParts,
+  interactionSockets,
+  atomicSpec,
   megacity,
   buildVisual,
   build,

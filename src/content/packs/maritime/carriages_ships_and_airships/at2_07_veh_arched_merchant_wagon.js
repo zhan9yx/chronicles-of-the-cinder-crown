@@ -47,7 +47,7 @@ function toLocalZ(gz) {
   return +((gz - DIM_Z * 0.5) * VS).toFixed(4);
 }
 
-const CLOTH_PARTS = Object.freeze([
+export const clothParts = Object.freeze([
   Object.freeze({
     position: Object.freeze([toLocalX(CX), toLocalY(72), toLocalZ(13)]),
     size: Object.freeze([1.18, 0.42]),
@@ -67,6 +67,101 @@ const CLOTH_PARTS = Object.freeze([
     phase: 1.1,
   }),
 ]);
+const CLOTH_PARTS = clothParts;
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'wagon_dry_bed_drain',
+    closedShell: true,
+    initialMass: 0,
+    capacityLiters: 45,
+    note: 'Dry planked wagon cargo bed sealed bilge/rain runoff container.',
+  }),
+]);
+
+export const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({
+      id: 'plan',
+      kind: 'plan',
+      at: Object.freeze([0, 0, 0]),
+      yaw: 0,
+      sizeM: Object.freeze([2.432, 2.752, 4.736]),
+      options: Object.freeze(['wagon_plan']),
+    }),
+    Object.freeze({
+      id: 'canopy_arch_slot',
+      kind: 'wall',
+      at: Object.freeze([0, 0, -0.3]),
+      yaw: 0,
+      sizeM: Object.freeze([1.2, 1.8, 0.2]),
+      options: Object.freeze(['bentwood_arch']),
+    }),
+  ]),
+  variants: Object.freeze([
+    Object.freeze({
+      id: 'wagon_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({
+          roomId: 'wagon_cargo_bed',
+          floorId: 0,
+          floorY: 0,
+          ceiling: 2.0,
+          kind: 'hold',
+          x: 0,
+          z: -0.3,
+          hx: 0.8,
+          hz: 1.3,
+        }),
+        Object.freeze({
+          roomId: 'wagon_driver_bench',
+          floorId: 0,
+          floorY: 0,
+          ceiling: 2.0,
+          kind: 'cab',
+          x: 0,
+          z: 1.35,
+          hx: 0.8,
+          hz: 0.35,
+        }),
+      ]),
+      connectors: Object.freeze([
+        Object.freeze({
+          id: 'cab_to_cargo',
+          kind: 'doorway',
+          from: 'wagon_driver_bench',
+          to: 'wagon_cargo_bed',
+          points: Object.freeze([
+            Object.freeze([0, 0, 1.15]),
+            Object.freeze([0, 0, 0.7]),
+          ]),
+        }),
+      ]),
+      targets: Object.freeze([
+        Object.freeze({
+          id: 't_cargo_bed',
+          kind: 'cargo',
+          at: Object.freeze([0, 0, -0.3]),
+        }),
+        Object.freeze({
+          id: 't_driver_seat',
+          kind: 'seat',
+          at: Object.freeze([0, 0, 1.35]),
+        }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'canopy_arch_slot', roomId: 'wagon_cargo_bed' }),
+      ]),
+    }),
+    Object.freeze({
+      id: 'bentwood_arch',
+      kind: 'wall',
+      material: 'oak_oilcloth',
+    }),
+  ]),
+});
 
 const KINETIC_METADATA = Object.freeze([
   Object.freeze({
@@ -127,6 +222,10 @@ const KINETIC_METADATA = Object.freeze([
   }),
 ]);
 
+export const kineticParts = Object.freeze(
+  KINETIC_METADATA.filter((p) => p.kind === 'spoked_wagon_wheel')
+);
+
 export const spec = Object.freeze({
   id: entryId,
   name: '拱顶商旅蓬马车',
@@ -150,6 +249,107 @@ export const spec = Object.freeze({
     'at2_07',
   ]),
 });
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_driver_bench_front',
+    role: 'driver_seat',
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(76), y: 0, z: toLocalZ(106) }),
+      facingRad: -Math.PI * 0.5,
+      yaw: -Math.PI * 0.5,
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(66), y: 0, z: toLocalZ(106) }),
+      facingRad: -Math.PI * 0.5,
+      yaw: -Math.PI * 0.5,
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(78), y: 0, z: toLocalZ(106) }),
+      facingRad: -Math.PI * 0.5,
+      yaw: -Math.PI * 0.5,
+    }),
+  }),
+  Object.freeze({
+    id: 'sock_brake_lever_right',
+    role: 'handbrake_control',
+    part: 'lever_wagon_brake',
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(76), y: 0, z: toLocalZ(104) }),
+      facingRad: -Math.PI * 0.5,
+      yaw: -Math.PI * 0.5,
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(68), y: 0, z: toLocalZ(104) }),
+      facingRad: -Math.PI * 0.5,
+      yaw: -Math.PI * 0.5,
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(78), y: 0, z: toLocalZ(104) }),
+      facingRad: -Math.PI * 0.5,
+      yaw: -Math.PI * 0.5,
+    }),
+  }),
+  Object.freeze({
+    id: 'sock_cargo_rear_gate',
+    role: 'rear_cargo_loading',
+    part: 'gate_rear_tailgate',
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(-6) }),
+      facingRad: 0,
+      yaw: 0,
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(4) }),
+      facingRad: 0,
+      yaw: 0,
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(-10) }),
+      facingRad: 0,
+      yaw: 0,
+    }),
+  }),
+  Object.freeze({
+    id: 'sock_cargo_deck_side',
+    role: 'side_cargo_access',
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(0), y: 0, z: toLocalZ(56) }),
+      facingRad: Math.PI * 0.5,
+      yaw: Math.PI * 0.5,
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(8), y: 0, z: toLocalZ(56) }),
+      facingRad: Math.PI * 0.5,
+      yaw: Math.PI * 0.5,
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(-4), y: 0, z: toLocalZ(56) }),
+      facingRad: Math.PI * 0.5,
+      yaw: Math.PI * 0.5,
+    }),
+  }),
+  Object.freeze({
+    id: 'sock_underbed_locker_left',
+    role: 'underbed_storage_locker',
+    part: 'door_underbed_locker',
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(2), y: 0, z: toLocalZ(58) }),
+      facingRad: Math.PI * 0.5,
+      yaw: Math.PI * 0.5,
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(12), y: 0, z: toLocalZ(58) }),
+      facingRad: Math.PI * 0.5,
+      yaw: Math.PI * 0.5,
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(0), y: 0, z: toLocalZ(58) }),
+      facingRad: Math.PI * 0.5,
+      yaw: Math.PI * 0.5,
+    }),
+  }),
+]);
 
 export const furnishingMeta = Object.freeze({
   entryId,
@@ -181,91 +381,7 @@ export const furnishingMeta = Object.freeze({
       pivot: Object.freeze([toLocalX(24), toLocalY(12), toLocalZ(58)]),
     }),
   ]),
-  interactionSockets: Object.freeze([
-    Object.freeze({
-      id: 'sock_driver_bench_front',
-      role: 'driver_seat',
-      approachLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(76), y: 0, z: toLocalZ(106) }),
-        facingRad: -Math.PI * 0.5,
-      }),
-      contactLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(66), y: 0, z: toLocalZ(106) }),
-        facingRad: -Math.PI * 0.5,
-      }),
-      exitLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(78), y: 0, z: toLocalZ(106) }),
-        facingRad: -Math.PI * 0.5,
-      }),
-    }),
-    Object.freeze({
-      id: 'sock_brake_lever_right',
-      role: 'handbrake_control',
-      part: 'lever_wagon_brake',
-      approachLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(76), y: 0, z: toLocalZ(104) }),
-        facingRad: -Math.PI * 0.5,
-      }),
-      contactLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(68), y: 0, z: toLocalZ(104) }),
-        facingRad: -Math.PI * 0.5,
-      }),
-      exitLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(78), y: 0, z: toLocalZ(104) }),
-        facingRad: -Math.PI * 0.5,
-      }),
-    }),
-    Object.freeze({
-      id: 'sock_cargo_rear_gate',
-      role: 'rear_cargo_loading',
-      part: 'gate_rear_tailgate',
-      approachLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(-6) }),
-        facingRad: 0,
-      }),
-      contactLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(4) }),
-        facingRad: 0,
-      }),
-      exitLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(-10) }),
-        facingRad: 0,
-      }),
-    }),
-    Object.freeze({
-      id: 'sock_cargo_deck_side',
-      role: 'side_cargo_access',
-      approachLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(0), y: 0, z: toLocalZ(56) }),
-        facingRad: Math.PI * 0.5,
-      }),
-      contactLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(8), y: 0, z: toLocalZ(56) }),
-        facingRad: Math.PI * 0.5,
-      }),
-      exitLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(-4), y: 0, z: toLocalZ(56) }),
-        facingRad: Math.PI * 0.5,
-      }),
-    }),
-    Object.freeze({
-      id: 'sock_underbed_locker_left',
-      role: 'underbed_storage_locker',
-      part: 'door_underbed_locker',
-      approachLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(2), y: 0, z: toLocalZ(58) }),
-        facingRad: Math.PI * 0.5,
-      }),
-      contactLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(12), y: 0, z: toLocalZ(58) }),
-        facingRad: Math.PI * 0.5,
-      }),
-      exitLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(0), y: 0, z: toLocalZ(58) }),
-        facingRad: Math.PI * 0.5,
-      }),
-    }),
-  ]),
+  interactionSockets,
   supportRects: Object.freeze([
     Object.freeze({
       x: toLocalX(CX),
@@ -632,9 +748,12 @@ export function build(id = entryId, ctx = {}) {
     spec,
     furnishingMeta,
     atomicSpec,
+    interactionSockets,
+    roomKit,
+    fluidContainers,
     groundOffsetY: 0,
     glassPanes: [],
-    clothParts: CLOTH_PARTS,
+    clothParts,
     kineticParts: [],
     kineticMetadata: KINETIC_METADATA,
   });
@@ -643,8 +762,14 @@ export function build(id = entryId, ctx = {}) {
   handle.spec = spec;
   handle.furnishingMeta = furnishingMeta;
   handle.atomicSpec = atomicSpec;
-  handle.clothParts = CLOTH_PARTS;
+  handle.interactionSockets = interactionSockets;
+  handle.roomKit = roomKit;
+  handle.fluidContainers = fluidContainers;
+  handle.clothParts = clothParts;
   handle.kineticParts = [];
   handle.kineticMetadata = KINETIC_METADATA;
   return handle;
 }
+
+export const buildVisual = build;
+export default build;

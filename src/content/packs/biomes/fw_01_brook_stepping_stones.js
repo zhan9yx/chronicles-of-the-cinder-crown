@@ -60,7 +60,99 @@ const BROOK_CHANNEL_BASIN = Object.freeze({
   boundsVoxels: Object.freeze({ x0: 36, y0: BED_VY, z0: 6, x1: 110, y1: BANK_LIP_VY - 1, z1: 105 }),
   min: localNominal(36, BED_VY, 6),
   max: localNominal(111, BANK_LIP_VY, 106),
-  liveShaderWater: true,
+});
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'woodland_brook_stepping_ford_channel',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 18500,
+    bedY: r4(BED_VY * VOXEL_SIZE),
+    lipY: r4(BANK_LIP_VY * VOXEL_SIZE),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'brook_ford_current',
+    thicknessM: 0.6,
+    aeratedCore: true,
+    flowVelocityMps: 1.35,
+    causticDepthAbsorption: 0.42,
+    plungePoolFoamAnchors: Object.freeze([
+      Object.freeze({ position: localNominal(64, WATER_VY, 48), radiusM: 0.45 }),
+      Object.freeze({ position: localNominal(86, WATER_VY, 68), radiusM: 0.4 }),
+    ]),
+  }),
+]);
+
+export const weatherCurtainSpec = Object.freeze({
+  everydayProfile: Object.freeze({
+    fogDensity: 0.012,
+    mistLayerHeightM: 0.65,
+    sprayIntensity: 0.18,
+    windDriftMps: 0.85,
+  }),
+  anomalyOverrideSpec: Object.freeze({
+    eventGated: true,
+    defaultActive: false,
+    anomalyKind: 'spate_brook_mist_surge',
+  }),
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_west_bank_ford',
+    role: 'ford_entry',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: localNominal(26, 13, 56)[0], y: r4(13 * VOXEL_SIZE), z: localNominal(26, 13, 56)[2] }), yaw: Math.PI * 0.5 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: localNominal(36, 13, 56)[0], y: r4(13 * VOXEL_SIZE), z: localNominal(36, 13, 56)[2] }), yaw: Math.PI * 0.5 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: localNominal(22, 13, 56)[0], y: r4(13 * VOXEL_SIZE), z: localNominal(22, 13, 56)[2] }), yaw: -Math.PI * 0.5 }),
+  }),
+  Object.freeze({
+    id: 'sock_east_driftwood_bank',
+    role: 'driftwood_survey',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: localNominal(118, 12, 52)[0], y: r4(12 * VOXEL_SIZE), z: localNominal(118, 12, 52)[2] }), yaw: -Math.PI * 0.5 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: localNominal(108, 12, 52)[0], y: r4(12 * VOXEL_SIZE), z: localNominal(108, 12, 52)[2] }), yaw: -Math.PI * 0.5 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: localNominal(122, 12, 52)[0], y: r4(12 * VOXEL_SIZE), z: localNominal(122, 12, 52)[2] }), yaw: Math.PI * 0.5 }),
+  }),
+  Object.freeze({
+    id: 'sock_brook_water_draw',
+    role: 'water_collection',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: localNominal(68, 13, 56)[0], y: r4(13 * VOXEL_SIZE), z: localNominal(68, 13, 56)[2] }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: localNominal(72, WATER_VY, 56)[0], y: r4(WATER_VY * VOXEL_SIZE), z: localNominal(72, WATER_VY, 56)[2] }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: localNominal(64, 13, 56)[0], y: r4(13 * VOXEL_SIZE), z: localNominal(64, 13, 56)[2] }), yaw: Math.PI }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'water_brook_channel',
+      kind: 'water',
+      socket: 'sock_brook_water_draw',
+      at: localNominal(72, WATER_VY, 56),
+    }),
+    Object.freeze({
+      id: 'surface_stepping_stone_mid',
+      kind: 'surface',
+      socket: 'sock_west_bank_ford',
+      at: localNominal(60, 13, 56),
+      accepts: Object.freeze(['lantern', 'basket', 'supply_pack']),
+      clearanceM: Object.freeze([0.5, 0.8, 0.5]),
+    }),
+    Object.freeze({
+      id: 'resource_driftwood_log',
+      kind: 'resource',
+      socket: 'sock_east_driftwood_bank',
+      at: localNominal(108, 12, 52),
+    }),
+  ]),
 });
 
 const WATER_CAVITIES = Object.freeze([BROOK_CHANNEL_BASIN]);
@@ -467,6 +559,11 @@ export function build(options = {}) {
     spec,
     facadePlan,
     interiorMeta,
+    fluidContainers,
+    fluidSources,
+    weatherCurtainSpec,
+    interactionSockets,
+    atomicSpec,
     waterFeatures,
     kineticParts: Object.freeze([]),
     groundOffsetY: 0,

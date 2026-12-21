@@ -63,7 +63,7 @@ export const hydraulicSlots = Object.freeze({
 
 export const kineticParts = Object.freeze([]);
 
-export const atomicSpec = Object.freeze({
+export const megacitySpec = Object.freeze({
   kitId,
   entryId,
   zones: Object.freeze(['Zone D', 'Zone E']),
@@ -76,7 +76,53 @@ export const atomicSpec = Object.freeze({
   upperArcadeBays: 4,
   subParts: Object.freeze(['retaining_wall_lower', 'retaining_wall_upper']),
   dryHydraulic: true,
+  hasKineticParts: false,
   hasStaticWaterVoxels: false,
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_storm_culvert_drain',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.5, z: 2.8 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.5 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_parapet_beacon_center',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 22.0625, z: 1.4 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 23.5, z: 2.4 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 22.0625, z: 1.4 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_upper_terrace_overlook',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 22.0625, z: -3.0 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 22.0625, z: -1.5 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 22.0625, z: -3.0 }), yaw: 0 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'mc13_storm_culvert_drain',
+      kind: 'water',
+      socket: 'sock_storm_culvert_drain',
+      at: Object.freeze([0, 0.5, 2.8]),
+    }),
+    Object.freeze({
+      id: 'mc13_parapet_beacon_center',
+      kind: 'light',
+      socket: 'sock_parapet_beacon_center',
+      at: Object.freeze([0, 23.5, 2.625]),
+    }),
+    Object.freeze({
+      id: 'mc13_upper_terrace_overlook',
+      kind: 'clue',
+      socket: 'sock_upper_terrace_overlook',
+      at: Object.freeze([0, 22.0625, -1.5]),
+    }),
+  ]),
 });
 
 export const moduleMeta = Object.freeze({
@@ -105,6 +151,8 @@ export const moduleMeta = Object.freeze({
   ]),
   hydraulicSlots,
   kineticParts,
+  interactionSockets,
+  megacitySpec,
   atomicSpec,
 });
 
@@ -500,6 +548,8 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
     metadata: moduleMeta,
     hydraulicSlots,
     kineticParts,
+    interactionSockets,
+    megacitySpec,
     atomicSpec,
     glassPanes: [],
     clothParts: [],

@@ -1,0 +1,569 @@
+/**
+ * @file src/content/packs/maritime/carriages_ships_and_airships/standalone/w7_vessel_c11_veh_oceangoing_threemast_galleon.js
+ * Wave S2W7-P2-02 Standalone Phase 2 Vessel (V-FLAG):
+ * `c11_veh_oceangoing_threemast_galleon` - Oceangoing Three-Mast Galleon.
+ *
+ * Real-world human (1.76m) scale at VS = 0.0625m, segmented into stern / mid / bow sub-nodes:
+ *  - Length: 42.00m total (3 x 14.00m segments, target V-FLAG band 38-55m)
+ *  - Beam: 11.00m (176 voxels across X, target V-FLAG band 9.5-13m)
+ *  - Walkable multi-deck layout with headroom >= 2.4m (cargo hold, gun deck, main deck, quarterdeck)
+ *  - Dry hollow planked oak hull (fluidContainers closedShell: true, initialMass: 0)
+ *  - Pure-data XPBD square & lateen sails in clothParts + standing rigging in riggingLines
+ *  - Physical windPropulsion metadata + strict v1 atomicSpec + compileRoomKit-valid roomKit
+ */
+
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+} from '../../../../../core/VoxelCraftKernel.js';
+import {
+  paint,
+} from '../../../../../core/VoxelV3SurfaceCraft.js';
+
+export const entryId = 'c11_veh_oceangoing_threemast_galleon';
+
+const VS = 0.0625;
+const SEG_Z = 224; // 14.00m per segment x 3 = 42.00m total length (V-FLAG: 38-55m)
+const SEG_X = 176; // 11.00m beam (V-FLAG: 9.5-13m)
+const SEG_Y = 144; // 9.00m hull/castles/lower-mast stub height per segment
+
+const CX = 88;
+const DECK_Y = 56; // 3.50m main weather deck
+const HOLD_Y = 16; // 1.00m lower cargo hold deck
+const QDECK_Y = 96; // 6.00m aft quarterdeck (headroom 2.50m >= 2.4m)
+
+const toLocalZ = (gzGlobal) => +((gzGlobal - 336) * VS).toFixed(4);
+const toX = (gx) => +((gx - CX) * VS).toFixed(4);
+const toY = (gy) => +(gy * VS).toFixed(4);
+
+export const spec = Object.freeze({
+  id: entryId,
+  name: 'Oceangoing Three-Mast Galleon',
+  nameEn: 'Oceangoing Three-Mast Galleon',
+  lore: 'A flagship three-masted galleon built from planked oak in three segmented hull sections (stern, midship, bow), with multi-deck walkways, 2.5m cabin headroom, iron-banded gunports, a dry bilge hold, and full square-and-lateen sailcloth rigging.',
+  category: 'vessel',
+  domain: 'maritime',
+  functionalSlotType: 'oceangoing_galleon',
+  vesselClass: 'V-FLAG',
+  voxelSizeMeters: VS,
+  lengthM: 42.0,
+  beamM: 11.0,
+  heightM: 28.0,
+  headroomM: 2.5,
+  requiresFrontAccessClearance: true,
+  segments: Object.freeze(['stern', 'mid', 'bow']),
+  tags: Object.freeze(['c11', 'vessel', 'galleon', 'threemast', 'flagship', 'v_flag', 'w7']),
+});
+
+export const windPropulsion = Object.freeze({
+  sailAreaM2: 410.0,
+  mastAxis: Object.freeze([0, 1, 0]),
+  windCatchEfficiency: 0.89,
+  rudderTorqueNm: 42000,
+  maxHullSpeedMps: 11.8,
+  draftM: 3.4,
+  displacementTons: 620.0,
+  propulsionMode: 'three_mast_square_and_lateen_sail',
+});
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'galleon_bilge_stern_dry',
+    closedShell: true,
+    initialMass: 0,
+    capacityLiters: 18000,
+    note: 'Dry hollow stern hull bilge compartment.',
+  }),
+  Object.freeze({
+    id: 'galleon_bilge_mid_dry',
+    closedShell: true,
+    initialMass: 0,
+    capacityLiters: 24000,
+    note: 'Dry hollow midship cargo hold bilge compartment.',
+  }),
+  Object.freeze({
+    id: 'galleon_bilge_bow_dry',
+    closedShell: true,
+    initialMass: 0,
+    capacityLiters: 12000,
+    note: 'Dry hollow bow hull bilge compartment.',
+  }),
+]);
+
+export const clothParts = Object.freeze([
+  Object.freeze({
+    id: 'fore_course_sail',
+    kind: 'xpbd_sail',
+    position: Object.freeze([0, 12.5, 11.0]),
+    size: Object.freeze([9.4, 7.6]),
+    rotation: Object.freeze([0, 0, 0]),
+    tint: 0xf0e4c8,
+    pin: 'top',
+    amplitude: 0.16,
+    phase: 0.0,
+  }),
+  Object.freeze({
+    id: 'main_course_sail',
+    kind: 'xpbd_sail',
+    position: Object.freeze([0, 14.0, 0.0]),
+    size: Object.freeze([11.2, 8.8]),
+    rotation: Object.freeze([0, 0, 0]),
+    tint: 0xf4ead2,
+    pin: 'top',
+    amplitude: 0.18,
+    phase: 0.4,
+  }),
+  Object.freeze({
+    id: 'main_topsail',
+    kind: 'xpbd_sail',
+    position: Object.freeze([0, 22.5, 0.0]),
+    size: Object.freeze([8.6, 6.4]),
+    rotation: Object.freeze([0, 0, 0]),
+    tint: 0xefe2c2,
+    pin: 'top',
+    amplitude: 0.15,
+    phase: 0.8,
+  }),
+  Object.freeze({
+    id: 'mizzen_lateen_sail',
+    kind: 'xpbd_sail',
+    position: Object.freeze([0, 12.0, -11.5]),
+    size: Object.freeze([7.4, 6.2]),
+    rotation: Object.freeze([0, Math.PI * 0.5, 0]),
+    tint: 0xe9dab8,
+    pin: 'leading_edge',
+    amplitude: 0.14,
+    phase: 1.1,
+  }),
+  Object.freeze({
+    id: 'bowsprit_jib_sail',
+    kind: 'xpbd_sail',
+    position: Object.freeze([0, 9.5, 19.5]),
+    size: Object.freeze([5.0, 5.2]),
+    rotation: Object.freeze([0, Math.PI * 0.5, 0]),
+    tint: 0xede0c2,
+    pin: 'leading_edge',
+    amplitude: 0.12,
+    phase: 1.4,
+  }),
+]);
+
+export const riggingLines = Object.freeze([
+  Object.freeze({ id: 'forestay_bow', from: Object.freeze([0, 24.0, 11.0]), to: Object.freeze([0, 6.5, 20.5]), radiusM: 0.032, material: 'tarred_hemp' }),
+  Object.freeze({ id: 'mainstay_fore', from: Object.freeze([0, 26.5, 0.0]), to: Object.freeze([0, 8.0, 11.0]), radiusM: 0.036, material: 'tarred_hemp' }),
+  Object.freeze({ id: 'mizzenstay_main', from: Object.freeze([0, 20.5, -11.5]), to: Object.freeze([0, 7.0, 0.0]), radiusM: 0.03, material: 'tarred_hemp' }),
+  Object.freeze({ id: 'shroud_main_port', from: Object.freeze([0, 25.5, 0.0]), to: Object.freeze([-5.1, 4.5, 0.0]), radiusM: 0.028, material: 'tarred_hemp' }),
+  Object.freeze({ id: 'shroud_main_starboard', from: Object.freeze([0, 25.5, 0.0]), to: Object.freeze([5.1, 4.5, 0.0]), radiusM: 0.028, material: 'tarred_hemp' }),
+  Object.freeze({ id: 'shroud_fore_port', from: Object.freeze([0, 23.0, 11.0]), to: Object.freeze([-4.6, 4.5, 11.0]), radiusM: 0.026, material: 'tarred_hemp' }),
+  Object.freeze({ id: 'shroud_fore_starboard', from: Object.freeze([0, 23.0, 11.0]), to: Object.freeze([4.6, 4.5, 11.0]), radiusM: 0.026, material: 'tarred_hemp' }),
+]);
+
+export const kineticParts = Object.freeze([
+  Object.freeze({
+    id: 'kp_helm_wheel',
+    node: 'galleon_helm_wheel',
+    kind: 'rotor',
+    pivot: Object.freeze([0, toY(QDECK_Y + 18), -13.0]),
+    axis: Object.freeze([0, 0, 1]),
+    rangeDeg: Object.freeze([0, 360]),
+  }),
+  Object.freeze({
+    id: 'kp_stern_rudder',
+    node: 'galleon_rudder',
+    kind: 'hinge',
+    pivot: Object.freeze([0, 2.0, -20.5]),
+    axis: Object.freeze([0, 1, 0]),
+    rangeDeg: Object.freeze([-32, 32]),
+  }),
+]);
+
+export const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({
+      id: 'plan',
+      kind: 'plan',
+      at: Object.freeze([0, 0, 0]),
+      yaw: 0,
+      sizeM: Object.freeze([11.0, 9.0, 42.0]),
+      options: Object.freeze(['galleon_multideck_plan']),
+    }),
+    Object.freeze({
+      id: 'quarterdeck_bulkhead',
+      kind: 'wall',
+      at: Object.freeze([0, toY(DECK_Y), -10.5]),
+      yaw: 0,
+      sizeM: Object.freeze([6.0, 2.2, 0.3]),
+      options: Object.freeze(['oak_bulkhead']),
+    }),
+  ]),
+  variants: Object.freeze([
+    Object.freeze({
+      id: 'galleon_multideck_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({
+          roomId: 'lower_cargo_hold',
+          floorId: 0,
+          floorY: toY(DECK_Y),
+          ceiling: 2.5,
+          kind: 'hold',
+          x: 0,
+          z: 9.0,
+          hx: 3.6,
+          hz: 6.0,
+        }),
+        Object.freeze({
+          roomId: 'main_weather_deck',
+          floorId: 0,
+          floorY: toY(DECK_Y),
+          ceiling: 2.5,
+          kind: 'deck',
+          x: 0,
+          z: -2.0,
+          hx: 4.2,
+          hz: 5.5,
+        }),
+        Object.freeze({
+          roomId: 'stern_captains_cabin',
+          floorId: 0,
+          floorY: toY(DECK_Y),
+          ceiling: 2.5,
+          kind: 'cabin',
+          x: 0,
+          z: -11.5,
+          hx: 3.4,
+          hz: 3.5,
+        }),
+        Object.freeze({
+          roomId: 'aft_quarterdeck',
+          floorId: 0,
+          floorY: toY(DECK_Y),
+          ceiling: 2.6,
+          kind: 'helm',
+          x: 0,
+          z: -17.0,
+          hx: 3.0,
+          hz: 2.2,
+        }),
+      ]),
+      connectors: Object.freeze([
+        Object.freeze({
+          id: 'hold_to_main_hatch',
+          kind: 'doorway',
+          from: 'lower_cargo_hold',
+          to: 'main_weather_deck',
+          points: Object.freeze([
+            Object.freeze([0, toY(DECK_Y), 4.0]),
+            Object.freeze([0, toY(DECK_Y), 2.0]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'main_to_cabin',
+          kind: 'doorway',
+          from: 'main_weather_deck',
+          to: 'stern_captains_cabin',
+          points: Object.freeze([
+            Object.freeze([0, toY(DECK_Y), -6.5]),
+            Object.freeze([0, toY(DECK_Y), -9.0]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'cabin_to_quarterdeck',
+          kind: 'doorway',
+          from: 'stern_captains_cabin',
+          to: 'aft_quarterdeck',
+          points: Object.freeze([
+            Object.freeze([0, toY(DECK_Y), -14.0]),
+            Object.freeze([0, toY(DECK_Y), -16.0]),
+          ]),
+        }),
+      ]),
+      targets: Object.freeze([
+        Object.freeze({ id: 't_hold_cargo', kind: 'cargo', at: Object.freeze([0, toY(DECK_Y), 9.0]) }),
+        Object.freeze({ id: 't_main_deck', kind: 'deck', at: Object.freeze([0, toY(DECK_Y), -2.0]) }),
+        Object.freeze({ id: 't_cabin_map', kind: 'desk', at: Object.freeze([0, toY(DECK_Y), -11.5]) }),
+        Object.freeze({ id: 't_quarter_helm', kind: 'helm', at: Object.freeze([0, toY(DECK_Y), -17.0]) }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'quarterdeck_bulkhead', roomId: 'stern_captains_cabin' }),
+      ]),
+    }),
+    Object.freeze({
+      id: 'oak_bulkhead',
+      kind: 'wall',
+      material: 'seasoned_oak',
+    }),
+  ]),
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'buoyancy_datum',
+    role: 'datum',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 2.0, z: 0 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 2.0, z: 0 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 2.0, z: 0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'waterline_ref',
+    role: 'reference',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 3.4, z: 0 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 3.4, z: 0 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 3.4, z: 0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'bilge_drain',
+    role: 'drain',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -1.5, y: toY(HOLD_Y), z: -4.0 }), yaw: Math.PI * 0.5 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -0.5, y: toY(HOLD_Y), z: -4.0 }), yaw: Math.PI * 0.5 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -2.0, y: toY(HOLD_Y), z: -4.0 }), yaw: Math.PI * 0.5 }),
+  }),
+  Object.freeze({
+    id: 'helm_wheel',
+    role: 'helm_control',
+    part: 'galleon_helm_wheel',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: toY(QDECK_Y), z: -11.5 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: toY(QDECK_Y), z: -12.8 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: toY(QDECK_Y), z: -10.5 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'cargo_bay',
+    role: 'cargo_hold',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: toY(HOLD_Y), z: 2.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: toY(HOLD_Y), z: 0.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: toY(HOLD_Y), z: 3.5 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'boarding_gangway',
+    role: 'boarding',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 6.2, y: toY(DECK_Y), z: 3.0 }), yaw: -Math.PI * 0.5 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 4.8, y: toY(DECK_Y), z: 3.0 }), yaw: -Math.PI * 0.5 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 6.6, y: toY(DECK_Y), z: 3.0 }), yaw: -Math.PI * 0.5 }),
+  }),
+  Object.freeze({
+    id: 'mooring_cleat',
+    role: 'mooring',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -5.4, y: toY(DECK_Y), z: 12.0 }), yaw: Math.PI * 0.5 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -4.2, y: toY(DECK_Y + 8), z: 12.0 }), yaw: Math.PI * 0.5 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -5.8, y: toY(DECK_Y), z: 12.0 }), yaw: Math.PI * 0.5 }),
+  }),
+  Object.freeze({
+    id: 'nav_table',
+    role: 'navigation_desk',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: toY(DECK_Y), z: -13.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: toY(DECK_Y), z: -14.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: toY(DECK_Y), z: -12.5 }), yaw: Math.PI }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'helm_flagship_wheel',
+      kind: 'helm',
+      socket: 'helm_wheel',
+      node: 'galleon_helm_wheel',
+      at: Object.freeze([0, toY(QDECK_Y + 18), -13.0]),
+    }),
+    Object.freeze({
+      id: 'cargo_main_hold',
+      kind: 'cargo',
+      socket: 'cargo_bay',
+      at: Object.freeze([0, toY(HOLD_Y), 0.0]),
+      accepts: Object.freeze(['cargo_crate', 'barrel', 'supply_sack', 'chest']),
+      clearanceM: Object.freeze([4.8, 2.2, 6.0]),
+    }),
+    Object.freeze({
+      id: 'boarding_starboard_waist',
+      kind: 'door',
+      socket: 'boarding_gangway',
+      at: Object.freeze([4.8, toY(DECK_Y), 3.0]),
+    }),
+    Object.freeze({
+      id: 'control_bilge_pump',
+      kind: 'control',
+      socket: 'bilge_drain',
+      at: Object.freeze([-0.5, toY(HOLD_Y), -4.0]),
+    }),
+    Object.freeze({
+      id: 'control_bow_cleat',
+      kind: 'control',
+      socket: 'mooring_cleat',
+      at: Object.freeze([-4.2, toY(DECK_Y + 8), 12.0]),
+    }),
+    Object.freeze({
+      id: 'station_nav_table',
+      kind: 'station',
+      socket: 'nav_table',
+      domain: 'maritime',
+      at: Object.freeze([0, toY(DECK_Y), -14.0]),
+    }),
+  ]),
+});
+
+function buildSegment(segmentName, zStartGlobal, lodLevel) {
+  const g = new VoxelCraftGrid(SEG_X, SEG_Y, SEG_Z, { voxelSizeMeters: VS });
+  const oakLight = paint('timber', 0x8f6239);
+  const oakDark = paint('timber', 0x4b321d);
+  const ironDark = paint('metal', 0x3b3f46);
+  const brass = paint('metal', 0xcba14a);
+
+  for (let lz = 0; lz < SEG_Z; lz++) {
+    const gz = zStartGlobal + lz;
+    const t = gz / (3 * SEG_Z - 1);
+    const taper = Math.pow(Math.sin(t * Math.PI), 0.45);
+    const halfBeam = Math.max(4, Math.round(taper * 87)); // max outer span 174 vox = 10.875m, plus wales = 11.0m
+    const botY = Math.max(0, Math.round(Math.pow(2 * t - 1, 2) * 14));
+    const isSternCastle = gz < 168;
+    const isForeCastle = gz > 528;
+    const gunwaleY = isSternCastle ? QDECK_Y + 18 : isForeCastle ? DECK_Y + 34 : DECK_Y + 16;
+
+    // Deep oak keel & flat bottom shell
+    g.box(CX - 3, botY, lz, CX + 3, botY + 4, lz, oakDark);
+    g.box(CX - Math.max(4, halfBeam - 6), botY + 2, lz, CX + Math.max(4, halfBeam - 6), botY + 5, lz, oakDark);
+
+    // Dry hollow hull sides (clinker/carvel planked with dark iron wales)
+    const wallMat = (lz % 16 < 2) ? oakDark : oakLight;
+    g.box(CX - halfBeam, botY + 2, lz, CX - Math.max(3, halfBeam - 4), gunwaleY, lz, wallMat);
+    g.box(CX + Math.max(3, halfBeam - 4), botY + 2, lz, CX + halfBeam, gunwaleY, lz, wallMat);
+    // Iron strake wales along waterline
+    g.box(CX - halfBeam, 34, lz, CX - halfBeam, 38, lz, ironDark);
+    g.box(CX + halfBeam, 34, lz, CX + halfBeam, 38, lz, ironDark);
+
+    // Lower cargo hold floor
+    if (halfBeam > 18) {
+      g.box(CX - (halfBeam - 4), HOLD_Y - 2, lz, CX + (halfBeam - 4), HOLD_Y, lz, oakLight);
+    }
+    // Main weather deck (leave central hatch open on midship)
+    if (halfBeam > 14) {
+      const hatchOpen = segmentName === 'mid' && lz > 92 && lz < 132;
+      if (!hatchOpen) {
+        g.box(CX - (halfBeam - 4), DECK_Y - 2, lz, CX + (halfBeam - 4), DECK_Y, lz, oakLight);
+      } else {
+        g.box(CX - (halfBeam - 4), DECK_Y - 2, lz, CX - 14, DECK_Y, lz, oakLight);
+        g.box(CX + 14, DECK_Y - 2, lz, CX + (halfBeam - 4), DECK_Y, lz, oakLight);
+      }
+    }
+    // Stern quarterdeck ceiling/floor
+    if (isSternCastle && halfBeam > 14) {
+      g.box(CX - (halfBeam - 4), QDECK_Y - 2, lz, CX + (halfBeam - 4), QDECK_Y, lz, oakDark);
+    }
+    // Forecastle raised deck
+    if (isForeCastle && halfBeam > 10) {
+      g.box(CX - (halfBeam - 4), DECK_Y + 20, lz, CX + (halfBeam - 4), DECK_Y + 22, lz, oakDark);
+    }
+  }
+
+  // Segment-specific features
+  if (segmentName === 'stern') {
+    // Stern transom brass gallery & rudder
+    g.box(CX - 34, QDECK_Y + 4, 2, CX + 34, QDECK_Y + 12, 6, brass);
+    g.box(CX - 2, 12, 0, CX + 2, 56, 8, oakDark);
+    // Mizzen mast lower stub & helm pedestal
+    g.box(CX - 4, DECK_Y, 36, CX + 4, SEG_Y - 1, 44, oakDark);
+    g.box(CX - 4, QDECK_Y, 12, CX + 4, QDECK_Y + 18, 18, oakDark);
+    g.box(CX - 8, QDECK_Y + 14, 14, CX + 8, QDECK_Y + 22, 16, brass);
+  } else if (segmentName === 'mid') {
+    // Main mast lower stub
+    g.box(CX - 5, HOLD_Y, 108, CX + 5, SEG_Y - 1, 116, oakDark);
+    // Brass waist mooring bollards
+    g.box(CX - 76, DECK_Y, 150, CX - 70, DECK_Y + 8, 156, brass);
+    g.box(CX + 70, DECK_Y, 150, CX + 76, DECK_Y + 8, 156, brass);
+  } else if (segmentName === 'bow') {
+    // Fore mast lower stub & bowsprit beam extending to front edge (exact 42.00m span)
+    g.box(CX - 4, DECK_Y, 56, CX + 4, SEG_Y - 1, 64, oakDark);
+    g.box(CX - 4, DECK_Y + 26, 164, CX + 4, DECK_Y + 32, SEG_Z - 1, oakDark);
+    g.box(CX - 3, DECK_Y + 24, SEG_Z - 4, CX + 3, DECK_Y + 34, SEG_Z - 1, brass);
+  }
+
+  return buildCraftAssetHandle(`${entryId}_${segmentName}`, g, { lodLevel });
+}
+
+export function build(id = entryId, ctx = {}) {
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const segSpecs = [
+    { name: 'stern', zStartGlobal: 0, zOffsetM: -14.0 },
+    { name: 'mid', zStartGlobal: SEG_Z, zOffsetM: 0.0 },
+    { name: 'bow', zStartGlobal: SEG_Z * 2, zOffsetM: 14.0 },
+  ];
+
+  const mergedBuffers = [];
+  const unionMin = { x: Infinity, y: Infinity, z: Infinity };
+  const unionMax = { x: -Infinity, y: -Infinity, z: -Infinity };
+  let totalVerts = 0;
+
+  for (const s of segSpecs) {
+    const h = buildSegment(s.name, s.zStartGlobal, lodLevel);
+    const bufs = h.object3D?.buffers || [];
+    for (const buf of bufs) {
+      const pos = buf.positions || buf.position;
+      if (pos) {
+        for (let i = 0; i < pos.length; i += 3) {
+          pos[i + 2] += s.zOffsetM;
+        }
+        totalVerts += pos.length / 3;
+      }
+      mergedBuffers.push(buf);
+    }
+    const b = h.bounds;
+    if (b) {
+      unionMin.x = Math.min(unionMin.x, b.min.x);
+      unionMin.y = Math.min(unionMin.y, b.min.y);
+      unionMin.z = Math.min(unionMin.z, b.min.z + s.zOffsetM);
+      unionMax.x = Math.max(unionMax.x, b.max.x);
+      unionMax.y = Math.max(unionMax.y, b.max.y);
+      unionMax.z = Math.max(unionMax.z, b.max.z + s.zOffsetM);
+    }
+  }
+
+  let disposed = false;
+  const bounds = { min: unionMin, max: unionMax };
+  const object3D = {
+    isObject3D: true,
+    type: 'Group',
+    name: `${id}_craft_v2`,
+    assetId: id,
+    craftTier: 'v2_sculpted',
+    pivotOrigin: 'feet_bottom_center',
+    bounds,
+    buffers: mergedBuffers,
+    children: [],
+    stats: { vertexCount: totalVerts, segmentCount: 3 },
+    userData: { assetId: id, craftTier: 'v2_sculpted', hasBakedAO: true, segmentCount: 3 },
+    disposed: false,
+    dispose() {
+      this.disposed = true;
+      this.buffers.length = 0;
+    },
+  };
+
+  return {
+    assetId: id,
+    craftTier: 'v2_sculpted',
+    object3D,
+    bounds,
+    stats: object3D.stats,
+    spec,
+    atomicSpec,
+    interactionSockets,
+    roomKit,
+    fluidContainers,
+    clothParts,
+    riggingLines,
+    windPropulsion,
+    kineticParts,
+    groundOffsetY: 0,
+    get disposed() { return disposed; },
+    isDisposed() { return disposed; },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      object3D.dispose();
+    },
+  };
+}
+
+export const buildVisual = build;
+export default build;

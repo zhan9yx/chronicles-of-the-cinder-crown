@@ -239,6 +239,79 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
+export const interactionSockets = furnishingMeta.interactionSockets;
+
+export const kineticMetadata = Object.freeze([
+  Object.freeze({ node: 'rear_tailgate', kind: 'hinge', axis: Object.freeze([1, 0, 0]), pivotLocal: Object.freeze({ x: 0, y: SURFACE_TOP_Y, z: 0.768 }), rangeDeg: Object.freeze([0, 100]) }),
+  Object.freeze({ node: 'drybox_hatch', kind: 'hinge', axis: Object.freeze([1, 0, 0]), pivotLocal: Object.freeze({ x: 0, y: 0.312, z: -0.048 }), rangeDeg: Object.freeze([0, 95]) }),
+  Object.freeze({ node: 'snow_brake_pedal', kind: 'hinge', axis: Object.freeze([1, 0, 0]), pivotLocal: Object.freeze({ x: 0, y: 0.144, z: 1.08 }), rangeDeg: Object.freeze([0, 35]) }),
+]);
+
+// Articulated sled nodes live in furnishingMeta.articulations to keep AtomicSpec node bindings unambiguous.
+export const kineticParts = Object.freeze([]);
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: `${entryId}_dry_bed`,
+    kind: 'cargo_bed',
+    closedShell: true,
+    initialMass: 0,
+    capacityLiters: 420,
+    boundsLocal: Object.freeze({
+      min: Object.freeze([-0.46, SURFACE_TOP_Y, -0.92]),
+      max: Object.freeze([0.46, 0.84, 0.72]),
+    }),
+  }),
+]);
+
+export const clothParts = Object.freeze([
+  Object.freeze({
+    id: 'snowfield_sled_cargo_cover_xpbd',
+    kind: 'tarp',
+    material: 'canvas',
+    colorHex: 0xbcb096,
+    widthM: 1.12,
+    lengthM: 1.72,
+    anchorHeightM: 0.86,
+    pin: 'corners',
+    stiffness: 0.88,
+    damping: 0.18,
+  }),
+]);
+
+export const riggingLines = Object.freeze([
+  Object.freeze({ id: 'sled_lash_front', material: 'rope', from: Object.freeze([-0.54, 0.82, -0.68]), to: Object.freeze([0.54, 0.82, -0.68]), radiusM: 0.01 }),
+  Object.freeze({ id: 'sled_lash_rear', material: 'rope', from: Object.freeze([-0.54, 0.82, 0.42]), to: Object.freeze([0.54, 0.82, 0.42]), radiusM: 0.01 }),
+  Object.freeze({ id: 'sled_tow_trace_l', material: 'rope', from: Object.freeze([-0.38, 0.48, -1.36]), to: Object.freeze([-0.38, 0.48, -2.4]), radiusM: 0.014 }),
+  Object.freeze({ id: 'sled_tow_trace_r', material: 'rope', from: Object.freeze([0.38, 0.48, -1.36]), to: Object.freeze([0.38, 0.48, -2.4]), radiusM: 0.014 }),
+]);
+
+export const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({ id: 'plan', kind: 'plan', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([1.54, 1.32, 3.07]), options: Object.freeze(['primary_plan']) }),
+    Object.freeze({ id: 'finish_trim', kind: 'wall', at: Object.freeze([0, SURFACE_TOP_Y, -0.1]), yaw: 0, sizeM: Object.freeze([0.8, 0.6, 0.1]), options: Object.freeze(['trim_birch', 'trim_iron']) }),
+  ]),
+  variants: Object.freeze([
+    Object.freeze({
+      id: 'primary_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({ roomId: 'sled_bed', floorId: 0, kind: 'bed', x: 0, z: -0.1, hx: 0.56, hz: 0.9, floorY: SURFACE_TOP_Y, ceiling: 0.9 }),
+      ]),
+      connectors: Object.freeze([]),
+      targets: Object.freeze([
+        Object.freeze({ id: 'sled_bed_focus', kind: 'room', at: Object.freeze([0, SURFACE_TOP_Y, -0.1]) }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'finish_trim', roomId: 'sled_bed' }),
+      ]),
+    }),
+    Object.freeze({ id: 'trim_birch', kind: 'wall', material: 'timber' }),
+    Object.freeze({ id: 'trim_iron', kind: 'wall', material: 'metal' }),
+  ]),
+});
+
 function createPalette() {
   return {
     birchPale: paint('timber', 0xd8c3a3),
@@ -434,10 +507,14 @@ export function build(id = entryId, ctx = {}) {
     spec,
     furnishingMeta,
     atomicSpec,
+    interactionSockets,
     groundOffsetY: 0,
     glassPanes: [],
-    clothParts: [],
-    kineticParts: [],
+    clothParts,
+    riggingLines,
+    fluidContainers,
+    roomKit,
+    kineticParts,
     kineticMetadata: KINETIC_METADATA,
   });
 
@@ -446,9 +523,31 @@ export function build(id = entryId, ctx = {}) {
   handle.spec = spec;
   handle.furnishingMeta = furnishingMeta;
   handle.atomicSpec = atomicSpec;
-  handle.kineticParts = [];
+  handle.interactionSockets = interactionSockets;
+  handle.kineticParts = kineticParts;
   handle.kineticMetadata = KINETIC_METADATA;
+  handle.fluidContainers = fluidContainers;
+  handle.clothParts = clothParts;
+  handle.riggingLines = riggingLines;
+  handle.roomKit = roomKit;
   handle.groundOffsetY = 0;
 
   return handle;
 }
+
+export const buildVisual = build;
+
+export default Object.freeze({
+  entryId,
+  spec,
+  furnishingMeta,
+  atomicSpec,
+  interactionSockets,
+  kineticParts,
+  fluidContainers,
+  clothParts,
+  riggingLines,
+  roomKit,
+  build,
+  buildVisual,
+});

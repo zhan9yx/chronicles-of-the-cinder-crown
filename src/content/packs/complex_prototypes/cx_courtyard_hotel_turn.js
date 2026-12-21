@@ -11,6 +11,7 @@
 
 import { grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { buildCraftAssetHandle } from '../../../core/VoxelCraftKernel.js';
+import { wallFrame, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 const ID = 'cx_courtyard_hotel_turn';
 
@@ -337,14 +338,86 @@ function build(options = {}) {
     }
   }
 
+  if (lod === 0) {
+    const leftRelief = wallFrame(g, 'left', 4);
+    steppedPier(leftRelief, { center: 15, base: 2, spring: 28, half: 2, stone: pal.stoneBase, trim: pal.stoneLight });
+    steppedPier(leftRelief, { center: 65, base: 2, spring: 28, half: 2, stone: pal.stoneBase, trim: pal.stoneLight });
+  }
+
   options?.inspectGrid?.(g, 'root');
   const handle = buildCraftAssetHandle(ID, g, { lodLevel: 0 });
   handle.id = ID;
   handle.groundOffsetY = 0;
   handle.complexMeta = complexMeta;
   handle.kineticParts = [];
+  handle.interactionSockets = interactionSockets;
+  handle.atomicSpec = atomicSpec;
+  handle.roomKit = roomKit;
   return handle;
 }
+
+const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_turn_gallery_east',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 3.1, y: 0.2, z: 0.0 }), yaw: Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 4.0, y: 0.2, z: 0.0 }), yaw: Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 4.5, y: 0.2, z: 0.0 }), yaw: Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_turn_gallery_south',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: 3.1 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: 4.0 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: 4.5 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_turn_link_west',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -3.1, y: 0.2, z: 0.0 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -4.0, y: 0.2, z: 0.0 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -4.5, y: 0.2, z: 0.0 }), yaw: -Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_turn_room_entry_north',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: -3.1 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: -4.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: -4.5 }), yaw: Math.PI }),
+  }),
+]);
+
+const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'turn_gallery_east', kind: 'door', socket: 'sock_turn_gallery_east', at: Object.freeze([4.0, 0.2, 0.0]) }),
+    Object.freeze({ id: 'turn_gallery_south', kind: 'door', socket: 'sock_turn_gallery_south', at: Object.freeze([0.0, 0.2, 4.0]) }),
+    Object.freeze({ id: 'turn_link_west', kind: 'door', socket: 'sock_turn_link_west', at: Object.freeze([-4.0, 0.2, 0.0]) }),
+    Object.freeze({ id: 'turn_room_entry_north', kind: 'door', socket: 'sock_turn_room_entry_north', at: Object.freeze([0.0, 0.2, -4.0]) }),
+  ]),
+});
+
+const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({ id: 'plan', kind: 'plan', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([8, 4, 8]), options: Object.freeze(['primary_plan']) }),
+    Object.freeze({ id: 'finish_trim', kind: 'wall', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([2, 2, 0.25]), options: Object.freeze(['trim_standard', 'trim_weathered']) }),
+  ]),
+  variants: Object.freeze([
+    Object.freeze({
+      id: 'primary_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({ roomId: 'turn_gallery_zone', floorId: 0, kind: 'corridor', x: 0, z: 0, hx: 3.4, hz: 3.4, floorY: 0, ceiling: 3.5 }),
+      ]),
+      connectors: Object.freeze([]),
+      targets: Object.freeze([
+        Object.freeze({ id: 'primary_focus', kind: 'room', at: Object.freeze([0, 0, 0]) }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'finish_trim', roomId: 'turn_gallery_zone' }),
+      ]),
+    }),
+    Object.freeze({ id: 'trim_standard', kind: 'wall', material: 'ashlar_stone' }),
+    Object.freeze({ id: 'trim_weathered', kind: 'wall', material: 'weathered_stone' }),
+  ]),
+});
 
 export default Object.freeze({
   id: ID,
@@ -353,5 +426,8 @@ export default Object.freeze({
   category: 'complex_prototype',
   groundOffsetY: 0,
   complexMeta,
+  interactionSockets,
+  atomicSpec,
+  roomKit,
   build,
 });

@@ -114,36 +114,87 @@ export const kineticParts = Object.freeze([
   }),
 ]);
 
-export const atomicSpec = Object.freeze({
-  version: 1,
+export const megacitySpec = Object.freeze({
   kitId,
   entryId,
+  zone: 'Zone F',
+  landmarkSlot: 'L19',
+  tier: 'Tier 5',
+  nominalFootprintM: Object.freeze({ width: 20, depth: 20, height: 8 }),
+  origin: 'bottom_center',
+  dryHydraulic: true,
+  hasKineticParts: true,
+  closedShellDryReservoir: true,
+  hasStaticWaterVoxels: false,
+  hydraulicRefs: Object.freeze({
+    port_master_sluice_winch: Object.freeze({ containerId: 'fc_acropolis_high_reservoir' }),
+    port_sluice_governor_rotor: Object.freeze({ rotorId: 'hr_reservoir_sluice_governor' }),
+    port_mountain_spring_intake: Object.freeze({
+      containerId: 'fc_acropolis_high_reservoir',
+      sourceId: 'fs_acropolis_mountain_spring_intake',
+    }),
+    port_se_aqueduct_outflow: Object.freeze({ containerId: 'fc_acropolis_high_reservoir' }),
+  }),
+  hydraulicSlots,
+  kineticParts,
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_master_sluice_winch',
+    part: 'kp_master_reservoir_sluice_gate',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 6.5, z: 9.8 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 6.5, z: 8.5 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 6.5, z: 10.2 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_sluice_governor_rotor',
+    part: 'kp_reservoir_sluice_governor',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.0, z: 4.5 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: GOVERNOR_PIVOT.x, y: GOVERNOR_PIVOT.y, z: GOVERNOR_PIVOT.z }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.0, z: 4.0 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_mountain_spring_intake',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 6.5, z: -9.8 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 6.5, z: -8.5 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 6.5, z: -10.2 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_se_aqueduct_outflow',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.0, z: 11.8 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.0, z: 10.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.0, z: 12.2 }), yaw: 0 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
   ports: Object.freeze([
     Object.freeze({
       id: 'port_master_sluice_winch',
       kind: 'control',
+      socket: 'sock_master_sluice_winch',
       node: 'kp_master_reservoir_sluice_gate',
-      containerId: 'fc_acropolis_high_reservoir',
       at: Object.freeze([0.0, 6.5, 8.5]),
     }),
     Object.freeze({
       id: 'port_sluice_governor_rotor',
-      kind: 'hydro_rotor',
+      kind: 'control',
+      socket: 'sock_sluice_governor_rotor',
       node: 'kp_reservoir_sluice_governor',
-      rotorId: 'hr_reservoir_sluice_governor',
       at: Object.freeze([GOVERNOR_PIVOT.x, GOVERNOR_PIVOT.y, GOVERNOR_PIVOT.z]),
     }),
     Object.freeze({
       id: 'port_mountain_spring_intake',
-      kind: 'hydraulic_valve',
-      containerId: 'fc_acropolis_high_reservoir',
-      sourceId: 'fs_acropolis_mountain_spring_intake',
+      kind: 'control',
+      socket: 'sock_mountain_spring_intake',
       at: Object.freeze([0.0, 6.5, -8.5]),
     }),
     Object.freeze({
       id: 'port_se_aqueduct_outflow',
-      kind: 'hydraulic_outflow',
-      containerId: 'fc_acropolis_high_reservoir',
+      kind: 'water',
+      socket: 'sock_se_aqueduct_outflow',
       at: Object.freeze([0.0, 1.0, 10.0]),
     }),
   ]),
@@ -188,6 +239,11 @@ export const moduleMeta = Object.freeze({
     brass: 'Master winch wheel, threaded sluice lift screws, governor shroud ring, and pavilion ridge finial',
     emissive_rune: 'Warm amber perimeter corner beacon lanterns and sluice gatehouse signal lamps',
   }),
+  hydraulicSlots,
+  kineticParts,
+  interactionSockets,
+  megacitySpec,
+  atomicSpec,
 });
 
 export const spec = Object.freeze({
@@ -211,6 +267,8 @@ export const spec = Object.freeze({
   hasKineticParts: true,
   hydraulicSlots,
   kineticParts,
+  interactionSockets,
+  megacitySpec,
   atomicSpec,
   moduleMeta,
 });
@@ -803,6 +861,8 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx) {
       dryHydraulic: true,
       hydraulicSlots,
       kineticParts,
+      interactionSockets,
+      megacitySpec,
       atomicSpec,
       moduleMeta,
       stats,
@@ -851,6 +911,8 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx) {
     metadata: moduleMeta,
     hydraulicSlots,
     kineticParts,
+    interactionSockets,
+    megacitySpec,
     atomicSpec,
     moduleMeta,
     glassPanes: [],

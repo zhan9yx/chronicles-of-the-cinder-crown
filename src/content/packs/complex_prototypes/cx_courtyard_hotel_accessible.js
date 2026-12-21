@@ -12,8 +12,93 @@
 
 import { grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { buildCraftAssetHandle } from '../../../core/VoxelCraftKernel.js';
+import { wallFrame, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 const ID = 'cx_courtyard_hotel_accessible';
+
+const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_accessible_corridor_door',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: -2.6 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: -3.4 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: -2.4 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_accessible_bed',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -0.6, y: 0.2, z: 1.0 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -1.1, y: 0.2, z: 1.0 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -0.4, y: 0.2, z: 1.0 }), yaw: Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_accessible_desk',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -1.6, y: 0.2, z: -2.15 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -2.15, y: 0.2, z: -2.15 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -1.4, y: 0.2, z: -2.15 }), yaw: Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_accessible_basin',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 2.0, y: 0.2, z: -2.4 }), yaw: -Math.PI / 4 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 2.55, y: 0.2, z: -2.85 }), yaw: -Math.PI / 4 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 1.8, y: 0.2, z: -2.1 }), yaw: Math.PI * 0.75 }),
+  }),
+]);
+
+const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'port_accessible_corridor_door',
+      kind: 'door',
+      socket: 'sock_accessible_corridor_door',
+      at: Object.freeze([0.0, 0.2, -3.75]),
+    }),
+    Object.freeze({
+      id: 'port_accessible_bed',
+      kind: 'rest',
+      socket: 'sock_accessible_bed',
+      at: Object.freeze([-2.3, 0.62, 1.0]),
+    }),
+    Object.freeze({
+      id: 'port_accessible_desk',
+      kind: 'surface',
+      socket: 'sock_accessible_desk',
+      at: Object.freeze([-2.9, 0.84, -2.15]),
+      accepts: Object.freeze(['book', 'lantern', 'cup']),
+      clearanceM: Object.freeze([0.6, 0.5, 0.6]),
+    }),
+    Object.freeze({
+      id: 'port_accessible_basin',
+      kind: 'water',
+      socket: 'sock_accessible_basin',
+      at: Object.freeze([3.07, 0.9, -3.11]),
+    }),
+  ]),
+});
+
+const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({ id: 'plan', kind: 'plan', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([8, 4, 8]), options: Object.freeze(['primary_plan']) }),
+    Object.freeze({ id: 'finish_trim', kind: 'wall', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([2, 2, 0.25]), options: Object.freeze(['trim_standard']) }),
+  ]),
+  variants: Object.freeze([
+    Object.freeze({
+      id: 'primary_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({ roomId: 'main_zone', floorId: 0, kind: 'guestroom', x: 0, z: 0, hx: 3.5, hz: 3.5, floorY: 0, ceiling: 3.5 }),
+      ]),
+      connectors: Object.freeze([]),
+      targets: Object.freeze([
+        Object.freeze({ id: 'primary_focus', kind: 'room', at: Object.freeze([0, 0, 0]) }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'finish_trim', roomId: 'main_zone' }),
+      ]),
+    }),
+    Object.freeze({ id: 'trim_standard', kind: 'wall', material: 'ashlar' }),
+  ]),
+});
 
 export const complexMeta = Object.freeze({
   planId: 'courtyard_hotel',
@@ -166,6 +251,9 @@ function build(options = {}) {
     handle.groundOffsetY = 0;
     handle.complexMeta = complexMeta;
     handle.kineticParts = [];
+    handle.interactionSockets = interactionSockets;
+    handle.atomicSpec = atomicSpec;
+    handle.roomKit = roomKit;
     return handle;
   }
 
@@ -368,12 +456,47 @@ function build(options = {}) {
     boxM(-0.18, 2.82, hz - 0.18, 0.18, 2.98, hz + 0.18, pal.brassBright, 1);
   }
 
+  if (lod === 0) {
+    const proxy = {
+      dimX: g.dimX,
+      dimY: g.dimY,
+      dimZ: g.dimZ,
+      box(ax, ay, az, bx, by, bz, col) {
+        const x0 = Math.max(1, Math.min(ax, bx));
+        const x1 = Math.min(3, Math.max(ax, bx));
+        const y0 = Math.max(0, Math.min(ay, by));
+        const y1 = Math.min(g.dimY - 1, Math.max(ay, by));
+        const z0 = Math.max(0, Math.min(az, bz));
+        const z1 = Math.min(g.dimZ - 1, Math.max(az, bz));
+        for (let y = y0; y <= y1; y += 1) {
+          for (let z = z0; z <= z1; z += 1) {
+            for (let x = x0; x <= x1; x += 1) {
+              if (g.get(x, y, z) !== 0) g.set(x, y, z, col, 1);
+            }
+          }
+        }
+      },
+    };
+    const stamp = wallFrame(proxy, 'left', 4);
+    steppedPier(stamp, {
+      center: 20,
+      base: 10,
+      spring: 26,
+      half: 2,
+      stone: pal.stoneBase,
+      trim: pal.stoneLight,
+    });
+  }
+
   options?.inspectGrid?.(g, 'root');
   const handle = buildCraftAssetHandle(ID, g, { lodLevel: 0 });
   handle.id = ID;
   handle.groundOffsetY = 0;
   handle.complexMeta = complexMeta;
   handle.kineticParts = [];
+  handle.interactionSockets = interactionSockets;
+  handle.atomicSpec = atomicSpec;
+  handle.roomKit = roomKit;
   return handle;
 }
 
@@ -384,5 +507,8 @@ export default Object.freeze({
   category: 'complex_prototype',
   groundOffsetY: 0,
   complexMeta,
+  interactionSockets,
+  atomicSpec,
+  roomKit,
   build,
 });

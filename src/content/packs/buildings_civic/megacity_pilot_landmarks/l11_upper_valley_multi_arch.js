@@ -311,6 +311,75 @@ export const roomKit = {
   ],
 };
 
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'west_headworks_door_sock',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -136.0, y: 12.0, z: 7.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -136.0, y: 12.0, z: 5.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -136.0, y: 12.0, z: 3.5 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'east_abutment_door_sock',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 136.0, y: 12.0, z: 7.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 136.0, y: 12.0, z: 5.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 136.0, y: 12.0, z: 3.5 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'west_sluice_control_sock',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -134.5, y: 12.0, z: 0.0 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -136.0, y: 13.0, z: 0.0 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -134.5, y: 12.0, z: 0.0 }), yaw: -Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'flume_open_channel_sock',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 20.0, z: 2.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 22.0, z: 1.5 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 20.0, z: 2.5 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'still_basin_water_sock',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -136.0, y: 0.0, z: 4.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -136.0, y: 2.5, z: 2.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -136.0, y: 0.0, z: 4.5 }), yaw: Math.PI }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'west_headworks_door',
+      kind: 'door',
+      socket: 'west_headworks_door_sock',
+      at: Object.freeze([-136.0, 12.0, 5.0]),
+    }),
+    Object.freeze({
+      id: 'east_abutment_door',
+      kind: 'door',
+      socket: 'east_abutment_door_sock',
+      at: Object.freeze([136.0, 12.0, 5.0]),
+    }),
+    Object.freeze({
+      id: 'headworks_weir_control',
+      kind: 'control',
+      socket: 'west_sluice_control_sock',
+      at: Object.freeze([-136.0, 12.0, 0.0]),
+    }),
+    Object.freeze({
+      id: 'flume_water_access',
+      kind: 'water',
+      socket: 'flume_open_channel_sock',
+      at: Object.freeze([0.0, 22.0, 0.0]),
+    }),
+    Object.freeze({
+      id: 'still_basin_water',
+      kind: 'water',
+      socket: 'still_basin_water_sock',
+      at: Object.freeze([-136.0, 2.5, 0.0]),
+    }),
+  ]),
+});
+
 function makePainters() {
   return {
     ashlarBase: paint('ashlar', PAL.ashlarBase),
@@ -754,6 +823,8 @@ export function buildVisual(ctx = {}) {
     fluidSources,
     hydroRotors,
     kineticParts,
+    interactionSockets,
+    atomicSpec,
     interiorMeta,
     glassPanes: [],
     clothParts: [],
@@ -782,6 +853,8 @@ export const entry = Object.freeze({
   fluidSources,
   hydroRotors,
   kineticParts,
+  interactionSockets,
+  atomicSpec,
   megacity,
   buildVisual,
   build,

@@ -11,6 +11,7 @@
 
 import { grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { buildCraftAssetHandle } from '../../../core/VoxelCraftKernel.js';
+import { wallFrame, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 const ENTRY_ID = 'cx_courtyard_hotel_twin';
 
@@ -248,8 +249,77 @@ function buildTwinGuestroom(lod) {
   boxM(g, vs, 1.45, 1.2, 4.4, 1.55, 1.5, 4.5, pal.brass);
   boxM(g, vs, 1.45, 1.2, 4.6, 1.55, 1.5, 4.7, pal.brass);
 
+  if (lod === 0) {
+    const frontRelief = wallFrame(g, 'front', 75);
+    steppedPier(frontRelief, { center: 6, base: 2, spring: 28, half: 2, stone: pal.ashlarMid, trim: pal.ashlarLight });
+    steppedPier(frontRelief, { center: 74, base: 2, spring: 28, half: 2, stone: pal.ashlarMid, trim: pal.ashlarLight });
+  }
+
   return g;
 }
+
+const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_twin_corridor_door',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: -4.5 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: -4.0 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: -3.1 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_twin_bed_north',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.7, y: 0.2, z: -2.3 }), yaw: Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 2.3, y: 0.8, z: -2.3 }), yaw: Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.5, y: 0.2, z: -2.3 }), yaw: -Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_twin_bed_south',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.7, y: 0.2, z: 1.2 }), yaw: Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 2.3, y: 0.8, z: 1.2 }), yaw: Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.5, y: 0.2, z: 1.2 }), yaw: -Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_twin_writing_desk',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -1.7, y: 0.2, z: 1.2 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -1.7, y: 0.6, z: 1.9 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -1.7, y: 0.2, z: 1.0 }), yaw: Math.PI }),
+  }),
+]);
+
+const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'twin_corridor_door', kind: 'door', socket: 'sock_twin_corridor_door', at: Object.freeze([0.0, 0.2, -4.0]) }),
+    Object.freeze({ id: 'twin_bed_north', kind: 'rest', socket: 'sock_twin_bed_north', at: Object.freeze([2.3, 0.8, -2.3]) }),
+    Object.freeze({ id: 'twin_bed_south', kind: 'rest', socket: 'sock_twin_bed_south', at: Object.freeze([2.3, 0.8, 1.2]) }),
+    Object.freeze({ id: 'twin_writing_desk', kind: 'seat', socket: 'sock_twin_writing_desk', at: Object.freeze([-1.7, 0.6, 1.9]) }),
+  ]),
+});
+
+const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({ id: 'plan', kind: 'plan', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([8, 4, 8]), options: Object.freeze(['primary_plan']) }),
+    Object.freeze({ id: 'finish_trim', kind: 'wall', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([2, 2, 0.25]), options: Object.freeze(['trim_standard', 'trim_weathered']) }),
+  ]),
+  variants: Object.freeze([
+    Object.freeze({
+      id: 'primary_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({ roomId: 'twin_guestroom_zone', floorId: 0, kind: 'bedroom', x: 0, z: 0, hx: 3.5, hz: 3.5, floorY: 0, ceiling: 3.7 }),
+      ]),
+      connectors: Object.freeze([]),
+      targets: Object.freeze([
+        Object.freeze({ id: 'primary_focus', kind: 'room', at: Object.freeze([0, 0, 0]) }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'finish_trim', roomId: 'twin_guestroom_zone' }),
+      ]),
+    }),
+    Object.freeze({ id: 'trim_standard', kind: 'wall', material: 'ashlar_stone' }),
+    Object.freeze({ id: 'trim_weathered', kind: 'wall', material: 'weathered_stone' }),
+  ]),
+});
 
 export function build(options = {}) {
   const lod = Math.max(0, Math.min(2, Math.floor(Number(options?.lodLevel ?? options?.lod ?? 0) || 0)));
@@ -259,6 +329,9 @@ export function build(options = {}) {
   handle.groundOffsetY = 0;
   handle.complexMeta = complexMeta;
   handle.kineticParts = [];
+  handle.interactionSockets = interactionSockets;
+  handle.atomicSpec = atomicSpec;
+  handle.roomKit = roomKit;
   return handle;
 }
 
@@ -269,5 +342,8 @@ export default Object.freeze({
   category: 'complex_prototype',
   groundOffsetY: 0,
   complexMeta,
+  interactionSockets,
+  atomicSpec,
+  roomKit,
   build,
 });

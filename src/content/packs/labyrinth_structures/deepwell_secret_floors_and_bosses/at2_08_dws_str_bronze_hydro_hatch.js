@@ -1,4 +1,5 @@
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_dws_str_bronze_hydro_hatch';
 
@@ -284,10 +285,11 @@ function buildBronzeHydroHatchVoxels(g, isHi) {
   const cx = 48;
   const cz = 48;
 
+  const stoneAshlar = paint('ashlar', slateMid);
   const stoneCol = (x, y, z) => {
     if (isHi && (y % 5 === 0 || ((x + z) % 9 === 0 && (y % 5) <= 1))) return slateDark;
     const h = ((x * 5 + y * 3 + z * 7) % 11 + 11) % 11;
-    return h === 0 ? slateDark : h === 4 ? ashlar : slateMid;
+    return h === 0 ? slateDark : h === 4 ? ashlar : stoneAshlar(x, y, z);
   };
 
   // 1. Heavy Octagonal Stone-Masonry Wellhead Collar Base (flush on Y=0..16, ZERO water!)
@@ -447,6 +449,10 @@ export function build(id = entryId, ctx = {}) {
   const isHi = lodLevel === 0;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
   buildBronzeHydroHatchVoxels(g, isHi);
+  const rawFront = wallFrame(g, 'front', 82);
+  const stampFront = (u0, v0, d0, u1, v1, d1, color) => rawFront(u0, v0, d0, u1, v1, d1, color, 1);
+  steppedPier(stampFront, { center: 26, base: 1, spring: 15, half: 2, stone: spec.palette.slateMid, trim: spec.palette.bronze });
+
   ctx.inspectGrid?.(g, 'root');
 
   const handle = finish(id, g, ctx, {
@@ -499,7 +505,34 @@ export function build(id = entryId, ctx = {}) {
   handle.spec = spec;
   handle.furnishingMeta = furnishingMeta;
   handle.atomicSpec = atomicSpec;
+  handle.roomKit = roomKit;
   handle.kineticParts = [];
   handle.kineticMetadata = KINETIC_METADATA;
   return handle;
 }
+
+export const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({ id: 'plan', kind: 'plan', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([3, 2, 3]), options: Object.freeze(['primary_plan']) }),
+    Object.freeze({ id: 'finish_trim', kind: 'wall', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([1, 1, 0.25]), options: Object.freeze(['trim_standard', 'trim_weathered']) }),
+  ]),
+  variants: Object.freeze([
+    Object.freeze({
+      id: 'primary_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({ roomId: 'main_zone', floorId: 0, kind: 'chamber', x: 0, z: 0, hx: 1.2, hz: 1.2, floorY: 0, ceiling: 1.6 }),
+      ]),
+      connectors: Object.freeze([]),
+      targets: Object.freeze([
+        Object.freeze({ id: 'primary_focus', kind: 'room', at: Object.freeze([0, 0, 0]) }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'finish_trim', roomId: 'main_zone' }),
+      ]),
+    }),
+    Object.freeze({ id: 'trim_standard', kind: 'wall', material: 'cast_bronze' }),
+    Object.freeze({ id: 'trim_weathered', kind: 'wall', material: 'slate_ashlar' }),
+  ]),
+});

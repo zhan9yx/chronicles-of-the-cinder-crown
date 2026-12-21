@@ -56,7 +56,6 @@ const AQUEDUCT_CHANNEL_CAVITY = Object.freeze({
   boundsVoxels: Object.freeze({ x0: 20, y0: 80, z0: 51, x1: 163, y1: 94, z1: 61 }),
   min: localPos(20, 80, 51),
   max: localPos(164, 95, 62),
-  liveShaderWater: true,
 });
 
 const CANYON_RIVERBED_CAVITY = Object.freeze({
@@ -68,7 +67,105 @@ const CANYON_RIVERBED_CAVITY = Object.freeze({
   boundsVoxels: Object.freeze({ x0: 62, y0: 3, z0: 6, x1: 122, y1: 10, z1: 105 }),
   min: localPos(62, 3, 6),
   max: localPos(123, 11, 106),
-  liveShaderWater: true,
+});
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'ancient_aqueduct_stone_specus_channel',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 26000,
+    bedY: r4(80 * VOXEL_SIZE),
+    lipY: r4(94 * VOXEL_SIZE),
+  }),
+  Object.freeze({
+    id: 'ruststone_gorge_dry_riverbed',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 42000,
+    bedY: r4(3 * VOXEL_SIZE),
+    lipY: r4(10 * VOXEL_SIZE),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'aqueduct_specus_stream',
+    thicknessM: 0.72,
+    aeratedCore: true,
+    flowVelocityMps: 2.1,
+    causticDepthAbsorption: 0.38,
+    plungePoolFoamAnchors: Object.freeze([
+      Object.freeze({ position: localPos(73, 84, 56), radiusM: 0.65 }),
+      Object.freeze({ position: localPos(92, 6, 56), radiusM: 1.1 }),
+    ]),
+  }),
+]);
+
+export const weatherCurtainSpec = Object.freeze({
+  everydayProfile: Object.freeze({
+    fogDensity: 0.015,
+    mistLayerHeightM: 1.4,
+    sprayIntensity: 0.28,
+    windDriftMps: 1.6,
+  }),
+  anomalyOverrideSpec: Object.freeze({
+    eventGated: true,
+    defaultActive: false,
+    anomalyKind: 'gorge_sluice_spill_veil',
+  }),
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_gorge_riverbed_floor',
+    role: 'gorge_survey',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: localPos(92, 4, 24)[0], y: r4(4 * VOXEL_SIZE), z: localPos(92, 4, 24)[2] }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: localPos(92, 4, 34)[0], y: r4(4 * VOXEL_SIZE), z: localPos(92, 4, 34)[2] }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: localPos(92, 4, 18)[0], y: r4(4 * VOXEL_SIZE), z: localPos(92, 4, 18)[2] }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_aqueduct_specus_draw',
+    role: 'water_collection',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: localPos(92, 82, 56)[0], y: r4(82 * VOXEL_SIZE), z: localPos(92, 82, 56)[2] }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: localPos(92, 86, 56)[0], y: r4(86 * VOXEL_SIZE), z: localPos(92, 86, 56)[2] }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: localPos(88, 82, 56)[0], y: r4(82 * VOXEL_SIZE), z: localPos(88, 82, 56)[2] }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_sluice_gearwheel',
+    role: 'sluice_inspect',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: localPos(73, 82, 74)[0], y: r4(82 * VOXEL_SIZE), z: localPos(73, 82, 74)[2] }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: localPos(73, 84, 68)[0], y: r4(84 * VOXEL_SIZE), z: localPos(73, 84, 68)[2] }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: localPos(73, 82, 78)[0], y: r4(82 * VOXEL_SIZE), z: localPos(73, 82, 78)[2] }), yaw: 0 }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'water_aqueduct_specus',
+      kind: 'water',
+      socket: 'sock_aqueduct_specus_draw',
+      at: localPos(92, 86, 56),
+    }),
+    Object.freeze({
+      id: 'control_sluice_wheel',
+      kind: 'control',
+      socket: 'sock_sluice_gearwheel',
+      at: localPos(73, 84, 68),
+    }),
+    Object.freeze({
+      id: 'clue_fallen_bronze_cog',
+      kind: 'clue',
+      socket: 'sock_gorge_riverbed_floor',
+      at: localPos(101, 6, 31),
+    }),
+  ]),
 });
 
 export const interiorMeta = Object.freeze({
@@ -435,6 +532,11 @@ export function build(options = {}) {
     spec,
     facadePlan,
     interiorMeta,
+    fluidContainers,
+    fluidSources,
+    weatherCurtainSpec,
+    interactionSockets,
+    atomicSpec,
     kineticMetadata,
     kineticParts: Object.freeze([]),
     waterFeatures,

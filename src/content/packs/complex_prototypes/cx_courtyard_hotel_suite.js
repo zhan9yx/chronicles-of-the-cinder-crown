@@ -14,6 +14,7 @@
 
 import { grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { buildCraftAssetHandle } from '../../../core/VoxelCraftKernel.js';
+import { wallFrame, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 const ENTRY_ID = 'cx_courtyard_hotel_suite';
 
@@ -365,6 +366,11 @@ function build(options = {}) {
     buildFourPosterBed(m, pal, lod);
     buildSittingParlor(m, pal, lod);
     buildWetZoneScreenAndVanity(m, pal);
+    if (lod === 0) {
+      const frontRelief = wallFrame(g, 'front', 70);
+      steppedPier(frontRelief, { center: 11, base: 4, spring: 22, half: 2, stone: pal.pierStone, trim: pal.limestoneLight });
+      steppedPier(frontRelief, { center: 69, base: 4, spring: 22, half: 2, stone: pal.pierStone, trim: pal.limestoneLight });
+    }
   }
 
   options?.inspectGrid?.(g, 'root');
@@ -373,11 +379,77 @@ function build(options = {}) {
   handle.groundOffsetY = 0;
   handle.complexMeta = COMPLEX_META;
   handle.kineticParts = [];
+  handle.interactionSockets = interactionSockets;
+  handle.atomicSpec = atomicSpec;
+  handle.roomKit = roomKit;
   if (handle.object3D) {
     handle.object3D.name = ENTRY_ID;
   }
   return handle;
 }
+
+const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_suite_corridor_door',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.3, z: -4.5 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.3, z: -4.0 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.3, z: -3.1 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_suite_canopy_bed',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -0.6, y: 0.3, z: 0.7 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -2.2, y: 0.98, z: 0.7 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -0.4, y: 0.3, z: 0.7 }), yaw: Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_suite_parlor_chair',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 2.1, y: 0.3, z: 0.1 }), yaw: Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 3.0, y: 0.62, z: 0.1 }), yaw: Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 2.0, y: 0.3, z: 0.1 }), yaw: -Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_suite_washbasin_water',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -2.55, y: 0.3, z: -2.2 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -2.55, y: 1.08, z: -3.1 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -2.55, y: 0.3, z: -2.0 }), yaw: 0 }),
+  }),
+]);
+
+const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'suite_corridor_door', kind: 'door', socket: 'sock_suite_corridor_door', at: Object.freeze([0.0, 0.3, -4.0]) }),
+    Object.freeze({ id: 'suite_canopy_bed', kind: 'rest', socket: 'sock_suite_canopy_bed', at: Object.freeze([-2.2, 0.98, 0.7]) }),
+    Object.freeze({ id: 'suite_parlor_chair', kind: 'seat', socket: 'sock_suite_parlor_chair', at: Object.freeze([3.0, 0.62, 0.1]) }),
+    Object.freeze({ id: 'suite_washbasin_water', kind: 'water', socket: 'sock_suite_washbasin_water', at: Object.freeze([-2.55, 1.08, -3.1]) }),
+  ]),
+});
+
+const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({ id: 'plan', kind: 'plan', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([8, 4, 8]), options: Object.freeze(['primary_plan']) }),
+    Object.freeze({ id: 'finish_trim', kind: 'wall', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([2, 2, 0.25]), options: Object.freeze(['trim_standard', 'trim_weathered']) }),
+  ]),
+  variants: Object.freeze([
+    Object.freeze({
+      id: 'primary_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({ roomId: 'suite_zone', floorId: 0, kind: 'bedroom', x: 0, z: 0, hx: 3.5, hz: 3.5, floorY: 0, ceiling: 3.7 }),
+      ]),
+      connectors: Object.freeze([]),
+      targets: Object.freeze([
+        Object.freeze({ id: 'primary_focus', kind: 'room', at: Object.freeze([0, 0, 0]) }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'finish_trim', roomId: 'suite_zone' }),
+      ]),
+    }),
+    Object.freeze({ id: 'trim_standard', kind: 'wall', material: 'ashlar_stone' }),
+    Object.freeze({ id: 'trim_weathered', kind: 'wall', material: 'weathered_stone' }),
+  ]),
+});
 
 export default Object.freeze({
   id: ENTRY_ID,
@@ -386,5 +458,8 @@ export default Object.freeze({
   category: 'complex_prototype',
   groundOffsetY: 0,
   complexMeta: COMPLEX_META,
+  interactionSockets,
+  atomicSpec,
+  roomKit,
   build,
 });

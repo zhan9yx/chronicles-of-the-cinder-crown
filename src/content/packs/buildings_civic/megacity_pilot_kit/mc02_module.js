@@ -39,12 +39,55 @@ export const hydraulicSlots = Object.freeze({
 
 export const kineticParts = Object.freeze([]);
 
-export const atomicSpec = Object.freeze({
-  version: 1,
+export const megacitySpec = Object.freeze({
   moduleId: entryId,
   kitId,
   dryHydraulic: false,
   hasKineticParts: false,
+  hasStaticWaterVoxels: false,
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_west_signal_brazier',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -7.125, y: 9.0, z: -1.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -7.125, y: 11.4375, z: -2.0625 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -7.125, y: 9.0, z: -0.5 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_east_signal_brazier',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 7.125, y: 9.0, z: -1.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 7.125, y: 11.4375, z: -2.0625 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 7.125, y: 9.0, z: -0.5 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_harbor_mooring_west',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -6.0, y: 1.0, z: 3.75 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -6.0, y: 1.5, z: 2.9375 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -6.0, y: 1.0, z: 4.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_harbor_mooring_center',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.0, z: 3.75 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.5, z: 2.9375 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.0, z: 4.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_harbor_mooring_east',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 6.0, y: 1.0, z: 3.75 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 6.0, y: 1.5, z: 2.9375 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 6.0, y: 1.0, z: 4.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_rampart_stair_access',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 6.5, y: 9.0, z: 1.5 }), yaw: -Math.PI * 0.5 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 5.625, y: 9.0, z: 1.5 }), yaw: -Math.PI * 0.5 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 7.0, y: 9.0, z: 1.5 }), yaw: Math.PI * 0.5 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
   ports: Object.freeze([
     Object.freeze({
       id: 'mc02_west_signal_brazier',
@@ -60,25 +103,25 @@ export const atomicSpec = Object.freeze({
     }),
     Object.freeze({
       id: 'mc02_harbor_mooring_west',
-      kind: 'mooring',
+      kind: 'control',
       socket: 'sock_harbor_mooring_west',
       at: Object.freeze([-6.0, 1.5, 2.9375]),
     }),
     Object.freeze({
       id: 'mc02_harbor_mooring_center',
-      kind: 'mooring',
+      kind: 'control',
       socket: 'sock_harbor_mooring_center',
       at: Object.freeze([0.0, 1.5, 2.9375]),
     }),
     Object.freeze({
       id: 'mc02_harbor_mooring_east',
-      kind: 'mooring',
+      kind: 'control',
       socket: 'sock_harbor_mooring_east',
       at: Object.freeze([6.0, 1.5, 2.9375]),
     }),
     Object.freeze({
       id: 'mc02_rampart_stair_access',
-      kind: 'stair',
+      kind: 'door',
       socket: 'sock_rampart_stair_access',
       at: Object.freeze([5.625, 9.0, 1.5]),
     }),
@@ -167,6 +210,8 @@ export const moduleMeta = Object.freeze({
   ]),
   hydraulicSlots,
   kineticParts,
+  interactionSockets,
+  megacitySpec,
   atomicSpec,
 });
 
@@ -619,6 +664,8 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
     metadata: moduleMeta,
     hydraulicSlots,
     kineticParts,
+    interactionSockets,
+    megacitySpec,
     atomicSpec,
     glassPanes: [],
     clothParts: [],
@@ -646,6 +693,8 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
     metadata: moduleMeta,
     hydraulicSlots,
     kineticParts,
+    interactionSockets,
+    megacitySpec,
     atomicSpec,
     glassPanes: [],
     clothParts: [],

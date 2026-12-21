@@ -653,6 +653,67 @@ function computeAssembledBounds(parts) {
   };
 }
 
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_lockhouse_entry_door',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -5.5, y: 4.5, z: 0.0 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -7.0, y: 4.5, z: 0.0 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -5.2, y: 4.5, z: 0.0 }), yaw: Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_lockmaster_control_desk',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -8.5, y: 4.5, z: 0.0 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -10.5, y: 4.5, z: 0.0 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -8.2, y: 4.5, z: 0.0 }), yaw: Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_miter_gate_south_control',
+    part: 'kp_lock_miter_gates_south',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -5.5, y: 4.5, z: -50.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -4.5, y: 4.5, z: -52.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -5.5, y: 4.5, z: -50.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_miter_gate_mid_control',
+    part: 'kp_lock_miter_gates_mid',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -5.5, y: 4.5, z: 1.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -4.5, y: 4.5, z: 0.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -5.5, y: 4.5, z: 2.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_miter_gate_north_control',
+    part: 'kp_lock_miter_gates_north',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -5.5, y: 4.5, z: 50.5 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -4.5, y: 4.5, z: 52.0 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -5.5, y: 4.5, z: 50.0 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_south_chamber_water_draw',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -5.2, y: 4.5, z: -28.0 }), yaw: Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -3.5, y: 4.5, z: -28.0 }), yaw: Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -5.5, y: 4.5, z: -28.0 }), yaw: -Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_north_chamber_water_draw',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -5.2, y: 4.5, z: 26.0 }), yaw: Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -3.5, y: 4.5, z: 26.0 }), yaw: Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -5.5, y: 4.5, z: 26.0 }), yaw: -Math.PI / 2 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'lockhouse_entry_door', kind: 'door', socket: 'sock_lockhouse_entry_door', at: Object.freeze([-7.0, 4.5, 0.0]) }),
+    Object.freeze({ id: 'lockmaster_control_desk', kind: 'station', socket: 'sock_lockmaster_control_desk', at: Object.freeze([-10.5, 4.5, 0.0]), domain: 'lock_control' }),
+    Object.freeze({ id: 'miter_gate_south_control', kind: 'control', socket: 'sock_miter_gate_south_control', node: 'kp_lock_miter_gates_south', at: Object.freeze([-4.5, 4.5, -52.0]) }),
+    Object.freeze({ id: 'miter_gate_mid_control', kind: 'control', socket: 'sock_miter_gate_mid_control', node: 'kp_lock_miter_gates_mid', at: Object.freeze([-4.5, 4.5, 0.0]) }),
+    Object.freeze({ id: 'miter_gate_north_control', kind: 'control', socket: 'sock_miter_gate_north_control', node: 'kp_lock_miter_gates_north', at: Object.freeze([-4.5, 4.5, 52.0]) }),
+    Object.freeze({ id: 'south_chamber_water_draw', kind: 'water', socket: 'sock_south_chamber_water_draw', at: Object.freeze([-3.5, 4.5, -28.0]) }),
+    Object.freeze({ id: 'north_chamber_water_draw', kind: 'water', socket: 'sock_north_chamber_water_draw', at: Object.freeze([-3.5, 4.5, 26.0]) }),
+  ]),
+});
+
 export function buildVisual(ctx = {}) {
   const options = (typeof ctx === 'object' && ctx !== null) ? ctx : {};
   const useAlt = isAlternateFinish(options.layout);
@@ -760,6 +821,8 @@ export function buildVisual(ctx = {}) {
     fluidSources,
     hydroRotors,
     kineticParts,
+    interactionSockets,
+    atomicSpec,
     megacity,
     glassPanes: [],
     clothParts: [],
@@ -786,6 +849,8 @@ export const entry = Object.freeze({
   fluidSources,
   hydroRotors,
   kineticParts,
+  interactionSockets,
+  atomicSpec,
   megacity,
   buildVisual,
 });

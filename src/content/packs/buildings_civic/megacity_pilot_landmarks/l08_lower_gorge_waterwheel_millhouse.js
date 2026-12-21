@@ -697,6 +697,93 @@ function computeAssembledBounds(parts) {
   };
 }
 
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_door_east_loading',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 19.75, y: 0.0, z: 0.0 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 18.5, y: 0.0, z: 0.0 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 19.75, y: 0.0, z: 0.0 }), yaw: Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_millstone_station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 4.0, y: 0.0, z: -10.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 4.0, y: 0.0, z: -11.25 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 4.0, y: 0.0, z: -10.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_sawmill_station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 4.0, y: 0.0, z: 12.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 4.0, y: 0.0, z: 10.75 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 4.0, y: 0.0, z: 12.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_geartrain_control',
+    part: 'kp_lower_mill_geartrain',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 3.75, y: 0.0, z: -12.0 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 2.75, y: 0.0, z: -12.0 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 3.75, y: 0.0, z: -12.0 }), yaw: Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_gorge_weir_sluice',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -16.0, y: 10.5, z: -22.25 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -16.0, y: 10.5, z: -23.25 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -16.0, y: 10.5, z: -22.25 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_hopper_grain_input',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 6.0, y: 8.5, z: -2.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 6.0, y: 8.5, z: -3.25 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 6.0, y: 8.5, z: -2.0 }), yaw: 0 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'door_east_loading',
+      kind: 'door',
+      socket: 'sock_door_east_loading',
+      at: Object.freeze([18.0, 0.0, 0.0]),
+    }),
+    Object.freeze({
+      id: 'millstone_grind_station',
+      kind: 'station',
+      domain: 'milling',
+      socket: 'sock_millstone_station',
+      at: Object.freeze([4.0, 0.9, -12.0]),
+    }),
+    Object.freeze({
+      id: 'sawmill_work_station',
+      kind: 'station',
+      domain: 'sawmilling',
+      socket: 'sock_sawmill_station',
+      at: Object.freeze([4.0, 0.9, 10.0]),
+    }),
+    Object.freeze({
+      id: 'geartrain_clutch_control',
+      kind: 'control',
+      node: 'kp_lower_mill_geartrain',
+      socket: 'sock_geartrain_control',
+      at: Object.freeze([2.0, 3.5, -12.0]),
+    }),
+    Object.freeze({
+      id: 'gorge_weir_sluice_control',
+      kind: 'control',
+      socket: 'sock_gorge_weir_sluice',
+      at: Object.freeze([-16.0, 10.5, -24.0]),
+    }),
+    Object.freeze({
+      id: 'hopper_grain_input',
+      kind: 'input',
+      socket: 'sock_hopper_grain_input',
+      at: Object.freeze([6.0, 8.5, -4.0]),
+      accepts: Object.freeze(['grain', 'flour', 'sack']),
+      slots: 12,
+    }),
+  ]),
+});
+
 export function buildVisual(ctx = {}) {
   const options = (typeof ctx === 'object' && ctx !== null) ? ctx : {};
   const layout = options.layout ?? null;
@@ -821,6 +908,8 @@ export function buildVisual(ctx = {}) {
     fluidSources,
     hydroRotors,
     kineticParts,
+    interactionSockets,
+    atomicSpec,
     megacity,
     get disposed() { return disposed; },
     dispose() {
@@ -845,6 +934,8 @@ export const entry = Object.freeze({
   fluidSources,
   hydroRotors,
   kineticParts,
+  interactionSockets,
+  atomicSpec,
   megacity,
   buildVisual,
   build,

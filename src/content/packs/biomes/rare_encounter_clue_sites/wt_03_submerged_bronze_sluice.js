@@ -12,7 +12,7 @@
  *   rune seal inlays (`emissive_glass`) across the gate plate, pier niches, and lintel crest.
  * - Broken spoked bronze ratchet wheel, winch drum, and draped hoist chains on the east pier,
  *   plus marsh reed clusters, driftwood snag, and sunken clue shard on the silt banks.
- * - Exact `spec.waterBasin`, `interiorMeta.waterCavities`, runtime `waterFeatures`
+ * - Dry hollow channel with volumetric `fluidContainers` + `fluidSources` sidecars
  *   (`surface` + `cascade`), `kineticParts = []`, and `kineticMetadata`.
  */
 
@@ -44,31 +44,101 @@ export const facadePlan = Object.freeze({
   plate: 74,
 });
 
-const WATER_BASIN = Object.freeze({
-  id: 'shoal_bronze_sluice_channel_cavity',
-  kind: 'shoal_sluice_channel',
-  floorY: r4(FLOOR_VY * VOXEL_SIZE),
-  rimY: r4(RIM_VY * VOXEL_SIZE),
-  waterY: r4(WATER_VY * VOXEL_SIZE),
-  freeboard: r4((RIM_VY - WATER_VY) * VOXEL_SIZE),
-  outlet: Object.freeze([0, r4(WATER_VY * VOXEL_SIZE), r4((104 - CZ) * VOXEL_SIZE)]),
-  boundsVoxels: Object.freeze({ x0: 36, x1: 96, y0: FLOOR_VY, y1: RIM_VY, z0: 10, z1: 106 }),
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'shoal_bronze_sluice_channel_cavity',
+    kind: 'sluice_channel',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 3400,
+    floorY: r4(FLOOR_VY * VOXEL_SIZE),
+    rimY: r4(RIM_VY * VOXEL_SIZE),
+    boundsLocal: Object.freeze({
+      min: Object.freeze([r4((36 - CX) * VOXEL_SIZE), r4(FLOOR_VY * VOXEL_SIZE), r4((10 - CZ) * VOXEL_SIZE)]),
+      max: Object.freeze([r4((96 - CX) * VOXEL_SIZE), r4(RIM_VY * VOXEL_SIZE), r4((106 - CZ) * VOXEL_SIZE)]),
+    }),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'shoal_bronze_sluice_spill_source',
+    thicknessM: 0.78,
+    aeratedCore: true,
+    flowVelocityMps: 1.45,
+    causticDepthAbsorption: 0.54,
+    plungePoolFoamAnchors: Object.freeze([
+      Object.freeze({ x: 0, y: r4(WATER_VY * VOXEL_SIZE), z: 0.45 }),
+      Object.freeze({ x: 0, y: r4(WATER_VY * VOXEL_SIZE), z: 1.15 }),
+    ]),
+  }),
+]);
+
+export const weatherCurtainSpec = Object.freeze({
+  everydayProfile: Object.freeze({
+    fogDensity: 0.022,
+    mistLayerHeightM: 0.72,
+    sprayIntensity: 0.34,
+    windDriftMps: 1.2,
+  }),
+  anomalyOverrideSpec: Object.freeze({
+    eventGated: true,
+    defaultActive: false,
+    anomalyKind: 'verdigris_tide_surge',
+  }),
+});
+
+export const kineticParts = Object.freeze([]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_sluice_channel_inspect',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 2.18 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: r4(RIM_VY * VOXEL_SIZE), z: 1.45 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 2.35 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_sluice_winch',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 1.65, y: 0, z: 0 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 1.12, y: 2.1, z: 0 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 1.85, y: 0, z: 0 }), yaw: Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_sluice_rune',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -1.45, y: 0, z: 0.45 }), yaw: Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 1.32, z: -0.1 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -1.65, y: 0, z: 0.45 }), yaw: -Math.PI / 2 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'sluice_channel_station',
+      kind: 'station',
+      domain: 'exploration',
+      socket: 'sock_sluice_channel_inspect',
+      at: Object.freeze([0, r4(RIM_VY * VOXEL_SIZE), 1.45]),
+    }),
+    Object.freeze({
+      id: 'sluice_winch_control',
+      kind: 'control',
+      socket: 'sock_sluice_winch',
+      at: Object.freeze([1.12, 2.1, 0]),
+    }),
+    Object.freeze({
+      id: 'sluice_rune_light',
+      kind: 'light',
+      socket: 'sock_sluice_rune',
+      at: Object.freeze([0, 1.32, -0.1]),
+    }),
+  ]),
 });
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
-  waterCavities: Object.freeze([
-    Object.freeze({
-      id: WATER_BASIN.id,
-      kind: WATER_BASIN.kind,
-      bedYMeters: WATER_BASIN.floorY,
-      rimYMeters: WATER_BASIN.rimY,
-      surfaceYMeters: WATER_BASIN.waterY,
-      freeboardMeters: WATER_BASIN.freeboard,
-      outlet: WATER_BASIN.outlet,
-      boundsVoxels: WATER_BASIN.boundsVoxels,
-    }),
-  ]),
+  fluidContainers,
 });
 
 export const kineticMetadata = Object.freeze([
@@ -105,7 +175,6 @@ export const spec = Object.freeze({
   wallHeightM: r3(78 * VOXEL_SIZE),
   voxelSize: VOXEL_SIZE,
   voxelSizeMeters: VOXEL_SIZE,
-  waterBasin: WATER_BASIN,
 });
 
 function coarsePaint(kind, hex, step = 4) {
@@ -545,56 +614,44 @@ export function build(ctx = {}) {
   setVox(g, 29, 24, 66, P.runeTealCore, 'emissive_glass');
 
   // =========================================================================
-  // 7. LOCAL WORLD-SPACE MAPPING & RUNTIME `waterFeatures` (ZERO BAKED WATER)
+  // 7. DRY HOLLOW CHANNEL + VOLUMETRIC FLUID SIDECARS (ZERO BAKED WATER)
   // =========================================================================
-  const { minVX, minVY, minVZ, maxVX, maxVZ } = measureOccupiedBounds(g);
-  const cx = (minVX + maxVX + 1) * 0.5;
-  const cz = (minVZ + maxVZ + 1) * 0.5;
-  const local = (x, y, z) =>
-    Object.freeze([
-      r4((x - cx) * VOXEL_SIZE),
-      r4((y - minVY) * VOXEL_SIZE),
-      r4((z - cz) * VOXEL_SIZE),
-    ]);
-
-  const waterFeatures = Object.freeze([
-    // Main shoal channel water surface filling the recessed dry-stone cavity
-    Object.freeze({
-      kind: 'surface',
-      position: local(CX, WATER_VY, CZ),
-      size: Object.freeze([r3(42 * VOXEL_SIZE), r3(92 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r4(-Math.PI * 0.5), 0, 0]),
-      tint: 0x3b8f8c,
-      amplitude: 0.022,
-      phase: 0,
-    }),
-    // Turbulent spill cascade emerging beneath the half-raised verdigris bronze sluice gate
-    Object.freeze({
-      kind: 'cascade',
-      position: local(CX, WATER_VY + 2.5, 58.5),
-      size: Object.freeze([r3(32 * VOXEL_SIZE), r3(6.5 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r4(-0.32), 0, 0]),
-      tint: 0x5cc4bc,
-      amplitude: 0.035,
-      phase: 0.85,
-    }),
-  ]);
-
-  return finish(entryId, g, ctx, {
+  const handle = finish(entryId, g, ctx, {
     spec,
     facadePlan,
     interiorMeta,
-    waterFeatures,
-    kineticParts: Object.freeze([]),
+    fluidContainers,
+    fluidSources,
+    weatherCurtainSpec,
+    interactionSockets,
+    atomicSpec,
+    kineticParts,
     kineticMetadata,
     groundOffsetY: 0,
   });
+
+  if (handle && typeof handle === 'object') {
+    handle.fluidContainers = fluidContainers;
+    handle.fluidSources = fluidSources;
+    handle.weatherCurtainSpec = weatherCurtainSpec;
+    handle.interactionSockets = interactionSockets;
+    handle.atomicSpec = atomicSpec;
+    handle.kineticParts = kineticParts;
+  }
+
+  return handle;
 }
 
 export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
+  fluidContainers,
+  fluidSources,
+  weatherCurtainSpec,
+  interactionSockets,
+  atomicSpec,
+  kineticParts,
   kineticMetadata,
   spec,
   build,

@@ -609,8 +609,134 @@ export function build(id = entryId, ctx = {}) {
   handle.groundOffsetY = 0;
   handle.spec = spec;
   handle.furnishingMeta = furnishingMeta;
+  handle.interactionSockets = interactionSockets;
   handle.atomicSpec = atomicSpec;
-  handle.kineticParts = [];
+  handle.roomKit = roomKit;
+  handle.fluidContainers = fluidContainers;
+  handle.clothParts = clothParts;
+  handle.kineticParts = kineticParts;
   handle.kineticMetadata = KINETIC_METADATA;
   return handle;
 }
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_rear_tailgate',
+    part: 'gate_armored_tailgate',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(-6) }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(4) }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(-10) }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_side_tool_rack_left',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(-2), y: 0, z: toLocalZ(52) }), yaw: Math.PI * 0.5 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(6), y: 0, z: toLocalZ(52) }), yaw: Math.PI * 0.5 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(-6), y: 0, z: toLocalZ(52) }), yaw: Math.PI * 0.5 }),
+  }),
+  Object.freeze({
+    id: 'sock_quartermaster_locker_left',
+    part: 'door_quartermaster_locker',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(0), y: 0, z: toLocalZ(58) }), yaw: Math.PI * 0.5 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(10), y: 0, z: toLocalZ(58) }), yaw: Math.PI * 0.5 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(-4), y: 0, z: toLocalZ(58) }), yaw: Math.PI * 0.5 }),
+  }),
+  Object.freeze({
+    id: 'sock_driver_bench_front',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(76), y: 0, z: toLocalZ(103) }), yaw: -Math.PI * 0.5 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(66), y: 0, z: toLocalZ(103) }), yaw: -Math.PI * 0.5 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(78), y: 0, z: toLocalZ(103) }), yaw: -Math.PI * 0.5 }),
+  }),
+  Object.freeze({
+    id: 'sock_brake_lever_right',
+    part: 'lever_wagon_brake',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(76), y: 0, z: toLocalZ(103) }), yaw: -Math.PI * 0.5 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(68), y: 0, z: toLocalZ(103) }), yaw: -Math.PI * 0.5 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(78), y: 0, z: toLocalZ(103) }), yaw: -Math.PI * 0.5 }),
+  }),
+]);
+
+// Articulated door/gate/lever nodes live in furnishingMeta.articulations; wheels stay in kineticParts.
+export const kineticParts = Object.freeze([
+  Object.freeze({ id: 'wheel_front_left', node: 'wheel_front_left', kind: 'wheel', axis: 'x', pivot: Object.freeze([toLocalX(7), toLocalY(13), toLocalZ(92)]) }),
+  Object.freeze({ id: 'wheel_front_right', node: 'wheel_front_right', kind: 'wheel', axis: 'x', pivot: Object.freeze([toLocalX(69), toLocalY(13), toLocalZ(92)]) }),
+  Object.freeze({ id: 'wheel_rear_left', node: 'wheel_rear_left', kind: 'wheel', axis: 'x', pivot: Object.freeze([toLocalX(7), toLocalY(15), toLocalZ(26)]) }),
+  Object.freeze({ id: 'wheel_rear_right', node: 'wheel_rear_right', kind: 'wheel', axis: 'x', pivot: Object.freeze([toLocalX(69), toLocalY(15), toLocalZ(26)]) }),
+]);
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'ironclad_supply_cart_dry_bed',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1600,
+    spillRimY: 1.65,
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'ironclad_cart_bed_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: 0, y: 1.65, z: -0.6 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.45,
+      }),
+    ]),
+  }),
+]);
+
+export const clothParts = Object.freeze([
+  Object.freeze({
+    id: 'ironclad_cart_tarp',
+    kind: 'cargo_tarp',
+    material: 'silk',
+    color: 0x91221e,
+    anchors: Object.freeze([
+      Object.freeze([-0.72, 1.72, -1.8]),
+      Object.freeze([0.72, 1.72, -1.8]),
+      Object.freeze([-0.72, 1.72, 0.5]),
+      Object.freeze([0.72, 1.72, 0.5]),
+    ]),
+    thicknessM: 0.016,
+    windResponse: 0.62,
+  }),
+]);
+
+export const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({ id: 'plan', kind: 'plan', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([2.4, 2.4, 4.4]), options: Object.freeze(['primary_plan']) }),
+    Object.freeze({ id: 'armor_side', kind: 'wall', at: Object.freeze([0, 0.81, 0]), yaw: 0, sizeM: Object.freeze([0.14, 0.9, 2.0]), options: Object.freeze(['steel_plank']) }),
+  ]),
+  variants: Object.freeze([
+    Object.freeze({
+      id: 'primary_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({ roomId: 'cargo_bed', floorId: 0, kind: 'hall', x: 0, z: -0.5, hx: 0.72, hz: 1.2, floorY: 0.81, ceiling: 1.15 }),
+      ]),
+      connectors: Object.freeze([]),
+      targets: Object.freeze([
+        Object.freeze({ id: 'cargo_center', kind: 'room', at: Object.freeze([0, 0.81, -0.5]) }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'armor_side', roomId: 'cargo_bed' }),
+      ]),
+    }),
+    Object.freeze({ id: 'steel_plank', kind: 'wall', material: 'timber' }),
+  ]),
+});
+
+export const buildVisual = build;
+
+export default Object.freeze({
+  entryId,
+  spec,
+  furnishingMeta,
+  interactionSockets,
+  atomicSpec,
+  roomKit,
+  fluidContainers,
+  clothParts,
+  kineticParts,
+  build,
+  buildVisual,
+});

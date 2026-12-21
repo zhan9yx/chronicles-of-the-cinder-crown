@@ -665,6 +665,58 @@ function computeAssembledBounds(parts) {
   };
 }
 
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_gatehouse_portal',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 29.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 27.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 29.5 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_portcullis_winch',
+    part: 'kp_keep_gatehouse_portcullis',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 26.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 4.5, z: 24.5 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 26.5 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_siege_cistern_well',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 14.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.25, z: 13.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 15.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_great_hall_hearth_beacon',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: -1.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: -3.5 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: -1.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_armory_weapon_rack',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 7.5, z: -1.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 7.5, z: -3.5 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 7.5, z: -1.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_war_room_map_table',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 14.5, z: -1.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 14.5, z: -3.5 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 14.5, z: -1.0 }), yaw: 0 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'gatehouse_portal', kind: 'door', socket: 'sock_gatehouse_portal', at: Object.freeze([0.0, 0.0, 27.0]) }),
+    Object.freeze({ id: 'portcullis_winch', kind: 'control', socket: 'sock_portcullis_winch', node: 'kp_keep_gatehouse_portcullis', at: Object.freeze([0.0, 4.5, 24.0]) }),
+    Object.freeze({ id: 'siege_cistern_well', kind: 'water', socket: 'sock_siege_cistern_well', at: Object.freeze([0.0, 1.25, 12.0]) }),
+    Object.freeze({ id: 'great_hall_hearth_beacon', kind: 'light', socket: 'sock_great_hall_hearth_beacon', at: Object.freeze([0.0, 0.0, -4.0]) }),
+    Object.freeze({ id: 'armory_weapon_rack', kind: 'storage', socket: 'sock_armory_weapon_rack', at: Object.freeze([0.0, 7.5, -4.0]), accepts: Object.freeze(['weapon', 'tool']), slots: 6 }),
+    Object.freeze({ id: 'war_room_map_table', kind: 'text', socket: 'sock_war_room_map_table', at: Object.freeze([0.0, 14.5, -4.0]) }),
+  ]),
+});
+
 export function buildVisual(ctx = {}) {
   const options = (ctx && typeof ctx === 'object') ? { ...ctx, _rootInspected: false } : { _rootInspected: false };
   const layout = options.layout ?? null;
@@ -792,6 +844,8 @@ export function buildVisual(ctx = {}) {
     fluidSources,
     hydroRotors,
     kineticParts,
+    interactionSockets,
+    atomicSpec,
     glassPanes: [],
     clothParts: [],
     get disposed() { return disposed; },
@@ -816,6 +870,8 @@ export const entry = Object.freeze({
   fluidSources,
   hydroRotors,
   kineticParts,
+  interactionSockets,
+  atomicSpec,
   megacity,
   buildVisual,
   build,

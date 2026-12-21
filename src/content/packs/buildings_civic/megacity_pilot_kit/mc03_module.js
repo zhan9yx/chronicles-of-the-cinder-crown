@@ -118,39 +118,94 @@ export const kineticParts = Object.freeze([
   }),
 ]);
 
-export const atomicSpec = Object.freeze({
-  version: 1,
+export const megacitySpec = Object.freeze({
   kitId,
   entryId,
+  zoneId: 'Zone A',
+  landmarkRef: 'L02',
+  dryHydraulic: true,
+  hasKineticParts: true,
+  closedShellDryChamber: true,
+  hasStaticWaterVoxels: false,
+  hydraulicPortBindings: Object.freeze({
+    port_side_culvert_sluice: Object.freeze({
+      containerId: 'fc_ship_lock_chamber',
+      sourceId: 'fs_lock_head_culvert',
+    }),
+    port_drain_valve: Object.freeze({
+      containerId: 'fc_ship_lock_chamber',
+    }),
+  }),
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_west_miter_gate',
+    part: 'kp_lock_miter_gate_w_n',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -10.5, y: 4.5, z: -4.5 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -10.5, y: 4.5, z: -3.5 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -10.5, y: 4.5, z: -4.75 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_east_miter_gate',
+    part: 'kp_lock_miter_gate_e_n',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 10.5, y: 4.5, z: -4.5 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 10.5, y: 4.5, z: -3.5 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 10.5, y: 4.5, z: -4.75 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_gatehouse_winch_door',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 5.25, y: 4.5, z: -2.25 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 5.25, y: 4.5, z: -3.3125 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 5.25, y: 4.5, z: -2.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_side_culvert_sluice',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -4.0, y: 4.5, z: -4.75 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -4.0, y: 4.5, z: -3.75 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -4.0, y: 4.5, z: -5.0 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_drain_valve',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 4.0, y: 4.5, z: 4.75 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 4.0, y: 4.5, z: 3.75 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 4.0, y: 4.5, z: 5.0 }), yaw: 0 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
   ports: Object.freeze([
     Object.freeze({
       id: 'port_west_miter_gate',
       kind: 'control',
+      socket: 'sock_west_miter_gate',
       node: 'kp_lock_miter_gate_w_n',
       at: Object.freeze([-10.5, 4.5, -3.5]),
     }),
     Object.freeze({
       id: 'port_east_miter_gate',
       kind: 'control',
+      socket: 'sock_east_miter_gate',
       node: 'kp_lock_miter_gate_e_n',
       at: Object.freeze([10.5, 4.5, -3.5]),
     }),
     Object.freeze({
       id: 'port_gatehouse_winch_door',
       kind: 'door',
+      socket: 'sock_gatehouse_winch_door',
       at: Object.freeze([5.25, 4.5, -3.3125]),
     }),
     Object.freeze({
       id: 'port_side_culvert_sluice',
-      kind: 'hydraulic_valve',
-      containerId: 'fc_ship_lock_chamber',
-      sourceId: 'fs_lock_head_culvert',
+      kind: 'control',
+      socket: 'sock_side_culvert_sluice',
       at: Object.freeze([-4.0, 4.5, -3.75]),
     }),
     Object.freeze({
       id: 'port_drain_valve',
-      kind: 'hydraulic_valve',
-      containerId: 'fc_ship_lock_chamber',
+      kind: 'control',
+      socket: 'sock_drain_valve',
       at: Object.freeze([4.0, 4.5, 3.75]),
     }),
   ]),
@@ -200,6 +255,9 @@ export const moduleMeta = Object.freeze({
     brass: 'Lockmaster reduction gears, sluice valve wheels, tide-gauge markers, and ridge finial',
     emissive_rune: 'Warm amber lockmaster beacon lanterns and recessed gatehouse watch-room windows',
   }),
+  interactionSockets,
+  megacitySpec,
+  atomicSpec,
 });
 
 export const spec = Object.freeze({
@@ -223,6 +281,8 @@ export const spec = Object.freeze({
   hasKineticParts: true,
   hydraulicSlots,
   kineticParts,
+  interactionSockets,
+  megacitySpec,
   atomicSpec,
   moduleMeta,
 });
@@ -1003,6 +1063,8 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx) {
       dryHydraulic: true,
       hydraulicSlots,
       kineticParts,
+      interactionSockets,
+      megacitySpec,
       atomicSpec,
       moduleMeta,
       stats,
@@ -1051,6 +1113,8 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx) {
     metadata: moduleMeta,
     hydraulicSlots,
     kineticParts,
+    interactionSockets,
+    megacitySpec,
     atomicSpec,
     moduleMeta,
     glassPanes: [],

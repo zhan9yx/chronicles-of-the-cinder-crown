@@ -11,6 +11,7 @@
 
 import { grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { buildCraftAssetHandle } from '../../../core/VoxelCraftKernel.js';
+import { wallFrame, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 const ID = 'cx_palace_precinct_gatehouse';
 
@@ -330,7 +331,80 @@ function buildGatehouseDetailed(g, W, H, D, vs, lod) {
   ]) {
     boxM(hx - 0.1, 3.68, hz - 0.1, hx + 0.1, 3.98, hz + 0.1, pal.ironDark, 1);
   }
+
+  // LOD0 portal-safe ArchitecturalRelief pilasters flanking the -X/+X rampart-link doorways (mat = 1)
+  if (lod === 0) {
+    const westStamp = wallFrame(g, 'left', 4);
+    const eastStamp = wallFrame(g, 'right', 75);
+    for (const c of [20, 60]) {
+      steppedPier(westStamp, { center: c, base: 2, spring: 28, half: 2, stone: pal.stoneBase, trim: pal.stoneLight });
+      steppedPier(eastStamp, { center: c, base: 2, spring: 28, half: 2, stone: pal.stoneBase, trim: pal.stoneLight });
+    }
+  }
 }
+
+const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_west_rampart_door',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -2.2, y: 0.2, z: 0.0 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -3.6, y: 0.2, z: 0.0 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -1.8, y: 0.2, z: 0.0 }), yaw: Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_east_rampart_door',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 2.2, y: 0.2, z: 0.0 }), yaw: Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 3.6, y: 0.2, z: 0.0 }), yaw: Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 1.8, y: 0.2, z: 0.0 }), yaw: -Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_portcullis_winch_control',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 2.6, y: 0.2, z: 2.0 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 1.9, y: 1.4, z: 2.0 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 2.8, y: 0.2, z: 2.0 }), yaw: Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_weapon_rack_storage',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -2.4, y: 0.2, z: -1.8 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -2.4, y: 0.2, z: -2.9 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -2.4, y: 0.2, z: -1.6 }), yaw: 0 }),
+  }),
+]);
+
+const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'west_rampart_door', kind: 'door', socket: 'sock_west_rampart_door', at: Object.freeze([-3.6, 0.2, 0.0]) }),
+    Object.freeze({ id: 'east_rampart_door', kind: 'door', socket: 'sock_east_rampart_door', at: Object.freeze([3.6, 0.2, 0.0]) }),
+    Object.freeze({ id: 'portcullis_winch_control', kind: 'control', socket: 'sock_portcullis_winch_control', at: Object.freeze([1.9, 1.4, 2.0]) }),
+    Object.freeze({ id: 'weapon_rack_storage', kind: 'storage', socket: 'sock_weapon_rack_storage', at: Object.freeze([-2.4, 0.2, -2.9]), accepts: Object.freeze(['weapon', 'tool']), slots: 4 }),
+  ]),
+});
+
+const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({ id: 'plan', kind: 'plan', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([8, 4, 8]), options: Object.freeze(['gatehouse_winch_plan']) }),
+    Object.freeze({ id: 'gatehouse_facade_trim', kind: 'wall', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([2, 2, 0.25]), options: Object.freeze(['fortress_ashlar', 'gilded_tablet']) }),
+  ]),
+  variants: Object.freeze([
+    Object.freeze({
+      id: 'gatehouse_winch_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({ roomId: 'winch_chamber', floorId: 0, kind: 'gatehouse', x: 0, z: 0, hx: 3.5, hz: 3.5, floorY: 0, ceiling: 3.6 }),
+      ]),
+      connectors: Object.freeze([]),
+      targets: Object.freeze([
+        Object.freeze({ id: 'target_winch_chamber', kind: 'gatehouse', at: Object.freeze([0, 0, 0]) }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'gatehouse_facade_trim', roomId: 'winch_chamber' }),
+      ]),
+    }),
+    Object.freeze({ id: 'fortress_ashlar', kind: 'wall', material: 'fortress_ashlar' }),
+    Object.freeze({ id: 'gilded_tablet', kind: 'wall', material: 'gilded_tablet' }),
+  ]),
+});
 
 /**
  * Builds the 8m x 4m x 8m palace gatehouse winch-chamber module at the requested LOD.
@@ -353,6 +427,9 @@ function build(options = {}) {
   handle.groundOffsetY = 0;
   handle.complexMeta = complexMeta;
   handle.kineticParts = [];
+  handle.interactionSockets = interactionSockets;
+  handle.atomicSpec = atomicSpec;
+  handle.roomKit = roomKit;
   return handle;
 }
 
@@ -363,5 +440,8 @@ export default Object.freeze({
   category: 'complex_prototype',
   groundOffsetY: 0,
   complexMeta,
+  interactionSockets,
+  atomicSpec,
+  roomKit,
   build,
 });

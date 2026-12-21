@@ -1,73 +1,28 @@
 /**
  * @file src/content/packs/maritime/carriages_ships_and_airships/at2_07_veh_inland_flatbottom_grainbarge.js
- * AT2-07 Seat 4 Standalone Atomic Vehicle/Vessel Module:
- * `c11_veh_inland_flatbottom_grainbarge` - 内河平底运粮驳船 (Inland Flat-Bottom Grain Barge).
- *
- * Phase 2 Atomic Asset (Skill 16 + 18) decoupled architecture:
- *  1. Empty host vessel structure only: wide flat-bottomed cedar and canal-pine river barge hull
- *     resting strictly flush on Y = 0 with pitch-sealed keel strakes, deep recessed 3-bay divided
- *     empty bulk-grain cargo hold with raised oak hatch coaming and stowed wooden hatch cover
- *     panel (`hatch_cover_panel`), bow foredeck with twin forged-iron mooring bollards, gunwale
- *     empty iron oar crutches and hemp-rope anti-collision fenders, low arched-roof wooden stern
- *     cabin shell, helmsman bench, and stern transom rudder with pivoting long oak tiller bar
- *     (`rudder_tiller_arm`).
- *  2. Strictly zero baked pickupable goods (no baked grain sacks, flour barrels, fishing nets,
- *     lanterns, or oars) and strictly zero baked water voxels; all bulk grain cargo, crew stores,
- *     oars, seating, and rudder steering bind dynamically via `atomicSpec`.
- *  3. Exact 5 named exports (`entryId`, `spec`, `furnishingMeta`, `atomicSpec`, `build`) with
- *     native `readAtomicSpec()` validation, `storageProfile.slots === sum(storage port slots) = 12`,
- *     flush floor grounding (`bufMinY === bounds.min.y === 0`, `groundOffsetY = 0`), and clean
- *     `kineticParts = []` + `kineticMetadata` separation.
+ * Wave S2W7-P2-01 (Seat 4): Inland Flat-Bottom Grain Barge (V-COAST, scaled UP to real-world L=18.0m, beam=5.0m).
+ * 3-segment planked timber hull (`stern` / `mid` / `bow`) at native VS = 0.0625m, dry 3-bay recessed
+ * grain cargo hold, walk-in stern cabin (headroom >= 2.2m), pure-data XPBD mast sail & hold tarp
+ * in clothParts, riggingLines, windPropulsion, fluidContainers, roomKit, interactionSockets,
+ * and strict atomicSpec v1 preserving storageProfile.slots === sum(storage port slots) = 12 parity.
  */
 
-import {
-  finish,
-  grid,
-  paint,
-} from '../../../../core/VoxelV3SurfaceCraft.js';
+import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 
 export const entryId = 'c11_veh_inland_flatbottom_grainbarge';
 
-const VS = 0.032; // 32mm sturdy river-barge cedar & canal-pine planking
-const DIM_X = 68; // 2.176m beam
-const DIM_Y = 54; // 1.728m height
-const DIM_Z = 152; // 4.864m hull length
-const CX = 34;
+const VS = 0.0625;
+const SEG_X = 96; // 6.00m wide (actual beam = 5.00m)
+const SEG_Y = 112; // 7.00m tall
+const SEG_Z = 96; // 6.00m per segment -> 3 segments = 18.00m total hull length
+const CX = 48;
+const CZ = 48;
 
-const MAT_METAL = 'forged_metal';
-
-const DECK_Y = 18;
-const SURFACE_TOP_Y = +((DECK_Y + 1) * VS).toFixed(4); // 0.608m fore/aft deck height
-const SEAT_TOP_Y = +((26 + 1) * VS).toFixed(4); // 0.864m stern helmsman bench top
-
-function toLocalX(gx) {
-  return +((gx - DIM_X * 0.5) * VS).toFixed(4);
-}
-function toLocalY(gy) {
-  return +(gy * VS).toFixed(4);
-}
-function toLocalZ(gz) {
-  return +((gz - DIM_Z * 0.5) * VS).toFixed(4);
-}
-
-const KINETIC_METADATA = Object.freeze([
-  Object.freeze({
-    id: 'barge_rudder_tiller_pivot',
-    kind: 'steering_tiller_rudder',
-    node: 'rudder_tiller_arm',
-    pivotMeters: [0.0, toLocalY(28), toLocalZ(10)],
-    axis: 'y',
-    swingDeg: 42,
-  }),
-  Object.freeze({
-    id: 'barge_hatch_cover_hinge',
-    kind: 'cargo_hatch_panel',
-    node: 'hatch_cover_panel',
-    pivotMeters: [0.0, toLocalY(21), toLocalZ(118)],
-    axis: 'x',
-    swingDeg: 95,
-  }),
-]);
+const DECK_Y = 24; // 1.50m weather deck
+const DECK_M = DECK_Y * VS;
+const CABIN_CEIL_Y = 62; // 3.875m -> interior headroom = 38 voxels = 2.375m >= 2.2m
+const SEAT_TOP_Y = 1.9375;
 
 export const spec = Object.freeze({
   id: entryId,
@@ -77,13 +32,14 @@ export const spec = Object.freeze({
   subCategory: 'barge_and_pleasureboat',
   functionalSlotType: 'cargo_vessel',
   voxelSizeMeters: VS,
-  footprintW: 3,
-  footprintD: 5,
-  heightM: +(46 * VS).toFixed(3),
-  hullLengthM: 4.48,
-  beamWidthM: 1.79,
-  cruiseSpeedMps: 3.8,
-  propulsionRigType: 'oar_skiff',
+  footprintW: 5,
+  footprintD: 18,
+  heightM: 7.0,
+  hullLengthM: 18.0,
+  beamWidthM: 5.0,
+  cabinHeadroomM: 2.375,
+  cruiseSpeedMps: 4.8,
+  propulsionRigType: 'sprit_barge_rig',
   actionId: 'pilot_grain_barge',
   contributionSpec: Object.freeze({
     comfortScoreDelta: 2,
@@ -96,8 +52,8 @@ export const spec = Object.freeze({
     rarityTier: 1,
     provenanceEligible: false,
     familyId: 'fam_c11_inland_rivercraft',
-    variantId: 'var_flatbottom_grainbarge_atomic',
-    appearanceSignature: 'flatbottom_cedar_grain_barge_divided_empty_hold_stern_cabin_tiller',
+    variantId: 'var_flatbottom_grainbarge_p2',
+    appearanceSignature: 'flatbottom_cedar_grain_barge_18m_3bay_hold_stern_cabin_tiller',
     biomeTags: Object.freeze(['inland_canal', 'river_gorge']),
     cultureTags: Object.freeze(['kingdom_morningstar', 'kingdom_greyharbor_south']),
     interactionPurpose: 'river_bulk_grain_transport',
@@ -112,65 +68,94 @@ export const spec = Object.freeze({
     ropeHemp: 0xc9963b,
     metalDark: 0x333a45,
     brass: 0xd99b26,
+    sailCanvas: 0xd9ccb2,
   }),
-  tags: Object.freeze(['c11', 'vehicle', 'rivercraft', 'grain_barge', 'logistics', 'atomic_v2']),
+  tags: Object.freeze(['c11', 'vehicle', 'rivercraft', 'grain_barge', 'logistics', 'dry_hull', 'w7_p2']),
 });
 
-const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
-const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
+export const windPropulsion = Object.freeze({
+  sailAreaM2: 48.0,
+  mastAxis: Object.freeze([0, 1, 0]),
+  windCatchEfficiency: 0.68,
+  rudderTorqueNm: 14200,
+  maxHullSpeedMps: 6.2,
+  draftM: 1.05,
+  displacementTons: 42.0,
+  propulsionMode: 'sail_and_oar_sweep',
+});
 
-function round4(n) {
-  return Math.round(Number(n) * 10000) / 10000;
-}
-
-function makeTransform(socketId, x, y, z, yawRad = 0) {
-  const half = yawRad * 0.5;
-  const sinH = round4(Math.sin(half));
-  const cosH = round4(Math.cos(half));
-  const cosY = round4(Math.cos(yawRad));
-  const sinY = round4(Math.sin(yawRad));
-  const px = round4(x);
-  const py = round4(y);
-  const pz = round4(z);
-  return Object.freeze({
-    socketId,
-    parentBoneId: 'root',
-    position: Object.freeze({ x: px, y: py, z: pz }),
-    rotation: Math.abs(yawRad) < 1e-6
-      ? IDENTITY_QUAT
-      : Object.freeze({ x: 0, y: sinH, z: 0, w: cosH }),
-    scale: UNIT_SCALE,
-    inheritScale: false,
-    localMatrix: Object.freeze([
-      cosY, 0, -sinY, 0,
-      0, 1, 0, 0,
-      sinY, 0, cosY, 0,
-      px, py, pz, 1,
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'grainbarge_dry_cargo_hold',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 12400,
+    spillRimY: DECK_M,
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'grainbarge_hold_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: 0, y: DECK_M, z: 0.5 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 1.6,
+      }),
     ]),
-  });
-}
+  }),
+]);
 
-function makeSocket(id, role, actionId, approachPos, contactPos, exitPos, yawRad, isSeat = false, part = null) {
-  const base = {
-    id,
-    socketRole: role,
-    entityId: entryId,
-    floorId: 0,
-    actionId,
-    approachLocal: makeTransform(`${id}_approach`, approachPos[0], approachPos[1], approachPos[2], yawRad),
-    contactLocal: makeTransform(`${id}_contact`, contactPos[0], contactPos[1], contactPos[2], yawRad),
-    exitLocal: makeTransform(`${id}_exit`, exitPos[0], exitPos[1], exitPos[2], yawRad),
-    actorAnchor: isSeat ? 'pelvis' : 'feet',
-    approachRadius: 0.78,
-    facingTolerance: 0.4,
-    alignDuration: 0.24,
-    occupancy: 'free',
-    occupantId: null,
-    revision: 1,
-  };
-  if (part) base.part = part;
-  return Object.freeze(base);
-}
+export const clothParts = Object.freeze([
+  Object.freeze({
+    id: 'grainbarge_spritsail',
+    kind: 'xpbd_sail',
+    material: 'fabric',
+    colorHex: 0xd9ccb2,
+    areaM2: 36.0,
+    widthM: 5.4,
+    heightM: 6.2,
+    thicknessM: 0.018,
+    anchorCornersLocal: Object.freeze([
+      Object.freeze([0, 2.8, 1.8]),
+      Object.freeze([0, 9.0, 1.8]),
+      Object.freeze([0, 2.8, -3.6]),
+      Object.freeze([0, 8.2, -3.2]),
+    ]),
+    stiffness: 0.84,
+    damping: 0.14,
+  }),
+  Object.freeze({
+    id: 'grainbarge_hold_tarp',
+    kind: 'xpbd_cargo_cover',
+    material: 'fabric',
+    colorHex: 0x8f7a58,
+    widthM: 3.4,
+    lengthM: 6.2,
+    thicknessM: 0.016,
+    anchorCornersLocal: Object.freeze([
+      Object.freeze([-1.7, 1.85, -2.5]),
+      Object.freeze([1.7, 1.85, -2.5]),
+      Object.freeze([-1.7, 1.85, 3.7]),
+      Object.freeze([1.7, 1.85, 3.7]),
+    ]),
+    stiffness: 0.86,
+    damping: 0.16,
+  }),
+]);
+
+export const riggingLines = Object.freeze([
+  Object.freeze({ id: 'barge_forestay', material: 'rope', from: Object.freeze([0, 2.0, 8.4]), to: Object.freeze([0, 9.0, 1.9]), radiusM: 0.02 }),
+  Object.freeze({ id: 'barge_shroud_port', material: 'rope', from: Object.freeze([-2.4, 1.7, 1.6]), to: Object.freeze([0, 8.8, 1.9]), radiusM: 0.018 }),
+  Object.freeze({ id: 'barge_shroud_stbd', material: 'rope', from: Object.freeze([2.4, 1.7, 1.6]), to: Object.freeze([0, 8.8, 1.9]), radiusM: 0.018 }),
+  Object.freeze({ id: 'barge_mainsheet', material: 'rope', from: Object.freeze([0, 2.8, -3.6]), to: Object.freeze([0, 1.7, -7.0]), radiusM: 0.016 }),
+]);
+
+export const kineticMetadata = Object.freeze([
+  Object.freeze({ node: 'rudder_tiller_arm', type: 'hinge', kind: 'hinge', axis: Object.freeze([0, 1, 0]), pivotLocal: Object.freeze({ x: 0, y: 1.9, z: -8.3 }), angle: 0.733, rangeDeg: Object.freeze([-42, 42]) }),
+  Object.freeze({ node: 'hatch_cover_panel', type: 'hinge', kind: 'hinge', axis: Object.freeze([1, 0, 0]), pivotLocal: Object.freeze({ x: 0, y: 1.68, z: 4.5 }), angle: 1.658, rangeDeg: Object.freeze([0, 95]) }),
+]);
+
+// Articulated nodes live in furnishingMeta.articulations to keep AtomicSpec node bindings unambiguous.
+export const kineticParts = Object.freeze([]);
 
 const SOCK_HELM = `sock_${entryId}_helm`;
 const SOCK_SEAT = `sock_${entryId}_seat`;
@@ -179,422 +164,362 @@ const SOCK_CARGO_STBD = `sock_${entryId}_cargo_stbd`;
 const SOCK_CABIN = `sock_${entryId}_cabin`;
 const SOCK_BOW = `sock_${entryId}_bow`;
 
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: SOCK_HELM,
+    part: 'rudder_tiller_arm',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: DECK_M, z: -7.0 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: DECK_M, z: -7.8 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -1.8, y: DECK_M, z: -7.0 }), yaw: -Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: SOCK_SEAT,
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: DECK_M, z: -6.8 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: SEAT_TOP_Y, z: -7.2 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -1.8, y: DECK_M, z: -6.8 }), yaw: -Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: SOCK_CARGO_PORT,
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -2.9, y: 0, z: 0.2 }), yaw: Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -2.1, y: DECK_M, z: 0.2 }), yaw: Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -2.9, y: 0, z: 0.2 }), yaw: -Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: SOCK_CARGO_STBD,
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 2.9, y: 0, z: 2.4 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 2.1, y: DECK_M, z: 2.4 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 2.9, y: 0, z: 2.4 }), yaw: Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: SOCK_CABIN,
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: DECK_M, z: -6.6 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: DECK_M, z: -5.8 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -1.8, y: DECK_M, z: -6.6 }), yaw: -Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: SOCK_BOW,
+    part: 'hatch_cover_panel',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: DECK_M, z: 6.8 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: DECK_M, z: 5.2 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 1.8, y: DECK_M, z: 6.8 }), yaw: Math.PI / 2 }),
+  }),
+]);
+
 export const furnishingMeta = Object.freeze({
   id: entryId,
   functionalSlotType: 'cargo_vessel',
-  surfaceTopY: SURFACE_TOP_Y,
+  surfaceTopY: DECK_M,
   seatY: SEAT_TOP_Y,
   supportRects: Object.freeze([
-    Object.freeze({ x: 0, z: toLocalZ(59), hx: 0.58, hz: 0.34 }),
-    Object.freeze({ x: 0, z: toLocalZ(82), hx: 0.58, hz: 0.34 }),
-    Object.freeze({ x: 0, z: toLocalZ(105), hx: 0.58, hz: 0.34 }),
-    Object.freeze({ x: 0, z: toLocalZ(134), hx: 0.38, hz: 0.20 }),
+    Object.freeze({ x: 0, z: -1.6, hx: 1.6, hz: 1.0 }),
+    Object.freeze({ x: 0, z: 0.6, hx: 1.6, hz: 1.0 }),
+    Object.freeze({ x: 0, z: 2.8, hx: 1.6, hz: 1.0 }),
+    Object.freeze({ x: 0, z: 6.8, hx: 1.2, hz: 0.8 }),
   ]),
   storageProfile: Object.freeze({
     slots: 12,
-    capacityKg: 600,
+    capacityKg: 2400,
   }),
-  articulations: Object.freeze([
-    Object.freeze({
-      node: 'rudder_tiller_arm',
-      kind: 'rotary',
-      axis: 'y',
-      rangeDeg: Object.freeze([-42, 42]),
-      defaultDeg: 0,
-    }),
-    Object.freeze({
-      node: 'hatch_cover_panel',
-      kind: 'hinge',
-      axis: 'x',
-      rangeDeg: Object.freeze([0, 95]),
-      defaultDeg: 0,
-    }),
-  ]),
-  interactionSockets: Object.freeze([
-    makeSocket(
-      SOCK_HELM,
-      'vessel_helm',
-      'steer_grain_barge',
-      [0, SURFACE_TOP_Y, toLocalZ(19)],
-      [0, SURFACE_TOP_Y, toLocalZ(16)],
-      [toLocalX(CX - 32), 0, toLocalZ(18)],
-      0,
-      false,
-      'rudder_tiller_arm'
-    ),
-    makeSocket(
-      SOCK_SEAT,
-      'helmsman_seat',
-      'sit_barge_helmsman',
-      [0, SURFACE_TOP_Y, toLocalZ(20)],
-      [0, SEAT_TOP_Y, toLocalZ(18)],
-      [toLocalX(CX - 32), 0, toLocalZ(20)],
-      0,
-      true
-    ),
-    makeSocket(
-      SOCK_CARGO_PORT,
-      'cargo_load_port',
-      'load_barge_cargo_port',
-      [toLocalX(CX - 32) - 0.45, 0, toLocalZ(78)],
-      [toLocalX(CX - 28) - 0.22, 0, toLocalZ(78)],
-      [toLocalX(CX - 32) - 0.55, 0, toLocalZ(78)],
-      Math.PI * 0.5
-    ),
-    makeSocket(
-      SOCK_CARGO_STBD,
-      'cargo_load_stbd',
-      'load_barge_cargo_stbd',
-      [toLocalX(CX + 32) + 0.45, 0, toLocalZ(104)],
-      [toLocalX(CX + 28) + 0.22, 0, toLocalZ(104)],
-      [toLocalX(CX + 32) + 0.55, 0, toLocalZ(104)],
-      -Math.PI * 0.5
-    ),
-    makeSocket(
-      SOCK_CABIN,
-      'stern_cabin_locker',
-      'open_barge_cabin_locker',
-      [0, SURFACE_TOP_Y, toLocalZ(20)],
-      [0, SURFACE_TOP_Y, toLocalZ(23)],
-      [toLocalX(CX - 32), 0, toLocalZ(24)],
-      0
-    ),
-    makeSocket(
-      SOCK_BOW,
-      'bow_hatch_locker',
-      'toggle_barge_hatch_cover',
-      [0, SURFACE_TOP_Y, toLocalZ(132)],
-      [0, SURFACE_TOP_Y, toLocalZ(126)],
-      [toLocalX(CX + 32), 0, toLocalZ(130)],
-      Math.PI,
-      false,
-      'hatch_cover_panel'
-    ),
-  ]),
+  articulations: kineticMetadata,
+  interactionSockets,
 });
 
 export const atomicSpec = Object.freeze({
   version: 1,
   ports: Object.freeze([
-    Object.freeze({
-      id: 'cargo_hold_aft',
-      kind: 'cargo',
-      socket: SOCK_CARGO_PORT,
-      at: Object.freeze([0, toLocalY(6), toLocalZ(59)]),
-      accepts: Object.freeze(['grain_sack', 'crate', 'barrel', 'bale', 'timber_bundle', 'cargo_pack']),
-      clearanceM: Object.freeze([1.18, 0.96, 0.68]),
-    }),
-    Object.freeze({
-      id: 'cargo_hold_mid',
-      kind: 'cargo',
-      socket: SOCK_CARGO_PORT,
-      at: Object.freeze([0, toLocalY(6), toLocalZ(82)]),
-      accepts: Object.freeze(['grain_sack', 'crate', 'barrel', 'bale', 'timber_bundle', 'cargo_pack']),
-      clearanceM: Object.freeze([1.18, 0.96, 0.68]),
-    }),
-    Object.freeze({
-      id: 'cargo_hold_fore',
-      kind: 'cargo',
-      socket: SOCK_CARGO_STBD,
-      at: Object.freeze([0, toLocalY(6), toLocalZ(105)]),
-      accepts: Object.freeze(['grain_sack', 'crate', 'barrel', 'bale', 'timber_bundle', 'cargo_pack']),
-      clearanceM: Object.freeze([1.18, 0.96, 0.68]),
-    }),
-    Object.freeze({
-      id: 'storage_stern_cabin_locker',
-      kind: 'storage',
-      socket: SOCK_CABIN,
-      at: Object.freeze([0, toLocalY(24), toLocalZ(33)]),
-      accepts: Object.freeze(['grain_sack', 'provision_box', 'rope_coil', 'lantern', 'tool', 'ledger']),
-      slots: 6,
-    }),
-    Object.freeze({
-      id: 'storage_bow_hatch_locker',
-      kind: 'storage',
-      socket: SOCK_BOW,
-      node: 'hatch_cover_panel',
-      at: Object.freeze([0, toLocalY(20), toLocalZ(123)]),
-      accepts: Object.freeze(['rope_coil', 'anchor', 'oar', 'fishing_net', 'lantern', 'tarp_roll']),
-      slots: 6,
-    }),
-    Object.freeze({
-      id: 'seat_helmsman_bench',
-      kind: 'seat',
-      socket: SOCK_SEAT,
-      at: Object.freeze([0, SEAT_TOP_Y, toLocalZ(18)]),
-    }),
-    Object.freeze({
-      id: 'control_rudder_tiller',
-      kind: 'control',
-      socket: SOCK_HELM,
-      node: 'rudder_tiller_arm',
-      at: Object.freeze([0, toLocalY(28), toLocalZ(16)]),
-    }),
-    Object.freeze({
-      id: 'surface_foredeck_workpad',
-      kind: 'surface',
-      socket: SOCK_CARGO_STBD,
-      at: Object.freeze([0, SURFACE_TOP_Y, toLocalZ(134)]),
-      accepts: Object.freeze(['lantern', 'rope_coil', 'bucket', 'crate', 'manifest', 'small_prop']),
-      clearanceM: Object.freeze([0.76, 0.48, 0.42]),
-    }),
-    Object.freeze({
-      id: 'surface_gunwale_oar_rack',
-      kind: 'surface',
-      socket: SOCK_CARGO_PORT,
-      at: Object.freeze([toLocalX(CX - 23), toLocalY(24), toLocalZ(82)]),
-      accepts: Object.freeze(['oar', 'boat_hook', 'punting_pole', 'fishing_rod']),
-      clearanceM: Object.freeze([0.22, 0.24, 1.80]),
-    }),
+    Object.freeze({ id: 'cargo_hold_aft', kind: 'cargo', socket: SOCK_CARGO_PORT, at: Object.freeze([0, 0.5, -1.6]), accepts: Object.freeze(['grain_sack', 'crate', 'barrel', 'bale', 'timber_bundle', 'cargo_pack']), clearanceM: Object.freeze([3.2, 1.4, 2.0]) }),
+    Object.freeze({ id: 'cargo_hold_mid', kind: 'cargo', socket: SOCK_CARGO_PORT, at: Object.freeze([0, 0.5, 0.6]), accepts: Object.freeze(['grain_sack', 'crate', 'barrel', 'bale', 'timber_bundle', 'cargo_pack']), clearanceM: Object.freeze([3.2, 1.4, 2.0]) }),
+    Object.freeze({ id: 'cargo_hold_fore', kind: 'cargo', socket: SOCK_CARGO_STBD, at: Object.freeze([0, 0.5, 2.8]), accepts: Object.freeze(['grain_sack', 'crate', 'barrel', 'bale', 'timber_bundle', 'cargo_pack']), clearanceM: Object.freeze([3.2, 1.4, 2.0]) }),
+    Object.freeze({ id: 'storage_stern_cabin_locker', kind: 'storage', socket: SOCK_CABIN, at: Object.freeze([0, DECK_M + 0.5, -4.6]), accepts: Object.freeze(['grain_sack', 'provision_box', 'rope_coil', 'lantern', 'tool', 'ledger']), slots: 6 }),
+    Object.freeze({ id: 'storage_bow_hatch_locker', kind: 'storage', socket: SOCK_BOW, node: 'hatch_cover_panel', at: Object.freeze([0, DECK_M + 0.2, 4.9]), accepts: Object.freeze(['rope_coil', 'anchor', 'oar', 'fishing_net', 'lantern', 'tarp_roll']), slots: 6 }),
+    Object.freeze({ id: 'seat_helmsman_bench', kind: 'seat', socket: SOCK_SEAT, at: Object.freeze([0, SEAT_TOP_Y, -7.2]) }),
+    Object.freeze({ id: 'control_rudder_tiller', kind: 'control', socket: SOCK_HELM, node: 'rudder_tiller_arm', at: Object.freeze([0, 1.9, -7.8]) }),
+    Object.freeze({ id: 'surface_foredeck_workpad', kind: 'surface', socket: SOCK_CARGO_STBD, at: Object.freeze([0, DECK_M, 6.8]), accepts: Object.freeze(['lantern', 'rope_coil', 'bucket', 'crate', 'manifest', 'small_prop']), clearanceM: Object.freeze([2.0, 0.8, 1.2]) }),
+    Object.freeze({ id: 'surface_gunwale_oar_rack', kind: 'surface', socket: SOCK_CARGO_PORT, at: Object.freeze([-2.2, DECK_M + 0.3, 0.6]), accepts: Object.freeze(['oar', 'boat_hook', 'punting_pole', 'fishing_rod']), clearanceM: Object.freeze([0.4, 0.4, 3.6]) }),
   ]),
 });
 
-function alignFloorToZero(handle) {
-  if (!handle || !handle.object3D) return;
-  const buffers = handle.object3D.buffers;
-  let minY = Infinity;
-  if (Array.isArray(buffers)) {
-    for (let i = 0; i < buffers.length; i += 1) {
-      const pos = buffers[i]?.positions;
-      if (!pos) continue;
-      for (let k = 0; k < pos.length; k += 3) {
-        if (pos[k + 1] < minY) minY = pos[k + 1];
-      }
-    }
+export const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({ id: 'plan', kind: 'plan', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([5.0, 3.9, 18.0]), options: Object.freeze(['primary_plan']) }),
+    Object.freeze({ id: 'finish_trim', kind: 'wall', at: Object.freeze([0, DECK_M, -4.6]), yaw: 0, sizeM: Object.freeze([2, 2, 0.25]), options: Object.freeze(['trim_standard', 'trim_weathered']) }),
+    Object.freeze({ id: 'hold_stair', kind: 'stair', at: Object.freeze([0, 0.4375, 4.0]), yaw: 0, sizeM: Object.freeze([1.2, 1.125, 2.0]), options: Object.freeze(['hold_ladder']) }),
+  ]),
+  variants: Object.freeze([
+    Object.freeze({
+      id: 'primary_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({ roomId: 'main_deck', floorId: 0, kind: 'deck', x: 0, z: 6.0, hx: 1.9, hz: 2.2, floorY: DECK_M, ceiling: 2.375 }),
+        Object.freeze({ roomId: 'stern_cabin', floorId: 0, kind: 'cabin', x: 0, z: -4.6, hx: 1.75, hz: 2.1, floorY: DECK_M, ceiling: 2.375 }),
+        Object.freeze({ roomId: 'grain_hold', floorId: -1, kind: 'hold', x: 0, z: 0.6, hx: 1.9, hz: 3.4, floorY: 0.4375, ceiling: 1.0625 }),
+      ]),
+      connectors: Object.freeze([
+        Object.freeze({
+          id: 'deck_to_cabin',
+          kind: 'walk',
+          from: 'main_deck',
+          to: 'stern_cabin',
+          points: Object.freeze([
+            Object.freeze([0, DECK_M, 3.8]),
+            Object.freeze([0, DECK_M, -2.5]),
+          ]),
+        }),
+        Object.freeze({
+          id: 'hold_stair',
+          kind: 'stair',
+          from: 'grain_hold',
+          to: 'main_deck',
+        }),
+      ]),
+      targets: Object.freeze([
+        Object.freeze({ id: 'main_deck_focus', kind: 'room', at: Object.freeze([0, DECK_M, 6.0]) }),
+        Object.freeze({ id: 'stern_cabin_focus', kind: 'room', at: Object.freeze([0, DECK_M, -4.6]) }),
+        Object.freeze({ id: 'grain_hold_focus', kind: 'room', at: Object.freeze([0, 0.4375, 0.6]) }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'finish_trim', roomId: 'stern_cabin' }),
+      ]),
+    }),
+    Object.freeze({
+      id: 'hold_ladder',
+      kind: 'stair',
+      widthM: 0.8,
+      points: Object.freeze([
+        Object.freeze([0, 0, -0.5]),
+        Object.freeze([0, 1.0625, 0.5]),
+      ]),
+    }),
+    Object.freeze({ id: 'trim_standard', kind: 'wall', material: 'timber' }),
+    Object.freeze({ id: 'trim_weathered', kind: 'wall', material: 'brass' }),
+  ]),
+});
+
+function halfBeamVoxels(zM) {
+  if (zM < -9.0 || zM > 9.0) return 0;
+  if (zM < -6.4) {
+    const t = (zM + 9.0) / 2.6;
+    return Math.round(28 + 12 * Math.sin(t * Math.PI * 0.5));
   }
-  if (Number.isFinite(minY) && Math.abs(minY) > 1e-6) {
-    const shift = -minY;
-    for (let i = 0; i < buffers.length; i += 1) {
-      const buf = buffers[i];
-      if (!buf || !buf.positions) continue;
-      const pos = buf.positions;
-      for (let k = 0; k < pos.length; k += 3) {
-        pos[k + 1] += shift;
-      }
-      if (buf.bounds && buf.bounds.min && buf.bounds.max) {
-        buf.bounds.min.y = +(buf.bounds.min.y + shift).toFixed(4);
-        buf.bounds.max.y = +(buf.bounds.max.y + shift).toFixed(4);
-      }
-    }
-    if (handle.bounds && handle.bounds.min && handle.bounds.max) {
-      handle.bounds.min.y = +(handle.bounds.min.y + shift).toFixed(4);
-      handle.bounds.max.y = +(handle.bounds.max.y + shift).toFixed(4);
-    }
-    if (handle.object3D.bounds && handle.object3D.bounds !== handle.bounds && handle.object3D.bounds.min && handle.object3D.bounds.max) {
-      handle.object3D.bounds.min.y = +(handle.object3D.bounds.min.y + shift).toFixed(4);
-      handle.object3D.bounds.max.y = +(handle.object3D.bounds.max.y + shift).toFixed(4);
-    }
+  if (zM > 6.2) {
+    const t = (9.0 - zM) / 2.8;
+    return Math.round(26 + 14 * Math.sin(t * Math.PI * 0.5));
   }
-  handle.groundOffsetY = 0;
+  return 40; // 2*40*0.0625 = 5.00m beam
 }
 
-function hullHalfBeamAtZ(z) {
-  if (z < 10 || z > 144) return 0;
-  if (z < 28) {
-    const t = (z - 10) / 18;
-    return Math.round(18 + 8 * Math.sin(t * Math.PI * 0.5));
-  }
-  if (z > 122) {
-    const t = (144 - z) / 22;
-    return Math.round(16 + 10 * Math.sin(t * Math.PI * 0.5));
-  }
-  return 26;
+function makePainters() {
+  return {
+    keelDark: paint('timber', spec.palette.keelDark),
+    hullLower: paint('timber', spec.palette.hullLower),
+    hullMain: paint('timber', spec.palette.hullMain),
+    hullAlt: paint('timber', spec.palette.hullAlt),
+    deckPlank: paint('timber', spec.palette.deckPlank),
+    cabinWood: paint('timber', spec.palette.cabinWood),
+    ropeHemp: paint('thatch', spec.palette.ropeHemp),
+    ironDark: paint('metal', spec.palette.metalDark),
+    brass: paint('metal', spec.palette.brass),
+  };
 }
 
-function buildGrainBargeGeometry(g, lodLevel) {
-  const keelDark = paint('timber', 0x3b261a);
-  const hullLower = paint('timber', 0x4f3220);
-  const hullMain = paint('timber', 0x6e4830);
-  const hullAlt = paint('timber', 0x82583c);
-  const deckPlank = paint('timber', 0xa16b47);
-  const cabinWood = paint('timber', 0x5c3a21);
-  const ropeHemp = paint('thatch', 0xc9963b);
-  const ironDark = paint('metal', 0x333a45);
-  const brass = paint('metal', 0xd99b26);
-
-  // 1. Flat-bottomed cedar & canal-pine barge hull resting strictly flush on Y = 0 (z = 10..144)
-  const zStep = lodLevel === 0 ? 1 : 2;
-  for (let z = 10; z <= 144; z += zStep) {
-    const zEnd = Math.min(144, z + zStep - 1);
-    const hb = hullHalfBeamAtZ(z);
-    if (hb <= 0) continue;
-    const isHoldZ = z >= 48 && z <= 116;
-
-    // Flat pitch-sealed bottom hull floor (y = 0..4, flush at Y = 0)
-    const botHb = Math.max(8, hb - 2);
-    g.box(CX - botHb, 0, z, CX + botHb, 2, zEnd, keelDark);
-    g.box(CX - hb + 1, 3, z, CX + hb - 1, 4, zEnd, hullLower);
-
-    // Lower hull sides & upper clinker strakes (y = 5..21)
-    if (isHoldZ) {
-      // Hollowed deep cargo hold: thick side hulls (3 voxels wide) + recessed hold floor planking at y = 5
-      g.box(CX - hb + 3, 5, z, CX + hb - 3, 5, zEnd, deckPlank);
-      for (const side of [-1, 1]) {
-        const x0 = side < 0 ? CX - hb : CX + hb - 3;
-        const x1 = side < 0 ? CX - hb + 3 : CX + hb;
-        g.box(x0, 5, z, x1, 11, zEnd, hullLower);
-        g.box(x0, 12, z, x1, 18, zEnd, (z & 4) ? hullMain : hullAlt);
-        // Gunwale cap & iron rub-rail strip
-        g.box(x0, 19, z, x1, 21, zEnd, keelDark);
-      }
-      // Side walk gangways along outer hold perimeter (y = 18)
-      g.box(CX - hb + 1, 18, z, CX - hb + 5, 18, zEnd, deckPlank);
-      g.box(CX + hb - 5, 18, z, CX + hb - 1, 18, zEnd, deckPlank);
-    } else {
-      // Solid decked stern (z = 10..47) and bow (z = 117..144) buoyancy compartments
-      g.box(CX - hb, 5, z, CX + hb, 11, zEnd, hullLower);
-      g.box(CX - hb, 12, z, CX + hb, 17, zEnd, (z & 4) ? hullMain : hullAlt);
-      g.box(CX - hb + 1, 18, z, CX + hb - 1, 18, zEnd, deckPlank);
-      // Raised perimeter bulwark gunwale (y = 19..22)
-      g.box(CX - hb, 19, z, CX - hb + 2, 22, zEnd, keelDark);
-      g.box(CX + hb - 2, 19, z, CX + hb, 22, zEnd, keelDark);
-    }
-  }
-
-  // Stern & bow transverse bulwark transoms
-  g.box(CX - 18, 19, 10, CX + 18, 22, 12, keelDark);
-  g.box(CX - 16, 19, 142, CX + 16, 23, 144, keelDark);
-
-  // Outer waterline iron strake & gunwale rub-rail detail (LOD0)
-  if (lodLevel === 0) {
-    for (const side of [-1, 1]) {
-      const rx = side < 0 ? CX - 27 : CX + 27;
-      g.box(rx, 11, 32, rx, 12, 120, ironDark, MAT_METAL);
-      g.box(rx, 20, 32, rx, 20, 120, keelDark);
-    }
-  }
-
-  // 2. Deep recessed empty 3-bay grain hold coaming, floor ribs & stowed hatch cover panel
-  // Strictly ZERO baked grain sacks, barrels, or tarps!
-  // Raised oak hatch coaming walls around hold perimeter (z = 46..118, x = CX - 21..CX + 21, y = 19..25)
-  g.box(CX - 21, 19, 46, CX + 21, 25, 48, cabinWood);
-  g.box(CX - 21, 19, 116, CX + 21, 25, 118, cabinWood);
-  g.box(CX - 21, 19, 46, CX - 19, 25, 118, cabinWood);
-  g.box(CX + 19, 19, 46, CX + 21, 25, 118, cabinWood);
-  // Iron corner binding straps on hatch coaming
-  for (const cxB of [CX - 21, CX + 19]) {
-    for (const czB of [46, 116]) {
-      g.box(cxB, 20, czB, cxB + 2, 25, czB + 2, ironDark, MAT_METAL);
-    }
-  }
-  // Two low transverse grain-hold divider bulkheads splitting the empty hold into 3 clean cargo bays
-  for (const bz of [70, 94]) {
-    g.box(CX - 19, 6, bz, CX + 19, 13, bz + 1, hullLower);
-    g.box(CX - 19, 14, bz, CX + 19, 14, bz + 1, deckPlank);
-  }
-  // Transverse oak bilge ribs along empty hold floor (LOD0)
-  if (lodLevel === 0) {
-    for (let rz = 52; rz <= 112; rz += 6) {
-      if (rz === 70 || rz === 94) continue;
-      g.box(CX - 18, 6, rz, CX + 18, 6, rz, hullLower);
-    }
-  }
-  // Stowed empty removable wooden hatch cover panel (`hatch_cover_panel`) resting on forward lip (z = 119..126)
-  g.box(CX - 18, 19, 119, CX + 18, 21, 126, hullMain);
-  g.box(CX - 18, 21, 119, CX + 18, 21, 120, ironDark, MAT_METAL);
-  g.box(CX - 18, 21, 125, CX + 18, 21, 126, ironDark, MAT_METAL);
-  if (lodLevel === 0) {
-    g.box(CX - 2, 22, 122, CX + 2, 22, 123, brass, MAT_METAL); // recessed hatch lifting ring
-  }
-
-  // 3. Bow twin forged-iron mooring bollards, hemp-rope fenders & empty gunwale oar crutches
-  for (const bx of [CX - 11, CX + 11]) {
-    g.box(bx - 2, 19, 132, bx + 2, 25, 136, ironDark, MAT_METAL);
-    g.box(bx - 3, 24, 131, bx + 3, 25, 137, ironDark, MAT_METAL);
-  }
-  // Woven hemp-rope anti-collision fenders on port/starboard gunwales & bow bumper
-  for (const fz of [42, 68, 96, 120]) {
-    const fhb = hullHalfBeamAtZ(fz);
-    g.box(CX - fhb - 2, 14, fz - 1, CX - fhb - 1, 20, fz + 2, ropeHemp);
-    g.box(CX + fhb + 1, 14, fz - 1, CX + fhb + 2, 20, fz + 2, ropeHemp);
-  }
-  g.box(CX - 12, 15, 145, CX + 12, 20, 146, ropeHemp); // blunt bow hemp bumper
-
-  // Empty forged-iron U-shaped oarlock crutches & gunwale oar rests (ZERO baked oars!)
-  for (const side of [-1, 1]) {
-    const ox = side < 0 ? CX - 25 : CX + 24;
-    for (const oz of [64, 98]) {
-      g.box(ox, 22, oz, ox + 1, 25, oz + 2, ironDark, MAT_METAL);
-      g.clearBox(ox, 24, oz + 1, ox + 1, 25, oz + 1);
-    }
-  }
-
-  // 4. Low arched-roof wooden stern cabin shell (z = 22..44, x = CX - 16..CX + 16, y = 19..45)
-  g.box(CX - 16, 19, 22, CX + 16, 35, 44, cabinWood);
-  // Hollow empty cabin interior + open stern doorway facing helmsman (-Z)
-  g.clearBox(CX - 13, 19, 24, CX + 13, 34, 41);
-  g.clearBox(CX - 5, 19, 21, CX + 5, 32, 25);
-  // Doorway oak frame & brass threshold
-  g.box(CX - 6, 19, 21, CX - 6, 33, 23, keelDark);
-  g.box(CX + 6, 19, 21, CX + 6, 33, 23, keelDark);
-  g.box(CX - 6, 33, 21, CX + 6, 34, 23, keelDark);
-  g.box(CX - 5, 19, 22, CX + 5, 19, 22, brass, MAT_METAL);
-
-  // Small shuttered side porthole frames on port & starboard cabin walls (LOD0)
-  if (lodLevel === 0) {
-    for (const side of [-1, 1]) {
-      const wx = side < 0 ? CX - 17 : CX + 16;
-      g.box(wx, 25, 30, wx + 1, 31, 36, keelDark);
-      g.clearBox(wx, 26, 31, wx + 1, 30, 35);
-      g.box(wx, 28, 31, wx + 1, 28, 35, brass, MAT_METAL);
-    }
-  }
-
-  // Arched planked cedar stern cabin roof with transverse ribs (y = 35..45)
-  for (let dx = -17; dx <= 17; dx++) {
-    const u = dx / 17;
-    const archY = 35 + Math.round(Math.cos(u * Math.PI * 0.5) * 9);
-    g.box(CX + dx, archY, 21, CX + dx, archY + 1, 45, (Math.abs(dx) % 5 === 0) ? keelDark : hullAlt);
-    // Front & back gable infill under arch
-    if (archY > 35) {
-      g.box(CX + dx, 35, 22, CX + dx, archY - 1, 23, cabinWood);
-      g.box(CX + dx, 35, 43, CX + dx, archY - 1, 44, cabinWood);
-    }
-  }
-  if (lodLevel === 0) {
-    for (const rz of [22, 28, 34, 40, 44]) {
-      g.box(CX - 15, 43, rz, CX + 15, 44, rz, keelDark);
-    }
-  }
-
-  // 5. Stern helmsman bench (`y = 19..26`, top = 0.864m) & stern rudder with pivoting long oak tiller (`rudder_tiller_arm`)
-  g.box(CX - 9, 19, 14, CX - 7, 25, 20, keelDark);
-  g.box(CX + 7, 19, 14, CX + 9, 25, 20, keelDark);
-  g.box(CX - 10, 25, 14, CX + 10, 26, 20, deckPlank);
-
-  // Transom rudder blade, iron pintle straps & rudder post (z = 4..10, y = 2..29)
-  g.box(CX - 1, 2, 4, CX + 1, 21, 9, keelDark);
-  g.box(CX - 1, 6, 8, CX + 1, 8, 10, ironDark, MAT_METAL);
-  g.box(CX - 1, 15, 8, CX + 1, 17, 10, ironDark, MAT_METAL);
-  g.box(CX - 2, 21, 8, CX + 2, 29, 11, cabinWood);
-  g.box(CX - 2, 27, 8, CX + 2, 29, 11, brass, MAT_METAL);
-  // Long carved-oak pivoting horizontal tiller arm extending forward over helmsman cockpit (z = 10..21, y = 27..29)
-  g.box(CX - 1, 27, 10, CX + 1, 29, 20, hullMain);
-  g.box(CX - 2, 27, 19, CX + 2, 29, 21, brass, MAT_METAL); // brass grip pommel
-}
-
-export function build(id = entryId, ctx = {}) {
-  const lodLevel = ctx?.lodLevel ?? ctx?.lod ?? 0;
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
-  buildGrainBargeGeometry(g, lodLevel);
-  ctx.inspectGrid?.(g, 'root');
-
-  const handle = finish(id, g, { ...ctx, lodLevel }, {
-    spec,
-    furnishingMeta,
-    atomicSpec,
-    groundOffsetY: 0,
-    glassPanes: [],
-    clothParts: [],
-    kineticParts: [],
-    kineticMetadata: KINETIC_METADATA,
+function buildSegment(segName, zOffsetM, P, options) {
+  const g = new VoxelCraftGrid(SEG_X, SEG_Y, SEG_Z, {
+    voxelSizeMeters: VS,
+    centerX: CX,
+    centerZ: CZ,
   });
 
-  alignFloorToZero(handle);
-  handle.spec = spec;
-  handle.furnishingMeta = furnishingMeta;
-  handle.atomicSpec = atomicSpec;
-  handle.kineticParts = [];
-  handle.kineticMetadata = KINETIC_METADATA;
-  return handle;
+  for (let lz = 0; lz < SEG_Z; lz++) {
+    const zM = zOffsetM + (lz - CZ) * VS;
+    const hb = halfBeamVoxels(zM);
+    if (hb <= 0) continue;
+    const botHb = Math.max(12, hb - 4);
+    const isHold = zM >= -2.5 && zM <= 4.0;
+
+    // Grounded flat pitch-sealed bottom hull floor (y = 0..5)
+    g.box(CX - botHb, 0, lz, CX + botHb, 3, lz, P.keelDark, 'timber');
+    g.box(CX - hb + 2, 4, lz, CX + hb - 2, 5, lz, P.hullLower, 'timber');
+
+    if (isHold) {
+      g.box(CX - hb + 5, 6, lz, CX + hb - 5, 6, lz, P.deckPlank, 'timber');
+      for (const side of [-1, 1]) {
+        const x0 = side < 0 ? CX - hb : CX + hb - 5;
+        const x1 = side < 0 ? CX - hb + 5 : CX + hb;
+        g.box(x0, 6, lz, x1, 14, lz, P.hullLower, 'timber');
+        g.box(x0, 15, lz, x1, DECK_Y, lz, (lz & 8) ? P.hullMain : P.hullAlt, 'timber');
+        g.box(x0, DECK_Y + 1, lz, x1, DECK_Y + 4, lz, P.keelDark, 'timber');
+      }
+      // Side walk gangways along outer hold perimeter
+      g.box(CX - hb + 2, DECK_Y, lz, CX - hb + 10, DECK_Y, lz, P.deckPlank, 'timber');
+      g.box(CX + hb - 10, DECK_Y, lz, CX + hb - 2, DECK_Y, lz, P.deckPlank, 'timber');
+    } else {
+      g.box(CX - hb, 6, lz, CX + hb, 14, lz, P.hullLower, 'timber');
+      g.box(CX - hb, 15, lz, CX + hb, DECK_Y - 1, lz, (lz & 8) ? P.hullMain : P.hullAlt, 'timber');
+      g.box(CX - hb + 2, DECK_Y, lz, CX + hb - 2, DECK_Y, lz, P.deckPlank, 'timber');
+      g.box(CX - hb, DECK_Y + 1, lz, CX - hb + 3, DECK_Y + 5, lz, P.keelDark, 'timber');
+      g.box(CX + hb - 3, DECK_Y + 1, lz, CX + hb, DECK_Y + 5, lz, P.keelDark, 'timber');
+    }
+
+    // Stern cabin shell (zM in [-6.5, -2.5], interior headroom y = 24..62 = 2.375m >= 2.2m)
+    if (segName === 'stern' && zM >= -6.5 && zM <= -2.6) {
+      const cabHalf = 28;
+      g.box(CX - cabHalf, DECK_Y + 1, lz, CX + cabHalf, CABIN_CEIL_Y, lz, P.cabinWood, 'timber');
+      if (zM >= -6.1 && zM <= -2.9) {
+        g.clearBox(CX - cabHalf + 4, DECK_Y + 1, lz, CX + cabHalf - 4, CABIN_CEIL_Y - 3, lz);
+      }
+      g.box(CX - cabHalf - 2, CABIN_CEIL_Y, lz, CX + cabHalf + 2, CABIN_CEIL_Y + 2, lz, P.keelDark, 'timber');
+    }
+  }
+
+  if (segName === 'stern') {
+    // Open stern cabin doorway facing helmsman
+    g.clearBox(CX - 10, DECK_Y + 1, 34, CX + 10, 56, 46);
+    // Helmsman bench & rudder/tiller
+    g.box(CX - 14, DECK_Y + 1, 20, CX + 14, DECK_Y + 7, 28, P.deckPlank, 'timber');
+    g.box(CX - 2, 2, 0, CX + 2, 26, 6, P.keelDark, 'timber');
+    g.box(CX - 2, 27, 4, CX + 2, 31, 22, P.hullMain, 'timber');
+    g.box(CX - 3, 27, 20, CX + 3, 31, 24, P.brass, 'brass');
+  } else if (segName === 'mid') {
+    // 2 transverse bulkheads splitting the empty hold into 3 cargo bays
+    for (const bz of [24, 60]) {
+      g.box(CX - 34, 7, bz, CX + 34, 18, bz + 2, P.hullLower, 'timber');
+      g.box(CX - 34, 19, bz, CX + 34, 20, bz + 2, P.deckPlank, 'timber');
+    }
+    // Raised oak hatch coaming
+    g.box(CX - 34, DECK_Y + 1, 8, CX - 31, DECK_Y + 6, 95, P.cabinWood, 'timber');
+    g.box(CX + 31, DECK_Y + 1, 8, CX + 34, DECK_Y + 6, 95, P.cabinWood, 'timber');
+    // Stub mast step for XPBD spritsail (NO voxel sail slab!)
+    g.box(CX - 3, DECK_Y, 74, CX + 3, SEG_Y - 2, 80, P.cabinWood, 'timber');
+    g.box(CX - 4, 40, 73, CX + 4, 43, 81, P.brass, 'brass');
+  } else if (segName === 'bow') {
+    // Stowed hatch cover panel on forward lip
+    g.box(CX - 30, DECK_Y + 1, 12, CX + 30, DECK_Y + 4, 28, P.hullMain, 'timber');
+    g.box(CX - 4, DECK_Y + 4, 18, CX + 4, DECK_Y + 5, 22, P.brass, 'brass');
+    // Twin forged-iron mooring bollards & hemp bow bumper
+    g.box(CX - 18, DECK_Y + 1, 56, CX - 13, DECK_Y + 8, 61, P.ironDark, 'iron');
+    g.box(CX + 13, DECK_Y + 1, 56, CX + 18, DECK_Y + 8, 61, P.ironDark, 'iron');
+    g.box(CX - 22, 14, 92, CX + 22, 24, 95, P.ropeHemp, 'timber');
+  }
+
+  options?.inspectGrid?.(g, segName);
+  return buildCraftAssetHandle(`${entryId}_${segName}`, g, {
+    lodLevel: options?.lodLevel ?? 0,
+    pivotOrigin: 'feet_bottom_center',
+  });
 }
+
+function computeAssembledBounds(parts) {
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (const part of parts) {
+    const b = part.bounds;
+    if (!b) continue;
+    const { x: ox, y: oy, z: oz } = part.localOffset;
+    if (b.min.x + ox < minX) minX = b.min.x + ox;
+    if (b.min.y + oy < minY) minY = b.min.y + oy;
+    if (b.min.z + oz < minZ) minZ = b.min.z + oz;
+    if (b.max.x + ox > maxX) maxX = b.max.x + ox;
+    if (b.max.y + oy > maxY) maxY = b.max.y + oy;
+    if (b.max.z + oz > maxZ) maxZ = b.max.z + oz;
+  }
+  return {
+    min: { x: +minX.toFixed(4), y: +minY.toFixed(4), z: +minZ.toFixed(4) },
+    max: { x: +maxX.toFixed(4), y: +maxY.toFixed(4), z: +maxZ.toFixed(4) },
+  };
+}
+
+export function build(idOrCtx = {}, maybeCtx) {
+  const options = (typeof idOrCtx === 'object' && idOrCtx !== null) ? idOrCtx : (maybeCtx || {});
+  const P = makePainters();
+  const segDefs = [
+    { name: 'stern', zOffsetM: -6.0 },
+    { name: 'mid', zOffsetM: 0.0 },
+    { name: 'bow', zOffsetM: 6.0 },
+  ];
+  const specs = segDefs.map((s) => ({
+    name: s.name,
+    localOffset: { x: 0, y: 0, z: s.zOffsetM },
+    handle: buildSegment(s.name, s.zOffsetM, P, options),
+  }));
+
+  const parts = specs.map((s) => ({
+    name: s.name,
+    localOffset: s.localOffset,
+    isKinetic: false,
+    bounds: s.handle.bounds,
+    stats: s.handle.stats,
+    handle: s.handle,
+  }));
+
+  const children = specs.map((s) => ({
+    name: s.name,
+    position: s.localOffset,
+    rotation: [0, 0, 0],
+    scale: [1, 1, 1],
+    buffers: s.handle.object3D.buffers || s.handle.buffers,
+    children: s.handle.object3D.children || [],
+  }));
+
+  const bounds = computeAssembledBounds(parts);
+  let vertexCount = 0, triangleCount = 0, solidVoxels = 0;
+  for (const p of parts) {
+    vertexCount += p.stats?.vertexCount || 0;
+    triangleCount += p.stats?.triangleCount || 0;
+    solidVoxels += p.stats?.solidVoxels || 0;
+  }
+
+  let disposed = false;
+  return {
+    id: entryId,
+    entryId,
+    groundOffsetY: 0,
+    object3D: {
+      name: entryId,
+      position: { x: 0, y: 0, z: 0 },
+      children,
+      bounds,
+      dispose() {
+        for (const s of specs) s.handle.dispose?.();
+      },
+    },
+    parts,
+    bounds,
+    stats: Object.freeze({ vertexCount, triangleCount, solidVoxels, partCount: parts.length, voxelSizeMeters: VS }),
+    spec,
+    furnishingMeta,
+    windPropulsion,
+    fluidContainers,
+    clothParts,
+    riggingLines,
+    kineticParts,
+    interactionSockets,
+    atomicSpec,
+    roomKit,
+    glassPanes: [],
+    get disposed() { return disposed; },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      for (const s of specs) s.handle.dispose?.();
+    },
+  };
+}
+
+export const buildVisual = build;
+
+export default Object.freeze({
+  entryId,
+  spec,
+  furnishingMeta,
+  windPropulsion,
+  fluidContainers,
+  clothParts,
+  riggingLines,
+  kineticParts,
+  interactionSockets,
+  atomicSpec,
+  roomKit,
+  build,
+  buildVisual,
+});

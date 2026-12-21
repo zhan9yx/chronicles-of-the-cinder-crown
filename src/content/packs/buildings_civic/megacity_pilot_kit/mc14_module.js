@@ -79,22 +79,68 @@ export const kineticParts = Object.freeze([
   }),
 ]);
 
-export const atomicSpec = Object.freeze({
-  version: 1,
-  moduleId: entryId,
+export const megacitySpec = Object.freeze({
   kitId,
+  entryId,
+  moduleId: entryId,
+  zones: Object.freeze(['Zone E']),
+  landmarkSlots: Object.freeze(['L15']),
+  tierRange: Object.freeze(['Tier 3']),
+  structuralBayM: 4.0,
+  nominalFootprintM: Object.freeze({ width: 24, depth: 16, height: 22 }),
+  origin: 'bottom_center',
+  subParts: Object.freeze([
+    'gatehouse_west_lower',
+    'gatehouse_east_lower',
+    'gatehouse_west_upper',
+    'gatehouse_east_upper',
+    'kp_inner_gate_portcullis',
+  ]),
   dryHydraulic: true,
   hasKineticParts: true,
+  hasStaticWaterVoxels: false,
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_ceremonial_axis_south',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.75, z: 9.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.75, z: 8.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.75, z: 6.2 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_ceremonial_axis_north',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.75, z: -9.5 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.75, z: -8.0 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.75, z: -6.2 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_portcullis_winch_control',
+    part: 'kp_inner_gate_portcullis',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 12.25, z: 3.0 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 12.25, z: 4.5 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 12.25, z: 3.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_storm_culvert_drain',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.75, z: 1.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.75, z: 0.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.75, z: 1.5 }), yaw: Math.PI }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
   ports: Object.freeze([
     Object.freeze({
       id: 'mc14_ceremonial_axis_south_entry',
-      kind: 'portal',
+      kind: 'door',
       socket: 'sock_ceremonial_axis_south',
       at: Object.freeze([0.0, 0.75, 8.0]),
     }),
     Object.freeze({
       id: 'mc14_ceremonial_axis_north_exit',
-      kind: 'portal',
+      kind: 'door',
       socket: 'sock_ceremonial_axis_north',
       at: Object.freeze([0.0, 0.75, -8.0]),
     }),
@@ -107,7 +153,7 @@ export const atomicSpec = Object.freeze({
     }),
     Object.freeze({
       id: 'mc14_storm_culvert_drain',
-      kind: 'drain',
+      kind: 'water',
       socket: 'sock_storm_culvert_drain',
       at: Object.freeze([0.0, 0.75, 0.0]),
     }),
@@ -206,6 +252,8 @@ export const moduleMeta = Object.freeze({
   ]),
   hydraulicSlots,
   kineticParts,
+  interactionSockets,
+  megacitySpec,
   atomicSpec,
 });
 
@@ -817,6 +865,8 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
     metadata: moduleMeta,
     hydraulicSlots,
     kineticParts,
+    interactionSockets,
+    megacitySpec,
     atomicSpec,
     glassPanes: [],
     clothParts: [],

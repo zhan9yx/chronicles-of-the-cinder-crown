@@ -295,6 +295,107 @@ export const roomKit = Object.freeze({
   ],
 });
 
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'east_foundry_gate_sock',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 32.0, y: 0.0, z: 0.0 }), yaw: Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 30.0, y: 0.0, z: 0.0 }), yaw: Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 28.0, y: 0.0, z: 0.0 }), yaw: Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'foundry_guild_sign_sock',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 31.75, y: 0.0, z: 0.0 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 30.5, y: 1.6, z: 0.0 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 31.75, y: 0.0, z: 0.0 }), yaw: -Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'trip_hammer_sock',
+    part: 'kp_forge_trip_hammer',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -8.0, y: 0.0, z: -4.2 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -8.0, y: 1.0, z: -5.4 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -8.0, y: 0.0, z: -4.2 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'quench_water_sock',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -4.0, y: 0.0, z: 5.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -4.0, y: 1.125, z: 4.5 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -4.0, y: 0.0, z: 5.5 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'quench_oil_sock',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 4.0, y: 0.0, z: 5.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 4.0, y: 1.125, z: 4.5 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 4.0, y: 0.0, z: 5.5 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'ingot_mold_sock',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 22.0, y: 0.0, z: 1.6 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 22.0, y: 0.85, z: 0.6 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 22.0, y: 0.0, z: 1.6 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'assay_desk_sock',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 16.0, y: 6.25, z: -2.4 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 16.0, y: 7.05, z: -3.4 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 16.0, y: 6.25, z: -2.4 }), yaw: Math.PI }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'east_foundry_gate',
+      kind: 'door',
+      socket: 'east_foundry_gate_sock',
+      at: Object.freeze([30.0, 0.0, 0.0]),
+    }),
+    Object.freeze({
+      id: 'foundry_guild_sign',
+      kind: 'text',
+      socket: 'foundry_guild_sign_sock',
+      at: Object.freeze([29.75, 4.5, 0.0]),
+    }),
+    Object.freeze({
+      id: 'trip_hammer_station',
+      kind: 'station',
+      domain: 'blacksmithing',
+      socket: 'trip_hammer_sock',
+      node: 'kp_forge_trip_hammer',
+      at: Object.freeze([-8.0, 0.0, -6.0]),
+    }),
+    Object.freeze({
+      id: 'quench_water_trough',
+      kind: 'water',
+      socket: 'quench_water_sock',
+      at: Object.freeze([-4.0, 1.125, 4.0]),
+    }),
+    Object.freeze({
+      id: 'quench_oil_vat',
+      kind: 'fuel',
+      accepts: Object.freeze(['oil']),
+      slots: 4,
+      socket: 'quench_oil_sock',
+      at: Object.freeze([4.0, 1.125, 4.0]),
+    }),
+    Object.freeze({
+      id: 'ingot_mold_surface',
+      kind: 'surface',
+      accepts: Object.freeze(['ingot', 'metal', 'tool']),
+      clearanceM: Object.freeze([1.2, 0.8, 0.8]),
+      socket: 'ingot_mold_sock',
+      at: Object.freeze([22.0, 0.85, 0.0]),
+    }),
+    Object.freeze({
+      id: 'assay_desk_station',
+      kind: 'station',
+      domain: 'metallurgy',
+      socket: 'assay_desk_sock',
+      at: Object.freeze([16.0, 6.25, -4.0]),
+    }),
+  ]),
+});
+
 const coursePaint = (kind, hex) => {
   const fn = paint(kind, hex);
   return (_x, y, _z) => fn(0, (y >> 3) << 3, 0);
@@ -856,6 +957,8 @@ export function buildVisual(ctx = {}) {
     fluidSources,
     hydroRotors,
     kineticParts,
+    interactionSockets,
+    atomicSpec,
     megacity,
     get disposed() { return disposed; },
     dispose() {
@@ -880,6 +983,8 @@ export const entry = Object.freeze({
   fluidSources,
   hydroRotors,
   kineticParts,
+  interactionSockets,
+  atomicSpec,
   megacity,
   buildVisual,
   build,

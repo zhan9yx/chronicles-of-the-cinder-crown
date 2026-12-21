@@ -11,6 +11,7 @@
 
 import { grid, paint, strand } from '../../../core/VoxelV3SurfaceCraft.js';
 import { buildCraftAssetHandle } from '../../../core/VoxelCraftKernel.js';
+import { wallFrame, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 const ENTRY_ID = 'cx_courtyard_hotel_service';
 
@@ -248,10 +249,97 @@ function buildServiceBay(lod) {
       );
       boxM(g, vs, bx - 0.1, 2.3, 7.9, bx + 0.1, 2.6, 8.0, pal.ironBright);
     }
+
+    const rawRear = wallFrame(g, 'rear', 4);
+    const stampRear = (u0, v0, d0, u1, v1, d1, color) => rawRear(u0, v0, d0, u1, v1, d1, color, 1);
+    steppedPier(stampRear, { center: 12, base: 2, spring: 32, half: 2, stone: pal.ashlarMid, trim: pal.ashlarLight });
+    steppedPier(stampRear, { center: 67, base: 2, spring: 32, half: 2, stone: pal.ashlarMid, trim: pal.ashlarLight });
+
+    const rawFront = wallFrame(g, 'front', 75);
+    const stampFront = (u0, v0, d0, u1, v1, d1, color) => rawFront(u0, v0, d0, u1, v1, d1, color, 1);
+    steppedPier(stampFront, { center: 9, base: 2, spring: 32, half: 2, stone: pal.ashlarMid, trim: pal.ashlarLight });
+    steppedPier(stampFront, { center: 70, base: 2, spring: 32, half: 2, stone: pal.ashlarMid, trim: pal.ashlarLight });
   }
 
   return g;
 }
+
+const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'service_street_door',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.2, z: 4.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.2, z: 4.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.2, z: 3.1 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'service_boh_door',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.2, z: -3.1 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.2, z: -4.0 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.2, z: -4.5 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'service_unloading_dock',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -1.8, y: 0.2, z: -0.3 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -2.7, y: 1.0, z: -0.3 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -1.8, y: 0.2, z: -0.3 }), yaw: Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'service_crate_rack',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 1.8, y: 0.2, z: -0.3 }), yaw: Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 2.7, y: 1.0, z: -0.3 }), yaw: Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 1.8, y: 0.2, z: -0.3 }), yaw: -Math.PI / 2 }),
+  }),
+]);
+
+const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'service_street_door', kind: 'door', socket: 'service_street_door', at: Object.freeze([0, 0.2, 4.0]) }),
+    Object.freeze({ id: 'service_boh_door', kind: 'door', socket: 'service_boh_door', at: Object.freeze([0, 0.2, -4.0]) }),
+    Object.freeze({
+      id: 'service_unloading_dock',
+      kind: 'surface',
+      socket: 'service_unloading_dock',
+      at: Object.freeze([-2.7, 1.0, -0.3]),
+      accepts: Object.freeze(['crate', 'sack', 'box']),
+      clearanceM: Object.freeze([0.8, 0.8, 0.8]),
+    }),
+    Object.freeze({
+      id: 'service_crate_rack',
+      kind: 'storage',
+      socket: 'service_crate_rack',
+      at: Object.freeze([2.7, 1.0, -0.3]),
+      accepts: Object.freeze(['crate', 'sack', 'supply']),
+      slots: 6,
+    }),
+  ]),
+});
+
+const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({ id: 'plan', kind: 'plan', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([8, 4, 8]), options: Object.freeze(['primary_plan']) }),
+    Object.freeze({ id: 'finish_trim', kind: 'wall', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([2, 2, 0.25]), options: Object.freeze(['trim_standard', 'trim_weathered']) }),
+  ]),
+  variants: Object.freeze([
+    Object.freeze({
+      id: 'primary_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({ roomId: 'main_zone', floorId: 0, kind: 'service', x: 0, z: 0, hx: 3.5, hz: 3.5, floorY: 0, ceiling: 3.6 }),
+      ]),
+      connectors: Object.freeze([]),
+      targets: Object.freeze([
+        Object.freeze({ id: 'primary_focus', kind: 'room', at: Object.freeze([0, 0, 0]) }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'finish_trim', roomId: 'main_zone' }),
+      ]),
+    }),
+    Object.freeze({ id: 'trim_standard', kind: 'wall', material: 'ashlar_stone' }),
+    Object.freeze({ id: 'trim_weathered', kind: 'wall', material: 'weathered_stone' }),
+  ]),
+});
 
 export function build(options = {}) {
   const lod = Math.max(0, Math.min(2, Math.floor(Number(options?.lodLevel ?? options?.lod ?? 0) || 0)));
@@ -261,6 +349,9 @@ export function build(options = {}) {
   handle.groundOffsetY = 0;
   handle.complexMeta = complexMeta;
   handle.kineticParts = [];
+  handle.interactionSockets = interactionSockets;
+  handle.atomicSpec = atomicSpec;
+  handle.roomKit = roomKit;
   return handle;
 }
 
@@ -271,5 +362,8 @@ export default Object.freeze({
   category: 'complex_prototype',
   groundOffsetY: 0,
   complexMeta,
+  interactionSockets,
+  atomicSpec,
+  roomKit,
   build,
 });

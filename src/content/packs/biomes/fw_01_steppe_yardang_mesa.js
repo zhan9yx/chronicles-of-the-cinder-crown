@@ -46,6 +46,77 @@ export const interiorMeta = Object.freeze({
 
 const r3 = (n) => Number(n.toFixed(3));
 const r4 = (n) => Number(n.toFixed(4));
+const localNom = (x, y, z) => Object.freeze([
+  r4((x - CX) * VOXEL_SIZE),
+  r4(y * VOXEL_SIZE),
+  r4((z - CZ) * VOXEL_SIZE),
+]);
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'yardang_dry_alkali_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 8500,
+    bedY: 0,
+    lipY: r4(10 * VOXEL_SIZE),
+  }),
+]);
+
+export const weatherCurtainSpec = Object.freeze({
+  everydayProfile: Object.freeze({
+    fogDensity: 0.008,
+    mistLayerHeightM: 0.8,
+    sprayIntensity: 0.04,
+    windDriftMps: 3.8,
+  }),
+  anomalyOverrideSpec: Object.freeze({
+    eventGated: true,
+    defaultActive: false,
+    anomalyKind: 'steppe_ochre_dust_squall',
+  }),
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_oboo_shrine',
+    role: 'oboo_offering',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: localNom(28, 12, 62)[0], y: r4(12 * VOXEL_SIZE), z: localNom(28, 12, 62)[2] }), yaw: Math.PI * 0.5 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: localNom(36, 12, 62)[0], y: r4(12 * VOXEL_SIZE), z: localNom(36, 12, 62)[2] }), yaw: Math.PI * 0.5 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: localNom(24, 12, 62)[0], y: r4(12 * VOXEL_SIZE), z: localNom(24, 12, 62)[2] }), yaw: -Math.PI * 0.5 }),
+  }),
+  Object.freeze({
+    id: 'sock_wind_arch_pass',
+    role: 'arch_passage',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: localNom(CX, 4, 24)[0], y: r4(4 * VOXEL_SIZE), z: localNom(CX, 4, 24)[2] }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: localNom(CX, 4, 48)[0], y: r4(4 * VOXEL_SIZE), z: localNom(CX, 4, 48)[2] }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: localNom(CX, 4, 18)[0], y: r4(4 * VOXEL_SIZE), z: localNom(CX, 4, 18)[2] }), yaw: Math.PI }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'display_oboo_offering',
+      kind: 'display',
+      socket: 'sock_oboo_shrine',
+      at: localNom(36, 12, 62),
+      accepts: Object.freeze(['prayer_ribbon', 'stone_cairn', 'incense_dish', 'lantern']),
+      clearanceM: Object.freeze([0.6, 0.8, 0.6]),
+    }),
+    Object.freeze({
+      id: 'clue_wind_strata_arch',
+      kind: 'clue',
+      socket: 'sock_wind_arch_pass',
+      at: localNom(CX, 8, 48),
+    }),
+  ]),
+});
 
 export const spec = Object.freeze({
   id: ITEM_ID,
@@ -390,6 +461,10 @@ export function build(options = {}) {
     interiorMeta,
     clothParts,
     kineticParts: [],
+    fluidContainers,
+    weatherCurtainSpec,
+    interactionSockets,
+    atomicSpec,
     groundOffsetY: 0,
   });
 }

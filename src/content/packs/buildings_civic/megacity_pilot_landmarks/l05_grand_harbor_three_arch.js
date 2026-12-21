@@ -570,6 +570,75 @@ function computeAssembledBounds(parts) {
   };
 }
 
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_west_toll_counter',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -24.0, y: 10.25, z: 2.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -24.0, y: 10.25, z: 0.75 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -24.0, y: 10.25, z: 2.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_east_toll_counter',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 24.0, y: 10.25, z: 2.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 24.0, y: 10.25, z: 0.75 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 24.0, y: 10.25, z: 2.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_bridge_plaque',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 10.25, z: 4.5 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 10.25, z: 5.5 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 10.25, z: 4.5 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_bridge_lantern_south',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 10.25, z: 5.25 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 10.25, z: 6.0 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 10.25, z: 5.25 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_bridge_scupper_inlet',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 10.25, z: 4.75 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 10.25, z: 5.75 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 10.25, z: 4.75 }), yaw: Math.PI }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'west_toll_counter',
+      kind: 'counter',
+      socket: 'sock_west_toll_counter',
+      at: Object.freeze([-24.0, 10.25, 0.0]),
+    }),
+    Object.freeze({
+      id: 'east_toll_counter',
+      kind: 'counter',
+      socket: 'sock_east_toll_counter',
+      at: Object.freeze([24.0, 10.25, 0.0]),
+    }),
+    Object.freeze({
+      id: 'bridge_harbor_plaque',
+      kind: 'text',
+      socket: 'sock_bridge_plaque',
+      at: Object.freeze([0.0, 11.25, 6.0]),
+    }),
+    Object.freeze({
+      id: 'bridge_lantern_south',
+      kind: 'light',
+      socket: 'sock_bridge_lantern_south',
+      at: Object.freeze([0.0, 11.75, 6.75]),
+    }),
+    Object.freeze({
+      id: 'bridge_scupper_inlet',
+      kind: 'water',
+      socket: 'sock_bridge_scupper_inlet',
+      at: Object.freeze([0.0, 10.25, 6.25]),
+    }),
+  ]),
+});
+
 export function buildVisual(ctx = {}) {
   const options = (typeof ctx === 'object' && ctx !== null) ? ctx : {};
   const useAlt = isAlternateFinish(options.layout);
@@ -655,6 +724,8 @@ export function buildVisual(ctx = {}) {
     fluidSources,
     hydroRotors,
     kineticParts,
+    interactionSockets,
+    atomicSpec,
     megacity,
     glassPanes: [],
     clothParts: [],
@@ -681,6 +752,8 @@ export const entry = Object.freeze({
   fluidSources,
   hydroRotors,
   kineticParts,
+  interactionSockets,
+  atomicSpec,
   megacity,
   buildVisual,
 });

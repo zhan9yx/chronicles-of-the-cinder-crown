@@ -96,44 +96,30 @@ const WATER_CAVITIES = Object.freeze(
       boundsVoxels: Object.freeze({ x0, y0: p.floorV + 1, z0, x1, y1: p.rimV, z1 }),
       min: localNominal(x0, p.floorV + 1, z0),
       max: localNominal(x1 + 1, p.rimV, z1 + 1),
-      liveShaderWater: true,
     });
   })
 );
-
-const WATER_BASIN = Object.freeze({
-  id: 'autumn_pothole_cascade_gorge_basin',
-  kind: 'terraced_pothole_cascade',
-  floorY: r4(8 * VOXEL_SIZE),
-  rimY: r4(54 * VOXEL_SIZE),
-  waterY: r4(16.0 * VOXEL_SIZE),
-  freeboard: r4(2.0 * VOXEL_SIZE),
-  outlet: localNominal(66, 15, 131),
-  cavities: WATER_CAVITIES,
-  liveShaderWater: true,
-});
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   rooms: Object.freeze([
     Object.freeze({
       id: 'gorge_lower_viewing_shelf',
-      name: '溪谷下层苔石观瀑坪',
+      name: 'Gorge Lower Moss Viewing Shelf',
       floor: 1,
       floorYMeters: r3(18 * VOXEL_SIZE),
       boundsVoxels: Object.freeze({ x0: 26, x1: 118, y0: 19, y1: 58, z0: 94, z1: 128 }),
       walkable: true,
     }),
   ]),
-  waterCavities: WATER_CAVITIES,
 });
 
 export const spec = Object.freeze({
   id: entryId,
-  name: '秋枫壶穴叠瀑溪谷',
+  name: 'Autumn Maple Pothole Cascade Gorge',
   nameZh: '秋枫壶穴叠瀑溪谷',
   nameEn: 'Autumn Maple Pothole Cascade Gorge',
-  lore: '层叠玄武岩与暖褐砂岩经溪水旋蚀雕琢出三级圆形壶穴叠瀑深潭，青苔巨砾与干石溢流槽顺势蜿蜒，上崖古红枫虬根盘岩、丹黄枫冠凌空垂映溪谷。',
+  lore: 'Layered basalt and warm sandstone carved into three terraced circular dry-stone pothole basins with mossy boulders and overhanging autumn maple canopy.',
   category: 'biome_wonder',
   archetype: 'BiomeAndLandformBase',
   baseClass: 'BiomeAndLandformBase',
@@ -144,8 +130,8 @@ export const spec = Object.freeze({
   footprintD: r3(132 * VOXEL_SIZE),
   totalHeightM: r3(116 * VOXEL_SIZE),
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
-  waterBasin: WATER_BASIN,
-  tags: Object.freeze(['biome_wonder', 'gorge', 'pothole', 'cascade', 'autumn_maple', 'water_feature']),
+  hasStaticWaterVoxels: false,
+  tags: Object.freeze(['biome_wonder', 'gorge', 'pothole', 'cascade', 'autumn_maple', 'dry_basin']),
 });
 
 function measureOccupiedBounds(g) {
@@ -547,16 +533,108 @@ export function build(ctx = {}) {
     spec,
     facadePlan,
     interiorMeta,
-    waterFeatures,
+    fluidContainers,
+    fluidSources,
+    weatherCurtainSpec,
+    interactionSockets,
+    atomicSpec,
     kineticParts: Object.freeze([]),
     groundOffsetY: 0,
   });
 }
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'autumn_pothole_upper_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 4200,
+    spillRimY: 2.16,
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([Object.freeze({ id: 'open_top', kind: 'open_top', localPos: Object.freeze({ x: 0.4, y: 2.16, z: -0.9 }) })]),
+  }),
+  Object.freeze({
+    id: 'autumn_pothole_mid_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 5800,
+    spillRimY: 1.44,
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([Object.freeze({ id: 'open_top', kind: 'open_top', localPos: Object.freeze({ x: -0.2, y: 1.44, z: 0.2 }) })]),
+  }),
+  Object.freeze({
+    id: 'autumn_pothole_lower_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 7400,
+    spillRimY: 0.72,
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([Object.freeze({ id: 'open_top', kind: 'open_top', localPos: Object.freeze({ x: -0.1, y: 0.72, z: 1.4 }) })]),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'autumn_gorge_cascade_curtain',
+    kind: 'waterfall_sheet',
+    thicknessM: 0.75,
+    aeratedCore: true,
+    flowVelocityMps: 3.1,
+    causticDepthAbsorption: 0.48,
+    plungePoolFoamAnchors: Object.freeze([
+      Object.freeze({ x: 0.4, y: 2.08, z: -0.9 }),
+      Object.freeze({ x: -0.2, y: 1.36, z: 0.2 }),
+      Object.freeze({ x: -0.1, y: 0.64, z: 1.4 }),
+    ]),
+  }),
+]);
+
+export const weatherCurtainSpec = Object.freeze({
+  everydayProfile: Object.freeze({
+    fogDensity: 0.018,
+    mistLayerHeightM: 1.8,
+    sprayIntensity: 0.55,
+    windDriftMps: 1.4,
+  }),
+  anomalyOverrideSpec: Object.freeze({
+    eventGated: true,
+    defaultActive: false,
+    anomalyKind: 'autumn_gorge_flash_mist',
+  }),
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_pothole_water',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -0.1, y: 0.72, z: 2.1 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -0.1, y: 0.72, z: 1.4 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -0.1, y: 0.72, z: 2.3 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_maple_clue',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 1.4, y: 0.72, z: 1.6 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 1.8, y: 1.2, z: 1.6 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 1.2, y: 0.72, z: 1.6 }), yaw: Math.PI / 2 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'pothole_water', kind: 'water', socket: 'sock_pothole_water', at: Object.freeze([-0.1, 0.72, 1.4]) }),
+    Object.freeze({ id: 'maple_clue', kind: 'clue', socket: 'sock_maple_clue', at: Object.freeze([1.8, 1.2, 1.6]) }),
+  ]),
+});
 
 export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
   spec,
+  fluidContainers,
+  fluidSources,
+  weatherCurtainSpec,
+  interactionSockets,
+  atomicSpec,
   build,
 });

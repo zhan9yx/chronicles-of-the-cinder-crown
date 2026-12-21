@@ -77,35 +77,75 @@ export const hydraulicSlots = Object.freeze({
 
 export const kineticParts = Object.freeze([]);
 
-export const atomicSpec = Object.freeze({
-  version: 1,
+export const megacitySpec = Object.freeze({
   kitId,
   entryId,
+  zoneIds: Object.freeze(['Zone B', 'Zone C', 'Zone D']),
+  landmarkIds: Object.freeze(['L06', 'L10', 'L13']),
+  tierRange: Object.freeze(['Tier 1', 'Tier 2']),
+  nominalFootprintM: Object.freeze({ width: 24, depth: 16, height: 14 }),
+  origin: 'bottom_center',
+  subParts: Object.freeze(['customs_hall_west', 'customs_hall_east']),
+  dryHydraulic: true,
+  hasKineticParts: false,
+  hasStaticWaterVoxels: false,
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_customs_civic_portal',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.5, z: 3.75 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.5, z: 2.5 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.5, z: 3.75 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_customs_forecourt_fountain_inlet',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.5, z: 7.75 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.875, z: 6.25 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.5, z: 7.75 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_customs_counter_west',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -6.0, y: 0.5, z: -0.25 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -6.0, y: 0.5, z: -1.5 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -6.0, y: 0.5, z: -0.25 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_customs_counter_east',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 6.0, y: 0.5, z: -0.25 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 6.0, y: 0.5, z: -1.5 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 6.0, y: 0.5, z: -0.25 }), yaw: 0 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
   ports: Object.freeze([
     Object.freeze({
       id: 'port_customs_civic_portal',
       kind: 'door',
+      socket: 'sock_customs_civic_portal',
       at: Object.freeze([0.0, 0.5, 2.5]),
     }),
     Object.freeze({
       id: 'port_customs_forecourt_fountain_inlet',
-      kind: 'hydraulic_inlet',
-      slotId: 'fc_customs_forecourt_fountain',
+      kind: 'water',
+      socket: 'sock_customs_forecourt_fountain_inlet',
       at: Object.freeze([0.0, 0.875, 6.25]),
     }),
     Object.freeze({
       id: 'port_customs_counter_west',
       kind: 'counter',
+      socket: 'sock_customs_counter_west',
       at: Object.freeze([-6.0, 0.5, -1.5]),
     }),
     Object.freeze({
       id: 'port_customs_counter_east',
       kind: 'counter',
+      socket: 'sock_customs_counter_east',
       at: Object.freeze([6.0, 0.5, -1.5]),
     }),
   ]),
-  hydraulicSlots,
-  kineticParts,
 });
 
 export const moduleMeta = Object.freeze({
@@ -123,6 +163,9 @@ export const moduleMeta = Object.freeze({
   semanticMaterials: SEMANTIC_MATERIAL_IDS,
   hydraulicSlots,
   kineticParts,
+  interactionSockets,
+  megacitySpec,
+  atomicSpec,
 });
 
 export const spec = Object.freeze({
@@ -141,6 +184,8 @@ export const spec = Object.freeze({
   hasKineticParts: false,
   hydraulicSlots,
   kineticParts,
+  interactionSockets,
+  megacitySpec,
   atomicSpec,
 });
 
@@ -711,6 +756,8 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx = {}) {
     hasKineticParts: false,
     hydraulicSlots,
     kineticParts,
+    interactionSockets,
+    megacitySpec,
     atomicSpec,
     glassPanes: Object.freeze([]),
     clothParts: Object.freeze([]),
