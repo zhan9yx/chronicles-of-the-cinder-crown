@@ -417,8 +417,19 @@ function sculptRevC3Head(grid, open01 = 1.0) {
   // Back hair drape down to nape
   grid.box(CX - 9, 155, HEAD_CENTER_Z - 11, CX + 9, 168, HEAD_CENTER_Z - 7, PALETTE.hairShadow, 'voxel_character_hair');
   grid.box(CX - 7, 153, HEAD_CENTER_Z - 11, CX + 7, 155, HEAD_CENTER_Z - 8, PALETTE.hair, 'voxel_character_hair');
-  // Subtle gold crown-trim headband resting high above brows
-  grid.box(CX - 10, 171, HEAD_CENTER_Z + 7, CX + 10, 171, HEAD_CENTER_Z + 8, PALETTE.attireSecondary, 'voxel_character_trim_shared');
+  // Subtle skull-hugging curved gold crown-trim headband resting high above brows (zero protruding wings)
+  for (let x = CX - 9; x <= CX + 9; x += 1) {
+    let zSurf = -1;
+    for (let z = HEAD_CENTER_Z + 11; z >= HEAD_CENTER_Z - 2; z -= 1) {
+      if (grid.isSolid(x, 171, z)) { zSurf = z; break; }
+    }
+    if (zSurf >= HEAD_CENTER_Z) {
+      grid.set(x, 171, zSurf, PALETTE.attireSecondary, 'voxel_character_trim_shared');
+      if (Math.abs(x - CX) <= 6) {
+        grid.set(x, 171, zSurf + 1, PALETTE.attireSecondary, 'voxel_character_trim_shared');
+      }
+    }
+  }
 }
 
 function sculptMorningstarGrid(open01 = 1.0) {
@@ -452,31 +463,37 @@ function sculptMorningstarGrid(open01 = 1.0) {
   // 3. Pelvis & Fitted Under-Tunic Skirt Base (y = 82..98)
   grid.sculptTaperedSpine(
     [
-      { x: CX, y: 84, z: CZ, rx: 14.5, rz: 8.5, color: PALETTE.trouserDark },
-      { x: CX, y: 94, z: CZ, rx: 14.0, rz: 8.8, color: PALETTE.attirePrimaryDark },
-      { x: CX, y: 100, z: CZ, rx: 13.0, rz: 8.4, color: PALETTE.attirePrimary },
+      { x: CX, y: 84, z: CZ, rx: 14.5, rz: 10.8, color: PALETTE.trouserDark },
+      { x: CX, y: 94, z: CZ, rx: 14.0, rz: 11.2, color: PALETTE.attirePrimaryDark },
+      { x: CX, y: 100, z: CZ, rx: 13.0, rz: 11.0, color: PALETTE.attirePrimary },
     ],
     { matKey: 'voxel_character_attire_shared', stepsPerSeg: 8 }
   );
 
-  // Narrow waist belt + brass buckle
-  grid.box(CX - 14, 96, CZ - 9, CX + 14, 99, CZ + 9, PALETTE.belt, 'voxel_character_leather');
-  grid.box(CX - 2, 96, CZ + 9, CX + 2, 99, CZ + 10, PALETTE.buckle, 'voxel_character_metal');
-
-  // 4. Fitted Torso Under-Tunic (y = 100..143)
+  // Curved elliptic narrow waist belt + brass buckle (hugs waist contour cleanly)
   grid.sculptTaperedSpine(
     [
-      { x: CX, y: 100, z: CZ, rx: 13.0, rz: 8.2, color: PALETTE.attirePrimary },
-      { x: CX, y: 120, z: CZ, rx: 14.6, rz: 9.2, color: PALETTE.attirePrimary },
-      { x: CX, y: 139, z: CZ, rx: 17.8, rz: 9.5, color: PALETTE.attirePrimary },
-      { x: CX, y: 143, z: CZ, rx: 14.0, rz: 7.5, color: PALETTE.attirePrimaryDark },
+      { x: CX, y: 96, z: CZ, rx: 14.3, rz: 11.4, color: PALETTE.belt },
+      { x: CX, y: 99, z: CZ, rx: 13.8, rz: 11.2, color: PALETTE.belt },
+    ],
+    { matKey: 'voxel_character_leather', stepsPerSeg: 4 }
+  );
+  grid.box(CX - 2, 96, CZ + 11, CX + 2, 99, CZ + 12, PALETTE.buckle, 'voxel_character_metal');
+
+  // 4. Fitted Torso Under-Tunic (y = 100..143) with natural ~0.26m anatomical chest depth
+  grid.sculptTaperedSpine(
+    [
+      { x: CX, y: 100, z: CZ, rx: 13.0, rz: 11.0, color: PALETTE.attirePrimary },
+      { x: CX, y: 120, z: CZ, rx: 14.8, rz: 12.4, color: PALETTE.attirePrimary },
+      { x: CX, y: 139, z: CZ, rx: 17.8, rz: 13.0, color: PALETTE.attirePrimary },
+      { x: CX, y: 143, z: CZ, rx: 14.0, rz: 10.2, color: PALETTE.attirePrimaryDark },
     ],
     { matKey: 'voxel_character_attire_shared', stepsPerSeg: 12 }
   );
 
   // Subtle gold collar & center seam trim (NO welded armor/pauldrons/capes)
-  grid.box(CX - 1, 100, CZ + 9, CX + 1, 141, CZ + 9, PALETTE.attireSecondary, 'voxel_character_trim_shared');
-  grid.box(CX - 6, 141, CZ - 6, CX + 6, 143, CZ + 7, PALETTE.attireSecondary, 'voxel_character_trim_shared');
+  grid.box(CX - 1, 100, CZ + 12, CX + 1, 141, CZ + 12, PALETTE.attireSecondary, 'voxel_character_trim_shared');
+  grid.box(CX - 6, 141, CZ - 6, CX + 6, 143, CZ + 8, PALETTE.attireSecondary, 'voxel_character_trim_shared');
 
   // 5. Fitted Arms & Sculpted Hands
   for (const sgn of [-1, 1]) {

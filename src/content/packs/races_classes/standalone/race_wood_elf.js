@@ -456,30 +456,36 @@ function sculptWoodElfGrid(open01 = 1.0) {
   // 3. Pelvis & Fitted Under-Tunic Base (y = 85..99)
   grid.sculptTaperedSpine(
     [
-      { x: CX, y: 86, z: CZ, rx: 12.8, rz: 7.4, color: PALETTE.trouserDark },
-      { x: CX, y: 94, z: CZ, rx: 12.2, rz: 7.6, color: PALETTE.attirePrimaryDark },
-      { x: CX, y: 99, z: CZ, rx: 11.4, rz: 7.2, color: PALETTE.attirePrimary },
+      { x: CX, y: 86, z: CZ, rx: 12.8, rz: 10.2, color: PALETTE.trouserDark },
+      { x: CX, y: 94, z: CZ, rx: 12.2, rz: 10.6, color: PALETTE.attirePrimaryDark },
+      { x: CX, y: 99, z: CZ, rx: 11.4, rz: 10.4, color: PALETTE.attirePrimary },
     ],
     { matKey: 'voxel_character_attire_shared', stepsPerSeg: 8 }
   );
 
-  // Leaf-clasp belt
-  grid.box(CX - 12, 95, CZ - 8, CX + 12, 98, CZ + 8, PALETTE.belt, 'voxel_character_leather');
-  grid.box(CX - 2, 95, CZ + 8, CX + 2, 98, CZ + 9, PALETTE.buckle, 'voxel_character_metal');
-
-  // 4. Slender Fitted Torso Under-Tunic (y = 99..140)
+  // Curved elliptic leaf-clasp belt (hugs waist contour cleanly)
   grid.sculptTaperedSpine(
     [
-      { x: CX, y: 99, z: CZ, rx: 11.4, rz: 7.2, color: PALETTE.attirePrimary },
-      { x: CX, y: 118, z: CZ, rx: 12.8, rz: 8.0, color: PALETTE.attirePrimary },
-      { x: CX, y: 136, z: CZ, rx: 15.8, rz: 8.2, color: PALETTE.attirePrimary },
-      { x: CX, y: 140, z: CZ, rx: 12.2, rz: 6.8, color: PALETTE.attirePrimaryDark },
+      { x: CX, y: 95, z: CZ, rx: 12.6, rz: 10.9, color: PALETTE.belt },
+      { x: CX, y: 98, z: CZ, rx: 12.2, rz: 10.7, color: PALETTE.belt },
+    ],
+    { matKey: 'voxel_character_leather', stepsPerSeg: 4 }
+  );
+  grid.box(CX - 2, 95, CZ + 11, CX + 2, 98, CZ + 11, PALETTE.buckle, 'voxel_character_metal');
+
+  // 4. Slender Fitted Torso Under-Tunic (y = 99..140) with natural ~0.26m chest depth
+  grid.sculptTaperedSpine(
+    [
+      { x: CX, y: 99, z: CZ, rx: 11.4, rz: 10.4, color: PALETTE.attirePrimary },
+      { x: CX, y: 118, z: CZ, rx: 13.2, rz: 12.0, color: PALETTE.attirePrimary },
+      { x: CX, y: 136, z: CZ, rx: 15.8, rz: 12.6, color: PALETTE.attirePrimary },
+      { x: CX, y: 140, z: CZ, rx: 12.2, rz: 9.8, color: PALETTE.attirePrimaryDark },
     ],
     { matKey: 'voxel_character_attire_shared', stepsPerSeg: 12 }
   );
   // Subtle sage-green seam and collar trim
-  grid.box(CX - 1, 99, CZ + 8, CX + 1, 138, CZ + 8, PALETTE.attireSecondary, 'voxel_character_trim_shared');
-  grid.box(CX - 5, 138, CZ - 5, CX + 5, 140, CZ + 6, PALETTE.attireSecondary, 'voxel_character_trim_shared');
+  grid.box(CX - 1, 99, CZ + 12, CX + 1, 138, CZ + 12, PALETTE.attireSecondary, 'voxel_character_trim_shared');
+  grid.box(CX - 5, 138, CZ - 6, CX + 5, 140, CZ + 8, PALETTE.attireSecondary, 'voxel_character_trim_shared');
 
   // 5. Slender Fitted Arms & Sculpted Hands
   for (const sgn of [-1, 1]) {

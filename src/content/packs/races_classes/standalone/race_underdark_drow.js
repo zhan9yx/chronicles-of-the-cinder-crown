@@ -461,9 +461,9 @@ function sculptDrowBody(grid) {
   }
 
   for (let y = THIGH_TOP; y <= PELVIS_TOP; y += 1) {
-    const rx = 11.2;
-    const rz = 6.8;
-    for (let z = CZ - 8; z <= CZ + 8; z += 1) {
+    const rx = 11.4;
+    const rz = 9.8;
+    for (let z = CZ - 11; z <= CZ + 11; z += 1) {
       for (let x = CX - 13; x <= CX + 13; x += 1) {
         const dx = (x - CX) / rx;
         const dz = (z - CZ) / rz;
@@ -476,15 +476,15 @@ function sculptDrowBody(grid) {
 
   for (let y = PELVIS_TOP - 2; y <= CHEST_TOP; y += 1) {
     const t = (y - (PELVIS_TOP - 2)) / (CHEST_TOP - (PELVIS_TOP - 2));
-    const rx = t < 0.35 ? 10.6 - 0.8 * (t / 0.35) : 9.8 + 4.4 * ((t - 0.35) / 0.65);
-    const rz = t < 0.35 ? 6.8 : 6.8 + 1.4 * ((t - 0.35) / 0.65);
-    for (let z = CZ - 10; z <= CZ + 10; z += 1) {
+    const rx = t < 0.35 ? 10.8 - 0.6 * (t / 0.35) : t < 0.88 ? 10.2 + 4.4 * ((t - 0.35) / 0.53) : 14.6 - 4.0 * ((t - 0.88) / 0.12);
+    const rz = t < 0.35 ? 9.8 : t < 0.88 ? 9.8 + 2.4 * ((t - 0.35) / 0.53) : 12.2 - 3.2 * ((t - 0.88) / 0.12);
+    for (let z = CZ - 14; z <= CZ + 14; z += 1) {
       for (let x = CX - 16; x <= CX + 16; x += 1) {
         const dx = (x - CX) / rx;
         const dz = (z - CZ) / rz;
         if (dx * dx + dz * dz <= 1.0) {
           const isBelt = y >= PELVIS_TOP && y <= PELVIS_TOP + 3;
-          const isCollar = y >= CHEST_TOP - 2 && Math.abs(x - CX) <= 5 && z >= CZ + 4;
+          const isCollar = y >= CHEST_TOP - 2 && Math.abs(x - CX) <= 5 && z >= CZ + 5;
           const isCenterTrim = Math.abs(x - CX) <= 1 && z >= CZ + Math.floor(rz) - 1;
           if (isBelt) {
             const isBuckle = Math.abs(x - CX) <= 2 && z >= CZ + Math.floor(rz) - 1;

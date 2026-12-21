@@ -460,20 +460,32 @@ function sculptRevC3Head(grid, open01) {
     }
   }
 
-  // Stepped radiant celestial golden halo / crown crest floating cleanly above head
-  const haloY = yHi + 7;
-  for (let angleIdx = 0; angleIdx < 28; angleIdx += 1) {
-    const a = (angleIdx / 28) * Math.PI * 2;
-    const hx = Math.round(CX + Math.cos(a) * 11.5);
-    const hz = Math.round(CZ + Math.sin(a) * 11.5);
-    grid.set(hx, haloY, hz, angleIdx % 4 === 0 ? PALETTE.haloWhite : PALETTE.haloGold, 12);
+  // Continuous sculpted golden celestial diadem / crown circlet hugging the skull cleanly (zero floating dots)
+  const crownY = H.eyeRowY + 6;
+  for (let x = CX - 9; x <= CX + 9; x += 1) {
+    let zSurf = -1;
+    for (let z = DIM_Z - 1; z >= CZ - 4; z -= 1) {
+      if (grid.isSolid(x, crownY, z)) {
+        zSurf = z;
+        break;
+      }
+    }
+    if (zSurf >= CZ - 2) {
+      const isHighlight = Math.abs(x - CX) % 3 === 0;
+      grid.set(x, crownY, zSurf, isHighlight ? PALETTE.haloWhite : PALETTE.haloGold, 12);
+      if (Math.abs(x - CX) <= 6) {
+        grid.set(x, crownY, zSurf + 1, isHighlight ? PALETTE.haloWhite : PALETTE.haloGold, 12);
+      }
+    }
   }
-  // Stepped dawn-crest front rays
-  grid.box(CX - 2, haloY + 1, CZ + 11, CX + 1, haloY + 2, CZ + 11, PALETTE.haloWhite, 12);
-  grid.box(CX - 1, haloY + 3, CZ + 11, CX, haloY + 3, CZ + 11, PALETTE.haloGold, 12);
-  // Subtle halo connector rays
-  grid.set(CX - 6, haloY + 1, CZ + 10, PALETTE.haloGold, 12);
-  grid.set(CX + 5, haloY + 1, CZ + 10, PALETTE.haloGold, 12);
+  // Contiguous rising dawn-crest diadem peak flush on forehead crown (zero detached voxels)
+  let crestZ = CZ + 9;
+  for (let z = DIM_Z - 1; z >= CZ; z -= 1) {
+    if (grid.isSolid(CX, crownY, z)) { crestZ = z; break; }
+  }
+  grid.box(CX - 3, crownY, crestZ, CX + 2, crownY + 1, crestZ, PALETTE.haloGold, 12);
+  grid.box(CX - 2, crownY + 1, crestZ, CX + 1, crownY + 2, crestZ, PALETTE.haloWhite, 12);
+  grid.box(CX - 1, crownY + 3, crestZ - 1, CX, crownY + 3, crestZ, PALETTE.haloWhite, 12);
 }
 
 function sculptBody(grid) {
@@ -497,35 +509,57 @@ function sculptBody(grid) {
     );
   }
 
-  // Pelvis + warm gold-buckled belt
-  setEllipticTube(grid, H.thighTop - 3, H.pelvisTop, CX, CZ, 15.0, 9.6, 14.2, 9.2, () => PALETTE.trouser, 3);
-  setEllipticTube(grid, H.pelvisTop - 2, H.pelvisTop + 2, CX, CZ, 14.4, 9.4, 14.4, 9.4, () => PALETTE.belt, 5);
-  grid.box(CX - 2, H.pelvisTop - 1, CZ + 9, CX + 2, H.pelvisTop + 2, CZ + 10, PALETTE.gold, 6);
+  // Pelvis + warm gold-buckled belt (natural anatomical Z-depth ~0.24-0.27m)
+  setEllipticTube(grid, H.thighTop - 3, H.pelvisTop, CX, CZ, 15.0, 11.4, 14.2, 11.0, () => PALETTE.trouser, 3);
+  setEllipticTube(grid, H.pelvisTop - 2, H.pelvisTop + 2, CX, CZ, 14.4, 11.2, 14.4, 11.2, () => PALETTE.belt, 5);
+  grid.box(CX - 2, H.pelvisTop - 1, CZ + 11, CX + 2, H.pelvisTop + 2, CZ + 12, PALETTE.gold, 6);
 
-  // Fitted dawn-ivory & gold under-tunic (NO heavy welded cape/pauldrons)
+  // Fitted dawn-ivory & gold under-tunic (NO heavy welded cape/pauldrons) with rounded trapezius shoulder slope
   setEllipticTube(
-    grid, H.pelvisTop + 3, H.spineTop, CX, CZ, 14.2, 9.2, 15.2, 9.8,
+    grid, H.pelvisTop + 3, H.spineTop, CX, CZ, 14.2, 11.0, 15.4, 11.8,
     (x) => (Math.abs(x - CX) <= 1 ? PALETTE.trim : PALETTE.tunic),
     1,
   );
   setEllipticTube(
-    grid, H.spineTop + 1, H.chestTop, CX, CZ, 15.3, 9.8, 19.0, 10.8,
+    grid, H.spineTop + 1, H.chestTop - 5, CX, CZ, 15.5, 11.8, 18.8, 13.0,
+    (x) => (Math.abs(x - CX) <= 1 ? PALETTE.trim : PALETTE.tunic),
+    1,
+  );
+  // Sloped upper-chest / trapezius crown (eliminates stiff flat-top T-shoulder shelf)
+  setEllipticTube(
+    grid, H.chestTop - 4, H.chestTop, CX, CZ, 18.4, 12.6, 11.5, 8.6,
     (x, y) => (y >= H.chestTop - 2 ? PALETTE.tunicShade : Math.abs(x - CX) <= 1 ? PALETTE.trim : PALETTE.tunic),
     1,
   );
 
   // Collar trim + neck (skin_living ID 32)
-  setEllipticTube(grid, H.chestTop - 2, H.chestTop + 1, CX, CZ, 6.4, 6.0, 5.8, 5.4, () => PALETTE.trim, 2);
+  setEllipticTube(grid, H.chestTop - 2, H.chestTop + 1, CX, CZ, 6.4, 6.2, 5.8, 5.6, () => PALETTE.trim, 2);
   setEllipticTube(grid, H.chestTop + 1, H.neckTop + 2, CX, CZ, 4.9, 4.7, 4.6, 4.4, () => PALETTE.skinShadow, 32);
 
-  // Arms: fitted sleeves + sculpted hands
+  // Arms: rounded deltoid shoulder caps bridging seamlessly into chest (zero square armpit gap) + fitted sleeves + sculpted hands
   for (const side of [-1, 1]) {
-    const sx = side > 0 ? CX + 20 : CX - 21;
-    const ux = side > 0 ? CX + 23 : CX - 24;
-    setEllipticTube(grid, 140, 150, sx, CZ, 4.5, 4.8, 4.1, 4.4, () => PALETTE.tunic, 1);
-    setEllipticTube(grid, 114, 140, ux, CZ, 4.0, 4.2, 4.3, 4.5, () => PALETTE.tunic, 1);
+    const sx = side > 0 ? CX + 18 : CX - 19;
+    const ux = side > 0 ? CX + 21 : CX - 22;
+    // Rounded deltoid cap + smooth armpit gusset bridge
+    for (let y = 138; y <= 151; y += 1) {
+      const ny = (y - 144.5) / 6.5;
+      const capScale = Math.sqrt(Math.max(0.12, 1.0 - ny * ny));
+      const bx = sx + side * (1.2 - ny * 2.2);
+      const rx = 5.4 * capScale;
+      const rz = 5.8 * capScale;
+      for (let z = Math.floor(CZ - rz - 1); z <= Math.ceil(CZ + rz + 1); z += 1) {
+        for (let x = Math.floor(bx - rx - 1); x <= Math.ceil(bx + rx + 1); x += 1) {
+          const dx = (x - bx) / Math.max(0.5, rx);
+          const dz = (z - CZ) / Math.max(0.5, rz);
+          if (dx * dx + dz * dz <= 1.0) {
+            grid.set(x, y, z, y >= 149 ? PALETTE.tunicShade : PALETTE.tunic, 1);
+          }
+        }
+      }
+    }
+    setEllipticTube(grid, 114, 141, ux, CZ, 4.0, 4.4, 4.5, 4.8, () => PALETTE.tunic, 1);
     setEllipticTube(
-      grid, 92, 113, ux, CZ + 1, 3.5, 3.7, 3.9, 4.1,
+      grid, 92, 113, ux, CZ + 1, 3.5, 3.8, 3.9, 4.2,
       (x, y) => (y <= 95 ? PALETTE.trim : PALETTE.tunicShade),
       1,
     );

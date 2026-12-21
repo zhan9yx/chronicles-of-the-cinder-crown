@@ -794,7 +794,7 @@ function buildLizardfolkMarshStalkerRig(id, ctx = {}) {
     // Clear below upper snout in front of pharynx
     clear(-12, 78, 12, 12, 87, 29);
 
-    // Sculpted vaulted upper oral cavity roof (palate dome + lateral alveolar gums)
+    // Sculpted vaulted upper oral cavity roof (palate dome + recessed interior alveolar gums; exterior rim stays scale-clad)
     for (let z = 13; z <= 25; z += 1) {
       const outerHw = z <= 16 ? 5 : z <= 21 ? 4 : 3;
       const innerHw = outerHw - 1;
@@ -806,13 +806,14 @@ function buildLizardfolkMarshStalkerRig(id, ctx = {}) {
           set(x, 88 + vault, z, PALATE_HEX);
           set(x, 88 + vault + 1, z, scaleMarshOlive);
         } else {
-          set(x, 88, z, GUM_HEX);
+          set(x, 88, z, z >= 25 ? scaleMarshOlive : GUM_HEX);
         }
       }
-      set(-outerHw, 88, z, GUM_HEX);
-      set(outerHw, 88, z, GUM_HEX);
+      // Exterior closed jawline lip rim strictly wears outer marsh-olive scale skin (zero exterior maroon gum bleed)
+      set(-outerHw, 88, z, scaleMarshOlive);
+      set(outerHw, 88, z, scaleMarshOlive);
     }
-    box(-2, 88, 26, 2, 89, 26, GUM_HEX);
+    box(-2, 88, 26, 2, 89, 26, scaleMarshOlive);
 
     // Serrated upper reptilian teeth along outer alveolar rim (clear of central ray corridor)
     for (const s of [-1, 1]) {
@@ -822,8 +823,11 @@ function buildLizardfolkMarshStalkerRig(id, ctx = {}) {
       box(s * 2, 87, 24, s * 2, 88, 24, TEETH_HEX);
     }
 
-    // Sealed dark pharynx wall at z = 7..12 covering all 5x5 oral rays
-    box(-5, 82, 7, 5, 91, ORAL_META.back, THROAT_HEX);
+    // Sealed dark pharynx wall at z = 7..12 strictly recessed inside outer cheek scales (zero exterior bleed)
+    box(-3, 82, 7, 3, 91, ORAL_META.back, THROAT_HEX);
+    for (const s of [-1, 1]) {
+      box(s * 4, 83, 7, s * 5, 90, ORAL_META.back, scaleDeepTeal);
+    }
 
     // Cranial crest: low ridge (base) vs tall flared basilisk crest & jaw frill ridges (broad_crest)
     if (isBroadCrest) {
@@ -876,8 +880,8 @@ function buildLizardfolkMarshStalkerRig(id, ctx = {}) {
 
   // 8. JAW ([0, 86, 9]) - Concealed condyle, elongated U-trough mandible, grooved tongue & serrated teeth
   part('jaw', 'head', [0, 86, 9], [-8, 80, 6], [8, 90, 27], ({ set, box, ellipsoid }) => {
-    // Rear condyle tucked inside head cheek/throat mass (z = 7..9)
-    box(-4, 84, 7, 4, 88, 9, GUM_HEX);
+    // Rear condyle tucked inside head cheek/throat mass (z = 7..9) with outer scale color
+    box(-3, 84, 7, 3, 88, 9, scaleDeepTeal);
     ellipsoid(0, 86, 9, 4.0, 2.4, 2.2, scaleDeepTeal);
 
     for (let z = 10; z <= 26; z += 1) {
@@ -887,10 +891,14 @@ function buildLizardfolkMarshStalkerRig(id, ctx = {}) {
 
       for (let x = -hw; x <= hw; x += 1) {
         const ax = Math.abs(x);
-        const onRim = ax >= hw - 1 || z >= 25;
-        if (onRim) {
-          box(x, botY, z, x, 86, z, z >= 24 ? scaleMarshOlive : scaleDeepTeal);
-          set(x, 87, z, z >= 26 ? scaleMarshOlive : GUM_HEX);
+        const onOuterRim = ax === hw || z >= 25;
+        const onInnerRim = !onOuterRim && ax === hw - 1;
+        if (onOuterRim) {
+          // Exterior mandible skin strictly scale-clad up through closed lip line (y = 87)
+          box(x, botY, z, x, 87, z, z >= 24 ? scaleMarshOlive : scaleDeepTeal);
+        } else if (onInnerRim) {
+          box(x, botY, z, x, 86, z, scaleDeepTeal);
+          set(x, 87, z, GUM_HEX);
         } else {
           box(x, botY, z, x, botY + 1, z, scaleBellyOchre);
           if (ax === 0) {

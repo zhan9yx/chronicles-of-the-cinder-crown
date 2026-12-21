@@ -423,11 +423,29 @@ function sculptRevC3HighElfHead(grid, open01 = 1.0) {
   grid.box(CX - 6, 134, HEAD_CENTER_Z - 11, CX + 6, 146, HEAD_CENTER_Z - 8, PALETTE.hair, 'voxel_character_hair');
   grid.box(CX - 4, 128, HEAD_CENTER_Z - 10, CX + 4, 134, HEAD_CENTER_Z - 9, PALETTE.hairHighlight, 'voxel_character_hair');
 
-  // Delicate astral silver circlet with sky-blue starlight gem (high above brows)
-  grid.box(CX - 10, 172, HEAD_CENTER_Z + 7, CX + 10, 172, HEAD_CENTER_Z + 8, PALETTE.circletSilver, 'voxel_character_metal');
-  grid.box(CX - 1, 172, HEAD_CENTER_Z + 9, CX, 173, HEAD_CENTER_Z + 9, PALETTE.astralGem, 'emissive_glass');
-  grid.set(CX - 1, 174, HEAD_CENTER_Z + 8, PALETTE.circletSilver, 'voxel_character_metal');
-  grid.set(CX, 174, HEAD_CENTER_Z + 8, PALETTE.circletSilver, 'voxel_character_metal');
+  // Delicate skull-hugging curved astral silver circlet with sky-blue starlight gem (zero protruding wings)
+  for (let x = CX - 9; x <= CX + 9; x += 1) {
+    let zSurf = -1;
+    for (let z = HEAD_CENTER_Z + 11; z >= HEAD_CENTER_Z - 2; z -= 1) {
+      if (grid.isSolid(x, 172, z)) {
+        zSurf = z;
+        break;
+      }
+    }
+    if (zSurf >= HEAD_CENTER_Z) {
+      grid.set(x, 172, zSurf, PALETTE.circletSilver, 'voxel_character_metal');
+      if (Math.abs(x - CX) <= 6) {
+        grid.set(x, 172, zSurf + 1, PALETTE.circletSilver, 'voxel_character_metal');
+      }
+    }
+  }
+  let centerGemZ = HEAD_CENTER_Z + 8;
+  for (let z = HEAD_CENTER_Z + 11; z >= HEAD_CENTER_Z; z -= 1) {
+    if (grid.isSolid(CX, 172, z)) { centerGemZ = z; break; }
+  }
+  grid.box(CX - 1, 172, centerGemZ, CX, 173, centerGemZ, PALETTE.astralGem, 'emissive_glass');
+  grid.set(CX - 1, 174, centerGemZ - 1, PALETTE.circletSilver, 'voxel_character_metal');
+  grid.set(CX, 174, centerGemZ - 1, PALETTE.circletSilver, 'voxel_character_metal');
 }
 
 function sculptAstralHighElfGrid(open01 = 1.0) {
@@ -461,31 +479,37 @@ function sculptAstralHighElfGrid(open01 = 1.0) {
   // 3. Pelvis & Fitted Under-Tunic Base (y = 88..102)
   grid.sculptTaperedSpine(
     [
-      { x: CX, y: 89, z: CZ, rx: 12.8, rz: 7.4, color: PALETTE.trouserDark },
-      { x: CX, y: 97, z: CZ, rx: 12.2, rz: 7.6, color: PALETTE.attirePrimaryDark },
-      { x: CX, y: 103, z: CZ, rx: 11.4, rz: 7.2, color: PALETTE.attirePrimary },
+      { x: CX, y: 89, z: CZ, rx: 12.8, rz: 10.2, color: PALETTE.trouserDark },
+      { x: CX, y: 97, z: CZ, rx: 12.2, rz: 10.6, color: PALETTE.attirePrimaryDark },
+      { x: CX, y: 103, z: CZ, rx: 11.4, rz: 10.4, color: PALETTE.attirePrimary },
     ],
     { matKey: 'voxel_character_attire_shared', stepsPerSeg: 8 }
   );
 
-  // Silver-trimmed waist belt
-  grid.box(CX - 12, 99, CZ - 8, CX + 12, 102, CZ + 8, PALETTE.belt, 'voxel_character_leather');
-  grid.box(CX - 2, 99, CZ + 8, CX + 2, 102, CZ + 9, PALETTE.buckle, 'voxel_character_metal');
-
-  // 4. Tall Graceful Fitted Torso Under-Tunic (y = 103..145)
+  // Curved elliptic silver-trimmed waist belt (hugs waist contour cleanly)
   grid.sculptTaperedSpine(
     [
-      { x: CX, y: 103, z: CZ, rx: 11.4, rz: 7.2, color: PALETTE.attirePrimary },
-      { x: CX, y: 122, z: CZ, rx: 13.0, rz: 8.0, color: PALETTE.attirePrimary },
-      { x: CX, y: 141, z: CZ, rx: 16.0, rz: 8.2, color: PALETTE.attirePrimary },
-      { x: CX, y: 145, z: CZ, rx: 12.4, rz: 6.8, color: PALETTE.attirePrimaryDark },
+      { x: CX, y: 99, z: CZ, rx: 12.6, rz: 10.9, color: PALETTE.belt },
+      { x: CX, y: 102, z: CZ, rx: 12.2, rz: 10.7, color: PALETTE.belt },
+    ],
+    { matKey: 'voxel_character_leather', stepsPerSeg: 4 }
+  );
+  grid.box(CX - 2, 99, CZ + 11, CX + 2, 102, CZ + 11, PALETTE.buckle, 'voxel_character_metal');
+
+  // 4. Tall Graceful Fitted Torso Under-Tunic (y = 103..145) with natural ~0.26m chest/back curvature
+  grid.sculptTaperedSpine(
+    [
+      { x: CX, y: 103, z: CZ, rx: 11.4, rz: 10.4, color: PALETTE.attirePrimary },
+      { x: CX, y: 122, z: CZ, rx: 13.4, rz: 12.0, color: PALETTE.attirePrimary },
+      { x: CX, y: 141, z: CZ, rx: 16.0, rz: 12.8, color: PALETTE.attirePrimary },
+      { x: CX, y: 145, z: CZ, rx: 12.4, rz: 9.8, color: PALETTE.attirePrimaryDark },
     ],
     { matKey: 'voxel_character_attire_shared', stepsPerSeg: 12 }
   );
   // Subtle silver geometric seam & collar trim
-  grid.box(CX - 1, 103, CZ + 8, CX + 1, 143, CZ + 8, PALETTE.attireSecondary, 'voxel_character_trim_shared');
-  grid.box(CX - 5, 143, CZ - 5, CX + 5, 145, CZ + 6, PALETTE.attireSecondary, 'voxel_character_trim_shared');
-  grid.set(CX, 134, CZ + 9, PALETTE.astralGem, 'emissive_glass');
+  grid.box(CX - 1, 103, CZ + 12, CX + 1, 143, CZ + 12, PALETTE.attireSecondary, 'voxel_character_trim_shared');
+  grid.box(CX - 5, 143, CZ - 6, CX + 5, 145, CZ + 8, PALETTE.attireSecondary, 'voxel_character_trim_shared');
+  grid.set(CX, 134, CZ + 13, PALETTE.astralGem, 'emissive_glass');
 
   // 5. Graceful Fitted Arms & Sculpted Hands
   for (const sgn of [-1, 1]) {

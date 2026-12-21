@@ -824,7 +824,7 @@ function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
 
     clear(-12, 79, 12, 12, 88, 29);
 
-    // Sculpted vaulted upper oral palate dome + alveolar gum rim
+    // Sculpted vaulted upper oral palate dome + recessed interior alveolar gum rim (exterior rim stays scale-clad)
     for (let z = 13; z <= 25; z += 1) {
       const outerHw = z <= 16 ? 5 : z <= 21 ? 4 : 3;
       const innerHw = outerHw - 1;
@@ -836,13 +836,14 @@ function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
           set(x, 89 + vault, z, PALATE_HEX);
           set(x, 89 + vault + 1, z, primaryScale);
         } else {
-          set(x, 89, z, GUM_HEX);
+          set(x, 89, z, z >= 25 ? primaryScale : GUM_HEX);
         }
       }
-      set(-outerHw, 89, z, GUM_HEX);
-      set(outerHw, 89, z, GUM_HEX);
+      // Exterior closed jawline lip rim strictly wears outer scale skin (zero exterior maroon gum bleed)
+      set(-outerHw, 89, z, primaryScale);
+      set(outerHw, 89, z, primaryScale);
     }
-    box(-2, 89, 26, 2, 90, 26, GUM_HEX);
+    box(-2, 89, 26, 2, 90, 26, primaryScale);
 
     // Serrated upper reptilian teeth
     for (const s of [-1, 1]) {
@@ -852,8 +853,11 @@ function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
       box(s * 2, 88, 24, s * 2, 89, 24, TEETH_HEX);
     }
 
-    // Sealed dark pharynx wall at z = 7..12 covering all 5x5 oral rays
-    box(-5, 83, 7, 5, 92, ORAL_META.back, THROAT_HEX);
+    // Sealed dark pharynx wall at z = 7..12 strictly recessed inside outer cheek scales (zero exterior bleed)
+    box(-3, 83, 7, 3, 92, ORAL_META.back, THROAT_HEX);
+    for (const s of [-1, 1]) {
+      box(s * 4, 84, 7, s * 5, 91, ORAL_META.back, scaleDeepTeal);
+    }
 
     // Form: broad_crest (tall flared basilisk crest + jaw frills) vs base
     if (isBroadCrest) {
@@ -927,7 +931,7 @@ function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
 
   // 8. JAW ([0, 87, 9]) - Concealed condyle, elongated U-trough mandible, grooved tongue & fangs
   part('jaw', 'head', [0, 87, 9], [-8, 81, 6], [8, 91, 27], ({ set, box, ellipsoid }) => {
-    box(-4, 85, 7, 4, 89, 9, GUM_HEX);
+    box(-3, 85, 7, 3, 89, 9, scaleDeepTeal);
     ellipsoid(0, 87, 9, 4.0, 2.4, 2.2, scaleDeepTeal);
 
     for (let z = 10; z <= 26; z += 1) {
@@ -937,10 +941,13 @@ function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
 
       for (let x = -hw; x <= hw; x += 1) {
         const ax = Math.abs(x);
-        const onRim = ax >= hw - 1 || z >= 25;
-        if (onRim) {
-          box(x, botY, z, x, 87, z, z >= 24 ? primaryScale : scaleDeepTeal);
-          set(x, 88, z, z >= 26 ? primaryScale : GUM_HEX);
+        const onOuterRim = ax === hw || z >= 25;
+        const onInnerRim = !onOuterRim && ax === hw - 1;
+        if (onOuterRim) {
+          box(x, botY, z, x, 88, z, z >= 24 ? primaryScale : scaleDeepTeal);
+        } else if (onInnerRim) {
+          box(x, botY, z, x, 87, z, scaleDeepTeal);
+          set(x, 88, z, GUM_HEX);
         } else {
           box(x, botY, z, x, botY + 1, z, scaleBellyOchre);
           if (ax === 0) {

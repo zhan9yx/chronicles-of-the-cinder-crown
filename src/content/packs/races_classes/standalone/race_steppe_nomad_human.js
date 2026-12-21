@@ -407,9 +407,24 @@ function sculptRevC3Head(grid, open01 = 1.0) {
       }
     }
   }
-  // Leather hair cord across upper forehead (clears brows cleanly)
-  grid.box(CX - 10, 169, HEAD_CENTER_Z + 7, CX + 10, 169, HEAD_CENTER_Z + 8, PALETTE.attireSecondary, 'voxel_character_leather');
-  grid.set(CX, 169, HEAD_CENTER_Z + 9, PALETTE.beadTurquoise, 'voxel_character_trim_shared');
+  // Skull-hugging curved leather hair cord across upper forehead (zero protruding wings)
+  for (let x = CX - 9; x <= CX + 9; x += 1) {
+    let zSurf = -1;
+    for (let z = HEAD_CENTER_Z + 11; z >= HEAD_CENTER_Z - 2; z -= 1) {
+      if (grid.isSolid(x, 169, z)) { zSurf = z; break; }
+    }
+    if (zSurf >= HEAD_CENTER_Z) {
+      grid.set(x, 169, zSurf, PALETTE.attireSecondary, 'voxel_character_leather');
+      if (Math.abs(x - CX) <= 6) {
+        grid.set(x, 169, zSurf + 1, PALETTE.attireSecondary, 'voxel_character_leather');
+      }
+    }
+  }
+  let beadZ = HEAD_CENTER_Z + 8;
+  for (let z = HEAD_CENTER_Z + 11; z >= HEAD_CENTER_Z; z -= 1) {
+    if (grid.isSolid(CX, 169, z)) { beadZ = z; break; }
+  }
+  grid.set(CX, 169, beadZ, PALETTE.beadTurquoise, 'voxel_character_trim_shared');
   // Rear steppe braid flowing down back of neck
   grid.sculptTaperedSpine(
     [
@@ -455,24 +470,30 @@ function sculptSteppeNomadGrid(open01 = 1.0) {
   // 3. Pelvis & Fitted Deel Under-Tunic Base (y = 82..98)
   grid.sculptTaperedSpine(
     [
-      { x: CX, y: 83, z: CZ, rx: 14.5, rz: 8.5, color: PALETTE.trouserDark },
-      { x: CX, y: 92, z: CZ, rx: 13.8, rz: 8.6, color: PALETTE.attirePrimaryDark },
-      { x: CX, y: 98, z: CZ, rx: 12.8, rz: 8.2, color: PALETTE.attirePrimary },
+      { x: CX, y: 83, z: CZ, rx: 14.5, rz: 10.8, color: PALETTE.trouserDark },
+      { x: CX, y: 92, z: CZ, rx: 13.8, rz: 11.0, color: PALETTE.attirePrimaryDark },
+      { x: CX, y: 98, z: CZ, rx: 12.8, rz: 10.8, color: PALETTE.attirePrimary },
     ],
     { matKey: 'voxel_character_attire_shared', stepsPerSeg: 8 }
   );
 
-  // Woven sash belt
-  grid.box(CX - 14, 94, CZ - 9, CX + 14, 98, CZ + 9, PALETTE.belt, 'voxel_character_leather');
-  grid.box(CX - 3, 94, CZ + 9, CX + 3, 98, CZ + 10, PALETTE.attireSecondary, 'voxel_character_trim_shared');
-
-  // 4. Fitted Torso Under-Tunic with diagonal nomad wrap trim
+  // Curved elliptic woven sash belt (hugs waist contour cleanly)
   grid.sculptTaperedSpine(
     [
-      { x: CX, y: 98, z: CZ, rx: 12.8, rz: 8.2, color: PALETTE.attirePrimary },
-      { x: CX, y: 118, z: CZ, rx: 14.8, rz: 9.2, color: PALETTE.attirePrimary },
-      { x: CX, y: 137, z: CZ, rx: 18.0, rz: 9.4, color: PALETTE.attirePrimary },
-      { x: CX, y: 141, z: CZ, rx: 14.0, rz: 7.4, color: PALETTE.attirePrimaryDark },
+      { x: CX, y: 94, z: CZ, rx: 14.1, rz: 11.3, color: PALETTE.belt },
+      { x: CX, y: 98, z: CZ, rx: 13.4, rz: 11.1, color: PALETTE.belt },
+    ],
+    { matKey: 'voxel_character_leather', stepsPerSeg: 5 }
+  );
+  grid.box(CX - 3, 94, CZ + 11, CX + 3, 98, CZ + 12, PALETTE.attireSecondary, 'voxel_character_trim_shared');
+
+  // 4. Fitted Torso Under-Tunic with diagonal nomad wrap trim (~0.26m chest depth)
+  grid.sculptTaperedSpine(
+    [
+      { x: CX, y: 98, z: CZ, rx: 12.8, rz: 10.8, color: PALETTE.attirePrimary },
+      { x: CX, y: 118, z: CZ, rx: 14.8, rz: 12.2, color: PALETTE.attirePrimary },
+      { x: CX, y: 137, z: CZ, rx: 18.0, rz: 12.8, color: PALETTE.attirePrimary },
+      { x: CX, y: 141, z: CZ, rx: 14.0, rz: 10.0, color: PALETTE.attirePrimaryDark },
     ],
     { matKey: 'voxel_character_attire_shared', stepsPerSeg: 12 }
   );
@@ -480,9 +501,9 @@ function sculptSteppeNomadGrid(open01 = 1.0) {
   for (let i = 0; i <= 14; i += 1) {
     const ty = 122 + i;
     const tx = CX + 4 - Math.round((i / 14) * 8);
-    grid.box(tx - 1, ty, CZ + 9, tx + 1, ty, CZ + 9, PALETTE.attireSecondary, 'voxel_character_trim_shared');
+    grid.box(tx - 1, ty, CZ + 12, tx + 1, ty, CZ + 12, PALETTE.attireSecondary, 'voxel_character_trim_shared');
   }
-  grid.box(CX - 6, 139, CZ - 6, CX + 6, 141, CZ + 7, PALETTE.attireSecondary, 'voxel_character_trim_shared');
+  grid.box(CX - 6, 139, CZ - 6, CX + 6, 141, CZ + 8, PALETTE.attireSecondary, 'voxel_character_trim_shared');
 
   // 5. Fitted Arms & Sculpted Hands
   for (const sgn of [-1, 1]) {

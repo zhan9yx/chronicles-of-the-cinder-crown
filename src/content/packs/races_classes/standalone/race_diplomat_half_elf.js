@@ -492,28 +492,48 @@ function sculptBody(grid) {
   setEllipticTube(grid, H.pelvisTop - 2, H.pelvisTop + 2, CX, CZ, 13.6, 9.0, 13.6, 9.0, () => PALETTE.belt, 5);
   grid.box(CX - 2, H.pelvisTop - 1, CZ + 8, CX + 2, H.pelvisTop + 2, CZ + 9, PALETTE.gold, 6);
 
-  // Fitted ocean-teal diplomatic under-tunic (no welded cape/pauldrons)
+  // Fitted ocean-teal diplomatic under-tunic (~0.26m chest depth, sloped shoulders, rounded deltoid caps)
   setEllipticTube(
-    grid, H.pelvisTop + 3, H.spineTop, CX, CZ, 13.4, 8.8, 14.2, 9.4,
+    grid, H.pelvisTop + 3, H.spineTop, CX, CZ, 13.4, 10.8, 14.4, 11.6,
     (x, y) => (Math.abs(x - CX) <= 1 ? PALETTE.trim : PALETTE.tunic),
     1,
   );
   setEllipticTube(
-    grid, H.spineTop + 1, H.chestTop, CX, CZ, 14.3, 9.4, 17.6, 10.2,
+    grid, H.spineTop + 1, H.chestTop - 5, CX, CZ, 14.5, 11.6, 17.6, 12.8,
+    (x, y) => (Math.abs(x - CX) <= 1 ? PALETTE.trim : PALETTE.tunic),
+    1,
+  );
+  setEllipticTube(
+    grid, H.chestTop - 4, H.chestTop, CX, CZ, 17.2, 12.4, 10.8, 8.2,
     (x, y) => (y >= H.chestTop - 2 ? PALETTE.tunicShade : Math.abs(x - CX) <= 1 ? PALETTE.trim : PALETTE.tunic),
     1,
   );
 
   // Collar trim + neck (skin_living ID 32)
-  setEllipticTube(grid, H.chestTop - 2, H.chestTop + 1, CX, CZ, 6.0, 5.6, 5.4, 5.0, () => PALETTE.trim, 2);
+  setEllipticTube(grid, H.chestTop - 2, H.chestTop + 1, CX, CZ, 6.0, 5.8, 5.4, 5.2, () => PALETTE.trim, 2);
   setEllipticTube(grid, H.chestTop + 1, H.neckTop + 2, CX, CZ, 4.6, 4.5, 4.4, 4.2, () => PALETTE.skinShadow, 32);
 
-  // Arms: fitted sleeves + sculpted hands
+  // Arms: rounded deltoid caps bridging seamlessly into chest + fitted sleeves + sculpted hands
   for (const side of [-1, 1]) {
-    const sx = side > 0 ? CX + 19 : CX - 20;
-    const ux = side > 0 ? CX + 22 : CX - 23;
-    setEllipticTube(grid, 135, 144, sx, CZ, 4.2, 4.5, 3.8, 4.2, () => PALETTE.tunic, 1);
-    setEllipticTube(grid, 110, 135, ux, CZ, 3.7, 3.9, 4.0, 4.2, () => PALETTE.tunic, 1);
+    const sx = side > 0 ? CX + 17 : CX - 18;
+    const ux = side > 0 ? CX + 20 : CX - 21;
+    for (let y = 133; y <= 145; y += 1) {
+      const ny = (y - 139.0) / 6.0;
+      const capScale = Math.sqrt(Math.max(0.14, 1.0 - ny * ny));
+      const bx = sx + side * (1.2 - ny * 2.0);
+      const rx = 5.0 * capScale;
+      const rz = 5.4 * capScale;
+      for (let z = Math.floor(CZ - rz - 1); z <= Math.ceil(CZ + rz + 1); z += 1) {
+        for (let x = Math.floor(bx - rx - 1); x <= Math.ceil(bx + rx + 1); x += 1) {
+          const dx = (x - bx) / Math.max(0.5, rx);
+          const dz = (z - CZ) / Math.max(0.5, rz);
+          if (dx * dx + dz * dz <= 1.0) {
+            grid.set(x, y, z, y >= 143 ? PALETTE.tunicShade : PALETTE.tunic, 1);
+          }
+        }
+      }
+    }
+    setEllipticTube(grid, 110, 136, ux, CZ, 3.7, 4.1, 4.2, 4.5, () => PALETTE.tunic, 1);
     setEllipticTube(
       grid, 88, 109, ux, CZ + 1, 3.2, 3.4, 3.6, 3.8,
       (x, y) => (y <= 91 ? PALETTE.trim : PALETTE.tunicShade),

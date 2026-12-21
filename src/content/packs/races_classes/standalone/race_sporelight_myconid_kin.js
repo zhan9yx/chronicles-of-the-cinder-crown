@@ -554,8 +554,8 @@ function sculptMyconidBody(grid) {
   // Pelvis / upper trousers
   for (let y = THIGH_TOP; y <= PELVIS_TOP; y += 1) {
     const rx = 11.4;
-    const rz = 7.0;
-    for (let z = CZ - 8; z <= CZ + 8; z += 1) {
+    const rz = 9.8;
+    for (let z = CZ - 11; z <= CZ + 11; z += 1) {
       for (let x = CX - 13; x <= CX + 13; x += 1) {
         const dx = (x - CX) / rx;
         const dz = (z - CZ) / rz;
@@ -566,7 +566,7 @@ function sculptMyconidBody(grid) {
     }
   }
 
-  // Fitted swappable moss-olive under-tunic (NO heavy capes, pauldrons, or sheaths)
+  // Fitted swappable moss-olive under-tunic (NO heavy capes, pauldrons, or sheaths; natural ~0.25m chest depth)
   for (let y = PELVIS_TOP - 2; y <= CHEST_TOP; y += 1) {
     const t = (y - (PELVIS_TOP - 2)) / (CHEST_TOP - (PELVIS_TOP - 2));
     const rx = t < 0.35
@@ -575,17 +575,17 @@ function sculptMyconidBody(grid) {
         ? 10.0 + 4.8 * ((t - 0.35) / 0.53)
         : 14.8 - 3.6 * ((t - 0.88) / 0.12);
     const rz = t < 0.35
-      ? 6.9
+      ? 9.8
       : t < 0.88
-        ? 6.9 + 1.6 * ((t - 0.35) / 0.53)
-        : 8.5 - 1.5 * ((t - 0.88) / 0.12);
-    for (let z = CZ - 10; z <= CZ + 10; z += 1) {
+        ? 9.8 + 2.4 * ((t - 0.35) / 0.53)
+        : 12.2 - 2.6 * ((t - 0.88) / 0.12);
+    for (let z = CZ - 14; z <= CZ + 14; z += 1) {
       for (let x = CX - 17; x <= CX + 17; x += 1) {
         const dx = (x - CX) / rx;
         const dz = (z - CZ) / rz;
         if (dx * dx + dz * dz <= 1.0) {
           const isBelt = y >= PELVIS_TOP && y <= PELVIS_TOP + 3;
-          const isCollar = y >= CHEST_TOP - 2 && Math.abs(x - CX) <= 5 && z >= CZ + 4;
+          const isCollar = y >= CHEST_TOP - 2 && Math.abs(x - CX) <= 5 && z >= CZ + 5;
           const isCenterTrim = Math.abs(x - CX) <= 1 && z >= CZ + Math.floor(rz) - 1;
           const isHem = y <= PELVIS_TOP - 1;
           if (isBelt) {

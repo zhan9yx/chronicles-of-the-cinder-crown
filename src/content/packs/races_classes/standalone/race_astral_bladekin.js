@@ -417,27 +417,27 @@ function sculptGrid(options = {}) {
   for (let y = THIGH_TOP_Y - 1; y <= PELVIS_TOP_Y; y += 1) {
     const t = (y - THIGH_TOP_Y) / Math.max(1, PELVIS_TOP_Y - THIGH_TOP_Y);
     const rx = 13.2 + (1 - t) * 1.1;
-    const rz = 8.4 + (1 - t) * 0.7;
+    const rz = 10.6 + (1 - t) * 0.7;
     const isBelt = y >= PELVIS_TOP_Y - 2;
     fillEllipseSlice(grid, CX, y, CZ, rx, rz, isBelt ? PALETTE.belt : PALETTE.trouserDark, isBelt ? 'leather_fitted' : 'cloth_primary');
   }
-  grid.box(CX - 2, PELVIS_TOP_Y - 2, CZ + 8, CX + 2, PELVIS_TOP_Y, CZ + 9, PALETTE.astralCyan, 'astral_mark');
+  grid.box(CX - 2, PELVIS_TOP_Y - 2, CZ + 10, CX + 2, PELVIS_TOP_Y, CZ + 11, PALETTE.astralCyan, 'astral_mark');
 
-  // 4. Sleek athletic fitted under-tunic
+  // 4. Sleek athletic fitted under-tunic (~0.26m chest depth)
   for (let y = PELVIS_TOP_Y + 1; y <= SPINE_TOP_Y; y += 1) {
     const t = (y - PELVIS_TOP_Y) / (SPINE_TOP_Y - PELVIS_TOP_Y);
     const rx = 12.8 + t * 2.2;
-    const rz = 8.0 + t * 1.4;
+    const rz = 10.4 + t * 1.6;
     fillEllipseSlice(grid, CX, y, CZ, rx, rz, PALETTE.attirePrimary, 'cloth_primary');
   }
   for (let y = SPINE_TOP_Y + 1; y <= CHEST_TOP_Y; y += 1) {
     const t = (y - SPINE_TOP_Y) / (CHEST_TOP_Y - SPINE_TOP_Y);
     const rx = 15.0 + Math.sin(t * Math.PI * 0.72) * 3.6;
-    const rz = 9.4 + Math.sin(t * Math.PI * 0.75) * 1.4;
+    const rz = 12.0 + Math.sin(t * Math.PI * 0.75) * 1.4;
     const isTrim = y === CHEST_TOP_Y || y === SPINE_TOP_Y + 1;
     fillEllipseSlice(grid, CX, y, CZ, rx, rz, isTrim ? PALETTE.astralCyan : PALETTE.attirePrimary, isTrim ? 'astral_mark' : 'cloth_primary');
   }
-  grid.box(CX - 1, PELVIS_TOP_Y + 2, CZ + 9, CX + 1, CHEST_TOP_Y - 1, CZ + 11, PALETTE.astralCyan, 'astral_mark');
+  grid.box(CX - 1, PELVIS_TOP_Y + 2, CZ + 12, CX + 1, CHEST_TOP_Y - 1, CZ + 13, PALETTE.astralCyan, 'astral_mark');
 
   // 5. Sleek arms with astral forearm markings & sculpted hands
   for (const side of [-1, 1]) {

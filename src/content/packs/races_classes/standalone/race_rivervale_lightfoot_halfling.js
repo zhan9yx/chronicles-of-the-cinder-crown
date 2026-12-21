@@ -449,9 +449,9 @@ function sculptHalflingBody(grid) {
 
   for (let y = PELVIS_TOP - 1; y <= CHEST_TOP; y += 1) {
     const t = (y - (PELVIS_TOP - 1)) / (CHEST_TOP - (PELVIS_TOP - 1));
-    const rx = 9.6 + 1.8 * t;
-    const rz = 6.2 + 0.9 * t;
-    for (let z = CZ - 9; z <= CZ + 9; z += 1) {
+    const rx = t < 0.85 ? 9.6 + 1.8 * (t / 0.85) : 11.4 - 2.6 * ((t - 0.85) / 0.15);
+    const rz = t < 0.85 ? 8.2 + 1.2 * (t / 0.85) : 9.4 - 2.0 * ((t - 0.85) / 0.15);
+    for (let z = CZ - 11; z <= CZ + 11; z += 1) {
       for (let x = CX - 13; x <= CX + 13; x += 1) {
         const dx = (x - CX) / rx;
         const dz = (z - CZ) / rz;

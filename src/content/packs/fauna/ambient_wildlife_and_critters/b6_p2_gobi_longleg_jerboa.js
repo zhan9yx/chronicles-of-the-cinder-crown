@@ -52,8 +52,10 @@ const TUFT_BLACK = paint('fur', 0x1c1a1c);
 const EAR_PINK = paint('fur', 0xe8b2a8);
 const LEG_SAND = paint('ashlar', 0xd8a888);
 const NOSE_PINK = 0xe29292;
-const EYE_BLACK = 0x101014;
-const EYE_GLINT = 0xe6ecf4;
+const EYE_BLACK = 0x141216;
+const EYE_IRIS_GOLD = 0xf5b82e;
+const EYE_IRIS_AMBER = 0xd9961e;
+const EYE_GLINT = 0xfff5d6;
 const INCISOR_WHITE = 0xf8f5eb;
 const CLAW_DARK = paint('ashlar', 0x56463c);
 
@@ -95,8 +97,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.005,
     pupilShape: 'VerticalSlit',
-    irisHex: 0x151418,
-    eyelidHex: 0xd8ba8c,
+    irisHex: '#f5b82e',
+    eyelidHex: '#d8ba8c',
     nocturnal: true,
     nearLodMode: 'option_2',
     farLodMode: 'option_1',
@@ -115,8 +117,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.005,
     pupilShape: 'VerticalSlit',
-    irisHex: 0x151418,
-    eyelidHex: 0xd8ba8c,
+    irisHex: '#f5b82e',
+    eyelidHex: '#d8ba8c',
     nocturnal: true,
     nearLodMode: 'option_2',
     farLodMode: 'option_1',
@@ -414,7 +416,7 @@ export function build(ctx = {}) {
     mouth.dentition({ point }, true);
     headToTorsoPlug.draw(loft, FUR_SAND);
 
-    // Large glossy dark nocturnal eyes with white specular glint (recessed cornea behind orbital eyelid rim)
+    // Luminous nocturnal amber-gold iris ring framing bounded dark vertical slit pupil + crisp catchlight
     for (const sx of [-1, 1]) {
       for (let y = 31; y <= 36; y++) {
         for (let z = 12; z <= 17; z++) {
@@ -422,7 +424,14 @@ export function build(ctx = {}) {
           clearMat(sx * 7, y, z);
           clearMat(sx * 6, y, z);
           if (isCore) {
-            const col = (y === 34 && z === 15) ? EYE_GLINT : EYE_BLACK;
+            let col;
+            if (y === 34 && z === 15) {
+              col = EYE_GLINT; // crisp cream-white catchlight
+            } else if (z === 14) {
+              col = EYE_BLACK; // bounded dark vertical slit pupil (3/9 = 33% fill ratio)
+            } else {
+              col = y === 32 ? EYE_IRIS_AMBER : EYE_IRIS_GOLD; // luminous amber-gold iris ring
+            }
             setMat(sx * 6, y, z, col, 'eye_cornea');
             setMat(sx * 5, y, z, 0x161414, 1);
           } else if (y >= 35 || y === 31 || z === 12 || z === 17) {
