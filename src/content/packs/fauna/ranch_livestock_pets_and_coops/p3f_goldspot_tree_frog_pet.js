@@ -332,7 +332,7 @@ export function buildVisual(ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 17, tip: 25 },
     lodStep: 2,
   });
 
@@ -376,12 +376,31 @@ export function buildVisual(ctx = {}) {
       if (z >= 17) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+        if (Math.abs(x) <= 3 && z <= 24 && (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum)) return oral;
       }
       if (z === 27 && Math.abs(x) === 2 && y === 20) return PAL.leafShadow;
       if (v > 0.35) return [shadeFrogSkin(x, y, z, v), 'iridescent_scale'];
       return shadeFrogSkin(x, y, z, v);
     });
+    // Internal throat bulkhead (z=16..17) & vaulted palate roof strictly inside frog skull (z=19..22, zero exterior bleed)
+    for (let z = 16; z <= 17; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        for (let y = 15; y <= 19; y += 1) {
+          point(x, y, z, z === 17 ? mouth.meta.throat : PAL.leafShadow);
+        }
+      }
+    }
+    for (let z = 19; z <= 22; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        const roofY = 18 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 14; y < roofY; y += 1) clear(x, y, z);
+        point(x, roofY, z, PAL.palate);
+      }
+    }
+    for (let z = 23; z <= 25; z += 1) {
+      clear(0, 17, z);
+    }
 
     // Prominent supraorbital eye domes with Option B Living Eyes at exact original coords
     for (const s of [-1, 1]) {
@@ -427,9 +446,14 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  // 5. JAW: Articulated wide lower frog jaw + plump creamy vocal throat sac
-  part('jaw', 'head', [0, 17, 17], [-9, 10, 14], [9, 19, 29], ({ point, rod, loft }) => {
-    loft(FROG_PROFILE, 17, 28, mouth.lower);
+  // 5. JAW: Articulated wide lower frog jaw + plump creamy vocal throat sac + internal tongue trough
+  partMat('jaw', 'head', [0, 17, 17], [-9, 10, 14], [9, 19, 29], ({ point, clear, loft }) => {
+    loft(FROG_PROFILE, 17, 28, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if ((Math.abs(x) >= 3 || z >= 23) && (c === PAL.tongue || c === PAL.gum || c === PAL.palate)) return PAL.throatSac;
+      return c;
+    });
     // Inflated creamy vocal throat sac bulging beneath the chin
     fillBox(point, -6, 11, 15, 6, 15, 24, (x, y, z) => {
       const dx = x / 6.0;
@@ -438,6 +462,16 @@ export function buildVisual(ctx = {}) {
       if (dx * dx + dy * dy + dz * dz > 1.0) return null;
       return y <= 12 ? PAL.bellyCream : PAL.throatSac;
     });
+    // Contoured internal tongue trough strictly inside jaw behind chin (z=19..22, x=-2..2, zero exterior bleed)
+    for (let z = 19; z <= 22; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        const floorY = 17 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = floorY + 1; y <= 19; y += 1) clear(x, y, z);
+        point(x, floorY, z, PAL.tongue);
+        for (let y = 12; y < floorY; y += 1) point(x, y, z, PAL.throatSac);
+      }
+    }
   });
 
   // 6. TAIL_0: Compact tailless urostyle coccyx bump tucked cleanly into rear pelvis

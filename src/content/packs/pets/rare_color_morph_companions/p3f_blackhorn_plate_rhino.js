@@ -327,7 +327,6 @@ function buildJointLimits() {
     ear_R: jointLimits('ear_R', false, { rx: [-0.3, 0.3], ry: [-0.28, 0.28], rz: [-0.32, 0.32] }),
     tail_0: jointLimits('tail_0', false, { rx: [-0.32, 0.32], ry: [-0.36, 0.36], rz: [-0.22, 0.22], bend: 0.34 }),
     tail_1: jointLimits('tail_1', false, { rx: [-0.36, 0.36], ry: [-0.42, 0.42], rz: [-0.24, 0.24], bend: 0.38 }),
-    tail_2: jointLimits('tail_2', false, { rx: [-0.4, 0.4], ry: [-0.48, 0.48], rz: [-0.26, 0.26], bend: 0.42 }),
     leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.48, 0.56], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.44 }),
     leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.72], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.48 }),
     hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.12, 0.12], bend: 0.36 }),
@@ -365,7 +364,6 @@ function buildRhinoRig(id = ASSET_ID, ctx = {}) {
   const headPlug = loftSocketPlug(HEAD_PROFILE, 38, -1, 0.36, 3);
   const tail0Plug = loftSocketPlug(TAIL_PROFILE, -34, 1, 0.36, 2);
   const tail1Plug = loftSocketPlug(TAIL_PROFILE, -41, 1, 0.4, 2);
-  const tail2Plug = loftSocketPlug(TAIL_PROFILE, -47, 1, 0.44, 2);
 
   const model = rig(id, VOXEL_SIZE, 'quadruped', rigCtx, {
     oral: mouth.meta,
@@ -470,7 +468,14 @@ function buildRhinoRig(id = ASSET_ID, ctx = {}) {
     // Transverse cheek/jowl housing rod behind jaw hinge BEFORE loft (OralSculpt zero-leak rule)
     draw.rod([[-6.6, 38.5, 44.0, 4.4], [6.6, 38.5, 44.0, 4.4]], () => PAL.hidePlate);
     headPlug.draw(draw.loft, () => PAL.hideDeep);
-    draw.loft(HEAD_PROFILE, 38, 68, mouth.upper);
+    draw.loft(HEAD_PROFILE, 38, 68, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c === null) return null;
+      if ((Math.abs(u) >= 0.62 || z >= 63) && (c === PAL.gum || c === PAL.palate || c === PAL.tongue)) {
+        return shadeRhinoHead(x, y, z, v, u);
+      }
+      return c;
+    });
 
     // Massive curved obsidian main nasal horn (主鼻角, z = 58..67, seated cleanly on upper nasal ridge)
     draw.rod(
@@ -542,7 +547,14 @@ function buildRhinoRig(id = ASSET_ID, ctx = {}) {
 
   // 6. JAW (heavy lower rhino mandible with broad molars & tongue via oralSculpt)
   part('jaw', 'head', hinge, [-8, 22, hinge[2] - 3], [8, 42, 68], (draw) => {
-    draw.loft(HEAD_PROFILE, 45, 67, mouth.lower);
+    draw.loft(HEAD_PROFILE, 45, 67, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c === null) return null;
+      if ((Math.abs(u) >= 0.62 || z >= 63) && (c === PAL.gum || c === PAL.palate || c === PAL.tongue)) {
+        return shadeRhinoHead(x, y, z, v, u);
+      }
+      return c;
+    });
     // Broad herbivore cheek molars inside lower jaw rim
     for (const s of [-1, 1]) {
       for (const zm of [54, 57, 60]) {
@@ -573,14 +585,9 @@ function buildRhinoRig(id = ASSET_ID, ctx = {}) {
     draw.loft(TAIL_PROFILE, -41, -34, shadeRhinoHide);
   });
 
-  part('tail_1', 'tail_0', [0, 35, -41], [-4, 26, -49], [4, 39, tail1Plug.to + 2], (draw) => {
+  part('tail_1', 'tail_0', [0, 35, -41], [-4, 20, -56], [4, 39, tail1Plug.to + 2], (draw) => {
     tail1Plug.draw(draw.loft, () => PAL.hideDeep);
-    draw.loft(TAIL_PROFILE, -47, -41, shadeRhinoHide);
-  });
-
-  part('tail_2', 'tail_1', [0, 30, -47], [-4, 20, -56], [4, 34, tail2Plug.to + 2], (draw) => {
-    tail2Plug.draw(draw.loft, () => PAL.hideDeep);
-    draw.loft(TAIL_PROFILE, -52, -47, shadeRhinoHide);
+    draw.loft(TAIL_PROFILE, -52, -41, shadeRhinoHide);
     // Coarse dark-bristle rhino tail tuft
     draw.rod(
       [

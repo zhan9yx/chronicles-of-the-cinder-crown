@@ -462,13 +462,33 @@ export function buildVisual(ctx = {}) {
       // Prominent ivory upper saber fangs
       rod([[side * 2.5, 42, 46, 0.9], [side * 2.5, 39, 46.5, 0.6]], pal.clawIvory);
     }
+    // Interior sealed throat back-wall strictly inside skull contour (y = 40..44, z = 36..37)
+    for (let tx = -2; tx <= 2; tx++) {
+      for (let ty = 40; ty <= 44; ty++) {
+        point(tx, ty, 36, mouth.meta.throat);
+        point(tx, ty, 37, mouth.meta.throat);
+      }
+    }
+    // Interior vaulted palate ceiling strictly inside closed muzzle (z = 43..45)
+    for (let pz = 43; pz <= 45; pz++) {
+      clear(0, 42, pz);
+      clear(0, 43, pz);
+      clear(0, 44, pz);
+      point(0, 45, pz, pal.oralPalateHex);
+      clear(-1, 42, pz);
+      clear(1, 42, pz);
+      clear(-1, 43, pz);
+      clear(1, 43, pz);
+      point(-1, 44, pz, pal.oralPalateHex);
+      point(1, 44, pz, pal.oralPalateHex);
+    }
     // Dark feline nose tip
     box(point, -1, 43, 48, 1, 44, 49, pal.pawPad);
   });
 
   // 5. Jaw (OralSculpt lower jaw + lower feline fangs & solid chin for LOD1 robustness)
-  part('jaw', 'head', jawHinge, [-7, 36, 35], [7, 46, 49], ops => {
-    const { point, rod, loft } = ops;
+  sculptMatBone(r, 'jaw', 'head', jawHinge, [-7, 36, 35], [7, 46, 49], ops => {
+    const { point, clear, rod, loft } = ops;
     const isOralHex = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
     loft(profile, jawHinge[2], 48, (x, y, z, v, u, depth) => {
       if (y < 43.2 - (z - 36) * 0.14 && (Math.abs(u) >= 0.68 || z >= 47)) return pantherSkin(x, y, z, v, u);
@@ -480,6 +500,24 @@ export function buildVisual(ctx = {}) {
     mouth.dentition(ops, false);
     // Solid lower mandible chin & paired ivory lower canine fangs (guarantees non-empty LOD1)
     box(point, -3, 38, 38, 3, 40, 46, pal.peltObsidian);
+    // Concave interior tongue trough strictly inside solid obsidian chin & lip walls
+    for (let tz = 40; tz <= 44; tz++) {
+      for (let tx = -1; tx <= 1; tx++) {
+        clear(tx, 41, tz);
+        clear(tx, 42, tz);
+        clear(tx, 43, tz);
+        clear(tx, 44, tz);
+      }
+      point(-3, 41, tz, pal.peltObsidian(-3, 41, tz));
+      point(3, 41, tz, pal.peltObsidian(3, 41, tz));
+      point(-3, 42, tz, pal.peltObsidian(-3, 42, tz));
+      point(3, 42, tz, pal.peltObsidian(3, 42, tz));
+      point(0, 40, tz, pal.oralTongueHex);
+      point(-1, 41, tz, pal.oralTongueHex);
+      point(1, 41, tz, pal.oralTongueHex);
+      point(-2, 43, tz, pal.oralTongueHex);
+      point(2, 43, tz, pal.oralTongueHex);
+    }
     for (const side of [-1, 1]) {
       rod([[side * 2.2, 40, 45, 0.8], [side * 2.2, 42.5, 45.5, 0.5]], pal.clawIvory);
     }

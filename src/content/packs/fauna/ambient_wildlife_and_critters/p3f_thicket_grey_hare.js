@@ -267,9 +267,9 @@ export function buildVisual(ctx = {}) {
   const normalizedCtx = { ...ctx, lodLevel };
 
   const mouth = oralSculpt(HARE_PROFILE, {
-    hinge: [0, 21, 21],
+    hinge: [0, 21, 18],
     lip: () => 22.0,
-    tip: 28,
+    tip: 29,
     baleen: false,
     skin: (x, y, z) => (z >= 25 ? PAL.cream : shadeAgoutiCoat(x, y, z, 0)),
     gum: PAL.gum,
@@ -314,6 +314,15 @@ export function buildVisual(ctx = {}) {
   part('head', 'neck_0', [0, 25, 17], [-9, 19, 13], [9, 32, 31], ({ point, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeAgoutiCoat(x, y, z, 0));
     loft(HARE_PROFILE, 17, 29, (x, y, z, v, u, depth) => {
+      if (z >= 24 && z <= 27 && Math.abs(x) <= 2) {
+        if (Math.abs(x) <= 1 && z >= 25 && z <= 26) {
+          if (y < 25) return null;
+          if (y === 25) return PAL.palate;
+        } else if (Math.abs(x) === 2 && z >= 25 && z <= 26) {
+          if (y < 22) return null;
+          if (y === 22) return PAL.cream;
+        }
+      }
       if (z >= 21) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
@@ -324,6 +333,22 @@ export function buildVisual(ctx = {}) {
       if (z >= 26 && v < 0.15) return PAL.cream;
       return shadeAgoutiCoat(x, y, z, v);
     });
+    // Internal throat bulkhead strictly inside the skull behind the oral cavity
+    for (let z = 22; z <= 23; z++) {
+      for (let y = 19; y <= 23; y++) {
+        for (let x = -2; x <= 2; x++) {
+          point(x, y, z, mouth.meta.throat);
+        }
+      }
+    }
+    // Outer cheek & lower throat fur wrap around the internal bulkhead so zero dark throat bleeds outside
+    for (let z = 21; z <= 24; z++) {
+      for (let x = -3; x <= 3; x++) {
+        if (Math.abs(x) === 3) {
+          for (let y = 19; y <= 23; y++) point(x, y, z, PAL.cream);
+        }
+      }
+    }
 
     // Prominent twin white lagomorph upper incisors at front cleft lip
     point(-1, 21, 28, PAL.incisorWhite);
@@ -331,27 +356,66 @@ export function buildVisual(ctx = {}) {
     point(-1, 20, 28, PAL.incisorWhite);
     point(1, 20, 28, PAL.incisorWhite);
 
-    // Large side-set glossy dark hare eyes with cream eye-rings & delicate whiskers
+    // Option B recessed side-set glossy dark hare eyes strictly inside skull contour (zero protruding goggles)
     for (const s of [-1, 1]) {
-      eyeBox(s * 4 - 1, 27, 21, s * 4 + 1, 28, 24, PAL.cream, 'eyelid_skin');
-      eyeBox(s * 4 - 1, 23, 21, s * 4 + 1, 24, 24, PAL.cream, 'eyelid_skin');
-      eyeBox(s * 4 - 1, 25, 22, s * 4 + 1, 26, 23, (x, y, z) => (
-        y === 26 && z === 23 && x === s * 4 + s ? PAL.eyeGlint : PAL.eyeDark
-      ), 'eye_cornea');
-      point(s * 6, 23, 25, PAL.cream);
-      point(s * 7, 23, 26, PAL.cream);
-      point(s * 6, 22, 26, PAL.cream);
+      for (let z = 21; z <= 24; z++) {
+        const [cy, rx, ry] = HARE_PROFILE(z);
+        for (let y = 24; y <= 27; y++) {
+          for (let ax = 3; ax <= 5; ax++) {
+            const x = s * ax;
+            const ell = (x / rx) ** 2 + ((y - cy) / ry) ** 2;
+            if (ell > 1.0) continue;
+            const isCore = ax >= 4 && ax <= 5 && y >= 25 && y <= 26 && z >= 22 && z <= 23;
+            if (isCore) {
+              eyeBox(x, y, z, x, y, z, (y === 26 && z === 23 && ax === 4) ? PAL.eyeGlint : PAL.eyeDark, 'eye_cornea');
+            } else {
+              eyeBox(x, y, z, x, y, z, shadeAgoutiCoat(x, y, z, 0.2), 'eyelid_skin');
+            }
+          }
+        }
+      }
+      point(s * 5, 23, 25, PAL.cream);
+      point(s * 6, 23, 26, PAL.cream);
     }
   });
 
   // 5. JAW: Articulated lower lagomorph jaw with lower incisors via oralSculpt (outer lip clean cream)
-  part('jaw', 'head', [0, 21, 21], [-5, 18, 20], [5, 23, 29], ({ point, loft }) => {
-    loft(HARE_PROFILE, 21, 28, (x, y, z, v, u, depth) => {
+  part('jaw', 'head', [0, 21, 18], [-5, 17, 17], [5, 23, 29], ({ point, loft }) => {
+    loft(HARE_PROFILE, 18, 28, (x, y, z, v, u, depth) => {
+      if (y < 22 && (Math.abs(u) >= 0.65 || z >= 28)) return PAL.cream;
+      if (z >= 25 && z <= 26 && Math.abs(x) <= 2 && y < 22) {
+        if (Math.abs(x) <= 1) {
+          if (y > 19) return null;
+          if (y === 19) return PAL.tongue;
+          return PAL.cream;
+        }
+        return PAL.cream;
+      }
       const oral = mouth.lower(x, y, z, v, u, depth);
       if (oral === null) return null;
-      if (isOralInner(oral) && (Math.abs(u) > 0.45 || z >= 27 || z <= 25)) return PAL.cream;
+      if (isOralInner(oral)) return PAL.cream;
       return oral;
     });
+    for (let z = 25; z <= 26; z++) {
+      for (let x = -1; x <= 1; x++) {
+        point(x, 19, z, PAL.tongue);
+        point(x, 18, z, PAL.cream);
+      }
+      for (const s of [-2, 2]) {
+        point(s, 21, z, PAL.cream);
+        point(s, 20, z, PAL.cream);
+        point(s, 19, z, PAL.cream);
+      }
+    }
+    // Solid cream chin shell below throat bulkhead & front lower lip so zero oral bleed escapes
+    for (let z = 21; z <= 24; z++) {
+      for (let x = -2; x <= 2; x++) {
+        point(x, 18, z, PAL.cream);
+      }
+    }
+    for (let x = -1; x <= 1; x++) {
+      point(x, 19, 27, PAL.cream);
+    }
     point(-1, 20, 27, PAL.incisorWhite);
     point(1, 20, 27, PAL.incisorWhite);
   });
@@ -498,30 +562,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.0425, -0.017, 0.034]),
-      max: Object.freeze([-0.017, 0.034, 0.068]),
+      min: Object.freeze([-0.0425, 0, 0.0425]),
+      max: Object.freeze([-0.0339, 0.017, 0.0596]),
     }),
-    center: Object.freeze([-0.02975, 0.0085, 0.051]),
+    center: Object.freeze([-0.0382, 0.0085, 0.051]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.0085,
     pupilShape: 'Round',
-    irisHex: 0x3a2818,
-    eyelidHex: 0xd4c8b4,
+    irisHex: '#3a2818',
+    eyelidHex: '#7d776a',
     nocturnal: false,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.0255, -0.017, 0.034]),
-      max: Object.freeze([0.051, 0.034, 0.068]),
+      min: Object.freeze([0.0425, 0, 0.0425]),
+      max: Object.freeze([0.0511, 0.017, 0.0596]),
     }),
-    center: Object.freeze([0.03825, 0.0085, 0.051]),
+    center: Object.freeze([0.0468, 0.0085, 0.051]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.0085,
     pupilShape: 'Round',
-    irisHex: 0x3a2818,
-    eyelidHex: 0xd4c8b4,
+    irisHex: '#3a2818',
+    eyelidHex: '#7d776a',
     nocturnal: false,
   }),
 ]);

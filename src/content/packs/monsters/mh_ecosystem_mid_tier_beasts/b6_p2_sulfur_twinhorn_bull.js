@@ -72,8 +72,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.028,
     pupilShape: 'HorizontalRect',
-    irisHex: 0xe69c24,
-    eyelidHex: 0x5c4f38,
+    irisHex: '#e69c24',
+    eyelidHex: '#5c4f38',
     nocturnal: false,
   }),
   Object.freeze({
@@ -87,8 +87,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.028,
     pupilShape: 'HorizontalRect',
-    irisHex: 0xe69c24,
-    eyelidHex: 0x5c4f38,
+    irisHex: '#e69c24',
+    eyelidHex: '#5c4f38',
     nocturnal: false,
   }),
 ]);
@@ -316,7 +316,7 @@ export function buildVisual(ctx = {}) {
   const plugHead = loftSocketPlug(bullProfile, 25, -1, 0.36, 3);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 30, tip: 36 },
     limits: BULL_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -326,6 +326,29 @@ export function buildVisual(ctx = {}) {
 
     const _origBone = model.bone.bind(model);
   model.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (boneName === 'jaw' && typeof drawFn === 'function') {
+      return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+        drawFn(g);
+        const lx0 = pivot[0] - origin[0], ly0 = pivot[1] - origin[1], lz0 = pivot[2] - origin[2];
+        const clearSem = (wx, wy, wz) => {
+          const gx = Math.round(wx - lx0), gy = Math.round(wy - ly0), gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) g.clear(gx, gy, gz);
+        };
+        const stampSem = (wx, wy, wz, col, mat) => {
+          const gx = Math.round(wx - lx0), gy = Math.round(wy - ly0), gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) g.set(gx, gy, gz, col, mat);
+        };
+        for (let z = 31; z <= 34; z += 1) {
+          for (let x = -2; x <= 2; x += 1) {
+            const ax = Math.abs(x);
+            const yTop = 21 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+            for (let y = yTop + 1; y <= 23; y += 1) clearSem(x, y, z);
+            stampSem(x, yTop, z, ax <= 1 && yTop >= 19 ? PAL.tonguePink : PAL.scorchedDark);
+          }
+        }
+        for (let x = -2; x <= 2; x += 1) stampSem(x, 20, 35, PAL.scorchedDark);
+      });
+    }
     if (boneName !== 'head' || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
@@ -351,7 +374,21 @@ export function buildVisual(ctx = {}) {
             g.set(gx, gy, gz, col, mat);
           }
         };
-        // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
+        for (let z = 27; z <= 30; z += 1) {
+          for (let x = -2; x <= 2; x += 1) {
+            for (let y = 20; y <= 24; y += 1) stampSem(x, y, z, mouth.meta.throat);
+          }
+        }
+        for (let z = 31; z <= 34; z += 1) {
+          for (let x = -2; x <= 2; x += 1) {
+            const ax = Math.abs(x);
+            const yRoof = 22 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+            for (let y = 21; y < yRoof; y += 1) clearSem(x, y, z);
+            stampSem(x, yRoof, z, ax <= 1 ? PAL.palateDark : PAL.scorchedDark);
+          }
+        }
+        for (let z = 31; z <= 36; z += 1) clearSem(0, 21, z);
+                // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
         // place layered eye_cornea + 1-voxel brow overhang & hard-edge eyelid_skin shutter (LOD0 & LOD1)
         for (const s of [-1, 1]) {
           const ex = s * 6;

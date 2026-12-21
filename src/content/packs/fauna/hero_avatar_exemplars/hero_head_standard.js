@@ -51,8 +51,8 @@ export const eyeSockets = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.018,
     pupilShape: 'Round',
-    irisHex: 0x3e6f9e,
-    eyelidHex: 0xc9926f,
+    irisHex: '#3e6f9e',
+    eyelidHex: '#c9926f',
     nocturnal: false,
   }),
   Object.freeze({
@@ -66,8 +66,8 @@ export const eyeSockets = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.018,
     pupilShape: 'Round',
-    irisHex: 0x3e6f9e,
-    eyelidHex: 0xc9926f,
+    irisHex: '#3e6f9e',
+    eyelidHex: '#c9926f',
     nocturnal: false,
   }),
 ]);
@@ -365,25 +365,25 @@ export function buildHeroHeadStandardRig(id = ASSET_ID, ctx = {}) {
       set(s * 10, 12, -1, heroSkinWarm, 'skin_living');
     }
 
-    // Layered short hero hair silhouette (crown, back nape, sideburns, textured forehead bangs)
-    ellipsoid(0, 20.5, -2.0, 10.2, 6.8, 10.0, heroHairBase);
-    ellipsoid(0, 22.0, -1.0, 9.4, 5.2, 9.0, heroHairHighlight);
+    // Layered short hero hair silhouette (merged into skin_living draw on head to avoid extra opaque_voxel draw)
+    ellipsoid(0, 20.5, -2.0, 10.2, 6.8, 10.0, heroHairBase, 'skin_living');
+    ellipsoid(0, 22.0, -1.0, 9.4, 5.2, 9.0, heroHairHighlight, 'skin_living');
     // Back nape layers
-    ellipsoid(0, 14.5, -6.5, 8.6, 6.0, 5.2, heroHairShadow);
-    box(-7, 10, -10, 7, 16, -7, heroHairBase);
-    box(-6, 9, -9, 6, 11, -7, heroHairShadow);
+    ellipsoid(0, 14.5, -6.5, 8.6, 6.0, 5.2, heroHairShadow, 'skin_living');
+    box(-7, 10, -10, 7, 16, -7, heroHairBase, 'skin_living');
+    box(-6, 9, -9, 6, 11, -7, heroHairShadow, 'skin_living');
     // Swept side locks & temple sideburns
     for (const s of [-1, 1]) {
-      box(s * 8, 15, -5, s * 10, 21, 5, heroHairBase);
-      box(s * 8, 14, 2, s * 9, 18, 4, heroHairShadow);
+      box(s * 8, 15, -5, s * 10, 21, 5, heroHairBase, 'skin_living');
+      box(s * 8, 14, 2, s * 9, 18, 4, heroHairShadow, 'skin_living');
     }
     // Layered textured bangs across forehead (stays above y = 20 so brows stay unobstructed)
-    box(-8, 21, 4, 8, 24, 9, heroHairBase);
-    box(-6, 20, 7, -2, 22, 10, heroHairHighlight);
-    box(-1, 20, 8, 3, 23, 10, heroHairBase);
-    box(4, 20, 7, 7, 22, 9, heroHairShadow);
+    box(-8, 21, 4, 8, 24, 9, heroHairBase, 'skin_living');
+    box(-6, 20, 7, -2, 22, 10, heroHairHighlight, 'skin_living');
+    box(-1, 20, 8, 3, 23, 10, heroHairBase, 'skin_living');
+    box(4, 20, 7, 7, 22, 9, heroHairShadow, 'skin_living');
     // Crown volume tuft
-    box(-3, 25, -4, 4, 26, 4, heroHairHighlight);
+    box(-3, 25, -4, 4, 26, 4, heroHairHighlight, 'skin_living');
   });
 
   // 3. Independent articulated upper eyelids (eyelid_L, eyelid_R)

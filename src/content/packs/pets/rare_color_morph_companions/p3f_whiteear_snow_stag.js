@@ -315,7 +315,6 @@ function buildJointLimits() {
     ear_R: jointLimits('ear_R', false, { rx: [-0.3, 0.3], ry: [-0.3, 0.3], rz: [-0.34, 0.34] }),
     tail_0: jointLimits('tail_0', false, { rx: [-0.34, 0.34], ry: [-0.38, 0.38], rz: [-0.22, 0.22], bend: 0.36 }),
     tail_1: jointLimits('tail_1', false, { rx: [-0.38, 0.38], ry: [-0.44, 0.44], rz: [-0.24, 0.24], bend: 0.4 }),
-    tail_2: jointLimits('tail_2', false, { rx: [-0.42, 0.42], ry: [-0.48, 0.48], rz: [-0.26, 0.26], bend: 0.44 }),
     leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.56, 0.64], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.46 }),
     leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.78], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.5 }),
     hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.44, 0.44], ry: [-0.1, 0.1], rz: [-0.12, 0.12], bend: 0.38 }),
@@ -353,7 +352,6 @@ function buildStagRig(id = ASSET_ID, ctx = {}) {
   const headPlug = loftSocketPlug(HEAD_PROFILE, 42, -1, 0.4, 3);
   const tail0Plug = loftSocketPlug(TAIL_PROFILE, -30, 1, 0.36, 2);
   const tail1Plug = loftSocketPlug(TAIL_PROFILE, -34, 1, 0.4, 2);
-  const tail2Plug = loftSocketPlug(TAIL_PROFILE, -38, 1, 0.44, 2);
 
   const model = rig(id, VOXEL_SIZE, 'quadruped', rigCtx, {
     oral: mouth.meta,
@@ -467,7 +465,13 @@ function buildStagRig(id = ASSET_ID, ctx = {}) {
     // Transverse cheek/jowl housing rod BEFORE headPlug & draw.loft(..., mouth.upper)
     draw.rod([[-6.6, 64.5, 44.0, 4.4], [6.6, 64.5, 44.0, 4.4]], () => PAL.coatSilver);
     headPlug.draw(draw.loft, () => PAL.coatSilver);
-    draw.loft(HEAD_PROFILE, 38, 68, mouth.upper);
+    const isOral = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
+    draw.loft(HEAD_PROFILE, 38, 68, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOral(c) && (Math.abs(u) >= 0.55 || z >= 63)) return shadeStagHead(x, y, z, v, u);
+      return c;
+    });
 
     // Option B locked living stag eyes at exact original coordinates (s*6..7, y=68..70, z=48..49)
     for (const s of [-1, 1]) {
@@ -554,7 +558,13 @@ function buildStagRig(id = ASSET_ID, ctx = {}) {
 
   // 6. JAW (articulated lower stag jaw with herbivore molars & tongue via oralSculpt)
   part('jaw', 'head', hinge, [-9, 51, 42], [9, 68, 67], (draw) => {
-    draw.loft(HEAD_PROFILE, 45, 67, mouth.lower);
+    const isOralJaw = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
+    draw.loft(HEAD_PROFILE, 45, 67, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralJaw(c) && (Math.abs(u) >= 0.55 || depth <= 1.2 || z >= 63)) return shadeStagHead(x, y, z, v, u);
+      return c;
+    });
     for (const s of [-1, 1]) {
       for (const zm of [54, 57, 60]) {
         draw.point(s * 3, 57, zm, PAL.molarIvory);
@@ -584,14 +594,9 @@ function buildStagRig(id = ASSET_ID, ctx = {}) {
     draw.loft(TAIL_PROFILE, -34, -30, () => PAL.pureWhite);
   });
 
-  part('tail_1', 'tail_0', [0, 49, -34], [-4, 43, -40], [4, 52, tail1Plug.to + 2], (draw) => {
+  part('tail_1', 'tail_0', [0, 49, -34], [-4, 38, -44], [4, 52, tail1Plug.to + 2], (draw) => {
     tail1Plug.draw(draw.loft, () => PAL.pureWhite);
-    draw.loft(TAIL_PROFILE, -38, -34, () => PAL.pureWhite);
-  });
-
-  part('tail_2', 'tail_1', [0, 45, -38], [-4, 38, -44], [4, 48, tail2Plug.to + 2], (draw) => {
-    tail2Plug.draw(draw.loft, () => PAL.pureWhite);
-    draw.loft(TAIL_PROFILE, -42, -38, (x, y) => (y < 42 ? PAL.coatCyan : PAL.pureWhite));
+    draw.loft(TAIL_PROFILE, -42, -34, (x, y, z) => (z <= -38 && y < 42 ? PAL.coatCyan : PAL.pureWhite));
   });
 
   // 12-23. FOUR SLENDER STRONG STAG LEGS & DARK SLATE CLOVEN HOOVES FLUSH AT y = 0

@@ -224,11 +224,11 @@ export const MOTION_FIT = Object.freeze({
     }),
     Object.freeze({
       id: 'cinder_tail_brush',
-      bone: 'tail_3',
+      bone: 'tail_2',
       at: Object.freeze([
         0,
-        Number((4 * VOXEL_SIZE).toFixed(5)),
-        Number((-10 * VOXEL_SIZE).toFixed(5)),
+        Number((10 * VOXEL_SIZE).toFixed(5)),
+        Number((-22 * VOXEL_SIZE).toFixed(5)),
       ]),
       up: UP_AXIS,
       forward: FWD_AXIS,
@@ -449,9 +449,7 @@ export function build(ctx = {}) {
       } else if (n.name === 'tail_2') {
         n.rotation.y += tailAmp * 1.65 * Math.sin(t * tailFreq - 1.1);
         n.rotation.x += 0.12 * Math.sin(t * 3.1);
-      } else if (n.name === 'tail_3') {
-        n.rotation.y += tailAmp * 1.9 * Math.sin(t * tailFreq - 1.65);
-        n.rotation.x += 0.16 * Math.sin(t * 3.1 - 0.5);
+
       } else if (n.name === 'ear_L' || n.name === 'ear_R') {
         const s = n.name.endsWith('_R') ? 1 : -1;
         n.rotation.z += s * (isRoar || isBite ? -0.28 : 0.08 * Math.sin(t * 2.6 + (s > 0 ? 0.5 : 0)));
@@ -551,12 +549,33 @@ export function build(ctx = {}) {
       point(sx * 3, 31, 47, FANG_IVORY);
       point(sx * 2, 33, 45, FANG_IVORY);
     }
+    // Strictly interior oral roof palate vault (z=44..46, x=-2..2)
+    for (let z = 44; z <= 46; z++) {
+      for (let y = 34; y <= 37; y++) clear(0, y, z);
+      point(0, 38, z, ORAL_PALATE);
+      for (const sx of [-1, 1]) {
+        for (let y = 34; y <= 36; y++) clear(sx, y, z);
+        point(sx, 37, z, ORAL_PALATE);
+        clear(sx * 2, 34, z);
+        point(sx * 2, 35, z, ORAL_GUM);
+      }
+    }
   });
 
   // 5. Articulated Lower Jaw with Lower Fangs & Blazing Chin Beard (`jaw`)
-  add('jaw', 'head', [0, 34, 38], [-8, 26, 37], [8, 37, 50], ({ point, rod, loft }) => {
+  sculptMatBone(builder, 'jaw', 'head', [0, 34, 38], [-8, 26, 37], [8, 37, 50], ({ point, clear, loft }) => {
     loft(BODY_PROFILE, 38, 49, mouth.lower);
     mouth.dentition({ point }, false);
+    // Strictly interior tongue trough (z=44..46, x=-2..2) enclosed by solid chin & muzzle
+    for (let z = 44; z <= 46; z++) {
+      for (let y = 33; y <= 35; y++) clear(0, y, z);
+      point(0, 32, z, ORAL_TONGUE);
+      for (const sx of [-1, 1]) {
+        for (let y = 34; y <= 35; y++) clear(sx, y, z);
+        point(sx, 33, z, ORAL_TONGUE);
+        point(sx * 2, 35, z, ORAL_GUM);
+      }
+    }
     for (const sx of [-1, 1]) {
       point(sx * 2, 34, 47, FANG_IVORY);
       point(sx * 2, 35, 47, FANG_IVORY);
@@ -600,13 +619,10 @@ export function build(ctx = {}) {
     );
   });
 
-  add('tail_2', 'tail_1', [0, 28, -57], [-5, 25, -71], [5, 37, -55], ({ point }) => {
+  add('tail_2', 'tail_1', [0, 28, -57], [-8, 25, -84], [8, 45, -55], ({ point }) => {
     fillTaperedTube(point, 0, 28, -56, 0, 34, -69, 1.6, 1.8, (x, y, z, t) =>
       t > 0.5 ? MANE_FLAME_ORANGE(x, y, z) : MANE_EMBER_BASE(x, y, z),
     );
-  });
-
-  add('tail_3', 'tail_2', [0, 34, -69], [-8, 28, -84], [8, 45, -67], ({ point }) => {
     // Blazing flared molten-gold tail brush with incandescent side plumes
     fillTaperedTube(point, 0, 34, -68, 0, 37, -75, 2.0, 3.8, (x, y, z, t) =>
       t > 0.5 ? MANE_BLAZE(x, y, z) : MANE_FLAME_ORANGE(x, y, z),

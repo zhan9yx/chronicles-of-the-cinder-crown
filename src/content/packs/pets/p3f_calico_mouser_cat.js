@@ -47,8 +47,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.0085,
     pupilShape: 'VerticalSlit',
-    irisHex: 0x38d96b,
-    eyelidHex: 0x222024,
+    irisHex: '#38d96b',
+    eyelidHex: '#222024',
     nocturnal: true,
   }),
   Object.freeze({
@@ -62,8 +62,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.0085,
     pupilShape: 'VerticalSlit',
-    irisHex: 0x38d96b,
-    eyelidHex: 0x222024,
+    irisHex: '#38d96b',
+    eyelidHex: '#222024',
     nocturnal: true,
   }),
 ]);
@@ -376,7 +376,27 @@ function sculptorWithEyeMat(r) {
   const headPlug = loftSocketPlug(profile, 27, -1, 0.22, 2);
   part('head', 'neck', [0, 30, 27], [-10, 22, headPlug.from - 2], [10, 44, 42], ({ point, rod, loft }) => {
     headPlug.draw(loft, pal.creamWhite);
-    loft(profile, 27, 39, mouth.upper);
+    const isOralCat = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
+    loft(profile, 27, 39, (x, y, z, v, u, depth) => {
+      const lipZ = Math.round(28.6 - (z - 29) * 0.06);
+      if (z === 36 && Math.abs(x) <= 2) {
+        if (x === 0) {
+          if (y < lipZ + 2) return null;
+          if (y === lipZ + 2) return pal.oralPalateHex;
+        } else if (Math.abs(x) === 1) {
+          if (y < lipZ + 1) return null;
+          if (y === lipZ + 1) return pal.oralPalateHex;
+        } else {
+          if (y < lipZ) return null;
+          if (y === lipZ) return pal.creamWhite(x, y, z);
+        }
+      }
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralCat(c) && (Math.abs(u) >= 0.55 || z >= 37)) return calicoSkin(x, y, z, v);
+      return c;
+    });
+    point(0, 30, 36, pal.oralPalateHex);
     // Pointed feline ears: left ear charcoal-black, right ear ginger-orange, both with pink inner lining
     for (const s of [-1, 1]) {
       const earOuter = s < 0 ? pal.charcoalBlack : pal.gingerOrange;
@@ -397,18 +417,18 @@ function sculptorWithEyeMat(r) {
           }
         }
       }
-      // Orbital eyelid rim ('eyelid_skin') & bright emerald feline eyes ('eye_cornea')
-      for (let z = 34; z <= 37; z++) {
-        for (let dx = 2; dx <= 5; dx++) {
-          point(s * dx, 32, z, pal.charcoalBlack(s * dx, 32, z), 'eyelid_skin');
-          point(s * dx, 33, z, pal.charcoalBlack(s * dx, 33, z), 'eyelid_skin');
+      // Orbital eyelid rim ('eyelid_skin', flush within skull contour) & recessed emerald feline eyes ('eye_cornea')
+      for (let z = 34; z <= 36; z++) {
+        for (let dx = 3; dx <= 4; dx++) {
+          const browCol = s < 0 ? pal.charcoalBlack(s * dx, 32, z) : pal.gingerOrange(s * dx, 32, z);
+          point(s * dx, 32, z, browCol, 'eyelid_skin');
           point(s * dx, 29, z, pal.creamWhite(s * dx, 29, z), 'eyelid_skin');
         }
       }
-      for (let z = 35; z <= 37; z++) {
+      for (let z = 35; z <= 36; z++) {
         for (let y = 30; y <= 31; y++) {
           for (let dx = 3; dx <= 4; dx++) {
-            const isSlit = dx === 3 && z === 37;
+            const isSlit = dx === 3 && z === 36;
             point(s * dx, y, z, isSlit ? pal.eyeSlit(s * dx, y, z) : pal.emeraldEye(s * dx, y, z), 'eye_cornea');
           }
         }
@@ -420,10 +440,48 @@ function sculptorWithEyeMat(r) {
     box(point, -1, 28, 39, 1, 29, 40, pal.pinkNose);
   });
 
-  // 5. Articulated Jaw (OralSculpt lower jaw + cream chin)
+  // 5. Articulated Jaw (recessed inner tongue trough + sealed cream chin)
   part('jaw', 'head', jawHinge, [-5, 22, 28], [5, 30, 40], ({ point, loft }) => {
-    loft(profile, 29, 39, mouth.lower);
-    box(point, -2, 24, 30, 2, 25, 37, pal.creamWhite);
+    const isOralCatJaw = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
+    loft(profile, 29, 39, (x, y, z, v, u, depth) => {
+      const lipZ = Math.round(28.6 - (z - 29) * 0.06);
+      if (y < lipZ && (Math.abs(u) >= 0.55 || z >= 37)) return pal.creamWhite(x, y, z);
+      if (z >= 35 && z <= 36 && Math.abs(x) <= 2 && y < lipZ) {
+        if (Math.abs(x) <= 1) {
+          if (y > lipZ - 3) return null;
+          if (y === lipZ - 3) return pal.oralTongueHex;
+          return pal.creamWhite(x, y, z);
+        }
+        return pal.creamWhite(x, y, z);
+      }
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralCatJaw(c) && (Math.abs(u) >= 0.55 || z >= 37)) return pal.creamWhite(x, y, z);
+      return c;
+    });
+    for (let z = 35; z <= 36; z++) {
+      const lipZ = Math.round(28.6 - (z - 29) * 0.06);
+      for (let x = -1; x <= 1; x++) {
+        point(x, lipZ - 3, z, pal.oralTongueHex);
+        point(x, lipZ - 4, z, pal.creamWhite(x, lipZ - 4, z));
+      }
+      for (const s of [-2, 2]) {
+        for (let y = lipZ - 4; y <= lipZ - 1; y++) {
+          point(s, y, z, pal.creamWhite(s, y, z));
+        }
+      }
+    }
+    // Solid front cream chin wall at z=37..38 hiding internal tongue trough when jaw is closed
+    for (let z = 37; z <= 38; z++) {
+      const lipZ = Math.round(28.6 - (z - 29) * 0.06);
+      const hw = z === 37 ? 2 : 1;
+      for (let x = -hw; x <= hw; x++) {
+        for (let y = lipZ - 4; y <= lipZ - 1; y++) {
+          point(x, y, z, pal.creamWhite(x, y, z));
+        }
+      }
+    }
+    box(point, -2, 24, 30, 2, 24, 37, pal.creamWhite);
   });
 
   // 6. Expressive S-Curved 4-Segment Calico Tail (tail_0 -> tail_1 -> tail_2 -> tail_3)

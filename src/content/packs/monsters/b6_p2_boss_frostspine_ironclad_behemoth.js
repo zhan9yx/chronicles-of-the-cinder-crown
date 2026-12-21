@@ -41,13 +41,14 @@ const VOXEL_SIZE = 0.025; // 2.5cm per voxel (~2.6m tall colossal boss)
  * 1. Coherent Frost-Iron, Glacier Crystal & Thick Tundra Hide Palettes
  * ========================================================================== */
 
-const IRON_PLATE = paint('metal', 0x4b5a6e);
+const paired = (fn) => (x, y, z) => fn(x & ~3, y & ~1, z & ~3);
+const IRON_PLATE = paired(paint('metal', 0x4b5a6e));
 const IRON_BRIGHT = paint('metal', 0x7689a3);
-const IRON_DARK = paint('metal', 0x2c3542);
+const IRON_DARK = paired(paint('metal', 0x2c3542));
 const BRONZE_RIVET = paint('metal', 0x9c8252);
-const HIDE_TUNDRA = paint('fur', 0x3b4048);
-const HIDE_SHAG = paint('fur', 0x525a66);
-const HIDE_BELLY = paint('fur', 0x6c7582);
+const HIDE_TUNDRA = paired(paint('fur', 0x3b4048));
+const HIDE_SHAG = paired(paint('fur', 0x525a66));
+const HIDE_BELLY = paired(paint('fur', 0x6c7582));
 const FROST_CRYSTAL = paint('glaze', 0x7ce6ff);
 const FROST_CORE = 0xbef5ff;
 const FROST_DEEP = paint('glaze', 0x3898c4);
@@ -304,14 +305,20 @@ export function build(ctx = {}) {
           g.set(ix, iy, iz, c, mat);
         }
       };
-      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+      const clearMat = (x, y, z) => {
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.clear(ix, iy, iz);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat, clearMat));
     });
 
   // 1. Torso: Colossal Ironclad Shoulder Hump & Glacier-Crystal Dorsal Spines
   add('torso', 'root', [0, 60, 10], [-30, 32, -26], [30, 106, 44], ({ point, loft }) => {
     loft(BODY_PROFILE, -14, 32, shadeBehemothBody);
-    torsoToPelvisPlug.draw(loft, IRON_DARK);
-    torsoToNeckPlug.draw(loft, IRON_DARK);
 
     // Towering frost-crystal dorsal spines crowning the ironclad back
     addFrostSpine(point, 0, 84, 24, 0, 103, 18, 4.2);
@@ -335,13 +342,32 @@ export function build(ctx = {}) {
   add('neck', 'torso', [0, 58, 32], [-24, 34, 22], [24, 92, 56], ({ point, loft }) => {
     loft(BODY_PROFILE, 32, 46, shadeBehemothBody);
     neckToTorsoPlug.draw(loft, IRON_DARK);
-    neckToHeadPlug.draw(loft, IRON_DARK);
     addFrostSpine(point, 0, 75, 38, 0, 89, 34, 3.2);
   });
 
   // 4. Head: Ironclad War-Helm Skull, Oral Vault, Brow Horns & Giant Glacier Tusks
-  addEye('head', 'neck', [0, 53, 46], [-26, 35, 36], [26, 80, 90], ({ point, loft }, setMat) => {
-    loft(BODY_PROFILE, 46, 74, mouth.upper);
+  addEye('head', 'neck', [0, 53, 46], [-26, 35, 36], [26, 80, 90], ({ point, loft }, setMat, clearMat) => {
+    const isOralBeh = (c) => c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE || c === mouth.meta.throat;
+    loft(BODY_PROFILE, 46, 74, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralBeh(c) && (Math.abs(u) >= 0.72 || z >= 71)) return shadeHeadArmor(x, y, z, v);
+      return c;
+    });
+    // Strictly interior vaulted palate relief + sealed dark throat bulkhead (zero exterior bleed)
+    for (let z = 52; z <= 55; z += 1) {
+      for (let x = -4; x <= 4; x += 1) {
+        for (let y = 41; y <= 46; y += 1) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 58; z <= 67; z += 1) {
+      for (let x = -3; x <= 3; x += 1) {
+        const ax = Math.abs(x);
+        const roofY = 44 + (ax <= 1 ? 4 : ax === 2 ? 2 : 0);
+        for (let y = 42; y < roofY; y += 1) clearMat(x, y, z);
+        point(x, roofY, z, ax <= 2 ? ORAL_PALATE : HIDE_TUNDRA(x, roofY, z));
+      }
+    }
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, IRON_DARK);
 
@@ -362,8 +388,14 @@ export function build(ctx = {}) {
       }
       // Heavy swept-back ironclad brow horns
       addFrostSpine(point, sx * 10, 62, 52, sx * 19, 76, 44, 3.2);
-      // Glowing frost-behemoth eyes set beneath ironclad brow (semantic eyelid + cornea)
-      for (let x = Math.min(sx * 10, sx * 13); x <= Math.max(sx * 10, sx * 13); x++) {
+      // Carve 1-voxel recessed orbital aperture so glowing frost-behemoth eyes shine clearly beneath iron brow
+      for (let y = 54; y <= 56; y++) {
+        for (let z = 56; z <= 62; z++) {
+          for (let ox = 13; ox <= 16; ox++) clearMat(sx * ox, y, z);
+        }
+      }
+      // Glowing frost-behemoth eyes recessed beneath ironclad brow (semantic eyelid + cornea)
+      for (let x = Math.min(sx * 10, sx * 12); x <= Math.max(sx * 10, sx * 12); x++) {
         for (let y = 53; y <= 58; y++) {
           for (let z = 55; z <= 60; z++) {
             const isCore = y >= 54 && y <= 56 && z >= 56 && z <= 59;
@@ -376,10 +408,25 @@ export function build(ctx = {}) {
   });
 
   // 5. Jaw: Articulated Heavy Armored Lower Jaw & Mandible Fangs
-  add('jaw', 'head', [0, 44, 52], [-18, 32, 45], [18, 52, 74], ({ point, rod, loft }) => {
+  addEye('jaw', 'head', [0, 44, 52], [-18, 32, 45], [18, 52, 74], ({ point, rod, loft }, _setMat, clearMat) => {
+    const isOralJaw = (c) => c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE || c === mouth.meta.throat;
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    rod([[-5, 44, 52, 4], [5, 44, 52, 4]], mouth.meta.gum);
-    loft(BODY_PROFILE, 50, 73, mouth.lower);
+    rod([[-5, 44, 52, 4], [5, 44, 52, 4]], IRON_DARK);
+    loft(BODY_PROFILE, 50, 73, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralJaw(c) && (Math.abs(u) >= 0.72 || z >= 71)) return shadeHeadArmor(x, y, z, v);
+      return c;
+    });
+    for (let z = 58; z <= 67; z += 1) {
+      for (let x = -3; x <= 3; x += 1) {
+        const ax = Math.abs(x);
+        const floorY = 43 - (ax <= 1 ? 3 : ax === 2 ? 1 : 0);
+        for (let y = floorY + 1; y <= 45; y += 1) clearMat(x, y, z);
+        point(x, floorY, z, ax <= 2 ? ORAL_TONGUE : HIDE_TUNDRA(x, floorY, z));
+        point(x, floorY - 1, z, HIDE_TUNDRA(x, floorY - 1, z));
+      }
+    }
     mouth.dentition({ point }, false);
   });
 
@@ -430,7 +477,7 @@ export function build(ctx = {}) {
       [lx - 12, kneeY - 4, lz - 12],
       [lx + 12, hipY + 12, lz + 12],
       ({ point }) => {
-        fillTaperedLimb(point, lx, hipY + 6, lz, lx, kneeY - 2, lz, rTop, rKnee, (x, y, z, t) => {
+        fillTaperedLimb(point, lx, hipY + 3, lz, lx, kneeY - 1, lz, rTop, rKnee, (x, y, z, t) => {
           if (t < 0.45) return y % 4 === 0 ? BRONZE_RIVET(x, y, z) : IRON_PLATE(x, y, z);
           return HIDE_TUNDRA(x, y, z);
         });
@@ -600,30 +647,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.325, 0, 0.225]),
-      max: Object.freeze([-0.225, 0.15, 0.375]),
+      min: Object.freeze([-0.3, 0.025, 0.25]),
+      max: Object.freeze([-0.225, 0.1, 0.35]),
     }),
-    center: Object.freeze([-0.275, 0.0625, 0.3]),
+    center: Object.freeze([-0.2625, 0.0625, 0.3]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.025,
     pupilShape: 'Round',
-    irisHex: 0x72d8ff,
-    eyelidHex: 0x3a4856,
+    irisHex: '#72d8ff',
+    eyelidHex: '#3a4856',
     nocturnal: true,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.25, 0, 0.225]),
-      max: Object.freeze([0.35, 0.15, 0.375]),
+      min: Object.freeze([0.25, 0.025, 0.25]),
+      max: Object.freeze([0.325, 0.1, 0.35]),
     }),
-    center: Object.freeze([0.3, 0.0625, 0.3]),
+    center: Object.freeze([0.2875, 0.0625, 0.3]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.025,
     pupilShape: 'Round',
-    irisHex: 0x72d8ff,
-    eyelidHex: 0x3a4856,
+    irisHex: '#72d8ff',
+    eyelidHex: '#3a4856',
     nocturnal: true,
   }),
 ]);

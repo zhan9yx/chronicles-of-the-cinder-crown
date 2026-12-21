@@ -251,7 +251,7 @@ function buildTundraAntlerElkRig(id = ASSET_ID, ctx = {}) {
   const plugNeckHead = loftSocketPlug(head, 32, -1, 0.38, 3);
 
   const kernel = rig(id, VOXEL_SIZE, 'quadruped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 36, tip: 48 },
     limits: ELK_JOINT_LIMITS,
     motionFit: MOTION_FIT,
     motionProfile: MOTION_PROFILE,
@@ -272,7 +272,15 @@ function buildTundraAntlerElkRig(id = ASSET_ID, ctx = {}) {
           g.set(ix, iy, iz, c, mat);
         }
       };
-      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+      const clearMat = (x, y, z) => {
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.clear(ix, iy, iz);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat, clearMat));
     });
 
   // 1. TORSO (winter ash-taupe coat + cream rump patch + dark brisket mane transition)
@@ -300,10 +308,34 @@ function buildTundraAntlerElkRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. HEAD (oralSculpt grazing muzzle + majestic broad palmate frost-ivory antlers with brow tines)
-  partEye('head', 'neck_0', [0, 62, 32], [-34, 54, 14], [34, 94, 56], (draw, setMat) => {
+  partEye('head', 'neck_0', [0, 62, 32], [-34, 54, 14], [34, 94, 56], (draw, setMat, clearMat) => {
     plugNeckHead.draw(draw.loft, PAL.maneDeep);
-    draw.loft(head, 29, 54, mouth.upper);
+    draw.loft(head, 29, 54, (x, y, z, ny, nx, depth) => {
+      const c = mouth.upper(x, y, z, ny, nx, depth);
+      if (c == null) return null;
+      if (Math.abs(x) >= 3 || z >= 49) {
+        if (c === PAL.gum || c === PAL.palate || c === PAL.tongue) return PAL.coatDark;
+      }
+      return c;
+    });
     mouth.dentition(draw, true);
+    // Internal throat bulkhead strictly inside elk skull/neck (z=34..36, x=-3..3, y=56..61, zero exterior bleed)
+    for (let z = 34; z <= 36; z++) {
+      for (let x = -3; x <= 3; x++) {
+        for (let y = 56; y <= 61; y++) {
+          draw.point(x, y, z, z === 36 ? mouth.meta.throat : PAL.maneDeep);
+        }
+      }
+    }
+    // Vaulted internal palate roof strictly inside elk muzzle (z=38..45, x=-2..2, zero exterior bleed)
+    for (let z = 38; z <= 45; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 59 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 55; y < roofY; y++) clearMat(x, y, z);
+        draw.point(x, roofY, z, PAL.palate);
+      }
+    }
 
     // Dark broad elk nose leather
     fillEllipsoid(draw, 0, 60, 53, 2.8, 2.2, 2.0, PAL.noseDark);
@@ -392,10 +424,35 @@ function buildTundraAntlerElkRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 4. JAW (independent lichen-grazing lower jaw carved by oralSculpt)
-  part('jaw', 'head', [0, 58, 36], [-6, 53, 34], [6, 61, 53], (draw) => {
-    draw.loft(head, 35, 52, mouth.lower);
+  // 4. JAW (independent lichen-grazing lower jaw carved by oralSculpt + internal tongue trough)
+  partEye('jaw', 'head', [0, 58, 36], [-6, 53, 34], [6, 61, 53], (draw, _setMat, clearMat) => {
+    draw.loft(head, 35, 52, (x, y, z, ny, nx, depth) => {
+      const c = mouth.lower(x, y, z, ny, nx, depth);
+      if (c == null) return null;
+      if (Math.abs(x) >= 3 || z >= 46) {
+        if (c === PAL.gum || c === PAL.palate || c === PAL.tongue) return PAL.coatDark;
+      }
+      return c;
+    });
     mouth.dentition(draw, false);
+    // Contoured internal tongue trough strictly inside elk lower jaw (z=38..45, x=-2..2, zero exterior bleed)
+    for (let z = 38; z <= 45; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const floorY = 58 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = floorY + 1; y <= 60; y++) clearMat(x, y, z);
+        draw.point(x, floorY, z, PAL.tongue);
+        for (let y = 54; y < floorY; y++) draw.point(x, y, z, PAL.coatDark);
+      }
+    }
+    // Solid dark-coat front lower chin cap at z=46..51 (zero pink bleed at muzzle tip)
+    for (let z = 46; z <= 51; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 55; y <= 57; y++) {
+          draw.point(x, y, z, PAL.coatDark);
+        }
+      }
+    }
   });
 
   // 5. ALERT FLARED EARS (`ear_L`, `ear_R`)
@@ -572,8 +629,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.025,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x3a2614,
-    eyelidHex: 0x6b5642,
+    irisHex: '#3a2614',
+    eyelidHex: '#6b5642',
     nocturnal: false,
   }),
   Object.freeze({
@@ -587,8 +644,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.025,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x3a2614,
-    eyelidHex: 0x6b5642,
+    irisHex: '#3a2614',
+    eyelidHex: '#6b5642',
     nocturnal: false,
   }),
 ]);

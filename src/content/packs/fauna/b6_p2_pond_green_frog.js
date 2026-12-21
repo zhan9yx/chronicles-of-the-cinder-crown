@@ -69,7 +69,7 @@ function createEyeSculptor(r) {
     return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
       const prevG = eyeG;
       const prevLo = eyeLo;
-      if (name === 'head' || name === 'eye_L' || name === 'eye_R') {
+      if (name === 'head' || name === 'jaw' || name === 'eye_L' || name === 'eye_R') {
         eyeG = g;
         eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
       }
@@ -109,7 +109,16 @@ function createEyeSculptor(r) {
       }
     }
   };
-  return { part, eyeSet, eyeBox };
+  const eyeClear = (x, y, z) => {
+    if (!eyeG || !eyeLo) return;
+    const lx = Math.round(x) - eyeLo[0];
+    const ly = Math.round(y) - eyeLo[1];
+    const lz = Math.round(z) - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      eyeG.clear(lx, ly, lz);
+    }
+  };
+  return { part, eyeSet, eyeBox, eyeClear };
 }
 
 export const EYE_PROFILE = Object.freeze({
@@ -132,8 +141,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.006,
     pupilShape: 'Round',
-    irisHex: 0xeab308,
-    eyelidHex: 0x3b9c4a,
+    irisHex: '#eab308',
+    eyelidHex: '#3b9c4a',
     nocturnal: false,
   }),
   Object.freeze({
@@ -147,8 +156,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.006,
     pupilShape: 'Round',
-    irisHex: 0xeab308,
-    eyelidHex: 0x3b9c4a,
+    irisHex: '#eab308',
+    eyelidHex: '#3b9c4a',
     nocturnal: false,
   }),
 ]);
@@ -350,7 +359,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 13, tip: 22 },
     limits: {
       leg_FL_lower: { rx: [0, 1.35], ry: [-0.15, 0.15], rz: [-0.15, 0.15] },
       leg_FR_lower: { rx: [0, 1.35], ry: [-0.15, 0.15], rz: [-0.15, 0.15] },
@@ -368,7 +377,7 @@ export function build(ctx = {}) {
     },
   });
 
-  const { part: add, eyeSet, eyeBox } = createEyeSculptor(builder);
+  const { part: add, eyeSet, eyeBox, eyeClear } = createEyeSculptor(builder);
 
   // 1. Torso: Streamlined Emerald Frog Back & Cream Belly
   add('torso', 'root', [0, 18, 2], [-16, 7, -14], [16, 30, 18], ({ loft }) => {
@@ -388,6 +397,30 @@ export function build(ctx = {}) {
     loft(BODY_PROFILE, 10, 26, mouth.upper);
     mouth.dentition({ point }, true);
     headToTorsoPlug.draw(loft, SKIN_EMERALD);
+    // Internal throat bulkhead at z=12..13 and vaulted palate roof strictly inside wide frog skull (z=15..19)
+    for (let z = 12; z <= 13; z += 1) {
+      for (let x = -3; x <= 3; x += 1) {
+        for (let y = 15; y <= 19; y += 1) {
+          point(x, y, z, z === 13 ? mouth.meta.throat : SKIN_EMERALD(x, y, z));
+        }
+      }
+    }
+    for (let z = 15; z <= 19; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        const roofY = 18 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 14; y < roofY; y += 1) eyeClear(x, y, z);
+        point(x, roofY, z, ORAL_PALATE);
+      }
+    }
+    // Seal outer frog upper lip at z=23..26 so zero pink gum shows on closed mouth
+    for (let z = 23; z <= 26; z += 1) {
+      for (let x = -6; x <= 6; x += 1) {
+        if (Math.abs(x) <= 6 - Math.max(0, z - 22)) {
+          point(x, 18, z, SKIN_EMERALD(x, 18, z));
+        }
+      }
+    }
 
     // High-perched bulging golden-ringed eyes crowning the head (x = +/-7, y = 26..33, z = 11..17)
     for (const sx of [-1, 1]) {
@@ -425,6 +458,26 @@ export function build(ctx = {}) {
     rod([[-4.868, 17, 10, 2.75], [4.868, 17, 10, 2.75]], mouth.meta.gum);
     loft(BODY_PROFILE, 10, 25, mouth.lower);
     mouth.dentition({ point }, false);
+    // Contoured internal tongue trough strictly inside frog lower jaw (z=15..19, x=-2..2, zero exterior bleed)
+    for (let z = 15; z <= 19; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        const floorY = 17 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = floorY + 1; y <= 21; y += 1) eyeClear(x, y, z);
+        point(x, floorY, z, ORAL_TONGUE);
+        for (let y = 12; y < floorY; y += 1) point(x, y, z, BELLY_CREAM(x, y, z));
+      }
+    }
+    // Solid cream front chin shell at z=20..25 (zero pink bleed on vocal sac or front lip)
+    for (let z = 20; z <= 25; z += 1) {
+      for (let x = -5; x <= 5; x += 1) {
+        if (Math.abs(x) <= 5 - Math.max(0, z - 21)) {
+          point(x, 15, z, BELLY_CREAM(x, 15, z));
+          point(x, 16, z, BELLY_CREAM(x, 16, z));
+          point(x, 17, z, BELLY_CREAM(x, 17, z));
+        }
+      }
+    }
   });
 
   // 5. Inflatable Cream-Lime Throat Vocal Sac (`vocal_sac`)

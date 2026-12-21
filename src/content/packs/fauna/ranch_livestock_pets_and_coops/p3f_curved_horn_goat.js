@@ -270,7 +270,7 @@ function buildCurvedHornGoatRig(id = ASSET_ID, ctx = {}) {
   const plugHead = loftSocketPlug(BODY_PROFILE, 28, 1, 0.36, 2);
 
   const kernel = rig(id, VOXEL_SIZE, 'quadruped', rigCtx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 36, tip: 43 },
     limits: GOAT_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -356,8 +356,31 @@ function buildCurvedHornGoatRig(id = ASSET_ID, ctx = {}) {
       };
       const draw = { point, rod, loft };
       plugHead.draw(loft, PAL.taupeCoat);
-      loft(BODY_PROFILE, 28, 44, mouth.upper);
+      loft(BODY_PROFILE, 28, 44, (x, y, z, v, u, depth) => {
+        const c = mouth.upper(x, y, z, v, u, depth);
+        if (c == null) return null;
+        if ((c === PAL.gum || c === PAL.palate || c === PAL.tongue) && (z >= 41 || Math.abs(u) > 0.5)) {
+          return goatCoatShade(x, y, z, v, u);
+        }
+        return c;
+      });
       mouth.dentition(draw, true);
+      for (let z = 35; z <= 36; z += 1) {
+        for (let x = -2; x <= 2; x += 1) {
+          for (let y = 50; y <= 54; y += 1) point(x, y, z, mouth.meta.throat);
+        }
+      }
+      for (let z = 38; z <= 40; z += 1) {
+        const [cy, , ry] = BODY_PROFILE(z);
+        const yTopBound = Math.floor(cy + ry) - 1;
+        for (let x = -2; x <= 2; x += 1) {
+          const ax = Math.abs(x);
+          const yRoof = 51 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+          for (let y = 50; y < yRoof; y += 1) g.clear(x - a, y - b, z - c);
+          point(x, yRoof, z, ax <= 1 && yRoof <= yTopBound ? PAL.palate : goatCoatShade(x, yRoof, z, 0.5, x / 3));
+        }
+      }
+      for (let z = 38; z <= 43; z += 1) g.clear(0 - a, 51 - b, z - c);
 
       // Option B Living Eyes at exact original coords (x=s*5..s*6, y=55..57, z=32..35)
       for (const s of [-1, 1]) {
@@ -416,19 +439,69 @@ function buildCurvedHornGoatRig(id = ASSET_ID, ctx = {}) {
   }
 
   // 6. JAW (articulated caprid lower jaw + signature hanging silver-ivory chin goatee beard!)
-  part('jaw', 'head', [0, 51, 34], [-5, 39, 32], [5, 53, 44], (draw) => {
-    draw.loft(BODY_PROFILE, 33, 43, mouth.lower);
-    mouth.dentition(draw, false);
-    // Shaggy hanging goatee beard under chin
-    draw.rod(
-      [
-        [0, 49.0, 38.5, 2.2],
-        [0, 45.0, 38.2, 1.9],
-        [0, 41.2, 37.5, 1.3],
-      ],
-      (x, y, z) => (hash3(x, y, z) > 0.55 ? PAL.beardSilver : PAL.beardShade),
-    );
-  });
+  {
+    const pivot = [0, 52, 34];
+    const lo = [-5, 39, 32];
+    const hi = [5, 53, 44];
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    const pivOff = pivot.map((v, i) => v - lo[i]);
+    kernel.bone('jaw', 'head', pivot, dims, pivOff, (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, col, mat) => {
+        if (col != null) g.set(x - a, y - b, z - c, col, mat);
+      };
+      const rod = (nodes, color, steps = 40) => {
+        g.sculptTaperedSpine(
+          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+          { color: typeof color === 'function' ? (lx, ly, lz) => color(lx + a, ly + b, lz + c) : color, stepsPerSeg: steps },
+        );
+      };
+      const loft = (profile, start, end, shade) => {
+        for (let z = start; z <= end; z += 1) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x += 1) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+              const col = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (col != null) point(x, y, z, col);
+            }
+          }
+        }
+      };
+      const draw = { point, rod, loft };
+      loft(BODY_PROFILE, 33, 43, (x, y, z, v, u, depth) => {
+        const col = mouth.lower(x, y, z, v, u, depth);
+        if (col == null) return null;
+        if ((col === PAL.gum || col === PAL.tongue || col === PAL.palate) && (z >= 41 || Math.abs(u) > 0.5 || y <= 49)) {
+          return goatCoatShade(x, y, z, v, u);
+        }
+        return col;
+      });
+      mouth.dentition(draw, false);
+      // Shaggy hanging goatee beard under chin
+      rod(
+        [
+          [0, 48.2, 38.5, 2.0],
+          [0, 44.8, 38.2, 1.9],
+          [0, 41.2, 37.5, 1.3],
+        ],
+        (x, y, z) => (hash3(x, y, z) > 0.55 ? PAL.beardSilver : PAL.beardShade),
+      );
+      // Recessed interior tongue strictly enclosed inside closed jaw above chin/beard (y<=49 stays solid chin/beard)
+      for (let z = 38; z <= 40; z += 1) {
+        for (let x = -2; x <= 2; x += 1) {
+          const ax = Math.abs(x);
+          const yTop = ax === 0 ? 50 : ax === 1 ? 51 : 53;
+          for (let y = yTop + 1; y <= 53; y += 1) g.clear(x - a, y - b, z - c);
+          if (ax <= 1) {
+            point(x, yTop, z, PAL.tongue);
+          } else {
+            for (let y = 50; y <= yTop; y += 1) point(x, y, z, goatCoatShade(x, y, z, -0.3, x / 3));
+          }
+        }
+      }
+    });
+  }
 
   // 7. FLARED GOAT EARS (`ear_L`, `ear_R`)
   for (const s of [-1, 1]) {

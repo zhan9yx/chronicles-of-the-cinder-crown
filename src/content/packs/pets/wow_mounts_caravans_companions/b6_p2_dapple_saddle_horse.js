@@ -435,8 +435,8 @@ function wrapHorseHandle(handle) {
 
 export function buildVisual(ctx = {}) {
   const mouth = oralSculpt(headProfile, {
-    hinge: [0, 74, 59],
-    lip: (z) => Math.round(74.8 - Math.max(0, z - 59) * 0.38),
+    hinge: [0, 70, 66],
+    lip: (z) => Math.round(70.5 - Math.max(0, z - 66) * 0.12),
     tip: 80,
     skin: shadeHead,
     gum: PALETTE.gum,
@@ -475,7 +475,7 @@ export function buildVisual(ctx = {}) {
     motionFit,
     availableActions,
     limits: {
-      jaw: { rx: [0, 0.16] },
+      jaw: { rx: [0, 0.56] },
     },
   });
   const part = sculptor(model);
@@ -623,6 +623,18 @@ export function buildVisual(ctx = {}) {
   const headPlug = loftSocketPlug(headProfile, 55, -1, 0.44, 2);
   sculptMatBone(model, 'head', 'neck_1', [0, 79, 55], [-10, 63, 47], [10, 88, 82], (draw) => {
     draw.loft(headProfile, 51, 81, shadeUpperMouth);
+    // Internal throat bulkhead at z=66..68, y=68..72 strictly inside horse muzzle/cheek contour (zero exterior bleed)
+    for (let z = 66; z <= 68; z++) {
+      for (let y = 68; y <= 72; y++) {
+        for (let x = -2; x <= 2; x++) {
+          draw.point(x, y, z, mouth.meta.throat);
+        }
+      }
+      for (let x = -2; x <= 2; x++) draw.point(x, 67, z, PALETTE.coatBase);
+      for (const sx of [-3, 3]) {
+        for (let y = 67; y <= 72; y++) draw.point(sx, y, z, PALETTE.coatBase);
+      }
+    }
     headPlug.draw(draw.loft, PALETTE.coatBase);
     // Full equine cheek / jowl behind jaw hinge
     draw.rod([[-5.8, 75.5, 56.5, 3.8], [5.8, 75.5, 56.5, 3.8]], PALETTE.coatBase);
@@ -659,10 +671,21 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  // 7. Articulated Lower Jaw with closed muzzle-lined lip edge and interior hinge plug
-  part('jaw', 'head', [0, 74, 59], [-9, 63, 54], [9, 78, 81], (draw) => {
-    draw.loft(headProfile, 58, 80, shadeLowerMouth);
-    draw.rod([[-2.4, 74, 59, 1.8], [2.4, 74, 59, 1.8]], PALETTE.coatDark);
+  // 7. Articulated Lower Jaw with closed muzzle-lined lip edge, recessed tongue trough & interior hinge plug
+  part('jaw', 'head', [0, 70, 66], [-9, 62, 64], [9, 75, 81], (draw) => {
+    draw.loft(headProfile, 67, 80, (x, y, z, v, u, depth) => {
+      const lipZ = Math.round(70.5 - Math.max(0, z - 66) * 0.12);
+      if (z >= 70 && z <= 77 && Math.abs(x) <= 1 && y < lipZ) {
+        if (y > lipZ - 3) return null;
+        if (y === lipZ - 3) return PALETTE.tongue;
+      }
+      return shadeLowerMouth(x, y, z, v, u, depth);
+    });
+    for (let z = 70; z <= 77; z++) {
+      const lipZ = Math.round(70.5 - Math.max(0, z - 66) * 0.12);
+      for (let x = -1; x <= 1; x++) draw.point(x, lipZ - 4, z, PALETTE.coatBase);
+    }
+    draw.rod([[-2.0, 70, 67.5, 1.4], [2.0, 70, 67.5, 1.4]], PALETTE.coatDark);
   });
 
   // 8 & 9. Independent Alert Equine Ears (`ear_L`, `ear_R`)

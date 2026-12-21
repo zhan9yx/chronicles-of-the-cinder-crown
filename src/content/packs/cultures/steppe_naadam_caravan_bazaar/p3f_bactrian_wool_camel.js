@@ -53,8 +53,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.022,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x1a1310,
-    eyelidHex: 0x3b281e,
+    irisHex: '#1a1310',
+    eyelidHex: '#3b281e',
     nocturnal: false,
   }),
   Object.freeze({
@@ -68,8 +68,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.022,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x1a1310,
-    eyelidHex: 0x3b281e,
+    irisHex: '#1a1310',
+    eyelidHex: '#3b281e',
     nocturnal: false,
   }),
 ]);
@@ -298,7 +298,6 @@ function buildJointLimits() {
     ear_R: jointLimits('ear_R', false, { rx: [-0.26, 0.26], ry: [-0.26, 0.26], rz: [-0.28, 0.28] }),
     tail_0: jointLimits('tail_0', false, { rx: [-0.36, 0.36], ry: [-0.42, 0.42], rz: [-0.24, 0.24], bend: 0.38 }),
     tail_1: jointLimits('tail_1', false, { rx: [-0.4, 0.4], ry: [-0.46, 0.46], rz: [-0.26, 0.26], bend: 0.42 }),
-    tail_2: jointLimits('tail_2', false, { rx: [-0.44, 0.44], ry: [-0.5, 0.5], rz: [-0.28, 0.28], bend: 0.46 }),
     leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.52, 0.6], ry: [-0.14, 0.14], rz: [-0.16, 0.16], bend: 0.44 }),
     leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.74], ry: [-0.1, 0.1], rz: [-0.1, 0.1], bend: 0.48 }),
     hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.42, 0.42], ry: [-0.1, 0.1], rz: [-0.12, 0.12], bend: 0.36 }),
@@ -444,7 +443,13 @@ function buildBactrianCamelRig(id = ASSET_ID, ctx = {}) {
     // Transverse cheek/jowl housing rod BEFORE headPlug & draw.loft(..., mouth.upper)
     draw.rod([[-6.6, 64.5, 44.0, 4.4], [6.6, 64.5, 44.0, 4.4]], () => PAL.woolMain);
     headPlug.draw(draw.loft, () => PAL.woolMain);
-    draw.loft(HEAD_PROFILE, 38, 68, mouth.upper);
+    const isOral = (c) => c === mouth.meta.gum || c === mouth.meta.palate || c === mouth.meta.tongue || c === mouth.meta.throat;
+    draw.loft(HEAD_PROFILE, 38, 68, (x, y, z, v, u, d) => {
+      const c = mouth.upper(x, y, z, v, u, d);
+      if (c == null) return null;
+      if (isOral(c) && (Math.abs(u) >= 0.50 || z >= 65)) return shadeBactrianHead(x, y, z, v, u);
+      return c;
+    });
 
     // Gentle desert camel eyes shielded by heavy shaggy brow & long protective lashes (semantic eyelid + cornea)
     for (const s of [-1, 1]) {
@@ -474,7 +479,13 @@ function buildBactrianCamelRig(id = ASSET_ID, ctx = {}) {
 
   // 6. JAW (articulated camel lower jaw with herbivore cheek molars & tongue via oralSculpt)
   part('jaw', 'head', hinge, [-9, 51, 42], [9, 68, 67], (draw) => {
-    draw.loft(HEAD_PROFILE, 45, 67, mouth.lower);
+    const isOral = (c) => c === mouth.meta.gum || c === mouth.meta.palate || c === mouth.meta.tongue || c === mouth.meta.throat;
+    draw.loft(HEAD_PROFILE, 45, 67, (x, y, z, v, u, d) => {
+      const c = mouth.lower(x, y, z, v, u, d);
+      if (c == null) return null;
+      if (isOral(c) && (Math.abs(u) >= 0.50 || z >= 65)) return shadeBactrianHead(x, y, z, v, u);
+      return c;
+    });
     for (const s of [-1, 1]) {
       for (const zm of [54, 57, 60]) {
         draw.point(s * 3, 57, zm, PAL.molarIvory);
@@ -504,14 +515,9 @@ function buildBactrianCamelRig(id = ASSET_ID, ctx = {}) {
     draw.loft(TAIL_PROFILE, -36, -31, shadeBactrianCoat);
   });
 
-  part('tail_1', 'tail_0', [0, 47, -36], [-4, 38, -42], [4, 50, tail1Plug.to + 2], (draw) => {
+  part('tail_1', 'tail_0', [0, 47, -36], [-4, 28, -47], [4, 50, tail1Plug.to + 2], (draw) => {
     tail1Plug.draw(draw.loft, () => PAL.woolMain);
-    draw.loft(TAIL_PROFILE, -40, -36, shadeBactrianCoat);
-  });
-
-  part('tail_2', 'tail_1', [0, 41, -40], [-4, 28, -47], [4, 44, tail2Plug.to + 2], (draw) => {
-    tail2Plug.draw(draw.loft, () => PAL.woolLight);
-    draw.loft(TAIL_PROFILE, -44, -40, shadeBactrianCoat);
+    draw.loft(TAIL_PROFILE, -44, -36, shadeBactrianCoat);
     // Shaggy dark-brown tail switch tuft
     draw.rod(
       [

@@ -42,7 +42,7 @@ function createEyeSculptor(r) {
     return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
       const prevG = eyeG;
       const prevLo = eyeLo;
-      if (name === 'head') {
+      if (name === 'head' || name === 'jaw') {
         eyeG = g;
         eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
       }
@@ -78,7 +78,16 @@ function createEyeSculptor(r) {
       }
     }
   };
-  return { part, eyeSet, eyeBox };
+  const eyeClear = (x, y, z) => {
+    if (!eyeG || !eyeLo) return;
+    const lx = Math.round(x) - eyeLo[0];
+    const ly = Math.round(y) - eyeLo[1];
+    const lz = Math.round(z) - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      eyeG.clear(lx, ly, lz);
+    }
+  };
+  return { part, eyeSet, eyeBox, eyeClear };
 }
 
 export const EYE_PROFILE = Object.freeze({
@@ -385,10 +394,10 @@ function sculptWebbedOrangeFoot(draw, cx, footZ) {
 }
 
 export function buildVisual(ctx = {}) {
-  const hinge = [0, 37, 21];
+  const hinge = [0, 37, 16];
   const mouth = oralSculpt(headProfile, {
     hinge,
-    lip: (z) => Math.round(36.7 - Math.max(0, z - 21) * 0.08),
+    lip: (z) => 37.2 - Math.max(0, z - 21) * 0.05,
     tip: 30,
     baleen: false,
     skin: shadeGooseHead,
@@ -398,14 +407,14 @@ export function buildVisual(ctx = {}) {
   });
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 16, tip: 23 },
     lodStep: 2,
     motionProfile,
     motionFit,
     availableActions,
   });
 
-  const { part, eyeBox } = createEyeSculptor(model);
+  const { part, eyeBox, eyeClear } = createEyeSculptor(model);
 
   // 1. Pelvis / Buoyant Rear Rump (parented to root)
   part('pelvis', 'root', [0, 16, -7], [-11, 8, -19], [11, 25, 3], (draw) => {
@@ -441,7 +450,7 @@ export function buildVisual(ctx = {}) {
 
   // 6. Goose Head (`head`) with Prominent Orange Frontal Knob, Glossy Eyes & Upper Bill
   const headPlug = loftSocketPlug(headProfile, 14, -1, 0.34, 2);
-  const lipAt = (z) => 36.7 - Math.max(0, z - 21) * 0.08;
+  const lipAt = (z) => 37.2 - Math.max(0, z - 21) * 0.05;
   part('head', 'neck_1', [0, 37, 16], [-6, 32, 8], [6, 44, 32], (draw) => {
     draw.loft(headProfile, 13, 30, (x, y, z, v, u) => {
       if (z >= 22 && y < lipAt(z)) return null;
@@ -461,17 +470,68 @@ export function buildVisual(ctx = {}) {
     draw.point(0, 41, 21, PALETTE.billHighlight);
     draw.point(0, 41, 22, PALETTE.billHighlight);
 
-    // Alert dark-blue goose eyes (`eye_cornea`) with warm orange-gold eye ring (`eyelid_skin`)
+    // Internal throat bulkhead strictly inside white skull (z=15..16, zero exterior bleed)
+    for (let z = 15; z <= 16; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 35; y <= 39; y++) {
+          draw.point(x, y, z, z === 16 ? mouth.meta.throat : PALETTE.creamWhite);
+        }
+      }
+      for (const sx of [-3, 3]) {
+        for (let y = 35; y <= 39; y++) draw.point(sx, y, z, PALETTE.creamWhite);
+      }
+    }
+    // Vaulted internal palate roof strictly inside white skull behind bill base (z=18..20, x=-2..2)
+    for (let z = 18; z <= 20; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 37 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 32; y < roofY; y++) eyeClear(x, y, z);
+        draw.point(x, roofY, z, PALETTE.palate);
+      }
+    }
+    // Clear central lower slot at z=21..23 under upper bill so open-mouth ray (0, 37) is clear
+    for (let z = 21; z <= 23; z++) {
+      eyeClear(0, 37, z);
+    }
+
+    // Option B genuinely recessed dark-blue goose eyes (`eye_cornea`) with flush feathered white eyelids (`eyelid_skin`, zero protruding goggles)
     for (const s of [-1, 1]) {
-      eyeBox(s * 3, 40, 17, s * 4, 41, 20, PALETTE.eyeRing, 'eyelid_skin');
-      eyeBox(s * 3, 36, 17, s * 4, 37, 20, PALETTE.eyeRing, 'eyelid_skin');
-      eyeBox(s * 3, 38, 18, s * 4, 39, 19, PALETTE.eyeBlueDark, 'eye_cornea');
+      // Carve 1-voxel socket recess inside the white skull cheek at z=18..19, y=38..39
+      for (const y of [38, 39]) {
+        for (const z of [18, 19]) {
+          eyeClear(s * 4, y, z);
+        }
+      }
+      // Recessed glossy dark-blue eye cornea (x = s*2..3 so LOD1 even voxel ±2,38,18 survives cleanly)
+      eyeBox(s * 2, 38, 18, s * 3, 39, 19, PALETTE.eyeBlueDark, 'eye_cornea');
+      // Flush feathered white eyelid_skin strictly inside skull contour (zero protruding frames)
+      eyeBox(s * 2, 40, 18, s * 3, 40, 19, PALETTE.creamWhite, 'eyelid_skin');
+      eyeBox(s * 3, 37, 18, s * 3, 37, 19, PALETTE.wingCream, 'eyelid_skin');
+      eyeBox(s * 4, 38, 17, s * 4, 39, 17, PALETTE.creamWhite, 'eyelid_skin');
     }
   });
 
-  // 7. Articulated Orange Lower Bill (`jaw`) with tiny tucked hinge (no oversized pink cheek condyle)
-  part('jaw', 'head', hinge, [-3, 34, 21], [3, 38, 31], (draw) => {
-    draw.rod([[-0.9, hinge[1], hinge[2], 0.7], [0.9, hinge[1], hinge[2], 0.7]], PALETTE.billOrange);
+  // 7. Articulated Orange Lower Bill (`jaw`) + recessed internal tongue trough (zero exterior pink bleed)
+  part('jaw', 'head', hinge, [-3, 33, 16], [3, 38, 31], (draw) => {
+    draw.rod([[-1.2, hinge[1], hinge[2], 0.9], [1.2, hinge[1], hinge[2], 0.9]], PALETTE.creamWhite);
+    // Internal tongue trough strictly inside white skull behind bill base (z=18..20, x=-2..2)
+    for (let z = 18; z <= 20; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const floorY = 37 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = floorY + 1; y <= 38; y++) eyeClear(x, y, z);
+        draw.point(x, floorY, z, PALETTE.tongue);
+        for (let y = 33; y < floorY; y++) draw.point(x, y, z, PALETTE.creamWhite);
+      }
+    }
+    // Solid white throat feathers under orange bill base at z=21 (zero pink bleed)
+    for (let x = -2; x <= 2; x++) {
+      draw.point(x, 34, 21, PALETTE.creamWhite);
+      draw.point(x, 35, 21, PALETTE.creamWhite);
+      draw.point(x, 36, 21, PALETTE.creamWhite);
+    }
+    // Clean solid orange lower bill (z=22..29, zero pink voxels)
     draw.loft(headProfile, 22, 29, (x, y, z, v, u) => {
       if (y >= lipAt(z)) return null;
       return z >= 28 ? PALETTE.billNail : PALETTE.billOrange;
@@ -678,8 +738,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.015,
     pupilShape: 'Round',
-    irisHex: 0x264060,
-    eyelidHex: 0xd88e32,
+    irisHex: '#264060',
+    eyelidHex: '#d88e32',
     nocturnal: false,
   }),
   Object.freeze({
@@ -693,8 +753,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.015,
     pupilShape: 'Round',
-    irisHex: 0x264060,
-    eyelidHex: 0xd88e32,
+    irisHex: '#264060',
+    eyelidHex: '#d88e32',
     nocturnal: false,
   }),
 ]);

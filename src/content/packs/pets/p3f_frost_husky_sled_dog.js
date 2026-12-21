@@ -54,8 +54,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.0125,
     pupilShape: 'VerticalSlit',
-    irisHex: 0x5cd4ff,
-    eyelidHex: 0x22262e,
+    irisHex: '#5cd4ff',
+    eyelidHex: '#22262e',
     nocturnal: true,
   }),
   Object.freeze({
@@ -69,8 +69,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.0125,
     pupilShape: 'VerticalSlit',
-    irisHex: 0x5cd4ff,
-    eyelidHex: 0x22262e,
+    irisHex: '#5cd4ff',
+    eyelidHex: '#22262e',
     nocturnal: true,
   }),
 ]);
@@ -172,7 +172,6 @@ const HUSKY_JOINT_LIMITS = Object.freeze({
   jaw: jointLimits('jaw', false, { rx: [0, 0.36], ry: [0, 0], rz: [0, 0] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.32, 0.38], ry: [-0.44, 0.44], rz: [-0.24, 0.24], bend: 0.42 }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.34, 0.40], ry: [-0.48, 0.48], rz: [-0.26, 0.26], bend: 0.44 }),
-  tail_2: jointLimits('tail_2', false, { rx: [-0.36, 0.42], ry: [-0.50, 0.50], rz: [-0.28, 0.28], bend: 0.46 }),
 });
 
 const PALETTE = Object.freeze({
@@ -339,7 +338,7 @@ function sculptSnowPaw(draw, cx, cz) {
 export function buildVisual(ctx = {}) {
   const mouth = oralSculpt(headProfile, {
     hinge: [0, 48, 35],
-    lip: (z) => Math.round(47.8 - Math.max(0, z - 35) * 0.14),
+    lip: (z) => Math.round(48.4 - Math.max(0, z - 35) * 0.08),
     tip: 47,
     skin: shadeHead,
     gum: PALETTE.gum,
@@ -359,7 +358,7 @@ export function buildVisual(ctx = {}) {
 function sculptorWithEyeMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, draw) => {
-    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, draw);
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
@@ -455,15 +454,9 @@ function sculptorWithEyeMat(r) {
   });
 
   const tail1Plug = loftSocketPlug(tailProfile, -35, 1, 0.36, 2);
-  part('tail_1', 'tail_0', [0, 41, -35], [-5, 37, -44], [5, 52, -31], (draw) => {
-    draw.loft(tailProfile, -42, -34, shadeTail);
+  part('tail_1', 'tail_0', [0, 41, -35], [-5, 37, -48], [5, 56, -31], (draw) => {
+    draw.loft(tailProfile, -46, -34, shadeTail);
     tail1Plug.draw(draw.loft, PALETTE.wolfGrey);
-  });
-
-  const tail2Plug = loftSocketPlug(tailProfile, -42, 1, 0.36, 2);
-  part('tail_2', 'tail_1', [0, 48, -42], [-5, 44, -48], [5, 56, -38], (draw) => {
-    draw.loft(tailProfile, -46, -41, shadeTail);
-    tail2Plug.draw(draw.loft, PALETTE.snowWhite);
   });
 
   // 4. Lower Neck (`neck_0`) + Sled Harness Collar & Snow-White Ruff
@@ -490,9 +483,23 @@ function sculptorWithEyeMat(r) {
       if (isOral(c) && (Math.abs(u) >= 0.52 || z >= 45)) return shadeHead(x, y, z, v, u);
       return c;
     });
-    // Reinforce upper muzzle bridge so snout tip never looks thin or detached during attack/LOD1
-    draw.rod([[0, 48.0, 42.0, 2.2], [0, 47.6, 46.5, 2.0]], PALETTE.snowWhite);
-    draw.rod([[-1.0, 47.6, 47.2, 1.3], [1.0, 47.6, 47.2, 1.3]], PALETTE.noseBlack);
+    // Reinforce upper muzzle bridge above palate arch so snout tip stays solid without blocking oral airway
+    draw.rod([[0, 50.0, 42.0, 1.6], [0, 48.8, 46.5, 1.6]], PALETTE.snowWhite);
+    draw.rod([[-1.0, 48.8, 47.2, 1.2], [1.0, 48.8, 47.2, 1.2]], PALETTE.noseBlack);
+    // Sculpt vaulted interior palate arch & open airway strictly behind closed snout
+    for (let pz = 38; pz <= 44; pz++) {
+      for (let px = -1; px <= 1; px++) {
+        draw.clear(px, 47, pz);
+        draw.clear(px, 48, pz);
+      }
+      draw.clear(0, 49, pz);
+      draw.clear(0, 50, pz);
+      draw.point(0, 51, pz, PALETTE.palate);
+      draw.point(-1, 49, pz, PALETTE.palate);
+      draw.point(1, 49, pz, PALETTE.palate);
+      draw.point(-2, 48, pz, PALETTE.palate);
+      draw.point(2, 48, pz, PALETTE.palate);
+    }
 
     // Option B in-place eye socket: clear old pocket & carve 1-voxel dark backing
     for (const _es of [-1, 1]) {
@@ -530,13 +537,38 @@ function sculptorWithEyeMat(r) {
   // 7. Articulated Lower Jaw (`jaw`, masked outer edge & solid snow-white chin for LOD1 safety)
   part('jaw', 'head', [0, 48, 35], [-7, 42, 33], [7, 50, 49], (draw) => {
     draw.loft(headProfile, 35, 47, (x, y, z, v, u, depth) => {
-      if (y < Math.round(47.8 - Math.max(0, z - 35) * 0.14) && (Math.abs(u) >= 0.66 || z >= 46)) return shadeHead(x, y, z, v, u);
+      if (y < Math.round(48.4 - Math.max(0, z - 35) * 0.08) && (Math.abs(u) >= 0.66 || z >= 46)) return shadeHead(x, y, z, v, u);
       const c = mouth.lower(x, y, z, v, u, depth);
       if (c == null) return null;
       if (isOral(c) && (Math.abs(u) >= 0.52 || z >= 45)) return shadeHead(x, y, z, v, u);
       return c;
     });
     draw.rod([[-1.8, 45.2, 39.0, 1.3], [1.8, 45.2, 39.0, 1.3]], PALETTE.snowWhite);
+    // Concave interior tongue trough strictly inside solid snow-white chin & lip walls
+    for (let tz = 38; tz <= 43; tz++) {
+      for (let tx = -1; tx <= 1; tx++) {
+        draw.clear(tx, 46, tz);
+        draw.clear(tx, 47, tz);
+        draw.clear(tx, 48, tz);
+        draw.clear(tx, 49, tz);
+      }
+      // Solid outer snow-white chin floor underneath (y = 44) & outer lip walls (|x| = 3)
+      for (let tx = -2; tx <= 2; tx++) {
+        draw.point(tx, 44, tz, PALETTE.snowWhite);
+      }
+      draw.point(-3, 45, tz, PALETTE.snowWhite);
+      draw.point(3, 45, tz, PALETTE.snowWhite);
+      draw.point(-3, 46, tz, PALETTE.snowWhite);
+      draw.point(3, 46, tz, PALETTE.snowWhite);
+      draw.point(-3, 47, tz, PALETTE.snowWhite);
+      draw.point(3, 47, tz, PALETTE.snowWhite);
+      // Interior tongue trough (y = 45 center -> y = 46 mid -> y = 48 rim)
+      draw.point(0, 45, tz, PALETTE.tongue);
+      draw.point(-1, 46, tz, PALETTE.tongue);
+      draw.point(1, 46, tz, PALETTE.tongue);
+      draw.point(-2, 48, tz, PALETTE.tongue);
+      draw.point(2, 48, tz, PALETTE.tongue);
+    }
   });
 
   // 8 & 9. Pricked Triangular Husky Ears (`ear_L`, `ear_R`)

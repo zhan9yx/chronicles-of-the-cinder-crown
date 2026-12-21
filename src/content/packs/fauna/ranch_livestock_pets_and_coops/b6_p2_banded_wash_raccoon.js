@@ -284,7 +284,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 33, tip: 41 },
   });
 
   const add = sculptor(builder);
@@ -333,8 +333,29 @@ export function build(ctx = {}) {
           }
         }
       };
-      loft(BODY_PROFILE, 26, 42, mouth.upper);
+      loft(BODY_PROFILE, 26, 42, (x, y, z, v, u, depth) => {
+        const c = mouth.upper(x, y, z, v, u, depth);
+        if (c == null) return null;
+        if ((c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE) && (z >= 39 || Math.abs(u) > 0.5)) {
+          return shadeHeadFur(x, y, z, v, u);
+        }
+        return c;
+      });
       mouth.dentition({ point }, true);
+      for (let z = 30; z <= 33; z += 1) {
+        for (let x = -2; x <= 2; x += 1) {
+          for (let y = 22; y <= 25; y += 1) point(x, y, z, mouth.meta.throat);
+        }
+      }
+      for (let z = 35; z <= 38; z += 1) {
+        for (let x = -2; x <= 2; x += 1) {
+          const ax = Math.abs(x);
+          const yRoof = 24 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+          for (let y = 22; y < yRoof; y += 1) g.clear(x - a, y - b, z - c);
+          point(x, yRoof, z, ax <= 1 ? ORAL_PALATE : shadeHeadFur(x, yRoof, z, 0, x / 3));
+        }
+      }
+      for (let z = 36; z <= 41; z += 1) g.clear(0 - a, 23 - b, z - c);
       headToNeckPlug.draw(loft, FUR_GRIZZLE);
 
       // Option B Living Eyes at exact original coords (ax=4..5, y=27..28, z=32..34)
@@ -371,10 +392,48 @@ export function build(ctx = {}) {
   }
 
   // 5. Jaw: Articulated Lower Snout & Oral Floor
-  add('jaw', 'head', [0, 23, 30], [-9, 17, 26], [9, 28, 43], ({ point, loft }) => {
-    loft(BODY_PROFILE, 29, 42, mouth.lower);
-    mouth.dentition({ point }, false);
-  });
+  {
+    const pivot = [0, 23, 30];
+    const lo = [-9, 17, 26];
+    const hi = [9, 28, 43];
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    const pivOff = pivot.map((v, i) => v - lo[i]);
+    builder.bone('jaw', 'head', pivot, dims, pivOff, (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, col, mat) => {
+        if (col != null) g.set(x - a, y - b, z - c, col, mat);
+      };
+      const loft = (profile, start, end, shade) => {
+        for (let z = start; z <= end; z += 1) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x += 1) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+              const col = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (col != null) point(x, y, z, col);
+            }
+          }
+        }
+      };
+      loft(BODY_PROFILE, 29, 42, (x, y, z, v, u, depth) => {
+        const col = mouth.lower(x, y, z, v, u, depth);
+        if (col == null) return null;
+        if ((col === ORAL_GUM || col === ORAL_TONGUE || col === ORAL_PALATE) && (z >= 39 || Math.abs(u) > 0.5 || y <= 20)) {
+          return shadeHeadFur(x, y, z, v, u);
+        }
+        return col;
+      });
+      mouth.dentition({ point }, false);
+      for (let z = 35; z <= 38; z += 1) {
+        for (let x = -2; x <= 2; x += 1) {
+          const ax = Math.abs(x);
+          const yTop = 23 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+          for (let y = yTop + 1; y <= 26; y += 1) g.clear(x - a, y - b, z - c);
+          point(x, yTop, z, ax <= 1 && yTop >= 21 ? ORAL_TONGUE : shadeHeadFur(x, yTop, z, -0.8, x / 3));
+        }
+      }
+    });
+  }
 
   // 6. Independent Articulated Ears (`ear_L`, `ear_R`) with Cream Rim Tufts
   for (const [sideName, sx] of [

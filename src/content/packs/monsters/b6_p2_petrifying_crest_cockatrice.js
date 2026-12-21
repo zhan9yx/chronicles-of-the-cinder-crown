@@ -53,8 +53,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.017,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xe8d92e,
-    eyelidHex: 0x4a523c,
+    irisHex: '#e8d92e',
+    eyelidHex: '#4a523c',
     nocturnal: true,
   }),
   Object.freeze({
@@ -68,8 +68,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.017,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xe8d92e,
-    eyelidHex: 0x4a523c,
+    irisHex: '#e8d92e',
+    eyelidHex: '#4a523c',
     nocturnal: true,
   }),
 ]);
@@ -330,7 +330,7 @@ function buildCockatriceRig(id = ASSET_ID, ctx = {}) {
 function sculptorWithEyeMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, draw) => {
-    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, draw);
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
@@ -386,6 +386,19 @@ function sculptorWithEyeMat(r) {
     plugNeck1Head.draw(draw.loft, PAL.hackleCopper);
     draw.loft(head, 23, 43, mouth.upper);
     mouth.dentition(draw, true);
+    for (let z = 27; z <= 29; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        for (let y = 59; y <= 63; y += 1) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 32; z <= 36; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        const yRoof = 61 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 61; y < yRoof; y += 1) draw.clear(x, y, z);
+        draw.point(x, yRoof, z, ax <= 1 ? PAL.palate : PAL.beakMid);
+      }
+    }
 
     // Hooked downward raptor beak tip
     draw.rod(
@@ -447,6 +460,14 @@ function sculptorWithEyeMat(r) {
   part('jaw', 'head', [0, 61, 27], [-7, 52, 25], [7, 63, 42], (draw) => {
     draw.loft(head, 26, 41, mouth.lower);
     mouth.dentition(draw, false);
+    for (let z = 32; z <= 36; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        const yTop = 61 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = yTop + 1; y <= 62; y += 1) draw.clear(x, y, z);
+        draw.point(x, yTop, z, ax <= 1 && yTop >= 59 ? PAL.tongue : PAL.beakMid);
+      }
+    }
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     draw.rod([[-1.837, 61, 27, 1], [1.837, 61, 27, 1]], mouth.meta.gum);
     // Hanging crimson rooster wattles below throat
@@ -490,10 +511,11 @@ function sculptorWithEyeMat(r) {
       `wing_${tag}_wrist`,
       `wing_${tag}_inner`,
       [wx, 49, 9],
-      [Math.min(wx, tx) - 2, 36, -14],
-      [Math.max(wx, tx) + 2, 57, 13],
+      [Math.min(wx, ex) - 2, 36, -14],
+      [Math.max(wx, ex) + 2, 59, 13],
       (draw) => {
         fillWingChord(draw, side, wx, tx, 49, 51, 9, 8, 17, 16, false);
+        fillWingChord(draw, side, tx, ex, 51, 48, 8, 2, 16, 6, true);
         // Alula wrist spur claw
         draw.rod(
           [
@@ -502,17 +524,6 @@ function sculptorWithEyeMat(r) {
           ],
           PAL.talon,
         );
-      },
-    );
-
-    part(
-      `wing_${tag}_tip`,
-      `wing_${tag}_wrist`,
-      [tx, 51, 8],
-      [Math.min(tx, ex) - 2, 36, -13],
-      [Math.max(tx, ex) + 2, 59, 12],
-      (draw) => {
-        fillWingChord(draw, side, tx, ex, 51, 48, 8, 2, 16, 6, true);
       },
     );
   }

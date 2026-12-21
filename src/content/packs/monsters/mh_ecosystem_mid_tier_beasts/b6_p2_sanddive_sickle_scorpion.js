@@ -83,8 +83,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.02,
     pupilShape: 'Compound',
-    irisHex: 0xd92e2e,
-    eyelidHex: 0x8a6b42,
+    irisHex: '#d92e2e',
+    eyelidHex: '#8a6b42',
     nocturnal: false,
   }),
   Object.freeze({
@@ -98,8 +98,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.02,
     pupilShape: 'Compound',
-    irisHex: 0xd92e2e,
-    eyelidHex: 0x8a6b42,
+    irisHex: '#d92e2e',
+    eyelidHex: '#8a6b42',
     nocturnal: false,
   }),
 ]);
@@ -314,7 +314,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 25, tip: 30 },
     solve(n, t, clip) {
       const isSting = clip === 'special' || clip === 'attack_tail_sweep' || clip === 'roar';
       const isClaw = clip === 'attack' || clip === 'attack_bite' || clip === 'attack_claw_l' || clip === 'attack_claw_r';
@@ -356,6 +356,33 @@ export function build(ctx = {}) {
 
     const _origBone = builder.bone.bind(builder);
   builder.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (boneName === 'jaw' && typeof drawFn === 'function') {
+      return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+        drawFn(g);
+        const lx0 = pivot[0] - origin[0], ly0 = pivot[1] - origin[1], lz0 = pivot[2] - origin[2];
+        const clearSem = (wx, wy, wz) => {
+          const gx = Math.round(wx - lx0), gy = Math.round(wy - ly0), gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) g.clear(gx, gy, gz);
+        };
+        const stampSem = (wx, wy, wz, col, mat) => {
+          const gx = Math.round(wx - lx0), gy = Math.round(wy - ly0), gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) g.set(gx, gy, gz, col, mat);
+        };
+        for (let z = 23; z <= 25; z += 1) {
+          for (let x = -2; x <= 2; x += 1) {
+            for (let y = 12; y <= 16; y += 1) stampSem(x, y, z, mouth.meta.throat);
+          }
+        }
+        for (let z = 26; z <= 29; z += 1) {
+          for (let x = -2; x <= 2; x += 1) {
+            const ax = Math.abs(x);
+            const yTop = 14 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+            for (let y = yTop + 1; y <= 16; y += 1) clearSem(x, y, z);
+            stampSem(x, yTop, z, ax <= 1 && yTop >= 12 ? ORAL_TONGUE : CHITIN_DARK(x, yTop, z));
+          }
+        }
+      });
+    }
     if (boneName !== 'head' || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
@@ -381,7 +408,16 @@ export function build(ctx = {}) {
             g.set(gx, gy, gz, col, mat);
           }
         };
-        // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
+        for (let z = 26; z <= 29; z += 1) {
+          for (let x = -2; x <= 2; x += 1) {
+            const ax = Math.abs(x);
+            const yRoof = 15 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+            for (let y = 12; y < yRoof; y += 1) clearSem(x, y, z);
+            stampSem(x, yRoof, z, ax <= 1 ? ORAL_PALATE : CHITIN_DARK(x, yRoof, z));
+          }
+        }
+        for (let z = 26; z <= 30; z += 1) { clearSem(0, 14, z); clearSem(0, 15, z); }
+                // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
         // place layered eye_cornea + 1-voxel brow overhang & hard-edge eyelid_skin shutter (LOD0 & LOD1)
         for (const s of [-1, 1]) {
           const ex = s * 5;
@@ -473,13 +509,13 @@ export function build(ctx = {}) {
     ['L', -1],
     ['R', 1],
   ]) {
-    // 5a. Armored brachial pedipalp arm sweeping forward & outward
+    // 5. Armored brachial pedipalp arm + massive curved scythe/sickle-bladed scorpion pincer claw
     add(
       `pincer_${sideName}_arm`,
       'cephalothorax',
       [sx * 10, 17, 18],
-      [Math.min(sx * 10, sx * 25) - 5, 11, 14],
-      [Math.max(sx * 10, sx * 25) + 5, 25, 39],
+      [Math.min(sx * 10, sx * 30) - 5, 11, 14],
+      [Math.max(sx * 10, sx * 30) + 5, 25, 60],
       ({ point }) => {
         fillTaperedTube(point, sx * 10, 17, 18, sx * 22, 18, 25, 3.2, 2.8, (x, y, z, t) =>
           t > 0.7 ? CHITIN_TERRACOTTA(x, y, z) : CHITIN_OCHRE(x, y, z),
@@ -487,29 +523,15 @@ export function build(ctx = {}) {
         fillTaperedTube(point, sx * 22, 18, 25, sx * 24, 17, 36, 3.0, 3.4, (x, y, z, t) =>
           t > 0.5 ? CHITIN_GOLD(x, y, z) : CHITIN_SAND(x, y, z),
         );
-      },
-    );
-
-    // 5b. Massive curved scythe/sickle-bladed scorpion pincer claw
-    add(
-      `pincer_${sideName}_claw`,
-      `pincer_${sideName}_arm`,
-      [sx * 24, 17, 36],
-      [Math.min(sx * 11, sx * 30) - 5, 11, 33],
-      [Math.max(sx * 11, sx * 30) + 5, 25, 60],
-      ({ point }) => {
-        // Bulky armored chela palm
         fillTaperedTube(point, sx * 24, 17, 36, sx * 23, 17, 45, 4.4, 3.8, (x, y, z, t) =>
           t < 0.25 ? CHITIN_UMBER(x, y, z) : CHITIN_HIGHLIGHT(x, y, z),
         );
-        // Huge outer curving sickle blade sweeping sharply inward
         fillTaperedTube(point, sx * 25, 17, 44, sx * 25, 18, 53, 2.8, 1.8, (x, y, z) =>
           CHITIN_TERRACOTTA(x, y, z),
         );
         fillTaperedTube(point, sx * 25, 18, 53, sx * 14, 18, 58, 1.8, 0.7, (x, y, z, t) =>
           t > 0.55 ? CHITIN_DARK(x, y, z) : CHITIN_RUST(x, y, z),
         );
-        // Inner opposing serrated pincer thumb blade
         fillTaperedTube(point, sx * 19, 17, 44, sx * 15, 17, 52, 2.2, 0.7, (x, y, z, t) =>
           t > 0.6 ? CHITIN_DARK(x, y, z) : CHITIN_OCHRE(x, y, z),
         );
@@ -530,21 +552,18 @@ export function build(ctx = {}) {
     );
   });
 
-  add('tail_2', 'tail_1', [0, 39, -45], [-6, 37, -48], [6, 58, -28], ({ point }) => {
+  add('tail_2', 'tail_1', [0, 39, -45], [-6, 37, -48], [6, 65, -10], ({ point }) => {
     fillTaperedTube(point, 0, 39, -45, 0, 54, -32, 3.3, 2.9, (x, y, z, t) =>
       t > 0.85 ? CHITIN_UMBER(x, y, z) : CHITIN_SAND(x, y, z),
     );
     addDorsalChitinKeel(point, -39, 49, 1, 3);
-  });
-
-  add('tail_3', 'tail_2', [0, 54, -32], [-6, 51, -35], [6, 65, -10], ({ point }) => {
     fillTaperedTube(point, 0, 54, -32, 0, 59, -13, 2.9, 2.6, (x, y, z, t) =>
       t > 0.85 ? CHITIN_TERRACOTTA(x, y, z) : CHITIN_HIGHLIGHT(x, y, z),
     );
     addDorsalChitinKeel(point, -22, 59, 1, 3);
   });
 
-  add('tail_stinger', 'tail_3', [0, 59, -13], [-6, 44, -16], [6, 66, 12], ({ point }) => {
+  add('tail_stinger', 'tail_2', [0, 59, -13], [-6, 44, -16], [6, 66, 12], ({ point }) => {
     // Swollen glowing acid-venom telson bulb
     fillTaperedTube(point, 0, 59, -13, 0, 59, -3, 3.2, 4.4, (x, y, z, t) =>
       t > 0.45 && Math.abs(x) >= 2 ? VENOM_GLOW : CHITIN_TERRACOTTA(x, y, z),
@@ -577,36 +596,56 @@ export function build(ctx = {}) {
       const kneeY = lp.kneeY;
       const footX = sx * lp.footX;
 
-      // 7a. Upper arched chitin femur
-      add(
-        `leg_${sideName}${lp.idx}_upper`,
-        lp.parent,
-        [hipX, hipY, lp.hipZ],
-        [Math.min(hipX, kneeX) - 4, Math.min(hipY, kneeY) - 4, Math.min(lp.hipZ, lp.kneeZ) - 4],
-        [Math.max(hipX, kneeX) + 4, Math.max(hipY, kneeY) + 4, Math.max(lp.hipZ, lp.kneeZ) + 4],
-        ({ point }) => {
-          fillTaperedTube(point, hipX, hipY, lp.hipZ, kneeX, kneeY, lp.kneeZ, 2.3, 1.9, (x, y, z, t) =>
-            t > 0.85 ? CHITIN_UMBER(x, y, z) : CHITIN_OCHRE(x, y, z),
-          );
-        },
-      );
+      if (lp.idx === 2 || lp.idx === 3) {
+        add(
+          `leg_${sideName}${lp.idx}_upper`,
+          lp.parent,
+          [hipX, hipY, lp.hipZ],
+          [Math.min(hipX, kneeX, footX) - 4, 0, Math.min(lp.hipZ, lp.kneeZ, lp.footZ) - 4],
+          [Math.max(hipX, kneeX, footX) + 4, Math.max(hipY, kneeY) + 4, Math.max(lp.hipZ, lp.kneeZ, lp.footZ) + 4],
+          ({ point }) => {
+            fillTaperedTube(point, hipX, hipY, lp.hipZ, kneeX, kneeY, lp.kneeZ, 2.3, 1.9, (x, y, z, t) =>
+              t > 0.85 ? CHITIN_UMBER(x, y, z) : CHITIN_OCHRE(x, y, z),
+            );
+            fillTaperedTube(point, kneeX, kneeY, lp.kneeZ, footX, 1, lp.footZ, 1.8, 1.0, (x, y, z, t) =>
+              t > 0.85 ? CHITIN_DARK(x, y, z) : CHITIN_SAND(x, y, z),
+            );
+            point(footX, 0, lp.footZ, CHITIN_DARK(footX, 0, lp.footZ));
+            point(footX + sx, 0, lp.footZ, CHITIN_UMBER(footX + sx, 0, lp.footZ));
+          },
+        );
+      } else {
+        // 7a. Upper arched chitin femur
+        add(
+          `leg_${sideName}${lp.idx}_upper`,
+          lp.parent,
+          [hipX, hipY, lp.hipZ],
+          [Math.min(hipX, kneeX) - 4, Math.min(hipY, kneeY) - 4, Math.min(lp.hipZ, lp.kneeZ) - 4],
+          [Math.max(hipX, kneeX) + 4, Math.max(hipY, kneeY) + 4, Math.max(lp.hipZ, lp.kneeZ) + 4],
+          ({ point }) => {
+            fillTaperedTube(point, hipX, hipY, lp.hipZ, kneeX, kneeY, lp.kneeZ, 2.3, 1.9, (x, y, z, t) =>
+              t > 0.85 ? CHITIN_UMBER(x, y, z) : CHITIN_OCHRE(x, y, z),
+            );
+          },
+        );
 
-      // 7b. Lower slender tibia-tarsus descending strictly to y = 0
-      add(
-        `leg_${sideName}${lp.idx}_lower`,
-        `leg_${sideName}${lp.idx}_upper`,
-        [kneeX, kneeY, lp.kneeZ],
-        [Math.min(kneeX, footX) - 3, 0, Math.min(lp.kneeZ, lp.footZ) - 3],
-        [Math.max(kneeX, footX) + 3, kneeY + 3, Math.max(lp.kneeZ, lp.footZ) + 3],
-        ({ point }) => {
-          fillTaperedTube(point, kneeX, kneeY, lp.kneeZ, footX, 1, lp.footZ, 1.8, 1.0, (x, y, z, t) =>
-            t > 0.85 ? CHITIN_DARK(x, y, z) : CHITIN_SAND(x, y, z),
-          );
-          // Grounded tarsus claw tip strictly at y = 0
-          point(footX, 0, lp.footZ, CHITIN_DARK(footX, 0, lp.footZ));
-          point(footX + sx, 0, lp.footZ, CHITIN_UMBER(footX + sx, 0, lp.footZ));
-        },
-      );
+        // 7b. Lower slender tibia-tarsus descending strictly to y = 0
+        add(
+          `leg_${sideName}${lp.idx}_lower`,
+          `leg_${sideName}${lp.idx}_upper`,
+          [kneeX, kneeY, lp.kneeZ],
+          [Math.min(kneeX, footX) - 3, 0, Math.min(lp.kneeZ, lp.footZ) - 3],
+          [Math.max(kneeX, footX) + 3, kneeY + 3, Math.max(lp.kneeZ, lp.footZ) + 3],
+          ({ point }) => {
+            fillTaperedTube(point, kneeX, kneeY, lp.kneeZ, footX, 1, lp.footZ, 1.8, 1.0, (x, y, z, t) =>
+              t > 0.85 ? CHITIN_DARK(x, y, z) : CHITIN_SAND(x, y, z),
+            );
+            // Grounded tarsus claw tip strictly at y = 0
+            point(footX, 0, lp.footZ, CHITIN_DARK(footX, 0, lp.footZ));
+            point(footX + sx, 0, lp.footZ, CHITIN_UMBER(footX + sx, 0, lp.footZ));
+          },
+        );
+      }
     }
   }
 

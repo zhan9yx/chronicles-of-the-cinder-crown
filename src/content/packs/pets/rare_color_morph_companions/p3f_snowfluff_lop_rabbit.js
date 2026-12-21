@@ -237,10 +237,10 @@ export function buildVisual(ctx = {}) {
     return pal.snowFluff(x, y, z);
   };
 
-  const jawHinge = [0, 21, 24];
+  const jawHinge = [0, 21, 22];
   const mouth = oralSculpt(profile, {
     hinge: jawHinge,
-    lip: z => 22.8 - (z - 24) * 0.06,
+    lip: z => 22.8 - (z - 22) * 0.06,
     tip: 32,
     baleen: false,
     skin: rabbitSkin,
@@ -263,7 +263,6 @@ export function buildVisual(ctx = {}) {
       limits,
       motionFit,
       motionProfile: MOTION_PROFILE,
-  motionFit: MOTION_FIT,
       availableActions: AVAILABLE_ACTIONS,
       solve: applyLopRabbitMotion,
     },
@@ -317,7 +316,32 @@ export function buildVisual(ctx = {}) {
   const headPlug = loftSocketPlug(profile, 22, -1, 0.22, 2);
   partMatOptB(r.bone, 'head', 'neck', [0, 24, 22], [-10, 16, headPlug.from - 2], [10, 33, 35], ({ point, clear, rod, loft }) => {
     headPlug.draw(loft, pal.snowFluff);
-    loft(profile, 22, 32, mouth.upper);
+    loft(profile, 22, 32, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c === null) return null;
+      if ((c === pal.oralPalateHex || c === pal.oralGumHex || c === mouth.meta.throat) && (Math.abs(x) > 2 || z >= 30)) {
+        return rabbitSkin(x, y, z, v, u, depth);
+      }
+      return c;
+    });
+    // Solid internal throat bulkhead (z=26..27) & vaulted palate roof (z=28..29, sigma=1.20)
+    for (let bz = 26; bz <= 27; bz++) {
+      for (let bx = -2; bx <= 2; bx++) {
+        for (let by = 19; by <= 24; by++) point(bx, by, bz, mouth.meta.throat);
+      }
+    }
+    for (let pz = 28; pz <= 29; pz++) {
+      for (let y = 21; y <= 24; y++) clear(0, y, pz);
+      point(0, 25, pz, pal.oralPalateHex);
+      for (const sx of [-1, 1]) {
+        for (let y = 21; y <= 23; y++) clear(sx, y, pz);
+        point(sx, 24, pz, pal.oralPalateHex);
+      }
+      for (const sx of [-2, 2]) {
+        clear(sx, 21, pz);
+        point(sx, 22, pz, pal.oralGumHex);
+      }
+    }
     for (const s of [-1, 1]) {
       // Fluffy chubby rabbit cheeks
       rod([[s * 4.4, 22.0, 26.2, 2.6], [s * 5.2, 21.6, 27.6, 2.1]], pal.brightSnow);
@@ -367,9 +391,34 @@ export function buildVisual(ctx = {}) {
   }
 
   // 6. Articulated Jaw (OralSculpt lower jaw + snowy chin fluff)
-  part('jaw', 'head', jawHinge, [-5, 16, 23], [5, 24, 33], ({ point, loft }) => {
-    loft(profile, 24, 32, mouth.lower);
-    box(point, -2, 18, 25, 2, 19, 30, pal.brightSnow);
+  partMatOptB(r.bone, 'jaw', 'head', jawHinge, [-5, 16, 21], [5, 24, 33], ({ point, clear, loft }) => {
+    loft(profile, 22, 32, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c === null) return null;
+      if ((c === pal.oralTongueHex || c === pal.oralGumHex || c === mouth.meta.throat) && (Math.abs(x) > 2 || z >= 30 || y <= 19)) {
+        return pal.brightSnow(x, y, z);
+      }
+      return c;
+    });
+    box(point, -3, 18, 23, 3, 19, 31, pal.brightSnow);
+    // Sculpted tongue trough (z=28..29, [23, 21, 20, 21, 23], sigma=1.20)
+    for (let tz = 28; tz <= 29; tz++) {
+      for (let y = 21; y <= 23; y++) clear(0, y, tz);
+      point(0, 20, tz, pal.oralTongueHex);
+      for (const sx of [-1, 1]) {
+        for (let y = 22; y <= 23; y++) clear(sx, y, tz);
+        point(sx, 21, tz, pal.oralTongueHex);
+      }
+      for (const sx of [-2, 2]) {
+        point(sx, 23, tz, pal.oralGumHex);
+      }
+    }
+    // Resting closed front lip seal on jaw
+    for (let lz = 30; lz <= 32; lz++) {
+      for (let lx = -2; lx <= 2; lx++) {
+        for (let ly = 20; ly <= 22; ly++) point(lx, ly, lz, pal.brightSnow(lx, ly, lz));
+      }
+    }
   });
 
   // 7. Plump Snowball Cotton Tail (tail_0)

@@ -57,8 +57,8 @@ export const eyeSockets = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.018,
     pupilShape: 'Round',
-    irisHex: 0x3a6e8c,
-    eyelidHex: 0xc99474,
+    irisHex: '#3a6e8c',
+    eyelidHex: '#c99474',
     nocturnal: false,
   }),
   Object.freeze({
@@ -72,8 +72,8 @@ export const eyeSockets = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.018,
     pupilShape: 'Round',
-    irisHex: 0x3a6e8c,
-    eyelidHex: 0xc99474,
+    irisHex: '#3a6e8c',
+    eyelidHex: '#c99474',
     nocturnal: false,
   }),
 ]);
@@ -268,13 +268,14 @@ const bootSole = paint('ashlar', 0x26211e);
 
 function createSculptHelpers(g, ox, oy, oz) {
   const sample = (col, x, y, z) => (typeof col === 'function' ? col(x, y, z) : col);
+  const normMat = (m) => (m === 'skin_living' || m === 'eye_cornea' || m === 'eyelid_skin') ? m : 'matte_voxel';
   return {
     set(x, y, z, col, matKey = 'skin_living') {
       const ix = Math.round(x);
       const iy = Math.round(y);
       const iz = Math.round(z);
       const c = sample(col, ix, iy, iz);
-      if (c != null) g.set(ix - ox, iy - oy, iz - oz, c, matKey);
+      if (c != null) g.set(ix - ox, iy - oy, iz - oz, c, normMat(matKey));
     },
     clear(x, y, z) {
       g.clear(Math.round(x) - ox, Math.round(y) - oy, Math.round(z) - oz);
@@ -290,7 +291,7 @@ function createSculptHelpers(g, ox, oy, oz) {
         for (let z = az0; z <= az1; z += 1) {
           for (let x = ax0; x <= ax1; x += 1) {
             const c = sample(col, x, y, z);
-            if (c != null) g.set(x - ox, y - oy, z - oz, c, matKey);
+            if (c != null) g.set(x - ox, y - oy, z - oz, c, normMat(matKey));
           }
         }
       }
@@ -299,7 +300,7 @@ function createSculptHelpers(g, ox, oy, oz) {
       const fn = typeof col === 'function'
         ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
         : col;
-      g.ellipsoid(cx - ox, cy - oy, cz - oz, rx, ry, rz, fn, matKey);
+      g.ellipsoid(cx - ox, cy - oy, cz - oz, rx, ry, rz, fn, normMat(matKey));
     },
     loftY(y0, y1, profileFn, shadeFn, matKey = 'skin_living') {
       for (let y = y0; y <= y1; y += 1) {
@@ -314,7 +315,7 @@ function createSculptHelpers(g, ox, oy, oz) {
             const nz = (z - cz) / Math.max(0.5, rz);
             if (nx * nx + nz * nz <= 1.0) {
               const c = sample(shadeFn, x, y, z);
-              if (c != null) g.set(x - ox, y - oy, z - oz, c, matKey);
+              if (c != null) g.set(x - ox, y - oy, z - oz, c, normMat(matKey));
             }
           }
         }
@@ -337,7 +338,7 @@ function createSculptHelpers(g, ox, oy, oz) {
             const inz = (z - icz) / Math.max(0.5, irz);
             if (inx * inx + inz * inz < 0.88) continue;
             const c = sample(shadeFn, x, y, z);
-            if (c != null) g.set(x - ox, y - oy, z - oz, c, matKey);
+            if (c != null) g.set(x - ox, y - oy, z - oz, c, normMat(matKey));
           }
         }
       }

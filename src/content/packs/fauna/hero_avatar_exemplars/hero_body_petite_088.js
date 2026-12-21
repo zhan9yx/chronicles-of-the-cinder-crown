@@ -45,8 +45,8 @@ export const eyeSockets = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.018,
     pupilShape: 'Round',
-    irisHex: 0x5c422e,
-    eyelidHex: 0xd6a688,
+    irisHex: '#5c422e',
+    eyelidHex: '#d6a688',
     nocturnal: false,
   }),
   Object.freeze({
@@ -60,8 +60,8 @@ export const eyeSockets = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.018,
     pupilShape: 'Round',
-    irisHex: 0x5c422e,
-    eyelidHex: 0xd6a688,
+    irisHex: '#5c422e',
+    eyelidHex: '#d6a688',
     nocturnal: false,
   }),
 ]);

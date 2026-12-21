@@ -289,12 +289,12 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
 }
 
 export function buildVisual(ctx = {}) {
-  const jawHinge = [0, 25, 20];
+  const jawHinge = [0, 25, 15];
   const mouthLip = (z) => 25.5 - 0.06 * Math.max(0, z - 20);
   const mouth = oralSculpt(SPARROW_SECTIONS, {
     hinge: jawHinge,
     lip: mouthLip,
-    tip: 27,
+    tip: 22,
     baleen: false,
     skin: shadeSparrowHead,
     gum: PAL.gum,
@@ -304,7 +304,7 @@ export function buildVisual(ctx = {}) {
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 15, tip: 22 },
     limits: SPARROW_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? SPARROW_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? SPARROW_MOTION_PROFILE,
@@ -334,7 +334,15 @@ export function buildVisual(ctx = {}) {
           g.set(ix, iy, iz, c, mat);
         }
       };
-      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+      const clearMat = (x, y, z) => {
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.clear(ix, iy, iz);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat, clearMat));
     });
 
   // 1. AXIAL SONGBIRD BODY: pelvis -> torso -> neck_0 + notched forked tail_0
@@ -424,16 +432,8 @@ export function buildVisual(ctx = {}) {
     [0, 26, 14],
     [evenLo(-9), evenLo(19), evenLo(Math.min(9, headPlug.from))],
     [9, 36, 29],
-    ({ point, loft }, setMat) => {
+    ({ point, loft }, setMat, clearMat) => {
       headPlug.draw(loft, PAL.crownDark);
-      // Compact internal throat core tucked strictly behind the beak base
-      for (let z = 18; z <= jawHinge[2]; z++) {
-        for (let x = -1; x <= 1; x++) {
-          for (let y = 24; y <= 26; y++) {
-            point(x, y, z, PAL.throat);
-          }
-        }
-      }
 
       loft(SPARROW_SECTIONS, 14, 27, (x, y, z) => {
         if (z >= 21 && y < mouthLip(z)) return null;
@@ -443,6 +443,28 @@ export function buildVisual(ctx = {}) {
       // Crisp short conical upper beak tip
       point(0, 25, 27, PAL.beakDark);
       point(0, 26, 26, PAL.beakDark);
+
+      // Compact internal throat bulkhead strictly inside wide skull (z=14..15, zero exterior bleed)
+      for (let z = 14; z <= 15; z++) {
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 23; y <= 27; y++) {
+            point(x, y, z, z === 15 ? PAL.throat : PAL.crownDark);
+          }
+        }
+      }
+      // Vaulted internal palate roof strictly inside skull cavity behind beak base (z=17..19, x=-2..2)
+      for (let z = 17; z <= 19; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const roofY = 26 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+          for (let y = 22; y < roofY; y++) clearMat(x, y, z);
+          point(x, roofY, z, PAL.palate);
+        }
+      }
+      // Clear central lower beak slot at z=20..22 under upper beak so open-mouth ray (0, 25) is clear
+      for (let z = 20; z <= 22; z++) {
+        clearMat(0, 25, z);
+      }
 
       // Bright glossy black songbird eyes with crisp catchlight (semantic eyelid + cornea)
       for (const s of [-1, 1]) {
@@ -463,21 +485,37 @@ export function buildVisual(ctx = {}) {
     }
   );
 
-  // 3. JAW: Compact hinged lower conical seed-eating bill (no oversized condyle or teeth)
-  part(
+  // 3. JAW: Compact hinged lower conical seed-eating bill + recessed internal tongue trough (zero exterior pink)
+  partEye(
     'jaw',
     'head',
     jawHinge,
-    [evenLo(-4), evenLo(22), evenLo(19)],
+    [evenLo(-4), evenLo(21), evenLo(15)],
     [4, 27, 27],
-    ({ point, loft, rod }) => {
+    ({ point, loft, rod }, _setMat, clearMat) => {
       rod(
         [
           [-0.9, jawHinge[1], jawHinge[2], 0.7],
           [0.9, jawHinge[1], jawHinge[2], 0.7],
         ],
-        PAL.beakBase
+        PAL.spotBlack
       );
+      // Internal tongue trough strictly inside skull behind beak base (z=17..19, x=-2..2)
+      for (let z = 17; z <= 19; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const floorY = 25 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+          for (let y = floorY + 1; y <= 27; y++) clearMat(x, y, z);
+          point(x, floorY, z, PAL.tongue);
+          for (let y = 21; y < floorY; y++) point(x, y, z, PAL.spotBlack);
+        }
+      }
+      // Solid jet-black throat bib front seal at z=20 (zero pink bleed on front bib)
+      for (let x = -2; x <= 2; x++) {
+        point(x, 22, 20, PAL.spotBlack);
+        point(x, 23, 20, PAL.spotBlack);
+        point(x, 24, 20, PAL.spotBlack);
+      }
       loft(SPARROW_SECTIONS, 21, 26, (x, y, z) => {
         if (y >= mouthLip(z)) return null;
         return z >= 25 ? PAL.beakDark : z >= 23 ? PAL.beakMid : PAL.beakBase;
@@ -786,8 +824,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.008,
     pupilShape: 'Round',
-    irisHex: 0x1a1412,
-    eyelidHex: 0x5a3c28,
+    irisHex: '#1a1412',
+    eyelidHex: '#5a3c28',
     nocturnal: false,
   }),
   Object.freeze({
@@ -801,8 +839,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.008,
     pupilShape: 'Round',
-    irisHex: 0x1a1412,
-    eyelidHex: 0x5a3c28,
+    irisHex: '#1a1412',
+    eyelidHex: '#5a3c28',
     nocturnal: false,
   }),
 ]);

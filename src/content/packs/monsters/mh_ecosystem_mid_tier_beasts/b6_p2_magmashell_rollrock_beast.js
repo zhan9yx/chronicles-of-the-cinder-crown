@@ -74,8 +74,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.028,
     pupilShape: 'Round',
-    irisHex: 0xff6e24,
-    eyelidHex: 0x2c2628,
+    irisHex: '#ff6e24',
+    eyelidHex: '#2c2628',
     nocturnal: false,
   }),
   Object.freeze({
@@ -89,8 +89,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.028,
     pupilShape: 'Round',
-    irisHex: 0xff6e24,
-    eyelidHex: 0x2c2628,
+    irisHex: '#ff6e24',
+    eyelidHex: '#2c2628',
     nocturnal: false,
   }),
 ]);
@@ -458,7 +458,45 @@ function sculptorWithHeadMat(r) {
   // 5. HEAD (tapered armored pangolin/armadillo skull, head shield plate, glowing ember eyes)
   part('head', 'spine_3', [0, 14, 23], [-8, 9, 19], [8, 22, 39], (draw) => {
     plugHead.draw(draw.loft, PAL.charcoalDark);
-    draw.loft(rollrockProfile, 23, 37, mouth.upper);
+    const isOralRR = (c) => c === PAL.gumRed || c === PAL.palateDark || c === PAL.tongueLong || c === mouth.meta.throat;
+    draw.loft(rollrockProfile, 23, 37, (x, y, z, v, u, depth) => {
+      const lipZ = Math.round(12.8 - Math.max(0, z - 26) * 0.08);
+      if (z >= 33 && z <= 34 && Math.abs(x) <= 2) {
+        if (x === 0) {
+          if (y < lipZ + 2) return null;
+          if (y === lipZ + 2) return PAL.palateDark;
+        } else if (Math.abs(x) === 1) {
+          if (y < lipZ + 1) return null;
+          if (y === lipZ + 1) return PAL.palateDark;
+        } else {
+          if (y < lipZ - 1) return null;
+          if (y <= lipZ) return shadeVolcanicLimb(x, y, z, v, u);
+        }
+      }
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralRR(c) && (Math.abs(u) >= 0.50 || z >= 35)) return shadeVolcanicLimb(x, y, z, v, u);
+      return c;
+    });
+    // Internal throat bulkhead strictly inside the skull behind the oral cavity (prevents see-through leaks)
+    for (let z = 28; z <= 30; z++) {
+      for (let y = 10; y <= 14; y++) {
+        for (let x = -2; x <= 2; x++) {
+          draw.point(x, y, z, mouth.meta.throat);
+        }
+      }
+      for (let y = 10; y <= 14; y++) {
+        for (const s of [-3, 3]) draw.point(s, y, z, PAL.charcoalDark);
+      }
+    }
+    for (let z = 33; z <= 34; z++) {
+      const lipZ = Math.round(12.8 - Math.max(0, z - 26) * 0.08);
+      for (const s of [-2, 2]) {
+        draw.point(s, lipZ - 1, z, PAL.basaltShell);
+        draw.point(s, lipZ, z, PAL.basaltShell);
+      }
+      draw.point(0, lipZ + 2, z, PAL.palateDark);
+    }
     mouth.dentition(draw, true);
 
     // Triangular armored cranial basalt shield with molten hairline seam
@@ -513,20 +551,48 @@ function sculptorWithHeadMat(r) {
     draw.point(0, 13, 37, PAL.charcoalDark);
   });
 
-  // 6. JAW (tapered lower jaw with long protruding anteater/armadillo crimson tongue)
-  part('jaw', 'head', hinge, [-6, 9, 25], [6, 15, 43], (draw) => {
-    draw.loft(rollrockProfile, 26, 36, mouth.lower);
+  // 6. JAW (tapered lower jaw with recessed inner crimson tongue trough, zero exterior bleed)
+  part('jaw', 'head', hinge, [-6, 8, 25], [6, 15, 37], (draw) => {
+    const isOralRRJaw = (c) => c === PAL.gumRed || c === PAL.palateDark || c === PAL.tongueLong || c === mouth.meta.throat;
+    draw.loft(rollrockProfile, 26, 36, (x, y, z, v, u, depth) => {
+      const lipZ = Math.round(12.8 - Math.max(0, z - 26) * 0.08);
+      if (y < lipZ && (Math.abs(u) >= 0.55 || z >= 35)) return shadeVolcanicLimb(x, y, z, v, u);
+      if (z >= 33 && z <= 34 && Math.abs(x) <= 2 && y < lipZ) {
+        if (Math.abs(x) <= 1) {
+          if (y > lipZ - 3) return null;
+          if (y === lipZ - 3) return PAL.tongueLong;
+          return PAL.charcoalDark;
+        }
+        return PAL.charcoalDark;
+      }
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralRRJaw(c) && (Math.abs(u) >= 0.50 || z >= 35)) return shadeVolcanicLimb(x, y, z, v, u);
+      return c;
+    });
+    for (let z = 33; z <= 34; z++) {
+      const lipZ = Math.round(12.8 - Math.max(0, z - 26) * 0.08);
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, lipZ - 3, z, PAL.tongueLong);
+        draw.point(x, lipZ - 4, z, PAL.charcoalDark);
+      }
+      for (const s of [-2, 2]) {
+        for (let y = lipZ - 4; y <= lipZ - 1; y++) {
+          draw.point(s, y, z, PAL.charcoalDark);
+        }
+      }
+    }
+    // Solid front volcanic chin wall at z=35..36 hiding internal tongue trough when jaw is closed
+    for (let z = 35; z <= 36; z++) {
+      const lipZ = Math.round(12.8 - Math.max(0, z - 26) * 0.08);
+      const hw = z === 35 ? 2 : 1;
+      for (let x = -hw; x <= hw; x++) {
+        for (let y = lipZ - 4; y <= lipZ - 1; y++) {
+          draw.point(x, y, z, y === lipZ - 1 ? PAL.basaltShell : PAL.charcoalDark);
+        }
+      }
+    }
     mouth.dentition(draw, false);
-
-    // Long curved crimson-pink insectivore/slag-licking tongue projecting past snout tip
-    draw.rod(
-      [
-        [0, 11.8, 32.0, 0.85],
-        [0, 11.4, 37.8, 0.75],
-        [0, 10.6, 41.2, 0.55],
-      ],
-      PAL.tongueLong,
-    );
   });
 
   // 7-12. MASSIVE BURROWING FORELIMBS (FL / FR)

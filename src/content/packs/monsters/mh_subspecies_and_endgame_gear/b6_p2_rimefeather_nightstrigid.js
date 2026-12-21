@@ -162,9 +162,10 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
-// Broad raptor-strigid clawed paws pivot at y = 3 voxels, soles strictly at y = 0 (-3 * 0.025 = -0.075m)
-const SOLE_Y_M = Number((-3 * VOXEL_SIZE).toFixed(5));
-const SOLE_Z_M = Number((2.5 * VOXEL_SIZE).toFixed(5));
+// Broad raptor-strigid clawed paws folded into leg_*_lower (knee pivot at y = 13, soles strictly at y = 0)
+const SOLE_Y_M = Number((-13 * VOXEL_SIZE).toFixed(5));
+const SOLE_Z_F_M = Number((3.5 * VOXEL_SIZE).toFixed(5));
+const SOLE_Z_B_M = Number((4.5 * VOXEL_SIZE).toFixed(5));
 const UP_AXIS = Object.freeze([0, 1, 0]);
 const FWD_AXIS = Object.freeze([0, 0, 1]);
 
@@ -174,29 +175,29 @@ export const MOTION_FIT = Object.freeze({
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
-      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'foot_FL']),
-      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower']),
+      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_F_M]),
       up: UP_AXIS,
       forward: FWD_AXIS,
     }),
     Object.freeze({
       id: 'FR',
-      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'foot_FR']),
-      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower']),
+      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_F_M]),
       up: UP_AXIS,
       forward: FWD_AXIS,
     }),
     Object.freeze({
       id: 'BL',
-      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'foot_BL']),
-      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower']),
+      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_B_M]),
       up: UP_AXIS,
       forward: FWD_AXIS,
     }),
     Object.freeze({
       id: 'BR',
-      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'foot_BR']),
-      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower']),
+      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_B_M]),
       up: UP_AXIS,
       forward: FWD_AXIS,
     }),
@@ -226,11 +227,11 @@ export const MOTION_FIT = Object.freeze({
     }),
     Object.freeze({
       id: 'tail_fan',
-      bone: 'tail_2',
+      bone: 'tail_0',
       at: Object.freeze([
         0,
-        Number((1 * VOXEL_SIZE).toFixed(5)),
-        Number((-8 * VOXEL_SIZE).toFixed(5)),
+        Number((-1 * VOXEL_SIZE).toFixed(5)),
+        Number((-31 * VOXEL_SIZE).toFixed(5)),
       ]),
       up: UP_AXIS,
       forward: FWD_AXIS,
@@ -364,9 +365,9 @@ function fillStrigidTalonPaw(point, footX, footZ) {
 
 export function build(ctx = {}) {
   const mouth = oralSculpt(BODY_PROFILE, {
-    hinge: [0, 36.0, 37],
+    hinge: [0, 36.0, 35],
     lip: MOUTH_LIP,
-    tip: 45,
+    tip: 46,
     skin: shadeNightStrigid,
     gum: ORAL_GUM,
     palate: ORAL_PALATE,
@@ -396,16 +397,9 @@ export function build(ctx = {}) {
         n.rotation.x += isRoar || isBite
           ? 0.54 * (0.5 + 0.5 * Math.sin(t * 6.0))
           : 0.04 * (0.5 + 0.5 * Math.sin(t * 1.7));
-      } else if (n.name === 'ear_L' || n.name === 'ear_R') {
-        const s = n.name.endsWith('_R') ? 1 : -1;
-        n.rotation.z += s * (isRoar ? 0.22 : 0.08 * Math.sin(t * 2.5 + (s > 0 ? 0.4 : 0)));
-
       } else if (n.name === 'tail_0') {
         n.rotation.x += isGlide ? -0.1 : 0.05 * Math.sin(t * 2.2);
-      } else if (n.name === 'tail_1') {
         n.rotation.y += 0.14 * Math.sin(t * 2.2 - 0.5);
-      } else if (n.name === 'tail_2') {
-        n.rotation.y += 0.2 * Math.sin(t * 2.2 - 1.0);
       }
     },
   });
@@ -458,9 +452,43 @@ export function build(ctx = {}) {
     }
   });
 
-  // 4. Owl Head with Pale Facial Feather Disc, Night-Vision Cyan Eyes & Hooked Beak (`head`, z = 29..46)
-  sculptMatBone(builder, 'head', 'neck', [0, 38, 29], [-14, 29, 26], [14, 49, 49], ({ point, clear, loft }) => {
-    loft(BODY_PROFILE, 29, 46, mouth.upper);
+  // 4. Owl Head with Pale Facial Feather Disc, Night-Vision Cyan Eyes, Ear-Tufts & Hooked Beak (`head`, z = 29..46)
+  sculptMatBone(builder, 'head', 'neck', [0, 38, 29], [-16, 29, 26], [16, 56, 49], ({ point, clear, loft }) => {
+    const isOralNS = (c) => c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE || c === mouth.meta.throat;
+    loft(BODY_PROFILE, 29, 46, (x, y, z, v, u, depth) => {
+      const lipZ = Math.round(MOUTH_LIP(z));
+      if (z >= 42 && z <= 43 && Math.abs(x) <= 2) {
+        if (x === 0) {
+          if (y < lipZ + 3) return null;
+          if (y === lipZ + 3) return ORAL_PALATE;
+        } else if (Math.abs(x) === 1) {
+          if (y < lipZ + 2) return null;
+          if (y === lipZ + 2) return ORAL_PALATE;
+        } else {
+          if (y < lipZ) return null;
+          if (y === lipZ) return BEAK_ICE_BLACK(x, y, z);
+        }
+      }
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralNS(c) && (Math.abs(u) >= 0.52 || z >= 44)) return shadeNightStrigid(x, y, z, v, u);
+      return c;
+    });
+    // Internal throat bulkhead strictly inside skull behind oral cavity
+    for (let z = 38; z <= 40; z += 1) {
+      for (let y = 34; y <= 37; y += 1) {
+        for (let x = -2; x <= 2; x += 1) {
+          point(x, y, z, mouth.meta.throat);
+        }
+      }
+    }
+    for (let z = 42; z <= 43; z += 1) {
+      const lipZ = Math.round(MOUTH_LIP(z));
+      for (const s of [-2, 2]) {
+        point(s, lipZ, z, BEAK_ICE_BLACK(s, lipZ, z));
+      }
+      point(0, lipZ + 3, z, ORAL_PALATE);
+    }
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, FROST_SILVER);
 
@@ -485,6 +513,10 @@ export function build(ctx = {}) {
         for (let dx = -1; dx <= 1; dx += 1) {
           clear(sx * 4 + dx, 40 + dy, 41);
           clear(sx * 4 + dx, 40 + dy, 42);
+          if (dy <= 0) {
+            clear(sx * 4 + dx, 40 + dy, 43);
+            clear(sx * 4 + dx, 40 + dy, 44);
+          }
         }
       }
       for (let dy = -1; dy <= 0; dy += 1) {
@@ -503,38 +535,61 @@ export function build(ctx = {}) {
         point(sx * 4 + dx, 42, 41, 0x334155, 'eyelid_skin');
         point(sx * 4 + dx, 42, 42, 0x334155, 'eyelid_skin');
       }
+      // Swept glowing frost owl ear-tufts sculpted onto head (saves 2 draw calls)
+      const ex = sx * 6;
+      fillTaperedTube(point, ex, 44, 36, ex + sx * 7, 54, 29, 2.1, 0.75, (x, y, z, t) =>
+        t > 0.6 ? RIME_CYAN : t > 0.3 ? RIME_EDGE : PLUME_NIGHT_SLATE(x, y, z),
+      );
     }
 
-    // Razor hooked ice-black upper raptor beak curving down at tip
-    fillTaperedTube(point, 0, 38, 43, 0, 34, 48, 2.2, 0.7, (x, y, z) => BEAK_ICE_BLACK(x, y, z));
+    // Razor hooked ice-black upper raptor beak curving down at tip (starts at z=44 to keep oral cavity clear)
+    fillTaperedTube(point, 0, 38, 44, 0, 34, 48, 2.0, 0.7, (x, y, z) => BEAK_ICE_BLACK(x, y, z));
   });
 
-  // 5. Articulated Lower Beak Mandible (`jaw`)
-  add('jaw', 'head', [0, 36, 37], [-5, 31, 36], [5, 37, 46], ({ point, rod, loft }) => {
-    loft(BODY_PROFILE, 37, 45, mouth.lower);
+  // 5. Articulated Lower Beak Mandible (`jaw`, recessed inner tongue trough + sealed black beak front)
+  add('jaw', 'head', [0, 36, 35], [-5, 31, 34], [5, 37, 46], ({ point, rod, loft }) => {
+    const isOralNSJaw = (c) => c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE || c === mouth.meta.throat;
+    loft(BODY_PROFILE, 35, 45, (x, y, z, v, u, depth) => {
+      const lipZ = Math.round(MOUTH_LIP(z));
+      if (y < lipZ && (Math.abs(u) >= 0.55 || z >= 44)) return BEAK_ICE_BLACK(x, y, z);
+      if (z >= 42 && z <= 43 && Math.abs(x) <= 2 && y < lipZ) {
+        if (Math.abs(x) <= 1) {
+          if (y > lipZ - 3) return null;
+          if (y === lipZ - 3) return ORAL_TONGUE;
+          return BEAK_ICE_BLACK(x, y, z);
+        }
+        return BEAK_ICE_BLACK(x, y, z);
+      }
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralNSJaw(c) && (Math.abs(u) >= 0.52 || z >= 44)) return BEAK_ICE_BLACK(x, y, z);
+      return c;
+    });
+    for (let z = 42; z <= 43; z += 1) {
+      const lipZ = Math.round(MOUTH_LIP(z));
+      for (let x = -1; x <= 1; x += 1) {
+        point(x, lipZ - 3, z, ORAL_TONGUE);
+        point(x, lipZ - 4, z, BEAK_ICE_BLACK(x, lipZ - 4, z));
+      }
+      for (const s of [-2, 2]) {
+        for (let y = lipZ - 4; y <= lipZ - 1; y += 1) {
+          point(s, y, z, BEAK_ICE_BLACK(s, y, z));
+        }
+      }
+    }
+    // Solid front black lower beak wall at z=44..45 hiding internal tongue trough when closed
+    for (let z = 44; z <= 45; z += 1) {
+      const lipZ = Math.round(MOUTH_LIP(z));
+      const hw = z === 44 ? 2 : 1;
+      for (let x = -hw; x <= hw; x += 1) {
+        for (let y = lipZ - 4; y <= lipZ - 1; y += 1) {
+          point(x, y, z, BEAK_ICE_BLACK(x, y, z));
+        }
+      }
+    }
     mouth.dentition({ point }, false);
-    fillTaperedTube(point, 0, 34, 41, 0, 33, 45, 1.5, 0.6, (x, y, z) => BEAK_ICE_BLACK(x, y, z));
+    fillTaperedTube(point, 0, 34, 44, 0, 33, 45, 1.3, 0.6, (x, y, z) => BEAK_ICE_BLACK(x, y, z));
   });
-
-  // 6. Swept Glowing Frost Owl Ear-Tufts (`ear_L`, `ear_R`)
-  for (const [sideName, sx] of [
-    ['L', -1],
-    ['R', 1],
-  ]) {
-    const ex = sx * 6;
-    add(
-      `ear_${sideName}`,
-      'head',
-      [ex, 44, 36],
-      [Math.min(ex, ex + sx * 8) - 2, 42, 27],
-      [Math.max(ex, ex + sx * 8) + 2, 56, 39],
-      ({ point }) => {
-        fillTaperedTube(point, ex, 44, 36, ex + sx * 7, 54, 29, 2.1, 0.75, (x, y, z, t) =>
-          t > 0.6 ? RIME_CYAN : t > 0.3 ? RIME_EDGE : PLUME_NIGHT_SLATE(x, y, z),
-        );
-      },
-    );
-  }
 
   // 7. 4-Segment Folding Silent Rime-Feathered Wings (`wing_{L,R}_{shoulder,inner,wrist,tip}`)
   for (const [sideName, sx] of [
@@ -639,20 +694,14 @@ export function build(ctx = {}) {
     );
   }
 
-  // 8. 3-Segment Layered Frost-Tipped Owl Fan Tail (`tail_0..tail_2`)
-  add('tail_0', 'pelvis', [0, 26, -26], [-7, 21, -39], [7, 31, -24], ({ point }) => {
+  // 8. Layered Frost-Tipped Owl Fan Tail (`tail_0`, merged single-draw fan)
+  add('tail_0', 'pelvis', [0, 26, -26], [-15, 20, -64], [15, 31, -24], ({ point }) => {
     fillTaperedTube(point, 0, 26, -25, 0, 26, -37, 3.6, 2.8, (x, y, z) => PLUME_NIGHT_SLATE(x, y, z));
-  });
-
-  add('tail_1', 'tail_0', [0, 26, -37], [-11, 21, -51], [11, 31, -35], ({ point }) => {
     for (const ox of [-5, 0, 5]) {
       fillTaperedTube(point, ox * 0.4, 26, -36, ox * 1.6, 25, -49, 2.2, 1.8, (x, y, z, t) =>
         t > 0.7 ? FROST_SILVER(x, y, z) : PLUME_STEEL(x, y, z),
       );
     }
-  });
-
-  add('tail_2', 'tail_1', [0, 25, -49], [-15, 20, -64], [15, 30, -47], ({ point }) => {
     for (const ox of [-10, -5, 0, 5, 10]) {
       fillTaperedTube(point, ox * 0.6, 25, -48, ox * 1.2, 24, -61, 1.8, 0.9, (x, y, z, t) =>
         t > 0.65 ? RIME_CYAN : t > 0.35 ? RIME_EDGE : FROST_BELLY(x, y, z),
@@ -660,7 +709,7 @@ export function build(ctx = {}) {
     }
   });
 
-  // 9. Four Muscular Feathered Talon-Clawed Strigid Limbs (Grounded strictly at y = 0)
+  // 9. Four Muscular Feathered Talon-Clawed Strigid Limbs (2-segment with talons merged into lower, grounded at y = 0)
   const legDefs = [
     { key: 'FL', parent: 'torso', isFront: true, sx: -1, hipX: -10, hipY: 25, hipZ: 12, kneeX: -11, kneeY: 13, kneeZ: 13, footX: -11, footZ: 14 },
     { key: 'FR', parent: 'torso', isFront: true, sx: 1, hipX: 10, hipY: 25, hipZ: 12, kneeX: 11, kneeY: 13, kneeZ: 13, footX: 11, footZ: 14 },
@@ -686,8 +735,8 @@ export function build(ctx = {}) {
       `leg_${l.key}_lower`,
       `leg_${l.key}_upper`,
       [l.kneeX, l.kneeY, l.kneeZ],
-      [Math.min(l.kneeX, l.footX) - 5, 2, Math.min(l.kneeZ, l.footZ) - 5],
-      [Math.max(l.kneeX, l.footX) + 5, l.kneeY + 3, Math.max(l.kneeZ, l.footZ) + 5],
+      [Math.min(l.kneeX, l.footX) - 5, 0, Math.min(l.kneeZ, l.footZ) - 5],
+      [Math.max(l.kneeX, l.footX) + 5, l.kneeY + 3, Math.max(l.kneeZ, l.footZ) + 6],
       ({ point }) => {
         fillTaperedTube(point, l.kneeX, l.kneeY, l.kneeZ, l.footX, 3, l.footZ, 3.2, 2.6, (x, y, z) =>
           y < 8 ? FROST_BELLY(x, y, z) : PLUME_STEEL(x, y, z),
@@ -696,16 +745,6 @@ export function build(ctx = {}) {
         fillTaperedTube(point, l.kneeX, l.kneeY, l.kneeZ - 1, l.kneeX, l.kneeY - 3, l.kneeZ - 4, 1.8, 0.7, (x, y, z, t) =>
           t > 0.6 ? RIME_EDGE : FROST_SILVER(x, y, z),
         );
-      },
-    );
-
-    add(
-      `foot_${l.key}`,
-      `leg_${l.key}_lower`,
-      [l.footX, 3, l.footZ],
-      [l.footX - 4, 0, l.footZ - 4],
-      [l.footX + 4, 4, l.footZ + 6],
-      ({ point }) => {
         fillStrigidTalonPaw(point, l.footX, l.footZ);
       },
     );

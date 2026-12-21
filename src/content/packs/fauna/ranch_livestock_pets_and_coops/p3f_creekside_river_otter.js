@@ -279,7 +279,7 @@ export function buildVisual(ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 29, tip: 34 },
     lodStep: 2,
   });
 
@@ -292,33 +292,24 @@ export function buildVisual(ctx = {}) {
 
   // 1. PELVIS: Sleek streamlined otter hindquarters
   partMat('pelvis', 'root', [0, 14, -14], [-10, 7, -26], [10, 24, -2], ({ loft }) => {
-    loft(OTTER_PROFILE, -24, -4, (x, y, z, v) => {
-      if (v > 0.45) return [shadeOtterCoat(x, y, z, v), 'iridescent_scale'];
-      return shadeOtterCoat(x, y, z, v);
-    });
+    loft(OTTER_PROFILE, -24, -4, (x, y, z, v) => shadeOtterCoat(x, y, z, v));
   });
 
   // 2. TORSO: Elongated glossy dark-chestnut otter torso + cream-tan belly + tucked river pebble
   partMat('torso', 'pelvis', [0, 14, -4], [-10, 7, -8], [10, 25, 18], ({ point, loft }) => {
     plugTorso.draw(loft, (x, y, z) => shadeOtterCoat(x, y, z, 0));
-    loft(OTTER_PROFILE, -4, 15, (x, y, z, v) => {
-      if (v > 0.45) return [shadeOtterCoat(x, y, z, v), 'iridescent_scale'];
-      return shadeOtterCoat(x, y, z, v);
-    });
+    loft(OTTER_PROFILE, -4, 15, (x, y, z, v) => shadeOtterCoat(x, y, z, v));
     // Favorite smooth blue-grey creek pebble tucked in chest fur pouch
     fillBox(point, -2, 8, 9, 2, 10, 12, (x, y, z) => {
       if (Math.abs(x) === 2 && (z === 9 || z === 12)) return null;
-      return [y === 10 ? PAL.pebbleLight : PAL.pebbleMid, 'iridescent_scale'];
+      return y === 10 ? PAL.pebbleLight : PAL.pebbleMid;
     });
   });
 
   // 3. NECK_0: Thick streamlined swimmer's neck with warm cream-tan throat bib
   partMat('neck_0', 'torso', [0, 16, 15], [-9, 9, 10], [9, 25, 25], ({ loft }) => {
     plugNeck.draw(loft, (x, y, z) => shadeOtterCoat(x, y, z, 0));
-    loft(OTTER_PROFILE, 15, 23, (x, y, z, v) => {
-      if (v > 0.45) return [shadeOtterCoat(x, y, z, v), 'iridescent_scale'];
-      return shadeOtterCoat(x, y, z, v);
-    });
+    loft(OTTER_PROFILE, 15, 23, (x, y, z, v) => shadeOtterCoat(x, y, z, v));
   });
 
   // 4. HEAD: Broad flattened otter skull, dark wet nose, cream cheeks, glossy eyes & long whiskers
@@ -336,11 +327,22 @@ export function buildVisual(ctx = {}) {
       if (z >= 34 && Math.abs(x) <= 2 && v >= 0.0) return PAL.noseDark;
       // Bright cream whisker cheeks & chin muzzle
       if (z >= 29 && v < 0.15) return PAL.creamBelly;
-      if (v > 0.45) return [shadeOtterCoat(x, y, z, v), 'iridescent_scale'];
       return shadeOtterCoat(x, y, z, v);
     });
 
     mouth.dentition({ point }, true);
+    for (let z = 28; z <= 29; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 14; y <= 18; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let x = -2; x <= 2; x++) {
+      const ax = Math.abs(x);
+      const yRoof = 15 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+      for (let y = 14; y < yRoof; y++) clear(x, y, 31);
+      point(x, yRoof, 31, ax <= 1 && yRoof <= 17 ? PAL.palate : shadeOtterCoat(x, yRoof, 31, 0.2));
+    }
+    for (let z = 31; z <= 34; z++) { clear(0, 15, z); clear(0, 16, z); }
 
     // Option B Living Eyes at exact original coords (x=s*4-1..s*4+1, y=18..20, z=29..31)
     for (const s of [-1, 1]) {
@@ -373,7 +375,7 @@ export function buildVisual(ctx = {}) {
   });
 
   // 5. JAW: Articulated lower otter jaw via oralSculpt (outer edge masked to cream fur)
-  part('jaw', 'head', [0, 14, 27], [-6, 11, 26], [6, 16, 35], ({ point, loft }) => {
+  partMat('jaw', 'head', [0, 16, 27], [-6, 11, 26], [6, 17, 35], ({ point, clear, loft }) => {
     const isOral = (c) => c === PAL.throat || c === PAL.palate || c === PAL.gum || c === PAL.tongue || c === mouth.meta.throat;
     loft(OTTER_PROFILE, 27, 34, (x, y, z, v, u, depth) => {
       if (y < 15.2 && (Math.abs(u) >= 0.68 || z >= 33)) return PAL.creamBelly;
@@ -384,6 +386,12 @@ export function buildVisual(ctx = {}) {
     });
     fillBox(point, -2, 13, 28, 2, 14, 33, PAL.creamBelly);
     mouth.dentition({ point }, false);
+    for (let x = -2; x <= 2; x++) {
+      const ax = Math.abs(x);
+      const yTop = 16 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+      for (let y = yTop + 1; y <= 17; y++) clear(x, y, 31);
+      point(x, yTop, 31, ax <= 1 && yTop >= 14 ? PAL.tongue : PAL.creamBelly);
+    }
   });
 
   // 6 & 7. EAR_L / EAR_R: Small rounded water-sealing otter ears
@@ -408,7 +416,7 @@ export function buildVisual(ctx = {}) {
         [0, 12, -36, 4.0],
       ],
       (x, y, z) => (y <= 10 ? PAL.creamTan : PAL.furChestnut),
-      'iridescent_scale'
+      1
     );
   });
 
@@ -420,7 +428,7 @@ export function buildVisual(ctx = {}) {
         [0, 10, -49, 2.6],
       ],
       (x, y, z) => (y <= 9 ? PAL.furMid : PAL.furDeep),
-      'iridescent_scale'
+      1
     );
   });
 
@@ -432,7 +440,7 @@ export function buildVisual(ctx = {}) {
         [0, 9.2, -60, 1.0],
       ],
       PAL.furAbyss,
-      'iridescent_scale'
+      1
     );
   });
 

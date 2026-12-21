@@ -38,7 +38,7 @@ import { jointLimits } from '../../../../core/creature_motion/JointConstraints.j
 
 export const ASSET_ID = 'c6_mnt_magma_saddle_drake';
 export const PACK_ID = 'pack_c6_wow_mounts_caravans_companions';
-const VOXEL_SIZE = 0.025; // 2.5cm per voxel (~1.65m tall at horns, ~3.45m long, ~3.8m wingspan)
+const VOXEL_SIZE = 0.025; // 2.5cm per voxel (~1.68m tall at horns, ~3.45m long, ~4.575m wingspan)
 
 /* ============================================================================
  * 1. Coherent Volcanic Obsidian, Molten Ember & Armored Saddle Palettes
@@ -160,9 +160,10 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
-// All four heavy dragon feet pivots sit at y = 5 voxels, soles strictly at y = 0 (-5 * 0.025 = -0.125m)
-const SOLE_Y_M = Number((-5 * VOXEL_SIZE).toFixed(5));
-const SOLE_Z_M = Number((3 * VOXEL_SIZE).toFixed(5));
+// Heavy dragon paws folded into leg_*_lower (knee pivot at y = 18, soles strictly at y = 0)
+const SOLE_Y_M = Number((-18 * VOXEL_SIZE).toFixed(5));
+const SOLE_Z_F_M = Number((5 * VOXEL_SIZE).toFixed(5));
+const SOLE_Z_B_M = Number((8 * VOXEL_SIZE).toFixed(5));
 const UP_AXIS = Object.freeze([0, 1, 0]);
 const FWD_AXIS = Object.freeze([0, 0, 1]);
 
@@ -172,29 +173,29 @@ export const MOTION_FIT = Object.freeze({
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
-      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'paw_FL']),
-      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower']),
+      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_F_M]),
       up: UP_AXIS,
       forward: FWD_AXIS,
     }),
     Object.freeze({
       id: 'FR',
-      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'paw_FR']),
-      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower']),
+      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_F_M]),
       up: UP_AXIS,
       forward: FWD_AXIS,
     }),
     Object.freeze({
       id: 'BL',
-      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'paw_BL']),
-      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower']),
+      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_B_M]),
       up: UP_AXIS,
       forward: FWD_AXIS,
     }),
     Object.freeze({
       id: 'BR',
-      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'paw_BR']),
-      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower']),
+      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_B_M]),
       up: UP_AXIS,
       forward: FWD_AXIS,
     }),
@@ -453,7 +454,13 @@ export function build(ctx = {}) {
 
   // 3. Head: Horned Obsidian Drake Skull, Molten Eyes, Swept Horns & Upper Fire Jaw
   sculptMatBone(builder, 'head', 'neck', [0, 51, 31], [-12, 43, 18], [12, 68, 52], ({ point, clear, loft }) => {
-    loft(BODY_PROFILE, 31, 50, mouth.upper);
+    const isOralDrk = (c) => c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE || c === mouth.meta.throat;
+    loft(BODY_PROFILE, 31, 50, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralDrk(c) && (Math.abs(u) >= 0.55 || z >= 47)) return shadeMagmaScale(x, y, z, v, u);
+      return c;
+    });
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, SCALE_BASALT);
 
@@ -496,9 +503,47 @@ export function build(ctx = {}) {
     }
   });
 
-  // 4. Jaw: Articulated Roaring & Fire-Breathing Lower Drake Jaw
-  add('jaw', 'head', [0, 47, 34], [-8, 42, 32], [8, 49, 50], ({ point, rod, loft }) => {
-    loft(BODY_PROFILE, 34, 49, mouth.lower);
+  // 4. Jaw: Articulated Roaring & Fire-Breathing Lower Drake Jaw (recessed tongue trough + sealed obsidian chin)
+  add('jaw', 'head', [0, 47, 34], [-8, 41, 32], [8, 49, 50], ({ point, rod, loft }) => {
+    const isOralDrkJaw = (c) => c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE || c === mouth.meta.throat;
+    loft(BODY_PROFILE, 34, 49, (x, y, z, v, u, depth) => {
+      const lipZ = Math.round(MOUTH_LIP(z));
+      if (y < lipZ && (Math.abs(u) >= 0.55 || z >= 47)) return SCALE_OBSIDIAN(x, y, z);
+      if (z >= 41 && z <= 46 && Math.abs(x) <= 2 && y < lipZ) {
+        if (Math.abs(x) <= 1) {
+          if (y > lipZ - 3) return null;
+          if (y === lipZ - 3) return ORAL_TONGUE;
+          return SCALE_OBSIDIAN(x, y, z);
+        }
+        return SCALE_OBSIDIAN(x, y, z);
+      }
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralDrkJaw(c) && (Math.abs(u) >= 0.55 || z >= 47)) return SCALE_OBSIDIAN(x, y, z);
+      return c;
+    });
+    for (let z = 41; z <= 46; z += 1) {
+      const lipZ = Math.round(MOUTH_LIP(z));
+      for (let x = -1; x <= 1; x += 1) {
+        point(x, lipZ - 3, z, ORAL_TONGUE);
+        point(x, lipZ - 4, z, SCALE_OBSIDIAN(x, lipZ - 4, z));
+      }
+      for (const s of [-2, 2]) {
+        for (let y = lipZ - 4; y <= lipZ - 1; y += 1) {
+          point(s, y, z, SCALE_OBSIDIAN(s, y, z));
+        }
+      }
+    }
+    // Solid front obsidian chin wall at z=47..49 hiding internal tongue trough when jaw is closed
+    for (let z = 47; z <= 49; z += 1) {
+      const lipZ = Math.round(MOUTH_LIP(z));
+      const hw = z === 47 ? 2 : 1;
+      for (let x = -hw; x <= hw; x += 1) {
+        for (let y = lipZ - 4; y <= lipZ - 1; y += 1) {
+          point(x, y, z, SCALE_OBSIDIAN(x, y, z));
+        }
+      }
+    }
     mouth.dentition({ point }, false);
     for (const fz of [41, 45]) {
       for (const sx of [-1, 1]) {
@@ -518,16 +563,13 @@ export function build(ctx = {}) {
     }
   });
 
-  add('tail_2', 'tail_1', [0, 27, -50], [-7, 17, -72], [7, 34, -47], ({ point }) => {
+  add('tail_2', 'tail_1', [0, 27, -50], [-8, 14, -88], [8, 34, -47], ({ point }) => {
     fillTaperedLimb(point, 0, 27, -50, 0, 22, -70, 3.8, 2.4, (x, y, z) =>
       y > 26 && Math.abs(x) <= 1 ? EMBER_GLOW : SCALE_OBSIDIAN(x, y, z),
     );
     for (const sz of [-56, -64]) {
       fillTaperedLimb(point, 0, 27, sz, 0, 31, sz - 2, 1.2, 0.5, () => EMBER_CORE);
     }
-  });
-
-  add('tail_3', 'tail_2', [0, 22, -70], [-8, 14, -88], [8, 28, -67], ({ point }) => {
     fillTaperedLimb(point, 0, 22, -70, 0, 19, -86, 2.4, 1.0, (x, y, z) =>
       SCALE_OBSIDIAN(x, y, z),
     );
@@ -546,9 +588,9 @@ export function build(ctx = {}) {
   ]) {
     const shX = sx * 13;
     const inX = sx * 24;
-    const wrX = sx * 42;
-    const tpX = sx * 60;
-    const endX = sx * 76;
+    const wrX = sx * 46;
+    const tpX = sx * 68;
+    const endX = sx * 92;
 
     add(
       `wing_${sideName}_shoulder`,
@@ -636,8 +678,8 @@ export function build(ctx = {}) {
       `leg_${sideName}_lower`,
       `leg_${sideName}_upper`,
       [lx, kneeY, kneeZ],
-      [lx - 5, pawY - 2, Math.min(kneeZ, pawZ) - 5],
-      [lx + 5, kneeY + 3, Math.max(kneeZ, pawZ) + 5],
+      [lx - 6, 0, Math.min(kneeZ, pawZ) - 5],
+      [lx + 6, kneeY + 3, Math.max(kneeZ, pawZ) + 10],
       ({ point }) => {
         fillTaperedLimb(
           point,
@@ -651,16 +693,6 @@ export function build(ctx = {}) {
           2.8,
           (x, y, z) => SCALE_OBSIDIAN(x, y, z),
         );
-      },
-    );
-
-    add(
-      `paw_${sideName}`,
-      `leg_${sideName}_lower`,
-      [lx, pawY, pawZ],
-      [lx - 6, 0, pawZ - 4],
-      [lx + 6, pawY + 2, pawZ + 10],
-      ({ point }) => {
         // Broad heavy armored dragon foot strictly grounded at y = 0
         for (let y = 0; y <= 4; y += 1) {
           for (let z = pawZ - 3; z <= pawZ + 4; z += 1) {
@@ -693,8 +725,8 @@ export function build(ctx = {}) {
  * ========================================================================== */
 
 const DEFAULT_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -1.94, y: 0, z: -2.24 }),
-  max: Object.freeze({ x: 1.94, y: 1.72, z: 1.34 }),
+  min: Object.freeze({ x: -2.40, y: 0, z: -2.78 }),
+  max: Object.freeze({ x: 2.40, y: 2.13, z: 1.66 }),
 });
 
 const COLLIDERS = Object.freeze([
@@ -702,8 +734,8 @@ const COLLIDERS = Object.freeze([
     kind: 'box',
     purpose: 'solid',
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.52, y: 0, z: -1.1 }),
-      max: Object.freeze({ x: 0.52, y: 1.65, z: 1.28 }),
+      min: Object.freeze({ x: -0.65, y: 0, z: -1.36 }),
+      max: Object.freeze({ x: 0.65, y: 2.05, z: 1.59 }),
     }),
   }),
 ]);
@@ -717,7 +749,7 @@ const CREATURE_SOCKETS = Object.freeze({
     bone: 'torso',
     offset: Object.freeze([0, Number((14 * VOXEL_SIZE).toFixed(5)), Number((-1 * VOXEL_SIZE).toFixed(5))]),
   }),
-  tail_tip: Object.freeze({ bone: 'tail_3', offset: Object.freeze([0, -0.075, -0.4]) }),
+  tail_tip: Object.freeze({ bone: 'tail_2', offset: Object.freeze([0, -0.248, -1.116]) }),
 });
 
 const BUDGET = Object.freeze({

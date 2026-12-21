@@ -280,7 +280,7 @@ export function buildVisual(ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 22, tip: 28 },
     lodStep: 2,
   });
 
@@ -315,17 +315,17 @@ export function buildVisual(ctx = {}) {
       const cz = 13 + Math.round(Math.sin(ang) * 1.1);
       const isBead = a % 3 === 0;
       if (isBead) {
-        point(cx, cy, cz, PAL.turquoiseBright, 'iridescent_scale');
-        point(cx, cy, cz + 1, PAL.turquoise, 'iridescent_scale');
+        point(cx, cy, cz, PAL.turquoiseBright);
+        point(cx, cy, cz + 1, PAL.turquoise);
       } else {
         point(cx, cy, cz, PAL.collarLeather);
         point(cx, cy, cz + 1, PAL.collarLeather);
       }
     }
-    // Small gleaming forged brass charm pendant hanging below the collar
+    // Small gleaming brass charm pendant hanging below the collar (default material for draw-call budget)
     fillBox(point, -1, 17, 14, 1, 19, 16, (x, y, z) => {
       if (Math.abs(x) === 1 && y === 17 && z === 14) return null;
-      return [PAL.brassCharm, 'metallic_forged'];
+      return PAL.brassCharm;
     });
   });
 
@@ -336,7 +336,7 @@ export function buildVisual(ctx = {}) {
       if (z >= 22) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+        if (Math.abs(x) <= 2 && z <= 25 && (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum)) return oral;
       }
       // Petite dark wet fox nose tip
       if (z >= 29 && Math.abs(x) <= 1 && v >= -0.1) return PAL.noseDark;
@@ -345,6 +345,29 @@ export function buildVisual(ctx = {}) {
       return shadeFennecCoat(x, y, z, v);
     });
 
+    // Internal throat bulkhead (z=20..22) wrapped on outer cheeks in soft cream fur (zero dark burgundy side nub)
+    for (let z = 20; z <= 22; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 21; y <= 26; y++) {
+          point(x, y, z, z === 22 ? mouth.meta.throat : PAL.creamBelly);
+        }
+      }
+      for (let y = 21; y <= 24; y++) {
+        point(-3, y, z, PAL.creamBelly);
+        point(3, y, z, PAL.creamBelly);
+      }
+    }
+    for (let z = 24; z <= 25; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 24 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 21; y < roofY; y++) clear(x, y, z);
+        point(x, roofY, z, PAL.palate);
+      }
+    }
+    for (let z = 26; z <= 28; z++) {
+      clear(0, 24, z);
+    }
     mouth.dentition({ point }, true);
 
     // Option B Living Eyes at exact original coordinates
@@ -370,9 +393,33 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  // 5. JAW: Articulated petite lower vulpine jaw via oralSculpt
-  part('jaw', 'head', [0, 23.8, 22], [-4, 21, 21], [4, 26, 30], ({ point, rod, loft }) => {
-    loft(FENNEC_PROFILE, 22, 29, mouth.lower);
+  // 5. JAW: Articulated petite lower vulpine jaw + internal tongue trough (zero exterior pink bleed)
+  partMat('jaw', 'head', [0, 23.8, 22], [-4, 20, 21], [4, 26, 30], ({ point, clear, loft }) => {
+    loft(FENNEC_PROFILE, 22, 29, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if ((Math.abs(x) >= 3 || z >= 26) && (c === PAL.tongue || c === PAL.gum || c === PAL.palate)) return PAL.creamBelly;
+      return c;
+    });
+    // Contoured internal tongue trough strictly inside jaw (z=24..25, x=-2..2), enclosed by cream chin
+    for (let z = 24; z <= 25; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const floorY = 24 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = floorY + 1; y <= 26; y++) clear(x, y, z);
+        point(x, floorY, z, PAL.tongue);
+        for (let y = 20; y < floorY; y++) point(x, y, z, PAL.creamBelly);
+      }
+    }
+    // Solid cream chin front cap at z=26..29
+    for (let z = 26; z <= 29; z++) {
+      for (let x = -2; x <= 2; x++) {
+        if (Math.abs(x) <= (z >= 28 ? 1 : 2)) {
+          point(x, 22, z, PAL.creamBelly);
+          point(x, 23, z, PAL.creamBelly);
+        }
+      }
+    }
     mouth.dentition({ point }, false);
   });
 

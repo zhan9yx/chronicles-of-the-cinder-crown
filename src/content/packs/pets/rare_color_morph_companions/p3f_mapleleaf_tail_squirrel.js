@@ -254,10 +254,10 @@ export function buildVisual(ctx = {}) {
     return pal.mapleScarlet(x, y, z);
   };
 
-  const jawHinge = [0, 22, 26];
+  const jawHinge = [0, 22, 25];
   const mouth = oralSculpt(profile, {
     hinge: jawHinge,
-    lip: z => 23.4 - (z - 26) * 0.06,
+    lip: z => 23.4 - (z - 25) * 0.06,
     tip: 35,
     baleen: false,
     skin: squirrelSkin,
@@ -329,7 +329,32 @@ export function buildVisual(ctx = {}) {
   const headPlug = loftSocketPlug(profile, 24, -1, 0.22, 2);
   partMatOptB(r.bone, 'head', 'neck', [0, 25, 24], [-9, 17, headPlug.from - 2], [9, 39, 38], ({ point, clear, rod, loft }) => {
     headPlug.draw(loft, pal.autumnCrimson);
-    loft(profile, 24, 35, mouth.upper);
+    loft(profile, 24, 35, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c === null) return null;
+      if ((c === pal.oralPalateHex || c === pal.oralGumHex || c === mouth.meta.throat) && (Math.abs(x) > 2 || z >= 33)) {
+        return squirrelSkin(x, y, z, v, u, depth);
+      }
+      return c;
+    });
+    // Solid internal throat bulkhead (z=29..30) & vaulted palate roof (z=31..32, sigma=1.20)
+    for (let bz = 29; bz <= 30; bz++) {
+      for (let bx = -2; bx <= 2; bx++) {
+        for (let by = 20; by <= 25; by++) point(bx, by, bz, mouth.meta.throat);
+      }
+    }
+    for (let pz = 31; pz <= 32; pz++) {
+      for (let y = 22; y <= 25; y++) clear(0, y, pz);
+      point(0, 26, pz, pal.oralPalateHex);
+      for (const sx of [-1, 1]) {
+        for (let y = 22; y <= 24; y++) clear(sx, y, pz);
+        point(sx, 25, pz, pal.oralPalateHex);
+      }
+      for (const sx of [-2, 2]) {
+        clear(sx, 22, pz);
+        point(sx, 23, pz, pal.oralGumHex);
+      }
+    }
     for (const s of [-1, 1]) {
       // Plush rounded squirrel cheek pouches
       rod([[s * 3.8, 23.0, 28.5, 2.5], [s * 4.6, 22.8, 29.8, 2.0]], pal.creamBelly);
@@ -363,9 +388,34 @@ export function buildVisual(ctx = {}) {
   });
 
   // 5. Articulated Jaw (OralSculpt lower jaw + cream chin)
-  part('jaw', 'head', jawHinge, [-5, 17, 25], [5, 25, 36], ({ point, loft }) => {
-    loft(profile, 26, 35, mouth.lower);
-    box(point, -2, 19, 27, 2, 20, 33, pal.creamBelly);
+  partMatOptB(r.bone, 'jaw', 'head', jawHinge, [-5, 17, 24], [5, 25, 36], ({ point, clear, loft }) => {
+    loft(profile, 25, 35, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c === null) return null;
+      if ((c === pal.oralTongueHex || c === pal.oralGumHex || c === mouth.meta.throat) && (Math.abs(x) > 2 || z >= 33 || y <= 20)) {
+        return pal.creamBelly(x, y, z);
+      }
+      return c;
+    });
+    box(point, -3, 19, 26, 3, 20, 34, pal.creamBelly);
+    // Sculpted tongue trough (z=31..32, [24, 22, 21, 22, 24], sigma=1.20)
+    for (let tz = 31; tz <= 32; tz++) {
+      for (let y = 22; y <= 24; y++) clear(0, y, tz);
+      point(0, 21, tz, pal.oralTongueHex);
+      for (const sx of [-1, 1]) {
+        for (let y = 23; y <= 24; y++) clear(sx, y, tz);
+        point(sx, 22, tz, pal.oralTongueHex);
+      }
+      for (const sx of [-2, 2]) {
+        point(sx, 24, tz, pal.oralGumHex);
+      }
+    }
+    // Resting closed front lip seal on jaw
+    for (let lz = 33; lz <= 35; lz++) {
+      for (let lx = -2; lx <= 2; lx++) {
+        for (let ly = 21; ly <= 23; ly++) point(lx, ly, lz, pal.creamBelly(lx, ly, lz));
+      }
+    }
   });
 
   // 6. Signature Wide Upcurled Mapleleaf-Shaped Red-Gold Gradient Tail (tail_0 -> tail_1 -> tail_2 -> tail_3)

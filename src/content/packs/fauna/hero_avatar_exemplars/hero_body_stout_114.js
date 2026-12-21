@@ -48,8 +48,8 @@ export const eyeSockets = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.018,
     pupilShape: 'Round',
-    irisHex: 0x4b5f70,
-    eyelidHex: 0xc89675,
+    irisHex: '#4b5f70',
+    eyelidHex: '#c89675',
     nocturnal: false,
   }),
   Object.freeze({
@@ -63,8 +63,8 @@ export const eyeSockets = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.018,
     pupilShape: 'Round',
-    irisHex: 0x4b5f70,
-    eyelidHex: 0xc89675,
+    irisHex: '#4b5f70',
+    eyelidHex: '#c89675',
     nocturnal: false,
   }),
 ]);
@@ -1238,16 +1238,56 @@ export function buildVisual(ctx = {}) {
   const wearableParts = buildWearableParts(ctx);
   const equipArmor = ctx.equipArmor !== false;
 
+  const mergeSameMaterial = (bufs) => {
+    const groups = new Map();
+    for (const b of bufs) {
+      if (!b || !b.positions || b.positions.length === 0) continue;
+      const k = b.materialKey || b.matKey || 'matte_voxel';
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(b);
+    }
+    const merged = [];
+    for (const [k, list] of groups) {
+      if (list.length === 1) { merged.push(list[0]); continue; }
+      let totalPos = 0, totalIdx = 0;
+      for (const b of list) {
+        totalPos += b.positions.length;
+        totalIdx += b.indices ? b.indices.length : 0;
+      }
+      const positions = new Float32Array(totalPos);
+      const normals = new Float32Array(totalPos);
+      const colors = new Float32Array(totalPos);
+      const indices = totalIdx > 0 ? new Uint32Array(totalIdx) : undefined;
+      let pOff = 0, iOff = 0, vBase = 0;
+      for (const b of list) {
+        positions.set(b.positions, pOff);
+        if (b.normals) normals.set(b.normals, pOff);
+        if (b.colors) colors.set(b.colors, pOff);
+        if (indices && b.indices) {
+          for (let j = 0; j < b.indices.length; j += 1) indices[iOff + j] = b.indices[j] + vBase;
+          iOff += b.indices.length;
+        }
+        vBase += Math.floor(b.positions.length / 3);
+        pOff += b.positions.length;
+      }
+      merged.push({ ...list[0], materialKey: k, positions, normals, colors, ...(indices ? { indices } : {}) });
+    }
+    return merged;
+  };
+
   if (equipArmor) {
     for (const boneName of GARMENT_BONES) {
       const joint = handle.joints?.[boneName];
       const partData = wearableParts[boneName];
       if (!joint || !partData) continue;
-      joint.buffers = [...(joint.buffers ?? []), ...partData.buffers];
+      const prevCount = (joint.buffers ?? []).length;
+      const combined = mergeSameMaterial([...(joint.buffers ?? []), ...partData.buffers]);
+      joint.buffers = combined;
       if (handle.stats && partData.stats) {
-        for (const key of ['vertexCount', 'triangleCount', 'drawCalls', 'solidVoxels']) {
+        for (const key of ['vertexCount', 'triangleCount', 'solidVoxels']) {
           handle.stats[key] = (handle.stats[key] ?? 0) + (partData.stats[key] ?? 0);
         }
+        handle.stats.drawCalls = (handle.stats.drawCalls ?? 0) + (combined.length - prevCount);
       }
     }
   }

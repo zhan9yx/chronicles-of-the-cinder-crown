@@ -73,8 +73,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.026,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xf0a822,
-    eyelidHex: 0x7a5c2e,
+    irisHex: '#f0a822',
+    eyelidHex: '#7a5c2e',
     nocturnal: true,
   }),
   Object.freeze({
@@ -88,8 +88,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.026,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xf0a822,
-    eyelidHex: 0x7a5c2e,
+    irisHex: '#f0a822',
+    eyelidHex: '#7a5c2e',
     nocturnal: true,
   }),
 ]);
@@ -184,17 +184,17 @@ function scaleHash(x, y, z) {
 // Continuous serpentine profile:
 // upturned rattle tip (-68) -> grounded heavy python coils (-40..16, ventral y = 0) -> raised S-curved hooded neck (16..38) -> viper-python snout (+52).
 const pythonProfile = axialProfile([
-  [-70, 14.0, 1.5, 1.5],
-  [-62, 11.2, 2.2, 2.2],
-  [-52, 7.6, 2.8, 2.8],
-  [-40, 4.4, 4.4, 4.2],
-  [-26, 5.8, 6.2, 5.6],
+  [-70, 14.0, 2.2, 2.6],
+  [-62, 11.2, 2.8, 3.6],
+  [-52, 8.2, 3.8, 4.6],
+  [-40, 6.4, 5.0, 5.4],
+  [-26, 6.6, 6.4, 6.2],
   [-12, 7.0, 7.6, 6.8],
   [2, 7.2, 8.0, 7.0],
-  [14, 7.2, 7.6, 6.8],
-  [24, 9.8, 6.6, 6.2],
-  [33, 14.6, 5.8, 5.4],
-  [39, 17.6, 5.6, 4.8],
+  [14, 7.2, 7.6, 6.9],
+  [24, 9.8, 6.8, 6.6],
+  [33, 14.6, 6.0, 6.0],
+  [39, 17.6, 5.6, 5.0],
   [44, 18.0, 6.4, 4.6],
   [48, 17.2, 5.0, 3.8],
   [52, 16.4, 2.8, 2.4],
@@ -384,7 +384,23 @@ function sculptorWithHeadMat(r) {
   // 5. HEAD (broad triangular viper-python skull, amber slit eyes, curved hollow fangs)
   part('head', 'spine_3', [0, 17, 38], [-9, 12, 33], [9, 25, 54], (draw) => {
     plugHead.draw(draw.loft, PAL.bronzeMid);
-    draw.loft(pythonProfile, 38, 52, mouth.upper);
+    const isOralPy = (c) => c === PAL.gumCrimson || c === PAL.palateDeep || c === PAL.tongueFork || c === mouth.meta.throat;
+    draw.loft(pythonProfile, 38, 52, (x, y, z, v, u, depth) => {
+      const lipZ = Math.round(16.8 - Math.max(0, z - 41) * 0.05);
+      if (z >= 48 && z <= 49 && Math.abs(x) <= 2 && Math.abs(u) < 0.65) {
+        if (Math.abs(x) <= 1) {
+          if (y < lipZ + 3) return null;
+          if (y === lipZ + 3) return PAL.palateDeep;
+        } else {
+          if (y < lipZ) return null;
+          if (y === lipZ) return shadeGoldPython(x, y, z, v, u);
+        }
+      }
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralPy(c) && (Math.abs(u) >= 0.50 || z >= 50)) return shadeGoldPython(x, y, z, v, u);
+      return c;
+    });
     mouth.dentition(draw, true);
 
     // Flared golden supraorbital brow crests, viper temporal shields, amber eyes, and long upper fangs
@@ -448,9 +464,47 @@ function sculptorWithHeadMat(r) {
     draw.point(0, 22, 44, PAL.goldBright);
   });
 
-  // 6. JAW (wide-gape articulated lower jaw with projecting forked crimson tongue)
-  part('jaw', 'head', hinge, [-7, 12, 40], [7, 18, 57], (draw) => {
-    draw.loft(pythonProfile, 41, 52, mouth.lower);
+  // 6. JAW (wide-gape articulated lower jaw with recessed inner crimson tongue trough)
+  part('jaw', 'head', hinge, [-7, 12, 40], [7, 18, 53], (draw) => {
+    const isOralPyJaw = (c) => c === PAL.gumCrimson || c === PAL.palateDeep || c === PAL.tongueFork || c === mouth.meta.throat;
+    draw.loft(pythonProfile, 41, 52, (x, y, z, v, u, depth) => {
+      const lipZ = Math.round(16.8 - Math.max(0, z - 41) * 0.05);
+      if (y < lipZ && (Math.abs(u) >= 0.55 || z >= 50)) return shadeGoldPython(x, y, z, v, u);
+      if (z >= 48 && z <= 49 && Math.abs(x) <= 2 && y < lipZ) {
+        if (Math.abs(x) <= 1) {
+          if (y > lipZ - 3) return null;
+          if (y === lipZ - 3) return PAL.tongueFork;
+          return PAL.bellySand;
+        }
+        return PAL.bellySand;
+      }
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralPyJaw(c) && (Math.abs(u) >= 0.50 || z >= 50)) return shadeGoldPython(x, y, z, v, u);
+      return c;
+    });
+    for (let z = 48; z <= 49; z++) {
+      const lipZ = Math.round(16.8 - Math.max(0, z - 41) * 0.05);
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, lipZ - 3, z, PAL.tongueFork);
+        draw.point(x, lipZ - 4, z, PAL.bellySand);
+      }
+      for (const s of [-2, 2]) {
+        for (let y = lipZ - 4; y <= lipZ - 1; y++) {
+          draw.point(s, y, z, PAL.bellySand);
+        }
+      }
+    }
+    // Solid front chin lip wall at z=50..51 hiding internal tongue trough when jaw is closed
+    for (let z = 50; z <= 51; z++) {
+      const lipZ = Math.round(16.8 - Math.max(0, z - 41) * 0.05);
+      const hw = z === 50 ? 2 : 1;
+      for (let x = -hw; x <= hw; x++) {
+        for (let y = lipZ - 4; y <= lipZ - 1; y++) {
+          draw.point(x, y, z, PAL.bellySand);
+        }
+      }
+    }
     mouth.dentition(draw, false);
 
     // Lower curved teeth
@@ -459,28 +513,6 @@ function sculptorWithHeadMat(r) {
         draw.point(s * 3, 16, z, PAL.fangIvory);
       }
     }
-    // Projecting forked crimson serpent tongue extending past lower snout tip
-    draw.rod(
-      [
-        [0, 15.6, 46.0, 0.75],
-        [0, 15.4, 52.8, 0.65],
-      ],
-      PAL.tongueFork,
-    );
-    draw.rod(
-      [
-        [0, 15.4, 52.8, 0.55],
-        [-1.6, 15.0, 55.8, 0.45],
-      ],
-      PAL.tongueFork,
-    );
-    draw.rod(
-      [
-        [0, 15.4, 52.8, 0.55],
-        [1.6, 15.0, 55.8, 0.45],
-      ],
-      PAL.tongueFork,
-    );
   });
 
   // 7. TAIL_0 (posterior heavy python trunk, z = -26..-12, grounded near y = 0)
@@ -569,8 +601,16 @@ function sculptorWithHeadMat(r) {
       if (!isQuiet) {
         const buzzAmp = isAlert ? 0.22 : 0.06;
         const buzzFreq = isAlert ? 46.0 : 18.0;
-        rattleNode.rotation.z += Math.sin(t * buzzFreq) * buzzAmp;
-        rattleNode.rotation.y += Math.cos(t * buzzFreq * 0.9) * buzzAmp * 0.65;
+        rattleNode.rotation.z = Math.max(-0.22, Math.min(0.22, rattleNode.rotation.z + Math.sin(t * buzzFreq) * buzzAmp));
+        rattleNode.rotation.y = Math.max(-0.52, Math.min(0.52, rattleNode.rotation.y + Math.cos(t * buzzFreq * 0.9) * buzzAmp * 0.65));
+        rattleNode.rotation.x = Math.max(-0.26, Math.min(0.30, rattleNode.rotation.x));
+        const mag = Math.hypot(rattleNode.rotation.x, rattleNode.rotation.y, rattleNode.rotation.z);
+        if (mag > 0.58) {
+          const scale = 0.58 / mag;
+          rattleNode.rotation.x *= scale;
+          rattleNode.rotation.y *= scale;
+          rattleNode.rotation.z *= scale;
+        }
       }
     }
     return out;

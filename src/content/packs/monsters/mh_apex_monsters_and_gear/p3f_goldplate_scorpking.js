@@ -127,24 +127,17 @@ function makeLimits() {
     tail_0: jointLimits('tail_0', false, { rx: [-0.55, 0.55], ry: [-0.50, 0.50], rz: [-0.25, 0.25] }),
     tail_1: jointLimits('tail_1', false, { rx: [-0.65, 0.65], ry: [-0.45, 0.45], rz: [-0.25, 0.25] }),
     tail_2: jointLimits('tail_2', false, { rx: [-0.70, 0.70], ry: [-0.45, 0.45], rz: [-0.25, 0.25] }),
-    tail_3: jointLimits('tail_3', false, { rx: [-0.75, 0.75], ry: [-0.45, 0.45], rz: [-0.25, 0.25] }),
     stinger: jointLimits('stinger', false, { rx: [-0.85, 0.85], ry: [-0.40, 0.40], rz: [-0.25, 0.25] }),
-    claw_L_upper: jointLimits('claw_L_upper', false, { rx: [-0.70, 0.65], ry: [-0.65, 0.75], rz: [-0.55, 0.55] }),
-    claw_L_pincer: jointLimits('claw_L_pincer', false, { rx: [-0.65, 0.75], ry: [-0.70, 0.75], rz: [-0.55, 0.55] }),
-    claw_R_upper: jointLimits('claw_R_upper', false, { rx: [-0.70, 0.65], ry: [-0.75, 0.65], rz: [-0.55, 0.55] }),
-    claw_R_pincer: jointLimits('claw_R_pincer', false, { rx: [-0.65, 0.75], ry: [-0.75, 0.70], rz: [-0.55, 0.55] }),
+    arm_L: jointLimits('arm_L', false, { rx: [-0.70, 0.65], ry: [-0.65, 0.75], rz: [-0.55, 0.55] }),
+    arm_R: jointLimits('arm_R', false, { rx: [-0.70, 0.65], ry: [-0.75, 0.65], rz: [-0.55, 0.55] }),
     leg_1_L_upper: jointLimits('leg_1_L_upper', false, { rx: [-0.45, 0.45], ry: [-0.55, 0.55], rz: [-0.50, 0.50] }),
     leg_1_L_lower: jointLimits('leg_1_L_lower', false, { rx: [-0.45, 0.45], ry: [-0.35, 0.35], rz: [-0.60, 0.60] }),
     leg_1_R_upper: jointLimits('leg_1_R_upper', false, { rx: [-0.45, 0.45], ry: [-0.55, 0.55], rz: [-0.50, 0.50] }),
     leg_1_R_lower: jointLimits('leg_1_R_lower', false, { rx: [-0.45, 0.45], ry: [-0.35, 0.35], rz: [-0.60, 0.60] }),
     leg_2_L_upper: jointLimits('leg_2_L_upper', false, { rx: [-0.45, 0.45], ry: [-0.55, 0.55], rz: [-0.50, 0.50] }),
-    leg_2_L_lower: jointLimits('leg_2_L_lower', false, { rx: [-0.45, 0.45], ry: [-0.35, 0.35], rz: [-0.60, 0.60] }),
     leg_2_R_upper: jointLimits('leg_2_R_upper', false, { rx: [-0.45, 0.45], ry: [-0.55, 0.55], rz: [-0.50, 0.50] }),
-    leg_2_R_lower: jointLimits('leg_2_R_lower', false, { rx: [-0.45, 0.45], ry: [-0.35, 0.35], rz: [-0.60, 0.60] }),
     leg_3_L_upper: jointLimits('leg_3_L_upper', false, { rx: [-0.45, 0.45], ry: [-0.55, 0.55], rz: [-0.50, 0.50] }),
-    leg_3_L_lower: jointLimits('leg_3_L_lower', false, { rx: [-0.45, 0.45], ry: [-0.35, 0.35], rz: [-0.60, 0.60] }),
     leg_3_R_upper: jointLimits('leg_3_R_upper', false, { rx: [-0.45, 0.45], ry: [-0.55, 0.55], rz: [-0.50, 0.50] }),
-    leg_3_R_lower: jointLimits('leg_3_R_lower', false, { rx: [-0.45, 0.45], ry: [-0.35, 0.35], rz: [-0.60, 0.60] }),
     leg_4_L_upper: jointLimits('leg_4_L_upper', false, { rx: [-0.45, 0.45], ry: [-0.55, 0.55], rz: [-0.50, 0.50] }),
     leg_4_L_lower: jointLimits('leg_4_L_lower', false, { rx: [-0.45, 0.45], ry: [-0.35, 0.35], rz: [-0.60, 0.60] }),
     leg_4_R_upper: jointLimits('leg_4_R_upper', false, { rx: [-0.45, 0.45], ry: [-0.55, 0.55], rz: [-0.50, 0.50] }),
@@ -175,7 +168,7 @@ function applyScorpkingMotion(n, t, clip) {
   const breath = Math.sin(t * 2.0) * 0.03;
 
   // Tail arching poise and predatory strike
-  const tailNames = ['tail_0', 'tail_1', 'tail_2', 'tail_3', 'stinger'];
+  const tailNames = ['tail_0', 'tail_1', 'tail_2', 'stinger'];
   for (let i = 0; i < tailNames.length; i++) {
     const j = n[tailNames[i]];
     if (!j) continue;
@@ -197,40 +190,30 @@ function applyScorpkingMotion(n, t, clip) {
   }
 
   // Twin gilded pincer animation (guard clap, claw slam, roar raise)
-  const cLU = n.claw_L_upper;
-  const cLP = n.claw_L_pincer;
-  const cRU = n.claw_R_upper;
-  const cRP = n.claw_R_pincer;
-  if (cLU && cRU && cLP && cRP) {
+  const cLU = n.arm_L;
+  const cRU = n.arm_R;
+  if (cLU && cRU) {
     if (a === 'attack_claw_l') {
       const s = Math.sin(t * 6.2);
       cLU.rotation.x += -0.45 * s;
       cLU.rotation.y += 0.35 * s;
-      cLP.rotation.y += 0.40 * Math.max(0, s);
     } else if (a === 'attack_claw_r') {
       const s = Math.sin(t * 6.2);
       cRU.rotation.x += -0.45 * s;
       cRU.rotation.y -= 0.35 * s;
-      cRP.rotation.y -= 0.40 * Math.max(0, s);
     } else if (a === 'attack' || a === 'attack_stomp' || a === 'special' || a === 'roar') {
       const clap = Math.sin(t * 5.4);
       cLU.rotation.x += -0.42 + 0.28 * clap;
       cRU.rotation.x += -0.42 + 0.28 * clap;
       cLU.rotation.y += 0.24 * clap;
       cRU.rotation.y -= 0.24 * clap;
-      cLP.rotation.y += 0.26 * Math.abs(clap);
-      cRP.rotation.y -= 0.26 * Math.abs(clap);
     } else if (a === 'sleep') {
       cLU.rotation.x += 0.18;
       cRU.rotation.x += 0.18;
-      cLP.rotation.y -= 0.15;
-      cRP.rotation.y += 0.15;
     } else {
       const sway = Math.sin(t * 1.8) * 0.08;
       cLU.rotation.x += -0.08 + sway;
       cRU.rotation.x += -0.08 - sway;
-      cLP.rotation.y += 0.08 * Math.sin(t * 2.2);
-      cRP.rotation.y -= 0.08 * Math.sin(t * 2.2);
     }
   }
 
@@ -240,20 +223,18 @@ function applyScorpkingMotion(n, t, clip) {
   const amp = isMoving ? (a === 'run' || a === 'attack_charge' ? 0.26 : 0.18) : 0.025;
   const dir = a === 'backstep' ? -1 : 1;
   const midLegs = [
-    ['leg_2_L_upper', 'leg_2_L_lower', -1, Math.PI],
-    ['leg_2_R_upper', 'leg_2_R_lower', 1, 0],
-    ['leg_3_L_upper', 'leg_3_L_lower', -1, 0],
-    ['leg_3_R_upper', 'leg_3_R_lower', 1, Math.PI],
+    ['leg_2_L_upper', -1, Math.PI],
+    ['leg_2_R_upper', 1, 0],
+    ['leg_3_L_upper', -1, 0],
+    ['leg_3_R_upper', 1, Math.PI],
   ];
-  for (const [upName, loName, side, ph] of midLegs) {
+  for (const [upName, side, ph] of midLegs) {
     const up = n[upName];
-    const lo = n[loName];
-    if (!up || !lo) continue;
+    if (!up) continue;
     const cyc = Math.sin(t * freq * dir + ph);
     const lift = Math.max(0, Math.cos(t * freq * dir + ph));
     up.rotation.y += cyc * amp;
     up.rotation.z += side * lift * amp * 0.55;
-    lo.rotation.z -= side * lift * amp * 0.65;
   }
 }
 
@@ -427,16 +408,40 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
       box(point, side * 7, 26, 22, side * 9, 27, 24, pal.goldPlate, 'eyelid_skin');
       rod([[side * 3.5, 20, 25, 1.8], [side * 2.5, 17, 29, 1.0]], pal.mandibleTip);
     }
+    // Strictly interior oral roof palate vault at z=22..25, x=-2..2
+    for (let z = 22; z <= 25; z++) {
+      for (let y = 19; y <= 22; y++) clear(0, y, z);
+      point(0, 23, z, pal.oralPalateHex);
+      for (const sx of [-1, 1]) {
+        for (let y = 19; y <= 21; y++) clear(sx, y, z);
+        point(sx, 22, z, pal.oralPalateHex);
+        clear(sx * 2, 19, z);
+        point(sx * 2, 20, z, pal.oralGumHex);
+      }
+    }
   });
 
   // 4. Jaw (OralSculpt lower mouth + armored chelicerae mandible keel for LOD1 robustness)
-  part('jaw', 'head', jawHinge, [-12, 12, 13], [12, 24, 30], ops => {
-    const { point, rod, loft } = ops;
+  sculptBoneWithMat(r, 'jaw', 'head', jawHinge, [-12, 12, 13], [12, 24, 30], ops => {
+    const { point, rod, loft, clear } = ops;
     loft(profile, jawHinge[2], 28, mouth.lower);
     mouth.dentition(ops, false);
     // Solid lower mandible armor plate & paired hooked chelicerae (guarantees non-empty LOD1)
     box(point, -4, 14, 16, 4, 17, 25, pal.darkChitin);
     box(point, -3, 13, 17, 3, 15, 24, pal.bronzeJoint);
+    // Strictly interior tongue trough at z=22..25, x=-2..2 (enclosed by solid mandible armor & z=26..28 tip)
+    for (let z = 22; z <= 25; z++) {
+      for (let y = 18; y <= 20; y++) {
+        clear(0, y, z);
+        clear(-1, y, z);
+        clear(1, y, z);
+      }
+      point(0, 17, z, pal.oralTongueHex);
+      point(-1, 18, z, pal.oralTongueHex);
+      point(1, 18, z, pal.oralTongueHex);
+      point(-2, 20, z, pal.oralGumHex);
+      point(2, 20, z, pal.oralGumHex);
+    }
     for (const side of [-1, 1]) {
       rod([[side * 3.5, 16, 22, 1.8], [side * 2.2, 19, 28, 1.1]], pal.mandibleTip);
     }
@@ -457,14 +462,11 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
     rod([[0, 29, -32, 4.5], [0, 31, -33, 4.2]], pal.bronzeJoint);
   });
 
-  part('tail_2', 'tail_1', [0, 41, -36], [-7, 36, -41], [7, 58, -25], ({ point, rod }) => {
+  part('tail_2', 'tail_1', [0, 41, -36], [-7, 36, -41], [7, 63, -13], ({ point, rod }) => {
     rod([[0, 41, -36, 3.8], [0, 53, -28.5, 3.4]], pal.darkChitin);
     rod([[0, 43, -37, 2.8], [0, 54.5, -29.5, 2.5]], pal.goldPlate);
     box(point, -1, 46, -36, 1, 56, -30, pal.goldTrim);
     rod([[0, 41, -36, 4.1], [0, 43, -34.5, 3.8]], pal.bronzeJoint);
-  });
-
-  part('tail_3', 'tail_2', [0, 52, -29], [-7, 46, -33], [7, 63, -13], ({ rod }) => {
     rod([[0, 52, -29, 3.5], [0, 57.5, -16.5, 3.2]], pal.darkChitin);
     rod([[0, 54, -29, 2.6], [0, 59.2, -17, 2.4]], pal.goldPlate);
     for (const side of [-1, 1]) {
@@ -473,7 +475,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
     rod([[0, 52, -29, 3.8], [0, 53, -27, 3.6]], pal.bronzeJoint);
   });
 
-  part('stinger', 'tail_3', [0, 57, -17], [-8, 46, -21], [8, 66, 5], ({ point, rod }) => {
+  part('stinger', 'tail_2', [0, 57, -17], [-8, 46, -21], [8, 66, 5], ({ point, rod }) => {
     // Bulbous gilded telson venom ampulla
     rod([[0, 57, -17, 4.2], [0, 59.5, -9.5, 5.2], [0, 58, -5, 2.8]], pal.goldPlate);
     box(point, -2, 62, -13, 2, 65, -7, pal.goldTrim);
@@ -487,25 +489,18 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
     rod([[0, 53, 0.5, 1.3], [0, 48.5, 2.5, 0.9]], pal.venomCore);
   });
 
-  // 6. Twin Heavy Gold-Plated Pincers (claw_{L,R}_upper -> claw_{L,R}_pincer)
+  // 6. Twin Heavy Gold-Plated Pedipalp Pincers (arm_{L,R})
   for (const side of [-1, 1]) {
     const tag = side < 0 ? 'L' : 'R';
     const upPivot = [side * 14, 21, 13];
-    const pinPivot = [side * 25, 20, 24];
-
-    const uLoX = side < 0 ? -31 : 9;
-    const uHiX = side < 0 ? -9 : 31;
-    part(`claw_${tag}_upper`, 'torso', upPivot, [uLoX, 13, 8], [uHiX, 30, 30], ({ point, rod }) => {
+    const aLoX = side < 0 ? -38 : 9;
+    const aHiX = side < 0 ? -9 : 38;
+    part(`arm_${tag}`, 'torso', upPivot, [aLoX, 11, 8], [aHiX, 30, 50], ({ point, rod }) => {
       rod([[side * 14, 21, 13, 4.2], [side * 25, 20, 24, 4.6]], pal.darkChitin);
       rod([[side * 15, 23.2, 14, 3.4], [side * 24, 22.5, 23, 3.8]], pal.goldPlate);
       box(point, side * 18 - 2, 24, 16, side * 18 + 2, 27, 22, pal.goldTrim);
       // Vulnerable hammered-bronze hinge joint at elbow
       rod([[side * 23.5, 20, 22.5, 5.0], [side * 26, 20, 25, 4.4]], pal.bronzeJoint);
-    });
-
-    const pLoX = side < 0 ? -38 : 13;
-    const pHiX = side < 0 ? -13 : 38;
-    part(`claw_${tag}_pincer`, `claw_${tag}_upper`, pinPivot, [pLoX, 11, 19], [pHiX, 30, 50], ({ point, rod }) => {
       // Massive gold-plated crushing chela manus
       rod([[side * 25, 20, 24, 5.4], [side * 23.5, 20, 34, 6.2]], pal.goldPlate);
       box(point, side * 24 - 4, 24, 26, side * 24 + 4, 27, 35, pal.goldTrim);
@@ -547,23 +542,12 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
       const kneeY = 24;
       const footX = side * spec.footX;
 
-      const uLoX = Math.min(hipX, kneeX) - 5;
-      const uHiX = Math.max(hipX, kneeX) + 5;
-      const uLoZ = Math.min(spec.hipZ, spec.kneeZ) - 5;
-      const uHiZ = Math.max(spec.hipZ, spec.kneeZ) + 5;
-
-      part(`leg_${spec.idx}_${tag}_upper`, spec.parent, [hipX, hipY, spec.hipZ], [uLoX, 14, uLoZ], [uHiX, 30, uHiZ], ({ rod }) => {
+      const drawUpper = ({ rod }) => {
         rod([[hipX, hipY, spec.hipZ, 2.8], [kneeX, kneeY, spec.kneeZ, 2.5]], pal.darkChitin);
         rod([[hipX + side, hipY + 1.5, spec.hipZ, 2.0], [kneeX, kneeY + 1.6, spec.kneeZ, 2.0]], pal.goldPlate);
         rod([[kneeX - side, kneeY, spec.kneeZ, 3.0], [kneeX, kneeY, spec.kneeZ, 2.8]], pal.bronzeJoint);
-      });
-
-      const lLoX = Math.min(kneeX, footX) - 6;
-      const lHiX = Math.max(kneeX, footX) + 6;
-      const lLoZ = Math.min(spec.kneeZ, spec.footZ) - 6;
-      const lHiZ = Math.max(spec.kneeZ, spec.footZ) + 6;
-
-      part(`leg_${spec.idx}_${tag}_lower`, `leg_${spec.idx}_${tag}_upper`, [kneeX, kneeY, spec.kneeZ], [lLoX, 0, lLoZ], [lHiX, 28, lHiZ], ({ point, rod }) => {
+      };
+      const drawLower = ({ point, rod }) => {
         const midX = kneeX + (footX - kneeX) * 0.55;
         const midZ = spec.kneeZ + (spec.footZ - spec.kneeZ) * 0.55;
         rod([[kneeX, kneeY, spec.kneeZ, 2.5], [midX, 12, midZ, 2.1]], pal.darkChitin);
@@ -574,7 +558,31 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
         box(point, footX - 2, 0, spec.footZ - 2, footX + 2, 2, spec.footZ + 2, pal.darkChitin);
         box(point, footX - 1, 0, spec.footZ - 1, footX + 1, 1, spec.footZ + 1, pal.sandDust);
         box(point, footX + side * 1, 0, spec.footZ - 1, footX + side * 3, 1, spec.footZ + 1, pal.mandibleTip);
-      });
+      };
+
+      if (spec.idx === 2 || spec.idx === 3) {
+        const mLoX = Math.min(hipX, kneeX, footX) - 6;
+        const mHiX = Math.max(hipX, kneeX, footX) + 6;
+        const mLoZ = Math.min(spec.hipZ, spec.kneeZ, spec.footZ) - 6;
+        const mHiZ = Math.max(spec.hipZ, spec.kneeZ, spec.footZ) + 6;
+        // Even hipY=20 ensures anchor[1]=20 (even) so y=0..1 stays flush at world min.y=0 on LOD0 & LOD1
+        part(`leg_${spec.idx}_${tag}_upper`, spec.parent, [hipX, 20, spec.hipZ], [mLoX, 0, mLoZ], [mHiX, 30, mHiZ], (ops) => {
+          drawUpper(ops);
+          drawLower(ops);
+        });
+      } else {
+        const uLoX = Math.min(hipX, kneeX) - 5;
+        const uHiX = Math.max(hipX, kneeX) + 5;
+        const uLoZ = Math.min(spec.hipZ, spec.kneeZ) - 5;
+        const uHiZ = Math.max(spec.hipZ, spec.kneeZ) + 5;
+        part(`leg_${spec.idx}_${tag}_upper`, spec.parent, [hipX, hipY, spec.hipZ], [uLoX, 14, uLoZ], [uHiX, 30, uHiZ], drawUpper);
+
+        const lLoX = Math.min(kneeX, footX) - 6;
+        const lHiX = Math.max(kneeX, footX) + 6;
+        const lLoZ = Math.min(spec.kneeZ, spec.footZ) - 6;
+        const lHiZ = Math.max(spec.kneeZ, spec.footZ) + 6;
+        part(`leg_${spec.idx}_${tag}_lower`, `leg_${spec.idx}_${tag}_upper`, [kneeX, kneeY, spec.kneeZ], [lLoX, 0, lLoZ], [lHiX, 28, lHiZ], drawLower);
+      }
     }
   }
 

@@ -72,8 +72,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.03,
     pupilShape: 'GlowingCore',
-    irisHex: 0x5ae6ff,
-    eyelidHex: 0x2c343c,
+    irisHex: '#5ae6ff',
+    eyelidHex: '#2c343c',
     nocturnal: false,
   }),
   Object.freeze({
@@ -87,8 +87,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.03,
     pupilShape: 'GlowingCore',
-    irisHex: 0x5ae6ff,
-    eyelidHex: 0x2c343c,
+    irisHex: '#5ae6ff',
+    eyelidHex: '#2c343c',
     nocturnal: false,
   }),
 ]);
@@ -229,6 +229,9 @@ function createMaterialPart(rigHandle) {
       const point = (x, y, z, color, mat = 1) => {
         if (color) g.set(x - a, y - b, z - c, color, mat);
       };
+      const clear = (x, y, z) => {
+        g.clear(x - a, y - b, z - c);
+      };
       const rod = (nodes, color, mat = 1) => {
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
@@ -249,7 +252,7 @@ function createMaterialPart(rigHandle) {
           }
         }
       };
-      draw({ point, rod, loft });
+      draw({ point, clear, rod, loft });
     });
   };
 }
@@ -297,7 +300,7 @@ function drawIceSpike(point, x0, y0, z0, dx, dy, dz, len, rBase) {
     const cz = z0 + dz * i;
     const rad = Math.max(0.85, (1 - t * 0.78) * rBase);
     const col = t > 0.68 ? PAL.iceBright : t > 0.32 ? PAL.iceGlacier : PAL.iceDeep;
-    fillSphere(point, cx, cy, cz, rad, col, 'translucent_crystal');
+    fillSphere(point, cx, cy, cz, rad, col, 1);
   }
 }
 
@@ -321,7 +324,7 @@ export function buildVisual(ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 9, tip: 16 },
     lodStep: 2,
   });
 
@@ -392,18 +395,42 @@ export function buildVisual(ctx = {}) {
   });
 
   // 4. HEAD: Gaunt crag wendigo skull, glowing icy-cyan eyes, curved dark-ash frost horns & upper fanged maw
-  partMat('head', 'neck_0', [0, 65, 4], [-18, 57, -14], [18, 86, 19], ({ point, loft }) => {
+  partMat('head', 'neck_0', [0, 65, 4], [-18, 57, -14], [18, 86, 19], ({ point, clear, loft }) => {
     plugHead.draw(loft, () => PAL.hideDark);
     loft(HEAD_PROFILE, -1, 17, (x, y, z, v, u, depth) => {
       if (z >= 6) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) {
+          if (z >= 13 || Math.abs(u) > 0.45 || y <= 63) return PAL.hideDark;
+          return oral;
+        }
       }
       // Shaggy pale frost fur framing temples, nape & cheeks; bare dark frostbitten snout/brow
       if (z <= 5 || (Math.abs(u) > 0.72 && v < 0.35)) return shadeFrostFur(x, y, z, v);
       return hash3(x, y, z) > 0.5 ? PAL.hideDark : PAL.hideDeep;
     });
+
+    // Sealed rear throat wall (strictly tucked at z=7..8 behind closed jaw, exterior chin/sides masked dark)
+    for (let z = 7; z <= 8; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 59; y <= 64; y++) point(x, y, z, mouth.meta.throat);
+        point(x, 58, z, PAL.hideDark);
+      }
+    }
+    for (let x = -2; x <= 2; x++) {
+      point(x, 59, 6, PAL.hideDark);
+      point(x, 59, 9, PAL.hideDark);
+    }
+    // Interior arched palate vault (z=11..13, x=-2..2): outer cheeks x=+-2 stay hideDark, inner arch is palate
+    for (let z = 11; z <= 13; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = ax === 0 ? 66 : ax === 1 ? 64 : 63;
+        for (let y = 60; y < yRoof; y++) clear(x, y, z);
+        point(x, yRoof, z, ax <= 1 ? PAL.palate : PAL.hideDark);
+      }
+    }
 
     // Upper jagged fangs & carnassials via oralSculpt
     mouth.dentition({ point }, true);
@@ -443,8 +470,30 @@ export function buildVisual(ctx = {}) {
   });
 
   // 5. JAW: Articulated heavy fanged lower jaw with upward-jutting ivory tusks via oralSculpt
-  part('jaw', 'head', [0, 61.5, 6], [-6, 56, 5], [6, 65, 18], ({ point, rod, loft }) => {
-    loft(HEAD_PROFILE, 6, 16, mouth.lower);
+  partMat('jaw', 'head', [0, 61.5, 6], [-6, 56, 5], [6, 65, 18], ({ point, clear, rod, loft }) => {
+    loft(HEAD_PROFILE, 6, 16, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c === null) return null;
+      if (c === PAL.gum || c === PAL.tongue || c === PAL.palate || c === mouth.meta.throat) {
+        if (z >= 13 || Math.abs(u) > 0.45 || y <= 61) return PAL.hideDark;
+      }
+      return c;
+    });
+    // Recessed interior tongue strictly enclosed inside closed jaw (chin y<=60 & outer walls x=+-2 stay solid hideDark)
+    for (let z = 11; z <= 13; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yTop = ax === 0 ? 61 : ax === 1 ? 62 : 64;
+        point(x, 59, z, PAL.hideDark);
+        point(x, 60, z, PAL.hideDark);
+        for (let y = yTop + 1; y <= 65; y++) clear(x, y, z);
+        if (ax <= 1) {
+          point(x, yTop, z, PAL.tongue);
+        } else {
+          for (let y = 61; y <= yTop; y++) point(x, y, z, PAL.hideDark);
+        }
+      }
+    }
     mouth.dentition({ point }, false);
     // Prominent lower wendigo tusks
     for (const s of [-1, 1]) {
@@ -573,7 +622,7 @@ export function buildVisual(ctx = {}) {
       for (const tx of [-3, 0, 3]) {
         fillBox(point, knX + tx - 1, 0, 6, knX + tx + 1, 1, 9, (x, y, z) => {
           if (Math.abs(x - (knX + tx)) === 1 && z === 9) return null;
-          return [z >= 8 ? PAL.iceBright : PAL.clawIce, 'translucent_crystal'];
+          return z >= 8 ? PAL.iceBright : PAL.clawIce;
         });
       }
     });

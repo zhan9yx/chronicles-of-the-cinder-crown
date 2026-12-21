@@ -72,8 +72,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.032,
     pupilShape: 'Round',
-    irisHex: 0xd98a26,
-    eyelidHex: 0x3b2c20,
+    irisHex: '#d98a26',
+    eyelidHex: '#3b2c20',
     nocturnal: false,
   }),
   Object.freeze({
@@ -87,8 +87,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.032,
     pupilShape: 'Round',
-    irisHex: 0xd98a26,
-    eyelidHex: 0x3b2c20,
+    irisHex: '#d98a26',
+    eyelidHex: '#3b2c20',
     nocturnal: false,
   }),
 ]);
@@ -352,7 +352,7 @@ export function buildVisual(ctx = {}) {
   const plugHead = loftSocketPlug(headProfile, 22, -1, 0.34, 3);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 29, tip: 38 },
     limits: BEAR_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -364,10 +364,18 @@ export function buildVisual(ctx = {}) {
 function sculptorWithEyeMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, fn) => {
-    if (name !== 'head') return base(name, parent, pivot, lo, hi, fn);
+    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, fn);
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
+      const clear = (x, y, z) => {
+        const ix = Math.round(x) - a;
+        const iy = Math.round(y) - b;
+        const iz = Math.round(z) - c;
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix < dims[0] && iy < dims[1] && iz < dims[2]) {
+          g.clear(ix, iy, iz);
+        }
+      };
       const point = (x, y, z, color, mat = 1) => {
         if (mat === 'eye_cornea' || mat === 'eyelid_skin') {
           g.clear(x - a, y - b, z - c);
@@ -392,7 +400,7 @@ function sculptorWithEyeMat(r) {
           }
         }
       }
-      fn({ point, loft, rod });
+      fn({ point, loft, rod, clear });
     });
   };
 }
@@ -470,6 +478,21 @@ function sculptorWithEyeMat(r) {
       draw.point(s * 3, 24, 35, PALETTE.toothIvory);
       draw.point(s * 2, 25, 36, PALETTE.toothIvory);
     }
+    // Internal throat bulkhead & vaulted upper palate roof strictly inside snout
+    for (let z = 26; z <= 30; z++) {
+      for (let x = -4; x <= 4; x++) {
+        for (let y = 22; y <= 29; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 31; z <= 35; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 26 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 25; y < roofY; y++) draw.clear(x, y, z);
+        draw.point(x, roofY, z, PALETTE.palate);
+      }
+    }
+    for (let z = 36; z <= 38; z++) draw.clear(0, 25, z);
   });
 
   // 6-7. ROUNDED BEAR EARS (`ear_L`, `ear_R`, parented to `head`)
@@ -492,6 +515,21 @@ function sculptorWithEyeMat(r) {
     for (const s of [-1, 1]) {
       draw.point(s * 3, 26, 34, PALETTE.toothIvory);
       draw.point(s * 2, 26, 35, PALETTE.toothIvory);
+    }
+    for (let z = 36; z <= 37; z++) {
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, 24, z, PALETTE.snoutTan);
+        if (Math.abs(x) >= 1) draw.point(x, 25, z, PALETTE.snoutTan);
+      }
+    }
+    // Contoured lower tongue trough strictly inside jaw
+    for (let z = 31; z <= 35; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const floorY = 25 - (ax === 0 ? 2 : ax === 1 ? 1 : 0);
+        for (let y = floorY + 1; y <= 25; y++) draw.clear(x, y, z);
+        draw.point(x, floorY, z, ax === 2 ? PALETTE.gum : PALETTE.tongue);
+      }
     }
   });
 

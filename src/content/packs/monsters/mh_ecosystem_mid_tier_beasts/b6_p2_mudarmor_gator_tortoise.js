@@ -75,8 +75,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.028,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xd9b32b,
-    eyelidHex: 0x4a523c,
+    irisHex: '#d9b32b',
+    eyelidHex: '#4a523c',
     nocturnal: true,
   }),
   Object.freeze({
@@ -90,8 +90,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.028,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xd9b32b,
-    eyelidHex: 0x4a523c,
+    irisHex: '#d9b32b',
+    eyelidHex: '#4a523c',
     nocturnal: true,
   }),
 ]);
@@ -477,7 +477,25 @@ export function buildVisual(ctx = {}) {
   // 5. HEAD (elongated crocodilian-snapping skull with interlocking fangs & periscopic swamp eyes)
   part('head', 'spine_3', [0, 14, 24], [-9, 9, 19], [9, 22, 43], (draw) => {
     plugHead.draw(draw.loft, PAL.oliveDark);
-    draw.loft(gatorTortoiseProfile, 24, 41, mouth.upper);
+    const isOralGator = (c) => c === PAL.gumDusky || c === PAL.palateDark || c === PAL.tonguePink || c === mouth.meta.throat;
+    draw.loft(gatorTortoiseProfile, 24, 41, (x, y, z, v, u, depth) => {
+      const lipZ = Math.round(13.0 - Math.max(0, z - 27) * 0.04);
+      if (z >= 34 && z <= 38 && Math.abs(x) <= 2 && Math.abs(u) < 0.60) {
+        if (Math.abs(x) <= 1) {
+          const dome = z <= 36 ? 2 : 1;
+          if (y < lipZ + dome) return null;
+          if (y === lipZ + dome) return PAL.palateDark;
+          return shadeGatorHide(x, y, z, v, u);
+        } else {
+          if (y < lipZ) return null;
+          if (y === lipZ) return shadeGatorHide(x, y, z, v, u);
+        }
+      }
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralGator(c) && (Math.abs(u) >= 0.50 || z >= 39 || v >= 0.55)) return shadeGatorHide(x, y, z, v, u);
+      return c;
+    });
     mouth.dentition(draw, true);
 
     // Raised periscopic swamp-yellow crocodilian eye turrets, brow armor, and interlocking upper fangs
@@ -514,7 +532,35 @@ export function buildVisual(ctx = {}) {
 
   // 6. JAW (powerful long crocodilian lower jaw with interlocking upward fangs)
   part('jaw', 'head', hinge, [-7, 9, 26], [7, 15, 42], (draw) => {
-    draw.loft(gatorTortoiseProfile, 27, 41, mouth.lower);
+    const isOralGatorJaw = (c) => c === PAL.gumDusky || c === PAL.palateDark || c === PAL.tonguePink || c === mouth.meta.throat;
+    draw.loft(gatorTortoiseProfile, 27, 41, (x, y, z, v, u, depth) => {
+      const lipZ = Math.round(13.0 - Math.max(0, z - 27) * 0.04);
+      if (y < lipZ && (Math.abs(u) >= 0.55 || z >= 39)) return shadeGatorHide(x, y, z, v, u);
+      if (z >= 34 && z <= 38 && Math.abs(x) <= 2 && y < lipZ) {
+        if (Math.abs(x) <= 1) {
+          if (y > lipZ - 3) return null;
+          if (y === lipZ - 3) return PAL.tonguePink;
+          return PAL.oliveDark;
+        }
+        return PAL.oliveDark;
+      }
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralGatorJaw(c) && (Math.abs(u) >= 0.50 || z >= 39)) return shadeGatorHide(x, y, z, v, u);
+      return c;
+    });
+    for (let z = 34; z <= 38; z++) {
+      const lipZ = Math.round(13.0 - Math.max(0, z - 27) * 0.04);
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, lipZ - 3, z, PAL.tonguePink);
+        draw.point(x, lipZ - 4, z, PAL.oliveDark);
+      }
+      for (const s of [-2, 2]) {
+        for (let y = lipZ - 3; y <= lipZ - 1; y++) {
+          draw.point(s, y, z, PAL.oliveDark);
+        }
+      }
+    }
     mouth.dentition(draw, false);
 
     // Interlocking upward lower crocodilian fangs (offset between upper fangs)

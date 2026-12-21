@@ -258,7 +258,7 @@ export function buildVisual(ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 27, tip: 34 },
     lodStep: 2,
   });
 
@@ -314,7 +314,7 @@ export function buildVisual(ctx = {}) {
         if (z >= 27) {
           const oral = mouth.upper(x, y, z, v, u, depth);
           if (oral === null) return null;
-          if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+          if (Math.abs(x) <= 3 && z <= 32 && (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum)) return oral;
         }
         if (z >= 35) return PAL.snoutRim;
         return shadePigHide(x, y, z, v);
@@ -330,6 +330,25 @@ export function buildVisual(ctx = {}) {
         }
         return PAL.snoutRim;
       });
+      // Internal throat bulkhead (z=25..27) & vaulted palate roof strictly inside porcine skull (z=29..31)
+      for (let z = 25; z <= 27; z++) {
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 19; y <= 23; y++) {
+            point(x, y, z, z === 27 ? mouth.meta.throat : PAL.skinShadow);
+          }
+        }
+      }
+      for (let z = 29; z <= 31; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const roofY = 22 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+          for (let y = 18; y < roofY; y++) clear(x, y, z);
+          point(x, roofY, z, PAL.palate);
+        }
+      }
+      for (let z = 32; z <= 34; z++) {
+        clear(0, 21, z);
+      }
       // Option B Living Eyes at exact original coordinates
       for (const s of [-1, 1]) {
         for (const dx of [6, 7, 8]) {
@@ -354,10 +373,55 @@ export function buildVisual(ctx = {}) {
     });
   }
 
-  // 5. JAW: Articulated lower porcine jaw via oralSculpt
-  part('jaw', 'head', [0, 21.2, 27], [-6, 17, 26], [6, 23, 36], ({ point, rod, loft }) => {
-    loft(PIG_PROFILE, 27, 35, mouth.lower);
-  });
+  // 5. JAW: Articulated lower porcine jaw + recessed internal tongue trough (zero exterior pink bleed)
+  {
+    const lo = [-6, 17, 26];
+    const hi = [6, 23, 36];
+    const pivot = [0, 21.2, 27];
+    rigHandle.bone('jaw', 'head', pivot, [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1], [pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2]], (g) => {
+      const point = (x, y, z, color, mat = 1) => {
+        if (color != null && color !== 0) g.set(Math.round(x) - lo[0], Math.round(y) - lo[1], Math.round(z) - lo[2], color, mat);
+      };
+      const clear = (x, y, z) => {
+        g.clear(Math.round(x) - lo[0], Math.round(y) - lo[1], Math.round(z) - lo[2]);
+      };
+      const loft = (profile, start, end, shade) => {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const col = typeof shade === 'function' ? shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy)) : shade;
+              if (col != null) point(x, y, z, col, 1);
+            }
+          }
+        }
+      };
+      loft(PIG_PROFILE, 27, 35, (x, y, z, v, u, depth) => {
+        const c = mouth.lower(x, y, z, v, u, depth);
+        if (c == null) return null;
+        if ((Math.abs(x) >= 3 || z >= 32) && (c === PAL.tongue || c === PAL.gum || c === PAL.palate)) return PAL.skinWarm;
+        return c;
+      });
+      // Contoured internal tongue trough strictly inside porcine lower jaw (z=29..31, x=-2..2)
+      for (let z = 29; z <= 31; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const floorY = 21 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+          for (let y = floorY + 1; y <= 23; y++) clear(x, y, z);
+          point(x, floorY, z, PAL.tongue);
+          for (let y = 17; y < floorY; y++) point(x, y, z, PAL.skinWarm);
+        }
+      }
+      // Solid outer chin shell at z=32..35
+      for (let z = 32; z <= 35; z++) {
+        for (let x = -2; x <= 2; x++) {
+          point(x, 19, z, PAL.skinWarm);
+          point(x, 20, z, PAL.skinWarm);
+        }
+      }
+    });
+  }
 
   // 6 & 7. EAR_L / EAR_R: Broad forward-drooping ranch hog ears
   for (const s of [-1, 1]) {

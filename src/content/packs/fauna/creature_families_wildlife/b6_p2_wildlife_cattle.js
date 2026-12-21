@@ -459,8 +459,14 @@ export function buildVisual(ctx = {}) {
 
   // 7. Pasture Cattle Head with Forehead Blaze, Moist Muzzle, and Calm Dark Eyes
   const headPlug = loftSocketPlug(headProfile, 48, -1, 0.42, 2);
-  sculptMatBone(model, 'head', 'neck_1', [0, 49, 48], [-14, 35, 39], [14, 62, 76], (draw) => {
-    draw.loft(headProfile, 45, 74, mouth.upper);
+  sculptMatBone(model, 'head', 'neck_1', [0, 49, 48], [-25, 35, 39], [25, 71, 76], (draw) => {
+    const isOralCow = (c) => c === PALETTE.gum || c === PALETTE.palate || c === PALETTE.tongue || c === mouth.meta.throat;
+    draw.loft(headProfile, 45, 74, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralCow(c) && (Math.abs(u) >= 0.68 || z >= 72 || depth <= 1.2)) return shadeCattleHead(x, y, z, v, u);
+      return c;
+    });
     headPlug.draw(draw.loft, PALETTE.coatRusset);
     mouth.dentition({ point: draw.point }, true);
     // Broad horn poll crest across top of brow
@@ -492,22 +498,34 @@ export function buildVisual(ctx = {}) {
       }
       for (let z = 57; z <= 59; z++) draw.point(s * 9, 55, z, PALETTE.coatDeep);
     }
+    // Curved ivory-to-dark-tip horns fused to skull poll (saves 2 draw calls without altering silhouette)
+    sculptCattleHorn(draw, -1);
+    sculptCattleHorn(draw, 1);
   });
 
-  // 8. Articulated Lower Ruminant Jaw with Condyle Plug and Tongue
-  part('jaw', 'head', hinge, [-10, 35, 50], [10, 50, 74], (draw) => {
-    draw.loft(headProfile, 53, 73, mouth.lower);
-    mouth.dentition({ point: draw.point }, false);
-  });
-
-  // 9 & 10. Curved Ivory-to-Dark-Tip Horns (`horn_L`, `horn_R`)
-  for (const [name, s] of [['horn_L', -1], ['horn_R', 1]]) {
-    const xLo = s < 0 ? -25 : 4;
-    const xHi = s < 0 ? -4 : 25;
-    part(name, 'head', [s * 8, 56, 50], [xLo, 52, 46], [xHi, 71, 58], (draw) => {
-      sculptCattleHorn(draw, s);
+  // 8. Articulated Lower Ruminant Jaw with Condyle Plug and Recessed Tongue Trough
+  sculptMatBone(model, 'jaw', 'head', hinge, [-10, 35, 50], [10, 50, 74], (draw) => {
+    const isOralCowJaw = (c) => c === PALETTE.gum || c === PALETTE.palate || c === PALETTE.tongue || c === mouth.meta.throat;
+    draw.loft(headProfile, 53, 73, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralCowJaw(c) && (Math.abs(u) >= 0.68 || z >= 72 || depth <= 1.2)) return shadeCattleHead(x, y, z, v, u);
+      return c;
     });
-  }
+    mouth.dentition({ point: draw.point }, false);
+    // Strictly interior recessed tongue trough (z=61..70) enclosed by outer muzzle, cheeks & chin
+    for (let z = 61; z <= 70; z++) {
+      const ly = Math.round(45.8 - Math.max(0, z - 54) * 0.09);
+      draw.point(-3, ly, z, PALETTE.muzzleSoft);
+      draw.point(3, ly, z, PALETTE.muzzleSoft);
+      for (let x = -2; x <= 2; x++) {
+        const floorY = x === 0 ? ly - 4 : (Math.abs(x) === 1 ? ly - 3 : ly - 1);
+        for (let y = ly + 1; y > floorY; y--) draw.clear(x, y, z);
+        draw.point(x, floorY, z, PALETTE.tongue);
+        draw.point(x, floorY - 1, z, PALETTE.coatCream);
+      }
+    }
+  });
 
   // 11 & 12. Wide Drooping Bovine Ears (`ear_L`, `ear_R`)
   for (const [name, s] of [['ear_L', -1], ['ear_R', 1]]) {

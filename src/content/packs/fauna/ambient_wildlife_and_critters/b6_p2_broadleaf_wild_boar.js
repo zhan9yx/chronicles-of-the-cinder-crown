@@ -77,8 +77,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.015,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x221b18,
-    eyelidHex: 0x3b2c22,
+    irisHex: '#221b18',
+    eyelidHex: '#3b2c22',
     nocturnal: false,
   }),
   Object.freeze({
@@ -92,8 +92,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.015,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x221b18,
-    eyelidHex: 0x3b2c22,
+    irisHex: '#221b18',
+    eyelidHex: '#3b2c22',
     nocturnal: false,
   }),
 ]);
@@ -376,6 +376,10 @@ export function build(ctx = {}) {
   addEye('head', 'neck', [0, 39, 28], [-13, 27, 21], [13, 54, 54], ({ point, loft }, setMat, clearMat) => {
     loft(BODY_PROFILE, 28, 52, mouth.upper);
     mouth.dentition({ point }, true);
+    for (let z = 40; z <= 42; z++) {
+      for (let y = 32; y <= 34; y++) clearMat(0, y, z);
+      setMat(0, 35, z, ORAL_PALATE, 1);
+    }
     headToNeckPlug.draw(loft, HIDE_DARK);
 
     // Fierce dark boar eyes set under bristled brow ridge (semantic eyelid + exposed cornea)
@@ -415,11 +419,15 @@ export function build(ctx = {}) {
   });
 
   // 5. Jaw: Articulated Lower Jaw + Upturned Curved Ivory Boar Tusks
-  add('jaw', 'head', [0, 32, 32], [-12, 26, 27], [12, 41, 52], ({ point, rod, loft }) => {
+  addEye('jaw', 'head', [0, 32, 32], [-12, 26, 27], [12, 41, 52], ({ point, rod, loft }, setMat, clearMat) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     rod([[-1.902, 32, 32, 2.5], [1.902, 32, 32, 2.5]], mouth.meta.gum);
     loft(BODY_PROFILE, 31, 51, mouth.lower);
     mouth.dentition({ point }, false);
+    for (let z = 40; z <= 42; z++) {
+      for (let y = 32; y <= 34; y++) clearMat(0, y, z);
+      setMat(0, 31, z, ORAL_TONGUE, 1);
+    }
 
     // Fierce curved ivory lower tusks sweeping outward and upward past the snout
     for (const sx of [-1, 1]) {

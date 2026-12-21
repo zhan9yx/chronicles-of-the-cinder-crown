@@ -176,7 +176,6 @@ export const SALAMANDER_JOINT_LIMITS = Object.freeze({
   tail_0: jointLimits('tail_0', false, { rx: [-0.22, 0.26], ry: [-0.38, 0.38], rz: [-0.18, 0.18] }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.16, 0.18], ry: [-0.28, 0.28], rz: [-0.14, 0.14] }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.16, 0.18], ry: [-0.28, 0.28], rz: [-0.14, 0.14] }),
-  tail_3: jointLimits('tail_3', false, { rx: [-0.16, 0.18], ry: [-0.28, 0.28], rz: [-0.14, 0.14] }),
 });
 
 // Low-slung sprawling salamander axial profile [z, centreY, rx, ry] from paddle tail (-64) to wide snout (+40)
@@ -348,8 +347,7 @@ export function buildVisual(ctx = {}) {
     { name: 'neck_0', parent: 'torso', from: 14, to: 22, pivot: 14, bend: 0.56 },
     { name: 'tail_0', parent: 'pelvis', from: -32, to: -22, pivot: -22, bend: 0.62 },
     { name: 'tail_1', parent: 'tail_0', from: -43, to: -32, pivot: -32, bend: 0.68 },
-    { name: 'tail_2', parent: 'tail_1', from: -54, to: -43, pivot: -43, bend: 0.72 },
-    { name: 'tail_3', parent: 'tail_2', from: -64, to: -54, pivot: -54, bend: 0.76 },
+    { name: 'tail_2', parent: 'tail_1', from: -64, to: -43, pivot: -43, bend: 0.72 },
   ];
 
   for (const { name, parent, from, to, pivot, bend } of axialSpecs) {
@@ -511,7 +509,12 @@ export function buildVisual(ctx = {}) {
 
       loft(SALAMANDER_SECTIONS, 22, 40, (x, y, z, v, u, depth) => {
         if (z >= jawHinge[2] && z <= 40) {
-          return mouth.upper(x, y, z, v, u, depth);
+          const c = mouth.upper(x, y, z, v, u, depth);
+          if (c === null) return null;
+          if ((Math.abs(u) >= 0.62 || z >= 37) && (c === PAL.gum || c === PAL.palate || c === PAL.tongue)) {
+            return shadeSalamanderHead(x, y, z);
+          }
+          return c;
         }
         return shadeSalamanderHead(x, y, z);
       });
@@ -563,9 +566,14 @@ export function buildVisual(ctx = {}) {
     [evenLo(-11), evenLo(10), evenLo(16)],
     [11, 24, 42],
     ({ point, loft, rod }) => {
-      loft(SALAMANDER_SECTIONS, jawHinge[2], 40, (x, y, z, v, u, depth) =>
-        mouth.lower(x, y, z, v, u, depth)
-      );
+      loft(SALAMANDER_SECTIONS, jawHinge[2], 40, (x, y, z, v, u, depth) => {
+        const c = mouth.lower(x, y, z, v, u, depth);
+        if (c === null) return null;
+        if ((Math.abs(u) >= 0.62 || z >= 37) && (c === PAL.gum || c === PAL.palate || c === PAL.tongue)) {
+          return shadeSalamanderHead(x, y, z);
+        }
+        return c;
+      });
       mouth.dentition({ point }, false);
     }
   );

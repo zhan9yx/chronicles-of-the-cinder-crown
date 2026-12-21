@@ -308,7 +308,6 @@ function buildJointLimits() {
   return {
     torso: jointLimits('torso', false, { rx: [-0.14, 0.14], ry: [-0.16, 0.16], rz: [-0.1, 0.1], bend: 0.18 }),
     neck_0: jointLimits('neck_0', false, { rx: [-0.3, 0.56], ry: [-0.34, 0.34], rz: [-0.18, 0.18], bend: 0.38 }),
-    neck_1: jointLimits('neck_1', false, { rx: [-0.28, 0.52], ry: [-0.34, 0.34], rz: [-0.18, 0.18], bend: 0.36 }),
     head: jointLimits('head', false, { rx: [-0.3, 0.48], ry: [-0.38, 0.38], rz: [-0.2, 0.2], bend: 0.36 }),
     jaw: jointLimits('jaw', false, { rx: [0, 0.68], ry: [0, 0], rz: [0, 0] }),
     ear_L: jointLimits('ear_L', false, { rx: [-0.28, 0.28], ry: [-0.26, 0.26], rz: [-0.3, 0.3] }),
@@ -349,7 +348,6 @@ function buildCamelRig(id = ASSET_ID, ctx = {}) {
 
   const torsoPlug = loftSocketPlug(TRUNK_PROFILE, -2, -1, 0.26, 3);
   const neck0Plug = loftSocketPlug(NECK_PROFILE, 22, -1, 0.36, 3);
-  const neck1Plug = loftSocketPlug(NECK_PROFILE, 34, -1, 0.36, 3);
   const headPlug = loftSocketPlug(HEAD_PROFILE, 42, -1, 0.4, 3);
   const tail0Plug = loftSocketPlug(TAIL_PROFILE, -31, 1, 0.36, 2);
   const tail1Plug = loftSocketPlug(TAIL_PROFILE, -36, 1, 0.4, 2);
@@ -459,10 +457,10 @@ function buildCamelRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 3. NECK_0 (lower sweeping curve of camel neck + shaggy coral-cream chest mane, z = 22..35)
-  part('neck_0', 'torso', [0, 50, 22], [-10, 38, neck0Plug.from - 1], [10, 64, 37], (draw) => {
+  // 3. NECK_0 (continuous sweeping S-curve camel neck + shaggy coral-cream chest mane, z = 22..44)
+  part('neck_0', 'torso', [0, 50, 22], [-10, 38, neck0Plug.from - 1], [10, 73, 46], (draw) => {
     neck0Plug.draw(draw.loft, () => PAL.sandCream);
-    draw.loft(NECK_PROFILE, 22, 35, shadeCamelCoat);
+    draw.loft(NECK_PROFILE, 22, 44, shadeCamelCoat);
     // Fluffy coral-cream ventral throat mane along lower S-curve
     draw.rod(
       [
@@ -474,18 +472,19 @@ function buildCamelRig(id = ASSET_ID, ctx = {}) {
     );
   });
 
-  // 4. NECK_1 (upper rising camel neck sweeping cleanly to the poll, z = 34..44)
-  part('neck_1', 'neck_0', [0, 55, 34], [-9, 46, neck1Plug.from - 1], [9, 73, 46], (draw) => {
-    neck1Plug.draw(draw.loft, () => PAL.coralBlush);
-    draw.loft(NECK_PROFILE, 34, 44, shadeCamelCoat);
-  });
-
-  // 5. HEAD (gentle camel head, long-lashed eyes, coastal halter, oralSculpt upper jaw)
-  sculptHeadWithMat(model, 'neck_1', [0, 66, 42], [-10, 52, headPlug.from - 1], [10, 78, 70], (draw) => {
+  // 4. HEAD (gentle camel head, long-lashed eyes, coastal halter, oralSculpt upper jaw)
+  sculptHeadWithMat(model, 'neck_0', [0, 66, 42], [-10, 52, headPlug.from - 1], [10, 78, 70], (draw) => {
     // Transverse cheek/jowl housing rod BEFORE headPlug & draw.loft(..., mouth.upper)
     draw.rod([[-6.6, 64.5, 44.0, 4.4], [6.6, 64.5, 44.0, 4.4]], () => PAL.sandCream);
     headPlug.draw(draw.loft, () => PAL.coralBlush);
-    draw.loft(HEAD_PROFILE, 38, 68, mouth.upper);
+    draw.loft(HEAD_PROFILE, 38, 68, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c === null) return null;
+      if ((c === PAL.gum || c === PAL.palate || c === mouth.meta.throat) && (Math.abs(u) > 0.58 || z >= 64)) {
+        return shadeCamelHead(x, y, z, v, u);
+      }
+      return c;
+    });
 
     // Option B recessed living camel eyes beneath soft supraorbital brow arches
     for (const s of [-1, 1]) {
@@ -521,7 +520,14 @@ function buildCamelRig(id = ASSET_ID, ctx = {}) {
 
   // 6. JAW (articulated lower camel jaw with cheek molars & tongue via oralSculpt)
   part('jaw', 'head', hinge, [-9, 51, 42], [9, 68, 67], (draw) => {
-    draw.loft(HEAD_PROFILE, 45, 67, mouth.lower);
+    draw.loft(HEAD_PROFILE, 45, 67, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c === null) return null;
+      if ((c === PAL.gum || c === PAL.tongue || c === mouth.meta.throat) && (Math.abs(u) > 0.58 || z >= 64)) {
+        return shadeCamelHead(x, y, z, v, u);
+      }
+      return c;
+    });
     for (const s of [-1, 1]) {
       for (const zm of [54, 57, 60]) {
         draw.point(s * 3, 57, zm, PAL.molarIvory);

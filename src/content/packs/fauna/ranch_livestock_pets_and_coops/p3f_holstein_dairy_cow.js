@@ -57,8 +57,8 @@ export const eyeSockets = Object.freeze([
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.019,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x1e1612,
-    eyelidHex: 0x2a2220,
+    irisHex: '#1e1612',
+    eyelidHex: '#2a2220',
     nocturnal: false,
   }),
   Object.freeze({
@@ -72,8 +72,8 @@ export const eyeSockets = Object.freeze([
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.019,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x1e1612,
-    eyelidHex: 0x2a2220,
+    irisHex: '#1e1612',
+    eyelidHex: '#2a2220',
     nocturnal: false,
   }),
 ]);
@@ -173,7 +173,6 @@ const COW_JOINT_LIMITS = Object.freeze({
   jaw: jointLimits('jaw', false, { rx: [0, 0.66], ry: [0, 0], rz: [0, 0] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.30, 0.34], ry: [-0.46, 0.46], rz: [-0.24, 0.24], bend: 0.44 }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.34, 0.36], ry: [-0.52, 0.52], rz: [-0.28, 0.28], bend: 0.48 }),
-  tail_2: jointLimits('tail_2', false, { rx: [-0.36, 0.38], ry: [-0.56, 0.56], rz: [-0.30, 0.30], bend: 0.52 }),
 });
 
 const PALETTE = Object.freeze({
@@ -446,7 +445,7 @@ export function buildVisual(ctx = {}) {
     );
   });
 
-  part('tail_1', 'tail_0', [0, 42, -41], [-4, 29, -44], [4, 45, -38], (draw) => {
+  part('tail_1', 'tail_0', [0, 42, -41], [-5, 19, -45], [5, 45, -37], (draw) => {
     draw.rod(
       [
         [0, 43.2, -40.8, 1.8],
@@ -455,9 +454,6 @@ export function buildVisual(ctx = {}) {
       ],
       PALETTE.coatCream,
     );
-  });
-
-  part('tail_2', 'tail_1', [0, 31, -41], [-5, 19, -45], [5, 33, -37], (draw) => {
     draw.rod(
       [
         [0, 31.8, -41.0, 1.5],
@@ -515,7 +511,14 @@ export function buildVisual(ctx = {}) {
     // Cheek/jowl housing rod BEFORE headPlug & draw.loft(..., mouth.upper)
     draw.rod([[-6.6, 56.5, 44.0, 4.4], [6.6, 56.5, 44.0, 4.4]], PALETTE.patchBlack);
     headPlug.draw(draw.loft, PALETTE.patchBlack);
-    draw.loft(headProfile, 38, 68, mouth.upper);
+    draw.loft(headProfile, 38, 68, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c === null) return null;
+      if ((Math.abs(u) >= 0.62 || z >= 63) && (c === PALETTE.gum || c === PALETTE.palate || c === PALETTE.tongue)) {
+        return shadeHead(x, y, z, v, u);
+      }
+      return c;
+    });
 
     // Short curved ivory dairy cow horns
     for (const s of [-1, 1]) {
@@ -563,7 +566,14 @@ export function buildVisual(ctx = {}) {
 
   // 7. Articulated Lower Jaw (`jaw`, OralSculpt)
   part('jaw', 'head', [0, 56, 46], [-9, 43, 42], [9, 60, 67], (draw) => {
-    draw.loft(headProfile, 45, 67, mouth.lower);
+    draw.loft(headProfile, 45, 67, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c === null) return null;
+      if ((Math.abs(u) >= 0.62 || z >= 63) && (c === PALETTE.gum || c === PALETTE.palate || c === PALETTE.tongue)) {
+        return shadeHead(x, y, z, v, u);
+      }
+      return c;
+    });
   });
 
   // 8 & 9. Wide Bovine Ears (`ear_L`, `ear_R`, brass ranch ear tag on right ear)

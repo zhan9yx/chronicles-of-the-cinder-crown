@@ -49,7 +49,7 @@ function createEyeSculptor(r) {
     return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
       const prevG = eyeG;
       const prevLo = eyeLo;
-      if (name === 'head') {
+      if (name === 'head' || name === 'jaw') {
         eyeG = g;
         eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
       }
@@ -85,7 +85,16 @@ function createEyeSculptor(r) {
       }
     }
   };
-  return { part, eyeSet, eyeBox };
+  const eyeClear = (x, y, z) => {
+    if (!eyeG || !eyeLo) return;
+    const lx = Math.round(x) - eyeLo[0];
+    const ly = Math.round(y) - eyeLo[1];
+    const lz = Math.round(z) - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      eyeG.clear(lx, ly, lz);
+    }
+  };
+  return { part, eyeSet, eyeBox, eyeClear };
 }
 
 export const EYE_PROFILE = Object.freeze({
@@ -273,7 +282,7 @@ function buildPtarmiganRig(id = ASSET_ID, ctx = {}) {
   const lodStep = ctx.lodLevel >= 1 ? 2 : 1;
 
   // Short stout black beak articulated via oralSculpt
-  const hinge = [0, 26, 19];
+  const hinge = [0, 26, 16];
   const mouth = oralSculpt(head, {
     hinge,
     lip: (z) => 26.5 - 0.04 * (z - 19),
@@ -289,6 +298,7 @@ function buildPtarmiganRig(id = ASSET_ID, ctx = {}) {
     gum: PAL.gum,
     palate: PAL.palate,
     tongue: PAL.tongue,
+    throat: PAL.throat,
   });
 
   const plugNeckTorso = loftSocketPlug(body, 9, -1, 0.34, 2);
@@ -304,7 +314,7 @@ function buildPtarmiganRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const { part, eyeBox } = createEyeSculptor(kernel);
+  const { part, eyeSet, eyeBox, eyeClear } = createEyeSculptor(kernel);
 
   // 1. TORSO (plump winter-white alpine grouse barrel)
   part('torso', 'root', [0, 18, 0], [-12, 7, -19], [12, 29, 12], (draw) => {
@@ -334,16 +344,39 @@ function buildPtarmiganRig(id = ASSET_ID, ctx = {}) {
     draw.point(0, 27, 26, PAL.beakTip);
     draw.point(0, 26, 27, PAL.beakTip);
 
-    // Compact internal throat seal strictly behind the jaw hinge (zero bleed into beak)
-    for (let z = hinge[2] - 3; z <= hinge[2]; z++) {
+    // Solid internal throat bulkhead strictly behind mouth back (z = 16..20, enclosed inside white head plumage)
+    for (let z = hinge[2]; z <= hinge[2] + 4; z++) {
       for (let x = -2; x <= 2; x++) {
-        for (let y = hinge[1] - 1; y <= hinge[1] + 1; y++) {
-          if (Math.abs(x) <= 1 && z === hinge[2]) {
-            draw.point(x, y, z, PAL.throat);
-          } else if (z < hinge[2]) {
-            draw.point(x, y, z, PAL.snowMain);
-          }
+        for (let y = hinge[1] - 2; y <= hinge[1] + 2; y++) {
+          draw.point(x, y, z, mouth.meta.throat);
         }
+      }
+      // Enclose bottom & sides of throat bulkhead in white plumage so zero throat leaks externally
+      for (let x = -3; x <= 3; x++) {
+        draw.point(x, hinge[1] - 3, z, PAL.snowMain);
+      }
+      for (let y = hinge[1] - 2; y <= hinge[1] + 2; y++) {
+        draw.point(-3, y, z, PAL.snowMain);
+        draw.point(3, y, z, PAL.snowMain);
+      }
+    }
+
+    // Internal vaulted palate strictly on interior slice z = 23 (fully enclosed by solid black beak at z = 24, |x| = 2, dorsal roof)
+    {
+      const z = 23;
+      const ly = Math.round(lipAt(z));
+      for (const sx of [-2, 2]) {
+        for (let y = ly; y <= ly + 3; y++) draw.point(sx, y, z, PAL.beakBlack);
+      }
+      for (let x = -1; x <= 1; x++) {
+        const vaultY = x === 0 ? ly + 3 : ly + 2;
+        for (let y = ly; y < vaultY; y++) eyeClear(x, y, z);
+        draw.point(x, vaultY, z, PAL.palate);
+        draw.point(x, vaultY + 1, z, PAL.beakBlack);
+      }
+      // Solid black beak front cap at z = 24 covering upper beak
+      for (let x = -2; x <= 2; x++) {
+        for (let y = ly; y <= ly + 2; y++) draw.point(x, y, 24, PAL.beakBlack);
       }
     }
 
@@ -369,14 +402,36 @@ function buildPtarmiganRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 4. JAW (stout articulated black lower beak, compact hinge)
-  part('jaw', 'head', hinge, [-4, 24, hinge[2]], [4, 28, 26], (draw) => {
+  // 4. JAW (stout articulated black lower beak with recessed internal tongue trough, zero exterior bleed)
+  part('jaw', 'head', hinge, [-4, 21, hinge[2]], [4, 28, 26], (draw) => {
     const lipAt = (z) => 26.5 - 0.04 * (z - 19);
     draw.rod([[-0.9, hinge[1], hinge[2], 0.7], [0.9, hinge[1], hinge[2], 0.7]], PAL.beakBlack);
     draw.loft(head, hinge[2] + 1, 25, (x, y, z) => {
       if (y >= lipAt(z)) return null;
       return z >= 24 ? PAL.beakTip : PAL.beakBlack;
     });
+    // Recessed tongue trough strictly on interior slice z = 23, completely enclosed in black lower beak (zero exterior pink)
+    {
+      const z = 23;
+      const ly = Math.round(lipAt(z));
+      // Solid black side walls at |x| = 2 from bottom to rim
+      for (const sx of [-2, 2]) {
+        for (let y = ly - 4; y <= ly - 1; y++) draw.point(sx, y, z, PAL.beakBlack);
+      }
+      for (let x = -1; x <= 1; x++) {
+        const floorY = x === 0 ? ly - 4 : ly - 3;
+        for (let y = floorY + 1; y <= ly; y++) eyeClear(x, y, z);
+        draw.point(x, floorY, z, PAL.tongue);
+        draw.point(x, floorY - 1, z, PAL.beakBlack);
+      }
+      // Solid black lower-beak front cap at z = 24 and back seal at z = 22 so tongue is 100% hidden when closed
+      for (let x = -2; x <= 2; x++) {
+        for (let y = ly - 4; y <= ly - 1; y++) {
+          draw.point(x, y, 24, PAL.beakBlack);
+          draw.point(x, y, 22, PAL.beakBlack);
+        }
+      }
+    }
   });
 
   // 5-12. MANDATORY 4-SEGMENT FOLDED WINGS (pure winter white with subtle molt flecks & dark shafts)
@@ -696,8 +751,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.009,
     pupilShape: 'Round',
-    irisHex: 0x1c1816,
-    eyelidHex: 0xc42c24,
+    irisHex: '#1c1816',
+    eyelidHex: '#c42c24',
     nocturnal: false,
   }),
   Object.freeze({
@@ -711,8 +766,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.009,
     pupilShape: 'Round',
-    irisHex: 0x1c1816,
-    eyelidHex: 0xc42c24,
+    irisHex: '#1c1816',
+    eyelidHex: '#c42c24',
     nocturnal: false,
   }),
 ]);

@@ -46,8 +46,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.017,
     pupilShape: 'Round',
-    irisHex: 0x38e8f5,
-    eyelidHex: 0x3a4c5e,
+    irisHex: '#38e8f5',
+    eyelidHex: '#3a4c5e',
     nocturnal: false,
   }),
   Object.freeze({
@@ -61,8 +61,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.017,
     pupilShape: 'Round',
-    irisHex: 0x38e8f5,
-    eyelidHex: 0x3a4c5e,
+    irisHex: '#38e8f5',
+    eyelidHex: '#3a4c5e',
     nocturnal: false,
   }),
 ]);
@@ -265,7 +265,7 @@ function buildMyconidGuardRig(id = ASSET_ID, ctx = {}) {
   const plugNeckHead = loftSocketPlug(head, 9, -1, 0.4, 3);
 
   const kernel = rig(id, VOXEL_SIZE, 'biped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 10, tip: 20 },
     motionFit: MOTION_FIT,
     motionProfile: MOTION_PROFILE,
     availableActions: AVAILABLE_ACTIONS,
@@ -276,7 +276,7 @@ function buildMyconidGuardRig(id = ASSET_ID, ctx = {}) {
 function sculptorWithEyeMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, draw) => {
-    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, draw);
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
@@ -373,6 +373,25 @@ function sculptorWithEyeMat(r) {
   part('head', 'neck', [0, 66, 9], [-24, 56, -13], [24, 93, 27], (draw) => {
     plugNeckHead.draw(draw.loft, PAL.stalkShade);
     draw.loft(head, 5, 23, mouth.upper);
+    // Internal throat bulkhead (z=9..10) & vaulted palate roof strictly inside spore-head (z=12..17)
+    for (let z = 9; z <= 10; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 59; y <= 63; y++) {
+          draw.point(x, y, z, z === 10 ? mouth.meta.throat : PAL.stalkShade);
+        }
+      }
+    }
+    for (let z = 12; z <= 17; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 62 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 58; y < roofY; y++) draw.clear(x, y, z);
+        draw.point(x, roofY, z, PAL.sporePalate);
+      }
+    }
+    for (let z = 18; z <= 20; z++) {
+      draw.clear(0, 61, z);
+    }
     mouth.dentition(draw, true);
 
     // Option B in-place eye socket: clear old pocket & carve 1-voxel dark backing
@@ -458,6 +477,16 @@ function sculptorWithEyeMat(r) {
   // 5. JAW (independent articulated lower spore-jaw carved by oralSculpt)
   part('jaw', 'head', [0, 61, 10], [-9, 55, 8], [9, 64, 24], (draw) => {
     draw.loft(head, 9, 22, mouth.lower);
+    // Contoured internal tongue trough strictly inside lower spore-jaw (z=12..17, x=-2..2)
+    for (let z = 12; z <= 17; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const floorY = 61 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = floorY + 1; y <= 64; y++) draw.clear(x, y, z);
+        draw.point(x, floorY, z, PAL.sporeTongue);
+        for (let y = 56; y < floorY; y++) draw.point(x, y, z, PAL.stalkShade);
+      }
+    }
     mouth.dentition(draw, false);
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     draw.rod([[-1.455, 61, 10, 1.5], [1.455, 61, 10, 1.5]], mouth.meta.gum);

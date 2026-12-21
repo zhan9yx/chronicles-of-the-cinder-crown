@@ -36,7 +36,7 @@ import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 
 export const ASSET_ID = 'c7_apex_crystalcluster_blinddrake';
 export const PACK_ID = 'pack_c7_mh_apex_monsters_and_gear';
-const VOXEL_SIZE = 0.026; // 26mm per voxel (~4.3m wingspan, ~1.72m tall, ~3.75m long, Apex S scale)
+const VOXEL_SIZE = 0.026; // 26mm per voxel (~4.55m wingspan, ~1.53m tall, ~4.03m long, Apex drake scale)
 
 /* ============================================================================
  * 1. Coherent Albino-Bone Scale, Cavern-Slate & Amethyst Resonance Palettes
@@ -122,8 +122,8 @@ export const AVAILABLE_ACTIONS = Object.freeze([
 ]);
 
 // Broad clawed drake feet pivot at y = 3 voxels, soles strictly at y = 0 (-3 * 0.026 = -0.078m)
-const SOLE_Y_M = Number((-3 * VOXEL_SIZE).toFixed(5));
-const SOLE_Z_M = Number((3 * VOXEL_SIZE).toFixed(5));
+const SOLE_Y_M = Number((-13 * VOXEL_SIZE).toFixed(5));
+const SOLE_Z_M = Number((5 * VOXEL_SIZE).toFixed(5));
 const UP_AXIS = Object.freeze([0, 1, 0]);
 const FWD_AXIS = Object.freeze([0, 0, 1]);
 
@@ -133,28 +133,28 @@ export const MOTION_FIT = Object.freeze({
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
-      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'foot_FL']),
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower']),
       at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
       up: UP_AXIS,
       forward: FWD_AXIS,
     }),
     Object.freeze({
       id: 'FR',
-      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'foot_FR']),
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower']),
       at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
       up: UP_AXIS,
       forward: FWD_AXIS,
     }),
     Object.freeze({
       id: 'BL',
-      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'foot_BL']),
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower']),
       at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
       up: UP_AXIS,
       forward: FWD_AXIS,
     }),
     Object.freeze({
       id: 'BR',
-      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'foot_BR']),
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower']),
       at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
       up: UP_AXIS,
       forward: FWD_AXIS,
@@ -351,7 +351,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 44, tip: 56 },
     solve(n, t, clip) {
       const isFlap = clip === 'fly_flap' || clip === 'takeoff' || clip === 'attack_wing_gust' || clip === 'special';
       const isGlide = clip === 'fly_glide';
@@ -421,9 +421,57 @@ export function build(ctx = {}) {
     addAmethystCrystal(point, 0, 46, 34, 0, 8, -4, 1.6, true);
   });
 
+  const sculptWithClear = (name, parent, pivot, lo, hi, drawFn) => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    builder.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, col) => { if (col != null) g.set(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c, col); };
+      const clear = (x, y, z) => { g.clear(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c); };
+      const loft = (profile, from, to, shade) => {
+        for (let z = Math.min(from, to); z <= Math.max(from, to); z += 1) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x += 1) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+              const col = typeof shade === 'function' ? shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy)) : shade;
+              if (col != null) point(x, y, z, col);
+            }
+          }
+        }
+      };
+      drawFn({ point, clear, loft });
+    });
+  };
+
   // 4. Head: Eyeless Bone-Plated Cranium, Sensory Echolocation Crystals & Upper Fangs
-  add('head', 'neck', [0, 40, 39], [-14, 31, 36], [14, 57, 61], ({ point, loft }) => {
-    loft(BODY_PROFILE, 39, 59, mouth.upper);
+  sculptWithClear('head', 'neck', [0, 40, 39], [-14, 31, 36], [14, 57, 61], ({ point, clear, loft }) => {
+    loft(BODY_PROFILE, 39, 59, (x, y, z, ny, nx, depth) => {
+      const c = mouth.upper(x, y, z, ny, nx, depth);
+      if (c == null) return null;
+      if ((z >= 55 || Math.abs(x) >= 3) && (c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE)) {
+        return SCALE_ALABASTER(x, y, z);
+      }
+      return c;
+    });
+    // Internal throat bulkhead (z=42..44) & vaulted palate roof strictly inside drake skull (z=46..53)
+    for (let z = 42; z <= 44; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        for (let y = 35; y <= 39; y += 1) {
+          point(x, y, z, z === 44 ? mouth.meta.throat : SCALE_SLATE(x, y, z));
+        }
+      }
+    }
+    for (let z = 46; z <= 53; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        const roofY = 38 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 34; y < roofY; y += 1) clear(x, y, z);
+        point(x, roofY, z, ORAL_PALATE);
+      }
+    }
+    for (let z = 54; z <= 56; z += 1) {
+      clear(0, 37, z);
+    }
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, SCALE_ALABASTER);
 
@@ -443,9 +491,26 @@ export function build(ctx = {}) {
     addAmethystCrystal(point, 0, 46, 42, 0, 8, -6, 1.7, true);
   });
 
-  // 5. Jaw: Wide Articulated Gaping Lower Drake Mandible
-  add('jaw', 'head', [0, 37, 44], [-7, 31, 43], [7, 39, 59], ({ point, rod, loft }) => {
-    loft(BODY_PROFILE, 44, 58, mouth.lower);
+  // 5. Jaw: Wide Articulated Gaping Lower Drake Mandible + internal tongue trough
+  sculptWithClear('jaw', 'head', [0, 37, 44], [-7, 31, 43], [7, 39, 59], ({ point, clear, loft }) => {
+    loft(BODY_PROFILE, 44, 58, (x, y, z, ny, nx, depth) => {
+      const c = mouth.lower(x, y, z, ny, nx, depth);
+      if (c == null) return null;
+      if ((z >= 54 || Math.abs(x) >= 3) && (c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE)) {
+        return SCALE_SLATE(x, y, z);
+      }
+      return c;
+    });
+    // Contoured internal tongue trough strictly inside drake lower jaw (z=46..53, x=-2..2)
+    for (let z = 46; z <= 53; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        const floorY = 37 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = floorY + 1; y <= 39; y += 1) clear(x, y, z);
+        point(x, floorY, z, ORAL_TONGUE);
+        for (let y = 32; y < floorY; y += 1) point(x, y, z, SCALE_SLATE(x, y, z));
+      }
+    }
     mouth.dentition({ point }, false);
     for (const sx of [-1, 1]) {
       for (const tz of [49, 54]) {
@@ -498,15 +563,15 @@ export function build(ctx = {}) {
       },
     );
 
-    // 6d. Wing Tip (x = 66..82, y = 45..40)
+    // 6d. Wing Tip (x = 66..87, y = 45..39) -> 4.55m full wingspan at 26mm without coarsening
     add(
       `wing_${sideName}_tip`,
       `wing_${sideName}_wrist`,
       [sx * 66, 45, 7],
-      [Math.min(sx * 65, sx * 83) - 3, 35, -10],
-      [Math.max(sx * 65, sx * 83) + 3, 49, 10],
+      [Math.min(sx * 65, sx * 88) - 3, 35, -10],
+      [Math.max(sx * 65, sx * 88) + 3, 49, 10],
       ({ point }) => {
-        fillWyvernWingPanel(point, sx, 66, 45, 7, 82, 40, -1, -8, -6, 1.3, 0.7);
+        fillWyvernWingPanel(point, sx, 66, 45, 7, 87, 39, -2, -8, -6, 1.3, 0.7);
       },
     );
   }
@@ -526,14 +591,11 @@ export function build(ctx = {}) {
     addAmethystCrystal(point, 0, 23, -52, 0, 7, -3, 1.4, false);
   });
 
-  add('tail_2', 'tail_1', [0, 19, -60], [-5, 12, -78], [5, 31, -58], ({ point }) => {
+  add('tail_2', 'tail_1', [0, 19, -60], [-8, 11, -96], [8, 31, -58], ({ point }) => {
     fillTaperedTube(point, 0, 19, -59, 0, 17, -76, 2.5, 1.8, (x, y, z) =>
       SCALE_SLATE(x, y, z),
     );
     addAmethystCrystal(point, 0, 20, -68, 0, 6, -3, 1.3, true);
-  });
-
-  add('tail_3', 'tail_2', [0, 17, -76], [-8, 11, -96], [8, 29, -74], ({ point }) => {
     fillTaperedTube(point, 0, 17, -75, 0, 18, -90, 1.8, 1.0, (x, y, z) =>
       SCALE_SLATE(x, y, z),
     );
@@ -567,29 +629,18 @@ export function build(ctx = {}) {
       },
     );
 
-    // 8b. Lower limb with amethyst hock/elbow crystal spur
+    // 8b. Lower limb with amethyst hock/elbow crystal spur + broad clawed foot grounded strictly at y = 0
     add(
       `leg_${l.key}_lower`,
       `leg_${l.key}_upper`,
       [l.kneeX, l.kneeY, l.kneeZ],
-      [Math.min(l.kneeX, l.footX) - 5, 2, Math.min(l.kneeZ, l.footZ) - 6],
-      [Math.max(l.kneeX, l.footX) + 5, l.kneeY + 3, Math.max(l.kneeZ, l.footZ) + 4],
+      [Math.min(l.kneeX, l.footX) - 5, 0, Math.min(l.kneeZ, l.footZ) - 6],
+      [Math.max(l.kneeX, l.footX) + 5, l.kneeY + 3, Math.max(l.kneeZ, l.footZ) + 7],
       ({ point }) => {
         fillTaperedTube(point, l.kneeX, l.kneeY, l.kneeZ, l.footX, 3, l.footZ, 3.0, 2.5, (x, y, z) =>
           SCALE_LAVENDER(x, y, z),
         );
         addAmethystCrystal(point, l.kneeX, l.kneeY, l.kneeZ - 1, l.sx * 2, -1, -4, 1.2, false);
-      },
-    );
-
-    // 8c. Broad clawed cavern drake foot strictly grounded at y = 0
-    add(
-      `foot_${l.key}`,
-      `leg_${l.key}_lower`,
-      [l.footX, 3, l.footZ],
-      [l.footX - 5, 0, l.footZ - 3],
-      [l.footX + 5, 4, l.footZ + 7],
-      ({ point }) => {
         fillDrakeFoot(point, l.footX, l.footZ, l.sx);
       },
     );
@@ -605,9 +656,9 @@ export function build(ctx = {}) {
  * ========================================================================== */
 
 export const DEFAULT_BOUNDS = Object.freeze({
-  width: 4.35,
-  height: 1.68,
-  depth: 4.1,
+  width: 4.85,
+  height: 1.88,
+  depth: 4.55,
 });
 
 export const COLLIDERS = Object.freeze([

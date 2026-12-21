@@ -56,8 +56,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.01,
     pupilShape: 'Round',
-    irisHex: 0xb82430,
-    eyelidHex: 0xded4c3,
+    irisHex: '#b82430',
+    eyelidHex: '#ded4c3',
     nocturnal: false,
   }),
   Object.freeze({
@@ -71,8 +71,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.01,
     pupilShape: 'Round',
-    irisHex: 0xb82430,
-    eyelidHex: 0xded4c3,
+    irisHex: '#b82430',
+    eyelidHex: '#ded4c3',
     nocturnal: false,
   }),
 ]);
@@ -300,8 +300,6 @@ function buildJointLimits() {
     neck_1: jointLimits('neck_1', false, { rx: [-0.32, 0.52], ry: [-0.4, 0.4], rz: [-0.2, 0.2], bend: 0.4 }),
     head: jointLimits('head', false, { rx: [-0.3, 0.48], ry: [-0.42, 0.42], rz: [-0.22, 0.22], bend: 0.4 }),
     jaw: jointLimits('jaw', false, { rx: [0, 0.68], ry: [0, 0], rz: [0, 0] }),
-    ear_L: jointLimits('ear_L', false, { rx: [-0.24, 0.24], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
-    ear_R: jointLimits('ear_R', false, { rx: [-0.24, 0.24], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
     tail_0: jointLimits('tail_0', false, { rx: [-0.28, 0.28], ry: [-0.44, 0.44], rz: [-0.18, 0.18], bend: 0.44 }),
     tail_1: jointLimits('tail_1', false, { rx: [-0.3, 0.3], ry: [-0.48, 0.48], rz: [-0.18, 0.18], bend: 0.48 }),
     tail_2: jointLimits('tail_2', false, { rx: [-0.32, 0.32], ry: [-0.52, 0.52], rz: [-0.2, 0.2], bend: 0.52 }),
@@ -358,7 +356,7 @@ function buildFerretRig(id = ASSET_ID, ctx = {}) {
   const tail2Plug = loftSocketPlug(TAIL_PROFILE, -48, 1, 0.52, 3);
 
   const model = rig(id, VOXEL_SIZE, 'quadruped', rigCtx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 35, tip: 42 },
     limits: buildJointLimits(),
     motionFit,
     motionProfile,
@@ -367,7 +365,7 @@ function buildFerretRig(id = ASSET_ID, ctx = {}) {
   });
   const _origBone = model.bone.bind(model);
   model.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
-    if (boneName !== 'head' || typeof drawFn !== 'function') {
+    if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
     return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
@@ -391,6 +389,42 @@ function buildFerretRig(id = ASSET_ID, ctx = {}) {
           g.clear(gx, gy, gz);
         }
       };
+      if (boneName === 'jaw') {
+        for (let z = 37; z <= 39; z++) {
+          for (let x = -2; x <= 2; x++) {
+            const ax = Math.abs(x);
+            const yTop = 22 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+            for (let y = yTop + 1; y <= 24; y++) clearSem(x, y, z);
+            stampSem(x, yTop, z, ax <= 1 ? PAL.tongue : PAL.furCream, 1);
+            stampSem(x, yTop - 1, z, PAL.furCream, 1);
+            if (ax === 0) stampSem(0, 18, z, PAL.furCream, 1);
+          }
+        }
+        for (let x = -1; x <= 1; x++) {
+          stampSem(x, 19, 40, PAL.furCream, 1);
+          stampSem(x, 18, 40, PAL.furCream, 1);
+        }
+        return;
+      }
+      // Sealed throat & interior arched upper palate vault (strictly inside closed snout)
+      for (let z = 33; z <= 35; z++) {
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 19; y <= 23; y++) stampSem(x, y, z, mouth.meta.throat, 1);
+          stampSem(x, 18, z, PAL.furCream, 1);
+        }
+        for (const sx of [-3, 3]) {
+          for (let y = 18; y <= 22; y++) stampSem(sx, y, z, PAL.furCream, 1);
+        }
+      }
+      for (let z = 37; z <= 39; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const yRoof = 22 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+          for (let y = 20; y < yRoof; y++) clearSem(x, y, z);
+          stampSem(x, yRoof, z, ax <= 1 ? PAL.palate : PAL.furCream, 1);
+        }
+      }
+      for (let z = 37; z <= 42; z++) clearSem(0, 21, z);
       // Option B recessed eye socket cavity + solid dark backing
       for (const _es of [-1, 1]) {
         for (let _oy = 0; _oy <= 1; _oy++) {
@@ -468,8 +502,8 @@ function buildFerretRig(id = ASSET_ID, ctx = {}) {
     draw.loft(NECK_PROFILE, 24, 32, shadeFerretCoat);
   });
 
-  // 5. HEAD (petite rounded ferret skull, bright dark eyes, pink nose, delicate whiskers, tucked oral cavity)
-  part('head', 'neck_1', [0, 23, 30], [-10, 16, headPlug.from - 1], [10, 33, 45], (draw) => {
+  // 5. HEAD (petite rounded ferret skull, rounded ears, bright dark eyes, pink nose, delicate whiskers, tucked oral cavity)
+  part('head', 'neck_1', [0, 23, 30], [-10, 16, headPlug.from - 1], [10, 34, 45], (draw) => {
     // Transverse cheek/jowl housing rod BEFORE headPlug & draw.loft
     draw.rod([[-5.0, 22.2, 31.5, 3.6], [5.0, 22.2, 31.5, 3.6]], () => PAL.furCream);
     headPlug.draw(draw.loft, () => PAL.furCream);
@@ -491,6 +525,17 @@ function buildFerretRig(id = ASSET_ID, ctx = {}) {
     draw.point(-1, 22, 42, PAL.nosePink);
     draw.point(0, 22, 42, PAL.nosePink);
     draw.point(1, 22, 42, PAL.nosePink);
+    // Small rounded pink-lined ferret ears integrated into head to stay within draw-call budget
+    for (const s of [-1, 1]) {
+      draw.rod(
+        [
+          [s * 5.4, 27.8, 29.0, 2.0],
+          [s * 6.8, 29.8, 28.4, 1.8],
+          [s * 7.4, 30.8, 28.0, 1.3],
+        ],
+        (x, y, z) => (z >= 29 && Math.abs(x) >= 5.6 ? PAL.earInnerPink : PAL.furPure),
+      );
+    }
   });
 
   // 6. JAW (articulated compact lower jaw with neatly tucked teeth)
@@ -503,21 +548,7 @@ function buildFerretRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 7-8. SMALL ROUNDED PINK-LINED FERRET EARS (`ear_L`, `ear_R`)
-  for (const [tag, s] of [['L', -1], ['R', 1]]) {
-    const x0 = s < 0 ? -10 : 3;
-    const x1 = s < 0 ? -3 : 10;
-    part(`ear_${tag}`, 'head', [s * 5.5, 28, 29], [x0, 26, 25], [x1, 34, 33], (draw) => {
-      draw.rod(
-        [
-          [s * 5.4, 27.8, 29.0, 2.0],
-          [s * 6.8, 29.8, 28.4, 1.8],
-          [s * 7.4, 30.8, 28.0, 1.3],
-        ],
-        (x, y, z) => (z >= 29 && Math.abs(x) >= 5.6 ? PAL.earInnerPink : PAL.furPure),
-      );
-    });
-  }
+  // 7-8. Ferret ears integrated into head bone above (saves 2 draw calls)
 
   // 9-11. LONG SILKY 3-SEGMENT FERRET TAIL WITH INK-BLACK ERMINE TIP (`tail_0` -> `tail_1` -> `tail_2`)
   part('tail_0', 'pelvis', [0, 15, -24], [-6, 8, -38], [6, 20, tail0Plug.to + 2], (draw) => {

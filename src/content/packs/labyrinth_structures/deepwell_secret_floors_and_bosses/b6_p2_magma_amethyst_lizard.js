@@ -459,7 +459,23 @@ export function build(ctx = {}) {
 
   // 4. Broad Armored Drake-Lizard Head, Amethyst Brow Horns & Molten Eyes (`head`, z = 33..51)
   sculptMatBone(builder, 'head', 'neck', [0, 25, 33], [-14, 17, 29], [14, 39, 53], ({ point, clear, loft }) => {
-    loft(BODY_PROFILE, 33, 51, mouth.upper);
+    const isOralLiz = (c) => c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE || c === mouth.meta.throat;
+    loft(BODY_PROFILE, 33, 51, (x, y, z, v, u, depth) => {
+      const lipZ = Math.round(MOUTH_LIP(z));
+      if (z >= 46 && z <= 47 && Math.abs(x) <= 2 && Math.abs(u) < 0.60) {
+        if (Math.abs(x) <= 1) {
+          if (y < lipZ + 3) return null;
+          if (y === lipZ + 3) return ORAL_PALATE;
+        } else {
+          if (y < lipZ) return null;
+          if (y === lipZ) return shadeMagmaLizard(x, y, z, v, u);
+        }
+      }
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralLiz(c) && (Math.abs(u) >= 0.50 || z >= 49)) return shadeMagmaLizard(x, y, z, v, u);
+      return c;
+    });
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, SCALE_DARK);
 
@@ -504,7 +520,33 @@ export function build(ctx = {}) {
 
   // 5. Articulated Heavy Lower Reptile Jaw (`jaw`)
   add('jaw', 'head', [0, 23, 39], [-7, 17, 38], [7, 25, 51], ({ point, rod, loft }) => {
-    loft(BODY_PROFILE, 39, 50, mouth.lower);
+    const isOralLizJaw = (c) => c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE || c === mouth.meta.throat;
+    loft(BODY_PROFILE, 39, 50, (x, y, z, v, u, depth) => {
+      const lipZ = Math.round(MOUTH_LIP(z));
+      if (y < lipZ && (Math.abs(u) >= 0.55 || z >= 49)) return shadeMagmaLizard(x, y, z, v, u);
+      if (z >= 46 && z <= 47 && Math.abs(x) <= 2 && y < lipZ) {
+        if (Math.abs(x) <= 1) {
+          if (y > lipZ - 3) return null;
+          if (y === lipZ - 3) return ORAL_TONGUE;
+          return shadeMagmaLizard(x, y, z, v, u);
+        }
+        return shadeMagmaLizard(x, y, z, v, u);
+      }
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralLizJaw(c) && (Math.abs(u) >= 0.50 || z >= 49)) return shadeMagmaLizard(x, y, z, v, u);
+      return c;
+    });
+    for (let z = 46; z <= 47; z++) {
+      const lipZ = Math.round(MOUTH_LIP(z));
+      for (let x = -1; x <= 1; x++) {
+        point(x, lipZ - 3, z, ORAL_TONGUE);
+        point(x, lipZ - 4, z, SCUTE_UMBER(x, lipZ - 4, z));
+      }
+      for (const s of [-2, 2]) {
+        point(s, lipZ - 1, z, SCALE_DARK(s, lipZ - 1, z));
+      }
+    }
     mouth.dentition({ point }, false);
     for (const sx of [-1, 1]) {
       point(sx * 3, 23, 47, FANG_HEAT);

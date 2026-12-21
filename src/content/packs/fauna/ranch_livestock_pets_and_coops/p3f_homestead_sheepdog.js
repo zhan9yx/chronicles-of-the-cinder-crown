@@ -239,7 +239,7 @@ export function buildVisual(ctx = {}) {
     { ...ctx, lodLevel },
     {
       lodStep: 2,
-      oral: mouth.meta,
+      oral: { ...mouth.meta, back: 32, tip: 41 },
       limits,
       motionFit,
       motionProfile: MOTION_PROFILE,
@@ -314,8 +314,38 @@ export function buildVisual(ctx = {}) {
         }
       };
       const ops = { point, rod, loft };
-      loft(profile, 30, 44, mouth.upper);
+      loft(profile, 30, 44, (x, y, z, ny, nx, depth) => {
+        const c = mouth.upper(x, y, z, ny, nx, depth);
+        if (c == null) return null;
+        if ((Math.abs(x) >= 3 || z >= 40) && (c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex)) {
+          return dogHeadSkin(x, y, z);
+        }
+        return c;
+      });
       headPlug.draw(loft, pal.coatCharcoal);
+      // Internal throat bulkhead (z=30..32) & vaulted palate roof strictly inside muzzle (z=34..38, zero exterior bleed)
+      for (let z = 30; z <= 32; z += 1) {
+        for (let x = -3; x <= 3; x += 1) {
+          for (let y = 38; y <= 42; y += 1) {
+            point(x, y, z, z === 32 ? mouth.meta.throat : pal.coatCharcoal);
+          }
+          point(x, 37, z, pal.coatWhite);
+        }
+        for (const sx of [-4, 4]) {
+          for (let y = 37; y <= 41; y += 1) point(sx, y, z, pal.coatWhite);
+        }
+      }
+      for (let z = 34; z <= 38; z += 1) {
+        for (let x = -2; x <= 2; x += 1) {
+          const ax = Math.abs(x);
+          const roofY = 41 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+          for (let y = 37; y < roofY; y += 1) g.clear(x - a, y - b, z - c);
+          point(x, roofY, z, pal.oralPalateHex);
+        }
+      }
+      for (let z = 39; z <= 41; z += 1) {
+        g.clear(0 - a, 40 - b, z - c);
+      }
       mouth.dentition(ops, true);
       for (const side of [-1, 1]) {
         rod([
@@ -354,14 +384,52 @@ export function buildVisual(ctx = {}) {
     });
   }
 
-  // 5. Jaw (OralSculpt lower jaw + solid white lower chin for LOD1 robustness)
-  part('jaw', 'head', jawHinge, [-6, 34, 31], [6, 43, 45], ops => {
-    const { point, loft } = ops;
-    loft(profile, jawHinge[2], 44, mouth.lower);
-    mouth.dentition(ops, false);
-    // Solid white-furred lower chin (guarantees non-empty LOD1)
-    box(point, -3, 36, 33, 3, 39, 42, pal.coatWhite);
-  });
+  // 5. Jaw (OralSculpt lower jaw + solid white lower chin + recessed internal tongue trough)
+  {
+    const lo = [-6, 34, 31];
+    const hi = [6, 43, 45];
+    const [a, b, c] = lo;
+    const dims = [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1];
+    const pivOff = [jawHinge[0] - lo[0], jawHinge[1] - lo[1], jawHinge[2] - lo[2]];
+    r.bone('jaw', 'head', jawHinge, dims, pivOff, (g) => {
+      const point = (x, y, z, col) => {
+        if (col != null) g.set(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c, col);
+      };
+      const loft = (prof, z0, z1, shade) => {
+        for (let z = z0; z <= z1; z++) {
+          const [cy, rx, ry] = prof(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const col = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (col != null) point(x, y, z, col);
+            }
+          }
+        }
+      };
+      loft(profile, jawHinge[2], 44, (x, y, z, ny, nx, depth) => {
+        const col = mouth.lower(x, y, z, ny, nx, depth);
+        if (col == null) return null;
+        if ((Math.abs(x) >= 3 || z >= 39) && (col === pal.oralGumHex || col === pal.oralPalateHex || col === pal.oralTongueHex)) {
+          return pal.coatWhite;
+        }
+        return col;
+      });
+      // Solid white-furred lower chin (guarantees non-empty LOD1 & encloses tongue trough)
+      box(point, -3, 36, 33, 3, 39, 42, pal.coatWhite);
+      // Contoured internal tongue trough strictly inside jaw behind chin tip (z=34..38, x=-2..2)
+      for (let z = 34; z <= 38; z += 1) {
+        for (let x = -2; x <= 2; x += 1) {
+          const ax = Math.abs(x);
+          const floorY = 40 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+          for (let y = floorY + 1; y <= 43; y += 1) g.clear(x - a, y - b, z - c);
+          point(x, floorY, z, ax <= 1 ? pal.oralTongueHex : pal.coatWhite);
+          for (let y = 35; y < floorY; y += 1) point(x, y, z, pal.coatWhite);
+        }
+      }
+      mouth.dentition({ point }, false);
+    });
+  }
 
   // 6. Bushy Wagging 3-Segment Sheepdog Tail (tail_0 -> tail_1 -> tail_2)
   part('tail_0', 'pelvis', [0, 32, -23], [-5, 25, -34], [5, 36, -21], ({ rod }) => {

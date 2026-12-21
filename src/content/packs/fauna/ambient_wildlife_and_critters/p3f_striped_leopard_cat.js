@@ -334,7 +334,31 @@ export function buildVisual(ctx = {}) {
   const headPlug = loftSocketPlug(profile, 30, -1, 0.20, 2);
   part('head', 'neck', [0, 32, 30], [-8, 25, headPlug.from - 2], [8, 43, 42], ops => {
     const { point, rod, loft } = ops;
-    loft(profile, 30, 40, mouth.upper);
+    const isOralCat = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
+    loft(profile, 30, 40, (x, y, z, v, u, depth) => {
+      const lipZ = Math.round(30.4 - (z - 30) * 0.12);
+      if (z >= 35 && z <= 38 && Math.abs(x) <= 2 && Math.abs(u) < 0.60) {
+        const dome = (Math.abs(x) <= 1 && z >= 36 && z <= 37) ? 3 : 1;
+        if (y < lipZ + dome) return null;
+        if (y === lipZ + dome) return pal.oralPalateHex;
+      }
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralCat(c) && (Math.abs(u) >= 0.55 || z >= 39)) return catHeadSkin(x, y, z, v, u);
+      return c;
+    });
+    // Internal throat bulkhead strictly inside the skull behind the oral cavity
+    for (let z = 32; z <= 34; z++) {
+      for (let y = 27; y <= 31; y++) {
+        for (let x = -2; x <= 2; x++) {
+          point(x, y, z, mouth.meta.throat);
+        }
+      }
+      // Outer fur cheek/chin wrap so zero dark throat bleeds laterally
+      for (const sx of [-3, 3]) {
+        for (let y = 27; y <= 30; y++) point(sx, y, z, pal.creamBelly(sx, y, z));
+      }
+    }
     headPlug.draw(loft, pal.coatTawny);
     mouth.dentition(ops, true);
     for (const side of [-1, 1]) {
@@ -342,12 +366,24 @@ export function buildVisual(ctx = {}) {
       rod([[side * 3.8, 36.5, 31, 1.8], [side * 4.6, 41.0, 31, 1.1]], pal.stripeDark);
       box(point, side * 4, 38, 30, side * 5, 39, 30, pal.earBackWhite);
       box(point, side * 4, 37, 32, side * 4, 39, 32, pal.creamBelly);
-      // Sharp nocturnal yellow-green cat eyes (`eye_cornea`) + dark feline eyeliner lids (`eyelid_skin`)
-      eyeBox(side * 3, 35, 35, side * 5, 36, 38, pal.stripeDark, 'eyelid_skin');
-      eyeBox(side * 3, 31, 35, side * 5, 31, 38, pal.stripeDark, 'eyelid_skin');
-      eyeBox(side * 3, 32, 35, side * 5, 34, 37, (x, y, z) => (
-        Math.abs(x) === 4 && z === 37 ? pal.stripeDark(x, y, z) : pal.eyeAmberGreen(x, y, z)
-      ), 'eye_cornea');
+      // Option B recessed nocturnal yellow-green cat eyes strictly inside skull contour (zero protruding goggles)
+      for (let z = 34; z <= 37; z++) {
+        const [cy, rx, ry] = profile(z);
+        for (let y = 31; y <= 35; y++) {
+          for (let ax = 2; ax <= 5; ax++) {
+            const x = side * ax;
+            const ell = (x / rx) ** 2 + ((y - cy) / ry) ** 2;
+            if (ell > 1.0) continue;
+            const isCore = ax >= 3 && ax <= 4 && y >= 32 && y <= 33 && z >= 35 && z <= 36;
+            if (isCore) {
+              const col = (ax === 3 && z === 36) ? pal.stripeDark(x, y, z) : pal.eyeAmberGreen(x, y, z);
+              eyeBox(x, y, z, x, y, z, col, 'eye_cornea');
+            } else if (ax >= 2 && ax <= 5 && y >= 31 && y <= 34 && z >= 34 && z <= 37) {
+              eyeBox(x, y, z, x, y, z, pal.stripeDark(x, y, z), 'eyelid_skin');
+            }
+          }
+        }
+      }
       // Fine ivory upper fangs
       rod([[side * 2.0, 29.5, 38.5, 0.7], [side * 2.0, 27.5, 38.8, 0.5]], pal.clawIvory);
     }
@@ -358,10 +394,24 @@ export function buildVisual(ctx = {}) {
   // 5. Jaw (OralSculpt lower jaw + solid cream chin for LOD1 robustness)
   part('jaw', 'head', jawHinge, [-6, 24, 29], [6, 33, 41], ops => {
     const { point, loft } = ops;
-    loft(profile, jawHinge[2], 40, mouth.lower);
+    const isOralJaw = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
+    // Solid cream lower chin underside (guarantees non-empty LOD1 without filling the tongue trough)
+    box(point, -3, 25, 31, 3, 26, 38, pal.creamBelly);
+    loft(profile, jawHinge[2], 40, (x, y, z, v, u, depth) => {
+      const lipZ = Math.round(30.4 - (z - 30) * 0.12);
+      if (y < lipZ && (Math.abs(u) >= 0.60 || z >= 39)) return catHeadSkin(x, y, z, v, u);
+      if (z >= 35 && z <= 38 && Math.abs(x) <= 2 && Math.abs(u) < 0.60 && y < lipZ) {
+        const drop = (Math.abs(x) <= 1 && z >= 36 && z <= 37) ? 3 : 1;
+        if (y > lipZ - drop) return null;
+        if (y === lipZ - drop) return Math.abs(x) <= 1 ? pal.oralTongueHex : catHeadSkin(x, y, z, v, u);
+        return catHeadSkin(x, y, z, v, u);
+      }
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralJaw(c) && (Math.abs(u) >= 0.55 || z >= 39)) return catHeadSkin(x, y, z, v, u);
+      return c;
+    });
     mouth.dentition(ops, false);
-    // Solid cream lower chin (guarantees non-empty LOD1)
-    box(point, -3, 26, 31, 3, 28, 38, pal.creamBelly);
   });
 
   // 6. Ringed 4-Segment Balancing Wildcat Tail (tail_0 -> tail_1 -> tail_2 -> tail_3)
@@ -454,30 +504,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.055, -0.011, 0.055]),
-      max: Object.freeze([-0.022, 0.055, 0.099]),
+      min: Object.freeze([-0.044, 0, 0.066]),
+      max: Object.freeze([-0.033, 0.022, 0.077]),
     }),
-    center: Object.freeze([-0.0385, 0.0165, 0.0715]),
+    center: Object.freeze([-0.0385, 0.011, 0.0715]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.011,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xc8b434,
-    eyelidHex: 0x2e241c,
+    irisHex: '#c8b434',
+    eyelidHex: '#2e241c',
     nocturnal: true,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.033, -0.011, 0.055]),
-      max: Object.freeze([0.066, 0.055, 0.099]),
+      min: Object.freeze([0.044, 0, 0.066]),
+      max: Object.freeze([0.055, 0.022, 0.077]),
     }),
-    center: Object.freeze([0.0495, 0.0165, 0.0715]),
+    center: Object.freeze([0.0495, 0.011, 0.0715]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.011,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xc8b434,
-    eyelidHex: 0x2e241c,
+    irisHex: '#c8b434',
+    eyelidHex: '#2e241c',
     nocturnal: true,
   }),
 ]);

@@ -104,8 +104,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.088,
     pupilShape: 'Round',
-    irisHex: 0x26323c,
-    eyelidHex: 0x1d2630,
+    irisHex: '#26323c',
+    eyelidHex: '#1d2630',
     nocturnal: false,
   }),
   Object.freeze({
@@ -119,8 +119,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.088,
     pupilShape: 'Round',
-    irisHex: 0x26323c,
-    eyelidHex: 0x1d2630,
+    irisHex: '#26323c',
+    eyelidHex: '#1d2630',
     nocturnal: false,
   }),
 ]);
@@ -275,12 +275,13 @@ function fillEllipsoid({ point }, cx, cy, cz, rx, ry, rz, shadeFn) {
 }
 
 function buildWhaleProfile() {
-  // Unified streamlined coastal humpback whale body from peduncle tip (-72) to rostrum tip (+67)
+  // Unified streamlined coastal humpback whale body from peduncle tip (-88) to rostrum tip (+67) (~14.26m at 0.088m)
   return axialProfile([
-    [-72, 24.0, 1.8, 1.6],
-    [-64, 24.0, 3.0, 2.8],
-    [-56, 24.0, 4.2, 4.2],
-    [-44, 23.5, 5.8, 6.2],
+    [-88, 24.0, 1.8, 1.6],
+    [-80, 24.0, 2.6, 2.4],
+    [-70, 24.0, 3.6, 3.5],
+    [-58, 23.8, 4.8, 4.9],
+    [-44, 23.5, 6.2, 6.4],
     [-32, 23.0, 7.8, 8.2],
     [-20, 22.5, 10.2, 10.2],
     [-8, 22.0, 12.6, 12.0],
@@ -427,8 +428,8 @@ function buildHumpbackWhaleRig(id = ASSET_ID, ctx = {}) {
   const plugSpine1 = loftSocketPlug(profile, 10, 1, 0.34, 3);
   const plugSpine2 = loftSocketPlug(profile, -8, 1, 0.36, 3);
   const plugTail1 = loftSocketPlug(profile, -24, 1, 0.38, 3);
-  const plugTail2 = loftSocketPlug(profile, -44, 1, 0.4, 3);
-  const plugFluke = loftSocketPlug(profile, -62, 1, 0.4, 3);
+  const plugTail2 = loftSocketPlug(profile, -48, 1, 0.4, 3);
+  const plugFluke = loftSocketPlug(profile, -78, 1, 0.4, 3);
 
   const kernel = rig(id, VOXEL_SIZE, 'serpentine_aquatic', ctx, {
     oral: mouth.meta,
@@ -568,34 +569,34 @@ function buildHumpbackWhaleRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 7. TAIL_1 (muscular caudal peduncle front, z = -44..-24)
-  part('tail_1', 'spine_2', [0, 23, -24], [-11, 11, -46], [11, 35, -15], (draw) => {
+  // 7. TAIL_1 (muscular caudal peduncle front, z = -48..-24)
+  part('tail_1', 'spine_2', [0, 23, -24], [-11, 11, -50], [11, 35, -15], (draw) => {
     plugTail1.draw(draw.loft, PAL.slateDeep);
-    draw.loft(profile, -44, -24, whaleShade);
+    draw.loft(profile, -48, -24, whaleShade);
     // Dorsal peduncle knuckle ridge
-    for (let z = -42; z <= -26; z += 4) {
+    for (let z = -46; z <= -26; z += 4) {
       const [cy, , ry] = profile(z);
       fillEllipsoid(draw, 0, Math.round(cy + ry), z, 1.3, 1.4, 1.6, PAL.slateDeep);
     }
   });
 
-  // 8. TAIL_2 (narrow caudal peduncle stock, z = -62..-44)
-  part('tail_2', 'tail_1', [0, 24, -44], [-8, 14, -64], [8, 33, -36], (draw) => {
+  // 8. TAIL_2 (narrow caudal peduncle stock, z = -78..-48)
+  part('tail_2', 'tail_1', [0, 24, -48], [-8, 14, -80], [8, 33, -40], (draw) => {
     plugTail2.draw(draw.loft, PAL.slateDeep);
-    draw.loft(profile, -62, -44, whaleShade);
+    draw.loft(profile, -78, -48, whaleShade);
   });
 
-  // 9. FLUKE (broad horizontal notched humpback tail fluke with mottled underside, z = -78..-60)
-  part('fluke', 'tail_2', [0, 24, -62], [-27, 19, -80], [27, 29, -54], (draw) => {
+  // 9. FLUKE (broad horizontal notched humpback tail fluke with mottled underside, z = -94..-76)
+  part('fluke', 'tail_2', [0, 24, -78], [-27, 19, -96], [27, 29, -70], (draw) => {
     plugFluke.draw(draw.loft, PAL.slateDeep);
-    draw.loft(profile, -72, -62, whaleShade);
+    draw.loft(profile, -88, -78, whaleShade);
 
     // Broad crescent-shaped horizontal tail fluke wings (x = -26..+26)
     for (let x = -26; x <= 26; x++) {
       const ax = Math.abs(x) / 26;
       // Central median fluke notch at x near 0
       const notch = ax < 0.08 ? (0.08 - ax) * 32 : 0;
-      const zLead = -62 - Math.pow(ax, 1.35) * 10;
+      const zLead = -78 - Math.pow(ax, 1.35) * 10;
       const chord = (1 - Math.pow(ax, 1.5)) * 12 + 2 - notch;
       const z0 = Math.floor(zLead - Math.max(1, chord));
       const z1 = Math.ceil(zLead);

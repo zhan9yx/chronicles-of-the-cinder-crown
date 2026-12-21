@@ -96,8 +96,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.015,
     pupilShape: 'Round',
-    irisHex: 0xf48c1e,
-    eyelidHex: 0x3b4826,
+    irisHex: '#f48c1e',
+    eyelidHex: '#3b4826',
     nocturnal: true,
   }),
   Object.freeze({
@@ -111,8 +111,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.015,
     pupilShape: 'Round',
-    irisHex: 0xf48c1e,
-    eyelidHex: 0x3b4826,
+    irisHex: '#f48c1e',
+    eyelidHex: '#3b4826',
     nocturnal: true,
   }),
 ]);
@@ -643,6 +643,14 @@ function buildGoblinEliteRig(id = ASSET_ID, ctx = {}) {
     });
     mouth.dentition(draw, true);
 
+    // Strictly enclosed internal throat bulkhead (z=12..15) behind closed mouth
+    for (let z = 12; z <= 15; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 54; y <= 58; y++) {
+          draw.point(x, y, z, mouth.meta.throat);
+        }
+      }
+    }
     // Prominent hooked goblin nose bridge & overhanging brow ridge
     draw.rod(
       [
@@ -652,6 +660,16 @@ function buildGoblinEliteRig(id = ASSET_ID, ctx = {}) {
       ],
       pal.skinLight,
     );
+    // Strictly interior vaulted palate (z=19..21) carved after nose rod, enclosed by outer goblin lips & nose bridge
+    for (let z = 19; z <= 21; z++) {
+      draw.point(-2, 57, z, pal.skinBase);
+      draw.point(2, 57, z, pal.skinBase);
+      for (let x = -1; x <= 1; x++) {
+        const roofY = x === 0 ? 60 : 59;
+        for (let y = 56; y < roofY; y++) draw.clear(x, y, z);
+        draw.point(x, roofY, z, pal.palate);
+      }
+    }
     fillBox(draw, -7, 64, 16, 7, 66, 20, (x, y, z) => (Math.abs(x) <= 1 && y === 64 ? pal.skinDark : pal.skinBase));
 
     // Option B recessed goblin elite eye socket: clear outer recess, solid dark backing, 2x2+ cornea, 2-vox brow overhang & lower shutter
@@ -740,7 +758,7 @@ function buildGoblinEliteRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 5. JAW (independent articulated lower jaw carved by oralSculpt + tusks)
-  part('jaw', 'head', [0, 56, 12], [-9, 50, 10], [9, 60, 26], (draw) => {
+  sculptMatBone(kernel, 'jaw', 'head', [0, 56, 12], [-9, 50, 10], [9, 60, 26], (draw) => {
     draw.loft(head, 11, 24, (x, y, z, ny, nx, depth) => {
       const c = mouth.lower(x, y, z, ny, nx, depth);
       if (c == null) return null;
@@ -750,6 +768,28 @@ function buildGoblinEliteRig(id = ASSET_ID, ctx = {}) {
       return c;
     });
     mouth.dentition(draw, false);
+    // Strictly interior recessed tongue trough (z=19..21) enclosed by solid outer chin & lips
+    for (let z = 19; z <= 21; z++) {
+      for (let x = -1; x <= 1; x++) {
+        const floorY = x === 0 ? 53 : 54;
+        for (let y = 57; y > floorY; y--) draw.clear(x, y, z);
+        draw.point(x, floorY, z, pal.tongue);
+        draw.point(x, floorY - 1, z, pal.skinDark);
+        draw.point(x, floorY - 2, z, pal.skinDark);
+      }
+      draw.point(-2, 53, z, pal.skinDark);
+      draw.point(2, 53, z, pal.skinDark);
+      draw.point(-2, 54, z, pal.skinBase);
+      draw.point(2, 54, z, pal.skinBase);
+    }
+    // Solid outer front lip & chin shell (z=22..23) sealing oral cavity completely from front/side views
+    for (let z = 22; z <= 23; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 52; y <= 56; y++) {
+          draw.point(x, y, z, y <= 53 ? pal.skinDark : pal.skinBase);
+        }
+      }
+    }
     draw.rod([[-2.6, 56.5, 12, 1.8], [2.6, 56.5, 12, 1.8]], pal.skinDark);
 
     // Protruding lower goblin tusks

@@ -84,7 +84,7 @@ function createEyeSculptor(r) {
     return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
       const prevG = eyeG;
       const prevLo = eyeLo;
-      if (name === 'head') {
+      if (name === 'head' || name === 'jaw') {
         eyeG = g;
         eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
       }
@@ -120,7 +120,16 @@ function createEyeSculptor(r) {
       }
     }
   };
-  return { part, eyeSet, eyeBox };
+  const eyeClear = (x, y, z) => {
+    if (!eyeG || !eyeLo) return;
+    const lx = Math.round(x) - eyeLo[0];
+    const ly = Math.round(y) - eyeLo[1];
+    const lz = Math.round(z) - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      eyeG.clear(lx, ly, lz);
+    }
+  };
+  return { part, eyeSet, eyeBox, eyeClear };
 }
 
 export const EYE_PROFILE = Object.freeze({
@@ -354,6 +363,7 @@ export function buildVisual(ctx = {}) {
   const jawHinge = [0, 21, 22];
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
+    oral: { back: 22, tip: 28, palate: PAL.palate, tongue: PAL.tongue, throat: PAL.throat, gum: PAL.gum },
     lodStep: 2,
     limits: MARMOT_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? MARMOT_MOTION_FIT,
@@ -389,7 +399,7 @@ export function buildVisual(ctx = {}) {
     },
   });
 
-  const { part: rawPart, eyeBox } = createEyeSculptor(rigHandle);
+  const { part: rawPart, eyeBox, eyeClear } = createEyeSculptor(rigHandle);
   const part = (name, parent, pivot, lo, hi, drawFn) =>
     rawPart(name, parent, pivot, lo, hi, ({ point, rod, loft }) => {
       const [ox, oy, oz] = lo;
@@ -487,6 +497,27 @@ export function buildVisual(ctx = {}) {
         fillEllipsoid(point, s * 5.8, 22.4, 21.8, 2.7, 2.5, 3.0, PAL.cheekBuff);
       }
 
+      // Internal throat bulkhead & vaulted palate roof strictly inside plush marmot muzzle (zero exterior bleed)
+      for (let z = 21; z <= 22; z++) {
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 19; y <= 23; y++) {
+            point(x, y, z, z === 22 ? PAL.throat : PAL.underCore);
+          }
+        }
+      }
+      for (let z = 24; z <= 25; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const roofY = 22 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+          for (let y = 16; y < roofY; y++) eyeClear(x, y, z);
+          point(x, roofY, z, PAL.palate);
+        }
+      }
+      // Clear central oral ray (0, 21) at z=26..28 while preserving nose (y=22..23) & twin incisors (x=+-1)
+      for (let z = 26; z <= 28; z++) {
+        eyeClear(0, 21, z);
+      }
+
       // Twin cute ivory upper rodent incisors tucked cleanly under blunt upper lip
       point(-1, 21, 28, PAL.incisorIvory);
       point(1, 21, 28, PAL.incisorIvory);
@@ -509,19 +540,40 @@ export function buildVisual(ctx = {}) {
     'jaw',
     'head',
     jawHinge,
-    [evenLo(-4), evenLo(18), evenLo(21)],
+    [evenLo(-4), evenLo(16), evenLo(21)],
     [4, 22, 29],
     ({ point }) => {
       for (let z = 21; z <= 28; z++) {
         const t = (z - 21) / 7;
         const halfW = t < 0.55 ? 2 : 1;
-        const yBot = z <= 25 ? 19 : 20;
+        const yBot = z <= 25 ? 18 : 20;
         for (let x = -halfW; x <= halfW; x++) {
           for (let y = yBot; y <= 20; y++) {
-            const isInner = z >= 23 && z <= 26 && y === 20 && Math.abs(x) === 0;
-            const col = isInner ? PAL.tongue : z >= 26 ? PAL.muzzlePale : PAL.bellyCream;
+            const col = z >= 26 ? PAL.muzzlePale : PAL.bellyCream;
             point(x, y, z, col);
           }
+        }
+      }
+      // Contoured internal tongue trough strictly inside cream-fur chin shell (z=24..25, x=-2..2)
+      for (let z = 24; z <= 25; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const floorY = 21 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+          for (let y = floorY + 1; y <= 22; y++) eyeClear(x, y, z);
+          point(x, floorY, z, PAL.tongue);
+          for (let y = 17; y < floorY; y++) point(x, y, z, PAL.bellyCream);
+        }
+      }
+      // Solid cream-fur lower chin seal at z=26 (zero pink exterior bleed)
+      for (let x = -2; x <= 2; x++) {
+        point(x, 18, 26, PAL.bellyCream);
+        point(x, 19, 26, PAL.bellyCream);
+        point(x, 20, 26, PAL.muzzlePale);
+      }
+      // Solid cream-fur front chin lip at z=27..28
+      for (let z = 27; z <= 28; z++) {
+        for (let x = -1; x <= 1; x++) {
+          point(x, 20, z, PAL.muzzlePale);
         }
       }
     }
@@ -692,8 +744,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.009,
     pupilShape: 'Round',
-    irisHex: 0x221a14,
-    eyelidHex: 0x8e7254,
+    irisHex: '#221a14',
+    eyelidHex: '#8e7254',
     nocturnal: false,
   }),
   Object.freeze({
@@ -707,8 +759,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.009,
     pupilShape: 'Round',
-    irisHex: 0x221a14,
-    eyelidHex: 0x8e7254,
+    irisHex: '#221a14',
+    eyelidHex: '#8e7254',
     nocturnal: false,
   }),
 ]);

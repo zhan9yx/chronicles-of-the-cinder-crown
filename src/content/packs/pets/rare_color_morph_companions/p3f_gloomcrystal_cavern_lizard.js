@@ -342,7 +342,6 @@ function buildJointLimits() {
   return {
     torso: jointLimits('torso', false, { rx: [-0.14, 0.14], ry: [-0.24, 0.24], rz: [-0.12, 0.12], bend: 0.24 }),
     neck_0: jointLimits('neck_0', false, { rx: [-0.26, 0.44], ry: [-0.34, 0.34], rz: [-0.16, 0.16], bend: 0.34 }),
-    neck_1: jointLimits('neck_1', false, { rx: [-0.24, 0.42], ry: [-0.34, 0.34], rz: [-0.16, 0.16], bend: 0.34 }),
     head: jointLimits('head', false, { rx: [-0.26, 0.42], ry: [-0.36, 0.36], rz: [-0.18, 0.18], bend: 0.34 }),
     jaw: jointLimits('jaw', false, { rx: [0, 0.68], ry: [0, 0], rz: [0, 0] }),
     ear_L: jointLimits('ear_L', false, { rx: [-0.14, 0.14], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
@@ -350,7 +349,6 @@ function buildJointLimits() {
     tail_0: jointLimits('tail_0', false, { rx: [-0.22, 0.22], ry: [-0.4, 0.4], rz: [-0.16, 0.16], bend: 0.4 }),
     tail_1: jointLimits('tail_1', false, { rx: [-0.22, 0.22], ry: [-0.44, 0.44], rz: [-0.16, 0.16], bend: 0.44 }),
     tail_2: jointLimits('tail_2', false, { rx: [-0.24, 0.24], ry: [-0.48, 0.48], rz: [-0.18, 0.18], bend: 0.48 }),
-    tail_3: jointLimits('tail_3', false, { rx: [-0.24, 0.24], ry: [-0.52, 0.52], rz: [-0.18, 0.18], bend: 0.52 }),
     leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.52, 0.58], ry: [-0.22, 0.22], rz: [-0.2, 0.2], bend: 0.46 }),
     leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.68], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.48 }),
     hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.4, 0.4], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.36 }),
@@ -384,12 +382,10 @@ function buildLizardRig(id = ASSET_ID, ctx = {}) {
 
   const torsoPlug = loftSocketPlug(TRUNK_PROFILE, -2, -1, 0.28, 3);
   const neck0Plug = loftSocketPlug(NECK_PROFILE, 24, -1, 0.36, 3);
-  const neck1Plug = loftSocketPlug(NECK_PROFILE, 34, -1, 0.36, 3);
   const headPlug = loftSocketPlug(HEAD_PROFILE, 42, -1, 0.4, 3);
   const tail0Plug = loftSocketPlug(TAIL_PROFILE, -30, 1, 0.44, 3);
   const tail1Plug = loftSocketPlug(TAIL_PROFILE, -42, 1, 0.48, 3);
   const tail2Plug = loftSocketPlug(TAIL_PROFILE, -54, 1, 0.52, 3);
-  const tail3Plug = loftSocketPlug(TAIL_PROFILE, -66, 1, 0.56, 3);
 
   const model = rig(id, VOXEL_SIZE, 'quadruped', rigCtx, {
     oral: mouth.meta,
@@ -456,26 +452,27 @@ function buildLizardRig(id = ASSET_ID, ctx = {}) {
     drawCrystalSpire(draw, 0, 30, 23, 0, 9, 1, 1.8, 9);
   });
 
-  // 4. NECK_0 (armored reptilian neck base with glowing crystal neck spikes, z = 24..35)
-  part('neck_0', 'torso', [0, 23, 24], [-10, 14, neck0Plug.from - 1], [10, 38, 37], (draw) => {
+  // 4. NECK_0 (continuous armored reptilian neck with glowing crystal neck spikes, z = 24..43)
+  part('neck_0', 'torso', [0, 23, 24], [-10, 14, neck0Plug.from - 1], [10, 38, 45], (draw) => {
     neck0Plug.draw(draw.loft, () => PAL.scaleObsidian);
-    draw.loft(NECK_PROFILE, 24, 35, shadeLizardScale);
+    draw.loft(NECK_PROFILE, 24, 43, shadeLizardScale);
     drawCrystalSpire(draw, 0, 30, 29, 0, 6, -1, 1.5, 6);
-  });
-
-  // 5. NECK_1 (upper armored neck meeting the skull, z = 34..43)
-  part('neck_1', 'neck_0', [0, 25, 34], [-9, 16, neck1Plug.from - 1], [9, 38, 45], (draw) => {
-    neck1Plug.draw(draw.loft, () => PAL.scaleObsidian);
-    draw.loft(NECK_PROFILE, 34, 43, shadeLizardScale);
     drawCrystalSpire(draw, 0, 31, 37, 0, 5, -1, 1.4, 5);
   });
 
-  // 6. HEAD (armored reptilian skull, glowing slit-pupil cavern eyes, sharp upper fangs, oralSculpt upper jaw)
-  sculptHeadWithMat(model, 'neck_1', [0, 25, 42], [-10, 11, headPlug.from - 1], [10, 37, 70], (draw) => {
+  // 5. HEAD (armored reptilian skull, glowing slit-pupil cavern eyes, sharp upper fangs, oralSculpt upper jaw)
+  sculptHeadWithMat(model, 'neck_0', [0, 25, 42], [-10, 11, headPlug.from - 1], [10, 37, 70], (draw) => {
     // Transverse cheek/jowl housing rod BEFORE headPlug & draw.loft(..., mouth.upper)
     draw.rod([[-6.6, 23.5, 44.0, 4.4], [6.6, 23.5, 44.0, 4.4]], () => PAL.scaleDeep);
     headPlug.draw(draw.loft, () => PAL.scaleObsidian);
-    draw.loft(HEAD_PROFILE, 38, 68, mouth.upper);
+    draw.loft(HEAD_PROFILE, 38, 68, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c === null) return null;
+      if ((c === PAL.gum || c === PAL.palate || c === mouth.meta.throat) && (Math.abs(u) > 0.58 || z >= 64)) {
+        return shadeLizardHead(x, y, z, v, u);
+      }
+      return c;
+    });
 
     // Option B recessed living cavern slit-pupil eyes beneath crystal-violet brow ridge
     for (const s of [-1, 1]) {
@@ -513,7 +510,14 @@ function buildLizardRig(id = ASSET_ID, ctx = {}) {
 
   // 7. JAW (articulated reptilian lower jaw with sharp fangs & luminescent forked tongue via oralSculpt)
   part('jaw', 'head', hinge, [-9, 10, 42], [9, 27, 67], (draw) => {
-    draw.loft(HEAD_PROFILE, 45, 67, mouth.lower);
+    draw.loft(HEAD_PROFILE, 45, 67, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c === null) return null;
+      if ((c === PAL.gum || c === PAL.tongue || c === mouth.meta.throat) && (Math.abs(u) > 0.58 || z >= 64)) {
+        return shadeLizardHead(x, y, z, v, u);
+      }
+      return c;
+    });
     // Sharp reptilian fangs along lateral lower jaw rim
     for (const s of [-1, 1]) {
       for (const zf of [54, 58, 62]) {
@@ -546,15 +550,10 @@ function buildLizardRig(id = ASSET_ID, ctx = {}) {
     drawCrystalSpire(draw, 0, 20, -48, 0, 7, -3, 1.6, 7);
   });
 
-  part('tail_2', 'tail_1', [0, 14, -54], [-6, 6, -68], [6, 25, tail2Plug.to + 2], (draw) => {
+  part('tail_2', 'tail_1', [0, 14, -54], [-6, 4, -82], [6, 25, tail2Plug.to + 2], (draw) => {
     tail2Plug.draw(draw.loft, () => PAL.scaleObsidian);
-    draw.loft(TAIL_PROFILE, -66, -54, shadeLizardScale);
+    draw.loft(TAIL_PROFILE, -78, -54, shadeLizardScale);
     drawCrystalSpire(draw, 0, 16, -60, 0, 6, -3, 1.4, 6);
-  });
-
-  part('tail_3', 'tail_2', [0, 11, -66], [-5, 4, -82], [5, 20, tail3Plug.to + 2], (draw) => {
-    tail3Plug.draw(draw.loft, () => PAL.scaleObsidian);
-    draw.loft(TAIL_PROFILE, -78, -66, shadeLizardScale);
     // Glowing violet-indigo prismatic crystal tail tip
     drawCrystalSpire(draw, 0, 12, -72, 0, 5, -4, 1.4, 5);
     drawCrystalSpire(draw, 0, 8, -77, 0, 1, -4, 1.2, 4);
@@ -645,7 +644,6 @@ function buildLizardRig(id = ASSET_ID, ctx = {}) {
   applyMaterialChannel(handle.joints.tail_2, 'translucent_crystal');
   applyMaterialChannel(handle.joints.ear_L, 'emissive_rune');
   applyMaterialChannel(handle.joints.ear_R, 'emissive_rune');
-  applyMaterialChannel(handle.joints.tail_3, 'emissive_rune');
 
   return handle;
 }

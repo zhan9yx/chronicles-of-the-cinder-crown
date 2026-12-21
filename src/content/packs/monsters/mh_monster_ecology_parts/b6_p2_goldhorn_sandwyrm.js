@@ -79,8 +79,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.023,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xe8a428,
-    eyelidHex: 0x4e3c28,
+    irisHex: '#e8a428',
+    eyelidHex: '#4e3c28',
     nocturnal: true,
   }),
   Object.freeze({
@@ -94,8 +94,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.023,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xe8a428,
-    eyelidHex: 0x4e3c28,
+    irisHex: '#e8a428',
+    eyelidHex: '#4e3c28',
     nocturnal: true,
   }),
 ]);
@@ -354,7 +354,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 43, tip: 56 },
     limits: {
       arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.35, 0], ry: [-0.25, 0.25], rz: [-0.25, 0.25] }),
       arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.35, 0], ry: [-0.25, 0.25], rz: [-0.25, 0.25] }),
@@ -412,7 +412,7 @@ export function build(ctx = {}) {
   const addEye = (name, parent, pivot, lo, hi, fn) =>
     builder.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
       const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
-      const setMat = (x, y, z, col, mat) => {
+      const setMat = (x, y, z, col, mat = 1) => {
         const c = typeof col === 'function' ? col(x, y, z) : col;
         const ix = Math.round(x) - lo[0];
         const iy = Math.round(y) - lo[1];
@@ -421,7 +421,15 @@ export function build(ctx = {}) {
           g.set(ix, iy, iz, c, mat);
         }
       };
-      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+      const clearMat = (x, y, z) => {
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.clear(ix, iy, iz);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat, clearMat));
     });
 
   // 1. Spine 0 (Massive Armored Chest & Shoulder Segment, Ventral Scales Grounded at y = 0)
@@ -439,7 +447,7 @@ export function build(ctx = {}) {
   });
 
   // 2. Head: Armored Wedge Ramming Skull, Fierce Amber Eyes & Upper Jaw
-  addEye('head', 'spine_0', [0, 14, 36], [-11, 7, 33], [11, 25, 60], ({ point, loft }, setMat) => {
+  addEye('head', 'spine_0', [0, 14, 36], [-11, 7, 33], [11, 25, 60], ({ point, loft }, setMat, clearMat) => {
     loft(BODY_PROFILE, 36, 58, mouth.upper);
     mouth.dentition({ point }, true);
     headToS0Plug.draw(loft, SCALE_BRONZE);
@@ -464,14 +472,38 @@ export function build(ctx = {}) {
       }
     }
     addDorsalBronzeFin(point, 44, 55, 18, 3);
+    // Internal throat bulkhead & vaulted upper palate roof strictly inside snout
+    for (let z = 41; z <= 44; z++) {
+      for (let x = -5; x <= 5; x++) {
+        for (let y = 10; y <= 17; y++) setMat(x, y, z, mouth.meta.throat, 1);
+      }
+    }
+    for (let z = 45; z <= 53; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 14 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 14; y < roofY; y++) clearMat(x, y, z);
+        setMat(x, roofY, z, ORAL_PALATE, 1);
+      }
+    }
+    for (let z = 54; z <= 56; z++) clearMat(0, 13, z);
   });
 
   // 3. Jaw: Heavy Articulated Sand-Crushing Lower Mandible
-  add('jaw', 'head', [0, 13, 43], [-8, 8, 42], [8, 15, 59], ({ point, rod, loft }) => {
+  addEye('jaw', 'head', [0, 13, 43], [-8, 8, 42], [8, 15, 59], ({ point, rod, loft }, setMat, clearMat) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     rod([[-1.769, 13.2, 43, 3.75], [1.769, 13.2, 43, 3.75]], mouth.meta.gum);
     loft(BODY_PROFILE, 43, 57, mouth.lower);
     mouth.dentition({ point }, false);
+    // Contoured lower tongue trough strictly inside jaw
+    for (let z = 45; z <= 53; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const floorY = 13 - (ax === 0 ? 2 : ax === 1 ? 1 : 0);
+        for (let y = floorY + 1; y <= 13; y++) clearMat(x, y, z);
+        setMat(x, floorY, z, ax === 2 ? ORAL_GUM : ORAL_TONGUE, 1);
+      }
+    }
   });
 
   // 4. Twin Heavy Curved Golden Horns (`horn_L`, `horn_R`)
