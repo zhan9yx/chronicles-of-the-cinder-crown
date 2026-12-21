@@ -740,6 +740,126 @@ export const SEED_WORLD_GROUPS = Object.freeze({
     'c6_homeland_harbor_bronze_anchor_stele',
     'c4_ms_furn_heraldic_lance_armor_rack',
   ]),
+  wilds_and_city_flora: Object.freeze([
+    // Temperate, seasonal, highland & oasis sculpted trees (24)
+    'c1_flora_summer_canopy_white_oak',
+    'c10_bir_tiered_canopy_ancient_oak',
+    'c5_flr_autumn_crimson_maple_tree',
+    'c10_bir_golden_autumn_sugar_maple',
+    'c10_bir_crimson_five_lobe_maple',
+    'c5_flr_spring_blossom_cherry_tree',
+    'c10_bir_fruited_wild_cherry_tree',
+    'c7_life_early_sweet_cherry_tree',
+    'c5_flr_golden_ginkgo_fan_canopy',
+    'c1_flora_winter_snowladen_larch',
+    'c5_flr_winter_rime_snow_spruce',
+    'c10_bir_buttress_giant_whitebirch',
+    'c10_bir_twin_trunk_silverbirch',
+    'c10_bir_waterside_weeping_willow',
+    'c10_bir_mossy_old_beech_tree',
+    'c10_bir_towering_silver_poplar',
+    'c10_bir_vine_draped_ancient_elm',
+    'c6_home_red_apple_tree',
+    'c10_dsv_twisted_golden_poplar',
+    'c10_dsv_fruiting_date_palm_clump',
+    'c10_alp_cliff_welcome_pine',
+    'c10_alp_twin_trunk_black_pine',
+    'c10_alp_snowcap_ironthorn_cypress',
+    'c10_alp_heavy_snow_tower_fir',
+    // Shrubs, bushes, hedges, ferns, reeds & flowerbeds (8)
+    'c1_flora_dawn_briar_rose_bush',
+    'c10_bir_hydrangea_bloom_shrub',
+    'c10_bir_wild_briar_rose_hedge',
+    'c10_bir_hazelnut_broadleaf_shrub',
+    'c10_bir_broadleaf_wood_fern_clump',
+    'c10_bir_clover_wildflower_sward',
+    'c10_bir_bluebell_meadow_tuft',
+    'c5_flr_streamside_cattail_reed_bed',
+  ]),
+  maritime_vessels: Object.freeze([
+    'c4_gh_vessel_gilded_merchant_brigantine',
+    'c2_sea_vessel_morningstar_royal_square_brig',
+    'c2_sea_vessel_greyharbor_lateen_caravel',
+    'c2_sea_vessel_river_twin_oar_skiff',
+    'c11_veh_canopied_blackawn_ferry',
+    'c11_veh_inland_flatbottom_grainbarge',
+    'c11_veh_oceangoing_threemast_galleon',
+    'c3_gh_vessel_spice_clipper_schooner',
+  ]),
+  first_person_weapons_and_tools: Object.freeze([
+    // Hotbar slot 3: Water mage staffs (primary + crystal alternate)
+    'c9_wpn_tidalshell_nautilus_staff',
+    'c9_wpn_azurecluster_geode_staff',
+    // Hotbar slot 4: Fire / ember staffs (primary + arcane solar alternate)
+    'c6_mhg_wep_magmacore_staff',
+    'c9_wpn_astrolabe_brasshoop_staff',
+    // Hotbar slot 5: Mining pickaxes (primary + prospector alternate)
+    'c2_wep_tool_mithril_tip_mining_pickaxe',
+    'c5_wt_tool_prospector_compass_geode_pick',
+    // Hotbar slot 6: Traveler rations, hearth bread & pie
+    'c6_feast_wheat_ear_round_boule',
+    'c11_snk_honey_oat_trailcake',
+    'c6_feast_cinnamon_apple_lattice_pie',
+    // Hotbar slot 8: Rolled explorer chart & parchment map scroll
+    'c11_col_parchment_map_scrollcase',
+    'pi_item_parchment_sheet',
+    // Extra signature held weapons (sword, greataxe, tower shield, longbow, warhammer)
+    'c2_wep_morningstar_fluted_longsword',
+    'c3_ca_wep_mithril_inlaid_greataxe',
+    'c9_wpn_holycrest_gilt_towershield',
+    'c2_wep_emeraldbough_heartwood_longbow',
+    'c2_wep_copperanvil_runic_warhammer',
+  ]),
+  scenic_rocks_cliffs_and_ruins: Object.freeze([
+    // Sculpted boulders & rock hollows (2)
+    'c10_alp_red_moss_boulder_pile',
+    'c8_lnd_boulder_windbreak_hollow',
+    // Cliff formations, basalt columns & stratified outcrops (3)
+    'c1_biome_morningstar_chalk_escarpment',
+    'c8_lnd_basalt_pillar_cluster',
+    'c10_alp_wind_eroded_shale_outcrop',
+    // Coastal sea arch & natural windcarved stone arch (2)
+    'c1_biome_greyharbor_tidal_coral_arch',
+    'c8_lnd_windcarved_natural_arch',
+    // Mossy ruins, ancient monolith altar & dry-stone field wall (3)
+    'c10_run_broken_pillar_colonnade',
+    'c10_run_mossy_sacred_altar',
+    'c5_bio_dry_stone_lichen_field_wall',
+    // Waterfall cliff gorge & mossy cairn wayshrine (2)
+    'c8_lnd_twin_falls_echo_pool',
+    'c5_bio_roadside_moss_cairn_wayshrine',
+    // Sluice gate, aqueduct masonry & broken stone bridge (4)
+    'c7_dw_clockwork_sluice_floodgate',
+    'c10_run_ancient_aqueduct_pier',
+    'c1_biome_clockwork_ruststone_aqueduct_gorge',
+    'c8_lnd_broken_bridge_ford',
+  ]),
+});
+
+export const SEED_WORLD_HOTBAR_SLOTS = Object.freeze({
+  1: 'c9_wpn_dawn_giltridge_longsword',
+  2: 'pi_item_wooden_bucket',
+  3: 'c9_wpn_tidalshell_nautilus_staff',
+  4: 'c6_mhg_wep_magmacore_staff',
+  5: 'c2_wep_tool_mithril_tip_mining_pickaxe',
+  6: 'c6_feast_wheat_ear_round_boule',
+  7: 'pi_item_lantern_small',
+  8: 'c11_col_parchment_map_scrollcase',
+});
+
+export const HERO_AVATAR_EXEMPLARS_DIR = path.join(
+  REPO_ROOT,
+  'src',
+  'content',
+  'packs',
+  'fauna',
+  'hero_avatar_exemplars',
+);
+
+export const SEED_WORLD_OPTIONAL_GROUPS = Object.freeze({
+  first_person_arms: Object.freeze([
+    'fp_first_person_arms_hands',
+  ]),
 });
 
 export function listSeedWorldBundleSpecs() {
@@ -759,6 +879,48 @@ export function listSeedWorldBundleSpecs() {
     }
   }
   return specs;
+}
+
+export function listSeedWorldOptionalSpecs() {
+  const required = new Set(listSeedWorldBundleSpecs().map((s) => s.entryId));
+  const specs = [];
+  const seen = new Set();
+  for (const [group, ids] of Object.entries(SEED_WORLD_OPTIONAL_GROUPS)) {
+    for (const entryId of ids) {
+      if (seen.has(entryId) || required.has(entryId)) {
+        throw new Error(`Duplicate entryId "${entryId}" in SEED_WORLD_OPTIONAL_GROUPS`);
+      }
+      seen.add(entryId);
+      specs.push({
+        entryId,
+        sampleGroup: group,
+        variant: 'v1',
+        optional: true,
+      });
+    }
+  }
+  return specs;
+}
+
+export function resolveStandaloneHeroExemplarTarget(entryId, heroExemplarsDir = HERO_AVATAR_EXEMPLARS_DIR) {
+  if (typeof entryId !== 'string' || !/^[a-z0-9_]+$/i.test(entryId)) {
+    return null;
+  }
+  const absPath = path.resolve(heroExemplarsDir, `${entryId}.js`);
+  try {
+    if (!fs.existsSync(absPath) || !fs.statSync(absPath).isFile()) {
+      return null;
+    }
+  } catch {
+    return null;
+  }
+  return {
+    entryId,
+    packId: 'pack_hero_avatar_exemplars',
+    standaloneModulePath: absPath,
+    nameZh: entryId,
+    category: 'prop',
+  };
 }
 
 export const SEED_WORLD_BUNDLE = Object.freeze(listSeedWorldBundleSpecs());
@@ -837,6 +999,15 @@ function writeJsonAtomic(targetPath, obj) {
   fs.renameSync(tmpPath, targetPath);
 }
 
+function statFileSafe(absPath) {
+  try {
+    const st = fs.statSync(absPath);
+    return { absPath, mtimeMs: st.mtimeMs, size: st.size };
+  } catch {
+    return null;
+  }
+}
+
 function buildPackSourceStatMap() {
   const manifestPath = path.join(REPO_ROOT, 'src', 'content', 'packs', 'manifest.json');
   const raw = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
@@ -876,6 +1047,8 @@ export async function bakeCatalogBundle(options = {}) {
   const dryRun = Boolean(options.dryRun);
   const mergeManifest = Boolean(options.mergeManifest);
   const quiet = Boolean(options.quiet);
+  const heroExemplarsDir = path.resolve(options.heroExemplarsDir || HERO_AVATAR_EXEMPLARS_DIR);
+  const includeOptional = options.includeOptional !== false;
   const resPrefix = deriveResPrefix(outDir, options.resPrefix || null);
 
   if (!dryRun) {
@@ -884,10 +1057,15 @@ export async function bakeCatalogBundle(options = {}) {
 
   let targetIds = null;
   let groupById = new Map();
+  let optionalSpecs = [];
   if (options.bundle === 'seed_world') {
     const specs = listSeedWorldBundleSpecs();
     targetIds = specs.map((s) => s.entryId);
     for (const s of specs) groupById.set(s.entryId, s.sampleGroup);
+    if (includeOptional) {
+      optionalSpecs = listSeedWorldOptionalSpecs();
+      for (const s of optionalSpecs) groupById.set(s.entryId, s.sampleGroup);
+    }
   } else if (options.bundle === 'all') {
     targetIds = null;
   } else if (options.bundle && options.bundle !== 'custom_ids') {
@@ -898,28 +1076,115 @@ export async function bakeCatalogBundle(options = {}) {
     throw new Error('Specify --bundle seed_world, --all, or --ids id1,id2,...');
   }
 
-  // Resolve real catalog targets (packId + entryId) via discoverBatchTargets
-  const discovered = await discoverBatchTargets({
-    ids: targetIds,
-    limit: options.limit ?? null,
-  });
+  // Resolve real catalog targets (packId + entryId) via discoverBatchTargets,
+  // with clean standalone hero_avatar_exemplars fallback for custom --ids.
+  let discovered;
+  const standaloneById = new Map();
+  try {
+    discovered = await discoverBatchTargets({
+      ids: targetIds,
+      limit: options.limit ?? null,
+    });
+  } catch (discoverErr) {
+    if (!Array.isArray(targetIds) || options.bundle === 'seed_world') {
+      throw discoverErr;
+    }
+    const allManifest = await discoverBatchTargets();
+    const manifestById = new Map(allManifest.map((t) => [t.entryId, t]));
+    const resolvedList = [];
+    const stillMissing = [];
+    for (const id of targetIds) {
+      if (manifestById.has(id)) {
+        resolvedList.push(manifestById.get(id));
+      } else {
+        const standalone = resolveStandaloneHeroExemplarTarget(id, heroExemplarsDir);
+        if (standalone) {
+          standaloneById.set(id, standalone);
+          resolvedList.push(standalone);
+        } else {
+          stillMissing.push(id);
+        }
+      }
+    }
+    if (stillMissing.length > 0) {
+      throw new Error(`Unresolved catalog IDs (${stillMissing.length}): ${stillMissing.slice(0, 10).join(', ')}`);
+    }
+    discovered = options.limit ? resolvedList.slice(0, options.limit) : resolvedList;
+  }
 
   // Always resolve against real manifest packs (never direct-module SPIKE shortcuts) so
   // dual-variant `styleVariants` and Wave-4/5 pack-level sidecars are preserved consistently.
-  const targets = discovered.map((t) => ({
-    entryId: t.entryId,
-    packId: t.packId,
-    nameZh: t.nameZh,
-    category: t.category,
-    sampleGroup: groupById.get(t.entryId) || null,
-    variant,
-  }));
+  // Standalone hero_avatar_exemplars modules not yet wired into manifest.json pass through via
+  // `standaloneModulePath`.
+  const targets = discovered.map((t) => {
+    const standalone = standaloneById.get(t.entryId) || (t.standaloneModulePath ? t : null);
+    return {
+      entryId: t.entryId,
+      packId: t.packId,
+      ...(standalone ? { standaloneModulePath: standalone.standaloneModulePath } : {}),
+      nameZh: t.nameZh,
+      category: t.category,
+      sampleGroup: groupById.get(t.entryId) || null,
+      variant,
+    };
+  });
 
   if (Array.isArray(targetIds)) {
     const foundSet = new Set(targets.map((t) => t.entryId));
     const missingIds = targetIds.filter((id) => !foundSet.has(id));
     if (missingIds.length > 0) {
       throw new Error(`Unresolved catalog IDs (${missingIds.length}): ${missingIds.slice(0, 10).join(', ')}`);
+    }
+  }
+
+  // Resolve optional non-fatal seed_world groups (e.g. fp_first_person_arms_hands once landed,
+  // either registered in pack_hero_avatar_exemplars/index.js or as a standalone module).
+  const optionalResolvedIds = [];
+  const optionalSkippedIds = [];
+  if (optionalSpecs.length > 0 && (!options.limit || targets.length < options.limit)) {
+    const existingIds = new Set(targets.map((t) => t.entryId));
+    for (const optSpec of optionalSpecs) {
+      if (options.limit && targets.length >= options.limit) break;
+      if (existingIds.has(optSpec.entryId)) continue;
+      let resolvedOpt = null;
+      try {
+        const hit = await discoverBatchTargets({ ids: [optSpec.entryId] });
+        if (Array.isArray(hit) && hit.length > 0) {
+          resolvedOpt = {
+            entryId: hit[0].entryId,
+            packId: hit[0].packId,
+            nameZh: hit[0].nameZh,
+            category: hit[0].category,
+            sampleGroup: optSpec.sampleGroup,
+            variant,
+            optional: true,
+          };
+        }
+      } catch {
+        resolvedOpt = null;
+      }
+      if (!resolvedOpt) {
+        const standalone = resolveStandaloneHeroExemplarTarget(optSpec.entryId, heroExemplarsDir);
+        if (standalone) {
+          resolvedOpt = {
+            entryId: standalone.entryId,
+            packId: standalone.packId,
+            standaloneModulePath: standalone.standaloneModulePath,
+            nameZh: standalone.nameZh,
+            category: standalone.category,
+            sampleGroup: optSpec.sampleGroup,
+            variant,
+            optional: true,
+          };
+        }
+      }
+      if (resolvedOpt) {
+        targets.push(resolvedOpt);
+        existingIds.add(optSpec.entryId);
+        optionalResolvedIds.push(optSpec.entryId);
+      } else {
+        optionalSkippedIds.push(optSpec.entryId);
+      }
     }
   }
 
@@ -940,6 +1205,8 @@ export async function bakeCatalogBundle(options = {}) {
       groupCounts,
       categoryCounts,
       missingIds: [],
+      optionalResolvedIds,
+      optionalSkippedIds,
       failedCount: 0,
       elapsedMs: Date.now() - startedAt,
     };
@@ -977,7 +1244,9 @@ export async function bakeCatalogBundle(options = {}) {
     const glbPath = path.join(outDir, `${id}.glb`);
     const metaPath = path.join(outDir, `${id}.meta.json`);
     const cvoxPath = path.join(outDir, `${id}.cvox`);
-    const packStat = packStatMap.get(target.packId) || null;
+    const packStat = target.standaloneModulePath
+      ? statFileSafe(target.standaloneModulePath)
+      : (packStatMap.get(target.packId) || null);
     const cached = cacheIndex[id] || null;
 
     // Fast SHA/mtime cache skip path (instant warm re-runs)
@@ -1017,8 +1286,11 @@ export async function bakeCatalogBundle(options = {}) {
     if (!meta) {
       try {
         let res = null;
+        const exportTarget = target.standaloneModulePath
+          ? { ...target, modulePath: target.standaloneModulePath }
+          : target;
         try {
-          res = await exportSingleAsset(target, {
+          res = await exportSingleAsset(exportTarget, {
             outDir,
             meshMode,
             variant,
@@ -1034,7 +1306,7 @@ export async function bakeCatalogBundle(options = {}) {
             if (!quiet) {
               console.error(`[bake-catalog] ${id}: v1 lacks VoxelCraftGrid capture; falling back to v2 styleVariant`);
             }
-            res = await exportSingleAsset({ ...target, variant: 'v2' }, {
+            res = await exportSingleAsset({ ...exportTarget, variant: 'v2' }, {
               outDir,
               meshMode,
               variant: 'v2',
@@ -1124,6 +1396,8 @@ export async function bakeCatalogBundle(options = {}) {
     totalAssets: catalogManifest.totalAssets,
     exportedCount,
     skippedCount,
+    optionalResolvedIds,
+    optionalSkippedIds,
     failedCount: 0,
     elapsedMs,
     totalGlbBytes,
@@ -1179,7 +1453,7 @@ function parseBakerCliArgs(argv) {
     } else if (tok === '--all') {
       args.mode = 'catalog';
       args.all = true;
-    } else if (tok === '--ids') {
+    } else if (tok === '--ids' || tok === '--only') {
       args.mode = 'catalog';
       args.ids = String(argv[++i] || '')
         .split(',')
