@@ -11,6 +11,7 @@
  */
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+import { buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_cap_wb_lattice_flora_conservatory';
@@ -21,6 +22,8 @@ const OLD_VS = 5 / 64;
 const SCALE = 1.25;
 const W = 250;
 const H = 256;
+const TOP_H = 32; // Upper overflow subgrid (fineY = 256..287) so cupola crown & finial up to gy=215 (269) build unclipped
+const TOTAL_H = H + TOP_H;
 const D = 200;
 
 const A = 20;
@@ -43,34 +46,54 @@ const S_GRADE = sc(GRADE);
 const S_FLOOR2 = sc(FLOOR2);
 const S_PLATE = sc(PLATE);
 
-function makeScaledGridProxy(g) {
+function makeScaledGridProxy(g, topG = null) {
   const clamp = (v, hi) => Math.max(0, Math.min(hi, v));
+  const maxY = topG ? (g.dimY + topG.dimY - 1) : (g.dimY - 1);
   const lo = (v, hi) => clamp(Math.floor(v * SCALE), hi);
   const hi = (v, maxDim) => clamp(Math.floor((v + 1) * SCALE) - 1, maxDim);
+  const splitY = g.dimY;
   return {
     dimX: 200,
-    dimY: 224,
+    dimY: 228,
     dimZ: 160,
     voxelSize: VS,
     box(x0, y0, z0, x1, y1, z1, color, key) {
       const ax = lo(Math.min(x0, x1), g.dimX - 1);
       const bx = hi(Math.max(x0, x1), g.dimX - 1);
-      const ay = lo(Math.min(y0, y1), g.dimY - 1);
-      const by = hi(Math.max(y0, y1), g.dimY - 1);
+      const ay = lo(Math.min(y0, y1), maxY);
+      const by = hi(Math.max(y0, y1), maxY);
       const az = lo(Math.min(z0, z1), g.dimZ - 1);
       const bz = hi(Math.max(z0, z1), g.dimZ - 1);
       if (ax > bx || ay > by || az > bz) return;
-      g.box(ax, ay, az, bx, by, bz, color, key);
+      if (ay < splitY) {
+        g.box(ax, ay, az, bx, Math.min(by, splitY - 1), bz, color, key);
+      }
+      if (topG && by >= splitY) {
+        const ty0 = Math.max(0, ay - splitY);
+        const ty1 = Math.min(topG.dimY - 1, by - splitY);
+        if (ty0 <= ty1) {
+          topG.box(ax, ty0, az, bx, ty1, bz, color, key);
+        }
+      }
     },
     clearBox(x0, y0, z0, x1, y1, z1) {
       const ax = lo(Math.min(x0, x1), g.dimX - 1);
       const bx = hi(Math.max(x0, x1), g.dimX - 1);
-      const ay = lo(Math.min(y0, y1), g.dimY - 1);
-      const by = hi(Math.max(y0, y1), g.dimY - 1);
+      const ay = lo(Math.min(y0, y1), maxY);
+      const by = hi(Math.max(y0, y1), maxY);
       const az = lo(Math.min(z0, z1), g.dimZ - 1);
       const bz = hi(Math.max(z0, z1), g.dimZ - 1);
       if (ax > bx || ay > by || az > bz) return;
-      g.clearBox(ax, ay, az, bx, by, bz);
+      if (ay < splitY) {
+        g.clearBox(ax, ay, az, bx, Math.min(by, splitY - 1), bz);
+      }
+      if (topG && by >= splitY) {
+        const ty0 = Math.max(0, ay - splitY);
+        const ty1 = Math.min(topG.dimY - 1, by - splitY);
+        if (ty0 <= ty1) {
+          topG.clearBox(ax, ty0, az, bx, ty1, bz);
+        }
+      }
     },
     set(x, y, z, color, key) {
       this.box(x, y, z, x, y, z, color, key);
@@ -265,7 +288,8 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
   const resolvedId = typeof idOrCtx === 'string' && idOrCtx.length > 0 ? idOrCtx : entryId;
   const ctx = (typeof idOrCtx === 'object' && idOrCtx !== null) ? idOrCtx : (maybeCtx || {});
   const realGrid = grid(W, H, D, VS);
-  const g = makeScaledGridProxy(realGrid);
+  const topGrid = grid(W, TOP_H, D, VS);
+  const g = makeScaledGridProxy(realGrid, topGrid);
 
   // Semantic material palette aligned with docs/architecture_research/semantic_material_table.json (1-voxel paint() sampling)
   const pal = {
@@ -636,8 +660,9 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
   }
 
   // 12 Graceful Curved Ribbed Bronze Conservatory Dome Arches + Continuous Horizontal Purlin Rings.
-  for (let y = domeBaseY + 7; y <= domeTopY; y += 2) {
-    const yEnd = Math.min(domeTopY, y + 1);
+  for (let y = domeBaseY + 7; y <= domeTopY; ) {
+    const stepY = y >= domeBaseY + 46 ? 1 : 2;
+    const yEnd = Math.min(domeTopY, y + stepY - 1);
     const t = (y - domeBaseY) / domeH;
     const scale = Math.sqrt(Math.max(0.04, 1 - t * t * 0.92));
     const rx = domeRx * scale;
@@ -659,18 +684,28 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
       const pz = Math.round(ZMID + Math.sin(ang) * rz);
       g.box(px - 1, y, pz - 1, px + 1, yEnd, pz + 1, pal.bronze, 'forged_metal');
     }
+    y += stepY;
   }
 
-  // 4 Grand Vaulted Conservatory Dome Glass Facets (real transparent glassPanes).
-  pushPane(rawPanes, MID, domeBaseY + 34, ZMID + domeRz * 0.72, 5.2, 3.6, 0, 0xc7f0ec);
-  pushPane(rawPanes, MID, domeBaseY + 34, ZMID - domeRz * 0.72, 5.2, 3.6, 0, 0xc7f0ec);
-  pushPane(rawPanes, MID - domeRx * 0.72, domeBaseY + 34, ZMID, 4.2, 3.6, Math.PI / 2, 0xc7f0ec);
-  pushPane(rawPanes, MID + domeRx * 0.72, domeBaseY + 34, ZMID, 4.2, 3.6, Math.PI / 2, 0xc7f0ec);
+  // Strictly inscribed 2-tier recessed dome glazing panes (every corner inside curved elliptical ribs; zero protrusion).
+  // Lower drum-vault tier (dy = 20, h = 2.0m -> top dy = 32.8 where rx = 3.30m, rz = 2.68m; corner r^2 <= 0.88).
+  pushPane(rawPanes, MID, domeBaseY + 20, ZMID + domeRz * 0.68, 3.4, 2.0, 0, 0xc7f0ec);
+  pushPane(rawPanes, MID, domeBaseY + 20, ZMID - domeRz * 0.68, 3.4, 2.0, 0, 0xc7f0ec);
+  pushPane(rawPanes, MID - domeRx * 0.68, domeBaseY + 20, ZMID, 2.8, 2.0, Math.PI / 2, 0xc7f0ec);
+  pushPane(rawPanes, MID + domeRx * 0.68, domeBaseY + 20, ZMID, 2.8, 2.0, Math.PI / 2, 0xc7f0ec);
+  // Upper dome clerestory tier (dy = 46, h = 1.4m -> top dy = 55 where rx = 2.25m, rz = 1.83m; corner r^2 <= 0.76).
+  pushPane(rawPanes, MID, domeBaseY + 46, ZMID + domeRz * 0.45, 2.0, 1.4, 0, 0xc7f0ec);
+  pushPane(rawPanes, MID, domeBaseY + 46, ZMID - domeRz * 0.45, 2.0, 1.4, 0, 0xc7f0ec);
+  pushPane(rawPanes, MID - domeRx * 0.45, domeBaseY + 46, ZMID, 1.6, 1.4, Math.PI / 2, 0xc7f0ec);
+  pushPane(rawPanes, MID + domeRx * 0.45, domeBaseY + 46, ZMID, 1.6, 1.4, Math.PI / 2, 0xc7f0ec);
 
-  // Octagonal Botanical Lantern Cupola crowning the glass dome (y = domeTopY..domeTopY+26).
+  // Octagonal Botanical Lantern Cupola crowning the glass dome (y = domeTopY..domeTopY+33, solidly seated on top oculus ring).
   const cupR = 13;
   const cupBase = domeTopY;
   const cupTop = cupBase + 16;
+  // Solidly bridge dome top oculus ellipse (rx ~ 15.8, rz ~ 12.8) into cupola base curb so pruneFloatingVoxels preserves it cleanly.
+  g.box(MID - 16, cupBase - 2, ZMID - 14, MID + 16, cupBase, ZMID + 14, pal.bronze, 'forged_metal');
+  g.clearBox(MID - 10, cupBase - 2, ZMID - 9, MID + 10, cupBase, ZMID + 9);
   g.box(MID - cupR, cupBase, ZMID - cupR, MID + cupR, cupBase + 2, ZMID + cupR, pal.trim);
   g.clearBox(MID - cupR + 3, cupBase, ZMID - cupR + 3, MID + cupR - 3, cupBase + 2, ZMID + cupR - 3);
   for (const [cx, cz] of [
@@ -703,6 +738,7 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
 
   // Remove any residual detached voxels before computing bounds & finalizing.
   realGrid.pruneFloatingVoxels({ policy: 'ground' });
+  topGrid.pruneFloatingVoxels({ policy: 'ground' });
   ctx.inspectGrid?.(realGrid, 'root');
 
   // Compute exact occupied center on native 0.0625m grid for glassPanes & clothParts alignment.
@@ -776,6 +812,51 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
     }
   }
 
+  // Merge unclipped upper cupola crown & gilt botanical finial subgrid (`fineY = 256..287`) into handle buffers & bounds.
+  const topOcc = measureOccupiedBounds(topGrid);
+  if (topOcc.maxY >= topOcc.minY && topOcc.maxX >= topOcc.minX) {
+    const lodLevel = ctx?.lodLevel ?? ctx?.lod ?? 0;
+    const topHandle = buildCraftAssetHandle(`${resolvedId}__cupola_crown`, topGrid, {
+      voxelSizeMeters: VS,
+      lodLevel,
+    });
+    const topCenterX = (topOcc.minX + topOcc.maxX + 1) / 2;
+    const topCenterZ = (topOcc.minZ + topOcc.maxZ + 1) / 2;
+    const dx = (topCenterX - centerX) * VS;
+    const dz = (topCenterZ - centerZ) * VS;
+    const dy = (H + topOcc.minY) * VS + yShift;
+    const topBufs = topHandle?.object3D?.buffers ?? [];
+    for (const tb of topBufs) {
+      const pos = tb?.positions;
+      if (!pos) continue;
+      for (let i = 0; i < pos.length; i += 3) {
+        pos[i] += dx;
+        pos[i + 1] += dy;
+        pos[i + 2] += dz;
+      }
+      if (tb.bounds?.min && tb.bounds?.max) {
+        tb.bounds.min.x = +(tb.bounds.min.x + dx).toFixed(5);
+        tb.bounds.max.x = +(tb.bounds.max.x + dx).toFixed(5);
+        tb.bounds.min.y = +(tb.bounds.min.y + dy).toFixed(5);
+        tb.bounds.max.y = +(tb.bounds.max.y + dy).toFixed(5);
+        tb.bounds.min.z = +(tb.bounds.min.z + dz).toFixed(5);
+        tb.bounds.max.z = +(tb.bounds.max.z + dz).toFixed(5);
+      }
+      if (Array.isArray(handle.object3D?.buffers)) {
+        handle.object3D.buffers.push(tb);
+      }
+      if (Array.isArray(handle.buffers) && handle.buffers !== handle.object3D?.buffers) {
+        handle.buffers.push(tb);
+      }
+    }
+    const trueMaxY = +((H + topOcc.maxY + 1) * VS + yShift).toFixed(5);
+    for (const bnd of uniqueBounds) {
+      if (bnd?.max && trueMaxY > bnd.max.y) {
+        bnd.max.y = trueMaxY;
+      }
+    }
+  }
+
   return handle;
 }
 
@@ -786,7 +867,7 @@ const _ROOMKIT_FLOORS = Object.freeze([0,1]);
 const _ROOMKIT_STATUS = "enterable";
 export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[13.875,14.125,10.75],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-3.279,0,0],"yaw":0,"sizeM":[1.8,1.8,0.4],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-2.812,0,0],"yaw":0,"sizeM":[0.99,4.4,3.27],"options":["stair_plan_primary_f0_f1_flight"]},{"id":"stair_plan_alt_f0_f1","kind":"stair","at":[-3.279,0,0],"yaw":0,"sizeM":[0.99,4.4,3.27],"options":["stair_plan_alt_f0_f1_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.95,"points":[[0,0,-1.14],[0,4.2,1.14]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_nave_hall","floorId":0,"kind":"hall","x":-2.812,"z":0,"hx":3.0255,"hz":4.275,"floorY":0,"ceiling":4.02},{"roomId":"f0_vestry_alcove","floorId":0,"kind":"office","x":3.0455,"z":0,"hx":2.792,"hz":4.275,"floorY":0,"ceiling":4.02},{"roomId":"f1_choir_gallery","floorId":1,"kind":"hall","x":-2.812,"z":0,"hx":3.0255,"hz":4.275,"floorY":4.2,"ceiling":4.02},{"roomId":"f1_reliquary_room","floorId":1,"kind":"storage","x":3.0455,"z":0,"hx":2.792,"hz":4.275,"floorY":4.2,"ceiling":4.02}],"connectors":[{"id":"door_plan_primary_f0_0_1","kind":"doorway","from":"f0_nave_hall","to":"f0_vestry_alcove","points":[[-0.9967,0,0],[1.3703,0,0]]},{"id":"door_plan_primary_f1_0_1","kind":"doorway","from":"f1_choir_gallery","to":"f1_reliquary_room","points":[[-0.9967,4.2,0],[1.3703,4.2,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"f0_nave_hall","to":"f1_choir_gallery"}],"targets":[{"id":"target_f0_nave_hall","kind":"room","at":[-2.812,0,0]},{"id":"target_f0_vestry_alcove","kind":"room","at":[3.0455,0,0]},{"id":"target_f1_choir_gallery","kind":"room","at":[-2.812,4.2,0]},{"id":"target_f1_reliquary_room","kind":"room","at":[3.0455,4.2,0]}],"parts":[{"id":"finish_trim","roomId":"f0_nave_hall"}]},{"id":"stair_plan_alt_f0_f1_flight","kind":"stair","widthM":0.95,"points":[[0,0,-1.14],[0,4.2,1.14]]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_nave_hall","floorId":0,"kind":"hall","x":-3.279,"z":0,"hx":2.5585,"hz":4.275,"floorY":0,"ceiling":4.02},{"roomId":"f0_vestry_alcove","floorId":0,"kind":"office","x":2.5785,"z":0,"hx":3.259,"hz":4.275,"floorY":0,"ceiling":4.02},{"roomId":"f1_choir_gallery","floorId":1,"kind":"hall","x":-3.279,"z":0,"hx":2.5585,"hz":4.275,"floorY":4.2,"ceiling":4.02},{"roomId":"f1_reliquary_room","floorId":1,"kind":"storage","x":2.5785,"z":0,"hx":3.259,"hz":4.275,"floorY":4.2,"ceiling":4.02}],"connectors":[{"id":"door_plan_alt_f0_0_1","kind":"doorway","from":"f0_nave_hall","to":"f0_vestry_alcove","points":[[-1.7439,0,0],[0.6231,0,0]]},{"id":"door_plan_alt_f1_0_1","kind":"doorway","from":"f1_choir_gallery","to":"f1_reliquary_room","points":[[-1.7439,4.2,0],[0.6231,4.2,0]]},{"id":"stair_plan_alt_f0_f1","kind":"stair","from":"f0_nave_hall","to":"f1_choir_gallery"}],"targets":[{"id":"target_f0_nave_hall","kind":"room","at":[-3.279,0,0]},{"id":"target_f0_vestry_alcove","kind":"room","at":[2.5785,0,0]},{"id":"target_f1_choir_gallery","kind":"room","at":[-3.279,4.2,0]},{"id":"target_f1_reliquary_room","kind":"room","at":[2.5785,4.2,0]}],"parts":[{"id":"finish_trim","roomId":"f0_nave_hall"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 
-export function build(...args) {
+function _s2w6BaseBuild(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
   const handle = _buildRoomKitBase(...args);
   if (handle && typeof handle === 'object') {
@@ -816,6 +897,57 @@ export function build(...args) {
     const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
     if (!handle.roomKit) handle.roomKit = roomKit;
+  }
+  return handle;
+}
+
+// [s2w6-upgrade] Pure-data Wave 6 interface upgrade (zero geometry rewrite)
+export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0,"z":6.0938},"yaw":0},"contactLocal":{"position":{"x":0,"y":0,"z":5.1938},"yaw":0},"exitLocal":{"position":{"x":0,"y":0,"z":6.0938},"yaw":3.1416}},{"id":"sock_site_inscription_clue","kind":"clue","approachLocal":{"position":{"x":-1.2431,"y":0.9,"z":0.0587},"yaw":3.1416},"contactLocal":{"position":{"x":-1.2431,"y":0.9,"z":-0.6413},"yaw":3.1416},"exitLocal":{"position":{"x":-1.2431,"y":0.9,"z":0.0587},"yaw":6.2832}},{"id":"sock_supply_storage_chest","kind":"storage","approachLocal":{"position":{"x":1.4503,"y":0,"z":-0.2619},"yaw":3.1416},"contactLocal":{"position":{"x":1.4503,"y":0,"z":-0.9619},"yaw":3.1416},"exitLocal":{"position":{"x":1.4503,"y":0,"z":-0.2619},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.4,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":3.1416}}]);
+export const furnishingMeta = Object.freeze({ interactionSockets });
+export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0,5.1938]},{"id":"site_inscription_clue","kind":"clue","socket":"sock_site_inscription_clue","at":[-1.2431,0.9,-0.6413]},{"id":"supply_storage_chest","kind":"storage","socket":"sock_supply_storage_chest","at":[1.4503,0,-0.9619],"accepts":["goods","supplies"],"slots":12},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.4,0]}]});
+export const kineticParts = Object.freeze([]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = _s2w6BaseBuild(...args);
+  if (handle && typeof handle === 'object') {
+    handle.atomicSpec = atomicSpec;
+    if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
+      handle.glassPanes = handle.glassPanes.map((gp) => {
+        const pos = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : [0, 1.5, 0]);
+        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : 0);
+        const rot = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
+        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7];
+        const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
+        return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
+      });
+    }
+    if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
+      handle.clothParts = handle.clothParts.map((cp) => {
+        const pos = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : [0, 2.0, 0]);
+        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : 0);
+        const rot = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
+        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1];
+        const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
+        const out = { position: pos, rotation: rot, size: sz, tint };
+        if (cp.pin === 'top' || cp.pin === 'left') out.pin = cp.pin;
+        if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
+        if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
+        return out;
+      });
+    }
+    handle.interactionSockets = interactionSockets;
+    handle.furnishingMeta = Object.freeze({ ...(handle.furnishingMeta && typeof handle.furnishingMeta === 'object' ? handle.furnishingMeta : {}), interactionSockets });
+    if (Array.isArray(handle.kineticParts) && handle.kineticParts.length) {
+      const childNames = new Set((handle.object3D?.children ?? []).map((c) => c?.name).filter(Boolean));
+      const validModes = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator', 'wind']);
+      const validK = handle.kineticParts.filter((p) => p && typeof p.node === 'string' && validModes.has(p.mode) && childNames.has(p.node));
+      if (validK.length !== handle.kineticParts.length) {
+        handle.kineticMetadata = handle.kineticMetadata ?? handle.kineticParts;
+        handle.kineticParts = validK;
+      }
+    } else if (!Array.isArray(handle.kineticParts)) {
+      handle.kineticParts = kineticParts;
+    }
   }
   return handle;
 }

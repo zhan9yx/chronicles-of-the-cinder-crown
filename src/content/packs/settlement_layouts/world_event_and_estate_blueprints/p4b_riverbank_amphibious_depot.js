@@ -228,6 +228,7 @@ const PAL = Object.freeze({
   ropeHemp: paint('thatch', 0xc9b07d), // semantic: fabric
   lampGlow: 0xffebb8, // semantic: emissive_rune
 });
+const SURF = PAL;
 
 function quayStone(x, y, z) {
   const h = ((x >> 2) + (y >> 1) + (z >> 2)) % 3;
@@ -250,17 +251,17 @@ function slateRoof(x, y, z) {
  */
 function buildRiverQuayAndFoundation(g) {
   // Deep underwater riverbed slab across full footprint (`y = 0..4`)
-  g.box(6, 0, 18, 180, 4, 140, PAL.riverBedA);
+  g.box(6, 0, 18, 180, 4, 140, SURF.riverBedA);
 
   // Main warehouse & landward cobblestone wagon apron solid foundation (`x = 44..180, y = 5..19`)
-  g.box(44, 5, 22, 180, 13, 140, PAL.riverBedB);
-  g.box(44, 14, 22, 180, 15, 140, PAL.tideMossA);
+  g.box(44, 5, 22, 180, 13, 140, SURF.riverBedB);
+  g.box(44, 14, 22, 180, 15, 140, SURF.tideMossA);
   g.box(44, 16, 22, 180, 18, 140, quayStone);
-  g.box(44, 19, 22, 180, 19, 140, PAL.quayLight);
+  g.box(44, 19, 22, 180, 19, 140, SURF.quayLight);
 
   // Main 1F warehouse flagstone deck (`y = 20`) and East staging porch timber deck (`y = 20`)
   g.box(PLAN_A, 20, PLAN_C, PLAN_B, 20, PLAN_D, PAL.ashlarB);
-  g.box(152, 20, 44, 176, 20, 98, PAL.plankDeck);
+  g.box(152, 20, 44, 176, 20, 98, SURF.plankDeck);
 
   // West Dry-Masonry Barge Slip Cavity (`x = 8..43, z = 36..110`)
   g.clearBox(8, 5, 36, 43, 24, 110);
@@ -287,8 +288,8 @@ function buildRiverQuayAndFoundation(g) {
 
   // Waterside Quay Timber Fender Wall & Unloading Apron (`x = 39..48, z = 36..110`)
   g.box(44, 5, 36, 48, 19, 110, quayStone);
-  g.box(43, 10, 38, 43, 18, 108, PAL.timberDark);
-  g.box(39, 20, 36, 48, 20, 110, PAL.plankDeck);
+  g.box(43, 10, 38, 43, 18, 108, SURF.timberDark);
+  g.box(39, 20, 36, 48, 20, 110, SURF.plankDeck);
   for (let gz = 40; gz <= 106; gz += 12) {
     g.box(40, 16, gz, 44, 19, gz + 2, PAL.timberMid);
   }
@@ -298,7 +299,7 @@ function buildRiverQuayAndFoundation(g) {
   }
 
   // Landward Cobblestone Wagon Apron & Wheel-Guard Curbs (`z = 115..138`)
-  g.box(50, 20, 115, 150, 20, 138, PAL.quayMid);
+  g.box(50, 20, 115, 150, 20, 138, SURF.quayMid);
   for (let gx = 54; gx <= 146; gx += 6) {
     g.box(gx, 20, 118, gx + 3, 20, 135, PAL.quayLight);
   }
@@ -639,7 +640,7 @@ function buildRoofAndWatersideCrane(g, isLod1) {
   g.box(26, ropeBot - 6, MID_Z - 2, 30, ropeBot - 4, MID_Z + 2, PAL.brassBright, MAT_METAL);
 
   // Ridge Dispatch Bell Cupola (`x = 92..108, z = 63..79, y = 152..175`)
-  g.box(92, 152, 63, 108, 155, 79, PAL.timberDark);
+  g.box(92, 152, 63, 108, 155, 79, SURF.timberDark);
   for (const [px, pz] of [[92, 63], [106, 63], [92, 77], [106, 77]]) {
     g.box(px, 155, pz, px + 2, 165, pz + 2, PAL.timberDark);
   }
@@ -846,7 +847,7 @@ const _ROOMKIT_FLOORS = Object.freeze([0,1]);
 const _ROOMKIT_STATUS = "enterable";
 export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[11,11,7.75],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-2.474,0,0],"yaw":0,"sizeM":[1.8,1.8,0.4],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-2.122,0,0],"yaw":0,"sizeM":[0.99,4.4,3.27],"options":["stair_plan_primary_f0_f1_flight"]},{"id":"stair_plan_alt_f0_f1","kind":"stair","at":[-2.474,0,0],"yaw":0,"sizeM":[0.99,4.4,3.27],"options":["stair_plan_alt_f0_f1_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.95,"points":[[0,0,-1.14],[0,4.2,1.14]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_sales_hall","floorId":0,"kind":"hall","x":-2.122,"z":0,"hx":2.278,"hz":2.8675,"floorY":0,"ceiling":4.02},{"roomId":"f0_ledger_counter","floorId":0,"kind":"counter","x":2.298,"z":-1.329,"hx":2.102,"hz":1.5385,"floorY":0,"ceiling":4.02},{"roomId":"f0_goods_vault","floorId":0,"kind":"storage","x":2.298,"z":1.5585,"hx":2.102,"hz":1.3091,"floorY":0,"ceiling":4.02},{"roomId":"f1_merchant_office","floorId":1,"kind":"office","x":-2.122,"z":0,"hx":2.278,"hz":2.8675,"floorY":4.2,"ceiling":4.02},{"roomId":"f1_sample_gallery","floorId":1,"kind":"hall","x":2.298,"z":0,"hx":2.102,"hz":2.8675,"floorY":4.2,"ceiling":4.02}],"connectors":[{"id":"door_plan_primary_f0_0_1","kind":"doorway","from":"f0_sales_hall","to":"f0_ledger_counter","points":[[-0.7552,0,-1.329],[1.0368,0,-1.329]]},{"id":"door_plan_primary_f0_1_2","kind":"doorway","from":"f0_ledger_counter","to":"f0_goods_vault","points":[[2.298,0,-0.4059],[2.298,0,0.773]]},{"id":"door_plan_primary_f1_0_1","kind":"doorway","from":"f1_merchant_office","to":"f1_sample_gallery","points":[[-0.7552,4.2,0],[1.0368,4.2,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"f0_sales_hall","to":"f1_merchant_office"}],"targets":[{"id":"target_f0_sales_hall","kind":"room","at":[-2.122,0,0]},{"id":"target_f0_ledger_counter","kind":"room","at":[2.298,0,-1.329]},{"id":"target_f0_goods_vault","kind":"room","at":[2.298,0,1.5585]},{"id":"target_f1_merchant_office","kind":"room","at":[-2.122,4.2,0]},{"id":"target_f1_sample_gallery","kind":"room","at":[2.298,4.2,0]}],"parts":[{"id":"finish_trim","roomId":"f0_sales_hall"}]},{"id":"stair_plan_alt_f0_f1_flight","kind":"stair","widthM":0.95,"points":[[0,0,-1.14],[0,4.2,1.14]]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_sales_hall","floorId":0,"kind":"hall","x":-2.474,"z":0,"hx":1.926,"hz":2.8675,"floorY":0,"ceiling":4.02},{"roomId":"f0_ledger_counter","floorId":0,"kind":"counter","x":1.946,"z":-1.5585,"hx":2.454,"hz":1.3091,"floorY":0,"ceiling":4.02},{"roomId":"f0_goods_vault","floorId":0,"kind":"storage","x":1.946,"z":1.3291,"hx":2.454,"hz":1.5385,"floorY":0,"ceiling":4.02},{"roomId":"f1_merchant_office","floorId":1,"kind":"office","x":-2.474,"z":0,"hx":1.926,"hz":2.8675,"floorY":4.2,"ceiling":4.02},{"roomId":"f1_sample_gallery","floorId":1,"kind":"hall","x":1.946,"z":0,"hx":2.454,"hz":2.8675,"floorY":4.2,"ceiling":4.02}],"connectors":[{"id":"door_plan_alt_f0_0_1","kind":"doorway","from":"f0_sales_hall","to":"f0_ledger_counter","points":[[-1.3184,0,-1.5585],[0.4736,0,-1.5585]]},{"id":"door_plan_alt_f0_1_2","kind":"doorway","from":"f0_ledger_counter","to":"f0_goods_vault","points":[[1.946,0,-0.773],[1.946,0,0.406]]},{"id":"door_plan_alt_f1_0_1","kind":"doorway","from":"f1_merchant_office","to":"f1_sample_gallery","points":[[-1.3184,4.2,0],[0.4736,4.2,0]]},{"id":"stair_plan_alt_f0_f1","kind":"stair","from":"f0_sales_hall","to":"f1_merchant_office"}],"targets":[{"id":"target_f0_sales_hall","kind":"room","at":[-2.474,0,0]},{"id":"target_f0_ledger_counter","kind":"room","at":[1.946,0,-1.5585]},{"id":"target_f0_goods_vault","kind":"room","at":[1.946,0,1.3291]},{"id":"target_f1_merchant_office","kind":"room","at":[-2.474,4.2,0]},{"id":"target_f1_sample_gallery","kind":"room","at":[1.946,4.2,0]}],"parts":[{"id":"finish_trim","roomId":"f0_sales_hall"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 
-export function build(...args) {
+function _s2w6BaseBuild(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
   const handle = _buildRoomKitBase(...args);
   if (handle && typeof handle === 'object') {
@@ -876,6 +877,57 @@ export function build(...args) {
     const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
     if (!handle.roomKit) handle.roomKit = roomKit;
+  }
+  return handle;
+}
+
+// [s2w6-upgrade] Pure-data Wave 6 interface upgrade (zero geometry rewrite)
+export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0.25,"z":4.5938},"yaw":0},"contactLocal":{"position":{"x":0,"y":0.25,"z":3.6938},"yaw":0},"exitLocal":{"position":{"x":0,"y":0.25,"z":4.5938},"yaw":3.1416}},{"id":"sock_primary_work_station","kind":"station","approachLocal":{"position":{"x":-1.1484,"y":0.25,"z":0.1734},"yaw":3.1416},"contactLocal":{"position":{"x":-1.1484,"y":0.25,"z":-0.5766},"yaw":3.1416},"exitLocal":{"position":{"x":-1.1484,"y":0.25,"z":0.1734},"yaw":6.2832}},{"id":"sock_service_counter","kind":"counter","approachLocal":{"position":{"x":1.1484,"y":0.25,"z":1.0959},"yaw":3.1416},"contactLocal":{"position":{"x":1.1484,"y":0.25,"z":0.3459},"yaw":3.1416},"exitLocal":{"position":{"x":1.1484,"y":0.25,"z":1.0959},"yaw":6.2832}},{"id":"sock_supply_storage_chest","kind":"storage","approachLocal":{"position":{"x":1.1484,"y":0.25,"z":0.0081},"yaw":3.1416},"contactLocal":{"position":{"x":1.1484,"y":0.25,"z":-0.6919},"yaw":3.1416},"exitLocal":{"position":{"x":1.1484,"y":0.25,"z":0.0081},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.65,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.65,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.65,"z":0.65},"yaw":3.1416}},{"id":"sock_basin_water_draw","kind":"water","approachLocal":{"position":{"x":0,"y":0.85,"z":3.4938},"yaw":3.1416},"contactLocal":{"position":{"x":0,"y":0.85,"z":2.6438},"yaw":3.1416},"exitLocal":{"position":{"x":0,"y":0.85,"z":3.4938},"yaw":6.2832}}]);
+export const furnishingMeta = Object.freeze({ interactionSockets });
+export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0.25,3.6938]},{"id":"primary_work_station","kind":"station","socket":"sock_primary_work_station","at":[-1.1484,0.25,-0.5766],"domain":"carpentry"},{"id":"service_counter","kind":"counter","socket":"sock_service_counter","at":[1.1484,0.25,0.3459]},{"id":"supply_storage_chest","kind":"storage","socket":"sock_supply_storage_chest","at":[1.1484,0.25,-0.6919],"accepts":["goods","supplies"],"slots":12},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.65,0]},{"id":"basin_water_draw","kind":"water","socket":"sock_basin_water_draw","at":[0,0.85,2.6438]}]});
+export const kineticParts = Object.freeze([]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = _s2w6BaseBuild(...args);
+  if (handle && typeof handle === 'object') {
+    handle.atomicSpec = atomicSpec;
+    if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
+      handle.glassPanes = handle.glassPanes.map((gp) => {
+        const rawP = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : [0, 1.5, 0]); const pos = [0,1,2].map((i) => Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 1.5 : 0));
+        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : 0);
+        const rawR = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]); const rot = [0,1,2].map((i) => Number.isFinite(rawR[i]) ? rawR[i] : 0);
+        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7];
+        const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
+        return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
+      });
+    }
+    if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
+      handle.clothParts = handle.clothParts.map((cp) => {
+        const rawP = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : [0, 2.0, 0]); const pos = [0,1,2].map((i) => Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 2.0 : 0));
+        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : 0);
+        const rawR = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]); const rot = [0,1,2].map((i) => Number.isFinite(rawR[i]) ? rawR[i] : 0);
+        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1];
+        const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
+        const out = { position: pos, rotation: rot, size: sz, tint };
+        if (cp.pin === 'top' || cp.pin === 'left') out.pin = cp.pin;
+        if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
+        if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
+        return out;
+      });
+    }
+    handle.interactionSockets = interactionSockets;
+    handle.furnishingMeta = Object.freeze({ ...(handle.furnishingMeta && typeof handle.furnishingMeta === 'object' ? handle.furnishingMeta : {}), interactionSockets });
+    if (Array.isArray(handle.kineticParts) && handle.kineticParts.length) {
+      const childNames = new Set((handle.object3D?.children ?? []).map((c) => c?.name).filter(Boolean));
+      const validModes = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator', 'wind']);
+      const validK = handle.kineticParts.filter((p) => p && typeof p.node === 'string' && validModes.has(p.mode) && childNames.has(p.node));
+      if (validK.length !== handle.kineticParts.length) {
+        handle.kineticMetadata = handle.kineticMetadata ?? handle.kineticParts;
+        handle.kineticParts = validK;
+      }
+    } else if (!Array.isArray(handle.kineticParts)) {
+      handle.kineticParts = kineticParts;
+    }
   }
   return handle;
 }

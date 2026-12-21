@@ -1201,7 +1201,7 @@ const _ROOMKIT_FLOORS = Object.freeze([0,1]);
 const _ROOMKIT_STATUS = "enterable";
 export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[14.625,10.375,9.375],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-3.489,0,0],"yaw":0,"sizeM":[1.8,1.8,0.4],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-2.992,0,0],"yaw":0,"sizeM":[0.99,4.35,3.27],"options":["stair_plan_primary_f0_f1_flight"]},{"id":"stair_plan_alt_f0_f1","kind":"stair","at":[-3.489,0,0],"yaw":0,"sizeM":[0.99,4.35,3.27],"options":["stair_plan_alt_f0_f1_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.95,"points":[[0,0,-1.14],[0,4.15,1.14]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_work_floor","floorId":0,"kind":"workshop","x":-2.992,"z":0,"hx":3.2205,"hz":3.5875,"floorY":0,"ceiling":3.97},{"roomId":"f0_supply_vault","floorId":0,"kind":"storage","x":3.2405,"z":-1.6602,"hx":2.972,"hz":1.9273,"floorY":0,"ceiling":3.97},{"roomId":"f0_intake_counter","floorId":0,"kind":"counter","x":3.2405,"z":1.9473,"hx":2.972,"hz":1.6403,"floorY":0,"ceiling":3.97},{"roomId":"f1_master_loft","floorId":1,"kind":"office","x":-2.992,"z":0,"hx":3.2205,"hz":3.5875,"floorY":4.15,"ceiling":3.97},{"roomId":"f1_drafting_bay","floorId":1,"kind":"workshop","x":3.2405,"z":0,"hx":2.972,"hz":3.5875,"floorY":4.15,"ceiling":3.97}],"connectors":[{"id":"door_plan_primary_f0_0_1","kind":"doorway","from":"f0_work_floor","to":"f0_supply_vault","points":[[-1.0597,0,-1.6602],[1.4573,0,-1.6602]]},{"id":"door_plan_primary_f0_1_2","kind":"doorway","from":"f0_supply_vault","to":"f0_intake_counter","points":[[3.2405,0,-0.5038],[3.2405,0,0.9631]]},{"id":"door_plan_primary_f1_0_1","kind":"doorway","from":"f1_master_loft","to":"f1_drafting_bay","points":[[-1.0597,4.15,0],[1.4573,4.15,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"f0_work_floor","to":"f1_master_loft"}],"targets":[{"id":"target_f0_work_floor","kind":"room","at":[-2.992,0,0]},{"id":"target_f0_supply_vault","kind":"room","at":[3.2405,0,-1.6602]},{"id":"target_f0_intake_counter","kind":"room","at":[3.2405,0,1.9473]},{"id":"target_f1_master_loft","kind":"room","at":[-2.992,4.15,0]},{"id":"target_f1_drafting_bay","kind":"room","at":[3.2405,4.15,0]}],"parts":[{"id":"finish_trim","roomId":"f0_work_floor"}]},{"id":"stair_plan_alt_f0_f1_flight","kind":"stair","widthM":0.95,"points":[[0,0,-1.14],[0,4.15,1.14]]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_work_floor","floorId":0,"kind":"workshop","x":-3.489,"z":0,"hx":2.7235,"hz":3.5875,"floorY":0,"ceiling":3.97},{"roomId":"f0_supply_vault","floorId":0,"kind":"storage","x":2.7435,"z":-1.9472,"hx":3.469,"hz":1.6403,"floorY":0,"ceiling":3.97},{"roomId":"f0_intake_counter","floorId":0,"kind":"counter","x":2.7435,"z":1.6603,"hx":3.469,"hz":1.9273,"floorY":0,"ceiling":3.97},{"roomId":"f1_master_loft","floorId":1,"kind":"office","x":-3.489,"z":0,"hx":2.7235,"hz":3.5875,"floorY":4.15,"ceiling":3.97},{"roomId":"f1_drafting_bay","floorId":1,"kind":"workshop","x":2.7435,"z":0,"hx":3.469,"hz":3.5875,"floorY":4.15,"ceiling":3.97}],"connectors":[{"id":"door_plan_alt_f0_0_1","kind":"doorway","from":"f0_work_floor","to":"f0_supply_vault","points":[[-1.8549,0,-1.9472],[0.6621,0,-1.9472]]},{"id":"door_plan_alt_f0_1_2","kind":"doorway","from":"f0_supply_vault","to":"f0_intake_counter","points":[[2.7435,0,-0.963],[2.7435,0,0.5039]]},{"id":"door_plan_alt_f1_0_1","kind":"doorway","from":"f1_master_loft","to":"f1_drafting_bay","points":[[-1.8549,4.15,0],[0.6621,4.15,0]]},{"id":"stair_plan_alt_f0_f1","kind":"stair","from":"f0_work_floor","to":"f1_master_loft"}],"targets":[{"id":"target_f0_work_floor","kind":"room","at":[-3.489,0,0]},{"id":"target_f0_supply_vault","kind":"room","at":[2.7435,0,-1.9472]},{"id":"target_f0_intake_counter","kind":"room","at":[2.7435,0,1.6603]},{"id":"target_f1_master_loft","kind":"room","at":[-3.489,4.15,0]},{"id":"target_f1_drafting_bay","kind":"room","at":[2.7435,4.15,0]}],"parts":[{"id":"finish_trim","roomId":"f0_work_floor"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 
-export function build(...args) {
+function _s2w6BaseBuild(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
   const handle = _buildRoomKitBase(...args);
   if (handle && typeof handle === 'object') {
@@ -1231,6 +1231,58 @@ export function build(...args) {
     const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
     if (!handle.roomKit) handle.roomKit = roomKit;
+  }
+  return handle;
+}
+
+// [s2w6-upgrade] Pure-data Wave 6 interface upgrade (zero geometry rewrite)
+export const entryId = "c9_blp_redredged_canal_watermill";
+export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0,"z":5.4375},"yaw":0},"contactLocal":{"position":{"x":0,"y":0,"z":4.5375},"yaw":0},"exitLocal":{"position":{"x":0,"y":0,"z":5.4375},"yaw":3.1416}},{"id":"sock_primary_work_station","kind":"station","approachLocal":{"position":{"x":-1.5291,"y":0,"z":0.0469},"yaw":3.1416},"contactLocal":{"position":{"x":-1.5291,"y":0,"z":-0.7031},"yaw":3.1416},"exitLocal":{"position":{"x":-1.5291,"y":0,"z":0.0469},"yaw":6.2832}},{"id":"sock_service_counter","kind":"counter","approachLocal":{"position":{"x":1.5291,"y":0,"z":1.1719},"yaw":3.1416},"contactLocal":{"position":{"x":1.5291,"y":0,"z":0.4219},"yaw":3.1416},"exitLocal":{"position":{"x":1.5291,"y":0,"z":1.1719},"yaw":6.2832}},{"id":"sock_supply_storage_chest","kind":"storage","approachLocal":{"position":{"x":1.5291,"y":0,"z":-0.1438},"yaw":3.1416},"contactLocal":{"position":{"x":1.5291,"y":0,"z":-0.8437},"yaw":3.1416},"exitLocal":{"position":{"x":1.5291,"y":0,"z":-0.1438},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.4,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":3.1416}},{"id":"sock_basin_water_draw","kind":"water","approachLocal":{"position":{"x":0,"y":0.6,"z":4.3375},"yaw":3.1416},"contactLocal":{"position":{"x":0,"y":0.6,"z":3.4875},"yaw":3.1416},"exitLocal":{"position":{"x":0,"y":0.6,"z":4.3375},"yaw":6.2832}}]);
+export const furnishingMeta = Object.freeze({ interactionSockets });
+export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0,4.5375]},{"id":"primary_work_station","kind":"station","socket":"sock_primary_work_station","at":[-1.5291,0,-0.7031],"domain":"cooking"},{"id":"service_counter","kind":"counter","socket":"sock_service_counter","at":[1.5291,0,0.4219]},{"id":"supply_storage_chest","kind":"storage","socket":"sock_supply_storage_chest","at":[1.5291,0,-0.8437],"accepts":["goods","supplies"],"slots":12},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.4,0]},{"id":"basin_water_draw","kind":"water","socket":"sock_basin_water_draw","at":[0,0.6,3.4875]}]});
+export const kineticParts = Object.freeze([]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = _s2w6BaseBuild(...args);
+  if (handle && typeof handle === 'object') {
+    handle.atomicSpec = atomicSpec;
+    if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
+      handle.glassPanes = handle.glassPanes.map((gp) => {
+        const rawP = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : [0, 1.5, 0]); const pos = [0,1,2].map((i) => Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 1.5 : 0));
+        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : 0);
+        const rawR = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]); const rot = [0,1,2].map((i) => Number.isFinite(rawR[i]) ? rawR[i] : 0);
+        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7];
+        const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
+        return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
+      });
+    }
+    if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
+      handle.clothParts = handle.clothParts.map((cp) => {
+        const rawP = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : [0, 2.0, 0]); const pos = [0,1,2].map((i) => Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 2.0 : 0));
+        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : 0);
+        const rawR = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]); const rot = [0,1,2].map((i) => Number.isFinite(rawR[i]) ? rawR[i] : 0);
+        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1];
+        const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
+        const out = { position: pos, rotation: rot, size: sz, tint };
+        if (cp.pin === 'top' || cp.pin === 'left') out.pin = cp.pin;
+        if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
+        if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
+        return out;
+      });
+    }
+    handle.interactionSockets = interactionSockets;
+    handle.furnishingMeta = Object.freeze({ ...(handle.furnishingMeta && typeof handle.furnishingMeta === 'object' ? handle.furnishingMeta : {}), interactionSockets });
+    if (Array.isArray(handle.kineticParts) && handle.kineticParts.length) {
+      const childNames = new Set((handle.object3D?.children ?? []).map((c) => c?.name).filter(Boolean));
+      const validModes = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator', 'wind']);
+      const validK = handle.kineticParts.filter((p) => p && typeof p.node === 'string' && validModes.has(p.mode) && childNames.has(p.node));
+      if (validK.length !== handle.kineticParts.length) {
+        handle.kineticMetadata = handle.kineticMetadata ?? handle.kineticParts;
+        handle.kineticParts = validK;
+      }
+    } else if (!Array.isArray(handle.kineticParts)) {
+      handle.kineticParts = kineticParts;
+    }
   }
   return handle;
 }

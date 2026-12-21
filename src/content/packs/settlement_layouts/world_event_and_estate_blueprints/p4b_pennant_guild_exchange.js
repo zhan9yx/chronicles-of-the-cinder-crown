@@ -1078,7 +1078,7 @@ const _ROOMKIT_FLOORS = Object.freeze([0,1,2]);
 const _ROOMKIT_STATUS = "shell";
 export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[14.25,14,9.875],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-3.384,0,0],"yaw":0,"sizeM":[1.8,1.8,0.4],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-2.902,0,0],"yaw":0,"sizeM":[0.99,3.9333,3.27],"options":["stair_plan_primary_f0_f1_flight"]},{"id":"stair_plan_primary_f1_f2","kind":"stair","at":[-2.902,3.7333,0],"yaw":0,"sizeM":[0.99,3.9333,3.27],"options":["stair_plan_primary_f1_f2_flight"]},{"id":"stair_plan_alt_f0_f1","kind":"stair","at":[-3.384,0,0],"yaw":0,"sizeM":[0.99,3.9333,3.27],"options":["stair_plan_alt_f0_f1_flight"]},{"id":"stair_plan_alt_f1_f2","kind":"stair","at":[-3.384,3.7333,0],"yaw":0,"sizeM":[0.99,3.9333,3.27],"options":["stair_plan_alt_f1_f2_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.95,"points":[[0,0,-1.14],[0,3.7333,1.14]]},{"id":"stair_plan_primary_f1_f2_flight","kind":"stair","widthM":0.95,"points":[[0,0,-1.14],[0,3.7333,1.14]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_sales_hall","floorId":0,"kind":"hall","x":-2.902,"z":0,"hx":3.123,"hz":3.8375,"floorY":0,"ceiling":3.5533},{"roomId":"f0_ledger_counter","floorId":0,"kind":"counter","x":3.143,"z":-1.7752,"hx":2.882,"hz":2.0623,"floorY":0,"ceiling":3.5533},{"roomId":"f0_goods_vault","floorId":0,"kind":"storage","x":3.143,"z":2.0823,"hx":2.882,"hz":1.7553,"floorY":0,"ceiling":3.5533},{"roomId":"f1_merchant_office","floorId":1,"kind":"office","x":-2.902,"z":0,"hx":3.123,"hz":3.8375,"floorY":3.7333,"ceiling":3.5533},{"roomId":"f1_sample_gallery","floorId":1,"kind":"hall","x":3.143,"z":0,"hx":2.882,"hz":3.8375,"floorY":3.7333,"ceiling":3.5533},{"roomId":"f2_upper_store","floorId":2,"kind":"storage","x":-2.902,"z":0,"hx":3.123,"hz":3.8375,"floorY":7.4666,"ceiling":3.5533},{"roomId":"f2_clerk_quarters","floorId":2,"kind":"bedroom","x":3.143,"z":0,"hx":2.882,"hz":3.8375,"floorY":7.4666,"ceiling":3.5533}],"connectors":[{"id":"door_plan_primary_f0_0_1","kind":"doorway","from":"f0_sales_hall","to":"f0_ledger_counter","points":[[-1.0282,0,-1.7752],[1.4138,0,-1.7752]]},{"id":"door_plan_primary_f0_1_2","kind":"doorway","from":"f0_ledger_counter","to":"f0_goods_vault","points":[[3.143,0,-0.5378],[3.143,0,1.0291]]},{"id":"door_plan_primary_f1_0_1","kind":"doorway","from":"f1_merchant_office","to":"f1_sample_gallery","points":[[-1.0282,3.7333,0],[1.4138,3.7333,0]]},{"id":"door_plan_primary_f2_0_1","kind":"doorway","from":"f2_upper_store","to":"f2_clerk_quarters","points":[[-1.0282,7.4666,0],[1.4138,7.4666,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"f0_sales_hall","to":"f1_merchant_office"},{"id":"stair_plan_primary_f1_f2","kind":"stair","from":"f1_merchant_office","to":"f2_upper_store"}],"targets":[{"id":"target_f0_sales_hall","kind":"room","at":[-2.902,0,0]},{"id":"target_f0_ledger_counter","kind":"room","at":[3.143,0,-1.7752]},{"id":"target_f0_goods_vault","kind":"room","at":[3.143,0,2.0823]},{"id":"target_f1_merchant_office","kind":"room","at":[-2.902,3.7333,0]},{"id":"target_f1_sample_gallery","kind":"room","at":[3.143,3.7333,0]},{"id":"target_f2_upper_store","kind":"room","at":[-2.902,7.4666,0]},{"id":"target_f2_clerk_quarters","kind":"room","at":[3.143,7.4666,0]}],"parts":[{"id":"finish_trim","roomId":"f0_sales_hall"}]},{"id":"stair_plan_alt_f0_f1_flight","kind":"stair","widthM":0.95,"points":[[0,0,-1.14],[0,3.7333,1.14]]},{"id":"stair_plan_alt_f1_f2_flight","kind":"stair","widthM":0.95,"points":[[0,0,-1.14],[0,3.7333,1.14]]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_sales_hall","floorId":0,"kind":"hall","x":-3.384,"z":0,"hx":2.641,"hz":3.8375,"floorY":0,"ceiling":3.5533},{"roomId":"f0_ledger_counter","floorId":0,"kind":"counter","x":2.661,"z":-2.0822,"hx":3.364,"hz":1.7553,"floorY":0,"ceiling":3.5533},{"roomId":"f0_goods_vault","floorId":0,"kind":"storage","x":2.661,"z":1.7752,"hx":3.364,"hz":2.0623,"floorY":0,"ceiling":3.5533},{"roomId":"f1_merchant_office","floorId":1,"kind":"office","x":-3.384,"z":0,"hx":2.641,"hz":3.8375,"floorY":3.7333,"ceiling":3.5533},{"roomId":"f1_sample_gallery","floorId":1,"kind":"hall","x":2.661,"z":0,"hx":3.364,"hz":3.8375,"floorY":3.7333,"ceiling":3.5533},{"roomId":"f2_upper_store","floorId":2,"kind":"storage","x":-3.384,"z":0,"hx":2.641,"hz":3.8375,"floorY":7.4666,"ceiling":3.5533},{"roomId":"f2_clerk_quarters","floorId":2,"kind":"bedroom","x":2.661,"z":0,"hx":3.364,"hz":3.8375,"floorY":7.4666,"ceiling":3.5533}],"connectors":[{"id":"door_plan_alt_f0_0_1","kind":"doorway","from":"f0_sales_hall","to":"f0_ledger_counter","points":[[-1.7994,0,-2.0822],[0.6426,0,-2.0822]]},{"id":"door_plan_alt_f0_1_2","kind":"doorway","from":"f0_ledger_counter","to":"f0_goods_vault","points":[[2.661,0,-1.029],[2.661,0,0.5378]]},{"id":"door_plan_alt_f1_0_1","kind":"doorway","from":"f1_merchant_office","to":"f1_sample_gallery","points":[[-1.7994,3.7333,0],[0.6426,3.7333,0]]},{"id":"door_plan_alt_f2_0_1","kind":"doorway","from":"f2_upper_store","to":"f2_clerk_quarters","points":[[-1.7994,7.4666,0],[0.6426,7.4666,0]]},{"id":"stair_plan_alt_f0_f1","kind":"stair","from":"f0_sales_hall","to":"f1_merchant_office"},{"id":"stair_plan_alt_f1_f2","kind":"stair","from":"f1_merchant_office","to":"f2_upper_store"}],"targets":[{"id":"target_f0_sales_hall","kind":"room","at":[-3.384,0,0]},{"id":"target_f0_ledger_counter","kind":"room","at":[2.661,0,-2.0822]},{"id":"target_f0_goods_vault","kind":"room","at":[2.661,0,1.7752]},{"id":"target_f1_merchant_office","kind":"room","at":[-3.384,3.7333,0]},{"id":"target_f1_sample_gallery","kind":"room","at":[2.661,3.7333,0]},{"id":"target_f2_upper_store","kind":"room","at":[-3.384,7.4666,0]},{"id":"target_f2_clerk_quarters","kind":"room","at":[2.661,7.4666,0]}],"parts":[{"id":"finish_trim","roomId":"f0_sales_hall"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 
-export function build(...args) {
+function _s2w6BaseBuild(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
   const handle = _buildRoomKitBase(...args);
   if (handle && typeof handle === 'object') {
@@ -1108,6 +1108,57 @@ export function build(...args) {
     const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
     if (!handle.roomKit) handle.roomKit = roomKit;
+  }
+  return handle;
+}
+
+// [s2w6-upgrade] Pure-data Wave 6 interface upgrade (zero geometry rewrite)
+export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0,"z":5.6875},"yaw":0},"contactLocal":{"position":{"x":0,"y":0,"z":4.7875},"yaw":0},"exitLocal":{"position":{"x":0,"y":0,"z":5.6875},"yaw":3.1416}},{"id":"sock_primary_work_station","kind":"station","approachLocal":{"position":{"x":-1.4831,"y":0,"z":0.0094},"yaw":3.1416},"contactLocal":{"position":{"x":-1.4831,"y":0,"z":-0.7406},"yaw":3.1416},"exitLocal":{"position":{"x":-1.4831,"y":0,"z":0.0094},"yaw":6.2832}},{"id":"sock_service_counter","kind":"counter","approachLocal":{"position":{"x":1.4831,"y":0,"z":1.1944},"yaw":3.1416},"contactLocal":{"position":{"x":1.4831,"y":0,"z":0.4444},"yaw":3.1416},"exitLocal":{"position":{"x":1.4831,"y":0,"z":1.1944},"yaw":6.2832}},{"id":"sock_ledger_lectern_text","kind":"text","approachLocal":{"position":{"x":1.0594,"y":0.85,"z":-0.0406},"yaw":3.1416},"contactLocal":{"position":{"x":1.0594,"y":0.85,"z":-0.7406},"yaw":3.1416},"exitLocal":{"position":{"x":1.0594,"y":0.85,"z":-0.0406},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.4,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":3.1416}}]);
+export const furnishingMeta = Object.freeze({ interactionSockets });
+export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0,4.7875]},{"id":"primary_work_station","kind":"station","socket":"sock_primary_work_station","at":[-1.4831,0,-0.7406],"domain":"scribing"},{"id":"service_counter","kind":"counter","socket":"sock_service_counter","at":[1.4831,0,0.4444]},{"id":"ledger_lectern_text","kind":"text","socket":"sock_ledger_lectern_text","at":[1.0594,0.85,-0.7406]},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.4,0]}]});
+export const kineticParts = Object.freeze([]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = _s2w6BaseBuild(...args);
+  if (handle && typeof handle === 'object') {
+    handle.atomicSpec = atomicSpec;
+    if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
+      handle.glassPanes = handle.glassPanes.map((gp) => {
+        const rawP = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : [0, 1.5, 0]); const pos = [0,1,2].map((i) => Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 1.5 : 0));
+        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : 0);
+        const rawR = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]); const rot = [0,1,2].map((i) => Number.isFinite(rawR[i]) ? rawR[i] : 0);
+        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7];
+        const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
+        return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
+      });
+    }
+    if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
+      handle.clothParts = handle.clothParts.map((cp) => {
+        const rawP = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : [0, 2.0, 0]); const pos = [0,1,2].map((i) => Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 2.0 : 0));
+        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : 0);
+        const rawR = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]); const rot = [0,1,2].map((i) => Number.isFinite(rawR[i]) ? rawR[i] : 0);
+        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1];
+        const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
+        const out = { position: pos, rotation: rot, size: sz, tint };
+        if (cp.pin === 'top' || cp.pin === 'left') out.pin = cp.pin;
+        if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
+        if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
+        return out;
+      });
+    }
+    handle.interactionSockets = interactionSockets;
+    handle.furnishingMeta = Object.freeze({ ...(handle.furnishingMeta && typeof handle.furnishingMeta === 'object' ? handle.furnishingMeta : {}), interactionSockets });
+    if (Array.isArray(handle.kineticParts) && handle.kineticParts.length) {
+      const childNames = new Set((handle.object3D?.children ?? []).map((c) => c?.name).filter(Boolean));
+      const validModes = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator', 'wind']);
+      const validK = handle.kineticParts.filter((p) => p && typeof p.node === 'string' && validModes.has(p.mode) && childNames.has(p.node));
+      if (validK.length !== handle.kineticParts.length) {
+        handle.kineticMetadata = handle.kineticMetadata ?? handle.kineticParts;
+        handle.kineticParts = validK;
+      }
+    } else if (!Array.isArray(handle.kineticParts)) {
+      handle.kineticParts = kineticParts;
+    }
   }
   return handle;
 }

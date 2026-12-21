@@ -905,7 +905,7 @@ const _ROOMKIT_FLOORS = Object.freeze([0,1,2]);
 const _ROOMKIT_STATUS = "enterable";
 export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[11.875,11.75,8.875],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-2.719,0,0],"yaw":0,"sizeM":[1.8,1.8,0.4],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-2.332,0,0],"yaw":0,"sizeM":[0.99,3.3333,3.27],"options":["stair_plan_primary_f0_f1_flight"]},{"id":"stair_plan_primary_f1_f2","kind":"stair","at":[-2.332,3.1333,0],"yaw":0,"sizeM":[0.99,3.3333,3.27],"options":["stair_plan_primary_f1_f2_flight"]},{"id":"stair_plan_alt_f0_f1","kind":"stair","at":[-2.719,0,0],"yaw":0,"sizeM":[0.99,3.3333,3.27],"options":["stair_plan_alt_f0_f1_flight"]},{"id":"stair_plan_alt_f1_f2","kind":"stair","at":[-2.719,3.1333,0],"yaw":0,"sizeM":[0.99,3.3333,3.27],"options":["stair_plan_alt_f1_f2_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.95,"points":[[0,0,-1.14],[0,3.1333,1.14]]},{"id":"stair_plan_primary_f1_f2_flight","kind":"stair","widthM":0.95,"points":[[0,0,-1.14],[0,3.1333,1.14]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_work_floor","floorId":0,"kind":"workshop","x":-2.332,"z":0,"hx":2.5055,"hz":3.3375,"floorY":0,"ceiling":2.9533},{"roomId":"f0_supply_vault","floorId":0,"kind":"storage","x":2.5255,"z":-1.5452,"hx":2.312,"hz":1.7923,"floorY":0,"ceiling":2.9533},{"roomId":"f0_intake_counter","floorId":0,"kind":"counter","x":2.5255,"z":1.8123,"hx":2.312,"hz":1.5253,"floorY":0,"ceiling":2.9533},{"roomId":"f1_master_loft","floorId":1,"kind":"office","x":-2.332,"z":0,"hx":2.5055,"hz":3.3375,"floorY":3.1333,"ceiling":2.9533},{"roomId":"f1_drafting_bay","floorId":1,"kind":"workshop","x":2.5255,"z":0,"hx":2.312,"hz":3.3375,"floorY":3.1333,"ceiling":2.9533},{"roomId":"f2_drying_attic","floorId":2,"kind":"storage","x":-2.332,"z":0,"hx":2.5055,"hz":3.3375,"floorY":6.2666,"ceiling":2.9533},{"roomId":"f2_vent_gallery","floorId":2,"kind":"hall","x":2.5255,"z":0,"hx":2.312,"hz":3.3375,"floorY":6.2666,"ceiling":2.9533}],"connectors":[{"id":"door_plan_primary_f0_0_1","kind":"doorway","from":"f0_work_floor","to":"f0_supply_vault","points":[[-0.8287,0,-1.5452],[1.1383,0,-1.5452]]},{"id":"door_plan_primary_f0_1_2","kind":"doorway","from":"f0_supply_vault","to":"f0_intake_counter","points":[[2.5255,0,-0.4698],[2.5255,0,0.8971]]},{"id":"door_plan_primary_f1_0_1","kind":"doorway","from":"f1_master_loft","to":"f1_drafting_bay","points":[[-0.8287,3.1333,0],[1.1383,3.1333,0]]},{"id":"door_plan_primary_f2_0_1","kind":"doorway","from":"f2_drying_attic","to":"f2_vent_gallery","points":[[-0.8287,6.2666,0],[1.1383,6.2666,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"f0_work_floor","to":"f1_master_loft"},{"id":"stair_plan_primary_f1_f2","kind":"stair","from":"f1_master_loft","to":"f2_drying_attic"}],"targets":[{"id":"target_f0_work_floor","kind":"room","at":[-2.332,0,0]},{"id":"target_f0_supply_vault","kind":"room","at":[2.5255,0,-1.5452]},{"id":"target_f0_intake_counter","kind":"room","at":[2.5255,0,1.8123]},{"id":"target_f1_master_loft","kind":"room","at":[-2.332,3.1333,0]},{"id":"target_f1_drafting_bay","kind":"room","at":[2.5255,3.1333,0]},{"id":"target_f2_drying_attic","kind":"room","at":[-2.332,6.2666,0]},{"id":"target_f2_vent_gallery","kind":"room","at":[2.5255,6.2666,0]}],"parts":[{"id":"finish_trim","roomId":"f0_work_floor"}]},{"id":"stair_plan_alt_f0_f1_flight","kind":"stair","widthM":0.95,"points":[[0,0,-1.14],[0,3.1333,1.14]]},{"id":"stair_plan_alt_f1_f2_flight","kind":"stair","widthM":0.95,"points":[[0,0,-1.14],[0,3.1333,1.14]]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_work_floor","floorId":0,"kind":"workshop","x":-2.719,"z":0,"hx":2.1185,"hz":3.3375,"floorY":0,"ceiling":2.9533},{"roomId":"f0_supply_vault","floorId":0,"kind":"storage","x":2.1385,"z":-1.8122,"hx":2.699,"hz":1.5253,"floorY":0,"ceiling":2.9533},{"roomId":"f0_intake_counter","floorId":0,"kind":"counter","x":2.1385,"z":1.5453,"hx":2.699,"hz":1.7923,"floorY":0,"ceiling":2.9533},{"roomId":"f1_master_loft","floorId":1,"kind":"office","x":-2.719,"z":0,"hx":2.1185,"hz":3.3375,"floorY":3.1333,"ceiling":2.9533},{"roomId":"f1_drafting_bay","floorId":1,"kind":"workshop","x":2.1385,"z":0,"hx":2.699,"hz":3.3375,"floorY":3.1333,"ceiling":2.9533},{"roomId":"f2_drying_attic","floorId":2,"kind":"storage","x":-2.719,"z":0,"hx":2.1185,"hz":3.3375,"floorY":6.2666,"ceiling":2.9533},{"roomId":"f2_vent_gallery","floorId":2,"kind":"hall","x":2.1385,"z":0,"hx":2.699,"hz":3.3375,"floorY":6.2666,"ceiling":2.9533}],"connectors":[{"id":"door_plan_alt_f0_0_1","kind":"doorway","from":"f0_work_floor","to":"f0_supply_vault","points":[[-1.4479,0,-1.8122],[0.5191,0,-1.8122]]},{"id":"door_plan_alt_f0_1_2","kind":"doorway","from":"f0_supply_vault","to":"f0_intake_counter","points":[[2.1385,0,-0.897],[2.1385,0,0.4699]]},{"id":"door_plan_alt_f1_0_1","kind":"doorway","from":"f1_master_loft","to":"f1_drafting_bay","points":[[-1.4479,3.1333,0],[0.5191,3.1333,0]]},{"id":"door_plan_alt_f2_0_1","kind":"doorway","from":"f2_drying_attic","to":"f2_vent_gallery","points":[[-1.4479,6.2666,0],[0.5191,6.2666,0]]},{"id":"stair_plan_alt_f0_f1","kind":"stair","from":"f0_work_floor","to":"f1_master_loft"},{"id":"stair_plan_alt_f1_f2","kind":"stair","from":"f1_master_loft","to":"f2_drying_attic"}],"targets":[{"id":"target_f0_work_floor","kind":"room","at":[-2.719,0,0]},{"id":"target_f0_supply_vault","kind":"room","at":[2.1385,0,-1.8122]},{"id":"target_f0_intake_counter","kind":"room","at":[2.1385,0,1.5453]},{"id":"target_f1_master_loft","kind":"room","at":[-2.719,3.1333,0]},{"id":"target_f1_drafting_bay","kind":"room","at":[2.1385,3.1333,0]},{"id":"target_f2_drying_attic","kind":"room","at":[-2.719,6.2666,0]},{"id":"target_f2_vent_gallery","kind":"room","at":[2.1385,6.2666,0]}],"parts":[{"id":"finish_trim","roomId":"f0_work_floor"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 
-export function build(...args) {
+function _s2w6BaseBuild(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
   const handle = _buildRoomKitBase(...args);
   if (handle && typeof handle === 'object') {
@@ -935,6 +935,57 @@ export function build(...args) {
     const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
     if (!handle.roomKit) handle.roomKit = roomKit;
+  }
+  return handle;
+}
+
+// [s2w6-upgrade] Pure-data Wave 6 interface upgrade (zero geometry rewrite)
+export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0,"z":5.1563},"yaw":0},"contactLocal":{"position":{"x":0,"y":0,"z":4.2563},"yaw":0},"exitLocal":{"position":{"x":0,"y":0,"z":5.1563},"yaw":3.1416}},{"id":"sock_primary_work_station","kind":"station","approachLocal":{"position":{"x":-1.2403,"y":0,"z":0.0891},"yaw":3.1416},"contactLocal":{"position":{"x":-1.2403,"y":0,"z":-0.6609},"yaw":3.1416},"exitLocal":{"position":{"x":-1.2403,"y":0,"z":0.0891},"yaw":6.2832}},{"id":"sock_supply_storage_chest","kind":"storage","approachLocal":{"position":{"x":1.2403,"y":0,"z":-0.0931},"yaw":3.1416},"contactLocal":{"position":{"x":1.2403,"y":0,"z":-0.7931},"yaw":3.1416},"exitLocal":{"position":{"x":1.2403,"y":0,"z":-0.0931},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.4,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":3.1416}}]);
+export const furnishingMeta = Object.freeze({ interactionSockets });
+export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0,4.2563]},{"id":"primary_work_station","kind":"station","socket":"sock_primary_work_station","at":[-1.2403,0,-0.6609],"domain":"smithing"},{"id":"supply_storage_chest","kind":"storage","socket":"sock_supply_storage_chest","at":[1.2403,0,-0.7931],"accepts":["goods","supplies"],"slots":12},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.4,0]}]});
+export const kineticParts = Object.freeze([]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = _s2w6BaseBuild(...args);
+  if (handle && typeof handle === 'object') {
+    handle.atomicSpec = atomicSpec;
+    if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
+      handle.glassPanes = handle.glassPanes.map((gp) => {
+        const pos = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : [0, 1.5, 0]);
+        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : 0);
+        const rot = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
+        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7];
+        const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
+        return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
+      });
+    }
+    if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
+      handle.clothParts = handle.clothParts.map((cp) => {
+        const pos = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : [0, 2.0, 0]);
+        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : 0);
+        const rot = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
+        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1];
+        const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
+        const out = { position: pos, rotation: rot, size: sz, tint };
+        if (cp.pin === 'top' || cp.pin === 'left') out.pin = cp.pin;
+        if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
+        if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
+        return out;
+      });
+    }
+    handle.interactionSockets = interactionSockets;
+    handle.furnishingMeta = Object.freeze({ ...(handle.furnishingMeta && typeof handle.furnishingMeta === 'object' ? handle.furnishingMeta : {}), interactionSockets });
+    if (Array.isArray(handle.kineticParts) && handle.kineticParts.length) {
+      const childNames = new Set((handle.object3D?.children ?? []).map((c) => c?.name).filter(Boolean));
+      const validModes = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator', 'wind']);
+      const validK = handle.kineticParts.filter((p) => p && typeof p.node === 'string' && validModes.has(p.mode) && childNames.has(p.node));
+      if (validK.length !== handle.kineticParts.length) {
+        handle.kineticMetadata = handle.kineticMetadata ?? handle.kineticParts;
+        handle.kineticParts = validK;
+      }
+    } else if (!Array.isArray(handle.kineticParts)) {
+      handle.kineticParts = kineticParts;
+    }
   }
   return handle;
 }
