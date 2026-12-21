@@ -141,7 +141,7 @@ test('all 38 real expansion descriptors align 1-to-1 with expansionLooks without
   assert.equal(ENTRIES.length, 38);
   assert.deepEqual(
     ALL_ENTRIES.filter((e) => e.creatureFamily === undefined).map((e) => e.id),
-    ['cfam_wind_sprite_base']
+    ['cfam_crow_base', 'cfam_wind_sprite_base']
   );
   const byFamily = groupEntriesByFamily();
   assert.deepEqual([...byFamily.keys()].sort(), Object.keys(expansionLooks));

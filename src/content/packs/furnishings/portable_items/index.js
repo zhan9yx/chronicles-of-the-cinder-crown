@@ -140,6 +140,7 @@ function normalizePortableEntry(mod, index) {
   if (!atomicSpec?.item) {
     throw new TypeError(`Portable item "${id}" is missing atomicSpec.item`);
   }
+  const fluidContainers = raw?.fluidContainers ?? mod?.fluidContainers ?? mod?.FLUID_CONTAINERS ?? null;
   const vs = Number.isFinite(raw?.voxelSizeMeters) ? raw.voxelSizeMeters : (mod?.VOXEL_SIZE_M ?? 0.01);
   const [w, h, d] = envelopeOf(atomicSpec);
   const name = typeof raw?.name === 'string' && raw.name ? raw.name : id;
@@ -261,6 +262,7 @@ function normalizePortableEntry(mod, index) {
     iconRecipe,
     voxelSizeMeters: vs,
     atomicSpec,
+    ...(fluidContainers ? { fluidContainers } : {}),
     createInstance,
     buildVisual,
     build,

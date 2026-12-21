@@ -110,11 +110,11 @@ test('real Wave 01–02 full scan, three geometry baselines, actionable evidence
 
 test('all 7 categories, visual controls, live expansion/megacity/hero packs and disjoint ten-seat dispatch',async()=>{
   const result=await scan({'all-v3':true});
-  assert.equal(result.rows.length+result.skipped.length,2800);
+  assert.equal(result.rows.length+result.skipped.length,2801);
   assert.deepEqual(new Set(result.rows.map(r=>r.category)),new Set(categories));
-  // All 63 newly live entries across expansion fauna, megacity pilot kit, and hero avatar exemplars must measure error-free
+  // All 64 newly live entries across expansion fauna, megacity pilot kit, and hero avatar exemplars must measure error-free
   for (const [packId, expectedCount] of [
-    ['pack_fauna_creature_families_expansion', 39],
+    ['pack_fauna_creature_families_expansion', 40],
     ['pack_megacity_pilot_kit', 20],
     ['pack_hero_avatar_exemplars', 4],
   ]) {

@@ -93,7 +93,7 @@
 ## Wave 4 收官遗留：乌鸦与风灵族群卡注册（2026-12-18）
 
 - `wind_sprite`（`cfam_wind_sprite_base`）已接入 `pack_fauna_creature_families_expansion` 并在 `species.json` 挂上 `asset`。`src/ai/ecology/FamilyCatalog.js` 里还没有它的族群卡，所以包装层暂时把 `creatureFamily` 停放在 `pendingCreatureFamily` 上（见 expansion `index.js` 的 `FAMILY_CARDS_PENDING_ASTRA`），否则 `eng:atoms` 会报 `Unregistered family`。
-- `crow`（`fam_crow.js`）同样缺族群卡，而且模型本身未接线：14 个动作里有 10 个（idle、attack、sleep 等）在 `ContactSolve` 里因 `leg_L_upper` 旋转为 NaN 抛出 `Expected a finite point`。模型修复交给 Wave 5 素材席，族群卡注册留在本条。
+- `crow`（`cfam_crow_base`，`fam_crow.js`）的 `ContactSolve` 非有限腿部旋转 NaN 缺陷已修复（Option B `eyeSockets` + 全动作 `0 NaN` / `issues: []`），现已接入 `pack_fauna_creature_families_expansion`（`39 -> 40`）并在 `species.json` 挂上 `asset`（`70/70` 物种全覆盖）；与 `wind_sprite` 相同，因 `FamilyCatalog.js` 尚未注册其族群卡，当前停放在 `pendingCreatureFamily`（`FAMILY_CARDS_PENDING_ASTRA`），仅留族群卡注册待 Astra 补齐。
 - 请在 `ExpansionFamilies` / `FamilyCatalog` 为 `crow`、`wind_sprite` 补卡（含 `speciesId`、生态与外观表），补完后从 `FAMILY_CARDS_PENDING_ASTRA` 删去对应 id，并把 `tests/turn21-expansion-*.test.js` 的 `PENDING_FAMILY_IDS` 一并清掉。
 - `Compound` 瞳形：20 只节肢类生物的 40 个 Option B 眼窝写的是 `pupilShape: 'Compound'`，不在现有 4 种瞳形里，展馆读取器保留眼窝但忽略瞳形。请裁决是否把复眼加为第 5 种瞳形（同步 `PUPIL_SHAPES`、Skill 11 §4.3 与 Godot `facial_channels.gd`）；裁决前素材席不改这些值。
 - 18 个人形种族与英雄体（`c2_rc_race_*`、`hero_body_*`）报 `attack_scale_overflow`：攻击前冲量按 `kin.lungeFrac * L` 计算，而直立双足的体长只有约 0.39 m，前冲换算后达体长的 132% 至 230%。这属于核心动作层（`CreatureActions.js` 与 `check-motion-quality` 的归一口径），已列入 Wave 5 Session 0 的 W300 收尾块。

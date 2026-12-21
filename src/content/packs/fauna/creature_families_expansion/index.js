@@ -13,6 +13,7 @@ import * as _banditBaseMod from './fam_bandit_base.js';
 import * as _banditEliteMod from './fam_bandit_elite.js';
 import * as _boarfolkBaseMod from './fam_boarfolk_base.js';
 import * as _boarfolkEliteMod from './fam_boarfolk_elite.js';
+import * as _crowMod from './fam_crow.js';
 import * as _dragonkinBaseMod from './fam_dragonkin_base.js';
 import * as _dragonkinEliteMod from './fam_dragonkin_elite.js';
 import * as _dryadBaseMod from './fam_dryad_base.js';
@@ -68,8 +69,7 @@ const DEFAULT_TINT_CHANNELS = Object.freeze(['primary', 'secondary', 'fixed']);
 const CREATURE_CAP = ASSET_BUDGETS.creature;
 // Family cards not yet registered in src/ai/ecology/FamilyCatalog.js (Astra-owned). Their
 // `creatureFamily` binding is parked on `pendingCreatureFamily` until Astra registers the card;
-// remove the id here once `families.byCard[id]` exists. `fam_crow.js` stays unwired until its
-// idle/attack clips stop producing non-finite leg rotations.
+// remove the id here once `families.byCard[id]` exists.
 const FAMILY_CARDS_PENDING_ASTRA = new Set(['crow', 'wind_sprite']);
 
 function normalizeBudget(raw) {
@@ -359,6 +359,7 @@ const RAW_MODULES = Object.freeze([
   _vampireEliteMod,
   _werewolfBaseMod,
   _werewolfEliteMod,
+  _crowMod,
   _windSpriteMod,
 ]);
 
@@ -372,6 +373,7 @@ export const VARIANT_MATRICES = Object.freeze({
   cfam_bandit_elite: _banditEliteMod.VARIANT_MATRIX,
   cfam_boarfolk_base: _boarfolkBaseMod.VARIANT_MATRIX,
   cfam_boarfolk_elite: _boarfolkEliteMod.VARIANT_MATRIX,
+  cfam_crow_base: _crowMod.VARIANT_MATRIX,
   cfam_dragonkin_base: _dragonkinBaseMod.VARIANT_MATRIX,
   cfam_dragonkin_elite: _dragonkinEliteMod.VARIANT_MATRIX,
   cfam_dryad_base: _dryadBaseMod.VARIANT_MATRIX,

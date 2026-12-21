@@ -394,7 +394,7 @@ export function buildVisual(ctx = {}) {
   const pal = makePalette(look);
   const isRuffled = look.form === 'ruffled';
 
-  const jawHinge = [0, 33.4, 15];
+  const jawHinge = [0, 33, 11];
   const mouth = oralSculpt(HEAD_PROFILE, {
     hinge: jawHinge,
     lip: (z) => 33.6 - (z - 15) * 0.08,
@@ -488,21 +488,12 @@ export function buildVisual(ctx = {}) {
       pal.plumageVioletSheen,
     );
 
-    // Seal dark throat wall behind beak hinge
-    for (let x = -2; x <= 2; x++) {
-      for (let y = 32; y <= 35; y++) {
-        for (let z = 13; z <= 15; z++) {
-          point(x, y, z, pal.throat);
-        }
-      }
-    }
-
     // Native Option B eyes: solid dark socket backing (|x|=2) + 1-voxel recessed cornea (|x|=3, air recess at |x|=4)
     // + 1-voxel overhanging brow/upper eyelid shutter (`eyelid_skin` at |x|=3..4, y=37) + zero residual old eye voxels.
     for (const s of [-1, 1]) {
       // Solid dark orbital socket backing (|x| = 2) so skull is never hollow behind the recessed eye
       for (let y = 34; y <= 37; y++) {
-        for (let z = 12; z <= 15; z++) {
+        for (let z = 12; z <= 14; z++) {
           point(s * 2, y, z, pal.socketDark);
         }
       }
@@ -527,12 +518,44 @@ export function buildVisual(ctx = {}) {
       // Charcoal cere & nostril pit at beak base
       point(s * 1, 36, 17, pal.beakRidge);
     }
+
+    // Seal dark throat wall behind beak gape (`mouth.meta.throat` across full ray grid y = 31..35, x = -2..2 at z = 15)
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 31; y <= 35; y++) {
+        point(x, y, 15, mouth.meta.throat);
+        if (Math.abs(x) <= 1 || y <= 33) {
+          point(x, y, 14, mouth.meta.throat);
+        }
+      }
+    }
+    // Vaulted upper palate arch & outer beak tomia rims (z = 17..22) for clear oral relief
+    for (let z = 17; z <= 22; z++) {
+      point(0, 36, z, pal.beakRidge(0, 36, z));
+      point(0, 35, z, pal.throat);
+      for (const s of [-1, 1]) {
+        point(s * 1, 35, z, pal.beakDark(s, 35, z));
+        point(s * 1, 34, z, pal.beakDark(s, 34, z));
+        if (z <= 20) point(s * 1, 33, z, pal.gum);
+      }
+    }
   });
 
   // 5. Jaw (articulated lower charcoal crow beak via oralSculpt; zero .condyle call)
-  part('jaw', 'head', [0, 33, 15], [-3, 31, 14], [3, 35, 24], ({ loft, rod }) => {
-    loft(HEAD_PROFILE, 15, 23, mouth.lower);
-    rod([[0, 33.2, 15.0, 1.3], [0, 33.0, 18.0, 0.9]], pal.beakDark);
+  part('jaw', 'head', [0, 33, 11], [-3, 30, 12], [3, 35, 24], ({ point, loft }) => {
+    loft(HEAD_PROFILE, 12, 23, (x, y, z, ny, nx, depth) => {
+      if (x === 0 && z >= 18 && z <= 21 && y >= 32) return null;
+      return mouth.lower(x, y, z, ny, nx, depth);
+    });
+    // Sculpted corvid lower mandible trough (y=31 central tongue channel, y=33 raised lateral tomia rims)
+    for (let z = 15; z <= 22; z++) {
+      point(0, 30, z, pal.beakDark(0, 30, z));
+      point(0, 31, z, z <= 21 ? pal.tongue : pal.beakDark(0, 31, z));
+      for (const s of [-1, 1]) {
+        point(s * 1, 31, z, pal.beakDark(s, 31, z));
+        point(s * 1, 32, z, pal.beakDark(s, 32, z));
+        if (z <= 21) point(s * 1, 33, z, pal.gum);
+      }
+    }
   });
 
   // 6. Tail (2-segment wedge-fanned black crow tail feathers)

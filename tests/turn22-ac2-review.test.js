@@ -261,7 +261,7 @@ test('enabled expansion pack admission, disabled-pack rejection, zero eager impo
     VoxelCraftGrid.prototype.meshWithBakedAO = origMesh;
   }
   assert.equal(meshCalls, 0);
-  assert.equal(expMod.ENTRIES.length, 39);
+  assert.equal(expMod.ENTRIES.length, 40);
   assert.equal(expMod.ENTRIES.filter((e) => e.creatureFamily !== undefined).length, 38);
 
   // Confirm all 10 expansion elite files have removed legacy handle.sockets array assignment.
