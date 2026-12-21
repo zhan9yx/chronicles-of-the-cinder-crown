@@ -21,6 +21,31 @@ const SPATIAL_CELL_SIZE_M: float = 4.5
 const HEIGHT_OVERLAP_TOLERANCE_M: float = 18.0
 const PROP_SURFACE_LIFT_M: float = 0.010
 
+# Hydro-Mill Vertical Slice bounds (`120 m x 125 m`, `y = 34m`) for dense hero-zone dressing
+const HYDROMILL_SLICE_X_MIN: float = -380.0
+const HYDROMILL_SLICE_X_MAX: float = -260.0
+const HYDROMILL_SLICE_Z_MIN: float = -545.0
+const HYDROMILL_SLICE_Z_MAX: float = -420.0
+
+# Prioritized real catalog trees & shrubs (`WP-V03-CATALOG`) auto-discovered on disk
+const CATALOG_TREE_POOL: Array[String] = [
+	"c1_flora_summer_canopy_white_oak",
+	"c10_bir_tiered_canopy_ancient_oak",
+	"c5_flr_autumn_crimson_maple_tree",
+	"c5_flr_spring_blossom_cherry_tree",
+	"c5_flr_golden_ginkgo_fan_canopy",
+	"c10_bir_waterside_weeping_willow",
+	"c6_home_red_apple_tree",
+	"c10_alp_cliff_welcome_pine",
+]
+
+const CATALOG_SHRUB_POOL: Array[String] = [
+	"c1_flora_dawn_briar_rose_bush",
+	"c10_bir_hydrangea_bloom_shrub",
+	"c10_bir_clover_wildflower_sward",
+	"c5_flr_streamside_cattail_reed_bed",
+]
+
 # Interactive catalog IDs hydrated as live Node3D props with Jolt colliders & InteractionRay tags.
 const INTERACTIVE_PROP_SPECS: Dictionary = {
 	# Market stalls & awnings
@@ -512,6 +537,10 @@ var _interactables_out: Array = []
 var _fluid_basins_out: Array = []
 var _district_counts: Dictionary = {}
 var _unique_entry_ids: Dictionary = {}
+var _available_catalog_trees: Array[String] = []
+var _available_catalog_shrubs: Array[String] = []
+var _placed_catalog_trees_count: int = 0
+var _hydromill_slice_prop_count: int = 0
 var _stats: Dictionary = {}
 
 
@@ -544,6 +573,10 @@ func clear_dressing() -> void:
 	_fluid_basins_out.clear()
 	_district_counts.clear()
 	_unique_entry_ids.clear()
+	_available_catalog_trees.clear()
+	_available_catalog_shrubs.clear()
+	_placed_catalog_trees_count = 0
+	_hydromill_slice_prop_count = 0
 	_stats.clear()
 
 
@@ -609,12 +642,15 @@ func dress_capital(
 	plan: Dictionary,
 	landmarks_map: Dictionary,
 	terraces: Array,
-	connectors: Array
+	connectors: Array,
+	extra_building_exclusions: Array[Dictionary] = [],
+	extra_occupied_points: Array[Dictionary] = []
 ) -> Dictionary:
 	clear_dressing()
 
 	var effective_hydrator: SeedAssetHydrator = hydrator if hydrator != null else SeedAssetHydrator.new()
 	_terraces_ref = terraces
+	_discover_available_catalog_flora()
 
 	_multimesh_root = Node3D.new()
 	_multimesh_root.name = "DressedStaticMultiMeshes"
@@ -629,7 +665,7 @@ func dress_capital(
 	add_child(_collision_body)
 
 	# 1. Build strict exclusion geometry from ALL buildings, spawns, NPCs, props, hydro & connectors
-	_build_exclusion_volumes(plan, landmarks_map, connectors)
+	_build_exclusion_volumes(plan, landmarks_map, connectors, extra_building_exclusions, extra_occupied_points)
 
 	# 2. Seeded deterministic street-dressing pass across all walkable terraces
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -650,6 +686,15 @@ func dress_capital(
 		if tid == "seabed_harbor_basin" or tid == "t2_hydro_canal_bed":
 			continue
 		_dress_single_terrace(t, terraces, rng)
+
+	# 2d. High-craft hero-zone dressing pass inside the 120m x 125m Hydro-Mill vertical slice
+	#     (guarantees rich living density around Spawn Forecourt, Artisan Lane, Forge & Overlook
+	#      with zero building/NPC/spawn/sightline overlaps and zero fallbacks!)
+	_dress_hydromill_vertical_slice_hero_zone(terraces, rng)
+
+	# 2e. Gracefully plant real catalog trees & shrubs along avenues and plazas when baked on disk
+	if not _available_catalog_trees.is_empty():
+		_dress_catalog_avenue_and_plaza_trees(terraces, rng)
 
 	# 3. Hydrate interactive Node3D instances & compile batched MultiMeshInstance3D static clutter
 	var source_counts: Dictionary = {"catalog": 0, "m1_samples": 0, "spike": 0, "fallback": 0}
@@ -804,6 +849,9 @@ func dress_capital(
 	_stats = {
 		"ok": true,
 		"total_props": _placed_props.size(),
+		"hydromill_slice_props": _hydromill_slice_prop_count,
+		"catalog_trees_available": _available_catalog_trees.size(),
+		"catalog_trees_placed": _placed_catalog_trees_count,
 		"multimesh_instances": static_instanced,
 		"multimesh_batches": _multimesh_nodes.size(),
 		"interactive_instances": interactive_hydrated,
@@ -853,7 +901,9 @@ func audit_building_overlaps() -> Dictionary:
 func _build_exclusion_volumes(
 	plan: Dictionary,
 	landmarks_map: Dictionary,
-	connectors: Array
+	connectors: Array,
+	extra_building_exclusions: Array[Dictionary] = [],
+	extra_occupied_points: Array[Dictionary] = []
 ) -> void:
 	# 1. L01..L20 Hero Landmarks (union of envelope_m and hydrated bounds)
 	for lm_raw: Variant in (plan.get("landmarks", []) as Array):
@@ -1006,6 +1056,21 @@ func _build_exclusion_volumes(
 			"y_min": minf(p_from.y, p_to.y) - 6.0,
 			"y_max": maxf(p_from.y, p_to.y) + 6.0,
 		})
+
+	# 6. Extra building footprints (e.g. Hydro-Mill Slice Composer framing cottages)
+	for eb: Dictionary in extra_building_exclusions:
+		_building_exclusions.append(eb.duplicate(true))
+
+	# 7. Seed spatial grid with already-placed curated slice props/trees so zero overlaps occur
+	for op: Dictionary in extra_occupied_points:
+		var opos: Vector3 = _vec3(op.get("pos", Vector3.ZERO))
+		var orad: float = maxf(float(op.get("radius", 1.25)), 0.5)
+		var ocx: int = int(floor(opos.x / SPATIAL_CELL_SIZE_M))
+		var ocz: int = int(floor(opos.z / SPATIAL_CELL_SIZE_M))
+		var okey: Vector2i = Vector2i(ocx, ocz)
+		if not _spatial_grid.has(okey):
+			_spatial_grid[okey] = []
+		(_spatial_grid[okey] as Array).append({"pos": opos, "radius": orad})
 
 
 # ============================================================================
@@ -1612,6 +1677,17 @@ func _try_place_prop(
 		if along >= -3.8 - radius and along <= float(cor["len"]) + 3.8 + radius and across <= float(cor["half_width"]) + radius:
 			return false
 
+	# 5b. Protect Hydro-Mill vertical-slice sightline corridors from tall blocking props
+	if (
+		pos.x >= HYDROMILL_SLICE_X_MIN
+		and pos.x <= HYDROMILL_SLICE_X_MAX
+		and pos.z >= HYDROMILL_SLICE_Z_MIN
+		and pos.z <= HYDROMILL_SLICE_Z_MAX
+		and absf(pos.y - 34.0) <= 3.0
+	):
+		if SeedHydromillSliceComposer.point_in_protected_sightline(pos.x, pos.z, radius * 0.5):
+			return false
+
 	# 6. Spatial hash prop-to-prop anti-overlap
 	var cx: int = int(floor(pos.x / SPATIAL_CELL_SIZE_M))
 	var cz: int = int(floor(pos.z / SPATIAL_CELL_SIZE_M))
@@ -1651,6 +1727,16 @@ func _try_place_prop(
 	_placed_props.append(rec)
 	_district_counts[zone_id] = int(_district_counts.get(zone_id, 0)) + 1
 	_unique_entry_ids[entry_id] = int(_unique_entry_ids.get(entry_id, 0)) + 1
+	if (
+		pos.x >= HYDROMILL_SLICE_X_MIN
+		and pos.x <= HYDROMILL_SLICE_X_MAX
+		and pos.z >= HYDROMILL_SLICE_Z_MIN
+		and pos.z <= HYDROMILL_SLICE_Z_MAX
+		and absf(pos.y - 34.0) <= 6.0
+	):
+		_hydromill_slice_prop_count += 1
+	if _available_catalog_trees.has(entry_id):
+		_placed_catalog_trees_count += 1
 
 	var cell_key: Vector2i = Vector2i(cx, cz)
 	if not _spatial_grid.has(cell_key):
@@ -1826,6 +1912,128 @@ func _rotated_xz_half_extents(hx: float, hz: float, rot_y: float) -> Vector2:
 func _sanitize_name(raw: String) -> String:
 	var out: String = raw.replace("/", "_").replace(":", "_").replace(" ", "_").replace(".", "_")
 	return out if not out.is_empty() else "prop"
+
+
+# ============================================================================
+# V03-KM Hydro-Mill Vertical Slice Hero-Zone Dressing & Catalog Flora Trees
+# ============================================================================
+
+func _catalog_glb_exists(entry_id: String) -> bool:
+	var res_p: String = "res://assets/catalog/%s.glb" % entry_id
+	return FileAccess.file_exists(res_p) or FileAccess.file_exists(ProjectSettings.globalize_path(res_p))
+
+
+func _discover_available_catalog_flora() -> void:
+	_available_catalog_trees.clear()
+	_available_catalog_shrubs.clear()
+	for tid: String in CATALOG_TREE_POOL:
+		if _catalog_glb_exists(tid):
+			_available_catalog_trees.append(tid)
+	for sid: String in CATALOG_SHRUB_POOL:
+		if _catalog_glb_exists(sid):
+			_available_catalog_shrubs.append(sid)
+
+
+func _dress_hydromill_vertical_slice_hero_zone(terraces: Array, rng: RandomNumberGenerator) -> void:
+	# Tightly composed hero-zone dressing across the 120m x 125m Hydro-Mill vertical slice
+	# (`x: -380..-260`, `z: -545..-450`, `y = 34m`) filling out artisan alleys, mill yards,
+	# workshop stoops, grain loading docks, smithy yard, and overlook promenade with functional
+	# real catalog prop clusters (zero random noise, zero overlaps, zero sightline blocks!).
+	var hero_clusters: Array[Array] = [
+		["c10_urb_burlap_grain_pallet", "pi_item_grain_sack", "c10_urb_roped_cargo_crate_pile", "c10_urb_oak_ale_cask_stack"],
+		["c10_urb_claypot_geranium_box", "c10_urb_wicker_flower_basket", "c6_home_herb_wood_planter", "c10_urb_stone_step_planter_pair"],
+		["c10_urb_brass_windproof_lamp", "c10_rdw_night_guide_stone_lantern", "c10_urb_bluestone_low_bollard", "c8_str_nightlamp_hitching_post"],
+		["c8_str_firewood_stack_corner", "c10_urb_tinbucket_yoke_set", "c10_urb_rainwater_copper_vat", "c8_str_barrel_rain_gutter"],
+		["c10_urb_stoneslab_alley_bench", "c9_exh_wrought_seaview_bench", "c10_rdw_shaded_traveler_bench", "c10_urb_ironband_street_bin"],
+		["pi_item_cargo_crate", "pi_item_wine_barrel", "pi_item_ale_cask", "c10_urb_vented_bread_hamper"],
+		["c8_str_backalley_crate_pile", "c10_urb_leaning_wall_ladder", "c10_urb_alley_hitching_bollard", "c6_home_mooring_wood_post"],
+	]
+	var hero_interactive: Array[String] = [
+		"c10_urb_twowheel_plank_handcart",
+		"c10_urb_striped_market_awning",
+		"c10_urb_bamboo_shade_canopy",
+		"c10_rdw_peddler_awning_pack_stall",
+		"c8_str_cobbler_tinker_rig",
+		"c10_rdw_roadside_horse_trough",
+		"c10_frm_castiron_lever_pump_well",
+		"c6_home_patio_tea_table",
+		"c11_trp_expedition_two_wheel_cart",
+		"c10_urb_stepped_cap_notice_pillar",
+	]
+
+	var x_step: float = 6.2
+	var z_step: float = 6.0
+	var gx: float = HYDROMILL_SLICE_X_MIN + 2.5
+	var col_i: int = 0
+	while gx <= HYDROMILL_SLICE_X_MAX - 2.5:
+		var gz: float = HYDROMILL_SLICE_Z_MIN + 3.0
+		var row_i: int = 0
+		while gz <= -452.0:
+			var px: float = gx + rng.randf_range(-1.15, 1.15)
+			var pz: float = gz + rng.randf_range(-1.15, 1.15)
+			var host_t: Dictionary = _find_terrace_at(px, pz, 34.0, terraces)
+			if not host_t.is_empty():
+				var tid: String = str(host_t.get("id", ""))
+				var yaw: float = float((col_i + row_i) % 4) * (PI * 0.5) + rng.randf_range(-0.18, 0.18)
+				var pat: int = (col_i * 5 + row_i * 7) % 11
+				var eid: String = ""
+				var mode: String = "multimesh"
+				if pat == 0:
+					eid = hero_interactive[(col_i + row_i) % hero_interactive.size()]
+					mode = "interactive"
+				else:
+					var grp: Array = hero_clusters[(col_i + row_i * 2) % hero_clusters.size()]
+					eid = str(grp[(col_i * 3 + row_i) % grp.size()])
+				var placed: bool = _try_place_prop(eid, "Zone C", tid, "hydromill_slice_cluster", mode, Vector3(px, 34.0, pz), yaw, host_t, terraces, 1.0)
+				if placed and pat in [1, 3, 6]:
+					# Tightly paired companion prop right beside primary prop (living cluster feel!)
+					var sec_grp: Array = hero_clusters[(col_i + row_i + 1) % hero_clusters.size()]
+					var sec_eid: String = str(sec_grp[(col_i + row_i * 2) % sec_grp.size()])
+					var off_x: float = 2.05 if (col_i % 2 == 0) else -2.05
+					var off_z: float = 1.15 if (row_i % 2 == 0) else -1.15
+					_try_place_prop(sec_eid, "Zone C", tid, "hydromill_slice_pair", "multimesh", Vector3(px + off_x, 34.0, pz + off_z), yaw + 0.45, host_t, terraces, 1.0)
+			gz += z_step
+			row_i += 1
+		gx += x_step
+		col_i += 1
+
+
+func _dress_catalog_avenue_and_plaza_trees(terraces: Array, rng: RandomNumberGenerator) -> void:
+	if _available_catalog_trees.is_empty():
+		return
+	for t_raw: Variant in terraces:
+		if not (t_raw is Dictionary):
+			continue
+		var t: Dictionary = t_raw as Dictionary
+		var tid: String = str(t.get("id", ""))
+		var zone_id: String = str(t.get("zone_id", ""))
+		if tid == "seabed_harbor_basin" or tid == "t2_hydro_canal_bed":
+			continue
+		var x_min: float = float(t["x_min"])
+		var x_max: float = float(t["x_max"])
+		var z_min: float = float(t["z_min"])
+		var z_max: float = float(t["z_max"])
+		var top_y: float = float(t["top_y"])
+		var span_x: float = x_max - x_min
+		var span_z: float = z_max - z_min
+		if span_x < 42.0 or span_z < 36.0:
+			continue
+
+		var mid_z: float = (z_min + z_max) * 0.5
+		var step_x: float = 28.0 if zone_id in ["Zone B", "Zone C", "Zone D"] else 38.0
+		var ax: float = x_min + 18.0
+		var idx: int = 0
+		while ax <= x_max - 18.0:
+			for side: float in [-1.0, 1.0]:
+				var az: float = mid_z + side * 11.5
+				var tree_id: String = _available_catalog_trees[(idx + (0 if side < 0.0 else 3)) % _available_catalog_trees.size()]
+				var sc: float = rng.randf_range(0.88, 1.12)
+				var placed_tree: bool = _try_place_prop(tree_id, zone_id, tid, "avenue_tree", "multimesh", Vector3(ax, top_y, az), rng.randf_range(0.0, TAU), t, terraces, sc)
+				if placed_tree and not _available_catalog_shrubs.is_empty() and idx % 2 == 0:
+					var sh_id: String = _available_catalog_shrubs[idx % _available_catalog_shrubs.size()]
+					_try_place_prop(sh_id, zone_id, tid, "tree_understory_shrub", "multimesh", Vector3(ax + 2.1, top_y, az + side * 1.4), rng.randf_range(0.0, TAU), t, terraces, 1.0)
+			ax += step_x
+			idx += 1
 
 
 func _vec3(raw: Variant) -> Vector3:

@@ -150,9 +150,34 @@ var _last_billow_world: Vector3 = Vector3.ZERO
 var _last_billow_strength_01: float = 0.0
 var _last_luff_flutter_01: float = 0.0
 
+const PRESET_VESSEL_CATALOG_IDS: Dictionary = {
+	"Brigantine": [
+		"c4_gh_vessel_gilded_merchant_brigantine",
+		"c2_sea_vessel_morningstar_royal_square_brig",
+		"c2_sea_vessel_greyharbor_lateen_caravel",
+	],
+	"MerchantCog": [
+		"c2_sea_vessel_greyharbor_lateen_caravel",
+		"c2_sea_vessel_morningstar_royal_square_brig",
+		"c4_gh_vessel_gilded_merchant_brigantine",
+	],
+	"RiverFerry": [
+		"c11_veh_canopied_blackawn_ferry",
+		"c2_sea_vessel_river_twin_oar_skiff",
+	],
+	"Galleon": [
+		"c11_veh_oceangoing_threemast_galleon",
+		"c4_gh_vessel_gilded_merchant_brigantine",
+		"c2_sea_vessel_morningstar_royal_square_brig",
+	],
+}
+
 # Visual rig hierarchy
 var _hull_root: Node3D = null
+var _procedural_hull_node: Node3D = null
 var _external_hull: Node3D = null
+var _hull_visual_mode: String = "uninitialized"
+var _hydrated_vessel_entry_id: String = ""
 var _rudder_pivot: Node3D = null
 var _mast_roots: Array[Node3D] = []
 var _yard_pivots: Array[Node3D] = []
@@ -166,6 +191,7 @@ var _deck_mat: StandardMaterial3D = null
 var _sail_mat: StandardMaterial3D = null
 var _rope_mat: StandardMaterial3D = null
 var _is_shut_down: bool = false
+@export var auto_hydrate_catalog_vessel: bool = true
 
 
 func _exit_tree() -> void:
@@ -213,6 +239,8 @@ func attach_to_world(
 	_step_count = 0
 
 	_build_dry_vessel_hull_and_rig()
+	if auto_hydrate_catalog_vessel:
+		hydrate_catalog_vessel(null)
 	_sync_node_transform()
 	_rebuild_taut_shroud_ropes()
 
@@ -226,7 +254,112 @@ func attach_to_world(
 		"sail_panel_count": _sail_panels.size(),
 		"shroud_rope_count": _shroud_rope_count,
 		"buoyancy_probe_count": _buoyancy_probes.size(),
+		"hull_visual_mode": _hull_visual_mode,
+		"catalog_vessel_id": _hydrated_vessel_entry_id,
+		"box_mesh_count": count_box_meshes(),
 	}
+
+
+## Auto-discover and hydrate a real sculpted catalog vessel `.glb` from `res://assets/catalog/`,
+## stripping any baked water subnodes and scaling cleanly to true preset maritime length.
+func hydrate_catalog_vessel(hydrator: SeedAssetHydrator = null) -> Dictionary:
+	var preset_key: String = str(_spec.get("preset", "Brigantine"))
+	var found_id: String = discover_catalog_vessel_id(preset_key)
+	if found_id.is_empty():
+		return {
+			"ok": false,
+			"mode": _hull_visual_mode,
+			"entry_id": "",
+			"reason": "no_catalog_vessel_glb_on_disk",
+		}
+
+	var eff_h: SeedAssetHydrator = hydrator if hydrator != null else SeedAssetHydrator.new()
+	var hres: Dictionary = eff_h.hydrate_asset(
+		found_id,
+		null,
+		Transform3D.IDENTITY,
+		{"collision": false, "node_name": "CatalogVessel_%s" % found_id}
+	)
+	var src: String = str(hres.get("hydrated_from", "fallback"))
+	var vnode: Node3D = hres.get("node", null) as Node3D
+	if src == "fallback" or vnode == null:
+		if vnode != null and is_instance_valid(vnode):
+			vnode.free()
+		return {
+			"ok": false,
+			"mode": _hull_visual_mode,
+			"entry_id": found_id,
+			"reason": "hydration_fallback",
+		}
+
+	# Strict zero-baked-water enforcement: strip any stray water/sea/wake child mesh
+	_strip_baked_water_nodes(vnode)
+
+	var bounds: AABB = hres.get("bounds", AABB()) as AABB
+	if bounds.size.length_squared() < 1e-4:
+		bounds = _compute_node_aabb(vnode)
+
+	var target_len: float = float(_spec.get("length_m", 30.0))
+	var target_draft: float = float(_spec.get("draft_m", 3.1))
+	var rot_y: float = 0.0
+	var raw_len: float = bounds.size.z
+	if bounds.size.x > bounds.size.z * 1.15:
+		# Rotate longest hull axis cleanly onto local -Z (bow forward)
+		rot_y = PI * 0.5
+		raw_len = bounds.size.x
+
+	var scale_f: float = target_len / maxf(raw_len, 1.0)
+	var holder := Node3D.new()
+	holder.name = "CatalogDryVesselShell"
+	holder.set_meta("entry_id", found_id)
+	holder.set_meta("hydrated_from", src)
+
+	var rot_basis := Basis(Vector3.UP, rot_y)
+	var center_xz := Vector3(bounds.get_center().x, 0.0, bounds.get_center().z)
+	var shifted_center: Vector3 = rot_basis * (center_xz * scale_f)
+	vnode.basis = rot_basis.scaled(Vector3(scale_f, scale_f, scale_f))
+	vnode.position = Vector3(-shifted_center.x, -bounds.position.y * scale_f - target_draft * 0.88, -shifted_center.z)
+	holder.add_child(vnode)
+
+	attach_external_hull(holder)
+	_hull_visual_mode = "catalog_vessel_glb"
+	_hydrated_vessel_entry_id = found_id
+	return {
+		"ok": true,
+		"mode": _hull_visual_mode,
+		"entry_id": found_id,
+		"hydrated_from": src,
+		"length_m": target_len,
+		"scale": scale_f,
+	}
+
+
+func discover_catalog_vessel_id(preset_name: String) -> String:
+	var prioritized: Array = PRESET_VESSEL_CATALOG_IDS.get(preset_name, PRESET_VESSEL_CATALOG_IDS["Brigantine"]) as Array
+	for cid_raw: Variant in prioritized:
+		var cid: String = str(cid_raw)
+		if _catalog_glb_exists(cid):
+			return cid
+
+	# Fallback directory scan for any baked `*_vessel_*.glb` in `res://assets/catalog/`
+	var cat_abs: String = ProjectSettings.globalize_path("res://assets/catalog")
+	var da: DirAccess = DirAccess.open(cat_abs)
+	if da != null:
+		var candidates: Array[String] = []
+		da.list_dir_begin()
+		var fname: String = da.get_next()
+		while not fname.is_empty():
+			if not da.current_is_dir() and fname.ends_with(".glb"):
+				var low: String = fname.to_lower()
+				if low.contains("_vessel_") or low.contains("brigantine") or low.contains("galleon") or low.contains("caravel") or low.contains("ferry"):
+					if not low.contains("furn") and not low.contains("bld") and not low.contains("ship_lock"):
+						candidates.append(fname.get_basename())
+			fname = da.get_next()
+		da.list_dir_end()
+		candidates.sort()
+		if not candidates.is_empty():
+			return candidates[0]
+	return ""
 
 
 ## Optional hook to mount an externally hydrated dry `.glb`/voxel vessel hull shell.
@@ -243,6 +376,25 @@ func attach_external_hull(external_hull: Node3D) -> void:
 		_external_hull.free()
 	_external_hull = external_hull
 	_hull_root.add_child(_external_hull)
+	if _procedural_hull_node != null and is_instance_valid(_procedural_hull_node):
+		_procedural_hull_node.visible = false
+
+
+func count_box_meshes() -> int:
+	return _count_box_meshes_recursive(self)
+
+
+func get_visual_diagnostics() -> Dictionary:
+	return {
+		"preset": str(_spec.get("preset", "")),
+		"hull_visual_mode": _hull_visual_mode,
+		"catalog_vessel_id": _hydrated_vessel_entry_id,
+		"has_external_hull": _external_hull != null and is_instance_valid(_external_hull),
+		"length_m": float(_spec.get("length_m", 0.0)),
+		"sail_panel_count": _sail_panels.size(),
+		"shroud_rope_count": _shroud_rope_count,
+		"box_mesh_count": count_box_meshes(),
+	}
 
 
 func set_controls(
@@ -366,6 +518,9 @@ func get_vessel_metrics() -> Dictionary:
 		"sail_vertex_count": total_sail_verts,
 		"max_sail_billow_disp_m": max_billow_disp_m,
 		"shroud_rope_count": _shroud_rope_count,
+		"hull_visual_mode": _hull_visual_mode,
+		"catalog_vessel_id": _hydrated_vessel_entry_id,
+		"box_mesh_count": count_box_meshes(),
 		"wake_vec4": get_wake_shader_vec4(),
 		"step_count": _step_count,
 	}
@@ -413,7 +568,10 @@ func _clear_rig_nodes() -> void:
 			_hull_root.get_parent().remove_child(_hull_root)
 		_hull_root.free()
 	_hull_root = null
+	_procedural_hull_node = null
 	_external_hull = null
+	_hull_visual_mode = "uninitialized"
+	_hydrated_vessel_entry_id = ""
 
 
 func _init_preset(preset_name: String) -> void:
@@ -655,12 +813,13 @@ func _sync_node_transform() -> void:
 
 func _build_dry_vessel_hull_and_rig() -> void:
 	_hull_mat = StandardMaterial3D.new()
-	_hull_mat.albedo_color = Color(0.32, 0.20, 0.12, 1.0)
-	_hull_mat.roughness = 0.84
+	_hull_mat.vertex_color_use_as_albedo = true
+	_hull_mat.roughness = 0.80
+	_hull_mat.metallic = 0.06
 
 	_deck_mat = StandardMaterial3D.new()
-	_deck_mat.albedo_color = Color(0.46, 0.33, 0.20, 1.0)
-	_deck_mat.roughness = 0.88
+	_deck_mat.vertex_color_use_as_albedo = true
+	_deck_mat.roughness = 0.86
 
 	_sail_mat = StandardMaterial3D.new()
 	_sail_mat.albedo_color = Color(0.92, 0.88, 0.78, 1.0)
@@ -681,87 +840,46 @@ func _build_dry_vessel_hull_and_rig() -> void:
 	var freeb: float = float(_spec["freeboard_m"])
 	var mast_h: float = float(_spec["mast_height_m"])
 
-	# 1. Dry closed vessel hull shell (bottom keel slab + port/starboard flared bulwarks
-	#    + tapered bow/stern + dry deck, strictly ZERO baked static water inside!)
-	var hull_bottom := MeshInstance3D.new()
-	hull_bottom.name = "DryHullKeelBottom"
-	var bottom_box := BoxMesh.new()
-	bottom_box.size = Vector3(b * 0.76, draft * 0.55, l * 0.84)
-	hull_bottom.mesh = bottom_box
-	hull_bottom.material_override = _hull_mat
-	hull_bottom.position = Vector3(0.0, -draft * 0.72, 0.0)
-	_hull_root.add_child(hull_bottom)
+	# 1. Sculpted lapstrake curved-hull maritime ArrayMesh (strictly ZERO BoxMesh/PrismMesh/CylinderMesh,
+	#    strictly ZERO baked static water inside; hidden automatically if a catalog vessel .glb hydrates!)
+	_procedural_hull_node = Node3D.new()
+	_procedural_hull_node.name = "SculptedLapstrakeHull"
+	_hull_root.add_child(_procedural_hull_node)
 
-	var deck_mesh := MeshInstance3D.new()
-	deck_mesh.name = "MainDryDeck"
-	var deck_box := BoxMesh.new()
-	deck_box.size = Vector3(b * 0.92, 0.28, l * 0.86)
-	deck_mesh.mesh = deck_box
-	deck_mesh.material_override = _deck_mat
-	deck_mesh.position = Vector3(0.0, freeb * 0.64, 0.0)
-	_hull_root.add_child(deck_mesh)
+	var hull_mi := MeshInstance3D.new()
+	hull_mi.name = "LapstrakeCurvedHullMesh"
+	hull_mi.mesh = _build_lapstrake_curved_hull_mesh(l, b, draft, freeb)
+	hull_mi.material_override = _hull_mat
+	_procedural_hull_node.add_child(hull_mi)
 
-	var bulwark_h: float = (draft + freeb) * 0.85
-	for side_sgn: float in [-1.0, 1.0]:
-		var side_wall := MeshInstance3D.new()
-		side_wall.name = "HullSideStarboard" if side_sgn > 0.0 else "HullSidePort"
-		var wall_box := BoxMesh.new()
-		wall_box.size = Vector3(maxf(b * 0.09, 0.22), bulwark_h, l * 0.86)
-		side_wall.mesh = wall_box
-		side_wall.material_override = _hull_mat
-		side_wall.position = Vector3(side_sgn * b * 0.46, (freeb - draft) * 0.48, 0.0)
-		side_wall.rotation.z = -side_sgn * 0.08
-		_hull_root.add_child(side_wall)
-
-	# Tapered prow bowstem and bowsprit spar (-Z)
-	var prow := MeshInstance3D.new()
-	prow.name = "TaperedProw"
-	var prow_prism := PrismMesh.new()
-	prow_prism.size = Vector3(b * 0.88, l * 0.18, draft + freeb)
-	prow.mesh = prow_prism
-	prow.material_override = _hull_mat
-	prow.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
-	prow.position = Vector3(0.0, (freeb - draft) * 0.42, -l * 0.50)
-	_hull_root.add_child(prow)
+	var deck_mi := MeshInstance3D.new()
+	deck_mi.name = "PlankedDryDeckAndSuperstructure"
+	deck_mi.mesh = _build_deck_and_superstructure_mesh(l, b, draft, freeb)
+	deck_mi.material_override = _deck_mat
+	_procedural_hull_node.add_child(deck_mi)
 
 	var bowsprit := MeshInstance3D.new()
-	bowsprit.name = "Bowsprit"
-	var bs_cyl := CylinderMesh.new()
-	bs_cyl.top_radius = maxf(b * 0.018, 0.06)
-	bs_cyl.bottom_radius = maxf(b * 0.032, 0.10)
-	bs_cyl.height = l * 0.28
-	bowsprit.mesh = bs_cyl
+	bowsprit.name = "TaperedTimberBowsprit"
+	bowsprit.mesh = _build_tapered_spar_mesh(maxf(b * 0.036, 0.10), maxf(b * 0.016, 0.05), l * 0.30, 8, Color(0.36, 0.24, 0.14, 1.0))
 	bowsprit.material_override = _hull_mat
 	bowsprit.rotation = Vector3(deg_to_rad(-68.0), 0.0, 0.0)
-	bowsprit.position = Vector3(0.0, freeb * 0.92 + l * 0.04, -l * 0.56)
-	_hull_root.add_child(bowsprit)
+	bowsprit.position = Vector3(0.0, freeb * 0.94 + l * 0.04, -l * 0.56)
+	_procedural_hull_node.add_child(bowsprit)
 
-	# Stern transom & quarterdeck on larger vessels
-	var transom := MeshInstance3D.new()
-	transom.name = "SternTransom"
-	var tr_box := BoxMesh.new()
-	tr_box.size = Vector3(b * 0.86, draft + freeb * 1.15, maxf(l * 0.08, 0.45))
-	transom.mesh = tr_box
-	transom.material_override = _hull_mat
-	transom.position = Vector3(0.0, (freeb - draft) * 0.52, l * 0.45)
-	_hull_root.add_child(transom)
-
-	# Pivoting rudder blade at stern
+	# Pivoting sculpted hydrofoil rudder blade at stern (ArrayMesh, zero BoxMesh)
 	_rudder_pivot = Node3D.new()
 	_rudder_pivot.name = "RudderPivot"
 	_rudder_pivot.position = Vector3(0.0, -draft * 0.35, l * 0.49)
 	_hull_root.add_child(_rudder_pivot)
 	var rudder_blade := MeshInstance3D.new()
-	rudder_blade.name = "RudderBlade"
-	var rud_box := BoxMesh.new()
-	rud_box.size = Vector3(maxf(b * 0.04, 0.14), draft * 0.95, maxf(l * 0.06, 0.45))
-	rudder_blade.mesh = rud_box
+	rudder_blade.name = "SculptedRudderBlade"
+	rudder_blade.mesh = _build_sculpted_rudder_mesh(maxf(b * 0.045, 0.15), draft * 0.96, maxf(l * 0.065, 0.48))
 	rudder_blade.material_override = _hull_mat
-	rudder_blade.position = Vector3(0.0, 0.0, rud_box.size.z * 0.45)
 	_rudder_pivot.add_child(rudder_blade)
 
-	# 2. Masts, Yards, and Dynamic XPBD Cloth Sail Panels
+	# 2. Tapered Wooden Masts, Fighting Tops, Yards, and Dynamic XPBD Cloth Sail Panels
 	var masts: Array = _spec["masts"] as Array
+	var spar_col := Color(0.38, 0.25, 0.14, 1.0)
 	for m_info: Dictionary in masts:
 		var m_name: String = str(m_info["name"])
 		var m_z: float = float(m_info["z_ratio"]) * l
@@ -777,11 +895,7 @@ func _build_dry_vessel_hull_and_rig() -> void:
 
 		var spar := MeshInstance3D.new()
 		spar.name = m_name + "Spar"
-		var spar_cyl := CylinderMesh.new()
-		spar_cyl.bottom_radius = maxf(b * 0.036, 0.11)
-		spar_cyl.top_radius = maxf(b * 0.018, 0.06)
-		spar_cyl.height = m_h
-		spar.mesh = spar_cyl
+		spar.mesh = _build_tapered_spar_mesh(maxf(b * 0.038, 0.11), maxf(b * 0.017, 0.055), m_h, 8, spar_col)
 		spar.material_override = _hull_mat
 		spar.position = Vector3(0.0, m_h * 0.5, 0.0)
 		mast_node.add_child(spar)
@@ -795,11 +909,7 @@ func _build_dry_vessel_hull_and_rig() -> void:
 
 		var yard_spar := MeshInstance3D.new()
 		yard_spar.name = m_name + "YardSpar"
-		var y_cyl := CylinderMesh.new()
-		y_cyl.top_radius = maxf(b * 0.014, 0.045)
-		y_cyl.bottom_radius = maxf(b * 0.014, 0.045)
-		y_cyl.height = yard_w * 1.06
-		yard_spar.mesh = y_cyl
+		yard_spar.mesh = _build_double_tapered_yard_mesh(maxf(b * 0.020, 0.055), maxf(b * 0.010, 0.03), yard_w * 1.06, 8, spar_col.darkened(0.08))
 		yard_spar.material_override = _hull_mat
 		yard_spar.rotation = Vector3(0.0, 0.0, PI * 0.5)
 		yard_pivot.add_child(yard_spar)
@@ -814,6 +924,8 @@ func _build_dry_vessel_hull_and_rig() -> void:
 	_shroud_mesh_inst.mesh = _shroud_array_mesh
 	_shroud_mesh_inst.material_override = _rope_mat
 	_hull_root.add_child(_shroud_mesh_inst)
+
+	_hull_visual_mode = "sculpted_lapstrake_arraymesh"
 
 
 func _create_xpbd_sail_panel(
@@ -1156,3 +1268,332 @@ func _append_continuous_rope(
 func _push_wake_to_water_shader() -> void:
 	if _water_material_ref != null:
 		_water_material_ref.set_shader_parameter("vessel_wake", get_wake_shader_vec4())
+
+
+# ============================================================================
+# Sculpted Lapstrake Curved-Hull Maritime ArrayMesh & Catalog Helpers
+# ============================================================================
+
+func _hull_half_beam_at(u_bow_to_stern: float, beam_m: float) -> float:
+	# Smooth historic sailing hull beam distribution: crisp clipper prow -> full waist -> wineglass stern
+	var u: float = clampf(u_bow_to_stern, 0.0, 1.0)
+	if u <= 0.02:
+		return 0.04 * beam_m
+	if u < 0.45:
+		var t: float = (u - 0.02) / 0.43
+		return beam_m * 0.5 * pow(sin(t * PI * 0.5), 0.72)
+	var aft_t: float = (u - 0.45) / 0.55
+	return beam_m * 0.5 * (1.0 - 0.34 * aft_t * aft_t)
+
+
+func _hull_sheer_lift_at(u_bow_to_stern: float, freeb: float) -> float:
+	# Dramatic sweeping sheer rising toward forecastle bow and high quarterdeck stern
+	var u: float = clampf(u_bow_to_stern, 0.0, 1.0)
+	var waist_u: float = u - 0.46
+	var bow_rise: float = maxf(0.0, -waist_u / 0.46)
+	var stern_rise: float = maxf(0.0, waist_u / 0.54)
+	return freeb * (0.28 * bow_rise * bow_rise + 0.44 * stern_rise * stern_rise)
+
+
+func _hull_station_profile(u: float, l: float, b: float, draft: float, freeb: float) -> Array[Vector3]:
+	# Returns 7 cross-section points from keel (idx 0) up starboard lapstrake ribs to gunwale cap (idx 6)
+	var z: float = lerpf(-0.50 * l, 0.48 * l, u)
+	var hb: float = _hull_half_beam_at(u, b)
+	var sheer: float = _hull_sheer_lift_at(u, freeb)
+	var keel_y: float = -draft * (0.96 - 0.38 * pow(maxf(0.0, 0.16 - u) / 0.16, 1.5))
+	var top_y: float = freeb + sheer
+	var pts: Array[Vector3] = []
+	var ratios: Array[Vector2] = [
+		Vector2(0.05, 0.00), # Keel garboard
+		Vector2(0.42, 0.14), # Lower bilge strake
+		Vector2(0.78, 0.32), # Turn of bilge
+		Vector2(0.96, 0.54), # Waterline wale
+		Vector2(1.03, 0.72), # Main clinker flare
+		Vector2(0.98, 0.88), # Tumblehome waist strake
+		Vector2(0.94, 1.00), # Beveled gunwale cap rail
+	]
+	for r: Vector2 in ratios:
+		var x: float = maxf(hb * r.x, 0.04)
+		var y: float = lerpf(keel_y, top_y, r.y)
+		pts.append(Vector3(x, y, z))
+	return pts
+
+
+func _build_lapstrake_curved_hull_mesh(l: float, b: float, draft: float, freeb: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var station_count: int = 14
+	var stations: Array[Array] = []
+	for s: int in range(station_count):
+		var u: float = float(s) / float(station_count - 1)
+		stations.append(_hull_station_profile(u, l, b, draft, freeb))
+
+	var strake_colors: Array[Color] = [
+		Color(0.14, 0.10, 0.07, 1.0), # Tarred lower keel
+		Color(0.19, 0.13, 0.09, 1.0), # Pitch-caulked bilge
+		Color(0.28, 0.18, 0.11, 1.0), # Dark oak waterline
+		Color(0.36, 0.23, 0.13, 1.0), # Main hull planking
+		Color(0.62, 0.47, 0.21, 1.0), # Gilded ochre sheer wale stripe
+		Color(0.31, 0.20, 0.12, 1.0), # Upper bulwark strake
+	]
+	var gunwale_col := Color(0.24, 0.15, 0.09, 1.0)
+	var inner_bulwark_col := Color(0.42, 0.29, 0.18, 1.0)
+
+	# Port & Starboard curved lapstrake hull shell + stepped clinker plank ledges + inner bulwarks
+	for s: int in range(station_count - 1):
+		var st0: Array = stations[s]
+		var st1: Array = stations[s + 1]
+		for k: int in range(st0.size() - 1):
+			var p00: Vector3 = st0[k] as Vector3
+			var p01: Vector3 = st0[k + 1] as Vector3
+			var p10: Vector3 = st1[k] as Vector3
+			var p11: Vector3 = st1[k + 1] as Vector3
+			var col: Color = strake_colors[mini(k, strake_colors.size() - 1)]
+			# Subtle lapstrake step-out on upper plank edge for authentic clinker relief
+			var step_out: float = 0.045 if k >= 2 else 0.015
+			var s01 := p01 + Vector3(step_out, 0.0, 0.0)
+			var s11 := p11 + Vector3(step_out, 0.0, 0.0)
+			# Starboard outer strake
+			_emit_vessel_quad(st, p00, p10, s11, s01, col)
+			# Port outer strake (mirrored in X with outward winding)
+			var m00 := Vector3(-p00.x, p00.y, p00.z)
+			var m10 := Vector3(-p10.x, p10.y, p10.z)
+			var m01 := Vector3(-s01.x, s01.y, s01.z)
+			var m11 := Vector3(-s11.x, s11.y, s11.z)
+			_emit_vessel_quad(st, m10, m00, m01, m11, col)
+
+			# Inner upper bulwark wall above deck height (hollow dry open deck)
+			if k >= 4:
+				var wall_t: float = clampf(b * 0.045, 0.16, 0.42)
+				var i00 := Vector3(maxf(p00.x - wall_t, 0.02), p00.y, p00.z)
+				var i10 := Vector3(maxf(p10.x - wall_t, 0.02), p10.y, p10.z)
+				var i01 := Vector3(maxf(p01.x - wall_t, 0.02), p01.y, p01.z)
+				var i11 := Vector3(maxf(p11.x - wall_t, 0.02), p11.y, p11.z)
+				_emit_vessel_quad(st, i10, i00, i01, i11, inner_bulwark_col)
+				_emit_vessel_quad(st, Vector3(-i00.x, i00.y, i00.z), Vector3(-i10.x, i10.y, i10.z), Vector3(-i11.x, i11.y, i11.z), Vector3(-i01.x, i01.y, i01.z), inner_bulwark_col)
+
+		# Gunwale top cap rail connecting outer and inner bulwark edges
+		var top0: Vector3 = st0[st0.size() - 1] as Vector3
+		var top1: Vector3 = st1[st1.size() - 1] as Vector3
+		var rail_w: float = clampf(b * 0.055, 0.18, 0.48)
+		var g_in0 := Vector3(maxf(top0.x - rail_w, 0.02), top0.y + 0.04, top0.z)
+		var g_in1 := Vector3(maxf(top1.x - rail_w, 0.02), top1.y + 0.04, top1.z)
+		var g_out0 := Vector3(top0.x + 0.06, top0.y + 0.04, top0.z)
+		var g_out1 := Vector3(top1.x + 0.06, top1.y + 0.04, top1.z)
+		_emit_vessel_quad(st, g_in0, g_in1, g_out1, g_out0, gunwale_col)
+		_emit_vessel_quad(st, Vector3(-g_out0.x, g_out0.y, g_out0.z), Vector3(-g_out1.x, g_out1.y, g_out1.z), Vector3(-g_in1.x, g_in1.y, g_in1.z), Vector3(-g_in0.x, g_in0.y, g_in0.z), gunwale_col)
+
+		# Solid timber keel spine along hull bottom
+		var k0: Vector3 = st0[0] as Vector3
+		var k1: Vector3 = st1[0] as Vector3
+		var k_bot0 := Vector3(k0.x, k0.y - 0.18, k0.z)
+		var k_bot1 := Vector3(k1.x, k1.y - 0.18, k1.z)
+		_emit_vessel_quad(st, Vector3(-k_bot0.x, k_bot0.y, k_bot0.z), k_bot0, k_bot1, Vector3(-k_bot1.x, k_bot1.y, k_bot1.z), strake_colors[0])
+
+	# Closed sculpted stern transom wall + stern lantern gallery trim
+	var aft: Array = stations[station_count - 1]
+	var transom_col := Color(0.28, 0.18, 0.11, 1.0)
+	var window_gold := Color(0.86, 0.72, 0.34, 1.0)
+	for k: int in range(aft.size() - 1):
+		var a0: Vector3 = aft[k] as Vector3
+		var a1: Vector3 = aft[k + 1] as Vector3
+		var c: Color = window_gold if k == 4 else transom_col
+		_emit_vessel_quad(st, Vector3(-a0.x, a0.y, a0.z), a0, a1, Vector3(-a1.x, a1.y, a1.z), c)
+
+	# Closed sculpted prow cutwater stempost
+	var fore: Array = stations[0]
+	for k: int in range(fore.size() - 1):
+		var f0: Vector3 = fore[k] as Vector3
+		var f1: Vector3 = fore[k + 1] as Vector3
+		_emit_vessel_quad(st, f0, Vector3(-f0.x, f0.y, f0.z), Vector3(-f1.x, f1.y, f1.z), f1, gunwale_col)
+
+	st.generate_normals()
+	return st.commit()
+
+
+func _build_deck_and_superstructure_mesh(l: float, b: float, _draft: float, freeb: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var teak_a := Color(0.50, 0.37, 0.22, 1.0)
+	var teak_b := Color(0.45, 0.33, 0.19, 1.0)
+	var hatch_col := Color(0.32, 0.22, 0.13, 1.0)
+	var brass_col := Color(0.72, 0.56, 0.24, 1.0)
+
+	# Continuous curved dry teak main deck matching hull sheer and beam curve
+	var segs: int = 12
+	for i: int in range(segs):
+		var u0: float = float(i) / float(segs)
+		var u1: float = float(i + 1) / float(segs)
+		var z0: float = lerpf(-0.47 * l, 0.46 * l, u0)
+		var z1: float = lerpf(-0.47 * l, 0.46 * l, u1)
+		var w0: float = _hull_half_beam_at(u0, b) * 0.90
+		var w1: float = _hull_half_beam_at(u1, b) * 0.90
+		var y0: float = freeb * 0.64 + _hull_sheer_lift_at(u0, freeb) * 0.65
+		var y1: float = freeb * 0.64 + _hull_sheer_lift_at(u1, freeb) * 0.65
+		var col: Color = teak_a if i % 2 == 0 else teak_b
+		_emit_vessel_quad(st, Vector3(-w0, y0, z0), Vector3(-w1, y1, z1), Vector3(w1, y1, z1), Vector3(w0, y0, z0), col)
+
+	# Raised quarterdeck & cargo hatch coaming (chamfered prisms, zero BoxMesh!)
+	var q_y: float = freeb * 0.92
+	var q_w: float = b * 0.72
+	var q_len: float = l * 0.22
+	_append_chamfered_prism(st, Vector3(0.0, q_y, l * 0.33), Vector3(q_w, freeb * 0.32, q_len), 0.08, teak_b)
+	_append_chamfered_prism(st, Vector3(0.0, freeb * 0.72, -l * 0.08), Vector3(b * 0.36, 0.32, l * 0.14), 0.04, hatch_col)
+	# Brass helm binnacle & stern rail posts
+	_append_chamfered_prism(st, Vector3(0.0, q_y + freeb * 0.26, l * 0.28), Vector3(0.48, 0.72, 0.48), 0.05, brass_col)
+
+	st.generate_normals()
+	return st.commit()
+
+
+func _build_sculpted_rudder_mesh(thick: float, height: float, chord: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var oak_col := Color(0.28, 0.18, 0.10, 1.0)
+	var iron_col := Color(0.20, 0.22, 0.25, 1.0)
+	var hy: float = height * 0.5
+	var ht_lead: float = thick * 0.5
+	var ht_trail: float = thick * 0.22
+	# Tapered hydrofoil blade profile extending aft in +Z
+	var p00 := Vector3(-ht_lead, -hy, 0.0)
+	var p10 := Vector3(ht_lead, -hy, 0.0)
+	var p01 := Vector3(-ht_lead, hy, 0.0)
+	var p11 := Vector3(ht_lead, hy, 0.0)
+	var t00 := Vector3(-ht_trail, -hy * 1.05, chord)
+	var t10 := Vector3(ht_trail, -hy * 1.05, chord)
+	var t01 := Vector3(-ht_trail, hy * 0.75, chord * 0.72)
+	var t11 := Vector3(ht_trail, hy * 0.75, chord * 0.72)
+
+	_emit_vessel_quad(st, p10, t10, t11, p11, oak_col)
+	_emit_vessel_quad(st, t00, p00, p01, t01, oak_col)
+	_emit_vessel_quad(st, p00, p10, p11, p01, iron_col)
+	_emit_vessel_quad(st, t10, t00, t01, t11, oak_col.darkened(0.16))
+	_emit_vessel_quad(st, p01, p11, t11, t01, oak_col.lightened(0.05))
+	_emit_vessel_quad(st, t00, t10, p10, p00, oak_col.darkened(0.20))
+
+	st.generate_normals()
+	return st.commit()
+
+
+func _build_tapered_spar_mesh(bot_r: float, top_r: float, height: float, sides: int, col: Color) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hy: float = height * 0.5
+	for i: int in range(sides):
+		var a0: float = float(i) * (TAU / float(sides))
+		var a1: float = float((i + 1) % sides) * (TAU / float(sides))
+		var b0 := Vector3(cos(a0) * bot_r, -hy, sin(a0) * bot_r)
+		var b1 := Vector3(cos(a1) * bot_r, -hy, sin(a1) * bot_r)
+		var t0 := Vector3(cos(a0) * top_r, hy, sin(a0) * top_r)
+		var t1 := Vector3(cos(a1) * top_r, hy, sin(a1) * top_r)
+		_emit_vessel_quad(st, b0, t0, t1, b1, col)
+		_emit_vessel_tri(st, Vector3(0.0, hy, 0.0), t0, t1, col.lightened(0.08))
+		_emit_vessel_tri(st, Vector3(0.0, -hy, 0.0), b1, b0, col.darkened(0.14))
+	st.generate_normals()
+	return st.commit()
+
+
+func _build_double_tapered_yard_mesh(mid_r: float, tip_r: float, length: float, sides: int, col: Color) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hy: float = length * 0.5
+	for i: int in range(sides):
+		var a0: float = float(i) * (TAU / float(sides))
+		var a1: float = float((i + 1) % sides) * (TAU / float(sides))
+		var b0 := Vector3(cos(a0) * tip_r, -hy, sin(a0) * tip_r)
+		var b1 := Vector3(cos(a1) * tip_r, -hy, sin(a1) * tip_r)
+		var m0 := Vector3(cos(a0) * mid_r, 0.0, sin(a0) * mid_r)
+		var m1 := Vector3(cos(a1) * mid_r, 0.0, sin(a1) * mid_r)
+		var t0 := Vector3(cos(a0) * tip_r, hy, sin(a0) * tip_r)
+		var t1 := Vector3(cos(a1) * tip_r, hy, sin(a1) * tip_r)
+		_emit_vessel_quad(st, b0, m0, m1, b1, col)
+		_emit_vessel_quad(st, m0, t0, t1, m1, col)
+	st.generate_normals()
+	return st.commit()
+
+
+func _append_chamfered_prism(st: SurfaceTool, center: Vector3, size: Vector3, bevel: float, col: Color) -> void:
+	var h: Vector3 = size * 0.5
+	var bv: float = minf(bevel, minf(h.x, minf(h.y, h.z)) * 0.35)
+	var p000 := center + Vector3(-h.x, -h.y, -h.z)
+	var p001 := center + Vector3(-h.x, -h.y, h.z)
+	var p010 := center + Vector3(-h.x + bv, h.y, -h.z + bv)
+	var p011 := center + Vector3(-h.x + bv, h.y, h.z - bv)
+	var p100 := center + Vector3(h.x, -h.y, -h.z)
+	var p101 := center + Vector3(h.x, -h.y, h.z)
+	var p110 := center + Vector3(h.x - bv, h.y, -h.z + bv)
+	var p111 := center + Vector3(h.x - bv, h.y, h.z - bv)
+	var side_c: Color = col.darkened(0.14)
+	_emit_vessel_quad(st, p011, p111, p110, p010, col)
+	_emit_vessel_quad(st, p000, p100, p101, p001, side_c.darkened(0.10))
+	_emit_vessel_quad(st, p001, p101, p111, p011, side_c)
+	_emit_vessel_quad(st, p100, p000, p010, p110, side_c)
+	_emit_vessel_quad(st, p101, p100, p110, p111, side_c.darkened(0.05))
+	_emit_vessel_quad(st, p000, p001, p011, p010, side_c.darkened(0.05))
+
+
+func _emit_vessel_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+	_emit_vessel_tri(st, a, c, b, col)
+	_emit_vessel_tri(st, a, d, c, col)
+
+
+func _emit_vessel_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
+	st.set_smooth_group(-1)
+	st.set_color(col)
+	st.add_vertex(a)
+	st.set_color(col)
+	st.add_vertex(b)
+	st.set_color(col)
+	st.add_vertex(c)
+
+
+func _catalog_glb_exists(entry_id: String) -> bool:
+	var res_p: String = "res://assets/catalog/%s.glb" % entry_id
+	return FileAccess.file_exists(res_p) or FileAccess.file_exists(ProjectSettings.globalize_path(res_p))
+
+
+func _strip_baked_water_nodes(node: Node) -> void:
+	var to_remove: Array[Node] = []
+	for child: Node in node.get_children():
+		var low: String = child.name.to_lower()
+		if low.contains("water") or low.contains("sea_plane") or low.contains("ocean") or low.contains("wake_mesh"):
+			to_remove.append(child)
+		else:
+			_strip_baked_water_nodes(child)
+	for bad: Node in to_remove:
+		node.remove_child(bad)
+		bad.free()
+
+
+func _compute_node_aabb(node: Node) -> AABB:
+	var state: Dictionary = {"has": false, "aabb": AABB()}
+	_acc_node_aabb(node, Transform3D.IDENTITY, state)
+	return state["aabb"] as AABB if bool(state["has"]) else AABB(Vector3(-3.0, 0.0, -10.0), Vector3(6.0, 5.0, 20.0))
+
+
+func _acc_node_aabb(node: Node, xf: Transform3D, state: Dictionary) -> void:
+	var cur: Transform3D = xf
+	if node is Node3D:
+		if not (node as Node3D).visible:
+			return
+		cur = xf * (node as Node3D).transform
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		var ab: AABB = cur * (node as MeshInstance3D).mesh.get_aabb()
+		if not bool(state["has"]):
+			state["aabb"] = ab
+			state["has"] = true
+		else:
+			state["aabb"] = (state["aabb"] as AABB).merge(ab)
+	for child: Node in node.get_children():
+		_acc_node_aabb(child, cur, state)
+
+
+func _count_box_meshes_recursive(node: Node) -> int:
+	var count: int = 0
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh is BoxMesh:
+		count += 1
+	for child: Node in node.get_children():
+		count += _count_box_meshes_recursive(child)
+	return count
