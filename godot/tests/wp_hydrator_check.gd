@@ -82,6 +82,72 @@ func _find_first_static_body(node: Node) -> StaticBody3D:
 	return null
 
 
+func _count_lod_multi_vis(root_node: Node) -> int:
+	var multi_count: int = 0
+	if root_node == null:
+		return 0
+	if root_node is Node3D and root_node.has_meta("lod_nodes"):
+		var lod_map_raw: Variant = root_node.get_meta("lod_nodes")
+		if lod_map_raw is Dictionary:
+			var lod_map: Dictionary = lod_map_raw as Dictionary
+			var vis_tiers: int = 0
+			for tier_key: int in [0, 1, 2]:
+				var group_raw: Variant = lod_map.get(tier_key, [])
+				if group_raw is Array:
+					var tier_vis: bool = false
+					for n_raw: Variant in (group_raw as Array):
+						if n_raw is Node3D and is_instance_valid(n_raw) and (n_raw as Node3D).visible:
+							tier_vis = true
+							break
+					if tier_vis:
+						vis_tiers += 1
+			if vis_tiers > 1:
+				multi_count += 1
+	for child: Node in root_node.get_children():
+		multi_count += _count_lod_multi_vis(child)
+	return multi_count
+
+
+func _world_xz_rect_for_node(node: Node3D, fallback_size: Vector3) -> Dictionary:
+	var b: AABB = AABB(Vector3(-fallback_size.x * 0.5, 0.0, -fallback_size.z * 0.5), fallback_size)
+	var xform: Transform3D = node.transform
+	var min_x: float = INF
+	var max_x: float = -INF
+	var min_z: float = INF
+	var max_z: float = -INF
+	for ix: int in range(2):
+		for iy: int in range(2):
+			for iz: int in range(2):
+				var c: Vector3 = Vector3(
+					b.position.x + (b.size.x if ix == 1 else 0.0),
+					b.position.y + (b.size.y if iy == 1 else 0.0),
+					b.position.z + (b.size.z if iz == 1 else 0.0)
+				)
+				var w: Vector3 = xform * c
+				min_x = minf(min_x, w.x)
+				max_x = maxf(max_x, w.x)
+				min_z = minf(min_z, w.z)
+				max_z = maxf(max_z, w.z)
+	return {"x0": min_x, "x1": max_x, "z0": min_z, "z1": max_z, "y": xform.origin.y}
+
+
+func _dist_point_to_xz_rect(pt: Vector3, rect: Dictionary) -> float:
+	var dx: float = maxf(float(rect["x0"]) - pt.x, maxf(0.0, pt.x - float(rect["x1"])))
+	var dz: float = maxf(float(rect["z0"]) - pt.z, maxf(0.0, pt.z - float(rect["z1"])))
+	return sqrt(dx * dx + dz * dz)
+
+
+func _rect_overlaps_point(pt: Vector3, rect: Dictionary, pad: float = 0.0) -> bool:
+	if absf(pt.y - float(rect["y"])) > 18.0:
+		return false
+	return (
+		pt.x >= float(rect["x0"]) - pad
+		and pt.x <= float(rect["x1"]) + pad
+		and pt.z >= float(rect["z0"]) - pad
+		and pt.z <= float(rect["z1"]) + pad
+	)
+
+
 func _run_suite() -> void:
 	var baseline_orphans: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 
@@ -144,6 +210,17 @@ func _run_suite() -> void:
 	_check(bool(wolf_res.get("ok", false)) and (wolf_src in ["catalog", "m1_samples"]), "wolf hydrated from real GLB (got %s)" % wolf_src)
 	_check(wolf_res.get("animator", null) is CreatureAnimator, "wolf attached CreatureAnimator")
 	_check((wolf_res.get("eye_materials", []) as Array).size() >= 1, "wolf bound Option B eye ShaderMaterial")
+	var wolf_lods: Dictionary = wolf_res.get("lod_nodes", {}) as Dictionary
+	_check(wolf_lods.has(0) and wolf_lods.has(1) and wolf_lods.has(2), "hydrate_asset returns lod_nodes {0,1,2} dict")
+
+	var hero_res: Dictionary = hydrator.hydrate_asset(
+		"hero_body_standard_100",
+		test_stage,
+		Transform3D(Basis.IDENTITY, Vector3(18.0, 0.0, 0.0)),
+		{"as_creature": true, "family_id": "human"}
+	)
+	_check(bool(hero_res.get("ok", false)), "hero avatar hydrated cleanly")
+	_check(_count_lod_multi_vis(test_stage) == 0, "unit stage hydrated assets have lod_multi_vis == 0 (got %d)" % _count_lod_multi_vis(test_stage))
 
 	var goblin_res: Dictionary = hydrator.hydrate_asset(
 		"cfam_goblin_camp_scavenger",
@@ -221,6 +298,36 @@ func _run_suite() -> void:
 	_check(is_equal_approx((lms["L19"]["pos"] as Vector3).y, 148.0), "L19 High Reservoir at y=148m")
 	_check(is_equal_approx((lms["L20"]["pos"] as Vector3).y, 152.0), "L20 Eastern Keep at y=152m")
 
+	# Verify coplanar Z-fighting +0.025m vertical lift on hydrated terrace structures
+	var l17_node: Node3D = lms["L17"]["node"] as Node3D
+	var l20_node: Node3D = lms["L20"]["node"] as Node3D
+	_check(l17_node != null and absf(l17_node.position.y - 136.025) <= 0.005, "L17 lifted +0.025m above terrace top (got %.4f)" % (l17_node.position.y if l17_node != null else -1.0))
+	_check(l20_node != null and absf(l20_node.position.y - 152.025) <= 0.005, "L20 lifted +0.025m above terrace top (got %.4f)" % (l20_node.position.y if l20_node != null else -1.0))
+
+	# Verify sealed hydro canal south abutment + outward terrace normals + low draw calls
+	var terrain_root: Node = world_stream.get_node_or_null("TerracedTerrain")
+	var terrain_body: Node = terrain_root.get_node_or_null("CapitalTerraceBody") if terrain_root != null else null
+	_check(terrain_body != null and terrain_body.get_node_or_null("CanalSouthAbutmentSill") != null, "hydro canal south mouth sealed with CanalSouthAbutmentSill")
+	var terrace_mi: MeshInstance3D = terrain_root.get_node_or_null("CapitalTerraceMesh") as MeshInstance3D if terrain_root != null else null
+	_check(terrace_mi != null and terrace_mi.mesh != null, "CapitalTerraceMesh built cleanly")
+	if terrace_mi != null and terrace_mi.mesh != null:
+		var t_arrs: Array = terrace_mi.mesh.surface_get_arrays(0)
+		var t_norms: PackedVector3Array = t_arrs[Mesh.ARRAY_NORMAL] as PackedVector3Array
+		_check(t_norms.size() >= 6 and t_norms[0].y > 0.9, "CapitalTerraceMesh top face has outward +Y normal (got %s)" % str(t_norms[0] if t_norms.size() > 0 else Vector3.ZERO))
+	var terrain_mesh_count: int = 0
+	if terrain_root != null:
+		for tc: Node in terrain_root.get_children():
+			if tc is MeshInstance3D:
+				terrain_mesh_count += 1
+	_check(terrain_mesh_count <= 2, "enriched terrace paving stays batched <= 2 draw-call meshes (got %d)" % terrain_mesh_count)
+
+	# Verify Track B4 capital terrain mask rects export
+	var mask_rects: Array[Dictionary] = world_stream.get_capital_mask_rects()
+	_check(mask_rects.size() >= 25, "get_capital_mask_rects exports all capital terraces (got %d)" % mask_rects.size())
+	if not mask_rects.is_empty():
+		var m0: Dictionary = mask_rects[0]
+		_check(m0.has("x_min") and m0.has("x_max") and m0.has("z_min") and m0.has("z_max") and m0.has("top_y") and m0.has("blend_margin_m"), "capital mask rect has full XZ + top_y + blend_margin_m schema")
+
 	var stats: Dictionary = layout.get("stats", {}) as Dictionary
 	_check(int(stats.get("unique_kit_types", 0)) == 20, "all 20 MC-01..MC-20 kits placed (got %d)" % int(stats.get("unique_kit_types", 0)))
 	_check(int(stats.get("v1_building_count", 0)) >= 16, "V1 district buildings populated (got %d)" % int(stats.get("v1_building_count", 0)))
@@ -242,11 +349,35 @@ func _run_suite() -> void:
 	_check((layout.get("waterwheel_anchors", []) as Array).size() >= 5, "hydro waterwheel anchors registered")
 	_check((layout.get("interactables", []) as Array).size() >= 12, "atomic & prop interactables registered")
 
-	# Verify streaming across camera positions & quality tiers + decorative vs physical kinetic_parts rule
+	# Verify streaming across camera positions & quality tiers + monumental horizon distances (>= 1500m High/Ultra, >= 1100m Medium)
 	world_stream.update_streaming(spawns["harbor_quay"] as Vector3, "Low", 0.016)
 	world_stream.update_streaming(spawns["citadel_crown"] as Vector3, "Ultra", 0.016)
+	_check(world_stream.get_hlod().monumental_lod2_max_distance >= 1500.0, "Ultra monumental HLOD horizon >= 1500m (got %.1f)" % world_stream.get_hlod().monumental_lod2_max_distance)
+
+	# Check Medium tier from hydro_mill (>= 1100m)
+	world_stream.update_streaming(spawns["hydro_mill"] as Vector3, "Medium", 0.016)
+	_check(world_stream.get_hlod().monumental_lod2_max_distance >= 1100.0, "Medium monumental HLOD horizon >= 1100m (got %.1f)" % world_stream.get_hlod().monumental_lod2_max_distance)
+	for mid_lid: String in ["L17", "L18", "L19", "L20"]:
+		var mln: Node3D = lms[mid_lid]["node"] as Node3D
+		_check(mln != null and mln.visible, "Medium tier keeps %s visible from hydro_mill" % mid_lid)
+
+	# Check High tier from harbor_quay (>= 1500m, iconic 184m Citadel silhouette visible from 0m harbor!)
+	world_stream.update_streaming(spawns["harbor_quay"] as Vector3, "High", 0.016)
+	_check(world_stream.get_hlod().monumental_lod2_max_distance >= 1500.0, "High monumental HLOD horizon >= 1500m (got %.1f)" % world_stream.get_hlod().monumental_lod2_max_distance)
+	for hq_lid: String in ["L17", "L18", "L19", "L20"]:
+		var hq_ln: Node3D = lms[hq_lid]["node"] as Node3D
+		_check(hq_ln != null and hq_ln.visible, "High tier keeps %s visible from harbor_quay" % hq_lid)
+
 	for _s: int in range(10):
 		world_stream.update_streaming(spawns["hydro_mill"] as Vector3, "High", 0.05)
+	for hm_lid: String in ["L17", "L18", "L19", "L20"]:
+		var hm_ln: Node3D = lms[hm_lid]["node"] as Node3D
+		_check(hm_ln != null and hm_ln.visible, "High tier keeps %s visible from hydro_mill" % hm_lid)
+	var kit_root_node: Node = world_stream.get_node_or_null("MegacityKitModules")
+	if kit_root_node != null:
+		for k_name: String in ["kit_mc15_acropolis_plaza_wing", "kit_mc16_civic_hall_annex", "kit_mc17_belfry_spire_east", "kit_mc18_keep_bastion_south", "kit_mc19_reservoir_sluice_ctrl"]:
+			var kn: Node3D = kit_root_node.get_node_or_null(k_name) as Node3D
+			_check(kn != null and kn.visible, "High tier keeps Citadel %s visible from hydro_mill" % k_name)
 	var hlod_stats: Dictionary = world_stream.get_hlod().get_lod_stats()
 	_check(int(hlod_stats.get("total", 0)) >= 60, "MegacityHlod tracks landmarks + kits + V1 buildings (got %d)" % int(hlod_stats.get("total", 0)))
 	var decorative_moved: bool = false
@@ -279,11 +410,101 @@ func _run_suite() -> void:
 	_check(int(pop_res.get("hostile_count", 0)) >= 7, "spawned >= 7 hostile wild/frontier monsters")
 	_check(int(pop_res.get("passive_count", 0)) >= 7, "spawned >= 7 town bird & meadow wildlife creatures")
 
-	# Strictly verify ZERO CapsuleMesh or BoxMesh humans
+	# Strictly verify ZERO CapsuleMesh or BoxMesh humans + ALL 7 NPCs outfitted with WearableFitter
 	var npcs: Array[Dictionary] = ecology.get_npcs()
 	for npc: Dictionary in npcs:
 		var nnode: Node = npc.get("node", null) as Node
 		_check(nnode != null and not _has_primitive_human_mesh(nnode), "NPC %s uses ZERO CapsuleMesh/BoxMesh" % str(npc.get("id", "")))
+		var nfitter: WearableFitter = npc.get("wearable_fitter", null) as WearableFitter
+		_check(nfitter != null and nfitter.get_fitted_count() >= 1 and bool(npc.get("outfitted", false)), "NPC %s outfitted via WearableFitter" % str(npc.get("id", "")))
+
+	# Verify ZERO simultaneous multi-LOD visibility (lod_multi_vis == 0) across ENTIRE hydrated world + NPCs + creatures
+	var world_lod_multi: int = _count_lod_multi_vis(world_stream)
+	var eco_lod_multi: int = _count_lod_multi_vis(ecology)
+	_check(world_lod_multi == 0, "SeedWorldStream has lod_multi_vis == 0 (got %d)" % world_lod_multi)
+	_check(eco_lod_multi == 0, "SeedNpcEcologyRuntime (7 NPCs + wearables + 14 creatures) has lod_multi_vis == 0 (got %d)" % eco_lod_multi)
+
+	# Automated AABB Overlap Audit: ZERO NPCs, ZERO district spawns, ZERO player_spawn, ZERO hydro_mill_anchor overlap ANY landmark/building AABB
+	var struct_rects: Array[Dictionary] = []
+	var l08_rect: Dictionary = {}
+	var l07_rect: Dictionary = {}
+	for lid_raw: Variant in lms.keys():
+		var lid_s: String = str(lid_raw)
+		var lm_rec: Dictionary = lms[lid_raw] as Dictionary
+		var lnode: Node3D = lm_rec.get("node", null) as Node3D
+		if lnode != null:
+			var r: Dictionary = _world_xz_rect_for_node(lnode, lm_rec.get("envelope_m", Vector3(24.0, 16.0, 24.0)) as Vector3)
+			r["id"] = lid_s
+			struct_rects.append(r)
+			if lid_s == "L08":
+				l08_rect = r
+			elif lid_s == "L07":
+				l07_rect = r
+	var site_plan_audit: Dictionary = world_stream.load_site_plan()
+	var bld_root: Node = world_stream.get_node_or_null("DistrictBuildingsV1")
+	if bld_root != null:
+		for b_raw: Variant in (site_plan_audit.get("v1_buildings", []) as Array):
+			if b_raw is Dictionary:
+				var bd: Dictionary = b_raw as Dictionary
+				var bn: Node3D = bld_root.get_node_or_null(str(bd.get("id", ""))) as Node3D
+				if bn != null:
+					var sz_arr: Array = bd.get("size_m", [12.0, 9.0, 10.0]) as Array
+					var br: Dictionary = _world_xz_rect_for_node(bn, Vector3(float(sz_arr[0]), float(sz_arr[1]), float(sz_arr[2])))
+					br["id"] = str(bd.get("id", ""))
+					struct_rects.append(br)
+	var kit_root_audit: Node = world_stream.get_node_or_null("MegacityKitModules")
+	if kit_root_audit != null:
+		for k_raw: Variant in (site_plan_audit.get("kit_placements", []) as Array):
+			if k_raw is Dictionary:
+				var kd: Dictionary = k_raw as Dictionary
+				var kn: Node3D = kit_root_audit.get_node_or_null(str(kd.get("id", ""))) as Node3D
+				if kn != null:
+					var sz_arr: Array = kd.get("size_m", [16.0, 12.0, 12.0]) as Array
+					var kr: Dictionary = _world_xz_rect_for_node(kn, Vector3(float(sz_arr[0]), float(sz_arr[1]), float(sz_arr[2])))
+					kr["id"] = str(kd.get("id", ""))
+					struct_rects.append(kr)
+
+	var overlap_count: int = 0
+	var hydro_anchor_pos: Vector3 = layout.get("hydro_mill_anchor", Vector3.ZERO) as Vector3
+	var waterfall_pos: Vector3 = layout.get("waterfall_source_pos", Vector3.ZERO) as Vector3
+	var p_spawn_pos: Vector3 = layout.get("player_spawn", Vector3.ZERO) as Vector3
+	var audit_points: Array[Dictionary] = [
+		{"name": "player_spawn", "pos": p_spawn_pos},
+		{"name": "hydro_mill_anchor", "pos": hydro_anchor_pos},
+		{"name": "waterfall_source_pos", "pos": waterfall_pos},
+	]
+	for sk_raw: Variant in spawns.keys():
+		audit_points.append({"name": "spawn:%s" % str(sk_raw), "pos": spawns[sk_raw] as Vector3})
+	for npc: Dictionary in npcs:
+		audit_points.append({"name": "npc:%s" % str(npc.get("id", "")), "pos": (npc["node"] as Node3D).position})
+
+	for ap: Dictionary in audit_points:
+		var pt: Vector3 = ap["pos"] as Vector3
+		for sr: Dictionary in struct_rects:
+			if _rect_overlaps_point(pt, sr, 0.5):
+				overlap_count += 1
+				_check(false, "AABB overlap detected: %s at %s overlaps %s" % [str(ap["name"]), str(pt), str(sr["id"])])
+	_check(overlap_count == 0, "AABB overlap audit passed with 0 NPC/spawn/anchor overlaps (got %d)" % overlap_count)
+
+	if not l08_rect.is_empty():
+		var hydro_clear_l08: float = _dist_point_to_xz_rect(hydro_anchor_pos, l08_rect)
+		_check(hydro_clear_l08 >= 6.0, "hydro_mill_anchor >= 6m clear of L08 walls (got %.2fm)" % hydro_clear_l08)
+	if not l07_rect.is_empty():
+		for npc: Dictionary in npcs:
+			if str(npc.get("id", "")) == "npc_guard_market_02":
+				var g_clear: float = _dist_point_to_xz_rect((npc["node"] as Node3D).position, l07_rect)
+				_check(g_clear >= 5.0, "npc_guard_market_02 >= 5m clear of L07 tavern (got %.2fm)" % g_clear)
+
+	# Verify rank/role metadata tags & emergent ecology habits (patrol/forage/rest/alert/flee/pack_call)
+	var eco_summary: Dictionary = ecology.get_ecology_summary()
+	_check(int(eco_summary.get("outfitted_npc_count", 0)) == npcs.size(), "all %d NPCs outfitted (got %d)" % [npcs.size(), int(eco_summary.get("outfitted_npc_count", 0))])
+	var rank_counts: Dictionary = eco_summary.get("rank_counts", {}) as Dictionary
+	var role_counts: Dictionary = eco_summary.get("role_counts", {}) as Dictionary
+	_check(int(rank_counts.get("普通", 0)) >= 1 and int(rank_counts.get("精英", 0)) >= 1 and int(rank_counts.get("首领", 0)) >= 1, "ecology covers 普通/精英/首领 ranks (%s)" % str(rank_counts))
+	_check(int(role_counts.get("战士", 0)) >= 1 and int(role_counts.get("哨兵", 0)) >= 1 and int(role_counts.get("掠夺者", 0)) >= 1, "ecology covers 战士/哨兵/掠夺者 roles (%s)" % str(role_counts))
+	for c: Dictionary in ecology.get_creatures():
+		var cnode: Node = c.get("node", null) as Node
+		_check(cnode != null and cnode.has_meta("rank_zh") and cnode.has_meta("combat_role_zh") and cnode.has_meta("ecology_habit"), "creature %s carries rank/role/habit metadata" % str(c.get("id", "")))
 
 	# Step 30 nocturnal frames + verify Option B eye night_glow & blinking
 	var wolf_rec: Dictionary = {}
@@ -301,8 +522,11 @@ func _run_suite() -> void:
 	var wolf_pos: Vector3 = (wolf_rec["node"] as Node3D).position
 	var saw_night_glow: bool = false
 	var saw_blink: bool = false
+	var saw_pack_call: bool = false
 	for _frame: int in range(30):
 		ecology.step_visuals(1.0 / 30.0, {"ambient_light": 0.08, "hour": 23.0}, wolf_pos + Vector3(0.0, 0.0, 8.0))
+		if str(wolf_rec.get("ecology_habit", "")) == "pack_call":
+			saw_pack_call = true
 		for m_raw: Variant in (wolf_rec.get("eye_materials", []) as Array):
 			if m_raw is ShaderMaterial:
 				var glow_v: float = float((m_raw as ShaderMaterial).get_shader_parameter("eye_night_glow"))
@@ -324,6 +548,18 @@ func _run_suite() -> void:
 		extra_steps += 1
 	_check(saw_night_glow, "Option B nocturnal eye_night_glow active on wolf ShaderMaterial")
 	_check(saw_blink, "Option B eye_blink_closed cycle triggered across creatures")
+	_check(saw_pack_call, "alpha wolf triggered emergent pack_call ecology habit")
+
+	# Verify skittish meadow deer triggers flee habit when approached
+	var deer_rec: Dictionary = {}
+	for c: Dictionary in ecology.get_creatures():
+		if str(c.get("id", "")) == "eco_deer_meadow_01":
+			deer_rec = c
+			break
+	if not deer_rec.is_empty():
+		var deer_pos: Vector3 = (deer_rec["node"] as Node3D).position
+		ecology.step_visuals(0.05, {"ambient_light": 0.80}, deer_pos + Vector3(0.0, 0.0, 3.0))
+		_check(str(deer_rec.get("ecology_habit", "")) == "flee", "skittish meadow deer enters flee ecology habit on close approach")
 
 	# Test interact_nearest beside Blacksmith Bren
 	var smith_pos: Vector3 = (npcs[0]["node"] as Node3D).position

@@ -149,10 +149,53 @@ func _verify_jolt_ground_raycasts() -> void:
 			var hit_y: float = (hit["position"] as Vector3).y
 			_check(absf(hit_y - sp.y) <= 0.25, "Jolt ground elevation matches %s (hit=%.2f vs spawn=%.2f)" % [skey, hit_y, sp.y])
 
+	# Verify hydro canal south mouth abutment sill blocks the z=-496 seam solidly
+	var canal_q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+		Vector3(-327.0, 36.0, -496.0),
+		Vector3(-327.0, 30.0, -496.0)
+	)
+	var canal_hit: Dictionary = space.intersect_ray(canal_q)
+	_check(not canal_hit.is_empty() and (canal_hit["position"] as Vector3).y >= 33.8, "Jolt raycast hits sealed CanalSouthAbutmentSill at z=-496")
+
+
+func _count_lod_multi_vis(node: Node) -> int:
+	var count: int = 0
+	if node == null:
+		return 0
+	if node is Node3D and node.has_meta("lod_nodes"):
+		var lod_map_raw: Variant = node.get_meta("lod_nodes")
+		if lod_map_raw is Dictionary:
+			var lod_map: Dictionary = lod_map_raw as Dictionary
+			var vis_tiers: int = 0
+			for tk: int in [0, 1, 2]:
+				var g_raw: Variant = lod_map.get(tk, [])
+				if g_raw is Array:
+					for n_raw: Variant in (g_raw as Array):
+						if n_raw is Node3D and is_instance_valid(n_raw) and (n_raw as Node3D).visible:
+							vis_tiers += 1
+							break
+			if vis_tiers > 1:
+				count += 1
+	for ch: Node in node.get_children():
+		count += _count_lod_multi_vis(ch)
+	return count
+
 
 func _verify_live_gameplay() -> void:
 	var hlod_stats: Dictionary = _world_stream.get_hlod().get_lod_stats()
 	_check(int(hlod_stats.get("total", 0)) >= 60, "live MegacityHlod registered >= 60 structures")
+	_check(_count_lod_multi_vis(_world_stream) == 0 and _count_lod_multi_vis(_ecology) == 0, "live scene has lod_multi_vis == 0")
+
+	# Verify monumental L17..L20 Citadel skyline visible from hydro_mill at High tier
+	var spawns: Dictionary = _layout.get("district_spawns", {}) as Dictionary
+	_world_stream.update_streaming(spawns["hydro_mill"] as Vector3, "High", 0.016)
+	var lms: Dictionary = _layout.get("landmarks", {}) as Dictionary
+	for lid: String in ["L17", "L18", "L19", "L20"]:
+		var ln: Node3D = lms[lid]["node"] as Node3D
+		_check(ln != null and ln.visible, "live High tier keeps %s visible from hydro_mill" % lid)
+
+	var eco_sum: Dictionary = _ecology.get_ecology_summary()
+	_check(int(eco_sum.get("outfitted_npc_count", 0)) >= 7, "live all 7 NPCs outfitted via WearableFitter")
 
 	# Nocturnal Option B eye glow check on live Metal shaders
 	var wolf: Dictionary = {}

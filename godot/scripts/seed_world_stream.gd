@@ -14,6 +14,7 @@ extends Node3D
 ## - Ring-based MegacityHlod streaming scaled by quality_tier + decorative kinetic_parts motion.
 
 const DEFAULT_SITE_PLAN_PATH: String = "res://data/capital_site_plan.json"
+const COPLANAR_TERRACE_LIFT_M: float = 0.025
 
 const QUALITY_LOD_DISTANCES: Dictionary = {
 	"Low": [40.0, 110.0, 280.0],
@@ -21,6 +22,21 @@ const QUALITY_LOD_DISTANCES: Dictionary = {
 	"High": [72.0, 220.0, 650.0],
 	"Ultra": [110.0, 320.0, 1100.0],
 }
+
+const QUALITY_MONUMENTAL_HORIZON_M: Dictionary = {
+	"Low": 950.0,
+	"Medium": 1300.0,
+	"High": 1650.0,
+	"Ultra": 2200.0,
+}
+
+const MONUMENTAL_KIT_IDS: Array[String] = [
+	"MC-15",
+	"MC-16",
+	"MC-17",
+	"MC-18",
+	"MC-19",
+]
 
 const REQUIRED_FAST_TRAVEL_KEYS: Array[String] = [
 	"hydro_mill",
@@ -130,7 +146,58 @@ func get_hlod() -> MegacityHlod:
 func get_district_spawn(district_id: String) -> Vector3:
 	if _district_spawns.has(district_id):
 		return _district_spawns[district_id] as Vector3
-	return _district_spawns.get("hydro_mill", Vector3(-292.0, 34.0, -504.0)) as Vector3
+	return _district_spawns.get("hydro_mill", Vector3(-324.0, 34.0, -468.0)) as Vector3
+
+
+func get_capital_mask_rects() -> Array[Dictionary]:
+	var source_terraces: Array = _terraces_cache
+	if source_terraces.is_empty():
+		var plan: Dictionary = _site_plan if not _site_plan.is_empty() else load_site_plan(site_plan_path)
+		source_terraces = plan.get("terraces", []) as Array
+
+	var out: Array[Dictionary] = []
+	for t_raw: Variant in source_terraces:
+		if not (t_raw is Dictionary):
+			continue
+		var t: Dictionary = t_raw as Dictionary
+		var tid: String = str(t.get("id", ""))
+		var zid: String = str(t.get("zone_id", ""))
+		var x_min: float = float(t.get("x_min", 0.0))
+		var x_max: float = float(t.get("x_max", 0.0))
+		var z_min: float = float(t.get("z_min", 0.0))
+		var z_max: float = float(t.get("z_max", 0.0))
+		var top_y: float = float(t.get("top_y", 0.0))
+		out.append({
+			"id": tid,
+			"tier_id": str(t.get("tier_id", "")),
+			"zone_id": zid,
+			"surface": str(t.get("surface", "")),
+			"x_min": x_min,
+			"x_max": x_max,
+			"z_min": z_min,
+			"z_max": z_max,
+			"top_y": top_y,
+			"thickness": maxf(float(t.get("thickness", 8.0)), 2.0),
+			"blend_margin_m": 24.0 if zid == "Zone W" else 16.0,
+			"is_water_basin": tid == "seabed_harbor_basin" or tid == "t2_hydro_canal_bed",
+		})
+	return out
+
+
+func _get_coplanar_lift_y(pos: Vector3) -> float:
+	for t_raw: Variant in _terraces_cache:
+		if not (t_raw is Dictionary):
+			continue
+		var t: Dictionary = t_raw as Dictionary
+		if (
+			pos.x >= float(t["x_min"]) - 0.5
+			and pos.x <= float(t["x_max"]) + 0.5
+			and pos.z >= float(t["z_min"]) - 0.5
+			and pos.z <= float(t["z_max"]) + 0.5
+		):
+			if absf(pos.y - float(t["top_y"])) <= 0.06:
+				return COPLANAR_TERRACE_LIFT_M
+	return 0.0
 
 
 func get_ground_height_at(world_xz: Vector2) -> float:
@@ -193,10 +260,10 @@ func build_true_scale_world(
 	add_child(_hlod)
 	_apply_quality_tier(quality_tier)
 
-	# 1. Build true-scale terraced Jolt ground & continuous walkable ramps/stairs/bridges
+	# 1. Build true-scale terraced Jolt ground, sealed canal masonry, paving inlays & walkable ramps
 	_terraces_cache = (plan.get("terraces", []) as Array).duplicate(true)
 	_connectors_cache = (plan.get("connectors", []) as Array).duplicate(true)
-	var terrain_stats: Dictionary = _build_terraced_terrain(_terraces_cache, _connectors_cache)
+	var terrain_stats: Dictionary = _build_terraced_terrain(_terraces_cache, _connectors_cache, plan)
 
 	# 2. Populate district registry & fast-travel spawns
 	for d_raw: Variant in (plan.get("districts", []) as Array):
@@ -216,14 +283,14 @@ func build_true_scale_world(
 		info["pos"] = spos
 		_district_spawn_info[skey] = info
 
-	var player_spawn: Vector3 = _vec3_from_array(plan.get("player_spawn", [-292.0, 34.0, -504.0]))
+	var player_spawn: Vector3 = _vec3_from_array(plan.get("player_spawn", [-324.0, 34.0, -468.0]))
 	if not _district_spawns.has("hydro_mill"):
 		_district_spawns["hydro_mill"] = player_spawn
 
 	# 3. Extract Hydro-Mill focal coordinates & canal bounds
 	var hydro_focal: Dictionary = plan.get("hydro_mill_focal", {}) as Dictionary
-	var hydro_mill_anchor: Vector3 = _vec3_from_array(hydro_focal.get("anchor", [-312.0, 34.0, -520.0]))
-	var waterfall_source_pos: Vector3 = _vec3_from_array(hydro_focal.get("waterfall_source_pos", [-327.0, 44.5, -536.0]))
+	var hydro_mill_anchor: Vector3 = _vec3_from_array(hydro_focal.get("anchor", [-318.0, 34.0, -482.0]))
+	var waterfall_source_pos: Vector3 = _vec3_from_array(hydro_focal.get("waterfall_source_pos", [-321.5, 40.5, -482.0]))
 	var canal_raw: Dictionary = hydro_focal.get("canal_basin_bounds", {}) as Dictionary
 	var canal_basin_bounds: AABB = AABB(
 		_vec3_from_array(canal_raw.get("position", [-336.0, 30.5, -544.0])),
@@ -248,7 +315,8 @@ func build_true_scale_world(
 		var pos: Vector3 = _vec3_from_array(lm.get("godot_pos", [0.0, 0.0, 0.0]))
 		var env_size: Vector3 = _vec3_from_array(lm.get("envelope_m", [24.0, 16.0, 24.0]))
 		var hslots: Dictionary = lm.get("hydraulic_slots", {}) if (lm.get("hydraulic_slots", null) is Dictionary) else {}
-		var xform: Transform3D = Transform3D(Basis.IDENTITY, pos)
+		var lift_y: float = _get_coplanar_lift_y(pos)
+		var xform: Transform3D = Transform3D(Basis.IDENTITY, pos + Vector3(0.0, lift_y, 0.0))
 
 		var hres: Dictionary = effective_hydrator.hydrate_asset(
 			entry_id,
@@ -264,7 +332,7 @@ func build_true_scale_world(
 				"kinetic_parts": lm.get("kinetic_parts", []),
 			}
 		)
-		_record_hydrated_placement(hres, source_counts, true)
+		_record_hydrated_placement(hres, source_counts, true, true)
 		var lnode: Node3D = hres.get("node", null) as Node3D
 		_landmarks_map[lid] = {
 			"id": lid,
@@ -274,12 +342,15 @@ func build_true_scale_world(
 			"zone_id": str(lm.get("zone_id", "")),
 			"tier_id": str(lm.get("tier_id", "")),
 			"pos": pos,
+			"render_lift_y": lift_y,
 			"envelope_m": env_size,
+			"bounds": hres.get("bounds", AABB()),
 			"kits": lm.get("kits", []),
 			"interior_depth": str(lm.get("interior_depth", "PARTIAL_INTERIOR")),
 			"hydrated_from": str(hres.get("hydrated_from", "fallback")),
 			"node": lnode,
 			"active_ring": 0,
+			"monumental": true,
 		}
 
 	# 5. Hydrate ALL MC-01..MC-20 Megacity Architectural Kit placements
@@ -294,7 +365,9 @@ func build_true_scale_world(
 		var pos: Vector3 = _vec3_from_array(k.get("pos", [0.0, 0.0, 0.0]))
 		var rot_y: float = deg_to_rad(float(k.get("rot_y_deg", 0.0)))
 		var sz: Vector3 = _vec3_from_array(k.get("size_m", [16.0, 12.0, 12.0]))
-		var xform: Transform3D = Transform3D(Basis(Vector3.UP, rot_y), pos)
+		var lift_y: float = _get_coplanar_lift_y(pos)
+		var xform: Transform3D = Transform3D(Basis(Vector3.UP, rot_y), pos + Vector3(0.0, lift_y, 0.0))
+		var is_citadel_monumental: bool = MONUMENTAL_KIT_IDS.has(kid)
 
 		var hres: Dictionary = effective_hydrator.hydrate_asset(
 			entry_id,
@@ -306,7 +379,7 @@ func build_true_scale_world(
 				"collision": true,
 			}
 		)
-		_record_hydrated_placement(hres, source_counts, true)
+		_record_hydrated_placement(hres, source_counts, true, is_citadel_monumental)
 		if not kid.is_empty():
 			kit_ids_present[kid] = int(kit_ids_present.get(kid, 0)) + 1
 
@@ -321,7 +394,8 @@ func build_true_scale_world(
 		var pos: Vector3 = _vec3_from_array(b.get("pos", [0.0, 0.0, 0.0]))
 		var rot_y: float = deg_to_rad(float(b.get("rot_y_deg", 0.0)))
 		var sz: Vector3 = _vec3_from_array(b.get("size_m", [12.0, 9.0, 10.0]))
-		var xform: Transform3D = Transform3D(Basis(Vector3.UP, rot_y), pos)
+		var lift_y: float = _get_coplanar_lift_y(pos)
+		var xform: Transform3D = Transform3D(Basis(Vector3.UP, rot_y), pos + Vector3(0.0, lift_y, 0.0))
 
 		var extra_kinetics: Array = []
 		var role: String = str(b.get("role", ""))
@@ -346,7 +420,7 @@ func build_true_scale_world(
 				"kinetic_parts": extra_kinetics,
 			}
 		)
-		_record_hydrated_placement(hres, source_counts, true)
+		_record_hydrated_placement(hres, source_counts, true, false)
 		v1_hydrated_count += 1
 
 	# 7. Hydrate Dry Fluid Containers, Hydro-Mill Props & Atomic Furnishings (incl. Wooden Bucket Pickup)
@@ -455,6 +529,7 @@ func build_true_scale_world(
 		"district_spawn_info": _district_spawn_info,
 		"npc_stations": _npc_stations,
 		"wilds_anchors": _wilds_anchors,
+		"capital_mask_rects": get_capital_mask_rects(),
 		"stats": stats,
 	}
 	return _last_layout
@@ -522,19 +597,24 @@ func _apply_quality_tier(quality_tier: String) -> void:
 	_hlod.lod0_max_distance = float(dists[0])
 	_hlod.lod1_max_distance = float(dists[1])
 	_hlod.lod2_max_distance = float(dists[2])
+	_hlod.monumental_lod2_max_distance = float(QUALITY_MONUMENTAL_HORIZON_M.get(norm, 1650.0))
 
 
 func _record_hydrated_placement(
 	hres: Dictionary,
 	source_counts: Dictionary,
-	register_hlod: bool
+	register_hlod: bool,
+	is_monumental: bool = false
 ) -> void:
 	var src: String = str(hres.get("hydrated_from", "fallback"))
 	source_counts[src] = int(source_counts.get(src, 0)) + 1
 
 	var node_var: Variant = hres.get("node", null)
 	if register_hlod and _hlod != null and node_var is Node3D:
-		_hlod.register_building(node_var as Node3D)
+		var bnode: Node3D = node_var as Node3D
+		if is_monumental:
+			bnode.set_meta("hlod_monumental", true)
+		_hlod.register_building(bnode, is_monumental)
 
 	var fcs: Variant = hres.get("fluid_containers", [])
 	if fcs is Array:
@@ -562,7 +642,11 @@ func _record_hydrated_placement(
 			_kinetic_parts.append(kp)
 
 
-func _build_terraced_terrain(terraces: Array, connectors: Array) -> Dictionary:
+func _build_terraced_terrain(
+	terraces: Array,
+	connectors: Array,
+	plan: Dictionary = {}
+) -> Dictionary:
 	var terrain_body: StaticBody3D = StaticBody3D.new()
 	terrain_body.name = "CapitalTerraceBody"
 	_terrain_root.add_child(terrain_body)
@@ -570,11 +654,18 @@ func _build_terraced_terrain(terraces: Array, connectors: Array) -> Dictionary:
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
+	var glow_st: SurfaceTool = SurfaceTool.new()
+	glow_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var glow_quad_count: int = 0
+
+	var exclusions: Array[Dictionary] = _collect_paving_exclusion_rects(plan, connectors)
+
 	var terrace_count: int = 0
 	for t_raw: Variant in terraces:
 		if not (t_raw is Dictionary):
 			continue
 		var t: Dictionary = t_raw as Dictionary
+		var tid: String = str(t.get("id", terrace_count))
 		var x_min: float = float(t["x_min"])
 		var x_max: float = float(t["x_max"])
 		var z_min: float = float(t["z_min"])
@@ -586,7 +677,7 @@ func _build_terraced_terrain(terraces: Array, connectors: Array) -> Dictionary:
 		var center: Vector3 = Vector3((x_min + x_max) * 0.5, top_y - thick * 0.5, (z_min + z_max) * 0.5)
 
 		var col: CollisionShape3D = CollisionShape3D.new()
-		col.name = "TerraceCol_%s" % str(t.get("id", terrace_count))
+		col.name = "TerraceCol_%s" % tid
 		var box: BoxShape3D = BoxShape3D.new()
 		box.size = size
 		col.shape = box
@@ -596,6 +687,18 @@ func _build_terraced_terrain(terraces: Array, connectors: Array) -> Dictionary:
 		var col_arr: Array = t.get("color", [0.55, 0.52, 0.47]) as Array
 		var base_col: Color = Color(float(col_arr[0]), float(col_arr[1]), float(col_arr[2]), 1.0)
 		_append_terrace_box(st, center, size, base_col)
+
+		if tid == "t2_hydro_canal_bed":
+			_append_hydro_canal_masonry(st, terrain_body, x_min, x_max, z_min, z_max, top_y)
+		else:
+			glow_quad_count += _append_terrace_paving_and_accents(
+				st,
+				glow_st,
+				t,
+				terraces,
+				exclusions,
+				base_col
+			)
 		terrace_count += 1
 
 	var connector_count: int = 0
@@ -634,6 +737,16 @@ func _build_terraced_terrain(terraces: Array, connectors: Array) -> Dictionary:
 		var c_arr: Array = c.get("color", [0.60, 0.57, 0.51]) as Array
 		var r_col: Color = Color(float(c_arr[0]), float(c_arr[1]), float(c_arr[2]), 1.0)
 		_append_oriented_box(st, Transform3D(ramp_basis, mid), Vector3(width_m, ramp_thick, ramp_len + 2.0), r_col)
+		# Subtle low stone curbs along both sides of connector causeways and stairs
+		var curb_col: Color = r_col.darkened(0.14)
+		for side_sgn: float in [-1.0, 1.0]:
+			var curb_off: Vector3 = right * (side_sgn * (width_m * 0.5 - 0.35)) + up * (ramp_thick * 0.5 + 0.18)
+			_append_oriented_box(
+				st,
+				Transform3D(ramp_basis, mid + curb_off),
+				Vector3(0.55, 0.36, ramp_len + 1.2),
+				curb_col
+			)
 		connector_count += 1
 
 	st.generate_normals()
@@ -647,10 +760,322 @@ func _build_terraced_terrain(terraces: Array, connectors: Array) -> Dictionary:
 	terrain_mi.material_override = terrain_mat
 	_terrain_root.add_child(terrain_mi)
 
+	if glow_quad_count > 0:
+		glow_st.generate_normals()
+		var glow_mi: MeshInstance3D = MeshInstance3D.new()
+		glow_mi.name = "CapitalStreetLanternGlowMesh"
+		glow_mi.mesh = glow_st.commit()
+		var glow_mat: StandardMaterial3D = StandardMaterial3D.new()
+		glow_mat.albedo_color = Color(1.0, 0.86, 0.56, 1.0)
+		glow_mat.emission_enabled = true
+		glow_mat.emission = Color(1.0, 0.78, 0.38, 1.0)
+		glow_mat.emission_energy_multiplier = 2.2
+		glow_mat.roughness = 0.35
+		glow_mi.material_override = glow_mat
+		_terrain_root.add_child(glow_mi)
+
 	return {
 		"terrace_count": terrace_count,
 		"connector_count": connector_count,
+		"lantern_count": glow_quad_count,
 	}
+
+
+func _append_hydro_canal_masonry(
+	st: SurfaceTool,
+	terrain_body: StaticBody3D,
+	x_min: float,
+	x_max: float,
+	z_min: float,
+	z_max: float,
+	bed_y: float
+) -> void:
+	# Seals the canal mouth seam at z=-496 (and north head at z=-544) with solid
+	# overlapping stone abutment sills, cheek walls, and bed overlap skirt.
+	var deck_y: float = 34.0
+	var cheek_col: Color = Color(0.41, 0.39, 0.36, 1.0)
+	var sill_col: Color = Color(0.45, 0.43, 0.39, 1.0)
+	var bed_skirt_col: Color = Color(0.35, 0.34, 0.32, 1.0)
+
+	# 1. Overlapping dry stone canal floor skirt closing edge seams on all 4 sides
+	var skirt_sz: Vector3 = Vector3((x_max - x_min) + 1.8, 1.4, (z_max - z_min) + 1.8)
+	var skirt_ctr: Vector3 = Vector3((x_min + x_max) * 0.5, bed_y - 0.68, (z_min + z_max) * 0.5)
+	_append_terrace_box(st, skirt_ctr, skirt_sz, bed_skirt_col)
+
+	# 2. South abutment sill bulkhead closing the south mouth at z = z_max (-496)
+	var south_h: float = (deck_y + 0.35) - (bed_y - 1.2)
+	var south_sz: Vector3 = Vector3((x_max - x_min) + 2.8, south_h, 2.6)
+	var south_ctr: Vector3 = Vector3((x_min + x_max) * 0.5, (bed_y - 1.2) + south_h * 0.5, z_max + 0.35)
+	_append_terrace_box(st, south_ctr, south_sz, sill_col)
+	_add_static_box_collider(terrain_body, "CanalSouthAbutmentSill", south_ctr, south_sz)
+
+	# 3. North abutment sill bulkhead at z = z_min (-544)
+	var north_ctr: Vector3 = Vector3((x_min + x_max) * 0.5, (bed_y - 1.2) + south_h * 0.5, z_min - 0.35)
+	_append_terrace_box(st, north_ctr, south_sz, sill_col)
+	_add_static_box_collider(terrain_body, "CanalNorthAbutmentSill", north_ctr, south_sz)
+
+	# 4. West canal cheek walls (split around z=-520 canal bridge opening)
+	var cheek_h: float = (deck_y + 0.48) - (bed_y - 1.0)
+	var cheek_y: float = (bed_y - 1.0) + cheek_h * 0.5
+	var west_segments: Array = [
+		[z_min - 0.8, -523.5],
+		[-516.5, z_max + 0.8],
+	]
+	for seg_idx: int in range(west_segments.size()):
+		var seg: Array = west_segments[seg_idx] as Array
+		var sz_len: float = float(seg[1]) - float(seg[0])
+		if sz_len <= 0.5:
+			continue
+		var w_sz: Vector3 = Vector3(1.8, cheek_h, sz_len)
+		var w_ctr: Vector3 = Vector3(x_min - 0.35, cheek_y, (float(seg[0]) + float(seg[1])) * 0.5)
+		_append_terrace_box(st, w_ctr, w_sz, cheek_col)
+		_add_static_box_collider(terrain_body, "CanalWestCheek_%d" % seg_idx, w_ctr, w_sz)
+
+	# 5. East canal masonry liner overlapping east terrace edge
+	var east_h: float = (deck_y + 0.08) - (bed_y - 1.0)
+	var east_sz: Vector3 = Vector3(1.8, east_h, (z_max - z_min) + 1.8)
+	var east_ctr: Vector3 = Vector3(x_max + 0.35, (bed_y - 1.0) + east_h * 0.5, (z_min + z_max) * 0.5)
+	_append_terrace_box(st, east_ctr, east_sz, cheek_col)
+	_add_static_box_collider(terrain_body, "CanalEastCheek", east_ctr, east_sz)
+
+
+func _add_static_box_collider(body: StaticBody3D, col_name: String, center: Vector3, size: Vector3) -> void:
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	cs.name = col_name
+	var bs: BoxShape3D = BoxShape3D.new()
+	bs.size = size
+	cs.shape = bs
+	cs.position = center
+	body.add_child(cs)
+
+
+func _collect_paving_exclusion_rects(plan: Dictionary, connectors: Array) -> Array[Dictionary]:
+	var rects: Array[Dictionary] = []
+	for lm_raw: Variant in (plan.get("landmarks", []) as Array):
+		if lm_raw is Dictionary:
+			var lm: Dictionary = lm_raw as Dictionary
+			var p: Vector3 = _vec3_from_array(lm.get("godot_pos", [0.0, 0.0, 0.0]))
+			var e: Vector3 = _vec3_from_array(lm.get("envelope_m", [24.0, 16.0, 24.0]))
+			rects.append({"x0": p.x - e.x * 0.5 - 3.5, "x1": p.x + e.x * 0.5 + 3.5, "z0": p.z - e.z * 0.5 - 3.5, "z1": p.z + e.z * 0.5 + 3.5, "y": p.y})
+	for k_raw: Variant in (plan.get("kit_placements", []) as Array):
+		if k_raw is Dictionary:
+			var k: Dictionary = k_raw as Dictionary
+			var p: Vector3 = _vec3_from_array(k.get("pos", [0.0, 0.0, 0.0]))
+			var s: Vector3 = _vec3_from_array(k.get("size_m", [16.0, 12.0, 12.0]))
+			var r: float = maxf(s.x, s.z) * 0.5 + 3.0
+			rects.append({"x0": p.x - r, "x1": p.x + r, "z0": p.z - r, "z1": p.z + r, "y": p.y})
+	for b_raw: Variant in (plan.get("v1_buildings", []) as Array):
+		if b_raw is Dictionary:
+			var b: Dictionary = b_raw as Dictionary
+			var p: Vector3 = _vec3_from_array(b.get("pos", [0.0, 0.0, 0.0]))
+			var s: Vector3 = _vec3_from_array(b.get("size_m", [12.0, 9.0, 10.0]))
+			var r: float = maxf(s.x, s.z) * 0.5 + 3.0
+			rects.append({"x0": p.x - r, "x1": p.x + r, "z0": p.z - r, "z1": p.z + r, "y": p.y})
+	var spawns: Dictionary = plan.get("district_spawns", {}) as Dictionary
+	for sk_raw: Variant in spawns.keys():
+		var sd: Variant = spawns[sk_raw]
+		if sd is Dictionary:
+			var p: Vector3 = _vec3_from_array((sd as Dictionary).get("pos", [0.0, 0.0, 0.0]))
+			rects.append({"x0": p.x - 8.0, "x1": p.x + 8.0, "z0": p.z - 8.0, "z1": p.z + 8.0, "y": p.y})
+	var hf: Dictionary = plan.get("hydro_mill_focal", {}) as Dictionary
+	if hf.has("anchor"):
+		var ha: Vector3 = _vec3_from_array(hf["anchor"])
+		rects.append({"x0": ha.x - 9.0, "x1": ha.x + 9.0, "z0": ha.z - 8.0, "z1": ha.z + 8.0, "y": ha.y})
+	for n_raw: Variant in (plan.get("npc_stations", []) as Array):
+		if n_raw is Dictionary:
+			var p: Vector3 = _vec3_from_array((n_raw as Dictionary).get("pos", [0.0, 0.0, 0.0]))
+			rects.append({"x0": p.x - 4.0, "x1": p.x + 4.0, "z0": p.z - 4.0, "z1": p.z + 4.0, "y": p.y})
+	for c_raw: Variant in connectors:
+		if c_raw is Dictionary:
+			var c: Dictionary = c_raw as Dictionary
+			var pf: Vector3 = _vec3_from_array(c.get("from", [0.0, 0.0, 0.0]))
+			var pt: Vector3 = _vec3_from_array(c.get("to", [0.0, 0.0, 0.0]))
+			var hw: float = maxf(float(c.get("width_m", 10.0)) * 0.5 + 4.0, 8.0)
+			rects.append({"x0": pf.x - hw, "x1": pf.x + hw, "z0": pf.z - hw, "z1": pf.z + hw, "y": pf.y})
+			rects.append({"x0": pt.x - hw, "x1": pt.x + hw, "z0": pt.z - hw, "z1": pt.z + hw, "y": pt.y})
+	return rects
+
+
+func _point_in_exclusion(px: float, pz: float, py: float, exclusions: Array[Dictionary], extra_pad: float = 0.0) -> bool:
+	for r: Dictionary in exclusions:
+		if absf(py - float(r["y"])) > 10.0:
+			continue
+		if (
+			px >= float(r["x0"]) - extra_pad
+			and px <= float(r["x1"]) + extra_pad
+			and pz >= float(r["z0"]) - extra_pad
+			and pz <= float(r["z1"]) + extra_pad
+		):
+			return true
+	return false
+
+
+func _append_terrace_paving_and_accents(
+	st: SurfaceTool,
+	glow_st: SurfaceTool,
+	t: Dictionary,
+	all_terraces: Array,
+	exclusions: Array[Dictionary],
+	base_col: Color
+) -> int:
+	var tid: String = str(t.get("id", ""))
+	if tid == "seabed_harbor_basin":
+		return 0
+
+	var x_min: float = float(t["x_min"])
+	var x_max: float = float(t["x_max"])
+	var z_min: float = float(t["z_min"])
+	var z_max: float = float(t["z_max"])
+	var top_y: float = float(t["top_y"])
+	var span_x: float = x_max - x_min
+	var span_z: float = z_max - z_min
+	if span_x < 12.0 or span_z < 12.0:
+		return 0
+
+	var zone_id: String = str(t.get("zone_id", ""))
+	var glow_added: int = 0
+
+	# Wilds plateaus get subtle natural meadow/trail earth inlays rather than urban stone curbs.
+	if zone_id == "Zone W":
+		var trail_col: Color = Color(0.42, 0.39, 0.30, 1.0)
+		var patch_col: Color = base_col.lightened(0.08)
+		var dark_patch: Color = base_col.darkened(0.08)
+		var cx: float = (x_min + x_max) * 0.5
+		var cz: float = (z_min + z_max) * 0.5
+		_append_flat_inlay_quad(st, cx - 5.0, cx + 5.0, z_min + 10.0, z_max - 10.0, top_y + 0.008, trail_col)
+		_append_flat_inlay_quad(st, x_min + 14.0, x_max - 14.0, cz - 4.0, cz + 4.0, top_y + 0.008, trail_col)
+		for gx: int in range(int(x_min) + 24, int(x_max) - 24, 48):
+			for gz: int in range(int(z_min) + 24, int(z_max) - 24, 48):
+				var pcol: Color = patch_col if ((gx + gz) % 96 == 0) else dark_patch
+				_append_flat_inlay_quad(st, float(gx) - 10.0, float(gx) + 10.0, float(gz) - 10.0, float(gz) + 10.0, top_y + 0.006, pcol)
+		return 0
+
+	# Urban stone terraces: keep all paving strictly <= +0.011m (well below +0.025m building lift!)
+	var rim_col: Color = base_col.darkened(0.11)
+	var inlay_light: Color = base_col.lightened(0.06)
+	var inlay_warm: Color = base_col.lerp(Color(0.68, 0.63, 0.54, 1.0), 0.25)
+	var avenue_col: Color = base_col.darkened(0.06)
+	var curb_w: float = minf(2.4, minf(span_x, span_z) * 0.12)
+	var y_rim: float = top_y + 0.007
+	var y_inlay: float = top_y + 0.009
+
+	# 1. Recessed stone curb border strips around all 4 edges
+	_append_flat_inlay_quad(st, x_min + 0.4, x_max - 0.4, z_min + 0.4, z_min + curb_w, y_rim, rim_col)
+	_append_flat_inlay_quad(st, x_min + 0.4, x_max - 0.4, z_max - curb_w, z_max - 0.4, y_rim, rim_col)
+	_append_flat_inlay_quad(st, x_min + 0.4, x_min + curb_w, z_min + curb_w, z_max - curb_w, y_rim, rim_col)
+	_append_flat_inlay_quad(st, x_max - curb_w, x_max - 0.4, z_min + curb_w, z_max - curb_w, y_rim, rim_col)
+
+	# 2. Main cross-terrace stone avenues & framed plaza ashlar carpets
+	var mid_x: float = (x_min + x_max) * 0.5
+	var mid_z: float = (z_min + z_max) * 0.5
+	if span_x >= 48.0 and span_z >= 48.0:
+		_append_flat_inlay_quad(st, x_min + curb_w + 1.0, x_max - curb_w - 1.0, mid_z - 5.0, mid_z + 5.0, y_inlay, avenue_col)
+		_append_flat_inlay_quad(st, mid_x - 5.0, mid_x + 5.0, z_min + curb_w + 1.0, z_max - curb_w - 1.0, y_inlay, avenue_col)
+		# Central courtyard stone inlay border
+		var plaza_hx: float = minf(span_x * 0.24, 42.0)
+		var plaza_hz: float = minf(span_z * 0.24, 34.0)
+		_append_flat_inlay_quad(st, mid_x - plaza_hx, mid_x + plaza_hx, mid_z - plaza_hz, mid_z + plaza_hz, top_y + 0.006, inlay_warm)
+		_append_flat_inlay_quad(st, mid_x - plaza_hx + 2.2, mid_x + plaza_hx - 2.2, mid_z - plaza_hz + 2.2, mid_z + plaza_hz - 2.2, top_y + 0.008, inlay_light)
+
+	# 3. Rhythmic ashlar paver bays across broad terraces so zero huge flat monochrome slabs remain
+	if span_x >= 60.0 and span_z >= 40.0:
+		var bay: float = 36.0 if span_x >= 200.0 else 24.0
+		var x_cur: float = x_min + curb_w + 6.0
+		var col_idx: int = 0
+		while x_cur + bay * 0.65 < x_max - curb_w - 4.0:
+			var z_cur: float = z_min + curb_w + 6.0
+			var row_idx: int = 0
+			while z_cur + bay * 0.65 < z_max - curb_w - 4.0:
+				var pcol: Color = inlay_light if ((col_idx + row_idx) % 2 == 0) else base_col.darkened(0.045)
+				_append_flat_inlay_quad(st, x_cur, x_cur + bay * 0.56, z_cur, z_cur + bay * 0.56, top_y + 0.005, pcol)
+				z_cur += bay
+				row_idx += 1
+			x_cur += bay
+			col_idx += 1
+
+	# 4. Stone parapet curbs along exposed terrace drop-offs + street lantern bollards & planters
+	if top_y >= 2.0 and span_x >= 32.0 and span_z >= 32.0:
+		var parapet_col: Color = base_col.darkened(0.16)
+		var merlon_col: Color = base_col.darkened(0.10)
+		var post_col: Color = Color(0.24, 0.22, 0.21, 1.0)
+		var planter_stone: Color = base_col.darkened(0.14)
+		var foliage_col: Color = Color(0.26, 0.42, 0.22, 1.0)
+
+		# South drop-off edge (z = z_max) and North drop-off edge (z = z_min)
+		for edge_z: float in [z_max - 0.55, z_min + 0.55]:
+			var probe_z: float = z_max + 2.0 if edge_z > mid_z else z_min - 2.0
+			var x_pos: float = x_min + 8.0
+			var seg_idx: int = 0
+			while x_pos <= x_max - 8.0:
+				if not _has_higher_or_equal_terrace(x_pos, probe_z, top_y, all_terraces) and not _point_in_exclusion(x_pos, edge_z, top_y, exclusions, 3.0):
+					_append_terrace_box(st, Vector3(x_pos, top_y + 0.38, edge_z), Vector3(11.0, 0.76, 0.72), parapet_col)
+					_append_terrace_box(st, Vector3(x_pos - 5.4, top_y + 0.56, edge_z), Vector3(1.1, 1.12, 0.96), merlon_col)
+					if seg_idx % 2 == 0 and not _point_in_exclusion(x_pos, edge_z - (2.4 if edge_z > mid_z else -2.4), top_y, exclusions, 2.0):
+						var inset_z: float = edge_z - (2.2 if edge_z > mid_z else -2.2)
+						_append_lantern_bollard(st, glow_st, Vector3(x_pos, top_y, inset_z), post_col)
+						glow_added += 1
+				x_pos += 18.0
+				seg_idx += 1
+
+		# Avenue street lanterns & stone planter accents along central promenade
+		if span_x >= 90.0 and span_z >= 70.0:
+			var ax: float = x_min + 22.0
+			var a_idx: int = 0
+			while ax <= x_max - 22.0:
+				var az: float = mid_z + (6.6 if (a_idx % 2 == 0) else -6.6)
+				if not _point_in_exclusion(ax, az, top_y, exclusions, 2.5):
+					if a_idx % 2 == 0:
+						_append_lantern_bollard(st, glow_st, Vector3(ax, top_y, az), post_col)
+						glow_added += 1
+					else:
+						# Low stone planter box with clipped voxel shrub crown
+						_append_terrace_box(st, Vector3(ax, top_y + 0.34, az), Vector3(2.2, 0.68, 2.2), planter_stone)
+						_append_terrace_box(st, Vector3(ax, top_y + 0.92, az), Vector3(1.55, 0.64, 1.55), foliage_col)
+				ax += 34.0
+				a_idx += 1
+
+	return glow_added
+
+
+func _has_higher_or_equal_terrace(px: float, pz: float, ref_y: float, all_terraces: Array) -> bool:
+	for t_raw: Variant in all_terraces:
+		if not (t_raw is Dictionary):
+			continue
+		var t: Dictionary = t_raw as Dictionary
+		if (
+			px >= float(t["x_min"]) - 0.5
+			and px <= float(t["x_max"]) + 0.5
+			and pz >= float(t["z_min"]) - 0.5
+			and pz <= float(t["z_max"]) + 0.5
+		):
+			if float(t["top_y"]) >= ref_y - 0.5:
+				return true
+	return false
+
+
+func _append_lantern_bollard(st: SurfaceTool, glow_st: SurfaceTool, base_pos: Vector3, post_col: Color) -> void:
+	_append_terrace_box(st, base_pos + Vector3(0.0, 0.25, 0.0), Vector3(0.56, 0.50, 0.56), post_col.lightened(0.10))
+	_append_terrace_box(st, base_pos + Vector3(0.0, 1.45, 0.0), Vector3(0.24, 1.90, 0.24), post_col)
+	_append_terrace_box(st, base_pos + Vector3(0.0, 2.92, 0.0), Vector3(0.54, 0.16, 0.54), post_col)
+	_append_terrace_box(glow_st, base_pos + Vector3(0.0, 2.62, 0.0), Vector3(0.36, 0.44, 0.36), Color(1.0, 0.84, 0.48, 1.0))
+
+
+func _append_flat_inlay_quad(
+	st: SurfaceTool,
+	x0: float,
+	x1: float,
+	z0: float,
+	z1: float,
+	y: float,
+	col: Color
+) -> void:
+	if x1 <= x0 + 0.05 or z1 <= z0 + 0.05:
+		return
+	var p011: Vector3 = Vector3(x0, y, z1)
+	var p111: Vector3 = Vector3(x1, y, z1)
+	var p110: Vector3 = Vector3(x1, y, z0)
+	var p010: Vector3 = Vector3(x0, y, z0)
+	_emit_quad(st, p011, p111, p110, p010, col)
 
 
 func _append_terrace_box(st: SurfaceTool, center: Vector3, size: Vector3, top_col: Color) -> void:
@@ -680,19 +1105,22 @@ func _append_oriented_box(st: SurfaceTool, xform: Transform3D, size: Vector3, to
 
 
 func _emit_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+	# Clockwise front-face winding + flat shading (-1 smooth group) for crisp Godot 4 outward normals.
+	st.set_smooth_group(-1)
 	st.set_color(col)
 	st.add_vertex(a)
+	st.set_color(col)
+	st.add_vertex(c)
 	st.set_color(col)
 	st.add_vertex(b)
-	st.set_color(col)
-	st.add_vertex(c)
 
+	st.set_smooth_group(-1)
 	st.set_color(col)
 	st.add_vertex(a)
 	st.set_color(col)
-	st.add_vertex(c)
-	st.set_color(col)
 	st.add_vertex(d)
+	st.set_color(col)
+	st.add_vertex(c)
 
 
 func _vec3_from_array(raw: Variant) -> Vector3:

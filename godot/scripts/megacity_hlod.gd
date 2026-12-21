@@ -35,6 +35,7 @@ const TIER_IMPOSTOR: int = 3
 @export var lod0_max_distance: float = 48.0
 @export var lod1_max_distance: float = 128.0
 @export var lod2_max_distance: float = 320.0
+@export var monumental_lod2_max_distance: float = 0.0
 @export var auto_update_active_camera: bool = true
 
 var _cell_states: Dictionary = {}
@@ -267,7 +268,7 @@ func _process(_delta: float) -> void:
 		update_for_camera(cam.global_position)
 
 
-func register_building(node: Node3D) -> void:
+func register_building(node: Node3D, is_monumental: bool = false) -> void:
 	if node == null or not is_instance_valid(node):
 		return
 	var inst_id: int = node.get_instance_id()
@@ -286,6 +287,7 @@ func register_building(node: Node3D) -> void:
 		or not lod2_nodes.is_empty()
 		or not impostor_nodes.is_empty()
 	)
+	var monumental_flag: bool = is_monumental or bool(node.get_meta("hlod_monumental", false))
 
 	var entry: Dictionary = {
 		"id": inst_id,
@@ -295,6 +297,7 @@ func register_building(node: Node3D) -> void:
 		"lod2": lod2_nodes,
 		"impostor": impostor_nodes,
 		"has_explicit_lods": has_explicit_lods,
+		"is_monumental": monumental_flag,
 		"active_tier": TIER_LOD0,
 	}
 	_entries.append(entry)
@@ -344,7 +347,10 @@ func update_for_camera(cam_pos: Vector3) -> void:
 
 		var bpos: Vector3 = bnode.global_position if bnode.is_inside_tree() else bnode.position
 		var dist: float = cam_pos.distance_to(bpos)
-		var tier: int = _classify_distance(dist)
+		var effective_lod2_max: float = lod2_max_distance
+		if bool(entry.get("is_monumental", false)) and monumental_lod2_max_distance > effective_lod2_max:
+			effective_lod2_max = monumental_lod2_max_distance
+		var tier: int = _classify_distance_with_limit(dist, effective_lod2_max)
 
 		if int(entry["active_tier"]) != tier:
 			_apply_tier_to_entry(entry, tier)
@@ -378,11 +384,15 @@ func get_lod_stats() -> Dictionary:
 
 
 func _classify_distance(distance_m: float) -> int:
+	return _classify_distance_with_limit(distance_m, lod2_max_distance)
+
+
+func _classify_distance_with_limit(distance_m: float, effective_lod2_max: float) -> int:
 	if distance_m < lod0_max_distance:
 		return TIER_LOD0
 	if distance_m < lod1_max_distance:
 		return TIER_LOD1
-	if distance_m < lod2_max_distance:
+	if distance_m < effective_lod2_max:
 		return TIER_LOD2
 	return TIER_IMPOSTOR
 
@@ -397,18 +407,24 @@ func _collect_lod_children(
 	for child: Node in root_node.get_children():
 		var matched: bool = false
 		if child is Node3D:
-			var upper_name: String = child.name.to_upper()
-			if upper_name == "LOD0" or upper_name.ends_with("_LOD0"):
-				lod0_nodes.append(child as Node3D)
+			var n3: Node3D = child as Node3D
+			var upper_name: String = n3.name.to_upper()
+			var ex_lod: int = -1
+			if n3.has_meta("extras"):
+				var ex_raw: Variant = n3.get_meta("extras")
+				if ex_raw is Dictionary and (ex_raw as Dictionary).has("lodIndex"):
+					ex_lod = int((ex_raw as Dictionary)["lodIndex"])
+			if ex_lod == 0 or upper_name == "LOD0" or upper_name == "LOD_0" or upper_name.ends_with("_LOD0") or upper_name.ends_with("-LOD0"):
+				lod0_nodes.append(n3)
 				matched = true
-			elif upper_name == "LOD1" or upper_name.ends_with("_LOD1"):
-				lod1_nodes.append(child as Node3D)
+			elif ex_lod == 1 or upper_name == "LOD1" or upper_name == "LOD_1" or upper_name.ends_with("_LOD1") or upper_name.ends_with("-LOD1"):
+				lod1_nodes.append(n3)
 				matched = true
-			elif upper_name == "LOD2" or upper_name.ends_with("_LOD2"):
-				lod2_nodes.append(child as Node3D)
+			elif ex_lod == 2 or upper_name == "LOD2" or upper_name == "LOD_2" or upper_name.ends_with("_LOD2") or upper_name.ends_with("-LOD2"):
+				lod2_nodes.append(n3)
 				matched = true
 			elif upper_name == "IMPOSTOR" or upper_name.ends_with("_IMPOSTOR"):
-				impostor_nodes.append(child as Node3D)
+				impostor_nodes.append(n3)
 				matched = true
 		if not matched:
 			_collect_lod_children(child, lod0_nodes, lod1_nodes, lod2_nodes, impostor_nodes)

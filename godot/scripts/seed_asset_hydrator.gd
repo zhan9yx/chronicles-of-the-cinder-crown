@@ -220,6 +220,7 @@ func hydrate_asset(
 			"animator": null,
 			"eye_sockets": [],
 			"eye_materials": [],
+			"lod_nodes": {0: [], 1: [], 2: []},
 			"error": "empty_entry_id",
 		}
 
@@ -263,6 +264,8 @@ func hydrate_asset(
 		visual_node.scale = Vector3(sv, sv, sv)
 
 	asset_root.add_child(visual_node)
+	var lod_nodes: Dictionary = _configure_lod_visibility(visual_node)
+	asset_root.set_meta("lod_nodes", lod_nodes)
 	asset_root.set_meta("hydrated_from", hydrated_from)
 	_hydration_counts[hydrated_from] = int(_hydration_counts.get(hydrated_from, 0)) + 1
 
@@ -291,7 +294,7 @@ func hydrate_asset(
 	var wearable_fitter: WearableFitter = null
 	var wearables_raw: Variant = opts.get("wearables", [])
 	if wearables_raw is Array and not (wearables_raw as Array).is_empty():
-		wearable_fitter = _attach_wearables(asset_root, wearables_raw as Array)
+		wearable_fitter = _attach_wearables(asset_root, wearables_raw as Array, bounds)
 
 	if parent != null and is_instance_valid(parent):
 		parent.add_child(asset_root)
@@ -312,6 +315,7 @@ func hydrate_asset(
 		"eye_sockets": eye_sockets,
 		"eye_materials": eye_materials,
 		"wearable_fitter": wearable_fitter,
+		"lod_nodes": lod_nodes,
 		"glb_path": glb_path,
 		"meta_path": meta_path,
 	}
@@ -522,7 +526,10 @@ func _compute_hierarchy_aabb(root_node: Node3D) -> AABB:
 func _accumulate_aabb(node: Node, parent_xform: Transform3D, state: Dictionary) -> void:
 	var local_xform: Transform3D = parent_xform
 	if node is Node3D:
-		local_xform = parent_xform * (node as Node3D).transform
+		var n3: Node3D = node as Node3D
+		if not n3.visible:
+			return
+		local_xform = parent_xform * n3.transform
 	if node is MeshInstance3D:
 		var mi: MeshInstance3D = node as MeshInstance3D
 		if mi.mesh != null:
@@ -1185,10 +1192,127 @@ func _attach_creature_animator(
 	return anim
 
 
-func _attach_wearables(asset_root: Node3D, wearables: Array) -> WearableFitter:
+func _configure_lod_visibility(root_node: Node3D) -> Dictionary:
+	var lod0_nodes: Array[Node3D] = []
+	var lod1_nodes: Array[Node3D] = []
+	var lod2_nodes: Array[Node3D] = []
+	var inactive_extra_nodes: Array[Node3D] = []
+	if root_node != null:
+		_collect_lod_hierarchy(root_node, lod0_nodes, lod1_nodes, lod2_nodes, inactive_extra_nodes)
+
+	var has_lod0: bool = not lod0_nodes.is_empty()
+	var has_lod1: bool = not lod1_nodes.is_empty()
+	var has_lod2: bool = not lod2_nodes.is_empty()
+
+	if has_lod0:
+		_set_lod_group_visible(lod0_nodes, true)
+		_set_lod_group_visible(lod1_nodes, false)
+		_set_lod_group_visible(lod2_nodes, false)
+	elif has_lod1:
+		_set_lod_group_visible(lod1_nodes, true)
+		_set_lod_group_visible(lod2_nodes, false)
+	elif has_lod2:
+		_set_lod_group_visible(lod2_nodes, true)
+
+	_set_lod_group_visible(inactive_extra_nodes, false)
+
+	return {
+		0: lod0_nodes,
+		1: lod1_nodes,
+		2: lod2_nodes,
+	}
+
+
+func _collect_lod_hierarchy(
+	node: Node,
+	lod0_nodes: Array[Node3D],
+	lod1_nodes: Array[Node3D],
+	lod2_nodes: Array[Node3D],
+	inactive_extra_nodes: Array[Node3D]
+) -> void:
+	for child: Node in node.get_children():
+		if child is Node3D:
+			var n3: Node3D = child as Node3D
+			var lod_idx: int = _detect_node_lod_index(n3)
+			if lod_idx == 0:
+				lod0_nodes.append(n3)
+				continue
+			if lod_idx == 1:
+				lod1_nodes.append(n3)
+				continue
+			if lod_idx == 2:
+				lod2_nodes.append(n3)
+				continue
+			if _node_has_inactive_default_extra(n3):
+				inactive_extra_nodes.append(n3)
+				continue
+		_collect_lod_hierarchy(child, lod0_nodes, lod1_nodes, lod2_nodes, inactive_extra_nodes)
+
+
+func _detect_node_lod_index(node: Node3D) -> int:
+	if node.has_meta("extras"):
+		var ex_raw: Variant = node.get_meta("extras")
+		if ex_raw is Dictionary:
+			var ex: Dictionary = ex_raw as Dictionary
+			if ex.has("lodIndex"):
+				var idx_val: int = int(ex["lodIndex"])
+				if idx_val >= 0 and idx_val <= 2:
+					return idx_val
+			if ex.has("lod"):
+				var lod_v: Variant = ex["lod"]
+				if lod_v is int or lod_v is float:
+					var l_int: int = int(lod_v)
+					if l_int >= 0 and l_int <= 2:
+						return l_int
+				else:
+					var tag_idx: int = _parse_lod_tag_string(str(lod_v))
+					if tag_idx >= 0:
+						return tag_idx
+			if ex.has("layerTag"):
+				var lt_idx: int = _parse_lod_tag_string(str(ex["layerTag"]))
+				if lt_idx >= 0:
+					return lt_idx
+	return _parse_lod_tag_string(node.name)
+
+
+func _parse_lod_tag_string(raw_name: String) -> int:
+	var upper: String = raw_name.strip_edges().to_upper()
+	if upper.is_empty():
+		return -1
+	if upper == "LOD0" or upper == "LOD_0" or upper == "LOD-0" or upper.ends_with("_LOD0") or upper.ends_with("-LOD0") or upper.ends_with("_LOD_0"):
+		return 0
+	if upper == "LOD1" or upper == "LOD_1" or upper == "LOD-1" or upper.ends_with("_LOD1") or upper.ends_with("-LOD1") or upper.ends_with("_LOD_1"):
+		return 1
+	if upper == "LOD2" or upper == "LOD_2" or upper == "LOD-2" or upper.ends_with("_LOD2") or upper.ends_with("-LOD2") or upper.ends_with("_LOD_2"):
+		return 2
+	return -1
+
+
+func _node_has_inactive_default_extra(node: Node3D) -> bool:
+	if not node.has_meta("extras"):
+		return false
+	var ex_raw: Variant = node.get_meta("extras")
+	if ex_raw is Dictionary:
+		var ex: Dictionary = ex_raw as Dictionary
+		if ex.has("activeByDefault") and not bool(ex["activeByDefault"]):
+			return true
+	return false
+
+
+func _set_lod_group_visible(nodes: Array[Node3D], is_vis: bool) -> void:
+	for n: Node3D in nodes:
+		if n != null and is_instance_valid(n):
+			n.visible = is_vis
+
+
+func _attach_wearables(asset_root: Node3D, wearables: Array, host_bounds: AABB = AABB()) -> WearableFitter:
 	var fitter: WearableFitter = WearableFitter.new()
 	fitter.name = "WearableFitter"
 	asset_root.add_child(fitter)
+
+	var host_h: float = host_bounds.size.y if host_bounds.size.y > 0.25 else 1.72
+	var host_w: float = host_bounds.size.x if host_bounds.size.x > 0.12 else 0.56
+	var host_d: float = host_bounds.size.z if host_bounds.size.z > 0.10 else 0.30
 
 	for item: Variant in wearables:
 		var w_id: String = ""
@@ -1216,9 +1340,28 @@ func _attach_wearables(asset_root: Node3D, wearables: Array) -> WearableFitter:
 				"node_name": "Wearable_%s" % slot,
 			}
 		)
-		var w_node: Variant = w_res.get("node", null)
-		if w_node is Node3D:
-			fitter.fit_wearable(asset_root, slot, w_node as Node3D, body_radius)
+		var w_node_var: Variant = w_res.get("node", null)
+		if w_node_var is Node3D:
+			var w_node: Node3D = w_node_var as Node3D
+			var is_garment_slot: bool = slot in ["torso", "chest", "cape", "cloak", "back", "skirt"]
+			var is_cape_slot: bool = slot in ["cape", "cloak", "back"]
+			if is_garment_slot:
+				var w_bounds: AABB = w_res.get("bounds", AABB()) as AABB
+				if w_bounds.size.y > 0.1 and w_bounds.size.x > 0.05:
+					var target_h: float = host_h * (0.64 if is_cape_slot else 0.58)
+					var scale_y: float = clampf(target_h / w_bounds.size.y, 0.45, 1.35)
+					var target_w: float = host_w * (0.96 if is_cape_slot else 1.04)
+					var scale_xz: float = clampf(target_w / w_bounds.size.x, 0.45, 1.35)
+					w_node.scale = Vector3(scale_xz, scale_y, scale_xz)
+					# Hang garment cleanly from shoulder/collar pivot so wind sway rotates around shoulders.
+					var top_y_scaled: float = (w_bounds.position.y + w_bounds.size.y) * scale_y
+					var z_off: float = -maxf(host_d * 0.52, body_radius * 0.55) if is_cape_slot else 0.0
+					w_node.position = Vector3(0.0, -top_y_scaled, z_off)
+
+			var anchor: Node3D = fitter.fit_wearable(asset_root, slot, w_node, body_radius)
+			if is_garment_slot and anchor != null and not (anchor is BoneAttachment3D):
+				var shoulder_y: float = host_h * (0.80 if is_cape_slot else 0.78)
+				anchor.position = Vector3(0.0, shoulder_y, -host_d * 0.12 if is_cape_slot else 0.0)
 	return fitter
 
 
@@ -1459,25 +1602,28 @@ func _append_voxel_prism_to_surface(st: SurfaceTool, center: Vector3, size: Vect
 
 
 func _emit_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+	# Clockwise front-face winding + flat shading (-1 smooth group) for crisp Godot 4 outward normals.
+	st.set_smooth_group(-1)
 	st.set_color(col)
 	st.set_uv(Vector2(0.0, 0.0))
 	st.add_vertex(a)
+	st.set_color(col)
+	st.set_uv(Vector2(1.0, 1.0))
+	st.add_vertex(c)
 	st.set_color(col)
 	st.set_uv(Vector2(1.0, 0.0))
 	st.add_vertex(b)
-	st.set_color(col)
-	st.set_uv(Vector2(1.0, 1.0))
-	st.add_vertex(c)
 
+	st.set_smooth_group(-1)
 	st.set_color(col)
 	st.set_uv(Vector2(0.0, 0.0))
 	st.add_vertex(a)
 	st.set_color(col)
-	st.set_uv(Vector2(1.0, 1.0))
-	st.add_vertex(c)
-	st.set_color(col)
 	st.set_uv(Vector2(0.0, 1.0))
 	st.add_vertex(d)
+	st.set_color(col)
+	st.set_uv(Vector2(1.0, 1.0))
+	st.add_vertex(c)
 
 
 func _resolve_fallback_color(entry_id: String, opts: Dictionary) -> Color:

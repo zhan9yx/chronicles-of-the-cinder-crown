@@ -16,6 +16,23 @@ extends Node3D
 ##   nocturnal eye glow/blink, combat aggro, elemental reactions, and loot drops.
 ## - Zero static Seed*Node type annotations (untyped runtime_node bridge).
 
+const SUPPORTED_ECOLOGY_HABITS: Array[String] = [
+	"patrol",
+	"forage",
+	"rest",
+	"alert",
+	"flee",
+	"pack_call",
+]
+
+const ROLE_DEFAULT_WEARABLES: Dictionary = {
+	"blacksmith": {"entry_id": "c3_ca_garment_runesmith_leather_apron_coat", "slot": "torso"},
+	"mill_overseer": {"entry_id": "c2_ward_upper_copperanvil_riveted_forgecoat", "slot": "torso"},
+	"harbor_merchant": {"entry_id": "c3_gh_garment_corsair_admiral_sea_coat", "slot": "torso"},
+	"guild_master": {"entry_id": "c3_ms_garment_suncrest_chancellor_surcoat", "slot": "torso"},
+	"town_guard": {"entry_id": "c2_ward_cloak_morningstar_heraldic_halfcape", "slot": "cape"},
+}
+
 const NPC_DIALOGUE_PROFILES: Dictionary = {
 	"blacksmith": {
 		"interact_kind": "blacksmith_npc",
@@ -154,6 +171,35 @@ func get_creatures() -> Array[Dictionary]:
 	return _creatures
 
 
+func get_ecology_summary() -> Dictionary:
+	var outfitted_npcs: int = 0
+	for npc: Dictionary in _npcs:
+		var fitter: WearableFitter = npc.get("wearable_fitter", null) as WearableFitter
+		if fitter != null and is_instance_valid(fitter) and fitter.get_fitted_count() >= 1:
+			outfitted_npcs += 1
+
+	var habit_counts: Dictionary = {}
+	var rank_counts: Dictionary = {}
+	var role_counts: Dictionary = {}
+	for c: Dictionary in _creatures:
+		var hab: String = str(c.get("ecology_habit", "patrol"))
+		var rzh: String = str(c.get("rank_zh", "普通"))
+		var rrole: String = str(c.get("combat_role_zh", "哨兵"))
+		habit_counts[hab] = int(habit_counts.get(hab, 0)) + 1
+		rank_counts[rzh] = int(rank_counts.get(rzh, 0)) + 1
+		role_counts[rrole] = int(role_counts.get(rrole, 0)) + 1
+
+	return {
+		"npc_count": _npcs.size(),
+		"outfitted_npc_count": outfitted_npcs,
+		"creature_count": _creatures.size(),
+		"supported_habits": SUPPORTED_ECOLOGY_HABITS.duplicate(),
+		"habit_counts": habit_counts,
+		"rank_counts": rank_counts,
+		"role_counts": role_counts,
+	}
+
+
 func populate_world(
 	hydrator: SeedAssetHydrator,
 	runtime_node: Object,
@@ -249,7 +295,8 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 		if fitter != null and is_instance_valid(fitter):
 			fitter.step_secondary_motion(dt, Vector3.ZERO, wind_vec)
 
-	# 2. Step Option B Creatures & Monsters (ecology AI, spatial steering, combat, Option B eyes)
+	# 2. Step Option B Creatures & Monsters (emergent ecology habits, pack-call, spatial steering, combat, Option B eyes)
+	var fresh_pack_alerts: Dictionary = {}
 	for c: Dictionary in _creatures:
 		var c_node: Node3D = c.get("node", null) as Node3D
 		if c_node == null or not is_instance_valid(c_node):
@@ -281,9 +328,15 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 				status_name = ""
 				_update_creature_hp_label(c)
 
-		# Stun / freeze lock
+		# Stun / freeze lock & pack-call timers
 		var stun_timer: float = maxf(0.0, float(c.get("stun_timer", 0.0)) - dt)
 		c["stun_timer"] = stun_timer
+		var pack_call_cd: float = maxf(0.0, float(c.get("pack_call_cooldown", 0.0)) - dt)
+		c["pack_call_cooldown"] = pack_call_cd
+		var pack_call_active: float = maxf(0.0, float(c.get("pack_call_timer", 0.0)) - dt)
+		c["pack_call_timer"] = pack_call_active
+		var pack_alert_timer: float = maxf(0.0, float(c.get("pack_alert_timer", 0.0)) - dt)
+		c["pack_alert_timer"] = pack_alert_timer
 
 		var disp: String = str(c.get("disposition", "passive"))
 		var home_pos: Vector3 = c.get("home_pos", c_node.position) as Vector3
@@ -293,24 +346,56 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 		var hostile_glow: bool = false
 		var desired_prim: String = str(c.get("active_primitive", "idle"))
 		var desired_vel: Vector3 = Vector3.ZERO
+		var next_habit: String = str(c.get("ecology_habit", "patrol"))
 
 		var to_player: Vector3 = player_pos - c_node.position
 		var horiz_player: Vector3 = Vector3(to_player.x, 0.0, to_player.z)
 		var dist_player: float = horiz_player.length()
+		var hp_ratio: float = float(c.get("hp", 50.0)) / maxf(float(c.get("max_hp", 50.0)), 1.0)
+		var rank_id: String = str(c.get("rank_id", "normal"))
+		var pack_group: String = str(c.get("pack_group", ""))
 
 		if stun_timer > 0.0:
 			desired_prim = "stagger"
 			desired_vel = Vector3.ZERO
+			next_habit = "alert"
 		elif disp == "hostile":
 			var aggro_r: float = float(c.get("aggro_radius", 18.0))
+			var alert_r: float = aggro_r * 1.35
 			var atk_r: float = float(c.get("attack_range", 2.6))
 			var atk_cd: float = maxf(0.0, float(c.get("attack_cooldown", 0.0)) - dt)
 			c["attack_cooldown"] = atk_cd
+			var pack_called_in: bool = pack_alert_timer > 0.0
 
-			if dist_player <= aggro_r and c_node.position.distance_to(home_pos) < roam_r * 2.2:
+			if rank_id == "normal" and hp_ratio <= 0.25 and dist_player <= aggro_r:
+				# Wounded non-elite raider/sentry retreats briefly to preserve pack ecology
+				alertness = 0.90
+				next_habit = "flee"
+				desired_prim = "run"
+				var flee_dir: Vector3 = (-horiz_player).normalized() if dist_player > 0.05 else Vector3.FORWARD
+				desired_vel = flee_dir * speed * 1.25
+				c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(flee_dir.x, flee_dir.z), clampf(dt * 7.0, 0.0, 1.0))
+			elif pack_call_active > 0.0:
+				alertness = 0.96
+				hostile_glow = true
+				next_habit = "pack_call"
+				desired_prim = str(c.get("pack_call_primitive", "pack_howl"))
+				desired_vel = Vector3.ZERO
+				if dist_player > 0.15:
+					c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(horiz_player.x, horiz_player.z), clampf(dt * 6.0, 0.0, 1.0))
+			elif (dist_player <= aggro_r or pack_called_in) and c_node.position.distance_to(home_pos) < roam_r * 2.2:
 				alertness = 0.92
 				hostile_glow = true
-				if dist_player <= atk_r:
+				if bool(c.get("can_pack_call", false)) and pack_call_cd <= 0.0 and dist_player > atk_r * 1.4:
+					c["pack_call_timer"] = 1.4
+					c["pack_call_cooldown"] = 10.0
+					next_habit = "pack_call"
+					desired_prim = str(c.get("pack_call_primitive", "pack_howl"))
+					desired_vel = Vector3.ZERO
+					if not pack_group.is_empty():
+						fresh_pack_alerts[pack_group] = c_node.position
+				elif dist_player <= atk_r:
+					next_habit = "alert"
 					if atk_cd <= 0.0:
 						desired_prim = "attack"
 						c["attack_cooldown"] = float(c.get("attack_interval", 1.8))
@@ -321,24 +406,45 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 					if dist_player > 0.15:
 						c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(horiz_player.x, horiz_player.z), clampf(dt * 8.0, 0.0, 1.0))
 				else:
+					next_habit = "alert"
 					desired_prim = "run" if dist_player > atk_r * 1.8 else "prowl"
-					var chase_dir: Vector3 = horiz_player.normalized()
+					var chase_dir: Vector3 = horiz_player.normalized() if dist_player > 0.05 else Vector3.FORWARD
 					desired_vel = chase_dir * speed * (1.25 if desired_prim == "run" else 0.72)
 					c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(chase_dir.x, chase_dir.z), clampf(dt * 6.5, 0.0, 1.0))
+			elif dist_player <= alert_r:
+				alertness = 0.74
+				next_habit = "alert"
+				desired_prim = str(c.get("alert_primitive", "scan"))
+				desired_vel = Vector3.ZERO
+				if dist_player > 0.15:
+					c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(horiz_player.x, horiz_player.z), clampf(dt * 5.0, 0.0, 1.0))
 			else:
 				var patrol_out: Dictionary = _step_ecology_patrol(c, c_node, home_pos, roam_r, speed * 0.55, dt)
 				desired_prim = str(patrol_out["primitive"])
 				desired_vel = patrol_out["velocity"] as Vector3
-		elif disp == "skittish" and dist_player < 5.5:
+				next_habit = str(patrol_out["habit"])
+		elif disp == "skittish" and dist_player < 6.5:
 			alertness = 0.85
+			next_habit = "flee"
 			desired_prim = "run"
 			var away_dir: Vector3 = (-horiz_player).normalized() if dist_player > 0.05 else Vector3.FORWARD
 			desired_vel = away_dir * speed * 1.35
 			c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(away_dir.x, away_dir.z), clampf(dt * 7.0, 0.0, 1.0))
+		elif disp == "skittish" and dist_player < 11.0:
+			alertness = 0.64
+			next_habit = "alert"
+			desired_prim = "listen"
+			desired_vel = Vector3.ZERO
+			if dist_player > 0.15:
+				c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(horiz_player.x, horiz_player.z), clampf(dt * 4.0, 0.0, 1.0))
 		else:
 			var eco_out: Dictionary = _step_ecology_patrol(c, c_node, home_pos, roam_r, speed * 0.45, dt)
 			desired_prim = str(eco_out["primitive"])
 			desired_vel = eco_out["velocity"] as Vector3
+			next_habit = str(eco_out["habit"])
+
+		c["ecology_habit"] = next_habit
+		c_node.set_meta("ecology_habit", next_habit)
 
 		# Apply knockback decay + horizontal steering while preserving terrace ground Y
 		var kb_vel: Vector3 = c.get("knockback_vel", Vector3.ZERO) as Vector3
@@ -361,8 +467,8 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 				c["active_primitive"] = desired_prim
 				anim.transition_to_cue({
 					"primitive": desired_prim,
-					"channel": "combat" if desired_prim == "attack" else ("locomotion" if desired_prim in ["walk", "run", "prowl", "trot"] else "posture"),
-					"intensity": 0.90 if desired_prim in ["attack", "run"] else 0.65,
+					"channel": "combat" if desired_prim == "attack" else ("social" if next_habit == "pack_call" else ("locomotion" if desired_prim in ["walk", "run", "prowl", "trot"] else "posture")),
+					"intensity": 0.90 if desired_prim in ["attack", "run"] or next_habit == "pack_call" else 0.65,
 					"loop_mode": "once" if desired_prim == "attack" else "loop",
 					"variant_seed": int(c.get("seed", 1)),
 				}, 0.18)
@@ -371,6 +477,21 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 			var eye_st: Dictionary = anim.get_eye_state()
 			c["last_eye_state"] = eye_st
 			_sync_eye_materials(c, eye_st, ambient_light, hostile_glow)
+
+	# Propagate pack_call rally alerts to nearby packmates within 28m
+	if not fresh_pack_alerts.is_empty():
+		for ally: Dictionary in _creatures:
+			if not bool(ally.get("alive", true)):
+				continue
+			var pg: String = str(ally.get("pack_group", ""))
+			if not fresh_pack_alerts.has(pg):
+				continue
+			var a_node: Node3D = ally.get("node", null) as Node3D
+			if a_node == null or not is_instance_valid(a_node):
+				continue
+			var call_origin: Vector3 = fresh_pack_alerts[pg] as Vector3
+			if a_node.position.distance_to(call_origin) <= 28.0:
+				ally["pack_alert_timer"] = maxf(float(ally.get("pack_alert_timer", 0.0)), 6.0)
 
 
 func interact_nearest(player_pos: Vector3, forward: Vector3, max_dist: float = 4.0) -> Dictionary:
@@ -695,12 +816,16 @@ func _spawn_npc(
 
 	var wearables: Array = []
 	var w_id: String = str(spec.get("wearable_id", "")).strip_edges()
-	if not w_id.is_empty():
-		wearables.append({
-			"entry_id": w_id,
-			"slot": str(spec.get("wearable_slot", "torso")),
-			"body_radius": 0.28,
-		})
+	var w_slot: String = str(spec.get("wearable_slot", "torso")).strip_edges().to_lower()
+	if w_id.is_empty():
+		var default_w: Dictionary = ROLE_DEFAULT_WEARABLES.get(role, ROLE_DEFAULT_WEARABLES["town_guard"]) as Dictionary
+		w_id = str(default_w.get("entry_id", "c2_ward_cloak_morningstar_heraldic_halfcape"))
+		w_slot = str(default_w.get("slot", "cape"))
+	wearables.append({
+		"entry_id": w_id,
+		"slot": w_slot,
+		"body_radius": 0.28,
+	})
 
 	var profile: Dictionary = NPC_DIALOGUE_PROFILES.get(role, NPC_DIALOGUE_PROFILES["town_guard"]) as Dictionary
 	var hres: Dictionary = hydrator.hydrate_asset(
@@ -744,6 +869,11 @@ func _spawn_npc(
 	ibody.add_child(icol)
 	node.add_child(ibody)
 
+	var fitter_res: WearableFitter = hres.get("wearable_fitter", null) as WearableFitter
+	var fitted_cnt: int = fitter_res.get_fitted_count() if (fitter_res != null and is_instance_valid(fitter_res)) else 0
+	node.set_meta("npc_role", role)
+	node.set_meta("outfitted", fitted_cnt >= 1)
+
 	return {
 		"id": npc_id,
 		"entry_id": entry_id,
@@ -755,7 +885,9 @@ func _spawn_npc(
 		"hydrated_from": src,
 		"node": node,
 		"animator": hres.get("animator", null),
-		"wearable_fitter": hres.get("wearable_fitter", null),
+		"wearable_fitter": fitter_res,
+		"outfitted": fitted_cnt >= 1,
+		"wearable_count": fitted_cnt,
 		"eye_materials": hres.get("eye_materials", []),
 		"home_pos": pos,
 		"home_yaw": yaw,
@@ -811,6 +943,20 @@ func _spawn_creature(
 		hp_label.modulate = Color(1.0, 0.88, 0.80, 1.0)
 		node.add_child(hp_label)
 
+	var rank_id: String = str(spec.get("rank_id", "normal"))
+	var rank_zh: String = str(spec.get("rank_zh", "普通"))
+	var combat_role_id: String = str(spec.get("combat_role_id", "sentry"))
+	var combat_role_zh: String = str(spec.get("combat_role_zh", "哨兵"))
+	var initial_habit: String = str(spec.get("initial_habit", "patrol"))
+	var pack_group: String = str(spec.get("pack_group", ""))
+
+	node.set_meta("rank_id", rank_id)
+	node.set_meta("rank_zh", rank_zh)
+	node.set_meta("combat_role_id", combat_role_id)
+	node.set_meta("combat_role_zh", combat_role_zh)
+	node.set_meta("ecology_habit", initial_habit)
+	node.set_meta("pack_group", pack_group)
+
 	var rec: Dictionary = {
 		"id": cid,
 		"entry_id": entry_id,
@@ -820,6 +966,18 @@ func _spawn_creature(
 		"archetype": str(spec.get("archetype", "quadruped")),
 		"disposition": disp,
 		"nocturnal": bool(spec.get("nocturnal", false)),
+		"rank_id": rank_id,
+		"rank_zh": rank_zh,
+		"combat_role_id": combat_role_id,
+		"combat_role_zh": combat_role_zh,
+		"ecology_habit": initial_habit,
+		"pack_group": pack_group,
+		"can_pack_call": bool(spec.get("can_pack_call", false)),
+		"pack_call_primitive": str(spec.get("pack_call_primitive", "pack_howl")),
+		"alert_primitive": str(spec.get("alert_primitive", "scan")),
+		"pack_call_cooldown": 0.0,
+		"pack_call_timer": 0.0,
+		"pack_alert_timer": 0.0,
 		"hydrated_from": src,
 		"node": node,
 		"animator": hres.get("animator", null),
@@ -876,18 +1034,35 @@ func _step_ecology_patrol(
 		target = home_pos + Vector3(cos(angle) * rad, 0.0, sin(angle) * rad)
 		c["wander_target"] = target
 		c["ai_timer"] = 2.4 + float(posmod(seed_v * 11, 25)) * 0.1
+	else:
+		c["ai_timer"] = timer
 
-	c["ai_timer"] = timer
+	var habit: String = _classify_habit_from_primitive(cur_prim)
 	if cur_prim in ["walk", "trot", "prowl", "hop"]:
 		var delta_t: Vector3 = target - c_node.position
 		var horiz: Vector3 = Vector3(delta_t.x, 0.0, delta_t.z)
 		if horiz.length() > 0.6:
 			var dir: Vector3 = horiz.normalized()
 			c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(dir.x, dir.z), clampf(dt * 4.0, 0.0, 1.0))
-			return {"primitive": cur_prim, "velocity": dir * walk_speed}
-		return {"primitive": "idle", "velocity": Vector3.ZERO}
+			return {"primitive": cur_prim, "velocity": dir * walk_speed, "habit": "patrol"}
+		return {"primitive": "idle", "velocity": Vector3.ZERO, "habit": "rest"}
 
-	return {"primitive": cur_prim, "velocity": Vector3.ZERO}
+	return {"primitive": cur_prim, "velocity": Vector3.ZERO, "habit": habit}
+
+
+func _classify_habit_from_primitive(prim: String) -> String:
+	var p: String = prim.strip_edges().to_lower()
+	if p in ["walk", "trot", "prowl", "hop"]:
+		return "patrol"
+	if p in ["graze", "peck", "sniff", "forage", "ruminate"]:
+		return "forage"
+	if p in ["pack_howl", "roar", "bipedal_stand_roar", "cackle_taunt"]:
+		return "pack_call"
+	if p in ["listen", "scan", "brace"]:
+		return "alert"
+	if p in ["run", "flee_panic"]:
+		return "flee"
+	return "rest"
 
 
 func _sync_eye_materials(
@@ -930,13 +1105,15 @@ func _update_creature_hp_label(c: Dictionary) -> void:
 	if lbl == null or not is_instance_valid(lbl):
 		return
 	var name_zh: String = str(c.get("name_zh", ""))
+	var rank_zh: String = str(c.get("rank_zh", "普通"))
+	var role_zh: String = str(c.get("combat_role_zh", "战士"))
 	if not bool(c.get("alive", true)):
-		lbl.text = "%s [可拾取战利品]" % name_zh
+		lbl.text = "[%s/%s] %s [可拾取战利品]" % [rank_zh, role_zh, name_zh]
 		lbl.modulate = Color(0.95, 0.86, 0.42, 1.0)
 		return
 	var status: String = str(c.get("element_status", ""))
 	var tag: String = " [%s]" % status.to_upper() if not status.is_empty() else ""
-	lbl.text = "%s %.0f/%.0f%s" % [name_zh, float(c.get("hp", 0.0)), float(c.get("max_hp", 1.0)), tag]
+	lbl.text = "[%s/%s] %s %.0f/%.0f%s" % [rank_zh, role_zh, name_zh, float(c.get("hp", 0.0)), float(c.get("max_hp", 1.0)), tag]
 
 
 func _resolve_npc_specs(world_layout: Dictionary) -> Array:
@@ -945,28 +1122,28 @@ func _resolve_npc_specs(world_layout: Dictionary) -> Array:
 		return layout_npcs as Array
 
 	var spawns: Dictionary = world_layout.get("district_spawns", {}) as Dictionary
-	var mill_p: Vector3 = _vec3_from_variant(spawns.get("hydro_mill", Vector3(-292.0, 34.0, -504.0)))
-	var harbor_p: Vector3 = _vec3_from_variant(spawns.get("harbor_quay", Vector3(-210.0, 2.0, -184.0)))
+	var mill_p: Vector3 = _vec3_from_variant(spawns.get("hydro_mill", Vector3(-324.0, 34.0, -468.0)))
+	var harbor_p: Vector3 = _vec3_from_variant(spawns.get("harbor_quay", Vector3(-198.0, 2.0, -186.0)))
 	var market_p: Vector3 = _vec3_from_variant(spawns.get("market_plaza", Vector3(68.0, 12.0, -440.0)))
 	var guild_p: Vector3 = _vec3_from_variant(spawns.get("guild_terrace", Vector3(-16.0, 42.0, -640.0)))
-	var citadel_p: Vector3 = _vec3_from_variant(spawns.get("citadel_crown", Vector3(344.0, 136.0, -1072.0)))
+	var citadel_p: Vector3 = _vec3_from_variant(spawns.get("citadel_crown", Vector3(344.0, 136.0, -1066.0)))
 
 	return [
-		{"id": "npc_blacksmith_bren", "role": "blacksmith", "name_zh": "铜砧铁匠布伦", "name_en": "Bren the Smith", "entry_id": "c2_rc_race_copperanvil_shield_dwarf", "wearable_id": "c3_ca_garment_runesmith_leather_apron_coat", "wearable_slot": "torso", "district": "hydro_mill", "pos": mill_p + Vector3(8.0, 0.0, 10.5), "rot_y_deg": 145.0},
-		{"id": "npc_mill_overseer_tomas", "role": "mill_overseer", "name_zh": "磨坊总监托马斯", "name_en": "Overseer Tomas", "entry_id": "c2_rc_race_clockwork_rock_gnome", "wearable_id": "c2_ward_upper_copperanvil_riveted_forgecoat", "wearable_slot": "torso", "district": "hydro_mill", "pos": mill_p + Vector3(-9.0, 0.0, -5.0), "rot_y_deg": 35.0},
-		{"id": "npc_harbor_merchant_selene", "role": "harbor_merchant", "name_zh": "灰港海商塞琳", "name_en": "Merchant Selene", "entry_id": "c2_rc_race_rivervale_lightfoot_halfling", "wearable_id": "c3_gh_garment_corsair_admiral_sea_coat", "wearable_slot": "torso", "district": "harbor_quay", "pos": harbor_p + Vector3(4.0, 0.0, 6.0), "rot_y_deg": 180.0},
+		{"id": "npc_blacksmith_bren", "role": "blacksmith", "name_zh": "铜砧铁匠布伦", "name_en": "Bren the Smith", "entry_id": "c2_rc_race_copperanvil_shield_dwarf", "wearable_id": "c3_ca_garment_runesmith_leather_apron_coat", "wearable_slot": "torso", "district": "hydro_mill", "pos": mill_p + Vector3(40.0, 0.0, -25.5), "rot_y_deg": 145.0},
+		{"id": "npc_mill_overseer_tomas", "role": "mill_overseer", "name_zh": "磨坊总监托马斯", "name_en": "Overseer Tomas", "entry_id": "c2_rc_race_clockwork_rock_gnome", "wearable_id": "c2_ward_upper_copperanvil_riveted_forgecoat", "wearable_slot": "torso", "district": "hydro_mill", "pos": mill_p + Vector3(12.0, 0.0, -11.0), "rot_y_deg": -35.0},
+		{"id": "npc_harbor_merchant_selene", "role": "harbor_merchant", "name_zh": "灰港海商塞琳", "name_en": "Merchant Selene", "entry_id": "c2_rc_race_rivervale_lightfoot_halfling", "wearable_id": "c3_gh_garment_corsair_admiral_sea_coat", "wearable_slot": "torso", "district": "harbor_quay", "pos": harbor_p + Vector3(4.0, 0.0, 8.0), "rot_y_deg": 180.0},
 		{"id": "npc_guild_master_aldric", "role": "guild_master", "name_zh": "行会大掌柜奥德里克", "name_en": "Guild Master Aldric", "entry_id": "c2_rc_race_morningstar_human", "wearable_id": "c3_ms_garment_suncrest_chancellor_surcoat", "wearable_slot": "torso", "district": "guild_terrace", "pos": guild_p + Vector3(6.0, 0.0, 6.0), "rot_y_deg": -115.0},
-		{"id": "npc_guard_harbor_01", "role": "town_guard", "name_zh": "港门卫队长卡斯", "name_en": "Guard Captain Cass", "entry_id": "c2_rc_race_ironthorn_half_orc", "wearable_id": "c2_ward_cloak_morningstar_heraldic_halfcape", "wearable_slot": "cape", "district": "harbor_quay", "pos": harbor_p + Vector3(-12.0, 0.0, -6.0), "rot_y_deg": 60.0},
-		{"id": "npc_guard_market_02", "role": "town_guard", "name_zh": "市集巡城卫兵琳", "name_en": "Market Watch Lin", "entry_id": "c2_rc_race_dawn_aasimar", "wearable_id": "c2_ward_cloak_morningstar_heraldic_halfcape", "wearable_slot": "cape", "district": "market_plaza", "pos": market_p + Vector3(-8.0, 0.0, 8.0), "rot_y_deg": 20.0},
-		{"id": "npc_guard_citadel_03", "role": "town_guard", "name_zh": "上城禁卫雷恩", "name_en": "Citadel Sentinel Raine", "entry_id": "c2_rc_race_morningstar_human", "wearable_id": "c2_ward_cloak_morningstar_heraldic_halfcape", "wearable_slot": "cape", "district": "citadel_crown", "pos": citadel_p + Vector3(-10.0, 0.0, -8.0), "rot_y_deg": 165.0},
+		{"id": "npc_guard_harbor_01", "role": "town_guard", "name_zh": "港门卫队长卡斯", "name_en": "Guard Captain Cass", "entry_id": "c2_rc_race_ironthorn_half_orc", "wearable_id": "c2_ward_cloak_morningstar_heraldic_halfcape", "wearable_slot": "cape", "district": "harbor_quay", "pos": harbor_p + Vector3(-2.0, 0.0, -8.0), "rot_y_deg": 60.0},
+		{"id": "npc_guard_market_02", "role": "town_guard", "name_zh": "市集巡城卫兵琳", "name_en": "Market Watch Lin", "entry_id": "c2_rc_race_dawn_aasimar", "wearable_id": "c2_ward_cloak_morningstar_heraldic_halfcape", "wearable_slot": "cape", "district": "market_plaza", "pos": market_p + Vector3(4.0, 0.0, 6.0), "rot_y_deg": -25.0},
+		{"id": "npc_guard_citadel_03", "role": "town_guard", "name_zh": "上城禁卫雷恩", "name_en": "Citadel Sentinel Raine", "entry_id": "c2_rc_race_morningstar_human", "wearable_id": "c2_ward_cloak_morningstar_heraldic_halfcape", "wearable_slot": "cape", "district": "citadel_crown", "pos": citadel_p + Vector3(-10.0, 0.0, 2.0), "rot_y_deg": 165.0},
 	]
 
 
 func _build_ecology_roster(world_layout: Dictionary) -> Array:
 	var anchors: Dictionary = world_layout.get("wilds_anchors", {}) as Dictionary
 	var p_birds_market: Vector3 = _anchor_pos(anchors, "town_birds_market", Vector3(74.0, 12.0, -424.0))
-	var p_birds_mill: Vector3 = _anchor_pos(anchors, "town_birds_mill", Vector3(-298.0, 34.0, -498.0))
-	var p_birds_harbor: Vector3 = _anchor_pos(anchors, "town_birds_harbor", Vector3(-202.0, 2.0, -172.0))
+	var p_birds_mill: Vector3 = _anchor_pos(anchors, "town_birds_mill", Vector3(-304.0, 34.0, -488.0))
+	var p_birds_harbor: Vector3 = _anchor_pos(anchors, "town_birds_harbor", Vector3(-190.0, 2.0, -166.0))
 	var p_meadow: Vector3 = _anchor_pos(anchors, "meadow_pasture", Vector3(-716.0, 34.0, -548.0))
 	var p_goblin: Vector3 = _anchor_pos(anchors, "goblin_camp", Vector3(-808.0, 34.0, -648.0))
 	var p_wolf: Vector3 = _anchor_pos(anchors, "wolf_pack_ridge", Vector3(-828.0, 34.0, -708.0))
@@ -976,26 +1153,26 @@ func _build_ecology_roster(world_layout: Dictionary) -> Array:
 
 	return [
 		# Town avian ecology (crows, street doves, eave swallows)
-		{"id": "eco_crow_mill_01", "entry_id": "cfam_crow_base", "name_zh": "磨坊屋檐乌鸦", "zone": "town_avian", "family_id": "sparrow", "archetype": "avian_winged", "disposition": "passive", "nocturnal": false, "pos": p_birds_mill + Vector3(2.0, 0.0, -2.0), "roam_radius": 7.0, "move_speed": 1.6, "fallback_size": Vector3(0.32, 0.34, 0.42), "eco_primitives": ["idle", "preen", "peck", "hop"], "initial_primitive": "preen"},
-		{"id": "eco_doves_market_01", "entry_id": "c10_amb_plaza_white_doves", "name_zh": "广场白鸽", "zone": "town_avian", "family_id": "sparrow", "archetype": "avian_winged", "disposition": "passive", "nocturnal": false, "pos": p_birds_market, "roam_radius": 9.0, "move_speed": 1.5, "fallback_size": Vector3(0.30, 0.28, 0.36), "eco_primitives": ["peck", "hop", "preen", "idle"], "initial_primitive": "peck"},
-		{"id": "eco_swallows_harbor_01", "entry_id": "c10_amb_eave_house_swallows", "name_zh": "港檐家燕", "zone": "town_avian", "family_id": "sparrow", "archetype": "avian_winged", "disposition": "passive", "nocturnal": false, "pos": p_birds_harbor, "roam_radius": 10.0, "move_speed": 1.8, "fallback_size": Vector3(0.24, 0.22, 0.30), "eco_primitives": ["preen", "fan", "idle", "hop"], "initial_primitive": "idle"},
+		{"id": "eco_crow_mill_01", "entry_id": "cfam_crow_base", "name_zh": "磨坊屋檐乌鸦", "zone": "town_avian", "family_id": "sparrow", "archetype": "avian_winged", "disposition": "passive", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "town_flock", "initial_habit": "rest", "pos": p_birds_mill + Vector3(2.0, 0.0, -2.0), "roam_radius": 7.0, "move_speed": 1.6, "fallback_size": Vector3(0.32, 0.34, 0.42), "eco_primitives": ["idle", "preen", "peck", "hop"], "initial_primitive": "preen"},
+		{"id": "eco_doves_market_01", "entry_id": "c10_amb_plaza_white_doves", "name_zh": "广场白鸽", "zone": "town_avian", "family_id": "sparrow", "archetype": "avian_winged", "disposition": "passive", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "town_flock", "initial_habit": "forage", "pos": p_birds_market, "roam_radius": 9.0, "move_speed": 1.5, "fallback_size": Vector3(0.30, 0.28, 0.36), "eco_primitives": ["peck", "hop", "preen", "idle"], "initial_primitive": "peck"},
+		{"id": "eco_swallows_harbor_01", "entry_id": "c10_amb_eave_house_swallows", "name_zh": "港檐家燕", "zone": "town_avian", "family_id": "sparrow", "archetype": "avian_winged", "disposition": "passive", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "town_flock", "initial_habit": "rest", "pos": p_birds_harbor, "roam_radius": 10.0, "move_speed": 1.8, "fallback_size": Vector3(0.24, 0.22, 0.30), "eco_primitives": ["preen", "fan", "idle", "hop"], "initial_primitive": "idle"},
 
 		# Outer meadow passive wildlife (highland sheep, sika deer, glade fawn, red fox)
-		{"id": "eco_sheep_meadow_01", "entry_id": "c2_fauna_highland_wool_sheep", "name_zh": "高地绵羊", "zone": "meadow", "family_id": "sheep", "archetype": "quadruped", "disposition": "passive", "nocturnal": false, "pos": p_meadow + Vector3(-6.0, 0.0, 4.0), "roam_radius": 16.0, "move_speed": 1.7, "fallback_size": Vector3(0.65, 0.92, 1.25), "eco_primitives": ["graze", "ruminate", "walk", "idle"], "initial_primitive": "graze"},
-		{"id": "eco_deer_meadow_01", "entry_id": "c2_fauna_forest_sika_deer", "name_zh": "林间梅花鹿", "zone": "meadow", "family_id": "deer", "archetype": "quadruped", "disposition": "skittish", "nocturnal": false, "pos": p_meadow + Vector3(8.0, 0.0, -5.0), "roam_radius": 20.0, "move_speed": 2.9, "fallback_size": Vector3(0.58, 1.38, 1.48), "eco_primitives": ["graze", "listen", "walk", "idle"], "initial_primitive": "idle"},
-		{"id": "eco_fawn_meadow_01", "entry_id": "c4_eb_pet_emerald_glade_fawn", "name_zh": "翠林梅花幼鹿", "zone": "meadow", "family_id": "deer", "archetype": "quadruped", "disposition": "skittish", "nocturnal": false, "pos": p_meadow + Vector3(10.5, 0.0, -3.5), "roam_radius": 14.0, "move_speed": 2.6, "fallback_size": Vector3(0.42, 0.86, 0.96), "eco_primitives": ["hop", "graze", "idle", "walk"], "initial_primitive": "hop"},
-		{"id": "eco_fox_meadow_01", "entry_id": "c5_fau_woodland_red_fox", "name_zh": "林缘红狐", "zone": "meadow", "family_id": "fox", "archetype": "quadruped", "disposition": "skittish", "nocturnal": true, "pos": p_meadow + Vector3(-12.0, 0.0, -10.0), "roam_radius": 18.0, "move_speed": 3.1, "fallback_size": Vector3(0.38, 0.56, 0.98), "eco_primitives": ["sniff", "prowl", "trot", "idle"], "initial_primitive": "sniff"},
+		{"id": "eco_sheep_meadow_01", "entry_id": "c2_fauna_highland_wool_sheep", "name_zh": "高地绵羊", "zone": "meadow", "family_id": "sheep", "archetype": "quadruped", "disposition": "passive", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "meadow_herd", "initial_habit": "forage", "pos": p_meadow + Vector3(-6.0, 0.0, 4.0), "roam_radius": 16.0, "move_speed": 1.7, "fallback_size": Vector3(0.65, 0.92, 1.25), "eco_primitives": ["graze", "ruminate", "walk", "idle"], "initial_primitive": "graze"},
+		{"id": "eco_deer_meadow_01", "entry_id": "c2_fauna_forest_sika_deer", "name_zh": "林间梅花鹿", "zone": "meadow", "family_id": "deer", "archetype": "quadruped", "disposition": "skittish", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "meadow_herd", "initial_habit": "alert", "pos": p_meadow + Vector3(8.0, 0.0, -5.0), "roam_radius": 20.0, "move_speed": 2.9, "fallback_size": Vector3(0.58, 1.38, 1.48), "eco_primitives": ["graze", "listen", "walk", "idle"], "initial_primitive": "idle"},
+		{"id": "eco_fawn_meadow_01", "entry_id": "c4_eb_pet_emerald_glade_fawn", "name_zh": "翠林梅花幼鹿", "zone": "meadow", "family_id": "deer", "archetype": "quadruped", "disposition": "skittish", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "meadow_herd", "initial_habit": "patrol", "pos": p_meadow + Vector3(10.5, 0.0, -3.5), "roam_radius": 14.0, "move_speed": 2.6, "fallback_size": Vector3(0.42, 0.86, 0.96), "eco_primitives": ["hop", "graze", "idle", "walk"], "initial_primitive": "hop"},
+		{"id": "eco_fox_meadow_01", "entry_id": "c5_fau_woodland_red_fox", "name_zh": "林缘红狐", "zone": "meadow", "family_id": "fox", "archetype": "quadruped", "disposition": "skittish", "nocturnal": true, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "raider", "combat_role_zh": "掠夺者", "pack_group": "meadow_fox", "initial_habit": "forage", "pos": p_meadow + Vector3(-12.0, 0.0, -10.0), "roam_radius": 18.0, "move_speed": 3.1, "fallback_size": Vector3(0.38, 0.56, 0.98), "eco_primitives": ["sniff", "prowl", "trot", "idle"], "initial_primitive": "sniff"},
 
 		# Outer wilds hostile camp & wolf pack (real GLBs present in m1_samples + catalog!)
-		{"id": "wild_goblin_scav_01", "entry_id": "cfam_goblin_camp_scavenger", "name_zh": "林墟拾荒哥布林", "zone": "outer_wilds", "family_id": "goblin", "archetype": "biped", "attack_style": "nimble_stab", "disposition": "hostile", "nocturnal": false, "pos": p_goblin + Vector3(-3.0, 0.0, 2.0), "roam_radius": 14.0, "move_speed": 3.2, "aggro_radius": 16.0, "attack_range": 2.3, "max_hp": 55.0, "fallback_size": Vector3(0.63, 1.12, 0.42), "eco_primitives": ["idle", "prowl", "cackle_taunt", "walk"], "initial_primitive": "prowl", "loot_table": ["goblin_scrap_dagger", "rusty_gear_buckle"], "gold_drop": 18, "xp_reward": 35},
-		{"id": "wild_goblin_scav_02", "entry_id": "cfam_goblin_camp_scavenger", "name_zh": "营地斥候哥布林", "zone": "outer_wilds", "family_id": "goblin", "archetype": "biped", "attack_style": "nimble_stab", "disposition": "hostile", "nocturnal": false, "pos": p_goblin + Vector3(4.5, 0.0, -3.5), "roam_radius": 14.0, "move_speed": 3.2, "aggro_radius": 16.0, "attack_range": 2.3, "max_hp": 55.0, "fallback_size": Vector3(0.63, 1.12, 0.42), "eco_primitives": ["idle", "walk", "sniff", "cackle_taunt"], "initial_primitive": "idle", "loot_table": ["goblin_coin_pouch", "flint_shard"], "gold_drop": 20, "xp_reward": 35},
-		{"id": "wild_wolf_alpha_01", "entry_id": "cfam_wolf_grey_pack", "name_zh": "林缘灰狼头狼", "zone": "outer_wilds", "family_id": "wolf", "archetype": "quadruped", "attack_style": "canid_lunge_bite", "disposition": "hostile", "nocturnal": true, "pos": p_wolf + Vector3(-4.0, 0.0, 2.0), "roam_radius": 18.0, "move_speed": 4.0, "aggro_radius": 20.0, "attack_range": 2.5, "max_hp": 75.0, "fallback_size": Vector3(0.44, 0.95, 1.72), "eco_primitives": ["prowl", "pack_howl", "trot", "idle"], "initial_primitive": "prowl", "loot_table": ["grey_wolf_pelt", "wolf_fang"], "gold_drop": 24, "xp_reward": 48},
-		{"id": "wild_wolf_pack_02", "entry_id": "cfam_wolf_grey_pack", "name_zh": "林缘灰狼猎手", "zone": "outer_wilds", "family_id": "wolf", "archetype": "quadruped", "attack_style": "canid_lunge_bite", "disposition": "hostile", "nocturnal": true, "pos": p_wolf + Vector3(5.0, 0.0, -4.0), "roam_radius": 18.0, "move_speed": 3.9, "aggro_radius": 20.0, "attack_range": 2.5, "max_hp": 65.0, "fallback_size": Vector3(0.44, 0.95, 1.72), "eco_primitives": ["walk", "sniff", "prowl", "idle"], "initial_primitive": "walk", "loot_table": ["grey_wolf_pelt"], "gold_drop": 20, "xp_reward": 42},
+		{"id": "wild_goblin_scav_01", "entry_id": "cfam_goblin_camp_scavenger", "name_zh": "林墟拾荒哥布林", "zone": "outer_wilds", "family_id": "goblin", "archetype": "biped", "attack_style": "nimble_stab", "disposition": "hostile", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "raider", "combat_role_zh": "掠夺者", "pack_group": "goblin_camp", "can_pack_call": true, "pack_call_primitive": "cackle_taunt", "alert_primitive": "scan", "initial_habit": "patrol", "pos": p_goblin + Vector3(-3.0, 0.0, 2.0), "roam_radius": 14.0, "move_speed": 3.2, "aggro_radius": 16.0, "attack_range": 2.3, "max_hp": 55.0, "fallback_size": Vector3(0.63, 1.12, 0.42), "eco_primitives": ["idle", "prowl", "cackle_taunt", "walk"], "initial_primitive": "prowl", "loot_table": ["goblin_scrap_dagger", "rusty_gear_buckle"], "gold_drop": 18, "xp_reward": 35},
+		{"id": "wild_goblin_scav_02", "entry_id": "cfam_goblin_camp_scavenger", "name_zh": "营地斥候哥布林", "zone": "outer_wilds", "family_id": "goblin", "archetype": "biped", "attack_style": "nimble_stab", "disposition": "hostile", "nocturnal": false, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "goblin_camp", "can_pack_call": true, "pack_call_primitive": "cackle_taunt", "alert_primitive": "listen", "initial_habit": "patrol", "pos": p_goblin + Vector3(4.5, 0.0, -3.5), "roam_radius": 14.0, "move_speed": 3.2, "aggro_radius": 16.0, "attack_range": 2.3, "max_hp": 55.0, "fallback_size": Vector3(0.63, 1.12, 0.42), "eco_primitives": ["idle", "walk", "sniff", "cackle_taunt"], "initial_primitive": "idle", "loot_table": ["goblin_coin_pouch", "flint_shard"], "gold_drop": 20, "xp_reward": 35},
+		{"id": "wild_wolf_alpha_01", "entry_id": "cfam_wolf_grey_pack", "name_zh": "林缘灰狼头狼", "zone": "outer_wilds", "family_id": "wolf", "archetype": "quadruped", "attack_style": "canid_lunge_bite", "disposition": "hostile", "nocturnal": true, "rank_id": "elite", "rank_zh": "精英", "combat_role_id": "raider", "combat_role_zh": "掠夺者", "pack_group": "wolf_pack", "can_pack_call": true, "pack_call_primitive": "pack_howl", "alert_primitive": "listen", "initial_habit": "patrol", "pos": p_wolf + Vector3(-4.0, 0.0, 2.0), "roam_radius": 18.0, "move_speed": 4.0, "aggro_radius": 20.0, "attack_range": 2.5, "max_hp": 75.0, "fallback_size": Vector3(0.44, 0.95, 1.72), "eco_primitives": ["prowl", "pack_howl", "trot", "idle"], "initial_primitive": "prowl", "loot_table": ["grey_wolf_pelt", "wolf_fang"], "gold_drop": 24, "xp_reward": 48},
+		{"id": "wild_wolf_pack_02", "entry_id": "cfam_wolf_grey_pack", "name_zh": "林缘灰狼猎手", "zone": "outer_wilds", "family_id": "wolf", "archetype": "quadruped", "attack_style": "canid_lunge_bite", "disposition": "hostile", "nocturnal": true, "rank_id": "normal", "rank_zh": "普通", "combat_role_id": "raider", "combat_role_zh": "掠夺者", "pack_group": "wolf_pack", "can_pack_call": false, "alert_primitive": "sniff", "initial_habit": "patrol", "pos": p_wolf + Vector3(5.0, 0.0, -4.0), "roam_radius": 18.0, "move_speed": 3.9, "aggro_radius": 20.0, "attack_range": 2.5, "max_hp": 65.0, "fallback_size": Vector3(0.44, 0.95, 1.72), "eco_primitives": ["walk", "sniff", "prowl", "idle"], "initial_primitive": "walk", "loot_table": ["grey_wolf_pelt"], "gold_drop": 20, "xp_reward": 42},
 
 		# Frontier ruins elite & apex monsters (mossback bear, steam slag golem, redsand frilldrake)
-		{"id": "ruin_mossback_bear_01", "entry_id": "c6_mhe_mossback_bear", "name_zh": "苔背岩熊", "zone": "frontier_ruins", "family_id": "bear", "archetype": "quadruped", "attack_style": "bear_maul", "disposition": "hostile", "nocturnal": false, "pos": p_bear, "roam_radius": 16.0, "move_speed": 3.1, "aggro_radius": 18.0, "attack_range": 3.2, "max_hp": 150.0, "fallback_size": Vector3(1.35, 1.65, 2.35), "eco_primitives": ["idle", "walk", "bipedal_stand_roar", "forage"], "initial_primitive": "idle", "loot_table": ["mossback_hide", "ancient_amber_resin"], "gold_drop": 55, "xp_reward": 95},
-		{"id": "ruin_slag_golem_01", "entry_id": "c4_ca_mon_steam_slag_furnace_golem", "name_zh": "熔渣蒸汽铁魔像", "zone": "frontier_ruins", "family_id": "ogre", "archetype": "biped", "attack_style": "club_overhead", "disposition": "hostile", "nocturnal": true, "pos": p_golem, "roam_radius": 12.0, "move_speed": 2.1, "aggro_radius": 18.0, "attack_range": 3.5, "max_hp": 210.0, "fallback_size": Vector3(1.65, 2.85, 1.35), "eco_primitives": ["idle", "walk", "brace"], "initial_primitive": "idle", "loot_table": ["slag_furnace_core", "brass_pressure_valve"], "gold_drop": 85, "xp_reward": 140},
-		{"id": "ruin_redsand_drake_01", "entry_id": "c7_apex_redsand_frilldrake", "name_zh": "赤砂扇颈龙", "zone": "frontier_ruins", "family_id": "drake", "archetype": "quadruped", "attack_style": "tail_whip", "disposition": "hostile", "nocturnal": true, "pos": p_drake, "roam_radius": 22.0, "move_speed": 3.8, "aggro_radius": 24.0, "attack_range": 4.0, "max_hp": 260.0, "fallback_size": Vector3(1.80, 1.95, 3.60), "eco_primitives": ["idle", "prowl", "roar", "trot"], "initial_primitive": "prowl", "loot_table": ["redsand_frill_crest", "drake_heat_scale"], "gold_drop": 130, "xp_reward": 220},
+		{"id": "ruin_mossback_bear_01", "entry_id": "c6_mhe_mossback_bear", "name_zh": "苔背岩熊", "zone": "frontier_ruins", "family_id": "bear", "archetype": "quadruped", "attack_style": "bear_maul", "disposition": "hostile", "nocturnal": false, "rank_id": "elite", "rank_zh": "精英", "combat_role_id": "warrior", "combat_role_zh": "战士", "pack_group": "ruins_bear", "can_pack_call": true, "pack_call_primitive": "bipedal_stand_roar", "alert_primitive": "bipedal_stand_roar", "initial_habit": "forage", "pos": p_bear, "roam_radius": 16.0, "move_speed": 3.1, "aggro_radius": 18.0, "attack_range": 3.2, "max_hp": 150.0, "fallback_size": Vector3(1.35, 1.65, 2.35), "eco_primitives": ["idle", "walk", "bipedal_stand_roar", "forage"], "initial_primitive": "idle", "loot_table": ["mossback_hide", "ancient_amber_resin"], "gold_drop": 55, "xp_reward": 95},
+		{"id": "ruin_slag_golem_01", "entry_id": "c4_ca_mon_steam_slag_furnace_golem", "name_zh": "熔渣蒸汽铁魔像", "zone": "frontier_ruins", "family_id": "ogre", "archetype": "biped", "attack_style": "club_overhead", "disposition": "hostile", "nocturnal": true, "rank_id": "elite", "rank_zh": "精英", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "ruins_golem", "can_pack_call": false, "alert_primitive": "brace", "initial_habit": "patrol", "pos": p_golem, "roam_radius": 12.0, "move_speed": 2.1, "aggro_radius": 18.0, "attack_range": 3.5, "max_hp": 210.0, "fallback_size": Vector3(1.65, 2.85, 1.35), "eco_primitives": ["idle", "walk", "brace"], "initial_primitive": "idle", "loot_table": ["slag_furnace_core", "brass_pressure_valve"], "gold_drop": 85, "xp_reward": 140},
+		{"id": "ruin_redsand_drake_01", "entry_id": "c7_apex_redsand_frilldrake", "name_zh": "赤砂扇颈龙", "zone": "frontier_ruins", "family_id": "drake", "archetype": "quadruped", "attack_style": "tail_whip", "disposition": "hostile", "nocturnal": true, "rank_id": "boss", "rank_zh": "首领", "combat_role_id": "warrior", "combat_role_zh": "战士", "pack_group": "ruins_apex", "can_pack_call": true, "pack_call_primitive": "roar", "alert_primitive": "roar", "initial_habit": "patrol", "pos": p_drake, "roam_radius": 22.0, "move_speed": 3.8, "aggro_radius": 24.0, "attack_range": 4.0, "max_hp": 260.0, "fallback_size": Vector3(1.80, 1.95, 3.60), "eco_primitives": ["idle", "prowl", "roar", "trot"], "initial_primitive": "prowl", "loot_table": ["redsand_frill_crest", "drake_heat_scale"], "gold_drop": 130, "xp_reward": 220},
 	]
 
 
