@@ -1,0 +1,237 @@
+{
+  "schema_version": 1,
+  "coordinate_space": "godot_world_m",
+  "coordinate_note": "Right-handed Godot 3D world meters (+X East, +Y Up, -Z North). V1-V7 converted via (x, y, -z) from docs/city_bibles/pilot/site_plan_metrics.json.",
+  "pilot_region_xz": [-460.0, -610.0, -200.0, -330.0],
+  "south_bluff_region_xz": [-460.0, -450.0, -200.0, -330.0],
+  "protected_flat_exclusions": [
+    {
+      "id": "hydro_mill_canal_basin",
+      "kind": "canal",
+      "bounds_xz": [-336.0, -544.0, -318.0, -496.0],
+      "note": "Authoritative Hydro-Mill water canal basin"
+    },
+    {
+      "id": "hydro_mill_sluice_and_wheel_core",
+      "kind": "hydro_core",
+      "bounds_xz": [-326.0, -490.0, -310.0, -474.0],
+      "note": "HydroMillAnchor sluice, plunge trough, waterwheel rig, and bucket bench"
+    },
+    {
+      "id": "hydro_mill_spawn_forecourt",
+      "kind": "quest_core",
+      "bounds_xz": [-330.0, -476.0, -308.0, -462.0],
+      "note": "Player spawn and Overseer Tomas interaction core"
+    }
+  ],
+  "key_landmarks": {
+    "L01": {
+      "name": "Twin-Arch Sea Gate",
+      "godot_pos": [0.0, 0.0, -8.0],
+      "envelope_m": [32.0, 24.0, 16.0],
+      "peak_y_m": 24.0
+    },
+    "L04": {
+      "name": "West Wharf Crane Yard",
+      "godot_pos": [-240.0, 2.0, -184.0],
+      "envelope_m": [64.0, 14.0, 48.0],
+      "peak_y_m": 16.0
+    },
+    "L05": {
+      "name": "Grand Harbor Three-Arch Bridge",
+      "godot_pos": [-148.0, 12.0, -310.0],
+      "envelope_m": [64.0, 12.0, 16.0],
+      "peak_y_m": 24.0
+    },
+    "L06": {
+      "name": "Maritime Customs Arcade",
+      "godot_pos": [216.0, 12.0, -384.0],
+      "envelope_m": [64.0, 15.0, 32.0],
+      "peak_y_m": 27.0
+    },
+    "L07": {
+      "name": "Grand Harbor Tavern",
+      "godot_pos": [48.0, 12.0, -424.0],
+      "envelope_m": [32.0, 15.0, 24.0],
+      "peak_y_m": 27.0
+    },
+    "L08": {
+      "name": "Lower Gorge Waterwheel Millhouse Cluster",
+      "godot_pos": [-312.0, 34.0, -520.0],
+      "envelope_m": [40.0, 16.0, 48.0],
+      "peak_y_m": 50.0
+    },
+    "L09": {
+      "name": "Lower Multi-Arch Gorge Aqueduct",
+      "godot_pos": [-448.0, 38.0, -624.0],
+      "envelope_m": [288.0, 24.0, 16.0],
+      "peak_y_m": 62.0
+    },
+    "L10": {
+      "name": "West Cliff Hydro-Hammer Forge",
+      "godot_pos": [-648.0, 44.0, -688.0],
+      "envelope_m": [64.0, 18.0, 40.0],
+      "peak_y_m": 62.0
+    },
+    "L11": {
+      "name": "Upper Valley Multi-Arch Aqueduct",
+      "godot_pos": [-432.0, 50.0, -880.0],
+      "envelope_m": [288.0, 24.0, 16.0],
+      "peak_y_m": 74.0
+    },
+    "L12": {
+      "name": "Grand Processional Stairway Mid-Tier Plaza",
+      "godot_pos": [144.0, 44.0, -656.0],
+      "envelope_m": [48.0, 14.0, 64.0],
+      "peak_y_m": 58.0
+    },
+    "L13": {
+      "name": "Grand Artisan Guildhall",
+      "godot_pos": [-48.0, 42.0, -640.0],
+      "envelope_m": [40.0, 18.0, 32.0],
+      "peak_y_m": 60.0
+    },
+    "L15": {
+      "name": "Inner Rampart Check Gatehouse",
+      "godot_pos": [216.0, 78.0, -864.0],
+      "envelope_m": [48.0, 22.0, 24.0],
+      "peak_y_m": 100.0
+    },
+    "L17": {
+      "name": "Acropolis Colonnaded Civic Plaza and Domed Hall",
+      "godot_pos": [344.0, 136.0, -1120.0],
+      "envelope_m": [64.0, 36.0, 88.0],
+      "peak_y_m": 172.0
+    },
+    "L18": {
+      "name": "Twin Bell and Observatory Spires",
+      "godot_pos": [192.0, 136.0, -1144.0],
+      "envelope_m": [48.0, 44.0, 32.0],
+      "peak_y_m": 180.0
+    },
+    "L19": {
+      "name": "High Acropolis Reservoir and Master Sluice House",
+      "godot_pos": [344.0, 148.0, -1280.0],
+      "envelope_m": [48.0, 8.0, 48.0],
+      "peak_y_m": 156.0
+    },
+    "L20": {
+      "name": "Eastern Cliffside Keep and Outer Ridge Bastion",
+      "godot_pos": [544.0, 152.0, -1184.0],
+      "envelope_m": [64.0, 32.0, 56.0],
+      "peak_y_m": 184.0
+    }
+  },
+  "cameras": [
+    {
+      "id": "H1",
+      "group": "hydromill_pilot",
+      "source": "v05_terrain_city_spec_sec_5_2",
+      "pos": [-324.0, 35.62, -468.0],
+      "look_at": [60.0, 108.0, -1080.0],
+      "fov_deg": 72.0,
+      "far_m": 4500.0,
+      "target_landmarks": ["L08", "L18", "L20", "L17", "L19"],
+      "purpose": "Hydro-Mill player spawn (-324, 34 + 1.62, -468) looking toward waterwheel/mill L08 and Citadel crown line (L18 twin spire, L17 hall, L20 keep) to verify interactive sightline and actual foreground occlusion."
+    },
+    {
+      "id": "H2",
+      "group": "hydromill_pilot",
+      "source": "v05_terrain_city_spec_sec_5_2",
+      "pos": [-321.0, 35.62, -452.0],
+      "look_at": [-92.0, 6.0, -168.0],
+      "fov_deg": 72.0,
+      "far_m": 4500.0,
+      "target_landmarks": ["L01", "L04", "L05"],
+      "purpose": "Hydro-Mill south bluff overlook behind balustrade looking SSE toward south coastal cliff, coastal bluff forest, Harbor Bay brigantine, sea gate L01, and open sea."
+    },
+    {
+      "id": "H3",
+      "group": "hydromill_pilot",
+      "source": "v05_terrain_city_spec_sec_5_2",
+      "pos": [-204.0, 43.62, -548.0],
+      "look_at": [300.0, 148.0, -1150.0],
+      "fov_deg": 72.0,
+      "far_m": 4500.0,
+      "target_landmarks": ["L18", "L20", "L17", "L19", "L15", "L13"],
+      "purpose": "Mill-to-Guild climbing corner crest above Guild Terrace framing stepped roofs, inner rampart, L18 twin bell spire (192, 180, -1144), L20 east keep (544, 184, -1184), and northern alpine horizon."
+    },
+    {
+      "id": "V1",
+      "group": "blueprint_view_cone",
+      "source": "site_plan_metrics.json:viewCones:V1",
+      "pos": [-420.0, 85.0, 480.0],
+      "look_at": [344.0, 154.0, -1120.0],
+      "fov_deg": 65.0,
+      "far_m": 4500.0,
+      "target_landmarks": ["L17", "L18", "L19", "L20", "L01"],
+      "purpose": "Verify 1.8km x 1.4km skyline, asymmetric amphitheater, river gorge and +184m Keep crown."
+    },
+    {
+      "id": "V2",
+      "group": "blueprint_view_cone",
+      "source": "site_plan_metrics.json:viewCones:V2",
+      "pos": [-148.0, 13.75, -292.0],
+      "look_at": [144.0, 51.0, -656.0],
+      "fov_deg": 65.0,
+      "far_m": 4500.0,
+      "target_landmarks": ["L12", "L05", "L15", "L17", "L18"],
+      "purpose": "Verify 1.75m human eye scale across Harbor Bridge up the 14m processional stair spine."
+    },
+    {
+      "id": "V3",
+      "group": "blueprint_view_cone",
+      "source": "site_plan_metrics.json:viewCones:V3",
+      "pos": [92.0, 13.75, -412.0],
+      "look_at": [216.0, 19.5, -384.0],
+      "fov_deg": 65.0,
+      "far_m": 2400.0,
+      "target_landmarks": ["L06", "L07"],
+      "purpose": "Verify Tier 1 port market street hierarchy, Customs Arcade and 2-3F shophouse texture."
+    },
+    {
+      "id": "V4",
+      "group": "blueprint_view_cone",
+      "source": "site_plan_metrics.json:viewCones:V4",
+      "pos": [-180.0, 62.0, -560.0],
+      "look_at": [-448.0, 50.0, -624.0],
+      "fov_deg": 65.0,
+      "far_m": 4500.0,
+      "target_landmarks": ["L09", "L08", "L10", "L11"],
+      "purpose": "Verify Tier 2-3 vertical interlock, twin multi-arch aqueducts and blind-arcade retaining walls."
+    },
+    {
+      "id": "V5",
+      "group": "blueprint_view_cone",
+      "source": "site_plan_metrics.json:viewCones:V5",
+      "pos": [328.0, 137.75, -1072.0],
+      "look_at": [0.0, 12.0, -8.0],
+      "fov_deg": 65.0,
+      "far_m": 4500.0,
+      "target_landmarks": ["L01", "L06", "L12", "L15"],
+      "purpose": "Verify Acropolis plaza panorama down over amphitheater roofs to Harbor Bay and open sea."
+    },
+    {
+      "id": "V6",
+      "group": "blueprint_view_cone",
+      "source": "site_plan_metrics.json:viewCones:V6",
+      "pos": [60.0, 8.0, 160.0],
+      "look_at": [0.0, 12.0, -8.0],
+      "fov_deg": 65.0,
+      "far_m": 4500.0,
+      "target_landmarks": ["L01", "L17", "L18", "L20"],
+      "purpose": "Verify harbor approach, sea-gate beacon, and Acropolis crown silhouette from open bay."
+    },
+    {
+      "id": "V7",
+      "group": "blueprint_view_cone",
+      "source": "site_plan_metrics.json:viewCones:V7",
+      "pos": [-312.0, 36.5, -518.0],
+      "look_at": [-448.0, 50.0, -624.0],
+      "fov_deg": 65.0,
+      "far_m": 4500.0,
+      "target_landmarks": ["L09", "L08", "L11"],
+      "purpose": "Verify millhouse look-out past waterwheels toward Lower Gorge Aqueduct L09."
+    }
+  ]
+}
