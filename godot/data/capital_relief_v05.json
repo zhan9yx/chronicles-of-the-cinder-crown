@@ -1,0 +1,5730 @@
+{
+  "schemaVersion": 2,
+  "generatorVersion": 5,
+  "coordinateSpace": "godot_world_m",
+  "basePlan": "res://data/capital_site_plan.json",
+  "basePlanSchemaVersion": 1,
+  "regionId": "hydromill_mountain_pilot",
+  "updatedAt": "2026-12-21",
+  "boundsXZ": [
+    -460.0,
+    -610.0,
+    -140.0,
+    -310.0
+  ],
+  "stairContract": {
+    "riserM": 0.1875,
+    "treadM": 0.375,
+    "maxLocalSlopeDeg": 26.57,
+    "maxStepsPerFlight": 16,
+    "maxUninterruptedRiseM": 3.0,
+    "minLandingDepthM": 2.0,
+    "landingTransitionCurbM": 0.125,
+    "maxAvatarStepUpM": 0.3
+  },
+  "legacyTerraceCuts": [
+    {
+      "id": "cut_t2_hydro_mill_west_bank",
+      "terraceId": "t2_hydro_mill_west_bank",
+      "polygonXZ": [
+        [
+          -430.0,
+          -600.0
+        ],
+        [
+          -336.0,
+          -600.0
+        ],
+        [
+          -336.0,
+          -450.0
+        ],
+        [
+          -430.0,
+          -450.0
+        ]
+      ],
+      "replacementOwner": "relief_v05_west_gorge_and_bank",
+      "cutMode": "full_remove",
+      "legacyTopYM": 34.0,
+      "notes": "Removes 14,100 m2 flat y=34 west bank slab; replaced by stepped west hillside and gorge cliff."
+    },
+    {
+      "id": "cut_t2_hydro_mill_east_terrace",
+      "terraceId": "t2_hydro_mill_east_terrace",
+      "polygonXZ": [
+        [
+          -318.0,
+          -600.0
+        ],
+        [
+          -210.0,
+          -600.0
+        ],
+        [
+          -210.0,
+          -450.0
+        ],
+        [
+          -318.0,
+          -450.0
+        ]
+      ],
+      "replacementOwner": "relief_v05_hillside_parcels_and_lanes",
+      "cutMode": "full_remove",
+      "legacyTopYM": 34.0,
+      "notes": "Removes 16,200 m2 flat y=34 east terrace slab; replaced by 34..54m stepped climbing lanes and parcels."
+    },
+    {
+      "id": "cut_t2_hydro_mill_north_deck",
+      "terraceId": "t2_hydro_mill_north_deck",
+      "polygonXZ": [
+        [
+          -336.0,
+          -600.0
+        ],
+        [
+          -318.0,
+          -600.0
+        ],
+        [
+          -318.0,
+          -544.0
+        ],
+        [
+          -336.0,
+          -544.0
+        ]
+      ],
+      "replacementOwner": "relief_v05_hydro_sluice_headwall",
+      "cutMode": "full_remove",
+      "legacyTopYM": 34.0,
+      "notes": "Removes 1,008 m2 flat y=34 north canal deck slab; preserves sluice lock via protectedVolumes."
+    },
+    {
+      "id": "cut_t2_hydro_mill_south_deck",
+      "terraceId": "t2_hydro_mill_south_deck",
+      "polygonXZ": [
+        [
+          -336.0,
+          -496.0
+        ],
+        [
+          -318.0,
+          -496.0
+        ],
+        [
+          -318.0,
+          -450.0
+        ],
+        [
+          -336.0,
+          -450.0
+        ]
+      ],
+      "replacementOwner": "relief_v05_hydro_forecourt_and_overlook",
+      "cutMode": "full_remove",
+      "legacyTopYM": 34.0,
+      "notes": "Removes 828 m2 flat y=34 south deck slab (completing 32,136 m2 total Hydro-Mill flat removal)."
+    },
+    {
+      "id": "cut_t2_hydro_canal_bed",
+      "terraceId": "t2_hydro_canal_bed",
+      "polygonXZ": [
+        [
+          -336.0,
+          -544.0
+        ],
+        [
+          -318.0,
+          -544.0
+        ],
+        [
+          -318.0,
+          -496.0
+        ],
+        [
+          -336.0,
+          -496.0
+        ]
+      ],
+      "replacementOwner": "relief_v05_hydro_canal_masonry",
+      "cutMode": "full_remove",
+      "legacyTopYM": 30.5,
+      "notes": "Replaces legacy box slab with watertight sparse-column canal bed locked at exact y=30.5m."
+    },
+    {
+      "id": "cut_t1_port_market_west_ramp_edge",
+      "terraceId": "t1_port_market_terrace",
+      "polygonXZ": [
+        [
+          -220.0,
+          -520.0
+        ],
+        [
+          -140.0,
+          -520.0
+        ],
+        [
+          -140.0,
+          -310.0
+        ],
+        [
+          -220.0,
+          -310.0
+        ]
+      ],
+      "replacementOwner": "relief_v05_market_climbing_approach",
+      "cutMode": "boolean_subtract",
+      "legacyTopYM": 12.0,
+      "notes": "Carves northern/western edge of flat y=12 Market slab so stepped switchback streets and parcels rise cleanly from y=12 to 34m."
+    },
+    {
+      "id": "cut_t2_guild_terrace_sw_corner",
+      "terraceId": "t2_guild_terrace_west",
+      "polygonXZ": [
+        [
+          -210.0,
+          -610.0
+        ],
+        [
+          -140.0,
+          -610.0
+        ],
+        [
+          -140.0,
+          -520.0
+        ],
+        [
+          -210.0,
+          -520.0
+        ]
+      ],
+      "replacementOwner": "relief_v05_guild_climbing_terraces",
+      "cutMode": "boolean_subtract",
+      "legacyTopYM": 42.0,
+      "notes": "Carves southwest Guild terrace corner so 36..54m climbing lanes, vaulted passages, and H3 viewpoint replace flat slab."
+    },
+    {
+      "id": "cut_t2_lower_aqueduct_south_apron",
+      "terraceId": "t2_lower_aqueduct_bank",
+      "polygonXZ": [
+        [
+          -460.0,
+          -610.0
+        ],
+        [
+          -280.0,
+          -610.0
+        ],
+        [
+          -280.0,
+          -600.0
+        ],
+        [
+          -460.0,
+          -600.0
+        ]
+      ],
+      "replacementOwner": "relief_v05_north_aqueduct_transition",
+      "cutMode": "boolean_subtract",
+      "legacyTopYM": 38.0,
+      "notes": "Trims 10m southern apron of lower aqueduct bank cleanly south of L09 (z=-632..-616)."
+    }
+  ],
+  "protectedVolumes": [
+    {
+      "id": "pv_player_spawn_pad",
+      "kind": "player_spawn",
+      "geometry": {
+        "shape": "aabb_xz",
+        "minXZ": [
+          -327.0,
+          -471.0
+        ],
+        "maxXZ": [
+          -321.0,
+          -465.0
+        ]
+      },
+      "minY": 33.5,
+      "maxY": 37.5,
+      "clearanceM": 1.5,
+      "locked": true,
+      "anchorRef": "player_spawn",
+      "supportElevationYM": 34.0,
+      "notes": "Player spawn pad centered at (-324, 34, -468)."
+    },
+    {
+      "id": "pv_walkway_spawn_to_hydro_and_door",
+      "kind": "walkway_corridor",
+      "geometry": {
+        "shape": "corridor_xz",
+        "polylineXZ": [
+          [
+            -324.0,
+            -468.0
+          ],
+          [
+            -320.0,
+            -476.0
+          ],
+          [
+            -314.0,
+            -482.0
+          ],
+          [
+            -312.0,
+            -496.0
+          ]
+        ],
+        "halfWidthM": 2.2
+      },
+      "minY": 33.5,
+      "maxY": 37.5,
+      "clearanceM": 0.75,
+      "locked": true,
+      "anchorRef": "door_millhouse_main",
+      "supportElevationYM": 34.0,
+      "notes": "Unobstructed walkway linking spawn, basin, hydro rig, Tomas, and L08 south door (-312, 34, -496)."
+    },
+    {
+      "id": "pv_walkway_spawn_to_sluice_canal",
+      "kind": "walkway_corridor",
+      "geometry": {
+        "shape": "corridor_xz",
+        "polylineXZ": [
+          [
+            -324.0,
+            -468.0
+          ],
+          [
+            -341.0,
+            -476.0
+          ],
+          [
+            -341.0,
+            -520.0
+          ],
+          [
+            -339.0,
+            -547.0
+          ],
+          [
+            -327.0,
+            -547.0
+          ]
+        ],
+        "halfWidthM": 2.2
+      },
+      "minY": 33.5,
+      "maxY": 37.5,
+      "clearanceM": 0.75,
+      "locked": true,
+      "anchorRef": "prop_mill_sluice_lock",
+      "supportElevationYM": 34.0,
+      "notes": "Continuous walkway from spawn along west bank past canal bridge to main sluice (-327, 34, -547)."
+    },
+    {
+      "id": "pv_walkway_spawn_to_bren",
+      "kind": "walkway_corridor",
+      "geometry": {
+        "shape": "corridor_xz",
+        "polylineXZ": [
+          [
+            -314.0,
+            -478.0
+          ],
+          [
+            -298.0,
+            -486.0
+          ],
+          [
+            -284.0,
+            -493.5
+          ]
+        ],
+        "halfWidthM": 2.0
+      },
+      "minY": 33.5,
+      "maxY": 37.5,
+      "clearanceM": 0.75,
+      "locked": true,
+      "anchorRef": "npc_blacksmith_bren",
+      "supportElevationYM": 34.0,
+      "notes": "Continuous artisan lane linking Tomas courtyard and HydroMillAnchor to Bren smithy."
+    },
+    {
+      "id": "pv_walkway_spawn_to_h2_overlook",
+      "kind": "walkway_corridor",
+      "geometry": {
+        "shape": "corridor_xz",
+        "polylineXZ": [
+          [
+            -324.0,
+            -468.0
+          ],
+          [
+            -321.0,
+            -452.0
+          ]
+        ],
+        "halfWidthM": 2.5
+      },
+      "minY": 33.5,
+      "maxY": 37.5,
+      "clearanceM": 0.75,
+      "locked": true,
+      "anchorRef": "h2_south_overlook",
+      "supportElevationYM": 34.0,
+      "notes": "Direct walkway from spawn to South Coastal Bluff overlook balustrade."
+    },
+    {
+      "id": "pv_hydro_anchor_rig_and_mpm",
+      "kind": "mpm_domain",
+      "geometry": {
+        "shape": "aabb_xz",
+        "minXZ": [
+          -323.0,
+          -487.0
+        ],
+        "maxXZ": [
+          -313.0,
+          -477.0
+        ]
+      },
+      "minY": 33.5,
+      "maxY": 44.5,
+      "clearanceM": 1.0,
+      "locked": true,
+      "anchorRef": "hydro_mill_focal.anchor",
+      "supportElevationYM": 34.0,
+      "notes": "HydroMillAnchor (-318, 34, -482), runtime FluidMPMController 10x10x10m domain, CanalCliff, SluiceGate travel, SluiceLever, WaterwheelRig, and StoneTroughRoot."
+    },
+    {
+      "id": "pv_blueprint_waterfall_source",
+      "kind": "waterfall_source",
+      "geometry": {
+        "shape": "cylinder_xz",
+        "centerXZ": [
+          -321.5,
+          -482.0
+        ],
+        "radiusM": 1.8
+      },
+      "minY": 34.0,
+      "maxY": 42.5,
+      "clearanceM": 1.0,
+      "locked": true,
+      "anchorRef": "hydro_mill_focal.waterfall_source_pos",
+      "supportElevationYM": 34.0,
+      "notes": "Blueprint waterfall source (-321.5, 40.5, -482) and MPM runtime emitter (-321.85, 40.42, -482)."
+    },
+    {
+      "id": "pv_bucket_bench_and_scoop_sweep",
+      "kind": "bucket_trajectory",
+      "geometry": {
+        "shape": "aabb_xz",
+        "minXZ": [
+          -319.5,
+          -483.2
+        ],
+        "maxXZ": [
+          -314.2,
+          -479.2
+        ]
+      },
+      "minY": 33.8,
+      "maxY": 37.2,
+      "clearanceM": 0.75,
+      "locked": true,
+      "anchorRef": "HydroMillAnchor/BucketController",
+      "supportElevationYM": 34.0,
+      "notes": "BucketSupportBench anchor+(2.40,0,1.56), waterfall catch anchor+(-0.42,0.92,0), carry anchor+(2.35,1.72,0.98), and trough pour arc."
+    },
+    {
+      "id": "pv_main_mill_canal",
+      "kind": "mill_canal",
+      "geometry": {
+        "shape": "aabb_xz",
+        "minXZ": [
+          -336.0,
+          -544.0
+        ],
+        "maxXZ": [
+          -318.0,
+          -496.0
+        ]
+      },
+      "minY": 30.0,
+      "maxY": 36.0,
+      "clearanceM": 1.0,
+      "locked": true,
+      "anchorRef": "hydro_mill_focal.canal_basin_bounds",
+      "supportElevationYM": 30.5,
+      "notes": "Main mill canal (-336, 30.5, -544) size (18, 4.5, 48) masonry basin."
+    },
+    {
+      "id": "pv_waterwheel_1_sweep",
+      "kind": "waterwheel_sweep",
+      "geometry": {
+        "shape": "aabb_xz",
+        "minXZ": [
+          -328.5,
+          -524.5
+        ],
+        "maxXZ": [
+          -323.5,
+          -515.5
+        ]
+      },
+      "minY": 29.5,
+      "maxY": 39.5,
+      "clearanceM": 1.0,
+      "locked": true,
+      "anchorRef": "hr_lower_mill_wheel_1",
+      "supportElevationYM": 30.5,
+      "notes": "9m diameter waterwheel sweep box centered at (-326, 34.5, -520), axis +X."
+    },
+    {
+      "id": "pv_waterwheel_2_sweep",
+      "kind": "waterwheel_sweep",
+      "geometry": {
+        "shape": "aabb_xz",
+        "minXZ": [
+          -328.5,
+          -512.5
+        ],
+        "maxXZ": [
+          -323.5,
+          -503.5
+        ]
+      },
+      "minY": 29.5,
+      "maxY": 39.5,
+      "clearanceM": 1.0,
+      "locked": true,
+      "anchorRef": "hr_lower_mill_wheel_2",
+      "supportElevationYM": 30.5,
+      "notes": "9m diameter waterwheel sweep box centered at (-326, 34.5, -508), axis +X."
+    },
+    {
+      "id": "pv_canal_timber_bridge",
+      "kind": "canal_bridge",
+      "geometry": {
+        "shape": "aabb_xz",
+        "minXZ": [
+          -343.0,
+          -523.5
+        ],
+        "maxXZ": [
+          -331.0,
+          -516.5
+        ]
+      },
+      "minY": 33.5,
+      "maxY": 38.0,
+      "clearanceM": 0.75,
+      "locked": true,
+      "anchorRef": "ramp_hydromill_canal_bridge",
+      "supportElevationYM": 34.0,
+      "notes": "Hydro-Mill canal timber bridge (-342..-332, 34, -520) and channel waterwheel prop (-335, 34, -520)."
+    },
+    {
+      "id": "pv_bluestone_basin_prop",
+      "kind": "fluid_basin",
+      "geometry": {
+        "shape": "aabb_xz",
+        "minXZ": [
+          -312.2,
+          -485.0
+        ],
+        "maxXZ": [
+          -309.8,
+          -483.0
+        ]
+      },
+      "minY": 33.5,
+      "maxY": 36.0,
+      "clearanceM": 1.0,
+      "locked": true,
+      "anchorRef": "prop_mill_bluestone_trough",
+      "supportElevationYM": 34.0,
+      "notes": "Catalog bluestone water basin prop at (-311, 34, -484)."
+    },
+    {
+      "id": "pv_catalog_wooden_bucket_prop",
+      "kind": "catalog_hydro_prop",
+      "geometry": {
+        "shape": "cylinder_xz",
+        "centerXZ": [
+          -315.0,
+          -476.0
+        ],
+        "radiusM": 1.0
+      },
+      "minY": 33.5,
+      "maxY": 35.8,
+      "clearanceM": 0.75,
+      "locked": true,
+      "anchorRef": "prop_mill_wooden_bucket",
+      "supportElevationYM": 34.0,
+      "notes": "Catalog wooden bucket/barrel prop at (-315, 34, -476)."
+    },
+    {
+      "id": "pv_main_sluice_lock_prop",
+      "kind": "sluice_mechanism",
+      "geometry": {
+        "shape": "aabb_xz",
+        "minXZ": [
+          -329.0,
+          -548.2
+        ],
+        "maxXZ": [
+          -325.0,
+          -545.8
+        ]
+      },
+      "minY": 33.5,
+      "maxY": 38.5,
+      "clearanceM": 1.2,
+      "locked": true,
+      "anchorRef": "prop_mill_sluice_lock",
+      "supportElevationYM": 34.0,
+      "notes": "Catalog dual-level main sluice lock at (-327, 34, -547)."
+    },
+    {
+      "id": "pv_npc_tomas_station",
+      "kind": "npc_station",
+      "geometry": {
+        "shape": "cylinder_xz",
+        "centerXZ": [
+          -312.0,
+          -479.0
+        ],
+        "radiusM": 2.6
+      },
+      "minY": 33.5,
+      "maxY": 37.5,
+      "clearanceM": 1.0,
+      "locked": true,
+      "anchorRef": "npc_mill_overseer_tomas",
+      "supportElevationYM": 34.0,
+      "notes": "Mill Overseer Tomas at (-312, 34, -479) plus interaction radius."
+    },
+    {
+      "id": "pv_npc_bren_smithy_station",
+      "kind": "npc_station",
+      "geometry": {
+        "shape": "aabb_xz",
+        "minXZ": [
+          -287.5,
+          -498.0
+        ],
+        "maxXZ": [
+          -280.0,
+          -490.0
+        ]
+      },
+      "minY": 33.5,
+      "maxY": 37.5,
+      "clearanceM": 1.0,
+      "locked": true,
+      "anchorRef": "npc_blacksmith_bren",
+      "supportElevationYM": 34.0,
+      "notes": "Blacksmith Bren (-284, 34, -493.5), forge anvil (-282, 34, -492), and quenching trough (-284, 34, -496)."
+    },
+    {
+      "id": "pv_landmark_l08_core",
+      "kind": "landmark_core",
+      "geometry": {
+        "shape": "aabb_xz",
+        "minXZ": [
+          -332.0,
+          -544.0
+        ],
+        "maxXZ": [
+          -292.0,
+          -496.0
+        ]
+      },
+      "minY": 30.5,
+      "maxY": 50.5,
+      "clearanceM": 1.0,
+      "locked": true,
+      "anchorRef": "L08",
+      "supportElevationYM": 34.0,
+      "notes": "Hero Landmark L08 Lower Gorge Waterwheel Millhouse Cluster centered at (-312, 34, -520), envelope 40x16x48m."
+    }
+  ],
+  "ridgeSplines": [
+    {
+      "id": "ridge_south_west_headland",
+      "pointsXYZ": [
+        [
+          -452.0,
+          38.0,
+          -442.0
+        ],
+        [
+          -414.0,
+          34.0,
+          -408.0
+        ],
+        [
+          -382.0,
+          26.0,
+          -372.0
+        ],
+        [
+          -358.0,
+          18.0,
+          -342.0
+        ]
+      ],
+      "flankWidthsM": [
+        14.0,
+        36.0
+      ],
+      "amplitudeM": 28.0,
+      "lithology": "layered_limestone",
+      "scaleBand": "coastal_headland",
+      "wavelengthM": 120.0,
+      "notes": "Craggy west coastal headland creating >=12m sea cliffs flanking Harbor Bay."
+    },
+    {
+      "id": "ridge_south_central_bluff_spur",
+      "pointsXYZ": [
+        [
+          -344.0,
+          33.5,
+          -444.0
+        ],
+        [
+          -324.0,
+          22.5,
+          -389.0
+        ],
+        [
+          -302.0,
+          16.5,
+          -356.0
+        ],
+        [
+          -276.0,
+          10.0,
+          -334.0
+        ]
+      ],
+      "flankWidthsM": [
+        10.0,
+        24.0
+      ],
+      "amplitudeM": 24.0,
+      "lithology": "columnar_basalt",
+      "scaleBand": "coastal_headland",
+      "wavelengthM": 96.0,
+      "notes": "Stepped coastal promontory beneath Hydro-Mill Overlook carrying the walkable natural rock arch."
+    },
+    {
+      "id": "ridge_south_east_market_crag",
+      "pointsXYZ": [
+        [
+          -272.0,
+          32.0,
+          -442.0
+        ],
+        [
+          -248.0,
+          24.0,
+          -404.0
+        ],
+        [
+          -224.0,
+          17.0,
+          -366.0
+        ],
+        [
+          -196.0,
+          12.0,
+          -338.0
+        ]
+      ],
+      "flankWidthsM": [
+        11.0,
+        28.0
+      ],
+      "amplitudeM": 22.0,
+      "lithology": "layered_limestone",
+      "scaleBand": "coastal_headland",
+      "wavelengthM": 108.0,
+      "notes": "Eastern coastal headland framing the Harbor Market climbing switchbacks."
+    },
+    {
+      "id": "ridge_west_canyon_wall",
+      "pointsXYZ": [
+        [
+          -448.0,
+          62.0,
+          -606.0
+        ],
+        [
+          -436.0,
+          56.0,
+          -542.0
+        ],
+        [
+          -424.0,
+          48.0,
+          -486.0
+        ],
+        [
+          -418.0,
+          42.0,
+          -444.0
+        ]
+      ],
+      "flankWidthsM": [
+        16.0,
+        48.0
+      ],
+      "amplitudeM": 34.0,
+      "lithology": "columnar_basalt",
+      "scaleBand": "mill_gorge",
+      "wavelengthM": 110.0,
+      "notes": "Western gorge canyon wall strictly offset west of the artificial mill canal (x=-336..-318) and natural ravine (x=-418..-448)."
+    },
+    {
+      "id": "ridge_midground_alpine_west_flank",
+      "pointsXYZ": [
+        [
+          -960.0,
+          290.0,
+          -1340.0
+        ],
+        [
+          -740.0,
+          230.0,
+          -1040.0
+        ],
+        [
+          -560.0,
+          155.0,
+          -800.0
+        ],
+        [
+          -420.0,
+          88.0,
+          -640.0
+        ]
+      ],
+      "flankWidthsM": [
+        85.0,
+        195.0
+      ],
+      "amplitudeM": 235.0,
+      "lithology": "granite_gneiss",
+      "scaleBand": "midground_alpine",
+      "wavelengthM": 340.0,
+      "notes": "Mid-ground mountain shoulder providing 6-12 deg middle silhouette behind the gorge."
+    },
+    {
+      "id": "ridge_midground_alpine_east_flank",
+      "pointsXYZ": [
+        [
+          740.0,
+          145.0,
+          -760.0
+        ],
+        [
+          920.0,
+          225.0,
+          -1040.0
+        ],
+        [
+          1140.0,
+          305.0,
+          -1380.0
+        ]
+      ],
+      "flankWidthsM": [
+        90.0,
+        210.0
+      ],
+      "amplitudeM": 245.0,
+      "lithology": "layered_limestone",
+      "scaleBand": "midground_alpine",
+      "wavelengthM": 360.0,
+      "notes": "Mid-ground eastern alpine flank framing L20 Keep from south and west sightlines."
+    },
+    {
+      "id": "ridge_north_west_alpine_peaks",
+      "pointsXYZ": [
+        [
+          -1380.0,
+          560.0,
+          -2960.0
+        ],
+        [
+          -880.0,
+          640.0,
+          -2920.0
+        ],
+        [
+          -420.0,
+          668.0,
+          -2850.0
+        ],
+        [
+          120.0,
+          615.0,
+          -2680.0
+        ]
+      ],
+      "flankWidthsM": [
+        185.0,
+        360.0
+      ],
+      "amplitudeM": 668.0,
+      "lithology": "alpine_granite_snow",
+      "scaleBand": "northern_peak",
+      "wavelengthM": 760.0,
+      "notes": "Soaring ~668m northern alpine peaks offset WEST of the Citadel saddle (13-15 deg elevation from H3/V1) leaving sky contrast behind L18/L20."
+    },
+    {
+      "id": "ridge_citadel_low_mist_saddle",
+      "pointsXYZ": [
+        [
+          560.0,
+          142.0,
+          -2880.0
+        ],
+        [
+          1280.0,
+          138.0,
+          -2940.0
+        ],
+        [
+          2180.0,
+          148.0,
+          -2900.0
+        ]
+      ],
+      "flankWidthsM": [
+        240.0,
+        320.0
+      ],
+      "amplitudeM": 148.0,
+      "lithology": "granite_gneiss",
+      "scaleBand": "citadel_saddle",
+      "wavelengthM": 680.0,
+      "notes": "Deliberately low saddle (<150m) directly behind L18 (180m) and L20 (184m) along H3 and V1 rays to guarantee bright sky/mist silhouette contrast."
+    },
+    {
+      "id": "ridge_north_east_alpine_peaks",
+      "pointsXYZ": [
+        [
+          2720.0,
+          580.0,
+          -2860.0
+        ],
+        [
+          2980.0,
+          678.0,
+          -2680.0
+        ],
+        [
+          3460.0,
+          620.0,
+          -2420.0
+        ]
+      ],
+      "flankWidthsM": [
+        210.0,
+        410.0
+      ],
+      "amplitudeM": 678.0,
+      "lithology": "alpine_granite_snow",
+      "scaleBand": "northern_peak",
+      "wavelengthM": 820.0,
+      "notes": "Soaring ~678m far-east alpine massif framing the eastern sky beyond L20 Keep."
+    }
+  ],
+  "watershedOutlets": [
+    {
+      "id": "ws_west_gorge_natural_ravine",
+      "kind": "natural_ravine",
+      "centerlineXYZ": [
+        [
+          -416.0,
+          32.0,
+          -608.0
+        ],
+        [
+          -424.0,
+          24.0,
+          -540.0
+        ],
+        [
+          -432.0,
+          16.0,
+          -460.0
+        ],
+        [
+          -442.0,
+          6.0,
+          -372.0
+        ],
+        [
+          -448.0,
+          0.0,
+          -310.0
+        ]
+      ],
+      "channelWidthM": 8.5,
+      "outletBoundary": "south_harbor_sea",
+      "downstreamTargetElevationM": 0.0,
+      "separatesNaturalFromArtificial": true,
+      "dryByDefault": true,
+      "notes": "Natural western ravine drainage strictly west (x=-416..-448) of the elevated artificial mill canal (x=-336..-318)."
+    },
+    {
+      "id": "ws_hydro_mill_tailrace_outlet",
+      "kind": "artificial_canal_tailrace",
+      "centerlineXYZ": [
+        [
+          -327.0,
+          30.5,
+          -496.0
+        ],
+        [
+          -348.0,
+          22.0,
+          -440.0
+        ],
+        [
+          -378.0,
+          10.0,
+          -380.0
+        ],
+        [
+          -416.0,
+          4.0,
+          -330.0
+        ],
+        [
+          -424.0,
+          0.0,
+          -310.0
+        ]
+      ],
+      "channelWidthM": 6.0,
+      "outletBoundary": "south_harbor_sea",
+      "downstreamTargetElevationM": 0.0,
+      "separatesNaturalFromArtificial": true,
+      "gravityChainBranchId": "west_gorge_aqueduct_and_mills",
+      "dryByDefault": true,
+      "notes": "Elevated artificial mill canal tailrace outfall preserving 72->60->44->34->4->0 gravity chain without merging upstream with natural ravine."
+    },
+    {
+      "id": "ws_south_bluff_coastal_runoff",
+      "kind": "coastal_runoff",
+      "centerlineXYZ": [
+        [
+          -256.0,
+          26.0,
+          -442.0
+        ],
+        [
+          -238.0,
+          16.0,
+          -396.0
+        ],
+        [
+          -212.0,
+          8.0,
+          -352.0
+        ],
+        [
+          -196.0,
+          0.0,
+          -310.0
+        ]
+      ],
+      "channelWidthM": 4.5,
+      "outletBoundary": "south_harbor_sea",
+      "downstreamTargetElevationM": 0.0,
+      "separatesNaturalFromArtificial": true,
+      "dryByDefault": true,
+      "notes": "South coastal bluff natural runoff gully draining cleanly into Harbor Bay."
+    },
+    {
+      "id": "ws_east_hillside_storm_drain",
+      "kind": "urban_storm_culvert",
+      "centerlineXYZ": [
+        [
+          -176.0,
+          50.0,
+          -584.0
+        ],
+        [
+          -186.0,
+          36.0,
+          -512.0
+        ],
+        [
+          -190.0,
+          22.0,
+          -438.0
+        ],
+        [
+          -174.0,
+          12.0,
+          -370.0
+        ],
+        [
+          -156.0,
+          0.0,
+          -310.0
+        ]
+      ],
+      "channelWidthM": 3.0,
+      "outletBoundary": "south_harbor_sea",
+      "downstreamTargetElevationM": 0.0,
+      "separatesNaturalFromArtificial": true,
+      "dryByDefault": true,
+      "notes": "Stepped street drainage culvert collecting hillside runoff down to Harbor Bay open boundary."
+    }
+  ],
+  "cliffEdges": [
+    {
+      "id": "cliff_south_west_headland_drop",
+      "polylineXZ": [
+        [
+          -446.0,
+          -438.0
+        ],
+        [
+          -418.0,
+          -412.0
+        ],
+        [
+          -392.0,
+          -392.0
+        ],
+        [
+          -370.0,
+          -376.0
+        ]
+      ],
+      "mode": "natural_cliff",
+      "topProfile": {
+        "elevationsM": [
+          36.0,
+          34.0,
+          32.0,
+          28.0
+        ],
+        "lipBevelM": 0.75,
+        "strataThicknessM": 3.0
+      },
+      "toeProfile": {
+        "elevationsM": [
+          12.0,
+          10.0,
+          8.0,
+          6.0
+        ],
+        "apronWidthM": 8.0
+      },
+      "material": "layered_limestone",
+      "slopeRangeDeg": [
+        62.0,
+        82.0
+      ],
+      "apronWidthM": 8.0,
+      "minVerticalDropM": 22.0,
+      "notes": "Primary west coastal headland sea cliff (22-24m vertical limestone drop)."
+    },
+    {
+      "id": "cliff_south_central_bluff_drop",
+      "polylineXZ": [
+        [
+          -362.0,
+          -446.0
+        ],
+        [
+          -334.0,
+          -442.0
+        ],
+        [
+          -308.0,
+          -434.0
+        ],
+        [
+          -286.0,
+          -420.0
+        ]
+      ],
+      "mode": "natural_cliff",
+      "topProfile": {
+        "elevationsM": [
+          33.8,
+          33.6,
+          33.4,
+          32.0
+        ],
+        "lipBevelM": 0.6,
+        "strataThicknessM": 2.5
+      },
+      "toeProfile": {
+        "elevationsM": [
+          14.0,
+          13.0,
+          13.5,
+          14.0
+        ],
+        "apronWidthM": 7.5
+      },
+      "material": "columnar_basalt",
+      "slopeRangeDeg": [
+        65.0,
+        84.0
+      ],
+      "apronWidthM": 7.5,
+      "minVerticalDropM": 18.0,
+      "notes": "Dramatic basalt escarpment directly beneath the Hydro-Mill South Overlook (18-20.6m drop)."
+    },
+    {
+      "id": "cliff_south_sea_promontory_lower",
+      "polylineXZ": [
+        [
+          -386.0,
+          -372.0
+        ],
+        [
+          -348.0,
+          -360.0
+        ],
+        [
+          -304.0,
+          -350.0
+        ],
+        [
+          -264.0,
+          -342.0
+        ]
+      ],
+      "mode": "natural_cliff",
+      "topProfile": {
+        "elevationsM": [
+          18.0,
+          16.8,
+          16.0,
+          15.0
+        ],
+        "lipBevelM": 0.5,
+        "strataThicknessM": 2.0
+      },
+      "toeProfile": {
+        "elevationsM": [
+          2.0,
+          1.5,
+          1.8,
+          2.0
+        ],
+        "apronWidthM": 9.0
+      },
+      "material": "coastal_chalk_bluff",
+      "slopeRangeDeg": [
+        58.0,
+        78.0
+      ],
+      "apronWidthM": 9.0,
+      "minVerticalDropM": 13.0,
+      "notes": "Lower coastal sea-cliff drop into Harbor Bay (13-16m drop)."
+    },
+    {
+      "id": "cliff_south_bluff_natural_rock_arch",
+      "polylineXZ": [
+        [
+          -336.0,
+          -394.0
+        ],
+        [
+          -324.0,
+          -389.0
+        ],
+        [
+          -312.0,
+          -384.0
+        ]
+      ],
+      "mode": "natural_cliff",
+      "topProfile": {
+        "elevationsM": [
+          22.5,
+          22.8,
+          22.5
+        ],
+        "lipBevelM": 0.6,
+        "strataThicknessM": 2.5
+      },
+      "toeProfile": {
+        "elevationsM": [
+          10.0,
+          9.5,
+          10.0
+        ],
+        "apronWidthM": 5.5
+      },
+      "material": "layered_limestone",
+      "slopeRangeDeg": [
+        68.0,
+        85.0
+      ],
+      "apronWidthM": 5.5,
+      "minVerticalDropM": 12.5,
+      "passageways": [
+        {
+          "id": "arch_south_bluff_sea_gate",
+          "kind": "natural_rock_arch",
+          "centerlineXYZ": [
+            [
+              -334.0,
+              15.0,
+              -392.0
+            ],
+            [
+              -324.0,
+              15.2,
+              -389.0
+            ],
+            [
+              -314.0,
+              15.0,
+              -386.0
+            ]
+          ],
+          "clearWidthM": 5.5,
+          "clearHeightM": 4.5,
+          "minRoofThicknessM": 3.0,
+          "walkableFloorYM": 15.0,
+          "upperDeckYM": 22.5,
+          "catalogAccentId": "c8_lnd_windcarved_natural_arch"
+        }
+      ],
+      "notes": "Walkable natural rock arch along the south coastal bluff with 4.5m clear height, 5.5m clear width, and 3.0m solid walkable roof."
+    },
+    {
+      "id": "cliff_west_gorge_canyon_face",
+      "polylineXZ": [
+        [
+          -436.0,
+          -598.0
+        ],
+        [
+          -426.0,
+          -544.0
+        ],
+        [
+          -418.0,
+          -496.0
+        ],
+        [
+          -412.0,
+          -460.0
+        ]
+      ],
+      "mode": "natural_cliff",
+      "topProfile": {
+        "elevationsM": [
+          56.0,
+          52.0,
+          48.0,
+          46.0
+        ],
+        "lipBevelM": 0.8,
+        "strataThicknessM": 3.5
+      },
+      "toeProfile": {
+        "elevationsM": [
+          35.5,
+          34.5,
+          34.0,
+          33.5
+        ],
+        "apronWidthM": 6.5
+      },
+      "material": "columnar_basalt",
+      "slopeRangeDeg": [
+        60.0,
+        82.0
+      ],
+      "apronWidthM": 6.5,
+      "minVerticalDropM": 12.5,
+      "notes": "West gorge basalt canyon face offset west of the mill canal and west bank street."
+    },
+    {
+      "id": "rw_mill_south_overlook_parapet",
+      "polylineXZ": [
+        [
+          -358.0,
+          -451.0
+        ],
+        [
+          -321.0,
+          -451.0
+        ],
+        [
+          -284.0,
+          -451.0
+        ]
+      ],
+      "mode": "retaining_wall",
+      "topProfile": {
+        "elevationsM": [
+          34.0,
+          34.0,
+          34.0
+        ],
+        "lipBevelM": 0.25
+      },
+      "toeProfile": {
+        "elevationsM": [
+          26.0,
+          25.0,
+          26.5
+        ],
+        "apronWidthM": 1.8
+      },
+      "material": "coursed_masonry_retaining",
+      "slopeRangeDeg": [
+        82.0,
+        90.0
+      ],
+      "apronWidthM": 1.8,
+      "minVerticalDropM": 7.5,
+      "notes": "Coursed masonry retaining wall beneath the South Overlook balustrade above the natural basalt bluff."
+    },
+    {
+      "id": "rw_east_market_climbing_blind_arcade",
+      "polylineXZ": [
+        [
+          -244.0,
+          -536.0
+        ],
+        [
+          -232.0,
+          -496.0
+        ],
+        [
+          -216.0,
+          -464.0
+        ],
+        [
+          -194.0,
+          -442.0
+        ]
+      ],
+      "mode": "retaining_wall",
+      "topProfile": {
+        "elevationsM": [
+          46.0,
+          42.0,
+          36.0,
+          28.0
+        ],
+        "lipBevelM": 0.3
+      },
+      "toeProfile": {
+        "elevationsM": [
+          36.0,
+          34.0,
+          26.0,
+          18.0
+        ],
+        "apronWidthM": 2.2
+      },
+      "material": "blind_arcade_mc13",
+      "slopeRangeDeg": [
+        84.0,
+        90.0
+      ],
+      "apronWidthM": 2.2,
+      "minVerticalDropM": 8.0,
+      "passageways": [
+        {
+          "id": "pass_east_arcade_undercroft",
+          "kind": "vaulted_passageway",
+          "centerlineXYZ": [
+            [
+              -238.0,
+              34.0,
+              -492.0
+            ],
+            [
+              -228.0,
+              34.0,
+              -492.0
+            ],
+            [
+              -218.0,
+              34.0,
+              -492.0
+            ]
+          ],
+          "clearWidthM": 6.0,
+          "clearHeightM": 4.2,
+          "minRoofThicknessM": 2.4,
+          "walkableFloorYM": 34.0,
+          "upperDeckYM": 42.0,
+          "catalogAccentId": "mc13_colossal_blind_arcade_retaining_wall"
+        }
+      ],
+      "notes": "MC-13 blind-arcade retaining wall carrying Vaulted Passageway 1 under the y=42m climbing bridge."
+    },
+    {
+      "id": "rw_upper_guild_terraces_wall",
+      "polylineXZ": [
+        [
+          -254.0,
+          -578.0
+        ],
+        [
+          -216.0,
+          -564.0
+        ],
+        [
+          -184.0,
+          -556.0
+        ],
+        [
+          -156.0,
+          -552.0
+        ]
+      ],
+      "mode": "retaining_wall",
+      "topProfile": {
+        "elevationsM": [
+          54.0,
+          50.0,
+          50.0,
+          46.0
+        ],
+        "lipBevelM": 0.3
+      },
+      "toeProfile": {
+        "elevationsM": [
+          44.0,
+          42.0,
+          42.0,
+          38.0
+        ],
+        "apronWidthM": 2.4
+      },
+      "material": "blind_arcade_mc13",
+      "slopeRangeDeg": [
+        84.0,
+        90.0
+      ],
+      "apronWidthM": 2.4,
+      "minVerticalDropM": 8.0,
+      "passageways": [
+        {
+          "id": "pass_guild_bridge_vault",
+          "kind": "under_bridge_arch",
+          "centerlineXYZ": [
+            [
+              -222.0,
+              42.0,
+              -562.0
+            ],
+            [
+              -210.0,
+              42.0,
+              -562.0
+            ],
+            [
+              -198.0,
+              42.0,
+              -562.0
+            ]
+          ],
+          "clearWidthM": 6.0,
+          "clearHeightM": 4.5,
+          "minRoofThicknessM": 2.5,
+          "walkableFloorYM": 42.0,
+          "upperDeckYM": 50.0,
+          "catalogAccentId": "mc05_three_arch_stone_bridge"
+        }
+      ],
+      "notes": "Upper Guild terraced retaining wall carrying Vaulted Passageway 2 under the y=50m guild bridge."
+    },
+    {
+      "id": "bank_market_approach_switchback",
+      "polylineXZ": [
+        [
+          -182.0,
+          -372.0
+        ],
+        [
+          -212.0,
+          -404.0
+        ],
+        [
+          -238.0,
+          -434.0
+        ],
+        [
+          -266.0,
+          -458.0
+        ]
+      ],
+      "mode": "walkable_bank",
+      "topProfile": {
+        "elevationsM": [
+          14.0,
+          22.0,
+          28.0,
+          34.0
+        ]
+      },
+      "toeProfile": {
+        "elevationsM": [
+          12.0,
+          16.0,
+          22.0,
+          28.0
+        ],
+        "apronWidthM": 6.0
+      },
+      "material": "terrace_turf_bank",
+      "slopeRangeDeg": [
+        14.0,
+        28.0
+      ],
+      "apronWidthM": 6.0,
+      "minVerticalDropM": 2.0,
+      "notes": "Graded walkable bank supporting the Market-to-HydroMill switchback road."
+    },
+    {
+      "id": "bank_bluff_lower_coastal_trail",
+      "polylineXZ": [
+        [
+          -356.0,
+          -408.0
+        ],
+        [
+          -324.0,
+          -389.0
+        ],
+        [
+          -292.0,
+          -382.0
+        ],
+        [
+          -226.0,
+          -396.0
+        ]
+      ],
+      "mode": "walkable_bank",
+      "topProfile": {
+        "elevationsM": [
+          18.5,
+          16.0,
+          15.5,
+          18.5
+        ]
+      },
+      "toeProfile": {
+        "elevationsM": [
+          14.0,
+          12.0,
+          12.0,
+          14.0
+        ],
+        "apronWidthM": 5.0
+      },
+      "material": "terrace_turf_bank",
+      "slopeRangeDeg": [
+        12.0,
+        26.0
+      ],
+      "apronWidthM": 5.0,
+      "minVerticalDropM": 3.5,
+      "notes": "Walkable lower coastal headland shelf guiding the trail through the natural rock arch."
+    }
+  ],
+  "roadGraph": {
+    "nodes": [
+      {
+        "id": "rn_harbor_bridge_l05",
+        "posXYZ": [
+          -148.0,
+          12.0,
+          -310.0
+        ],
+        "layer": 0,
+        "role": "harbor_bridge_north_head"
+      },
+      {
+        "id": "rn_market_entry",
+        "posXYZ": [
+          -180.0,
+          12.0,
+          -370.0
+        ],
+        "layer": 0,
+        "role": "market_harbor_junction"
+      },
+      {
+        "id": "rn_market_terrace_14",
+        "posXYZ": [
+          -198.0,
+          14.0,
+          -384.0
+        ],
+        "layer": 0,
+        "role": "lower_market_lane"
+      },
+      {
+        "id": "rn_bluff_switch_18",
+        "posXYZ": [
+          -224.0,
+          18.0,
+          -398.0
+        ],
+        "layer": 0,
+        "role": "switchback_tier_18"
+      },
+      {
+        "id": "rn_bluff_switch_22",
+        "posXYZ": [
+          -208.0,
+          22.0,
+          -424.0
+        ],
+        "layer": 0,
+        "role": "switchback_tier_22"
+      },
+      {
+        "id": "rn_bluff_switch_26",
+        "posXYZ": [
+          -240.0,
+          26.0,
+          -432.0
+        ],
+        "layer": 0,
+        "role": "switchback_tier_26"
+      },
+      {
+        "id": "rn_mill_approach_30",
+        "posXYZ": [
+          -256.0,
+          30.0,
+          -454.0
+        ],
+        "layer": 0,
+        "role": "switchback_tier_30"
+      },
+      {
+        "id": "rn_mill_east_gate_34",
+        "posXYZ": [
+          -270.0,
+          34.0,
+          -460.0
+        ],
+        "layer": 0,
+        "role": "hydromill_east_gate"
+      },
+      {
+        "id": "rn_mill_cart_turn_34",
+        "posXYZ": [
+          -282.0,
+          34.0,
+          -462.0
+        ],
+        "layer": 0,
+        "role": "hydromill_cart_apron"
+      },
+      {
+        "id": "rn_mill_spawn_plaza",
+        "posXYZ": [
+          -324.0,
+          34.0,
+          -468.0
+        ],
+        "layer": 0,
+        "role": "player_spawn_forecourt"
+      },
+      {
+        "id": "rn_h2_south_overlook",
+        "posXYZ": [
+          -321.0,
+          34.0,
+          -452.0
+        ],
+        "layer": 0,
+        "role": "h2_south_bluff_overlook"
+      },
+      {
+        "id": "rn_mill_west_lane",
+        "posXYZ": [
+          -344.0,
+          34.0,
+          -496.0
+        ],
+        "layer": 0,
+        "role": "west_bank_artisan_lane"
+      },
+      {
+        "id": "rn_canal_bridge_w",
+        "posXYZ": [
+          -344.0,
+          34.0,
+          -520.0
+        ],
+        "layer": 1,
+        "role": "canal_bridge_west_abutment"
+      },
+      {
+        "id": "rn_canal_bridge_e",
+        "posXYZ": [
+          -332.0,
+          34.0,
+          -520.0
+        ],
+        "layer": 1,
+        "role": "canal_bridge_east_abutment"
+      },
+      {
+        "id": "rn_north_sluice_lane",
+        "posXYZ": [
+          -340.0,
+          34.0,
+          -552.0
+        ],
+        "layer": 0,
+        "role": "sluice_service_lane"
+      },
+      {
+        "id": "rn_west_aqueduct_38",
+        "posXYZ": [
+          -360.0,
+          38.0,
+          -584.0
+        ],
+        "layer": 0,
+        "role": "lower_aqueduct_approach"
+      },
+      {
+        "id": "rn_arch_east_approach",
+        "posXYZ": [
+          -296.0,
+          15.0,
+          -384.0
+        ],
+        "layer": 0,
+        "role": "coastal_bluff_east_trail"
+      },
+      {
+        "id": "rn_arch_portal_e",
+        "posXYZ": [
+          -314.0,
+          15.0,
+          -386.0
+        ],
+        "layer": 0,
+        "role": "rock_arch_east_portal"
+      },
+      {
+        "id": "rn_arch_portal_w",
+        "posXYZ": [
+          -334.0,
+          15.0,
+          -392.0
+        ],
+        "layer": 0,
+        "role": "rock_arch_west_portal"
+      },
+      {
+        "id": "rn_bluff_west_foot_18",
+        "posXYZ": [
+          -354.0,
+          18.0,
+          -406.0
+        ],
+        "layer": 0,
+        "role": "west_headland_stair_foot"
+      },
+      {
+        "id": "rn_bluff_west_mid_26",
+        "posXYZ": [
+          -360.0,
+          26.0,
+          -430.0
+        ],
+        "layer": 0,
+        "role": "west_headland_stair_mid"
+      },
+      {
+        "id": "rn_bluff_west_top_34",
+        "posXYZ": [
+          -356.0,
+          34.0,
+          -456.0
+        ],
+        "layer": 0,
+        "role": "west_headland_stair_top"
+      },
+      {
+        "id": "rn_arch_ridge_north",
+        "posXYZ": [
+          -328.0,
+          22.5,
+          -404.0
+        ],
+        "layer": 1,
+        "role": "rock_arch_upper_ridge_n"
+      },
+      {
+        "id": "rn_arch_ridge_crown",
+        "posXYZ": [
+          -324.0,
+          22.5,
+          -389.0
+        ],
+        "layer": 1,
+        "role": "rock_arch_walkable_roof"
+      },
+      {
+        "id": "rn_arch_ridge_south",
+        "posXYZ": [
+          -320.0,
+          22.5,
+          -374.0
+        ],
+        "layer": 1,
+        "role": "rock_arch_upper_ridge_s"
+      },
+      {
+        "id": "rn_bren_east_lane_34",
+        "posXYZ": [
+          -266.0,
+          34.0,
+          -492.0
+        ],
+        "layer": 0,
+        "role": "bren_smithy_approach"
+      },
+      {
+        "id": "rn_vault1_portal_w",
+        "posXYZ": [
+          -238.0,
+          34.0,
+          -492.0
+        ],
+        "layer": 0,
+        "role": "vaulted_passage_1_west"
+      },
+      {
+        "id": "rn_vault1_portal_e",
+        "posXYZ": [
+          -218.0,
+          34.0,
+          -492.0
+        ],
+        "layer": 0,
+        "role": "vaulted_passage_1_east"
+      },
+      {
+        "id": "rn_east_cart_lane_36",
+        "posXYZ": [
+          -192.0,
+          36.0,
+          -496.0
+        ],
+        "layer": 0,
+        "role": "east_cart_bypass_36"
+      },
+      {
+        "id": "rn_east_cart_lane_42",
+        "posXYZ": [
+          -168.0,
+          42.0,
+          -536.0
+        ],
+        "layer": 0,
+        "role": "east_cart_bypass_42"
+      },
+      {
+        "id": "rn_climb_tier_36",
+        "posXYZ": [
+          -248.0,
+          36.0,
+          -472.0
+        ],
+        "layer": 0,
+        "role": "merchant_climb_36"
+      },
+      {
+        "id": "rn_climb_tier_39",
+        "posXYZ": [
+          -230.0,
+          39.0,
+          -480.0
+        ],
+        "layer": 0,
+        "role": "merchant_climb_39"
+      },
+      {
+        "id": "rn_vault1_bridge_42",
+        "posXYZ": [
+          -228.0,
+          42.0,
+          -498.0
+        ],
+        "layer": 1,
+        "role": "overpass_bridge_above_vault1"
+      },
+      {
+        "id": "rn_climb_tier_42_n",
+        "posXYZ": [
+          -236.0,
+          42.0,
+          -524.0
+        ],
+        "layer": 0,
+        "role": "merchant_mid_terrace_42"
+      },
+      {
+        "id": "rn_climb_tier_46",
+        "posXYZ": [
+          -228.0,
+          46.0,
+          -544.0
+        ],
+        "layer": 0,
+        "role": "merchant_climb_46"
+      },
+      {
+        "id": "rn_vault2_portal_w",
+        "posXYZ": [
+          -222.0,
+          42.0,
+          -562.0
+        ],
+        "layer": 0,
+        "role": "vaulted_passage_2_west"
+      },
+      {
+        "id": "rn_vault2_portal_e",
+        "posXYZ": [
+          -198.0,
+          42.0,
+          -562.0
+        ],
+        "layer": 0,
+        "role": "vaulted_passage_2_east"
+      },
+      {
+        "id": "rn_vault2_bridge_50",
+        "posXYZ": [
+          -210.0,
+          50.0,
+          -562.0
+        ],
+        "layer": 1,
+        "role": "overpass_bridge_above_vault2"
+      },
+      {
+        "id": "rn_h3_guild_corner_54",
+        "posXYZ": [
+          -196.0,
+          54.0,
+          -568.0
+        ],
+        "layer": 0,
+        "role": "h3_guild_corner_citadel_reveal"
+      },
+      {
+        "id": "rn_upper_ridge_lane_54",
+        "posXYZ": [
+          -248.0,
+          54.0,
+          -586.0
+        ],
+        "layer": 0,
+        "role": "upper_hillside_merchant_ridge"
+      },
+      {
+        "id": "rn_guild_step_48",
+        "posXYZ": [
+          -172.0,
+          48.0,
+          -578.0
+        ],
+        "layer": 0,
+        "role": "guild_descent_landing_48"
+      },
+      {
+        "id": "rn_guild_terrace_link_42",
+        "posXYZ": [
+          -140.0,
+          42.0,
+          -590.0
+        ],
+        "layer": 0,
+        "role": "guild_terrace_west_entry"
+      }
+    ],
+    "edges": [
+      {
+        "id": "re_spine_l05_to_market",
+        "from": "rn_harbor_bridge_l05",
+        "to": "rn_market_entry",
+        "kind": "main_spine",
+        "widthM": 14.0,
+        "maxGrade": 0.08,
+        "layer": 0,
+        "modes": [
+          "pedestrian",
+          "cart",
+          "mount",
+          "service"
+        ],
+        "controlPoints": [
+          [
+            -148.0,
+            12.0,
+            -310.0
+          ],
+          [
+            -180.0,
+            12.0,
+            -370.0
+          ]
+        ],
+        "notes": "Preserved 14m ceremonial harbor-to-market axis"
+      },
+      {
+        "id": "re_market_to_tier14",
+        "from": "rn_market_entry",
+        "to": "rn_market_terrace_14",
+        "kind": "steep_street",
+        "widthM": 8.5,
+        "maxGrade": 0.15,
+        "layer": 0,
+        "modes": [
+          "pedestrian",
+          "cart",
+          "service"
+        ],
+        "controlPoints": [
+          [
+            -180.0,
+            12.0,
+            -370.0
+          ],
+          [
+            -198.0,
+            14.0,
+            -384.0
+          ]
+        ]
+      },
+      {
+        "id": "re_tier14_to_tier18",
+        "from": "rn_market_terrace_14",
+        "to": "rn_bluff_switch_18",
+        "kind": "steep_street",
+        "widthM": 8.0,
+        "maxGrade": 0.15,
+        "layer": 0,
+        "modes": [
+          "pedestrian",
+          "cart"
+        ],
+        "controlPoints": [
+          [
+            -198.0,
+            14.0,
+            -384.0
+          ],
+          [
+            -224.0,
+            18.0,
+            -398.0
+          ]
+        ]
+      },
+      {
+        "id": "re_tier18_to_tier22",
+        "from": "rn_bluff_switch_18",
+        "to": "rn_bluff_switch_22",
+        "kind": "steep_street",
+        "widthM": 7.5,
+        "maxGrade": 0.15,
+        "layer": 0,
+        "modes": [
+          "pedestrian",
+          "cart"
+        ],
+        "controlPoints": [
+          [
+            -224.0,
+            18.0,
+            -398.0
+          ],
+          [
+            -208.0,
+            22.0,
+            -424.0
+          ]
+        ]
+      },
+      {
+        "id": "re_tier22_to_tier26",
+        "from": "rn_bluff_switch_22",
+        "to": "rn_bluff_switch_26",
+        "kind": "steep_street",
+        "widthM": 7.5,
+        "maxGrade": 0.15,
+        "layer": 0,
+        "modes": [
+          "pedestrian",
+          "cart"
+        ],
+        "controlPoints": [
+          [
+            -208.0,
+            22.0,
+            -424.0
+          ],
+          [
+            -240.0,
+            26.0,
+            -432.0
+          ]
+        ]
+      },
+      {
+        "id": "re_tier26_to_tier30",
+        "from": "rn_bluff_switch_26",
+        "to": "rn_mill_approach_30",
+        "kind": "steep_street",
+        "widthM": 7.5,
+        "maxGrade": 0.15,
+        "layer": 0,
+        "modes": [
+          "pedestrian",
+          "cart"
+        ],
+        "controlPoints": [
+          [
+            -240.0,
+            26.0,
+            -432.0
+          ],
+          [
+            -256.0,
+            30.0,
+            -454.0
+          ]
+        ]
+      },
+      {
+        "id": "re_tier30_to_mill_stair",
+        "from": "rn_mill_approach_30",
+        "to": "rn_mill_east_gate_34",
+        "kind": "pedestrian_stair",
+        "widthM": 6.5,
+        "maxGrade": 0.5,
+        "layer": 0,
+        "modes": [
+          "pedestrian"
+        ],
+        "controlPoints": [
+          [
+            -256.0,
+            30.0,
+            -454.0
+          ],
+          [
+            -270.0,
+            34.0,
+            -460.0
+          ]
+        ],
+        "stairSpec": {
+          "riserM": 0.1875,
+          "treadM": 0.375,
+          "maxStepsPerFlight": 11,
+          "minLandingDepthM": 2.0,
+          "flightCount": 2
+        },
+        "notes": "Direct stone stair flight to Hydro-Mill East Gate"
+      },
+      {
+        "id": "re_tier30_to_mill_cart",
+        "from": "rn_mill_approach_30",
+        "to": "rn_mill_cart_turn_34",
+        "kind": "steep_street",
+        "widthM": 7.5,
+        "maxGrade": 0.15,
+        "layer": 0,
+        "modes": [
+          "pedestrian",
+          "cart",
+          "service"
+        ],
+        "controlPoints": [
+          [
+            -256.0,
+            30.0,
+            -454.0
+          ],
+          [
+            -282.0,
+            34.0,
+            -462.0
+          ]
+        ],
+        "notes": "Gentle 14.7% cart ramp bypassing the East Gate stair"
+      },
+      {
+        "id": "re_mill_gate_to_cart_apron",
+        "from": "rn_mill_east_gate_34",
+        "to": "rn_mill_cart_turn_34",
+        "kind": "cobble_street",
+        "widthM": 8.0,
+        "maxGrade": 0.08,
+        "layer": 0,
+        "modes": [
+          "pedestrian",
+          "cart",
+          "service"
+        ],
+        "controlPoints": [
+          [
+            -270.0,
+            34.0,
+            -460.0
+          ],
+          [
+            -282.0,
+            34.0,
+            -462.0
+          ]
+        ]
+      },
+      {
+        "id": "re_mill_apron_to_spawn",
+        "from": "rn_mill_cart_turn_34",
+        "to": "rn_mill_spawn_plaza",
+        "kind": "cobble_street",
+        "widthM": 8.0,
+        "maxGrade": 0.08,
+        "layer": 0,
+        "modes": [
+          "pedestrian",
+          "cart",
+          "service"
+        ],
+        "controlPoints": [
+          [
+            -282.0,
+            34.0,
+            -462.0
+          ],
+          [
+            -324.0,
+            34.0,
+            -468.0
+          ]
+        ]
+      },
+      {
+        "id": "re_spawn_to_h2_overlook",
+        "from": "rn_mill_spawn_plaza",
+        "to": "rn_h2_south_overlook",
+        "kind": "cobble_street",
+        "widthM": 6.5,
+        "maxGrade": 0.08,
+        "layer": 0,
+        "modes": [
+          "pedestrian"
+        ],
+        "controlPoints": [
+          [
+            -324.0,
+            34.0,
+            -468.0
+          ],
+          [
+            -321.0,
+            34.0,
+            -452.0
+          ]
+        ]
+      },
+      {
+        "id": "re_spawn_to_west_lane",
+        "from": "rn_mill_spawn_plaza",
+        "to": "rn_mill_west_lane",
+        "kind": "cobble_street",
+        "widthM": 7.0,
+        "maxGrade": 0.08,
+        "layer": 0,
+        "modes": [
+          "pedestrian",
+          "cart"
+        ],
+        "controlPoints": [
+          [
+            -324.0,
+            34.0,
+            -468.0
+          ],
+          [
+            -344.0,
+            34.0,
+            -496.0
+          ]
+        ]
+      },
+      {
+        "id": "re_west_lane_to_bridge",
+        "from": "rn_mill_west_lane",
+        "to": "rn_canal_bridge_w",
+        "kind": "cobble_street",
+        "widthM": 7.0,
+        "maxGrade": 0.08,
+        "layer": 0,
+        "modes": [
+          "pedestrian",
+          "cart"
+        ],
+        "controlPoints": [
+          [
+            -344.0,
+            34.0,
+            -496.0
+          ],
+          [
+            -344.0,
+            34.0,
+            -520.0
+          ]
+        ]
+      },
+      {
+        "id": "re_canal_timber_bridge",
+        "from": "rn_canal_bridge_w",
+        "to": "rn_canal_bridge_e",
+        "kind": "bridge",
+        "widthM": 6.0,
+        "maxGrade": 0.15,
+        "layer": 1,
+        "modes": [
+          "pedestrian",
+          "cart"
+        ],
+        "controlPoints": [
+          [
+            -344.0,
+            34.0,
+            -520.0
+          ],
+          [
+            -332.0,
+            34.0,
+            -520.0
+          ]
+        ],
+        "notes": "Existing Hydro-Mill canal timber bridge over y=30.5 canal"
+      },
+      {
+        "id": "re_bridge_to_north_sluice",
+        "from": "rn_canal_bridge_w",
+        "to": "rn_north_sluice_lane",
+        "kind": "cobble_street",
+        "widthM": 7.0,
+        "maxGrade": 0.08,
+        "layer": 0,
+        "modes": [
+          "pedestrian",
+          "cart"
+        ],
+        "controlPoints": [
+          [
+            -344.0,
+            34.0,
+            -520.0
+          ],
+          [
+            -340.0,
+            34.0,
+            -552.0
+          ]
+        ]
+      },
+      {
+        "id": "re_north_sluice_to_aqueduct",
+        "from": "rn_north_sluice_lane",
+        "to": "rn_west_aqueduct_38",
+        "kind": "steep_street",
+        "widthM": 7.0,
+        "maxGrade": 0.15,
+        "layer": 0,
+        "modes": [
+          "pedestrian",
+          "cart"
+        ],
+        "controlPoints": [
+          [
+            -340.0,
+            34.0,
+            -552.0
+          ],
+          [
+            -360.0,
+            38.0,
+            -584.0
+          ]
+        ]
+      },
+      {
+        "id": "re_switch18_to_arch_trail",
+        "from": "rn_bluff_switch_18",
+        "to": "rn_arch_east_approach",
+        "kind": "cobble_street",
+        "widthM": 6.0,
+        "maxGrade": 0.08,
+        "layer": 0,
+        "modes": [
+          "pedestrian"
+        ],
+        "controlPoints": [
+          [
+            -224.0,
+            18.0,
+            -398.0
+          ],
+          [
+            -296.0,
+            15.0,
+            -384.0
+          ]
+        ]
+      },
+      {
+        "id": "re_arch_trail_to_portal_e",
+        "from": "rn_arch_east_approach",
+        "to": "rn_arch_portal_e",
+        "kind": "cobble_street",
+        "widthM": 6.0,
+        "maxGrade": 0.08,
+        "layer": 0,
+        "modes": [
+          "pedestrian"
+        ],
+        "controlPoints": [
+          [
+            -296.0,
+            15.0,
+            -384.0
+          ],
+          [
+            -314.0,
+            15.0,
+            -386.0
+          ]
+        ]
+      },
+      {
+        "id": "re_south_bluff_rock_arch_under",
+        "from": "rn_arch_portal_e",
+        "to": "rn_arch_portal_w",
+        "kind": "rock_arch_trail",
+        "widthM": 5.5,
+        "maxGrade": 0.08,
+        "layer": 0,
+        "modes": [
+          "pedestrian"
+        ],
+        "controlPoints": [
+          [
+            -314.0,
+            15.0,
+            -386.0
+          ],
+          [
+            -334.0,
+            15.0,
+            -392.0
+          ]
+        ],
+        "passagewayRef": "arch_south_bluff_sea_gate",
+        "notes": "Walkable coastal trail beneath the natural rock arch (y=15m, clear height 4.5m)"
+      },
+      {
+        "id": "re_arch_portal_w_to_foot",
+        "from": "rn_arch_portal_w",
+        "to": "rn_bluff_west_foot_18",
+        "kind": "steep_street",
+        "widthM": 6.0,
+        "maxGrade": 0.15,
+        "layer": 0,
+        "modes": [
+          "pedestrian"
+        ],
+        "controlPoints": [
+          [
+            -334.0,
+            15.0,
+            -392.0
+          ],
+          [
+            -354.0,
+            18.0,
+            -406.0
+          ]
+        ]
+      },
+      {
+        "id": "re_bluff_west_stair_lower",
+        "from": "rn_bluff_west_foot_18",
+        "to": "rn_bluff_west_mid_26",
+        "kind": "switchback_stair",
+        "widthM": 6.0,
+        "maxGrade": 0.5,
+        "layer": 0,
+        "modes": [
+          "pedestrian"
+        ],
+        "controlPoints": [
+          [
+            -354.0,
+            18.0,
+            -406.0
+          ],
+          [
+            -360.0,
+            26.0,
+            -430.0
+          ]
+        ],
+        "stairSpec": {
+          "riserM": 0.1875,
+          "treadM": 0.375,
+          "maxStepsPerFlight": 15,
+          "minLandingDepthM": 2.0,
+          "flightCount": 3
+        },
+        "notes": "Stepped coastal bluff stair climbing West Headland cliff"
+      },
+      {
+        "id": "re_bluff_west_stair_upper",
+        "from": "rn_bluff_west_mid_26",
+        "to": "rn_bluff_west_top_34",
+        "kind": "switchback_stair",
+        "widthM": 6.0,
+        "maxGrade": 0.5,
+        "layer": 0,
+        "modes": [
+          "pedestrian"
+        ],
+        "controlPoints": [
+          [
+            -360.0,
+            26.0,
+            -430.0
+          ],
+          [
+            -356.0,
+            34.0,
+            -456.0
+          ]
+        ],
+        "stairSpec": {
+          "riserM": 0.1875,
+          "treadM": 0.375,
+          "maxStepsPerFlight": 15,
+          "minLandingDepthM": 2.0,
+          "flightCount": 3
+        }
+      },
+      {
+        "id": "re_bluff_west_top_to_spawn",
+        "from": "rn_bluff_west_top_34",
+        "to": "rn_mill_spawn_plaza",
+        "kind": "cobble_street",
+        "widthM": 6.5,
+        "maxGrade": 0.08,
+        "layer": 0,
+        "modes": [
+          "pedestrian"
+        ],
+        "controlPoints": [
+          [
+            -356.0,
+            34.0,
+            -456.0
+          ],
+          [
+            -324.0,
+            34.0,
+            -468.0
+          ]
+        ]
+      },
+      {
+        "id": "re_rock_arch_roof_north_to_crown",
+        "from": "rn_arch_ridge_north",
+        "to": "rn_arch_ridge_crown",
+        "kind": "rock_arch_trail",
+        "widthM": 4.5,
+        "maxGrade": 0.08,
+        "layer": 1,
+        "modes": [
+          "pedestrian"
+        ],
+        "controlPoints": [
+          [
+            -328.0,
+            22.5,
+            -404.0
+          ],
+          [
+            -324.0,
+            22.5,
+            -389.0
+          ]
+        ],
+        "passagewayRef": "arch_south_bluff_sea_gate",
+        "notes": "Walkable upper rock-arch roof ridge at y=22.5m (3.0m solid rock above arch soffit)"
+      },
+      {
+        "id": "re_rock_arch_roof_crown_to_south",
+        "from": "rn_arch_ridge_crown",
+        "to": "rn_arch_ridge_south",
+        "kind": "rock_arch_trail",
+        "widthM": 4.5,
+        "maxGrade": 0.08,
+        "layer": 1,
+        "modes": [
+          "pedestrian"
+        ],
+        "controlPoints": [
+          [
+            -324.0,
+            22.5,
+            -389.0
+          ],
+          [
+            -320.0,
+            22.5,
+            -374.0
+          ]
+        ],
+        "passagewayRef": "arch_south_bluff_sea_gate"
+      },
+      {
+        "id": "re_mill_gate_to_bren_lane",
+        "from": "rn_mill_east_gate_34",
+        "to": "rn_bren_east_lane_34",
+        "kind": "cobble_street",
+        "widthM": 7.5,
+        "maxGrade": 0.08,
+        "layer": 0,
+        "modes": [
+          "pedestrian",
+          "cart"
+        ],
+        "controlPoints": [
+          [
+            -270.0,
+            34.0,
+            -460.0
+          ],
+          [
+            -266.0,
+            34.0,
+            -492.0
+          ]
+        ]
+      },
+      {
+        "id": "re_bren_lane_to_vault1",
+        "from": "rn_bren_east_lane_34",
+        "to": "rn_vault1_portal_w",
+        "kind": "cobble_street",
+        "widthM": 7.0,
+        "maxGrade": 0.08,
+        "layer": 0,
+        "modes": [
+          "pedestrian",
+          "cart"
+        ],
+        "controlPoints": [
+          [
+            -266.0,
+            34.0,
+            -492.0
+          ],
+          [
+            -238.0,
+            34.0,
+            -492.0
+          ]
+        ]
+      },
+      {
+        "id": "re_vaulted_passage_1_under",
+        "from": "rn_vault1_portal_w",
+        "to": "rn_vault1_portal_e",
+        "kind": "vaulted_passage",
+        "widthM": 6.0,
+        "maxGrade": 0.08,
+        "layer": 0,
+        "modes": [
+          "pedestrian",
+          "cart"
+        ],
+        "controlPoints": [
+          [
+            -238.0,
+            34.0,
+            -492.0
+          ],
+          [
+            -218.0,
+            34.0,
+            -492.0
+          ]
+        ],
+        "passagewayRef": "pass_east_arcade_undercroft",
+        "notes": "Under-bridge vaulted masonry passageway at y=34m beneath the y=42m climbing bridge"
+      },
+      {
+        "id": "re_vault1_to_east_cart_36",
+        "from": "rn_vault1_portal_e",
+        "to": "rn_east_cart_lane_36",
+        "kind": "cobble_street",
+        "widthM": 7.5,
+        "maxGrade": 0.08,
+        "layer": 0,
+        "modes": [
+          "pedestrian",
+          "cart"
+        ],
+        "controlPoints": [
+          [
+            -218.0,
+            34.0,
+            -492.0
+          ],
+          [
+            -192.0,
+            36.0,
+            -496.0
+          ]
+        ]
+      },
+      {
+        "id": "re_east_cart_36_to_42",
+        "from": "rn_east_cart_lane_36",
+        "to": "rn_east_cart_lane_42",
+        "kind": "steep_street",
+        "widthM": 8.0,
+        "maxGrade": 0.15,
+        "layer": 0,
+        "modes": [
+          "pedestrian",
+          "cart"
+        ],
+        "controlPoints": [
+          [
+            -192.0,
+            36.0,
+            -496.0
+          ],
+          [
+            -168.0,
+            42.0,
+            -536.0
+          ]
+        ]
+      },
+      {
+        "id": "re_east_cart_42_to_guild",
+        "from": "rn_east_cart_lane_42",
+        "to": "rn_guild_terrace_link_42",
+        "kind": "cobble_street",
+        "widthM": 8.5,
+        "maxGrade": 0.08,
+        "layer": 0,
+        "modes": [
+          "pedestrian",
+          "cart"
+        ],
+        "controlPoints": [
+          [
+            -168.0,
+            42.0,
+            -536.0
+          ],
+          [
+            -140.0,
+            42.0,
+            -590.0
+          ]
+        ]
+      },
+      {
+        "id": "re_mill_gate_to_climb36",
+        "from": "rn_mill_east_gate_34",
+        "to": "rn_climb_tier_36",
+        "kind": "cobble_street",
+        "widthM": 7.5,
+        "maxGrade": 0.08,
+        "layer": 0,
+        "modes": [
+          "pedestrian",
+          "cart"
+        ],
+        "controlPoints": [
+          [
+            -270.0,
+            34.0,
+            -460.0
+          ],
+          [
+            -248.0,
+            36.0,
+            -472.0
+          ]
+        ]
+      },
+      {
+        "id": "re_climb36_to_climb39",
+        "from": "rn_climb_tier_36",
+        "to": "rn_climb_tier_39",
+        "kind": "pedestrian_stair",
+        "widthM": 6.5,
+        "maxGrade": 0.5,
+        "layer": 0,
+        "modes": [
+          "pedestrian"
+        ],
+        "controlPoints": [
+          [
+            -248.0,
+            36.0,
+            -472.0
+          ],
+          [
+            -230.0,
+            39.0,
+            -480.0
+          ]
+        ],
+        "stairSpec": {
+          "riserM": 0.1875,
+          "treadM": 0.375,
+          "maxStepsPerFlight": 16,
+          "minLandingDepthM": 2.0,
+          "flightCount": 1
+        }
+      },
+      {
+        "id": "re_climb39_over_vault1_bridge42",
+        "from": "rn_climb_tier_39",
+        "to": "rn_vault1_bridge_42",
+        "kind": "bridge",
+        "widthM": 6.5,
+        "maxGrade": 0.2,
+        "layer": 1,
+        "modes": [
+          "pedestrian"
+        ],
+        "controlPoints": [
+          [
+            -230.0,
+            39.0,
+            -480.0
+          ],
+          [
+            -229.0,
+            41.0,
+            -492.0
+          ],
+          [
+            -228.0,
+            42.0,
+            -498.0
+          ]
+        ],
+        "passagewayRef": "pass_east_arcade_undercroft",
+        "notes": "Elevated stone climbing bridge crossing over vaulted passageway 1"
+      },
+      {
+        "id": "re_vault1_bridge42_to_mid42",
+        "from": "rn_vault1_bridge_42",
+        "to": "rn_climb_tier_42_n",
+        "kind": "cobble_street",
+        "widthM": 7.5,
+        "maxGrade": 0.08,
+        "layer": 0,
+        "modes": [
+          "pedestrian"
+        ],
+        "controlPoints": [
+          [
+            -228.0,
+            42.0,
+            -498.0
+          ],
+          [
+            -236.0,
+            42.0,
+            -524.0
+          ]
+        ]
+      },
+      {
+        "id": "re_mid42_to_climb46",
+        "from": "rn_climb_tier_42_n",
+        "to": "rn_climb_tier_46",
+        "kind": "pedestrian_stair",
+        "widthM": 6.5,
+        "maxGrade": 0.5,
+        "layer": 0,
+        "modes": [
+          "pedestrian"
+        ],
+        "controlPoints": [
+          [
+            -236.0,
+            42.0,
+            -524.0
+          ],
+          [
+            -228.0,
+            46.0,
+            -544.0
+          ]
+        ],
+        "stairSpec": {
+          "riserM": 0.1875,
+          "treadM": 0.375,
+          "maxStepsPerFlight": 11,
+          "minLandingDepthM": 2.0,
+          "flightCount": 2
+        }
+      },
+      {
+        "id": "re_mid42_to_vault2_w",
+        "from": "rn_climb_tier_42_n",
+        "to": "rn_vault2_portal_w",
+        "kind": "cobble_street",
+        "widthM": 6.5,
+        "maxGrade": 0.08,
+        "layer": 0,
+        "modes": [
+          "pedestrian",
+          "cart"
+        ],
+        "controlPoints": [
+          [
+            -236.0,
+            42.0,
+            -524.0
+          ],
+          [
+            -222.0,
+            42.0,
+            -562.0
+          ]
+        ]
+      },
+      {
+        "id": "re_vaulted_passage_2_under",
+        "from": "rn_vault2_portal_w",
+        "to": "rn_vault2_portal_e",
+        "kind": "vaulted_passage",
+        "widthM": 6.0,
+        "maxGrade": 0.08,
+        "layer": 0,
+        "modes": [
+          "pedestrian",
+          "cart"
+        ],
+        "controlPoints": [
+          [
+            -222.0,
+            42.0,
+            -562.0
+          ],
+          [
+            -198.0,
+            42.0,
+            -562.0
+          ]
+        ],
+        "passagewayRef": "pass_guild_bridge_vault",
+        "notes": "Under-bridge vaulted masonry passageway at y=42m beneath the y=50m guild overpass"
+      },
+      {
+        "id": "re_vault2_e_to_guild42",
+        "from": "rn_vault2_portal_e",
+        "to": "rn_guild_terrace_link_42",
+        "kind": "cobble_street",
+        "widthM": 8.5,
+        "maxGrade": 0.08,
+        "layer": 0,
+        "modes": [
+          "pedestrian",
+          "cart"
+        ],
+        "controlPoints": [
+          [
+            -198.0,
+            42.0,
+            -562.0
+          ],
+          [
+            -140.0,
+            42.0,
+            -590.0
+          ]
+        ]
+      },
+      {
+        "id": "re_climb46_over_vault2_bridge50",
+        "from": "rn_climb_tier_46",
+        "to": "rn_vault2_bridge_50",
+        "kind": "bridge",
+        "widthM": 6.5,
+        "maxGrade": 0.2,
+        "layer": 1,
+        "modes": [
+          "pedestrian"
+        ],
+        "controlPoints": [
+          [
+            -228.0,
+            46.0,
+            -544.0
+          ],
+          [
+            -210.0,
+            50.0,
+            -562.0
+          ]
+        ],
+        "passagewayRef": "pass_guild_bridge_vault",
+        "notes": "Elevated masonry arch bridge climbing over vaulted passageway 2 to y=50m"
+      },
+      {
+        "id": "re_bridge50_to_h3_corner54",
+        "from": "rn_vault2_bridge_50",
+        "to": "rn_h3_guild_corner_54",
+        "kind": "pedestrian_stair",
+        "widthM": 7.0,
+        "maxGrade": 0.5,
+        "layer": 0,
+        "modes": [
+          "pedestrian"
+        ],
+        "controlPoints": [
+          [
+            -210.0,
+            50.0,
+            -562.0
+          ],
+          [
+            -196.0,
+            54.0,
+            -568.0
+          ]
+        ],
+        "stairSpec": {
+          "riserM": 0.1875,
+          "treadM": 0.375,
+          "maxStepsPerFlight": 11,
+          "minLandingDepthM": 2.0,
+          "flightCount": 2
+        },
+        "notes": "Final stair rise to H3 Guild Corner viewpoint framing L18/L20 twin spires"
+      },
+      {
+        "id": "re_h3_corner54_to_upper_ridge54",
+        "from": "rn_h3_guild_corner_54",
+        "to": "rn_upper_ridge_lane_54",
+        "kind": "cobble_street",
+        "widthM": 7.0,
+        "maxGrade": 0.08,
+        "layer": 0,
+        "modes": [
+          "pedestrian"
+        ],
+        "controlPoints": [
+          [
+            -196.0,
+            54.0,
+            -568.0
+          ],
+          [
+            -248.0,
+            54.0,
+            -586.0
+          ]
+        ]
+      },
+      {
+        "id": "re_h3_corner54_to_guild_step48",
+        "from": "rn_h3_guild_corner_54",
+        "to": "rn_guild_step_48",
+        "kind": "pedestrian_stair",
+        "widthM": 6.5,
+        "maxGrade": 0.5,
+        "layer": 0,
+        "modes": [
+          "pedestrian"
+        ],
+        "controlPoints": [
+          [
+            -196.0,
+            54.0,
+            -568.0
+          ],
+          [
+            -172.0,
+            48.0,
+            -578.0
+          ]
+        ],
+        "stairSpec": {
+          "riserM": 0.1875,
+          "treadM": 0.375,
+          "maxStepsPerFlight": 16,
+          "minLandingDepthM": 2.0,
+          "flightCount": 2
+        }
+      },
+      {
+        "id": "re_guild_step48_to_guild42",
+        "from": "rn_guild_step_48",
+        "to": "rn_guild_terrace_link_42",
+        "kind": "pedestrian_stair",
+        "widthM": 7.0,
+        "maxGrade": 0.5,
+        "layer": 0,
+        "modes": [
+          "pedestrian"
+        ],
+        "controlPoints": [
+          [
+            -172.0,
+            48.0,
+            -578.0
+          ],
+          [
+            -140.0,
+            42.0,
+            -590.0
+          ]
+        ],
+        "stairSpec": {
+          "riserM": 0.1875,
+          "treadM": 0.375,
+          "maxStepsPerFlight": 16,
+          "minLandingDepthM": 2.0,
+          "flightCount": 2
+        }
+      }
+    ]
+  },
+  "parcels": [
+    {
+      "id": "parcel_t14_post_stable_c",
+      "polygonXZ": [
+        [
+          -165.0,
+          -372.0
+        ],
+        [
+          -151.5,
+          -372.0
+        ],
+        [
+          -151.5,
+          -361.0
+        ],
+        [
+          -165.0,
+          -361.0
+        ]
+      ],
+      "tier": "Tier 1",
+      "targetElevationYM": 14.0,
+      "heightRangeM": [
+        13.5,
+        14.5
+      ],
+      "frontageEdge": "re_spine_l05_to_market",
+      "frontageWidthM": 13.5,
+      "depthM": 11.0,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "stepped_masonry_skirt",
+        "maxDepthM": 2.5,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t14_harbor_cot_a",
+      "polygonXZ": [
+        [
+          -156.0,
+          -359.5
+        ],
+        [
+          -142.0,
+          -359.5
+        ],
+        [
+          -142.0,
+          -347.5
+        ],
+        [
+          -156.0,
+          -347.5
+        ]
+      ],
+      "tier": "Tier 1",
+      "targetElevationYM": 14.0,
+      "heightRangeM": [
+        13.5,
+        14.5
+      ],
+      "frontageEdge": "re_spine_l05_to_market",
+      "frontageWidthM": 14.0,
+      "depthM": 12.0,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "stone_plinth",
+        "maxDepthM": 2.0,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t14_seafood_shop_b",
+      "polygonXZ": [
+        [
+          -165.0,
+          -385.5
+        ],
+        [
+          -153.0,
+          -385.5
+        ],
+        [
+          -153.0,
+          -373.5
+        ],
+        [
+          -165.0,
+          -373.5
+        ]
+      ],
+      "tier": "Tier 1",
+      "targetElevationYM": 14.0,
+      "heightRangeM": [
+        13.5,
+        14.5
+      ],
+      "frontageEdge": "re_market_to_tier14",
+      "frontageWidthM": 12.0,
+      "depthM": 12.0,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "stone_plinth",
+        "maxDepthM": 2.0,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t18_shophouse_a",
+      "polygonXZ": [
+        [
+          -177.0,
+          -403.0
+        ],
+        [
+          -164.0,
+          -403.0
+        ],
+        [
+          -164.0,
+          -391.0
+        ],
+        [
+          -177.0,
+          -391.0
+        ]
+      ],
+      "tier": "Tier 1",
+      "targetElevationYM": 18.0,
+      "heightRangeM": [
+        17.5,
+        18.5
+      ],
+      "frontageEdge": "re_market_to_tier14",
+      "frontageWidthM": 13.0,
+      "depthM": 12.0,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "stepped_masonry_skirt",
+        "maxDepthM": 3.0,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t18_bakery_b",
+      "polygonXZ": [
+        [
+          -162.5,
+          -403.0
+        ],
+        [
+          -149.5,
+          -403.0
+        ],
+        [
+          -149.5,
+          -392.0
+        ],
+        [
+          -162.5,
+          -392.0
+        ]
+      ],
+      "tier": "Tier 1",
+      "targetElevationYM": 18.0,
+      "heightRangeM": [
+        17.5,
+        18.5
+      ],
+      "frontageEdge": "re_market_to_tier14",
+      "frontageWidthM": 13.0,
+      "depthM": 11.0,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "stepped_masonry_skirt",
+        "maxDepthM": 3.0,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t18_cottage_c",
+      "polygonXZ": [
+        [
+          -182.0,
+          -389.0
+        ],
+        [
+          -170.0,
+          -389.0
+        ],
+        [
+          -170.0,
+          -378.0
+        ],
+        [
+          -182.0,
+          -378.0
+        ]
+      ],
+      "tier": "Tier 1",
+      "targetElevationYM": 18.0,
+      "heightRangeM": [
+        17.5,
+        18.5
+      ],
+      "frontageEdge": "re_market_to_tier14",
+      "frontageWidthM": 12.0,
+      "depthM": 11.0,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "semi_basement_pillars",
+        "maxDepthM": 4.0,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t22_sailor_inn_a",
+      "polygonXZ": [
+        [
+          -199.0,
+          -428.0
+        ],
+        [
+          -185.0,
+          -428.0
+        ],
+        [
+          -185.0,
+          -415.0
+        ],
+        [
+          -199.0,
+          -415.0
+        ]
+      ],
+      "tier": "Tier 1",
+      "targetElevationYM": 22.0,
+      "heightRangeM": [
+        21.5,
+        22.5
+      ],
+      "frontageEdge": "re_tier18_to_tier22",
+      "frontageWidthM": 14.0,
+      "depthM": 13.0,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "semi_basement_pillars",
+        "maxDepthM": 4.5,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t22_customs_b",
+      "polygonXZ": [
+        [
+          -199.0,
+          -413.5
+        ],
+        [
+          -185.5,
+          -413.5
+        ],
+        [
+          -185.5,
+          -401.0
+        ],
+        [
+          -199.0,
+          -401.0
+        ]
+      ],
+      "tier": "Tier 1",
+      "targetElevationYM": 22.0,
+      "heightRangeM": [
+        21.5,
+        22.5
+      ],
+      "frontageEdge": "re_tier18_to_tier22",
+      "frontageWidthM": 13.5,
+      "depthM": 12.5,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "semi_basement_pillars",
+        "maxDepthM": 4.5,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t22_market_stalls_c",
+      "polygonXZ": [
+        [
+          -238.0,
+          -421.0
+        ],
+        [
+          -225.5,
+          -421.0
+        ],
+        [
+          -225.5,
+          -410.0
+        ],
+        [
+          -238.0,
+          -410.0
+        ]
+      ],
+      "tier": "Tier 1",
+      "targetElevationYM": 22.0,
+      "heightRangeM": [
+        21.5,
+        22.5
+      ],
+      "frontageEdge": "re_tier18_to_tier22",
+      "frontageWidthM": 12.5,
+      "depthM": 11.0,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "stepped_masonry_skirt",
+        "maxDepthM": 3.5,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t26_rowhouse_a",
+      "polygonXZ": [
+        [
+          -233.0,
+          -449.5
+        ],
+        [
+          -218.5,
+          -449.5
+        ],
+        [
+          -218.5,
+          -438.0
+        ],
+        [
+          -233.0,
+          -438.0
+        ]
+      ],
+      "tier": "Tier 2",
+      "targetElevationYM": 26.0,
+      "heightRangeM": [
+        25.5,
+        26.5
+      ],
+      "frontageEdge": "re_tier22_to_tier26",
+      "frontageWidthM": 14.5,
+      "depthM": 11.5,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "semi_basement_pillars",
+        "maxDepthM": 5.0,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t26_tea_house_b",
+      "polygonXZ": [
+        [
+          -217.0,
+          -448.5
+        ],
+        [
+          -204.0,
+          -448.5
+        ],
+        [
+          -204.0,
+          -437.5
+        ],
+        [
+          -217.0,
+          -437.5
+        ]
+      ],
+      "tier": "Tier 2",
+      "targetElevationYM": 26.0,
+      "heightRangeM": [
+        25.5,
+        26.5
+      ],
+      "frontageEdge": "re_tier22_to_tier26",
+      "frontageWidthM": 13.0,
+      "depthM": 11.0,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "semi_basement_pillars",
+        "maxDepthM": 5.0,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t30_apothecary_a",
+      "polygonXZ": [
+        [
+          -244.0,
+          -465.0
+        ],
+        [
+          -231.0,
+          -465.0
+        ],
+        [
+          -231.0,
+          -453.0
+        ],
+        [
+          -244.0,
+          -453.0
+        ]
+      ],
+      "tier": "Tier 2",
+      "targetElevationYM": 30.0,
+      "heightRangeM": [
+        29.5,
+        30.5
+      ],
+      "frontageEdge": "re_tier26_to_tier30",
+      "frontageWidthM": 13.0,
+      "depthM": 12.0,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "vaulted_buttress_undercroft",
+        "maxDepthM": 6.5,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t30_bakery_b",
+      "polygonXZ": [
+        [
+          -229.5,
+          -464.5
+        ],
+        [
+          -216.5,
+          -464.5
+        ],
+        [
+          -216.5,
+          -453.0
+        ],
+        [
+          -229.5,
+          -453.0
+        ]
+      ],
+      "tier": "Tier 2",
+      "targetElevationYM": 30.0,
+      "heightRangeM": [
+        29.5,
+        30.5
+      ],
+      "frontageEdge": "re_tier26_to_tier30",
+      "frontageWidthM": 13.0,
+      "depthM": 11.5,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "vaulted_buttress_undercroft",
+        "maxDepthM": 6.5,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_l08_hydro_mill_core",
+      "polygonXZ": [
+        [
+          -332.0,
+          -544.0
+        ],
+        [
+          -292.0,
+          -544.0
+        ],
+        [
+          -292.0,
+          -496.0
+        ],
+        [
+          -332.0,
+          -496.0
+        ]
+      ],
+      "tier": "Tier 2",
+      "targetElevationYM": 34.0,
+      "heightRangeM": [
+        34.0,
+        34.0
+      ],
+      "frontageEdge": "re_canal_timber_bridge",
+      "frontageWidthM": 40.0,
+      "depthM": 48.0,
+      "frontageCoverageTarget": 0.9,
+      "sideGapM": 0.0,
+      "foundationRule": {
+        "mode": "locked_landmark_pad",
+        "maxDepthM": 3.5,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": false
+      },
+      "locked": true
+    },
+    {
+      "id": "parcel_t34_west_cottage_a",
+      "polygonXZ": [
+        [
+          -362.0,
+          -476.0
+        ],
+        [
+          -350.0,
+          -476.0
+        ],
+        [
+          -350.0,
+          -464.5
+        ],
+        [
+          -362.0,
+          -464.5
+        ]
+      ],
+      "tier": "Tier 2",
+      "targetElevationYM": 34.0,
+      "heightRangeM": [
+        33.5,
+        34.5
+      ],
+      "frontageEdge": "re_spawn_to_west_lane",
+      "frontageWidthM": 12.0,
+      "depthM": 11.5,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "stone_plinth",
+        "maxDepthM": 2.0,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t34_west_sawmill_b",
+      "polygonXZ": [
+        [
+          -362.0,
+          -492.5
+        ],
+        [
+          -350.0,
+          -492.5
+        ],
+        [
+          -350.0,
+          -478.0
+        ],
+        [
+          -362.0,
+          -478.0
+        ]
+      ],
+      "tier": "Tier 2",
+      "targetElevationYM": 34.0,
+      "heightRangeM": [
+        33.5,
+        34.5
+      ],
+      "frontageEdge": "re_spawn_to_west_lane",
+      "frontageWidthM": 12.0,
+      "depthM": 14.5,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "stepped_masonry_skirt",
+        "maxDepthM": 2.5,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t34_west_pavilion_c",
+      "polygonXZ": [
+        [
+          -362.0,
+          -506.0
+        ],
+        [
+          -350.0,
+          -506.0
+        ],
+        [
+          -350.0,
+          -494.0
+        ],
+        [
+          -362.0,
+          -494.0
+        ]
+      ],
+      "tier": "Tier 2",
+      "targetElevationYM": 34.0,
+      "heightRangeM": [
+        33.5,
+        34.5
+      ],
+      "frontageEdge": "re_west_lane_to_bridge",
+      "frontageWidthM": 12.0,
+      "depthM": 12.0,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "stone_plinth",
+        "maxDepthM": 2.0,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t34_east_smithy_d",
+      "polygonXZ": [
+        [
+          -289.5,
+          -515.0
+        ],
+        [
+          -275.0,
+          -515.0
+        ],
+        [
+          -275.0,
+          -502.0
+        ],
+        [
+          -289.5,
+          -502.0
+        ]
+      ],
+      "tier": "Tier 2",
+      "targetElevationYM": 34.0,
+      "heightRangeM": [
+        33.5,
+        34.5
+      ],
+      "frontageEdge": "re_mill_gate_to_bren_lane",
+      "frontageWidthM": 14.5,
+      "depthM": 13.0,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "stone_plinth",
+        "maxDepthM": 1.5,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t34_north_grain_e",
+      "polygonXZ": [
+        [
+          -310.0,
+          -562.0
+        ],
+        [
+          -297.0,
+          -562.0
+        ],
+        [
+          -297.0,
+          -551.0
+        ],
+        [
+          -310.0,
+          -551.0
+        ]
+      ],
+      "tier": "Tier 2",
+      "targetElevationYM": 34.0,
+      "heightRangeM": [
+        33.5,
+        34.5
+      ],
+      "frontageEdge": "re_bridge_to_north_sluice",
+      "frontageWidthM": 13.0,
+      "depthM": 11.0,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "stepped_masonry_skirt",
+        "maxDepthM": 2.5,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t36_canal_tavern_a",
+      "polygonXZ": [
+        [
+          -188.0,
+          -489.0
+        ],
+        [
+          -173.0,
+          -489.0
+        ],
+        [
+          -173.0,
+          -476.0
+        ],
+        [
+          -188.0,
+          -476.0
+        ]
+      ],
+      "tier": "Tier 2",
+      "targetElevationYM": 36.0,
+      "heightRangeM": [
+        35.5,
+        36.5
+      ],
+      "frontageEdge": "re_vault1_to_east_cart_36",
+      "frontageWidthM": 15.0,
+      "depthM": 13.0,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "stepped_masonry_skirt",
+        "maxDepthM": 3.0,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t36_east_arcade_b",
+      "polygonXZ": [
+        [
+          -188.0,
+          -474.5
+        ],
+        [
+          -176.0,
+          -474.5
+        ],
+        [
+          -176.0,
+          -459.0
+        ],
+        [
+          -188.0,
+          -459.0
+        ]
+      ],
+      "tier": "Tier 2",
+      "targetElevationYM": 36.0,
+      "heightRangeM": [
+        35.5,
+        36.5
+      ],
+      "frontageEdge": "re_vault1_to_east_cart_36",
+      "frontageWidthM": 12.0,
+      "depthM": 15.5,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "semi_basement_pillars",
+        "maxDepthM": 4.5,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t39_alchemy_lab_a",
+      "polygonXZ": [
+        [
+          -224.0,
+          -482.0
+        ],
+        [
+          -211.0,
+          -482.0
+        ],
+        [
+          -211.0,
+          -470.5
+        ],
+        [
+          -224.0,
+          -470.5
+        ]
+      ],
+      "tier": "Tier 2",
+      "targetElevationYM": 39.0,
+      "heightRangeM": [
+        38.5,
+        39.5
+      ],
+      "frontageEdge": "re_climb36_to_climb39",
+      "frontageWidthM": 13.0,
+      "depthM": 11.5,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "semi_basement_pillars",
+        "maxDepthM": 5.0,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t39_courtyard_cot_b",
+      "polygonXZ": [
+        [
+          -209.5,
+          -482.0
+        ],
+        [
+          -197.5,
+          -482.0
+        ],
+        [
+          -197.5,
+          -470.0
+        ],
+        [
+          -209.5,
+          -470.0
+        ]
+      ],
+      "tier": "Tier 2",
+      "targetElevationYM": 39.0,
+      "heightRangeM": [
+        38.5,
+        39.5
+      ],
+      "frontageEdge": "re_climb36_to_climb39",
+      "frontageWidthM": 12.0,
+      "depthM": 12.0,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "semi_basement_pillars",
+        "maxDepthM": 5.0,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t42_hearth_smithy_a",
+      "polygonXZ": [
+        [
+          -262.0,
+          -526.0
+        ],
+        [
+          -250.0,
+          -526.0
+        ],
+        [
+          -250.0,
+          -512.0
+        ],
+        [
+          -262.0,
+          -512.0
+        ]
+      ],
+      "tier": "Tier 2",
+      "targetElevationYM": 42.0,
+      "heightRangeM": [
+        41.5,
+        42.5
+      ],
+      "frontageEdge": "re_vault1_bridge42_to_mid42",
+      "frontageWidthM": 12.0,
+      "depthM": 14.0,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "vaulted_buttress_undercroft",
+        "maxDepthM": 6.5,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t42_granary_b",
+      "polygonXZ": [
+        [
+          -262.0,
+          -544.0
+        ],
+        [
+          -250.0,
+          -544.0
+        ],
+        [
+          -250.0,
+          -528.0
+        ],
+        [
+          -262.0,
+          -528.0
+        ]
+      ],
+      "tier": "Tier 2",
+      "targetElevationYM": 42.0,
+      "heightRangeM": [
+        41.5,
+        42.5
+      ],
+      "frontageEdge": "re_vault1_bridge42_to_mid42",
+      "frontageWidthM": 12.0,
+      "depthM": 16.0,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "vaulted_buttress_undercroft",
+        "maxDepthM": 7.0,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t42_mistfen_lab_c",
+      "polygonXZ": [
+        [
+          -162.0,
+          -534.0
+        ],
+        [
+          -149.0,
+          -534.0
+        ],
+        [
+          -149.0,
+          -522.5
+        ],
+        [
+          -162.0,
+          -522.5
+        ]
+      ],
+      "tier": "Tier 2",
+      "targetElevationYM": 42.0,
+      "heightRangeM": [
+        41.5,
+        42.5
+      ],
+      "frontageEdge": "re_east_cart_36_to_42",
+      "frontageWidthM": 13.0,
+      "depthM": 11.5,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "semi_basement_pillars",
+        "maxDepthM": 4.5,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t46_tea_parlor_a",
+      "polygonXZ": [
+        [
+          -248.0,
+          -561.5
+        ],
+        [
+          -236.0,
+          -561.5
+        ],
+        [
+          -236.0,
+          -546.0
+        ],
+        [
+          -248.0,
+          -546.0
+        ]
+      ],
+      "tier": "Tier 2",
+      "targetElevationYM": 46.0,
+      "heightRangeM": [
+        45.5,
+        46.5
+      ],
+      "frontageEdge": "re_mid42_to_climb46",
+      "frontageWidthM": 12.0,
+      "depthM": 15.5,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "vaulted_buttress_undercroft",
+        "maxDepthM": 7.0,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t46_chancery_b",
+      "polygonXZ": [
+        [
+          -194.0,
+          -552.0
+        ],
+        [
+          -181.0,
+          -552.0
+        ],
+        [
+          -181.0,
+          -541.0
+        ],
+        [
+          -194.0,
+          -541.0
+        ]
+      ],
+      "tier": "Tier 2",
+      "targetElevationYM": 46.0,
+      "heightRangeM": [
+        45.5,
+        46.5
+      ],
+      "frontageEdge": "re_mid42_to_climb46",
+      "frontageWidthM": 13.0,
+      "depthM": 11.0,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "semi_basement_pillars",
+        "maxDepthM": 5.5,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t50_watchtower_a",
+      "polygonXZ": [
+        [
+          -244.0,
+          -574.0
+        ],
+        [
+          -232.0,
+          -574.0
+        ],
+        [
+          -232.0,
+          -563.0
+        ],
+        [
+          -244.0,
+          -563.0
+        ]
+      ],
+      "tier": "Tier 2",
+      "targetElevationYM": 50.0,
+      "heightRangeM": [
+        49.5,
+        50.5
+      ],
+      "frontageEdge": "re_climb46_over_vault2_bridge50",
+      "frontageWidthM": 12.0,
+      "depthM": 11.0,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "vaulted_buttress_undercroft",
+        "maxDepthM": 8.0,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t50_shophouse_b",
+      "polygonXZ": [
+        [
+          -177.0,
+          -567.0
+        ],
+        [
+          -163.5,
+          -567.0
+        ],
+        [
+          -163.5,
+          -555.5
+        ],
+        [
+          -177.0,
+          -555.5
+        ]
+      ],
+      "tier": "Tier 2",
+      "targetElevationYM": 50.0,
+      "heightRangeM": [
+        49.5,
+        50.5
+      ],
+      "frontageEdge": "re_h3_corner54_to_guild_step48",
+      "frontageWidthM": 13.5,
+      "depthM": 11.5,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "semi_basement_pillars",
+        "maxDepthM": 5.5,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t54_guild_corner_a",
+      "polygonXZ": [
+        [
+          -220.0,
+          -605.0
+        ],
+        [
+          -204.0,
+          -605.0
+        ],
+        [
+          -204.0,
+          -589.0
+        ],
+        [
+          -220.0,
+          -589.0
+        ]
+      ],
+      "tier": "Tier 2",
+      "targetElevationYM": 54.0,
+      "heightRangeM": [
+        53.5,
+        54.5
+      ],
+      "frontageEdge": "re_h3_corner54_to_upper_ridge54",
+      "frontageWidthM": 16.0,
+      "depthM": 16.0,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "vaulted_buttress_undercroft",
+        "maxDepthM": 7.5,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t54_rowhouse_b",
+      "polygonXZ": [
+        [
+          -236.5,
+          -605.0
+        ],
+        [
+          -222.0,
+          -605.0
+        ],
+        [
+          -222.0,
+          -593.5
+        ],
+        [
+          -236.5,
+          -593.5
+        ]
+      ],
+      "tier": "Tier 2",
+      "targetElevationYM": 54.0,
+      "heightRangeM": [
+        53.5,
+        54.5
+      ],
+      "frontageEdge": "re_h3_corner54_to_upper_ridge54",
+      "frontageWidthM": 14.5,
+      "depthM": 11.5,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "semi_basement_pillars",
+        "maxDepthM": 5.0,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    },
+    {
+      "id": "parcel_t54_blast_smithy_c",
+      "polygonXZ": [
+        [
+          -253.0,
+          -605.0
+        ],
+        [
+          -238.0,
+          -605.0
+        ],
+        [
+          -238.0,
+          -592.5
+        ],
+        [
+          -253.0,
+          -592.5
+        ]
+      ],
+      "tier": "Tier 2",
+      "targetElevationYM": 54.0,
+      "heightRangeM": [
+        53.5,
+        54.5
+      ],
+      "frontageEdge": "re_h3_corner54_to_upper_ridge54",
+      "frontageWidthM": 15.0,
+      "depthM": 12.5,
+      "frontageCoverageTarget": 0.78,
+      "sideGapM": 1.5,
+      "foundationRule": {
+        "mode": "semi_basement_pillars",
+        "maxDepthM": 5.5,
+        "maxGapMm": 20.0,
+        "backWallRetainingCut": true
+      },
+      "locked": false
+    }
+  ],
+  "buildingBindings": [
+    {
+      "placementId": "bld_t14_post_stable_c",
+      "entryId": "c6_homeland_human_postroad_stable",
+      "parcelId": "parcel_t14_post_stable_c",
+      "entranceSocket": "front_door_street",
+      "rotationDeg": -90.0,
+      "locked": false,
+      "footprintSizeM": [
+        9.19,
+        7.19,
+        7.69
+      ],
+      "floorElevationYM": 14.0,
+      "maxRoofElevationYM": 21.19
+    },
+    {
+      "placementId": "bld_t14_harbor_cot_a",
+      "entryId": "c6_homeland_harbor_shipwood_cot",
+      "parcelId": "parcel_t14_harbor_cot_a",
+      "entranceSocket": "front_door_street",
+      "rotationDeg": -90.0,
+      "locked": false,
+      "footprintSizeM": [
+        12.31,
+        8.62,
+        8.88
+      ],
+      "floorElevationYM": 14.0,
+      "maxRoofElevationYM": 22.62
+    },
+    {
+      "placementId": "bld_t14_seafood_shop_b",
+      "entryId": "c6_homeland_harbor_canvas_seafood_stall",
+      "parcelId": "parcel_t14_seafood_shop_b",
+      "entranceSocket": "front_door_south",
+      "rotationDeg": 180.0,
+      "locked": false,
+      "footprintSizeM": [
+        9.44,
+        8.31,
+        7.62
+      ],
+      "floorElevationYM": 14.0,
+      "maxRoofElevationYM": 22.31
+    },
+    {
+      "placementId": "bld_t18_shophouse_a",
+      "entryId": "mc11_lower_town_arcaded_shophouse",
+      "parcelId": "parcel_t18_shophouse_a",
+      "entranceSocket": "front_door_south",
+      "rotationDeg": 180.0,
+      "locked": false,
+      "footprintSizeM": [
+        12,
+        12,
+        10
+      ],
+      "floorElevationYM": 18.0,
+      "maxRoofElevationYM": 30.0
+    },
+    {
+      "placementId": "bld_t18_bakery_b",
+      "entryId": "c5_prem_golden_crust_brick_oven_bakery",
+      "parcelId": "parcel_t18_bakery_b",
+      "entranceSocket": "front_door_south",
+      "rotationDeg": 180.0,
+      "locked": false,
+      "footprintSizeM": [
+        10.94,
+        11.56,
+        7.81
+      ],
+      "floorElevationYM": 18.0,
+      "maxRoofElevationYM": 29.56
+    },
+    {
+      "placementId": "bld_t18_cottage_c",
+      "entryId": "c7_town_housing_cottage_t1",
+      "parcelId": "parcel_t18_cottage_c",
+      "entranceSocket": "front_door_south",
+      "rotationDeg": 180.0,
+      "locked": false,
+      "footprintSizeM": [
+        9.56,
+        9.31,
+        8.94
+      ],
+      "floorElevationYM": 18.0,
+      "maxRoofElevationYM": 27.31
+    },
+    {
+      "placementId": "bld_t22_sailor_inn_a",
+      "entryId": "c3_gh_bld_shiprib_cantilever_sailor_inn",
+      "parcelId": "parcel_t22_sailor_inn_a",
+      "entranceSocket": "front_door_street",
+      "rotationDeg": -90.0,
+      "locked": false,
+      "footprintSizeM": [
+        11.25,
+        11.06,
+        10.62
+      ],
+      "floorElevationYM": 22.0,
+      "maxRoofElevationYM": 33.06
+    },
+    {
+      "placementId": "bld_t22_customs_b",
+      "entryId": "c3_gh_bld_coral_arcade_customs_house",
+      "parcelId": "parcel_t22_customs_b",
+      "entranceSocket": "front_door_street",
+      "rotationDeg": -90.0,
+      "locked": false,
+      "footprintSizeM": [
+        11.38,
+        11.38,
+        9.56
+      ],
+      "floorElevationYM": 22.0,
+      "maxRoofElevationYM": 33.38
+    },
+    {
+      "placementId": "bld_t22_market_stalls_c",
+      "entryId": "c7_town_market_stalls_t1",
+      "parcelId": "parcel_t22_market_stalls_c",
+      "entranceSocket": "front_door_south",
+      "rotationDeg": 0.0,
+      "locked": false,
+      "footprintSizeM": [
+        10.44,
+        7.38,
+        8.31
+      ],
+      "floorElevationYM": 22.0,
+      "maxRoofElevationYM": 29.38
+    },
+    {
+      "placementId": "bld_t26_rowhouse_a",
+      "entryId": "c7_town_housing_rowhouse_t2",
+      "parcelId": "parcel_t26_rowhouse_a",
+      "entranceSocket": "front_door_south",
+      "rotationDeg": 180.0,
+      "locked": false,
+      "footprintSizeM": [
+        12.88,
+        10.69,
+        8.31
+      ],
+      "floorElevationYM": 26.0,
+      "maxRoofElevationYM": 36.69
+    },
+    {
+      "placementId": "bld_t26_tea_house_b",
+      "entryId": "c3_eb_bld_canopy_herb_tea_house",
+      "parcelId": "parcel_t26_tea_house_b",
+      "entranceSocket": "front_door_south",
+      "rotationDeg": 180.0,
+      "locked": false,
+      "footprintSizeM": [
+        10.69,
+        9.5,
+        8.12
+      ],
+      "floorElevationYM": 26.0,
+      "maxRoofElevationYM": 35.5
+    },
+    {
+      "placementId": "bld_t30_apothecary_a",
+      "entryId": "c8_shop_hundred_herb_apothecary",
+      "parcelId": "parcel_t30_apothecary_a",
+      "entranceSocket": "front_door_street",
+      "rotationDeg": 90.0,
+      "locked": false,
+      "footprintSizeM": [
+        10.75,
+        10.88,
+        9.81
+      ],
+      "floorElevationYM": 30.0,
+      "maxRoofElevationYM": 40.88
+    },
+    {
+      "placementId": "bld_t30_bakery_b",
+      "entryId": "c8_shop_redbrick_hearth_bakery",
+      "parcelId": "parcel_t30_bakery_b",
+      "entranceSocket": "front_door_south",
+      "rotationDeg": 180.0,
+      "locked": false,
+      "footprintSizeM": [
+        10.94,
+        11.19,
+        8.44
+      ],
+      "floorElevationYM": 30.0,
+      "maxRoofElevationYM": 41.19
+    },
+    {
+      "placementId": "bld_l08_hydro_mill_core",
+      "entryId": "l08_lower_gorge_waterwheel_millhouse",
+      "parcelId": "parcel_l08_hydro_mill_core",
+      "entranceSocket": "front_door_south",
+      "rotationDeg": 0.0,
+      "locked": true,
+      "footprintSizeM": [
+        40,
+        16,
+        48
+      ],
+      "floorElevationYM": 34.0,
+      "maxRoofElevationYM": 50.0
+    },
+    {
+      "placementId": "bld_t34_west_cottage_a",
+      "entryId": "c7_town_housing_cottage_t1",
+      "parcelId": "parcel_t34_west_cottage_a",
+      "entranceSocket": "front_door_street",
+      "rotationDeg": 90.0,
+      "locked": false,
+      "footprintSizeM": [
+        9.56,
+        9.31,
+        8.94
+      ],
+      "floorElevationYM": 34.0,
+      "maxRoofElevationYM": 43.31
+    },
+    {
+      "placementId": "bld_t34_west_sawmill_b",
+      "entryId": "c1_rural_creek_sawmill_lean_to_workshop",
+      "parcelId": "parcel_t34_west_sawmill_b",
+      "entranceSocket": "front_door_street",
+      "rotationDeg": 90.0,
+      "locked": false,
+      "footprintSizeM": [
+        13,
+        9,
+        10.5
+      ],
+      "floorElevationYM": 34.0,
+      "maxRoofElevationYM": 43.0
+    },
+    {
+      "placementId": "bld_t34_west_pavilion_c",
+      "entryId": "c6_homeland_human_wheat_market_pavilion",
+      "parcelId": "parcel_t34_west_pavilion_c",
+      "entranceSocket": "front_door_street",
+      "rotationDeg": 90.0,
+      "locked": false,
+      "footprintSizeM": [
+        10.44,
+        9.31,
+        7
+      ],
+      "floorElevationYM": 34.0,
+      "maxRoofElevationYM": 43.31
+    },
+    {
+      "placementId": "bld_t34_east_smithy_d",
+      "entryId": "c9_fpt_waterwheel_master_smithy",
+      "parcelId": "parcel_t34_east_smithy_d",
+      "entranceSocket": "front_door_south",
+      "rotationDeg": 180.0,
+      "locked": false,
+      "footprintSizeM": [
+        12.75,
+        11.19,
+        11
+      ],
+      "floorElevationYM": 34.0,
+      "maxRoofElevationYM": 45.19
+    },
+    {
+      "placementId": "bld_t34_north_grain_e",
+      "entryId": "c5_rur_waterwheel_grain_mill",
+      "parcelId": "parcel_t34_north_grain_e",
+      "entranceSocket": "front_door_south",
+      "rotationDeg": 0.0,
+      "locked": false,
+      "footprintSizeM": [
+        10.31,
+        9.19,
+        7.94
+      ],
+      "floorElevationYM": 34.0,
+      "maxRoofElevationYM": 43.19
+    },
+    {
+      "placementId": "bld_t36_canal_tavern_a",
+      "entryId": "c1_prem_canal_hearth_two_story_tavern",
+      "parcelId": "parcel_t36_canal_tavern_a",
+      "entranceSocket": "front_door_street",
+      "rotationDeg": -90.0,
+      "locked": false,
+      "footprintSizeM": [
+        13.25,
+        10.88,
+        10.75
+      ],
+      "floorElevationYM": 36.0,
+      "maxRoofElevationYM": 46.88
+    },
+    {
+      "placementId": "bld_t36_east_arcade_b",
+      "entryId": "c5_civ_vaulted_colonnade_arcade_market",
+      "parcelId": "parcel_t36_east_arcade_b",
+      "entranceSocket": "front_door_street",
+      "rotationDeg": -90.0,
+      "locked": false,
+      "footprintSizeM": [
+        13.98,
+        13.05,
+        9.45
+      ],
+      "floorElevationYM": 36.0,
+      "maxRoofElevationYM": 49.05
+    },
+    {
+      "placementId": "bld_t39_alchemy_lab_a",
+      "entryId": "c5_prem_emerald_retort_alchemy_apothecarion",
+      "parcelId": "parcel_t39_alchemy_lab_a",
+      "entranceSocket": "front_door_street",
+      "rotationDeg": -90.0,
+      "locked": false,
+      "footprintSizeM": [
+        10.19,
+        11.69,
+        9.19
+      ],
+      "floorElevationYM": 39.0,
+      "maxRoofElevationYM": 50.69
+    },
+    {
+      "placementId": "bld_t39_courtyard_cot_b",
+      "entryId": "c1_prem_sunmeadow_walled_courtyard_cottage",
+      "parcelId": "parcel_t39_courtyard_cot_b",
+      "entranceSocket": "front_door_street",
+      "rotationDeg": -90.0,
+      "locked": false,
+      "footprintSizeM": [
+        9.44,
+        8.81,
+        10.31
+      ],
+      "floorElevationYM": 39.0,
+      "maxRoofElevationYM": 47.81
+    },
+    {
+      "placementId": "bld_t42_hearth_smithy_a",
+      "entryId": "c9_blp_reopened_hearth_smithy",
+      "parcelId": "parcel_t42_hearth_smithy_a",
+      "entranceSocket": "front_door_street",
+      "rotationDeg": 90.0,
+      "locked": false,
+      "footprintSizeM": [
+        12.75,
+        9.12,
+        10
+      ],
+      "floorElevationYM": 42.0,
+      "maxRoofElevationYM": 51.12
+    },
+    {
+      "placementId": "bld_t42_granary_b",
+      "entryId": "c9_blp_windmill_granary_estate",
+      "parcelId": "parcel_t42_granary_b",
+      "entranceSocket": "front_door_street",
+      "rotationDeg": 90.0,
+      "locked": false,
+      "footprintSizeM": [
+        14.62,
+        12.19,
+        9.44
+      ],
+      "floorElevationYM": 42.0,
+      "maxRoofElevationYM": 54.19
+    },
+    {
+      "placementId": "bld_t42_mistfen_lab_c",
+      "entryId": "c1_prem_mistfen_skylight_apothecary_lab",
+      "parcelId": "parcel_t42_mistfen_lab_c",
+      "entranceSocket": "front_door_street",
+      "rotationDeg": -90.0,
+      "locked": false,
+      "footprintSizeM": [
+        10.44,
+        9.69,
+        8.75
+      ],
+      "floorElevationYM": 42.0,
+      "maxRoofElevationYM": 51.69
+    },
+    {
+      "placementId": "bld_t46_tea_parlor_a",
+      "entryId": "c9_blp_glasshouse_tea_parlor",
+      "parcelId": "parcel_t46_tea_parlor_a",
+      "entranceSocket": "front_door_street",
+      "rotationDeg": 90.0,
+      "locked": false,
+      "footprintSizeM": [
+        13.88,
+        10,
+        9.44
+      ],
+      "floorElevationYM": 46.0,
+      "maxRoofElevationYM": 56.0
+    },
+    {
+      "placementId": "bld_t46_chancery_b",
+      "entryId": "c3_ms_bld_griffin_chancery_manor",
+      "parcelId": "parcel_t46_chancery_b",
+      "entranceSocket": "front_door_south",
+      "rotationDeg": 180.0,
+      "locked": false,
+      "footprintSizeM": [
+        10.88,
+        9.69,
+        8
+      ],
+      "floorElevationYM": 46.0,
+      "maxRoofElevationYM": 55.69
+    },
+    {
+      "placementId": "bld_t50_watchtower_a",
+      "entryId": "c9_blp_renewed_stone_watchtower",
+      "parcelId": "parcel_t50_watchtower_a",
+      "entranceSocket": "front_door_south",
+      "rotationDeg": 180.0,
+      "locked": false,
+      "footprintSizeM": [
+        8.88,
+        14.25,
+        8.5
+      ],
+      "floorElevationYM": 50.0,
+      "maxRoofElevationYM": 64.25
+    },
+    {
+      "placementId": "bld_t50_shophouse_b",
+      "entryId": "mc11_lower_town_arcaded_shophouse",
+      "parcelId": "parcel_t50_shophouse_b",
+      "entranceSocket": "front_door_street",
+      "rotationDeg": -90.0,
+      "locked": false,
+      "footprintSizeM": [
+        12,
+        12,
+        10
+      ],
+      "floorElevationYM": 50.0,
+      "maxRoofElevationYM": 62.0
+    },
+    {
+      "placementId": "bld_t54_guild_corner_a",
+      "entryId": "mc12_corner_inn_and_guildhouse",
+      "parcelId": "parcel_t54_guild_corner_a",
+      "entranceSocket": "front_door_south",
+      "rotationDeg": 180.0,
+      "locked": false,
+      "footprintSizeM": [
+        16,
+        16,
+        16
+      ],
+      "floorElevationYM": 54.0,
+      "maxRoofElevationYM": 70.0
+    },
+    {
+      "placementId": "bld_t54_rowhouse_b",
+      "entryId": "c7_town_housing_rowhouse_t2",
+      "parcelId": "parcel_t54_rowhouse_b",
+      "entranceSocket": "front_door_south",
+      "rotationDeg": 180.0,
+      "locked": false,
+      "footprintSizeM": [
+        12.88,
+        10.69,
+        8.31
+      ],
+      "floorElevationYM": 54.0,
+      "maxRoofElevationYM": 64.69
+    },
+    {
+      "placementId": "bld_t54_blast_smithy_c",
+      "entryId": "c1_prem_copperanvil_blast_smithy_workshop",
+      "parcelId": "parcel_t54_blast_smithy_c",
+      "entranceSocket": "front_door_south",
+      "rotationDeg": 180.0,
+      "locked": false,
+      "footprintSizeM": [
+        13.88,
+        10.25,
+        11
+      ],
+      "floorElevationYM": 54.0,
+      "maxRoofElevationYM": 64.25
+    }
+  ],
+  "viewCorridors": [
+    {
+      "id": "vc_h1_mill_spawn_hydro",
+      "label": "H1 Hydro-Mill Spawn Interactive Sightline",
+      "camera": {
+        "posXYZ": [
+          -324.0,
+          35.62,
+          -468.0
+        ],
+        "eyeHeightM": 1.62,
+        "fovDeg": 60.0,
+        "groundYM": 34.0
+      },
+      "targetId": "L08",
+      "targetPeakXYZ": [
+        -318.0,
+        40.5,
+        -482.0
+      ],
+      "halfAngleDeg": 18.0,
+      "clearanceM": 1.5,
+      "priority": "primary_hero",
+      "minVisibleCityLayers": 2,
+      "notes": "Preserves unobstructed spawn sightline to HydroMillAnchor waterfall, sluice, trough, bucket, and Overseer Tomas."
+    },
+    {
+      "id": "vc_h2_south_bluff_harbor_vista",
+      "label": "H2 South Bluff Overlook to Harbor Brigantine and Coastal Cliffs",
+      "camera": {
+        "posXYZ": [
+          -321.0,
+          35.62,
+          -452.0
+        ],
+        "eyeHeightM": 1.62,
+        "fovDeg": 60.0,
+        "groundYM": 34.0
+      },
+      "targetId": "harbor_brigantine_l01",
+      "targetPeakXYZ": [
+        -92.0,
+        8.0,
+        -168.0
+      ],
+      "halfAngleDeg": 16.0,
+      "clearanceM": 2.0,
+      "priority": "primary_hero",
+      "minVisibleCityLayers": 3,
+      "notes": "Frames the 30m Brigantine in Harbor Bay between craggy coastal headland cliffs and flanking pine canopies."
+    },
+    {
+      "id": "vc_h3_guild_corner_l18_spires",
+      "label": "H3 Mill-to-Guild Climbing Corner Framing L18 Twin Spires",
+      "camera": {
+        "posXYZ": [
+          -196.0,
+          55.62,
+          -568.0
+        ],
+        "eyeHeightM": 1.62,
+        "fovDeg": 55.0,
+        "groundYM": 54.0
+      },
+      "targetId": "L18",
+      "targetPeakXYZ": [
+        192.0,
+        180.0,
+        -1144.0
+      ],
+      "halfAngleDeg": 10.0,
+      "clearanceM": 2.0,
+      "priority": "primary_hero",
+      "minVisibleCityLayers": 4,
+      "notes": "Unobstructed signature reveal of L18 Twin Bell & Observatory Spires (10.15 deg elevation) over 4+ climbing roof layers with epsilon=2.0m clearance."
+    },
+    {
+      "id": "vc_h3_guild_corner_l20_keep",
+      "label": "H3 Mill-to-Guild Climbing Corner Framing L20 Eastern Cliffside Keep",
+      "camera": {
+        "posXYZ": [
+          -196.0,
+          55.62,
+          -568.0
+        ],
+        "eyeHeightM": 1.62,
+        "fovDeg": 55.0,
+        "groundYM": 54.0
+      },
+      "targetId": "L20",
+      "targetPeakXYZ": [
+        544.0,
+        184.0,
+        -1184.0
+      ],
+      "halfAngleDeg": 9.0,
+      "clearanceM": 2.0,
+      "priority": "primary_hero",
+      "minVisibleCityLayers": 4,
+      "notes": "Unobstructed signature reveal of L20 Eastern Cliffside Keep (+184m crown, 7.60 deg elevation) backed by low mist saddle with epsilon=2.0m clearance."
+    },
+    {
+      "id": "vc_v1_outer_skyline",
+      "label": "V1 Outer Skyline Overview",
+      "camera": {
+        "posXYZ": [
+          -420.0,
+          85.0,
+          480.0
+        ],
+        "eyeHeightM": 1.62,
+        "fovDeg": 55.0,
+        "groundYM": 83.38
+      },
+      "targetId": "L17",
+      "targetPeakXYZ": [
+        344.0,
+        172.0,
+        -1120.0
+      ],
+      "halfAngleDeg": 22.0,
+      "clearanceM": 3.0,
+      "priority": "legacy_cone",
+      "minVisibleCityLayers": 5,
+      "notes": "Converted from site_plan_metrics V1 city_pos [-420, 85, -480] -> godot_pos [-420, 85, +480]."
+    },
+    {
+      "id": "vc_v2_bridge_spine",
+      "label": "V2 Harbor Bridge Looking Up Processional Spine",
+      "camera": {
+        "posXYZ": [
+          -148.0,
+          13.75,
+          -292.0
+        ],
+        "eyeHeightM": 1.75,
+        "fovDeg": 60.0,
+        "groundYM": 12.0
+      },
+      "targetId": "L12",
+      "targetPeakXYZ": [
+        144.0,
+        58.0,
+        -656.0
+      ],
+      "halfAngleDeg": 14.0,
+      "clearanceM": 2.0,
+      "priority": "legacy_cone",
+      "minVisibleCityLayers": 3,
+      "notes": "Converted from V2 city_pos [-148, 13.75, 292]."
+    },
+    {
+      "id": "vc_v3_lower_market",
+      "label": "V3 Lower Port Market Street Hierarchy",
+      "camera": {
+        "posXYZ": [
+          92.0,
+          13.75,
+          -412.0
+        ],
+        "eyeHeightM": 1.75,
+        "fovDeg": 60.0,
+        "groundYM": 12.0
+      },
+      "targetId": "L06",
+      "targetPeakXYZ": [
+        216.0,
+        27.0,
+        -384.0
+      ],
+      "halfAngleDeg": 15.0,
+      "clearanceM": 1.5,
+      "priority": "legacy_cone",
+      "minVisibleCityLayers": 2,
+      "notes": "Converted from V3 city_pos [92, 13.75, 412]."
+    },
+    {
+      "id": "vc_v4_midtier_aqueduct",
+      "label": "V4 Cross-Tier Midground and Twin Aqueducts",
+      "camera": {
+        "posXYZ": [
+          -180.0,
+          62.0,
+          -560.0
+        ],
+        "eyeHeightM": 1.62,
+        "fovDeg": 58.0,
+        "groundYM": 60.38
+      },
+      "targetId": "L09",
+      "targetPeakXYZ": [
+        -448.0,
+        62.0,
+        -624.0
+      ],
+      "halfAngleDeg": 16.0,
+      "clearanceM": 2.5,
+      "priority": "legacy_cone",
+      "minVisibleCityLayers": 3,
+      "notes": "Converted from V4 city_pos [-180, 62, 560]."
+    },
+    {
+      "id": "vc_v5_acropolis_overlook",
+      "label": "V5 Acropolis Plaza Panorama Over Amphitheater Roofs",
+      "camera": {
+        "posXYZ": [
+          328.0,
+          137.75,
+          -1072.0
+        ],
+        "eyeHeightM": 1.75,
+        "fovDeg": 60.0,
+        "groundYM": 136.0
+      },
+      "targetId": "L01",
+      "targetPeakXYZ": [
+        0.0,
+        24.0,
+        -8.0
+      ],
+      "halfAngleDeg": 24.0,
+      "clearanceM": 3.0,
+      "priority": "legacy_cone",
+      "minVisibleCityLayers": 5,
+      "notes": "Converted from V5 city_pos [328, 137.75, 1072]."
+    },
+    {
+      "id": "vc_v6_night_harbor",
+      "label": "V6 Night Sea-Gate Beacon and Layered Lighting",
+      "camera": {
+        "posXYZ": [
+          60.0,
+          8.0,
+          160.0
+        ],
+        "eyeHeightM": 1.62,
+        "fovDeg": 55.0,
+        "groundYM": 0.0
+      },
+      "targetId": "L01",
+      "targetPeakXYZ": [
+        0.0,
+        24.0,
+        -8.0
+      ],
+      "halfAngleDeg": 20.0,
+      "clearanceM": 2.5,
+      "priority": "legacy_cone",
+      "minVisibleCityLayers": 4,
+      "notes": "Converted from V6 city_pos [60, 8, -160] -> godot_pos [60, 8, +160]."
+    },
+    {
+      "id": "vc_v7_millhouse_interior",
+      "label": "V7 Millhouse Interior Look-Out Past 9m Waterwheels",
+      "camera": {
+        "posXYZ": [
+          -312.0,
+          36.5,
+          -518.0
+        ],
+        "eyeHeightM": 1.62,
+        "fovDeg": 60.0,
+        "groundYM": 34.0
+      },
+      "targetId": "L09",
+      "targetPeakXYZ": [
+        -448.0,
+        62.0,
+        -624.0
+      ],
+      "halfAngleDeg": 14.0,
+      "clearanceM": 1.5,
+      "priority": "legacy_cone",
+      "minVisibleCityLayers": 2,
+      "notes": "Converted from V7 city_pos [-312, 36.5, 518]."
+    }
+  ],
+  "habitatZones": [
+    {
+      "id": "hab_south_west_bluff_pines",
+      "polygonXZ": [
+        [
+          -456.0,
+          -444.0
+        ],
+        [
+          -368.0,
+          -444.0
+        ],
+        [
+          -368.0,
+          -356.0
+        ],
+        [
+          -456.0,
+          -356.0
+        ]
+      ],
+      "biome": "coastal_bluff_pine",
+      "canopyCoverageTarget": 0.72,
+      "treeDensityPerHa": 310.0,
+      "saplingDensityPerHa": 125.0,
+      "shrubDensityPerM2": 0.16,
+      "grassDensityPerM2": 2.6,
+      "speciesPool": {
+        "canopyTrees": [
+          "c10_alp_cliff_welcome_pine",
+          "c10_alp_twin_trunk_black_pine",
+          "c10_alp_snowcap_ironthorn_cypress",
+          "c10_bir_mossy_old_beech_tree"
+        ],
+        "shrubs": [
+          "c10_bir_hazelnut_broadleaf_shrub",
+          "c1_flora_dawn_briar_rose_bush",
+          "c10_bir_wild_briar_rose_hedge"
+        ],
+        "groundcover": [
+          "c10_bir_broadleaf_wood_fern_clump",
+          "c10_bir_clover_wildflower_sward"
+        ]
+      },
+      "excludeProtectedVolumeIds": [
+        "pv_player_spawn_pad",
+        "pv_walkway_spawn_to_hydro_and_door",
+        "pv_walkway_spawn_to_sluice_canal",
+        "pv_walkway_spawn_to_bren",
+        "pv_walkway_spawn_to_h2_overlook",
+        "pv_hydro_anchor_rig_and_mpm",
+        "pv_blueprint_waterfall_source",
+        "pv_bucket_bench_and_scoop_sweep",
+        "pv_main_mill_canal",
+        "pv_waterwheel_1_sweep",
+        "pv_waterwheel_2_sweep",
+        "pv_canal_timber_bridge",
+        "pv_bluestone_basin_prop",
+        "pv_catalog_wooden_bucket_prop",
+        "pv_main_sluice_lock_prop",
+        "pv_npc_tomas_station",
+        "pv_npc_bren_smithy_station",
+        "pv_landmark_l08_core"
+      ],
+      "excludeCorridorIds": [
+        "vc_h2_south_bluff_harbor_vista",
+        "vc_h1_mill_spawn_hydro"
+      ],
+      "maxCanopyElevationYM": 44.0,
+      "notes": "Dense coastal pine forest cloaking the West Headland cliffs west of the H2 harbor sightline."
+    },
+    {
+      "id": "hab_south_east_bluff_cypress_oak",
+      "polygonXZ": [
+        [
+          -292.0,
+          -432.0
+        ],
+        [
+          -248.0,
+          -432.0
+        ],
+        [
+          -248.0,
+          -356.0
+        ],
+        [
+          -292.0,
+          -356.0
+        ]
+      ],
+      "biome": "mixed_hillside_forest",
+      "canopyCoverageTarget": 0.64,
+      "treeDensityPerHa": 265.0,
+      "saplingDensityPerHa": 110.0,
+      "shrubDensityPerM2": 0.14,
+      "grassDensityPerM2": 2.4,
+      "speciesPool": {
+        "canopyTrees": [
+          "c10_alp_cliff_welcome_pine",
+          "c1_flora_summer_canopy_white_oak",
+          "c10_bir_tiered_canopy_ancient_oak",
+          "c5_flr_autumn_crimson_maple_tree"
+        ],
+        "shrubs": [
+          "c10_bir_hydrangea_bloom_shrub",
+          "c1_flora_dawn_briar_rose_bush"
+        ],
+        "groundcover": [
+          "c10_bir_broadleaf_wood_fern_clump",
+          "c10_bir_bluebell_meadow_tuft"
+        ]
+      },
+      "excludeProtectedVolumeIds": [
+        "pv_player_spawn_pad",
+        "pv_walkway_spawn_to_hydro_and_door",
+        "pv_walkway_spawn_to_sluice_canal",
+        "pv_walkway_spawn_to_bren",
+        "pv_walkway_spawn_to_h2_overlook",
+        "pv_hydro_anchor_rig_and_mpm",
+        "pv_blueprint_waterfall_source",
+        "pv_bucket_bench_and_scoop_sweep",
+        "pv_main_mill_canal",
+        "pv_waterwheel_1_sweep",
+        "pv_waterwheel_2_sweep",
+        "pv_canal_timber_bridge",
+        "pv_bluestone_basin_prop",
+        "pv_catalog_wooden_bucket_prop",
+        "pv_main_sluice_lock_prop",
+        "pv_npc_tomas_station",
+        "pv_npc_bren_smithy_station",
+        "pv_landmark_l08_core"
+      ],
+      "excludeCorridorIds": [
+        "vc_h2_south_bluff_harbor_vista"
+      ],
+      "maxCanopyElevationYM": 36.0,
+      "notes": "Mixed oak-pine bluff grove framing the east flank of the H2 Brigantine harbor vista."
+    },
+    {
+      "id": "hab_west_gorge_alpine_conifer",
+      "polygonXZ": [
+        [
+          -456.0,
+          -604.0
+        ],
+        [
+          -392.0,
+          -604.0
+        ],
+        [
+          -392.0,
+          -456.0
+        ],
+        [
+          -456.0,
+          -456.0
+        ]
+      ],
+      "biome": "gorge_alpine_conifer",
+      "canopyCoverageTarget": 0.76,
+      "treeDensityPerHa": 340.0,
+      "saplingDensityPerHa": 140.0,
+      "shrubDensityPerM2": 0.18,
+      "grassDensityPerM2": 2.2,
+      "speciesPool": {
+        "canopyTrees": [
+          "c5_flr_winter_rime_snow_spruce",
+          "c10_alp_heavy_snow_tower_fir",
+          "c10_alp_twin_trunk_black_pine",
+          "c1_flora_winter_snowladen_larch"
+        ],
+        "shrubs": [
+          "c10_bir_hazelnut_broadleaf_shrub",
+          "c10_bir_wild_briar_rose_hedge"
+        ],
+        "groundcover": [
+          "c10_bir_broadleaf_wood_fern_clump",
+          "c5_flr_streamside_cattail_reed_bed"
+        ]
+      },
+      "excludeProtectedVolumeIds": [
+        "pv_player_spawn_pad",
+        "pv_walkway_spawn_to_hydro_and_door",
+        "pv_walkway_spawn_to_sluice_canal",
+        "pv_walkway_spawn_to_bren",
+        "pv_walkway_spawn_to_h2_overlook",
+        "pv_hydro_anchor_rig_and_mpm",
+        "pv_blueprint_waterfall_source",
+        "pv_bucket_bench_and_scoop_sweep",
+        "pv_main_mill_canal",
+        "pv_waterwheel_1_sweep",
+        "pv_waterwheel_2_sweep",
+        "pv_canal_timber_bridge",
+        "pv_bluestone_basin_prop",
+        "pv_catalog_wooden_bucket_prop",
+        "pv_main_sluice_lock_prop",
+        "pv_npc_tomas_station",
+        "pv_npc_bren_smithy_station",
+        "pv_landmark_l08_core"
+      ],
+      "excludeCorridorIds": [
+        "vc_v7_millhouse_interior",
+        "vc_v4_midtier_aqueduct"
+      ],
+      "maxCanopyElevationYM": 68.0,
+      "notes": "Dense dark-conifer alpine stand cloaking the steep west canyon ridge wall."
+    },
+    {
+      "id": "hab_north_west_aqueduct_woods",
+      "polygonXZ": [
+        [
+          -386.0,
+          -606.0
+        ],
+        [
+          -314.0,
+          -606.0
+        ],
+        [
+          -314.0,
+          -568.0
+        ],
+        [
+          -386.0,
+          -568.0
+        ]
+      ],
+      "biome": "mixed_hillside_forest",
+      "canopyCoverageTarget": 0.66,
+      "treeDensityPerHa": 280.0,
+      "saplingDensityPerHa": 115.0,
+      "shrubDensityPerM2": 0.14,
+      "grassDensityPerM2": 2.5,
+      "speciesPool": {
+        "canopyTrees": [
+          "c10_bir_buttress_giant_whitebirch",
+          "c10_bir_tiered_canopy_ancient_oak",
+          "c10_alp_twin_trunk_black_pine",
+          "c10_bir_golden_autumn_sugar_maple"
+        ],
+        "shrubs": [
+          "c10_bir_hydrangea_bloom_shrub",
+          "c10_bir_hazelnut_broadleaf_shrub"
+        ],
+        "groundcover": [
+          "c10_bir_broadleaf_wood_fern_clump",
+          "c10_bir_clover_wildflower_sward"
+        ]
+      },
+      "excludeProtectedVolumeIds": [
+        "pv_player_spawn_pad",
+        "pv_walkway_spawn_to_hydro_and_door",
+        "pv_walkway_spawn_to_sluice_canal",
+        "pv_walkway_spawn_to_bren",
+        "pv_walkway_spawn_to_h2_overlook",
+        "pv_hydro_anchor_rig_and_mpm",
+        "pv_blueprint_waterfall_source",
+        "pv_bucket_bench_and_scoop_sweep",
+        "pv_main_mill_canal",
+        "pv_waterwheel_1_sweep",
+        "pv_waterwheel_2_sweep",
+        "pv_canal_timber_bridge",
+        "pv_bluestone_basin_prop",
+        "pv_catalog_wooden_bucket_prop",
+        "pv_main_sluice_lock_prop",
+        "pv_npc_tomas_station",
+        "pv_npc_bren_smithy_station",
+        "pv_landmark_l08_core"
+      ],
+      "excludeCorridorIds": [
+        "vc_v7_millhouse_interior",
+        "vc_v4_midtier_aqueduct"
+      ],
+      "maxCanopyElevationYM": 52.0,
+      "notes": "Birch-oak-pine hillside canopy bridging the north mill slope up toward L09 aqueduct."
+    },
+    {
+      "id": "hab_upper_ridge_guild_grove",
+      "polygonXZ": [
+        [
+          -308.0,
+          -608.0
+        ],
+        [
+          -256.0,
+          -608.0
+        ],
+        [
+          -256.0,
+          -572.0
+        ],
+        [
+          -308.0,
+          -572.0
+        ]
+      ],
+      "biome": "upper_ridge_woodland",
+      "canopyCoverageTarget": 0.62,
+      "treeDensityPerHa": 250.0,
+      "saplingDensityPerHa": 95.0,
+      "shrubDensityPerM2": 0.12,
+      "grassDensityPerM2": 2.0,
+      "speciesPool": {
+        "canopyTrees": [
+          "c10_alp_cliff_welcome_pine",
+          "c5_flr_golden_ginkgo_fan_canopy",
+          "c10_bir_crimson_five_lobe_maple",
+          "c10_bir_towering_silver_poplar"
+        ],
+        "shrubs": [
+          "c10_bir_hydrangea_bloom_shrub",
+          "c1_flora_dawn_briar_rose_bush"
+        ],
+        "groundcover": [
+          "c10_bir_bluebell_meadow_tuft",
+          "c10_bir_clover_wildflower_sward"
+        ]
+      },
+      "excludeProtectedVolumeIds": [
+        "pv_player_spawn_pad",
+        "pv_walkway_spawn_to_hydro_and_door",
+        "pv_walkway_spawn_to_sluice_canal",
+        "pv_walkway_spawn_to_bren",
+        "pv_walkway_spawn_to_h2_overlook",
+        "pv_hydro_anchor_rig_and_mpm",
+        "pv_blueprint_waterfall_source",
+        "pv_bucket_bench_and_scoop_sweep",
+        "pv_main_mill_canal",
+        "pv_waterwheel_1_sweep",
+        "pv_waterwheel_2_sweep",
+        "pv_canal_timber_bridge",
+        "pv_bluestone_basin_prop",
+        "pv_catalog_wooden_bucket_prop",
+        "pv_main_sluice_lock_prop",
+        "pv_npc_tomas_station",
+        "pv_npc_bren_smithy_station",
+        "pv_landmark_l08_core"
+      ],
+      "excludeCorridorIds": [
+        "vc_h3_guild_corner_l18_spires",
+        "vc_h3_guild_corner_l20_keep",
+        "vc_v4_midtier_aqueduct"
+      ],
+      "maxCanopyElevationYM": 62.0,
+      "notes": "Upper ridge woodland strip above the y=54m merchant terrace, capped below H3 Citadel sightline ceiling."
+    },
+    {
+      "id": "hab_lower_coastal_scrub_cliff",
+      "polygonXZ": [
+        [
+          -362.0,
+          -372.0
+        ],
+        [
+          -304.0,
+          -372.0
+        ],
+        [
+          -304.0,
+          -334.0
+        ],
+        [
+          -362.0,
+          -334.0
+        ]
+      ],
+      "biome": "cliff_crevice_scrub",
+      "canopyCoverageTarget": 0.58,
+      "treeDensityPerHa": 220.0,
+      "saplingDensityPerHa": 90.0,
+      "shrubDensityPerM2": 0.2,
+      "grassDensityPerM2": 2.8,
+      "speciesPool": {
+        "canopyTrees": [
+          "c10_alp_cliff_welcome_pine",
+          "c10_alp_snowcap_ironthorn_cypress",
+          "c10_bir_waterside_weeping_willow"
+        ],
+        "shrubs": [
+          "c10_bir_wild_briar_rose_hedge",
+          "c1_flora_dawn_briar_rose_bush",
+          "c5_flr_streamside_cattail_reed_bed"
+        ],
+        "groundcover": [
+          "c10_bir_broadleaf_wood_fern_clump",
+          "c10_bir_clover_wildflower_sward"
+        ]
+      },
+      "excludeProtectedVolumeIds": [
+        "pv_player_spawn_pad",
+        "pv_walkway_spawn_to_hydro_and_door",
+        "pv_walkway_spawn_to_sluice_canal",
+        "pv_walkway_spawn_to_bren",
+        "pv_walkway_spawn_to_h2_overlook",
+        "pv_hydro_anchor_rig_and_mpm",
+        "pv_blueprint_waterfall_source",
+        "pv_bucket_bench_and_scoop_sweep",
+        "pv_main_mill_canal",
+        "pv_waterwheel_1_sweep",
+        "pv_waterwheel_2_sweep",
+        "pv_canal_timber_bridge",
+        "pv_bluestone_basin_prop",
+        "pv_catalog_wooden_bucket_prop",
+        "pv_main_sluice_lock_prop",
+        "pv_npc_tomas_station",
+        "pv_npc_bren_smithy_station",
+        "pv_landmark_l08_core"
+      ],
+      "excludeCorridorIds": [
+        "vc_h2_south_bluff_harbor_vista"
+      ],
+      "maxCanopyElevationYM": 24.0,
+      "notes": "Windswept coastal cliff-crevice pines and shrubs framing the rock arch toe without blocking H2."
+    }
+  ]
+}

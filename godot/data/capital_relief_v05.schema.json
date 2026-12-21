@@ -1,0 +1,666 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chronicles-of-the-cinder-crown.local/schemas/capital_relief_v05.schema.json",
+  "title": "Capital Relief Sidecar v0.5.0 (schemaVersion 2, generatorVersion 5)",
+  "description": "Formal JSON Schema for the v0.5.0 3D hillside-city and volumetric relief sidecar paired with res://data/capital_site_plan.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "generatorVersion",
+    "coordinateSpace",
+    "basePlan",
+    "regionId",
+    "boundsXZ",
+    "legacyTerraceCuts",
+    "protectedVolumes",
+    "ridgeSplines",
+    "watershedOutlets",
+    "cliffEdges",
+    "roadGraph",
+    "parcels",
+    "buildingBindings",
+    "viewCorridors",
+    "habitatZones"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 2
+    },
+    "generatorVersion": {
+      "type": "integer",
+      "const": 5
+    },
+    "coordinateSpace": {
+      "type": "string",
+      "const": "godot_world_m"
+    },
+    "basePlan": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^res://.+\\.json$"
+    },
+    "basePlanSchemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "regionId": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "updatedAt": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "boundsXZ": {
+      "description": "Axis-aligned XZ bounds [xMin, zMin, xMax, zMax] in godot_world_m.",
+      "type": "array",
+      "prefixItems": [
+        { "type": "number" },
+        { "type": "number" },
+        { "type": "number" },
+        { "type": "number" }
+      ],
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "stairContract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "riserM",
+        "treadM",
+        "maxLocalSlopeDeg",
+        "maxStepsPerFlight",
+        "maxUninterruptedRiseM",
+        "minLandingDepthM",
+        "landingTransitionCurbM",
+        "maxAvatarStepUpM"
+      ],
+      "properties": {
+        "riserM": { "type": "number", "const": 0.1875 },
+        "treadM": { "type": "number", "const": 0.375 },
+        "maxLocalSlopeDeg": { "type": "number", "minimum": 1.0, "maximum": 26.57 },
+        "maxStepsPerFlight": { "type": "integer", "minimum": 1, "maximum": 16 },
+        "maxUninterruptedRiseM": { "type": "number", "minimum": 0.1875, "maximum": 3.0 },
+        "minLandingDepthM": { "type": "number", "minimum": 2.0 },
+        "landingTransitionCurbM": { "type": "number", "const": 0.125 },
+        "maxAvatarStepUpM": { "type": "number", "const": 0.3 }
+      }
+    },
+    "legacyTerraceCuts": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/legacyTerraceCut" }
+    },
+    "protectedVolumes": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/protectedVolume" }
+    },
+    "ridgeSplines": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/ridgeSpline" }
+    },
+    "watershedOutlets": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/watershedOutlet" }
+    },
+    "cliffEdges": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/cliffEdge" }
+    },
+    "roadGraph": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nodes", "edges"],
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "minItems": 2,
+          "items": { "$ref": "#/$defs/roadNode" }
+        },
+        "edges": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/roadEdge" }
+        }
+      }
+    },
+    "parcels": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/parcel" }
+    },
+    "buildingBindings": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/buildingBinding" }
+    },
+    "viewCorridors": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/viewCorridor" }
+    },
+    "habitatZones": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/habitatZone" }
+    }
+  },
+  "$defs": {
+    "idString": {
+      "type": "string",
+      "minLength": 2,
+      "pattern": "^[A-Za-z0-9_\\-]+$"
+    },
+    "vec2": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "number" },
+        { "type": "number" }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "vec3": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "number" },
+        { "type": "number" },
+        { "type": "number" }
+      ],
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "polygonXZ": {
+      "type": "array",
+      "minItems": 3,
+      "items": { "$ref": "#/$defs/vec2" }
+    },
+    "polylineXZ": {
+      "type": "array",
+      "minItems": 2,
+      "items": { "$ref": "#/$defs/vec2" }
+    },
+    "polylineXYZ": {
+      "type": "array",
+      "minItems": 2,
+      "items": { "$ref": "#/$defs/vec3" }
+    },
+    "legacyTerraceCut": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "terraceId", "polygonXZ", "replacementOwner"],
+      "properties": {
+        "id": { "$ref": "#/$defs/idString" },
+        "terraceId": { "$ref": "#/$defs/idString" },
+        "polygonXZ": { "$ref": "#/$defs/polygonXZ" },
+        "replacementOwner": { "type": "string", "minLength": 1 },
+        "cutMode": {
+          "type": "string",
+          "enum": ["full_remove", "boolean_subtract"]
+        },
+        "legacyTopYM": { "type": "number" },
+        "notes": { "type": "string" }
+      }
+    },
+    "protectedGeometry": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["shape", "minXZ", "maxXZ"],
+          "properties": {
+            "shape": { "type": "string", "const": "aabb_xz" },
+            "minXZ": { "$ref": "#/$defs/vec2" },
+            "maxXZ": { "$ref": "#/$defs/vec2" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["shape", "centerXZ", "radiusM"],
+          "properties": {
+            "shape": { "type": "string", "const": "cylinder_xz" },
+            "centerXZ": { "$ref": "#/$defs/vec2" },
+            "radiusM": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["shape", "polygonXZ"],
+          "properties": {
+            "shape": { "type": "string", "const": "polygon_xz" },
+            "polygonXZ": { "$ref": "#/$defs/polygonXZ" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["shape", "polylineXZ", "halfWidthM"],
+          "properties": {
+            "shape": { "type": "string", "const": "corridor_xz" },
+            "polylineXZ": { "$ref": "#/$defs/polylineXZ" },
+            "halfWidthM": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        }
+      ]
+    },
+    "protectedVolume": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "geometry", "minY", "maxY", "clearanceM", "locked"],
+      "properties": {
+        "id": { "$ref": "#/$defs/idString" },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "player_spawn",
+            "walkway_corridor",
+            "hydro_anchor_rig",
+            "waterfall_source",
+            "mill_canal",
+            "mpm_domain",
+            "waterwheel_sweep",
+            "fluid_basin",
+            "bucket_trajectory",
+            "catalog_hydro_prop",
+            "sluice_mechanism",
+            "npc_station",
+            "landmark_core",
+            "canal_bridge"
+          ]
+        },
+        "geometry": { "$ref": "#/$defs/protectedGeometry" },
+        "minY": { "type": "number" },
+        "maxY": { "type": "number" },
+        "clearanceM": { "type": "number", "minimum": 0.5, "maximum": 2.5 },
+        "locked": { "type": "boolean" },
+        "anchorRef": { "type": "string" },
+        "supportElevationYM": { "type": "number" },
+        "notes": { "type": "string" }
+      }
+    },
+    "ridgeSpline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "pointsXYZ", "flankWidthsM", "amplitudeM", "lithology"],
+      "properties": {
+        "id": { "$ref": "#/$defs/idString" },
+        "pointsXYZ": { "$ref": "#/$defs/polylineXYZ" },
+        "flankWidthsM": {
+          "description": "[leftFlankWidthM, rightFlankWidthM] asymmetric cross-section widths.",
+          "type": "array",
+          "prefixItems": [
+            { "type": "number", "exclusiveMinimum": 0 },
+            { "type": "number", "exclusiveMinimum": 0 }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "amplitudeM": { "type": "number", "exclusiveMinimum": 0 },
+        "lithology": {
+          "type": "string",
+          "enum": [
+            "layered_limestone",
+            "columnar_basalt",
+            "granite_gneiss",
+            "alpine_granite_snow",
+            "weathered_shale",
+            "coastal_chalk"
+          ]
+        },
+        "scaleBand": {
+          "type": "string",
+          "enum": ["coastal_headland", "mill_gorge", "midground_alpine", "northern_peak", "citadel_saddle"]
+        },
+        "wavelengthM": { "type": "number", "exclusiveMinimum": 0 },
+        "notes": { "type": "string" }
+      }
+    },
+    "watershedOutlet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "centerlineXYZ",
+        "channelWidthM",
+        "outletBoundary",
+        "downstreamTargetElevationM",
+        "separatesNaturalFromArtificial"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/idString" },
+        "kind": {
+          "type": "string",
+          "enum": ["natural_ravine", "artificial_canal_tailrace", "coastal_runoff", "urban_storm_culvert"]
+        },
+        "centerlineXYZ": { "$ref": "#/$defs/polylineXYZ" },
+        "channelWidthM": { "type": "number", "exclusiveMinimum": 0 },
+        "outletBoundary": {
+          "type": "string",
+          "enum": ["south_harbor_sea", "west_gorge_sea_channel", "east_cove_sea"]
+        },
+        "downstreamTargetElevationM": { "type": "number", "minimum": -6.0, "maximum": 4.0 },
+        "separatesNaturalFromArtificial": { "type": "boolean" },
+        "gravityChainBranchId": { "type": "string" },
+        "dryByDefault": { "type": "boolean" },
+        "notes": { "type": "string" }
+      }
+    },
+    "cliffProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["elevationsM"],
+      "properties": {
+        "elevationsM": {
+          "type": "array",
+          "minItems": 2,
+          "items": { "type": "number" }
+        },
+        "lipBevelM": { "type": "number", "minimum": 0 },
+        "apronWidthM": { "type": "number", "minimum": 0.5, "maximum": 24.0 },
+        "strataThicknessM": { "type": "number", "minimum": 1.0, "maximum": 6.0 }
+      }
+    },
+    "archOrPassageSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "centerlineXYZ",
+        "clearWidthM",
+        "clearHeightM",
+        "walkableFloorYM",
+        "upperDeckYM"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/idString" },
+        "kind": {
+          "type": "string",
+          "enum": ["natural_rock_arch", "vaulted_passageway", "under_bridge_arch"]
+        },
+        "centerlineXYZ": { "$ref": "#/$defs/polylineXYZ" },
+        "clearWidthM": { "type": "number", "minimum": 4.0 },
+        "clearHeightM": { "type": "number", "minimum": 3.0 },
+        "minRoofThicknessM": { "type": "number", "minimum": 1.5 },
+        "walkableFloorYM": { "type": "number" },
+        "upperDeckYM": { "type": "number" },
+        "catalogAccentId": { "type": "string" }
+      }
+    },
+    "cliffEdge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "polylineXZ", "mode", "topProfile", "toeProfile", "material"],
+      "properties": {
+        "id": { "$ref": "#/$defs/idString" },
+        "polylineXZ": { "$ref": "#/$defs/polylineXZ" },
+        "mode": {
+          "type": "string",
+          "enum": ["natural_cliff", "retaining_wall", "walkable_bank"]
+        },
+        "topProfile": { "$ref": "#/$defs/cliffProfile" },
+        "toeProfile": { "$ref": "#/$defs/cliffProfile" },
+        "material": {
+          "type": "string",
+          "enum": [
+            "layered_limestone",
+            "columnar_basalt",
+            "coursed_masonry_retaining",
+            "blind_arcade_mc13",
+            "terrace_turf_bank",
+            "coastal_chalk_bluff"
+          ]
+        },
+        "slopeRangeDeg": {
+          "type": "array",
+          "prefixItems": [
+            { "type": "number", "minimum": 0, "maximum": 90 },
+            { "type": "number", "minimum": 0, "maximum": 90 }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "apronWidthM": { "type": "number", "exclusiveMinimum": 0 },
+        "minVerticalDropM": { "type": "number", "minimum": 0 },
+        "passageways": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/archOrPassageSpec" }
+        },
+        "notes": { "type": "string" }
+      }
+    },
+    "roadNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "posXYZ", "layer"],
+      "properties": {
+        "id": { "$ref": "#/$defs/idString" },
+        "posXYZ": { "$ref": "#/$defs/vec3" },
+        "layer": { "type": "integer", "minimum": 0, "maximum": 4 },
+        "role": { "type": "string" }
+      }
+    },
+    "roadEdge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "from", "to", "kind", "widthM", "maxGrade", "modes", "controlPoints"],
+      "properties": {
+        "id": { "$ref": "#/$defs/idString" },
+        "from": { "$ref": "#/$defs/idString" },
+        "to": { "$ref": "#/$defs/idString" },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "main_spine",
+            "cobble_street",
+            "steep_street",
+            "pedestrian_stair",
+            "switchback_stair",
+            "bridge",
+            "vaulted_passage",
+            "rock_arch_trail"
+          ]
+        },
+        "widthM": { "type": "number", "minimum": 1.5, "maximum": 24.0 },
+        "maxGrade": { "type": "number", "minimum": 0.0, "maximum": 0.50 },
+        "layer": { "type": "integer", "minimum": 0, "maximum": 4 },
+        "modes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": ["pedestrian", "cart", "mount", "service"]
+          }
+        },
+        "controlPoints": { "$ref": "#/$defs/polylineXYZ" },
+        "stairSpec": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["riserM", "treadM", "maxStepsPerFlight", "minLandingDepthM", "flightCount"],
+          "properties": {
+            "riserM": { "type": "number", "const": 0.1875 },
+            "treadM": { "type": "number", "const": 0.375 },
+            "maxStepsPerFlight": { "type": "integer", "minimum": 1, "maximum": 16 },
+            "minLandingDepthM": { "type": "number", "minimum": 2.0 },
+            "flightCount": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "passagewayRef": { "$ref": "#/$defs/idString" },
+        "notes": { "type": "string" }
+      }
+    },
+    "parcel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "polygonXZ", "tier", "heightRangeM", "frontageEdge", "foundationRule"],
+      "properties": {
+        "id": { "$ref": "#/$defs/idString" },
+        "polygonXZ": { "$ref": "#/$defs/polygonXZ" },
+        "tier": {
+          "type": "string",
+          "enum": ["Tier 0", "Tier 1", "Tier 2", "Tier 3", "Tier 4", "Tier 5"]
+        },
+        "targetElevationYM": { "type": "number" },
+        "heightRangeM": {
+          "type": "array",
+          "prefixItems": [
+            { "type": "number" },
+            { "type": "number" }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "frontageEdge": { "$ref": "#/$defs/idString" },
+        "frontageWidthM": { "type": "number", "minimum": 6.0, "maximum": 48.0 },
+        "depthM": { "type": "number", "minimum": 8.0, "maximum": 52.0 },
+        "frontageCoverageTarget": { "type": "number", "minimum": 0.5, "maximum": 1.0 },
+        "sideGapM": { "type": "number", "minimum": 0.0, "maximum": 6.0 },
+        "foundationRule": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "maxDepthM", "maxGapMm"],
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "stone_plinth",
+                "stepped_masonry_skirt",
+                "semi_basement_pillars",
+                "vaulted_buttress_undercroft",
+                "locked_landmark_pad"
+              ]
+            },
+            "maxDepthM": { "type": "number", "exclusiveMinimum": 0, "maximum": 10.0 },
+            "maxGapMm": { "type": "number", "exclusiveMinimum": 0, "maximum": 25.0 },
+            "backWallRetainingCut": { "type": "boolean" }
+          }
+        },
+        "locked": { "type": "boolean" },
+        "notes": { "type": "string" }
+      }
+    },
+    "buildingBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["placementId", "entryId", "parcelId", "entranceSocket", "rotationDeg", "locked"],
+      "properties": {
+        "placementId": { "$ref": "#/$defs/idString" },
+        "entryId": { "$ref": "#/$defs/idString" },
+        "parcelId": { "$ref": "#/$defs/idString" },
+        "entranceSocket": { "type": "string", "minLength": 1 },
+        "rotationDeg": { "type": "number", "minimum": -360.0, "maximum": 360.0 },
+        "locked": { "type": "boolean" },
+        "footprintSizeM": { "$ref": "#/$defs/vec3" },
+        "floorElevationYM": { "type": "number" },
+        "maxRoofElevationYM": { "type": "number" },
+        "notes": { "type": "string" }
+      }
+    },
+    "viewCorridor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "camera", "targetId", "halfAngleDeg", "clearanceM"],
+      "properties": {
+        "id": { "$ref": "#/$defs/idString" },
+        "label": { "type": "string" },
+        "camera": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["posXYZ", "eyeHeightM", "fovDeg"],
+          "properties": {
+            "posXYZ": { "$ref": "#/$defs/vec3" },
+            "eyeHeightM": { "type": "number", "minimum": 0.0, "maximum": 5.0 },
+            "fovDeg": { "type": "number", "minimum": 20.0, "maximum": 110.0 },
+            "groundYM": { "type": "number" }
+          }
+        },
+        "targetId": { "type": "string", "minLength": 1 },
+        "targetPeakXYZ": { "$ref": "#/$defs/vec3" },
+        "halfAngleDeg": { "type": "number", "exclusiveMinimum": 0, "maximum": 45.0 },
+        "clearanceM": { "type": "number", "exclusiveMinimum": 0 },
+        "priority": {
+          "type": "string",
+          "enum": ["primary_hero", "secondary_scenic", "legacy_cone"]
+        },
+        "minVisibleCityLayers": { "type": "integer", "minimum": 1 },
+        "notes": { "type": "string" }
+      }
+    },
+    "habitatZone": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "polygonXZ",
+        "biome",
+        "canopyCoverageTarget",
+        "treeDensityPerHa",
+        "speciesPool",
+        "excludeProtectedVolumeIds",
+        "excludeCorridorIds"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/idString" },
+        "polygonXZ": { "$ref": "#/$defs/polygonXZ" },
+        "biome": {
+          "type": "string",
+          "enum": [
+            "coastal_bluff_pine",
+            "gorge_alpine_conifer",
+            "mixed_hillside_forest",
+            "cliff_crevice_scrub",
+            "upper_ridge_woodland"
+          ]
+        },
+        "canopyCoverageTarget": { "type": "number", "minimum": 0.55, "maximum": 0.80 },
+        "treeDensityPerHa": { "type": "number", "minimum": 120.0, "maximum": 420.0 },
+        "saplingDensityPerHa": { "type": "number", "minimum": 40.0, "maximum": 240.0 },
+        "shrubDensityPerM2": { "type": "number", "minimum": 0.04, "maximum": 0.35 },
+        "grassDensityPerM2": { "type": "number", "minimum": 0.5, "maximum": 5.0 },
+        "speciesPool": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["canopyTrees", "shrubs"],
+          "properties": {
+            "canopyTrees": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/idString" }
+            },
+            "shrubs": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/idString" }
+            },
+            "groundcover": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/idString" }
+            }
+          }
+        },
+        "excludeProtectedVolumeIds": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/idString" }
+        },
+        "excludeCorridorIds": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/idString" }
+        },
+        "maxCanopyElevationYM": { "type": "number" },
+        "notes": { "type": "string" }
+      }
+    }
+  }
+}
