@@ -643,7 +643,7 @@ const _ROOMKIT_FLOORS = Object.freeze([0]);
 const _ROOMKIT_STATUS = "shell";
 export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[9.625,13.5,11.875],"options":["primary_plan"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"primary_plan","kind":"plan","use":"landmark","rooms":[{"roomId":"main_zone","floorId":0,"kind":"shell","x":0,"z":0,"hx":3.85,"hz":4.75,"floorY":0,"ceiling":11.475}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"main_zone"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 
-export function build(...args) {
+function _s2w6BaseBuild(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
   const handle = _buildRoomKitBase(...args);
   if (handle && typeof handle === 'object') {
@@ -669,6 +669,57 @@ export function build(...args) {
     const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
     if (!handle.roomKit) handle.roomKit = roomKit;
+  }
+  return handle;
+}
+
+// [s2w6-upgrade] Pure-data Wave 6 interface upgrade (zero geometry rewrite)
+export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0,"z":6.6563},"yaw":0},"contactLocal":{"position":{"x":0,"y":0,"z":5.7563},"yaw":0},"exitLocal":{"position":{"x":0,"y":0,"z":6.6563},"yaw":3.1416}},{"id":"sock_primary_work_station","kind":"station","approachLocal":{"position":{"x":-1.0041,"y":0,"z":-0.1359},"yaw":3.1416},"contactLocal":{"position":{"x":-1.0041,"y":0,"z":-0.8859},"yaw":3.1416},"exitLocal":{"position":{"x":-1.0041,"y":0,"z":-0.1359},"yaw":6.2832}},{"id":"sock_service_counter","kind":"counter","approachLocal":{"position":{"x":1.0041,"y":0,"z":1.2816},"yaw":3.1416},"contactLocal":{"position":{"x":1.0041,"y":0,"z":0.5316},"yaw":3.1416},"exitLocal":{"position":{"x":1.0041,"y":0,"z":1.2816},"yaw":6.2832}},{"id":"sock_ledger_lectern_text","kind":"text","approachLocal":{"position":{"x":0.7172,"y":0.85,"z":-0.1859},"yaw":3.1416},"contactLocal":{"position":{"x":0.7172,"y":0.85,"z":-0.8859},"yaw":3.1416},"exitLocal":{"position":{"x":0.7172,"y":0.85,"z":-0.1859},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.4,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":3.1416}},{"id":"sock_basin_water_draw","kind":"water","approachLocal":{"position":{"x":0,"y":0.6,"z":5.5563},"yaw":3.1416},"contactLocal":{"position":{"x":0,"y":0.6,"z":4.7063},"yaw":3.1416},"exitLocal":{"position":{"x":0,"y":0.6,"z":5.5563},"yaw":6.2832}}]);
+export const furnishingMeta = Object.freeze({ interactionSockets });
+export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0,5.7563]},{"id":"primary_work_station","kind":"station","socket":"sock_primary_work_station","at":[-1.0041,0,-0.8859],"domain":"scribing"},{"id":"service_counter","kind":"counter","socket":"sock_service_counter","at":[1.0041,0,0.5316]},{"id":"ledger_lectern_text","kind":"text","socket":"sock_ledger_lectern_text","at":[0.7172,0.85,-0.8859]},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.4,0]},{"id":"basin_water_draw","kind":"water","socket":"sock_basin_water_draw","at":[0,0.6,4.7063]}]});
+export const kineticParts = Object.freeze([]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = _s2w6BaseBuild(...args);
+  if (handle && typeof handle === 'object') {
+    handle.atomicSpec = atomicSpec;
+    if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
+      handle.glassPanes = handle.glassPanes.map((gp) => {
+        const rawP = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : [0, 1.5, 0]); const pos = [0,1,2].map((i) => Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 1.5 : 0));
+        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : 0);
+        const rawR = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]); const rot = [0,1,2].map((i) => Number.isFinite(rawR[i]) ? rawR[i] : 0);
+        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7];
+        const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
+        return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
+      });
+    }
+    if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
+      handle.clothParts = handle.clothParts.map((cp) => {
+        const rawP = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : [0, 2.0, 0]); const pos = [0,1,2].map((i) => Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 2.0 : 0));
+        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : 0);
+        const rawR = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]); const rot = [0,1,2].map((i) => Number.isFinite(rawR[i]) ? rawR[i] : 0);
+        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1];
+        const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
+        const out = { position: pos, rotation: rot, size: sz, tint };
+        if (cp.pin === 'top' || cp.pin === 'left') out.pin = cp.pin;
+        if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
+        if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
+        return out;
+      });
+    }
+    handle.interactionSockets = interactionSockets;
+    handle.furnishingMeta = Object.freeze({ ...(handle.furnishingMeta && typeof handle.furnishingMeta === 'object' ? handle.furnishingMeta : {}), interactionSockets });
+    if (Array.isArray(handle.kineticParts) && handle.kineticParts.length) {
+      const childNames = new Set((handle.object3D?.children ?? []).map((c) => c?.name).filter(Boolean));
+      const validModes = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator', 'wind']);
+      const validK = handle.kineticParts.filter((p) => p && typeof p.node === 'string' && validModes.has(p.mode) && childNames.has(p.node));
+      if (validK.length !== handle.kineticParts.length) {
+        handle.kineticMetadata = handle.kineticMetadata ?? handle.kineticParts;
+        handle.kineticParts = validK;
+      }
+    } else if (!Array.isArray(handle.kineticParts)) {
+      handle.kineticParts = kineticParts;
+    }
   }
   return handle;
 }

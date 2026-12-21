@@ -269,7 +269,7 @@ function buildDomeDormer(g, face, plane, uCenter, yBase, pal, panes, pushPane) {
   }
 }
 
-export function build(id = entryId, ctx = {}) {
+function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
 
   const pal = {
@@ -562,3 +562,85 @@ export function build(id = entryId, ctx = {}) {
 
   return handle;
 }
+
+// [s2w6-upgrade] Pure-data Wave 6 interface upgrade (zero geometry rewrite)
+export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0,"z":4.8438},"yaw":0},"contactLocal":{"position":{"x":0,"y":0,"z":3.9438},"yaw":0},"exitLocal":{"position":{"x":0,"y":0,"z":4.8438},"yaw":3.1416}},{"id":"sock_primary_work_station","kind":"station","approachLocal":{"position":{"x":-0.8859,"y":0,"z":0.1359},"yaw":3.1416},"contactLocal":{"position":{"x":-0.8859,"y":0,"z":-0.6141},"yaw":3.1416},"exitLocal":{"position":{"x":-0.8859,"y":0,"z":0.1359},"yaw":6.2832}},{"id":"sock_service_counter","kind":"counter","approachLocal":{"position":{"x":0.8859,"y":0,"z":1.1184},"yaw":3.1416},"contactLocal":{"position":{"x":0.8859,"y":0,"z":0.3684},"yaw":3.1416},"exitLocal":{"position":{"x":0.8859,"y":0,"z":1.1184},"yaw":6.2832}},{"id":"sock_supply_storage_chest","kind":"storage","approachLocal":{"position":{"x":0.8859,"y":0,"z":-0.0369},"yaw":3.1416},"contactLocal":{"position":{"x":0.8859,"y":0,"z":-0.7369},"yaw":3.1416},"exitLocal":{"position":{"x":0.8859,"y":0,"z":-0.0369},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.4,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":3.1416}}]);
+export const furnishingMeta = Object.freeze({ interactionSockets });
+export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0,3.9438]},{"id":"primary_work_station","kind":"station","socket":"sock_primary_work_station","at":[-0.8859,0,-0.6141],"domain":"alchemy"},{"id":"service_counter","kind":"counter","socket":"sock_service_counter","at":[0.8859,0,0.3684]},{"id":"supply_storage_chest","kind":"storage","socket":"sock_supply_storage_chest","at":[0.8859,0,-0.7369],"accepts":["goods","supplies"],"slots":12},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.4,0]}]});
+export const kineticParts = Object.freeze([]);
+const _S2W6_FLOORS = Object.freeze([0,1]);
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[9.2376,16.675,8.9876],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-1.7956,0,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-1.539,0,0],"yaw":0,"sizeM":[0.93,2.95,3.27],"options":["stair_plan_primary_f0_f1_flight"]},{"id":"stair_plan_alt_f0_f1","kind":"stair","at":[-1.7956,0,0],"yaw":0,"sizeM":[0.93,2.95,3.27],"options":["stair_plan_alt_f0_f1_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,2.75,1.15]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_lab_hall","floorId":0,"kind":"hall","x":-1.539,"z":0,"hx":1.6673,"hz":3.1113,"floorY":0,"ceiling":2.6},{"roomId":"f0_reagent_vault","floorId":0,"kind":"storage","x":1.7073,"z":0,"hx":1.499,"hz":3.1113,"floorY":0,"ceiling":2.6},{"roomId":"f1_observatory_loft","floorId":1,"kind":"storage","x":-1.539,"z":0,"hx":1.6673,"hz":3.1113,"floorY":2.75,"ceiling":3.25},{"roomId":"f1_study_chamber","floorId":1,"kind":"bedroom","x":1.7073,"z":0,"hx":1.499,"hz":3.1113,"floorY":2.75,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_lab_hall","to":"f0_reagent_vault","points":[[-0.7053,0,0],[0.9578,0,0]]},{"id":"door_plan_primary_f1","kind":"doorway","from":"f1_observatory_loft","to":"f1_study_chamber","points":[[-0.7053,2.75,0],[0.9578,2.75,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"f0_lab_hall","to":"f1_observatory_loft"}],"targets":[{"id":"target_f0_lab_hall","kind":"room","at":[-1.539,0,0]},{"id":"target_f0_reagent_vault","kind":"room","at":[1.7073,0,0]},{"id":"target_f1_observatory_loft","kind":"room","at":[-1.539,2.75,0]},{"id":"target_f1_study_chamber","kind":"room","at":[1.7073,2.75,0]}],"parts":[{"id":"finish_trim","roomId":"f0_lab_hall"}]},{"id":"stair_plan_alt_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,2.75,1.15]]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_lab_hall","floorId":0,"kind":"hall","x":-1.7956,"z":0,"hx":1.4108,"hz":3.1113,"floorY":0,"ceiling":2.6},{"roomId":"f0_reagent_vault","floorId":0,"kind":"storage","x":1.4508,"z":0,"hx":1.7556,"hz":3.1113,"floorY":0,"ceiling":2.6},{"roomId":"f1_observatory_loft","floorId":1,"kind":"storage","x":-1.7956,"z":0,"hx":1.4108,"hz":3.1113,"floorY":2.75,"ceiling":3.25},{"roomId":"f1_study_chamber","floorId":1,"kind":"bedroom","x":1.4508,"z":0,"hx":1.7556,"hz":3.1113,"floorY":2.75,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_lab_hall","to":"f0_reagent_vault","points":[[-1.0902,0,0],[0.573,0,0]]},{"id":"door_plan_alt_f1","kind":"doorway","from":"f1_observatory_loft","to":"f1_study_chamber","points":[[-1.0902,2.75,0],[0.573,2.75,0]]},{"id":"stair_plan_alt_f0_f1","kind":"stair","from":"f0_lab_hall","to":"f1_observatory_loft"}],"targets":[{"id":"target_f0_lab_hall","kind":"room","at":[-1.7956,0,0]},{"id":"target_f0_reagent_vault","kind":"room","at":[1.4508,0,0]},{"id":"target_f1_observatory_loft","kind":"room","at":[-1.7956,2.75,0]},{"id":"target_f1_study_chamber","kind":"room","at":[1.4508,2.75,0]}],"parts":[{"id":"finish_trim","roomId":"f0_lab_hall"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+export const clothParts = Object.freeze([{"id":"astral_pennant_west","position":[-1.1,8.25,4.1738],"rotation":[0,0,0],"size":[0.45,1.35],"tint":2770296,"pin":"top","amplitude":0.08,"phase":0.2},{"id":"astral_pennant_east","position":[1.1,8.25,4.1738],"rotation":[0,0,0],"size":[0.45,1.35],"tint":10189368,"pin":"top","amplitude":0.08,"phase":1.4}]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = _s2w6BaseBuild(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'finish_trim' && s?.variantId === 'trim_weathered');
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _S2W6_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
+    handle.roomKit = roomKit;
+    handle.atomicSpec = atomicSpec;
+    if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
+      handle.glassPanes = handle.glassPanes.map((gp) => {
+        const pos = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : [0, 1.5, 0]);
+        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : 0);
+        const rot = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
+        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7];
+        const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
+        return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
+      });
+    }
+    if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
+      handle.clothParts = handle.clothParts.map((cp) => {
+        const pos = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : [0, 2.0, 0]);
+        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : 0);
+        const rot = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
+        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1];
+        const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
+        const out = { position: pos, rotation: rot, size: sz, tint };
+        if (cp.pin === 'top' || cp.pin === 'left') out.pin = cp.pin;
+        if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
+        if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
+        return out;
+      });
+    }
+    handle.interactionSockets = interactionSockets;
+    handle.furnishingMeta = Object.freeze({ ...(handle.furnishingMeta && typeof handle.furnishingMeta === 'object' ? handle.furnishingMeta : {}), interactionSockets });
+    if (Array.isArray(handle.kineticParts) && handle.kineticParts.length) {
+      const childNames = new Set((handle.object3D?.children ?? []).map((c) => c?.name).filter(Boolean));
+      const validModes = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator', 'wind']);
+      const validK = handle.kineticParts.filter((p) => p && typeof p.node === 'string' && validModes.has(p.mode) && childNames.has(p.node));
+      if (validK.length !== handle.kineticParts.length) {
+        handle.kineticMetadata = handle.kineticMetadata ?? handle.kineticParts;
+        handle.kineticParts = validK;
+      }
+    } else if (!Array.isArray(handle.kineticParts)) {
+      handle.kineticParts = kineticParts;
+    }
+    if (!Array.isArray(handle.clothParts) || !handle.clothParts.length) handle.clothParts = clothParts;
+  }
+  return handle;
+}
+export const buildVisual = build;

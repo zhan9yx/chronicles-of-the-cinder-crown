@@ -245,6 +245,8 @@ function shiftHandleY(h, dy) {
 function measureOccupiedCenter(g) {
   let minX = g.dimX;
   let maxX = -1;
+  let minY = g.dimY;
+  let maxY = -1;
   let minZ = g.dimZ;
   let maxZ = -1;
   const { dimX, dimY, dimZ, cells } = g;
@@ -256,6 +258,8 @@ function measureOccupiedCenter(g) {
         if (cells[zOff + x]) {
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
           if (z < minZ) minZ = z;
           if (z > maxZ) maxZ = z;
         }
@@ -265,6 +269,8 @@ function measureOccupiedCenter(g) {
   return {
     cx: (minX + maxX + 1) * 0.5,
     cz: (minZ + maxZ + 1) * 0.5,
+    minY,
+    maxY,
   };
 }
 
@@ -523,7 +529,7 @@ function buildCornerTower(g, x0, x1, z0, z1, paneRecords, bannerRecords, sideTag
   }
 }
 
-export function build(id, ctx = {}) {
+function _s2w6BaseBuild(id, ctx = {}) {
   const isLod1 = (ctx && ctx.lodLevel >= 1) || false;
   const fg = grid(256, 256, Math.round(D * SCALE), VS);
   const eastFg = grid(32, 256, Math.round(D * SCALE), VS);
@@ -1036,3 +1042,77 @@ export function build(id, ctx = {}) {
   attachPart(topFg, 'spire_crown', 0, 256);
   return shifted;
 }
+
+// [s2w6-upgrade] Pure-data Wave 6 interface upgrade (zero geometry rewrite)
+export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0,"z":6.4063},"yaw":0},"contactLocal":{"position":{"x":0,"y":0,"z":5.5063},"yaw":0},"exitLocal":{"position":{"x":0,"y":0,"z":6.4063},"yaw":3.1416}},{"id":"sock_site_inscription_clue","kind":"clue","approachLocal":{"position":{"x":-1.44,"y":0.9,"z":0.0212},"yaw":3.1416},"contactLocal":{"position":{"x":-1.44,"y":0.9,"z":-0.6788},"yaw":3.1416},"exitLocal":{"position":{"x":-1.44,"y":0.9,"z":0.0212},"yaw":6.2832}},{"id":"sock_supply_storage_chest","kind":"storage","approachLocal":{"position":{"x":1.68,"y":0,"z":-0.3181},"yaw":3.1416},"contactLocal":{"position":{"x":1.68,"y":0,"z":-1.0181},"yaw":3.1416},"exitLocal":{"position":{"x":1.68,"y":0,"z":-0.3181},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.4,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":3.1416}},{"id":"sock_basin_water_draw","kind":"water","approachLocal":{"position":{"x":0,"y":0.6,"z":5.3063},"yaw":3.1416},"contactLocal":{"position":{"x":0,"y":0.6,"z":4.4563},"yaw":3.1416},"exitLocal":{"position":{"x":0,"y":0.6,"z":5.3063},"yaw":6.2832}}]);
+export const furnishingMeta = Object.freeze({ interactionSockets });
+export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0,5.5063]},{"id":"site_inscription_clue","kind":"clue","socket":"sock_site_inscription_clue","at":[-1.44,0.9,-0.6788]},{"id":"supply_storage_chest","kind":"storage","socket":"sock_supply_storage_chest","at":[1.68,0,-1.0181],"accepts":["goods","supplies"],"slots":12},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.4,0]},{"id":"basin_water_draw","kind":"water","socket":"sock_basin_water_draw","at":[0,0.6,4.4563]}]});
+export const kineticParts = Object.freeze([]);
+const _S2W6_FLOORS = Object.freeze([0,1]);
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[16.8,16.8,12.1126],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-3.4048,0,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-2.9184,0,0],"yaw":0,"sizeM":[0.93,3.95,3.27],"options":["stair_plan_primary_f0_f1_flight"]},{"id":"stair_plan_alt_f0_f1","kind":"stair","at":[-3.4048,0,0],"yaw":0,"sizeM":[0.93,3.95,3.27],"options":["stair_plan_alt_f0_f1_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,3.75,1.15]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_guard_chamber","floorId":0,"kind":"hall","x":-2.9184,"z":0,"hx":3.1616,"hz":4.2988,"floorY":0,"ceiling":3.6},{"roomId":"f0_watch_alcove","floorId":0,"kind":"storage","x":3.2016,"z":0,"hx":2.8784,"hz":4.2988,"floorY":0,"ceiling":3.6},{"roomId":"f1_upper_landing","floorId":1,"kind":"storage","x":-2.9184,"z":0,"hx":3.1616,"hz":4.2988,"floorY":3.75,"ceiling":3.25},{"roomId":"f1_lookout_bay","floorId":1,"kind":"bedroom","x":3.2016,"z":0,"hx":2.8784,"hz":4.2988,"floorY":3.75,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_guard_chamber","to":"f0_watch_alcove","points":[[-1.3376,0,0],[1.7624,0,0]]},{"id":"door_plan_primary_f1","kind":"doorway","from":"f1_upper_landing","to":"f1_lookout_bay","points":[[-1.3376,3.75,0],[1.7624,3.75,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"f0_guard_chamber","to":"f1_upper_landing"}],"targets":[{"id":"target_f0_guard_chamber","kind":"room","at":[-2.9184,0,0]},{"id":"target_f0_watch_alcove","kind":"room","at":[3.2016,0,0]},{"id":"target_f1_upper_landing","kind":"room","at":[-2.9184,3.75,0]},{"id":"target_f1_lookout_bay","kind":"room","at":[3.2016,3.75,0]}],"parts":[{"id":"finish_trim","roomId":"f0_guard_chamber"}]},{"id":"stair_plan_alt_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,3.75,1.15]]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_guard_chamber","floorId":0,"kind":"hall","x":-3.4048,"z":0,"hx":2.6752,"hz":4.2988,"floorY":0,"ceiling":3.6},{"roomId":"f0_watch_alcove","floorId":0,"kind":"storage","x":2.7152,"z":0,"hx":3.3648,"hz":4.2988,"floorY":0,"ceiling":3.6},{"roomId":"f1_upper_landing","floorId":1,"kind":"storage","x":-3.4048,"z":0,"hx":2.6752,"hz":4.2988,"floorY":3.75,"ceiling":3.25},{"roomId":"f1_lookout_bay","floorId":1,"kind":"bedroom","x":2.7152,"z":0,"hx":3.3648,"hz":4.2988,"floorY":3.75,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_guard_chamber","to":"f0_watch_alcove","points":[[-2.0672,0,0],[1.0328,0,0]]},{"id":"door_plan_alt_f1","kind":"doorway","from":"f1_upper_landing","to":"f1_lookout_bay","points":[[-2.0672,3.75,0],[1.0328,3.75,0]]},{"id":"stair_plan_alt_f0_f1","kind":"stair","from":"f0_guard_chamber","to":"f1_upper_landing"}],"targets":[{"id":"target_f0_guard_chamber","kind":"room","at":[-3.4048,0,0]},{"id":"target_f0_watch_alcove","kind":"room","at":[2.7152,0,0]},{"id":"target_f1_upper_landing","kind":"room","at":[-3.4048,3.75,0]},{"id":"target_f1_lookout_bay","kind":"room","at":[2.7152,3.75,0]}],"parts":[{"id":"finish_trim","roomId":"f0_guard_chamber"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+export const fluidContainers = Object.freeze([{"id":"c9_cap_dc_twin_arch_rivergate_basin","closedShell":true,"initialMass":0,"capacityL":240,"spillRimY":0.75,"allowedKinds":["water"],"ports":[{"id":"c9_cap_dc_twin_arch_rivergate_basin_open_top","kind":"open_top","localPos":{"x":0,"y":0.75,"z":0},"normal":{"x":0,"y":1,"z":0},"radiusM":0.65}]}]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = _s2w6BaseBuild(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'finish_trim' && s?.variantId === 'trim_weathered');
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _S2W6_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
+    handle.roomKit = roomKit;
+    handle.atomicSpec = atomicSpec;
+    if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
+      handle.glassPanes = handle.glassPanes.map((gp) => {
+        const pos = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : [0, 1.5, 0]);
+        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : 0);
+        const rot = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
+        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7];
+        const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
+        return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
+      });
+    }
+    if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
+      handle.clothParts = handle.clothParts.map((cp) => {
+        const pos = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : [0, 2.0, 0]);
+        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : 0);
+        const rot = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
+        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1];
+        const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
+        const out = { position: pos, rotation: rot, size: sz, tint };
+        if (cp.pin === 'top' || cp.pin === 'left') out.pin = cp.pin;
+        if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
+        if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
+        return out;
+      });
+    }
+    handle.interactionSockets = interactionSockets;
+    handle.furnishingMeta = Object.freeze({ ...(handle.furnishingMeta && typeof handle.furnishingMeta === 'object' ? handle.furnishingMeta : {}), interactionSockets });
+    if (!Array.isArray(handle.kineticParts)) handle.kineticParts = kineticParts;
+    handle.fluidContainers = fluidContainers;
+    delete handle.waterLayout;
+    delete handle.waterFeatures;
+  }
+  return handle;
+}
+export const buildVisual = build;
