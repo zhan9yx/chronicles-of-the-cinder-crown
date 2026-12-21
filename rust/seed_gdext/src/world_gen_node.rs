@@ -1,11 +1,17 @@
-//! Godot `Node` wrapper exposing deterministic procedural terrain height, biome
-//! classification, chunk summaries via `WorldGen`, and read-only runtime epoch/revision
-//! binding + command envelope construction targeting `SeedRuntimeNode.submit`.
+//! Godot `Node` wrapper exposing the unified 5-channel Multi-Noise Spline Terrain Engine,
+//! wired `city_grading` + `terrain_blend` seamless capital embankments, 3D stratified cliff /
+//! overhang chunk meshing (`1.0m` near + `2.0m` mid LOD), and 4-ring continuous far horizon
+//! mesh construction directly from `seed_core::world_gen`.
 //! Never acts as a second authoritative world ledger.
 
 use godot::prelude::*;
 use seed_core::serde_json::{self, Map, Value};
-use seed_core::world_gen::{BiomeKind, WATER_LEVEL_Y, WorldGen};
+use seed_core::terrain_blend::GroundMaterial;
+use seed_core::world_gen::{
+    BiomeKind, CapitalGradingField, CapitalTerraceMask, MultiBiomeId, TerrainEditStamp,
+    WATER_LEVEL_Y, WorldGen, evaluate_multi_noise_terrain, hash_2d_u32, sample_graded_chunk_grid,
+    sample_overhang_spec,
+};
 use std::collections::BTreeMap;
 
 #[derive(GodotClass)]
@@ -13,6 +19,7 @@ use std::collections::BTreeMap;
 pub struct SeedWorldGenNode {
     base: Base<Node>,
     world_gen: WorldGen,
+    grading: CapitalGradingField,
     bound_epoch: u64,
     bound_revision: u64,
 }
@@ -23,6 +30,7 @@ impl INode for SeedWorldGenNode {
         Self {
             base,
             world_gen: WorldGen::default(),
+            grading: CapitalGradingField::from_pilot_defaults(),
             bound_epoch: 0,
             bound_revision: 0,
         }
@@ -92,13 +100,13 @@ impl SeedWorldGenNode {
         self.world_gen = WorldGen::new(world_seed as u64, [city_cx, city_cz], city_radius);
     }
 
-    /// Deterministically sample terrain surface height in voxel Y units at `(wx, wz)`.
+    /// Deterministically sample terrain surface height in M1 voxel Y units at `(wx, wz)`.
     #[func]
     pub fn sample_height(&self, wx: i32, wz: i32) -> i32 {
         self.world_gen.sample_height(wx, wz)
     }
 
-    /// Deterministically sample canonical biome name at `(wx, wz)`.
+    /// Deterministically sample canonical M1 biome name at `(wx, wz)`.
     #[func]
     pub fn sample_biome(&self, wx: i32, wz: i32) -> GString {
         GString::from(biome_label(self.world_gen.sample_biome(wx, wz)))
@@ -159,19 +167,77 @@ impl SeedWorldGenNode {
     }
 
     // -------------------------------------------------------------------------
-    // Track B4 Fast Batched Procedural Chunk Grid & Stepped Voxel Mesher APIs
+    // WP-V02-A Capital Grading Configuration (`city_grading` + `terrain_blend`)
     // -------------------------------------------------------------------------
 
-    /// Fast batched deterministic chunk height & biome grid sampler.
-    ///
-    /// Returns a `Dictionary` with:
-    /// - `ok`: `bool`
-    /// - `seed`, `cx`, `cz`, `cells`, `cell_size_m`, `padded_stride`
-    /// - `heights`: `PackedFloat32Array` (`cells * cells`, row-major `lz * cells + lx`)
-    /// - `biome_ids`: `PackedByteArray` (`cells * cells`, values `0..=4`)
-    /// - `padded_heights`: `PackedFloat32Array` (`(cells + 2) * (cells + 2)` with 1-cell border halo)
-    /// - `padded_biome_ids`: `PackedByteArray` (`(cells + 2) * (cells + 2)` with 1-cell border halo)
-    /// - `min_height`, `max_height`, `region_id`, `region_seed`
+    /// Upload capital terrace footprint rectangles to the wired Rust `CapitalGradingField`.
+    /// Passing an empty array restores the canonical 6-tier pilot Capital defaults.
+    #[func]
+    pub fn set_capital_masks(&mut self, masks: Variant) -> i32 {
+        let mask_dicts = parse_dict_list(&masks);
+        if mask_dicts.is_empty() {
+            self.grading = CapitalGradingField::from_pilot_defaults();
+            return self.grading.masks().len() as i32;
+        }
+
+        let mut parsed: Vec<CapitalTerraceMask> = Vec::with_capacity(mask_dicts.len());
+        let mut saw_pilot_mask = false;
+        for m in mask_dicts {
+            if let Some(zone_v) = m.get("zone_id") {
+                if zone_v.to_string() == "Zone W" {
+                    continue;
+                }
+            }
+            let x0 = dict_f64(&m, "min_x").or_else(|| dict_f64(&m, "x_min"));
+            let x1 = dict_f64(&m, "max_x").or_else(|| dict_f64(&m, "x_max"));
+            let z0 = dict_f64(&m, "min_z").or_else(|| dict_f64(&m, "z_min"));
+            let z1 = dict_f64(&m, "max_z").or_else(|| dict_f64(&m, "z_max"));
+            let (Some(x0), Some(x1), Some(z0), Some(z1)) = (x0, x1, z0, z1) else {
+                continue;
+            };
+            let y = dict_f64(&m, "y")
+                .or_else(|| dict_f64(&m, "top_y"))
+                .unwrap_or(0.0);
+            let id = m
+                .get("id")
+                .map(|v| v.to_string())
+                .unwrap_or_else(|| "mask".to_string());
+            if id == "seabed_harbor_basin" || id.starts_with("t1_") || id.starts_with("t4_") {
+                saw_pilot_mask = true;
+            }
+            let is_water_basin = m
+                .get("is_water_basin")
+                .and_then(|v| v.try_to::<bool>().ok())
+                .unwrap_or_else(|| id == "seabed_harbor_basin" || id == "t2_hydro_canal_bed");
+            let blend_margin_m = dict_f64(&m, "blend_margin_m")
+                .unwrap_or(if is_water_basin { 60.0 } else { 48.0 })
+                .max(24.0);
+
+            parsed.push(CapitalTerraceMask {
+                id,
+                min_x: x0.min(x1),
+                max_x: x0.max(x1),
+                min_z: z0.min(z1),
+                max_z: z0.max(z1),
+                y,
+                is_water_basin,
+                blend_margin_m,
+            });
+        }
+
+        if parsed.is_empty() {
+            self.grading = CapitalGradingField::from_pilot_defaults();
+        } else {
+            self.grading = CapitalGradingField::with_masks(parsed, saw_pilot_mask);
+        }
+        self.grading.masks().len() as i32
+    }
+
+    // -------------------------------------------------------------------------
+    // Unified Multi-Noise Spline Chunk Grid & Point Queries
+    // -------------------------------------------------------------------------
+
+    /// Fast batched deterministic raw multi-noise chunk height & biome grid sampler.
     #[func]
     pub fn sample_chunk_grid(
         &self,
@@ -195,10 +261,14 @@ impl SeedWorldGenNode {
 
         let cells_usize = safe_cells as usize;
         let padded_stride = cells_usize + 2;
+        let total_padded = padded_stride * padded_stride;
         let mut heights = Vec::with_capacity(cells_usize * cells_usize);
         let mut biome_ids = Vec::with_capacity(cells_usize * cells_usize);
-        let mut padded_heights = Vec::with_capacity(padded_stride * padded_stride);
-        let mut padded_biome_ids = Vec::with_capacity(padded_stride * padded_stride);
+        let mut padded_heights = Vec::with_capacity(total_padded);
+        let mut padded_biome_ids = Vec::with_capacity(total_padded);
+        let mut padded_secondary_biome_ids = Vec::with_capacity(total_padded);
+        let mut padded_biome_blends = Vec::with_capacity(total_padded);
+        let mut padded_erosion = Vec::with_capacity(total_padded);
 
         let mut min_h = f32::INFINITY;
         let mut max_h = f32::NEG_INFINITY;
@@ -209,9 +279,14 @@ impl SeedWorldGenNode {
             for px in 0..padded_stride {
                 let lx = px as i32 - 1;
                 let wx = base_x + (f64::from(lx) + 0.5) * step_m;
-                let (h, b_id) = evaluate_procedural_terrain(u_seed, wx, wz);
+                let s = evaluate_multi_noise_terrain(u_seed, wx, wz);
+                let h = s.height_m;
+                let b_id = s.primary_biome.code();
                 padded_heights.push(h);
                 padded_biome_ids.push(b_id);
+                padded_secondary_biome_ids.push(s.secondary_biome.code());
+                padded_biome_blends.push(s.secondary_weight);
+                padded_erosion.push(s.channels.erosion as f32);
 
                 if lx >= 0 && lx < safe_cells && lz >= 0 && lz < safe_cells {
                     heights.push(h);
@@ -247,6 +322,18 @@ impl SeedWorldGenNode {
             "padded_biome_ids",
             &PackedByteArray::from(padded_biome_ids.as_slice()),
         );
+        dict.set(
+            "padded_secondary_biome_ids",
+            &PackedByteArray::from(padded_secondary_biome_ids.as_slice()),
+        );
+        dict.set(
+            "padded_biome_blends",
+            &PackedFloat32Array::from(padded_biome_blends.as_slice()),
+        );
+        dict.set(
+            "padded_erosion",
+            &PackedFloat32Array::from(padded_erosion.as_slice()),
+        );
         dict.set("min_height", if min_h.is_finite() { min_h } else { 0.0_f32 });
         dict.set("max_height", if max_h.is_finite() { max_h } else { 0.0_f32 });
         dict.set("region_id", hook.region_id.as_str());
@@ -254,22 +341,207 @@ impl SeedWorldGenNode {
         dict
     }
 
-    /// Deterministically sample a single continuous terrain point `(wx, wz)` for a seed,
-    /// returning `{ ok, height_m, biome_id, biome_name }`.
+    /// Ultra-fast batched graded chunk sampler combining 5-channel multi-noise splines,
+    /// `CapitalGradingField` (`city_grading` + `terrain_blend`), live crater/mound edits,
+    /// and stepped quantization for both `1.0m` near (`cells=32`) and `2.0m` mid (`cells=16`) chunks.
     #[func]
-    pub fn sample_terrain_point(&self, seed: i64, wx: f32, wz: f32) -> VarDictionary {
-        let (h, b_id) = evaluate_procedural_terrain(seed as u64, f64::from(wx), f64::from(wz));
+    pub fn sample_graded_chunk_grid(
+        &self,
+        seed: i64,
+        cx: i32,
+        cz: i32,
+        cells: i32,
+        cell_size_m: f32,
+        edits: Variant,
+    ) -> VarDictionary {
+        let parsed_edits = parse_edits_variant(&edits);
+
+        let u_seed = seed as u64;
+        let grid = sample_graded_chunk_grid(
+            u_seed,
+            &self.grading,
+            cx,
+            cz,
+            cells,
+            cell_size_m,
+            &parsed_edits,
+        );
+        let wg = WorldGen::new(u_seed, self.world_gen.city_center, self.world_gen.city_radius_voxels);
+        let hook = wg.region_boundary_hook(cx, cz, grid.cells as i32);
+
         let mut dict = VarDictionary::new();
         dict.set("ok", true);
-        dict.set("height_m", h);
-        dict.set("biome_id", i32::from(b_id));
-        dict.set("biome_name", terrain_biome_id(b_id));
+        dict.set("seed", seed);
+        dict.set("cx", cx);
+        dict.set("cz", cz);
+        dict.set("cells", grid.cells as i32);
+        dict.set("cell_size_m", grid.cell_size_m);
+        dict.set("padded_stride", grid.padded_stride as i32);
+        dict.set("heights", &PackedFloat32Array::from(grid.heights.as_slice()));
+        dict.set("biome_ids", &PackedByteArray::from(grid.biome_ids.as_slice()));
+        dict.set(
+            "padded_heights",
+            &PackedFloat32Array::from(grid.padded_heights.as_slice()),
+        );
+        dict.set(
+            "padded_raw_heights",
+            &PackedFloat32Array::from(grid.padded_raw_heights.as_slice()),
+        );
+        dict.set(
+            "padded_biome_ids",
+            &PackedByteArray::from(grid.padded_biome_ids.as_slice()),
+        );
+        dict.set(
+            "padded_secondary_biome_ids",
+            &PackedByteArray::from(grid.padded_secondary_biome_ids.as_slice()),
+        );
+        dict.set(
+            "padded_biome_blends",
+            &PackedFloat32Array::from(grid.padded_biome_blends.as_slice()),
+        );
+        dict.set(
+            "padded_urban_weights",
+            &PackedFloat32Array::from(grid.padded_urban_weights.as_slice()),
+        );
+        dict.set(
+            "padded_road_weights",
+            &PackedFloat32Array::from(grid.padded_road_weights.as_slice()),
+        );
+        dict.set(
+            "padded_quay_weights",
+            &PackedFloat32Array::from(grid.padded_quay_weights.as_slice()),
+        );
+        dict.set(
+            "padded_erosion",
+            &PackedFloat32Array::from(grid.padded_erosion.as_slice()),
+        );
+        dict.set("min_height", grid.min_height);
+        dict.set("max_height", grid.max_height);
+        dict.set("region_id", hook.region_id.as_str());
+        dict.set("region_seed", hook.region_seed as i64);
         dict
     }
 
-    /// Build stepped micro-voxel 3D chunk surface mesh buffers and simplified Jolt
-    /// `ConcavePolygonShape3D` faces from a `(cells + 2) x (cells + 2)` halo-padded grid
-    /// of quantized heights and biome IDs.
+    /// Deterministically sample a single continuous raw multi-noise terrain point `(wx, wz)`.
+    #[func]
+    pub fn sample_terrain_point(&self, seed: i64, wx: f32, wz: f32) -> VarDictionary {
+        let s = evaluate_multi_noise_terrain(seed as u64, f64::from(wx), f64::from(wz));
+        let mut dict = VarDictionary::new();
+        dict.set("ok", true);
+        dict.set("height_m", s.height_m);
+        dict.set("water_surface_y_m", s.water_surface_y_m);
+        dict.set("river_factor", s.river_factor);
+        dict.set("cliff_factor", s.cliff_factor);
+        dict.set("biome_id", i32::from(s.primary_biome.code()));
+        dict.set("biome_name", s.primary_biome.id_str());
+        dict.set("biome_name_cn", s.primary_biome.name_cn());
+        dict.set("secondary_biome_id", i32::from(s.secondary_biome.code()));
+        dict.set("secondary_biome_name", s.secondary_biome.id_str());
+        dict.set("secondary_weight", s.secondary_weight);
+        dict.set("continentalness", s.channels.continentalness as f32);
+        dict.set("erosion", s.channels.erosion as f32);
+        dict.set("peaks_and_valleys", s.channels.peaks_and_valleys as f32);
+        dict.set("temperature", s.channels.temperature as f32);
+        dict.set("humidity", s.channels.humidity as f32);
+        dict.set("temperature_c", s.temperature_c);
+        dict
+    }
+
+    /// Deterministically sample a single capital-graded multi-noise terrain point `(wx, wz)`.
+    #[func]
+    pub fn sample_graded_point(
+        &self,
+        seed: i64,
+        wx: f32,
+        wz: f32,
+        cell_size_m: f32,
+        edits: Variant,
+    ) -> VarDictionary {
+        let cs = if cell_size_m.is_finite() && cell_size_m > 0.05 {
+            f64::from(cell_size_m)
+        } else {
+            1.0
+        };
+        let u_seed = seed as u64;
+        let wx64 = f64::from(wx);
+        let wz64 = f64::from(wz);
+
+        let s = evaluate_multi_noise_terrain(u_seed, wx64, wz64);
+        let h_w = f64::from(evaluate_multi_noise_terrain(u_seed, wx64 - cs, wz64).height_m);
+        let h_e = f64::from(evaluate_multi_noise_terrain(u_seed, wx64 + cs, wz64).height_m);
+        let h_n = f64::from(evaluate_multi_noise_terrain(u_seed, wx64, wz64 - cs).height_m);
+        let h_s = f64::from(evaluate_multi_noise_terrain(u_seed, wx64, wz64 + cs).height_m);
+        let gx = (h_e - h_w) / (2.0 * cs);
+        let gz = (h_s - h_n) / (2.0 * cs);
+        let raw_slope = (gx * gx + gz * gz).sqrt();
+
+        let parsed_edits = parse_edits_variant(&edits);
+
+        let graded = self
+            .grading
+            .grade_point(wx64, wz64, f64::from(s.height_m), raw_slope, cs * 0.5);
+        let quantized = self.grading.apply_edits_and_quantize(
+            wx64,
+            wz64,
+            &graded,
+            s.primary_biome,
+            raw_slope,
+            &parsed_edits,
+        );
+
+        let g_w = self.grading.grade_point(wx64 - cs, wz64, h_w, raw_slope, cs * 0.5);
+        let g_e = self.grading.grade_point(wx64 + cs, wz64, h_e, raw_slope, cs * 0.5);
+        let g_n = self.grading.grade_point(wx64, wz64 - cs, h_n, raw_slope, cs * 0.5);
+        let g_s = self.grading.grade_point(wx64, wz64 + cs, h_s, raw_slope, cs * 0.5);
+        let q_w = self
+            .grading
+            .apply_edits_and_quantize(wx64 - cs, wz64, &g_w, s.primary_biome, raw_slope, &parsed_edits);
+        let q_e = self
+            .grading
+            .apply_edits_and_quantize(wx64 + cs, wz64, &g_e, s.primary_biome, raw_slope, &parsed_edits);
+        let q_n = self
+            .grading
+            .apply_edits_and_quantize(wx64, wz64 - cs, &g_n, s.primary_biome, raw_slope, &parsed_edits);
+        let q_s = self
+            .grading
+            .apply_edits_and_quantize(wx64, wz64 + cs, &g_s, s.primary_biome, raw_slope, &parsed_edits);
+        let fgx = f64::from(q_e - q_w) / (2.0 * cs);
+        let fgz = f64::from(q_s - q_n) / (2.0 * cs);
+        let slope_deg = (fgx * fgx + fgz * fgz).sqrt().atan().to_degrees() as f32;
+
+        let mut dict = VarDictionary::new();
+        dict.set("ok", true);
+        dict.set("height_m", quantized);
+        dict.set("continuous_graded_height_m", graded.height_m);
+        dict.set("raw_height_m", graded.raw_height_m);
+        dict.set("water_surface_y_m", s.water_surface_y_m);
+        dict.set("river_factor", s.river_factor);
+        dict.set("slope_deg", slope_deg);
+        dict.set("in_capital_bounds", graded.in_capital_bounds);
+        dict.set("apron_blend", graded.apron_blend);
+        dict.set("terrace_blend", graded.terrace_blend);
+        dict.set("road_blend", graded.road_blend);
+        dict.set("quay_blend", graded.quay_blend);
+        dict.set("dominant_ground", ground_material_label(graded.dominant_ground));
+        dict.set("biome_id", s.primary_biome.id_str());
+        dict.set("biome_name_cn", s.primary_biome.name_cn());
+        dict.set("biome_code", i32::from(s.primary_biome.code()));
+        dict.set("secondary_biome_id", s.secondary_biome.id_str());
+        dict.set("secondary_weight", s.secondary_weight);
+        dict.set("continentalness", s.channels.continentalness as f32);
+        dict.set("erosion", s.channels.erosion as f32);
+        dict.set("peaks_and_valleys", s.channels.peaks_and_valleys as f32);
+        dict.set("temperature", s.channels.temperature as f32);
+        dict.set("humidity", s.channels.humidity as f32);
+        dict.set("temperature_c", s.temperature_c);
+        dict
+    }
+
+    // -------------------------------------------------------------------------
+    // Stepped 3D Micro-Voxel Chunk Mesher (with 3D Overhangs & LOD Skirts)
+    // -------------------------------------------------------------------------
+
+    /// Backwards-compatible stepped micro-voxel 3D chunk mesher.
     #[func]
     pub fn build_stepped_chunk_mesh(
         &self,
@@ -280,6 +552,49 @@ impl SeedWorldGenNode {
         origin_x: f32,
         origin_z: f32,
         seed: i64,
+    ) -> VarDictionary {
+        let empty_u8 = PackedByteArray::new();
+        let empty_f32 = PackedFloat32Array::new();
+        self.build_stepped_chunk_mesh_v2(
+            padded_heights,
+            padded_biomes,
+            empty_u8,
+            empty_f32.clone(),
+            empty_f32.clone(),
+            empty_f32.clone(),
+            empty_f32.clone(),
+            empty_f32,
+            cells,
+            cell_size_m,
+            origin_x,
+            origin_z,
+            seed,
+            1.25,
+        )
+    }
+
+    /// Upgraded stepped 3D chunk mesher featuring smooth 8-biome vertex color blending,
+    /// `terrain_blend` ashlar/cobble/quay capital apron feathering, true 3D stratified cliff
+    /// overhangs (cantilevered caprock lip + shadowed underside soffit + recessed strata face),
+    /// and watertight perimeter LOD transition skirts.
+    #[allow(clippy::too_many_arguments)]
+    #[func]
+    pub fn build_stepped_chunk_mesh_v2(
+        &self,
+        padded_heights: PackedFloat32Array,
+        padded_biomes: PackedByteArray,
+        padded_secondary_biomes: PackedByteArray,
+        padded_biome_blends: PackedFloat32Array,
+        padded_urban_weights: PackedFloat32Array,
+        padded_road_weights: PackedFloat32Array,
+        padded_quay_weights: PackedFloat32Array,
+        padded_erosion: PackedFloat32Array,
+        cells: i32,
+        cell_size_m: f32,
+        origin_x: f32,
+        origin_z: f32,
+        seed: i64,
+        skirt_drop_m: f32,
     ) -> VarDictionary {
         let mut dict = VarDictionary::new();
         let safe_cells = cells.clamp(1, 128) as usize;
@@ -294,10 +609,27 @@ impl SeedWorldGenNode {
             return dict;
         }
 
+        let sec_slice = padded_secondary_biomes.as_slice();
+        let blend_slice = padded_biome_blends.as_slice();
+        let urban_slice = padded_urban_weights.as_slice();
+        let road_slice = padded_road_weights.as_slice();
+        let quay_slice = padded_quay_weights.as_slice();
+        let eros_slice = padded_erosion.as_slice();
+        let has_sec = sec_slice.len() == expected_len && blend_slice.len() == expected_len;
+        let has_urban = urban_slice.len() == expected_len;
+        let has_road = road_slice.len() == expected_len;
+        let has_quay = quay_slice.len() == expected_len;
+        let has_eros = eros_slice.len() == expected_len;
+
         let cs = if cell_size_m.is_finite() && cell_size_m > 0.05 {
             cell_size_m
         } else {
             2.0
+        };
+        let safe_skirt = if skirt_drop_m.is_finite() && skirt_drop_m > 0.0 {
+            skirt_drop_m.min(8.0)
+        } else {
+            0.0
         };
         let u_seed = seed as u64;
         let s_lo = (u_seed & 0xFFFF_FFFF) as u32;
@@ -312,20 +644,38 @@ impl SeedWorldGenNode {
 
         let mut min_y = f32::INFINITY;
         let mut max_y = f32::NEG_INFINITY;
+        let mut overhang_count: i32 = 0;
 
         for lz in 0..safe_cells {
             let pz = lz + 1;
             let z0 = (lz as f32) * cs;
             let z1 = z0 + cs;
+            let wz_mid = f64::from(origin_z + z0 + cs * 0.5);
             let wz_cell = ((origin_z + z0) / cs).floor() as i32;
 
             for lx in 0..safe_cells {
                 let px = lx + 1;
                 let idx = pz * stride + px;
                 let y_top = h_slice[idx];
-                let biome = b_slice[idx];
+                let biome = MultiBiomeId::from_code(b_slice[idx]);
+                let sec_biome = if has_sec {
+                    MultiBiomeId::from_code(sec_slice[idx])
+                } else {
+                    biome
+                };
+                let sec_w = if has_sec {
+                    blend_slice[idx].clamp(0.0, 0.5)
+                } else {
+                    0.0
+                };
+                let urban_w = if has_urban { urban_slice[idx].clamp(0.0, 1.0) } else { 0.0 };
+                let road_w = if has_road { road_slice[idx].clamp(0.0, 1.0) } else { 0.0 };
+                let quay_w = if has_quay { quay_slice[idx].clamp(0.0, 1.0) } else { 0.0 };
+                let erosion = if has_eros { f64::from(eros_slice[idx]) } else { 0.0 };
+
                 let x0 = (lx as f32) * cs;
                 let x1 = x0 + cs;
+                let wx_mid = f64::from(origin_x + x0 + cs * 0.5);
                 let wx_cell = ((origin_x + x0) / cs).floor() as i32;
 
                 if y_top < min_y {
@@ -350,8 +700,22 @@ impl SeedWorldGenNode {
                     .max((y_top - h_e).abs())
                     .max((y_top - h_n).abs())
                     .max((y_top - h_s).abs());
-                let jitter = hash_2d(s_lo, s_hi, wx_cell, wz_cell, 71) as f32;
-                let top_base = sample_top_color(biome, y_top, max_step, jitter);
+                let jitter = hash_2d_u32(s_lo, s_hi, wx_cell, wz_cell, 71) as f32;
+
+                let base_a = sample_top_color(biome, y_top, max_step, jitter);
+                let blended_biome_col = if sec_w > 0.02 && sec_biome != biome {
+                    let base_b = sample_top_color(sec_biome, y_top, max_step, jitter);
+                    lerp_color(base_a, base_b, sec_w)
+                } else {
+                    base_a
+                };
+                let top_base = apply_urban_surface_tint(
+                    blended_biome_col,
+                    urban_w,
+                    road_w,
+                    quay_w,
+                    jitter,
+                );
 
                 let ao0 = corner_ao(y_top, h_w, h_n, h_nw);
                 let ao1 = corner_ao(y_top, h_e, h_n, h_ne);
@@ -380,10 +744,36 @@ impl SeedWorldGenNode {
                 );
                 push_collider_quad(&mut collider_faces, v0, v1, v2, v3);
 
-                // Emit stratified vertical risers only where this column rises above its neighbor
+                // Visual-only perimeter skirt extension seals 1.0m <-> 2.0m <-> 4.0m LOD borders
+                let west_border = lx == 0;
+                let east_border = lx + 1 == safe_cells;
+                let north_border = lz == 0;
+                let south_border = lz + 1 == safe_cells;
+
+                let h_w_vis = if west_border && safe_skirt > 0.0 {
+                    h_w.min(y_top - safe_skirt)
+                } else {
+                    h_w
+                };
+                let h_e_vis = if east_border && safe_skirt > 0.0 {
+                    h_e.min(y_top - safe_skirt)
+                } else {
+                    h_e
+                };
+                let h_n_vis = if north_border && safe_skirt > 0.0 {
+                    h_n.min(y_top - safe_skirt)
+                } else {
+                    h_n
+                };
+                let h_s_vis = if south_border && safe_skirt > 0.0 {
+                    h_s.min(y_top - safe_skirt)
+                } else {
+                    h_s
+                };
+
                 // -X (West)
-                if y_top > h_w + 0.04 {
-                    emit_stratified_riser(
+                if y_top > h_w_vis + 0.03 {
+                    let oh = emit_stratified_riser_v2(
                         &mut positions,
                         &mut normals,
                         &mut colors,
@@ -392,19 +782,28 @@ impl SeedWorldGenNode {
                         Vector3::new(x0, 0.0, z0),
                         Vector3::new(x0, 0.0, z1),
                         y_top,
+                        h_w_vis,
                         h_w,
                         Vector3::new(-1.0, 0.0, 0.0),
                         biome,
                         top_base,
+                        urban_w,
                         jitter,
+                        u_seed,
+                        wx_mid,
+                        wz_mid,
+                        erosion,
+                        cs,
+                        !west_border,
                     );
-                    if h_w < min_y {
-                        min_y = h_w;
+                    overhang_count += oh;
+                    if h_w_vis < min_y {
+                        min_y = h_w_vis;
                     }
                 }
                 // +X (East)
-                if y_top > h_e + 0.04 {
-                    emit_stratified_riser(
+                if y_top > h_e_vis + 0.03 {
+                    let oh = emit_stratified_riser_v2(
                         &mut positions,
                         &mut normals,
                         &mut colors,
@@ -413,19 +812,28 @@ impl SeedWorldGenNode {
                         Vector3::new(x1, 0.0, z1),
                         Vector3::new(x1, 0.0, z0),
                         y_top,
+                        h_e_vis,
                         h_e,
                         Vector3::new(1.0, 0.0, 0.0),
                         biome,
                         top_base,
+                        urban_w,
                         jitter,
+                        u_seed,
+                        wx_mid,
+                        wz_mid,
+                        erosion,
+                        cs,
+                        !east_border,
                     );
-                    if h_e < min_y {
-                        min_y = h_e;
+                    overhang_count += oh;
+                    if h_e_vis < min_y {
+                        min_y = h_e_vis;
                     }
                 }
                 // -Z (North)
-                if y_top > h_n + 0.04 {
-                    emit_stratified_riser(
+                if y_top > h_n_vis + 0.03 {
+                    let oh = emit_stratified_riser_v2(
                         &mut positions,
                         &mut normals,
                         &mut colors,
@@ -434,19 +842,28 @@ impl SeedWorldGenNode {
                         Vector3::new(x1, 0.0, z0),
                         Vector3::new(x0, 0.0, z0),
                         y_top,
+                        h_n_vis,
                         h_n,
                         Vector3::new(0.0, 0.0, -1.0),
                         biome,
                         top_base,
+                        urban_w,
                         jitter,
+                        u_seed,
+                        wx_mid,
+                        wz_mid,
+                        erosion,
+                        cs,
+                        !north_border,
                     );
-                    if h_n < min_y {
-                        min_y = h_n;
+                    overhang_count += oh;
+                    if h_n_vis < min_y {
+                        min_y = h_n_vis;
                     }
                 }
                 // +Z (South)
-                if y_top > h_s + 0.04 {
-                    emit_stratified_riser(
+                if y_top > h_s_vis + 0.03 {
+                    let oh = emit_stratified_riser_v2(
                         &mut positions,
                         &mut normals,
                         &mut colors,
@@ -455,14 +872,23 @@ impl SeedWorldGenNode {
                         Vector3::new(x0, 0.0, z1),
                         Vector3::new(x1, 0.0, z1),
                         y_top,
+                        h_s_vis,
                         h_s,
                         Vector3::new(0.0, 0.0, 1.0),
                         biome,
                         top_base,
+                        urban_w,
                         jitter,
+                        u_seed,
+                        wx_mid,
+                        wz_mid,
+                        erosion,
+                        cs,
+                        !south_border,
                     );
-                    if h_s < min_y {
-                        min_y = h_s;
+                    overhang_count += oh;
+                    if h_s_vis < min_y {
+                        min_y = h_s_vis;
                     }
                 }
             }
@@ -484,225 +910,496 @@ impl SeedWorldGenNode {
         dict.set("max_y", if max_y.is_finite() { max_y } else { 0.0_f32 });
         dict.set("vertex_count", vertex_count);
         dict.set("triangle_count", triangle_count);
+        dict.set("overhang_count", overhang_count);
+        dict
+    }
+
+    // -------------------------------------------------------------------------
+    // WP-V02-A 4-Ring Continuous Far Horizon Mesh Builder (Rings 1..3 -> 4500m)
+    // -------------------------------------------------------------------------
+
+    /// Build one annular distance-LOD horizon terrain ring + continuous bay/sea horizon water
+    /// sheet sampled from the EXACT same unified Rust multi-noise + capital grading heightfield.
+    ///
+    /// - Ring 1 (`256..640m`, `step_m = 4.0`)
+    /// - Ring 2 (`640..1600m`, `step_m = 16.0`)
+    /// - Ring 3 (`1600..4500m`, `step_m = 48.0`)
+    ///
+    /// Includes inner/outer downward vertical stitch skirts so adjacent rings connect with
+    /// zero void gaps, and zero physics colliders (strictly visual horizon).
+    #[allow(clippy::too_many_arguments)]
+    #[func]
+    pub fn build_horizon_ring_mesh(
+        &self,
+        seed: i64,
+        anchor_x: f32,
+        anchor_z: f32,
+        inner_radius_m: f32,
+        outer_radius_m: f32,
+        step_m: f32,
+        ring_index: i32,
+        inner_overlap_m: f32,
+    ) -> VarDictionary {
+        let mut dict = VarDictionary::new();
+        let step = f64::from(if step_m.is_finite() && step_m >= 1.0 {
+            step_m
+        } else {
+            16.0
+        });
+        let outer_r = f64::from(outer_radius_m.max(step_m * 4.0));
+        let inner_r = f64::from(inner_radius_m.max(0.0)).min(outer_r - step * 2.0);
+        let overlap = f64::from(inner_overlap_m.max(0.0)).min(inner_r * 0.5);
+        let hole_r = (inner_r - overlap).max(0.0);
+
+        let half_n = ((outer_r / step).ceil() as i32).clamp(4, 240);
+        let grid_w = (half_n * 2 + 1) as usize;
+        let total_pts = grid_w * grid_w;
+        let u_seed = seed as u64;
+        let s_lo = (u_seed & 0xFFFF_FFFF) as u32;
+        let s_hi = ((u_seed >> 32) & 0xFFFF_FFFF) as u32;
+
+        // Snap anchor to integer multiple of step so world-space samples stay rock-steady
+        let ax = (f64::from(anchor_x) / step).round() * step;
+        let az = (f64::from(anchor_z) / step).round() * step;
+
+        let hole_cells = if hole_r > 0.0 {
+            ((hole_r / step).floor() as i32).max(0)
+        } else {
+            -1
+        };
+
+        // Determine which grid cells are active (outside inner cutout square, with 1-ring halo for normals)
+        let mut heights = vec![0.0_f32; total_pts];
+        let mut biomes = vec![0_u8; total_pts];
+        let mut sec_biomes = vec![0_u8; total_pts];
+        let mut sec_weights = vec![0.0_f32; total_pts];
+        let mut urban_w_arr = vec![0.0_f32; total_pts];
+        let mut road_w_arr = vec![0.0_f32; total_pts];
+        let mut quay_w_arr = vec![0.0_f32; total_pts];
+        let mut sampled = vec![false; total_pts];
+
+        let mut min_y = f32::INFINITY;
+        let mut max_y = f32::NEG_INFINITY;
+
+        for gz in 0..grid_w {
+            let iz = gz as i32 - half_n;
+            let local_z = (iz as f64) * step;
+            let wz = az + local_z;
+            let abs_iz = iz.abs();
+
+            for gx in 0..grid_w {
+                let ix = gx as i32 - half_n;
+                let abs_ix = ix.abs();
+                // Skip strictly interior cutout points (leave 2-cell border for normals & skirts)
+                if hole_cells >= 3 && abs_ix < hole_cells - 2 && abs_iz < hole_cells - 2 {
+                    continue;
+                }
+                let local_x = (ix as f64) * step;
+                let wx = ax + local_x;
+                let idx = gz * grid_w + gx;
+
+                let s = evaluate_multi_noise_terrain(u_seed, wx, wz);
+                let g = self
+                    .grading
+                    .grade_point(wx, wz, f64::from(s.height_m), 0.12, step * 0.5);
+                let mut h = g.height_m;
+
+                // Subtle tuck inside the overlap band so Ring k slides cleanly beneath Ring k-1
+                let cheb_d = local_x.abs().max(local_z.abs());
+                if overlap > 0.5 && cheb_d < inner_r {
+                    let t = ((cheb_d - hole_r) / overlap).clamp(0.0, 1.0);
+                    let tuck = (1.0 - t) * (0.35 + f64::from(ring_index.max(1) - 1) * 0.25);
+                    h -= tuck as f32;
+                }
+
+                heights[idx] = h;
+                biomes[idx] = s.primary_biome.code();
+                sec_biomes[idx] = s.secondary_biome.code();
+                sec_weights[idx] = s.secondary_weight;
+                urban_w_arr[idx] = g.terrace_blend;
+                road_w_arr[idx] = g.road_blend;
+                quay_w_arr[idx] = g.quay_blend;
+                sampled[idx] = true;
+
+                if h < min_y {
+                    min_y = h;
+                }
+                if h > max_y {
+                    max_y = h;
+                }
+            }
+        }
+
+        // Build compact vertex map for sampled points that belong to emitted quads
+        let mut vert_remap = vec![-1_i32; total_pts];
+        let mut positions: Vec<Vector3> = Vec::with_capacity(total_pts / 2);
+        let mut normals: Vec<Vector3> = Vec::with_capacity(total_pts / 2);
+        let mut colors: Vec<Color> = Vec::with_capacity(total_pts / 2);
+        let mut indices: Vec<i32> = Vec::with_capacity(total_pts * 3);
+
+        // Separate ocean/bay continuous horizon water surface mesh (y = -0.06m)
+        let mut water_remap = vec![-1_i32; total_pts];
+        let mut water_positions: Vec<Vector3> = Vec::with_capacity(total_pts / 4);
+        let mut water_normals: Vec<Vector3> = Vec::with_capacity(total_pts / 4);
+        let mut water_colors: Vec<Color> = Vec::with_capacity(total_pts / 4);
+        let mut water_indices: Vec<i32> = Vec::with_capacity(total_pts);
+
+        let horizon_haze_col = Color::from_rgba(0.68, 0.77, 0.87, 1.0);
+
+        let ensure_terrain_vert = |gx: usize,
+                                   gz: usize,
+                                   vert_remap: &mut [i32],
+                                   positions: &mut Vec<Vector3>,
+                                   normals: &mut Vec<Vector3>,
+                                   colors: &mut Vec<Color>|
+         -> i32 {
+            let idx = gz * grid_w + gx;
+            if vert_remap[idx] >= 0 {
+                return vert_remap[idx];
+            }
+            let ix = gx as i32 - half_n;
+            let iz = gz as i32 - half_n;
+            let lx = (ix as f64) * step;
+            let lz = (iz as f64) * step;
+            let y = heights[idx];
+
+            let h_l = if gx > 0 && sampled[idx - 1] {
+                heights[idx - 1]
+            } else {
+                y
+            };
+            let h_r = if gx + 1 < grid_w && sampled[idx + 1] {
+                heights[idx + 1]
+            } else {
+                y
+            };
+            let h_u = if gz > 0 && sampled[idx - grid_w] {
+                heights[idx - grid_w]
+            } else {
+                y
+            };
+            let h_d = if gz + 1 < grid_w && sampled[idx + grid_w] {
+                heights[idx + grid_w]
+            } else {
+                y
+            };
+
+            let dx_slope = (h_r - h_l) / (2.0 * step as f32);
+            let dz_slope = (h_d - h_u) / (2.0 * step as f32);
+            let n = Vector3::new(-dx_slope, 1.0, -dz_slope).normalized();
+            let max_step = (y - h_l)
+                .abs()
+                .max((y - h_r).abs())
+                .max((y - h_u).abs())
+                .max((y - h_d).abs())
+                / (step as f32 * 0.5).max(1.0);
+
+            let jitter = hash_2d_u32(
+                s_lo,
+                s_hi,
+                ((ax + lx) / step).round() as i32,
+                ((az + lz) / step).round() as i32,
+                71,
+            ) as f32;
+            let b_pri = MultiBiomeId::from_code(biomes[idx]);
+            let b_sec = MultiBiomeId::from_code(sec_biomes[idx]);
+            let sw = sec_weights[idx];
+            let mut col = sample_top_color(b_pri, y, max_step * 2.2, jitter);
+            if sw > 0.02 && b_sec != b_pri {
+                let col_b = sample_top_color(b_sec, y, max_step * 2.2, jitter);
+                col = lerp_color(col, col_b, sw);
+            }
+            col = apply_urban_surface_tint(
+                col,
+                urban_w_arr[idx],
+                road_w_arr[idx],
+                quay_w_arr[idx],
+                jitter,
+            );
+
+            // Subtle rock exposure on steep horizon mountain flanks
+            let slope_mag = (dx_slope * dx_slope + dz_slope * dz_slope).sqrt();
+            if slope_mag > 0.45 && y < 165.0 && y > 3.0 {
+                let rock_col = sample_rock_strata_color(b_pri, y, jitter);
+                let rock_t = ((slope_mag - 0.45) / 0.55).clamp(0.0, 0.85);
+                col = lerp_color(col, rock_col, rock_t);
+            }
+
+            // Gentle aerial perspective atmospheric blend at far distances (1000m..4500m)
+            let dist_m = (lx * lx + lz * lz).sqrt() as f32;
+            if dist_m > 950.0 {
+                let haze_t = ((dist_m - 950.0) / 3800.0).clamp(0.0, 1.0);
+                let haze_smooth = haze_t * haze_t * (3.0 - 2.0 * haze_t) * 0.52;
+                col = lerp_color(col, horizon_haze_col, haze_smooth);
+            }
+
+            let vid = positions.len() as i32;
+            positions.push(Vector3::new(lx as f32, y, lz as f32));
+            normals.push(n);
+            colors.push(col);
+            vert_remap[idx] = vid;
+            vid
+        };
+
+        let ensure_water_vert = |gx: usize,
+                                 gz: usize,
+                                 water_remap: &mut [i32],
+                                 water_positions: &mut Vec<Vector3>,
+                                 water_normals: &mut Vec<Vector3>,
+                                 water_colors: &mut Vec<Color>|
+         -> i32 {
+            let idx = gz * grid_w + gx;
+            if water_remap[idx] >= 0 {
+                return water_remap[idx];
+            }
+            let ix = gx as i32 - half_n;
+            let iz = gz as i32 - half_n;
+            let lx = (ix as f64) * step;
+            let lz = (iz as f64) * step;
+            let depth = (-heights[idx]).clamp(0.0, 24.0);
+            let depth_t = (depth / 18.0).clamp(0.0, 1.0);
+            let shallow = Color::from_rgba(0.14, 0.44, 0.54, 1.0);
+            let deep = Color::from_rgba(0.07, 0.22, 0.36, 1.0);
+            let mut wcol = lerp_color(shallow, deep, depth_t);
+            let dist_m = (lx * lx + lz * lz).sqrt() as f32;
+            if dist_m > 900.0 {
+                let haze_t = ((dist_m - 900.0) / 3600.0).clamp(0.0, 1.0);
+                wcol = lerp_color(wcol, Color::from_rgba(0.56, 0.69, 0.81, 1.0), haze_t * 0.58);
+            }
+
+            let vid = water_positions.len() as i32;
+            water_positions.push(Vector3::new(lx as f32, -0.06, lz as f32));
+            water_normals.push(Vector3::UP);
+            water_colors.push(wcol);
+            water_remap[idx] = vid;
+            vid
+        };
+
+        let quad_w = grid_w - 1;
+        let mut active_quads = vec![false; quad_w * quad_w];
+
+        for qz in 0..quad_w {
+            let cz_m = ((qz as i32 - half_n) as f64 + 0.5) * step;
+            for qx in 0..quad_w {
+                let cx_m = ((qx as i32 - half_n) as f64 + 0.5) * step;
+                let cheb = cx_m.abs().max(cz_m.abs());
+                if hole_r > 0.0 && cheb < hole_r {
+                    continue;
+                }
+                let i00 = qz * grid_w + qx;
+                let i10 = i00 + 1;
+                let i01 = i00 + grid_w;
+                let i11 = i01 + 1;
+                if !sampled[i00] || !sampled[i10] || !sampled[i01] || !sampled[i11] {
+                    continue;
+                }
+
+                active_quads[qz * quad_w + qx] = true;
+
+                let v00 = ensure_terrain_vert(qx, qz, &mut vert_remap, &mut positions, &mut normals, &mut colors);
+                let v10 = ensure_terrain_vert(qx + 1, qz, &mut vert_remap, &mut positions, &mut normals, &mut colors);
+                let v11 = ensure_terrain_vert(qx + 1, qz + 1, &mut vert_remap, &mut positions, &mut normals, &mut colors);
+                let v01 = ensure_terrain_vert(qx, qz + 1, &mut vert_remap, &mut positions, &mut normals, &mut colors);
+
+                // Consistent CCW winding facing +Y
+                indices.push(v00);
+                indices.push(v10);
+                indices.push(v11);
+                indices.push(v00);
+                indices.push(v11);
+                indices.push(v01);
+
+                // Emit continuous bay/sea horizon water sheet wherever seabed/coast dips below sea level
+                let min_qh = heights[i00]
+                    .min(heights[i10])
+                    .min(heights[i01])
+                    .min(heights[i11]);
+                if min_qh < 1.2 {
+                    let w00 = ensure_water_vert(qx, qz, &mut water_remap, &mut water_positions, &mut water_normals, &mut water_colors);
+                    let w10 = ensure_water_vert(qx + 1, qz, &mut water_remap, &mut water_positions, &mut water_normals, &mut water_colors);
+                    let w11 = ensure_water_vert(qx + 1, qz + 1, &mut water_remap, &mut water_positions, &mut water_normals, &mut water_colors);
+                    let w01 = ensure_water_vert(qx, qz + 1, &mut water_remap, &mut water_positions, &mut water_normals, &mut water_colors);
+                    water_indices.push(w00);
+                    water_indices.push(w10);
+                    water_indices.push(w11);
+                    water_indices.push(w00);
+                    water_indices.push(w11);
+                    water_indices.push(w01);
+                }
+            }
+        }
+
+        // Emit downward stitch skirts along every exposed inner hole edge & outer rim edge
+        let skirt_drop = match ring_index {
+            1 => 18.0_f32,
+            2 => 36.0_f32,
+            _ => 72.0_f32,
+        };
+        let push_skirt_edge = |va_idx: i32,
+                               vb_idx: i32,
+                               n_dir: Vector3,
+                               positions: &mut Vec<Vector3>,
+                               normals: &mut Vec<Vector3>,
+                               colors: &mut Vec<Color>,
+                               indices: &mut Vec<i32>| {
+            if va_idx < 0 || vb_idx < 0 {
+                return;
+            }
+            let pa = positions[va_idx as usize];
+            let pb = positions[vb_idx as usize];
+            let ca = scale_color(colors[va_idx as usize], 0.86);
+            let cb = scale_color(colors[vb_idx as usize], 0.86);
+            let ca_bot = scale_color(ca, 0.78);
+            let cb_bot = scale_color(cb, 0.78);
+            push_quad_vc(
+                positions,
+                normals,
+                colors,
+                indices,
+                pa,
+                pb,
+                Vector3::new(pb.x, pb.y - skirt_drop, pb.z),
+                Vector3::new(pa.x, pa.y - skirt_drop, pa.z),
+                n_dir,
+                ca,
+                cb,
+                cb_bot,
+                ca_bot,
+            );
+        };
+
+        for qz in 0..quad_w {
+            for qx in 0..quad_w {
+                if !active_quads[qz * quad_w + qx] {
+                    continue;
+                }
+                let v00 = vert_remap[qz * grid_w + qx];
+                let v10 = vert_remap[qz * grid_w + qx + 1];
+                let v01 = vert_remap[(qz + 1) * grid_w + qx];
+                let v11 = vert_remap[(qz + 1) * grid_w + qx + 1];
+
+                // North edge (-Z)
+                if qz == 0 || !active_quads[(qz - 1) * quad_w + qx] {
+                    push_skirt_edge(v10, v00, Vector3::new(0.0, 0.0, -1.0), &mut positions, &mut normals, &mut colors, &mut indices);
+                }
+                // South edge (+Z)
+                if qz + 1 == quad_w || !active_quads[(qz + 1) * quad_w + qx] {
+                    push_skirt_edge(v01, v11, Vector3::new(0.0, 0.0, 1.0), &mut positions, &mut normals, &mut colors, &mut indices);
+                }
+                // West edge (-X)
+                if qx == 0 || !active_quads[qz * quad_w + (qx - 1)] {
+                    push_skirt_edge(v00, v01, Vector3::new(-1.0, 0.0, 0.0), &mut positions, &mut normals, &mut colors, &mut indices);
+                }
+                // East edge (+X)
+                if qx + 1 == quad_w || !active_quads[qz * quad_w + (qx + 1)] {
+                    push_skirt_edge(v11, v10, Vector3::new(1.0, 0.0, 0.0), &mut positions, &mut normals, &mut colors, &mut indices);
+                }
+            }
+        }
+
+        let vertex_count = positions.len() as i32;
+        let triangle_count = (indices.len() / 3) as i32;
+        let water_triangle_count = (water_indices.len() / 3) as i32;
+
+        dict.set("ok", true);
+        dict.set("ring_index", ring_index);
+        dict.set("snapped_anchor_x", ax as f32);
+        dict.set("snapped_anchor_z", az as f32);
+        dict.set("inner_radius_m", inner_r as f32);
+        dict.set("outer_radius_m", (f64::from(half_n) * step) as f32);
+        dict.set("step_m", step as f32);
+        dict.set("positions", &PackedVector3Array::from(positions.as_slice()));
+        dict.set("normals", &PackedVector3Array::from(normals.as_slice()));
+        dict.set("colors", &PackedColorArray::from(colors.as_slice()));
+        dict.set("indices", &PackedInt32Array::from(indices.as_slice()));
+        dict.set(
+            "water_positions",
+            &PackedVector3Array::from(water_positions.as_slice()),
+        );
+        dict.set(
+            "water_normals",
+            &PackedVector3Array::from(water_normals.as_slice()),
+        );
+        dict.set(
+            "water_colors",
+            &PackedColorArray::from(water_colors.as_slice()),
+        );
+        dict.set(
+            "water_indices",
+            &PackedInt32Array::from(water_indices.as_slice()),
+        );
+        dict.set("min_y", if min_y.is_finite() { min_y } else { 0.0_f32 });
+        dict.set("max_y", if max_y.is_finite() { max_y } else { 0.0_f32 });
+        dict.set("vertex_count", vertex_count);
+        dict.set("triangle_count", triangle_count);
+        dict.set("water_triangle_count", water_triangle_count);
         dict
     }
 }
 
-const BIOME_EMERALD_MEADOW: u8 = 0;
-const BIOME_PINE_HIGHLAND: u8 = 1;
-const BIOME_REDSAND_RIDGE: u8 = 2;
-const BIOME_RIVER_GORGE: u8 = 3;
-const BIOME_COASTAL_CLIFFS: u8 = 4;
-
-fn terrain_biome_id(code: u8) -> &'static str {
-    match code {
-        BIOME_PINE_HIGHLAND => "pine_highland",
-        BIOME_REDSAND_RIDGE => "redsand_ridge",
-        BIOME_RIVER_GORGE => "river_gorge",
-        BIOME_COASTAL_CLIFFS => "coastal_cliffs",
-        _ => "emerald_meadow",
-    }
-}
+// =============================================================================
+// 8-Biome Palette, Urban Apron Material Blending & 3D Overhang Riser Meshing
+// =============================================================================
 
 #[inline]
-fn hash_2d(s_lo: u32, s_hi: u32, gx: i32, gz: i32, salt: u32) -> f64 {
-    let mut h = (gx as u32) ^ s_lo.wrapping_add(salt);
-    h = (h ^ (h >> 16)).wrapping_mul(0x27d4_eb2d);
-    h ^= (gz as u32).wrapping_add(s_hi);
-    h = (h ^ (h >> 15)).wrapping_mul(0x1656_67b1);
-    h ^= salt.wrapping_mul(0x3261_39a5);
-    h = (h ^ (h >> 16)).wrapping_mul(0x27d4_eb2d);
-    h ^= h >> 13;
-    f64::from(h & 0x00FF_FFFF) / 16_777_216.0
+fn dict_f64(dict: &VarDictionary, key: &str) -> Option<f64> {
+    let v = dict.get(key)?;
+    if let Ok(f) = v.try_to::<f64>() {
+        return Some(f);
+    }
+    if let Ok(i) = v.try_to::<i64>() {
+        return Some(i as f64);
+    }
+    None
 }
 
-#[inline]
-fn smootherstep_f64(edge0: f64, edge1: f64, x: f64) -> f64 {
-    if (edge1 - edge0).abs() <= 1e-9 {
-        return if x >= edge1 { 1.0 } else { 0.0 };
+fn parse_dict_list(v: &Variant) -> Vec<VarDictionary> {
+    if let Ok(typed) = v.try_to::<Array<VarDictionary>>() {
+        return typed.iter_shared().collect();
     }
-    let t = ((x - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
-    t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
+    if let Ok(untyped) = v.try_to::<VarArray>() {
+        return untyped
+            .iter_shared()
+            .filter_map(|e| e.try_to::<VarDictionary>().ok())
+            .collect();
+    }
+    Vec::new()
 }
 
-#[inline]
-fn vnoise_2d(s_lo: u32, s_hi: u32, wx: f64, wz: f64, scale: f64, salt: u32) -> f64 {
-    let sx = wx / scale;
-    let sz = wz / scale;
-    let fx = sx.floor();
-    let fz = sz.floor();
-    let gx0 = fx as i32;
-    let gz0 = fz as i32;
-    let gx1 = gx0.wrapping_add(1);
-    let gz1 = gz0.wrapping_add(1);
-
-    let tx = sx - fx;
-    let tz = sz - fz;
-    let ux = tx * tx * tx * (tx * (tx * 6.0 - 15.0) + 10.0);
-    let uz = tz * tz * tz * (tz * (tz * 6.0 - 15.0) + 10.0);
-
-    let v00 = hash_2d(s_lo, s_hi, gx0, gz0, salt);
-    let v10 = hash_2d(s_lo, s_hi, gx1, gz0, salt);
-    let v01 = hash_2d(s_lo, s_hi, gx0, gz1, salt);
-    let v11 = hash_2d(s_lo, s_hi, gx1, gz1, salt);
-
-    let nx0 = v00 + (v10 - v00) * ux;
-    let nx1 = v01 + (v11 - v01) * ux;
-    nx0 + (nx1 - nx0) * uz
-}
-
-#[inline]
-fn fbm_2d(s_lo: u32, s_hi: u32, wx: f64, wz: f64, base_scale: f64, octaves: u32, salt: u32) -> f64 {
-    let mut sum = 0.0_f64;
-    let mut amp = 1.0_f64;
-    let mut norm = 0.0_f64;
-    let mut scale = base_scale;
-    for oct in 0..octaves {
-        sum += vnoise_2d(s_lo, s_hi, wx, wz, scale, salt + oct * 13) * amp;
-        norm += amp;
-        amp *= 0.5;
-        scale *= 0.5;
-    }
-    if norm > 0.0 {
-        sum / norm
-    } else {
-        0.5
-    }
-}
-
-/// Deterministic world height (meters) & 5-biome classifier matching the GDScript fallback identically.
-fn evaluate_procedural_terrain(seed: u64, wx: f64, wz: f64) -> (f32, u8) {
-    let s_lo = (seed & 0xFFFF_FFFF) as u32;
-    let s_hi = ((seed >> 32) & 0xFFFF_FFFF) as u32;
-
-    let continent = fbm_2d(s_lo, s_hi, wx, wz, 420.0, 2, 11);
-    let hills = fbm_2d(s_lo, s_hi, wx, wz, 130.0, 3, 23);
-    let ridge_raw = vnoise_2d(s_lo, s_hi, wx, wz, 190.0, 37);
-    let ridge = 1.0 - (ridge_raw * 2.0 - 1.0).abs();
-    let detail = vnoise_2d(s_lo, s_hi, wx, wz, 30.0, 53);
-    let moisture = fbm_2d(s_lo, s_hi, wx, wz, 340.0, 2, 67);
-    let heat = fbm_2d(s_lo, s_hi, wx, wz, 380.0, 2, 83);
-    let river_warp = (vnoise_2d(s_lo, s_hi, wx, wz, 260.0, 97) - 0.5) * 180.0;
-
-    // 1. Base infinite seed-driven wilderness height (meters)
-    let mut h = 14.0 + continent * 38.0 + (hills - 0.5) * 32.0 + ridge * ridge * 28.0 + (detail - 0.5) * 5.0;
-
-    // 2. Capital Coastal Shelf & Flanking Basalt Cliffs (south side z > -420 around the harbor)
-    let coast_x_band = 1.0 - smootherstep_f64(760.0, 1280.0, wx.abs());
-    let sea_slope_w = smootherstep_f64(-240.0, 40.0, wz) * coast_x_band;
-    if sea_slope_w > 0.001 {
-        let seabed_h = -6.5 + (detail - 0.5) * 2.0;
-        h = h * (1.0 - sea_slope_w) + seabed_h * sea_slope_w;
-    }
-
-    // Flanking east/west coastal headlands & basalt sea stacks framing the harbor bay
-    let flank_west = (1.0 - smootherstep_f64(80.0, 320.0, (wx + 830.0).abs()))
-        * (1.0 - smootherstep_f64(90.0, 300.0, (wz + 190.0).abs()));
-    let flank_east = (1.0 - smootherstep_f64(80.0, 320.0, (wx - 780.0).abs()))
-        * (1.0 - smootherstep_f64(90.0, 300.0, (wz + 210.0).abs()));
-    let coastal_cliff_w = flank_west.max(flank_east);
-    if coastal_cliff_w > 0.001 {
-        let cliff_h = 18.0 + ridge * 26.0 + detail * 6.0;
-        h = h * (1.0 - coastal_cliff_w * 0.85) + cliff_h * (coastal_cliff_w * 0.85);
-    }
-
-    // 3. West-NW Capital River Gorge corridor + Infinite Meandering Rivers
-    let gorge_active_z = (1.0 - smootherstep_f64(-320.0, -180.0, wz))
-        * smootherstep_f64(-1520.0, -1240.0, wz);
-    let gorge_center_x = -327.0 + (wz + 520.0) * 0.36 + (wz * 0.0085).sin() * 44.0;
-    let dist_cap_gorge = (wx - gorge_center_x).abs();
-    let cap_gorge_channel = (1.0 - smootherstep_f64(16.0, 48.0, dist_cap_gorge)) * gorge_active_z;
-    let cap_gorge_wall = (smootherstep_f64(36.0, 72.0, dist_cap_gorge)
-        * (1.0 - smootherstep_f64(84.0, 165.0, dist_cap_gorge)))
-        * gorge_active_z;
-
-    let inf_river_wave = ((wx + river_warp) * 0.0046).sin() + ((wz - river_warp * 0.55) * 0.0034).cos() * 0.42;
-    let inf_river_dist = inf_river_wave.abs();
-    let outer_wild_w = smootherstep_f64(750.0, 1250.0, ((wx * wx) + ((wz + 640.0) * (wz + 640.0))).sqrt());
-    let inf_river_channel = (1.0 - smootherstep_f64(0.035, 0.115, inf_river_dist)) * outer_wild_w;
-
-    let river_channel_w = cap_gorge_channel.max(inf_river_channel);
-    if cap_gorge_wall > 0.001 {
-        h += cap_gorge_wall * (18.0 + ridge * 14.0);
-    }
-    if river_channel_w > 0.001 {
-        let bed_y = if cap_gorge_channel >= inf_river_channel {
-            let t_up = ((-240.0 - wz) / 1100.0).clamp(0.0, 1.0);
-            2.0 + t_up * 46.0
-        } else {
-            (h * 0.32).clamp(1.5, 22.0)
+fn parse_edits_variant(edits: &Variant) -> Vec<TerrainEditStamp> {
+    let dicts = parse_dict_list(edits);
+    let mut parsed: Vec<TerrainEditStamp> = Vec::with_capacity(dicts.len());
+    for e in dicts {
+        let (Some(x), Some(z), Some(r), Some(dy)) = (
+            dict_f64(&e, "x"),
+            dict_f64(&e, "z"),
+            dict_f64(&e, "radius_m"),
+            dict_f64(&e, "delta_y"),
+        ) else {
+            continue;
         };
-        h = h * (1.0 - river_channel_w * 0.82) + bed_y * (river_channel_w * 0.82);
+        if x.is_finite() && z.is_finite() && r.is_finite() && r > 0.0 && dy.is_finite() {
+            parsed.push(TerrainEditStamp {
+                x,
+                z,
+                radius_m: r.clamp(0.5, 96.0),
+                delta_y: dy.clamp(-64.0, 64.0),
+            });
+        }
     }
-
-    // 4. Dramatic Northern Mountain Backdrop Ridges (+190m..+260m behind Zone F Citadel!)
-    let dx_massif = (wx - 350.0) / 560.0;
-    let dz_massif = (wz + 1630.0) / 260.0;
-    let massif_r = (dx_massif * dx_massif + dz_massif * dz_massif).sqrt();
-    let massif_w = 1.0 - smootherstep_f64(0.28, 1.25, massif_r);
-    if massif_w > 0.001 {
-        let peak_target = 192.0 + ridge * 46.0 + hills * 24.0 + detail * 8.0;
-        let alpine_blend = smootherstep_f64(0.0, 0.85, massif_w);
-        h = h.max(h * (1.0 - alpine_blend) + peak_target * alpine_blend);
-    }
-
-    // Secondary eastern highland buttress framing Zone E/F cliffs
-    let dx_east_ridge = (wx - 880.0) / 290.0;
-    let dz_east_ridge = (wz + 1140.0) / 360.0;
-    let east_ridge_w = 1.0 - smootherstep_f64(0.25, 1.15, (dx_east_ridge * dx_east_ridge + dz_east_ridge * dz_east_ridge).sqrt());
-    if east_ridge_w > 0.001 {
-        let east_h = 92.0 + ridge * 68.0 + hills * 22.0;
-        h = h.max(h * (1.0 - east_ridge_w * 0.85) + east_h * (east_ridge_w * 0.85));
-    }
-
-    // 5. Gentle Zone W west-gate transition around wilds_camp (-740, -620)
-    let dw_x = (wx + 740.0) / 220.0;
-    let dw_z = (wz + 620.0) / 210.0;
-    let wilds_gate_w = 1.0 - smootherstep_f64(0.35, 1.15, (dw_x * dw_x + dw_z * dw_z).sqrt());
-    if wilds_gate_w > 0.001 {
-        let meadow_h = 30.0 + (hills - 0.5) * 16.0 + (detail - 0.5) * 4.0;
-        h = h * (1.0 - wilds_gate_w * 0.72) + meadow_h * (wilds_gate_w * 0.72);
-    }
-
-    // 6. Classify into 5 distinct seed-driven biomes
-    let is_coastal = sea_slope_w > 0.12
-        || coastal_cliff_w > 0.18
-        || (outer_wild_w > 0.35 && continent < 0.25 && h < 22.0);
-    let is_river = river_channel_w > 0.22 || cap_gorge_wall > 0.38;
-
-    let biome_id = if is_coastal {
-        BIOME_COASTAL_CLIFFS
-    } else if is_river {
-        BIOME_RIVER_GORGE
-    } else if h >= 68.0 || massif_w > 0.18 || (moisture >= 0.50 && heat < 0.56 && h >= 40.0) {
-        BIOME_PINE_HIGHLAND
-    } else if heat > 0.53 && moisture < 0.50 && wilds_gate_w < 0.35 {
-        BIOME_REDSAND_RIDGE
-    } else {
-        BIOME_EMERALD_MEADOW
-    };
-
-    // Subtle biome-specific sculpting (terraced sandstone mesas, coastal beach leveling)
-    if biome_id == BIOME_REDSAND_RIDGE {
-        h += (h * 0.34).sin() * 1.15;
-    } else if biome_id == BIOME_COASTAL_CLIFFS && h < 4.5 && h > -1.5 && coastal_cliff_w < 0.25 {
-        // Soften sandy coves near sea level
-        h = h * 0.72 + 1.2 * 0.28;
-    }
-
-    (h as f32, biome_id)
+    parsed
 }
 
 #[inline]
 fn corner_ao(y_self: f32, y_a: f32, y_b: f32, y_diag: f32) -> f32 {
     let mut occ = 0.0_f32;
-    if y_a > y_self + 0.35 {
+    if y_a > y_self + 0.30 {
         occ += 0.10;
     }
-    if y_b > y_self + 0.35 {
+    if y_b > y_self + 0.30 {
         occ += 0.10;
     }
-    if y_diag > y_self + 0.35 {
+    if y_diag > y_self + 0.30 {
         occ += 0.06;
     }
     (1.0 - occ).clamp(0.74, 1.0)
@@ -719,30 +1416,81 @@ fn scale_color(c: Color, factor: f32) -> Color {
 }
 
 #[inline]
-fn sample_top_color(biome: u8, y: f32, max_step: f32, jitter: f32) -> Color {
+fn lerp_color(a: Color, b: Color, t: f32) -> Color {
+    let k = t.clamp(0.0, 1.0);
+    Color::from_rgba(
+        a.r + (b.r - a.r) * k,
+        a.g + (b.g - a.g) * k,
+        a.b + (b.b - a.b) * k,
+        1.0,
+    )
+}
+
+#[inline]
+fn apply_urban_surface_tint(
+    base: Color,
+    urban_w: f32,
+    road_w: f32,
+    quay_w: f32,
+    jitter: f32,
+) -> Color {
+    let tj = (jitter - 0.5) * 0.05;
+    let mut col = base;
+    if urban_w > 0.03 {
+        let ashlar = Color::from_rgba(
+            (0.57 + tj).clamp(0.0, 1.0),
+            (0.54 + tj).clamp(0.0, 1.0),
+            (0.48 + tj).clamp(0.0, 1.0),
+            1.0,
+        );
+        col = lerp_color(col, ashlar, (urban_w * 0.78).clamp(0.0, 0.85));
+    }
+    if road_w > 0.03 {
+        let cobble = Color::from_rgba(
+            (0.47 + tj).clamp(0.0, 1.0),
+            (0.45 + tj).clamp(0.0, 1.0),
+            (0.42 + tj).clamp(0.0, 1.0),
+            1.0,
+        );
+        col = lerp_color(col, cobble, (road_w * 0.82).clamp(0.0, 0.88));
+    }
+    if quay_w > 0.03 {
+        let quay = Color::from_rgba(
+            (0.39 + tj).clamp(0.0, 1.0),
+            (0.42 + tj).clamp(0.0, 1.0),
+            (0.45 + tj).clamp(0.0, 1.0),
+            1.0,
+        );
+        col = lerp_color(col, quay, (quay_w * 0.80).clamp(0.0, 0.86));
+    }
+    col
+}
+
+#[inline]
+fn sample_top_color(biome: MultiBiomeId, y: f32, max_step: f32, jitter: f32) -> Color {
     let tj = (jitter - 0.5) * 0.07;
-    // Alpine snow caps above y >= 165m
-    if y >= 165.0 {
-        let snow_tint = ((y - 165.0) / 30.0).clamp(0.0, 1.0);
+    // Alpine snow caps above y >= 158m
+    if y >= 158.0 {
+        let snow_tint = ((y - 158.0) / 30.0).clamp(0.0, 1.0);
         return Color::from_rgba(
             (0.86 + snow_tint * 0.09 + tj * 0.4).clamp(0.0, 1.0),
             (0.90 + snow_tint * 0.07 + tj * 0.4).clamp(0.0, 1.0),
-            (0.94 + snow_tint * 0.05 + tj * 0.3).clamp(0.0, 1.0),
+            (0.95 + snow_tint * 0.04 + tj * 0.3).clamp(0.0, 1.0),
             1.0,
         );
     }
-    // Submerged seabed / wet pebbles
-    if y <= 0.25 {
+    // Submerged seabed / wet silt
+    if y <= 0.2 {
         return Color::from_rgba(
-            (0.24 + tj * 0.5).clamp(0.0, 1.0),
-            (0.28 + tj * 0.5).clamp(0.0, 1.0),
+            (0.22 + tj * 0.5).clamp(0.0, 1.0),
+            (0.27 + tj * 0.5).clamp(0.0, 1.0),
             (0.31 + tj * 0.5).clamp(0.0, 1.0),
             1.0,
         );
     }
-    // Sand / pebble beaches near y <= 3.0m
-    if y <= 3.0 {
-        let pebble = if jitter > 0.72 { -0.09 } else { 0.0 };
+    // Sandy beaches & coastal coves near sea level
+    if y <= 2.8 && biome != MultiBiomeId::BasaltGorge && biome != MultiBiomeId::MarshFen {
+        let pebble = if jitter > 0.72 { -0.08 } else { 0.0 };
         return Color::from_rgba(
             (0.76 + tj + pebble).clamp(0.0, 1.0),
             (0.69 + tj + pebble).clamp(0.0, 1.0),
@@ -752,154 +1500,176 @@ fn sample_top_color(biome: u8, y: f32, max_step: f32, jitter: f32) -> Color {
     }
 
     // Exposed rock cap on very steep ledges
-    if max_step >= 2.5 && biome != BIOME_REDSAND_RIDGE {
+    if max_step >= 2.2 && biome != MultiBiomeId::TerracottaCanyon {
         return sample_rock_strata_color(biome, y, jitter);
     }
 
     match biome {
-        BIOME_PINE_HIGHLAND => {
-            // Mossy highland turf transitioning to granite stone near alpine treeline
-            if y >= 132.0 {
-                return sample_rock_strata_color(biome, y, jitter);
-            }
-            Color::from_rgba(
-                (0.24 + tj).clamp(0.0, 1.0),
-                (0.41 + tj * 1.1).clamp(0.0, 1.0),
-                (0.25 + tj * 0.8).clamp(0.0, 1.0),
-                1.0,
-            )
-        }
-        BIOME_REDSAND_RIDGE => {
-            let band = (((y * 0.5).floor() as i32).rem_euclid(4)) as f32 * 0.035;
-            Color::from_rgba(
-                (0.74 - band + tj).clamp(0.0, 1.0),
-                (0.44 - band * 0.7 + tj * 0.8).clamp(0.0, 1.0),
-                (0.26 - band * 0.4 + tj * 0.6).clamp(0.0, 1.0),
-                1.0,
-            )
-        }
-        BIOME_RIVER_GORGE => {
-            if jitter > 0.68 {
+        MultiBiomeId::CoastalBay => {
+            if max_step >= 1.3 || y >= 12.0 {
                 Color::from_rgba(
-                    (0.30 + tj).clamp(0.0, 1.0),
-                    (0.36 + tj).clamp(0.0, 1.0),
-                    (0.37 + tj).clamp(0.0, 1.0),
+                    (0.28 + tj).clamp(0.0, 1.0),
+                    (0.32 + tj).clamp(0.0, 1.0),
+                    (0.35 + tj).clamp(0.0, 1.0),
                     1.0,
                 )
             } else {
                 Color::from_rgba(
-                    (0.26 + tj).clamp(0.0, 1.0),
-                    (0.40 + tj).clamp(0.0, 1.0),
-                    (0.30 + tj).clamp(0.0, 1.0),
+                    (0.45 + tj).clamp(0.0, 1.0),
+                    (0.52 + tj).clamp(0.0, 1.0),
+                    (0.35 + tj).clamp(0.0, 1.0),
                     1.0,
                 )
             }
         }
-        BIOME_COASTAL_CLIFFS => {
-            if max_step >= 1.5 || y >= 14.0 {
-                Color::from_rgba(
-                    (0.27 + tj).clamp(0.0, 1.0),
-                    (0.31 + tj).clamp(0.0, 1.0),
-                    (0.33 + tj).clamp(0.0, 1.0),
-                    1.0,
-                )
-            } else {
-                Color::from_rgba(
-                    (0.42 + tj).clamp(0.0, 1.0),
-                    (0.49 + tj).clamp(0.0, 1.0),
-                    (0.33 + tj).clamp(0.0, 1.0),
-                    1.0,
-                )
-            }
-        }
-        _ => {
-            // Emerald Meadow with crisp wildflower flecks
+        MultiBiomeId::WildflowerMeadow => {
             if jitter > 0.90 {
-                Color::from_rgba(0.84, 0.76, 0.34, 1.0)
+                Color::from_rgba(0.86, 0.77, 0.34, 1.0)
             } else if jitter < 0.06 {
-                Color::from_rgba(0.78, 0.56, 0.72, 1.0)
+                Color::from_rgba(0.79, 0.56, 0.74, 1.0)
             } else {
                 Color::from_rgba(
                     (0.31 + tj).clamp(0.0, 1.0),
-                    (0.54 + tj * 1.2).clamp(0.0, 1.0),
+                    (0.55 + tj * 1.2).clamp(0.0, 1.0),
                     (0.26 + tj * 0.7).clamp(0.0, 1.0),
                     1.0,
                 )
             }
         }
+        MultiBiomeId::WhisperingForest => Color::from_rgba(
+            (0.19 + tj * 0.8).clamp(0.0, 1.0),
+            (0.38 + tj * 1.0).clamp(0.0, 1.0),
+            (0.22 + tj * 0.7).clamp(0.0, 1.0),
+            1.0,
+        ),
+        MultiBiomeId::TerracottaCanyon => {
+            let band = (((y * 0.5).floor() as i32).rem_euclid(4)) as f32 * 0.038;
+            Color::from_rgba(
+                (0.76 - band + tj).clamp(0.0, 1.0),
+                (0.43 - band * 0.7 + tj * 0.8).clamp(0.0, 1.0),
+                (0.25 - band * 0.4 + tj * 0.6).clamp(0.0, 1.0),
+                1.0,
+            )
+        }
+        MultiBiomeId::HighlandSteppe => {
+            if y >= 134.0 {
+                return sample_rock_strata_color(biome, y, jitter);
+            }
+            Color::from_rgba(
+                (0.46 + tj).clamp(0.0, 1.0),
+                (0.50 + tj).clamp(0.0, 1.0),
+                (0.30 + tj * 0.7).clamp(0.0, 1.0),
+                1.0,
+            )
+        }
+        MultiBiomeId::BasaltGorge => {
+            if jitter > 0.65 {
+                Color::from_rgba(
+                    (0.27 + tj).clamp(0.0, 1.0),
+                    (0.31 + tj).clamp(0.0, 1.0),
+                    (0.34 + tj).clamp(0.0, 1.0),
+                    1.0,
+                )
+            } else {
+                Color::from_rgba(
+                    (0.25 + tj).clamp(0.0, 1.0),
+                    (0.39 + tj).clamp(0.0, 1.0),
+                    (0.30 + tj).clamp(0.0, 1.0),
+                    1.0,
+                )
+            }
+        }
+        MultiBiomeId::AlpineSnowpeak => {
+            if y >= 136.0 {
+                Color::from_rgba(
+                    (0.78 + tj * 0.5).clamp(0.0, 1.0),
+                    (0.83 + tj * 0.5).clamp(0.0, 1.0),
+                    (0.88 + tj * 0.4).clamp(0.0, 1.0),
+                    1.0,
+                )
+            } else {
+                sample_rock_strata_color(biome, y, jitter)
+            }
+        }
+        MultiBiomeId::MarshFen => Color::from_rgba(
+            (0.24 + tj * 0.8).clamp(0.0, 1.0),
+            (0.41 + tj * 0.9).clamp(0.0, 1.0),
+            (0.29 + tj * 0.8).clamp(0.0, 1.0),
+            1.0,
+        ),
     }
 }
 
 #[inline]
-fn sample_subsoil_color(biome: u8, jitter: f32) -> Color {
+fn sample_subsoil_color(biome: MultiBiomeId, jitter: f32) -> Color {
     let tj = (jitter - 0.5) * 0.05;
     match biome {
-        BIOME_PINE_HIGHLAND => Color::from_rgba(
-            (0.33 + tj).clamp(0.0, 1.0),
-            (0.27 + tj).clamp(0.0, 1.0),
-            (0.21 + tj).clamp(0.0, 1.0),
+        MultiBiomeId::WhisperingForest | MultiBiomeId::MarshFen => Color::from_rgba(
+            (0.29 + tj).clamp(0.0, 1.0),
+            (0.25 + tj).clamp(0.0, 1.0),
+            (0.19 + tj).clamp(0.0, 1.0),
             1.0,
         ),
-        BIOME_REDSAND_RIDGE => Color::from_rgba(
-            (0.62 + tj).clamp(0.0, 1.0),
-            (0.34 + tj).clamp(0.0, 1.0),
+        MultiBiomeId::TerracottaCanyon => Color::from_rgba(
+            (0.64 + tj).clamp(0.0, 1.0),
+            (0.35 + tj).clamp(0.0, 1.0),
             (0.20 + tj).clamp(0.0, 1.0),
             1.0,
         ),
-        BIOME_RIVER_GORGE => Color::from_rgba(
+        MultiBiomeId::BasaltGorge => Color::from_rgba(
+            (0.26 + tj).clamp(0.0, 1.0),
             (0.28 + tj).clamp(0.0, 1.0),
             (0.29 + tj).clamp(0.0, 1.0),
-            (0.27 + tj).clamp(0.0, 1.0),
             1.0,
         ),
-        BIOME_COASTAL_CLIFFS => Color::from_rgba(
+        MultiBiomeId::CoastalBay => Color::from_rgba(
             (0.45 + tj).clamp(0.0, 1.0),
             (0.41 + tj).clamp(0.0, 1.0),
             (0.34 + tj).clamp(0.0, 1.0),
             1.0,
         ),
+        MultiBiomeId::AlpineSnowpeak => Color::from_rgba(
+            (0.48 + tj).clamp(0.0, 1.0),
+            (0.50 + tj).clamp(0.0, 1.0),
+            (0.53 + tj).clamp(0.0, 1.0),
+            1.0,
+        ),
         _ => Color::from_rgba(
             (0.42 + tj).clamp(0.0, 1.0),
-            (0.31 + tj).clamp(0.0, 1.0),
-            (0.21 + tj).clamp(0.0, 1.0),
+            (0.32 + tj).clamp(0.0, 1.0),
+            (0.22 + tj).clamp(0.0, 1.0),
             1.0,
         ),
     }
 }
 
 #[inline]
-fn sample_rock_strata_color(biome: u8, y: f32, jitter: f32) -> Color {
+fn sample_rock_strata_color(biome: MultiBiomeId, y: f32, jitter: f32) -> Color {
     let tj = (jitter - 0.5) * 0.05;
-    let strata = (((y * 0.5).floor() as i32).rem_euclid(3)) as f32 * 0.045;
+    let strata = (((y * 0.5).floor() as i32).rem_euclid(4)) as f32 * 0.042;
     match biome {
-        BIOME_REDSAND_RIDGE => Color::from_rgba(
-            (0.56 - strata + tj).clamp(0.0, 1.0),
-            (0.30 - strata * 0.6 + tj).clamp(0.0, 1.0),
+        MultiBiomeId::TerracottaCanyon => Color::from_rgba(
+            (0.60 - strata + tj).clamp(0.0, 1.0),
+            (0.32 - strata * 0.6 + tj).clamp(0.0, 1.0),
             (0.19 - strata * 0.4 + tj).clamp(0.0, 1.0),
             1.0,
         ),
-        BIOME_COASTAL_CLIFFS => Color::from_rgba(
-            (0.21 + strata * 0.6 + tj).clamp(0.0, 1.0),
-            (0.23 + strata * 0.6 + tj).clamp(0.0, 1.0),
-            (0.27 + strata * 0.7 + tj).clamp(0.0, 1.0),
+        MultiBiomeId::CoastalBay | MultiBiomeId::BasaltGorge => Color::from_rgba(
+            (0.22 + strata * 0.6 + tj).clamp(0.0, 1.0),
+            (0.24 + strata * 0.6 + tj).clamp(0.0, 1.0),
+            (0.28 + strata * 0.7 + tj).clamp(0.0, 1.0),
             1.0,
         ),
-        BIOME_RIVER_GORGE => Color::from_rgba(
-            (0.27 + strata * 0.6 + tj).clamp(0.0, 1.0),
-            (0.30 + strata * 0.6 + tj).clamp(0.0, 1.0),
-            (0.33 + strata * 0.6 + tj).clamp(0.0, 1.0),
-            1.0,
-        ),
-        BIOME_PINE_HIGHLAND => Color::from_rgba(
-            (0.44 - strata * 0.7 + tj).clamp(0.0, 1.0),
-            (0.45 - strata * 0.7 + tj).clamp(0.0, 1.0),
-            (0.47 - strata * 0.6 + tj).clamp(0.0, 1.0),
+        MultiBiomeId::AlpineSnowpeak | MultiBiomeId::HighlandSteppe => Color::from_rgba(
+            (0.46 - strata * 0.65 + tj).clamp(0.0, 1.0),
+            (0.47 - strata * 0.65 + tj).clamp(0.0, 1.0),
+            (0.50 - strata * 0.55 + tj).clamp(0.0, 1.0),
             1.0,
         ),
         _ => Color::from_rgba(
-            (0.43 - strata * 0.6 + tj).clamp(0.0, 1.0),
-            (0.42 - strata * 0.6 + tj).clamp(0.0, 1.0),
-            (0.39 - strata * 0.6 + tj).clamp(0.0, 1.0),
+            (0.43 - strata * 0.55 + tj).clamp(0.0, 1.0),
+            (0.42 - strata * 0.55 + tj).clamp(0.0, 1.0),
+            (0.39 - strata * 0.55 + tj).clamp(0.0, 1.0),
             1.0,
         ),
     }
@@ -959,7 +1729,7 @@ fn push_collider_quad(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn emit_stratified_riser(
+fn emit_stratified_riser_v2(
     positions: &mut Vec<Vector3>,
     normals: &mut Vec<Vector3>,
     colors: &mut Vec<Color>,
@@ -968,25 +1738,142 @@ fn emit_stratified_riser(
     p_a: Vector3,
     p_b: Vector3,
     y_hi: f32,
-    y_lo: f32,
+    y_lo_vis: f32,
+    y_lo_phys: f32,
     normal: Vector3,
-    biome: u8,
+    biome: MultiBiomeId,
     top_col: Color,
+    urban_w: f32,
     jitter: f32,
-) {
-    // Emit one clean quad for Jolt ConcavePolygonShape3D covering the full riser height
-    push_collider_quad(
-        collider_faces,
-        Vector3::new(p_a.x, y_hi, p_a.z),
-        Vector3::new(p_b.x, y_hi, p_b.z),
-        Vector3::new(p_b.x, y_lo, p_b.z),
-        Vector3::new(p_a.x, y_lo, p_a.z),
-    );
+    seed: u64,
+    wx: f64,
+    wz: f64,
+    erosion: f64,
+    cell_size_m: f32,
+    allow_overhang: bool,
+) -> i32 {
+    // Emit clean physics collider quad only down to real neighbor height (never visual skirt!)
+    if y_hi > y_lo_phys + 0.04 {
+        push_collider_quad(
+            collider_faces,
+            Vector3::new(p_a.x, y_hi, p_a.z),
+            Vector3::new(p_b.x, y_hi, p_b.z),
+            Vector3::new(p_b.x, y_lo_phys, p_b.z),
+            Vector3::new(p_a.x, y_lo_phys, p_a.z),
+        );
+    }
 
+    let y_lo = y_lo_vis;
     let total_drop = y_hi - y_lo;
     let directional_shade = if normal.x.abs() > 0.5 { 0.90 } else { 0.96 };
 
-    // Band 1: Top turf / snow / rim lip (up to 0.5m)
+    // On steep natural cliffs (>= 2.4m drop), evaluate 3D stratified overhang carving
+    if allow_overhang && total_drop >= 2.4 && urban_w < 0.25 {
+        let spec = sample_overhang_spec(seed, wx, wz, y_hi, y_lo, erosion, biome);
+        if spec.has_overhang {
+            let recess = spec.recess_m.min(cell_size_m * 0.42);
+            let inward = Vector3::new(-normal.x * recess, 0.0, -normal.z * recess);
+            let pa_in = p_a + inward;
+            let pb_in = p_b + inward;
+
+            // 1. Projecting caprock lip (y_hi .. undercut_top_y)
+            let cap_top = scale_color(top_col, 0.90 * directional_shade);
+            let cap_bot = scale_color(sample_rock_strata_color(biome, spec.undercut_top_y, jitter), directional_shade);
+            push_quad_vc(
+                positions,
+                normals,
+                colors,
+                indices,
+                Vector3::new(p_a.x, y_hi, p_a.z),
+                Vector3::new(p_b.x, y_hi, p_b.z),
+                Vector3::new(p_b.x, spec.undercut_top_y, p_b.z),
+                Vector3::new(p_a.x, spec.undercut_top_y, p_a.z),
+                normal,
+                cap_top,
+                cap_top,
+                cap_bot,
+                cap_bot,
+            );
+
+            // 2. Shadowed overhang underside soffit (Vector3::DOWN)
+            let soffit_col = scale_color(sample_rock_strata_color(biome, spec.undercut_top_y, jitter), 0.62);
+            push_quad_vc(
+                positions,
+                normals,
+                colors,
+                indices,
+                Vector3::new(p_a.x, spec.undercut_top_y, p_a.z),
+                Vector3::new(p_b.x, spec.undercut_top_y, p_b.z),
+                Vector3::new(pb_in.x, spec.undercut_top_y, pb_in.z),
+                Vector3::new(pa_in.x, spec.undercut_top_y, pa_in.z),
+                Vector3::DOWN,
+                soffit_col,
+                soffit_col,
+                scale_color(soffit_col, 0.85),
+                scale_color(soffit_col, 0.85),
+            );
+
+            // 3. Recessed stratified cliff face (undercut_top_y .. undercut_bottom_y)
+            let rec_top = scale_color(sample_rock_strata_color(biome, spec.undercut_top_y, jitter), directional_shade * 0.74);
+            let rec_bot = scale_color(sample_rock_strata_color(biome, spec.undercut_bottom_y, jitter), directional_shade * 0.80);
+            push_quad_vc(
+                positions,
+                normals,
+                colors,
+                indices,
+                Vector3::new(pa_in.x, spec.undercut_top_y, pa_in.z),
+                Vector3::new(pb_in.x, spec.undercut_top_y, pb_in.z),
+                Vector3::new(pb_in.x, spec.undercut_bottom_y, pb_in.z),
+                Vector3::new(pa_in.x, spec.undercut_bottom_y, pa_in.z),
+                normal,
+                rec_top,
+                rec_top,
+                rec_bot,
+                rec_bot,
+            );
+
+            // 4. Lower talus ledge (Vector3::UP) + base rock apron down to y_lo
+            let ledge_col = scale_color(sample_rock_strata_color(biome, spec.undercut_bottom_y, jitter), 0.88);
+            push_quad_vc(
+                positions,
+                normals,
+                colors,
+                indices,
+                Vector3::new(pa_in.x, spec.undercut_bottom_y, pa_in.z),
+                Vector3::new(pb_in.x, spec.undercut_bottom_y, pb_in.z),
+                Vector3::new(p_b.x, spec.undercut_bottom_y, p_b.z),
+                Vector3::new(p_a.x, spec.undercut_bottom_y, p_a.z),
+                Vector3::UP,
+                scale_color(ledge_col, 0.82),
+                scale_color(ledge_col, 0.82),
+                ledge_col,
+                ledge_col,
+            );
+
+            if spec.undercut_bottom_y > y_lo + 0.02 {
+                let base_top = scale_color(sample_rock_strata_color(biome, spec.undercut_bottom_y, jitter), directional_shade);
+                let base_bot = scale_color(sample_rock_strata_color(biome, y_lo, jitter), directional_shade * 0.82);
+                push_quad_vc(
+                    positions,
+                    normals,
+                    colors,
+                    indices,
+                    Vector3::new(p_a.x, spec.undercut_bottom_y, p_a.z),
+                    Vector3::new(p_b.x, spec.undercut_bottom_y, p_b.z),
+                    Vector3::new(p_b.x, y_lo, p_b.z),
+                    Vector3::new(p_a.x, y_lo, p_a.z),
+                    normal,
+                    base_top,
+                    base_top,
+                    base_bot,
+                    base_bot,
+                );
+            }
+            return 1;
+        }
+    }
+
+    // Standard stratified / terraced stone retaining-wall riser
     let rim_y = (y_hi - 0.5).max(y_lo);
     let rim_col = scale_color(top_col, 0.88 * directional_shade);
     let rim_bot = scale_color(rim_col, 0.92);
@@ -1007,10 +1894,34 @@ fn emit_stratified_riser(
     );
 
     if total_drop <= 0.52 {
-        return;
+        return 0;
     }
 
-    // Band 2: Dirt / sediment / subsoil layer (0.5m .. 1.5m below top)
+    // Dressed stone retaining-wall face along graded Capital embankments
+    if urban_w >= 0.30 {
+        let masonry_top = Color::from_rgba(0.54, 0.51, 0.46, 1.0);
+        let masonry_bot = Color::from_rgba(0.41, 0.39, 0.35, 1.0);
+        let c_hi = scale_color(masonry_top, directional_shade);
+        let c_lo = scale_color(masonry_bot, directional_shade);
+        push_quad_vc(
+            positions,
+            normals,
+            colors,
+            indices,
+            Vector3::new(p_a.x, rim_y, p_a.z),
+            Vector3::new(p_b.x, rim_y, p_b.z),
+            Vector3::new(p_b.x, y_lo, p_b.z),
+            Vector3::new(p_a.x, y_lo, p_a.z),
+            normal,
+            c_hi,
+            c_hi,
+            c_lo,
+            c_lo,
+        );
+        return 0;
+    }
+
+    // Band 2: Subsoil / sediment layer (0.5m .. 1.5m below top)
     let soil_y = (y_hi - 1.5).max(y_lo);
     let soil_col = scale_color(sample_subsoil_color(biome, jitter), directional_shade);
     let soil_bot = scale_color(soil_col, 0.88);
@@ -1031,27 +1942,41 @@ fn emit_stratified_riser(
     );
 
     if soil_y <= y_lo + 0.02 {
-        return;
+        return 0;
     }
 
-    // Band 3: Exposed slate / granite / basalt / sandstone rock cliff face
-    let rock_top = scale_color(sample_rock_strata_color(biome, soil_y, jitter), directional_shade);
-    let rock_bot = scale_color(sample_rock_strata_color(biome, y_lo, jitter), directional_shade * 0.82);
-    push_quad_vc(
-        positions,
-        normals,
-        colors,
-        indices,
-        Vector3::new(p_a.x, soil_y, p_a.z),
-        Vector3::new(p_b.x, soil_y, p_b.z),
-        Vector3::new(p_b.x, y_lo, p_b.z),
-        Vector3::new(p_a.x, y_lo, p_a.z),
-        normal,
-        rock_top,
-        rock_top,
-        rock_bot,
-        rock_bot,
-    );
+    // Band 3+: Stratified multi-band rock cliff face (band height ~2.5m)
+    let mut cur_y = soil_y;
+    let max_bands = 4;
+    let band_h = ((soil_y - y_lo) / (max_bands as f32)).max(2.2);
+    for _ in 0..max_bands {
+        if cur_y <= y_lo + 0.02 {
+            break;
+        }
+        let next_y = (cur_y - band_h).max(y_lo);
+        let rock_top = scale_color(sample_rock_strata_color(biome, cur_y, jitter), directional_shade);
+        let rock_bot = scale_color(
+            sample_rock_strata_color(biome, next_y, jitter),
+            directional_shade * 0.84,
+        );
+        push_quad_vc(
+            positions,
+            normals,
+            colors,
+            indices,
+            Vector3::new(p_a.x, cur_y, p_a.z),
+            Vector3::new(p_b.x, cur_y, p_b.z),
+            Vector3::new(p_b.x, next_y, p_b.z),
+            Vector3::new(p_a.x, next_y, p_a.z),
+            normal,
+            rock_top,
+            rock_top,
+            rock_bot,
+            rock_bot,
+        );
+        cur_y = next_y;
+    }
+    0
 }
 
 fn build_envelope_json(
@@ -1121,5 +2046,17 @@ fn biome_label(biome: BiomeKind) -> &'static str {
         BiomeKind::Riverbank => "riverbank",
         BiomeKind::MegacityTerrace => "megacity_terrace",
         BiomeKind::Ashlands => "ashlands",
+    }
+}
+
+fn ground_material_label(mat: GroundMaterial) -> &'static str {
+    match mat {
+        GroundMaterial::StoneCobble => "stone_cobble",
+        GroundMaterial::AshlarPlaza => "ashlar_plaza",
+        GroundMaterial::HarborQuayStone => "harbor_quay_stone",
+        GroundMaterial::CliffRock => "cliff_rock",
+        GroundMaterial::GrassMeadow => "grass_meadow",
+        GroundMaterial::ShoreSand => "shore_sand",
+        GroundMaterial::WetSilt => "wet_silt",
     }
 }
