@@ -141,10 +141,6 @@ function buildDwarvenTankard(g, pal, isLod1) {
               : (staveBucket % 2 === 0 ? pal.oakMain(gx, y, gz) : pal.oakDark(gx, y, gz));
             g.set(gx, y, gz, col, 'matte_voxel');
           }
-        } else if (y >= 5 && y <= 23) {
-          // Thick dark-amber peat-smoked ale inside (`translucent_crystal`)
-          const aleCol = y >= 22 ? pal.aleAmberRim(gx, y, gz) : pal.alePeatDeep(gx, y, gz);
-          g.set(gx, y, gz, aleCol, 'translucent_crystal');
         }
       }
     }
@@ -174,58 +170,6 @@ function buildDwarvenTankard(g, pal, isLod1) {
         } else {
           g.set(x, y, gz, x === xOuter ? pal.copperDeep(x, y, gz) : pal.oakDark(x, y, gz), x === xOuter ? 'metallic_forged' : 'matte_voxel');
         }
-      }
-    }
-  }
-
-  // 4. Billowing creamy-tan foam head crowning the ale (gy = 23..30)
-  const foamPuffs = [
-    { ox: 0, oz: 0, y0: 25.4, rx: 7.4, ry: 4.2, rz: 7.4 },
-    { ox: -3.2, oz: -2.2, y0: 25.0, rx: 4.2, ry: 3.4, rz: 4.2 },
-    { ox: 3.5, oz: -1.8, y0: 25.8, rx: 4.4, ry: 3.6, rz: 4.4 },
-    { ox: 2.2, oz: 3.4, y0: 25.2, rx: 4.5, ry: 3.5, rz: 4.5 },
-    { ox: -2.6, oz: 3.0, y0: 24.8, rx: 4.0, ry: 3.2, rz: 4.0 },
-  ];
-  for (const p of foamPuffs) {
-    const rxI = Math.ceil(p.rx);
-    const ryI = Math.ceil(p.ry);
-    const rzI = Math.ceil(p.rz);
-    for (let dy = -ryI; dy <= ryI; dy += 1) {
-      for (let dz = -rzI; dz <= rzI; dz += 1) {
-        for (let dx = -rxI; dx <= rxI; dx += 1) {
-          const d = Math.hypot(dx / p.rx, dy / p.ry, dz / p.rz);
-          if (d > 1.0) continue;
-          const gx = Math.round(tx + p.ox + dx);
-          const gy = Math.round(p.y0 + dy);
-          const gz = Math.round(tz + p.oz + dz);
-          if (gy < 23 || gy >= GRID_H) continue;
-          // Leave subtle amber ale ring peek on -X/-Z edge at gy = 23
-          if (gy === 23 && Math.hypot(gx - tx, gz - tz) < 7.8) continue;
-
-          const isBubbleSheen = !isLod1 && gy >= 27 && ((gx * 7 + gz * 11 + gy * 5) % 9 === 0);
-          if (isBubbleSheen) {
-            g.set(gx, gy, gz, pal.foamSheen(gx, gy, gz), 'translucent_crystal');
-          } else {
-            const col = gy >= 27 ? pal.foamCream(gx, gy, gz) : pal.foamTan(gx, gy, gz);
-            g.set(gx, gy, gz, col, 'matte_voxel');
-          }
-        }
-      }
-    }
-  }
-
-  // 5. Creamy-tan foam overflow cascading down the +X/+Z flank (gy = 15..25)
-  const drips = [
-    { x: tx + 7, z: tz + 7, yTop: 25, yBot: 16 },
-    { x: tx + 8, z: tz + 6, yTop: 25, yBot: 18 },
-    { x: tx + 6, z: tz + 8, yTop: 25, yBot: 19 },
-  ];
-  for (const dr of drips) {
-    for (let y = dr.yBot; y <= dr.yTop; y += 1) {
-      const col = y === dr.yBot ? pal.foamCream(dr.x, y, dr.z) : pal.foamTan(dr.x, y, dr.z);
-      g.set(dr.x, y, dr.z, col, 'matte_voxel');
-      if (y >= 22) {
-        g.set(dr.x, y, dr.z - 1, pal.foamCream(dr.x, y, dr.z - 1), 'matte_voxel');
       }
     }
   }

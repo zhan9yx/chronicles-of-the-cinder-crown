@@ -306,10 +306,9 @@ function buildCopperBasinAndWineFlask(g, pal) {
 
 /**
  * Stamps two matching small hammered red-copper drinking cups (`metallic_forged`)
- * filled with warm amber rice wine (`translucent_crystal`), plus continuous
- * rising translucent steam wisps from the warm water bath and front cup.
+ * with 100% dry hollow cavities (zero baked wine, zero baked steam wisps).
  */
-function buildCopperCupsAndSteam(g, pal) {
+function buildCopperCups(g, pal) {
   const cups = [
     { cx: 42, cz: 14 },
     { cx: 45, cz: 27 },
@@ -334,45 +333,10 @@ function buildCopperCupsAndSteam(g, pal) {
               col = hash3D(x, y, z, 61) > 0.5 ? pal.copperBright(x, y, z) : pal.copperMid(x, y, z);
             }
             g.set(x, y, z, col, 'metallic_forged');
-          } else if (y >= 6 && y <= 10) {
-            // Warm amber-gold rice wine inside the copper cups (`translucent_crystal`)
-            const col = y >= 9 ? pal.wineGold(x, y, z) : pal.wineDeep(x, y, z);
-            g.set(x, y, z, col, 'translucent_crystal');
           }
         }
       }
     }
-  }
-
-  // Subtle continuous rising translucent steam wisps anchored to the hot-water bath & front cup
-  const steamWisps = [
-    [
-      [BASIN_CX + 8, 22, BASIN_CZ - 3],
-      [BASIN_CX + 9, 26, BASIN_CZ - 2],
-      [BASIN_CX + 7, 30, BASIN_CZ - 3],
-      [BASIN_CX + 8, 34, BASIN_CZ - 2],
-    ],
-    [
-      [BASIN_CX - 7, 22, BASIN_CZ + 5],
-      [BASIN_CX - 8, 26, BASIN_CZ + 4],
-      [BASIN_CX - 6, 30, BASIN_CZ + 5],
-      [BASIN_CX - 7, 33, BASIN_CZ + 4],
-    ],
-    [
-      [45, 11, 27],
-      [46, 14, 26],
-      [44, 17, 27],
-      [45, 20, 26],
-    ],
-  ];
-  for (const pts of steamWisps) {
-    strand(
-      g,
-      pts,
-      (x, y, z) => (y >= 30 || (x > 35 && y >= 17) ? pal.steamTip(x, y, z) : pal.steamCore(x, y, z)),
-      0,
-      'translucent_crystal'
-    );
   }
 }
 
@@ -397,26 +361,16 @@ export function build(id = ASSET_ID, ctx = {}) {
     brassDark: paint('metal', 0x8a641c),
     brassMid: paint('metal', 0xbd9134),
     brassBright: paint('metal', 0xe8c45e),
-
-    waterDeep: paint('glaze', 0xa6d2de),
-    waterSurface: paint('glaze', 0xdbf2fa),
-    waterSheen: paint('glaze', 0xf5fcff),
-
-    wineDeep: paint('glaze', 0xc78d1c),
-    wineGold: paint('glaze', 0xebbd44),
-
-    steamCore: paint('glaze', 0xe0f0f8),
-    steamTip: paint('glaze', 0xffffff),
   };
 
   // 1. Lacquered cedar serving tray strictly grounded at gy = 0
   buildLacqueredCedarTray(g, pal);
 
-  // 2. Hammered red-copper hot-water jacket basin, water bath ring & nested copper wine flask
+  // 2. Hammered red-copper dry hollow hot-water jacket basin & nested copper wine flask
   buildCopperBasinAndWineFlask(g, pal);
 
-  // 3. Two matching small red-copper drinking cups & rising translucent steam wisps
-  buildCopperCupsAndSteam(g, pal);
+  // 3. Two matching dry hollow red-copper drinking cups (zero static liquid or steam)
+  buildCopperCups(g, pal);
 
   // Explicit 2x downsampling for LOD1 so lod1Vertices is ~25%-38% of lod0Vertices
   const targetGrid = isLod1 ? downsampleGrid2x(g) : g;
@@ -486,50 +440,39 @@ export default ASSET_ENTRY;
 
 export const fluidContainers = Object.freeze([
   Object.freeze({
-    "id": "c7_tav_red_copper_wine_warmer_set_vessel",
-    "kind": "wine_vessel",
-    "closedShell": true,
-    "initialMass": 0,
-    "capacityLiters": 2.781,
-    "floorY": 0.042,
-    "rimY": 0.2,
-    "innerBoundsM": {
-      "min": [
-        -0.095,
-        0.042,
-        -0.059
-      ],
-      "max": [
-        0.095,
-        0.2,
-        0.059
-      ]
-    },
-    "fillPort": {
-      "localPos": [
-        0,
-        0.2,
-        0
-      ],
-      "normal": [
-        0,
-        1,
-        0
-      ],
-      "radiusM": 0.05
-    },
-    "pourPort": {
-      "localPos": [
-        0.086,
-        0.2,
-        0
-      ],
-      "normal": [
-        0.707,
-        0.707,
-        0
-      ],
-      "radiusM": 0.021
-    }
+    id: 'c7_tav_red_copper_wine_warmer_set_vessel',
+    kind: 'wine_vessel',
+    closedShell: true,
+    initialMass: 0,
+    capacityLiters: 1.45,
+    floorY: 0.03,
+    rimY: 0.11,
+    innerBoundsM: { min: [-0.095, 0.03, -0.055], max: [0.025, 0.11, 0.055] },
+    fillPort: { localPos: [-0.035, 0.11, 0], normal: [0, 1, 0], radiusM: 0.048 },
+    pourPort: { localPos: [0.015, 0.11, 0], normal: [0.707, 0.707, 0], radiusM: 0.02 },
+  }),
+  Object.freeze({
+    id: 'c7_tav_red_copper_wine_warmer_cup_rear',
+    kind: 'drinking_cup',
+    closedShell: true,
+    initialMass: 0,
+    capacityLiters: 0.085,
+    floorY: 0.03,
+    rimY: 0.06,
+    innerBoundsM: { min: [0.052, 0.03, -0.045], max: [0.096, 0.06, -0.001] },
+    fillPort: { localPos: [0.074, 0.06, -0.023], normal: [0, 1, 0], radiusM: 0.022 },
+    pourPort: { localPos: [0.096, 0.06, -0.023], normal: [0.707, 0.707, 0], radiusM: 0.012 },
+  }),
+  Object.freeze({
+    id: 'c7_tav_red_copper_wine_warmer_cup_front',
+    kind: 'drinking_cup',
+    closedShell: true,
+    initialMass: 0,
+    capacityLiters: 0.085,
+    floorY: 0.03,
+    rimY: 0.06,
+    innerBoundsM: { min: [0.067, 0.03, 0.02], max: [0.111, 0.06, 0.064] },
+    fillPort: { localPos: [0.089, 0.06, 0.042], normal: [0, 1, 0], radiusM: 0.022 },
+    pourPort: { localPos: [0.111, 0.06, 0.042], normal: [0.707, 0.707, 0], radiusM: 0.012 },
   }),
 ]);

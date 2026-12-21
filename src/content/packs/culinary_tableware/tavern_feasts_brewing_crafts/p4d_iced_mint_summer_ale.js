@@ -176,14 +176,6 @@ function buildIcedSummerAleStein(g, pal, isLod1) {
             ? pal.glassGleam(x, y, z)
             : (y <= 18 ? pal.glassFrost(x, y, z) : pal.glassClear(x, y, z));
           setSafe(g, x, y, z, col, 'translucent_crystal');
-        } else if (y <= aleTopY) {
-          const h = hash3(x, y, z);
-          if (h > 0.87) {
-            setSafe(g, x, y, z, pal.aleBubble(x, y, z), 'translucent_crystal');
-          } else {
-            const col = y >= 18 ? pal.aleGold(x, y, z) : pal.aleAmber(x, y, z);
-            setSafe(g, x, y, z, col, 'translucent_crystal');
-          }
         }
       }
     }
@@ -203,57 +195,14 @@ function buildIcedSummerAleStein(g, pal, isLod1) {
     }
   }
 
-  // 4. Billowing frosty white foam collar crowning the rim (gy = 26..31)
-  for (let y = 26; y <= 31; y += 1) {
-    const rMax = y <= 28 ? 6.6 : (y === 29 ? 6.9 : (y === 30 ? 6.2 : 4.5));
-    const span = Math.ceil(rMax);
-    for (let dz = -span; dz <= span; dz += 1) {
-      for (let dx = -span; dx <= span; dx += 1) {
-        const d = Math.hypot(dx, dz);
-        const billow = (hash3(STEIN_X + dx, y, STEIN_Z + dz) - 0.5) * 1.1;
-        if (d + billow > rMax) continue;
-        const x = STEIN_X + dx;
-        const z = STEIN_Z + dz;
-        const col = y >= 29 ? pal.foamBright(x, y, z) : pal.foamCream(x, y, z);
-        setSafe(g, x, y, z, col, 'matte_voxel');
-      }
-    }
-  }
-  // Small frothy foam spill bead on front-left outer rim (LOD0)
-  if (!isLod1) {
-    for (let y = 27; y <= 30; y += 1) {
-      setSafe(g, STEIN_X - 5, y, STEIN_Z + 6, pal.foamBright(STEIN_X - 5, y, STEIN_Z + 6), 'matte_voxel');
-    }
-  }
-
-  // 5. Three translucent crystalline ice cubes bobbing in the upper ale & foam (gy = 24..30)
-  const cubes = [
-    { cx: STEIN_X + 2, cy: 27, cz: STEIN_Z - 2 },
-    { cx: STEIN_X - 2, cy: 28, cz: STEIN_Z + 2 },
-    { cx: STEIN_X + 2, cy: 26, cz: STEIN_Z + 2 },
-  ];
-  for (const cb of cubes) {
-    for (let dy = -1; dy <= 2; dy += 1) {
-      for (let dz = -1; dz <= 1; dz += 1) {
-        for (let dx = -1; dx <= 1; dx += 1) {
-          const x = cb.cx + dx;
-          const y = cb.cy + dy;
-          const z = cb.cz + dz;
-          const isEdge = Math.abs(dx) === 1 || Math.abs(dz) === 1 || dy === 2;
-          setSafe(g, x, y, z, isEdge ? pal.iceBright(x, y, z) : pal.iceCore(x, y, z), 'translucent_crystal');
-        }
-      }
-    }
-  }
-
-  // 6. Bright green mint sprig tucked at the rear-left rim (gy = 28..35)
-  const mx = STEIN_X - 4;
-  const mz = STEIN_Z - 4;
-  // Central mint stem
-  for (let i = 0; i <= 6; i += 1) {
-    const sx = mx - Math.round(i * 0.35);
+  // 4. Fresh mint sprig clipped to the rear-left glass stein rim (y = 29..34, zero baked ale/foam/ice)
+  const mx = STEIN_X - 5;
+  const mz = STEIN_Z - 5;
+  // Central mint stem anchored directly onto the glass rim at y = 29..30
+  for (let i = 0; i <= 5; i += 1) {
+    const sx = mx - Math.round(i * 0.3);
     const sz = mz - Math.round(i * 0.25);
-    setSafe(g, sx, 28 + i, sz, pal.mintStem(sx, 28 + i, sz), 'matte_voxel');
+    setSafe(g, sx, 29 + i, sz, pal.mintStem(sx, 29 + i, sz), 'matte_voxel');
   }
   // Radiating bright green mint leaves
   const leafDirs = [

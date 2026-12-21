@@ -308,7 +308,7 @@ function buildEmeraldboughFlagon(g, pal) {
  * blossoms (`glazed_ceramic`) plus a fresh elderflower sprig resting on the tray.
  */
 function buildCrystalTastingCupAndBlossoms(g, pal) {
-  // 1. Small 8-faceted crystal tasting cup & pale-gold elderflower mead (`translucent_crystal`)
+  // 1. Small 8-faceted dry hollow crystal tasting cup (`translucent_crystal`, zero baked liquid)
   for (let y = 3; y <= 20; y += 1) {
     const t = (y - 3) / 17;
     const baseOut = 5.4 + t * 1.9;
@@ -330,37 +330,12 @@ function buildCrystalTastingCupAndBlossoms(g, pal) {
             ? pal.glassRim(x, y, z)
             : (isRidge ? pal.glassHighlight(x, y, z) : pal.glassClear(x, y, z));
           g.set(x, y, z, col, 'translucent_crystal');
-        } else if (y >= 6 && y <= 16) {
-          // Pale-gold honeyed elderflower mead (`translucent_crystal`)
-          let col;
-          if (y <= 9) col = pal.meadDeep(x, y, z);
-          else if (y <= 14) col = pal.meadGold(x, y, z);
-          else col = pal.meadPale(x, y, z);
-          g.set(x, y, z, col, 'translucent_crystal');
         }
       }
     }
   }
 
-  // 2. Tiny white-and-gold elderflower blossoms floating on the mead surface (`glazed_ceramic`)
-  const cupBlossoms = [
-    [CUP_CX - 2, 17, CUP_CZ - 1],
-    [CUP_CX + 2, 17, CUP_CZ + 2],
-    [CUP_CX + 1, 17, CUP_CZ - 2],
-    [CUP_CX - 1, 17, CUP_CZ + 2],
-  ];
-  for (const [bx, by, bz] of cupBlossoms) {
-    g.set(bx, by, bz, pal.flowerGold(bx, by, bz), 'glazed_ceramic');
-    for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const px = bx + ox;
-      const pz = bz + oz;
-      if (Math.hypot(px - CUP_CX, pz - CUP_CZ) < 5.0) {
-        g.set(px, by, pz, pal.flowerWhite(px, by, pz), 'glazed_ceramic');
-      }
-    }
-  }
-
-  // 3. Fresh elderflower bough sprig resting on the oak tray between flagon and cup
+  // 2. Fresh elderflower bough sprig resting on the oak tray between flagon and cup
   strand(
     g,
     [

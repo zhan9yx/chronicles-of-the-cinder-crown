@@ -248,17 +248,15 @@ function buildTruceFlagonTrayGrid() {
     for (let y = 5; y <= 9; y += 1) {
       stampDisc(g, gx, y, gz, y === 7 ? 1.6 : 1.1, y === 7 ? BRASS_GOLD : PEWTER_SHADE, MAT_METAL);
     }
-    // Cup bowl (y = 10..17)
+    // Dry hollow cup bowl (y = 10..17, closed base at y = 10..11, zero baked wine)
     for (let y = 10; y <= 17; y += 1) {
       const r = 2.0 + ((y - 10) / 7) * 1.8;
-      if (y <= 14) {
-        stampDisc(g, gx, y, gz, r, y === 13 ? COPPER_WARM : PEWTER_BRIGHT, MAT_METAL);
+      if (y <= 11) {
+        stampDisc(g, gx, y, gz, r, PEWTER_BRIGHT, MAT_METAL);
       } else {
-        stampRing(g, gx, y, gz, r, Math.max(0.8, r - 1.0), y === 17 ? BRASS_GOLD : PEWTER_BRIGHT, MAT_METAL);
+        stampRing(g, gx, y, gz, r, Math.max(0.8, r - 1.0), y === 17 ? BRASS_GOLD : y === 13 ? COPPER_WARM : PEWTER_BRIGHT, MAT_METAL);
       }
     }
-    // Warm garnet-red vintage wine surface inside goblet (y = 15, non-blue glaze)
-    stampDisc(g, gx, 15, gz, 2.2, WINE_GARNET, MAT_CERAMIC);
   }
 
   return g;
