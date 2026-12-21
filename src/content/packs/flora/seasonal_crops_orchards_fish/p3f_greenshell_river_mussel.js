@@ -180,6 +180,9 @@ function createMaterialPart(rigHandle) {
       const point = (x, y, z, color, mat = 1) => {
         if (color) g.set(x - a, y - b, z - c, color, mat);
       };
+      const clear = (x, y, z) => {
+        g.clear(x - a, y - b, z - c);
+      };
       const rod = (nodes, color, mat = 1) => {
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
@@ -200,7 +203,7 @@ function createMaterialPart(rigHandle) {
           }
         }
       };
-      draw({ point, rod, loft });
+      draw({ point, clear, rod, loft });
     });
   };
 }
@@ -235,12 +238,12 @@ export function buildVisual(ctx = {}) {
     tongue: PAL.footCream,
   });
 
-  const rigHandle = rig(ASSET_ID, VOXEL_SIZE, 'aquatic', normalizedCtx, {
+  const rigHandle = rig(ASSET_ID, VOXEL_SIZE, 'serpentine_aquatic', normalizedCtx, {
     motionProfile: MOTION_PROFILE,
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: -11, tip: -4 },
     lodStep: 2,
   });
 
@@ -286,7 +289,7 @@ export function buildVisual(ctx = {}) {
   });
 
   // 2. HEAD: Hinged upper jade valve angled slightly open to reveal iridescent nacre & pearl
-  partMat('head', 'torso', [0, 8, -14], [-16, 6, -18], [16, 22, 18], ({ point, loft }) => {
+  partMat('head', 'torso', [0, 8, -14], [-16, 6, -18], [16, 22, 18], ({ point, clear, loft }) => {
     plugHinge.draw(loft, (x, y, z) => [shadeOuterShell(x, y, z), 'iridescent_scale']);
 
     // Sculpt domed upper shell tilted upward (~18 deg) from the posterior hinge at z = -14
@@ -312,16 +315,50 @@ export function buildVisual(ctx = {}) {
         }
       }
     }
+    // Sealed posterior hinge bulkhead + vaulted inner nacre roof
+    for (let z = -14; z <= -11; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 6; y <= 10; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = -9; z <= -7; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 9 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 6; y < roofY; y++) clear(x, y, z);
+        point(x, roofY, z, PAL.nacreWhite);
+      }
+    }
+    for (let z = -6; z <= 17; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 7; y <= 8; y++) clear(x, y, z);
+      }
+    }
   });
 
   // 3. JAW: Articulated inner ventral mantle lip & filter-feeding cavity via oralSculpt
-  part('jaw', 'head', [0, 8.2, -13], [-10, 4, -14], [10, 10, 15], ({ point, rod, loft }) => {
+  part('jaw', 'head', [0, 8, -13], [-10, 4, -13], [10, 10, 15], ({ point, rod, loft }) => {
+    const troughAt = (x) => {
+      const ax = Math.abs(x);
+      return 7 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+    };
+    for (let z = -13; z <= -11; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 7; y <= 9; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
     loft(MUSSEL_PROFILE, -12, 13, (x, y, z, v, u, depth) => {
+      if (z >= -9 && z <= -7 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
       if (y < 5 || y > 7) return null;
       const rNorm = Math.hypot(u, z / 14.5);
       if (rNorm < 0.72 || rNorm > 0.92) return null;
       return mouth.lower(x, y, z, v, u, depth) ? PAL.mantlePink : null;
     });
+    for (let z = -9; z <= -7; z++) {
+      for (let x = -2; x <= 2; x++) {
+        point(x, troughAt(x), z, PAL.footCream);
+      }
+    }
   });
 
   // 4 & 5. MANTLE_L / MANTLE_R: Ruffled pink-white velvet mantle fringes peeking out of valve gape

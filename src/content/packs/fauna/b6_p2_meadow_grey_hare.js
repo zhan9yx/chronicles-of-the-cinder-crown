@@ -330,7 +330,7 @@ function buildMeadowGreyHareRig(id = ASSET_ID, ctx = {}) {
   const plugNeckHead = loftSocketPlug(head, 17, -1, 0.4, 3);
 
   const kernel = rig(id, VOXEL_SIZE, 'quadruped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 21, tip: 27 },
     limits: HARE_JOINT_LIMITS,
     motionFit: MOTION_FIT,
     motionProfile: MOTION_PROFILE,
@@ -354,7 +354,22 @@ function buildMeadowGreyHareRig(id = ASSET_ID, ctx = {}) {
   // 3. HEAD (oralSculpt nibbling upper muzzle + rosy twitching nose + bright amber eyes)
   part('head', 'neck_0', [0, 27, 17], [-8, 21, 10], [8, 35, 30], (draw) => {
     plugNeckHead.draw(draw.loft, PAL.taupeDark);
-    draw.loft(head, 14, 28, mouth.upper);
+    draw.loft(head, 14, 28, (x, y, z, v, u, depth) => {
+      if (z >= 23 && z <= 24 && Math.abs(x) <= 2) {
+        if (Math.abs(x) <= 1 && y < 26) return null;
+        if (Math.abs(x) <= 1 && y === 26) return PAL.palate;
+      }
+      return mouth.upper(x, y, z, v, u, depth);
+    });
+    for (let z = 19; z <= 21; z++) {
+      for (let y = 22; y <= 26; y++) {
+        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 23; z <= 24; z++) {
+      for (const sx of [-2, 2]) draw.point(sx, 24, z, PAL.gum);
+      for (let x = -1; x <= 1; x++) draw.point(x, 26, z, PAL.palate);
+    }
     mouth.dentition(draw, true);
 
     // Twitching pink Y-nose at snout tip
@@ -374,7 +389,17 @@ function buildMeadowGreyHareRig(id = ASSET_ID, ctx = {}) {
 
   // 4. JAW (independent nibbling lower jaw carved by oralSculpt)
   part('jaw', 'head', [0, 24, 19], [-6, 21, 18], [6, 27, 28], (draw) => {
-    draw.loft(head, 18, 27, mouth.lower);
+    draw.loft(head, 18, 27, (x, y, z, v, u, depth) => {
+      if (z >= 23 && z <= 24 && Math.abs(x) <= 2) {
+        if (Math.abs(x) >= 2 && y > 21) return null;
+        if (Math.abs(x) <= 1 && y > 23) return null;
+      }
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    for (let z = 23; z <= 24; z++) {
+      for (const sx of [-2, 2]) draw.point(sx, 21, z, PAL.gum);
+      for (let x = -1; x <= 1; x++) draw.point(x, 23, z, PAL.tongue);
+    }
     mouth.dentition(draw, false);
   });
 

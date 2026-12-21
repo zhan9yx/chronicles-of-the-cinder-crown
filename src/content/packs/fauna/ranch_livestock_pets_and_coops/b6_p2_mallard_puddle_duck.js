@@ -254,6 +254,7 @@ export function buildVisual(ctx = {}) {
   const jawHinge = [0, 31, 24];
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'avian', ctx, {
+    oral: { tip: 34, back: 26, palate: 0xc97b74, tongue: 0xd9847c, throat: 0x351d29 },
     lodStep: 2,
     limits: DUCK_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? DUCK_MOTION_FIT,
@@ -398,12 +399,11 @@ export function buildVisual(ctx = {}) {
             for (let z = 22; z <= 23; z++) clear(s * dx, y, z);
           }
         }
-        for (const dx of [5, 6]) {
-          for (let y = 35; y <= 36; y++) {
-            for (let z = 22; z <= 23; z++) {
-              const col = (y === 36 && z === 23 && dx === 6) ? PAL.eyeGlint : (z === 23 ? PAL.eyeDark : 0x3b2a1c);
-              point(s * dx, y, z, col, 'eye_cornea');
-            }
+        for (let y = 35; y <= 36; y++) {
+          for (let z = 22; z <= 23; z++) {
+            point(s * 4, y, z, 0x111014);
+            const col = (y === 36 && z === 23) ? PAL.eyeGlint : (z === 23 ? PAL.eyeDark : 0x3b2a1c);
+            point(s * 5, y, z, col, 'eye_cornea');
           }
         }
         for (const dx of [5, 6]) {
@@ -412,17 +412,31 @@ export function buildVisual(ctx = {}) {
           }
         }
       }
+      // Throat bulkhead (z = 24..26) + vaulted duck palate roof (z = 28..31) + open airway
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 29; y <= 33; y++) {
+          for (let z = 24; z <= 26; z++) point(x, y, z, 0x351d29);
+        }
+        const yRoof = 32 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+        for (let z = 28; z <= 31; z++) {
+          for (let y = 29; y < yRoof; y++) clear(x, y, z);
+          point(x, yRoof, z, 0xc97b74);
+        }
+      }
+      for (let z = 30; z <= 35; z++) {
+        for (let x = -1; x <= 1; x++) clear(x, 31, z);
+      }
     });
   }
 
-  // 3. JAW: Independent hinged flat butter-yellow lower duck bill (no pink snout block)
-  part(
-    'jaw',
-    'head',
-    jawHinge,
-    [evenLo(-5), evenLo(28), evenLo(22)],
-    [5, 32, 35],
-    ({ point }) => {
+  // 3. JAW: Independent hinged flat butter-yellow lower duck bill + cupped oral tongue
+  {
+    const jLo = [evenLo(-5), evenLo(26), evenLo(22)];
+    const jHi = [5, 32, 35];
+    const [ja, jb, jc] = jLo;
+    rigHandle.bone('jaw', 'head', jawHinge, jHi.map((v, i) => v - jLo[i] + 1), jawHinge.map((v, i) => v - jLo[i]), (g) => {
+      const jp = (x, y, z, col) => g.set(Math.round(x) - ja, Math.round(y) - jb, Math.round(z) - jc, col);
+      const jClr = (x, y, z) => g.clear(Math.round(x) - ja, Math.round(y) - jb, Math.round(z) - jc);
       for (let z = 23; z <= 34; z++) {
         const t = (z - 23) / 11;
         const halfW = t < 0.7 ? 3 : 2;
@@ -430,12 +444,19 @@ export function buildVisual(ctx = {}) {
         for (let x = -halfW; x <= halfW; x++) {
           for (let y = yBot; y <= 30; y++) {
             const col = z === 23 ? PAL.emeraldDark : y === yBot ? PAL.billShadow : PAL.billYellow;
-            point(x, y, z, col);
+            jp(x, y, z, col);
           }
         }
       }
-    }
-  );
+      for (let x = -2; x <= 2; x++) {
+        const yTop = 30 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+        for (let z = 28; z <= 31; z++) {
+          for (let y = 27; y <= 32; y++) jClr(x, y, z);
+          for (let y = 26; y <= yTop; y++) jp(x, y, z, 0xd9847c);
+        }
+      }
+    });
+  }
 
   // 4. MANDATORY 4-SEGMENT SOLID FOLDED WINGS: wing_L/R_shoulder -> inner -> wrist -> tip
   // Hugs the plump flanks cleanly along -Z with brown coverts and iridescent blue-violet speculum.

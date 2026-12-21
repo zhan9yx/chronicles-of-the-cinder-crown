@@ -297,7 +297,7 @@ export function buildVisual(ctx = {}) {
     { ...ctx, lodLevel },
     {
       lodStep: 2,
-      oral: mouth.meta,
+      oral: { ...mouth.meta, back: 5, tip: 11 },
       limits,
       motionFit,
       motionProfile: MOTION_PROFILE,
@@ -306,7 +306,7 @@ export function buildVisual(ctx = {}) {
   );
   const _origBone = r.bone.bind(r);
   r.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
-    if (boneName !== 'head' || typeof drawFn !== 'function') {
+    if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
     return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
@@ -330,33 +330,50 @@ export function buildVisual(ctx = {}) {
           g.clear(gx, gy, gz);
         }
       };
-      // Option B recessed eye socket cavity + solid dark backing
-      for (const _es of [-1, 1]) {
-        for (let _oy = 0; _oy <= 1; _oy++) {
-          for (let _oz = 0; _oz <= 1; _oz++) {
-            for (let _ox = 0; _ox <= 1; _ox++) clearSem(_es * (3 + _ox), 63 + _oy, 9 + _oz);
-            stampSem(_es * 2, 63 + _oy, 9 + _oz, 0x111014, 1);
-          }
-          stampSem(_es * 3, 63 + _oy, 8, 0x111014, 1);
-        }
-      }
+      if (boneName === 'head') {
+        // Option B recessed eye socket cavity + solid dark backing (recess >= 1.0 vox along +Z)
         for (const s of [-1, 1]) {
           const ex = s * 3;
           for (let ox = 0; ox <= 1; ox++) {
             for (let oy = 0; oy <= 1; oy++) {
-              for (let oz = 0; oz <= 1; oz++) {
-                const isPupil = ox === 0 && oy === 0 && oz === 1;
-                stampSem(ex + s * ox, 63 + oy, 9 + oz, isPupil ? 0xfff0b3 : 0xff7b1c, 'eye_cornea');
-              }
+              clearSem(ex + s * ox, 63 + oy, 9);
+              clearSem(ex + s * ox, 63 + oy, 10);
+              stampSem(ex + s * ox, 63 + oy, 8, 0x111014, 1);
+              const isPupil = ox === 0 && oy === 0;
+              stampSem(ex + s * ox, 63 + oy, 9, isPupil ? 0xfff0b3 : 0xff7b1c, 'eye_cornea');
             }
           }
           for (let ox = -1; ox <= 1; ox++) {
             for (let oz = 0; oz <= 1; oz++) {
-              stampSem(ex + ox, 63 + 2, 9 + oz, 0x3b3e45, 'eyelid_skin');
-              stampSem(ex + ox, 63 - 1, 9 + oz, 0x3b3e45, 'eyelid_skin');
+              stampSem(ex + ox, 65, 9 + oz, 0x3b3e45, 'eyelid_skin');
+              stampSem(ex + ox, 62, 9 + oz, 0x3b3e45, 'eyelid_skin');
             }
           }
         }
+        // Throat bulkhead (z = 4..5) + vaulted palate roof (z = 7..8) + open oral airway
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 56; y <= 60; y++) {
+            for (let z = 4; z <= 5; z++) stampSem(x, y, z, mouth.meta.throat, 1);
+          }
+          const yRoof = 59 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+          for (let z = 7; z <= 8; z++) {
+            for (let y = 56; y < yRoof; y++) clearSem(x, y, z);
+            stampSem(x, yRoof, z, pal.oralPalateHex, 1);
+          }
+        }
+        for (let z = 8; z <= 10; z++) {
+          for (let x = -1; x <= 1; x++) clearSem(x, 58, z);
+        }
+      } else if (boneName === 'jaw') {
+        // Cupped lower furnace oral tongue trough (z = 7..8)
+        for (let x = -2; x <= 2; x++) {
+          const yTop = 58 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+          for (let z = 7; z <= 8; z++) {
+            for (let y = 55; y <= 61; y++) clearSem(x, y, z);
+            for (let y = 54; y <= yTop; y++) stampSem(x, y, z, pal.oralTongueHex, 1);
+          }
+        }
+      }
     });
   };
 
@@ -463,8 +480,8 @@ export function buildVisual(ctx = {}) {
     // Incandescent molten visor eye-slit beneath brow (Skill 13 emissive_rune)
     box(point, -5, 63, 7, 5, 64, 10, (x, y, z) => {
       if (Math.abs(x) <= 1) return pal.sootIron(x, y, z);
-      if (Math.abs(x) === 3 && y === 64) return [pal.moltenCore(x, y, z), 'emissive_rune'];
-      return [pal.slagOrange(x, y, z), 'emissive_rune'];
+      if (Math.abs(x) === 3 && y === 64) return pal.moltenCore(x, y, z);
+      return pal.slagOrange(x, y, z);
     });
 
     // Side brass ear pressure valves & top iron ridge crest
@@ -480,7 +497,7 @@ export function buildVisual(ctx = {}) {
     // Solid riveted iron furnace jaw grate backed by glowing ember slots (ensures robust LOD1)
     box(point, -5, 56, 5, 5, 59, 9, (x, y, z) => {
       if (z === 9 && Math.abs(x) <= 3 && (x % 2 === 0)) {
-        return [y === 58 ? pal.moltenCore(x, y, z) : pal.slagOrange(x, y, z), 'emissive_rune'];
+        return y === 58 ? pal.moltenCore(x, y, z) : pal.slagOrange(x, y, z);
       }
       if (y === 56) return pal.sootIron(x, y, z);
       return pal.castIron(x, y, z);
@@ -507,7 +524,7 @@ export function buildVisual(ctx = {}) {
     // Broad armored shield-gauntlet forearm
     rod([[17.5, 38, 1, 3.2], [18.0, 27, 3, 3.8]], pal.castIron);
     box(point, 15, 25, 0, 22, 34, 7, (x, y, z) => {
-      if (x === 22 && y >= 28 && y <= 31 && z >= 2 && z <= 5) return [pal.slagOrange(x, y, z), 'emissive_rune'];
+      if (x === 22 && y >= 28 && y <= 31 && z >= 2 && z <= 5) return pal.slagOrange(x, y, z);
       if (y === 25 || y === 34) return pal.brassValve(x, y, z);
       return pal.castIron(x, y, z);
     });

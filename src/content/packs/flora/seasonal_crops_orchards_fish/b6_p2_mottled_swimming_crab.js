@@ -257,7 +257,7 @@ function buildCrabRig(id = ASSET_ID, ctx = {}) {
   const plugFront = loftSocketPlug(front, 8, -1, 0.28, 2);
 
   const kernel = rig(id, VOXEL_SIZE, 'arachnid', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 10, tip: 16 },
     limits: CRAB_JOINT_LIMITS,
     motionFit: MOTION_FIT,
     motionProfile: MOTION_PROFILE,
@@ -293,20 +293,19 @@ function buildCrabRig(id = ASSET_ID, ctx = {}) {
     plugFront.draw(draw.loft, PAL.shellDeep);
     draw.loft(front, 8, 12, mouth.upper);
 
-    // Option B micro-recessed stalked compound crab eyes with dorsal orbital hood
+    // Option B stalked compound crab eyes anchored solidly to carapace with orbital hood & lateral cheek
     for (const s of [-1, 1]) {
       draw.rod(
         [
-          [s * 3.8, 10.8, 10.5, 0.9],
-          [s * 4.6, 13.2, 11.6, 0.85],
+          [s * 3.6, 9.5, 10.5, 1.5],
+          [s * 4.5, 13.5, 11.5, 1.4],
         ],
         PAL.eyeStalk,
       );
-      for (const dx of [4, 5, 6]) {
+      for (const dx of [4, 5]) {
         for (const y of [13, 14, 15]) {
-          for (const z of [11, 12, 13]) {
-            draw.clear(s * dx, y, z);
-            if (z === 13 && dx === 5 && y === 14) continue;
+          draw.point(s * dx, y, 11, PAL.eyeStalk);
+          for (const z of [12, 13]) {
             const col = z === 13 && y === 15 && dx === 5 ? PAL.eyeGlint : PAL.eyeDark;
             draw.point(s * dx, y, z, col, 'eye_cornea');
           }
@@ -316,6 +315,10 @@ function buildCrabRig(id = ASSET_ID, ctx = {}) {
             draw.point(s * dx, y, z, PAL.eyeStalk, 'eyelid_skin');
           }
         }
+      }
+      // Solid attached lateral orbital ridge at dx = 6, z = 11 (backs eye_cornea with 1-voxel recess, zero float)
+      for (const y of [13, 14, 15, 16]) {
+        draw.point(s * 6, y, 11, PAL.eyeStalk, 'eyelid_skin');
       }
 
       // Fine forward sensory antennae
@@ -332,11 +335,36 @@ function buildCrabRig(id = ASSET_ID, ctx = {}) {
     draw.point(-1, 10, 13, PAL.spineTip);
     draw.point(1, 10, 13, PAL.spineTip);
     draw.point(2, 10, 12, PAL.spineTip);
+    // Sealed throat bulkhead & vaulted upper oral cavity
+    for (let z = 9; z <= 10; z++) {
+      for (let y = 6; y <= 10; y++) {
+        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 12; z <= 13; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const roofY = x === 0 ? 12 : Math.abs(x) === 1 ? 11 : 9;
+        for (let y = 5; y < roofY; y++) draw.clear(x, y, z);
+        draw.point(x, roofY, z, x === 0 ? mouth.meta.palate : mouth.meta.gum);
+      }
+    }
+    for (let z = 14; z <= 16; z++) {
+      for (let y = 7; y <= 9; y++) {
+        for (let x = -2; x <= 2; x++) draw.clear(x, y, z);
+      }
+    }
   });
 
   // 3. JAW (articulated lower crustacean mouthparts / maxillipeds)
-  part('jaw', 'head', hinge, [-5, 5, hinge[2] - 2], [5, 10, 13], (draw) => {
-    draw.loft(front, hinge[2] + 1, 12, mouth.lower);
+  partMat(kernel.bone, 'jaw', 'head', hinge, [-5, 5, 10], [5, 10, 16], (draw) => {
+    draw.loft(front, 10, 13, mouth.lower);
+    for (let z = 12; z <= 13; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const topY = x === 0 ? 9 : Math.abs(x) === 1 ? 8 : 6;
+        for (let y = topY + 1; y <= 10; y++) draw.clear(x, y, z);
+        draw.point(x, topY, z, x === 0 ? mouth.meta.tongue : Math.abs(x) === 1 ? mouth.meta.gum : PAL.bellyIvory);
+      }
+    }
   });
 
   // 4-9. PAIRED STRONG SERRATED CHELIPED CLAWS (arm_{L,R}_upper -> arm_{L,R}_lower -> claw_{L,R})
@@ -443,19 +471,20 @@ function buildCrabRig(id = ASSET_ID, ctx = {}) {
       );
 
       // Lower walking segment (propodus + dactylus curving down cleanly to y = 0)
-      const [lx0, lx1] = xPad(18, 28);
+      const [lx0, lx1] = xPad(16, 28);
       part(
         `leg_${side}${row.idx}_lower`,
         `leg_${side}${row.idx}_upper`,
         [xKnee, 9, row.zKnee],
-        [lx0, 0, Math.floor(Math.min(row.zKnee, row.zTip) - 3)],
-        [lx1, 12, Math.ceil(Math.max(row.zKnee, row.zTip) + 3)],
+        [lx0, 0, Math.floor(Math.min(row.zHip, row.zKnee, row.zTip) - 3)],
+        [lx1, 13, Math.ceil(Math.max(row.zHip, row.zKnee, row.zTip) + 3)],
         (draw) => {
           draw.rod(
             [
-              [xKnee, 9.6, row.zKnee, 1.3],
-              [s * 23.0, 5.2, (row.zKnee + row.zTip) * 0.5, 1.1],
-              [xTip, 1.2, row.zTip, 0.95],
+              [s * 18.0, 10.0, (row.zHip + row.zKnee) * 0.5, 1.8],
+              [xKnee, 9.6, row.zKnee, 1.6],
+              [s * 23.0, 5.2, (row.zKnee + row.zTip) * 0.5, 1.2],
+              [xTip, 1.2, row.zTip, 1.0],
             ],
             (x, y) => (y <= 2.5 ? PAL.legTip : y >= 8 ? PAL.legJoint : PAL.legTeal),
           );
@@ -489,8 +518,9 @@ function buildCrabRig(id = ASSET_ID, ctx = {}) {
     });
 
     // Signature broad flat oval swimming paddle blade (staying above y = 2)
-    const [fx0, fx1] = xPad(14, 28);
-    part(`paddle_${side}_fin`, `paddle_${side}_upper`, [s * 18, 8, -14], [fx0, 4, -24], [fx1, 11, -12], (draw) => {
+    const [fx0, fx1] = xPad(13, 28);
+    part(`paddle_${side}_fin`, `paddle_${side}_upper`, [s * 18, 8, -14], [fx0, 4, -24], [fx1, 11, -10], (draw) => {
+      draw.rod([[s * 15.5, 8.0, -12.5, 1.8], [s * 18.5, 7.6, -15.0, 1.8], [s * 21.0, 7.4, -17.5, 1.5]], PAL.paddleBlue);
       fillEllipsoid(draw, s * 21.5, 7.4, -18.2, 4.6, 1.2, 4.4, (x, y, z, dx, dy, dz) => {
         const r2 = dx * dx + dz * dz;
         if (r2 > 0.72) return PAL.paddleRim;

@@ -243,16 +243,16 @@ export function buildVisual(ctx = {}) {
   const part = sculptor({ bone: r.bone });
 
   // 1. Pelvis (rounded snow-white mustelid hindquarters)
-  const pelvisPlug = loftSocketPlug(profile, -4, 1, 0.22, 2);
+  const pelvisPlug = loftSocketPlug(profile, -2, 1, 0.30, 3);
   part('pelvis', 'root', [0, 15, -18], [-9, 8, -32], [9, 26, pelvisPlug.to + 2], ({ loft }) => {
-    loft(profile, -30, -4, ermineSkin);
+    loft(profile, -30, -2, ermineSkin);
     pelvisPlug.draw(loft, pal.creamBelly);
   });
 
   // 2. Torso (elongated lithe snow-white spine + fine leather harness & acorn pouch)
-  const torsoBackPlug = loftSocketPlug(profile, -5, -1, 0.22, 2);
+  const torsoBackPlug = loftSocketPlug(profile, -4, -1, 0.36, 3);
   const torsoFrontPlug = loftSocketPlug(profile, 19, 1, 0.22, 2);
-  part('torso', 'pelvis', [0, 16, 4], [-10, 8, torsoBackPlug.from - 2], [11, 26, torsoFrontPlug.to + 2], ({ point, rod, loft }) => {
+  part('torso', 'pelvis', [0, 16, -4], [-10, 8, torsoBackPlug.from - 2], [11, 26, torsoFrontPlug.to + 2], ({ point, rod, loft }) => {
     loft(profile, -5, 19, ermineSkin);
     torsoBackPlug.draw(loft, pal.creamBelly);
     torsoFrontPlug.draw(loft, pal.creamBelly);
@@ -331,6 +331,23 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
     loft(profile, 32, 44, mouth.upper);
     headPlug.draw(loft, pal.creamBelly);
     mouth.dentition(ops, true);
+    // Seal oral throat back-wall and sculpt vaulted palate roof
+    for (let z = 32; z <= mouth.meta.back; z++) {
+      for (let x = -4; x <= 4; x++) {
+        for (let y = 18; y <= 26; y++) {
+          point(x, y, z, z >= 33 ? mouth.meta.throat : pal.snowWhite(x, y, z));
+        }
+      }
+    }
+    for (let z = mouth.meta.back + 1; z <= 43; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 23 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 18; y < roofY; y++) clear(x, y, z);
+        point(x, roofY, z, pal.oralPalateHex);
+        point(x, roofY + 1, z, pal.oralPalateHex);
+      }
+    }
     // Rounded winter-white ears with rosy pink inner hollows + dark bead eyes
     for (const side of [-1, 1]) {
       rod([[side * 3.8, 29.5, 34, 1.8], [side * 4.6, 32.5, 34, 1.4]], pal.snowWhite);
@@ -353,12 +370,22 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
   });
 
   // 5. Jaw (OralSculpt lower jaw + solid snow-white chin for LOD1 robustness)
-  part('jaw', 'head', jawHinge, [-6, 17, 32], [6, 25, 45], ops => {
-    const { point, loft } = ops;
+  sculptBoneWithMat(r, 'jaw', 'head', jawHinge, [-6, 17, 32], [6, 25, 45], ops => {
+    const { point, clear, loft } = ops;
     loft(profile, jawHinge[2], 44, mouth.lower);
     mouth.dentition(ops, false);
     // Solid snow-white lower chin (guarantees non-empty LOD1)
     box(point, -3, 19, 34, 3, 21, 42, pal.snowWhite);
+    // Contoured tongue trough
+    for (let z = mouth.meta.back + 1; z <= 43; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const floorY = 22 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = floorY + 1; y <= 25; y++) clear(x, y, z);
+        point(x, floorY, z, pal.oralTongueHex);
+        if (floorY - 1 >= 17) point(x, floorY - 1, z, pal.oralTongueHex);
+      }
+    }
   });
 
   // 6. Fluffy 3-Segment Black-Tipped Ermine Tail (tail_0 -> tail_1 -> tail_2)

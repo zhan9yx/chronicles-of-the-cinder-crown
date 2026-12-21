@@ -379,7 +379,7 @@ export function buildVisual(ctx = {}) {
 
     const _origBone = model.bone.bind(model);
   model.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
-    if (boneName !== 'head' || typeof drawFn !== 'function') {
+    if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
     return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
@@ -404,6 +404,27 @@ export function buildVisual(ctx = {}) {
             g.set(gx, gy, gz, col, mat);
           }
         };
+        if (boneName === 'jaw') {
+          for (let z = 37; z <= 40; z++) {
+            for (let x = -2; x <= 2; x++) {
+              const ax = Math.abs(x);
+              const troughY = 15 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+              for (let y = troughY + 1; y <= 17; y++) clearSem(x, y, z);
+              stampSem(x, troughY, z, mouth.meta.tongue, 1);
+              stampSem(x, troughY - 1, z, mouth.meta.tongue, 1);
+            }
+          }
+          return;
+        }
+        for (let z = 37; z <= 40; z++) {
+          for (let x = -2; x <= 2; x++) {
+            const ax = Math.abs(x);
+            const roofY = 16 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+            for (let y = 10; y < roofY; y++) clearSem(x, y, z);
+            stampSem(x, roofY, z, mouth.meta.palate, 1);
+            stampSem(x, roofY + 1, z, mouth.meta.palate, 1);
+          }
+        }
         // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
         // place layered eye_cornea + 1-voxel brow overhang & hard-edge eyelid_skin shutter (LOD0 & LOD1)
         for (const s of [-1, 1]) {
@@ -654,8 +675,9 @@ export function buildVisual(ctx = {}) {
     drawSaltCrystalCluster(draw, [-26, -21], 19.0, 3.6, 3.0);
   });
 
-  part('tail_1', 'tail_0', [0, 13, -28], [-7, 6, -41], [7, 23, -22], (draw) => {
+  part('tail_1', 'tail_0', [0, 13, -28], [-7, 6, -41], [7, 23, -20], (draw) => {
     plugT1.draw(draw.loft, PAL.seaBlueDark);
+    draw.rod([[0, 13.0, -22.5, 4.4], [0, 13.0, -28.0, 4.2], [0, 12.6, -32.0, 3.8]], PAL.seaBlueDark);
     draw.loft(saltBeastProfile, -38, -28, shadeSaltBeastHide);
     drawSaltCrystalCluster(draw, [-36, -31], 17.0, 3.2, 2.0);
   });

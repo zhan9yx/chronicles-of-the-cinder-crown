@@ -164,9 +164,9 @@ export const JOINT_LIMITS = Object.freeze({
   pectoral_L: jointLimits('pectoral_L', false, { rx: [-0.45, 0.45], ry: [-0.6, 0.5], rz: [-0.45, 0.45] }),
   pectoral_R: jointLimits('pectoral_R', false, { rx: [-0.45, 0.45], ry: [-0.5, 0.6], rz: [-0.45, 0.45] }),
   spine_01: jointLimits('spine_01', false, { rx: [-0.22, 0.22], ry: [-0.42, 0.42], rz: [-0.24, 0.24] }),
-  spine_02: jointLimits('spine_02', false, { rx: [-0.24, 0.24], ry: [-0.48, 0.48], rz: [-0.26, 0.26] }),
-  spine_03: jointLimits('spine_03', false, { rx: [-0.26, 0.26], ry: [-0.54, 0.54], rz: [-0.28, 0.28] }),
-  tail_01: jointLimits('tail_01', false, { rx: [-0.28, 0.28], ry: [-0.62, 0.62], rz: [-0.32, 0.32] }),
+  spine_02: jointLimits('spine_02', false, { rx: [-0.18, 0.18], ry: [-0.36, 0.36], rz: [-0.18, 0.18] }),
+  spine_03: jointLimits('spine_03', false, { rx: [-0.18, 0.18], ry: [-0.38, 0.38], rz: [-0.18, 0.18] }),
+  tail_01: jointLimits('tail_01', false, { rx: [-0.20, 0.20], ry: [-0.42, 0.42], rz: [-0.20, 0.20] }),
   tail_02: jointLimits('tail_02', false, { rx: [-0.3, 0.3], ry: [-0.72, 0.72], rz: [-0.35, 0.35] }),
 });
 
@@ -302,14 +302,14 @@ export function buildVisual(ctx = {}) {
     tongue: PAL.tongue,
   });
 
-  const rigHandle = rig(ASSET_ID, VOXEL_SIZE, 'aquatic', normalizedCtx, {
+  const rigHandle = rig(ASSET_ID, VOXEL_SIZE, 'serpentine_aquatic', normalizedCtx, {
     eyeProfile: EYE_PROFILE,
-  eyeSockets: EYE_SOCKETS,
-  motionProfile: MOTION_PROFILE,
+    eyeSockets: EYE_SOCKETS,
+    motionProfile: MOTION_PROFILE,
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 29, tip: 36 },
     lodStep: 2,
   });
 
@@ -317,10 +317,10 @@ export function buildVisual(ctx = {}) {
   const partMat = createMaterialPart(rigHandle);
 
   const plugHead = loftSocketPlug(SNAKEHEAD_PROFILE, 22, -1, 0.34, 2);
-  const plugS1 = loftSocketPlug(SNAKEHEAD_PROFILE, 8, 1, 0.3, 2);
-  const plugS2 = loftSocketPlug(SNAKEHEAD_PROFILE, -4, 1, 0.3, 2);
-  const plugS3 = loftSocketPlug(SNAKEHEAD_PROFILE, -16, 1, 0.3, 2);
-  const plugT1 = loftSocketPlug(SNAKEHEAD_PROFILE, -28, 1, 0.3, 2);
+  const plugS1 = loftSocketPlug(SNAKEHEAD_PROFILE, 8, 1, 0.62, 3);
+  const plugS2 = loftSocketPlug(SNAKEHEAD_PROFILE, -4, 1, 0.62, 3);
+  const plugS3 = loftSocketPlug(SNAKEHEAD_PROFILE, -16, 1, 0.62, 3);
+  const plugT1 = loftSocketPlug(SNAKEHEAD_PROFILE, -28, 1, 0.62, 3);
 
   // 1. TORSO: Broad muscular anterior trunk with gill covers, dorsal fin origin & ventral fins
   partMat('torso', 'root', [0, 10, 14], [-9, 0, 6], [9, 25, 24], ({ point, loft }) => {
@@ -383,17 +383,57 @@ export function buildVisual(ctx = {}) {
       // Tubular anterior sensory nostrils near snout tip
       point(s * 2, 12, 36, PAL.umberDeep);
     }
+    // Sealed throat bulkhead + vaulted palate cavity
+    for (let z = 26; z <= 29; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 6; y <= 10; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 31; z <= 33; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 9 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 6; y < roofY; y++) clear(x, y, z);
+        point(x, roofY, z, PAL.palate);
+      }
+    }
+    for (let z = 34; z <= 39; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 6; y <= 8; y++) clear(x, y, z);
+      }
+    }
   });
 
   // 3. JAW: Slightly protruding lower snakehead jaw with sharp fine teeth via oralSculpt
-  part('jaw', 'head', [0, 8.4, 27], [-6, 5, 26], [6, 11, 40], ({ point, rod, loft }) => {
-    loft(SNAKEHEAD_PROFILE, 27, 38, mouth.lower);
-    mouth.dentition({ point }, false);
+  part('jaw', 'head', [0, 8, 27], [-6, 3, 27], [6, 11, 40], ({ point, rod, loft }) => {
+    const troughAt = (x) => {
+      const ax = Math.abs(x);
+      return 7 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+    };
+    const safePt = (x, y, z, col) => {
+      if (z >= 31 && z <= 33 && Math.abs(x) <= 2 && y > troughAt(x)) return;
+      point(x, y, z, col);
+    };
+    for (let z = 27; z <= 29; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 7; y <= 9; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    loft(SNAKEHEAD_PROFILE, 27, 38, (x, y, z, v, u, depth) => {
+      if (z >= 31 && z <= 33 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    mouth.dentition({ point: safePt }, false);
     // Signature slightly jutting snakehead lower chin lip at z = 39
-    fillBox(point, -2, 7, 38, 2, 9, 39, (x, y, z) => {
+    fillBox(safePt, -2, 7, 38, 2, 9, 39, (x, y, z) => {
       if (y === 9 && z === 39 && Math.abs(x) <= 1) return PAL.toothIvory;
       return y === 7 ? PAL.bellyShade : PAL.umberDeep;
     });
+    for (let z = 31; z <= 33; z++) {
+      for (let x = -2; x <= 2; x++) {
+        point(x, troughAt(x), z, PAL.tongue);
+      }
+    }
   });
 
   // 4 & 5. PECTORAL_L / PECTORAL_R: Broad muscular fan-shaped pectoral fins
@@ -421,7 +461,7 @@ export function buildVisual(ctx = {}) {
   }
 
   // 6. SPINE_01: Anterior-mid flexible trunk segment with long dorsal fin ribbon
-  partMat('spine_01', 'torso', [0, 11, 8], [-9, 2, -6], [9, 25, 11], ({ point, loft }) => {
+  partMat('spine_01', 'torso', [0, 11, 8], [-9, 2, -6], [9, 25, plugS1.to + 2], ({ point, loft }) => {
     plugS1.draw(loft, (x, y, z) => shadeSnakehead(x, y, z, 0));
     loft(SNAKEHEAD_PROFILE, -4, 8, (x, y, z, v) => {
       if (v > -0.35) return [shadeSnakehead(x, y, z, v), 'iridescent_scale'];
@@ -431,36 +471,36 @@ export function buildVisual(ctx = {}) {
   });
 
   // 7. SPINE_02: Mid-posterior flexible trunk segment with long dorsal + anal fin flush at y = 0
-  partMat('spine_02', 'spine_01', [0, 11, -4], [-8, 0, -18], [8, 25, -1], ({ point, loft }) => {
+  partMat('spine_02', 'spine_01', [0, 11, -4], [-8, 0, -18], [8, 25, plugS2.to + 2], ({ point, loft }) => {
     plugS2.draw(loft, (x, y, z) => shadeSnakehead(x, y, z, 0));
     loft(SNAKEHEAD_PROFILE, -16, -4, (x, y, z, v) => {
       if (v > -0.35) return [shadeSnakehead(x, y, z, v), 'iridescent_scale'];
       return shadeSnakehead(x, y, z, v);
     });
-    drawDorsalFinRibbon(point, -16, -4, 5);
-    drawAnalFinRibbon(point, -16, -5, 0);
+    drawDorsalFinRibbon(point, -16, 0, 5);
+    drawAnalFinRibbon(point, -16, 0, 0);
   });
 
   // 8. SPINE_03: Posterior flexible trunk segment with continuous dorsal + anal fins
-  partMat('spine_03', 'spine_02', [0, 10.5, -16], [-7, 0, -30], [7, 23, -13], ({ point, loft }) => {
+  partMat('spine_03', 'spine_02', [0, 10.5, -16], [-7, 0, -30], [7, 23, plugS3.to + 2], ({ point, loft }) => {
     plugS3.draw(loft, (x, y, z) => shadeSnakehead(x, y, z, 0));
     loft(SNAKEHEAD_PROFILE, -28, -16, (x, y, z, v) => {
       if (v > -0.35) return [shadeSnakehead(x, y, z, v), 'iridescent_scale'];
       return shadeSnakehead(x, y, z, v);
     });
-    drawDorsalFinRibbon(point, -28, -16, 4);
-    drawAnalFinRibbon(point, -28, -16, 1);
+    drawDorsalFinRibbon(point, -28, -12, 4);
+    drawAnalFinRibbon(point, -28, -12, 1);
   });
 
   // 9. TAIL_01: Muscular narrowing caudal peduncle with dorsal & anal fin tapers
-  partMat('tail_01', 'spine_03', [0, 10.2, -28], [-5, 2, -41], [5, 21, -25], ({ point, loft }) => {
+  partMat('tail_01', 'spine_03', [0, 10.2, -28], [-5, 2, -41], [5, 21, plugT1.to + 2], ({ point, loft }) => {
     plugT1.draw(loft, (x, y, z) => shadeSnakehead(x, y, z, 0));
     loft(SNAKEHEAD_PROFILE, -39, -28, (x, y, z, v) => {
       if (v > -0.3) return [shadeSnakehead(x, y, z, v), 'iridescent_scale'];
       return shadeSnakehead(x, y, z, v);
     });
-    drawDorsalFinRibbon(point, -36, -28, 3);
-    drawAnalFinRibbon(point, -36, -28, 3);
+    drawDorsalFinRibbon(point, -36, -24, 3);
+    drawAnalFinRibbon(point, -36, -24, 3);
   });
 
   // 10. TAIL_02: Signature broad rounded fan-shaped snakehead caudal fin with dark bands

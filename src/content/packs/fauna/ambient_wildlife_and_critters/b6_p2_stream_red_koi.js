@@ -118,7 +118,7 @@ export const motionProfile = Object.freeze({
   bendSign: 1,
   idle: 'coil',
   tailLag: 0.88,
-  strideHz: 2.35,
+  strideHz: 1.85,
   sway: 0.15,
   bob: 0.016,
   jawOpen: 0.36,
@@ -260,11 +260,11 @@ function resolveActionName(action) {
 }
 
 export function buildVisual(ctx = {}) {
-  const hinge = [0, 10, 23];
+  const hinge = [0, 11, 22];
   const mouth = oralSculpt(koiProfile, {
     hinge,
     lip: (z) => 10.6 + 0.05 * (z - 23),
-    tip: 32,
+    tip: 31,
     baleen: false,
     skin: shadeKoiBody,
     gum: PALETTE.gum,
@@ -282,7 +282,7 @@ export function buildVisual(ctx = {}) {
   const plugT2 = loftSocketPlug(koiProfile, -31, 1, 0.44, 3);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'serpentine_aquatic', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 24, tip: 31 },
     limits: KOI_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -299,8 +299,11 @@ export function buildVisual(ctx = {}) {
 
   // 2. HEAD (operculum, amber-gold eyes, Kohaku crown blaze, upturned barbels, upper snout)
   part('head', 'spine_0', [0, 13, 16], [-8, 5, 10], [8, 21, 35], (draw) => {
+    const roofAt = (x) => 12 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+    const inRoofCut = (x, y, z) => z >= 26 && z <= 28 && Math.abs(x) <= 2 && y < roofAt(x);
     plugHead.draw(draw.loft, PALETTE.creamWhite);
-    draw.loft(koiProfile, 16, 32, mouth.upper);
+    draw.rod([[0, 13, 16, 4.6], [0, 13, 11, 4.2]], PALETTE.creamWhite);
+    draw.loft(koiProfile, 16, 32, (x, y, z, v, u, d) => (inRoofCut(x, y, z) ? null : mouth.upper(x, y, z, v, u, d)));
 
     // Amber-gold koi eyes (`eye_cornea`) with orbital scale lids (`eyelid_skin`)
     for (const s of [-1, 1]) {
@@ -324,13 +327,34 @@ export function buildVisual(ctx = {}) {
       );
       draw.point(s * 6, 12, 34, PALETTE.barbelTip);
     }
+    // Sealed throat bulkhead + vaulted palate inside koi oral cavity
+    for (let z = 21; z <= 24; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 9; y <= 13; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 26; z <= 28; z++) {
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, roofAt(x), z, PALETTE.palate);
+      }
+    }
   });
 
   // 3. JAW (articulated lower koi lip/jaw via oralSculpt)
-  part('jaw', 'head', hinge, [-4, 6, 21], [4, 14, 33], (draw) => {
-    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-1.152, 10, 23, 1.25], [1.152, 10, 23, 1.25]], mouth.meta.gum);
-    draw.loft(koiProfile, 22, 31, mouth.lower);
+  part('jaw', 'head', hinge, [-4, 6, 22], [4, 14, 33], (draw) => {
+    const troughAt = (x) => 10 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+    const inTroughCut = (x, y, z) => z >= 26 && z <= 28 && Math.abs(x) <= 2 && y > troughAt(x);
+    for (let z = 22; z <= 24; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 10; y <= 12; y++) draw.point(x, y, z, mouth.meta.gum);
+      }
+    }
+    draw.loft(koiProfile, 23, 31, (x, y, z, v, u, d) => (inTroughCut(x, y, z) ? null : mouth.lower(x, y, z, v, u, d)));
+    for (let z = 26; z <= 28; z++) {
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, troughAt(x), z, PALETTE.tongue);
+      }
+    }
   });
 
   // 4-5. PAIRED PECTORAL FINS (`fin_L`, `fin_R`) — broad silky fan fins
@@ -392,7 +416,8 @@ export function buildVisual(ctx = {}) {
   for (const [tag, s] of [['L', -1], ['R', 1]]) {
     const xLo = s < 0 ? -9 : 1;
     const xHi = s < 0 ? -1 : 9;
-    part(`pelvic_${tag}`, 'spine_1', [s * 3, 6, 1], [xLo, 0, -9], [xHi, 8, 3], (draw) => {
+    part(`pelvic_${tag}`, 'spine_1', [s * 3, 6, 1], [xLo, 0, -9], [xHi, 11, 3], (draw) => {
+      draw.rod([[s * 1.5, 9.8, 1.5, 1.9], [s * 3.0, 5.4, 1.0, 1.5]], PALETTE.creamWhite);
       for (let i = 0; i <= 5; i++) {
         const t = i / 5;
         const x = s * Math.round(2.5 + t * 4.5);

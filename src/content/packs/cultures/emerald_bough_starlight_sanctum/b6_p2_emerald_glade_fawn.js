@@ -110,7 +110,7 @@ export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'prowl',
   hearing: 'deer',
-  strideHz: 2.35,
+  strideHz: 1.95,
   sway: 0.052,
   lateral: 0.022,
   counter: 0.048,
@@ -424,7 +424,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 35, tip: 42 },
     solve(n, t, clip) {
       const isSpecial = clip === 'special' || clip === 'roar';
       const isNibble = clip === 'attack_bite';
@@ -458,8 +458,9 @@ export function build(ctx = {}) {
         const ix = Math.round(x) - lo[0];
         const iy = Math.round(y) - lo[1];
         const iz = Math.round(z) - lo[2];
-        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
-          g.set(ix, iy, iz, c, mat);
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          if (c) g.set(ix, iy, iz, c, mat);
+          else g.clear(ix, iy, iz);
         }
       };
       rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
@@ -492,21 +493,36 @@ export function build(ctx = {}) {
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, FUR_FAWN_GOLD);
 
-    // Gentle glossy dark doe eyes with warm cream highlight & soft pale eye ring (semantic eyelid + cornea)
+    // Option B recessed glossy dark doe eyes with warm cream highlight & overhanging brow rim (recess >= 1.0 vox)
     for (const sx of [-1, 1]) {
-      for (let x = Math.min(sx * 4, sx * 5); x <= Math.max(sx * 4, sx * 5); x++) {
-        for (let y = 49; y <= 52; y++) {
-          for (let z = 34; z <= 37; z++) {
-            const isCore = y >= 50 && y <= 51 && z >= 35 && z <= 36;
-            if (isCore) {
-              const col = (y === 51 && z === 36 && Math.abs(x) === 5) ? EYE_SPARKLE : EYE_DOE;
-              setMat(x, y, z, col, 'eye_cornea');
-            } else if (y === 52 || y === 49 || z === 34 || z === 37) {
-              setMat(x, y, z, BELLY_CREAM, 'eyelid_skin');
-            }
+      for (let y = 49; y <= 52; y++) {
+        for (let z = 34; z <= 37; z++) {
+          const isCore = y >= 50 && y <= 51 && z >= 35 && z <= 36;
+          if (isCore) {
+            setMat(sx * 3, y, z, 0x111014, 1);
+            const col = (y === 51 && z === 36) ? EYE_SPARKLE : EYE_DOE;
+            setMat(sx * 4, y, z, col, 'eye_cornea');
+            setMat(sx * 5, y, z, 0, 0);
+          } else if (y === 52 || y === 49 || z === 34 || z === 37) {
+            setMat(sx * 4, y, z, BELLY_CREAM, 'eyelid_skin');
+            setMat(sx * 5, y, z, BELLY_CREAM, 'eyelid_skin');
           }
         }
       }
+    }
+    // Throat bulkhead (z = 34..35) + vaulted palate roof (z = 37..39) + open oral airway
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 44; y <= 48; y++) {
+        for (let z = 34; z <= 35; z++) setMat(x, y, z, mouth.meta.throat, 1);
+      }
+      const yRoof = 47 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+      for (let z = 37; z <= 39; z++) {
+        for (let y = 42; y < yRoof; y++) setMat(x, y, z, 0, 0);
+        setMat(x, yRoof, z, ORAL_PALATE, 1);
+      }
+    }
+    for (let z = 39; z <= 43; z++) {
+      for (let x = -1; x <= 1; x++) setMat(x, 45, z, 0, 0);
     }
     // Soft cream crown tuft between ears (no antlers yet on young fawn)
     point(0, 54, 33, SPOT_CREAM);
@@ -514,8 +530,16 @@ export function build(ctx = {}) {
   });
 
   // 5. Delicate Lower Jaw (`jaw`)
-  add('jaw', 'head', [0, 46, 34], [-4, 43, 33], [4, 47, 43], ({ rod, loft }) => {
+  addEye('jaw', 'head', [0, 46, 34], [-4, 43, 33], [4, 47, 43], ({ rod, loft }, setMat) => {
     loft(BODY_PROFILE, 34, 42, mouth.lower);
+    // Cupped lower fawn tongue trough (z = 37..39)
+    for (let x = -2; x <= 2; x++) {
+      const yTop = 46 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+      for (let z = 37; z <= 39; z++) {
+        for (let y = 43; y <= 47; y++) setMat(x, y, z, 0, 0);
+        for (let y = 43; y <= yTop; y++) setMat(x, y, z, ORAL_TONGUE, 1);
+      }
+    }
   });
 
   // 6. Wide Soft Leaf-Shaped Fawn Ears (`ear_L`, `ear_R`)

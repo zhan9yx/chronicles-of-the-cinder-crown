@@ -397,7 +397,7 @@ function buildBrimstoneTwinsalamanderRig(assetId, options = {}) {
     assetId,
     VOXEL_SIZE,
     'quadruped',
-    { lodLevel },
+    { ...options, lodLevel },
     {
       oral: mouthFlame.meta,
       limits: SALAMANDER_JOINT_LIMITS,
@@ -630,14 +630,33 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
       }
     );
 
-    part(
+    sculptBoneWithMat(
+      kernel,
       h.jawName,
       h.headName,
       [h.dx, 17, 27],
       [evenLo(h.dx - 8), 6, 24],
       [Math.ceil(h.dx + 8), 20, 45],
       (draw) => {
+        // Solid TMJ condyle hinge bar seated inside head at pivot z=27 so bite never splits
+        draw.rod(
+          [
+            [h.dx - 4.2, 17.4, 26.8, 2.8],
+            [h.dx + 4.2, 17.4, 26.8, 2.8],
+          ],
+          h.mouth.meta.gum
+        );
         loftShifted(draw, head, 26, 43, h.dx, h.mouth.lower);
+        // Deeply contoured lower tongue trough across oral scan zone z=34..40
+        for (let z = 34; z <= 40; z++) {
+          for (let dx = -3; dx <= 3; dx++) {
+            const ax = Math.abs(dx);
+            const troughY = 16 - (ax === 0 ? 4 : ax === 1 ? 2 : ax === 2 ? 1 : 0);
+            for (let y = troughY + 1; y <= 17; y++) draw.clear(h.dx + dx, y, z);
+            draw.point(h.dx + dx, troughY, z, h.mouth.meta.tongue);
+            draw.point(h.dx + dx, troughY - 1, z, h.mouth.meta.tongue);
+          }
+        }
         // Signature inflated glowing sulfur/venom throat sac beneath the mandible
         fillEllipsoid(draw, h.dx, 11.4, 32.8, 5.2, 4.2, 5.6, (x, y, z) =>
           y < 10.2 ? h.sacHighlight(x, y, z) : h.sacGlow(x, y, z)
@@ -765,8 +784,9 @@ export function createInstance(options = {}) {
   return buildVisual(options);
 }
 
-export function build(options = {}) {
-  return buildVisual(options);
+export function build(idOrCtx = ASSET_ID, ctx = {}) {
+  const opts = typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : ctx;
+  return buildVisual(opts);
 }
 
 export const BRIMSTONE_TWINSALAMANDER_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyArchetypeBase({

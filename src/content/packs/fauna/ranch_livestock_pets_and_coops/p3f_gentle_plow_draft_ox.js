@@ -242,7 +242,7 @@ export function buildVisual(ctx = {}) {
     { ...ctx, lodLevel },
     {
       lodStep: 2,
-      oral: mouth.meta,
+      oral: { ...mouth.meta, back: 34, tip: 41 },
       limits,
       motionFit,
       motionProfile: MOTION_PROFILE,
@@ -377,16 +377,51 @@ export function buildVisual(ctx = {}) {
 
         box(point, side * 2, 41, 45, side * 3, 42, 46, pal.muzzleNostril);
       }
+      // Sealed throat bulkhead + vaulted palate cavity
+      for (let z = 31; z <= 34; z += 1) {
+        for (let x = -2; x <= 2; x += 1) {
+          for (let y = 39; y <= 43; y += 1) point(x, y, z, mouth.meta.throat);
+        }
+      }
+      for (let z = 36; z <= 38; z += 1) {
+        for (let x = -2; x <= 2; x += 1) {
+          const ax = Math.abs(x);
+          const roofY = 42 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+          for (let y = b; y < roofY; y += 1) g.clear(x - a, y - b, z - c);
+          point(x, roofY, z, pal.oralPalateHex);
+        }
+      }
     });
   }
 
   // 5. Jaw (OralSculpt lower jaw + solid broad bovine chin for LOD1 robustness)
-  part('jaw', 'head', jawHinge, [-7, 34, 30], [7, 44, 46], ops => {
+  part('jaw', 'head', jawHinge, [-7, 34, 32], [7, 44, 46], ops => {
     const { point, loft } = ops;
-    loft(headProfile, jawHinge[2], 45, mouth.lower);
-    mouth.dentition(ops, false);
+    const troughAt = (x) => {
+      const ax = Math.abs(x);
+      return 40 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+    };
+    const safePt = (x, y, z, col, mat) => {
+      if (z >= 36 && z <= 38 && Math.abs(x) <= 2 && y > troughAt(x)) return;
+      point(x, y, z, col, mat);
+    };
+    for (let z = 32; z <= 34; z += 1) {
+      for (let x = -1; x <= 1; x += 1) {
+        for (let y = 40; y <= 42; y += 1) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    loft(headProfile, jawHinge[2], 45, (x, y, z, v, u, depth) => {
+      if (z >= 36 && z <= 38 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    mouth.dentition({ ...ops, point: safePt }, false);
     // Solid lower chin (guarantees non-empty LOD1)
-    box(point, -4, 36, 33, 4, 39, 43, pal.muzzlePinkGrey);
+    box(safePt, -4, 36, 33, 4, 39, 43, pal.muzzlePinkGrey);
+    for (let z = 36; z <= 38; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        point(x, troughAt(x), z, pal.oralTongueHex);
+      }
+    }
   });
 
   // 6. Swishing Tufted 3-Segment Bovine Tail (tail_0 -> tail_1 -> tail_2)

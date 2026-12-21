@@ -310,7 +310,7 @@ export function buildVisual(ctx = {}) {
   const plugAbd1 = loftSocketPlug(bugProfile, -24, 1, 0.38, 3);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'arachnid', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 27, tip: 34 },
     limits: SCYTHEBUG_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -413,8 +413,12 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
 
     for (const s of [-1, 1]) {
       // Option B phosphorescent lime-green compound eyes (eye_cornea) + chitin orbital rim (eyelid_skin)
-      const eyeDraw = { point: (x, y, z, col) => draw.point(x, y, z, col, 'eye_cornea') };
-      fillEllipsoid(eyeDraw, s * 5.6, 25.4, 25.6, 2.2, 2.4, 2.4, (x, y, z) =>
+      const eyeDraw = {
+        point: (x, y, z, col) => {
+          if (Math.abs(x) <= 5) draw.point(x, y, z, col, 'eye_cornea');
+        },
+      };
+      fillEllipsoid(eyeDraw, s * 4.6, 25.4, 25.6, 1.5, 2.2, 2.2, (x, y, z) =>
         (x + y + z) % 3 === 0 ? PAL.fungusCoreBright : PAL.eyeLime,
       );
       for (let dz = 24; dz <= 27; dz++) {
@@ -442,20 +446,60 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
         PAL.mandibleIvory,
       );
     }
+    // Sealed throat bulkhead + vaulted buccal palate
+    for (let z = 24; z <= 27; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 21; y <= 25; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 29; z <= 31; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 24 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 18; y < roofY; y++) draw.clear(x, y, z);
+        draw.point(x, roofY, z, PAL.palateDark);
+      }
+    }
+    for (let z = 32; z <= 35; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 22; y <= 23; y++) draw.clear(x, y, z);
+      }
+    }
   });
 
   // 6. JAW (lower arthropod labium & secondary serrated palps)
-  part('jaw', 'head', hinge, [-6, 19, 24], [6, 24, 34], (draw) => {
-    draw.loft(bugProfile, 25, 31, mouth.lower);
-    mouth.dentition(draw, false);
+  part('jaw', 'head', hinge, [-6, 18, 25], [6, 24, 34], (draw) => {
+    const troughAt = (x) => {
+      const ax = Math.abs(x);
+      return 22 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+    };
+    const safePt = (x, y, z, col) => {
+      if (z >= 29 && z <= 31 && Math.abs(x) <= 2 && y > troughAt(x)) return;
+      draw.point(x, y, z, col);
+    };
+    for (let z = 25; z <= 27; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 22; y <= 24; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    draw.loft(bugProfile, 25, 31, (x, y, z, v, u, depth) => {
+      if (z >= 29 && z <= 31 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    mouth.dentition({ ...draw, point: safePt }, false);
     for (const s of [-1, 1]) {
       draw.rod(
         [
-          [s * 2.2, 21.0, 29.0, 0.8],
-          [s * 1.4, 20.8, 32.8, 0.6],
+          [s * 2.2, 20.0, 29.0, 0.8],
+          [s * 1.4, 20.0, 32.8, 0.6],
         ],
         PAL.mandibleIvory,
       );
+    }
+    for (let z = 29; z <= 31; z++) {
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, troughAt(x), z, PAL.tongueSpore);
+      }
     }
   });
 

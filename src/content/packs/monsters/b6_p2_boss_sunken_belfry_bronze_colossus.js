@@ -220,6 +220,10 @@ function buildBronzeColossusRig(id = ASSET_ID, ctx = {}) {
 
   const kernel = rig(id, VOXEL_SIZE, 'biped', ctx, {
     oral: mouth.meta,
+    limits: {
+      torso: { rx: [-0.2, 0.2], ry: [-0.26, 0.26], rz: [-0.16, 0.16] },
+      arm_L_upper: { rx: [-1.1, 0.8], ry: [-0.45, 0.45], rz: [-0.35, 0.55] },
+    },
     motionFit: MOTION_FIT,
     motionProfile: MOTION_PROFILE,
     availableActions: AVAILABLE_ACTIONS,
@@ -235,8 +239,9 @@ function buildBronzeColossusRig(id = ASSET_ID, ctx = {}) {
         const ix = Math.round(x) - lo[0];
         const iy = Math.round(y) - lo[1];
         const iz = Math.round(z) - lo[2];
-        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
-          g.set(ix, iy, iz, c, mat);
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          if (!c) g.clear(ix, iy, iz);
+          else g.set(ix, iy, iz, c, mat);
         }
       };
       rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
@@ -257,11 +262,16 @@ function buildBronzeColossusRig(id = ASSET_ID, ctx = {}) {
       return bronzeShade(x, y, 2);
     });
     fillBox(draw, -8, 25, -13, 8, 34, -10, (x, y) => (y === 25 ? PAL.verdigrisMid : bronzeShade(x, y, -12)));
+    // Solid upper waist pedestal so torso socket stays fully seated at LOD0/LOD1
+    fillEllipsoid(draw, 0, 41, -3, 10.5, 5.5, 8.5, PAL.ironDark);
   });
 
   // 2. TORSO (monumental patinated bronze cuirass + bell-relief chest & amber resonant core + twin back belfry chimes)
   part('torso', 'pelvis', [0, 44, -1], [-19, 32, -16], [19, 73, 16], (draw) => {
     plugPelvisTorso.draw(draw.loft, PAL.ironDark);
+    // Deep vertical waist socket inside pelvis + shoulder socket anchor for arm_L_upper
+    fillEllipsoid(draw, 0, 39, -3, 10.2, 7.8, 8.5, PAL.ironDark);
+    fillEllipsoid(draw, -13, 62, 1, 6.5, 5.5, 5.5, PAL.ironDark);
     draw.loft(spine, -3, 8, (x, y, z, ny) => {
       // Horizontal embossed cathedral bell-bands across cuirass
       if (y === 44 || y === 60) return PAL.goldBand;
@@ -315,15 +325,37 @@ function buildBronzeColossusRig(id = ASSET_ID, ctx = {}) {
     plugNeckHead.draw(draw.loft, PAL.ironDark);
     draw.loft(head, 5, 20, mouth.upper);
     mouth.dentition(draw, true);
+    // Vaulted resonant palate roof & sealed throat bulkhead
+    for (let z = 11; z <= 18; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const vault = ax === 0 ? 3 : ax === 1 ? 2 : 0;
+        const yRoof = 70 + vault;
+        for (let y = 65; y < yRoof; y++) setMat(x, y, z, 0);
+        draw.point(x, yRoof, z, ax <= 1 ? PAL.oralPalate : PAL.oralGum);
+      }
+    }
+    for (let z = 7; z <= 10; z++) {
+      for (let y = 66; y <= 73; y++) {
+        for (let x = -4; x <= 4; x++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
 
-    // Glowing amber-gold twin visor eyes (semantic visor rim eyelid + protruding glowing lenses)
+    // Glowing amber-gold twin visor eyes (recessed behind overhanging visor rim eyelid)
+    for (let x = -6; x <= 6; x++) {
+      for (let y = 73; y <= 76; y++) {
+        for (let z = 18; z <= 21; z++) {
+          setMat(x, y, z, 0);
+        }
+      }
+    }
     for (let x = -6; x <= 6; x++) {
       for (let y = 73; y <= 76; y++) {
         for (let z = 16; z <= 21; z++) {
-          const isEye = y >= 74 && y <= 75 && z >= 18 && z <= 21 && Math.abs(x) >= 2 && Math.abs(x) <= 5;
+          const isEye = y >= 74 && y <= 75 && z >= 18 && z <= 19 && Math.abs(x) >= 2 && Math.abs(x) <= 5;
           if (isEye) {
             setMat(x, y, z, Math.abs(x) === 3 || Math.abs(x) === 4 ? PAL.coreHot : PAL.coreGlow, 'eye_cornea');
-          } else if (z <= 20 && (y === 76 || y === 73 || Math.abs(x) === 6 || Math.abs(x) <= 1)) {
+          } else if (z >= 18 && z <= 21 && (y === 76 || y === 73 || Math.abs(x) === 6 || Math.abs(x) <= 1)) {
             setMat(x, y, z, PAL.visorRim, 'eyelid_skin');
           }
         }
@@ -356,7 +388,22 @@ function buildBronzeColossusRig(id = ASSET_ID, ctx = {}) {
 
   // 5. JAW (independent articulated bronze visor-jaw carved by oralSculpt)
   part('jaw', 'head', [0, 69, 9], [-9, 63, 7], [9, 72, 21], (draw) => {
-    draw.loft(head, 8, 19, mouth.lower);
+    draw.loft(head, 8, 19, (x, y, z, v, u, depth) => {
+      if (z >= 11 && z <= 18 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const troughY = 69 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        if (y > troughY) return null;
+        if (y === troughY) return ax <= 1 ? PAL.oralTongue : PAL.oralGum;
+      }
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    for (let z = 11; z <= 18; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const troughY = 69 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        draw.point(x, troughY, z, ax <= 1 ? PAL.oralTongue : PAL.oralGum);
+      }
+    }
     mouth.dentition(draw, false);
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     draw.rod([[-2.132, 69, 9, 1.75], [2.132, 69, 9, 1.75]], mouth.meta.gum);
@@ -447,7 +494,9 @@ function buildBronzeColossusRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 7. LEFT HEAVY BELL-RIM ROUND SHIELD ARM CHAIN: arm_L_upper -> arm_L_lower -> shield_L
-  part('arm_L_upper', 'torso', [-17, 62, 1], [-28, 40, -9], [-10, 72, 11], (draw) => {
+  part('arm_L_upper', 'torso', [-17, 62, 1], [-28, 40, -9], [-4, 72, 11], (draw) => {
+    // Deep shoulder ball-socket inside torso so attack_claw_l never splits
+    fillEllipsoid(draw, -12, 62, 1, 7.2, 5.6, 5.8, PAL.ironMid);
     draw.rod(
       [
         [-17, 62, 1, 4.6],

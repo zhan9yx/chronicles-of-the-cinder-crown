@@ -318,7 +318,7 @@ export function buildVisual(ctx = {}) {
   const isOral = (c) => c === PALETTE.gum || c === PALETTE.palate || c === PALETTE.tongue || c === mouth.meta.throat;
 
   const model = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 21, tip: 28 },
     limits: GECKO_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -410,7 +410,6 @@ export function buildVisual(ctx = {}) {
           const col = isGlint ? PALETTE.eyeGlint : isPupil ? PALETTE.eyePupil : PALETTE.eyeGold;
           draw.point(s * 6, ey, ez, col, 'eye_cornea');
           draw.point(s * 7, ey, ez, col, 'eye_cornea');
-          draw.point(s * 8, ey, ez, col, 'eye_cornea');
         }
       }
       for (let ez = 20; ez <= 23; ez++) {
@@ -421,18 +420,47 @@ export function buildVisual(ctx = {}) {
         draw.point(s * 7, 22, ez, 0x92400e, 'eyelid_skin');
       }
     }
+    // Sealed throat bulkhead + vaulted palate cavity
+    for (let z = 18; z <= 21; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 14; y <= 18; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 23; z <= 25; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 17 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 11; y < roofY; y++) draw.clear(x, y, z);
+        draw.point(x, roofY, z, PALETTE.palate);
+      }
+    }
   });
 
   // 8. Articulated Lower Gecko Jaw with masked outer edge & solid chin for LOD1 safety
-  part('jaw', 'head', [0, 16, 19], [-8, 10, 17], [8, 18, 32], (draw) => {
+  part('jaw', 'head', [0, 16, 19], [-8, 10, 19], [8, 18, 32], (draw) => {
+    const troughAt = (x) => {
+      const ax = Math.abs(x);
+      return 15 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+    };
+    for (let z = 19; z <= 21; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 15; y <= 17; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
     draw.loft(headProfile, 19, 30, (x, y, z, v, u, depth) => {
+      if (z >= 23 && z <= 25 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
       if (y < Math.round(15.8 - Math.max(0, z - 19) * 0.12) && (Math.abs(u) >= 0.64 || z >= 28)) return shadeHead(x, y, z, v, u);
       const c = mouth.lower(x, y, z, v, u, depth);
       if (c == null) return null;
       if (isOral(c) && (Math.abs(u) >= 0.48 || z >= 27)) return shadeHead(x, y, z, v, u);
       return c;
     });
-    draw.rod([[-2.0, 13.0, 23.0, 1.3], [2.0, 13.0, 23.0, 1.3]], PALETTE.bellyCream);
+    draw.rod([[-2.0, 11.2, 23.0, 1.0], [2.0, 11.2, 23.0, 1.0]], PALETTE.bellyCream);
+    for (let z = 23; z <= 25; z++) {
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, troughAt(x), z, PALETTE.tongue);
+      }
+    }
   });
 
   // 9-14. Forelegs: Splayed Gecko Arm -> Lower Foreleg (y >= 3) -> Wide Adhesive Toe-Pad Foot (y = 0..5)

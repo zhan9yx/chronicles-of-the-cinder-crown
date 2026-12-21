@@ -276,7 +276,7 @@ export function buildVisual(ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 12, tip: 17 },
     lodStep: 2,
   });
 
@@ -298,6 +298,10 @@ export function buildVisual(ctx = {}) {
   partMat('head', 'torso', [0, 11, 9], [-14, 7, 6], [14, 27, 20], ({ point, rod, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeMudCarapace(x, y, z));
     loft(FIDDLER_PROFILE, 9, 16, (x, y, z, v, u, depth) => {
+      if (z >= 13 && z <= 16 && Math.abs(x) <= 2) {
+        if (Math.abs(x) <= 1 && y < 12) return null;
+        if (Math.abs(x) <= 1 && y === 12) return PAL.palate;
+      }
       if (z >= 12) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
@@ -307,22 +311,37 @@ export function buildVisual(ctx = {}) {
       return shadeMudCarapace(x, y, z);
     });
 
+    // Solid throat bulkhead sealing mouth interior + sculpted palatal vault
+    for (let z = 10; z <= 12; z++) {
+      for (let y = 7; y <= 11; y++) {
+        for (let x = -2; x <= 2; x++) {
+          point(x, y, z, mouth.meta.throat);
+        }
+      }
+    }
+    for (let z = 14; z <= 15; z++) {
+      for (const sx of [-2, 2]) point(sx, 10, z, PAL.gum);
+      for (let x = -1; x <= 1; x++) point(x, 12, z, PAL.palate);
+    }
+
     mouth.dentition({ point }, true);
 
-    // Tall slender erect fiddler-crab eyestalks with glossy black corneas & crisp glint
+    // Tall slender erect fiddler-crab eyestalks with recessed orbital hoods & glossy black corneas
     for (const s of [-1, 1]) {
       rod(
         [
           [s * 3.5, 13.5, 12.5, 1.0],
-          [s * 4.5, 18, 13.5, 0.9],
-          [s * 5, 22.5, 14, 1.1],
+          [s * 4.5, 18, 13.2, 0.9],
+          [s * 5, 22.5, 13.4, 1.1],
         ],
         PAL.mudOchre
       );
-      fillBox(point, s * 5 - 1, 20, 12, s * 5 + 1, 21, 15, PAL.mudOchre, 'eyelid_skin');
-      fillBox(point, s * 5 - 1, 24, 12, s * 5 + 1, 25, 15, PAL.mudOchre, 'eyelid_skin');
-      fillBox(point, s * 5 - 1, 22, 13, s * 5 + 1, 23, 15, (x, y, z) => {
-        if (z === 15 && y === 23 && x === s * 5) return PAL.eyeGlint;
+      // Dark backing behind recessed cornea + overhanging upper/lower orbital hood
+      fillBox(point, s * 5 - 1, 22, 12, s * 5 + 1, 23, 12, PAL.eyeBlack);
+      fillBox(point, s * 5 - 1, 20, 12, s * 5 + 1, 21, 16, PAL.mudOchre, 'eyelid_skin');
+      fillBox(point, s * 5 - 1, 24, 12, s * 5 + 1, 25, 16, PAL.mudOchre, 'eyelid_skin');
+      fillBox(point, s * 5 - 1, 22, 13, s * 5 + 1, 23, 14, (x, y, z) => {
+        if (z === 14 && y === 23 && x === s * 5) return PAL.eyeGlint;
         return PAL.eyeBlack;
       }, 'eye_cornea');
     }
@@ -330,13 +349,23 @@ export function buildVisual(ctx = {}) {
 
   // 3. JAW: Articulated estuarine mud-sifting mouthparts via oralSculpt
   part('jaw', 'head', [0, 9, 12], [-8, 6, 11], [8, 12, 18], ({ point, rod, loft }) => {
-    loft(FIDDLER_PROFILE, 12, 15, mouth.lower);
+    loft(FIDDLER_PROFILE, 12, 15, (x, y, z, v, u, depth) => {
+      if (z >= 14 && z <= 15 && Math.abs(x) <= 2) {
+        if (Math.abs(x) >= 2 && y > 7) return null;
+        if (Math.abs(x) <= 1 && y > 9) return null;
+      }
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    for (let z = 14; z <= 15; z++) {
+      for (const sx of [-2, 2]) point(sx, 7, z, PAL.gum);
+      for (let x = -1; x <= 1; x++) point(x, 9, z, PAL.tongue);
+    }
     mouth.dentition({ point }, false);
     for (const s of [-1, 1]) {
       rod(
         [
-          [s * 3, 8.8, 13.5, 1.0],
-          [s * 1.8, 9.0, 16.5, 0.8],
+          [s * 3.8, 8.6, 13.5, 1.0],
+          [s * 3.2, 8.8, 16.5, 0.8],
         ],
         PAL.mudRust
       );

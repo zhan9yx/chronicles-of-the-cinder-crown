@@ -346,10 +346,11 @@ export function build(ctx = {}) {
 function sculptorWithEyeMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, fn) => {
-    if (name !== 'head') return base(name, parent, pivot, lo, hi, fn);
+    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, fn);
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
       const point = (x, y, z, color, mat = 1) => {
         if (mat === 'eye_cornea' || mat === 'eyelid_skin') {
           g.clear(x - a, y - b, z - c);
@@ -374,7 +375,7 @@ function sculptorWithEyeMat(r) {
           }
         }
       }
-      fn({ point, loft, rod });
+      fn({ point, clear, loft, rod });
     });
   };
 }
@@ -404,9 +405,18 @@ function sculptorWithEyeMat(r) {
   });
 
   // 3. Head: Broad Wedge-Shaped Armored Viper Skull, Brow Horns, Venom Fangs & Upper Jaw
-  add('head', 'neck_0', [0, 23, 36], [-11, 17, 33], [11, 33, 60], ({ point, loft }) => {
+  add('head', 'neck_0', [0, 23, 36], [-11, 17, 33], [11, 33, 60], ({ point, clear, loft }) => {
     loft(BODY_PROFILE, 36, 58, mouth.upper);
     mouth.dentition({ point }, true);
+    for (let z = 50; z <= 55; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        const roofY = 23 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 17; y < roofY; y += 1) clear(x, y, z);
+        point(x, roofY, z, ORAL_PALATE);
+        point(x, roofY + 1, z, ORAL_PALATE);
+      }
+    }
     headToNeckPlug.draw(loft, SAND_OCHRE);
 
     // Armored sandstone supraorbital brow ridges, cheek horns & slit eyes
@@ -420,9 +430,11 @@ function sculptorWithEyeMat(r) {
         point(sx * (7 + Math.floor(i * 0.5)), 27 + Math.floor(i * 0.4), 41 - i,
           i >= 3 ? SLAB_RIDGE(sx * 8, 28, 41 - i) : SLAB_STONE(sx * 8, 28, 41 - i));
       }
-      // Glowing amber-red viper eyes with vertical slit pupils
-      for (let dx = 7; dx <= 8; dx += 1) {
-        for (let dy = 25; dy <= 26; dy += 1) {
+      // Glowing amber-red viper eyes with vertical slit pupils (Option B recessed 1 voxel behind orbital rim)
+      for (let dy = 25; dy <= 26; dy += 1) {
+        clear(sx * 8, dy, 47);
+        clear(sx * 8, dy, 48);
+        for (let dx = 6; dx <= 7; dx += 1) {
           point(sx * dx, dy, 47, EYE_AMBER_RED, 'eye_cornea');
           point(sx * dx, dy, 48, EYE_PUPIL, 'eye_cornea');
         }
@@ -442,14 +454,22 @@ function sculptorWithEyeMat(r) {
   });
 
   // 4. Jaw: Wide-Gaping Lower Serpent Mandible with Flickering Forked Crimson Tongue
-  add('jaw', 'head', [0, 21.5, 43], [-7, 17, 42], [7, 24, 62], ({ point, rod, loft }) => {
+  add('jaw', 'head', [0, 21.5, 43], [-7, 17, 42], [7, 24, 62], ({ point, clear, rod, loft }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     rod([[-2.509, 21.8, 43, 1.75], [2.509, 21.8, 43, 1.75]], mouth.meta.gum);
     loft(BODY_PROFILE, 43, 57, mouth.lower);
     mouth.dentition({ point }, false);
+    for (let z = 46; z <= 55; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        const floorY = 22 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = floorY + 1; y <= 24; y += 1) clear(x, y, z);
+        point(x, floorY, z, ORAL_TONGUE);
+      }
+    }
 
     // Flickering forked crimson serpent tongue extending out from jaw tip
-    for (let z = 51; z <= 58; z += 1) {
+    for (let z = 56; z <= 58; z += 1) {
       point(0, 22, z, TONGUE_CRIMSON);
     }
     point(-1, 22, 59, TONGUE_CRIMSON);

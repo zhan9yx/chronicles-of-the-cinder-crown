@@ -150,30 +150,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.048, 0.012, 0.036]),
-      max: Object.freeze([-0.012, 0.072, 0.06]),
+      min: Object.freeze([-0.048, 0.024, 0.036]),
+      max: Object.freeze([-0.012, 0.048, 0.048]),
     }),
-    center: Object.freeze([-0.03, 0.036, 0.048]),
+    center: Object.freeze([-0.03, 0.036, 0.042]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.012,
     pupilShape: 'GlowingCore',
-    irisHex: 0x7af5c4,
-    eyelidHex: 0x4e9e82,
+    irisHex: '#7af5c4',
+    eyelidHex: '#4e9e82',
     nocturnal: true,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.024, 0.012, 0.036]),
-      max: Object.freeze([0.06, 0.072, 0.06]),
+      min: Object.freeze([0.024, 0.024, 0.036]),
+      max: Object.freeze([0.06, 0.048, 0.048]),
     }),
-    center: Object.freeze([0.042, 0.036, 0.048]),
+    center: Object.freeze([0.042, 0.036, 0.042]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.012,
     pupilShape: 'GlowingCore',
-    irisHex: 0x7af5c4,
-    eyelidHex: 0x4e9e82,
+    irisHex: '#7af5c4',
+    eyelidHex: '#4e9e82',
     nocturnal: true,
   }),
 ]);
@@ -509,30 +509,35 @@ export function buildVisual(ctx = {}) {
       // Glowing antenna tip orb
       rod([[s * 7.4, 48.0, -1.4, 1.05], [s * 8.2, 48.6, -2.0, 0.85]], pal.coreGold, 'emissive_rune');
 
-      // Native Option B eyes: solid dark backing + recessed glowing core cornea + brow overhang + eyelid shutter
+      // Native Option B eyes: solid dark backing (z = 3) + 1-voxel recessed cornea (z = 4) behind flush z = 5 brow/face
       for (let dx = 2; dx <= 4; dx++) {
         for (let dy = 36; dy <= 39; dy++) {
           point(s * dx, dy, 3, pal.socketDark);
         }
       }
-      // Layered eye_cornea (ID 30) on exposed front face (x = s*2..4, y = 37..38, z = 4..5)
+      // Reinforce flush forehead & cheek skin rim at z = 5 (normal sprite skin, zero z = 6 goggles)
+      for (let dx = 1; dx <= 4; dx++) {
+        point(s * dx, 40, 5, pal.bodyJade(s * dx, 40, 5));
+        point(s * dx, 35, 5, pal.bodyPale(s * dx, 35, 5));
+      }
+      for (let dy = 36; dy <= 39; dy++) {
+        point(s * 1, dy, 5, pal.bodyPale(s * 1, dy, 5));
+      }
+      // Layered eye_cornea (ID 30) strictly recessed at z = 4 (1 voxel behind z = 5 face)
       for (let dx = 2; dx <= 4; dx++) {
         for (let dy = 37; dy <= 38; dy++) {
-          for (let dz = 4; dz <= 5; dz++) {
-            const isGlint = dx === 2 && dy === 38 && dz === 5;
-            const isPupil = dx === 3 && dy === 37 && dz === 5;
-            const col = isGlint ? pal.eyeGlint : (isPupil ? pal.socketDark : pal.eyeBright);
-            point(s * dx, dy, dz, col, 'eye_cornea');
-          }
+          const isGlint = dx === 2 && dy === 38;
+          const isPupil = dx === 3 && dy === 37;
+          const col = isGlint ? pal.eyeGlint : (isPupil ? pal.socketDark : pal.eyeBright);
+          point(s * dx, dy, 4, col, 'eye_cornea');
         }
       }
-      // Clean flush upper/lower eyelid_skin rims (ID 31) without boxy z = 6 visor occlusion
+      // Flush upper brow & lower orbital rim (`eyelid_skin` at z = 4..5, zero z = 6 overhang)
       for (let dx = 2; dx <= 4; dx++) {
         for (let dz = 4; dz <= 5; dz++) {
           point(s * dx, 39, dz, pal.eyelidJade, 'eyelid_skin');
           point(s * dx, 36, dz, pal.eyelidJade, 'eyelid_skin');
         }
-        point(s * dx, 40, 4, pal.bodyJade(s * dx, 40, 4), 'eyelid_skin');
       }
     }
   });

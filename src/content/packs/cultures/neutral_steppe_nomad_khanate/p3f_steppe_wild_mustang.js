@@ -346,7 +346,7 @@ export function buildSteppeWildMustangRig(id = ASSET_ID, ctx = {}) {
   });
   const _origBone = kernel.bone.bind(kernel);
   kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
-    if (boneName !== 'head' || typeof drawFn !== 'function') {
+    if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
     return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
@@ -370,35 +370,51 @@ export function buildSteppeWildMustangRig(id = ASSET_ID, ctx = {}) {
           g.clear(gx, gy, gz);
         }
       };
-      // Option B recessed eye socket cavity + solid dark backing flush with equine skull
-      for (const _es of [-1, 1]) {
-        for (let _oy = 0; _oy <= 1; _oy++) {
-          for (let _oz = 0; _oz <= 1; _oz++) {
-            clearSem(_es * 4, 74 + _oy, 35 + _oz);
-            clearSem(_es * 5, 74 + _oy, 35 + _oz);
-            stampSem(_es * 2, 74 + _oy, 35 + _oz, 0x111014, 1);
-          }
-          stampSem(_es * 3, 74 + _oy, 34, 0x111014, 1);
-        }
-      }
-      for (const s of [-1, 1]) {
-        for (let oy = 0; oy <= 1; oy++) {
-          for (let oz = 0; oz <= 1; oz++) {
-            const isGlint = oy === 1 && oz === 1;
-            stampSem(s * 3, 74 + oy, 35 + oz, isGlint ? 0xf5f0e6 : 0x261c16, 'eye_cornea');
-            if (oz === 0) {
-              stampSem(s * 4, 74 + oy, 35 + oz, isGlint ? 0xf5f0e6 : 0x261c16, 'eye_cornea');
+      if (boneName === 'head') {
+        // Option B recessed eye socket cavity + solid dark backing (recess >= 1.0 vox)
+        for (const s of [-1, 1]) {
+          for (let oy = 0; oy <= 1; oy++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              clearSem(s * 3, 74 + oy, 35 + oz);
+              clearSem(s * 4, 74 + oy, 35 + oz);
+              clearSem(s * 5, 74 + oy, 35 + oz);
+              stampSem(s * 2, 74 + oy, 35 + oz, 0x111014, 1);
+              const isGlint = oy === 1 && oz === 1;
+              stampSem(s * 3, 74 + oy, 35 + oz, isGlint ? 0xf5f0e6 : 0x261c16, 'eye_cornea');
             }
+            stampSem(s * 3, 74 + oy, 34, 0x111014, 1);
+          }
+          for (let oz = 0; oz <= 1; oz++) {
+            for (let ax = 3; ax <= 4; ax++) {
+              stampSem(s * ax, 76, 35 + oz, 0x7a5233, 'eyelid_skin');
+              stampSem(s * ax, 73, 35 + oz, 0x7a5233, 'eyelid_skin');
+            }
+            stampSem(s * 3, 74, 34, 0x7a5233, 'eyelid_skin');
+            stampSem(s * 3, 75, 34, 0x7a5233, 'eyelid_skin');
           }
         }
-        for (let oz = 0; oz <= 1; oz++) {
-          const outerX = oz === 0 ? 4 : 3;
-          for (let ax = 3; ax <= outerX; ax++) {
-            stampSem(s * ax, 76, 35 + oz, 0x7a5233, 'eyelid_skin');
-            stampSem(s * ax, 73, 35 + oz, 0x7a5233, 'eyelid_skin');
+        // Throat bulkhead (z = 36..39) + vaulted equine palate roof (z = 41..43) + open airway
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 66; y <= 71; y++) {
+            for (let z = 36; z <= 39; z++) stampSem(x, y, z, mouth.meta.throat, 1);
           }
-          stampSem(s * 3, 74, 34, 0x7a5233, 'eyelid_skin');
-          stampSem(s * 3, 75, 34, 0x7a5233, 'eyelid_skin');
+          const yRoof = 67 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+          for (let z = 41; z <= 43; z++) {
+            for (let y = 61; y < yRoof; y++) clearSem(x, y, z);
+            stampSem(x, yRoof, z, PAL.palate, 1);
+          }
+        }
+        for (let z = 42; z <= 47; z++) {
+          for (let x = -1; x <= 1; x++) clearSem(x, 66, z);
+        }
+      } else if (boneName === 'jaw') {
+        // Cupped equine lower tongue trough (z = 41..43)
+        for (let x = -2; x <= 2; x++) {
+          const yTop = 66 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+          for (let z = 41; z <= 43; z++) {
+            for (let y = 63; y <= 70; y++) clearSem(x, y, z);
+            for (let y = 62; y <= yTop; y++) stampSem(x, y, z, PAL.tongue, 1);
+          }
         }
       }
     });
@@ -510,15 +526,16 @@ export function buildSteppeWildMustangRig(id = ASSET_ID, ctx = {}) {
     const side = s < 0 ? 'L' : 'R';
     for (const front of [true, false]) {
       const tag = (front ? 'F' : 'B') + side;
-      const lx = s * (front ? 7.2 : 7.6);
-      const lz = front ? 18.5 : -21.5;
-      const kneeZ = front ? lz - 0.5 : lz - 4.4;
-      const fetlockZ = front ? lz + 0.5 : lz - 1.5;
+      const lx = s * (front ? 7 : 8);
+      const lz = front ? 19 : -21;
+      const kneeZ = front ? lz - 1 : lz - 4;
+      const fetlockZ = front ? lz + 1 : lz - 2;
 
-      part(`leg_${tag}_upper`, 'torso', [lx, 47, lz], [lx - 5, 22, kneeZ - 4], [lx + 5, 52, lz + 5], (draw) => {
+      part(`leg_${tag}_upper`, 'torso', [lx, 47, lz], [Math.min(lx, s * 5) - 5, 22, kneeZ - 4], [Math.max(lx, s * 5) + 5, 56, lz + 5], (draw) => {
         draw.rod(
           [
-            [lx, 48.5, lz, front ? 3.5 : 4.2],
+            [s * (front ? 5.6 : 5.8), 53.0, lz, front ? 3.8 : 4.4],
+            [lx, 48.5, lz, front ? 3.6 : 4.2],
             [lx, 36.5, (lz + kneeZ) * 0.5, front ? 2.9 : 3.3],
             [lx, 24.5, kneeZ, 2.5],
           ],
@@ -526,7 +543,7 @@ export function buildSteppeWildMustangRig(id = ASSET_ID, ctx = {}) {
         );
       });
 
-      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 25.0, kneeZ], [lx - 4, 5, kneeZ - 4], [lx + 4, 28, fetlockZ + 4], (draw) => {
+      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 25, kneeZ], [lx - 4, 5, kneeZ - 4], [lx + 4, 28, fetlockZ + 4], (draw) => {
         draw.rod(
           [
             [lx, 25.5, kneeZ, 2.4],
@@ -538,11 +555,11 @@ export function buildSteppeWildMustangRig(id = ASSET_ID, ctx = {}) {
       });
 
       // Hard matte black mustang hoof resting flat at y = 0
-      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 7.2, fetlockZ], [lx - 4, 0, fetlockZ - 4], [lx + 4, 9, fetlockZ + 5], (draw) => {
+      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 7, fetlockZ], [lx - 4, 0, fetlockZ - 4], [lx + 4, 11, fetlockZ + 5], (draw) => {
         const hx = Math.round(lx);
         const hz = Math.round(fetlockZ);
-        // Dark fetlock & pastern (y = 4..8)
-        fillBox(draw, hx - 2, 4, hz - 2, hx + 2, 8, hz + 2, PAL.pointDark);
+        // Dark fetlock & pastern (y = 4..10) overlapping lower cannon bone
+        fillBox(draw, hx - 2, 4, hz - 2, hx + 2, 10, hz + 2, PAL.pointDark);
         // Hard black hoof wall & sole flush at y = 0 (y = 0..3)
         fillBox(draw, hx - 2, 1, hz - 2, hx + 2, 3, hz + 3, PAL.hoofBlack);
         fillBox(draw, hx - 2, 0, hz - 2, hx + 2, 0, hz + 3, PAL.hoofSole);

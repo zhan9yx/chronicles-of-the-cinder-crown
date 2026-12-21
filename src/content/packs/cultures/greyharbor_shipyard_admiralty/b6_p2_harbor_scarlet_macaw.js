@@ -352,8 +352,9 @@ export function buildVisual(ctx = {}) {
         const ix = Math.round(x) - lo[0];
         const iy = Math.round(y) - lo[1];
         const iz = Math.round(z) - lo[2];
-        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
-          g.set(ix, iy, iz, c, mat);
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          if (c) g.set(ix, iy, iz, c, mat);
+          else g.clear(ix, iy, iz);
         }
       };
       rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
@@ -452,18 +453,19 @@ export function buildVisual(ctx = {}) {
         fillEllipsoid(point, s * 6.8, 49.0, 22.0, 1.8, 3.2, 3.8, (x, y, z) =>
           y >= 51 ? PAL.cheekWhite : PAL.cheekIvory
         );
-        // Bright yellow-ringed parrot eye centered in the bare ivory cheek patch (semantic eyelid + cornea)
-        for (let x = Math.min(s * 7, s * 8); x <= Math.max(s * 7, s * 8); x++) {
-          for (let y = 49; y <= 52; y++) {
-            for (let z = 21; z <= 24; z++) {
-              const isCore = y >= 50 && y <= 51 && z >= 22 && z <= 23;
-              if (isCore) {
-                const col = (y === 51 && z === 23 && Math.abs(x) === 8) ? PAL.eyeGlint
-                  : (y === 50 && z === 23 ? PAL.eyePupil : PAL.eyeIris);
-                setMat(x, y, z, col, 'eye_cornea');
-              } else if (y === 52 || y === 49 || z === 21 || z === 24) {
-                setMat(x, y, z, PAL.cheekWhite, 'eyelid_skin');
-              }
+        // Option B recessed bright yellow-ringed parrot eye inside bare ivory cheek patch (recess >= 1.0 vox)
+        for (let y = 49; y <= 52; y++) {
+          for (let z = 21; z <= 24; z++) {
+            const isCore = y >= 50 && y <= 51 && z >= 22 && z <= 23;
+            if (isCore) {
+              setMat(s * 6, y, z, 0x111014, 1);
+              const col = (y === 51 && z === 23) ? PAL.eyeGlint
+                : (y === 50 && z === 23 ? PAL.eyePupil : PAL.eyeIris);
+              setMat(s * 7, y, z, col, 'eye_cornea');
+              setMat(s * 8, y, z, 0, 0);
+            } else if (y === 52 || y === 49 || z === 21 || z === 24) {
+              setMat(s * 7, y, z, PAL.cheekWhite, 'eyelid_skin');
+              setMat(s * 8, y, z, PAL.cheekWhite, 'eyelid_skin');
             }
           }
         }

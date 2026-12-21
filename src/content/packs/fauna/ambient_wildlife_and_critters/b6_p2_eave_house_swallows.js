@@ -293,8 +293,9 @@ function sculptFourFoldSwallowWing(part, s) {
 function sculptTinyPerchedFoot(draw, cx, cz) {
   draw.rod(
     [
-      [cx, 3.4, cz, 0.9],
-      [cx, 1.0, cz + 0.3, 0.9],
+      [cx, 6.2, cz - 0.2, 1.15],
+      [cx, 3.4, cz, 1.05],
+      [cx, 1.0, cz + 0.3, 0.95],
     ],
     PALETTE.footDark,
   );
@@ -328,10 +329,11 @@ const SWALLOW_JOINT_LIMITS = Object.freeze({
 });
 
 export function buildVisual(ctx = {}) {
-  const hinge = [0, 18, 15];
+  const hinge = [0, 18, 11];
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
+    oral: { back: 13, tip: 20, palate: PALETTE.palate, tongue: PALETTE.tongue, throat: 0x4a1f26 },
     limits: SWALLOW_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -440,32 +442,59 @@ export function buildVisual(ctx = {}) {
       }
     }
     for (const s of [-1, 1]) {
-      for (let x = Math.min(s * 3, s * 4); x <= Math.max(s * 3, s * 4); x++) {
-        for (let y = 19; y <= 22; y++) {
-          for (let z = 11; z <= 14; z++) {
-            clearMat(x, y, z);
-            setMat(x, y, z, 0x161414, 1);
-            const isCore = y >= 20 && y <= 21 && z >= 12 && z <= 13;
-            if (isCore) {
-              const col = (y === 21 && z === 12 && Math.abs(x) === 4) ? PALETTE.eyeGlint : PALETTE.eyeDark;
-              setMat(x, y, z, col, 'eye_cornea');
-            } else if (y === 22 || y === 19 || z === 11 || z === 14) {
-              setMat(x, y, z, PALETTE.indigoDeep, 'eyelid_skin');
-            }
+      for (let y = 19; y <= 22; y++) {
+        for (let z = 11; z <= 14; z++) {
+          const isCore = y >= 20 && y <= 21 && z >= 12 && z <= 13;
+          clearMat(s * 4, y, z);
+          clearMat(s * 3, y, z);
+          if (isCore) {
+            const col = (y === 21 && z === 12) ? PALETTE.eyeGlint : PALETTE.eyeDark;
+            setMat(s * 3, y, z, col, 'eye_cornea');
+            setMat(s * 2, y, z, 0x161414, 1);
+          } else if (y === 22 || y === 19 || z === 11 || z === 14) {
+            setMat(s * 4, y, z, PALETTE.indigoDeep, 'eyelid_skin');
+            setMat(s * 3, y, z, PALETTE.indigoDeep, 'eyelid_skin');
           }
         }
+      }
+    }
+    // Sealed interior throat bulkhead + vaulted palate
+    for (let z = 10; z <= 13; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 16; y <= 20; y++) draw.point(x, y, z, 0x4a1f26);
+      }
+    }
+    for (let z = 15; z <= 17; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const roofY = 19 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+        for (let y = 15; y < roofY; y++) clearMat(x, y, z);
+        draw.point(x, roofY, z, PALETTE.palate);
       }
     }
   });
 
   // 6. Articulated Nimble Short Black Lower Beak (`jaw`)
-  part('jaw', 'head', hinge, [-2, 16, 14], [2, 19, 20], (draw) => {
+  part('jaw', 'head', hinge, [-3, 14, 11], [3, 19, 20], (draw) => {
+    const troughAt = (x) => 17 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+    // Solid TMJ hinge anchor inside head throat bulkhead (zero split in bite/LOD1)
+    for (let z = 11; z <= 13; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 17; y <= 19; y++) draw.point(x, y, z, PALETTE.chestnutDeep);
+      }
+    }
     for (let z = 14; z <= 19; z++) {
       const halfW = z <= 17 ? 1 : 0;
       for (let x = -halfW; x <= halfW; x++) {
         const col = z === 14 ? PALETTE.chestnutDeep : z === 19 ? PALETTE.beakBlack : PALETTE.beakEdge;
-        draw.point(x, 18, z, col);
-        if (z <= 16) draw.point(x, 17, z, z === 14 ? PALETTE.chestnutDeep : PALETTE.beakBlack);
+        const capY = (z >= 15 && z <= 17 && Math.abs(x) <= 2) ? troughAt(x) : 19;
+        if (18 <= capY) draw.point(x, 18, z, col);
+        if (z <= 16 && 17 <= capY) draw.point(x, 17, z, z === 14 ? PALETTE.chestnutDeep : PALETTE.beakBlack);
+      }
+    }
+    // Recessed tongue trough inside beak base
+    for (let z = 15; z <= 17; z++) {
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, troughAt(x), z, PALETTE.tongue);
       }
     }
   });
@@ -495,19 +524,19 @@ export function buildVisual(ctx = {}) {
       );
     });
 
-    // Slender lower tarsus slopes forward cleanly above ankle y >= 4
-    part(lowerName, upperName, [cx, 7, kneeZ], [cx - 2, 4, kneeZ - 2], [cx + 2, 9, footZ + 2], (draw) => {
+    // Slender lower tarsus slopes forward cleanly with ankle overlap sleeve
+    part(lowerName, upperName, [cx, 7, kneeZ], [cx - 2, 2, kneeZ - 2], [cx + 2, 9, footZ + 2], (draw) => {
       draw.rod(
         [
-          [cx, 7.6, kneeZ, 0.9],
-          [cx, 5.8, (kneeZ + footZ) * 0.5, 0.85],
-          [cx, 4.4, footZ - 0.5, 0.85],
+          [cx, 7.6, kneeZ, 0.95],
+          [cx, 5.8, (kneeZ + footZ) * 0.5, 0.95],
+          [cx, 2.2, footZ - 0.1, 1.05],
         ],
         PALETTE.footDark,
       );
     });
 
-    part(footName, lowerName, [cx, 3, footZ], [cx - 2, 0, footZ - 3], [cx + 2, 4, footZ + 5], (draw) => {
+    part(footName, lowerName, [cx, 3, footZ], [cx - 2, 0, footZ - 3], [cx + 2, 7, footZ + 5], (draw) => {
       sculptTinyPerchedFoot(draw, cx, footZ);
     });
   }

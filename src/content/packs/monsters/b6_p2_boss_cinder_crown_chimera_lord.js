@@ -347,6 +347,8 @@ export function buildVisual(ctx = {}) {
       leg_FR_lower: { rx: [-1.1, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
       leg_BL_lower: { rx: [0, 1.25], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
       leg_BR_lower: { rx: [0, 1.25], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
+      tail_1: { rx: [-0.24, 0.24], ry: [-0.3, 0.3], rz: [-0.16, 0.16] },
+      tail_3: { rx: [-0.26, 0.26], ry: [-0.32, 0.32], rz: [-0.16, 0.16] },
     },
   });
   const part = sculptor(model);
@@ -382,17 +384,17 @@ export function buildVisual(ctx = {}) {
     const plug =
       parent === 'root'
         ? null
-        : loftSocketPlug(spineProfile, pivot, isTail ? 1 : -1, isTail ? 0.42 : name === 'torso' ? 0.24 : 0.36);
+        : loftSocketPlug(spineProfile, pivot, isTail ? 1 : -1, isTail ? 0.56 : name === 'torso' ? 0.24 : 0.36);
     const pivotY = Math.round(spineProfile(pivot)[0]);
     const zLo = Math.min(from - 6, plug?.from ?? from);
-    const zHi = Math.max(to + 2, plug?.to ?? to);
+    const zHi = Math.max(to + 10, plug?.to ?? to);
 
     part(name, parent, [0, pivotY, pivot], [-22, 26, zLo], [22, 108, zHi], ({ loft, rod, point }) => {
       plug?.draw(loft, (_x, _y, _z, v) => (v < -0.5 ? PALETTE.bellyScale : PALETTE.hideCharcoal));
       if (isTail) {
         const [cy, w, h] = spineProfile(pivot);
-        const radius = Math.min(w, h) - 0.5;
-        rod([[0, cy, pivot, radius], [0, cy, pivot + 1, radius - 0.25]], PALETTE.hideCharcoal);
+        const radius = Math.max(4.4, Math.min(w, h) + 0.5);
+        rod([[0, cy, pivot - 2, radius], [0, cy, pivot + 8, radius * 0.92]], PALETTE.hideCharcoal);
       }
       loft(spineProfile, from, to, shadeChimeraBody);
 
@@ -489,7 +491,22 @@ export function buildVisual(ctx = {}) {
       const [cy, w, h] = spineProfile(z);
       return [cy - 2, w, h + 2];
     };
-    loft(mandible, 72, 96, mouth.lower);
+    loft(mandible, 72, 96, (x, y, z, v, u, depth) => {
+      if (z >= 75 && z <= 93 && Math.abs(x) <= 4) {
+        const ax = Math.abs(x);
+        const troughY = 85 - (ax <= 1 ? 4 : ax === 2 ? 2 : 0);
+        if (y > troughY) return null;
+        if (y === troughY) return ax <= 2 ? PALETTE.tongue : PALETTE.gum;
+      }
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    for (let z = 75; z <= 93; z++) {
+      for (let x = -4; x <= 4; x++) {
+        const ax = Math.abs(x);
+        const troughY = 85 - (ax <= 1 ? 4 : ax === 2 ? 2 : 0);
+        point(x, troughY, z, ax <= 2 ? PALETTE.tongue : PALETTE.gum);
+      }
+    }
     mouth.dentition({ point }, false);
   });
 

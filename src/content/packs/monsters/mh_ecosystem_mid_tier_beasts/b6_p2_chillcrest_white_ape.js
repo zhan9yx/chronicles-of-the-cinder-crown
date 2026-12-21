@@ -128,7 +128,7 @@ export const MOTION_PROFILE = Object.freeze({
 });
 
 const CHILLCREST_JOINT_LIMITS = Object.freeze({
-  torso: jointLimits('torso', false, { rx: [-0.3, 0.36], ry: [-0.28, 0.28], rz: [-0.18, 0.18] }),
+  torso: jointLimits('torso', false, { rx: [-0.16, 0.18], ry: [-0.16, 0.16], rz: [-0.12, 0.12] }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.38, 0.44], ry: [-0.46, 0.46], rz: [-0.22, 0.22], bend: 0.44 }),
   head: jointLimits('head', false, { rx: [-0.44, 0.5], ry: [-0.54, 0.54], rz: [-0.24, 0.24], bend: 0.48 }),
   jaw: jointLimits('jaw', false, { rx: [0, 0.54], ry: [0, 0], rz: [0, 0] }),
@@ -334,12 +334,12 @@ export function buildChillcrestWhiteApeRig(assetId = ASSET_ID, ctx = {}) {
     tongue: PAL.tongue,
   });
 
-  const plugTorsoPelvis = loftSocketPlug(body, -5, -1, 0.24, 2);
+  const plugTorsoPelvis = loftSocketPlug(body, -5, -1, 0.24, 4);
   const plugNeckTorso = loftSocketPlug(body, 13, -1, 0.28, 2);
   const plugHeadNeck = loftSocketPlug(head, 15, -1, 0.3, 2);
 
   const kernel = rig(assetId, vs, 'quadruped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 22, tip: 29 },
     limits: CHILLCREST_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
@@ -351,7 +351,7 @@ export function buildChillcrestWhiteApeRig(assetId = ASSET_ID, ctx = {}) {
 function sculptorWithHeadMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, draw) => {
-    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, draw);
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
@@ -395,7 +395,7 @@ function sculptorWithHeadMat(r) {
   });
 
   // 3. Torso (broad silver-white shoulders + towering saw-toothed cyan-ice dorsal spine)
-  part('torso', 'pelvis', [0, 32, 4], [-17, 18, plugTorsoPelvis.from], [17, 58, 16], (draw) => {
+  part('torso', 'pelvis', [0, 26, -5], [-17, 18, plugTorsoPelvis.from], [17, 58, 16], (draw) => {
     plugTorsoPelvis.draw(draw.loft, evalColor(PAL.furFrostBlue, 0, 32, -5));
     draw.loft(body, -5, 15, shadeChillcrestFur);
 
@@ -474,6 +474,24 @@ function sculptorWithHeadMat(r) {
     }
     // Overhanging brow ridge
     fillEllipsoid(draw, 0, 46.0, 24.4, 5.2, 1.6, 2.2, PAL.faceShadow);
+    for (let z = 20; z <= 22; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 37; y <= 41; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 24; z <= 26; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = 40 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 36; y < yRoof; y++) draw.clear(x, y, z);
+        draw.point(x, yRoof, z, PAL.palate);
+      }
+    }
+    for (let z = 25; z <= 29; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 38; y <= 40; y++) draw.clear(x, y, z);
+      }
+    }
   });
 
   // 6. Jaw (articulated heavy roaring lower jaw with lower tusks & silver beard)
@@ -485,6 +503,14 @@ function sculptorWithHeadMat(r) {
       fillCapsule(draw, [s * 2.3, 38.4, 26.8], [s * 2.5, 40.6, 27.8], 0.85, 0.45, PAL.fangIvory, 6);
     }
     fillEllipsoid(draw, 0, 36.2, 23.6, 3.8, 2.2, 3.4, PAL.furSilverWhite);
+    for (let z = 24; z <= 26; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yTop = 39 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 35; y <= 41; y++) draw.clear(x, y, z);
+        for (let y = 34; y <= yTop; y++) draw.point(x, y, z, PAL.tongue);
+      }
+    }
   });
 
   // 7. Massive Knuckle-Walking Heavy Arms with Ice-Spiked Elbow Guards (flush at y = 0)
@@ -619,7 +645,7 @@ function sculptorWithHeadMat(r) {
     };
   }
   return Object.assign(handle, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 22, tip: 29 },
     availableActions: AVAILABLE_ACTIONS,
     motionProfile: MOTION_PROFILE,
     motionFit: MOTION_FIT,

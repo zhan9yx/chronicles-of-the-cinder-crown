@@ -331,9 +331,9 @@ function buildRedplumeSwiftStriderRig(assetId, options = {}) {
     assetId,
     VOXEL_SIZE,
     'biped',
-    { lodLevel },
+    { ...options, lodLevel },
     {
-      oral: mouth.meta,
+      oral: { ...mouth.meta, back: 27, tip: 36 },
       limits: STRIDER_JOINT_LIMITS,
       motionFit,
       motionProfile,
@@ -504,6 +504,24 @@ function buildRedplumeSwiftStriderRig(assetId, options = {}) {
   partMatOptB(kernel.bone, 'head', 'neck_0', [0, 51, 21], [-8, 44, 16], [8, 64, 38], (draw) => {
     draw.loft(head, 20, 36, mouth.upper);
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeStriderHead(x, y, z, ny));
+    for (let z = 25; z <= 27; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 48; y <= 53; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 29; z <= 33; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = 51 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 48; y < yRoof; y++) draw.clear(x, y, z);
+        for (let y = yRoof; y <= 56; y++) draw.point(x, y, z, PAL.palate);
+      }
+    }
+    for (let z = 30; z <= 36; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 49; y <= 51; y++) draw.clear(x, y, z);
+      }
+    }
 
     // Swept-back golden crown crest plumes
     for (const sx of [-1.8, 0, 1.8]) {
@@ -533,7 +551,6 @@ function buildRedplumeSwiftStriderRig(assetId, options = {}) {
           const isPupil = dy === 52 && dz === 25;
           const col = isGlint ? PAL.eyeGlint : isPupil ? 0x041812 : PAL.eyeEmerald;
           draw.point(sx * 4, dy, dz, col, 'eye_cornea');
-          draw.point(sx * 5, dy, dz, col, 'eye_cornea');
         }
         draw.point(sx * 4, 54, dz, 0xb91c1c, 'eyelid_skin');
         draw.point(sx * 5, 54, dz, 0xb91c1c, 'eyelid_skin');
@@ -543,7 +560,7 @@ function buildRedplumeSwiftStriderRig(assetId, options = {}) {
   });
 
   // 7. Articulated lower runner beak (`jaw` via oralSculpt, reinforced amber lower beak for LOD1)
-  part('jaw', 'head', [0, 50, 25], [-5, 45, 22], [5, 52, 36], (draw) => {
+  partMatOptB(kernel.bone, 'jaw', 'head', [0, 50, 25], [-5, 45, 22], [5, 52, 36], (draw) => {
     draw.loft(head, 24, 35, mouth.lower);
     fillCapsule(
       draw,
@@ -554,6 +571,14 @@ function buildRedplumeSwiftStriderRig(assetId, options = {}) {
       (x, y, z, t) => (t > 0.7 ? PAL.beakTip : PAL.plumeAmber(x, y, z)),
       8
     );
+    for (let z = 29; z <= 33; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yTop = 50 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 47; y <= 52; y++) draw.clear(x, y, z);
+        for (let y = 45; y <= yTop; y++) draw.point(x, y, z, PAL.tongue);
+      }
+    }
   });
 
   // 8. Powerful bipedal avian running legs (`leg_{L,R}_upper -> leg_{L,R}_lower -> foot_{L,R}`)
@@ -639,6 +664,7 @@ function buildRedplumeSwiftStriderRig(assetId, options = {}) {
 
 export function buildVisual(ctx = {}) {
   return buildRedplumeSwiftStriderRig(ASSET_ID, {
+    ...ctx,
     lodLevel: ctx.lodLevel ?? ctx.lod ?? (ctx.quality === 'low' ? 1 : 0),
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,

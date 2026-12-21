@@ -166,6 +166,7 @@ function createMaterialPart(rigHandle) {
       const point = (x, y, z, color, mat = 1) => {
         if (color) g.set(x - a, y - b, z - c, color, mat);
       };
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
       const rod = (nodes, color, mat = 1) => {
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
@@ -186,7 +187,7 @@ function createMaterialPart(rigHandle) {
           }
         }
       };
-      draw({ point, rod, loft });
+      draw({ point, clear, rod, loft });
     });
   };
 }
@@ -220,7 +221,7 @@ export function buildVisual(ctx = {}) {
     tongue: PAL.adductorWhite,
   });
 
-  const rigHandle = rig(ASSET_ID, VOXEL_SIZE, 'aquatic', normalizedCtx, {
+  const rigHandle = rig(ASSET_ID, VOXEL_SIZE, 'slime_elemental', normalizedCtx, {
     motionProfile: MOTION_PROFILE,
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
@@ -279,7 +280,7 @@ export function buildVisual(ctx = {}) {
   });
 
   // 2. HEAD: Hinged upper radiant-ribbed fan valve angled open (~20 deg) with symmetric hinge ears
-  partMat('head', 'torso', [0, 7, -14], [-17, 5, -17], [17, 23, 17], ({ point, loft }) => {
+  partMat('head', 'torso', [0, 7, -14], [-17, 5, -17], [17, 23, 17], ({ point, clear, loft }) => {
     plugHinge.draw(loft, (x, y, z) => [shadeScallopOuter(x, y, z), 'iridescent_scale']);
 
     // Symmetric upper hinge ears (auricles)
@@ -314,24 +315,60 @@ export function buildVisual(ctx = {}) {
         }
       }
     }
+    for (let z = -13; z <= -10; z++) {
+      for (let x = -4; x <= 4; x++) {
+        for (let y = 5; y <= 9; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = -8; z <= 11; z++) {
+      for (let x = -5; x <= 5; x++) {
+        const ax = Math.abs(x);
+        const yRoof = 8 + (ax <= 1 ? 4 : ax <= 3 ? 2 : 0);
+        for (let y = 5; y < yRoof; y++) clear(x, y, z);
+        point(x, yRoof, z, PAL.innerPorcelain);
+      }
+    }
+    for (let z = 1; z <= 14; z++) {
+      for (let x = -4; x <= 4; x++) {
+        for (let y = 5; y <= 9; y++) clear(x, y, z);
+      }
+    }
   });
 
   // 3. JAW: Articulated inner mantle cavity rim via oralSculpt
-  part('jaw', 'head', [0, 7.2, -13], [-12, 4, -14], [12, 10, 15], ({ point, rod, loft }) => {
+  partMat('jaw', 'head', [0, 7.2, -13], [-12, 4, -14], [12, 10, 15], ({ point, clear, rod, loft }) => {
     loft(SCALLOP_PROFILE, -11, 13, (x, y, z, v, u, depth) => {
       if (y < 5 || y > 7) return null;
       const rNorm = Math.hypot(u, (z - 1) / 14.5);
       if (rNorm < 0.76 || rNorm > 0.92) return null;
       return mouth.lower(x, y, z, v, u, depth) ? PAL.mantleCream : null;
     });
+    for (let z = -8; z <= 11; z++) {
+      for (let x = -5; x <= 5; x++) {
+        const ax = Math.abs(x);
+        const yTop = 8 - (ax <= 1 ? 4 : ax <= 3 ? 2 : 0);
+        for (let y = 5; y <= 10; y++) clear(x, y, z);
+        for (let y = 4; y <= yTop; y++) point(x, y, z, PAL.adductorWhite);
+      }
+    }
+    for (let z = -13; z <= -11; z++) {
+      for (let x = -4; x <= 4; x++) {
+        for (let y = 5; y <= 8; y++) point(x, y, z, PAL.mantleCream);
+      }
+    }
   });
 
   // 4 & 5. MANTLE_L / MANTLE_R: Ruffled lateral mantle curtains studded with luminous sapphire eyespots
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const loX = s < 0 ? -17 : 9;
-    const hiX = s < 0 ? -9 : 17;
-    partMat(`mantle_${side}`, 'torso', [s * 12, 7, 2], [loX, 5, -6], [hiX, 11, 12], ({ point }) => {
+    const loX = s < 0 ? -17 : 7;
+    const hiX = s < 0 ? -7 : 17;
+    partMat(`mantle_${side}`, 'torso', [s * 12, 7, 2], [loX, 3, -6], [hiX, 11, 12], ({ point }) => {
+      for (let z = -4; z <= 8; z++) {
+        for (let x = 8; x <= 12; x++) {
+          for (let y = 4; y <= 6; y++) point(s * x, y, z, PAL.mantleCream);
+        }
+      }
       for (let z = -5; z <= 10; z++) {
         const t = (z + 5) / 15;
         const cx = Math.round(s * (11.2 + Math.sin(t * Math.PI) * 4.2));

@@ -300,7 +300,7 @@ export function buildVisual(ctx = {}) {
 function sculptorWithEyeMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, draw) => {
-    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, draw);
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
@@ -350,10 +350,20 @@ function sculptorWithEyeMat(r) {
 
   // 3. Shrieking Mandrake Head with Deep Oral Cavity, Woody Teeth and Glowing Hollow Eyes
   const headPlug = loftSocketPlug(headProfile, 2, -1, 0.36, 2);
-  part('head', 'torso', [0, 44, 2], [-15, 37, -11], [15, 60, 19], ({ loft, rod, point }) => {
+  part('head', 'torso', [0, 44, 2], [-15, 37, -11], [15, 60, 19], ({ loft, rod, point, clear }) => {
     headPlug.draw(loft, () => PALETTE.barkDark);
     loft(headProfile, -9, 17, mouth.upper);
     mouth.dentition({ point }, true);
+    // Vaulted arched palate roof across oral scan zone z=11..14
+    for (let z = 11; z <= 14; z++) {
+      for (let x = -3; x <= 3; x++) {
+        const ax = Math.abs(x);
+        const roofY = 47 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 45; y < roofY; y++) clear(x, y, z);
+        point(x, roofY, z, PALETTE.palate);
+        point(x, roofY + 1, z, PALETTE.palate);
+      }
+    }
 
     // Gnarled furrowed brow and glowing violet-magenta abyssal eyes
     for (const s of [-1, 1]) {
@@ -370,14 +380,13 @@ function sculptorWithEyeMat(r) {
         for (let dy = 50; dy <= 51; dy++) {
           point(s * dx, dy, 15, PALETTE.eyeGlow, 'eye_cornea');
           point(s * dx, dy, 16, PALETTE.eyeGlow, 'eye_cornea');
-          point(s * dx, dy, 17, PALETTE.eyeGlow, 'eye_cornea');
         }
       }
     }
   });
 
   // 4. Articulated Lower Root-Jaw (`jaw`) with Condyle Plug, Tongue, and Woody Lower Teeth
-  part('jaw', 'head', hinge, [-13, 37, 0], [13, 49, 18], ({ loft, rod, point }) => {
+  part('jaw', 'head', hinge, [-13, 37, 0], [13, 49, 18], ({ loft, rod, point, clear }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     rod([[-3.432, 44, 4, 3.5], [3.432, 44, 4, 3.5]], mouth.meta.gum);
     const mandible = (z) => {
@@ -386,6 +395,16 @@ function sculptorWithEyeMat(r) {
     };
     loft(mandible, 4, 17, mouth.lower);
     mouth.dentition({ point }, false);
+    // Contoured lower tongue trough across oral scan zone z=11..14
+    for (let z = 11; z <= 14; z++) {
+      for (let x = -3; x <= 3; x++) {
+        const ax = Math.abs(x);
+        const troughY = 45 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = troughY + 1; y <= 48; y++) clear(x, y, z);
+        point(x, troughY, z, PALETTE.tongue);
+        point(x, troughY - 1, z, PALETTE.tongue);
+      }
+    }
   });
 
   // 5. Bioluminescent Abyssal Leaf Crown (`crest`, radiating rosette atop head)

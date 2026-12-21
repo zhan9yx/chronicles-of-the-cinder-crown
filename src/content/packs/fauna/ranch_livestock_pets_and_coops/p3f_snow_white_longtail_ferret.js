@@ -301,7 +301,7 @@ export function buildVisual(ctx = {}) {
   // 2. Torso (slender flexible elongated back)
   const torsoBackPlug = loftSocketPlug(profile, -5, -1, 0.22, 2);
   const torsoFrontPlug = loftSocketPlug(profile, 20, 1, 0.22, 2);
-  part('torso', 'pelvis', [0, 15, 4], [-9, 8, torsoBackPlug.from - 2], [9, 25, torsoFrontPlug.to + 2], ({ loft }) => {
+  part('torso', 'pelvis', [0, 15, -4], [-9, 8, torsoBackPlug.from - 2], [9, 25, torsoFrontPlug.to + 2], ({ loft }) => {
     loft(profile, -5, 20, ferretSkin);
     torsoBackPlug.draw(loft, pal.pearlCream);
     torsoFrontPlug.draw(loft, pal.pearlCream);
@@ -339,6 +339,21 @@ export function buildVisual(ctx = {}) {
   sculptMatBone(r, 'head', 'neck', [0, 24, 34], [-9, 17, headPlug.from - 2], [9, 34, 49], ({ point, clear, rod, loft }) => {
     headPlug.draw(loft, pal.pearlCream);
     loft(profile, 34, 46, mouth.upper);
+    // Vaulted palate roof & sealed throat bulkhead
+    for (let z = 36; z <= 45; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const vault = ax === 0 ? 3 : ax === 1 ? 2 : 0;
+        const yRoof = 21 + vault;
+        for (let y = 20; y < yRoof; y++) clear(x, y, z);
+        point(x, yRoof, z, ax <= 1 ? pal.oralPalateHex : pal.oralGumHex);
+      }
+    }
+    for (let z = 33; z <= 35; z++) {
+      for (let y = 18; y <= 25; y++) {
+        for (let x = -3; x <= 3; x++) point(x, y, z, mouth.meta.throat);
+      }
+    }
     // Rounded mustelid ears with warm rosy inner hollows
     for (const s of [-1, 1]) {
       rod([[s * 3.8, 27.2, 35.5, 2.2], [s * 5.6, 30.2, 35.0, 2.0], [s * 6.0, 31.6, 34.8, 1.4]], pal.snowWhite);
@@ -374,9 +389,24 @@ export function buildVisual(ctx = {}) {
   });
 
   // 5. Articulated Jaw (OralSculpt lower jaw + chin tuft)
-  part('jaw', 'head', jawHinge, [-5, 17, 33], [5, 24, 47], ({ point, loft }) => {
-    loft(profile, 35, 46, mouth.lower);
-    box(point, -2, 19, 36, 2, 20, 44, pal.snowWhite);
+  part('jaw', 'head', jawHinge, [-5, 16, 33], [5, 24, 47], ({ point, loft }) => {
+    loft(profile, 35, 46, (x, y, z, v, u, depth) => {
+      if (z >= 36 && z <= 45 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const troughY = 21 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        if (y > troughY) return null;
+        if (y === troughY) return ax <= 1 ? pal.oralTongueHex : pal.oralGumHex;
+      }
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    box(point, -2, 17, 36, 2, 17, 44, pal.snowWhite);
+    for (let z = 36; z <= 44; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const troughY = 21 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        point(x, troughY, z, ax <= 1 ? pal.oralTongueHex : pal.oralGumHex);
+      }
+    }
   });
 
   // 6. Long Sinuous 4-Segment Sweeping Tail (tail_0 -> tail_1 -> tail_2 -> tail_3)

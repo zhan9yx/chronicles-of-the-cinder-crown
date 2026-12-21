@@ -373,9 +373,9 @@ function buildCrystalwingRockGeckoRig(assetId, options = {}) {
     assetId,
     VOXEL_SIZE,
     'quadruped',
-    { lodLevel },
+    { ...options, lodLevel },
     {
-      oral: mouth.meta,
+      oral: { ...mouth.meta, back: 23, tip: 33 },
       limits: GECKO_JOINT_LIMITS,
       motionFit,
       motionProfile,
@@ -476,8 +476,29 @@ function buildCrystalwingRockGeckoRig(assetId, options = {}) {
   // 5. Expressive wide-eyed gecko head (`head`, z = 18..34)
   const headPlug = loftSocketPlug(body, 19, -1, 0.3, 2);
   sculptHeadWithMat(kernel, 'neck_0', [0, 16, 19], [-12, 10, 15], [12, 26, 36], (draw) => {
-    draw.loft(body, 18, 34, mouth.upper);
+    draw.loft(body, 18, 34, (x, y, z, v, u, depth) => {
+      if (z >= 25 && z <= 31 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const yRoof = 16 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        if (y < yRoof) return null;
+        if (y === yRoof) return ax <= 1 ? mouth.meta.palate : mouth.meta.gum;
+      }
+      return mouth.upper(x, y, z, v, u, depth);
+    });
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeGeckoHead(x, y, z, ny));
+    for (let z = 25; z <= 31; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = 16 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        for (let y = 10; y < yRoof; y++) draw.clear(x, y, z);
+        draw.point(x, yRoof, z, ax <= 1 ? mouth.meta.palate : mouth.meta.gum);
+      }
+    }
+    for (let z = 20; z <= 23; z++) {
+      for (let y = 12; y <= 18; y++) {
+        for (let x = -3; x <= 3; x++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
 
     for (const sx of [-1, 1]) {
       // Option B recessed living gecko eyes at exact original coordinates (cleared first)
@@ -492,15 +513,13 @@ function buildCrystalwingRockGeckoRig(assetId, options = {}) {
           draw.point(sx * 5, ey, ez, 0x100c14);
         }
       }
-      // Layered orthogonal eye_cornea (amber-dark iris, vertical slit pupil, bright star glint)
-      for (let ex = 6; ex <= 7; ex++) {
-        for (let ey = 17; ey <= 20; ey++) {
-          for (let ez = 23; ez <= 26; ez++) {
-            const isGlint = ez === 26 && ey >= 19;
-            const isSlit = ez === 24 && ey >= 18 && ey <= 19;
-            const col = isGlint ? PAL.eyeGlint : (isSlit ? 0x07060a : PAL.eyeDark);
-            draw.point(sx * ex, ey, ez, col, 'eye_cornea');
-          }
+      // Layered orthogonal eye_cornea recessed behind eyelid_skin brow overhang (Option B)
+      for (let ey = 17; ey <= 20; ey++) {
+        for (let ez = 23; ez <= 25; ez++) {
+          const isGlint = ez === 25 && ey >= 19;
+          const isSlit = ez === 24 && ey >= 18 && ey <= 19;
+          const col = isGlint ? PAL.eyeGlint : (isSlit ? 0x07060a : PAL.eyeDark);
+          draw.point(sx * 6, ey, ez, col, 'eye_cornea');
         }
       }
       // Upper eyelid shutter rim + 1-voxel brow ridge overhang
@@ -527,8 +546,23 @@ function buildCrystalwingRockGeckoRig(assetId, options = {}) {
 
   // 6. Articulated lower gecko jaw (`jaw` via oralSculpt, reinforced cream chin for solid LOD1)
   part('jaw', 'head', [0, 15, 22], [-7, 10, 19], [7, 18, 35], (draw) => {
-    draw.loft(body, 22, 33, mouth.lower);
-    fillCapsule(draw, [0, 13.0, 23.5], [0, 13.4, 32.0], 2.4, 1.4, PAL.bellyCream, 8);
+    draw.loft(body, 22, 33, (x, y, z, v, u, depth) => {
+      if (z >= 25 && z <= 31 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const troughY = 14 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        if (y > troughY) return null;
+        if (y === troughY) return ax <= 1 ? mouth.meta.tongue : mouth.meta.gum;
+      }
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    fillCapsule(draw, [0, 11.4, 23.5], [0, 11.6, 32.0], 1.6, 1.0, PAL.bellyCream, 8);
+    for (let z = 25; z <= 31; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const troughY = 14 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        draw.point(x, troughY, z, ax <= 1 ? mouth.meta.tongue : mouth.meta.gum);
+      }
+    }
   });
 
   // 7. Mandatory 4-segment folded crystal wing-fins on both sides:
@@ -674,6 +708,7 @@ function buildCrystalwingRockGeckoRig(assetId, options = {}) {
 
 export function buildVisual(ctx = {}) {
   return buildCrystalwingRockGeckoRig(ASSET_ID, {
+    ...ctx,
     lodLevel: ctx.lodLevel ?? ctx.lod ?? (ctx.quality === 'low' ? 1 : 0),
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
@@ -689,8 +724,9 @@ export function createInstance(ctx = {}) {
   });
 }
 
-export function build(ctx = {}) {
-  return buildVisual(ctx);
+export function build(idOrCtx = ASSET_ID, ctx = {}) {
+  const opts = typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : ctx;
+  return buildVisual(opts);
 }
 
 const CRYSTALWING_ROCK_GECKO_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyArchetypeBase({

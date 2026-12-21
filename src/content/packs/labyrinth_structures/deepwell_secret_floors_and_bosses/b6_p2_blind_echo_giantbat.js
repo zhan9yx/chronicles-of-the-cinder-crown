@@ -373,6 +373,31 @@ export function build(ctx = {}) {
   });
 
   const add = sculptor(builder);
+  const addClear = (name, parent, pivot, lo, hi, drawFn) => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    builder.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color) => g.set(x - a, y - b, z - c, color);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+      const rod = (nodes, color) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color, stepsPerSeg: 44 },
+      );
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      drawFn({ point, clear, rod, loft });
+    });
+  };
 
   // 1. Slender Chiropteran Pelvis (`pelvis`, z = -18..-6)
   add('pelvis', 'root', [0, 24, -12], [-11, 15, -21], [11, 36, -2], ({ loft }) => {
@@ -402,7 +427,7 @@ export function build(ctx = {}) {
   });
 
   // 4. Blind Echo Bat Head, Luminous Sonar Nose-Leaf & Vampire Fangs (`head`, z = 21..37)
-  add('head', 'neck', [0, 46, 21], [-10, 37, 18], [10, 59, 41], ({ point, loft }) => {
+  addClear('head', 'neck', [0, 46, 21], [-10, 37, 18], [10, 59, 41], ({ point, clear, loft }) => {
     loft(BODY_PROFILE, 21, 37, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, FUR_DUSK);
@@ -428,15 +453,41 @@ export function build(ctx = {}) {
     fillTaperedTube(point, 0, 46, 37, 0, 56, 38, 1.8, 0.55, (x, y, z, t) =>
       t > 0.5 ? SONAR_BRIGHT : t > 0.2 ? SONAR_CYAN : MEMBRANE_LIGHT(x, y, z),
     );
+    for (let z = 26; z <= 29; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 41; y <= 46; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 31; z <= 33; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = 44 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 37; y < yRoof; y++) clear(x, y, z);
+        point(x, yRoof, z, ORAL_PALATE);
+      }
+    }
+    for (let z = 32; z <= 37; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 42; y <= 44; y++) clear(x, y, z);
+      }
+    }
   });
 
   // 5. Articulated Shrieking Lower Jaw with Lower Fangs (`jaw`)
-  add('jaw', 'head', [0, 43, 26], [-6, 37, 25], [6, 45, 37], ({ point, rod, loft }) => {
+  addClear('jaw', 'head', [0, 43, 26], [-6, 37, 25], [6, 45, 37], ({ point, clear, rod, loft }) => {
     loft(BODY_PROFILE, 26, 36, mouth.lower);
     mouth.dentition({ point }, false);
     for (const sx of [-1, 1]) {
       point(sx * 2, 43, 35, FANG_CREAM);
       point(sx * 2, 44, 35, FANG_CREAM);
+    }
+    for (let z = 31; z <= 33; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yTop = 43 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 38; y <= 45; y++) clear(x, y, z);
+        for (let y = 38; y <= yTop; y++) point(x, y, z, ORAL_TONGUE);
+      }
     }
   });
 
@@ -452,9 +503,10 @@ export function build(ctx = {}) {
       `ear_${sideName}`,
       'head',
       [ex, ey, ez],
-      [Math.min(ex, ex + sx * 19) - 2, ey - 2, ez - 6],
-      [Math.max(ex, ex + sx * 19) + 2, ey + 23, ez + 8],
+      [sx < 0 ? ex - 21 : 2, ey - 4, ez - 6],
+      [sx < 0 ? -2 : ex + 21, ey + 23, ez + 8],
       ({ point }) => {
+        fillTaperedTube(point, sx * 3, 48, 26, sx * 6, 50, 26, 2.4, 2.2, (x, y, z) => FUR_DUSK(x, y, z));
         fillRadarEarBasin(point, sx, ex, ey, ez);
       },
     );

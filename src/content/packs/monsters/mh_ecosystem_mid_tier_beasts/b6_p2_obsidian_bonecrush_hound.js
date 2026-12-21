@@ -120,7 +120,7 @@ export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'prowl',
   hearing: 'hound',
-  strideHz: 2.18,
+  strideHz: 1.9,
   sway: 0.066,
   lateral: 0.028,
   counter: 0.06,
@@ -389,7 +389,7 @@ export function build(ctx = {}) {
 
     const _origBone = builder.bone.bind(builder);
   builder.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
-    if (boneName !== 'head' || typeof drawFn !== 'function') {
+    if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
     return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
@@ -414,6 +414,30 @@ export function build(ctx = {}) {
             g.set(gx, gy, gz, col, mat);
           }
         };
+        if (boneName === 'jaw') {
+          for (let z = 41; z <= 45; z++) {
+            for (let x = -2; x <= 2; x++) {
+              const ax = Math.abs(x);
+              const yTop = 30 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+              for (let y = 26; y <= 33; y++) clearSem(x, y, z);
+              for (let y = 25; y <= yTop; y++) stampSem(x, y, z, ORAL_TONGUE, 1);
+            }
+          }
+          return;
+        }
+        for (let z = 41; z <= 45; z++) {
+          for (let x = -2; x <= 2; x++) {
+            const ax = Math.abs(x);
+            const yRoof = 31 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+            for (let y = 25; y < yRoof; y++) clearSem(x, y, z);
+            stampSem(x, yRoof, z, ORAL_PALATE, 1);
+          }
+        }
+        for (let z = 43; z <= 48; z++) {
+          for (let x = -1; x <= 1; x++) {
+            for (let y = 29; y <= 31; y++) clearSem(x, y, z);
+          }
+        }
         // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
         // place layered eye_cornea + 1-voxel brow overhang & hard-edge eyelid_skin shutter (LOD0 & LOD1)
         for (const s of [-1, 1]) {

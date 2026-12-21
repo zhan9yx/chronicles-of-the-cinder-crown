@@ -334,7 +334,7 @@ export function buildRedhornAurochsRig(assetId = ASSET_ID, ctx = {}) {
     tongue: PAL.tongue,
   });
 
-  const plugTorsoPelvis = loftSocketPlug(body, -6, -1, 0.24, 2);
+  const plugTorsoPelvis = loftSocketPlug(body, -5, -1, 0.36, 3);
   const plugNeckTorso = loftSocketPlug(body, 15, -1, 0.28, 2);
   const plugHeadNeck = loftSocketPlug(head, 21, -1, 0.3, 2);
 
@@ -351,10 +351,11 @@ export function buildRedhornAurochsRig(assetId = ASSET_ID, ctx = {}) {
 function sculptorWithEyeMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, fn) => {
-    if (name !== 'head') return base(name, parent, pivot, lo, hi, fn);
+    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, fn);
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
       const point = (x, y, z, color, mat = 1) => {
         if (mat === 'eye_cornea' || mat === 'eyelid_skin') {
           g.clear(x - a, y - b, z - c);
@@ -379,7 +380,7 @@ function sculptorWithEyeMat(r) {
           }
         }
       }
-      fn({ point, loft, rod });
+      fn({ point, clear, loft, rod });
     });
   };
 }
@@ -387,12 +388,12 @@ function sculptorWithEyeMat(r) {
   const part = sculptorWithEyeMat(kernel);
 
   // 1. Pelvis (muscular hindquarters)
-  part('pelvis', 'root', [0, 29, -14], [-13, 18, -26], [13, 42, -4], (draw) => {
-    draw.loft(body, -24, -5, shadeAurochsCoat);
+  part('pelvis', 'root', [0, 29, -14], [-13, 18, -26], [13, 42, -1], (draw) => {
+    draw.loft(body, -24, -2, shadeAurochsCoat);
   });
 
   // 2. Torso (towering armored shoulder hump & shaggy chest mane)
-  part('torso', 'pelvis', [0, 32, 4], [-15, 16, plugTorsoPelvis.from], [15, 53, 17], (draw) => {
+  part('torso', 'pelvis', [0, 31, -5], [-15, 16, plugTorsoPelvis.from], [15, 53, 17], (draw) => {
     plugTorsoPelvis.draw(draw.loft, evalColor(PAL.coatCharcoal, 0, 32, -6));
     draw.loft(body, -6, 16, shadeAurochsCoat);
 
@@ -433,12 +434,21 @@ function sculptorWithEyeMat(r) {
       return mouth.upper(x, y, z, ny, nx, depth);
     });
 
-    // Seal cranial throat wall behind oral cavity
+    // Seal cranial throat wall behind oral cavity and sculpt vaulted palate roof
     for (let z = hinge[2] - 3; z <= mouth.meta.back; z++) {
       for (let x = -4; x <= 4; x++) {
-        for (let y = hinge[1] - 2; y <= hinge[1] + 2; y++) {
-          draw.point(x, y, z, z >= hinge[2] ? PAL.throat : evalColor(PAL.coatCharcoal, x, y, z));
+        for (let y = hinge[1] - 4; y <= hinge[1] + 5; y++) {
+          draw.point(x, y, z, z >= hinge[2] ? mouth.meta.throat : evalColor(PAL.coatCharcoal, x, y, z));
         }
+      }
+    }
+    for (let z = mouth.meta.back + 1; z <= 36; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 24 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 17; y < roofY; y++) draw.clear(x, y, z);
+        draw.point(x, roofY, z, PAL.palate);
+        draw.point(x, roofY + 1, z, PAL.palate);
       }
     }
 
@@ -507,12 +517,20 @@ function sculptorWithEyeMat(r) {
   });
 
   // 5. Jaw (articulated heavy lower bovine jaw via oralSculpt)
-  part('jaw', 'head', hinge, [-5, 19, 25], [5, 25, 37], (draw) => {
+  part('jaw', 'head', hinge, [-5, 18, 25], [5, 25, 37], (draw) => {
     draw.loft(head, 26, 37, mouth.lower);
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     draw.rod([[-1.574, 23, 27, 1.5], [1.574, 23, 27, 1.5]], mouth.meta.gum);
     // Shaggy chin beard
     fillEllipsoid(draw, 0, 20.2, 31.0, 2.6, 1.8, 3.2, PAL.maneRusset);
+    for (let z = mouth.meta.back + 1; z <= 36; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const floorY = 23 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = floorY + 1; y <= 25; y++) draw.clear(x, y, z);
+        draw.point(x, floorY, z, PAL.tongue);
+      }
+    }
   });
 
   // 6. Long Tufted Tail (tail_0 -> tail_1)

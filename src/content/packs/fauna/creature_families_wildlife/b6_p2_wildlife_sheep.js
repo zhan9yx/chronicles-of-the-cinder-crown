@@ -482,6 +482,55 @@ function buildSheepRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
+  const _origSheepBone = kernel.bone.bind(kernel);
+  kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
+      return _origSheepBone(boneName, parentName, pivot, dims, origin, drawFn);
+    }
+    return _origSheepBone(boneName, parentName, pivot, dims, origin, (g) => {
+      drawFn(g);
+      const lx0 = pivot[0] - origin[0];
+      const ly0 = pivot[1] - origin[1];
+      const lz0 = pivot[2] - origin[2];
+      const setW = (wx, wy, wz, col, mat = 1) => {
+        const gx = Math.round(wx - lx0);
+        const gy = Math.round(wy - ly0);
+        const gz = Math.round(wz - lz0);
+        if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) g.set(gx, gy, gz, col, mat);
+      };
+      const clrW = (wx, wy, wz) => {
+        const gx = Math.round(wx - lx0);
+        const gy = Math.round(wy - ly0);
+        const gz = Math.round(wz - lz0);
+        if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) g.clear(gx, gy, gz);
+      };
+      if (boneName === 'head') {
+        // Vaulted ovine palate roof (z = 24..30) + open oral airway
+        for (let x = -2; x <= 2; x++) {
+          const yRoof = 39 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+          for (let z = 24; z <= 30; z++) {
+            for (let y = 34; y < yRoof; y++) clrW(x, y, z);
+            setW(x, yRoof, z, pal.palate, 1);
+          }
+        }
+        for (let z = 27; z <= 33; z++) {
+          for (let x = -1; x <= 1; x++) {
+            clrW(x, 37, z);
+            clrW(x, 38, z);
+          }
+        }
+      } else if (boneName === 'jaw') {
+        // Cupped ovine tongue trough (z = 24..30)
+        for (let x = -2; x <= 2; x++) {
+          const yTop = 37 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+          for (let z = 24; z <= 30; z++) {
+            for (let y = 34; y <= 41; y++) clrW(x, y, z);
+            for (let y = 33; y <= yTop; y++) setW(x, y, z, pal.tongue, 1);
+          }
+        }
+      }
+    });
+  };
   const part = sculptor(kernel);
   const bxPad = isDeep ? 17 : 15;
   const byLo = isDeep ? 15 : 17;
@@ -544,15 +593,16 @@ function buildSheepRig(id = ASSET_ID, ctx = {}) {
       fillEllipsoid(draw, 2.2, 46.2, 22.4, 1.8, 1.5, 1.8, pal.woolBright);
     }
 
-    // Warm amber sheep eyes with horizontal grazing pupil
+    // Option B recessed warm amber sheep eyes (x = s*4) beneath overhanging orbital brow (x = s*4..5)
     for (const s of [-1, 1]) {
-      draw.rod([[s * 3.8, 42, 23, 1.2], [s * 4.5, 42, 23, 1.0]], pal.eyeIris, 'eye_cornea');
-      draw.point(s * 5, 42, 23, pal.eyePupil, 'eye_cornea');
-      draw.point(s * 5, 42, 24, pal.eyePupil, 'eye_cornea');
-      draw.point(s * 4, 43, 24, pal.eyeGlint, 'eye_cornea');
-      draw.point(s * 4, 43, 23, pal.faceNose, 'eyelid_skin');
-      draw.point(s * 4, 43, 22, pal.faceDark, 'eyelid_skin');
-      draw.point(s * 4, 41, 23, pal.faceDark, 'eyelid_skin');
+      for (let z = 22; z <= 24; z++) {
+        draw.point(s * 3, 42, z, 0x111014);
+        draw.point(s * 4, 42, z, z === 24 ? pal.eyeGlint : z === 23 ? pal.eyePupil : pal.eyeIris, 'eye_cornea');
+        for (const ax of [4, 5]) {
+          draw.point(s * ax, 43, z, z === 23 ? pal.faceNose : pal.faceDark, 'eyelid_skin');
+          draw.point(s * ax, 41, z, pal.faceDark, 'eyelid_skin');
+        }
+      }
     }
 
     // Sculpted dark sheep muzzle nostrils and philtrum cleft

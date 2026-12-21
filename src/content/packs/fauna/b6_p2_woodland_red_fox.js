@@ -128,7 +128,7 @@ export const FOX_MOTION_PROFILE = Object.freeze({
   anatomicalPreset: 'canid',
   bendSign: -1,
   idle: 'prowl',
-  strideHz: 2.55,
+  strideHz: 1.95,
   sway: 0.055,
   lateral: 0.048,
   counter: 0.045,

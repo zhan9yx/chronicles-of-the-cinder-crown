@@ -266,7 +266,7 @@ function buildStriderRig(id = ASSET_ID, ctx = {}) {
   const plugTailTorso = loftSocketPlug(tail, -23, 1, 0.32, 2);
 
   const kernel = rig(id, VOXEL_SIZE, 'avian', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 29, tip: 38 },
     limits: STRIDER_JOINT_LIMITS,
     motionFit: MOTION_FIT,
     motionProfile: MOTION_PROFILE,
@@ -277,8 +277,10 @@ function buildStriderRig(id = ASSET_ID, ctx = {}) {
   const part = sculptor(kernel);
 
   // 1. TORSO (golden-ochre strider barrel + fitted emerald blanket, leather saddle, brass stirrups & cinch)
-  part('torso', 'root', [0, 48, 0], [-16, 30, -26], [16, 67, 20], (draw) => {
+  part('torso', 'root', [0, 48, 0], [-16, 30, -27], [16, 67, 20], (draw) => {
     draw.loft(body, -24, 18, shadeStriderPlumage);
+    // Solid rear tail-base socket housing so tail_0 never separates at limits on LOD1
+    draw.rod([[0, 49, -18, 5.4], [0, 49, -25.5, 4.8]], PAL.plumageDark);
 
     // Emerald-green woven saddle blanket draped cleanly over dorsal back (z = -12..10)
     for (let z = -12; z <= 10; z++) {
@@ -451,15 +453,21 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
     draw.loft(head, 20, 41, (x, y, z, ny, nx, depth) => {
       // Recessed orbital eye sockets
       if (Math.abs(x) >= 3 && (z - 26) ** 2 + (y - 83) ** 2 <= 2.2) return null;
+      if (z >= 29 && z <= 38) {
+        const ax = Math.abs(x);
+        const roofY = ax <= 1 ? 82 : 81;
+        if (ax <= 2 && y >= 80 && y < roofY) return null;
+        if (ax <= 2 && y === roofY) return PAL.palate;
+      }
       return mouth.upper(x, y, z, ny, nx, depth);
     });
 
-    // Solid throat seal enclosing the jaw hinge
-    for (let z = hinge[2] - 3; z <= mouth.meta.back; z++) {
-      for (let x = -3; x <= 3; x++) {
-        for (let y = hinge[1] - 2; y <= hinge[1] + 2; y++) {
-          if (Math.abs(x) <= 1 && z >= hinge[2]) {
-            draw.point(x, y, z, PAL.throat);
+    // Solid throat seal & bulkhead enclosing the jaw hinge (zero see-through)
+    for (let z = hinge[2] - 3; z <= 29; z++) {
+      for (let x = -4; x <= 4; x++) {
+        for (let y = hinge[1] - 3; y <= hinge[1] + 3; y++) {
+          if (Math.abs(x) <= 3 && z >= hinge[2]) {
+            draw.point(x, y, z, mouth.meta.throat);
           } else if (z <= hinge[2]) {
             draw.point(x, y, z, PAL.plumageMain);
           }
@@ -538,11 +546,25 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
   part('jaw', 'head', hinge, [-5, 75, hinge[2] - 2], [5, 83, 41], (draw) => {
     draw.rod([[-1.6, hinge[1], hinge[2], 1.5], [1.6, hinge[1], hinge[2], 1.5]], PAL.gum);
     draw.loft(head, hinge[2] + 1, 39, (x, y, z, ny, nx, depth) => {
+      if (z >= 29 && z <= 38) {
+        const ax = Math.abs(x);
+        if (ax === 0 && y >= 80) return null;
+        if (ax === 1 && y >= 78) return null;
+        if (ax === 0 && y === 79) return PAL.tongue;
+        if (ax === 1 && y === 77) return PAL.gum;
+        if (ax === 2 && y === 80) return PAL.gum;
+      }
       if (z <= mouth.meta.back && (ny < -0.45 || Math.abs(nx) > 0.85)) return null;
       return mouth.lower(x, y, z, ny, nx, depth);
     });
-    for (let z = mouth.meta.back + 1; z <= 35; z++) {
-      draw.point(0, 79, z, PAL.tongue);
+    for (let z = 29; z <= 38; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        draw.point(x, 76, z, PAL.beakMain);
+        if (ax === 0) { draw.point(x, 77, z, PAL.beakMain); draw.point(x, 78, z, PAL.tongue); draw.point(x, 79, z, PAL.tongue); }
+        else if (ax === 1) { draw.point(x, 77, z, PAL.gum); }
+        else { draw.point(x, 77, z, PAL.beakMain); draw.point(x, 78, z, PAL.gum); draw.point(x, 79, z, PAL.gum); draw.point(x, 80, z, PAL.gum); }
+      }
     }
   });
 
@@ -619,7 +641,8 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
   }
 
   // 14-15. LAYERED COLORFUL TAIL PLUMES (tail_0 -> tail_1)
-  part('tail_0', 'torso', [0, 49, -23], [-9, 43, -34], [9, 55, plugTailTorso.to + 1], (draw) => {
+  part('tail_0', 'torso', [0, 49, -23], [-9, 43, -34], [9, 55, -14], (draw) => {
+    draw.rod([[0, 49, -26, 4.4], [0, 49, -16, 4.2]], PAL.plumageDark);
     plugTailTorso.draw(draw.loft, PAL.plumageDark);
     draw.loft(tail, -33, -22, (x, y, z) => {
       if (Math.abs(x) >= 4) return PAL.flameOrange;

@@ -77,7 +77,16 @@ function createEyeSculptor(r) {
       }
     }
   };
-  return { part, eyeSet, eyeBox };
+  const eyeClear = (x, y, z) => {
+    if (!eyeG || !eyeLo) return;
+    const lx = Math.round(x) - eyeLo[0];
+    const ly = Math.round(y) - eyeLo[1];
+    const lz = Math.round(z) - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      eyeG.clear(lx, ly, lz);
+    }
+  };
+  return { part, eyeSet, eyeBox, eyeClear };
 }
 
 export const EYE_PROFILE = Object.freeze({
@@ -93,10 +102,10 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.03, 0, 0.012]),
-      max: Object.freeze([-0.018, 0.03, 0.036]),
+      min: Object.freeze([-0.036, 0, 0.012]),
+      max: Object.freeze([-0.024, 0.03, 0.036]),
     }),
-    center: Object.freeze([-0.024, 0.012, 0.024]),
+    center: Object.freeze([-0.03, 0.012, 0.024]),
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.006,
     pupilShape: 'Round',
@@ -340,7 +349,7 @@ function buildPineRedSquirrelRig(id = ASSET_ID, ctx = {}) {
   const plugTailBase = loftSocketPlug(tailBase, -15, 1, 0.4, 3);
 
   const kernel = rig(id, VOXEL_SIZE, 'quadruped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 17, tip: 24 },
     limits: SQUIRREL_JOINT_LIMITS,
     motionFit: MOTION_FIT,
     motionProfile: MOTION_PROFILE,
@@ -348,7 +357,7 @@ function buildPineRedSquirrelRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const { part, eyeBox } = createEyeSculptor(kernel);
+  const { part, eyeBox, eyeClear } = createEyeSculptor(kernel);
 
   // 1. TORSO (cinnamon-russet back + cream-white chest & belly)
   part('torso', 'root', [0, 14, 0], [-9, 8, -18], [9, 26, 13], (draw) => {
@@ -364,17 +373,37 @@ function buildPineRedSquirrelRig(id = ASSET_ID, ctx = {}) {
   // 3. HEAD (oralSculpt nibbling muzzle + glossy black round eyes with pale cream eye-rings)
   part('head', 'neck_0', [0, 23, 15], [-8, 18, 9], [8, 31, 27], (draw) => {
     plugNeckHead.draw(draw.loft, PAL.russetDeep);
-    draw.loft(head, 12, 25, mouth.upper);
+    draw.loft(head, 12, 25, (x, y, z, ny, nx, depth) => {
+      if (z >= 19 && z <= 21 && Math.abs(x) <= 2) {
+        if (Math.abs(x) <= 1 && y < 22) return null;
+        if (Math.abs(x) <= 1 && y === 22) return PAL.palate;
+      }
+      return mouth.upper(x, y, z, ny, nx, depth);
+    });
+    // Solid vertical throat bulkhead behind hinge (zero see-through rays)
+    fillBox(draw, -3, 18, 15, 3, 23, 17, mouth.meta.throat);
+    for (let z = 19; z <= 21; z++) {
+      for (const sx of [-2, 2]) draw.point(sx, 20, z, PAL.gum);
+      for (let x = -1; x <= 1; x++) draw.point(x, 22, z, PAL.palate);
+    }
     mouth.dentition(draw, true);
 
     // Cute dark-pink nose button
     fillBox(draw, -1, 22, 24, 1, 23, 26, PAL.noseDark);
 
-    // Glossy round jet-black eyes (`eye_cornea`) framed by pale cream eye-ring (`eyelid_skin`)
+    // Recessed glossy round jet-black eyes (`eye_cornea`) framed by overhanging pale cream orbital rim (`eyelid_skin`)
     for (const s of [-1, 1]) {
-      eyeBox(s * 4, 26, 17, s * 5, 27, 20, PAL.eyeRing, 'eyelid_skin');
-      eyeBox(s * 4, 23, 17, s * 5, 23, 20, PAL.eyeRing, 'eyelid_skin');
-      eyeBox(s * 4, 24, 18, s * 5, 25, 19, (x, y, z) => (
+      for (let y = 24; y <= 25; y++) {
+        for (let z = 18; z <= 19; z++) {
+          eyeClear(s * 6, y, z);
+          draw.point(s * 4, y, z, PAL.eyeBlack);
+        }
+      }
+      eyeBox(s * 4, 26, 17, s * 6, 27, 20, PAL.eyeRing, 'eyelid_skin');
+      eyeBox(s * 4, 23, 17, s * 6, 23, 20, PAL.eyeRing, 'eyelid_skin');
+      eyeBox(s * 5, 24, 17, s * 6, 25, 17, PAL.eyeRing, 'eyelid_skin');
+      eyeBox(s * 5, 24, 20, s * 6, 25, 20, PAL.eyeRing, 'eyelid_skin');
+      eyeBox(s * 5, 24, 18, s * 5, 25, 19, (x, y, z) => (
         y === 25 && z === 19 ? PAL.eyeGlint : PAL.eyeBlack
       ), 'eye_cornea');
     }
@@ -382,7 +411,18 @@ function buildPineRedSquirrelRig(id = ASSET_ID, ctx = {}) {
 
   // 4. JAW (independent pinecone-nibbling lower jaw carved by oralSculpt)
   part('jaw', 'head', [0, 20, 17], [-5, 17, 16], [5, 23, 25], (draw) => {
-    draw.loft(head, 16, 24, mouth.lower);
+    draw.loft(head, 16, 24, (x, y, z, ny, nx, depth) => {
+      if (z >= 19 && z <= 21 && Math.abs(x) <= 2) {
+        if (Math.abs(x) >= 2 && y > 18) return null;
+        if (Math.abs(x) <= 1 && y > 20) return null;
+        if (Math.abs(x) <= 1 && y === 20) return PAL.tongue;
+      }
+      return mouth.lower(x, y, z, ny, nx, depth);
+    });
+    for (let z = 19; z <= 21; z++) {
+      for (const sx of [-2, 2]) draw.point(sx, 18, z, PAL.gum);
+      for (let x = -1; x <= 1; x++) draw.point(x, 20, z, PAL.tongue);
+    }
     mouth.dentition(draw, false);
   });
 

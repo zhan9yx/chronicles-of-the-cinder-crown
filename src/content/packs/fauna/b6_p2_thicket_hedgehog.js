@@ -384,7 +384,7 @@ function wrapHedgehogHandle(handle) {
       const upper = joints[`leg_${side}_upper`];
       const lower = joints[`leg_${side}_lower`];
       if (upper) upper.rotation.x = side.startsWith('F') ? -0.45 : 0.45;
-      if (lower) lower.rotation.x = side.startsWith('F') ? 0.55 : -0.55;
+      if (lower) lower.rotation.x = -0.55;
     }
   }
 
@@ -433,6 +433,15 @@ export function buildVisual(ctx = {}) {
     motionProfile,
     motionFit,
     availableActions: RIG_DECLARED_ACTIONS,
+    limits: {
+      torso: { rx: [-0.45, 0.50], ry: [-0.36, 0.36], rz: [-0.28, 0.28], bend: 0.75 },
+      neck_0: { rx: [-0.65, 0.75], ry: [-0.52, 0.52], rz: [-0.35, 0.35], bend: 0.90 },
+      head: { rx: [-0.65, 0.85], ry: [-0.58, 0.58], rz: [-0.38, 0.38], bend: 1.00 },
+      leg_FL_lower: { rx: [-1.45, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
+      leg_FR_lower: { rx: [-1.45, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
+      leg_BL_lower: { rx: [-1.25, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
+      leg_BR_lower: { rx: [-1.25, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
+    },
   });
   const { part, eyeBox } = createEyeSculptor(model);
 
@@ -472,7 +481,17 @@ export function buildVisual(ctx = {}) {
   // 5. Pointed Sniffing Head with Quill Brow Cap, Glossy Button Eyes, and Black Nose
   const headPlug = loftSocketPlug(headProfile, 17, -1, 0.40, 2);
   part('head', 'neck_0', [0, 15, 17], [-11, 6, 10], [11, 26, 35], (draw) => {
-    draw.loft(headProfile, 14, 33, mouth.upper);
+    draw.loft(headProfile, 14, 33, (x, y, z, v, u, depth) => {
+      if (z >= 26 && z <= 28 && Math.abs(x) <= 2) {
+        if (Math.abs(x) <= 1 && y < 13) return null;
+        if (Math.abs(x) <= 1 && y === 13) return PALETTE.palate;
+      }
+      return mouth.upper(x, y, z, v, u, depth);
+    });
+    for (let z = 26; z <= 28; z++) {
+      for (const sx of [-2, 2]) draw.point(sx, 11, z, PALETTE.gum);
+      for (let x = -1; x <= 1; x++) draw.point(x, 13, z, PALETTE.palate);
+    }
     headPlug.draw(draw.loft, PALETTE.faceBeige);
     mouth.dentition({ point: draw.point }, true);
     // Subtle overhanging brow quills on the forehead crown
@@ -495,7 +514,18 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', hinge, [-7, 6, 18], [7, 14, 32], (draw) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     draw.rod([[-2.438, 11, 21, 3], [2.438, 11, 21, 3]], mouth.meta.gum);
-    draw.loft(headProfile, 20, 31, mouth.lower);
+    draw.loft(headProfile, 20, 31, (x, y, z, v, u, depth) => {
+      if (z >= 26 && z <= 28 && Math.abs(x) <= 2) {
+        if (Math.abs(x) >= 2 && y > 8) return null;
+        if (Math.abs(x) <= 1 && y > 10) return null;
+        if (Math.abs(x) <= 1 && y === 10) return PALETTE.tongue;
+      }
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    for (let z = 26; z <= 28; z++) {
+      for (const sx of [-2, 2]) draw.point(sx, 8, z, PALETTE.gum);
+      for (let x = -1; x <= 1; x++) draw.point(x, 10, z, PALETTE.tongue);
+    }
     mouth.dentition({ point: draw.point }, false);
   });
 

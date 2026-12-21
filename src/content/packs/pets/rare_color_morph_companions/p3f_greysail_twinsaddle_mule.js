@@ -324,7 +324,7 @@ export function buildVisual(ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 34, tip: 41 },
     lodStep: 2,
   });
 
@@ -468,9 +468,15 @@ export function buildVisual(ctx = {}) {
   });
 
   // 4. HEAD: Noble silver-grey mule head, pale silver-white muzzle, dark leather halter & brass rings
-  partMatOptB(rigHandle.bone, 'head', 'neck_0', [0, 49, 25], [-8, 40, 22], [8, 58, 45], ({ point, clear, loft }) => {
+  partMatOptB(rigHandle.bone, 'head', 'neck_0', [0, 49, 25], [-8, 38, 22], [8, 58, 45], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeMuleCoat(x, y, z, 0));
     loft(MULE_PROFILE, 25, 43, (x, y, z, v, u, depth) => {
+      if (z >= 34 && z <= 41) {
+        const ax = Math.abs(x);
+        const roofY = ax === 0 ? 46 : ax === 1 ? 45 : 43;
+        if (ax <= 2 && y >= 42 && y < roofY) return null;
+        if (ax <= 2 && y === roofY) return PAL.palate;
+      }
       if (z >= 33) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
@@ -494,6 +500,16 @@ export function buildVisual(ctx = {}) {
       point(s * 5, 46, 36, PAL.brassRing, 'metallic_forged');
     }
 
+    // Solid cranial throat housing & bulkhead behind jaw hinge (zero see-through / throat tear)
+    for (let z = 30; z <= 34; z++) {
+      for (let y = 38; y <= 48; y++) {
+        for (let x = -5; x <= 5; x++) {
+          if (Math.abs(x) <= 3 && z >= 32 && y <= 47) point(x, y, z, mouth.meta.throat);
+          else point(x, y, z, PAL.coatGrey);
+        }
+      }
+    }
+
     // Upper herbivore incisors & molar ridges
     mouth.dentition({ point }, true);
     point(-1, 43, 41, PAL.toothIvory);
@@ -513,7 +529,6 @@ export function buildVisual(ctx = {}) {
           const isGlint = dy === 51 && dz === 33;
           const isPupil = dy === 50 && dz === 32;
           point(s * 4, dy, dz, isGlint ? PAL.eyeGlint : isPupil ? 0x090b10 : PAL.eyeDark, 'eye_cornea');
-          point(s * 5, dy, dz, isGlint ? PAL.eyeGlint : isPupil ? 0x090b10 : PAL.eyeDark, 'eye_cornea');
         }
         // Upper sliding eyelid shutter + 1-voxel brow ridge
         point(s * 4, 52, dz, PAL.coatGrey, 'eyelid_skin');
@@ -524,8 +539,29 @@ export function buildVisual(ctx = {}) {
   });
 
   // 5. JAW: Articulated lower equine jaw with herbivore dentition via oralSculpt
-  part('jaw', 'head', [0, 41.8, 33], [-5, 38, 32], [5, 45, 43], ({ point, rod, loft }) => {
-    loft(MULE_PROFILE, 33, 42, mouth.lower);
+  part('jaw', 'head', [0, 41.8, 33], [-5, 37, 30], [5, 45, 43], ({ point, rod, loft }) => {
+    rod([[-2.6, 41.8, 31.8, 2.0], [2.6, 41.8, 31.8, 2.0]], PAL.coatGrey);
+    rod([[0, 41.8, 31.5, 2.1], [0, 41.2, 34.5, 1.9]], PAL.coatGrey);
+    loft(MULE_PROFILE, 33, 42, (x, y, z, v, u, depth) => {
+      if (z >= 34 && z <= 41) {
+        const ax = Math.abs(x);
+        if (ax === 0 && y >= 42) return null;
+        if (ax === 1 && y >= 40) return null;
+        if (ax === 0 && y === 41) return PAL.tongue;
+        if (ax === 1 && y === 39) return PAL.gum;
+        if (ax === 2 && y === 42) return PAL.gum;
+      }
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    for (let z = 34; z <= 41; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        point(x, 38, z, PAL.muzzlePale);
+        if (ax === 0) { point(x, 39, z, PAL.muzzlePale); point(x, 40, z, PAL.tongue); point(x, 41, z, PAL.tongue); }
+        else if (ax === 1) { point(x, 39, z, PAL.gum); }
+        else { point(x, 39, z, PAL.muzzlePale); point(x, 40, z, PAL.gum); point(x, 41, z, PAL.gum); point(x, 42, z, PAL.gum); }
+      }
+    }
     mouth.dentition({ point }, false);
   });
 

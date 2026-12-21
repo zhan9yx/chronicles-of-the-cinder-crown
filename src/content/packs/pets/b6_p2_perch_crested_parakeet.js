@@ -314,7 +314,7 @@ function buildParakeetRig(id = ASSET_ID, ctx = {}) {
   const plugTailTorso = loftSocketPlug(tail, -13, 1, 0.32, 2);
 
   const kernel = rig(id, VOXEL_SIZE, 'avian', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 17, tip: 23 },
     limits: PARAKEET_JOINT_LIMITS,
     motionFit: MOTION_FIT,
     motionProfile: MOTION_PROFILE,
@@ -323,7 +323,7 @@ function buildParakeetRig(id = ASSET_ID, ctx = {}) {
   });
   const _origBone = kernel.bone.bind(kernel);
   kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
-    if (boneName !== 'head' || typeof drawFn !== 'function') {
+    if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
     return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
@@ -357,14 +357,41 @@ function buildParakeetRig(id = ASSET_ID, ctx = {}) {
           stampSem(_es * 4, 39 + _oy, 12, 0x111014, 1);
         }
       }
+        if (boneName === 'jaw') {
+          for (let z = 19; z <= 20; z++) {
+            for (let x = -2; x <= 2; x++) {
+              const ax = Math.abs(x);
+              const yTop = 35 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+              for (let y = 31; y <= 38; y++) clearSem(x, y, z);
+              for (let y = 30; y <= yTop; y++) stampSem(x, y, z, PAL.tongue, 1);
+            }
+          }
+          return;
+        }
+        for (let z = 15; z <= 17; z++) {
+          for (let x = -2; x <= 2; x++) {
+            for (let y = 33; y <= 37; y++) stampSem(x, y, z, mouth.meta.throat, 1);
+          }
+        }
+        for (let z = 19; z <= 20; z++) {
+          for (let x = -2; x <= 2; x++) {
+            const ax = Math.abs(x);
+            const yRoof = 36 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+            for (let y = 30; y < yRoof; y++) clearSem(x, y, z);
+            stampSem(x, yRoof, z, PAL.palate, 1);
+          }
+        }
+        for (let z = 20; z <= 23; z++) {
+          for (let x = -1; x <= 1; x++) {
+            for (let y = 34; y <= 36; y++) clearSem(x, y, z);
+          }
+        }
         for (const s of [-1, 1]) {
           const ex = s * 4;
-          for (let ox = 0; ox <= 1; ox++) {
-            for (let oy = 0; oy <= 1; oy++) {
-              for (let oz = 0; oz <= 1; oz++) {
-                const isPupil = ox === 0 && oy === 0 && oz === 1;
-                stampSem(ex + s * ox, 39 + oy, 13 + oz, isPupil ? 0xf5f0e0 : 0x1c1816, 'eye_cornea');
-              }
+          for (let oy = 0; oy <= 1; oy++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              const isPupil = oy === 0 && oz === 1;
+              stampSem(ex, 39 + oy, 13 + oz, isPupil ? 0xf5f0e0 : 0x1c1816, 'eye_cornea');
             }
           }
           for (let ox = -1; ox <= 1; ox++) {

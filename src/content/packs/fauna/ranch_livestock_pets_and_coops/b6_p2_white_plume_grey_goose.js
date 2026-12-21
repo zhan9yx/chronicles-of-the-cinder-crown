@@ -375,7 +375,11 @@ export function build(ctx = {}) {
   const headToNeck2Plug = loftSocketPlug(BODY_PROFILE, 25, -1, 0.24, 2);
   const tailToTorsoPlug = loftSocketPlug(BODY_PROFILE, -19, 1, 0.24, 2);
 
+  const oralPalate = 0xd4847e;
+  const oralTongue = 0xe29892;
+  const oralThroat = 0x4a1f26;
   const builder = rig(ASSET_ID, VOXEL_SIZE, 'avian', ctx, {
+    oral: { back: 28, tip: 35, palate: oralPalate, tongue: oralTongue, throat: oralThroat },
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -490,7 +494,6 @@ export function build(ctx = {}) {
           const isGlint = ey === 60 && ez === 29;
           const col = isGlint ? 0xffffff : EYE_DARK;
           point(sx * 4, ey, ez, col, 'eye_cornea');
-          point(sx * 5, ey, ez, col, 'eye_cornea');
         }
       }
       for (let ez = 27; ez <= 29; ez += 1) {
@@ -500,16 +503,40 @@ export function build(ctx = {}) {
         point(sx * 5, 62, ez, EYE_RING, 'eyelid_skin');
       }
     }
+    // Sealed throat bulkhead + vaulted palate cavity
+    for (let z = 25; z <= 28; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        for (let y = 55; y <= 59; y += 1) point(x, y, z, oralThroat);
+      }
+    }
+    for (let z = 30; z <= 32; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        const roofY = 58 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 54; y < roofY; y += 1) clear(x, y, z);
+        point(x, roofY, z, oralPalate);
+      }
+    }
   });
 
   // 5. Jaw: Articulated Lower Honking & Grazing Orange Goose Bill (no pink condyle)
-  add('jaw', 'head', [0, 57, 29], [-3, 55, 28], [3, 58, 38], ({ point }) => {
+  add('jaw', 'head', [0, 57, 26], [-3, 52, 26], [3, 58, 38], ({ point }) => {
+    const troughAt = (x) => {
+      const ax = Math.abs(x);
+      return 56 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+    };
+    for (let z = 26; z <= 28; z += 1) {
+      for (let x = -1; x <= 1; x += 1) {
+        for (let y = 56; y <= 58; y += 1) point(x, y, z, oralThroat);
+      }
+    }
     for (let z = 28; z <= 37; z += 1) {
       const t = (z - 28) / 9;
       const halfW = t < 0.65 ? 2 : 1;
       const yBot = z <= 31 ? 56 : 57;
       for (let x = -halfW; x <= halfW; x += 1) {
         for (let y = yBot; y <= 57; y += 1) {
+          if (z >= 30 && z <= 32 && Math.abs(x) <= 2 && y > troughAt(x)) continue;
           const col = z === 28
             ? FEATHER_WHITE(x, y, z)
             : y === yBot
@@ -517,6 +544,11 @@ export function build(ctx = {}) {
               : BILL_ORANGE_PINK(x, y, z);
           point(x, y, z, col);
         }
+      }
+    }
+    for (let z = 30; z <= 32; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        point(x, troughAt(x), z, oralTongue);
       }
     }
   });

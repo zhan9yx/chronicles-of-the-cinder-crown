@@ -81,7 +81,16 @@ function createEyeSculptor(r) {
       }
     }
   };
-  return { part, eyeSet, eyeBox };
+  const eyeClear = (x, y, z) => {
+    if (!eyeG || !eyeLo) return;
+    const lx = Math.round(x) - eyeLo[0];
+    const ly = Math.round(y) - eyeLo[1];
+    const lz = Math.round(z) - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      eyeG.clear(lx, ly, lz);
+    }
+  };
+  return { part, eyeSet, eyeBox, eyeClear };
 }
 
 export const EYE_PROFILE = Object.freeze({
@@ -98,9 +107,9 @@ export const EYE_SOCKETS = Object.freeze([
     bone: 'head',
     bounds: Object.freeze({
       min: Object.freeze([-0.04, -0.008, 0]),
-      max: Object.freeze([-0.016, 0.04, 0.04]),
+      max: Object.freeze([-0.024, 0.04, 0.032]),
     }),
-    center: Object.freeze([-0.028, 0.012, 0.02]),
+    center: Object.freeze([-0.032, 0.008, 0.016]),
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.008,
     pupilShape: 'Round',
@@ -113,9 +122,9 @@ export const EYE_SOCKETS = Object.freeze([
     bone: 'head',
     bounds: Object.freeze({
       min: Object.freeze([0.024, -0.008, 0]),
-      max: Object.freeze([0.048, 0.04, 0.04]),
+      max: Object.freeze([0.04, 0.04, 0.032]),
     }),
-    center: Object.freeze([0.036, 0.012, 0.02]),
+    center: Object.freeze([0.032, 0.008, 0.016]),
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.008,
     pupilShape: 'Round',
@@ -321,7 +330,7 @@ function buildSpeckledFarmHenRig(id = ASSET_ID, ctx = {}) {
   const plugNeckHead = loftSocketPlug(head, 16, -1, 0.4, 3);
 
   const kernel = rig(id, VOXEL_SIZE, 'avian', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 19, tip: 26 },
     limits: HEN_JOINT_LIMITS,
     motionFit: MOTION_FIT,
     motionProfile: MOTION_PROFILE,
@@ -329,7 +338,7 @@ function buildSpeckledFarmHenRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const { part, eyeBox } = createEyeSculptor(kernel);
+  const { part, eyeBox, eyeClear } = createEyeSculptor(kernel);
 
   // 1. TORSO (plump speckled barnyard hen body)
   part('torso', 'root', [0, 17, 0], [-12, 8, -17], [12, 28, 14], (draw) => {
@@ -346,6 +355,10 @@ function buildSpeckledFarmHenRig(id = ASSET_ID, ctx = {}) {
   part('head', 'neck_0', [0, 29, 16], [-7, 23, 11], [7, 40, 29], (draw) => {
     plugNeckHead.draw(draw.loft, PAL.umberDeep);
     draw.loft(head, 13, 27, (x, y, z, ny, nx, depth) => {
+      if (z >= 21 && z <= 23 && Math.abs(x) <= 2) {
+        if (Math.abs(x) <= 1 && y < 29) return null;
+        if (Math.abs(x) <= 1 && y === 29) return PAL.palate;
+      }
       if (z >= 21) {
         const lipY = 27.2 - 0.04 * (z - 19);
         if (y < lipY) return null;
@@ -353,6 +366,15 @@ function buildSpeckledFarmHenRig(id = ASSET_ID, ctx = {}) {
       }
       return mouth.upper(x, y, z, ny, nx, depth);
     });
+    // Solid vertical throat bulkhead behind hinge (zero see-through rays)
+    fillBox(draw, -3, 25, 17, 3, 29, 19, mouth.meta.throat);
+    for (let z = 21; z <= 23; z++) {
+      for (const sx of [-2, 2]) draw.point(sx, 27, z, PAL.gum);
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, 29, z, PAL.palate);
+        draw.point(x, 30, z, PAL.beakGold);
+      }
+    }
 
     // Sharp pointed keratin upper beak tip
     draw.point(0, 27, 27, PAL.beakGold);
@@ -368,11 +390,19 @@ function buildSpeckledFarmHenRig(id = ASSET_ID, ctx = {}) {
       }
     }
 
-    // Bright amber eyes (`eye_cornea`) with orbital eyelids (`eyelid_skin`)
+    // Recessed bright amber eyes (`eye_cornea`) with overhanging orbital eyelids (`eyelid_skin`)
     for (const side of [-1, 1]) {
-      eyeBox(side * 4 - 1, 32, 16, side * 4 + 1, 33, 20, PAL.umberDeep, 'eyelid_skin');
-      eyeBox(side * 4 - 1, 28, 16, side * 4 + 1, 28, 20, PAL.umberDeep, 'eyelid_skin');
-      eyeBox(side * 4 - 1, 29, 17, side * 4 + 1, 31, 19, (x, y, z) => {
+      for (let y = 29; y <= 31; y++) {
+        for (let z = 17; z <= 19; z++) {
+          eyeClear(side * 5, y, z);
+          draw.point(side * 3, y, z, PAL.eyePupil);
+        }
+      }
+      eyeBox(side * 3, 32, 16, side * 5, 33, 20, PAL.umberDeep, 'eyelid_skin');
+      eyeBox(side * 3, 28, 16, side * 5, 28, 20, PAL.umberDeep, 'eyelid_skin');
+      eyeBox(side * 4, 29, 16, side * 5, 31, 16, PAL.umberDeep, 'eyelid_skin');
+      eyeBox(side * 4, 29, 20, side * 5, 31, 20, PAL.umberDeep, 'eyelid_skin');
+      eyeBox(side * 4, 29, 17, side * 4, 31, 19, (x, y, z) => {
         if (y === 30 && z === 18) return PAL.eyePupil;
         if (y === 31 && z === 18) return PAL.eyeGlint;
         return PAL.eyeAmber;
@@ -384,11 +414,20 @@ function buildSpeckledFarmHenRig(id = ASSET_ID, ctx = {}) {
   part('jaw', 'head', [0, 27, 19], [-4, 21, 18], [4, 29, 27], (draw) => {
     draw.rod([[-1.0, 27, 19, 0.85], [1.0, 27, 19, 0.85]], PAL.gum);
     draw.loft(head, 19, 26, (x, y, z, ny, nx, depth) => {
+      if (z >= 21 && z <= 23 && Math.abs(x) <= 2) {
+        if (Math.abs(x) >= 2 && y > 25) return null;
+        if (Math.abs(x) <= 1 && y > 27) return null;
+        if (Math.abs(x) <= 1 && y === 27) return PAL.tongue;
+      }
       const lipY = 27.2 - 0.04 * (z - 19);
       if (y >= lipY) return null;
       if (z >= 21) return z >= 25 ? PAL.beakTip : PAL.beakShade;
       return mouth.lower(x, y, z, ny, nx, depth);
     });
+    for (let z = 21; z <= 23; z++) {
+      for (const sx of [-2, 2]) draw.point(sx, 25, z, PAL.gum);
+      for (let x = -1; x <= 1; x++) draw.point(x, 27, z, PAL.tongue);
+    }
     draw.point(0, 26, 26, PAL.beakTip);
     // Compact twin hanging scarlet wattles tucked beneath lower beak
     for (const side of [-1, 1]) {

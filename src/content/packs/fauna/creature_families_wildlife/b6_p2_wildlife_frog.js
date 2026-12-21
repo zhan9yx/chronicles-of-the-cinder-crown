@@ -389,7 +389,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 16, tip: 23 },
     solve(n, t, clip) {
       const isCroak = clip === 'roar' || clip === 'special';
       const isHop = clip === 'hop' || clip === 'run' || clip === 'attack_pounce';
@@ -422,7 +422,7 @@ export function build(ctx = {}) {
   });
 
   // 2. Head: Broad Amphibian Snout, Bulging Golden Dorsal Eyes & Tympanum Discs
-  sculptMatBone(builder, 'head', 'torso', [0, 12, 12], [-12, 6, 6], [12, 24, 25], ({ point, loft }) => {
+  sculptMatBone(builder, 'head', 'torso', [0, 12, 12], [-12, 6, 6], [12, 24, 25], ({ point, clear, loft }) => {
     loft(BODY_PROFILE, 12, 24, mouth.upper);
     mouth.dentition({ point }, true);
     headToTorsoPlug.draw(loft, SKIN_MOSS);
@@ -458,14 +458,34 @@ export function build(ctx = {}) {
         }
       }
     }
+    // Sealed throat bulkhead & vaulted upper palate
+    for (let z = 13; z <= 16; z += 1) {
+      for (let y = 7; y <= 11; y += 1) {
+        for (let x = -2; x <= 2; x += 1) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 18; z <= 20; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const roofY = x === 0 ? 13 : Math.abs(x) === 1 ? 12 : 10;
+        for (let y = 6; y < roofY; y += 1) clear(x, y, z);
+        point(x, roofY, z, x === 0 ? ORAL_PALATE : ORAL_GUM);
+      }
+    }
   });
 
   // 3. Jaw: Wide Articulated Lower Frog Mouth & Snap Tongue
-  add('jaw', 'head', [0, 9, 13], [-10, 5, 11], [10, 12, 24], ({ point, rod, loft }) => {
+  sculptMatBone(builder, 'jaw', 'head', [0, 9, 13], [-10, 5, 11], [10, 12, 24], ({ point, clear, rod, loft }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     rod([[-3.446, 9.6, 13, 2.5], [3.446, 9.6, 13, 2.5]], mouth.meta.gum);
     loft(BODY_PROFILE, 13, 23, mouth.lower);
     mouth.dentition({ point }, false);
+    for (let z = 18; z <= 20; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const topY = x === 0 ? 10 : Math.abs(x) === 1 ? 9 : 7;
+        for (let y = topY + 1; y <= 12; y += 1) clear(x, y, z);
+        point(x, topY, z, x === 0 ? ORAL_TONGUE : Math.abs(x) === 1 ? ORAL_GUM : SKIN_MOSS(x, topY, z));
+      }
+    }
   });
 
   // 4. Inflatable Cream-Yellow Vocal Sac (`vocal_sac` under throat)

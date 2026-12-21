@@ -341,10 +341,11 @@ const CREATURE_META = Object.freeze({
  * ========================================================================== */
 
 export function buildVisual(ctx = {}) {
-  const jawHinge = [0, 34, 22];
+  const jawHinge = [0, 34, 19];
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
+    oral: { back: 21, tip: 28, palate: 0xd4847e, tongue: 0xe29892, throat: 0x4a1f26 },
     limits: SEAGULL_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? SEAGULL_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? SEAGULL_MOTION_PROFILE,
@@ -458,9 +459,14 @@ export function buildVisual(ctx = {}) {
     [evenLo(-8), evenLo(28), evenLo(Math.min(10, headPlug.from))],
     [8, 42, 35],
     ({ point, loft }) => {
+      const roofAt = (x) => 35 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+      const safeHeadPt = (x, y, z, c) => {
+        if (z >= 23 && z <= 25 && Math.abs(x) <= 2 && y < roofAt(x)) return;
+        point(x, y, z, c);
+      };
       headPlug.draw(loft, PAL.whitePearl);
       // Clean rounded snow-white coastal seagull head (z = 13..23)
-      fillEllipsoid(point, 0, 35.6, 18.0, 5.2, 5.0, 5.4, (x, y, z) =>
+      fillEllipsoid(safeHeadPt, 0, 35.6, 18.0, 5.2, 5.0, 5.4, (x, y, z) =>
         shadeSeagullHead(x, y, Math.min(z, 22))
       );
 
@@ -474,7 +480,7 @@ export function buildVisual(ctx = {}) {
           if (halfW === 2 && Math.abs(x) === 2 && yTop > 35) continue;
           for (let y = yBot; y <= Math.max(yBot, yTop); y++) {
             const col = z >= 32 ? PAL.billGold : y === yTop ? PAL.billYellow : PAL.billGold;
-            point(x, y, z, col);
+            safeHeadPt(x, y, z, col);
           }
         }
       }
@@ -488,6 +494,18 @@ export function buildVisual(ctx = {}) {
           y === 37 && z === 20 ? PAL.eyePupil : PAL.eyeIris
         ), 'eye_cornea');
       }
+
+      // Sealed throat bulkhead + vaulted palate at bill base
+      for (let z = 18; z <= 21; z++) {
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 32; y <= 36; y++) point(x, y, z, 0x4a1f26);
+        }
+      }
+      for (let z = 23; z <= 25; z++) {
+        for (let x = -2; x <= 2; x++) {
+          point(x, roofAt(x), z, 0xd4847e);
+        }
+      }
     }
   );
 
@@ -498,19 +516,31 @@ export function buildVisual(ctx = {}) {
     'jaw',
     'head',
     jawHinge,
-    [evenLo(-3), evenLo(32), evenLo(21)],
+    [evenLo(-3), evenLo(30), evenLo(19)],
     [3, 35, 34],
     ({ point }) => {
+      const troughAt = (x) => 33 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+      for (let z = 19; z <= 21; z++) {
+        for (let x = -1; x <= 1; x++) {
+          for (let y = 33; y <= 35; y++) point(x, y, z, PAL.whiteSnow);
+        }
+      }
       for (let z = 21; z <= 32; z++) {
         const t = (z - 21) / 11;
         const halfW = t < 0.6 ? 1 : 0;
         const yBot = z <= 29 ? 33 : 34;
         for (let x = -halfW; x <= halfW; x++) {
           for (let y = yBot; y <= 34; y++) {
+            if (z >= 23 && z <= 25 && Math.abs(x) <= 2 && y > troughAt(x)) continue;
             const isGonysSpot = z >= 29 && z <= 31 && y === 33;
             const col = z === 21 ? PAL.whiteSnow : isGonysSpot ? PAL.billSpotRed : PAL.billGold;
             point(x, y, z, col);
           }
+        }
+      }
+      for (let z = 23; z <= 25; z++) {
+        for (let x = -2; x <= 2; x++) {
+          point(x, troughAt(x), z, 0xe29892);
         }
       }
     }

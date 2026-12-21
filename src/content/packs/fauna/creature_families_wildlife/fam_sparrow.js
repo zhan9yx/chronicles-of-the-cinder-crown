@@ -411,12 +411,10 @@ export function buildVisual(ctx = {}) {
       for (let y = 25; y <= 28; y += 1) {
         for (let z = 13; z <= 14; z += 1) wg.set(s * 3, y, z, 0x161416);
       }
-      for (const dx of [4, 5]) {
-        for (let y = 25; y <= 26; y += 1) {
-          for (let z = 13; z <= 14; z += 1) {
-            const col = (y === 26 && z === 14 && dx === 5) ? 0xffffff : (z === 14 ? 0x161416 : 0x2b1e16);
-            wg.set(s * dx, y, z, col, 'eye_cornea');
-          }
+      for (let y = 25; y <= 26; y += 1) {
+        for (let z = 13; z <= 14; z += 1) {
+          const col = (y === 26 && z === 14) ? 0xffffff : (z === 14 ? 0x161416 : 0x2b1e16);
+          wg.set(s * 4, y, z, col, 'eye_cornea');
         }
       }
       for (const dx of [4, 5]) {

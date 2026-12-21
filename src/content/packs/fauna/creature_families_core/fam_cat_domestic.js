@@ -71,7 +71,7 @@ export const MOTION_PROFILE = Object.freeze({
   eyeSockets: EYE_SOCKETS,
   emergentActions: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
   idle: 'preen',
-  strideHz: 2.26,
+  strideHz: 1.98,
   sway: 0.094,
   lateral: 0.009,
   counter: 0.086,

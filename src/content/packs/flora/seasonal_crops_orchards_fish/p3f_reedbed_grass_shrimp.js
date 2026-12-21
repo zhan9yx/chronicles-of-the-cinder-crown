@@ -290,11 +290,10 @@ export function buildVisual(ctx = {}) {
     { ...ctx, lodLevel },
     {
       lodStep: 2,
-      oral: mouth.meta,
+      oral: { ...mouth.meta, back: 22, tip: 29 },
       limits,
-      motionFit,
       motionProfile: MOTION_PROFILE,
-  motionFit: MOTION_FIT,
+      motionFit: MOTION_FIT,
       availableActions: AVAILABLE_ACTIONS,
       solve: applyGrassShrimpMotion,
     },
@@ -320,8 +319,8 @@ export function buildVisual(ctx = {}) {
         for (const y of [19, 20, 21]) {
           for (const z of [26, 27, 28]) {
             clear(s * dx, y, z);
-            if (z === 28 && dx === 6 && y === 20) continue;
-            const col = z === 28 && y === 21 && dx === 6 ? 0xecfff2 : 0x101414;
+            if (dx === 7 || z === 28) continue;
+            const col = z === 27 && y === 21 && dx === 6 ? 0xecfff2 : 0x101414;
             point(s * dx, y, z, col, 'eye_cornea');
           }
         }
@@ -332,14 +331,54 @@ export function buildVisual(ctx = {}) {
         }
       }
     }
+    // Sealed throat bulkhead + vaulted palate cavity
+    for (let z = 19; z <= 22; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 13; y <= 17; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 24; z <= 26; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 16 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 10; y < roofY; y++) clear(x, y, z);
+        point(x, roofY, z, pal.oralPalateHex);
+      }
+    }
+    for (let z = 27; z <= 33; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 13; y <= 15; y++) clear(x, y, z);
+      }
+    }
   });
 
   // 2. Articulated Mouthparts & Maxillipeds (OralSculpt lower jaw)
-  part('jaw', 'cephalothorax', jawHinge, [-5, 10, 18], [5, 19, 33], ({ point, rod, loft }) => {
-    loft(profile, 20, 32, mouth.lower);
-    box(point, -2, 13, 21, 2, 14, 29, pal.legJade);
+  part('jaw', 'cephalothorax', jawHinge, [-5, 10, 20], [5, 19, 33], ({ point, rod, loft }) => {
+    const troughAt = (x) => {
+      const ax = Math.abs(x);
+      return 14 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+    };
+    const safePt = (x, y, z, col) => {
+      if (z >= 24 && z <= 26 && Math.abs(x) <= 2 && y > troughAt(x)) return;
+      point(x, y, z, col);
+    };
+    for (let z = 20; z <= 22; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 14; y <= 16; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    loft(profile, 20, 32, (x, y, z, v, u, depth) => {
+      if (z >= 24 && z <= 26 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    box(safePt, -2, 11, 21, 2, 13, 29, pal.legJade);
     for (const s of [-1, 1]) {
-      rod([[s * 2.0, 13.5, 25, 0.9], [s * 2.6, 11.4, 30, 0.8]], pal.jadePale);
+      rod([[s * 2.0, 12.5, 25, 0.8], [s * 2.6, 11.2, 30, 0.8]], pal.jadePale);
+    }
+    for (let z = 24; z <= 26; z++) {
+      for (let x = -2; x <= 2; x++) {
+        point(x, troughAt(x), z, pal.oralTongueHex);
+      }
     }
   });
 
@@ -424,11 +463,12 @@ export function buildVisual(ctx = {}) {
         `leg_${lp.key}${side}`,
         'cephalothorax',
         [s * 4, 12, lp.zHip],
-        [Math.min(s * 4, fx) - 3, 0, Math.min(lp.zHip, lp.zFoot) - 3],
-        [Math.max(s * 4, fx) + 3, 15, Math.max(lp.zHip, lp.zFoot) + 3],
+        [Math.min(s * 2, fx) - 3, 0, Math.min(lp.zHip, lp.zFoot) - 3],
+        [Math.max(s * 2, fx) + 3, 18, Math.max(lp.zHip, lp.zFoot) + 3],
         ({ point, rod }) => {
           rod(
             [
+              [s * 2.5, 16.0, lp.zHip, 1.6],
               [s * 4.2, 12.6, lp.zHip, 1.2],
               [fx, 7.0, lp.zFoot, 1.1],
               [fx, 2.0, lp.zFoot, 1.05],

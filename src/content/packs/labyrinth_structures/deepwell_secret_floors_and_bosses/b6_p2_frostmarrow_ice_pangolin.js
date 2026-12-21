@@ -501,7 +501,6 @@ export function buildVisual(ctx = {}) {
           const isGlint = ey === 17 && ez === 43;
           const col = isGlint ? PAL.RIME_WHITE : isPupil ? 0x0c1929 : PAL.MARROW_GLOW;
           draw.point(side * 4, ey, ez, col, 'eye_cornea');
-          draw.point(side * 5, ey, ez, col, 'eye_cornea');
         }
       }
       for (let ez = 42; ez <= 45; ez++) {
@@ -511,9 +510,22 @@ export function buildVisual(ctx = {}) {
         draw.point(side * 5, 19, ez, 0x1e3a5f, 'eyelid_skin');
       }
     }
+    for (let z = 44; z <= 48; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = 15 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 9; y < yRoof; y++) draw.clear(x, y, z);
+        draw.point(x, yRoof, z, PAL.PALATE);
+      }
+    }
+    for (let z = 46; z <= 52; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 13; y <= 15; y++) draw.clear(x, y, z);
+      }
+    }
   });
 
-  part('jaw', 'head', hinge, [-6, 9, 38], [6, 18, 59], (draw) => {
+  sculptMatBone(model, 'jaw', 'head', hinge, [-6, 9, 38], [6, 18, 59], (draw) => {
     draw.loft(FROST_PROFILE, 39, 52, mouth.lower);
     // Projecting frost-marrow cryo tongue
     draw.rod(
@@ -524,6 +536,14 @@ export function buildVisual(ctx = {}) {
       ],
       PAL.TONGUE
     );
+    for (let z = 44; z <= 48; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yTop = 14 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 10; y <= 18; y++) draw.clear(x, y, z);
+        for (let y = 9; y <= yTop; y++) draw.point(x, y, z, PAL.TONGUE);
+      }
+    }
   });
 
   // --- FOUR FROST-BURROWING LIMBS (FL, FR, BL, BR) ---

@@ -342,17 +342,28 @@ function buildDonkeyRig(id = ASSET_ID, ctx = {}) {
     // Soft velvety nose pad & nostrils
     fillEllipsoid(draw, 0, 54, 50, 2.4, 2.0, 1.6, PAL.noseSlate);
 
-    // Gentle dark eyes encircled by pale cream donkey eye-rings
+    // Gentle dark eyes recessed 1 voxel behind pale cream donkey eye-rings
     for (const side of [-1, 1]) {
       for (let z = 34; z <= 38; z++) {
         for (let y = 56; y <= 59; y++) {
           for (let x = side * 6 - 1; x <= side * 6 + 1; x++) {
+            const isAperture = y >= 57 && y <= 58 && z >= 35 && z <= 37;
+            if (isAperture && Math.abs(x) === 7) {
+              draw.clear(x, y, z);
+              continue;
+            }
             if (y === 57 && z === 36) draw.point(x, y, z, PAL.eyeDark, 'eye_cornea');
             else if (y === 58 && z === 36) draw.point(x, y, z, PAL.eyeGlint, 'eye_cornea');
-            else if (y >= 57 && y <= 58 && z >= 35 && z <= 37) draw.point(x, y, z, PAL.eyeIris, 'eye_cornea');
+            else if (isAperture) draw.point(x, y, z, PAL.eyeIris, 'eye_cornea');
             else draw.point(x, y, z, PAL.muzzlePale, 'eyelid_skin');
           }
         }
+      }
+    }
+    // Sealed throat bulkhead behind jaw hinge
+    for (let z = 34; z <= 39; z++) {
+      for (let y = 50; y <= 54; y++) {
+        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
       }
     }
 
@@ -361,9 +372,16 @@ function buildDonkeyRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. JAW (independent grazing lower jaw carved by oralSculpt)
-  part('jaw', 'head', [0, 52, 34], [-6, 47, 32], [6, 55, 50], (draw) => {
+  sculptBoneWithMat(kernel, 'jaw', 'head', [0, 52, 34], [-6, 47, 32], [6, 55, 50], (draw) => {
     draw.loft(head, 33, 49, mouth.lower);
     mouth.dentition(draw, false);
+    for (let z = 41; z <= 46; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const topY = x === 0 ? 52 : Math.abs(x) === 1 ? 51 : 49;
+        for (let y = topY + 1; y <= 55; y++) draw.clear(x, y, z);
+        draw.point(x, topY, z, x === 0 ? PAL.tongue : Math.abs(x) === 1 ? PAL.gum : PAL.muzzlePale);
+      }
+    }
   });
 
   // 5. LONG UPRIGHT DONKEY EARS (`ear_L`, `ear_R`, extra tall in `long_ears` form)

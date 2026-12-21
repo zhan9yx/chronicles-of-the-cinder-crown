@@ -340,11 +340,11 @@ export function buildVisual(ctx = {}) {
   const plugS2 = loftSocketPlug(seaturtleProfile, 6, -1, 0.30, 3);
   const plugS3 = loftSocketPlug(seaturtleProfile, 18, -1, 0.34, 3);
   const plugHead = loftSocketPlug(seaturtleProfile, 26, -1, 0.36, 3);
-  const plugT0 = loftSocketPlug(seaturtleProfile, -18, 1, 0.36, 3);
+  const plugT0 = loftSocketPlug(seaturtleProfile, -18, 1, 0.55, 5);
   const plugT1 = loftSocketPlug(seaturtleProfile, -26, 1, 0.40, 3);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 31, tip: 37 },
     limits: SEATURTLE_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -444,6 +444,20 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
     plugHead.draw(draw.loft, PAL.abyssTealDark);
     draw.loft(seaturtleProfile, 26, 37, mouth.upper);
     mouth.dentition(draw, true);
+    for (let z = 29; z <= 31; z++) {
+      for (let x = -3; x <= 3; x++) {
+        for (let y = 10; y <= 14; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 33; z <= 34; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 12 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 8; y < roofY; y++) draw.clear(x, y, z);
+        draw.point(x, roofY, z, PAL.palateDark);
+        draw.point(x, roofY + 1, z, PAL.palateDark);
+      }
+    }
 
     for (const s of [-1, 1]) {
       // Heavy armored supraorbital sea-slate plates
@@ -481,9 +495,18 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
   });
 
   // 6. JAW (heavy keratinous lower sea-turtle beak)
-  part('jaw', 'head', hinge, [-7, 8, 28], [7, 14, 38], (draw) => {
+  sculptBoneWithMat(model, 'jaw', 'head', hinge, [-7, 7, 28], [7, 14, 38], (draw) => {
     draw.loft(seaturtleProfile, 29, 37, mouth.lower);
     mouth.dentition(draw, false);
+    for (let z = 33; z <= 34; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const troughY = 12 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = troughY + 1; y <= 13; y++) draw.clear(x, y, z);
+        draw.point(x, troughY, z, PAL.tonguePink);
+        draw.point(x, troughY - 1, z, PAL.tonguePink);
+      }
+    }
     draw.rod(
       [
         [0, 10.4, 35.8, 1.2],
@@ -566,8 +589,9 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
   }
 
   // 19-20. THICK SCALED SEA-TURTLE TAIL (tail_0, tail_1)
-  part('tail_0', 'spine_0', [0, 11, -18], [-8, 6, -29], [8, 18, -13], (draw) => {
+  part('tail_0', 'spine_0', [0, 11, -18], [-8, 6, -28], [8, 18, -10], (draw) => {
     plugT0.draw(draw.loft, PAL.abyssTealDark);
+    draw.rod([[0, 12.0, -11.5, 5.2], [0, 11.4, -18.0, 5.0], [0, 11.0, -21.0, 4.4]], PAL.abyssTealDark);
     draw.loft(seaturtleProfile, -26, -18, shadeMarineSkin);
     for (let z = -25; z <= -19; z += 3) {
       draw.point(0, 15, z, PAL.calcSeam);

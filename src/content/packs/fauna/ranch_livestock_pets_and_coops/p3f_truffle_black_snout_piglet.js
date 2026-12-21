@@ -306,11 +306,11 @@ export function buildTruffleBlackSnoutPigletRig(id = ASSET_ID, ctx = {}) {
     tongue: PAL.tongue,
   });
 
-  // Seamless socket plug between neck_0 and head
-  const plugHead = loftSocketPlug(HEAD_PROFILE, 19, 1, 0.36, 2);
+  // Seamless socket plug between neck_0 and head (extends backward into neck_0)
+  const plugHead = loftSocketPlug(HEAD_PROFILE, 19, -1, 0.36, 2);
 
   const kernel = rig(id, vs, 'quadruped', rigCtx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 25 },
     limits: PIGLET_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -370,10 +370,25 @@ export function buildTruffleBlackSnoutPigletRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. HEAD: Wedge-snouted head with distinctive damp black truffle-foraging disc snout
-  sculptMatBone(kernel, 'head', 'neck_0', [0, 21, 19], [-10, 13, 17], [10, 31, 38], (draw) => {
+  sculptMatBone(kernel, 'head', 'neck_0', [0, 21, 19], [-10, 13, 14], [10, 31, 38], (draw) => {
     plugHead.draw(draw.loft, PAL.coatCharcoal);
     draw.loft(HEAD_PROFILE, 19, 34, mouth.upper);
     mouth.dentition(draw, true);
+    // Vaulted palate roof & sealed throat bulkhead
+    for (let z = 26; z <= 32; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const vault = ax === 0 ? 3 : ax === 1 ? 2 : 0;
+        const yRoof = 18 + vault;
+        for (let y = 13; y < yRoof; y++) draw.clear(x, y, z);
+        draw.point(x, yRoof, z, ax <= 1 ? PAL.palate : PAL.gum);
+      }
+    }
+    for (let z = 23; z <= 25; z++) {
+      for (let y = 14; y <= 21; y++) {
+        for (let x = -4; x <= 4; x++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
 
     // Distinctive damp glossy charcoal-black truffle-foraging disc snout (z = 34..36)
     for (let dx = -4; dx <= 4; dx++) {
@@ -421,7 +436,22 @@ export function buildTruffleBlackSnoutPigletRig(id = ASSET_ID, ctx = {}) {
 
   // 4. JAW: Articulated lower piglet jaw carved by oralSculpt
   part('jaw', 'head', [0, 18, 25], [-6, 13, 23], [6, 20, 33], (draw) => {
-    draw.loft(HEAD_PROFILE, 24, 32, mouth.lower);
+    draw.loft(HEAD_PROFILE, 24, 32, (x, y, z, v, u, depth) => {
+      if (z >= 26 && z <= 32 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const troughY = 17 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        if (y > troughY) return null;
+        if (y === troughY) return ax <= 1 ? PAL.tongue : PAL.gum;
+      }
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    for (let z = 26; z <= 31; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const troughY = 17 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        draw.point(x, troughY, z, ax <= 1 ? PAL.tongue : PAL.gum);
+      }
+    }
   });
 
   // 5. PERKY SLIGHTLY-DROOPED DARK EARS with rosy inner lining

@@ -298,10 +298,10 @@ export function buildAmberstripeHoneyBadgerRig(id = ASSET_ID, ctx = {}) {
   });
 
   // Seamless socket plug between neck_0 and head
-  const plugHead = loftSocketPlug(HEAD_PROFILE, 20, 1, 0.36, 2);
+  const plugHead = loftSocketPlug(HEAD_PROFILE, 20, -1, 0.36, 4);
 
   const kernel = rig(id, vs, 'quadruped', rigCtx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 27, tip: 34 },
     limits: BADGER_JOINT_LIMITS,
     eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
@@ -340,15 +340,34 @@ export function buildAmberstripeHoneyBadgerRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 2. NECK_0: Thick muscular flat-topped neck continuing the golden-amber dorsal stripe
-  part('neck_0', 'torso', [0, 18, 14], [-10, 9, 11], [10, 28, 22], (draw) => {
-    draw.loft(HEAD_PROFILE, 12, 20, badgerTorsoShade);
+  part('neck_0', 'torso', [0, 18, 14], [-10, 9, 11], [10, 28, 26], (draw) => {
+    draw.loft(HEAD_PROFILE, 12, 23, badgerTorsoShade);
   });
 
   // 3. HEAD: Broad fearless honey badger head with flat amber brow, keen dark eyes & oralSculpt
-  sculptHeadWithMat(kernel, 'head', 'neck_0', [0, 20, 20], [-9, 13, 18], [9, 28, 36], (draw) => {
+  sculptHeadWithMat(kernel, 'head', 'neck_0', [0, 20, 20], [-9, 13, 15], [9, 28, 36], (draw) => {
     plugHead.draw(draw.loft, PAL.charcoalBlack);
+    fillBox(draw, -4, 15, 16, 4, 24, 20, PAL.charcoalBlack);
     draw.loft(HEAD_PROFILE, 20, 34, mouth.upper);
     mouth.dentition(draw, true);
+    for (let z = 25; z <= 27; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 15; y <= 19; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 29; z <= 31; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = 18 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 15; y < yRoof; y++) draw.clear(x, y, z);
+        for (let y = yRoof; y <= 23; y++) draw.point(x, y, z, PAL.palate);
+      }
+    }
+    for (let z = 30; z <= 34; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 16; y <= 18; y++) draw.clear(x, y, z);
+      }
+    }
 
     // Glossy black blunt nose pad at snout tip
     fillBox(draw, -2, 18, 33, 2, 20, 35, (x, y, z) => (
@@ -383,8 +402,16 @@ export function buildAmberstripeHoneyBadgerRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. JAW: Powerful articulated carnivore lower jaw carved by oralSculpt
-  part('jaw', 'head', [0, 17, 25], [-5, 13, 23], [5, 19, 34], (draw) => {
+  sculptHeadWithMat(kernel, 'jaw', 'head', [0, 17, 25], [-5, 13, 23], [5, 19, 34], (draw) => {
     draw.loft(HEAD_PROFILE, 24, 33, mouth.lower);
+    for (let z = 29; z <= 31; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yTop = 17 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 14; y <= 19; y++) draw.clear(x, y, z);
+        for (let y = 13; y <= yTop; y++) draw.point(x, y, z, PAL.tongue);
+      }
+    }
   });
 
   // 5. THICK ROUNDED LOW-SET BADGER EARS (`ear_L`, `ear_R`)
@@ -433,9 +460,12 @@ export function buildAmberstripeHoneyBadgerRig(id = ASSET_ID, ctx = {}) {
       const lz = front ? 10.5 : -12.5;
       const kneeZ = front ? lz - 0.8 : lz - 1.6;
 
-      part(`leg_${tag}_upper`, 'torso', [lx, 12.5, lz], [lx - 5, 5, lz - 5], [lx + 5, 17, lz + 5], (draw) => {
+      const uLo = [Math.floor(Math.min(lx - 5, s * 2)), 5, Math.floor(lz - 5)];
+      const uHi = [Math.ceil(Math.max(lx + 5, s * 2)), 18, Math.ceil(lz + 5)];
+      part(`leg_${tag}_upper`, 'torso', [lx, 12.5, lz], uLo, uHi, (draw) => {
         draw.rod(
           [
+            [s * 3.0, 14.5, lz, 4.2],
             [lx, 13.8, lz, front ? 4.0 : 4.2],
             [lx, 10.0, kneeZ, front ? 3.4 : 3.5],
             [lx, 7.2, kneeZ, 2.9],
@@ -444,7 +474,7 @@ export function buildAmberstripeHoneyBadgerRig(id = ASSET_ID, ctx = {}) {
         );
       });
 
-      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 7.0, kneeZ], [lx - 4, 2, lz - 4], [lx + 4, 10, lz + 4], (draw) => {
+      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 7.0, kneeZ], [Math.floor(lx - 4), 2, Math.floor(lz - 4)], [Math.ceil(lx + 4), 10, Math.ceil(lz + 4)], (draw) => {
         draw.rod(
           [
             [lx, 7.2, kneeZ, 2.8],
@@ -455,7 +485,7 @@ export function buildAmberstripeHoneyBadgerRig(id = ASSET_ID, ctx = {}) {
         );
       });
 
-      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 2.5, lz + 0.6], [lx - 5, 0, lz - 3], [lx + 5, 4, lz + 8], (draw) => {
+      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 2.5, lz + 0.6], [Math.floor(lx - 5), 0, Math.floor(lz - 3)], [Math.ceil(lx + 5), 4, Math.ceil(lz + 8)], (draw) => {
         // Broad muscular plantigrade paw resting flat at y = 0
         fillBox(draw, lx - 2, 1, lz - 1, lx + 2, 2, lz + 3, PAL.charcoalBlack);
         fillBox(draw, lx - 2, 0, lz - 1, lx + 2, 0, lz + 3, PAL.pawPad);

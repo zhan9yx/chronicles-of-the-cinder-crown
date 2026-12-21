@@ -361,11 +361,11 @@ function sculptCoralAvianFoot(draw, cx, footZ) {
 }
 
 export function buildVisual(ctx = {}) {
-  const hinge = [0, 26, 20];
+  const hinge = [0, 26, 16];
   const mouth = oralSculpt(headProfile, {
     hinge,
     lip: (z) => Math.round(25.6 - Math.max(0, z - 20) * 0.08),
-    tip: 27,
+    tip: 25,
     baleen: false,
     skin: shadeDoveHead,
     gum: PALETTE.gum,
@@ -379,7 +379,7 @@ export function buildVisual(ctx = {}) {
   };
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
     limits: doveLimits,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 18, tip: 25 },
     lodStep: 2,
     motionProfile,
     motionFit,
@@ -449,34 +449,62 @@ export function buildVisual(ctx = {}) {
     draw.point(0, 26, 25, PALETTE.beakPale);
     draw.point(0, 25, 26, PALETTE.beakTip);
     draw.point(0, 25, 27, PALETTE.beakTip);
-    // Dark glossy dove eyes with subtle golden-amber iris rim (semantic eyelid + exposed cornea)
+    // Dark glossy dove eyes with subtle golden-amber iris rim (recessed cornea behind orbital rim)
     for (const s of [-1, 1]) {
-      for (let x = Math.min(s * 4, s * 5); x <= Math.max(s * 4, s * 5); x++) {
-        for (let y = 26; y <= 29; y++) {
-          for (let z = 15; z <= 18; z++) {
-            clearMat(x, y, z);
-            setMat(x, y, z, 0x161414, 1);
-            const isCore = y >= 27 && y <= 28 && z >= 16 && z <= 17;
-            if (isCore) {
-              setMat(x, y, z, PALETTE.eyeDark, 'eye_cornea');
-            } else if (y === 29 || y === 26 || z === 15 || z === 18) {
-              setMat(x, y, z, PALETTE.eyeRim, 'eyelid_skin');
-            }
+      for (let y = 26; y <= 29; y++) {
+        for (let z = 15; z <= 18; z++) {
+          const isCore = y >= 27 && y <= 28 && z >= 16 && z <= 17;
+          clearMat(s * 5, y, z);
+          clearMat(s * 4, y, z);
+          if (isCore) {
+            setMat(s * 4, y, z, PALETTE.eyeDark, 'eye_cornea');
+            setMat(s * 3, y, z, 0x161414, 1);
+          } else if (y === 29 || y === 26 || z === 15 || z === 18) {
+            setMat(s * 5, y, z, PALETTE.eyeRim, 'eyelid_skin');
+            setMat(s * 4, y, z, PALETTE.eyeRim, 'eyelid_skin');
           }
         }
+      }
+    }
+    // Sealed throat bulkhead + vaulted palate at beak base
+    for (let z = 15; z <= 18; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 24; y <= 28; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 20; z <= 22; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const roofY = 27 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+        for (let y = 21; y < roofY; y++) clearMat(x, y, z);
+        draw.point(x, roofY, z, PALETTE.palate);
       }
     }
   });
 
   // 6. Articulated Slender Lower Beak (`jaw`) with tiny tucked hinge (no oversized pink condyle)
-  part('jaw', 'head', hinge, [-2, 23, 20], [2, 27, 27], (draw) => {
-    draw.rod([[-0.6, hinge[1], hinge[2], 0.55], [0.6, hinge[1], hinge[2], 0.55]], PALETTE.beakShade);
+  part('jaw', 'head', hinge, [-3, 22, 16], [3, 27, 27], (draw) => {
+    const troughAt = (x) => 25 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+    const safePt = (x, y, z, c) => {
+      if (z >= 20 && z <= 22 && Math.abs(x) <= 2 && y > troughAt(x)) return;
+      draw.point(x, y, z, c);
+    };
+    // Solid TMJ hinge anchor inside head throat bulkhead
+    for (let z = 16; z <= 18; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 25; y <= 27; y++) draw.point(x, y, z, PALETTE.beakShade);
+      }
+    }
     for (let z = 21; z <= 25; z++) {
       const col = z >= 24 ? PALETTE.beakTip : PALETTE.beakShade;
-      draw.point(0, 25, z, col);
+      safePt(0, 25, z, col);
       if (z <= 22) {
-        draw.point(-1, 25, z, PALETTE.beakPale);
-        draw.point(1, 25, z, PALETTE.beakPale);
+        safePt(-1, 25, z, PALETTE.beakPale);
+        safePt(1, 25, z, PALETTE.beakPale);
+      }
+    }
+    for (let z = 20; z <= 22; z++) {
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, troughAt(x), z, PALETTE.tongue);
       }
     }
   });

@@ -109,7 +109,7 @@ export const eyeSockets = EYE_SOCKETS;
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'forage',
-  strideHz: 2.15,
+  strideHz: 1.8,
   sway: 0.064,
   lateral: 0.026,
   counter: 0.056,
@@ -386,10 +386,11 @@ export function build(ctx = {}) {
 function sculptorWithEyeMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, fn) => {
-    if (name !== 'head') return base(name, parent, pivot, lo, hi, fn);
+    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, fn);
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
       const point = (x, y, z, color, mat = 1) => {
         if (mat === 'eye_cornea' || mat === 'eyelid_skin') {
           g.clear(x - a, y - b, z - c);
@@ -414,7 +415,7 @@ function sculptorWithEyeMat(r) {
           }
         }
       }
-      fn({ point, loft, rod });
+      fn({ point, clear, loft, rod });
     });
   };
 }
@@ -450,9 +451,18 @@ function sculptorWithEyeMat(r) {
   });
 
   // 4. Head: Broad Rooting Snout, Fierce Molten Eyes & Sweeping Upward Obsidian Tusks
-  add('head', 'neck', [0, 28, 31], [-14, 18, 28], [14, 42, 54], ({ point, loft }) => {
+  add('head', 'neck', [0, 28, 31], [-14, 18, 28], [14, 42, 54], ({ point, clear, loft }) => {
     loft(BODY_PROFILE, 31, 49, mouth.upper);
     mouth.dentition({ point }, true);
+    for (let z = 39; z <= 46; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        const roofY = 23 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 18; y < roofY; y += 1) clear(x, y, z);
+        point(x, roofY, z, ORAL_PALATE);
+        point(x, roofY + 1, z, ORAL_PALATE);
+      }
+    }
     headToNeckPlug.draw(loft, OBSIDIAN_PLATE);
 
     // Broad flat rooting nose disc with dark nostrils
@@ -493,11 +503,19 @@ function sculptorWithEyeMat(r) {
   });
 
   // 5. Jaw: Heavy Articulated Lower Boar Mandible
-  add('jaw', 'head', [0, 22, 36], [-6, 17, 35], [6, 24, 48], ({ point, rod, loft }) => {
+  add('jaw', 'head', [0, 22, 36], [-6, 17, 35], [6, 24, 48], ({ point, clear, rod, loft }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     rod([[-2.134, 22.4, 36, 3.25], [2.134, 22.4, 36, 3.25]], mouth.meta.gum);
     loft(BODY_PROFILE, 36, 47, mouth.lower);
     mouth.dentition({ point }, false);
+    for (let z = 39; z <= 46; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        const floorY = 22 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = floorY + 1; y <= 24; y += 1) clear(x, y, z);
+        point(x, floorY, z, ORAL_TONGUE);
+      }
+    }
   });
 
   // 6. Alert Pointed Boar Ears (`ear_L`, `ear_R`)

@@ -279,12 +279,12 @@ export function buildVisual(ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 20, tip: 26 },
     lodStep: 2,
   });
   const _origBone = rigHandle.bone.bind(rigHandle);
   rigHandle.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
-    if (boneName !== 'head' || typeof drawFn !== 'function') {
+    if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
     return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
@@ -318,6 +318,35 @@ export function buildVisual(ctx = {}) {
           stampSem(_es * 4, 19 + _oy, 20, 0x111014, 1);
         }
       }
+        if (boneName === 'jaw') {
+          for (let z = 22; z <= 23; z++) {
+            for (let x = -2; x <= 2; x++) {
+              const ax = Math.abs(x);
+              const yTop = 16 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+              for (let y = 13; y <= 16; y++) clearSem(x, y, z);
+              for (let y = 12; y <= yTop; y++) stampSem(x, y, z, PAL.tongue, 1);
+            }
+          }
+          return;
+        }
+        for (let z = 19; z <= 20; z++) {
+          for (let x = -2; x <= 2; x++) {
+            for (let y = 12; y <= 17; y++) stampSem(x, y, z, mouth.meta.throat, 1);
+          }
+        }
+        for (let z = 22; z <= 23; z++) {
+          for (let x = -2; x <= 2; x++) {
+            const ax = Math.abs(x);
+            const yRoof = 16 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+            for (let y = 11; y < yRoof; y++) clearSem(x, y, z);
+            stampSem(x, yRoof, z, PAL.palate, 1);
+          }
+        }
+        for (let z = 23; z <= 26; z++) {
+          for (let x = -1; x <= 1; x++) {
+            for (let y = 14; y <= 16; y++) clearSem(x, y, z);
+          }
+        }
         for (const s of [-1, 1]) {
           const ex = s * 4;
           for (let ox = 0; ox <= 1; ox++) {

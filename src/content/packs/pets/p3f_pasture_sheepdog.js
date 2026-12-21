@@ -306,7 +306,7 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
   const plugHead = loftSocketPlug(HEAD_PROFILE, 24, 1, 0.36, 2);
 
   const kernel = rig(id, vs, 'quadruped', rigCtx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 33, tip: 41 },
     limits: SHEEPDOG_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -427,10 +427,31 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. HEAD: Sculpted sheepdog cranium & muzzle with damp black nose, warm eyes & oralSculpt
-  part('head', 'neck_0', [0, 48, 24], [-9, 41, 22], [9, 57, 45], (draw) => {
+  part('head', 'neck_0', [0, 48, 24], [-9, 41, 16], [9, 57, 45], (draw) => {
     plugHead.draw(draw.loft, PAL.coatBlueGrey);
-    draw.loft(HEAD_PROFILE, 24, 42, mouth.upper);
+    draw.rod([[0, 48, 24, 5.8], [0, 45, 18, 5.2]], PAL.coatBlueGrey);
+    draw.loft(HEAD_PROFILE, 24, 42, (x, y, z, v, u, depth) => {
+      if (z >= 34 && z <= 39 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const yRoof = 46 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        if (y < yRoof) return null;
+        if (y === yRoof) return ax <= 1 ? mouth.meta.palate : mouth.meta.gum;
+      }
+      return mouth.upper(x, y, z, v, u, depth);
+    });
     mouth.dentition(draw, true);
+    for (let z = 34; z <= 39; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = 46 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        draw.point(x, yRoof, z, ax <= 1 ? mouth.meta.palate : mouth.meta.gum);
+      }
+    }
+    for (let z = 30; z <= 33; z++) {
+      for (let y = 42; y <= 48; y++) {
+        for (let x = -3; x <= 3; x++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
 
     // Damp glossy black canine nose pad at snout tip
     fillBox(draw, -2, 46, 41, 2, 48, 43, (x, y, z) => (
@@ -449,7 +470,22 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
 
   // 4. JAW: Articulated lower canine jaw carved by oralSculpt
   part('jaw', 'head', [0, 45, 32], [-5, 41, 30], [5, 47, 42], (draw) => {
-    draw.loft(HEAD_PROFILE, 31, 41, mouth.lower);
+    draw.loft(HEAD_PROFILE, 31, 41, (x, y, z, v, u, depth) => {
+      if (z >= 34 && z <= 39 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const troughY = 45 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        if (y > troughY) return null;
+        if (y === troughY) return ax <= 1 ? mouth.meta.tongue : mouth.meta.gum;
+      }
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    for (let z = 34; z <= 39; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const troughY = 45 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        draw.point(x, troughY, z, ax <= 1 ? mouth.meta.tongue : mouth.meta.gum);
+      }
+    }
   });
 
   // 5. ALERT SEMI-FOLDED EARS (`ear_L`, `ear_R`)
@@ -518,9 +554,10 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
       const lz = front ? 12.0 : -16.5;
       const kneeZ = front ? lz - 1.2 : lz - 3.2;
 
-      part(`leg_${tag}_upper`, 'torso', [lx, 26, lz], [lx - 5, 13, lz - 7], [lx + 5, 34, lz + 6], (draw) => {
+      part(`leg_${tag}_upper`, 'torso', [Math.round(lx), 26, Math.round(lz)], [Math.floor(lx - 5), 13, Math.floor(lz - 7)], [Math.ceil(lx + 5), 34, Math.ceil(lz + 6)], (draw) => {
         draw.rod(
           [
+            [lx - s * 2.2, 28.5, lz, front ? 4.2 : 5.0],
             [lx, 28.0, lz, front ? 4.0 : 4.8],
             [lx, 21.5, kneeZ, front ? 3.2 : 3.8],
             [lx, 15.2, kneeZ, 2.8],
@@ -529,7 +566,7 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
         );
       });
 
-      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 15.0, kneeZ], [lx - 4, 3, lz - 6], [lx + 4, 18, lz + 5], (draw) => {
+      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [Math.round(lx), 15, Math.round(kneeZ)], [Math.floor(lx - 4), 3, Math.floor(lz - 6)], [Math.ceil(lx + 4), 18, Math.ceil(lz + 5)], (draw) => {
         draw.rod(
           [
             [lx, 15.2, kneeZ, 2.6],
@@ -540,7 +577,7 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
         );
       });
 
-      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 3.5, lz + 0.6], [lx - 4, 0, lz - 3], [lx + 4, 5, lz + 6], (draw) => {
+      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 3.5, lz + 0.6], [Math.floor(lx - 4), 0, Math.floor(lz - 3)], [Math.ceil(lx + 4), 5, Math.ceil(lz + 6)], (draw) => {
         // Sturdy snowy canine paw with dark paw pad underneath flush at y = 0
         fillBox(draw, lx - 2, 1, lz - 1, lx + 2, 3, lz + 3, PAL.ruffWhite);
         fillBox(draw, lx - 2, 0, lz - 1, lx + 2, 0, lz + 3, PAL.pawPad);

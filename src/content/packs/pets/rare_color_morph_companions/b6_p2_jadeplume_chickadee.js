@@ -400,7 +400,7 @@ export function build(ctx = {}) {
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     limits: CHICKADEE_LEG_LIMITS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 25, tip: 31 },
     solve(n, t, clip) {
       const isFly = clip === 'fly_flap' || clip === 'takeoff' || clip === 'attack_wing_gust';
       const isGlide = clip === 'fly_glide' || clip === 'land';
@@ -468,6 +468,44 @@ export function build(ctx = {}) {
     fillTaperedTube(point, 0, 41, 18, 0, 42, 14, 1.8, 0.7, (x, y, z, t) =>
       t > 0.65 ? JADE_MINT(x, y, z) : CAP_CHARCOAL(x, y, z),
     );
+    // Sealed throat & arched upper palate vault for oral cavity continuity
+    for (let z = 24; z <= 25; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 30; y <= 34; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 27; z <= 28; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = 33 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 30; y < yRoof; y++) clear(x, y, z);
+        for (let y = yRoof; y <= 38; y++) point(x, y, z, ORAL_PALATE);
+      }
+    }
+    for (let z = 28; z <= 31; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 31; y <= 33; y++) clear(x, y, z);
+      }
+    }
+    // Sealed throat & arched upper palate vault for oral cavity continuity
+    for (let z = 24; z <= 25; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 30; y <= 34; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 27; z <= 28; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = 33 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 30; y < yRoof; y++) clear(x, y, z);
+        for (let y = yRoof; y <= 38; y++) point(x, y, z, ORAL_PALATE);
+      }
+    }
+    for (let z = 28; z <= 31; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 31; y <= 33; y++) clear(x, y, z);
+      }
+    }
 
     // Option B locked living chickadee eyes at exact original coordinates (sx*6..7, y=34..36, z=22..23)
     for (const sx of [-1, 1]) {
@@ -494,8 +532,16 @@ export function build(ctx = {}) {
   });
 
   // 5. Delicate Lower Songbird Beak (`jaw`)
-  add('jaw', 'head', [0, 32, 24], [-4, 29, 23], [4, 33, 31], ({ loft }) => {
+  partMatOptB(builder.bone, 'jaw', 'head', [0, 32, 24], [-4, 29, 23], [4, 33, 31], ({ point, clear, loft }) => {
     loft(BODY_PROFILE, 24, 30, mouth.lower);
+    for (let z = 27; z <= 28; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yTop = 33 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 30; y <= 33; y++) clear(x, y, z);
+        for (let y = 29; y <= yTop; y++) point(x, y, z, ORAL_TONGUE);
+      }
+    }
   });
 
   // 6. 4-Segment Articulated Folded Avian Wings (`wing_{L,R}_{shoulder,inner,wrist,tip}`)
@@ -617,10 +663,13 @@ export function build(ctx = {}) {
       `leg_${sideName}_upper`,
       'pelvis',
       [hipX, hipY, hipZ],
-      [hipX - 3, kneeY - 2, Math.min(hipZ, kneeZ) - 3],
-      [hipX + 3, hipY + 3, Math.max(hipZ, kneeZ) + 3],
+      [Math.min(hipX, 0) - 3, kneeY - 2, Math.min(hipZ, kneeZ) - 4],
+      [Math.max(hipX, 0) + 3, hipY + 7, Math.max(hipZ, kneeZ) + 3],
       ({ point }) => {
-        fillTaperedTube(point, hipX, hipY, hipZ, kneeX, kneeY, kneeZ, 2.0, 1.2, (x, y, z) =>
+        fillTaperedTube(point, hipX * 0.5, hipY + 5, hipZ - 1, hipX, hipY, hipZ, 2.6, 2.2, (x, y, z) =>
+          SNOW_BELLY(x, y, z),
+        );
+        fillTaperedTube(point, hipX, hipY, hipZ, kneeX, kneeY, kneeZ, 2.2, 1.3, (x, y, z) =>
           y > kneeY + 2 ? SNOW_BELLY(x, y, z) : LEG_SLATE(x, y, z),
         );
       },
@@ -644,9 +693,14 @@ export function build(ctx = {}) {
       `leg_${sideName}_lower`,
       [footX, 2, footZ],
       [footX - 3, 0, footZ - 4],
-      [footX + 3, 3, footZ + 5],
+      [footX + 3, 5, footZ + 5],
       ({ point }) => {
         fillSongbirdFoot(point, footX, footZ);
+        for (let oy = 3; oy <= 4; oy++) {
+          point(footX, oy, footZ, LEG_SLATE(footX, oy, footZ));
+          point(footX - 1, oy, footZ, LEG_SLATE(footX - 1, oy, footZ));
+          point(footX + 1, oy, footZ, LEG_SLATE(footX + 1, oy, footZ));
+        }
       },
     );
   }

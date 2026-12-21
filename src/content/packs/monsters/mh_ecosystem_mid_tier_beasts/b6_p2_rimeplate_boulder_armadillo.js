@@ -387,7 +387,7 @@ function buildRimeplateBoulderArmadilloRig(assetId, options = {}) {
     assetId,
     VOXEL_SIZE,
     'quadruped',
-    { lodLevel },
+    { ...options, lodLevel },
     {
       oral: mouth.meta,
       limits: ARMADILLO_JOINT_LIMITS,
@@ -399,7 +399,7 @@ function buildRimeplateBoulderArmadilloRig(assetId, options = {}) {
   );
     const _origBone = kernel.bone.bind(kernel);
   kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
-    if (boneName !== 'head' || typeof drawFn !== 'function') {
+    if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
     return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
@@ -424,6 +424,27 @@ function buildRimeplateBoulderArmadilloRig(assetId, options = {}) {
             g.set(gx, gy, gz, col, mat);
           }
         };
+        if (boneName === 'jaw') {
+          for (let z = 25; z <= 27; z++) {
+            for (let x = -2; x <= 2; x++) {
+              const ax = Math.abs(x);
+              const troughY = 12 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+              for (let y = troughY + 1; y <= 16; y++) clearSem(x, y, z);
+              stampSem(x, troughY, z, mouth.meta.tongue, 1);
+              stampSem(x, troughY - 1, z, mouth.meta.tongue, 1);
+            }
+          }
+          return;
+        }
+        for (let z = 25; z <= 27; z++) {
+          for (let x = -2; x <= 2; x++) {
+            const ax = Math.abs(x);
+            const roofY = 13 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+            for (let y = 6; y < roofY; y++) clearSem(x, y, z);
+            stampSem(x, roofY, z, mouth.meta.palate, 1);
+            stampSem(x, roofY + 1, z, mouth.meta.palate, 1);
+          }
+        }
         // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
         // place layered eye_cornea + 1-voxel brow overhang & hard-edge eyelid_skin shutter (LOD0 & LOD1)
         for (const s of [-1, 1]) {
@@ -749,8 +770,9 @@ export function createInstance(options = {}) {
   return buildVisual(options);
 }
 
-export function build(options = {}) {
-  return buildVisual(options);
+export function build(idOrCtx = ASSET_ID, ctx = {}) {
+  const opts = typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : ctx;
+  return buildVisual(opts);
 }
 
 export const RIMEPLATE_ARMADILLO_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyArchetypeBase({

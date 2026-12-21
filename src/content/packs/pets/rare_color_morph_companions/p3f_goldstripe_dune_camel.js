@@ -150,7 +150,7 @@ function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
 function makeLimits() {
   return {
     pelvis: jointLimits('pelvis', true),
-    torso: jointLimits('torso', false, { rx: [-0.28, 0.32], ry: [-0.28, 0.28], rz: [-0.18, 0.18] }),
+    torso: jointLimits('torso', false, { rx: [-0.18, 0.20], ry: [-0.18, 0.18], rz: [-0.12, 0.12] }),
     neck_0: jointLimits('neck_0', false, { rx: [-0.46, 0.88], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
     neck_1: jointLimits('neck_1', false, { rx: [-0.46, 0.82], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
     head: jointLimits('head', false, { rx: [-0.42, 0.68], ry: [-0.50, 0.50], rz: [-0.24, 0.24] }),
@@ -291,9 +291,9 @@ export function buildVisual(ctx = {}) {
   });
 
   // 2. Torso (deep barrel + towering front hump + crimson gold-embroidered brocade blanket + brass-tasseled panniers)
-  const torsoBackPlug = loftSocketPlug(profile, -7, -1, 0.22, 2);
+  const torsoBackPlug = loftSocketPlug(profile, -7, -1, 0.22, 4);
   const torsoFrontPlug = loftSocketPlug(profile, 20, 1, 0.22, 2);
-  part('torso', 'pelvis', [0, 50, 4], [-18, 36, torsoBackPlug.from - 2], [18, 79, torsoFrontPlug.to + 2], ({ point, rod, loft }) => {
+  part('torso', 'pelvis', [0, 49, -6], [-18, 36, torsoBackPlug.from - 2], [18, 79, torsoFrontPlug.to + 2], ({ point, rod, loft }) => {
     loft(profile, -7, 20, camelCoat);
     torsoBackPlug.draw(loft, pal.warmSand);
     torsoFrontPlug.draw(loft, pal.warmSand);
@@ -378,6 +378,24 @@ export function buildVisual(ctx = {}) {
   partMatOptB(r.bone, 'head', 'neck_1', [0, 70, 44], [-9, 60, headPlug.from - 2], [9, 79, 60], ({ point, clear, rod, loft }) => {
     headPlug.draw(loft, pal.warmSand);
     loft(profile, 44, 57, mouth.upper);
+    for (let z = 44; z <= 47; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 64; y <= 68; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 49; z <= 54; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = 67 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 64; y < yRoof; y++) clear(x, y, z);
+        for (let y = yRoof; y <= 72; y++) point(x, y, z, pal.oralPalateHex);
+      }
+    }
+    for (let z = 51; z <= 57; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 65; y <= 67; y++) clear(x, y, z);
+      }
+    }
     for (const s of [-1, 1]) {
       // Small rounded desert camel ears
       rod([[s * 4.5, 74.0, 45.5, 1.8], [s * 6.0, 76.5, 45.0, 1.4]], pal.warmSand);
@@ -414,9 +432,17 @@ export function buildVisual(ctx = {}) {
   });
 
   // 5. Articulated Jaw (OralSculpt herbivore cheek-teeth & tongue + chin fur)
-  part('jaw', 'head', jawHinge, [-5, 61, 43], [5, 70, 58], ({ point, loft }) => {
+  partMatOptB(r.bone, 'jaw', 'head', jawHinge, [-5, 61, 43], [5, 70, 58], ({ point, clear, loft }) => {
     loft(profile, 44, 57, mouth.lower);
     box(point, -2, 63, 46, 2, 64, 55, pal.creamBelly);
+    for (let z = 49; z <= 54; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yTop = 66 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 63; y <= 70; y++) clear(x, y, z);
+        for (let y = 61; y <= yTop; y++) point(x, y, z, pal.oralTongueHex);
+      }
+    }
   });
 
   // 6. Tufted 2-Segment Desert Tail (tail_0 -> tail_1)

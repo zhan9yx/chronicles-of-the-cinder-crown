@@ -365,9 +365,9 @@ function fillSpreadingEgretFoot(point, heelX, heelZ) {
 
 export function build(ctx = {}) {
   const mouth = oralSculpt(BODY_PROFILE, {
-    hinge: [0, 75.7, 25],
+    hinge: [0, 75.5, 22],
     lip: MOUTH_LIP,
-    tip: 35,
+    tip: 31,
     skin: shadeEgretPlumage,
     gum: ORAL_GUM,
     palate: ORAL_PALATE,
@@ -386,7 +386,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 24, tip: 31 },
     solve(n, t, clip) {
       const isAir =
         clip === 'fly' ||
@@ -511,8 +511,10 @@ export function build(ctx = {}) {
 
   // 4. Head: Sleek Crown, Delicate Trailing Occipital Aigrettes & Upper Dagger Bill
   add('head', 'neck_2', [0, 76, 19], [-5, 72, 6], [5, 83, 37], ({ point, loft }) => {
-    loft(BODY_PROFILE, 19, 36, mouth.upper);
-    mouth.dentition({ point }, true);
+    const roofAt = (x) => 76 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+    const inRoofCut = (x, y, z) => z >= 26 && z <= 28 && Math.abs(x) <= 2 && y < roofAt(x);
+    loft(BODY_PROFILE, 19, 36, (x, y, z, v, u, d) => (inRoofCut(x, y, z) ? null : mouth.upper(x, y, z, v, u, d)));
+    mouth.dentition({ point: (x, y, z, c) => { if (!inRoofCut(x, y, z)) point(x, y, z, c); } }, true);
     headToNeck2Plug.draw(loft, PLUME_SNOW);
 
     // Vivid yellow-green lores (`eyelid_skin`) & piercing golden eyes (`eye_cornea`)
@@ -536,13 +538,36 @@ export function build(ctx = {}) {
         point(0, y + 1, z + 1, PLUME_SNOW(0, y + 1, z + 1));
       }
     }
+
+    // Sealed throat bulkhead + vaulted palate at dagger bill base
+    for (let z = 21; z <= 24; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        for (let y = 73; y <= 78; y += 1) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 26; z <= 28; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        point(x, roofAt(x), z, ORAL_PALATE);
+      }
+    }
   });
 
   // 5. Jaw: Articulated Lower Mandible of Sharp Dagger Bill
-  add('jaw', 'head', [0, 75.5, 25], [-3, 73, 24], [3, 77, 36], ({ point, rod, loft }) => {
-    
-    loft(BODY_PROFILE, 25, 35, mouth.lower);
-    mouth.dentition({ point }, false);
+  add('jaw', 'head', [0, 75.5, 22], [-3, 71, 22], [3, 77, 36], ({ point, loft }) => {
+    const troughAt = (x) => 74 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+    const inTroughCut = (x, y, z) => z >= 26 && z <= 28 && Math.abs(x) <= 2 && y > troughAt(x);
+    for (let z = 22; z <= 24; z += 1) {
+      for (let x = -1; x <= 1; x += 1) {
+        for (let y = 74; y <= 76; y += 1) point(x, y, z, PLUME_SNOW(x, y, z));
+      }
+    }
+    loft(BODY_PROFILE, 25, 35, (x, y, z, v, u, d) => (inTroughCut(x, y, z) ? null : mouth.lower(x, y, z, v, u, d)));
+    mouth.dentition({ point: (x, y, z, c) => { if (!inTroughCut(x, y, z)) point(x, y, z, c); } }, false);
+    for (let z = 26; z <= 28; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        point(x, troughAt(x), z, ORAL_TONGUE);
+      }
+    }
   });
 
   // 6. Tail: Tapered Snow-White Tail with Trailing Ornamental Aigrette Filaments
@@ -635,29 +660,29 @@ export function build(ctx = {}) {
       `leg_${sideName}_upper`,
       'torso',
       [hipX, 38, -1],
-      [hipX - 3, 18, -5],
+      [hipX - 3, 15, -5],
       [hipX + 3, 41, 3],
       ({ point }) => {
         // White feathered upper drumstick cap
         fillTaperedTube(point, hipX, 39, -1, hipX, 34, -1, 2.3, 1.5, (x, y, z) =>
           PLUME_SNOW(x, y, z),
         );
-        // Slender charcoal-black lower tibia shaft down to intertarsal ankle
-        fillTaperedTube(point, hipX, 34, -1, hipX, 19, -2, 1.15, 0.95, (x, y, z) =>
+        // Slender charcoal-black lower tibia shaft with intertarsal overlap plug
+        fillTaperedTube(point, hipX, 34, -1, hipX, 16, -2, 1.25, 1.35, (x, y, z) =>
           y <= 20 ? LEG_SLATE(x, y, z) : LEG_CHARCOAL(x, y, z),
         );
       },
     );
 
-    // 8b. Lower leg (tarsometatarsus: tall slender dark wading stalk)
+    // 8b. Lower leg (tarsometatarsus: tall slender dark wading stalk with knee & ankle sleeves)
     add(
       `leg_${sideName}_lower`,
       `leg_${sideName}_upper`,
       [hipX, 19, -2],
       [hipX - 2, 1, -4],
-      [hipX + 2, 20, 2],
+      [hipX + 2, 24, 2],
       ({ point }) => {
-        fillTaperedTube(point, hipX, 19, -2, hipX, 2, -1, 0.95, 0.9, (x, y, z) =>
+        fillTaperedTube(point, hipX, 23, -2, hipX, 1, -1, 1.35, 1.3, (x, y, z) =>
           y <= 3 ? TOE_AMBER(x, y, z) : y % 4 === 0 ? LEG_SLATE(x, y, z) : LEG_CHARCOAL(x, y, z),
         );
       },
@@ -669,8 +694,11 @@ export function build(ctx = {}) {
       `leg_${sideName}_lower`,
       [hipX, 2, -1],
       [hipX - 5, 0, -6],
-      [hipX + 5, 3, 9],
+      [hipX + 5, 7, 9],
       ({ point }) => {
+        fillTaperedTube(point, hipX, 6, -1.2, hipX, 1.5, -1, 1.35, 1.2, (x, y, z) =>
+          y <= 3 ? TOE_AMBER(x, y, z) : LEG_CHARCOAL(x, y, z),
+        );
         fillSpreadingEgretFoot(point, hipX, -1);
       },
     );

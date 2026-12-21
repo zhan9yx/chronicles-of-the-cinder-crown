@@ -110,7 +110,7 @@ export const MOTION_PROFILE = Object.freeze({
   eyeSockets: EYE_SOCKETS,
   archetype: 'quadruped',
   idle: 'guard',
-  strideHz: 2.18,
+  strideHz: 1.9,
   sway: 0.044,
   lateral: 0.018,
   counter: 0.052,
@@ -127,7 +127,7 @@ export const MOTION_PROFILE = Object.freeze({
 });
 
 const WOLF_JOINT_LIMITS = Object.freeze({
-  torso: jointLimits('torso', false, { rx: [-0.28, 0.32], ry: [-0.26, 0.26], rz: [-0.16, 0.16] }),
+  torso: jointLimits('torso', false, { rx: [-0.16, 0.18], ry: [-0.16, 0.16], rz: [-0.12, 0.12] }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.46, 0.54], ry: [-0.52, 0.52], rz: [-0.24, 0.24], bend: 0.5 }),
   head: jointLimits('head', false, { rx: [-0.46, 0.54], ry: [-0.58, 0.58], rz: [-0.26, 0.26], bend: 0.52 }),
   jaw: jointLimits('jaw', false, { rx: [0, 0.52], ry: [0, 0], rz: [0, 0] }),
@@ -344,7 +344,7 @@ export function buildFrostfangTundraWolfRig(assetId = ASSET_ID, ctx = {}) {
     tongue: PAL.tongue,
   });
 
-  const plugTorsoPelvis = loftSocketPlug(body, -6, -1, 0.24, 2);
+  const plugTorsoPelvis = loftSocketPlug(body, -6, -1, 0.24, 4);
   const plugNeckTorso = loftSocketPlug(body, 15, -1, 0.28, 2);
   const plugHeadNeck = loftSocketPlug(head, 22, -1, 0.3, 2);
   const plugTailPelvis = loftSocketPlug(tail, -24, 1, 0.26, 2);
@@ -363,7 +363,7 @@ export function buildFrostfangTundraWolfRig(assetId = ASSET_ID, ctx = {}) {
 function sculptorWithHeadMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, draw) => {
-    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, draw);
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
@@ -398,7 +398,7 @@ function sculptorWithHeadMat(r) {
   });
 
   // 2. Torso (deep athletic chest & thick shaggy frost-blue shoulder ruff)
-  part('torso', 'pelvis', [0, 28, 4], [-12, 17, plugTorsoPelvis.from], [12, 43, 17], (draw) => {
+  part('torso', 'pelvis', [0, 27, -6], [-12, 17, plugTorsoPelvis.from], [12, 43, 17], (draw) => {
     plugTorsoPelvis.draw(draw.loft, evalColor(PAL.furSilverGrey, 0, 28, -6));
     draw.loft(body, -6, 16, shadeWolfCoat);
 
@@ -488,6 +488,24 @@ function sculptorWithHeadMat(r) {
       // Secondary rear frost fang
       paintIceCrystal(draw, [s * 2.9, 35.8, 34.4], [s * 3.2, 33.2, 35.2], 0.85);
     }
+    for (let z = 29; z <= 32; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 33; y <= 37; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 34; z <= 40; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = 36 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 30; y < yRoof; y++) draw.clear(x, y, z);
+        draw.point(x, yRoof, z, PAL.palate);
+      }
+    }
+    for (let z = 37; z <= 43; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 34; y <= 36; y++) draw.clear(x, y, z);
+      }
+    }
   });
 
   // 5. Jaw (articulated predatory lower lupine jaw with ice-blue lower canines via oralSculpt)
@@ -495,6 +513,14 @@ function sculptorWithHeadMat(r) {
     draw.loft(head, 28, 42, mouth.lower);
     for (const s of [-1, 1]) {
       paintIceCrystal(draw, [s * 1.9, 34.6, 37.6], [s * 2.2, 36.8, 38.6], 0.75);
+    }
+    for (let z = 34; z <= 40; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yTop = 36 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 32; y <= 37; y++) draw.clear(x, y, z);
+        for (let y = 31; y <= yTop; y++) draw.point(x, y, z, PAL.tongue);
+      }
     }
   });
 

@@ -431,6 +431,7 @@ export function buildVisual(ctx = {}) {
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
+    oral: { back: 25, tip: 30, throat: 0x5c363e, palate: 0x8f4d57, tongue: 0xc97b84 },
     limits: PIGEON_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? PIGEON_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? PIGEON_MOTION_PROFILE,
@@ -438,7 +439,7 @@ export function buildVisual(ctx = {}) {
   });
   const _origBone = rigHandle.bone.bind(rigHandle);
   rigHandle.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
-    if (boneName !== 'head' || typeof drawFn !== 'function') {
+    if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
     return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
@@ -472,14 +473,46 @@ export function buildVisual(ctx = {}) {
           stampSem(_es * 5, 32 + _oy, 19, 0x111014, 1);
         }
       }
+        if (boneName === 'jaw') {
+          for (let z = 20; z <= 24; z++) {
+            for (let x = -4; x <= 4; x++) {
+              for (let y = 26; y <= 33; y++) clearSem(x, y, z);
+            }
+          }
+          for (let z = 27; z <= 27; z++) {
+            for (let x = -2; x <= 2; x++) {
+              const ax = Math.abs(x);
+              const yTop = 31 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+              for (let y = 28; y <= 33; y++) clearSem(x, y, z);
+              for (let y = 27; y <= yTop; y++) stampSem(x, y, z, 0xc97b84, 1);
+            }
+          }
+          return;
+        }
+        for (let z = 20; z <= 25; z++) {
+          for (let x = -3; x <= 3; x++) {
+            for (let y = 27; y <= 33; y++) stampSem(x, y, z, 0x5c363e, 1);
+          }
+        }
+        for (let z = 27; z <= 27; z++) {
+          for (let x = -2; x <= 2; x++) {
+            const ax = Math.abs(x);
+            const yRoof = 31 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+            for (let y = 26; y < yRoof; y++) clearSem(x, y, z);
+            stampSem(x, yRoof, z, 0x8f4d57, 1);
+          }
+        }
+        for (let z = 28; z <= 30; z++) {
+          for (let x = -1; x <= 1; x++) {
+            for (let y = 29; y <= 31; y++) clearSem(x, y, z);
+          }
+        }
         for (const s of [-1, 1]) {
           const ex = s * 5;
-          for (let ox = 0; ox <= 1; ox++) {
-            for (let oy = 0; oy <= 1; oy++) {
-              for (let oz = 0; oz <= 1; oz++) {
-                const isPupil = ox === 0 && oy === 0 && oz === 1;
-                stampSem(ex + s * ox, 32 + oy, 20 + oz, isPupil ? 0x141010 : 0xe87a24, 'eye_cornea');
-              }
+          for (let oy = 0; oy <= 1; oy++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              const isPupil = oy === 0 && oz === 1;
+              stampSem(ex, 32 + oy, 20 + oz, isPupil ? 0x141010 : 0xe87a24, 'eye_cornea');
             }
           }
           for (let ox = -1; ox <= 1; ox++) {
@@ -620,7 +653,7 @@ export function buildVisual(ctx = {}) {
     [evenLo(-4), evenLo(27), evenLo(21)],
     [4, 33, 30],
     ({ point }) => {
-      for (let z = 22; z <= 27; z++) {
+      for (let z = 25; z <= 27; z++) {
         const col = z === 22 ? PAL.slateDeep : z >= 26 ? PAL.beakTip : PAL.beakDark;
         if (z <= 25) {
           for (let y = 29; y <= 30; y++) {

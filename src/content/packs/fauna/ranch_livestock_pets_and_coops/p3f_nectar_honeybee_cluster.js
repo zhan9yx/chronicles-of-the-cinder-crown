@@ -309,7 +309,7 @@ export function buildVisual(ctx = {}) {
   const plugTail1 = loftSocketPlug(BODY_PROFILE, -13, 1, 0.36, 2);
 
   const kernel = rig(ASSET_ID, VOXEL_SIZE, 'avian', rigCtx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 12 },
     limits: BEE_JOINT_LIMITS,
     motionProfile,
     motionFit: ctx.motionFit ?? motionFit,
@@ -379,9 +379,23 @@ export function buildVisual(ctx = {}) {
       loft(HEAD_PROFILE, 9, 19, (x, y, z, v, u, depth) => {
         const c = mouth.upper(x, y, z, v, u, depth);
         if (c == null) return null;
-        if (isOral(c) && (Math.abs(u) >= 0.68 || z >= 17)) return shadeHead(x, y, z, v);
         return c;
       });
+      // Sculpted vaulted palate roof & solid throat bulkhead
+      for (let z = 13; z <= 18; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const vault = ax === 0 ? 3 : ax === 1 ? 2 : 0;
+          const yRoof = 17 + vault;
+          for (let y = 12; y < yRoof; y++) clear(x, y, z);
+          point(x, yRoof, z, ax <= 1 ? PAL.palate : PAL.gum);
+        }
+      }
+      for (let z = 10; z <= 13; z++) {
+        for (let y = 14; y <= 20; y++) {
+          for (let x = -3; x <= 3; x++) point(x, y, z, mouth.meta.throat);
+        }
+      }
       // Option B Living Compound Eyes at exact original coordinates
       for (const s of [-1, 1]) {
         for (const dx of [5, 6, 7]) {
@@ -413,14 +427,25 @@ export function buildVisual(ctx = {}) {
   // 3. JAW: compact rounded lower mandibles & short glossa tip
   part('jaw', 'head', [0, 17, 12], [-6, 12, 11], [6, 19, 20], (draw) => {
     draw.loft(HEAD_PROFILE, 12, 18, (x, y, z, v, u, depth) => {
-      if (y < 16.6 && (Math.abs(u) >= 0.65 || z >= 17)) return PAL.chitinDark;
+      if (z >= 13 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const troughY = 16 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        if (y > troughY) return null;
+        if (y === troughY) return ax <= 1 ? PAL.tongue : PAL.gum;
+      }
       const c = mouth.lower(x, y, z, v, u, depth);
       if (c == null) return null;
-      if (isOral(c) && (Math.abs(u) >= 0.52 || z >= 17)) return PAL.chitinDark;
       return c;
     });
-    // Compact dark mandible core (ensures solid non-empty LOD1)
-    draw.rod([[-1.5, 14.8, 15.0, 1.4], [1.5, 14.8, 15.0, 1.4]], PAL.beeBlack);
+    // Compact dark mandible core tucked below tongue trough (ensures solid non-empty LOD1)
+    draw.rod([[-1.5, 12.6, 15.0, 1.0], [1.5, 12.6, 15.0, 1.0]], PAL.beeBlack);
+    for (let z = 13; z <= 17; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const troughY = 16 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        draw.point(x, troughY, z, ax <= 1 ? PAL.tongue : PAL.gum);
+      }
+    }
   });
 
   // 4. ANTENNAE (`ear_L`, `ear_R`): classic elbow-bent honeybee antennae on rounded head
@@ -477,10 +502,10 @@ export function buildVisual(ctx = {}) {
   // 7. SLENDER DARK CHITIN BEE LEGS WITH COMPACT POLLEN BASKETS & TARSI FLUSH AT y = 0
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const lx = s * 3.6;
+    const lx = s * 4;
 
-    part(`leg_${side}_upper`, 'torso', [lx, 14, 2], [lx - 4, 8, -3], [lx + 4, 16, 7], (draw) => {
-      draw.rod([[lx, 14.5, 2.0, 1.0], [lx + s * 1.4, 9.2, 2.5, 0.85]], PAL.beeBlack);
+    part(`leg_${side}_upper`, 'torso', [lx, 14, 2], [lx - 4, 8, -3], [lx + 4, 19, 7], (draw) => {
+      draw.rod([[lx, 17.5, 2.0, 1.3], [lx, 14.5, 2.0, 1.0], [lx + s * 1.4, 9.2, 2.5, 0.85]], PAL.beeBlack);
     });
 
     part(`leg_${side}_lower`, `leg_${side}_upper`, [lx + s * 1, 9, 3], [lx - 4, 2, -2], [lx + 5, 12, 8], (draw) => {

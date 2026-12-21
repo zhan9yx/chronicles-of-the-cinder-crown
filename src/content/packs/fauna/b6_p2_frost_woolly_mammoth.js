@@ -394,6 +394,9 @@ export function build(ctx = {}) {
     loft(BODY_PROFILE, -8, 30, shadeMammothCoat);
     torsoToPelvisPlug.draw(loft, FUR_DARK);
     torsoToNeckPlug.draw(loft, FUR_DARK);
+    for (const sx of [-1, 1]) {
+      fillTaperedLimb(point, sx * 13, 56, 16, sx * 16, 44, 16, 10.5, 9.8, (x, y, z) => FUR_DARK(x, y, z));
+    }
 
     // Layered hanging shaggy woolly fur skirt along lower flanks (y = 30..46)
     for (let z = -6; z <= 26; z += 1) {
@@ -448,7 +451,17 @@ export function build(ctx = {}) {
 
   // 4. Head: High-Domed Mammoth Cranium, Oral Vault & Grand Double-Curved Ivory Tusks
   add('head', 'neck', [0, 72, 38], [-32, 38, 28], [32, 99, 98], ({ point, loft }) => {
-    loft(BODY_PROFILE, 38, 58, mouth.upper);
+    loft(BODY_PROFILE, 38, 58, (x, y, z, v, u, depth) => {
+      if (z >= 50 && z <= 55 && Math.abs(x) <= 2) {
+        if (Math.abs(x) <= 1 && y < 58) return null;
+        if (Math.abs(x) <= 1 && y === 58) return ORAL_PALATE;
+      }
+      return mouth.upper(x, y, z, v, u, depth);
+    });
+    for (let z = 50; z <= 55; z++) {
+      for (const sx of [-2, 2]) point(sx, 56, z, ORAL_GUM);
+      for (let x = -1; x <= 1; x++) point(x, 58, z, ORAL_PALATE);
+    }
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, FUR_DARK);
     // Expressive dark mammoth eyes (`eye_cornea`) framed beneath thick shaggy brow ridges (`eyelid_skin`)
@@ -485,7 +498,18 @@ export function build(ctx = {}) {
   add('jaw', 'head', [0, 56, 44], [-13, 48, 40], [13, 60, 58], ({ point, rod, loft }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     rod([[-1.884, 56, 44, 1.25], [1.884, 56, 44, 1.25]], mouth.meta.gum);
-    loft(BODY_PROFILE, 43, 57, mouth.lower);
+    loft(BODY_PROFILE, 43, 57, (x, y, z, v, u, depth) => {
+      if (z >= 50 && z <= 55 && Math.abs(x) <= 2) {
+        if (Math.abs(x) >= 2 && y > 53) return null;
+        if (Math.abs(x) <= 1 && y > 55) return null;
+        if (Math.abs(x) <= 1 && y === 55) return ORAL_TONGUE;
+      }
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    for (let z = 50; z <= 55; z++) {
+      for (const sx of [-2, 2]) point(sx, 53, z, ORAL_GUM);
+      for (let x = -1; x <= 1; x++) point(x, 55, z, ORAL_TONGUE);
+    }
     mouth.dentition({ point }, false);
   });
 
@@ -560,14 +584,18 @@ export function build(ctx = {}) {
   for (const leg of legSpecs) {
     const { side, lx, lz, hipY, kneeY, rTop, rMid } = leg;
 
+    const sxIn = lx < 0 ? 1 : -1;
     add(
       `leg_${side}_upper`,
       side.startsWith('F') ? 'torso' : 'pelvis',
       [lx, hipY, lz],
-      [lx - 11, kneeY - 4, lz - 11],
-      [lx + 11, hipY + 11, lz + 11],
+      [lx - 13, kneeY - 4, lz - 12],
+      [lx + 13, hipY + 16, lz + 12],
       ({ point }) => {
-        fillTaperedLimb(point, lx, hipY + 6, lz, lx, kneeY - 2, lz, rTop, rMid, (x, y, z, t) =>
+        fillTaperedLimb(point, lx + sxIn * 4, hipY + 11, lz, lx, hipY + 4, lz, rTop + 1.2, rTop, (x, y, z) =>
+          FUR_DARK(x, y, z),
+        );
+        fillTaperedLimb(point, lx, hipY + 7, lz, lx, kneeY - 2, lz, rTop, rMid, (x, y, z, t) =>
           t > 0.65 ? FUR_DARK(x, y, z) : FUR_MAIN(x, y, z),
         );
       },

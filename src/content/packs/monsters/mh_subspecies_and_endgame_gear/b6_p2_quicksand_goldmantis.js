@@ -145,8 +145,8 @@ export const EYE_PROFILE = Object.freeze({
 });
 
 export const EYE_SOCKETS = Object.freeze([
-  { side: 'L', bone: 'head', bounds: { min: [-0.286, 0, 0.066], max: [-0.132, 0.132, 0.22] }, center: [-0.209, 0.066, 0.143], facing: [-1, 0, 0], voxelSize: 0.022, pupilShape: 'Compound', irisHex: '#38bdf8', eyelidHex: '#b45309', nocturnal: false },
-  { side: 'R', bone: 'head', bounds: { min: [0.154, 0, 0.066], max: [0.308, 0.132, 0.22] }, center: [0.231, 0.066, 0.143], facing: [1, 0, 0], voxelSize: 0.022, pupilShape: 'Compound', irisHex: '#38bdf8', eyelidHex: '#b45309', nocturnal: false },
+  { side: 'L', bone: 'head', bounds: { min: [-0.264, 0, 0.066], max: [-0.11, 0.132, 0.22] }, center: [-0.187, 0.066, 0.143], facing: [-1, 0, 0], voxelSize: 0.022, pupilShape: 'Compound', irisHex: '#38bdf8', eyelidHex: '#b45309', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.132, 0, 0.066], max: [0.286, 0.132, 0.22] }, center: [0.209, 0.066, 0.143], facing: [1, 0, 0], voxelSize: 0.022, pupilShape: 'Compound', irisHex: '#38bdf8', eyelidHex: '#b45309', nocturnal: false },
 ]);
 
 export const MOTION_PROFILE = Object.freeze({
@@ -528,7 +528,7 @@ export function buildVisual(ctx = {}) {
               if (dx * dx + dy * dy + dz * dz <= 1) {
                 if (y >= 63) {
                   point(s * x, y, z, 0xb45309, 'eyelid_skin');
-                } else {
+                } else if (x <= 12) {
                   let col = ((x + y + z) & 1) === 0 ? PAL.eyeCyan : PAL.eyeDeep;
                   if (z >= 27 && x >= 11 && y >= 61) col = PAL.eyeGlint;
                   else if (z >= 26 && x >= 10 && y === 60) col = PAL.eyeCore;
@@ -538,12 +538,14 @@ export function buildVisual(ctx = {}) {
             }
           }
         }
-        // Armored golden brow hood over compound eye
+        // Armored golden brow hood overhanging recessed compound eye
         for (let bz = 22; bz <= 27; bz++) {
-          point(s * 8, 64, bz, 0xb45309, 'eyelid_skin');
-          point(s * 9, 64, bz, 0xb45309, 'eyelid_skin');
-          point(s * 10, 64, bz, 0xb45309, 'eyelid_skin');
+          for (let bx = 8; bx <= 13; bx++) {
+            point(s * bx, 64, bz, 0xb45309, 'eyelid_skin');
+            if (bx >= 11) point(s * bx, 63, bz, 0xb45309, 'eyelid_skin');
+          }
           point(s * 9, 65, bz, PAL.goldEdge);
+          point(s * 12, 65, bz, PAL.goldEdge);
         }
         // Long sweeping segmented golden antennae
         rod(

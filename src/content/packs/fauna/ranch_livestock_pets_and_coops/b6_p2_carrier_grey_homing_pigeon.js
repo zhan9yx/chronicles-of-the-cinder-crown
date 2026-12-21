@@ -335,6 +335,7 @@ export function buildVisual(ctx = {}) {
   const hinge = [0, 25, 20];
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
+    oral: { tip: 27, back: 21, palate: 0xc28a8a, tongue: 0xd47a84, throat: 0x3b1c22 },
     lodStep: 2,
     limits: PIGEON_JOINT_LIMITS,
     motionProfile,
@@ -463,23 +464,22 @@ export function buildVisual(ctx = {}) {
       }
       // Option B Living Eyes at exact original eye coords (x=s*4, y=28..29, z=16..17)
       for (const sx of [-1, 1]) {
-        // Clear outer eye cell recess
-        for (let y = 28; y <= 30; y += 1) {
+        // Clear outer eye cell recess (x = sx*4..5)
+        for (let y = 27; y <= 30; y += 1) {
           for (let z = 16; z <= 17; z += 1) {
             g.clear(sx * 4 - a, y - b, z - c);
             g.clear(sx * 5 - a, y - b, z - c);
           }
         }
-        // Layered eye_cornea (iris + pupil + glint, 2x2x2 for LOD0 & LOD1 survival)
+        // Recessed eye_cornea (dx = 3) with dark backing (dx = 2) beneath overhanging eyelid_skin (dx = 3..4)
         for (let y = 27; y <= 28; y += 1) {
           for (let z = 16; z <= 17; z += 1) {
-            for (const dx of [3, 4]) {
-              const col = dx === 4 && y === 28 && z === 17 ? 0xfff8e6 : y === 28 && z === 16 ? PALETTE.eyeDark : PALETTE.eyeOrange;
-              g.set(sx * dx - a, y - b, z - c, col, 'eye_cornea');
-            }
+            g.set(sx * 2 - a, y - b, z - c, 0x111014);
+            const col = y === 28 && z === 17 ? 0xfff8e6 : y === 28 && z === 16 ? PALETTE.eyeDark : PALETTE.eyeOrange;
+            g.set(sx * 3 - a, y - b, z - c, col, 'eye_cornea');
           }
         }
-        // Upper eyelid shutter (eyelid_skin, 2x2x2 exposed)
+        // Upper eyelid shutter (eyelid_skin, dx = 3..4 overhanging cornea by 1 vox)
         for (let y = 29; y <= 30; y += 1) {
           for (let z = 16; z <= 17; z += 1) {
             for (const dx of [3, 4]) {
@@ -488,28 +488,66 @@ export function buildVisual(ctx = {}) {
           }
         }
       }
+      // Throat bulkhead (z = 20..21) + vaulted oral palate roof (z = 23..24) + open airway
+      for (let x = -2; x <= 2; x += 1) {
+        for (let y = 23; y <= 27; y += 1) {
+          for (let z = 20; z <= 21; z += 1) {
+            if (x - a >= 0 && y - b >= 0 && z - c >= 0) g.set(x - a, y - b, z - c, 0x3b1c22);
+          }
+        }
+        const yRoof = 26 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+        for (let z = 23; z <= 24; z += 1) {
+          for (let y = 23; y < yRoof; y += 1) {
+            if (x - a >= 0 && y - b >= 0 && z - c >= 0) g.clear(x - a, y - b, z - c);
+          }
+          if (x - a >= 0 && yRoof - b >= 0 && z - c >= 0) g.set(x - a, yRoof - b, z - c, 0xc28a8a);
+        }
+      }
+      for (let z = 24; z <= 26; z += 1) {
+        for (let x = -1; x <= 1; x += 1) {
+          if (x - a >= 0 && 25 - b >= 0 && z - c >= 0) g.clear(x - a, 25 - b, z - c);
+        }
+      }
     });
   }
 
-  // 7. Articulated Tucked Lower Beak (`jaw`) overlapping the solid closed beak base (zero air gap)
-  part('jaw', 'head', hinge, [-2, 24, 18], [2, 27, 26], (draw) => {
-    for (let z = 19; z <= 24; z++) {
-      const col = z === 19 ? PALETTE.slateHead : z >= 24 ? PALETTE.beakTip : PALETTE.beakDark;
-      if (z <= 21) {
-        for (let y = 24; y <= 25; y++) {
-          for (let x = -1; x <= 1; x++) {
-            draw.point(x, y, z, col);
+  // 7. Articulated Tucked Lower Beak (`jaw`) + cupped oral tongue trough
+  {
+    const jLo = [-2, 22, 18];
+    const jHi = [2, 27, 26];
+    const [ja, jb, jc] = jLo;
+    model.bone('jaw', 'head', hinge, jHi.map((v, i) => v - jLo[i] + 1), hinge.map((v, i) => v - jLo[i]), (g) => {
+      const jp = (x, y, z, col) => {
+        const ix = Math.round(x) - ja, iy = Math.round(y) - jb, iz = Math.round(z) - jc;
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= jHi[0] - ja && iy <= jHi[1] - jb && iz <= jHi[2] - jc) g.set(ix, iy, iz, col);
+      };
+      const jcClr = (x, y, z) => {
+        const ix = Math.round(x) - ja, iy = Math.round(y) - jb, iz = Math.round(z) - jc;
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= jHi[0] - ja && iy <= jHi[1] - jb && iz <= jHi[2] - jc) g.clear(ix, iy, iz);
+      };
+      for (let z = 19; z <= 24; z++) {
+        const col = z === 19 ? PALETTE.slateHead : z >= 24 ? PALETTE.beakTip : PALETTE.beakDark;
+        if (z <= 21) {
+          for (let y = 24; y <= 25; y++) {
+            for (let x = -1; x <= 1; x++) jp(x, y, z, col);
           }
+        } else if (z === 22) {
+          jp(-1, 25, z, col);
+          jp(0, 25, z, col);
+          jp(1, 25, z, col);
+        } else {
+          jp(0, 25, z, col);
         }
-      } else if (z === 22) {
-        draw.point(-1, 25, z, col);
-        draw.point(0, 25, z, col);
-        draw.point(1, 25, z, col);
-      } else {
-        draw.point(0, 25, z, col);
       }
-    }
-  });
+      for (let x = -2; x <= 2; x++) {
+        const yTop = 25 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+        for (let z = 23; z <= 24; z++) {
+          for (let y = 23; y <= 27; y++) jcClr(x, y, z);
+          for (let y = 22; y <= yTop; y++) jp(x, y, z, 0xd47a84);
+        }
+      }
+    });
+  }
 
   // 8-15. Mandatory 4-Segment Folded Wings on Left and Right Sides
   sculptFourFoldPigeonWing(part, -1);

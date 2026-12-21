@@ -109,7 +109,12 @@ function createEyeSculptor(r) {
       }
     }
   };
-  return { part, eyeSet, eyeBox };
+  const eyeClear = (x, y, z) => {
+    if (!eyeG || !eyeLo) return;
+    const lx = Math.round(x) - eyeLo[0], ly = Math.round(y) - eyeLo[1], lz = Math.round(z) - eyeLo[2];
+    if (lx >= 0 && ly >= 0 && lz >= 0 && lx < eyeG.dimX && ly < eyeG.dimY && lz < eyeG.dimZ) eyeG.clear(lx, ly, lz);
+  };
+  return { part, eyeSet, eyeBox, eyeClear };
 }
 
 export const EYE_PROFILE = Object.freeze({
@@ -385,14 +390,16 @@ const OWL_JOINT_LIMITS = Object.freeze({
 export function build(ctx = {}) {
   const torsoToNeckPlug = loftSocketPlug(BODY_PROFILE, 7, 1, 0.2, 2);
   const neckToTorsoPlug = loftSocketPlug(BODY_PROFILE, 7, -1, 0.2, 2);
-  const neckToHeadPlug = loftSocketPlug(BODY_PROFILE, 11, 1, 0.2, 2);
-  const headToNeckPlug = loftSocketPlug(BODY_PROFILE, 11, -1, 0.2, 2);
+  const neckToHeadPlug = loftSocketPlug(BODY_PROFILE, 11, 1, 0.2, 4);
+  const headToNeckPlug = loftSocketPlug(BODY_PROFILE, 11, -1, 0.2, 4);
   const tailToTorsoPlug = loftSocketPlug(BODY_PROFILE, -12, 1, 0.2, 2);
 
+  const OWL_ORAL = Object.freeze({ back: 15, tip: 22, palate: 0x7c3f44, tongue: 0x9e4c52, throat: 0x2a1418 });
   const builder = rig(ASSET_ID, VOXEL_SIZE, 'avian', ctx, {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
+    oral: OWL_ORAL,
     limits: OWL_JOINT_LIMITS,
     solve(n, t, clip) {
       const isAir =
@@ -434,7 +441,7 @@ export function build(ctx = {}) {
     },
   });
 
-  const { part: add, eyeBox } = createEyeSculptor(builder);
+  const { part: add, eyeBox, eyeClear } = createEyeSculptor(builder);
 
   // 1. Torso: Plump Upright Arctic Owl Thorax & Thick Snow-White Breast
   add('torso', 'root', [0, 26, -1], [-12, 13, -17], [12, 41, 13], ({ loft }) => {
@@ -443,16 +450,18 @@ export function build(ctx = {}) {
   });
 
   // 2. Neck: Thick Plush Snow-White Owl Collar Ruff
-  add('neck', 'torso', [0, 35, 7], [-9, 31, 1], [9, 44, 15], ({ loft }) => {
+  add('neck', 'torso', [0, 35, 7], [-9, 31, 1], [9, 47, 17], ({ rod, loft }) => {
     loft(BODY_PROFILE, 7, 11, shadeSnowyOwlPlumage);
     neckToTorsoPlug.draw(loft, PLUME_SNOW);
     neckToHeadPlug.draw(loft, PLUME_SNOW);
+    rod([[0, 39, 9, 5.2], [0, 43, 11, 5.0]], PLUME_SNOW);
   });
 
   // 3. Head: Broad Rounded Facial Disc, Golden Eyes, Brow Feathers & Clean Hooked Black Beak
-  add('head', 'neck', [0, 43, 11], [-10, 36, 4], [10, 54, 24], ({ point, loft }) => {
+  add('head', 'neck', [0, 43, 11], [-10, 35, 4], [10, 54, 24], ({ point, rod, loft }) => {
     loft(BODY_PROFILE, 11, 18, shadeSnowyOwlPlumage);
     headToNeckPlug.draw(loft, PLUME_SNOW);
+    rod([[0, 43, 11, 5.2], [0, 39, 9, 4.8]], PLUME_SNOW);
 
     // Sculpt broad rounded facial disc rim and fluffy white cheek ruffs
     for (const sx of [-1, 1]) {
@@ -499,16 +508,40 @@ export function build(ctx = {}) {
       }
     }
     point(0, 38, 22, BEAK_OBSIDIAN(0, 38, 22));
+    // Sealed throat bulkhead & vaulted interior palate behind the hooked owl beak
+    for (let z = 14; z <= 15; z += 1) {
+      for (let y = 38; y <= 42; y += 1) {
+        for (let x = -2; x <= 2; x += 1) point(x, y, z, OWL_ORAL.throat);
+      }
+    }
+    for (let z = 17; z <= 19; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const roofY = x === 0 ? 42 : Math.abs(x) === 1 ? 41 : 39;
+        for (let y = 36; y < roofY; y += 1) eyeClear(x, y, z);
+        point(x, roofY, z, x === 0 ? OWL_ORAL.palate : BEAK_OBSIDIAN(x, roofY, z));
+      }
+    }
   });
 
   // 4. Jaw: Compact Tucked Obsidian-Black Lower Beak Mandible
-  add('jaw', 'head', [0, 40, 18], [-2, 38, 17], [2, 41, 22], ({ point }) => {
+  add('jaw', 'head', [0, 40, 14], [-2, 37, 15], [2, 41, 22], ({ point }) => {
+    for (let z = 15; z <= 16; z += 1) {
+      for (let x = -1; x <= 1; x += 1) {
+        point(x, 39, z, PLUME_SNOW(x, 39, z));
+        point(x, 40, z, PLUME_SNOW(x, 40, z));
+      }
+    }
     for (let z = 17; z <= 20; z += 1) {
-      const halfW = z <= 18 ? 1 : 0;
+      const halfW = z <= 19 ? 2 : 0;
       for (let x = -halfW; x <= halfW; x += 1) {
+        const ax = Math.abs(x);
+        if (z <= 19 && ax === 2) {
+          point(x, 37, z, PLUME_SNOW(x, 37, z));
+          continue;
+        }
         const col = z === 17 ? PLUME_SNOW(x, 39, z) : BEAK_OBSIDIAN(x, 39, z);
         point(x, 39, z, col);
-        if (z <= 19) point(x, 40, z, z === 17 ? PLUME_SNOW(x, 40, z) : BEAK_OBSIDIAN(x, 40, z));
+        if (z <= 19 && x === 0) point(0, 40, z, OWL_ORAL.tongue);
       }
     }
   });

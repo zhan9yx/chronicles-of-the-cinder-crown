@@ -324,7 +324,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 28, tip: 35 },
     solve(n, t, clip) {
       const isSurge = clip === 'run' || clip === 'attack' || clip === 'attack_bite' || clip === 'attack_tail_sweep' || clip === 'special';
       const isDive = clip === 'dive';
@@ -412,16 +412,36 @@ export function build(ctx = {}) {
       // Subtle dark opercular spot near upper gill edge
       point(sx * 6, 11, 20, SPOT_CHARCOAL(sx * 6, 11, 20));
     }
+    // Sealed throat bulkhead & vaulted upper palate
+    for (let z = 25; z <= 28; z += 1) {
+      for (let y = 7; y <= 11; y += 1) {
+        for (let x = -2; x <= 2; x += 1) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 30; z <= 32; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const roofY = x === 0 ? 13 : Math.abs(x) === 1 ? 12 : 10;
+        for (let y = 2; y < roofY; y += 1) clear(x, y, z);
+        point(x, roofY, z, x === 0 ? mouth.meta.palate : mouth.meta.gum);
+      }
+    }
   });
 
   // 3. Jaw: Articulated Slightly Upturned Lower Mandible
-  add('jaw', 'head', [0, 9.0, 25], [-4, 5, 24], [4, 12, 37], ({ point, rod, loft }) => {
-    loft(BODY_PROFILE, 25, 35, mouth.lower);
+  partMat(builder.bone, 'jaw', 'head', [0, 9.0, 25], [-4, 5, 26], [4, 12, 37], ({ point, clear, loft }) => {
+    loft(BODY_PROFILE, 26, 35, mouth.lower);
     mouth.dentition({ point }, false);
     // Signature subtly upturned lower sea bass chin tip at z = 36
     for (let dx = -1; dx <= 1; dx += 1) {
       point(dx, 10, 36, JAW_SILVER(dx, 10, 36));
       point(dx, 9, 36, BELLY_PEARL(dx, 9, 36));
+    }
+    for (let z = 30; z <= 32; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const topY = x === 0 ? 10 : Math.abs(x) === 1 ? 9 : 7;
+        for (let y = topY + 1; y <= 12; y += 1) clear(x, y, z);
+        point(x, topY, z, x === 0 ? mouth.meta.tongue : Math.abs(x) === 1 ? mouth.meta.gum : BELLY_PEARL(x, topY, z));
+      }
     }
   });
 
@@ -454,16 +474,16 @@ export function build(ctx = {}) {
   });
 
   // 8. Tail 1 (Caudal Fin Root)
-  add('tail_1', 'tail_0', [0, 10, -27], [-3, 2, -34], [3, 18, -25], ({ point, loft }) => {
+  add('tail_1', 'tail_0', [0, 10, -27], [-3, 2, -36], [3, 18, -25], ({ point, loft }) => {
     loft(BODY_PROFILE, -30, -27, shadeSeaBassPlumage);
-    for (let z = -33; z <= -29; z += 1) {
+    for (let z = -35; z <= -29; z += 1) {
       const u = (-29 - z) / 4;
       const halfH = Math.round(3.2 + 4.8 * u);
       for (let dy = -halfH; dy <= halfH; dy += 1) {
         const py = 10 + dy;
         const col = Math.abs(dy) % 2 === 0 ? FIN_SPINE_BRIGHT(0, py, z) : FIN_SLATE(0, py, z);
         point(0, py, z, col);
-        if (Math.abs(dy) <= 2 && z >= -31) {
+        if (Math.abs(dy) <= 3 && z >= -34) {
           point(-1, py, z, FIN_SLATE(-1, py, z));
           point(1, py, z, FIN_SLATE(1, py, z));
         }
@@ -472,7 +492,12 @@ export function build(ctx = {}) {
   });
 
   // 9. Tail 2 (Subtly Forked Broad Pelagic Caudal Fin)
-  add('tail_2', 'tail_1', [0, 10, -33], [-2, 0, -44], [2, 21, -31], ({ point }) => {
+  add('tail_2', 'tail_1', [0, 10, -33], [-2, 0, -44], [2, 21, -27], ({ point }) => {
+    for (let z = -33; z <= -28; z += 1) {
+      for (let dy = -3; dy <= 3; dy += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) point(dx, 10 + dy, z, FIN_SLATE(dx, 10 + dy, z));
+      }
+    }
     for (let z = -43; z <= -32; z += 1) {
       const u = (-32 - z) / 11;
       const outerH = Math.round(7.8 + 3.2 * u);

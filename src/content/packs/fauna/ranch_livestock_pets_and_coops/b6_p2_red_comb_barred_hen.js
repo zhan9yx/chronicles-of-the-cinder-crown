@@ -335,11 +335,15 @@ const HEN_JOINT_LIMITS = Object.freeze({
 });
 
 export function buildVisual(ctx = {}) {
-  const hinge = [0, 32, 20];
+  const hinge = [0, 32, 16];
   const beakLipY = (z) => 31.8 - Math.max(0, z - 20) * 0.14;
+  const oralPalate = 0xd4847e;
+  const oralTongue = 0xe29892;
+  const oralThroat = 0x4a1f26;
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
+    oral: { back: 18, tip: 25, palate: oralPalate, tongue: oralTongue, throat: oralThroat },
     limits: HEN_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -451,7 +455,6 @@ export function buildVisual(ctx = {}) {
           const isGlint = ey === 34 && ez === 15;
           const col = isGlint ? 0xffffff : isPupil ? PALETTE.eyeDark : PALETTE.eyeAmber;
           draw.point(s * 3, ey, ez, col, 'eye_cornea');
-          draw.point(s * 4, ey, ez, col, 'eye_cornea');
         }
       }
       for (let ez = 15; ez <= 18; ez++) {
@@ -462,10 +465,38 @@ export function buildVisual(ctx = {}) {
       }
       draw.point(s * 4, 32, 15, PALETTE.combRed);
     }
+    // Sealed throat bulkhead + vaulted palate cavity
+    for (let z = 15; z <= 18; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 30; y <= 34; y++) draw.point(x, y, z, oralThroat);
+      }
+    }
+    for (let z = 20; z <= 22; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 33 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 28; y < roofY; y++) draw.clear(x, y, z);
+        draw.point(x, roofY, z, oralPalate);
+      }
+    }
   });
 
   // 7. Articulated Lower Pecking Beak (`jaw`) + Twin Hanging Crimson Wattles (no pink snout block)
-  part('jaw', 'head', hinge, [-3, 27, 17], [3, 33, 26], (draw) => {
+  part('jaw', 'head', hinge, [-3, 27, 16], [3, 33, 26], (draw) => {
+    const troughAt = (x) => {
+      const ax = Math.abs(x);
+      return 31 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+    };
+    const safePt = (x, y, z, col) => {
+      if (z >= 20 && z <= 22 && Math.abs(x) <= 2 && y > troughAt(x)) return;
+      draw.point(x, y, z, col);
+    };
+    // Solid TMJ hinge anchor seated inside head throat bulkhead
+    for (let z = 16; z <= 18; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 31; y <= 33; y++) draw.point(x, y, z, oralThroat);
+      }
+    }
     for (let z = 19; z <= 25; z++) {
       const t = (z - 19) / 6;
       const halfW = t < 0.5 ? 1 : 0;
@@ -474,18 +505,23 @@ export function buildVisual(ctx = {}) {
       for (let x = -halfW; x <= halfW; x++) {
         for (let y = yBot; y <= yTop; y++) {
           const col = z === 19 ? PALETTE.barCharcoal : z >= 24 ? PALETTE.beakTip : PALETTE.beakGold;
-          draw.point(x, y, z, col);
+          safePt(x, y, z, col);
         }
       }
     }
     // Twin pendulous crimson wattles hanging distinctly beneath the throat/chin
     for (const s of [-1, 1]) {
-      draw.point(s * 2, 30, 19, PALETTE.combRed);
-      draw.point(s * 1, 30, 19, PALETTE.combDeep);
-      draw.point(s * 2, 29, 19, PALETTE.combRed);
-      draw.point(s * 2, 28, 19, PALETTE.combDeep);
-      draw.point(s * 2, 29, 20, PALETTE.combHi);
-      draw.point(s * 2, 28, 20, PALETTE.combRed);
+      safePt(s * 2, 30, 19, PALETTE.combRed);
+      safePt(s * 1, 30, 19, PALETTE.combDeep);
+      safePt(s * 2, 29, 19, PALETTE.combRed);
+      safePt(s * 2, 28, 19, PALETTE.combDeep);
+      safePt(s * 2, 29, 20, PALETTE.combHi);
+      safePt(s * 2, 28, 20, PALETTE.combRed);
+    }
+    for (let z = 20; z <= 22; z++) {
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, troughAt(x), z, oralTongue);
+      }
     }
   });
 

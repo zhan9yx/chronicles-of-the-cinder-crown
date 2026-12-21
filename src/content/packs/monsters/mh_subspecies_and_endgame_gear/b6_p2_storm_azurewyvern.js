@@ -107,8 +107,8 @@ export const EYE_PROFILE = Object.freeze({
 });
 
 export const EYE_SOCKETS = Object.freeze([
-  { side: 'L', bone: 'head', bounds: { min: [-0.22, 0.044, 0.264], max: [-0.132, 0.132, 0.44] }, center: [-0.176, 0.088, 0.352], facing: [-1, 0, 0], voxelSize: 0.044, pupilShape: 'VerticalSlit', irisHex: '#facc15', eyelidHex: '#1e3a8a', nocturnal: true },
-  { side: 'R', bone: 'head', bounds: { min: [0.176, 0.044, 0.264], max: [0.264, 0.132, 0.44] }, center: [0.22, 0.088, 0.352], facing: [1, 0, 0], voxelSize: 0.044, pupilShape: 'VerticalSlit', irisHex: '#facc15', eyelidHex: '#1e3a8a', nocturnal: true },
+  { side: 'L', bone: 'head', bounds: { min: [-0.176, 0.044, 0.264], max: [-0.132, 0.132, 0.44] }, center: [-0.154, 0.088, 0.352], facing: [-1, 0, 0], voxelSize: 0.044, pupilShape: 'VerticalSlit', irisHex: '#facc15', eyelidHex: '#1e3a8a', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.176, 0.044, 0.264], max: [0.22, 0.132, 0.44] }, center: [0.198, 0.088, 0.352], facing: [1, 0, 0], voxelSize: 0.044, pupilShape: 'VerticalSlit', irisHex: '#facc15', eyelidHex: '#1e3a8a', nocturnal: true },
 ]);
 
 export const motionProfile = Object.freeze({
@@ -273,9 +273,10 @@ function drawWingSegmentMembrane(draw, xStart, xEnd, yStart, yEnd, zLeadStart, z
   // Leading wing bone spar + trailing azure-cyan patagium laced with glowing blue-white conductive lightning veins
   draw.rod(
     [
-      [xStart, yStart, zLeadStart, 1.8],
-      [(xStart + xEnd) * 0.5, (yStart + yEnd) * 0.5 + 0.4, (zLeadStart + zLeadEnd) * 0.5, 1.5],
-      [xEnd, yEnd, zLeadEnd, 1.3],
+      [xStart - side * 3.0, yStart - 0.4, zLeadStart - 0.5, 2.3],
+      [xStart, yStart, zLeadStart, 2.1],
+      [(xStart + xEnd) * 0.5, (yStart + yEnd) * 0.5 + 0.4, (zLeadStart + zLeadEnd) * 0.5, 1.7],
+      [xEnd, yEnd, zLeadEnd, 1.5],
     ],
     PAL.AZURE_DARK
   );
@@ -315,6 +316,7 @@ function drawWingSegmentMembrane(draw, xStart, xEnd, yStart, yEnd, zLeadStart, z
         col = PAL.AZURE_MID;
       }
       draw.point(Math.round(x), Math.round(y), Math.round(z), col);
+      draw.point(Math.round(x), Math.round(y) - 1, Math.round(z), PAL.AZURE_DARK);
     }
   }
 
@@ -398,6 +400,13 @@ function drawWyvernTalon(draw, ankle, side) {
     PAL.CLAW_OBSIDIAN
   );
   draw.point(Math.round(ax), 0, Math.round(az - 3.4), PAL.CLAW_OBSIDIAN);
+  // Solid grounded sole pad at y = 0..1 for LOD0 & LOD1 stability
+  for (let dx = -2; dx <= 2; dx++) {
+    for (let dz = -2; dz <= 3; dz++) {
+      draw.point(Math.round(ax + dx), 0, Math.round(az + dz), PAL.CLAW_OBSIDIAN);
+      draw.point(Math.round(ax + dx), 1, Math.round(az + dz), PAL.AZURE_DARK);
+    }
+  }
 }
 
 export function buildVisual(ctx = {}) {
@@ -462,6 +471,24 @@ export function buildVisual(ctx = {}) {
     plugHead.draw(draw.loft, PAL.AZURE_ABYSS);
     draw.loft(WYVERN_PROFILE, 37, 52, mouth.upper);
     mouth.dentition(draw, true);
+    // Sealed vertical throat bulkhead & vaulted wyvern palate relief
+    const oralBack = mouth.meta?.back ?? 43;
+    const oralThroat = mouth.meta?.throat ?? PAL.PALATE;
+    const oralPalate = mouth.meta?.palate ?? PAL.PALATE;
+    for (let z = 40; z <= oralBack; z++) {
+      for (let y = 31; y <= 37; y++) {
+        for (let x = -3; x <= 3; x++) draw.point(x, y, z, oralThroat);
+      }
+    }
+    for (let z = oralBack + 1; z <= 49; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const arch = ax === 0 ? 37 : ax === 1 ? 36 : 34;
+        for (let y = 31; y < arch; y++) draw.clear(x, y, z);
+        draw.point(x, arch, z, ax <= 1 ? oralPalate : PAL.GUM);
+        draw.point(x, arch + 1, z, PAL.AZURE_DARK);
+      }
+    }
     // Swept golden storm-horns & nasal thunder crest
     draw.rod(
       [
@@ -495,7 +522,6 @@ export function buildVisual(ctx = {}) {
           const isGlint = ey === 37 && ez === 44;
           const col = isGlint ? PAL.LIGHTNING_GLOW : isPupil ? 0x09090b : PAL.SPAR_GOLD;
           draw.point(side * 4, ey, ez, col, 'eye_cornea');
-          draw.point(side * 5, ey, ez, col, 'eye_cornea');
         }
       }
       for (let ez = 43; ez <= 46; ez++) {
@@ -507,9 +533,20 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  part('jaw', 'head', hinge, [-6, 28, 39], [6, 36, 53], (draw) => {
+  sculptMatBone(model, 'jaw', 'head', hinge, [-6, 28, 39], [6, 36, 53], (draw) => {
     draw.loft(WYVERN_PROFILE, 40, 52, mouth.lower);
     mouth.dentition(draw, false);
+    const oralBack = mouth.meta?.back ?? 43;
+    const oralTongue = mouth.meta?.tongue ?? PAL.TONGUE;
+    for (let z = oralBack + 1; z <= 49; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const floorY = ax === 0 ? 33 : ax === 1 ? 30 : 32;
+        for (let y = floorY + 1; y <= 36; y++) draw.clear(x, y, z);
+        draw.point(x, floorY, z, ax === 0 ? oralTongue : PAL.GUM);
+        draw.point(x, floorY - 1, z, PAL.AZURE_ABYSS);
+      }
+    }
   });
 
   // --- 4-SEGMENT ARTICULATED FOLDING WYVERN WINGS (wing_{L,R}_{shoulder,inner,wrist,tip}) ---
@@ -518,18 +555,18 @@ export function buildVisual(ctx = {}) {
     { suffix: 'R', side: -1 },
   ]) {
     const s = w.side;
-    const x0 = s * 7.5;
-    const x1 = s * 18.0;
-    const x2 = s * 30.5;
-    const x3 = s * 41.5;
-    const x4 = s * 50.0;
+    const x0 = s * 8;
+    const x1 = s * 18;
+    const x2 = s * 30;
+    const x3 = s * 42;
+    const x4 = s * 50;
 
     part(
       `wing_${w.suffix}_shoulder`,
       'spine_2',
       [x0, 26.5, 18.0],
-      [Math.min(x0, x1) - 3, 16, 0],
-      [Math.max(x0, x1) + 3, 35, 24],
+      [Math.min(x0, x1) - 6, 15, 0],
+      [Math.max(x0, x1) + 6, 35, 24],
       (draw) => {
         drawWingSegmentMembrane(draw, x0, x1, 26.5, 29.0, 18.0, 20.5, 13.0, 16.5, s, true);
       }
@@ -539,8 +576,8 @@ export function buildVisual(ctx = {}) {
       `wing_${w.suffix}_inner`,
       `wing_${w.suffix}_shoulder`,
       [x1, 29.0, 20.5],
-      [Math.min(x1, x2) - 3, 18, -2],
-      [Math.max(x1, x2) + 3, 38, 26],
+      [Math.min(x1, x2) - 6, 17, -2],
+      [Math.max(x1, x2) + 6, 38, 26],
       (draw) => {
         drawWingSegmentMembrane(draw, x1, x2, 29.0, 32.0, 20.5, 22.0, 16.5, 18.5, s, true);
       }
@@ -550,8 +587,8 @@ export function buildVisual(ctx = {}) {
       `wing_${w.suffix}_wrist`,
       `wing_${w.suffix}_inner`,
       [x2, 32.0, 22.0],
-      [Math.min(x2, x3) - 3, 18, -2],
-      [Math.max(x2, x3) + 3, 40, 29],
+      [Math.min(x2, x3) - 6, 17, -2],
+      [Math.max(x2, x3) + 6, 40, 29],
       (draw) => {
         drawWingSegmentMembrane(draw, x2, x3, 32.0, 33.4, 22.0, 19.5, 18.5, 14.5, s, true);
         // Hooked golden wyvern wing-thumb claw at the wrist apex
@@ -571,8 +608,8 @@ export function buildVisual(ctx = {}) {
       `wing_${w.suffix}_tip`,
       `wing_${w.suffix}_wrist`,
       [x3, 33.4, 19.5],
-      [Math.min(x3, x4) - 3, 18, 0],
-      [Math.max(x3, x4) + 3, 39, 24],
+      [Math.min(x3, x4) - 6, 17, 0],
+      [Math.max(x3, x4) + 6, 39, 24],
       (draw) => {
         drawWingSegmentMembrane(draw, x3, x4, 33.4, 32.2, 19.5, 13.5, 14.5, 5.5, s, true);
         // Charged blue-white lightning pinion tip

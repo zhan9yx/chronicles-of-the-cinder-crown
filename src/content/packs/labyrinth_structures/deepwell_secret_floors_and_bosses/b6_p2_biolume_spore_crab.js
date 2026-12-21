@@ -192,10 +192,10 @@ const SPORE_CRAB_JOINT_LIMITS = Object.freeze({
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.56, 0.56], ry: [-0.36, 0.36], rz: [-0.42, 0.38], bend: 0.62 }),
   leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.68, 0.38], ry: [-0.20, 0.20], rz: [-0.24, 0.24], bend: 0.70 }),
   paw_BR: jointLimits('paw_BR', false, { rx: [-0.42, 0.42], ry: [-0.22, 0.22], rz: [-0.20, 0.20], bend: 0.46 }),
-  leg_M1L: jointLimits('leg_M1L', false, { rx: [-0.32, 0.32], ry: [-0.32, 0.32], rz: [-0.28, 0.34], bend: 0.38 }),
-  leg_M1R: jointLimits('leg_M1R', false, { rx: [-0.32, 0.32], ry: [-0.32, 0.32], rz: [-0.34, 0.28], bend: 0.38 }),
-  leg_M2L: jointLimits('leg_M2L', false, { rx: [-0.32, 0.32], ry: [-0.32, 0.32], rz: [-0.28, 0.34], bend: 0.38 }),
-  leg_M2R: jointLimits('leg_M2R', false, { rx: [-0.32, 0.32], ry: [-0.32, 0.32], rz: [-0.34, 0.28], bend: 0.38 }),
+  leg_M1L: jointLimits('leg_M1L', false, { rx: [-0.55, 0.55], ry: [-0.55, 0.55], rz: [-0.55, 0.55], bend: 0.65 }),
+  leg_M1R: jointLimits('leg_M1R', false, { rx: [-0.55, 0.55], ry: [-0.55, 0.55], rz: [-0.55, 0.55], bend: 0.65 }),
+  leg_M2L: jointLimits('leg_M2L', false, { rx: [-0.55, 0.55], ry: [-0.55, 0.55], rz: [-0.55, 0.55], bend: 0.65 }),
+  leg_M2R: jointLimits('leg_M2R', false, { rx: [-0.55, 0.55], ry: [-0.55, 0.55], rz: [-0.55, 0.55], bend: 0.65 }),
 });
 
 // MPAL_SPORE_CRAB exact palette from secretMonsterAndRelicSpecs.js.
@@ -443,7 +443,7 @@ export function buildVisual(ctx = {}) {
   const plugHead = loftSocketPlug(SPORE_CRAB_PROFILE, 16, -1, 0.34, 3);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 18, tip: 25 },
     limits: SPORE_CRAB_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -497,7 +497,6 @@ export function buildVisual(ctx = {}) {
           const isGlint = ey === 19 && ex === 6;
           const col = isGlint ? PAL.SPORE_WHITE : PAL.SPORE_LIME;
           draw.point(side * ex, ey, 21, col, 'eye_cornea');
-          draw.point(side * ex, ey, 22, col, 'eye_cornea');
         }
       }
       for (let ex = 5; ex <= 7; ex++) {
@@ -514,11 +513,37 @@ export function buildVisual(ctx = {}) {
         PAL.SLATE_LIGHT
       );
     }
+    for (let z = 17; z <= 18; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 8; y <= 13; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 20; z <= 22; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = 11 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 6; y < yRoof; y++) draw.clear(x, y, z);
+        draw.point(x, yRoof, z, PAL.PALATE);
+      }
+    }
+    for (let z = 21; z <= 25; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 9; y <= 11; y++) draw.clear(x, y, z);
+      }
+    }
   });
 
-  part('jaw', 'head', hinge, [-7, 6, 16], [7, 13, 26], (draw) => {
+  sculptMatBone(model, 'jaw', 'head', hinge, [-7, 6, 16], [7, 13, 26], (draw) => {
     draw.loft(SPORE_CRAB_PROFILE, 17, 25, mouth.lower);
     mouth.dentition(draw, false);
+    for (let z = 20; z <= 22; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yTop = 11 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 7; y <= 13; y++) draw.clear(x, y, z);
+        for (let y = 6; y <= yTop; y++) draw.point(x, y, z, PAL.TONGUE);
+      }
+    }
   });
 
   // --- ASYMMETRIC LUMINOUS CHELIPEDS (Oversized Luminous Right Crusher + Agile Left Ripper) ---
@@ -628,7 +653,7 @@ export function buildVisual(ctx = {}) {
     }
 
     if (j.leg_M1L && j.leg_M1R && j.leg_M2L && j.leg_M2R) {
-      const amp = isMoving ? 0.22 : isAttack ? 0.10 : 0.03;
+      const amp = isMoving ? 0.16 : isAttack ? 0.10 : 0.03;
       const spd = action === 'run' ? 9.5 : 5.8;
       const s1 = Math.sin(timeSec * spd) * amp;
       const s2 = Math.sin(timeSec * spd + Math.PI) * amp;

@@ -285,6 +285,7 @@ function buildRockdoveRig(id = ASSET_ID, ctx = {}) {
   const plugTailTorso = loftSocketPlug(tail, -17, 1, 0.32, 2);
 
   const kernel = rig(id, VOXEL_SIZE, 'avian', ctx, {
+    oral: { tip: 29, back: 23, palate: 0xc28a8a, tongue: 0xd47a84, throat: 0x3b1c22 },
     limits: ROCKDOVE_JOINT_LIMITS,
     motionFit: MOTION_FIT,
     motionProfile: MOTION_PROFILE,
@@ -359,29 +360,43 @@ function buildRockdoveRig(id = ASSET_ID, ctx = {}) {
     draw.point(1, 32, 23, PAL.cereWhite);
     draw.point(0, 32, 24, PAL.cereWhite);
 
-    // Bright amber-orange rockdove eyes with dark pupil & crisp highlight (semantic eyelid + cornea)
+    // Option B recessed amber-orange rockdove eyes beneath slate brow rim (recess >= 1.0 vox)
     for (const s of [-1, 1]) {
-      for (let x = Math.min(s * 4, s * 5); x <= Math.max(s * 4, s * 5); x++) {
-        for (let y = 29; y <= 33; y++) {
-          for (let z = 16; z <= 20; z++) {
-            clearMat(x, y, z);
-            setMat(x, y, z, 0x161414, 1);
-            const isCore = y >= 30 && y <= 32 && z >= 17 && z <= 19;
-            if (isCore) {
-              const col = (Math.abs(x) === 5 && y === 31 && z === 19) ? PAL.eyeGlint
-                : (Math.abs(x) === 5 && y === 31 && z === 18) ? PAL.eyePupil : PAL.eyeAmber;
-              setMat(x, y, z, col, 'eye_cornea');
-            } else if (y === 33 || y === 29 || z === 16 || z === 20) {
-              setMat(x, y, z, PAL.slateMain, 'eyelid_skin');
-            }
+      for (let y = 29; y <= 33; y++) {
+        for (let z = 16; z <= 20; z++) {
+          const isCore = y >= 30 && y <= 32 && z >= 17 && z <= 19;
+          clearMat(s * 4, y, z);
+          clearMat(s * 5, y, z);
+          if (isCore) {
+            setMat(s * 3, y, z, 0x161414, 1);
+            const col = (y === 31 && z === 19) ? PAL.eyeGlint
+              : (y === 31 && z === 18) ? PAL.eyePupil : PAL.eyeAmber;
+            setMat(s * 4, y, z, col, 'eye_cornea');
+          } else if (y === 33 || y === 29 || z === 16 || z === 20) {
+            setMat(s * 4, y, z, PAL.slateMain, 'eyelid_skin');
+            setMat(s * 5, y, z, PAL.slateMain, 'eyelid_skin');
           }
         }
       }
     }
+    // Throat bulkhead (z = 22..23) + vaulted oral palate roof (z = 25..26) + open airway
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 27; y <= 31; y++) {
+        for (let z = 22; z <= 23; z++) setMat(x, y, z, 0x3b1c22, 1);
+      }
+      const yRoof = 29 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+      for (let z = 25; z <= 26; z++) {
+        for (let y = 24; y < yRoof; y++) clearMat(x, y, z);
+        setMat(x, yRoof, z, 0xc28a8a, 1);
+      }
+    }
+    for (let z = 26; z <= 31; z++) {
+      for (let x = -1; x <= 1; x++) clearMat(x, 28, z);
+    }
   });
 
-  // 4. JAW (slender articulated lower beak in natural dark slate keratin)
-  part('jaw', 'head', hinge, [-3, 27, hinge[2] - 2], [3, 30, 30], (draw) => {
+  // 4. JAW (slender articulated lower beak in natural dark slate keratin + cupped oral tongue)
+  partEye('jaw', 'head', hinge, [-3, 25, hinge[2] - 2], [3, 30, 30], (draw, setMat, clearMat) => {
     for (let z = hinge[2] - 1; z <= 29; z++) {
       const t = (z - (hinge[2] - 1)) / 8;
       const halfW = t < 0.55 ? 1 : 0;
@@ -392,6 +407,13 @@ function buildRockdoveRig(id = ASSET_ID, ctx = {}) {
           const col = z === hinge[2] - 1 ? PAL.slateDeep : z >= 28 ? PAL.beakTip : PAL.beakDark;
           draw.point(x, y, z, col);
         }
+      }
+    }
+    for (let x = -2; x <= 2; x++) {
+      const yTop = 29 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+      for (let z = 25; z <= 26; z++) {
+        for (let y = 26; y <= 30; y++) clearMat(x, y, z);
+        for (let y = 25; y <= yTop; y++) setMat(x, y, z, 0xd47a84, 1);
       }
     }
   });

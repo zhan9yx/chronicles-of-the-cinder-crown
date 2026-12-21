@@ -377,9 +377,9 @@ function buildFrostwingIcedrakeRig(assetId, options = {}) {
     assetId,
     VOXEL_SIZE,
     'avian',
-    { lodLevel },
+    { ...options, lodLevel },
     {
-      oral: mouth.meta,
+      oral: { ...mouth.meta, back: 26, tip: 33 },
       limits: ICEDRAKE_JOINT_LIMITS,
       motionFit,
       motionProfile,
@@ -575,14 +575,51 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
 
     // Nasal frost-crystal prow spike
     paintIceCrystal(draw, [0, 34.4, 35.4], [0, 37.4, 40.0], 1.2);
+    // Sealed throat bulkhead + vaulted palate cavity
+    for (let z = 23; z <= 26; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 30; y <= 34; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 28; z <= 30; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 33 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 24; y < roofY; y++) draw.clear(x, y, z);
+        draw.point(x, roofY, z, PAL.palate);
+      }
+    }
+    for (let z = 31; z <= 39; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 31; y <= 32; y++) draw.clear(x, y, z);
+      }
+    }
   });
 
   // 6. Articulated lower frost-breath jaw via oralSculpt
-  part('jaw', 'head', [0, 32, 24], [-8, 24, 20], [8, 36, 40], (draw) => {
-    draw.loft(head, 23, 37, mouth.lower);
+  part('jaw', 'head', [0, 32, 24], [-8, 24, 24], [8, 36, 40], (draw) => {
+    const troughAt = (x) => {
+      const ax = Math.abs(x);
+      return 31 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+    };
+    const safePt = (x, y, z, col) => {
+      const rx = Math.round(x), ry = Math.round(y), rz = Math.round(z);
+      if (rz >= 28 && rz <= 30 && Math.abs(rx) <= 2 && ry > troughAt(rx)) return;
+      draw.point(x, y, z, col);
+    };
+    const safeDraw = { ...draw, point: safePt };
+    for (let z = 24; z <= 26; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 31; y <= 33; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    draw.loft(head, 24, 37, (x, y, z, v, u, depth) => {
+      if (z >= 28 && z <= 30 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
+      return mouth.lower(x, y, z, v, u, depth);
+    });
     // Armored frost-silver chin keel & beard crystal spike (guarantees solid LOD1)
     fillCapsule(
-      draw,
+      safeDraw,
       [0, 29.2, 25.5],
       [0, 28.6, 36.2],
       2.6,
@@ -590,10 +627,15 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
       (x, y, z, t) => (t > 0.72 ? PAL.iceWhite(x, y, z) : PAL.silverLight(x, y, z)),
       10
     );
-    paintIceCrystal(draw, [0, 27.8, 32.0], [0, 25.4, 35.8], 1.1);
+    paintIceCrystal(safeDraw, [0, 27.8, 32.0], [0, 25.4, 35.8], 1.1);
     for (const sx of [-1, 1]) {
-      draw.point(sx * 2.6, 31.2, 34.4, PAL.fangIce);
-      draw.point(sx * 2.8, 31.2, 31.2, PAL.fangIce);
+      safePt(sx * 2.6, 31.2, 34.4, PAL.fangIce);
+      safePt(sx * 2.8, 31.2, 31.2, PAL.fangIce);
+    }
+    for (let z = 28; z <= 30; z++) {
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, troughAt(x), z, PAL.tongue);
+      }
     }
   });
 
@@ -791,8 +833,10 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
   return kernel.complete();
 }
 
-export function buildVisual(options = {}) {
-  return buildFrostwingIcedrakeRig(ASSET_ID, {
+export function buildVisual(idOrOptions = {}, maybeOptions) {
+  const options = typeof idOrOptions === 'string' ? (maybeOptions || {}) : (idOrOptions || {});
+  const id = typeof idOrOptions === 'string' ? idOrOptions : ASSET_ID;
+  return buildFrostwingIcedrakeRig(id, {
     lodLevel: 0,
     motionProfile: MOTION_PROFILE,
     availableActions: AVAILABLE_ACTIONS,
@@ -801,12 +845,12 @@ export function buildVisual(options = {}) {
   });
 }
 
-export function createInstance(options = {}) {
-  return buildVisual(options);
+export function createInstance(idOrOptions = {}, maybeOptions) {
+  return buildVisual(idOrOptions, maybeOptions);
 }
 
-export function build(options = {}) {
-  return buildVisual(options);
+export function build(idOrOptions = {}, maybeOptions) {
+  return buildVisual(idOrOptions, maybeOptions);
 }
 
 export const FROSTWING_ICEDRAKE_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyArchetypeBase({

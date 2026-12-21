@@ -312,7 +312,7 @@ export function buildMistfenMossbackTerrapinRig(id = ASSET_ID, ctx = {}) {
   const plugHead = loftSocketPlug(HEAD_PROFILE, 27, 1, 0.36, 2);
 
   const kernel = rig(id, vs, 'quadruped', rigCtx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 31, tip: 36 },
     limits: TERRAPIN_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -401,8 +401,24 @@ function sculptorWithEyeMat(r) {
   // 3. HEAD: Tapered olive head with amber eyes, pale cheek stripes & oralSculpt upper jaw
   part('head', 'neck_0', [0, 12, 27], [-6, 8, 25], [6, 18, 39], (draw) => {
     plugHead.draw(draw.loft, PAL.skinOlive);
-    draw.loft(HEAD_PROFILE, 27, 37, mouth.upper);
+    draw.loft(HEAD_PROFILE, 27, 37, (x, y, z, v, u, depth) => {
+      if (z >= 32 && z <= 34 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const yRoof = 12 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        if (y < yRoof) return null;
+        if (y === yRoof) return ax <= 1 ? mouth.meta.palate : mouth.meta.gum;
+      }
+      return mouth.upper(x, y, z, v, u, depth);
+    });
     mouth.dentition(draw, true);
+    for (let z = 32; z <= 34; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = 12 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        draw.point(x, yRoof, z, ax <= 1 ? mouth.meta.palate : mouth.meta.gum);
+      }
+    }
+    // Throat bulkhead stamped after eye block below
 
     // Option B in-place eye socket: clear old pocket & carve 1-voxel dark backing
     for (const _es of [-1, 1]) {
@@ -436,11 +452,31 @@ function sculptorWithEyeMat(r) {
         }
       }
     }
+    for (let z = 28; z <= 31; z++) {
+      for (let y = 8; y <= 14; y++) {
+        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
   });
 
   // 4. JAW: Articulated lower jaw carved by oralSculpt
   part('jaw', 'head', [0, 11, 30], [-4, 8, 28], [4, 13, 37], (draw) => {
-    draw.loft(HEAD_PROFILE, 29, 36, mouth.lower);
+    draw.loft(HEAD_PROFILE, 29, 36, (x, y, z, v, u, depth) => {
+      if (z >= 32 && z <= 34 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const troughY = 11 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        if (y > troughY) return null;
+        if (y === troughY) return ax <= 1 ? mouth.meta.tongue : mouth.meta.gum;
+      }
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    for (let z = 32; z <= 34; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const troughY = 11 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        draw.point(x, troughY, z, ax <= 1 ? mouth.meta.tongue : mouth.meta.gum);
+      }
+    }
   });
 
   // 5. POINTED TERRAPIN TAIL (2 bones: tail_0, tail_1)
@@ -473,9 +509,10 @@ function sculptorWithEyeMat(r) {
       const lx = s * 11.0;
       const lz = front ? 10.5 : -10.5;
 
-      part(`leg_${tag}_upper`, 'torso', [lx, 7.5, lz], [lx - 5, 3, lz - 5], [lx + 5, 11, lz + 5], (draw) => {
+      part(`leg_${tag}_upper`, 'torso', [Math.round(lx), 8, Math.round(lz)], [Math.floor(lx - 5), 3, Math.floor(lz - 5)], [Math.ceil(lx + 5), 11, Math.ceil(lz + 5)], (draw) => {
         draw.rod(
           [
+            [lx - s * 3.0, 8.8, lz, 3.0],
             [lx - s * 1.5, 8.4, lz, 2.8],
             [lx + s * 1.2, 4.8, lz + (front ? 1.0 : -0.6), 2.5],
           ],
@@ -483,7 +520,7 @@ function sculptorWithEyeMat(r) {
         );
       });
 
-      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx + s * 1.2, 4.8, lz + (front ? 1.0 : -0.6)], [lx - 4, 1, lz - 4], [lx + 5, 7, lz + 5], (draw) => {
+      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [Math.round(lx + s * 1.2), 5, Math.round(lz + (front ? 1.0 : -0.6))], [Math.floor(lx - 4), 1, Math.floor(lz - 4)], [Math.ceil(lx + 5), 7, Math.ceil(lz + 5)], (draw) => {
         draw.rod(
           [
             [lx + s * 1.2, 4.8, lz + (front ? 1.0 : -0.6), 2.4],
@@ -493,7 +530,7 @@ function sculptorWithEyeMat(r) {
         );
       });
 
-      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx + s * 1.5, 2.0, lz + (front ? 1.6 : 0.2)], [lx - 4, 0, lz - 3], [lx + 6, 4, lz + 7], (draw) => {
+      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [Math.round(lx + s * 1.5), 2, Math.round(lz + (front ? 1.6 : 0.2))], [Math.floor(lx - 4), 0, Math.floor(lz - 3)], [Math.ceil(lx + 6), 4, Math.ceil(lz + 7)], (draw) => {
         const fx = lx + s * 1.5;
         const fz = lz + (front ? 1.6 : 0.2);
         // Splayed webbed aquatic paddle foot flush at y = 0

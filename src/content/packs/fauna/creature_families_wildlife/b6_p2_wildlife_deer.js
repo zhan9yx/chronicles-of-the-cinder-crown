@@ -131,30 +131,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.108, 0.054, 0.108]),
-      max: Object.freeze([-0.09, 0.108, 0.144]),
+      min: Object.freeze([-0.09, 0.054, 0.108]),
+      max: Object.freeze([-0.072, 0.09, 0.144]),
     }),
-    center: Object.freeze([-0.099, 0.072, 0.126]),
+    center: Object.freeze([-0.081, 0.072, 0.126]),
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.018,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x4b311e,
-    eyelidHex: 0x6b4b32,
+    irisHex: '#4b311e',
+    eyelidHex: '#6b4b32',
     nocturnal: true,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.108, 0.054, 0.108]),
-      max: Object.freeze([0.126, 0.108, 0.144]),
+      min: Object.freeze([0.09, 0.054, 0.108]),
+      max: Object.freeze([0.108, 0.09, 0.144]),
     }),
-    center: Object.freeze([0.117, 0.072, 0.126]),
+    center: Object.freeze([0.099, 0.072, 0.126]),
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.018,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x4b311e,
-    eyelidHex: 0x6b4b32,
+    irisHex: '#4b311e',
+    eyelidHex: '#6b4b32',
     nocturnal: true,
   }),
 ]);
@@ -461,7 +461,7 @@ export function buildVisual(ctx = {}) {
     [0, 63, 26],
     [evenLo(-11), evenLo(54), evenLo(Math.min(18, headPlug.from))],
     [11, 74, 46],
-    ({ point, loft }) => {
+    ({ point, clear, loft }) => {
       headPlug.draw(loft, PAL.coatDeep);
       // Compact cranial throat housing strictly clipped inside skull/neck envelope (zero protrusion)
       fillEllipsoid(point, 0, 62.5, 25, 5.2, 5.0, 5.0, (x, y, z) => {
@@ -487,13 +487,20 @@ export function buildVisual(ctx = {}) {
 
       mouth.dentition({ point }, true);
 
-      // Large dark gentle woodland deer eyes with crisp glint
+      // Large dark gentle woodland deer eyes recessed 1 voxel behind protruding orbital rim
       for (const s of [-1, 1]) {
-        point(s * 6, 66, 32, PAL.eyeDark, 'eye_cornea');
-        point(s * 6, 67, 32, PAL.eyeDark, 'eye_cornea');
-        point(s * 6, 67, 33, PAL.eyeGlint, 'eye_cornea');
+        clear(s * 6, 66, 32);
+        clear(s * 6, 67, 32);
+        clear(s * 6, 66, 33);
+        clear(s * 6, 67, 33);
+        point(s * 5, 66, 32, PAL.eyeDark, 'eye_cornea');
+        point(s * 5, 67, 32, PAL.eyeDark, 'eye_cornea');
+        point(s * 5, 66, 33, PAL.eyeDark, 'eye_cornea');
+        point(s * 5, 67, 33, PAL.eyeGlint, 'eye_cornea');
         point(s * 6, 68, 32, PAL.coatDeep, 'eyelid_skin');
         point(s * 6, 68, 33, PAL.coatDeep, 'eyelid_skin');
+        point(s * 6, 65, 32, PAL.coatDeep, 'eyelid_skin');
+        point(s * 6, 65, 33, PAL.coatDeep, 'eyelid_skin');
       }
     }
   );
@@ -528,9 +535,10 @@ export function buildVisual(ctx = {}) {
       `ear_${side}`,
       'head',
       [ex, 69, 27],
-      [evenLo(ex - 5), evenLo(66), evenLo(22)],
+      [evenLo(ex - 5), evenLo(64), evenLo(22)],
       [ex + 5, 79, 31],
-      ({ point }) => {
+      ({ point, rod }) => {
+        rod([[s * 3.5, 66.2, 26.5, 2.2], [ex, 69.2, 26.5, 1.8]], PAL.coatMid);
         for (let dy = 0; dy <= 8; dy++) {
           const y = 69 + dy;
           const cx = ex + s * Math.round(dy * 0.45);
@@ -625,19 +633,19 @@ export function buildVisual(ctx = {}) {
       }
     );
 
-    // Slender lower cannon bone
+    // Slender lower cannon bone (solid overlap into hoof socket for LOD0/LOD1)
     part(
       `leg_${id}_lower`,
       `leg_${id}_upper`,
       [sx, 22, kneeZ],
-      [evenLo(sx - 4), evenLo(4), evenLo(Math.min(kneeZ, hoofZ) - 4)],
+      [evenLo(sx - 4), evenLo(2), evenLo(Math.min(kneeZ, hoofZ) - 4)],
       [sx + 4, 25, Math.max(kneeZ, hoofZ) + 4],
       ({ rod }) => {
         rod(
           [
-            [sx, 23, kneeZ, 2.0],
-            [sx, 12, hoofZ, 1.7],
-            [sx, 5, hoofZ, 1.7],
+            [sx, 23, kneeZ, 2.2],
+            [sx, 12, hoofZ, 2.05],
+            [sx, 3.5, hoofZ, 2.05],
           ],
           PAL.coatLight
         );
@@ -650,12 +658,12 @@ export function buildVisual(ctx = {}) {
       `leg_${id}_lower`,
       [sx, 5, hoofZ],
       [evenLo(sx - 4), 0, evenLo(hoofZ - 4)],
-      [sx + 4, 7, hoofZ + 5],
+      [sx + 4, 8, hoofZ + 5],
       ({ point, rod }) => {
         rod(
           [
-            [sx, 5, hoofZ, 1.7],
-            [sx, 2, hoofZ, 1.7],
+            [sx, 6.5, hoofZ, 2.05],
+            [sx, 2, hoofZ, 2.05],
           ],
           (x, y) => (y >= 4 ? PAL.coatDeep : PAL.hoofDark)
         );

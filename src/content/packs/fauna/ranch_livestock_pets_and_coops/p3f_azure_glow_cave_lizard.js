@@ -296,7 +296,7 @@ export function buildVisual(ctx = {}) {
     { ...ctx, lodLevel },
     {
       lodStep: 2,
-      oral: mouth.meta,
+      oral: { ...mouth.meta, back: 23, tip: 30 },
       limits,
       motionFit,
       motionProfile: MOTION_PROFILE,
@@ -371,7 +371,6 @@ export function buildVisual(ctx = {}) {
           const col = isGlint ? 0xffffff : isPupil ? 0x09090b : pal.eyeGoldCyan;
           point(side * 4, ey, ez, col, 'eye_cornea');
           point(side * 5, ey, ez, col, 'eye_cornea');
-          point(side * 6, ey, ez, col, 'eye_cornea');
         }
       }
       for (let ez = 25; ez <= 27; ez++) {
@@ -385,15 +384,50 @@ export function buildVisual(ctx = {}) {
     }
     // Crown azure glow jewel scale
     box(point, -1, 19, 23, 1, 20, 25, pal.azureCore);
+    // Sealed throat bulkhead + vaulted palate cavity
+    for (let z = 20; z <= 23; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 11; y <= 15; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 25; z <= 27; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 14 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 9; y < roofY; y++) clear(x, y, z);
+        point(x, roofY, z, pal.oralPalateHex);
+      }
+    }
   });
 
   // 5. Jaw (OralSculpt lower lizard jaw + solid slate lower chin for LOD1 robustness)
-  part('jaw', 'head', jawHinge, [-6, 8, 20], [6, 17, 35], ops => {
+  part('jaw', 'head', jawHinge, [-6, 8, 21], [6, 17, 35], ops => {
     const { point, loft } = ops;
-    loft(profile, jawHinge[2], 34, mouth.lower);
-    mouth.dentition(ops, false);
+    const troughAt = (x) => {
+      const ax = Math.abs(x);
+      return 12 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+    };
+    const safePt = (x, y, z, col, mat) => {
+      if (z >= 25 && z <= 27 && Math.abs(x) <= 2 && y > troughAt(x)) return;
+      point(x, y, z, col, mat);
+    };
+    for (let z = 21; z <= 23; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 12; y <= 14; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    loft(profile, jawHinge[2], 34, (x, y, z, v, u, depth) => {
+      if (z >= 25 && z <= 27 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    mouth.dentition({ ...ops, point: safePt }, false);
     // Solid lower slate chin (guarantees non-empty LOD1)
-    box(point, -3, 10, 22, 3, 12, 32, pal.slateBelly);
+    box(safePt, -3, 10, 22, 3, 12, 32, pal.slateBelly);
+    for (let z = 25; z <= 27; z++) {
+      for (let x = -2; x <= 2; x++) {
+        point(x, troughAt(x), z, pal.oralTongueHex);
+      }
+    }
   });
 
   // 6. Flexible 4-Segment Bioluminescent Cave-Lizard Tail (tail_0 -> tail_1 -> tail_2 -> tail_3)

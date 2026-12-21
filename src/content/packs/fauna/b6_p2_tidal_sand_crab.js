@@ -192,8 +192,8 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
-// Corner walking legs (`leg_L1/R1_lower` and `leg_L4/R4_lower`) have pivots at y = 8 and dactyl tips at y = 0 (-8 * 0.005 = -0.04m)
-const SOLE_Y_M = Number((-8 * VOXEL_SIZE).toFixed(5));
+// Corner walking legs (`leg_L1/R1_lower` and `leg_L4/R4_lower`) have knee pivots at y = 14 and dactyl tips at y = 0 (-14 * 0.005 = -0.07m)
+const SOLE_Y_M = Number((-14 * VOXEL_SIZE).toFixed(5));
 const TIP_OUT_X_M = Number((8 * VOXEL_SIZE).toFixed(5));
 const UP_AXIS = Object.freeze([0, 1, 0]);
 const FWD_AXIS = Object.freeze([0, 0, 1]);
@@ -321,7 +321,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 11, tip: 17 },
     solve(n, t, clip) {
       // Defensive pincer raise & snapping on attack/scuttle; subtle eye-stalk scanning
       if (n.name === 'claw_L_arm' || n.name === 'claw_R_arm') {
@@ -382,16 +382,45 @@ export function build(ctx = {}) {
 
   // 2. Head: Anterior Orbital Front & Upper Maxilliped Mouth Frame
   add('head', 'torso', [0, 13, 12], [-15, 8, 8], [15, 21, 20], ({ point, loft }) => {
-    loft(CARAPACE_PROFILE, 12, 18, mouth.upper);
+    loft(CARAPACE_PROFILE, 12, 18, (x, y, z, v, u, depth) => {
+      if (z >= 13 && z <= 14 && Math.abs(x) <= 2) {
+        if (Math.abs(x) <= 1 && y < 13) return null;
+        if (Math.abs(x) <= 1 && y === 13) return ORAL_PALATE;
+      }
+      if (z >= 15 && z <= 18 && Math.abs(x) <= 1 && y <= 11) return null;
+      return mouth.upper(x, y, z, v, u, depth);
+    });
+    for (let z = 13; z <= 14; z++) {
+      for (const sx of [-2, 2]) point(sx, 11, z, ORAL_GUM);
+      for (let x = -1; x <= 1; x++) point(x, 13, z, ORAL_PALATE);
+    }
     mouth.dentition({ point }, true);
     headToTorsoPlug.draw(loft, SHELL_OCHRE);
+    // Solid back throat bulkhead at z <= back (11) in exact mouth.meta.throat hex
+    for (let x = -3; x <= 3; x++) {
+      for (let y = 9; y <= 13; y++) {
+        point(x, y, 11, mouth.meta.throat);
+      }
+    }
   });
 
   // 3. Jaw: Articulated Crab Maxilliped Mouthparts
   add('jaw', 'head', [0, 11, 11], [-11, 7, 9], [11, 14, 18], ({ point, rod, loft }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     rod([[-5, 11, 11, 1.5], [5, 11, 11, 1.5]], mouth.meta.gum);
-    loft(CARAPACE_PROFILE, 11, 17, mouth.lower);
+    loft(CARAPACE_PROFILE, 11, 17, (x, y, z, v, u, depth) => {
+      if (z >= 13 && z <= 14 && Math.abs(x) <= 2) {
+        if (Math.abs(x) >= 2 && y > 9) return null;
+        if (Math.abs(x) <= 1 && y > 11) return null;
+        if (Math.abs(x) <= 1 && y === 11) return ORAL_TONGUE;
+      }
+      if (z >= 15 && z <= 17 && Math.abs(x) <= 1 && y >= 11) return null;
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    for (let z = 13; z <= 14; z++) {
+      for (const sx of [-2, 2]) point(sx, 9, z, ORAL_GUM);
+      for (let x = -1; x <= 1; x++) point(x, 11, z, ORAL_TONGUE);
+    }
     mouth.dentition({ point }, false);
   });
 
@@ -410,24 +439,30 @@ export function build(ctx = {}) {
       ({ point }) => {
         // Slender upright eyestalk
         fillTaperedSegment(point, ex, 17, 15, ex + sx, 25, 16, 1.3, 1.0, (x, y, z) => EYE_STALK(x, y, z));
-        // Glossy compound eye bulb at stalk tip
+        // Recessed glossy compound eye bulb at stalk tip with overhanging chitin orbital hood
         const bx = ex + sx;
         for (let dy = -2; dy <= 2; dy += 1) {
           for (let dz = -2; dz <= 2; dz += 1) {
             for (let dx = -2; dx <= 2; dx += 1) {
               if (dx * dx + dy * dy + dz * dz <= 4.5) {
-                const isGlint = dz >= 1 && dy === 1 && dx === 0;
-                const isLid = dz <= -1;
+                if (dz === 2 && Math.abs(dy) <= 1) continue;
+                const isHood = dz <= -1 || Math.abs(dy) === 2;
+                const isGlint = dz === 1 && dy === 1 && dx === 0;
                 eyeSet(
                   bx + dx,
                   26 + dy,
                   16 + dz,
-                  isLid ? EYE_STALK(bx + dx, 26 + dy, 16 + dz) : (isGlint ? EYE_GLINT : EYE_CORNEA),
-                  isLid ? 'eyelid_skin' : 'eye_cornea',
+                  isHood ? EYE_STALK(bx + dx, 26 + dy, 16 + dz) : (isGlint ? EYE_GLINT : EYE_CORNEA),
+                  isHood ? 'eyelid_skin' : 'eye_cornea',
                 );
               }
             }
           }
+        }
+        // Overhanging brow & lower orbital rim extending 1 voxel ahead of cornea (z = 18)
+        for (let dx = -1; dx <= 1; dx += 1) {
+          eyeSet(bx + dx, 28, 18, EYE_STALK(bx + dx, 28, 18), 'eyelid_skin');
+          eyeSet(bx + dx, 24, 18, EYE_STALK(bx + dx, 24, 18), 'eyelid_skin');
         }
       },
     );
@@ -515,10 +550,14 @@ export function build(ctx = {}) {
       add(
         `leg_${sideName}${n}_lower`,
         `leg_${sideName}${n}_upper`,
-        [kneeX, 8, lz],
-        [Math.min(kneeX, tipX) - 4, 0, Math.min(lz, tipZ) - 4],
-        [Math.max(kneeX, tipX) + 4, 16, Math.max(lz, tipZ) + 4],
+        [kneeX, kneeY, lz],
+        [Math.min(kneeX, tipX, kneeX - sx * 4) - 4, 0, Math.min(lz, tipZ) - 4],
+        [Math.max(kneeX, tipX, kneeX - sx * 4) + 4, 18, Math.max(lz, tipZ) + 4],
         ({ point }) => {
+          // Solid knee socket plug extending inward into upper leg (survives LOD1 step=2)
+          fillTaperedSegment(point, kneeX - sx * 3, kneeY - 1, lz, kneeX, kneeY, lz, 2.0, 2.0, (x, y, z) =>
+            SHELL_OCHRE(x, y, z),
+          );
           fillTaperedSegment(point, kneeX, kneeY, lz, midX, 6, (lz + tipZ) * 0.5, 1.8, 1.4, (x, y, z) =>
             SHELL_CORAL(x, y, z),
           );

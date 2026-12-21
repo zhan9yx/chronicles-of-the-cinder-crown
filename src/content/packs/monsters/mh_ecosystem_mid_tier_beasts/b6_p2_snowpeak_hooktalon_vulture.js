@@ -367,9 +367,9 @@ function buildSnowpeakHooktalonVultureRig(assetId, options = {}) {
     assetId,
     VOXEL_SIZE,
     'avian',
-    { lodLevel },
+    { ...options, lodLevel },
     {
-      oral: mouth.meta,
+      oral: { ...mouth.meta, back: 23, tip: 29 },
       limits: VULTURE_JOINT_LIMITS,
       motionFit,
       motionProfile,
@@ -379,7 +379,7 @@ function buildSnowpeakHooktalonVultureRig(assetId, options = {}) {
   );
     const _origBone = kernel.bone.bind(kernel);
   kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
-    if (boneName !== 'head' || typeof drawFn !== 'function') {
+    if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
     return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
@@ -404,6 +404,34 @@ function buildSnowpeakHooktalonVultureRig(assetId, options = {}) {
             g.set(gx, gy, gz, col, mat);
           }
         };
+        if (boneName === 'jaw') {
+          for (let z = 25; z <= 26; z++) {
+            for (let x = -2; x <= 2; x++) {
+              const ax = Math.abs(x);
+              const troughY = 30 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+              for (let y = troughY + 1; y <= 34; y++) clearSem(x, y, z);
+              stampSem(x, troughY, z, mouth.meta.tongue, 1);
+              stampSem(x, troughY - 1, z, mouth.meta.tongue, 1);
+            }
+          }
+          return;
+        }
+        for (let z = 19; z <= 24; z++) {
+          for (let x = -3; x <= 3; x++) {
+            for (let y = 27; y <= 34; y++) stampSem(x, y, z, mouth.meta.throat, 1);
+          }
+        }
+        for (let z = 25; z <= 29; z++) {
+          for (let x = -2; x <= 2; x++) {
+            const ax = Math.abs(x);
+            const roofY = 31 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+            for (let y = 22; y < roofY; y++) clearSem(x, y, z);
+            if (z <= 26) {
+              stampSem(x, roofY, z, mouth.meta.palate, 1);
+              stampSem(x, roofY + 1, z, mouth.meta.palate, 1);
+            }
+          }
+        }
         // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
         // place layered eye_cornea + 1-voxel brow overhang & hard-edge eyelid_skin shutter (LOD0 & LOD1)
         for (const s of [-1, 1]) {
@@ -796,8 +824,9 @@ export function createInstance(options = {}) {
   return buildVisual(options);
 }
 
-export function build(options = {}) {
-  return buildVisual(options);
+export function build(idOrCtx = ASSET_ID, ctx = {}) {
+  const opts = typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : ctx;
+  return buildVisual(opts);
 }
 
 export const HOOKTALON_VULTURE_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyArchetypeBase({

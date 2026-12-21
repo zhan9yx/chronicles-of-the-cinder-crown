@@ -627,6 +627,7 @@ function buildIceElementalEliteRig(id = ASSET_ID, ctx = {}) {
           const d = Math.hypot(x / 7.6, (y - 76.5) / 7.2, (z - 1) / 8.2);
           if (d > 1.0) continue;
           if (z >= 7 && Math.abs(x) <= 5 && y >= 74 && y <= 79) {
+            if (z >= 11 && Math.abs(x) >= 2 && y >= 76 && y <= 78) continue;
             point(x, y, z, PAL.mawIce, 'eyelid_skin');
           } else {
             point(x, y, z, shadeCrystal(x, y, z, d > 0.72 ? 0.25 : -0.15), 'translucent_crystal');
@@ -635,13 +636,13 @@ function buildIceElementalEliteRig(id = ASSET_ID, ctx = {}) {
       }
     }
 
-    // Turn 24 semantic ocular separation: brow/orbital rim (`eyelid_skin`) & glowing frost eyes (`eye_cornea`)
+    // Turn 24 semantic ocular separation: brow/orbital rim (`eyelid_skin`) & recessed glowing frost eyes (`eye_cornea`)
     for (const sx of [-1, 1]) {
       const ex = sx * 3;
       fillBox(point, ex - 1, 75, 8, ex + 2, 75, 11, PAL.browIce, 'eyelid_skin');
       fillBox(point, ex - 1, 79, 8, ex + 2, 79, 11, PAL.browIce, 'eyelid_skin');
-      fillBox(point, sx * 2, 76, 8, sx * 5, 78, 11, (x, y, z) => [
-        z >= 10 && Math.abs(x) === 3 ? PAL.eyeWhite : PAL.eyeCore,
+      fillBox(point, sx * 2, 76, 8, sx * 5, 78, 10, (x, y, z) => [
+        z === 10 && Math.abs(x) === 3 ? PAL.eyeWhite : PAL.eyeCore,
         'eye_cornea',
       ], 'eye_cornea');
     }

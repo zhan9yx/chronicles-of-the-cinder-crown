@@ -386,7 +386,7 @@ export function buildVisual(ctx = {}) {
 function sculptorWithHeadMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, draw) => {
-    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, draw);
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
@@ -556,12 +556,29 @@ function sculptorWithHeadMat(r) {
           point(s * 7, 61, bz, PAL.bronzeTrim, 'eyelid_skin');
           point(s * 6, 58, bz, PAL.ironDeep, 'eyelid_skin');
         }
-        for (let dx = 6; dx <= 7; dx++) {
-          point(s * dx, 59, 23, PAL.eyeAmber, 'eye_cornea');
-          point(s * dx, 59, 24, PAL.eyeAmber, 'eye_cornea');
-          point(s * dx, 59, 25, dx === 6 ? PAL.eyePupil : PAL.eyeAmber, 'eye_cornea');
-          point(s * dx, 60, 24, dx === 6 ? PAL.eyeGlint : PAL.eyeAmber, 'eye_cornea');
-          point(s * dx, 60, 25, PAL.eyeAmber, 'eye_cornea');
+        const dx = 6;
+        point(s * dx, 59, 23, PAL.eyeAmber, 'eye_cornea');
+        point(s * dx, 59, 24, PAL.eyeAmber, 'eye_cornea');
+        point(s * dx, 59, 25, PAL.eyePupil, 'eye_cornea');
+        point(s * dx, 60, 24, PAL.eyeGlint, 'eye_cornea');
+        point(s * dx, 60, 25, PAL.eyeAmber, 'eye_cornea');
+      }
+      for (let z = 24; z <= 27; z++) {
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 53; y <= 57; y++) point(x, y, z, mouth.meta.throat);
+        }
+      }
+      for (let z = 29; z <= 32; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const yRoof = 56 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+          for (let y = 50; y < yRoof; y++) clear(x, y, z);
+          point(x, yRoof, z, PAL.palate);
+        }
+      }
+      for (let z = 30; z <= 35; z++) {
+        for (let x = -1; x <= 1; x++) {
+          for (let y = 54; y <= 56; y++) clear(x, y, z);
         }
       }
     }
@@ -576,7 +593,7 @@ function sculptorWithHeadMat(r) {
     jawHinge,
     [evenLo(-6), evenLo(50), evenLo(22)],
     [6, 58, 37],
-    ({ rod }) => {
+    ({ point, clear, rod }) => {
       rod(
         [
           [0, 54.6, 24.4, 2.1],
@@ -585,6 +602,14 @@ function sculptorWithHeadMat(r) {
         ],
         (x, y, z) => (z >= 32.5 ? PAL.beakTip : y >= 55 ? PAL.gum : PAL.beakGold)
       );
+      for (let z = 29; z <= 32; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const yTop = 55 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+          for (let y = 51; y <= 58; y++) clear(x, y, z);
+          for (let y = 50; y <= yTop; y++) point(x, y, z, PAL.tongue);
+        }
+      }
     }
   );
 

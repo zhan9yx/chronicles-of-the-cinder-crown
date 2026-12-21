@@ -75,30 +75,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.072, 0.072, 0.099]),
-      max: Object.freeze([0, 0.144, 0.153]),
+      min: Object.freeze([-0.054, 0.09, 0.081]),
+      max: Object.freeze([-0.018, 0.126, 0.099]),
     }),
-    center: Object.freeze([-0.036, 0.108, 0.117]),
+    center: Object.freeze([-0.036, 0.108, 0.09]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.018,
     pupilShape: 'GlowingCore',
-    irisHex: 0xdde8d6,
-    eyelidHex: 0x2a2d28,
+    irisHex: '#dde8d6',
+    eyelidHex: '#2a2d28',
     nocturnal: true,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.018, 0.072, 0.099]),
-      max: Object.freeze([0.09, 0.144, 0.153]),
+      min: Object.freeze([0.036, 0.09, 0.081]),
+      max: Object.freeze([0.072, 0.126, 0.099]),
     }),
-    center: Object.freeze([0.054, 0.108, 0.117]),
+    center: Object.freeze([0.054, 0.108, 0.09]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.018,
     pupilShape: 'GlowingCore',
-    irisHex: 0xdde8d6,
-    eyelidHex: 0x2a2d28,
+    irisHex: '#dde8d6',
+    eyelidHex: '#2a2d28',
     nocturnal: true,
   }),
 ]);
@@ -379,12 +379,13 @@ export function buildGhoulBaseRig(id = ASSET_ID, ctx = {}) {
     kernel.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
       const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
       const rod = (nodes, color) =>
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
           { color, stepsPerSeg: 44 },
         );
-      draw({ point, rod });
+      draw({ point, clear, rod });
     });
   };
 
@@ -506,21 +507,32 @@ export function buildGhoulBaseRig(id = ASSET_ID, ctx = {}) {
       },
     );
 
-    // Option B recessed eye sockets: dark orbital backing, 1-voxel brow overhang,
-    // 2x2x2 layered eye_cornea (for LOD1 survival), and hard-edge eyelid_skin rim (L = -X, R = +X)
+    // Option B recessed eye sockets: 1-voxel recessed cornea at z = 13 behind z = 14 gaunt skull brow/cheekbones
     for (const s of [-1, 1]) {
       const ex = s * 3;
       const exLo = Math.min(ex, ex - s);
       const exHi = Math.max(ex, ex - s);
-      // Solid dark socket backing behind eyeball
-      fillBox(draw, exLo, 83, 13, exHi, 84, 13, PAL.socketDark);
-      // 1-voxel brow ridge overhang above socket
-      fillBox(draw, exLo - 1, 85, 14, exHi + 1, 85, 16, boneGrime, 'eyelid_skin');
-      // Lower eyelid orbital rim
-      fillBox(draw, exLo, 82, 14, exHi, 82, 15, PAL.socketDark, 'eyelid_skin');
-      // Layered eye_cornea strictly inside socket bounds (2x2x2 for LOD1 preservation)
-      fillBox(draw, exLo, 83, 14, exHi, 84, 15, PAL.eyeGhost, 'eye_cornea');
-      draw.point(ex - s, 84, 15, PAL.eyeCore, 'eye_cornea');
+      // Reinforce gaunt skull brow/cheekbone/bridge rim flush at z = 14 (normal bone/skin)
+      fillBox(draw, exLo - 1, 86, 13, exHi + 1, 86, 14, boneGrime, 1);
+      fillBox(draw, exLo, 81, 13, exHi, 81, 14, hideColor, 1);
+      for (let y = 82; y <= 85; y++) {
+        draw.point(s * 1, y, 14, hideColor(s * 1, y, 14), 1);
+        draw.point(s * 4, y, 14, boneGrime(s * 4, y, 14), 1);
+      }
+      // Carve open z = 13..16 aperture so z = 14 is true hollow socket air
+      for (let x = exLo; x <= exHi; x++) {
+        for (let y = 83; y <= 84; y++) {
+          for (let z = 13; z <= 16; z++) draw.clear(x, y, z);
+        }
+      }
+      // Solid dark socket backing behind eyeball (z = 12)
+      fillBox(draw, exLo, 82, 12, exHi, 85, 12, PAL.socketDark);
+      // Flush bony brow ridge (y = 85) & lower rim (y = 82) at z = 13..14 (zero z = 15..16 protrusion)
+      fillBox(draw, exLo, 85, 13, exHi, 85, 14, boneGrime, 'eyelid_skin');
+      fillBox(draw, exLo, 82, 13, exHi, 82, 14, PAL.socketDark, 'eyelid_skin');
+      // Layered eye_cornea recessed 1 voxel at z = 13 strictly inside socket bounds
+      fillBox(draw, exLo, 83, 13, exHi, 84, 13, PAL.eyeGhost, 'eye_cornea');
+      draw.point(ex - s, 84, 13, PAL.eyeCore, 'eye_cornea');
     }
 
     // Directly voxel-sculpted wide snarling carrion maw with jagged stained teeth

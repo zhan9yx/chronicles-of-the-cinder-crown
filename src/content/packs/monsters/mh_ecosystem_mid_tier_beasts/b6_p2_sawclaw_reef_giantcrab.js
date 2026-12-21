@@ -396,7 +396,7 @@ export function buildVisual(ctx = {}) {
             }
           }
           for (let ox = -1; ox <= 2; ox++) {
-            for (let oz = 0; oz <= 1; oz++) {
+            for (let oz = 0; oz <= 2; oz++) {
               stampSem(ex + s * ox, 33 + 2, 22 + oz, 0xc97b54, 'eyelid_skin');
             }
           }

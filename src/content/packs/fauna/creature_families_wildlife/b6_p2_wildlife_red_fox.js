@@ -432,16 +432,41 @@ export function build(ctx = {}) {
         glintHex: 0xf8fbff, eyelidHex: 0x9e4820,
       });
     }
+    // Throat bulkhead (z = 26..29) + vaulted canid palate roof (z = 31..33) + open airway
+    for (let x = -2; x <= 2; x += 1) {
+      for (let y = 30; y <= 35; y += 1) {
+        for (let z = 26; z <= 29; z += 1) point(x, y, z, mouth.meta.throat);
+      }
+      const yRoof = 33 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+      for (let z = 31; z <= 33; z += 1) {
+        for (let y = 30; y < yRoof; y += 1) clear(x, y, z);
+        point(x, yRoof, z, ORAL_PALATE);
+      }
+    }
+    for (let z = 32; z <= 37; z += 1) {
+      for (let x = -1; x <= 1; x += 1) {
+        clear(x, 31, z);
+        clear(x, 32, z);
+      }
+    }
   });
 
   // 4. Jaw: Articulated Biting Lower Fox Jaw
-  add('jaw', 'head', [0, 32, 26], [-5, 29, 25], [5, 34, 36], ({ point, rod, loft }) => {
+  sculptMatBone(builder, 'jaw', 'head', [0, 32, 26], [-5, 28, 25], [5, 34, 36], ({ point, clear, rod, loft }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     rod([[-1.473, 32.4, 26, 1], [1.473, 32.4, 26, 1]], mouth.meta.gum);
     loft(BODY_PROFILE, 26, 36, mouth.lower);
     mouth.dentition({ point }, false);
     point(-2, 33, 33, FANG_WHITE);
     point(2, 33, 33, FANG_WHITE);
+    // Cupped lower canid tongue trough (z = 31..33)
+    for (let x = -2; x <= 2; x += 1) {
+      const yTop = 32 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+      for (let z = 31; z <= 33; z += 1) {
+        for (let y = 29; y <= 34; y += 1) clear(x, y, z);
+        for (let y = 28; y <= yTop; y += 1) point(x, y, z, ORAL_TONGUE);
+      }
+    }
   });
 
   // 5. Pointed Black-Backed Fox Ears (`ear_L`, `ear_R`)
@@ -569,9 +594,9 @@ export function build(ctx = {}) {
       `leg_${sideName}_lower`,
       [lx, ankY, pawZ],
       [lx - 3, 0, pawZ - 2],
-      [lx + 3, ankY + 1, pawZ + 6],
+      [lx + 3, ankY + 3, pawZ + 6],
       ({ point }) => {
-        // Neat dark-furred canid paw pad resting strictly on y = 0
+        // Neat dark-furred canid paw pad resting strictly on y = 0 + ankle overlap sleeve for LOD1
         for (let y = 0; y <= 3; y += 1) {
           for (let z = pawZ - 1; z <= pawZ + 4; z += 1) {
             for (let dx = -2; dx <= 2; dx += 1) {
@@ -581,6 +606,13 @@ export function build(ctx = {}) {
                   ? CLAW_DARK(lx + dx, y, z)
                   : FUR_SOCK_BLACK(lx + dx, y, z);
               point(lx + dx, y, z, col);
+            }
+          }
+        }
+        for (let y = 3; y <= ankY + 2; y += 1) {
+          for (let dx = -1; dx <= 1; dx += 1) {
+            for (let dz = -1; dz <= 1; dz += 1) {
+              point(lx + dx, y, pawZ + dz, FUR_SOCK_BLACK(lx + dx, y, pawZ + dz));
             }
           }
         }

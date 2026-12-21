@@ -293,7 +293,7 @@ function buildGliderRig(id = ASSET_ID, ctx = {}) {
   const plugTailPelvis = loftSocketPlug(tail, -15, 1, 0.34, 2);
 
   const kernel = rig(id, VOXEL_SIZE, 'quadruped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 20, tip: 26 },
     limits: GLIDER_JOINT_LIMITS,
     motionFit: MOTION_FIT,
     motionProfile: MOTION_PROFILE,
@@ -323,6 +323,20 @@ function buildGliderRig(id = ASSET_ID, ctx = {}) {
     },
   });
 
+  const _origSqBone = kernel.bone.bind(kernel);
+  kernel.bone = (bn, pn, pv, dm, og, dfn) => (bn !== 'jaw' || typeof dfn !== 'function') ? _origSqBone(bn, pn, pv, dm, og, dfn) : _origSqBone(bn, pn, pv, dm, og, (g) => {
+    if (typeof dfn === 'function') dfn(g);
+    if (bn === 'jaw') {
+      const lx0 = pv[0] - og[0], ly0 = pv[1] - og[1], lz0 = pv[2] - og[2];
+      for (let x = -2; x <= 2; x++) {
+        const yTop = 14 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+        for (let z = 22; z <= 23; z++) {
+          for (let y = 11; y <= 16; y++) g.clear(x - lx0, y - ly0, z - lz0);
+          for (let y = 10; y <= yTop; y++) g.set(x - lx0, y - ly0, z - lz0, PAL.tongue);
+        }
+      }
+    }
+  });
   const part = sculptor(kernel);
 
   // 1. PELVIS (plush silver-grey hindquarters + rear patagium membrane anchor skirt)
@@ -498,27 +512,45 @@ function buildGliderRig(id = ASSET_ID, ctx = {}) {
       draw.point(-1, 15, 26, PAL.nosePink);
       draw.point(1, 15, 26, PAL.nosePink);
       draw.point(0, 14, 26, PAL.nosePink);
+      // Throat bulkhead (z = 19..20) + vaulted glider palate roof (z = 22..23) + open airway
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 12; y <= 16; y++) {
+          for (let z = 19; z <= 20; z++) point(x, y, z, mouth.meta.throat);
+        }
+        const yRoof = 15 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+        for (let z = 22; z <= 23; z++) {
+          for (let y = 12; y < yRoof; y++) clear(x, y, z);
+          point(x, yRoof, z, PAL.palate);
+        }
+      }
+      for (let z = 23; z <= 26; z++) {
+        for (let x = -1; x <= 1; x++) clear(x, 14, z);
+      }
     });
   }
 
-  // 5. JAW (articulated nibbling lower jaw with incisors & pink tongue)
+  // 5. JAW (articulated nibbling lower jaw with incisors & cupped pink tongue)
   part('jaw', 'head', hinge, [-5, 10, hinge[2] - 2], [5, 16, 26], (draw) => {
     draw.rod([[-1.6, hinge[1], hinge[2], 1.5], [1.6, hinge[1], hinge[2], 1.5]], PAL.gum);
     draw.loft(head, hinge[2] + 1, 24, (x, y, z, ny, nx, depth) => {
       if (z <= mouth.meta.back && (ny < -0.42 || Math.abs(nx) > 0.85)) return null;
       return mouth.lower(x, y, z, ny, nx, depth);
     });
-    for (let z = mouth.meta.back + 1; z <= 23; z++) {
-      draw.point(0, 13, z, PAL.tongue);
-    }
     mouth.dentition(draw, false);
   });
 
-  // 6-7. LARGE EXPRESSIVE NOCTURNAL EARS (ear_L, ear_R)
+  // 6-7. LARGE EXPRESSIVE NOCTURNAL EARS (ear_L, ear_R) with deep skull socket overlap
   for (const [name, s] of [['ear_L', -1], ['ear_R', 1]]) {
-    const x0 = s < 0 ? -11 : 4;
-    const x1 = s < 0 ? -4 : 11;
-    part(name, 'head', [s * 5, 20, 15], [x0, 18, 11], [x1, 27, 18], (draw) => {
+    const x0 = s < 0 ? -11 : 2;
+    const x1 = s < 0 ? -2 : 11;
+    part(name, 'head', [s * 5, 20, 15], [x0, 16, 11], [x1, 27, 18], (draw) => {
+      draw.rod(
+        [
+          [s * 2.8, 18.5, 15.0, 2.4],
+          [s * 5.2, 20.8, 14.8, 2.3],
+        ],
+        PAL.earOuter,
+      );
       fillEllipsoid(draw, s * 6.8, 22.8, 14.5, 2.8, 3.4, 2.0, (x, y, z) => {
         if (z >= 15 && Math.abs(x) >= 5.5 && Math.abs(x) <= 8.5 && y >= 20 && y <= 24) {
           return PAL.earInner;

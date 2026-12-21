@@ -521,15 +521,16 @@ function sculptorWithHeadMat(r) {
           }
           point(_es * 8, _ey, 22, 0x111014);
         }
-        for (let _ex = 8; _ex <= 11; _ex++) {
-          for (let _ez = 23; _ez <= 26; _ez++) {
+        for (let _ex = 8; _ex <= 14; _ex++) {
+          for (let _ez = 22; _ez <= 27; _ez++) {
             point(_es * _ex, 62, _ez, 0xd888a4, 'eyelid_skin');
+            point(_es * _ex, 63, _ez, PAL.petalPink, 'eyelid_skin');
           }
         }
       }
       // Signature wide bulging triangular mantis compound eyes ('eye_cornea') & petal brow ('eyelid_skin')
       for (const s of [-1, 1]) {
-        fillEllipsoid(point, s * 9.5, 59.5, 24.5, 3.6, 3.8, 3.4, (x, y, z) => {
+        fillEllipsoid(point, s * 9.5, 59.5, 24.5, 3.0, 3.6, 3.2, (x, y, z) => {
           if (z >= 26 && Math.abs(x) >= 11 && y === 60) return PAL.eyeGlint;
           if (z >= 26 && Math.abs(x) >= 10 && y === 59) return PAL.eyeCore;
           return ((x + y + z) & 1) === 0 ? PAL.eyeFacet : PAL.mistPale;
@@ -550,6 +551,11 @@ function sculptorWithHeadMat(r) {
         );
       }
 
+      for (let z = 14; z <= 19; z++) {
+        for (let x = -6; x <= 6; x++) {
+          for (let y = 49; y <= 59; y++) point(x, y, z, mouth.meta.throat);
+        }
+      }
       mouth.dentition({ point }, true);
     }
   );
@@ -565,8 +571,8 @@ function sculptorWithHeadMat(r) {
     [9, 61, 38],
     ({ point, loft, rod }) => {
       // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-      rod([[-3.919, 56, 18, 2], [3.919, 56, 18, 2]], mouth.meta.gum);
-      loft(MANTIS_SECTIONS, jawHinge[2], 36, (x, y, z, v, u, depth) =>
+      rod([[-3.2, 56, 19.5, 0.8], [3.2, 56, 19.5, 0.8]], mouth.meta.gum);
+      loft(MANTIS_SECTIONS, jawHinge[2] + 1, 36, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
       mouth.dentition({ point }, false);

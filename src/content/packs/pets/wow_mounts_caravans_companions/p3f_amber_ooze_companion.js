@@ -153,7 +153,7 @@ const OOZE_JOINT_LIMITS = Object.freeze({
   torso: jointLimits('torso', true, { rx: [-0.22, 0.22], ry: [-0.35, 0.35], rz: [-0.24, 0.24] }),
   core: jointLimits('core', false, { rx: [-0.18, 0.18], ry: [-0.65, 0.65], rz: [-0.18, 0.18] }),
   inclusions: jointLimits('inclusions', false, { rx: [-0.12, 0.12], ry: [-0.2, 0.2], rz: [-0.12, 0.12] }),
-  collar: jointLimits('collar', false, { rx: [-0.08, 0.08], ry: [-0.12, 0.12], rz: [-0.08, 0.08] }),
+  collar: jointLimits('collar', false, { rx: [0, 0], ry: [0, 0], rz: [0, 0] }),
   arm_L: jointLimits('arm_L', false, { rx: [-0.45, 0.45], ry: [-0.35, 0.35], rz: [-0.45, 0.45] }),
   arm_R: jointLimits('arm_R', false, { rx: [-0.45, 0.45], ry: [-0.35, 0.35], rz: [-0.45, 0.45] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.32, 0.32], ry: [-0.35, 0.35], rz: [-0.38, 0.38] }),
@@ -391,14 +391,14 @@ function buildAmberOozeRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. COLLAR: Hammered copper companion ring & stamped crimson wax seal on front-right hip
-  part('collar', 'torso', [0, 12, 0], [-19, 8, -19], [19, 17, 19], (draw) => {
+  part('collar', 'torso', [0, 12, 15], [-19, 8, -19], [19, 17, 19], (draw) => {
     const steps = 36;
     for (let i = 0; i < steps; i++) {
       const th = (i / steps) * Math.PI * 2;
-      const cx = Math.sin(th) * 16.4;
-      const cz = Math.cos(th) * 15.6;
+      const cx = Math.sin(th) * 15.6;
+      const cz = Math.cos(th) * 14.8;
       const c = i % 3 === 0 ? PAL.copperBright : i % 3 === 1 ? PAL.copper : PAL.copperShade;
-      draw.rod([[cx, 11.4, cz, 1.15], [cx, 12.6, cz, 1.15]], c);
+      draw.rod([[cx, 11.4, cz, 1.35], [cx, 12.6, cz, 1.35]], c);
     }
     // Stamped crimson wax seal medallion on front-right hip
     draw.rod([[9.0, 12.0, 13.4, 2.8], [9.6, 12.0, 14.8, 2.2]], PAL.waxSeal);

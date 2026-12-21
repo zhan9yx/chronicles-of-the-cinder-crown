@@ -330,6 +330,15 @@ export function buildVisual(ctx = {}) {
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'serpentine_aquatic', ctx, {
     lodStep: 2,
+    oral: {
+      hinge: jawHinge,
+      back: 24,
+      tip: 37,
+      palate: PAL.palate,
+      tongue: PAL.tongue,
+      throat: PAL.throat,
+      gum: PAL.gum,
+    },
     limits: TAIMEN_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? TAIMEN_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? TAIMEN_MOTION_PROFILE,
@@ -488,12 +497,19 @@ export function buildVisual(ctx = {}) {
         return shadeTaimenHead(x, y, z);
       });
 
-      // Subtle dark internal palate strictly inside upper jaw when open (hidden when closed)
-      for (let z = 25; z <= 34; z++) {
-        const [, rx] = TAIMEN_SECTIONS(z);
-        const innerW = Math.max(0, Math.floor(rx - 1.8));
-        for (let x = -innerW; x <= innerW; x++) {
-          point(x, 14, z, z <= 27 ? PAL.throat : PAL.jawDark);
+      // Vaulted internal palate roof & sealed throat bulkhead
+      for (let z = 25; z <= 36; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const vault = ax === 0 ? 3 : ax === 1 ? 2 : 0;
+          const yRoof = 14 + vault;
+          for (let y = 14; y < yRoof; y++) clear(x, y, z);
+          point(x, yRoof, z, ax <= 1 ? PAL.palate : PAL.gum);
+        }
+      }
+      for (let z = 22; z <= 24; z++) {
+        for (let y = 10; y <= 17; y++) {
+          for (let x = -4; x <= 4; x++) point(x, y, z, PAL.throat);
         }
       }
 
@@ -546,10 +562,12 @@ export function buildVisual(ctx = {}) {
     ({ point, loft }) => {
       loft(TAIMEN_SECTIONS, 23, 37, (x, y, z) => {
         if (y >= 14) return null;
-        if (z === 23) return PAL.flankSilver;
-        const [, rx] = TAIMEN_SECTIONS(z);
-        if (y === 13 && Math.abs(x) < rx - 1.4 && z <= 34) return PAL.throat;
-        if (y === 13) return PAL.jawDark;
+        if (z >= 25 && z <= 36 && Math.abs(x) <= 2) {
+          const ax = Math.abs(x);
+          const troughY = 13 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+          if (y > troughY) return null;
+          if (y === troughY) return ax <= 1 ? PAL.tongue : PAL.gum;
+        }
         return y <= 10 ? PAL.bellySnow : PAL.flankSilver;
       });
       for (const s of [-1, 1]) {

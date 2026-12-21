@@ -128,6 +128,7 @@ export const motionFit = Object.freeze({
       forward: FWD_VEC,
     }),
   ]),
+  anchors: Object.freeze([]),
 });
 
 const FIREBIRD_JOINT_LIMITS = Object.freeze({
@@ -287,7 +288,13 @@ function drawWingFeatherSheet(draw, side, x0, x1, y0, y1, zLead0, zLead1, chord0
 
 function sculptRaptorTalon(draw, ax, az) {
   // Heavy scaly raptor ankle & 4-toed hooked obsidian talons strictly flush at y = 0
-  fillEllipsoid(draw, ax, 2.6, az, 2.2, 2.0, 2.2, PAL.legScale);
+  fillEllipsoid(draw, ax, 2.2, az, 2.4, 2.2, 2.4, PAL.legScale);
+  for (let dx = -2; dx <= 2; dx++) {
+    for (let dz = -1; dz <= 2; dz++) {
+      draw.point(ax + dx, 0, az + dz, PAL.legScale);
+      draw.point(ax + dx, 1, az + dz, PAL.legScale);
+    }
+  }
   // Three splayed forward hooked talons
   for (const [dx, len] of [
     [-2.4, 6],
@@ -331,7 +338,7 @@ export function buildVisual(ctx = {}) {
   const plugT0 = loftSocketPlug(firebirdProfile, -16, 1, 0.38, 3);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 29, tip: 34 },
     limits: FIREBIRD_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -434,6 +441,20 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
     plugHead.draw(draw.loft, PAL.ashDark);
     draw.loft(firebirdProfile, 23, 34, mouth.upper);
     mouth.dentition(draw, true);
+    for (let z = 26; z <= 29; z++) {
+      for (let x = -3; x <= 3; x++) {
+        for (let y = 31; y <= 38; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 31; z <= 31; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 35 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 33; y < roofY; y++) draw.clear(x, y, z);
+        draw.point(x, roofY, z, PAL.palateDark);
+        draw.point(x, roofY + 1, z, PAL.palateDark);
+      }
+    }
 
     // Tall sweeping volcanic phoenix-raptor crown crest plumes (center + paired side plumes)
     draw.rod(
@@ -480,9 +501,18 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
   });
 
   // 6. JAW (articulated obsidian lower raptor mandible)
-  part('jaw', 'head', hinge, [-4, 31, 27], [4, 35, 36], (draw) => {
+  sculptBoneWithMat(model, 'jaw', 'head', hinge, [-4, 30, 27], [4, 35, 36], (draw) => {
     draw.loft(firebirdProfile, 28, 34, mouth.lower);
     mouth.dentition(draw, false);
+    for (let z = 31; z <= 31; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const troughY = 34 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = troughY + 1; y <= 34; y++) draw.clear(x, y, z);
+        draw.point(x, troughY, z, PAL.tongueFlame);
+        draw.point(x, troughY - 1, z, PAL.tongueFlame);
+      }
+    }
     draw.rod(
       [
         [0, 32.8, 32.8, 1.0],
@@ -568,10 +598,11 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
     const kx = s * 7;
     const ax = s * 7;
 
-    part(`leg_${sideTag}_upper`, 'spine_0', [hx, 18, 0], [hx - 4, 10, -8], [hx + 4, 22, 4], (draw) => {
-      // Feathered muscular raptor drumstick sweeping backward to avian knee
+    part(`leg_${sideTag}_upper`, 'spine_1', [hx, 18, 0], [Math.min(hx - 4, s * 2), 10, -8], [Math.max(hx + 4, s * 2), 23, 4], (draw) => {
+      // Feathered muscular raptor drumstick sweeping backward to avian knee with deep hip socket plug
       draw.rod(
         [
+          [s * 3.0, 20.0, 0.0, 4.0],
           [hx, 18.6, 0.0, 3.6],
           [s * 6.5, 15.0, -2.0, 3.0],
           [kx, 11.5, -4.0, 2.3],

@@ -484,10 +484,11 @@ export function buildVisual(ctx = {}) {
 function sculptorWithEyeMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, fn) => {
-    if (name !== 'head') return base(name, parent, pivot, lo, hi, fn);
+    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, fn);
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
       const point = (x, y, z, color, mat = 1) => {
         if (mat === 'eye_cornea' || mat === 'eyelid_skin') {
           g.clear(x - a, y - b, z - c);
@@ -512,7 +513,7 @@ function sculptorWithEyeMat(r) {
           }
         }
       }
-      fn({ point, loft, rod });
+      fn({ point, clear, loft, rod });
     });
   };
 }
@@ -565,6 +566,15 @@ function sculptorWithEyeMat(r) {
     plugHead.draw(draw.loft, PALETTE.scaleDarkRed);
     draw.loft(headProfile, 22, 38, mouth.upper);
     mouth.dentition(draw, true);
+    for (let z = 34; z <= 36; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 34 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 29; y < roofY; y++) draw.clear(x, y, z);
+        draw.point(x, roofY, z, PALETTE.palate);
+        draw.point(x, roofY + 1, z, PALETTE.palate);
+      }
+    }
 
     for (const s of [-1, 1]) {
       // Swept-back charcoal-black crown horns
@@ -584,10 +594,11 @@ function sculptorWithEyeMat(r) {
         ],
         PALETTE.hornCharcoal,
       );
-      // Fierce amber slit wyvern eyes
-      for (let dx = 5; dx <= 6; dx++) {
-        for (let dy = 35; dy <= 36; dy++) {
-          for (let dz = 29; dz <= 30; dz++) {
+      // Fierce amber slit wyvern eyes (Option B recessed 1 voxel behind orbital rim)
+      for (let dy = 35; dy <= 36; dy++) {
+        for (let dz = 29; dz <= 30; dz++) {
+          draw.clear(s * 6, dy, dz);
+          for (let dx = 4; dx <= 5; dx++) {
             draw.point(s * dx, dy, dz, (dy === 36 && dz === 30) ? PALETTE.eyeSlit : PALETTE.eyeAmber, 'eye_cornea');
           }
         }
@@ -618,6 +629,14 @@ function sculptorWithEyeMat(r) {
     draw.loft(headProfile, 27, 37, mouth.lower);
     mouth.dentition(draw, false);
 
+    for (let z = 29; z <= 36; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const floorY = 33 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = floorY + 1; y <= 35; y++) draw.clear(x, y, z);
+        draw.point(x, floorY, z, PALETTE.tongue);
+      }
+    }
     // Signature draconic chin spike
     draw.point(0, 31, 35, PALETTE.hornCharcoal);
     draw.point(0, 30, 34, PALETTE.hornTip);

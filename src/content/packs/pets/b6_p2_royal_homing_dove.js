@@ -475,6 +475,7 @@ export function buildVisual(ctx = {}) {
   const hinge = [0, 25, 20];
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
+    oral: { back: 21, tip: 28, throat: 0x5c363e, palate: 0x8f4d57, tongue: 0xc97b84 },
     lodStep: 2,
     motionProfile,
     motionFit,
@@ -487,7 +488,7 @@ export function buildVisual(ctx = {}) {
   });
   const _origBone = model.bone.bind(model);
   model.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
-    if (boneName !== 'head' || typeof drawFn !== 'function') {
+    if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
     return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
@@ -521,14 +522,41 @@ export function buildVisual(ctx = {}) {
           stampSem(_es * 4, 28 + _oy, 15, 0x111014, 1);
         }
       }
+        if (boneName === 'jaw') {
+          for (let z = 23; z <= 25; z++) {
+            for (let x = -2; x <= 2; x++) {
+              const ax = Math.abs(x);
+              const yTop = 27 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+              for (let y = 24; y <= 27; y++) clearSem(x, y, z);
+              for (let y = 23; y <= yTop; y++) stampSem(x, y, z, 0xc97b84, 1);
+            }
+          }
+          return;
+        }
+        for (let z = 20; z <= 21; z++) {
+          for (let x = -2; x <= 2; x++) {
+            for (let y = 23; y <= 27; y++) stampSem(x, y, z, 0x5c363e, 1);
+          }
+        }
+        for (let z = 23; z <= 25; z++) {
+          for (let x = -2; x <= 2; x++) {
+            const ax = Math.abs(x);
+            const yRoof = 26 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+            for (let y = 22; y < yRoof; y++) clearSem(x, y, z);
+            stampSem(x, yRoof, z, 0x8f4d57, 1);
+          }
+        }
+        for (let z = 25; z <= 28; z++) {
+          for (let x = -1; x <= 1; x++) {
+            for (let y = 24; y <= 26; y++) clearSem(x, y, z);
+          }
+        }
         for (const s of [-1, 1]) {
           const ex = s * 4;
-          for (let ox = 0; ox <= 1; ox++) {
-            for (let oy = 0; oy <= 1; oy++) {
-              for (let oz = 0; oz <= 1; oz++) {
-                const isPupil = ox === 0 && oy === 0 && oz === 1;
-                stampSem(ex + s * ox, 28 + oy, 16 + oz, isPupil ? 0x161210 : 0xe89b24, 'eye_cornea');
-              }
+          for (let oy = 0; oy <= 1; oy++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              const isPupil = oy === 0 && oz === 1;
+              stampSem(ex, 28 + oy, 16 + oz, isPupil ? 0x161210 : 0xe89b24, 'eye_cornea');
             }
           }
           for (let ox = -1; ox <= 1; ox++) {

@@ -86,7 +86,7 @@ export const MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
   idle: 'coil',
   tailLag: 0.9,
-  strideHz: 2.4,
+  strideHz: 1.85,
   sway: 0.16,
   jawOpen: 0.42,
   availableActions: AVAILABLE_ACTIONS,
@@ -338,7 +338,8 @@ function buildBrookFishRig(id = ASSET_ID, ctx = {}) {
   // Seamless overlap socket plugs across all 7 inter-segment spine joints
   const plugHead = loftSocketPlug(profile, 16, -1, 0.34, 3);
   const plugS1 = loftSocketPlug(profile, 6, 1, 0.36, 3);
-  const plugS2 = loftSocketPlug(profile, -2, 1, 0.38, 3);
+  const plugS1Back = loftSocketPlug(profile, -2, -1, 0.18, 4);
+  const plugS2 = loftSocketPlug(profile, -2, 1, 0.15, 5);
   const plugS3 = loftSocketPlug(profile, -10, 1, 0.4, 3);
   const plugS4 = loftSocketPlug(profile, -18, 1, 0.42, 3);
   const plugS5 = loftSocketPlug(profile, -26, 1, 0.42, 3);
@@ -366,27 +367,52 @@ function buildBrookFishRig(id = ASSET_ID, ctx = {}) {
     draw.loft(profile, 16, 37, mouth.upper);
     mouth.dentition(draw, true);
 
-    // Golden trout eyes (eye_cornea) with orbital skin rim (eyelid_skin)
+    // Golden trout eyes (eye_cornea) recessed 1 voxel behind protruding orbital rim (eyelid_skin)
     for (const side of [-1, 1]) {
       const ex = side * (isYoung ? 4 : 5);
+      const xOut = ex + side;
+      const xIn = ex - side;
       for (let z = 26; z <= 28; z++) {
+        for (let y = 14; y <= 16; y++) draw.clear(xOut, y, z);
         draw.point(ex, 17, z, PAL.backMid, 'eyelid_skin');
+        draw.point(xOut, 17, z, PAL.backMid, 'eyelid_skin');
         draw.point(ex, 13, z, PAL.flankSilver, 'eyelid_skin');
+        draw.point(xOut, 13, z, PAL.flankSilver, 'eyelid_skin');
       }
-      fillBox(draw, ex - 1, 14, 26, ex + 1, 16, 28, (x, y, z) => {
+      fillBox(draw, Math.min(xIn, ex), 14, 26, Math.max(xIn, ex), 16, 28, (x, y, z) => {
         if (y === 15 && z === 27) return PAL.eyePupil;
         if (y === 16 && z === 27) return PAL.eyeGlint;
         return PAL.eyeGold;
       }, 'eye_cornea');
     }
+    // Sealed throat bulkhead & exposed vaulted upper palate
+    for (let z = 23; z <= 28; z++) {
+      for (let y = 10; y <= 14; y++) {
+        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 30; z <= 33; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const roofY = x === 0 ? 16 : Math.abs(x) === 1 ? 15 : 13;
+        for (let y = 5; y < roofY; y++) draw.clear(x, y, z);
+        draw.point(x, roofY, z, x === 0 ? PAL.palate : PAL.gum);
+      }
+    }
   });
 
   // 3. JAW (independent articulated lower trout jaw carved by oralSculpt)
-  part('jaw', 'head', [0, 12, 23], [-5, 7, 22], [5, 15, 37], (draw) => {
+  sculptMatBone(kernel, 'jaw', 'head', [0, 12, 23], [-5, 7, 22], [5, 15, 37], (draw) => {
     draw.loft(profile, 22, 36, mouth.lower);
     mouth.dentition(draw, false);
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     draw.rod([[-0.176, 12, 23, 3.5], [0.176, 12, 23, 3.5]], mouth.meta.gum);
+    for (let z = 30; z <= 33; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const topY = x === 0 ? 12 : Math.abs(x) === 1 ? 11 : 9;
+        for (let y = topY + 1; y <= 15; y++) draw.clear(x, y, z);
+        draw.point(x, topY, z, x === 0 ? PAL.tongue : Math.abs(x) === 1 ? PAL.gum : PAL.bellyCream);
+      }
+    }
   });
 
   // 4. PAIRED PECTORAL FINS (`fin_L`, `fin_R`) with brook trout white-and-black leading edge
@@ -419,11 +445,12 @@ function buildBrookFishRig(id = ASSET_ID, ctx = {}) {
   }
 
   // 5. SPINE_1 (anterior mid-body + leading dorsal fin, z = -2..6)
-  part('spine_1', 'spine_0', [0, 14, 6], [-8, 3, -4], [8, 30, 14], (draw) => {
+  part('spine_1', 'spine_0', [0, 14, 6], [-8, 3, -8], [8, 30, 14], (draw) => {
     plugS1.draw(draw.loft, PAL.backDeep);
+    plugS1Back.draw(draw.loft, PAL.backDeep);
     draw.loft(profile, -2, 6, troutShade);
     // Leading dorsal fin rays
-    for (let z = -2; z <= 4; z++) {
+    for (let z = 0; z <= 4; z++) {
       const t = (4 - z) / 6;
       const h = Math.round(2 + t * 5);
       const [cy, , ry] = profile(z);
@@ -435,11 +462,12 @@ function buildBrookFishRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 6. SPINE_2 (mid-body + tall mottled dorsal fin + paired pelvic fins, z = -10..-2)
-  part('spine_2', 'spine_1', [0, 14, -2], [-8, 1, -12], [8, 31, 6], (draw) => {
+  part('spine_2', 'spine_1', [0, 14, -2], [-8, 1, -12], [8, 31, 8], (draw) => {
     plugS2.draw(draw.loft, PAL.backDeep);
+    draw.rod([[0, 14, -4, 3.8], [0, 14, 4, 3.8]], PAL.backDeep);
     draw.loft(profile, -10, -2, troutShade);
     // Primary mottled dorsal fin
-    for (let z = -9; z <= -2; z++) {
+    for (let z = -9; z <= -3; z++) {
       const t = (z + 9) / 7;
       const h = Math.round(4 + Math.sin(t * Math.PI * 0.8) * 4);
       const [cy, , ry] = profile(z);

@@ -290,7 +290,7 @@ export function build(ctx = {}) {
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     limits: CHICKEN_JOINT_LIMITS,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 21, tip: 26 },
     solve(n, t, clip) {
       const isPeck = clip === 'graze' || clip === 'attack_bite';
       const isCrow = clip === 'roar';
@@ -373,10 +373,10 @@ export function build(ctx = {}) {
       for (let y = 36; y <= 39; y += 1) {
         for (let z = 18; z <= 19; z += 1) point(sx * 2, y, z, EYE_PUPIL);
       }
-      for (const dx of [3, 4]) {
+      for (const dx of [2, 3]) {
         for (let y = 36; y <= 37; y += 1) {
           for (let z = 18; z <= 19; z += 1) {
-            const col = (y === 37 && z === 19 && dx === 4) ? 0xfaf5e8 : (z === 19 ? EYE_PUPIL : EYE_AMBER);
+            const col = (y === 37 && z === 19 && dx === 3) ? 0xfaf5e8 : (z === 19 ? EYE_PUPIL : EYE_AMBER);
             point(sx * dx, y, z, col, 'eye_cornea');
           }
         }
@@ -390,16 +390,40 @@ export function build(ctx = {}) {
       }
       for (let z = 18; z <= 19; z += 1) point(sx * 4, 40, z, FEATHER_RUSSET(sx * 4, 40, z));
     }
+    // Sealed throat bulkhead & vaulted upper beak palate
+    for (let z = 19; z <= 21; z += 1) {
+      for (let y = 33; y <= 37; y += 1) {
+        for (let x = -2; x <= 2; x += 1) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let x = -2; x <= 2; x += 1) {
+      if (Math.abs(x) === 2) {
+        for (let y = 29; y <= 38; y += 1) clear(x, y, 23);
+        continue;
+      }
+      const roofY = x === 0 ? 37 : 35;
+      for (let y = 29; y < roofY; y += 1) clear(x, y, 23);
+      point(x, roofY, 23, x === 0 ? mouth.meta.palate : BEAK_GOLD(x, roofY, 23));
+    }
   });
 
   // 4. Jaw: Compact Articulated Lower Beak Mandible (no oversized condyle or teeth)
-  add('jaw', 'head', [0, 35, 19], [-3, 32, 19], [3, 36, 26], ({ point, rod, loft }) => {
-    rod([[-0.8, 34.8, 19, 0.65], [0.8, 34.8, 19, 0.65]], ORAL_GUM);
+  sculptBoneWithMat(builder, 'jaw', 'head', [0, 35, 19], [-3, 32, 20], [3, 36, 26], ({ point, rod, loft, clear }) => {
+    rod([[-0.8, 34.8, 20, 0.65], [0.8, 34.8, 20, 0.65]], ORAL_GUM);
     loft(BODY_PROFILE, 20, 25, (x, y, z, v, u) => {
       if (y >= MOUTH_LIP(z)) return null;
       return z >= 23 ? BEAK_TIP(x, y, z) : BEAK_GOLD(x, y, z);
     });
     point(0, 34, 25, BEAK_TIP(0, 34, 25));
+    for (let x = -2; x <= 2; x += 1) {
+      if (Math.abs(x) === 2) {
+        for (let y = 32; y <= 36; y += 1) clear(x, y, 23);
+        continue;
+      }
+      const topY = x === 0 ? 34 : 32;
+      for (let y = topY + 1; y <= 36; y += 1) clear(x, y, 23);
+      point(x, topY, 23, x === 0 ? mouth.meta.tongue : BEAK_GOLD(x, topY, 23));
+    }
   });
 
   // 5. Layered Upright Arched Tail Feathers (`tail`)

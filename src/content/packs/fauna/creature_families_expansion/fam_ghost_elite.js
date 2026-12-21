@@ -802,14 +802,18 @@ function buildGhostEliteRig(id = ASSET_ID, ctx = {}) {
     for (const sx of [-1, 1]) {
       const exLo = Math.min(sx * 2, sx * 5);
       const exHi = Math.max(sx * 2, sx * 5);
+      // Clear frontmost plane of eye aperture so cornea sits 1 voxel recessed behind orbital brow rim
+      for (let x = exLo; x <= exHi; x += 1) {
+        for (let y = 77; y <= 79; y += 1) clearPt(x, y, 15);
+      }
       fillBox(point, exLo - 1, 76, 12, exHi + 1, 80, 15, (x, y, z) => {
         const inEye = x >= exLo && x <= exHi && y >= 77 && y <= 79 && z >= 12 && z <= 15;
         if (inEye) return null;
         if (z < 13 && y < 79) return null;
         return [PAL.mawDark, 'eyelid_skin'];
       });
-      fillBox(point, exLo, 77, 12, exHi, 79, 15, (x, y, z) => {
-        const isPupil = Math.abs(x) === 3 && y === 78 && z >= 14;
+      fillBox(point, exLo, 77, 12, exHi, 79, 14, (x, y, z) => {
+        const isPupil = Math.abs(x) === 3 && y === 78 && z === 14;
         return [isPupil ? PAL.eyeBright : PAL.eyeCore, 'eye_cornea'];
       });
       // Trailing eye-fire wisp streaks (`eye_cornea`)

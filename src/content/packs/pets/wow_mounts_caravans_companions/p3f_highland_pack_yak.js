@@ -328,10 +328,10 @@ function buildHighlandPackYakRig(id = ASSET_ID, ctx = {}) {
   });
 
   // Seamless socket plugs across every axial joint
-  const plugTorso = loftSocketPlug(BODY_PROFILE, -6, 1, 0.36, 3);
-  const plugNeck0 = loftSocketPlug(BODY_PROFILE, 22, 1, 0.38, 3);
-  const plugNeck1 = loftSocketPlug(BODY_PROFILE, 29, 1, 0.38, 3);
-  const plugHead = loftSocketPlug(BODY_PROFILE, 35, 1, 0.36, 3);
+  const plugTorso = loftSocketPlug(BODY_PROFILE, -6, -1, 0.48, 4);
+  const plugNeck0 = loftSocketPlug(BODY_PROFILE, 22, -1, 0.38, 3);
+  const plugNeck1 = loftSocketPlug(BODY_PROFILE, 29, -1, 0.38, 3);
+  const plugHead = loftSocketPlug(BODY_PROFILE, 35, -1, 0.36, 3);
 
   const kernel = rig(id, VOXEL_SIZE, 'quadruped', rigCtx, {
     oral: mouth.meta,
@@ -351,14 +351,14 @@ function buildHighlandPackYakRig(id = ASSET_ID, ctx = {}) {
 
   const part = sculptor(kernel);
 
-  // 1. PELVIS (rear haunches + hanging rear wool skirt, z = -34..-6)
-  part('pelvis', 'root', [0, 44, -20], [-20, 17, -36], [20, 62, -2], (draw) => {
-    draw.loft(BODY_PROFILE, -34, -6, yakCoatShade);
+  // 1. PELVIS (rear haunches + hanging rear wool skirt, z = -34..-2)
+  part('pelvis', 'root', [0, 44, -20], [-20, 17, -36], [20, 62, 2], (draw) => {
+    draw.loft(BODY_PROFILE, -34, -2, yakCoatShade);
     sculptShaggySkirt(draw, -27, -8, 14.0);
   });
 
   // 2. TORSO (humped shoulders, shaggy skirt, woven saddle blanket, timber rack & pannier sacks)
-  part('torso', 'pelvis', [0, 45, -6], [-26, 17, -11], [26, 78, 26], (draw) => {
+  part('torso', 'pelvis', [0, 45, -6], [-26, 17, -18], [26, 78, 26], (draw) => {
     plugTorso.draw(draw.loft, PAL.coatDark);
     draw.loft(BODY_PROFILE, -6, 22, yakCoatShade);
     sculptShaggySkirt(draw, -5, 18, 15.6);
@@ -451,6 +451,23 @@ function buildHighlandPackYakRig(id = ASSET_ID, ctx = {}) {
     plugHead.draw(draw.loft, PAL.coatDark);
     draw.loft(BODY_PROFILE, 35, 52, mouth.upper);
     mouth.dentition(draw, true);
+    // Seal oral throat back-wall and sculpt vaulted palate roof
+    for (let z = 40; z <= mouth.meta.back; z++) {
+      for (let x = -4; x <= 4; x++) {
+        for (let y = 32; y <= 40; y++) {
+          draw.point(x, y, z, z >= 41 ? mouth.meta.throat : PAL.coatDark);
+        }
+      }
+    }
+    for (let z = mouth.meta.back + 1; z <= 50; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 37 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 31; y < roofY; y++) draw.clear(x, y, z);
+        draw.point(x, roofY, z, PAL.palate);
+        draw.point(x, roofY + 1, z, PAL.palate);
+      }
+    }
 
     // Shaggy overhanging highland forehead bangs
     draw.rod(
@@ -504,17 +521,30 @@ function buildHighlandPackYakRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 6. JAW (articulated lower muzzle carved by oralSculpt)
-  part('jaw', 'head', [0, 36, 41], [-7, 31, 39], [7, 40, 52], (draw) => {
+  sculptMatBone(kernel, 'jaw', 'head', [0, 36, 41], [-7, 31, 39], [7, 40, 52], (draw) => {
     draw.loft(BODY_PROFILE, 40, 51, mouth.lower);
     mouth.dentition(draw, false);
+    draw.rod([[-3.0, 36.0, 41.0, 2.4], [3.0, 36.0, 41.0, 2.4]], mouth.meta.gum);
+    for (let z = mouth.meta.back + 1; z <= 50; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const floorY = 36 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = floorY + 1; y <= 40; y++) draw.clear(x, y, z);
+        draw.point(x, floorY, z, PAL.tongue);
+        if (floorY - 1 >= 31) draw.point(x, floorY - 1, z, PAL.tongue);
+      }
+    }
   });
 
   // 7. EARS (`ear_L`, `ear_R`)
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    part(`ear_${side}`, 'head', [s * 7, 45, 36], [s * 7 - 6, 40, 32], [s * 7 + 6, 49, 40], (draw) => {
+    const eLoX = s < 0 ? -14 : 2;
+    const eHiX = s < 0 ? -2 : 14;
+    part(`ear_${side}`, 'head', [s * 7, 45, 36], [eLoX, 40, 32], [eHiX, 49, 40], (draw) => {
       draw.rod(
         [
+          [s * 4.5, 44.5, 36.0, 2.4],
           [s * 7.2, 45.2, 36.0, 2.1],
           [s * 11.2, 43.4, 35.0, 1.6],
           [s * 12.6, 42.4, 34.4, 1.0],
@@ -525,14 +555,14 @@ function buildHighlandPackYakRig(id = ASSET_ID, ctx = {}) {
   }
 
   // 8. BUSHY YAK TAIL (`tail_0` -> `tail_1` -> `tail_2`)
-  part('tail_0', 'pelvis', [0, 46, -33], [-6, 33, -42], [6, 51, -30], (draw) => {
-    draw.rod([[0, 46.0, -33.0, 3.0], [0, 38.0, -37.5, 3.4]], PAL.coatDark);
+  part('tail_0', 'pelvis', [0, 46, -33], [-6, 33, -42], [6, 51, -28], (draw) => {
+    draw.rod([[0, 46.5, -31.0, 3.6], [0, 46.0, -33.0, 3.2], [0, 38.0, -37.5, 3.4]], PAL.coatDark);
   });
-  part('tail_1', 'tail_0', [0, 38, -38], [-7, 22, -45], [7, 41, -34], (draw) => {
-    draw.rod([[0, 38.0, -38.0, 3.6], [0, 25.0, -40.5, 4.2]], PAL.shagDark);
+  part('tail_1', 'tail_0', [0, 38, -38], [-7, 22, -45], [7, 43, -34], (draw) => {
+    draw.rod([[0, 39.5, -37.0, 3.8], [0, 38.0, -38.0, 3.6], [0, 25.0, -40.5, 4.2]], PAL.shagDark);
   });
-  part('tail_2', 'tail_1', [0, 25, -41], [-6, 12, -46], [6, 28, -36], (draw) => {
-    draw.rod([[0, 25.0, -41.0, 4.0], [0, 15.0, -42.0, 2.6]], PAL.shagDark);
+  part('tail_2', 'tail_1', [0, 25, -41], [-6, 12, -46], [6, 30, -36], (draw) => {
+    draw.rod([[0, 27.0, -40.5, 4.2], [0, 25.0, -41.0, 4.0], [0, 15.0, -42.0, 2.6]], PAL.shagDark);
   });
 
   // 9. FOUR STOUT HEAVILY FURRED YAK LEGS & CLOVEN HOOVES (grounded flush at y = 0)
@@ -540,12 +570,13 @@ function buildHighlandPackYakRig(id = ASSET_ID, ctx = {}) {
     const side = s < 0 ? 'L' : 'R';
     for (const front of [true, false]) {
       const tag = (front ? 'F' : 'B') + side;
-      const lx = s * 9.5;
+      const lx = s * 9;
       const lz = front ? 15 : -21;
 
-      part(`leg_${tag}_upper`, front ? 'torso' : 'pelvis', [lx, 34, lz], [lx - 7, 16, lz - 7], [lx + 7, 39, lz + 7], (draw) => {
+      part(`leg_${tag}_upper`, front ? 'torso' : 'pelvis', [lx, 34, lz], [lx - 7, 16, lz - 7], [lx + 7, 46, lz + 7], (draw) => {
         draw.rod(
           [
+            [s * 7.5, 42.0, lz, 5.6],
             [lx, 35.5, lz, 5.2],
             [lx, 26.0, lz, 4.5],
             [lx, 18.0, lz, 3.8],
@@ -554,9 +585,10 @@ function buildHighlandPackYakRig(id = ASSET_ID, ctx = {}) {
         );
       });
 
-      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 18, lz], [lx - 6, 5, lz - 6], [lx + 6, 21, lz + 6], (draw) => {
+      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 18, lz], [lx - 6, 5, lz - 6], [lx + 6, 23, lz + 6], (draw) => {
         draw.rod(
           [
+            [lx, 20.0, lz, 4.0],
             [lx, 18.5, lz, 3.6],
             [lx, 12.0, lz, 3.1],
             [lx, 7.0, lz + (front ? 0.4 : -0.4), 2.9],
@@ -565,9 +597,9 @@ function buildHighlandPackYakRig(id = ASSET_ID, ctx = {}) {
         );
       });
 
-      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 7, lz], [lx - 5, 0, lz - 6], [lx + 5, 9, lz + 7], (draw) => {
+      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 7, lz], [lx - 5, 0, lz - 6], [lx + 5, 11, lz + 7], (draw) => {
         // Fetlock tuft above cloven highland hoof resting flat on y = 0
-        draw.rod([[lx, 7.5, lz, 2.8], [lx, 4.5, lz + 0.5, 2.9]], PAL.coatDark);
+        draw.rod([[lx, 8.5, lz, 3.0], [lx, 7.5, lz, 2.8], [lx, 4.5, lz + 0.5, 2.9]], PAL.coatDark);
         // Split cloven hoof toes at y = 0..4
         for (const toe of [-1, 1]) {
           fillBox(draw, lx + toe * 1.5 - 1, 0, lz - 2, lx + toe * 1.5 + 1, 4, lz + 3, (x, y) => (

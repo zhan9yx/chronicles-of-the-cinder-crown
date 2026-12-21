@@ -374,6 +374,9 @@ export function buildVisual(ctx = {}) {
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'winged_drake', ctx, {
     oral: mouth.meta,
+    limits: {
+      tail_1: { rx: [-0.16, 0.16], ry: [-0.2, 0.2], rz: [-0.12, 0.12] },
+    },
     lodStep: 2,
     motionProfile,
     motionFit,
@@ -419,8 +422,7 @@ function sculptorWithEyeMat(r) {
     ['neck_0', 'torso', 33, 47, 33],
     ['neck_1', 'neck_0', 48, 61, 48],
     ['tail_0', 'pelvis', -48, -29, -29],
-    ['tail_1', 'tail_0', -68, -49, -49],
-    ['tail_2', 'tail_1', -86, -69, -69],
+    ['tail_1', 'tail_0', -86, -49, -49],
   ];
 
   for (const [name, parent, from, to, pivot] of spineChain) {
@@ -431,11 +433,20 @@ function sculptorWithEyeMat(r) {
         : loftSocketPlug(rocProfile, pivot, isTail ? 1 : -1, isTail ? 0.40 : name === 'torso' ? 0.24 : 0.36);
     const pivotY = Math.round(rocProfile(pivot)[0]);
     const zLo = Math.min(from - 6, plug?.from ?? from);
-    const zHi = Math.max(to + 2, plug?.to ?? to);
+    const zHi = Math.max(to + 10, plug?.to ?? to);
     const xSpan = isTail ? 24 : 20;
 
     part(name, parent, [0, pivotY, pivot], [-xSpan, 30, zLo], [xSpan, 100, zHi], ({ loft, rod }) => {
       plug?.draw(loft, () => PALETTE.plumeDark);
+      if (isTail) {
+        const [cy, w, h] = rocProfile(pivot);
+        const rad = Math.max(5.0, Math.min(w, h) + 1.2);
+        rod([[0, cy, pivot - 3, rad], [0, cy, pivot + 9, rad * 0.95]], PALETTE.plumeDark);
+        if (name === 'tail_0') {
+          const [cyEnd] = rocProfile(-49);
+          rod([[0, cyEnd, -50, 5.2], [0, cyEnd, -41, 5.4]], PALETTE.plumeDark);
+        }
+      }
       loft(rocProfile, from, to, shadeRocBody);
 
       // Ruffled carrion feather hackles around lower neck and shoulders
@@ -454,36 +465,42 @@ function sculptorWithEyeMat(r) {
         }
       }
 
-      // Layered fan-tail rectrices spreading outward on `tail_1` and `tail_2`
-      if (name === 'tail_1' || name === 'tail_2') {
-        const fanBaseZ = name === 'tail_1' ? -50 : -69;
-        const fanTipZ = name === 'tail_1' ? -68 : -86;
-        const spread = name === 'tail_1' ? 12 : 20;
-        for (const frac of [-1, -0.5, 0, 0.5, 1]) {
-          rod(
-            [
-              [frac * (spread * 0.45), 44, fanBaseZ, 2.0],
-              [frac * spread, 41, fanTipZ, 1.3],
-            ],
-            Math.abs(frac) > 0.6 ? PALETTE.miasmaTip : PALETTE.plumeCrimson,
-          );
+      // Layered fan-tail rectrices spreading outward across merged `tail_1`
+      if (name === 'tail_1') {
+        for (const [fanBaseZ, fanTipZ, spread] of [[-50, -68, 12], [-69, -86, 20]]) {
+          for (const frac of [-1, -0.5, 0, 0.5, 1]) {
+            rod(
+              [
+                [frac * (spread * 0.45), 44, fanBaseZ, 2.0],
+                [frac * spread, 41, fanTipZ, 1.3],
+              ],
+              Math.abs(frac) > 0.6 ? PALETTE.miasmaTip : PALETTE.plumeCrimson,
+            );
+          }
         }
       }
     });
   }
 
   // 2. Carrion Roc Head with Hooked Iron-Bone Beak, Miasma Crest, Eyes and Oral Upper Cavity
-  part('head', 'neck_1', [0, 84, 62], [-14, 70, 48], [14, 102, 98], ({ loft, rod, point }) => {
+  part('head', 'neck_1', [0, 84, 62], [-14, 70, 48], [14, 102, 98], ({ loft, rod, point, clear }) => {
     loftSocketPlug(rocProfile, 62, -1, 0.44).draw(loft, PALETTE.skinWrinkle);
     rod([[0, 84, 62, 7.6], [0, 83, 61, 6.8]], PALETTE.skinWrinkle);
     loft(rocProfile, 62, 94, mouth.upper);
 
-    // Sharp downward-hooked raptor beak tip overhanging lower mandible
+    // Keep front oral aperture open ahead of mid-beak so rays pass cleanly under the hooked tip
+    for (let z = 82; z <= 93; z++) {
+      for (let y = 78; y <= 83; y++) {
+        for (let x = -2; x <= 2; x++) clear(x, y, z);
+      }
+    }
+
+    // Sharp downward-hooked raptor beak tip overhanging past z = 94
     rod(
       [
-        [0, 79.0, 91.0, 2.6],
-        [0, 76.5, 95.0, 1.9],
-        [0, 72.5, 96.2, 1.1],
+        [0, 81.5, 94.0, 1.8],
+        [0, 78.0, 96.0, 1.5],
+        [0, 74.0, 97.0, 1.0],
       ],
       PALETTE.beakHook,
     );

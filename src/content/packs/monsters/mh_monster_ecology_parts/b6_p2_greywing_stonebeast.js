@@ -408,8 +408,9 @@ export function buildVisual(ctx = {}) {
         const ix = Math.round(x) - lo[0];
         const iy = Math.round(y) - lo[1];
         const iz = Math.round(z) - lo[2];
-        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
-          g.set(ix, iy, iz, c, mat);
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          if (!c) g.clear(ix, iy, iz);
+          else g.set(ix, iy, iz, c, mat);
         }
       };
       rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
@@ -570,19 +571,20 @@ export function buildVisual(ctx = {}) {
 
       mouth.dentition({ point }, true);
 
-      // Luminous amber-gold gargoyle eyes tucked under heavy granite brow plates
+      // Luminous amber-gold gargoyle eyes recessed under heavy granite brow plates (Option B)
       for (const s of [-1, 1]) {
-        for (let x = Math.min(s * 8, s * 9); x <= Math.max(s * 8, s * 9); x++) {
-          for (let y = 50; y <= 54; y++) {
-            for (let z = 33; z <= 38; z++) {
-              const isCore = y >= 51 && y <= 52 && z >= 34 && z <= 36;
-              if (isCore) {
-                const col = (y === 52 && z === 35 && Math.abs(x) === 9) ? PAL.eyeGlint
-                  : (y === 51 && z === 36 ? PAL.eyePupil : PAL.eyeAmber);
-                setMat(x, y, z, col, 'eye_cornea');
-              } else if (y >= 53 || y === 50 || z === 33 || z >= 37) {
-                setMat(x, y, z, y >= 53 ? PAL.graniteLight : PAL.graniteDark, 'eyelid_skin');
-              }
+        for (let y = 50; y <= 54; y++) {
+          for (let z = 33; z <= 38; z++) {
+            const isCore = y >= 51 && y <= 52 && z >= 34 && z <= 36;
+            if (isCore) {
+              setMat(s * 9, y, z, 0, 0);
+              const col = (y === 52 && z === 35) ? PAL.eyeGlint
+                : (y === 51 && z === 36 ? PAL.eyePupil : PAL.eyeAmber);
+              setMat(s * 8, y, z, col, 'eye_cornea');
+            } else if (y >= 53 || y === 50 || z === 33 || z >= 37) {
+              const lid = y >= 53 ? PAL.graniteLight : PAL.graniteDark;
+              setMat(s * 8, y, z, lid, 'eyelid_skin');
+              setMat(s * 9, y, z, lid, 'eyelid_skin');
             }
           }
         }

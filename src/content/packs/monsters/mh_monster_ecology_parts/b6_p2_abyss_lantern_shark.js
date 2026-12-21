@@ -293,7 +293,7 @@ export function buildVisual(ctx = {}) {
         for (let y = 14; y <= 19; y++) {
           for (let z = 28; z <= 32; z++) {
             const isCore = y >= 15 && y <= 17 && z >= 29 && z <= 31;
-            if (isCore) {
+            if (isCore && Math.abs(x) <= 6) {
               const col = (y === 16 && z === 30) ? PALETTE.eyeSlit : PALETTE.eyeGlow;
               setMat(x, y, z, col, 'eye_cornea');
             } else if (y >= 18 || y === 14 || z === 28 || z === 32) {

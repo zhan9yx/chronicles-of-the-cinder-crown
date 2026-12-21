@@ -140,8 +140,8 @@ export const EYE_PROFILE = Object.freeze({
 });
 
 export const EYE_SOCKETS = Object.freeze([
-  { side: 'L', bone: 'head', bounds: { min: [-0.168, 0.024, 0.144], max: [-0.12, 0.072, 0.24] }, center: [-0.144, 0.048, 0.192], facing: [-1, 0, 0], voxelSize: 0.024, pupilShape: 'Round', irisHex: '#38bdf8', eyelidHex: '#334155', nocturnal: false },
-  { side: 'R', bone: 'head', bounds: { min: [0.144, 0.024, 0.144], max: [0.192, 0.072, 0.24] }, center: [0.168, 0.048, 0.192], facing: [1, 0, 0], voxelSize: 0.024, pupilShape: 'Round', irisHex: '#38bdf8', eyelidHex: '#334155', nocturnal: false },
+  { side: 'L', bone: 'head', bounds: { min: [-0.144, 0.024, 0.144], max: [-0.12, 0.072, 0.24] }, center: [-0.132, 0.048, 0.192], facing: [-1, 0, 0], voxelSize: 0.024, pupilShape: 'Round', irisHex: '#38bdf8', eyelidHex: '#334155', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.144, 0.024, 0.144], max: [0.168, 0.072, 0.24] }, center: [0.156, 0.048, 0.192], facing: [1, 0, 0], voxelSize: 0.024, pupilShape: 'Round', irisHex: '#38bdf8', eyelidHex: '#334155', nocturnal: false },
 ]);
 
 export const GALEHAWK_MOTION_PROFILE = Object.freeze({
@@ -467,6 +467,24 @@ export function buildVisual(ctx = {}) {
         const t = (z - 28) / 7;
         point(0, Math.round(60.8 - t * 3.0), z, z >= 34 ? PAL.beakHook : PAL.beakGold);
       }
+      // Sealed vertical throat bulkhead & vaulted raptor palate relief
+      const oralBack = mouth.meta?.back ?? 27;
+      const oralThroat = mouth.meta?.throat ?? PAL.throat;
+      const oralPalate = mouth.meta?.palate ?? PAL.palate;
+      for (let z = jawHinge[2]; z <= oralBack; z++) {
+        for (let y = jawHinge[1] - 2; y <= jawHinge[1] + 2; y++) {
+          for (let x = -2; x <= 2; x++) point(x, y, z, oralThroat);
+        }
+      }
+      for (let z = oralBack + 1; z <= 33; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const arch = ax === 0 ? 58 : ax === 1 ? 57 : 55;
+          for (let y = 53; y < arch; y++) clear(x, y, z);
+          point(x, arch, z, ax <= 1 ? oralPalate : PAL.gum);
+          if (ax <= 1) point(x, arch + 1, z, PAL.beakGold);
+        }
+      }
 
       // Tall swept silver-white aero-blade central crown crest
       rod(
@@ -501,7 +519,6 @@ export function buildVisual(ctx = {}) {
             const isGlint = ey === 59 && ez === 24;
             const col = isGlint ? PAL.eyeGlint : isPupil ? PAL.eyePupil : PAL.eyeCyan;
             point(s * 6, ey, ez, col, 'eye_cornea');
-            point(s * 7, ey, ez, col, 'eye_cornea');
           }
         }
         for (let bz = 23; bz <= 26; bz++) {
@@ -521,13 +538,14 @@ export function buildVisual(ctx = {}) {
   // --------------------------------------------------------------------------
   // 3. JAW: Narrow Tucked Golden Lower Raptor Beak (zero teeth / pink condyle)
   // --------------------------------------------------------------------------
-  part(
+  sculptMatBone(
+    rigHandle,
     'jaw',
     'head',
     jawHinge,
     [evenLo(-6), evenLo(50), evenLo(22)],
     [6, 58, 37],
-    ({ rod }) => {
+    ({ point, clear, rod }) => {
       rod(
         [
           [0, 54.6, 24.4, 1.95],
@@ -536,6 +554,17 @@ export function buildVisual(ctx = {}) {
         ],
         (x, y, z) => (z >= 32.5 ? PAL.beakHook : y >= 55 ? PAL.gum : PAL.beakTip)
       );
+      const oralBack = mouth.meta?.back ?? 27;
+      const oralTongue = mouth.meta?.tongue ?? PAL.tongue;
+      for (let z = oralBack + 1; z <= 33; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const floorY = ax === 0 ? 55 : ax === 1 ? 52 : 54;
+          for (let y = floorY + 1; y <= 57; y++) clear(x, y, z);
+          point(x, floorY, z, ax === 0 ? oralTongue : PAL.gum);
+          point(x, floorY - 1, z, PAL.beakTip);
+        }
+      }
     }
   );
 

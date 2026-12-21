@@ -407,7 +407,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 43, tip: 49 },
     solve(n, t, clip) {
       const isCharge = clip === 'attack_charge' || clip === 'run';
       const isRoar = clip === 'roar' || clip === 'special';
@@ -496,7 +496,6 @@ export function build(ctx = {}) {
           const isGlint = ey === 57 && ez === 43;
           const col = isGlint ? 0xffffff : isPupil ? EYE_PUPIL : EYE_GOLD;
           point(sx * 4, ey, ez, col, 'eye_cornea');
-          point(sx * 5, ey, ez, col, 'eye_cornea');
         }
       }
       for (let ez = 40; ez <= 43; ez += 1) {
@@ -512,15 +511,41 @@ export function build(ctx = {}) {
     // Subtle glowing fulgurite forehead diamond crest
     point(0, 59, 43, ARC_CYAN);
     point(0, 60, 42, ARC_WHITE_GOLD);
+    for (let z = 40; z <= 43; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 51; y <= 55; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 45; z <= 46; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = 54 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 48; y < yRoof; y++) clear(x, y, z);
+        point(x, yRoof, z, ORAL_PALATE);
+      }
+    }
+    for (let z = 45; z <= 50; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 52; y <= 54; y++) clear(x, y, z);
+      }
+    }
   });
 
   // 5. Articulated Slender Lower Jaw (`jaw`)
-  add('jaw', 'head', [0, 53, 40], [-4, 49, 39], [4, 54, 50], ({ point, rod, loft }) => {
+  sculptMatBone(builder, 'jaw', 'head', [0, 53, 40], [-4, 49, 39], [4, 54, 50], ({ point, clear, rod, loft }) => {
     loft(BODY_PROFILE, 40, 49, mouth.lower);
     mouth.dentition({ point }, false);
     fillTaperedTube(point, 0, 51, 44, 0, 49, 42, 1.3, 0.6, (x, y, z) =>
       MANE_SILVER_LAVENDER(x, y, z),
     );
+    for (let z = 45; z <= 46; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yTop = 54 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 50; y <= 54; y++) clear(x, y, z);
+        for (let y = 49; y <= yTop; y++) point(x, y, z, ORAL_TONGUE);
+      }
+    }
   });
 
   // 6. Alert Tall Stag Ears (`ear_L`, `ear_R`)

@@ -291,9 +291,9 @@ export function buildVisual(ctx = {}) {
   const normalizedCtx = { ...ctx, lodLevel };
 
   const mouth = oralSculpt(GHOST_CRAB_PROFILE, {
-    hinge: [0, 9, 12],
+    hinge: [0, 9, 9],
     lip: () => 9.8,
-    tip: 15,
+    tip: 18,
     baleen: false,
     skin: (x, y, z) => shadeSandShell(x, y, z),
     gum: PAL.gum,
@@ -306,7 +306,7 @@ export function buildVisual(ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 12, tip: 18 },
     lodStep: 2,
   });
 
@@ -366,8 +366,8 @@ export function buildVisual(ctx = {}) {
       fillBox(point, s * 6 - 1, 20, 12, s * 6 + 1, 23, 12, PAL.sandDark, 1);
       fillBox(point, s * 6 - 1, 19, 12, s * 6 + 1, 20, 15, PAL.sandWarm, 'eyelid_skin');
       fillBox(point, s * 6 - 1, 24, 12, s * 6 + 1, 24, 15, PAL.sandWarm, 'eyelid_skin');
-      fillBox(point, s * 6 - 1, 21, 13, s * 6 + 1, 23, 15, (x, y, z) => {
-        if (z === 15 && y === 23 && x === s * 6) return PAL.eyeGlint;
+      fillBox(point, s * 6 - 1, 21, 13, s * 6 + 1, 23, 14, (x, y, z) => {
+        if (z === 14 && y === 23 && x === s * 6) return PAL.eyeGlint;
         return PAL.eyeBlack;
       }, 'eye_cornea');
       // Fine twitching sensory antennules
@@ -379,11 +379,24 @@ export function buildVisual(ctx = {}) {
         PAL.sandDark
       );
     }
+    // Sealed throat bulkhead & vaulted upper oral palate
+    for (let z = 9; z <= 12; z++) {
+      for (let y = 7; y <= 11; y++) {
+        for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 14; z <= 15; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const roofY = x === 0 ? 13 : Math.abs(x) === 1 ? 11 : 10;
+        for (let y = 7; y < roofY; y++) clear(x, y, z);
+        point(x, roofY, z, x === 0 ? PAL.palate : PAL.gum);
+      }
+    }
   });
 
   // 3. JAW: Articulated sand-sifting mouthparts & maxillipeds via oralSculpt
-  part('jaw', 'head', [0, 9, 12], [-8, 6, 11], [8, 12, 18], ({ point, rod, loft }) => {
-    loft(GHOST_CRAB_PROFILE, 12, 15, mouth.lower);
+  partMat('jaw', 'head', [0, 9, 9], [-8, 6, 10], [8, 12, 18], ({ point, clear, rod, loft }) => {
+    loft(GHOST_CRAB_PROFILE, 10, 15, mouth.lower);
     mouth.dentition({ point }, false);
     for (const s of [-1, 1]) {
       rod(
@@ -393,6 +406,13 @@ export function buildVisual(ctx = {}) {
         ],
         PAL.clawOchre
       );
+    }
+    for (let z = 14; z <= 15; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const topY = x === 0 ? 10 : Math.abs(x) === 1 ? 8 : 7;
+        for (let y = topY + 1; y <= 12; y++) clear(x, y, z);
+        point(x, topY, z, x === 0 ? PAL.tongue : Math.abs(x) === 1 ? PAL.gum : PAL.sandWarm);
+      }
     }
   });
 

@@ -317,7 +317,7 @@ export function buildVisual(ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 32, tip: 40 },
     lodStep: 2,
   });
   const _origBone = rigHandle.bone.bind(rigHandle);
@@ -358,12 +358,11 @@ export function buildVisual(ctx = {}) {
       }
         for (const s of [-1, 1]) {
           const ex = s * 5;
-          for (let ox = 0; ox <= 1; ox++) {
-            for (let oy = 0; oy <= 1; oy++) {
-              for (let oz = 0; oz <= 1; oz++) {
-                const isPupil = ox === 0 && oy === 0 && oz === 1;
-                stampSem(ex + s * ox, 49 + oy, 31 + oz, isPupil ? 0xf5f2ea : 0x2a221c, 'eye_cornea');
-              }
+          for (let oy = 0; oy <= 1; oy++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              clearSem(ex + s, 49 + oy, 31 + oz);
+              const isPupil = oy === 0 && oz === 1;
+              stampSem(ex, 49 + oy, 31 + oz, isPupil ? 0xf5f2ea : 0x2a221c, 'eye_cornea');
             }
           }
           for (let ox = -1; ox <= 1; ox++) {
@@ -475,13 +474,19 @@ export function buildVisual(ctx = {}) {
   });
 
   // 4. HEAD: Long gentle donkey head, pale mealy muzzle, dark nostrils, eyes & halter brow
-  part('head', 'neck_0', [0, 47, 24], [-8, 38, 21], [8, 56, 43], ({ point, loft }) => {
+  part('head', 'neck_0', [0, 47, 24], [-14, 35, 21], [14, 68, 43], ({ point, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeDonkeyCoat(x, y, z, 0));
     loft(DONKEY_PROFILE, 24, 41, (x, y, z, v, u, depth) => {
+      if (z >= 33 && z <= 38 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const yRoof = 41 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        if (y < yRoof) return null;
+        if (y === yRoof) return ax <= 1 ? mouth.meta.palate : mouth.meta.gum;
+      }
       if (z >= 31) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+        if (oral === mouth.meta.throat || oral === PAL.palate || oral === PAL.gum) return oral;
       }
       // Characteristic pale mealy donkey muzzle & nostrils
       if (z >= 36) {
@@ -493,32 +498,24 @@ export function buildVisual(ctx = {}) {
       return shadeDonkeyCoat(x, y, z, v);
     });
 
-    // Upper herbivore incisors & molar ridges
+    // Upper herbivore incisors & molar ridges + vaulted palate & sealed throat bulkhead
     mouth.dentition({ point }, true);
+    for (let z = 33; z <= 38; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = 41 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        point(x, yRoof, z, ax <= 1 ? mouth.meta.palate : mouth.meta.gum);
+      }
+    }
+    for (let z = 26; z <= 32; z++) {
+      for (let y = 35; y <= 44; y++) {
+        for (let x = -4; x <= 4; x++) point(x, y, z, mouth.meta.throat);
+      }
+    }
     point(-1, 41, 39, PAL.toothIvory);
     point(1, 41, 39, PAL.toothIvory);
-
-    // Gentle dark donkey eyes with bright glints
+    // Iconic tall alert black-tipped donkey ears folded onto head (keeps drawCalls <= 24)
     for (const s of [-1, 1]) {
-      fillBox(point, s * 5 - 1, 48, 30, s * 5 + 1, 50, 32, (x, y, z) => {
-        if (y === 50 && z === 32 && x === s * 5) return PAL.eyeGlint;
-        return PAL.eyeDark;
-      });
-    }
-  });
-
-  // 5. JAW: Articulated lower equine jaw with herbivore dentition via oralSculpt
-  part('jaw', 'head', [0, 40.2, 31], [-5, 37, 30], [5, 43, 41], ({ point, rod, loft }) => {
-    loft(DONKEY_PROFILE, 31, 40, mouth.lower);
-    mouth.dentition({ point }, false);
-  });
-
-  // 6 & 7. EAR_L / EAR_R: Iconic tall alert black-tipped donkey ears
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    const loX = s < 0 ? -14 : 2;
-    const hiX = s < 0 ? -2 : 14;
-    part(`ear_${side}`, 'head', [s * 4.5, 52, 26], [loX, 51, 21], [hiX, 68, 29], ({ point }) => {
       for (let h = 0; h <= 15; h++) {
         const t = h / 15;
         const cx = s * (4.8 + t * 6.5);
@@ -532,18 +529,46 @@ export function buildVisual(ctx = {}) {
         const z1 = Math.round(cz + halfD);
         for (let z = z0; z <= z1; z++) {
           for (let x = x0; x <= x1; x++) {
-            if (h >= 12) {
-              point(x, cy, z, PAL.earTipBlack);
-            } else if (z >= Math.round(cz) && Math.abs(x - cx) < halfW * 0.6) {
-              point(x, cy, z, PAL.earInner);
-            } else {
-              point(x, cy, z, h >= 9 ? PAL.coatDark : PAL.coatGrey);
-            }
+            if (h >= 12) point(x, cy, z, PAL.earTipBlack);
+            else if (z >= Math.round(cz) && Math.abs(x - cx) < halfW * 0.6) point(x, cy, z, PAL.earInner);
+            else point(x, cy, z, h >= 9 ? PAL.coatDark : PAL.coatGrey);
           }
         }
       }
+    }
+
+    // Gentle dark donkey eyes with bright glints
+    for (const s of [-1, 1]) {
+      fillBox(point, s * 5 - 1, 48, 30, s * 5 + 1, 50, 32, (x, y, z) => {
+        if (y === 50 && z === 32 && x === s * 5) return PAL.eyeGlint;
+        return PAL.eyeDark;
+      });
+    }
+  });
+
+  // 5. JAW: Articulated lower equine jaw with TMJ hinge pin & contoured tongue trough
+  part('jaw', 'head', [0, 40, 31], [-5, 36, 28], [5, 43, 41], ({ point, rod, loft }) => {
+    rod([[-2.6, 40, 31, 2.4], [2.6, 40, 31, 2.4]], mouth.meta.gum);
+    loft(DONKEY_PROFILE, 30, 40, (x, y, z, v, u, depth) => {
+      if (z >= 33 && z <= 38 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const troughY = 40 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        if (y > troughY) return null;
+        if (y === troughY) return ax <= 1 ? mouth.meta.tongue : mouth.meta.gum;
+      }
+      return mouth.lower(x, y, z, v, u, depth);
     });
-  }
+    for (let z = 33; z <= 38; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const troughY = 40 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        point(x, troughY, z, ax <= 1 ? mouth.meta.tongue : mouth.meta.gum);
+      }
+    }
+    mouth.dentition({ point }, false);
+  });
+
+  // 6 & 7. Donkey ears are sculpted onto `head` above to keep draw calls <= 24.
 
   // 8, 9, 10. TAIL_0 -> TAIL_1 -> TAIL_2: Hanging donkey tail ending in dark hair tuft
   part('tail_0', 'pelvis', [0, 35, -25], [-4, 26, -30], [4, 38, -23], ({ rod }) => {

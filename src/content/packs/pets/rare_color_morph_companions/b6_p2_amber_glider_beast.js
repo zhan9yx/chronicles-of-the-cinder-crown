@@ -466,8 +466,9 @@ export function buildVisual(ctx = {}) {
           point(s * 6, 32, ez, 0x9a5a20, 'eyelid_skin');
         }
         for (let ey = 28; ey <= 30; ey++) {
-          for (let ez = 24; ez <= 26; ez++) {
-            const isGlint = ey === 30 && ez === 26;
+          for (let ez = 24; ez <= 25; ez++) {
+            clear(s * 6, ey, 26);
+            const isGlint = ey === 30 && ez === 25;
             point(s * 6, ey, ez, isGlint ? PAL.eyeGlint : PAL.eyeDark, 'eye_cornea');
           }
         }

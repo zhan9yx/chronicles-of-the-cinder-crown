@@ -524,16 +524,21 @@ function buildGhostRig(id, ctx = {}) {
       }
     }
 
-    // Twin hollow piercing glowing soul-fire eyes (`eye_cornea`) framed by cowl shadow rims (`eyelid_skin`)
+    // Twin hollow piercing glowing soul-fire eyes recessed 1 voxel at z = 9 inside z = 10 shadowed cowl void
     for (const s of [-1, 1]) {
-      box(point, s * 2 - 1, 70, 9, s * 4 + 1, 74, 11, (x, y, z) => {
-        const inEye = x >= Math.min(s * 2, s * 4) && x <= Math.max(s * 2, s * 4) && y >= 71 && y <= 73 && z >= 9 && z <= 11;
-        if (inEye) return null;
-        if (z < 10 && y < 73) return null;
-        return pal.voidShadow(x, y, z);
-      }, 'eyelid_skin');
-      box(point, s * 2, 71, 9, s * 4, 73, 11, (x, y, z) => {
-        if (x === s * 3 && y === 72 && z === 11) return [pal.soulBright(x, y, z), 'eye_cornea'];
+      const xLo = Math.min(s * 2, s * 4);
+      const xHi = Math.max(s * 2, s * 4);
+      for (let x = xLo; x <= xHi; x += 1) {
+        for (let y = 71; y <= 73; y += 1) {
+          clearPt(x, y, 10);
+          clearPt(x, y, 11);
+          point(x, y, 8, pal.voidShadow(x, y, 8), 'opaque_voxel');
+        }
+      }
+      box(point, xLo, 74, 9, xHi, 74, 10, pal.voidShadow, 'eyelid_skin');
+      box(point, xLo, 70, 9, xHi, 70, 10, pal.voidShadow, 'eyelid_skin');
+      box(point, xLo, 71, 9, xHi, 73, 9, (x, y, z) => {
+        if (x === s * 3 && y === 72) return [pal.soulBright(x, y, z), 'eye_cornea'];
         return [pal.soulCore(x, y, z), 'eye_cornea'];
       }, 'eye_cornea');
     }
@@ -757,30 +762,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.076, 0.057, 0.133]),
-      max: Object.freeze([-0.019, 0.133, 0.19]),
+      min: Object.freeze([-0.076, 0.076, 0.133]),
+      max: Object.freeze([-0.038, 0.133, 0.152]),
     }),
-    center: Object.freeze([-0.0475, 0.1045, 0.1615]),
+    center: Object.freeze([-0.057, 0.1045, 0.1425]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.019,
     pupilShape: 'GlowingCore',
-    irisHex: 0x7ef2ff,
-    eyelidHex: 0x263240,
+    irisHex: '#7ef2ff',
+    eyelidHex: '#263240',
     nocturnal: true,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.019, 0.057, 0.133]),
-      max: Object.freeze([0.114, 0.133, 0.19]),
+      min: Object.freeze([0.057, 0.076, 0.133]),
+      max: Object.freeze([0.095, 0.133, 0.152]),
     }),
-    center: Object.freeze([0.0665, 0.1045, 0.1615]),
+    center: Object.freeze([0.076, 0.1045, 0.1425]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.019,
     pupilShape: 'GlowingCore',
-    irisHex: 0x7ef2ff,
-    eyelidHex: 0x263240,
+    irisHex: '#7ef2ff',
+    eyelidHex: '#263240',
     nocturnal: true,
   }),
 ]);

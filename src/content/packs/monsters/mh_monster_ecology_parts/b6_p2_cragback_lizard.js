@@ -413,7 +413,15 @@ export function build(ctx = {}) {
           g.set(ix, iy, iz, c, mat);
         }
       };
-      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+      const clearMat = (x, y, z) => {
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.clear(ix, iy, iz);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat, clearMat));
     });
 
   // 1. Pelvis: Armored Rear Haunches & Dorsal Crag Plates
@@ -453,9 +461,18 @@ export function build(ctx = {}) {
   });
 
   // 4. Head: Armored Basalt Cranium, Heavy Brow Plates, Amber Slit Eyes & Upper Jaw
-  addEye('head', 'neck', [0, 22, 29], [-10, 15, 26], [10, 33, 50], ({ point, loft }, setMat) => {
+  addEye('head', 'neck', [0, 22, 29], [-10, 15, 26], [10, 33, 50], ({ point, loft }, setMat, clearMat) => {
     loft(BODY_PROFILE, 29, 49, mouth.upper);
     mouth.dentition({ point }, true);
+    for (let z = 42; z <= 45; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 21 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 15; y < roofY; y++) clearMat(x, y, z);
+        setMat(x, roofY, z, ORAL_PALATE, 1);
+        setMat(x, roofY + 1, z, ORAL_PALATE, 1);
+      }
+    }
     headToNeckPlug.draw(loft, CRAG_BASALT);
 
     // Armored brow crests, cheek horns & fierce amber reptilian eyes
@@ -471,7 +488,7 @@ export function build(ctx = {}) {
         for (let y = 22; y <= 26; y++) {
           for (let z = 36; z <= 39; z++) {
             const isCore = y >= 23 && y <= 24 && z >= 37 && z <= 38;
-            if (isCore) {
+            if (isCore && Math.abs(x) <= 7) {
               setMat(x, y, z, z === 38 ? EYE_PUPIL : EYE_AMBER, 'eye_cornea');
             } else if (y >= 25 || y === 22 || z === 36 || z === 39) {
               setMat(x, y, z, CRAG_DARK, 'eyelid_skin');
@@ -485,14 +502,23 @@ export function build(ctx = {}) {
   });
 
   // 5. Jaw: Heavy Articulated Lower Mandible with Forked Rock-Red Lizard Tongue
-  add('jaw', 'head', [0, 20, 35], [-7, 15, 34], [7, 22, 52], ({ point, rod, loft }) => {
+  addEye('jaw', 'head', [0, 20, 35], [-7, 15, 34], [7, 22, 52], ({ point, rod, loft }, setMat, clearMat) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     rod([[-2.756, 20, 35, 2], [2.756, 20, 35, 2]], mouth.meta.gum);
     loft(BODY_PROFILE, 35, 48, mouth.lower);
     mouth.dentition({ point }, false);
+    for (let z = 42; z <= 45; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const troughY = 20 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = troughY + 1; y <= 22; y++) clearMat(x, y, z);
+        setMat(x, troughY, z, ORAL_TONGUE, 1);
+        setMat(x, troughY - 1, z, ORAL_TONGUE, 1);
+      }
+    }
 
     // Forked crimson-rock lizard tongue emerging cleanly between the jaws
-    for (let z = 42; z <= 49; z += 1) {
+    for (let z = 46; z <= 49; z += 1) {
       point(0, 20, z, TONGUE_ROCK_RED);
     }
     point(-1, 20, 50, TONGUE_ROCK_RED);

@@ -352,17 +352,34 @@ export function buildVisual(ctx = {}) {
         }
       }
     }
+    // Sealed throat bulkhead & exposed vaulted upper palate
+    for (let z = 32; z <= 35; z++) {
+      for (let y = 46; y <= 50; y++) {
+        for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 37; z <= 41; z++) {
+      for (let y = 42; y <= 50; y++) clearMat(0, y, z);
+      point(0, 51, z, pal.oralPalateHex);
+    }
     // Dark velvety alpine nose
     box(point, -1, 47, 44, 1, 49, 45, pal.noseDark);
   });
 
   // 5. Jaw (OralSculpt lower jaw + solid cream muzzle chin for LOD1 robustness)
-  part('jaw', 'head', jawHinge, [-6, 42, 30], [6, 51, 45], ops => {
+  partEye('jaw', 'head', jawHinge, [-6, 42, 33], [6, 51, 45], (ops, _setMat, clearMat) => {
     const { point, loft } = ops;
-    loft(headProfile, jawHinge[2], 44, mouth.lower);
+    // Solid lower chin beneath oral cavity (guarantees non-empty LOD1 without flattening tongue trough)
+    box(point, -3, 44, 33, 3, 45, 42, pal.coatCream);
+    loft(headProfile, jawHinge[2] + 1, 44, mouth.lower);
     mouth.dentition(ops, false);
-    // Solid lower chin (guarantees non-empty LOD1)
-    box(point, -3, 44, 33, 3, 47, 42, pal.coatCream);
+    for (let z = 37; z <= 41; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const topY = x === 0 ? 48 : Math.abs(x) === 1 ? 47 : 45;
+        for (let y = topY + 1; y <= 51; y++) clearMat(x, y, z);
+        point(x, topY, z, x === 0 ? pal.oralTongueHex : Math.abs(x) === 1 ? pal.oralGumHex : pal.coatCream(x, topY, z));
+      }
+    }
   });
 
   // 6. Short Dark-Tipped Alpine Sheep Tail

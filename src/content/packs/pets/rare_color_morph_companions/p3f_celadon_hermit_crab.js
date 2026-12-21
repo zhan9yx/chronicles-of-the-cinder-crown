@@ -281,7 +281,7 @@ export function buildVisual(ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 11, tip: 16 },
     lodStep: 2,
   });
 
@@ -357,6 +357,22 @@ export function buildVisual(ctx = {}) {
       if (v > 0.35) return [shadeCrabBody(x, y, z, v), 'iridescent_scale'];
       return shadeCrabBody(x, y, z, v);
     });
+    for (let z = 10; z <= 11; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 6; y <= 11; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let x = -2; x <= 2; x++) {
+      const ax = Math.abs(x);
+      const yRoof = 10 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+      for (let y = 7; y < yRoof; y++) clear(x, y, 13);
+      for (let y = yRoof; y <= 15; y++) point(x, y, 13, PAL.palate);
+    }
+    for (let z = 13; z <= 16; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 8; y <= 10; y++) clear(x, y, z);
+      }
+    }
 
     // Iconic orange-and-white banded upright eyestalks & slender sweeping antennae
     for (const s of [-1, 1]) {
@@ -407,8 +423,14 @@ export function buildVisual(ctx = {}) {
   });
 
   // 4. JAW: Articulated crustacean maxilliped mouthparts via oralSculpt
-  part('jaw', 'head', [0, 8.2, 10], [-5, 5, 9], [5, 10, 16], ({ point, rod, loft }) => {
+  partMat('jaw', 'head', [0, 8.2, 10], [-5, 5, 9], [5, 10, 16], ({ point, clear, loft }) => {
     loft(CRAB_PROFILE, 10, 15, mouth.lower);
+    for (let x = -2; x <= 2; x++) {
+      const ax = Math.abs(x);
+      const yTop = 9 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+      for (let y = 6; y <= 10; y++) clear(x, y, 13);
+      for (let y = 5; y <= yTop; y++) point(x, y, 13, PAL.tongue);
+    }
   });
 
   // 5. ARM_L: Heavy asymmetric coral-orange left shield claw (hermit crab door-claw)

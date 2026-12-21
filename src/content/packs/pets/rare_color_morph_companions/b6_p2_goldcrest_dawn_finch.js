@@ -370,7 +370,7 @@ function drawFinchTalon(draw, ankle, side) {
     );
     draw.point(Math.round(ax + tx * 1.05), 0, Math.round(az + tz * 1.05), PAL.CLAW_BROWN);
   }
-  // Rear perching hallux toe flush at y = 0
+  // Rear perching hallux toe flush at y = 0 + LOD1-safe 2x2 sole pad at y = 0..1
   draw.rod(
     [
       [ax, 1.1, az - 0.4, 0.6],
@@ -379,6 +379,13 @@ function drawFinchTalon(draw, ankle, side) {
     PAL.LEG_AMBER
   );
   draw.point(Math.round(ax), 0, Math.round(az - 2.5), PAL.CLAW_BROWN);
+  const bx = Math.round(ax), bz = Math.round(az);
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dz = -1; dz <= 2; dz++) {
+      draw.point(bx + dx, 0, bz + dz, PAL.CLAW_BROWN);
+      draw.point(bx + dx, 1, bz + dz, PAL.LEG_AMBER);
+    }
+  }
 }
 
 export function buildVisual(ctx = {}) {
@@ -402,7 +409,7 @@ export function buildVisual(ctx = {}) {
   const plugT1 = loftSocketPlug(FINCH_PROFILE, -17, 1, 0.38, 2);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 22, tip: 28 },
     limits: FINCH_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -451,6 +458,20 @@ export function buildVisual(ctx = {}) {
     );
     draw.point(0, 22, 27, PAL.BEAK_DARK);
     draw.point(0, 22, 28, PAL.BEAK_DARK);
+    // Vaulted palate roof & sealed throat bulkhead
+    for (let z = 23; z <= 25; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = 23 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        for (let y = 18; y < yRoof; y++) draw.clear(x, y, z);
+        draw.point(x, yRoof, z, ax <= 1 ? mouth.meta.palate : mouth.meta.gum);
+      }
+    }
+    for (let z = 19; z <= 22; z++) {
+      for (let y = 20; y <= 26; y++) {
+        for (let x = -3; x <= 3; x++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
     // Radiant fan-shaped sunburst golden crown feather crest
     const crestPlumes = [
       [0, 28.4, 19.5, 0, 33.2, 17.5],
@@ -492,8 +513,7 @@ export function buildVisual(ctx = {}) {
           draw.point(side * 4, dy, dz, isGlint ? PAL.EYE_GLINT : isPupil ? 0x05070c : PAL.EYE_DARK, 'eye_cornea');
         }
       }
-      draw.point(side * 5, 25, 20, PAL.EYE_GLINT, 'eye_cornea');
-      draw.point(side * 5, 24, 20, PAL.EYE_DARK, 'eye_cornea');
+      // Recessed cornea stays strictly at |x|=4 behind eyelid_skin at |x|=5
       // Upper sliding eyelid shutter + 1-voxel brow ridge
       for (let dz = 19; dz <= 21; dz++) {
         draw.point(side * 4, 26, dz, PAL.BELLY_CREAM, 'eyelid_skin');
@@ -504,15 +524,22 @@ export function buildVisual(ctx = {}) {
   }, true);
 
   part('jaw', 'head', hinge, [-4, 19, 19], [4, 25, 28], (draw) => {
-    // Tucked conical lower finch mandible (compact & solid on both LOD0 and LOD1)
+    // Tucked conical lower finch mandible + contoured tongue trough
     draw.rod(
       [
-        [0, 22.4, 20.6, 1.55],
-        [0, 22.3, 23.0, 1.15],
-        [0, 22.3, 25.4, 0.7],
+        [0, 21.0, 20.6, 1.55],
+        [0, 21.0, 23.0, 1.15],
+        [0, 21.0, 25.4, 0.7],
       ],
       (x, y, z) => (z >= 24.5 ? PAL.BEAK_DARK : PAL.LEG_AMBER)
     );
+    for (let z = 23; z <= 25; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const troughY = 22 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        draw.point(x, troughY, z, ax <= 1 ? mouth.meta.tongue : mouth.meta.gum);
+      }
+    }
   });
 
   // --- 4-SEGMENT ARTICULATED FOLDING AVIAN WINGS (L = -X, R = +X) ---
@@ -530,10 +557,11 @@ export function buildVisual(ctx = {}) {
     part(
       `wing_${w.suffix}_shoulder`,
       'spine_2',
-      [x0, 17.6, 8.0],
-      [Math.min(x0, x1) - 2, 10, -4],
-      [Math.max(x0, x1) + 2, 23, 12],
+      [Math.round(x0), 18, 8],
+      [Math.floor(Math.min(x0, x1) - 3), 10, -4],
+      [Math.ceil(Math.max(x0, x1) + 3), 23, 12],
       (draw) => {
+        draw.rod([[x0 - s * 2, 17.6, 8.0, 2.2], [x0, 17.6, 8.0, 2.0]], PAL.WING_DARK);
         drawTricolorWing(draw, x0, x1, 17.6, 18.8, 8.0, 9.2, 7.5, 9.5, 'shoulder');
       }
     );
@@ -541,10 +569,11 @@ export function buildVisual(ctx = {}) {
     part(
       `wing_${w.suffix}_inner`,
       `wing_${w.suffix}_shoulder`,
-      [x1, 18.8, 9.2],
-      [Math.min(x1, x2) - 2, 11, -5],
-      [Math.max(x1, x2) + 2, 24, 13],
+      [Math.round(x1), 19, 9],
+      [Math.floor(Math.min(x1, x2) - 3), 11, -5],
+      [Math.ceil(Math.max(x1, x2) + 3), 24, 13],
       (draw) => {
+        draw.rod([[x1 - s * 2, 18.8, 9.2, 2.0], [x1, 18.8, 9.2, 1.8]], PAL.WING_DARK);
         drawTricolorWing(draw, x1, x2, 18.8, 20.2, 9.2, 10.0, 9.5, 10.5, 'inner');
       }
     );
@@ -552,10 +581,11 @@ export function buildVisual(ctx = {}) {
     part(
       `wing_${w.suffix}_wrist`,
       `wing_${w.suffix}_inner`,
-      [x2, 20.2, 10.0],
-      [Math.min(x2, x3) - 2, 12, -4],
-      [Math.max(x2, x3) + 2, 25, 13],
+      [Math.round(x2), 20, 10],
+      [Math.floor(Math.min(x2, x3) - 3), 12, -4],
+      [Math.ceil(Math.max(x2, x3) + 3), 25, 13],
       (draw) => {
+        draw.rod([[x2 - s * 2, 20.2, 10.0, 1.8], [x2, 20.2, 10.0, 1.6]], PAL.WING_DARK);
         drawTricolorWing(draw, x2, x3, 20.2, 20.8, 10.0, 8.4, 10.5, 8.0, 'wrist');
       }
     );
@@ -563,10 +593,11 @@ export function buildVisual(ctx = {}) {
     part(
       `wing_${w.suffix}_tip`,
       `wing_${w.suffix}_wrist`,
-      [x3, 20.8, 8.4],
-      [Math.min(x3, x4) - 2, 12, -2],
-      [Math.max(x3, x4) + 2, 25, 11],
+      [Math.round(x3), 21, 8],
+      [Math.floor(Math.min(x3, x4) - 3), 12, -2],
+      [Math.ceil(Math.max(x3, x4) + 3), 25, 11],
       (draw) => {
+        draw.rod([[x3 - s * 2, 20.8, 8.4, 1.6], [x3, 20.8, 8.4, 1.4]], PAL.WING_DARK);
         drawTricolorWing(draw, x3, x4, 20.8, 20.0, 8.4, 4.8, 8.0, 3.2, 'tip');
       }
     );
@@ -587,7 +618,8 @@ export function buildVisual(ctx = {}) {
     part(`leg_${leg.suffix}_upper`, 'spine_0', hip, [xMin, 5, -6], [xMax, 14, 3], (draw) => {
       drawFinchLegUpper(draw, hip, knee);
     });
-    part(`leg_${leg.suffix}_lower`, `leg_${leg.suffix}_upper`, knee, [xMin, 2, -6], [xMax, 10, 4], (draw) => {
+    part(`leg_${leg.suffix}_lower`, `leg_${leg.suffix}_upper`, knee, [xMin, 2, -6], [xMax, 11, 4], (draw) => {
+      draw.rod([[knee[0], knee[1] + 2.0, knee[2], 1.8], [knee[0], knee[1] - 1.2, knee[2], 1.5]], PAL.LEG_AMBER);
       drawFinchLegLower(draw, knee, ankle, leg.bell, s);
     });
     part(`talon_${leg.suffix}`, `leg_${leg.suffix}_lower`, ankle, [xMin, 0, -5], [xMax, 6, 5], (draw) => {

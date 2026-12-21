@@ -105,7 +105,7 @@ export const eyeSockets = EYE_SOCKETS;
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'guard',
-  strideHz: 2.15,
+  strideHz: 1.9,
   sway: 0.056,
   lateral: 0.024,
   counter: 0.048,
@@ -327,11 +327,11 @@ export function buildMistScytheMantisRig(assetId = ASSET_ID, ctx = {}) {
   const vs = ctx.voxelSizeMeters ?? VOXEL_SIZE;
 
   // Predatory mantis mandibles articulated via oralSculpt
-  const hinge = [0, 45, 19];
+  const hinge = [0, 45, 18];
   const mouth = oralSculpt(head, {
     hinge,
-    lip: (z) => 45.4 - 0.18 * Math.max(0, z - 19),
-    tip: 24,
+    lip: (z) => 45.4 - 0.18 * Math.max(0, z - 18),
+    tip: 25,
     baleen: false,
     skin: (x, y, z, ny) => {
       if (z >= 23) return evalColor(PAL.bladeIvory, x, y, z);
@@ -343,13 +343,13 @@ export function buildMistScytheMantisRig(assetId = ASSET_ID, ctx = {}) {
     tongue: PAL.tongue,
   });
 
-  const plugTorsoPelvis = loftSocketPlug(body, -7, -1, 0.24, 2);
+  const plugTorsoPelvis = loftSocketPlug(body, -6, -1, 0.36, 3);
   const plugNeckTorso = loftSocketPlug(body, 4, -1, 0.28, 2);
   const plugHeadNeck = loftSocketPlug(head, 15, -1, 0.3, 2);
   const plugTailPelvis = loftSocketPlug(body, -27, 1, 0.24, 2);
 
   const kernel = rig(assetId, vs, 'arachnid', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 19, tip: 25 },
     limits: MANTIS_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
@@ -361,10 +361,11 @@ export function buildMistScytheMantisRig(assetId = ASSET_ID, ctx = {}) {
 function sculptorWithEyeMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, fn) => {
-    if (name !== 'head') return base(name, parent, pivot, lo, hi, fn);
+    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, fn);
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
       const point = (x, y, z, color, mat = 1) => {
         if (mat === 'eye_cornea' || mat === 'eyelid_skin') {
           g.clear(x - a, y - b, z - c);
@@ -389,7 +390,7 @@ function sculptorWithEyeMat(r) {
           }
         }
       }
-      fn({ point, loft, rod });
+      fn({ point, clear, loft, rod });
     });
   };
 }
@@ -397,8 +398,8 @@ function sculptorWithEyeMat(r) {
   const part = sculptorWithEyeMat(kernel);
 
   // 1. Pelvis (segmented broad mid-abdomen)
-  part('pelvis', 'root', [0, 22, -16], [-10, 14, -29], [10, 32, -5], (draw) => {
-    draw.loft(body, -28, -6, shadeMantisChitin);
+  part('pelvis', 'root', [0, 22, -16], [-10, 14, -29], [10, 32, -2], (draw) => {
+    draw.loft(body, -28, -3, shadeMantisChitin);
     // Lateral abdominal leaf-frill flanges
     for (const s of [-1, 1]) {
       for (let z = -25; z <= -11; z += 4) {
@@ -418,7 +419,7 @@ function sculptorWithEyeMat(r) {
   });
 
   // 3. Torso (mesothorax & metathorax waist hub)
-  part('torso', 'pelvis', [0, 22, -2], [-9, 15, plugTorsoPelvis.from], [9, 31, 7], (draw) => {
+  part('torso', 'pelvis', [0, 22, -6], [-9, 15, plugTorsoPelvis.from], [9, 31, 7], (draw) => {
     plugTorsoPelvis.draw(draw.loft, evalColor(PAL.chitinJade, 0, 22, -7));
     draw.loft(body, -7, 5, shadeMantisChitin);
   });
@@ -444,12 +445,21 @@ function sculptorWithEyeMat(r) {
     plugHeadNeck.draw(draw.loft, evalColor(PAL.chitinJade, 0, 47, 15));
     draw.loft(head, 14, 25, (x, y, z, ny, nx, depth) => mouth.upper(x, y, z, ny, nx, depth));
 
-    // Seal oral back wall
-    for (let z = hinge[2] - 2; z <= mouth.meta.back; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = hinge[1] - 1; y <= hinge[1] + 2; y++) {
-          draw.point(x, y, z, z >= hinge[2] ? PAL.throat : evalColor(PAL.chitinDeep, x, y, z));
+    // Seal oral back wall and sculpt vaulted palate roof
+    for (let z = hinge[2] - 2; z <= 19; z++) {
+      for (let x = -4; x <= 4; x++) {
+        for (let y = hinge[1] - 3; y <= hinge[1] + 4; y++) {
+          draw.point(x, y, z, z >= hinge[2] ? mouth.meta.throat : evalColor(PAL.chitinDeep, x, y, z));
         }
+      }
+    }
+    for (let z = 20; z <= 24; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 46 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 42; y < roofY; y++) draw.clear(x, y, z);
+        draw.point(x, roofY, z, PAL.palate);
+        draw.point(x, roofY + 1, z, PAL.palate);
       }
     }
 
@@ -481,8 +491,16 @@ function sculptorWithEyeMat(r) {
   });
 
   // 6. Jaw (articulated predatory lower mandibles via oralSculpt)
-  part('jaw', 'head', hinge, [-4, 42, 18], [4, 46, 25], (draw) => {
-    draw.loft(head, 19, 24, mouth.lower);
+  part('jaw', 'head', hinge, [-4, 41, 17], [4, 46, 26], (draw) => {
+    draw.loft(head, 18, 25, mouth.lower);
+    for (let z = 20; z <= 24; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const floorY = 45 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = floorY + 1; y <= 46; y++) draw.clear(x, y, z);
+        draw.point(x, floorY, z, PAL.tongue);
+      }
+    }
   });
 
   // 7. Strong Raptorial Scythe Forelimbs (multi-segment with serrated mist-ivory blade edges)
@@ -645,7 +663,7 @@ function sculptorWithEyeMat(r) {
     };
   }
   return Object.assign(handle, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 19, tip: 25 },
     availableActions: AVAILABLE_ACTIONS,
     motionProfile: MOTION_PROFILE,
     motionFit: MOTION_FIT,

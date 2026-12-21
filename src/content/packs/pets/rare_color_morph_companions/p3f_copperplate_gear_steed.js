@@ -333,9 +333,9 @@ function applyMaterialChannel(node, channelKey) {
   }
 }
 
-function sculptHeadWithMat(rigHandle, parent, pivot, lo, hi, draw) {
+function sculptHeadWithMat(rigHandle, parent, pivot, lo, hi, draw, boneName = 'head') {
   const dims = lo.map((n, i) => hi[i] - n + 1);
-  rigHandle.bone('head', parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+  rigHandle.bone(boneName, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
     const [a, b, c] = lo;
     const point = (x, y, z, color, mat = 1) => {
       if (color) g.set(x - a, y - b, z - c, color, mat);
@@ -446,6 +446,8 @@ export function buildCopperplateGearSteedRig(id = ASSET_ID, ctx = {}) {
 
   // 3. WARM AMBER ENERGY-CORE GLOW SLITS (`core_vents`, `emissive_rune`)
   part('core_vents', 'torso', [0, 52, 8], [-12, 47, -11], [12, 59, 30], (draw) => {
+    // Interior core anchor block seated inside torso so vents stay connected under special pose
+    fillBox(draw, -3, 50, 6, 3, 54, 10, PAL.amberCore);
     // Glowing chest furnace grille slits
     for (let cy = 52; cy <= 56; cy += 2) {
       fillBox(draw, -2, cy, 28, 2, cy, 29, PAL.amberCore);
@@ -466,7 +468,8 @@ export function buildCopperplateGearSteedRig(id = ASSET_ID, ctx = {}) {
   for (const s of [-1, 1]) {
     const tag = s < 0 ? 'L' : 'R';
     const gx = s * 11.5;
-    part(`gear_${tag}`, 'torso', [gx, 54, 15.5], [gx - 2, 46, 8], [gx + 2, 62, 23], (draw) => {
+    part(`gear_${tag}`, 'torso', [gx, 54, 15.5], [s < 0 ? -14 : 7, 46, 8], [s < 0 ? -7 : 14, 62, 23], (draw) => {
+      fillBox(draw, s < 0 ? -12 : 8, 53, 14, s < 0 ? -8 : 12, 55, 17, PAL.brassMain);
       drawGearDisc(draw, gx, 54, 15.5, 5, 2);
       draw.point(Math.round(gx + s * 1), 54, 15, PAL.brassBright);
       draw.point(Math.round(gx + s * 1), 54, 16, PAL.brassBright);
@@ -496,6 +499,24 @@ export function buildCopperplateGearSteedRig(id = ASSET_ID, ctx = {}) {
     HEAD_PLUG.draw(draw.loft, PAL.copperDark);
     draw.loft(HEAD_PROFILE, 29, 47, mouth.upper);
     mouth.dentition(draw, true);
+    for (let z = 36; z <= 39; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 64; y <= 69; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 41; z <= 43; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = 67 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 64; y < yRoof; y++) draw.clear(x, y, z);
+        for (let y = yRoof; y <= 72; y++) draw.point(x, y, z, PAL.mouthDark);
+      }
+    }
+    for (let z = 42; z <= 47; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 65; y <= 67; y++) draw.clear(x, y, z);
+      }
+    }
 
     // Option B recessed living amber optics under riveted brass browplates + bridle bit rings + nostrils
     for (const s of [-1, 1]) {
@@ -537,9 +558,17 @@ export function buildCopperplateGearSteedRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 7. JAW: Articulated equine lower jaw carved by oralSculpt
-  part('jaw', 'head', [0, 66.5, 36], [-5, 59, 34], [5, 68, 47], (draw) => {
+  sculptHeadWithMat(kernel, 'head', [0, 66.5, 36], [-5, 59, 34], [5, 68, 47], (draw) => {
     draw.loft(HEAD_PROFILE, 35, 46, mouth.lower);
-  });
+    for (let z = 41; z <= 43; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yTop = 66 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 63; y <= 68; y++) draw.clear(x, y, z);
+        for (let y = 61; y <= yTop; y++) draw.point(x, y, z, PAL.tongueCopper);
+      }
+    }
+  }, 'jaw');
 
   // 8. ALERT POINTED ARMORED EQUINE EARS (`ear_L`, `ear_R`)
   for (const s of [-1, 1]) {
@@ -600,9 +629,12 @@ export function buildCopperplateGearSteedRig(id = ASSET_ID, ctx = {}) {
       const kneeZ = front ? lz - 0.5 : lz - 4.2;
       const fetlockZ = front ? lz + 0.5 : lz - 1.5;
 
-      part(`leg_${tag}_upper`, 'torso', [lx, 46, lz], [lx - 5, 22, kneeZ - 4], [lx + 5, 51, lz + 5], (draw) => {
+      const uLo = [Math.floor(Math.min(lx - 5, s * 4)), 22, Math.floor(kneeZ - 4)];
+      const uHi = [Math.ceil(Math.max(lx + 5, s * 4)), 52, Math.ceil(lz + 5)];
+      part(`leg_${tag}_upper`, 'torso', [lx, 46, lz], uLo, uHi, (draw) => {
         draw.rod(
           [
+            [s * 4.5, 48.0, lz, 4.4],
             [lx, 47.5, lz, front ? 3.8 : 4.4],
             [lx, 36.0, (lz + kneeZ) * 0.5, front ? 3.1 : 3.5],
             [lx, 24.5, kneeZ, 2.6],
@@ -611,7 +643,7 @@ export function buildCopperplateGearSteedRig(id = ASSET_ID, ctx = {}) {
         );
       });
 
-      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 24.5, kneeZ], [lx - 4, 6, kneeZ - 3], [lx + 4, 27, fetlockZ + 4], (draw) => {
+      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 24.5, kneeZ], [Math.floor(lx - 4), 6, Math.floor(kneeZ - 3)], [Math.ceil(lx + 4), 27, Math.ceil(fetlockZ + 4)], (draw) => {
         draw.rod(
           [
             [lx, 24.5, kneeZ, 2.4],
@@ -622,10 +654,10 @@ export function buildCopperplateGearSteedRig(id = ASSET_ID, ctx = {}) {
         );
       });
 
-      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 7.5, fetlockZ], [lx - 4, 0, fetlockZ - 4], [lx + 4, 9, fetlockZ + 5], (draw) => {
+      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 7.5, fetlockZ], [Math.floor(lx - 4), 0, Math.floor(fetlockZ - 4)], [Math.ceil(lx + 4), 10, Math.ceil(fetlockZ + 5)], (draw) => {
         const hx = Math.round(lx);
         const hz = Math.round(fetlockZ);
-        fillBox(draw, hx - 2, 5, hz - 2, hx + 2, 7, hz + 2, PAL.copperBright);
+        fillBox(draw, hx - 2, 5, hz - 2, hx + 2, 9, hz + 2, PAL.copperBright);
         fillBox(draw, hx - 2, 4, hz - 2, hx + 2, 4, hz + 3, PAL.brassBright);
         fillBox(draw, hx - 2, 1, hz - 2, hx + 2, 3, hz + 3, PAL.hoofIron);
         fillBox(draw, hx - 2, 0, hz - 2, hx + 2, 0, hz + 3, PAL.steelMid);

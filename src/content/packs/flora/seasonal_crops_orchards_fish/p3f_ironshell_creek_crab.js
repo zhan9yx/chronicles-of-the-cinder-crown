@@ -81,8 +81,8 @@ export const EYE_PROFILE = Object.freeze({
 });
 
 export const EYE_SOCKETS = Object.freeze([
-  { side: 'L', bone: 'head', bounds: { min: [-0.0476, 0.03672, 0.0136], max: [-0.0272, 0.05032, 0.034] }, center: [-0.0374, 0.04352, 0.0238], facing: [-1, 0, 0], voxelSize: 0.0068, pupilShape: 'Compound', irisHex: '#161618', eyelidHex: '#5e544a', nocturnal: false },
-  { side: 'R', bone: 'head', bounds: { min: [0.034, 0.03672, 0.0136], max: [0.0544, 0.05032, 0.034] }, center: [0.0442, 0.04352, 0.0238], facing: [1, 0, 0], voxelSize: 0.0068, pupilShape: 'Compound', irisHex: '#161618', eyelidHex: '#5e544a', nocturnal: false },
+  { side: 'L', bone: 'head', bounds: { min: [-0.0408, 0.0408, 0.0136], max: [-0.0272, 0.0544, 0.0272] }, center: [-0.034, 0.0476, 0.0204], facing: [-1, 0, 0], voxelSize: 0.0068, pupilShape: 'Compound', irisHex: '#161618', eyelidHex: '#5e544a', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.034, 0.0408, 0.0136], max: [0.0476, 0.0544, 0.0272] }, center: [0.0408, 0.0476, 0.0204], facing: [1, 0, 0], voxelSize: 0.0068, pupilShape: 'Compound', irisHex: '#161618', eyelidHex: '#5e544a', nocturnal: false },
 ]);
 
 export const MOTION_PROFILE = Object.freeze({
@@ -282,7 +282,7 @@ export function buildIronshellCreekCrabRig(id = ASSET_ID, ctx = {}) {
   const plugHead = loftSocketPlug(HEAD_PROFILE, 10, 1, 0.34, 2);
 
   const kernel = rig(id, vs, 'arachnid', rigCtx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 10, tip: 17 },
     limits: CRAB_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -337,7 +337,7 @@ export function buildIronshellCreekCrabRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 2. HEAD: Front epistome, oralSculpt mouthparts & raised glossy black stalked eyes
-  partMat(kernel.bone, 'head', 'torso', [0, 10.6, 10], [-10, 7, 8], [10, 19, 17], (draw) => {
+  partMat(kernel.bone, 'head', 'torso', [0, 10, 10], [-10, 7, 7], [10, 19, 17], (draw) => {
     plugHead.draw(draw.loft, PAL.ironShell);
     draw.loft(HEAD_PROFILE, 10, 15, mouth.upper);
     mouth.dentition(draw, true);
@@ -351,8 +351,8 @@ export function buildIronshellCreekCrabRig(id = ASSET_ID, ctx = {}) {
           for (let z = 12; z <= 14; z++) {
             const x = ex + s + dx;
             draw.clear(x, y, z);
-            if (z === 14 && dx === 0 && y === 16) continue;
-            const col = z === 14 && y === 17 && dx === 0 ? PAL.eyeGlint : PAL.eyeGloss;
+            if (z === 14 || dx === s) continue;
+            const col = z === 13 && y === 17 && dx === 0 ? PAL.eyeGlint : PAL.eyeGloss;
             draw.point(x, y, z, col, 'eye_cornea');
           }
         }
@@ -363,11 +363,47 @@ export function buildIronshellCreekCrabRig(id = ASSET_ID, ctx = {}) {
         }
       }
     }
+    // Sealed throat bulkhead + vaulted buccal palate
+    for (let z = 7; z <= 10; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 7; y <= 11; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 12; z <= 14; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 10 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 7; y < roofY; y++) draw.clear(x, y, z);
+        draw.point(x, roofY, z, PAL.palate);
+      }
+    }
+    for (let z = 15; z <= 17; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 8; y <= 9; y++) draw.clear(x, y, z);
+      }
+    }
   });
 
   // 3. JAW: Articulated crab maxillipeds / lower mouthparts carved by oralSculpt
-  part('jaw', 'head', [0, 9.6, 11], [-6, 7, 10], [6, 11, 16], (draw) => {
-    draw.loft(HEAD_PROFILE, 11, 15, mouth.lower);
+  part('jaw', 'head', [0, 9, 8], [-6, 5, 8], [6, 11, 17], (draw) => {
+    const troughAt = (x) => {
+      const ax = Math.abs(x);
+      return 8 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+    };
+    for (let z = 8; z <= 10; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 8; y <= 10; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    draw.loft(HEAD_PROFILE, 11, 15, (x, y, z, v, u, depth) => {
+      if (z >= 12 && z <= 14 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    for (let z = 12; z <= 14; z++) {
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, troughAt(x), z, PAL.tongue);
+      }
+    }
   });
 
   // 4. HEAVY VELVET-FURRED CHELIPEDS (claw_L/R_arm -> claw_L/R_pincer)
@@ -433,29 +469,30 @@ export function buildIronshellCreekCrabRig(id = ASSET_ID, ctx = {}) {
 
   // 5. EIGHT ARTICULATED SHARP WALKING LEGS (`leg_{L,R}{1..4}_{upper,lower}`) FLUSH AT y = 0
   const LEG_SPECS = [
-    { idx: 1, zBase: 5.5, zKnee: 8.5, zFoot: 11.0, xKnee: 22.5, xFoot: 27.5 },
-    { idx: 2, zBase: 1.5, zKnee: 2.5, zFoot: 3.5, xKnee: 24.5, xFoot: 30.0 },
-    { idx: 3, zBase: -3.0, zKnee: -4.5, zFoot: -6.0, xKnee: 24.0, xFoot: 29.0 },
-    { idx: 4, zBase: -7.5, zKnee: -10.5, zFoot: -13.5, xKnee: 21.0, xFoot: 25.5 },
+    { idx: 1, zBase: 6, zKnee: 9, zFoot: 11, xKnee: 23, xFoot: 28 },
+    { idx: 2, zBase: 2, zKnee: 3, zFoot: 4, xKnee: 25, xFoot: 30 },
+    { idx: 3, zBase: -3, zKnee: -5, zFoot: -6, xKnee: 24, xFoot: 29 },
+    { idx: 4, zBase: -8, zKnee: -11, zFoot: -14, xKnee: 21, xFoot: 26 },
   ];
 
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     for (const leg of LEG_SPECS) {
-      const bx = s * 13.5;
+      const bx = s * 13;
       const kx = s * leg.xKnee;
       const fx = s * leg.xFoot;
       const tag = `${side}${leg.idx}`;
 
-      const minUx = Math.min(bx, kx) - 3;
-      const maxUx = Math.max(bx, kx) + 3;
+      const minUx = Math.min(bx - s * 3, kx) - 3;
+      const maxUx = Math.max(bx - s * 3, kx) + 3;
       const minUz = Math.min(leg.zBase, leg.zKnee) - 3;
       const maxUz = Math.max(leg.zBase, leg.zKnee) + 3;
 
-      part(`leg_${tag}_upper`, 'torso', [bx, 9.5, leg.zBase], [minUx, 7, minUz], [maxUx, 16, maxUz], (draw) => {
+      part(`leg_${tag}_upper`, 'torso', [bx, 10, leg.zBase], [minUx, 7, minUz], [maxUx, 16, maxUz], (draw) => {
         // Arched sturdy merus segment extending outward from carapace
         draw.rod(
           [
+            [bx - s * 2.5, 10.0, leg.zBase, 2.2],
             [bx, 9.5, leg.zBase, 2.0],
             [(bx + kx) * 0.5, 13.0, (leg.zBase + leg.zKnee) * 0.5, 1.9],
             [kx, 11.2, leg.zKnee, 1.6],
@@ -479,9 +516,13 @@ export function buildIronshellCreekCrabRig(id = ASSET_ID, ctx = {}) {
           ],
           (x, y) => (y <= 3 ? PAL.legTip : PAL.legShell),
         );
-        // Sharp pointed tip touching y = 0 exactly
-        draw.point(Math.round(fx), 0, Math.round(leg.zFoot), PAL.legTip);
-        draw.point(Math.round(fx), 1, Math.round(leg.zFoot), PAL.legTip);
+        // Sharp pointed tip touching y = 0 exactly (2x2x2 pad survives LOD1)
+        for (let dx = -1; dx <= 0; dx++) {
+          for (let dz = -1; dz <= 0; dz++) {
+            draw.point(fx + dx, 0, leg.zFoot + dz, PAL.legTip);
+            draw.point(fx + dx, 1, leg.zFoot + dz, PAL.legTip);
+          }
+        }
       });
     }
   }

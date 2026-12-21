@@ -182,7 +182,7 @@ const FRILLDRAKE_JOINT_LIMITS = Object.freeze({
   leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 0.84], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.86 }),
   paw_BR: jointLimits('paw_BR', false, { rx: [-0.50, 0.50], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.52 }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.28, 0.32], ry: [-0.42, 0.42], rz: [-0.22, 0.22], bend: 0.46 }),
-  tail_1: jointLimits('tail_1', false, { rx: [-0.34, 0.36], ry: [-0.52, 0.52], rz: [-0.26, 0.26], bend: 0.56 }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.24, 0.24], ry: [-0.36, 0.36], rz: [-0.18, 0.18], bend: 0.38 }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.40, 0.42], ry: [-0.60, 0.60], rz: [-0.30, 0.30], bend: 0.64 }),
   tail_3: jointLimits('tail_3', false, { rx: [-0.46, 0.46], ry: [-0.68, 0.68], rz: [-0.34, 0.34], bend: 0.72 }),
 });
@@ -454,13 +454,13 @@ export function buildVisual(ctx = {}) {
   const plugS2 = loftSocketPlug(DRAKE_PROFILE, 18, -1, 0.34, 3);
   const plugS3 = loftSocketPlug(DRAKE_PROFILE, 31, -1, 0.36, 3);
   const plugHead = loftSocketPlug(DRAKE_PROFILE, 43, -1, 0.38, 3);
-  const plugT0 = loftSocketPlug(DRAKE_PROFILE, -7, 1, 0.36, 3);
-  const plugT1 = loftSocketPlug(DRAKE_PROFILE, -19, 1, 0.38, 3);
+  const plugT0 = loftSocketPlug(DRAKE_PROFILE, -7, 1, 0.54, 3);
+  const plugT1 = loftSocketPlug(DRAKE_PROFILE, -19, 1, 0.58, 3);
   const plugT2 = loftSocketPlug(DRAKE_PROFILE, -31, 1, 0.40, 3);
   const plugT3 = loftSocketPlug(DRAKE_PROFILE, -43, 1, 0.42, 3);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 48, tip: 55 },
     limits: FRILLDRAKE_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -471,9 +471,9 @@ export function buildVisual(ctx = {}) {
   const part = sculptor(model);
 
   // --- SPINE CHAIN (spine_0 -> spine_1 -> spine_2 -> spine_3) ---
-  part('spine_0', 'root', [0, 18, -2], [-10, 10, -10], [10, 30, 8], (draw) => {
-    draw.loft(DRAKE_PROFILE, -7, 5, shadeRedSandScale);
-    drawDorsalSpineRidge(draw, -6, 4, 3, 1.0);
+  part('spine_0', 'root', [0, 18, -2], [-10, 10, -12], [10, 30, 8], (draw) => {
+    draw.loft(DRAKE_PROFILE, -10, 5, shadeRedSandScale);
+    drawDorsalSpineRidge(draw, -9, 4, 3, 1.0);
   });
 
   part('spine_1', 'spine_0', [0, 19, 5], [-11, 10, 1], [11, 32, 21], (draw) => {
@@ -580,20 +580,60 @@ export function buildVisual(ctx = {}) {
         }
       }
     }
+    // Sealed throat bulkhead + vaulted palate cavity
+    for (let z = 45; z <= 48; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 25; y <= 29; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 50; z <= 52; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 28 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 20; y < roofY; y++) draw.clear(x, y, z);
+        draw.point(x, roofY, z, PAL.PALATE);
+      }
+    }
+    for (let z = 53; z <= 62; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 26; y <= 27; y++) draw.clear(x, y, z);
+      }
+    }
   });
 
-  part('jaw', 'head', hinge, [-7, 20, 45], [7, 30, 63], (draw) => {
-    draw.loft(DRAKE_PROFILE, 46, 62, mouth.lower);
-    mouth.dentition(draw, false);
-    // Chin sandstone keel
+  part('jaw', 'head', [0, 27, 46], [-7, 20, 46], [7, 30, 63], (draw) => {
+    const troughAt = (x) => {
+      const ax = Math.abs(x);
+      return 26 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+    };
+    const safePt = (x, y, z, col) => {
+      if (z >= 50 && z <= 52 && Math.abs(x) <= 2 && y > troughAt(x)) return;
+      draw.point(x, y, z, col);
+    };
+    for (let z = 46; z <= 48; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 26; y <= 28; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    draw.loft(DRAKE_PROFILE, 46, 62, (x, y, z, v, u, depth) => {
+      if (z >= 50 && z <= 52 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    mouth.dentition({ ...draw, point: safePt }, false);
+    // Chin sandstone keel (kept below trough floor)
     draw.rod(
       [
-        [0, 23.6, 48.0, 1.5],
-        [0, 23.8, 54.0, 1.3],
-        [0, 24.4, 59.5, 0.95],
+        [0, 22.0, 48.0, 1.0],
+        [0, 22.2, 54.0, 1.0],
+        [0, 23.8, 59.5, 0.95],
       ],
       PAL.SC_WARM
     );
+    for (let z = 50; z <= 52; z++) {
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, troughAt(x), z, PAL.TONGUE);
+      }
+    }
   });
 
   // --- FOUR CLAWED DESERT LIMBS (FL, FR, BL, BR) ---
@@ -632,8 +672,13 @@ export function buildVisual(ctx = {}) {
   ];
 
   for (const seg of tailSegments) {
-    part(seg.name, seg.parent, seg.pivot, [-8, 9, seg.z0 - 3], [8, 26, seg.z1 + 4], (draw) => {
+    part(seg.name, seg.parent, seg.pivot, [-8, 9, seg.z0 - 3], [8, 26, Math.max(seg.z1 + 6, seg.plug.to + 2)], (draw) => {
       seg.plug.draw(draw.loft, PAL.SC_DARK);
+      if (seg.name === 'tail_0') {
+        draw.loft(DRAKE_PROFILE, -7, -2, () => PAL.SC_DARK);
+        draw.rod([[0, 17.6, -7, 4.8], [0, 18.0, -1, 4.6]], PAL.SC_DARK);
+      }
+      if (seg.name === 'tail_1') draw.rod([[0, 16.8, -19, 4.2], [0, 17.2, -13, 4.0]], PAL.SC_DARK);
       draw.loft(DRAKE_PROFILE, seg.z0, seg.z1, shadeRedSandScale);
       if (seg.name === 'tail_3') {
         // Bladed terracotta heat-rudder tip on tail_3
@@ -686,8 +731,8 @@ export function buildVisual(ctx = {}) {
       pulse = Math.sin(timeSec * 4.5) * 0.045;
     }
 
-    const yaw = flare + pulse;
-    const roll = flare * 0.28;
+    const yaw = Math.max(-0.42, Math.min(0.42, flare + pulse));
+    const roll = Math.max(-0.20, Math.min(0.20, flare * 0.28));
     frillL.rotation.y = yaw;
     frillR.rotation.y = -yaw;
     frillL.rotation.z = roll;

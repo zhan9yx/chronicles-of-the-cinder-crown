@@ -39,7 +39,7 @@ export const MOTION_PROFILE = Object.freeze({
   bendSign: -1,
   idle: 'prowl',
   tailLag: 0.78,
-  strideHz: 2.2,
+  strideHz: 2.0,
   sway: 0.052,
   stanceRoll: 0.026,
   bob: 0.016,
@@ -281,7 +281,17 @@ function buildRiverbankOtterRig(id = ASSET_ID, ctx = {}) {
   // 3. HEAD (oralSculpt fish-biting muzzle + glossy black nose + whiskered cheeks + dark bead eyes)
   partEye('head', 'neck_0', [0, 19, 25], [-11, 14, 18], [11, 27, 41], (draw, setMat) => {
     plugNeckHead.draw(draw.loft, PAL.furDeep);
-    draw.loft(head, 22, 39, mouth.upper);
+    draw.loft(head, 22, 39, (x, y, z, ny, nx, depth) => {
+      if (z >= 29 && z <= 35 && Math.abs(x) <= 2) {
+        if (Math.abs(x) <= 1 && y < 20) return null;
+        if (Math.abs(x) <= 1 && y === 20) return PAL.palate;
+      }
+      return mouth.upper(x, y, z, ny, nx, depth);
+    });
+    for (let z = 29; z <= 35; z++) {
+      for (const sx of [-2, 2]) draw.point(sx, 18, z, PAL.gum);
+      for (let x = -1; x <= 1; x++) draw.point(x, 20, z, PAL.palate);
+    }
     mouth.dentition(draw, true);
 
     // Broad glossy black diamond nose
@@ -313,7 +323,18 @@ function buildRiverbankOtterRig(id = ASSET_ID, ctx = {}) {
 
   // 4. JAW (independent articulated lower jaw carved by oralSculpt)
   part('jaw', 'head', [0, 17, 27], [-6, 13, 25], [6, 19, 39], (draw) => {
-    draw.loft(head, 26, 38, mouth.lower);
+    draw.loft(head, 26, 38, (x, y, z, ny, nx, depth) => {
+      if (z >= 29 && z <= 35 && Math.abs(x) <= 2) {
+        if (Math.abs(x) >= 2 && y > 16) return null;
+        if (Math.abs(x) <= 1 && y > 18) return null;
+        if (Math.abs(x) <= 1 && y === 18) return PAL.tongue;
+      }
+      return mouth.lower(x, y, z, ny, nx, depth);
+    });
+    for (let z = 29; z <= 35; z++) {
+      for (const sx of [-2, 2]) draw.point(sx, 16, z, PAL.gum);
+      for (let x = -1; x <= 1; x++) draw.point(x, 18, z, PAL.tongue);
+    }
     mouth.dentition(draw, false);
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     draw.rod([[-2.352, 17, 27, 1.5], [2.352, 17, 27, 1.5]], mouth.meta.gum);

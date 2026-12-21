@@ -332,8 +332,9 @@ export function buildVisual(ctx = {}) {
         const ix = Math.round(x) - lo[0];
         const iy = Math.round(y) - lo[1];
         const iz = Math.round(z) - lo[2];
-        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
-          g.set(ix, iy, iz, c, mat);
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          if (!c) g.clear(ix, iy, iz);
+          else g.set(ix, iy, iz, c, mat);
         }
       };
       rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
@@ -388,8 +389,28 @@ export function buildVisual(ctx = {}) {
   // 5. HEAD (long crocodilian-leviathan fanged head, golden-slit eyes, armored jade brow)
   partEye('head', 'spine_3', [0, 16, 26], [-7, 10, 20], [7, 24, 44], (draw, setMat) => {
     plugHead.draw(draw.loft, PALETTE.jadeDeep);
-    draw.loft(beastProfile, 26, 42, mouth.upper);
+    draw.loft(beastProfile, 26, 42, (x, y, z, v, u, depth) => {
+      if (z >= 32 && z <= 39 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const yRoof = 16 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        if (y < yRoof) return null;
+        if (y === yRoof) return ax <= 1 ? mouth.meta.palate : mouth.meta.gum;
+      }
+      return mouth.upper(x, y, z, v, u, depth);
+    });
     mouth.dentition(draw, true);
+    for (let z = 32; z <= 39; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = 16 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        draw.point(x, yRoof, z, ax <= 1 ? mouth.meta.palate : mouth.meta.gum);
+      }
+    }
+    for (let z = 27; z <= Math.ceil(mouth.meta.back); z++) {
+      for (let y = 12; y <= 19; y++) {
+        for (let x = -4; x <= 4; x++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
 
     // Armored jade supraorbital brow ridges & amber-slit predator eyes
     for (const s of [-1, 1]) {
@@ -401,16 +422,16 @@ export function buildVisual(ctx = {}) {
         ],
         PALETTE.jadeBright,
       );
-      for (let x = Math.min(s * 3, s * 4); x <= Math.max(s * 3, s * 4); x++) {
-        for (let y = 17; y <= 20; y++) {
-          for (let z = 30; z <= 33; z++) {
-            const isCore = y >= 18 && y <= 19 && z >= 31 && z <= 32;
-            if (isCore) {
-              const col = (y === 18 && z === 32) ? PALETTE.eyeSlit : PALETTE.eyeAmber;
-              setMat(x, y, z, col, 'eye_cornea');
-            } else if (y === 20 || y === 17 || z === 30 || z === 33) {
-              setMat(x, y, z, PALETTE.jadeBright, 'eyelid_skin');
-            }
+      for (let y = 17; y <= 20; y++) {
+        for (let z = 30; z <= 33; z++) {
+          const isCore = y >= 18 && y <= 19 && z >= 31 && z <= 32;
+          if (isCore) {
+            setMat(s * 4, y, z, 0, 0);
+            const col = (y === 18 && z === 32) ? PALETTE.eyeSlit : PALETTE.eyeAmber;
+            setMat(s * 3, y, z, col, 'eye_cornea');
+          } else if (y === 20 || y === 17 || z === 30 || z === 33) {
+            setMat(s * 3, y, z, PALETTE.jadeBright, 'eyelid_skin');
+            setMat(s * 4, y, z, PALETTE.jadeBright, 'eyelid_skin');
           }
         }
       }
@@ -430,8 +451,23 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', hinge, [-5, 10, 27], [5, 17, 43], (draw) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     draw.rod([[-1.483, 15, 29, 1.75], [1.483, 15, 29, 1.75]], mouth.meta.gum);
-    draw.loft(beastProfile, 29, 41, mouth.lower);
+    draw.loft(beastProfile, 29, 41, (x, y, z, v, u, depth) => {
+      if (z >= 30 && z <= 40 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const troughY = 14 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        if (y > troughY) return null;
+        if (y === troughY) return ax <= 1 ? mouth.meta.tongue : mouth.meta.gum;
+      }
+      return mouth.lower(x, y, z, v, u, depth);
+    });
     mouth.dentition(draw, false);
+    for (let z = 30; z <= 40; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const troughY = 14 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        draw.point(x, troughY, z, ax <= 1 ? mouth.meta.tongue : mouth.meta.gum);
+      }
+    }
 
     for (const s of [-1, 1]) {
       for (let z = 33; z <= 39; z += 2) {

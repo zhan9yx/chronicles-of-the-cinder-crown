@@ -296,7 +296,7 @@ export function buildVisual(ctx = {}) {
     { ...ctx, lodLevel },
     {
       lodStep: 2,
-      oral: mouth.meta,
+      oral: { ...mouth.meta, back: 23, tip: 30 },
       limits,
       motionFit,
       motionProfile: MOTION_PROFILE,
@@ -343,15 +343,55 @@ export function buildVisual(ctx = {}) {
         }
       }
     }
+    // Sealed throat bulkhead + vaulted palate cavity
+    for (let z = 20; z <= 23; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 13; y <= 17; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 25; z <= 27; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 16 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 10; y < roofY; y++) clear(x, y, z);
+        point(x, roofY, z, pal.oralPalateHex);
+      }
+    }
+    for (let z = 28; z <= 34; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 13; y <= 15; y++) clear(x, y, z);
+      }
+    }
   });
 
   // 2. Articulated Mouthparts / Maxillipeds (OralSculpt lower jaw)
-  part('jaw', 'cephalothorax', jawHinge, [-5, 10, 19], [5, 19, 34], ({ point, rod, loft }) => {
-    loft(profile, 21, 33, mouth.lower);
+  part('jaw', 'cephalothorax', jawHinge, [-5, 10, 21], [5, 19, 34], ({ point, rod, loft }) => {
+    const troughAt = (x) => {
+      const ax = Math.abs(x);
+      return 14 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+    };
+    const safePt = (x, y, z, col) => {
+      if (z >= 25 && z <= 27 && Math.abs(x) <= 2 && y > troughAt(x)) return;
+      point(x, y, z, col);
+    };
+    for (let z = 21; z <= 23; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 14; y <= 16; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    loft(profile, 21, 33, (x, y, z, v, u, depth) => {
+      if (z >= 25 && z <= 27 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
+      return mouth.lower(x, y, z, v, u, depth);
+    });
     // Fine translucent maxilliped feelers below mouth
-    box(point, -2, 13, 22, 2, 14, 30, pal.legTranslucent);
+    box(safePt, -2, 11, 22, 2, 13, 30, pal.legTranslucent);
     for (const s of [-1, 1]) {
-      rod([[s * 2.0, 13.5, 26, 0.9], [s * 2.6, 11.5, 31, 0.8]], pal.crystalFrost);
+      rod([[s * 2.0, 12.5, 26, 0.8], [s * 2.6, 11.2, 31, 0.8]], pal.crystalFrost);
+    }
+    for (let z = 25; z <= 27; z++) {
+      for (let x = -2; x <= 2; x++) {
+        point(x, troughAt(x), z, pal.oralTongueHex);
+      }
     }
   });
 

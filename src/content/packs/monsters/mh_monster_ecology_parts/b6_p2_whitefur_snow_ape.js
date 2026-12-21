@@ -334,12 +334,12 @@ export function buildWhitefurSnowApeRig(assetId = ASSET_ID, ctx = {}) {
     tongue: PAL.tongue,
   });
 
-  const plugTorsoPelvis = loftSocketPlug(body, -5, -1, 0.24, 2);
+  const plugTorsoPelvis = loftSocketPlug(body, -5, -1, 0.36, 3);
   const plugNeckTorso = loftSocketPlug(body, 13, -1, 0.28, 2);
   const plugHeadNeck = loftSocketPlug(head, 15, -1, 0.3, 2);
 
   const kernel = rig(assetId, vs, 'quadruped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 22, tip: 28 },
     limits: APE_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
@@ -350,8 +350,8 @@ export function buildWhitefurSnowApeRig(assetId = ASSET_ID, ctx = {}) {
   const part = sculptor(kernel);
 
   // 1. Pelvis (compact squat ape hindquarters)
-  part('pelvis', 'root', [0, 20, -11], [-12, 10, -21], [12, 32, -3], (draw) => {
-    draw.loft(body, -19, -4, shadeApeFur);
+  part('pelvis', 'root', [0, 20, -11], [-12, 10, -21], [12, 32, -1], (draw) => {
+    draw.loft(body, -19, -2, shadeApeFur);
   });
 
   // 2. Tail_0 (short bushy frost-white snow ape tail)
@@ -360,7 +360,7 @@ export function buildWhitefurSnowApeRig(assetId = ASSET_ID, ctx = {}) {
   });
 
   // 3. Torso (broad hunched shoulders, thick snow-white cape mane & dorsal glacier icicles)
-  part('torso', 'pelvis', [0, 31, 4], [-17, 17, plugTorsoPelvis.from], [17, 54, 16], (draw) => {
+  part('torso', 'pelvis', [0, 25, -4], [-17, 17, plugTorsoPelvis.from], [17, 54, 16], (draw) => {
     plugTorsoPelvis.draw(draw.loft, evalColor(PAL.furIceGrey, 0, 31, -5));
     draw.loft(body, -5, 15, shadeApeFur);
 
@@ -390,12 +390,21 @@ export function buildWhitefurSnowApeRig(assetId = ASSET_ID, ctx = {}) {
       return mouth.upper(x, y, z, ny, nx, depth);
     });
 
-    // Seal cranial throat wall behind oral cavity
-    for (let z = hinge[2] - 3; z <= mouth.meta.back; z++) {
-      for (let x = -3; x <= 3; x++) {
-        for (let y = hinge[1] - 2; y <= hinge[1] + 2; y++) {
-          draw.point(x, y, z, z >= hinge[2] ? PAL.throat : evalColor(PAL.furIceGrey, x, y, z));
+    // Seal cranial throat wall behind oral cavity and sculpt vaulted palate roof
+    for (let z = hinge[2] - 3; z <= 22; z++) {
+      for (let x = -4; x <= 4; x++) {
+        for (let y = hinge[1] - 4; y <= hinge[1] + 5; y++) {
+          draw.point(x, y, z, z >= hinge[2] ? mouth.meta.throat : evalColor(PAL.furIceGrey, x, y, z));
         }
+      }
+    }
+    for (let z = 23; z <= 27; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 39 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 35; y < roofY; y++) draw.clear(x, y, z);
+        draw.point(x, roofY, z, PAL.palate);
+        draw.point(x, roofY + 1, z, PAL.palate);
       }
     }
 
@@ -436,13 +445,21 @@ export function buildWhitefurSnowApeRig(assetId = ASSET_ID, ctx = {}) {
   });
 
   // 6. Jaw (articulated heavy roaring lower jaw with lower tusks & frost beard)
-  part('jaw', 'head', hinge, [-6, 33, 19], [6, 40, 30], (draw) => {
+  sculptMatBone(kernel, 'jaw', 'head', hinge, [-6, 33, 19], [6, 40, 30], (draw) => {
     draw.loft(head, 20, 28, mouth.lower);
     // Lower canine tusks & shaggy snow-white chin beard
     for (const s of [-1, 1]) {
       fillCapsule(draw, [s * 2.3, 37.2, 26.8], [s * 2.5, 39.2, 27.8], 0.8, 0.45, PAL.fangIvory, 6);
     }
     fillEllipsoid(draw, 0, 35.0, 23.6, 3.8, 2.2, 3.4, PAL.furSnow);
+    for (let z = 23; z <= 27; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const floorY = 38 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = floorY + 1; y <= 40; y++) draw.clear(x, y, z);
+        draw.point(x, floorY, z, PAL.tongue);
+      }
+    }
   });
 
   // 7. Massive Knuckle-Walking Long Forearms with Glacial Ice Crystal Bracers (flush at y = 0)
@@ -582,7 +599,7 @@ export function buildWhitefurSnowApeRig(assetId = ASSET_ID, ctx = {}) {
     };
   }
   return Object.assign(handle, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 22, tip: 28 },
     availableActions: AVAILABLE_ACTIONS,
     motionProfile: MOTION_PROFILE,
     motionFit: MOTION_FIT,

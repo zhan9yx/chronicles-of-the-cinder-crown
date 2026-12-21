@@ -302,10 +302,10 @@ export function buildSilversilkSpiderRig(assetId = ASSET_ID, ctx = {}) {
   const vs = ctx.voxelSizeMeters ?? VOXEL_SIZE;
 
   // Venomous chelicerae & lower mouthparts articulated via oralSculpt
-  const hinge = [0, 12, 15];
+  const hinge = [0, 12, 14];
   const mouth = oralSculpt(head, {
     hinge,
-    lip: (z) => 12.2 - 0.12 * Math.max(0, z - 15),
+    lip: (z) => 12.2 - 0.12 * Math.max(0, z - 14),
     tip: 20,
     baleen: false,
     skin: (x, y, z, ny) => shadeCephalothorax(x, y, z, ny),
@@ -314,11 +314,11 @@ export function buildSilversilkSpiderRig(assetId = ASSET_ID, ctx = {}) {
     tongue: PAL.tongue,
   });
 
-  const plugTorsoPelvis = loftSocketPlug(body, -4, -1, 0.24, 2);
+  const plugTorsoPelvis = loftSocketPlug(body, -4, -1, 0.36, 3);
   const plugHeadTorso = loftSocketPlug(head, 12, -1, 0.28, 2);
 
   const kernel = rig(assetId, vs, 'arachnid', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 15, tip: 20 },
     limits: SPIDER_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
@@ -329,8 +329,8 @@ export function buildSilversilkSpiderRig(assetId = ASSET_ID, ctx = {}) {
   const part = sculptor(kernel);
 
   // 1. Pelvis (plump segmented silver-silk filigree abdomen)
-  part('pelvis', 'root', [0, 18, -17], [-13, 8, -33], [13, 30, -2], (draw) => {
-    draw.loft(body, -31, -3, shadeAbdomen);
+  part('pelvis', 'root', [0, 18, -17], [-13, 8, -33], [13, 30, 0], (draw) => {
+    draw.loft(body, -31, -1, shadeAbdomen);
     // Raised dorsal violet-silver armor ridges on abdomen
     for (const s of [-1, 1]) {
       for (let z = -26; z <= -12; z += 5) {
@@ -351,7 +351,7 @@ export function buildSilversilkSpiderRig(assetId = ASSET_ID, ctx = {}) {
   });
 
   // 3. Torso (vaulted armored cephalothorax leg hub)
-  part('torso', 'pelvis', [0, 15, 4], [-10, 8, plugTorsoPelvis.from], [10, 23, 15], (draw) => {
+  part('torso', 'pelvis', [0, 15, -3], [-10, 8, plugTorsoPelvis.from], [10, 23, 15], (draw) => {
     plugTorsoPelvis.draw(draw.loft, evalColor(PAL.chitinBlack, 0, 15, -4));
     draw.loft(body, -4, 14, shadeCephalothorax);
     // Vaulted carapace ridge & radial leg socket armor
@@ -363,12 +363,21 @@ export function buildSilversilkSpiderRig(assetId = ASSET_ID, ctx = {}) {
     plugHeadTorso.draw(draw.loft, evalColor(PAL.chitinViolet, 0, 14, 12));
     draw.loft(head, 11, 20, (x, y, z, ny, nx, depth) => mouth.upper(x, y, z, ny, nx, depth));
 
-    // Seal back wall of oral cavity
-    for (let z = hinge[2] - 2; z <= mouth.meta.back; z++) {
-      for (let x = -3; x <= 3; x++) {
-        for (let y = hinge[1] - 1; y <= hinge[1] + 2; y++) {
-          draw.point(x, y, z, z >= hinge[2] ? PAL.throat : evalColor(PAL.chitinDeep, x, y, z));
+    // Seal back wall of oral cavity and sculpt vaulted palate roof
+    for (let z = hinge[2] - 2; z <= 15; z++) {
+      for (let x = -4; x <= 4; x++) {
+        for (let y = hinge[1] - 3; y <= hinge[1] + 4; y++) {
+          draw.point(x, y, z, z >= hinge[2] ? mouth.meta.throat : evalColor(PAL.chitinDeep, x, y, z));
         }
+      }
+    }
+    for (let z = 16; z <= 19; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 13 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 8; y < roofY; y++) draw.clear(x, y, z);
+        draw.point(x, roofY, z, PAL.palate);
+        draw.point(x, roofY + 1, z, PAL.palate);
       }
     }
 
@@ -411,8 +420,16 @@ export function buildSilversilkSpiderRig(assetId = ASSET_ID, ctx = {}) {
   });
 
   // 5. Jaw (lower chelicerae & curved venomous obsidian fangs via oralSculpt)
-  part('jaw', 'head', hinge, [-5, 7, 15], [5, 13, 25], (draw) => {
-    draw.loft(head, 15, 20, mouth.lower);
+  sculptMatBone(kernel, 'jaw', 'head', hinge, [-5, 7, 14], [5, 13, 25], (draw) => {
+    draw.loft(head, 14, 20, mouth.lower);
+    for (let z = 16; z <= 19; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const floorY = 12 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = floorY + 1; y <= 13; y++) draw.clear(x, y, z);
+        draw.point(x, floorY, z, PAL.tongue);
+      }
+    }
     // Curved venomous obsidian fangs with glowing venom tips
     for (const s of [-1, 1]) {
       fillCapsule(draw, [s * 2.4, 11.4, 20.2], [s * 1.8, 9.0, 23.4], 0.95, 0.65, PAL.fangObsidian, 8);
@@ -491,7 +508,7 @@ export function buildSilversilkSpiderRig(assetId = ASSET_ID, ctx = {}) {
     };
   }
   return Object.assign(handle, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 15, tip: 20 },
     availableActions: AVAILABLE_ACTIONS,
     motionProfile: MOTION_PROFILE,
     motionFit: MOTION_FIT,

@@ -300,7 +300,7 @@ export function buildVisual(ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 27 },
     lodStep: 2,
   });
 
@@ -350,12 +350,28 @@ export function buildVisual(ctx = {}) {
       if (z >= 27) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+        if (oral === mouth.meta.throat || oral === PAL.palate || oral === PAL.gum) return oral;
       }
       // Dark nostrils & nose tip
       if (z >= 34 && Math.abs(x) <= 2 && v >= -0.15) return PAL.noseDark;
       return shadeFace(x, y, z, v);
     });
+
+    // Vaulted palate roof & sealed throat bulkhead
+    for (let z = 28; z <= 34; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const vault = ax === 0 ? 3 : ax === 1 ? 2 : 0;
+        const yRoof = 36 + vault;
+        for (let y = 35; y < yRoof; y++) clear(x, y, z);
+        point(x, yRoof, z, ax <= 1 ? PAL.palate : PAL.gum);
+      }
+    }
+    for (let z = 25; z <= 27; z++) {
+      for (let y = 33; y <= 40; y++) {
+        for (let x = -3; x <= 3; x++) point(x, y, z, mouth.meta.throat);
+      }
+    }
 
     // Iconic fluffy cream-white wool tuft perched on the sheep's crown & brow
     addWoolPuff(point, 0, 47.0, 23, 5.4, 3.2, 4.4);
@@ -379,7 +395,6 @@ export function buildVisual(ctx = {}) {
           const col = isGlint ? PAL.eyeGlint : isPupil ? PAL.eyePupil : PAL.eyeAmber;
           point(s * 4, ey, ez, col, 'eye_cornea');
           point(s * 5, ey, ez, col, 'eye_cornea');
-          point(s * 6, ey, ez, col, 'eye_cornea');
         }
       }
       for (let ez = 26; ez <= 28; ez++) {
@@ -394,7 +409,22 @@ export function buildVisual(ctx = {}) {
 
   // 5. JAW: Articulated lower ovine jaw via oralSculpt
   part('jaw', 'head', [0, 35.6, 27], [-5, 32, 26], [5, 38, 35], ({ point, rod, loft }) => {
-    loft(SHEEP_PROFILE, 27, 34, mouth.lower);
+    loft(SHEEP_PROFILE, 27, 34, (x, y, z, v, u, depth) => {
+      if (z >= 28 && z <= 34 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const troughY = 36 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        if (y > troughY) return null;
+        if (y === troughY) return ax <= 1 ? PAL.tongue : PAL.gum;
+      }
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    for (let z = 28; z <= 33; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const troughY = 36 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        point(x, troughY, z, ax <= 1 ? PAL.tongue : PAL.gum);
+      }
+    }
   });
 
   // 6 & 7. EAR_L / EAR_R: Drooping dark charcoal-brown sheep ears with dusty-rose inner lining
@@ -470,26 +500,26 @@ export function buildVisual(ctx = {}) {
       );
     });
 
-    const lLo = [sx - 3, 3, Math.min(kneeZ, ankleZ) - 3];
+    const lLo = [sx - 3, 2, Math.min(kneeZ, ankleZ) - 3];
     const lHi = [sx + 3, 17, Math.max(kneeZ, ankleZ) + 3];
     part(`leg_${id}_lower`, `leg_${id}_upper`, [sx, 15, kneeZ], lLo, lHi, ({ rod }) => {
       rod(
         [
-          [sx, 15, kneeZ, 2.0],
-          [sx, 9.5, Math.round((kneeZ + ankleZ) * 0.5), 1.8],
-          [sx, 4, ankleZ, 1.8],
+          [sx, 15, kneeZ, 2.2],
+          [sx, 9.5, Math.round((kneeZ + ankleZ) * 0.5), 2.1],
+          [sx, 2.5, ankleZ, 2.1],
         ],
         PAL.legDark
       );
     });
 
     const pLo = [sx - 3, 0, ankleZ - 3];
-    const pHi = [sx + 3, 6, ankleZ + 4];
+    const pHi = [sx + 3, 7, ankleZ + 4];
     part(`leg_${id}_paw`, `leg_${id}_lower`, [sx, 4, ankleZ], pLo, pHi, ({ point, rod }) => {
       rod(
         [
-          [sx, 4, ankleZ, 1.8],
-          [sx, 2.4, ankleZ + 0.4, 1.9],
+          [sx, 5.5, ankleZ, 2.1],
+          [sx, 2.2, ankleZ + 0.4, 2.1],
         ],
         PAL.legDark
       );

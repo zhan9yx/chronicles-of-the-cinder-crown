@@ -177,7 +177,8 @@ function shadeAmberMembrane(x, y, z, v) {
   if (y < 0) return null;
   // Carve inner cavity (radius 10.5 around [0, 15, 0]) so `core` sits strictly inside
   const dCore = Math.hypot(x, (y - 15) * 1.15, z);
-  if (dCore < 10.5 && y > 3) return null;
+  const inStalk = x * x + z * z <= 14 && y <= 15;
+  if (dCore < 10.5 && y > 3 && !inStalk) return null;
 
   const rHoriz = Math.hypot(x, z);
   // Concentric drip-ripple highlights on upper dome
@@ -367,8 +368,8 @@ function sculptorWithEyeMat(r) {
       }
       for (let dx = 2; dx <= 3; dx += 1) {
         for (let dy = 15; dy <= 17; dy += 1) {
+          point(sx * dx, dy, 4, CORE_GLOW, 'eye_cornea');
           point(sx * dx, dy, 5, CORE_GLOW, 'eye_cornea');
-          point(sx * dx, dy, 6, CORE_GLOW, 'eye_cornea');
         }
       }
     }

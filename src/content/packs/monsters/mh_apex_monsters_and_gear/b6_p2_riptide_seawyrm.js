@@ -314,8 +314,8 @@ export function build(ctx = {}) {
   // Seamless socket plugs across spine_3 <-> spine_0 <-> spine_1 <-> spine_2 <-> head
   const s0ToS3Plug = loftSocketPlug(BODY_PROFILE, -10, -1, 0.2, 2);
   const s3ToS0Plug = loftSocketPlug(BODY_PROFILE, -10, 1, 0.2, 2);
-  const s0ToS1Plug = loftSocketPlug(BODY_PROFILE, 14, 1, 0.2, 2);
-  const s1ToS0Plug = loftSocketPlug(BODY_PROFILE, 14, -1, 0.2, 2);
+  const s0ToS1Plug = loftSocketPlug(BODY_PROFILE, 14, 1, 0.48, 3);
+  const s1ToS0Plug = loftSocketPlug(BODY_PROFILE, 14, -1, 0.56, 3);
   const s1ToS2Plug = loftSocketPlug(BODY_PROFILE, 31, 1, 0.2, 2);
   const s2ToS1Plug = loftSocketPlug(BODY_PROFILE, 31, -1, 0.2, 2);
   const s2ToHeadPlug = loftSocketPlug(BODY_PROFILE, 46, 1, 0.2, 2);
@@ -325,7 +325,10 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 54, tip: 61 },
+    limits: {
+      spine_1: { rx: [-0.12, 0.12], ry: [-0.18, 0.18], rz: [-0.08, 0.08], bend: 0.18 },
+    },
     solve(n, t, clip) {
       const isSwim = clip === 'swim' || clip === 'run' || clip === 'walk' || clip === 'dive' || clip === 'surface';
       const isBite = clip === 'attack' || clip === 'attack_bite' || clip === 'attack_breath' || clip === 'roar' || clip === 'special';
@@ -360,10 +363,11 @@ export function build(ctx = {}) {
   const add = sculptor(builder);
 
   // 1. Spine 0 (Root Grounded Mid-Body Coil Keel at y = 0)
-  add('spine_0', 'root', [0, 8, 2], [-11, 0, -13], [11, 27, 17], ({ point, loft }) => {
-    loft(BODY_PROFILE, -10, 14, shadeRiptideSeawyrm);
+  add('spine_0', 'root', [0, 8, 2], [-11, 0, -13], [11, 27, Math.max(22, s0ToS1Plug.to + 2)], ({ point, rod, loft }) => {
+    loft(BODY_PROFILE, -10, 17, shadeRiptideSeawyrm);
     s0ToS3Plug.draw(loft, SCALE_DEEP_TEAL);
     s0ToS1Plug.draw(loft, SCALE_DEEP_TEAL);
+    rod([[0, 9.0, 11.0, 5.6], [0, 10.5, 19.0, 5.2]], SCALE_DEEP_TEAL);
 
     // Ensure grounded ventral contact strip strictly at y = 0
     for (let z = -6; z <= 10; z += 1) {
@@ -372,19 +376,20 @@ export function build(ctx = {}) {
       }
     }
     // Tall dorsal riptide wave-fin crest
-    for (let z = -9; z <= 13; z += 2) {
+    for (let z = -9; z <= 15; z += 2) {
       addWaveFinRay(point, z, 16, 9, -3);
     }
   });
 
   // 2. Spine 1 (Forward Rising Thoracic Segment)
-  add('spine_1', 'spine_0', [0, 9, 14], [-11, 2, 11], [11, 34, 34], ({ point, loft }) => {
-    loft(BODY_PROFILE, 14, 31, shadeRiptideSeawyrm);
+  add('spine_1', 'spine_0', [0, 9, 14], [-11, 0, Math.min(2, s1ToS0Plug.from - 2)], [11, 34, 34], ({ point, rod, loft }) => {
+    loft(BODY_PROFILE, 8, 31, shadeRiptideSeawyrm);
     s1ToS0Plug.draw(loft, SCALE_DEEP_TEAL);
+    rod([[0, 9.5, 16.0, 5.8], [0, 9.0, 4.0, 5.4]], SCALE_DEEP_TEAL);
     s1ToS2Plug.draw(loft, SCALE_DEEP_TEAL);
 
-    for (let z = 15; z <= 30; z += 2) {
-      const yTop = Math.round(16 + (z - 14) * 0.65);
+    for (let z = 11; z <= 30; z += 2) {
+      const yTop = Math.round(16 + Math.max(0, z - 14) * 0.65);
       addWaveFinRay(point, z, yTop, 10, -4);
     }
   });
@@ -466,6 +471,25 @@ export function build(ctx = {}) {
         point(tx, 28, tz, FANG_IVORY);
       }
     }
+    // Sealed throat bulkhead + vaulted palate cavity
+    for (let z = 51; z <= 54; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 28; y <= 32; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 56; z <= 58; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 31 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 25; y < roofY; y++) clear(x, y, z);
+        point(x, roofY, z, ORAL_PALATE);
+      }
+    }
+    for (let z = 59; z <= 67; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 29; y <= 30; y++) clear(x, y, z);
+      }
+    }
   });
 
   // 6. Articulated Flowing Sea-Dragon Barbels (`barbel_L`, `barbel_R`)
@@ -488,12 +512,33 @@ export function build(ctx = {}) {
   }
 
   // 7. Jaw (Wide Articulated Fanged Leviathan Mandible)
-  add('jaw', 'head', [0, 30, 52], [-6, 25, 51], [6, 32, 67], ({ point, rod, loft }) => {
-    loft(BODY_PROFILE, 52, 66, mouth.lower);
-    mouth.dentition({ point }, false);
+  add('jaw', 'head', [0, 30, 52], [-6, 25, 52], [6, 32, 67], ({ point, rod, loft }) => {
+    const troughAt = (x) => {
+      const ax = Math.abs(x);
+      return 29 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+    };
+    const safePt = (x, y, z, col) => {
+      if (z >= 56 && z <= 58 && Math.abs(x) <= 2 && y > troughAt(x)) return;
+      point(x, y, z, col);
+    };
+    for (let z = 52; z <= 54; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 29; y <= 31; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    loft(BODY_PROFILE, 52, 66, (x, y, z, v, u, depth) => {
+      if (z >= 56 && z <= 58 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    mouth.dentition({ point: safePt }, false);
     for (const sx of [-1, 1]) {
-      point(sx * 3, 31, 63, FANG_IVORY);
-      point(sx * 4, 31, 59, FANG_IVORY);
+      safePt(sx * 3, 31, 63, FANG_IVORY);
+      safePt(sx * 4, 31, 59, FANG_IVORY);
+    }
+    for (let z = 56; z <= 58; z++) {
+      for (let x = -2; x <= 2; x++) {
+        point(x, troughAt(x), z, ORAL_TONGUE);
+      }
     }
   });
 
@@ -617,8 +662,8 @@ export function createInstance(config = {}) {
       return build({
         lodLevel: 0,
         eyeProfile: EYE_PROFILE,
-  eyeSockets: EYE_SOCKETS,
-  motionProfile: MOTION_PROFILE,
+        eyeSockets: EYE_SOCKETS,
+        motionProfile: MOTION_PROFILE,
         availableActions: AVAILABLE_ACTIONS,
         motionFit: MOTION_FIT,
       });

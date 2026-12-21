@@ -325,8 +325,8 @@ function buildPrawnRig(id = ASSET_ID, ctx = {}) {
         for (const y of [11, 12, 13]) {
           for (const z of [41, 42, 43]) {
             draw.clear(s * dx, y, z);
-            if (z === 43 && dx === 7 && y === 12) continue;
-            const col = z === 43 && y === 13 && dx === 7 ? PAL.eyeGlint : PAL.eyeBlack;
+            if (dx === 8 || z === 43) continue;
+            const col = z === 42 && y === 13 && dx === 7 ? PAL.eyeGlint : PAL.eyeBlack;
             draw.point(s * dx, y, z, col, 'eye_cornea');
           }
         }

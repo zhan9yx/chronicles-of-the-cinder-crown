@@ -578,6 +578,7 @@ export function buildVisual(ctx = {}) {
   // 10. Articulated Lower Reptilian Jaw with oral cavity, gums, tongue, and condyle plug
   part('jaw', 'head', [0, 41, 38], [-9, 29, 33], [9, 45, 60], (draw) => {
     draw.loft(headProfile, 37, 59, mouth.lower);
+    draw.rod([[-3.2, 41, 38, 2.8], [3.2, 41, 38, 2.8]], mouth.meta.gum);
   });
 
   // 11-16. Forelegs: Splayed Muscular Reptilian Arm -> Lower Foreleg (y >= 4) -> 3-Toed Clawed Foot (y = 0..7)

@@ -279,7 +279,7 @@ function buildMossbackStoneTortoiseRig(id = ASSET_ID, ctx = {}) {
   const plugHead = loftSocketPlug(HEAD_PROFILE, 30, 1, 0.36, 2);
 
   const kernel = rig(id, VOXEL_SIZE, 'quadruped', rigCtx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 34, tip: 41 },
     limits: TORTOISE_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -352,7 +352,7 @@ function buildMossbackStoneTortoiseRig(id = ASSET_ID, ctx = {}) {
       plugHead.draw(draw.loft, PAL.skinOlive);
       draw.loft(HEAD_PROFILE, 30, 42, mouth.upper);
       mouth.dentition(draw, true);
-      draw.rod([[0, 14.2, 41.2, 1.4], [0, 12.8, 42.2, 1.1]], PAL.beakHorn);
+      draw.rod([[0, 16.0, 41.0, 1.1], [0, 15.6, 42.2, 0.9]], PAL.beakHorn);
       // Option B Living Eyes at exact original coordinates
       for (const s of [-1, 1]) {
         for (const dx of [4, 5, 6]) {
@@ -374,12 +374,48 @@ function buildMossbackStoneTortoiseRig(id = ASSET_ID, ctx = {}) {
           }
         }
       }
+      // Sealed throat bulkhead + vaulted palate cavity
+      for (let z = 31; z <= 34; z++) {
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 12; y <= 16; y++) point(x, y, z, mouth.meta.throat);
+        }
+      }
+      for (let z = 36; z <= 38; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const roofY = 15 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+          for (let y = 10; y < roofY; y++) clear(x, y, z);
+          point(x, roofY, z, PAL.palate);
+        }
+      }
+      for (let z = 39; z <= 43; z++) {
+        for (let x = -1; x <= 1; x++) {
+          for (let y = 10; y <= 14; y++) clear(x, y, z);
+        }
+      }
     });
   }
 
   // 4. JAW (articulated lower tortoise beak carved by oralSculpt)
-  part('jaw', 'head', [0, 14, 34], [-5, 10, 32], [5, 16, 42], (draw) => {
-    draw.loft(HEAD_PROFILE, 33, 41, mouth.lower);
+  part('jaw', 'head', [0, 14, 32], [-5, 9, 32], [5, 16, 42], (draw) => {
+    const troughAt = (x) => {
+      const ax = Math.abs(x);
+      return 13 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+    };
+    for (let z = 32; z <= 34; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 13; y <= 15; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    draw.loft(HEAD_PROFILE, 32, 41, (x, y, z, v, u, depth) => {
+      if (z >= 36 && z <= 38 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    for (let z = 36; z <= 38; z++) {
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, troughAt(x), z, PAL.tongue);
+      }
+    }
   });
 
   // 5. SHORT STUBBY TAIL (`tail_0`)
@@ -392,12 +428,13 @@ function buildMossbackStoneTortoiseRig(id = ASSET_ID, ctx = {}) {
     const side = s < 0 ? 'L' : 'R';
     for (const front of [true, false]) {
       const tag = (front ? 'F' : 'B') + side;
-      const lx = s * 13.5;
+      const lx = s * 13;
       const lz = front ? 13 : -13;
 
-      part(`leg_${tag}_upper`, 'torso', [lx, 10, lz], [lx - 6, 4, lz - 6], [lx + 6, 14, lz + 6], (draw) => {
+      part(`leg_${tag}_upper`, 'torso', [lx, 10, lz], [s > 0 ? lx - 10 : lx - 6, 4, lz - 6], [s < 0 ? lx + 10 : lx + 6, 18, lz + 6], (draw) => {
         draw.rod(
           [
+            [lx - s * 5.0, 14.0, lz - Math.sign(lz) * 2.0, 4.6],
             [lx - s * 1.5, 11.2, lz, 4.0],
             [lx + s * 1.0, 6.2, lz + (front ? 1.0 : -0.5), 3.6],
           ],

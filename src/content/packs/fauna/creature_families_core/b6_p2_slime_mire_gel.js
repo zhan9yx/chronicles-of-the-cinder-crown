@@ -52,10 +52,10 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'torso',
     bounds: Object.freeze({
-      min: Object.freeze([-0.105, 0.27, 0.285]),
-      max: Object.freeze([-0.075, 0.345, 0.315]),
+      min: Object.freeze([-0.105, 0.21, 0.24]),
+      max: Object.freeze([-0.075, 0.27, 0.27]),
     }),
-    center: Object.freeze([-0.09, 0.3, 0.3]),
+    center: Object.freeze([-0.09, 0.2325, 0.255]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.015,
     pupilShape: 'GlowingCore',
@@ -67,10 +67,10 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'R',
     bone: 'torso',
     bounds: Object.freeze({
-      min: Object.freeze([0.09, 0.27, 0.285]),
-      max: Object.freeze([0.12, 0.345, 0.315]),
+      min: Object.freeze([0.09, 0.21, 0.24]),
+      max: Object.freeze([0.12, 0.27, 0.27]),
     }),
-    center: Object.freeze([0.105, 0.3, 0.3]),
+    center: Object.freeze([0.105, 0.2325, 0.255]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.015,
     pupilShape: 'GlowingCore',
@@ -307,42 +307,78 @@ function sculptSurfaceDetails(draw, pal) {
   ]) {
     draw.rod([[bx, by, bz, 1.35], [bx, by + 1.0, bz, 0.95]], pal.dewDrop);
   }
-  // Option B recessed bioluminescent eyespots on front membrane (+Z): clear outer recess, dark backing, 2x2+ cornea, 2-vox gel brow & lower rim
+  // Option B recessed bioluminescent eyespots flush within the curved front (+Z) gel dome: clear 1-vox outer recess at z=18, dark backing at z=15, 2x2x2 cornea at z=16..17, flush upper/lower gel brow rims
   for (const s of [-1, 1]) {
     for (const dx of [6, 7]) {
-      for (const dy of [19, 20]) {
-        if (typeof draw.clear === 'function') draw.clear(s * dx, dy, 20);
-        draw.point(s * dx, dy, 17, 0x101812);
-        draw.point(s * dx, dy, 19, pal.eyeDark, 'eye_cornea');
-        draw.point(s * dx, dy, 20, (dy === 20 && dx === 6) ? pal.eyeGlow : pal.eyeDark, 'eye_cornea');
+      for (const dy of [15, 16]) {
+        if (typeof draw.clear === 'function') {
+          draw.clear(s * dx, dy, 18);
+          draw.clear(s * dx, dy, 19);
+        }
+        draw.point(s * dx, dy, 15, 0x101812);
+        draw.point(s * dx, dy, 16, pal.eyeDark, 'eye_cornea');
+        draw.point(s * dx, dy, 17, (dy === 16 && dx === 6) ? pal.eyeGlow : pal.eyeDark, 'eye_cornea');
       }
-      for (const by of [21, 22]) {
-        draw.point(s * dx, by, 19, pal.gelRim, 'eyelid_skin');
-        draw.point(s * dx, by, 20, pal.gelRim, 'eyelid_skin');
-      }
-      draw.point(s * dx, 18, 19, pal.gelRim, 'eyelid_skin');
-      draw.point(s * dx, 18, 20, pal.gelRim, 'eyelid_skin');
+      // Flush upper brow rim following the curved dome contour (z=16..17 at y=18, z=16..18 at y=17)
+      draw.point(s * dx, 18, 16, pal.gelRim, 'eyelid_skin');
+      draw.point(s * dx, 18, 17, pal.gelRim, 'eyelid_skin');
+      draw.point(s * dx, 17, 16, pal.gelRim, 'eyelid_skin');
+      draw.point(s * dx, 17, 17, pal.gelRim, 'eyelid_skin');
+      draw.point(s * dx, 17, 18, pal.gelRim, 'eyelid_skin');
+      // Flush lower orbital rim at y=14, z=17..18
+      draw.point(s * dx, 14, 17, pal.gelRim, 'eyelid_skin');
+      draw.point(s * dx, 14, 18, pal.gelRim, 'eyelid_skin');
     }
   }
 }
 
 function applyMireGelMotion(n, t, clip) {
   const a = String(clip || 'idle').toLowerCase();
-  if (a !== 'graze') return;
   const key = n.name;
   const r = n.rotation;
   const p = n.position;
-  const wave = Math.sin(t * 3.2);
-  if (key === 'torso' || n.main) {
-    p.z += 0.018 + 0.010 * wave;
-    r.x += 0.10 + 0.04 * wave;
-    r.z += 0.04 * Math.cos(t * 2.4);
-  } else if (key === 'core') {
-    r.x += 0.08 * wave;
-    r.y += 0.14 * Math.sin(t * 2.0);
-  } else if (key === 'crest') {
-    r.x += 0.18 + 0.07 * Math.sin(t * 3.2 - 0.5);
-    r.z += 0.06 * Math.cos(t * 2.4 - 0.4);
+  if (a === 'graze') {
+    const wave = Math.sin(t * 3.2);
+    if (key === 'torso' || n.main) {
+      p.z += 0.018 + 0.010 * wave;
+      r.x += 0.10 + 0.04 * wave;
+      r.z += 0.04 * Math.cos(t * 2.4);
+    } else if (key === 'core') {
+      r.x += 0.08 * wave;
+      r.y += 0.14 * Math.sin(t * 2.0);
+    } else if (key === 'crest') {
+      r.x += 0.18 + 0.07 * Math.sin(t * 3.2 - 0.5);
+      r.z += 0.06 * Math.cos(t * 2.4 - 0.4);
+    }
+  } else if (a === 'walk') {
+    const w = Math.sin(t * 5.2);
+    const hop = Math.max(0, w);
+    if (key === 'torso' || n.main) {
+      p.y += 0.018 * hop;
+      r.x += 0.09 * w;
+      r.z += 0.045 * Math.cos(t * 2.6);
+    } else if (key === 'core') {
+      p.y += 0.008 * Math.sin(t * 5.2 - 0.6);
+      r.y += 0.18 * Math.sin(t * 2.6);
+    } else if (key === 'crest') {
+      r.x -= 0.14 * w;
+      r.z += 0.08 * Math.cos(t * 2.6 - 0.4);
+    }
+  } else if (a === 'pulse' || a === 'special') {
+    const w = Math.sin(t * 6.4);
+    if (key === 'torso' || n.main) {
+      p.y += 0.012 * (0.5 + 0.5 * w);
+      r.x += 0.06 * w;
+      r.y += 0.08 * Math.cos(t * 3.2);
+    } else if (key === 'core') {
+      p.y += 0.014 * w;
+      r.y += 0.32 * Math.sin(t * 3.2);
+      r.x += 0.12 * Math.cos(t * 6.4);
+    } else if (key === 'crest') {
+      p.y += 0.010 * w;
+      r.x += 0.16 * w;
+      r.z += 0.10 * Math.sin(t * 3.2);
+    }
   }
 }
 
@@ -426,6 +462,7 @@ function sculptBoneWithMat(model, name, parent, pivot, lo, hi, draw) {
   model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
     const [a, b, c] = lo;
     const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
     const rod = (nodes, color, matKey = 1) => g.sculptTaperedSpine(
       nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
       { color, stepsPerSeg: 44, matKey },
@@ -442,7 +479,7 @@ function sculptBoneWithMat(model, name, parent, pivot, lo, hi, draw) {
         }
       }
     }
-    draw({ point, rod, loft });
+    draw({ point, clear, rod, loft });
   });
 }
 

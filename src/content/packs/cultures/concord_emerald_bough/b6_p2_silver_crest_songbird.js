@@ -287,9 +287,10 @@ function drawWarblerLegUpper(draw, hip, knee) {
 function drawWarblerLegLower(draw, knee, ankle) {
   draw.rod(
     [
-      [knee[0], knee[1] + 0.4, knee[2], 0.85],
-      [(knee[0] + ankle[0]) * 0.5, (knee[1] + ankle[1]) * 0.5, (knee[2] + ankle[2]) * 0.5 - 0.6, 0.72],
-      [ankle[0], ankle[1] + 0.3, ankle[2], 0.68],
+      [knee[0], knee[1] + 2.6, knee[2], 1.15],
+      [knee[0], knee[1] + 0.4, knee[2], 0.92],
+      [(knee[0] + ankle[0]) * 0.5, (knee[1] + ankle[1]) * 0.5, (knee[2] + ankle[2]) * 0.5 - 0.6, 0.78],
+      [ankle[0], ankle[1] + 0.3, ankle[2], 0.72],
     ],
     PAL.LEG_BARK
   );
@@ -348,7 +349,7 @@ export function buildVisual(ctx = {}) {
   const plugT1 = loftSocketPlug(WARBLER_PROFILE, -18, 1, 0.38, 2);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 22, tip: 28 },
     limits: WARBLER_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -357,7 +358,7 @@ export function buildVisual(ctx = {}) {
   });
   const _origBone = model.bone.bind(model);
   model.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
-    if (boneName !== 'head' || typeof drawFn !== 'function') {
+    if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
     return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
@@ -381,33 +382,50 @@ export function buildVisual(ctx = {}) {
           g.clear(gx, gy, gz);
         }
       };
-      // Option B recessed eye socket cavity + solid dark backing
-      for (const _es of [-1, 1]) {
-        for (let _oy = 0; _oy <= 1; _oy++) {
-          for (let _oz = 0; _oz <= 1; _oz++) {
-            for (let _ox = 0; _ox <= 1; _ox++) clearSem(_es * (5 + _ox), 25 + _oy, 19 + _oz);
-            stampSem(_es * 4, 25 + _oy, 19 + _oz, 0x111014, 1);
+      if (boneName === 'head') {
+        // Option B recessed eye socket cavity + solid dark backing (recess >= 1.0 vox)
+        for (const s of [-1, 1]) {
+          for (let oy = 0; oy <= 1; oy++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              clearSem(s * 5, 25 + oy, 19 + oz);
+              clearSem(s * 6, 25 + oy, 19 + oz);
+              stampSem(s * 4, 25 + oy, 19 + oz, 0x111014, 1);
+              const isPupil = oy === 0 && oz === 1;
+              stampSem(s * 5, 25 + oy, 19 + oz, isPupil ? 0xf2f6fa : 0x1c1a1e, 'eye_cornea');
+            }
+            stampSem(s * 5, 25 + oy, 18, 0x111014, 1);
           }
-          stampSem(_es * 5, 25 + _oy, 18, 0x111014, 1);
+          for (let ax = 4; ax <= 6; ax++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              stampSem(s * ax, 27, 19 + oz, 0x9aa6b5, 'eyelid_skin');
+              stampSem(s * ax, 24, 19 + oz, 0x9aa6b5, 'eyelid_skin');
+            }
+          }
+        }
+        // Throat bulkhead (z = 21..22) + vaulted palate roof (z = 24..25) + open oral airway
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 21; y <= 25; y++) {
+            for (let z = 21; z <= 22; z++) stampSem(x, y, z, mouth.meta.throat, 1);
+          }
+          const yRoof = 23 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+          for (let z = 24; z <= 25; z++) {
+            for (let y = 19; y < yRoof; y++) clearSem(x, y, z);
+            stampSem(x, yRoof, z, PAL.PALATE, 1);
+          }
+        }
+        for (let z = 25; z <= 28; z++) {
+          for (let x = -1; x <= 1; x++) clearSem(x, 22, z);
+        }
+      } else if (boneName === 'jaw') {
+        // Cupped lower oral tongue trough (z = 24..25)
+        for (let x = -2; x <= 2; x++) {
+          const yTop = 23 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+          for (let z = 24; z <= 25; z++) {
+            for (let y = 20; y <= 25; y++) clearSem(x, y, z);
+            for (let y = 19; y <= yTop; y++) stampSem(x, y, z, PAL.TONGUE, 1);
+          }
         }
       }
-        for (const s of [-1, 1]) {
-          const ex = s * 5;
-          for (let ox = 0; ox <= 1; ox++) {
-            for (let oy = 0; oy <= 1; oy++) {
-              for (let oz = 0; oz <= 1; oz++) {
-                const isPupil = ox === 0 && oy === 0 && oz === 1;
-                stampSem(ex + s * ox, 25 + oy, 19 + oz, isPupil ? 0xf2f6fa : 0x1c1a1e, 'eye_cornea');
-              }
-            }
-          }
-          for (let ox = -1; ox <= 1; ox++) {
-            for (let oz = 0; oz <= 1; oz++) {
-              stampSem(ex + ox, 25 + 2, 19 + oz, 0x9aa6b5, 'eyelid_skin');
-              stampSem(ex + ox, 25 - 1, 19 + oz, 0x9aa6b5, 'eyelid_skin');
-            }
-          }
-        }
     });
   };
 
@@ -613,7 +631,7 @@ export function buildVisual(ctx = {}) {
     part(`leg_${leg.suffix}_upper`, 'spine_0', hip, [xMin, 5, -6], [xMax, 14, 3], (draw) => {
       drawWarblerLegUpper(draw, hip, knee);
     });
-    part(`leg_${leg.suffix}_lower`, `leg_${leg.suffix}_upper`, knee, [xMin, 2, -6], [xMax, 10, 4], (draw) => {
+    part(`leg_${leg.suffix}_lower`, `leg_${leg.suffix}_upper`, knee, [xMin, 2, -6], [xMax, 12, 4], (draw) => {
       drawWarblerLegLower(draw, knee, ankle);
     });
     part(`talon_${leg.suffix}`, `leg_${leg.suffix}_lower`, ankle, [xMin, 0, -5], [xMax, 6, 5], (draw) => {

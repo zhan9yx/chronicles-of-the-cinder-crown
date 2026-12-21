@@ -120,7 +120,7 @@ export const MOTION_PROFILE = Object.freeze({
   eyeSockets: EYE_SOCKETS,
   archetype: 'quadruped',
   idle: 'forage',
-  strideHz: 2.12,
+  strideHz: 1.8,
   sway: 0.062,
   lateral: 0.025,
   counter: 0.055,
@@ -424,7 +424,7 @@ export function build(ctx = {}) {
 function sculptorWithHeadMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, draw) => {
-    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, draw);
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
@@ -540,14 +540,35 @@ function sculptorWithHeadMat(r) {
       // Pair of extra-broad axe-blade upward-curved ivory tusks
       addSplitwoodAxeTusk(point, sx);
     }
+    for (let z = 41; z <= 44; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = 23 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 18; y < yRoof; y++) clear(x, y, z);
+        point(x, yRoof, z, ORAL_PALATE);
+      }
+    }
+    for (let z = 42; z <= 47; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 21; y <= 23; y++) clear(x, y, z);
+      }
+    }
   });
 
   // 5. Jaw: Heavy Articulated Lower Mandible
-  add('jaw', 'head', [0, 22, 36], [-6, 17, 35], [6, 24, 48], ({ point, rod, loft }) => {
+  add('jaw', 'head', [0, 22, 36], [-6, 17, 35], [6, 24, 48], ({ point, clear, rod, loft }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     rod([[-2.283, 22.6, 36, 3.25], [2.283, 22.6, 36, 3.25]], mouth.meta.gum);
     loft(BODY_PROFILE, 36, 47, mouth.lower);
     mouth.dentition({ point }, false);
+    for (let z = 41; z <= 44; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yTop = 22 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 18; y <= 24; y++) clear(x, y, z);
+        for (let y = 17; y <= yTop; y++) point(x, y, z, ORAL_TONGUE);
+      }
+    }
   });
 
   // 6. Alert Pointed Woodland Boar Ears (`ear_L`, `ear_R`)

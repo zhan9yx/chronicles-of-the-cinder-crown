@@ -401,6 +401,23 @@ export function buildVisual(ctx = {}) {
     loft(headProfile, 34, 54, mouth.upper);
     headPlug.draw(loft, pal.bayDark);
     mouth.dentition(ops, true);
+    // Seal oral throat back-wall and sculpt vaulted palate roof
+    for (let z = 40; z <= mouth.meta.back; z++) {
+      for (let x = -4; x <= 4; x++) {
+        for (let y = 68; y <= 76; y++) {
+          point(x, y, z, z >= 41 ? mouth.meta.throat : pal.bayDark(x, y, z));
+        }
+      }
+    }
+    for (let z = mouth.meta.back + 1; z <= 53; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 73 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 66; y < roofY; y++) clear(x, y, z);
+        point(x, roofY, z, pal.oralPalateHex);
+        point(x, roofY + 1, z, pal.oralPalateHex);
+      }
+    }
     // Steel chanfron brow boss & golden forehead ridge crest
     box(point, -2, 82, 38, 2, 84, 44, pal.goldTrim);
     rod([[0, 83, 41, 1.5], [0, 86, 43, 0.9]], pal.goldTrim);
@@ -432,13 +449,23 @@ export function buildVisual(ctx = {}) {
   });
 
   // 6. Jaw (OralSculpt lower jaw + steel bridle bit bar for LOD1 robustness)
-  part('jaw', 'head', jawHinge, [-7, 64, 39], [7, 76, 55], ops => {
-    const { point, rod, loft } = ops;
+  sculptMatBone(r, 'jaw', 'head', jawHinge, [-7, 64, 39], [7, 76, 55], ops => {
+    const { point, clear, rod, loft } = ops;
     loft(headProfile, jawHinge[2], 54, mouth.lower);
     mouth.dentition(ops, false);
     // Solid lower chin & steel bridle curb-bit bar (guarantees non-empty LOD1)
     box(point, -3, 67, 42, 3, 70, 52, pal.bayDark);
     rod([[-5, 69.5, 48.5, 1.1], [5, 69.5, 48.5, 1.1]], pal.steelLight);
+    // Contoured tongue trough
+    for (let z = mouth.meta.back + 1; z <= 53; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const floorY = 72 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = floorY + 1; y <= 76; y++) clear(x, y, z);
+        point(x, floorY, z, pal.oralTongueHex);
+        point(x, floorY - 1, z, pal.oralTongueHex);
+      }
+    }
   });
 
   // 7. Flowing 3-Segment Warhorse Tail (tail_0 -> tail_1 -> tail_2)

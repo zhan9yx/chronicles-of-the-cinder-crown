@@ -38,9 +38,9 @@ export const EYE_SOCKETS = Object.freeze([
   { side: 'R', bone: 'head', bounds: { min: [0.095, 0, 0.152], max: [0.133, 0.038, 0.209] }, center: [0.114, 0.019, 0.1805], facing: [1, 0, 0], voxelSize: 0.019, pupilShape: 'Round', irisHex: '#5ae2ff', eyelidHex: '#1d4276', nocturnal: true },
 ]);
 
-function sculptHeadWithMat(rigHandle, parent, pivot, lo, hi, draw) {
+function sculptHeadWithMat(rigHandle, parent, pivot, lo, hi, draw, boneName = 'head') {
   const dims = lo.map((n, i) => hi[i] - n + 1);
-  rigHandle.bone('head', parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+  rigHandle.bone(boneName, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
     const [a, b, c] = lo;
     const point = (x, y, z, color, mat = 1) => {
       if (color) g.set(x - a, y - b, z - c, color, mat);
@@ -153,7 +153,7 @@ function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
 function makeLimits() {
   return {
     pelvis: jointLimits('pelvis', true, { rx: [-0.36, 0.38], ry: [-0.34, 0.34], rz: [-0.22, 0.22] }),
-    torso: jointLimits('torso', false, { rx: [-0.38, 0.42], ry: [-0.36, 0.36], rz: [-0.22, 0.22] }),
+    torso: jointLimits('torso', false, { rx: [-0.22, 0.24], ry: [-0.22, 0.22], rz: [-0.14, 0.14] }),
     neck: jointLimits('neck', false, { rx: [-0.62, 0.98], ry: [-0.58, 0.58], rz: [-0.28, 0.28] }),
     head: jointLimits('head', false, { rx: [-0.54, 0.74], ry: [-0.58, 0.58], rz: [-0.26, 0.26] }),
     jaw: jointLimits('jaw', false, { rx: [-0.06, 0.58], ry: [-0.10, 0.10], rz: [-0.06, 0.06] }),
@@ -323,9 +323,9 @@ export function buildVisual(ctx = {}) {
   });
 
   // 2. Torso (sleek ribcage + boreal fur-trimmed riding saddle with silver buckles + heavy shoulder mane ruff)
-  const torsoBackPlug = loftSocketPlug(profile, -7, -1, 0.22, 2);
+  const torsoBackPlug = loftSocketPlug(profile, -7, -1, 0.22, 4);
   const torsoFrontPlug = loftSocketPlug(profile, 21, 1, 0.22, 2);
-  part('torso', 'pelvis', [0, 40, 4], [-15, 26, torsoBackPlug.from - 2], [15, 58, torsoFrontPlug.to + 2], ({ point, rod, loft }) => {
+  part('torso', 'pelvis', [0, 39, -6], [-15, 26, torsoBackPlug.from - 2], [15, 58, torsoFrontPlug.to + 2], ({ point, rod, loft }) => {
     loft(profile, -7, 21, wolfCoat);
     torsoBackPlug.draw(loft, pal.iceSilver);
     torsoFrontPlug.draw(loft, pal.frostBlue);
@@ -437,6 +437,25 @@ export function buildVisual(ctx = {}) {
       // Swept silver-white cheek fur ruffs
       rod([[s * 6.0, 53.5, 39.5, 2.2], [s * 8.6, 52.0, 36.5, 1.8]], pal.silverWhite);
     }
+    // Sealed throat & arched palate vault for oral cavity continuity
+    for (let z = 39; z <= 42; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 49; y <= 53; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 44; z <= 50; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = 52 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 49; y < yRoof; y++) clear(x, y, z);
+        for (let y = yRoof; y <= 57; y++) point(x, y, z, pal.oralPalateHex);
+      }
+    }
+    for (let z = 46; z <= 53; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 50; y <= 52; y++) clear(x, y, z);
+      }
+    }
     // Glossy black wolf nose embedded solidly into snout tip
     box(point, -2, 51, 52, 2, 53, 54, pal.noseBlack);
   });
@@ -451,9 +470,17 @@ export function buildVisual(ctx = {}) {
   }
 
   // 6. Articulated Wolf Jaw (OralSculpt lower jaw lofted solidly onto profile)
-  part('jaw', 'head', jawHinge, [-6, 46, 38], [6, 54, 54], ({ loft }) => {
+  sculptHeadWithMat(r, 'head', jawHinge, [-6, 46, 38], [6, 54, 54], ({ point, clear, loft }) => {
     loft(profile, 39, 53, shadeLowerJaw);
-  });
+    for (let z = 44; z <= 50; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yTop = 51 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = 48; y <= 54; y++) clear(x, y, z);
+        for (let y = 46; y <= yTop; y++) point(x, y, z, pal.oralTongueHex);
+      }
+    }
+  }, 'jaw');
 
   // 7. Big Fluffy 3-Segment Frostblue-Tipped Brush Tail (tail_0 -> tail_1 -> tail_2)
   part('tail_0', 'pelvis', [0, 39, -31], [-7, 29, -45], [7, 46, -28], ({ rod }) => {

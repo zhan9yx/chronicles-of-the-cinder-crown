@@ -361,10 +361,11 @@ export function buildVisual(ctx = {}) {
         for (let y = 61; y <= 64; y++) {
           for (let z = 35; z <= 38; z++) {
             clearMat(x, y, z);
-            setMat(x, y, z, 0x161414, 1);
-            const isCore = y >= 62 && y <= 63 && z >= 36 && z <= 37;
-            if (isCore) {
-              const col = (y === 63 && z === 37 && x === s * 5 + s) ? PAL.eyeGlint : PAL.eyeDark;
+            const isAperture = y >= 62 && y <= 63 && z >= 36 && z <= 37;
+            const isOuter = Math.abs(x) === 6;
+            if (isAperture && isOuter) continue;
+            if (isAperture) {
+              const col = (y === 63 && z === 37 && Math.abs(x) === 5) ? PAL.eyeGlint : PAL.eyeDark;
               setMat(x, y, z, col, 'eye_cornea');
             } else {
               setMat(x, y, z, PAL.cream, 'eyelid_skin');
@@ -400,12 +401,32 @@ export function buildVisual(ctx = {}) {
         PAL.spotWhite
       );
     }
+    // Sealed throat bulkhead & vaulted upper palate
+    for (let z = 35; z <= 38; z++) {
+      for (let y = 56; y <= 60; y++) {
+        for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 40; z <= 43; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const roofY = x === 0 ? 61 : Math.abs(x) === 1 ? 60 : 58;
+        for (let y = 54; y < roofY; y++) clearMat(x, y, z);
+        point(x, roofY, z, x === 0 ? PAL.palate : PAL.gum);
+      }
+    }
   });
 
   // 5. JAW: Articulated slender lower cervid jaw via oralSculpt
-  part('jaw', 'head', [0, 58, 35], [-5, 55, 34], [5, 61, 47], ({ point, rod, loft }) => {
-    loft(DEER_PROFILE, 35, 46, mouth.lower);
+  partEye('jaw', 'head', [0, 58, 35], [-5, 55, 36], [5, 61, 47], ({ point, rod, loft }, _setMat, clearMat) => {
+    loft(DEER_PROFILE, 36, 46, mouth.lower);
     mouth.dentition({ point }, false);
+    for (let z = 40; z <= 43; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const topY = x === 0 ? 58 : Math.abs(x) === 1 ? 57 : 55;
+        for (let y = topY + 1; y <= 61; y++) clearMat(x, y, z);
+        point(x, topY, z, x === 0 ? PAL.tongue : Math.abs(x) === 1 ? PAL.gum : PAL.coatChestnut);
+      }
+    }
   });
 
   // 6 & 7. EAR_L / EAR_R: Large alert leaf-shaped sika ears

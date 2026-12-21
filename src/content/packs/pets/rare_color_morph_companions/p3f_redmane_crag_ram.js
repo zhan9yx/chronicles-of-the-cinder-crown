@@ -356,7 +356,7 @@ export function buildVisual(ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 30, tip: 36 },
     lodStep: 2,
   });
 
@@ -499,6 +499,12 @@ export function buildVisual(ctx = {}) {
   partMatOptB(rigHandle.bone, 'head', 'neck_0', [0, 47, 23], [-19, 34, 12], [19, 66, 40], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeFlameMane(x, y, z, 0));
     loft(RAM_PROFILE, 23, 38, (x, y, z, v, u, depth) => {
+      if (z >= 30 && z <= 36) {
+        const ax = Math.abs(x);
+        const roofY = ax === 0 ? 45 : ax === 1 ? 44 : 42;
+        if (ax <= 2 && y >= 41 && y < roofY) return null;
+        if (ax <= 2 && y === roofY) return PAL.palate;
+      }
       if (z >= 29) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
@@ -513,6 +519,16 @@ export function buildVisual(ctx = {}) {
       if (z <= 25) return shadeFlameMane(x, y, z, v);
       return shadeCragCoat(x, y, z, v);
     });
+
+    // Solid cranial throat housing & bulkhead behind jaw hinge (zero throat tear)
+    for (let z = 24; z <= 30; z++) {
+      for (let y = 37; y <= 47; y++) {
+        for (let x = -5; x <= 5; x++) {
+          if (Math.abs(x) <= 3 && z >= 28 && y >= 39 && y <= 46) point(x, y, z, mouth.meta.throat);
+          else point(x, y, z, PAL.coatMid);
+        }
+      }
+    }
 
     // Upper herbivore incisors & molar ridges
     mouth.dentition({ point }, true);
@@ -569,11 +585,32 @@ export function buildVisual(ctx = {}) {
   });
 
   // 5. JAW: Articulated lower ram jaw with herbivore dentition & flame-crimson chin beard
-  part('jaw', 'head', [0, 41.0, 29], [-5, 35, 28], [5, 44, 38], ({ point, rod, loft }) => {
-    loft(RAM_PROFILE, 29, 37, mouth.lower);
+  part('jaw', 'head', [0, 41.0, 29], [-5, 35, 26], [5, 44, 38], ({ point, rod, loft }) => {
+    rod([[-2.8, 41.0, 27.5, 2.3], [2.8, 41.0, 27.5, 2.3]], PAL.coatMid);
+    rod([[0, 41.0, 27.2, 2.3], [0, 40.5, 30.5, 2.0]], PAL.coatMid);
+    loft(RAM_PROFILE, 29, 37, (x, y, z, v, u, depth) => {
+      if (z >= 30 && z <= 36) {
+        const ax = Math.abs(x);
+        if (ax === 0 && y >= 41) return null;
+        if (ax === 1 && y >= 38) return null;
+        if (ax === 0 && y === 40) return PAL.tongue;
+        if (ax === 1 && y === 37) return PAL.gum;
+        if (ax === 2 && y === 41) return PAL.gum;
+      }
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    for (let z = 30; z <= 36; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        point(x, 36, z, PAL.muzzlePale);
+        if (ax === 0) { point(x, 37, z, PAL.muzzlePale); point(x, 38, z, PAL.muzzlePale); point(x, 39, z, PAL.tongue); point(x, 40, z, PAL.tongue); }
+        else if (ax === 1) { point(x, 37, z, PAL.gum); }
+        else { point(x, 37, z, PAL.muzzlePale); point(x, 38, z, PAL.muzzlePale); point(x, 39, z, PAL.gum); point(x, 40, z, PAL.gum); point(x, 41, z, PAL.gum); }
+      }
+    }
     mouth.dentition({ point }, false);
     // Tufted flame-red mountain ram goatee beard under chin
-    fillBox(point, -2, 36, 33, 2, 39, 36, (x, y, z) => {
+    fillBox(point, -2, 35, 33, 2, 36, 36, (x, y, z) => {
       if (Math.abs(x) === 2 && y <= 37) return null;
       return shadeFlameMane(x, y, z, -0.3);
     });

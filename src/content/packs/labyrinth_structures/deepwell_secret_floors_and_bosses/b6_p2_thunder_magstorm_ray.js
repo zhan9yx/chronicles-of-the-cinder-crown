@@ -379,9 +379,9 @@ function buildThunderMagstormRayRig(assetId, options = {}) {
     assetId,
     VOXEL_SIZE,
     'avian',
-    { lodLevel },
+    { ...options, lodLevel },
     {
-      oral: mouth.meta,
+      oral: { ...mouth.meta, back: 24, tip: 34 },
       limits: MAGSTORM_JOINT_LIMITS,
       motionFit,
       motionProfile,
@@ -468,6 +468,21 @@ function buildThunderMagstormRayRig(assetId, options = {}) {
   sculptHeadWithMat(kernel, 'head', 'torso', [0, 29, 21], [-14, 22, 16], [14, 38, 44], (draw) => {
     draw.loft(body, 20, 34, mouth.upper);
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeRayHead(x, y, z, ny));
+    // Vaulted palate roof & sealed throat bulkhead
+    for (let z = 24; z <= 33; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const vault = ax === 0 ? 3 : ax === 1 ? 2 : 0;
+        const yRoof = 29 + vault;
+        for (let y = 22; y < yRoof; y++) draw.clear(x, y, z);
+        draw.point(x, yRoof, z, ax <= 1 ? PAL.palate : PAL.gum);
+      }
+    }
+    for (let z = 20; z <= 24; z++) {
+      for (let y = 25; y <= 32; y++) {
+        for (let x = -4; x <= 4; x++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
 
     for (const sx of [-1, 1]) {
       // Forward-curving cephalic electro-receptor manta lobes
@@ -509,7 +524,6 @@ function buildThunderMagstormRayRig(assetId, options = {}) {
           const isGlint = ey === 31 && ez === 27;
           const col = isPupil ? PAL.eyePupil : isGlint ? PAL.eyeCore : PAL.eyeGold;
           draw.point(sx * 7, ey, ez, col, 'eye_cornea');
-          draw.point(sx * 8, ey, ez, col, 'eye_cornea');
         }
       }
       // Natural slate-blue eyelid shutter & 1-voxel brow ridge seamlessly matching head skin
@@ -522,17 +536,32 @@ function buildThunderMagstormRayRig(assetId, options = {}) {
   });
 
   // 5. Articulated lower ray jaw (`jaw` via oralSculpt, reinforced chin plate for solid LOD1)
-  part('jaw', 'head', [0, 28, 23], [-8, 22, 20], [8, 31, 35], (draw) => {
-    draw.loft(body, 23, 33, mouth.lower);
+  part('jaw', 'head', [0, 28, 23], [-8, 21, 20], [8, 31, 35], (draw) => {
+    draw.loft(body, 23, 33, (x, y, z, v, u, depth) => {
+      if (z >= 24 && z <= 33 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const troughY = 27 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        if (y > troughY) return null;
+        if (y === troughY) return ax <= 1 ? PAL.tongue : PAL.gum;
+      }
+      return mouth.lower(x, y, z, v, u, depth);
+    });
     fillCapsule(
       draw,
-      [0, 25.4, 24.5],
-      [0, 25.6, 32.2],
-      2.6,
-      1.6,
+      [0, 23.0, 24.5],
+      [0, 23.2, 32.2],
+      1.8,
+      1.2,
       PAL.brassLight,
       8
     );
+    for (let z = 24; z <= 32; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const troughY = 27 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        draw.point(x, troughY, z, ax <= 1 ? PAL.tongue : PAL.gum);
+      }
+    }
   });
 
   // 6. Mandatory 4-segment foldable diamond electric-ray wings:
@@ -603,6 +632,7 @@ function buildThunderMagstormRayRig(assetId, options = {}) {
 
 export function buildVisual(ctx = {}) {
   return buildThunderMagstormRayRig(ASSET_ID, {
+    ...ctx,
     lodLevel: ctx.lodLevel ?? ctx.lod ?? (ctx.quality === 'low' ? 1 : 0),
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
@@ -618,8 +648,9 @@ export function createInstance(ctx = {}) {
   });
 }
 
-export function build(ctx = {}) {
-  return buildVisual(ctx);
+export function build(idOrCtx = ASSET_ID, ctx = {}) {
+  const opts = (idOrCtx && typeof idOrCtx === 'object') ? idOrCtx : ctx;
+  return buildVisual(opts);
 }
 
 const THUNDER_MAGSTORM_RAY_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyArchetypeBase({

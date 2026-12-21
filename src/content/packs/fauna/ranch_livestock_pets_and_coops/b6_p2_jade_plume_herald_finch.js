@@ -266,7 +266,7 @@ export function build(ctx = {}) {
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     limits: FINCH_JOINT_LIMITS,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 17, tip: 23 },
     solve(n, t, clip) {
       const isAir =
         clip === 'fly' ||
@@ -294,6 +294,20 @@ export function build(ctx = {}) {
     },
   });
 
+  const _origFinchBone = builder.bone.bind(builder);
+  builder.bone = (bn, pn, pv, dm, og, dfn) => (bn !== 'jaw' || typeof dfn !== 'function') ? _origFinchBone(bn, pn, pv, dm, og, dfn) : _origFinchBone(bn, pn, pv, dm, og, (g) => {
+    if (typeof dfn === 'function') dfn(g);
+    if (bn === 'jaw') {
+      const lx0 = pv[0] - og[0], ly0 = pv[1] - og[1], lz0 = pv[2] - og[2];
+      for (let x = -2; x <= 2; x++) {
+        const yTop = 28 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+        for (let z = 19; z <= 20; z++) {
+          for (let y = 26; y <= 30; y++) g.clear(x - lx0, y - ly0, z - lz0);
+          for (let y = 25; y <= yTop; y++) g.set(x - lx0, y - ly0, z - lz0, ORAL_TONGUE);
+        }
+      }
+    }
+  });
   const add = sculptor(builder);
 
   // 1. Torso: Plump Cream-Gold Breast & Vivid Jade-Emerald Mantle
@@ -351,12 +365,11 @@ export function build(ctx = {}) {
             for (let z = 14; z <= 16; z++) clear(sx * dx, y, z);
           }
         }
-        for (const dx of [4, 5]) {
-          for (let y = 30; y <= 31; y++) {
-            for (let z = 14; z <= 15; z++) {
-              const col = (y === 31 && z === 15 && dx === 5) ? 0xf8f4e6 : (z === 15 ? 0x121214 : 0x221d1a);
-              point(sx * dx, y, z, col, 'eye_cornea');
-            }
+        for (let y = 30; y <= 31; y++) {
+          for (let z = 14; z <= 15; z++) {
+            point(sx * 3, y, z, 0x111014);
+            const col = (y === 31 && z === 15) ? 0xf8f4e6 : (z === 15 ? 0x121214 : 0x221d1a);
+            point(sx * 4, y, z, col, 'eye_cornea');
           }
         }
         for (const dx of [4, 5]) {
@@ -367,11 +380,25 @@ export function build(ctx = {}) {
           }
         }
       }
+      // Throat bulkhead (z = 16..17) + vaulted oral palate roof (z = 19..20) + open airway
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 27; y <= 31; y++) {
+          for (let z = 16; z <= 17; z++) point(x, y, z, mouth.meta.throat);
+        }
+        const yRoof = 29 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+        for (let z = 19; z <= 20; z++) {
+          for (let y = 27; y < yRoof; y++) clear(x, y, z);
+          point(x, yRoof, z, ORAL_PALATE);
+        }
+      }
+      for (let z = 20; z <= 24; z++) {
+        for (let x = -1; x <= 1; x++) clear(x, 28, z);
+      }
     });
   }
 
-  // 4. Jaw: Compact Tapered Lower Seed-Cracking Beak Mandible (no oversized condyle or teeth)
-  add('jaw', 'head', [0, 29, 16], [-3, 27, 16], [3, 30, 23], ({ point, rod, loft }) => {
+  // 4. Jaw: Compact Tapered Lower Seed-Cracking Beak Mandible + cupped oral tongue trough
+  add('jaw', 'head', [0, 29, 16], [-3, 25, 16], [3, 30, 23], ({ point, rod, loft }) => {
     rod([[-0.7, 28.8, 16, 0.6], [0.7, 28.8, 16, 0.6]], BEAK_TIP(0, 29, 16));
     loft(BODY_PROFILE, 17, 22, (x, y, z) => {
       if (y >= MOUTH_LIP(z)) return null;
