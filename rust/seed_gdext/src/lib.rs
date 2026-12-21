@@ -8,6 +8,7 @@ pub mod fluid_ledger_node;
 pub mod npc_agent_node;
 pub mod runtime_node;
 pub mod voxel_chunk_node;
+pub mod world_director_node;
 pub mod world_gen_node;
 pub mod world_node;
 
