@@ -21,3 +21,4 @@ struct SeedGdExtension;
 unsafe impl ExtensionLibrary for SeedGdExtension {}
 
 include!(concat!(env!("OUT_DIR"), "/generated_gdext_modules.rs"));
+mod subsystem_hub_node;
