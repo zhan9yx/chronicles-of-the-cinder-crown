@@ -1,7 +1,8 @@
 /**
  * @file src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dwarf_ore_market_stall.js
  * Phase 4 Wave P4B18 + Unified Variant B 0.0625m In-Place Sculpting Upgrade:
- * `c6_homeland_dwarf_ore_market_stall` - 矿石货摊 (Mountain Ore Assay Market Stall).
+ * `c6_homeland_dwarf_ore_market_stall_varb` (Variant B of `c6_homeland_dwarf_ore_market_stall`)
+ * - 矿石货摊 (Mountain Ore Assay Market Stall - Variant B).
  *
  * Dwarven Mountain Ore Assay Pavilion & Ironclad Storage Vault Architecture:
  *  - Grounded basalt-and-granite ashlar apron and stepped stone plinth (`VS = 0.0625m`,
@@ -38,7 +39,7 @@ import {
   wallFrame,
 } from '../../../../core/ArchitecturalRelief.js';
 
-export const entryId = 'c6_homeland_dwarf_ore_market_stall';
+export const entryId = 'c6_homeland_dwarf_ore_market_stall_varb';
 
 const S = 1.28;
 const sc = (v) => Math.round(v * S);
@@ -95,6 +96,8 @@ function makeSocket(id, kind, label, approach, contact, exit, part = undefined) 
 
 export const spec = Object.freeze({
   id: entryId,
+  baseEntryId: 'c6_homeland_dwarf_ore_market_stall',
+  variant: 'B',
   name: '矿石货摊',
   nameEn: 'Mountain Ore Assay Market Stall',
   category: 'building',
@@ -704,8 +707,36 @@ function _buildDryRaw(id = entryId, ctx = {}) {
   for (let x = A; x <= B; x += 10) {
     clampBox(g, x, ARCADE_Y - 1, PORCH_Z1 - 1, x + 1, ARCADE_Y, PORCH_Z1 + 4, P.oakWarm);
   }
-  // Front iron-trimmed fascia & swinging sign bracket
+  // Front iron-trimmed fascia, sculpted dwarven frieze & swinging sign bracket
   g.box(A - 5, ARCADE_Y, PORCH_Z1 + 4, B + 5, ARCADE_Y + 2, PORCH_Z1 + 5, P.ironDarkPaint, 'metal');
+  // Sculpted Copperanvil architectural relief pass along canopy fascia (strictly within apron XZ bounds)
+  const fasciaStamp = wallFrame(g, 'front', PORCH_Z1 + 5);
+  // Riveted copper crest band, stepped brass anvil dentils, and underside eave drop brackets
+  fasciaStamp(A - 4, ARCADE_Y + 1, 0, B + 4, ARCADE_Y + 1, 1, P.copperRoof, 'metal');
+  fasciaStamp(A - 5, ARCADE_Y + 3, -1, B + 5, ARCADE_Y + 3, 0, P.graniteTrimPaint);
+  for (let fx = A - 2; fx <= B + 2; fx += 8) {
+    fasciaStamp(fx, ARCADE_Y + 1, 1, fx + 2, ARCADE_Y + 2, 1, P.brassMidPaint, 'metal');
+    fasciaStamp(fx + 4, ARCADE_Y + 3, 0, fx + 5, ARCADE_Y + 4, 1, P.ironDarkPaint, 'metal');
+    clampBox(g, fx, ARCADE_Y - 2, PORCH_Z1 + 3, fx + 1, ARCADE_Y - 1, PORCH_Z1 + 4, P.ironStrap, 'metal');
+  }
+  // Forged-iron & brass rosette bosses crowning each arcade column bay
+  for (const px of [A + 3, sc(44), sc(76), B - 3]) {
+    fasciaStamp(px - 2, ARCADE_Y - 1, 0, px + 2, ARCADE_Y + 3, 1, P.ironStrap, 'metal');
+    fasciaStamp(px - 1, ARCADE_Y, 1, px + 1, ARCADE_Y + 2, 1, P.brassMidPaint, 'metal');
+  }
+  // Stepped dwarven granite & brass anvil pediment medallion centered over the main entrance bay
+  fasciaStamp(MID_X - 11, ARCADE_Y + 3, -1, MID_X + 11, ARCADE_Y + 5, 1, P.basaltDark);
+  fasciaStamp(MID_X - 8, ARCADE_Y + 6, -1, MID_X + 8, ARCADE_Y + 8, 1, P.graniteTrimPaint);
+  fasciaStamp(MID_X - 4, ARCADE_Y + 9, -1, MID_X + 4, ARCADE_Y + 10, 1, P.basaltDark);
+  fasciaStamp(MID_X - 6, ARCADE_Y + 4, 1, MID_X + 6, ARCADE_Y + 4, 1, P.ironDarkPaint, 'metal');
+  fasciaStamp(MID_X - 4, ARCADE_Y + 5, 1, MID_X + 4, ARCADE_Y + 7, 1, P.copperBrightPaint, 'metal');
+  fasciaStamp(MID_X - 6, ARCADE_Y + 7, 1, MID_X + 6, ARCADE_Y + 7, 1, P.brassMidPaint, 'metal');
+  // Flanking relief pilaster capitals & brass inlay medallions on the front vault arcade facade
+  for (const sx of [DOOR_X0 - 7, DOOR_X1 + 5]) {
+    frontVaultStamp(sx, GRADE + 10, 0, sx + 2, sc(34), 2, P.graniteTrimPaint);
+    frontVaultStamp(sx - 1, sc(35), 0, sx + 3, sc(36), 2, P.basaltDark);
+    frontVaultStamp(sx + 1, sc(24), 2, sx + 1, sc(27), 2, P.brassMidPaint, 'metal');
+  }
   clampBox(g, sc(79), sc(34), PORCH_Z1, sc(81), sc(35), PORCH_Z1 + 5, P.ironDarkPaint, 'metal');
 
   // West thick-oak ore assay counter (scaled) with chalcopyrite, flint, whetstone & brass scale

@@ -84,7 +84,7 @@ export const MOTION_PROFILE = Object.freeze({
   wingLag: 0.36,
   tailLag: 0.42,
   crestLag: 0.24,
-  breathHz: 0.72,
+  breathHz: 0.52,
   breath: 0.012,
   curiosity: 0.52,
   jawOpen: 0.42,
@@ -99,61 +99,36 @@ export const MOTION_PROFILE = Object.freeze({
 });
 
 // Pure-data Option B eye socket descriptors (head-bone local meters relative to head pivot [0, 33, 10])
-const HEAD_PIVOT = Object.freeze([0, 33, 10]);
-function makeEyeSocket(side) {
-  const s = side === 'L' ? -1 : 1;
-  const xMin = Math.min(s * 3, s * 5) * VOXEL_SIZE;
-  const xMax = Math.max(s * 3, s * 5) * VOXEL_SIZE;
-  return Object.freeze({
-    side,
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze({ x: xMin, y: (34 - HEAD_PIVOT[1]) * VOXEL_SIZE, z: (12 - HEAD_PIVOT[2]) * VOXEL_SIZE }),
-      max: Object.freeze({ x: xMax, y: (38 - HEAD_PIVOT[1]) * VOXEL_SIZE, z: (15 - HEAD_PIVOT[2]) * VOXEL_SIZE }),
-    }),
-    center: Object.freeze({
-      x: s * 4.5 * VOXEL_SIZE,
-      y: (36 - HEAD_PIVOT[1]) * VOXEL_SIZE,
-      z: (13.5 - HEAD_PIVOT[2]) * VOXEL_SIZE,
-    }),
-    facing: Object.freeze({ x: s * 0.88, y: 0.05, z: 0.47 }),
-    voxelSize: VOXEL_SIZE,
-    pupilShape: 'Round',
-    irisHex: 0x1c1a24,
-    eyelidHex: 0x181a24,
-    nocturnal: false,
-  });
-}
-
+// Matches exact sculpted 1-voxel recessed `eye_cornea` cells at x = +/-3, y = 35..36, z = 13..14.
 export const EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.055, 0.011, 0.022]),
-      max: Object.freeze([-0.033, 0.066, 0.066]),
+      min: Object.freeze([-0.033, 0.022, 0.033]),
+      max: Object.freeze([-0.022, 0.044, 0.055]),
     }),
-    center: Object.freeze([-0.044, 0.033, 0.044]),
+    center: Object.freeze([-0.0275, 0.033, 0.044]),
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.011,
     pupilShape: 'Round',
-    irisHex: 0x1c1a24,
-    eyelidHex: 0x181a24,
+    irisHex: '#1c1a24',
+    eyelidHex: '#181a24',
     nocturnal: false,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.044, 0.011, 0.022]),
-      max: Object.freeze([0.066, 0.066, 0.066]),
+      min: Object.freeze([0.033, 0.022, 0.033]),
+      max: Object.freeze([0.044, 0.044, 0.055]),
     }),
-    center: Object.freeze([0.055, 0.033, 0.044]),
+    center: Object.freeze([0.0385, 0.033, 0.044]),
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.011,
     pupilShape: 'Round',
-    irisHex: 0x1c1a24,
-    eyelidHex: 0x181a24,
+    irisHex: '#1c1a24',
+    eyelidHex: '#181a24',
     nocturnal: false,
   }),
 ]);
@@ -165,6 +140,7 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'avian',
+  bendSign: -1,
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -172,6 +148,7 @@ export const MOTION_FIT = Object.freeze({
       at: Object.freeze([0, -10 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
+      bendSign: -1,
     }),
     Object.freeze({
       id: 'R',
@@ -179,6 +156,7 @@ export const MOTION_FIT = Object.freeze({
       at: Object.freeze([0, -10 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
+      bendSign: -1,
     }),
   ]),
   anchors: Object.freeze([
@@ -310,9 +288,9 @@ function makeLimits() {
     wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.34, 0.34], ry: [-0.42, 0.42], rz: [-0.65, 0.65] }),
     wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.34, 0.34], ry: [-0.42, 0.42], rz: [-0.65, 0.65] }),
     leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.78, 0.78], ry: [-0.24, 0.24], rz: [-0.20, 0.20] }),
-    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.88, 0.42], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-1.05, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
     leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.78, 0.78], ry: [-0.24, 0.24], rz: [-0.20, 0.20] }),
-    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.88, 0.42], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-1.05, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   });
 }
 
@@ -434,7 +412,7 @@ export function buildVisual(ctx = {}) {
   const r = rig(
     id,
     VOXEL_SIZE,
-    'avian_winged',
+    'avian',
     { ...ctx, lodLevel },
     {
       lodStep: 2,
@@ -495,9 +473,9 @@ export function buildVisual(ctx = {}) {
 
   // 4. Head (corvid cranium, heavy charcoal upper beak, native Option B recessed eye sockets)
   part('head', 'neck_0', [0, 33, 10], [-7, 30, 6], [7, 42, 25], ({ point, loft, rod }) => {
-    // Loft skull & upper beak, carving a 1-voxel recessed eye socket cavity on outer lateral faces
+    // Loft skull & upper beak, carving a true 1-voxel recessed orbital socket cavity on outer lateral faces (|x| >= 4)
     loft(HEAD_PROFILE, 8, 24, (x, y, z, ny, nx, depth) => {
-      if (Math.abs(x) >= 4 && y >= 35 && y <= 37 && z >= 12 && z <= 14) return null;
+      if (Math.abs(x) >= 4 && y >= 35 && y <= 36 && z >= 13 && z <= 14) return null;
       return mouth.upper(x, y, z, ny, nx, depth);
     });
 
@@ -519,31 +497,31 @@ export function buildVisual(ctx = {}) {
       }
     }
 
-    // Native Option B eyes: solid dark socket backing + recessed cornea + brow overhang + eyelid shutter
+    // Native Option B eyes: solid dark socket backing (|x|=2) + 1-voxel recessed cornea (|x|=3, air recess at |x|=4)
+    // + 1-voxel overhanging brow/upper eyelid shutter (`eyelid_skin` at |x|=3..4, y=37) + zero residual old eye voxels.
     for (const s of [-1, 1]) {
-      // Solid dark socket backing (x = s*3) so skull is never hollow behind eye
+      // Solid dark orbital socket backing (|x| = 2) so skull is never hollow behind the recessed eye
       for (let y = 34; y <= 37; y++) {
         for (let z = 12; z <= 15; z++) {
-          point(s * 3, y, z, pal.socketDark);
+          point(s * 2, y, z, pal.socketDark);
         }
       }
-      // Layered eye_cornea (ID 30) sitting cleanly on outer socket face (x = s*4..5, y = 35..36, z = 13..14)
-      for (let dx = 4; dx <= 5; dx++) {
-        for (let dy = 35; dy <= 36; dy++) {
-          for (let dz = 13; dz <= 14; dz++) {
-            const isGlint = dy === 36 && dz === 14 && dx === 5;
-            const isPupil = dy === 35 && dz === 14;
-            const col = isGlint ? pal.eyeGlint : (isPupil ? pal.pupilBlack : pal.irisDark);
-            point(s * dx, dy, dz, col, 'eye_cornea');
-          }
+      // Layered eye_cornea sitting cleanly recessed 1 voxel inside the lateral skull face (|x| = 3, y = 35..36, z = 13..14)
+      for (let dy = 35; dy <= 36; dy++) {
+        for (let dz = 13; dz <= 14; dz++) {
+          const isGlint = dy === 36 && dz === 14;
+          const isPupil = dy === 35 && dz === 14;
+          const col = isGlint ? pal.eyeGlint : (isPupil ? pal.pupilBlack : pal.irisDark);
+          point(s * 3, dy, dz, col, 'eye_cornea');
         }
       }
-      // 1-voxel brow ridge overhang + hard-edge upper/rim eyelid_skin shutter (ID 31)
-      for (let dx = 4; dx <= 5; dx++) {
-        for (let dz = 12; dz <= 15; dz++) {
-          point(s * dx, 37, dz, pal.eyelidObsidian, 'eyelid_skin');
-          point(s * dx, 38, dz, pal.plumageObsidian(s * dx, 38, dz), 'eyelid_skin');
-          point(s * dx, 34, dz, pal.eyelidObsidian, 'eyelid_skin');
+      // Hard-edge upper eyelid shutter (y = 37) overhanging the recessed cornea by 1 voxel + lower lid rim (y = 34)
+      for (let dz = 12; dz <= 14; dz++) {
+        point(s * 3, 37, dz, pal.eyelidObsidian, 'eyelid_skin');
+        point(s * 4, 37, dz, pal.eyelidObsidian, 'eyelid_skin');
+        point(s * 4, 38, dz, pal.plumageObsidian(s * 4, 38, dz));
+        if (dz >= 13) {
+          point(s * 4, 34, dz, pal.eyelidObsidian, 'eyelid_skin');
         }
       }
       // Charcoal cere & nostril pit at beak base
@@ -689,15 +667,18 @@ export function buildVisual(ctx = {}) {
     });
   }
 
-  return r.complete();
+  const handle = r.complete();
+  handle.eyeProfile = EYE_PROFILE;
+  handle.eyeSockets = EYE_SOCKETS;
+  return handle;
 }
 
 export const DEFAULT_BOUNDS = Object.freeze({
-  width: 0.24,
-  height: 0.46,
-  depth: 0.58,
-  min: Object.freeze({ x: -0.12, y: 0, z: -0.31 }),
-  max: Object.freeze({ x: 0.12, y: 0.46, z: 0.27 }),
+  width: 0.209,
+  height: 0.462,
+  depth: 0.561,
+  min: Object.freeze({ x: -0.1045, y: 0, z: -0.2805 }),
+  max: Object.freeze({ x: 0.1045, y: 0.462, z: 0.2805 }),
 });
 
 export const COLLIDERS = Object.freeze([
