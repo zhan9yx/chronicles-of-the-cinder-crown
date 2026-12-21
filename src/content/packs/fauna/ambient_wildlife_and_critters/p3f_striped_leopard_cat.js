@@ -395,8 +395,19 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', jawHinge, [-6, 24, 29], [6, 33, 41], ops => {
     const { point, loft } = ops;
     const isOralJaw = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
-    // Solid cream lower chin underside (guarantees non-empty LOD1 without filling the tongue trough)
-    box(point, -3, 25, 31, 3, 26, 38, pal.creamBelly);
+    // Tapered cream lower chin flush with profile(z) underside (zero underbite shelf, seals tongue trough & LOD1)
+    for (let z = 31; z <= 37; z++) {
+      const [cy, rx, ry] = profile(z);
+      const hw = z <= 34 ? 2 : 1;
+      for (let x = -hw; x <= hw; x++) {
+        const ratio = Math.min(0.95, Math.abs(x) / Math.max(1, rx));
+        const yFloor = Math.round(cy - ry * Math.sqrt(Math.max(0, 1 - ratio * ratio)));
+        point(x, yFloor, z, pal.creamBelly);
+        if (Math.abs(x) <= 1 && z >= 33 && z <= 37) {
+          point(x, Math.max(26, yFloor - 1), z, pal.creamBelly);
+        }
+      }
+    }
     loft(profile, jawHinge[2], 40, (x, y, z, v, u, depth) => {
       const lipZ = Math.round(30.4 - (z - 30) * 0.12);
       if (y < lipZ && (Math.abs(u) >= 0.60 || z >= 39)) return catHeadSkin(x, y, z, v, u);

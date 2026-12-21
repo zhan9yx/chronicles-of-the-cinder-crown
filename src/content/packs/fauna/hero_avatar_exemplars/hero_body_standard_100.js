@@ -611,19 +611,19 @@ export function buildVisual(ctx = {}) {
     s.loftY(54, 65, spineProfile, bodySkinColor, 'skin_living');
   });
 
-  // 3. Chest / Torso (y = 64..79)
+  // 3. Chest / Torso (y = 64..78, clamped beneath tunic shoulder yoke so zero skin clips through shirt)
   part('chest', 'spine', [0, 65, 0], [-12, 63, -8], [12, 80, 8], (s) => {
-    s.loftY(64, 79, chestProfile, bodySkinColor, 'skin_living');
-    // Sculpted pectorals & clavicle contour
+    s.loftY(64, 78, chestProfile, bodySkinColor, 'skin_living');
+    // Sculpted pectorals & recessed inner clavicle contour strictly inside tunic neckline
     for (const side of [-1, 1]) {
       s.ellipsoid(side * 4.2, 72.5, 4.4, 3.6, 2.8, 2.2, bodySkinColor, 'skin_living');
-      s.ellipsoid(side * 5.2, 77.2, 2.4, 3.8, 1.4, 1.6, skinBase, 'skin_living');
+      s.ellipsoid(side * 3.6, 76.0, 2.0, 2.4, 1.0, 1.2, skinBase, 'skin_living');
     }
   });
 
-  // 4. Bare Neck (y = 78..84, preserved visible)
+  // 4. Bare Neck (y = 78..84, preserved visible, natural sturdy cervical proportions)
   part('neck', 'chest', [0, 79, 0], [-5, 78, -5], [5, 85, 5], (s) => {
-    s.loftY(78, 84, (y) => [0, 0.2, 3.1 - (y - 78) * 0.05, 3.0], bodySkinColor, 'skin_living');
+    s.loftY(78, 84, (y) => [0, 0.1, 3.6 - (y - 78) * 0.06, 3.4 - (y - 78) * 0.03], bodySkinColor, 'skin_living');
   });
 
   // 5. Sculpted Bare Head (y = 83..98, preserved visible)
@@ -648,10 +648,13 @@ export function buildVisual(ctx = {}) {
       s.clear(side * 3, 90, 5);
       s.clear(side * 2, 91, 5);
       s.clear(side * 3, 91, 5);
-      // Solid dark orbital backing behind eye plane
+      // Solid dark orbital backing behind eye plane & upper lid socket recess (zero z-fight with eyelid_L/R)
       s.box(side * 2, 90, 4, side * 3, 91, 4, 0x261d1a, 'skin_living');
-      // 1-voxel brow overhang above socket
-      s.box(side * 2, 92, 5, side * 3, 92, 6, skinShade, 'skin_living');
+      s.clear(side * 2, 92, 5);
+      s.clear(side * 3, 92, 5);
+      s.clear(side * 2, 92, 6);
+      s.clear(side * 3, 92, 6);
+      s.box(side * 2, 92, 4, side * 3, 92, 4, skinShade, 'skin_living');
       // Eyeball cornea (sclera + iris + dark pupil + catchlight)
       s.set(side * 3, 90, 5, EYE_SCLERA_HEX, 'eye_cornea');
       s.set(side * 2, 90, 5, EYE_IRIS_HEX, 'eye_cornea');
@@ -666,30 +669,33 @@ export function buildVisual(ctx = {}) {
     s.set(0, 89, 7, skinBase, 'skin_living');
     s.set(-1, 88, 6, skinShade, 'skin_living');
     s.set(1, 88, 6, skinShade, 'skin_living');
-    // Upper lip & philtrum
-    s.box(-1, 87, 5, 1, 87, 5, lipTone, 'skin_living');
-    // Layered short hair (crown, sideburns, nape)
-    s.ellipsoid(0, 94.6, -0.5, 5.7, 3.4, 6.0, (x, y, z) => (y >= 96 ? hairHighlight(x, y, z) : hairMain(x, y, z)), 'hair_strand');
-    s.box(-5, 91, -6, 5, 95, -2, hairShade, 'hair_strand');
+    // Soft philtrum & upper lip contour (flush with facial curve)
+    s.box(-1, 87, 5, 1, 87, 5, skinWarm, 'skin_living');
+    // Layered short hair (crown, rounded tapered occiput/nape, sideburns)
+    s.ellipsoid(0, 94.4, -0.4, 5.7, 3.3, 5.9, (x, y, z) => (y >= 96 ? hairHighlight(x, y, z) : hairMain(x, y, z)), 'hair_strand');
+    s.ellipsoid(0, 92.2, -2.2, 5.3, 3.6, 3.6, hairShade, 'hair_strand');
+    s.ellipsoid(0, 89.2, -2.8, 4.2, 2.3, 2.5, hairShade, 'hair_strand');
     for (const side of [-1, 1]) {
       s.box(side * 5, 90, -3, side * 5, 94, 2, hairMain, 'hair_strand');
     }
-    // Hairline sweep across forehead
-    s.box(-4, 94, 4, 4, 96, 5, hairMain, 'hair_strand');
-    s.box(-2, 94, 5, 3, 95, 5, hairHighlight, 'hair_strand');
+    // Soft rounded hairline sweep across forehead
+    s.box(-4, 94, 4, 4, 95, 4, hairMain, 'hair_strand');
+    s.box(-3, 94, 5, 3, 95, 5, (x, y, z) => (x >= -1 && x <= 2 ? hairHighlight(x, y, z) : hairMain(x, y, z)), 'hair_strand');
   });
 
-  // 6. Articulated Jaw + Chin (child of head)
+  // 6. Articulated Jaw + Chin (child of head, smoothly rounded chin & flush lip line)
   part('jaw', 'head', [0, 86, 2], [-4, 83, 0], [4, 88, 6], (s) => {
-    s.ellipsoid(0, 85.4, 2.8, 3.2, 1.8, 2.6, bodySkinColor, 'skin_living');
+    s.ellipsoid(0, 85.8, 2.2, 3.8, 2.2, 2.9, bodySkinColor, 'skin_living');
+    s.ellipsoid(0, 84.8, 3.3, 2.2, 1.2, 1.5, skinBase, 'skin_living');
     s.box(-1, 86, 5, 1, 86, 5, lipTone, 'skin_living');
-    s.box(-1, 84, 4, 1, 85, 5, skinBase, 'skin_living');
   });
 
-  // 7-10. Bilateral Eyelids & Brows (children of head; >=2-voxel thickness for LOD1 downsample continuity)
+  // 7-10. Bilateral Eyelids & Brows (resting upper lid sits at y = 92 brow-lid ledge, aligned to 2x2x2 block for LOD1 continuity)
   for (const [side, sgn] of [['L', -1], ['R', 1]]) {
-    part(`eyelid_${side}`, 'head', [sgn * 2, 92, 5], [sgn < 0 ? -4 : 1, 91, 4], [sgn < 0 ? -1 : 4, 93, 6], (s) => {
-      s.box(sgn * 2, 91, 5, sgn * 3, 92, 6, EYELID_HEX, 'eyelid_skin');
+    const ex0 = sgn < 0 ? -3 : 2;
+    const ex1 = sgn < 0 ? -2 : 3;
+    part(`eyelid_${side}`, 'head', [sgn * 2, 92, 5], [ex0, 92, 5], [ex1, 93, 6], (s) => {
+      s.box(ex0, 92, 5, ex1, 92, 6, EYELID_HEX, 'eyelid_skin');
     });
     part(`brow_${side}`, 'head', [sgn * 2, 93, 5], [sgn < 0 ? -5 : 1, 92, 4], [sgn < 0 ? -1 : 5, 95, 6], (s) => {
       s.box(sgn * 1, 93, 5, sgn * 4, 94, 6, hairShade, 'hair_strand');
@@ -703,7 +709,7 @@ export function buildVisual(ctx = {}) {
     const xHiArm = sgn < 0 ? -7 : 17;
 
     part(`shoulder_${side}`, 'chest', [sgn * 10, 76, 0], [xLoArm, 72, -5], [xHiArm, 80, 5], (s) => {
-      s.ellipsoid(sgn * 11, 75.8, 0, 3.4, 3.3, 3.5, bodySkinColor, 'skin_living');
+      s.ellipsoid(sgn * 11, 75.2, 0, 3.0, 2.6, 3.0, bodySkinColor, 'skin_living');
     });
 
     part(`upper_arm_${side}`, `shoulder_${side}`, [sgn * 12, 75, 0], [xLoArm, 61, -5], [xHiArm, 77, 5], (s) => {
@@ -781,12 +787,24 @@ export function buildVisual(ctx = {}) {
       },
       'woven_cloth',
     );
+    // Solid tunic shoulder yoke sealing top of chest & collarbone around bare neck opening
+    s.shellY(
+      78,
+      79,
+      () => [0, 0.1, 3.9, 3.6],
+      (y) => {
+        const [cx, cz, rx, rz] = chestProfile(y);
+        return [cx, cz, rx + 2.0, rz + 2.0];
+      },
+      (x, y, z) => (Math.abs(x) <= 5 ? tunicTrim(x, y, z) : tunicMain(x, y, z)),
+      'woven_cloth',
+    );
     // Genuine 2-voxel thick folded collar around neck base (y = 77..79, leaving neck bare)
     s.shellY(
       77,
       79,
-      () => [0, 0.2, 3.6, 3.5],
-      () => [0, 0.2, 6.0, 5.6],
+      () => [0, 0.1, 3.9, 3.6],
+      () => [0, 0.1, 6.0, 5.6],
       tunicTrim,
       'woven_cloth',
     );
@@ -868,17 +886,28 @@ export function buildVisual(ctx = {}) {
     const xLoArm = sgn < 0 ? -19 : 7;
     const xHiArm = sgn < 0 ? -7 : 19;
 
-    attachGarmentToBone(handle, `upper_arm_${side}`, [xLoArm, 61, -6], [xHiArm, 77, 6], lodStep, (s) => {
+    attachGarmentToBone(handle, `upper_arm_${side}`, [xLoArm, 61, -6], [xHiArm, 80, 6], lodStep, (s) => {
       const inner = upperArmProfile(sgn);
       s.shellY(
         62,
-        76,
+        77,
         inner,
         (y) => {
           const [cx, cz, rx, rz] = inner(y);
           return [cx, cz, rx + 2.0, rz + 2.0];
         },
-        (x, y, z) => (y >= 74 ? leatherMain(x, y, z) : y <= 63 ? tunicTrim(x, y, z) : tunicMain(x, y, z)),
+        (x, y, z) => (y >= 75 ? leatherMain(x, y, z) : y <= 63 ? tunicTrim(x, y, z) : tunicMain(x, y, z)),
+        'woven_cloth',
+      );
+      // Rounded tunic & leather shoulder sleeve cap sealing deltoid cleanly above shoulder_L/R
+      s.ellipsoid(
+        sgn * 11.4,
+        76.0,
+        0,
+        4.2,
+        3.2,
+        4.2,
+        (x, y, z) => (y >= 77 ? leatherMain(x, y, z) : tunicMain(x, y, z)),
         'woven_cloth',
       );
     }, runtimeWearables);

@@ -580,11 +580,12 @@ export function buildWearableParts(ctx = {}) {
           return u > 0.72 ? paintSteel(x, y, z) : paintDarkSteel(x, y, z);
         }
       );
-      // Heavy beveled chest ridge & shoulder strap buckles
+      // Heavy beveled chest ridge, upper armor yoke & shoulder strap buckles (sealing shoulders around bare neck)
       b.box(-2, 78, 8, 2, 86, 9, paintSteel);
       b.box(-1, 80, 9, 1, 84, 9, paintBrass);
       for (const s of [-1, 1]) {
-        b.box(s * 6, 88, -4, s * 9, 90, 4, paintLeather);
+        b.box(s * 4, 88, -5, s * 11, 90, 5, paintSteel);
+        b.box(s * 6, 89, -4, s * 9, 91, 4, paintLeather);
         b.set(s * 7, 89, 5, PAL.brassRivet);
       }
     },
@@ -960,17 +961,16 @@ export function buildVisual(ctx = {}) {
       [
         [0, 75, 0, 8.9, 3.4, 5.8],
         [0, 81, 0.5, 9.8, 4.0, 6.4],
-        [0, 87, 0.3, 10.2, 3.4, 6.0],
-        [0, 90, 0, 6.4, 2.2, 4.4],
+        [0, 87, 0.3, 10.2, 3.0, 6.0],
+        [0, 89, 0, 6.2, 1.4, 4.2],
       ],
       shadeTunic
     );
-    // Broad sculpted pectoral contour & living-skin upper collarbone/trapezius
+    // Broad sculpted pectoral contour & inner neck-base skin strictly inside armor gorget
     b.lobe(0, 83, 3.4, 7.2, 3.2, 3.0, shadeTunic);
-    b.lobe(0, 90, 0.6, 4.4, 2.0, 3.2, shadeSkin, 'skin_living');
+    b.lobe(0, 89.2, 0.2, 3.4, 1.2, 3.0, shadeSkin, 'skin_living');
     for (const s of [-1, 1]) {
-      b.line([[s * 1, 89, 3], [s * 7, 89, 1]], shadeSkin, 1.1, 'skin_living');
-      b.lobe(s * 9, 88, 0, 3.4, 3.2, 3.4, shadeTunic);
+      b.lobe(s * 9, 87.5, 0, 3.2, 2.2, 3.2, shadeTunic);
     }
   }, PAL.tunicBase, 1);
 
@@ -978,9 +978,9 @@ export function buildVisual(ctx = {}) {
   part('neck', 'chest', [0, 90, 0], [-5, 89, -5], [5, 98, 5], (b) => {
     b.spine(
       [
-        [0, 90, 0, 3.6, 2.6, 3.4],
-        [0, 93, 0.2, 3.2, 2.4, 3.1],
-        [0, 97, 0.4, 3.2, 2.4, 3.1],
+        [0, 90, 0, 3.9, 2.6, 3.6],
+        [0, 93, 0.2, 3.6, 2.4, 3.4],
+        [0, 97, 0.4, 3.5, 2.4, 3.3],
       ],
       shadeSkin,
       'skin_living'
@@ -1011,10 +1011,13 @@ export function buildVisual(ctx = {}) {
       b.clear(s * 3, 102, 6);
       b.clear(s * 2, 103, 6);
       b.clear(s * 3, 103, 6);
-      // Solid dark orbital backing behind eyeball (never hollows through skull)
+      // Solid dark orbital backing behind eyeball & clean upper lid socket recess (zero z-fight with eyelid_L/R)
       b.box(s * 2, 102, 3, s * 3, 103, 3, 0x261d1a, 'skin_living');
-      // 1-voxel brow overhang above socket
-      b.box(s * 2, 104, 5, s * 3, 104, 6, PAL.skinShadow, 'skin_living');
+      b.clear(s * 2, 104, 5);
+      b.clear(s * 3, 104, 5);
+      b.clear(s * 2, 104, 6);
+      b.clear(s * 3, 104, 6);
+      b.box(s * 2, 104, 4, s * 3, 104, 4, PAL.skinShadow, 'skin_living');
 
       // Lower eyelid / orbital crease (`eyelid_skin`)
       b.set(s * 2, 101, 5, PAL.eyelidTone, 'eyelid_skin');
@@ -1044,11 +1047,11 @@ export function buildVisual(ctx = {}) {
     part(
       `eyelid_${side}`,
       'head',
-      [s * 2.5, 103.5, 5.5],
+      [s * 2.5, 104.0, 5.5],
       [s < 0 ? -5 : 2, 103, 5],
       [s < 0 ? -2 : 5, 106, 8],
       (b) => {
-        b.box(s * 2, 103, 5, s * 3, 104, 6, PAL.eyelidTone, 'eyelid_skin');
+        b.box(s * 2, 104, 5, s * 3, 104, 6, PAL.eyelidTone, 'eyelid_skin');
         b.set(s * 2, 104, 6, PAL.eyelidCrease, 'eyelid_skin');
         b.set(s * 3, 104, 6, PAL.eyelidCrease, 'eyelid_skin');
       },
@@ -1092,13 +1095,13 @@ export function buildVisual(ctx = {}) {
       (b) => {
         b.spine(
           [
-            [shX, 88, 0, 3.4, 3.2, 3.4],
-            [armX, 87, 0, 3.2, 3.1, 3.2],
+            [shX, 87.2, 0, 3.1, 2.1, 3.1],
+            [armX, 86.6, 0, 3.0, 2.1, 3.0],
           ],
           shadeSkin,
           'skin_living'
         );
-        b.lobe(shX + s * 0.5, 88.5, 0, 3.4, 2.4, 3.5, shadeTunic);
+        b.lobe(shX + s * 0.5, 87.8, 0, 3.2, 1.9, 3.2, shadeTunic);
       },
       PAL.skinBase,
       'skin_living'

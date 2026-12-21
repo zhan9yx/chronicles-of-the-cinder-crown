@@ -223,8 +223,8 @@ function shadeFerretCoat(x, y, z, ny = 0, nx = 0) {
 
 function shadeFerretHead(x, y, z, ny = 0) {
   const n = hash3(x, y, z);
-  // Soft pink button nose at compact snout tip (z >= 41)
-  if (z >= 41 && Math.abs(x) <= 1 && ny > -0.18) {
+  // Compact 2-voxel-tall pink button nose at snout tip
+  if (z >= 42 && Math.abs(x) <= 1 && y >= 22 && y <= 23) {
     return z >= 43 ? PAL.noseTip : PAL.nosePink;
   }
   if (ny < -0.32) return PAL.furPure;
@@ -509,13 +509,8 @@ function buildFerretRig(id = ASSET_ID, ctx = {}) {
     headPlug.draw(draw.loft, () => PAL.furCream);
     draw.loft(HEAD_PROFILE, 24, 43, shadeUpperHead);
 
-    // Bright glossy bead eyes & short fine ivory cheek whiskers attached solidly
+    // Short fine ivory cheek whiskers attached solidly (Option B eyes stamped by bone hook)
     for (const s of [-1, 1]) {
-      draw.point(s * 6, 25, 34, PAL.eyeRuby);
-      draw.point(s * 6, 25, 35, PAL.eyeDark);
-      draw.point(s * 5, 25, 36, PAL.eyeDark);
-      draw.point(s * 5, 26, 35, PAL.eyeGlint);
-
       draw.point(s * 4, 22, 39, PAL.whiskerIvory);
       draw.point(s * 5, 22, 39, PAL.whiskerIvory);
       draw.point(s * 5, 21, 38, PAL.whiskerIvory);
