@@ -25,6 +25,24 @@ import { BIRCH_FOREST_FLORA_SPECS, NINE_POLITY_IDS } from './birchForestSpecs.js
 import DESCRIPTOR_METRICS from './descriptorMetrics.json' with { type: 'json' };
 import { upgradeBirchForestPart1Entry } from './mastercraftPart1.js';
 import { upgradeBirchForestPart2Entry } from './mastercraftPart2.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _w7Flr0 from './standalone/w7_flora_c10_bir_buttress_giant_whitebirch.js';
+import * as _w7Flr1 from './standalone/w7_flora_c10_bir_crimson_five_lobe_maple.js';
+import * as _w7Flr2 from './standalone/w7_flora_c10_bir_forest_floor_moss_boulder.js';
+import * as _w7Flr3 from './standalone/w7_flora_c10_bir_fruited_wild_cherry_tree.js';
+import * as _w7Flr4 from './standalone/w7_flora_c10_bir_fungi_rotting_wood_stump.js';
+import * as _w7Flr5 from './standalone/w7_flora_c10_bir_golden_autumn_sugar_maple.js';
+import * as _w7Flr6 from './standalone/w7_flora_c10_bir_ivy_wrapped_tree_stump.js';
+import * as _w7Flr7 from './standalone/w7_flora_c10_bir_mossy_fallen_birch_log.js';
+import * as _w7Flr8 from './standalone/w7_flora_c10_bir_mossy_old_beech_tree.js';
+import * as _w7Flr9 from './standalone/w7_flora_c10_bir_tiered_canopy_ancient_oak.js';
+import * as _w7Flr10 from './standalone/w7_flora_c10_bir_towering_silver_poplar.js';
+import * as _w7Flr11 from './standalone/w7_flora_c10_bir_twin_trunk_silverbirch.js';
+import * as _w7Flr12 from './standalone/w7_flora_c10_bir_verdant_tulip_poplar.js';
+import * as _w7Flr13 from './standalone/w7_flora_c10_bir_vine_draped_ancient_elm.js';
+import * as _w7Flr14 from './standalone/w7_flora_c10_bir_waterside_weeping_willow.js';
+import * as _w7Flr15 from './standalone/w7_flora_c10_bir_whitebirch_sapling_thicket.js';
+import * as _w7Flr16 from './standalone/w7_flora_c10_bir_woodedge_crooked_locust.js';
 
 export const PACK_ID = 'pack_c10_temperate_and_birch_forests';
 
@@ -482,7 +500,7 @@ if (DESCRIPTOR_METRICS_BY_ID.size !== BIRCH_FOREST_FLORA_ENTRIES.length) {
   );
 }
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: '1.0.0',
@@ -577,6 +595,28 @@ export const pack = Object.freeze({
     STAMP_BOXES_CACHE.clear();
   },
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c10_bir_buttress_giant_whitebirch: Object.freeze({ mod: _w7Flr0, vs: 0.0625, span: Object.freeze([71, 82, 82]), bounds: Object.freeze({ min: Object.freeze({ x: -2.2188, y: 0, z: -2.5625 }), max: Object.freeze({ x: 2.2188, y: 5.125, z: 2.5625 }) }) }),
+  c10_bir_crimson_five_lobe_maple: Object.freeze({ mod: _w7Flr1, vs: 0.0625, span: Object.freeze([68, 82, 61]), bounds: Object.freeze({ min: Object.freeze({ x: -2.125, y: 0, z: -1.9063 }), max: Object.freeze({ x: 2.125, y: 5.125, z: 1.9063 }) }) }),
+  c10_bir_forest_floor_moss_boulder: Object.freeze({ mod: _w7Flr2, vs: 0.045, span: Object.freeze([49, 25, 47]), bounds: Object.freeze({ min: Object.freeze({ x: -1.1025, y: 0, z: -1.0575 }), max: Object.freeze({ x: 1.1025, y: 1.125, z: 1.0575 }) }) }),
+  c10_bir_fruited_wild_cherry_tree: Object.freeze({ mod: _w7Flr3, vs: 0.05, span: Object.freeze([71, 82, 68]), bounds: Object.freeze({ min: Object.freeze({ x: -1.775, y: 0, z: -1.7 }), max: Object.freeze({ x: 1.775, y: 4.1, z: 1.7 }) }) }),
+  c10_bir_fungi_rotting_wood_stump: Object.freeze({ mod: _w7Flr4, vs: 0.045, span: Object.freeze([41, 43, 41]), bounds: Object.freeze({ min: Object.freeze({ x: -0.9225, y: 0, z: -0.9225 }), max: Object.freeze({ x: 0.9225, y: 1.935, z: 0.9225 }) }) }),
+  c10_bir_golden_autumn_sugar_maple: Object.freeze({ mod: _w7Flr5, vs: 0.05, span: Object.freeze([73, 84, 77]), bounds: Object.freeze({ min: Object.freeze({ x: -1.825, y: 0, z: -1.925 }), max: Object.freeze({ x: 1.825, y: 4.2, z: 1.925 }) }) }),
+  c10_bir_ivy_wrapped_tree_stump: Object.freeze({ mod: _w7Flr6, vs: 0.045, span: Object.freeze([49, 46, 49]), bounds: Object.freeze({ min: Object.freeze({ x: -1.1025, y: 0, z: -1.1025 }), max: Object.freeze({ x: 1.1025, y: 2.07, z: 1.1025 }) }) }),
+  c10_bir_mossy_fallen_birch_log: Object.freeze({ mod: _w7Flr7, vs: 0.045, span: Object.freeze([57, 26, 37]), bounds: Object.freeze({ min: Object.freeze({ x: -1.2825, y: 0, z: -0.8325 }), max: Object.freeze({ x: 1.2825, y: 1.17, z: 0.8325 }) }) }),
+  c10_bir_mossy_old_beech_tree: Object.freeze({ mod: _w7Flr8, vs: 0.05, span: Object.freeze([74, 82, 69]), bounds: Object.freeze({ min: Object.freeze({ x: -1.85, y: 0, z: -1.725 }), max: Object.freeze({ x: 1.85, y: 4.1, z: 1.725 }) }) }),
+  c10_bir_tiered_canopy_ancient_oak: Object.freeze({ mod: _w7Flr9, vs: 0.0625, span: Object.freeze([75, 83, 71]), bounds: Object.freeze({ min: Object.freeze({ x: -2.3438, y: 0, z: -2.2188 }), max: Object.freeze({ x: 2.3438, y: 5.1875, z: 2.2188 }) }) }),
+  c10_bir_towering_silver_poplar: Object.freeze({ mod: _w7Flr10, vs: 0.0625, span: Object.freeze([77, 83, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -2.4063, y: 0, z: -2.25 }), max: Object.freeze({ x: 2.4063, y: 5.1875, z: 2.25 }) }) }),
+  c10_bir_twin_trunk_silverbirch: Object.freeze({ mod: _w7Flr11, vs: 0.0625, span: Object.freeze([71, 80, 57]), bounds: Object.freeze({ min: Object.freeze({ x: -2.2188, y: 0, z: -1.7813 }), max: Object.freeze({ x: 2.2188, y: 5, z: 1.7813 }) }) }),
+  c10_bir_verdant_tulip_poplar: Object.freeze({ mod: _w7Flr12, vs: 0.0625, span: Object.freeze([70, 82, 69]), bounds: Object.freeze({ min: Object.freeze({ x: -2.1875, y: 0, z: -2.1563 }), max: Object.freeze({ x: 2.1875, y: 5.125, z: 2.1563 }) }) }),
+  c10_bir_vine_draped_ancient_elm: Object.freeze({ mod: _w7Flr13, vs: 0.0625, span: Object.freeze([75, 83, 79]), bounds: Object.freeze({ min: Object.freeze({ x: -2.3438, y: 0, z: -2.4688 }), max: Object.freeze({ x: 2.3438, y: 5.1875, z: 2.4688 }) }) }),
+  c10_bir_waterside_weeping_willow: Object.freeze({ mod: _w7Flr14, vs: 0.0625, span: Object.freeze([77, 84, 73]), bounds: Object.freeze({ min: Object.freeze({ x: -2.4063, y: 0, z: -2.2813 }), max: Object.freeze({ x: 2.4063, y: 5.25, z: 2.2813 }) }) }),
+  c10_bir_whitebirch_sapling_thicket: Object.freeze({ mod: _w7Flr15, vs: 0.0625, span: Object.freeze([67, 72, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -2.0938, y: 0, z: -2 }), max: Object.freeze({ x: 2.0938, y: 4.5, z: 2 }) }) }),
+  c10_bir_woodedge_crooked_locust: Object.freeze({ mod: _w7Flr16, vs: 0.0625, span: Object.freeze([60, 82, 71]), bounds: Object.freeze({ min: Object.freeze({ x: -1.875, y: 0, z: -2.2188 }), max: Object.freeze({ x: 1.875, y: 5.125, z: 2.2188 }) }) }),
+});
+
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export function verifyTemperateBirchPackContract() {
   return validateAssetPackDescriptor(pack);

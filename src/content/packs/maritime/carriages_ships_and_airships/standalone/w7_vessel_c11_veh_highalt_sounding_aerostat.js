@@ -251,7 +251,7 @@ export const roomKit = Object.freeze({
   ]),
 });
 
-function buildAerostatSegment(segName) {
+function buildAerostatSegment(segName, options = {}, offset = [0, 0, 0]) {
   const g = new VoxelCraftGrid(SEG_X, SEG_Y, SEG_Z, { voxelSizeMeters: VS });
   const oakDark = paint('timber', 0x4b311f);
   const spruce = paint('timber', 0x9c7a4d);
@@ -296,7 +296,8 @@ function buildAerostatSegment(segName) {
     g.box(cx - 4, 62, 132, cx + 4, 92, 143, brass, 'brass');
   }
 
-  return buildCraftAssetHandle(`${entryId}_${segName}`, g, { lodLevel: 0 });
+  options?.inspectGrid?.(g, segName, offset);
+  return buildCraftAssetHandle(`${entryId}_${segName}`, g, { lodLevel: options.lodLevel ?? 0 });
 }
 
 function assembleSegments(specs) {
@@ -369,10 +370,11 @@ function assembleSegments(specs) {
   };
 }
 
-export function build() {
+export function build(idOrCtx = {}, maybeCtx = {}) {
+  const options = idOrCtx && typeof idOrCtx === 'object' ? idOrCtx : (maybeCtx && typeof maybeCtx === 'object' ? maybeCtx : {});
   const specs = [
-    { name: 'fore', localOffset: [0, 0, -4.5], handle: buildAerostatSegment('fore') },
-    { name: 'aft', localOffset: [0, 0, 4.5], handle: buildAerostatSegment('aft') },
+    { name: 'fore', localOffset: [0, 0, -4.5], handle: buildAerostatSegment('fore', options, [0, 0, -4.5]) },
+    { name: 'aft', localOffset: [0, 0, 4.5], handle: buildAerostatSegment('aft', options, [0, 0, 4.5]) },
   ];
   const h = assembleSegments(specs);
   h.spec = spec;
@@ -388,8 +390,8 @@ export function build() {
   return h;
 }
 
-export function buildVisual() {
-  return build();
+export function buildVisual(idOrCtx = {}, maybeCtx = {}) {
+  return build(idOrCtx, maybeCtx);
 }
 
 export default Object.freeze({

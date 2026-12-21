@@ -403,7 +403,7 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
-function buildSegment(segmentName, zStartGlobal, lodLevel) {
+function buildSegment(segmentName, zStartGlobal, lodLevel, ctx, offset) {
   const g = new VoxelCraftGrid(SEG_X, SEG_Y, SEG_Z, { voxelSizeMeters: VS });
   const oakLight = paint('timber', 0x8f6239);
   const oakDark = paint('timber', 0x4b321d);
@@ -497,10 +497,11 @@ function buildSegment(segmentName, zStartGlobal, lodLevel) {
     g.box(CX - 3, DECK_Y + 24, SEG_Z - 4, CX + 3, DECK_Y + 34, SEG_Z - 1, brass);
   }
 
+  ctx?.inspectGrid?.(g, segmentName, offset);
   return buildCraftAssetHandle(`${entryId}_${segmentName}`, g, { lodLevel });
 }
 
-function buildUpperMastRig(rigName, heightVox, lowerYardHW, topYardHW, lodLevel) {
+function buildUpperMastRig(rigName, heightVox, lowerYardHW, topYardHW, lodLevel, ctx, offset) {
   const gx = Math.min(240, lowerYardHW * 2 + 12);
   const gy = Math.min(256, heightVox);
   const gz = 32;
@@ -527,10 +528,11 @@ function buildUpperMastRig(rigName, heightVox, lowerYardHW, topYardHW, lodLevel)
   g.box(cx - topYardHW, topY - 4, cz + 3, cx + topYardHW, topY, cz + 7, oakDark);
   g.box(cx - Math.round(topYardHW * 0.68), gy - 14, cz + 3, cx + Math.round(topYardHW * 0.68), gy - 11, cz + 6, oakLight);
   g.box(cx - 5, nestY - 7, cz - 2, cx + 5, nestY - 4, cz + 5, ironDark);
+  ctx?.inspectGrid?.(g, rigName, offset);
   return buildCraftAssetHandle(`${entryId}_${rigName}`, g, { lodLevel });
 }
 
-function buildGalleonBowsprit(lodLevel) {
+function buildGalleonBowsprit(lodLevel, ctx, offset) {
   const gx = 72;
   const gy = 88;
   const gz = 144;
@@ -546,11 +548,14 @@ function buildGalleonBowsprit(lodLevel) {
   }
   g.box(cx - 28, 40, 74, cx + 28, 43, 77, oakDark);
   g.box(cx - 3, 68, gz - 6, cx + 3, 74, gz - 1, brass);
+  ctx?.inspectGrid?.(g, 'bowsprit', offset);
   return buildCraftAssetHandle(`${entryId}_bowsprit`, g, { lodLevel });
 }
 
 export function build(id = entryId, ctx = {}) {
-  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const safeCtx = id && typeof id === 'object' ? id : (ctx && typeof ctx === 'object' ? ctx : {});
+  const resolvedId = typeof id === 'string' && id ? id : entryId;
+  const lodLevel = safeCtx.lodLevel ?? safeCtx.lod ?? 0;
   const segSpecs = [
     { name: 'stern', zStartGlobal: 0, zOffsetM: -14.0 },
     { name: 'mid', zStartGlobal: SEG_Z, zOffsetM: 0.0 },
@@ -588,21 +593,24 @@ export function build(id = entryId, ctx = {}) {
   }
 
   for (const s of segSpecs) {
-    appendPart(buildSegment(s.name, s.zStartGlobal, lodLevel), 0, 0, s.zOffsetM);
+    appendPart(buildSegment(s.name, s.zStartGlobal, lodLevel, safeCtx, [0, 0, s.zOffsetM]), 0, 0, s.zOffsetM);
   }
   // Full-height stepped galleon masts (mizzen, main, fore) + angled bowsprit anchored cleanly to all XPBD sails
-  appendPart(buildUpperMastRig('mizzen_rig', 180, 56, 42, lodLevel), 0, 8.75, -14.0 + (40 - 112) * VS);
-  appendPart(buildUpperMastRig('main_rig', 256, 98, 76, lodLevel), 0, 8.75, (112 - 112) * VS);
-  appendPart(buildUpperMastRig('fore_rig', 228, 86, 66, lodLevel), 0, 8.75, 14.0 + (60 - 112) * VS);
-  appendPart(buildGalleonBowsprit(lodLevel), 0, 4.6, 20.5);
+  const mizzenZ = -14.0 + (40 - 112) * VS;
+  const mainZ = (112 - 112) * VS;
+  const foreZ = 14.0 + (60 - 112) * VS;
+  appendPart(buildUpperMastRig('mizzen_rig', 180, 56, 42, lodLevel, safeCtx, [0, 8.75, mizzenZ]), 0, 8.75, mizzenZ);
+  appendPart(buildUpperMastRig('main_rig', 256, 98, 76, lodLevel, safeCtx, [0, 8.75, mainZ]), 0, 8.75, mainZ);
+  appendPart(buildUpperMastRig('fore_rig', 228, 86, 66, lodLevel, safeCtx, [0, 8.75, foreZ]), 0, 8.75, foreZ);
+  appendPart(buildGalleonBowsprit(lodLevel, safeCtx, [0, 4.6, 20.5]), 0, 4.6, 20.5);
 
   let disposed = false;
   const bounds = { min: unionMin, max: unionMax };
   const object3D = {
     isObject3D: true,
     type: 'Group',
-    name: `${id}_craft_v2`,
-    assetId: id,
+    name: `${resolvedId}_craft_v2`,
+    assetId: resolvedId,
     craftTier: 'v2_sculpted',
     pivotOrigin: 'feet_bottom_center',
     bounds,

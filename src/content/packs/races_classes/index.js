@@ -24,6 +24,24 @@ import {
   sculptClassEmblemVolume,
   sculptRacialCharacterVolume,
 } from './voxelSculptEngine.js';
+import { applyPhase2Pack } from '../phase2Wire.js';
+import * as _w7Race0 from './standalone/race_ancient_dragonborn.js';
+import * as _w7Race1 from './standalone/race_astral_bladekin.js';
+import * as _w7Race2 from './standalone/race_astral_high_elf.js';
+import * as _w7Race3 from './standalone/race_cinder_tiefling.js';
+import * as _w7Race4 from './standalone/race_clockwork_rock_gnome.js';
+import * as _w7Race5 from './standalone/race_copperanvil_shield_dwarf.js';
+import * as _w7Race6 from './standalone/race_dawn_aasimar.js';
+import * as _w7Race7 from './standalone/race_deepforge_gold_dwarf.js';
+import * as _w7Race8 from './standalone/race_diplomat_half_elf.js';
+import * as _w7Race9 from './standalone/race_frostspine_goliath.js';
+import * as _w7Race10 from './standalone/race_ironthorn_half_orc.js';
+import * as _w7Race11 from './standalone/race_morningstar_human.js';
+import * as _w7Race12 from './standalone/race_rivervale_lightfoot_halfling.js';
+import * as _w7Race13 from './standalone/race_sporelight_myconid_kin.js';
+import * as _w7Race14 from './standalone/race_steppe_nomad_human.js';
+import * as _w7Race15 from './standalone/race_underdark_drow.js';
+import * as _w7Race16 from './standalone/race_wood_elf.js';
 
 export const NINE_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -391,7 +409,7 @@ const ALL_ENTRIES = Object.freeze([
 
 const activePackDisposers = new Set();
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: 1,
   packId: 'pack_c2_races_classes_builds',
   packVersion: '1.0.0',
@@ -468,6 +486,28 @@ export const pack = Object.freeze({
     activePackDisposers.clear();
   },
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c2_rc_race_ancient_dragonborn: Object.freeze({ mod: _w7Race0, creature: true, vs: 0.01, bounds: Object.freeze({ min: Object.freeze({ x: -0.325, y: 0, z: -0.165 }), max: Object.freeze({ x: 0.325, y: 2.01, z: 0.165 }) }) }),
+  c2_rc_race_astral_bladekin: Object.freeze({ mod: _w7Race1, creature: true, vs: 0.01, bounds: Object.freeze({ min: Object.freeze({ x: -0.245, y: 0, z: -0.135 }), max: Object.freeze({ x: 0.245, y: 1.93, z: 0.135 }) }) }),
+  c2_rc_race_astral_high_elf: Object.freeze({ mod: _w7Race2, creature: true, vs: 0.01, bounds: Object.freeze({ min: Object.freeze({ x: -0.235, y: 0, z: -0.13 }), max: Object.freeze({ x: 0.235, y: 1.8, z: 0.13 }) }) }),
+  c2_rc_race_cinder_tiefling: Object.freeze({ mod: _w7Race3, creature: true, vs: 0.01, bounds: Object.freeze({ min: Object.freeze({ x: -0.265, y: 0, z: -0.235 }), max: Object.freeze({ x: 0.265, y: 1.94, z: 0.235 }) }) }),
+  c2_rc_race_clockwork_rock_gnome: Object.freeze({ mod: _w7Race4, creature: true, vs: 0.01, bounds: Object.freeze({ min: Object.freeze({ x: -0.2, y: 0, z: -0.115 }), max: Object.freeze({ x: 0.2, y: 1.1, z: 0.115 }) }) }),
+  c2_rc_race_copperanvil_shield_dwarf: Object.freeze({ mod: _w7Race5, creature: true, vs: 0.01, bounds: Object.freeze({ min: Object.freeze({ x: -0.285, y: 0, z: -0.135 }), max: Object.freeze({ x: 0.285, y: 1.41, z: 0.135 }) }) }),
+  c2_rc_race_dawn_aasimar: Object.freeze({ mod: _w7Race6, creature: true, vs: 0.01, bounds: Object.freeze({ min: Object.freeze({ x: -0.26, y: 0, z: -0.135 }), max: Object.freeze({ x: 0.26, y: 1.85, z: 0.135 }) }) }),
+  c2_rc_race_deepforge_gold_dwarf: Object.freeze({ mod: _w7Race7, creature: true, vs: 0.01, bounds: Object.freeze({ min: Object.freeze({ x: -0.275, y: 0, z: -0.13 }), max: Object.freeze({ x: 0.275, y: 1.38, z: 0.13 }) }) }),
+  c2_rc_race_diplomat_half_elf: Object.freeze({ mod: _w7Race8, creature: true, vs: 0.01, bounds: Object.freeze({ min: Object.freeze({ x: -0.25, y: 0, z: -0.125 }), max: Object.freeze({ x: 0.25, y: 1.77, z: 0.125 }) }) }),
+  c2_rc_race_frostspine_goliath: Object.freeze({ mod: _w7Race9, creature: true, vs: 0.01, bounds: Object.freeze({ min: Object.freeze({ x: -0.35, y: 0, z: -0.16 }), max: Object.freeze({ x: 0.35, y: 2.16, z: 0.16 }) }) }),
+  c2_rc_race_ironthorn_half_orc: Object.freeze({ mod: _w7Race10, creature: true, vs: 0.01, bounds: Object.freeze({ min: Object.freeze({ x: -0.32, y: 0, z: -0.145 }), max: Object.freeze({ x: 0.32, y: 1.98, z: 0.145 }) }) }),
+  c2_rc_race_morningstar_human: Object.freeze({ mod: _w7Race11, creature: true, vs: 0.01, bounds: Object.freeze({ min: Object.freeze({ x: -0.265, y: 0, z: -0.135 }), max: Object.freeze({ x: 0.265, y: 1.79, z: 0.135 }) }) }),
+  c2_rc_race_rivervale_lightfoot_halfling: Object.freeze({ mod: _w7Race12, creature: true, vs: 0.01, bounds: Object.freeze({ min: Object.freeze({ x: -0.185, y: 0, z: -0.12 }), max: Object.freeze({ x: 0.185, y: 1.09, z: 0.12 }) }) }),
+  c2_rc_race_sporelight_myconid_kin: Object.freeze({ mod: _w7Race13, creature: true, vs: 0.01, bounds: Object.freeze({ min: Object.freeze({ x: -0.225, y: 0, z: -0.175 }), max: Object.freeze({ x: 0.225, y: 1.78, z: 0.175 }) }) }),
+  c2_rc_race_steppe_nomad_human: Object.freeze({ mod: _w7Race14, creature: true, vs: 0.01, bounds: Object.freeze({ min: Object.freeze({ x: -0.265, y: 0, z: -0.135 }), max: Object.freeze({ x: 0.265, y: 1.77, z: 0.135 }) }) }),
+  c2_rc_race_underdark_drow: Object.freeze({ mod: _w7Race15, creature: true, vs: 0.01, bounds: Object.freeze({ min: Object.freeze({ x: -0.225, y: 0, z: -0.125 }), max: Object.freeze({ x: 0.225, y: 1.73, z: 0.125 }) }) }),
+  c2_rc_race_wood_elf: Object.freeze({ mod: _w7Race16, creature: true, vs: 0.01, bounds: Object.freeze({ min: Object.freeze({ x: -0.235, y: 0, z: -0.125 }), max: Object.freeze({ x: 0.235, y: 1.75, z: 0.125 }) }) }),
+});
+
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export {
   PART2_RACE_IDS,

@@ -54,6 +54,7 @@ import * as _p3Mod10 from './p3f_snowfield_white_ermine.js';
 import * as _p3Mod11 from './p3f_tabby_hearth_cat.js';
 import * as _p3Mod12 from './p3f_twin_hump_pack_camel.js';
 import * as _p3Mod13 from './p3f_verdant_gel_familiar.js';
+import * as _w7Ves0 from './standalone/w7_vessel_c6_mnt_aether_sky_skiff.js';
 
 export { NINE_POLITY_IDS };
 
@@ -450,6 +451,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c6_mnt_tabby_hearth_cat: Object.freeze({ mod: _p3Mod11, creature: true, vs: 0.009, bounds: Object.freeze({ min: Object.freeze({ x: -0.0855, y: 0.0, z: -0.3105 }), max: Object.freeze({ x: 0.0855, y: 0.45, z: 0.3105 }) }) }),
   c6_mnt_twin_hump_pack_camel: Object.freeze({ mod: _p3Mod12, creature: true, vs: 0.022, bounds: Object.freeze({ min: Object.freeze({ x: -0.495, y: 0.0, z: -1.078 }), max: Object.freeze({ x: 0.495, y: 1.848, z: 1.078 }) }), interactionSockets: [{"socketId": "saddle_rider_primary", "socketType": "mount_saddle", "localPosition": {"x": 0, "y": 0.858, "z": 0}}, {"socketId": "flank_pack_pannier", "socketType": "cargo_pannier", "localPosition": {"x": 0.36, "y": 1.05, "z": 0}}] }),
   c6_mnt_verdant_gel_familiar: Object.freeze({ mod: _p3Mod13, creature: true, vs: 0.011, bounds: Object.freeze({ min: Object.freeze({ x: -0.242, y: 0.0, z: -0.22 }), max: Object.freeze({ x: 0.242, y: 0.528, z: 0.22 }) }) }),
+  c6_mnt_aether_sky_skiff: Object.freeze({ mod: _w7Ves0, vs: 0.0625, span: Object.freeze([76, 96, 288]), bounds: Object.freeze({ min: Object.freeze({ x: -2.375, y: 0, z: -9 }), max: Object.freeze({ x: 2.375, y: 6, z: 9 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

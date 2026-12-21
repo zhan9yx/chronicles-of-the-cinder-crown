@@ -25,6 +25,7 @@ import * as _p45Mod0 from './p5d_charred_octopus_lime_coral_bowl.js';
 import * as _p45Mod1 from './p5d_spiced_black_rum_pewter_flagon.js';
 import * as _p45Mod2 from './p5r_sunken_armada_pearl_crown.js';
 import * as _p6aMod0 from './p6a_c3_gh_furn_shipwheel_brass_lantern_chandelier.js';
+import * as _w7Ves0 from './standalone/w7_vessel_c3_gh_vessel_spice_clipper_schooner.js';
 
 export const PACK_ID = 'pack_c3_culture_greyharbor_south';
 export const PACK_VERSION = '1.0.0';
@@ -450,6 +451,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c3_gh_dish_spiced_black_rum_pewter_flagon: Object.freeze({ mod: _p45Mod1, vs: 0.006, span: Object.freeze([62, 42, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.162, y: 0.0, z: -0.102 }), max: Object.freeze({ x: 0.162, y: 0.24, z: 0.102 }) }) }),
   c3_gh_relic_sunken_armada_pearl_crown: Object.freeze({ mod: _p45Mod2, vs: 0.005, span: Object.freeze([58, 54, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1175, y: 0.0, z: -0.1175 }), max: Object.freeze({ x: 0.1175, y: 0.255, z: 0.1175 }) }) }),
   c3_gh_furn_shipwheel_brass_lantern_chandelier: Object.freeze({ mod: _p6aMod0, vs: 0.03125, span: Object.freeze([60, 54, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.8594, y: 0, z: -0.8594 }), max: Object.freeze({ x: 0.8594, y: 1.5938, z: 0.8594 }) }) }),
+  c3_gh_vessel_spice_clipper_schooner: Object.freeze({ mod: _w7Ves0, vs: 0.0625, span: Object.freeze([121, 319, 480]), bounds: Object.freeze({ min: Object.freeze({ x: -3.7813, y: 0, z: -15 }), max: Object.freeze({ x: 3.7813, y: 19.9375, z: 15 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

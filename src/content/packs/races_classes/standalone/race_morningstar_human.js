@@ -539,6 +539,7 @@ export function buildVisual(ctx = {}) {
       ? ctx.eyelidOpen01
       : 1.0;
   const grid = sculptMorningstarGrid(open01);
+  ctx?.inspectGrid?.(grid, 'root');
   return buildCraftAssetHandle(ASSET_ID, grid, {
     lodLevel: lod,
     aoStrength: 0.92,

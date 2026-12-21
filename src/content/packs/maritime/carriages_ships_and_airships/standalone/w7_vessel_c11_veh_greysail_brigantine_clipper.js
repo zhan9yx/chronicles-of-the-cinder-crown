@@ -382,10 +382,11 @@ function buildSegment(segName, zCenterM, options = {}) {
     g.box(SEG_X - 23, 98, 142, SEG_X - 17, 106, 148, brass, 'brass');
   }
 
+  options?.inspectGrid?.(g, segName, [0, 0, zCenterM]);
   return buildCraftAssetHandle(`${entryId}_${segName}`, g, { lodLevel: options.lodLevel ?? 0 });
 }
 
-function buildClipperMastRig(rigName, heightVox, lowerYardHW, topYardHW, options = {}) {
+function buildClipperMastRig(rigName, heightVox, lowerYardHW, topYardHW, options = {}, offset = [0, 0, 0]) {
   const gx = Math.min(200, lowerYardHW * 2 + 12);
   const gy = Math.min(220, heightVox);
   const gz = 28;
@@ -408,6 +409,7 @@ function buildClipperMastRig(rigName, heightVox, lowerYardHW, topYardHW, options
   g.box(cx - lowerYardHW, nestY - 10, cz - 4, cx + lowerYardHW, nestY - 6, cz - 1, oakDark, 'timber');
   g.box(cx - topYardHW, topY - 8, cz - 4, cx + topYardHW, topY - 5, cz - 1, oakHull, 'timber');
   g.box(cx - 4, nestY - 9, cz - 4, cx + 4, nestY - 7, cz + 2, iron, 'iron');
+  options?.inspectGrid?.(g, rigName, offset);
   return buildCraftAssetHandle(`${entryId}_${rigName}`, g, { lodLevel: options.lodLevel ?? 0 });
 }
 
@@ -492,8 +494,8 @@ export function build(idOrCtx = {}, maybeCtx = {}) {
     { name: 'bow', localOffset: [0, 0, -10.0], handle: buildSegment('bow', -10.0, options) },
     { name: 'mid', localOffset: [0, 0, 0.0], handle: buildSegment('mid', 0.0, options) },
     { name: 'stern', localOffset: [0, 0, 10.0], handle: buildSegment('stern', 10.0, options) },
-    { name: 'foremast_rig', localOffset: [0, 7.75, (41 - 80) * VS], handle: buildClipperMastRig('foremast_rig', 180, 72, 54, options) },
-    { name: 'mainmast_rig', localOffset: [0, 7.75, (131 - 80) * VS], handle: buildClipperMastRig('mainmast_rig', 204, 82, 62, options) },
+    { name: 'foremast_rig', localOffset: [0, 7.75, (41 - 80) * VS], handle: buildClipperMastRig('foremast_rig', 180, 72, 54, options, [0, 7.75, (41 - 80) * VS]) },
+    { name: 'mainmast_rig', localOffset: [0, 7.75, (131 - 80) * VS], handle: buildClipperMastRig('mainmast_rig', 204, 82, 62, options, [0, 7.75, (131 - 80) * VS]) },
   ];
   const h = assembleSegments(specs);
   h.spec = spec;

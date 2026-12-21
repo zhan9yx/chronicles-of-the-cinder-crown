@@ -61,6 +61,11 @@ import * as _p6fMod1 from './p6f_c7_life_bankside_landing_net.js';
 import * as _p6fMod2 from './p6f_c7_life_brassbell_shepherd_crook.js';
 import * as _p6fMod3 from './p6f_c7_life_float_bait_tackle_box.js';
 import * as _p6fMod4 from './p6f_c7_life_twinblade_wool_shears.js';
+import * as _w7Flr0 from './standalone/w7_flora_c7_life_crisp_red_apple_tree.js';
+import * as _w7Flr1 from './standalone/w7_flora_c7_life_early_sweet_cherry_tree.js';
+import * as _w7Flr2 from './standalone/w7_flora_c7_life_glen_nectar_tree.js';
+import * as _w7Flr3 from './standalone/w7_flora_c7_life_golden_honey_pear_tree.js';
+import * as _w7Flr4 from './standalone/w7_flora_c7_life_honey_peach_tree.js';
 
 export { VALID_GROWTH_STAGES };
 
@@ -719,6 +724,11 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c7_life_brassbell_shepherd_crook: Object.freeze({ mod: _p6fMod2, vs: 0.012, span: Object.freeze([39, 146, 31]), bounds: Object.freeze({ min: Object.freeze({ x: -0.174, y: 0, z: -0.15 }), max: Object.freeze({ x: 0.174, y: 1.728, z: 0.15 }) }) }),
   c7_life_float_bait_tackle_box: Object.freeze({ mod: _p6fMod3, vs: 0.008, span: Object.freeze([58, 38, 40]), bounds: Object.freeze({ min: Object.freeze({ x: -0.204, y: 0, z: -0.132 }), max: Object.freeze({ x: 0.204, y: 0.16, z: 0.132 }) }) }),
   c7_life_twinblade_wool_shears: Object.freeze({ mod: _p6fMod4, vs: 0.008, span: Object.freeze([46, 24, 66]), bounds: Object.freeze({ min: Object.freeze({ x: -0.148, y: 0, z: -0.224 }), max: Object.freeze({ x: 0.148, y: 0.128, z: 0.224 }) }) }),
+  c7_life_crisp_red_apple_tree: Object.freeze({ mod: _w7Flr0, vs: 0.05, span: Object.freeze([68, 83, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -1.7, y: 0, z: -1.8 }), max: Object.freeze({ x: 1.7, y: 4.15, z: 1.8 }) }) }),
+  c7_life_early_sweet_cherry_tree: Object.freeze({ mod: _w7Flr1, vs: 0.05, span: Object.freeze([68, 81, 69]), bounds: Object.freeze({ min: Object.freeze({ x: -1.7, y: 0, z: -1.725 }), max: Object.freeze({ x: 1.7, y: 4.05, z: 1.725 }) }) }),
+  c7_life_glen_nectar_tree: Object.freeze({ mod: _w7Flr2, vs: 0.05, span: Object.freeze([68, 82, 75]), bounds: Object.freeze({ min: Object.freeze({ x: -1.7, y: 0, z: -1.875 }), max: Object.freeze({ x: 1.7, y: 4.1, z: 1.875 }) }) }),
+  c7_life_golden_honey_pear_tree: Object.freeze({ mod: _w7Flr3, vs: 0.05, span: Object.freeze([67, 82, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -1.675, y: 0, z: -1.5 }), max: Object.freeze({ x: 1.675, y: 4.1, z: 1.5 }) }) }),
+  c7_life_honey_peach_tree: Object.freeze({ mod: _w7Flr4, vs: 0.05, span: Object.freeze([67, 83, 68]), bounds: Object.freeze({ min: Object.freeze({ x: -1.675, y: 0, z: -1.7 }), max: Object.freeze({ x: 1.675, y: 4.15, z: 1.7 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

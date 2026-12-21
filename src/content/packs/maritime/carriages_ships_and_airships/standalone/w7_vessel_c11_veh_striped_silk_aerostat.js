@@ -236,7 +236,7 @@ export const roomKit = Object.freeze({
   ]),
 });
 
-function buildAerostatSegment(segName) {
+function buildAerostatSegment(segName, options = {}, offset = [0, 0, 0]) {
   const g = new VoxelCraftGrid(SEG_X, SEG_Y, SEG_Z, { voxelSizeMeters: VS });
   const oakDark = paint('timber', 0x52341f);
   const spruce = paint('timber', 0xa68252);
@@ -289,18 +289,21 @@ function buildAerostatSegment(segName) {
     g.box(cx - 2, 50, SEG_Z - 12, cx + 2, 86, SEG_Z - 6, oakDark, 1);
   }
 
+  options?.inspectGrid?.(g, segName, offset);
   const handle = buildCraftAssetHandle(`${entryId}_${segName}`, g, {
     materialKey: 'timber',
     groundOffsetY: 0,
+    lodLevel: options.lodLevel ?? 0,
   });
   return handle;
 }
 
-export function build(options = {}) {
-  const foreHandle = buildAerostatSegment('fore');
-  const aftHandle = buildAerostatSegment('aft');
-
+export function build(idOrCtx = {}, maybeCtx = {}) {
+  const options = idOrCtx && typeof idOrCtx === 'object' ? idOrCtx : (maybeCtx && typeof maybeCtx === 'object' ? maybeCtx : {});
   const segDepthM = SEG_Z * VS; // 10.0m
+  const foreHandle = buildAerostatSegment('fore', options, [0, 0, -segDepthM * 0.5]);
+  const aftHandle = buildAerostatSegment('aft', options, [0, 0, segDepthM * 0.5]);
+
   const halfLenM = segDepthM;   // 10.0m -> total 20.0m
   const halfWidthM = (SEG_X * VS) * 0.5;
   const maxHeightM = SEG_Y * VS;

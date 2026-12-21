@@ -40,6 +40,10 @@ import * as _p45Mod3 from './p5p_oasis_terracotta_flume.js';
 import * as _p45Mod4 from './p5p_obsidian_blade_cluster.js';
 import * as _p45Mod5 from './p5p_porous_pumice_scree_heap.js';
 import * as _p45Mod6 from './p5p_wind_honeycomb_tafoni.js';
+import * as _w7Flr0 from './standalone/w7_flora_c10_dsv_twisted_golden_poplar.js';
+import * as _w7Flr1 from './standalone/w7_flora_c10_dsv_fruiting_date_palm_clump.js';
+import * as _w7Flr2 from './standalone/w7_flora_c10_dsv_ash_charred_snag_trunk.js';
+import * as _w7Flr3 from './standalone/w7_flora_c10_dsv_fire_moss_basalt_boulder.js';
 
 export const C10_DSV_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -336,6 +340,10 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c10_dsv_obsidian_blade_cluster: Object.freeze({ mod: _p45Mod4, vs: 0.024, span: Object.freeze([64, 68, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.636, y: 0.0, z: -0.624 }), max: Object.freeze({ x: 0.636, y: 1.464, z: 0.624 }) }) }),
   c10_dsv_porous_pumice_scree_heap: Object.freeze({ mod: _p45Mod5, vs: 0.03125, span: Object.freeze([60, 42, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.8906, y: 0.0, z: -0.7656 }), max: Object.freeze({ x: 0.8906, y: 1.1563, z: 0.7656 }) }) }),
   c10_dsv_wind_honeycomb_tafoni: Object.freeze({ mod: _p45Mod6, vs: 0.04, span: Object.freeze([76, 66, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -1.36, y: 0.0, z: -0.74 }), max: Object.freeze({ x: 1.36, y: 2.36, z: 0.74 }) }) }),
+  c10_dsv_twisted_golden_poplar: Object.freeze({ mod: _w7Flr0, vs: 0.0625, span: Object.freeze([66, 83, 68]), bounds: Object.freeze({ min: Object.freeze({ x: -2.0625, y: 0, z: -2.125 }), max: Object.freeze({ x: 2.0625, y: 5.1875, z: 2.125 }) }) }),
+  c10_dsv_fruiting_date_palm_clump: Object.freeze({ mod: _w7Flr1, vs: 0.05, span: Object.freeze([76, 82, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -1.9, y: 0, z: -1.8 }), max: Object.freeze({ x: 1.9, y: 4.1, z: 1.8 }) }) }),
+  c10_dsv_ash_charred_snag_trunk: Object.freeze({ mod: _w7Flr2, vs: 0.045, span: Object.freeze([46, 68, 43]), bounds: Object.freeze({ min: Object.freeze({ x: -1.035, y: 0, z: -0.9675 }), max: Object.freeze({ x: 1.035, y: 3.06, z: 0.9675 }) }) }),
+  c10_dsv_fire_moss_basalt_boulder: Object.freeze({ mod: _w7Flr3, vs: 0.045, span: Object.freeze([49, 31, 43]), bounds: Object.freeze({ min: Object.freeze({ x: -1.1025, y: 0, z: -0.9675 }), max: Object.freeze({ x: 1.1025, y: 1.395, z: 0.9675 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

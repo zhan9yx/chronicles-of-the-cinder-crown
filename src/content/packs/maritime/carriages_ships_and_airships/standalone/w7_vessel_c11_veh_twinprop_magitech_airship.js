@@ -238,7 +238,7 @@ export const roomKit = Object.freeze({
   ]),
 });
 
-function buildAirshipSegment(segName, options = {}) {
+function buildAirshipSegment(segName, options = {}, offset = [0, 0, 0]) {
   const g = new VoxelCraftGrid(SEG_X, SEG_Y, SEG_Z, { voxelSizeMeters: VS });
   const ironDark = paint('metal', 0x2d333b);
   const ironMid = paint('metal', 0x454e58);
@@ -298,6 +298,7 @@ function buildAirshipSegment(segName, options = {}) {
     g.box(cx - 2, 54, SEG_Z - 14, cx + 2, 92, SEG_Z - 8, ironMid, 'forged_metal');
   }
 
+  options?.inspectGrid?.(g, segName, offset);
   return buildCraftAssetHandle(`${entryId}_${segName}`, g, {
     materialKey: 'forged_metal',
     groundOffsetY: 0,
@@ -312,10 +313,10 @@ export function build(idOrCtx = {}, maybeCtx = {}) {
       : maybeCtx && typeof maybeCtx === 'object'
         ? maybeCtx
         : {};
-  const bowHandle = buildAirshipSegment('bow', options);
-  const sternHandle = buildAirshipSegment('stern', options);
-
   const segDepthM = SEG_Z * VS; // 12.0m
+  const bowHandle = buildAirshipSegment('bow', options, [0, 0, -segDepthM * 0.5]);
+  const sternHandle = buildAirshipSegment('stern', options, [0, 0, segDepthM * 0.5]);
+
   const halfLenM = segDepthM;   // 12.0m -> total 24.0m
   const halfWidthM = (SEG_X * VS) * 0.5;
   const maxHeightM = SEG_Y * VS;

@@ -72,6 +72,9 @@ import * as _p45Mod21 from './p5r_zisha_charcoal_teastove.js';
 import * as _p6fMod0 from './p6f_c9_har_brass_spice_mortar_mill.js';
 import * as _p6fMod1 from './p6f_c9_har_thermostat_wine_cask.js';
 import * as _p6fMod2 from './p6f_c9_har_walnut_tiered_lunchbox.js';
+import * as _w7Flr0 from './standalone/w7_flora_c9_har_oldvine_blood_orange.js';
+import * as _w7Flr1 from './standalone/w7_flora_c9_har_snowline_rockcandy_apple.js';
+import * as _w7Flr2 from './standalone/w7_flora_c9_har_starfrost_crystal_rice.js';
 
 export {
   VALID_GROWTH_STAGES,
@@ -457,6 +460,9 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c9_har_brass_spice_mortar_mill: Object.freeze({ mod: _p6fMod0, vs: 0.01, span: Object.freeze([62, 52, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.29, y: 0, z: -0.2 }), max: Object.freeze({ x: 0.29, y: 0.4, z: 0.2 }) }) }),
   c9_har_thermostat_wine_cask: Object.freeze({ mod: _p6fMod1, vs: 0.014, span: Object.freeze([69, 78, 79]), bounds: Object.freeze({ min: Object.freeze({ x: -0.343, y: 0, z: -0.476 }), max: Object.freeze({ x: 0.343, y: 1.092, z: 0.476 }) }) }),
   c9_har_walnut_tiered_lunchbox: Object.freeze({ mod: _p6fMod2, vs: 0.009, span: Object.freeze([55, 70, 43]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2205, y: 0, z: -0.1395 }), max: Object.freeze({ x: 0.2205, y: 0.603, z: 0.1395 }) }) }),
+  c9_har_oldvine_blood_orange: Object.freeze({ mod: _w7Flr0, vs: 0.05, span: Object.freeze([60, 84, 66]), bounds: Object.freeze({ min: Object.freeze({ x: -1.5, y: 0, z: -1.65 }), max: Object.freeze({ x: 1.5, y: 4.2, z: 1.65 }) }) }),
+  c9_har_snowline_rockcandy_apple: Object.freeze({ mod: _w7Flr1, vs: 0.05, span: Object.freeze([73, 82, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -1.825, y: 0, z: -1.8 }), max: Object.freeze({ x: 1.825, y: 4.1, z: 1.8 }) }) }),
+  c9_har_starfrost_crystal_rice: Object.freeze({ mod: _w7Flr2, vs: 0.045, span: Object.freeze([54, 44, 55]), bounds: Object.freeze({ min: Object.freeze({ x: -1.215, y: 0, z: -1.2375 }), max: Object.freeze({ x: 1.215, y: 1.98, z: 1.2375 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

@@ -538,6 +538,7 @@ export function buildVisual(ctx = {}) {
   sculptDrowHeadAndHair(grid, open01);
   grid.pruneFloatingVoxels();
 
+  ctx?.inspectGrid?.(grid, 'root');
   const handle = buildCraftAssetHandle(ASSET_ID, grid, {
     lodLevel: lod,
     aoStrength: 0.92,

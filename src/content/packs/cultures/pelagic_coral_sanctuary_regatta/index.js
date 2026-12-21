@@ -35,6 +35,7 @@ import * as _p3Mod1 from './p3w_wep_coral_pronged_reef_trident.js';
 import * as _p45Mod0 from './p5d_citrus_marinated_tuna_giant_shell.js';
 import * as _p45Mod1 from './p5f_giant_clam_pearl_lamp_pedestal.js';
 import * as _p45Mod2 from './p5f_mother_of_pearl_inlay_bench.js';
+import * as _w7Ves0 from './standalone/w7_vessel_c4_pi_vessel_twin_hull_voyaging_catamaran.js';
 
 export const PACK_ID = 'pack_c4_culture_pelagic_coral_sanctuary_regatta';
 
@@ -182,6 +183,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c4_pi_dish_citrus_marinated_tuna_giant_shell: Object.freeze({ mod: _p45Mod0, vs: 0.006, span: Object.freeze([66, 30, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -0.165, y: 0.0, z: -0.117 }), max: Object.freeze({ x: 0.165, y: 0.09, z: 0.117 }) }) }),
   c4_pi_furn_giant_clam_pearl_lamp_pedestal: Object.freeze({ mod: _p45Mod1, vs: 0.015, span: Object.freeze([60, 86, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.39, y: 0.0, z: -0.345 }), max: Object.freeze({ x: 0.39, y: 1.005, z: 0.345 }) }) }),
   c4_pi_furn_mother_of_pearl_inlay_bench: Object.freeze({ mod: _p45Mod2, vs: 0.015, span: Object.freeze([108, 92, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.72, y: 0.0, z: -0.33 }), max: Object.freeze({ x: 0.72, y: 1.335, z: 0.33 }) }) }),
+  c4_pi_vessel_twin_hull_voyaging_catamaran: Object.freeze({ mod: _w7Ves0, vs: 0.0625, span: Object.freeze([81, 139, 304]), bounds: Object.freeze({ min: Object.freeze({ x: -2.5313, y: 0, z: -9.5 }), max: Object.freeze({ x: 2.5313, y: 8.6875, z: 9.5 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

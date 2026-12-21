@@ -26,6 +26,14 @@ import {
   buildFloraStampBoxes,
   clearFloraBaselineCache,
 } from './floraSculpts.js';
+import { applyPhase2Pack } from '../phase2Wire.js';
+import * as _w7Flr0 from './standalone/w7_flora_c1_flora_cinnabar_ember_crystal_node.js';
+import * as _w7Flr1 from './standalone/w7_flora_c1_flora_mithril_quartz_crystal_spire.js';
+import * as _w7Flr2 from './standalone/w7_flora_c1_flora_summer_canopy_white_oak.js';
+import * as _w7Flr3 from './standalone/w7_flora_c1_flora_winter_snowladen_larch.js';
+import * as _w7Flr4 from './standalone/w7_flora_c5_flr_autumn_crimson_maple_tree.js';
+import * as _w7Flr5 from './standalone/w7_flora_c5_flr_golden_ginkgo_fan_canopy.js';
+import * as _w7Flr6 from './standalone/w7_flora_c5_flr_spring_blossom_cherry_tree.js';
 
 const PACK_ID = 'pack_c1_flora_instanced_botany';
 const CHERRY_SPAN = [143, 145, 132];
@@ -443,7 +451,7 @@ if (DESCRIPTOR_METRICS_BY_ID.size !== FLORA_ENTRIES.length) {
   );
 }
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: '1.0.0',
@@ -547,6 +555,18 @@ export const pack = Object.freeze({
     clearFloraBaselineCache();
   },
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c1_flora_cinnabar_ember_crystal_node: Object.freeze({ mod: _w7Flr0, vs: 0.045, span: Object.freeze([51, 64, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -1.1475, y: 0, z: -1.08 }), max: Object.freeze({ x: 1.1475, y: 2.88, z: 1.08 }) }) }),
+  c1_flora_mithril_quartz_crystal_spire: Object.freeze({ mod: _w7Flr1, vs: 0.045, span: Object.freeze([51, 65, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -1.1475, y: 0, z: -1.08 }), max: Object.freeze({ x: 1.1475, y: 2.925, z: 1.08 }) }) }),
+  c1_flora_summer_canopy_white_oak: Object.freeze({ mod: _w7Flr2, vs: 0.0625, span: Object.freeze([73, 82, 74]), bounds: Object.freeze({ min: Object.freeze({ x: -2.2813, y: 0, z: -2.3125 }), max: Object.freeze({ x: 2.2813, y: 5.125, z: 2.3125 }) }) }),
+  c1_flora_winter_snowladen_larch: Object.freeze({ mod: _w7Flr3, vs: 0.0625, span: Object.freeze([58, 94, 57]), bounds: Object.freeze({ min: Object.freeze({ x: -1.8125, y: 0, z: -1.7813 }), max: Object.freeze({ x: 1.8125, y: 5.875, z: 1.7813 }) }) }),
+  c5_flr_autumn_crimson_maple_tree: Object.freeze({ mod: _w7Flr4, vs: 0.05, span: Object.freeze([78, 83, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -1.95, y: 0, z: -1.8 }), max: Object.freeze({ x: 1.95, y: 4.15, z: 1.8 }) }) }),
+  c5_flr_golden_ginkgo_fan_canopy: Object.freeze({ mod: _w7Flr5, vs: 0.05, span: Object.freeze([74, 84, 67]), bounds: Object.freeze({ min: Object.freeze({ x: -1.85, y: 0, z: -1.675 }), max: Object.freeze({ x: 1.85, y: 4.2, z: 1.675 }) }) }),
+  c5_flr_spring_blossom_cherry_tree: Object.freeze({ mod: _w7Flr6, vs: 0.05, span: Object.freeze([80, 82, 68]), bounds: Object.freeze({ min: Object.freeze({ x: -2, y: 0, z: -1.7 }), max: Object.freeze({ x: 2, y: 4.1, z: 1.7 }) }) }),
+});
+
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;
 

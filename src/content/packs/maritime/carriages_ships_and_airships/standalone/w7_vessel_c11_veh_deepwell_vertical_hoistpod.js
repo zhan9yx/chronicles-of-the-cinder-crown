@@ -265,26 +265,35 @@ export const atomicSpec = Object.freeze({
 });
 
 function combineParts(parts) {
-  const children = [];
   const buffers = [];
   let minX = Infinity, minY = Infinity, minZ = Infinity;
   let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  let vertexCount = 0;
+  let triangleCount = 0;
+  let solidVoxels = 0;
   for (const p of parts) {
     const [ox, oy, oz] = p.offset;
-    p.handle.object3D.position = { x: ox, y: oy, z: oz };
-    children.push(p.handle.object3D);
+    solidVoxels += p.handle.stats?.solidVoxels || 0;
     const pBufs = p.handle.object3D?.buffers ?? p.handle.buffers ?? (p.handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
     for (const b of pBufs) {
-      buffers.push(b);
       if (b?.positions) {
+        const pos = new Float32Array(b.positions.length);
         for (let i = 0; i < b.positions.length; i += 3) {
           const x = b.positions[i] + ox;
           const y = b.positions[i + 1] + oy;
           const z = b.positions[i + 2] + oz;
+          pos[i] = x;
+          pos[i + 1] = y;
+          pos[i + 2] = z;
           if (x < minX) minX = x; if (x > maxX) maxX = x;
           if (y < minY) minY = y; if (y > maxY) maxY = y;
           if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
         }
+        vertexCount += pos.length / 3;
+        triangleCount += b.indices ? Math.floor(b.indices.length / 3) : Math.floor(pos.length / 9);
+        buffers.push({ ...b, positions: pos });
+      } else {
+        buffers.push(b);
       }
     }
   }
@@ -292,19 +301,47 @@ function combineParts(parts) {
     min: { x: +minX.toFixed(4), y: +minY.toFixed(4), z: +minZ.toFixed(4) },
     max: { x: +maxX.toFixed(4), y: +maxY.toFixed(4), z: +maxZ.toFixed(4) },
   };
+  const stats = Object.freeze({ vertexCount, triangleCount, solidVoxels, partCount: parts.length, voxelSizeMeters: VS });
+  let disposed = false;
+  const object3D = {
+    isObject3D: true,
+    type: 'Group',
+    name: entryId,
+    assetId: entryId,
+    buffers,
+    children: [],
+    bounds,
+    stats,
+    userData: { assetId: entryId, bounds },
+    disposed: false,
+    dispose() {
+      this.disposed = true;
+      this.buffers.length = 0;
+    },
+  };
   return {
     id: entryId,
+    assetId: entryId,
     entryId,
     bounds,
-    object3D: { name: entryId, children, buffers, userData: { assetId: entryId, bounds } },
+    stats,
+    object3D,
     buffers,
+    get disposed() { return disposed; },
+    isDisposed() { return disposed; },
     dispose() {
+      if (disposed) return;
+      disposed = true;
+      object3D.dispose();
       for (const p of parts) p.handle.dispose?.();
     },
   };
 }
 
-export function build(options = {}) {
+export function build(idOrOpts = {}, maybeCtx) {
+  const options = typeof idOrOpts === 'object' && idOrOpts !== null
+    ? idOrOpts
+    : (maybeCtx && typeof maybeCtx === 'object' ? maybeCtx : {});
   const bow = buildBow(options);
   const mid = buildMid(options);
   const stern = buildStern(options);

@@ -77,6 +77,9 @@ const ENTRY_PROVEN_WRAPPERS = new WeakMap();
 const FORWARDED_SIDECARS = Object.freeze([
   'eyeProfile',
   'eyeSockets',
+  'expressionSpec',
+  'bodyMask',
+  'speciesTaxonomy',
   'intelligenceTier',
   'emergentActions',
   'emergentPrimitives',
@@ -88,6 +91,10 @@ const FORWARDED_SIDECARS = Object.freeze([
   'fluidSources',
   'hydroRotors',
   'roomKit',
+  'windPropulsion',
+  'riggingLines',
+  'windSwaySpec',
+  'leafSprigCards',
 ]);
 const FLUID_SIDECARS = new Set(['fluidContainers', 'fluidSources', 'hydroRotors']);
 const SIDECAR_UPPER_NAMES = Object.freeze(
@@ -705,6 +712,7 @@ function wireCraftEntry(entry, cfg) {
   const modKinetic = mod.kineticMetadata ?? def?.kineticMetadata ?? null;
   const modKineticParts = mod.kineticParts ?? def?.kineticParts ?? cfgKp ?? null;
   const modBuilding = mod.buildingMeta ?? def?.buildingMeta ?? null;
+  const modInteractionSockets = mod.interactionSockets ?? def?.interactionSockets ?? cfgSock ?? null;
   const modSidecars = readModSidecars(mod, def, { skipFluid: true });
 
   const buildFn = (id, ctx = {}) => {
@@ -818,7 +826,11 @@ function wireCraftEntry(entry, cfg) {
       : {}),
     ...(modAtomic && modAtomic.version === 1 ? { atomicSpec: modAtomic } : {}),
     ...(mergedFurn ? { furnishingMeta: mergedFurn } : {}),
-    ...(mergedFurn?.interactionSockets ? { interactionSockets: mergedFurn.interactionSockets } : {}),
+    ...(mergedFurn?.interactionSockets
+      ? { interactionSockets: mergedFurn.interactionSockets }
+      : modInteractionSockets
+        ? { interactionSockets: modInteractionSockets }
+        : {}),
     ...(Array.isArray(modClothParts) && modClothParts.length ? { clothParts: modClothParts } : {}),
     ...(Array.isArray(modGlassPanes) && modGlassPanes.length ? { glassPanes: modGlassPanes } : {}),
     ...modSidecars,
@@ -1506,8 +1518,10 @@ function wireCreatureEntry(entry, cfg) {
 
   const baseEntry = entry.budgetVariant ?? entry;
   const useBounds = validBounds(def.bounds) ? def.bounds : validBounds(cfgBounds) ? cfgBounds : entry.bounds;
-  const useVs = mod.VOXEL_SIZE ?? vs ?? def.budget?.voxelSizeMeters ?? entry.budget?.voxelSizeMeters;
+  const useVs = mod.VOXEL_SIZE ?? mod.VOXEL_SIZE_METERS ?? vs ?? def.budget?.voxelSizeMeters ?? entry.budget?.voxelSizeMeters;
   const useColliders = rescaleColliders(baseEntry, useBounds);
+  const creatureSidecars = readModSidecars(mod, def);
+  const creatureMotionFit = mod.MOTION_FIT ?? mod.motionFit ?? def.motionFit ?? null;
 
   const modPolymorphic = isEntityInstance(def.polymorphicInstance)
     ? def.polymorphicInstance
@@ -1567,7 +1581,7 @@ function wireCreatureEntry(entry, cfg) {
 
   const out = {
     ...entry,
-    ...readModSidecars(mod, def),
+    ...creatureSidecars,
     craftTier: MASTER,
     bounds: useBounds,
     ...(useColliders ? { colliders: useColliders } : {}),
@@ -1583,7 +1597,7 @@ function wireCreatureEntry(entry, cfg) {
         }
       : {}),
     ...(useMotion ? { motionProfile: useMotion } : {}),
-    ...(mod.MOTION_FIT ?? mod.motionFit ?? def.motionFit ? { motionFit: mod.MOTION_FIT ?? mod.motionFit ?? def.motionFit } : {}),
+    ...(creatureMotionFit ? { motionFit: creatureMotionFit } : {}),
     ...(def.rigSchema ? { rigSchema: def.rigSchema } : {}),
     ...(def.variantMatrix ?? mod.VARIANT_MATRIX ? { variantMatrix: def.variantMatrix ?? mod.VARIANT_MATRIX } : {}),
     ...(modPolymorphic ? { polymorphicInstance: modPolymorphic } : {}),
@@ -1603,6 +1617,16 @@ function wireCreatureEntry(entry, cfg) {
         nextCtx = { ...safeCtx, availableActions: plan.baseActions };
       }
       const handle = rawBuildVisual.call(rawBuildOwner, nextCtx);
+      if (handle && typeof handle === 'object' && Object.isExtensible(handle)) {
+        for (const k of ['eyeSockets', 'expressionSpec', 'bodyMask', 'speciesTaxonomy']) {
+          if (creatureSidecars[k] !== undefined && handle[k] === undefined) {
+            handle[k] = creatureSidecars[k];
+          }
+        }
+        if (creatureMotionFit && handle.motionFit === undefined) {
+          handle.motionFit = creatureMotionFit;
+        }
+      }
       reconcileHandleActions(handle, { entry, mod, def, cfg, useMotion, safeCtx, plan });
       return bindScopeDispose(handle, safeCtx);
     },

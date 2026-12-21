@@ -558,6 +558,7 @@ export function buildVisual(ctx = {}) {
   sculptBody(grid);
   sculptRevC3Head(grid, open01);
 
+  ctx?.inspectGrid?.(grid, 'root');
   const handle = buildCraftAssetHandle(ASSET_ID, grid, {
     lodLevel,
     pivotOrigin: 'feet_bottom_center',

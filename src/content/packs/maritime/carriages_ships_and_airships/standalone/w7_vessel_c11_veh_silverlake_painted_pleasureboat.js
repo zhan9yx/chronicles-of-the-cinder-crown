@@ -219,7 +219,8 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
-export function build(options = {}) {
+export function build(idOrOpts = {}, maybeCtx = {}) {
+  const options = idOrOpts && typeof idOrOpts === 'object' ? idOrOpts : (maybeCtx && typeof maybeCtx === 'object' ? maybeCtx : {});
   const handle = buildHullGrid(options);
   handle.entryId = entryId;
   handle.spec = spec;

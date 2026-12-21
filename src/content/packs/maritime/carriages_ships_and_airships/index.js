@@ -45,6 +45,25 @@ import {
 import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p3Mod0 from './p3a_steam_paddlewheel_riverboat.js';
 import * as _p6aMod0 from './p6a_c11_veh_single_axle_mail_gig.js';
+import * as _w7Ves0 from './standalone/w7_vessel_c11_veh_biplane_balsa_patrolcraft.js';
+import * as _w7Ves1 from './standalone/w7_vessel_c11_veh_canopied_blackawn_ferry.js';
+import * as _w7Ves2 from './standalone/w7_vessel_c11_veh_catamaran_coral_fishingboat.js';
+import * as _w7Ves3 from './standalone/w7_vessel_c11_veh_cliffcrosser_sail_glider.js';
+import * as _w7Ves4 from './standalone/w7_vessel_c11_veh_copperanvil_gear_scoutcraft.js';
+import * as _w7Ves5 from './standalone/w7_vessel_c11_veh_deepwater_salvage_winchship.js';
+import * as _w7Ves6 from './standalone/w7_vessel_c11_veh_deepwell_vertical_hoistpod.js';
+import * as _w7Ves7 from './standalone/w7_vessel_c11_veh_double_row_stagecoach.js';
+import * as _w7Ves8 from './standalone/w7_vessel_c11_veh_gilded_noble_carriage.js';
+import * as _w7Ves9 from './standalone/w7_vessel_c11_veh_greysail_brigantine_clipper.js';
+import * as _w7Ves10 from './standalone/w7_vessel_c11_veh_highalt_sounding_aerostat.js';
+import * as _w7Ves11 from './standalone/w7_vessel_c11_veh_ironthorn_heavy_caisson.js';
+import * as _w7Ves12 from './standalone/w7_vessel_c11_veh_lighthouse_patrol_cutter.js';
+import * as _w7Ves13 from './standalone/w7_vessel_c11_veh_northern_dog_timber_sled.js';
+import * as _w7Ves14 from './standalone/w7_vessel_c11_veh_northland_keel_longship.js';
+import * as _w7Ves15 from './standalone/w7_vessel_c11_veh_oceangoing_threemast_galleon.js';
+import * as _w7Ves16 from './standalone/w7_vessel_c11_veh_silverlake_painted_pleasureboat.js';
+import * as _w7Ves17 from './standalone/w7_vessel_c11_veh_striped_silk_aerostat.js';
+import * as _w7Ves18 from './standalone/w7_vessel_c11_veh_twinprop_magitech_airship.js';
 
 export { LAND_CARRIAGES_SPECS, SEAFARING_VESSELS_SPECS, SKY_AIRSHIPS_SPECS };
 
@@ -348,6 +367,25 @@ export function verifyTransportPackContract() {
 const _PHASE2_OVERRIDES = Object.freeze({
   c11_veh_steam_paddlewheel_riverboat: Object.freeze({ mod: _p3Mod0, vs: 0.04, span: Object.freeze([96, 120, 192]), bounds: Object.freeze({ min: Object.freeze({ x: -1.78, y: 0.0, z: -3.66 }), max: Object.freeze({ x: 1.78, y: 4.6, z: 3.66 }) }), kineticParts: [] }),
   c11_veh_single_axle_mail_gig: Object.freeze({ mod: _p6aMod0, vs: 0.03125, span: Object.freeze([72, 58, 112]), bounds: Object.freeze({ min: Object.freeze({ x: -0.9844, y: 0, z: -1.3438 }), max: Object.freeze({ x: 0.9844, y: 1.6875, z: 1.3438 }) }) }),
+  c11_veh_biplane_balsa_patrolcraft: Object.freeze({ mod: _w7Ves0, vs: 0.0625, span: Object.freeze([53, 63, 224]), bounds: Object.freeze({ min: Object.freeze({ x: -1.6563, y: 0, z: -7 }), max: Object.freeze({ x: 1.6563, y: 3.9375, z: 7 }) }) }),
+  c11_veh_canopied_blackawn_ferry: Object.freeze({ mod: _w7Ves1, vs: 0.0625, span: Object.freeze([45, 63, 128]), bounds: Object.freeze({ min: Object.freeze({ x: -1.4063, y: 0, z: -4 }), max: Object.freeze({ x: 1.4063, y: 3.9375, z: 4 }) }) }),
+  c11_veh_catamaran_coral_fishingboat: Object.freeze({ mod: _w7Ves2, vs: 0.0625, span: Object.freeze([85, 127, 256]), bounds: Object.freeze({ min: Object.freeze({ x: -2.6563, y: 0, z: -8 }), max: Object.freeze({ x: 2.6563, y: 7.9375, z: 8 }) }) }),
+  c11_veh_cliffcrosser_sail_glider: Object.freeze({ mod: _w7Ves3, vs: 0.0625, span: Object.freeze([166, 65, 256]), bounds: Object.freeze({ min: Object.freeze({ x: -5.1875, y: 0, z: -8 }), max: Object.freeze({ x: 5.1875, y: 4.0625, z: 8 }) }) }),
+  c11_veh_copperanvil_gear_scoutcraft: Object.freeze({ mod: _w7Ves4, vs: 0.0625, span: Object.freeze([76, 76, 288]), bounds: Object.freeze({ min: Object.freeze({ x: -2.375, y: 0, z: -9 }), max: Object.freeze({ x: 2.375, y: 4.75, z: 9 }) }) }),
+  c11_veh_deepwater_salvage_winchship: Object.freeze({ mod: _w7Ves5, vs: 0.0625, span: Object.freeze([120, 163, 464]), bounds: Object.freeze({ min: Object.freeze({ x: -3.75, y: 0, z: -14.5 }), max: Object.freeze({ x: 3.75, y: 10.1875, z: 14.5 }) }) }),
+  c11_veh_deepwell_vertical_hoistpod: Object.freeze({ mod: _w7Ves6, vs: 0.0625, span: Object.freeze([57, 79, 208]), bounds: Object.freeze({ min: Object.freeze({ x: -1.7813, y: 0, z: -6.5 }), max: Object.freeze({ x: 1.7813, y: 4.9375, z: 6.4688 }) }) }),
+  c11_veh_double_row_stagecoach: Object.freeze({ mod: _w7Ves7, vs: 0.0625, span: Object.freeze([34, 46, 85]), bounds: Object.freeze({ min: Object.freeze({ x: -1.0625, y: 0, z: -2.6563 }), max: Object.freeze({ x: 1.0625, y: 2.875, z: 2.6563 }) }) }),
+  c11_veh_gilded_noble_carriage: Object.freeze({ mod: _w7Ves8, vs: 0.0625, span: Object.freeze([34, 47, 81]), bounds: Object.freeze({ min: Object.freeze({ x: -1.0625, y: 0, z: -2.5313 }), max: Object.freeze({ x: 1.0625, y: 2.9375, z: 2.5313 }) }) }),
+  c11_veh_greysail_brigantine_clipper: Object.freeze({ mod: _w7Ves9, vs: 0.0625, span: Object.freeze([165, 327, 480]), bounds: Object.freeze({ min: Object.freeze({ x: -5.1563, y: 0, z: -15 }), max: Object.freeze({ x: 5.1563, y: 20.4375, z: 15 }) }) }),
+  c11_veh_highalt_sounding_aerostat: Object.freeze({ mod: _w7Ves10, vs: 0.0625, span: Object.freeze([49, 93, 288]), bounds: Object.freeze({ min: Object.freeze({ x: -1.5313, y: 0, z: -9 }), max: Object.freeze({ x: 1.5313, y: 5.8125, z: 9 }) }) }),
+  c11_veh_ironthorn_heavy_caisson: Object.freeze({ mod: _w7Ves11, vs: 0.0625, span: Object.freeze([34, 42, 75]), bounds: Object.freeze({ min: Object.freeze({ x: -1.0625, y: 0, z: -2.3438 }), max: Object.freeze({ x: 1.0625, y: 2.625, z: 2.3438 }) }) }),
+  c11_veh_lighthouse_patrol_cutter: Object.freeze({ mod: _w7Ves12, vs: 0.0625, span: Object.freeze([77, 251, 288]), bounds: Object.freeze({ min: Object.freeze({ x: -2.4063, y: 0, z: -9 }), max: Object.freeze({ x: 2.4063, y: 15.6875, z: 9 }) }) }),
+  c11_veh_northern_dog_timber_sled: Object.freeze({ mod: _w7Ves13, vs: 0.0625, span: Object.freeze([32, 21, 76]), bounds: Object.freeze({ min: Object.freeze({ x: -1, y: 0, z: -2.375 }), max: Object.freeze({ x: 1, y: 1.3125, z: 2.375 }) }) }),
+  c11_veh_northland_keel_longship: Object.freeze({ mod: _w7Ves14, vs: 0.0625, span: Object.freeze([83, 127, 256]), bounds: Object.freeze({ min: Object.freeze({ x: -2.5938, y: 0, z: -8 }), max: Object.freeze({ x: 2.5938, y: 7.9375, z: 8 }) }) }),
+  c11_veh_oceangoing_threemast_galleon: Object.freeze({ mod: _w7Ves15, vs: 0.0625, span: Object.freeze([197, 395, 736]), bounds: Object.freeze({ min: Object.freeze({ x: -6.1563, y: 0, z: -21 }), max: Object.freeze({ x: 6.1563, y: 24.6875, z: 25 }) }) }),
+  c11_veh_silverlake_painted_pleasureboat: Object.freeze({ mod: _w7Ves16, vs: 0.0625, span: Object.freeze([44, 64, 144]), bounds: Object.freeze({ min: Object.freeze({ x: -1.375, y: 0, z: -4.5 }), max: Object.freeze({ x: 1.375, y: 4, z: 4.5 }) }) }),
+  c11_veh_striped_silk_aerostat: Object.freeze({ mod: _w7Ves17, vs: 0.0625, span: Object.freeze([72, 96, 320]), bounds: Object.freeze({ min: Object.freeze({ x: -2.25, y: 0, z: -10 }), max: Object.freeze({ x: 2.25, y: 6, z: 10 }) }) }),
+  c11_veh_twinprop_magitech_airship: Object.freeze({ mod: _w7Ves18, vs: 0.0625, span: Object.freeze([80, 104, 384]), bounds: Object.freeze({ min: Object.freeze({ x: -2.5, y: 0, z: -12 }), max: Object.freeze({ x: 2.5, y: 6.5, z: 12 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

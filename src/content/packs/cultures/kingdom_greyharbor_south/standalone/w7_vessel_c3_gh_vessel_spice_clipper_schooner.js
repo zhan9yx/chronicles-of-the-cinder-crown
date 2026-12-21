@@ -142,7 +142,7 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
-function buildSegment(segmentName, zStartGlobal, lodLevel) {
+function buildSegment(segmentName, zStartGlobal, lodLevel, ctx, offset) {
   const g = new VoxelCraftGrid(SEG_X, SEG_Y, SEG_Z, { voxelSizeMeters: VS });
   const mahogany = paint('timber', 0x7b472d);
   const darkOak = paint('timber', 0x422a1b);
@@ -200,10 +200,11 @@ function buildSegment(segmentName, zStartGlobal, lodLevel) {
     g.box(CX - 2, DECK_Y + 10, SEG_Z - 4, CX + 2, DECK_Y + 18, SEG_Z - 1, brass);
   }
 
+  ctx?.inspectGrid?.(g, segmentName, offset);
   return buildCraftAssetHandle(`${entryId}_${segmentName}`, g, { lodLevel });
 }
 
-function buildSchoonerMastRig(rigName, heightVox, gaffLenVox, lodLevel) {
+function buildSchoonerMastRig(rigName, heightVox, gaffLenVox, lodLevel, ctx, offset) {
   const gx = 96;
   const gy = Math.min(208, heightVox);
   const gz = Math.max(40, gaffLenVox + 16);
@@ -227,11 +228,14 @@ function buildSchoonerMastRig(rigName, heightVox, gaffLenVox, lodLevel) {
       g.box(cx - 2, ly, lz, cx + 2, ly + 2, lz, darkOak);
     }
   }
+  ctx?.inspectGrid?.(g, rigName, offset);
   return buildCraftAssetHandle(`${entryId}_${rigName}`, g, { lodLevel });
 }
 
 export function build(id = entryId, ctx = {}) {
-  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const safeCtx = id && typeof id === 'object' ? id : (ctx && typeof ctx === 'object' ? ctx : {});
+  const resolvedId = typeof id === 'string' && id ? id : entryId;
+  const lodLevel = safeCtx.lodLevel ?? safeCtx.lod ?? 0;
   const segSpecs = [
     { name: 'stern', zStartGlobal: 0, zOffsetM: -10.0 },
     { name: 'mid', zStartGlobal: SEG_Z, zOffsetM: 0.0 },
@@ -268,19 +272,22 @@ export function build(id = entryId, ctx = {}) {
   }
 
   for (const s of segSpecs) {
-    appendPart(buildSegment(s.name, s.zStartGlobal, lodLevel), 0, 0, s.zOffsetM);
+    appendPart(buildSegment(s.name, s.zStartGlobal, lodLevel, safeCtx, [0, 0, s.zOffsetM]), 0, 0, s.zOffsetM);
   }
-  appendPart(buildSchoonerMastRig('mizzen_rig', 156, 36, lodLevel), 0, 7.75, -10.0 + (95 - 80) * VS);
-  appendPart(buildSchoonerMastRig('main_rig', 196, 48, lodLevel), 0, 7.75, (16 - 80) * VS);
-  appendPart(buildSchoonerMastRig('fore_rig', 184, 44, lodLevel), 0, 7.75, (126 - 80) * VS);
+  const mizzenZ = -10.0 + (95 - 80) * VS;
+  const mainZ = (16 - 80) * VS;
+  const foreZ = (126 - 80) * VS;
+  appendPart(buildSchoonerMastRig('mizzen_rig', 156, 36, lodLevel, safeCtx, [0, 7.75, mizzenZ]), 0, 7.75, mizzenZ);
+  appendPart(buildSchoonerMastRig('main_rig', 196, 48, lodLevel, safeCtx, [0, 7.75, mainZ]), 0, 7.75, mainZ);
+  appendPart(buildSchoonerMastRig('fore_rig', 184, 44, lodLevel, safeCtx, [0, 7.75, foreZ]), 0, 7.75, foreZ);
 
   let disposed = false;
   const bounds = { min: unionMin, max: unionMax };
   const object3D = {
     isObject3D: true,
     type: 'Group',
-    name: `${id}_craft_v2`,
-    assetId: id,
+    name: `${resolvedId}_craft_v2`,
+    assetId: resolvedId,
     craftTier: 'v2_sculpted',
     pivotOrigin: 'feet_bottom_center',
     bounds,

@@ -252,7 +252,7 @@ export const roomKit = Object.freeze({
   ]),
 });
 
-function buildSkiffSegment(segName, options = {}) {
+function buildSkiffSegment(segName, options = {}, offset = [0, 0, 0]) {
   const g = new VoxelCraftGrid(SEG_X, SEG_Y, SEG_Z, { voxelSizeMeters: VS });
   const oakDark = paint('timber', 0x4b301d);
   const oakDeck = paint('timber', 0x9c7448);
@@ -306,6 +306,7 @@ function buildSkiffSegment(segName, options = {}) {
     }
   }
 
+  options?.inspectGrid?.(g, segName, offset);
   return buildCraftAssetHandle(`${entryId}_${segName}`, g, {
     materialKey: 'timber',
     groundOffsetY: 0,
@@ -320,10 +321,10 @@ export function build(idOrCtx = {}, maybeCtx = {}) {
       : maybeCtx && typeof maybeCtx === 'object'
         ? maybeCtx
         : {};
-  const foreHandle = buildSkiffSegment('fore', options);
-  const aftHandle = buildSkiffSegment('aft', options);
-
   const segDepthM = SEG_Z * VS; // 9.0m
+  const foreHandle = buildSkiffSegment('fore', options, [0, 0, -segDepthM * 0.5]);
+  const aftHandle = buildSkiffSegment('aft', options, [0, 0, segDepthM * 0.5]);
+
   const halfLenM = segDepthM;   // 9.0m -> total 18.0m
   const halfWidthM = (SEG_X * VS) * 0.5;
   const maxHeightM = SEG_Y * VS;

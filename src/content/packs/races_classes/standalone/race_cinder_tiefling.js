@@ -608,6 +608,7 @@ export function buildVisual(ctx = {}) {
   const lodLevel = Number.isInteger(ctx.lod) ? ctx.lod : Number.isInteger(ctx.lodLevel) ? ctx.lodLevel : 0;
   const open01 = typeof ctx.open01 === 'number' ? ctx.open01 : typeof ctx.eyeOpen01 === 'number' ? ctx.eyeOpen01 : 1.0;
   const grid = sculptGrid({ open01 });
+  ctx?.inspectGrid?.(grid, 'root');
   const handle = buildCraftAssetHandle(ASSET_ID, grid, {
     lodLevel,
     pivotOrigin: 'feet_bottom_center',

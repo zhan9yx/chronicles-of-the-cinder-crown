@@ -34,6 +34,7 @@ import * as _p45Mod0 from './p5b_obsidian_coral_navigator_shrine.js';
 import * as _p45Mod1 from './p5d_banana_leaf_lava_roast_grouper.js';
 import * as _p45Mod2 from './p5d_carved_coconut_pineapple_nectar.js';
 import * as _p45Mod3 from './p5f_driftwood_pearl_barter_counter.js';
+import * as _w7Ves0 from './standalone/w7_vessel_c3_pi_vessel_outrigger_crabclaw_proa.js';
 
 export const PACK_ID = 'pack_c3_culture_pelagic_eight_isles';
 
@@ -136,6 +137,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c3_pi_dish_banana_leaf_lava_roast_grouper: Object.freeze({ mod: _p45Mod1, vs: 0.006, span: Object.freeze([74, 30, 50]), bounds: Object.freeze({ min: Object.freeze({ x: -0.186, y: 0.0, z: -0.117 }), max: Object.freeze({ x: 0.186, y: 0.084, z: 0.117 }) }) }),
   c3_pi_dish_carved_coconut_pineapple_nectar: Object.freeze({ mod: _p45Mod2, vs: 0.006, span: Object.freeze([56, 42, 50]), bounds: Object.freeze({ min: Object.freeze({ x: -0.126, y: 0.0, z: -0.108 }), max: Object.freeze({ x: 0.126, y: 0.24, z: 0.108 }) }) }),
   c3_pi_furn_driftwood_pearl_barter_counter: Object.freeze({ mod: _p45Mod3, vs: 0.02, span: Object.freeze([112, 86, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -1.04, y: 0.0, z: -0.39 }), max: Object.freeze({ x: 1.04, y: 1.62, z: 0.39 }) }) }),
+  c3_pi_vessel_outrigger_crabclaw_proa: Object.freeze({ mod: _w7Ves0, vs: 0.0625, span: Object.freeze([81, 127, 256]), bounds: Object.freeze({ min: Object.freeze({ x: -2.5313, y: 0, z: -8 }), max: Object.freeze({ x: 2.5313, y: 7.9375, z: 8 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
