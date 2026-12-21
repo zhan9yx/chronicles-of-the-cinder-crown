@@ -468,3 +468,54 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c2_dish_goblet_chilled_slime_berry_parfait_broth_cavity",
+    "kind": "culinary_broth_cavity",
+    "fluidRole": "culinary_broth_cavity",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 1.694,
+    "floorY": 0.041,
+    "rimY": 0.196,
+    "innerBoundsM": {
+      "min": [
+        -0.059,
+        0.041,
+        -0.059
+      ],
+      "max": [
+        0.059,
+        0.196,
+        0.059
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        0.196,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.05
+    },
+    "pourPort": {
+      "localPos": [
+        0.053,
+        0.196,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.021
+    }
+  }),
+]);

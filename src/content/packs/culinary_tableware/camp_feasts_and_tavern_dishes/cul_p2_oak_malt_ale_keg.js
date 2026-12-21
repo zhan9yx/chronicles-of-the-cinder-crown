@@ -344,14 +344,11 @@ function buildFrontTapAndCrest(g, pal, isLod1) {
       const x = CX + dx;
       const z = saucerZ + dz;
 
-      // Grounded copper base at gy = 0 (bufMinY = 0)
+      // Grounded dry hollow hammered copper drip saucer well (zero baked ale puddle)
       if (r <= 5.2) {
         g.set(x, 0, z, pal.copperDark(x, 0, z), 'metal');
       }
-      // Subtle glossy amber ale residue pooling inside the saucer well at gy = 1
-      if (r <= 4.3) {
-        g.set(x, 1, z, pal.alePool(x, 1, z), 'matte_voxel');
-      } else if (r <= 5.8) {
+      if (r > 4.3 && r <= 5.8) {
         g.set(x, 1, z, pal.copperMid(x, 1, z), 'metal');
       }
       // Flared copper rim at gy = 2..3
@@ -421,3 +418,53 @@ export function build(id = entryId, ctx = {}) {
   handle.kineticParts = [];
   return handle;
 }
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c6_feast_oak_malt_ale_keg_vessel",
+    "kind": "ale_vessel",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 5.555,
+    "floorY": 0.051,
+    "rimY": 0.24,
+    "innerBoundsM": {
+      "min": [
+        -0.08,
+        0.051,
+        -0.117
+      ],
+      "max": [
+        0.08,
+        0.24,
+        0.117
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        0.24,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.068
+    },
+    "pourPort": {
+      "localPos": [
+        0.072,
+        0.24,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.028
+    }
+  }),
+]);

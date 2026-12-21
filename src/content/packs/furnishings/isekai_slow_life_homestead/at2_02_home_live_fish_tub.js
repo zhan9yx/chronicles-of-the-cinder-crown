@@ -443,3 +443,53 @@ export function build(id = entryId, ctx = {}) {
 
   return handle;
 }
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c6_home_live_fish_tub_vessel",
+    "kind": "live_fish_tub",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 240,
+    "floorY": 0.173,
+    "rimY": 0.816,
+    "innerBoundsM": {
+      "min": [
+        -0.432,
+        0.173,
+        -0.351
+      ],
+      "max": [
+        0.432,
+        0.816,
+        0.351
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        0.816,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.298
+    },
+    "pourPort": {
+      "localPos": [
+        0.389,
+        0.816,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.123
+    }
+  }),
+]);

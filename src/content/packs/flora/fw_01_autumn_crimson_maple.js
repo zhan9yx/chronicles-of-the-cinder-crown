@@ -417,3 +417,34 @@ export function build(options = {}) {
 }
 
 export default build;
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  item: Object.freeze({
+    tags: Object.freeze(['flora', 'opt1']),
+    mounts: Object.freeze([
+      Object.freeze({
+        kind: 'surface',
+        at: Object.freeze([0, 0, 0]),
+        rotation: Object.freeze([0, 0, 0, 1]),
+        sizeM: Object.freeze([6.255,6.21,5.31]),
+      }),
+      Object.freeze({
+        kind: 'display',
+        at: Object.freeze([0, 0, 0]),
+        rotation: Object.freeze([0, 0, 0, 1]),
+        sizeM: Object.freeze([6.255,6.21,5.31]),
+      }),
+    ]),
+  }),
+});
+
+export const windSwaySpec = Object.freeze({
+  mode: 'botanical_sway',
+  tier: 'opt1',
+  stiffness: 0.65,
+  amplitudeM: 0.08,
+  freqHz: 0.9,
+  gustResponse: 0.85,
+  phaseSeed: 948,
+});

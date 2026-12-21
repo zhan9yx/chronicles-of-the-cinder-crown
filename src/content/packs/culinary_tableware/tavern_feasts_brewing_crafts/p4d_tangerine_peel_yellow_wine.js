@@ -250,13 +250,6 @@ function buildYellowWineCup(g, pal, cx, cz) {
             ? pal.brownCaramel(x, y, z)
             : (y === 3 ? pal.stonewareFoot(x, y, z) : pal.celadonLight(x, y, z));
           setSafe(g, x, y, z, col, y === 3 ? 'matte_voxel' : 'glazed_ceramic');
-        } else if (y <= 8) {
-          // Warm amber-gold aged yellow wine
-          const h = hash3(x, y, z);
-          const col = y === 8 && h > 0.55
-            ? pal.wineGoldGleam(x, y, z)
-            : (y >= 7 ? pal.wineAmber(x, y, z) : pal.wineDeep(x, y, z));
-          setSafe(g, x, y, z, col, 'translucent_crystal');
         }
       }
     }
@@ -321,26 +314,6 @@ function buildTangerineSaucerAndSteam(g, pal, isLod1) {
           isSkin ? pal.gingerSkin(gx + dx, 5, gz + dz) : pal.gingerPale(gx + dx, 5, gz + dz),
           'matte_voxel',
         );
-      }
-    }
-  }
-
-  // 4. Light rising translucent steam wisps above the warm yellow wine cups & ewer spout
-  const steamSources = isLod1
-    ? [{ bx: 39, bz: 14, y0: 10, hMax: 6, phase: 0.5 }]
-    : [
-        { bx: 39, bz: 14, y0: 10, hMax: 7, phase: 0.3 },
-        { bx: 45, bz: 22, y0: 10, hMax: 7, phase: 2.4 },
-        { bx: 33, bz: 20, y0: 29, hMax: 6, phase: 4.1 },
-      ];
-  for (const st of steamSources) {
-    for (let i = 0; i <= st.hMax; i += 1) {
-      const sy = st.y0 + i;
-      const wx = Math.round(st.bx + Math.sin(i * 0.75 + st.phase) * 1.2);
-      const wz = Math.round(st.bz + Math.cos(i * 0.65 + st.phase) * 1.0);
-      setSafe(g, wx, sy, wz, pal.steamMist(wx, sy, wz), 'translucent_crystal');
-      if (i >= 2 && i <= st.hMax - 2) {
-        setSafe(g, wx + 1, sy, wz, pal.steamSoft(wx + 1, sy, wz), 'translucent_crystal');
       }
     }
   }
@@ -487,3 +460,53 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c7_tav_tangerine_peel_yellow_wine_vessel",
+    "kind": "wine_vessel",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 3.267,
+    "floorY": 0.039,
+    "rimY": 0.184,
+    "innerBoundsM": {
+      "min": [
+        -0.104,
+        0.039,
+        -0.069
+      ],
+      "max": [
+        0.104,
+        0.184,
+        0.069
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        0.184,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.059
+    },
+    "pourPort": {
+      "localPos": [
+        0.094,
+        0.184,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.024
+    }
+  }),
+]);

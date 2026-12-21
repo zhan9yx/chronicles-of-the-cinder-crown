@@ -240,3 +240,4 @@ export function buildExpeditionTwoWheelCart(id = entryId, ctx = {}) {
 
 export const build = buildExpeditionTwoWheelCart;
 export default buildExpeditionTwoWheelCart;
+export const kineticParts = Object.freeze([]);

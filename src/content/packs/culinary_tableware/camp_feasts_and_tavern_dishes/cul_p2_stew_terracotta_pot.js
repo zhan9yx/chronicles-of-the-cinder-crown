@@ -439,3 +439,54 @@ export function build(id = entryId, ctx = {}) {
   handle.kineticParts = [];
   return handle;
 }
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c6_feast_stew_terracotta_pot_broth_cavity",
+    "kind": "culinary_broth_cavity",
+    "fluidRole": "culinary_broth_cavity",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 3.847,
+    "floorY": 0.036,
+    "rimY": 0.168,
+    "innerBoundsM": {
+      "min": [
+        -0.102,
+        0.036,
+        -0.091
+      ],
+      "max": [
+        0.102,
+        0.168,
+        0.091
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        0.168,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.077
+    },
+    "pourPort": {
+      "localPos": [
+        0.092,
+        0.168,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.032
+    }
+  }),
+]);

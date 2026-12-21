@@ -446,3 +446,54 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c5_cul_copper_pot_beef_root_hot_stew_broth_cavity",
+    "kind": "culinary_broth_cavity",
+    "fluidRole": "culinary_broth_cavity",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 2.081,
+    "floorY": 0.029,
+    "rimY": 0.138,
+    "innerBoundsM": {
+      "min": [
+        -0.08,
+        0.029,
+        -0.076
+      ],
+      "max": [
+        0.08,
+        0.138,
+        0.076
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        0.138,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.065
+    },
+    "pourPort": {
+      "localPos": [
+        0.072,
+        0.138,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.027
+    }
+  }),
+]);

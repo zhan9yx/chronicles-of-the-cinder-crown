@@ -185,8 +185,7 @@ function buildCrystalCarafeAndStopper(g, pal, isLod1) {
     }
   }
 
-  // 2. Clear crystal belly, tapered neck, brass collar & flared pouring lip (gy = 5..37)
-  const wineTopY = 13;
+  // 2. Clear crystal belly, tapered neck, brass collar & flared pouring lip (dry hollow, gy = 5..37)
   for (let y = 5; y <= 37; y += 1) {
     const rOut = carafeRadiusAt(y);
     const wallThick = y <= 18 ? 1.25 : 1.05;
@@ -211,14 +210,6 @@ function buildCrystalCarafeAndStopper(g, pal, isLod1) {
               : pal.crystalClear(x, y, z);
             setSafe(g, x, y, z, col, 'translucent_crystal');
           }
-        } else if (y <= wineTopY) {
-          // Deep ruby-garnet claret wine filling the lower wide belly
-          const isMeniscus = y === wineTopY;
-          const h = hash3(x, y, z);
-          const col = isMeniscus
-            ? (r > rIn - 1.5 ? pal.claretBright(x, y, z) : pal.claretMid(x, y, z))
-            : (h > 0.65 ? pal.claretMid(x, y, z) : pal.claretDeep(x, y, z));
-          setSafe(g, x, y, z, col, 'translucent_crystal');
         }
       }
     }
@@ -301,17 +292,6 @@ function buildCrystalGoblet(g, pal, gx, gz, swirlDir, isLod1) {
             ? pal.crystalGleam(x, y, z)
             : pal.crystalClear(x, y, z);
           setSafe(g, x, y, z, col, 'translucent_crystal');
-        } else {
-          // Swirling ruby claret with dynamic wave tilt across the bowl
-          const waveOffset = Math.round(((dx * swirlDir + dz * 0.5) / 4.5) * 1.3);
-          const localWineTop = 18 + waveOffset;
-          if (y <= localWineTop) {
-            const isCrest = y === localWineTop;
-            const col = isCrest
-              ? pal.claretBright(x, y, z)
-              : (y >= 16 ? pal.claretMid(x, y, z) : pal.claretDeep(x, y, z));
-            setSafe(g, x, y, z, col, 'translucent_crystal');
-          }
         }
       }
     }
@@ -442,3 +422,53 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c5_cul_ruby_claret_carafe_twin_goblets_vessel",
+    "kind": "wine_vessel",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 3.713,
+    "floorY": 0.041,
+    "rimY": 0.194,
+    "innerBoundsM": {
+      "min": [
+        -0.112,
+        0.041,
+        -0.069
+      ],
+      "max": [
+        0.112,
+        0.194,
+        0.069
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        0.194,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.059
+    },
+    "pourPort": {
+      "localPos": [
+        0.101,
+        0.194,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.024
+    }
+  }),
+]);

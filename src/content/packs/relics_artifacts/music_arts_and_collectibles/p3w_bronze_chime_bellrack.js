@@ -338,3 +338,4 @@ export const spec = Object.freeze({
 });
 
 export default spec;
+export const kineticParts = Object.freeze([]);

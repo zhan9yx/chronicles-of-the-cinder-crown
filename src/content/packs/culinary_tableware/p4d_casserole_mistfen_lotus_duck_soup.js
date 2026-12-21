@@ -495,3 +495,54 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c2_dish_casserole_mistfen_lotus_duck_soup_broth_cavity",
+    "kind": "culinary_broth_cavity",
+    "fluidRole": "culinary_broth_cavity",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 2.654,
+    "floorY": 0.031,
+    "rimY": 0.148,
+    "innerBoundsM": {
+      "min": [
+        -0.086,
+        0.031,
+        -0.084
+      ],
+      "max": [
+        0.086,
+        0.148,
+        0.084
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        0.148,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.071
+    },
+    "pourPort": {
+      "localPos": [
+        0.077,
+        0.148,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.029
+    }
+  }),
+]);

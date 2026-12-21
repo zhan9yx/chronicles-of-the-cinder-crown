@@ -186,7 +186,7 @@ function buildClearCarafe(g, cx, cz, pal, isLod1) {
     }
   }
 
-  // Hollow curved clear glass walls + shimmering birch sap fill (gy = 5..41)
+  // Hollow curved clear glass walls (100% dry cavity, gy = 5..41)
   for (let y = 5; y <= 41; y += 1) {
     const rOut = carafeRadiusAt(y);
     const wallThick = y >= 37 ? 1.3 : 1.55;
@@ -205,61 +205,7 @@ function buildClearCarafe(g, cx, cz, pal, isLod1) {
           const isHighlight = (dx + dz) >= rOut * 0.65 || y === 41;
           const gCol = isHighlight ? pal.glassHighlight(x, y, z) : pal.glassClear(x, y, z);
           setSafe(g, x, y, z, gCol, 'translucent_crystal');
-        } else if (r < rIn && y <= sapTopY) {
-          // Clear pale silver-green birch sap liquid with subtle luminous meniscus
-          const isMeniscus = y >= sapTopY - 1;
-          const isCoreGleam = !isLod1 && r < rIn * 0.55 && y >= 10 && y <= 18 && ((x + y + z) % 7 === 0);
-          if (isCoreGleam) {
-            setSafe(g, x, y, z, 0xd8f5e8, 'translucent_crystal');
-          } else {
-            const sCol = isMeniscus ? pal.sapSilver(x, y, z) : pal.sapPaleGreen(x, y, z);
-            setSafe(g, x, y, z, sCol, 'translucent_crystal');
-          }
         }
-      }
-    }
-  }
-
-  // Floating faceted crushed ice crystals on the birch sap surface (gy = 19..21)
-  const iceCubes = isLod1
-    ? [
-        [cx - 3, 20, cz - 2],
-        [cx + 3, 20, cz + 2],
-        [cx - 1, 20, cz + 3],
-      ]
-    : [
-        [cx - 4, 20, cz - 2],
-        [cx + 3, 20, cz + 2],
-        [cx - 1, 20, cz + 4],
-        [cx + 2, 20, cz - 3],
-        [cx - 3, 19, cz + 1],
-      ];
-  for (const [ix, iy, iz] of iceCubes) {
-    for (let dy = 0; dy <= 1; dy += 1) {
-      for (let dz = 0; dz <= 1; dz += 1) {
-        for (let dx = 0; dx <= 1; dx += 1) {
-          const col = dy === 1 ? pal.iceBright(ix + dx, iy + dy, iz + dz) : pal.iceClear(ix + dx, iy + dy, iz + dz);
-          setSafe(g, ix + dx, iy + dy, iz + dz, col, 'translucent_crystal');
-        }
-      }
-    }
-  }
-
-  // Floating fresh emerald mint leaves resting atop the sap meniscus (gy = 20..21)
-  const mintLeaves = [
-    { ox: cx - 2, oz: cz - 1, dx: 1, dz: 1 },
-    { ox: cx + 2, oz: cz - 1, dx: -1, dz: 1 },
-  ];
-  for (const leaf of mintLeaves) {
-    for (let i = 0; i <= 4; i += 1) {
-      const lx = leaf.ox + Math.round(leaf.dx * i * 0.8);
-      const lz = leaf.oz + Math.round(leaf.dz * i * 0.8);
-      const w = i === 0 || i === 4 ? 0 : 1;
-      for (let p = -w; p <= w; p += 1) {
-        const px = lx + p;
-        const pz = lz - p;
-        const mCol = p === 0 ? pal.mintBright(px, 21, pz) : pal.mintMid(px, 21, pz);
-        setSafe(g, px, 21, pz, mCol, 'matte_voxel');
       }
     }
   }
@@ -321,7 +267,7 @@ function buildTastingTumbler(g, cx, cz, pal, isLod1) {
     }
   }
 
-  // Gently flared clear glass walls + half-filled birch sap (gy = 5..16)
+  // Gently flared clear glass walls (100% dry hollow tumbler, gy = 5..16)
   for (let y = 5; y <= 16; y += 1) {
     const t = (y - 5) / 11;
     const rOut = 5.6 + t * 1.1;
@@ -335,19 +281,7 @@ function buildTastingTumbler(g, cx, cz, pal, isLod1) {
         if (r >= rIn && r <= rOut) {
           const isRim = y === 16 || (dx + dz) >= rOut * 0.7;
           setSafe(g, x, y, z, isRim ? pal.glassHighlight(x, y, z) : pal.glassClear(x, y, z), 'translucent_crystal');
-        } else if (r < rIn && y <= cupSapTopY) {
-          const sCol = y === cupSapTopY ? pal.sapSilver(x, y, z) : pal.sapPaleGreen(x, y, z);
-          setSafe(g, x, y, z, sCol, 'translucent_crystal');
         }
-      }
-    }
-  }
-
-  // Floating ice cube inside tumbler (gy = 10..11)
-  for (let dy = 0; dy <= 1; dy += 1) {
-    for (let dz = 0; dz <= 1; dz += 1) {
-      for (let dx = 0; dx <= 1; dx += 1) {
-        setSafe(g, cx - 1 + dx, 10 + dy, cz - 1 + dz, pal.iceBright(cx + dx, 10 + dy, cz + dz), 'translucent_crystal');
       }
     }
   }
@@ -501,3 +435,53 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c11_snk_birchsap_clear_carafe_vessel",
+    "kind": "beverage_vessel",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 4.993,
+    "floorY": 0.045,
+    "rimY": 0.214,
+    "innerBoundsM": {
+      "min": [
+        -0.097,
+        0.045,
+        -0.097
+      ],
+      "max": [
+        0.097,
+        0.214,
+        0.097
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        0.214,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.082
+    },
+    "pourPort": {
+      "localPos": [
+        0.087,
+        0.214,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.034
+    }
+  }),
+]);

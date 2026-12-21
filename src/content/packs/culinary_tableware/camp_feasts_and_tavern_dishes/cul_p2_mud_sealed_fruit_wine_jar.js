@@ -365,3 +365,53 @@ export function build(id = entryId, ctx = {}) {
   handle.kineticParts = [];
   return handle;
 }
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c6_feast_mud_sealed_fruit_wine_jar_vessel",
+    "kind": "ale_vessel",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 4.159,
+    "floorY": 0.053,
+    "rimY": 0.25,
+    "innerBoundsM": {
+      "min": [
+        -0.082,
+        0.053,
+        -0.082
+      ],
+      "max": [
+        0.082,
+        0.25,
+        0.082
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        0.25,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.07
+    },
+    "pourPort": {
+      "localPos": [
+        0.074,
+        0.25,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.029
+    }
+  }),
+]);

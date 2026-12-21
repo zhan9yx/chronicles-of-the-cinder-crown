@@ -235,12 +235,6 @@ function buildTerracottaWineKettle(g, pal) {
             col = hash3D(x, y, z, 43) > 0.55 ? pal.kettleGlaze(x, y, z) : pal.kettleMid(x, y, z);
           }
           g.set(x, y, z, col, 'glazed_ceramic');
-        } else if (y >= 16 && y <= 27) {
-          // Ruby spiced mulled wine filling the kettle (`translucent_crystal`)
-          const col = y <= 21
-            ? pal.wineDeep(x, y, z)
-            : (y <= 25 ? pal.wineRuby(x, y, z) : pal.wineGloss(x, y, z));
-          g.set(x, y, z, col, 'translucent_crystal');
         }
       }
     }
@@ -274,55 +268,14 @@ function buildTerracottaWineKettle(g, pal) {
     1,
     'glazed_ceramic'
   );
-
-  // 4. Steeped rolled cinnamon sticks poking out of the mulled wine kettle mouth
-  strand(
-    g,
-    [
-      [STOVE_CX - 2, 26, STOVE_CZ - 1],
-      [STOVE_CX - 4, 30, STOVE_CZ - 2],
-      [STOVE_CX - 5, 33, STOVE_CZ - 3],
-    ],
-    (x, y, z) => ((x + y) % 2 === 0 ? pal.cinnamonMid(x, y, z) : pal.cinnamonDark(x, y, z)),
-    0,
-    'glazed_ceramic'
-  );
-  strand(
-    g,
-    [
-      [STOVE_CX + 1, 26, STOVE_CZ + 2],
-      [STOVE_CX + 3, 29, STOVE_CZ + 3],
-      [STOVE_CX + 4, 32, STOVE_CZ + 4],
-    ],
-    (x, y, z) => ((x + y) % 2 === 0 ? pal.cinnamonDark(x, y, z) : pal.cinnamonMid(x, y, z)),
-    0,
-    'glazed_ceramic'
-  );
-
-  // 5. Bright orange wheel slice floating/wedged at the kettle mouth (gy = 26..30)
-  for (let u = -3; u <= 3; u += 1) {
-    for (let v = -3; v <= 3; v += 1) {
-      const d = Math.hypot(u, v);
-      if (d > 3.2) continue;
-      const gx = STOVE_CX + 2 + u;
-      const gy = 27 + Math.round(v * 0.55);
-      const gz = STOVE_CZ - 2 + Math.round(v * 0.8);
-      if (Math.hypot(gx - STOVE_CX, gz - STOVE_CZ) > 6.6) continue;
-      let col = pal.orangePulp(gx, gy, gz);
-      if (d >= 2.4) col = pal.orangeRind(gx, gy, gz);
-      else if (d >= 1.9) col = pal.orangePith(gx, gy, gz);
-      g.set(gx, gy, gz, col, 'glazed_ceramic');
-    }
-  }
 }
 
 /**
- * Stamps the matching grounded glazed terracotta tasting cup (`glazed_ceramic`)
- * filled with ruby spiced wine (`translucent_crystal`), tabletop cinnamon
- * sticks & orange half-slice, and continuous rising steam wisps.
+ * Stamps the matching grounded dry hollow glazed terracotta tasting cup
+ * (`glazed_ceramic`) plus tabletop cinnamon sticks & orange half-slice.
  */
-function buildTastingCupSpiceAndSteam(g, pal) {
-  // 1. Matching glazed terracotta tasting cup strictly grounded at gy = 0..11
+function buildTastingCupAndSpices(g, pal) {
+  // 1. Matching dry hollow glazed terracotta tasting cup strictly grounded at gy = 0..11
   for (let y = 0; y <= 11; y += 1) {
     const t = y / 11;
     const rOut = 4.6 + t * 1.25;
@@ -338,9 +291,6 @@ function buildTastingCupSpiceAndSteam(g, pal) {
           else if (y <= 2) col = pal.kettleDark(x, y, z);
           else col = pal.kettleMid(x, y, z);
           g.set(x, y, z, col, 'glazed_ceramic');
-        } else if (y >= 3 && y <= 9) {
-          const col = y <= 6 ? pal.wineRuby(x, y, z) : pal.wineGloss(x, y, z);
-          g.set(x, y, z, col, 'translucent_crystal');
         }
       }
     }
@@ -411,31 +361,6 @@ function buildTastingCupSpiceAndSteam(g, pal) {
       g.set(gx, 1, gz, col, 'glazed_ceramic');
     }
   }
-
-  // 3. Continuous rising translucent steam wisps from the kettle & tasting cup
-  const steamWisps = [
-    [
-      [STOVE_CX, 28, STOVE_CZ],
-      [STOVE_CX - 1, 32, STOVE_CZ + 1],
-      [STOVE_CX + 1, 36, STOVE_CZ],
-      [STOVE_CX, 40, STOVE_CZ + 1],
-    ],
-    [
-      [CUP_CX, 10, CUP_CZ],
-      [CUP_CX + 1, 13, CUP_CZ - 1],
-      [CUP_CX - 1, 16, CUP_CZ],
-      [CUP_CX, 19, CUP_CZ - 1],
-    ],
-  ];
-  for (const pts of steamWisps) {
-    strand(
-      g,
-      pts,
-      (x, y, z) => (y >= 36 || (x > 30 && y >= 16) ? pal.steamTip(x, y, z) : pal.steamCore(x, y, z)),
-      0,
-      'translucent_crystal'
-    );
-  }
 }
 
 export function build(id = ASSET_ID, ctx = {}) {
@@ -456,28 +381,21 @@ export function build(id = ASSET_ID, ctx = {}) {
     kettleGlaze: paint('glaze', 0xc25c36),
     kettleCream: paint('glaze', 0xeddcc0),
 
-    wineDeep: paint('glaze', 0x590915),
-    wineRuby: paint('glaze', 0x8c1222),
-    wineGloss: paint('glaze', 0xbd2438),
-
     cinnamonDark: paint('timber', 0x522a11),
     cinnamonMid: paint('timber', 0x7d4420),
     orangeRind: paint('glaze', 0xf07a13),
     orangePith: paint('plaster', 0xfaf2dc),
     orangePulp: paint('glaze', 0xffa829),
-
-    steamCore: paint('glaze', 0xe3f1fa),
-    steamTip: paint('glaze', 0xffffff),
   };
 
   // 1. Vented clay charcoal tabletop brazier stove grounded at gy = 0 with glowing embers
   buildClayBrazierStove(g, pal);
 
-  // 2. Glazed terracotta wine-warming kettle with ruby mulled wine, cinnamon & orange
+  // 2. Dry hollow glazed terracotta wine-warming kettle
   buildTerracottaWineKettle(g, pal);
 
-  // 3. Matching grounded tasting cup, tabletop spice garnish & rising translucent steam
-  buildTastingCupSpiceAndSteam(g, pal);
+  // 3. Matching grounded dry hollow tasting cup & tabletop spice garnish (zero baked liquid or steam)
+  buildTastingCupAndSpices(g, pal);
 
   // Explicit 2x downsampling for LOD1 so lod1Vertices is ~25%-38% of lod0Vertices
   const targetGrid = isLod1 ? downsampleGrid2x(g) : g;
@@ -544,3 +462,53 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c5_cul_earthen_stove_spiced_mulled_wine_vessel",
+    "kind": "wine_vessel",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 3.065,
+    "floorY": 0.044,
+    "rimY": 0.209,
+    "innerBoundsM": {
+      "min": [
+        -0.102,
+        0.044,
+        -0.058
+      ],
+      "max": [
+        0.102,
+        0.209,
+        0.058
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        0.209,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.049
+    },
+    "pourPort": {
+      "localPos": [
+        0.092,
+        0.209,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.02
+    }
+  }),
+]);

@@ -485,3 +485,54 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c2_dish_copperpot_mandrake_cream_stew_broth_cavity",
+    "kind": "culinary_broth_cavity",
+    "fluidRole": "culinary_broth_cavity",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 2.26,
+    "floorY": 0.026,
+    "rimY": 0.122,
+    "innerBoundsM": {
+      "min": [
+        -0.119,
+        0.026,
+        -0.063
+      ],
+      "max": [
+        0.119,
+        0.122,
+        0.063
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        0.122,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.054
+    },
+    "pourPort": {
+      "localPos": [
+        0.107,
+        0.122,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.022
+    }
+  }),
+]);

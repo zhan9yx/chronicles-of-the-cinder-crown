@@ -521,3 +521,53 @@ export function build(id = entryId, ctx = {}) {
   handle.articulationMetadata = ARTICULATION_METADATA;
   return handle;
 }
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c5_furn_tavern_double_cask_tankard_rack_vessel",
+    "kind": "ale_vessel",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 240,
+    "floorY": 0.348,
+    "rimY": 1.646,
+    "innerBoundsM": {
+      "min": [
+        -0.513,
+        0.348,
+        -0.23
+      ],
+      "max": [
+        0.513,
+        1.646,
+        0.23
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        1.646,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.196
+    },
+    "pourPort": {
+      "localPos": [
+        0.462,
+        1.646,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.081
+    }
+  }),
+]);

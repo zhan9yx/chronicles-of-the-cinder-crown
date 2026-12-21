@@ -37,3 +37,32 @@ export function paella(id,ctx){
   }
   return finish(id,g,ctx);
 }
+
+export const entryId = 'c2_dish_feast_greyharbor_seafood_paella_pan';
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  item: Object.freeze({
+    tags: Object.freeze(['plate', 'pan', 'small_prop', 'culinary_feast']),
+    mounts: Object.freeze([
+      Object.freeze({
+        kind: 'surface',
+        at: Object.freeze([0, 0, 0]),
+        rotation: Object.freeze([0, 0, 0, 1]),
+        sizeM: Object.freeze([0.402,0.126,0.318]),
+      }),
+      Object.freeze({
+        kind: 'display',
+        at: Object.freeze([0, 0, 0]),
+        rotation: Object.freeze([0, 0, 0, 1]),
+        sizeM: Object.freeze([0.402,0.126,0.318]),
+      }),
+    ]),
+  }),
+});
+
+export function build(id = entryId, ctx = {}) {
+  const resolvedId = typeof id === 'string' && id ? id : entryId;
+  const resolvedCtx = typeof id === 'object' && id !== null ? id : ctx;
+  return paella(resolvedId, resolvedCtx);
+}

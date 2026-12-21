@@ -219,3 +219,53 @@ export function buildSpilledAleBarrels(id = entryId, ctx = {}) {
 export const build = buildSpilledAleBarrels;
 export const buildVisual = buildSpilledAleBarrels;
 export default buildSpilledAleBarrels;
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c6_enc_spilled_ale_barrels_vessel",
+    "kind": "ale_vessel",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 240,
+    "floorY": 0.202,
+    "rimY": 0.952,
+    "innerBoundsM": {
+      "min": [
+        -0.691,
+        0.202,
+        -0.526
+      ],
+      "max": [
+        0.691,
+        0.952,
+        0.526
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        0.952,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.447
+    },
+    "pourPort": {
+      "localPos": [
+        0.622,
+        0.952,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.184
+    }
+  }),
+]);
