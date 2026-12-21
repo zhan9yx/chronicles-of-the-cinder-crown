@@ -287,8 +287,10 @@ func _phase_0_rust_node_and_attach() -> void:
 	_check(real_glb_prop_count >= 20, "hydrated >= 20 real catalog GLB props across dioramas (got %d)" % real_glb_prop_count)
 
 	# 4. Verify zero BoxMesh primitives anywhere in sculpted landforms or biome scatter
+	#    and confirm sculpted archetype centerpiece + scatter ArrayMeshes actually built real surfaces.
 	var box_count: int = _count_box_meshes_under(_runtime)
 	_check(box_count == 0, "zero flat BoxMesh cubes in micro-landscape runtime (got %d)" % box_count)
+	_check(int(attach_stats.get("sculpted_mesh_count", 0)) >= 20, "built >= 20 non-empty sculpted centerpiece/fixture ArrayMeshes (got %d)" % int(attach_stats.get("sculpted_mesh_count", 0)))
 
 	# 5. Verify fluid sources, ecology zones, and real-catalog biome scatter
 	var fluids: Array = _runtime.call("get_fluid_sources") as Array

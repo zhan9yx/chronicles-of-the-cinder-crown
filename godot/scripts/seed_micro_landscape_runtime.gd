@@ -1087,38 +1087,46 @@ func _apply_interactable_visual_state(rec: Dictionary) -> void:
 # ==============================================================================
 
 func _make_mesh_builder() -> Dictionary:
+	# Use regular GDScript Arrays (reference semantics) during triangle accumulation,
+	# because Packed*Arrays are copy-on-write value types in Godot 4 and mutating a
+	# local alias extracted from a Dictionary would discard all appended geometry.
 	return {
-		"pos": PackedVector3Array(),
-		"nrm": PackedVector3Array(),
-		"col": PackedColorArray(),
-		"idx": PackedInt32Array(),
+		"pos": [],
+		"nrm": [],
+		"col": [],
+		"idx": [],
 	}
 
 
 func _finalize_mesh_builder(b: Dictionary) -> ArrayMesh:
-	var pos: PackedVector3Array = b["pos"] as PackedVector3Array
-	if pos.is_empty():
+	var pos_arr: Array = b["pos"] as Array
+	if pos_arr.is_empty():
 		return ArrayMesh.new()
+	var pos: PackedVector3Array = PackedVector3Array(pos_arr)
+	var nrm: PackedVector3Array = PackedVector3Array(b["nrm"] as Array)
+	var col: PackedColorArray = PackedColorArray(b["col"] as Array)
+	var idx: PackedInt32Array = PackedInt32Array(b["idx"] as Array)
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = pos
-	arrays[Mesh.ARRAY_NORMAL] = b["nrm"] as PackedVector3Array
-	arrays[Mesh.ARRAY_COLOR] = b["col"] as PackedColorArray
-	arrays[Mesh.ARRAY_INDEX] = b["idx"] as PackedInt32Array
+	arrays[Mesh.ARRAY_NORMAL] = nrm
+	arrays[Mesh.ARRAY_COLOR] = col
+	arrays[Mesh.ARRAY_INDEX] = idx
 	var mesh: ArrayMesh = ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
 
 
 func _push_tri(b: Dictionary, a: Vector3, c: Vector3, d: Vector3, color: Color) -> void:
-	var n: Vector3 = (c - a).cross(d - a)
+	# Godot front faces use clockwise winding; outward normal is (d - a) x (c - a).
+	var n: Vector3 = (d - a).cross(c - a)
 	if n.length_squared() < 1e-10:
 		return
 	n = n.normalized()
-	var pos: PackedVector3Array = b["pos"] as PackedVector3Array
-	var nrm: PackedVector3Array = b["nrm"] as PackedVector3Array
-	var col: PackedColorArray = b["col"] as PackedColorArray
-	var idx: PackedInt32Array = b["idx"] as PackedInt32Array
+	var pos: Array = b["pos"] as Array
+	var nrm: Array = b["nrm"] as Array
+	var col: Array = b["col"] as Array
+	var idx: Array = b["idx"] as Array
 	var base: int = pos.size()
 	pos.append(a)
 	pos.append(c)
