@@ -31,9 +31,21 @@ export const PUPIL_SHAPES = Object.freeze({
   VERTICAL_SLIT: 'VerticalSlit',
   HORIZONTAL_RECT: 'HorizontalRect',
   GLOWING_CORE: 'GlowingCore',
+  COMPOUND: 'Compound',
 });
 
+export const EYE_SCHEMES = Object.freeze({
+  OPTION2_NEAR: 'option2_near_rev_c3',
+  OPTION1_FAR: 'option1_far_micro_iris',
+});
+
+export const EYE_LOD_SWITCH_DISTANCE_M = 4.5;
+
 export const CREATURE_CLADES = Object.freeze([
+  'dragon',
+  'construct',
+  'plant',
+  'aquatic',
   'goblin',
   'skeleton',
   'boarfolk_pig',
@@ -353,13 +365,150 @@ export const CUE_SPEC_REGISTRY = Object.freeze({
     strikeSec: 0.16,
     recoverySec: 0.30,
   }),
+
+  // Dragons / Wyverns / Drakes (ApexRegal dignity — zero tantrum/preen)
+  wing_mantle: freezeAction({ key: 'wing_mantle', label: '展翼龙威', category: 'social', minTier: INTELLIGENCE_TIERS.Instinct, freq: 1.55 }),
+  smoke_exhale: freezeAction({ key: 'smoke_exhale', label: '鼻息吐烟', category: 'life', minTier: INTELLIGENCE_TIERS.Instinct, freq: 1.35 }),
+  neck_coil_intimidate: freezeAction({ key: 'neck_coil_intimidate', label: '盘颈威慑', category: 'social', minTier: INTELLIGENCE_TIERS.Instinct, freq: 1.8 }),
+  roost_fold: freezeAction({ key: 'roost_fold', label: '收翼盘踞', category: 'life', minTier: INTELLIGENCE_TIERS.Instinct, freq: 0.85 }),
+  tail_lash: freezeAction({
+    key: 'tail_lash',
+    label: '重尾横扫',
+    category: 'combat',
+    minTier: INTELLIGENCE_TIERS.Instinct,
+    freq: 1.85,
+    windupSec: 0.44,
+    strikeSec: 0.22,
+    recoverySec: 0.42,
+  }),
+  draconic_breath_charge: freezeAction({
+    key: 'draconic_breath_charge',
+    label: '龙息蓄能',
+    category: 'combat',
+    minTier: INTELLIGENCE_TIERS.Instinct,
+    freq: 1.6,
+    windupSec: 0.56,
+    strikeSec: 0.30,
+    recoverySec: 0.44,
+  }),
+
+  // Constructs / Golems / Automatons (StoicConstruct — zero bone_rattle/tantrum)
+  core_hum_idle: freezeAction({ key: 'core_hum_idle', label: '核心充能脉动', category: 'life', minTier: INTELLIGENCE_TIERS.Instinct, freq: 1.4 }),
+  hydraulic_brace: freezeAction({ key: 'hydraulic_brace', label: '沉重架势格挡', category: 'social', minTier: INTELLIGENCE_TIERS.Instinct, freq: 1.5 }),
+  gear_vent_steam: freezeAction({ key: 'gear_vent_steam', label: '蒸汽泄压', category: 'life', minTier: INTELLIGENCE_TIERS.Instinct, freq: 2.1 }),
+  seismic_slam: freezeAction({
+    key: 'seismic_slam',
+    label: '重拳震地',
+    category: 'combat',
+    minTier: INTELLIGENCE_TIERS.Instinct,
+    freq: 1.45,
+    windupSec: 0.64,
+    strikeSec: 0.18,
+    recoverySec: 0.46,
+  }),
+
+  // Botanical / Plants / Mandrakes / Treants (zero preen/raptor_talon_dive/tantrum)
+  root_anchor_sway: freezeAction({ key: 'root_anchor_sway', label: '扎根摇曳', category: 'life', minTier: INTELLIGENCE_TIERS.Instinct, freq: 1.2 }),
+  canopy_rustle: freezeAction({ key: 'canopy_rustle', label: '冠叶沙响', category: 'life', minTier: INTELLIGENCE_TIERS.Instinct, freq: 2.2 }),
+  spore_shriek_pulse: freezeAction({ key: 'spore_shriek_pulse', label: '孢子震啸', category: 'social', minTier: INTELLIGENCE_TIERS.Instinct, freq: 2.6 }),
+  root_tendril_slam: freezeAction({
+    key: 'root_tendril_slam',
+    label: '根鞭砸击',
+    category: 'combat',
+    minTier: INTELLIGENCE_TIERS.Instinct,
+    freq: 1.9,
+    windupSec: 0.42,
+    strikeSec: 0.20,
+    recoverySec: 0.36,
+  }),
+
+  // Aquatic / Fish / Sharks / Whales / Rays (zero heroic_slash/guard_stand/tantrum)
+  fin_hover_idle: freezeAction({ key: 'fin_hover_idle', label: '胸鳍悬停', category: 'life', minTier: INTELLIGENCE_TIERS.Instinct, freq: 1.5 }),
+  tail_burst_dart: freezeAction({ key: 'tail_burst_dart', label: '甩尾冲刺', category: 'life', minTier: INTELLIGENCE_TIERS.Instinct, freq: 3.4 }),
+  breach_roll: freezeAction({ key: 'breach_roll', label: '跃水翻身', category: 'social', minTier: INTELLIGENCE_TIERS.Instinct, freq: 2.0 }),
+  jaw_snap_lunge: freezeAction({
+    key: 'jaw_snap_lunge',
+    label: '水中咬袭',
+    category: 'combat',
+    minTier: INTELLIGENCE_TIERS.Instinct,
+    freq: 2.4,
+    windupSec: 0.30,
+    strikeSec: 0.16,
+    recoverySec: 0.30,
+  }),
+
+  // Ungulate / Prey ecology
+  grazing_alert: freezeAction({ key: 'grazing_alert', label: '低头觅食骤警', category: 'life', minTier: INTELLIGENCE_TIERS.Instinct, freq: 1.7 }),
+  stotting_flee: freezeAction({ key: 'stotting_flee', label: '四足跃腾逃逸', category: 'life', minTier: INTELLIGENCE_TIERS.Instinct, freq: 3.6 }),
 });
 
 /**
- * Curated per-clade action rosters and legacy clip overrides across all 17
- * major clades plus intelligent humanoid fallback.
+ * Curated per-clade action rosters and legacy clip overrides across all 22
+ * clades (including dragon, construct, plant, aquatic, and humanoid).
  */
 export const CLADE_ACTION_CATALOG = Object.freeze({
+  dragon: Object.freeze({
+    actions: Object.freeze([
+      'wing_mantle',
+      'smoke_exhale',
+      'neck_coil_intimidate',
+      'roost_fold',
+      'tail_lash',
+      'draconic_breath_charge',
+      'doze',
+      'sleep',
+    ]),
+    labelOverrides: Object.freeze({}),
+    curatedOverrides: Object.freeze({
+      attack: 'tail_lash',
+      attack_charge: 'draconic_breath_charge',
+      sleep: 'roost_fold',
+    }),
+  }),
+  construct: Object.freeze({
+    actions: Object.freeze([
+      'core_hum_idle',
+      'hydraulic_brace',
+      'gear_vent_steam',
+      'seismic_slam',
+      'dormant_slump',
+    ]),
+    labelOverrides: Object.freeze({ dormant_slump: '断电休眠' }),
+    curatedOverrides: Object.freeze({
+      attack: 'seismic_slam',
+      attack_charge: 'seismic_slam',
+      sleep: 'dormant_slump',
+    }),
+  }),
+  plant: Object.freeze({
+    actions: Object.freeze([
+      'root_anchor_sway',
+      'canopy_rustle',
+      'spore_shriek_pulse',
+      'root_tendril_slam',
+      'doze',
+      'sleep',
+    ]),
+    labelOverrides: Object.freeze({}),
+    curatedOverrides: Object.freeze({
+      attack: 'root_tendril_slam',
+      attack_charge: 'spore_shriek_pulse',
+      sleep: 'sleep',
+    }),
+  }),
+  aquatic: Object.freeze({
+    actions: Object.freeze([
+      'fin_hover_idle',
+      'tail_burst_dart',
+      'breach_roll',
+      'jaw_snap_lunge',
+    ]),
+    labelOverrides: Object.freeze({}),
+    curatedOverrides: Object.freeze({
+      attack: 'jaw_snap_lunge',
+      attack_charge: 'tail_burst_dart',
+    }),
+  }),
   goblin: Object.freeze({
     actions: Object.freeze([
       'loot_rummage',
@@ -547,14 +696,15 @@ export const CLADE_ACTION_CATALOG = Object.freeze({
   deer: Object.freeze({
     actions: Object.freeze([
       'graze_chew',
+      'grazing_alert',
       'ruminate_cud',
       'hoof_paw_ground',
       'freeze_alert',
+      'stotting_flee',
       'antler_gore',
       'rear_kick',
       'doze',
       'sleep',
-      'tantrum',
       'flee_panic',
     ]),
     labelOverrides: Object.freeze({}),
@@ -992,6 +1142,31 @@ const GLOWING_CORE_TOKENS = Object.freeze([
   'elemental',
 ]);
 
+const COMPOUND_EYE_TOKENS = Object.freeze([
+  'spider',
+  'arachnid',
+  'tarantula',
+  'scorpion',
+  'crab',
+  'crabs',
+  'giantcrab',
+  'beetle',
+  'mantis',
+  'antfolk',
+  'bee',
+  'honeybee',
+  'wasp',
+  'butterfly',
+  'butterflies',
+  'moth',
+  'fireflies',
+  'firefly',
+  'dragonfly',
+  'shrimp',
+  'locust',
+  'cicada',
+]);
+
 const NOCTURNAL_TOKENS = Object.freeze([
   'cat',
   'catfolk',
@@ -1033,11 +1208,15 @@ const LIGHT_PRESET_AMBIENT = Object.freeze({
 });
 
 const CLADE_WORD_RULES = Object.freeze([
-  ['skeleton', ['skeleton', 'zombie', 'ghoul', 'wraith', 'specter', 'ghost', 'undead', 'living_plate', 'plate_armor', 'automaton', 'golem', 'construct']],
-  ['slime', ['slime', 'ooze', 'jelly', 'jellyfish', 'gel', 'blob', 'amoeba', 'elemental']],
-  ['spider', ['spider', 'arachnid', 'tarantula', 'scorpion', 'crab', 'crabs', 'beetle', 'mantis', 'antfolk', 'wasp', 'mimic']],
+  ['plant', ['mandrake', 'treant', 'dryad', 'man_eating_plant', 'myconid', 'vine_lurker', 'spore_walker', 'thorn_stalker', 'plant', 'vine']],
+  ['construct', ['golem', 'construct', 'automaton', 'living_plate', 'plate_armor', 'bronze_colossus', 'clockwork', 'colossus']],
+  ['dragon', ['dragon', 'wyvern', 'drake', 'wyrm', 'hydra', 'chimera', 'firedrake', 'icedrake', 'taildrake', 'blinddrake', 'frilldrake', 'prismdrake', 'sandwyrm', 'seawyrm', 'azurewyvern', 'saddle_drake']],
+  ['aquatic', ['fish', 'koi', 'trout', 'carp', 'salmon', 'shark', 'landshark', 'whale', 'dolphin', 'wingsand_ray', 'manta', 'stingray', 'squid', 'octopus', 'dunefish', 'seahorse', 'eel', 'jellyfish']],
+  ['skeleton', ['skeleton', 'zombie', 'ghoul', 'wraith', 'specter', 'ghost', 'undead']],
+  ['slime', ['slime', 'ooze', 'jelly', 'gel', 'blob', 'amoeba', 'elemental']],
+  ['spider', ['spider', 'arachnid', 'tarantula', 'scorpion', 'crab', 'crabs', 'giantcrab', 'beetle', 'mantis', 'antfolk', 'wasp', 'honeybee', 'butterfly', 'butterflies', 'fireflies', 'mimic']],
   ['goblin', ['goblin', 'kobold', 'imp']],
-  ['ogre_troll', ['ogre', 'troll', 'orc', 'half_orc', 'giant', 'cyclops', 'goliath', 'colossus', 'treant', 'yeti', 'ettin']],
+  ['ogre_troll', ['ogre', 'troll', 'orc', 'half_orc', 'giant', 'cyclops', 'goliath', 'yeti', 'ettin']],
   ['boarfolk_pig', ['boarfolk', 'boar', 'wildboar', 'pig', 'hog', 'swine', 'tusker', 'warthog', 'piglet']],
   ['poultry_waterfowl', ['chicken', 'hen', 'rooster', 'chick', 'duck', 'mallard', 'goose', 'swan', 'turkey', 'pheasant', 'quail', 'ptarmigan', 'cockatrice', 'peacock', 'crane', 'egret', 'heron', 'stork']],
   ['horse_cattle', ['cattle', 'cow', 'ox', 'bull', 'buffalo', 'yak', 'aurochs', 'bison', 'twinhorn', 'horse', 'stallion', 'mare', 'pony', 'foal', 'donkey', 'burro', 'mule', 'camel', 'dromedary', 'mammoth', 'elephant', 'rhino', 'centaur', 'minotaur', 'charger', 'behemoth', 'mount']],
@@ -1048,12 +1227,19 @@ const CLADE_WORD_RULES = Object.freeze([
   ['wolf', ['wolf', 'direwolf', 'warg', 'werewolf', 'fox', 'jackal', 'coyote', 'gnoll']],
   ['cat', ['cat', 'catfolk', 'mouser', 'kitten', 'lion', 'tiger', 'leopard', 'lynx', 'panther', 'cougar', 'cheetah', 'caracal', 'otter', 'ferret', 'weasel']],
   ['frog', ['frog', 'toad', 'newt', 'salamander', 'amphibian', 'tadpole']],
-  ['lizardfolk', ['lizardfolk', 'lizard', 'gecko', 'iguana', 'croc', 'alligator', 'turtle', 'tortoise', 'terrapin', 'pangolin', 'armadillo', 'snake', 'serpent', 'boa', 'python', 'wyrm', 'hydra', 'dragonborn', 'dragonkin']],
-  ['bird_raptor', ['sparrow', 'eagle', 'hawk', 'falcon', 'owl', 'raven', 'crow', 'vulture', 'roc', 'dove', 'rockdove', 'pigeon', 'parakeet', 'finch', 'swallow', 'swallows', 'seagull', 'woodpecker', 'chickadee', 'tit', 'bird', 'harpy', 'griffin', 'bat', 'giantbat', 'chiroptera', 'wyvern', 'drake', 'dragon', 'chimera', 'gargoyle', 'ray', 'fireflies']],
-  ['humanoid', ['humanoid', 'human', 'elf', 'dwarf', 'halfling', 'gnome', 'vampire', 'dryad', 'bandit', 'knight', 'mage', 'scholar', 'villager', 'merchant', 'pirate', 'monk', 'assassin', 'cleric', 'paladin', 'archer', 'tiefling', 'aasimar', 'myconid', 'mandrake', 'drow', 'bladekin']],
+  ['lizardfolk', ['lizardfolk', 'lizard', 'gecko', 'iguana', 'croc', 'alligator', 'turtle', 'tortoise', 'terrapin', 'pangolin', 'armadillo', 'snake', 'serpent', 'boa', 'python', 'dragonborn', 'dragonkin']],
+  ['bird_raptor', ['sparrow', 'eagle', 'hawk', 'falcon', 'owl', 'raven', 'crow', 'vulture', 'roc', 'dove', 'rockdove', 'pigeon', 'parakeet', 'finch', 'swallow', 'swallows', 'seagull', 'woodpecker', 'chickadee', 'tit', 'bird', 'harpy', 'griffin', 'bat', 'giantbat', 'chiroptera', 'gargoyle']],
+  ['humanoid', ['humanoid', 'human', 'elf', 'dwarf', 'halfling', 'gnome', 'vampire', 'bandit', 'knight', 'mage', 'scholar', 'villager', 'merchant', 'pirate', 'monk', 'assassin', 'cleric', 'paladin', 'archer', 'tiefling', 'aasimar', 'drow', 'bladekin']],
 ]);
 
-const SLEEP_EYE_CLIPS = new Set(['sleep', 'deep_sleep', 'curl_sleep', 'head_tuck_sleep', 'dormant_slump']);
+const CLADE_DIGNITY_FORBIDDEN = Object.freeze({
+  dragon: new Set(['tantrum', 'preen', 'ground_peck', 'ruffle_feathers', 'head_tuck_sleep', 'ruminate_cud', 'graze_chew', 'flee_panic', 'dance']),
+  construct: new Set(['tantrum', 'preen', 'bone_rattle_idle', 'jaw_clatter', 'flee_panic', 'dance']),
+  plant: new Set(['tantrum', 'preen', 'ground_peck', 'ruffle_feathers', 'head_tuck_sleep', 'raptor_talon_dive']),
+  aquatic: new Set(['tantrum', 'preen', 'heroic_slash', 'guard_stand', 'ruminate_cud', 'dance']),
+});
+
+const SLEEP_EYE_CLIPS = new Set(['sleep', 'deep_sleep', 'curl_sleep', 'head_tuck_sleep', 'dormant_slump', 'roost_fold']);
 const DOZE_EYE_CLIPS = new Set(['doze', 'nod_off', 'standing_doze', 'loaf_settle']);
 const HOSTILE_EYE_CLIPS = new Set([
   'tantrum',
@@ -1088,8 +1274,16 @@ const HOSTILE_EYE_CLIPS = new Set([
   'tail_whip_sweep',
   'colossal_overhead_smash',
   'heroic_slash',
+  'wing_mantle',
+  'neck_coil_intimidate',
+  'tail_lash',
+  'draconic_breath_charge',
+  'seismic_slam',
+  'spore_shriek_pulse',
+  'root_tendril_slam',
+  'jaw_snap_lunge',
 ]);
-const FEAR_EYE_CLIPS = new Set(['flee_panic', 'rout', 'startle', 'cower_beg', 'freeze_alert']);
+const FEAR_EYE_CLIPS = new Set(['flee_panic', 'rout', 'startle', 'cower_beg', 'freeze_alert', 'stotting_flee']);
 
 const RESTING_STANCE_CLIPS = new Set([
   'idle',
@@ -1111,6 +1305,7 @@ const RESTING_STANCE_CLIPS = new Set([
   'shake_coat',
   'sniff_ground',
   'graze_chew',
+  'grazing_alert',
   'ruminate_cud',
   'freeze_alert',
   'tail_swish',
@@ -1120,16 +1315,27 @@ const RESTING_STANCE_CLIPS = new Set([
   'guard_stand',
   'throat_sac_croak',
   'snout_root_soil',
+  'wing_mantle',
+  'smoke_exhale',
+  'neck_coil_intimidate',
+  'core_hum_idle',
+  'hydraulic_brace',
+  'gear_vent_steam',
+  'root_anchor_sway',
+  'canopy_rustle',
   'doze',
 ]);
 
 const ACTIVE_WING_CLIPS = new Set([
   'fly',
   'fly_flap',
+  'fly_glide',
   'takeoff',
   'land',
   'preen',
   'wing_fan_display',
+  'wing_mantle',
+  'draconic_breath_charge',
   'ruffle_feathers',
   'beak_peck_spur',
   'raptor_talon_dive',
@@ -1219,17 +1425,124 @@ function hasWordToken(tokenStr, words, list) {
       for (let j = 0; j < words.length; j += 1) {
         const w = words[j];
         if (w.length > tok.length && (w.endsWith(tok) || w.indexOf(tok) === 0)) {
-          // Guard known false compound prefixes/suffixes
+          // Guard known false compound prefixes/suffixes (e.g. mandrake must NEVER match drake!)
           if (tok === 'cat' && w.indexOf('cattle') === 0) continue;
           if (tok === 'pig' && w.indexOf('pigeon') === 0) continue;
-          if (tok === 'ram' && (w === 'caravan' || w === 'bramble' || w === 'ceramic')) continue;
-          if (tok === 'giant' && w === 'giantbat') continue;
+          if (tok === 'drake' && w.indexOf('mandrake') >= 0) continue;
+          if (tok === 'dragon' && (w.indexOf('dragonfly') >= 0 || w === 'dragonborn' || w === 'dragonkin')) continue;
+          if (tok === 'ray' && (w === 'gray' || w === 'stray' || w === 'spray' || w === 'array' || w === 'tray')) continue;
+          if (tok === 'ram' && (w === 'caravan' || w === 'bramble' || w === 'ceramic' || w === 'ramhorn')) continue;
+          if (tok === 'mount' && w.indexOf('mountain') >= 0) continue;
+          if (tok === 'giant' && (w === 'giantbat' || w === 'giantcrab')) continue;
           return true;
         }
       }
     }
   }
   return false;
+}
+
+// Graceful pure-data runtime hook for `data/motion_library/**` (loaded on demand when present).
+let _motionLibraryRuntime = null;
+
+export function registerMotionLibraryData(libraryData) {
+  if (!libraryData || typeof libraryData !== 'object') {
+    _motionLibraryRuntime = null;
+    return { loaded: false, cladeOverrides: 0, dignityRules: 0, templates: 0 };
+  }
+  const cladeById = new Map();
+  const rawOverrides = libraryData.taxonomy?.cladeOverrides || libraryData.cladeOverrides;
+  if (rawOverrides && typeof rawOverrides === 'object') {
+    for (const [id, clade] of Object.entries(rawOverrides)) {
+      if (typeof id === 'string' && typeof clade === 'string' && clade.length > 0) {
+        cladeById.set(normalizeToken(id), normalizeToken(clade));
+      }
+    }
+  }
+  const forbiddenByClade = new Map();
+  const rawDignity = libraryData.taxonomy?.forbiddenByClade || libraryData.forbiddenByClade;
+  if (rawDignity && typeof rawDignity === 'object') {
+    for (const [clade, arr] of Object.entries(rawDignity)) {
+      if (Array.isArray(arr)) {
+        forbiddenByClade.set(normalizeToken(clade), new Set(arr.map(normalizeToken)));
+      }
+    }
+  }
+  const templates = libraryData.templates && typeof libraryData.templates === 'object' ? libraryData.templates : {};
+  _motionLibraryRuntime = {
+    source: String(libraryData.source || 'registered'),
+    cladeById,
+    forbiddenByClade,
+    templates,
+  };
+  return {
+    loaded: true,
+    source: _motionLibraryRuntime.source,
+    cladeOverrides: cladeById.size,
+    dignityRules: forbiddenByClade.size,
+    templates: Object.keys(templates).length,
+  };
+}
+
+export function clearMotionLibraryData() {
+  _motionLibraryRuntime = null;
+}
+
+export function getMotionLibraryState() {
+  if (!_motionLibraryRuntime) {
+    return { loaded: false, source: 'builtin', cladeOverrides: 0, dignityRules: 0, templates: 0 };
+  }
+  return {
+    loaded: true,
+    source: _motionLibraryRuntime.source,
+    cladeOverrides: _motionLibraryRuntime.cladeById.size,
+    dignityRules: _motionLibraryRuntime.forbiddenByClade.size,
+    templates: Object.keys(_motionLibraryRuntime.templates).length,
+  };
+}
+
+/**
+ * Gracefully loads pure-data `data/motion_library/{taxonomy_4d,templates_72}.json` when present.
+ * Works safely in both browser (`fetch`) and Node (`node:fs/promises`) without throwing if absent.
+ */
+export async function loadMotionLibraryRules(basePath = 'data/motion_library') {
+  const cleanBase = String(basePath || 'data/motion_library').replace(/\/+$/, '');
+  const tryReadJson = async (relName) => {
+    if (typeof process !== 'undefined' && process.versions?.node && !/^https?:\/\//.test(cleanBase)) {
+      try {
+        const fsMod = await import('node:fs/promises');
+        const pathMod = await import('node:path');
+        const full = pathMod.resolve(cleanBase, relName);
+        const text = await fsMod.readFile(full, 'utf8');
+        return JSON.parse(text);
+      } catch {
+        return null;
+      }
+    }
+    if (typeof fetch === 'function') {
+      try {
+        const res = await fetch(`${cleanBase}/${relName}`);
+        if (!res.ok) return null;
+        return await res.json();
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  };
+
+  const [taxonomy, templates] = await Promise.all([
+    tryReadJson('taxonomy_4d.json'),
+    tryReadJson('templates_72.json'),
+  ]);
+  if (!taxonomy && !templates) {
+    return { loaded: false, source: 'builtin', cladeOverrides: 0, dignityRules: 0, templates: 0 };
+  }
+  return registerMotionLibraryData({
+    source: cleanBase,
+    taxonomy: taxonomy || {},
+    templates: templates || {},
+  });
 }
 
 function deterministicHash(str) {
@@ -1247,18 +1560,31 @@ export function isExtendedEmergentKey(key) {
 }
 
 /**
- * Classifies any creature subject into one of the 17 major clades (or
- * intelligent `humanoid` fallback) using word-safe token matching and rig
- * archetype fallback.
+ * Classifies any creature subject into one of the 22 clades (including true
+ * `dragon`, `construct`, `plant`, `aquatic`, and `humanoid`) using pure-data
+ * `data/motion_library/` overrides when loaded, word-safe token matching, and
+ * rig archetype fallback.
  */
 export function resolveCreatureClade(subject) {
   const { tokenStr, words, archetype } = extractSubjectTokens(subject);
+  const explicitId = normalizeToken(
+    typeof subject === 'string'
+      ? subject
+      : subject?.entry?.id || subject?.handle?.assetId || subject?.id || ''
+  );
+  if (_motionLibraryRuntime && explicitId && _motionLibraryRuntime.cladeById.has(explicitId)) {
+    const mapped = _motionLibraryRuntime.cladeById.get(explicitId);
+    if (CLADE_ACTION_CATALOG[mapped]) return mapped;
+  }
   if (tokenStr) {
     for (let i = 0; i < CLADE_WORD_RULES.length; i += 1) {
       const [clade, keywords] = CLADE_WORD_RULES[i];
       if (hasWordToken(tokenStr, words, keywords)) {
-        // Refine dragonkin/dragonborn -> lizardfolk, pure dragon -> bird_raptor;
-        // never route giant beast qualifiers (giant_rat, giant_bat, etc.) to ogre_troll
+        // Refine dragonkin/dragonborn -> lizardfolk (humanoid draconic bipeds); pure dragons/wyverns/drakes -> dragon
+        if (clade === 'dragon' && hasWordToken(tokenStr, words, ['dragonborn', 'dragonkin'])) {
+          continue;
+        }
+        // Never route giant beast qualifiers (giant_rat, giant_bat, etc.) to ogre_troll
         if (
           clade === 'ogre_troll' &&
           hasWordToken(tokenStr, words, [
@@ -1267,6 +1593,7 @@ export function resolveCreatureClade(subject) {
             'giant_rat',
             'giant_spider',
             'giant_crab',
+            'giantcrab',
             'giant_frog',
             'giant_toad',
             'bat',
@@ -1284,12 +1611,35 @@ export function resolveCreatureClade(subject) {
     }
   }
   if (archetype === 'slime_elemental' || archetype === 'floating_ethereal') return 'slime';
+  if (archetype === 'aquatic' || archetype === 'aquatic_fish' || archetype === 'serpentine_aquatic') return 'aquatic';
   if (archetype === 'arachnid' || archetype === 'crustacean_arachnid') return 'spider';
-  if (archetype === 'avian' || archetype === 'avian_winged' || archetype === 'winged_drake') return 'bird_raptor';
+  if (archetype === 'winged_drake' || archetype === 'draconic_winged_apex') return 'dragon';
+  if (archetype === 'avian' || archetype === 'avian_winged') return 'bird_raptor';
   if (archetype === 'colossal_boss') return 'ogre_troll';
   if (archetype === 'serpentine') return 'lizardfolk';
   if (archetype === 'quadruped') return 'wolf';
   return 'humanoid';
+}
+
+export function resolveCreatureDignity(subject) {
+  const clade = resolveCreatureClade(subject);
+  if (clade === 'dragon') return 'ApexRegal';
+  if (clade === 'construct') return 'StoicConstruct';
+  if (clade === 'plant') return 'Botanical';
+  if (clade === 'aquatic') return 'Aquatic';
+  if (clade === 'skeleton' || clade === 'slime') return 'MindlessUndead';
+  if (clade === 'deer' || clade === 'sheep_goat' || clade === 'poultry_waterfowl' || clade === 'frog') return 'SkittishPrey';
+  if (clade === 'goblin' || clade === 'ogre_troll' || clade === 'humanoid') return 'MischievousSocial';
+  return 'WildPredator';
+}
+
+function isActionForbiddenForClade(clade, actionKey) {
+  const builtin = CLADE_DIGNITY_FORBIDDEN[clade];
+  if (builtin && builtin.has(actionKey)) return true;
+  if (_motionLibraryRuntime && _motionLibraryRuntime.forbiddenByClade.has(clade)) {
+    if (_motionLibraryRuntime.forbiddenByClade.get(clade).has(actionKey)) return true;
+  }
+  return false;
 }
 
 /**
@@ -1350,12 +1700,14 @@ export function resolveFamilyIntelligenceTier(subject) {
  * this creature's `IntelligenceTier`, excluding any clip key already exposed natively.
  */
 export function getEligibleExtendedActions(subject, existingKeys = []) {
+  const clade = resolveCreatureClade(subject);
   const tier = resolveFamilyIntelligenceTier(subject);
   const rank = INTELLIGENCE_TIERS[tier] ?? 0;
   const existing = new Set(Array.isArray(existingKeys) ? existingKeys : []);
   const out = [];
   for (let i = 0; i < EXTENDED_EMERGENT_ACTIONS.length; i += 1) {
     const spec = EXTENDED_EMERGENT_ACTIONS[i];
+    if (isActionForbiddenForClade(clade, spec.key)) continue;
     if (rank >= spec.minTier && !existing.has(spec.key)) {
       out.push(spec);
     }
@@ -1379,6 +1731,7 @@ export function getCladeShowcaseActions(subject, existingKeys = []) {
   for (let i = 0; i < cfg.actions.length; i += 1) {
     const key = cfg.actions[i];
     if (seen.has(key) || existing.has(key)) continue;
+    if (isActionForbiddenForClade(clade, key)) continue;
     const baseSpec = CUE_SPEC_REGISTRY[key];
     if (!baseSpec) continue;
     if (rank < baseSpec.minTier) continue;
@@ -1395,12 +1748,15 @@ export function getCladeShowcaseActions(subject, existingKeys = []) {
   if (cfg.curatedOverrides) {
     const entries = Object.entries(cfg.curatedOverrides);
     for (let i = 0; i < entries.length; i += 1) {
-      overrides.set(entries[i][0], entries[i][1]);
+      if (!isActionForbiddenForClade(clade, entries[i][1])) {
+        overrides.set(entries[i][0], entries[i][1]);
+      }
     }
   }
 
   return {
     clade,
+    dignity: resolveCreatureDignity(subject),
     tier,
     actions,
     overrides,
@@ -1439,6 +1795,13 @@ export function resolveCreaturePupilShape(subject) {
   const { tokenStr, words, archetype } = extractSubjectTokens(subject);
   if (hasWordToken(tokenStr, words, GLOWING_CORE_TOKENS) || archetype === 'slime_elemental') {
     return PUPIL_SHAPES.GLOWING_CORE;
+  }
+  if (
+    hasWordToken(tokenStr, words, COMPOUND_EYE_TOKENS) ||
+    archetype === 'arachnid' ||
+    archetype === 'crustacean_arachnid'
+  ) {
+    return PUPIL_SHAPES.COMPOUND;
   }
   if (hasWordToken(tokenStr, words, VERTICAL_SLIT_TOKENS)) {
     return PUPIL_SHAPES.VERTICAL_SLIT;
@@ -1486,7 +1849,7 @@ export function sampleCreatureEyeState({
   const phaseOffset = (((safeSeed * 37) >>> 0) % 255) / 255 * cyclePeriod;
   const cyclePos = (t + phaseOffset) % cyclePeriod;
   let naturalBlink = 0;
-  if (pupilShape !== PUPIL_SHAPES.GLOWING_CORE) {
+  if (pupilShape !== PUPIL_SHAPES.GLOWING_CORE && pupilShape !== PUPIL_SHAPES.COMPOUND) {
     if (cyclePos < 0.065) {
       naturalBlink = cyclePos / 0.065;
     } else if (cyclePos < 0.145) {
@@ -3241,6 +3604,172 @@ export class ExtendedCreatureCueDriver {
       armLUx = -0.45;
       armLLx = -0.68;
 
+    // --- 10B. Dragon / Construct / Plant / Aquatic / Ungulate Species-Authentic Cues ---
+    } else if (cueKey === 'wing_mantle') {
+      const swell = 0.5 + 0.5 * s;
+      torsoRx = -0.22 - 0.06 * swell;
+      headPitch = -0.24 + 0.08 * c;
+      headYaw = 0.18 * s;
+      jawOpen = 0.18 * swell;
+      tailPitch = 0.28;
+      tailWag = 0.22 * c;
+      wingLPose.shoulderRz = -0.92 - 0.18 * swell;
+      wingRPose.shoulderRz = 0.92 + 0.18 * swell;
+      wingLPose.innerRz = -0.32 * swell;
+      wingRPose.innerRz = 0.32 * swell;
+      wingLPose.wristRz = 0.24;
+      wingRPose.wristRz = -0.24;
+    } else if (cueKey === 'smoke_exhale') {
+      const inhale = Math.max(0, s);
+      const exhale = Math.max(0, -s);
+      torsoRx = -0.10 * inhale + 0.08 * exhale;
+      torsoSx = 1 + 0.06 * inhale;
+      torsoSz = 1 + 0.05 * inhale;
+      headPitch = -0.16 * inhale + 0.14 * exhale;
+      jawOpen = 0.16 * exhale;
+      tailWag = 0.10 * c;
+    } else if (cueKey === 'neck_coil_intimidate') {
+      torsoRx = -0.16;
+      torsoRy = 0.18 * s;
+      neckPitchExtra = -0.34 + 0.12 * c;
+      neckYawExtra = 0.36 * s;
+      headPitch = 0.28;
+      headYaw = -0.22 * s;
+      jawOpen = 0.26 + 0.12 * Math.abs(s);
+      tailWag = -0.32 * s;
+    } else if (cueKey === 'roost_fold') {
+      rootDy = -0.14 * H + 0.008 * H * s;
+      torsoRx = 0.10;
+      headPitch = 0.24 + 0.04 * s;
+      headYaw = 0.14;
+      tailCurl = 0.45;
+      wingLPose.shoulderRz = 0.22;
+      wingRPose.shoulderRz = -0.22;
+      wingLPose.wristRz = -0.45;
+      wingRPose.wristRz = 0.45;
+    } else if (cueKey === 'tail_lash') {
+      const env = this._attackEnvelope(t, timing);
+      rootRy = 0.44 * env.wind - 0.58 * env.strike;
+      torsoRy = 0.36 * env.wind - 0.54 * env.strike;
+      headYaw = -0.32 * env.wind + 0.42 * env.strike;
+      tailWag = 0.92 * env.wind - 1.32 * env.strike;
+      tailPitch = 0.18 * env.strike;
+      wingLPose.shoulderRz = -0.48 * env.strike;
+      wingRPose.shoulderRz = 0.48 * env.strike;
+    } else if (cueKey === 'draconic_breath_charge') {
+      const env = this._attackEnvelope(t, timing);
+      torsoRx = -0.32 * env.wind + 0.26 * env.strike;
+      torsoSx = 1 + 0.08 * env.wind;
+      headPitch = -0.42 * env.wind + 0.18 * env.strike;
+      jawOpen = 0.34 * env.wind + 0.72 * env.strike;
+      wingLPose.shoulderRz = -0.82 * env.wind - 0.35 * env.strike;
+      wingRPose.shoulderRz = 0.82 * env.wind + 0.35 * env.strike;
+    } else if (cueKey === 'core_hum_idle') {
+      const pulse = Math.sin(ph * 1.5);
+      torsoSx = 1 + 0.03 * pulse;
+      torsoSz = 1 + 0.03 * pulse;
+      coreDy = 0.03 * H * pulse;
+      coreRy = ph * 0.4;
+      headPitch = 0.03 * pulse;
+    } else if (cueKey === 'hydraulic_brace') {
+      rootDy = -0.06 * H;
+      torsoRx = 0.10;
+      armLUx = -0.78;
+      armRUx = -0.62;
+      armLUz = 0.26;
+      armRUz = -0.26;
+      armLLx = -1.05;
+      armRLx = -0.92;
+    } else if (cueKey === 'gear_vent_steam') {
+      const vent = Math.pow(Math.max(0, Math.sin(ph * 1.8)), 3);
+      torsoRx = -0.10 * vent;
+      torsoSx = 1 + 0.05 * vent;
+      headPitch = -0.14 * vent;
+      armLUz = 0.22 * vent;
+      armRUz = -0.22 * vent;
+    } else if (cueKey === 'seismic_slam') {
+      const env = this._attackEnvelope(t, timing);
+      rootDy = (0.04 * env.wind - 0.14 * env.strike) * H;
+      torsoRx = -0.26 * env.wind + 0.48 * env.strike;
+      armLUx = -2.05 * env.wind + 0.84 * env.strike;
+      armRUx = -2.05 * env.wind + 0.84 * env.strike;
+      armLLx = -0.52 * env.wind - 0.24 * env.strike;
+      armRLx = -0.52 * env.wind - 0.24 * env.strike;
+      legLUx = -0.24 * env.strike;
+      legRUx = -0.24 * env.strike;
+      legLLx = 0.42 * env.strike * bipedKneeSign;
+      legRLx = 0.42 * env.strike * bipedKneeSign;
+    } else if (cueKey === 'root_anchor_sway') {
+      torsoRz = 0.10 * s;
+      torsoRy = 0.08 * c;
+      headRoll = 0.14 * Math.sin(ph - 0.5);
+      armLUz = 0.18 + 0.08 * s;
+      armRUz = -0.18 + 0.08 * s;
+    } else if (cueKey === 'canopy_rustle') {
+      const rustle = Math.sin(ph * 3.8);
+      torsoRz = 0.08 * rustle;
+      headRoll = 0.18 * rustle;
+      headYaw = 0.14 * c;
+      armLUx = -0.45 + 0.14 * rustle;
+      armRUx = -0.45 - 0.14 * rustle;
+    } else if (cueKey === 'spore_shriek_pulse') {
+      const shriek = Math.pow(Math.max(0, Math.sin(ph * 1.6)), 2);
+      torsoRx = -0.22 * shriek;
+      torsoSx = 1 + 0.07 * shriek;
+      headPitch = -0.34 * shriek;
+      jawOpen = 0.68 * shriek;
+      armLUx = -1.15 * shriek;
+      armRUx = -1.15 * shriek;
+      armLUz = 0.42 * shriek;
+      armRUz = -0.42 * shriek;
+    } else if (cueKey === 'root_tendril_slam') {
+      const env = this._attackEnvelope(t, timing);
+      torsoRx = -0.22 * env.wind + 0.44 * env.strike;
+      torsoRy = -0.26 * env.wind + 0.34 * env.strike;
+      armLUx = -1.65 * env.wind + 0.72 * env.strike;
+      armRUx = -1.45 * env.wind + 0.64 * env.strike;
+      armLLx = -0.42 * env.wind - 0.18 * env.strike;
+      armRLx = -0.42 * env.wind - 0.18 * env.strike;
+    } else if (cueKey === 'fin_hover_idle') {
+      rootDy = 0.03 * H * s;
+      torsoRz = 0.06 * c;
+      tailWag = 0.24 * s;
+      armLUz = 0.22 * s;
+      armRUz = -0.22 * s;
+    } else if (cueKey === 'tail_burst_dart') {
+      rootDz = 0.10 * L * Math.max(0, s);
+      torsoRy = 0.18 * s2;
+      tailWag = 0.88 * s2;
+    } else if (cueKey === 'breach_roll') {
+      const arc = Math.max(0, s);
+      rootDy = 0.16 * H * arc;
+      rootRx = -0.36 * Math.cos(ph);
+      rootRz = 0.48 * arc;
+      tailWag = 0.55 * c;
+    } else if (cueKey === 'jaw_snap_lunge') {
+      const env = this._attackEnvelope(t, timing);
+      rootDz = (-0.05 * env.wind + 0.16 * env.strike) * L;
+      headPitch = -0.18 * env.wind + 0.22 * env.strike;
+      jawOpen = 0.68 * env.wind + 0.12 * env.strike;
+      tailWag = 0.72 * env.strike;
+    } else if (cueKey === 'grazing_alert') {
+      const alertPhase = s > 0.25 ? 1 : 0;
+      torsoRx = alertPhase ? -0.12 : 0.32;
+      headPitch = alertPhase ? -0.24 : 0.56 + 0.08 * s2;
+      headYaw = alertPhase ? 0.28 * c : 0.06 * s;
+      earPitch = alertPhase ? 0.42 : -0.12;
+      jawOpen = alertPhase ? 0 : 0.14 * Math.abs(s2);
+    } else if (cueKey === 'stotting_flee') {
+      const arc = Math.max(0, s);
+      rootDy = 0.22 * H * arc;
+      rootDz = 0.10 * L * arc;
+      torsoRx = -0.24 * arc + 0.16 * (1 - arc);
+      legFLx = -0.45 * arc + 0.25 * (1 - arc);
+      legFRx = -0.45 * arc + 0.25 * (1 - arc);
+      legBLx = 0.52 * arc - 0.25 * (1 - arc);
+      legBRx = 0.52 * arc - 0.25 * (1 - arc);
+      tailPitch = 0.62;
+
     // --- 11. Base 5 Turn-24 Extended Emergent Actions (Now Height-Normalized!) ---
     } else if (cueKey === 'doze') {
       const nodCatch = Math.pow(Math.max(0, s), 2.2);
@@ -3609,18 +4138,24 @@ export function readOptionBEyeSockets(subject = {}) {
   return Object.freeze(out);
 }
 
-// Integer micro-voxel aperture [cols, rows] for a pupil shape and dilation inside the eye face grid.
-function optionBApertureMicro(shape, dilation, microCols, microRows) {
+// Strictly bounded integer micro-voxel pupil aperture [cols, rows] (ALWAYS <= 60% of eye face span;
+// eliminates the old 100%-spanning pure-black line bar across VerticalSlit and HorizontalRect eyes).
+export function computeBoundedPupilMicro(shape, dilation, microCols, microRows) {
   const d = clamp(Number.isFinite(dilation) ? dilation : 0.5, 0, 1);
-  const span = (n, lo) => clamp(Math.round(lo + d * (n - lo)), 1, n);
+  const maxC = Math.max(1, Math.floor(microCols * 0.6));
+  const maxR = Math.max(1, Math.floor(microRows * 0.6));
   if (shape === PUPIL_SHAPES.VERTICAL_SLIT) {
-    return [clamp(Math.round(1 + d * d * (microCols - 1)), 1, microCols), microRows];
+    const pc = clamp(Math.round(1 + d * d * (maxC - 1)), 1, maxC);
+    const pr = clamp(Math.round(Math.max(1, maxR * (0.72 + 0.28 * d))), 1, maxR);
+    return [pc, pr];
   }
   if (shape === PUPIL_SHAPES.HORIZONTAL_RECT) {
-    return [microCols, clamp(Math.round(1 + d * d * (microRows - 1)), 1, microRows)];
+    const pc = clamp(Math.round(Math.max(1, maxC * (0.72 + 0.28 * d))), 1, maxC);
+    const pr = clamp(Math.round(1 + d * d * (maxR - 1)), 1, maxR);
+    return [pc, pr];
   }
-  const side = Math.min(microCols, microRows);
-  const sq = span(side, 1);
+  const side = Math.min(maxC, maxR);
+  const sq = clamp(Math.round(1 + d * (side - 1)), 1, side);
   return [sq, sq];
 }
 
@@ -3630,16 +4165,28 @@ function optionBGridCenter(total, count, cell) {
   return -(total * cell) / 2 + (lead + count / 2) * cell;
 }
 
+// Pick luminous nocturnal iris rim hue: emerald if iris is green-dominant, otherwise rich nocturnal amber-gold.
+function resolveNocturnalRimHex(irisColor) {
+  if (irisColor && irisColor.g > irisColor.r * 1.15 && irisColor.g > irisColor.b * 1.05) {
+    return '#48ee8c';
+  }
+  return '#fac848';
+}
+
 /**
- * Living procedural creature eye controller (Skill 11 Option B canonical eye standard):
+ * Living procedural creature eye controller (Approved Option 2 Near LOD0 + Option 1 Far LOD1):
  * - Mounts ONLY when the asset provides validated `eyeSockets[]` sidecars or explicit
  *   `eye_cornea` voxel buffers (`material.name` / `userData.materialKey`); otherwise it
  *   stays unmounted and adds 0 meshes
- * - Option B sockets get pure orthogonal micro-voxel layers parented to the socket bone:
- *   a hard-edged eyelid shutter that slides down in whole-voxel steps on blink/doze/sleep,
- *   an integer micro-voxel pupil aperture that widens at night, and a single catchlight voxel
- * - NEVER synthesizes `SphereGeometry` / `CircleGeometry` eyeballs or guesses head landmarks
- * - Drives glossy wet `eye_cornea`, nocturnal eyeshine glow, hostile crimson mood tint
+ * - Distance-adaptive LOD switching (ZERO Option 3):
+ *   - Near (LOD0, distance < 4.5m): Option 2 (Rev C3 crisp stylized RPG voxel eye) flush
+ *     recessed inside the 1v orbital socket along exact `socket.facing` (`±X` side-eyed,
+ *     `+Z` front-eyed) with clean upper-down flush `eyelid_skin` shutter + dark lash crease,
+ *     vivid luminous nocturnal amber-gold/emerald iris rim + bright catchlight in Night mode
+ *   - Far (LOD1, distance >= 4.5m): Option 1 (Refined luminous micro-iris + strictly bounded
+ *     dark pupil <= 60% height/width) for crisp readability from afar
+ * - Supports `Compound` arthropod faceted ommatidia sockets (zero silent `null` drops)
+ * - NEVER synthesizes `SphereGeometry` / `CircleGeometry` eyeballs or protruding slabs
  * - Strict idempotent GPU disposal of every geometry and material it created
  */
 export class LivingEyeController {
@@ -3657,6 +4204,7 @@ export class LivingEyeController {
 
     this.mounted = false;
     this.optionB = false;
+    this.eyeScheme = 'option2_near_option1_far';
     this.explicitNodes = [];
     this.mountedRoots = [];
     this.eyeAssemblies = [];
@@ -3666,7 +4214,11 @@ export class LivingEyeController {
     this._clock = 0;
     this._ambientOverride = 'auto';
     this._hostileOverride = false;
+    this._lodOverride = 'auto';
+    this._activeLod = 0;
+    this._lastDistanceM = 1.8;
     this._lightPresetId = 'daylight_workshop';
+    this._tmpWorldPos = new THREE.Vector3();
     this._lastState = sampleCreatureEyeState({
       subject,
       primitive: 'idle',
@@ -3710,9 +4262,6 @@ export class LivingEyeController {
       this.mounted = true;
       this.update(0, { primitive: 'idle', lightPresetId: this._lightPresetId, paused: false });
     }
-    // Intentionally NO fallback SphereGeometry / bounding-box eyeball synthesis:
-    // creatures without `eyeSockets[]` or an explicit `eye_cornea` channel keep their own
-    // static sculpted voxel eyes cleanly untouched until upgraded in-place (Skill 11 Option B).
   }
 
   _mountOptionBSocket(socket, index) {
@@ -3733,23 +4282,101 @@ export class LivingEyeController {
       this._voxelGeo = new THREE.BoxGeometry(1, 1, 1);
       this._geos.push(this._voxelGeo);
     }
+
+    const irisColor = socket.irisHex ? new THREE.Color(socket.irisHex) : new THREE.Color('#d8a030');
+    const nocturnalRimHex = resolveNocturnalRimHex(irisColor);
+    const nocturnalRimColor = new THREE.Color(nocturnalRimHex);
+    const limbalColor = irisColor.clone().multiplyScalar(0.45);
+    const lidBaseHex = socket.eyelidHex ?? '#5a4636';
+    const lashColor = new THREE.Color(lidBaseHex).multiplyScalar(0.32);
+
     const lidMat = new THREE.MeshStandardMaterial({
       name: 'eyelid_skin',
-      color: socket.eyelidHex ?? '#5a4636',
+      color: lidBaseHex,
       roughness: 0.82,
       metalness: 0,
       flatShading: true,
     });
-    const pupilMat = new THREE.MeshStandardMaterial({
-      name: 'eye_pupil_aperture',
-      color: '#0a0a0c',
-      roughness: 0.08,
-      metalness: 0.02,
-      emissive: '#000000',
+    const lashMat = new THREE.MeshStandardMaterial({
+      name: 'eyelid_lash_crease',
+      color: lashColor,
+      roughness: 0.88,
+      metalness: 0,
       flatShading: true,
     });
-    const catchMat = new THREE.MeshBasicMaterial({ name: 'eye_catchlight', color: '#ffffff' });
-    this._mats.push(lidMat, pupilMat, catchMat);
+    const scleraMat = new THREE.MeshStandardMaterial({
+      name: 'eye_sclera_corner',
+      color: '#ede6d8',
+      roughness: 0.22,
+      metalness: 0,
+      flatShading: true,
+    });
+    const irisMat = new THREE.MeshStandardMaterial({
+      name: 'eye_iris_base',
+      color: irisColor,
+      roughness: 0.14,
+      metalness: 0.02,
+      emissive: irisColor,
+      emissiveIntensity: 0,
+      flatShading: true,
+    });
+    const irisRimMat = new THREE.MeshStandardMaterial({
+      name: 'eye_nocturnal_iris_rim',
+      color: irisColor.clone().lerp(nocturnalRimColor, 0.35),
+      roughness: 0.10,
+      metalness: 0.02,
+      emissive: nocturnalRimColor,
+      emissiveIntensity: 0,
+      flatShading: true,
+    });
+    const limbalMat = new THREE.MeshStandardMaterial({
+      name: 'eye_limbal_ring',
+      color: limbalColor,
+      roughness: 0.24,
+      metalness: 0.02,
+      flatShading: true,
+    });
+    const pupilMat = new THREE.MeshStandardMaterial({
+      name: 'eye_pupil_aperture',
+      color: '#120e0c',
+      roughness: 0.06,
+      metalness: 0.02,
+      emissive: '#000000',
+      emissiveIntensity: 0,
+      flatShading: true,
+    });
+    const catchMat = new THREE.MeshBasicMaterial({ name: 'eye_catchlight', color: '#fffdf2' });
+    const compoundDarkMat = new THREE.MeshStandardMaterial({
+      name: 'eye_compound_facet_dark',
+      color: irisColor.clone().multiplyScalar(0.55),
+      roughness: 0.14,
+      metalness: 0.18,
+      emissive: irisColor,
+      emissiveIntensity: 0.05,
+      flatShading: true,
+    });
+    const compoundBrightMat = new THREE.MeshStandardMaterial({
+      name: 'eye_compound_facet_bright',
+      color: irisColor.clone().lerp(new THREE.Color('#ffffff'), 0.22),
+      roughness: 0.08,
+      metalness: 0.24,
+      emissive: irisColor,
+      emissiveIntensity: 0.12,
+      flatShading: true,
+    });
+
+    this._mats.push(
+      lidMat,
+      lashMat,
+      scleraMat,
+      irisMat,
+      irisRimMat,
+      limbalMat,
+      pupilMat,
+      catchMat,
+      compoundDarkMat,
+      compoundBrightMat
+    );
 
     const makeVoxel = (mat, name) => {
       const mesh = new THREE.Mesh(this._voxelGeo, mat);
@@ -3759,28 +4386,86 @@ export class LivingEyeController {
       mesh.userData.isTurn24EyeNode = true;
       return mesh;
     };
+
     const group = new THREE.Group();
     group.name = `Turn24OptionBEye_${socket.side}${index}`;
     group.userData.isTurn24EyeNode = true;
     group.position.set(socket.center[0], socket.center[1], socket.center[2]);
     const rot = OPTION_B_AXIS_ROTATION[socket.axis];
     group.rotation.set(rot[0], rot[1], rot[2]);
+
+    // Shared flush eyelid shutter + Rev C3 lash crease
     const lid = makeVoxel(lidMat, `${group.name}_eyelid`);
+    const lashBar = makeVoxel(lashMat, `${group.name}_lash_bar`);
+    // Shared bounded pupil & primary specular catchlight (kept directly referenced for API compatibility)
     const pupil = makeVoxel(pupilMat, `${group.name}_pupil`);
     const catchlight = makeVoxel(catchMat, `${group.name}_catchlight`);
-    group.add(pupil, catchlight, lid);
+
+    // LOD0 Near subtree: Option 2 (Rev C3 crisp stylized RPG voxel eye + luminous nocturnal iris rim)
+    const nearGroup = new THREE.Group();
+    nearGroup.name = `${group.name}_lod0_option2_near`;
+    nearGroup.userData.isTurn24EyeNode = true;
+    const scleraOuter = makeVoxel(scleraMat, `${group.name}_sclera_outer`);
+    const irisBase = makeVoxel(irisMat, `${group.name}_iris_base`);
+    const irisRim = makeVoxel(irisRimMat, `${group.name}_iris_rim`);
+    nearGroup.add(irisBase, scleraOuter, irisRim);
+
+    // LOD1 Far subtree: Option 1 (Refined luminous micro-iris + outer limbal ring + bounded pupil)
+    const farGroup = new THREE.Group();
+    farGroup.name = `${group.name}_lod1_option1_far`;
+    farGroup.userData.isTurn24EyeNode = true;
+    const farLimbal = makeVoxel(limbalMat, `${group.name}_far_limbal`);
+    const farIris = makeVoxel(irisRimMat, `${group.name}_far_iris`);
+    farGroup.add(farLimbal, farIris);
+    farGroup.visible = false;
+
+    // Compound arthropod ommatidia subtree (2x2 faceted chitin grid, flush recessed)
+    const compoundGroup = new THREE.Group();
+    compoundGroup.name = `${group.name}_compound_facets`;
+    compoundGroup.userData.isTurn24EyeNode = true;
+    const compoundFacets = [];
+    for (let r = 0; r < 2; r += 1) {
+      for (let c = 0; c < 2; c += 1) {
+        const fMat = (r + c) % 2 === 0 ? compoundDarkMat : compoundBrightMat;
+        const fm = makeVoxel(fMat, `${group.name}_facet_${c}_${r}`);
+        compoundFacets.push(fm);
+        compoundGroup.add(fm);
+      }
+    }
+    compoundGroup.visible = false;
+
+    group.add(nearGroup, farGroup, compoundGroup, pupil, catchlight, lid, lashBar);
     bone.add(group);
     this.mountedRoots.push(group);
 
     this.eyeAssemblies.push({
       socket,
       group,
+      nearGroup,
+      farGroup,
+      compoundGroup,
+      compoundFacets,
+      scleraOuter,
+      irisBase,
+      irisRim,
+      farLimbal,
+      farIris,
       lid,
+      lashBar,
       pupil,
       catchlight,
       lidMat,
+      lashMat,
+      scleraMat,
+      irisMat,
+      irisRimMat,
+      limbalMat,
       pupilMat,
-      irisColor: socket.irisHex ? new THREE.Color(socket.irisHex) : null,
+      catchMat,
+      compoundDarkMat,
+      compoundBrightMat,
+      irisColor,
+      nocturnalRimColor,
       vs,
       pv,
       cols,
@@ -3788,45 +4473,218 @@ export class LivingEyeController {
       microCols: cols * 2,
       microRows: rows * 2,
       front: depth / 2,
+      lodLevel: 0,
+      lodMode: EYE_SCHEMES.OPTION2_NEAR,
+      pupilWidthRatio: 0,
+      pupilHeightRatio: 0,
+      flushRecessed: true,
     });
   }
 
-  _updateOptionBAssembly(a, state) {
+  _resolveLodForAssembly(a, options = {}) {
+    if (this._lodOverride === 'near' || this._lodOverride === 0) return 0;
+    if (this._lodOverride === 'far' || this._lodOverride === 1) return 1;
+    let dist = Number.isFinite(options.distanceM) ? options.distanceM : null;
+    if (dist === null && options.camera && options.camera.position) {
+      a.group.getWorldPosition(this._tmpWorldPos);
+      dist = options.camera.position.distanceTo(this._tmpWorldPos);
+    }
+    if (dist === null) dist = this._lastDistanceM;
+    else this._lastDistanceM = dist;
+    return dist >= EYE_LOD_SWITCH_DISTANCE_M ? 1 : 0;
+  }
+
+  _updateOptionBAssembly(a, state, options = {}) {
     const { vs, pv, cols, rows, microCols, microRows, front } = a;
-    // Eyelid shutter: whole-voxel rows from the top, never a smooth scale.
-    const closedRows = Math.min(rows, Math.round(clamp(state.blinkClosed, 0, 1) * rows));
+    const W = cols * vs;
+    const H = rows * vs;
+    const shape = a.socket.pupilShape ?? state.pupilShape ?? this.pupilShape;
+    const isCompound = shape === PUPIL_SHAPES.COMPOUND;
+    const lod = this._resolveLodForAssembly(a, options);
+    a.lodLevel = lod;
+    a.lodMode = lod === 1 ? EYE_SCHEMES.OPTION1_FAR : EYE_SCHEMES.OPTION2_NEAR;
+    this._activeLod = lod;
+
+    // Strictly flush recessed Z coordinates inside the 1v orbital socket (ZERO floating protruding slab!)
+    const zBack = front - pv * 0.42;
+    const zIris = front - pv * 0.34;
+    const zRim = front - pv * 0.25;
+    const zPupil = front - pv * 0.16;
+    const zCatch = front - pv * 0.08;
+    const zLid = front - pv * 0.22;
+    const zLash = front - pv * 0.04;
+
+    // Clean upper-down flush eyelid_skin shutter (integer whole-voxel rows from top)
+    const closedRows = isCompound ? 0 : Math.min(rows, Math.round(clamp(state.blinkClosed, 0, 1) * rows));
     a.lid.visible = closedRows > 0;
     if (closedRows > 0) {
-      a.lid.scale.set(cols * vs, closedRows * vs, vs / 2);
-      a.lid.position.set(0, (rows * vs) / 2 - (closedRows * vs) / 2, front + vs / 4);
+      a.lid.scale.set(W, closedRows * vs, pv * 0.44);
+      a.lid.position.set(0, H * 0.5 - (closedRows * vs) * 0.5, zLid);
+    } else {
+      // Keep hidden shutter strictly retracted flush inside socket bounds
+      a.lid.scale.set(W, 0.0001, pv * 0.44);
+      a.lid.position.set(0, H * 0.5, zLid);
     }
 
-    const shape = a.socket.pupilShape ?? state.pupilShape ?? this.pupilShape;
-    const [pc, pr] = optionBApertureMicro(shape, state.pupilDilation, microCols, microRows);
-    a.pupil.scale.set(pc * pv, pr * pv, pv / 2);
-    a.pupil.position.set(optionBGridCenter(microCols, pc, pv), optionBGridCenter(microRows, pr, pv), front + pv / 4);
+    // Rev C3 signature crisp horizontal lash crease on Half-Blink or Closed-Blink (Option 2 Near)
+    const showLash = !isCompound && lod === 0 && closedRows > 0;
+    a.lashBar.visible = showLash;
+    if (showLash) {
+      const lashY = closedRows >= rows ? 0 : H * 0.5 - closedRows * vs + pv * 0.12;
+      a.lashBar.scale.set(W, pv * 0.24, pv * 0.08);
+      a.lashBar.position.set(0, lashY, zLash);
+    }
 
+    // Strictly bounded pupil aperture (<= 60% height & width — ZERO 100%-spanning black bar!)
+    const [pc, pr] = computeBoundedPupilMicro(shape, state.pupilDilation, microCols, microRows);
+    a.pupilWidthRatio = pc / microCols;
+    a.pupilHeightRatio = pr / microRows;
+
+    const darkNight = this.getEffectiveAmbientLight() < 0.45;
+    const isNightEye = darkNight || state.mood === 'Nocturnal';
+    const openFactor = clamp(1 - state.blinkClosed, 0, 1);
+    const isFullyClosed = closedRows >= rows;
+
+    // Toggle LOD subtrees cleanly: Compound vs LOD0 (Option 2 Near) vs LOD1 (Option 1 Far)
+    a.compoundGroup.visible = isCompound;
+    a.nearGroup.visible = !isCompound && lod === 0 && !isFullyClosed;
+    a.farGroup.visible = !isCompound && lod === 1 && !isFullyClosed;
+
+    if (isCompound) {
+      // Faceted ommatidia micro-voxel grid flush inside the socket
+      a.pupil.visible = false;
+      const fw = W * 0.5;
+      const fh = H * 0.5;
+      for (let i = 0; i < a.compoundFacets.length; i += 1) {
+        const fc = i % 2;
+        const fr = Math.floor(i / 2);
+        const fm = a.compoundFacets[i];
+        fm.scale.set(fw * 0.96, fh * 0.96, pv * 0.34);
+        fm.position.set(-W * 0.25 + fc * fw, H * 0.25 - fr * fh, zRim);
+      }
+      const glow = Math.max(state.nightGlow, this._hostileOverride ? 0.55 : 0.08);
+      if (this._hostileOverride) {
+        const [ir, ig, ib] = state.irisTintRgb;
+        a.compoundBrightMat.emissive.setRGB(ir, ig, ib);
+        a.compoundDarkMat.emissive.setRGB(ir, ig, ib);
+      } else {
+        a.compoundBrightMat.emissive.copy(a.irisColor);
+        a.compoundDarkMat.emissive.copy(a.irisColor);
+      }
+      a.compoundBrightMat.emissiveIntensity = glow;
+      a.compoundDarkMat.emissiveIntensity = glow * 0.45;
+    } else if (lod === 0) {
+      // Option 2 Near (Rev C3 crisp stylized RPG voxel eye)
+      a.pupil.visible = !isFullyClosed;
+      a.irisBase.scale.set(W, H, pv * 0.22);
+      a.irisBase.position.set(0, 0, zBack);
+
+      // Soft warm sclera corner accent on outer corner (Rev C3 readability)
+      const isSideFaced = a.socket.axis === 'x' || a.socket.axis === '-x';
+      const outerSign = isSideFaced
+        ? (a.socket.axis === 'x' ? 1 : -1)
+        : (a.socket.side === 'L' ? -1 : 1);
+      const scleraW = Math.max(pv, W * 0.24);
+      a.scleraOuter.visible = shape !== PUPIL_SHAPES.GLOWING_CORE;
+      a.scleraOuter.scale.set(scleraW, H, pv * 0.24);
+      a.scleraOuter.position.set(outerSign * (W * 0.5 - scleraW * 0.5), 0, zIris);
+
+      // Luminous iris rim surrounding the bounded dilated pupil (Fixes Cat Night-Eye flatness!)
+      const rimW = Math.min(W, (pc + 2) * pv);
+      const rimH = Math.min(H, (pr + 2) * pv);
+      a.irisRim.scale.set(rimW, rimH, pv * 0.24);
+      a.irisRim.position.set(0, 0, zRim);
+    } else {
+      // Option 1 Far (Refined luminous micro-iris + bounded dark pupil <= 60%)
+      a.pupil.visible = !isFullyClosed;
+      a.farLimbal.scale.set(W, H, pv * 0.22);
+      a.farLimbal.position.set(0, 0, zBack);
+      const innerW = Math.max(pv * 2, W - pv * 0.6);
+      const innerH = Math.max(pv * 2, H - pv * 0.6);
+      a.farIris.scale.set(innerW, innerH, pv * 0.24);
+      a.farIris.position.set(0, 0, zRim);
+    }
+
+    // Bounded dark pupil flush inside the iris rim
+    if (a.pupil.visible) {
+      a.pupil.scale.set(pc * pv, pr * pv, pv * 0.20);
+      a.pupil.position.set(optionBGridCenter(microCols, pc, pv), optionBGridCenter(microRows, pr, pv), zPupil);
+    }
+
+    // Crisp specular catchlight flush inside cornea (bright white-gold in night mode too!)
     const catchCol = a.socket.side === 'R' ? Math.min(1, microCols - 1) : Math.max(0, microCols - 2);
     const catchRow = Math.min(1, microRows - 1);
-    a.catchlight.visible = state.catchlightGain > 0.15 && catchRow >= closedRows * 2;
-    a.catchlight.scale.set(pv, pv, pv / 2);
+    a.catchlight.visible = !isFullyClosed && state.catchlightGain > 0.15 && catchRow >= closedRows * 2;
+    a.catchlight.scale.set(pv, pv, pv * 0.14);
     a.catchlight.position.set(
       -(microCols * pv) / 2 + (catchCol + 0.5) * pv,
       (microRows * pv) / 2 - (catchRow + 0.5) * pv,
-      front + pv * 0.75
+      zCatch
     );
 
-    const darkNight = this.getEffectiveAmbientLight() < 0.45;
-    const openFactor = clamp(1 - state.blinkClosed, 0, 1);
-    let glow = Math.max(state.nightGlow * 1.1, this._hostileOverride ? 0.55 : 0);
-    if (a.socket.nocturnal && darkNight) glow = Math.max(glow, 0.4 * openFactor);
-    if (!this._hostileOverride && a.irisColor) {
-      a.pupilMat.emissive.copy(a.irisColor);
-    } else {
+    // Night-Eye Luminous Rim & Hostile Mood Tint (Cat Night-Eye Fix!)
+    let rimGlow = 0;
+    let pupilGlow = 0;
+    if (this._hostileOverride) {
       const [ir, ig, ib] = state.irisTintRgb;
+      a.irisRimMat.emissive.setRGB(ir, ig, ib);
+      a.irisMat.emissive.setRGB(ir, ig, ib);
       a.pupilMat.emissive.setRGB(ir, ig, ib);
+      rimGlow = 0.72 * openFactor;
+      pupilGlow = 0.55 * openFactor;
+    } else if (isNightEye && (a.socket.nocturnal || this.nocturnal || shape === PUPIL_SHAPES.VERTICAL_SLIT)) {
+      // Bright glowing nocturnal amber-gold / emerald iris rim matching Option 1's rich look!
+      a.irisRimMat.emissive.copy(a.nocturnalRimColor);
+      a.irisMat.emissive.copy(a.nocturnalRimColor);
+      a.pupilMat.emissive.copy(a.nocturnalRimColor);
+      rimGlow = Math.max(0.78, state.nightGlow * 1.35) * openFactor;
+      pupilGlow = Math.max(0.24, state.nightGlow * 0.42) * openFactor;
+      a.scleraMat.color.set('#b8a57a');
+    } else if (isNightEye) {
+      a.irisRimMat.emissive.copy(a.irisColor);
+      a.irisMat.emissive.copy(a.irisColor);
+      a.pupilMat.emissive.copy(a.irisColor);
+      rimGlow = Math.max(0.32, state.nightGlow * 0.85) * openFactor;
+      pupilGlow = Math.max(0.10, state.nightGlow * 0.30) * openFactor;
+      a.scleraMat.color.set('#cfc6b4');
+    } else if (shape === PUPIL_SHAPES.GLOWING_CORE) {
+      a.irisRimMat.emissive.copy(a.irisColor);
+      a.irisMat.emissive.copy(a.irisColor);
+      a.pupilMat.emissive.copy(a.irisColor);
+      rimGlow = 0.58 * openFactor;
+      pupilGlow = 0.42 * openFactor;
+      a.scleraMat.color.set('#ede6d8');
+    } else {
+      a.irisRimMat.emissive.copy(a.irisColor);
+      a.irisMat.emissive.copy(a.irisColor);
+      a.pupilMat.emissive.setRGB(0, 0, 0);
+      rimGlow = Math.max(0.08, state.nightGlow * 0.5) * openFactor;
+      pupilGlow = 0;
+      a.scleraMat.color.set('#ede6d8');
     }
-    a.pupilMat.emissiveIntensity = glow;
+
+    a.irisRimMat.emissiveIntensity = rimGlow;
+    a.irisMat.emissiveIntensity = rimGlow * 0.65;
+    a.pupilMat.emissiveIntensity = pupilGlow;
+  }
+
+  setEyeLodOverride(mode) {
+    if (mode === 'near' || mode === 0 || mode === EYE_SCHEMES.OPTION2_NEAR) {
+      this._lodOverride = 'near';
+    } else if (mode === 'far' || mode === 1 || mode === EYE_SCHEMES.OPTION1_FAR) {
+      this._lodOverride = 'far';
+    } else {
+      this._lodOverride = 'auto';
+    }
+    this.update(0, { lightPresetId: this._lightPresetId, paused: true });
+  }
+
+  getEyeLod() {
+    return this._activeLod;
+  }
+
+  getEyeScheme() {
+    return this._activeLod === 1 ? EYE_SCHEMES.OPTION1_FAR : EYE_SCHEMES.OPTION2_NEAR;
   }
 
   setLightPresetId(presetId) {
@@ -3932,7 +4790,7 @@ export class LivingEyeController {
       }
     }
     for (let i = 0; i < this.eyeAssemblies.length; i += 1) {
-      this._updateOptionBAssembly(this.eyeAssemblies[i], state);
+      this._updateOptionBAssembly(this.eyeAssemblies[i], state, options);
     }
 
     return state;
