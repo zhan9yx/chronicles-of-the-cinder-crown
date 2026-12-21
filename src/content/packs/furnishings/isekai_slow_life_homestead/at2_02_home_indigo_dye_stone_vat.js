@@ -226,7 +226,7 @@ export const atomicSpec = {
       node: 'cloth_wringing_roller',
       at: [toWorldX(VAT_CX), toWorldY(ROLLER_Y), toWorldZ(VAT_CZ)],
       clearanceM: [0.96, 0.88, 0.24],
-      accepts: ['dyed_linen', 'dyed_wool', 'dyed_silk', 'indigo_fabric', 'cloth_bolt'],
+      accepts: ['ribbon', 'artisan_craft', 'inkwell'],
     },
     {
       id: 'left_shelf_surface',

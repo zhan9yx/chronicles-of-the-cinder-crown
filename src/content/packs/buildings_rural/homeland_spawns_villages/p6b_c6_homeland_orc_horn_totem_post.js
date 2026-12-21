@@ -70,7 +70,7 @@ export const kineticParts = Object.freeze([
   Object.freeze({
     id: 'leather_wind_pennants',
     node: 'leather_wind_pennants',
-    mode: 'pendulum',
+    mode: 'oscillate',
     axis: Object.freeze([1, 0, 0]),
     amplitude: 0.08,
     speed: 2.1,
@@ -98,6 +98,92 @@ function createPalette() {
     leatherCord: paint('timber', 0x70482a),
     amberEye: paint('metal', 0xffaa2b),
   };
+}
+
+
+function measureGridBounds(voxelGrid) {
+  const { cells, dimX, dimY, dimZ } = voxelGrid;
+  const strideY = dimX * dimZ;
+  let minX = dimX, maxX = -1, minY = dimY, maxY = -1, minZ = dimZ, maxZ = -1;
+  for (let y = 0; y < dimY; y += 1) {
+    const yOff = y * strideY;
+    for (let z = 0; z < dimZ; z += 1) {
+      const zOff = yOff + z * dimX;
+      for (let x = 0; x < dimX; x += 1) {
+        if (cells[zOff + x] !== 0) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
+  return { minX, maxX, minY, maxY, minZ, maxZ };
+}
+
+function attachKineticChild(handle, rootGrid, partGrid, partSpec, lodStep, vs) {
+  const rB = measureGridBounds(rootGrid);
+  const pB = measureGridBounds(partGrid);
+  if (rB.maxX < 0 || pB.maxX < 0) return;
+  const partMeshed = partGrid.meshWithBakedAO({
+    lodStep,
+    aoStrength: 1.0,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'center',
+  });
+  const [px, py, pz] = partSpec.pivot;
+  const rootOffX = -((rB.minX + rB.maxX + 1) * 0.5) * vs;
+  const rootOffY = -(rB.minY * vs);
+  const rootOffZ = -((rB.minZ + rB.maxZ + 1) * 0.5) * vs;
+  const pCenterX = ((pB.minX + pB.maxX + 1) * 0.5) * vs;
+  const pCenterY = ((pB.minY + pB.maxY + 1) * 0.5) * vs;
+  const pCenterZ = ((pB.minZ + pB.maxZ + 1) * 0.5) * vs;
+  const dx = pCenterX + rootOffX - px;
+  const dy = pCenterY + rootOffY - py;
+  const dz = pCenterZ + rootOffZ - pz;
+  for (const buf of partMeshed.buffers) {
+    const pos = buf.positions;
+    if (pos) {
+      for (let i = 0; i < pos.length; i += 3) {
+        pos[i] += dx;
+        pos[i + 1] += dy;
+        pos[i + 2] += dz;
+      }
+    }
+    if (buf.bounds) {
+      buf.bounds.min.x += dx; buf.bounds.max.x += dx;
+      buf.bounds.min.y += dy; buf.bounds.max.y += dy;
+      buf.bounds.min.z += dz; buf.bounds.max.z += dz;
+    }
+  }
+  const childNode = {
+    isObject3D: true,
+    type: 'Group',
+    name: partSpec.node,
+    position: { x: px, y: py, z: pz },
+    rotation: { x: 0, y: 0, z: 0 },
+    scale: { x: 1, y: 1, z: 1 },
+    bounds: partMeshed.bounds ? {
+      min: { x: partMeshed.bounds.min.x + dx, y: partMeshed.bounds.min.y + dy, z: partMeshed.bounds.min.z + dz },
+      max: { x: partMeshed.bounds.max.x + dx, y: partMeshed.bounds.max.y + dy, z: partMeshed.bounds.max.z + dz },
+    } : null,
+    buffers: partMeshed.buffers,
+    children: [],
+  };
+  if (!Array.isArray(handle.object3D.children)) handle.object3D.children = [];
+  handle.object3D.children.push(childNode);
+  if (handle.stats && partMeshed.stats) {
+    handle.stats = {
+      ...handle.stats,
+      vertexCount: (handle.stats.vertexCount || 0) + (partMeshed.stats.vertexCount || 0),
+      drawCalls: (handle.stats.drawCalls || 0) + (partMeshed.stats.drawCalls || 0),
+    };
+    handle.object3D.stats = handle.stats;
+    if (handle.object3D.userData) handle.object3D.userData.stats = handle.stats;
+  }
 }
 
 export function build(id = entryId, ctx = {}) {
@@ -139,6 +225,7 @@ export function build(id = entryId, ctx = {}) {
   strand(g, [[CX + 11, 88, CZ + 13], [CX + 6, 90, CZ + 16]], P.tribalRed, 1.3, 'fabric');
 
   // 4. Sweeping twin curved ox horns lashed with leather cords & hanging crimson wind-pennants
+  const pennantsG = grid(GRID_W, GRID_H, GRID_D, VS);
   for (const s of [-1, 1]) {
     strand(
       g,
@@ -157,7 +244,7 @@ export function build(id = entryId, ctx = {}) {
     strand(g, [[CX + s * 12, 115, CZ + 4], [CX + s * 16, 122, CZ + 4]], P.leatherCord, 1.6, 'timber');
     // Hanging crimson leather wind-pennants
     drape(
-      g,
+      pennantsG,
       8,
       38,
       (u, v) => [CX + s * (20 + u), 118 - v, CZ + 4 + Math.round(Math.sin(v * 0.25))],
@@ -185,6 +272,7 @@ export function build(id = entryId, ctx = {}) {
   handle.atomicSpec = atomicSpec;
   handle.kineticParts = kineticParts;
   handle.groundOffsetY = 0;
+  attachKineticChild(handle, g, pennantsG, kineticParts[0], lod >= 1 ? 2 : 1, VS);
 
   return handle;
 }

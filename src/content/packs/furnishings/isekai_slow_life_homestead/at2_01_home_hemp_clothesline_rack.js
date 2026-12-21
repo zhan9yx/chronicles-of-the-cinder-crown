@@ -173,7 +173,7 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_clothesline_front_left',
       node: 'pulley_tension_left',
       at: Object.freeze([wx(44), wy(113), wz(34)]),
-      accepts: Object.freeze(['linen_shirt', 'apron', 'bath_towel', 'bedsheet', 'garment']),
+      accepts: Object.freeze(['ribbon', 'artisan_craft', 'small_prop']),
       clearanceM: Object.freeze([0.66, 0.85, 0.26]),
     }),
     Object.freeze({
@@ -181,7 +181,7 @@ export const atomicSpec = Object.freeze({
       kind: 'display',
       socket: 'sock_clothesline_front_center',
       at: Object.freeze([wx(74), wy(113), wz(34)]),
-      accepts: Object.freeze(['linen_shirt', 'apron', 'bath_towel', 'bedsheet', 'garment']),
+      accepts: Object.freeze(['ribbon', 'artisan_craft', 'small_prop']),
       clearanceM: Object.freeze([0.72, 0.85, 0.26]),
     }),
     Object.freeze({
@@ -190,7 +190,7 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_clothesline_front_right',
       node: 'pulley_tension_right',
       at: Object.freeze([wx(104), wy(113), wz(34)]),
-      accepts: Object.freeze(['linen_shirt', 'apron', 'bath_towel', 'bedsheet', 'garment']),
+      accepts: Object.freeze(['ribbon', 'artisan_craft', 'small_prop']),
       clearanceM: Object.freeze([0.66, 0.85, 0.26]),
     }),
     Object.freeze({

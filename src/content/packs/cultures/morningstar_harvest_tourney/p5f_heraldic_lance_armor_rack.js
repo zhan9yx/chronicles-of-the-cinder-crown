@@ -124,7 +124,7 @@ export const atomicSpec = Object.freeze({
       kind: 'display',
       socket: 'sock_armor_rack_front',
       clearanceM: Object.freeze([0.82, 1.56, 0.44]),
-      accepts: Object.freeze(['plate_armor', 'tourney_lance', 'heraldic_shield', 'great_helm']),
+      accepts: Object.freeze(['plate_armor', 'tourney_lance', 'heraldic_shield', 'great_helm', 'shield', 'greatshield', 'longsword', 'broadsword', 'morningstar_weapon', 'weapon']),
       at: staticVec3(46, 56, 23),
     }),
     Object.freeze({
@@ -133,7 +133,7 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_armor_rack_front',
       at: staticVec3(46, DAIS_TOP_Y, 30),
       clearanceM: Object.freeze([0.72, 0.28, 0.24]),
-      accepts: Object.freeze(['tourney_trophy', 'gauntlet_pair', 'oil_flask', 'heraldic_scroll']),
+      accepts: Object.freeze(['tourney_trophy', 'gauntlet_pair', 'oil_flask', 'heraldic_scroll', 'trophy', 'flask', 'scroll', 'iron_medal', 'pouch']),
     }),
     Object.freeze({
       id: 'port_tack_drawer_storage',

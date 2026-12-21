@@ -88,6 +88,26 @@ export const fluidContainers = Object.freeze([
   }),
 ]);
 
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'hay_manger_water',
+      kind: 'water',
+      socket: 'sock_c6_home_hay_feeding_trough_refill_hay_front',
+      at: Object.freeze([r4((90 - NOMINAL_CX) * VOXEL_SIZE), r4(RIM_VY * VOXEL_SIZE), r4((34 - NOMINAL_CZ) * VOXEL_SIZE)]),
+    }),
+    Object.freeze({
+      id: 'hay_manger_storage',
+      kind: 'storage',
+      socket: 'sock_c6_home_hay_feeding_trough_refill_hay_front',
+      slots: 8,
+      accepts: Object.freeze(['herb_bundle', 'wooden_bucket', 'rope_coil', 'burlap_sack']),
+      at: Object.freeze([r4((42 - NOMINAL_CX) * VOXEL_SIZE), r4(RIM_VY * VOXEL_SIZE), r4((34 - NOMINAL_CZ) * VOXEL_SIZE)]),
+    }),
+  ]),
+});
+
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   waterCavities: Object.freeze([

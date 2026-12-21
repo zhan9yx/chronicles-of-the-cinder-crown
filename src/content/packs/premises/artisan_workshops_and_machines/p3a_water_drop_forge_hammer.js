@@ -744,11 +744,25 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
 export const buildP3aWaterDropForgeHammer = build;
 export default build;
 
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'station_drop_forge_hammer',
+      kind: 'station',
+      domain: 'blacksmithing',
+      socket: 'sock_c11_mch_water_drop_forge_hammer_operator',
+      at: Object.freeze([0, 0.9, 0.58]),
+    }),
+  ]),
+});
+
 export function build(...args) {
   const h = _buildDryRaw(...args);
   if (h && typeof h === 'object') {
     h.fluidContainers = fluidContainers;
     h.fluidSources = fluidSources;
+    h.atomicSpec = atomicSpec;
     if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
       h.interiorMeta.fluidContainers = fluidContainers;
     }

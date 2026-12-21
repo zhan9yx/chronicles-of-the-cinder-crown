@@ -121,7 +121,7 @@ export const atomicSpec = Object.freeze({
       kind: 'display',
       socket: 'sock_specimen_case_front',
       clearanceM: Object.freeze([1.12, 1.18, 0.56]),
-      accepts: Object.freeze(['butterfly_frame', 'ammonite_fossil', 'crystal_geode', 'bone_specimen']),
+      accepts: Object.freeze(['butterfly_frame', 'ammonite_fossil', 'crystal_geode', 'bone_specimen', 'relic', 'trophy', 'curio', 'apothecary_jar', 'brass', 'compass']),
       at: staticVec3(40, 62, 24),
     }),
     Object.freeze({
@@ -130,7 +130,7 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_specimen_case_front',
       at: staticVec3(40, DECK_Y, 24),
       clearanceM: Object.freeze([1.08, 0.4, 0.52]),
-      accepts: Object.freeze(['specimen_jar', 'mineral_sample', 'ammonite_fossil', 'curio_relic']),
+      accepts: Object.freeze(['specimen_jar', 'mineral_sample', 'ammonite_fossil', 'curio_relic', 'apothecary_jar', 'relic', 'trophy', 'brass', 'compass', 'ring', 'jar', 'bottle']),
     }),
     Object.freeze({
       id: 'port_archive_drawer_storage',

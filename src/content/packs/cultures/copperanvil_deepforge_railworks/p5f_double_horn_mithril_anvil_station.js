@@ -177,7 +177,7 @@ export const atomicSpec = Object.freeze({
             socket: 'sock_mithril_anvil_face',
             at: Object.freeze([wx(62), wy(52), wz(34)]),
             clearanceM: Object.freeze([0.56, 0.34, 0.28]),
-            accepts: Object.freeze(['mithril_ingot', 'steel_billet', 'forge_hammer']),
+            accepts: Object.freeze(['mithril_ingot', 'steel_billet', 'forge_hammer', 'mithril', 'smith_hammer', 'tongs', 'crafting_tool', 'copperanvil']),
         }),
         Object.freeze({
             id: 'deepvein_heater_fuel',

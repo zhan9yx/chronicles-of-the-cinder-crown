@@ -171,7 +171,7 @@ export const atomicSpec = Object.freeze({
             socket: 'sock_candle_bench_front',
             at: Object.freeze([wx(88), wy(43), wz(30)]),
             clearanceM: Object.freeze([0.36, 0.32, 0.48]),
-            accepts: Object.freeze(['beeswax_cake', 'taper_candle', 'candle_mold']),
+            accepts: Object.freeze(['beeswax', 'candle', 'crimson_wax', 'apothecary_jar', 'honey']),
         }),
         Object.freeze({
             id: 'control_dipping_wheel',

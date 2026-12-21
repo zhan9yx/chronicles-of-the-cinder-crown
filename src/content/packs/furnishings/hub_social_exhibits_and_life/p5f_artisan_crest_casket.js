@@ -206,6 +206,14 @@ export const atomicSpec = Object.freeze({
             at: Object.freeze([0, wy(56), wz(33)]),
         }),
         Object.freeze({
+            id: 'artisan_crest_display',
+            kind: 'display',
+            socket: 'sock_crest_casket_front',
+            at: Object.freeze([0, wy(56), wz(33)]),
+            clearanceM: Object.freeze([0.56, 0.22, 0.28]),
+            accepts: Object.freeze(['signature_relic', 'artisan_curio', 'iron_medal', 'gold_ring', 'wax_seal', 'relic']),
+        }),
+        Object.freeze({
             id: 'artisan_crest_velvet_storage',
             kind: 'storage',
             socket: 'sock_crest_casket_tray',

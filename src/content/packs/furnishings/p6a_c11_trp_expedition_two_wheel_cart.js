@@ -40,6 +40,7 @@ export const atomicSpec = Object.freeze({
   ports: Object.freeze([
     Object.freeze({"id":"inspect_supply_crates","kind":"clue","socket":"sock_cart_side","at":[0,0.88,-0.25]}),
     Object.freeze({"id":"pull_cart_handles","kind":"control","socket":"sock_cart_side","at":[0,0.62,1.45]}),
+    Object.freeze({"id":"expedition_cart_cargo","kind":"cargo","socket":"sock_cart_side","at":[0,0.72,-0.2],"clearanceM":[1.1,0.75,1.4],"accepts":["barrel","crate","burlap_sack","parcel","sack","crafting_tool","tool"]}),
   ]),
 });
 

@@ -205,7 +205,7 @@ export const atomicSpec = Object.freeze({
       kind: 'display',
       socket: SOCK_FRONT,
       at: Object.freeze([0, toLocalY(95), toLocalZ(CZ - 2)]),
-      accepts: Object.freeze(['cloak', 'cape', 'mantle', 'shawl', 'coat', 'robe']),
+      accepts: Object.freeze(['pouch', 'emblem', 'badge', 'signature_relic', 'lantern']),
       clearanceM: Object.freeze([0.68, 1.12, 0.42]),
     }),
     Object.freeze({
@@ -229,7 +229,7 @@ export const atomicSpec = Object.freeze({
       kind: 'display',
       socket: SOCK_SIDE,
       at: Object.freeze([toLocalX(CX + 22), toLocalY(96), toLocalZ(CZ)]),
-      accepts: Object.freeze(['scarf', 'sash', 'belt', 'satchel', 'lantern_charm']),
+      accepts: Object.freeze(['lantern', 'lantern_small', 'betrothal_ring', 'ring_box']),
       clearanceM: Object.freeze([0.20, 0.56, 0.24]),
     }),
     Object.freeze({

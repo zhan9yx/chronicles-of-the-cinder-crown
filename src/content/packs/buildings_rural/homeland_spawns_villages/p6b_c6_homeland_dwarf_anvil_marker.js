@@ -68,7 +68,7 @@ export const kineticParts = Object.freeze([
   Object.freeze({
     id: 'kerosene_way_lantern',
     node: 'kerosene_way_lantern',
-    mode: 'pendulum',
+    mode: 'oscillate',
     axis: Object.freeze([0, 0, 1]),
     amplitude: 0.05,
     speed: 1.4,
@@ -95,6 +95,92 @@ function createPalette() {
     forgedSteel: paint('metal', 0x4b5362),
     lampGlow: paint('metal', 0xffb84d),
   };
+}
+
+
+function measureGridBounds(voxelGrid) {
+  const { cells, dimX, dimY, dimZ } = voxelGrid;
+  const strideY = dimX * dimZ;
+  let minX = dimX, maxX = -1, minY = dimY, maxY = -1, minZ = dimZ, maxZ = -1;
+  for (let y = 0; y < dimY; y += 1) {
+    const yOff = y * strideY;
+    for (let z = 0; z < dimZ; z += 1) {
+      const zOff = yOff + z * dimX;
+      for (let x = 0; x < dimX; x += 1) {
+        if (cells[zOff + x] !== 0) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
+  return { minX, maxX, minY, maxY, minZ, maxZ };
+}
+
+function attachKineticChild(handle, rootGrid, partGrid, partSpec, lodStep, vs) {
+  const rB = measureGridBounds(rootGrid);
+  const pB = measureGridBounds(partGrid);
+  if (rB.maxX < 0 || pB.maxX < 0) return;
+  const partMeshed = partGrid.meshWithBakedAO({
+    lodStep,
+    aoStrength: 1.0,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'center',
+  });
+  const [px, py, pz] = partSpec.pivot;
+  const rootOffX = -((rB.minX + rB.maxX + 1) * 0.5) * vs;
+  const rootOffY = -(rB.minY * vs);
+  const rootOffZ = -((rB.minZ + rB.maxZ + 1) * 0.5) * vs;
+  const pCenterX = ((pB.minX + pB.maxX + 1) * 0.5) * vs;
+  const pCenterY = ((pB.minY + pB.maxY + 1) * 0.5) * vs;
+  const pCenterZ = ((pB.minZ + pB.maxZ + 1) * 0.5) * vs;
+  const dx = pCenterX + rootOffX - px;
+  const dy = pCenterY + rootOffY - py;
+  const dz = pCenterZ + rootOffZ - pz;
+  for (const buf of partMeshed.buffers) {
+    const pos = buf.positions;
+    if (pos) {
+      for (let i = 0; i < pos.length; i += 3) {
+        pos[i] += dx;
+        pos[i + 1] += dy;
+        pos[i + 2] += dz;
+      }
+    }
+    if (buf.bounds) {
+      buf.bounds.min.x += dx; buf.bounds.max.x += dx;
+      buf.bounds.min.y += dy; buf.bounds.max.y += dy;
+      buf.bounds.min.z += dz; buf.bounds.max.z += dz;
+    }
+  }
+  const childNode = {
+    isObject3D: true,
+    type: 'Group',
+    name: partSpec.node,
+    position: { x: px, y: py, z: pz },
+    rotation: { x: 0, y: 0, z: 0 },
+    scale: { x: 1, y: 1, z: 1 },
+    bounds: partMeshed.bounds ? {
+      min: { x: partMeshed.bounds.min.x + dx, y: partMeshed.bounds.min.y + dy, z: partMeshed.bounds.min.z + dz },
+      max: { x: partMeshed.bounds.max.x + dx, y: partMeshed.bounds.max.y + dy, z: partMeshed.bounds.max.z + dz },
+    } : null,
+    buffers: partMeshed.buffers,
+    children: [],
+  };
+  if (!Array.isArray(handle.object3D.children)) handle.object3D.children = [];
+  handle.object3D.children.push(childNode);
+  if (handle.stats && partMeshed.stats) {
+    handle.stats = {
+      ...handle.stats,
+      vertexCount: (handle.stats.vertexCount || 0) + (partMeshed.stats.vertexCount || 0),
+      drawCalls: (handle.stats.drawCalls || 0) + (partMeshed.stats.drawCalls || 0),
+    };
+    handle.object3D.stats = handle.stats;
+    if (handle.object3D.userData) handle.object3D.userData.stats = handle.stats;
+  }
 }
 
 export function build(id = entryId, ctx = {}) {
@@ -150,13 +236,14 @@ export function build(id = entryId, ctx = {}) {
   // 4. Side cantilever bracket (-X) with windproof brass kerosene road lantern
   g.box(CX - 33, 79, CZ - 2, CX - 17, 83, CZ + 2, P.forgedCopper, 'forged_metal');
   strand(g, [[CX - 17, 68, CZ], [CX - 30, 80, CZ]], P.forgedCopper, 1.4, 'forged_metal');
-  g.box(CX - 31, 74, CZ - 1, CX - 29, 79, CZ + 1, P.darkIron, 'iron');
-  lathe(g, CX - 30, CZ, [[56, 3.6], [61, 6.2], [71, 6.2], [76, 3.2]], P.lampGlow, 'emissive_lamp');
-  g.box(CX - 36, 72, CZ - 6, CX - 24, 74, CZ + 6, P.agedBrass, 'brass');
-  g.box(CX - 35, 55, CZ - 5, CX - 25, 57, CZ + 5, P.agedBrass, 'brass');
+  const lanternG = grid(GRID_W, GRID_H, GRID_D, VS);
+  lanternG.box(CX - 31, 74, CZ - 1, CX - 29, 79, CZ + 1, P.darkIron, 'iron');
+  lathe(lanternG, CX - 30, CZ, [[56, 3.6], [61, 6.2], [71, 6.2], [76, 3.2]], P.lampGlow, 'emissive_lamp');
+  lanternG.box(CX - 36, 72, CZ - 6, CX - 24, 74, CZ + 6, P.agedBrass, 'brass');
+  lanternG.box(CX - 35, 55, CZ - 5, CX - 25, 57, CZ + 5, P.agedBrass, 'brass');
   for (const dx of [-5, 5]) {
     for (const dz of [-5, 5]) {
-      g.box(CX - 30 + dx, 57, CZ + dz, CX - 30 + dx, 72, CZ + dz, P.darkIron, 'iron');
+      lanternG.box(CX - 30 + dx, 57, CZ + dz, CX - 30 + dx, 72, CZ + dz, P.darkIron, 'iron');
     }
   }
 
@@ -179,6 +266,7 @@ export function build(id = entryId, ctx = {}) {
   handle.atomicSpec = atomicSpec;
   handle.kineticParts = kineticParts;
   handle.groundOffsetY = 0;
+  attachKineticChild(handle, g, lanternG, kineticParts[0], lod >= 1 ? 2 : 1, VS);
 
   return handle;
 }

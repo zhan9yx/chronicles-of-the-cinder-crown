@@ -175,7 +175,7 @@ export const atomicSpec = Object.freeze({
             socket: 'sock_c6_home_planing_bench_joiner',
             at: Object.freeze([wx(62), wy(45), wz(28)]),
             clearanceM: Object.freeze([1.4, 0.36, 0.56]),
-            accepts: Object.freeze(['timber_plank', 'hand_plane', 'mallet', 'wood_carving']),
+            accepts: Object.freeze(['carpentry_tool', 'frame_saw', 'ashwood_board', 'board', 'crafting_tool']),
         }),
         Object.freeze({
             id: 'front_vise_handle_control',

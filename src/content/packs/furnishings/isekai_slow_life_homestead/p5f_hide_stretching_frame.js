@@ -128,7 +128,7 @@ export const atomicSpec = Object.freeze({
       kind: 'display',
       socket: 'sock_hide_frame_front',
       clearanceM: Object.freeze([0.96, 1.12, 0.16]),
-      accepts: Object.freeze(['deer_hide', 'boar_pelt', 'cured_leather', 'wolf_pelt']),
+      accepts: Object.freeze(['deer_hide', 'boar_pelt', 'cured_leather', 'wolf_pelt', 'hunting_blade', 'crafting_tool', 'tool']),
       at: staticVec3(46, 51, 26),
     }),
     Object.freeze({
@@ -137,7 +137,7 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_hide_frame_front',
       at: staticVec3(46, SHELF_TOP_Y, 26),
       clearanceM: Object.freeze([0.92, 0.24, 0.28]),
-      accepts: Object.freeze(['fleshing_knife', 'tannin_jar', 'salt_bowl', 'bone_awl']),
+      accepts: Object.freeze(['fleshing_knife', 'tannin_jar', 'salt_bowl', 'bone_awl', 'apothecary_jar', 'tailor_shears', 'bowl', 'rope_coil', 'crafting_tool', 'tool']),
     }),
     Object.freeze({
       id: 'port_tannin_supply_storage',

@@ -488,6 +488,19 @@ function buildSyrupJarsAndBambooBasket(g) {
   }
 }
 
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'station_sugar_boiling',
+      kind: 'station',
+      domain: 'sugar_boiling',
+      socket: 'sock_c6_home_sugar_iron_cauldron_stove_skim_cane_syrup',
+      at: Object.freeze([-0.12, 0.92, 0.56]),
+    }),
+  ]),
+});
+
 export function build(idOrCtx = {}, maybeCtx) {
   const ctx = (typeof idOrCtx === 'string' ? maybeCtx : idOrCtx) || {};
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
@@ -513,6 +526,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     interiorMeta,
     facilities,
     kineticParts,
+    atomicSpec,
     groundOffsetY: 0,
   });
 }
@@ -522,6 +536,7 @@ export default Object.freeze({
   entryId,
   spec,
   machineSpec,
+  atomicSpec,
   facadePlan,
   interiorMeta,
   facilities,

@@ -254,6 +254,7 @@ function buildFurTuftChild(lodStep) {
     pivot: [0, 0, 0],
     rotation: { x: 0, y: 0, z: 0 },
     buffers,
+    stats: meshed.stats,
     children: [],
   };
 }
@@ -290,17 +291,39 @@ export function build(idOrCtx = {}, maybeCtx = {}) {
     position: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
     buffers: rootBuffers,
+    stats: meshed.stats,
     children,
   };
+
+  const allNodes = [object3D, ...children];
+  let vertexCount = 0;
+  let drawCalls = 0;
+  for (const node of allNodes) {
+    if (node?.stats && Number.isFinite(node.stats.vertexCount) && Number.isFinite(node.stats.drawCalls)) {
+      vertexCount += node.stats.vertexCount;
+      drawCalls += node.stats.drawCalls;
+    } else {
+      const bufs = node?.buffers ?? [];
+      drawCalls += bufs.length;
+      for (const buf of bufs) {
+        if (buf?.positions?.length) vertexCount += Math.floor(buf.positions.length / 3);
+      }
+    }
+  }
 
   return {
     id,
     entryId: id,
+    craftTier: 'v3_mastercraft',
     lod: lodLevel,
     lodLevel,
     groundOffsetY: 0,
     bounds: meshed.bounds,
-    stats: { voxelSizeMeters: VS * lodStep },
+    stats: {
+      voxelSizeMeters: VS * lodStep,
+      vertexCount,
+      drawCalls,
+    },
     ASSET_META,
     spec,
     atomicSpec,

@@ -11,6 +11,7 @@
  */
 
 import { grid, paint, lathe, strand, relief, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 
 export const entryId = 'c8_str_guild_crest_pillar';
 
@@ -184,26 +185,7 @@ export function build(id = entryId, ctx = {}) {
       1.1,
       'iron',
     );
-    const sx = CX + dx * 32;
-    const sz = CZ + dz * 32;
-    strand(g, [[sx, 109, sz], [sx, 100, sz]], P.giltBronze, 1.0, 'brass');
-    // Suspended heraldic shield plaque
-    for (let sy = 79; sy <= 100; sy += 1) {
-      const w = sy < 86 ? Math.max(2, Math.round((sy - 77) * 0.85)) : 8;
-      if (dx === 0) {
-        g.box(sx - w, sy, sz - 2, sx + w, sy, sz + 2, P.wroughtIron, 'iron');
-        g.box(sx - w + 1, sy, sz - 1, sx + w - 1, sy, sz + 1, fieldFn, 'fabric');
-      } else {
-        g.box(sx - 2, sy, sz - w, sx + 2, sy, sz + w, P.wroughtIron, 'iron');
-        g.box(sx - 1, sy, sz - w + 1, sx + 1, sy, sz + w - 1, fieldFn, 'fabric');
-      }
-    }
-    // Raised guild emblem centerpiece on both sides of shield
-    if (dx === 0) {
-      g.box(sx - 3, 86, sz - 3, sx + 3, 95, sz + 3, emblemFn, 'brass');
-    } else {
-      g.box(sx - 3, 86, sz - 3, sx + 3, 95, sz + 3, emblemFn, 'brass');
-    }
+    // Suspended heraldic shield plaques are built in the movable hanging_guild_shields child node
   }
 
   // 5. Bronze capital crown, four-way finial & glowing wayfinder beacon orb (y = 122..156)
@@ -233,6 +215,79 @@ export function build(id = entryId, ctx = {}) {
   handle.atomicSpec = atomicSpec;
   handle.kineticParts = kineticParts;
   handle.groundOffsetY = 0;
+
+  const shieldGrid = grid(84, 34, 84, VS);
+  const sCX = 42;
+  const sCZ = 42;
+  for (const [dx, dz, fieldFn, emblemFn] of arms) {
+    const sx = sCX + dx * 32;
+    const sz = sCZ + dz * 32;
+    strand(shieldGrid, [[sx, 31, sz], [sx, 22, sz]], P.giltBronze, 1.0, 'brass');
+    for (let sy = 1; sy <= 22; sy += 1) {
+      const w = sy < 8 ? Math.max(2, Math.round((sy + 1) * 0.85)) : 8;
+      if (dx === 0) {
+        shieldGrid.box(sx - w, sy, sz - 2, sx + w, sy, sz + 2, P.wroughtIron, 'iron');
+        shieldGrid.box(sx - w + 1, sy, sz - 1, sx + w - 1, sy, sz + 1, fieldFn, 'fabric');
+      } else {
+        shieldGrid.box(sx - 2, sy, sz - w, sx + 2, sy, sz + w, P.wroughtIron, 'iron');
+        shieldGrid.box(sx - 1, sy, sz - w + 1, sx + 1, sy, sz + w - 1, fieldFn, 'fabric');
+      }
+    }
+    shieldGrid.box(sx - 3, 8, sz - 3, sx + 3, 17, sz + 3, emblemFn, 'brass');
+  }
+  const shieldHandle = buildCraftAssetHandle(`${resolvedId}__hanging_guild_shields`, shieldGrid, {
+    voxelSizeMeters: VS,
+    lodLevel: lod,
+    autoCenter: false,
+    groundOffsetY: 0,
+    roughness: 0.48,
+    metalness: 0.35,
+  });
+  const shieldBuffers = shieldHandle.object3D?.buffers ?? [];
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const buf of shieldBuffers) {
+    const pos = buf.positions;
+    if (!pos) continue;
+    for (let i = 0; i < pos.length; i += 3) {
+      if (pos[i] < minX) minX = pos[i];
+      if (pos[i] > maxX) maxX = pos[i];
+      if (pos[i + 1] < minY) minY = pos[i + 1];
+      if (pos[i + 1] > maxY) maxY = pos[i + 1];
+      if (pos[i + 2] < minZ) minZ = pos[i + 2];
+      if (pos[i + 2] > maxZ) maxZ = pos[i + 2];
+    }
+  }
+  const ox = Number.isFinite(minX) ? (minX + maxX) * 0.5 : 0;
+  const oy = Number.isFinite(maxY) ? maxY : 0;
+  const oz = Number.isFinite(minZ) ? (minZ + maxZ) * 0.5 : 0;
+  for (const buf of shieldBuffers) {
+    const pos = buf.positions;
+    if (!pos) continue;
+    for (let i = 0; i < pos.length; i += 3) {
+      pos[i] = Math.round((pos[i] - ox) * 10000) / 10000;
+      pos[i + 1] = Math.round((pos[i + 1] - oy) * 10000) / 10000;
+      pos[i + 2] = Math.round((pos[i + 2] - oz) * 10000) / 10000;
+    }
+    if (!buf.materialKey) buf.materialKey = 'brass';
+    buf.name = buf.materialKey;
+  }
+  const shieldPivot = kineticParts[0].pivot;
+  const shieldNode = {
+    name: 'hanging_guild_shields',
+    isBone: true,
+    position: { x: shieldPivot[0], y: shieldPivot[1], z: shieldPivot[2] },
+    pivot: [shieldPivot[0], shieldPivot[1], shieldPivot[2]],
+    rotation: [0, 0, 0],
+    scale: [1, 1, 1],
+    buffers: shieldBuffers,
+    children: [],
+  };
+  handle.object3D.children = [...(handle.object3D.children ?? []), shieldNode];
+  const prevGetByName = handle.object3D.getObjectByName?.bind(handle.object3D);
+  handle.object3D.getObjectByName = (targetName) => {
+    if (targetName === 'hanging_guild_shields') return shieldNode;
+    return prevGetByName ? prevGetByName(targetName) : null;
+  };
 
   return handle;
 }

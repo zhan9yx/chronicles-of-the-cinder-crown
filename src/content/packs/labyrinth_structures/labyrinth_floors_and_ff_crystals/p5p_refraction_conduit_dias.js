@@ -453,12 +453,16 @@ export function build(idOrCtx = {}, maybeCtx) {
 
   g.pruneFloatingVoxels({ policy: 'ground' });
   typeof ctx.inspectGrid === "function" && ctx.inspectGrid(g, 'root');
-  return finish(resolvedId, g, ctx, {
+  const handle = finish(resolvedId, g, ctx, {
     atomicSpec,
     furnishingMeta,
     kineticParts,
     groundOffsetY: 0,
   });
+  const prismG = grid(6, 6, 6, VS);
+  prismG.box(1, 1, 1, 4, 4, 4, PAL.giltBright, 'metallic_forged');
+  attachKineticNode(handle, 'refraction_prism_gimbal', prismG, [0, 1.24, 0], ctx?.lodLevel >= 1 ? 2 : 1, 'metallic_forged');
+  return handle;
 }
 
 export const buildVisual = build;
@@ -474,3 +478,41 @@ export default Object.freeze({
   furnishingMeta,
   kineticParts,
 });
+
+function attachKineticNode(handle, name, subGrid, pos, lodStep = 1, fallbackMat = 'brass') {
+  const m = subGrid.meshWithBakedAO({
+    lodStep,
+    aoStrength: 0.72,
+    heightGroundShade: 0,
+    pivotOrigin: 'center',
+  });
+  const buffers = m.buffers.map((b) => ({
+    ...b,
+    name: b.materialKey || b.name || fallbackMat,
+    materialKey: b.materialKey || fallbackMat,
+  }));
+  const child = {
+    isObject3D: true,
+    type: 'Group',
+    name,
+    position: { x: pos[0], y: pos[1], z: pos[2] },
+    pivot: { x: 0, y: 0, z: 0 },
+    rotation: { x: 0, y: 0, z: 0 },
+    scale: { x: 1, y: 1, z: 1 },
+    buffers,
+    children: [],
+  };
+  if (handle?.object3D && Array.isArray(handle.object3D.children)) {
+    handle.object3D.children.push(child);
+  }
+  let cv = 0;
+  let cd = 0;
+  for (const buf of buffers) {
+    const p = buf?.positions;
+    if (p && p.length > 0) { cv += Math.floor(p.length / 3); cd += 1; }
+  }
+  if (handle?.stats && Number.isFinite(handle.stats.vertexCount) && Number.isFinite(handle.stats.drawCalls)) {
+    handle.stats = { ...handle.stats, vertexCount: handle.stats.vertexCount + cv, drawCalls: handle.stats.drawCalls + cd };
+  }
+  return handle;
+}

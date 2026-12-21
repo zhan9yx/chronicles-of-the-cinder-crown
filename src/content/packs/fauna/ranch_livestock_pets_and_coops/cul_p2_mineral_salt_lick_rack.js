@@ -58,8 +58,8 @@ const rawHostSpec = hostSpec(
       'feed_tray_side',
       'sock_salt_lick_rack_front',
       Object.freeze([0.0, 0.228, 0.0]),
-      Object.freeze([0.24, 0.14, 0.16]),
-      Object.freeze(['bowl', 'feed', 'small_prop']),
+      Object.freeze([0.24, 0.24, 0.24]),
+      Object.freeze(['bowl', 'pouch', 'cup', 'wooden_bucket']),
       'surface'
     )
   )

@@ -186,7 +186,7 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_bolt_low_left',
       node: 'spindle_tier_low',
       at: Object.freeze([-0.36, 0.736, 0.08]),
-      accepts: Object.freeze(['silk_bolt', 'fabric_roll', 'brocade_bolt', 'linen_bolt']),
+      accepts: Object.freeze(['ribbon', 'artisan_craft', 'artisan_curio', 'artisan']),
       clearanceM: Object.freeze([0.68, 0.24, 0.24]),
     }),
     Object.freeze({
@@ -195,7 +195,7 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_bolt_low_right',
       node: 'spindle_tier_low',
       at: Object.freeze([0.36, 0.736, 0.08]),
-      accepts: Object.freeze(['silk_bolt', 'fabric_roll', 'brocade_bolt', 'linen_bolt']),
+      accepts: Object.freeze(['ribbon', 'artisan_craft', 'artisan_curio', 'artisan']),
       clearanceM: Object.freeze([0.68, 0.24, 0.24]),
     }),
     Object.freeze({
@@ -204,7 +204,7 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_bolt_mid_left',
       node: 'spindle_tier_mid',
       at: Object.freeze([-0.36, 1.104, -0.032]),
-      accepts: Object.freeze(['silk_bolt', 'fabric_roll', 'brocade_bolt', 'velvet_bolt']),
+      accepts: Object.freeze(['ribbon', 'artisan_craft', 'artisan_curio', 'artisan']),
       clearanceM: Object.freeze([0.68, 0.24, 0.24]),
     }),
     Object.freeze({
@@ -213,7 +213,7 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_bolt_mid_right',
       node: 'spindle_tier_mid',
       at: Object.freeze([0.36, 1.104, -0.032]),
-      accepts: Object.freeze(['silk_bolt', 'fabric_roll', 'brocade_bolt', 'velvet_bolt']),
+      accepts: Object.freeze(['ribbon', 'artisan_craft', 'artisan_curio', 'artisan']),
       clearanceM: Object.freeze([0.68, 0.24, 0.24]),
     }),
     Object.freeze({
@@ -222,7 +222,7 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_bolt_high_center',
       node: 'spindle_tier_high',
       at: Object.freeze([0, 1.472, -0.144]),
-      accepts: Object.freeze(['silk_bolt', 'fabric_roll', 'brocade_bolt', 'satin_bolt']),
+      accepts: Object.freeze(['ribbon', 'artisan_craft', 'artisan_curio', 'artisan']),
       clearanceM: Object.freeze([1.36, 0.24, 0.24]),
     }),
     Object.freeze({

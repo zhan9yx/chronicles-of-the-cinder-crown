@@ -182,7 +182,7 @@ export const atomicSpec = Object.freeze({
       kind: 'display',
       socket: 'sock_book_display',
       at: Object.freeze([-0.45, 0.84, 0.14]),
-      accepts: Object.freeze(['books', 'scrolls', 'globes']),
+      accepts: Object.freeze(['books', 'scrolls', 'globes', 'ledger', 'scroll', 'parchment', 'compass', 'inkwell']),
       clearanceM: Object.freeze([0.52, 0.36, 0.30]),
     }),
     Object.freeze({
@@ -427,6 +427,7 @@ function makeKineticChild(name, grid, worldPos, lodStep) {
     pivot: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
     buffers,
+    stats: meshed.stats,
     children: [],
   };
 }
@@ -484,6 +485,8 @@ export function build(id = entryId, ctx = {}) {
   ];
 
   const object3D = {
+    craftTier: 'v3_mastercraft',
+    userData: { craftTier: 'v3_mastercraft' },
     isObject3D: true,
     type: 'Group',
     name: `${id}_p5_root`,
@@ -491,6 +494,7 @@ export function build(id = entryId, ctx = {}) {
     position: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
     buffers: rootBuffers,
+    stats: meshed.stats,
     children,
   };
 
@@ -500,7 +504,27 @@ export function build(id = entryId, ctx = {}) {
     lod,
     groundOffsetY: 0,
     bounds: meshed.bounds,
-    stats: { voxelSizeMeters: VS * lodStep },
+    craftTier: 'v3_mastercraft',
+    stats: (() => {
+      let vc = 0;
+      let dc = 0;
+      const walk = (n) => {
+        if (!n) return;
+        if (n.stats && Number.isFinite(n.stats.vertexCount) && Number.isFinite(n.stats.drawCalls)) {
+          vc += n.stats.vertexCount;
+          dc += n.stats.drawCalls;
+        } else {
+          for (const buf of n.buffers || []) {
+            const p = buf?.positions || buf?.geometry?.attributes?.position?.array;
+            vc += p ? Math.floor(p.length / 3) : 0;
+            dc += 1;
+          }
+        }
+        for (const c of n.children || []) walk(c);
+      };
+      walk(object3D);
+      return { voxelSizeMeters: VS * lodStep, vertexCount: vc, drawCalls: dc };
+    })(),
     spec,
     furnishingMeta,
     atomicSpec,

@@ -146,7 +146,7 @@ export const atomicSpec = Object.freeze({
       kind: 'display',
       socket: 'sock_bounty_adventurer_front',
       clearanceM: Object.freeze([0.52, 0.2, 0.12]),
-      accepts: Object.freeze(['guild_crest', 'bounty_notice', 'rank_emblem']),
+      accepts: Object.freeze(['provenance', 'signature_relic', 'collectible', 'portable']),
       at: staticVec3(49, 93, 31),
     }),
     Object.freeze({

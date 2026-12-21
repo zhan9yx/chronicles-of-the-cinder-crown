@@ -117,6 +117,25 @@ export const machineSpec = Object.freeze({
 
 export const kineticParts = Object.freeze([]);
 
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'potbelly_coal_stove_station',
+      kind: 'station',
+      domain: 'cooking',
+      socket: 'c4_it_furn_castiron_potbelly_coal_stove_socket_front',
+      at: localNominal(STOVE_CX, 61, 41),
+    }),
+    Object.freeze({
+      id: 'potbelly_coal_stove_light',
+      kind: 'light',
+      socket: 'c4_it_furn_castiron_potbelly_coal_stove_socket_front',
+      at: localNominal(STOVE_CX, 34, STOVE_CZ + 6),
+    }),
+  ]),
+});
+
 export const spec = Object.freeze({
   id: ITEM_ID,
   name: '北境厚铸铁烟囱燃煤取暖炉',

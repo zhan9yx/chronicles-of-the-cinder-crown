@@ -144,7 +144,7 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_chopping_stump_front',
       at: staticVec3(28, STUMP_TOP_Y, 28),
       clearanceM: Object.freeze([0.44, 0.42, 0.44]),
-      accepts: Object.freeze(['oak_log', 'birch_round', 'felling_axe', 'wedge_iron']),
+      accepts: Object.freeze(['oak_log', 'birch_round', 'felling_axe', 'wedge_iron', 'crafting_tool', 'tool', 'rope_coil', 'wooden_bucket']),
     }),
     Object.freeze({
       id: 'port_firewood_crib_storage',

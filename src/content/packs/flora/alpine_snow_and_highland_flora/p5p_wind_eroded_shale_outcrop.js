@@ -171,7 +171,7 @@ export const atomicSpec = Object.freeze({
             socket: 'sock_c10_alp_shale_inspect',
             at: Object.freeze([wx(40), wy(48), wz(36)]),
             clearanceM: Object.freeze([0.75, 0.5, 0.65]),
-            accepts: Object.freeze(['trail_lantern', 'cairn_stone', 'geology_sample']),
+            accepts: Object.freeze(['lantern', 'geology_pick', 'geology_tool', 'amber_crystal', 'compass']),
         }),
         Object.freeze({
             id: 'alpine_wind_vane_control',

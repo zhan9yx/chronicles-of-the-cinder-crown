@@ -192,7 +192,7 @@ export const atomicSpec = Object.freeze({
             socket: 'sock_scroll_rack_ledge',
             at: Object.freeze([wx(46), wy(37), wz(36)]),
             clearanceM: Object.freeze([0.96, 0.24, 0.22]),
-            accepts: Object.freeze(['star_scroll', 'astrolabe_case', 'vellum_folio']),
+            accepts: Object.freeze(['parchment', 'ledger_book', 'inkwell', 'astrolabe']),
         }),
         Object.freeze({
             id: 'control_drawer_left',

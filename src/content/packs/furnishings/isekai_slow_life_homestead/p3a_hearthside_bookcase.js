@@ -252,6 +252,19 @@ function addPottedIvy(g, cx, baseY, cz, drapeDirX, P) {
   );
 }
 
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'station_hearth_warming',
+      kind: 'station',
+      domain: 'hearth_warming',
+      socket: 'sock_c6_home_hearthside_bookcase_read_by_hearth',
+      at: Object.freeze([0, 0.72, 0.48]),
+    }),
+  ]),
+});
+
 export function build(idOrCtx = {}, maybeCtx) {
   const ctx = (typeof idOrCtx === 'string' ? maybeCtx : idOrCtx) || {};
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
@@ -488,6 +501,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     facadePlan,
     interiorMeta,
     facilities,
+    atomicSpec,
     kineticParts: Object.freeze([]),
     groundOffsetY: 0,
   });

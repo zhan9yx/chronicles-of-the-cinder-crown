@@ -150,7 +150,7 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_lathe_inspection_surface',
       at: staticVec3(74, BENCH_TOP_Y, 22),
       clearanceM: Object.freeze([0.46, 0.34, 0.44]),
-      accepts: Object.freeze(['gear_blank', 'brass_ring', 'caliper_tool', 'optical_lens']),
+      accepts: Object.freeze(['gear_blank', 'brass_ring', 'caliper_tool', 'optical_lens', 'clockwork', 'crafting_tool', 'tool', 'brass', 'compass', 'survey_tool']),
     }),
     Object.freeze({
       id: 'port_lathe_drawer_storage',

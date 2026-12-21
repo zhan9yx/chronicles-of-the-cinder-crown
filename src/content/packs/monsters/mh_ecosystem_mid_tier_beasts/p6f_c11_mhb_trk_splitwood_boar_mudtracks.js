@@ -229,6 +229,7 @@ function buildBristleSnagChild(lodStep) {
     pivot: [0, 0, 0],
     rotation: { x: 0, y: 0, z: 0 },
     buffers,
+    stats: meshed.stats,
     children: [],
   };
 }
@@ -265,6 +266,7 @@ export function build(idOrCtx = {}, maybeCtx = {}) {
     position: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
     buffers: rootBuffers,
+    stats: meshed.stats,
     children,
   };
 
@@ -275,7 +277,8 @@ export function build(idOrCtx = {}, maybeCtx = {}) {
     lodLevel,
     groundOffsetY: 0,
     bounds: meshed.bounds,
-    stats: { voxelSizeMeters: VS * lodStep },
+    craftTier: 'v3_mastercraft',
+    stats: { voxelSizeMeters: VS * lodStep, ...computeMeshStats(object3D) },
     ASSET_META,
     spec,
     atomicSpec,
@@ -293,3 +296,30 @@ export default {
   kineticParts,
   build,
 };
+
+function computeMeshStats(node) {
+  let vertexCount = 0;
+  let drawCalls = 0;
+  if (!node) return { vertexCount, drawCalls };
+  if (node.stats && Number.isFinite(node.stats.vertexCount) && Number.isFinite(node.stats.drawCalls)) {
+    vertexCount += node.stats.vertexCount;
+    drawCalls += node.stats.drawCalls;
+  } else if (Array.isArray(node.buffers)) {
+    for (const buf of node.buffers) {
+      const pos = buf?.positions || buf?.geometry?.attributes?.position?.array;
+      const vc = pos ? Math.floor(pos.length / 3) : 0;
+      if (vc > 0) {
+        vertexCount += vc;
+        drawCalls += 1;
+      }
+    }
+  }
+  if (Array.isArray(node.children)) {
+    for (const child of node.children) {
+      const cs = computeMeshStats(child);
+      vertexCount += cs.vertexCount;
+      drawCalls += cs.drawCalls;
+    }
+  }
+  return { vertexCount, drawCalls };
+}

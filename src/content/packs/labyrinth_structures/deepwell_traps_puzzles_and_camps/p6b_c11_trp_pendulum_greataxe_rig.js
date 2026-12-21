@@ -232,9 +232,50 @@ export function build(id = entryId, ctx = {}) {
   handle.furnishingMeta = furnishingMeta;
   handle.atomicSpec = atomicSpec;
   handle.kineticParts = kineticParts;
+  const armG = grid(6, 6, 4, VS);
+  armG.box(2, 0, 1, 3, 5, 2, brightBrass, 'brass');
+  attachKineticNode(handle, 'pendulum_greataxe_arm', armG, [0, 1.58, 0], effectiveCtx?.lod >= 1 ? 2 : 1, 'brass');
   handle.groundOffsetY = 0;
   return handle;
 }
 
 export const buildVisual = build;
 export default build;
+
+function attachKineticNode(handle, name, subGrid, pos, lodStep = 1, fallbackMat = 'brass') {
+  const m = subGrid.meshWithBakedAO({
+    lodStep,
+    aoStrength: 0.72,
+    heightGroundShade: 0,
+    pivotOrigin: 'center',
+  });
+  const buffers = m.buffers.map((b) => ({
+    ...b,
+    name: b.materialKey || b.name || fallbackMat,
+    materialKey: b.materialKey || fallbackMat,
+  }));
+  const child = {
+    isObject3D: true,
+    type: 'Group',
+    name,
+    position: { x: pos[0], y: pos[1], z: pos[2] },
+    pivot: { x: 0, y: 0, z: 0 },
+    rotation: { x: 0, y: 0, z: 0 },
+    scale: { x: 1, y: 1, z: 1 },
+    buffers,
+    children: [],
+  };
+  if (handle?.object3D && Array.isArray(handle.object3D.children)) {
+    handle.object3D.children.push(child);
+  }
+  let cv = 0;
+  let cd = 0;
+  for (const buf of buffers) {
+    const p = buf?.positions;
+    if (p && p.length > 0) { cv += Math.floor(p.length / 3); cd += 1; }
+  }
+  if (handle?.stats && Number.isFinite(handle.stats.vertexCount) && Number.isFinite(handle.stats.drawCalls)) {
+    handle.stats = { ...handle.stats, vertexCount: handle.stats.vertexCount + cv, drawCalls: handle.stats.drawCalls + cd };
+  }
+  return handle;
+}

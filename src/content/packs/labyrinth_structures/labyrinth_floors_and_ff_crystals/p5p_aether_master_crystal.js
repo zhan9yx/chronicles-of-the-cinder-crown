@@ -469,12 +469,16 @@ export function build(idOrCtx = {}, maybeCtx) {
     ctx.inspectGrid(g);
   }
 
-  return finish(targetId, g, finishOpts, {
+  const handle = finish(targetId, g, finishOpts, {
     atomicSpec,
     furnishingMeta,
     kineticParts,
     groundOffsetY: 0,
   });
+  const ringG = grid(6, 4, 6, VS);
+  ringG.box(1, 1, 1, 4, 2, 4, PAL.giltBright, MAT_METAL);
+  attachKineticNode(handle, 'aether_astrolabe_ring', ringG, [0, 2.7, 0], finishOpts?.lodStep || 1, MAT_METAL);
+  return handle;
 }
 
 export const buildVisual = build;
@@ -488,3 +492,41 @@ export default Object.freeze({
   build,
   buildVisual,
 });
+
+function attachKineticNode(handle, name, subGrid, pos, lodStep = 1, fallbackMat = 'brass') {
+  const m = subGrid.meshWithBakedAO({
+    lodStep,
+    aoStrength: 0.72,
+    heightGroundShade: 0,
+    pivotOrigin: 'center',
+  });
+  const buffers = m.buffers.map((b) => ({
+    ...b,
+    name: b.materialKey || b.name || fallbackMat,
+    materialKey: b.materialKey || fallbackMat,
+  }));
+  const child = {
+    isObject3D: true,
+    type: 'Group',
+    name,
+    position: { x: pos[0], y: pos[1], z: pos[2] },
+    pivot: { x: 0, y: 0, z: 0 },
+    rotation: { x: 0, y: 0, z: 0 },
+    scale: { x: 1, y: 1, z: 1 },
+    buffers,
+    children: [],
+  };
+  if (handle?.object3D && Array.isArray(handle.object3D.children)) {
+    handle.object3D.children.push(child);
+  }
+  let cv = 0;
+  let cd = 0;
+  for (const buf of buffers) {
+    const p = buf?.positions;
+    if (p && p.length > 0) { cv += Math.floor(p.length / 3); cd += 1; }
+  }
+  if (handle?.stats && Number.isFinite(handle.stats.vertexCount) && Number.isFinite(handle.stats.drawCalls)) {
+    handle.stats = { ...handle.stats, vertexCount: handle.stats.vertexCount + cv, drawCalls: handle.stats.drawCalls + cd };
+  }
+  return handle;
+}

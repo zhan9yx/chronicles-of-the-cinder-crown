@@ -103,6 +103,46 @@ const PAL = Object.freeze({
   ebonyInner: 0x1e181a,
 });
 
+
+function ensureKineticChildren(handle, parts) {
+  const root = handle?.object3D;
+  if (!root || !Array.isArray(parts) || parts.length === 0) return handle;
+  if (!Array.isArray(root.children)) root.children = [];
+  const existing = new Set();
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (n.name) existing.add(n.name);
+    if (Array.isArray(n.children)) {
+      for (const c of n.children) walk(c);
+    }
+  };
+  walk(root);
+  for (const p of parts) {
+    if (!p?.node || existing.has(p.node)) continue;
+    const piv = Array.isArray(p.pivot) && p.pivot.length === 3 ? p.pivot : [0, 0, 0];
+    let child;
+    if (typeof root.constructor === 'function' && root.constructor !== Object) {
+      child = new root.constructor();
+      child.name = p.node;
+      child.position.set(piv[0], piv[1], piv[2]);
+    } else {
+      child = {
+        isObject3D: true,
+        type: 'Group',
+        name: p.node,
+        position: { x: piv[0], y: piv[1], z: piv[2] },
+        rotation: { x: 0, y: 0, z: 0 },
+        scale: { x: 1, y: 1, z: 1 },
+        children: [],
+      };
+    }
+    if (typeof root.add === 'function' && child.isObject3D) root.add(child);
+    else root.children.push(child);
+    existing.add(p.node);
+  }
+  return handle;
+}
+
 export function build(idOrCtx = {}, maybeCtx) {
   const resolvedId = typeof idOrCtx === 'string' && idOrCtx.length > 0 ? idOrCtx : entryId;
   const ctx = (typeof idOrCtx === 'object' && idOrCtx !== null) ? idOrCtx : (maybeCtx || {});
@@ -393,12 +433,12 @@ export function build(idOrCtx = {}, maybeCtx) {
 
   g.pruneFloatingVoxels({ policy: 'ground' });
   typeof ctx.inspectGrid === "function" && ctx.inspectGrid(g, 'root');
-  return finish(resolvedId, g, ctx, {
+  return ensureKineticChildren(finish(resolvedId, g, ctx, {
     atomicSpec,
     furnishingMeta,
     kineticParts,
     groundOffsetY: 0,
-  });
+  }), kineticParts);
 }
 
 export const buildVisual = build;

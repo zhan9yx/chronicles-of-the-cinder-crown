@@ -31,7 +31,7 @@ function hash3(x, y, z) {
 export function buildVisual(ctx = {}) {
   const grid = new VoxelCraftGrid(40, 12, 8, {
     voxelSizeMeters: VOXEL_SIZE_M,
-    materialKeys: ['plaster', 'timber', 'endgrain', 'glaze', 'matte_voxel'],
+    materialKeys: ['plaster', 'timber', 'glaze', 'matte_voxel'],
   });
 
   const cy = 5.5;
@@ -44,7 +44,7 @@ export function buildVisual(ctx = {}) {
       for (let z = 0; z < 8; z++) {
         if (Math.hypot(y - cy, z - cz) <= r) {
           const col = (x === 0 || x === 39) ? 0x8f5b34 : 0x5c381f;
-          grid.set(x, y, z, col, isKnob ? 'endgrain' : 'timber');
+          grid.set(x, y, z, col, isKnob ? 'timber' : 'timber');
         }
       }
     }

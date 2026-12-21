@@ -30,7 +30,7 @@ function hash3(x, y, z) {
 export function buildVisual(ctx = {}) {
   const grid = new VoxelCraftGrid(14, 26, 14, {
     voxelSizeMeters: VOXEL_SIZE_M,
-    materialKeys: ['glass', 'glaze', 'endgrain', 'plaster', 'brass', 'matte_voxel'],
+    materialKeys: ['glass', 'glaze', 'endgrain', 'plaster'],
   });
 
   const cx = 6.5;
@@ -59,7 +59,7 @@ export function buildVisual(ctx = {}) {
             const isBorder = y === 4 || y === 10 || Math.abs(x - cx) >= 3.0;
             const isInk = !isBorder && (y === 6 || y === 8) && Math.abs(x - cx) <= 2.2 && ((x + y) % 2 === 0);
             if (isInk) {
-              grid.set(x, y, z, 0x3b2c20, 'matte_voxel');
+              grid.set(x, y, z, 0x3b2c20, 'plaster');
             } else {
               grid.set(x, y, z, isBorder ? 0xd9c7a3 : 0xf2e6cc, 'plaster');
             }
@@ -84,7 +84,7 @@ export function buildVisual(ctx = {}) {
         const d = Math.hypot(x - cx, z - cz);
         if (d > r) continue;
         if (y === 18 && d >= 2.0) {
-          grid.set(x, y, z, 0xcfa03a, 'brass');
+          grid.set(x, y, z, 0xcfa03a, 'glaze');
         } else if (d >= 1.2 || y === 21) {
           grid.set(x, y, z, y === 21 ? 0xe89b32 : 0xb5641a, 'glass');
         }

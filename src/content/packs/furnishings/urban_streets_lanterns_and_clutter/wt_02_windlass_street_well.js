@@ -155,7 +155,6 @@ export const spec = Object.freeze({
   voxelSize: VOXEL_SIZE,
   voxelSizeMeters: VOXEL_SIZE,
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
-  waterBasin: WATER_BASIN,
   fluidContainers,
   fluidSources,
   tags: Object.freeze(['urban_street', 'furnishing', 'well', 'windlass', 'water_feature']),

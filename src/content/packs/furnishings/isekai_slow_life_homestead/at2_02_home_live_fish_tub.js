@@ -210,7 +210,7 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_scoop_live_fish',
       at: Object.freeze([toLocalX(TUB_CX), toLocalY(36), toLocalZ(TUB_CZ)]),
       clearanceM: Object.freeze([0.74, 0.34, 0.74]),
-      accepts: Object.freeze(['live_fish', 'fresh_carp', 'river_trout', 'lotus_float']),
+      accepts: Object.freeze(['fish', 'seafood', 'clam', 'crab', 'lotus_leaf']),
     }),
     Object.freeze({
       id: 'surface_rim_net_board',

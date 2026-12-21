@@ -223,6 +223,14 @@ export const atomicSpec = Object.freeze({
             at: Object.freeze([0, wy(44), wz(40)]),
         }),
         Object.freeze({
+            id: 'caravan_sample_counter_surface',
+            kind: 'surface',
+            socket: 'sock_caravan_front_browse',
+            at: Object.freeze([0, wy(44), wz(40)]),
+            clearanceM: Object.freeze([0.80, 0.42, 0.50]),
+            accepts: Object.freeze(['artisan_curio', 'porcelain', 'teapot', 'bottle', 'basket', 'lantern']),
+        }),
+        Object.freeze({
             id: 'caravan_sample_storage',
             kind: 'storage',
             socket: 'sock_caravan_side_cargo',

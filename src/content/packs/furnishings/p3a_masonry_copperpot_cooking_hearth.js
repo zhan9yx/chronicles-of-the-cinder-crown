@@ -101,6 +101,25 @@ export const facilities = Object.freeze({
 
 export const kineticParts = Object.freeze([]);
 
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'copperpot_cooking_hearth_station',
+      kind: 'station',
+      domain: 'cooking',
+      socket: 'sock_c1_furn_masonry_copperpot_cooking_hearth_cook_front',
+      at: localNominal(48, 43, 37),
+    }),
+    Object.freeze({
+      id: 'copperpot_cooking_hearth_light',
+      kind: 'light',
+      socket: 'sock_c1_furn_masonry_copperpot_cooking_hearth_cook_front',
+      at: localNominal(48, 36, 37),
+    }),
+  ]),
+});
+
 export const kineticMetadata = Object.freeze([
   Object.freeze({
     id: 'forged_iron_trivet_crane',
